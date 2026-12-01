@@ -92,6 +92,18 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
     expect(rows[0]).toMatchObject({ ghId: null, ghCreatedAt: null, issueId: "A" });
   });
 
+  it("listTitles: chỉ title của các issue được hỏi, một lần, bỏ issue không có title, danh sách rỗng", () => {
+    repo.saveIssue(issue({ id: "A", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "B", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "C", contentsLoaded: true }));
+    repo.upsertContents("A", [content("title:A", "題名A", "title"), content("body:A", "本文", "body"), content("comment:c1", "x")]);
+    repo.upsertContents("B", [content("title:B", "題名B", "title")]);
+    repo.upsertContents("C", [content("body:C", "本文", "body")]);
+    expect(repo.listTitles(["A", "C", "none"]).map((t) => [t.issueId, t.id, t.text])).toEqual([["A", "title:A", "題名A"]]);
+    expect(repo.listTitles(["B", "A"]).map((t) => t.id).sort()).toEqual(["title:A", "title:B"]);
+    expect(repo.listTitles([])).toEqual([]);
+  });
+
   it("khoá ngoại: issue của project lạ, content của issue lạ bị từ chối", () => {
     expect(() => repo.saveIssue(issue({ projectId: "none" }))).toThrow();
     expect(() => repo.upsertContents("none", [content("comment:c", "x")])).toThrow();

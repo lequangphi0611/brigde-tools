@@ -25,10 +25,10 @@ export class IssueListQuery {
     return unitOfWork.run(() => {
       const issues = tracking.listRecentIssues(limit);
       const titles = new Map(
-        issues.flatMap((i) => {
-          const title = tracking.listContents(i.id).find((c) => c.id === titleContentId(i.id));
-          return title ? [[i.id, title] as const] : [];
-        }),
+        tracking
+          .listTitles(issues.map((i) => i.id))
+          .filter((c) => c.id === titleContentId(c.issueId))
+          .map((c) => [c.issueId, c] as const),
       );
       const translations = new Map(jobs.listTranslations([...titles.values()].map((t) => t.id)).map((t) => [t.contentId, t]));
       return issues.map((i) => {
