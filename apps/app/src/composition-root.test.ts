@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fileURLToPath } from "node:url";
 import type { Translator } from "@app/core-translate";
+import { acquireInstanceLock } from "./shared/infrastructure/instance-lock.ts";
 import { buildDeps, buildRealTranslator, openRealTranslationRuntime, type Deps } from "./composition-root.ts";
 import { startup } from "./startup.ts";
 import { GhCliGateway } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
@@ -15,6 +16,8 @@ import { createApp } from "./server/app.ts";
 import { createLifecycle } from "./lifecycle.ts";
 
 let dir: string;
+/** Các test dựng lại nhánh thật trong cùng process không kiểm khoá (007a có test riêng). */
+const noLock = () => ({ ok: true as const, release: () => {} });
 const prev = process.env["APP_DATA_DIR"];
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "ghit-root-"));
@@ -145,6 +148,20 @@ describe("buildRealTranslator (003b)", () => {
     }
   });
 
+  it("007a AC-3: dataDir đang bị khoá một instance thì openRealTranslationRuntime vẫn chạy (không lấy khoá)", async () => {
+    const { configPath, calls } = setup();
+    const lock = acquireInstanceLock(dir, { now: () => new Date() });
+    expect(lock.ok).toBe(true);
+    const runtime = openRealTranslationRuntime({ dataDir: dir, configPath });
+    try {
+      await runtime.translator.translate(request);
+      expect(calls()).toBe(1);
+    } finally {
+      runtime.storage.close();
+      if (lock.ok) lock.release();
+    }
+  });
+
   it("openRealTranslationRuntime: dataDir không mở được → StorageError", () => {
     const file = path.join(dir, "la-file");
     writeFileSync(file, "x");
@@ -183,7 +200,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
 
   function boot(mode: string, env?: Record<string, string>) {
     writeFileSync(path.join(dir, "config.json"), JSON.stringify({ project: { owner: "fake", number: 1 }, pollIntervalMin: 7, claudeCliConfig: path.join(dir, "no-such.json") }));
-    const started = startup({ env: { ...GH_ENV, APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused" });
+    const started = startup({ env: { ...GH_ENV, APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
     if (!started.ok) throw new Error(started.lines.join("\n"));
     const fake = setupFakeGh(fixture, mode, {}, { ...GH_ENV, ...env });
     const lines: string[] = [];
@@ -269,7 +286,7 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
     path.join(dir, "config.json"),
     JSON.stringify({ project: { owner: marker.owner, number: 1 }, pollIntervalMin: 5, claudeCliConfig: cliPath, ...(opts.queue ? { translationQueue: opts.queue } : {}) }),
   );
-  const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused" });
+  const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
   if (!started.ok) throw new Error(started.lines.join("\n"));
   const iss = (nodeId: string, n: number, title = `t${n}`, body = `b${n}`) => ({
     nodeId, repo: "o/r", number: n, url: `https://x/${nodeId}`, title, body, assignees: [], updatedAt: "2026-11-03T00:00:00Z", comments: [],

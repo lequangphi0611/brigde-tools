@@ -9,6 +9,7 @@ const port = Number(process.env.PORT ?? 4317);
 const mode = process.env.APP_ADAPTERS;
 
 let deps: Deps;
+let instanceLock: { release(): void } | undefined;
 if (mode === "fake") {
   deps = buildDeps(mode);
 } else {
@@ -17,12 +18,13 @@ if (mode === "fake") {
     for (const line of started.lines) console.error(line);
     process.exit(started.exitCode);
   }
+  instanceLock = started.instanceLock;
   deps = buildDeps(mode, { config: started.config, storage: started.storage });
 }
 
 const app = createApp(deps);
 const lifecycle = createLifecycle({
-  deps,
+  deps: instanceLock ? { ...deps, instanceLock } : deps,
   log: (line) => console.log(line),
   closeServer: () => void server.close(),
   exit: (code) => process.exit(code),

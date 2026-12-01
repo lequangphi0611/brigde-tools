@@ -6,6 +6,8 @@ export interface LifecycleDeps {
   readonly translationWorker?: { recover(): void; start(): void; stop(): void; running(): number };
   readonly scheduler?: { start(): void; stop(): void };
   readonly storage: { close(): void };
+  /** Khoá một instance (007a, chỉ nhánh thật); nhả sau khi đóng DB. */
+  readonly instanceLock?: { release(): void };
 }
 
 export interface LifecycleOptions {
@@ -37,7 +39,7 @@ export interface Lifecycle {
 
 /**
  * Thứ tự khởi động và tắt của `pnpm start` (006c). Recover chạy SAU khi server bind cổng: bind thành công là "khoá" tạm
- * để instance thứ hai không đưa job đang dịch của instance thứ nhất về `queued` (chưa có cơ chế một instance, 020).
+ * làm lớp khoá thứ hai; lớp thứ nhất là khoá theo dataDir lấy trong `startup()` (007a, ADR-0015).
  */
 export function createLifecycle(options: LifecycleOptions): Lifecycle {
   const { deps, log, closeServer, exit } = options;
@@ -59,6 +61,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
     if (announceStop && deps.translationWorker) swallow(() => log(formatQueueStopLine({ running: deps.translationWorker!.running() })));
     swallow(closeServer);
     swallow(() => deps.storage.close());
+    swallow(() => deps.instanceLock?.release());
     drain(() => exit(exitCode));
   }
 

@@ -18,6 +18,7 @@ function setup(opts: { recover?: () => void; running?: number; fake?: boolean } 
         },
         scheduler: { start: () => calls.push("scheduler.start"), stop: () => calls.push("scheduler.stop") },
         storage: { close: () => calls.push("db.close") },
+        instanceLock: { release: () => calls.push("lock.release") },
       };
   const lifecycle = createLifecycle({
     deps,
@@ -45,7 +46,7 @@ describe("lifecycle (006c AC-9)", () => {
       },
     });
     lifecycle.onListening();
-    expect(calls).toEqual(["worker.recover", "[queue] FAIL storage sqlite=5", "worker.stop", "scheduler.stop", "server.close", "db.close", "exit 1"]);
+    expect(calls).toEqual(["worker.recover", "[queue] FAIL storage sqlite=5", "worker.stop", "scheduler.stop", "server.close", "db.close", "lock.release", "exit 1"]);
     expect(calls).not.toContain("worker.start");
     expect(calls).not.toContain("scheduler.start");
     expect(exits).toEqual([1]);
@@ -64,9 +65,9 @@ describe("lifecycle (006c AC-9)", () => {
   it("shutdown khi worker chạy 1 job: stop → stop → STOP running=1 → server → DB → thoát 0; lần hai không làm gì", () => {
     const { lifecycle, calls } = setup({ running: 1 });
     lifecycle.shutdown();
-    expect(calls).toEqual(["worker.stop", "scheduler.stop", "[queue] STOP running=1", "server.close", "db.close", "exit 0"]);
+    expect(calls).toEqual(["worker.stop", "scheduler.stop", "[queue] STOP running=1", "server.close", "db.close", "lock.release", "exit 0"]);
     lifecycle.shutdown();
-    expect(calls).toHaveLength(6);
+    expect(calls).toHaveLength(7);
   });
 
   it("chế độ fake: onListening không làm gì, shutdown chỉ đóng server và DB", () => {
@@ -88,7 +89,7 @@ describe("lifecycle (006c AC-9)", () => {
   it("onServerError EADDRINUSE: một dòng FAIL port_in_use, đóng DB, thoát 1, không start gì", () => {
     const { lifecycle, calls, exits } = setup();
     lifecycle.onServerError(Object.assign(new Error("listen EADDRINUSE: 127.0.0.1:4317"), { code: "EADDRINUSE" }), 4317);
-    expect(calls).toEqual(["[startup] FAIL port_in_use port=4317", "worker.stop", "scheduler.stop", "server.close", "db.close", "exit 1"]);
+    expect(calls).toEqual(["[startup] FAIL port_in_use port=4317", "worker.stop", "scheduler.stop", "server.close", "db.close", "lock.release", "exit 1"]);
     expect(exits).toEqual([1]);
     lifecycle.onListening();
     expect(calls).not.toContain("worker.recover");
@@ -97,6 +98,18 @@ describe("lifecycle (006c AC-9)", () => {
   it("formatListenError: lỗi bind khác dùng code, không lộ message", () => {
     expect(formatListenError(Object.assign(new Error("secret"), { code: "EACCES" }), 80)).toBe("[startup] FAIL listen code=EACCES");
     expect(formatListenError(new Error("x"), 80)).toBe("[startup] FAIL listen code=unknown");
+  });
+
+  it("AC-4: release ném lỗi thì vẫn thoát; không có instanceLock (fake) vẫn chạy", () => {
+    const calls: string[] = [];
+    const lifecycle = createLifecycle({
+      deps: { storage: { close: () => calls.push("db.close") }, instanceLock: { release: () => { throw new Error("x"); } } },
+      log: () => {},
+      closeServer: () => {},
+      exit: (c) => calls.push(`exit ${c}`),
+    });
+    lifecycle.shutdown();
+    expect(calls).toEqual(["db.close", "exit 0"]);
   });
 
   it("exit chỉ gọi sau khi drain xong (dòng STOP được flush trước)", () => {
