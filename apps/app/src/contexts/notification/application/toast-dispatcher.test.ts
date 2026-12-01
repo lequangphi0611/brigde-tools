@@ -131,6 +131,43 @@ describe("AC-10 tuần tự, nudge gộp, stop", () => {
     expect(status("C")).toMatchObject({ status: "pending" });
   });
 
+  it("stop() trả Promise chờ lần gửi đang chạy xong (đã markSent) rồi mới resolve", async () => {
+    insert("A", "pending", "2026-01-01T00:00:01.000Z");
+    insert("B", "pending", "2026-01-01T00:00:02.000Z");
+    probe.hold = true;
+    dispatcher.start();
+    await flush();
+    let stopped = false;
+    const stopping = dispatcher.stop().then(() => (stopped = true));
+    await flush();
+    expect(stopped).toBe(false);
+    probe.release();
+    await stopping;
+    expect(status("A")).toMatchObject({ status: "sent" });
+    expect(status("B")).toMatchObject({ status: "pending" });
+    expect(probe.sent).toHaveLength(1);
+  });
+
+  it("stop() không chờ quá stopTimeoutMs khi notifier treo", async () => {
+    const hung = new ToastDispatcher({
+      repository: repo, reader, notifier: probe, unitOfWork: new SqliteUnitOfWork(db), clock, baseUrl: "http://localhost:4317",
+      log: () => {}, classifyStorageError: classifyStorageFailure, elapsedClock: () => 0, stopTimeoutMs: 50,
+    });
+    insert("A", "pending");
+    probe.hold = true;
+    hung.start();
+    await flush();
+    await hung.stop();
+    expect(status("A")).toMatchObject({ status: "sending" });
+    probe.release();
+    await flush();
+  });
+
+  it("stop() không có lần gửi nào: resolve ngay, gọi nhiều lần được", async () => {
+    await dispatcher.stop();
+    await dispatcher.stop();
+  });
+
   it("nudge trước start không làm gì; drain không cần start", async () => {
     insert("A", "pending");
     dispatcher.nudge();

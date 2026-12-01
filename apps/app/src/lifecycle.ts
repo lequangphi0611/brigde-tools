@@ -4,6 +4,8 @@ import { classifyStorageFailure } from "./shared/infrastructure/sqlite/storage-e
 /** Phần của `Deps` mà thủ tục khởi động/tắt cần (khai báo cấu trúc để test bằng deps giả). */
 export interface LifecycleDeps {
   readonly translationWorker?: { recover(): void; start(): void; stop(): void; running(): number };
+  /** Bộ gửi toast (007, chỉ nhánh thật): `start` sau worker, `stop` chờ lần gửi đang chạy xong trước khi đóng DB. */
+  readonly toastDispatcher?: { start(): void; stop(): Promise<void> };
   readonly scheduler?: { start(): void; stop(): void };
   readonly storage: { close(): void };
   /** Khoá một instance (007a, chỉ nhánh thật); nhả sau khi đóng DB. */
@@ -29,7 +31,7 @@ export function formatListenError(error: unknown, port: number): string {
 }
 
 export interface Lifecycle {
-  /** Gọi khi server đã bind cổng: recover → worker.start → scheduler.start. Chế độ fake (không có worker/scheduler): không làm gì. */
+  /** Gọi khi server đã bind cổng: recover → worker.start → toastDispatcher.start → scheduler.start. Chế độ fake (không có worker/scheduler): không làm gì. */
   onListening(): void;
   /** Gọi khi server lỗi bind cổng: in một dòng FAIL, đóng DB, thoát 1; không recover/worker/scheduler. */
   onServerError(error: unknown, port: number): void;
@@ -56,13 +58,22 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
         // tắt phải đi hết các bước
       }
     };
+    const finish = () => {
+      swallow(() => deps.scheduler?.stop());
+      if (announceStop && deps.translationWorker) swallow(() => log(formatQueueStopLine({ running: deps.translationWorker!.running() })));
+      swallow(closeServer);
+      swallow(() => deps.storage.close());
+      swallow(() => deps.instanceLock?.release());
+      drain(() => exit(exitCode));
+    };
     swallow(() => deps.translationWorker?.stop());
-    swallow(() => deps.scheduler?.stop());
-    if (announceStop && deps.translationWorker) swallow(() => log(formatQueueStopLine({ running: deps.translationWorker!.running() })));
-    swallow(closeServer);
-    swallow(() => deps.storage.close());
-    swallow(() => deps.instanceLock?.release());
-    drain(() => exit(exitCode));
+    // Chờ lần gửi toast đang chạy xong (tối đa timeout gửi) trước khi đóng DB; không có bộ gửi thì đi tiếp đồng bộ.
+    let stopping: Promise<void> | undefined;
+    swallow(() => {
+      stopping = deps.toastDispatcher?.stop();
+    });
+    if (stopping) void stopping.catch(() => undefined).then(finish);
+    else finish();
   }
 
   return {
@@ -81,6 +92,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
         }
         worker.start();
       }
+      deps.toastDispatcher?.start();
       deps.scheduler?.start();
     },
     onServerError(error, port) {

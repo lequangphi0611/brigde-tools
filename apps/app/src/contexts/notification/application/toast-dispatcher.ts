@@ -20,7 +20,11 @@ export interface ToastDispatcherDeps {
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
   /** Đồng hồ đo thời gian gửi (ms); mặc định `performance.now`. */
   readonly elapsedClock?: () => number;
+  /** Thời gian tối đa `stop()` chờ lần gửi đang chạy (mặc định bằng timeout gửi, 15 giây). */
+  readonly stopTimeoutMs?: number;
 }
+
+export const DEFAULT_STOP_TIMEOUT_MS = 15000;
 
 /**
  * Bộ gửi toast (ADR-0016): đọc hàng `pending` ngoài transaction, gửi tuần tự, tối đa một lần mỗi hàng
@@ -64,11 +68,23 @@ export class ToastDispatcher {
     return this.serial(() => this.loop(() => true));
   }
 
-  /** Không lấy hàng mới; lần gửi đang chạy để nguyên. Idempotent. */
-  stop(): void {
+  /**
+   * Không lấy hàng mới; lần gửi đang chạy không bị huỷ nhưng `stop()` chờ nó xong (tối đa `stopTimeoutMs`) để người
+   * gọi đóng DB sau đó. Idempotent.
+   */
+  async stop(): Promise<void> {
     this.looping = false;
     if (this.nudgeHandle) clearImmediate(this.nudgeHandle);
     this.nudgeHandle = null;
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, this.deps.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS);
+    });
+    try {
+      await Promise.race([this.tail, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private serial<T>(fn: () => Promise<T>): Promise<T> {

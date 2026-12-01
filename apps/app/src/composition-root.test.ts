@@ -15,6 +15,8 @@ import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
 import { loadMigrations } from "./shared/infrastructure/sqlite/migrations.ts";
 import { createApp } from "./server/app.ts";
 import { createLifecycle } from "./lifecycle.ts";
+import { RecordingNotifier } from "./test-harness/fakes.ts";
+import type { Notifier } from "./shared/ports/notifier.port.ts";
 
 let dir: string;
 /** Các test dựng lại nhánh thật trong cùng process không kiểm khoá (007a có test riêng). */
@@ -276,7 +278,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
 const FAKE_CLI = fileURLToPath(new URL("../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
 
 /** Dựng nhánh thật trong thư mục tạm với fake-gh + fake-claude-cli (006c); hẹn giờ của poller và worker đều do test điều khiển. */
-function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number>; initialIssue?: boolean } = {}) {
+function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number>; initialIssue?: boolean; notifier?: Notifier; platform?: NodeJS.Platform } = {}) {
   const marker = { owner: "OWNER-SECRET", title: "TITLE-SECRET", body: "BODY-SECRET" };
   const cliPath = path.join(dir, "cli.json");
   if (opts.cli !== "missing") {
@@ -293,7 +295,7 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
     nodeId, repo: "o/r", number: n, url: `https://x/${nodeId}`, title, body, assignees: [], updatedAt: "2026-11-03T00:00:00Z", comments: [],
   });
   const fixture = (extra: boolean): GitHubFixture => ({
-    project: { owner: marker.owner, ownerType: "org", number: 1 },
+    project: { owner: marker.owner, ownerType: "org", number: 1, title: "PROJECT-TITLE" },
     statusField: { name: "Status", kind: "single_select", options: [{ name: "Done", optionId: "o1" }] },
     items: [
       ...[1, 2].map((n) => ({ kind: "issue" as const, issue: iss(`I_${n}`, n) })),
@@ -312,6 +314,9 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
     gh: fake.config,
     schedule: (fn) => ((pollTimer = fn), () => {}),
     translationSchedule: (_fn, ms) => (workerTimers.push(ms), () => {}),
+    port: 4317,
+    ...(opts.notifier ? { notifier: opts.notifier } : {}),
+    ...(opts.platform ? { platform: opts.platform } : {}),
   });
   const closed: string[] = [];
   const exits: number[] = [];
@@ -471,7 +476,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
     await oneIssue(a, /^\[poll\] OK /);
     await vi.waitFor(() => expect(a.deps.storage.raw.prepare("SELECT status FROM job").all()).toEqual([{ status: "running" }]), { timeout: 15_000, interval: 25 });
     a.lifecycle.shutdown();
-    expect(a.exits).toEqual([0]);
+    await vi.waitFor(() => expect(a.exits).toEqual([0]));
     expect(a.lines).toContain("[queue] STOP running=1");
     const b = bootQueue({ initialIssue: true });
     expect(b.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "running", attempts: 1 }]);
@@ -484,3 +489,47 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
     await waitLine(a.lines, /^\[translate\] FAIL /);
   });
 });
+
+describe("007 nhánh thật: toast issue mới (AC-16, AC-17)", () => {
+  async function newIssueToast(a: ReturnType<typeof bootQueue>, until: RegExp) {
+    a.lifecycle.onListening();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, until);
+  }
+
+  it("AC-17 issue mới -> đúng 1 toast với tên project của fixture; restart trên cùng app.db -> 0 toast mới", async () => {
+    const notifier = new RecordingNotifier();
+    const a = bootQueue({ notifier });
+    await newIssueToast(a, /^\[toast\] OK /);
+    expect(a.lines.indexOf("[toast] START pending=0 interrupted=0")).toBeGreaterThan(a.lines.indexOf("[queue] START recovered=0 queued=0 failed=0"));
+    expect(notifier.sent).toHaveLength(1);
+    expect(notifier.sent[0]).toMatchObject({ title: "[vi] TITLE-SECRET", body: "Issue mới · PROJECT-TITLE" });
+    expect(notifier.sent[0]!.openUrl).toBe("http://localhost:4317/issues/I_NODE-SECRET");
+    for (const line of a.lines) for (const secret of [...SECRETS_007, "PROJECT-TITLE", "localhost"]) expect(line).not.toContain(secret);
+    a.lifecycle.shutdown();
+    await vi.waitFor(() => expect(a.exits).toEqual([0]));
+
+    const second = new RecordingNotifier();
+    const b = bootQueue({ notifier: second, initialIssue: true });
+    b.lifecycle.onListening();
+    await waitLine(b.lines, /^\[toast\] START pending=0 interrupted=0$/);
+    await waitLine(b.lines, /^\[poll\] OK /);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(second.sent).toHaveLength(0);
+    b.lifecycle.shutdown();
+    await vi.waitFor(() => expect(b.exits).toEqual([0]));
+  });
+
+  it("AC-16 nền tảng linux: FAIL unsupported_platform, hàng toast failed, job dịch vẫn OK", async () => {
+    const a = bootQueue({ platform: "linux" });
+    await newIssueToast(a, /^\[toast\] FAIL /);
+    expect(a.lines).toContain("[toast] FAIL kind=new_issue reason=unsupported_platform");
+    expect(a.lines.some((l) => l.startsWith("[translate] OK"))).toBe(true);
+    expect(a.deps.storage.raw.prepare("SELECT status, last_error FROM toast").all()).toEqual([{ status: "failed", last_error: "unsupported_platform" }]);
+    a.lifecycle.shutdown();
+    await vi.waitFor(() => expect(a.exits).toEqual([0]));
+  });
+});
+const SECRETS_007 = ["OWNER-SECRET", "NODE-SECRET", "TITLE-SECRET", "BODY-SECRET"];

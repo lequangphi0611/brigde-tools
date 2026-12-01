@@ -37,6 +37,12 @@ import { IssuePageQuery } from "./queries/issue-page.ts";
 import type { TrackingRepository } from "./contexts/tracking/application/tracking-repository.port.ts";
 import type { TranslationJobRepository } from "./contexts/translation/application/translation-job-repository.port.ts";
 import type { UnitOfWork } from "./shared/ports/unit-of-work.port.ts";
+import { RecordToastOnTranslationReady } from "./contexts/notification/application/record-toast-on-translation-ready.ts";
+import { ToastDispatcher } from "./contexts/notification/application/toast-dispatcher.ts";
+import { IssueToastContentReader } from "./contexts/notification/infrastructure/issue-toast-content-reader.ts";
+import { PowerShellToastNotifier } from "./contexts/notification/infrastructure/powershell-toast/powershell-toast-notifier.ts";
+import { SqliteToastRepository } from "./contexts/notification/infrastructure/sqlite-toast-repository.ts";
+import { UnsupportedPlatformNotifier } from "./contexts/notification/infrastructure/unsupported-platform-notifier.ts";
 
 /** Read model cho UI (ADR-0013); chỉ server HTTP dùng. */
 export interface Queries {
@@ -62,6 +68,8 @@ export interface Deps {
   scheduler?: PollScheduler;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
   translationWorker?: TranslationWorker;
+  /** Chỉ có ở nhánh thật (007): người gọi `start()` sau worker, `stop()` (chờ) trước khi đóng DB. Fake giữ trong `harness`. */
+  toastDispatcher?: ToastDispatcher;
   /** Chỉ có ở nhánh thật; test chạy trực tiếp một chu kỳ mà không chờ hẹn giờ. */
   pollCycle?: PollCycle;
   /** Chỉ có khi chạy fake — để mount test-harness routes. */
@@ -74,6 +82,8 @@ export interface Deps {
     /** Worker hàng đợi dịch (006): không tự chạy, test gọi `drain()`. */
     translationWorker: TranslationWorker;
     scriptedTranslator: ScriptedTranslator;
+    /** Bộ gửi toast (007): không tự chạy, test gọi `drain()`. */
+    toastDispatcher: ToastDispatcher;
   };
 }
 
@@ -93,6 +103,12 @@ export interface RealWiring {
   schedule?: (fn: () => void, delayMs: number) => () => void;
   /** Hẹn giờ tiêm vào cho `TranslationWorker` (test); riêng với `schedule` của poller. */
   translationSchedule?: (fn: () => void, delayMs: number) => () => void;
+  /** Cổng HTTP của app, để dựng `http://localhost:<port>` cho toast (mặc định `PORT` hoặc 4317). */
+  port?: number;
+  /** Nền tảng quyết định notifier thật (mặc định `process.platform`). */
+  platform?: NodeJS.Platform;
+  /** Tiêm notifier (test); bỏ qua thì `PowerShellToastNotifier` trên win32, ngược lại `UnsupportedPlatformNotifier`. */
+  notifier?: Notifier;
 }
 
 /** Ánh xạ cấu hình app sang tham số thuần của `PollCycle` (005b). */
@@ -101,9 +117,37 @@ function toPollProjectConfig(config: AppConfig): PollProjectConfig {
   return { owner, ownerType, number, statusField, closedStatuses: [...closedStatuses] };
 }
 
-/** Notifier không làm gì tới khi có toast thật (007). */
-class NoopNotifier implements Notifier {
-  async notify(): Promise<void> {}
+interface ToastWiring {
+  storage: Database;
+  tracking: TrackingRepository;
+  jobs: TranslationJobRepository;
+  unitOfWork: UnitOfWork;
+  bus: InProcessEventBus;
+  clock: Clock;
+  notifier: Notifier;
+  baseUrl: string;
+  log: (line: string) => void;
+}
+
+/** Notification (007, ADR-0016): ghi nhận trong transaction của `TranslationReady`, rồi đánh thức bộ gửi (chạy ngoài transaction). */
+function wireToasts(w: ToastWiring): ToastDispatcher {
+  const repository = new SqliteToastRepository(w.storage);
+  const dispatcher = new ToastDispatcher({
+    repository,
+    reader: new IssueToastContentReader(w.tracking, w.jobs),
+    notifier: w.notifier,
+    unitOfWork: w.unitOfWork,
+    clock: w.clock,
+    baseUrl: w.baseUrl,
+    log: w.log,
+    classifyStorageError: classifyStorageFailure,
+  });
+  const record = new RecordToastOnTranslationReady(repository, w.clock);
+  w.bus.subscribe("TranslationReady", (event) => {
+    record.handle(event);
+    dispatcher.nudge();
+  });
+  return dispatcher;
 }
 
 /** Nơi DUY NHẤT quyết định adapter thật hay fake. Nhánh thật cần `real` (từ `startup()`). */
@@ -147,6 +191,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       log: () => {},
       classifyStorageError: classifyStorageFailure,
     });
+    const toastDispatcher = wireToasts({
+      storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
+      baseUrl: `http://localhost:${process.env.PORT ?? 4317}`,
+      log: () => {},
+    });
     return {
       translator,
       github,
@@ -155,7 +204,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       settings: new SqliteSettingStore(storage),
       storage,
       queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
-      harness: { storage, github, notifier, clock, pollCycle, translationWorker, scriptedTranslator },
+      harness: { storage, github, notifier, clock, pollCycle, translationWorker, scriptedTranslator, toastDispatcher },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -191,6 +240,13 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     classifyStorageError: classifyStorageFailure,
     ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
   });
+  const platform = real.platform ?? process.platform;
+  const notifier = real.notifier ?? (platform === "win32" ? new PowerShellToastNotifier() : new UnsupportedPlatformNotifier());
+  const toastDispatcher = wireToasts({
+    storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
+    baseUrl: `http://localhost:${real.port ?? Number(process.env.PORT ?? 4317)}`,
+    log,
+  });
   const scheduler = new PollScheduler({
     // Đánh thức worker sau mỗi chu kỳ (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
     runCycle: async () => {
@@ -207,7 +263,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   return {
     translator,
     github,
-    notifier: new NoopNotifier(),
+    notifier,
     clock,
     settings: new SqliteSettingStore(storage),
     storage,
@@ -215,6 +271,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     scheduler,
     pollCycle,
     translationWorker,
+    toastDispatcher,
   };
 }
 

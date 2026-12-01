@@ -19,7 +19,7 @@ if (mode === "fake") {
     process.exit(started.exitCode);
   }
   instanceLock = started.instanceLock;
-  deps = buildDeps(mode, { config: started.config, storage: started.storage });
+  deps = buildDeps(mode, { config: started.config, storage: started.storage, port });
 }
 
 const app = createApp(deps);

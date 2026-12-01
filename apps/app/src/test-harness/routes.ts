@@ -3,6 +3,7 @@ import type { Database } from "../shared/infrastructure/sqlite/open-database.ts"
 import { clearAllTables } from "./clear-storage.ts";
 import type { PollCycle } from "../contexts/tracking/application/poll-cycle.ts";
 import type { TranslationWorker } from "../contexts/translation/application/translation-worker.ts";
+import type { ToastDispatcher } from "../contexts/notification/application/toast-dispatcher.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
 import type { TranslationFailureReason } from "@app/core-translate";
 import type { FakeGitHub, RecordingNotifier, ControllableClock } from "./fakes.ts";
@@ -21,6 +22,7 @@ export function testHarnessRoutes(deps: {
   pollCycle: PollCycle;
   translationWorker: TranslationWorker;
   scriptedTranslator: ScriptedTranslator;
+  toastDispatcher: ToastDispatcher;
 }) {
   const r = new Hono();
   r.post("/reset", (c) => {
@@ -41,8 +43,12 @@ export function testHarnessRoutes(deps: {
     return c.json({ ok: true });
   });
   r.post("/poll", async (c) => c.json(await deps.pollCycle.run()));
-  /** Chạy hàng đợi dịch tới khi hết job chạy được tại giờ hiện tại (006); trả `TranslationReport`. */
-  r.post("/translate", async (c) => c.json(await deps.translationWorker.drain()));
+  /** Chạy hàng đợi dịch tới khi hết job chạy được tại giờ hiện tại (006), rồi gửi hết toast đang chờ (007); trả `TranslationReport`. */
+  r.post("/translate", async (c) => {
+    const report = await deps.translationWorker.drain();
+    await deps.toastDispatcher.drain();
+    return c.json(report);
+  });
   /** Nạp lỗi cho `count` lần dịch kế tiếp. */
   r.post("/translator/failures", async (c) => {
     const { count, reason } = await c.req.json<{ count: number; reason: TranslationFailureReason }>();

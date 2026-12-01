@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createLifecycle, formatListenError } from "./lifecycle.ts";
 
-function setup(opts: { recover?: () => void; running?: number; fake?: boolean } = {}) {
+function setup(opts: { recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> } } = {}) {
   const calls: string[] = [];
   const exits: number[] = [];
   const deps = opts.fake
@@ -16,6 +16,17 @@ function setup(opts: { recover?: () => void; running?: number; fake?: boolean } 
           stop: () => calls.push("worker.stop"),
           running: () => opts.running ?? 0,
         },
+        ...(opts.toast
+          ? {
+              toastDispatcher: {
+                start: () => calls.push("toast.start"),
+                stop: () => {
+                  calls.push("toast.stop");
+                  return opts.toast!.stop().then(() => void calls.push("toast.stopped"));
+                },
+              },
+            }
+          : {}),
         scheduler: { start: () => calls.push("scheduler.start"), stop: () => calls.push("scheduler.stop") },
         storage: { close: () => calls.push("db.close") },
         instanceLock: { release: () => calls.push("lock.release") },
@@ -129,5 +140,48 @@ describe("lifecycle (006c AC-9)", () => {
     expect(calls).toEqual(["[queue] STOP running=0", "server.close", "db.close", "drain"]);
     release();
     expect(calls.at(-1)).toBe("exit 0");
+  });
+});
+
+describe("007 AC-17 thứ tự có bộ gửi toast", () => {
+  it("onListening: worker.recover → worker.start → toast.start → scheduler.start", () => {
+    const { lifecycle, calls } = setup({ toast: { stop: async () => {} } });
+    lifecycle.onListening();
+    expect(calls).toEqual(["worker.recover", "worker.start", "toast.start", "scheduler.start"]);
+  });
+
+  it("shutdown: worker.stop → toast.stop (chờ xong) → scheduler.stop → STOP → server → DB → khoá → thoát 0", async () => {
+    let finishSend: () => void = () => {};
+    const { lifecycle, calls, exits } = setup({ toast: { stop: () => new Promise<void>((r) => (finishSend = r)) } });
+    lifecycle.shutdown();
+    expect(calls).toEqual(["worker.stop", "toast.stop"]);
+    expect(exits).toEqual([]);
+    finishSend();
+    await new Promise((r) => setImmediate(r));
+    expect(calls).toEqual(["worker.stop", "toast.stop", "toast.stopped", "scheduler.stop", "[queue] STOP running=0", "server.close", "db.close", "lock.release", "exit 0"]);
+    lifecycle.shutdown();
+    expect(calls).toHaveLength(9);
+  });
+
+  it("toast.stop bị từ chối: vẫn đi hết các bước tắt", async () => {
+    const { lifecycle, calls } = setup({ toast: { stop: () => Promise.reject(new Error("x")) } });
+    lifecycle.shutdown();
+    await new Promise((r) => setImmediate(r));
+    expect(calls.at(-1)).toBe("exit 0");
+    expect(calls).toContain("db.close");
+  });
+
+  it("recover lỗi: không toast.start; vẫn gọi toast.stop khi tắt", async () => {
+    const { lifecycle, calls } = setup({
+      toast: { stop: async () => {} },
+      recover: () => {
+        throw new Error("x");
+      },
+    });
+    lifecycle.onListening();
+    await new Promise((r) => setImmediate(r));
+    expect(calls).not.toContain("toast.start");
+    expect(calls).toContain("toast.stop");
+    expect(calls.at(-1)).toBe("exit 1");
   });
 });
