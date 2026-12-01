@@ -99,7 +99,8 @@ Thứ tự làm (user chốt 2026-12-01): 008 → 007a → 007 → 011 → 009 (
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 013 | Thêm project bằng URL (`orgs/…` hoặc `users/…`): kiểm quyền truy cập, lấy tên project và danh sách repo (thay phần `project` của `config.json` từ 005c). **Lưu ý (phát hiện ở 008, 2026-12-01):** bảng `issue` có PK = node id và chỉ một `project_id` (`0003-tracking.sql`) → cùng một issue nằm trên 2 board sẽ xung đột khi có project thứ hai; cần tách quan hệ issue ↔ project nhiều-nhiều bằng migration mới (`PollCycle`, `trackingDecision`, quy tắc close theo project phải xét lại). Lọc theo project là query của trang danh sách (`/?project=…`), URL trang issue không chứa project | Tracking | có | M | 005b, 005c |
+| 022 | (User đề xuất 2026-12-01, chuẩn bị cho onboarding) App khởi động được khi chưa có project: `pnpm start` không còn `[startup] FAIL` vì thiếu `project` trong `config.json`; server lên, poller nằm im, `/` chuyển sang màn onboarding. Làm trước 013 | hạ tầng | có | S | 005c |
+| 013 | (**Hướng onboarding**, user đồng ý ghi 2026-12-01: thêm project bằng wizard nhiều bước — kiểm `gh`/`GH_HOST` và `claude -p` (dùng chung code kiểm của 009) → dán URL, kiểm quyền, hiện tên + repo → chọn field Status và giá trị "đã đóng" → xác nhận, lần quét đầu chỉ lấy mốc; nút "Thêm project" về sau dùng lại bước 2–4. Câu hỏi mở cho GATE 1: wizard có gồm bước kiểm `gh`/`claude` không; `GH_HOST` nhập từ UI hay giữ biến môi trường; có cần tách 013a/013b) Thêm project bằng URL (`orgs/…` hoặc `users/…`): kiểm quyền truy cập, lấy tên project và danh sách repo (thay phần `project` của `config.json` từ 005c). **Lưu ý (phát hiện ở 008, 2026-12-01):** bảng `issue` có PK = node id và chỉ một `project_id` (`0003-tracking.sql`) → cùng một issue nằm trên 2 board sẽ xung đột khi có project thứ hai; cần tách quan hệ issue ↔ project nhiều-nhiều bằng migration mới (`PollCycle`, `trackingDecision`, quy tắc close theo project phải xét lại). Lọc theo project là query của trang danh sách (`/?project=…`), URL trang issue không chứa project | Tracking | có | M | 005b, 005c |
 | 014 | Quy tắc thông báo theo project (issue mới / assign hoặc mention tôi / comment mới) và chu kỳ poll; phát hiện assign/mention; thêm mức ưu tiên "liên quan tới tôi" cho hàng đợi dịch (chuyển từ 006, cột `priority` đã có) | Notification | có | M | 007, 013 |
 | 015 | Quản lý glossary: chung và riêng từng project | Translation | có | S | 002 |
 | 016 | Xoá project (dữ liệu và job liên quan) | Tracking | có | S | 013 |
@@ -121,7 +122,7 @@ Thứ tự làm (user chốt 2026-12-01): 008 → 007a → 007 → 011 → 009 (
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 020 | Cài / gỡ chạy nền khi đăng nhập (Task Scheduler), cổng cố định. Phần "chỉ một instance" đã chuyển sang 007a (2026-12-01, ADR-0015); có thể bật thêm tuỳ chọn "Do not start a new instance" của Task Scheduler | vận hành | – | S | M2 (cần 005c: `pnpm start`), 007a |
-| 021 | Hướng dẫn cài đặt lần đầu (gh, Claude CLI, file cấu hình) và trang tình trạng đầy đủ | vận hành | có | S | 009 |
+| 021 | Hướng dẫn cài đặt lần đầu (gh, Claude CLI, file cấu hình) và trang tình trạng đầy đủ. (Ghi chú 2026-12-01: phần hướng dẫn cài đặt lần đầu có thể gộp vào wizard onboarding của 013) | vận hành | có | S | 009 |
 
 **Nghiệm thu MVP (trên máy thật, có checklist ghi lại):**
 - [ ] Thêm hai project bằng URL, không bị báo dồn issue cũ
