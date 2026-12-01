@@ -79,6 +79,19 @@ class Env {
   concurrency = 2;
   concurrencyFn: (() => number) | null = null;
   logHook: ((line: string) => void) | null = null;
+  /** Hẹn giờ giả: ghi delay, test tự kích. */
+  timers: Array<{ fn: () => void; delayMs: number; cancelled: boolean }> = [];
+  get liveTimers() {
+    return this.timers.filter((t) => !t.cancelled);
+  }
+  get lastDelay() {
+    return this.liveTimers.at(-1)?.delayMs;
+  }
+  fire() {
+    const t = this.liveTimers.at(-1)!;
+    t.cancelled = true;
+    t.fn();
+  }
   policy: RetryPolicy = DEFAULT_RETRY_POLICY;
   worker!: TranslationWorker;
   cache!: CachingTranslator;
@@ -101,6 +114,13 @@ class Env {
         this.logHook?.(l);
       },
       classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
+      schedule: (fn, delayMs) => {
+        const t = { fn, delayMs, cancelled: false };
+        this.timers.push(t);
+        return () => {
+          t.cancelled = true;
+        };
+      },
     });
   }
   enqueue(issueId: string, contentIds: string[], reason: ContentChange["reason"], at = iso("10:00")) {
@@ -722,5 +742,150 @@ describe("006c AC-2 worker đọc concurrency từ file mỗi lần bơm", () =>
     await env.worker.drain();
     expect(env.probe.calls).toHaveLength(3);
     expect(env.repo.list()).toEqual([]);
+  });
+});
+
+describe("006c AC-6 vòng lặp", () => {
+  it("start bơm ngay; timer theo next_attempt_at sớm nhất, trần 60s, nhịp 60s; kích timer lấy job tới hạn", async () => {
+    setIssueA();
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures.push(new TranslationFailure("timeout", "x"));
+    env.worker.start();
+    await flush();
+    expect(env.sentIssues()).toEqual(["A"]);
+    expect(env.repo.list()[0]).toMatchObject({ nextAttemptAt: iso("10:01") });
+    expect(env.liveTimers).toHaveLength(1);
+    expect(env.lastDelay).toBe(60_000);
+
+    // job B hẹn 10:00:20
+    env.enqueue("B", ["title:B"], "new_issue");
+    const b = env.repo.claimNext(iso("10:00"))!;
+    env.repo.reschedule(b.id, { attempts: 1, nextAttemptAt: iso("10:00", "20"), lastError: "timeout" }, iso("10:00"));
+    env.worker.nudge();
+    await flush();
+    expect(env.lastDelay).toBe(20_000);
+    expect(env.liveTimers).toHaveLength(1);
+
+    env.clock.set(iso("10:00", "20"));
+    env.fire();
+    await flush();
+    expect(env.sentIssues()).toEqual(["A", "B"]);
+    env.worker.stop();
+  });
+
+  it("không có job hẹn giờ: 60s; job hẹn cách 2 giờ: vẫn 60s", async () => {
+    env.worker.start();
+    expect(env.lastDelay).toBe(60_000);
+    env.enqueue("A", ["title:A"], "new_issue");
+    const j = env.repo.claimNext(iso("10:00"))!;
+    env.repo.reschedule(j.id, { attempts: 1, nextAttemptAt: iso("12:00"), lastError: "timeout" }, iso("10:00"));
+    env.worker.nudge();
+    await flush();
+    expect(env.lastDelay).toBe(60_000);
+    env.worker.stop();
+  });
+
+  it("delay tối thiểu 1s", async () => {
+    env.worker.start();
+    env.enqueue("A", ["title:A"], "new_issue");
+    const j = env.repo.claimNext(iso("10:00"))!;
+    env.repo.reschedule(j.id, { attempts: 1, nextAttemptAt: "2026-11-20T10:00:00.100Z", lastError: "timeout" }, iso("10:00"));
+    env.worker.nudge();
+    await flush();
+    expect(env.lastDelay).toBe(1_000);
+    env.worker.stop();
+  });
+
+  it("start lần hai không làm gì", () => {
+    env.worker.start();
+    env.worker.start();
+    expect(env.liveTimers).toHaveLength(1);
+    env.worker.stop();
+  });
+
+  it("claim ném lỗi lưu trữ: log FAIL storage, vẫn còn timer 60s, lần kích sau claim lại được", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    const real = env.repo.claimNext.bind(env.repo);
+    let broken = true;
+    env.repo.claimNext = (now) => {
+      if (broken) throw Object.assign(new Error("busy"), { code: "ERR_SQLITE_ERROR", errcode: 5 });
+      return real(now);
+    };
+    env.worker.start();
+    await flush();
+    expect(env.logs.some((l) => l.startsWith("[translate] FAIL storage"))).toBe(true);
+    expect(env.lastDelay).toBe(60_000);
+    broken = false;
+    env.fire();
+    await flush();
+    expect(env.sentIssues()).toEqual(["A"]);
+    env.worker.stop();
+  });
+
+  it("nudge gộp nhiều lần; không làm gì khi chưa start", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.worker.nudge();
+    await flush();
+    expect(env.probe.calls).toHaveLength(0);
+    env.worker.start();
+    await flush();
+    env.worker.stop();
+  });
+});
+
+describe("006c AC-8 stop()", () => {
+  it("không còn timer; job đang chạy xong bình thường, job B không được lấy; stop lần hai không lỗi", async () => {
+    env.concurrency = 1;
+    setIssueA();
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.enqueue("B", ["title:B"], "new_issue", iso("10:00", "01"));
+    env.probe.hold = true;
+    env.worker.start();
+    await flush();
+    expect(env.probe.pending).toHaveLength(1);
+    env.worker.stop();
+    expect(env.liveTimers).toHaveLength(0);
+    env.probe.hold = false;
+    env.probe.pending.shift()!.release();
+    await flush();
+    expect(env.repo.getTranslation("title:A")).toBeDefined();
+    expect(env.repo.list().map((j) => [j.issueId, j.status])).toEqual([["B", "queued"]]);
+    expect(env.liveTimers).toHaveLength(0);
+    expect(() => env.worker.stop()).not.toThrow();
+  });
+
+  it("nudge đang chờ bị huỷ khi stop", async () => {
+    setIssueA();
+    env.worker.start();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.worker.nudge();
+    env.worker.stop();
+    await flush();
+    expect(env.probe.calls).toHaveLength(0);
+  });
+
+  it("DB đóng rồi translator mới trả: không crash, không unhandled rejection", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.hold = true;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => unhandled.push(e);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      env.worker.start();
+      await flush();
+      env.worker.stop();
+      env.db.close();
+      env.probe.hold = false;
+      env.probe.pending.shift()!.release();
+      await flush();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 });

@@ -24,13 +24,31 @@ export interface TranslationWorkerDeps {
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
   /** Đồng hồ đo thời gian chạy (ms); mặc định `performance.now`. */
   readonly elapsedClock?: () => number;
+  /** Hẹn giờ cho vòng lặp `start()`; trả hàm huỷ. Mặc định `setTimeout` (unref). Riêng với `PollScheduler` để test điều khiển độc lập. */
+  readonly schedule?: (fn: () => void, delayMs: number) => () => void;
 }
+
+const MIN_ARM_MS = 1_000;
+/** Nhịp an toàn và trần của timer: bù lần bơm bị lỡ (lỗi lưu trữ, đồng hồ nhảy, máy ngủ). */
+const MAX_ARM_MS = 60_000;
+
+const defaultSchedule: NonNullable<TranslationWorkerDeps["schedule"]> = (fn, delayMs) => {
+  const handle = setTimeout(fn, delayMs);
+  handle.unref();
+  return () => clearTimeout(handle);
+};
 
 /** Worker của hàng đợi dịch (ADR-0012): lấy job, dịch, ghi kết quả, thử lại, khôi phục. */
 export class TranslationWorker {
   private readonly inFlight = new Set<Promise<void>>();
   private tally = { ok: 0, retried: 0, failed: 0, skipped: 0 };
   private draining: Promise<TranslationReport> | null = null;
+  /** Vòng lặp nền (`start()`/`stop()`); fake và `drain()` không dùng. */
+  private looping = false;
+  /** Sau `stop()` thì `pump()` không lấy job mới (kể cả `finally → pump()` của job đang chạy). */
+  private stopped = false;
+  private cancelTimer: (() => void) | null = null;
+  private nudgeHandle: NodeJS.Immediate | null = null;
 
   constructor(private readonly deps: TranslationWorkerDeps) {
     // Delay 0 làm job lỗi được lấy lại ngay trong cùng `drain()` (vòng lặp vô hạn).
@@ -59,8 +77,67 @@ export class TranslationWorker {
     log(formatQueueStartLine({ recovered, queued: counts.queued, failed: counts.failed }));
   }
 
+  /** Số job worker này đang chạy. */
+  running(): number {
+    return this.inFlight.size;
+  }
+
+  /** Bật vòng lặp: bơm ngay rồi hẹn timer. Gọi lần hai khi đang chạy: không làm gì. */
+  start(): void {
+    if (this.looping) return;
+    this.looping = true;
+    this.stopped = false;
+    this.pump();
+    this.arm();
+  }
+
+  /** Tắt vòng lặp, huỷ timer và `nudge` đang chờ. Job đang chạy để nguyên. Idempotent. */
+  stop(): void {
+    this.looping = false;
+    this.stopped = true;
+    this.cancelTimer?.();
+    this.cancelTimer = null;
+    if (this.nudgeHandle) clearImmediate(this.nudgeHandle);
+    this.nudgeHandle = null;
+  }
+
+  /** Đánh thức worker (sau chu kỳ poll): hẹn một lần `pump()` + `arm()`; gộp nhiều lần gọi. Không làm gì khi chưa `start()` hoặc đã `stop()`. */
+  nudge(): void {
+    if (!this.looping || this.nudgeHandle) return;
+    this.nudgeHandle = setImmediate(() => {
+      this.nudgeHandle = null;
+      if (!this.looping) return;
+      this.pump();
+      this.arm();
+    });
+  }
+
+  /** Một timer `clamp(next_attempt_at sớm nhất − now, 1s, 60s)`; không có job hẹn giờ thì 60s. Mỗi lần thức tính lại theo giờ hệ thống. */
+  private arm(): void {
+    this.cancelTimer?.();
+    this.cancelTimer = null;
+    if (!this.looping) return;
+    let delay = MAX_ARM_MS;
+    try {
+      const now = this.deps.clock.now();
+      const earliest = this.deps.repository.earliestNextAttemptAt(now.toISOString());
+      if (earliest !== undefined) delay = Math.min(MAX_ARM_MS, Math.max(MIN_ARM_MS, Date.parse(earliest) - now.getTime()));
+    } catch (e) {
+      this.logError(e);
+    }
+    if (!Number.isFinite(delay)) delay = MAX_ARM_MS;
+    const schedule = this.deps.schedule ?? defaultSchedule;
+    this.cancelTimer = schedule(() => {
+      this.cancelTimer = null;
+      if (!this.looping) return;
+      this.pump();
+      this.arm();
+    }, delay);
+  }
+
   /** Lấp đầy slot rảnh bằng job chạy được ngay; không đợi job chạy xong. */
   pump(): void {
+    if (this.stopped) return;
     const { repository, unitOfWork, clock } = this.deps;
     for (;;) {
       if (this.inFlight.size >= this.slots()) return;
@@ -75,6 +152,7 @@ export class TranslationWorker {
       const running = this.run(job).finally(() => {
         this.inFlight.delete(running);
         this.pump();
+        this.arm(); // job vừa hẹn thử lại có thể làm `next_attempt_at` sớm nhất đổi
       });
       this.inFlight.add(running);
     }

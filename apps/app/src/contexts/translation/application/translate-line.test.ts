@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatQueueStartLine, formatTranslateLine, type TranslateOutcome } from "./translate-line.ts";
+import { formatQueueFailLine, formatQueueStartLine, formatQueueStopLine, formatTranslateLine, type TranslateOutcome } from "./translate-line.ts";
 
 describe("AC-23 dòng log chỉ có mã và số", () => {
   const cases: Array<[TranslateOutcome, string]> = [
@@ -23,5 +23,15 @@ describe("AC-23 dòng log chỉ có mã và số", () => {
   it("kiểu outcome không có chỗ cho owner, node id, ContentId, title, text (mọi trường là số hoặc mã)", () => {
     const line = formatTranslateLine({ kind: "ok", jobId: 1, segments: 1, chars: 5, engine: "called", attempt: 1, ms: 1 });
     expect(line).not.toMatch(/title:|body:|comment:|owner/);
+  });
+});
+
+describe("006c AC-13 dòng [queue] mới", () => {
+  it("STOP và FAIL chỉ có mã và số", () => {
+    expect(formatQueueStopLine({ running: 0 })).toBe("[queue] STOP running=0");
+    expect(formatQueueStopLine({ running: 2 })).toBe("[queue] STOP running=2");
+    expect(formatQueueFailLine({ kind: "storage", sqliteCode: 5 })).toBe("[queue] FAIL storage sqlite=5");
+    expect(formatQueueFailLine({ kind: "storage" })).toBe("[queue] FAIL storage");
+    expect(formatQueueFailLine({ kind: "internal" })).toBe("[queue] FAIL internal");
   });
 });

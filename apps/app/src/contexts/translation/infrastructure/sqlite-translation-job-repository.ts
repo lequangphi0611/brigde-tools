@@ -127,6 +127,13 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     return running.length;
   }
 
+  earliestNextAttemptAt(now: string): string | undefined {
+    const row = this.db.raw
+      .prepare("SELECT MIN(next_attempt_at) AS at FROM job WHERE status = 'queued' AND next_attempt_at > ?")
+      .get(now) as { at: string | null } | undefined;
+    return row?.at ?? undefined;
+  }
+
   counts(): JobCounts {
     const rows = this.db.raw.prepare("SELECT status, count(*) n FROM job GROUP BY status").all() as Array<{ status: JobStatus; n: number }>;
     const by = (s: JobStatus) => rows.find((r) => r.status === s)?.n ?? 0;

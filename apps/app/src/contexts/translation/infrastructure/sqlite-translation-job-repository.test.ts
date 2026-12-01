@@ -298,3 +298,18 @@ describe("006c AC-5 chuyển trạng thái chỉ từ running", () => {
     expect(() => repo.fail(999, "bad_output", T("10:00"))).toThrow();
   });
 });
+
+describe("006c earliestNextAttemptAt", () => {
+  it("nhỏ nhất của job queued có next_attempt_at > now; bỏ qua null, quá khứ, job không queued", () => {
+    expect(repo.earliestNextAttemptAt(T("10:00"))).toBeUndefined();
+    for (const [id, at] of [["A", "10:05"], ["B", "10:02"], ["C", "09:00"]] as const) {
+      repo.enqueue(change(id, [`title:${id}`], "new_issue"));
+      const j = repo.claimNext(T("10:00"))!;
+      repo.reschedule(j.id, { attempts: 1, nextAttemptAt: T(at), lastError: "timeout" }, T("10:00"));
+    }
+    repo.enqueue(change("D", ["title:D"], "new_issue")); // next_attempt_at NULL
+    expect(repo.earliestNextAttemptAt(T("10:00"))).toBe(T("10:02"));
+    expect(repo.earliestNextAttemptAt(T("10:02"))).toBe(T("10:05"));
+    expect(repo.earliestNextAttemptAt(T("10:05"))).toBeUndefined();
+  });
+});

@@ -36,6 +36,17 @@ export function formatQueueStartLine(s: { recovered: number; queued: number; fai
   return `[queue] START recovered=${s.recovered} queued=${s.queued} failed=${s.failed}`;
 }
 
+export function formatQueueStopLine(s: { running: number }): string {
+  return `[queue] STOP running=${s.running}`;
+}
+
+export type QueueFailure = { kind: "storage"; sqliteCode?: number } | { kind: "internal" };
+
+export function formatQueueFailLine(f: QueueFailure): string {
+  if (f.kind === "internal") return "[queue] FAIL internal";
+  return f.sqliteCode !== undefined ? `[queue] FAIL storage sqlite=${f.sqliteCode}` : "[queue] FAIL storage";
+}
+
 /** Kết quả một lần `drain()`. `remaining` = job còn `queued` hoặc `running`. */
 export interface TranslationReport {
   readonly ok: number;

@@ -47,6 +47,8 @@ export interface TranslationJobRepository {
    * (`attempts >= maxAttempts`, vd làm process chết nhiều lần) → failed `internal` (gộp như `fail`). Trả số job được xử lý.
    */
   recover(now: string, maxAttempts: number): number;
+  /** `next_attempt_at` nhỏ nhất của các job `queued` có `next_attempt_at > now` (hẹn timer của worker); không có thì `undefined`. */
+  earliestNextAttemptAt(now: string): string | undefined;
   counts(): JobCounts;
   get(jobId: number): TranslationJob | undefined;
   /** Mọi job theo `id` (cho test, 009). */
