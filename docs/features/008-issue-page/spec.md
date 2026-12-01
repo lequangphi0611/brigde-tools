@@ -1,6 +1,6 @@
 # 008 — Trang issue: tiếng Việt và tiếng Nhật song song
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Context: Tracking (issue, nội dung gốc, quy tắc close); đọc thêm từ Translation phía app (`content_translation`, `job`, ADR-0012) qua read model ghép ở tầng query (ADR-0013, Proposed); hạ tầng HTTP (`apps/app/src/server`) và web (`apps/app/web`)
 - Cần UI: có
 
