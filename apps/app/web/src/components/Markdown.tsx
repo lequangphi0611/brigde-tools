@@ -1,8 +1,9 @@
-import type { ComponentProps } from "react";
+import { memo, type ComponentProps } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
+import { htmlBlockExtension } from "./markdown-html-blocks.ts";
 type PluggableList = NonNullable<ComponentProps<typeof ReactMarkdown>["remarkPlugins"]>;
 
 /**
@@ -16,13 +17,13 @@ const schema = {
 };
 
 /**
- * Tắt `htmlFlow` của micromark: HTML trong markdown luôn là HTML nội dòng (như văn bản), nên một dòng `<img ...>` hay `<script>`
- * không nuốt các dòng markdown phía sau cho tới dòng trống (khối HTML kiểu CommonMark loại 7). Sau đó `rehype-raw` + `rehype-sanitize`
- * vẫn lọc như thường. Ghi nhận ở ADR-0014.
+ * Tắt `htmlFlow` của micromark: HTML trong markdown mặc định là HTML nội dòng, nên một dòng `<img ...>` không nuốt các dòng markdown
+ * phía sau cho tới dòng trống (khối HTML loại 7). Thêm lại chỉ khối cần dòng đóng (comment, `<pre>`, `<script>`...) ở
+ * `markdown-html-blocks.ts` để chúng vượt được dòng trống. `rehype-raw` + `rehype-sanitize` vẫn lọc. Ghi nhận ở ADR-0014.
  */
 const remarkNoHtmlFlow = function (this: { data(): Record<string, unknown> }): void {
   const data = this.data() as { micromarkExtensions?: unknown[] };
-  (data.micromarkExtensions ??= []).push({ disable: { null: ["htmlFlow"] } });
+  (data.micromarkExtensions ??= []).push({ disable: { null: ["htmlFlow"] } }, htmlBlockExtension);
 } as unknown as PluggableList[number];
 
 const SAFE_HREF = /^(?:https?:|mailto:)/i;
@@ -43,7 +44,8 @@ const components: ComponentProps<typeof ReactMarkdown>["components"] = {
   },
 };
 
-export function Markdown({ text }: { readonly text: string }) {
+/** `memo` theo `text`: poll 3 giây không parse lại markdown khi nội dung không đổi. */
+export const Markdown = memo(function Markdown({ text }: { readonly text: string }) {
   return (
     <div className="md">
       <ReactMarkdown remarkPlugins={[remarkGfm, remarkNoHtmlFlow]} rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]} components={components}>
@@ -51,4 +53,4 @@ export function Markdown({ text }: { readonly text: string }) {
       </ReactMarkdown>
     </div>
   );
-}
+});

@@ -53,3 +53,46 @@ describe("Markdown an toàn (ADR-0014)", () => {
     expect(out).toContain("<b>đậm</b>");
   });
 });
+
+describe("Khối HTML cần dòng đóng (ADR-0014)", () => {
+  it("comment nhiều đoạn không hiện, chữ sau đó hiện", () => {
+    const out = html("<!--\nテンプレートの説明です。\n\n消してください\n-->\n本文です");
+    expect(out).not.toMatch(/テンプレート|消してください|&lt;|--&gt;/);
+    expect(out).toContain("本文です");
+  });
+
+  it("comment ngay sau một đoạn không nuốt đoạn đó", () => {
+    const out = html("前の行\n<!-- a\n\nb -->\n後の行");
+    expect(out).toContain("前の行");
+    expect(out).toContain("後の行");
+    expect(out).not.toMatch(/&lt;|a\n|b -->/);
+  });
+
+  it("comment trong code block và inline code giữ nguyên chữ", () => {
+    const out = html("```html\n<!--\nkeep\n\nthis\n-->\n```\n\n`<!-- x -->`");
+    expect(out).toContain("&lt;!--\nkeep\n\nthis\n--&gt;");
+    expect(out).toContain("<code>&lt;!-- x --&gt;</code>");
+  });
+
+  it("comment không đóng thì không nuốt phần còn lại", () => {
+    expect(html("<!-- chưa đóng\n\n本文です")).toContain("本文です");
+  });
+
+  it("<pre> HTML qua dòng trống giữ thành pre, không bị hiểu thành markdown", () => {
+    const out = html("<pre>\n**a**\n\n# b\n</pre>\n後");
+    expect(out).toContain("<pre>");
+    expect(out).toContain("**a**");
+    expect(out).not.toMatch(/<strong>|<h1>/);
+    expect(out).toContain("後");
+  });
+
+  it("script nhiều đoạn bị bỏ cả nội dung", () => {
+    const out = html("<script>\nalert(1)\n\nalert(2)\n</script>\n本文です");
+    expect(out).not.toMatch(/alert|<script/);
+    expect(out).toContain("本文です");
+  });
+
+  it("dòng <img> đứng riêng vẫn không nuốt dòng sau", () => {
+    expect(html('<img src="https://x.example/a.png">\n[リンク](https://x.example)')).toContain("<a href");
+  });
+});
