@@ -6,7 +6,7 @@
 
 ## Bối cảnh
 - Notification nghe `TranslationReady` (ADR-0011/0012). Handler chạy đồng bộ trong transaction của worker (cùng lúc lưu `content_translation` và xoá job), không được làm I/O ngoài DB; gửi toast là spawn `powershell.exe` (dưới 1 giây, có thể treo).
-- Yêu cầu: issue mới báo **đúng một lần**: không báo lại khi restart, khi `recover` chạy lại job, khi dịch lại vì issue bị sửa (`ContentChanged(edited)`), khi job đã lỗi được mở lại.
+- Yêu cầu: issue mới báo **đúng một lần**: không báo lại khi restart, khi `recover` chạy lại job, khi dịch lại vì issue bị sửa (`ContentChanged(edited)`), khi job đã lỗi được mở lại (job mở lại không tạo toast thứ hai). Hệ quả đã chấp nhận (2026-12-01): issue mới lỗi `input_too_large` rồi được sửa và dịch xong thì không bao giờ có toast, vì `dropOld` trong `translation-job.ts` bỏ reason `new_issue`; muốn báo thì tách story riêng vì đụng hành vi của 006.
 - Title là dữ liệu không tin cậy (người ngoài viết được issue). ADR-0005 dựng XML phía Node, base64 rồi **nhúng vào script** truyền qua `-EncodedCommand`: dữ liệu đã mã hoá nên không tiêm được, nhưng vẫn nằm trong argv (thấy được trong danh sách process, giới hạn độ dài dòng lệnh ~32K ký tự) và script thay đổi theo dữ liệu.
 - stdin của `powershell.exe` 5.1 đọc theo code page OEM của console: chuyển UTF-8 tiếng Việt qua stdin dạng text thô có thể hỏng dấu.
 
