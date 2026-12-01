@@ -11,8 +11,8 @@ Phạm vi: chỉ token. Component do từng story tự viết bằng CSS thườ
 - **Son `--shu`** chỉ dùng để đánh dấu bản gốc tiếng Nhật (nhãn JA). Không dùng cho lỗi.
 - Nền: `--bg` (vùng đọc) → `--surface-1` (sidebar, thanh công cụ) → `--surface-2` (hover, đang chọn). Cột tiếng Nhật dùng `--ja-surface`, code dùng `--code-surface`.
 - Trạng thái luôn có chữ, không chỉ dựa vào màu: `--status-translating`, `--status-failed`, `--status-ok`, `--status-paused`, mỗi cái kèm nền `-bg` (riêng tạm dừng dùng nền `--surface-2`).
-- Phân tách bằng `--border` 1px, không đổ bóng. `--shadow-popover` chỉ dùng cho menu nổi.
+- Phân tách bằng `--border` 1px, không đổ bóng. `--border-subtle` (008) chỉ cho đường chia **trang trí** (mép sidebar, đáy thanh trên, giữa khối, giữa hàng danh sách); ranh giới control (ô nhập, nút có viền) vẫn `--border-strong`. `--shadow-popover` chỉ dùng cho menu nổi.
 - Font hệ thống Windows, không tải font ngoài: `--font-sans` (Segoe UI, cho tiếng Việt), `--font-ja` (Yu Gothic UI; tự áp cho `:lang(ja)`), `--font-mono` (Cascadia Mono).
-- Kiểu chữ là class `.t-title-page`, `.t-title-section`, `.t-body`, `.t-body-strong`, `.t-meta`, `.t-label`, `.t-body-ja`, `.t-code`.
-- Khoảng cách theo lưới 4px: `--space-1/2/3/4/6/8`. Bo góc: `--radius-sm/md/lg/pill`. Layout: `--measure` (72ch), `--sidebar-width`, `--content-max`.
+- Kiểu chữ là class `.t-title-page`, `.t-title-section`, `.t-body`, `.t-body-strong`, `.t-meta`, `.t-label`, `.t-body-ja`, `.t-code`, `.t-ui` (008: 13px/20px/500, chữ giao diện: sidebar, thanh trên, nút, segmented; không dùng cho nội dung đọc).
+- Khoảng cách theo lưới 4px: `--space-1/2/3/4/6/8`. Bo góc: `--radius-sm/md/lg/pill`. Layout: `--measure` (72ch), `--sidebar-width` (240px, 008), `--content-max`, `--topbar-h` (48px, thanh trên của vùng nội dung, 008). Chiều cao control gọn `--control-h` (32px: nút, mục điều hướng; 008); segmented và nút trong hàng meta 28px.
 - Mọi cặp chữ/nền đạt 4.5:1 ở cả hai theme. Viền ô nhập `--border-strong` đạt 3:1.

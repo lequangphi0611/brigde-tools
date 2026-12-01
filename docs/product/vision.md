@@ -18,6 +18,7 @@ Tool chạy nền trên Windows, theo dõi các GitHub Projects (v2) tiếng Nh�
 | Glossary | Chung + riêng từng project | | |
 | Listen/unlisten | Toàn cục, project, issue | | Đồng bộ subscribe lên GitHub |
 | Lõi dịch | Package `core-translate` dùng chung với tool dịch chat | | |
+| Ứng dụng chứa | Một tool "Issue Translator" trong app localhost "Bridge Tools" (shell có sidebar, 008) | Nhiều tool chung một app: cùng process, cùng cổng (user định hướng 2026-12-01) | |
 | Truy cập UI | Chỉ máy local (`127.0.0.1`, kiểm `Host`, không đăng nhập) | Chia sẻ chỉ xem + đăng nhập (sau MVP, user định hướng 2026-12-01) | |
 
 ## Roadmap
@@ -29,6 +30,7 @@ Chi tiết theo mốc và story: [roadmap.md](roadmap.md).
 - [ ] Tạm dừng toàn cục vẫn dịch nền? Listen lại project gom một toast tóm tắt?
 - [x] github.com hay GHES? → **GHES**, hostname qua biến môi trường `GH_HOST` (gh CLI tự dùng; adapter chỉ cần truyền env xuống process `gh`).
 - [ ] Chia sẻ chỉ xem + đăng nhập (sau MVP): bind ra ngoài `127.0.0.1` và cho máy khác xem nội dung issue công ty cần đối chiếu chính sách dữ liệu công ty (ràng buộc M0 "không mang dữ liệu công ty ra ngoài"). Khi làm: vẫn giữ kiểm `Host`, mở rộng allowlist cùng lúc với auth (ADR-0014).
+- [ ] Nhiều tool trong "Bridge Tools": router và cấu trúc thư mục theo tool (vd. `/<tool>/…`, `apps/app/src/tools/<tool>/`?), cơ chế đăng ký tool vào sidebar. Chưa làm (YAGNI) tới khi có tool thứ hai; 008 chỉ có shell tối thiểu với một tool, route hiện tại `/` và `/issues/:id` giữ nguyên.
 - [ ] Độ chi tiết filter `updated:` (ngày tuyệt đối, giờ/phút).
 - [x] Lưu trữ: `node:sqlite` (ADR-0004).
 - [x] Cách gọi `claude -p`: runner theo p-quizzz (ADR-0003). Còn spike trên Windows/Task Scheduler.

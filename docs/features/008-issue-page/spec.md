@@ -45,7 +45,7 @@ Là người dùng theo dõi board Projects v2 tiếng Nhật, tôi muốn mở 
   - Render markdown an toàn (ADR-0014): GFM, code block/inline code nguyên văn, HTML lọc theo danh sách cho phép, comment HTML ẩn, URL lọc scheme.
   - 404 khi id không có trong DB; trạng thái lỗi tải + nút thử lại.
   - Tự cập nhật 3 giây/lần khi tab hiện; dừng khi tab ẩn, tải lại ngay khi hiện lại. Lần tải nền lỗi: giữ nội dung, hiện dòng "Không cập nhật được, đang thử lại…".
-  - (GATE 2) Breadcrumb "Inbox", "Cập nhật trên GitHub lúc …"; chế độ hiển thị Song song / Chỉ tiếng Việt (nhớ trong `localStorage`, dùng chung mọi issue), nút "Xem bản gốc" từng khối ở chế độ vi.
+  - (GATE 2) App shell tối thiểu "Bridge Tools" (sidebar + thanh trên, vòng 3), "Cập nhật trên GitHub lúc …"; chế độ hiển thị Song song / Chỉ tiếng Việt (nhớ trong `localStorage`, dùng chung mọi issue), nút "Xem bản gốc" từng khối ở chế độ vi.
   - Kiểm `Host` cho mọi request; header CSP cho trang HTML.
   - Danh sách tối thiểu ở `/` + `GET /api/issues` (Câu 1), không lọc theo project.
   - Harness: `seedIssues` nhận `state` (và `status` tuỳ chọn) từng issue; giữ một lần dịch ở trạng thái "đang dịch".
@@ -261,7 +261,7 @@ Scenario: AC-13 Issue chỉ có mốc
   Given sau reset, seedIssues([B]) rồi runPoll (BASELINE)
   When tôi mở "/issues/" + node id của B
   Then "issue-not-loaded" có h1 "Issue chưa tải nội dung" và hai câu "App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment." / "Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub."
-  And có breadcrumb "Inbox"; không có link GitHub, không có thanh "Hiển thị", không có khối nội dung nào
+  And có link "Inbox" (sidebar); không có link GitHub, không có thanh "Hiển thị", không có khối nội dung nào
 
 Scenario: AC-14 Issue không tồn tại
   When tôi mở "/issues/khong-co-issue-nay"
@@ -303,12 +303,12 @@ Scenario: AC-19 Danh sách tối thiểu ở trang chủ
   When tôi bấm dòng A
   Then URL là "/issues/I_A" và trang issue A hiện ra
 
-Scenario: AC-25 Breadcrumb và giờ cập nhật trên GitHub
+Scenario: AC-25 Về Inbox từ điều hướng và giờ cập nhật trên GitHub
   Given issue mới A với updatedAt "2026-12-01T02:59:00Z" đã được dịch
   When tôi mở trang của A
-  Then có breadcrumb "Inbox" là link tới "/"
+  Then mục "Inbox" trong điều hướng (sidebar, nav aria-label "Điều hướng") là link tới "/"
   And dòng meta có "acme/web#12" và "Cập nhật trên GitHub lúc 09:59"
-  When tôi bấm "Inbox"
+  When tôi bấm "Inbox" trong điều hướng
   Then URL là "/" và heading "Inbox" hiện
 
 Scenario: AC-26 Chọn chế độ hiển thị và nhớ lựa chọn
@@ -360,6 +360,28 @@ Scenario: AC-30 Đường lạ
   When tôi mở "/khong-co/trang-nay"
   Then trang hiện "Không tìm thấy trang" và link "Về Inbox" tới "/"
 
+Scenario: AC-31 App shell
+  Given issue mới A đã được dịch
+  When tôi mở "/"
+  Then "app-sidebar" hiện brand "Bridge Tools"
+  And trong navigation "Điều hướng" có nhóm "Công cụ" (danh sách có tên "Công cụ") chứa "Issue Translator" (không phải link) và link "Inbox" ("nav-inbox", href "/")
+  And "nav-inbox" có aria-current "page"
+  When tôi mở "/issues/I_A"
+  Then "nav-inbox" có aria-current "page"
+  And thanh trên có trail "Inbox / acme/web#12", trong đó "Inbox" không phải link
+  When tôi mở "/issues/khong-co-issue-nay"
+  Then "nav-inbox" có aria-current "page" và trail là "Inbox / Issue"
+  When tôi mở "/khong-co/trang-nay"
+  Then "app-sidebar" vẫn hiện và "nav-inbox" không có thuộc tính aria-current
+
+Scenario: AC-32 Shell ở cửa sổ hẹp
+  Given issue mới A đã được dịch
+  And cửa sổ rộng 720px
+  When tôi mở trang của A
+  Then "app-sidebar" hiện, brand "Bridge Tools" và link "Inbox" hiện
+  And chữ "Công cụ" và "Issue Translator" bị ẩn
+  And "app-sidebar" nằm trên vùng nội dung (cạnh dưới của sidebar ≤ cạnh trên của khối title)
+
 Scenario: AC-20 Từ chối Host lạ (DNS rebinding)
   Given app đang chạy
   When gửi GET "/api/issues/I_A" với header Host "evil.example:4317"
@@ -391,7 +413,7 @@ Scenario: AC-24 API không khớp route trả 404 JSON
 
 | AC | Khoá bằng | File |
 |---|---|---|
-| AC-1 … AC-19, AC-25 … AC-30 | e2e | `e2e/specs/008-issue-page.spec.ts` (AC-18, AC-28 dùng `page.route`; mọi test đặt `page.clock.setFixedTime`) |
+| AC-1 … AC-19, AC-25 … AC-32 | e2e | `e2e/specs/008-issue-page.spec.ts` (AC-18, AC-28 dùng `page.route`; mọi test đặt `page.clock.setFixedTime`) |
 | AC-20 | unit (Hono `app.request` với header Host) — Playwright `request` không đổi Host tin cậy được | `apps/app/src/server/app.test.ts` (đề xuất tên) |
 | AC-21 | e2e (đọc header của `page.goto`) + unit | `e2e/specs/008-issue-page.spec.ts`, `apps/app/src/server/app.test.ts` |
 | AC-22 | unit | `apps/app/src/contexts/translation/domain/content-translation-status.test.ts` |
@@ -408,28 +430,44 @@ Scenario: AC-24 API không khớp route trả 404 JSON
 - ADR cần viết: **ADR-0013** (read model ghép context ở tầng query, Proposed), **ADR-0014** (render markdown không tin cậy + CSP + kiểm Host, Proposed).
 
 ## UI (nếu có)
-Kết quả design đã chốt ở GATE 2 (2026-12-01): canvas https://claude.ai/artifact/U2wjjYvEkbwZ93jMj1H9BJ (version 7). Artboard: 1 Main 1280 (trộn trạng thái, Song song), 1b Narrow 720, 1c Chỉ tiếng Việt, 1d Lỗi tự cập nhật, 2 Closed (theme tối), 3a Đang tải, 3b Lỗi tải, 3c Không tìm thấy, 3d Chưa tải nội dung, 4a Inbox, 4b Inbox rỗng. HTML/CSS của canvas chỉ để tham khảo; nguồn sự thật là mục này + AC. Mọi màu/khoảng cách lấy từ token (`tokens.css`), không viết mã màu; theme tối theo `prefers-color-scheme`.
+Kết quả design đã chốt ở GATE 2 (2026-12-01): canvas https://claude.ai/artifact/U2wjjYvEkbwZ93jMj1H9BJ, **version 8** (GATE 2 vòng 3: app shell kiểu dashboard, kiểu Linear). Artboard: 1 Main 1280 (trộn trạng thái, Song song), 1b Narrow 720, 1c Chỉ tiếng Việt, 1d Lỗi tự cập nhật, 2 Closed (theme tối), 3a Đang tải, 3b Lỗi tải, 3c Không tìm thấy, 3d Chưa tải nội dung, 4a Inbox, 4b Inbox rỗng. HTML/CSS của canvas chỉ để tham khảo; nguồn sự thật là mục này + AC. Mọi màu/khoảng cách lấy từ token (`tokens.css`), không viết mã màu; theme tối theo `prefers-color-scheme`.
 
-### Khung chung
-- `.page`: `max-width: var(--content-max)`, padding `--space-6 --space-8 --space-8`; nền `--bg`, chữ `--ink`.
-- Breadcrumb `<nav aria-label="Điều hướng">` chữ `t-meta` `--ink-muted`, link "Inbox" (`/`) màu `--ai`. Có ở trang issue (mọi state trừ "Không tìm thấy issue" dùng link "Về Inbox").
-- **Breakpoint 900px (literal):** `@media (max-width: 899px)`: padding `--space-4`, ẩn hàng tiêu đề cột, khối một cột (Việt trên, Nhật dưới).
+### App shell (GATE 2 vòng 3)
+App là "Bridge Tools" chứa nhiều tool (`vision.md`); tool hiện tại là "Issue Translator". 008 làm shell tối thiểu, chưa có cơ chế đăng ký tool.
+- `.shell`: lưới `var(--sidebar-width) | minmax(0, 1fr)`, cao tối thiểu 100vh.
+- **Sidebar** `<div data-testid="app-sidebar">` (không dùng `<aside>`): nền `--surface-1`, mép phải 1px `--border-subtle`, padding `--space-3 --space-2`.
+  - Brand: ô vuông 20px nền `--ai` chữ `--on-ai` (`aria-hidden="true"`) + "Bridge Tools" (`.t-ui`, đậm 600).
+  - `<nav aria-label="Điều hướng">` (nhãn "Điều hướng" chỉ dùng ở sidebar): nhãn nhóm `<p id="nav-tools-label" class="t-label">Công cụ</p>` (`--ink-muted`) → `<ul aria-labelledby="nav-tools-label">` → mục tool "Issue Translator" (chữ + icon, **không** là link) → danh sách con: `<a data-testid="nav-inbox" href="/">Inbox</a>` (icon + chữ `.t-ui`, cao `--control-h`, bo `--radius-md`, chữ `--ink-muted`; hover/đang chọn nền `--surface-2` chữ `--ink`).
+  - `aria-current="page"` trên `nav-inbox` ở `/` và mọi `/issues/*` (kể cả issue không tồn tại / chỉ có mốc / lỗi tải); **không** có ở đường lạ.
+- **Vùng nội dung** `<main>` (cột phải):
+  - Thanh trên `.topbar`: cao tối thiểu `--topbar-h`, viền dưới 1px `--border-subtle`, nền `--bg`, padding `--space-2 --space-6`.
+    - Trang issue: trái là trail `<p class="t-ui">`: "Inbox" (`--ink-muted`, **chữ, không link**) + "/" (`aria-hidden`) + `repo#number` (`--ink`); khi chưa biết `repo#number` (đang tải, lỗi tải, không tìm thấy, chỉ có mốc) là "Inbox / Issue". Phải là nhóm "Hiển thị" (chỉ khi issue đã tải nội dung).
+    - `/`: `<h1 class="t-ui">Inbox</h1>` (15px/24px, đậm 600) nằm trong thanh trên.
+    - Đường lạ: thanh trên trống.
+  - Vùng cuộn `.page`: `max-width: var(--content-max)`, padding `--space-6 --space-8 --space-8`.
+- Trang issue: `data-testid="issue-page"` + `data-view-mode` đặt trên `<main>`.
+- **Bỏ breadcrumb riêng** của vòng 2: điều hướng về Inbox là `nav-inbox` của sidebar.
+- **Breakpoint 900px (literal):** `@media (max-width: 899px)`, chỉ CSS, không JS:
+  - sidebar thành thanh ngang trên cùng (brand + link Inbox), viền dưới `--border-subtle`, ẩn nhãn "Công cụ" và tên tool;
+  - thanh trên và `.page` padding `--space-4`;
+  - ẩn hàng tiêu đề cột; khối một cột (Việt trên, Nhật dưới).
+- Đường chia trang trí (mép sidebar, đáy thanh trên, giữa khối, giữa hàng Inbox) dùng `--border-subtle`; ranh giới control (ô nhập, nút viền) vẫn `--border-strong`.
 
 ### Trang issue `/issues/:id`
-- `<main data-testid="issue-page" data-view-mode="parallel|vi">`.
+- `<main data-testid="issue-page" data-view-mode="parallel|vi">` (xem App shell).
 - **Đầu trang** (`header`, dọc, gap `--space-1`, đệm dưới `--space-6`):
   - Có bản dịch title (hiện hành hoặc cũ): `<h1 class="t-title-page" lang="vi" data-testid="issue-title-vi">` = bản Việt; dòng dưới `t-body-ja` màu `--ink-muted`: nhãn "JA" (`--shu`, `t-label`) + `<span lang="ja" data-testid="issue-title-ja">` title gốc.
   - Chưa có bản dịch title: `<h1 lang="ja" data-testid="issue-title-ja">` = title gốc, **không** có `issue-title-vi`, không có dòng title Nhật thứ hai.
   - Dòng meta `t-meta` `--ink-muted`: link `issue-github-link` "`repo#number`" + icon mở ngoài (`target="_blank" rel="noopener noreferrer"`) · "Cập nhật trên GitHub lúc <time datetime=ghUpdatedAt>…</time>" · (khi có) `issue-refresh-error`.
-- **Đã đóng:** hộp `.notice` (`role="note"`, `data-testid="issue-closed"`, nền `--surface-1`, viền `--border`, bo `--radius-lg`, rộng tối đa `--measure`) ngay dưới đầu trang: nhãn trung tính "Đã đóng" + câu giải thích.
-- **Thanh "Hiển thị":** nhãn `t-label` "Hiển thị" + nhóm nút phân đoạn (`role="group"`, `data-testid="view-mode"`): "Song song" (`view-mode-parallel`), "Chỉ tiếng Việt" (`view-mode-vi`), `aria-pressed`; nút đang chọn nền `--ai-soft`, chữ `--ai`, có dấu tích; cao tối thiểu 44px; viền `--border-strong`.
+- **Đã đóng:** hộp `.notice` (`role="note"`, `data-testid="issue-closed"`, chỉ nền `--surface-1`, **không viền**, bo `--radius-lg`, padding `--space-3 --space-4`, rộng tối đa `--measure`) ngay dưới đầu trang: nhãn trung tính "Đã đóng" + câu giải thích.
+- **Nhóm "Hiển thị"** (ở **thanh trên**, bên phải; chỉ khi issue đã tải nội dung): nhãn `t-label` "Hiển thị" (`id="view-mode-label"`) + segmented control (`role="group"`, `aria-labelledby="view-mode-label"`, `data-testid="view-mode"`): nhóm nền `--surface-2`, padding 2px; nút "Song song" (`view-mode-parallel`), "Chỉ tiếng Việt" (`view-mode-vi`), `aria-pressed`, cao 28px, chữ 13px/20px/500 `--ink-muted`; nút đang chọn nền `--bg` + viền 1px `--border` (box-shadow 0 0 0 1px), chữ `--ink`, dấu tích màu `--ai`.
 - **Hàng tiêu đề cột** (chỉ Song song, ≥ 900px, `aria-hidden`): "Tiếng Việt" | "JA Bản gốc tiếng Nhật".
-- **Khối nội dung** `<section data-testid="content" data-content-id data-kind>`: lưới 2 cột bằng nhau, gap `--space-6`, viền trên `--border`; hàng meta `t-meta` chiếm cả hai cột: tên khối **"Tiêu đề"** / **"Mô tả"**; comment: `<strong data-testid="content-author">` · `<time data-testid="content-created-at" datetime>`. Body không hiện tác giả (dữ liệu không có: `Content.author` của title/body luôn null — khác bản vẽ "Mô tả · tanaka"). Comment có `author` null hiện "Tài khoản đã xoá" (đề xuất, chưa có trong canvas).
+- **Khối nội dung** `<section data-testid="content" data-content-id data-kind>`: lưới 2 cột bằng nhau, gap `--space-6`, viền trên 1px `--border-subtle`; hàng meta `t-meta` chiếm cả hai cột: tên khối **"Tiêu đề"** / **"Mô tả"**; comment: `<strong data-testid="content-author">` · `<time data-testid="content-created-at" datetime>`. Body không hiện tác giả (dữ liệu không có: `Content.author` của title/body luôn null — khác bản vẽ "Mô tả · tanaka"). Comment có `author` null hiện "Tài khoản đã xoá" (đề xuất, chưa có trong canvas).
   - Cột Việt `content-vi` (`lang="vi"`, rộng tối đa `--measure`): khối nhãn (nếu có) rồi câu placeholder `t-meta` `--ink-muted` (nếu có) rồi markdown. `data-stale="true"` khi bản dịch cũ (chữ bản dịch `--ink-muted`).
   - Cột Nhật `content-ja`: nền `--ja-surface`, bo `--radius-md`, padding `--space-4`, nhãn "JA" trên cùng, nội dung `lang="ja"` (`t-body-ja`).
   - Nhãn: `content-status` (`data-status`, `data-error-code`, `data-next-attempt-at`): đang chờ/đang dịch màu `--status-translating` trên `--status-translating-bg`; dịch lỗi/thử lại `--status-failed` trên `--status-failed-bg`; "Chưa dịch" và "Bản dịch cũ" (`content-stale`) trung tính `--status-paused` trên `--surface-2`. Không dùng `--shu` cho lỗi.
   - Trước các comment: `<h2 class="t-title-section">Bình luận (N)</h2>` (N = số comment). Không có comment → không có heading (đề xuất).
-- **Chế độ "Chỉ tiếng Việt"** (`data-view-mode="vi"`): ẩn hàng tiêu đề cột và cột Nhật của mọi khối; khối chỉ còn cột Việt rộng tới `--measure`; title Nhật ở đầu trang vẫn hiện. Mỗi khối không rỗng có nút `content-toggle-ja` ở cuối hàng meta ("Xem bản gốc" / "Ẩn bản gốc", `aria-expanded`, `aria-controls` = id cột Nhật của khối, chữ `--ai`, icon mũi tên xoay khi mở); khối mang `data-ja-open="true|false"`; khi mở thì khối hiện như Song song (màn hẹp: Nhật dưới Việt). Khối chưa có bản Việt (`translation = null`: untranslated/queued/running/retrying/failed) mặc định mở. Trạng thái mở không lưu: tải lại trang hoặc đổi chế độ thì về mặc định. Mặc định của một khối tính theo dữ liệu hiện tại cho tới khi user bấm nút của khối đó (bản dịch tới lúc tự cập nhật thì khối chưa bấm sẽ tự đóng bản gốc). Chế độ Song song không render nút.
+- **Chế độ "Chỉ tiếng Việt"** (`data-view-mode="vi"`): ẩn hàng tiêu đề cột và cột Nhật của mọi khối; khối chỉ còn cột Việt rộng tới `--measure`; title Nhật ở đầu trang vẫn hiện. Mỗi khối không rỗng có nút `content-toggle-ja` ở cuối hàng meta (cao 28px; "Xem bản gốc" / "Ẩn bản gốc", `aria-expanded`, `aria-controls` = id cột Nhật của khối, chữ `--ai`, icon mũi tên xoay khi mở); khối mang `data-ja-open="true|false"`; khi mở thì khối hiện như Song song (màn hẹp: Nhật dưới Việt). Khối chưa có bản Việt (`translation = null`: untranslated/queued/running/retrying/failed) mặc định mở. Trạng thái mở không lưu: tải lại trang hoặc đổi chế độ thì về mặc định. Mặc định của một khối tính theo dữ liệu hiện tại cho tới khi user bấm nút của khối đó (bản dịch tới lúc tự cập nhật thì khối chưa bấm sẽ tự đóng bản gốc). Chế độ Song song không render nút.
 - **Lưu chế độ:** `localStorage` khoá `issuePage.viewMode` (đề xuất tên), giá trị `parallel`/`vi`, dùng chung mọi issue; đọc/ghi trong `try/catch`, lỗi hoặc giá trị lạ → `parallel`.
 - **Tự cập nhật:** 3 giây/lần khi tab hiện. Lần tải nền lỗi (đã có dữ liệu): giữ nội dung, hiện `issue-refresh-error` (`role="status"`, nhãn lỗi `--status-failed` có icon) trong dòng meta; lần tải sau thành công thì biến mất. Lần tải nền trả 404 (issue bị xoá khỏi DB, hiếm) → chuyển sang "Không tìm thấy issue".
 
@@ -437,14 +475,17 @@ Kết quả design đã chốt ở GATE 2 (2026-12-01): canvas https://claude.ai
 | State | Nội dung |
 |---|---|
 | Đang tải (lần đầu) | khung xương `.skel` nền `--surface-2` + chữ "Đang tải issue…" (`data-testid="issue-loading"`, tuỳ chọn, không AC) |
-| Lỗi tải (lần đầu) | `.notice--error` (`data-testid="issue-load-error"`, nền `--status-failed-bg`, tiêu đề `--status-failed`): "Không tải được issue" + "App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại." + nút chính "Thử lại" (`--ai`/`--on-ai`, cao 44px) |
+| Lỗi tải (lần đầu) | `.notice--error` (`role="alert"`, `data-testid="issue-load-error"`, chỉ nền `--status-failed-bg`, **không viền**, tiêu đề `--status-failed`): "Không tải được issue" + "App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại." + nút chính "Thử lại" (`--ai`/`--on-ai`, cao `--control-h`) |
 | Không tìm thấy issue | `data-testid="issue-not-found"`: h1 "Không tìm thấy issue" + "App chưa có issue này. Có thể link đã sai, hoặc issue chưa được tải từ board." + link "Về Inbox" |
-| Đường lạ | h1 "Không tìm thấy trang" + link "Về Inbox" |
-| Chưa tải nội dung | breadcrumb + `data-testid="issue-not-loaded"`: h1 "Issue chưa tải nội dung" + "App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment." + (màu `--ink-muted`) "Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub." |
+| Đường lạ | shell đầy đủ, thanh trên trống, `nav-inbox` không có `aria-current`; h1 "Không tìm thấy trang" + link "Về Inbox" |
+| Chưa tải nội dung | trail "Inbox / Issue", không có nhóm "Hiển thị"; `data-testid="issue-not-loaded"`: h1 "Issue chưa tải nội dung" + "App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment." + (màu `--ink-muted`) "Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub." |
 
 ### Danh sách ở `/`
-- Khối rộng tối đa `--measure`: h1 "Inbox" + câu phụ `--ink-muted` "Issue đã tải nội dung, mới cập nhật trước."; danh sách `<ul>` viền `--border`, mỗi dòng `data-testid="issue-row"` `data-issue-id` là một link cả dòng (hover `--surface-2`): title (Việt, thiếu thì Nhật với `lang="ja"`) + meta `repo#number`, nhãn "Đã đóng" khi đóng (`issue-row-closed`, tuỳ chọn, không AC).
-- Rỗng: giữ `<p data-testid="inbox-empty">Chưa có issue nào.</p>` + `<p>` riêng "Issue sẽ hiện ở đây khi app tải nội dung của issue từ board." (canvas 4b).
+- Thanh trên: `<h1>Inbox</h1>`. Vùng nội dung: câu phụ `t-meta` `--ink-muted` "Issue đã tải nội dung, mới cập nhật trước."; `<ul>` không viền ngoài, mỗi hàng viền dưới `--border-subtle`, **rộng cả vùng nội dung**.
+- Hàng `data-testid="issue-row"` `data-issue-id` là một link cả hàng, **một dòng**, cao ≥ 44px, hover `--surface-2`:
+  - trái: title (Việt `lang="vi"`; thiếu thì nhãn "JA" + title Nhật `lang="ja"`), cắt bằng dấu "…" khi dài;
+  - phải: meta `--ink-muted`: nhãn "Đã đóng" (`issue-row-closed`, trung tính, tuỳ chọn) · `repo#number` · `<time datetime=ghUpdatedAt>` theo quy tắc giờ. DTO của `IssueListQuery` cần thêm `ghUpdatedAt`.
+- Rỗng: khối căn giữa có icon hộp thư (`--ink-muted`, `aria-hidden`) + `<p data-testid="inbox-empty">Chưa có issue nào.</p>` (`t-body-strong`) + câu phụ "Issue sẽ hiện ở đây khi app tải nội dung của issue từ board." (`t-meta`, `--ink-muted`).
 
 ### Copy đã chốt
 | Chỗ | Copy |
@@ -459,12 +500,14 @@ Kết quả design đã chốt ở GATE 2 (2026-12-01): canvas https://claude.ai
 | Tải | "Đang tải issue…"; lỗi "Không tải được issue" + "App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại." + "Thử lại"; lỗi tự cập nhật "Không cập nhật được, đang thử lại…" |
 | Không tìm thấy | "Không tìm thấy issue" + "App chưa có issue này. Có thể link đã sai, hoặc issue chưa được tải từ board." + "Về Inbox"; đường lạ "Không tìm thấy trang" |
 | Chưa tải nội dung | "Issue chưa tải nội dung" + "App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment." + "Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub." |
-| Danh sách | "Inbox", "Issue đã tải nội dung, mới cập nhật trước.", rỗng "Chưa có issue nào." |
+| Danh sách | "Inbox", "Issue đã tải nội dung, mới cập nhật trước.", rỗng "Chưa có issue nào." + "Issue sẽ hiện ở đây khi app tải nội dung của issue từ board." |
+| Shell | "Bridge Tools", "Điều hướng" (aria-label), "Công cụ", "Issue Translator", "Inbox"; trail "Inbox / <repo#number>" hoặc "Inbox / Issue" |
 
 ### Phần tử → `data-testid` / thuộc tính
 | Phần tử | testid / thuộc tính |
 |---|---|
-| Trang issue | `issue-page`, `data-view-mode` |
+| Shell | `app-sidebar`, `nav-inbox` (`aria-current="page"`) |
+| Trang issue | `issue-page`, `data-view-mode` (trên `<main>`) |
 | Title | `issue-title-vi` (h1, `lang="vi"`, chỉ khi có bản dịch), `issue-title-ja` (dòng dưới, hoặc h1 `lang="ja"` khi chưa dịch) |
 | Link GitHub | `issue-github-link` |
 | Đã đóng | `issue-closed` |
@@ -511,11 +554,12 @@ Kết quả design đã chốt ở GATE 2 (2026-12-01): canvas https://claude.ai
 3. **Read model:** `apps/app/src/queries/issue-page.ts` + `issue-list.ts`, ghép theo `ContentId`, thứ tự nội dung, DTO. AC-23 (phần query).
 4. **HTTP:** `GET /api/issues/:id`, `GET /api/issues`, 404 JSON cho `/api/*` lạ, middleware kiểm `Host` (allowlist là hằng số một chỗ), header CSP cho HTML; lắp query vào `Deps` ở `composition-root.ts` (cả fake và thật). AC-20, AC-21 (unit), AC-23 (phần JSON), AC-24; kiểm `%2F` (Cần kiểm chứng).
 5. **Harness** (lỗi tải / lỗi tự cập nhật dùng `page.route`, không thêm endpoint): `seedIssues` nhận `state`/`status`; `ScriptedTranslator.hold()/release()`; `POST /__test__/translator/hold|release`, `POST /__test__/translate/start`; `/reset` thả lần gọi treo; `Harness.holdTranslations()`, `releaseTranslations()`, `startTranslation()`; cập nhật bảng endpoint trong `docs/architecture/testing-harness.md`.
-6. **Web — khung:** router tối thiểu theo `location.pathname`, client API (fetch, lỗi, 404), tự tải lại 3 giây khi tab hiện, dừng khi ẩn (`visibilitychange`), dòng lỗi tự cập nhật; hàm định dạng giờ (hôm nay / khác ngày / khác năm); trang "Không tìm thấy trang". AC-28, AC-29, AC-30.
+5b. ✅ **Token** (đã làm, commit 867fb77 — đồng bộ từ Design System v4): sửa `apps/app/web/src/styles/tokens.json`: `--sidebar-width` 280px → 240px; thêm `--border-subtle` (#e6e8ed sáng / #23272f tối), `--topbar-h` 48px, `--control-h` 32px, kiểu chữ `.t-ui` 13px/20px/500; chạy `pnpm tokens`, kiểm `scripts/tokens/tokens-css.test.ts` xanh (cập nhật kỳ vọng của test nếu nó liệt kê token cố định). Không sửa `tokens.css` bằng tay. Orchestrator cập nhật Design System artifact song song.
+6. **Web — app shell + khung:** shell (sidebar `app-sidebar`, `nav-inbox` + `aria-current`, thanh trên với trail / h1 / nhóm "Hiển thị", breakpoint 900px chỉ CSS) — AC-31, AC-32; router tối thiểu theo `location.pathname`, client API (fetch, lỗi, 404), tự tải lại 3 giây khi tab hiện, dừng khi ẩn (`visibilitychange`), dòng lỗi tự cập nhật; hàm định dạng giờ (hôm nay / khác ngày / khác năm); trang "Không tìm thấy trang". AC-28, AC-29, AC-30.
 7. **Web — renderer markdown an toàn** theo ADR-0014 (thêm `react-markdown`, `remark-gfm`, `rehype-raw`, `rehype-sanitize`), một component dùng cho cả hai cột. AC-4, AC-5.
-8. **Web — trang issue** theo design đã chốt ở mục UI: breadcrumb, đầu trang (quy ước title), khối nội dung, nhãn trạng thái, các state, breakpoint 900px. AC-1…3, AC-6…18, AC-21, AC-25 (e2e).
+8. **Web — trang issue** theo design đã chốt ở mục UI: trail ở thanh trên, đầu trang (quy ước title), khối nội dung, nhãn trạng thái, các state, breakpoint 900px. AC-1…3, AC-6…18, AC-21, AC-25 (e2e).
 8b. **Web — chế độ hiển thị:** nhóm "Hiển thị", `localStorage` (try/catch), chế độ vi + nút "Xem bản gốc" từng khối, tự mở khối chưa có bản Việt. AC-26, AC-27.
-9. **Web — danh sách tối thiểu** ở `/`. AC-19; smoke vẫn xanh.
+9. **Web — danh sách tối thiểu** ở `/` (hàng một dòng, rỗng căn giữa có icon; DTO thêm `ghUpdatedAt`). AC-19; smoke vẫn xanh.
 10. **Docs:** bỏ dấu draft của thuật ngữ 008 đã làm, ADR-0013/0014 → Accepted sau review, ghi route `/issues/:id` cho 007 trong `docs/domain/bounded-contexts/notification.md`, cập nhật câu trạng thái trong `CLAUDE.md` (cần user đồng ý). `pnpm verify` xanh.
 
 ## Workflow log
@@ -526,3 +570,4 @@ Kết quả design đã chốt ở GATE 2 (2026-12-01): canvas https://claude.ai
 | GATE 1 | 2026-12-01 | User chuyển sang design = duyệt. Spec approved |
 | 2 Design | 2026-12-01 | Designer (subagent opus, Design Artifact) vẽ 9 artboard trên canvas https://claude.ai/artifact/U2wjjYvEkbwZ93jMj1H9BJ (gắn GH Issue Translator Design System). User chốt: giữ breadcrumb "Inbox", meta "Cập nhật trên GitHub lúc…", dòng lỗi tự cập nhật (cần thêm AC); câu dưới "Chưa dịch" = "Nội dung này chưa được dịch.". Tạo agent `designer` và đưa vào bước 2 của `/feature`. Chờ user review canvas (GATE 2) |
 | GATE 2 | 2026-12-01 | User duyệt design canvas version 7 (https://claude.ai/artifact/U2wjjYvEkbwZ93jMj1H9BJ); designer chạy 2 vòng (vòng 2 bằng agent `designer`). Mục UI ghi bố cục, token, copy, testid. Quyết định thêm: breadcrumb "Inbox" + "Cập nhật trên GitHub lúc …" (AC-25); chế độ Song song / Chỉ tiếng Việt nhớ trong localStorage dùng chung (AC-26); chế độ vi ẩn cột Nhật, nút "Xem bản gốc" từng khối, khối chưa có bản Việt tự mở (AC-27); dòng lỗi tự cập nhật (AC-28, dùng `page.route`); thêm AC-29 định dạng giờ, AC-30 đường lạ. AC-1, 6, 8–15, 18, 19 sửa theo copy đã chốt. E2E đặt `page.clock.setFixedTime` |
+| GATE 2 (vòng 3, shell) | 2026-12-01 | User duyệt canvas version 8: app shell kiểu dashboard, kiểu Linear. Tên bộ tool "Bridge Tools", tool "Issue Translator"; nhiều tool chung một app/cổng ghi vào `vision.md` (chưa làm cơ chế đăng ký tool). Bỏ breadcrumb; sidebar `app-sidebar` + `nav-inbox` (`aria-current`), thanh trên có trail và nhóm "Hiển thị"; segmented, hộp đóng/lỗi không viền, đường chia `--border-subtle`, Inbox hàng một dòng, rỗng căn giữa. Token mới `--border-subtle`, `--topbar-h`, `--control-h`, `.t-ui`; `--sidebar-width` 240px (`design-tokens.md`, bước 5b). Sửa AC-13, AC-25; thêm AC-31 (shell), AC-32 (màn hẹp) |
