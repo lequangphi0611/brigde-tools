@@ -1,6 +1,6 @@
 # 006c — Lắp hàng đợi dịch vào nhánh adapter thật + kiểm trên Windows thật
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Translation (phần phía app: `TranslationWorker`, `TranslationJobRepository`, ADR-0012); hạ tầng dùng chung (`AppConfig`, nhánh thật của `composition-root.ts`, `main.ts`); dùng `PollCycle` / `PollScheduler` (005b), `startup` (005c), `buildRealTranslator` (003b)
 - Cần UI: không
 
@@ -311,3 +311,4 @@ Không có.
 | 6 Review | 2026-12-01 | APPROVE, 0 must-fix. User đồng ý sửa hết finding (1 should-fix test nudge AC-7, 5 nit: onListening sau shutdown, lỗi bind cổng thành dòng `[startup] FAIL port_in_use`, flush dòng STOP trước exit, kiểm không lộ giá trị trong app-config test, chờ process slow ở AC-11). Sửa CLAUDE.md (bước 7) nằm trong spec user đã duyệt ở GATE 1 |
 | 5 Verify | 2026-12-01 | `pnpm verify` xanh: 57 file / 744 unit test, e2e lock OK, smoke 1/1 |
 | 7 PR | 2026-12-01 | Gộp vào PR #12 cùng 006 (user chọn). ADR-0012 → Accepted. Spec giữ `approved` tới khi có kết quả bước 8 (kiểm Windows) |
+| 8 Kiểm Windows | 2026-12-01 | Bước 1, 2, 6, 8 đạt; dòng `[queue] STOP` hiện trên Windows. Bước 3, 5, 7 chưa kiểm được, user chốt bỏ qua ("tính năng cơ bản dùng được, lên thật lỗi thì xem lại"). Số đo: ~4000 ký tự mất 205–452s, ngắn ~20s → máy thật dùng `timeoutSeconds` 900. Ghi ở `docs/spikes/claude-cli-windows.md` Lần 6. Spec done |
