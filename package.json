@@ -17,6 +17,7 @@
     "e2e:lock:check": "node scripts/e2e-lock.mjs check",
     "translate-issue": "tsx apps/app/src/cli/translate-issue/main.ts",
     "github-check": "tsx apps/app/src/cli/github-check/main.ts",
+    "toast-check": "tsx apps/app/src/cli/toast-check/main.ts",
     "diagnose": "node scripts/diagnose/index.mjs",
     "tokens": "node scripts/tokens/tokens-css.mjs",
     "verify": "pnpm typecheck && pnpm test && pnpm e2e:lock:check && pnpm e2e"
