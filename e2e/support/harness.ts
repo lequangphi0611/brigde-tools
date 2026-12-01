@@ -1,12 +1,33 @@
 import { test as base, type APIRequestContext } from "@playwright/test";
 
+export interface SeedComment {
+  nodeId: string;
+  author: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface SeedIssue {
+  nodeId: string;
+  repo: string;
+  number: number;
+  url: string;
+  title: string;
+  body: string;
+  assignees: string[];
+  updatedAt: string;
+  comments?: SeedComment[];
+  state?: "OPEN" | "CLOSED";
+  status?: string;
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
   async reset() {
     await this.api.post("/__test__/reset");
   }
-  async seedIssues(issues: unknown[]) {
+  async seedIssues(issues: SeedIssue[]) {
     await this.api.post("/__test__/github/issues", { data: issues });
   }
   async setClock(nowIso: string) {
@@ -23,6 +44,17 @@ export class Harness {
   /** Làm `count` lần dịch kế tiếp lỗi với `reason` (timeout, process_failed, bad_output, input_too_large, not_configured). */
   async failTranslations(count: number, reason: string) {
     await this.api.post("/__test__/translator/failures", { data: { count, reason } });
+  }
+  /** Các lần dịch kế tiếp treo tới `releaseTranslations()`. */
+  async holdTranslations() {
+    await this.api.post("/__test__/translator/hold");
+  }
+  async releaseTranslations() {
+    await this.api.post("/__test__/translator/release");
+  }
+  /** Bắt đầu dịch (bơm hàng đợi) mà không chờ xong. */
+  async startTranslation() {
+    await this.api.post("/__test__/translate/start");
   }
   async toasts(): Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

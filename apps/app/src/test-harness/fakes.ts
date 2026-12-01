@@ -22,8 +22,20 @@ export class FakeGitHub implements GitHubGateway {
   }
 
   /** Harness e2e: nạp issue (comment tuỳ chọn, mặc định []) thành board chỉ có Issue OPEN, không Status. */
-  seedIssues(issues: ReadonlyArray<Omit<GitHubIssueSnapshot, "comments"> & { comments?: GitHubIssueSnapshot["comments"] }>): void {
-    this.fixture = { ...emptyFixture(), items: issues.map((i) => ({ kind: "issue" as const, issue: { ...i, comments: i.comments ?? [] } })) };
+  seedIssues(
+    issues: ReadonlyArray<
+      Omit<GitHubIssueSnapshot, "comments"> & { comments?: GitHubIssueSnapshot["comments"]; state?: "OPEN" | "CLOSED"; status?: string }
+    >,
+  ): void {
+    this.fixture = {
+      ...emptyFixture(),
+      items: issues.map(({ state, status, comments, ...i }) => ({
+        kind: "issue" as const,
+        issue: { ...i, comments: comments ?? [] },
+        ...(state !== undefined ? { state } : {}),
+        ...(status !== undefined ? { status } : {}),
+      })),
+    };
   }
 
   reset(): void {

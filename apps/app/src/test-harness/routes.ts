@@ -50,6 +50,20 @@ export function testHarnessRoutes(deps: {
     deps.scriptedTranslator.failNext(count, reason);
     return c.json({ ok: true });
   });
+  /** Giữ các lần dịch kế tiếp (treo tới `release`). */
+  r.post("/translator/hold", (c) => {
+    deps.scriptedTranslator.hold();
+    return c.json({ ok: true });
+  });
+  r.post("/translator/release", (c) => {
+    deps.scriptedTranslator.release();
+    return c.json({ ok: true });
+  });
+  /** Bắt đầu dịch (bơm worker) mà không chờ xong. */
+  r.post("/translate/start", (c) => {
+    deps.translationWorker.pump();
+    return c.json({ ok: true });
+  });
   r.get("/toasts", (c) => c.json(deps.notifier.sent));
   return r;
 }
