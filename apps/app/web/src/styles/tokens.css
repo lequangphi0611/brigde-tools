@@ -8,6 +8,7 @@
   --ja-surface: #fbf7f0;
   --code-surface: #f3f4f6;
   --border: #d9dce3;
+  --border-subtle: #e6e8ed;
   --border-strong: #8c93a1;
   --ink: #16191f;
   --ink-muted: #565d6b;
@@ -33,6 +34,7 @@
     --ja-surface: #1c1a17;
     --code-surface: #1d2027;
     --border: #2f3440;
+    --border-subtle: #23272f;
     --border-strong: #5d6474;
     --ink: #e8eaee;
     --ink-muted: #a2a9b6;
@@ -63,7 +65,9 @@
   --radius-lg: 10px;
   --radius-pill: 999px;
   --measure: 72ch;
-  --sidebar-width: 280px;
+  --sidebar-width: 240px;
+  --topbar-h: 48px;
+  --control-h: 32px;
   --content-max: 1440px;
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
   --font-ja: "Yu Gothic UI", "Meiryo UI", Meiryo, "Hiragino Sans", "Noto Sans JP", sans-serif;
@@ -104,6 +108,13 @@
   font-size: 13px;
   line-height: 18px;
   font-weight: 400;
+}
+
+.t-ui {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
 }
 
 .t-label {
