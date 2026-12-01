@@ -77,6 +77,7 @@ class Env {
   logs: string[] = [];
   concurrency = 2;
   concurrencyFn: (() => number) | null = null;
+  logHook: ((line: string) => void) | null = null;
   policy: RetryPolicy = DEFAULT_RETRY_POLICY;
   worker!: TranslationWorker;
   cache!: CachingTranslator;
@@ -94,7 +95,10 @@ class Env {
     });
     this.worker = new TranslationWorker({
       repository: this.repo, reader: this.reader, translator: this.cache, unitOfWork: new SqliteUnitOfWork(this.db), publisher: this.bus,
-      clock: this.clock, concurrency: () => (this.concurrencyFn ? this.concurrencyFn() : this.concurrency), policy: this.policy, log: (l) => this.logs.push(l),
+      clock: this.clock, concurrency: () => (this.concurrencyFn ? this.concurrencyFn() : this.concurrency), policy: this.policy, log: (l) => {
+        this.logs.push(l);
+        this.logHook?.(l);
+      },
       classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
     });
   }
@@ -618,5 +622,72 @@ describe("AC-23 log không chứa dữ liệu", () => {
     await env.worker.drain();
     expect(env.logs.length).toBe(2);
     expect(env.logs.join("\n")).not.toMatch(/SECRET/);
+  });
+});
+
+describe("006c AC-3 chính sách thử lại phải là số nguyên", () => {
+  it("2.5 / 0.5 / 1.5 bị từ chối; { 3, 60, 1800 } dựng được", () => {
+    expect(() => env.withPolicy({ maxAttempts: 2.5, retryBaseDelaySec: 60, retryMaxDelaySec: 1800 })).toThrow();
+    expect(() => env.withPolicy({ maxAttempts: 3, retryBaseDelaySec: 0.5, retryMaxDelaySec: 1800 })).toThrow();
+    expect(() => env.withPolicy({ maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 1.5 })).toThrow();
+    expect(() => env.withPolicy({ maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 1800 })).not.toThrow();
+  });
+});
+
+describe("006c AC-4 lỗi sau khi job đã xử lý không đổi DB", () => {
+  const throwOn = (prefix: string) => {
+    env.logHook = (l) => {
+      if (l.startsWith(prefix)) throw new Error("log hỏng");
+    };
+  };
+  it("log ném ở dòng WAIT: job vẫn queued, last_error not_configured, không internal", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.alwaysFail = new TranslationFailure("not_configured", "x");
+    throwOn("[translate] WAIT");
+    await expect(env.worker.drain()).resolves.toBeDefined();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 0, lastError: "not_configured", nextAttemptAt: iso("10:30") });
+    expect(env.logs.some((l) => l.includes("reason=internal"))).toBe(false);
+  });
+  it("log ném ở dòng FAIL: job failed input_too_large", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.alwaysFail = new TranslationFailure("input_too_large", "x");
+    throwOn("[translate] FAIL");
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "failed", lastError: "input_too_large" });
+  });
+  it("log ném ở dòng OK: đã ghi bản dịch, job xoá, đúng một TranslationReady", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    throwOn("[translate] OK");
+    await env.worker.drain();
+    expect(env.repo.getTranslation("title:A")).toBeDefined();
+    expect(env.repo.list()).toEqual([]);
+    expect(env.bus.published).toHaveLength(1);
+  });
+  it("process() ném khi job còn running: về queued internal như 006", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.reader.read = () => {
+      throw new Error("đọc lỗi");
+    };
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", lastError: "internal" });
+  });
+});
+
+describe("006c AC-5 recover không chạy khi đang có job", () => {
+  it("worker.recover() ném khi inFlight > 0, job vẫn running", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    expect(() => env.worker.recover()).toThrow();
+    expect(env.repo.list()[0]).toMatchObject({ status: "running", attempts: 1 });
+    env.probe.hold = false;
+    env.probe.pending.splice(0).forEach((p) => p.release());
+    await env.worker.drain();
   });
 });

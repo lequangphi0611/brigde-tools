@@ -74,6 +74,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
   }
 
   complete(jobId: number, translations: readonly ContentTranslation[]): void {
+    this.mustBeRunning(jobId);
     const upsert = this.db.raw.prepare(
       `INSERT INTO content_translation (content_id, issue_id, source_hash, text, model, translated_at) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (content_id) DO UPDATE SET issue_id = excluded.issue_id, source_hash = excluded.source_hash, text = excluded.text,
@@ -84,13 +85,13 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
   }
 
   reschedule(jobId: number, to: { attempts: number; nextAttemptAt: string; lastError: JobErrorCode }, now: string): void {
-    const job = this.mustGet(jobId);
+    const job = this.mustBeRunning(jobId);
     const retried: TranslationJob = { ...job, status: "queued", attempts: to.attempts, nextAttemptAt: to.nextAttemptAt, lastError: to.lastError, updatedAt: now };
     this.settle(job, retried, (target) => mergeRetried(target, retried, now));
   }
 
   fail(jobId: number, lastError: JobErrorCode, now: string): void {
-    const job = this.mustGet(jobId);
+    const job = this.mustBeRunning(jobId);
     const failed: TranslationJob = { ...job, status: "failed", lastError, nextAttemptAt: null, updatedAt: now };
     this.settle(job, failed, (target) => (lastError === "input_too_large" ? target : mergeFailed(target, failed, now)));
   }
@@ -176,6 +177,13 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     this.db.raw.prepare("DELETE FROM job_content WHERE job_id = ?").run(jobId);
     const insert = this.db.raw.prepare("INSERT INTO job_content (job_id, content_id, reason) VALUES (?, ?, ?)");
     for (const item of items) insert.run(jobId, item.contentId, item.reason);
+  }
+
+  /** `complete`/`reschedule`/`fail` chỉ hợp lệ với job đang `running`. */
+  private mustBeRunning(jobId: number): TranslationJob {
+    const job = this.mustGet(jobId);
+    if (job.status !== "running") throw new Error("job không ở trạng thái running");
+    return job;
   }
 
   private mustGet(jobId: number): TranslationJob {

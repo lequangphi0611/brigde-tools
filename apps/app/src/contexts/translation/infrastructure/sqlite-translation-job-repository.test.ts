@@ -280,3 +280,21 @@ describe("counts", () => {
     expect(repo.counts()).toEqual({ queued: 1, running: 1, failed: 1 });
   });
 });
+
+describe("006c AC-5 chuyển trạng thái chỉ từ running", () => {
+  it("job queued: complete/reschedule/fail ném, không đổi, không ghi content_translation", () => {
+    const j = repo.enqueue(change("A", ["title:A"], "new_issue"));
+    const other = repo.enqueue(change("B", ["title:B"], "new_issue"));
+    expect(() => repo.complete(j.id, [tr("title:A")])).toThrow();
+    expect(() => repo.reschedule(j.id, { attempts: 1, nextAttemptAt: T("10:01"), lastError: "timeout" }, T("10:00"))).toThrow();
+    expect(() => repo.fail(j.id, "bad_output", T("10:00"))).toThrow();
+    expect(repo.get(j.id)).toEqual(j);
+    expect(repo.get(other.id)).toEqual(other);
+    expect(repo.getTranslation("title:A")).toBeUndefined();
+  });
+  it("job không tồn tại: ba lệnh đều ném", () => {
+    expect(() => repo.complete(999, [])).toThrow();
+    expect(() => repo.reschedule(999, { attempts: 1, nextAttemptAt: T("10:01"), lastError: "timeout" }, T("10:00"))).toThrow();
+    expect(() => repo.fail(999, "bad_output", T("10:00"))).toThrow();
+  });
+});

@@ -34,8 +34,9 @@ export class TranslationWorker {
 
   constructor(private readonly deps: TranslationWorkerDeps) {
     // Delay 0 làm job lỗi được lấy lại ngay trong cùng `drain()` (vòng lặp vô hạn).
-    if (!(deps.policy.retryBaseDelaySec >= 1) || !(deps.policy.retryMaxDelaySec >= 1) || !(deps.policy.maxAttempts >= 1)) {
-      throw new Error("RetryPolicy: maxAttempts, retryBaseDelaySec, retryMaxDelaySec phải ≥ 1");
+    const { maxAttempts, retryBaseDelaySec, retryMaxDelaySec } = deps.policy;
+    for (const n of [maxAttempts, retryBaseDelaySec, retryMaxDelaySec]) {
+      if (!Number.isInteger(n) || n < 1) throw new Error("RetryPolicy: maxAttempts, retryBaseDelaySec, retryMaxDelaySec phải là số nguyên ≥ 1");
     }
   }
 
@@ -49,8 +50,9 @@ export class TranslationWorker {
     }
   }
 
-  /** Khôi phục job dở (chạy trước lần bơm đầu tiên) và in `[queue] START …`. */
+  /** Khôi phục job dở (chạy trước lần bơm đầu tiên) và in `[queue] START …`. Ném lỗi khi worker đang có job chạy. */
   recover(): void {
+    if (this.inFlight.size > 0) throw new Error("recover() không được gọi khi đang có job chạy");
     const { repository, unitOfWork, clock, log } = this.deps;
     const recovered = unitOfWork.run(() => repository.recover(clock.now().toISOString(), this.deps.policy.maxAttempts));
     const counts = repository.counts();
@@ -101,32 +103,45 @@ export class TranslationWorker {
     const timer = this.deps.elapsedClock ?? (() => performance.now());
     const started = timer();
     const ms = () => Math.round(timer() - started);
+    let outcome: TranslateOutcome;
     try {
-      const outcome = await this.process(job, ms);
-      this.record(outcome);
+      outcome = await this.process(job, ms);
     } catch (e) {
       this.logError(e);
       // Lỗi ngoài lần dịch (đọc nội dung, lưu kết quả, event handler): không để job đứng `running` — đưa về như một lần thử lỗi `internal`.
       try {
+        if (this.deps.repository.get(job.id)?.status !== "running") return;
         this.record(this.settleFailure(job, "internal", ms()));
       } catch (e2) {
         this.logError(e2); // chính lệnh này lỗi: job đứng running tới lần recover sau
       }
+      return;
     }
+    // Job đã xử lý xong: lỗi từ đây (vd. `log`) chỉ bị nuốt, không đổi DB.
+    this.record(outcome);
   }
 
   private record(outcome: TranslateOutcome): void {
-    this.deps.log(formatTranslateLine(outcome));
     if (outcome.kind === "ok") this.tally.ok++;
     else if (outcome.kind === "retry" || outcome.kind === "wait") this.tally.retried++;
     else if (outcome.kind === "fail") this.tally.failed++;
     else if (outcome.kind === "skip") this.tally.skipped++;
+    this.safeLog(formatTranslateLine(outcome));
+  }
+
+  /** `log` ném lỗi không bao giờ làm worker dừng hay sinh unhandled rejection. */
+  private safeLog(line: string): void {
+    try {
+      this.deps.log(line);
+    } catch {
+      // nuốt
+    }
   }
 
   /** Lỗi của chính worker (DB, event handler): không dừng vòng lặp; job có thể ở `running` tới lần khôi phục sau. */
   private logError(e: unknown): void {
     const storage = this.deps.classifyStorageError(e);
-    this.deps.log(
+    this.safeLog(
       formatTranslateLine(storage ? { kind: "storage", ...(storage.sqliteCode !== undefined ? { sqliteCode: storage.sqliteCode } : {}) } : { kind: "internal" }),
     );
   }
