@@ -21,8 +21,8 @@ Là người dùng theo dõi board Projects v2 tiếng Nhật, tôi muốn mở 
    | b. `/issues/<owner>/<repo>/<number>` | Dễ đọc, khớp URL GitHub | `repo`/`number` null với issue chỉ có mốc; đổi khi repo đổi tên/chuyển issue (link toast cũ chết); cần index tra cứu; khi có nhiều host/instance thì không duy nhất |
    | c. Id nội bộ dạng số (như URL thử của spike `/issues/123`) | Ngắn | Bảng `issue` không có cột số; phải thêm migration; đổi sau mỗi lần reset DB; không có lợi gì thêm so với a |
 
-   Có thể thêm (b) làm đường dẫn phụ chuyển hướng sang (a) sau này; không làm ở 008 (Câu 2).
-2. **Trước 007/010 không có đường nào tới trang.** Node id không ai biết; chỉ có toast (chưa có) hoặc inbox (chưa có). Giữa 008 và 007 user không dùng thật được trang. Đề xuất thêm một **danh sách tối thiểu** ở `/` (thay chữ "Chưa có issue nào." hiện tại): issue đã tải nội dung, mới nhất trước, mỗi dòng là title (Việt, thiếu thì Nhật) + `repo#number` + link sang trang issue. Không lọc, không đã đọc/chưa đọc, không nhóm theo project — đó là 010. Giữ nguyên heading "Inbox" và `inbox-empty` khi rỗng để `e2e/specs/smoke.spec.ts` (đã khoá) không đổi (Câu 1).
+   Có thể thêm (b) làm đường dẫn phụ chuyển hướng sang (a) sau này; không làm ở 008 (Câu 2, đã chốt a). Node id duy nhất trên toàn GHES nên URL không chứa project kể cả khi có nhiều board (013).
+2. **Trước 007/010 không có đường nào tới trang** (GATE 1: chọn danh sách tối thiểu). Node id không ai biết; chỉ có toast (chưa có) hoặc inbox (chưa có). Giữa 008 và 007 user không dùng thật được trang. Đề xuất thêm một **danh sách tối thiểu** ở `/` (thay chữ "Chưa có issue nào." hiện tại): issue đã tải nội dung, mới nhất trước, mỗi dòng là title (Việt, thiếu thì Nhật) + `repo#number` + link sang trang issue. Không lọc, không đã đọc/chưa đọc, không nhóm theo project — đó là 010. Giữ nguyên heading "Inbox" và `inbox-empty` khi rỗng để `e2e/specs/smoke.spec.ts` (đã khoá) không đổi (Câu 1).
 3. **Context: trang ghép dữ liệu của hai context.** Nội dung gốc ở Tracking (`issue`, `content`), bản dịch và trạng thái job ở Translation phía app (`content_translation`, `job`, `job_content`). `context-map.md` cấm context đọc bảng của nhau và cấm gọi chéo repository. Dùng event để Tracking dựng bảng sao chép (projection) là quá nặng cho một trang đọc. Đề xuất ADR-0013 (Proposed): **read model ở tầng query của app**, nằm trên các context (không thuộc context nào), gọi phương thức chỉ-đọc của port mỗi context rồi ghép theo `ContentId`. Không context nào import context kia. Hàm quyết định trạng thái dịch của một nội dung là logic thuần của Translation (`contentTranslationStatus`). 010 và 006b dùng lại cách này.
 4. **Trạng thái theo từng nội dung, không theo cả issue.** Một issue có thể vừa có title đã dịch, body bản dịch cũ đang chờ dịch lại, comment mới đang dịch. Trạng thái suy ra từ dữ liệu có sẵn, không cần cột mới (bảng "Trạng thái dịch của nội dung" ở dưới). Hai chiều độc lập: **bản dịch** (không có / hiện hành / cũ) và **job** (không có / đang chờ / đang dịch / chờ thử lại / dịch lỗi).
 5. **Nhiều nội dung sẽ "chưa dịch" vĩnh viễn, và đó là đúng theo 005b/006.** Title, body và comment cũ của issue chỉ có mốc được **lưu im lặng** lần đầu lấy chi tiết (005b), không vào hàng đợi. Nghĩa là: issue cũ có comment mới → toast (007) mở trang, chỉ comment mới có bản dịch, title/body vẫn tiếng Nhật. Đây là trải nghiệm phổ biến nhất ở những ngày đầu dùng thật. 008 chỉ hiển thị trung thực ("Chưa dịch"); cách sửa là 011 (Dịch ngay) hoặc đổi 005b/006 để title/body lưu im lặng cũng vào hàng đợi ở mức ưu tiên thấp. Không làm ở 008, nhưng cần user biết (Câu 6).
@@ -30,9 +30,9 @@ Là người dùng theo dõi board Projects v2 tiếng Nhật, tôi muốn mở 
 7. **Markdown từ GitHub là dữ liệu không tin cậy; bản dịch cũng vậy** (model có thể bị prompt injection, output vẫn là text tuỳ ý). App chạy trên `127.0.0.1` không auth và chứa dữ liệu công ty. Rủi ro: XSS trong trang localhost đọc được mọi API. Đề xuất ADR-0014 (Proposed): render markdown thành cây React (không `innerHTML` trên text thô), HTML trong markdown đi qua bộ lọc theo danh sách cho phép (giống GitHub), URL chỉ `http:`/`https:`/`mailto:`, link mở tab mới với `rel="noopener noreferrer"`, kèm header `Content-Security-Policy`. Phải thêm thư viện (hiện web chỉ có React) — cân nhắc số gói phụ thuộc vì máy công ty cài qua registry công ty (Câu 3).
 8. **Rủi ro DNS rebinding — thêm kiểm `Host`.** 008 là API đầu tiên trả nội dung issue công ty. Server chỉ bind `127.0.0.1`, nhưng một trang web độc hại có thể dùng DNS rebinding để trình duyệt của user gọi `http://evil.example:4317/api/issues/…` (phân giải về 127.0.0.1) và đọc kết quả. Chặn rẻ và chắc: từ chối (403) request có `Host` không phải `localhost`, `127.0.0.1` hoặc `[::1]` (cổng bất kỳ, để dev qua proxy Vite vẫn chạy). Đề xuất làm ngay ở 008 (AC-20, Câu 4).
 9. **Link sang GitHub dùng `issue.url` đã lưu, không cần `GH_HOST`.** `fetchIssueDetails` đã trả `url` đầy đủ do GHES sinh (có host), 005b lưu ở `issue.url`. Không tự ghép `https://${GH_HOST}/…`. Link **từng comment** cần URL comment (`#issuecomment-<databaseId>`) mà port hiện chỉ lấy node id → phải đổi query GraphQL, `GitHubCommentSnapshot`, migration mới. Đề xuất để ngoài phạm vi (Câu 5).
-10. **Tự cập nhật.** Một lần dịch trên máy thật mất 20–450 giây (spike Lần 6). User mở trang từ toast của comment A trong khi comment B còn đang dịch, hoặc mở từ danh sách khi job còn chờ. Bắt reload tay là trải nghiệm kém. Đề xuất: trang tự tải lại dữ liệu mỗi 3 giây khi tab đang hiện (`document.visibilityState === "visible"`), không phụ thuộc có job hay không (bắt được cả comment mới sau chu kỳ poll); localhost + SQLite nên chi phí không đáng kể. Không SSE/WebSocket (thêm hạ tầng, không cần ở quy mô này) (Câu 7).
+10. **Tự cập nhật** (GATE 1: 3 giây, dừng khi tab ẩn). Một lần dịch trên máy thật mất 20–450 giây (spike Lần 6). User mở trang từ toast của comment A trong khi comment B còn đang dịch, hoặc mở từ danh sách khi job còn chờ. Bắt reload tay là trải nghiệm kém. Đề xuất: trang tự tải lại dữ liệu mỗi 3 giây khi tab đang hiện (`document.visibilityState === "visible"`), không phụ thuộc có job hay không (bắt được cả comment mới sau chu kỳ poll); localhost + SQLite nên chi phí không đáng kể. Không SSE/WebSocket (thêm hạ tầng, không cần ở quy mô này) (Câu 7).
 11. **Thời gian hiển thị theo múi giờ của trình duyệt.** API trả ISO UTC (ADR-0008); UI hiển thị giờ địa phương `HH:mm` (kèm ngày nếu khác ngày hôm nay theo giờ trình duyệt). E2E cố định `timezoneId: "Asia/Ho_Chi_Minh"` để tất định. Đồng hồ fake của server và đồng hồ trình duyệt khác nhau: UI **không** tính "sau N phút" (cần "bây giờ" của server), chỉ hiện giờ tuyệt đối.
-12. **Cỡ: M nhưng sát ngưỡng.** Phần việc: 2 phương thức đọc ở mỗi port, hàm trạng thái + read model, 2 endpoint, kiểm Host + CSP, router tối thiểu ở web, trang issue + renderer markdown an toàn, tự cập nhật, danh sách tối thiểu, mở rộng harness. Nếu user muốn giữ chặt cỡ M: tách **008b = danh sách tối thiểu ở `/` (AC-19)**. Không đề xuất tách phần an toàn (AC-5, AC-20, AC-21) ra khỏi 008 vì đó là API đầu tiên lộ dữ liệu.
+12. **Cỡ: M nhưng sát ngưỡng** (GATE 1: giữ danh sách trong 008, không tách 008b). Phần việc: 2 phương thức đọc ở mỗi port, hàm trạng thái + read model, 2 endpoint, kiểm Host + CSP, router tối thiểu ở web, trang issue + renderer markdown an toàn, tự cập nhật, danh sách tối thiểu, mở rộng harness. Nếu user muốn giữ chặt cỡ M: tách **008b = danh sách tối thiểu ở `/` (AC-19)**. Không đề xuất tách phần an toàn (AC-5, AC-20, AC-21) ra khỏi 008 vì đó là API đầu tiên lộ dữ liệu.
 
 ## Phạm vi
 - **Có:**
@@ -44,9 +44,9 @@ Là người dùng theo dõi board Projects v2 tiếng Nhật, tôi muốn mở 
   - Link sang issue trên GitHub (`issue.url`), `repo#number`.
   - Render markdown an toàn (ADR-0014): GFM, code block/inline code nguyên văn, HTML lọc theo danh sách cho phép, comment HTML ẩn, URL lọc scheme.
   - 404 khi id không có trong DB; trạng thái lỗi tải + nút thử lại.
-  - Tự cập nhật 3 giây/lần khi tab hiện.
+  - Tự cập nhật 3 giây/lần khi tab hiện; dừng khi tab ẩn, tải lại ngay khi hiện lại.
   - Kiểm `Host` cho mọi request; header CSP cho trang HTML.
-  - (Nếu Câu 1 = có) danh sách tối thiểu ở `/` + `GET /api/issues`.
+  - Danh sách tối thiểu ở `/` + `GET /api/issues` (Câu 1), không lọc theo project.
   - Harness: `seedIssues` nhận `state` (và `status` tuỳ chọn) từng issue; giữ một lần dịch ở trạng thái "đang dịch".
 - **Không:** xem ở "Ngoài phạm vi".
 
@@ -122,7 +122,7 @@ Nội dung có `source` rỗng hoặc chỉ khoảng trắng (body trống — G
 
 ### Read model (ADR-0013)
 - `apps/app/src/queries/issue-page.ts` (đề xuất tên): `IssuePageQuery.get(issueId): IssuePageView | undefined` — gọi `TrackingRepository.getIssue` + `listContents`, `TranslationJobRepository.listTranslationsForIssue(issueId)` + `listJobsForIssue(issueId)`, ghép theo `ContentId` bằng `contentTranslationStatus`. Đồng bộ, đọc ngoài transaction ghi (đọc nhất quán trong một `UnitOfWork.run` chỉ-đọc nếu cần — đề xuất gọi trong `unitOfWork.run` để 4 câu đọc cùng một snapshot).
-- (Câu 1) `IssueListQuery.recent(limit = 100)`: issue có `contentsLoaded = true`, sắp `ghUpdatedAt` giảm dần (so bằng `Date.parse`), mỗi dòng `{ id, repo, number, closed, titleSource, titleTranslation: { text, stale } | null }`. Cần `TrackingRepository.listRecentIssues(limit)` (mọi project) và `TranslationJobRepository.listTranslations(contentIds)`.
+- `IssueListQuery.recent(limit = 100)` (Câu 1; mọi project, không lọc): issue có `contentsLoaded = true`, sắp `ghUpdatedAt` giảm dần (so bằng `Date.parse`), mỗi dòng `{ id, repo, number, closed, titleSource, titleTranslation: { text, stale } | null }`. Cần `TrackingRepository.listRecentIssues(limit)` (mọi project) và `TranslationJobRepository.listTranslations(contentIds)`.
 - Kiểu trả về là DTO của query, không phải kiểu domain của context.
 
 ### Harness cần thêm
@@ -288,7 +288,7 @@ Scenario: AC-18 Lỗi tải dữ liệu
   When bỏ chặn và bấm "Thử lại"
   Then trang hiện issue A
 
-Scenario: AC-19 Danh sách tối thiểu ở trang chủ (nếu Câu 1 = có)
+Scenario: AC-19 Danh sách tối thiểu ở trang chủ
   Given sau reset, seedIssues([E]) rồi runPoll (BASELINE: E chỉ có mốc)
   And seedIssues([E, A]) rồi runPoll và runTranslation (A đã dịch)
   And seedIssues([E, A, D]) với D có updatedAt sớm hơn A, rồi runPoll (D mới, chưa dịch)
@@ -329,7 +329,7 @@ Scenario: AC-24 API không khớp route trả 404 JSON
 
 | AC | Khoá bằng | File |
 |---|---|---|
-| AC-1 … AC-19 | e2e | `e2e/specs/008-issue-page.spec.ts` (AC-19 bỏ nếu Câu 1 = không / tách 008b) |
+| AC-1 … AC-19 | e2e | `e2e/specs/008-issue-page.spec.ts` |
 | AC-20 | unit (Hono `app.request` với header Host) — Playwright `request` không đổi Host tin cậy được | `apps/app/src/server/app.test.ts` (đề xuất tên) |
 | AC-21 | e2e (đọc header của `page.goto`) + unit | `e2e/specs/008-issue-page.spec.ts`, `apps/app/src/server/app.test.ts` |
 | AC-22 | unit | `apps/app/src/contexts/translation/domain/content-translation-status.test.ts` |
@@ -341,24 +341,27 @@ Scenario: AC-24 API không khớp route trả 404 JSON
 - Thuật ngữ mới (→ `ubiquitous-language.md`, đánh dấu draft 008): **Trang issue** (`IssuePage`, route `/issues/:id`), **Trạng thái dịch của nội dung** (`ContentTranslationStatus` / `contentTranslationStatus`), **Bản dịch cũ** (`stale`), **Read model** (`IssuePageQuery`, `IssueListQuery`).
 - Aggregate / invariant / event thay đổi: không. Không event mới, không migration mới. Invariant mới chỉ ở tầng đọc: trạng thái suy ra, không lưu.
 - Port mới hoặc đổi (chỉ đọc):
-  - `TranslationJobRepository`: `listTranslationsForIssue(issueId)`, `listJobsForIssue(issueId)`; (Câu 1) `listTranslations(contentIds)`.
-  - `TrackingRepository`: (Câu 1) `listRecentIssues(limit)`.
+  - `TranslationJobRepository`: `listTranslationsForIssue(issueId)`, `listJobsForIssue(issueId)`, `listTranslations(contentIds)`.
+  - `TrackingRepository`: `listRecentIssues(limit)` (mọi project).
 - ADR cần viết: **ADR-0013** (read model ghép context ở tầng query, Proposed), **ADR-0014** (render markdown không tin cậy + CSP + kiểm Host, Proposed).
 
 ## UI (nếu có)
 _Chờ bước 2 (design). Yêu cầu cho design:_
-- Màn hình: trang issue (`/issues/:id`); (Câu 1) danh sách tối thiểu ở `/`.
+- Màn hình: trang issue (`/issues/:id`); danh sách tối thiểu ở `/` (không lọc project).
 - Mỗi nội dung một khối, bản Việt và bản Nhật **cạnh nhau theo từng khối** (dòng của khối thẳng hàng, không phải hai cột dài độc lập); cửa sổ hẹp thì xếp chồng Việt trên Nhật. Cột Nhật nền `--ja-surface`, nhãn JA màu `--shu` (design-tokens.md). Độ rộng đọc `--measure`.
 - Đầu trang: title Việt (thiếu thì title Nhật), title Nhật, `repo#number` là link GitHub, dấu "Đã đóng".
 - Nhãn trạng thái luôn có chữ (không chỉ màu): `--status-translating` cho đang chờ/đang dịch, `--status-failed` cho dịch lỗi/thử lại, nhãn "Bản dịch cũ" (đề xuất `--status-paused`/nền `--surface-2`, design chốt). Không dùng `--shu` cho lỗi.
 - State: đang tải, lỗi tải (nút Thử lại), không tìm thấy, chưa tải nội dung, đã đóng; nội dung rỗng.
 - Copy cuối cùng cho nhãn, lý do lỗi, câu giải thích.
-- `data-testid`/thuộc tính e2e cần có (tối thiểu): `issue-title-vi`, `issue-title-ja`, `issue-github-link`, `issue-closed`, `issue-not-loaded`, `issue-not-found`, `issue-load-error`; mỗi khối `data-testid="content"` + `data-content-id`, `data-kind`; trong khối: `content-vi`, `content-ja`, `content-author`, `content-created-at`; nhãn `content-status` với `data-status` (`queued`/`running`/`retrying`/`failed`/`untranslated`), `data-error-code`, `data-next-attempt-at`; bản dịch cũ `data-stale="true"`. (Câu 1) dòng danh sách `issue-row` + `data-issue-id`.
+- `data-testid`/thuộc tính e2e cần có (tối thiểu): `issue-title-vi`, `issue-title-ja`, `issue-github-link`, `issue-closed`, `issue-not-loaded`, `issue-not-found`, `issue-load-error`; mỗi khối `data-testid="content"` + `data-content-id`, `data-kind`; trong khối: `content-vi`, `content-ja`, `content-author`, `content-created-at`; nhãn `content-status` với `data-status` (`queued`/`running`/`retrying`/`failed`/`untranslated`), `data-error-code`, `data-next-attempt-at`; bản dịch cũ `data-stale="true"`. dòng danh sách `issue-row` + `data-issue-id`.
 
 ## Ngoài phạm vi
-- Nút Dịch ngay / dịch lại (011), huỷ/dừng job, trang hàng đợi (006b), listen/unlisten issue (006b/019).
+- Nút Dịch ngay / dịch lại (011, đã kéo lên M2 ngay sau 007), huỷ/dừng job, trang hàng đợi (006b), listen/unlisten issue (006b/019).
 - Inbox đầy đủ: lọc theo project / chưa đọc / liên quan tới tôi, đánh dấu đã đọc, nhóm theo project (010). Danh sách ở `/` (nếu có) chỉ là bản tối thiểu, 010 thay thế.
-- Link tới từng comment trên GitHub (cần URL comment từ GraphQL + migration; Câu 5).
+- Link tới từng comment trên GitHub (cần URL comment từ GraphQL + migration; Câu 5: sau M2 nếu cần).
+- Lọc theo project ở danh sách (`/?project=…`, 010/013).
+- **Một issue trên nhiều board** (phát hiện ở GATE 1): bảng `issue` có PK = node id và chỉ một `project_id` (`0003-tracking.sql`), nên khi có project thứ hai (013) cùng issue trên 2 board sẽ xung đột. Cần tách issue ↔ project nhiều-nhiều bằng migration mới; đã ghi vào dòng 013 của roadmap. 008 không bị ảnh hưởng (route theo node id, không theo project).
+- Chia sẻ chỉ xem + đăng nhập, bind ra ngoài `127.0.0.1` (sau MVP, `vision.md`).
 - Autolink `#123`, `@user`, SHA kiểu GitHub; emoji shortcode `:smile:`; highlight cú pháp trong code block.
 - Phân biệt comment đã bị xoá trên GitHub (005b giữ content biến mất, không có cờ).
 - Phân biệt "đóng theo state" và "đóng theo Status" trên UI (chỉ có `closed` boolean).
@@ -373,28 +376,30 @@ _Chờ bước 2 (design). Yêu cầu cho design:_
 - **Hono giải mã `%2F` trong `:id`.** Hono khớp route trên path đã giải mã hay chưa ảnh hưởng tới id có `/`. Cách kiểm: unit test với id chứa `/` (AC-17, AC-23); nếu router tách đoạn theo `/` sau giải mã thì dùng route `/api/issues/*` và tự `decodeURIComponent`.
 
 ## Câu hỏi mở
-- [ ] 1. **Đường tới trang trước 007/010.** Đề xuất: thêm danh sách tối thiểu ở `/` (AC-19): issue đã tải nội dung, `ghUpdatedAt` giảm dần, tối đa 100, title Việt (thiếu thì Nhật) + `repo#number` + dấu đã đóng; giữ heading "Inbox" và `inbox-empty` khi rỗng (smoke không đổi). Phương án khác: (b) không có danh sách, chỉ vào được bằng URL (gần như không dùng thật được cho tới 007); (c) tách thành 008b làm ngay sau 008.
-- [ ] 2. **`<id>` của route.** Đề xuất: GitHub node id, `encodeURIComponent` (Phản biện 1). 007 dựng `http://localhost:<port>/issues/${encodeURIComponent(issueId)}`. Không làm đường dẫn phụ theo `owner/repo/number` ở 008.
-- [ ] 3. **Thư viện render markdown** (ADR-0014). Đề xuất: `react-markdown` + `remark-gfm` + `rehype-raw` + `rehype-sanitize` (schema mặc định = danh sách cho phép của GitHub; không `innerHTML`). Đổi lại: khoảng vài chục gói phụ thuộc bắc cầu (hệ unified) phải cài được từ registry công ty. Phương án khác: `marked` + `DOMPurify` (2 gói, không phụ thuộc), nhưng dùng `dangerouslySetInnerHTML` sau khi lọc — an toàn phụ thuộc hoàn toàn vào cấu hình DOMPurify. User xác nhận registry công ty có các gói này không (hoặc chọn phương án ít gói hơn).
-- [ ] 4. **Kiểm `Host` + CSP ngay ở 008.** Đề xuất: có (AC-20, AC-21), vì 008 là API đầu tiên trả nội dung issue công ty. Phương án khác: dời sang 009/020.
-- [ ] 5. **Link từng comment sang GitHub.** Đề xuất: không làm ở 008 (cần đổi query GraphQL của `GhCliGateway` + `fake-gh` + contract test + migration thêm cột `url` cho `content`). Thêm thành story nhỏ sau M2 nếu dùng thật thấy cần.
-- [ ] 6. **Title/body của issue cũ không bao giờ được dịch** (Phản biện 5). 008 hiển thị "Chưa dịch". Đề xuất: ghi nhận, không đổi trong 008; xem lại khi làm 011 hoặc sau vài ngày dùng thật (có thể đề xuất đưa title/body lưu im lặng vào hàng đợi với ưu tiên thấp, không toast). User muốn mở story riêng ngay không?
-- [ ] 7. **Tự cập nhật.** Đề xuất: tải lại dữ liệu mỗi 3 giây khi tab đang hiện, luôn luôn (bắt được cả bản dịch xong lẫn comment mới). Phương án khác: chỉ khi còn nội dung có job (đỡ re-render, nhưng comment mới không tự hiện); hoặc không tự cập nhật (reload tay).
+(Trả lời ở GATE 1, 2026-12-01.)
+- [x] 1. **Đường tới trang trước 007/010.** → **Danh sách tối thiểu ở `/`** (giữ AC-19): issue đã tải nội dung, `ghUpdatedAt` giảm dần, tối đa 100, title Việt (thiếu thì Nhật) + `repo#number` + dấu đã đóng; giữ heading "Inbox" và `inbox-empty` khi rỗng. Không lọc theo project. Sau này lọc là query của trang danh sách (`/?project=…`, 010/013); URL trang issue **không** chứa project.
+- [x] 2. **`<id>` của route.** → `/issues/<encodeURIComponent(nodeId)>`. Thêm lý do (user hỏi về đa project): node id duy nhất trên toàn GHES, một issue vẫn là một dù nằm ở nhiều board, nên URL không cần project. Không làm đường dẫn phụ `owner/repo/number`. Phát hiện kèm (ngoài 008): bảng `issue` chỉ có một `project_id` → ghi vào dòng 013 của roadmap (xem "Ngoài phạm vi").
+- [x] 3. **Thư viện render markdown.** → `react-markdown` + `remark-gfm` + `rehype-raw` + `rehype-sanitize` (ADR-0014 cập nhật).
+- [x] 4. **Kiểm `Host` + CSP ngay ở 008.** → Có (AC-20, AC-21). Tên host cho phép là hằng số allowlist ở một chỗ để mở rộng sau. Định hướng sau MVP: chia sẻ chỉ xem + đăng nhập (ghi vào `vision.md`, kèm câu hỏi mở về chính sách dữ liệu công ty; ADR-0014 phần hệ quả).
+- [x] 5. **Link từng comment sang GitHub.** → Không làm ở 008; để sau M2 nếu dùng thật thấy cần.
+- [x] 6. **Title/body của issue cũ không bao giờ được dịch.** → Giữ hành vi 008 ("Chưa dịch"). Roadmap: kéo 011 "Dịch ngay" lên M2, làm ngay sau 007, trước 009 (phụ thuộc vẫn là 008).
+- [x] 7. **Tự cập nhật.** → Tải lại dữ liệu mỗi 3 giây khi tab đang hiện, dừng khi tab ẩn (chạy lại khi hiện lại), không phụ thuộc có job hay không.
 
 ## Kế hoạch implement
 (Implementer làm theo thứ tự, mỗi bước một commit `feat(<ctx>): … (008)`, test xanh sau mỗi bước. Bước có AC e2e chỉ xanh hết ở cuối.)
 1. **Domain Translation:** `contentTranslationStatus` thuần (`contexts/translation/domain/content-translation-status.ts`). AC-22.
-2. **Port + adapter chỉ đọc:** `TranslationJobRepository.listTranslationsForIssue`, `listJobsForIssue` (+ `listTranslations(contentIds)` nếu Câu 1); `TrackingRepository.listRecentIssues(limit)` nếu Câu 1. Test adapter SQLite.
-3. **Read model:** `apps/app/src/queries/issue-page.ts` (+ `issue-list.ts` nếu Câu 1), ghép theo `ContentId`, thứ tự nội dung, DTO. AC-23 (phần query).
-4. **HTTP:** `GET /api/issues/:id` (+ `GET /api/issues`), 404 JSON cho `/api/*` lạ, middleware kiểm `Host`, header CSP cho HTML; lắp query vào `Deps` ở `composition-root.ts` (cả fake và thật). AC-20, AC-21 (unit), AC-23 (phần JSON), AC-24; kiểm `%2F` (Cần kiểm chứng).
+2. **Port + adapter chỉ đọc:** `TranslationJobRepository.listTranslationsForIssue`, `listJobsForIssue`, `listTranslations(contentIds)`; `TrackingRepository.listRecentIssues(limit)`. Test adapter SQLite.
+3. **Read model:** `apps/app/src/queries/issue-page.ts` + `issue-list.ts`, ghép theo `ContentId`, thứ tự nội dung, DTO. AC-23 (phần query).
+4. **HTTP:** `GET /api/issues/:id`, `GET /api/issues`, 404 JSON cho `/api/*` lạ, middleware kiểm `Host` (allowlist là hằng số một chỗ), header CSP cho HTML; lắp query vào `Deps` ở `composition-root.ts` (cả fake và thật). AC-20, AC-21 (unit), AC-23 (phần JSON), AC-24; kiểm `%2F` (Cần kiểm chứng).
 5. **Harness:** `seedIssues` nhận `state`/`status`; `ScriptedTranslator.hold()/release()`; `POST /__test__/translator/hold|release`, `POST /__test__/translate/start`; `/reset` thả lần gọi treo; `Harness.holdTranslations()`, `releaseTranslations()`, `startTranslation()`; cập nhật bảng endpoint trong `docs/architecture/testing-harness.md`.
-6. **Web — khung:** router tối thiểu theo `location.pathname`, client API (fetch, lỗi, 404), tự tải lại 3 giây khi tab hiện. Trang "Không tìm thấy" chung.
-7. **Web — renderer markdown an toàn** theo ADR-0014 (thêm dependency theo Câu 3), một component dùng cho cả hai cột. AC-4, AC-5.
+6. **Web — khung:** router tối thiểu theo `location.pathname`, client API (fetch, lỗi, 404), tự tải lại 3 giây khi tab hiện, dừng khi ẩn (`visibilitychange`). Trang "Không tìm thấy" chung.
+7. **Web — renderer markdown an toàn** theo ADR-0014 (thêm `react-markdown`, `remark-gfm`, `rehype-raw`, `rehype-sanitize`), một component dùng cho cả hai cột. AC-4, AC-5.
 8. **Web — trang issue** theo design đã chốt ở mục UI: đầu trang, khối nội dung, nhãn trạng thái, các state. AC-1…3, AC-6…18, AC-21 (e2e).
-9. **Web — danh sách tối thiểu** ở `/` (nếu Câu 1 = có). AC-19; smoke vẫn xanh.
+9. **Web — danh sách tối thiểu** ở `/`. AC-19; smoke vẫn xanh.
 10. **Docs:** bỏ dấu draft của thuật ngữ 008 đã làm, ADR-0013/0014 → Accepted sau review, ghi route `/issues/:id` cho 007 trong `docs/domain/bounded-contexts/notification.md`, cập nhật câu trạng thái trong `CLAUDE.md` (cần user đồng ý). `pnpm verify` xanh.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-01 | Spec draft 24 AC (19 e2e, 5 unit + harness). Đề xuất route `/issues/<encodeURIComponent(nodeId)>`, read model ghép context ở tầng query (ADR-0013 Proposed), render markdown an toàn + CSP + kiểm Host (ADR-0014 Proposed), danh sách tối thiểu ở `/`. Cập nhật `ubiquitous-language.md`, `context-map.md`, `bounded-contexts/{tracking,translation}.md` (draft 008). 7 câu hỏi mở |
+| GATE 1 — trả lời câu hỏi | 2026-12-01 | User trả lời 7 câu: (1) danh sách tối thiểu ở `/`, không lọc project; (2) route node id, URL không chứa project; (3) react-markdown + remark-gfm + rehype-raw + rehype-sanitize; (4) kiểm Host (allowlist hằng số) + CSP ở 008, định hướng sau MVP chia sẻ chỉ xem + đăng nhập (`vision.md`); (5) không link comment; (6) giữ "Chưa dịch", kéo 011 lên M2 sau 007; (7) tự cập nhật 3s, dừng khi tab ẩn. Không đổi AC (AC-19 thành bắt buộc). Phát hiện: bảng `issue` một `project_id` → ghi vào 013 (roadmap) và `tracking.md`. Spec vẫn draft |

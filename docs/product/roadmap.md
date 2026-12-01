@@ -74,7 +74,10 @@ Lần đầu tiên dùng thật được. Project cấu hình cứng trong file 
 | 006b | (User chốt 2026-11-27) Trang hàng đợi dịch: xem issue đang dịch / đang chờ / lỗi; huỷ job đang chờ, dừng job đang dịch (kill process `claude -p`; runner cần hỗ trợ huỷ — Cần kiểm chứng kill cây process trên Windows; **không bắt buộc**: nếu khó thì job đang dịch được đánh dấu huỷ, chạy nốt, kết quả không hiển thị và không báo nhưng vẫn lưu vào cache dịch để theo dõi lại thì có ngay — user chốt 2026-11-27), tạm dừng / bật lại cả hàng đợi. Huỷ job = unlisten luôn issue đó cho tới khi user bấm theo dõi lại. **Xung đột với 019:** unlisten từng issue vốn thuộc 019 (M5) → 006b kéo lên sớm phần tối thiểu (cờ unlisten trên issue, poller bỏ qua issue đó, nút theo dõi lại); 019 sau đó mở rộng (listen riêng khi project tắt báo comment, theo dõi thủ công issue đã đóng) | Translation (+ Tracking cho unlisten) | có | M | 006, 008 |
 | 007 | Toast khi bản dịch đã sẵn (issue mới), title tiếng Việt, bấm mở đúng issue | Notification | – | S | 006, 006c, ADR-0005 |
 | 008 | Trang issue: tiếng Việt và tiếng Nhật song song, có link sang GitHub, trạng thái "đang dịch" và "dịch lỗi" | Tracking | có | M | 006 |
+| 011 | (Kéo từ M3 lên M2, user chốt 2026-12-01 ở GATE 1 của 008: title/body/comment cũ được 005b lưu im lặng nên trang issue hiện "Chưa dịch" mãi, toast comment mới sẽ mở ra trang có title tiếng Nhật; không dùng thật được nếu thiếu nút này) "Dịch ngay" cho issue chưa có bản dịch (issue cũ, issue đang unlisten, issue đã đóng theo quy tắc close của 005b) | Translation | có | S | 008 |
 | 009 | Trang tình trạng tối thiểu: gh đã đăng nhập chưa, Claude CLI đã cấu hình chưa, lần poll cuối, số job lỗi; ghi log ra file local | vận hành | có | S | 005c, 006 |
+
+Thứ tự làm (user chốt 2026-12-01): 008 → 007 → 011 → 009 (008 trước 007 vì toast mở route `/issues/<id>` do 008 định nghĩa; 011 ngay sau 007, trước 009).
 
 **Xong khi (cổng dùng thật):** chạy trên máy thật ít nhất vài ngày với một project. Ghi lại lỗi gặp phải thành story mới hoặc sửa thứ tự các mốc sau.
 
@@ -82,10 +85,11 @@ Lần đầu tiên dùng thật được. Project cấu hình cứng trong file 
 
 ## M3 — Inbox và đọc
 
+011 "Dịch ngay" đã kéo lên M2 (2026-12-01).
+
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 010 | Inbox gộp mọi project, lọc theo project / chưa đọc / liên quan tới tôi, đánh dấu đã đọc | Tracking | có | M | 008 |
-| 011 | "Dịch ngay" cho issue chưa có bản dịch (issue cũ, issue đang unlisten, issue đã đóng theo quy tắc close của 005b) | Translation | có | S | 008 |
 | 012 | Báo dịch sai thuật ngữ → thêm thẳng vào glossary từ màn đọc, dịch lại khi glossary đổi | Translation | có | M | 002, 008 |
 
 ---
@@ -94,7 +98,7 @@ Lần đầu tiên dùng thật được. Project cấu hình cứng trong file 
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 013 | Thêm project bằng URL (`orgs/…` hoặc `users/…`): kiểm quyền truy cập, lấy tên project và danh sách repo (thay phần `project` của `config.json` từ 005c) | Tracking | có | M | 005b, 005c |
+| 013 | Thêm project bằng URL (`orgs/…` hoặc `users/…`): kiểm quyền truy cập, lấy tên project và danh sách repo (thay phần `project` của `config.json` từ 005c). **Lưu ý (phát hiện ở 008, 2026-12-01):** bảng `issue` có PK = node id và chỉ một `project_id` (`0003-tracking.sql`) → cùng một issue nằm trên 2 board sẽ xung đột khi có project thứ hai; cần tách quan hệ issue ↔ project nhiều-nhiều bằng migration mới (`PollCycle`, `trackingDecision`, quy tắc close theo project phải xét lại). Lọc theo project là query của trang danh sách (`/?project=…`), URL trang issue không chứa project | Tracking | có | M | 005b, 005c |
 | 014 | Quy tắc thông báo theo project (issue mới / assign hoặc mention tôi / comment mới) và chu kỳ poll; phát hiện assign/mention; thêm mức ưu tiên "liên quan tới tôi" cho hàng đợi dịch (chuyển từ 006, cột `priority` đã có) | Notification | có | M | 007, 013 |
 | 015 | Quản lý glossary: chung và riêng từng project | Translation | có | S | 002 |
 | 016 | Xoá project (dữ liệu và job liên quan) | Tracking | có | S | 013 |

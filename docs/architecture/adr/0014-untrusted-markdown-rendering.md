@@ -20,15 +20,16 @@ Phòng thủ thêm:
 4. Header `Content-Security-Policy` (`script-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`).
 5. Middleware từ chối request có `Host` không phải `localhost` / `127.0.0.1` / `[::1]` (chặn DNS rebinding).
 
-## Quyết định (đề xuất)
-1 + 4 + 5 (thay 1 bằng 2 nếu registry công ty không có đủ gói — user xác nhận ở GATE 1 của 008).
+## Quyết định (đề xuất; lựa chọn đã được user chốt ở GATE 1 của 008, 2026-12-01)
+1 + 4 + 5: `react-markdown` + `remark-gfm` + `rehype-raw` + `rehype-sanitize`, CSP, kiểm `Host` ngay ở 008.
 - Một component renderer dùng chung cho mọi chỗ hiển thị markdown (cột Việt và cột Nhật, các màn sau).
 - URL `href`: chỉ `http:`, `https:`, `mailto:`; `src`: chỉ `http:`, `https:`. Khác → bỏ thuộc tính (link thành chữ, ảnh thành alt). Link mở tab mới `rel="noopener noreferrer"`; ảnh `referrerpolicy="no-referrer"`, `loading="lazy"`.
 - Comment HTML không hiện. Title render text thuần.
-- CSP đặt cho response HTML; kiểm `Host` cho mọi route (cả `/__test__` ở chế độ fake), cổng bất kỳ.
+- CSP đặt cho response HTML; kiểm `Host` cho mọi route (cả `/__test__` ở chế độ fake), cổng bất kỳ. Tên host cho phép là **một hằng số allowlist** (`localhost`, `127.0.0.1`, `[::1]`) ở một chỗ, để mở rộng sau.
 
 ## Hệ quả
 - Thêm dependency vào `apps/app` (web). E2E khoá hành vi chống XSS (AC-5 của 008); unit khoá CSP và kiểm Host.
 - Link `#123`, `@user` không được autolink như GitHub.
 - Ảnh GHES có thể không hiện nếu cần cookie phiên (Cần kiểm chứng ở 008); không ảnh hưởng an toàn.
 - Mở app bằng tên máy hay IP LAN (không phải loopback) sẽ bị 403 — đúng ý (app chỉ cho máy local).
+- Định hướng sau MVP (`vision.md`): chia sẻ chỉ xem + đăng nhập. Khi đó vẫn giữ kiểm `Host`, mở rộng allowlist **cùng lúc** với auth (không mở allowlist khi chưa có auth); bind ra ngoài `127.0.0.1` cần đối chiếu chính sách dữ liệu công ty trước.
