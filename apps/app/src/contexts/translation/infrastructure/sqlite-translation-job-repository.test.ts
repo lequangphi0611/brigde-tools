@@ -313,3 +313,31 @@ describe("006c earliestNextAttemptAt", () => {
     expect(repo.earliestNextAttemptAt(T("10:05"))).toBeUndefined();
   });
 });
+
+describe("phương thức đọc cho read model (008)", () => {
+  it("listTranslationsForIssue / listTranslations chỉ trả đúng issue / đúng id", () => {
+    repo.enqueue(change("A", ["title:A", "body:A"], "new_issue"));
+    repo.enqueue(change("B", ["title:B"], "new_issue"));
+    const a = repo.claimNext(T("10:00"))!;
+    repo.complete(a.id, [tr("title:A"), tr("body:A")]);
+    const b = repo.claimNext(T("10:00"))!;
+    repo.complete(b.id, [tr("title:B", "B")]);
+    expect(repo.listTranslationsForIssue("A").map((t) => t.contentId)).toEqual(["body:A", "title:A"]);
+    expect(repo.listTranslationsForIssue("zzz")).toEqual([]);
+    expect(repo.listTranslations(["title:B", "title:A", "khong-co"]).map((t) => t.contentId)).toEqual(["title:A", "title:B"]);
+    expect(repo.listTranslations([])).toEqual([]);
+    const many = Array.from({ length: 1200 }, (_, i) => `x${i}`);
+    expect(repo.listTranslations([...many, "title:A"]).map((t) => t.contentId)).toEqual(["title:A"]);
+  });
+
+  it("listJobsForIssue trả job (kèm mục) của đúng issue, theo id", () => {
+    repo.enqueue(change("A", ["title:A"], "new_issue"));
+    repo.enqueue(change("B", ["title:B"], "new_issue"));
+    repo.claimNext(T("10:00")); // A running
+    repo.enqueue(change("A", ["body:A"], "edited", T("10:01"))); // A: thêm job queued
+    const jobs = repo.listJobsForIssue("A");
+    expect(jobs.map((j) => [j.status, j.items.map((i) => i.contentId)])).toEqual([["running", ["title:A"]], ["queued", ["body:A"]]]);
+    expect(repo.listJobsForIssue("B")).toHaveLength(1);
+    expect(repo.listJobsForIssue("zzz")).toEqual([]);
+  });
+});

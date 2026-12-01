@@ -36,6 +36,15 @@ interface TranslationRow {
   translated_at: string;
 }
 
+const toTranslation = (r: TranslationRow): ContentTranslation => ({
+  contentId: r.content_id,
+  issueId: r.issue_id,
+  sourceHash: r.source_hash,
+  text: r.text,
+  model: r.model,
+  translatedAt: r.translated_at,
+});
+
 /** `TranslationJobRepository` trên SQLite (bảng `job`, `job_content`, `content_translation`; migration 0004). Thứ tự mục = thứ tự rowid. */
 export class SqliteTranslationJobRepository implements TranslationJobRepository {
   constructor(private readonly db: Database) {}
@@ -151,7 +160,29 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
 
   getTranslation(contentId: string): ContentTranslation | undefined {
     const r = this.db.raw.prepare("SELECT * FROM content_translation WHERE content_id = ?").get(contentId) as TranslationRow | undefined;
-    return r && { contentId: r.content_id, issueId: r.issue_id, sourceHash: r.source_hash, text: r.text, model: r.model, translatedAt: r.translated_at };
+    return r && toTranslation(r);
+  }
+
+  listTranslationsForIssue(issueId: string): ContentTranslation[] {
+    const rows = this.db.raw.prepare("SELECT * FROM content_translation WHERE issue_id = ? ORDER BY content_id").all(issueId) as unknown as TranslationRow[];
+    return rows.map(toTranslation);
+  }
+
+  listJobsForIssue(issueId: string): TranslationJob[] {
+    return (this.db.raw.prepare("SELECT * FROM job WHERE issue_id = ? ORDER BY id").all(issueId) as unknown as JobRow[]).map((r) => this.toJob(r));
+  }
+
+  listTranslations(contentIds: readonly string[]): ContentTranslation[] {
+    const out: ContentTranslation[] = [];
+    const CHUNK = 500; // dưới giới hạn biến của SQLite
+    for (let i = 0; i < contentIds.length; i += CHUNK) {
+      const ids = contentIds.slice(i, i + CHUNK);
+      const rows = this.db.raw
+        .prepare(`SELECT * FROM content_translation WHERE content_id IN (${ids.map(() => "?").join(",")}) ORDER BY content_id`)
+        .all(...ids) as unknown as TranslationRow[];
+      out.push(...rows.map(toTranslation));
+    }
+    return out;
   }
 
   /** Job running đổi sang `next` (queued hoặc failed): nếu issue đã có job queued khác thì gộp vào đó và xoá job này; ngược lại ghi đè. */

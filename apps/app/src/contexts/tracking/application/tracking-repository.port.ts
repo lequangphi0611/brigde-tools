@@ -14,6 +14,8 @@ export interface TrackingRepository {
   /** Mọi issue của project, theo id. */
   listIssues(projectId: string): StoredIssue[];
   getIssue(id: string): StoredIssue | undefined;
+  /** Chỉ đọc (008): issue đã tải nội dung (`contentsLoaded`) của MỌI project, `ghUpdatedAt` giảm dần (so bằng thời điểm), rồi `id`; tối đa `limit`. */
+  listRecentIssues(limit: number): StoredIssue[];
   /** Chèn hoặc ghi đè toàn bộ trường của issue. */
   saveIssue(issue: StoredIssue): void;
   listContents(issueId: string): Array<Content & { issueId: string }>;
