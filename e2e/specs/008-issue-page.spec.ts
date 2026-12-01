@@ -336,7 +336,7 @@ test("AC-13 Issue chỉ có mốc", async ({ page, harness }) => {
   await expect(box.getByRole("heading", { level: 1, name: "Issue chưa tải nội dung" })).toBeVisible();
   await expect(box).toContainText("App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment.");
   await expect(box).toContainText("Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub.");
-  await expect(page.getByRole("link", { name: "Inbox" })).toBeVisible();
+  await expect(page.getByTestId("app-sidebar").getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
   await expect(page.getByTestId("issue-github-link")).toHaveCount(0);
   await expect(page.getByTestId("view-mode")).toHaveCount(0);
   await expect(page.getByTestId("content")).toHaveCount(0);
@@ -424,7 +424,7 @@ test("AC-19 Danh sách tối thiểu ở trang chủ", async ({ page, harness })
   await harness.runPoll();
   await page.clock.setFixedTime(NOW);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
   await expect(page.getByText("Issue đã tải nội dung, mới cập nhật trước.")).toBeVisible();
   await expect(page.getByTestId("inbox-empty")).toHaveCount(0);
   const rows = page.getByTestId("issue-row");
@@ -446,17 +446,17 @@ test("AC-21 Header CSP cho trang", async ({ page, harness }) => {
   expect(csp).toContain("object-src 'none'");
 });
 
-test("AC-25 Breadcrumb và giờ cập nhật trên GitHub", async ({ page, harness }) => {
+test("AC-25 Về Inbox từ điều hướng và giờ cập nhật trên GitHub", async ({ page, harness }) => {
   await seedNew(harness, [issueA({ updatedAt: "2026-12-01T02:59:00Z" })]);
   await harness.runTranslation();
   await openIssue(page, "I_A");
   const nav = page.getByRole("navigation", { name: "Điều hướng" });
-  await expect(nav.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/");
-  await expect(page.getByText("acme/web#12").first()).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Inbox", exact: true })).toHaveAttribute("href", "/");
+  await expect(page.getByTestId("issue-github-link")).toHaveText(/acme\/web#12/);
   await expect(page.getByText(/Cập nhật trên GitHub lúc 09:59/)).toBeVisible();
-  await nav.getByRole("link", { name: "Inbox" }).click();
+  await nav.getByRole("link", { name: "Inbox", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inbox", exact: true })).toBeVisible();
 });
 
 test("AC-26 Chọn chế độ hiển thị và nhớ lựa chọn", async ({ page, harness }) => {
@@ -585,4 +585,60 @@ test("AC-30 Đường lạ", async ({ page }) => {
   await page.goto("/khong-co/trang-nay");
   await expect(page.getByText("Không tìm thấy trang")).toBeVisible();
   await expect(page.getByRole("link", { name: "Về Inbox" })).toHaveAttribute("href", "/");
+});
+
+test("AC-31 App shell", async ({ page, harness }) => {
+  await seedNew(harness, [issueA()]);
+  await harness.runTranslation();
+  const sidebar = page.getByTestId("app-sidebar");
+  const navInbox = page.getByTestId("nav-inbox");
+  const trail = (re: RegExp) => page.getByRole("main").getByText(re);
+
+  await page.clock.setFixedTime(NOW);
+  await page.goto("/");
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar.getByText("Bridge Tools", { exact: true })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Điều hướng" });
+  const tools = nav.getByRole("list", { name: "Công cụ" });
+  await expect(tools).toBeVisible();
+  await expect(tools.getByText("Issue Translator", { exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Issue Translator" })).toHaveCount(0);
+  const inbox = tools.getByRole("link", { name: "Inbox", exact: true });
+  await expect(inbox).toHaveAttribute("href", "/");
+  await expect(navInbox).toHaveAttribute("href", "/");
+  await expect(navInbox).toHaveAttribute("aria-current", "page");
+
+  await openIssue(page, "I_A");
+  await expect(trail(/^Inbox\s*\/\s*acme\/web#12$/)).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Inbox", exact: true })).toHaveCount(0);
+  await expect(navInbox).toHaveAttribute("aria-current", "page");
+
+  await page.goto("/issues/khong-co-issue-nay");
+  await expect(page.getByTestId("issue-not-found")).toBeVisible();
+  await expect(navInbox).toHaveAttribute("aria-current", "page");
+  await expect(trail(/^Inbox\s*\/\s*Issue$/)).toBeVisible();
+
+  await page.goto("/khong-co/trang-nay");
+  await expect(page.getByText("Không tìm thấy trang")).toBeVisible();
+  await expect(sidebar).toBeVisible();
+  await expect(navInbox).not.toHaveAttribute("aria-current", /.*/);
+});
+
+test("AC-32 Shell ở cửa sổ hẹp", async ({ page, harness }) => {
+  await seedNew(harness, [issueA()]);
+  await harness.runTranslation();
+  await page.setViewportSize({ width: 720, height: 900 });
+  await openIssue(page, "I_A");
+  const sidebar = page.getByTestId("app-sidebar");
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar.getByText("Bridge Tools", { exact: true })).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: "Inbox", exact: true })).toBeVisible();
+  await expect(page.getByText("Công cụ", { exact: true })).toBeHidden();
+  await expect(page.getByText("Issue Translator", { exact: true })).toBeHidden();
+  const title = blocks(page, "title");
+  await expect(title).toBeVisible();
+  const sb = await sidebar.boundingBox();
+  const tb = await title.boundingBox();
+  expect(sb && tb).toBeTruthy();
+  expect((sb?.y ?? 0) + (sb?.height ?? 0)).toBeLessThanOrEqual((tb?.y ?? 0) + 0.5);
 });
