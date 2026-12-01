@@ -12,6 +12,7 @@ import type { GitHubFixture } from "./test-harness/github-fixture.ts";
 import { systemClock } from "./shared/ports/clock.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
 import { createApp } from "./server/app.ts";
+import { createLifecycle } from "./lifecycle.ts";
 
 let dir: string;
 const prev = process.env["APP_DATA_DIR"];
@@ -257,7 +258,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
 const FAKE_CLI = fileURLToPath(new URL("../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
 
 /** Dựng nhánh thật trong thư mục tạm với fake-gh + fake-claude-cli (006c); hẹn giờ của poller và worker đều do test điều khiển. */
-function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number> } = {}) {
+function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number>; initialIssue?: boolean } = {}) {
   const marker = { owner: "OWNER-SECRET", title: "TITLE-SECRET", body: "BODY-SECRET" };
   const cliPath = path.join(dir, "cli.json");
   if (opts.cli !== "missing") {
@@ -281,7 +282,7 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
       ...(extra ? [{ kind: "issue" as const, issue: { ...iss("I_NODE-SECRET", 3, marker.title, marker.body), updatedAt: "2026-12-01T00:00:00Z" } }] : []),
     ],
   });
-  const fake = setupFakeGh(fixture(false), opts.ghMode ?? "ok", {}, { GH_HOST: "ghes.example.test" });
+  const fake = setupFakeGh(fixture(opts.initialIssue ?? false), opts.ghMode ?? "ok", {}, { GH_HOST: "ghes.example.test" });
   const fixturePath = fake.config.env!["FAKE_GH_FIXTURE"]!;
   const lines: string[] = [];
   let pollTimer: (() => void) | undefined;
@@ -294,8 +295,13 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
     schedule: (fn) => ((pollTimer = fn), () => {}),
     translationSchedule: (_fn, ms) => (workerTimers.push(ms), () => {}),
   });
+  const closed: string[] = [];
+  const exits: number[] = [];
+  const lifecycle = createLifecycle({ deps, log: (l) => lines.push(l), closeServer: () => closed.push("server"), exit: (c) => exits.push(c) });
   return {
     deps,
+    lifecycle,
+    exits,
     lines,
     marker,
     workerTimers,
@@ -392,5 +398,69 @@ describe("006c chế độ fake không đổi (AC-14)", () => {
     expect(deps.storage.raw.prepare("SELECT count(*) n FROM translation").get()).toEqual({ n: 0 });
     expect(deps.storage.raw.prepare("SELECT count(*) n FROM job WHERE status = 'queued'").get()).toEqual({ n: 1 });
     expect(await harness!.translationWorker.drain()).toMatchObject({ ok: 1, remaining: 0 });
+  });
+});
+
+describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
+  const SECRETS = ["OWNER-SECRET", "NODE-SECRET", "TITLE-SECRET", "BODY-SECRET", "title:", "body:"];
+  async function oneIssue(a: ReturnType<typeof bootQueue>, until: RegExp) {
+    a.lifecycle.onListening();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, until);
+  }
+  const stop = (a: ReturnType<typeof bootQueue>) => {
+    a.deps.translationWorker!.stop();
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  };
+
+  it("AC-10 mode ok: START → poll OK new=1 → translate OK; content_translation có bản dịch, không còn job, log không lộ dữ liệu", async () => {
+    const a = bootQueue();
+    await oneIssue(a, /^\[translate\] OK /);
+    const at = (re: RegExp) => a.lines.findIndex((l) => re.test(l));
+    expect(a.lines[0]).toBe("[queue] START recovered=0 queued=0 failed=0");
+    expect(at(/^\[queue\] START/)).toBeLessThan(at(/^\[poll\] BASELINE/));
+    expect(at(/^\[poll\] OK .*new=1/)).toBeLessThan(at(/^\[translate\] OK/));
+    expect(a.lines.some((l) => /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+$/.test(l))).toBe(true);
+    const rows = a.deps.storage.raw.prepare("SELECT content_id, text FROM content_translation ORDER BY content_id").all() as Array<{ content_id: string; text: string }>;
+    expect(rows.map((r) => r.text)).toEqual(["[vi] BODY-SECRET", "[vi] TITLE-SECRET"]);
+    expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM job").get()).toEqual({ n: 0 });
+    for (const line of a.lines) for (const secret of SECRETS) expect(line).not.toContain(secret);
+    stop(a);
+  });
+
+  it("AC-10 mode fail: RETRY reason=process_failed attempt=1/3 next=60s, job queued attempts 1", async () => {
+    const a = bootQueue({ cli: { mode: "fail" } });
+    await oneIssue(a, /^\[translate\] RETRY /);
+    expect(a.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/3 next=60s ms=\d+$/.test(l))).toBe(true);
+    expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 1 }]);
+    for (const line of a.lines) for (const secret of SECRETS) expect(line).not.toContain(secret);
+    stop(a);
+  });
+
+  it("AC-10 cấu hình Claude CLI không tồn tại: WAIT not_configured next=1800s, job queued attempts 0", async () => {
+    const a = bootQueue({ cli: "missing" });
+    await oneIssue(a, /^\[translate\] WAIT /);
+    expect(a.lines.some((l) => /^\[translate\] WAIT job=\d+ reason=not_configured next=1800s$/.test(l))).toBe(true);
+    expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 0 }]);
+    stop(a);
+  });
+
+  it("AC-11 tắt khi đang dịch rồi dựng lại: STOP running=1, job vẫn running; START recovered=1, rồi OK attempt=2", async () => {
+    const a = bootQueue({ cli: { mode: "slow", delay: 1500 } });
+    await oneIssue(a, /^\[poll\] OK /);
+    await vi.waitFor(() => expect(a.deps.storage.raw.prepare("SELECT status FROM job").all()).toEqual([{ status: "running" }]), { timeout: 15_000, interval: 25 });
+    a.lifecycle.shutdown();
+    expect(a.exits).toEqual([0]);
+    expect(a.lines).toContain("[queue] STOP running=1");
+    const b = bootQueue({ initialIssue: true });
+    expect(b.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "running", attempts: 1 }]);
+    b.lifecycle.onListening();
+    await waitLine(b.lines, /^\[translate\] OK /);
+    expect(b.lines[0]).toBe("[queue] START recovered=1 queued=1 failed=0");
+    expect(b.lines.find((l) => l.startsWith("[translate] OK"))).toMatch(/attempt=2 /);
+    stop(b);
   });
 });
