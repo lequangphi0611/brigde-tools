@@ -1,6 +1,6 @@
 # ADR-0014: Hiển thị markdown không tin cậy trên UI localhost (render, CSP, kiểm Host)
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-01, sau review 008)
 - Ngày: 2026-12-01
 - Liên quan: ADR-0005 (toast mở `http://localhost:<port>/issues/<id>`), story 008 (`docs/features/008-issue-page/spec.md`), 010, 012
 

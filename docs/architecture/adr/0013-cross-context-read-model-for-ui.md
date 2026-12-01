@@ -1,6 +1,6 @@
 # ADR-0013: Read model cho UI ghép nhiều context ở tầng query của app
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-01, sau review 008)
 - Ngày: 2026-12-01
 - Liên quan: ADR-0008 (một file `app.db`), ADR-0011 (event đồng bộ trong transaction), ADR-0012 (hàng đợi dịch, `content_translation`), story 008 (`docs/features/008-issue-page/spec.md`), 010 (inbox), 006b (trang hàng đợi), 009 (trang tình trạng)
 

@@ -1,6 +1,6 @@
 # 008 — Trang issue: tiếng Việt và tiếng Nhật song song
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Tracking (issue, nội dung gốc, quy tắc close); đọc thêm từ Translation phía app (`content_translation`, `job`, ADR-0012) qua read model ghép ở tầng query (ADR-0013, Proposed); hạ tầng HTTP (`apps/app/src/server`) và web (`apps/app/web`)
 - Cần UI: có
 
@@ -574,3 +574,5 @@ App là "Bridge Tools" chứa nhiều tool (`vision.md`); tool hiện tại là 
 | 3 Khoá hành vi | 2026-12-01 | e2e-writer viết 28 test (`e2e/specs/008-issue-page.spec.ts`), 28/28 đỏ vì thiếu tính năng (orchestrator tự chạy lại); harness thêm `translator/hold`/`release`, `translate/start`, `seedIssues` nhận `state`/`status`. Token đã đồng bộ từ Design System v4. GATE 3 user duyệt, `pnpm e2e:lock` |
 | 4 Implement | 2026-12-01 | Hai lượt implementer: server (bước 1–5, 5 commit), UI (bước 6–9 + docs bước 10, 4 commit). Gói mới: react-markdown 10.1, remark-gfm 4.0, rehype-raw 7.0, rehype-sanitize 6.0. Lệch: tắt `htmlFlow` của micromark (HTML khối nuốt dòng sau → link AC-5 thành chữ thô; ghi vào ADR-0014), `allowImportingTsExtensions` cho web, vitest gom `apps/*/web/src`, lỗi tải danh sách `/` có hộp "Không tải được danh sách" + Thử lại (ngoài AC). Bundle > 500 kB (cảnh báo Vite) |
 | 5 Verify | 2026-12-01 | Orchestrator chạy `pnpm verify`: typecheck sạch, unit 799/799, lock OK, e2e 29/29 |
+| 6 Review | 2026-12-01 | Vòng 1 CHANGES_REQUESTED: must-fix comment HTML nhiều đoạn (do tắt `htmlFlow`) + 4 should-fix (parse lại mỗi 3s, N+1 danh sách, fetch không timeout, thiếu test tự cập nhật); user chọn sửa cả, kèm 2 lỗi UI orchestrator thấy qua ảnh chụp (nút "Xem bản gốc" lệch, khoảng trắng dọc). Vòng 2 APPROVE; user chọn sửa nit: ErrorBoundary quanh Markdown (orchestrator kiểm runtime: 6000 `<pre>` lồng → chỉ khối đó hiện chữ thô), ca biên `<!-->`, dọn dẹp. Nit vòng 1 không sửa: `<style>` hiện chữ CSS, scheme viết hoa, footnote GFM vỡ, title bản dịch cũ không mờ, style inline, Inbox cũng tự cập nhật 3s, `IssueListQuery` thiếu trong ubiquitous-language, ảnh tải thẳng lộ IP (CSP `img-src http: https:`) |
+| 7 PR | 2026-12-01 | ADR-0013/0014 Accepted, CLAUDE.md cập nhật trạng thái, spec done, roadmap ✅ (user đồng ý). Push + PR |
