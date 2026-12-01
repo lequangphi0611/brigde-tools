@@ -1,6 +1,6 @@
 # ADR-0012: Hàng đợi dịch bền ở phần Translation phía app, một job mỗi issue
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-01, sau 006/006c)
 - Ngày: 2026-12-01
 - Liên quan: ADR-0003 (runner, `concurrency` / `timeoutSeconds`), ADR-0006 (port theo lô), ADR-0008 (lưu trữ), ADR-0009 (cache theo đoạn), ADR-0011 (event đồng bộ trong transaction), story 006 (`docs/features/006-translation-job-queue/spec.md`), 007, 008, 006b, 014
 

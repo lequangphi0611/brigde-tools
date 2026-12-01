@@ -1,7 +1,7 @@
 # 006 — Hàng đợi dịch bền (bảng `job`)
 
 - Trạng thái: done
-- Context: Translation (phần phía app: `apps/app/src/contexts/translation/{domain,application,infrastructure}`, ADR-0012 Proposed); dùng event của Tracking (005b), `CachingTranslator` (003), cấu hình app (005c)
+- Context: Translation (phần phía app: `apps/app/src/contexts/translation/{domain,application,infrastructure}`, ADR-0012 Accepted); dùng event của Tracking (005b), `CachingTranslator` (003), cấu hình app (005c)
 - Cần UI: không
 
 > Nguồn: dòng 006 trong `docs/product/roadmap.md` (M2). Phụ thuộc 003, 004 (xong); 005b/005c (xong) đã phát `IssueDiscovered` / `ContentChanged` qua bus đồng bộ trong transaction (ADR-0011). 006 là **bên nghe đầu tiên** của các event đó.
