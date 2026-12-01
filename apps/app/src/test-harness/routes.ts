@@ -2,18 +2,32 @@ import { Hono } from "hono";
 import type { Database } from "../shared/infrastructure/sqlite/open-database.ts";
 import { clearAllTables } from "./clear-storage.ts";
 import type { PollCycle } from "../contexts/tracking/application/poll-cycle.ts";
+import type { TranslationWorker } from "../contexts/translation/application/translation-worker.ts";
+import type { ScriptedTranslator } from "./scripted-translator.ts";
+import type { TranslationFailureReason } from "@app/core-translate";
 import type { FakeGitHub, RecordingNotifier, ControllableClock } from "./fakes.ts";
 
 /**
  * API điều khiển CHỈ dành cho e2e. Chỉ được mount khi APP_ADAPTERS=fake (xem main.ts).
  * E2E dùng nó để: nạp dữ liệu GitHub giả, chỉnh đồng hồ, đọc toast đã bắn, reset state.
  */
-export function testHarnessRoutes(deps: { storage: Database; github: FakeGitHub; notifier: RecordingNotifier; clock: ControllableClock; pollCycle: PollCycle }) {
+const FAILURE_REASONS: readonly TranslationFailureReason[] = ["not_configured", "input_too_large", "timeout", "process_failed", "bad_output"];
+
+export function testHarnessRoutes(deps: {
+  storage: Database;
+  github: FakeGitHub;
+  notifier: RecordingNotifier;
+  clock: ControllableClock;
+  pollCycle: PollCycle;
+  translationWorker: TranslationWorker;
+  scriptedTranslator: ScriptedTranslator;
+}) {
   const r = new Hono();
   r.post("/reset", (c) => {
     deps.github.reset();
     deps.notifier.sent.length = 0;
     deps.clock.reset();
+    deps.scriptedTranslator.reset();
     clearAllTables(deps.storage);
     return c.json({ ok: true });
   });
@@ -27,6 +41,15 @@ export function testHarnessRoutes(deps: { storage: Database; github: FakeGitHub;
     return c.json({ ok: true });
   });
   r.post("/poll", async (c) => c.json(await deps.pollCycle.run()));
+  /** Chạy hàng đợi dịch tới khi hết job chạy được tại giờ hiện tại (006); trả `TranslationReport`. */
+  r.post("/translate", async (c) => c.json(await deps.translationWorker.drain()));
+  /** Nạp lỗi cho `count` lần dịch kế tiếp. */
+  r.post("/translator/failures", async (c) => {
+    const { count, reason } = await c.req.json<{ count: number; reason: TranslationFailureReason }>();
+    if (!Number.isInteger(count) || count < 0 || !FAILURE_REASONS.includes(reason)) return c.json({ error: "bad_request" }, 400);
+    deps.scriptedTranslator.failNext(count, reason);
+    return c.json({ ok: true });
+  });
   r.get("/toasts", (c) => c.json(deps.notifier.sent));
   return r;
 }

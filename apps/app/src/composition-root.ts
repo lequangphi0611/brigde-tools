@@ -25,6 +25,12 @@ import type { AppConfig } from "./shared/infrastructure/app-config.ts";
 import { GhCliGateway } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
 import { PollScheduler } from "./contexts/tracking/application/poll-scheduler.ts";
+import { EnqueueOnContentChanged } from "./contexts/translation/application/enqueue-on-content-changed.ts";
+import { TranslationWorker } from "./contexts/translation/application/translation-worker.ts";
+import { DEFAULT_RETRY_POLICY } from "./contexts/translation/domain/retry-decision.ts";
+import { SqliteTranslationJobRepository } from "./contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
+import { TrackingIssueContentReader } from "./contexts/translation/infrastructure/tracking-issue-content-reader.ts";
+import { ScriptedTranslator } from "./test-harness/scripted-translator.ts";
 
 export interface Deps {
   translator: Translator;
@@ -39,7 +45,16 @@ export interface Deps {
   /** Chỉ có ở nhánh thật; test chạy trực tiếp một chu kỳ mà không chờ hẹn giờ. */
   pollCycle?: PollCycle;
   /** Chỉ có khi chạy fake — để mount test-harness routes. */
-  harness?: { storage: Database; github: FakeGitHub; notifier: RecordingNotifier; clock: ControllableClock; pollCycle: PollCycle };
+  harness?: {
+    storage: Database;
+    github: FakeGitHub;
+    notifier: RecordingNotifier;
+    clock: ControllableClock;
+    pollCycle: PollCycle;
+    /** Worker hàng đợi dịch (006): không tự chạy, test gọi `drain()`. */
+    translationWorker: TranslationWorker;
+    scriptedTranslator: ScriptedTranslator;
+  };
 }
 
 /** Project cố định của chế độ fake (005b); chu kỳ chỉ chạy khi test gọi `POST /__test__/poll`. */
@@ -77,27 +92,47 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const clock = new ControllableClock();
     // Fake dùng SQLite thật trong bộ nhớ (ADR-0008), không đụng tới dataDir.
     const storage = openAppStorage({ path: ":memory:" });
+    const trackingRepository = new SqliteTrackingRepository(storage);
+    const unitOfWork = new SqliteUnitOfWork(storage);
+    const bus = new InProcessEventBus();
+    const jobs = new SqliteTranslationJobRepository(storage);
+    bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
     const pollCycle = new PollCycle({
       github,
-      repository: new SqliteTrackingRepository(storage),
-      unitOfWork: new SqliteUnitOfWork(storage),
-      publisher: new InProcessEventBus(), // chưa có bên nghe (006/007 đăng ký ở đây)
+      repository: trackingRepository,
+      unitOfWork,
+      publisher: bus,
       clock,
       project: FAKE_POLL_PROJECT,
       classifyStorageError: classifyStorageFailure,
     });
+    const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
+    const translator = new CachingTranslator({
+      inner: scriptedTranslator,
+      cache: new SqliteTranslationCache(storage, clock),
+      engineVersion: () => ({ promptVersion: "fake/1", configuredModel: "" }),
+    });
+    // Worker không tự chạy và không recover tự động: e2e gọi `POST /__test__/translate` (drain) cho tất định.
+    const translationWorker = new TranslationWorker({
+      repository: jobs,
+      reader: new TrackingIssueContentReader(trackingRepository),
+      translator,
+      unitOfWork,
+      publisher: bus,
+      clock,
+      concurrency: () => 2,
+      policy: DEFAULT_RETRY_POLICY,
+      log: () => {},
+      classifyStorageError: classifyStorageFailure,
+    });
     return {
-      translator: new CachingTranslator({
-        inner: new FakeTranslator(),
-        cache: new SqliteTranslationCache(storage, clock),
-        engineVersion: () => ({ promptVersion: "fake/1", configuredModel: "" }),
-      }),
+      translator,
       github,
       notifier,
       clock,
       settings: new SqliteSettingStore(storage),
       storage,
-      harness: { storage, github, notifier, clock, pollCycle },
+      harness: { storage, github, notifier, clock, pollCycle, translationWorker, scriptedTranslator },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
