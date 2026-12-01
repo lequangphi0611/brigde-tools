@@ -1,0 +1,49 @@
+import type { ContentChangeReason } from "../../../shared/events/tracking-events.ts";
+import type { ContentTranslation, JobErrorCode, TranslationJob } from "../domain/translation-job.ts";
+
+/** Thay đổi nội dung cần dịch (lấy từ `ContentChanged`). */
+export interface ContentChange {
+  readonly projectId: string;
+  readonly issueId: string;
+  readonly contentIds: readonly string[];
+  readonly reason: ContentChangeReason;
+  readonly occurredAt: string;
+}
+
+export interface JobCounts {
+  readonly queued: number;
+  readonly running: number;
+  readonly failed: number;
+}
+
+/**
+ * Port lưu hàng đợi dịch (ADR-0012). Đồng bộ như `TrackingRepository`; mọi thao tác ghi gọi trong `UnitOfWork.run`.
+ * Thời gian (`now`) do caller đưa vào từ `Clock` dạng ISO UTC. Invariant: mỗi issue tối đa một job `queued`/`failed`
+ * và một job `running`; trả job về `queued`/`failed` khi đã có job `queued` cùng issue thì gộp vào job đó.
+ */
+export interface TranslationJobRepository {
+  /** Tạo job mới, gộp vào job `queued`, hoặc mở lại job `failed` của issue. Không sửa job `running`. */
+  enqueue(change: ContentChange): TranslationJob;
+  /**
+   * Lấy job chạy được tại `now` (queued, tới `nextAttemptAt`, issue không có job running; priority giảm dần,
+   * rồi `createdAt`, rồi `id`), đặt `running`, `attempts + 1`, `startedAt = now`.
+   */
+  claimNext(now: string): TranslationJob | undefined;
+  /** Ghi đè `content_translation` cho mọi mục rồi xoá job. */
+  complete(jobId: number, translations: readonly ContentTranslation[]): void;
+  /** Job running → queued với `attempts`/`nextAttemptAt`/`lastError`; gộp vào job queued cùng issue nếu có. */
+  reschedule(jobId: number, to: { attempts: number; nextAttemptAt: string; lastError: JobErrorCode }, now: string): void;
+  /** Job running → failed; nếu issue đã có job queued thì gộp mục vào job đó và xoá job này. */
+  fail(jobId: number, lastError: JobErrorCode, now: string): void;
+  /** Bỏ mục không còn tìm thấy; không còn mục thì xoá job. Trả số mục còn lại. */
+  keepItems(jobId: number, contentIds: readonly string[]): number;
+  /** Xoá job (issue đóng, không còn mục). */
+  drop(jobId: number): void;
+  /** Mọi job running → queued, `nextAttemptAt = NULL`, giữ `attempts`; gộp nếu đã có job queued. Trả số job được khôi phục. */
+  recover(now: string): number;
+  counts(): JobCounts;
+  get(jobId: number): TranslationJob | undefined;
+  /** Mọi job theo `id` (cho test, 009). */
+  list(): TranslationJob[];
+  getTranslation(contentId: string): ContentTranslation | undefined;
+}

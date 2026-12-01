@@ -1,0 +1,240 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
+import { loadMigrations } from "../../../shared/infrastructure/sqlite/migrations.ts";
+import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
+import { clearAllTables } from "../../../test-harness/clear-storage.ts";
+import type { ContentChange } from "../application/translation-job-repository.port.ts";
+import type { ContentTranslation } from "../domain/translation-job.ts";
+import { SqliteTranslationJobRepository } from "./sqlite-translation-job-repository.ts";
+
+const T = (hm: string) => `2026-11-20T${hm}:00.000Z`;
+const change = (issueId: string, contentIds: string[], reason: ContentChange["reason"], at = T("10:00")): ContentChange => ({
+  projectId: "p", issueId, contentIds, reason, occurredAt: at,
+});
+const tr = (contentId: string, issueId = "A", text = "[vi]"): ContentTranslation => ({ contentId, issueId, sourceHash: "h", text, model: "fake", translatedAt: T("10:09") });
+
+let db: Database;
+let repo: SqliteTranslationJobRepository;
+beforeEach(() => {
+  db = openAppStorage({ path: ":memory:" });
+  repo = new SqliteTranslationJobRepository(db);
+});
+
+describe("migration 0004", () => {
+  it("có bảng job / job_content / content_translation và hai index unique có điều kiện", () => {
+    expect(loadMigrations().some((m) => m.name === "0004-translation-job")).toBe(true);
+    expect(db.schemaVersion()).toBe(loadMigrations().length);
+    const names = (db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((r) => r.name);
+    expect(names).toEqual(expect.arrayContaining(["job", "job_content", "content_translation"]));
+    const idx = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'job'").all() as Array<{ name: string }>;
+    expect(idx.map((i) => i.name)).toEqual(expect.arrayContaining(["job_issue_waiting", "job_issue_running", "job_pick"]));
+  });
+
+  it("index unique: không thể chèn hai job queued/failed hay hai job running của một issue", () => {
+    const ins = (status: string) =>
+      db.raw.prepare("INSERT INTO job (project_id, issue_id, status, priority, attempts, created_at, updated_at) VALUES ('p','A',?,0,0,'t','t')").run(status);
+    ins("queued");
+    expect(() => ins("failed")).toThrow();
+    expect(() => ins("queued")).toThrow();
+    ins("running");
+    expect(() => ins("running")).toThrow();
+  });
+
+  it("clearAllTables xoá cả bảng job và content_translation, id bắt đầu lại", () => {
+    repo.enqueue(change("A", ["title:A"], "new_issue"));
+    repo.complete(repo.claimNext(T("10:00"))!.id, [tr("title:A")]);
+    repo.enqueue(change("B", ["title:B"], "new_issue"));
+    clearAllTables(db);
+    expect(repo.list()).toEqual([]);
+    expect(repo.getTranslation("title:A")).toBeUndefined();
+    expect(repo.enqueue(change("C", ["title:C"], "new_issue")).id).toBe(1);
+  });
+});
+
+describe("enqueue (AC-1, AC-2, AC-16)", () => {
+  it("tạo job queued: attempts 0, priority 1, next NULL, mục theo thứ tự", () => {
+    const job = repo.enqueue(change("A", ["title:A", "body:A", "comment:c1"], "new_issue"));
+    expect(job).toMatchObject({ projectId: "p", issueId: "A", status: "queued", attempts: 0, priority: 1, nextAttemptAt: null, lastError: null, startedAt: null, createdAt: T("10:00") });
+    expect(job.items).toEqual([
+      { contentId: "title:A", reason: "new_issue" },
+      { contentId: "body:A", reason: "new_issue" },
+      { contentId: "comment:c1", reason: "new_issue" },
+    ]);
+  });
+
+  it("job chỉ edited có priority 0", () => {
+    expect(repo.enqueue(change("A", ["body:A"], "edited")).priority).toBe(0);
+  });
+
+  it("gộp vào job queued: một job, created_at không đổi, reason mạnh hơn thắng", () => {
+    const first = repo.enqueue(change("A", ["comment:c1"], "new_comment"));
+    repo.enqueue(change("A", ["comment:c2"], "new_comment", T("10:05")));
+    repo.enqueue(change("A", ["body:A"], "edited", T("10:06")));
+    repo.enqueue(change("A", ["comment:c1"], "edited", T("10:07")));
+    const jobs = repo.list();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ id: first.id, createdAt: T("10:00"), updatedAt: T("10:07") });
+    expect(jobs[0]!.items).toEqual([
+      { contentId: "comment:c1", reason: "new_comment" },
+      { contentId: "comment:c2", reason: "new_comment" },
+      { contentId: "body:A", reason: "edited" },
+    ]);
+  });
+
+  it("mở lại job failed: queued, attempts 0, giữ last_error và mục cũ", () => {
+    const j = repo.enqueue(change("A", ["body:A"], "edited"));
+    repo.claimNext(T("10:00"));
+    repo.fail(j.id, "bad_output", T("10:01"));
+    expect(repo.get(j.id)).toMatchObject({ status: "failed", lastError: "bad_output" });
+    repo.enqueue(change("A", ["comment:c5"], "new_comment", T("11:00")));
+    expect(repo.list()).toHaveLength(1);
+    expect(repo.get(j.id)).toMatchObject({ status: "queued", attempts: 0, nextAttemptAt: null, lastError: "bad_output", priority: 1 });
+    expect(repo.get(j.id)!.items.map((i) => i.contentId)).toEqual(["body:A", "comment:c5"]);
+  });
+
+  it("AC-6: job running không bị sửa, job mới queued tách riêng", () => {
+    const j1 = repo.enqueue(change("A", ["comment:c1"], "new_comment"));
+    repo.claimNext(T("10:00"));
+    const j2 = repo.enqueue(change("A", ["comment:c9"], "new_comment", T("10:01")));
+    expect(j2.id).not.toBe(j1.id);
+    expect(repo.get(j1.id)).toMatchObject({ status: "running" });
+    expect(repo.get(j1.id)!.items).toEqual([{ contentId: "comment:c1", reason: "new_comment" }]);
+    expect(repo.get(j2.id)).toMatchObject({ status: "queued" });
+  });
+});
+
+describe("claimNext (AC-3, AC-6)", () => {
+  it("priority giảm dần, rồi created_at, rồi id; đặt running, attempts + 1, started_at", () => {
+    repo.enqueue(change("X", ["body:X"], "edited", T("10:00")));
+    repo.enqueue(change("Y", ["comment:y"], "new_comment", T("10:05")));
+    repo.enqueue(change("Z", ["title:Z"], "new_issue", T("10:06")));
+    const order = [1, 2, 3].map(() => repo.claimNext(T("11:00"))!);
+    expect(order.map((j) => j.issueId)).toEqual(["Y", "Z", "X"]);
+    expect(order[0]).toMatchObject({ status: "running", attempts: 1, startedAt: T("11:00") });
+    expect(repo.claimNext(T("11:00"))).toBeUndefined();
+  });
+
+  it("cùng priority thì job tạo sớm hơn trước", () => {
+    repo.enqueue(change("B", ["comment:b"], "new_comment", T("10:02")));
+    repo.enqueue(change("A", ["comment:a"], "new_comment", T("10:01")));
+    expect(repo.claimNext(T("11:00"))!.issueId).toBe("A");
+  });
+
+  it("chỉ lấy job tới next_attempt_at", () => {
+    const j = repo.enqueue(change("A", ["title:A"], "new_issue"));
+    repo.claimNext(T("10:00"));
+    repo.reschedule(j.id, { attempts: 1, nextAttemptAt: T("10:01"), lastError: "timeout" }, T("10:00"));
+    expect(repo.claimNext("2026-11-20T10:00:59.000Z")).toBeUndefined();
+    expect(repo.claimNext(T("10:01"))).toMatchObject({ id: j.id, attempts: 2 });
+  });
+
+  it("không lấy job của issue đang có job running; không lấy job failed", () => {
+    repo.enqueue(change("A", ["comment:c1"], "new_comment"));
+    repo.claimNext(T("10:00"));
+    repo.enqueue(change("A", ["comment:c2"], "new_comment", T("10:01")));
+    expect(repo.claimNext(T("10:02"))).toBeUndefined();
+    const failed = repo.enqueue(change("B", ["title:B"], "new_issue"));
+    const claimed = repo.claimNext(T("10:02"))!;
+    expect(claimed.id).toBe(failed.id);
+    repo.fail(claimed.id, "input_too_large", T("10:03"));
+    expect(repo.claimNext(T("10:04"))).toBeUndefined();
+  });
+});
+
+describe("complete / drop / keepItems", () => {
+  it("complete ghi đè content_translation và xoá job (cascade mục)", () => {
+    const j = repo.enqueue(change("A", ["title:A", "body:A"], "new_issue"));
+    repo.claimNext(T("10:00"));
+    repo.complete(j.id, [tr("title:A", "A", "v1"), tr("body:A")]);
+    repo.enqueue(change("A", ["title:A"], "edited", T("10:20")));
+    const j2 = repo.claimNext(T("10:20"))!;
+    repo.complete(j2.id, [tr("title:A", "A", "v2")]);
+    expect(repo.list()).toEqual([]);
+    expect(db.raw.prepare("SELECT count(*) n FROM job_content").get()).toMatchObject({ n: 0 });
+    expect(repo.getTranslation("title:A")).toMatchObject({ text: "v2", sourceHash: "h", model: "fake", translatedAt: T("10:09") });
+    expect(repo.getTranslation("body:A")).toBeDefined();
+  });
+
+  it("keepItems bỏ mục không còn; không còn mục thì xoá job", () => {
+    const j = repo.enqueue(change("A", ["comment:cX", "body:A"], "new_comment"));
+    expect(repo.keepItems(j.id, ["body:A"])).toBe(1);
+    expect(repo.get(j.id)!.items).toEqual([{ contentId: "body:A", reason: "new_comment" }]);
+    expect(repo.keepItems(j.id, [])).toBe(0);
+    expect(repo.get(j.id)).toBeUndefined();
+  });
+
+  it("drop xoá job", () => {
+    const j = repo.enqueue(change("A", ["title:A"], "new_issue"));
+    repo.drop(j.id);
+    expect(repo.counts()).toEqual({ queued: 0, running: 0, failed: 0 });
+  });
+});
+
+describe("reschedule / fail (AC-11..17)", () => {
+  it("reschedule: queued với attempts, next, last_error", () => {
+    const j = repo.enqueue(change("A", ["title:A"], "new_issue"));
+    repo.claimNext(T("10:00"));
+    repo.reschedule(j.id, { attempts: 1, nextAttemptAt: T("10:01"), lastError: "timeout" }, T("10:00"));
+    expect(repo.get(j.id)).toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: T("10:01"), lastError: "timeout" });
+  });
+
+  it("AC-17: reschedule khi đã có job queued cùng issue thì gộp vào đó và xoá job vừa lỗi", () => {
+    const j1 = repo.enqueue(change("A", ["comment:c1"], "new_comment"));
+    repo.claimNext(T("10:00"));
+    const j2 = repo.enqueue(change("A", ["comment:c2"], "new_comment", T("10:00")));
+    repo.reschedule(j1.id, { attempts: 1, nextAttemptAt: T("10:01"), lastError: "timeout" }, T("10:00"));
+    expect(repo.list()).toHaveLength(1);
+    expect(repo.get(j1.id)).toBeUndefined();
+    expect(repo.get(j2.id)).toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: T("10:01") });
+    expect(repo.get(j2.id)!.items.map((i) => i.contentId)).toEqual(["comment:c2", "comment:c1"]);
+  });
+
+  it("AC-17: fail khi đã có job queued cùng issue thì gộp mục lỗi vào job queued, không còn failed", () => {
+    const j1 = repo.enqueue(change("A", ["comment:c1"], "new_comment"));
+    repo.claimNext(T("10:00"));
+    const j2 = repo.enqueue(change("A", ["comment:c2"], "new_comment", T("10:00")));
+    repo.fail(j1.id, "bad_output", T("10:05"));
+    expect(repo.list()).toHaveLength(1);
+    expect(repo.get(j2.id)).toMatchObject({ status: "queued", attempts: 0, lastError: "bad_output" });
+    expect(repo.get(j2.id)!.items.map((i) => i.contentId).sort()).toEqual(["comment:c1", "comment:c2"]);
+  });
+});
+
+describe("recover (AC-18)", () => {
+  it("running → queued, next NULL, giữ attempts; queued/failed giữ nguyên", () => {
+    const a = repo.enqueue(change("A", ["title:A"], "new_issue"));
+    const c = repo.enqueue(change("C", ["title:C"], "new_issue", T("10:01")));
+    repo.enqueue(change("B", ["title:B"], "new_issue", T("10:02")));
+    repo.claimNext(T("10:03")); // A
+    repo.claimNext(T("10:03")); // C
+    repo.fail(c.id, "input_too_large", T("10:04"));
+    expect(repo.counts()).toEqual({ queued: 1, running: 1, failed: 1 });
+    expect(repo.recover(T("12:00"))).toBe(1);
+    expect(repo.get(a.id)).toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: null });
+    expect(repo.counts()).toEqual({ queued: 2, running: 0, failed: 1 });
+    expect(repo.get(c.id)).toMatchObject({ status: "failed" });
+  });
+
+  it("gộp với job queued cùng issue", () => {
+    const j1 = repo.enqueue(change("A", ["comment:c1"], "new_comment"));
+    repo.claimNext(T("10:00"));
+    const j3 = repo.enqueue(change("A", ["comment:c3"], "new_comment", T("10:01")));
+    expect(repo.recover(T("12:00"))).toBe(1);
+    expect(repo.list()).toHaveLength(1);
+    expect(repo.get(j1.id)).toBeUndefined();
+    expect(repo.get(j3.id)).toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: null });
+    expect(repo.get(j3.id)!.items.map((i) => i.contentId).sort()).toEqual(["comment:c1", "comment:c3"]);
+  });
+});
+
+describe("counts", () => {
+  it("đếm theo trạng thái", () => {
+    repo.enqueue(change("A", ["title:A"], "new_issue"));
+    repo.enqueue(change("B", ["title:B"], "new_issue", T("10:01")));
+    repo.enqueue(change("C", ["title:C"], "new_issue", T("10:02")));
+    repo.claimNext(T("10:03"));
+    const second = repo.claimNext(T("10:03"))!;
+    repo.fail(second.id, "input_too_large", T("10:04"));
+    expect(repo.counts()).toEqual({ queued: 1, running: 1, failed: 1 });
+  });
+});

@@ -203,9 +203,9 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     return line;
   };
 
-  it("AC-3: DB ở <dataDir>/app.db, schema 3, GhCliGateway, BASELINE rồi OK new=0 sau khi dựng lại", async () => {
+  it("AC-3: DB ở <dataDir>/app.db, schema 4, GhCliGateway, BASELINE rồi OK new=0 sau khi dựng lại", async () => {
     const a = boot("ok");
-    expect(a.deps.storage.schemaVersion()).toBe(3);
+    expect(a.deps.storage.schemaVersion()).toBe(4);
     expect(readdirSync(dir)).toContain("app.db");
     expect(a.deps.github).toBeInstanceOf(GhCliGateway);
     expect(a.deps.harness).toBeUndefined();
