@@ -54,4 +54,10 @@ export interface TranslationJobRepository {
   /** Mọi job theo `id` (cho test, 009). */
   list(): TranslationJob[];
   getTranslation(contentId: string): ContentTranslation | undefined;
+  /** Chỉ đọc (008, read model): mọi bản dịch hiện hành của một issue. */
+  listTranslationsForIssue(issueId: string): ContentTranslation[];
+  /** Chỉ đọc (008): mọi job (kèm mục) của một issue, theo `id`. */
+  listJobsForIssue(issueId: string): TranslationJob[];
+  /** Chỉ đọc (008): bản dịch hiện hành của các `ContentId` đã cho (không có thì bỏ qua). */
+  listTranslations(contentIds: readonly string[]): ContentTranslation[];
 }

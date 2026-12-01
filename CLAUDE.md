@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 GH Issue Translator: process Node chạy nền trên Windows, theo dõi GitHub Projects v2 tiếng Nhật, dịch issue/comment sang tiếng Việt bằng `claude -p` local, báo bằng toast Windows, UI đọc ở `localhost`. Vision, phạm vi và câu hỏi mở: `docs/product/vision.md`. Lộ trình MVP theo mốc và story: `docs/product/roadmap.md`. Giao tiếp với user bằng tiếng Việt.
 
-Trạng thái hiện tại: khung + harness + runner Claude CLI (`packages/core-translate/src/infrastructure/claude-cli/`, ADR-0003). Adapter `Translator` thật, `GhCliGateway` (005a), poller (`PollCycle`/`PollScheduler`, 005b), nhánh adapter thật của `pnpm start` (005c) và hàng đợi dịch nền (`TranslationWorker`, 006/006c) đã có; toast **chưa có** — mốc M0 trong roadmap là spike các điểm rủi ro đó trên Windows trước khi viết tính năng phụ thuộc vào chúng.
+Trạng thái hiện tại: khung + harness + runner Claude CLI (`packages/core-translate/src/infrastructure/claude-cli/`, ADR-0003). Adapter `Translator` thật, `GhCliGateway` (005a), poller (`PollCycle`/`PollScheduler`, 005b), nhánh adapter thật của `pnpm start` (005c) và hàng đợi dịch nền (`TranslationWorker`, 006/006c), app shell "Bridge Tools" + trang issue Việt | Nhật `/issues/:id` + Inbox tối thiểu ở `/` (008; read model `apps/app/src/queries/`, ADR-0013; markdown an toàn, CSP, kiểm Host, ADR-0014) đã có; toast **chưa có** — mốc M0 trong roadmap là spike các điểm rủi ro đó trên Windows trước khi viết tính năng phụ thuộc vào chúng.
 
 ## Lệnh
 
@@ -58,7 +58,7 @@ Chi tiết: `docs/architecture/testing-harness.md`.
 Tính năng mới đi qua skill `/feature <số story trong roadmap | story | URL issue>` (`.claude/skills/feature/SKILL.md`), có cổng duyệt của user giữa các bước:
 
 1. `analyst` (opus) → `docs/features/NNN-slug/spec.md` theo `_template.md`
-2. Design: skill `design-brief` in prompt text để user tự dán vào Claude Design — **không lưu prompt vào repo**, chỉ lưu kết quả đã chốt vào mục UI của spec
+2. `designer` (opus) thiết kế trên Design Artifact gắn design system của dự án, user xem canvas ở GATE 2; chỉ lưu kết quả đã chốt (URL canvas, copy, testid) vào mục UI của spec. Dự phòng: skill `design-brief` in prompt text (không lưu prompt vào repo)
 3. `e2e-writer` (sonnet) viết e2e phải đỏ → user duyệt → `pnpm e2e:lock`
 4. `implementer` (sonnet), TDD, commit mỗi bước
 5. Orchestrator tự chạy `pnpm verify`

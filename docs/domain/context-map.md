@@ -26,6 +26,7 @@
 
 - **Anti-Corruption Layer** cho mọi hệ ngoài: GitHub (`GitHubGateway`), Claude (`Translator`), Windows (`Notifier`). Domain không thấy JSON của GitHub hay stdout của CLI.
 - Context giao tiếp qua **domain event** trong process (in-memory bus), không gọi chéo repository của nhau. Bus đồng bộ, handler chạy trong transaction SQLite của bên phát, không outbox (ADR-0011, Accepted, story 005b); kiểu event ở `apps/app/src/shared/events/`, chỉ chứa ID.
+- (008, ADR-0013 Proposed) **Ngoại lệ chỉ đọc cho UI:** read model ở `apps/app/src/queries/` (không thuộc context nào) được gọi phương thức đọc của port nhiều context và ghép theo ID cho một màn hình (trang issue 008, sau này 010/006b/009). Context vẫn không import nhau; query không ghi, không phát event.
 - `core-translate` là upstream; `app` là downstream (conformist với API `translate()`).
 
 ## Lưu trữ (hạ tầng dùng chung, không phải context)

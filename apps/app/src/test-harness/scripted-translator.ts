@@ -20,11 +20,29 @@ export class ScriptedTranslator implements Translator {
     return this.remaining;
   }
 
+  private holding = false;
+  private waiters: Array<() => void> = [];
+
+  /** Các lần `translate` kế tiếp treo tới khi `release()`. */
+  hold(): void {
+    this.holding = true;
+  }
+
+  /** Thả mọi lần gọi đang treo và tắt hold. */
+  release(): void {
+    this.holding = false;
+    const w = this.waiters;
+    this.waiters = [];
+    for (const f of w) f();
+  }
+
   reset(): void {
     this.remaining = 0;
+    this.release();
   }
 
   async translate(request: TranslationRequest): Promise<TranslationResult> {
+    if (this.holding) await new Promise<void>((resolve) => this.waiters.push(resolve));
     if (this.remaining > 0) {
       this.remaining--;
       throw new TranslationFailure(this.reason);

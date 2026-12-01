@@ -14,9 +14,13 @@ export interface TrackingRepository {
   /** Mọi issue của project, theo id. */
   listIssues(projectId: string): StoredIssue[];
   getIssue(id: string): StoredIssue | undefined;
+  /** Chỉ đọc (008): issue đã tải nội dung (`contentsLoaded`) của MỌI project, `ghUpdatedAt` giảm dần (so bằng thời điểm), rồi `id`; tối đa `limit`. */
+  listRecentIssues(limit: number): StoredIssue[];
   /** Chèn hoặc ghi đè toàn bộ trường của issue. */
   saveIssue(issue: StoredIssue): void;
   listContents(issueId: string): Array<Content & { issueId: string }>;
+  /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua), một câu truy vấn. */
+  listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }>;
   /** Chèn hoặc cập nhật (theo `Content.id`); không xoá content nào. */
   upsertContents(issueId: string, contents: readonly Content[]): void;
   /** `MAX(Issue.ghUpdatedAt)` của project (so bằng thời điểm), null nếu chưa có issue. Cho 009 / 018. */

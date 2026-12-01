@@ -1,0 +1,41 @@
+const base = { fill: "none", stroke: "currentColor", "aria-hidden": true } as const;
+
+export const IconTranslate = () => (
+  <svg className="ico" viewBox="0 0 16 16" strokeWidth="1.5" {...base}>
+    <path d="M2.5 3.5h6M5.5 2v1.5M3.5 3.5c.4 2.2 1.9 4 4 5" />
+    <path d="M7.5 3.5c-.5 2.4-2.3 4.4-4.5 5.5" />
+    <path d="M8.5 14l2.5-6 2.5 6M9.3 12h3.4" />
+  </svg>
+);
+
+export const IconInbox = ({ strokeWidth = 1.5 }: { strokeWidth?: number }) => (
+  <svg className="ico" viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.5 9.5l1.8-5.2a1 1 0 0 1 .95-.8h5.5a1 1 0 0 1 .95.8l1.8 5.2" />
+    <path d="M2.5 9.5v3a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-3h-3.2l-.8 1.5h-3l-.8-1.5z" />
+  </svg>
+);
+
+export const IconExternal = () => (
+  <svg className="ext" viewBox="0 0 12 12" strokeWidth="1.5" {...base}>
+    <path d="M4.5 2.5h5v5M9.5 2.5l-7 7" />
+  </svg>
+);
+
+export const IconCheck = () => (
+  <svg className="check" viewBox="0 0 14 14" strokeWidth="1.75" {...base}>
+    <path d="M3 7.5l2.5 2.5L11 4.5" />
+  </svg>
+);
+
+export const IconWarn = () => (
+  <svg className="ico" viewBox="0 0 14 14" strokeWidth="1.5" {...base}>
+    <path d="M7 1.75l5.5 10H1.5z" />
+    <path d="M7 5.5v3M7 10.25v.25" />
+  </svg>
+);
+
+export const IconChevron = () => (
+  <svg className="chev" viewBox="0 0 12 12" strokeWidth="1.5" {...base}>
+    <path d="M2.5 4.5L6 8l3.5-3.5" />
+  </svg>
+);

@@ -68,6 +68,17 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
     expect(repo.getIssue("zzz")).toBeUndefined();
   });
 
+  it("listRecentIssues: mọi project, chỉ issue đã tải nội dung, ghUpdatedAt giảm dần theo thời điểm, có giới hạn", () => {
+    repo.ensureProject({ id: "other", owner: "x", ownerType: "user", number: 2 });
+    repo.saveIssue(issue({ id: "A", contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00Z" }));
+    repo.saveIssue(issue({ id: "B", projectId: "other", contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00.500Z" }));
+    repo.saveIssue(issue({ id: "C", contentsLoaded: true, ghUpdatedAt: "2026-11-20T09:00:00Z" }));
+    repo.saveIssue(issue({ id: "D", contentsLoaded: false, ghUpdatedAt: "2026-11-21T00:00:00Z" }));
+    expect(repo.listRecentIssues(10).map((i) => i.id)).toEqual(["B", "A", "C"]);
+    expect(repo.listRecentIssues(2).map((i) => i.id)).toEqual(["B", "A"]);
+    expect(repo.listRecentIssues(0)).toEqual([]);
+  });
+
   it("content giữ text nguyên văn từng byte (CRLF, emoji, rỗng) và upsert theo id", () => {
     repo.saveIssue(issue({ contentsLoaded: true }));
     const text = "コード\r\n```js\r\nx\r\n```  @a 😀 ";
@@ -79,6 +90,18 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
     expect(rows[2]?.text).toBe(text + " ");
     expect(rows[2]?.hash).toBe(contentHash(text + " "));
     expect(rows[0]).toMatchObject({ ghId: null, ghCreatedAt: null, issueId: "A" });
+  });
+
+  it("listTitles: chỉ title của các issue được hỏi, một lần, bỏ issue không có title, danh sách rỗng", () => {
+    repo.saveIssue(issue({ id: "A", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "B", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "C", contentsLoaded: true }));
+    repo.upsertContents("A", [content("title:A", "題名A", "title"), content("body:A", "本文", "body"), content("comment:c1", "x")]);
+    repo.upsertContents("B", [content("title:B", "題名B", "title")]);
+    repo.upsertContents("C", [content("body:C", "本文", "body")]);
+    expect(repo.listTitles(["A", "C", "none"]).map((t) => [t.issueId, t.id, t.text])).toEqual([["A", "title:A", "題名A"]]);
+    expect(repo.listTitles(["B", "A"]).map((t) => t.id).sort()).toEqual(["title:A", "title:B"]);
+    expect(repo.listTitles([])).toEqual([]);
   });
 
   it("khoá ngoại: issue của project lạ, content của issue lạ bị từ chối", () => {

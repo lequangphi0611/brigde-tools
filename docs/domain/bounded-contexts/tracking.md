@@ -43,6 +43,8 @@ Kiểu event (published language) ở `apps/app/src/shared/events/`, chỉ chứ
 - `TrackingRepository` (005b, port của context, đồng bộ vì `node:sqlite` đồng bộ): project, issue, content, `lastSeen`. Adapter `SqliteTrackingRepository` (bảng `tracked_project`, `issue`, `content`, migration `0003-tracking.sql`).
 - `DomainEventPublisher`, `UnitOfWork` (`shared/ports`, ADR-0011).
 - (006, draft) Translation đọc text gốc, title và `closed` qua port `IssueContentReader` của Translation; adapter `TrackingIssueContentReader` (`contexts/translation/infrastructure/`) bọc `TrackingRepository` (`getIssue`, `listContents`). Tracking không biết gì về job.
+- Trang issue đọc `getIssue` + `listContents` qua read model `IssuePageQuery` (ADR-0013); thêm `listRecentIssues(limit)` chỉ đọc (issue `contentsLoaded`, mọi project, `ghUpdatedAt` giảm dần) và `listTitles(issueIds)` đọc title theo lô (một câu truy vấn, tránh N+1 ở danh sách). Link GitHub dùng `Issue.url` đã lưu (có host GHES), không ghép từ `GH_HOST`. Route `/issues/<encodeURIComponent(Issue.id)>` là định danh ổn định cho toast (007); node id duy nhất trên toàn GHES nên URL không chứa project (lọc theo project là query của trang danh sách, 010/013).
+- **Rủi ro đa project (phát hiện ở 008, xử lý ở 013):** bảng `issue` PK = node id, chỉ một `project_id` → cùng issue trên 2 board sẽ xung đột. 013 cần tách issue ↔ project nhiều-nhiều bằng migration mới.
 - `Clock` (chỉ cho `baselinedAt`, `lastPolledAt`, `occurredAt`).
 
 ## Quy tắc kỹ thuật đã biết (từ spike/thiết kế)

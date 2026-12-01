@@ -32,6 +32,21 @@ import { cliConcurrency } from "./contexts/translation/infrastructure/cli-concur
 import { SqliteTranslationJobRepository } from "./contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { TrackingIssueContentReader } from "./contexts/translation/infrastructure/tracking-issue-content-reader.ts";
 import { ScriptedTranslator } from "./test-harness/scripted-translator.ts";
+import { IssueListQuery } from "./queries/issue-list.ts";
+import { IssuePageQuery } from "./queries/issue-page.ts";
+import type { TrackingRepository } from "./contexts/tracking/application/tracking-repository.port.ts";
+import type { TranslationJobRepository } from "./contexts/translation/application/translation-job-repository.port.ts";
+import type { UnitOfWork } from "./shared/ports/unit-of-work.port.ts";
+
+/** Read model cho UI (ADR-0013); chỉ server HTTP dùng. */
+export interface Queries {
+  issuePage: IssuePageQuery;
+  issueList: IssueListQuery;
+}
+
+function buildQueries(deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork }): Queries {
+  return { issuePage: new IssuePageQuery(deps), issueList: new IssueListQuery(deps) };
+}
 
 export interface Deps {
   translator: Translator;
@@ -41,6 +56,8 @@ export interface Deps {
   settings: SettingStore;
   /** Handle SQLite dùng chung; đóng khi tắt app. */
   storage: Database;
+  /** Read model cho `/api/issues*` (008, ADR-0013). */
+  queries: Queries;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
   scheduler?: PollScheduler;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
@@ -137,6 +154,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       clock,
       settings: new SqliteSettingStore(storage),
       storage,
+      queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
       harness: { storage, github, notifier, clock, pollCycle, translationWorker, scriptedTranslator },
     };
   }
@@ -193,6 +211,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     clock,
     settings: new SqliteSettingStore(storage),
     storage,
+    queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
     scheduler,
     pollCycle,
     translationWorker,

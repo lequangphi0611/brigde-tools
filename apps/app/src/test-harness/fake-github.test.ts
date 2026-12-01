@@ -38,4 +38,17 @@ describe("FakeGitHub (harness)", () => {
     fake.reset();
     expect((await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null })).issues).toEqual([]);
   });
+
+  it("seedIssues nhận state/status từng issue; mặc định OPEN và không status", async () => {
+    const fake = new FakeGitHub();
+    const { comments: _c, ...a } = issue("I_a");
+    const { comments: _d, ...b } = issue("I_b");
+    fake.seedIssues([a, { ...b, state: "CLOSED", status: "Done" }]);
+    fake.fixture = { ...fake.fixture, statusField: { name: "Status", kind: "single_select", options: [{ name: "Done", optionId: "o1" }] } };
+    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: "Status" });
+    expect(scan.issues.map((i) => [i.nodeId, i.state, i.status?.name ?? null])).toEqual([
+      ["I_a", "OPEN", null],
+      ["I_b", "CLOSED", "Done"],
+    ]);
+  });
 });

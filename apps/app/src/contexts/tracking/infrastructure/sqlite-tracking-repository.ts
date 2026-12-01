@@ -57,6 +57,18 @@ const toIssue = (r: IssueRow): StoredIssue => ({
   assignees: r.assignees === null ? null : (JSON.parse(r.assignees) as string[]),
 });
 
+const toContent = (r: ContentRow): Content & { issueId: string } => ({
+  id: r.id,
+  issueId: r.issue_id,
+  kind: r.kind,
+  ghId: r.gh_id,
+  author: r.author,
+  text: r.text,
+  hash: r.hash,
+  ghCreatedAt: r.gh_created_at,
+  ghUpdatedAt: r.gh_updated_at,
+});
+
 /** `TrackingRepository` trên SQLite (bảng `tracked_project`, `issue`, `content`; migration 0003). Thời gian ghi do caller (từ `Clock`) đưa vào. */
 export class SqliteTrackingRepository implements TrackingRepository {
   constructor(private readonly db: Database) {}
@@ -93,6 +105,14 @@ export class SqliteTrackingRepository implements TrackingRepository {
     return row && toIssue(row);
   }
 
+  listRecentIssues(limit: number): StoredIssue[] {
+    const rows = this.db.raw.prepare("SELECT * FROM issue WHERE contents_loaded = 1 ORDER BY id").all() as unknown as IssueRow[];
+    return rows
+      .map(toIssue)
+      .sort((a, b) => Date.parse(b.ghUpdatedAt) - Date.parse(a.ghUpdatedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .slice(0, Math.max(0, limit));
+  }
+
   saveIssue(issue: StoredIssue): void {
     this.db.raw
       .prepare(
@@ -117,17 +137,16 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   listContents(issueId: string): Array<Content & { issueId: string }> {
     const rows = this.db.raw.prepare("SELECT * FROM content WHERE issue_id = ? ORDER BY rowid").all(issueId) as unknown as ContentRow[];
-    return rows.map((r) => ({
-      id: r.id,
-      issueId: r.issue_id,
-      kind: r.kind,
-      ghId: r.gh_id,
-      author: r.author,
-      text: r.text,
-      hash: r.hash,
-      ghCreatedAt: r.gh_created_at,
-      ghUpdatedAt: r.gh_updated_at,
-    }));
+    return rows.map(toContent);
+  }
+
+  listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }> {
+    if (issueIds.length === 0) return [];
+    const marks = issueIds.map(() => "?").join(", ");
+    const rows = this.db.raw
+      .prepare(`SELECT * FROM content WHERE kind = 'title' AND issue_id IN (${marks}) ORDER BY rowid`)
+      .all(...issueIds) as unknown as ContentRow[];
+    return rows.map(toContent);
   }
 
   upsertContents(issueId: string, contents: readonly Content[]): void {
