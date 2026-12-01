@@ -37,6 +37,15 @@ describe("startup nhánh thật (AC-2)", () => {
     expect(r).toEqual({ ok: false, lines: ["[startup] FAIL config_invalid field=project.number"], exitCode: 2 });
   });
 
+  it("translationQueue sai (006c): config_invalid field=translationQueue.maxAttempts, không lộ giá trị", () => {
+    const r = startup({
+      ...base,
+      env: { GH_HOST: "ghes.corp.test", APP_DATA_DIR: "/d" },
+      readFile: () => JSON.stringify({ project: { owner: "acme-secret", number: 7 }, translationQueue: { maxAttempts: 77 } }),
+    });
+    expect(r).toEqual({ ok: false, lines: ["[startup] FAIL config_invalid field=translationQueue.maxAttempts"], exitCode: 2 });
+  });
+
   it("dòng FAIL không chứa GH_HOST, owner, số project", () => {
     const cases = [
       startup({ ...base, env: {}, readFile: enoent }),
