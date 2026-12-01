@@ -12,6 +12,7 @@ import type { GitHubFixture } from "./test-harness/github-fixture.ts";
 import { systemClock } from "./shared/ports/clock.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
 import { createApp } from "./server/app.ts";
+import { createLifecycle } from "./lifecycle.ts";
 
 let dir: string;
 const prev = process.env["APP_DATA_DIR"];
@@ -203,9 +204,9 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     return line;
   };
 
-  it("AC-3: DB ở <dataDir>/app.db, schema 3, GhCliGateway, BASELINE rồi OK new=0 sau khi dựng lại", async () => {
+  it("AC-3: DB ở <dataDir>/app.db, schema 4, GhCliGateway, BASELINE rồi OK new=0 sau khi dựng lại", async () => {
     const a = boot("ok");
-    expect(a.deps.storage.schemaVersion()).toBe(3);
+    expect(a.deps.storage.schemaVersion()).toBe(4);
     expect(readdirSync(dir)).toContain("app.db");
     expect(a.deps.github).toBeInstanceOf(GhCliGateway);
     expect(a.deps.harness).toBeUndefined();
@@ -251,5 +252,217 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
 
   it("thiếu RealWiring thì ném", () => {
     expect(() => buildDeps(undefined)).toThrow();
+  });
+});
+
+const FAKE_CLI = fileURLToPath(new URL("../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
+
+/** Dựng nhánh thật trong thư mục tạm với fake-gh + fake-claude-cli (006c); hẹn giờ của poller và worker đều do test điều khiển. */
+function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number>; initialIssue?: boolean } = {}) {
+  const marker = { owner: "OWNER-SECRET", title: "TITLE-SECRET", body: "BODY-SECRET" };
+  const cliPath = path.join(dir, "cli.json");
+  if (opts.cli !== "missing") {
+    const cli = opts.cli ?? { mode: "ok" };
+    writeFileSync(cliPath, JSON.stringify({ command: process.execPath, args: [FAKE_CLI, "--fake-mode", cli.mode, ...(cli.delay ? ["--fake-delay", String(cli.delay)] : [])], timeoutSeconds: 30 }));
+  }
+  writeFileSync(
+    path.join(dir, "config.json"),
+    JSON.stringify({ project: { owner: marker.owner, number: 1 }, pollIntervalMin: 5, claudeCliConfig: cliPath, ...(opts.queue ? { translationQueue: opts.queue } : {}) }),
+  );
+  const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused" });
+  if (!started.ok) throw new Error(started.lines.join("\n"));
+  const iss = (nodeId: string, n: number, title = `t${n}`, body = `b${n}`) => ({
+    nodeId, repo: "o/r", number: n, url: `https://x/${nodeId}`, title, body, assignees: [], updatedAt: "2026-11-03T00:00:00Z", comments: [],
+  });
+  const fixture = (extra: boolean): GitHubFixture => ({
+    project: { owner: marker.owner, ownerType: "org", number: 1 },
+    statusField: { name: "Status", kind: "single_select", options: [{ name: "Done", optionId: "o1" }] },
+    items: [
+      ...[1, 2].map((n) => ({ kind: "issue" as const, issue: iss(`I_${n}`, n) })),
+      ...(extra ? [{ kind: "issue" as const, issue: { ...iss("I_NODE-SECRET", 3, marker.title, marker.body), updatedAt: "2026-12-01T00:00:00Z" } }] : []),
+    ],
+  });
+  const fake = setupFakeGh(fixture(opts.initialIssue ?? false), opts.ghMode ?? "ok", {}, { GH_HOST: "ghes.example.test" });
+  const fixturePath = fake.config.env!["FAKE_GH_FIXTURE"]!;
+  const lines: string[] = [];
+  let pollTimer: (() => void) | undefined;
+  const workerTimers: number[] = [];
+  const deps = buildDeps("real", {
+    config: started.config,
+    storage: started.storage,
+    log: (l) => lines.push(l),
+    gh: fake.config,
+    schedule: (fn) => ((pollTimer = fn), () => {}),
+    translationSchedule: (_fn, ms) => (workerTimers.push(ms), () => {}),
+  });
+  const closed: string[] = [];
+  const exits: number[] = [];
+  const lifecycle = createLifecycle({ deps, log: (l) => lines.push(l), closeServer: () => closed.push("server"), exit: (c) => exits.push(c) });
+  return {
+    deps,
+    lifecycle,
+    exits,
+    lines,
+    marker,
+    workerTimers,
+    addIssue: () => writeFileSync(fixturePath, JSON.stringify(fixture(true))),
+    /** Kích chu kỳ poll kế tiếp (timer của PollScheduler). */
+    firePoll: () => pollTimer!(),
+  };
+}
+const waitLine = (lines: string[], re: RegExp) => vi.waitFor(() => expect(lines.some((l) => re.test(l))).toBe(true), { timeout: 15_000, interval: 25 });
+
+describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
+  it("issue mới được dịch ngay sau chu kỳ mà không cần kích timer của worker", async () => {
+    const a = bootQueue();
+    const worker = a.deps.translationWorker!;
+    worker.start();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+$/);
+    expect(a.lines.find((l) => l.startsWith("[poll] OK"))).toContain("new=1");
+    expect(a.workerTimers.every((ms) => ms <= 60_000)).toBe(true);
+    worker.stop();
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+
+  it("chu kỳ poll FAIL vẫn nudge, không lỗi", async () => {
+    const a = bootQueue({ ghMode: "auth" });
+    a.deps.translationWorker!.start();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] FAIL github:not_authenticated/);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(a.lines.filter((l) => l.startsWith("[translate]"))).toEqual([]);
+    a.deps.translationWorker!.stop();
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+
+  it("chưa start(): nudge sau chu kỳ không lấy job nào", async () => {
+    const a = bootQueue();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[poll\] OK/);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(a.lines.filter((l) => l.startsWith("[translate]"))).toEqual([]);
+    expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM job WHERE status = 'queued'").get()).toEqual({ n: 1 });
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+});
+
+describe("006c nhánh thật dùng translationQueue của config.json (AC-12)", () => {
+  async function failOnce(queue: Record<string, number>) {
+    const a = bootQueue({ cli: { mode: "fail" }, queue });
+    a.deps.translationWorker!.start();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[translate\] (RETRY|FAIL) /);
+    a.deps.translationWorker!.stop();
+    a.deps.scheduler!.stop();
+    const jobs = a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all();
+    a.deps.storage.close();
+    return { lines: a.lines, jobs };
+  }
+  it("maxAttempts 1: FAIL attempt=1/1, job failed", async () => {
+    const r = await failOnce({ maxAttempts: 1, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
+    expect(r.lines.some((l) => /^\[translate\] FAIL job=\d+ reason=process_failed attempt=1\/1 ms=\d+$/.test(l))).toBe(true);
+    expect(r.jobs).toEqual([{ status: "failed", attempts: 1 }]);
+  });
+  it("maxAttempts 2: RETRY attempt=1/2 next=10s", async () => {
+    const r = await failOnce({ maxAttempts: 2, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
+    expect(r.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/2 next=10s ms=\d+$/.test(l))).toBe(true);
+    expect(r.jobs).toEqual([{ status: "queued", attempts: 1 }]);
+  });
+});
+
+describe("006c chế độ fake không đổi (AC-14)", () => {
+  it("không có Deps.translationWorker; seed → poll không gọi translator tới khi drain", async () => {
+    const deps = buildDeps("fake");
+    expect(deps.translationWorker).toBeUndefined();
+    expect(deps.scheduler).toBeUndefined();
+    const { harness } = deps;
+    const issue = (id: string, n: number) => ({ nodeId: id, repo: "o/r", number: n, url: `https://x/${id}`, title: `t${n}`, body: `b${n}`, assignees: [], updatedAt: "2026-11-03T00:00:00Z" });
+    harness!.github.seedIssues([issue("I_1", 1)]);
+    await harness!.pollCycle.run();
+    harness!.github.seedIssues([issue("I_1", 1), issue("I_2", 2)]);
+    await harness!.pollCycle.run();
+    expect(harness!.translationWorker.running()).toBe(0);
+    expect(deps.storage.raw.prepare("SELECT count(*) n FROM translation").get()).toEqual({ n: 0 });
+    expect(deps.storage.raw.prepare("SELECT count(*) n FROM job WHERE status = 'queued'").get()).toEqual({ n: 1 });
+    expect(await harness!.translationWorker.drain()).toMatchObject({ ok: 1, remaining: 0 });
+  });
+});
+
+describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
+  const SECRETS = ["OWNER-SECRET", "NODE-SECRET", "TITLE-SECRET", "BODY-SECRET", "title:", "body:"];
+  async function oneIssue(a: ReturnType<typeof bootQueue>, until: RegExp) {
+    a.lifecycle.onListening();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, until);
+  }
+  const stop = (a: ReturnType<typeof bootQueue>) => {
+    a.deps.translationWorker!.stop();
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  };
+
+  it("AC-10 mode ok: START → poll OK new=1 → translate OK; content_translation có bản dịch, không còn job, log không lộ dữ liệu", async () => {
+    const a = bootQueue();
+    await oneIssue(a, /^\[translate\] OK /);
+    const at = (re: RegExp) => a.lines.findIndex((l) => re.test(l));
+    expect(a.lines[0]).toBe("[queue] START recovered=0 queued=0 failed=0");
+    expect(at(/^\[queue\] START/)).toBeLessThan(at(/^\[poll\] BASELINE/));
+    expect(at(/^\[poll\] OK .*new=1/)).toBeLessThan(at(/^\[translate\] OK/));
+    expect(a.lines.some((l) => /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+$/.test(l))).toBe(true);
+    const rows = a.deps.storage.raw.prepare("SELECT content_id, text FROM content_translation ORDER BY content_id").all() as Array<{ content_id: string; text: string }>;
+    expect(rows.map((r) => r.text)).toEqual(["[vi] BODY-SECRET", "[vi] TITLE-SECRET"]);
+    expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM job").get()).toEqual({ n: 0 });
+    for (const line of a.lines) for (const secret of SECRETS) expect(line).not.toContain(secret);
+    stop(a);
+  });
+
+  it("AC-10 mode fail: RETRY reason=process_failed attempt=1/3 next=60s, job queued attempts 1", async () => {
+    const a = bootQueue({ cli: { mode: "fail" } });
+    await oneIssue(a, /^\[translate\] RETRY /);
+    expect(a.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/3 next=60s ms=\d+$/.test(l))).toBe(true);
+    expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 1 }]);
+    for (const line of a.lines) for (const secret of SECRETS) expect(line).not.toContain(secret);
+    stop(a);
+  });
+
+  it("AC-10 cấu hình Claude CLI không tồn tại: WAIT not_configured next=1800s, job queued attempts 0", async () => {
+    const a = bootQueue({ cli: "missing" });
+    await oneIssue(a, /^\[translate\] WAIT /);
+    expect(a.lines.some((l) => /^\[translate\] WAIT job=\d+ reason=not_configured next=1800s$/.test(l))).toBe(true);
+    expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 0 }]);
+    stop(a);
+  });
+
+  it("AC-11 tắt khi đang dịch rồi dựng lại: STOP running=1, job vẫn running; START recovered=1, rồi OK attempt=2", async () => {
+    const a = bootQueue({ cli: { mode: "slow", delay: 1500 } });
+    await oneIssue(a, /^\[poll\] OK /);
+    await vi.waitFor(() => expect(a.deps.storage.raw.prepare("SELECT status FROM job").all()).toEqual([{ status: "running" }]), { timeout: 15_000, interval: 25 });
+    a.lifecycle.shutdown();
+    expect(a.exits).toEqual([0]);
+    expect(a.lines).toContain("[queue] STOP running=1");
+    const b = bootQueue({ initialIssue: true });
+    expect(b.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "running", attempts: 1 }]);
+    b.lifecycle.onListening();
+    await waitLine(b.lines, /^\[translate\] OK /);
+    expect(b.lines[0]).toBe("[queue] START recovered=1 queued=1 failed=0");
+    expect(b.lines.find((l) => l.startsWith("[translate] OK"))).toMatch(/attempt=2 /);
+    stop(b);
+    // process fake-claude slow của `a` còn chạy sau khi DB đóng: chờ nó kết thúc (worker ghi FAIL) để không để lại process mồ côi.
+    await waitLine(a.lines, /^\[translate\] FAIL /);
   });
 });

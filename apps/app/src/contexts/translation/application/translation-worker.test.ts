@@ -1,0 +1,926 @@
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { CachingTranslator, FakeTranslator, TranslationFailure, type TranslationRequest, type TranslationResult, type Translator } from "@app/core-translate";
+import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
+import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
+import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
+import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
+import { ControllableClock } from "../../../test-harness/fakes.ts";
+import { RecordingEventBus } from "../../../test-harness/recording-event-bus.ts";
+import { DEFAULT_RETRY_POLICY, type RetryPolicy } from "../domain/retry-decision.ts";
+import { cliConcurrency } from "../infrastructure/cli-concurrency.ts";
+import { SqliteTranslationCache } from "../infrastructure/sqlite-translation-cache.ts";
+import { SqliteTranslationJobRepository } from "../infrastructure/sqlite-translation-job-repository.ts";
+import type { ContentKind, IssueContentReader, IssueContentView, ReadContent } from "./issue-content-reader.port.ts";
+import type { ContentChange } from "./translation-job-repository.port.ts";
+import { TranslationWorker } from "./translation-worker.ts";
+
+const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
+const iso = (hm: string, sec = "00") => `2026-11-20T${hm}:${sec}.000Z`;
+
+/** Reader giả: nội dung theo issue, sửa được giữa các lần chạy. */
+class FakeReader implements IssueContentReader {
+  issues = new Map<string, { closed: boolean; contents: ReadContent[] }>();
+  set(issueId: string, contents: Array<[string, ContentKind, string]>, closed = false) {
+    this.issues.set(issueId, {
+      closed,
+      contents: contents.map(([contentId, kind, text], i) => ({ contentId, kind, text, hash: sha(text), createdAt: kind === "comment" ? `2026-11-20T09:0${i}:00Z` : null })),
+    });
+  }
+  read(issueId: string, contentIds: readonly string[]): IssueContentView | undefined {
+    const issue = this.issues.get(issueId);
+    if (!issue) return undefined;
+    const wanted = new Set(contentIds);
+    return { closed: issue.closed, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents.filter((c) => wanted.has(c.contentId)) };
+  }
+}
+
+/** Translator điều khiển được: ghi lại lời gọi, nạp lỗi, giữ lời gọi tới khi test cho phép. */
+class Probe implements Translator {
+  calls: TranslationRequest[] = [];
+  failures: Error[] = [];
+  alwaysFail: Error | null = null;
+  hold = false;
+  pending: Array<{ release: () => void; fail: (e: Error) => void }> = [];
+  active = 0;
+  maxActive = 0;
+  private readonly inner = new FakeTranslator();
+  async translate(request: TranslationRequest): Promise<TranslationResult> {
+    this.calls.push(request);
+    this.active++;
+    this.maxActive = Math.max(this.maxActive, this.active);
+    try {
+      if (this.hold) await new Promise<void>((resolve, reject) => this.pending.push({ release: resolve, fail: reject }));
+      const failure = this.alwaysFail ?? this.failures.shift();
+      if (failure) throw failure;
+      return await this.inner.translate(request);
+    } finally {
+      this.active--;
+    }
+  }
+}
+
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+};
+
+class Env {
+  dir = mkdtempSync(path.join(tmpdir(), "ghit-worker-"));
+  db!: Database;
+  repo!: SqliteTranslationJobRepository;
+  clock = new ControllableClock();
+  reader = new FakeReader();
+  probe = new Probe();
+  bus = new RecordingEventBus();
+  logs: string[] = [];
+  concurrency = 2;
+  concurrencyFn: (() => number) | null = null;
+  logHook: ((line: string) => void) | null = null;
+  /** Hẹn giờ giả: ghi delay, test tự kích. */
+  timers: Array<{ fn: () => void; delayMs: number; cancelled: boolean }> = [];
+  get liveTimers() {
+    return this.timers.filter((t) => !t.cancelled);
+  }
+  get lastDelay() {
+    return this.liveTimers.at(-1)?.delayMs;
+  }
+  fire() {
+    const t = this.liveTimers.at(-1)!;
+    t.cancelled = true;
+    t.fn();
+  }
+  policy: RetryPolicy = DEFAULT_RETRY_POLICY;
+  worker!: TranslationWorker;
+  cache!: CachingTranslator;
+  constructor(file?: string) {
+    this.open(file);
+    this.clock.set(iso("10:00"));
+  }
+  open(file?: string) {
+    this.db = openAppStorage({ path: file ?? ":memory:" });
+    this.repo = new SqliteTranslationJobRepository(this.db);
+    this.cache = new CachingTranslator({
+      inner: this.probe,
+      cache: new SqliteTranslationCache(this.db, this.clock),
+      engineVersion: () => ({ promptVersion: "t/1", configuredModel: "" }),
+    });
+    this.worker = new TranslationWorker({
+      repository: this.repo, reader: this.reader, translator: this.cache, unitOfWork: new SqliteUnitOfWork(this.db), publisher: this.bus,
+      clock: this.clock, concurrency: () => (this.concurrencyFn ? this.concurrencyFn() : this.concurrency), policy: this.policy, log: (l) => {
+        this.logs.push(l);
+        this.logHook?.(l);
+      },
+      classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
+      schedule: (fn, delayMs) => {
+        const t = { fn, delayMs, cancelled: false };
+        this.timers.push(t);
+        return () => {
+          t.cancelled = true;
+        };
+      },
+    });
+  }
+  enqueue(issueId: string, contentIds: string[], reason: ContentChange["reason"], at = iso("10:00")) {
+    return this.repo.enqueue({ projectId: "p", issueId, contentIds, reason, occurredAt: at });
+  }
+  withPolicy(policy: RetryPolicy) {
+    this.policy = policy;
+    this.open();
+  }
+  sentIssues = () => this.probe.calls.map((c) => c.segments[0]!.id.split(":")[1]);
+  cleanup() {
+    rmSync(this.dir, { recursive: true, force: true });
+  }
+}
+
+let env: Env;
+beforeEach(() => {
+  env = new Env();
+});
+afterEach(() => env.cleanup());
+
+const setIssueA = () => env.reader.set("A", [["title:A", "title", "題名A"], ["body:A", "body", "本文A"], ["comment:c1", "comment", "コメントA1"]]);
+
+describe("AC-3 thứ tự ưu tiên", () => {
+  const setup = () => {
+    env.concurrency = 1;
+    env.reader.set("X", [["body:X", "body", "本文X"]]);
+    env.reader.set("Y", [["comment:y", "comment", "コメントY"]]);
+    env.reader.set("Z", [["title:Z", "title", "題名Z"]]);
+    env.enqueue("X", ["body:X"], "edited", iso("10:00"));
+    env.enqueue("Y", ["comment:y"], "new_comment", iso("10:05"));
+    env.enqueue("Z", ["title:Z"], "new_issue", iso("10:06"));
+  };
+  it("job chỉ edited chạy sau: Y, Z, X", async () => {
+    setup();
+    await env.worker.drain();
+    expect(env.sentIssues()).toEqual(["y", "Z", "X"]);
+  });
+  it("X nhận thêm mục mới thì priority 1 và chạy trước theo created_at: X, Y, Z", async () => {
+    setup();
+    env.reader.set("X", [["body:X", "body", "本文X"], ["comment:x", "comment", "コメントX"]]);
+    env.enqueue("X", ["comment:x"], "new_comment", iso("10:07"));
+    await env.worker.drain();
+    expect(env.probe.calls.map((c) => c.segments.map((s) => s.id)[0])).toEqual(["body:X", "comment:y", "title:Z"]);
+  });
+});
+
+describe("AC-5 tối đa N job cùng lúc", () => {
+  const setup3 = () => {
+    for (const id of ["A", "B", "C"]) {
+      env.reader.set(id, [[`title:${id}`, "title", `題名${id}`]]);
+      env.enqueue(id, [`title:${id}`], "new_issue", iso("10:0" + (id.charCodeAt(0) - 64)));
+    }
+    env.probe.hold = true;
+  };
+  const releaseAll = async () => {
+    for (let i = 0; i < 10; i++) {
+      env.probe.pending.splice(0).forEach((p) => p.release());
+      await flush();
+    }
+  };
+  it("concurrency 2: hai lời gọi chờ, job thứ ba chỉ bắt đầu khi một cái xong", async () => {
+    setup3();
+    env.worker.pump();
+    await flush();
+    expect(env.probe.pending).toHaveLength(2);
+    expect(env.repo.counts()).toEqual({ queued: 1, running: 2, failed: 0 });
+    env.probe.pending.shift()!.release();
+    await flush();
+    expect(env.probe.calls).toHaveLength(3);
+    expect(env.probe.pending).toHaveLength(2);
+    await releaseAll();
+    expect(await env.worker.drain()).toMatchObject({ remaining: 0 });
+    expect(env.probe.maxActive).toBe(2);
+    expect(env.repo.list()).toEqual([]);
+  });
+  it("concurrency 1: không quá một lời gọi", async () => {
+    env.concurrency = 1;
+    setup3();
+    env.worker.pump();
+    await flush();
+    expect(env.probe.pending).toHaveLength(1);
+    await releaseAll();
+    await env.worker.drain();
+    expect(env.probe.calls).toHaveLength(3);
+    expect(env.probe.maxActive).toBe(1);
+  });
+});
+
+describe("AC-6 một issue không có hai job chạy cùng lúc", () => {
+  it("J2 chờ J1 xong rồi chỉ chứa comment:c9", async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c9", "comment", "コメント9"]]);
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    env.enqueue("A", ["comment:c9"], "new_comment", iso("10:01"));
+    env.worker.pump();
+    await flush();
+    expect(env.probe.calls).toHaveLength(1);
+    env.probe.hold = false;
+    env.probe.pending.shift()!.release();
+    await env.worker.drain();
+    expect(env.probe.calls.map((c) => c.segments.map((s) => s.id))).toEqual([["title:A"], ["comment:c9"]]);
+    expect(env.repo.list()).toEqual([]);
+  });
+});
+
+describe("AC-7 dịch thành công", () => {
+  it("request đúng, content_translation, xoá job, một TranslationReady không chứa text", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A", "body:A", "comment:c1"], "new_issue");
+    env.clock.set(iso("10:30"));
+    const report = await env.worker.drain();
+    expect(report).toEqual({ ok: 1, retried: 0, failed: 0, skipped: 0, remaining: 0 });
+    expect(env.probe.calls).toHaveLength(1);
+    expect(env.probe.calls[0]).toEqual({
+      direction: { from: "ja", to: "vi" },
+      segments: [{ id: "title:A", text: "題名A" }, { id: "body:A", text: "本文A" }, { id: "comment:c1", text: "コメントA1" }],
+      context: { glossary: [] },
+    });
+    expect(env.repo.getTranslation("body:A")).toEqual({ contentId: "body:A", issueId: "A", sourceHash: sha("本文A"), text: "[vi] 本文A", model: "fake", translatedAt: iso("10:30") });
+    expect(env.repo.list()).toEqual([]);
+    expect(env.bus.published).toEqual([
+      {
+        type: "TranslationReady", projectId: "p", issueId: "A", occurredAt: iso("10:30"),
+        contents: [{ contentId: "title:A", reason: "new_issue" }, { contentId: "body:A", reason: "new_issue" }, { contentId: "comment:c1", reason: "new_issue" }],
+      },
+    ]);
+    expect(JSON.stringify(env.bus.published)).not.toContain("本文");
+    expect(env.logs).toEqual([expect.stringMatching(/^\[translate\] OK job=1 segments=3 chars=\d+ engine=called attempt=1 ms=0$/)]);
+  });
+
+  it("event handler ném lỗi: không có content_translation; job về queued như lỗi internal, log mã", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.bus.failWhen = () => true;
+    const report = await env.worker.drain();
+    expect(report).toMatchObject({ ok: 0, retried: 1, remaining: 1 });
+    expect(env.repo.getTranslation("title:A")).toBeUndefined();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 1, lastError: "internal", nextAttemptAt: iso("10:01") });
+    expect(env.logs).toEqual(["[translate] FAIL internal", "[translate] RETRY job=1 reason=internal attempt=1/3 next=60s ms=0"]);
+  });
+
+  it("sau lỗi handler, comment mới của issue vẫn được dịch ở lần drain tới giờ", async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c2", "comment", "コメント2"]]);
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.bus.failWhen = () => true;
+    await env.worker.drain();
+    env.enqueue("A", ["comment:c2"], "new_comment", iso("10:00", "30"));
+    env.bus.failWhen = null;
+    env.clock.set(iso("10:01"));
+    expect(await env.worker.drain()).toMatchObject({ ok: 1, remaining: 0 });
+    expect(env.repo.getTranslation("title:A")).toBeDefined();
+    expect(env.repo.getTranslation("comment:c2")).toBeDefined();
+    expect(env.repo.list()).toEqual([]);
+  });
+
+  it("hết lượt sau lỗi handler thì failed", async () => {
+    env.withPolicy({ ...DEFAULT_RETRY_POLICY, maxAttempts: 1 });
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.bus.failWhen = () => true;
+    expect(await env.worker.drain()).toMatchObject({ failed: 1, remaining: 0 });
+    expect(env.repo.list()[0]).toMatchObject({ status: "failed", lastError: "internal" });
+  });
+
+  it("lệnh đưa về queued cũng lỗi: nuốt, log mã, job đứng running tới recover; vòng lặp không dừng", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.bus.failWhen = () => true;
+    env.repo.reschedule = () => {
+      throw new Error("db hỏng");
+    };
+    await expect(env.worker.drain()).resolves.toMatchObject({ ok: 0 });
+    expect(env.repo.list()[0]).toMatchObject({ status: "running" });
+    expect(env.logs).toEqual(["[translate] FAIL internal", "[translate] FAIL internal"]);
+  });
+
+  it("reader ném lỗi cũng không để job đứng running", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.reader.read = () => {
+      throw new Error("đọc lỗi");
+    };
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", lastError: "internal" });
+  });
+});
+
+describe("AC-8, AC-9", () => {
+  it("AC-8 job chỉ có comment mang title gốc làm hint", async () => {
+    setIssueA();
+    env.enqueue("A", ["comment:c1"], "new_comment");
+    await env.worker.drain();
+    expect(env.probe.calls[0]).toMatchObject({ segments: [{ id: "comment:c1" }], context: { glossary: [], hint: "題名A" } });
+  });
+  it("AC-9 text bị sửa khi job đang chờ: dịch bản mới, source_hash theo bản mới", async () => {
+    env.reader.set("A", [["body:A", "body", "旧"]]);
+    env.enqueue("A", ["body:A"], "edited");
+    env.reader.set("A", [["body:A", "body", "新"]]);
+    env.enqueue("A", ["body:A"], "edited", iso("10:01"));
+    await env.worker.drain();
+    expect(env.probe.calls[0]!.segments[0]!.text).toBe("新");
+    expect(env.repo.getTranslation("body:A")).toMatchObject({ sourceHash: sha("新"), text: "[vi] 新" });
+  });
+});
+
+describe("AC-10 giữ nguyên phần giữ nguyên", () => {
+  it("comment chỉ code block bằng đúng text gốc; body trả đúng kết quả translator; job chỉ gồm mục như vậy: engine=skipped", async () => {
+    const code = "```ts\nconst a = 1\n```";
+    const body = "不具合です https://example.com `x` \n";
+    env.reader.set("A", [["body:A", "body", body], ["comment:c1", "comment", code]]);
+    env.enqueue("A", ["body:A", "comment:c1"], "new_issue");
+    await env.worker.drain();
+    expect(env.repo.getTranslation("comment:c1")!.text).toBe(code);
+    expect(env.repo.getTranslation("body:A")!.text).toBe(`[vi] ${body}`);
+
+    env.reader.set("B", [["comment:c1b", "comment", code]]);
+    env.enqueue("B", ["comment:c1b"], "new_comment");
+    env.bus.published.length = 0;
+    const calls = env.probe.calls.length;
+    await env.worker.drain();
+    expect(env.probe.calls.length).toBe(calls);
+    expect(env.logs.at(-1)).toMatch(/engine=skipped/);
+    expect(env.repo.getTranslation("comment:c1b")).toMatchObject({ text: code, model: null });
+    expect(env.bus.published).toHaveLength(1);
+  });
+});
+
+describe("AC-11 thử lại có giới hạn", () => {
+  it("timeout → 10:01:00, chưa tới giờ không gọi, process_failed → 10:03:00, rồi thành công", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures = [new TranslationFailure("timeout")];
+    expect(await env.worker.drain()).toMatchObject({ retried: 1, remaining: 1 });
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 1, lastError: "timeout", nextAttemptAt: iso("10:01") });
+    expect(env.logs.at(-1)).toBe("[translate] RETRY job=1 reason=timeout attempt=1/3 next=60s ms=0");
+
+    env.clock.set(iso("10:00", "59"));
+    await env.worker.drain();
+    expect(env.probe.calls).toHaveLength(1);
+
+    env.clock.set(iso("10:01"));
+    env.probe.failures = [new TranslationFailure("process_failed")];
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ attempts: 2, nextAttemptAt: iso("10:03"), lastError: "process_failed" });
+
+    env.clock.set(iso("10:03"));
+    expect(await env.worker.drain()).toMatchObject({ ok: 1, remaining: 0 });
+    expect(env.repo.getTranslation("title:A")).toBeDefined();
+    expect(env.repo.list()).toEqual([]);
+  });
+});
+
+describe("AC-12, AC-13, AC-15", () => {
+  it("AC-12 hết lượt thì failed, không tự chạy lại, không kết quả, không event", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.alwaysFail = new TranslationFailure("bad_output");
+    for (let i = 0; i < 3; i++) {
+      await env.worker.drain();
+      const job = env.repo.list()[0]!;
+      if (job.nextAttemptAt) env.clock.set(job.nextAttemptAt);
+    }
+    expect(env.probe.calls).toHaveLength(3);
+    expect(env.repo.list()[0]).toMatchObject({ status: "failed", attempts: 3, lastError: "bad_output" });
+    expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=bad_output attempt=3/3 ms=0");
+    env.clock.set("2026-11-21T10:00:00.000Z");
+    expect(await env.worker.drain()).toMatchObject({ ok: 0, remaining: 0 });
+    expect(env.probe.calls).toHaveLength(3);
+    expect(env.repo.getTranslation("title:A")).toBeUndefined();
+    expect(env.bus.published).toEqual([]);
+  });
+  it("AC-13 input_too_large failed ngay, không hẹn thử lại", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures = [new TranslationFailure("input_too_large")];
+    expect(await env.worker.drain()).toMatchObject({ failed: 1, remaining: 0 });
+    expect(env.repo.list()[0]).toMatchObject({ status: "failed", attempts: 1, nextAttemptAt: null, lastError: "input_too_large" });
+  });
+  it("AC-15 lỗi thường là internal, tính một lần thử", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures = [new Error("boom: 題名A")];
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 1, lastError: "internal" });
+    expect(env.logs.join("\n")).not.toContain("boom");
+  });
+});
+
+describe("AC-14 not_configured", () => {
+  it("chờ retryMaxDelaySec, không tính lần thử, không bao giờ failed; rồi thành công", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.alwaysFail = new TranslationFailure("not_configured");
+    for (let i = 0; i < 5; i++) {
+      await env.worker.drain();
+      env.clock.set(env.repo.list()[0]!.nextAttemptAt!);
+    }
+    env.clock.set(iso("12:00"));
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 0, lastError: "not_configured", nextAttemptAt: iso("12:30") });
+    expect(env.logs.at(-1)).toBe("[translate] WAIT job=1 reason=not_configured next=1800s");
+    env.probe.alwaysFail = null;
+    env.clock.set(iso("12:30"));
+    expect(await env.worker.drain()).toMatchObject({ ok: 1 });
+    expect(env.repo.list()).toEqual([]);
+  });
+});
+
+describe("AC-16 thay đổi mới mở lại job lỗi", () => {
+  it("translator nhận cả mục lỗi cũ và mục mới", async () => {
+    env.withPolicy({ ...DEFAULT_RETRY_POLICY, maxAttempts: 1 });
+    env.reader.set("A", [["body:A", "body", "本文A"], ["comment:c5", "comment", "コメント5"]]);
+    env.enqueue("A", ["body:A"], "edited");
+    env.probe.failures = [new TranslationFailure("bad_output")];
+    await env.worker.drain();
+    env.enqueue("A", ["comment:c5"], "new_comment", iso("10:05"));
+    expect(env.repo.list()).toHaveLength(1);
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 0 });
+    await env.worker.drain();
+    expect(env.probe.calls[1]!.segments.map((s) => s.id)).toEqual(["body:A", "comment:c5"]);
+  });
+});
+
+describe("AC-16 (sửa sau review) job input_too_large", () => {
+  it("mục quá dài không đi theo thay đổi mới: translator chỉ nhận mục mới", async () => {
+    env.reader.set("A", [["body:A", "body", "本文A"], ["comment:c5", "comment", "コメント5"]]);
+    env.enqueue("A", ["body:A"], "edited");
+    env.probe.failures = [new TranslationFailure("input_too_large")];
+    await env.worker.drain();
+    env.enqueue("A", ["comment:c5"], "new_comment", iso("10:05"));
+    await env.worker.drain();
+    expect(env.probe.calls[1]!.segments.map((s) => s.id)).toEqual(["comment:c5"]);
+  });
+  it("AC-17: job input_too_large hết lượt trong khi job queued tạo lúc đang dịch: job queued giữ nguyên", async () => {
+    env.reader.set("A", [["body:A", "body", "本文A"], ["comment:c2", "comment", "コメント2"]]);
+    env.enqueue("A", ["body:A"], "edited");
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    env.enqueue("A", ["comment:c2"], "new_comment", iso("10:00"));
+    env.probe.pending.shift()!.fail(new TranslationFailure("input_too_large"));
+    await flush();
+    const jobs = env.repo.list();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.items.map((i) => i.contentId)).toEqual(["comment:c2"]);
+    env.probe.hold = false;
+    env.probe.pending.splice(0).forEach((p) => p.release());
+    await env.worker.drain();
+    expect(env.repo.counts()).toEqual({ queued: 0, running: 0, failed: 0 });
+  });
+});
+
+describe("AC-17 gộp với job tạo lúc đang dịch", () => {
+  /** Thả mọi lời gọi còn giữ và chờ worker xong, để không còn promise treo sau test. */
+  const finish = async () => {
+    env.probe.hold = false;
+    for (let i = 0; i < 5; i++) {
+      env.probe.pending.splice(0).forEach((p) => p.release());
+      await flush();
+    }
+    await env.worker.drain();
+  };
+  const setup = async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c1", "comment", "コメント1"], ["comment:c2", "comment", "コメント2"]]);
+    env.enqueue("A", ["comment:c1"], "new_comment");
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    env.enqueue("A", ["comment:c2"], "new_comment", iso("10:00"));
+  };
+  it("J1 lỗi tạm thời: còn một job queued chứa cả hai mục, attempts 1, theo backoff", async () => {
+    await setup();
+    env.probe.pending.shift()!.fail(new TranslationFailure("timeout"));
+    await flush();
+    const jobs = env.repo.list();
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: iso("10:01") });
+    expect(jobs[0]!.items.map((i) => i.contentId).sort()).toEqual(["comment:c1", "comment:c2"]);
+    await finish();
+  });
+  it("J1 hết lượt: một job queued chứa cả hai, không còn failed", async () => {
+    env.withPolicy({ ...DEFAULT_RETRY_POLICY, maxAttempts: 1 });
+    await setup();
+    env.probe.pending.shift()!.fail(new TranslationFailure("bad_output"));
+    await flush();
+    const jobs = env.repo.list();
+    expect(jobs).toHaveLength(1);
+    // Job gộp chạy được ngay nên worker lấy lại luôn (running); điều cần khoá là không còn job failed.
+    expect(jobs[0]).toMatchObject({ status: "running" });
+    expect(jobs[0]!.items.map((i) => i.contentId).sort()).toEqual(["comment:c1", "comment:c2"]);
+    expect(env.repo.counts().failed).toBe(0);
+    await finish();
+  });
+});
+
+describe("AC-18 khôi phục sau khi khởi động lại", () => {
+  it("running → queued giữ attempts, log START, chạy hết; gộp với job queued cùng issue", async () => {
+    const file = path.join(env.dir, "app.db");
+    env.db.close();
+    env.open(file);
+    env.reader.set("A", [["comment:c1", "comment", "コメント1"], ["comment:c3", "comment", "コメント3"]]);
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.enqueue("A", ["comment:c1"], "new_comment");
+    env.enqueue("B", ["title:B"], "new_issue", iso("10:01"));
+    env.repo.claimNext(iso("10:02")); // J1 của A running, attempts 1
+    env.enqueue("A", ["comment:c3"], "new_comment", iso("10:03")); // J3 queued của A
+    env.db.close();
+
+    env.open(file);
+    env.worker.recover();
+    expect(env.logs).toEqual(["[queue] START recovered=1 queued=2 failed=0"]);
+    const jobs = env.repo.list();
+    expect(jobs.find((j) => j.issueId === "A")).toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: null });
+    expect(jobs.filter((j) => j.issueId === "A")).toHaveLength(1);
+    expect(jobs.find((j) => j.issueId === "A")!.items.map((i) => i.contentId).sort()).toEqual(["comment:c1", "comment:c3"]);
+    await env.worker.drain();
+    expect(env.repo.list()).toEqual([]);
+    expect(env.repo.getTranslation("comment:c1")).toBeDefined();
+    expect(env.repo.getTranslation("title:B")).toBeDefined();
+    env.db.close();
+  });
+});
+
+describe("AC-18 (bổ sung sau review) recover xét maxAttempts", () => {
+  it("job running đã dùng hết lượt → failed internal, không được lấy lại", () => {
+    env.enqueue("C", ["title:C"], "new_issue");
+    env.db.raw.prepare("UPDATE job SET status = 'running', attempts = 3").run();
+    env.worker.recover();
+    expect(env.logs).toEqual(["[queue] START recovered=1 queued=0 failed=1"]);
+    expect(env.repo.list()[0]).toMatchObject({ status: "failed", lastError: "internal" });
+  });
+});
+
+describe("nit review", () => {
+  it("drain gọi chồng trả về cùng một lần chạy, không reset số đếm", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    const [r1, r2] = await Promise.all([env.worker.drain(), env.worker.drain()]);
+    expect(r1).toEqual(r2);
+    expect(r1.ok).toBe(1);
+  });
+  it("concurrency() ném lỗi thì dùng 2, không làm pump reject", async () => {
+    env.concurrencyFn = () => {
+      throw new Error("config");
+    };
+    env.open();
+    for (const id of ["A", "B", "C"]) {
+      env.reader.set(id, [[`title:${id}`, "title", `題名${id}`]]);
+      env.enqueue(id, [`title:${id}`], "new_issue", iso("10:0" + (id.charCodeAt(0) - 64)));
+    }
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    expect(env.probe.pending).toHaveLength(2);
+    env.probe.hold = false;
+    env.probe.pending.splice(0).forEach((p) => p.release());
+    await env.worker.drain();
+    expect(env.repo.list()).toEqual([]);
+  });
+  it("policy có delay 0 bị từ chối ở constructor", () => {
+    expect(() => env.withPolicy({ maxAttempts: 3, retryBaseDelaySec: 0, retryMaxDelaySec: 60 })).toThrow();
+    expect(() => env.withPolicy({ maxAttempts: 3, retryBaseDelaySec: 10, retryMaxDelaySec: 0 })).toThrow();
+  });
+});
+
+describe("AC-19 bản dịch đã có trong cache", () => {
+  it("không gọi engine, vẫn ghi content_translation, engine=skipped", async () => {
+    setIssueA();
+    await env.cache.translate({ direction: { from: "ja", to: "vi" }, segments: [{ id: "title:A", text: "題名A" }], context: { glossary: [] } });
+    env.probe.calls.length = 0;
+    env.enqueue("A", ["title:A"], "new_issue");
+    await env.worker.drain();
+    expect(env.probe.calls).toHaveLength(0);
+    expect(env.repo.getTranslation("title:A")).toMatchObject({ text: "[vi] 題名A", model: null });
+    expect(env.logs.at(-1)).toMatch(/engine=skipped/);
+  });
+});
+
+describe("AC-20, AC-21", () => {
+  it("AC-20 issue đóng: bỏ job, không gọi, không event, log SKIP", async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"]], true);
+    env.enqueue("A", ["title:A"], "new_issue");
+    expect(await env.worker.drain()).toEqual({ ok: 0, retried: 0, failed: 0, skipped: 1, remaining: 0 });
+    expect(env.probe.calls).toHaveLength(0);
+    expect(env.repo.list()).toEqual([]);
+    expect(env.bus.published).toEqual([]);
+    expect(env.logs).toEqual(["[translate] SKIP job=1 reason=closed"]);
+  });
+  it("AC-21 mục không còn bị bỏ; không còn mục nào thì xoá job", async () => {
+    env.reader.set("A", [["body:A", "body", "本文A"]]);
+    env.enqueue("A", ["comment:cX", "body:A"], "new_comment");
+    await env.worker.drain();
+    expect(env.probe.calls[0]!.segments.map((s) => s.id)).toEqual(["body:A"]);
+    expect(env.bus.published[0]).toMatchObject({ contents: [{ contentId: "body:A", reason: "new_comment" }] });
+
+    env.enqueue("A", ["comment:cY"], "new_comment", iso("10:05"));
+    const calls = env.probe.calls.length;
+    env.bus.published.length = 0;
+    expect(await env.worker.drain()).toMatchObject({ skipped: 1, remaining: 0 });
+    expect(env.probe.calls).toHaveLength(calls);
+    expect(env.repo.list()).toEqual([]);
+    expect(env.bus.published).toEqual([]);
+  });
+  it("issue không còn trong Tracking cũng bỏ job", async () => {
+    env.enqueue("Q", ["title:Q"], "new_issue");
+    expect(await env.worker.drain()).toMatchObject({ skipped: 1, remaining: 0 });
+  });
+});
+
+describe("AC-23 log không chứa dữ liệu", () => {
+  it("mọi dòng chỉ có mã và số, dù title/text có chuỗi đánh dấu", async () => {
+    env.reader.set("OWNER-NODE-SECRET", [["title:OWNER-NODE-SECRET", "title", "TITLE-SECRET"], ["comment:cSECRET", "comment", "TEXT-SECRET 本文"]]);
+    env.enqueue("OWNER-NODE-SECRET", ["title:OWNER-NODE-SECRET", "comment:cSECRET"], "new_issue");
+    env.probe.failures = [new TranslationFailure("timeout", "TEXT-SECRET")];
+    await env.worker.drain();
+    env.clock.set(iso("10:01"));
+    await env.worker.drain();
+    expect(env.logs.length).toBe(2);
+    expect(env.logs.join("\n")).not.toMatch(/SECRET/);
+  });
+});
+
+describe("006c AC-3 chính sách thử lại phải là số nguyên", () => {
+  it("2.5 / 0.5 / 1.5 bị từ chối; { 3, 60, 1800 } dựng được", () => {
+    expect(() => env.withPolicy({ maxAttempts: 2.5, retryBaseDelaySec: 60, retryMaxDelaySec: 1800 })).toThrow();
+    expect(() => env.withPolicy({ maxAttempts: 3, retryBaseDelaySec: 0.5, retryMaxDelaySec: 1800 })).toThrow();
+    expect(() => env.withPolicy({ maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 1.5 })).toThrow();
+    expect(() => env.withPolicy({ maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 1800 })).not.toThrow();
+  });
+});
+
+describe("006c AC-4 lỗi sau khi job đã xử lý không đổi DB", () => {
+  const throwOn = (prefix: string) => {
+    env.logHook = (l) => {
+      if (l.startsWith(prefix)) throw new Error("log hỏng");
+    };
+  };
+  it("log ném ở dòng WAIT: job vẫn queued, last_error not_configured, không internal", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.alwaysFail = new TranslationFailure("not_configured", "x");
+    throwOn("[translate] WAIT");
+    await expect(env.worker.drain()).resolves.toBeDefined();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 0, lastError: "not_configured", nextAttemptAt: iso("10:30") });
+    expect(env.logs.some((l) => l.includes("reason=internal"))).toBe(false);
+  });
+  it("log ném ở dòng FAIL: job failed input_too_large", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.alwaysFail = new TranslationFailure("input_too_large", "x");
+    throwOn("[translate] FAIL");
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "failed", lastError: "input_too_large" });
+  });
+  it("log ném ở dòng OK: đã ghi bản dịch, job xoá, đúng một TranslationReady", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    throwOn("[translate] OK");
+    await env.worker.drain();
+    expect(env.repo.getTranslation("title:A")).toBeDefined();
+    expect(env.repo.list()).toEqual([]);
+    expect(env.bus.published).toHaveLength(1);
+  });
+  it("process() ném khi job còn running: về queued internal như 006", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.reader.read = () => {
+      throw new Error("đọc lỗi");
+    };
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", lastError: "internal" });
+  });
+});
+
+describe("006c AC-5 recover không chạy khi đang có job", () => {
+  it("worker.recover() ném khi inFlight > 0, job vẫn running", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    expect(() => env.worker.recover()).toThrow();
+    expect(env.repo.list()[0]).toMatchObject({ status: "running", attempts: 1 });
+    env.probe.hold = false;
+    env.probe.pending.splice(0).forEach((p) => p.release());
+    await env.worker.drain();
+  });
+});
+
+describe("006c AC-2 worker đọc concurrency từ file mỗi lần bơm", () => {
+  it("1 → 2 không dựng lại worker; giảm về 1 khi 2 job đang chạy thì không lấy thêm tới khi hết", async () => {
+    const file = path.join(env.dir, "cli.json");
+    const write = (n: number) => writeFileSync(file, JSON.stringify({ command: "/x/node", concurrency: n }));
+    write(1);
+    env.concurrencyFn = cliConcurrency(file);
+    env.open();
+    for (const id of ["A", "B", "C"]) {
+      env.reader.set(id, [[`title:${id}`, "title", `題名${id}`]]);
+      env.enqueue(id, [`title:${id}`], "new_issue", iso("10:0" + (id.charCodeAt(0) - 64)));
+    }
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    expect(env.probe.pending).toHaveLength(1);
+    write(2);
+    env.worker.pump();
+    await flush();
+    expect(env.probe.pending).toHaveLength(2);
+    write(1);
+    env.probe.pending.shift()!.release();
+    await flush();
+    expect(env.probe.calls).toHaveLength(2); // job C chưa được lấy: còn 1 job đang chạy, giới hạn 1
+    env.probe.hold = false;
+    env.probe.pending.shift()!.release();
+    await flush();
+    await env.worker.drain();
+    expect(env.probe.calls).toHaveLength(3);
+    expect(env.repo.list()).toEqual([]);
+  });
+});
+
+describe("006c AC-6 vòng lặp", () => {
+  it("start bơm ngay; timer theo next_attempt_at sớm nhất, trần 60s, nhịp 60s; kích timer lấy job tới hạn", async () => {
+    setIssueA();
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures.push(new TranslationFailure("timeout", "x"));
+    env.worker.start();
+    await flush();
+    expect(env.sentIssues()).toEqual(["A"]);
+    expect(env.repo.list()[0]).toMatchObject({ nextAttemptAt: iso("10:01") });
+    expect(env.liveTimers).toHaveLength(1);
+    expect(env.lastDelay).toBe(60_000);
+
+    // job B hẹn 10:00:20
+    env.enqueue("B", ["title:B"], "new_issue");
+    const b = env.repo.claimNext(iso("10:00"))!;
+    env.repo.reschedule(b.id, { attempts: 1, nextAttemptAt: iso("10:00", "20"), lastError: "timeout" }, iso("10:00"));
+    env.worker.nudge();
+    await flush();
+    expect(env.lastDelay).toBe(20_000);
+    expect(env.liveTimers).toHaveLength(1);
+
+    env.clock.set(iso("10:00", "20"));
+    env.fire();
+    await flush();
+    expect(env.sentIssues()).toEqual(["A", "B"]);
+    env.worker.stop();
+  });
+
+  it("không có job hẹn giờ: 60s; job hẹn cách 2 giờ: vẫn 60s", async () => {
+    env.worker.start();
+    expect(env.lastDelay).toBe(60_000);
+    env.enqueue("A", ["title:A"], "new_issue");
+    const j = env.repo.claimNext(iso("10:00"))!;
+    env.repo.reschedule(j.id, { attempts: 1, nextAttemptAt: iso("12:00"), lastError: "timeout" }, iso("10:00"));
+    env.worker.nudge();
+    await flush();
+    expect(env.lastDelay).toBe(60_000);
+    env.worker.stop();
+  });
+
+  it("delay tối thiểu 1s", async () => {
+    env.worker.start();
+    env.enqueue("A", ["title:A"], "new_issue");
+    const j = env.repo.claimNext(iso("10:00"))!;
+    env.repo.reschedule(j.id, { attempts: 1, nextAttemptAt: "2026-11-20T10:00:00.100Z", lastError: "timeout" }, iso("10:00"));
+    env.worker.nudge();
+    await flush();
+    expect(env.lastDelay).toBe(1_000);
+    env.worker.stop();
+  });
+
+  it("start lần hai không làm gì", () => {
+    env.worker.start();
+    env.worker.start();
+    expect(env.liveTimers).toHaveLength(1);
+    env.worker.stop();
+  });
+
+  it("claim ném lỗi lưu trữ: log FAIL storage, vẫn còn timer 60s, lần kích sau claim lại được", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    const real = env.repo.claimNext.bind(env.repo);
+    let broken = true;
+    env.repo.claimNext = (now) => {
+      if (broken) throw Object.assign(new Error("busy"), { code: "ERR_SQLITE_ERROR", errcode: 5 });
+      return real(now);
+    };
+    env.worker.start();
+    await flush();
+    expect(env.logs.some((l) => l.startsWith("[translate] FAIL storage"))).toBe(true);
+    expect(env.lastDelay).toBe(60_000);
+    broken = false;
+    env.fire();
+    await flush();
+    expect(env.sentIssues()).toEqual(["A"]);
+    env.worker.stop();
+  });
+
+  it("nudge gộp nhiều lần; không làm gì khi chưa start", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.worker.nudge();
+    await flush();
+    expect(env.probe.calls).toHaveLength(0);
+    env.worker.start();
+    await flush();
+    env.worker.stop();
+  });
+
+  it("start → stop → nudge → flush: không claim, không timer", async () => {
+    setIssueA();
+    env.worker.start();
+    env.worker.stop();
+    env.enqueue("A", ["title:A"], "new_issue");
+    let claims = 0;
+    const real = env.repo.claimNext.bind(env.repo);
+    env.repo.claimNext = (now) => {
+      claims++;
+      return real(now);
+    };
+    env.worker.nudge();
+    await flush();
+    expect(claims).toBe(0);
+    expect(env.probe.calls).toHaveLength(0);
+    expect(env.liveTimers).toHaveLength(0);
+  });
+
+  it("nudge ba lần liên tiếp chỉ bơm một lần", async () => {
+    env.worker.start();
+    await flush();
+    let claims = 0;
+    const real = env.repo.claimNext.bind(env.repo);
+    env.repo.claimNext = (now) => {
+      claims++;
+      return real(now);
+    };
+    env.worker.nudge();
+    env.worker.nudge();
+    env.worker.nudge();
+    await flush();
+    expect(claims).toBe(1);
+    env.worker.stop();
+  });
+});
+
+describe("006c AC-8 stop()", () => {
+  it("không còn timer; job đang chạy xong bình thường, job B không được lấy; stop lần hai không lỗi", async () => {
+    env.concurrency = 1;
+    setIssueA();
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.enqueue("B", ["title:B"], "new_issue", iso("10:00", "01"));
+    env.probe.hold = true;
+    env.worker.start();
+    await flush();
+    expect(env.probe.pending).toHaveLength(1);
+    env.worker.stop();
+    expect(env.liveTimers).toHaveLength(0);
+    env.probe.hold = false;
+    env.probe.pending.shift()!.release();
+    await flush();
+    expect(env.repo.getTranslation("title:A")).toBeDefined();
+    expect(env.repo.list().map((j) => [j.issueId, j.status])).toEqual([["B", "queued"]]);
+    expect(env.liveTimers).toHaveLength(0);
+    expect(() => env.worker.stop()).not.toThrow();
+  });
+
+  it("nudge đang chờ bị huỷ khi stop", async () => {
+    setIssueA();
+    env.worker.start();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.worker.nudge();
+    env.worker.stop();
+    await flush();
+    expect(env.probe.calls).toHaveLength(0);
+  });
+
+  it("DB đóng rồi translator mới trả: không crash, không unhandled rejection", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.hold = true;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => unhandled.push(e);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      env.worker.start();
+      await flush();
+      env.worker.stop();
+      env.db.close();
+      env.probe.hold = false;
+      env.probe.pending.shift()!.release();
+      await flush();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+});

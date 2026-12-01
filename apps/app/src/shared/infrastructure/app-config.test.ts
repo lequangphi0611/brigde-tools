@@ -26,6 +26,7 @@ describe("AppConfig (AC-1)", () => {
         project: { owner: "acme-secret", ownerType: "org", number: 12, statusField: "Status", closedStatuses: [] },
         pollIntervalMin: 5,
         claudeCliConfig: DEFAULT_CLAUDE_CLI_CONFIG,
+        translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 1800 },
       },
     });
   });
@@ -70,5 +71,34 @@ describe("AppConfig (AC-1)", () => {
     const err = failField(v);
     expect(err).toContain(`"field":"${field}"`);
     expect(err).not.toContain("secret");
+  });
+});
+
+describe("AppConfig translationQueue (006c AC-1)", () => {
+  const q = (translationQueue: unknown) => ({ ...base, translationQueue });
+  it("chỉ có maxAttempts: hai trường còn lại theo mặc định", () => {
+    const r = load(JSON.stringify(q({ maxAttempts: 5 })));
+    expect(r.ok && r.config.translationQueue).toEqual({ maxAttempts: 5, retryBaseDelaySec: 60, retryMaxDelaySec: 1800 });
+  });
+  it("khối rỗng = mặc định", () => {
+    const r = load(JSON.stringify(q({})));
+    expect(r.ok && r.config.translationQueue).toEqual({ maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 1800 });
+  });
+  it.each([
+    [{ maxAttempts: 0 }, "maxAttempts"],
+    [{ maxAttempts: 11 }, "maxAttempts"],
+    [{ maxAttempts: 2.5 }, "maxAttempts"],
+    [{ maxAttempts: "3" }, "maxAttempts"],
+    [{ retryBaseDelaySec: 9 }, "retryBaseDelaySec"],
+    [{ retryBaseDelaySec: 30.5 }, "retryBaseDelaySec"],
+    [{ retryMaxDelaySec: 86401 }, "retryMaxDelaySec"],
+    [{ retryBaseDelaySec: 600, retryMaxDelaySec: 300 }, "retryMaxDelaySec"],
+  ])("%j → field translationQueue.%s, không chứa giá trị nhập", (input, field) => {
+    const out = failField(q(input));
+    expect(out).toContain(`"field":"translationQueue.${field}"`);
+    for (const value of Object.values(input)) expect(out).not.toContain(String(value));
+  });
+  it("không phải object → field translationQueue", () => {
+    expect(failField(q(5))).toContain('"field":"translationQueue"');
   });
 });

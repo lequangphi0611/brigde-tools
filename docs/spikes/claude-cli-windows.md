@@ -64,3 +64,31 @@ Nguồn: `pnpm diagnose` trên máy công ty (người dùng gõ lại kết qu�
 - **Chất lượng bản dịch:** user tự đọc `vi.md` và xác nhận dịch chuẩn (không gửi nội dung ra ngoài).
 - `tmpLeft=0` ở mọi lần: EPERM chưa làm thư mục `ghit-ai-*` dồn lại.
 - Node v24.9 vẫn in `ExperimentalWarning` của `node:sqlite` (chấp nhận, nâng Node theo ADR-0004).
+
+## Lần 6 (2026-12-01): `pnpm start` dịch nền (006/006c) trên project cá nhân GHES
+
+Cấu hình: `concurrency` 2, `timeoutSeconds` 900, `pollIntervalMin` 1, `translationQueue.retryMaxDelaySec` 60. Bảng kiểm 8 bước ở `docs/spikes/diagnose.md` (mục "Kiểm hàng đợi dịch").
+
+| Job | Nội dung | `segments` | `chars` | `ms` |
+|---|---|---|---|---|
+| 1 | Issue mới (title + body) | 2 | 4229 | **451782** |
+| 2 | Một nội dung dài | 1 | 4394 | **204757** |
+| 3 | Comment ngắn | 1 | 233 | 18417 |
+| 4 | Comment ngắn, lần thử 2 sau `RETRY reason=timeout` (`timeoutSeconds` 10) | 1 | 226 | 23460 |
+
+| Bước | Kết quả |
+|---|---|
+| 1 Khởi động | ✅ `[queue] START recovered=0 queued=0 failed=0`, poll đầu `OK` (migration 0004 chạy trên DB của 005c) |
+| 2 Issue mới | ✅ `new=1` → `[translate] OK job=1 segments=2 engine=called attempt=1` |
+| 3 Gộp hai comment | Không kiểm (user bỏ qua) |
+| 4 Sửa body | Không rõ (có thể là job 2) |
+| 5 Tắt khi đang dịch, khôi phục | Không kiểm được: Ctrl+C lúc không có job (`STOP running=0`), user quyết định bỏ qua. Dòng `[queue] STOP` **có hiện trên console Windows** (không mất dòng cuối trước khi exit) |
+| 6 Timeout → retry | ✅ `RETRY job=4 reason=timeout attempt=1/3 next=60s`, rồi `OK … attempt=2` không cần restart |
+| 7 Hai instance | Chưa rõ: instance thứ hai thoát mã 1 (`ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL`), không có dòng `[startup]` được gõ lại nên chưa phân biệt `port_in_use` với crash. Logic khóa bằng unit test; user quyết định bỏ qua |
+| 8 `not_configured` | ✅ `WAIT job=5 reason=not_configured next=60s` (không kiểm dòng `OK` sau khi đổi lại tên) |
+
+**Rút ra:**
+- **Đạt mục tiêu cơ bản của 006c:** `pnpm start` poll và dịch nền issue mới/comment bằng `claude -p` thật trên Windows; retry và `not_configured` đúng thiết kế. User chốt (2026-12-01): đủ dùng; các ca biên (3, 5, 7) bỏ qua, gặp lỗi khi chạy thật thì xem lại.
+- **Thời gian:** nội dung ngắn ~20s (phần lớn là khởi động `claude`); nội dung ~4000 ký tự mất **3,5–7,5 phút**. Với mặc định `timeoutSeconds` 300, job 1 nhiều khả năng đã hết giờ và retry vô ích → máy thật phải dùng ≥ 900. Hai job cỡ ~4300 ký tự chênh nhau 2 lần (2 segment gọi tuần tự hay tải máy?): chưa đủ dữ liệu để kết luận.
+- **Hệ quả cho 007:** một issue dài chiếm một slot 5–8 phút; khi có nhiều issue dài cùng lúc, toast của issue mới đến muộn. Thông lượng thực tế với issue dài ≈ 16 job/giờ (2 slot).
+- **Chưa quyết:** nâng mặc định `timeoutSeconds` trong `config/claude-cli.example.json` (300 → ~900).

@@ -150,7 +150,7 @@ Ghi kết quả vào `docs/spikes/projects-v2-polling.md` (Lần 5).
 
 ## Kiểm poller (005b/005c)
 
-Kiểm `pnpm start` (nhánh adapter thật: `gh` thật, DB thật, `PollScheduler`) trên máy Windows thật. Không dịch, không toast. Cần `pnpm install`, `GH_HOST` đã đặt, và `gh` đã đăng nhập. Nên kiểm trước bằng `pnpm -s github-check --owner <user> --owner-type user --number <n>` (xem mục trên); `FAIL project_not_found` / `scope_missing` thì dừng và báo lại.
+Kiểm `pnpm start` (nhánh adapter thật: `gh` thật, DB thật, `PollScheduler`) trên máy Windows thật. Từ 006c `pnpm start` còn dịch nền (mục dưới); không toast. Cần `pnpm install`, `GH_HOST` đã đặt, và `gh` đã đăng nhập. Nên kiểm trước bằng `pnpm -s github-check --owner <user> --owner-type user --number <n>` (xem mục trên); `FAIL project_not_found` / `scope_missing` thì dừng và báo lại.
 
 Tạo `%LOCALAPPDATA%\gh-issue-translator\config.json` (app không tự tạo; thư mục `dataDir` có thể chưa có, tự tạo):
 
@@ -158,7 +158,7 @@ Tạo `%LOCALAPPDATA%\gh-issue-translator\config.json` (app không tự tạo; t
 { "project": { "owner": "<user hoặc org>", "ownerType": "user", "number": <n>, "closedStatuses": ["<tên cột đóng nếu có>"] }, "pollIntervalMin": 1 }
 ```
 
-Mặc định: `ownerType` "org", `statusField` "Status", `closedStatuses` [], `pollIntervalMin` 5 (số nguyên 1–60), `claudeCliConfig` `config/claude-cli.local.json` trong repo (chưa dùng ở 005c, file không cần tồn tại). Khoá lạ bị bỏ qua. Đổi cấu hình thì chạy lại app.
+Mặc định: `ownerType` "org", `statusField` "Status", `closedStatuses` [], `pollIntervalMin` 5 (số nguyên 1–60), `claudeCliConfig` `config/claude-cli.local.json` trong repo (từ 006c dùng để dịch nền; không có file thì job chờ `not_configured`, poller vẫn chạy; xem mục "Kiểm hàng đợi dịch"). Khoá lạ bị bỏ qua. Đổi cấu hình thì chạy lại app.
 
 Chạy `pnpm start` (không phải `pnpm dev`, vốn chỉ chạy fake). Dòng cần gõ lại là dòng `[startup]`, `[storage]` (trừ dòng `db=` / `config=`, để tự đọc) và `[poll]`.
 
@@ -189,3 +189,49 @@ Dòng `[poll]` (chỉ mã và số đếm, không owner, số project, hostname,
 Lỗi khởi động (exit 2): `[startup] FAIL gh_host_unset` · `data_dir_invalid data=<nguồn>` · `config_missing` (kèm dòng riêng `[startup] config=<đường dẫn>`) · `config_invalid field=<field>` (`(root)` = không phải JSON/object; field như `project.number`, `pollIntervalMin`, `project.closedStatuses.0`). Lưu ý: lỗi đọc `config.json` khác "không có file" (không có quyền, đường dẫn là thư mục, `EPERM`) hiện in `config_invalid field=(root)`, không phải `config_missing`. Lỗi lưu trữ (exit 1): `[storage] FAIL <reason>[ migration=N][ sqlite=C]: <message>` kèm dòng riêng `[storage] db=<đường dẫn>`. `gh` chưa đăng nhập / thiếu scope / mạng lỗi không chặn khởi động: chu kỳ in `[poll] FAIL github:<reason> ms=…` rồi thử lại chu kỳ sau.
 
 Ghi số đo vào `docs/spikes/projects-v2-polling.md` (Lần 5). `closed=` ở bước 1 lệch số thấy trên board thì kiểm `closedStatuses` và tên field.
+
+## Kiểm hàng đợi dịch (006/006c)
+
+Kiểm `pnpm start` dịch nền issue/comment mà poller phát hiện, bằng `claude -p` thật, trên máy Windows thật. Điều kiện: đã qua mục "Kiểm poller", `config/claude-cli.local.json` đã chạy được (mục "Dịch thử một issue"). Dùng project cá nhân GHES, `pollIntervalMin: 1`. Ghi lại `concurrency` và `timeoutSeconds` đang dùng.
+
+Khối tuỳ chọn trong `config.json` (thiếu = mặc định; đọc một lần khi khởi động, đổi thì chạy lại app):
+
+```json
+{ "translationQueue": { "maxAttempts": 3, "retryBaseDelaySec": 60, "retryMaxDelaySec": 1800 } }
+```
+
+| Trường | Kiểu | Khoảng | Mặc định |
+|---|---|---|---|
+| `maxAttempts` | số nguyên | 1–10 | 3 |
+| `retryBaseDelaySec` | số nguyên | 10–3600 | 60 |
+| `retryMaxDelaySec` | số nguyên | 60–86400, ≥ `retryBaseDelaySec` | 1800 |
+
+Sai thì `[startup] FAIL config_invalid field=translationQueue.<tên>` (exit 2). `concurrency` (1–4, mặc định 2) và `timeoutSeconds` (10–1800, mặc định 300, **mỗi lần gọi `claude`**, không phải cả job) nằm trong file cấu hình Claude CLI, đọc lại mỗi lần (đổi không cần restart). Lưu ý: body > 2000 ký tự rất có thể vượt 300 giây; đặt `timeoutSeconds` cao (vd. 900) trước bước 5 để lấy được số đo thay vì chỉ thấy timeout.
+
+| Bước | Thao tác | Dòng mong đợi |
+|---|---|---|
+| 1 | `pnpm start` | `listening on …`, `[queue] START recovered=0 queued=0 failed=0`, rồi `[poll] OK …` |
+| 2 | Tạo một issue mới ngắn trên board | `[poll] OK … new=1 …`, rồi `[translate] OK job=… segments=2 chars=… engine=called attempt=1 ms=…` |
+| 3 | Chờ dòng `OK` của bước 2. Thêm hai comment vào issue đó trong cùng một phút | `[poll] OK … newComments=2 …`, đúng **một** dòng `[translate] OK … segments=2 …` (nếu một chu kỳ poll chạy giữa hai comment thì có hai job, mỗi job `segments=1`: làm lại nhanh hơn) |
+| 4 | Sửa body | `[poll] OK … edited=1 …`, `[translate] OK … segments=1 …` |
+| 5 | Đặt `timeoutSeconds: 900`. Comment vào một issue khác có body dài (> 2000 ký tự), Ctrl+C khi chưa có dòng `[translate]` cho job đó, rồi `pnpm start` lại | `[queue] STOP running=1` khi tắt; khi chạy lại `[queue] START recovered=1 …`, rồi `[translate] OK … attempt=2 …` cho job đó |
+| 6 | Đặt `timeoutSeconds: 10`, comment mới | `[translate] RETRY … reason=timeout attempt=1/3 next=60s …`; trả lại giá trị cũ, sau ~60 giây lần thử sau `OK … attempt=2 …` (không restart) |
+| 7 | Khi app đang chạy, mở cửa sổ thứ hai chạy `pnpm start` | Instance thứ hai in đúng một dòng `[startup] FAIL port_in_use port=4317` (không stack), thoát mã 1 **trước** khi in `[queue] START`; instance thứ nhất không có dòng lạ (cần kiểm chứng trên Windows) |
+| 8 | Đổi tên tạm file cấu hình Claude CLI, comment mới; đổi lại tên | `[translate] WAIT job=… reason=not_configured next=1800s`. Sau khi đổi lại, job chạy ở lần thử sau (≤ `retryMaxDelaySec`); muốn nhanh thì đặt `translationQueue.retryMaxDelaySec: 60` trước bước này rồi chạy lại app |
+
+Thêm (không bắt buộc): một lần đo với `concurrency: 1` trên issue dài để có số đo không bị chạy song song ảnh hưởng.
+
+Dòng `[translate]` (chỉ mã và số, không owner, node id, title, nội dung, đường dẫn):
+
+| Dòng | Ý nghĩa |
+|---|---|
+| `OK job=<id> segments=<n> chars=<n> engine=called\|skipped attempt=<n> ms=<n>` | Dịch xong. `chars` = tổng text gốc trước khi che; `ms` gồm cả khởi động `claude`, mọi lần gọi con và tra cache. Chỉ dòng `engine=called` dùng làm số đo |
+| `RETRY job=<id> reason=<mã> attempt=<n>/<max> next=<s>s ms=<n>` | Lỗi tạm thời, thử lại sau `next` giây |
+| `FAIL job=<id> reason=<mã> attempt=<n>/<max> ms=<n>` | Hết lượt hoặc `input_too_large` |
+| `WAIT job=<id> reason=not_configured next=<s>s` | Chưa dùng được `claude` (cấu hình), không tính lần thử |
+| `SKIP job=<id> reason=closed\|missing` | Issue đã đóng / không còn nội dung |
+| `FAIL storage[ sqlite=<n>]`, `FAIL internal` | Lỗi của chính worker |
+
+Dòng `[queue]`: `START recovered=<n> queued=<n> failed=<n>` (sau khi server lên), `STOP running=<n>` (khi Ctrl+C; job đang chạy sẽ được khôi phục lần sau), `FAIL storage[ sqlite=<n>]` / `FAIL internal` (khôi phục lỗi lúc khởi động: app thoát, exit 1).
+
+Ghi mọi cặp `chars=` / `ms=` (chỉ `engine=called`, kèm `segments=`, `concurrency`, `timeoutSeconds`) vào `docs/spikes/claude-cli-windows.md` (Lần 6). Bước 7 không đạt (instance thứ hai vẫn chạy) thì ghi lại và báo lại: cần chặn hai instance sớm hơn (020).

@@ -21,6 +21,12 @@ export interface AppConfig {
   };
   readonly pollIntervalMin: number;
   readonly claudeCliConfig: string;
+  /** Hàng đợi dịch (006c); khớp `RetryPolicy` của context Translation. Đọc một lần khi khởi động. */
+  readonly translationQueue: {
+    readonly maxAttempts: number;
+    readonly retryBaseDelaySec: number;
+    readonly retryMaxDelaySec: number;
+  };
 }
 
 export type AppConfigError =
@@ -30,6 +36,16 @@ export type AppConfigError =
 export type AppConfigResult = { readonly ok: true; readonly config: AppConfig } | { readonly ok: false; readonly error: AppConfigError };
 
 // Khoá lạ bị bỏ qua (zod object mặc định strip) để thêm khoá ở story sau không làm hỏng file cũ.
+const translationQueueSchema = z
+  .object({
+    maxAttempts: z.number().int().min(1).max(10).default(3),
+    retryBaseDelaySec: z.number().int().min(10).max(3600).default(60),
+    retryMaxDelaySec: z.number().int().min(60).max(86400).default(1800),
+  })
+  .superRefine((q, ctx) => {
+    if (q.retryMaxDelaySec < q.retryBaseDelaySec) ctx.addIssue({ code: "custom", path: ["retryMaxDelaySec"], message: "retryMaxDelaySec < retryBaseDelaySec" });
+  });
+
 const schema = z.object({
   project: z.object({
     owner: z.string().min(1),
@@ -40,6 +56,7 @@ const schema = z.object({
   }),
   pollIntervalMin: z.number().int().min(1).max(60).default(5),
   claudeCliConfig: z.string().min(1).optional(),
+  translationQueue: translationQueueSchema.prefault({}),
 });
 
 export interface LoadAppConfigOptions {
@@ -81,6 +98,7 @@ export function loadAppConfig(options: LoadAppConfigOptions): AppConfigResult {
     config: {
       project: d.project,
       pollIntervalMin: d.pollIntervalMin,
+      translationQueue: d.translationQueue,
       // Đường dẫn tương đối tính từ dataDir (không phụ thuộc cwd).
       claudeCliConfig: isAbsoluteFor(platform, claude) ? claude : (platform === "win32" ? path.win32 : path.posix).resolve(options.dataDir, claude),
     },

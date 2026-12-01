@@ -19,6 +19,7 @@
 |---|---|---|---|
 | Tracking | `apps/app/src/contexts/tracking` | Core domain | Logic khó nhất: phát hiện thay đổi, listen 3 mức, backfill |
 | Translation | `packages/core-translate` | Generic / shared kernel | Tái dùng cho tool dịch chat → KHÔNG được import gì từ `apps/` |
+| Translation (phía app) | `apps/app/src/contexts/translation` | Supporting | (006, draft, ADR-0012) Hàng đợi dịch bền, `content_translation`, adapter cho port của core-translate. Nghe `ContentChanged`, đọc text gốc qua port `IssueContentReader` (adapter bọc `TrackingRepository`), phát `TranslationReady` |
 | Notification | `apps/app/src/contexts/notification` | Supporting | Chỉ bắn toast khi bản dịch đã sẵn |
 
 ## Quan hệ & quy tắc

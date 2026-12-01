@@ -30,7 +30,7 @@ Kiểu event (published language) ở `apps/app/src/shared/events/`, chỉ chứ
 | Event | Khi nào | Ai nghe |
 |---|---|---|
 | `IssueDiscovered { projectId, issueId, occurredAt }` | Issue có `nodeId` chưa biết, đang mở, xuất hiện trên board sau khi project đã lấy mốc (kể cả issue cũ vừa được kéo vào board) | Translation, Notification |
-| `ContentChanged { projectId, issueId, contentIds, reason, occurredAt }` | `reason`: `new_issue` (mọi content của issue mới), `new_comment` (chỉ comment mới), `edited` (title/body/comment đã biết có hash khác). Tối đa một event mỗi `reason` mỗi issue mỗi chu kỳ, `new_comment` trước `edited` | Translation (006); bên báo không nghe `edited` |
+| `ContentChanged { projectId, issueId, contentIds, reason, occurredAt }` | `reason`: `new_issue` (mọi content của issue mới), `new_comment` (chỉ comment mới), `edited` (title/body/comment đã biết có hash khác). Tối đa một event mỗi `reason` mỗi issue mỗi chu kỳ, `new_comment` trước `edited` | Translation (006: tạo/gộp job trong cùng transaction); bên báo không nghe `edited` |
 | `IssueAssignedOrMentioned` | Assignee chứa tôi hoặc text có `@me` | Notification |
 | `ProjectResumed` | Listen lại project | Notification (summary toast) |
 
@@ -42,6 +42,7 @@ Kiểu event (published language) ở `apps/app/src/shared/events/`, chỉ chứ
   - Adapter thật `GhCliGateway` (`contexts/tracking/infrastructure/gh-cli/`): `gh api graphql --input -`, không shell, biến GraphQL qua stdin; fake mức process `fake-gh.mjs`; fake trong bộ nhớ `FakeGitHub`. Hai adapter chạy chung contract test.
 - `TrackingRepository` (005b, port của context, đồng bộ vì `node:sqlite` đồng bộ): project, issue, content, `lastSeen`. Adapter `SqliteTrackingRepository` (bảng `tracked_project`, `issue`, `content`, migration `0003-tracking.sql`).
 - `DomainEventPublisher`, `UnitOfWork` (`shared/ports`, ADR-0011).
+- (006, draft) Translation đọc text gốc, title và `closed` qua port `IssueContentReader` của Translation; adapter `TrackingIssueContentReader` (`contexts/translation/infrastructure/`) bọc `TrackingRepository` (`getIssue`, `listContents`). Tracking không biết gì về job.
 - `Clock` (chỉ cho `baselinedAt`, `lastPolledAt`, `occurredAt`).
 
 ## Quy tắc kỹ thuật đã biết (từ spike/thiết kế)

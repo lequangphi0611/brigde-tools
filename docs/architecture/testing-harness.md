@@ -12,14 +12,16 @@ Mục tiêu: Claude implement được mà **không cần** GitHub thật, `clau
 
 ## Chạy app ở chế độ fake
 
-`APP_ADAPTERS=fake` → `composition-root.ts` lắp `FakeGitHub`, `FakeTranslator` (`"[vi] " + text`), `RecordingNotifier`, `ControllableClock`, `PollCycle` (với `InProcessEventBus`, `SqliteTrackingRepository`) và mount `/__test__/*`:
+`APP_ADAPTERS=fake` → `composition-root.ts` lắp `FakeGitHub`, `FakeTranslator` (`"[vi] " + text`), `RecordingNotifier`, `ControllableClock`, `PollCycle` (với `InProcessEventBus`, `SqliteTrackingRepository`), handler `EnqueueOnContentChanged` (đăng ký cho `ContentChanged`), `TranslationWorker` (không tự chạy, 006) và mount `/__test__/*`:
 
 | Endpoint | Tác dụng |
 |---|---|
-| `POST /__test__/reset` | Xoá state: issue giả, toast, đồng hồ, và mọi hàng của mọi bảng SQLite (giữ schema và `user_version`) |
+| `POST /__test__/reset` | Xoá state: issue giả, toast, đồng hồ, lỗi dịch đã nạp, và mọi hàng của mọi bảng SQLite (giữ schema và `user_version`) |
 | `POST /__test__/github/issues` | Nạp issue giả (`GitHubIssueSnapshot`; `comments` tuỳ chọn, mặc định `[]`) thành board chỉ có Issue OPEN, không Status (`FakeGitHub.seedIssues`) |
 | `POST /__test__/clock` | Đặt giờ hiện tại |
 | `POST /__test__/poll` | Chạy **một** `PollCycle` (005b) với project cố định `fake/org/1` trên `FakeGitHub` và bảng Tracking thật; trả `PollReport` JSON. Không có chu kỳ nào tự chạy. Chu kỳ đầu sau reset là `BASELINE`. `Harness.runPoll()`; dùng: `seedIssues` → `runPoll()` (lấy mốc) → `seedIssues` thêm → `runPoll()` (phát hiện) |
+| `POST /__test__/translate` | Chạy hàng đợi dịch (006) bằng `TranslationWorker.drain()`: bơm, chờ, lặp tới khi không còn job chạy được **tại giờ hiện tại**; trả `TranslationReport` `{ ok, retried, failed, skipped, remaining }`. Không có vòng lặp tự chạy và không `recover` tự động. Tất định: job thử lại chỉ chạy lại khi test đặt đồng hồ qua `next_attempt_at` rồi gọi lại. `Harness.runTranslation()`; dùng: `seedIssues` → `runPoll()` → `seedIssues` thêm → `runPoll()` → `runTranslation()` |
+| `POST /__test__/translator/failures` | Body `{ count, reason }` (`reason` là `TranslationFailureReason`): `ScriptedTranslator` ném `TranslationFailure(reason)` cho `count` lần gọi engine kế tiếp (lần trúng cache không tính). `Harness.failTranslations(count, reason)`. `/reset` xoá lỗi đã nạp |
 | `GET /__test__/toasts` | Toast đã bắn |
 
 Chế độ fake dùng **SQLite thật** ở `:memory:` (ADR-0008, `openAppStorage`) thay vì repository fake: schema và migration chạy như thật, không tạo file nào trong `dataDir`; mỗi lần `buildDeps("fake")` là một DB độc lập.

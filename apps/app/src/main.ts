@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { serve } from "@hono/node-server";
 import { buildDeps, type Deps } from "./composition-root.ts";
+import { createLifecycle } from "./lifecycle.ts";
 import { createApp } from "./server/app.ts";
 import { startup } from "./startup.ts";
 
@@ -20,15 +21,16 @@ if (mode === "fake") {
 }
 
 const app = createApp(deps);
+const lifecycle = createLifecycle({
+  deps,
+  log: (line) => console.log(line),
+  closeServer: () => void server.close(),
+  exit: (code) => process.exit(code),
+  drain: (done) => process.stdout.write("", () => process.stderr.write("", () => done())),
+});
 const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port }, () => {
   console.log(`listening on http://127.0.0.1:${port} (adapters=${mode ?? "real"})`);
-  deps.scheduler?.start();
+  lifecycle.onListening();
 });
-for (const sig of ["SIGINT", "SIGTERM"] as const) {
-  process.on(sig, () => {
-    deps.scheduler?.stop();
-    server.close();
-    deps.storage.close();
-    process.exit(0);
-  });
-}
+server.on("error", (e) => lifecycle.onServerError(e, port));
+for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => lifecycle.shutdown());

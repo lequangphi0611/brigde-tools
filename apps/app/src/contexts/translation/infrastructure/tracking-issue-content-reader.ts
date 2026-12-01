@@ -1,0 +1,29 @@
+import type { TrackingRepository } from "../../tracking/application/tracking-repository.port.ts";
+import type { IssueContentReader, IssueContentView, ReadContent } from "../application/issue-content-reader.port.ts";
+
+const KIND_ORDER = { title: 0, body: 1, comment: 2 } as const;
+
+/**
+ * Adapter `IssueContentReader` bọc `TrackingRepository` (ACL, ADR-0012): chỗ duy nhất Translation chạm vào Tracking.
+ * Ánh xạ `Content` của Tracking sang `ReadContent` của Translation.
+ */
+export class TrackingIssueContentReader implements IssueContentReader {
+  constructor(private readonly tracking: TrackingRepository) {}
+
+  read(issueId: string, contentIds: readonly string[]): IssueContentView | undefined {
+    const issue = this.tracking.getIssue(issueId);
+    if (!issue) return undefined;
+    const all = this.tracking.listContents(issueId);
+    const wanted = new Set(contentIds);
+    const contents: ReadContent[] = all
+      .filter((c) => wanted.has(c.id))
+      .map((c) => ({ contentId: c.id, kind: c.kind, text: c.text, hash: c.hash, createdAt: c.ghCreatedAt }))
+      .sort(
+        (a, b) =>
+          KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+          Date.parse(a.createdAt ?? "") - Date.parse(b.createdAt ?? "") ||
+          a.contentId.localeCompare(b.contentId),
+      );
+    return { closed: issue.closed, title: all.find((c) => c.kind === "title")?.text ?? null, contents };
+  }
+}
