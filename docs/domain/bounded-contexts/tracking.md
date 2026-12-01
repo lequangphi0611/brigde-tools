@@ -5,7 +5,7 @@
 ### `TrackedProject` (aggregate root)
 - Trường: `id`, `owner`, `ownerType`, `number`, `title`, `listening`, `pollIntervalMin`, `notifyRules`, `lastPolledAt`, `baselinedAt` (005b), `closeRule` (005b, từ cấu hình).
 - 005b: một project, cấu hình (`owner`, `ownerType`, `number`, `CloseRule`) tiêm vào `PollCycle` (chế độ fake: project cố định); 005c đọc từ `<dataDir>/config.json`. Bảng `tracked_project` chỉ giữ trạng thái chạy (`baselined_at`, `last_polled_at`), `id` suy từ `<ownerType>:<owner>/<number>`. `lastSeen` = max `Issue.ghUpdatedAt` (suy ra).
-- (007, draft) `title` = `ProjectV2.title` lấy trong cùng query quét board (`ProjectScan.title`, `null` nếu không đọc được, không làm scan lỗi), lưu cột `tracked_project.title` (migration `0006`), `PollCycle` cập nhật mỗi chu kỳ thành công khi khác giá trị đã lưu; `null` không ghi đè. Notification đọc để hiển thị dòng 2 của toast. Không in ra log. 013 dùng lại khi thêm project bằng URL.
+- (007) `title` = `ProjectV2.title` lấy trong cùng query quét board (`ProjectScan.title`, `null` nếu không đọc được, không làm scan lỗi), lưu cột `tracked_project.title` (migration `0005`), `PollCycle` cập nhật mỗi chu kỳ thành công khi khác giá trị đã lưu; `null` không ghi đè. Notification đọc để hiển thị dòng 2 của toast. Không in ra log. 013 dùng lại khi thêm project bằng URL.
 - **Invariant:**
   - Chu kỳ đầu tiên (`baselinedAt = null`): chỉ **lấy mốc** từng issue (`Issue.updatedAt` + đóng/mở), không lấy chi tiết, không phát event — không báo dồn issue cũ (005b). Chu kỳ lỗi thì chưa lấy mốc, chu kỳ thành công đầu tiên mới lấy.
   - `listening = false` → không poll, không dịch.

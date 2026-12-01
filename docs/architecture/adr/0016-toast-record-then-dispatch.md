@@ -26,7 +26,7 @@ Kênh dữ liệu:
 
 ## Quyết định (đề xuất)
 Chọn **2 + b + y**.
-- Bảng `toast` (migration `0005-notification.sql`): `id`, `project_id`, `issue_id`, `kind` (`new_issue`; 014 thêm loại khác), `status` (`pending` / `sending` / `sent` / `failed`), `last_error` (mã), `created_at`, `updated_at`; `UNIQUE (issue_id, kind)`. Hàng giữ vĩnh viễn (là bằng chứng "đã báo"); dọn sau 009 nếu cần.
+- Bảng `toast` (migration `0006-notification.sql`): `id`, `project_id`, `issue_id`, `kind` (`new_issue`; 014 thêm loại khác), `status` (`pending` / `sending` / `sent` / `failed`), `last_error` (mã), `created_at`, `updated_at`; `UNIQUE (issue_id, kind)`. Hàng giữ vĩnh viễn (là bằng chứng "đã báo"); dọn sau 009 nếu cần.
 - Handler `RecordToastOnTranslationReady`: hàm domain `toastDecision(event)` → `INSERT … ON CONFLICT DO NOTHING`. Rollback của worker → không có hàng.
 - `ToastDispatcher` gửi **tuần tự** (một `powershell.exe` tại một thời điểm), đọc title tiếng Việt lúc gửi qua port `ToastContentReader` (Notification khai báo, adapter bọc port đọc của Tracking + Translation, như `TrackingIssueContentReader` của ADR-0012). Đánh thức: `nudge()` hoãn qua `setImmediate` do composition root gọi sau `publish` (chạy sau khi transaction của worker kết thúc), và một lần khi khởi động.
 - Lỗi gửi: hàng `failed` + mã, dòng `[toast] FAIL …` không chứa nội dung, **không thử lại**, không ảnh hưởng job dịch.

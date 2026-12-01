@@ -10,6 +10,7 @@ interface ProjectRow {
   number: number;
   baselined_at: string | null;
   last_polled_at: string | null;
+  title: string | null;
 }
 
 interface IssueRow {
@@ -43,6 +44,7 @@ const toProject = (r: ProjectRow): TrackedProject => ({
   number: r.number,
   baselinedAt: r.baselined_at,
   lastPolledAt: r.last_polled_at,
+  title: r.title,
 });
 
 const toIssue = (r: IssueRow): StoredIssue => ({
@@ -93,6 +95,10 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   markPolled(projectId: string, at: string): void {
     this.db.raw.prepare("UPDATE tracked_project SET last_polled_at = ? WHERE id = ?").run(at, projectId);
+  }
+
+  setProjectTitle(projectId: string, title: string): void {
+    this.db.raw.prepare("UPDATE tracked_project SET title = ? WHERE id = ?").run(title, projectId);
   }
 
   listIssues(projectId: string): StoredIssue[] {

@@ -33,6 +33,8 @@ export function issue(nodeId: string, patch: Partial<GitHubIssueSnapshot> = {}):
   };
 }
 
+export const CONTRACT_TITLE = "開発ボード";
+
 export const STATUS_OPTIONS = [
   { name: "In Progress", optionId: "opt_1" },
   { name: "Done", optionId: "opt_2" },
@@ -62,7 +64,7 @@ export function contractFixture(): GitHubFixture {
     { kind: "inaccessible" },
   ];
   return {
-    project: CONTRACT_PROJECT,
+    project: { ...CONTRACT_PROJECT, title: CONTRACT_TITLE },
     statusField: { name: "Status", kind: "single_select", options: STATUS_OPTIONS },
     items,
   };
@@ -72,6 +74,11 @@ export function runGitHubGatewayContract(name: string, options: { create: (fixtu
   const make = async (patch: Partial<GitHubFixture> = {}) => options.create({ ...contractFixture(), ...patch });
 
   describe(`GitHubGateway contract: ${name}`, () => {
+    it("scanProject trả tên project (ProjectV2.title)", async () => {
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status" });
+      expect(scan.title).toBe(CONTRACT_TITLE);
+    });
+
     it("scanProject trả state và status, không áp quy tắc close, mốc là Issue.updatedAt", async () => {
       const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status" });
       expect(scan.statusField).toBe("found");

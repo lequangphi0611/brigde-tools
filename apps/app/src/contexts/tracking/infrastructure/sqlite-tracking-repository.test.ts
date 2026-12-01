@@ -51,11 +51,19 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
   });
 
   it("ensureProject: khởi tạo chưa lấy mốc, gọi lại không ghi đè", () => {
-    expect(repo.getProject(pid)).toEqual({ id: pid, ...ref, baselinedAt: null, lastPolledAt: null });
+    expect(repo.getProject(pid)).toEqual({ id: pid, ...ref, baselinedAt: null, lastPolledAt: null, title: null });
     repo.markBaselined(pid, "2026-01-01T00:00:00.000Z");
     repo.markPolled(pid, "2026-01-01T00:05:00.000Z");
     expect(repo.ensureProject({ id: pid, ...ref })).toMatchObject({ baselinedAt: "2026-01-01T00:00:00.000Z", lastPolledAt: "2026-01-01T00:05:00.000Z" });
     expect(repo.getProject("khac")).toBeUndefined();
+  });
+
+  it("AC-20: migration 0005 thêm title (null khi mới), setProjectTitle ghi đè", () => {
+    expect(repo.ensureProject({ id: pid, ...ref }).title).toBeNull();
+    repo.setProjectTitle(pid, "開発ボード");
+    expect(repo.getProject(pid)?.title).toBe("開発ボード");
+    repo.setProjectTitle(pid, "新ボード");
+    expect(repo.getProject(pid)?.title).toBe("新ボード");
   });
 
   it("issue chỉ có mốc và issue đủ chi tiết được lưu/đọc đúng, saveIssue ghi đè", () => {

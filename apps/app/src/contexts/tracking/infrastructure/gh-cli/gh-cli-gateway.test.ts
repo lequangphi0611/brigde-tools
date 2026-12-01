@@ -14,6 +14,16 @@ const N = { statusField: null };
 runGitHubGatewayContract("GhCliGateway + fake gh", { create: (fixture) => gateway(fixture).gw });
 
 describe("GhCliGateway.scanProject", () => {
+  it("AC-20: title thiếu hoặc không phải chuỗi -> null, scan vẫn OK", async () => {
+    for (const title of [undefined, 42, null]) {
+      const project = { ...CONTRACT_PROJECT, ...(title !== undefined ? { title } : {}) } as GitHubFixture["project"];
+      const { gw } = gateway({ ...contractFixture(), project });
+      const scan = await gw.scanProject(CONTRACT_PROJECT, N);
+      expect(scan.title).toBeNull();
+      expect(scan.issues).toHaveLength(4);
+    }
+  });
+
   it("AC-1: 250 issue, Issue.updatedAt (không phải item.updatedAt), 3 trang, cursor của trang trước", async () => {
     const items: FixtureItem[] = Array.from({ length: 250 }, (_, i) => ({
       kind: "issue",

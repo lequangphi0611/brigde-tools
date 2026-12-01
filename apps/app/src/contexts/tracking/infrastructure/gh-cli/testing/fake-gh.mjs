@@ -148,6 +148,7 @@ function scan(fixture, v, query) {
     return node;
   });
   const projectV2 = { items: { pageInfo, nodes: items } };
+  if (fixture.project?.title !== undefined && /\btitle\b/.test(query)) projectV2.title = fixture.project.title;
   if (withStatus && !v.cursor) {
     const matches = sf && sf.name === v.statusField;
     projectV2.field = matches ? { __typename: sf.kind === "single_select" ? "ProjectV2SingleSelectField" : "ProjectV2Field" } : null;

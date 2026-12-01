@@ -70,7 +70,8 @@ export class PollCycle {
   private async runCycle(ms: () => number): Promise<PollReport> {
     const { github, repository, unitOfWork, publisher, clock, project } = this.deps;
     const projectId = trackedProjectId(project);
-    const baselined = repository.getProject(projectId)?.baselinedAt != null;
+    const existing = repository.getProject(projectId);
+    const baselined = existing?.baselinedAt != null;
 
     // Pha bất đồng bộ (không ghi gì): quét rồi lấy chi tiết.
     const scan = await github.scanProject(project, { statusField: scanStatusField(project) });
@@ -94,7 +95,8 @@ export class PollCycle {
     const now = () => clock.now().toISOString();
 
     // Pha ghi (đồng bộ).
-    repository.ensureProject({ id: projectId, owner: project.owner, ownerType: project.ownerType, number: project.number });
+    const ensured = repository.ensureProject({ id: projectId, owner: project.owner, ownerType: project.ownerType, number: project.number });
+    if (scan.title !== null && scan.title !== ensured.title) repository.setProjectTitle(projectId, scan.title);
     if (!baselined) {
       unitOfWork.run(() => {
         for (const { stamp, decision } of planned) {

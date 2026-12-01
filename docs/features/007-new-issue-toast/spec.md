@@ -25,7 +25,7 @@ Là người dùng chạy `pnpm start` trên máy Windows công ty, tôi muốn 
 10. **Có e2e** (AC-1…6) qua `RecordingNotifier` + `GET /__test__/toasts` (đã có) và trang issue (008). Restart, gửi lỗi, escape XML, spawn → Vitest.
 
 ## Phạm vi
-- **Có:** domain Notification (`toastDecision`, `ToastRecord`, dựng `Toast`), migration `0005-notification.sql` (bảng `toast`), handler `RecordToastOnTranslationReady`, port `ToastContentReader` + adapter, `ToastDispatcher` (`start` / `nudge` / `drain` / `stop`), `PowerShellToastNotifier` + `fake-powershell.mjs`, `UnsupportedPlatformNotifier`, `ToastFailure` trong port `Notifier`, dòng `[toast] …`, `pnpm -s toast-check`, tên project (Câu 5b: `ProjectScan.title` + migration `0006-tracked-project-title.sql`), harness (`/__test__/translate` gửi toast sau khi dịch xong; fixture có tên project), e2e `e2e/specs/007-new-issue-toast.spec.ts`, ADR-0016, docs.
+- **Có:** domain Notification (`toastDecision`, `ToastRecord`, dựng `Toast`), migration `0006-notification.sql` (bảng `toast`), handler `RecordToastOnTranslationReady`, port `ToastContentReader` + adapter, `ToastDispatcher` (`start` / `nudge` / `drain` / `stop`), `PowerShellToastNotifier` + `fake-powershell.mjs`, `UnsupportedPlatformNotifier`, `ToastFailure` trong port `Notifier`, dòng `[toast] …`, `pnpm -s toast-check`, tên project (Câu 5b: `ProjectScan.title` + migration `0005-tracked-project-title.sql`), harness (`/__test__/translate` gửi toast sau khi dịch xong; fixture có tên project), e2e `e2e/specs/007-new-issue-toast.spec.ts`, ADR-0016, docs.
 - **Không:** khoá một instance (007a); toast comment mới / assign / mention, `NotifyRules` (014); tạm dừng (017); `SummaryToast`, listen/unlisten (018/019); nút "gửi toast thử" (009); AppUserModelID riêng, Task Scheduler (020); retry gửi toast; toast khi dịch lỗi; gom toast; dịch tên project.
 
 ## Thiết kế
@@ -46,7 +46,7 @@ Là người dùng chạy `pnpm start` trên máy Windows công ty, tôi muốn 
 
 ### Tên project (Tracking, Câu 5b — chốt phương án a)
 - Query `ScanProject` lấy thêm `projectV2 { title }` (trang đầu). `ProjectScan.title: string | null` (thiếu/không phải chuỗi → `null`, **không** làm scan lỗi). `FakeGitHub`/`GitHubFixture` có `project.title` (mặc định `"Fake Project"`); contract test chung kiểm trường mới; `fake-gh.mjs` fixture có title.
-- Migration `0006-tracked-project-title.sql`: `ALTER TABLE tracked_project ADD COLUMN title TEXT` (NULL = chưa biết).
+- Migration `0005-tracked-project-title.sql`: `ALTER TABLE tracked_project ADD COLUMN title TEXT` (NULL = chưa biết).
 - `PollCycle`: mỗi chu kỳ (kể cả lấy mốc) sau scan thành công, `title` khác `null` và khác giá trị đã lưu → `repository.setProjectTitle(projectId, title)`. `TrackedProject.title: string | null`.
 - Không in tên project ra log (dữ liệu công ty).
 - **Cần kiểm chứng** `ProjectV2.title` trên GHES đang dùng: ngay sau bước 1 của kế hoạch, user chạy `pnpm -s github-check` trên GHES (bước 0a của bảng kiểm). Trường không tồn tại thì cả query lỗi → báo user trước khi đi tiếp.
@@ -141,7 +141,7 @@ Scenario: AC-7 toastDecision chỉ báo new_issue
   And chỉ new_comment, chỉ edited, hoặc contents rỗng → null
 
 Scenario: AC-8 Ghi nhận idempotent, cùng transaction với TranslationReady
-  Given SQLite :memory: với migration 0005
+  Given SQLite :memory: với migration 0006
   When handler nhận TranslationReady(new_issue) cho issue X hai lần (hai job khác nhau)
   Then bảng toast có đúng 1 hàng (X, new_issue, pending)
   When transaction chứa publish bị rollback (handler sau ném lỗi)
@@ -284,7 +284,7 @@ Không có màn hình mới. Copy toast (GATE 1): dòng 1 = title tiếng Việt
 - Trang tình trạng, nút "gửi toast thử", log ra file (009). AppUserModelID riêng, Task Scheduler (020). Dọn bảng `toast`.
 
 ## Câu hỏi mở
-- [x] 1. **Lưu "đã báo".** → Bảng `toast` (`0005-notification.sql`), `UNIQUE (issue_id, kind)`, chèn trong transaction của `TranslationReady`; gửi tối đa một lần (GATE 1).
+- [x] 1. **Lưu "đã báo".** → Bảng `toast` (`0006-notification.sql`), `UNIQUE (issue_id, kind)`, chèn trong transaction của `TranslationReady`; gửi tối đa một lần (GATE 1).
 - [x] 2. **Toast dồn.** → Báo từng cái, tuần tự; hàng `pending` còn lại sau restart vẫn gửi (GATE 1).
 - [x] 3. **Dịch lỗi hẳn.** → Im lặng (GATE 1).
 - [x] 4. **Bảo mật và lỗi gửi.** → Script cố định qua `-EncodedCommand`, dữ liệu base64 qua stdin, escape XML, `launch` chỉ `http://localhost:`, không shell, đường dẫn tuyệt đối, timeout 15 giây, stderr không in; lỗi → `failed`, `[toast] FAIL …`, không retry (ADR-0016; theo đề xuất, user không phản đối ở GATE 1).
@@ -292,14 +292,14 @@ Không có màn hình mới. Copy toast (GATE 1): dòng 1 = title tiếng Việt
 - [x] 6. **Tạm dừng/cấu hình.** → Chỉ ghi nhận (017).
 - [x] 7–8. **Một instance, tách story.** → 007a (GATE 1).
 - [x] 9. **Copy dòng 2.** → `Issue mới · <tên project>` (GATE 1).
-- [x] 5b. **Lấy tên project từ đâu.** → (a): thêm `ProjectV2.title` vào query `ScanProject`, `ProjectScan.title`, cột `tracked_project.title` (migration `0006-tracked-project-title.sql`), `PollCycle` cập nhật mỗi chu kỳ, đọc không được → `null` (không ghi đè, scan không lỗi). Kiểm trên GHES bằng `pnpm -s github-check` ngay sau bước 1 (GATE 1, 2026-12-01).
+- [x] 5b. **Lấy tên project từ đâu.** → (a): thêm `ProjectV2.title` vào query `ScanProject`, `ProjectScan.title`, cột `tracked_project.title` (migration `0005-tracked-project-title.sql`), `PollCycle` cập nhật mỗi chu kỳ, đọc không được → `null` (không ghi đè, scan không lỗi). Kiểm trên GHES bằng `pnpm -s github-check` ngay sau bước 1 (GATE 1, 2026-12-01).
 - [x] 5c. **Fallback khi thiếu tên project.** → Dòng 2 chỉ là `Issue mới` (GATE 1, 2026-12-01).
 
 ## Kế hoạch implement
 (Sau 007a, cùng branch. Mỗi bước một commit, TDD.)
-1. **Tên project (Tracking):** `ProjectScan.title` (port, `GhCliGateway` + `fake-gh.mjs`, `FakeGitHub` + `GitHubFixture`, contract test), migration `0006-tracked-project-title.sql`, `TrackingRepository.setProjectTitle`, `PollCycle`. AC-20. **Ngay sau bước này:** user chạy `pnpm -s github-check` trên GHES (bảng kiểm bước 0a) để xác nhận `ProjectV2.title` có trên GHES; lỗi thì dừng, báo user.
+1. **Tên project (Tracking):** `ProjectScan.title` (port, `GhCliGateway` + `fake-gh.mjs`, `FakeGitHub` + `GitHubFixture`, contract test), migration `0005-tracked-project-title.sql`, `TrackingRepository.setProjectTitle`, `PollCycle`. AC-20. **Ngay sau bước này:** user chạy `pnpm -s github-check` trên GHES (bảng kiểm bước 0a) để xác nhận `ProjectV2.title` có trên GHES; lỗi thì dừng, báo user.
 2. **Domain Notification:** `ToastKind`, `toastDecision`, `buildIssueToast`, `ToastRecord`, mã lỗi. AC-7, AC-13.
-3. **Lưu trữ:** migration `0005-notification.sql`, `ToastRepository`, `SqliteToastRepository`. AC-8 (phần repository).
+3. **Lưu trữ:** migration `0006-notification.sql`, `ToastRepository`, `SqliteToastRepository`. AC-8 (phần repository).
 4. **Ghi nhận:** `RecordToastOnTranslationReady` + test với bus/UoW thật và worker. AC-8.
 5. **Port `Notifier` + bộ gửi:** `ToastFailure`; `ToastContentReader` + `IssueToastContentReader`; `ToastDispatcher`; dòng `[toast]`. AC-9…12, AC-18.
 6. **Adapter PowerShell:** `buildToastXml`, `escapeXml`, `TOAST_SCRIPT`, `PowerShellToastNotifier`, `fake-powershell.mjs`, `UnsupportedPlatformNotifier`. AC-14, AC-15.

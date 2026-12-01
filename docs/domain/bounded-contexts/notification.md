@@ -22,5 +22,5 @@
 
 ## Ports
 - `Notifier.notify(toast)` — thật: `PowerShellToastNotifier` (PowerShell WinRT, ADR-0005; script cố định, dữ liệu qua stdin, ADR-0016), nhánh thật không phải Windows: `UnsupportedPlatformNotifier`. Fake: `RecordingNotifier`. Lỗi: `ToastFailure`.
-- `ToastRepository` (bảng `toast`, migration `0005-notification.sql`), `ToastContentReader` (007, draft).
+- `ToastRepository` (bảng `toast`, migration `0006-notification.sql`), `ToastContentReader` (007, draft).
 - `Clock`.

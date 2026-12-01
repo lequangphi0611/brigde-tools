@@ -12,6 +12,7 @@ import { setupFakeGh } from "./contexts/tracking/infrastructure/gh-cli/testing/f
 import type { GitHubFixture } from "./test-harness/github-fixture.ts";
 import { systemClock } from "./shared/ports/clock.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
+import { loadMigrations } from "./shared/infrastructure/sqlite/migrations.ts";
 import { createApp } from "./server/app.ts";
 import { createLifecycle } from "./lifecycle.ts";
 
@@ -221,9 +222,9 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     return line;
   };
 
-  it("AC-3: DB ở <dataDir>/app.db, schema 4, GhCliGateway, BASELINE rồi OK new=0 sau khi dựng lại", async () => {
+  it("AC-3: DB ở <dataDir>/app.db, schema mới nhất, GhCliGateway, BASELINE rồi OK new=0 sau khi dựng lại", async () => {
     const a = boot("ok");
-    expect(a.deps.storage.schemaVersion()).toBe(4);
+    expect(a.deps.storage.schemaVersion()).toBe(loadMigrations().length);
     expect(readdirSync(dir)).toContain("app.db");
     expect(a.deps.github).toBeInstanceOf(GhCliGateway);
     expect(a.deps.harness).toBeUndefined();
