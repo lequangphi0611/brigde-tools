@@ -150,15 +150,16 @@ describe("007 AC-17 thứ tự có bộ gửi toast", () => {
     expect(calls).toEqual(["worker.recover", "worker.start", "toast.start", "scheduler.start"]);
   });
 
-  it("shutdown: worker.stop → toast.stop (chờ xong) → scheduler.stop → STOP → server → DB → khoá → thoát 0", async () => {
+  it("shutdown: worker.stop → scheduler.stop → toast.stop (chờ xong) → STOP → server → DB → khoá → thoát 0", async () => {
     let finishSend: () => void = () => {};
     const { lifecycle, calls, exits } = setup({ toast: { stop: () => new Promise<void>((r) => (finishSend = r)) } });
     lifecycle.shutdown();
-    expect(calls).toEqual(["worker.stop", "toast.stop"]);
+    // trong lúc chờ toast.stop, scheduler đã dừng và chưa đóng gì
+    expect(calls).toEqual(["worker.stop", "scheduler.stop", "toast.stop"]);
     expect(exits).toEqual([]);
     finishSend();
     await new Promise((r) => setImmediate(r));
-    expect(calls).toEqual(["worker.stop", "toast.stop", "toast.stopped", "scheduler.stop", "[queue] STOP running=0", "server.close", "db.close", "lock.release", "exit 0"]);
+    expect(calls).toEqual(["worker.stop", "scheduler.stop", "toast.stop", "toast.stopped", "[queue] STOP running=0", "server.close", "db.close", "lock.release", "exit 0"]);
     lifecycle.shutdown();
     expect(calls).toHaveLength(9);
   });

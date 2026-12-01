@@ -59,7 +59,6 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
       }
     };
     const finish = () => {
-      swallow(() => deps.scheduler?.stop());
       if (announceStop && deps.translationWorker) swallow(() => log(formatQueueStopLine({ running: deps.translationWorker!.running() })));
       swallow(closeServer);
       swallow(() => deps.storage.close());
@@ -67,6 +66,8 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
       drain(() => exit(exitCode));
     };
     swallow(() => deps.translationWorker?.stop());
+    // Dừng poller ngay (đồng bộ) để không còn chu kỳ nào bị `storage.close()` cắt ngang trong lúc chờ toast.
+    swallow(() => deps.scheduler?.stop());
     // Chờ lần gửi toast đang chạy xong (tối đa timeout gửi) trước khi đóng DB; không có bộ gửi thì đi tiếp đồng bộ.
     let stopping: Promise<void> | undefined;
     swallow(() => {

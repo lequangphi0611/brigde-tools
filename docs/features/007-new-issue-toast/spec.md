@@ -60,7 +60,7 @@ Là người dùng chạy `pnpm start` trên máy Windows công ty, tôi muốn 
   - `nudge()`: hẹn một lần `dispatchPending()` qua `setImmediate` (gộp; chạy sau khi transaction hiện tại kết thúc). Không làm gì trước `start()` / sau `stop()`.
   - `dispatchPending()`: tuần tự: `claimNextPending` (commit) → `reader.read` → không có `titleVi` → `failed content_missing`; có → `buildIssueToast` → `notify` → `sent`, lỗi → `failed <mã>`. Không bao giờ hai lần gửi song song.
   - `drain()` (fake/test): gửi tới khi hết `pending`; không cần `start()`.
-  - `stop()`: không lấy hàng mới; lần gửi đang chạy để nguyên.
+  - `stop()`: không lấy hàng mới; chờ lần gửi đang chạy xong (tối đa 15 giây, timeout gửi) rồi mới trả về.
   - Mọi lỗi bị bắt: không unhandled rejection, không ảnh hưởng worker dịch.
 - Composition root: `bus.subscribe("TranslationReady", (e) => { record.handle(e); dispatcher.nudge(); })`.
 
@@ -74,7 +74,7 @@ Là người dùng chạy `pnpm start` trên máy Windows công ty, tôi muốn 
   - `fake-powershell.mjs` (`powershell-toast/testing/`): ghi argv/stdin vào `FAKE_PS_RECORD`, `FAKE_PS_MODE` = `ok` / `fail` / `hang`.
 - `UnsupportedPlatformNotifier`: luôn `ToastFailure("unsupported_platform")`.
 - Composition root: nhánh thật `PowerShellToastNotifier` khi `win32`, ngược lại `UnsupportedPlatformNotifier` (thay `NoopNotifier`); `baseUrl` từ `RealWiring.port`. Fake: `RecordingNotifier`, `baseUrl = http://localhost:<PORT|4317>`, dispatcher không `start()`.
-- `lifecycle.onListening`: `worker.recover()` → `worker.start()` → `toastDispatcher.start()` → `scheduler.start()`. `teardown`: `worker.stop()` → `toastDispatcher.stop()` → `scheduler.stop()` → `[queue] STOP …` → đóng server → đóng DB → nhả khoá (007a) → exit.
+- `lifecycle.onListening`: `worker.recover()` → `worker.start()` → `toastDispatcher.start()` → `scheduler.start()`. `teardown`: `worker.stop()` → `scheduler.stop()` (đồng bộ, trước khi chờ) → `toastDispatcher.stop()` (chờ) → `[queue] STOP …` → đóng server → đóng DB → nhả khoá (007a) → exit.
 
 ### Dòng log `[toast]` (chỉ mã và số; không title, tên project, node id, URL, đường dẫn)
 | Dòng | Khi nào |
@@ -208,7 +208,7 @@ Scenario: AC-16 Nhánh thật không phải Windows
 Scenario: AC-17 Lắp ráp và thứ tự khởi động/tắt
   Then nhánh thật: đăng ký RecordToastOnTranslationReady cho TranslationReady trên cùng bus với worker
   And onListening: worker.recover → worker.start → toastDispatcher.start → scheduler.start
-  And shutdown: worker.stop → toastDispatcher.stop → scheduler.stop → "[queue] STOP …" → đóng server → đóng DB → nhả khoá → exit 0
+  And shutdown: worker.stop → scheduler.stop → toastDispatcher.stop (chờ xong) → "[queue] STOP …" → đóng server → đóng DB → nhả khoá → exit 0
   And tích hợp trong process (thư mục tạm, fake-gh có project title, fake-claude-cli, RecordingNotifier tiêm vào): issue mới → đúng 1 toast với body "Issue mới · <title của fixture>"; restart (buildDeps mới trên cùng app.db) → 0 toast mới
 
 Scenario: AC-18 Dòng log không chứa nội dung
@@ -242,7 +242,7 @@ Scenario: AC-20 Tên project lấy từ lần quét board và lưu lại
 | AC-14, AC-15 | adapter (fake `powershell` mức process) | `apps/app/src/contexts/notification/infrastructure/powershell-toast/*.test.ts` |
 | AC-16, AC-17 | tích hợp trong process + unit lifecycle | `apps/app/src/composition-root.test.ts`, `apps/app/src/lifecycle.test.ts` |
 | AC-18 | unit | `apps/app/src/contexts/notification/application/toast-line.test.ts` |
-| AC-19 | unit | `apps/app/src/cli/toast-check.test.ts` |
+| AC-19 | unit | `apps/app/src/cli/toast-check/run-toast-check.test.ts` |
 | AC-20 | unit + contract | `apps/app/src/shared/ports/testing/github-gateway.contract.ts`, `apps/app/src/contexts/tracking/application/poll-cycle.test.ts`, `…/infrastructure/sqlite-tracking-repository.test.ts` |
 | Bảng kiểm Windows | tay (user gõ lại dòng log) | dưới đây; kết quả vào `docs/spikes/windows-toast.md` (Lần 3) |
 
