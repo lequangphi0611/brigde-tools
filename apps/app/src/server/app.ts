@@ -3,9 +3,51 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
 
+/**
+ * Host được phép (ADR-0014, chống DNS rebinding). Hằng số một chỗ để mở rộng sau; so khớp phần hostname, bỏ cổng.
+ * IPv6 giữ cả dấu ngoặc như trong header Host.
+ */
+export const ALLOWED_HOSTNAMES: readonly string[] = ["localhost", "127.0.0.1", "[::1]"];
+
+/** Content-Security-Policy cho response HTML (ADR-0014). */
+export const CONTENT_SECURITY_POLICY =
+  "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' http: https: data:; style-src 'self' 'unsafe-inline'";
+
+function hostnameOf(hostHeader: string): string {
+  const h = hostHeader.trim().toLowerCase();
+  if (h.startsWith("[")) {
+    const end = h.indexOf("]");
+    return end === -1 ? h : h.slice(0, end + 1);
+  }
+  const colon = h.indexOf(":");
+  return colon === -1 ? h : h.slice(0, colon);
+}
+
 export function createApp(deps: Deps) {
   const app = new Hono();
+
+  // Kiểm Host cho mọi request. Server node luôn có Host; khi không có (vd. test gọi `app.request`) dùng host của URL.
+  app.use("*", async (c, next) => {
+    const host = c.req.header("host") ?? new URL(c.req.url).host;
+    if (!ALLOWED_HOSTNAMES.includes(hostnameOf(host))) return c.json({ error: "forbidden_host" }, 403);
+    await next();
+  });
+
+  // CSP cho mọi response (có nghĩa với HTML: trang và index.html dự phòng; vô hại với JSON/asset, và không phụ thuộc web/dist đã build).
+  app.use("*", async (c, next) => {
+    await next();
+    c.header("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+  });
+
   app.get("/api/health", (c) => c.json({ ok: true }));
+  app.get("/api/issues", (c) => c.json({ issues: deps.queries.issueList.recent() }));
+  app.get("/api/issues/:id", (c) => {
+    const view = deps.queries.issuePage.get(c.req.param("id"));
+    return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
+  });
+  // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
+  app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+
   if (deps.harness) app.route("/__test__", testHarnessRoutes(deps.harness));
   app.use("/*", serveStatic({ root: "./web/dist" }));
   app.get("*", serveStatic({ path: "./web/dist/index.html" }));
