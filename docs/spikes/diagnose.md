@@ -216,7 +216,7 @@ Sai thì `[startup] FAIL config_invalid field=translationQueue.<tên>` (exit 2).
 | 4 | Sửa body | `[poll] OK … edited=1 …`, `[translate] OK … segments=1 …` |
 | 5 | Đặt `timeoutSeconds: 900`. Comment vào một issue khác có body dài (> 2000 ký tự), Ctrl+C khi chưa có dòng `[translate]` cho job đó, rồi `pnpm start` lại | `[queue] STOP running=1` khi tắt; khi chạy lại `[queue] START recovered=1 …`, rồi `[translate] OK … attempt=2 …` cho job đó |
 | 6 | Đặt `timeoutSeconds: 10`, comment mới | `[translate] RETRY … reason=timeout attempt=1/3 next=60s …`; trả lại giá trị cũ, sau ~60 giây lần thử sau `OK … attempt=2 …` (không restart) |
-| 7 | Khi app đang chạy, mở cửa sổ thứ hai chạy `pnpm start` | Instance thứ hai in đúng một dòng `[startup] FAIL port_in_use port=4317` (không stack), thoát mã 1 **trước** khi in `[queue] START`; instance thứ nhất không có dòng lạ (cần kiểm chứng trên Windows) |
+| 7 | Khi app đang chạy, mở cửa sổ thứ hai chạy `pnpm start` | Từ 007a: instance thứ hai in đúng một dòng `[startup] FAIL already_running` (không stack, không đường dẫn/PID), thoát mã 1 **trước** khi in `listening on` hay `[queue] START`; instance thứ nhất không có dòng lạ. Lớp thứ hai `[startup] FAIL port_in_use port=4317` kiểm ở bước 5b bên dưới (cần kiểm chứng trên Windows) |
 | 8 | Đổi tên tạm file cấu hình Claude CLI, comment mới; đổi lại tên | `[translate] WAIT job=… reason=not_configured next=1800s`. Sau khi đổi lại, job chạy ở lần thử sau (≤ `retryMaxDelaySec`); muốn nhanh thì đặt `translationQueue.retryMaxDelaySec: 60` trước bước này rồi chạy lại app |
 
 Thêm (không bắt buộc): một lần đo với `concurrency: 1` trên issue dài để có số đo không bị chạy song song ảnh hưởng.
@@ -234,4 +234,13 @@ Dòng `[translate]` (chỉ mã và số, không owner, node id, title, nội dun
 
 Dòng `[queue]`: `START recovered=<n> queued=<n> failed=<n>` (sau khi server lên), `STOP running=<n>` (khi Ctrl+C; job đang chạy sẽ được khôi phục lần sau), `FAIL storage[ sqlite=<n>]` / `FAIL internal` (khôi phục lỗi lúc khởi động: app thoát, exit 1).
 
-Ghi mọi cặp `chars=` / `ms=` (chỉ `engine=called`, kèm `segments=`, `concurrency`, `timeoutSeconds`) vào `docs/spikes/claude-cli-windows.md` (Lần 6). Bước 7 không đạt (instance thứ hai vẫn chạy) thì ghi lại và báo lại: cần chặn hai instance sớm hơn (020).
+Ghi mọi cặp `chars=` / `ms=` (chỉ `engine=called`, kèm `segments=`, `concurrency`, `timeoutSeconds`) vào `docs/spikes/claude-cli-windows.md` (Lần 6). Bước 7 không đạt (instance thứ hai vẫn chạy) thì ghi lại và báo lại.
+
+**Khoá một instance (007a, ADR-0015)** — kiểm chung với bảng kiểm của 007 (`docs/features/007-new-issue-toast/spec.md`):
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 5a | Khi `pnpm start` đang chạy, cửa sổ thứ hai `pnpm start` | `[startup] FAIL already_running`, thoát; không có `listening on`, `[queue] START`; instance một không có dòng lạ |
+| 5b | (Tuỳ chọn) Cửa sổ thứ hai đặt `APP_DATA_DIR` tới thư mục tạm có `config.json` rồi `pnpm start` | `[startup] FAIL port_in_use port=4317` |
+| 6 (phần khoá) | End task process `node` trong Task Manager rồi `pnpm start` lại | Khởi động bình thường, không `already_running`. Nếu vẫn `already_running` ngay rồi được sau vài giây: báo lại (cần thêm thử lại ~2 giây, ADR-0015) |
+| 8 (phần khoá) | Rà output | Các dòng `[startup] FAIL …` không có đường dẫn, PID |

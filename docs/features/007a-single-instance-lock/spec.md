@@ -107,3 +107,4 @@ Không.
 |---|---|---|
 | 1 Phân tích | 2026-12-01 | Tách từ spec 007 (Phần A, AC-1…5 giữ nguyên) theo GATE 1 của 007. Không e2e. ADR-0015 Proposed |
 | GATE 1 | 2026-12-01 | User duyệt qua phỏng vấn: tách 007a, làm trước 007, chung branch/PR, bảng kiểm Windows chạy chung; cơ chế khoá theo ADR-0015. Spec approved |
+| 4 Implement | 2026-12-01 | Bước 1 `acquireInstanceLock` + test process con (SIGKILL, dataDir khác, dir không tồn tại); bước 2 lắp vào `startup()`/`lifecycle`/`main.ts`; bước 3 docs (diagnose.md, thuật ngữ). `pnpm typecheck` + `pnpm test` xanh. Chưa làm: câu trạng thái `CLAUDE.md` (cần user đồng ý), ADR-0015 → Accepted (sau review), bảng kiểm Windows (user), `pnpm verify` (orchestrator) |
