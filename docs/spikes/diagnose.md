@@ -244,3 +244,22 @@ Ghi mọi cặp `chars=` / `ms=` (chỉ `engine=called`, kèm `segments=`, `conc
 | 5b | (Tuỳ chọn) Cửa sổ thứ hai đặt `APP_DATA_DIR` tới thư mục tạm có `config.json` rồi `pnpm start` | `[startup] FAIL port_in_use port=4317` |
 | 6 (phần khoá) | End task process `node` trong Task Manager rồi `pnpm start` lại | Khởi động bình thường, không `already_running`. Nếu vẫn `already_running` ngay rồi được sau vài giây: báo lại (cần thêm thử lại ~2 giây, ADR-0015) |
 | 8 (phần khoá) | Rà output | Các dòng `[startup] FAIL …` không có đường dẫn, PID |
+
+## Kiểm toast issue mới (007/007a)
+
+Bảng kiểm Windows chung cho 007a (khoá một instance) và 007 (toast issue mới): chạy **một lần** trên máy Windows thật, project cá nhân trên GHES (không dùng project công ty), `config.json` như mục "Kiểm hàng đợi dịch", `timeoutSeconds` 900. Gõ lại **chỉ** các dòng log; không gõ title, tên project hay URL thật. Bảng đầy đủ và cột "Story" nằm ở `docs/features/007-new-issue-toast/spec.md`; kết quả ghi vào `docs/spikes/windows-toast.md` (Lần 3).
+
+| Bước | Story | Thao tác | Mong đợi |
+|---|---|---|---|
+| 0a | 007 | `pnpm -s github-check --owner <user> --owner-type user --number <n>` trên GHES | Dòng số đếm như trước, không `bad_output`/`process_failed`: query có `ProjectV2.title` chạy được. Lỗi → dừng, báo lại |
+| 0 | 007 | `pnpm -s toast-check` (app chưa chạy; `--port <n>` nếu đổi cổng) | Toast "[007] Thử toast: Lỗi đăng nhập — tiếng Việt đúng dấu" hiện đúng dấu; `[toast] OK ms=<n>`. `[toast] FAIL reason=<mã>[ code=<n>]` → dừng, gửi dòng FAIL (nghi kênh stdin, ADR-0016) |
+| 1 | 007 | `pnpm start`; tạo issue mới (title tiếng Nhật) trên board cá nhân | `[toast] START pending=0 interrupted=0`, `[poll] OK … new=1 …`, `[translate] OK … engine=called …`, `[toast] OK kind=new_issue ms=<n>`; toast hiện title tiếng Việt, dòng hai `Issue mới · <tên board>` đúng tên board |
+| 2 | 007 (+ 008) | Bấm toast | Trình duyệt mở `http://localhost:4317/issues/<id>`, trang tải được, title/body song song Việt \| Nhật. Ghi lại nếu tải chậm bất thường (`localhost` thử `::1` trước, server chỉ bind `127.0.0.1`) |
+| 3 | 007 | Sửa title và body của issue đó | `[poll] OK … edited=…`, `[translate] OK …`, **không** có `[toast]` |
+| 4 | 007 | Thêm một comment vào issue đó | `[translate] OK …`, không có `[toast]` (comment thuộc 014) |
+| 5a, 5b | 007a | Xem bảng "Khoá một instance" ở mục trước | Như bảng đó |
+| 6 | 007 + 007a | Ctrl+C rồi `pnpm start` lại; sau đó End task process `node` rồi `pnpm start` lại | Cả hai lần `[toast] START pending=0 interrupted=0`, không toast nào hiện lại; sau End task không bị `already_running` |
+| 7 | 007 | (Tuỳ chọn) Hai issue mới trong cùng một phút | Hai `[toast] OK …`, hai toast, mỗi toast mở đúng issue |
+| 8 | 007 + 007a | Rà toàn bộ output | Không dòng nào chứa title, nội dung, tên project, owner, hostname, node id, URL, PID (ngoài `[startup] config=` / `[storage] db=` đã có) |
+
+Dòng `[toast]`: `START pending=<n> interrupted=<n>` (khi `pnpm start`; `interrupted` = hàng `sending` dở của lần chạy trước, không gửi lại), `OK kind=new_issue ms=<n>`, `FAIL kind=new_issue reason=<unsupported_platform|not_found|timeout|process_failed|bad_toast|content_missing|internal>[ code=<exit>]`, `FAIL storage[ sqlite=<n>]`. Không có retry: một toast lỗi giữ `failed`. Bước 0 FAIL thì dự phòng là đưa dữ liệu vào `-EncodedCommand` như `diagnose --toast` (cần user đồng ý, ADR-0016).
