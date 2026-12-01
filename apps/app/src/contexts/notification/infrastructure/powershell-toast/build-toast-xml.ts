@@ -1,7 +1,7 @@
 import type { Toast } from "../../../../shared/ports/notifier.port.ts";
 
 // Ký tự hợp lệ trong XML 1.0; mọi thứ khác (kể cả surrogate lẻ) bị bỏ.
-const INVALID_XML_CHARS = /[^\u0009\u000A\u000D -퟿-�\u{10000}-\u{10FFFF}]/gu;
+const INVALID_XML_CHARS = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
 
 /** Bỏ ký tự không hợp lệ trong XML 1.0 rồi escape `& < > " '`. */
 export function escapeXml(text: string): string {
