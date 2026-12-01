@@ -61,18 +61,21 @@ export function jobPriority(items: readonly JobItem[]): number {
 
 /**
  * Áp một thay đổi mới (`ContentChanged`) vào job `queued`/`failed` đã có của issue. Job `failed` được mở lại:
- * `queued`, `attempts = 0`, chạy ngay, giữ `lastError` tới lần chạy sau. `createdAt` giữ nguyên.
+ * `queued`, `attempts = 0`, chạy ngay, giữ `lastError` tới lần chạy sau (trừ `input_too_large`: chỉ giữ mục mới). `createdAt` giữ nguyên.
  */
 export function applyChange(job: TranslationJob, incoming: readonly JobItem[], occurredAt: string): TranslationJob {
   if (job.status === "running") throw new Error("job running không bị sửa");
-  const items = mergeJobItems(job.items, incoming);
   const reopened = job.status === "failed";
+  // Mục của job `input_too_large` không đi theo thay đổi mới (nó sẽ lại quá dài và chặn các thay đổi sau); chờ 011.
+  const dropOld = reopened && job.lastError === "input_too_large";
+  const items = dropOld ? mergeJobItems([], incoming) : mergeJobItems(job.items, incoming);
   return {
     ...job,
     items,
     priority: jobPriority(items),
     updatedAt: occurredAt,
     ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null } : {}),
+    ...(dropOld ? { lastError: null } : {}),
   };
 }
 

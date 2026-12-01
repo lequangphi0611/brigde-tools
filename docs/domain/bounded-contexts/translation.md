@@ -45,7 +45,7 @@ Vị trí: `apps/app/src/contexts/translation/{domain,application,infrastructure
 - Text gốc đọc **lúc chạy** qua `IssueContentReader`; issue đang đóng → bỏ job (đề xuất, chờ GATE 1); mục không còn → bỏ mục.
 - Thành công: ghi `content_translation` + xoá job + phát `TranslationReady` trong một transaction.
 - Thử lại: lỗi tạm thời (`timeout`/`process_failed`/`bad_output`/`internal`) tới `maxAttempts`, delay `min(base × 2^(n−1), max)`; `input_too_large` → `failed` ngay; `not_configured` → chờ `retryMaxDelaySec`, không tính lần thử. Trả về `queued`/`failed` khi đã có job `queued` cùng issue → gộp vào job đó.
-- Khởi động (`recover`): `running` → `queued`, giữ `attempts`. Job `failed` không tự mở lại.
+- Khởi động (`recover`): `running` → `queued`, giữ `attempts`; `attempts ≥ maxAttempts` → `failed` `internal`. Job `failed` không tự mở lại. Job `failed` `input_too_large` gặp thay đổi mới: mục cũ bị bỏ, job mới chỉ có mục mới; lỗi sau khi dịch (lưu kết quả, event handler, đọc nội dung) đưa job về `queued`/`failed` như lỗi `internal`.
 - Thời gian từ `Clock` (ADR-0008).
 
 ### Ports

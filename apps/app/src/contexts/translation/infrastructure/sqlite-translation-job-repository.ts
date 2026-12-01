@@ -92,7 +92,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
   fail(jobId: number, lastError: JobErrorCode, now: string): void {
     const job = this.mustGet(jobId);
     const failed: TranslationJob = { ...job, status: "failed", lastError, nextAttemptAt: null, updatedAt: now };
-    this.settle(job, failed, (target) => mergeFailed(target, failed, now));
+    this.settle(job, failed, (target) => (lastError === "input_too_large" ? target : mergeFailed(target, failed, now)));
   }
 
   keepItems(jobId: number, contentIds: readonly string[]): number {
@@ -111,10 +111,15 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     this.db.raw.prepare("DELETE FROM job WHERE id = ?").run(jobId);
   }
 
-  recover(now: string): number {
+  recover(now: string, maxAttempts: number): number {
     const running = this.db.raw.prepare("SELECT id FROM job WHERE status = 'running' ORDER BY id").all() as Array<{ id: number }>;
     for (const { id } of running) {
       const job = this.mustGet(id);
+      if (job.attempts >= maxAttempts) {
+        const failed: TranslationJob = { ...job, status: "failed", lastError: "internal", nextAttemptAt: null, updatedAt: now };
+        this.settle(job, failed, (target) => mergeFailed(target, failed, now));
+        continue;
+      }
       const queued: TranslationJob = { ...job, status: "queued", nextAttemptAt: null, updatedAt: now };
       this.settle(job, queued, (target) => mergeRetried(target, queued, now));
     }

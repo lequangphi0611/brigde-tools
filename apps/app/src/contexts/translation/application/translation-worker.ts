@@ -30,13 +30,29 @@ export interface TranslationWorkerDeps {
 export class TranslationWorker {
   private readonly inFlight = new Set<Promise<void>>();
   private tally = { ok: 0, retried: 0, failed: 0, skipped: 0 };
+  private draining: Promise<TranslationReport> | null = null;
 
-  constructor(private readonly deps: TranslationWorkerDeps) {}
+  constructor(private readonly deps: TranslationWorkerDeps) {
+    // Delay 0 làm job lỗi được lấy lại ngay trong cùng `drain()` (vòng lặp vô hạn).
+    if (!(deps.policy.retryBaseDelaySec >= 1) || !(deps.policy.retryMaxDelaySec >= 1) || !(deps.policy.maxAttempts >= 1)) {
+      throw new Error("RetryPolicy: maxAttempts, retryBaseDelaySec, retryMaxDelaySec phải ≥ 1");
+    }
+  }
+
+  /** `concurrency()` ném lỗi hoặc trả giá trị không hợp lệ thì dùng 2 (như cấu hình Claude CLI không đọc được). */
+  private slots(): number {
+    try {
+      const n = this.deps.concurrency();
+      return Number.isInteger(n) && n >= 1 ? n : 2;
+    } catch {
+      return 2;
+    }
+  }
 
   /** Khôi phục job dở (chạy trước lần bơm đầu tiên) và in `[queue] START …`. */
   recover(): void {
     const { repository, unitOfWork, clock, log } = this.deps;
-    const recovered = unitOfWork.run(() => repository.recover(clock.now().toISOString()));
+    const recovered = unitOfWork.run(() => repository.recover(clock.now().toISOString(), this.deps.policy.maxAttempts));
     const counts = repository.counts();
     log(formatQueueStartLine({ recovered, queued: counts.queued, failed: counts.failed }));
   }
@@ -45,7 +61,7 @@ export class TranslationWorker {
   pump(): void {
     const { repository, unitOfWork, clock } = this.deps;
     for (;;) {
-      if (this.inFlight.size >= Math.max(1, this.deps.concurrency())) return;
+      if (this.inFlight.size >= this.slots()) return;
       let job: TranslationJob | undefined;
       try {
         job = unitOfWork.run(() => repository.claimNext(clock.now().toISOString()));
@@ -63,7 +79,17 @@ export class TranslationWorker {
   }
 
   /** Bơm, chờ, lặp tới khi không còn job chạy được tại giờ hiện tại và không còn job đang chạy. */
-  async drain(): Promise<TranslationReport> {
+  drain(): Promise<TranslationReport> {
+    // Gọi chồng thì nhận lại kết quả của lần đang chạy (không reset tally giữa chừng).
+    if (this.draining) return this.draining;
+    const running = this.runDrain().finally(() => {
+      this.draining = null;
+    });
+    this.draining = running;
+    return running;
+  }
+
+  private async runDrain(): Promise<TranslationReport> {
     this.tally = { ok: 0, retried: 0, failed: 0, skipped: 0 };
     this.pump();
     while (this.inFlight.size > 0) await Promise.race([...this.inFlight]);
@@ -80,6 +106,12 @@ export class TranslationWorker {
       this.record(outcome);
     } catch (e) {
       this.logError(e);
+      // Lỗi ngoài lần dịch (đọc nội dung, lưu kết quả, event handler): không để job đứng `running` — đưa về như một lần thử lỗi `internal`.
+      try {
+        this.record(this.settleFailure(job, "internal", ms()));
+      } catch (e2) {
+        this.logError(e2); // chính lệnh này lỗi: job đứng running tới lần recover sau
+      }
     }
   }
 
@@ -99,8 +131,24 @@ export class TranslationWorker {
     );
   }
 
+  /** Quyết định thử lại / failed / chờ cho một lần lỗi, ghi trong UoW riêng. */
+  private settleFailure(job: TranslationJob, code: JobErrorCode, ms: number): TranslateOutcome {
+    const { repository, unitOfWork, clock, policy } = this.deps;
+    const decision = retryDecision(code, job.attempts, policy, clock.now());
+    const at = clock.now().toISOString();
+    if (decision.action === "fail") {
+      unitOfWork.run(() => repository.fail(job.id, decision.lastError, at));
+      return { kind: "fail", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, ms };
+    }
+    unitOfWork.run(() =>
+      repository.reschedule(job.id, { attempts: decision.attempts, nextAttemptAt: decision.nextAttemptAt, lastError: decision.lastError }, at),
+    );
+    if (decision.action === "wait") return { kind: "wait", jobId: job.id, reason: code, nextSec: decision.delaySec };
+    return { kind: "retry", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, nextSec: decision.delaySec, ms };
+  }
+
   private async process(job: TranslationJob, ms: () => number): Promise<TranslateOutcome> {
-    const { repository, reader, translator, unitOfWork, publisher, clock, policy } = this.deps;
+    const { repository, reader, translator, unitOfWork, publisher, clock } = this.deps;
     const now = () => clock.now().toISOString();
 
     // Đọc nội dung lúc chạy (text mới nhất), ngoài transaction.
@@ -133,17 +181,7 @@ export class TranslationWorker {
         if (!result.segments.some((s) => s.id === c.contentId)) throw new Error("Translator không trả đủ đoạn");
       }
     } catch (e) {
-      const code: JobErrorCode = e instanceof TranslationFailure ? e.reason : "internal";
-      const decision = retryDecision(code, job.attempts, policy, clock.now());
-      if (decision.action === "fail") {
-        unitOfWork.run(() => repository.fail(job.id, decision.lastError, now()));
-        return { kind: "fail", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, ms: ms() };
-      }
-      unitOfWork.run(() =>
-        repository.reschedule(job.id, { attempts: decision.attempts, nextAttemptAt: decision.nextAttemptAt, lastError: decision.lastError }, now()),
-      );
-      if (decision.action === "wait") return { kind: "wait", jobId: job.id, reason: code, nextSec: decision.delaySec };
-      return { kind: "retry", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, nextSec: decision.delaySec, ms: ms() };
+      return this.settleFailure(job, e instanceof TranslationFailure ? e.reason : "internal", ms());
     }
 
     const translatedAt = now();

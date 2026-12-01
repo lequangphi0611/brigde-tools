@@ -209,7 +209,7 @@ describe("recover (AC-18)", () => {
     repo.claimNext(T("10:03")); // C
     repo.fail(c.id, "input_too_large", T("10:04"));
     expect(repo.counts()).toEqual({ queued: 1, running: 1, failed: 1 });
-    expect(repo.recover(T("12:00"))).toBe(1);
+    expect(repo.recover(T("12:00"), 3)).toBe(1);
     expect(repo.get(a.id)).toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: null });
     expect(repo.counts()).toEqual({ queued: 2, running: 0, failed: 1 });
     expect(repo.get(c.id)).toMatchObject({ status: "failed" });
@@ -219,11 +219,53 @@ describe("recover (AC-18)", () => {
     const j1 = repo.enqueue(change("A", ["comment:c1"], "new_comment"));
     repo.claimNext(T("10:00"));
     const j3 = repo.enqueue(change("A", ["comment:c3"], "new_comment", T("10:01")));
-    expect(repo.recover(T("12:00"))).toBe(1);
+    expect(repo.recover(T("12:00"), 3)).toBe(1);
     expect(repo.list()).toHaveLength(1);
     expect(repo.get(j1.id)).toBeUndefined();
     expect(repo.get(j3.id)).toMatchObject({ status: "queued", attempts: 1, nextAttemptAt: null });
     expect(repo.get(j3.id)!.items.map((i) => i.contentId).sort()).toEqual(["comment:c1", "comment:c3"]);
+  });
+});
+
+describe("recover xét maxAttempts (AC-18 bổ sung)", () => {
+  it("job running đã dùng hết lượt → failed internal, không được lấy lại", () => {
+    const j = repo.enqueue(change("C", ["title:C"], "new_issue"));
+    db.raw.prepare("UPDATE job SET status = 'running', attempts = 3 WHERE id = ?").run(j.id);
+    expect(repo.recover(T("12:00"), 3)).toBe(1);
+    expect(repo.get(j.id)).toMatchObject({ status: "failed", lastError: "internal", attempts: 3 });
+    expect(repo.claimNext(T("13:00"))).toBeUndefined();
+  });
+  it("gộp như AC-17 nếu issue có job queued: một job queued chứa cả hai, không còn failed", () => {
+    const j1 = repo.enqueue(change("C", ["comment:c1"], "new_comment"));
+    repo.claimNext(T("10:00"));
+    db.raw.prepare("UPDATE job SET attempts = 3 WHERE id = ?").run(j1.id);
+    const j2 = repo.enqueue(change("C", ["comment:c2"], "new_comment", T("10:01")));
+    repo.recover(T("12:00"), 3);
+    expect(repo.list()).toHaveLength(1);
+    expect(repo.get(j2.id)).toMatchObject({ status: "queued", attempts: 0, lastError: "internal" });
+    expect(repo.get(j2.id)!.items.map((i) => i.contentId).sort()).toEqual(["comment:c1", "comment:c2"]);
+  });
+});
+
+describe("job input_too_large (AC-16 sửa sau review)", () => {
+  it("thay đổi mới mở lại job chỉ với mục mới, attempts 0", () => {
+    const j = repo.enqueue(change("A", ["body:A"], "edited"));
+    repo.claimNext(T("10:00"));
+    repo.fail(j.id, "input_too_large", T("10:01"));
+    repo.enqueue(change("A", ["comment:c5"], "new_comment", T("11:00")));
+    expect(repo.list()).toHaveLength(1);
+    expect(repo.get(j.id)).toMatchObject({ status: "queued", attempts: 0, priority: 1, lastError: null });
+    expect(repo.get(j.id)!.items).toEqual([{ contentId: "comment:c5", reason: "new_comment" }]);
+  });
+  it("fail input_too_large khi đã có job queued cùng issue: job queued giữ nguyên, job lỗi bị bỏ", () => {
+    const j1 = repo.enqueue(change("A", ["body:A"], "edited"));
+    repo.claimNext(T("10:00"));
+    const j2 = repo.enqueue(change("A", ["comment:c2"], "new_comment", T("10:00")));
+    const before = repo.get(j2.id);
+    repo.fail(j1.id, "input_too_large", T("10:05"));
+    expect(repo.list()).toHaveLength(1);
+    expect(repo.get(j1.id)).toBeUndefined();
+    expect(repo.get(j2.id)).toEqual(before);
   });
 });
 

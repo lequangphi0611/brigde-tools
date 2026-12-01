@@ -33,14 +33,20 @@ export interface TranslationJobRepository {
   complete(jobId: number, translations: readonly ContentTranslation[]): void;
   /** Job running → queued với `attempts`/`nextAttemptAt`/`lastError`; gộp vào job queued cùng issue nếu có. */
   reschedule(jobId: number, to: { attempts: number; nextAttemptAt: string; lastError: JobErrorCode }, now: string): void;
-  /** Job running → failed; nếu issue đã có job queued thì gộp mục vào job đó và xoá job này. */
+  /**
+   * Job running → failed; nếu issue đã có job queued thì gộp mục vào job đó và xoá job này. Ngoại lệ: job `input_too_large`
+   * không gộp (mục quá dài không được chặn thay đổi mới), job queued giữ nguyên và job lỗi bị bỏ.
+   */
   fail(jobId: number, lastError: JobErrorCode, now: string): void;
   /** Bỏ mục không còn tìm thấy; không còn mục thì xoá job. Trả số mục còn lại. */
   keepItems(jobId: number, contentIds: readonly string[]): number;
   /** Xoá job (issue đóng, không còn mục). */
   drop(jobId: number): void;
-  /** Mọi job running → queued, `nextAttemptAt = NULL`, giữ `attempts`; gộp nếu đã có job queued. Trả số job được khôi phục. */
-  recover(now: string): number;
+  /**
+   * Mọi job running → queued, `nextAttemptAt = NULL`, giữ `attempts`; gộp nếu đã có job queued. Job đã dùng hết lượt
+   * (`attempts >= maxAttempts`, vd làm process chết nhiều lần) → failed `internal` (gộp như `fail`). Trả số job được xử lý.
+   */
+  recover(now: string, maxAttempts: number): number;
   counts(): JobCounts;
   get(jobId: number): TranslationJob | undefined;
   /** Mọi job theo `id` (cho test, 009). */

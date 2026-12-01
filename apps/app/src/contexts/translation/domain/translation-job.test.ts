@@ -44,6 +44,12 @@ describe("applyChange", () => {
     expect(next).toMatchObject({ status: "queued", attempts: 0, nextAttemptAt: null, lastError: "bad_output", priority: 1 });
     expect(next.items.map((i) => i.contentId)).toEqual(["body:A", "comment:c5"]);
   });
+  it("job failed input_too_large: mục cũ không đi theo, chỉ có mục mới, last_error xoá", () => {
+    const failed = job({ status: "failed", attempts: 1, lastError: "input_too_large", items: [{ contentId: "body:A", reason: "edited" }], priority: 0 });
+    const next = applyChange(failed, [{ contentId: "comment:c5", reason: "new_comment" }], "2026-11-20T12:00:00.000Z");
+    expect(next).toMatchObject({ status: "queued", attempts: 0, nextAttemptAt: null, lastError: null, priority: 1 });
+    expect(next.items).toEqual([{ contentId: "comment:c5", reason: "new_comment" }]);
+  });
   it("không sửa job running", () => {
     expect(() => applyChange(job({ status: "running" }), [], "t")).toThrow();
   });
