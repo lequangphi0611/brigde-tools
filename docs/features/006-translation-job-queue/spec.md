@@ -214,7 +214,7 @@ Scenario: AC-7 Dịch thành công
   And content_translation có 3 hàng với text "[vi] <text gốc>", source_hash = hash text gốc, model "fake", translated_at = giờ của Clock
   And job bị xoá
   And có đúng một TranslationReady { issueId: N, contents: [{title:N,new_issue},{body:N,new_issue},{comment:c1,new_issue}] }, không chứa text
-  And lưu kết quả, xoá job và phát event cùng một transaction (event handler ném lỗi → không có content_translation, job vẫn running)
+  And lưu kết quả, xoá job và phát event cùng một transaction (event handler ném lỗi → không có content_translation; job không đứng running: được đưa về queued như một lần thử lỗi `internal`, next_attempt_at theo backoff, hoặc failed nếu hết lượt; lệnh đưa về này chạy trong transaction riêng, chính nó lỗi thì job đứng running tới lần recover sau) [sửa sau review, user duyệt 2026-12-01]
 
 Scenario: AC-8 Job chỉ có comment mang title gốc làm ngữ cảnh
   Given job của A chỉ có [comment:c2]
@@ -273,6 +273,11 @@ Scenario: AC-16 Thay đổi mới mở lại job lỗi
   When chu kỳ poll phát ContentChanged(new_comment, [comment:c5]) cho A
   Then A có đúng một job: status queued, attempts 0, mục [body:A, comment:c5]
   And worker chạy hết thì translator nhận cả body:A và comment:c5
+  Given job của A có status failed với last_error input_too_large, mục [body:A]
+  When chu kỳ poll phát ContentChanged(new_comment, [comment:c5]) cho A
+  Then A có đúng một job queued, attempts 0, chỉ có mục [comment:c5] (mục của job input_too_large không đi theo; chờ 011 Dịch ngay)
+  And áp dụng tương tự khi job input_too_large gộp vào job queued tạo lúc đang dịch (AC-17): job queued giữ nguyên, không nhận mục lỗi
+  [bổ sung sau review, user duyệt 2026-12-01: tránh một mục quá dài chặn mọi comment sau của issue]
 
 Scenario: AC-17 Job lỗi hoặc thử lại gộp với job mới tạo lúc đang dịch
   Given J1 của A running với mục [comment:c1], J2 của A queued với mục [comment:c2] (tạo lúc J1 đang chạy)
@@ -290,6 +295,10 @@ Scenario: AC-18 Job dở được chạy lại sau khi khởi động lại
   Then cả A và B có content_translation, không còn job
   Given trước khi recover A còn có job J3 queued
   Then sau recover A chỉ còn một job queued chứa mục của J1 và J3
+  Given job J4 của C ở running với attempts = maxAttempts (process chết khi đang dịch nhiều lần)
+  When recover
+  Then J4 thành failed với last_error internal (gộp như AC-17 nếu C có job queued), không được lấy lại
+  [bổ sung sau review, user duyệt 2026-12-01: job làm process chết không lặp mãi]
 
 Scenario: AC-19 Bản dịch đã có trong cache thì không gọi lại engine
   Given content_translation trống nhưng cache 003 đã có bản dịch của mọi đoạn trong job (vd. process chết sau khi gọi engine, trước khi lưu kết quả)
@@ -429,3 +438,4 @@ Không có.
 | 1 Phân tích | 2026-12-01 | Spec draft 26 AC (Phần A: AC-1…23, Phần B: AC-24…26) + bảng kiểm Windows 6 bước. ADR-0012 Proposed. Cập nhật `ubiquitous-language.md`, `bounded-contexts/translation.md`, `bounded-contexts/tracking.md`, `context-map.md` (đánh dấu draft). Đề xuất: không e2e, tách 006/006c, bỏ "liên quan tới tôi" sang 014 nhưng giữ ưu tiên theo `reason`. 9 câu hỏi mở |
 | GATE 1 | 2026-12-01 | User duyệt theo đề xuất Câu 1–9. Tách 006 (Phần A) / 006c (Phần B); bỏ bước e2e-writer, khoá bằng Vitest; sửa CLAUDE.md theo ADR-0012 (Câu 3); roadmap cập nhật 006, 006c, 014. Spec approved |
 | 4 Implement | 2026-12-01 | Phần A xong (bước 1–5), 5 commit `feat(translation): … (006)`, không e2e mới. Điểm lệch so với spec, đã được orchestrator chấp nhận: (1) `claimNext(now)` không có tham số `excludeLimit`, worker tự đếm job đang chạy so với `concurrency`; (2) thêm `keepItems`, `getTranslation`, `get`, `list` vào `TranslationJobRepository`; (3) `reschedule`/`fail` tự gộp vào job `queued` cùng issue; khi gộp lúc `fail`, job `queued` giữ `attempts` và `nextAttemptAt` của nó (chỉ nhận thêm mục lỗi và `last_error`); (4) `retryDecision(error, attempts, policy, now)` trả `retry`/`wait`/`fail` kèm `delaySec`; (5) `IssueContentReader.read` trả `undefined` nếu issue không còn trong Tracking, coi như không còn mục; (6) thêm hai dòng log ngoài mẫu: `[translate] SKIP job=<id> reason=missing` (không còn mục nào) và `[translate] FAIL internal` (lỗi worker không phải lỗi lưu trữ, vd event handler ném lỗi; job ở `running` tới lần khôi phục); (7) worker tự bơm lại khi một job xong (cả ở `drain()`), nên job vừa gộp/thử lại chạy được ngay sẽ bị lấy lại luôn; (8) `remaining` = số job `queued` + `running`; `wait` tính vào `retried`; (9) mục `Harness.runTranslation()`/`failTranslations()` thêm vào `e2e/support/harness.ts`, không đụng `e2e/specs/`. Phần B (AC-24…26, bước 6–9) để story 006c |
+| 6 Review | 2026-12-01 | APPROVE, 0 must-fix. User chọn sửa hết: should-fix 1 (AC-7: lỗi sau khi dịch → đưa job về queued/failed), 2 (AC-18: recover xét maxAttempts), 3 hướng (a) (AC-16: mục của job input_too_large không đi theo thay đổi mới; hướng (b) tách mục quá dài để sau 006b/011), 4 nit (drain chồng, concurrency() ném lỗi → 2, chặn policy delay 0, promise treo ở test AC-17) |
