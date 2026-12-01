@@ -253,3 +253,144 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     expect(() => buildDeps(undefined)).toThrow();
   });
 });
+
+const FAKE_CLI = fileURLToPath(new URL("../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
+
+/** Dựng nhánh thật trong thư mục tạm với fake-gh + fake-claude-cli (006c); hẹn giờ của poller và worker đều do test điều khiển. */
+function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number> } = {}) {
+  const marker = { owner: "OWNER-SECRET", title: "TITLE-SECRET", body: "BODY-SECRET" };
+  const cliPath = path.join(dir, "cli.json");
+  if (opts.cli !== "missing") {
+    const cli = opts.cli ?? { mode: "ok" };
+    writeFileSync(cliPath, JSON.stringify({ command: process.execPath, args: [FAKE_CLI, "--fake-mode", cli.mode, ...(cli.delay ? ["--fake-delay", String(cli.delay)] : [])], timeoutSeconds: 30 }));
+  }
+  writeFileSync(
+    path.join(dir, "config.json"),
+    JSON.stringify({ project: { owner: marker.owner, number: 1 }, pollIntervalMin: 5, claudeCliConfig: cliPath, ...(opts.queue ? { translationQueue: opts.queue } : {}) }),
+  );
+  const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused" });
+  if (!started.ok) throw new Error(started.lines.join("\n"));
+  const iss = (nodeId: string, n: number, title = `t${n}`, body = `b${n}`) => ({
+    nodeId, repo: "o/r", number: n, url: `https://x/${nodeId}`, title, body, assignees: [], updatedAt: "2026-11-03T00:00:00Z", comments: [],
+  });
+  const fixture = (extra: boolean): GitHubFixture => ({
+    project: { owner: marker.owner, ownerType: "org", number: 1 },
+    statusField: { name: "Status", kind: "single_select", options: [{ name: "Done", optionId: "o1" }] },
+    items: [
+      ...[1, 2].map((n) => ({ kind: "issue" as const, issue: iss(`I_${n}`, n) })),
+      ...(extra ? [{ kind: "issue" as const, issue: { ...iss("I_NODE-SECRET", 3, marker.title, marker.body), updatedAt: "2026-12-01T00:00:00Z" } }] : []),
+    ],
+  });
+  const fake = setupFakeGh(fixture(false), opts.ghMode ?? "ok", {}, { GH_HOST: "ghes.example.test" });
+  const fixturePath = fake.config.env!["FAKE_GH_FIXTURE"]!;
+  const lines: string[] = [];
+  let pollTimer: (() => void) | undefined;
+  const workerTimers: number[] = [];
+  const deps = buildDeps("real", {
+    config: started.config,
+    storage: started.storage,
+    log: (l) => lines.push(l),
+    gh: fake.config,
+    schedule: (fn) => ((pollTimer = fn), () => {}),
+    translationSchedule: (_fn, ms) => (workerTimers.push(ms), () => {}),
+  });
+  return {
+    deps,
+    lines,
+    marker,
+    workerTimers,
+    addIssue: () => writeFileSync(fixturePath, JSON.stringify(fixture(true))),
+    /** Kích chu kỳ poll kế tiếp (timer của PollScheduler). */
+    firePoll: () => pollTimer!(),
+  };
+}
+const waitLine = (lines: string[], re: RegExp) => vi.waitFor(() => expect(lines.some((l) => re.test(l))).toBe(true), { timeout: 15_000, interval: 25 });
+
+describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
+  it("issue mới được dịch ngay sau chu kỳ mà không cần kích timer của worker", async () => {
+    const a = bootQueue();
+    const worker = a.deps.translationWorker!;
+    worker.start();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+$/);
+    expect(a.lines.find((l) => l.startsWith("[poll] OK"))).toContain("new=1");
+    expect(a.workerTimers.every((ms) => ms <= 60_000)).toBe(true);
+    worker.stop();
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+
+  it("chu kỳ poll FAIL vẫn nudge, không lỗi", async () => {
+    const a = bootQueue({ ghMode: "auth" });
+    a.deps.translationWorker!.start();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] FAIL github:not_authenticated/);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(a.lines.filter((l) => l.startsWith("[translate]"))).toEqual([]);
+    a.deps.translationWorker!.stop();
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+
+  it("chưa start(): nudge sau chu kỳ không lấy job nào", async () => {
+    const a = bootQueue();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[poll\] OK/);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(a.lines.filter((l) => l.startsWith("[translate]"))).toEqual([]);
+    expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM job WHERE status = 'queued'").get()).toEqual({ n: 1 });
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+});
+
+describe("006c nhánh thật dùng translationQueue của config.json (AC-12)", () => {
+  async function failOnce(queue: Record<string, number>) {
+    const a = bootQueue({ cli: { mode: "fail" }, queue });
+    a.deps.translationWorker!.start();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[translate\] (RETRY|FAIL) /);
+    a.deps.translationWorker!.stop();
+    a.deps.scheduler!.stop();
+    const jobs = a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all();
+    a.deps.storage.close();
+    return { lines: a.lines, jobs };
+  }
+  it("maxAttempts 1: FAIL attempt=1/1, job failed", async () => {
+    const r = await failOnce({ maxAttempts: 1, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
+    expect(r.lines.some((l) => /^\[translate\] FAIL job=\d+ reason=process_failed attempt=1\/1 ms=\d+$/.test(l))).toBe(true);
+    expect(r.jobs).toEqual([{ status: "failed", attempts: 1 }]);
+  });
+  it("maxAttempts 2: RETRY attempt=1/2 next=10s", async () => {
+    const r = await failOnce({ maxAttempts: 2, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
+    expect(r.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/2 next=10s ms=\d+$/.test(l))).toBe(true);
+    expect(r.jobs).toEqual([{ status: "queued", attempts: 1 }]);
+  });
+});
+
+describe("006c chế độ fake không đổi (AC-14)", () => {
+  it("không có Deps.translationWorker; seed → poll không gọi translator tới khi drain", async () => {
+    const deps = buildDeps("fake");
+    expect(deps.translationWorker).toBeUndefined();
+    expect(deps.scheduler).toBeUndefined();
+    const { harness } = deps;
+    const issue = (id: string, n: number) => ({ nodeId: id, repo: "o/r", number: n, url: `https://x/${id}`, title: `t${n}`, body: `b${n}`, assignees: [], updatedAt: "2026-11-03T00:00:00Z" });
+    harness!.github.seedIssues([issue("I_1", 1)]);
+    await harness!.pollCycle.run();
+    harness!.github.seedIssues([issue("I_1", 1), issue("I_2", 2)]);
+    await harness!.pollCycle.run();
+    expect(harness!.translationWorker.running()).toBe(0);
+    expect(deps.storage.raw.prepare("SELECT count(*) n FROM translation").get()).toEqual({ n: 0 });
+    expect(deps.storage.raw.prepare("SELECT count(*) n FROM job WHERE status = 'queued'").get()).toEqual({ n: 1 });
+    expect(await harness!.translationWorker.drain()).toMatchObject({ ok: 1, remaining: 0 });
+  });
+});

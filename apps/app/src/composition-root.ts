@@ -28,6 +28,7 @@ import { PollScheduler } from "./contexts/tracking/application/poll-scheduler.ts
 import { EnqueueOnContentChanged } from "./contexts/translation/application/enqueue-on-content-changed.ts";
 import { TranslationWorker } from "./contexts/translation/application/translation-worker.ts";
 import { DEFAULT_RETRY_POLICY } from "./contexts/translation/domain/retry-decision.ts";
+import { cliConcurrency } from "./contexts/translation/infrastructure/cli-concurrency.ts";
 import { SqliteTranslationJobRepository } from "./contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { TrackingIssueContentReader } from "./contexts/translation/infrastructure/tracking-issue-content-reader.ts";
 import { ScriptedTranslator } from "./test-harness/scripted-translator.ts";
@@ -42,6 +43,8 @@ export interface Deps {
   storage: Database;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
   scheduler?: PollScheduler;
+  /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
+  translationWorker?: TranslationWorker;
   /** Chỉ có ở nhánh thật; test chạy trực tiếp một chu kỳ mà không chờ hẹn giờ. */
   pollCycle?: PollCycle;
   /** Chỉ có khi chạy fake — để mount test-harness routes. */
@@ -71,6 +74,8 @@ export interface RealWiring {
   gh?: Partial<GhCliConfig>;
   /** Hẹn giờ tiêm vào cho `PollScheduler` (test). */
   schedule?: (fn: () => void, delayMs: number) => () => void;
+  /** Hẹn giờ tiêm vào cho `TranslationWorker` (test); riêng với `schedule` của poller. */
+  translationSchedule?: (fn: () => void, delayMs: number) => () => void;
 }
 
 /** Ánh xạ cấu hình app sang tham số thuần của `PollCycle` (005b). */
@@ -139,24 +144,50 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const { config, storage } = real;
   const clock = systemClock;
   const github = buildRealGitHubGateway(real.gh ?? {});
+  const log = real.log ?? ((line: string) => console.log(line));
+  const trackingRepository = new SqliteTrackingRepository(storage);
+  const unitOfWork = new SqliteUnitOfWork(storage);
+  const bus = new InProcessEventBus();
+  const jobs = new SqliteTranslationJobRepository(storage);
+  bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
   const pollCycle = new PollCycle({
     github,
-    repository: new SqliteTrackingRepository(storage),
-    unitOfWork: new SqliteUnitOfWork(storage),
-    publisher: new InProcessEventBus(), // chưa có bên nghe (006/007 đăng ký ở đây)
+    repository: trackingRepository,
+    unitOfWork,
+    publisher: bus,
     clock,
     project: toPollProjectConfig(config),
     classifyStorageError: classifyStorageFailure,
   });
+  const translator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
+  const translationWorker = new TranslationWorker({
+    repository: jobs,
+    reader: new TrackingIssueContentReader(trackingRepository),
+    translator,
+    unitOfWork,
+    publisher: bus,
+    clock,
+    concurrency: cliConcurrency(config.claudeCliConfig),
+    policy: config.translationQueue,
+    log,
+    classifyStorageError: classifyStorageFailure,
+    ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
+  });
   const scheduler = new PollScheduler({
-    runCycle: () => pollCycle.run(),
+    // Đánh thức worker sau mỗi chu kỳ (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
+    runCycle: async () => {
+      try {
+        return await pollCycle.run();
+      } finally {
+        translationWorker.nudge();
+      }
+    },
     pollIntervalMin: config.pollIntervalMin,
-    log: real.log ?? ((line) => console.log(line)),
+    log,
     ...(real.schedule ? { schedule: real.schedule } : {}),
   });
   return {
-    // Đã lắp nhưng chưa ai gọi tới 006.
-    translator: buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock }),
+    translator,
     github,
     notifier: new NoopNotifier(),
     clock,
@@ -164,6 +195,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage,
     scheduler,
     pollCycle,
+    translationWorker,
   };
 }
 
