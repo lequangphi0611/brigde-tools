@@ -1,0 +1,55 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { Markdown } from "./Markdown.tsx";
+
+const html = (text: string): string => renderToStaticMarkup(createElement(Markdown, { text }));
+
+describe("Markdown an toàn (ADR-0014)", () => {
+  it("giữ nguyên code block, inline code, link, bảng GFM", () => {
+    const out = html("再現手順\n```ts\nconst 値 = \"ログイン\"; // 日本語\n```\n`npm run 起動` [仕様書](https://ghes.example/spec)\n\n|a|b|\n|-|-|\n|1|2|");
+    expect(out).toContain('<pre><code class="language-ts">const 値 = &quot;ログイン&quot;; // 日本語\n</code></pre>');
+    expect(out).toContain("<code>npm run 起動</code>");
+    expect(out).toContain('<a href="https://ghes.example/spec" target="_blank" rel="noopener noreferrer">仕様書</a>');
+    expect(out).toContain("<table>");
+  });
+
+  it("bỏ script, on*, comment HTML; link javascript: và tương đối thành chữ", () => {
+    const out = html(
+      [
+        "危険",
+        "<script>window.__xss = 1</script>",
+        '<img src="x" onerror="window.__xss = 2">',
+        "[クリック](javascript:window.__xss=3)",
+        '<a href="javascript:window.__xss=4">リンク</a>',
+        "[相対](../secret)",
+        "<!-- 隠しコメント -->",
+        "<details><summary>詳細</summary>中身</details>",
+      ].join("\n"),
+    );
+    expect(out).not.toMatch(/<script|onerror|javascript:|\.\.\/secret|隠しコメント|window\.__xss = 1/);
+    expect(out).toContain("<span>クリック</span>");
+    expect(out).toContain("<span>相対</span>");
+    expect(out).toContain("<details><summary>詳細</summary>中身</details>");
+    expect(out).not.toMatch(/<img/);
+  });
+
+  it("ảnh http(s) có loading lazy và no-referrer", () => {
+    const out = html("![sơ đồ](https://ghes.example/a.png)");
+    expect(out).toContain('src="https://ghes.example/a.png"');
+    expect(out).toContain('loading="lazy"');
+    expect(out).toMatch(/referrerpolicy="no-referrer"/i);
+  });
+
+  it("ảnh data: thành chữ alt", () => {
+    const out = html("![alt-text](data:image/png;base64,AAA)");
+    expect(out).toContain("<span>alt-text</span>");
+    expect(out).not.toContain("<img");
+  });
+
+  it("style và iframe bị bỏ", () => {
+    const out = html('<style>*{display:none}</style><iframe src="https://evil.example"></iframe><b style="color:red">đậm</b>');
+    expect(out).not.toMatch(/<style|<iframe|style=/);
+    expect(out).toContain("<b>đậm</b>");
+  });
+});
