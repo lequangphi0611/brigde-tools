@@ -62,3 +62,54 @@ describe("AC-22 chế độ fake: chạy hàng đợi dịch tất định", () 
     expect(deps.harness!.scriptedTranslator.pendingFailures).toBe(0);
   });
 });
+
+describe("008 giữ lần dịch, bắt đầu dịch không chờ, seed state", () => {
+  const setup = () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = async (path: string, body?: unknown) =>
+      app.request(`/__test__${path}`, { method: "POST", ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    return { deps, post };
+  };
+  const jobStatus = (deps: ReturnType<typeof buildDeps>) => (deps.storage.raw.prepare("SELECT status FROM job").get() as { status: string } | undefined)?.status;
+  const seedNew = async (post: ReturnType<typeof setup>["post"]) => {
+    await post("/github/issues", []);
+    await post("/poll");
+    await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z")]);
+    await post("/poll");
+  };
+
+  it("hold + translate/start: job running, không chờ xong; release rồi translate dịch xong", async () => {
+    const { deps, post } = setup();
+    await seedNew(post);
+    expect(jobStatus(deps)).toBe("queued");
+    expect((await post("/translator/hold")).status).toBe(200);
+    expect((await post("/translate/start")).status).toBe(200); // trả ngay dù translator đang treo
+    expect(jobStatus(deps)).toBe("running");
+    expect((await post("/translator/release")).status).toBe(200);
+    expect(await (await post("/translate")).json()).toMatchObject({ remaining: 0 });
+    expect(jobStatus(deps)).toBeUndefined();
+    expect(deps.storage.raw.prepare("SELECT count(*) n FROM content_translation").get()).toMatchObject({ n: 2 }) // title + body;
+  });
+
+  it("reset thả lần gọi đang treo và xoá hold", async () => {
+    const { deps, post } = setup();
+    await seedNew(post);
+    await post("/translator/hold");
+    await post("/translate/start");
+    await post("/reset");
+    await new Promise((r) => setTimeout(r, 20)); // lần treo được thả, không kẹt tiến trình
+    await seedNew(post);
+    expect(await (await post("/translate")).json()).toMatchObject({ remaining: 0 }); // hold đã tắt, không treo
+    expect(jobStatus(deps)).toBeUndefined();
+  });
+
+  it("POST /github/issues nhận state: issue CLOSED được poll ghi nhận đã đóng", async () => {
+    const { deps, post } = setup();
+    await post("/github/issues", []);
+    await post("/poll");
+    await post("/github/issues", [{ ...snap("A", "2026-11-20T10:00:00Z"), state: "CLOSED" }]);
+    await post("/poll");
+    expect(deps.storage.raw.prepare("SELECT closed FROM issue WHERE id = 'A'").get()).toMatchObject({ closed: 1 });
+  });
+});
