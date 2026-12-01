@@ -60,10 +60,12 @@
 .block { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-6); row-gap: var(--space-2); padding: var(--space-4) 0 var(--space-6); border-top: 1px solid var(--border-subtle); }
 .block__meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; min-height: 24px; color: var(--ink-muted); }
 .block__meta strong { color: var(--ink); font-weight: 600; }
-.col-vi { min-width: 0; max-width: var(--measure); padding: var(--space-4) 0; }
+.col-vi { min-width: 0; max-width: var(--measure); padding: 0; }
+.col-vi > :last-child, .col-vi .md > :last-child, .col-ja .md > :last-child { margin-bottom: 0; }
 .col-ja { min-width: 0; background: var(--ja-surface); border-radius: var(--radius-md); padding: var(--space-4); }
 .col-ja .tag-ja { display: block; margin-bottom: var(--space-1); }
 .col-vi[data-stale="true"] .md { color: var(--ink-muted); }
+.title-text { margin: 0; }
 .placeholder { margin: 0; color: var(--ink-muted); }
 .empty-text { margin: 0; color: var(--ink-muted); }
 .section-title { margin: var(--space-8) 0 var(--space-2); }
@@ -100,7 +102,8 @@
 
 /* Chế độ Chỉ tiếng Việt */
 [data-view-mode="vi"] .col-head { display: none; }
-[data-view-mode="vi"] .block:not([data-ja-open="true"]) { grid-template-columns: minmax(0, var(--measure)); }
+/* Đóng: cột Việt giữ bề rộng đọc, meta vẫn trải hết hàng nên nút "Xem bản gốc" cùng một chỗ (mép phải) với lúc mở. */
+[data-view-mode="vi"] .block:not([data-ja-open="true"]) { grid-template-columns: minmax(0, var(--measure)) minmax(0, 1fr); }
 .ja-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ai); font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
 .ja-toggle:hover { background: var(--ai-soft); }
 .ja-toggle .chev { width: 12px; height: 12px; }
@@ -133,7 +136,6 @@
   .page { padding: var(--space-4); }
   .col-head { display: none; }
   .block { grid-template-columns: minmax(0, 1fr); }
-  .col-vi { padding: var(--space-2) 0; }
 }
 
 /* Bổ sung */
