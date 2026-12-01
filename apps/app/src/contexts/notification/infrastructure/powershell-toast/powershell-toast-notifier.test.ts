@@ -68,6 +68,8 @@ describe("PowerShellToastNotifier", () => {
   it.each([
     ["https://evil.example/", "Tiêu đề"],
     ["http://localhost.evil/", "Tiêu đề"],
+    ["http://localhost:@evil.com/", "Tiêu đề"],
+    ["http://user@localhost:4317/", "Tiêu đề"],
     ["http://localhost:4317/", "   "],
   ])("bad_toast (%s, %j) và không spawn", async (openUrl, title) => {
     const spy = vi.fn();

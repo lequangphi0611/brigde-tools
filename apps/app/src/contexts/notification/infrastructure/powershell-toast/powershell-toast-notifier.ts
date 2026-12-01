@@ -16,6 +16,16 @@ export interface PowerShellToastNotifierOptions {
 
 export const LOCAL_URL_PREFIX = "http://localhost:";
 
+/** `launch` chỉ được là `http://localhost:<port>/…` thật sự: không userinfo, không host khác (parse bằng URL, không so tiền tố). */
+function isLocalLaunchUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return u.protocol === "http:" && u.hostname === "localhost" && u.username === "" && u.password === "" && u.port !== "";
+  } catch {
+    return false;
+  }
+}
+
 export function defaultPowerShellPath(env: NodeJS.ProcessEnv = process.env): string {
   const root = env.SystemRoot;
   return root ? path.win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : "powershell.exe";
@@ -36,7 +46,7 @@ export class PowerShellToastNotifier implements Notifier {
   }
 
   async notify(toast: Toast): Promise<void> {
-    if (toast.title.trim() === "" || !toast.openUrl.startsWith(LOCAL_URL_PREFIX)) throw new ToastFailure("bad_toast");
+    if (toast.title.trim() === "" || !isLocalLaunchUrl(toast.openUrl)) throw new ToastFailure("bad_toast");
     const stdin = `${Buffer.from(buildToastXml(toast), "utf8").toString("base64")}\n`;
     const args = [...this.prefixArgs, "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedToastScript()];
 
