@@ -1,8 +1,11 @@
+import { InboxPage } from "./pages/InboxPage.tsx";
+import { IssuePage } from "./pages/IssuePage.tsx";
+import { NotFoundPage } from "./pages/NotFoundPage.tsx";
+import { parseRoute } from "./lib/route.ts";
+
 export function App() {
-  return (
-    <main>
-      <h1>Inbox</h1>
-      <p data-testid="inbox-empty">Chưa có issue nào.</p>
-    </main>
-  );
+  const route = parseRoute(location.pathname);
+  if (route.kind === "inbox") return <InboxPage />;
+  if (route.kind === "issue") return <IssuePage key={route.id} issueId={route.id} />;
+  return <NotFoundPage />;
 }
