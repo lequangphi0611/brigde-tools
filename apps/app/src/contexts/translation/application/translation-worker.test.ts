@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/st
 import { ControllableClock } from "../../../test-harness/fakes.ts";
 import { RecordingEventBus } from "../../../test-harness/recording-event-bus.ts";
 import { DEFAULT_RETRY_POLICY, type RetryPolicy } from "../domain/retry-decision.ts";
+import { cliConcurrency } from "../infrastructure/cli-concurrency.ts";
 import { SqliteTranslationCache } from "../infrastructure/sqlite-translation-cache.ts";
 import { SqliteTranslationJobRepository } from "../infrastructure/sqlite-translation-job-repository.ts";
 import type { ContentKind, IssueContentReader, IssueContentView, ReadContent } from "./issue-content-reader.port.ts";
@@ -689,5 +690,37 @@ describe("006c AC-5 recover không chạy khi đang có job", () => {
     env.probe.hold = false;
     env.probe.pending.splice(0).forEach((p) => p.release());
     await env.worker.drain();
+  });
+});
+
+describe("006c AC-2 worker đọc concurrency từ file mỗi lần bơm", () => {
+  it("1 → 2 không dựng lại worker; giảm về 1 khi 2 job đang chạy thì không lấy thêm tới khi hết", async () => {
+    const file = path.join(env.dir, "cli.json");
+    const write = (n: number) => writeFileSync(file, JSON.stringify({ command: "/x/node", concurrency: n }));
+    write(1);
+    env.concurrencyFn = cliConcurrency(file);
+    env.open();
+    for (const id of ["A", "B", "C"]) {
+      env.reader.set(id, [[`title:${id}`, "title", `題名${id}`]]);
+      env.enqueue(id, [`title:${id}`], "new_issue", iso("10:0" + (id.charCodeAt(0) - 64)));
+    }
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    expect(env.probe.pending).toHaveLength(1);
+    write(2);
+    env.worker.pump();
+    await flush();
+    expect(env.probe.pending).toHaveLength(2);
+    write(1);
+    env.probe.pending.shift()!.release();
+    await flush();
+    expect(env.probe.calls).toHaveLength(2); // job C chưa được lấy: còn 1 job đang chạy, giới hạn 1
+    env.probe.hold = false;
+    env.probe.pending.shift()!.release();
+    await flush();
+    await env.worker.drain();
+    expect(env.probe.calls).toHaveLength(3);
+    expect(env.repo.list()).toEqual([]);
   });
 });
