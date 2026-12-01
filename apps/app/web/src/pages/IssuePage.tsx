@@ -10,7 +10,7 @@ import { loadViewMode, saveViewMode, type ViewMode } from "../lib/view-mode.ts";
 
 /** Trang issue: khung + các state toàn trang (nội dung ở bước sau). */
 export function IssuePage({ issueId }: { readonly issueId: string }) {
-  const { value, retry } = usePolled(issueId, () => fetchIssuePage(issueId));
+  const { value, retry } = usePolled(issueId, (signal) => fetchIssuePage(issueId, signal));
   const [mode, setMode] = useState<ViewMode>(() => loadViewMode());
   // Lựa chọn mở/đóng bản gốc theo khối ở chế độ "vi"; không lưu, reset khi đổi chế độ.
   const [jaOverride, setJaOverride] = useState<ReadonlyMap<string, boolean>>(new Map());
