@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
+type PluggableList = NonNullable<ComponentProps<typeof ReactMarkdown>["remarkPlugins"]>;
 
 /**
  * Renderer markdown an toàn cho body/comment (ADR-0014): GFM + HTML thô qua `rehype-raw`, rồi `rehype-sanitize`
@@ -19,10 +20,10 @@ const schema = {
  * không nuốt các dòng markdown phía sau cho tới dòng trống (khối HTML kiểu CommonMark loại 7). Sau đó `rehype-raw` + `rehype-sanitize`
  * vẫn lọc như thường. Ghi nhận ở ADR-0014.
  */
-function remarkNoHtmlFlow(this: { data(): Record<string, unknown> }): void {
+const remarkNoHtmlFlow = function (this: { data(): Record<string, unknown> }): void {
   const data = this.data() as { micromarkExtensions?: unknown[] };
   (data.micromarkExtensions ??= []).push({ disable: { null: ["htmlFlow"] } });
-}
+} as unknown as PluggableList[number];
 
 const SAFE_HREF = /^(?:https?:|mailto:)/i;
 const SAFE_SRC = /^https?:/i;
