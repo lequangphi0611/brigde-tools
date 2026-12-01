@@ -47,9 +47,16 @@ Vị trí: `apps/app/src/contexts/translation/{domain,application,infrastructure
 - Thử lại: lỗi tạm thời (`timeout`/`process_failed`/`bad_output`/`internal`) tới `maxAttempts`, delay `min(base × 2^(n−1), max)`; `input_too_large` → `failed` ngay; `not_configured` → chờ `retryMaxDelaySec`, không tính lần thử. Trả về `queued`/`failed` khi đã có job `queued` cùng issue → gộp vào job đó.
 - Khởi động (`recover`): `running` → `queued`, giữ `attempts`; `attempts ≥ maxAttempts` → `failed` `internal`. Job `failed` không tự mở lại. Job `failed` `input_too_large` gặp thay đổi mới: mục cũ bị bỏ, job mới chỉ có mục mới; lỗi sau khi dịch (lưu kết quả, event handler, đọc nội dung) đưa job về `queued`/`failed` như lỗi `internal`.
 - Thời gian từ `Clock` (ADR-0008).
+- (006c, draft) `complete` / `reschedule` / `fail` chỉ chuyển job đang `running` (job khác → lỗi, transaction rollback). Job đã được xử lý (thành công, thử lại, lỗi, bỏ) không bị đưa về `internal` lần nữa vì lỗi xảy ra sau đó (vd. in log lỗi). `recover` chỉ chạy khi worker không có job đang chạy.
+
+### Vòng lặp ở nhánh thật (006c, draft)
+- `start()` bơm ngay; bơm lại khi (a) một job xong, (b) `nudge()` sau mỗi chu kỳ poll (sau commit, không gọi từ handler của bus), (c) timer tới `nextAttemptAt` sớm nhất, (d) nhịp an toàn; một timer duy nhất `clamp(nextAttemptAt sớm nhất − now, 1s, 60s)`, tính lại theo `Clock` mỗi lần thức (chịu được máy ngủ, đồng hồ nhảy). Hẹn giờ tiêm vào.
+- `stop()` huỷ timer và `nudge` chờ, không lấy job mới; job đang chạy không bị huỷ (không kill process `claude`), lần khởi động sau `recover`.
+- Thứ tự ở `pnpm start`: server lên → `recover` (`[queue] START …`) → `worker.start()` → `scheduler.start()`. Tắt (SIGINT/SIGTERM): `worker.stop()` → `scheduler.stop()` → `[queue] STOP running=<n>` → server → DB.
+- `concurrency` đọc đồng bộ từ cấu hình Claude CLI mỗi lần bơm (adapter phía app, `checkCliConfig`); lỗi → 2. `RetryPolicy` từ `AppConfig.translationQueue`.
 
 ### Ports
-- `TranslationJobRepository` (đồng bộ) → `SqliteTranslationJobRepository` (migration `0004-translation-job.sql`).
+- `TranslationJobRepository` (đồng bộ) → `SqliteTranslationJobRepository` (migration `0004-translation-job.sql`); 006c thêm `earliestNextAttemptAt(now)` cho timer của vòng lặp.
 - `IssueContentReader` (đồng bộ) → `TrackingIssueContentReader` (bọc `TrackingRepository`, ACL).
 - Dùng `Translator` (đã bọc `CachingTranslator`), `UnitOfWork`, `DomainEventPublisher`, `Clock`.
 
