@@ -44,7 +44,8 @@ Là người dùng theo dõi board Projects v2 tiếng Nhật, tôi muốn mở 
   - Link sang issue trên GitHub (`issue.url`), `repo#number`.
   - Render markdown an toàn (ADR-0014): GFM, code block/inline code nguyên văn, HTML lọc theo danh sách cho phép, comment HTML ẩn, URL lọc scheme.
   - 404 khi id không có trong DB; trạng thái lỗi tải + nút thử lại.
-  - Tự cập nhật 3 giây/lần khi tab hiện; dừng khi tab ẩn, tải lại ngay khi hiện lại.
+  - Tự cập nhật 3 giây/lần khi tab hiện; dừng khi tab ẩn, tải lại ngay khi hiện lại. Lần tải nền lỗi: giữ nội dung, hiện dòng "Không cập nhật được, đang thử lại…".
+  - (GATE 2) Breadcrumb "Inbox", "Cập nhật trên GitHub lúc …"; chế độ hiển thị Song song / Chỉ tiếng Việt (nhớ trong `localStorage`, dùng chung mọi issue), nút "Xem bản gốc" từng khối ở chế độ vi.
   - Kiểm `Host` cho mọi request; header CSP cho trang HTML.
   - Danh sách tối thiểu ở `/` + `GET /api/issues` (Câu 1), không lọc theo project.
   - Harness: `seedIssues` nhận `state` (và `status` tuỳ chọn) từng issue; giữ một lần dịch ở trạng thái "đang dịch".
@@ -95,20 +96,20 @@ Là người dùng theo dõi board Projects v2 tiếng Nhật, tôi muốn mở 
 
   (Theo index unique, một issue có tối đa một job `queued`/`failed` và một job `running`; một nội dung có thể nằm trong cả job `running` lẫn job `queued` khi bị sửa trong lúc đang dịch → hiện `running`.)
 
-| Hiển thị (đề xuất copy, chốt ở bước design) | `translation` | `job.state` | Cột Việt |
+| Nhãn (`content-status`, copy đã chốt GATE 2) | `translation` | `job.state` | Cột Việt |
 |---|---|---|---|
-| Đã dịch (không nhãn) | hiện hành | `null` | bản dịch |
-| Đang chờ dịch | `null` | `queued` | ô trống có nhãn |
-| Đang dịch | `null` | `running` | ô trống có nhãn |
-| Dịch lỗi (*lý do*), thử lại lúc *HH:mm* | `null` | `retrying` | ô trống có nhãn |
-| Dịch lỗi (*lý do*) | `null` | `failed` | ô trống có nhãn + "Sẽ dịch lại khi nội dung trên GitHub thay đổi." |
-| Chưa dịch | `null` | `null` | ô trống có nhãn |
-| Bản dịch cũ (nội dung gốc đã sửa) + nhãn job nếu có | cũ | bất kỳ | bản dịch cũ, đánh dấu rõ |
-| Đã dịch + nhãn job (vd. "Đang chờ dịch") | hiện hành | khác `null` | bản dịch (hiếm: sửa rồi sửa lại như cũ) |
+| (không nhãn) | hiện hành | `null` | bản dịch |
+| "Đang chờ dịch" (`queued`) | `null` | `queued` | "Bản dịch sẽ hiện ở đây khi dịch xong." |
+| "Đang dịch" (`running`) | `null` | `running` | "Bản dịch sẽ hiện ở đây khi dịch xong." |
+| "Dịch lỗi (*lý do*), thử lại lúc *giờ* (định dạng ở mục UI)" (`retrying`); `nextAttemptAt` null → "Dịch lỗi (*lý do*), thử lại sớm" | `null` | `retrying` | "Bản dịch sẽ hiện ở đây khi dịch xong." |
+| "Dịch lỗi (*lý do*)" (`failed`) | `null` | `failed` | "Sẽ dịch lại khi nội dung trên GitHub thay đổi." |
+| "Chưa dịch" (`untranslated`) | `null` | `null` | "Nội dung này chưa được dịch." |
+| "Bản dịch cũ" (`content-stale`) + nhãn job nếu có | cũ | bất kỳ | "Nội dung gốc đã sửa sau lần dịch này." rồi bản dịch cũ (chữ `--ink-muted`) |
+| nhãn job | hiện hành | khác `null` | bản dịch (hiếm: sửa rồi sửa lại như cũ) |
 
-Lý do lỗi (`lastError` → chữ; đề xuất, chốt ở design): `timeout` → "quá thời gian", `process_failed` → "Claude CLI lỗi", `bad_output` → "kết quả dịch không hợp lệ", `input_too_large` → "nội dung quá dài", `not_configured` → "Claude CLI chưa được cấu hình", `internal` → "lỗi nội bộ". Mã gốc nằm ở thuộc tính `data-error-code` để e2e không phụ thuộc copy.
+Lý do lỗi (`lastError` → chữ, đã chốt): `timeout` → "quá thời gian", `process_failed` → "Claude CLI lỗi", `bad_output` → "kết quả dịch không hợp lệ", `input_too_large` → "nội dung quá dài", `not_configured` → "Claude CLI chưa được cấu hình", `internal` → "lỗi nội bộ", mã khác → "lỗi không rõ". Mã gốc ở `data-error-code` để e2e không phụ thuộc copy.
 
-Nội dung có `source` rỗng hoặc chỉ khoảng trắng (body trống — GitHub cho phép): cả hai cột hiện "Không có mô tả." / tương tự cho comment, **không** có nhãn trạng thái.
+Nội dung có `source` rỗng hoặc chỉ khoảng trắng: body → "Không có mô tả.", comment → "Không có nội dung." ở cả hai cột, **không** nhãn trạng thái, không nút "Xem bản gốc".
 
 ### Markdown (ADR-0014)
 - Body và comment (cả hai cột) render GFM: đoạn, heading, danh sách, bảng, trích dẫn, code block có fence (giữ nguyên từng ký tự, kể cả tiếng Nhật trong code), inline code, link, ảnh, autolink URL.
@@ -132,20 +133,25 @@ Nội dung có `source` rỗng hoặc chỉ khoảng trắng (body trống — G
 | Giữ lần dịch: các lần gọi engine kế tiếp treo tới khi thả | `POST /__test__/translator/hold`, `POST /__test__/translator/release` | `holdTranslations()`, `releaseTranslations()` | AC-7 |
 | Bắt đầu dịch không chờ xong (`worker.pump()`) | `POST /__test__/translate/start` | `startTranslation()` | AC-7 (sau đó `releaseTranslations()` → `runTranslation()` để chờ xong) |
 
+Không thêm endpoint harness cho lỗi tải / lỗi tự cập nhật (AC-18, AC-28): dùng `page.route("**/api/issues/**", r => r.abort())` của Playwright rồi `page.unroute(...)`. Đơn giản nhất (không đụng server, không thêm trạng thái vào app fake), và chỉ chặn request API của trình duyệt, không chặn HTML. Đây là ngoại lệ có chủ đích với quy tắc "e2e chỉ đi qua `harness`": hệ ngoài ở đây là chính API của app nhìn từ trình duyệt.
+
+Giờ trình duyệt: e2e đặt `page.clock.setFixedTime(<giờ của đồng hồ fake>)` (Playwright ≥ 1.45; repo dùng 1.63) **trước** `page.goto`, để quy tắc "hôm nay / khác ngày / khác năm" tất định. `setFixedTime` chỉ cố định `Date`, timer vẫn chạy (tự cập nhật 3 giây không bị ảnh hưởng). Khi test đổi đồng hồ fake qua ngày khác thì đặt lại giờ trình duyệt cho khớp.
+
 `/reset` thả mọi lần gọi đang treo (rồi xoá trạng thái hold) để test sau không bị kẹt. Không cần endpoint nạp thẳng bản dịch/job vào DB: mọi trạng thái đạt được qua đường thật `seedIssues` → `runPoll` → `runTranslation`/`failTranslations`/`setClock` (khoá hành vi, không khoá chi tiết bảng).
 
 Lưu ý cho e2e-writer: `FakeTranslator` trả `"[vi] " + text`; body bắt đầu bằng cú pháp khối (`#`, `-`, ```` ``` ````) sẽ bị tiền tố `[vi] ` làm hỏng khối đầu tiên của bản Việt → đặt một dòng chữ thường trước. Đoạn chỉ gồm phần giữ nguyên (vd. chỉ code block) được trả nguyên văn không có tiền tố. Chu kỳ poll đầu sau reset là BASELINE (không phát event).
 
 ## Acceptance criteria
-Dữ liệu chung (trừ khi ghi khác): đồng hồ fake `2026-12-01T03:00:00Z`; trình duyệt `timezoneId: "Asia/Ho_Chi_Minh"`; "issue mới A" = sau `reset`, `seedIssues([])` → `runPoll()` (BASELINE) → `seedIssues([A])` với A: `nodeId "I_A"`, `repo "acme/web"`, `number 12`, `url "https://ghes.example/acme/web/issues/12"`, title `ログイン画面が崩れる`, body có một dòng chữ tiếng Nhật, comment `C1` (tác giả `tanaka`) → `runPoll()` (phát hiện). `RetryPolicy` mặc định của chế độ fake: 3 lần, 60s, trần 1800s.
+Dữ liệu chung (trừ khi ghi khác): đồng hồ fake `2026-12-01T03:00:00Z`; trình duyệt `timezoneId: "Asia/Ho_Chi_Minh"` và `page.clock.setFixedTime("2026-12-01T03:00:00Z")` (hôm nay = 01/12 theo giờ trình duyệt); localStorage trống (mặc định chế độ Song song); "issue mới A" = sau `reset`, `seedIssues([])` → `runPoll()` (BASELINE) → `seedIssues([A])` với A: `nodeId "I_A"`, `repo "acme/web"`, `number 12`, `url "https://ghes.example/acme/web/issues/12"`, title `ログイン画面が崩れる`, body có một dòng chữ tiếng Nhật, comment `C1` (tác giả `tanaka`) → `runPoll()` (phát hiện). `RetryPolicy` mặc định của chế độ fake: 3 lần, 60s, trần 1800s.
 
 ```gherkin
 Scenario: AC-1 Đọc issue đã dịch, Việt và Nhật cạnh nhau
   Given issue mới A đã được dịch (runTranslation)
   When tôi mở "/issues/I_A"
-  Then heading của trang là "[vi] ログイン画面が崩れる" và ngay cạnh có title gốc "ログイン画面が崩れる"
+  Then h1 là "[vi] ログイン画面が崩れる" (data-testid "issue-title-vi", lang="vi") và dòng dưới có title gốc "ログイン画面が崩れる" (data-testid "issue-title-ja", lang="ja")
+  And các khối có tên "Tiêu đề", "Mô tả", và có heading "Bình luận (1)"
   And khối body có bản Việt "[vi] …" và bản Nhật nguyên văn, khối Nhật có lang="ja"
-  And có đúng một khối comment, hiện tác giả "tanaka", giờ tạo theo giờ địa phương, bản Việt và bản Nhật
+  And có đúng một khối comment, hiện tác giả "tanaka" (content-author) và giờ tạo theo giờ trình duyệt (content-created-at, vd. "10:00" với createdAt 03:00:00Z), bản Việt và bản Nhật
   And không khối nào có nhãn trạng thái dịch
 
 Scenario: AC-2 Thứ tự comment
@@ -198,8 +204,8 @@ Scenario: AC-6 Đang chờ dịch
   Given issue mới A, chưa chạy runTranslation
   When tôi mở trang của A
   Then title, body và comment C1 đều có nhãn "Đang chờ dịch" (data-status "queued")
-  And cột Nhật hiện nguyên văn, cột Việt không có bản dịch
-  And heading của trang là title gốc "ログイン画面が崩れる"
+  And cột Nhật hiện nguyên văn, cột Việt hiện "Bản dịch sẽ hiện ở đây khi dịch xong."
+  And h1 là title gốc "ログイン画面が崩れる" với data-testid "issue-title-ja" và lang="ja", không có phần tử "issue-title-vi"
 
 Scenario: AC-7 Đang dịch
   Given issue mới A
@@ -213,8 +219,7 @@ Scenario: AC-8 Dịch lỗi, sẽ thử lại
   Given issue mới A
   And failTranslations(1, "timeout") rồi runTranslation
   When tôi mở trang của A
-  Then các khối có nhãn trạng thái data-status "retrying", data-error-code "timeout", chữ "quá thời gian"
-  And hiện giờ thử lại "10:01" (03:01Z theo Asia/Ho_Chi_Minh), thuộc tính data-next-attempt-at "2026-12-01T03:01:00.000Z"
+  Then nhãn của các khối là "Dịch lỗi (quá thời gian), thử lại lúc 10:01" với data-status "retrying", data-error-code "timeout", data-next-attempt-at "2026-12-01T03:01:00.000Z" (03:01Z là 10:01 Asia/Ho_Chi_Minh, cùng ngày với giờ trình duyệt nên chỉ HH:mm)
   When đặt đồng hồ "2026-12-01T03:01:00Z" và runTranslation
   Then trong vòng 10 giây, không tải lại trang, các khối hiện bản Việt, nhãn lỗi biến mất
 
@@ -222,8 +227,8 @@ Scenario: AC-9 Dịch lỗi, không tự thử lại
   Given issue mới A
   And failTranslations(1, "input_too_large") rồi runTranslation
   When tôi mở trang của A
-  Then các khối có data-status "failed", data-error-code "input_too_large", chữ "nội dung quá dài"
-  And có câu "Sẽ dịch lại khi nội dung trên GitHub thay đổi."
+  Then nhãn của các khối là "Dịch lỗi (nội dung quá dài)" với data-status "failed", data-error-code "input_too_large"
+  And cột Việt có câu "Sẽ dịch lại khi nội dung trên GitHub thay đổi."
   And không có giờ thử lại
 
 Scenario: AC-10 Bản dịch cũ khi nội dung gốc bị sửa
@@ -231,7 +236,7 @@ Scenario: AC-10 Bản dịch cũ khi nội dung gốc bị sửa
   And seedIssues với A có body mới "修正後の本文" và updatedAt muộn hơn, rồi runPoll
   When tôi mở trang của A
   Then cột Nhật của body là "修正後の本文"
-  And cột Việt của body vẫn hiện bản dịch cũ, có nhãn "Bản dịch cũ" (data-stale "true") và nhãn "Đang chờ dịch"
+  And cột Việt của body (data-stale="true") có nhãn "Bản dịch cũ" (data-testid "content-stale"), nhãn "Đang chờ dịch", câu "Nội dung gốc đã sửa sau lần dịch này." và vẫn hiện bản dịch cũ
   And title và C1 không có nhãn
   When runTranslation
   Then trong vòng 10 giây, không tải lại trang, cột Việt của body là "[vi] 修正後の本文" và nhãn "Bản dịch cũ" biến mất
@@ -241,26 +246,26 @@ Scenario: AC-11 Nội dung lưu im lặng thì "Chưa dịch"
   And seedIssues([B]) với B có thêm comment mới C2 (createdAt sau mốc) và updatedAt muộn hơn, rồi runPoll
   And runTranslation
   When tôi mở trang của B
-  Then title, body và C0 có nhãn "Chưa dịch" (data-status "untranslated"), cột Nhật hiện nguyên văn
+  Then title, body và C0 có nhãn "Chưa dịch" (data-status "untranslated"), cột Việt hiện "Nội dung này chưa được dịch.", cột Nhật hiện nguyên văn
   And C2 hiện bản Việt, không nhãn
-  And heading của trang là title gốc của B
+  And h1 là title gốc của B (data-testid "issue-title-ja", lang="ja"), không có "issue-title-vi"
 
 Scenario: AC-12 Issue đã đóng
   Given issue mới A đã được dịch
   And seedIssues với A state "CLOSED" và updatedAt muộn hơn, rồi runPoll
   When tôi mở trang của A
-  Then có dấu "Đã đóng" (data-testid "issue-closed") kèm câu giải thích: không tự dịch và không báo nội dung mới của issue đã đóng
+  Then hộp "issue-closed" có nhãn "Đã đóng" và câu "Issue này đã đóng. App không tự dịch và không báo nội dung mới của issue đã đóng."
   And title, body, C1 vẫn hiện bản Việt và bản Nhật như trước
 
 Scenario: AC-13 Issue chỉ có mốc
   Given sau reset, seedIssues([B]) rồi runPoll (BASELINE)
   When tôi mở "/issues/" + node id của B
-  Then trang hiện thông báo "chưa tải nội dung" (data-testid "issue-not-loaded")
-  And không có link GitHub, không có khối nội dung nào
+  Then "issue-not-loaded" có h1 "Issue chưa tải nội dung" và hai câu "App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment." / "Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub."
+  And có breadcrumb "Inbox"; không có link GitHub, không có thanh "Hiển thị", không có khối nội dung nào
 
 Scenario: AC-14 Issue không tồn tại
   When tôi mở "/issues/khong-co-issue-nay"
-  Then trang hiện "Không tìm thấy issue" (data-testid "issue-not-found") và link về "/"
+  Then "issue-not-found" có h1 "Không tìm thấy issue", câu "App chưa có issue này. Có thể link đã sai, hoặc issue chưa được tải từ board." và link "Về Inbox" tới "/"
   And GET "/api/issues/khong-co-issue-nay" trả 404 với JSON {"error":"issue_not_found"}
 
 Scenario: AC-15 Body và comment rỗng
@@ -268,7 +273,7 @@ Scenario: AC-15 Body và comment rỗng
   And đã dịch
   When tôi mở trang của A
   Then khối body hiện "Không có mô tả." ở cả hai cột, không nhãn trạng thái
-  And khối comment rỗng hiện chữ tương ứng (chốt ở design), không nhãn trạng thái
+  And khối comment rỗng hiện "Không có nội dung." ở cả hai cột, không nhãn trạng thái
 
 Scenario: AC-16 Tự cập nhật khi có comment mới
   Given issue mới A đã được dịch, trang của A đang mở
@@ -284,7 +289,7 @@ Scenario: AC-18 Lỗi tải dữ liệu
   Given issue mới A
   And mọi request tới "/api/issues/*" bị chặn (page.route abort)
   When tôi mở trang của A
-  Then trang hiện "Không tải được issue" (data-testid "issue-load-error") với nút "Thử lại"
+  Then "issue-load-error" có "Không tải được issue", câu "App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại." và nút "Thử lại"
   When bỏ chặn và bấm "Thử lại"
   Then trang hiện issue A
 
@@ -293,10 +298,67 @@ Scenario: AC-19 Danh sách tối thiểu ở trang chủ
   And seedIssues([E, A]) rồi runPoll và runTranslation (A đã dịch)
   And seedIssues([E, A, D]) với D có updatedAt sớm hơn A, rồi runPoll (D mới, chưa dịch)
   When tôi mở "/"
-  Then heading "Inbox" vẫn hiện, không có "inbox-empty"
+  Then heading "Inbox" vẫn hiện kèm câu "Issue đã tải nội dung, mới cập nhật trước.", không có "inbox-empty"
   And danh sách có đúng hai dòng theo thứ tự A, D (E không có): dòng A là "[vi] ログイン画面が崩れる" + "acme/web#12", dòng D là title gốc của D
   When tôi bấm dòng A
   Then URL là "/issues/I_A" và trang issue A hiện ra
+
+Scenario: AC-25 Breadcrumb và giờ cập nhật trên GitHub
+  Given issue mới A với updatedAt "2026-12-01T02:59:00Z" đã được dịch
+  When tôi mở trang của A
+  Then có breadcrumb "Inbox" là link tới "/"
+  And dòng meta có "acme/web#12" và "Cập nhật trên GitHub lúc 09:59"
+  When tôi bấm "Inbox"
+  Then URL là "/" và heading "Inbox" hiện
+
+Scenario: AC-26 Chọn chế độ hiển thị và nhớ lựa chọn
+  Given issue mới A đã được dịch, và issue mới F đã được dịch
+  When tôi mở trang của A
+  Then "issue-page" có data-view-mode "parallel", "view-mode-parallel" có aria-pressed "true", "view-mode-vi" có aria-pressed "false"
+  And không có nút "content-toggle-ja" nào
+  When tôi bấm "Chỉ tiếng Việt"
+  Then "issue-page" có data-view-mode "vi", "view-mode-vi" có aria-pressed "true"
+  When tôi tải lại trang
+  Then vẫn ở chế độ "vi"
+  When tôi mở trang của F
+  Then F cũng ở chế độ "vi" (lựa chọn dùng chung mọi issue)
+  When tôi bấm "Song song"
+  Then data-view-mode "parallel" và mọi cột Nhật hiện
+
+Scenario: AC-27 Chế độ Chỉ tiếng Việt
+  Given issue mới A có comment C1 và comment rỗng C9; A được dịch
+  And seedIssues với A có thêm comment C3 (updatedAt muộn hơn), rồi runPoll (C3 đang chờ dịch)
+  And chế độ "vi" đã chọn
+  When tôi mở trang của A
+  Then không có hàng tiêu đề cột "Tiếng Việt" / "Bản gốc tiếng Nhật"
+  And title gốc ở đầu trang ("issue-title-ja") vẫn hiện
+  And khối title, body, C1 có data-ja-open "false", cột Nhật ẩn, nút "Xem bản gốc" với aria-expanded "false" và aria-controls trỏ tới id của cột Nhật của khối đó
+  And khối C9 (rỗng) không có nút "content-toggle-ja"
+  And khối C3 (chưa có bản Việt) có data-ja-open "true", cột Nhật hiện, nút "Ẩn bản gốc" với aria-expanded "true"
+  When tôi bấm "Xem bản gốc" ở khối C1
+  Then khối C1 có data-ja-open "true", cột Nhật hiện, nút đổi thành "Ẩn bản gốc" với aria-expanded "true"
+  When tôi bấm "Ẩn bản gốc" ở khối C1
+  Then cột Nhật của C1 ẩn lại
+  When tôi bấm "Xem bản gốc" ở khối C1 rồi tải lại trang
+  Then khối C1 lại có data-ja-open "false" (trạng thái mở không được nhớ)
+
+Scenario: AC-28 Lỗi khi tự cập nhật
+  Given issue mới A đã được dịch, trang của A đang mở và hiện đủ nội dung
+  When mọi request tới "/api/issues/*" bị chặn (page.route abort)
+  Then trong vòng 10 giây "issue-refresh-error" (role="status") hiện "Không cập nhật được, đang thử lại…"
+  And title, body, C1 vẫn hiện như trước, không có "issue-load-error"
+  When bỏ chặn
+  Then trong vòng 10 giây "issue-refresh-error" biến mất
+
+Scenario: AC-29 Định dạng giờ
+  Given issue mới A có comment Ca createdAt "2026-12-01T01:05:00Z", Cb createdAt "2026-11-28T07:20:00Z", Cc createdAt "2025-12-31T16:30:00Z" (A updatedAt muộn hơn cả ba)
+  When tôi mở trang của A (giờ trình duyệt "2026-12-01T03:00:00Z", Asia/Ho_Chi_Minh)
+  Then giờ tạo hiện lần lượt "08:05" (cùng ngày), "28/11 14:20" (khác ngày, cùng năm), "31/12/2025 23:30" (khác năm)
+  And mỗi phần tử giờ là <time> với datetime là ISO gốc
+
+Scenario: AC-30 Đường lạ
+  When tôi mở "/khong-co/trang-nay"
+  Then trang hiện "Không tìm thấy trang" và link "Về Inbox" tới "/"
 
 Scenario: AC-20 Từ chối Host lạ (DNS rebinding)
   Given app đang chạy
@@ -329,7 +391,7 @@ Scenario: AC-24 API không khớp route trả 404 JSON
 
 | AC | Khoá bằng | File |
 |---|---|---|
-| AC-1 … AC-19 | e2e | `e2e/specs/008-issue-page.spec.ts` |
+| AC-1 … AC-19, AC-25 … AC-30 | e2e | `e2e/specs/008-issue-page.spec.ts` (AC-18, AC-28 dùng `page.route`; mọi test đặt `page.clock.setFixedTime`) |
 | AC-20 | unit (Hono `app.request` với header Host) — Playwright `request` không đổi Host tin cậy được | `apps/app/src/server/app.test.ts` (đề xuất tên) |
 | AC-21 | e2e (đọc header của `page.goto`) + unit | `e2e/specs/008-issue-page.spec.ts`, `apps/app/src/server/app.test.ts` |
 | AC-22 | unit | `apps/app/src/contexts/translation/domain/content-translation-status.test.ts` |
@@ -346,14 +408,71 @@ Scenario: AC-24 API không khớp route trả 404 JSON
 - ADR cần viết: **ADR-0013** (read model ghép context ở tầng query, Proposed), **ADR-0014** (render markdown không tin cậy + CSP + kiểm Host, Proposed).
 
 ## UI (nếu có)
-_Chờ bước 2 (design). Yêu cầu cho design:_
-- Màn hình: trang issue (`/issues/:id`); danh sách tối thiểu ở `/` (không lọc project).
-- Mỗi nội dung một khối, bản Việt và bản Nhật **cạnh nhau theo từng khối** (dòng của khối thẳng hàng, không phải hai cột dài độc lập); cửa sổ hẹp thì xếp chồng Việt trên Nhật. Cột Nhật nền `--ja-surface`, nhãn JA màu `--shu` (design-tokens.md). Độ rộng đọc `--measure`.
-- Đầu trang: title Việt (thiếu thì title Nhật), title Nhật, `repo#number` là link GitHub, dấu "Đã đóng".
-- Nhãn trạng thái luôn có chữ (không chỉ màu): `--status-translating` cho đang chờ/đang dịch, `--status-failed` cho dịch lỗi/thử lại, nhãn "Bản dịch cũ" (đề xuất `--status-paused`/nền `--surface-2`, design chốt). Không dùng `--shu` cho lỗi.
-- State: đang tải, lỗi tải (nút Thử lại), không tìm thấy, chưa tải nội dung, đã đóng; nội dung rỗng.
-- Copy cuối cùng cho nhãn, lý do lỗi, câu giải thích.
-- `data-testid`/thuộc tính e2e cần có (tối thiểu): `issue-title-vi`, `issue-title-ja`, `issue-github-link`, `issue-closed`, `issue-not-loaded`, `issue-not-found`, `issue-load-error`; mỗi khối `data-testid="content"` + `data-content-id`, `data-kind`; trong khối: `content-vi`, `content-ja`, `content-author`, `content-created-at`; nhãn `content-status` với `data-status` (`queued`/`running`/`retrying`/`failed`/`untranslated`), `data-error-code`, `data-next-attempt-at`; bản dịch cũ `data-stale="true"`. dòng danh sách `issue-row` + `data-issue-id`.
+Kết quả design đã chốt ở GATE 2 (2026-12-01): canvas https://claude.ai/artifact/U2wjjYvEkbwZ93jMj1H9BJ (version 7). Artboard: 1 Main 1280 (trộn trạng thái, Song song), 1b Narrow 720, 1c Chỉ tiếng Việt, 1d Lỗi tự cập nhật, 2 Closed (theme tối), 3a Đang tải, 3b Lỗi tải, 3c Không tìm thấy, 3d Chưa tải nội dung, 4a Inbox, 4b Inbox rỗng. HTML/CSS của canvas chỉ để tham khảo; nguồn sự thật là mục này + AC. Mọi màu/khoảng cách lấy từ token (`tokens.css`), không viết mã màu; theme tối theo `prefers-color-scheme`.
+
+### Khung chung
+- `.page`: `max-width: var(--content-max)`, padding `--space-6 --space-8 --space-8`; nền `--bg`, chữ `--ink`.
+- Breadcrumb `<nav aria-label="Điều hướng">` chữ `t-meta` `--ink-muted`, link "Inbox" (`/`) màu `--ai`. Có ở trang issue (mọi state trừ "Không tìm thấy issue" dùng link "Về Inbox").
+- **Breakpoint 900px (literal):** `@media (max-width: 899px)`: padding `--space-4`, ẩn hàng tiêu đề cột, khối một cột (Việt trên, Nhật dưới).
+
+### Trang issue `/issues/:id`
+- `<main data-testid="issue-page" data-view-mode="parallel|vi">`.
+- **Đầu trang** (`header`, dọc, gap `--space-1`, đệm dưới `--space-6`):
+  - Có bản dịch title (hiện hành hoặc cũ): `<h1 class="t-title-page" lang="vi" data-testid="issue-title-vi">` = bản Việt; dòng dưới `t-body-ja` màu `--ink-muted`: nhãn "JA" (`--shu`, `t-label`) + `<span lang="ja" data-testid="issue-title-ja">` title gốc.
+  - Chưa có bản dịch title: `<h1 lang="ja" data-testid="issue-title-ja">` = title gốc, **không** có `issue-title-vi`, không có dòng title Nhật thứ hai.
+  - Dòng meta `t-meta` `--ink-muted`: link `issue-github-link` "`repo#number`" + icon mở ngoài (`target="_blank" rel="noopener noreferrer"`) · "Cập nhật trên GitHub lúc <time datetime=ghUpdatedAt>…</time>" · (khi có) `issue-refresh-error`.
+- **Đã đóng:** hộp `.notice` (`role="note"`, `data-testid="issue-closed"`, nền `--surface-1`, viền `--border`, bo `--radius-lg`, rộng tối đa `--measure`) ngay dưới đầu trang: nhãn trung tính "Đã đóng" + câu giải thích.
+- **Thanh "Hiển thị":** nhãn `t-label` "Hiển thị" + nhóm nút phân đoạn (`role="group"`, `data-testid="view-mode"`): "Song song" (`view-mode-parallel`), "Chỉ tiếng Việt" (`view-mode-vi`), `aria-pressed`; nút đang chọn nền `--ai-soft`, chữ `--ai`, có dấu tích; cao tối thiểu 44px; viền `--border-strong`.
+- **Hàng tiêu đề cột** (chỉ Song song, ≥ 900px, `aria-hidden`): "Tiếng Việt" | "JA Bản gốc tiếng Nhật".
+- **Khối nội dung** `<section data-testid="content" data-content-id data-kind>`: lưới 2 cột bằng nhau, gap `--space-6`, viền trên `--border`; hàng meta `t-meta` chiếm cả hai cột: tên khối **"Tiêu đề"** / **"Mô tả"**; comment: `<strong data-testid="content-author">` · `<time data-testid="content-created-at" datetime>`. Body không hiện tác giả (dữ liệu không có: `Content.author` của title/body luôn null — khác bản vẽ "Mô tả · tanaka"). Comment có `author` null hiện "Tài khoản đã xoá" (đề xuất, chưa có trong canvas).
+  - Cột Việt `content-vi` (`lang="vi"`, rộng tối đa `--measure`): khối nhãn (nếu có) rồi câu placeholder `t-meta` `--ink-muted` (nếu có) rồi markdown. `data-stale="true"` khi bản dịch cũ (chữ bản dịch `--ink-muted`).
+  - Cột Nhật `content-ja`: nền `--ja-surface`, bo `--radius-md`, padding `--space-4`, nhãn "JA" trên cùng, nội dung `lang="ja"` (`t-body-ja`).
+  - Nhãn: `content-status` (`data-status`, `data-error-code`, `data-next-attempt-at`): đang chờ/đang dịch màu `--status-translating` trên `--status-translating-bg`; dịch lỗi/thử lại `--status-failed` trên `--status-failed-bg`; "Chưa dịch" và "Bản dịch cũ" (`content-stale`) trung tính `--status-paused` trên `--surface-2`. Không dùng `--shu` cho lỗi.
+  - Trước các comment: `<h2 class="t-title-section">Bình luận (N)</h2>` (N = số comment). Không có comment → không có heading (đề xuất).
+- **Chế độ "Chỉ tiếng Việt"** (`data-view-mode="vi"`): ẩn hàng tiêu đề cột và cột Nhật của mọi khối; khối chỉ còn cột Việt rộng tới `--measure`; title Nhật ở đầu trang vẫn hiện. Mỗi khối không rỗng có nút `content-toggle-ja` ở cuối hàng meta ("Xem bản gốc" / "Ẩn bản gốc", `aria-expanded`, `aria-controls` = id cột Nhật của khối, chữ `--ai`, icon mũi tên xoay khi mở); khối mang `data-ja-open="true|false"`; khi mở thì khối hiện như Song song (màn hẹp: Nhật dưới Việt). Khối chưa có bản Việt (`translation = null`: untranslated/queued/running/retrying/failed) mặc định mở. Trạng thái mở không lưu: tải lại trang hoặc đổi chế độ thì về mặc định. Mặc định của một khối tính theo dữ liệu hiện tại cho tới khi user bấm nút của khối đó (bản dịch tới lúc tự cập nhật thì khối chưa bấm sẽ tự đóng bản gốc). Chế độ Song song không render nút.
+- **Lưu chế độ:** `localStorage` khoá `issuePage.viewMode` (đề xuất tên), giá trị `parallel`/`vi`, dùng chung mọi issue; đọc/ghi trong `try/catch`, lỗi hoặc giá trị lạ → `parallel`.
+- **Tự cập nhật:** 3 giây/lần khi tab hiện. Lần tải nền lỗi (đã có dữ liệu): giữ nội dung, hiện `issue-refresh-error` (`role="status"`, nhãn lỗi `--status-failed` có icon) trong dòng meta; lần tải sau thành công thì biến mất. Lần tải nền trả 404 (issue bị xoá khỏi DB, hiếm) → chuyển sang "Không tìm thấy issue".
+
+### State toàn trang
+| State | Nội dung |
+|---|---|
+| Đang tải (lần đầu) | khung xương `.skel` nền `--surface-2` + chữ "Đang tải issue…" (`data-testid="issue-loading"`, tuỳ chọn, không AC) |
+| Lỗi tải (lần đầu) | `.notice--error` (`data-testid="issue-load-error"`, nền `--status-failed-bg`, tiêu đề `--status-failed`): "Không tải được issue" + "App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại." + nút chính "Thử lại" (`--ai`/`--on-ai`, cao 44px) |
+| Không tìm thấy issue | `data-testid="issue-not-found"`: h1 "Không tìm thấy issue" + "App chưa có issue này. Có thể link đã sai, hoặc issue chưa được tải từ board." + link "Về Inbox" |
+| Đường lạ | h1 "Không tìm thấy trang" + link "Về Inbox" |
+| Chưa tải nội dung | breadcrumb + `data-testid="issue-not-loaded"`: h1 "Issue chưa tải nội dung" + "App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment." + (màu `--ink-muted`) "Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub." |
+
+### Danh sách ở `/`
+- Khối rộng tối đa `--measure`: h1 "Inbox" + câu phụ `--ink-muted` "Issue đã tải nội dung, mới cập nhật trước."; danh sách `<ul>` viền `--border`, mỗi dòng `data-testid="issue-row"` `data-issue-id` là một link cả dòng (hover `--surface-2`): title (Việt, thiếu thì Nhật với `lang="ja"`) + meta `repo#number`, nhãn "Đã đóng" khi đóng (`issue-row-closed`, tuỳ chọn, không AC).
+- Rỗng: giữ `<p data-testid="inbox-empty">Chưa có issue nào.</p>` + `<p>` riêng "Issue sẽ hiện ở đây khi app tải nội dung của issue từ board." (canvas 4b).
+
+### Copy đã chốt
+| Chỗ | Copy |
+|---|---|
+| Tên khối | "Tiêu đề", "Mô tả"; comment "<tác giả> · <giờ>"; heading "Bình luận (N)" |
+| Giờ (theo giờ trình duyệt) | hôm nay `HH:mm`; khác ngày cùng năm `dd/MM HH:mm`; khác năm `dd/MM/yyyy HH:mm` (24 giờ). Dùng cho giờ tạo comment, "Cập nhật trên GitHub lúc …", "thử lại lúc …" |
+| Meta đầu trang | "Cập nhật trên GitHub lúc <giờ>" |
+| Hiển thị | "Hiển thị", "Song song", "Chỉ tiếng Việt"; nút khối "Xem bản gốc" / "Ẩn bản gốc"; tiêu đề cột "Tiếng Việt", "Bản gốc tiếng Nhật" |
+| Nhãn / placeholder | xem bảng "Trạng thái dịch của nội dung" ở mục Thiết kế; lý do lỗi + "lỗi không rõ" |
+| Rỗng | body "Không có mô tả.", comment "Không có nội dung." |
+| Đã đóng | "Đã đóng" + "Issue này đã đóng. App không tự dịch và không báo nội dung mới của issue đã đóng." |
+| Tải | "Đang tải issue…"; lỗi "Không tải được issue" + "App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại." + "Thử lại"; lỗi tự cập nhật "Không cập nhật được, đang thử lại…" |
+| Không tìm thấy | "Không tìm thấy issue" + "App chưa có issue này. Có thể link đã sai, hoặc issue chưa được tải từ board." + "Về Inbox"; đường lạ "Không tìm thấy trang" |
+| Chưa tải nội dung | "Issue chưa tải nội dung" + "App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment." + "Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub." |
+| Danh sách | "Inbox", "Issue đã tải nội dung, mới cập nhật trước.", rỗng "Chưa có issue nào." |
+
+### Phần tử → `data-testid` / thuộc tính
+| Phần tử | testid / thuộc tính |
+|---|---|
+| Trang issue | `issue-page`, `data-view-mode` |
+| Title | `issue-title-vi` (h1, `lang="vi"`, chỉ khi có bản dịch), `issue-title-ja` (dòng dưới, hoặc h1 `lang="ja"` khi chưa dịch) |
+| Link GitHub | `issue-github-link` |
+| Đã đóng | `issue-closed` |
+| Chế độ | `view-mode`, `view-mode-parallel`, `view-mode-vi` (`aria-pressed`) |
+| Khối | `content` + `data-content-id`, `data-kind`, `data-ja-open` (chỉ chế độ vi) |
+| Trong khối | `content-vi` (`data-stale`), `content-ja` (`id` cho `aria-controls`), `content-author`, `content-created-at` (`<time datetime>`), `content-status` (`data-status`, `data-error-code`, `data-next-attempt-at`), `content-stale`, `content-toggle-ja` (`aria-expanded`, `aria-controls`) |
+| State | `issue-loading` (tuỳ chọn), `issue-load-error`, `issue-refresh-error` (`role="status"`), `issue-not-found`, `issue-not-loaded` |
+| Danh sách | `issue-row` + `data-issue-id`, `issue-row-closed` (tuỳ chọn), `inbox-empty` |
 
 ## Ngoài phạm vi
 - Nút Dịch ngay / dịch lại (011, đã kéo lên M2 ngay sau 007), huỷ/dừng job, trang hàng đợi (006b), listen/unlisten issue (006b/019).
@@ -391,10 +510,11 @@ _Chờ bước 2 (design). Yêu cầu cho design:_
 2. **Port + adapter chỉ đọc:** `TranslationJobRepository.listTranslationsForIssue`, `listJobsForIssue`, `listTranslations(contentIds)`; `TrackingRepository.listRecentIssues(limit)`. Test adapter SQLite.
 3. **Read model:** `apps/app/src/queries/issue-page.ts` + `issue-list.ts`, ghép theo `ContentId`, thứ tự nội dung, DTO. AC-23 (phần query).
 4. **HTTP:** `GET /api/issues/:id`, `GET /api/issues`, 404 JSON cho `/api/*` lạ, middleware kiểm `Host` (allowlist là hằng số một chỗ), header CSP cho HTML; lắp query vào `Deps` ở `composition-root.ts` (cả fake và thật). AC-20, AC-21 (unit), AC-23 (phần JSON), AC-24; kiểm `%2F` (Cần kiểm chứng).
-5. **Harness:** `seedIssues` nhận `state`/`status`; `ScriptedTranslator.hold()/release()`; `POST /__test__/translator/hold|release`, `POST /__test__/translate/start`; `/reset` thả lần gọi treo; `Harness.holdTranslations()`, `releaseTranslations()`, `startTranslation()`; cập nhật bảng endpoint trong `docs/architecture/testing-harness.md`.
-6. **Web — khung:** router tối thiểu theo `location.pathname`, client API (fetch, lỗi, 404), tự tải lại 3 giây khi tab hiện, dừng khi ẩn (`visibilitychange`). Trang "Không tìm thấy" chung.
+5. **Harness** (lỗi tải / lỗi tự cập nhật dùng `page.route`, không thêm endpoint): `seedIssues` nhận `state`/`status`; `ScriptedTranslator.hold()/release()`; `POST /__test__/translator/hold|release`, `POST /__test__/translate/start`; `/reset` thả lần gọi treo; `Harness.holdTranslations()`, `releaseTranslations()`, `startTranslation()`; cập nhật bảng endpoint trong `docs/architecture/testing-harness.md`.
+6. **Web — khung:** router tối thiểu theo `location.pathname`, client API (fetch, lỗi, 404), tự tải lại 3 giây khi tab hiện, dừng khi ẩn (`visibilitychange`), dòng lỗi tự cập nhật; hàm định dạng giờ (hôm nay / khác ngày / khác năm); trang "Không tìm thấy trang". AC-28, AC-29, AC-30.
 7. **Web — renderer markdown an toàn** theo ADR-0014 (thêm `react-markdown`, `remark-gfm`, `rehype-raw`, `rehype-sanitize`), một component dùng cho cả hai cột. AC-4, AC-5.
-8. **Web — trang issue** theo design đã chốt ở mục UI: đầu trang, khối nội dung, nhãn trạng thái, các state. AC-1…3, AC-6…18, AC-21 (e2e).
+8. **Web — trang issue** theo design đã chốt ở mục UI: breadcrumb, đầu trang (quy ước title), khối nội dung, nhãn trạng thái, các state, breakpoint 900px. AC-1…3, AC-6…18, AC-21, AC-25 (e2e).
+8b. **Web — chế độ hiển thị:** nhóm "Hiển thị", `localStorage` (try/catch), chế độ vi + nút "Xem bản gốc" từng khối, tự mở khối chưa có bản Việt. AC-26, AC-27.
 9. **Web — danh sách tối thiểu** ở `/`. AC-19; smoke vẫn xanh.
 10. **Docs:** bỏ dấu draft của thuật ngữ 008 đã làm, ADR-0013/0014 → Accepted sau review, ghi route `/issues/:id` cho 007 trong `docs/domain/bounded-contexts/notification.md`, cập nhật câu trạng thái trong `CLAUDE.md` (cần user đồng ý). `pnpm verify` xanh.
 
@@ -405,3 +525,4 @@ _Chờ bước 2 (design). Yêu cầu cho design:_
 | GATE 1 — trả lời câu hỏi | 2026-12-01 | User trả lời 7 câu: (1) danh sách tối thiểu ở `/`, không lọc project; (2) route node id, URL không chứa project; (3) react-markdown + remark-gfm + rehype-raw + rehype-sanitize; (4) kiểm Host (allowlist hằng số) + CSP ở 008, định hướng sau MVP chia sẻ chỉ xem + đăng nhập (`vision.md`); (5) không link comment; (6) giữ "Chưa dịch", kéo 011 lên M2 sau 007; (7) tự cập nhật 3s, dừng khi tab ẩn. Không đổi AC (AC-19 thành bắt buộc). Phát hiện: bảng `issue` một `project_id` → ghi vào 013 (roadmap) và `tracking.md`. Spec vẫn draft |
 | GATE 1 | 2026-12-01 | User chuyển sang design = duyệt. Spec approved |
 | 2 Design | 2026-12-01 | Designer (subagent opus, Design Artifact) vẽ 9 artboard trên canvas https://claude.ai/artifact/U2wjjYvEkbwZ93jMj1H9BJ (gắn GH Issue Translator Design System). User chốt: giữ breadcrumb "Inbox", meta "Cập nhật trên GitHub lúc…", dòng lỗi tự cập nhật (cần thêm AC); câu dưới "Chưa dịch" = "Nội dung này chưa được dịch.". Tạo agent `designer` và đưa vào bước 2 của `/feature`. Chờ user review canvas (GATE 2) |
+| GATE 2 | 2026-12-01 | User duyệt design canvas version 7 (https://claude.ai/artifact/U2wjjYvEkbwZ93jMj1H9BJ); designer chạy 2 vòng (vòng 2 bằng agent `designer`). Mục UI ghi bố cục, token, copy, testid. Quyết định thêm: breadcrumb "Inbox" + "Cập nhật trên GitHub lúc …" (AC-25); chế độ Song song / Chỉ tiếng Việt nhớ trong localStorage dùng chung (AC-26); chế độ vi ẩn cột Nhật, nút "Xem bản gốc" từng khối, khối chưa có bản Việt tự mở (AC-27); dòng lỗi tự cập nhật (AC-28, dùng `page.route`); thêm AC-29 định dạng giờ, AC-30 đường lạ. AC-1, 6, 8–15, 18, 19 sửa theo copy đã chốt. E2E đặt `page.clock.setFixedTime` |
