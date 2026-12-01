@@ -1,14 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FetchResult } from "../api/client.ts";
-import { createPollScheduler, sameJson } from "./poll-scheduler.ts";
+import { createPollScheduler, nextPolled, type Polled } from "./poll-scheduler.ts";
 
 export { REFRESH_INTERVAL_MS } from "./poll-scheduler.ts";
-
-export type Polled<T> =
-  | { readonly state: "loading" }
-  | { readonly state: "error" }
-  | { readonly state: "not_found" }
-  | { readonly state: "ok"; readonly data: T; readonly refreshError: boolean };
+export type { Polled } from "./poll-scheduler.ts";
 
 /**
  * Hook mỏng quanh `createPollScheduler` (logic lập lịch, timeout, visibility ở đó và có unit test).
@@ -30,15 +25,7 @@ export function usePolled<T>(
       load: (signal) => loadRef.current(signal),
       isVisible: () => document.visibilityState === "visible",
       onResult: (r) =>
-        setValue((prev) => {
-          if (r.kind === "ok") {
-            return prev.state === "ok" && !prev.refreshError && sameJson(prev.data, r.data)
-              ? prev
-              : { state: "ok", data: prev.state === "ok" && sameJson(prev.data, r.data) ? prev.data : r.data, refreshError: false };
-          }
-          if (r.kind === "not_found") return prev.state === "not_found" ? prev : { state: "not_found" };
-          return prev.state === "ok" ? (prev.refreshError ? prev : { ...prev, refreshError: true }) : prev.state === "error" ? prev : { state: "error" };
-        }),
+        setValue((prev) => nextPolled(prev, r)),
     });
     const onVisibility = (): void => scheduler.visibilityChanged();
     scheduler.start();

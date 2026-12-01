@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FetchResult } from "../api/client.ts";
-import { createPollScheduler, sameJson } from "./poll-scheduler.ts";
+import { createPollScheduler, nextPolled, sameJson, type Polled } from "./poll-scheduler.ts";
 
 const ok = (data: number): FetchResult<number> => ({ kind: "ok", data });
 
@@ -119,5 +119,40 @@ describe("sameJson", () => {
   it("so theo nội dung", () => {
     expect(sameJson({ a: [1, { b: 2 }] }, { a: [1, { b: 2 }] })).toBe(true);
     expect(sameJson({ a: 1 }, { a: 2 })).toBe(false);
+  });
+});
+
+describe("nextPolled", () => {
+  const loading: Polled<{ n: number }> = { state: "loading" };
+  const okState = (n: number, refreshError = false): Polled<{ n: number }> => ({ state: "ok", data: { n }, refreshError });
+
+  it("ok đầu tiên -> ok; JSON không đổi giữ nguyên tham chiếu (cả data lẫn state)", () => {
+    const a = nextPolled(loading, { kind: "ok", data: { n: 1 } });
+    expect(a).toEqual(okState(1));
+    expect(nextPolled(a, { kind: "ok", data: { n: 1 } })).toBe(a);
+    const b = nextPolled(a, { kind: "ok", data: { n: 2 } });
+    expect(b).toEqual(okState(2));
+  });
+
+  it("ok không đổi sau refreshError: xoá cờ nhưng giữ tham chiếu data", () => {
+    const prev = okState(1, true);
+    const next = nextPolled(prev, { kind: "ok", data: { n: 1 } });
+    expect(next).toEqual(okState(1));
+    expect(next.state === "ok" && next.data).toBe(prev.state === "ok" && prev.data);
+  });
+
+  it("lỗi nền khi đã có dữ liệu: giữ dữ liệu + refreshError, lặp lại giữ tham chiếu", () => {
+    const e = nextPolled(okState(1), { kind: "error" });
+    expect(e).toEqual(okState(1, true));
+    expect(nextPolled(e, { kind: "error" })).toBe(e);
+  });
+
+  it("lỗi lần đầu -> error; not_found thắng mọi trạng thái", () => {
+    const e = nextPolled(loading, { kind: "error" });
+    expect(e).toEqual({ state: "error" });
+    expect(nextPolled(e, { kind: "error" })).toBe(e);
+    const nf = nextPolled(okState(1), { kind: "not_found" });
+    expect(nf).toEqual({ state: "not_found" });
+    expect(nextPolled(nf, { kind: "not_found" })).toBe(nf);
   });
 });

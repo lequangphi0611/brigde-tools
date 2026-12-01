@@ -3,7 +3,7 @@
  * (loại 1 và 2): comment `<!--` … `-->` và `<pre|script|style|textarea>` … `</…>`. Khối kéo dài qua dòng trống tới khi gặp
  * chuỗi đóng, và gồm nốt phần còn lại của dòng đóng. Không có chuỗi đóng thì không nhận (rơi về HTML nội dòng).
  * Token dùng tên `htmlFlow`/`htmlFlowData` nên mdast-util-from-markdown biến thành nút `html`, rồi `rehype-raw` + `rehype-sanitize` lọc.
- * Bỏ qua thụt đầu dòng (khối chỉ nhận khi `<` ở cột 0).
+ * Chỉ nhận khi `<` ở cột 0 (thụt 1–3 khoảng trắng CommonMark vẫn nhận khối, construct này chưa hỗ trợ; 4 khoảng trắng là indented code).
  */
 type Code = number | null;
 interface Effects {
@@ -14,6 +14,7 @@ interface Effects {
 type State = (code: Code) => State | undefined;
 
 const RAW_TEXT_TAGS = new Set(["pre", "script", "style", "textarea"]);
+const CLOSE_RAW = /<\/(?:pre|script|style|textarea)>$/;
 const LT = 60;
 const BANG = 33;
 const DASH = 45;
@@ -23,7 +24,7 @@ const isNameEnd = (c: Code): boolean => c === null || isEol(c) || c === 32 || c 
 
 function tokenizeHtmlBlock(effects: Effects, ok: State, nok: State): State {
   let head = "";
-  let end = "";
+  let comment = true;
   let tail = "";
   let closed = false;
   let inData = false;
@@ -51,7 +52,8 @@ function tokenizeHtmlBlock(effects: Effects, ok: State, nok: State): State {
     }
     if (head === "<!-" && code === DASH) {
       effects.consume(code);
-      end = "-->";
+      comment = true;
+      tail = "--"; // `<!-->` và `<!--->` tự đóng cùng dòng (CommonMark)
       return body;
     }
     if (head.length >= 1 && head[0] === "<" && /^<[a-z]*$/i.test(head) && isLetter(code)) {
@@ -60,7 +62,7 @@ function tokenizeHtmlBlock(effects: Effects, ok: State, nok: State): State {
       return opening;
     }
     if (/^<[a-z]+$/i.test(head) && isNameEnd(code) && RAW_TEXT_TAGS.has(head.slice(1).toLowerCase())) {
-      end = `</${head.slice(1).toLowerCase()}>`;
+      comment = false;
       return body(code);
     }
     return nok(code);
@@ -70,6 +72,7 @@ function tokenizeHtmlBlock(effects: Effects, ok: State, nok: State): State {
     if (code === null) return closed ? finish(code) : nok(code);
     if (isEol(code)) {
       if (closed) return finish(code);
+      tail = ""; // chuỗi đóng không vắt qua dòng
       if (inData) effects.exit("htmlFlowData");
       inData = false;
       effects.enter("lineEnding");
@@ -83,8 +86,8 @@ function tokenizeHtmlBlock(effects: Effects, ok: State, nok: State): State {
     }
     effects.consume(code);
     if (!closed) {
-      tail = (tail + (code >= 0 ? String.fromCodePoint(code) : " ")).slice(-end.length).toLowerCase();
-      if (tail === end) closed = true;
+      tail = (tail + (code >= 0 ? String.fromCodePoint(code) : " ")).slice(-11).toLowerCase();
+      if (comment ? tail.endsWith("-->") : CLOSE_RAW.test(tail)) closed = true;
     }
     return body;
   };

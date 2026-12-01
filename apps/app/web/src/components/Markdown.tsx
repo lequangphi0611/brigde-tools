@@ -1,4 +1,4 @@
-import { memo, type ComponentProps } from "react";
+import { Component, memo, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
@@ -44,13 +44,40 @@ const components: ComponentProps<typeof ReactMarkdown>["components"] = {
   },
 };
 
+/** Fallback khi render markdown lỗi: văn bản gốc dạng chữ thô (text node, không HTML). `lang` do phần tử cha (cột) giữ. */
+export function RawTextFallback({ text }: { readonly text: string }) {
+  return <pre className="md-fallback">{text}</pre>;
+}
+
+interface BoundaryProps {
+  readonly text: string;
+  readonly children: ReactNode;
+}
+
+/**
+ * Error boundary cho từng lần render markdown: nội dung bệnh lý (vd. `<pre>` không đóng hàng trăm dòng làm
+ * `Maximum call stack size exceeded`) chỉ làm hỏng khối đó, trang và các khối khác vẫn chạy.
+ * Người dùng `key={text}` để tự reset khi `text` đổi.
+ */
+export class MarkdownBoundary extends Component<BoundaryProps, { hasError: boolean }> {
+  override state = { hasError: false };
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+  override render(): ReactNode {
+    return this.state.hasError ? <RawTextFallback text={this.props.text} /> : this.props.children;
+  }
+}
+
 /** `memo` theo `text`: poll 3 giây không parse lại markdown khi nội dung không đổi. */
 export const Markdown = memo(function Markdown({ text }: { readonly text: string }) {
   return (
-    <div className="md">
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkNoHtmlFlow]} rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]} components={components}>
-        {text}
-      </ReactMarkdown>
-    </div>
+    <MarkdownBoundary key={text} text={text}>
+      <div className="md">
+        <ReactMarkdown remarkPlugins={[remarkGfm, remarkNoHtmlFlow]} rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]} components={components}>
+          {text}
+        </ReactMarkdown>
+      </div>
+    </MarkdownBoundary>
   );
 });

@@ -85,3 +85,23 @@ export function createPollScheduler<T>(options: PollSchedulerOptions<T>): PollSc
 
 /** Hai dữ liệu JSON có cùng nội dung không (để giữ nguyên tham chiếu cũ, tránh render/parse lại). */
 export const sameJson = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+export type Polled<T> =
+  | { readonly state: "loading" }
+  | { readonly state: "error" }
+  | { readonly state: "not_found" }
+  | { readonly state: "ok"; readonly data: T; readonly refreshError: boolean };
+
+/**
+ * Gộp một kết quả poll vào trạng thái trước (thuần). Dữ liệu JSON không đổi thì trả đúng tham chiếu cũ;
+ * lỗi nền khi đã có dữ liệu giữ dữ liệu và bật `refreshError`; `not_found` luôn thắng; lỗi lần đầu là `error`.
+ */
+export function nextPolled<T>(prev: Polled<T>, result: FetchResult<T>): Polled<T> {
+  if (result.kind === "ok") {
+    if (prev.state === "ok" && sameJson(prev.data, result.data)) return prev.refreshError ? { state: "ok", data: prev.data, refreshError: false } : prev;
+    return { state: "ok", data: result.data, refreshError: false };
+  }
+  if (result.kind === "not_found") return prev.state === "not_found" ? prev : { state: "not_found" };
+  if (prev.state === "ok") return prev.refreshError ? prev : { ...prev, refreshError: true };
+  return prev.state === "error" ? prev : { state: "error" };
+}

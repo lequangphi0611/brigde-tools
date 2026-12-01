@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Markdown } from "./Markdown.tsx";
+import { Markdown, MarkdownBoundary } from "./Markdown.tsx";
 
 const html = (text: string): string => renderToStaticMarkup(createElement(Markdown, { text }));
 
@@ -94,5 +94,41 @@ describe("Khối HTML cần dòng đóng (ADR-0014)", () => {
 
   it("dòng <img> đứng riêng vẫn không nuốt dòng sau", () => {
     expect(html('<img src="https://x.example/a.png">\n[リンク](https://x.example)')).toContain("<a href");
+  });
+});
+
+describe("MarkdownBoundary (lỗi render chỉ làm hỏng một khối)", () => {
+  // renderToStaticMarkup không chạy error boundary, nên kiểm logic chọn fallback: getDerivedStateFromError + render ở trạng thái lỗi.
+  it("lỗi thì hiện văn bản gốc dạng chữ thô, không HTML", () => {
+    const text = "<pre>\n**a** <b>x</b>";
+    const boundary = new MarkdownBoundary({ text, children: null });
+    boundary.state = MarkdownBoundary.getDerivedStateFromError();
+    const out = renderToStaticMarkup(boundary.render() as never);
+    expect(out).toBe('<pre class="md-fallback">&lt;pre&gt;\n**a** &lt;b&gt;x&lt;/b&gt;</pre>');
+  });
+
+  it("không lỗi thì render children", () => {
+    const boundary = new MarkdownBoundary({ text: "x", children: "ok" });
+    expect(boundary.render()).toBe("ok");
+  });
+});
+
+describe("khối HTML cần dòng đóng: ca biên", () => {
+  it("<!--> và <!---> tự đóng cùng dòng", () => {
+    expect(html("<!-->\nA **b**")).toContain("<strong>b</strong>");
+    expect(html("<!--->\nA **b**")).toContain("<strong>b</strong>");
+  });
+
+  it("-- cuối dòng và > đầu dòng sau không phải chuỗi đóng", () => {
+    const out = html("<!-- a --\n> **b**\n\nc **d**\n-->\ne **f**");
+    expect(out).not.toContain("<strong>b</strong>");
+    expect(out).not.toContain("<strong>d</strong>");
+    expect(out).toContain("<strong>f</strong>");
+  });
+
+  it("<pre> đóng bằng </textarea> như CommonMark", () => {
+    const out = html("<pre>\n**a**\n</textarea>\n**b**");
+    expect(out).not.toContain("<strong>a</strong>");
+    expect(out).toContain("<strong>b</strong>");
   });
 });
