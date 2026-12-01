@@ -96,7 +96,7 @@ describe("AppConfig translationQueue (006c AC-1)", () => {
   ])("%j → field translationQueue.%s, không chứa giá trị nhập", (input, field) => {
     const out = failField(q(input));
     expect(out).toContain(`"field":"translationQueue.${field}"`);
-    expect(out).not.toMatch(/86401|30\.5|2\.5|600/);
+    for (const value of Object.values(input)) expect(out).not.toContain(String(value));
   });
   it("không phải object → field translationQueue", () => {
     expect(failField(q(5))).toContain('"field":"translationQueue"');

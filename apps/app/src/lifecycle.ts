@@ -15,11 +15,22 @@ export interface LifecycleOptions {
   readonly closeServer: () => void;
   /** Mặc định `process.exit`; test tiêm vào. */
   readonly exit: (code: number) => void;
+  /** Chờ các dòng log đã ghi được flush rồi mới gọi `done` (console Windows ghi bất đồng bộ). Mặc định gọi ngay; main.ts tiêm bản chờ stdout/stderr. */
+  readonly drain?: (done: () => void) => void;
+}
+
+/** Dòng lỗi bind cổng: `EADDRINUSE` → `port_in_use`, lỗi khác → `listen code=<code>`. Không chứa message/stack. */
+export function formatListenError(error: unknown, port: number): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === "EADDRINUSE") return `[startup] FAIL port_in_use port=${port}`;
+  return `[startup] FAIL listen code=${typeof code === "string" ? code : "unknown"}`;
 }
 
 export interface Lifecycle {
   /** Gọi khi server đã bind cổng: recover → worker.start → scheduler.start. Chế độ fake (không có worker/scheduler): không làm gì. */
   onListening(): void;
+  /** Gọi khi server lỗi bind cổng: in một dòng FAIL, đóng DB, thoát 1; không recover/worker/scheduler. */
+  onServerError(error: unknown, port: number): void;
   /** Gọi khi nhận `SIGINT`/`SIGTERM`. Lần hai khi đang tắt: không làm gì. */
   shutdown(): void;
 }
@@ -30,6 +41,7 @@ export interface Lifecycle {
  */
 export function createLifecycle(options: LifecycleOptions): Lifecycle {
   const { deps, log, closeServer, exit } = options;
+  const drain = options.drain ?? ((done: () => void) => done());
   let shuttingDown = false;
 
   function teardown(exitCode: number, announceStop: boolean): void {
@@ -47,11 +59,12 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
     if (announceStop && deps.translationWorker) swallow(() => log(formatQueueStopLine({ running: deps.translationWorker!.running() })));
     swallow(closeServer);
     swallow(() => deps.storage.close());
-    exit(exitCode);
+    drain(() => exit(exitCode));
   }
 
   return {
     onListening() {
+      if (shuttingDown) return;
       const worker = deps.translationWorker;
       if (worker) {
         try {
@@ -66,6 +79,15 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
         worker.start();
       }
       deps.scheduler?.start();
+    },
+    onServerError(error, port) {
+      if (shuttingDown) return;
+      try {
+        log(formatListenError(error, port));
+      } catch {
+        // vẫn phải thoát
+      }
+      teardown(1, false);
     },
     shutdown() {
       teardown(0, true);

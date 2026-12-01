@@ -216,7 +216,7 @@ Sai thì `[startup] FAIL config_invalid field=translationQueue.<tên>` (exit 2).
 | 4 | Sửa body | `[poll] OK … edited=1 …`, `[translate] OK … segments=1 …` |
 | 5 | Đặt `timeoutSeconds: 900`. Comment vào một issue khác có body dài (> 2000 ký tự), Ctrl+C khi chưa có dòng `[translate]` cho job đó, rồi `pnpm start` lại | `[queue] STOP running=1` khi tắt; khi chạy lại `[queue] START recovered=1 …`, rồi `[translate] OK … attempt=2 …` cho job đó |
 | 6 | Đặt `timeoutSeconds: 10`, comment mới | `[translate] RETRY … reason=timeout attempt=1/3 next=60s …`; trả lại giá trị cũ, sau ~60 giây lần thử sau `OK … attempt=2 …` (không restart) |
-| 7 | Khi app đang chạy, mở cửa sổ thứ hai chạy `pnpm start` | Instance thứ hai thoát vì lỗi cổng (`EADDRINUSE`) **trước** khi in `[queue] START`; instance thứ nhất không có dòng lạ (cần kiểm chứng trên Windows) |
+| 7 | Khi app đang chạy, mở cửa sổ thứ hai chạy `pnpm start` | Instance thứ hai in đúng một dòng `[startup] FAIL port_in_use port=4317` (không stack), thoát mã 1 **trước** khi in `[queue] START`; instance thứ nhất không có dòng lạ (cần kiểm chứng trên Windows) |
 | 8 | Đổi tên tạm file cấu hình Claude CLI, comment mới; đổi lại tên | `[translate] WAIT job=… reason=not_configured next=1800s`. Sau khi đổi lại, job chạy ở lần thử sau (≤ `retryMaxDelaySec`); muốn nhanh thì đặt `translationQueue.retryMaxDelaySec: 60` trước bước này rồi chạy lại app |
 
 Thêm (không bắt buộc): một lần đo với `concurrency: 1` trên issue dài để có số đo không bị chạy song song ảnh hưởng.

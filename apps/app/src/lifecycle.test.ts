@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLifecycle } from "./lifecycle.ts";
+import { createLifecycle, formatListenError } from "./lifecycle.ts";
 
 function setup(opts: { recover?: () => void; running?: number; fake?: boolean } = {}) {
   const calls: string[] = [];
@@ -75,5 +75,46 @@ describe("lifecycle (006c AC-9)", () => {
     expect(calls).toEqual([]);
     lifecycle.shutdown();
     expect(calls).toEqual(["server.close", "db.close", "exit 0"]);
+  });
+
+  it("onListening sau khi đã shutdown: không làm gì", () => {
+    const { lifecycle, calls } = setup();
+    lifecycle.shutdown();
+    calls.length = 0;
+    lifecycle.onListening();
+    expect(calls).toEqual([]);
+  });
+
+  it("onServerError EADDRINUSE: một dòng FAIL port_in_use, đóng DB, thoát 1, không start gì", () => {
+    const { lifecycle, calls, exits } = setup();
+    lifecycle.onServerError(Object.assign(new Error("listen EADDRINUSE: 127.0.0.1:4317"), { code: "EADDRINUSE" }), 4317);
+    expect(calls).toEqual(["[startup] FAIL port_in_use port=4317", "worker.stop", "scheduler.stop", "server.close", "db.close", "exit 1"]);
+    expect(exits).toEqual([1]);
+    lifecycle.onListening();
+    expect(calls).not.toContain("worker.recover");
+  });
+
+  it("formatListenError: lỗi bind khác dùng code, không lộ message", () => {
+    expect(formatListenError(Object.assign(new Error("secret"), { code: "EACCES" }), 80)).toBe("[startup] FAIL listen code=EACCES");
+    expect(formatListenError(new Error("x"), 80)).toBe("[startup] FAIL listen code=unknown");
+  });
+
+  it("exit chỉ gọi sau khi drain xong (dòng STOP được flush trước)", () => {
+    const calls: string[] = [];
+    let release: () => void = () => {};
+    const lifecycle = createLifecycle({
+      deps: { translationWorker: { recover() {}, start() {}, stop() {}, running: () => 0 }, storage: { close: () => calls.push("db.close") } },
+      log: (l) => calls.push(l),
+      closeServer: () => calls.push("server.close"),
+      exit: (c) => calls.push(`exit ${c}`),
+      drain: (done) => {
+        calls.push("drain");
+        release = done;
+      },
+    });
+    lifecycle.shutdown();
+    expect(calls).toEqual(["[queue] STOP running=0", "server.close", "db.close", "drain"]);
+    release();
+    expect(calls.at(-1)).toBe("exit 0");
   });
 });

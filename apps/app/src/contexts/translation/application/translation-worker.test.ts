@@ -834,6 +834,41 @@ describe("006c AC-6 vòng lặp", () => {
     await flush();
     env.worker.stop();
   });
+
+  it("start → stop → nudge → flush: không claim, không timer", async () => {
+    setIssueA();
+    env.worker.start();
+    env.worker.stop();
+    env.enqueue("A", ["title:A"], "new_issue");
+    let claims = 0;
+    const real = env.repo.claimNext.bind(env.repo);
+    env.repo.claimNext = (now) => {
+      claims++;
+      return real(now);
+    };
+    env.worker.nudge();
+    await flush();
+    expect(claims).toBe(0);
+    expect(env.probe.calls).toHaveLength(0);
+    expect(env.liveTimers).toHaveLength(0);
+  });
+
+  it("nudge ba lần liên tiếp chỉ bơm một lần", async () => {
+    env.worker.start();
+    await flush();
+    let claims = 0;
+    const real = env.repo.claimNext.bind(env.repo);
+    env.repo.claimNext = (now) => {
+      claims++;
+      return real(now);
+    };
+    env.worker.nudge();
+    env.worker.nudge();
+    env.worker.nudge();
+    await flush();
+    expect(claims).toBe(1);
+    env.worker.stop();
+  });
 });
 
 describe("006c AC-8 stop()", () => {

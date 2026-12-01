@@ -462,5 +462,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
     expect(b.lines[0]).toBe("[queue] START recovered=1 queued=1 failed=0");
     expect(b.lines.find((l) => l.startsWith("[translate] OK"))).toMatch(/attempt=2 /);
     stop(b);
+    // process fake-claude slow của `a` còn chạy sau khi DB đóng: chờ nó kết thúc (worker ghi FAIL) để không để lại process mồ côi.
+    await waitLine(a.lines, /^\[translate\] FAIL /);
   });
 });
