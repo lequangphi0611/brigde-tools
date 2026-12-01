@@ -55,12 +55,12 @@ Vị trí: `apps/app/src/contexts/translation/{domain,application,infrastructure
 - Thứ tự ở `pnpm start`: server lên → `recover` (`[queue] START …`) → `worker.start()` → `scheduler.start()`. Tắt (SIGINT/SIGTERM): `worker.stop()` → `scheduler.stop()` → `[queue] STOP running=<n>` → server → DB.
 - `concurrency` đọc đồng bộ từ cấu hình Claude CLI mỗi lần bơm (adapter phía app, `checkCliConfig`); lỗi → 2. `RetryPolicy` từ `AppConfig.translationQueue`.
 
-### Trạng thái dịch hiển thị (008, draft)
+### Trạng thái dịch hiển thị (008)
 - `contentTranslationStatus(content { contentId, hash }, translation?, jobsOfIssue)` thuần, ở `domain/`: `translation.stale = sourceHash ≠ hash`; `job.state` theo job chứa `contentId`, ưu tiên `running` > `retrying` (`queued` có `lastError`) > `queued` > `failed`; không có job → `null`. Không lưu, không cột mới.
 - Hạn chế đã biết: mục `input_too_large` bị bỏ khi job mở lại → hiển thị "chưa dịch" (mất dấu lỗi), chờ 011.
 
 ### Ports
-- `TranslationJobRepository` (đồng bộ) → `SqliteTranslationJobRepository` (migration `0004-translation-job.sql`); 006c thêm `earliestNextAttemptAt(now)` cho timer của vòng lặp; (008, draft) thêm đọc `listTranslationsForIssue(issueId)`, `listJobsForIssue(issueId)` (+ `listTranslations(contentIds)` nếu có danh sách ở `/`) cho read model (ADR-0013).
+- `TranslationJobRepository` (đồng bộ) → `SqliteTranslationJobRepository` (migration `0004-translation-job.sql`); 006c thêm `earliestNextAttemptAt(now)` cho timer của vòng lặp; (008) thêm đọc `listTranslationsForIssue(issueId)`, `listJobsForIssue(issueId)` (+ `listTranslations(contentIds)` nếu có danh sách ở `/`) cho read model (ADR-0013).
 - `IssueContentReader` (đồng bộ) → `TrackingIssueContentReader` (bọc `TrackingRepository`, ACL).
 - Dùng `Translator` (đã bọc `CachingTranslator`), `UnitOfWork`, `DomainEventPublisher`, `Clock`.
 

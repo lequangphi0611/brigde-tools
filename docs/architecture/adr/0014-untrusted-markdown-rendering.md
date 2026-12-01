@@ -25,6 +25,7 @@ Phòng thủ thêm:
 - Một component renderer dùng chung cho mọi chỗ hiển thị markdown (cột Việt và cột Nhật, các màn sau).
 - URL `href`: chỉ `http:`, `https:`, `mailto:`; `src`: chỉ `http:`, `https:`. Khác → bỏ thuộc tính (link thành chữ, ảnh thành alt). Link mở tab mới `rel="noopener noreferrer"`; ảnh `referrerpolicy="no-referrer"`, `loading="lazy"`.
 - Comment HTML không hiện. Title render text thuần.
+- Triển khai (008): tắt `htmlFlow` của micromark (plugin `remarkNoHtmlFlow` trong `Markdown.tsx`) để HTML luôn là HTML nội dòng; nếu không, một dòng `<img ...>` đứng riêng (khối HTML loại 7 của CommonMark) nuốt mọi dòng markdown tới dòng trống thì link/chữ phía sau không còn render. Lọc vẫn do `rehype-raw` + `rehype-sanitize` (schema mặc định, giới hạn protocol `href`/`src`).
 - CSP đặt cho response HTML; kiểm `Host` cho mọi route (cả `/__test__` ở chế độ fake), cổng bất kỳ. Tên host cho phép là **một hằng số allowlist** (`localhost`, `127.0.0.1`, `[::1]`) ở một chỗ, để mở rộng sau.
 
 ## Hệ quả
