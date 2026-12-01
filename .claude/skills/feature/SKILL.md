@@ -10,7 +10,7 @@ Bạn (session chính) là **orchestrator**. Bạn không tự phân tích sâu 
 | Bước | Ai | Model |
 |---|---|---|
 | 1 Phân tích | `analyst` | opus |
-| 2 Design | Claude Design (user tự chạy prompt) | — |
+| 2 Design | `designer` (Design Artifact) | opus |
 | 3 Khoá hành vi | `e2e-writer` | sonnet |
 | 4 Implement | `implementer` | sonnet |
 | 5 Verify | orchestrator chạy `pnpm verify` | — |
@@ -36,9 +36,10 @@ Mỗi khi chuyển bước, cập nhật mục "Workflow log" trong spec (bướ
   - Duyệt → đặt spec `Trạng thái: approved`, commit `docs(NNN): spec <slug>`.
 
 ## Bước 2 — Design (chỉ khi `Cần UI: có`)
-- Dùng skill `design-brief` để soạn **prompt dạng text** cho Claude Design, in ra trong chat trong một code block. **Không lưu prompt vào repo.**
-- Bảo user: dán prompt vào Claude Design, rồi mang kết quả về (ảnh chụp, link, HTML export, hoặc mô tả).
-- **GATE 2:** chờ user gửi kết quả. Khi có: tự cập nhật mục "UI" trong spec — màn hình, state (loading/empty/error), copy chính xác, danh sách `data-testid`. Design đổi hành vi so với AC → báo user và cập nhật AC (quay GATE 1 rút gọn). Commit `docs(NNN): ui spec`.
+- Giao agent `designer` (opus): `NNN-slug`. Designer tạo canvas trên Design Artifact (gắn "GH Issue Translator Design System") và trả về URL, bố cục, copy, `data-testid`, chỗ lệch/thêm ngoài AC.
+- Mở canvas cho user (Artifact `action: "open"`), ghi URL canvas vào Workflow log để `resume` được.
+- **GATE 2:** user xem canvas; hỏi duyệt / cần sửa, và quyết từng chỗ lệch hoặc thêm ngoài AC. Cần sửa → gửi góp ý cho designer (SendMessage nếu còn, không thì Agent mới kèm URL canvas) → lặp GATE 2. Duyệt → tự cập nhật mục "UI" trong spec: URL canvas, màn hình, state (loading/empty/error), copy chính xác, danh sách `data-testid`. Design đổi hành vi so với AC → cập nhật AC (quay GATE 1 rút gọn). Commit `docs(NNN): ui spec`.
+- Dự phòng khi không dùng được Design Artifact: skill `design-brief` in prompt text để user tự chạy (**không lưu prompt vào repo**), user mang kết quả về.
 - User nói bỏ qua design → ghi vào Workflow log, đi tiếp với UI tối giản theo AC.
 
 ## Bước 3 — Khoá hành vi (agent `e2e-writer`)

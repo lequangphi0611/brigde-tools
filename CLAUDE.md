@@ -58,7 +58,7 @@ Chi tiết: `docs/architecture/testing-harness.md`.
 Tính năng mới đi qua skill `/feature <số story trong roadmap | story | URL issue>` (`.claude/skills/feature/SKILL.md`), có cổng duyệt của user giữa các bước:
 
 1. `analyst` (opus) → `docs/features/NNN-slug/spec.md` theo `_template.md`
-2. Design: skill `design-brief` in prompt text để user tự dán vào Claude Design — **không lưu prompt vào repo**, chỉ lưu kết quả đã chốt vào mục UI của spec
+2. `designer` (opus) thiết kế trên Design Artifact gắn design system của dự án, user xem canvas ở GATE 2; chỉ lưu kết quả đã chốt (URL canvas, copy, testid) vào mục UI của spec. Dự phòng: skill `design-brief` in prompt text (không lưu prompt vào repo)
 3. `e2e-writer` (sonnet) viết e2e phải đỏ → user duyệt → `pnpm e2e:lock`
 4. `implementer` (sonnet), TDD, commit mỗi bước
 5. Orchestrator tự chạy `pnpm verify`
