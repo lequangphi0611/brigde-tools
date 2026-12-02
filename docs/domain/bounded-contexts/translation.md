@@ -68,6 +68,11 @@ Vị trí: `apps/app/src/contexts/translation/{domain,application,infrastructure
 - Không event mới, Tracking không đổi. Nhánh thật: route gọi `worker.nudge()` sau commit.
 - Chi tiết cài đặt (lệch nhỏ so với bản nháp): `applyRequest` (thuần, `domain/translation-job.ts`) đặt `lastError = null` khi mở lại job `failed` (job `queued` không còn nhãn lỗi cũ). Kiểu `IssueContentSnapshot` của `readAll` có thêm `projectId` (cần để tạo job mới). `TranslationJobRepository.requestTranslation` ghi theo `applyRequest`.
 
+### Trang tình trạng (009, draft)
+- `TranslationWorker` ghi `EngineRunRecord { at, outcome: "ok" | JobErrorCode }` (port `EngineRunRecordStore`, adapter trên `SettingStore`, khoá `translation.lastEngineRun`) sau mỗi job **có gọi engine** (OK `engine=called`, RETRY, FAIL, WAIT `not_configured`); job trúng cache hết hoặc SKIP không ghi. Ghi lỗi thì nuốt, không đổi kết quả job.
+- `TranslationJobRepository.failedCountsByReason()` (chỉ đọc): số job `failed` theo `lastError`.
+- Read model `StatusQuery` đọc `counts()`, `failedCountsByReason()`, `EngineRunRecord`.
+
 ### Ports
 - `TranslationJobRepository` (đồng bộ) → `SqliteTranslationJobRepository` (migration `0004-translation-job.sql`); 006c thêm `earliestNextAttemptAt(now)` cho timer của vòng lặp; (008) thêm đọc `listTranslationsForIssue(issueId)`, `listJobsForIssue(issueId)` (+ `listTranslations(contentIds)` nếu có danh sách ở `/`) cho read model (ADR-0013).
 - `IssueContentReader` (đồng bộ) → `TrackingIssueContentReader` (bọc `TrackingRepository`, ACL). (011) thêm `readAll(issueId)` trả `IssueContentSnapshot` (`projectId`, `closed`, mọi nội dung); `undefined` khi issue không có; issue chỉ có mốc → `contents: []`.
