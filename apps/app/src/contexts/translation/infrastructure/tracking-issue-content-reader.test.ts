@@ -68,4 +68,18 @@ describe("TrackingIssueContentReader (AC-7, AC-8, AC-21)", () => {
     tracking.upsertContents("A", [content("body:A", "body", "新")]);
     expect(reader.read("A", ["body:A"])!.contents[0]).toMatchObject({ text: "新", hash: contentHash("新") });
   });
+
+  it("011 readAll: mọi nội dung theo thứ tự; issue chỉ có mốc → rỗng; không có → undefined", () => {
+    tracking.saveIssue(issue({ contentsLoaded: false }));
+    expect(reader.readAll("A")).toEqual({ closed: false, title: null, contents: [] });
+    tracking.upsertContents("A", [
+      content("comment:c1", "comment", "コメント1", "2026-11-20T09:00:00Z"),
+      content("body:A", "body", "本文"),
+      content("title:A", "title", "題名"),
+    ]);
+    const view = reader.readAll("A")!;
+    expect(view.contents.map((c) => c.contentId)).toEqual(["title:A", "body:A", "comment:c1"]);
+    expect(view.title).toBe("題名");
+    expect(reader.readAll("khong-co")).toBeUndefined();
+  });
 });

@@ -23,4 +23,9 @@ export interface IssueContentView {
  */
 export interface IssueContentReader {
   read(issueId: string, contentIds: readonly string[]): IssueContentView | undefined;
+  /**
+   * Mọi nội dung của issue (011, Dịch ngay) cùng thứ tự và hình như `read`. Issue chỉ có mốc (chưa tải nội dung) → `contents: []`;
+   * issue không có → `undefined`. Gọi trong `UnitOfWork.run` để nhất quán với bản dịch và job.
+   */
+  readAll(issueId: string): IssueContentView | undefined;
 }

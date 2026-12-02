@@ -36,6 +36,10 @@ class FakeReader implements IssueContentReader {
     const wanted = new Set(contentIds);
     return { closed: issue.closed, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents.filter((c) => wanted.has(c.contentId)) };
   }
+  readAll(issueId: string): IssueContentView | undefined {
+    const issue = this.issues.get(issueId);
+    return issue && { closed: issue.closed, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents };
+  }
 }
 
 /** Translator điều khiển được: ghi lại lời gọi, nạp lỗi, giữ lời gọi tới khi test cho phép. */

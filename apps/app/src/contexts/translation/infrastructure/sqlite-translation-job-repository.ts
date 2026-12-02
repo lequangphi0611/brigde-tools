@@ -1,8 +1,9 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import type { ContentChangeReason } from "../../../shared/events/tracking-events.ts";
-import type { ContentChange, JobCounts, TranslationJobRepository } from "../application/translation-job-repository.port.ts";
+import type { ContentChange, JobCounts, TranslationJobRepository, TranslationRequest } from "../application/translation-job-repository.port.ts";
 import {
   applyChange,
+  applyRequest,
+  type JobItemReason,
   jobPriority,
   mergeRetried,
   mergeFailed,
@@ -65,6 +66,25 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
       .run(change.projectId, change.issueId, jobPriority(incoming), change.occurredAt, change.occurredAt);
     const id = Number(created.lastInsertRowid);
     this.replaceItems(id, incoming);
+    return this.mustGet(id);
+  }
+
+  requestTranslation(request: TranslationRequest): TranslationJob {
+    const waiting = this.findWaiting(request.issueId);
+    if (waiting) {
+      const next = applyRequest(waiting, request.contentIds, request.occurredAt);
+      this.save(next);
+      return next;
+    }
+    const items: JobItem[] = request.contentIds.map((contentId) => ({ contentId, reason: "requested" }));
+    const created = this.db.raw
+      .prepare(
+        `INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, last_error, created_at, updated_at, started_at)
+         VALUES (?, ?, 'queued', ?, 0, NULL, NULL, ?, ?, NULL)`,
+      )
+      .run(request.projectId, request.issueId, jobPriority(items), request.occurredAt, request.occurredAt);
+    const id = Number(created.lastInsertRowid);
+    this.replaceItems(id, items);
     return this.mustGet(id);
   }
 
@@ -233,7 +253,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
   private toJob(r: JobRow): TranslationJob {
     const items = this.db.raw.prepare("SELECT content_id, reason FROM job_content WHERE job_id = ? ORDER BY rowid").all(r.id) as Array<{
       content_id: string;
-      reason: ContentChangeReason;
+      reason: JobItemReason;
     }>;
     return {
       id: r.id,

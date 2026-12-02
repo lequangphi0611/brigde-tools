@@ -11,12 +11,20 @@ export class TrackingIssueContentReader implements IssueContentReader {
   constructor(private readonly tracking: TrackingRepository) {}
 
   read(issueId: string, contentIds: readonly string[]): IssueContentView | undefined {
+    const wanted = new Set(contentIds);
+    return this.view(issueId, (id) => wanted.has(id));
+  }
+
+  readAll(issueId: string): IssueContentView | undefined {
+    return this.view(issueId, () => true);
+  }
+
+  private view(issueId: string, include: (contentId: string) => boolean): IssueContentView | undefined {
     const issue = this.tracking.getIssue(issueId);
     if (!issue) return undefined;
     const all = this.tracking.listContents(issueId);
-    const wanted = new Set(contentIds);
     const contents: ReadContent[] = all
-      .filter((c) => wanted.has(c.id))
+      .filter((c) => include(c.id))
       .map((c) => ({ contentId: c.id, kind: c.kind, text: c.text, hash: c.hash, createdAt: c.ghCreatedAt }))
       .sort(
         (a, b) =>

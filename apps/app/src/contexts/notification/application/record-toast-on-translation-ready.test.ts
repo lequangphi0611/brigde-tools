@@ -79,6 +79,7 @@ describe("AC-8 cùng transaction với worker dịch", () => {
       ];
       return { closed: false, title: "題名", contents: all.filter((c) => wanted.has(c.contentId)) };
     },
+    readAll: () => undefined,
   };
   const failures: Error[] = [];
   const translator: Translator = {
