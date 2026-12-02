@@ -58,6 +58,7 @@ import { EnvironmentChecks } from "./contexts/operations/application/environment
 import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
 import { createLoggedEnvironmentCheck } from "./contexts/operations/application/logged-environment-check.ts";
 import { ClaudeCliConfigProbe } from "./contexts/operations/infrastructure/claude-cli-config-probe.ts";
+import { SwitchableConfiguredProject } from "./test-harness/switchable-configured-project.ts";
 import { ScriptedClaudeCliProbe } from "./test-harness/scripted-claude-cli-probe.ts";
 import type { ConfiguredProject } from "./contexts/tracking/application/configured-project.port.ts";
 import { StaticConfiguredProject } from "./contexts/tracking/infrastructure/static-configured-project.ts";
@@ -159,6 +160,7 @@ export interface Deps {
     pollCycle: PollRecorder;
     /** Kiểm Claude CLI giả (009): đặt kết quả qua `POST /__test__/claude-cli/probe`. */
     claudeCliProbe: ScriptedClaudeCliProbe;
+    configuredProject: SwitchableConfiguredProject;
     environmentChecks: EnvironmentChecks;
     /** Worker hàng đợi dịch (006): không tự chạy, test gọi `drain()`. */
     translationWorker: TranslationWorker;
@@ -323,6 +325,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const engineRuns = new SettingEngineRunRecordStore(settings);
     const recordedPollCycle = new PollRecorder({ cycle: pollCycle, store: pollRecords, clock });
     const claudeCliProbe = new ScriptedClaudeCliProbe();
+    const configuredProject = new SwitchableConfiguredProject(FAKE_POLL_PROJECT);
     const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, clock });
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
     const translator = new CachingTranslator({
@@ -365,7 +368,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       settings,
       storage,
       queries: buildQueries({
-        tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProject: new StaticConfiguredProject(FAKE_POLL_PROJECT),
+        tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProject,
         pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE,
       }),
       readState,
@@ -374,7 +377,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, configuredProject, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");

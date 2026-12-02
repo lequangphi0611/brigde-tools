@@ -7,6 +7,7 @@ import type { ToastDispatcher } from "../contexts/notification/application/toast
 import { z } from "zod";
 import { CLI_CONFIG_FIELDS } from "@app/core-translate";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
+import type { SwitchableConfiguredProject } from "./switchable-configured-project.ts";
 import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
 import type { TranslationFailureReason } from "@app/core-translate";
@@ -42,6 +43,7 @@ export function testHarnessRoutes(deps: {
   clock: ControllableClock;
   pollCycle: PollRecorder;
   claudeCliProbe: ScriptedClaudeCliProbe;
+  configuredProject: SwitchableConfiguredProject;
   environmentChecks: EnvironmentChecks;
   translationWorker: TranslationWorker;
   scriptedTranslator: ScriptedTranslator;
@@ -55,6 +57,7 @@ export function testHarnessRoutes(deps: {
     deps.scriptedTranslator.reset();
     deps.claudeCliProbe.reset();
     deps.environmentChecks.reset();
+    deps.configuredProject.reset();
     clearAllTables(deps.storage);
     return c.json({ ok: true });
   });
@@ -81,7 +84,18 @@ export function testHarnessRoutes(deps: {
     deps.clock.set(now);
     return c.json({ ok: true });
   });
-  r.post("/poll", async (c) => c.json(await deps.pollCycle.run()));
+  /** Bật/tắt "project đã cấu hình" (022); `/reset` bật lại. Sai dạng → 400. */
+  r.post("/project", async (c) => {
+    const body = z.object({ configured: z.boolean() }).strict().safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "bad_request" }, 400);
+    deps.configuredProject.set(body.data.configured);
+    return c.json({ ok: true });
+  });
+  /** Chưa có project → 409 `no_project`, không chạy `PollCycle`, không ghi `PollRecord` (poller nằm im, 022). */
+  r.post("/poll", async (c) => {
+    if (deps.configuredProject.get() === null) return c.json({ error: "no_project" }, 409);
+    return c.json(await deps.pollCycle.run());
+  });
   /** Chạy hàng đợi dịch tới khi hết job chạy được tại giờ hiện tại (006), rồi gửi hết toast đang chờ (007); trả `TranslationReport`. */
   r.post("/translate", async (c) => {
     const report = await deps.translationWorker.drain();
