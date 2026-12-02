@@ -18,15 +18,14 @@ export function MarkReadControl({ unread, pending, failed, onMarkRead, onMarkUnr
       {failed && !pending ? (
         <span className={`${styles.error} t-meta`} role="status" data-testid="issue-mark-error">Không đánh dấu được, hãy thử lại.</span>
       ) : null}
-      {unread ? (
-        <IconButton key="read" label="Đánh dấu đã đọc" data-testid="issue-mark-read" busy={pending} onClick={onMarkRead}>
-          <IconCheck size={16} />
-        </IconButton>
-      ) : (
-        <IconButton key="unread" label="Đánh dấu chưa đọc" data-testid="issue-mark-unread" busy={pending} onClick={onMarkUnread}>
-          <IconUnreadDot size={16} />
-        </IconButton>
-      )}
+      <IconButton
+        label={unread ? "Đánh dấu đã đọc" : "Đánh dấu chưa đọc"}
+        data-testid={unread ? "issue-mark-read" : "issue-mark-unread"}
+        busy={pending}
+        onClick={unread ? onMarkRead : onMarkUnread}
+      >
+        {unread ? <IconCheck size={16} /> : <IconUnreadDot size={16} />}
+      </IconButton>
     </>
   );
 }

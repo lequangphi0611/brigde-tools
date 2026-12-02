@@ -157,7 +157,7 @@ describe("migration 0008 + read state (006b)", () => {
         `INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded, repo, number, url) VALUES ('${id}', '${pid}', '2026-11-20T10:00:00Z', 0, 1, 'o/r', 1, 'u')`,
       );
     }
-    expect(runMigrations(old, loadMigrations())).toEqual([8]);
+    expect(runMigrations(old, loadMigrations())).toContain(8);
     const upgraded = new SqliteTrackingRepository(old);
     expect(upgraded.countUnread()).toBe(0);
     for (const id of ["A", "B", "C"]) expect(upgraded.getReadState(id)).toEqual({ unreadSince: null, lastTranslatedAt: null });

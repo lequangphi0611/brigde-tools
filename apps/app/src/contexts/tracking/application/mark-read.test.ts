@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { TranslationReady } from "../../../shared/events/translation-events.ts";
+import { InProcessEventBus } from "../../../shared/infrastructure/events/in-process-event-bus.ts";
 import { ControllableClock } from "../../../test-harness/fakes.ts";
 import { trackedProjectId, type StoredIssue } from "../domain/issue.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
@@ -41,6 +42,17 @@ describe("read state use cases + handler", () => {
     expect(repo.getReadState("A")).toEqual({ unreadSince: T1, lastTranslatedAt: T2 });
     expect(() => handler.handle(ready("khong-co", T1))).not.toThrow();
     expect(repo.countUnread()).toBe(1);
+  });
+
+  it("AC-A17: handler qua bus trong transaction của worker, issue không có trong bảng thì transaction vẫn commit", () => {
+    const bus = new InProcessEventBus();
+    bus.subscribe("TranslationReady", handler.handle);
+    uow.run(() => {
+      repo.saveIssue(issue("B"));
+      bus.publish([ready("khong-co", T1), ready("B", T1)]);
+    });
+    expect(repo.getReadState("B")).toEqual({ unreadSince: T1, lastTranslatedAt: T1 });
+    expect(repo.getReadState("khong-co")).toBeUndefined();
   });
 
   it("AC-A12: bản dịch T2 đến sau khi UI thấy T1 thì MarkAllRead/MarkIssueRead(T1) không nuốt", () => {

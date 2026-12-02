@@ -154,7 +154,12 @@ export function Bell({ bell }: BellProps) {
       <div id="bell-panel" className={styles.panel} data-testid="bell-panel" role="region" aria-labelledby="bell-title" hidden={!open}>
         {open ? (
           value.state === "loading" ? (
-            <p className={`${styles.note} t-meta`} data-testid="bell-loading" aria-busy="true">Đang tải…</p>
+            <>
+              <div className={styles.head}>
+                <p className="t-ui" id="bell-title">Issue chưa đọc</p>
+              </div>
+              <p className={`${styles.note} t-meta`} data-testid="bell-loading" aria-busy="true">Đang tải…</p>
+            </>
           ) : value.state === "ok" ? (
             <PanelBody data={value.data} refreshError={value.refreshError} bell={bell} onNavigate={close} onMarkedAll={focusButton} />
           ) : (
@@ -169,7 +174,8 @@ export function Bell({ bell }: BellProps) {
 function BellError({ onRetry }: { readonly onRetry: () => void }) {
   return (
     <div className={styles.empty} role="alert" data-testid="bell-error">
-      <p className="t-body-strong" id="bell-title">Không tải được danh sách chưa đọc.</p>
+      <p className="t-ui" id="bell-title">Issue chưa đọc</p>
+      <p className="t-body-strong">Không tải được danh sách chưa đọc.</p>
       <p className={`${styles.muted} t-meta`}>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
       <Button variant="ghost" onClick={onRetry}>Thử lại</Button>
     </div>

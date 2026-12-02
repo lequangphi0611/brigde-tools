@@ -14,7 +14,7 @@ interface IconButtonProps extends Omit<ComponentPropsWithoutRef<"button">, "clas
 export function IconButton({ label, busy = false, children, ...rest }: IconButtonProps) {
   return (
     <Tooltip text={label}>
-      <button type="button" className={styles.btn} aria-label={label} aria-busy={busy ? "true" : undefined} disabled={busy || rest.disabled} {...rest}>
+      <button type="button" className={styles.btn} aria-label={label} aria-busy={busy ? "true" : undefined} {...rest} disabled={busy || rest.disabled}>
         {children}
       </button>
     </Tooltip>
