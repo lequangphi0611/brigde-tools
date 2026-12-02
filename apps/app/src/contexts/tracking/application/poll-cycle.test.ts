@@ -537,3 +537,71 @@ describe("AC-20: tên project", () => {
     }
   });
 });
+
+describe("023 AC-3 chu kỳ poll ghi thẻ issue", () => {
+  const spyCardWrites = () => {
+    const writes: string[] = [];
+    const save = env.repo.saveIssueCard.bind(env.repo);
+    env.repo.saveIssueCard = (card) => {
+      writes.push(card.issueId);
+      save(card);
+    };
+    return writes;
+  };
+
+  it("BASELINE ghi thẻ cho mọi issue trong lần quét, không đụng hàng issue", async () => {
+    env.board([{ issue: issue("E", "10:00", { number: 5, repo: "acme/web" }) }, { issue: issue("K", "09:00", { number: 6 }), state: "CLOSED" }]);
+    expect((await env.run()).status).toBe("BASELINE");
+    expect([...env.repo.listIssueCards(["E", "K"]).values()]).toEqual([
+      { issueId: "E", repo: "acme/web", number: 5, url: "https://x/E", title: "title E", ghUpdatedAt: t("10:00") },
+      { issueId: "K", repo: "o/r", number: 6, url: "https://x/K", title: "title K", ghUpdatedAt: t("09:00") },
+    ]);
+    expect(env.repo.getIssue("E")).toMatchObject({ contentsLoaded: false, repo: null, number: null, url: null, assignees: null, ghUpdatedAt: t("10:00") });
+    expect(env.repo.listContents("E")).toEqual([]);
+  });
+
+  it("OK: thẻ cho E, A (đã tải), K (đóng); issue mới N mà fetchIssueDetails trả missing thì không có thẻ; không event; chạy lại không ghi", async () => {
+    await withContent(issue("A", "10:00", { number: 12 }), [{ issue: issue("E", "08:00", { number: 5 }) }, { issue: issue("K", "07:00"), state: "CLOSED" }]);
+    const aBefore = env.repo.getIssue("A");
+    const eBefore = env.repo.getIssue("E");
+    const contentsBefore = env.repo.listContents("A");
+    env.board([{ issue: issue("A", "10:00", { number: 12 }) }, { issue: issue("E", "08:00", { number: 5 }) }, { issue: issue("K", "07:00"), state: "CLOSED" }, { issue: issue("N", "11:00") }]);
+    const original = env.github.fetchIssueDetails.bind(env.github);
+    env.github.fetchIssueDetails = async (ids) => {
+      const r = await original(ids);
+      return { issues: r.issues.filter((s) => s.nodeId !== "N"), missing: [...r.missing, "N"] };
+    };
+    const r = await env.run();
+    expect(r.status).toBe("OK");
+    expect([...env.repo.listIssueCards(["A", "E", "K", "N"]).keys()].sort()).toEqual(["A", "E", "K"]);
+    expect(env.repo.getIssue("A")).toEqual(aBefore);
+    expect(env.repo.getIssue("E")).toEqual(eBefore);
+    expect(env.repo.listContents("A")).toEqual(contentsBefore);
+    expect(env.repo.listContents("E")).toEqual([]);
+    expect(env.take()).toEqual([]);
+
+    const writes = spyCardWrites();
+    await env.run();
+    expect(writes).toEqual([]);
+  });
+
+  it("title của E đổi (updatedAt giữ nguyên) → chu kỳ sau thẻ có title mới, không event", async () => {
+    await baseline([{ issue: issue("E", "08:00") }]);
+    env.board([{ issue: issue("E", "08:00", { title: "題名 mới" }) }]);
+    const writes = spyCardWrites();
+    expect((await env.run()).status).toBe("OK");
+    expect(writes).toEqual(["E"]);
+    expect(env.repo.listIssueCards(["E"]).get("E")?.title).toBe("題名 mới");
+    expect(env.take()).toEqual([]);
+  });
+
+  it("chu kỳ FAIL (scanProject ném) không ghi thẻ", async () => {
+    await baseline([{ issue: issue("E", "08:00") }]);
+    env.board([{ issue: issue("E", "08:00", { title: "đổi" }) }]);
+    env.github.scanProject = async () => {
+      throw new GitHubFailure("network");
+    };
+    expect((await env.run()).status).toBe("FAIL");
+    expect(env.repo.listIssueCards(["E"]).get("E")?.title).toBe("title E");
+  });
+});

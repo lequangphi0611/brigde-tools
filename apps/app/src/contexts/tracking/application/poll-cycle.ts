@@ -134,6 +134,7 @@ export class PollCycle {
           repository.saveProjectIssue({ projectId, issueId: id, closed: decision.closedHere, onBoard: true });
         }
         repository.setOnBoard(projectId, scanIds);
+        recordIssueCards(repository, scan.issues);
         repository.markBaselined(projectId, now());
       });
       repository.markPolled(projectId, now());
@@ -185,6 +186,7 @@ export class PollCycle {
     unitOfWork.run(() => {
       // Chu kỳ thành công (OK/PARTIAL): issue có trong lần quét nằm trên board, issue vắng thì rời board (013a Q-3).
       repository.setOnBoard(projectId, scanIds);
+      recordIssueCards(repository, scan.issues);
       repository.markPolled(projectId, now());
     });
     return {
@@ -224,6 +226,23 @@ function recordMembership(repository: TrackingRepository, projectId: string, iss
   if (!row || row.closed !== closedHere || !row.onBoard) repository.saveProjectIssue({ projectId, issueId, closed: closedHere, onBoard: true });
   const closed = effectiveClosed(closedHere, countedBoards(others.get(issueId)));
   if (issue.closed !== closed) repository.setIssueClosed(issueId, closed);
+}
+
+/**
+ * Ghi thẻ issue (023, ADR-0022) cho mọi issue của lần quét đã có hàng `issue` (đọc trong transaction); chỉ ghi khi chưa có
+ * thẻ hoặc khác giá trị đang lưu. Không đụng hàng `issue`/`content`/`project_issue`, không phát event.
+ */
+function recordIssueCards(repository: TrackingRepository, stamps: readonly ProjectScan["issues"][number][]): void {
+  const ids = stamps.map((s) => s.nodeId);
+  const present = repository.getIssues(ids);
+  const cards = repository.listIssueCards(ids);
+  for (const stamp of stamps) {
+    if (!present.has(stamp.nodeId)) continue;
+    const next = { issueId: stamp.nodeId, repo: stamp.repo, number: stamp.number, url: stamp.url, title: stamp.title, ghUpdatedAt: stamp.updatedAt };
+    const old = cards.get(stamp.nodeId);
+    if (old && old.repo === next.repo && old.number === next.number && old.url === next.url && old.title === next.title && old.ghUpdatedAt === next.ghUpdatedAt) continue;
+    repository.saveIssueCard(next);
+  }
 }
 
 /** Board khác được tính vào đóng hiệu lực: project đang theo dõi và issue còn nằm trên board. */
