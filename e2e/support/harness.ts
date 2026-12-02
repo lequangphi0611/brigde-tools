@@ -71,6 +71,11 @@ export class Harness {
   async setClaudeCliProbe(result: ClaudeCliProbeResult) {
     await this.api.post("/__test__/claude-cli/probe", { data: result });
   }
+  /** `false`: mô phỏng config.json không có `project` (022). `reset` khôi phục về đã cấu hình. */
+  async setProjectConfigured(configured: boolean) {
+    const res = await this.api.post("/__test__/project", { data: { configured } });
+    if (!res.ok()) throw new Error(`POST /__test__/project failed: ${res.status()}`);
+  }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }
