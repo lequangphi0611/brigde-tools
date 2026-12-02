@@ -102,7 +102,7 @@ export interface Deps {
   /** Kiểm môi trường (009): `POST /api/status/checks` gọi `run()`; nhánh thật còn kiểm một lần khi khởi động (`lifecycle`). */
   environmentChecks: EnvironmentChecks;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
-  checkEnvironment: () => Promise<EnvironmentReport>;
+  checkEnvironment: (options?: { shouldLog?: () => boolean }) => Promise<EnvironmentReport>;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
   scheduler?: PollScheduler;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */

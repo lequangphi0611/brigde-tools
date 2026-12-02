@@ -7,8 +7,8 @@ export interface LifecycleDeps {
   /** Bộ gửi toast (007, chỉ nhánh thật): `start` sau worker, `stop` chờ lần gửi đang chạy xong trước khi đóng DB. */
   readonly toastDispatcher?: { start(): void; stop(): Promise<void> };
   readonly scheduler?: { start(): void; stop(): void };
-  /** Kiểm môi trường (009, chỉ nhánh thật): chạy một lần sau `scheduler.start()`, không chờ. Việc in `[check]` do `checkEnvironment` lo (một chỗ). */
-  readonly checkEnvironment?: () => Promise<unknown>;
+  /** Kiểm môi trường (009, chỉ nhánh thật): chạy một lần sau `scheduler.start()`, không chờ. Việc in `[check]` do `checkEnvironment` lo (một chỗ); lifecycle chỉ truyền `shouldLog` để không in sau khi bắt đầu tắt. */
+  readonly checkEnvironment?: (options: { shouldLog: () => boolean }) => Promise<unknown>;
   readonly storage: { close(): void };
   /** Khoá một instance (007a, chỉ nhánh thật); nhả sau khi đóng DB. */
   readonly instanceLock?: { release(): void };
@@ -84,7 +84,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
     const check = deps.checkEnvironment;
     if (!check) return;
     try {
-      void check().catch(() => undefined);
+      void check({ shouldLog: () => !shuttingDown }).catch(() => undefined);
     } catch {
       // không làm thoát app
     }

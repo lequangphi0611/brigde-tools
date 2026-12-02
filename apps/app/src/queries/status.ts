@@ -83,7 +83,7 @@ export class StatusQuery {
 
   summary(): StatusSummaryView {
     const lastPoll = this.deps.pollRecords.last();
-    return { problems: this.problems(this.deps.environmentChecks.current(), lastPoll, this.deps.engineRuns.last()) };
+    return { problems: this.problems(this.deps.environmentChecks.current(), lastPoll, this.overdue(lastPoll), this.deps.engineRuns.last()) };
   }
 
   get(): StatusView {
@@ -104,7 +104,7 @@ export class StatusQuery {
       },
       queue: { queued: counts.queued, running: counts.running, failed: counts.failed, failedByReason },
       lastEngineRun: engine,
-      problems: this.problems(env, lastPoll, engine),
+      problems: this.problems(env, lastPoll, overdue, engine),
       logFile: deps.logFile,
     };
   }
@@ -116,8 +116,9 @@ export class StatusQuery {
   private problems(
     environment: EnvironmentState,
     lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>,
+    pollOverdue: boolean,
     lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
   ): StatusProblem[] {
-    return statusProblems({ environment, lastPoll, pollOverdue: this.overdue(lastPoll), lastEngineRun });
+    return statusProblems({ environment, lastPoll, pollOverdue, lastEngineRun });
   }
 }

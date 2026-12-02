@@ -27,4 +27,11 @@ describe("createLoggedEnvironmentCheck", () => {
     await check();
     expect(lines).toHaveLength(2);
   });
+
+  it("shouldLog trả false lúc kiểm xong thì không in nhưng vẫn trả report", async () => {
+    const lines: string[] = [];
+    const check = createLoggedEnvironmentCheck({ run: async () => report, log: (l) => lines.push(l) });
+    expect(await check({ shouldLog: () => false })).toBe(report);
+    expect(lines).toEqual([]);
+  });
 });

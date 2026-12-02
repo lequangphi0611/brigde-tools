@@ -71,4 +71,14 @@ describe("StatusQuery (009)", () => {
     s.pollRecords.record({ finishedAt: "2026-12-01T02:45:00.000Z", status: "OK" }, true);
     expect(s.query.get().poll.overdue).toBe(false);
   });
+
+  it("get() đọc clock đúng một lần để poll.overdue và problems nhất quán", () => {
+    const s = setup();
+    s.pollRecords.record({ finishedAt: "2026-12-01T02:00:00.000Z", status: "OK" }, true);
+    let reads = 0;
+    const now = s.clock.now.bind(s.clock);
+    s.clock.now = () => (reads++, now());
+    s.query.get();
+    expect(reads).toBe(1);
+  });
 });

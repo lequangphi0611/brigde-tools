@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
 import { createLifecycle, formatListenError } from "./lifecycle.ts";
 
-function setup(opts: { checks?: () => Promise<unknown>; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> } } = {}) {
+function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promise<unknown>; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> } } = {}) {
   const calls: string[] = [];
   const exits: number[] = [];
   const deps = opts.fake
@@ -206,6 +206,15 @@ describe("lifecycle: kiểm môi trường khi khởi động (009 AC-22)", () =
     await Promise.resolve();
     expect(calls.some((c) => c.startsWith("[check]"))).toBe(false);
     expect(calls.filter((c) => c === "check.run")).toHaveLength(1);
+  });
+
+  it("truyền shouldLog: true khi đang chạy, false sau khi shutdown bắt đầu", () => {
+    let shouldLog!: () => boolean;
+    const { lifecycle } = setup({ checks: (o) => ((shouldLog = o.shouldLog), new Promise(() => undefined)) });
+    lifecycle.onListening();
+    expect(shouldLog()).toBe(true);
+    lifecycle.shutdown();
+    expect(shouldLog()).toBe(false);
   });
 
   it("run() ném lỗi (đồng bộ hoặc reject) không làm thoát app", async () => {
