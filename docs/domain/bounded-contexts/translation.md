@@ -42,7 +42,7 @@ Vị trí: `apps/app/src/contexts/translation/{domain,application,infrastructure
 - Số job `running` không vượt `concurrency`.
 - `ContentChanged` → gộp vào job `queued` của issue, hoặc mở lại job `failed` (`attempts = 0`), hoặc tạo job mới; job `running` không bị sửa. Gộp mục theo `contentId`, `reason` mạnh hơn thắng (`new_issue` > `new_comment` > `edited`). `createdAt` giữ nguyên khi gộp.
 - `priority` = 1 nếu có mục `new_issue`/`new_comment`, 0 nếu chỉ `edited` (014 thêm mức "liên quan tới tôi"). Lấy job: `priority` giảm dần, `createdAt`, `id`; chỉ job tới `nextAttemptAt`, issue không có job `running`.
-- Text gốc đọc **lúc chạy** qua `IssueContentReader`; issue đang đóng → bỏ job (đề xuất, chờ GATE 1); mục không còn → bỏ mục.
+- Text gốc đọc **lúc chạy** qua `IssueContentReader`; issue đang đóng → bỏ job (011, draft: trừ mục `requested`, xem mục "Dịch ngay"); mục không còn → bỏ mục.
 - Thành công: ghi `content_translation` + xoá job + phát `TranslationReady` trong một transaction.
 - Thử lại: lỗi tạm thời (`timeout`/`process_failed`/`bad_output`/`internal`) tới `maxAttempts`, delay `min(base × 2^(n−1), max)`; `input_too_large` → `failed` ngay; `not_configured` → chờ `retryMaxDelaySec`, không tính lần thử. Trả về `queued`/`failed` khi đã có job `queued` cùng issue → gộp vào job đó.
 - Khởi động (`recover`): `running` → `queued`, giữ `attempts`; `attempts ≥ maxAttempts` → `failed` `internal`. Job `failed` không tự mở lại. Job `failed` `input_too_large` gặp thay đổi mới: mục cũ bị bỏ, job mới chỉ có mục mới; lỗi sau khi dịch (lưu kết quả, event handler, đọc nội dung) đưa job về `queued`/`failed` như lỗi `internal`.
@@ -59,9 +59,17 @@ Vị trí: `apps/app/src/contexts/translation/{domain,application,infrastructure
 - `contentTranslationStatus(content { contentId, hash }, translation?, jobsOfIssue)` thuần, ở `domain/`: `translation.stale = sourceHash ≠ hash`; `job.state` theo job chứa `contentId`, ưu tiên `running` > `retrying` (`queued` có `lastError`) > `queued` > `failed`; không có job → `null`. Không lưu, không cột mới.
 - Hạn chế đã biết: mục `input_too_large` bị bỏ khi job mở lại → hiển thị "chưa dịch" (mất dấu lỗi), chờ 011.
 
+### Dịch ngay (011, draft — GATE 1 đã trả lời 2026-12-02)
+- `JobItemReason = ContentChangeReason | "requested"`; bảng `job_content` dựng lại ở migration `0007` để CHECK nhận `requested`. Thứ tự mạnh hơn khi gộp do `ContentChanged`: `new_issue` > `new_comment` > `requested` > `edited`.
+- `translateNowSelection` (thuần, `domain/`): nội dung có chữ, không có bản dịch hiện hành (không có hoặc `stale`), không nằm trong job `queued`/`running` của issue; nằm trong job `failed` thì được chọn.
+- Use case `TranslateNow(issueId)`: trong **một** `UnitOfWork`, đọc mọi nội dung qua `IssueContentReader.readAll`, bản dịch + job của issue, chọn, rồi tạo job / gộp vào job `queued` / mở lại job `failed` (`attempts = 0`, chạy ngay, kể cả `input_too_large`: mục cũ không bị bỏ). Mục được chọn **luôn** mang `requested` (ghi đè `reason` cũ). Gọi lặp lại không tạo mục trùng; issue có job `running` → job `queued` riêng.
+- **Invariant đổi:** issue đang đóng lúc chạy job → chỉ giữ mục `requested`, bỏ mục khác; không còn mục thì bỏ job như trước. `TranslationReady` có thể mang `requested`; `toastDecision` không báo.
+- `jobPriority` = 2 khi có mục `requested`.
+- Không event mới, Tracking không đổi. Nhánh thật: route gọi `worker.nudge()` sau commit.
+
 ### Ports
 - `TranslationJobRepository` (đồng bộ) → `SqliteTranslationJobRepository` (migration `0004-translation-job.sql`); 006c thêm `earliestNextAttemptAt(now)` cho timer của vòng lặp; (008) thêm đọc `listTranslationsForIssue(issueId)`, `listJobsForIssue(issueId)` (+ `listTranslations(contentIds)` nếu có danh sách ở `/`) cho read model (ADR-0013).
-- `IssueContentReader` (đồng bộ) → `TrackingIssueContentReader` (bọc `TrackingRepository`, ACL).
+- `IssueContentReader` (đồng bộ) → `TrackingIssueContentReader` (bọc `TrackingRepository`, ACL). (011, draft) thêm `readAll(issueId)`: mọi nội dung + `closed`; issue chỉ có mốc → `contents: []`.
 - Dùng `Translator` (đã bọc `CachingTranslator`), `UnitOfWork`, `DomainEventPublisher`, `Clock`.
 
 ## Events
