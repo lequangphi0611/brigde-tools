@@ -2,6 +2,7 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconInbox } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { OpenIssueForm } from "../open-issue/index.ts";
 import { IssueRow } from "./IssueRow.tsx";
 import { useIssueList } from "./use-issue-list.ts";
 import styles from "./InboxPage.module.css";
@@ -14,6 +15,7 @@ export function InboxPage() {
 
   return (
     <PageLayout topbar={<TopbarTitle>Inbox</TopbarTitle>}>
+      <OpenIssueForm />
       {value.state === "error" ? (
         <Notice variant="error" role="alert" title="Không tải được danh sách" actions={<Button variant="primary" onClick={retry}>Thử lại</Button>}>
           <p>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
