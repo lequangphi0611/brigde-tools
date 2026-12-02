@@ -564,3 +564,114 @@ describe("022 AC-7 GET /api/onboarding", () => {
     expect(await (await app.request("/api/onboarding")).json()).toMatchObject({ hasProject: true });
   });
 });
+
+describe("013b AC-10 POST /api/projects/inspect và /api/projects", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const P2_URL = "https://ghes.example/orgs/fake/projects/2";
+  const call = (path: string, body: unknown, init?: RequestInit) =>
+    app.request(path, { method: "POST", ...(init ?? { headers: JSON_HEADERS, body: JSON.stringify(body) }) });
+  const inspect = (url: unknown, init?: RequestInit) => call("/api/projects/inspect", { url }, init);
+  const add = (body: unknown, init?: RequestInit) => call("/api/projects", body, init);
+  const seedP2 = () =>
+    post("/github/board", {
+      project: { owner: "fake", number: 2 },
+      title: "Bảng thứ hai",
+      issues: [snap("I_OLD", { number: 30 })],
+      statusOptions: ["未着手", "対応中", "完了"],
+    });
+  const tracked = () => deps.queries.onboarding.get().hasProject;
+
+  it("inspect 200: project, itemCount, mẫu, field, gợi ý; không ghi DB", async () => {
+    await seedP2();
+    const res = await inspect(P2_URL);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      project: { owner: "fake", ownerType: "org", number: 2, title: "Bảng thứ hai" },
+      itemCount: 1,
+      sample: { items: 1, repos: [{ repo: "acme/web", issues: 1 }], inaccessible: 0 },
+      fields: [{ name: "Status", options: ["未着手", "対応中", "完了"] }],
+      suggestion: { statusField: "Status", closedStatuses: ["完了"] },
+    });
+    expect(deps.harness!.projects.list().map((p) => p.number)).toEqual([1]);
+  });
+
+  it("inspect lỗi: 400 mã URL, 409 already_tracked, 404 project_not_found, 502 github_failed + reason", async () => {
+    await seedP2();
+    const cases: Array<[string, number, unknown]> = [
+      ["https://github.com/orgs/fake/projects/2", 400, { error: "wrong_host" }],
+      ["https://ghes.example/acme/web/issues/1", 400, { error: "not_project_url" }],
+      ["abc", 400, { error: "invalid_url" }],
+      ["https://ghes.example/orgs/FAKE/projects/1", 409, { error: "already_tracked", seq: 1, source: "config" }],
+      ["https://ghes.example/orgs/fake/projects/9", 404, { error: "project_not_found" }],
+    ];
+    for (const [url, status, body] of cases) {
+      const res = await inspect(url);
+      expect([url, res.status, await res.json()]).toEqual([url, status, body]);
+    }
+    await post("/github/failures", { count: 1, reason: "network" });
+    const res = await inspect(P2_URL);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "github_failed", reason: "network" });
+  });
+
+  it("add 200 {seq, reactivated}; trùng 409; đã bỏ được theo dõi lại reactivated true; lỗi 400", async () => {
+    const res = await add({ url: P2_URL, statusField: "Status", closedStatuses: ["完了"] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ seq: 2, reactivated: false });
+    expect(deps.harness!.projects.list().map((p) => [p.seq, p.closedStatuses])).toEqual([[1, []], [2, ["完了"]]]);
+    const dup = await add({ url: P2_URL, statusField: null, closedStatuses: [] });
+    expect(dup.status).toBe(409);
+    expect(await dup.json()).toEqual({ error: "already_tracked", seq: 2, source: "app" });
+    for (const [body, error] of [
+      [{ url: P2_URL.replace("2", "3"), statusField: null, closedStatuses: ["Done"] }, "closed_without_field"],
+      [{ url: "https://github.com/orgs/a/projects/1", statusField: null, closedStatuses: [] }, "wrong_host"],
+      [{ url: "https://ghes.example/orgs/a/projects", statusField: null, closedStatuses: [] }, "not_project_url"],
+      [{ url: "abc", statusField: null, closedStatuses: [] }, "invalid_url"],
+    ] as const) {
+      const bad = await add(body);
+      expect([bad.status, await bad.json()]).toEqual([400, { error }]);
+    }
+    // project config đã bỏ rồi thêm lại: theo dõi lại, seq giữ
+    deps.harness!.projects.sync([]);
+    const again = await add({ url: "https://ghes.example/orgs/fake/projects/1", statusField: null, closedStatuses: [] });
+    expect(await again.json()).toEqual({ seq: 1, reactivated: true });
+  });
+
+  it("thiếu Content-Type: application/json -> 415, handler không chạy", async () => {
+    const before = deps.harness!.projects.list().length;
+    for (const headers of [{}, { "content-type": "text/plain" }]) {
+      const a = await add(null, { headers, body: JSON.stringify({ url: P2_URL, statusField: null, closedStatuses: [] }) });
+      expect(a.status).toBe(415);
+      expect(await a.json()).toEqual({ error: "unsupported_media_type" });
+      expect((await inspect(null, { headers, body: JSON.stringify({ url: P2_URL }) })).status).toBe(415);
+    }
+    expect(deps.harness!.projects.list()).toHaveLength(before);
+  });
+
+  it("body sai dạng -> 400 invalid_input", async () => {
+    const tooMany = Array.from({ length: 51 }, (_, i) => `o${i}`);
+    for (const body of [{ url: 123 }, { url: "" }, {}]) {
+      const res = await inspect(null, { headers: JSON_HEADERS, body: JSON.stringify(body) });
+      expect([res.status, await res.json()]).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect((await inspect(null, { headers: JSON_HEADERS, body: "not json" })).status).toBe(400);
+    for (const body of [
+      { url: P2_URL, statusField: "Status", closedStatuses: tooMany },
+      { url: P2_URL, statusField: "", closedStatuses: [] },
+      { url: P2_URL, statusField: null },
+      { url: P2_URL, statusField: "S", closedStatuses: [""] },
+      { statusField: null, closedStatuses: [] },
+    ]) {
+      const res = await add(body);
+      expect([res.status, await res.json()]).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(deps.harness!.projects.list()).toHaveLength(1);
+  });
+
+  it("GET /api/onboarding sau khi add lúc chưa có project -> hasProject true", async () => {
+    await post("/project", { configured: false });
+    expect(tracked()).toBe(false);
+    expect((await add({ url: P2_URL, statusField: null, closedStatuses: [] })).status).toBe(200);
+    expect(await (await app.request("/api/onboarding")).json()).toMatchObject({ hasProject: true });
+  });
+});

@@ -38,6 +38,14 @@ const backlogQuery = z.object({
 
 const openByUrlBody = z.object({ url: z.string() });
 
+// Wizard thêm project (013b, Q-6).
+const inspectProjectBody = z.object({ url: z.string().min(1).max(2000) });
+const addProjectBody = z.object({
+  url: z.string().min(1).max(2000),
+  statusField: z.string().min(1).max(100).nullable(),
+  closedStatuses: z.array(z.string().min(1).max(100)).max(50),
+});
+
 export function createApp(deps: Deps) {
   return createAppWithApiTable(deps).app;
 }
@@ -166,6 +174,43 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   api.route("POST", "/api/status/checks", { tool: "translator", access: "write" }, async (c) => {
     await deps.checkEnvironment(); // không bao giờ reject
     return c.json(deps.queries.status.environment());
+  });
+  // Wizard thêm project (013b, ADR-0023). `inspect` là POST dù không ghi DB: nó chạy lệnh ngoài theo yêu cầu (như `status/checks`).
+  api.route("POST", "/api/projects/inspect", { tool: "translator", access: "write" }, async (c) => {
+    const body = inspectProjectBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = await deps.inspectProject(body.data.url);
+    switch (result.kind) {
+      case "invalid":
+        return c.json({ error: result.reason }, 400);
+      case "already_tracked":
+        return c.json({ error: "already_tracked", seq: result.seq, source: result.source }, 409);
+      case "github_failed":
+        return result.reason === "project_not_found" ? c.json({ error: "project_not_found" }, 404) : c.json({ error: "github_failed", reason: result.reason }, 502);
+      case "ok": {
+        const { ref, description, suggestion } = result;
+        return c.json({
+          project: { owner: ref.owner, ownerType: ref.ownerType, number: ref.number, title: description.title },
+          itemCount: description.itemCount,
+          sample: description.sample,
+          fields: description.singleSelectFields.map((f) => ({ name: f.name, options: f.options.map((o) => o.name) })),
+          suggestion,
+        });
+      }
+    }
+  });
+  api.route("POST", "/api/projects", { tool: "translator", access: "write" }, async (c) => {
+    const body = addProjectBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.addProject(body.data);
+    switch (result.kind) {
+      case "invalid":
+        return c.json({ error: result.reason }, 400);
+      case "already_tracked":
+        return c.json({ error: "already_tracked", seq: result.seq, source: result.source }, 409);
+      case "added":
+        return c.json({ seq: result.seq, reactivated: result.reactivated });
+    }
   });
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
   app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
