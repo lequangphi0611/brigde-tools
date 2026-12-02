@@ -1,6 +1,6 @@
 # 022 — Khởi động khi chưa có project + màn onboarding tối thiểu
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: hạ tầng khởi động (`app-config`, `startup`, `composition-root`, `lifecycle`); Tracking (port mới `ConfiguredProject`, poller nằm im, dòng `[poll] IDLE no_project`); Operations (`statusProblems` bỏ qua vấn đề poll khi chưa có project); read model `OnboardingQuery` + `StatusQuery` (ADR-0013); web `tools/translator/features/onboarding` + guard trên route `/`
 - Cần UI: có
 
@@ -279,3 +279,8 @@ Mỗi bước là `h2` dưới h1; hộp kiểm tra `role="note"`; không `aria-
 | GATE 1 | 2026-12-02 | Orchestrator duyệt theo uỷ quyền của user (tự quyết các cổng, chỉ báo khi có PR). Chọn 022 trước 010 vì 010 cần 013/014 mới có ý nghĩa |
 | 2 Design + GATE 2 | 2026-12-02 | Designer: không có công cụ Design Artifact trong session → canvas HTML dùng token ngoài repo (không lưu). Orchestrator duyệt theo uỷ quyền, nhận các phần chữ tĩnh thêm (bảng giải thích khoá, ghi chú config_invalid), testid thêm `status-poll-idle-link`. Không đổi AC |
 | 3 E2E + GATE 3 | 2026-12-02 | `e2e/specs/022-start-without-project.spec.ts` 7 test (AC-9→AC-15), đỏ cả 7 vì thiếu tính năng; harness `setProjectConfigured` (orchestrator làm chặt: route trả lỗi thì throw, để AC-12/15 không xanh ảo). **Chưa `pnpm e2e:lock`**: lệnh khoá bị chặn bởi kiểm soát quyền của session → chờ user khoá |
+| GATE 3 (khoá) | 2026-12-02 | User cho phép khoá → `pnpm e2e:lock` (commit `16f9c22`) |
+| 4 Implement | 2026-12-02 | Hai lượt implementer: bước 1–7 (backend, harness, API) và 8–9 (web, docs). Không AC bất khả thi, không sửa e2e |
+| 5 Verify | 2026-12-02 | Orchestrator tự chạy: typecheck xanh, unit 1302/1302, e2e 103/103 |
+| 6 Review | 2026-12-02 | APPROVE, không must-fix; sửa luôn 2 should-fix + 4 nit (`refactor(022)`). Đổi tên `/onboarding` → user: giữ nguyên |
+| 7 PR | 2026-12-02 | Spec done, roadmap ✅ |
