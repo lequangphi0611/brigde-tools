@@ -51,7 +51,10 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
   });
 
   it("ensureProject: khởi tạo chưa lấy mốc, gọi lại không ghi đè", () => {
-    expect(repo.getProject(pid)).toEqual({ id: pid, ...ref, baselinedAt: null, lastPolledAt: null, title: null });
+    expect(repo.getProject(pid)).toEqual({
+      id: pid, ...ref, baselinedAt: null, lastPolledAt: null, title: null,
+      statusField: "Status", closedStatuses: [], seq: 1, source: "config", removedAt: null, lastPoll: null,
+    });
     repo.markBaselined(pid, "2026-01-01T00:00:00.000Z");
     repo.markPolled(pid, "2026-01-01T00:05:00.000Z");
     expect(repo.ensureProject({ id: pid, ...ref })).toMatchObject({ baselinedAt: "2026-01-01T00:00:00.000Z", lastPolledAt: "2026-01-01T00:05:00.000Z" });
@@ -72,6 +75,7 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
     const full = issue({ ghUpdatedAt: "2026-11-20T10:30:00Z", closed: true, contentsLoaded: true, repo: "o/r", number: 7, url: "https://x/7", assignees: ["a", "b"] });
     repo.saveIssue(full);
     expect(repo.getIssue("A")).toEqual(full);
+    repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: true, onBoard: true });
     expect(repo.listIssues(pid)).toEqual([full]);
     expect(repo.getIssue("zzz")).toBeUndefined();
   });
@@ -122,6 +126,7 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
     repo.saveIssue(issue({ id: "A", ghUpdatedAt: "2026-11-20T10:00:00Z" }));
     repo.saveIssue(issue({ id: "B", ghUpdatedAt: "2026-11-20T19:30:00+09:00" })); // = 10:30Z, chuỗi nhỏ hơn "…T10:00" ở ký tự đầu? không, lớn hơn; kiểm bằng thời điểm
     repo.saveIssue(issue({ id: "C", ghUpdatedAt: "2026-11-20T09:00:00Z" }));
+    for (const id of ["A", "B", "C"]) repo.saveProjectIssue({ projectId: pid, issueId: id, closed: false, onBoard: true });
     expect(repo.lastSeen(pid)).toBe("2026-11-20T19:30:00+09:00");
   });
 
@@ -195,5 +200,67 @@ describe("migration 0008 + read state (006b)", () => {
     expect(repo.getReadState("B")?.unreadSince).toBe(T1);
     expect(repo.getReadState("C")?.unreadSince).toBeNull();
     expect(repo.countUnread()).toBe(1);
+  });
+
+  describe("013a: project nhiều, project_issue", () => {
+    const cfg = { statusField: "Status", closedStatuses: ["Done"], source: "config" as const };
+    const ref2 = { id: "org:fake/2", owner: "fake", ownerType: "org" as const, number: 2 };
+
+    it("insertProject: seq = max + 1 (kể cả hàng đã bỏ), listProjects chỉ hàng đang theo dõi theo seq", () => {
+      const p2 = repo.insertProject({ ...ref2, ...cfg });
+      expect(p2).toMatchObject({ seq: 2, statusField: "Status", closedStatuses: ["Done"], source: "config", baselinedAt: null, removedAt: null });
+      repo.removeProject(p2.id, "2026-12-01T00:00:00.000Z");
+      const p3 = repo.insertProject({ ...ref2, id: "org:fake/3", number: 3, ...cfg });
+      expect(p3.seq).toBe(3);
+      expect(repo.listProjects().map((p) => p.seq)).toEqual([1, 3]);
+      expect(repo.listAllProjects().map((p) => p.seq)).toEqual([1, 2, 3]);
+      expect(repo.getProject(p2.id)?.removedAt).toBe("2026-12-01T00:00:00.000Z");
+    });
+
+    it("reactivateProject: bỏ removedAt, xoá mốc, giữ seq và lastPolledAt; updateProjectConfig giữ mốc", () => {
+      repo.markBaselined(pid, "2026-01-01T00:00:00.000Z");
+      repo.markPolled(pid, "2026-01-02T00:00:00.000Z");
+      repo.updateProjectConfig(pid, cfg);
+      expect(repo.getProject(pid)).toMatchObject({ closedStatuses: ["Done"], baselinedAt: "2026-01-01T00:00:00.000Z" });
+      repo.removeProject(pid, "2026-02-01T00:00:00.000Z");
+      repo.reactivateProject(pid, { ...cfg, closedStatuses: [] });
+      expect(repo.getProject(pid)).toMatchObject({ removedAt: null, baselinedAt: null, lastPolledAt: "2026-01-02T00:00:00.000Z", seq: 1, closedStatuses: [] });
+    });
+
+    it("recordProjectPoll ghi và đọc lại (có/không reason)", () => {
+      repo.recordProjectPoll(pid, { finishedAt: "2026-12-01T03:00:00.000Z", status: "FAIL", reason: "github:network" });
+      expect(repo.getProject(pid)?.lastPoll).toEqual({ finishedAt: "2026-12-01T03:00:00.000Z", status: "FAIL", reason: "github:network" });
+      repo.recordProjectPoll(pid, { finishedAt: "2026-12-01T03:05:00.000Z", status: "OK" });
+      expect(repo.getProject(pid)?.lastPoll).toEqual({ finishedAt: "2026-12-01T03:05:00.000Z", status: "OK" });
+    });
+
+    it("saveIssue không bao giờ đổi project gốc", () => {
+      repo.insertProject({ ...ref2, ...cfg });
+      repo.saveIssue(issue({ id: "A", projectId: pid }));
+      repo.saveIssue(issue({ id: "A", projectId: ref2.id, ghUpdatedAt: "2026-11-21T00:00:00Z" }));
+      expect(repo.getIssue("A")).toMatchObject({ projectId: pid, ghUpdatedAt: "2026-11-21T00:00:00Z" });
+    });
+
+    it("getIssues theo lô, listBoardsOf kèm trạng thái project, setOnBoard, setIssueClosed", () => {
+      repo.insertProject({ ...ref2, ...cfg });
+      repo.markBaselined(ref2.id, "2026-12-01T00:00:00.000Z");
+      repo.saveIssue(issue({ id: "A" }));
+      repo.saveIssue(issue({ id: "B" }));
+      repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: false, onBoard: true });
+      repo.saveProjectIssue({ projectId: ref2.id, issueId: "A", closed: true, onBoard: true });
+      repo.saveProjectIssue({ projectId: ref2.id, issueId: "B", closed: false, onBoard: true });
+      expect([...repo.getIssues(["A", "B", "zzz"]).keys()].sort()).toEqual(["A", "B"]);
+      expect(repo.getIssues([]).size).toBe(0);
+      expect(repo.listBoardsOf(["A"])).toEqual([
+        { projectId: pid, issueId: "A", closed: false, onBoard: true, projectActive: true, projectBaselined: false },
+        { projectId: ref2.id, issueId: "A", closed: true, onBoard: true, projectActive: true, projectBaselined: true },
+      ]);
+      repo.removeProject(ref2.id, "2026-12-02T00:00:00.000Z");
+      expect(repo.listBoardsOf(["B"])[0]).toMatchObject({ projectActive: false });
+      repo.setOnBoard(ref2.id, ["B"]);
+      expect(repo.listBoardsOf(["A", "B"]).filter((b) => b.projectId === ref2.id).map((b) => [b.issueId, b.onBoard])).toEqual([["A", false], ["B", true]]);
+      repo.setIssueClosed("A", true);
+      expect(repo.getIssue("A")?.closed).toBe(true);
+    });
   });
 });

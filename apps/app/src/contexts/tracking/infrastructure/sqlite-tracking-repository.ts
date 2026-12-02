@@ -1,7 +1,8 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
-import type { StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { IssueBoard, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
 import { markRead, unreadAt, type IssueReadState } from "../domain/read-state.ts";
 
 interface ProjectRow {
@@ -12,6 +13,14 @@ interface ProjectRow {
   baselined_at: string | null;
   last_polled_at: string | null;
   title: string | null;
+  status_field: string;
+  closed_statuses: string;
+  source: ProjectSource;
+  seq: number;
+  removed_at: string | null;
+  last_poll_finished_at: string | null;
+  last_poll_status: PollRecordStatus | null;
+  last_poll_reason: string | null;
 }
 
 interface IssueRow {
@@ -47,6 +56,11 @@ interface ContentRow {
   gh_updated_at: string;
 }
 
+/** Cắt danh sách id để không vượt giới hạn tham số SQLite. */
+function* chunks<T>(items: readonly T[], size = 500): Generator<readonly T[]> {
+  for (let i = 0; i < items.length; i += size) yield items.slice(i, i + size);
+}
+
 const toProject = (r: ProjectRow): TrackedProject => ({
   id: r.id,
   owner: r.owner,
@@ -55,6 +69,15 @@ const toProject = (r: ProjectRow): TrackedProject => ({
   baselinedAt: r.baselined_at,
   lastPolledAt: r.last_polled_at,
   title: r.title,
+  statusField: r.status_field,
+  closedStatuses: JSON.parse(r.closed_statuses) as string[],
+  seq: r.seq,
+  source: r.source,
+  removedAt: r.removed_at,
+  lastPoll:
+    r.last_poll_finished_at !== null && r.last_poll_status !== null
+      ? { finishedAt: r.last_poll_finished_at, status: r.last_poll_status, ...(r.last_poll_reason !== null ? { reason: r.last_poll_reason } : {}) }
+      : null,
 });
 
 const toIssue = (r: IssueRow): StoredIssue => ({
@@ -88,7 +111,9 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   ensureProject(ref: { id: string; owner: string; ownerType: "org" | "user"; number: number }): TrackedProject {
     this.db.raw
-      .prepare("INSERT INTO tracked_project (id, owner, owner_type, number) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING")
+      .prepare(
+        "INSERT INTO tracked_project (id, owner, owner_type, number, seq) VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM tracked_project)) ON CONFLICT (id) DO NOTHING",
+      )
       .run(ref.id, ref.owner, ref.ownerType, ref.number);
     const project = this.getProject(ref.id);
     if (!project) throw new Error("tracked_project không tồn tại sau khi chèn");
@@ -98,6 +123,50 @@ export class SqliteTrackingRepository implements TrackingRepository {
   getProject(id: string): TrackedProject | undefined {
     const row = this.db.raw.prepare("SELECT * FROM tracked_project WHERE id = ?").get(id) as ProjectRow | undefined;
     return row && toProject(row);
+  }
+
+  listProjects(): TrackedProject[] {
+    const rows = this.db.raw.prepare("SELECT * FROM tracked_project WHERE removed_at IS NULL ORDER BY seq").all() as unknown as ProjectRow[];
+    return rows.map(toProject);
+  }
+
+  listAllProjects(): TrackedProject[] {
+    const rows = this.db.raw.prepare("SELECT * FROM tracked_project ORDER BY seq").all() as unknown as ProjectRow[];
+    return rows.map(toProject);
+  }
+
+  insertProject(p: Parameters<TrackingRepository["insertProject"]>[0]): TrackedProject {
+    this.db.raw
+      .prepare(
+        `INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, source, seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM tracked_project))`,
+      )
+      .run(p.id, p.owner, p.ownerType, p.number, p.statusField, JSON.stringify(p.closedStatuses), p.source);
+    const project = this.getProject(p.id);
+    if (!project) throw new Error("tracked_project không tồn tại sau khi chèn");
+    return project;
+  }
+
+  updateProjectConfig(id: string, c: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void {
+    this.db.raw
+      .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ? WHERE id = ?")
+      .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
+  }
+
+  reactivateProject(id: string, c: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void {
+    this.db.raw
+      .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ?, removed_at = NULL, baselined_at = NULL WHERE id = ?")
+      .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
+  }
+
+  removeProject(id: string, at: string): void {
+    this.db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run(at, id);
+  }
+
+  recordProjectPoll(projectId: string, record: ProjectPollRecord): void {
+    this.db.raw
+      .prepare("UPDATE tracked_project SET last_poll_finished_at = ?, last_poll_status = ?, last_poll_reason = ? WHERE id = ?")
+      .run(record.finishedAt, record.status, record.reason ?? null, projectId);
   }
 
   markBaselined(projectId: string, at: string): void {
@@ -113,8 +182,68 @@ export class SqliteTrackingRepository implements TrackingRepository {
   }
 
   listIssues(projectId: string): StoredIssue[] {
-    const rows = this.db.raw.prepare("SELECT * FROM issue WHERE project_id = ? ORDER BY id").all(projectId) as unknown as IssueRow[];
+    const rows = this.db.raw
+      .prepare("SELECT i.* FROM issue i JOIN project_issue pi ON pi.issue_id = i.id WHERE pi.project_id = ? ORDER BY i.id")
+      .all(projectId) as unknown as IssueRow[];
     return rows.map(toIssue);
+  }
+
+  getIssues(ids: readonly string[]): Map<string, StoredIssue> {
+    const out = new Map<string, StoredIssue>();
+    for (const chunk of chunks(ids)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw.prepare(`SELECT * FROM issue WHERE id IN (${marks})`).all(...chunk) as unknown as IssueRow[];
+      for (const r of rows) out.set(r.id, toIssue(r));
+    }
+    return out;
+  }
+
+  listBoardsOf(issueIds: readonly string[]): IssueBoard[] {
+    const out: IssueBoard[] = [];
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(
+          `SELECT pi.project_id, pi.issue_id, pi.closed, pi.on_board, p.removed_at, p.baselined_at
+           FROM project_issue pi JOIN tracked_project p ON p.id = pi.project_id
+           WHERE pi.issue_id IN (${marks}) ORDER BY p.seq, pi.issue_id`,
+        )
+        .all(...chunk) as unknown as Array<{ project_id: string; issue_id: string; closed: number; on_board: number; removed_at: string | null; baselined_at: string | null }>;
+      for (const r of rows) {
+        out.push({
+          projectId: r.project_id,
+          issueId: r.issue_id,
+          closed: r.closed === 1,
+          onBoard: r.on_board === 1,
+          projectActive: r.removed_at === null,
+          projectBaselined: r.baselined_at !== null,
+        });
+      }
+    }
+    return out;
+  }
+
+  saveProjectIssue(row: ProjectIssue): void {
+    this.db.raw
+      .prepare(
+        `INSERT INTO project_issue (project_id, issue_id, closed, on_board) VALUES (?, ?, ?, ?)
+         ON CONFLICT (project_id, issue_id) DO UPDATE SET closed = excluded.closed, on_board = excluded.on_board`,
+      )
+      .run(row.projectId, row.issueId, row.closed ? 1 : 0, row.onBoard ? 1 : 0);
+  }
+
+  setOnBoard(projectId: string, presentIssueIds: readonly string[]): void {
+    const present = new Set(presentIssueIds);
+    const rows = this.db.raw.prepare("SELECT issue_id, on_board FROM project_issue WHERE project_id = ?").all(projectId) as Array<{ issue_id: string; on_board: number }>;
+    const update = this.db.raw.prepare("UPDATE project_issue SET on_board = ? WHERE project_id = ? AND issue_id = ?");
+    for (const r of rows) {
+      const want = present.has(r.issue_id) ? 1 : 0;
+      if (want !== r.on_board) update.run(want, projectId, r.issue_id);
+    }
+  }
+
+  setIssueClosed(issueId: string, closed: boolean): void {
+    this.db.raw.prepare("UPDATE issue SET closed = ? WHERE id = ?").run(closed ? 1 : 0, issueId);
   }
 
   getIssue(id: string): StoredIssue | undefined {
@@ -139,7 +268,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
       .prepare(
         `INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded, repo, number, url, assignees)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO UPDATE SET project_id = excluded.project_id, gh_updated_at = excluded.gh_updated_at,
+         ON CONFLICT (id) DO UPDATE SET gh_updated_at = excluded.gh_updated_at,
            closed = excluded.closed, contents_loaded = excluded.contents_loaded, repo = excluded.repo,
            number = excluded.number, url = excluded.url, assignees = excluded.assignees`,
       )
@@ -182,7 +311,9 @@ export class SqliteTrackingRepository implements TrackingRepository {
   }
 
   lastSeen(projectId: string): string | null {
-    const rows = this.db.raw.prepare("SELECT gh_updated_at FROM issue WHERE project_id = ?").all(projectId) as Array<{ gh_updated_at: string }>;
+    const rows = this.db.raw
+      .prepare("SELECT i.gh_updated_at FROM issue i JOIN project_issue pi ON pi.issue_id = i.id WHERE pi.project_id = ?")
+      .all(projectId) as Array<{ gh_updated_at: string }>;
     let best: string | null = null;
     for (const { gh_updated_at } of rows) {
       if (best === null || Date.parse(gh_updated_at) > Date.parse(best)) best = gh_updated_at;
