@@ -35,3 +35,8 @@ export function formatPollLine(report: PollReport): string {
   fields.push(`ms=${report.ms}`);
   return `[poll] ${report.status} ${fields.join(" ")}`;
 }
+
+/** Dòng in một lần khi chưa có project (022): không owner, số project, hostname. */
+export function formatPollIdleLine(): string {
+  return "[poll] IDLE no_project";
+}
