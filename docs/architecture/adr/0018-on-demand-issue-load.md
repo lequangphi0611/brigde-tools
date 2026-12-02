@@ -34,3 +34,6 @@ Chọn **3**.
 
 ## Để mở
 - Issue không nằm trên board: hiện từ chối; xem lại khi 013 tách issue ↔ project nhiều-nhiều.
+
+## Cập nhật 006b (issue không theo dõi)
+- `trackingDecision` thêm quyết định `refresh_silent`: issue đã biết, mở, `listening = 0`, `updatedAt` > mốc. `refreshIssue({ silent: true })` lưu nội dung và tiến mốc nhưng không phát `ContentChanged`; `PollCycle` và `LoadIssueOnDemand` dùng chung. Issue đóng + không theo dõi vẫn là `skip_closed`. Theo dõi lại không dịch bù (nội dung hiện "Chưa dịch", dùng "Dịch ngay"). Xem ADR-0020.
