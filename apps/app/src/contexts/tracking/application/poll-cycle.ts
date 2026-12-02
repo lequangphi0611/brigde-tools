@@ -10,11 +10,12 @@ import {
 } from "../../../shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import { scanStatusField, type CloseRule } from "../domain/close-rule.ts";
-import { contentsOf, diffContents } from "../domain/diff-contents.ts";
+import { contentsOf } from "../domain/diff-contents.ts";
 import { trackedProjectId, type StoredIssue } from "../domain/issue.ts";
 import { isAfter, laterTimestamp } from "../domain/timestamps.ts";
 import { needsDetails, trackingDecision, type TrackingDecision } from "../domain/tracking-decision.ts";
 import type { PollFailureCause, PollReport, PollStats, PollWarning } from "./poll-report.ts";
+import { detailedIssue, refreshIssue } from "./refresh-issue.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
 
 /** Cấu hình một project (tham số thuần; 005c đọc từ config.json). */
@@ -167,10 +168,6 @@ interface ApplyInput {
   occurredAt: string;
 }
 
-function detailed(projectId: string, s: GitHubIssueSnapshot, ghUpdatedAt: string): StoredIssue {
-  return { id: s.nodeId, projectId, ghUpdatedAt, closed: false, contentsLoaded: true, repo: s.repo, number: s.number, url: s.url, assignees: [...s.assignees] };
-}
-
 /** Ghi trạng thái và gom event của một issue; chạy trong transaction của issue đó. */
 function apply(i: ApplyInput): void {
   const { repository, decision, projectId, stamp, previous, snapshot, events, delta, occurredAt } = i;
@@ -194,7 +191,7 @@ function apply(i: ApplyInput): void {
     case "discover": {
       if (!snapshot) return;
       const contents = contentsOf(snapshot);
-      repository.saveIssue(detailed(projectId, snapshot, laterTimestamp(stamp.updatedAt, snapshot.updatedAt)));
+      repository.saveIssue(detailedIssue(projectId, snapshot, laterTimestamp(stamp.updatedAt, snapshot.updatedAt)));
       repository.upsertContents(snapshot.nodeId, contents);
       events.push(
         { type: "IssueDiscovered", projectId, issueId: snapshot.nodeId, occurredAt },
@@ -205,18 +202,10 @@ function apply(i: ApplyInput): void {
     }
     case "refresh": {
       if (!snapshot || !previous) return;
-      const storedHashes = new Map(repository.listContents(snapshot.nodeId).map((c) => [c.id, c.hash]));
-      const diff = diffContents({ snapshot, storedHashes, contentsLoaded: previous.contentsLoaded, previousUpdatedAt: previous.ghUpdatedAt });
-      repository.saveIssue(detailed(projectId, snapshot, laterTimestamp(previous.ghUpdatedAt, laterTimestamp(stamp.updatedAt, snapshot.updatedAt))));
-      repository.upsertContents(snapshot.nodeId, diff.upserts);
-      if (diff.newComments.length > 0) {
-        events.push({ type: "ContentChanged", projectId, issueId: snapshot.nodeId, contentIds: diff.newComments, reason: "new_comment", occurredAt });
-        delta.newComments += diff.newComments.length;
-      }
-      if (diff.edited.length > 0) {
-        events.push({ type: "ContentChanged", projectId, issueId: snapshot.nodeId, contentIds: diff.edited, reason: "edited", occurredAt });
-        delta.edited += diff.edited.length;
-      }
+      const refreshed = refreshIssue({ repository, previous, snapshot, observedUpdatedAt: stamp.updatedAt, closed: false, occurredAt });
+      events.push(...refreshed.events);
+      delta.newComments += refreshed.newComments;
+      delta.edited += refreshed.edited;
       return;
     }
     case "baseline":
