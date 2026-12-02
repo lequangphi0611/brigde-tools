@@ -1,5 +1,6 @@
 import type { Content } from "../domain/content.ts";
 import type { StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { IssueReadState } from "../domain/read-state.ts";
 
 /**
  * Port của context Tracking: lưu project, issue, content. Đồng bộ vì `node:sqlite` đồng bộ; gọi trong
@@ -27,4 +28,16 @@ export interface TrackingRepository {
   upsertContents(issueId: string, contents: readonly Content[]): void;
   /** `MAX(Issue.ghUpdatedAt)` của project (so bằng thời điểm), null nếu chưa có issue. Cho 009 / 018. */
   lastSeen(projectId: string): string | null;
+  /** Read state của issue (006b); `undefined` khi issue không tồn tại. Issue có sẵn trước migration 0008 là đã đọc. */
+  getReadState(issueId: string): IssueReadState | undefined;
+  /** Chỉ đọc theo lô: read state của các issue đã cho (issue không tồn tại thì bỏ qua), một câu truy vấn. */
+  listReadStates(issueIds: readonly string[]): Map<string, IssueReadState>;
+  /** Ghi read state; không đụng cột khác. Issue không tồn tại thì không làm gì. `saveIssue` không bao giờ ghi đè read state. */
+  updateReadState(issueId: string, state: IssueReadState): void;
+  /** Chỉ đọc: issue chưa đọc, `coalesce(lastTranslatedAt, unreadSince)` giảm dần (so bằng thời điểm), rồi `id`; tối đa `limit`. */
+  listUnread(limit: number): Array<{ issue: StoredIssue; readState: IssueReadState }>;
+  /** Chỉ đọc: số issue chưa đọc. */
+  countUnread(): number;
+  /** Đánh dấu đã đọc mọi issue chưa đọc mà `markRead(state, upTo)` cho phép (bản dịch mới hơn `upTo` thì giữ). Trả số issue đã đổi. */
+  markAllRead(upTo: string): number;
 }
