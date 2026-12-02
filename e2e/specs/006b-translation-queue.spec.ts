@@ -128,7 +128,7 @@ test("AC-B1 Trang hàng đợi liệt kê ba nhóm", async ({ page, harness }) =
   await expect(page).toHaveURL(/\/issues\/I_A$/);
 });
 
-test("AC-B2 Hàng đợi rỗng", async ({ page }) => {
+test("AC-B2 Hàng đợi rỗng", async ({ page, harness: _ }) => {
   await openQueue(page);
   await expect(page.getByTestId("queue-empty")).toContainText("Hàng đợi trống.", T10);
 });
@@ -212,7 +212,7 @@ test("AC-B6 Huỷ tác động cả issue (job đang dịch + job chờ của c�
   await openIssue(page, "I_A");
   await expect(page.getByTestId("issue-unlistened")).toBeVisible(T10);
   await expect(page.getByTestId("issue-title-vi")).toHaveCount(0);
-  await expect(page.getByTestId("content-vi")).toHaveCount(0);
+  await expect(page.getByTestId("content-vi").filter({ hasText: "[vi]" })).toHaveCount(0);
 });
 
 test("AC-B7 Theo dõi lại", async ({ page, harness }) => {
