@@ -13,7 +13,7 @@
   - (005b, user chốt 2026-11-27) `CloseRule` theo project: `statusField` (mặc định `Status`) + `closedStatuses` (rỗng = chỉ dùng state, không đọc Status khi quét). So tên option sau NFKC + trim + viết thường. Field Status `missing`/`not_single_select` → chỉ dùng state, `[poll] … warn=…`.
 
 ### `Issue` (aggregate root)
-- Trường: `id` (GitHub node id), `projectId`, `repo`, `number`, `url`, `assignees`, `listening` (`null` = kế thừa; **chưa có ở 005b**, thêm ở 006b), `readAt` (010), `ghUpdatedAt`, `closed` (005b), `contentsLoaded` (005b; `false` = issue chỉ có mốc, `repo`/`number`/`url`/`assignees` chưa có).
+- Trường: `id` (GitHub node id), `projectId`, `repo`, `number`, `url`, `assignees`, `listening` (`null` = kế thừa; `false` = không theo dõi; thêm ở 006b vòng 2, draft), `unreadSince` + `lastTranslatedAt` (read state, 006b vòng 1, đã có; thay `readAt` dự kiến ở 010), `ghUpdatedAt`, `closed` (005b), `contentsLoaded` (005b; `false` = issue chỉ có mốc, `repo`/`number`/`url`/`assignees` chưa có).
 - Trong code, dạng lưu của `Issue` là `StoredIssue` (`domain/issue.ts`; giữ tên vì chưa gồm danh sách `Content`, repository đọc `Content` riêng). Domain khai báo kiểu tối thiểu của dữ liệu GitHub ở `domain/github-view.ts` (không import port).
 - Chứa danh sách `Content` (entity): `id` (`ContentId`: `title:<issueId>` / `body:<issueId>` / `comment:<commentNodeId>`), `kind: title|body|comment`, `ghId`, `author`, `text` (bản gốc tiếng Nhật nguyên văn, không chuẩn hoá), `hash` (sha256 của text nguyên văn), `ghCreatedAt`, `ghUpdatedAt`.
 - **Invariant:**
@@ -24,6 +24,8 @@
   - **Quyết định theo dõi** (005b): `trackingDecision(stamp, stored, closeRule, baselined)` là chỗ duy nhất quyết định một issue trong một chu kỳ (`baseline` / `store_closed` / `skip_closed` / `discover` / `refresh` / `unchanged`). Chỉ `discover` và `refresh` lấy chi tiết. `Issue.updatedAt` mới phải **lớn hơn** mốc đã lưu (so bằng thời điểm, không so chuỗi); mốc không bao giờ lùi. Phát hiện không dùng `Clock`.
   - **Phân loại nội dung** (005b, `refresh`), mốc `M` = `ghUpdatedAt` trước chu kỳ: comment chưa biết có `createdAt > M` → mới; chưa biết mà `createdAt ≤ M` → lưu im lặng; issue chỉ có mốc thì title/body lưu im lặng lần đầu; content đã biết có hash khác → `edited`; content biến mất → giữ, không event.
   - (011, ADR-0018) **Lấy chi tiết theo yêu cầu** (`LoadIssueOnDemand`, mở issue bằng URL): chỉ issue đã có trong bảng `issue` (không trên board → từ chối, không lưu). Snapshot lấy ngoài transaction; trong một `UnitOfWork` đọc lại issue, áp ngữ nghĩa `refresh` dùng chung với `PollCycle`: mốc `max(M, snapshot.updatedAt)`, `contentsLoaded = true`, giữ `closed`; event `new_comment`/`edited` chỉ khi issue mở và snapshot mới hơn `M`, còn lại lưu im lặng; không bao giờ `IssueDiscovered`/`new_issue`. Poll đã ghi mốc ≥ snapshot (issue đã `contentsLoaded`) → không ghi đè; ghi trước poll → poll đọc lại ra `unchanged`. Cài đặt: phần ghi + phân loại của `refresh` là hàm dùng chung `refreshIssue` (`application/refresh-issue.ts`) cho cả `PollCycle` và `LoadIssueOnDemand`; lời gọi chồng cùng `repo#number` gộp trong bộ nhớ; log `[open-issue] OK events=<n>` / `NOT_FOUND` / `NOT_ON_BOARD` / `INVALID reason=…` / `FAIL reason=…` (không URL, repo, số, id).
+  - (006b, draft) **Không theo dõi issue** (`listening = false`, đặt khi nghe `IssueTranslationCancelled`): `trackingDecision` trả `refresh_silent` cho issue đã biết, mở, có thay đổi → lấy chi tiết, lưu im lặng, mốc tiến, không event; issue đóng vẫn `skip_closed`. `LoadIssueOnDemand` với issue không theo dõi: lưu im lặng. `RelistenIssue` → `listening = null`, không dịch bù (019).
+  - (006b vòng 1, đã triển khai) **Read state:** chưa đọc ⇔ `unreadSince ≠ null`. Handler `MarkUnreadOnTranslationReady` (trong transaction của worker, ADR-0011): event có mục được tính (`countsAsNewTranslation`) → `lastTranslatedAt = occurredAt`, `unreadSince ??= occurredAt`; issue không có thì bỏ qua (không rollback bản dịch). `markRead(upTo)` chỉ xoá khi `lastTranslatedAt ≤ upTo`; `markUnread(now)` → `unreadSince ??= now`. Issue chỉ có mốc không đánh dấu được. Migration `0008`: dữ liệu cũ đã đọc.
   - Issue trong `missing` của `fetchIssueDetails` hoặc biến khỏi board: giữ dữ liệu, không event, mốc không tiến. Quay lại board với `nodeId` đã biết thì so mốc bình thường (không phải issue mới).
 
 ## Domain events
@@ -35,6 +37,8 @@ Kiểu event (published language) ở `apps/app/src/shared/events/`, chỉ chứ
 | `ContentChanged { projectId, issueId, contentIds, reason, occurredAt }` | `reason`: `new_issue` (mọi content của issue mới), `new_comment` (chỉ comment mới), `edited` (title/body/comment đã biết có hash khác). Tối đa một event mỗi `reason` mỗi issue mỗi chu kỳ, `new_comment` trước `edited` | Translation (006: tạo/gộp job trong cùng transaction); bên báo không nghe `edited` |
 | `IssueAssignedOrMentioned` | Assignee chứa tôi hoặc text có `@me` | Notification |
 | `ProjectResumed` | Listen lại project | Notification (summary toast) |
+
+Tracking nghe (006b, draft): `TranslationReady` (read state) và `IssueTranslationCancelled` (không theo dõi issue), cả hai trong transaction của Translation phía app.
 
 ## Ports
 - `GitHubGateway` (story 005a, ADR-0010 Accepted; đã thay `fetchUpdatedIssues(project, since)`; `GitHubIssueSnapshot` có thêm `comments`, `DETAIL_BATCH = 25`, comment hơn 100 được phân trang):
@@ -58,3 +62,7 @@ Kiểu event (published language) ở `apps/app/src/shared/events/`, chỉ chứ
 - Filter `items(query: "updated:…")` không được làm nguồn duy nhất (spike S0.2: 2/286 item có `Issue.updatedAt` mới hơn `item.updatedAt`; server chỉ hiểu mức ngày) → quét toàn bộ board mỗi chu kỳ, so `Issue.updatedAt` phía client. GHES tắt rate limit.
 - (Chốt ở 005b) So mốc theo **từng issue** (`Issue.ghUpdatedAt` đã lưu) thay vì chỉ một `lastSeen` của project: `nodeId` chưa biết = issue mới trên board kể cả khi `Issue.updatedAt` cũ (issue cũ vừa được kéo vào board); `lastSeen` vẫn giữ = max đã xử lý.
 - Giả định comment mới làm `Issue.updatedAt` đổi: đúng trên mẫu máy thật (`newerComment=0`/145 issue có comment, `docs/spikes/projects-v2-polling.md` Lần 4). Sửa comment có thể không đổi (`editedComment`) → không thấy được comment bị sửa; chấp nhận vì sửa không báo.
+
+### Read model và UI của read state (006b vòng 1)
+- `UnreadQuery` (`queries/unread.ts`) cho chuông: `GET /api/unread` → số + tối đa 20 mục mới nhất + `asOf`; `IssueListQuery` thêm `unread`, `lastTranslatedAt`; `IssuePageQuery` thêm `read`. Lệnh ghi qua `POST /api/issues/:id/read|unread` và `POST /api/unread/mark-all-read`; UI luôn gửi `upTo` = mốc đang hiển thị (`lastTranslatedAt`, hoặc `asOf` cho "tất cả").
+- Web: chuông trên shell (ADR-0017, mục "Ghi nhận khi triển khai"); dòng Inbox có chấm + nút icon "Đánh dấu đã đọc"; trang issue tự gửi `read` khi mở và khi bản dịch mới tới lúc đang xem (trừ khi người dùng vừa bấm "Đánh dấu chưa đọc"), lỗi gửi bị nuốt.

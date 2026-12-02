@@ -113,7 +113,7 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
     expect(res.status).toBe(200);
     const { issues } = await res.json();
     expect(issues).toEqual([
-      { id: "I_A", repo: "acme/web", number: 12, closed: false, ghUpdatedAt: "2026-11-20T10:00:00Z", titleSource: "題名", titleTranslation: { text: "[vi] 題名", stale: false } },
+      { id: "I_A", repo: "acme/web", number: 12, closed: false, ghUpdatedAt: "2026-11-20T10:00:00Z", titleSource: "題名", titleTranslation: { text: "[vi] 題名", stale: false }, unread: true, lastTranslatedAt: expect.any(String) },
     ]);
   });
 });
@@ -324,5 +324,73 @@ describe("009 AC-23 /api/status*", () => {
     expect(await res.json()).toMatchObject({ state: "done", github: { status: "fail", reason: "gh_not_found" }, claudeCli: { status: "config_problem", code: "config_missing" } });
     expect(lines).toEqual(["[check] gh=FAIL:gh_not_found claude=FAIL:config_missing"]);
     storage.close();
+  });
+});
+
+describe("006b AC-A16 API đã đọc / chưa đọc", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const send = (path: string, body: unknown = {}, headers: Record<string, string> = JSON_HEADERS) =>
+    app.request(path, { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const getJson = async (path: string) => (await app.request(path)).json();
+
+  it("chuông: count, items (title Việt, tên project, at), asOf; chưa đọc sau khi dịch", async () => {
+    await seedTranslated("I_A");
+    const view = await getJson("/api/unread");
+    expect(view.count).toBe(1);
+    expect(view.items).toHaveLength(1);
+    expect(view.items[0]).toMatchObject({ id: "I_A", repo: "acme/web", number: 12, titleSource: "題名", titleTranslation: { text: "[vi] 題名", stale: false } });
+    expect(typeof view.items[0].at).toBe("string");
+    expect(typeof view.asOf).toBe("string");
+    expect((await getJson("/api/issues/I_A")).read).toEqual({ unread: true, lastTranslatedAt: view.items[0].at });
+  });
+
+  it("GET không đổi read state (gọi nhiều lần)", async () => {
+    await seedTranslated("I_A");
+    for (let i = 0; i < 3; i++) {
+      await app.request("/api/unread");
+      await app.request("/api/issues");
+      await app.request("/api/issues/I_A");
+    }
+    expect(deps.queries.unread.get().count).toBe(1);
+  });
+
+  it("read: 404 issue_not_found, 409 issue_not_loaded, 400 invalid_input, 415 thiếu Content-Type", async () => {
+    await seedTranslated("I_A");
+    let res = await send("/api/issues/khong-co/read", { upTo: null });
+    expect([res.status, await res.json()]).toEqual([404, { error: "issue_not_found" }]);
+    for (const bad of [{ upTo: "hôm qua" }, { upTo: 5 }, {}, "khong-phai-json"]) {
+      res = await send("/api/issues/I_A/read", bad);
+      expect([res.status, await res.json()]).toEqual([400, { error: "invalid_input" }]);
+    }
+    res = await send("/api/issues/I_A/read", { upTo: null }, {});
+    expect(res.status).toBe(415);
+    expect((await getJson("/api/issues/I_A")).read.unread).toBe(true);
+    // issue chỉ có mốc: BASELINE có I_E, chưa lấy chi tiết
+    await post("/reset");
+    await post("/github/issues", [snap("I_E", { number: 30 })]);
+    await post("/poll"); // BASELINE: I_E chỉ có mốc
+    expect(await getJson("/api/issues/I_E").then((v) => v.issue.contentsLoaded)).toBe(false);
+    for (const path of ["/api/issues/I_E/read", "/api/issues/I_E/unread"]) {
+      res = await send(path, { upTo: null });
+      expect([res.status, await res.json()]).toEqual([409, { error: "issue_not_loaded" }]);
+    }
+  });
+
+  it("read / unread / mark-all-read hoạt động; upTo cũ hơn bản dịch thì giữ chưa đọc", async () => {
+    await seedTranslated("I_A");
+    const { read } = await getJson("/api/issues/I_A");
+    const older = new Date(Date.parse(read.lastTranslatedAt) - 1000).toISOString();
+    expect(await (await send("/api/issues/I_A/read", { upTo: older })).json()).toEqual({ unread: true });
+    expect(await (await send("/api/unread/mark-all-read", { upTo: older })).json()).toEqual({ marked: 0 });
+    expect(await (await send("/api/issues/I_A/read", { upTo: read.lastTranslatedAt })).json()).toEqual({ unread: false });
+    expect((await getJson("/api/unread")).count).toBe(0);
+    expect(await (await send("/api/issues/I_A/unread")).json()).toEqual({ unread: true });
+    expect((await getJson("/api/unread")).count).toBe(1);
+    const { asOf } = await getJson("/api/unread");
+    expect(await (await send("/api/unread/mark-all-read", { upTo: asOf })).json()).toEqual({ marked: 1 });
+    expect((await getJson("/api/unread")).count).toBe(0);
+    expect((await send("/api/unread/mark-all-read", { upTo: "x" })).status).toBe(400);
+    expect((await send("/api/unread/mark-all-read", { upTo: asOf }, {})).status).toBe(415);
+    expect((await send("/api/issues/I_A/unread", {}, {})).status).toBe(415);
   });
 });

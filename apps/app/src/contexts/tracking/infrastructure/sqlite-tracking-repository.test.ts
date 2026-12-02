@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
-import { loadMigrations } from "../../../shared/infrastructure/sqlite/migrations.ts";
-import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
+import { loadMigrations, runMigrations } from "../../../shared/infrastructure/sqlite/migrations.ts";
+import { openDatabase, type Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import { clearAllTables } from "../../../test-harness/clear-storage.ts";
 import { contentHash, type Content } from "../domain/content.ts";
 import { trackedProjectId, type StoredIssue } from "../domain/issue.ts";
@@ -133,5 +133,67 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
       expect((db.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
     }
     expect(db.schemaVersion()).toBe(loadMigrations().length);
+  });
+});
+
+describe("migration 0008 + read state (006b)", () => {
+  const T1 = "2026-12-01T03:00:00.000Z";
+  const T2 = "2026-12-01T04:00:00.000Z";
+  const T3 = "2026-12-01T05:00:00.000Z";
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+  });
+
+  it("AC-A6: dữ liệu có sẵn khi nâng cấp từ schema 0007 đều đã đọc", () => {
+    const old = openDatabase(":memory:");
+    runMigrations(old, loadMigrations().filter((m) => m.number <= 7));
+    old.raw.exec(`INSERT INTO tracked_project (id, owner, owner_type, number) VALUES ('${pid}', 'fake', 'org', 1)`);
+    for (const id of ["A", "B", "C"]) {
+      old.raw.exec(
+        `INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded, repo, number, url) VALUES ('${id}', '${pid}', '2026-11-20T10:00:00Z', 0, 1, 'o/r', 1, 'u')`,
+      );
+    }
+    expect(runMigrations(old, loadMigrations())).toContain(8);
+    const upgraded = new SqliteTrackingRepository(old);
+    expect(upgraded.countUnread()).toBe(0);
+    for (const id of ["A", "B", "C"]) expect(upgraded.getReadState(id)).toEqual({ unreadSince: null, lastTranslatedAt: null });
+  });
+
+  it("updateReadState / getReadState / listReadStates; saveIssue không ghi đè read state", () => {
+    repo.saveIssue(issue({ id: "A", contentsLoaded: true, repo: "o/r", number: 1 }));
+    expect(repo.getReadState("A")).toEqual({ unreadSince: null, lastTranslatedAt: null });
+    expect(repo.getReadState("zzz")).toBeUndefined();
+    repo.updateReadState("A", { unreadSince: T1, lastTranslatedAt: T1 });
+    repo.saveIssue(issue({ id: "A", ghUpdatedAt: "2026-11-21T10:00:00Z", contentsLoaded: true, repo: "o/r", number: 1 }));
+    expect(repo.getReadState("A")).toEqual({ unreadSince: T1, lastTranslatedAt: T1 });
+    expect(repo.listReadStates(["A", "zzz"])).toEqual(new Map([["A", { unreadSince: T1, lastTranslatedAt: T1 }]]));
+    expect(repo.listReadStates([])).toEqual(new Map());
+  });
+
+  it("listUnread: mới nhất trước theo coalesce(lastTranslatedAt, unreadSince), có giới hạn; countUnread", () => {
+    for (const id of ["A", "B", "C", "D"]) repo.saveIssue(issue({ id, contentsLoaded: true, repo: "o/r", number: 1 }));
+    repo.updateReadState("A", { unreadSince: T1, lastTranslatedAt: T1 });
+    repo.updateReadState("B", { unreadSince: T1, lastTranslatedAt: T3 });
+    repo.updateReadState("C", { unreadSince: T2, lastTranslatedAt: null });
+    expect(repo.countUnread()).toBe(3);
+    expect(repo.listUnread(10).map((r) => r.issue.id)).toEqual(["B", "C", "A"]);
+    expect(repo.listUnread(2).map((r) => r.issue.id)).toEqual(["B", "C"]);
+    expect(repo.listUnread(1)[0]?.readState).toEqual({ unreadSince: T1, lastTranslatedAt: T3 });
+  });
+
+  it("markAllRead(upTo): không nuốt bản dịch mới hơn upTo (AC-A12)", () => {
+    for (const id of ["A", "B", "C"]) repo.saveIssue(issue({ id, contentsLoaded: true, repo: "o/r", number: 1 }));
+    repo.updateReadState("A", { unreadSince: T1, lastTranslatedAt: T1 });
+    repo.updateReadState("B", { unreadSince: T1, lastTranslatedAt: T2 });
+    repo.updateReadState("C", { unreadSince: T2, lastTranslatedAt: null });
+    expect(repo.markAllRead(T1)).toBe(2); // A và C; B có bản dịch T2 > T1
+    expect(repo.getReadState("A")?.unreadSince).toBeNull();
+    expect(repo.getReadState("B")?.unreadSince).toBe(T1);
+    expect(repo.getReadState("C")?.unreadSince).toBeNull();
+    expect(repo.countUnread()).toBe(1);
   });
 });

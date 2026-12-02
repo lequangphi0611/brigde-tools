@@ -24,8 +24,15 @@ export interface ContentDto {
   readonly job: JobView | null;
 }
 
+export interface ReadStateDto {
+  readonly unread: boolean;
+  /** Mốc bản dịch mới nhất đang hiển thị; gửi làm `upTo` khi đánh dấu đã đọc. */
+  readonly lastTranslatedAt: string | null;
+}
+
 export interface IssuePageDto {
   readonly issue: IssueDto;
+  readonly read: ReadStateDto;
   readonly contents: readonly ContentDto[];
   /** Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011); 0 khi không có gì cần dịch hoặc issue chỉ có mốc. */
   readonly translateNow: { readonly count: number };

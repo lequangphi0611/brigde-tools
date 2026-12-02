@@ -2,7 +2,7 @@ import type { ComponentPropsWithoutRef } from "react";
 import styles from "./Button.module.css";
 
 interface ButtonProps extends Omit<ComponentPropsWithoutRef<"button">, "className" | "style" | "type"> {
-  readonly variant?: "primary" | "secondary";
+  readonly variant?: "primary" | "secondary" | "ghost";
   readonly type?: "button" | "submit";
 }
 

@@ -94,6 +94,8 @@ apps/app/web/src/
 - Primitive `shared/ui` nhận thuộc tính gốc (`data-*`, `aria-*`, `role`) nhưng không nhận `className`/`style`.
 - So ảnh chụp 9 màn hình (Inbox, Inbox rỗng, issue song song / chỉ tiếng Việt / đã đóng / chưa dịch, cửa sổ hẹp, hai trang không tìm thấy) giữa bản trước và sau refactor: trùng từng pixel.
 - Server: `server/api-route.ts` (`createApiRouter`): bắt buộc `{ tool, access }`, `GET` ⇔ `read`; test kiểm mọi route Hono dưới `/api/` đều có metadata.
+- Chuông chưa đọc (006b): `ToolDefinition.bell?: ToolBell` (`shared/router/tool-definition.ts`), với `useBell()` (trả `Polled<BellData>`, `BellData` = số + mục đã dựng sẵn link/nhãn + `asOf`) và `useMarkAllRead()`. Shell (`app/shell/Bell.tsx`) chỉ vẽ: huy hiệu, dropdown nổi dạng disclosure (Esc / bấm ngoài / đổi route thì đóng), không import tool. Hook dữ liệu ở `tools/translator/features/unread`; Inbox và trang issue dùng các mutation đánh dấu qua `features/unread/index.ts`. Số chưa đọc chỉ ở chuông, không dùng `ToolNavItem.useBadge` (huy hiệu đó là cảnh báo). Sau mọi lệnh đánh dấu: `invalidateQueries` chuông, Inbox, trang issue.
+- Primitive mới ở `shared/ui` (006b): `Tooltip` (hiện khi hover và focus, vẽ từ `data-tooltip`, không dùng `title`), `IconButton` (nút vuông chỉ có icon, `aria-label` = tooltip), `Button variant="ghost"`, `IconBell`, `IconUnreadDot`; `shared/lib/bell-count-label.ts` (`bellCountLabel`).
 
 ## Để mở (quyết định khi làm auth, không chặn ADR này)
 - Mở ra LAN nghĩa là bind ngoài `127.0.0.1`: cần đối chiếu chính sách dữ liệu công ty (ADR-0014). Cũng cần chọn có HTTPS trên LAN hay không (cookie phiên qua HTTP trong LAN có thể bị nghe lén), mở rộng allowlist `Host` **cùng lúc** với auth, và chống CSRF cho route `write`.

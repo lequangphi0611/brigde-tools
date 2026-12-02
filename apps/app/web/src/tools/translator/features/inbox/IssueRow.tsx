@@ -3,6 +3,7 @@ import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { IssueRowDto } from "./api.ts";
+import { RowMarkReadButton } from "./RowMarkReadButton.tsx";
 import styles from "./IssueRow.module.css";
 
 interface IssueRowProps {
@@ -10,16 +11,27 @@ interface IssueRowProps {
   readonly now: Date;
 }
 
-/** Một dòng của danh sách: title (Việt, hoặc Nhật khi chưa dịch) + meta, cả dòng là link sang trang issue. */
+/**
+ * Một dòng của danh sách: title (Việt, hoặc Nhật khi chưa dịch) + meta; link phủ gần cả dòng sang trang issue.
+ * Dòng chưa đọc có chấm (kèm chữ cho trình đọc màn hình) và nút đánh dấu đã đọc ở mép phải, nằm ngoài `<a>`.
+ */
 export function IssueRow({ row, now }: IssueRowProps) {
   const label = row.repo !== null && row.number !== null ? `${row.repo}#${row.number}` : null;
+  const titleClass = `${styles.title} ${row.unread ? "t-body-strong" : "t-body"}`;
   return (
     <li className={styles.row} data-testid="issue-row" data-issue-id={row.id}>
       <Link to="/issues/$id" params={{ id: row.id }} className={styles.link}>
+        <span className={styles.dotCell}>
+          {row.unread ? (
+            <span className={styles.dot} data-testid="issue-row-unread">
+              <span className="sr-only">Chưa đọc</span>
+            </span>
+          ) : null}
+        </span>
         {row.titleTranslation ? (
-          <span className={`${styles.title} t-body`} lang="vi">{row.titleTranslation.text}</span>
+          <span className={titleClass} lang="vi">{row.titleTranslation.text}</span>
         ) : (
-          <span className={`${styles.title} t-body`}>
+          <span className={titleClass}>
             <JaTag />
             <span lang="ja">{row.titleSource}</span>
           </span>
@@ -31,6 +43,7 @@ export function IssueRow({ row, now }: IssueRowProps) {
           <time dateTime={row.ghUpdatedAt}>{formatTime(row.ghUpdatedAt, now)}</time>
         </span>
       </Link>
+      {row.unread ? <RowMarkReadButton issueId={row.id} lastTranslatedAt={row.lastTranslatedAt} /> : null}
     </li>
   );
 }
