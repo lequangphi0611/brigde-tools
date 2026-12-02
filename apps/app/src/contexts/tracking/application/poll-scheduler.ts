@@ -39,8 +39,13 @@ export class PollScheduler {
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
-    if (!this.hasProjects()) {
+    const has = this.checkProjects();
+    if (has === "no") {
       this.announceIdle();
+      return;
+    }
+    if (has === "error") {
+      this.failProjectsCheck();
       return;
     }
     void this.tick();
@@ -65,8 +70,33 @@ export class PollScheduler {
     this.cancelTimer = null;
   }
 
-  private hasProjects(): boolean {
-    return this.deps.hasProjects ? this.deps.hasProjects() : true;
+  /**
+   * `hasProjects()` đọc DB nên có thể ném (lỗi SQLite). Ném ở đây không được thành unhandled rejection làm chết process
+   * (tick chạy từ hẹn giờ và `wake()`): coi là lỗi nội bộ, in `[poll] FAIL internal`, hẹn vòng sau (không gọi `runRound`:
+   * không biết có project hay không thì không ghi `PollRecord`).
+   */
+  private checkProjects(): "yes" | "no" | "error" {
+    if (!this.deps.hasProjects) return "yes";
+    try {
+      return this.deps.hasProjects() ? "yes" : "no";
+    } catch {
+      return "error";
+    }
+  }
+
+  private failProjectsCheck(): void {
+    try {
+      this.deps.log(formatPollLine({ status: "FAIL", cause: { type: "internal" } }));
+    } catch {
+      // log lỗi không được làm dừng vòng lặp
+    }
+    this.scheduleNext();
+  }
+
+  private scheduleNext(): void {
+    if (this.stopped) return;
+    const schedule = this.deps.schedule ?? defaultSchedule;
+    this.cancelTimer = schedule(() => void this.tick(), this.deps.pollIntervalMin * 60_000);
   }
 
   private announceIdle(): void {
@@ -83,7 +113,12 @@ export class PollScheduler {
     if (this.running || this.stopped) return;
     this.cancelTimer = null;
     // Không còn project: về nằm im, không vòng, không PollRecord, không dòng log thêm.
-    if (!this.hasProjects()) return;
+    const has = this.checkProjects();
+    if (has === "no") return;
+    if (has === "error") {
+      this.failProjectsCheck();
+      return;
+    }
     this.running = true;
     let lines: string[];
     try {
@@ -107,7 +142,6 @@ export class PollScheduler {
       void this.tick();
       return;
     }
-    const schedule = this.deps.schedule ?? defaultSchedule;
-    this.cancelTimer = schedule(() => void this.tick(), this.deps.pollIntervalMin * 60_000);
+    this.scheduleNext();
   }
 }

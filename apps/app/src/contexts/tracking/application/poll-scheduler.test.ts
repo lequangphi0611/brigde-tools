@@ -184,4 +184,43 @@ describe("013b AC-8 PollScheduler nằm im và thức dậy", () => {
     await flush();
     expect(started()).toBe(2);
   });
+  it("hasProjects() ném lỗi: không unhandled rejection, in [poll] FAIL internal, không gọi runRound, hẹn vòng sau (từ start, từ hẹn giờ, từ wake)", async () => {
+    let broken = false;
+    const { sched, lines, timers, started } = setup([async () => ok, async () => ok], () => {
+      if (broken) throw new Error("SQLITE_BUSY");
+      return true;
+    });
+    const rejections: unknown[] = [];
+    const onRejection = (e: unknown): void => void rejections.push(e);
+    process.on("unhandledRejection", onRejection);
+    try {
+      broken = true;
+      sched.start();
+      await flush();
+      expect(started()).toBe(0);
+      expect(lines).toEqual(["[poll] FAIL internal"]);
+      expect(timers).toHaveLength(1);
+      expect(timers[0]?.delayMs).toBe(5 * 60_000);
+
+      timers[0]?.fn(); // từ hẹn giờ
+      await flush();
+      expect(started()).toBe(0);
+      expect(lines).toHaveLength(2);
+      expect(timers).toHaveLength(2);
+
+      sched.wake(); // từ wake(): huỷ hẹn giờ cũ, hẹn lại
+      await flush();
+      expect(lines).toHaveLength(3);
+      expect(timers[1]?.cancelled).toBe(true);
+      expect(timers).toHaveLength(3);
+
+      broken = false;
+      timers[2]?.fn();
+      await flush();
+      expect(started()).toBe(1);
+      expect(rejections).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onRejection);
+    }
+  });
 });
