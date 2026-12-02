@@ -8,7 +8,6 @@ import { SqliteSettingStore } from "../shared/infrastructure/sqlite/sqlite-setti
 import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
 import { ControllableClock } from "../test-harness/fakes.ts";
-import { StaticConfiguredProject } from "../contexts/tracking/infrastructure/static-configured-project.ts";
 import { StatusQuery } from "./status.ts";
 
 function setup(opts: { githubFails?: boolean; logFile?: string | null; configured?: boolean } = {}) {
@@ -26,7 +25,7 @@ function setup(opts: { githubFails?: boolean; logFile?: string | null; configure
     clock,
   });
   const query = new StatusQuery({
-    environmentChecks, pollRecords, engineRuns, jobs, configuredProject: new StaticConfiguredProject(opts.configured === false ? null : { owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }), unitOfWork: new SqliteUnitOfWork(db), clock,
+    environmentChecks, pollRecords, engineRuns, jobs, configuredProjects: { list: () => (opts.configured === false ? [] : [{ id: "org:o/1", seq: 1, owner: "o", ownerType: "org" as const, number: 1, statusField: "Status", closedStatuses: [] }]) }, unitOfWork: new SqliteUnitOfWork(db), clock,
     pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null,
   });
   return { query, pollRecords, engineRuns, environmentChecks, clock, probed: () => probed, jobs };

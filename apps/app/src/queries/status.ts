@@ -3,7 +3,7 @@ import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
 import type { ClaudeCliCheck, EnvironmentState, GitHubCheck } from "../contexts/operations/domain/environment-report.ts";
 import { statusProblems, type StatusProblem } from "../contexts/operations/domain/status-problems.ts";
-import type { ConfiguredProject } from "../contexts/tracking/application/configured-project.port.ts";
+import type { ConfiguredProjects } from "../contexts/tracking/application/configured-projects.port.ts";
 import type { PollRecordStore } from "../contexts/tracking/application/poll-record-store.port.ts";
 import { pollOverdue } from "../contexts/tracking/domain/poll-overdue.ts";
 import type { PollRecordStatus } from "../contexts/tracking/domain/poll-record.ts";
@@ -51,7 +51,7 @@ export interface StatusSummaryView {
 export interface StatusQueryDeps {
   readonly environmentChecks: Pick<EnvironmentChecks, "current">;
   readonly pollRecords: PollRecordStore;
-  readonly configuredProject: ConfiguredProject;
+  readonly configuredProjects: ConfiguredProjects;
   readonly engineRuns: EngineRunRecordStore;
   readonly jobs: Pick<TranslationJobRepository, "counts" | "failedCountsByReason">;
   readonly unitOfWork: UnitOfWork;
@@ -115,7 +115,7 @@ export class StatusQuery {
   }
 
   private configured(): boolean {
-    return this.deps.configuredProject.get() !== null;
+    return this.deps.configuredProjects.list().length > 0;
   }
 
   private overdue(lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>): boolean {
