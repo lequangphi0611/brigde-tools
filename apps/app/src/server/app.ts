@@ -25,6 +25,11 @@ function hostnameOf(hostHeader: string): string {
   return colon === -1 ? h : h.slice(0, colon);
 }
 
+/** `upTo` của lệnh đánh dấu đã đọc (006b): mốc ISO mà UI đã hiển thị. */
+const isoInstant = z.string().datetime({ offset: true });
+const markReadBody = z.object({ upTo: isoInstant.nullable() });
+const markAllReadBody = z.object({ upTo: isoInstant });
+
 const openByUrlBody = z.object({ url: z.string() });
 
 export function createApp(deps: Deps) {
@@ -61,6 +66,23 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
     const id = c.req.param("id");
     const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id);
     return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
+  });
+  // Đã đọc / chưa đọc + chuông (006b). GET không đổi dữ liệu; đánh dấu là POST riêng.
+  api.route("GET", "/api/unread", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.unread.get()));
+  api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, async (c) => {
+    const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.readState.markRead.run(c.req.param("id") ?? "", body.data.upTo);
+    return result.kind === "ok" ? c.json({ unread: result.unread }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
+  });
+  api.route("POST", "/api/issues/:id/unread", { tool: "translator", access: "write" }, (c) => {
+    const result = deps.readState.markUnread.run(c.req.param("id") ?? "");
+    return result.kind === "ok" ? c.json({ unread: true }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
+  });
+  api.route("POST", "/api/unread/mark-all-read", { tool: "translator", access: "write" }, async (c) => {
+    const body = markAllReadBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    return c.json(deps.readState.markAllRead.run(body.data.upTo));
   });
   api.route("POST", "/api/issues/open-by-url", { tool: "translator", access: "write" }, async (c) => {
     const body = openByUrlBody.safeParse(await c.req.json().catch(() => undefined));
