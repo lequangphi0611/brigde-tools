@@ -396,20 +396,20 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const pollRecords = new SettingPollRecordStore(settings);
   const engineRuns = new SettingEngineRunRecordStore(settings);
   const recordedPollCycle = pollProject
-  ? new PollRecorder({
-      cycle: new PollCycle({
-        github,
-        repository: trackingRepository,
-        unitOfWork,
-        publisher: bus,
+    ? new PollRecorder({
+        cycle: new PollCycle({
+          github,
+          repository: trackingRepository,
+          unitOfWork,
+          publisher: bus,
+          clock,
+          project: pollProject,
+          classifyStorageError: classifyStorageFailure,
+        }),
+        store: pollRecords,
         clock,
-        project: pollProject,
-        classifyStorageError: classifyStorageFailure,
-      }),
-      store: pollRecords,
-      clock,
-    })
-  : undefined;
+      })
+    : undefined;
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), clock });
   const translator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
@@ -449,19 +449,21 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     baseUrl: `http://localhost:${real.port ?? Number(process.env.PORT ?? 4317)}`,
     log,
   });
-  const scheduler = recordedPollCycle ? new PollScheduler({
-    // Đánh thức worker sau mỗi chu kỳ (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
-    runCycle: async () => {
-      try {
-        return await recordedPollCycle.run();
-      } finally {
-        translationWorker.nudge();
-      }
-    },
-    pollIntervalMin: config.pollIntervalMin,
-    log,
-    ...(real.schedule ? { schedule: real.schedule } : {}),
-  }) : new IdlePollScheduler({ log });
+  const scheduler = recordedPollCycle
+    ? new PollScheduler({
+        // Đánh thức worker sau mỗi chu kỳ (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
+        runCycle: async () => {
+          try {
+            return await recordedPollCycle.run();
+          } finally {
+            translationWorker.nudge();
+          }
+        },
+        pollIntervalMin: config.pollIntervalMin,
+        log,
+        ...(real.schedule ? { schedule: real.schedule } : {}),
+      })
+    : new IdlePollScheduler({ log });
   return {
     translator,
     github,
