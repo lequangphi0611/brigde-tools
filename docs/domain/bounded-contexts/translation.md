@@ -78,5 +78,14 @@ Vị trí: `apps/app/src/contexts/translation/{domain,application,infrastructure
 - `IssueContentReader` (đồng bộ) → `TrackingIssueContentReader` (bọc `TrackingRepository`, ACL). (011) thêm `readAll(issueId)` trả `IssueContentSnapshot` (`projectId`, `closed`, mọi nội dung); `undefined` khi issue không có; issue chỉ có mốc → `contents: []`.
 - Dùng `Translator` (đã bọc `CachingTranslator`), `UnitOfWork`, `DomainEventPublisher`, `Clock`.
 
+### Huỷ, dừng, tạm dừng (006b, draft, ADR-0020 Proposed)
+- `CancelIssueTranslation(issueId)` trong một `UnitOfWork`: xoá job `queued`/`failed` của issue, đặt `cancelRequestedAt` (cột `job.cancel_requested_at`, migration `0009`) cho job `running`, phát `IssueTranslationCancelled`. Sau commit: worker abort `AbortController` của job đang chạy, `nudge()`. Idempotent.
+- Worker: sau lần dịch (xong/lỗi/bị kill) đọc lại job; đang huỷ → xoá job, không `content_translation`, không `TranslationReady`, không `EngineRunRecord` cho lỗi do abort; `[translate] CANCEL job=<id> ms=<n>`. `recover` xoá job `running` đang huỷ. Kill không ăn → chạy nốt, kết quả chỉ vào cache.
+- Issue không theo dõi lúc chạy job → chỉ giữ mục `requested` (như issue đóng). `IssueContentReader` trả thêm `listening`.
+- Tạm dừng: port `QueuePauseStore` (adapter `SettingStore`, khoá `translation.queuePaused`); `pump()` không `claimNext` khi tạm dừng (kể cả `drain()`); job đang chạy chạy nốt; `PauseQueue`/`ResumeQueue` (resume → `nudge()`), `[queue] PAUSE|RESUME`, `[queue] START … paused=1`.
+- core-translate: `Translator.translate(request, { signal? })` (tuỳ chọn); `runClaudeCli({ signal })`, `CliFailureReason` thêm `aborted`; kill cây process (Windows `taskkill /T /F`, Cần kiểm chứng) dùng chung với timeout.
+- Read model `QueueQuery` (`GET /api/queue`).
+
 ## Events
+- (006b, draft) `IssueTranslationCancelled { projectId, issueId, occurredAt }`: người dùng huỷ/dừng việc dịch một issue; Tracking nghe và đặt issue không theo dõi.
 - `TranslationReady { projectId, issueId, contents: [{ contentId, reason }], occurredAt }` (006, thay dạng nháp `{ contentId, direction }`): một event mỗi job, không chứa text; kiểu ở `apps/app/src/shared/events/translation-events.ts`.
