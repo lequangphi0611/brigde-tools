@@ -64,7 +64,7 @@ describe("startup nhánh thật (AC-2)", () => {
     let seen = "";
     const r = startup({ ...base, env: { GH_HOST: "ghes.corp.test", APP_DATA_DIR: "/d" }, readFile: () => validConfig, openStorage: (o) => ((seen = o.path), fakeDb) });
     expect(r.ok && r.dataDir).toBe("/d");
-    expect(r.ok && r.config.project?.owner).toBe("acme-secret");
+    expect(r.ok && r.config.projects[0]?.owner).toBe("acme-secret");
     expect(seen).toBe("/d/app.db");
   });
 
@@ -72,7 +72,7 @@ describe("startup nhánh thật (AC-2)", () => {
     let seen = "";
     const r = startup({ ...base, env: { GH_HOST: "ghes.corp.test", APP_DATA_DIR: "/d" }, readFile: () => "{}", openStorage: (o) => ((seen = o.path), fakeDb) });
     expect(r.ok).toBe(true);
-    expect(r.ok && r.config.project).toBeNull();
+    expect(r.ok && r.config.projects).toEqual([]);
     expect(seen).toBe("/d/app.db");
   });
 });

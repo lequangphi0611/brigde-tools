@@ -7,7 +7,7 @@ import type { ToastDispatcher } from "../contexts/notification/application/toast
 import { z } from "zod";
 import { CLI_CONFIG_FIELDS } from "@app/core-translate";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
-import type { SwitchableConfiguredProject } from "./switchable-configured-project.ts";
+import type { HarnessProjects } from "../composition-root.ts";
 import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
 import type { TranslationFailureReason } from "@app/core-translate";
@@ -23,6 +23,36 @@ const FAILURE_REASONS: readonly TranslationFailureReason[] = ["not_configured", 
 const GITHUB_FAILURE_REASONS: readonly GitHubFailureReason[] = [
   "gh_not_found", "not_authenticated", "scope_missing", "project_not_found", "projects_v2_unsupported", "network", "timeout", "process_failed", "bad_output",
 ];
+
+const projectSpecSchema = z.object({
+  owner: z.string().min(1),
+  number: z.number().int().positive(),
+  ownerType: z.enum(["org", "user"]).default("org"),
+  statusField: z.string().min(1).default("Status"),
+  closedStatuses: z.array(z.string().min(1)).default([]),
+});
+
+const boardIssueSchema = z.object({
+  nodeId: z.string().min(1),
+  repo: z.string(),
+  number: z.number().int(),
+  url: z.string(),
+  title: z.string(),
+  body: z.string(),
+  assignees: z.array(z.string()),
+  updatedAt: z.string().min(1),
+  comments: z.array(z.object({ nodeId: z.string(), author: z.string().nullable(), body: z.string(), createdAt: z.string(), updatedAt: z.string() })).optional(),
+  state: z.enum(["OPEN", "CLOSED"]).optional(),
+  status: z.string().optional(),
+  onBoard: z.boolean().optional(),
+});
+
+const boardSchema = z.object({
+  project: z.object({ owner: z.string().min(1), number: z.number().int().positive(), ownerType: z.enum(["org", "user"]).default("org") }),
+  title: z.string(),
+  issues: z.array(boardIssueSchema),
+  statusOptions: z.array(z.string().min(1)).optional(),
+}).strict();
 
 const claudeCliCheckSchema = z.union([
   z.object({ status: z.literal("ok"), version: z.string().nullable() }).strict(),
@@ -43,7 +73,7 @@ export function testHarnessRoutes(deps: {
   clock: ControllableClock;
   pollCycle: PollRecorder;
   claudeCliProbe: ScriptedClaudeCliProbe;
-  configuredProject: SwitchableConfiguredProject;
+  projects: HarnessProjects;
   environmentChecks: EnvironmentChecks;
   translationWorker: TranslationWorker;
   scriptedTranslator: ScriptedTranslator;
@@ -57,8 +87,8 @@ export function testHarnessRoutes(deps: {
     deps.scriptedTranslator.reset();
     deps.claudeCliProbe.reset();
     deps.environmentChecks.reset();
-    deps.configuredProject.reset();
     clearAllTables(deps.storage);
+    deps.projects.reset(); // bảng project vừa bị xoá: nạp lại org:fake/1 (013a)
     return c.json({ ok: true });
   });
   r.post("/github/issues", async (c) => {
@@ -84,16 +114,34 @@ export function testHarnessRoutes(deps: {
     deps.clock.set(now);
     return c.json({ ok: true });
   });
-  /** Bật/tắt "project đã cấu hình" (022); `/reset` bật lại. Sai dạng → 400. */
+  /**
+   * Bật/tắt "project đã cấu hình" (022): `false` = đồng bộ với danh sách rỗng, `true` = đồng bộ lại `[org:fake/1]`
+   * (013a: qua `SyncConfiguredProjects`); `/reset` nạp lại mặc định. Sai dạng → 400.
+   */
   r.post("/project", async (c) => {
     const body = z.object({ configured: z.boolean() }).strict().safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "bad_request" }, 400);
-    deps.configuredProject.set(body.data.configured);
+    if (body.data.configured) deps.projects.reset();
+    else deps.projects.sync([]);
     return c.json({ ok: true });
   });
-  /** Chưa có project → 409 `no_project`, không chạy `PollCycle`, không ghi `PollRecord` (poller nằm im, 022). */
+  /** Đồng bộ danh sách project như khi khởi động (013a, `SyncConfiguredProjects`); mặc định ownerType "org", statusField "Status", closedStatuses []. Sai dạng → 400. */
+  r.post("/projects", async (c) => {
+    const body = z.object({ projects: z.array(projectSpecSchema) }).strict().safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "bad_request" }, 400);
+    return c.json({ ok: true, ...deps.projects.sync(body.data.projects) });
+  });
+  /** Nạp board riêng của một project (013a); board chưa nạp là rỗng. `/github/issues` vẫn là board của org:fake/1. Sai dạng → 400. */
+  r.post("/github/board", async (c) => {
+    const body = boardSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "bad_request" }, 400);
+    const { project, title, issues, statusOptions } = body.data;
+    deps.github.seedBoard({ owner: project.owner, ownerType: project.ownerType, number: project.number }, { title, issues: issues as Parameters<FakeGitHub["seedBoard"]>[1]["issues"], ...(statusOptions ? { statusOptions } : {}) });
+    return c.json({ ok: true });
+  });
+  /** Chạy một vòng poll tuần tự mọi project (013a); trả `PollRoundReport` (gốc = `PollReport` của project nặng nhất, kèm `projects`). Chưa có project → 409 `no_project`, không ghi `PollRecord` (022). */
   r.post("/poll", async (c) => {
-    if (deps.configuredProject.get() === null) return c.json({ error: "no_project" }, 409);
+    if (deps.projects.list().length === 0) return c.json({ error: "no_project" }, 409);
     return c.json(await deps.pollCycle.run());
   });
   /** Chạy hàng đợi dịch tới khi hết job chạy được tại giờ hiện tại (006), rồi gửi hết toast đang chờ (007); trả `TranslationReport`. */

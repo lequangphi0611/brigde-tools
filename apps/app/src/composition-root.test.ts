@@ -211,7 +211,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     const deps = buildDeps("real", {
       config: started.config,
       storage: started.storage,
-      log: (l) => lines.push(l),
+      log: (l) => void (l.startsWith("[projects] ") ? undefined : lines.push(l)), // dòng đồng bộ project kiểm riêng (013a AC-5)
       gh: fake.config,
       schedule: (_fn, ms) => (delays.push(ms), () => {}),
     });
@@ -219,7 +219,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
   }
   const cycle = async (deps: Deps, lines: string[]) => {
     const { formatPollLine } = await import("./contexts/tracking/application/poll-line.ts");
-    const line = formatPollLine(await deps.pollCycle!.run());
+    const line = formatPollLine(await deps.pollCycle!.run(), 1);
     lines.push(line);
     return line;
   };
@@ -230,7 +230,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     expect(readdirSync(dir)).toContain("app.db");
     expect(a.deps.github).toBeInstanceOf(GhCliGateway);
     expect(a.deps.harness).toBeUndefined();
-    expect(await cycle(a.deps, a.lines)).toMatch(/^\[poll\] BASELINE issues=3 /);
+    expect(await cycle(a.deps, a.lines)).toMatch(/^\[poll\] BASELINE project=1 issues=3 /);
     a.deps.storage.close();
 
     const b = boot("ok");
@@ -244,7 +244,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     const a = boot("ok");
     a.deps.scheduler!.start();
     await vi.waitFor(() => expect(a.delays).toEqual([7 * 60_000]));
-    expect(a.lines[0]).toMatch(/^\[poll\] BASELINE issues=3 /);
+    expect(a.lines[0]).toMatch(/^\[poll\] BASELINE project=1 issues=3 /);
     a.deps.scheduler!.stop();
     a.deps.storage.close();
   });
@@ -252,8 +252,8 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
   it("AC-5: gh chưa đăng nhập không chặn khởi động; chuyển sang ok thì BASELINE", async () => {
     const a = boot("auth");
     const first = await cycle(a.deps, a.lines);
-    expect(first).toMatch(/^\[poll\] FAIL github:not_authenticated ms=\d+/);
-    expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM tracked_project").get()).toEqual({ n: 0 });
+    expect(first).toMatch(/^\[poll\] FAIL project=1 github:not_authenticated ms=\d+/);
+    expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM tracked_project WHERE baselined_at IS NOT NULL").get()).toEqual({ n: 0 });
     (a.fake.config.env as Record<string, string>)["FAKE_GH_MODE"] = "ok";
     expect(await cycle(a.deps, a.lines)).toMatch(/^\[poll\] BASELINE /);
     a.deps.storage.close();
@@ -305,12 +305,13 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
   const fake = setupFakeGh(fixture(opts.initialIssue ?? false), opts.ghMode ?? "ok", {}, { GH_HOST: "ghes.example.test" });
   const fixturePath = fake.config.env!["FAKE_GH_FIXTURE"]!;
   const lines: string[] = [];
+  const syncLines: string[] = [];
   let pollTimer: (() => void) | undefined;
   const workerTimers: number[] = [];
   const deps = buildDeps("real", {
     config: started.config,
     storage: started.storage,
-    log: (l) => lines.push(l),
+    log: (l) => void (l.startsWith("[projects] ") ? syncLines.push(l) : lines.push(l)),
     gh: fake.config,
     schedule: (fn) => ((pollTimer = fn), () => {}),
     translationSchedule: (_fn, ms) => (workerTimers.push(ms), () => {}),
@@ -327,6 +328,7 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
     lifecycle,
     exits,
     lines,
+    syncLines,
     marker,
     workerTimers,
     addIssue: () => writeFileSync(fixturePath, JSON.stringify(fixture(true))),
@@ -360,7 +362,7 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     const a = bootQueue({ ghMode: "auth" });
     a.deps.translationWorker!.start();
     a.deps.scheduler!.start();
-    await waitLine(a.lines, /^\[poll\] FAIL github:not_authenticated/);
+    await waitLine(a.lines, /^\[poll\] FAIL project=1 github:not_authenticated/);
     await new Promise((r) => setTimeout(r, 50));
     expect(a.lines.filter((l) => l.startsWith("[translate]"))).toEqual([]);
     a.deps.translationWorker!.stop();
@@ -417,7 +419,7 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.deps.scheduler!.start();
     await waitLine(a.lines, /^\[poll\] BASELINE/);
     a.deps.scheduler!.stop();
-    a.deps.storage.raw.exec("DROP TABLE issue"); // lỗi lưu trữ, không phải GitHubFailure
+    a.deps.storage.raw.exec("PRAGMA foreign_keys = OFF; DROP TABLE issue"); // lỗi lưu trữ, không phải GitHubFailure
     a.lines.length = 0;
     await expect(a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1")).rejects.toThrow();
     expect(a.lines).toEqual(["[open-issue] FAIL reason=internal"]);
@@ -645,7 +647,7 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     const deps = buildDeps("real", {
       config: started.config,
       storage: started.storage,
-      log: (l) => lines.push(l),
+      log: (l) => lines.push(l), // giữ nguyên thứ tự, gồm dòng `[projects] SYNC` (013a AC-5)
       gh: fake.config,
       schedule: (_fn, ms) => (timers.push(ms), () => {}),
       translationSchedule: () => () => {},
@@ -673,7 +675,8 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     a.lifecycle.onListening();
     await waitLine(a.lines, /^\[check\]/);
     expect(a.lines.filter((l) => l.startsWith("[poll]"))).toEqual(["[poll] IDLE no_project"]);
-    expect(a.lines[0]).toBe("[queue] START recovered=0 queued=0 failed=0");
+    expect(a.lines[0]).toBe("[projects] SYNC active=0 added=0 updated=0 removed=0");
+    expect(a.lines[1]).toBe("[queue] START recovered=0 queued=0 failed=0");
     expect(scan).not.toHaveBeenCalled();
     expect(details).not.toHaveBeenCalled();
     expect(a.timers).toEqual([]);
@@ -682,6 +685,32 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     a.lifecycle.shutdown();
     await vi.waitFor(() => expect(a.exits).toEqual([0]));
     expect(a.lines.filter((l) => l.startsWith("[poll]"))).toEqual(["[poll] IDLE no_project"]);
+  });
+
+  it("013a AC-5: hai project: một dòng SYNC trước dòng [poll] đầu, vòng đầu hai dòng BASELINE project=1 rồi project=2", async () => {
+    const a = bootNoProject({ projects: [{ owner: "o", number: 1 }, { owner: "o", number: 2 }] });
+    expect(a.lines).toEqual(["[projects] SYNC active=2 added=2 updated=0 removed=0"]);
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE project=2 /);
+    const polls = a.lines.filter((l) => l.startsWith("[poll]"));
+    expect(polls[0]).toMatch(/^\[poll\] BASELINE project=1 /);
+    expect(polls[1]).toMatch(/^\[poll\] BASELINE project=2 /);
+    expect(a.lines.filter((l) => l.startsWith("[projects]"))).toHaveLength(1);
+    expect(a.lines.findIndex((l) => l.startsWith("[projects]"))).toBeLessThan(a.lines.findIndex((l) => l.startsWith("[poll]")));
+    expect(a.lines.join("\n")).not.toMatch(/owner/i);
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+
+  it("013a AC-5: DB có project config cũ mà config.json là {} → removed=1, poller nằm im, onboarding hasProject false", () => {
+    const first = bootNoProject({ project: { owner: "o", number: 1 } });
+    expect(first.lines[0]).toBe("[projects] SYNC active=1 added=1 updated=0 removed=0");
+    first.deps.storage.close();
+    const second = bootNoProject();
+    expect(second.lines).toEqual(["[projects] SYNC active=0 added=0 updated=0 removed=1"]);
+    expect(second.deps.pollCycle).toBeUndefined();
+    expect(second.deps.queries.onboarding.get().hasProject).toBe(false);
+    second.deps.storage.close();
   });
 
   it("AC-7 nhánh thật: onboarding theo AppConfig.project và configFile tuyệt đối", () => {

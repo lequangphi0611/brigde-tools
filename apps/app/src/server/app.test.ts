@@ -306,7 +306,7 @@ describe("009 AC-23 /api/status*", () => {
     const { openAppStorage } = await import("../shared/infrastructure/sqlite/app-storage.ts");
     const storage = openAppStorage({ path: ":memory:" });
     const real = build(undefined, {
-      config: { pollIntervalMin: 7, claudeCliConfig: "/khong/co/claude.json", project: { owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }, translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 600 } } as never,
+      config: { pollIntervalMin: 7, claudeCliConfig: "/khong/co/claude.json", projects: [{ owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }], translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 600 } } as never,
       storage,
       log: (l) => lines.push(l),
       logFile: "/data/logs/app.log",
@@ -319,10 +319,10 @@ describe("009 AC-23 /api/status*", () => {
     expect(view.environment).toMatchObject({ state: "never", claudeCliConfigPath: "/khong/co/claude.json" });
     expect(view.poll.intervalMin).toBe(7);
     expect(view.logFile).toBe("/data/logs/app.log");
-    expect(lines).toEqual([]);
+    expect(lines).toEqual(["[projects] SYNC active=1 added=1 updated=0 removed=0"]); // chỉ dòng đồng bộ lúc dựng, GET không in gì thêm
     const res = await realApp.request("/api/status/checks", { method: "POST", headers: json, body: "{}" });
     expect(await res.json()).toMatchObject({ state: "done", github: { status: "fail", reason: "gh_not_found" }, claudeCli: { status: "config_problem", code: "config_missing" } });
-    expect(lines).toEqual(["[check] gh=FAIL:gh_not_found claude=FAIL:config_missing"]);
+    expect(lines.slice(1)).toEqual(["[check] gh=FAIL:gh_not_found claude=FAIL:config_missing"]);
     storage.close();
   });
 });
