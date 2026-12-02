@@ -1,5 +1,4 @@
 import type { TrackingRepository } from "../../tracking/application/tracking-repository.port.ts";
-import { isListening } from "../../tracking/domain/issue.ts";
 import type { IssueContentReader, IssueContentSnapshot, IssueContentView, ReadContent } from "../application/issue-content-reader.port.ts";
 
 const KIND_ORDER = { title: 0, body: 1, comment: 2 } as const;
@@ -35,6 +34,6 @@ export class TrackingIssueContentReader implements IssueContentReader {
           Date.parse(a.createdAt ?? "") - Date.parse(b.createdAt ?? "") ||
           a.contentId.localeCompare(b.contentId),
       );
-    return { closed: issue.closed, listening: isListening(issue), title: all.find((c) => c.kind === "title")?.text ?? null, contents };
+    return { closed: issue.closed, listening: issue.listening !== false, title: all.find((c) => c.kind === "title")?.text ?? null, contents };
   }
 }

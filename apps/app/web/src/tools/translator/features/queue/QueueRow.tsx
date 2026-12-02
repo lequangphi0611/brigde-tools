@@ -86,6 +86,12 @@ export function QueueRow({ row, now, position, confirming, confirmPending, retry
     if (confirming) rootRef.current?.querySelector<HTMLButtonElement>('[data-testid="queue-confirm-no"]')?.focus();
   }, [confirming]);
 
+  // Huỷ/dừng lỗi: hộp xác nhận đóng, trả focus về nút trigger của hàng.
+  const hasError = error !== null && error !== "retry";
+  useEffect(() => {
+    if (hasError) rootRef.current?.querySelector<HTMLButtonElement>(`[data-testid="${triggerId}"]`)?.focus();
+  }, [hasError, triggerId]);
+
   const keep = (): void => {
     onKeep();
     rootRef.current?.querySelector<HTMLButtonElement>(`[data-testid="${triggerId}"]`)?.focus();

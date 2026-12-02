@@ -71,7 +71,7 @@ export function QueuePage() {
                 now={now}
                 position={group === "waiting" ? i + 1 : null}
                 confirming={confirmJobId === row.jobId}
-                confirmPending={actions.cancel.isPending}
+                confirmPending={actions.cancel.isPending && actions.cancel.variables === row.issueId}
                 retryPending={actions.retry.isPending && actions.retry.variables === row.jobId}
                 error={rowError !== null && rowError.jobId === row.jobId ? rowError.kind : null}
                 onAsk={() => setConfirmJobId(confirmJobId === row.jobId ? null : row.jobId)}
