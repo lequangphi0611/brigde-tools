@@ -17,6 +17,10 @@ describe("route của Issue Translator (URL đã khoá bởi toast ADR-0005 và 
     expect((await load("/")).routeId).toBe("/");
   });
 
+  it("/onboarding là màn thêm project (022)", async () => {
+    expect((await load("/onboarding")).routeId).toBe("/onboarding");
+  });
+
   it("/issues/<encodeURIComponent(id)> giải mã id, kể cả + / =", async () => {
     const id = "MDU6SXNzdWUx+/ab=";
     const r = await load(`/issues/${encodeURIComponent(id)}`);

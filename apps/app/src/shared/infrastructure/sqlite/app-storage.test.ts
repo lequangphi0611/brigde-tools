@@ -68,7 +68,10 @@ describe("openAppStorage", () => {
     const raw = new DatabaseSync(file);
     raw.exec("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)");
     const ins = raw.prepare("INSERT INTO t (v) VALUES (?)");
+    // Một transaction: 2000 lần commit riêng (mỗi lần một fsync) làm test vượt timeout 5s trên runner CI.
+    raw.exec("BEGIN");
     for (let i = 0; i < 2000; i++) ins.run("x".repeat(100) + i);
+    raw.exec("COMMIT");
     raw.close();
     const buf = readFileSync(file);
     buf.fill(0xff, 8192, 8192 + 4096);

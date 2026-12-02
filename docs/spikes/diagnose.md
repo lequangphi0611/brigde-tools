@@ -152,7 +152,7 @@ Ghi kết quả vào `docs/spikes/projects-v2-polling.md` (Lần 5).
 
 Kiểm `pnpm start` (nhánh adapter thật: `gh` thật, DB thật, `PollScheduler`) trên máy Windows thật. Từ 006c `pnpm start` còn dịch nền (mục dưới); không toast. Cần `pnpm install`, `GH_HOST` đã đặt, và `gh` đã đăng nhập. Nên kiểm trước bằng `pnpm -s github-check --owner <user> --owner-type user --number <n>` (xem mục trên); `FAIL project_not_found` / `scope_missing` thì dừng và báo lại.
 
-Tạo `%LOCALAPPDATA%\gh-issue-translator\config.json` (app không tự tạo; thư mục `dataDir` có thể chưa có, tự tạo):
+Tạo `%LOCALAPPDATA%\gh-issue-translator\config.json` (app không tự tạo; từ 022 khoá `project` là tuỳ chọn, xem bước 8; thư mục `dataDir` có thể chưa có, tự tạo):
 
 ```json
 { "project": { "owner": "<user hoặc org>", "ownerType": "user", "number": <n>, "closedStatuses": ["<tên cột đóng nếu có>"] }, "pollIntervalMin": 1 }
@@ -171,6 +171,7 @@ Chạy `pnpm start` (không phải `pnpm dev`, vốn chỉ chạy fake). Dòng c
 | 5 | Comment vào issue đã đóng (hoặc kéo issue có comment mới sang cột close) | `[poll] OK … details=0 … closedChanged=1 newComments=0 …` |
 | 6 | Ctrl+C rồi chạy lại `pnpm start` | dòng `[poll]` đầu là `OK …` (không phải `BASELINE`), `new=0` |
 | 7 | Bỏ `GH_HOST` rồi chạy | `[startup] FAIL gh_host_unset` |
+| 8 | Từ 022: đặt `config.json` = `{}` (không có khoá `project`), chạy `pnpm start`; mở `http://localhost:4317/` | `listening on …`, rồi đúng một dòng `[poll] IDLE no_project`, không `[startup] FAIL`, không dòng `[poll]` nào nữa; dòng IDLE cũng có trong `logs/app.log`. Trình duyệt chuyển sang `/onboarding` ("Chưa có project nào", hiện đường dẫn file); `/status` khối Poll "Chưa có project", không cảnh báo poll. Thêm khối `project`, chạy lại: `/` vào Inbox, `[poll] BASELINE …`. File `config.json` bị thiếu hẳn vẫn là `[startup] FAIL config_missing`; `"project": null` là `config_invalid field=project` |
 
 Dòng `[poll]` (chỉ mã và số đếm, không owner, số project, hostname, tên field/Status, title, nội dung):
 

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { EnvironmentDto, StatusDto } from "./api.ts";
 import { Fact, Facts } from "./Facts.tsx";
 import { ProblemBox } from "./ProblemBox.tsx";
@@ -29,7 +30,12 @@ export function PollBlock({ poll, environment, now }: PollBlockProps) {
   const note = last !== null ? pollNote(last.status) : null;
   return (
     <StatusSection id="status-poll-title" title="Poll board" testId="status-poll" badge={pollBadge(poll)} data-state={state}>
-      {last === null ? (
+      {state === "idle" ? (
+        <p className="t-meta" data-testid="status-poll-idle">
+          Chưa có project nên app không poll board. <Link to="/" data-testid="status-poll-idle-link">Xem cách thêm project</Link>
+        </p>
+      ) : null}
+      {state === "unknown" && last === null ? (
         <p className="t-meta" data-testid="status-poll-empty">
           Chưa có chu kỳ poll nào
         </p>
@@ -55,13 +61,13 @@ export function PollBlock({ poll, environment, now }: PollBlockProps) {
           />
         </div>
       ) : null}
-      {note !== null ? (
+      {state !== "idle" && note !== null ? (
         <p className="t-meta">
           <RichText text={note} />
         </p>
       ) : null}
       <Facts>
-        {last !== null ? (
+        {state !== "idle" && last !== null ? (
           <>
             <Fact label="Chu kỳ cuối" testId="status-poll-last-at">
               <StatusTime iso={last.finishedAt} now={now} />

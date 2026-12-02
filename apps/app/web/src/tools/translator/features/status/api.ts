@@ -26,6 +26,8 @@ export interface StatusDto {
     readonly last: { readonly finishedAt: string; readonly status: PollStatusDto; readonly reason?: string } | null;
     readonly lastSuccessAt: string | null;
     readonly overdue: boolean;
+    /** Có project đã cấu hình (022); false → khối Poll hiện `idle`. */
+    readonly configured: boolean;
   };
   readonly queue: {
     readonly queued: number;

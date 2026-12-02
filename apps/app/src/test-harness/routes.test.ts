@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildDeps } from "../composition-root.ts";
 import { createApp } from "../server/app.ts";
 
@@ -197,5 +197,35 @@ describe("009 harness: kiểm Claude CLI", () => {
     await post("/github/failures", { count: 1, reason: "not_authenticated" });
     expect((await deps.environmentChecks.run()).github).toEqual({ status: "fail", reason: "not_authenticated" });
     expect((await deps.environmentChecks.run()).github).toEqual({ status: "ok", login: "fake-user" });
+  });
+});
+
+describe("022 AC-8 harness: chưa có project", () => {
+  const setup = () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = async (path: string, body?: unknown) =>
+      app.request(`/__test__${path}`, { method: "POST", ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    return { deps, post };
+  };
+  it("poll trả 409 no_project, không PollRecord, không gọi FakeGitHub; reset khôi phục", async () => {
+    const { deps, post } = setup();
+    const scan = vi.spyOn(deps.harness!.github, "scanProject");
+    await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z")]);
+    expect((await post("/project", { configured: false })).status).toBe(200);
+    expect(deps.queries.onboarding.get().hasProject).toBe(false);
+    const res = await post("/poll");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "no_project" });
+    expect(deps.queries.status.get().poll.last).toBeNull();
+    expect(scan).not.toHaveBeenCalled();
+    await post("/reset");
+    expect(deps.queries.onboarding.get().hasProject).toBe(true);
+    await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z")]);
+    expect(await (await post("/poll")).json()).toMatchObject({ status: "BASELINE" });
+  });
+  it("body sai dạng → 400", async () => {
+    const { post } = setup();
+    for (const body of [{}, { configured: "no" }, { configured: true, x: 1 }, "x", null]) expect((await post("/project", body)).status).toBe(400);
   });
 });

@@ -64,7 +64,15 @@ describe("startup nhánh thật (AC-2)", () => {
     let seen = "";
     const r = startup({ ...base, env: { GH_HOST: "ghes.corp.test", APP_DATA_DIR: "/d" }, readFile: () => validConfig, openStorage: (o) => ((seen = o.path), fakeDb) });
     expect(r.ok && r.dataDir).toBe("/d");
-    expect(r.ok && r.config.project.owner).toBe("acme-secret");
+    expect(r.ok && r.config.project?.owner).toBe("acme-secret");
+    expect(seen).toBe("/d/app.db");
+  });
+
+  it("022 AC-3: config {} không FAIL, project = null, vẫn mở storage", () => {
+    let seen = "";
+    const r = startup({ ...base, env: { GH_HOST: "ghes.corp.test", APP_DATA_DIR: "/d" }, readFile: () => "{}", openStorage: (o) => ((seen = o.path), fakeDb) });
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.config.project).toBeNull();
     expect(seen).toBe("/d/app.db");
   });
 });

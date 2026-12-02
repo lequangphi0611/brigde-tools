@@ -56,4 +56,14 @@ describe("wireMain (009 AC-25…AC-29)", () => {
     expect(result.lifecycleDeps.checkEnvironment).toBe(checkEnvironment);
     expect(result.lifecycleDeps.instanceLock).toBeDefined();
   });
+
+  it("022: truyền configFile = <dataDir>/config.json cho nhánh thật", () => {
+    const { built } = setup(undefined, okStart);
+    expect((built[0]?.real as { configFile: string }).configFile).toBe("/data/config.json");
+  });
+
+  it("022 AC-3: config không có project vẫn lắp được (wireMain ok)", () => {
+    const { result } = setup(undefined, { ...okStart, config: { project: null } } as unknown as StartupResult);
+    expect(result.ok).toBe(true);
+  });
 });

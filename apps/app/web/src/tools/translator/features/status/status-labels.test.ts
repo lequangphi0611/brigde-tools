@@ -27,7 +27,7 @@ const env = (over: Partial<EnvironmentDto> = {}): EnvironmentDto => ({
   claudeCliConfigPath: "/c.json",
   ...over,
 });
-const poll = (over: Partial<StatusDto["poll"]> = {}): StatusDto["poll"] => ({ intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, ...over });
+const poll = (over: Partial<StatusDto["poll"]> = {}): StatusDto["poll"] => ({ intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, ...over });
 
 describe("splitCode", () => {
   it("tách đoạn mã giữa hai backtick", () => {
@@ -105,6 +105,11 @@ describe("poll", () => {
     expect(pollState(poll({ last: { finishedAt: at, status: "OK" }, overdue: true }))).toBe("overdue");
     expect(pollBadge(poll({ last: { finishedAt: at, status: "OK" }, overdue: true })).tone).toBe("warning");
     expect(pollState(poll({ last: { finishedAt: at, status: "FAIL", reason: "internal" }, overdue: true }))).toBe("fail");
+  });
+  it("chưa có project: idle thắng mọi nhánh, huy hiệu trung tính", () => {
+    const stale = { last: { finishedAt: at, status: "FAIL" as const, reason: "internal" }, overdue: true, configured: false };
+    expect(pollState(poll(stale))).toBe("idle");
+    expect(pollBadge(poll(stale))).toEqual({ tone: "neutral", label: "Chưa có project" });
   });
   it("câu lỗi theo mã", () => {
     expect(pollFailSentence("github:network", "h")).toBe("Chu kỳ cuối lỗi: Không kết nối được `GH_HOST`");

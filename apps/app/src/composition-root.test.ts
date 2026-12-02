@@ -633,3 +633,71 @@ describe("007 nhánh thật: toast issue mới (AC-16, AC-17)", () => {
   });
 });
 const SECRETS_007 = ["OWNER-SECRET", "NODE-SECRET", "TITLE-SECRET", "BODY-SECRET"];
+
+describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
+  function bootNoProject(config: object = {}) {
+    writeFileSync(path.join(dir, "config.json"), JSON.stringify({ claudeCliConfig: path.join(dir, "no-such.json"), ...config }));
+    const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
+    if (!started.ok) throw new Error(started.lines.join("\n"));
+    const fake = setupFakeGh({ project: { owner: "o", ownerType: "org", number: 1 }, statusField: null, items: [] } as unknown as GitHubFixture, "ok", {}, { GH_HOST: "ghes.example.test" });
+    const lines: string[] = [];
+    const timers: number[] = [];
+    const deps = buildDeps("real", {
+      config: started.config,
+      storage: started.storage,
+      log: (l) => lines.push(l),
+      gh: fake.config,
+      schedule: (_fn, ms) => (timers.push(ms), () => {}),
+      translationSchedule: () => () => {},
+      port: 4317,
+      ghHost: "ghes.example.test",
+      configFile: path.join(dir, "config.json"),
+      notifier: new RecordingNotifier(),
+    });
+    const exits: number[] = [];
+    const lifecycle = createLifecycle({ deps, log: (l) => lines.push(l), closeServer: () => {}, exit: (c) => exits.push(c) });
+    return { deps, lines, timers, lifecycle, exits };
+  }
+
+  it("AC-3: không PollCycle, có scheduler (nằm im)", () => {
+    const a = bootNoProject();
+    expect(a.deps.pollCycle).toBeUndefined();
+    expect(a.deps.scheduler).toBeDefined();
+    a.deps.storage.close();
+  });
+
+  it("AC-4: onListening in đúng một dòng IDLE, không gọi gh scan/details, không PollRecord, hẹn giờ không chạy gì; shutdown exit 0", async () => {
+    const a = bootNoProject();
+    const scan = vi.spyOn(a.deps.github, "scanProject");
+    const details = vi.spyOn(a.deps.github, "fetchIssueDetails");
+    a.lifecycle.onListening();
+    await waitLine(a.lines, /^\[check\]/);
+    expect(a.lines.filter((l) => l.startsWith("[poll]"))).toEqual(["[poll] IDLE no_project"]);
+    expect(a.lines[0]).toBe("[queue] START recovered=0 queued=0 failed=0");
+    expect(scan).not.toHaveBeenCalled();
+    expect(details).not.toHaveBeenCalled();
+    expect(a.timers).toEqual([]);
+    expect(a.deps.queries.status.get().poll).toMatchObject({ last: null, configured: false, overdue: false });
+    expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM setting WHERE key = 'tracking.lastPoll'").get()).toEqual({ n: 0 });
+    a.lifecycle.shutdown();
+    await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    expect(a.lines.filter((l) => l.startsWith("[poll]"))).toEqual(["[poll] IDLE no_project"]);
+  });
+
+  it("AC-7 nhánh thật: onboarding theo AppConfig.project và configFile tuyệt đối", () => {
+    const a = bootNoProject();
+    expect(a.deps.queries.onboarding.get()).toEqual({ hasProject: false, configFile: path.join(dir, "config.json") });
+    a.deps.storage.close();
+  });
+
+  it("có project: hành vi như cũ, không dòng IDLE, hasProject = true", async () => {
+    const a = bootNoProject({ project: { owner: "o", number: 1 } });
+    expect(a.deps.pollCycle).toBeDefined();
+    expect(a.deps.queries.onboarding.get().hasProject).toBe(true);
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] /);
+    expect(a.lines.some((l) => l.includes("IDLE"))).toBe(false);
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+});

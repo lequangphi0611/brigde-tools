@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPollLine } from "./poll-line.ts";
+import { formatPollIdleLine, formatPollLine } from "./poll-line.ts";
 import type { PollStats } from "./poll-report.ts";
 
 const stats = (over: Partial<PollStats> = {}): PollStats => ({
@@ -28,5 +28,11 @@ describe("AC-27 formatPollLine", () => {
     expect(formatPollLine({ status: "FAIL", cause: { type: "storage", sqliteCode: 5 } })).toBe("[poll] FAIL storage sqlite=5");
     expect(formatPollLine({ status: "FAIL", cause: { type: "storage" } })).toBe("[poll] FAIL storage");
     expect(formatPollLine({ status: "FAIL", cause: { type: "internal" } })).toBe("[poll] FAIL internal");
+  });
+});
+
+describe("022 AC-5 formatPollIdleLine", () => {
+  it("đúng một dòng cố định", () => {
+    expect(formatPollIdleLine()).toBe("[poll] IDLE no_project");
   });
 });
