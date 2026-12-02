@@ -13,10 +13,10 @@ export async function readOnboarding(queryClient: QueryClient): Promise<Onboardi
   }
 }
 
-/** Đích chuyển hướng của guard: `/` → `/onboarding` khi chưa có project; `/onboarding` → `/` khi đã có. null = ở lại. */
-export function guardTarget(from: "/" | "/onboarding", state: OnboardingDto | null): "/" | "/onboarding" | null {
+/** Đích chuyển hướng của guard: `/` và `/backlog` → `/onboarding` khi chưa có project; `/onboarding` → `/` khi đã có. null = ở lại. */
+export function guardTarget(from: "/" | "/backlog" | "/onboarding", state: OnboardingDto | null): "/" | "/onboarding" | null {
   if (state === null) return null;
-  if (from === "/" && !state.hasProject) return "/onboarding";
+  if (from !== "/onboarding" && !state.hasProject) return "/onboarding";
   if (from === "/onboarding" && state.hasProject) return "/";
   return null;
 }

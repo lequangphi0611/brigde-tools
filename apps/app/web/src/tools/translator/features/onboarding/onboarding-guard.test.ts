@@ -9,6 +9,11 @@ describe("guardTarget", () => {
     expect(guardTarget("/", none)).toBe("/onboarding");
     expect(guardTarget("/onboarding", none)).toBeNull();
   });
+  it("/backlog: chưa có project sang /onboarding, đã có thì ở lại, không đọc được thì ở lại", () => {
+    expect(guardTarget("/backlog", none)).toBe("/onboarding");
+    expect(guardTarget("/backlog", has)).toBeNull();
+    expect(guardTarget("/backlog", null)).toBeNull();
+  });
   it("đã có project: /onboarding về /, / ở lại", () => {
     expect(guardTarget("/onboarding", has)).toBe("/");
     expect(guardTarget("/", has)).toBeNull();

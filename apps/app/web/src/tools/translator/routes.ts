@@ -1,5 +1,7 @@
 import { createRoute, redirect } from "@tanstack/react-router";
+import { z } from "zod";
 import { rootRoute } from "../../shared/router/root-route.ts";
+import { BacklogPage } from "./features/backlog/index.ts";
 import { InboxPage } from "./features/inbox/index.ts";
 import { IssueRoute } from "./features/issue-reader/index.ts";
 import { guardTarget, OnboardingPage, readOnboarding } from "./features/onboarding/index.ts";
@@ -33,4 +35,20 @@ export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: 
 
 export const queueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/queue", component: QueuePage });
 
-export const translatorRoutes = [inboxRoute, onboardingRoute, issueRoute, queueRoute, statusRoute] as const;
+const backlogSearch = z.object({
+  // Giá trị sai → bỏ (dùng mặc định): project = số hiệu nguyên dương, state = open|closed|all.
+  project: z.coerce.number().int().positive().optional().catch(undefined),
+  state: z.enum(["open", "closed", "all"]).optional().catch(undefined),
+});
+export const backlogRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/backlog",
+  validateSearch: backlogSearch,
+  // Chưa có project → /onboarding (022). Lỗi đọc trạng thái thì ở lại (fail open).
+  beforeLoad: async ({ context }) => {
+    if (guardTarget("/backlog", await readOnboarding(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
+  },
+  component: BacklogPage,
+});
+
+export const translatorRoutes = [inboxRoute, onboardingRoute, backlogRoute, issueRoute, queueRoute, statusRoute] as const;
