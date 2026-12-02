@@ -1,6 +1,6 @@
 # ADR-0018: Lấy chi tiết một issue theo yêu cầu, ngoài `PollCycle`
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-02, user duyệt sau review 011; ca `NOT_FOUND` trên GHES còn chờ bảng kiểm Windows trong `docs/spikes/diagnose.md`)
 - Ngày: 2026-12-02
 - Liên quan: story 011 (mở issue bằng URL + Dịch ngay), 023 (trang backlog, dùng lại), 005b (`PollCycle`, `trackingDecision`, `diffContents`), ADR-0010 (`GitHubGateway` hai pha), ADR-0011 (event đồng bộ trong transaction)
 

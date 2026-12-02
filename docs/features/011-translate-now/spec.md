@@ -1,6 +1,6 @@
 # 011 — Dịch ngay + mở issue bằng URL
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Tracking (mở issue bằng URL: `parseIssueUrl`, use case `LoadIssueOnDemand`, port `GitHubGateway.fetchIssueByNumber`, ADR-0018 Proposed); Translation (phần phía app: use case Dịch ngay, `JobItem.reason = requested`, quy tắc issue đóng của `TranslationWorker`, ADR-0012); đọc Tracking qua port `IssueContentReader` (ACL có sẵn); read model `IssuePageQuery` (ADR-0013); HTTP `POST` đầu tiên của `/api/*` (`{ tool, access: "write" }`, ADR-0017); web `tools/translator/features/issue-reader`
 - Cần UI: có
 
@@ -489,3 +489,5 @@ Cỡ ước lượng: **M+, sát L** (13 bước, 25 AC: 16 e2e + 9 unit; 2 năn
 | 4 Implement lượt 2 | 2026-12-02 | Bước 7–13: `parseIssueUrl`; `fetchIssueByNumber` (port, `FakeGitHub` + `onBoard:false` + `failNext`, `GhCliGateway`, `fake-gh.mjs` `IssueByNumber`, contract test); `refreshIssue` dùng chung với `PollCycle`; `LoadIssueOnDemand` + `open-issue-line`; `POST /api/issues/open-by-url`, `GH_HOST` ở composition root, `POST /__test__/github/failures`; web `features/open-issue`; docs. Lệch: bước 8 và 9 gộp một commit (thêm method vào port làm `GhCliGateway` phải theo để typecheck xanh); `invalid_input` (body sai) trả 400 không in dòng `[open-issue]` (use case không được gọi); host trong câu hướng dẫn `gh auth login --hostname` lấy từ URL người dùng nhập (API không trả host); `NOT_FOUND` thật trên GHES vẫn chưa kiểm (bảng kiểm trong `diagnose.md`) |
 | 5 Verify | 2026-12-02 | Lượt 2 xong (6 commit, bước 7–13). Orchestrator tự chạy `pnpm verify`: xanh — typecheck, 1053 unit (90 file), lock OK, 51/51 e2e |
 | 6 Review vòng 1 → sửa | 2026-12-02 | MUST: (1) `applyRequest` trên job `failed` đổi mọi mục `new_issue`/`new_comment` thành `requested` (body rỗng không còn toast); (2) `LoadIssueOnDemand` chỉ áp guard "poll đã làm" khi issue mở, issue đóng luôn ghi nội dung (ADR-0018 bước 3 cập nhật). SHOULD: (3) `fetchIssueByNumber` chỉ trả `null` khi mọi `errors[].type` là `NOT_FOUND` (runner trả `errorTypes`), lỗi khác ném `GitHubFailure`. NIT: (4) log `[open-issue] FAIL reason=internal` khi use case ném lỗi lạ; (5) số issue > Int32 → `invalid_url`; (6) `FakeGitHub` so repo không phân biệt hoa thường |
+| 6 Review vòng 2 | 2026-12-02 | APPROVED, không must/should-fix mới. Nit để lại (ghi PR): Dịch lại ở issue đóng có thể dịch thừa mục không chọn; test composition-root mới chưa close storage |
+| 7 PR | 2026-12-02 | GATE 4: user duyệt; spec done, roadmap ✅, ADR-0018 Accepted, CLAUDE.md trạng thái |
