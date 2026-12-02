@@ -198,8 +198,8 @@ export interface RealWiring {
 }
 
 /** Ánh xạ cấu hình app sang tham số thuần của `PollCycle` (005b). */
-function toPollProjectConfig(config: AppConfig): PollProjectConfig {
-  const { owner, ownerType, number, statusField, closedStatuses } = config.project;
+function toPollProjectConfig(project: NonNullable<AppConfig["project"]>): PollProjectConfig {
+  const { owner, ownerType, number, statusField, closedStatuses } = project;
   return { owner, ownerType, number, statusField, closedStatuses: [...closedStatuses] };
 }
 
@@ -381,7 +381,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     unitOfWork,
     publisher: bus,
     clock,
-    project: toPollProjectConfig(config),
+    project: toPollProjectConfig(config.project!), // tạm: bước 6 rẽ nhánh không project
     classifyStorageError: classifyStorageFailure,
   });
   const settings = new SqliteSettingStore(storage);

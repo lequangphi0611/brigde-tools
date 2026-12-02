@@ -33,7 +33,7 @@ describe("AppConfig (AC-1)", () => {
 
   it("ownerType user, khoá lạ bị bỏ qua, BOM được chấp nhận", () => {
     const r = load("﻿" + JSON.stringify({ ...base, project: { ...base.project, ownerType: "user" }, extra: 1 }));
-    expect(r.ok && r.config.project.ownerType).toBe("user");
+    expect(r.ok && r.config.project?.ownerType).toBe("user");
   });
 
   it("claudeCliConfig tương đối tính từ dataDir", () => {
@@ -71,6 +71,31 @@ describe("AppConfig (AC-1)", () => {
     const err = failField(v);
     expect(err).toContain(`"field":"${field}"`);
     expect(err).not.toContain("secret");
+  });
+});
+
+describe("AppConfig không có project (022 AC-1, AC-2)", () => {
+  it.each([[{}], [{ pollIntervalMin: 2 }], [{ translationQueue: { maxAttempts: 4 } }]])("project = null %#", (v) => {
+    const r = load(JSON.stringify(v));
+    expect(r.ok && r.config.project).toBeNull();
+    expect(r.ok && r.config.pollIntervalMin).toBe((v as { pollIntervalMin?: number }).pollIntervalMin ?? 5);
+    expect(r.ok && r.config.claudeCliConfig).toBe(DEFAULT_CLAUDE_CLI_CONFIG);
+    expect(r.ok && r.config.translationQueue.maxAttempts).toBe((v as { translationQueue?: { maxAttempts: number } }).translationQueue?.maxAttempts ?? 3);
+  });
+
+  it.each([
+    [{ project: null }, "project"],
+    [{ project: "x" }, "project"],
+    [{ project: [] }, "project"],
+    [{ project: {} }, "project.owner"],
+    [{ project: { owner: "o", number: "12" } }, "project.number"],
+  ])("có project nhưng sai %#", (v, field) => {
+    expect(failField(v)).toContain(`"field":"${field}"`);
+  });
+
+  it("thiếu file vẫn config_missing; JSON hỏng vẫn (root)", () => {
+    expect(load(null)).toMatchObject({ ok: false, error: { code: "config_missing" } });
+    expect(load("{x")).toEqual({ ok: false, error: { code: "config_invalid", field: "(root)" } });
   });
 });
 

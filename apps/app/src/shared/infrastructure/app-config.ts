@@ -12,13 +12,14 @@ export const DEFAULT_CLAUDE_CLI_CONFIG = path.resolve(
 );
 
 export interface AppConfig {
+  /** `null` khi `config.json` không có khoá `project` (022: chưa có project, poller nằm im). */
   readonly project: {
     readonly owner: string;
     readonly ownerType: "org" | "user";
     readonly number: number;
     readonly statusField: string;
     readonly closedStatuses: readonly string[];
-  };
+  } | null;
   readonly pollIntervalMin: number;
   readonly claudeCliConfig: string;
   /** Hàng đợi dịch (006c); khớp `RetryPolicy` của context Translation. Đọc một lần khi khởi động. */
@@ -53,7 +54,7 @@ const schema = z.object({
     number: z.number().int().positive(),
     statusField: z.string().min(1).default("Status"),
     closedStatuses: z.array(z.string().min(1)).default([]),
-  }),
+  }).optional(),
   pollIntervalMin: z.number().int().min(1).max(60).default(5),
   claudeCliConfig: z.string().min(1).optional(),
   translationQueue: translationQueueSchema.prefault({}),
@@ -96,7 +97,7 @@ export function loadAppConfig(options: LoadAppConfigOptions): AppConfigResult {
   return {
     ok: true,
     config: {
-      project: d.project,
+      project: d.project ?? null,
       pollIntervalMin: d.pollIntervalMin,
       translationQueue: d.translationQueue,
       // Đường dẫn tương đối tính từ dataDir (không phụ thuộc cwd).
