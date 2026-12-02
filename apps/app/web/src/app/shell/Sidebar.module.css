@@ -13,6 +13,7 @@
 .item:hover { background: var(--surface-2); color: var(--ink); }
 .item[aria-current="page"] { background: var(--surface-2); color: var(--ink); }
 .badge { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--status-failed-bg); color: var(--status-failed); font-weight: 600; line-height: 20px; }
+.badgeNeutral { background: var(--surface-2); color: var(--status-paused); }
 .nav svg, .brand svg { flex: none; }
 
 @media (max-width: 899px) {

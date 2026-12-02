@@ -12,12 +12,14 @@ import type { ContentDto } from "./api.ts";
 import { ContentBlock } from "./ContentBlock.tsx";
 import { defaultJaOpen } from "./content-block.ts";
 import { issueLabel } from "./issue-label.ts";
+import { QueuePausedNote, RelistenDone, UnlistenedNotice } from "./ListeningNotices.tsx";
 import { IssueTrail } from "./IssueTrail.tsx";
 import { MarkReadControl } from "./MarkReadControl.tsx";
 import { useAutoMarkRead } from "./use-auto-mark-read.ts";
 import { TranslateNowControl } from "./TranslateNowControl.tsx";
 import { showTranslateNow, TRANSLATE_NOW_CLOSED_NOTE, TRANSLATE_NOW_ERROR_TEXT } from "./translate-now.ts";
 import { useIssuePage } from "./use-issue-page.ts";
+import { useRelisten } from "./use-relisten.ts";
 import { useTranslateNow } from "./use-translate-now.ts";
 import { useMarkIssueRead, useMarkIssueUnread } from "../unread/index.ts";
 import { loadViewMode, saveViewMode, type ViewMode } from "./view-mode.ts";
@@ -37,6 +39,7 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
   const { value, retry } = useIssuePage(issueId);
   const translateNowCount = value.state === "ok" ? value.data.translateNow.count : 0;
   const translateNow = useTranslateNow(issueId, translateNowCount);
+  const relisten = useRelisten(issueId);
   // "Đánh dấu chưa đọc" trong lượt xem này: không tự đánh dấu lại cho tới khi rời trang / tải lại (reset theo `key` của route).
   const [manualUnread, setManualUnread] = useState(false);
   const markRead = useMarkIssueRead();
@@ -83,7 +86,7 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
       </PageMessage>,
     );
   }
-  const { issue, contents, read } = value.data;
+  const { issue, contents, read, queue } = value.data;
   if (!issue.contentsLoaded) {
     return layout(
       plainTrail,
@@ -188,6 +191,14 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
           {showTranslateNow(translateNowCount) ? <p className="t-meta">{TRANSLATE_NOW_CLOSED_NOTE}</p> : null}
         </Notice>
       ) : null}
+
+      {!issue.listening ? (
+        <UnlistenedNotice canTranslateNow={showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />
+      ) : relisten.done ? (
+        <RelistenDone />
+      ) : null}
+
+      {queue.paused && queue.waiting ? <QueuePausedNote /> : null}
 
       {mode === "parallel" ? (
         <div className={`${styles.colHead} t-label`} aria-hidden="true">

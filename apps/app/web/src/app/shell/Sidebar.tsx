@@ -1,6 +1,6 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { NavBadge, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
-import { IconWarn } from "../../shared/ui/Icons.tsx";
+import { IconPause, IconWarn } from "../../shared/ui/Icons.tsx";
 import { Bell } from "./Bell.tsx";
 import styles from "./Sidebar.module.css";
 
@@ -27,7 +27,7 @@ function NavLinkView({ item, badge }: { readonly item: ToolNavItem; readonly bad
     }
   });
   const Icon = item.icon;
-  const alertId = `${item.testId}-alert`;
+  const alertId = badge?.testId ?? `${item.testId}-alert`;
   const descId = `${alertId}-desc`;
   return (
     <>
@@ -43,10 +43,16 @@ function NavLinkView({ item, badge }: { readonly item: ToolNavItem; readonly bad
         <Icon />
         {item.label}
         {badge ? (
-          <span className={`${styles.badge} t-meta`} data-testid={alertId} aria-hidden="true">
-            <IconWarn size={12} />
-            {badge.count}
-          </span>
+          badge.tone === "neutral" ? (
+            <span className={`${styles.badge} ${styles.badgeNeutral} t-meta`} data-testid={alertId} aria-hidden="true">
+              <IconPause size={12} />
+            </span>
+          ) : (
+            <span className={`${styles.badge} t-meta`} data-testid={alertId} aria-hidden="true">
+              <IconWarn size={12} />
+              {badge.count}
+            </span>
+          )
         ) : null}
       </Link>
       {badge ? (

@@ -65,3 +65,47 @@ export const IconUnreadDot = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
     <circle cx="7" cy="7" r="3" />
   </svg>
 );
+
+export const IconQueue = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.5 4h11M2.5 8h11M2.5 12h6" />
+  </svg>
+);
+
+export const IconPause = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M5 3v8M9 3v8" />
+  </svg>
+);
+
+export const IconPlay = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M4.5 3l6 4-6 4z" />
+  </svg>
+);
+
+export const IconStop = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <rect x="3.5" y="3.5" width="7" height="7" rx="1" />
+  </svg>
+);
+
+export const IconX = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" />
+  </svg>
+);
+
+export const IconRetry = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M11.5 7a4.5 4.5 0 1 1-1.4-3.25M11 1.75v2.5H8.5" />
+  </svg>
+);
+
+export const IconEyeOff = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M1.5 7s2-3.5 5.5-3.5S12.5 7 12.5 7s-2 3.5-5.5 3.5S1.5 7 1.5 7z" />
+    <circle cx="7" cy="7" r="1.5" />
+    <path d="M2 12L12 2" />
+  </svg>
+);
