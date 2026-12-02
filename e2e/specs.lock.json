@@ -1,5 +1,6 @@
 {
   "e2e/specs/006b-read-state.spec.ts": "60a1805e9125e5c7e41433755f059279c19177ab604cb0a79dc8f3f6202e88cb",
+  "e2e/specs/006b-translation-queue.spec.ts": "d7137c84ba84d77742cf2912e1c0de6d3d3ed0c83839b8a4fc2e78a1e9a990c4",
   "e2e/specs/007-new-issue-toast.spec.ts": "6663327d0684b2ce3308bae44d481d654f94a4002306182b084cb120aeda1354",
   "e2e/specs/008-issue-page.spec.ts": "d845c6d655e4e424e82ab3973d93302d00ef9423f83abd6c68bb67ba955f38b3",
   "e2e/specs/009-status-page.spec.ts": "5cd0e8f619b2c88b55d38493210b576a110731b94707e468e48bfd0ffda805ba",

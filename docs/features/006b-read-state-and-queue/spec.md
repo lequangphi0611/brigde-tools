@@ -555,6 +555,7 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | D12 | 2026-12-02 | Review (A) | Sửa 3 should-fix (focus nút trang issue, ubiquitous-language, bảng `shared/ui`) + 4 nit (test migration bền với 0009, `IconButton` busy, `bell-title` luôn có, test AC-A17 qua bus). Để lại các nit: tooltip chưa đóng bằng Esc (WCAG 1.4.13) và `font-size` viết thẳng; `params` của link chuông ép kiểu `as object`; bấm "Đánh dấu đã đọc" khi đang chưa đọc tay gửi 2 POST `read` (idempotent); `listUnread` đọc hết rồi sắp bằng JS; luật "chỉ có mốc" lặp ở hai use case | Không must-fix; các nit để lại vô hại ở quy mô một board, ghi ở đây để xử lý sau |
 | D13 | 2026-12-02 | GATE 4 (A) | Tạo PR vòng 1 (Phần A) vào `main`; roadmap ghi "vòng 1 ✅", chưa ✅ cả 006b; spec giữ `approved` tới khi vòng 2 xong | Câu 1 (b): mỗi vòng một PR |
 | D14 | 2026-12-02 | GATE 2 (B) | Duyệt canvas Phần B và nhận cả 12 chỗ lệch/thêm của designer. Gồm: nút xác nhận "Huỷ dịch"/"Dừng dịch" (e2e dùng testid); ba nhóm luôn hiện khi có job; thêm "Xếp hàng lúc", "Đã thử a/max", nhãn lý do và số nội dung; `issue-relisten-done` nhận focus; hai hộp khi issue vừa đóng vừa không theo dõi; dấu tạm dừng `nav-queue-paused`; 7 icon mới. Không làm link từ `/status` sang `/queue` | Chi tiết trình bày, không đổi hành vi trong AC. Giữ `nav-queue-paused` vì trạng thái tạm dừng còn nguyên sau khởi động lại nên dễ quên |
+| D15 | 2026-12-02 | GATE 3 (B) | Duyệt 11 e2e Phần B (`e2e/specs/006b-translation-queue.spec.ts`) và khoá; `ScriptedTranslator` tôn trọng `AbortSignal` (tham số tuỳ chọn). Không khoá thứ tự giữa job chờ thử lại và job chờ thường trong B1 (spec nói sắp theo priority, `createdAt`, `id`; implementer giữ đúng quy tắc đó). AC-B4 chỉ kiểm hàng biến mất trong 10 s, "Đang dừng…" kiểm bằng unit/không khoá. B9, B13–B15, B17 kiểm bằng unit; B16 do user chạy trên Windows | Orchestrator chạy lại: 11 đỏ vì thiếu `nav-queue`/`queue-*`, phần dựng dữ liệu harness chạy được; e2e-writer chạy toàn bộ: 85 test đã khoá vẫn xanh |
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -568,3 +569,4 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | 6 Review (A) | 2026-12-02 | CHANGES_REQUESTED (0 must-fix, 3 should-fix) → sửa (D12) → verify xanh |
 | 7 PR (A) | 2026-12-02 | PR vòng 1 (D13). Tiếp: vòng 2 (Phần B) từ bước 2 design |
 | 2 Design (B) | 2026-12-02 | Canvas https://claude.ai/artifact/5EyvvxbGHXHaQPpB1Ymajs; GATE 2 orchestrator duyệt (D14) |
+| 3 E2E (B) | 2026-12-02 | 11 test đỏ đúng lý do; GATE 3 orchestrator duyệt (D15); `pnpm e2e:lock` |
