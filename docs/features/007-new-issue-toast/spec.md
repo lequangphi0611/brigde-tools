@@ -1,6 +1,6 @@
 # 007 — Toast khi bản dịch issue mới đã sẵn
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Notification; Tracking (thêm tên project vào lần quét board, Câu 5b đã chốt); dùng `TranslationReady` của Translation phía app (006, ADR-0012), route `/issues/:id` (008)
 - Cần UI: không (không thêm/đổi màn hình; toast là thông báo của Windows, copy chốt ở mục "UI")
 - Phụ thuộc: **007a** (khoá một instance, `docs/features/007a-single-instance-lock/spec.md`), 006, 006c, 008, ADR-0005
@@ -320,3 +320,4 @@ Không có màn hình mới. Copy toast (GATE 1): dòng 1 = title tiếng Việt
 | Sửa theo review | 2026-12-01 | Sửa theo review story 007a + 007: (S1) `scheduler.stop()` chạy đồng bộ ngay sau `worker.stop()`, trước khi chờ `toastDispatcher.stop()` (đổi thứ tự AC-17, user đồng ý); (S2) `launch` kiểm bằng `new URL` (chặn userinfo); (S3) ghi ca im lặng `input_too_large` rồi sửa xong không bao giờ có toast, user đã chấp nhận 2026-12-01, muốn có toast thì tách story riêng (đụng 006); nit: câu `stop()`, đường dẫn test AC-19, escape `\uXXXX` trong `INVALID_XML_CHARS`. |
 | 7 PR | 2026-12-01 | Draft PR #14 chung 007a + 007 (user chọn). Spec giữ `approved`, roadmap chưa ✅, ADR-0015/0016 giữ Proposed tới khi có kết quả kiểm Windows (bước 0a github-check, 0 toast-check, 1–8). CLAUDE.md đã cập nhật |
 | 8 Kiểm Windows | 2026-12-02 | Bước 0a `github-check OK` (query có `ProjectV2.title` chạy trên GHES), bước 0 `[toast] OK ms=782` (stdin base64 của ADR-0016 chạy được). Bước 1–8 user chốt kiểm trong lúc vận hành. Ghi ở `docs/spikes/windows-toast.md` Lần 3, `projects-v2-polling.md` Lần 6 |
+| Đóng | 2026-12-02 | User chốt đóng story: spec done, roadmap ✅, ADR-0015/0016 Accepted, PR #14 ready. Bước 1–8 kiểm khi vận hành, lỗi thì mở story sửa |

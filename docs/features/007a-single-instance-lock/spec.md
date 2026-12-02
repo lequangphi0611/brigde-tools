@@ -1,6 +1,6 @@
 # 007a — Chặn instance thứ hai của `pnpm start` (khoá theo dataDir)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: hạ tầng dùng chung (`startup`, `lifecycle`, `main.ts`); không đổi bounded context nào
 - Cần UI: không
 
@@ -110,3 +110,4 @@ Không.
 | 4 Implement | 2026-12-01 | Bước 1 `acquireInstanceLock` + test process con (SIGKILL, dataDir khác, dir không tồn tại); bước 2 lắp vào `startup()`/`lifecycle`/`main.ts`; bước 3 docs (diagnose.md, thuật ngữ). `pnpm typecheck` + `pnpm test` xanh. Chưa làm: câu trạng thái `CLAUDE.md` (cần user đồng ý), ADR-0015 → Accepted (sau review), bảng kiểm Windows (user), `pnpm verify` (orchestrator) |
 | 7 PR | 2026-12-01 | Draft PR #14 chung 007a + 007 (user chọn). Spec giữ `approved`, roadmap chưa ✅, ADR-0015/0016 giữ Proposed tới khi có kết quả kiểm Windows (bước 0a github-check, 0 toast-check, 1–8). CLAUDE.md đã cập nhật |
 | 8 Kiểm Windows | 2026-12-02 | Bước 0a `github-check OK` (query có `ProjectV2.title` chạy trên GHES), bước 0 `[toast] OK ms=782` (stdin base64 của ADR-0016 chạy được). Bước 1–8 user chốt kiểm trong lúc vận hành. Ghi ở `docs/spikes/windows-toast.md` Lần 3, `projects-v2-polling.md` Lần 6 |
+| Đóng | 2026-12-02 | User chốt đóng story: spec done, roadmap ✅, ADR-0015/0016 Accepted, PR #14 ready. Bước 1–8 kiểm khi vận hành, lỗi thì mở story sửa |

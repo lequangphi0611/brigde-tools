@@ -1,6 +1,6 @@
 # ADR-0016: Toast ghi nhận trong transaction của `TranslationReady`, gửi ngoài transaction tối đa một lần; dữ liệu toast qua stdin
 
-- Trạng thái: Proposed (story 007; Câu 1, 2, 4 được user duyệt ở GATE 1, 2026-12-01; Accepted sau review)
+- Trạng thái: Accepted (2026-12-02; story 007; Câu 1, 2, 4 được user duyệt ở GATE 1, 2026-12-01; kiểm Windows bước 0a, 0 đạt)
 - Ngày: 2026-12-01
 - Liên quan: ADR-0003 (tinh thần an toàn khi spawn), ADR-0005 (PowerShell WinRT — ADR này **sửa** cách truyền dữ liệu của ADR-0005), ADR-0011 (handler đồng bộ, chỉ ghi DB), ADR-0012 (`TranslationReady` một lần mỗi job), ADR-0015 (một instance, 007a), story 007, 014, 017, 018
 

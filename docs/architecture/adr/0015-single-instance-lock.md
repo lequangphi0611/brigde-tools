@@ -1,6 +1,6 @@
 # ADR-0015: Chặn instance thứ hai bằng khoá SQLite độc quyền trên file riêng trong dataDir (giữ bind cổng làm lớp thứ hai)
 
-- Trạng thái: Proposed (story 007a; cơ chế đã được user duyệt ở GATE 1 của 007, 2026-12-01; Accepted sau review)
+- Trạng thái: Accepted (2026-12-02; story 007a; cơ chế đã được user duyệt ở GATE 1 của 007, 2026-12-01; kiểm Windows bước 0a, 0 đạt)
 - Ngày: 2026-12-01
 - Liên quan: ADR-0004 / ADR-0008 (`node:sqlite`, `dataDir`), ADR-0011 (event trong transaction), ADR-0012 (`recover` giả định một process), ADR-0005 / ADR-0016 (toast), story 006c (Phản biện 3, bước 7 bảng kiểm), 007a (`docs/features/007a-single-instance-lock/spec.md`), 007, 020
 
