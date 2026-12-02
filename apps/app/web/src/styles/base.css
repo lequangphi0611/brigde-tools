@@ -41,3 +41,8 @@ pre {
 :lang(ja) {
   font-family: var(--font-ja);
 }
+
+/* `hidden` luôn ẩn, kể cả khi CSS module đặt `display` cho phần tử. */
+[hidden] {
+  display: none !important;
+}

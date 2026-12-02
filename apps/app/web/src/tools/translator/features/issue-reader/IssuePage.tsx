@@ -1,0 +1,168 @@
+import { getRouteApi, Link } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
+import { formatTime } from "../../../../shared/lib/format-time.ts";
+import { Button } from "../../../../shared/ui/Button.tsx";
+import { IconExternal, IconWarn } from "../../../../shared/ui/Icons.tsx";
+import { JaTag } from "../../../../shared/ui/JaTag.tsx";
+import { Notice } from "../../../../shared/ui/Notice.tsx";
+import { PageLayout, TopbarActions } from "../../../../shared/ui/PageLayout.tsx";
+import { PageMessage, PageMessageMuted } from "../../../../shared/ui/PageMessage.tsx";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import type { ContentDto } from "./api.ts";
+import { ContentBlock } from "./ContentBlock.tsx";
+import { defaultJaOpen } from "./content-block.ts";
+import { issueLabel } from "./issue-label.ts";
+import { IssueTrail } from "./IssueTrail.tsx";
+import { useIssuePage } from "./use-issue-page.ts";
+import { loadViewMode, saveViewMode, type ViewMode } from "./view-mode.ts";
+import { ViewModeSwitch } from "./ViewModeSwitch.tsx";
+import styles from "./IssuePage.module.css";
+
+const route = getRouteApi("/issues/$id");
+
+/** Component của route `/issues/$id`: `key` theo id để đổi issue thì state (chế độ mở/đóng từng khối) làm lại từ đầu. */
+export function IssueRoute() {
+  const { id } = route.useParams();
+  return <IssuePage key={id} issueId={id} />;
+}
+
+/** Trang issue (008): tiếng Việt và tiếng Nhật song song, tự cập nhật, các trạng thái toàn trang. */
+function IssuePage({ issueId }: { readonly issueId: string }) {
+  const { value, retry } = useIssuePage(issueId);
+  const [mode, setMode] = useState<ViewMode>(() => loadViewMode());
+  // Lựa chọn mở/đóng bản gốc theo khối ở chế độ "vi"; không lưu, reset khi đổi chế độ.
+  const [jaOverride, setJaOverride] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const changeMode = (next: ViewMode): void => {
+    setMode(next);
+    setJaOverride(new Map());
+    saveViewMode(next);
+  };
+  const layout = (topbar: ReactNode, children: ReactNode) => (
+    <PageLayout topbar={topbar} data-testid="issue-page" data-view-mode={mode}>
+      {children}
+    </PageLayout>
+  );
+  const plainTrail = <IssueTrail label="Issue" />;
+
+  if (value.state === "loading") {
+    return layout(
+      plainTrail,
+      <div data-testid="issue-loading" aria-busy="true">
+        <div className={`${styles.skelLine} ${styles.skelShort}`} />
+        <div className={`${styles.skelLine} ${styles.skelLong}`} />
+        <p className={`${styles.mutedText} t-meta`}>Đang tải issue…</p>
+      </div>,
+    );
+  }
+  if (value.state === "error") {
+    return layout(
+      plainTrail,
+      <Notice variant="error" role="alert" testId="issue-load-error" title="Không tải được issue" actions={<Button variant="primary" onClick={retry}>Thử lại</Button>}>
+        <p>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
+      </Notice>,
+    );
+  }
+  if (value.state === "not_found") {
+    return layout(
+      plainTrail,
+      <PageMessage title="Không tìm thấy issue" testId="issue-not-found" action={<Link to="/">Về Inbox</Link>}>
+        <p>App chưa có issue này. Có thể link đã sai, hoặc issue chưa được tải từ board.</p>
+      </PageMessage>,
+    );
+  }
+  const { issue, contents } = value.data;
+  if (!issue.contentsLoaded) {
+    return layout(
+      plainTrail,
+      <PageMessage title="Issue chưa tải nội dung" testId="issue-not-loaded">
+        <p>App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment.</p>
+        <PageMessageMuted>Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub.</PageMessageMuted>
+      </PageMessage>,
+    );
+  }
+
+  const now = new Date();
+  const titleContent = contents.find((c) => c.kind === "title");
+  const viTitle = titleContent?.translation?.text ?? null;
+  const comments = contents.filter((c) => c.kind === "comment");
+  const label = issueLabel(issue);
+  const topbar = (
+    <>
+      <IssueTrail label={label} />
+      <TopbarActions>
+        <ViewModeSwitch mode={mode} onChange={changeMode} />
+      </TopbarActions>
+    </>
+  );
+  const renderBlock = (c: ContentDto) => (
+    <ContentBlock
+      key={c.id}
+      content={c}
+      mode={mode}
+      now={now}
+      jaOpen={jaOverride.get(c.id) ?? defaultJaOpen(c)}
+      onToggleJa={() => setJaOverride((prev) => new Map(prev).set(c.id, !(prev.get(c.id) ?? defaultJaOpen(c))))}
+    />
+  );
+
+  return layout(
+    topbar,
+    <>
+      <header className={styles.head}>
+        {viTitle !== null ? (
+          <>
+            <h1 className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
+            <p className={`${styles.titleJa} t-body-ja`}>
+              <JaTag />
+              <span lang="ja" data-testid="issue-title-ja">{titleContent?.source}</span>
+            </p>
+          </>
+        ) : (
+          <h1 className="t-title-page" lang="ja" data-testid="issue-title-ja">{titleContent?.source ?? ""}</h1>
+        )}
+        <p className={`${styles.meta} t-meta`}>
+          {issue.url ? (
+            <a data-testid="issue-github-link" href={issue.url} target="_blank" rel="noopener noreferrer">
+              {label}
+              <IconExternal />
+            </a>
+          ) : (
+            <span>{label}</span>
+          )}
+          <span aria-hidden="true">·</span>
+          <span>
+            Cập nhật trên GitHub lúc <time dateTime={issue.ghUpdatedAt}>{formatTime(issue.ghUpdatedAt, now)}</time>
+          </span>
+          {value.refreshError ? (
+            <StatusBadge tone="failed" role="status" data-testid="issue-refresh-error">
+              <IconWarn />
+              Không cập nhật được, đang thử lại…
+            </StatusBadge>
+          ) : null}
+        </p>
+      </header>
+
+      {issue.closed ? (
+        <Notice role="note" testId="issue-closed">
+          <div>
+            <StatusBadge tone="neutral">Đã đóng</StatusBadge>
+          </div>
+          <p>Issue này đã đóng. App không tự dịch và không báo nội dung mới của issue đã đóng.</p>
+        </Notice>
+      ) : null}
+
+      {mode === "parallel" ? (
+        <div className={`${styles.colHead} t-label`} aria-hidden="true">
+          <div>Tiếng Việt</div>
+          <div>
+            <JaTag /> Bản gốc tiếng Nhật
+          </div>
+        </div>
+      ) : null}
+
+      {contents.filter((c) => c.kind !== "comment").map(renderBlock)}
+      {comments.length > 0 ? <h2 className={`${styles.sectionTitle} t-title-section`}>Bình luận ({comments.length})</h2> : null}
+      {comments.map(renderBlock)}
+    </>,
+  );
+}

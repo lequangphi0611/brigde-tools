@@ -1,0 +1,4 @@
+.message h1 { margin: 0 0 var(--space-2); }
+.message p { margin: 0; }
+.message .muted { color: var(--ink-muted); }
+.action { padding-top: var(--space-3); } /* padding, không margin: không gộp với margin của h1 khi không có đoạn giải thích */

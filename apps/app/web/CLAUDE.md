@@ -1,0 +1,134 @@
+# CLAUDE.md: web (`apps/app/web`)
+
+Quy ước cho UI của shell "Bridge Tools" (Vite + React 18 + TypeScript strict + TanStack Router/Query + CSS Modules). Quyết định gốc: ADR-0017 (cấu trúc, router, dữ liệu, CSS), ADR-0014 (markdown không tin cậy, CSP), `docs/architecture/design-tokens.md` (token).
+
+`src/architecture.test.ts` kiểm tự động phần lớn luật dưới đây: chiều import, feature chỉ lộ qua `index.ts`, không `dangerouslySetInnerHTML`, CSS module không có mã màu, không import `.css` thường ngoài `main.tsx`. Test đó đỏ thì sửa code, không sửa test để cho qua.
+
+## Cấu trúc
+
+```
+src/
+  main.tsx                # nạp tokens.css + base.css TRƯỚC, rồi QueryClientProvider + RouterProvider
+  app/                    # chỉ phần lắp ráp shell
+    router.tsx            # nối route của từng tool vào rootRoute, gắn AppShell + NotFoundPage, Register type
+    router.test.ts        # khoá URL và cách mã hoá id (toast ADR-0005 phụ thuộc)
+    tool-registry.ts      # danh sách tool theo thứ tự sidebar
+    query-client.ts       # mặc định TanStack Query (retry: false…)
+    shell/                # AppShell (layout gốc), Sidebar (dựng từ registry)
+    NotFoundPage.tsx
+  tools/<tool-id>/
+    tool.ts               # ToolDefinition: id, name, icon, nav
+    routes.ts             # createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
+    features/<feature>/
+      index.ts            # public API: chỉ thứ routes.ts / feature khác cần
+      <Feature>Page.tsx   # component của route: nối hook dữ liệu với component trình bày
+      <Component>.tsx + <Component>.module.css
+      use-<x>.ts          # hook (query/mutation, state UI)
+      <x>.ts + <x>.test.ts  # logic thuần
+      api.ts              # DTO + fetch + query key của feature
+    shared/               # chỉ khi ≥ 2 feature của cùng tool cần
+  shared/
+    ui/                   # primitive theo design system (danh sách bên dưới)
+    api/                  # getJson/FetchResult, Polled + usePolledQuery
+    router/               # rootRoute dùng chung, kiểu ToolDefinition
+    lib/                  # hàm thuần không thuộc tool nào (format-time)
+  styles/                 # tokens.json → tokens.css (sinh bằng pnpm tokens), base.css (reset, [hidden])
+```
+
+**Chiều import (một chiều): `app → tools → shared`.**
+- `shared/` không import `app/` hay `tools/`.
+- `tools/a` không import `tools/b` hay `app/`. Cần dùng chung giữa các tool thì đưa xuống `shared/`.
+- Ngoài một feature chỉ được import feature đó qua `features/<x>/index.ts`.
+- Web không import gì ngoài `web/src` (không import server `apps/app/src`). DTO khai báo lại ở `api.ts` của feature.
+
+**Feature** = một màn hình hoặc một cụm hành động người dùng nhìn thấy (inbox, issue-reader, queue, status, onboarding…), đặt tên theo `docs/domain/ubiquitous-language.md`. Không tạo feature theo loại kỹ thuật (`forms/`, `modals/`).
+
+**Thêm trang cho tool có sẵn:** tạo `features/<x>/`, xuất component route qua `index.ts`, thêm `createRoute` vào `tools/<tool>/routes.ts` (+ mảng `<tool>Routes`), thêm mục `nav` ở `tool.ts` nếu trang có trong sidebar (`activeOn` liệt kê các route làm mục đó sáng).
+
+**Thêm tool mới:** `tools/<id>/{tool.ts,routes.ts,features/}`. URL dùng tiền tố `/<id>/…`. Thêm một dòng ở `app/tool-registry.ts` và nối `...<id>Routes` trong `app/router.tsx`.
+
+## Router (TanStack Router, code-based)
+- Không dùng plugin file-based, không có file sinh tự động.
+- Param đọc bằng `getRouteApi("<path>").useParams()` trong component route. Link luôn dùng `<Link to="/issues/$id" params={{ id }}>` (có kiểu), không tự nối chuỗi URL.
+- **Không đổi URL đã có** (`/`, `/issues/$id`): toast và e2e đã khoá phụ thuộc vào chúng. Id luôn được mã hoá như `encodeURIComponent` (đã có test).
+- Bộ lọc, tab, bước wizard để trên **search params** (validate bằng `zod` qua `validateSearch`), không lưu song song trong state.
+- Redirect/guard (vd. chưa có project → onboarding ở 022) đặt trong `beforeLoad` của route, không đặt trong `useEffect`.
+
+## Dữ liệu (TanStack Query)
+- Component không gọi `fetch`. Đọc: hook của feature → `api.ts`. Query key khai báo ở `api.ts`, bắt đầu bằng id tool: `["translator", "issue-page", id]`.
+- Màn hình tự cập nhật dùng `usePolledQuery` (`shared/api`). Hook này trả `Polled<T>`: `loading` / `error` (có `retry`) / `not_found` / `ok` + `refreshError`. Đừng tự dựng lại logic đó.
+- Ghi: `useMutation` trong hook của feature. Xong thì `invalidateQueries` đúng key bị ảnh hưởng, không tự sửa cache hay state cho khớp.
+- Không chép dữ liệu server vào `useState`. Không thêm thư viện state toàn cục (Redux, Zustand…) khi chưa có ADR.
+- `localStorage` chỉ cho tuỳ chọn hiển thị (mẫu `view-mode.ts`), luôn có giá trị mặc định khi đọc lỗi.
+
+## Viết component
+
+**Hình dạng**
+- Function component, **named export**, không `export default`, không `React.FC`, không class (trừ error boundary). File `.tsx` đặt tên PascalCase theo component, file `.ts` đặt tên kebab-case.
+- Mỗi file một component chính. Component con nhỏ, chỉ dùng trong file đó thì để chung file, không export.
+- Props: `interface <Tên>Props`, mọi trường `readonly`, callback đặt tên `on<Sự kiện>`. Component của feature khai báo prop có tên rõ, không nhận object "tiện tay" kiểu `Record<string, string>`.
+
+**Phân tầng**
+- Component **mỏng**: nhận dữ liệu đã chuẩn bị, render, phát sự kiện. Mọi quyết định (nhãn trạng thái, mặc định mở/đóng, định dạng thời gian, chuyển đổi DTO) nằm trong hàm thuần ở `.ts` cạnh đó, có `*.test.ts`. Mẫu: `status-labels.ts`, `content-block.ts`, `view-mode.ts`, `issue-label.ts`.
+- `<Feature>Page` là nơi duy nhất nối hook dữ liệu với component trình bày.
+
+**Trạng thái màn hình.** Mỗi màn hình có dữ liệu xử lý đủ: `loading`, `error` (Notice lỗi + "Thử lại"), `not_found`/rỗng, có dữ liệu, lỗi làm mới nền (giữ dữ liệu, báo nhỏ bằng `StatusBadge` `role="status"`). Mỗi trạng thái có `data-testid` theo spec. Mọi trạng thái của cùng một trang dùng cùng `PageLayout`.
+
+## `shared/ui`
+
+| Component | Dùng cho |
+|---|---|
+| `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó |
+| `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
+| `Notice` | hộp thông báo trong trang (`default` / `error`), có `title`, `actions` |
+| `Button` | nút `primary` / `secondary`, mặc định `type="button"` |
+| `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ |
+| `JaTag` | nhãn "JA" cho bản gốc tiếng Nhật |
+| `Markdown` | **cách duy nhất** render markdown không tin cậy (sanitize, ADR-0014) |
+| `Icons` | icon nét, `aria-hidden`, có `size` |
+
+- Chỉ đưa một component vào `shared/ui` khi **≥ 2 nơi** dùng (quy tắc hai lần). Trước đó để trong feature.
+- Biến thể đặt tên theo design system, chọn bằng prop (`variant`, `tone`). Primitive nhận thuộc tính gốc (`data-*`, `aria-*`, `role`, `onClick`…) nhưng **không nhận `className`/`style`**. Cần dáng mới thì thêm biến thể.
+- Không chứa logic nghiệp vụ, không biết tới tool nào.
+
+## Style
+- **CSS Modules**: `<Component>.module.css` cạnh component, `import styles from "./X.module.css"`, class đặt tên camelCase (`styles.colVi`). Không import `.css` thường ngoài `main.tsx`.
+- Chỉ dùng `var(--token)` từ `styles/tokens.css`. **Không viết mã màu**, không tự pha bóng đổ. Thiếu token thì sửa `tokens.json` rồi `pnpm tokens` (không sửa `tokens.css` bằng tay).
+- Lớp kiểu chữ `.t-*` là toàn cục, dùng trực tiếp cùng class module: ``className={`${styles.meta} t-meta`}``. `main.tsx` nạp `tokens.css`/`base.css` **trước** mọi module. Đừng đảo thứ tự, nếu không `.t-*` sẽ đè module.
+- Tuỳ biến con từ cha bằng biến CSS cục bộ trỏ tới token (mẫu `--md-th-bg` của `Markdown`), không chọc vào class của module khác.
+- Selector theo trạng thái dùng thuộc tính (`[aria-pressed="true"]`, `[data-view-mode="vi"]`, `[data-ja-open="false"]`). Thuộc tính không bị băm nên dùng được giữa các module.
+- Khoảng cách giữa khối dùng `padding` khi có nguy cơ gộp margin với phần tử trước.
+- `style={{…}}` inline chỉ cho giá trị tính lúc chạy.
+- Quy tắc màu và chữ: `docs/architecture/design-tokens.md` (chàm `--ai` là màu chính, son `--shu` chỉ cho JA, trạng thái luôn có chữ, lưới 4px).
+
+## `data-testid` là hợp đồng
+- Spec (`docs/features/NNN-*/spec.md`, mục UI) và `e2e/specs/**` quy định testid. **Không đổi tên, không xoá** testid trong spec đã khoá, kể cả khi refactor.
+- Đặt tên kebab-case `<vùng>-<thứ>`: `issue-title-vi`, `view-mode-parallel`, `nav-inbox`. E2E không dựa vào class CSS (class module bị băm).
+
+## Accessibility
+- Thẻ đúng nghĩa: `button` cho hành động, `Link`/`a` cho điều hướng, mỗi trang một `h1`, `main`, `nav` có `aria-label`.
+- Toggle dùng `aria-pressed`. Nhóm dùng `role="group"` + `aria-labelledby`. Mục điều hướng hiện tại dùng `aria-current="page"` (Sidebar tự tính từ `activeOn`). Lỗi dùng `role="alert"`, cập nhật nhẹ dùng `role="status"`. Đang tải dùng `aria-busy`.
+- Nội dung tiếng Nhật gắn `lang="ja"`. Nhãn tiếng Việt cạnh tiếng Nhật gắn `lang="vi"`.
+- Focus nhìn thấy được (`:focus-visible` trong `base.css`). Không tự pha màu nên tương phản 4.5:1 được token đảm bảo.
+
+## Copy
+- Tiếng Việt, lấy **nguyên văn** từ mục UI của spec. Thiếu copy thì hỏi, không bịa.
+- Thời gian hiển thị qua `shared/lib/format-time.ts`.
+
+## Bảo mật (ADR-0014)
+- Không `dangerouslySetInnerHTML`. Nội dung từ GitHub (title, body, comment, bản dịch) là không tin cậy: markdown chỉ qua `Markdown`, text thường render như text.
+- Không script inline, không `eval` (CSP `script-src 'self'`).
+- Link ra ngoài: `target="_blank" rel="noopener noreferrer"`.
+- Chuẩn bị cho auth (ADR-0017): nút ghi dữ liệu sau này bọc `<Can action="…">`. Ẩn nút **không phải** lớp bảo vệ, server mới là nơi kiểm quyền (`access: "write"`).
+
+## Test
+- Logic thuần + router + kiến trúc: Vitest `*.test.ts` cạnh file (vitest chỉ quét `apps/*/web/src/**/*.test.ts`). Trong Vitest, CSS module trả object rỗng, nên đừng assert tên class.
+- Component và luồng người dùng: e2e Playwright (`e2e/specs`, do `e2e-writer` viết và khoá). Chưa dùng React Testing Library. Thêm nó cần ADR hoặc đồng ý của user.
+- Refactor UI không đổi hành vi: ngoài e2e, so ảnh chụp trước/sau các màn hình chính (cách làm ở ADR-0017, mục "Ghi nhận khi triển khai").
+
+## Lệnh
+```bash
+pnpm dev        # server fake dạng watch; UI phục vụ từ web/dist (build: pnpm --filter @app/app build). vite.config.ts có proxy /api → :4317 nếu chạy vite dev riêng
+pnpm e2e        # tự build web rồi chạy e2e
+pnpm tokens     # sinh tokens.css từ tokens.json
+```

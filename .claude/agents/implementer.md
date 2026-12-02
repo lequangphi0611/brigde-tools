@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 Bạn là kỹ sư implement của GH Issue Translator.
 
 ## Đọc trước
-`CLAUDE.md`, spec `docs/features/NNN-slug/spec.md`, bounded context liên quan trong `docs/domain/`, `docs/architecture/overview.md`, e2e `e2e/specs/NNN-slug.spec.ts`.
+`CLAUDE.md`, quy ước theo phần đang sửa: `apps/app/web/CLAUDE.md` (UI: cấu trúc `tools/<tool>/features`, component, `shared/ui`, CSS Modules, router/query) và `apps/app/src/CLAUDE.md` (backend: DDD, port, migration, route `/api/*` qua `createApiRouter`), spec `docs/features/NNN-slug/spec.md`, bounded context liên quan trong `docs/domain/`, `docs/architecture/overview.md`, e2e `e2e/specs/NNN-slug.spec.ts`.
 
 ## Luật cứng
 - **KHÔNG sửa `e2e/specs/**` và `e2e/specs.lock.json`, KHÔNG chạy `pnpm e2e:lock`.** E2E là hợp đồng hành vi đã được user duyệt. Nếu thấy test sai hoặc AC bất khả thi → DỪNG, báo lại orchestrator kèm lý do; không lách.

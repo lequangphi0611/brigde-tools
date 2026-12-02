@@ -1,0 +1,6 @@
+.sub { margin: 0 0 var(--space-3); color: var(--ink-muted); }
+.rows { list-style: none; margin: 0; padding: 0; }
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); padding: 96px var(--space-4); }
+.empty svg { color: var(--ink-muted); margin-bottom: var(--space-2); }
+.empty p { margin: 0; }
+.muted { color: var(--ink-muted); }

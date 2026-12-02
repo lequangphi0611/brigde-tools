@@ -1,0 +1,101 @@
+# ADR-0017: Shell nhiều tool cho web: tool registry, TanStack Router + Query, cấu trúc `tools/*/features`, quyền read/write theo route
+
+- Trạng thái: Accepted (2026-12-02, user duyệt; triển khai trong cùng PR, trước 011)
+- Ngày: 2026-12-02
+- Liên quan: ADR-0013 (read model `queries/`), ADR-0014 (markdown không tin cậy, CSP, kiểm Host, định hướng auth), ADR-0005 (toast mở `/issues/<id>`), story 008 (app shell "Bridge Tools"), 011, 009, 022, 013, 010, 006b
+- Quy ước viết code đi kèm: `apps/app/web/CLAUDE.md` (web), `apps/app/src/CLAUDE.md` (backend)
+
+## Bối cảnh
+- Hiện trạng web (sau 008): 3 trang, ~540 dòng TSX, router tự viết (`lib/route.ts`: `/` và `/issues/:id`), polling tự viết (`use-polled` + `poll-scheduler`), một file `app.css` toàn cục, component để chung trong `components/`. Vitest chỉ test `.ts` thuần; component được kiểm bằng e2e.
+- Định hướng của user (2026-12-02):
+  1. "Bridge Tools" là **một shell chạy nhiều tool**. Issue Translator là tool đầu tiên.
+  2. Sau này có **auth và chia sẻ**: user share cho người khác (cùng công ty, qua **mạng LAN**) quyền dùng N tool cụ thể. Riêng tool dịch board, người được share **chỉ xem**, và **chỉ xem các project user chọn**.
+- Các story UI sắp tới cần những thứ router tay hiện tại làm vụng: 022 (chưa có project thì `/` chuyển sang onboarding: redirect có điều kiện), 013 (wizard nhiều bước), 010 (lọc Inbox: search params có kiểu), 011/006b/012 (hành động ghi, cần làm mới dữ liệu sau khi ghi).
+- E2E khoá hợp đồng bằng `data-testid`, URL trang (`/`, `/issues/<encodeURIComponent(id)>`) và URL API (`e2e/specs/008-issue-page.spec.ts` gọi `/api/issues/...` và `page.route("**/api/issues/**")`). Không spec nào dựa vào class CSS.
+- Tra cứu phiên bản (npm, 2026-12-02): `@tanstack/react-router` 1.170.x (peer `react >=18`), `@tanstack/react-query` 5.108.x (peer `react ^18 || ^19`), `react-router` 8.5.x (**peer `react >=19.2.7`**). Dự án đang dùng React 18.3.
+
+## Các lựa chọn
+
+### Router
+1. **Giữ router tay.** Không thêm dependency, nhưng phải tự viết redirect, guard, route lồng, search params có kiểu và khai báo quyền. Chi phí tăng theo từng story.
+2. **React Router 8.** Phổ biến. Thế mạnh là framework mode/SSR, dự án không dùng. Bắt buộc nâng React 19 trước (thêm một đợt nâng cấp có rủi ro, lại trùng lúc refactor).
+3. **TanStack Router (code-based).** Params và search có kiểu, validate search bằng `zod` (đã có trong dự án), `beforeLoad` cho redirect/guard, route lồng làm layout. Code-based (không dùng plugin file-based, không sinh file) để mỗi tool tự export cây route của nó.
+
+### Lấy dữ liệu
+a. **Giữ `use-polled`.** Ngữ nghĩa đang được e2e khoá (lần đầu lỗi → `error` + thử lại; lỗi nền giữ dữ liệu + `refreshError`; 404 nền → `not_found`; dừng khi tab ẩn). Nhưng chưa có mutation và invalidate.
+b. **TanStack Query.** `refetchInterval`, tạm dừng khi tab ẩn, `structuralSharing` (giữ tham chiếu khi dữ liệu không đổi), `useMutation` + `invalidateQueries` cho 011/006b/012. Ngữ nghĩa `Polled` được dựng lại bằng một hook adapter mỏng.
+
+### Cấu trúc thư mục
+- x. **Atomic design toàn app** (atoms/molecules/organisms). Chia theo kích thước, code của một tính năng bị rải nhiều thư mục, hay phải tranh luận một component thuộc tầng nào.
+- y. **Theo tool, rồi theo feature** (gần Feature-Sliced Design). Atomic chỉ còn là cách nghĩ bên trong `shared/ui`.
+
+### CSS
+- p. Giữ một `app.css` toàn cục (BEM). Nhiều tool thì dễ trùng tên class, khó biết class nào còn dùng.
+- q. **CSS Modules** (`*.module.css`, Vite hỗ trợ sẵn, build ra file `.css` nên CSP `style-src 'self'` vẫn đúng). Lớp kiểu chữ `.t-*`, reset và token vẫn toàn cục.
+
+### Quyền (chuẩn bị cho auth, chưa làm auth)
+- m. Kiểm quyền theo tiền tố URL (`/api/translator/*`). Phải đổi `/api/issues` → vỡ spec 008 đã khoá.
+- n. **Mỗi route API khai báo metadata `{ tool, access: "read" | "write" }`.** Middleware authz sau này đọc metadata, không đổi URL. Phạm vi project (viewer chỉ xem project được chọn) do tầng `queries/` lọc theo tham số phạm vi.
+
+## Quyết định (đề xuất)
+Chọn **3 + b + y + q + n**.
+
+### Web
+```
+apps/app/web/src/
+  main.tsx
+  app/                     # khởi tạo: router, QueryClient, Shell, tool registry, (sau này) auth context
+    router.tsx
+    tool-registry.ts
+    shell/
+  tools/
+    translator/            # tool Issue Translator
+      tool.ts              # khai báo: id, tên, icon, mục menu, cây route
+      features/
+        inbox/
+        issue-reader/
+        (queue/ status/ onboarding/ … theo story)
+      shared/              # dùng chung giữa các feature của riêng tool này (nếu có)
+  shared/
+    ui/                    # primitive bám design system: Button, StatusBadge, Notice, Segmented, Skeleton, Icon, Markdown…
+    api/                   # getJson/FetchResult, query client helper
+    lib/                   # hàm thuần dùng chung (format-time…)
+  styles/                  # tokens.json → tokens.css (sinh), base.css (reset + .t-*)
+```
+- Chiều import: `app → tools → shared`. `tools/<a>` không import `tools/<b>`. Feature chỉ import feature khác qua `index.ts` của feature đó. Chi tiết quy tắc component: `apps/app/web/CLAUDE.md`.
+- **Tool registry:** mỗi tool export `ToolDefinition { id, name, icon, nav: NavItem[], routes, actions }`. Shell dựng sidebar từ registry. Sau này lọc theo quyền của người đang xem. Thêm tool = thêm thư mục `tools/<id>/` + một dòng trong `tool-registry.ts`.
+- **Router:** TanStack Router code-based. Route gốc giữ layout Shell. `/` và `/issues/$id` giữ nguyên URL (toast của ADR-0005 và spec 008 phụ thuộc). Tool mới có thể dùng tiền tố `/<tool-id>/…`. Issue Translator giữ URL hiện tại vì là tool mặc định.
+- **Dữ liệu:** TanStack Query cho mọi đọc/ghi qua API. Ngữ nghĩa `Polled` của 008 (thử lại, `refreshError`, `not_found` khi đang nền, dừng khi tab ẩn) phải giữ nguyên, và e2e 008 là thước đo.
+- **CSS:** CSS Modules cho component của tool và `shared/ui`. `base.css` giữ reset + `.t-*`. Chỉ dùng `var(--token)`.
+
+### Server
+- Mọi route `/api/*` đăng ký qua một helper khai báo `{ tool, access }`. Unit test kiểm không có route `/api/*` nào thiếu metadata. Thay đổi dữ liệu luôn là `POST`/`PUT`/`DELETE` có `access: "write"`. `GET` không bao giờ thay đổi dữ liệu.
+- Read model `queries/` (ADR-0013) là **điểm lọc duy nhất** theo phạm vi project. Khi có auth, query nhận thêm tham số phạm vi. Không route nào được đọc thẳng repository để trả dữ liệu cho UI.
+- Auth là một **bounded context mới** (Identity/Access) khi có story, không nằm trong Tracking.
+
+### Thứ tự
+1. **Refactor web + metadata route server: làm ngay, trước 011** (user chốt 2026-12-02, cùng PR với ADR này): thêm dependency, chuyển sang cấu trúc trên, **không đổi hành vi**. Toàn bộ e2e đã khoá phải xanh mà không sửa `e2e/specs/**`, giữ nguyên `data-testid` và URL. Không đi qua `/feature` (không đổi hành vi người dùng). Commit `refactor(web): …`.
+2. Từ 011 trở đi mọi màn hình viết theo cấu trúc mới; route ghi dữ liệu khai báo `access: "write"`.
+3. **Tách server theo tool** (`apps/app/src/tools/<tool>/contexts/…`): khi tool thứ hai có story thật.
+4. **Auth + chia sẻ:** sau MVP.
+
+## Hệ quả
+- Thêm 2 dependency web: `@tanstack/react-router`, `@tanstack/react-query`. Không cần nâng React 19.
+- Màn hình mới (009, 022, 013, 010, 006b) viết trong `tools/translator/features/<feature>/`, có redirect/guard/search params sẵn.
+- `use-polled`/`poll-scheduler` bị thay khi refactor. Unit test của chúng chuyển thành test cho hook adapter (phần thuần vẫn test bằng Vitest `.ts`).
+- Quyền nằm ở server (metadata route + phạm vi trong `queries/`). UI chỉ ẩn/hiện cho đẹp (`<Can>`), không phải lớp bảo vệ.
+- Rủi ro: refactor chạm mọi file web. Giảm rủi ro bằng e2e đã khoá và làm trong một story riêng, không trộn với tính năng.
+
+## Ghi nhận khi triển khai (2026-12-02)
+- `rootRoute` nằm ở `shared/router/root-route.ts` (tool tạo route con mà không import `app/`); `app/router.tsx` gắn `AppShell` và trang không tìm thấy bằng `rootRoute.update`, nối route từng tool.
+- Giữ hành vi router cũ ở ca biên (unit `app/router.test.ts` + kiểm tay trên trình duyệt): đường có `/` cuối (`/issues/x/`), thừa đoạn (`/issues/a/b/c`), mã hoá hỏng (`/issues/%E0%A4%A`) đều là trang không tìm thấy và không mục điều hướng nào `aria-current`. `/` cuối do `beforeLoad` của `rootRoute` ném `notFound()`; sidebar bắt lỗi giải mã của `matchRoute`.
+- Ngữ nghĩa `Polled` dựng trên TanStack Query bằng `shared/api/use-polled-query.ts` + hàm thuần `toPolled`/`loadWithTimeout` (`polled.ts`, có test); `retry: false` toàn cục, `retry` của màn hình = `resetQueries` (về `loading`).
+- CSS toàn cục (`tokens.css`, `base.css`) phải nạp **trước** mọi CSS module trong `main.tsx`, nếu không `.t-*` (cùng độ ưu tiên, nạp sau) đè thuộc tính của module.
+- Primitive `shared/ui` nhận thuộc tính gốc (`data-*`, `aria-*`, `role`) nhưng không nhận `className`/`style`.
+- So ảnh chụp 9 màn hình (Inbox, Inbox rỗng, issue song song / chỉ tiếng Việt / đã đóng / chưa dịch, cửa sổ hẹp, hai trang không tìm thấy) giữa bản trước và sau refactor: trùng từng pixel.
+- Server: `server/api-route.ts` (`createApiRouter`): bắt buộc `{ tool, access }`, `GET` ⇔ `read`; test kiểm mọi route Hono dưới `/api/` đều có metadata.
+
+## Để mở (quyết định khi làm auth, không chặn ADR này)
+- Mở ra LAN nghĩa là bind ngoài `127.0.0.1`: cần đối chiếu chính sách dữ liệu công ty (ADR-0014). Cũng cần chọn có HTTPS trên LAN hay không (cookie phiên qua HTTP trong LAN có thể bị nghe lén), mở rộng allowlist `Host` **cùng lúc** với auth, và chống CSRF cho route `write`.
+- Lưu người dùng, phiên, quyền theo tool và theo project ở đâu và theo mô hình nào (Identity/Access context, migration mới).
+- Toast chỉ dành cho chủ máy. Viewer không có toast (toast là của Windows trên máy chạy app).

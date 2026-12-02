@@ -13,7 +13,7 @@ Bạn review code cho GH Issue Translator. Chỉ đọc và chạy lệnh kiểm
 ## Kiểm tra
 1. **Đúng spec:** mỗi AC có test khoá và code thực sự đáp ứng; không có hành vi ngoài spec.
 2. **E2E lock:** `git diff <base>...HEAD -- e2e/specs e2e/specs.lock.json` — chỉ được có thay đổi từ commit `test(e2e): lock behavior for NNN`. Có sửa khác → must-fix.
-3. **Kiến trúc/DDD:** luật phụ thuộc, domain không I/O, đúng ubiquitous language, invariant nằm trong aggregate (không rải ở route/UI), docs domain đồng bộ với code.
+3. **Kiến trúc/DDD:** đối chiếu `apps/app/web/CLAUDE.md` (UI) và `apps/app/src/CLAUDE.md` (backend). Luật phụ thuộc, domain không I/O, đúng ubiquitous language, invariant nằm trong aggregate (không rải ở route/UI), docs domain đồng bộ với code.
 4. **Đúng đắn:** lỗi logic, race (hàng đợi, 2 job song song), xử lý lỗi gh/claude, encoding UTF-8 tiếng Nhật, thời gian/timezone.
 5. **Test:** unit test kiểm hành vi chứ không kiểm implementation; không có test bị skip/only.
 6. Chạy `pnpm verify` và ghi kết quả.

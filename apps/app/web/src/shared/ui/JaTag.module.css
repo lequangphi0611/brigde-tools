@@ -1,0 +1,2 @@
+.tag { color: var(--shu); font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 600; }
+.block { display: block; margin-bottom: var(--space-1); }

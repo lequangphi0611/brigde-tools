@@ -1,0 +1,22 @@
+/* Khối nội dung: Việt | Nhật cùng một hàng lưới */
+.block { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-6); row-gap: var(--space-2); padding: var(--space-4) 0 var(--space-6); border-top: 1px solid var(--border-subtle); }
+.meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; min-height: 24px; color: var(--ink-muted); }
+.meta strong { color: var(--ink); font-weight: 600; }
+.colVi { min-width: 0; max-width: var(--measure); padding: 0; }
+.colVi > :last-child { margin-bottom: 0; }
+.colJa { min-width: 0; background: var(--ja-surface); border-radius: var(--radius-md); padding: var(--space-4); --md-th-bg: var(--surface-2); }
+.block[data-ja-open="false"] .colJa { display: none; }
+.muted { color: var(--ink-muted); }
+.titleText { margin: 0; }
+.mutedText { margin: 0; color: var(--ink-muted); }
+.statuses { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+
+/* Chế độ Chỉ tiếng Việt. Đóng: cột Việt giữ bề rộng đọc, meta vẫn trải hết hàng nên nút "Xem bản gốc" cùng một chỗ (mép phải) với lúc mở. */
+[data-view-mode="vi"] .block:not([data-ja-open="true"]) { grid-template-columns: minmax(0, var(--measure)) minmax(0, 1fr); }
+.jaToggle { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ai); font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
+.jaToggle:hover { background: var(--ai-soft); }
+.jaToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+@media (max-width: 899px) {
+  .block { grid-template-columns: minmax(0, 1fr); }
+}

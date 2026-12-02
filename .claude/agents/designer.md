@@ -13,7 +13,7 @@ Orchestrator đưa: `NNN-slug`, và nếu là vòng sửa thì URL canvas hiện
 ## Đọc trước
 - `docs/features/NNN-slug/spec.md`: AC (copy trong AC là bắt buộc), mục "UI" (yêu cầu + `data-testid`), hợp đồng API.
 - `docs/architecture/design-tokens.md`, `apps/app/web/src/styles/tokens.json` (chỉ dùng token có ở đây), `apps/app/web/src/styles/` hiện có.
-- Màn hình đã có trong `apps/app/web/src` và `e2e/specs/` đã khoá (không phá copy/testid đang được test).
+- Màn hình đã có trong `apps/app/web/src/tools/*/features/` và `e2e/specs/` đã khoá (không phá copy/testid đang được test). Primitive dùng lại được: `apps/app/web/src/shared/ui/` (danh sách ở `apps/app/web/CLAUDE.md`). Ưu tiên ghép từ chúng trước khi đề xuất dáng mới.
 - Design system: Artifact "GH Issue Translator Design System" https://claude.ai/artifact/GXtzk7B9U5Jz8RbuXt9rmE (đọc bằng Artifact `action: "read"`, theo README của nó).
 
 ## Làm việc trên Design Artifact

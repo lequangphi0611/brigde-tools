@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
+import { createApiRouter, type ApiRouteEntry } from "./api-route.ts";
 
 /**
  * Host được phép (ADR-0014, chống DNS rebinding). Hằng số một chỗ để mở rộng sau; so khớp phần hostname, bỏ cổng.
@@ -24,6 +25,11 @@ function hostnameOf(hostHeader: string): string {
 }
 
 export function createApp(deps: Deps) {
+  return createAppWithApiTable(deps).app;
+}
+
+/** Như `createApp`, kèm bảng route `/api/*` đã khai báo (test kiểm mọi route có metadata quyền). */
+export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readonly ApiRouteEntry[] } {
   const app = new Hono();
 
   // Kiểm Host cho mọi request. Server node luôn có Host; khi không có (vd. test gọi `app.request`) dùng host của URL.
@@ -39,10 +45,13 @@ export function createApp(deps: Deps) {
     c.header("Content-Security-Policy", CONTENT_SECURITY_POLICY);
   });
 
-  app.get("/api/health", (c) => c.json({ ok: true }));
-  app.get("/api/issues", (c) => c.json({ issues: deps.queries.issueList.recent() }));
-  app.get("/api/issues/:id", (c) => {
-    const view = deps.queries.issuePage.get(c.req.param("id"));
+  // Mọi route /api/* khai báo { tool, access } (ADR-0017). Không đổi URL đã có: e2e đã khoá phụ thuộc vào chúng.
+  const api = createApiRouter(app);
+  api.route("GET", "/api/health", { tool: "app", access: "read" }, (c) => c.json({ ok: true }));
+  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => c.json({ issues: deps.queries.issueList.recent() }));
+  api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, (c) => {
+    const id = c.req.param("id");
+    const view = id === undefined ? undefined : deps.queries.issuePage.get(id);
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
@@ -51,5 +60,5 @@ export function createApp(deps: Deps) {
   if (deps.harness) app.route("/__test__", testHarnessRoutes(deps.harness));
   app.use("/*", serveStatic({ root: "./web/dist" }));
   app.get("*", serveStatic({ path: "./web/dist/index.html" }));
-  return app;
+  return { app, apiTable: api.table };
 }
