@@ -148,6 +148,19 @@ describe("LoadIssueOnDemand: issue đã tải nội dung", () => {
     expect(env.bus.published).toEqual([]);
   });
 
+  it("issue đóng đã tải nội dung, skip_closed đã tiến mốc = snapshot.updatedAt: vẫn ghi nội dung (comment sau khi đóng), im lặng", async () => {
+    await loaded(issue("I_A", "10:00"));
+    const withComment = issue("I_A", "12:00", { comments: [cm("C2", "11:00")] });
+    env.board({ issue: withComment, state: "CLOSED" });
+    await env.poll(); // skip_closed: mốc tiến 12:00, không ghi nội dung
+    expect(env.repo.listContents("I_A").map((c) => c.id)).not.toContain("comment:C2");
+    const r = await env.useCase().open(URL21);
+    expect(r).toEqual({ kind: "opened", issueId: "I_A", events: 0 });
+    expect(env.repo.listContents("I_A").map((c) => c.id)).toContain("comment:C2");
+    expect(env.repo.getIssue("I_A")).toMatchObject({ closed: true, ghUpdatedAt: t("12:00") });
+    expect(env.bus.published).toEqual([]);
+  });
+
   it("issue đóng đã tải nội dung, snapshot mới hơn: lưu im lặng", async () => {
     await loaded(issue("I_A", "10:00"));
     env.board({ issue: issue("I_A", "10:30"), state: "CLOSED" });

@@ -50,8 +50,9 @@ export class LoadIssueOnDemand {
     return unitOfWork.run((): OpenIssueResult => {
       const current = repository.getIssue(snap.nodeId);
       if (!current) return { kind: "issue_not_on_board" };
-      // Poll đã tải (và đi tới mốc này hoặc xa hơn) trong lúc chờ GitHub: không ghi đè.
-      if (current.contentsLoaded && !isAfter(snap.updatedAt, current.ghUpdatedAt)) return { kind: "opened", issueId: snap.nodeId, events: 0 };
+      // Issue mở: poll đã tải (và đi tới mốc này hoặc xa hơn) trong lúc chờ GitHub thì không ghi đè.
+      // Issue đóng: `skip_closed` chỉ tiến mốc, không ghi nội dung, nên mốc không nói gì về nội dung → luôn ghi (im lặng).
+      if (!current.closed && current.contentsLoaded && !isAfter(snap.updatedAt, current.ghUpdatedAt)) return { kind: "opened", issueId: snap.nodeId, events: 0 };
       const refreshed = refreshIssue({
         repository,
         previous: current,
