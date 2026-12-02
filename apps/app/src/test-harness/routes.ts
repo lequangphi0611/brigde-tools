@@ -6,6 +6,7 @@ import type { TranslationWorker } from "../contexts/translation/application/tran
 import type { ToastDispatcher } from "../contexts/notification/application/toast-dispatcher.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
 import type { TranslationFailureReason } from "@app/core-translate";
+import type { GitHubFailureReason } from "../shared/ports/github-gateway.port.ts";
 import type { FakeGitHub, RecordingNotifier, ControllableClock } from "./fakes.ts";
 
 /**
@@ -13,6 +14,10 @@ import type { FakeGitHub, RecordingNotifier, ControllableClock } from "./fakes.t
  * E2E dùng nó để: nạp dữ liệu GitHub giả, chỉnh đồng hồ, đọc toast đã bắn, reset state.
  */
 const FAILURE_REASONS: readonly TranslationFailureReason[] = ["not_configured", "input_too_large", "timeout", "process_failed", "bad_output"];
+
+const GITHUB_FAILURE_REASONS: readonly GitHubFailureReason[] = [
+  "gh_not_found", "not_authenticated", "scope_missing", "project_not_found", "projects_v2_unsupported", "network", "timeout", "process_failed", "bad_output",
+];
 
 export function testHarnessRoutes(deps: {
   storage: Database;
@@ -35,6 +40,13 @@ export function testHarnessRoutes(deps: {
   });
   r.post("/github/issues", async (c) => {
     deps.github.seedIssues(await c.req.json());
+    return c.json({ ok: true });
+  });
+  /** `count` lần gọi `GitHubGateway` kế tiếp ném `GitHubFailure(reason)` (011); `/reset` xoá. */
+  r.post("/github/failures", async (c) => {
+    const { count, reason } = await c.req.json<{ count: number; reason: GitHubFailureReason }>();
+    if (!Number.isInteger(count) || count < 0 || !GITHUB_FAILURE_REASONS.includes(reason)) return c.json({ error: "bad_request" }, 400);
+    deps.github.failNext(count, reason);
     return c.json({ ok: true });
   });
   r.post("/clock", async (c) => {

@@ -134,3 +134,32 @@ describe("007 /__test__/translate gửi toast sau khi dịch xong", () => {
     expect(deps.storage.raw.prepare("SELECT count(*) n FROM toast").get()).toEqual({ n: 0 });
   });
 });
+
+describe("011 /__test__/github", () => {
+  const setup = () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = async (path: string, body?: unknown) =>
+      app.request(`/__test__${path}`, { method: "POST", ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    return { deps, post };
+  };
+  it("POST /github/issues nhận onBoard:false: issue không trên board, fetchIssueByNumber vẫn thấy", async () => {
+    const { deps, post } = setup();
+    await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z"), { ...snap("X", "2026-11-20T10:00:00Z"), number: 30, onBoard: false }]);
+    const scan = await deps.github.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null });
+    expect(scan.issues.map((i) => i.nodeId)).toEqual(["A"]);
+    expect((await deps.github.fetchIssueByNumber({ repo: "o/r", number: 30 }))?.nodeId).toBe("X");
+  });
+
+  it("POST /github/failures: count lần gọi kế tiếp ném GitHubFailure(reason); /reset xoá; tham số sai → 400", async () => {
+    const { deps, post } = setup();
+    expect((await post("/github/failures", { count: 1, reason: "not_authenticated" })).status).toBe(200);
+    await expect(deps.github.fetchIssueByNumber({ repo: "a/b", number: 1 })).rejects.toMatchObject({ reason: "not_authenticated" });
+    await expect(deps.github.fetchIssueByNumber({ repo: "a/b", number: 1 })).resolves.toBeNull();
+    await post("/github/failures", { count: 3, reason: "network" });
+    await post("/reset");
+    await expect(deps.github.fetchIssueByNumber({ repo: "a/b", number: 1 })).resolves.toBeNull();
+    expect((await post("/github/failures", { count: 1, reason: "lạ" })).status).toBe(400);
+    expect((await post("/github/failures", { count: -1, reason: "network" })).status).toBe(400);
+  });
+});

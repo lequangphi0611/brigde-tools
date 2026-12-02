@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
@@ -23,6 +24,8 @@ function hostnameOf(hostHeader: string): string {
   const colon = h.indexOf(":");
   return colon === -1 ? h : h.slice(0, colon);
 }
+
+const openByUrlBody = z.object({ url: z.string() });
 
 export function createApp(deps: Deps) {
   return createAppWithApiTable(deps).app;
@@ -58,6 +61,23 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
     const id = c.req.param("id");
     const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id);
     return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
+  });
+  api.route("POST", "/api/issues/open-by-url", { tool: "translator", access: "write" }, async (c) => {
+    const body = openByUrlBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = await deps.openIssueByUrl(body.data.url);
+    switch (result.kind) {
+      case "opened":
+        return c.json({ issueId: result.issueId });
+      case "invalid_url":
+        return c.json({ error: result.reason }, 400);
+      case "issue_not_found":
+        return c.json({ error: "issue_not_found" }, 404);
+      case "issue_not_on_board":
+        return c.json({ error: "issue_not_on_board" }, 409);
+      case "github_failed":
+        return c.json({ error: "github_failed", reason: result.reason }, 502);
+    }
   });
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
   app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
