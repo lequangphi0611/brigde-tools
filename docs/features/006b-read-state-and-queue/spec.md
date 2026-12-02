@@ -391,7 +391,40 @@ Scenario: AC-B17 API hàng đợi (unit, Hono app.request)
 - **ADR cần viết:** **ADR-0020** (Proposed, đã viết nháp): huỷ/dừng/tạm dừng hàng đợi dịch — `AbortSignal` qua port `Translator`, kill cây process trên Windows, huỷ ghi DB trước (cột `cancel_requested_at`), unlisten qua event. Ghi nhận thêm vào ADR-0017 (chuông trong shell lấy dữ liệu qua `ToolDefinition`), ADR-0012 (cập nhật 006b), ADR-0018 (`refreshIssue` im lặng) khi implement.
 
 ## UI (nếu có)
-Chờ bước design (GATE 2). Cần chốt: vị trí và dáng chuông (sidebar/thanh trên, cửa sổ hẹp), dropdown (mục, rỗng, lỗi, "còn N", "Đánh dấu tất cả đã đọc"), dấu chưa đọc + nút trên dòng Inbox (giữ ràng buộc phản biện 10), nút đánh dấu chưa đọc/đã đọc trên trang issue, trang `/queue` (ba nhóm, hàng, nút Huỷ/Dừng/Dịch lại, xác nhận, rỗng, tạm dừng, đang huỷ "Đang dừng…", lỗi tải), mục sidebar "Hàng đợi", hộp "Không theo dõi" + "Theo dõi lại", câu tạm dừng trên trang issue. Copy và `data-testid` trong AC là đề xuất.
+### Phần A (vòng 1) — chốt GATE 2, 2026-12-02 (orchestrator duyệt thay user, D6–D8)
+- **Canvas:** https://claude.ai/artifact/DTfWd2WgTBHGhfkXEnsUyU (artifact riêng tư, HTML/CSS chỉ dùng token từ `tokens.json`; Design Artifact gắn design system không dùng được trong phiên này — D6). Artboard: Inbox 1280 + chuông có số; chuông mở; các trạng thái dropdown; huy hiệu; 720px; trang issue đã đọc / sau "Đánh dấu chưa đọc" / đang gửi + lỗi; trạng thái dòng Inbox; theme tối; luồng bàn phím.
+
+**Bố cục**
+- **Chuông** ở hàng thương hiệu của sidebar, sau "Bridge Tools" (`margin-left:auto`), **ngoài** `nav` và ngoài list "Công cụ". Nút icon-only `--control-h`, không nền, icon `--ink-muted`; hover/đang mở nền `--surface-2`, icon `--ink`. Huy hiệu `bell-count`: pill `--radius-pill`, nền `--ai`, chữ `--on-ai`, `.t-label`, viền 2px `--surface-1`, đè góc trên phải icon. < 900px: chuông ở mép phải thanh trên (sau nav), panel neo mép phải.
+- **Dropdown `bell-panel`**: `position:absolute` (không đẩy layout, giữ 008 AC-32), nền `--bg`, viền `--border`, `--radius-lg`, `--shadow-popover`, rộng 360px (720px: `min(360px, 100vw − 32px)`), cao tối đa `min(480px, 100vh − 96px)`, danh sách tự cuộn. Đầu: tiêu đề (`<p>`, `.t-ui` 600) + nút ghost "Đánh dấu tất cả đã đọc". Mục là link: dòng 1 title Việt (`.t-body`, cắt 2 dòng, `lang="vi"`; chưa dịch → nhãn JA + title Nhật `lang="ja"`), dòng 2 meta `.t-meta` `--ink-muted`: tên project · `repo#number` · `<time>` (`formatTime`). Chân: "Còn N…", viền trên `--border-subtle`.
+- **Dòng Inbox** `li[data-testid=issue-row][data-issue-id]`, lưới `minmax(0,1fr) auto`: cột 1 là link cả hàng (chấm 8px `--ai` = `issue-row-unread` có chữ sr-only "Chưa đọc", title, meta); cột 2 là nút ghost "Đánh dấu đã đọc" — **anh em** của link, không nằm trong `<a>`, mép phải. Dòng chưa đọc: title `.t-body-strong`. Dòng đã đọc: không chấm (giữ ô 8px), không nút. Hover trên `li` (`--surface-2`).
+- **Trang issue**: nút ghost trong `TopbarActions`, trước nhóm "Hiển thị": "Đánh dấu chưa đọc" (`issue-mark-unread`) ↔ "Đánh dấu đã đọc" + IconCheck (`issue-mark-read`); cùng một `<button>` đổi nhãn + testid (focus không mất); chỉ hiện khi `contentsLoaded`; theo `read.unread` của server.
+- Thêm `Button variant="ghost"` (nền trong suốt, chữ `--ai`, hover `--ai-soft`, cao 28px) và `IconBell` vào `shared/ui` (D7). Không thêm token màu; 360px và z-index 10 viết trong CSS Module của chuông.
+
+**Copy chốt**
+| Chỗ | Copy |
+|---|---|
+| `aria-label` nút chuông | Issue chưa đọc |
+| `aria-describedby` (sr-only) | `{n} issue chưa đọc` (n thật, kể cả > 99); 0: `Không có issue chưa đọc`; đang tải/lỗi: không mô tả |
+| Huy hiệu | `1`…`99`, `99+`; 0 hoặc lỗi lúc chưa có dữ liệu thì ẩn; lỗi làm mới nền thì giữ số cũ |
+| Tiêu đề panel | Issue chưa đọc |
+| Nút panel | Đánh dấu tất cả đã đọc |
+| Chân panel | Còn {n} issue chưa đọc khác. |
+| Rỗng | Không có issue chưa đọc. / dòng phụ: Issue có bản dịch mới sẽ hiện ở đây. |
+| Lỗi tải | Không tải được danh sách chưa đọc. / dòng phụ: App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại. + nút "Thử lại" |
+| Đang tải | Đang tải… |
+| Lỗi làm mới nền | Không cập nhật được, đang thử lại… |
+| Dấu chưa đọc dòng Inbox (sr-only) | Chưa đọc |
+| Nút dòng Inbox | Đánh dấu đã đọc |
+| Nút trang issue | Đánh dấu chưa đọc / Đánh dấu đã đọc |
+| Lỗi khi người dùng bấm đánh dấu (dòng, trang, panel) | Không đánh dấu được, hãy thử lại. |
+
+**`data-testid`:** `bell`, `bell-count`, `bell-panel`, `bell-list`, `bell-item` (+`data-issue-id`), `bell-more`, `bell-empty`, `bell-error`, `bell-loading`, `bell-refresh-error`, `bell-mark-all-read`, `bell-mark-all-error`, `issue-row-unread`, `issue-row-mark-read`, `issue-row-mark-error`, `issue-mark-unread`, `issue-mark-read`, `issue-mark-error`.
+
+**A11y:** nút chuông `<button type="button" aria-expanded aria-controls="bell-panel" aria-describedby="bell-desc">`, huy hiệu `aria-hidden`. `#bell-panel` luôn trong DOM với `hidden`, nội dung chỉ render khi mở; `role="region"` + `aria-labelledby` tiêu đề (không phải heading: giữ đúng một `h1`, không heading chứa "Inbox"). Danh sách `ul` các link. `bell-error` `role="alert"` (chỉ khi mở panel); lỗi bấm đánh dấu và lỗi làm mới `role="status"`; lỗi tự đánh dấu khi mở trang im lặng (AC-A15). Nút đang gửi `disabled` + `aria-busy="true"`. Bàn phím: Enter/Space mở, focus ở lại nút (disclosure, không bẫy focus); Tab qua nút đánh dấu tất cả rồi từng mục; Esc (ở nút hoặc trong panel) đóng, focus về chuông; bấm ngoài / bấm mục / đổi route thì đóng; sau "Đánh dấu tất cả đã đọc" panel giữ mở ở trạng thái rỗng, focus về chuông. Tên truy cập link dòng chưa đọc bắt đầu bằng "Chưa đọc" (không chỉ dựa vào màu).
+
+### Phần B (vòng 2)
+Chờ design ở vòng 2.
 
 ## Ngoài phạm vi
 - Lọc Inbox theo project / liên quan tới tôi, nhóm theo project (010); lọc "chỉ chưa đọc" ở Inbox (Câu 6).
@@ -454,9 +487,13 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | D3 | 2026-12-02 | GATE 1 | Câu 7: giữ "unlisten vẫn lấy chi tiết, lưu im lặng, theo dõi lại không dịch bù" | Nội dung luôn mới, Dịch ngay dùng được ngay; dịch bù tự động là phạm vi 019 (ghi trong roadmap) |
 | D4 | 2026-12-02 | GATE 1 | Chạy vòng 1 (Phần A) trọn tới PR trước; vòng 2 (Phần B) bắt đầu sau khi PR vòng 1 đã tạo | Câu 1 (b): A không bị B chặn |
 | D5 | 2026-12-02 | GATE 1 | Sửa roadmap theo "Đề xuất sửa roadmap" (006b, 010, 019, 017) trong commit spec | Theo quy trình |
+| D6 | 2026-12-02 | GATE 2 | Duyệt canvas HTML (artifact riêng tư) thay cho Design Artifact gắn design system | Designer không có tool Design Artifact trong phiên; canvas chỉ dùng token của repo, orchestrator đã render và xem bằng Chromium |
+| D7 | 2026-12-02 | GATE 2 | Nhận cả 10 chỗ lệch/thêm của designer: meta có `repo#number`; rỗng/lỗi có dòng phụ + "Thử lại"; thêm trạng thái đang tải, lỗi làm mới, lỗi bấm đánh dấu, đang đánh dấu tất cả; huy hiệu giữ số cũ khi lỗi làm mới; nút trang issue theo `read.unread` của server; title chưa đọc in đậm; thêm `Button variant="ghost"` và `IconBell` | Đều là chi tiết trình bày, không đổi hành vi trong AC; phù hợp quy ước trạng thái của `apps/app/web/CLAUDE.md` |
+| D8 | 2026-12-02 | GATE 2 | Testid mới: `issue-row-mark-read`, `bell-more`, `bell-list`, `bell-loading`, `bell-refresh-error`, `bell-mark-all-error`, `issue-row-mark-error`, `issue-mark-error` | E2E cần định vị ổn định |
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-02 | Spec draft: 17 AC Phần A + 17 AC Phần B, 12 câu hỏi mở; đề xuất một spec hai vòng (A rồi B); ADR-0020 (Proposed) nháp; cập nhật `ubiquitous-language.md`, `tracking.md`, `translation.md`, `context-map.md` (đánh dấu 006b draft). Chưa sửa roadmap (đề xuất ở mục "Đề xuất sửa roadmap") |
 | GATE 1 | 2026-12-02 | User duyệt hết theo đề xuất, giao orchestrator tự quyết các cổng sau (D1–D5). Spec approved |
+| 2 Design (A) | 2026-12-02 | Canvas https://claude.ai/artifact/DTfWd2WgTBHGhfkXEnsUyU; GATE 2 orchestrator duyệt (D6–D8); mục UI Phần A chốt |
