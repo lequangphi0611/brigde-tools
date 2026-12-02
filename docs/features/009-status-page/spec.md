@@ -550,3 +550,4 @@ Chưa gọi: "Chưa gọi lần nào". Thành công: huy hiệu "Thành công", 
 | GATE 1 — duyệt | 2026-12-02 | User duyệt spec; Câu 13: job lỗi **không** làm sáng huy hiệu. Trạng thái approved |
 | 2 Design | 2026-12-02 | Designer không có tool Artifact → canvas HTML tĩnh 14 artboard (tokens.css thật), orchestrator publish: https://claude.ai/artifact/7VU1NwVzvaRpoJcN71yKQZ (slug 34904d06-7f6b-4a74-a93e-297122f2481e; không gắn design system qua Design Artifact). Chờ GATE 2 |
 | GATE 2 — duyệt | 2026-12-02 | User duyệt canvas. Giữ: câu hướng dẫn theo mã, nhãn lỗi làm mới nền, `IconActivity` + tone `ok`/`warning`; bỏ câu giới thiệu và tiêu đề nhóm; thêm token `--status-warning(-bg)`; `input_too_large` ở lần gọi Claude cuối = `data-state="ok"`. Mục UI cập nhật, AC không đổi hành vi |
+| 3 Khoá hành vi | 2026-12-02 | 18 test e2e (AC-1…15), đỏ 18/18 vì thiếu tính năng (orchestrator tự chạy). User duyệt GATE 3, `pnpm e2e:lock` |
