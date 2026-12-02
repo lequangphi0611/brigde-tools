@@ -323,13 +323,14 @@ describe("AC-15 issue rời board", () => {
 
 describe("013a review: kết quả không phụ thuộc thứ tự seq", () => {
   it("issue mới đóng ở P1, mở ở P2 cùng vòng → được phát hiện đúng một lần", async () => {
+    env.clock.set("2026-11-20T09:00:00Z");
     await baselined([[], []], [["Done"], []]);
     const x = issue("X", "10:00");
     env.board(1, [{ issue: x, status: "Done" }]);
     env.board(2, [{ issue: x, status: "Doing" }]);
     await env.run();
-    // P1 chỉ lưu mốc (đóng); P2 phát hiện (event mang project của chu kỳ phát hiện)
-    expect(kinds(env.take())).toEqual(["ID:X:org:fake/2", "CC:X:new_issue:org:fake/2"]);
+    // P1 chỉ lưu mốc (đóng); P2 phát hiện, event mang project gốc (ADR-0021 mục 5)
+    expect(kinds(env.take())).toEqual(["ID:X:org:fake/1", "CC:X:new_issue:org:fake/1"]);
     expect(env.repo.getIssue("X")).toMatchObject({ contentsLoaded: true, closed: false });
     await env.run();
     expect(env.take()).toEqual([]);
@@ -381,5 +382,35 @@ describe("013a review: kết quả không phụ thuộc thứ tự seq", () => {
     env.github.fetchIssueDetails = async (ids) => ({ ...(await fetch(ids)), issues: [], missing: [...ids] });
     await env.run();
     expect(env.repo.listBoardsOf(["X"]).map((b) => [b.projectId, b.onBoard])).toEqual([["org:fake/1", true], ["org:fake/2", true]]);
+  });
+
+  it("discover bù mà chi tiết missing: không tạo hàng project_issue của P2, vòng sau vẫn phát hiện", async () => {
+    env.clock.set("2026-11-20T09:00:00Z");
+    await baselined([[], []], [["Done"], []]);
+    const x = issue("X", "10:00");
+    env.board(1, [{ issue: x, status: "Done" }]);
+    env.board(2, [{ issue: x, status: "Doing" }]);
+    const fetch = env.github.fetchIssueDetails.bind(env.github);
+    env.github.fetchIssueDetails = async (ids) => ({ ...(await fetch(ids)), issues: [], missing: [...ids] });
+    await env.run();
+    expect(env.repo.listBoardsOf(["X"]).map((b) => b.projectId)).toEqual(["org:fake/1"]);
+    expect(env.take()).toEqual([]);
+    env.github.fetchIssueDetails = fetch;
+    await env.run();
+    expect(kinds(env.take())).toEqual(["ID:X:org:fake/1", "CC:X:new_issue:org:fake/1"]);
+    expect(env.repo.getIssue("X")?.contentsLoaded).toBe(true);
+  });
+
+  it("Q-5: issue cũ ở cột Done lúc P1 lấy mốc, sau đó kéo vào board P2 (mở) → không phát hiện", async () => {
+    env.sync.run([cfg(1, ["Done"]), cfg(2)]);
+    env.clock.set("2026-11-20T12:00:00Z");
+    env.board(1, [{ issue: issue("Y", "01:00"), status: "Done" }]);
+    env.board(2, []);
+    await env.run();
+    env.take();
+    env.board(2, [{ issue: issue("Y", "01:00"), status: "Doing" }]);
+    await env.run();
+    expect(env.take()).toEqual([]);
+    expect(env.repo.getIssue("Y")?.contentsLoaded).toBe(false);
   });
 });

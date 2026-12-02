@@ -32,8 +32,10 @@ export function trackingDecision(input: {
   otherBoards?: readonly { readonly closed: boolean }[];
   /** 013a: issue đã có hàng `project_issue` của project đang quét. Mặc định `true` (không áp dụng ca discover bù). */
   onThisBoard?: boolean;
+  /** 013a: `baselinedAt` của project gốc của issue đã lưu (null/undefined = chưa lấy mốc/không biết). */
+  originBaselinedAt?: string | null | undefined;
 }): TrackingDecision {
-  const { stamp, stored, closeRule, baselined, otherBoards = [], onThisBoard = true } = input;
+  const { stamp, stored, closeRule, baselined, otherBoards = [], onThisBoard = true, originBaselinedAt } = input;
   const closedHere = isIssueClosed(stamp, closeRule);
   const closed = effectiveClosed(closedHere, otherBoards);
   if (!baselined) return { kind: "baseline", closed, closedHere };
@@ -41,7 +43,8 @@ export function trackingDecision(input: {
   if (!stored) return { kind: "discover", closed, closedHere };
   // 013a: board khác (seq nhỏ hơn) đã lưu issue chỉ có mốc vì thấy nó đóng; ở đây nó mở hiệu lực và chưa từng được phát hiện.
   // `onThisBoard = false` loại issue lấy mốc lúc baseline của project này (đã có hàng) khỏi ca này.
-  if (!onThisBoard && stored.closed === true && stored.contentsLoaded === false) return { kind: "discover", closed, closedHere };
+  // Chỉ khi issue được lưu SAU lần lấy mốc của project gốc: issue cũ nằm ở cột Done lúc lấy mốc không được báo "mới" (Q-5).
+  if (!onThisBoard && stored.closed === true && stored.contentsLoaded === false && originBaselinedAt != null && isAfter(stored.ghUpdatedAt, originBaselinedAt)) return { kind: "discover", closed, closedHere };
   if (!isAfter(stamp.updatedAt, stored.ghUpdatedAt)) return { kind: "unchanged", closed, closedHere };
   // 006b: issue không theo dõi vẫn lấy chi tiết và lưu nội dung, nhưng im lặng (không event → không job, không toast).
   return { kind: isListening(stored) ? "refresh" : "refresh_silent", closed, closedHere };

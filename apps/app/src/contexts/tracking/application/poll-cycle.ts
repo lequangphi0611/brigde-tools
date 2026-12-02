@@ -82,6 +82,7 @@ export class PollCycle {
     // 013a: stored và board khác đọc theo lô, trên toàn app (issue có thể do project khác lưu).
     const stored = repository.getIssues(scanIds);
     const boards = splitBoards(repository.listBoardsOf(scanIds), projectId);
+    const originBaselinedAt = (row: StoredIssue | undefined): string | null | undefined => (row ? repository.getProject(row.projectId)?.baselinedAt : undefined);
     const planned = scan.issues
       .map((stamp) => ({
         stamp,
@@ -92,6 +93,7 @@ export class PollCycle {
           baselined,
           otherBoards: countedBoards(boards.others.get(stamp.nodeId)),
           onThisBoard: boards.mine.has(stamp.nodeId),
+          originBaselinedAt: originBaselinedAt(stored.get(stamp.nodeId)),
         }),
       }))
       .sort((a, b) => Date.parse(a.stamp.updatedAt) - Date.parse(b.stamp.updatedAt) || a.stamp.nodeId.localeCompare(b.stamp.nodeId));
@@ -143,10 +145,13 @@ export class PollCycle {
       if (needsDetails(decision.kind) && !snapshot) {
         counts.missing++;
         // Thiếu chi tiết vẫn ghi hàng thành viên của issue đã có trong DB (013a).
-        try {
-          unitOfWork.run(() => recordMembership(repository, projectId, stamp.nodeId, decision.closedHere));
-        } catch {
-          counts.failed++;
+        // Riêng `discover` (bù hoặc mới) thì không: tạo hàng của project này sẽ khiến vòng sau coi như đã phát hiện.
+        if (decision.kind !== "discover") {
+          try {
+            unitOfWork.run(() => recordMembership(repository, projectId, stamp.nodeId, decision.closedHere));
+          } catch {
+            counts.failed++;
+          }
         }
         continue;
       }
@@ -156,9 +161,9 @@ export class PollCycle {
           const current = repository.getIssue(stamp.nodeId);
           const fresh = splitBoards(repository.listBoardsOf([stamp.nodeId]), projectId);
           const others = countedBoards(fresh.others.get(stamp.nodeId));
-          const again = trackingDecision({ stamp, stored: current, closeRule: project, baselined: true, otherBoards: others, onThisBoard: fresh.mine.has(stamp.nodeId) });
+          const again = trackingDecision({ stamp, stored: current, closeRule: project, baselined: true, otherBoards: others, onThisBoard: fresh.mine.has(stamp.nodeId), originBaselinedAt: originBaselinedAt(current) });
           if (again.kind !== decision.kind) {
-            recordMembership(repository, projectId, stamp.nodeId, again.closedHere);
+            if (decision.kind !== "discover") recordMembership(repository, projectId, stamp.nodeId, again.closedHere);
             return { newIssues: 0, newComments: 0, edited: 0, closedChanged: 0 };
           }
           const events: DomainEvent[] = [];
@@ -279,9 +284,11 @@ function apply(i: ApplyInput): void {
       const contents = contentsOf(snapshot);
       repository.saveIssue(detailedIssue(projectId, snapshot, laterTimestamp(stamp.updatedAt, snapshot.updatedAt)));
       repository.upsertContents(snapshot.nodeId, contents);
+      // Event mang project gốc (ADR-0021 mục 5): khác `projectId` của chu kỳ ở ca discover bù.
+      const origin = previous?.projectId ?? projectId;
       events.push(
-        { type: "IssueDiscovered", projectId, issueId: snapshot.nodeId, occurredAt },
-        { type: "ContentChanged", projectId, issueId: snapshot.nodeId, contentIds: contents.map((c) => c.id), reason: "new_issue", occurredAt },
+        { type: "IssueDiscovered", projectId: origin, issueId: snapshot.nodeId, occurredAt },
+        { type: "ContentChanged", projectId: origin, issueId: snapshot.nodeId, contentIds: contents.map((c) => c.id), reason: "new_issue", occurredAt },
       );
       delta.newIssues++;
       return;
