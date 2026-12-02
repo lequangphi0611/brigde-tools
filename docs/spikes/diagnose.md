@@ -212,6 +212,25 @@ Cần kiểm chứng: cùng một issue trên hai board trả cùng `nodeId` qua
 
 Kết quả: (chưa chạy)
 
+## Kiểm backlog (023, AC-17)
+
+Kiểm trên máy Windows thật với GHES, `pnpm start`, cùng buổi với "Kiểm nhiều project (013a, AC-23)". Chỉ chép lại số đếm và dòng trạng thái (`[poll]`, `[load-issue]`), không owner, không title, không số issue. Không chặn merge. Bước 1 chạy **trước** khi nâng cấp lên bản 023.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Chi phí quét: trên bản **trước** 023 chạy `pnpm -s github-check --owner <org\|user> --number <n>`, ghi `pages`, `issues`, `scanMs`; trên bản 023 chạy lại cùng lệnh | `scanMs` sau không quá 2 lần `scanMs` trước (query quét thêm `number url title repository { nameWithOwner }`). Vượt thì báo để xét phương án dự phòng của ADR-0022 (`nodes(ids:)` riêng cho issue chưa có thẻ) |
+| 2 | Nâng cấp tại chỗ: giữ `dataDir`, `pnpm start` | Migration lên 11 không lỗi; vòng đầu `[poll] OK project=1 …` (không `BASELINE`); không toast |
+| 3 | Mở `/backlog`, cộng `backlog-count-open` + `backlog-count-closed` | Bằng `issues=` của `github-check` (cùng board, cùng lúc). Ghi hai số |
+| 4 | Chọn một dòng "Chỉ có mốc", so `repo#number` và title với GitHub | Đúng (chỉ ghi đúng/sai) |
+| 5 | Bấm "Tải nội dung" ở một dòng "Chỉ có mốc" | Mở `/issues/<id>` có nội dung tiếng Nhật "Chưa dịch"; log `[load-issue] OK events=<n>`; bấm "Dịch ngay" có bản dịch; không toast |
+| 6 | Một issue ở cột thuộc `closedStatuses` | Nằm ở bộ lọc "Đóng" (nhãn "Đóng trên board"), không ở "Mở" |
+| 7 | Nếu đã cấu hình 2 project (013a): mở `/backlog` | Có bộ chọn "Board" với hai board; issue thử nằm trên cả hai board có ở backlog của cả hai |
+| 8 | Mở `<dataDir>\logs\app.log` | Có dòng `[load-issue]`, không chứa id, repo, số, title |
+
+Dòng `[load-issue]`: `OK events=<n>`, `NOT_FOUND`, `UNAVAILABLE`, `FAIL reason=<gh_not_found|not_authenticated|scope_missing|network|timeout|process_failed|bad_output|internal|…>`.
+
+Kết quả: (chưa chạy)
+
 ## Kiểm hàng đợi dịch (006/006c)
 
 Kiểm `pnpm start` dịch nền issue/comment mà poller phát hiện, bằng `claude -p` thật, trên máy Windows thật. Điều kiện: đã qua mục "Kiểm poller", `config/claude-cli.local.json` đã chạy được (mục "Dịch thử một issue"). Dùng project cá nhân GHES, `pollIntervalMin: 1`. Ghi lại `concurrency` và `timeoutSeconds` đang dùng.
