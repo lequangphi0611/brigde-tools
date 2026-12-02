@@ -136,13 +136,17 @@ test("AC-1 Dịch ngay nội dung cũ của issue có comment mới", async ({ p
 test("AC-2 Không có gì cần dịch thì không có nút", async ({ page, harness }) => {
   const A2 = issueA({ nodeId: "I_A2", number: 13, url: "https://ghes.example/acme/web/issues/13", title: "別の課題", comments: [comment("C_21", "別コメント", NOW)] });
   const A3 = issueA({ nodeId: "I_A3", number: 14, url: "https://ghes.example/acme/web/issues/14", title: "空の課題", body: "", comments: [comment("C_31", "   ", NOW)] });
-  await seedNew(harness, [issueA(), A3]);
+  const B2 = issueB({ updatedAt: "2026-12-01T02:00:00Z", comments: [...(issueB().comments ?? []), C2()] });
+  await harness.setClock(NOW);
+  await harness.seedIssues([issueB()]);
+  await harness.runPoll(); // BASELINE: B là issue cũ, chỉ có mốc
+  await harness.seedIssues([B2, issueA(), A3]);
+  await harness.runPoll(); // B có comment mới C2; A, A3 là issue mới
   await harness.runTranslation();
-  await harness.seedIssues([issueA(), A3, A2]);
+  await harness.seedIssues([B2, issueA(), A3, A2]);
   await harness.runPoll(); // A2 mới, chưa chạy runTranslation
 
   // Đối chứng: trang có nội dung cần dịch thì nút phải hiện (để ca "không nút" bên dưới không xanh vì tính năng chưa có).
-  await seedOldB(harness);
   await openIssue(page, "I_B");
   await expect(translateNow(page)).toBeVisible();
 
