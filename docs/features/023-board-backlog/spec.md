@@ -1,6 +1,6 @@
 # 023 — Backlog: xem toàn bộ issue trên board
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Tracking (mở rộng `ProjectIssueStamp` của port `GitHubGateway`, entity mới `IssueCard` + migration `0011`, `PollCycle` ghi thẻ issue, `LoadIssueOnDemand.load(issueId)`); read model `BacklogQuery` (ADR-0013, ghép Tracking + Translation); web: trang `/backlog` trong tool translator + mục sidebar
 - Cần UI: có (trang mới `/backlog`, mục sidebar "Backlog"; xem mục UI, chờ bước design)
 
@@ -380,3 +380,6 @@ Chỉ chép lại số đếm và dòng trạng thái (không owner, không titl
 | 2 Design | 2026-12-02 | Designer không truy cập được Design Artifact → đặc tả text (mục "UI đã chốt"). Orchestrator duyệt GATE 2, chấp nhận mọi phần lệch/thêm designer nêu (nhãn "Đóng trên board", copy lỗi tách tiêu đề + gợi ý, testid mới) |
 | 3 E2E | 2026-12-02 | 8 test (AC-9…16) trong `e2e/specs/023-board-backlog.spec.ts`, không cần thêm harness. Cả 8 đỏ vì thiếu route/testid. Orchestrator duyệt GATE 3, `pnpm e2e:lock` |
 | 4 Implement | 2026-12-02 | Hai lượt implementer: backend AC-1…8 (33ba129…459a99c), web + docs (7449ed5, 9f8da46, 1889a44). Relock e2e: AC-12 đọc sai hình DTO (`.contentsLoaded` → `.issue.contentsLoaded`), AC-13 chờ `h1` Nhật nhưng issue đã dịch có h1 Việt (008) → dùng `getByTestId('issue-title-ja')`. Lỗi của test, không đổi hành vi; orchestrator duyệt (user giao quyền khoá e2e) |
+| 5 Verify | 2026-12-02 | Orchestrator chạy `pnpm verify`: exit 0, 1426 unit, lock OK, 116 e2e |
+| 6 Review | 2026-12-02 | APPROVE, không must-fix. Should-fix: nêu relock 433cf66 trong PR body để user xác nhận. 5 nit (JSDoc, điều hướng sau unmount, 3 ca test AC-3, fixture url contract) → sửa ở 27af818. Ghi nhận: `open(url)` và `load(id)` dùng hai map in-flight riêng (kết quả vẫn đúng, chấp nhận) |
+| 7 PR | 2026-12-02 | Spec done, roadmap ✅. ADR-0022 giữ Proposed tới khi user chạy bảng kiểm Windows AC-17 (đo `scanMs`) |
