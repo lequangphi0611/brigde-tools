@@ -10,7 +10,7 @@ export const translatorTool: ToolDefinition = {
   name: "Issue Translator",
   icon: IconTranslate,
   nav: [
-    { label: "Inbox", icon: IconInbox, to: "/", testId: "nav-inbox", activeOn: ["/", "/issues/$id"] },
+    { label: "Inbox", icon: IconInbox, to: "/", testId: "nav-inbox", activeOn: ["/", "/issues/$id", "/onboarding"] },
     { label: "Hàng đợi", icon: IconQueue, to: "/queue", testId: "nav-queue", activeOn: ["/queue"], useBadge: useQueuePausedBadge },
     { label: "Tình trạng", icon: IconActivity, to: "/status", testId: "nav-status", activeOn: ["/status"], useBadge: useStatusBadge },
   ],
