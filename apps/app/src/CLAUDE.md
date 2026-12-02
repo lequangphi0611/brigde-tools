@@ -17,7 +17,7 @@ contexts/<ctx>/        # tracking, translation, notification, operations (009: k
 shared/
   ports/              # port hệ ngoài dùng chung: GitHubGateway, Notifier, Clock, UnitOfWork, SettingStore, DomainEventPublisher
   events/             # kiểu domain event (chỉ ID + lý do)
-  infrastructure/     # sqlite/ (mở DB, migration, UoW), events/ (bus), config, data-dir, instance-lock
+  infrastructure/     # sqlite/ (mở DB, migration, UoW), events/ (bus), logging/ (file log xoay vòng, tee; chỉ nhánh thật), config, data-dir, instance-lock
 test-harness/         # fake + route /__test__ cho APP_ADAPTERS=fake
 cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test)
 ```

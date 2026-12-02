@@ -148,6 +148,8 @@ export interface RealWiring {
   storage: Database;
   /** Mặc định `console.log`. */
   log?: (line: string) => void;
+  /** Đường dẫn file log hiển thị ở trang tình trạng (009 Phần B); bỏ trống thì `null`. */
+  logFile?: string;
   /** `GH_HOST` để so với URL issue (mặc định đọc từ env; `startup` đã bắt buộc có). */
   ghHost?: string;
   /** Cấu hình `gh` (test trỏ tới fake-gh mức process). */
@@ -354,7 +356,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage,
     queries: buildQueries({
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
-      pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: null, // logFile: Phần B (log file)
+      pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null,
     }),
     environmentChecks,
     checkEnvironment: async () => {

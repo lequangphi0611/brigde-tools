@@ -24,7 +24,7 @@ pnpm diagnose                       # kiểm M0 trên máy Windows thật (GH_HO
 pnpm -s translate-issue <file.json> [--config <path>] [--out <file>]  # dịch title+body của một issue (JSON xuất bằng gh) bằng claude -p thật, cache vào app.db; in dòng trạng thái cuối
 pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên>] [--days <1-30>] [--max-details <1-200>] [--raw]  # cần GH_HOST; quét board Projects v2 + lấy chi tiết issue gần đây bằng `gh` thật, in một dòng số đếm (không ghi DB, không gọi Claude)
 pnpm -s toast-check [--port <n>]    # gửi một toast thử qua PowerShell thật (Windows), in OK/FAIL; bước 0 của bảng kiểm toast
-pnpm start                          # chạy nhánh adapter thật: cần GH_HOST và <dataDir>/config.json (xem docs/spikes/diagnose.md, mục "Kiểm poller"); poll theo chu kỳ và dịch nền, in dòng [poll], [queue], [translate], [toast], [check] (kiểm môi trường lúc khởi động, xem `/status`); instance thứ hai trên cùng dataDir dừng ở `[startup] FAIL already_running`; xem mục "Kiểm hàng đợi dịch"
+pnpm start                          # chạy nhánh adapter thật: cần GH_HOST và <dataDir>/config.json (xem docs/spikes/diagnose.md, mục "Kiểm poller"); poll theo chu kỳ và dịch nền, in dòng [poll], [queue], [translate], [toast], [check] (kiểm môi trường lúc khởi động, xem `/status`); các dòng này cũng được ghi (tiền tố giờ UTC) vào `<dataDir>/logs/app.log`, xoay vòng 1 MiB × 5 (009); instance thứ hai trên cùng dataDir dừng ở `[startup] FAIL already_running` và không đụng file log; xem mục "Kiểm hàng đợi dịch"
 pnpm dev                            # chạy app fake (APP_ADAPTERS=fake, qua cross-env) dạng watch
 ```
 

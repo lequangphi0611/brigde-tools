@@ -309,6 +309,7 @@ describe("009 AC-23 /api/status*", () => {
       config: { pollIntervalMin: 7, claudeCliConfig: "/khong/co/claude.json", project: { owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }, translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 600 } } as never,
       storage,
       log: (l) => lines.push(l),
+      logFile: "/data/logs/app.log",
       ghHost: "ghes.example",
       gh: { command: "lenh-khong-ton-tai-gh" },
       notifier: { notify: async () => ({ ok: true }) } as never,
@@ -317,7 +318,7 @@ describe("009 AC-23 /api/status*", () => {
     const view = (await (await realApp.request("/api/status")).json()) as { environment: { state: string; claudeCliConfigPath: string }; poll: { intervalMin: number }; logFile: unknown };
     expect(view.environment).toMatchObject({ state: "never", claudeCliConfigPath: "/khong/co/claude.json" });
     expect(view.poll.intervalMin).toBe(7);
-    expect(view.logFile).toBeNull();
+    expect(view.logFile).toBe("/data/logs/app.log");
     expect(lines).toEqual([]);
     const res = await realApp.request("/api/status/checks", { method: "POST", headers: json, body: "{}" });
     expect(await res.json()).toMatchObject({ state: "done", github: { status: "fail", reason: "gh_not_found" }, claudeCli: { status: "config_problem", code: "config_missing" } });

@@ -297,3 +297,16 @@ Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` v�
 
 Dòng `[check]`: `[check] gh=<OK|FAIL:<mã GitHub>> claude=<OK|FAIL:<mã cấu hình>[:<field>]|FAIL:<not_found|timeout|process_failed>>`, in một lần khi khởi động và sau mỗi lần "Kiểm lại" ở nhánh thật.
 
+
+### Kiểm log ra file (009 Phần B, AC-31)
+
+Chạy `pnpm start` trên máy Windows thật vài phút. File log: `%LOCALAPPDATA%\gh-issue-translator\logs\app.log` (trang `/status` hiện đúng đường dẫn này ở "status-log-file").
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| L1 | `pnpm start`, chờ ít nhất một chu kỳ `[poll]`, mở `app.log` | Có `listening on …`, `[check] …`, `[poll] …`; mỗi dòng bắt đầu bằng giờ ISO UTC (`2026-…Z`), nội dung dòng giống hệt stdout; UTF-8, xuống dòng `\n` |
+| L2 | Ctrl+C rồi `pnpm start` lại | File ghi nối tiếp (không bị xoá); dòng cũ còn nguyên |
+| L3 | Chạy `pnpm start` lần hai khi lần một đang chạy | `[startup] FAIL already_running` chỉ ra màn hình; `app.log` của instance đầu không có dòng mới nào từ instance hai |
+| L4 | Mở `/status` | Hiện đúng đường dẫn `app.log`; mở file bằng Notepad trong lúc app chạy rồi xem app vẫn ghi tiếp, không có `[log] FAIL` |
+| L5 | (tuỳ chọn) Nối file tới >1 MiB hoặc chờ lâu | Xuất hiện `app.1.log`; tối đa `app.log` + `app.1…4.log`; nếu đổi tên lỗi (EPERM/EBUSY do chương trình khác giữ file) thì đúng một dòng `[log] FAIL code=…` |
+| L6 | Rà file | Không có nội dung issue, bản dịch, stderr của gh/claude, stack trace |

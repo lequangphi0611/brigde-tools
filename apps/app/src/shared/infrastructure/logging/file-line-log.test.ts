@@ -73,10 +73,11 @@ describe("createFileLineLog", () => {
     const dir = setup();
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "app.log"), "old-old\n");
-    // app.1.log (thư mục) đổi tên đè lên app.2.log (thư mục không rỗng) -> ENOTEMPTY
-    mkdirSync(path.join(dir, "app.1.log"));
-    mkdirSync(path.join(dir, "app.2.log"));
-    writeFileSync(path.join(dir, "app.2.log", "f"), "");
+    // app.3.log đổi tên đè lên app.4.log (thư mục không rỗng) -> ENOTEMPTY
+    for (const n of [3, 4]) {
+      mkdirSync(path.join(dir, `app.${n}.log`));
+      writeFileSync(path.join(dir, `app.${n}.log`, "f"), "");
+    }
     const fails: string[] = [];
     const log = createFileLineLog({ dir, clock, maxBytes: 4, onFailure: (l) => fails.push(l) });
     log.write("z");
