@@ -473,3 +473,16 @@ describe("006b AC-B17 API hàng đợi", () => {
     expect([view.paused, view.waiting.length]).toEqual([false, 1]);
   });
 });
+
+describe("022 AC-7 GET /api/onboarding", () => {
+  it("fake: có project theo mặc định, đổi qua /__test__/project, configFile cố định, reset khôi phục", async () => {
+    await post("/reset");
+    const res = await app.request("/api/onboarding");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ hasProject: true, configFile: "/fake/data/config.json" });
+    await post("/project", { configured: false });
+    expect(await (await app.request("/api/onboarding")).json()).toEqual({ hasProject: false, configFile: "/fake/data/config.json" });
+    await post("/reset");
+    expect(await (await app.request("/api/onboarding")).json()).toMatchObject({ hasProject: true });
+  });
+});

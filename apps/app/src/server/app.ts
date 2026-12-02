@@ -128,6 +128,8 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
         return c.json({ error: "github_failed", reason: result.reason }, 502);
     }
   });
+  // Màn onboarding + guard `/` (022): chỉ đọc cấu hình.
+  api.route("GET", "/api/onboarding", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.onboarding.get()));
   // Trang tình trạng (009). GET không bao giờ kích hoạt kiểm (spawn); chỉ POST (write) mới chạy.
   api.route("GET", "/api/status", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.get()));
   api.route("GET", "/api/status/summary", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.summary()));
