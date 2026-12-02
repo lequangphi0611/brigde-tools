@@ -212,6 +212,26 @@ Cần kiểm chứng: cùng một issue trên hai board trả cùng `nodeId` qua
 
 Kết quả: (chưa chạy)
 
+## Kiểm wizard thêm project (013b, AC-17)
+
+Kiểm trên máy Windows thật, `pnpm start`, GHES có Projects v2. Chỉ gõ lại các dòng trạng thái và số đếm (`[projects]`, `[poll]`), không owner, không title, không URL. Không chặn merge.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Khởi động chưa có project: `dataDir` mới (hoặc bản sao) với `config.json` = `{}`, `pnpm start`; mở `http://localhost:4317` | Log `[projects] SYNC active=0 …` rồi `[poll] IDLE no_project`; trình duyệt chuyển sang `/onboarding`, bước Môi trường: `gh` OK có tài khoản và `GH_HOST`, Claude CLI OK; khối "Cách khác: thêm bằng file cấu hình" hiện bên dưới |
+| 2 | Kiểm project thật: sang bước Project, dán URL copy từ thanh địa chỉ trình duyệt (thường có `/views/<k>`), bấm "Kiểm tra" | Thấy tên board, `owner/number`, loại, số item, mẫu repo; bước sau thấy field Status với đủ option. Log `[projects] INSPECT OK fields=<n> items=<n> ms=<n>`: ghi `fields`, `items`, `ms`. So `items` với `github-check` cùng board (`issues` + các số `skipped`); lệch thì báo. Nếu `INSPECT FAIL reason=bad_output`: chạy `github-check … --raw` và báo (kiểm chứng `fields(first:)`, `options { name }`, `items.totalCount` trên GHES 3.20) |
+| 3 | Thêm: chọn cột đã đóng (xem gợi ý "Done/完了…" có chọn sẵn đúng không), Xác nhận, bấm "Thêm project" | Log `[projects] ADD project=1 reactivated=0`, ngay sau đó (không đợi chu kỳ) `[poll] BASELINE project=1 issues=<n> …`; không toast; trình duyệt sang `/backlog?project=1`, danh sách hiện sau vài giây (tải lại nếu cần); `backlog-count-open + backlog-count-closed` bằng `issues=` của dòng BASELINE |
+| 4 | Tắt app, chạy lại | `[projects] SYNC active=1 added=0 updated=0 removed=0` (hàng `app` không bị bỏ), `[poll] OK project=1 …` (không phải `BASELINE`) |
+| 5 | Thêm project thứ hai: ở `/backlog` bấm "Thêm project" (`/projects/new`, không có bước Môi trường), dán URL board thứ hai; sau đó dán lại URL board thứ nhất | `[poll] BASELINE project=2 …` ngay sau dòng `ADD`; board thứ nhất báo "đã được theo dõi (#1)" kèm link Backlog, log `[projects] INSPECT DUPLICATE project=1` |
+| 6 | Lỗi: URL sai máy chủ (vd. `https://github.com/orgs/x/projects/1`); số project không tồn tại; (nếu tiện) tắt VPN | Báo sai máy chủ, `INSPECT INVALID reason=wrong_host`; "Không tìm thấy project…", `INSPECT FAIL reason=project_not_found`; `reason=network` kèm gợi ý mạng/VPN |
+| 7 | Project của user (nếu có board `/users/<tên>/projects/<n>`) | Kiểm và thêm được như org |
+| 8 | Thêm một issue thử vào board vừa thêm | Toast "Issue mới · <tên board>" trong một chu kỳ |
+| 9 | Mở `<dataDir>\logs\app.log` | Có các dòng `[projects] INSPECT/ADD` |
+
+Cần kiểm chứng: hình GraphQL của `describeProject` trên GHES 3.20 (bước 2); `project_not_found` cho project không có quyền đọc (bước 6); `wake()` từ handler HTTP chạy vòng trong cùng process mà không chặn trang (bước 3). Ghi kết quả bên dưới khi chạy.
+
+Kết quả: (chưa chạy)
+
 ## Kiểm backlog (023, AC-17)
 
 Kiểm trên máy Windows thật với GHES, `pnpm start`, cùng buổi với "Kiểm nhiều project (013a, AC-23)". Chỉ chép lại số đếm và dòng trạng thái (`[poll]`, `[load-issue]`), không owner, không title, không số issue. Không chặn merge. Bước 1 chạy **trước** khi nâng cấp lên bản 023.
