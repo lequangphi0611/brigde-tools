@@ -8,9 +8,10 @@ import { SqliteSettingStore } from "../shared/infrastructure/sqlite/sqlite-setti
 import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
 import { ControllableClock } from "../test-harness/fakes.ts";
+import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import { StatusQuery } from "./status.ts";
 
-function setup(opts: { githubFails?: boolean; logFile?: string | null; configured?: boolean } = {}) {
+function setup(opts: { githubFails?: boolean; logFile?: string | null; configured?: boolean; tracked?: TrackedProject[] } = {}) {
   const db = openAppStorage({ path: ":memory:" });
   const settings = new SqliteSettingStore(db);
   const clock = new ControllableClock();
@@ -25,7 +26,7 @@ function setup(opts: { githubFails?: boolean; logFile?: string | null; configure
     clock,
   });
   const query = new StatusQuery({
-    environmentChecks, pollRecords, engineRuns, jobs, configuredProjects: { list: () => (opts.configured === false ? [] : [{ id: "org:o/1", seq: 1, owner: "o", ownerType: "org" as const, number: 1, statusField: "Status", closedStatuses: [] }]) }, unitOfWork: new SqliteUnitOfWork(db), clock,
+    environmentChecks, pollRecords, engineRuns, jobs, tracking: { listProjects: () => opts.tracked ?? [] }, configuredProjects: { list: () => (opts.configured === false ? [] : [{ id: "org:o/1", seq: 1, owner: "o", ownerType: "org" as const, number: 1, statusField: "Status", closedStatuses: [] }]) }, unitOfWork: new SqliteUnitOfWork(db), clock,
     pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null,
   });
   return { query, pollRecords, engineRuns, environmentChecks, clock, probed: () => probed, jobs };
@@ -36,7 +37,7 @@ describe("StatusQuery (009)", () => {
     const { query } = setup();
     expect(query.get()).toEqual({
       environment: { state: "never", checkedAt: null, ghHost: "ghes.example", github: null, claudeCli: null, claudeCliConfigPath: "/fake/config/claude-cli.local.json" },
-      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true },
+      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [] },
       queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
       lastEngineRun: null,
       problems: [],
@@ -92,5 +93,18 @@ describe("StatusQuery chưa có project (022 AC-6)", () => {
     expect(view.poll.overdue).toBe(false);
     expect(view.problems).toEqual([]);
     expect(s.query.summary()).toEqual({ problems: [] });
+  });
+
+  it("poll.projects: project đang theo dõi theo seq kèm bản ghi poll và title (013a)", () => {
+    const base = { ownerType: "org" as const, baselinedAt: null, lastPolledAt: null, statusField: "Status", closedStatuses: [], source: "config" as const, removedAt: null };
+    const tracked: TrackedProject[] = [
+      { ...base, id: "org:fake/1", owner: "fake", number: 1, seq: 1, title: "Fake Project", lastPoll: { finishedAt: "2026-12-01T03:00:00.000Z", status: "OK" } },
+      { ...base, id: "org:fake/2", owner: "fake", number: 2, seq: 2, title: null, lastPoll: null },
+    ];
+    const { query } = setup({ tracked });
+    expect(query.get().poll.projects).toEqual([
+      { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, last: { finishedAt: "2026-12-01T03:00:00.000Z", status: "OK" } },
+      { seq: 2, title: null, owner: "fake", ownerType: "org", number: 2, last: null },
+    ]);
   });
 });
