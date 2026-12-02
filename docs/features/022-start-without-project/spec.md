@@ -178,13 +178,66 @@ Ghi chú khoá: e2e đã khoá của 008/009/006b/011 mở `/` sau `reset` (proj
 - ADR cần viết: không (Quyết định 10).
 
 ## UI (nếu có)
-_Chờ bước design (GATE 2)._ Yêu cầu tối thiểu từ phân tích (designer chốt copy, bố cục, testid cuối cùng):
+Chốt ở GATE 2 (2026-12-02, orchestrator duyệt theo uỷ quyền). Không có canvas trên Design Artifact (session không có công cụ Artifact); designer dựng canvas HTML dùng token ngoài repo và render để xem. Không đổi hành vi AC.
 
-- **Trang `/onboarding`** (feature `tools/translator/features/onboarding`, bọc `PageLayout`, trong shell có sidebar + chuông): h1 (tạm) "Chưa có project nào"; một câu giải thích app đang chạy nhưng chưa theo dõi project nên chưa quét board / chưa dịch issue mới; các bước thêm tạm thời: (1) mở file cấu hình `configFile` (ẩn dòng này khi `null`), (2) thêm khối `project` theo mẫu tĩnh (owner, ownerType, number, statusField, closedStatuses; giá trị là chỗ trống, không phải dữ liệu thật), (3) tắt app rồi chạy lại `pnpm start`; link "Kiểm tra `gh` và Claude CLI" → `/status`. Ghi chú 013 sẽ thay bằng màn thêm project. Không form, không nút ghi.
-- testid đề xuất: `onboarding-page`, `onboarding-config-path`, `onboarding-config-sample`, `onboarding-restart-hint`, `onboarding-status-link`.
-- Trạng thái: chỉ hiện sau khi guard đã có `hasProject = false`; nếu chính trang gọi lại API lỗi (vd. mở thẳng `/onboarding` mà API lỗi) thì vẫn hiện nội dung tĩnh, ẩn đường dẫn (không chặn bằng trang lỗi).
-- **Khối Poll của `/status`** trạng thái mới `data-state="idle"`: câu (tạm) "Chưa có project nên app không poll board." + link về `/`; testid `status-poll-idle`; không hiện `status-poll-result`, `status-poll-last-at`, `status-poll-last-success`, `status-poll-overdue`, `status-poll-message`, `status-poll-empty`; huy hiệu khối (nếu có) là trung tính, không phải cảnh báo.
-- Sidebar: mục "Inbox" sáng (`activeOn` thêm `/onboarding`).
+### Trang `/onboarding` (`tools/translator/features/onboarding`)
+- Bọc `PageLayout` (`data-testid="onboarding-page"`) trong shell; sidebar `nav-inbox` có `aria-current="page"` (`activeOn` thêm `/onboarding`).
+- **Thanh trên để trống** (như `NotFoundPage`) để trang chỉ có một h1.
+- Thân: một cột `max-width: var(--measure)`, `gap: var(--space-6)`: h1 `.t-title-page` + đoạn dẫn `.t-body`; `<ol aria-label="Các bước thêm project">` 3 bước (mỗi bước grid `28px | 1fr`, viền trên `--border-subtle`, số trong vòng tròn 28px nền `--ai-soft` chữ `--ai`, tiêu đề `h2.t-body-strong`); hộp "Kiểm tra môi trường" dùng `Notice` (`role="note"`); ghi chú cuối `.t-meta` màu `--ink-muted`.
+- Đường dẫn: `<code class="t-code">` `user-select: all`, `overflow-wrap: anywhere`. Mẫu và lệnh: `<pre class="t-code">` `user-select: all`. Bảng giải thích khoá: `<dl class="t-meta">` grid `max-content | 1fr` (`dt` `--ink`, `dd` `--ink-muted`), < 900px thành một cột.
+- Không form, không nút ghi, không ô mở issue bằng URL, không `inbox-empty`.
+- State: có `configFile` → bước 1 hiện đường dẫn; `configFile = null` hoặc trang gọi API lỗi → nội dung tĩnh đủ, bước 1 dùng câu thay thế, không render `onboarding-config-path`, không trang lỗi; loading (hiếm) render như trường hợp null, không spinner.
+
+Copy (nguyên văn; `x` = `<code>`):
+
+| Vị trí | Copy |
+|---|---|
+| h1 | Chưa có project nào |
+| Đoạn dẫn | App đang chạy nhưng chưa theo dõi project GitHub nào, nên chưa quét board và chưa dịch issue mới. Thêm project vào file cấu hình theo ba bước dưới đây. |
+| Bước 1 h2 | Mở file cấu hình |
+| Bước 1 (có path) | File nằm ở: `{configFile}` |
+| Bước 1 (null/lỗi) | File `config.json` nằm trong thư mục dữ liệu của app (thư mục có file `app.db` và thư mục `logs`). |
+| Bước 2 h2 | Thêm khối `project` |
+| Bước 2 đoạn | Thêm khoá `project` vào object ngoài cùng của file, giữ nguyên các khoá đang có. Nếu file đang là `{}`, có thể thay cả file bằng mẫu này. Thay phần trong `< >` bằng thông tin project của bạn: |
+| `owner` | Tên org hoặc user sở hữu project, lấy trong URL project: `…/orgs/<owner>/projects/<number>`. |
+| `ownerType` | `org` nếu URL có `/orgs/`, `user` nếu URL có `/users/`. |
+| `number` | Số project trong URL, viết dạng số, không có ngoặc kép. |
+| `statusField` | Tên trường trạng thái trên board. Bỏ trống thì là `Status`. |
+| `closedStatuses` | Tên các cột coi là đã đóng. Không có thì để `[]`. |
+| Bước 3 h2 | Khởi động lại app |
+| Bước 3 đoạn 1 | App chỉ đọc cấu hình lúc khởi động. Tắt app (Ctrl+C trong cửa sổ đang chạy app) rồi chạy lại: |
+| Bước 3 lệnh | `pnpm start` |
+| Bước 3 đoạn 2 | Khi app chạy lại, bấm “Inbox” hoặc tải lại trang này. |
+| Bước 3 ghi chú (`.t-meta` muted) | Nếu cửa sổ in `[startup] FAIL config_invalid field=…`, sửa đúng trường được nêu rồi chạy lại. |
+| Hộp, tiêu đề | Kiểm tra môi trường |
+| Hộp, đoạn | Trang Tình trạng cho biết `gh` đã đăng nhập và Claude CLI chạy được hay chưa. Kiểm được ngay, không cần project. |
+| Hộp, link → `/status` | Kiểm tra `gh` và Claude CLI |
+| Ghi chú cuối | Bản sau sẽ có màn thêm project ngay trong app, không cần sửa file. |
+
+Mẫu cấu hình (text thuần trong `pre`, giữ xuống dòng và thụt 2 dấu cách):
+```
+{
+  "project": {
+    "owner": "<tên org hoặc user>",
+    "ownerType": "org",
+    "number": <số project>,
+    "statusField": "Status",
+    "closedStatuses": ["<tên cột đã đóng>"]
+  }
+}
+```
+
+### Khối Poll của `/status`, `data-state="idle"`
+- Vẫn `StatusSection` `status-poll`, tiêu đề "Poll board"; huy hiệu `tone: "neutral"`, nhãn "Chưa có project".
+- `<p class="t-meta" data-testid="status-poll-idle">Chưa có project nên app không poll board. <Link to="/" data-testid="status-poll-idle-link">Xem cách thêm project</Link></p>`.
+- Giữ Fact "Chu kỳ" (`status-poll-interval`). Không render `status-poll-empty`, `-result`, `-last-at`, `-last-success`, `-overdue`, `-message`, `-reason`, ghi chú BASELINE/PARTIAL.
+- `pollState` thêm `"idle"` (ưu tiên trước mọi nhánh khi `configured === false`). Các khối khác không đổi; không `nav-status-alert`.
+
+### `data-testid`
+`onboarding-page` (main của PageLayout), `onboarding-config-path` (`<code>`, chỉ khi `configFile !== null`), `onboarding-config-sample` (`<pre>`, chứa `"owner"`, `"ownerType"`, `"number"`), `onboarding-restart-hint` (`<li>` bước 3), `onboarding-status-link` (`<Link to="/status">`), `status-poll` + `data-state="idle"`, `status-poll-idle`, `status-poll-idle-link`.
+
+### a11y
+Mỗi bước là `h2` dưới h1; hộp kiểm tra `role="note"`; không `aria-label` trên `<pre>`; không có nội dung tiếng Nhật.
 
 ## Ngoài phạm vi
 - Wizard thêm project, kiểm quyền project, ghi `config.json`/DB từ UI (013). Nhiều project (013).
@@ -224,3 +277,4 @@ _Chờ bước design (GATE 2)._ Yêu cầu tối thiểu từ phân tích (desi
 |---|---|---|
 | 1 Phân tích | 2026-12-02 | Analyst viết spec draft: 15 AC (8 unit, 7 e2e), Cần UI: có. Tự chốt 10 quyết định theo uỷ quyền (thiếu khoá `project` mới là "chưa có project", thiếu file vẫn FAIL, `[poll] IDLE no_project`, port `ConfiguredProject`, `GET /api/onboarding`, `/onboarding` + guard `beforeLoad` fail open, `/status` khối Poll `idle` + `statusProblems.pollConfigured`, harness `POST /__test__/project`). Cập nhật `ubiquitous-language.md`, `bounded-contexts/tracking.md`, `bounded-contexts/operations.md`. Không ADR |
 | GATE 1 | 2026-12-02 | Orchestrator duyệt theo uỷ quyền của user (tự quyết các cổng, chỉ báo khi có PR). Chọn 022 trước 010 vì 010 cần 013/014 mới có ý nghĩa |
+| 2 Design + GATE 2 | 2026-12-02 | Designer: không có công cụ Design Artifact trong session → canvas HTML dùng token ngoài repo (không lưu). Orchestrator duyệt theo uỷ quyền, nhận các phần chữ tĩnh thêm (bảng giải thích khoá, ghi chú config_invalid), testid thêm `status-poll-idle-link`. Không đổi AC |
