@@ -148,3 +148,26 @@ describe("FakeGitHub nhiều board (013a AC-16)", () => {
     expect((await fake.fetchIssueDetails(["I_b"])).missing).toEqual(["I_b"]);
   });
 });
+
+describe("FakeGitHub.describeProject (013b AC-3)", () => {
+  const P = (number: number) => ({ owner: "fake", ownerType: "org" as const, number });
+
+  it("tồn tại: org:fake/1 và board đã seedBoard; org:fake/9 chưa nạp -> project_not_found", async () => {
+    const fake = new FakeGitHub();
+    fake.seedBoard(P(2), { title: "Bảng thứ hai", issues: [], statusOptions: ["未着手", "完了"] });
+    expect((await fake.describeProject(P(1))).title).toBe("Fake Project");
+    const two = await fake.describeProject(P(2));
+    expect(two.title).toBe("Bảng thứ hai");
+    expect(two.singleSelectFields).toEqual([{ name: "Status", options: [{ name: "未着手" }, { name: "完了" }] }]);
+    await expect(fake.describeProject(P(9))).rejects.toMatchObject({ reason: "project_not_found" });
+    fake.reset();
+    await expect(fake.describeProject(P(2))).rejects.toMatchObject({ reason: "project_not_found" });
+  });
+
+  it("chịu failNext", async () => {
+    const fake = new FakeGitHub();
+    fake.failNext(1, "network");
+    await expect(fake.describeProject(P(1))).rejects.toMatchObject({ reason: "network" });
+    await expect(fake.describeProject(P(1))).resolves.toMatchObject({ itemCount: 0 });
+  });
+});

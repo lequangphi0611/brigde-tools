@@ -7,7 +7,7 @@
 //                    · error-partial (chỉ IssueByNumber: repository null + errors FORBIDDEN, exit 1) · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
 //                    · garbage · bad-shape · huge (FAKE_GH_HUGE_BYTES, mặc định 33 MiB)
 //   FAKE_GH_RECORD   file JSONL: mỗi lần gọi một dòng { argv, stdin, operationName, env }
-// Nhận diện query qua `operationName` trong body stdin: ScanProject · IssueDetails · IssueComments · IssueByNumber · Viewer (009: login `fake-user`;
+// Nhận diện query qua `operationName` trong body stdin: ScanProject · DescribeProject (013b) · IssueDetails · IssueComments · IssueByNumber · Viewer (009: login `fake-user`;
 // scope-partial → viewer.projectsV2 null + INSUFFICIENT_SCOPES, exit 1; unsupported → `projectsV2` không tồn tại trên viewer).
 // Phân trang: items 100/trang, comment 100/trang; cursor là chuỗi "c<offset>".
 import { appendFileSync, readFileSync } from "node:fs";
@@ -95,6 +95,7 @@ async function main() {
   const query = String(body.query ?? "");
   if (operationName === "Viewer") return out({ viewer: { login: "fake-user", projectsV2: { totalCount: 0 } } });
   if (operationName === "ScanProject") return scan(fixture, v, query);
+  if (operationName === "DescribeProject") return describe(fixture, v, query);
   if (operationName === "IssueDetails") return details(fixture, v);
   if (operationName === "IssueComments") return comments(fixture, v);
   if (operationName === "IssueByNumber") return byNumber(fixture, v);
@@ -165,6 +166,32 @@ function scan(fixture, v, query) {
     const matches = sf && sf.name === v.statusField;
     projectV2.field = matches ? { __typename: sf.kind === "single_select" ? "ProjectV2SingleSelectField" : "ProjectV2Field" } : null;
   }
+  out({ [ownerKey]: { projectV2 } });
+}
+
+// DescribeProject (013b): cùng fixture với ScanProject; project khác `fixture.project` (owner không phân biệt hoa thường) → projectV2 null.
+function describe(fixture, v, query) {
+  const ownerKey = /\buser\s*\(/.test(query) && !/\borganization\s*\(/.test(query) ? "user" : "organization";
+  if (mode === "project-null") return out({ [ownerKey]: { projectV2: null } });
+  if (mode === "scope-partial") {
+    process.stdout.write(JSON.stringify({ data: { [ownerKey]: { projectV2: null } }, errors: [{ type: "INSUFFICIENT_SCOPES", message: "Your token has not been granted the required scopes to execute this query. The 'id' field requires one of the following scopes: ['read:project']" }] }));
+    process.stderr.write("gh: Your token has not been granted the required scopes to execute this query.\n");
+    process.exit(1);
+  }
+  const p = fixture.project;
+  if (String(p.owner).toLowerCase() !== String(v.owner).toLowerCase() || p.number !== v.number) return out({ [ownerKey]: { projectV2: null } });
+  const sf = fixture.statusField;
+  const nodes = fixture.items.slice(0, PAGE).map((it) => {
+    if (it.kind === "inaccessible") return { content: null };
+    if (it.kind === "pullRequest") return { content: { __typename: "PullRequest" } };
+    if (it.kind === "draftIssue") return { content: { __typename: "DraftIssue" } };
+    return { content: { __typename: "Issue", repository: { nameWithOwner: it.issue.repo } } };
+  });
+  const projectV2 = {
+    fields: { nodes: sf ? [sf.kind === "single_select" ? { __typename: "ProjectV2SingleSelectField", name: sf.name, options: sf.options.map((o) => ({ name: o.name })) } : { __typename: "ProjectV2Field" }] : [] },
+    items: { totalCount: fixture.items.length, nodes },
+  };
+  if (p.title !== undefined && /\btitle\b/.test(query)) projectV2.title = p.title;
   out({ [ownerKey]: { projectV2 } });
 }
 

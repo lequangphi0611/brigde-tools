@@ -6,6 +6,7 @@ import {
   type GitHubIssueSnapshot,
   type IssueDetails,
   type IssueRef,
+  type ProjectDescription,
   type ProjectIssueStamp,
   type ProjectRef,
   type ProjectScan,
@@ -38,6 +39,18 @@ function scanQuery(ownerField: "organization" | "user"): string {
           }
         }
       }
+    }
+  }
+}`;
+}
+
+function describeQuery(ownerField: "organization" | "user"): string {
+  return `query DescribeProject($owner: String!, $number: Int!) {
+  ${ownerField}(login: $owner) {
+    projectV2(number: $number) {
+      title
+      fields(first: 100) { nodes { __typename ... on ProjectV2SingleSelectField { name options { name } } } }
+      items(first: ${PAGE_SIZE}) { totalCount nodes { content { __typename ... on Issue { repository { nameWithOwner } } } } }
     }
   }
 }`;
@@ -91,6 +104,16 @@ const scanProjectSchema = z.object({
   field: z.object({ __typename: z.string() }).nullable().optional(),
   items: z.object({ pageInfo, nodes: z.array(scanItem) }),
 });
+const describeField = z.object({ __typename: z.string() }).loose();
+const describeProjectSchema = z.object({
+  title: z.unknown().optional(),
+  fields: z.object({ nodes: z.array(describeField.nullable()) }),
+  items: z.object({
+    totalCount: z.number().int().nonnegative(),
+    nodes: z.array(z.object({ content: z.object({ __typename: z.string() }).loose().nullable() })),
+  }),
+});
+const selectFieldNode = z.object({ name: z.string(), options: z.array(z.object({ name: z.string() })) });
 const issueContent = z.object({
   id: z.string().min(1),
   updatedAt: iso,
@@ -197,6 +220,46 @@ export class GhCliGateway implements GitHubGateway {
       cursor = p.items.pageInfo.endCursor;
     }
     return { title, issues, skipped, statusField, pages };
+  }
+
+  /** 013b, ADR-0023. Một lần gọi: tên, field single select + option, số item, mẫu repo từ 100 item đầu. */
+  async describeProject(project: ProjectRef): Promise<ProjectDescription> {
+    const ownerField = project.ownerType === "org" ? "organization" : "user";
+    const { data, failureHint } = await runGhCli(this.config, {
+      operationName: "DescribeProject",
+      query: describeQuery(ownerField),
+      variables: { owner: project.owner, number: project.number },
+    });
+    const owner = parse(z.object({ [ownerField]: z.unknown() }), data)[ownerField];
+    if (owner === null) throw new GitHubFailure(failureHint ?? "project_not_found");
+    const projectData = parse(z.object({ projectV2: z.unknown() }), owner).projectV2;
+    if (projectData === null) throw new GitHubFailure(failureHint ?? "project_not_found");
+    const p = parse(describeProjectSchema, projectData);
+
+    const singleSelectFields = p.fields.nodes.flatMap((n) => {
+      if (n?.__typename !== "ProjectV2SingleSelectField") return [];
+      const f = parse(selectFieldNode, n);
+      return [{ name: f.name, options: f.options.map((o) => ({ name: o.name })) }];
+    });
+    const perRepo = new Map<string, number>();
+    let inaccessible = 0;
+    for (const item of p.items.nodes) {
+      const type = item.content?.__typename;
+      if (type === "Issue") {
+        const repo = parse(z.object({ repository: z.object({ nameWithOwner: z.string() }) }), item.content).repository.nameWithOwner;
+        perRepo.set(repo, (perRepo.get(repo) ?? 0) + 1);
+      } else if (type !== "PullRequest" && type !== "DraftIssue") inaccessible++;
+    }
+    return {
+      title: typeof p.title === "string" ? p.title : null,
+      singleSelectFields,
+      itemCount: p.items.totalCount,
+      sample: {
+        items: p.items.nodes.length,
+        repos: [...perRepo].map(([repo, issues]) => ({ repo, issues })).sort((a, b) => b.issues - a.issues || a.repo.localeCompare(b.repo)),
+        inaccessible,
+      },
+    };
   }
 
   async fetchIssueDetails(nodeIds: readonly string[]): Promise<IssueDetails> {

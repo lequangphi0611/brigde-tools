@@ -6,6 +6,7 @@ import {
   type GitHubIssueSnapshot,
   type IssueDetails,
   type IssueRef,
+  type ProjectDescription,
   type ProjectIssueStamp,
   type ProjectRef,
   type ProjectScan,
@@ -135,6 +136,36 @@ export class FakeGitHub implements GitHubGateway {
     }
     const rawTitle: unknown = board.project.title;
     return { title: typeof rawTitle === "string" ? rawTitle : null, issues, skipped, statusField: mode, pages: Math.max(1, Math.ceil(items.length / SCAN_PAGE_SIZE)) };
+  }
+
+  /**
+   * 013b: project tồn tại ⇔ `org:fake/1`, board đã `seedBoard`, hoặc project của `fixture` đã `load`; còn lại `project_not_found`
+   * (khác `scanProject`, vốn trả board rỗng cho `fake/N` chưa nạp). Mẫu tính từ 100 item đầu.
+   */
+  async describeProject(project: ProjectRef): Promise<ProjectDescription> {
+    this.maybeFail();
+    const key = projectKey(project);
+    const board = this.boards.get(key) ?? (key === DEFAULT_PROJECT_KEY || key === projectKey(this.fixture.project) ? this.fixture : undefined);
+    if (!board) throw new GitHubFailure("project_not_found");
+    const rawTitle: unknown = board.project.title;
+    const sampleItems = board.items.slice(0, SCAN_PAGE_SIZE);
+    const perRepo = new Map<string, number>();
+    let inaccessible = 0;
+    for (const item of sampleItems) {
+      if (item.kind === "inaccessible") inaccessible++;
+      else if (item.kind === "issue") perRepo.set(item.issue.repo, (perRepo.get(item.issue.repo) ?? 0) + 1);
+    }
+    const field = board.statusField;
+    return {
+      title: typeof rawTitle === "string" ? rawTitle : null,
+      singleSelectFields: field && field.kind === "single_select" ? [{ name: field.name, options: field.options.map((o) => ({ name: o.name })) }] : [],
+      itemCount: board.items.length,
+      sample: {
+        items: sampleItems.length,
+        repos: [...perRepo].map(([repo, issues]) => ({ repo, issues })).sort((a, b) => b.issues - a.issues || a.repo.localeCompare(b.repo)),
+        inaccessible,
+      },
+    };
   }
 
   async fetchIssueByNumber(ref: IssueRef): Promise<GitHubIssueSnapshot | null> {

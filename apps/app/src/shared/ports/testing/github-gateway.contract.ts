@@ -175,6 +175,74 @@ export function runGitHubGatewayContract(name: string, options: { create: (fixtu
       expect(await (await make()).checkAccess()).toEqual({ login: "fake-user" });
     });
 
+    describe("describeProject (013b AC-3)", () => {
+      const BOARD_TITLE = "案件ボード <b>2</b>";
+      const webIssue = (n: number) => ({ kind: "issue" as const, issue: issue(`I_web_${n}`, { number: n }) });
+      const describeFixture = (patch: Partial<GitHubFixture> = {}): Partial<GitHubFixture> => ({
+        project: { ...CONTRACT_PROJECT, title: BOARD_TITLE },
+        statusField: { name: "Status", kind: "single_select", options: [{ name: "未着手", optionId: "o1" }, { name: "対応中", optionId: "o2" }, { name: "完了", optionId: "o3" }] },
+        items: [
+          webIssue(1),
+          webIssue(2),
+          { kind: "issue", issue: issue("I_api_1", { repo: "acme/api", number: 5 }) },
+          { kind: "pullRequest" },
+          { kind: "draftIssue" },
+          { kind: "inaccessible" },
+        ],
+        ...patch,
+      });
+
+      it("trả tên nguyên văn, field single select theo thứ tự, itemCount, mẫu repo; PR/draft không vào repos hay inaccessible", async () => {
+        const description = await (await make(describeFixture())).describeProject(CONTRACT_PROJECT);
+        expect(description).toEqual({
+          title: BOARD_TITLE,
+          singleSelectFields: [{ name: "Status", options: [{ name: "未着手" }, { name: "対応中" }, { name: "完了" }] }],
+          itemCount: 6,
+          sample: {
+            items: 6,
+            repos: [
+              { repo: "acme/web", issues: 2 },
+              { repo: "acme/api", issues: 1 },
+            ],
+            inaccessible: 1,
+          },
+        });
+      });
+
+      it("field Status kiểu text -> singleSelectFields rỗng", async () => {
+        const description = await (await make(describeFixture({ statusField: { name: "Status", kind: "text", options: [] } }))).describeProject(CONTRACT_PROJECT);
+        expect(description.singleSelectFields).toEqual([]);
+        expect(description.itemCount).toBe(6);
+      });
+
+      it("board không có item -> itemCount 0, mẫu rỗng", async () => {
+        const description = await (await make(describeFixture({ items: [] }))).describeProject(CONTRACT_PROJECT);
+        expect(description.itemCount).toBe(0);
+        expect(description.sample).toEqual({ items: 0, repos: [], inaccessible: 0 });
+      });
+
+      it("board 150 item -> itemCount 150, mẫu chỉ 100 item đầu", async () => {
+        const items: FixtureItem[] = Array.from({ length: 150 }, (_, i) => webIssue(i + 1));
+        const description = await (await make(describeFixture({ items }))).describeProject(CONTRACT_PROJECT);
+        expect(description.itemCount).toBe(150);
+        expect(description.sample).toEqual({ items: 100, repos: [{ repo: "acme/web", issues: 100 }], inaccessible: 0 });
+      });
+
+      it("repo cùng số issue sắp theo tên tăng dần", async () => {
+        const items: FixtureItem[] = [
+          { kind: "issue", issue: issue("I_z", { repo: "acme/zeta", number: 1 }) },
+          { kind: "issue", issue: issue("I_a", { repo: "acme/alpha", number: 1 }) },
+        ];
+        const description = await (await make(describeFixture({ items }))).describeProject(CONTRACT_PROJECT);
+        expect(description.sample.repos.map((r) => r.repo)).toEqual(["acme/alpha", "acme/zeta"]);
+      });
+
+      it("project không có -> GitHubFailure project_not_found", async () => {
+        const gateway = await make(describeFixture());
+        await expect(gateway.describeProject({ ...CONTRACT_PROJECT, number: 99 })).rejects.toMatchObject({ name: "GitHubFailure", reason: "project_not_found" });
+      });
+    });
+
     it("id lặp chỉ trả một lần", async () => {
       const details = await (await make()).fetchIssueDetails(["I_open", "I_open"]);
       expect(details.issues.map((i) => i.nodeId)).toEqual(["I_open"]);

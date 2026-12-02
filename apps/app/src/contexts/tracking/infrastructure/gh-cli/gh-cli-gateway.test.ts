@@ -247,6 +247,56 @@ describe("GhCliGateway.fetchIssueByNumber", () => {
   });
 });
 
+describe("GhCliGateway.describeProject (013b AC-3)", () => {
+  it("đúng một lần gọi gh, operationName DescribeProject, owner/number chỉ nằm trong variables; org dùng organization, user dùng user", async () => {
+    const { gw, calls } = gateway(contractFixture());
+    const evil: ProjectRef = { owner: 'o"; drop', ownerType: "org", number: 7 };
+    await gw.describeProject(CONTRACT_PROJECT);
+    await gw.describeProject({ ...CONTRACT_PROJECT, ownerType: "user" });
+    await gw.describeProject(evil).catch(() => undefined);
+    const [org, user, bad] = calls().map((c) => ({ ...c, body: JSON.parse(c.stdin) as { query: string; variables: unknown } }));
+    expect(calls()).toHaveLength(3);
+    expect(org!.operationName).toBe("DescribeProject");
+    expect(org!.argv).toEqual(["api", "graphql", "--input", "-"]);
+    expect(org!.body.variables).toEqual({ owner: "acme", number: 3 });
+    expect(org!.body.query).not.toContain("acme");
+    expect(org!.body.query).toMatch(/organization\(login: \$owner\)/);
+    expect(user!.body.query).toMatch(/user\(login: \$owner\)/);
+    expect(user!.body.query).not.toMatch(/organization\(/);
+    expect(bad!.body.query).not.toContain("drop");
+    expect(bad!.body.variables).toEqual({ owner: 'o"; drop', number: 7 });
+  });
+
+  it.each<[string, GitHubFailureReason]>([
+    ["auth", "not_authenticated"],
+    ["scope", "scope_missing"],
+    ["scope-partial", "scope_missing"],
+    ["project-null", "project_not_found"],
+    ["not-resolved", "project_not_found"],
+    ["unsupported", "projects_v2_unsupported"],
+    ["network", "network"],
+    ["fail", "process_failed"],
+    ["garbage", "bad_output"],
+    ["bad-shape", "bad_output"],
+  ])("chế độ %s -> %s, lỗi không chứa owner/host", async (mode, reason) => {
+    const { gw } = gateway(contractFixture(), mode);
+    const e = await gw.describeProject(CONTRACT_PROJECT).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(GitHubFailure);
+    expect((e as GitHubFailure).reason).toBe(reason);
+    expect(`${(e as GitHubFailure).message} ${(e as GitHubFailure).detail ?? ""}`).not.toMatch(/acme|ghes\.example/);
+  });
+
+  it("title không phải chuỗi -> null", async () => {
+    const { gw } = gateway({ ...contractFixture(), project: { ...CONTRACT_PROJECT, title: 42 as unknown as string } });
+    expect((await gw.describeProject(CONTRACT_PROJECT)).title).toBeNull();
+  });
+
+  it("treo -> timeout", async () => {
+    const { gw } = gateway(contractFixture(), "hang", {}, { timeoutMs: 300 });
+    await expect(gw.describeProject(CONTRACT_PROJECT)).rejects.toMatchObject({ reason: "timeout" });
+  });
+});
+
 describe("GhCliGateway.checkAccess (009 AC-19)", () => {
   it("operationName Viewer, query qua stdin, không có owner/biến nào ở argv; trả { login }", async () => {
     const { gw, calls } = gateway(contractFixture());
