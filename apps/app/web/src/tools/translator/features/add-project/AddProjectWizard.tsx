@@ -56,6 +56,7 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
 
   const trimmed = urlText.trim();
   const go = (to: WizardStep | null): void => {
+    add.reset(); // lỗi thêm project của lần trước không còn đúng sau khi rời bước (quay lại sửa)
     if (to !== null) onNavigate({ step: to, ...(trimmed !== "" ? { url: trimmed } : {}) });
   };
   const host = env.env?.ghHost ?? hostOfUrl(urlText);
