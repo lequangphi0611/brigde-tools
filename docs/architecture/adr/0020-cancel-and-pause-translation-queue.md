@@ -48,7 +48,7 @@ Chọn **2 + b + y + q**.
 
 ## Ghi nhận khi triển khai (006b vòng 2)
 - Migration `0009-issue-listening-job-cancel.sql`: `issue.listening` (NULL/1 = theo dõi, 0 = không) và `job.cancel_requested_at`; không dựng lại bảng.
-- `kill-process-tree.ts` (core-translate): nhận `platform` tiêm vào để unit test không cần Windows; Windows `taskkill /PID <pid> /T /F` không shell, nơi khác `SIGKILL`. Timeout của runner dùng chung hàm này.
+- `kill-process-tree.ts` (core-translate): nhận `platform` tiêm vào để unit test không cần Windows; Windows `taskkill /PID <pid> /T /F` không shell, nơi khác `SIGKILL`. Windows chỉ gọi `child.kill` dự phòng sau khi taskkill kết thúc với mã ≠ 0 hoặc lỗi (kill cha trước làm cháu mồ côi nên taskkill không liệt kê được cây). Runner không chờ `close` quá 300ms sau `exit` khi đã chủ động kill (cháu có thể giữ pipe): destroy stdout/stderr rồi reject. Timeout của runner dùng chung hàm này.
 - API: `POST /api/issues/:id/cancel-translation` (dùng cho cả "Huỷ" và "Dừng"), `POST /api/queue/jobs/:jobId/retry`, `POST /api/queue/pause|resume`, `POST /api/issues/:id/relisten`, `GET /api/queue`; mọi route ghi cần `Content-Type: application/json`. Sau commit, route abort `AbortController` của job đang chạy và `nudge()`.
 - Web: `tools/translator/features/queue`; "Dừng" để hàng ở nhóm "Đang dịch" với `data-cancelling="true"` ("Đang dừng…") tới khi worker xoá job. Tạm dừng có dấu `nav-queue-paused` trên sidebar (`NavBadge.tone = "neutral"`).
 - `TranslationWorker.drain()` không còn reset tally ở đầu lần gọi mà reset sau khi trả báo cáo: job bắt đầu bằng `pump()` và xong trước lần `drain()` kế tiếp vẫn được tính (e2e AC-B11).

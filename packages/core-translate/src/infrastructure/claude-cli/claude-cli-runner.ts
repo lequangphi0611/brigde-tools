@@ -41,6 +41,7 @@ export function fixedArgs(schema: object, systemPrompt: string): string[] {
 
 const MAX_OUTPUT = 2_000_000;
 const STDERR_TAIL = 4_000;
+const EXIT_GRACE_MS = 300;
 const START_FAILED = "Không chạy được Claude CLI (kiểm tra cấu hình)";
 
 type Envelope = { type?: unknown; is_error?: boolean; structured_output?: unknown; result?: unknown; modelUsage?: Record<string, unknown> };
@@ -172,13 +173,26 @@ function run(command: string, args: string[], stdin: string, cwd: string, timeou
       cleanup();
       reject(new CliRunFailure(aborted ? "aborted" : "process_failed", aborted ? undefined : START_FAILED, err));
     });
-    child.on("close", (code) => {
+    let settled = false;
+    const settle = (code: number | null) => {
+      if (settled) return;
+      settled = true;
       cleanup();
       if (aborted) return reject(new CliRunFailure("aborted", undefined, err));
       if (timedOut) return reject(new CliRunFailure("timeout", undefined, err));
       if (overflow) return reject(new CliRunFailure("bad_output", undefined, err));
       if (code !== 0) return reject(new CliRunFailure("process_failed", undefined, err));
       resolve(Buffer.concat(out).toString("utf8"));
+    };
+    child.on("close", settle);
+    // Cháu có thể giữ pipe nên `close` không tới dù cha đã chết: khi đã chủ động kill, không chờ pipe quá một khoảng ngắn.
+    child.on("exit", (code) => {
+      if (!aborted && !timedOut && !overflow) return;
+      setTimeout(() => {
+        child.stdout.destroy();
+        child.stderr.destroy();
+        settle(code);
+      }, EXIT_GRACE_MS).unref();
     });
     child.stdin.on("error", () => {}); // CLI có thể thoát trước khi đọc hết; 'close' sẽ báo
     child.stdin.end(stdin, "utf8");

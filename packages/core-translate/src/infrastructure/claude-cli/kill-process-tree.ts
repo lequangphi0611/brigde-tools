@@ -10,36 +10,49 @@ export interface KillablePid {
 
 export interface KillDeps {
   readonly platform: NodeJS.Platform;
-  /** Chạy một lệnh không shell, không chờ kết quả. Lỗi bị nuốt. */
-  readonly spawnDetached: (command: string, args: string[]) => void;
+  /** Chạy một lệnh không shell; resolve khi xong với mã thoát (`null` nếu lỗi spawn hoặc bị signal). Không bao giờ reject. */
+  readonly spawnDetached: (command: string, args: string[]) => Promise<number | null>;
 }
 
 const defaultDeps: KillDeps = {
   platform: process.platform,
-  spawnDetached: (command, args) => {
-    try {
-      const p = spawn(command, args, { shell: false, windowsHide: true, stdio: "ignore" });
-      p.on("error", () => {});
-      p.unref();
-    } catch {
-      // không kill được cây: đã có child.kill dự phòng
-    }
-  },
+  spawnDetached: (command, args) =>
+    new Promise((resolve) => {
+      try {
+        const p = spawn(command, args, { shell: false, windowsHide: true, stdio: "ignore" });
+        p.on("error", () => resolve(null));
+        p.on("close", (code) => resolve(code));
+      } catch {
+        resolve(null);
+      }
+    }),
 };
 
-/** Tạo hàm kill cây process; `deps` để test tiêm platform. */
+function killDirect(child: KillablePid): void {
+  try {
+    child.kill("SIGKILL");
+  } catch {
+    // đã thoát
+  }
+}
+
+/**
+ * Tạo hàm kill cây process; `deps` để test tiêm platform.
+ * Windows: chỉ `child.kill` dự phòng SAU khi taskkill kết thúc với mã ≠ 0 hoặc lỗi; kill cha trước khi taskkill
+ * liệt kê cây sẽ làm cháu mồ côi và sống sót.
+ */
 export function createKillProcessTree(deps: Partial<KillDeps> = {}): (child: KillablePid) => void {
   const d = { ...defaultDeps, ...deps };
   return (child) => {
     if (d.platform === "win32" && child.pid !== undefined) {
-      d.spawnDetached("taskkill", ["/PID", String(child.pid), "/T", "/F"]);
+      void d
+        .spawnDetached("taskkill", ["/PID", String(child.pid), "/T", "/F"])
+        .then((code) => {
+          if (code !== 0) killDirect(child);
+        }, () => killDirect(child));
+      return;
     }
-    // Luôn kill process con trực tiếp: dự phòng khi taskkill lỗi, và là đường chính ngoài Windows.
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      // đã thoát
-    }
+    killDirect(child);
   };
 }
 
