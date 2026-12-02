@@ -1,15 +1,17 @@
-# 011 — Dịch ngay
+# 011 — Dịch ngay + mở issue bằng URL
 
-- Trạng thái: draft
-- Context: Translation (phần phía app: use case Dịch ngay, `JobItem.reason = requested`, quy tắc issue đóng của `TranslationWorker`, ADR-0012); đọc Tracking qua port `IssueContentReader` (ACL có sẵn); read model `IssuePageQuery` (ADR-0013); HTTP `POST` đầu tiên của `/api/*` (`{ tool, access: "write" }`, ADR-0017); web `tools/translator/features/issue-reader`
+- Trạng thái: approved
+- Context: Tracking (mở issue bằng URL: `parseIssueUrl`, use case `LoadIssueOnDemand`, port `GitHubGateway.fetchIssueByNumber`, ADR-0018 Proposed); Translation (phần phía app: use case Dịch ngay, `JobItem.reason = requested`, quy tắc issue đóng của `TranslationWorker`, ADR-0012); đọc Tracking qua port `IssueContentReader` (ACL có sẵn); read model `IssuePageQuery` (ADR-0013); HTTP `POST` đầu tiên của `/api/*` (`{ tool, access: "write" }`, ADR-0017); web `tools/translator/features/issue-reader`
 - Cần UI: có
 
 > **Nguồn:** dòng 011 của `docs/product/roadmap.md` (M2, kéo từ M3 ở GATE 1 của 008 ngày 2026-12-01): "Dịch ngay" cho issue chưa có bản dịch (issue cũ, issue đang unlisten, issue đã đóng theo quy tắc close của 005b). Lý do kéo lên: title/body/comment cũ được 005b lưu im lặng nên trang issue hiện "Chưa dịch" mãi (008 phản biện 5, Câu 6). Phụ thuộc 008 (xong) và R1 (xong: TanStack Query + `createApiRouter`).
 >
 > **GATE 1 (2026-12-02):** user chọn phương án (b): 011 chỉ dịch nội dung **đã có trong DB**, không gọi `gh`. Phần "issue chỉ có mốc" (lấy chi tiết theo yêu cầu) chuyển sang story mới **023 "Backlog: xem toàn bộ issue trên board"** (M3). Các câu hỏi mở đã đóng theo khuyến nghị, không AC nào đổi.
+>
+> **Đổi phạm vi (user, 2026-12-02, sau GATE 1):** gộp **mở issue bằng URL** vào 011. Luồng: dán URL issue GHES (`https://<GH_HOST>/<owner>/<repo>/issues/<n>`) → app tìm issue → lấy chi tiết từ GitHub theo yêu cầu → mở `/issues/:id` → bấm "Dịch ngay". Phần lấy chi tiết theo yêu cầu (phương án (a) cũ) vì vậy làm ở 011; 023 thu lại chỉ còn trang backlog và dùng lại cơ chế này. Thêm AC-15…AC-25, phản biện 14–21, Câu 11–17 (mở), ADR-0018 (Proposed). AC-1…AC-14 không đổi.
 
 ## User story
-Là người dùng đọc board tiếng Nhật qua trang issue, tôi muốn bấm một nút để đưa mọi nội dung chưa có bản dịch của issue (title, body, comment cũ được lưu im lặng, bản dịch đã cũ mà không còn job, nội dung dịch lỗi hẳn) vào hàng đợi dịch, kể cả khi issue đã đóng, để đọc được cả issue bằng tiếng Việt mà không phải chờ issue thay đổi trên GitHub.
+Là người dùng đọc board tiếng Nhật qua trang issue, tôi muốn bấm một nút để đưa mọi nội dung chưa có bản dịch của issue (title, body, comment cũ được lưu im lặng, bản dịch đã cũ mà không còn job, nội dung dịch lỗi hẳn) vào hàng đợi dịch, kể cả khi issue đã đóng, để đọc được cả issue bằng tiếng Việt mà không phải chờ issue thay đổi trên GitHub. Với issue app mới chỉ ghi mốc (chưa tải nội dung, không có trên danh sách), tôi muốn dán URL issue GitHub để app lấy nội dung về và mở trang của nó, rồi bấm Dịch ngay.
 
 ## Phản biện story (analyst)
 Đã kiểm trong code (2026-12-02):
@@ -31,6 +33,22 @@ Là người dùng đọc board tiếng Nhật qua trang issue, tôi muốn bấ
 12. **Quyền.** Route ghi đầu tiên: `POST /api/issues/:id/translate-now`, khai báo `{ tool: "translator", access: "write" }` qua `createApiRouter`; `GET` không đổi dữ liệu. Chưa có auth nên chưa có `<Can>` ở web (chưa có component này); khi có auth, viewer chỉ xem không thấy nút và server từ chối (ADR-0017). Kiểm `Host` của ADR-0014 vẫn áp dụng. **CSRF:** server chỉ bind `127.0.0.1` và kiểm `Host`; một trang web lạ vẫn có thể gửi `POST` dạng form tới `http://localhost:4317/...` (Host hợp lệ). Hậu quả tối đa: tốn một lần gọi `claude -p` cho issue đã có trong DB, không lộ dữ liệu (không đọc được response). Đề xuất 011 yêu cầu `Content-Type: application/json` (form HTML không gửi được kiểu này mà không preflight CORS, và server không trả header CORS) → chặn rẻ; chống CSRF đầy đủ để khi có auth (ADR-0017 "Để mở") (Câu 10).
 13. **Harness: không cần năng lực mới.** Đủ với `seedIssues` (kể cả `state`), `runPoll`, `runTranslation`, `failTranslations`, `holdTranslations`/`startTranslation`/`releaseTranslations`, `toasts`. Chế độ fake không chạy vòng lặp worker, nên sau khi bấm, nội dung đứng ở "Đang chờ dịch" tới khi test gọi `runTranslation()` (tất định). Lỗi gửi yêu cầu giả bằng `page.route` như 008 AC-18. Nhánh thật: sau khi use case commit, route gọi `translationWorker.nudge()` (giống sau mỗi chu kỳ poll, 006c) để không phải chờ timer 60s.
 
+### Mở issue bằng URL (thêm sau GATE 1, đã kiểm trong code 2026-12-02)
+14. **URL cho `owner/repo/number`, không cho node id; issue chỉ có mốc trong DB lại không có `repo`/`number`.** `markOnly` để `repo`/`number`/`url` = null, nên không tra được trong DB. Port `GitHubGateway` chỉ có `scanProject` và `fetchIssueDetails(nodeIds)` → phải thêm cách tìm theo số. Đề xuất method mới **`fetchIssueByNumber({ repo: "owner/name", number }): Promise<GitHubIssueSnapshot | null>`**: một query GraphQL `repository(owner:, name:) { issue(number:) { …cùng trường như IssueDetails… } }` (owner, name, number là biến GraphQL, qua stdin như ADR-0010), comment > 100 phân trang bằng `IssueComments` có sẵn. `null` = repo hoặc issue không đọc được (không tồn tại / không có quyền / số là PR). Theo quy tắc "port + fake trước": `FakeGitHub` (tra fixture `items` + `extraIssues` theo `repo` + `number`), `fake-gh.mjs` thêm `operationName` mới, chạy chung contract test `github-gateway.contract.ts`. Lỗi phân loại như cũ (`GitHubFailure`); "không tìm thấy" **không** phải lỗi (Cần kiểm chứng hình dạng lỗi `NOT_FOUND` trên GHES, xem mục đó).
+15. **Chỉ issue có trên board đang theo dõi.** Bảng `issue` bắt buộc `project_id`, một project duy nhất (013 chưa làm). Issue không có trong bảng `issue` (không trên board, hoặc vừa thêm vào board sau chu kỳ poll gần nhất) → từ chối với thông báo rõ, không lưu gì. Thông báo gợi ý "vừa thêm vào board thì chờ chu kỳ poll sau" (Câu 11).
+16. **Đồng bộ với `PollCycle` là phần rủi ro nhất → ADR-0018 (Proposed).** Đã kiểm `poll-cycle.ts`: chu kỳ làm hết `await` (quét, lấy chi tiết) rồi mới mở transaction từng issue, trong transaction **đọc lại issue và tính lại `trackingDecision`**, khác kết quả thì bỏ qua. Đề xuất `LoadIssueOnDemand` theo cùng mẫu: `await fetchIssueByNumber` (ngoài transaction) → một `UnitOfWork.run`: đọc lại issue theo node id, rồi áp **đúng ngữ nghĩa `refresh` của một issue** (dùng chung code với `PollCycle`, tách hàm `apply`/`diffContents` hiện có):
+    - Mốc mới = `laterTimestamp(M, snapshot.updatedAt)` (không bao giờ lùi), `contentsLoaded = true`, `repo`/`number`/`url`/`assignees` từ snapshot, **giữ `closed` đã lưu** (snapshot không có `state`/Status của item).
+    - Issue **đang mở** và `snapshot.updatedAt > M`: phân loại như poll (`diffContents` với `contentsLoaded` đã lưu và `M`): comment có `createdAt > M` → `ContentChanged(new_comment)`, nội dung đã biết có hash khác → `edited`. Đây chính là việc chu kỳ poll kế tiếp sẽ làm; làm trước thì chu kỳ sau thấy `unchanged` (mốc đã tiến), không phát trùng.
+    - Còn lại (issue đóng, hoặc mốc không mới hơn): lưu im lặng (như lần `refresh` đầu của issue chỉ có mốc), không event — khớp 005b "comment phát sinh lúc đóng không tính là mới khi mở lại".
+    - **Không bao giờ** `IssueDiscovered` / `new_issue` (issue đã biết) → không toast 007.
+    - Tranh chấp: poll commit trước → `LoadIssueOnDemand` đọc lại thấy mốc ≥ snapshot thì không ghi đè (chỉ trả node id); `LoadIssueOnDemand` commit trước → poll đọc lại, `trackingDecision` ra `unchanged` ≠ `refresh` nên bỏ qua (cơ chế có sẵn). `BEGIN IMMEDIATE` tuần tự hoá hai bên. Hai lần mở cùng issue chồng nhau: gộp trong bộ nhớ theo `repo#number` như `PollCycle.run()` (không gọi `gh` hai lần).
+    - Phương án bị loại: (1) chỉ lưu nội dung, giữ mốc `M` → chu kỳ sau `refresh`, nội dung đã có hash nên comment mới sau `M` bị coi là cũ (mất `new_comment`); (2) gọi cả `PollCycle` → quét cả board (~3 trang) cho một issue, chậm và không lấy được issue không đổi.
+17. **Issue đóng chỉ có mốc lấy chi tiết được** (`fetchIssueByNumber` không áp quy tắc close; adapter không áp quy tắc close theo ADR-0010). Sau khi tải: trang có hộp "Đã đóng", nút Dịch ngay hoạt động như AC-3 (mục `requested`). Câu 5 đã chốt "Dịch ngay không gọi GitHub" vẫn giữ cho **nút**; luồng URL là đường lấy nội dung mới cho issue đóng (Câu 12, Câu 15).
+18. **Ô nhập URL đặt ở `/`** (luôn hiện, kể cả khi Inbox rỗng — lúc mới cài đặt toàn bộ issue đều chỉ có mốc). Lỗi phân biệt: URL sai dạng (gồm URL PR `/pull/<n>`), khác `GH_HOST`, không tìm thấy trên GitHub, không trên board, `gh` lỗi (theo `GitHubFailure.reason`). Route mới `POST /api/issues/open-by-url` là `write` (lưu nội dung vào DB), dùng chung kiểm `Content-Type: application/json` (Câu 10). Server tự kiểm URL (`parseIssueUrl`, domain Tracking, thuần); host so với `GH_HOST` (nhánh thật đọc từ env, đã bắt buộc ở `startup`; nhánh fake là hằng `ghes.example`, khớp fixture e2e 008).
+19. **E2E đã khoá: không phải re-lock.** 008 AC-19 khẳng định issue chỉ có mốc (E) không có ở `/`; quy tắc danh sách là "issue đã tải nội dung", không đổi. Sau khi mở bằng URL, issue thành đã tải nội dung và xuất hiện trên danh sách — đúng quy tắc, và AC-19 không mở E bằng URL nên vẫn xanh. Ô nhập mới ở `/` không được có heading chứa chữ "Inbox" (smoke dùng `getByRole("heading", { name: "Inbox" })` không `exact`), không làm ẩn `inbox-empty`, không dùng testid `issue-row`. 008 AC-13 (trang chỉ có mốc) giữ nguyên: trang đó vẫn không có nút.
+20. **Harness cần 2 năng lực mới:** (i) nạp issue tồn tại trên GitHub nhưng **không** trên board: `seedIssues` nhận `onBoard?: false` từng issue (đưa vào `extraIssues` của fixture, tương thích ngược); (ii) giả lỗi `gh`: `POST /__test__/github/failures { count, reason }` → `Harness.failGitHub(count, reason)`, làm `count` lần gọi `GitHubGateway` kế tiếp ném `GitHubFailure(reason)`; `/reset` xoá. Không cần giữ (hold) lần gọi `gh`: trạng thái "đang mở" không có AC e2e (chỉ `aria-busy`), chấp nhận.
+21. **Cỡ tăng lên M+, sát L.** Thêm: method port + adapter `gh` + fake mức process + contract test; `parseIssueUrl`; tách logic `refresh` dùng chung; use case + ADR-0018; route; form ở `/`; 2 năng lực harness; 11 AC. Đề xuất làm hai lượt implementer trong cùng story/PR: lượt 1 Dịch ngay, lượt 2 mở bằng URL; nếu lượt 2 phình thì tách 011b (Câu 16).
+
 ## Phạm vi
 - **Có:**
   - Hàm domain thuần chọn **nội dung cần dịch ngay** của một issue (`translateNowSelection`): nội dung có chữ (không rỗng/chỉ khoảng trắng), chưa có bản dịch hiện hành (không có hoặc `stale`), và không nằm trong job `queued`/`running` của issue; nội dung trong job `failed` thì tính.
@@ -38,6 +56,7 @@ Là người dùng đọc board tiếng Nhật qua trang issue, tôi muốn bấ
   - Use case `TranslateNow` (Translation phía app): trong một `UnitOfWork`, đọc mọi nội dung của issue qua `IssueContentReader`, bản dịch + job qua `TranslationJobRepository`, chọn, rồi tạo/gộp/mở lại job. Trả số nội dung đã đưa vào hàng đợi.
   - `TranslationWorker`: issue đang đóng → giữ lại mục `requested`, bỏ mục khác; không còn mục → bỏ job như cũ. `TranslationReady` mang `reason = requested` → `toastDecision` trả `null`.
   - API `POST /api/issues/:id/translate-now` (`access: "write"`, bắt buộc `Content-Type: application/json`, body `{}`), nudge worker ở nhánh thật. `GET /api/issues/:id` thêm trường `translateNow: { count }` (số nội dung cần dịch ngay; 0 khi issue chỉ có mốc).
+  - **Mở issue bằng URL:** `parseIssueUrl` (thuần, Tracking); `GitHubGateway.fetchIssueByNumber` + `GhCliGateway` + `FakeGitHub` + `fake-gh.mjs` + contract test; use case `LoadIssueOnDemand` theo ADR-0018 (chỉ issue có trong bảng `issue`); `POST /api/issues/open-by-url` (`write`); ô nhập URL ở `/`, mở `/issues/:id` khi thành công; dòng log `[open-issue] …` chỉ mã và số; harness `onBoard: false` + `failGitHub`.
   - UI trang issue: nút Dịch ngay khi `translateNow.count > 0` (kể cả issue đã đóng); đang gửi; lỗi gửi; sau khi gửi thì làm mới dữ liệu (TanStack Query `invalidateQueries`), các khối chuyển "Đang chờ dịch", nút ẩn.
 - **Không:** xem "Ngoài phạm vi".
 
@@ -85,10 +104,35 @@ Dựng lại `job_content` với `CHECK (reason IN ('new_issue','new_comment','e
 - `GET /api/issues/:id` thêm `"translateNow": { "count": 3 }` ở gốc (cạnh `issue`, `contents`). Không đổi trường cũ.
 - Nhánh thật: `queued > 0` thì gọi `translationWorker.nudge()` sau commit.
 
+### Mở issue bằng URL
+**`parseIssueUrl(text, host)`** (thuần, `contexts/tracking/domain/`): trim; scheme `https:` hoặc `http:`; host so không phân biệt hoa thường với `host` (giữ cổng nếu `GH_HOST` có cổng); path `/<owner>/<repo>/issues/<n>` với `n` nguyên dương, cho phép `/` cuối, `?…`, `#…` (vd. `#issuecomment-123`). Trả `{ ok: true, repo: "owner/repo", number }` hoặc `{ ok: false, reason: "invalid_url" | "wrong_host" | "not_issue_url" }` (`not_issue_url`: đúng host nhưng không phải `/issues/<n>`, vd. `/pull/<n>`, trang repo).
+
+**Use case `LoadIssueOnDemand.open(url)`** (Tracking application): parse → `await github.fetchIssueByNumber` (gộp lời gọi chồng theo `repo#number`) → `null` thì `issue_not_found` → không có hàng `issue` theo `snapshot.nodeId` thì `issue_not_on_board` (không ghi gì) → một `UnitOfWork.run` theo ADR-0018 (phản biện 16), phát event nếu có → trả `{ kind: "opened", issueId }`. `GitHubFailure` → `{ kind: "github_failed", reason }`. Luôn gọi GitHub kể cả khi issue đã tải nội dung (Câu 12). Nhánh thật: có `ContentChanged` thì `nudge()` worker sau commit.
+
+**API**
+```jsonc
+// POST /api/issues/open-by-url   { tool: "translator", access: "write" }, Content-Type: application/json
+{ "url": "https://ghes.example/acme/web/issues/12" }
+// 200 { "issueId": "I_kwDO…" }                  → web điều hướng tới /issues/<encodeURIComponent(issueId)>
+// 400 { "error": "invalid_url" | "wrong_host" | "not_issue_url" | "invalid_input" }   // invalid_input: body không có url dạng chuỗi
+// 404 { "error": "issue_not_found" }            // GitHub không trả issue (không có, không có quyền, là PR)
+// 409 { "error": "issue_not_on_board" }
+// 502 { "error": "github_failed", "reason": "<GitHubFailureReason>" }
+// 415 { "error": "unsupported_media_type" }
+```
+Dòng log `[open-issue] OK events=<n>` / `[open-issue] NOT_FOUND` / `[open-issue] NOT_ON_BOARD` / `[open-issue] INVALID reason=<…>` / `[open-issue] FAIL reason=<GitHubFailureReason>`; không in URL, owner, repo, số, id (hàm `open-issue-line.ts` có test).
+
 ### Harness
-Không thêm endpoint. E2E dùng các năng lực có sẵn (`docs/architecture/testing-harness.md`). Lỗi gửi yêu cầu: `page.route("**/api/issues/*/translate-now", r => r.abort())`.
+Phần Dịch ngay không thêm endpoint; phần mở bằng URL thêm 2 năng lực (phản biện 20, bảng cuối mục). E2E dùng các năng lực có sẵn (`docs/architecture/testing-harness.md`). Lỗi gửi yêu cầu: `page.route("**/api/issues/*/translate-now", r => r.abort())`.
 
 Lưu ý cho e2e-writer: tạo "nội dung lưu im lặng" theo mẫu 008 AC-11 (BASELINE với B có comment cũ C0 → B có comment mới C2, `updatedAt` muộn hơn → `runPoll` → `runTranslation`). Tạo "job bị bỏ vì đóng": issue mới A (job `queued`) → `seedIssues` A `state: "CLOSED"`, `updatedAt` muộn hơn → `runPoll` → `runTranslation` (báo cáo `skipped: 1`). `FakeTranslator` trả `"[vi] " + text`.
+
+| Năng lực | Route | `Harness` | Dùng cho |
+|---|---|---|---|
+| Issue có trên GitHub nhưng không trên board: `seedIssues` nhận `onBoard?: false` từng issue (vào `extraIssues`; mặc định trên board) | `POST /__test__/github/issues` (mở rộng) | `seedIssues` (kiểu rộng hơn) | AC-19 |
+| `count` lần gọi `GitHubGateway` kế tiếp ném `GitHubFailure(reason)`; `/reset` xoá | `POST /__test__/github/failures` `{ count, reason }` | `failGitHub(count, reason)` | AC-20 |
+
+Chế độ fake: `GH_HOST` của luồng URL là hằng `ghes.example`. Cập nhật bảng trong `docs/architecture/testing-harness.md`.
 
 ## Acceptance criteria
 Dữ liệu chung như 008 (đồng hồ fake `2026-12-01T03:00:00Z`, trình duyệt `Asia/Ho_Chi_Minh` + `page.clock.setFixedTime`, chế độ Song song). "Issue cũ B" = sau `reset`, `seedIssues([B])` với B: title `古い課題`, body `古い説明`, comment cũ `C0` (`古いコメント`) → `runPoll()` (BASELINE) → `seedIssues([B'])` với B' thêm comment `C2` (`新しいコメント`, `createdAt` sau mốc), `updatedAt` muộn hơn → `runPoll()` → `runTranslation()`. Kết quả: title, body, C0 "Chưa dịch"; C2 đã dịch (đúng như 008 AC-11). Copy của nút và các thông báo là **tạm**, chốt ở GATE 2 (mục UI); testid là hợp đồng.
@@ -215,6 +259,79 @@ Scenario: AC-14 Migration job_content nhận requested
   Given DB ở schema 6 có job và job_content với ba reason cũ
   When chạy migration 0007
   Then mọi hàng job_content còn nguyên, chèn được reason "requested", reason lạ vẫn bị CHECK từ chối, xoá job vẫn xoá job_content (CASCADE)
+
+Scenario: AC-15 Mở issue chỉ có mốc bằng URL rồi Dịch ngay
+  Given sau reset, seedIssues([E]) với E: nodeId "I_E", repo "acme/web", number 21, url "https://ghes.example/acme/web/issues/21", title "古い課題E", body "古い説明E", comment Ce, rồi runPoll (BASELINE: E chỉ có mốc)
+  When tôi mở "/", nhập "https://ghes.example/acme/web/issues/21" vào "open-issue-url-input" và bấm "open-issue-url-submit"
+  Then URL là "/issues/I_E", h1 là "古い課題E" (issue-title-ja), title, body, Ce có nhãn "Chưa dịch", có nút "translate-now"
+  When tôi bấm "Dịch ngay" rồi runTranslation
+  Then trong vòng 10 giây title, body, Ce hiện bản Việt
+  When runPoll rồi runTranslation (E trên GitHub không đổi)
+  Then không khối nào có nhãn, harness.toasts() rỗng
+  When tôi mở "/"
+  Then có dòng "issue-row" của I_E với "[vi] 古い課題E"
+
+Scenario: AC-16 Các dạng URL hợp lệ
+  Given issue mới A (như 008) đã được dịch
+  When tôi mở "/" và mở bằng URL lần lượt "https://GHES.example/acme/web/issues/12/", "https://ghes.example/acme/web/issues/12#issuecomment-1", "  https://ghes.example/acme/web/issues/12?x=1  "
+  Then mỗi lần đều tới "/issues/I_A" và hiện "[vi] ログイン画面が崩れる"
+
+Scenario: AC-17 URL không hợp lệ
+  When tôi mở "/" và gửi lần lượt "abc", "https://github.com/acme/web/issues/12", "https://ghes.example/acme/web/pull/12"
+  Then "open-issue-url-error" (role="alert") có data-error-code lần lượt "invalid_url", "wrong_host", "not_issue_url" và câu tương ứng (copy chốt ở GATE 2)
+  And URL trang vẫn là "/", ô nhập giữ nguyên chữ đã nhập
+
+Scenario: AC-18 Không tìm thấy issue trên GitHub
+  Given sau reset, seedIssues([]) rồi runPoll
+  When tôi mở bằng URL "https://ghes.example/acme/web/issues/999"
+  Then "open-issue-url-error" có data-error-code "issue_not_found", URL vẫn là "/"
+
+Scenario: AC-19 Issue không nằm trên board đang theo dõi
+  Given sau reset, seedIssues([A]) rồi runPoll (BASELINE), rồi seedIssues([A, X]) với X onBoard false (repo "acme/web", number 30)
+  When tôi mở bằng URL "https://ghes.example/acme/web/issues/30"
+  Then "open-issue-url-error" có data-error-code "issue_not_on_board" và câu gợi ý chờ chu kỳ poll sau nếu vừa thêm vào board, URL vẫn là "/"
+  And mở "/issues/" + node id của X → "issue-not-found" (không lưu gì)
+
+Scenario: AC-20 gh lỗi khi mở bằng URL
+  Given issue E chỉ có mốc (như AC-15)
+  And failGitHub(1, "not_authenticated")
+  When tôi mở bằng URL của E
+  Then "open-issue-url-error" có data-error-code "github_failed", data-reason "not_authenticated" và câu nhắc đăng nhập `gh` (copy chốt ở GATE 2)
+  When tôi bấm gửi lại
+  Then URL là "/issues/I_E" và trang hiện nội dung của E
+
+Scenario: AC-21 Issue đã đóng chỉ có mốc
+  Given sau reset, seedIssues([E với state "CLOSED"]) rồi runPoll (BASELINE)
+  When tôi mở bằng URL của E
+  Then trang có hộp "issue-closed", title, body, Ce "Chưa dịch", có nút "translate-now"
+  When tôi bấm "Dịch ngay" rồi runTranslation
+  Then title, body, Ce hiện bản Việt, harness.toasts() rỗng
+
+Scenario: AC-22 parseIssueUrl (logic thuần)
+  Then nhận https/http, host không phân biệt hoa thường, "/" cuối, query, fragment, khoảng trắng hai đầu; trả repo "owner/repo" và number
+  And từ chối: không phải URL / scheme khác / number không phải số nguyên dương → invalid_url; host khác → wrong_host; /pull/<n>, /issues, trang repo, thừa đoạn → not_issue_url
+
+Scenario: AC-23 Lấy chi tiết theo yêu cầu đồng bộ với PollCycle (ADR-0018)
+  Given SQLite thật, issue chỉ có mốc M (mở / đóng), issue đã tải nội dung, và snapshot có updatedAt bằng hoặc sau M
+  Then sau khi tải: contentsLoaded true, repo/number/url/assignees theo snapshot, closed giữ nguyên, mốc = max(M, snapshot.updatedAt)
+  And issue mở, snapshot.updatedAt > M: comment createdAt > M → ContentChanged(new_comment), nội dung đã biết có hash khác → edited; không bao giờ IssueDiscovered/new_issue
+  And issue đóng hoặc snapshot không mới hơn M: lưu im lặng, không event
+  And chu kỳ poll ngay sau với cùng dữ liệu GitHub: unchanged, không event, không job mới
+  And poll commit trước (mốc ≥ snapshot) → không ghi đè; tải commit trước → poll đọc lại ra unchanged, bỏ qua
+  And issue không có trong bảng issue → issue_not_on_board, không ghi gì; fetchIssueByNumber null → issue_not_found; GitHubFailure → github_failed(reason)
+  And hai lần mở chồng cùng repo#number → một lần gọi GitHub
+
+Scenario: AC-24 Contract fetchIssueByNumber
+  Given cùng fixture cho FakeGitHub và GhCliGateway + fake-gh
+  Then trả snapshot đủ trường (cả issue không trên board, cả issue CLOSED), comment > 100 đủ và theo createdAt
+  And repo không có / số không có / số là PR → null
+  And lỗi xác thực / mạng / timeout → GitHubFailure đúng reason; owner, repo, number đi qua biến GraphQL trên stdin, không ở argv
+
+Scenario: AC-25 API mở issue bằng URL
+  Then POST /api/issues/open-by-url trả 200 {issueId}, 400 invalid_url/wrong_host/not_issue_url/invalid_input, 404 issue_not_found, 409 issue_not_on_board, 502 {error: github_failed, reason}, 415 thiếu Content-Type JSON
+  And route có metadata { tool: "translator", access: "write" } trong bảng của api-route.test.ts
+  And mỗi lần gọi in đúng một dòng [open-issue] … không chứa URL, owner, repo, số hay id
+  And nhánh thật: có ContentChanged thì nudge worker sau commit
 ```
 
 | AC | Khoá bằng | File |
@@ -225,6 +342,12 @@ Scenario: AC-14 Migration job_content nhận requested
 | AC-12 | unit | `apps/app/src/contexts/translation/application/translation-worker.test.ts`, `apps/app/src/contexts/notification/domain/toast-kind.test.ts` |
 | AC-13 | unit | `apps/app/src/contexts/translation/domain/translation-job.test.ts`, `apps/app/src/contexts/translation/application/translate-now.test.ts`, `apps/app/src/contexts/translation/infrastructure/sqlite-translation-job-repository.test.ts` |
 | AC-14 | unit | `apps/app/src/shared/infrastructure/sqlite/migrations.test.ts` |
+| AC-15 … AC-21 | e2e | `e2e/specs/011-translate-now.spec.ts` (AC-19 dùng `onBoard: false`, AC-20 dùng `failGitHub`) |
+| AC-22 | unit | `apps/app/src/contexts/tracking/domain/parse-issue-url.test.ts` |
+| AC-23 | unit (SQLite `:memory:`, `FakeGitHub`) | `apps/app/src/contexts/tracking/application/load-issue-on-demand.test.ts`, `poll-cycle.test.ts` (sau khi tách logic dùng chung) |
+| AC-24 | unit (contract) | `apps/app/src/shared/ports/testing/github-gateway.contract.ts` (+ test của `FakeGitHub`, `GhCliGateway`), `fake-gh.test.ts` |
+| AC-25 | unit | `apps/app/src/server/app.test.ts`, `api-route.test.ts`, `open-issue-line.test.ts`, `composition-root.test.ts` |
+| Harness mới (`onBoard`, `failGitHub`) | unit | `apps/app/src/test-harness/routes.test.ts`, `fake-github.test.ts` |
 
 E2E đã khoá: không spec nào phải sửa (phản biện 10). `pnpm e2e` toàn bộ phải xanh.
 
@@ -239,8 +362,9 @@ E2E đã khoá: không spec nào phải sửa (phản biện 10). `pnpm e2e` to�
 - Port mới hoặc đổi:
   - `IssueContentReader.readAll(issueId)` (đề xuất tên): mọi nội dung + `closed` của issue, cùng hình `IssueContentView`; `undefined` khi issue không có; issue chỉ có mốc → `contents: []`. Adapter `TrackingIssueContentReader` bọc `getIssue` + `listContents` (đã có).
   - `TranslationJobRepository.requestTranslation(...)` (đề xuất tên, hoặc mở rộng `enqueue` với cờ) để ghi job theo luật gộp của Dịch ngay; gọi trong `UnitOfWork.run`.
-  - Tracking không đổi. Không event mới.
-- ADR cần viết: không. Thay đổi nằm trong khuôn ADR-0012 (hàng đợi, `reason`, quy tắc đóng) và ADR-0017 (route ghi); ghi nhận vào mục "Ghi nhận khi triển khai" của ADR-0012 khi implement. ADR cho "lấy chi tiết theo yêu cầu + đồng bộ với `PollCycle`" viết ở 023.
+  - Tracking (mở bằng URL): `GitHubGateway.fetchIssueByNumber({ repo, number })` (method mới, port 005a); dùng lại `TrackingRepository` (`getIssue`, `saveIssue`, `upsertContents`, `listContents`). Không event mới: dùng `ContentChanged` có sẵn (không bao giờ `new_issue`).
+- Thuật ngữ mới (Tracking, draft 011): **URL issue** (`parseIssueUrl`), **Lấy chi tiết theo yêu cầu** (`LoadIssueOnDemand`), `fetchIssueByNumber`.
+- ADR cần viết: **ADR-0018 (Proposed)** lấy chi tiết một issue theo yêu cầu, ngoài `PollCycle` (`docs/architecture/adr/0018-on-demand-issue-load.md`). Phần Dịch ngay nằm trong khuôn ADR-0012/0017, ghi nhận vào ADR-0012 khi implement.
 
 ## UI (nếu có)
 Chờ bước design (GATE 2). Yêu cầu tối thiểu từ AC để designer chốt:
@@ -251,10 +375,15 @@ Chờ bước design (GATE 2). Yêu cầu tối thiểu từ AC để designer c
 - Không đổi các câu cố định của 008 đã khoá (phản biện 10). Tên nút tránh trùng "Thử lại", "Song song", "Chỉ tiếng Việt", "Xem bản gốc".
 - Chế độ "Chỉ tiếng Việt": nút vẫn hiện; khối chưa có bản Việt vẫn mở bản gốc như 008.
 - Cửa sổ hẹp 720px: nút không che trail / nhóm "Hiển thị".
+- **Ô mở issue bằng URL ở `/`** (vị trí trong thanh trên hay đầu vùng nội dung: designer chọn, Câu 13): `<form data-testid="open-issue-url">` + `<input type="url" data-testid="open-issue-url-input">` có nhãn + nút `open-issue-url-submit`; luôn hiện, kể cả khi Inbox rỗng (không ẩn `inbox-empty`); không có heading chứa chữ "Inbox"; Enter để gửi.
+- Đang mở (chờ `gh`, thường 0,5–3 giây, có thể tới timeout 60 giây mỗi lần gọi `gh`): nút `disabled` + `aria-busy="true"`; timeout phía web đủ dài (≥ 130 giây) để nhận `github_failed timeout` của server.
+- Lỗi: `open-issue-url-error` `role="alert"`, `data-error-code` (`invalid_url` / `wrong_host` / `not_issue_url` / `issue_not_found` / `issue_not_on_board` / `github_failed` / `network` khi app không phản hồi), `data-reason` khi `github_failed`. Copy cho từng mã + `GitHubFailureReason` (vd. `not_authenticated` → nhắc chạy `gh auth login`) chốt ở GATE 2. Lỗi biến mất khi sửa ô nhập hoặc gửi thành công.
+- Thành công: điều hướng tới `/issues/$id` (không tải lại trang), `invalidateQueries` danh sách.
 
 ## Ngoài phạm vi
-- Issue chỉ có mốc (`contentsLoaded = false`) → **023 "Backlog: xem toàn bộ issue trên board"** (M3, phụ thuộc 011, 008): mở rộng `scanProject` lấy title/số/repo (sửa port 005a), Dịch ngay ở issue chỉ có mốc thì lấy chi tiết từ GitHub theo yêu cầu (`fetchIssueDetails`, trạng thái "đang lấy nội dung", lỗi `gh`, đồng bộ mốc với `PollCycle`, ADR khi làm) rồi dịch.
-- Lấy lại nội dung mới nhất từ GitHub cho issue đã đóng trước khi dịch (comment phát sinh sau khi đóng) (Câu 5; 023 hoặc 019).
+- **Trang backlog** (xem toàn bộ issue trên board kể cả issue chỉ có mốc, mở rộng `scanProject` lấy title/số/repo) → **023** (M3), dùng lại `LoadIssueOnDemand` của 011.
+- Nút "Tải nội dung" trên trang issue chỉ có mốc (008 AC-13 giữ nguyên); dạng ngắn `owner/repo#123`, số issue trần (Câu 17); issue không nằm trên board (Câu 11); nhiều `GH_HOST`.
+- Nút Dịch ngay tự lấy lại nội dung mới nhất từ GitHub cho issue đã đóng (Câu 5); thay vào đó mở lại bằng URL (Câu 12, 15).
 - Unlisten issue và Dịch ngay cho issue unlisten (006b dùng cơ chế `requested` của 011; 019) (Câu 2).
 - Nút từng khối; "thử lại ngay" cho job đang chờ thử lại (`retrying`); huỷ yêu cầu Dịch ngay (006b).
 - Toast khi Dịch ngay xong (Câu 7).
@@ -267,9 +396,12 @@ Chờ bước design (GATE 2). Yêu cầu tối thiểu từ AC để designer c
 - **Dựng lại `job_content` trong migration với `foreign_keys = ON`.** Bộ chạy migration bọc mỗi file trong `BEGIN IMMEDIATE … COMMIT` (`migrations.ts`); `PRAGMA foreign_keys` không đổi được trong transaction. `job_content` là bảng con (không bảng nào tham chiếu nó) nên `DROP TABLE job_content` không vướng FK; bảng mới có `REFERENCES job (id)` và dữ liệu chép từ bảng cũ đã hợp lệ. Cách kiểm: AC-14 trên DB có dữ liệu, thêm `PRAGMA foreign_key_check` sau migration.
 - **Hono đọc body JSON rỗng và kiểm `Content-Type`.** Cách kiểm: unit AC-10 với `app.request(..., { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })` và với form.
 
+- **Hình dạng lỗi "không tìm thấy" của GraphQL trên GHES.** Theo hành vi đã biết của github.com: `data.repository = null` + `errors[].type = "NOT_FOUND"` ("Could not resolve to a Repository…") khi repo không có / không có quyền, và `repository.issue = null` + `NOT_FOUND` khi số không có hoặc là PR; `gh` thoát mã ≠ 0. Chưa kiểm trên GHES. `classifyGhFailure` hiện chỉ nhận "Could not resolve to an Organization/User" (→ `project_not_found`), nên adapter phải nhận `NOT_FOUND` theo `path` của lỗi và trả `null`. Cách kiểm: trên máy Windows chạy `gh api graphql` với repo/số không tồn tại và số của một PR (hoặc thêm `--issue-url` vào `pnpm -s github-check`, chỉ in mã); ghi vào `docs/spikes/`. Fake `gh` mô phỏng theo kết quả đó.
+- **`repository(owner, name)` với tên repo đã đổi.** Cách kiểm: như trên với tên cũ; không theo thì trả `issue_not_found` (chấp nhận).
+
 ## Câu hỏi mở
 (Trả lời ở GATE 1, 2026-12-02. Không AC nào đổi: spec đã viết theo các khuyến nghị được chọn.)
-- [x] 1. **Phạm vi issue chỉ có mốc.** → **(b)**: 011 chỉ dịch nội dung đã có trong DB. Thêm story **023 "Backlog: xem toàn bộ issue trên board"** vào roadmap (M3, cạnh 010, thứ tự chốt sau): mở rộng `scanProject` lấy title/số/repo, Dịch ngay ở issue chỉ có mốc thì lấy chi tiết theo yêu cầu rồi dịch (phương án (a) chuyển sang đó, cần ADR khi làm). Phụ thuộc 011, 008.
+- [x] 1. **Phạm vi issue chỉ có mốc.** → **(b)**: nút Dịch ngay chỉ dịch nội dung đã có trong DB. **Cập nhật sau GATE 1 (user, 2026-12-02):** gộp *mở issue bằng URL* (lấy chi tiết theo yêu cầu) vào 011; 023 chỉ còn trang backlog, dùng lại cơ chế của 011. Ghi chú gốc: Thêm story **023 "Backlog: xem toàn bộ issue trên board"** vào roadmap (M3, cạnh 010, thứ tự chốt sau): mở rộng `scanProject` lấy title/số/repo, Dịch ngay ở issue chỉ có mốc thì lấy chi tiết theo yêu cầu rồi dịch (phương án (a) chuyển sang đó, cần ADR khi làm). Phụ thuộc 011, 008.
 - [x] 2. **Issue đang unlisten.** → Bỏ khỏi 011; dòng 006b trong roadmap ghi: dùng cơ chế `requested` của 011.
 - [x] 3. **Dịch lại cho "Dịch lỗi".** → Gộp vào cùng nút, kèm vá ca mất dấu `input_too_large` (AC-4, AC-5).
 - [x] 4. **Tự kèm nội dung chưa dịch khi issue cũ có comment mới.** → Dời sang 014 (ghi ở dòng 014 của roadmap). 011 không có AC cho việc này.
@@ -278,22 +410,42 @@ Chờ bước design (GATE 2). Yêu cầu tối thiểu từ AC để designer c
 - [x] 7. **Toast.** → Không toast; chấp nhận mất toast "Issue mới" khi Dịch lại job lỗi của issue mới (mục bị ghi đè thành `requested`).
 - [x] 8. **Ưu tiên.** → Mức 2 cho job có mục `requested`; 014 xếp lại thang khi thêm "liên quan tới tôi".
 - [x] 9. **Câu cố định của 008.** → Giữ nguyên, chỉ thêm nút, không re-lock.
-- [x] 10. **Chặn CSRF rẻ.** → Route `write` bắt buộc `Content-Type: application/json` (415 `unsupported_media_type`), làm ở 011; ghi quy ước vào `apps/app/src/CLAUDE.md` (mục HTTP API), bước 7 của kế hoạch.
+- [x] 10. **Chặn CSRF rẻ.** → Route `write` bắt buộc `Content-Type: application/json` (415 `unsupported_media_type`), làm ở 011; ghi quy ước vào `apps/app/src/CLAUDE.md` (mục HTTP API), bước 13 của kế hoạch.
+
+Câu mới (mở bằng URL, chờ user):
+- [x] 11. **Issue không nằm trên board đang theo dõi:** từ chối (`issue_not_on_board`, không lưu gì) hay vẫn cho xem/dịch. Cho xem thì phải lưu issue không có `project_id` hợp lệ (cột bắt buộc, một project) → đụng 013 (issue ↔ project nhiều-nhiều). **Khuyến nghị: từ chối**, câu thông báo gợi ý chờ chu kỳ poll sau nếu vừa thêm vào board. → **User (2026-12-02): Từ chối.**
+- [x] 12. **Luồng URL luôn gọi GitHub** (kể cả issue đã tải nội dung, làm mới nội dung, cả issue đóng) hay tra DB theo `repo#number` trước và chỉ gọi GitHub khi chưa có. Trade-off: luôn gọi = một đường code, nội dung luôn mới (issue đóng có comment sau khi đóng), tốn ~0,5–3 giây và phụ thuộc `gh`; tra DB trước = nhanh, không cần `gh` cho issue đã có nhưng thêm nhánh + method repository, nội dung issue đóng vẫn cũ. **Khuyến nghị: luôn gọi.** → **User (2026-12-02): Luôn gọi GitHub.**
+- [x] 13. **Vị trí ô nhập URL:** ở `/` (thanh trên cạnh h1 "Inbox", hoặc đầu vùng nội dung). **Khuyến nghị: ở `/`, đầu vùng nội dung**, designer chốt ở GATE 2. → **User (2026-12-02): Ở `/`; vị trí cụ thể designer chốt ở GATE 2.**
+- [x] 14. **Sau khi mở bằng URL:** chỉ mở trang, người dùng tự bấm Dịch ngay (đúng luồng user mô tả), hay tự Dịch ngay luôn. Trade-off: tự dịch bớt một cú bấm nhưng tốn một lần gọi `claude -p` cả khi người dùng chỉ muốn xem bản gốc. **Khuyến nghị: chỉ mở trang.** → **User (2026-12-02): Chỉ mở trang.**
+- [x] 15. **Câu 5 (issue đóng) sau khi có luồng URL:** nút Dịch ngay vẫn không gọi GitHub; muốn nội dung mới nhất của issue đóng thì mở lại bằng URL (nếu Câu 12 = luôn gọi). **Khuyến nghị: giữ Câu 5 như đã chốt**; designer có thể thêm câu phụ gợi ý, không đổi câu đã khoá. → **User (2026-12-02): Giữ Câu 5.**
+- [x] 16. **Cỡ M+ sát L:** làm hai lượt implementer trong cùng story/PR (lượt 1 Dịch ngay, lượt 2 mở bằng URL), hay tách 011b. **Khuyến nghị: hai lượt, một PR**; tách 011b chỉ khi lượt 2 phát sinh thêm (vd. kết quả kiểm `NOT_FOUND` trên GHES khác dự đoán). → **User (2026-12-02): Hai lượt implementer, một PR.**
+- [x] 17. **Dạng nhập khác URL** (`owner/repo#123`, `#123` khi chỉ có một repo). **Khuyến nghị: không**, chỉ URL đầy đủ (dán từ trình duyệt là thao tác thật; dạng ngắn mơ hồ khi board nhiều repo). → **User (2026-12-02): Không, chỉ URL đầy đủ.**
 
 ## Kế hoạch implement
 (Mỗi bước một commit `feat(<ctx>): … (011)`, test xanh sau mỗi bước; e2e của 011 chỉ xanh hết ở cuối.)
+
+**Lượt 1 — Dịch ngay:**
 1. **Migration `0007-job-content-requested.sql`** dựng lại `job_content` với `requested`. AC-14.
 2. **Domain Translation:** `JobItemReason` (+ `requested`), thứ tự `strongerReason`, `jobPriority` mức 2, hàm áp Dịch ngay lên job (`applyRequest`: mở lại `failed` kể cả `input_too_large`, ghi đè `requested` cho mục chọn), `translateNowSelection`. Cập nhật kiểu `TranslationReady`. AC-11, AC-13 (phần domain).
 3. **Port + adapter:** `IssueContentReader.readAll`; `TranslationJobRepository` ghi theo `applyRequest` (tạo / gộp vào `queued` / mở lại `failed`), `claimNext` theo priority mới. Test SQLite `:memory:`. AC-13 (phần repository).
 4. **Application:** use case `TranslateNow` (một `UnitOfWork`: đọc, chọn, ghi; trả `{ kind: "issue_not_found" } | { kind: "queued", count }`); `TranslationWorker` giữ mục `requested` khi issue đóng; `toastDecision` không đổi nhưng thêm test `requested` → `null`. AC-12, AC-13.
 5. **Read model + HTTP:** `IssuePageQuery` thêm `translateNow.count` (dùng `translateNowSelection`); kiểm `Content-Type: application/json` cho mọi route `write` (đặt trong `createApiRouter` để route ghi sau này tự có, 415 `unsupported_media_type`); `POST /api/issues/:id/translate-now` qua `createApiRouter` (`write`), gọi use case, nudge ở nhánh thật (composition root truyền callback sau commit); cập nhật bảng route trong `api-route.test.ts`. AC-10.
-6. **Web:** `api.ts` của `issue-reader` thêm DTO `translateNow` + hàm POST; hook `use-translate-now.ts` (`useMutation`, `invalidateQueries(["translator","issue-page",id])`); component nút + lỗi theo mục UI đã chốt; hàm thuần quyết định hiện nút (có test). AC-1…AC-9.
-7. **Docs:** `ubiquitous-language.md`, `bounded-contexts/translation.md` bỏ dấu draft 011, ghi nhận vào ADR-0012, **thêm quy ước vào mục "HTTP API" của `apps/app/src/CLAUDE.md`: route `access: "write"` bắt buộc `Content-Type: application/json`, sai thì 415 `{ error: "unsupported_media_type" }` (chặn CSRF rẻ tới khi có auth)**, câu trạng thái `CLAUDE.md` (cần user đồng ý), roadmap ✅. `pnpm verify` xanh.
+6. **Web:** `api.ts` của `issue-reader` thêm DTO `translateNow` + hàm POST; hook `use-translate-now.ts` (`useMutation`, `invalidateQueries(["translator","issue-page",id])`); component nút + lỗi theo mục UI đã chốt; hàm thuần quyết định hiện nút (có test). AC-1…AC-9. (Docs của Dịch ngay gộp vào bước 13.)
+**Lượt 2 — mở issue bằng URL** (Câu 16):
+7. **Domain Tracking:** `parseIssueUrl`. AC-22.
+8. **Port + fake trước:** `GitHubGateway.fetchIssueByNumber`; `FakeGitHub` (+ `onBoard: false`, giả lỗi `count` lần); case mới trong contract test chạy với `FakeGitHub`. AC-24 (phần fake).
+9. **Adapter thật:** `GhCliGateway.fetchIssueByNumber` (query `IssueByNumber`, phân trang comment bằng `IssueComments`, `NOT_FOUND` → `null`); `fake-gh.mjs` thêm `operationName` và các ca lỗi; contract test xanh cho cả hai. AC-24.
+10. **Application:** tách logic `refresh` một issue dùng chung khỏi `PollCycle` (test `PollCycle` giữ xanh), use case `LoadIssueOnDemand` theo ADR-0018 (gộp lời gọi chồng), `open-issue-line.ts`. AC-23.
+11. **HTTP + harness:** `POST /api/issues/open-by-url` qua `createApiRouter` (`write`), `GH_HOST` vào composition root (thật: env; fake: `ghes.example`), nudge; `POST /__test__/github/failures`, `seedIssues` nhận `onBoard`, `Harness.failGitHub`; cập nhật `testing-harness.md`. AC-25.
+12. **Web:** feature `open-issue` (đề xuất tên, `tools/translator/features/open-issue/`, gắn vào `InboxPage` qua `index.ts`): form, `useMutation`, điều hướng, lỗi theo mã; hàm thuần ánh xạ mã → copy (có test). AC-15…AC-21.
+13. **Docs:** `ubiquitous-language.md`, `bounded-contexts/translation.md`, `bounded-contexts/tracking.md` bỏ dấu draft 011, ADR-0018 → Accepted sau review, bảng kiểm Windows (mở một issue thật bằng URL, ca `NOT_FOUND`) trong `docs/spikes/diagnose.md`, ghi nhận vào ADR-0012, **thêm quy ước vào mục "HTTP API" của `apps/app/src/CLAUDE.md`: route `access: "write"` bắt buộc `Content-Type: application/json`, sai thì 415 `{ error: "unsupported_media_type" }` (chặn CSRF rẻ tới khi có auth)**, câu trạng thái `CLAUDE.md` (cần user đồng ý), roadmap ✅. `pnpm verify` xanh.
 
-Cỡ ước lượng: **S, sát M** (7 bước, 14 AC: 9 e2e + 5 unit, không harness mới, một migration dựng lại bảng). Phần lấy chi tiết theo yêu cầu ở 023.
+Cỡ ước lượng: **M+, sát L** (13 bước, 25 AC: 16 e2e + 9 unit; 2 năng lực harness; một migration dựng lại bảng; một method port mới có adapter `gh` + fake mức process; ADR-0018). Lượt 1 riêng ≈ S–M, lượt 2 riêng ≈ M.
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-02 | Spec draft 14 AC (9 e2e, 5 unit), không harness mới, không ADR mới. Kiểm code: issue chỉ có mốc (`markOnly`) không có nội dung và không tới được từ UI (danh sách chỉ lấy `contentsLoaded`, 008 AC-19 đã khoá) → khuyến nghị tách phần lấy chi tiết theo yêu cầu (Câu 1 = b); worker đang bỏ job của issue đóng → thêm `JobItem.reason = requested` (migration `0007` dựng lại `job_content`), mục `requested` dịch được khi đóng, không toast; gộp Dịch lại cho job `failed`, vá ca mất dấu `input_too_large`. Cập nhật `ubiquitous-language.md`, `bounded-contexts/translation.md` (draft 011). 10 câu hỏi mở |
 | GATE 1 — trả lời câu hỏi | 2026-12-02 | User trả lời 10 câu theo khuyến nghị: (1) phương án (b), thêm story 023 "Backlog: xem toàn bộ issue trên board" (M3) nhận phần issue chỉ có mốc; (2) unlisten bỏ khỏi 011, ghi vào 006b; (3) gộp Dịch lại + vá `input_too_large`; (4) tự kèm title/body dời sang 014; (5) issue đóng không gọi GitHub; (6) một nút; (7) không toast; (8) priority 2; (9) giữ copy 008, không re-lock; (10) `Content-Type: application/json` (415) cho route write, ghi quy ước vào `apps/app/src/CLAUDE.md`. Không AC nào đổi. Roadmap cập nhật dòng 006b, 011, 014, thêm 023. Spec vẫn draft |
+| Đổi phạm vi | 2026-12-02 | User gộp "mở issue bằng URL" vào 011 (023 chỉ còn trang backlog). Kiểm code: port chỉ có `scanProject` + `fetchIssueDetails(nodeIds)`, issue chỉ có mốc không có `repo`/`number` → method mới `fetchIssueByNumber`; `PollCycle` đọc lại + tính lại quyết định trong transaction → `LoadIssueOnDemand` theo cùng mẫu, ngữ nghĩa `refresh` một issue, mốc `max(M, snapshot.updatedAt)`, không `new_issue` (ADR-0018 Proposed). Thêm AC-15…25 (7 e2e, 4 unit), phản biện 14–21, harness `onBoard: false` + `failGitHub`; không re-lock (008 AC-19 vẫn đúng). Cập nhật `ubiquitous-language.md`, `tracking.md`, roadmap 011/023. Câu 11–17 chờ user. Cỡ M+ sát L. Spec vẫn draft |
+| GATE 1 — duyệt | 2026-12-02 | User trả lời Câu 11–17 theo khuyến nghị (từ chối issue ngoài board; luôn gọi GitHub; vị trí ô URL chốt ở GATE 2; chỉ mở trang; giữ Câu 5; hai lượt implementer một PR; chỉ URL đầy đủ). Không AC nào đổi. Spec approved (25 AC), ADR-0018 Proposed |
