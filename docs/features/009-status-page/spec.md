@@ -434,13 +434,89 @@ Scenario: AC-31 Bảng kiểm Windows
 - Doc cập nhật: `context-map.md` (Operations), `bounded-contexts/operations.md` (mới), `tracking.md` (bản ghi poll, `checkAccess`), `translation.md` (bản ghi lần gọi engine, đếm theo mã).
 
 ## UI (nếu có)
-Chờ bước design (GATE 2). Analyst đề xuất cho designer:
-- Trang `/status` trong `PageLayout`, h1 "Tình trạng"; không có dòng tổng quan (GATE 1); 4 khối: GitHub, Claude CLI, Poll, Hàng đợi dịch (gồm "Lần gọi Claude cuối"); nút "Kiểm lại" ở `TopbarActions`, `aria-busy` khi đang kiểm, giữ nội dung cũ trong lúc kiểm.
-- Mỗi khối có `data-state` (`ok` / `fail` / `unknown` / `overdue`), trạng thái luôn có chữ (`StatusBadge`), gợi ý sửa dạng lệnh copy được (`code`), không mã màu thẳng.
-- Huy hiệu sidebar cạnh "Tình trạng": số vấn đề, nhìn thấy cả ở cửa sổ hẹp, không chỉ màu; phần tử `aria-hidden`, link có `aria-describedby` tới text ẩn "N vấn đề cần xem"; tên link giữ "Tình trạng".
-- State màn hình: loading, error ("status-load-error" + "Thử lại"), có dữ liệu, lỗi làm mới nền, lỗi gửi kiểm lại ("status-recheck-error").
-- `data-testid` đề xuất: `nav-status`, `nav-status-alert`, `status-github`, `status-github-hint`, `status-claude`, `status-claude-hint`, `status-poll`, `status-queue`, `status-engine-last`, `status-recheck`, `status-recheck-error`, `status-load-error`, `status-log-file`.
-- Copy cho từng mã `GitHubFailureReason` (9), `CliConfigProblemCode` (5), `not_runnable` (3), `JobErrorCode` (6), nhãn chu kỳ (BASELINE/OK/PARTIAL/FAIL): bảng copy chốt ở GATE 2, logic chọn câu là hàm thuần `status-labels.ts` có test.
+Chốt ở GATE 2 (2026-12-02). Canvas: https://claude.ai/artifact/7VU1NwVzvaRpoJcN71yKQZ (HTML tĩnh 14 artboard dùng `tokens.css` thật; A1 đủ ổn, A2 ban đầu, A3 nhiều lỗi + huy hiệu 3, A4 tối/trễ, A5 đang kiểm, A5b lỗi gửi, A6 đang tải, A7 lỗi tải, A8–A9 hẹp 720, B1–B4 biến thể khối). **Bỏ so với canvas (user):** câu giới thiệu đầu trang và hai tiêu đề nhóm "Môi trường"/"Hoạt động" — các khối đặt thẳng trong lưới.
+
+### Bố cục
+- **Sidebar:** mục "Tình trạng" dưới "Inbox", icon mới `IconActivity`. Huy hiệu ở mép phải mục: viên thuốc 20px, nền `--status-failed-bg`, chữ `--status-failed`, `IconWarn` 12px + số, `aria-hidden`; dưới 900px huy hiệu đứng ngay sau chữ "Tình trạng".
+- **Topbar** (`PageLayout`): h1 "Tình trạng" (`TopbarTitle`); bên phải chữ "Đang kiểm…" (`role="status"`, rỗng thì ẩn) + nút secondary "Kiểm lại". Ẩn nút khi đang tải và khi lỗi tải.
+- **Thân:** Notice lỗi gửi (nếu có) → nhãn lỗi làm mới nền (nếu có) → lưới 2 cột GitHub | Claude CLI → lưới 2 cột Poll board | Hàng đợi dịch (khối "Lần gọi Claude cuối" ở cuối khối Hàng đợi, ngăn bằng `--border-subtle`) → dòng "File log". Lưới tối đa 1040px, gap `--space-4`; dưới 900px một cột.
+- **Khối:** `section` + `aria-labelledby`, h3 `.t-body-strong`, viền `--border`, `--radius-lg`, padding `--space-4`; `StatusBadge` ở đầu khối; dữ liệu là `dl` (nhãn `--ink-muted`, giá trị `--ink`, `.t-meta`). Hộp lỗi `--status-failed-bg` + `--radius-md`, câu lỗi `--status-failed` `.t-body-strong`, gợi ý `--ink`, lệnh trong `pre` trên `--code-surface`, `user-select: all`. Hộp trễ: token mới `--status-warning(-bg)`.
+- **Hàng đợi:** 3 ô số trên `--surface-1` (`.t-title-page`; số job lỗi > 0 màu `--status-failed`), dưới là danh sách "Job lỗi theo nguyên nhân".
+- **Loading:** skeleton 4 khối + "Đang tải tình trạng…".
+- Giờ render `<time dateTime=ISO>` qua `formatTime`. `dt`/`dd` ghép textContent không khoảng trắng → e2e assert qua testid con.
+
+### Token và primitive (user chốt)
+- Thêm alias `--status-warning` / `--status-warning-bg` vào `tokens.json` (cùng giá trị nhóm translating ở cả sáng/tối), chạy `pnpm tokens`, ghi vào `docs/architecture/design-tokens.md`; cần đồng bộ lại Design System artifact.
+- `StatusBadge` thêm tone `ok` và `warning`. Thêm `.sr-only` (toàn cục trong `base.css` hoặc cục bộ `Sidebar.module.css`). Icon mới `IconActivity`.
+
+### Copy chung
+| Chỗ | Copy |
+|---|---|
+| Mục sidebar / h1 | Tình trạng |
+| Mô tả huy hiệu (ẩn) | {n} vấn đề cần xem |
+| Nút / khi đang kiểm | Kiểm lại / Đang kiểm… |
+| Tiêu đề khối | GitHub · Claude CLI · Poll board · Hàng đợi dịch · Lần gọi Claude cuối |
+| Đang tải | Đang tải tình trạng… |
+| Lỗi tải | "Không tải được tình trạng" / "App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại." / nút "Thử lại" |
+| Lỗi gửi kiểm lại | "Không gửi được yêu cầu kiểm lại" / "App không phản hồi. Kết quả bên dưới là của lần kiểm trước; kiểm tra app còn đang chạy rồi bấm “Kiểm lại”." |
+| Lỗi làm mới nền | Không cập nhật được, đang thử lại… |
+| File log | File log: `{path}` |
+| Nhãn dữ liệu | Tài khoản · Máy chủ (`GH_HOST`) · Kiểm lúc · Phiên bản · File cấu hình · Chu kỳ cuối · Lần thành công cuối · Chu kỳ ("5 phút") · Kết quả chu kỳ cuối |
+| Huy hiệu khối | Chưa kiểm · Đang kiểm… · Đã đăng nhập · Chạy được · Lỗi · Chưa poll · Lấy mốc · Thành công · Một phần · Poll đang trễ |
+
+### Khối GitHub
+Chưa kiểm: "Bấm “Kiểm lại” để kiểm `gh` trên máy này." Lỗi: câu lỗi + gợi ý (`status-github-hint`); "câu chạy lệnh" = "Chạy lệnh này trong terminal rồi bấm “Kiểm lại”:".
+| Mã | Câu lỗi | Gợi ý |
+|---|---|---|
+| not_authenticated | `gh` chưa đăng nhập vào `GH_HOST` | câu chạy lệnh + `gh auth login --hostname {host}` |
+| scope_missing | Token thiếu quyền `read:project` | câu chạy lệnh + `gh auth refresh -s read:project --hostname {host}` |
+| gh_not_found | Không tìm thấy lệnh `gh` | "Cài GitHub CLI (cli.github.com), đăng nhập bằng lệnh dưới, rồi khởi động lại app: app chỉ đọc PATH lúc khởi động." + `gh auth login --hostname {host}` |
+| network | Không kết nối được `GH_HOST` | "Kiểm tra mạng, VPN hoặc proxy tới `{host}` rồi bấm “Kiểm lại”." |
+| timeout | `gh` phản hồi quá lâu | "Máy chủ GitHub có thể đang chậm. Thử lại sau ít phút; nếu vẫn vậy, kiểm tra mạng hoặc VPN." |
+| projects_v2_unsupported | Máy chủ GitHub không hỗ trợ Projects v2 | "App cần GitHub Enterprise Server có Projects v2. Hỏi quản trị viên GHES về phiên bản máy chủ." |
+| project_not_found | Không tìm thấy project trên `GH_HOST` | "Kiểm tra owner và số project trong cấu hình của app, và tài khoản `gh` có quyền xem project." |
+| process_failed | Lệnh `gh` bị lỗi | "Bấm “Kiểm lại”; nếu vẫn lỗi, chạy `pnpm diagnose` để kiểm tra." |
+| bad_output | Không đọc được kết quả từ `gh` | như process_failed |
+
+### Khối Claude CLI
+Chưa kiểm: "Bấm “Kiểm lại” để kiểm file cấu hình và chạy thử `--version` (không gọi model, không tốn lượt dùng)." Chạy được: "Chỉ kiểm cấu hình và `--version`. Claude hết đăng nhập sẽ hiện ở “Lần gọi Claude cuối”."; `version` null → Phiên bản "không đọc được". Đang kiểm lần đầu: huy hiệu "Đang kiểm…", `data-state="unknown"`. Mọi gợi ý cấu hình kết thúc "Sửa xong bấm “Kiểm lại”."
+| Mã | Câu lỗi | Gợi ý |
+|---|---|---|
+| config_missing | Chưa có file cấu hình Claude CLI | "Chép `config/claude-cli.example.json` thành file ở đường dẫn bên dưới, sửa `command` cho đúng máy, rồi bấm “Kiểm lại”." |
+| config_not_json | File cấu hình Claude CLI không phải JSON hợp lệ | "Mở file ở đường dẫn bên dưới và sửa lỗi cú pháp JSON (dấu phẩy thừa, thiếu ngoặc kép…). Sửa xong bấm “Kiểm lại”." |
+| config_invalid + field | File cấu hình Claude CLI sai ở trường `{field}` | quy tắc field + " Sửa xong bấm “Kiểm lại”." |
+| config_invalid (không field) | File cấu hình Claude CLI sai định dạng | "File phải là một object JSON. Sửa xong bấm “Kiểm lại”." |
+| forbidden_flag | `args` chứa cờ không được phép | "App tự đặt các cờ khi dịch và chặn cờ cho model dùng tool. Xoá các cờ như `-p`, `--tools`, `--output-format`, `--dangerously-skip-permissions` khỏi `args`. Sửa xong bấm “Kiểm lại”." |
+| command_cmd_bat | `command` không được là file .cmd hoặc .bat | "App không chạy qua shell. Trỏ `command` tới `claude.exe`, hoặc tới `node` và đặt đường dẫn `cli.js` của Claude Code ở đầu `args`. Sửa xong bấm “Kiểm lại”." |
+| not_found | Không chạy được lệnh trong cấu hình | "Không tìm thấy chương trình ở `command`. Kiểm tra đường dẫn trong file cấu hình. Sửa xong bấm “Kiểm lại”." |
+| timeout | Lệnh trong cấu hình chạy quá thời gian (30 giây) | "Mở terminal, chạy `command` + `args` trong file cấu hình kèm `--version` để xem lệnh có bị treo hay chờ nhập gì không." |
+| process_failed | Lệnh trong cấu hình thoát với lỗi | "Mở terminal, chạy `command` + `args` trong file cấu hình kèm `--version` để xem thông báo lỗi." |
+
+Quy tắc field: `command` "phải là chuỗi không rỗng." · `args` "phải là mảng chuỗi (tối đa 50 phần tử)." · `timeoutSeconds` "phải là số nguyên từ 10 đến 1800." · `concurrency` "phải là số nguyên từ 1 đến 4." · `maxInputChars` "phải là số nguyên từ 100 đến 200000." · `env` "phải là object: tên biến (chữ, số, _) → chuỗi."
+
+### Khối Poll board
+- Chưa có chu kỳ: "Chưa có chu kỳ poll nào". BASELINE: "Lần đầu chỉ ghi mốc thời gian, không báo issue cũ." PARTIAL: "Một số issue chưa lấy được chi tiết; chu kỳ sau sẽ thử lại."
+- FAIL: "Chu kỳ cuối lỗi: " + câu theo mã (`github:<r>` dùng câu lỗi GitHub; `storage` → "Lỗi ghi cơ sở dữ liệu của app"; `internal` → "Lỗi nội bộ của app"). Dòng mã: "Mã lỗi `{reason}`. App tự thử lại ở chu kỳ sau" + (mã github) "; xem gợi ý ở khối GitHub và bấm “Kiểm lại”" + ".". Lần thành công cuối chưa có → "chưa có".
+- Trễ: tiêu đề "Không có chu kỳ mới trong hơn {3×interval} phút"; thân "Gấp 3 lần chu kỳ {interval} phút. App có thể bị treo, hoặc máy vừa thức dậy sau khi ngủ. Nếu không tự hết, khởi động lại app."
+- Vừa FAIL vừa trễ → hiện theo FAIL (`data-state="fail"`).
+
+### Khối Hàng đợi dịch
+Ô số: "{n} job lỗi" / "{n} đang chờ" / "{n} đang dịch". Danh sách "Job lỗi theo nguyên nhân", cuối danh sách: "Mở từng issue và bấm “Dịch lại” để thử lại." Mỗi hàng = nhãn + `mã` + số + gợi ý:
+| Mã | Nhãn | Gợi ý |
+|---|---|---|
+| not_configured | Claude CLI chưa được cấu hình | Xem khối Claude CLI. |
+| input_too_large | Nội dung quá dài | Tăng `maxInputChars` trong file cấu hình Claude CLI nếu cần dịch issue dài. |
+| timeout | Quá thời gian | Tăng `timeoutSeconds` trong file cấu hình Claude CLI nếu lặp lại. |
+| process_failed | Claude CLI lỗi | Chạy thử `claude` trong terminal: có thể cần đăng nhập lại. |
+| bad_output | Kết quả dịch không hợp lệ | Thường tự hết khi dịch lại. |
+| internal | Lỗi nội bộ | Xem file log của app. |
+
+### Khối Lần gọi Claude cuối
+Chưa gọi: "Chưa gọi lần nào". Thành công: huy hiệu "Thành công", "Lúc {giờ}". Lỗi: "{nhãn} · mã `{outcome}` · lúc {giờ}", dòng dưới "Job tự thử lại theo lịch. {gợi ý}". `input_too_large`: `data-state="ok"`, huy hiệu trung tính "Nội dung quá dài", "Lúc {giờ} · mã `input_too_large`. Lỗi của một issue, Claude CLI vẫn chạy bình thường." (user chốt).
+
+### data-testid
+- Theo spec: `nav-status`; `nav-status-alert` (span `aria-hidden`, nội dung = số; link `aria-describedby="nav-status-alert-desc"` → span `.sr-only` "{n} vấn đề cần xem"); `status-github` / `status-claude` (`data-state` = `unknown|ok|fail`), `status-poll` (thêm `overdue`); `status-github-hint`, `status-claude-hint`; `status-queue` (không `data-state`); `status-engine-last` (`role="group"`, `data-state`); `status-recheck` (đang kiểm: `disabled` + `aria-busy="true"`, tên luôn "Kiểm lại"); `status-recheck-error`, `status-load-error` (Notice `role="alert"`); `status-log-file` (không render khi `logFile` null).
+- Mới: `status-loading` (`aria-busy`), `status-refresh-error` (`role="status"`), `status-page` (trên `main`, tuỳ chọn); `status-github-message` (`data-reason`), `status-github-login`, `status-github-host`, `status-github-checked-at`; `status-claude-message` (`data-code`), `status-claude-version`, `status-claude-config-path`, `status-claude-checked-at`; `status-poll-empty`, `status-poll-result` (`data-result` = BASELINE/OK/PARTIAL/FAIL), `status-poll-reason`, `status-poll-last-at`, `status-poll-last-success`, `status-poll-interval`, `status-poll-overdue`; `status-queue-failed`, `status-queue-queued`, `status-queue-running`, `status-queue-reason` (`data-reason`, mỗi mã một hàng); `status-engine-outcome`.
 
 ## Câu hỏi mở
 Đã chốt ở GATE 1 (2026-12-02): Câu 1 giữ log trong 009; Câu 2 cỡ M giữ đủ; Câu 3 cấu hình + `--version`, "Thử dịch mẫu" để 013/021; Câu 4 đếm theo mã; Câu 5 giữ "Lần gọi Claude cuối"; Câu 6 chỉ kiểm khi khởi động + nút; Câu 7 trễ = 3 × `pollIntervalMin`; Câu 8 toast khi hỏng → 021; Câu 9 **thêm huy hiệu sidebar**; Câu 10 đếm toast lỗi → 021; Câu 11 1 MiB × 5 file cố định; Câu 12 ISO UTC. Thêm: bỏ dòng tổng quan trên trang.
@@ -473,3 +549,4 @@ Chờ bước design (GATE 2). Analyst đề xuất cho designer:
 | GATE 1 — trả lời câu hỏi | 2026-12-02 | User: giữ log trong 009, cỡ M giữ đủ, kiểm Claude cấu hình + `--version`, kiểm khi khởi động + nút, trễ = 3 × interval, **bỏ AC tổng quan**, **thêm huy hiệu sidebar**, log 1 MiB × 5 / ISO UTC, toast khi hỏng + đếm toast lỗi → 021. Spec đánh số lại 31 AC (15 e2e, 9 unit, 7 log file); thêm `statusProblems` (Operations domain), `GET /api/status/summary`, `ToolNavItem.useBadge`, testid `nav-status-alert`; huy hiệu không đổi tên truy cập link (aria-describedby) → không re-lock 008. Còn Câu 13 (job lỗi có tính vào huy hiệu?). Spec vẫn draft |
 | GATE 1 — duyệt | 2026-12-02 | User duyệt spec; Câu 13: job lỗi **không** làm sáng huy hiệu. Trạng thái approved |
 | 2 Design | 2026-12-02 | Designer không có tool Artifact → canvas HTML tĩnh 14 artboard (tokens.css thật), orchestrator publish: https://claude.ai/artifact/7VU1NwVzvaRpoJcN71yKQZ (slug 34904d06-7f6b-4a74-a93e-297122f2481e; không gắn design system qua Design Artifact). Chờ GATE 2 |
+| GATE 2 — duyệt | 2026-12-02 | User duyệt canvas. Giữ: câu hướng dẫn theo mã, nhãn lỗi làm mới nền, `IconActivity` + tone `ok`/`warning`; bỏ câu giới thiệu và tiêu đề nhóm; thêm token `--status-warning(-bg)`; `input_too_large` ở lần gọi Claude cuối = `data-state="ok"`. Mục UI cập nhật, AC không đổi hành vi |
