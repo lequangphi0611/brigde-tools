@@ -198,11 +198,13 @@ export class TranslationWorker {
   }
 
   private async runDrain(): Promise<TranslationReport> {
-    this.tally = { ok: 0, retried: 0, failed: 0, skipped: 0 };
+    // Không reset tally ở đầu: job bắt đầu bằng `pump()` trước đó và đã xong trước lần drain này vẫn được tính (006b, AC-B11).
     this.pump();
     while (this.inFlight.size > 0) await Promise.race([...this.inFlight]);
     const counts = this.deps.repository.counts();
-    return { ...this.tally, remaining: counts.queued + counts.running };
+    const report = { ...this.tally, remaining: counts.queued + counts.running };
+    this.tally = { ok: 0, retried: 0, failed: 0, skipped: 0 };
+    return report;
   }
 
   private async run(job: TranslationJob): Promise<void> {

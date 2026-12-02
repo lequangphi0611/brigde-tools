@@ -218,7 +218,9 @@ describe("AC-5 tối đa N job cùng lúc", () => {
     expect(env.probe.calls).toHaveLength(3);
     expect(env.probe.pending).toHaveLength(2);
     await releaseAll();
-    expect(await env.worker.drain()).toMatchObject({ remaining: 0 });
+    // Job xong trước lần drain (bắt đầu bằng pump) vẫn được tính vào báo cáo; lần drain sau bắt đầu từ 0.
+    expect(await env.worker.drain()).toMatchObject({ ok: 3, remaining: 0 });
+    expect(await env.worker.drain()).toMatchObject({ ok: 0, remaining: 0 });
     expect(env.probe.maxActive).toBe(2);
     expect(env.repo.list()).toEqual([]);
   });
