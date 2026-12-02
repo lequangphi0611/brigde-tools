@@ -1,6 +1,6 @@
 # Bounded Context: Operations (vận hành) — draft 009
 
-Vị trí: `apps/app/src/contexts/operations/{domain,application,infrastructure}`. Supporting. Quyết định: ADR-0019 (Proposed).
+Vị trí: `apps/app/src/contexts/operations/{domain,application,infrastructure}`. Supporting. Quyết định: ADR-0019 (Accepted).
 
 Mục đích: trả lời "môi trường chạy của app có dùng được không" (`gh`, Claude CLI) cho trang tình trạng (009), wizard onboarding (013, bước kiểm `gh`/`claude`) và trang tình trạng đầy đủ (021). Không theo dõi issue, không dịch.
 

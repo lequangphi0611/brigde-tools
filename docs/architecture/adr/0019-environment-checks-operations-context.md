@@ -1,6 +1,6 @@
 # ADR-0019: Kiểm môi trường dùng chung (`gh`, Claude CLI) trong context Operations
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-02, sau review 009)
 - Ngày: 2026-12-02
 - Liên quan: story 009 (trang tình trạng), 013 (wizard onboarding, dùng lại), 021 (trang tình trạng đầy đủ), ADR-0003 (runner Claude CLI), ADR-0010 (`GitHubGateway` qua `gh api graphql`), ADR-0013 (read model), ADR-0017 (quyền theo route)
 

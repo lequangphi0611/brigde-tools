@@ -1,6 +1,6 @@
 # 009 — Trang tình trạng tối thiểu + huy hiệu cảnh báo + ghi log ra file
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Operations (context mới, supporting: kiểm môi trường `gh` + Claude CLI, ADR-0019 Proposed); Tracking (ghi `PollRecord` sau mỗi chu kỳ, `pollOverdue`, `GitHubGateway.checkAccess`); Translation phía app (ghi `EngineRunRecord`, đếm job lỗi theo mã); core-translate (`probeClaudeCliVersion` trong runner, ADR-0003); read model `StatusQuery` (ADR-0013); web `tools/translator/features/status`. web shell (`ToolNavItem.useBadge`, huy hiệu sidebar); log file: hạ tầng dùng chung
 - Cần UI: có
 
@@ -553,3 +553,5 @@ Chưa gọi: "Chưa gọi lần nào". Thành công: huy hiệu "Thành công", 
 | 3 Khoá hành vi | 2026-12-02 | 18 test e2e (AC-1…15), đỏ 18/18 vì thiếu tính năng (orchestrator tự chạy). User duyệt GATE 3, `pnpm e2e:lock` |
 | 4 Implement | 2026-12-02 | 4 lượt implementer: backend nền (ae4b990..f29eed5), Operations + API (f74a58d..9352511), web + docs (bfbf2b6, 85d2307), log file (52cf420, 33efbf5). Lệch: `ControllableClock.INITIAL` → 2026-12-01T03:00Z (khớp "Dữ liệu chung"); lỗi listen in qua log (stdout) thay vì stderr |
 | 5 Verify | 2026-12-02 | Orchestrator chạy `pnpm verify`: xanh — typecheck, 1167 unit, lock OK, 69/69 e2e |
+| 6 Review | 2026-12-02 | Vòng 1: CHANGES_REQUESTED (must-fix xoay vòng log lặp FAIL, should-fix wireMain + `[check]` một chỗ, 6 nit) → sửa hết. Vòng 2: APPROVE, 2 nit → sửa (322ebba) |
+| 7 PR | 2026-12-02 | Spec done, roadmap ✅, ADR-0019 Accepted (user đồng ý). GATE 4 duyệt tạo PR |
