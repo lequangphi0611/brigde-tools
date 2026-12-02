@@ -128,6 +128,20 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
         return c.json({ error: "github_failed", reason: result.reason }, 502);
     }
   });
+  // Tải nội dung issue chỉ có mốc từ backlog (023, ADR-0022): theo node id.
+  api.route("POST", "/api/issues/:id/load", { tool: "translator", access: "write" }, async (c) => {
+    const result = await deps.loadIssue(c.req.param("id") ?? "");
+    switch (result.kind) {
+      case "opened":
+        return c.json({ issueId: result.issueId });
+      case "issue_not_found":
+        return c.json({ error: "issue_not_found" }, 404);
+      case "issue_unavailable":
+        return c.json({ error: "issue_unavailable" }, 404);
+      case "github_failed":
+        return c.json({ error: "github_failed", reason: result.reason }, 502);
+    }
+  });
   // Màn onboarding + guard `/` (022): chỉ đọc cấu hình.
   api.route("GET", "/api/onboarding", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.onboarding.get()));
   // Trang tình trạng (009). GET không bao giờ kích hoạt kiểm (spawn); chỉ POST (write) mới chạy.

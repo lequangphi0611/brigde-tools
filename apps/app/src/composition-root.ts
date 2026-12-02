@@ -36,7 +36,8 @@ import { cliConcurrency } from "./contexts/translation/infrastructure/cli-concur
 import { SqliteTranslationJobRepository } from "./contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { TrackingIssueContentReader } from "./contexts/translation/infrastructure/tracking-issue-content-reader.ts";
 import { ScriptedTranslator } from "./test-harness/scripted-translator.ts";
-import { LoadIssueOnDemand, type OpenIssueResult } from "./contexts/tracking/application/load-issue-on-demand.ts";
+import { LoadIssueOnDemand, type LoadIssueResult, type OpenIssueResult } from "./contexts/tracking/application/load-issue-on-demand.ts";
+import { formatLoadIssueLine } from "./contexts/tracking/application/load-issue-line.ts";
 import { formatOpenIssueLine } from "./contexts/tracking/application/open-issue-line.ts";
 import { TranslateNow, type TranslateNowResult } from "./contexts/translation/application/translate-now.ts";
 import { CancelIssueTranslation, type CancelIssueTranslationResult } from "./contexts/translation/application/cancel-issue-translation.ts";
@@ -131,6 +132,8 @@ export interface Deps {
   translateNow: (issueId: string) => TranslateNowResult;
   /** Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
   openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
+  /** Tải nội dung issue theo node id từ backlog (023, ADR-0022): như `openIssueByUrl`, in một dòng `[load-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
+  loadIssue: (issueId: string) => Promise<LoadIssueResult>;
   /** Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. */
   readState: { markRead: MarkIssueRead; markUnread: MarkIssueUnread; markAllRead: MarkAllRead; relisten: RelistenIssue };
   /**
@@ -412,6 +415,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
+      loadIssue: (issueId) => openIssueUseCase.load(issueId),
       harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher },
     };
   }
@@ -517,6 +521,18 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
         throw e;
       }
       log(formatOpenIssueLine(result));
+      if (result.kind === "opened" && result.events > 0) translationWorker.nudge();
+      return result;
+    },
+    loadIssue: async (issueId) => {
+      let result: LoadIssueResult;
+      try {
+        result = await openIssueUseCase.load(issueId); // đã commit
+      } catch (e) {
+        log("[load-issue] FAIL reason=internal");
+        throw e;
+      }
+      log(formatLoadIssueLine(result));
       if (result.kind === "opened" && result.events > 0) translationWorker.nudge();
       return result;
     },

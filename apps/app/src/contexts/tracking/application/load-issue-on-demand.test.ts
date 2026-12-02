@@ -251,3 +251,79 @@ describe("LoadIssueOnDemand: kết quả khác", () => {
     expect(env.fetchCalls).toBe(2);
   });
 });
+
+describe("023 AC-7 LoadIssueOnDemand.load(issueId)", () => {
+  it("snapshot mới hơn mốc: opened events 1 (new_comment), nội dung từ snapshot, project gốc giữ, thẻ không đổi", async () => {
+    await env.baseline({ issue: issue("I_E", "10:00", { comments: [cm("C0", "09:00")] }) });
+    const cardBefore = env.repo.listIssueCards(["I_E"]).get("I_E");
+    const originBefore = env.repo.getIssue("I_E")?.projectId;
+    env.board({ issue: issue("I_E", "12:00", { comments: [cm("C0", "09:00"), cm("Cn", "11:00")] }) });
+    const r = await env.useCase().load("I_E");
+    expect(r).toEqual({ kind: "opened", issueId: "I_E", events: 1 });
+    expect(env.repo.getIssue("I_E")).toMatchObject({ contentsLoaded: true, repo: "acme/web", number: 21, url: URL21, projectId: originBefore });
+    expect(env.bus.published).toHaveLength(1);
+    expect(env.bus.published[0]).toMatchObject({ type: "ContentChanged", reason: "new_comment", projectId: originBefore, contentIds: ["comment:Cn"] });
+    expect(env.repo.listIssueCards(["I_E"]).get("I_E")).toEqual(cardBefore);
+    expect(env.bus.published.some((e) => e.type === "IssueDiscovered")).toBe(false);
+    await env.poll();
+    expect(env.summary()).toEqual(["new_comment:comment:Cn"]);
+  });
+
+  it("snapshot không mới hơn mốc: opened events 0, nội dung lưu im lặng", async () => {
+    await env.baseline({ issue: issue("I_E", "10:00", { comments: [cm("Ce", "09:00")] }) });
+    expect(await env.useCase().load("I_E")).toEqual({ kind: "opened", issueId: "I_E", events: 0 });
+    expect(env.repo.getIssue("I_E")?.contentsLoaded).toBe(true);
+    expect(env.repo.listContents("I_E").map((c) => c.id)).toContain("comment:Ce");
+    expect(env.bus.published).toEqual([]);
+  });
+
+  it("issue đóng hiệu lực và issue không theo dõi: lưu im lặng, closed giữ", async () => {
+    await env.baseline({ issue: issue("I_K", "10:00", { number: 1 }), state: "CLOSED" }, { issue: issue("I_U", "10:00", { number: 2 }) });
+    env.repo.setListening("I_U", false);
+    env.board(
+      { issue: issue("I_K", "12:00", { number: 1, comments: [cm("Ck", "11:00")] }), state: "CLOSED" },
+      { issue: issue("I_U", "12:00", { number: 2, comments: [cm("Cu", "11:00")] }) },
+    );
+    expect(await env.useCase().load("I_K")).toEqual({ kind: "opened", issueId: "I_K", events: 0 });
+    expect(env.repo.getIssue("I_K")).toMatchObject({ closed: true, contentsLoaded: true });
+    expect(await env.useCase().load("I_U")).toEqual({ kind: "opened", issueId: "I_U", events: 0 });
+    expect(env.repo.getIssue("I_U")?.contentsLoaded).toBe(true);
+    expect(env.bus.published).toEqual([]);
+  });
+
+  it("id không có → issue_not_found, không gọi GitHub", async () => {
+    await env.baseline();
+    expect(await env.useCase().load("khong-co")).toEqual({ kind: "issue_not_found" });
+    expect(env.detailCalls).toBe(0);
+  });
+
+  it("GitHub không trả issue (missing) → issue_unavailable, DB không đổi", async () => {
+    await env.baseline({ issue: issue("I_E", "10:00") });
+    env.board();
+    const before = env.repo.getIssue("I_E");
+    expect(await env.useCase().load("I_E")).toEqual({ kind: "issue_unavailable" });
+    expect(env.repo.getIssue("I_E")).toEqual(before);
+    expect(env.repo.listContents("I_E")).toEqual([]);
+  });
+
+  it("GitHubFailure → github_failed, DB không đổi; lỗi khác ném lên", async () => {
+    await env.baseline({ issue: issue("I_E", "10:00") });
+    const before = env.repo.getIssue("I_E");
+    env.github.failNext(1, "network");
+    expect(await env.useCase().load("I_E")).toEqual({ kind: "github_failed", reason: "network" });
+    expect(env.repo.getIssue("I_E")).toEqual(before);
+    env.github.fetchIssueDetails = async () => {
+      throw new Error("boom");
+    };
+    await expect(env.useCase().load("I_E")).rejects.toThrow("boom");
+  });
+
+  it("hai lời gọi chồng cùng id → một lần fetchIssueDetails", async () => {
+    await env.baseline({ issue: issue("I_E", "10:00") });
+    const uc = env.useCase();
+    const [a, b] = await Promise.all([uc.load("I_E"), uc.load("I_E")]);
+    expect(a).toMatchObject({ kind: "opened" });
+    expect(b).toMatchObject({ kind: "opened" });
+    expect(env.detailCalls).toBe(1);
+  });
+});

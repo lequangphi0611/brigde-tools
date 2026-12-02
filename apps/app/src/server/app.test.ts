@@ -233,6 +233,51 @@ describe("011 AC-25 POST /api/issues/open-by-url", () => {
   });
 });
 
+describe("023 AC-8 POST /api/issues/:id/load", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const load = (id: string, init?: RequestInit) => app.request(`/api/issues/${id}/load`, { method: "POST", ...(init ?? { headers: JSON_HEADERS, body: "{}" }) });
+  const E = snap("I_E", { number: 21, repo: "acme/web", title: "古い課題E", url: "https://ghes.example/acme/web/issues/21" });
+
+  async function seedMarkOnly() {
+    await post("/reset");
+    await post("/github/issues", [E]);
+    await post("/poll");
+  }
+
+  it("200 {issueId}; 404 issue_not_found; 404 issue_unavailable; 502 github_failed + reason", async () => {
+    await seedMarkOnly();
+    const ok = await load("I_E");
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ issueId: "I_E" });
+    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 2 });
+
+    const none = await load("khong-co");
+    expect(none.status).toBe(404);
+    expect(await none.json()).toEqual({ error: "issue_not_found" });
+
+    await seedMarkOnly();
+    await post("/github/issues", []);
+    const gone = await load("I_E");
+    expect(gone.status).toBe(404);
+    expect(await gone.json()).toEqual({ error: "issue_unavailable" });
+
+    await post("/github/failures", { count: 1, reason: "network" });
+    const failed = await load("I_E");
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toEqual({ error: "github_failed", reason: "network" });
+  });
+
+  it("415 khi thiếu Content-Type JSON, không gọi GitHub", async () => {
+    await seedMarkOnly();
+    for (const init of [{ body: "{}" }, { headers: { "content-type": "application/x-www-form-urlencoded" }, body: "a=b" }]) {
+      const res = await load("I_E", init);
+      expect(res.status).toBe(415);
+      expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+    }
+    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 0 });
+  });
+});
+
 describe("009 AC-23 /api/status*", () => {
   const json = { "content-type": "application/json" };
   const claudeFake = () => deps.harness!.claudeCliProbe;

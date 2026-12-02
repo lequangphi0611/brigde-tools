@@ -414,6 +414,30 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.deps.storage.close();
   });
 
+  it("023 AC-8 loadIssue: một dòng [load-issue] không lộ id/repo/title; events > 0 thì nudge đúng một lần; lỗi lạ → FAIL reason=internal", async () => {
+    const a = bootQueue();
+    const nudge = vi.spyOn(a.deps.translationWorker!, "nudge");
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.deps.scheduler!.stop();
+    const base = a.fixture(false);
+    const first = base.items[0] as Extract<GitHubFixture["items"][number], { kind: "issue" }>;
+    a.setFixture({ ...base, items: [{ ...first, issue: { ...first.issue, updatedAt: "2026-11-05T00:00:00Z", comments: [{ nodeId: "C_new", author: "u", body: "BODY-SECRET", createdAt: "2026-11-04T00:00:00Z", updatedAt: "2026-11-04T00:00:00Z" }] } }, ...base.items.slice(1)] });
+    nudge.mockClear();
+    a.lines.length = 0;
+    expect(await a.deps.loadIssue("I_1")).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
+    expect(nudge).toHaveBeenCalledTimes(1);
+    expect(await a.deps.loadIssue("I_2")).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
+    expect(await a.deps.loadIssue("khong-co")).toEqual({ kind: "issue_not_found" });
+    expect(nudge).toHaveBeenCalledTimes(1);
+    expect(a.lines).toEqual(["[load-issue] OK events=1", "[load-issue] OK events=0", "[load-issue] NOT_FOUND"]);
+    expect(a.lines.join("\n")).not.toMatch(/ghes|o\/r|I_1|SECRET/);
+    a.deps.storage.raw.exec("PRAGMA foreign_keys = OFF; DROP TABLE issue");
+    a.lines.length = 0;
+    await expect(a.deps.loadIssue("I_1")).rejects.toThrow();
+    expect(a.lines).toEqual(["[load-issue] FAIL reason=internal"]);
+  });
+
   it("011 openIssueByUrl: use case ném lỗi lạ → một dòng [open-issue] FAIL reason=internal rồi ném lại", async () => {
     const a = bootQueue();
     a.deps.scheduler!.start();
