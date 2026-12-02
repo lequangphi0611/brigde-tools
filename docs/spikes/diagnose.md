@@ -173,6 +173,8 @@ Chạy `pnpm start` (không phải `pnpm dev`, vốn chỉ chạy fake). Dòng c
 | 7 | Bỏ `GH_HOST` rồi chạy | `[startup] FAIL gh_host_unset` |
 | 8 | Từ 022: đặt `config.json` = `{}` (không có khoá `project`), chạy `pnpm start`; mở `http://localhost:4317/` | `listening on …`, rồi đúng một dòng `[poll] IDLE no_project`, không `[startup] FAIL`, không dòng `[poll]` nào nữa; dòng IDLE cũng có trong `logs/app.log`. Trình duyệt chuyển sang `/onboarding` ("Chưa có project nào", hiện đường dẫn file); `/status` khối Poll "Chưa có project", không cảnh báo poll. Thêm khối `project`, chạy lại: `/` vào Inbox, `[poll] BASELINE …`. File `config.json` bị thiếu hẳn vẫn là `[startup] FAIL config_missing`; `"project": null` là `config_invalid field=project` |
 
+Từ 013a mỗi dòng `[poll]` có `project=<seq>` ngay sau trạng thái (ví dụ `[poll] BASELINE project=1 issues=…`; số hiệu do app cấp, tra tên project ở `/status`) và trước dòng `[poll]` đầu có đúng một dòng `[projects] SYNC active=<n> added=<a> updated=<u> removed=<r>`; các bảng dưới vẫn đúng với phần còn lại của dòng.
+
 Dòng `[poll]` (chỉ mã và số đếm, không owner, số project, hostname, tên field/Status, title, nội dung):
 
 | Trường | Ý nghĩa |
@@ -190,6 +192,25 @@ Dòng `[poll]` (chỉ mã và số đếm, không owner, số project, hostname,
 Lỗi khởi động (exit 2): `[startup] FAIL gh_host_unset` · `data_dir_invalid data=<nguồn>` · `config_missing` (kèm dòng riêng `[startup] config=<đường dẫn>`) · `config_invalid field=<field>` (`(root)` = không phải JSON/object; field như `project.number`, `pollIntervalMin`, `project.closedStatuses.0`). Lưu ý: lỗi đọc `config.json` khác "không có file" (không có quyền, đường dẫn là thư mục, `EPERM`) hiện in `config_invalid field=(root)`, không phải `config_missing`. Lỗi lưu trữ (exit 1): `[storage] FAIL <reason>[ migration=N][ sqlite=C]: <message>` kèm dòng riêng `[storage] db=<đường dẫn>`. `gh` chưa đăng nhập / thiếu scope / mạng lỗi không chặn khởi động: chu kỳ in `[poll] FAIL github:<reason> ms=…` rồi thử lại chu kỳ sau.
 
 Ghi số đo vào `docs/spikes/projects-v2-polling.md` (Lần 5). `closed=` ở bước 1 lệch số thấy trên board thì kiểm `closedStatuses` và tên field.
+
+## Kiểm nhiều project (013a, AC-23)
+
+Kiểm trên máy Windows thật, `pnpm start`, hai project Projects v2 trên GHES (ít nhất một issue thử nằm trên cả hai board). Chỉ gõ lại các dòng trạng thái (`[projects]`, `[poll]`, `[startup]`, `[storage]`), không owner, không title. Không chặn merge.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Nâng cấp tại chỗ: giải nén bản mới đè lên, giữ `dataDir` cũ (DB migration 9, `config.json` có khoá `project`), `pnpm start` | `[projects] SYNC active=1 added=0 updated=<0\|1> removed=0`, rồi `[poll] OK project=1 …` (không phải `BASELINE`); không toast nào cho issue cũ |
+| 2 | Đổi `project` thành `projects: [ <khối cũ>, <project thứ hai> ]`, khởi động lại | `added=1`; vòng đầu `[poll] OK project=1 …` và `[poll] BASELINE project=2 …`; không toast; `/status` có danh sách 2 project (`#1`, `#2`, tên đúng) |
+| 3 | Thêm một issue thử vào cả hai board | Đúng một toast, dòng 2 là tên project `#1`; vòng sau không toast thêm |
+| 4 | Nếu project thứ hai có `closedStatuses`: chuyển issue thử sang cột đóng ở một board, thêm comment | Trang issue vẫn có bản dịch comment (đóng hiệu lực = đóng trên mọi board) |
+| 5 | Sửa `number` của project thứ hai thành số không tồn tại, khởi động lại | Mỗi vòng `[poll] FAIL project=2 github:project_not_found …` còn `[poll] OK project=1 …` vẫn chạy; `/status` báo lỗi, dòng `#2` là "Lỗi" |
+| 6 | Xoá phần tử thứ hai khỏi `projects`, khởi động lại | `removed=1`, chỉ còn dòng `project=1` |
+| 7 | Để cả `project` lẫn `projects` | `[startup] FAIL config_invalid field=projects` |
+| 8 | Mở `<dataDir>\logs\app.log` | Có các dòng `[projects]` và `[poll] … project=` |
+
+Cần kiểm chứng: cùng một issue trên hai board trả cùng `nodeId` qua hai `scanProject` (bước 3: một toast duy nhất chứng minh); Status là của project item, mỗi board một giá trị (bước 4). Ghi kết quả bên dưới khi chạy.
+
+Kết quả: (chưa chạy)
 
 ## Kiểm hàng đợi dịch (006/006c)
 
