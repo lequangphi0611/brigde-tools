@@ -475,3 +475,29 @@ describe("AC-27 dòng log không lộ dữ liệu", () => {
     expect(lines.map((l) => l.split(" ")[1])).toEqual(["BASELINE", "OK", "FAIL"]);
   });
 });
+
+describe("AC-20: tên project", () => {
+  const setTitle = (e: Env, title: unknown) => {
+    e.github.fixture = { ...e.github.fixture, project: { ...e.github.fixture.project, title } as GitHubFixture["project"] };
+  };
+
+  it("lưu title ở chu kỳ lấy mốc và chu kỳ thường, đổi tên thì cập nhật, thiếu title giữ giá trị cũ, log không có tên", async () => {
+    const e = new Env();
+    e.board([{ issue: issue("A", "09") }]);
+    setTitle(e, "開発ボード");
+    const baseline = await e.run();
+    expect(baseline.status).toBe("BASELINE");
+    expect(e.repo.getProject(e.pid)?.title).toBe("開発ボード");
+
+    setTitle(e, "新ボード");
+    const ok = await e.run();
+    expect(e.repo.getProject(e.pid)?.title).toBe("新ボード");
+    expect(formatPollLine(ok)).not.toContain("新ボード");
+
+    for (const bad of [undefined, 7]) {
+      setTitle(e, bad);
+      expect((await e.run()).status).toBe("OK");
+      expect(e.repo.getProject(e.pid)?.title).toBe("新ボード");
+    }
+  });
+});

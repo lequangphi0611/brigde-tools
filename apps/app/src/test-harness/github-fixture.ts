@@ -30,7 +30,8 @@ export type FixtureItem =
   | { readonly kind: "inaccessible" };
 
 export interface GitHubFixture {
-  readonly project: ProjectRef;
+  /** `title` = `ProjectV2.title`; bỏ trống = board không trả tên (ProjectScan.title = null). */
+  readonly project: ProjectRef & { readonly title?: string | null };
   readonly statusField: FixtureStatusField | null;
   readonly items: readonly FixtureItem[];
   /** Issue tồn tại (đọc được bằng nodes(ids)) nhưng không nằm trên board. */

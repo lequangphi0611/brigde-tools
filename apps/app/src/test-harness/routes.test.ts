@@ -113,3 +113,24 @@ describe("008 giữ lần dịch, bắt đầu dịch không chờ, seed state",
     expect(deps.storage.raw.prepare("SELECT closed FROM issue WHERE id = 'A'").get()).toMatchObject({ closed: 1 });
   });
 });
+
+describe("007 /__test__/translate gửi toast sau khi dịch xong", () => {
+  it("issue mới: dịch xong rồi đúng 1 toast với tên project Fake Project; reset xoá toast và hàng toast", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = async (path: string, body?: unknown) =>
+      app.request(`/__test__${path}`, { method: "POST", ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z")]);
+    await post("/poll");
+    await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z"), snap("B", "2026-11-20T10:30:00Z")]);
+    await post("/poll");
+    expect(await (await app.request("/__test__/toasts")).json()).toEqual([]);
+    await post("/translate");
+    expect(await (await app.request("/__test__/toasts")).json()).toEqual([
+      { title: "[vi] t", body: "Issue mới · Fake Project", openUrl: "http://localhost:4317/issues/B" },
+    ]);
+    await post("/reset");
+    expect(await (await app.request("/__test__/toasts")).json()).toEqual([]);
+    expect(deps.storage.raw.prepare("SELECT count(*) n FROM toast").get()).toEqual({ n: 0 });
+  });
+});

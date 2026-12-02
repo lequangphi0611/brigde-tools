@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 GH Issue Translator: process Node chạy nền trên Windows, theo dõi GitHub Projects v2 tiếng Nhật, dịch issue/comment sang tiếng Việt bằng `claude -p` local, báo bằng toast Windows, UI đọc ở `localhost`. Vision, phạm vi và câu hỏi mở: `docs/product/vision.md`. Lộ trình MVP theo mốc và story: `docs/product/roadmap.md`. Giao tiếp với user bằng tiếng Việt.
 
-Trạng thái hiện tại: khung + harness + runner Claude CLI (`packages/core-translate/src/infrastructure/claude-cli/`, ADR-0003). Adapter `Translator` thật, `GhCliGateway` (005a), poller (`PollCycle`/`PollScheduler`, 005b), nhánh adapter thật của `pnpm start` (005c) và hàng đợi dịch nền (`TranslationWorker`, 006/006c), app shell "Bridge Tools" + trang issue Việt | Nhật `/issues/:id` + Inbox tối thiểu ở `/` (008; read model `apps/app/src/queries/`, ADR-0013; markdown an toàn, CSP, kiểm Host, ADR-0014) đã có; toast **chưa có** — mốc M0 trong roadmap là spike các điểm rủi ro đó trên Windows trước khi viết tính năng phụ thuộc vào chúng.
+Trạng thái hiện tại: khung + harness + runner Claude CLI (`packages/core-translate/src/infrastructure/claude-cli/`, ADR-0003). Adapter `Translator` thật, `GhCliGateway` (005a), poller (`PollCycle`/`PollScheduler`, 005b), nhánh adapter thật của `pnpm start` (005c) và hàng đợi dịch nền (`TranslationWorker`, 006/006c), app shell "Bridge Tools" + trang issue Việt | Nhật `/issues/:id` + Inbox tối thiểu ở `/` (008; read model `apps/app/src/queries/`, ADR-0013; markdown an toàn, CSP, kiểm Host, ADR-0014) khoá một instance theo dataDir (007a, ADR-0015) và toast issue mới qua PowerShell (007, contexts/notification, ADR-0016: ghi nhận trong transaction rồi gửi tối đa một lần) đã có; 007a/007 đã kiểm `github-check` + `toast-check` trên Windows, bước 1–8 của bảng kiểm (`docs/spikes/diagnose.md`) kiểm khi vận hành — mốc M0 trong roadmap là spike các điểm rủi ro trên Windows trước khi viết tính năng phụ thuộc vào chúng.
 
 ## Lệnh
 
@@ -23,7 +23,8 @@ pnpm tokens                         # sinh apps/app/web/src/styles/tokens.css t�
 pnpm diagnose                       # kiểm M0 trên máy Windows thật (GH_HOST, Projects v2, claude -p, --scheduler, --toast); không cần install
 pnpm -s translate-issue <file.json> [--config <path>] [--out <file>]  # dịch title+body của một issue (JSON xuất bằng gh) bằng claude -p thật, cache vào app.db; in dòng trạng thái cuối
 pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên>] [--days <1-30>] [--max-details <1-200>] [--raw]  # cần GH_HOST; quét board Projects v2 + lấy chi tiết issue gần đây bằng `gh` thật, in một dòng số đếm (không ghi DB, không gọi Claude)
-pnpm start                          # chạy nhánh adapter thật: cần GH_HOST và <dataDir>/config.json (xem docs/spikes/diagnose.md, mục "Kiểm poller"); poll theo chu kỳ và dịch nền, in dòng [poll], [queue], [translate]; xem mục "Kiểm hàng đợi dịch"
+pnpm -s toast-check [--port <n>]    # gửi một toast thử qua PowerShell thật (Windows), in OK/FAIL; bước 0 của bảng kiểm toast
+pnpm start                          # chạy nhánh adapter thật: cần GH_HOST và <dataDir>/config.json (xem docs/spikes/diagnose.md, mục "Kiểm poller"); poll theo chu kỳ và dịch nền, in dòng [poll], [queue], [translate], [toast]; instance thứ hai trên cùng dataDir dừng ở `[startup] FAIL already_running`; xem mục "Kiểm hàng đợi dịch"
 pnpm dev                            # chạy app fake (APP_ADAPTERS=fake, qua cross-env) dạng watch
 ```
 

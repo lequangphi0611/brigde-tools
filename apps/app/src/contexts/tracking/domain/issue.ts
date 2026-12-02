@@ -13,6 +13,8 @@ export interface TrackedProject {
   readonly number: number;
   readonly baselinedAt: string | null; // null = chưa lấy mốc
   readonly lastPolledAt: string | null;
+  /** Tên project (`ProjectV2.title`, 007); null = chưa biết. */
+  readonly title: string | null;
 }
 
 /** `StoredIssue` = dạng lưu của aggregate `Issue` (tracking.md): giữ tên này vì chưa gồm `Content`. Issue đã lưu. `contentsLoaded = false` = issue chỉ có mốc, ba trường sau là null. */

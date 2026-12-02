@@ -35,7 +35,7 @@ describe("openAppStorage", () => {
   it("AC-5: DB mới hơn app thì schema_too_new, file không đổi", () => {
     const file = path.join(dir, "app.db");
     const raw = openDatabase(file);
-    raw.raw.exec("PRAGMA user_version = 5");
+    raw.raw.exec("PRAGMA user_version = 99");
     raw.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     raw.close();
     const sha = () => createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -55,7 +55,7 @@ describe("openAppStorage", () => {
   it("S1: DB rollback-journal có user_version lớn hơn → schema_too_new, file không đổi byte nào", () => {
     const file = path.join(dir, "old.db");
     const raw = new DatabaseSync(file);
-    raw.exec("CREATE TABLE x (a TEXT); PRAGMA user_version = 5");
+    raw.exec("CREATE TABLE x (a TEXT); PRAGMA user_version = 99");
     raw.close();
     const before = sha(file);
     expect(() => openAppStorage({ path: file })).toThrowError(expect.objectContaining({ reason: "schema_too_new" }));

@@ -11,6 +11,8 @@ export interface TrackingRepository {
   getProject(id: string): TrackedProject | undefined;
   markBaselined(projectId: string, at: string): void;
   markPolled(projectId: string, at: string): void;
+  /** Ghi tên project (007); `PollCycle` chỉ gọi khi tên khác null và khác giá trị đã lưu. */
+  setProjectTitle(projectId: string, title: string): void;
   /** Mọi issue của project, theo id. */
   listIssues(projectId: string): StoredIssue[];
   getIssue(id: string): StoredIssue | undefined;

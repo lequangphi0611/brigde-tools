@@ -25,6 +25,7 @@ function scanQuery(ownerField: "organization" | "user"): string {
   return `query ScanProject($owner: String!, $number: Int!, $cursor: String, $statusField: String!, $withStatus: Boolean!) {
   ${ownerField}(login: $owner) {
     projectV2(number: $number) {
+      title
       field(name: $statusField) @include(if: $withStatus) { __typename }
       items(first: ${PAGE_SIZE}, after: $cursor) {
         pageInfo { hasNextPage endCursor }
@@ -67,6 +68,7 @@ const scanItem = z.object({
   fieldValueByName: z.object({ __typename: z.string() }).loose().nullable().optional(),
 });
 const scanProjectSchema = z.object({
+  title: z.unknown().optional(),
   field: z.object({ __typename: z.string() }).nullable().optional(),
   items: z.object({ pageInfo, nodes: z.array(scanItem) }),
 });
@@ -126,6 +128,7 @@ export class GhCliGateway implements GitHubGateway {
     const skipped = { pullRequest: 0, draftIssue: 0, inaccessible: 0 };
     let statusField: ProjectScan["statusField"] = "not_requested";
     let cursor: string | null = null;
+    let title: string | null = null;
     let pages = 0;
 
     for (;;) {
@@ -140,6 +143,7 @@ export class GhCliGateway implements GitHubGateway {
       if (projectData === null) throw new GitHubFailure(failureHint ?? "project_not_found");
       const p = parse(scanProjectSchema, projectData);
       pages++;
+      if (pages === 1 && typeof p.title === "string") title = p.title;
 
       if (pages === 1 && withStatus) {
         if (p.field === undefined) throw new GitHubFailure("bad_output", "shape");
@@ -163,7 +167,7 @@ export class GhCliGateway implements GitHubGateway {
       if (p.items.pageInfo.endCursor === null || p.items.pageInfo.endCursor === cursor) throw new GitHubFailure("bad_output", "cursor");
       cursor = p.items.pageInfo.endCursor;
     }
-    return { issues, skipped, statusField, pages };
+    return { title, issues, skipped, statusField, pages };
   }
 
   async fetchIssueDetails(nodeIds: readonly string[]): Promise<IssueDetails> {

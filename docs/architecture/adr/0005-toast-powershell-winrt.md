@@ -1,6 +1,6 @@
 # ADR-0005: Toast bằng PowerShell WinRT
 
-- Trạng thái: Accepted
+- Trạng thái: Accepted; cách truyền dữ liệu (argv `-EncodedCommand`) được thay bởi ADR-0016 (base64 qua stdin, 2026-12-02)
 - Ngày: 2026-11-26
 
 ## Bối cảnh

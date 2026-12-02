@@ -5,6 +5,20 @@ export interface Toast {
   readonly openUrl: string;
 }
 
+export type ToastFailureReason = "unsupported_platform" | "not_found" | "timeout" | "process_failed" | "bad_toast";
+
+/** Lỗi gửi toast (007, ADR-0016). Chỉ mang mã và exit code, không chứa nội dung toast, stderr hay đường dẫn. */
+export class ToastFailure extends Error {
+  constructor(
+    readonly reason: ToastFailureReason,
+    readonly exitCode?: number,
+  ) {
+    super(reason);
+    this.name = "ToastFailure";
+  }
+}
+
 export interface Notifier {
+  /** Thất bại ném `ToastFailure`. */
   notify(toast: Toast): Promise<void>;
 }

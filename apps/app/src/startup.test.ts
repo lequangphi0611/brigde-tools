@@ -4,7 +4,8 @@ import { StorageError, type StorageErrorReason } from "./shared/infrastructure/s
 import type { Database } from "./shared/infrastructure/sqlite/open-database.ts";
 
 const validConfig = JSON.stringify({ project: { owner: "acme-secret", number: 77 } });
-const base = { platform: "linux", homedir: "/home/u" };
+const okLock = { ok: true as const, release: () => {} };
+const base = { platform: "linux", homedir: "/home/u", acquireLock: () => okLock };
 const enoent = () => {
   throw Object.assign(new Error("x"), { code: "ENOENT" });
 };
@@ -101,6 +102,89 @@ describe("formatStorageError (AC-4)", () => {
     expect(() =>
       startup({ ...base, env: { GH_HOST: "h", APP_DATA_DIR: "/d" }, readFile: () => validConfig, openStorage: () => { throw new TypeError("bug"); } }),
     ).toThrow("bug");
+  });
+});
+
+describe("khoá một instance (007a)", () => {
+  const env = { GH_HOST: "h", APP_DATA_DIR: "/d" };
+
+  it("AC-1: already_running: một dòng, exit 1, không mở DB; khoá được lấy sau config và trước storage", () => {
+    const order: string[] = [];
+    const r = startup({
+      ...base,
+      env,
+      readFile: () => (order.push("config"), validConfig),
+      acquireLock: () => (order.push("lock"), { ok: false, reason: "already_running" }),
+      openStorage: () => (order.push("storage"), fakeDb),
+    });
+    expect(r).toEqual({ ok: false, lines: ["[startup] FAIL already_running"], exitCode: 1 });
+    expect(order).toEqual(["config", "lock"]);
+  });
+
+  it("không đọc được config thì chưa lấy khoá", () => {
+    let locked = false;
+    startup({ ...base, env, readFile: enoent, acquireLock: () => ((locked = true), okLock) });
+    expect(locked).toBe(false);
+  });
+
+  it("AC-5: lock_failed: instance_lock code=<mã>, không đường dẫn, exit 1, không mở DB", () => {
+    let opened = false;
+    const r = startup({
+      ...base,
+      env,
+      readFile: () => validConfig,
+      acquireLock: () => ({ ok: false, reason: "lock_failed", code: "SQLITE_CANTOPEN" }),
+      openStorage: () => ((opened = true), fakeDb),
+    });
+    expect(r).toEqual({ ok: false, lines: ["[startup] FAIL instance_lock code=SQLITE_CANTOPEN"], exitCode: 1 });
+    expect(opened).toBe(false);
+  });
+
+  it("thành công: trả instanceLock; khoá được lấy với dataDir", () => {
+    let seen = "";
+    const r = startup({ ...base, env, readFile: () => validConfig, openStorage: () => fakeDb, acquireLock: (d) => ((seen = d), okLock) });
+    expect(seen).toBe("/d");
+    expect(r.ok && r.instanceLock).toBe(okLock);
+  });
+
+  it("AC-4: openStorage ném StorageError thì nhả khoá (hai lần release không lỗi) rồi trả lỗi như cũ", () => {
+    let released = 0;
+    const lock = { ok: true as const, release: () => void released++ };
+    const r = startup({
+      ...base,
+      env,
+      readFile: () => validConfig,
+      acquireLock: () => lock,
+      openStorage: () => {
+        throw new StorageError("open_failed", "x");
+      },
+    });
+    expect(r.ok).toBe(false);
+    expect(released).toBe(1);
+  });
+
+  it("AC-3: khoá thật theo dataDir; process này giữ D thì E vẫn lấy được", async () => {
+    const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const path = await import("node:path");
+    const d = mkdtempSync(path.join(tmpdir(), "startup-d-"));
+    const e = mkdtempSync(path.join(tmpdir(), "startup-e-"));
+    try {
+      for (const dir of [d, e]) writeFileSync(path.join(dir, "config.json"), validConfig);
+      const real = (dir: string) => startup({ platform: "linux", homedir: "/h", env: { GH_HOST: "h", APP_DATA_DIR: dir } });
+      const first = real(d);
+      expect(first.ok).toBe(true);
+      expect(real(d)).toEqual({ ok: false, lines: ["[startup] FAIL already_running"], exitCode: 1 });
+      const other = real(e);
+      expect(other.ok).toBe(true);
+      for (const r of [first, other]) if (r.ok) (r.storage.close(), r.instanceLock.release());
+      const again = real(d);
+      expect(again.ok).toBe(true);
+      if (again.ok) (again.storage.close(), again.instanceLock.release());
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+      rmSync(e, { recursive: true, force: true });
+    }
   });
 });
 

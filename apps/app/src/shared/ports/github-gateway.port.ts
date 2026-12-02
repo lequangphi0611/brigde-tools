@@ -31,6 +31,8 @@ export interface ScanOptions {
 }
 
 export interface ProjectScan {
+  /** `ProjectV2.title` (tên project, 007 Câu 5b). null: thiếu hoặc không phải chuỗi; không làm scan lỗi. */
+  readonly title: string | null;
   readonly issues: readonly ProjectIssueStamp[]; // mọi Issue trên board, mỗi nodeId một lần
   readonly skipped: { readonly pullRequest: number; readonly draftIssue: number; readonly inaccessible: number };
   readonly statusField: "found" | "missing" | "not_single_select" | "not_requested";

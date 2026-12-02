@@ -94,3 +94,11 @@ github-check OK host=GH_HOST items=4 issues=4 skipped=pr:0,draft:0,noaccess:0 cl
 ```
 
 → Adapter đọc đủ chi tiết của 4/4 issue trong một lần gọi (`missing=0`), field Status có trên board user, tiếng Nhật về đủ (`jaChars=1499`). Lô thật (có body + comment) ≈ 0,5 s, ngang lô đo ở Lần 4.
+
+## Lần 6 (2026-12-02) — query quét có `ProjectV2.title` (007 bước 0a)
+
+```
+github-check OK host=GH_HOST items=5 issues=5 skipped=pr:0,draft:0,noaccess:0 closed=1 statusField=found statusSet=5 statusOptions=2 pages=1 scanMs=520 recent=3 details=3 missing=0 detailCalls=1 comments=5 maxComments=3 commentPages=0 jaChars=3762 newerComment=0 editedComment=0 detailMs=509
+```
+
+→ GHES chấp nhận trường `title` trong query `ScanProject` (không `bad_output`), poller không bị ảnh hưởng. Dòng này không cho biết `title` có giá trị hay `null` (adapter ghi `null` nếu không phải chuỗi); xác nhận bằng toast thật ở bước 1 (dòng 2 có tên project).

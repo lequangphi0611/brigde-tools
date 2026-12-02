@@ -67,7 +67,8 @@ export class FakeGitHub implements GitHubGateway {
         });
       }
     }
-    return { issues, skipped, statusField: mode, pages: Math.max(1, Math.ceil(items.length / SCAN_PAGE_SIZE)) };
+    const rawTitle: unknown = this.fixture.project.title;
+    return { title: typeof rawTitle === "string" ? rawTitle : null, issues, skipped, statusField: mode, pages: Math.max(1, Math.ceil(items.length / SCAN_PAGE_SIZE)) };
   }
 
   async fetchIssueDetails(nodeIds: readonly string[]): Promise<IssueDetails> {
@@ -86,7 +87,7 @@ export class FakeGitHub implements GitHubGateway {
 }
 
 function emptyFixture(): GitHubFixture {
-  return { project: { owner: "fake", ownerType: "org", number: 1 }, statusField: null, items: [] };
+  return { project: { owner: "fake", ownerType: "org", number: 1, title: "Fake Project" }, statusField: null, items: [] };
 }
 
 export class RecordingNotifier implements Notifier {
