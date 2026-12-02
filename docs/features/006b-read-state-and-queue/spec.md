@@ -494,6 +494,8 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | D9 | 2026-12-02 | sau GATE 2 | User yêu cầu: nút đánh dấu đã đọc dùng icon + tooltip, không để chữ dài. Áp cho nút dòng Inbox và nút trang issue; giữ chữ cho "Đánh dấu tất cả đã đọc" trong panel; tooltip hiện cả khi focus; `aria-label` giữ tên truy cập | Theo user; nút dòng lặp trên mọi dòng nên chữ gây rối. Giữ chữ ở panel vì là thao tác hàng loạt, cần rõ nghĩa trước khi bấm |
 | D10 | 2026-12-02 | GATE 3 | Duyệt 13 e2e Phần A (`e2e/specs/006b-read-state.spec.ts`) và khoá. A6, A12, A16, A17 và nhãn "99+" của A13 kiểm bằng unit khi implement; A14 chưa kiểm `/queue` (vòng 2) | Orchestrator chạy lại: 13 đỏ vì thiếu `bell`/`bell-count`/`issue-row-unread`, không lỗi setup; e2e-writer chạy toàn bộ: 72 test đã khoá vẫn xanh |
 | D11 | 2026-12-02 | Implement | Sửa locator helper `readByOpening` trong e2e đã khoá (`.or` khớp 2 phần tử khi issue đã dịch → chỉ lấy `h1`) và re-lock | User đồng ý ("Ok", 2026-12-02); chỉ sửa bộ chọn, không đổi hành vi được kiểm |
+| D12 | 2026-12-02 | Review (A) | Sửa 3 should-fix (focus nút trang issue, ubiquitous-language, bảng `shared/ui`) + 4 nit (test migration bền với 0009, `IconButton` busy, `bell-title` luôn có, test AC-A17 qua bus). Để lại các nit: tooltip chưa đóng bằng Esc (WCAG 1.4.13) và `font-size` viết thẳng; `params` của link chuông ép kiểu `as object`; bấm "Đánh dấu đã đọc" khi đang chưa đọc tay gửi 2 POST `read` (idempotent); `listUnread` đọc hết rồi sắp bằng JS; luật "chỉ có mốc" lặp ở hai use case | Không must-fix; các nit để lại vô hại ở quy mô một board, ghi ở đây để xử lý sau |
+| D13 | 2026-12-02 | GATE 4 (A) | Tạo PR vòng 1 (Phần A) vào `main`; roadmap ghi "vòng 1 ✅", chưa ✅ cả 006b; spec giữ `approved` tới khi vòng 2 xong | Câu 1 (b): mỗi vòng một PR |
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -503,3 +505,6 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | 2 Design (A) | 2026-12-02 | Canvas https://claude.ai/artifact/DTfWd2WgTBHGhfkXEnsUyU; GATE 2 orchestrator duyệt (D6–D8); mục UI Phần A chốt |
 | 3 E2E (A) | 2026-12-02 | 13 test đỏ đúng lý do; GATE 3 orchestrator duyệt (D10); `pnpm e2e:lock` |
 | 4 Implement (A) | 2026-12-02 | Hai lượt implementer (backend bước 1–5, web + docs bước 6–8); dừng vì lỗi locator trong e2e đã khoá → user đồng ý sửa, relock (D11) |
+| 5 Verify (A) | 2026-12-02 | Orchestrator chạy `pnpm verify`: 1215 unit, lock OK (7 file), 85 e2e xanh |
+| 6 Review (A) | 2026-12-02 | CHANGES_REQUESTED (0 must-fix, 3 should-fix) → sửa (D12) → verify xanh |
+| 7 PR (A) | 2026-12-02 | PR vòng 1 (D13). Tiếp: vòng 2 (Phần B) từ bước 2 design |
