@@ -243,7 +243,7 @@ describe("009 AC-23 /api/status*", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       environment: { state: "never", checkedAt: null, ghHost: "ghes.example", github: null, claudeCli: null, claudeCliConfigPath: "/fake/config/claude-cli.local.json" },
-      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true },
+      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [{ seq: 1, title: null, owner: "fake", ownerType: "org", number: 1, last: null }] },
       queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
       lastEngineRun: null,
       problems: [],
