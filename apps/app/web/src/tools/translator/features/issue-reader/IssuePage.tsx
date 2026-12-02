@@ -13,10 +13,13 @@ import { ContentBlock } from "./ContentBlock.tsx";
 import { defaultJaOpen } from "./content-block.ts";
 import { issueLabel } from "./issue-label.ts";
 import { IssueTrail } from "./IssueTrail.tsx";
+import { MarkReadControl } from "./MarkReadControl.tsx";
+import { useAutoMarkRead } from "./use-auto-mark-read.ts";
 import { TranslateNowControl } from "./TranslateNowControl.tsx";
 import { showTranslateNow, TRANSLATE_NOW_CLOSED_NOTE, TRANSLATE_NOW_ERROR_TEXT } from "./translate-now.ts";
 import { useIssuePage } from "./use-issue-page.ts";
 import { useTranslateNow } from "./use-translate-now.ts";
+import { useMarkIssueRead, useMarkIssueUnread } from "../unread/index.ts";
 import { loadViewMode, saveViewMode, type ViewMode } from "./view-mode.ts";
 import { ViewModeSwitch } from "./ViewModeSwitch.tsx";
 import styles from "./IssuePage.module.css";
@@ -34,6 +37,11 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
   const { value, retry } = useIssuePage(issueId);
   const translateNowCount = value.state === "ok" ? value.data.translateNow.count : 0;
   const translateNow = useTranslateNow(issueId, translateNowCount);
+  // "Đánh dấu chưa đọc" trong lượt xem này: không tự đánh dấu lại cho tới khi rời trang / tải lại (reset theo `key` của route).
+  const [manualUnread, setManualUnread] = useState(false);
+  const markRead = useMarkIssueRead();
+  const markUnread = useMarkIssueUnread();
+  useAutoMarkRead(issueId, value.state === "ok" ? value.data.read : null, value.state === "ok" && value.data.issue.contentsLoaded, manualUnread);
   const [mode, setMode] = useState<ViewMode>(() => loadViewMode());
   // Lựa chọn mở/đóng bản gốc theo khối ở chế độ "vi"; không lưu, reset khi đổi chế độ.
   const [jaOverride, setJaOverride] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -75,7 +83,7 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
       </PageMessage>,
     );
   }
-  const { issue, contents } = value.data;
+  const { issue, contents, read } = value.data;
   if (!issue.contentsLoaded) {
     return layout(
       plainTrail,
@@ -95,6 +103,21 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
     <>
       <IssueTrail label={label} />
       <TopbarActions>
+        <MarkReadControl
+          unread={read.unread}
+          pending={markRead.isPending || markUnread.isPending}
+          failed={markRead.isError || markUnread.isError}
+          onMarkRead={() => {
+            setManualUnread(false);
+            markUnread.reset();
+            markRead.mutate({ issueId, upTo: read.lastTranslatedAt });
+          }}
+          onMarkUnread={() => {
+            setManualUnread(true);
+            markRead.reset();
+            markUnread.mutate({ issueId });
+          }}
+        />
         <ViewModeSwitch mode={mode} onChange={changeMode} />
       </TopbarActions>
     </>

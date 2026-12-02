@@ -9,6 +9,8 @@ export interface IssueRowDto {
   readonly ghUpdatedAt: string;
   readonly titleSource: string;
   readonly titleTranslation: { readonly text: string; readonly stale: boolean } | null;
+  readonly unread: boolean;
+  readonly lastTranslatedAt: string | null;
 }
 
 export const issueListQueryKey = ["translator", "issue-list"] as const;
