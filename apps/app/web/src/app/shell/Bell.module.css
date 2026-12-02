@@ -1,0 +1,21 @@
+.root { position: relative; }
+.button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); cursor: pointer; }
+.button:hover, .button[aria-expanded="true"] { background: var(--surface-2); color: var(--ink); }
+.badge { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); background: var(--ai); color: var(--on-ai); border: 2px solid var(--surface-1); line-height: 1; }
+.panel { position: absolute; z-index: 10; top: calc(100% + var(--space-1)); left: 0; width: 360px; max-height: min(480px, calc(100vh - 96px)); display: flex; flex-direction: column; overflow: hidden; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-popover); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); }
+.head p { margin: 0; font-weight: 600; }
+.list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.item { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); color: var(--ink); text-decoration: none; }
+.item:hover { background: var(--surface-2); }
+.itemTitle { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.itemMeta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: center; color: var(--ink-muted); }
+.more { margin: 0; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border-subtle); color: var(--ink-muted); }
+.note { margin: 0; padding: var(--space-2) var(--space-3); color: var(--ink-muted); }
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: var(--space-4) var(--space-3); }
+.empty p { margin: 0; }
+.muted { color: var(--ink-muted); }
+
+@media (max-width: 899px) {
+  .panel { left: auto; right: 0; width: min(360px, calc(100vw - 32px)); }
+}

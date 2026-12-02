@@ -1,6 +1,7 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { NavBadge, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import { IconWarn } from "../../shared/ui/Icons.tsx";
+import { Bell } from "./Bell.tsx";
 import styles from "./Sidebar.module.css";
 
 interface SidebarProps {
@@ -59,12 +60,18 @@ function NavLinkView({ item, badge }: { readonly item: ToolNavItem; readonly bad
 
 /** Sidebar: thương hiệu + nhóm "Công cụ", mỗi tool một mục với các trang con. */
 export function Sidebar({ tools }: SidebarProps) {
+  const bell = tools.find((t) => t.bell !== undefined)?.bell;
   return (
     <div className={styles.sidebar} data-testid="app-sidebar">
       <div className={styles.brand}>
         <span className={styles.mark} aria-hidden="true">B</span>
         <span className={`${styles.brandName} t-ui`}>Bridge Tools</span>
       </div>
+      {bell ? (
+        <div className={styles.bell}>
+          <Bell bell={bell} />
+        </div>
+      ) : null}
       <nav className={styles.nav} aria-label="Điều hướng">
         <p className={`${styles.group} t-label`} id="nav-tools-label">Công cụ</p>
         <ul className={styles.list} aria-labelledby="nav-tools-label">

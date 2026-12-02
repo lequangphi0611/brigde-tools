@@ -51,3 +51,17 @@ export const IconActivity = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M1.5 8h3l2-5 3 10 2-5h3" />
   </svg>
 );
+
+export const IconBell = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.5 11.5h9l-1-1.5V7a3.5 3.5 0 0 0-7 0v3z" />
+    <path d="M6.5 13.5a1.5 1.5 0 0 0 3 0" />
+  </svg>
+);
+
+/** Chấm tròn: "đánh dấu chưa đọc". */
+export const IconUnreadDot = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <circle cx="7" cy="7" r="3" />
+  </svg>
+);

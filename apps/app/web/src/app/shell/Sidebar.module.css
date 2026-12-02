@@ -1,5 +1,7 @@
-.sidebar { background: var(--surface-1); border-right: 1px solid var(--border-subtle); padding: var(--space-3) var(--space-2); display: flex; flex-direction: column; gap: var(--space-4); }
-.brand { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-2); color: var(--ink); }
+.sidebar { background: var(--surface-1); border-right: 1px solid var(--border-subtle); padding: var(--space-3) var(--space-2); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand bell" "nav nav"; align-content: start; align-items: center; gap: var(--space-4) var(--space-1); }
+.bell { grid-area: bell; }
+.nav { grid-area: nav; }
+.brand { grid-area: brand; display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-2); color: var(--ink); }
 .mark { width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: var(--ai); color: var(--on-ai); font-size: 11px; line-height: 1; font-weight: 700; }
 .brandName { font-weight: 600; }
 
@@ -14,7 +16,8 @@
 .nav svg, .brand svg { flex: none; }
 
 @media (max-width: 899px) {
-  .sidebar { flex-direction: row; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-4); border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+  .sidebar { display: flex; flex-direction: row; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-4); border-right: 0; border-bottom: 1px solid var(--border-subtle); }
+  .bell { order: 3; margin-left: auto; }
   .group, .toolName { display: none; }
   .sub { padding-left: 0; flex-direction: row; }
   .badge { margin-left: 0; }

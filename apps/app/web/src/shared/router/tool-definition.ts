@@ -1,5 +1,6 @@
 import type { LinkProps } from "@tanstack/react-router";
 import type { ComponentType } from "react";
+import type { Polled } from "../api/polled.ts";
 
 /** Huy hiệu cảnh báo cạnh mục điều hướng: hiện `count` (số, không chỉ màu); `description` là câu cho trình đọc màn hình. */
 export interface NavBadge {
@@ -19,6 +20,35 @@ export interface ToolNavItem {
   readonly useBadge?: () => NavBadge | null;
 }
 
+/** Một mục trong dropdown chuông: tool dựng sẵn link và nhãn, shell chỉ trình bày. */
+export interface BellEntry {
+  readonly id: string;
+  readonly to: NonNullable<LinkProps["to"]>;
+  readonly params: Readonly<Record<string, string>>;
+  readonly title: string;
+  /** `ja`: chưa có bản dịch, title là tiếng Nhật (hiện kèm nhãn JA). */
+  readonly titleLang: "vi" | "ja";
+  readonly projectTitle: string | null;
+  /** Vd. `acme/web#12`. */
+  readonly label: string | null;
+  /** ISO UTC; shell định dạng bằng `formatTime`. */
+  readonly at: string;
+}
+
+export interface BellData {
+  /** Tổng số chưa đọc (có thể lớn hơn `entries.length`). */
+  readonly count: number;
+  readonly entries: readonly BellEntry[];
+  /** Mốc server lúc đọc danh sách; dùng làm `upTo` cho "Đánh dấu tất cả đã đọc". */
+  readonly asOf: string;
+}
+
+/** Chuông trên shell (006b, ADR-0017): dữ liệu và lệnh của tool, vẽ ở shell. Hook được gọi ở component riêng của shell. */
+export interface ToolBell {
+  readonly useBell: () => { readonly value: Polled<BellData>; readonly retry: () => void };
+  readonly useMarkAllRead: () => { readonly markAll: (asOf: string) => void; readonly pending: boolean; readonly failed: boolean };
+}
+
 /**
  * Khai báo một tool trong shell "Bridge Tools" (ADR-0017). Shell dựng sidebar từ danh sách tool ở `app/tool-registry.ts`;
  * cây route của tool được nối trong `app/router.tsx`. Sau này lọc theo quyền của người xem.
@@ -28,4 +58,6 @@ export interface ToolDefinition {
   readonly name: string;
   readonly icon: ComponentType;
   readonly nav: readonly ToolNavItem[];
+  /** Tuỳ chọn: chuông chưa đọc trên shell. Chỉ tool đầu tiên có trường này được vẽ. */
+  readonly bell?: ToolBell;
 }
