@@ -24,6 +24,7 @@ interface IssueRow {
   number: number | null;
   url: string | null;
   assignees: string | null;
+  listening?: number | null;
 }
 
 interface ReadStateRow {
@@ -66,6 +67,7 @@ const toIssue = (r: IssueRow): StoredIssue => ({
   number: r.number,
   url: r.url,
   assignees: r.assignees === null ? null : (JSON.parse(r.assignees) as string[]),
+  ...(r.listening === 0 || r.listening === 1 ? { listening: r.listening === 1 } : {}),
 });
 
 const toContent = (r: ContentRow): Content & { issueId: string } => ({
@@ -126,6 +128,10 @@ export class SqliteTrackingRepository implements TrackingRepository {
       .map(toIssue)
       .sort((a, b) => Date.parse(b.ghUpdatedAt) - Date.parse(a.ghUpdatedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       .slice(0, Math.max(0, limit));
+  }
+
+  setListening(issueId: string, listening: boolean | null): void {
+    this.db.raw.prepare("UPDATE issue SET listening = ? WHERE id = ?").run(listening === null ? null : listening ? 1 : 0, issueId);
   }
 
   saveIssue(issue: StoredIssue): void {

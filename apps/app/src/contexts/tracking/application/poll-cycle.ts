@@ -200,9 +200,18 @@ function apply(i: ApplyInput): void {
       delta.newIssues++;
       return;
     }
-    case "refresh": {
+    case "refresh":
+    case "refresh_silent": {
       if (!snapshot || !previous) return;
-      const refreshed = refreshIssue({ repository, previous, snapshot, observedUpdatedAt: stamp.updatedAt, closed: false, occurredAt });
+      const refreshed = refreshIssue({
+        repository,
+        previous,
+        snapshot,
+        observedUpdatedAt: stamp.updatedAt,
+        closed: false,
+        occurredAt,
+        silent: decision.kind === "refresh_silent",
+      });
       events.push(...refreshed.events);
       delta.newComments += refreshed.newComments;
       delta.edited += refreshed.edited;

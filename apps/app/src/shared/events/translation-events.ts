@@ -15,4 +15,15 @@ export interface TranslationReady {
   readonly occurredAt: string;
 }
 
-export type TranslationEvent = TranslationReady;
+/**
+ * Người dùng huỷ/dừng dịch một issue (006b, ADR-0020). Phát trong cùng transaction với việc xoá job; Tracking nghe
+ * và đặt `listening = 0` (ADR-0011), vì Translation không ghi bảng của Tracking.
+ */
+export interface IssueTranslationCancelled {
+  readonly type: "IssueTranslationCancelled";
+  readonly projectId: string;
+  readonly issueId: string;
+  readonly occurredAt: string;
+}
+
+export type TranslationEvent = TranslationReady | IssueTranslationCancelled;

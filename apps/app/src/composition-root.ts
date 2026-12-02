@@ -39,6 +39,8 @@ import { LoadIssueOnDemand, type OpenIssueResult } from "./contexts/tracking/app
 import { formatOpenIssueLine } from "./contexts/tracking/application/open-issue-line.ts";
 import { TranslateNow, type TranslateNowResult } from "./contexts/translation/application/translate-now.ts";
 import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./contexts/tracking/application/mark-read.ts";
+import { RelistenIssue } from "./contexts/tracking/application/relisten-issue.ts";
+import { UnlistenOnTranslationCancelled } from "./contexts/tracking/application/unlisten-on-translation-cancelled.ts";
 import { MarkUnreadOnTranslationReady } from "./contexts/tracking/application/mark-unread-on-translation-ready.ts";
 import { IssueListQuery } from "./queries/issue-list.ts";
 import { UnreadQuery } from "./queries/unread.ts";
@@ -105,7 +107,7 @@ export interface Deps {
   /** Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
   openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
   /** Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. */
-  readState: { markRead: MarkIssueRead; markUnread: MarkIssueUnread; markAllRead: MarkAllRead };
+  readState: { markRead: MarkIssueRead; markUnread: MarkIssueUnread; markAllRead: MarkAllRead; relisten: RelistenIssue };
   /** Kiểm môi trường (009): `POST /api/status/checks` gọi `run()`; nhánh thật còn kiểm một lần khi khởi động (`lifecycle`). */
   environmentChecks: EnvironmentChecks;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
@@ -215,8 +217,10 @@ function wireToasts(w: ToastWiring): ToastDispatcher {
 /** Tracking (006b): bản dịch mới làm issue chưa đọc (cùng transaction với worker) + use case đánh dấu. */
 function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork; bus: InProcessEventBus; clock: Clock }): Deps["readState"] {
   w.bus.subscribe("TranslationReady", new MarkUnreadOnTranslationReady(w.tracking).handle);
+  // 006b: huỷ dịch → issue không theo dõi nữa (cùng transaction với use case huỷ, ADR-0011).
+  w.bus.subscribe("IssueTranslationCancelled", new UnlistenOnTranslationCancelled(w.tracking).handle);
   const deps = { repository: w.tracking, unitOfWork: w.unitOfWork, clock: w.clock };
-  return { markRead: new MarkIssueRead(deps), markUnread: new MarkIssueUnread(deps), markAllRead: new MarkAllRead(deps) };
+  return { markRead: new MarkIssueRead(deps), markUnread: new MarkIssueUnread(deps), markAllRead: new MarkAllRead(deps), relisten: new RelistenIssue(deps) };
 }
 
 /** Nơi DUY NHẤT quyết định adapter thật hay fake. Nhánh thật cần `real` (từ `startup()`). */
