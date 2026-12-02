@@ -104,7 +104,8 @@ describe("MarkdownBoundary (lỗi render chỉ làm hỏng một khối)", () =>
     const boundary = new MarkdownBoundary({ text, children: null });
     boundary.state = MarkdownBoundary.getDerivedStateFromError();
     const out = renderToStaticMarkup(boundary.render() as never);
-    expect(out).toBe('<pre class="md-fallback">&lt;pre&gt;\n**a** &lt;b&gt;x&lt;/b&gt;</pre>');
+    // Bỏ thuộc tính class (CSS Modules, tên băm) để chỉ so nội dung.
+    expect(out.replace(/ class="[^"]*"/, "")).toBe("<pre>&lt;pre&gt;\n**a** &lt;b&gt;x&lt;/b&gt;</pre>");
   });
 
   it("không lỗi thì render children", () => {

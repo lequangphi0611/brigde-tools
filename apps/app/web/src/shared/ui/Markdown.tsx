@@ -4,6 +4,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { htmlBlockExtension } from "./markdown-html-blocks.ts";
+import styles from "./Markdown.module.css";
 type PluggableList = NonNullable<ComponentProps<typeof ReactMarkdown>["remarkPlugins"]>;
 
 /**
@@ -46,7 +47,7 @@ const components: ComponentProps<typeof ReactMarkdown>["components"] = {
 
 /** Fallback khi render markdown lỗi: văn bản gốc dạng chữ thô (text node, không HTML). `lang` do phần tử cha (cột) giữ. */
 export function RawTextFallback({ text }: { readonly text: string }) {
-  return <pre className="md-fallback">{text}</pre>;
+  return <pre className={styles.fallback}>{text}</pre>;
 }
 
 interface BoundaryProps {
@@ -73,7 +74,7 @@ export class MarkdownBoundary extends Component<BoundaryProps, { hasError: boole
 export const Markdown = memo(function Markdown({ text }: { readonly text: string }) {
   return (
     <MarkdownBoundary key={text} text={text}>
-      <div className="md">
+      <div className={styles.md}>
         <ReactMarkdown remarkPlugins={[remarkGfm, remarkNoHtmlFlow]} rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]} components={components}>
           {text}
         </ReactMarkdown>

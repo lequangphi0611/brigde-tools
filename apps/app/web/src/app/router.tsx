@@ -1,11 +1,22 @@
-import { InboxPage } from "./pages/InboxPage.tsx";
-import { IssuePage } from "./pages/IssuePage.tsx";
-import { NotFoundPage } from "./pages/NotFoundPage.tsx";
-import { parseRoute } from "./lib/route.ts";
+import { createRouter } from "@tanstack/react-router";
+import { rootRoute } from "../shared/router/root-route.ts";
+import { translatorRoutes } from "../tools/translator/routes.ts";
+import { NotFoundPage } from "./NotFoundPage.tsx";
+import { queryClient } from "./query-client.ts";
+import { AppShell } from "./shell/AppShell.tsx";
 
-export function App() {
-  const route = parseRoute(location.pathname);
-  if (route.kind === "inbox") return <InboxPage />;
-  if (route.kind === "issue") return <IssuePage key={route.id} issueId={route.id} />;
-  return <NotFoundPage />;
+rootRoute.update({ component: AppShell, notFoundComponent: NotFoundPage });
+
+export const routeTree = rootRoute.addChildren([...translatorRoutes]);
+
+export const router = createRouter({
+  routeTree,
+  context: { queryClient },
+  defaultNotFoundComponent: NotFoundPage,
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
 }

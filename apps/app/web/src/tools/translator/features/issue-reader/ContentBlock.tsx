@@ -1,9 +1,13 @@
-import type { ContentDto } from "../api/types.ts";
-import { formatTime } from "../lib/format-time.ts";
-import { placeholderText, statusBadge } from "../lib/status-labels.ts";
-import type { ViewMode } from "../lib/view-mode.ts";
-import { IconChevron } from "./Icons.tsx";
-import { Markdown } from "./Markdown.tsx";
+import { formatTime } from "../../../../shared/lib/format-time.ts";
+import { IconChevron } from "../../../../shared/ui/Icons.tsx";
+import { JaTag } from "../../../../shared/ui/JaTag.tsx";
+import { Markdown } from "../../../../shared/ui/Markdown.tsx";
+import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import type { ContentDto } from "./api.ts";
+import { blockLayout, contentEmptyText } from "./content-block.ts";
+import { placeholderText, statusBadge } from "./status-labels.ts";
+import type { ViewMode } from "./view-mode.ts";
+import styles from "./ContentBlock.module.css";
 
 interface ContentBlockProps {
   readonly content: ContentDto;
@@ -14,35 +18,35 @@ interface ContentBlockProps {
   readonly now: Date;
 }
 
-const isBlank = (s: string): boolean => s.trim() === "";
-
-/** Mặc định của chế độ "vi": mở bản gốc khi chưa có bản Việt và nội dung không rỗng. */
-export const defaultJaOpen = (c: ContentDto): boolean => c.translation === null && !isBlank(c.source);
-
-function Body({ content, text }: { readonly content: ContentDto; readonly text: string }) {
-  return content.kind === "title" ? <p className="title-text">{text}</p> : <Markdown text={text} />;
+function Body({ content, text, muted = false }: { readonly content: ContentDto; readonly text: string; readonly muted?: boolean }) {
+  if (content.kind === "title") return <p className={styles.titleText}>{text}</p>;
+  return muted ? (
+    <div className={styles.muted}>
+      <Markdown text={text} />
+    </div>
+  ) : (
+    <Markdown text={text} />
+  );
 }
 
+/** Một khối nội dung (title / body / comment): cột Việt và cột Nhật cùng một hàng lưới. */
 export function ContentBlock({ content, mode, jaOpen, onToggleJa, now }: ContentBlockProps) {
-  const empty = isBlank(content.source);
-  const emptyText = content.kind === "body" ? "Không có mô tả." : "Không có nội dung.";
+  const { empty, viMode, open, stale } = blockLayout(content, mode, jaOpen);
+  const emptyText = contentEmptyText(content.kind);
   const jaId = `ja-${content.id}`;
-  const viMode = mode === "vi";
-  const open = !viMode || (jaOpen && !empty);
   const { translation, job } = content;
   const badge = empty ? null : statusBadge(translation, job, now);
-  const stale = !empty && translation?.stale === true;
   const placeholder = empty ? null : placeholderText(translation, job);
 
   return (
     <section
-      className="block"
+      className={styles.block}
       data-testid="content"
       data-content-id={content.id}
       data-kind={content.kind}
       {...(viMode ? { "data-ja-open": String(open) } : {})}
     >
-      <div className="block__meta t-meta">
+      <div className={`${styles.meta} t-meta`}>
         {content.kind === "title" ? <strong>Tiêu đề</strong> : content.kind === "body" ? <strong>Mô tả</strong> : (
           <>
             <strong data-testid="content-author">{content.author ?? "Tài khoản đã xoá"}</strong>
@@ -55,44 +59,44 @@ export function ContentBlock({ content, mode, jaOpen, onToggleJa, now }: Content
           </>
         )}
         {viMode && !empty ? (
-          <button type="button" className="ja-toggle" data-testid="content-toggle-ja" aria-expanded={open} aria-controls={jaId} onClick={onToggleJa}>
+          <button type="button" className={styles.jaToggle} data-testid="content-toggle-ja" aria-expanded={open} aria-controls={jaId} onClick={onToggleJa}>
             {open ? "Ẩn bản gốc" : "Xem bản gốc"}
             <IconChevron />
           </button>
         ) : null}
       </div>
 
-      <div className="col-vi t-body" lang="vi" data-testid="content-vi" {...(stale ? { "data-stale": "true" } : {})}>
+      <div className={`${styles.colVi} t-body`} lang="vi" data-testid="content-vi" {...(stale ? { "data-stale": "true" } : {})}>
         {empty ? (
-          <p className="empty-text">{emptyText}</p>
+          <p className={styles.mutedText}>{emptyText}</p>
         ) : (
           <>
             {stale || badge ? (
-              <div className="statuses">
-                {stale ? <span className="status status--neutral" data-testid="content-stale">Bản dịch cũ</span> : null}
+              <div className={styles.statuses}>
+                {stale ? <StatusBadge tone="neutral" data-testid="content-stale">Bản dịch cũ</StatusBadge> : null}
                 {badge ? (
-                  <span
-                    className={`status status--${badge.tone}`}
+                  <StatusBadge
+                    tone={badge.tone}
                     data-testid="content-status"
                     data-status={badge.status}
                     {...(badge.errorCode ? { "data-error-code": badge.errorCode } : {})}
                     {...(badge.nextAttemptAt ? { "data-next-attempt-at": badge.nextAttemptAt } : {})}
                   >
                     {badge.text}
-                  </span>
+                  </StatusBadge>
                 ) : null}
               </div>
             ) : null}
-            {placeholder ? <p className="placeholder t-meta">{placeholder}</p> : null}
-            {translation ? <Body content={content} text={translation.text} /> : null}
+            {placeholder ? <p className={`${styles.mutedText} t-meta`}>{placeholder}</p> : null}
+            {translation ? <Body content={content} text={translation.text} muted={stale} /> : null}
           </>
         )}
       </div>
 
-      <div className="col-ja t-body-ja" data-testid="content-ja" id={jaId} {...(open ? {} : { hidden: true })}>
-        <span className="tag-ja" lang="vi">JA</span>
+      <div className={`${styles.colJa} t-body-ja`} data-testid="content-ja" id={jaId} {...(open ? {} : { hidden: true })}>
+        <JaTag block />
         {empty ? (
-          <p className="empty-text" lang="vi">{emptyText}</p>
+          <p className={styles.mutedText} lang="vi">{emptyText}</p>
         ) : (
           <div lang="ja">
             <Body content={content} text={content.source} />

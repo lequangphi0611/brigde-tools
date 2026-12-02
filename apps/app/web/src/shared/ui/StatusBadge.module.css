@@ -1,0 +1,5 @@
+.status { display: inline-flex; align-items: center; gap: var(--space-1); padding: 2px var(--space-2); border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.status svg { flex: none; }
+.translating { color: var(--status-translating); background: var(--status-translating-bg); }
+.failed { color: var(--status-failed); background: var(--status-failed-bg); white-space: normal; }
+.neutral { color: var(--status-paused); background: var(--surface-2); }

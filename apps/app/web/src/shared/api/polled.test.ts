@@ -1,158 +1,81 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FetchResult } from "../api/client.ts";
-import { createPollScheduler, nextPolled, sameJson, type Polled } from "./poll-scheduler.ts";
+import type { FetchResult } from "./get-json.ts";
+import { loadWithTimeout, toPolled } from "./polled.ts";
 
 const ok = (data: number): FetchResult<number> => ({ kind: "ok", data });
 
-function setup(opts: { visible?: boolean; load?: (s: AbortSignal) => Promise<FetchResult<number>>; timeoutMs?: number } = {}) {
-  const state = { visible: opts.visible ?? true };
-  const load = vi.fn(opts.load ?? (() => Promise.resolve(ok(1))));
-  const results: Array<FetchResult<number>> = [];
-  const scheduler = createPollScheduler<number>({
-    load,
-    onResult: (r) => results.push(r),
-    isVisible: () => state.visible,
-    ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
-  });
-  return { state, load, results, scheduler };
-}
-
-describe("createPollScheduler", () => {
+describe("loadWithTimeout", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("tải ngay rồi mỗi 3 giây", async () => {
-    const { load, results, scheduler } = setup();
-    scheduler.start();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(load).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(load).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(6000);
-    expect(load).toHaveBeenCalledTimes(4);
-    expect(results).toHaveLength(4);
-    scheduler.dispose();
+  it("trả kết quả của load", async () => {
+    await expect(loadWithTimeout(() => Promise.resolve(ok(1)), undefined)).resolves.toEqual(ok(1));
+    await expect(loadWithTimeout(() => Promise.resolve({ kind: "not_found" }), undefined)).resolves.toEqual({ kind: "not_found" });
   });
 
-  it("tab ẩn thì không đặt chu kỳ; dừng khi chuyển ẩn; hiện lại thì tải ngay", async () => {
-    const { state, load, scheduler } = setup();
-    scheduler.start();
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(load).toHaveBeenCalledTimes(2);
-    state.visible = false;
-    scheduler.visibilityChanged();
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(load).toHaveBeenCalledTimes(2);
-    state.visible = true;
-    scheduler.visibilityChanged();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(load).toHaveBeenCalledTimes(3);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(load).toHaveBeenCalledTimes(4);
-    scheduler.dispose();
+  it("load ném → error", async () => {
+    await expect(loadWithTimeout(() => Promise.reject(new Error("x")), undefined)).resolves.toEqual({ kind: "error" });
   });
 
-  it("bắt đầu khi tab ẩn: tải một lần, không chu kỳ", async () => {
-    const { load, scheduler } = setup({ visible: false });
-    scheduler.start();
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(load).toHaveBeenCalledTimes(1);
-    scheduler.dispose();
+  it("quá hạn → error và huỷ request bên trong", async () => {
+    let inner: AbortSignal | undefined;
+    const p = loadWithTimeout(
+      (s) => {
+        inner = s;
+        return new Promise<FetchResult<number>>(() => {});
+      },
+      undefined,
+      100,
+    );
+    await vi.advanceTimersByTimeAsync(100);
+    await expect(p).resolves.toEqual({ kind: "error" });
+    expect(inner?.aborted).toBe(true);
   });
 
-  it("không chồng request khi request trước chưa xong", async () => {
-    let resolve!: (r: FetchResult<number>) => void;
-    const { load, results, scheduler } = setup({ load: () => new Promise((r) => (resolve = r)) });
-    scheduler.start();
-    await vi.advanceTimersByTimeAsync(9000);
-    expect(load).toHaveBeenCalledTimes(1);
-    resolve(ok(7));
-    await vi.advanceTimersByTimeAsync(0);
-    expect(results).toEqual([ok(7)]);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(load).toHaveBeenCalledTimes(2);
-    scheduler.dispose();
+  it("signal bên ngoài bị huỷ → huỷ request bên trong", async () => {
+    const outer = new AbortController();
+    let inner: AbortSignal | undefined;
+    const p = loadWithTimeout(
+      (s) =>
+        new Promise<FetchResult<number>>((_, reject) => {
+          inner = s;
+          s.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+      outer.signal,
+    );
+    outer.abort();
+    await expect(p).resolves.toEqual({ kind: "error" });
+    expect(inner?.aborted).toBe(true);
   });
 
-  it("quá timeout: kết quả error, huỷ signal, rồi tải tiếp được", async () => {
-    const signals: AbortSignal[] = [];
-    const { load, results, scheduler } = setup({ load: (s) => (signals.push(s), new Promise(() => {})), timeoutMs: 10_000 });
-    scheduler.start();
-    await vi.advanceTimersByTimeAsync(9999);
-    expect(results).toEqual([]);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(results).toEqual([{ kind: "error" }]);
-    expect(signals[0]?.aborted).toBe(true);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(load).toHaveBeenCalledTimes(2);
-    scheduler.dispose();
-  });
-
-  it("load ném lỗi thì thành error", async () => {
-    const { results, scheduler } = setup({ load: () => Promise.reject(new Error("x")) });
-    scheduler.start();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(results).toEqual([{ kind: "error" }]);
-    scheduler.dispose();
-  });
-
-  it("dispose dọn timer, huỷ request đang bay và bỏ kết quả muộn", async () => {
-    let resolve!: (r: FetchResult<number>) => void;
-    let signal!: AbortSignal;
-    const { load, results, scheduler } = setup({ load: (s) => ((signal = s), new Promise((r) => (resolve = r))) });
-    scheduler.start();
-    await vi.advanceTimersByTimeAsync(0);
-    scheduler.dispose();
-    expect(signal.aborted).toBe(true);
-    resolve(ok(1));
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(results).toEqual([]);
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(vi.getTimerCount()).toBe(0);
-    scheduler.visibilityChanged();
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(load).toHaveBeenCalledTimes(1);
+  it("signal bên ngoài đã huỷ từ trước → error, không gọi load", async () => {
+    const outer = new AbortController();
+    outer.abort();
+    const load = vi.fn(() => Promise.resolve(ok(1)));
+    await expect(loadWithTimeout(load, outer.signal)).resolves.toEqual({ kind: "error" });
+    expect(load).not.toHaveBeenCalled();
   });
 });
 
-describe("sameJson", () => {
-  it("so theo nội dung", () => {
-    expect(sameJson({ a: [1, { b: 2 }] }, { a: [1, { b: 2 }] })).toBe(true);
-    expect(sameJson({ a: 1 }, { a: 2 })).toBe(false);
-  });
-});
-
-describe("nextPolled", () => {
-  const loading: Polled<{ n: number }> = { state: "loading" };
-  const okState = (n: number, refreshError = false): Polled<{ n: number }> => ({ state: "ok", data: { n }, refreshError });
-
-  it("ok đầu tiên -> ok; JSON không đổi giữ nguyên tham chiếu (cả data lẫn state)", () => {
-    const a = nextPolled(loading, { kind: "ok", data: { n: 1 } });
-    expect(a).toEqual(okState(1));
-    expect(nextPolled(a, { kind: "ok", data: { n: 1 } })).toBe(a);
-    const b = nextPolled(a, { kind: "ok", data: { n: 2 } });
-    expect(b).toEqual(okState(2));
+describe("toPolled", () => {
+  it("chưa có dữ liệu: loading, hoặc error khi lần đầu lỗi", () => {
+    expect(toPolled(undefined, false)).toEqual({ state: "loading" });
+    expect(toPolled(undefined, true)).toEqual({ state: "error" });
   });
 
-  it("ok không đổi sau refreshError: xoá cờ nhưng giữ tham chiếu data", () => {
-    const prev = okState(1, true);
-    const next = nextPolled(prev, { kind: "ok", data: { n: 1 } });
-    expect(next).toEqual(okState(1));
-    expect(next.state === "ok" && next.data).toBe(prev.state === "ok" && prev.data);
+  it("có dữ liệu: ok; lỗi nền giữ dữ liệu và bật refreshError", () => {
+    expect(toPolled({ kind: "ok", data: 1 }, false)).toEqual({ state: "ok", data: 1, refreshError: false });
+    expect(toPolled({ kind: "ok", data: 1 }, true)).toEqual({ state: "ok", data: 1, refreshError: true });
   });
 
-  it("lỗi nền khi đã có dữ liệu: giữ dữ liệu + refreshError, lặp lại giữ tham chiếu", () => {
-    const e = nextPolled(okState(1), { kind: "error" });
-    expect(e).toEqual(okState(1, true));
-    expect(nextPolled(e, { kind: "error" })).toBe(e);
+  it("giữ nguyên tham chiếu dữ liệu", () => {
+    const data = { a: 1 };
+    const p = toPolled({ kind: "ok", data }, false);
+    expect(p.state === "ok" && p.data).toBe(data);
   });
 
-  it("lỗi lần đầu -> error; not_found thắng mọi trạng thái", () => {
-    const e = nextPolled(loading, { kind: "error" });
-    expect(e).toEqual({ state: "error" });
-    expect(nextPolled(e, { kind: "error" })).toBe(e);
-    const nf = nextPolled(okState(1), { kind: "not_found" });
-    expect(nf).toEqual({ state: "not_found" });
-    expect(nextPolled(nf, { kind: "not_found" })).toBe(nf);
+  it("404 → not_found; đang not_found mà lỗi → error", () => {
+    expect(toPolled({ kind: "not_found" }, false)).toEqual({ state: "not_found" });
+    expect(toPolled({ kind: "not_found" }, true)).toEqual({ state: "error" });
   });
 });

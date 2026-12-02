@@ -1,4 +1,4 @@
-import { formatTime } from "./format-time.ts";
+import { formatTime } from "../../../../shared/lib/format-time.ts";
 
 export type JobState = "queued" | "running" | "retrying" | "failed";
 export interface JobView {
@@ -23,7 +23,7 @@ const REASONS: Record<string, string> = {
 
 export const errorReasonLabel = (code: string | null): string => (code !== null && Object.hasOwn(REASONS, code) ? (REASONS[code] as string) : "lỗi không rõ");
 
-export interface StatusBadge {
+export interface StatusLabel {
   /** Giá trị `data-status`. */
   readonly status: JobState | "untranslated";
   readonly tone: "translating" | "failed" | "neutral";
@@ -33,7 +33,7 @@ export interface StatusBadge {
 }
 
 /** Nhãn job của một nội dung (bảng "Trạng thái dịch của nội dung" trong spec 008). `untranslated` khi không có bản dịch lẫn job. */
-export function statusBadge(translation: TranslationView | null, job: JobView | null, now: Date = new Date()): StatusBadge | null {
+export function statusBadge(translation: TranslationView | null, job: JobView | null, now: Date = new Date()): StatusLabel | null {
   if (!job) {
     return translation ? null : { status: "untranslated", tone: "neutral", text: "Chưa dịch", errorCode: null, nextAttemptAt: null };
   }

@@ -1,4 +1,5 @@
-import type { JobView, TranslationView } from "../lib/status-labels.ts";
+import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+import type { JobView, TranslationView } from "./status-labels.ts";
 
 /** Hình JSON của `GET /api/issues/:id` (khớp `IssuePageView` phía server). */
 export interface IssueDto {
@@ -28,13 +29,8 @@ export interface IssuePageDto {
   readonly contents: readonly ContentDto[];
 }
 
-/** Hình JSON của một dòng `GET /api/issues`. */
-export interface IssueRowDto {
-  readonly id: string;
-  readonly repo: string | null;
-  readonly number: number | null;
-  readonly closed: boolean;
-  readonly ghUpdatedAt: string;
-  readonly titleSource: string;
-  readonly titleTranslation: { readonly text: string; readonly stale: boolean } | null;
-}
+export const issuePageQueryKey = (id: string) => ["translator", "issue-page", id] as const;
+
+/** 404 từ API là "không có issue"; mọi lỗi khác (mạng, 5xx, JSON hỏng, bị huỷ do timeout) là `error`. */
+export const fetchIssuePage = (id: string, signal?: AbortSignal): Promise<FetchResult<IssuePageDto>> =>
+  getJson(`/api/issues/${encodeURIComponent(id)}`, signal, (j) => j as IssuePageDto);

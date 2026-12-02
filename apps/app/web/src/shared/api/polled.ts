@@ -1,90 +1,12 @@
-import type { FetchResult } from "../api/client.ts";
+import type { FetchResult } from "./get-json.ts";
 
+/** Chu kỳ tự cập nhật của màn hình đang mở (chỉ chạy khi tab hiện). */
 export const REFRESH_INTERVAL_MS = 3000;
+/** Một request quá hạn này tính là lỗi và bị huỷ. */
 export const REQUEST_TIMEOUT_MS = 10_000;
 
-export interface PollSchedulerOptions<T> {
-  readonly load: (signal: AbortSignal) => Promise<FetchResult<T>>;
-  readonly onResult: (result: FetchResult<T>) => void;
-  readonly isVisible: () => boolean;
-  readonly intervalMs?: number;
-  readonly timeoutMs?: number;
-}
-
-export interface PollScheduler {
-  /** Tải ngay một lần, rồi đặt chu kỳ nếu tab đang hiện. */
-  start(): void;
-  /** Gọi khi `visibilityState` đổi: hiện lại → tải ngay + đặt chu kỳ; ẩn → dừng chu kỳ. */
-  visibilityChanged(): void;
-  /** Dọn timer, huỷ request đang bay, bỏ qua kết quả về muộn. */
-  dispose(): void;
-}
-
-/**
- * Lập lịch tải lại (logic thuần, không đụng React/DOM): chu kỳ chỉ chạy khi tab hiện, không bao giờ hai request cùng lúc,
- * mỗi request có timeout (quá hạn tính là `error`, request bị huỷ bằng `AbortSignal`).
- */
-export function createPollScheduler<T>(options: PollSchedulerOptions<T>): PollScheduler {
-  const { load, onResult, isVisible, intervalMs = REFRESH_INTERVAL_MS, timeoutMs = REQUEST_TIMEOUT_MS } = options;
-  let disposed = false;
-  let inFlight = false;
-  let interval: ReturnType<typeof setInterval> | undefined;
-  let current: AbortController | undefined;
-
-  const tick = async (): Promise<void> => {
-    if (inFlight || disposed) return;
-    inFlight = true;
-    const controller = new AbortController();
-    current = controller;
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<FetchResult<T>>((resolve) => {
-      timeoutId = setTimeout(() => {
-        controller.abort();
-        resolve({ kind: "error" });
-      }, timeoutMs);
-    });
-    let result: FetchResult<T>;
-    try {
-      result = await Promise.race([load(controller.signal), timeout]);
-    } catch {
-      result = { kind: "error" };
-    }
-    clearTimeout(timeoutId);
-    inFlight = false;
-    if (current === controller) current = undefined;
-    if (!disposed) onResult(result);
-  };
-
-  const startInterval = (): void => {
-    if (interval === undefined) interval = setInterval(() => void tick(), intervalMs);
-  };
-  const stopInterval = (): void => {
-    if (interval !== undefined) clearInterval(interval);
-    interval = undefined;
-  };
-
-  return {
-    start() {
-      void tick();
-      if (isVisible()) startInterval();
-    },
-    visibilityChanged() {
-      if (disposed) return;
-      if (isVisible()) {
-        void tick();
-        startInterval();
-      } else stopInterval();
-    },
-    dispose() {
-      disposed = true;
-      stopInterval();
-      current?.abort();
-    },
-  };
-}
-
-/** Hai dữ liệu JSON có cùng nội dung không (để giữ nguyên tham chiếu cũ, tránh render/parse lại). */
-export const sameJson = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+/** Kết quả một lần tải thành công ở mức query: có dữ liệu hoặc "không có" (404). Lỗi thì query ném. */
+export type Loaded<T> = { readonly kind: "ok"; readonly data: T } | { readonly kind: "not_found" };
 
 export type Polled<T> =
   | { readonly state: "loading" }
@@ -93,15 +15,44 @@ export type Polled<T> =
   | { readonly state: "ok"; readonly data: T; readonly refreshError: boolean };
 
 /**
- * Gộp một kết quả poll vào trạng thái trước (thuần). Dữ liệu JSON không đổi thì trả đúng tham chiếu cũ;
- * lỗi nền khi đã có dữ liệu giữ dữ liệu và bật `refreshError`; `not_found` luôn thắng; lỗi lần đầu là `error`.
+ * Gọi `load` với timeout (thuần, không đụng React). Quá hạn hoặc `signal` bên ngoài bị huỷ → `error`,
+ * và request bên trong bị huỷ bằng `AbortSignal`. `load` ném cũng là `error`.
  */
-export function nextPolled<T>(prev: Polled<T>, result: FetchResult<T>): Polled<T> {
-  if (result.kind === "ok") {
-    if (prev.state === "ok" && sameJson(prev.data, result.data)) return prev.refreshError ? { state: "ok", data: prev.data, refreshError: false } : prev;
-    return { state: "ok", data: result.data, refreshError: false };
+export async function loadWithTimeout<T>(
+  load: (signal: AbortSignal) => Promise<FetchResult<T>>,
+  outer: AbortSignal | undefined,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<FetchResult<T>> {
+  const controller = new AbortController();
+  const onOuterAbort = (): void => controller.abort();
+  if (outer?.aborted) return { kind: "error" };
+  outer?.addEventListener("abort", onOuterAbort);
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<FetchResult<T>>((resolve) => {
+    timeoutId = setTimeout(() => {
+      controller.abort();
+      resolve({ kind: "error" });
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([load(controller.signal), timeout]);
+  } catch {
+    return { kind: "error" };
+  } finally {
+    clearTimeout(timeoutId);
+    outer?.removeEventListener("abort", onOuterAbort);
   }
-  if (result.kind === "not_found") return prev.state === "not_found" ? prev : { state: "not_found" };
-  if (prev.state === "ok") return prev.refreshError ? prev : { ...prev, refreshError: true };
-  return prev.state === "error" ? prev : { state: "error" };
+}
+
+/**
+ * Trạng thái màn hình từ trạng thái query (thuần). `data` là lần tải thành công gần nhất (giữ qua lỗi nền),
+ * `failed` là lần tải gần nhất lỗi.
+ * - Chưa có dữ liệu: lỗi → `error` (có "Thử lại"), chưa lỗi → `loading`.
+ * - 404 luôn thắng → `not_found`; nhưng đang `not_found` mà lần sau lỗi → `error`.
+ * - Có dữ liệu mà lần nền lỗi → giữ dữ liệu, `refreshError: true`.
+ */
+export function toPolled<T>(data: Loaded<T> | undefined, failed: boolean): Polled<T> {
+  if (data === undefined) return failed ? { state: "error" } : { state: "loading" };
+  if (data.kind === "not_found") return failed ? { state: "error" } : { state: "not_found" };
+  return { state: "ok", data: data.data, refreshError: failed };
 }
