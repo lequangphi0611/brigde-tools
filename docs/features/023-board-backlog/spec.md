@@ -299,6 +299,32 @@ Chờ bước design chốt copy/bố cục. Đề xuất ban đầu (designer �
 - **Trạng thái trang:** `backlog-loading`; `backlog-error` (Notice + "Thử lại"); `backlog-not-scanned` ("Board chưa được quét. Danh sách có sau lần poll đầu tiên."); `backlog-empty` (board không có issue khớp lọc); `backlog-project-not-found` (link về `/backlog`); `backlog-truncated` ("Đang hiện 1000 / N issue."). Làm mới nền như Inbox; lỗi làm mới giữ dữ liệu.
 - Không thêm gì vào trang issue, Inbox, `/status`.
 
+### UI đã chốt (GATE 2, 2026-12-02)
+Không có canvas (phiên không truy cập được Design Artifact); đặc tả text dưới đây thay canvas, ghép từ primitive sẵn có (`PageLayout`/`TopbarTitle`, `Button`, `StatusBadge`, `JaTag`, `Notice`, segmented kiểu `ViewModeSwitch`, dòng kiểu `IssueRow`, lỗi kiểu `open-issue-error.ts`). Chỉ token, không mã màu.
+
+**Sidebar:** mục "Backlog" giữa "Inbox" và "Hàng đợi": `{ label: "Backlog", icon: IconList, to: "/backlog", testId: "nav-backlog", activeOn: ["/backlog"] }`, không huy hiệu; `activeOn` của Inbox giữ nguyên. Icon mới `IconList` trong `shared/ui/Icons.tsx`.
+
+**Trang** `<PageLayout data-testid="backlog-page">`, topbar "Backlog" (h1 duy nhất). Từ trên xuống:
+1. Đầu board: `h2 t-title-section data-testid="backlog-project-title"` = `projectDisplayName` (title, null → `owner/number`), hiện cả khi ≥ 2 project; dưới là `t-meta`: `{owner}/{number} · Quét lần cuối lúc {giờ}` hoặc `{owner}/{number} · Chưa quét`.
+2. Thanh lọc (wrap): khi ≥ 2 project `label "Board"` + `select#backlog-project-select data-testid="backlog-project-select"` (option value = seq, đổi → `?project=<seq>` giữ `state`; select để trong feature). Nhóm `role="group" data-testid="backlog-state"` nhãn "Trạng thái", ba nút `aria-pressed`: `backlog-state-open` "Mở" + `backlog-count-open`, `backlog-state-closed` "Đóng" + `backlog-count-closed`, `backlog-state-all` "Tất cả" (không số). Lọc ở search param `state`.
+3. Dòng phụ `t-meta`: "Issue đang nằm trên board, mới cập nhật trước."; làm mới nền lỗi: `StatusBadge failed role="status" data-testid="backlog-refresh-error"` "Không cập nhật được, đang thử lại…".
+4. Trần: `p role="note" data-testid="backlog-truncated"` "Đang hiện 1000 / {total} issue."
+5. `ul data-testid="backlog-list"`; dòng `li data-testid="backlog-row" data-issue-id data-loaded data-closed data-listening`, grid `title | meta | hành động 128px`, min-height 44px; màn hẹp (< ~720px) thành `"title title" "meta action"`.
+
+**Ô title:** đã tải + có bản dịch → `Link /issues/$id data-testid="backlog-row-title"` chữ Việt (`lang="vi"`) + dòng 2 `t-meta` JaTag + Nhật (`lang="ja"`); đã tải chưa dịch → Link JaTag + Nhật; chỉ mốc có thẻ → `span data-testid="backlog-row-title"` (không link) JaTag + Nhật; chỉ mốc chưa có thẻ → `span data-testid="backlog-row-no-card"` "Chưa có thông tin, chờ lần quét sau" (không có `backlog-row-title`, `backlog-row-ref`). Một dòng, ellipsis, `title` attribute đầy đủ.
+
+**Ô meta:** nhãn `StatusBadge neutral data-testid="backlog-row-tag" data-tag` theo thứ tự `closed` "Đóng trên board" → `unlisten` "Không theo dõi" → `baseline` "Chỉ có mốc"; ref `backlog-row-ref` (`acme/web#12`); `·`; `<time>` qua `formatTime`.
+
+**Hành động:** chỉ dòng `data-loaded="false"`: `Button secondary data-testid="backlog-load" aria-describedby=<id title>` "Tải nội dung"; đang chạy `disabled aria-busy="true"` "Đang tải…", các nút dòng khác disabled; thành công → invalidate backlog + Inbox, điều hướng `/issues/$id`. Lỗi: hàng 2 của dòng `div role="alert" data-testid="backlog-row-error" data-error-code`, giữ tới lần bấm sau:
+- `github_failed`: **Không tải được nội dung từ GitHub.** + `githubReasonHint(reason, host)` của 011 (host = `hostOfUrl(row.url)`, null → "GH_HOST"); dùng lại helper qua `tools/translator/shared/` hoặc `index.ts` của feature open-issue.
+- `issue_unavailable`: **GitHub không trả issue này.** Issue có thể đã bị xoá, chuyển sang repo bạn không có quyền, hoặc bạn không có quyền đọc.
+- `issue_not_found`: **App không còn issue này.** Tải lại trang để xem danh sách mới.
+- `unknown`: **Không tải được nội dung.** Lỗi không rõ. Thử lại; nếu vẫn lỗi, xem log của app.
+
+**State trang:** đang tải `p data-testid="backlog-loading" aria-busy` "Đang tải backlog…"; lỗi `Notice error testId="backlog-error"` "Không tải được backlog" / "App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại." + "Thử lại"; chưa quét `backlog-not-scanned` **Board chưa được quét.** Danh sách có sau lần poll đầu tiên. + link "Xem trang Tình trạng" (ẩn nhóm lọc); rỗng `backlog-empty data-state=open|closed|all`: **Không có issue đang mở trên board.** / **Không có issue đã đóng trên board.** / **Board chưa có issue nào.** + "Pull request và draft issue không hiển thị ở đây."; không có project → `/onboarding`; project lạ `backlog-project-not-found` **Không tìm thấy board.** Board #{seq} không có trong danh sách đang theo dõi. + link "Về Backlog" (ẩn đầu board, lọc). Khối rỗng/thông báo không có heading.
+
+**Lệch/thêm ngoài AC đã chấp nhận:** nhãn "Đóng trên board" (AC-10/14 vẫn chứa "Đóng"); `backlog-project-title` cả khi ≥ 2 project; copy lỗi tách tiêu đề + gợi ý, thêm `issue_not_found`/`unknown`; dòng "Quét lần cuối", câu PR/draft ở state rỗng, link Tình trạng, dòng Nhật phụ, disabled nút dòng khác khi đang tải, testid mới `backlog-state`, `backlog-list`, `backlog-row-no-card`, `backlog-refresh-error`, `data-state` trên `backlog-empty`. Không thêm: số đếm "Tất cả", nhãn "Bản dịch cũ", nhãn "Chưa dịch". Chưa kiểm render thật (sáng/tối, hẹp) → implementer chụp ảnh tự kiểm.
+
 ## Ngoài phạm vi
 - Pull request, draft issue trên board; số item bị bỏ qua (Câu 6).
 - Cột Status của board (tên option), sắp xếp/lọc theo Status, assignee, nhãn (Câu 7).
@@ -351,3 +377,4 @@ Chỉ chép lại số đếm và dòng trạng thái (không owner, không titl
 |---|---|---|
 | 1 Phân tích | 2026-12-02 | Analyst viết spec draft: 17 AC (8 unit, 8 e2e, 1 thủ công), Cần UI: có (trang `/backlog` + mục sidebar). 10 câu hỏi mở, đều có khuyến nghị. Xử lý 4 rủi ro reviewer 013a (lọc `on_board = 1` + project đang theo dõi; lọc/nhãn theo đóng trên board; thẻ issue bảng riêng `issue_card`, không ghi đè issue/nội dung, không event; PR/draft ngoài phạm vi). Cập nhật `ubiquitous-language.md`, `bounded-contexts/tracking.md`; ADR-0022 Proposed. Cỡ M (cận trên), đường cắt: 023b "Tải nội dung từ backlog". Không re-lock e2e nào |
 | GATE 1 | 2026-12-02 | Orchestrator duyệt (user giao toàn quyền). Chốt cả 10 khuyến nghị: bảng riêng `issue_card` (giữ 008 AC-13), chỉ nút "Tải nội dung" (dùng lại luồng Dịch ngay 011), không chế độ "Tất cả project", không phân trang (trần 1000), không tìm kiếm, không PR/draft, không cột Status, bảng kiểm Windows mục riêng cùng buổi với 013a. Không tách 023b: "Tải nội dung" là giá trị chính của backlog (không có nó thì issue chỉ có mốc vẫn không đọc được); làm hai lượt implementer |
+| 2 Design | 2026-12-02 | Designer không truy cập được Design Artifact → đặc tả text (mục "UI đã chốt"). Orchestrator duyệt GATE 2, chấp nhận mọi phần lệch/thêm designer nêu (nhãn "Đóng trên board", copy lỗi tách tiêu đề + gợi ý, testid mới) |
