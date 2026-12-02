@@ -9,12 +9,13 @@ const okReport: PollReport = {
 const round = (...seqs: number[]): PollRoundReport => ({ ...okReport, projects: seqs.map((seq) => ({ seq, projectId: `p${seq}`, finishedAt: "2026-12-01T03:00:00.000Z", report: okReport })) });
 const ok = round(1);
 
-function setup(runs: Array<() => Promise<PollRoundReport>>) {
+function setup(runs: Array<() => Promise<PollRoundReport>>, hasProjects?: () => boolean) {
   const lines: string[] = [];
   const timers: Array<{ fn: () => void; delayMs: number; cancelled: boolean }> = [];
   let started = 0;
   const sched = new PollScheduler({
     pollIntervalMin: 5,
+    ...(hasProjects ? { hasProjects } : {}),
     log: (l) => lines.push(l),
     runRound: () => {
       const run = runs[started++];
@@ -96,5 +97,91 @@ describe("AC-26 PollScheduler", () => {
     sched.start();
     await flush();
     expect(timers).toHaveLength(1);
+  });
+});
+
+describe("013b AC-8 PollScheduler nằm im và thức dậy", () => {
+  it("không có project: một dòng IDLE, không vòng, không hẹn giờ; có project rồi wake() -> vòng ngay rồi hẹn 5 phút", async () => {
+    let has = false;
+    const { sched, lines, timers, started } = setup([async () => ok], () => has);
+    sched.start();
+    sched.start();
+    await flush();
+    expect(lines).toEqual(["[poll] IDLE no_project"]);
+    expect(started()).toBe(0);
+    expect(timers).toHaveLength(0);
+    has = true;
+    sched.wake();
+    await flush();
+    expect(started()).toBe(1);
+    expect(lines[1]).toMatch(/^\[poll\] OK project=1 /);
+    expect(timers).toHaveLength(1);
+    expect(timers[0]?.delayMs).toBe(5 * 60_000);
+  });
+
+  it("đang chờ hẹn giờ mà wake() -> huỷ hẹn giờ cũ, chạy vòng ngay", async () => {
+    const { sched, timers, started } = setup([async () => ok, async () => ok]);
+    sched.start();
+    await flush();
+    expect(timers).toHaveLength(1);
+    sched.wake();
+    await flush();
+    expect(timers[0]?.cancelled).toBe(true);
+    expect(started()).toBe(2);
+    expect(timers).toHaveLength(2);
+    expect(timers[1]?.cancelled).toBe(false);
+  });
+
+  it("wake() 3 lần khi vòng đang chạy -> đúng một vòng nữa ngay sau đó, rồi hẹn như thường", async () => {
+    let finish!: (r: PollRoundReport) => void;
+    const { sched, timers, started } = setup([() => new Promise((r) => (finish = r)), async () => ok]);
+    sched.start();
+    sched.wake();
+    sched.wake();
+    sched.wake();
+    expect(started()).toBe(1);
+    finish(ok);
+    await flush();
+    expect(started()).toBe(2);
+    expect(timers).toHaveLength(1);
+    await flush();
+    expect(started()).toBe(2);
+  });
+
+  it("stop() rồi wake() -> không chạy vòng; chưa start() thì wake() cũng không", async () => {
+    const { sched, started } = setup([async () => ok]);
+    sched.wake();
+    sched.start();
+    await flush();
+    sched.stop();
+    sched.wake();
+    await flush();
+    expect(started()).toBe(1);
+  });
+
+  it("hasProjects() = true lúc start() -> như trước 013b: vòng ngay, không dòng IDLE", async () => {
+    const { sched, lines } = setup([async () => ok], () => true);
+    sched.start();
+    await flush();
+    expect(lines.some((l) => l.includes("IDLE"))).toBe(false);
+    expect(lines).toHaveLength(1);
+  });
+
+  it("trước vòng mà hasProjects() = false -> không gọi runRound, về nằm im, không dòng thêm, không hẹn giờ", async () => {
+    let has = true;
+    const { sched, lines, timers, started } = setup([async () => ok, async () => ok], () => has);
+    sched.start();
+    await flush();
+    expect(started()).toBe(1);
+    has = false;
+    timers[0]?.fn();
+    await flush();
+    expect(started()).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(timers).toHaveLength(1);
+    has = true;
+    sched.wake();
+    await flush();
+    expect(started()).toBe(2);
   });
 });
