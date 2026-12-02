@@ -1,21 +1,25 @@
 import type { ReactNode } from "react";
 import styles from "./Notice.module.css";
 
-interface NoticeProps {
+type DataAttributes = { readonly [K in `data-${string}`]?: string };
+
+interface NoticeProps extends DataAttributes {
   readonly variant?: "default" | "error";
   /** `alert` cho lỗi chặn màn hình, `note` cho thông tin. */
   readonly role?: "alert" | "note" | "status";
   readonly title?: string;
   readonly testId?: string;
+  /** `id` để `aria-describedby` của ô nhập trỏ tới. */
+  readonly id?: string;
   /** Hàng nút hành động dưới nội dung. */
   readonly actions?: ReactNode;
   readonly children: ReactNode;
 }
 
 /** Hộp thông báo trong trang: phân cấp bằng nền, không viền. */
-export function Notice({ variant = "default", role, title, testId, actions, children }: NoticeProps) {
+export function Notice({ variant = "default", role, title, testId, id, actions, children, ...data }: NoticeProps) {
   return (
-    <div className={`${styles.notice} ${variant === "error" ? styles.error : ""}`} role={role} data-testid={testId}>
+    <div className={`${styles.notice} ${variant === "error" ? styles.error : ""}`} role={role} id={id} data-testid={testId} {...data}>
       {title !== undefined ? <p className={`${styles.title} t-body-strong`}>{title}</p> : null}
       {children}
       {actions !== undefined ? <div className={styles.actions}>{actions}</div> : null}

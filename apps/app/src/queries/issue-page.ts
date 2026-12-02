@@ -1,6 +1,7 @@
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import type { ContentKind } from "../contexts/tracking/domain/content.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
+import { translateNowSelection } from "../contexts/translation/domain/translate-now-selection.ts";
 import { contentTranslationStatus, type ContentJobView, type ContentTranslationView } from "../contexts/translation/domain/content-translation-status.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 
@@ -17,6 +18,8 @@ export interface IssuePageView {
     readonly ghUpdatedAt: string;
   };
   readonly contents: readonly IssuePageContent[];
+  /** Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011, `translateNowSelection`); 0 khi issue chỉ có mốc. */
+  readonly translateNow: { readonly count: number };
 }
 
 export interface IssuePageContent {
@@ -57,11 +60,16 @@ export class IssuePageQuery {
         contentsLoaded: issue.contentsLoaded,
         ghUpdatedAt: issue.ghUpdatedAt,
       };
-      if (!issue.contentsLoaded) return { issue: head, contents: [] };
+      if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 } };
       const translations = new Map(jobs.listTranslationsForIssue(issueId).map((t) => [t.contentId, t]));
       const issueJobs = jobs.listJobsForIssue(issueId);
-      const contents = tracking
-        .listContents(issueId)
+      const stored = tracking.listContents(issueId);
+      const count = translateNowSelection(
+        stored.map((c) => ({ contentId: c.id, hash: c.hash, text: c.text })),
+        [...translations.values()],
+        issueJobs,
+      ).length;
+      const contents = stored
         .sort(
           (a, b) =>
             KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
@@ -81,7 +89,7 @@ export class IssuePageQuery {
             job: status.job,
           };
         });
-      return { issue: head, contents };
+      return { issue: head, contents, translateNow: { count } };
     });
   }
 }

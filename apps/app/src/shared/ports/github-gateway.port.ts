@@ -3,7 +3,7 @@
  * adapter fake đọc từ fixture do test nạp qua test-harness.
  *
  * Hai pha: `scanProject` thấy mọi Issue trên board (chỉ nodeId + mốc), `fetchIssueDetails` lấy nội dung
- * cho những issue đã đổi. Adapter chỉ trả dữ liệu, không áp quy tắc "issue đã đóng" (domain Tracking, 005b).
+ * cho những issue đã đổi; `fetchIssueByNumber` (011, ADR-0018) lấy một issue theo `owner/repo` + số (không cần nằm trên board). Adapter chỉ trả dữ liệu, không áp quy tắc "issue đã đóng" (domain Tracking, 005b).
  */
 export interface ProjectRef {
   readonly owner: string;
@@ -90,4 +90,15 @@ export class GitHubFailure extends Error {
 export interface GitHubGateway {
   scanProject(project: ProjectRef, options: ScanOptions): Promise<ProjectScan>;
   fetchIssueDetails(nodeIds: readonly string[]): Promise<IssueDetails>;
+  /**
+   * Lấy một issue theo `owner/name` + số, cùng trường như `fetchIssueDetails` (kể cả issue đã đóng, issue không trên board).
+   * `null` = không đọc được: repo hoặc issue không tồn tại, không có quyền, hoặc số là pull request (không phải lỗi).
+   * Lỗi hệ thống (xác thực, mạng, timeout…) ném `GitHubFailure`.
+   */
+  fetchIssueByNumber(ref: IssueRef): Promise<GitHubIssueSnapshot | null>;
+}
+
+export interface IssueRef {
+  readonly repo: string; // owner/name
+  readonly number: number;
 }

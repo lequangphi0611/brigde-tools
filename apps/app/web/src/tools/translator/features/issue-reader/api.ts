@@ -27,6 +27,8 @@ export interface ContentDto {
 export interface IssuePageDto {
   readonly issue: IssueDto;
   readonly contents: readonly ContentDto[];
+  /** Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011); 0 khi không có gì cần dịch hoặc issue chỉ có mốc. */
+  readonly translateNow: { readonly count: number };
 }
 
 export const issuePageQueryKey = (id: string) => ["translator", "issue-page", id] as const;
@@ -34,3 +36,16 @@ export const issuePageQueryKey = (id: string) => ["translator", "issue-page", id
 /** 404 từ API là "không có issue"; mọi lỗi khác (mạng, 5xx, JSON hỏng, bị huỷ do timeout) là `error`. */
 export const fetchIssuePage = (id: string, signal?: AbortSignal): Promise<FetchResult<IssuePageDto>> =>
   getJson(`/api/issues/${encodeURIComponent(id)}`, signal, (j) => j as IssuePageDto);
+
+/** `POST /api/issues/:id/translate-now` (011): số nội dung vừa đưa vào hàng đợi. Ném lỗi khi mạng hỏng hoặc status không phải 2xx. */
+export async function postTranslateNow(id: string): Promise<{ readonly queued: number }> {
+  const res = await fetch(`/api/issues/${encodeURIComponent(id)}/translate-now`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: "{}",
+  });
+  if (!res.ok) throw new Error(`translate-now ${res.status}`);
+  const json = (await res.json()) as { queued?: unknown };
+  if (typeof json.queued !== "number") throw new Error("translate-now: phản hồi không hợp lệ");
+  return { queued: json.queued };
+}

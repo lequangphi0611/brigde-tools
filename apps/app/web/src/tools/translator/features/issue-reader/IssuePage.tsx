@@ -13,7 +13,10 @@ import { ContentBlock } from "./ContentBlock.tsx";
 import { defaultJaOpen } from "./content-block.ts";
 import { issueLabel } from "./issue-label.ts";
 import { IssueTrail } from "./IssueTrail.tsx";
+import { TranslateNowControl } from "./TranslateNowControl.tsx";
+import { showTranslateNow, TRANSLATE_NOW_CLOSED_NOTE, TRANSLATE_NOW_ERROR_TEXT } from "./translate-now.ts";
 import { useIssuePage } from "./use-issue-page.ts";
+import { useTranslateNow } from "./use-translate-now.ts";
 import { loadViewMode, saveViewMode, type ViewMode } from "./view-mode.ts";
 import { ViewModeSwitch } from "./ViewModeSwitch.tsx";
 import styles from "./IssuePage.module.css";
@@ -29,6 +32,8 @@ export function IssueRoute() {
 /** Trang issue (008): tiếng Việt và tiếng Nhật song song, tự cập nhật, các trạng thái toàn trang. */
 function IssuePage({ issueId }: { readonly issueId: string }) {
   const { value, retry } = useIssuePage(issueId);
+  const translateNowCount = value.state === "ok" ? value.data.translateNow.count : 0;
+  const translateNow = useTranslateNow(issueId, translateNowCount);
   const [mode, setMode] = useState<ViewMode>(() => loadViewMode());
   // Lựa chọn mở/đóng bản gốc theo khối ở chế độ "vi"; không lưu, reset khi đổi chế độ.
   const [jaOverride, setJaOverride] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -109,38 +114,47 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
     topbar,
     <>
       <header className={styles.head}>
-        {viTitle !== null ? (
-          <>
-            <h1 className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
-            <p className={`${styles.titleJa} t-body-ja`}>
-              <JaTag />
-              <span lang="ja" data-testid="issue-title-ja">{titleContent?.source}</span>
-            </p>
-          </>
-        ) : (
-          <h1 className="t-title-page" lang="ja" data-testid="issue-title-ja">{titleContent?.source ?? ""}</h1>
-        )}
-        <p className={`${styles.meta} t-meta`}>
-          {issue.url ? (
-            <a data-testid="issue-github-link" href={issue.url} target="_blank" rel="noopener noreferrer">
-              {label}
-              <IconExternal />
-            </a>
+        <div className={styles.headMain}>
+          {viTitle !== null ? (
+            <>
+              <h1 className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
+              <p className={`${styles.titleJa} t-body-ja`}>
+                <JaTag />
+                <span lang="ja" data-testid="issue-title-ja">{titleContent?.source}</span>
+              </p>
+            </>
           ) : (
-            <span>{label}</span>
+            <h1 className="t-title-page" lang="ja" data-testid="issue-title-ja">{titleContent?.source ?? ""}</h1>
           )}
-          <span aria-hidden="true">·</span>
-          <span>
-            Cập nhật trên GitHub lúc <time dateTime={issue.ghUpdatedAt}>{formatTime(issue.ghUpdatedAt, now)}</time>
-          </span>
-          {value.refreshError ? (
-            <StatusBadge tone="failed" role="status" data-testid="issue-refresh-error">
-              <IconWarn />
-              Không cập nhật được, đang thử lại…
-            </StatusBadge>
-          ) : null}
-        </p>
+          <p className={`${styles.meta} t-meta`}>
+            {issue.url ? (
+              <a data-testid="issue-github-link" href={issue.url} target="_blank" rel="noopener noreferrer">
+                {label}
+                <IconExternal />
+              </a>
+            ) : (
+              <span>{label}</span>
+            )}
+            <span aria-hidden="true">·</span>
+            <span>
+              Cập nhật trên GitHub lúc <time dateTime={issue.ghUpdatedAt}>{formatTime(issue.ghUpdatedAt, now)}</time>
+            </span>
+            {value.refreshError ? (
+              <StatusBadge tone="failed" role="status" data-testid="issue-refresh-error">
+                <IconWarn />
+                Không cập nhật được, đang thử lại…
+              </StatusBadge>
+            ) : null}
+          </p>
+        </div>
+        <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} />
       </header>
+
+      {translateNow.failed && !translateNow.pending ? (
+        <Notice variant="error" role="alert" testId="translate-now-error">
+          <p>{TRANSLATE_NOW_ERROR_TEXT}</p>
+        </Notice>
+      ) : null}
 
       {issue.closed ? (
         <Notice role="note" testId="issue-closed">
@@ -148,6 +162,7 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
             <StatusBadge tone="neutral">Đã đóng</StatusBadge>
           </div>
           <p>Issue này đã đóng. App không tự dịch và không báo nội dung mới của issue đã đóng.</p>
+          {showTranslateNow(translateNowCount) ? <p className="t-meta">{TRANSLATE_NOW_CLOSED_NOTE}</p> : null}
         </Notice>
       ) : null}
 

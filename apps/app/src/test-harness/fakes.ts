@@ -1,12 +1,15 @@
 import type { Clock } from "../shared/ports/clock.port.ts";
-import type {
-  GitHubGateway,
-  GitHubIssueSnapshot,
-  IssueDetails,
-  ProjectIssueStamp,
-  ProjectRef,
-  ProjectScan,
-  ScanOptions,
+import {
+  GitHubFailure,
+  type GitHubFailureReason,
+  type GitHubGateway,
+  type GitHubIssueSnapshot,
+  type IssueDetails,
+  type IssueRef,
+  type ProjectIssueStamp,
+  type ProjectRef,
+  type ProjectScan,
+  type ScanOptions,
 } from "../shared/ports/github-gateway.port.ts";
 import type { GitHubFixture } from "./github-fixture.ts";
 import type { Notifier, Toast } from "../shared/ports/notifier.port.ts";
@@ -16,6 +19,19 @@ export const SCAN_PAGE_SIZE = 100;
 
 export class FakeGitHub implements GitHubGateway {
   fixture: GitHubFixture = emptyFixture();
+  private failures: { remaining: number; reason: GitHubFailureReason } | null = null;
+
+  /** Harness (011): `count` lần gọi kế tiếp (bất kỳ method) ném `GitHubFailure(reason)`; `count = 0` huỷ. */
+  failNext(count: number, reason: GitHubFailureReason): void {
+    this.failures = count > 0 ? { remaining: count, reason } : null;
+  }
+
+  private maybeFail(): void {
+    if (!this.failures) return;
+    const { reason } = this.failures;
+    if (--this.failures.remaining <= 0) this.failures = null;
+    throw new GitHubFailure(reason);
+  }
 
   load(fixture: GitHubFixture): void {
     this.fixture = fixture;
@@ -24,25 +40,38 @@ export class FakeGitHub implements GitHubGateway {
   /** Harness e2e: nạp issue (comment tuỳ chọn, mặc định []) thành board chỉ có Issue OPEN, không Status. */
   seedIssues(
     issues: ReadonlyArray<
-      Omit<GitHubIssueSnapshot, "comments"> & { comments?: GitHubIssueSnapshot["comments"]; state?: "OPEN" | "CLOSED"; status?: string }
+      Omit<GitHubIssueSnapshot, "comments"> & {
+        comments?: GitHubIssueSnapshot["comments"];
+        state?: "OPEN" | "CLOSED";
+        status?: string;
+        /** `false`: issue tồn tại trên GitHub nhưng không nằm trên board (vào `extraIssues`). */
+        onBoard?: boolean;
+      }
     >,
   ): void {
-    this.fixture = {
-      ...emptyFixture(),
-      items: issues.map(({ state, status, comments, ...i }) => ({
-        kind: "issue" as const,
-        issue: { ...i, comments: comments ?? [] },
-        ...(state !== undefined ? { state } : {}),
-        ...(status !== undefined ? { status } : {}),
-      })),
-    };
+    const items: GitHubFixture["items"][number][] = [];
+    const extraIssues: GitHubIssueSnapshot[] = [];
+    for (const { state, status, comments, onBoard, ...i } of issues) {
+      const issue = { ...i, comments: comments ?? [] };
+      if (onBoard === false) extraIssues.push(issue);
+      else
+        items.push({
+          kind: "issue" as const,
+          issue,
+          ...(state !== undefined ? { state } : {}),
+          ...(status !== undefined ? { status } : {}),
+        });
+    }
+    this.fixture = { ...emptyFixture(), items, ...(extraIssues.length > 0 ? { extraIssues } : {}) };
   }
 
   reset(): void {
     this.fixture = emptyFixture();
+    this.failures = null;
   }
 
   async scanProject(_project: ProjectRef, options: ScanOptions): Promise<ProjectScan> {
+    this.maybeFail();
     const { items, statusField } = this.fixture;
     let mode: ProjectScan["statusField"] = "not_requested";
     if (options.statusField !== null) {
@@ -71,7 +100,16 @@ export class FakeGitHub implements GitHubGateway {
     return { title: typeof rawTitle === "string" ? rawTitle : null, issues, skipped, statusField: mode, pages: Math.max(1, Math.ceil(items.length / SCAN_PAGE_SIZE)) };
   }
 
+  async fetchIssueByNumber(ref: IssueRef): Promise<GitHubIssueSnapshot | null> {
+    this.maybeFail();
+    const found = [...(this.fixture.extraIssues ?? []), ...this.fixture.items.flatMap((i) => (i.kind === "issue" ? [i.issue] : []))].find(
+      (i) => i.repo.toLowerCase() === ref.repo.toLowerCase() && i.number === ref.number,
+    );
+    return found ? { ...found, comments: [...found.comments].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : null;
+  }
+
   async fetchIssueDetails(nodeIds: readonly string[]): Promise<IssueDetails> {
+    this.maybeFail();
     const known = new Map<string, GitHubIssueSnapshot>();
     for (const i of this.fixture.extraIssues ?? []) known.set(i.nodeId, i);
     for (const item of this.fixture.items) if (item.kind === "issue") known.set(item.issue.nodeId, item.issue);

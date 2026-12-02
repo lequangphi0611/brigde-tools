@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChange, jobPriority, mergeFailed, mergeJobItems, mergeRetried, type TranslationJob } from "./translation-job.ts";
+import { applyChange, applyRequest, jobPriority, mergeFailed, mergeJobItems, mergeRetried, type TranslationJob } from "./translation-job.ts";
 
 const job = (over: Partial<TranslationJob> = {}): TranslationJob => ({
   id: 1, projectId: "p", issueId: "A", status: "queued", priority: 1, attempts: 0, nextAttemptAt: null, lastError: null,
@@ -73,5 +73,51 @@ describe("AC-17 mergeRetried / mergeFailed", () => {
     const merged = mergeFailed(queued, failed, "t");
     expect(merged).toMatchObject({ id: 2, status: "queued", attempts: 0, nextAttemptAt: null, lastError: "bad_output" });
     expect(merged.items.map((i) => i.contentId)).toEqual(["comment:c2", "comment:c1"]);
+  });
+});
+
+describe("011 AC-13 requested", () => {
+  it("strongerReason: new_issue > new_comment > requested > edited", () => {
+    expect(mergeJobItems([{ contentId: "x", reason: "requested" }], [{ contentId: "x", reason: "edited" }])).toEqual([{ contentId: "x", reason: "requested" }]);
+    expect(mergeJobItems([{ contentId: "x", reason: "edited" }], [{ contentId: "x", reason: "requested" }])).toEqual([{ contentId: "x", reason: "requested" }]);
+    expect(mergeJobItems([{ contentId: "x", reason: "requested" }], [{ contentId: "x", reason: "new_comment" }])).toEqual([{ contentId: "x", reason: "new_comment" }]);
+    expect(mergeJobItems([{ contentId: "x", reason: "new_issue" }], [{ contentId: "x", reason: "requested" }])).toEqual([{ contentId: "x", reason: "new_issue" }]);
+  });
+  it("jobPriority: 2 khi có requested", () => {
+    expect(jobPriority([{ contentId: "a", reason: "requested" }])).toBe(2);
+    expect(jobPriority([{ contentId: "a", reason: "new_issue" }, { contentId: "b", reason: "requested" }])).toBe(2);
+    expect(jobPriority([{ contentId: "a", reason: "new_issue" }])).toBe(1);
+  });
+  it("applyRequest trên job failed: mở lại, ghi đè reason, giữ mục không chọn", () => {
+    const failed = job({ status: "failed", attempts: 3, lastError: "process_failed", nextAttemptAt: null, items: [
+      { contentId: "a", reason: "new_issue" }, { contentId: "b", reason: "new_comment" },
+    ] });
+    const next = applyRequest(failed, ["a"], "2026-11-21T00:00:00.000Z");
+    expect(next).toMatchObject({ status: "queued", attempts: 0, nextAttemptAt: null, lastError: null, priority: 2, createdAt: failed.createdAt, updatedAt: "2026-11-21T00:00:00.000Z" });
+    expect(next.items).toEqual([{ contentId: "a", reason: "requested" }, { contentId: "b", reason: "requested" }]);
+  });
+  it("applyRequest trên job failed: mục không được chọn (body rỗng) cũng không còn new_issue; edited giữ nguyên", () => {
+    const failed = job({ status: "failed", lastError: "process_failed", items: [
+      { contentId: "title", reason: "new_issue" }, { contentId: "body", reason: "new_issue" }, { contentId: "c", reason: "edited" },
+    ] });
+    const next = applyRequest(failed, ["title"], "t");
+    expect(next.items).toEqual([{ contentId: "title", reason: "requested" }, { contentId: "body", reason: "requested" }, { contentId: "c", reason: "edited" }]);
+    expect(next.items.some((i) => i.reason === "new_issue" || i.reason === "new_comment")).toBe(false);
+  });
+  it("applyRequest trên job failed input_too_large: mục cũ không bị bỏ", () => {
+    const failed = job({ status: "failed", lastError: "input_too_large", items: [{ contentId: "a", reason: "new_issue" }, { contentId: "b", reason: "new_issue" }] });
+    const next = applyRequest(failed, ["a", "b", "c"], "t");
+    expect(next.items).toEqual([{ contentId: "a", reason: "requested" }, { contentId: "b", reason: "requested" }, { contentId: "c", reason: "requested" }]);
+    expect(next.status).toBe("queued");
+  });
+  it("applyRequest trên job queued: thêm mục mới, giữ mục cũ, không mở lại; không trùng", () => {
+    const queued = job({ items: [{ contentId: "a", reason: "new_comment" }] });
+    const next = applyRequest(queued, ["b", "b"], "t");
+    expect(next.items).toEqual([{ contentId: "a", reason: "new_comment" }, { contentId: "b", reason: "requested" }]);
+    expect(next.attempts).toBe(queued.attempts);
+    expect(next.priority).toBe(2);
+  });
+  it("applyRequest không sửa job running", () => {
+    expect(() => applyRequest(job({ status: "running" }), ["a"], "t")).toThrow();
   });
 });

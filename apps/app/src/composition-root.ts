@@ -32,6 +32,9 @@ import { cliConcurrency } from "./contexts/translation/infrastructure/cli-concur
 import { SqliteTranslationJobRepository } from "./contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { TrackingIssueContentReader } from "./contexts/translation/infrastructure/tracking-issue-content-reader.ts";
 import { ScriptedTranslator } from "./test-harness/scripted-translator.ts";
+import { LoadIssueOnDemand, type OpenIssueResult } from "./contexts/tracking/application/load-issue-on-demand.ts";
+import { formatOpenIssueLine } from "./contexts/tracking/application/open-issue-line.ts";
+import { TranslateNow, type TranslateNowResult } from "./contexts/translation/application/translate-now.ts";
 import { IssueListQuery } from "./queries/issue-list.ts";
 import { IssuePageQuery } from "./queries/issue-page.ts";
 import type { TrackingRepository } from "./contexts/tracking/application/tracking-repository.port.ts";
@@ -64,6 +67,10 @@ export interface Deps {
   storage: Database;
   /** Read model cho `/api/issues*` (008, ADR-0013). */
   queries: Queries;
+  /** Dịch ngay (011): use case ghi job; nhánh thật nudge worker sau commit khi có nội dung mới vào hàng đợi. */
+  translateNow: (issueId: string) => TranslateNowResult;
+  /** Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
+  openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
   scheduler?: PollScheduler;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
@@ -87,6 +94,9 @@ export interface Deps {
   };
 }
 
+/** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
+export const FAKE_GH_HOST = "ghes.example";
+
 /** Project cố định của chế độ fake (005b); chu kỳ chỉ chạy khi test gọi `POST /__test__/poll`. */
 export const FAKE_POLL_PROJECT: PollProjectConfig = { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] };
 
@@ -97,6 +107,8 @@ export interface RealWiring {
   storage: Database;
   /** Mặc định `console.log`. */
   log?: (line: string) => void;
+  /** `GH_HOST` để so với URL issue (mặc định đọc từ env; `startup` đã bắt buộc có). */
+  ghHost?: string;
   /** Cấu hình `gh` (test trỏ tới fake-gh mức process). */
   gh?: Partial<GhCliConfig>;
   /** Hẹn giờ tiêm vào cho `PollScheduler` (test). */
@@ -191,6 +203,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       log: () => {},
       classifyStorageError: classifyStorageFailure,
     });
+    const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
+    const openIssueUseCase = new LoadIssueOnDemand({ github, repository: trackingRepository, unitOfWork, publisher: bus, clock, host: FAKE_GH_HOST });
     const toastDispatcher = wireToasts({
       storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
       baseUrl: `http://localhost:${process.env.PORT ?? 4317}`,
@@ -204,6 +218,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       settings: new SqliteSettingStore(storage),
       storage,
       queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
+      translateNow: (issueId) => translateNowUseCase.run(issueId),
+      openIssueByUrl: (url) => openIssueUseCase.open(url),
       harness: { storage, github, notifier, clock, pollCycle, translationWorker, scriptedTranslator, toastDispatcher },
     };
   }
@@ -240,6 +256,15 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     classifyStorageError: classifyStorageFailure,
     ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
   });
+  const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
+  const openIssueUseCase = new LoadIssueOnDemand({
+    github,
+    repository: trackingRepository,
+    unitOfWork,
+    publisher: bus,
+    clock,
+    host: real.ghHost ?? process.env["GH_HOST"] ?? "",
+  });
   const platform = real.platform ?? process.platform;
   const notifier = real.notifier ?? (platform === "win32" ? new PowerShellToastNotifier() : new UnsupportedPlatformNotifier());
   const toastDispatcher = wireToasts({
@@ -268,6 +293,23 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     settings: new SqliteSettingStore(storage),
     storage,
     queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
+    translateNow: (issueId) => {
+      const result = translateNowUseCase.run(issueId); // đã commit
+      if (result.kind === "queued" && result.count > 0) translationWorker.nudge();
+      return result;
+    },
+    openIssueByUrl: async (url) => {
+      let result: OpenIssueResult;
+      try {
+        result = await openIssueUseCase.open(url); // đã commit
+      } catch (e) {
+        log("[open-issue] FAIL reason=internal");
+        throw e;
+      }
+      log(formatOpenIssueLine(result));
+      if (result.kind === "opened" && result.events > 0) translationWorker.nudge();
+      return result;
+    },
     scheduler,
     pollCycle,
     translationWorker,

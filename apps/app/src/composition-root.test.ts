@@ -315,6 +315,7 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
     schedule: (fn) => ((pollTimer = fn), () => {}),
     translationSchedule: (_fn, ms) => (workerTimers.push(ms), () => {}),
     port: 4317,
+    ghHost: "ghes.example.test",
     ...(opts.notifier ? { notifier: opts.notifier } : {}),
     ...(opts.platform ? { platform: opts.platform } : {}),
   });
@@ -329,6 +330,9 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
     marker,
     workerTimers,
     addIssue: () => writeFileSync(fixturePath, JSON.stringify(fixture(true))),
+    /** Ghi đè fixture GitHub của fake-gh (011). */
+    setFixture: (f: GitHubFixture) => writeFileSync(fixturePath, JSON.stringify(f)),
+    fixture,
     /** Kích chu kỳ poll kế tiếp (timer của PollScheduler). */
     firePoll: () => pollTimer!(),
   };
@@ -362,6 +366,61 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.deps.translationWorker!.stop();
     a.deps.scheduler!.stop();
     a.deps.storage.close();
+  });
+
+  it("011 AC-10 translateNow: queued > 0 thì nudge worker đúng một lần sau commit, queued = 0 thì không", async () => {
+    const a = bootQueue();
+    const nudge = vi.spyOn(a.deps.translationWorker!, "nudge");
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[poll\] OK/);
+    a.deps.scheduler!.stop();
+    a.deps.storage.raw.exec("DELETE FROM job"); // bỏ job new_issue để nội dung thành "chưa dịch"
+    nudge.mockClear();
+    expect(a.deps.translateNow("I_NODE-SECRET")).toEqual({ kind: "queued", count: 2 });
+    expect(nudge).toHaveBeenCalledTimes(1);
+    expect(a.deps.translateNow("I_NODE-SECRET")).toEqual({ kind: "queued", count: 0 });
+    expect(a.deps.translateNow("I_1")).toEqual({ kind: "queued", count: 0 }); // chỉ có mốc
+    expect(a.deps.translateNow("khong-co")).toEqual({ kind: "issue_not_found" });
+    expect(nudge).toHaveBeenCalledTimes(1);
+    a.deps.storage.close();
+  });
+
+  it("011 AC-25 openIssueByUrl: một dòng [open-issue] không lộ URL/id; có ContentChanged thì nudge một lần, không thì không", async () => {
+    const a = bootQueue();
+    const nudge = vi.spyOn(a.deps.translationWorker!, "nudge");
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.deps.scheduler!.stop();
+    // I_1 chỉ có mốc; trên GitHub có thêm comment mới và issue mới hơn mốc
+    const base = a.fixture(false);
+    const first = base.items[0] as Extract<GitHubFixture["items"][number], { kind: "issue" }>;
+    a.setFixture({ ...base, items: [{ ...first, issue: { ...first.issue, updatedAt: "2026-11-05T00:00:00Z", comments: [{ nodeId: "C_new", author: "u", body: "BODY-SECRET", createdAt: "2026-11-04T00:00:00Z", updatedAt: "2026-11-04T00:00:00Z" }] } }, ...base.items.slice(1)] });
+    nudge.mockClear();
+    a.lines.length = 0;
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1")).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
+    expect(nudge).toHaveBeenCalledTimes(1);
+    expect(a.lines).toEqual(["[open-issue] OK events=1"]);
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/2")).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/99")).toEqual({ kind: "issue_not_found" });
+    expect(await a.deps.openIssueByUrl("https://github.com/o/r/issues/1")).toEqual({ kind: "invalid_url", reason: "wrong_host" });
+    expect(nudge).toHaveBeenCalledTimes(1);
+    expect(a.lines).toEqual(["[open-issue] OK events=1", "[open-issue] OK events=0", "[open-issue] NOT_FOUND", "[open-issue] INVALID reason=wrong_host"]);
+    expect(a.lines.join("\n")).not.toMatch(/ghes|o\/r|I_1|SECRET/);
+    a.deps.storage.close();
+  });
+
+  it("011 openIssueByUrl: use case ném lỗi lạ → một dòng [open-issue] FAIL reason=internal rồi ném lại", async () => {
+    const a = bootQueue();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.deps.scheduler!.stop();
+    a.deps.storage.raw.exec("DROP TABLE issue"); // lỗi lưu trữ, không phải GitHubFailure
+    a.lines.length = 0;
+    await expect(a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1")).rejects.toThrow();
+    expect(a.lines).toEqual(["[open-issue] FAIL reason=internal"]);
   });
 
   it("chưa start(): nudge sau chu kỳ không lấy job nào", async () => {

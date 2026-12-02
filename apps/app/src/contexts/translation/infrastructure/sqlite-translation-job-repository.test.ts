@@ -341,3 +341,46 @@ describe("phương thức đọc cho read model (008)", () => {
     expect(repo.listJobsForIssue("zzz")).toEqual([]);
   });
 });
+
+describe("011 AC-13 requestTranslation", () => {
+  const req = (issueId: string, contentIds: string[], at = T("11:00")) => ({ projectId: "p", issueId, contentIds, occurredAt: at });
+  const run = (issueId: string) => db.raw.prepare("INSERT INTO job (project_id, issue_id, status, priority, attempts, created_at, updated_at) VALUES ('p',?,'running',1,1,'t','t')").run(issueId);
+
+  it("tạo job queued priority 2 với mục requested", () => {
+    const job = repo.requestTranslation(req("A", ["x", "y"]));
+    expect(job).toMatchObject({ status: "queued", priority: 2, attempts: 0, nextAttemptAt: null, createdAt: T("11:00") });
+    expect(job.items).toEqual([{ contentId: "x", reason: "requested" }, { contentId: "y", reason: "requested" }]);
+    expect(repo.get(job.id)).toEqual(job);
+  });
+
+  it("gộp vào job queued: giữ mục cũ, không trùng, priority 2", () => {
+    const first = repo.enqueue(change("A", ["a"], "new_comment"));
+    const job = repo.requestTranslation(req("A", ["b"]));
+    expect(job.id).toBe(first.id);
+    expect(job.items).toEqual([{ contentId: "a", reason: "new_comment" }, { contentId: "b", reason: "requested" }]);
+    expect(job.priority).toBe(2);
+    expect(repo.list()).toHaveLength(1);
+  });
+
+  it("mở lại job failed, ghi đè reason cũ, cả khi input_too_large", () => {
+    const j = repo.enqueue(change("A", ["a", "b"], "new_issue"));
+    db.raw.prepare("UPDATE job SET status='failed', attempts=3, last_error='input_too_large' WHERE id=?").run(j.id);
+    const job = repo.requestTranslation(req("A", ["a", "b"]));
+    expect(job).toMatchObject({ id: j.id, status: "queued", attempts: 0, nextAttemptAt: null, lastError: null });
+    expect(job.items.map((i) => i.reason)).toEqual(["requested", "requested"]);
+    expect(repo.list()).toHaveLength(1);
+  });
+
+  it("issue có job running: tạo job queued riêng", () => {
+    run("A");
+    const job = repo.requestTranslation(req("A", ["z"]));
+    expect(job.status).toBe("queued");
+    expect(repo.list().map((x) => x.status)).toEqual(["running", "queued"]);
+  });
+
+  it("claimNext lấy job requested trước job new_issue tạo sớm hơn", () => {
+    repo.enqueue(change("A", ["a"], "new_issue", T("09:00")));
+    repo.requestTranslation(req("B", ["b"], T("10:00")));
+    expect(repo.claimNext(T("12:00"))!.issueId).toBe("B");
+  });
+});

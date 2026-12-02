@@ -1,0 +1,8 @@
+/* Nút Dịch ngay (011): cột phải của đầu trang issue */
+.control { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); }
+.sending, .done { margin: 0; color: var(--ink-muted); }
+.sending:empty { display: none; }
+
+@media (max-width: 899px) {
+  .control { align-items: flex-start; }
+}

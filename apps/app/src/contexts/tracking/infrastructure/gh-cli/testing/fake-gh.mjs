@@ -4,10 +4,10 @@
 //   FAKE_GH_FIXTURE  đường dẫn file JSON kiểu GitHubFixture (test-harness/github-fixture.ts)
 //   FAKE_GH_MODE     ok (mặc định) · partial (như ok; id không có trong fixture luôn trả null + errors + exit 1)
 //                    · auth · scope · scope-partial (data null + errors INSUFFICIENT_SCOPES, exit 1; với IssueDetails: mọi node null)
-//                    · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
+//                    · error-partial (chỉ IssueByNumber: repository null + errors FORBIDDEN, exit 1) · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
 //                    · garbage · bad-shape · huge (FAKE_GH_HUGE_BYTES, mặc định 33 MiB)
 //   FAKE_GH_RECORD   file JSONL: mỗi lần gọi một dòng { argv, stdin, operationName, env }
-// Nhận diện query qua `operationName` trong body stdin: ScanProject · IssueDetails · IssueComments.
+// Nhận diện query qua `operationName` trong body stdin: ScanProject · IssueDetails · IssueComments · IssueByNumber.
 // Phân trang: items 100/trang, comment 100/trang; cursor là chuỗi "c<offset>".
 import { appendFileSync, readFileSync } from "node:fs";
 
@@ -86,6 +86,7 @@ async function main() {
   if (operationName === "ScanProject") return scan(fixture, v, query);
   if (operationName === "IssueDetails") return details(fixture, v);
   if (operationName === "IssueComments") return comments(fixture, v);
+  if (operationName === "IssueByNumber") return byNumber(fixture, v);
   fail(`fake-gh: unknown operationName`, 65);
 }
 
@@ -197,4 +198,25 @@ function comments(fixture, v) {
   const sorted = [...i.comments].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const p = page(sorted.map(commentNode), v.cursor);
   out({ node: { comments: { pageInfo: p.pageInfo, nodes: p.nodes } } });
+}
+
+function byNumber(fixture, v) {
+  if (mode === "error-partial") {
+    // Lỗi không phải NOT_FOUND (vd. FORBIDDEN, rate limit): repository null kèm errors, gh thoát mã 1.
+    return out({ repository: null }, [{ type: "FORBIDDEN", path: ["repository"], message: "Resource not accessible" }]);
+  }
+  if (mode === "scope-partial" || mode === "auth-partial") {
+    const scope = mode === "scope-partial";
+    return out({ repository: null }, [{ type: scope ? "INSUFFICIENT_SCOPES" : "UNAUTHORIZED", path: ["repository"], message: scope ? "Your token has not been granted the required scopes to execute this query. INSUFFICIENT_SCOPES" : "Bad credentials" }]);
+  }
+  const repo = `${v.owner}/${v.name}`;
+  const issues = [...allIssues(fixture).values()];
+  if (!issues.some((i) => i.repo === repo)) {
+    return out({ repository: null }, [{ type: "NOT_FOUND", path: ["repository"], message: `Could not resolve to a Repository with the name '${repo}'.` }]);
+  }
+  const found = issues.find((i) => i.repo === repo && i.number === v.number);
+  if (!found) {
+    return out({ repository: { issue: null } }, [{ type: "NOT_FOUND", path: ["repository", "issue"], message: `Could not resolve to an Issue with the number of ${v.number}.` }]);
+  }
+  out({ repository: { issue: issueNode(found) } });
 }

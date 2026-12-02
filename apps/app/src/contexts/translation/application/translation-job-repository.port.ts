@@ -10,6 +10,14 @@ export interface ContentChange {
   readonly occurredAt: string;
 }
 
+/** Yêu cầu Dịch ngay (011): các nội dung người dùng chọn của một issue. */
+export interface TranslationRequest {
+  readonly projectId: string;
+  readonly issueId: string;
+  readonly contentIds: readonly string[];
+  readonly occurredAt: string;
+}
+
 export interface JobCounts {
   readonly queued: number;
   readonly running: number;
@@ -24,6 +32,11 @@ export interface JobCounts {
 export interface TranslationJobRepository {
   /** Tạo job mới, gộp vào job `queued`, hoặc mở lại job `failed` của issue. Không sửa job `running`. */
   enqueue(change: ContentChange): TranslationJob;
+  /**
+   * Dịch ngay (011): ghi các mục `requested` vào job `queued` của issue (gộp), mở lại job `failed` (`attempts = 0`, mục cũ giữ,
+   * mục chọn ghi đè `requested`), hoặc tạo job mới. Không sửa job `running`. Priority tính lại (2).
+   */
+  requestTranslation(request: TranslationRequest): TranslationJob;
   /**
    * Lấy job chạy được tại `now` (queued, tới `nextAttemptAt`, issue không có job running; priority giảm dần,
    * rồi `createdAt`, rồi `id`), đặt `running`, `attempts + 1`, `startedAt = now`.

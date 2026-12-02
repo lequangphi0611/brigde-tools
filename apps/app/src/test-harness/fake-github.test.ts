@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
 import { runGitHubGatewayContract } from "../shared/ports/testing/github-gateway.contract.ts";
 import { FakeGitHub, SCAN_PAGE_SIZE } from "./fakes.ts";
 import { issue } from "../shared/ports/testing/github-gateway.contract.ts";
@@ -50,5 +51,39 @@ describe("FakeGitHub (harness)", () => {
       ["I_a", "OPEN", null],
       ["I_b", "CLOSED", "Done"],
     ]);
+  });
+
+  it("seedIssues onBoard:false: issue không trên board nhưng fetchIssueByNumber và fetchIssueDetails vẫn thấy", async () => {
+    const fake = new FakeGitHub();
+    const { comments: _c, ...a } = issue("I_a", { number: 1 });
+    const { comments: _d, ...x } = issue("I_x", { number: 30 });
+    fake.seedIssues([a, { ...x, onBoard: false }]);
+    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null });
+    expect(scan.issues.map((i) => i.nodeId)).toEqual(["I_a"]);
+    expect((await fake.fetchIssueByNumber({ repo: "acme/web", number: 30 }))?.nodeId).toBe("I_x");
+    expect((await fake.fetchIssueDetails(["I_x"])).issues).toHaveLength(1);
+  });
+
+  it("failNext(count, reason): count lần gọi kế tiếp (mọi method) ném GitHubFailure, rồi trở lại bình thường", async () => {
+    const fake = new FakeGitHub();
+    fake.seedIssues([]);
+    fake.failNext(2, "not_authenticated");
+    await expect(fake.fetchIssueByNumber({ repo: "a/b", number: 1 })).rejects.toMatchObject({ name: "GitHubFailure", reason: "not_authenticated" });
+    await expect(fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null })).rejects.toBeInstanceOf(GitHubFailure);
+    await expect(fake.fetchIssueByNumber({ repo: "a/b", number: 1 })).resolves.toBeNull();
+  });
+
+  it("fetchIssueByNumber so repo không phân biệt hoa thường (như GitHub)", async () => {
+    const fake = new FakeGitHub();
+    const { comments: _c, ...a } = issue("I_a", { number: 5 });
+    fake.seedIssues([a]);
+    expect((await fake.fetchIssueByNumber({ repo: "ACME/Web", number: 5 }))?.nodeId).toBe("I_a");
+  });
+
+  it("reset xoá lỗi đã nạp", async () => {
+    const fake = new FakeGitHub();
+    fake.failNext(5, "network");
+    fake.reset();
+    await expect(fake.fetchIssueDetails([])).resolves.toEqual({ issues: [], missing: [] });
   });
 });

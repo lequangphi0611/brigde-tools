@@ -38,6 +38,8 @@ export interface GhGraphqlResult {
   readonly partial: boolean;
   /** Chỉ là mã reason (từ stderr + errors) khi partial; không chứa văn bản lỗi. Gateway dùng trước khi kết luận project_not_found. */
   readonly failureHint?: GitHubFailureReason;
+  /** Mã `errors[].type` của GraphQL (chỉ mã, không văn bản lỗi) khi partial; rỗng nếu không có. */
+  readonly errorTypes: readonly string[];
 }
 
 interface Finished {
@@ -59,7 +61,8 @@ export async function runGhCli(config: GhCliConfig, request: GhGraphqlRequest): 
     const partial = done.code !== 0 || hasErrors(parsed);
     const errors = isObject(parsed) && hasErrors(parsed) ? JSON.stringify(parsed.errors) : "";
     const hint = partial ? classifyGhFailure(`${done.stderr}\n${errors}`) : null;
-    return { data, partial, ...(hint ? { failureHint: hint } : {}) };
+    const errorTypes = isObject(parsed) && Array.isArray(parsed.errors) ? parsed.errors.map((e) => (isObject(e) && typeof e.type === "string" ? e.type : "?")) : [];
+    return { data, partial, errorTypes, ...(hint ? { failureHint: hint } : {}) };
   }
 
   const text = `${done.stderr}\n${done.stdout}`;

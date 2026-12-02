@@ -14,7 +14,7 @@ import { DEFAULT_RETRY_POLICY, type RetryPolicy } from "../domain/retry-decision
 import { cliConcurrency } from "../infrastructure/cli-concurrency.ts";
 import { SqliteTranslationCache } from "../infrastructure/sqlite-translation-cache.ts";
 import { SqliteTranslationJobRepository } from "../infrastructure/sqlite-translation-job-repository.ts";
-import type { ContentKind, IssueContentReader, IssueContentView, ReadContent } from "./issue-content-reader.port.ts";
+import type { ContentKind, IssueContentReader, IssueContentSnapshot, IssueContentView, ReadContent } from "./issue-content-reader.port.ts";
 import type { ContentChange } from "./translation-job-repository.port.ts";
 import { TranslationWorker } from "./translation-worker.ts";
 
@@ -35,6 +35,10 @@ class FakeReader implements IssueContentReader {
     if (!issue) return undefined;
     const wanted = new Set(contentIds);
     return { closed: issue.closed, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents.filter((c) => wanted.has(c.contentId)) };
+  }
+  readAll(issueId: string): IssueContentSnapshot | undefined {
+    const issue = this.issues.get(issueId);
+    return issue && { projectId: "p", closed: issue.closed, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents };
   }
 }
 
@@ -611,6 +615,34 @@ describe("AC-20, AC-21", () => {
     expect(env.repo.list()).toEqual([]);
     expect(env.bus.published).toEqual([]);
     expect(env.logs).toEqual(["[translate] SKIP job=1 reason=closed"]);
+  });
+  it("011 AC-12 issue đóng: chỉ mục requested được dịch, mục khác bị bỏ; event mang reason requested", async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c1", "comment", "コメント"], ["body:A", "body", "本文A"]], true);
+    env.enqueue("A", ["comment:c1"], "new_comment");
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A", "body:A"], occurredAt: iso("10:00") });
+    expect(await env.worker.drain()).toMatchObject({ ok: 1, skipped: 0 });
+    expect(env.probe.calls[0]!.segments.map((s) => s.id)).toEqual(["title:A", "body:A"]);
+    expect(env.repo.getTranslation("comment:c1")).toBeUndefined();
+    expect(env.bus.published[0]).toMatchObject({ contents: [{ contentId: "title:A", reason: "requested" }, { contentId: "body:A", reason: "requested" }] });
+    expect(env.repo.list()).toEqual([]);
+  });
+  it("011 AC-12 issue đóng, job không có mục requested: bỏ như cũ; issue mở: dịch đủ requested và new_comment", async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c1", "comment", "コメント"]]);
+    env.enqueue("A", ["comment:c1"], "new_comment");
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: iso("10:00") });
+    await env.worker.drain();
+    expect(env.probe.calls[0]!.segments.map((s) => s.id).sort()).toEqual(["comment:c1", "title:A"]);
+    expect(env.bus.published[0]).toMatchObject({ contents: expect.arrayContaining([{ contentId: "comment:c1", reason: "new_comment" }, { contentId: "title:A", reason: "requested" }]) });
+  });
+  it("011 Dịch lại job failed của issue mới (body rỗng không được chọn): TranslationReady không có new_issue/new_comment → không toast", async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"], ["body:A", "body", ""]]);
+    env.enqueue("A", ["title:A", "body:A"], "new_issue");
+    env.repo.fail(env.repo.claimNext(iso("09:00"))!.id, "process_failed", iso("09:00"));
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: iso("10:00") });
+    await env.worker.drain();
+    const reasons = (env.bus.published[0] as unknown as { contents: Array<{ reason: string }> }).contents.map((c) => c.reason);
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(reasons.every((r) => r === "requested")).toBe(true);
   });
   it("AC-21 mục không còn bị bỏ; không còn mục nào thì xoá job", async () => {
     env.reader.set("A", [["body:A", "body", "本文A"]]);

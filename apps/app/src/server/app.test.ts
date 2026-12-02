@@ -117,3 +117,118 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
     ]);
   });
 });
+
+describe("011 AC-10 POST /api/issues/:id/translate-now", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const postNow = (id: string, init: RequestInit = { headers: JSON_HEADERS, body: "{}" }) =>
+    app.request(`/api/issues/${encodeURIComponent(id)}/translate-now`, { method: "POST", ...init });
+  /** Issue đã tải nội dung nhưng chưa dịch: BASELINE, B có comment cũ, rồi comment mới → title/body/C0 lưu im lặng. */
+  async function seedSilent() {
+    await post("/reset");
+    const b = (comments: unknown[], updatedAt: string) => snap("I_B", { number: 20, title: "古い課題", body: "古い説明", updatedAt, comments });
+    const c0 = { nodeId: "C_0", author: "tanaka", body: "古いコメント", createdAt: "2026-11-20T09:00:00Z", updatedAt: "2026-11-20T09:00:00Z" };
+    const c2 = { nodeId: "C_2", author: "tanaka", body: "新しいコメント", createdAt: "2026-11-21T09:00:00Z", updatedAt: "2026-11-21T09:00:00Z" };
+    await post("/github/issues", [b([c0], "2026-11-20T10:00:00Z"), snap("I_M", { number: 21, updatedAt: "2026-11-20T10:00:00Z" })]);
+    await post("/poll");
+    await post("/github/issues", [b([c0, c2], "2026-11-21T10:00:00Z"), snap("I_M", { number: 21, updatedAt: "2026-11-20T10:00:00Z" })]);
+    await post("/poll");
+    await post("/translate");
+  }
+
+  it("200 {queued: n}, lần hai {queued: 0}; GET có translateNow.count", async () => {
+    await seedSilent();
+    expect((await (await app.request("/api/issues/I_B")).json()).translateNow).toEqual({ count: 3 });
+    const res = await postNow("I_B");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ queued: 3 });
+    expect((await (await app.request("/api/issues/I_B")).json()).translateNow).toEqual({ count: 0 });
+    expect(await (await postNow("I_B")).json()).toEqual({ queued: 0 });
+    expect(deps.harness!.storage.raw.prepare("SELECT count(*) n FROM job_content").get()).toEqual({ n: 3 });
+  });
+
+  it("id không có → 404; issue chỉ có mốc → 200 {queued: 0}, count 0", async () => {
+    await seedSilent();
+    const missing = await postNow("khong-co");
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "issue_not_found" });
+    expect(await (await postNow("I_M")).json()).toEqual({ queued: 0 });
+    expect((await (await app.request("/api/issues/I_M")).json()).translateNow).toEqual({ count: 0 });
+  });
+
+  it("thiếu Content-Type hoặc form → 415 unsupported_media_type, không ghi job", async () => {
+    await seedSilent();
+    for (const init of [{ body: "{}" }, { headers: { "content-type": "application/x-www-form-urlencoded" }, body: "a=b" }]) {
+      const res = await postNow("I_B", init);
+      expect(res.status).toBe(415);
+      expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+    }
+    expect(deps.harness!.storage.raw.prepare("SELECT count(*) n FROM job").get()).toEqual({ n: 0 });
+  });
+});
+
+describe("011 AC-25 POST /api/issues/open-by-url", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const open = (url: unknown, init?: RequestInit) =>
+    app.request("/api/issues/open-by-url", { method: "POST", ...(init ?? { headers: JSON_HEADERS, body: JSON.stringify({ url }) }) });
+  const E = snap("I_E", { number: 21, repo: "acme/web", title: "古い課題E", url: "https://ghes.example/acme/web/issues/21" });
+
+  async function seedMarkOnly() {
+    await post("/reset");
+    await post("/github/issues", [E]);
+    await post("/poll");
+  }
+
+  it("200 {issueId}; sau đó trang có nội dung và dịch được", async () => {
+    await seedMarkOnly();
+    const res = await open("https://ghes.example/acme/web/issues/21");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ issueId: "I_E" });
+    const page = await (await app.request("/api/issues/I_E")).json();
+    expect(page.translateNow).toEqual({ count: 2 });
+  });
+
+  it("400 invalid_url / wrong_host / not_issue_url", async () => {
+    await seedMarkOnly();
+    for (const [url, error] of [["abc", "invalid_url"], ["https://github.com/acme/web/issues/1", "wrong_host"], ["https://ghes.example/acme/web/pull/21", "not_issue_url"]] as const) {
+      const res = await open(url);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error });
+    }
+  });
+
+  it("400 invalid_input khi body không có url dạng chuỗi hoặc không phải JSON", async () => {
+    for (const init of [{ headers: JSON_HEADERS, body: "{}" }, { headers: JSON_HEADERS, body: JSON.stringify({ url: 5 }) }, { headers: JSON_HEADERS, body: "not json" }]) {
+      const res = await open(null, init);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_input" });
+    }
+  });
+
+  it("404 issue_not_found, 409 issue_not_on_board, 502 github_failed + reason", async () => {
+    await seedMarkOnly();
+    const missing = await open("https://ghes.example/acme/web/issues/999");
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "issue_not_found" });
+    await post("/github/issues", [E, { ...snap("I_X", { number: 30 }), onBoard: false }]);
+    const off = await open("https://ghes.example/acme/web/issues/30");
+    expect(off.status).toBe(409);
+    expect(await off.json()).toEqual({ error: "issue_not_on_board" });
+    expect((await app.request("/api/issues/I_X")).status).toBe(404);
+    await post("/github/failures", { count: 1, reason: "not_authenticated" });
+    const failed = await open("https://ghes.example/acme/web/issues/21");
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toEqual({ error: "github_failed", reason: "not_authenticated" });
+    expect((await open("https://ghes.example/acme/web/issues/21")).status).toBe(200);
+  });
+
+  it("415 khi thiếu Content-Type JSON, không gọi GitHub", async () => {
+    await seedMarkOnly();
+    for (const init of [{ body: JSON.stringify({ url: "https://ghes.example/acme/web/issues/21" }) }, { headers: { "content-type": "application/x-www-form-urlencoded" }, body: "url=x" }]) {
+      const res = await open(null, init);
+      expect(res.status).toBe(415);
+      expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+    }
+    expect((await app.request("/api/issues/I_E")).status).toBe(200);
+    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 0 });
+  });
+});
