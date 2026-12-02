@@ -24,6 +24,7 @@ import { ControllableClock, FakeGitHub, RecordingNotifier } from "./test-harness
 import type { AppConfig } from "./shared/infrastructure/app-config.ts";
 import { GhCliGateway } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
+import { IdlePollScheduler } from "./contexts/tracking/application/idle-poll-scheduler.ts";
 import { PollScheduler } from "./contexts/tracking/application/poll-scheduler.ts";
 import { SettingEngineRunRecordStore } from "./contexts/translation/infrastructure/setting-engine-run-record-store.ts";
 import { PollRecorder } from "./contexts/tracking/application/poll-recorder.ts";
@@ -144,12 +145,12 @@ export interface Deps {
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
   checkEnvironment: (options?: { shouldLog?: () => boolean }) => Promise<EnvironmentReport>;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
-  scheduler?: PollScheduler;
+  scheduler?: { start(): void; stop(): void };
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
   translationWorker?: TranslationWorker;
   /** Chỉ có ở nhánh thật (007): người gọi `start()` sau worker, `stop()` (chờ) trước khi đóng DB. Fake giữ trong `harness`. */
   toastDispatcher?: ToastDispatcher;
-  /** Chỉ có ở nhánh thật; test chạy trực tiếp một chu kỳ mà không chờ hẹn giờ. */
+  /** Chỉ có ở nhánh thật khi có project (022: chưa có project thì `undefined`, không poll); test chạy trực tiếp một chu kỳ mà không chờ hẹn giờ. */
   pollCycle?: PollRecorder;
   /** Chỉ có khi chạy fake — để mount test-harness routes. */
   harness?: {
@@ -390,19 +391,25 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const bus = new InProcessEventBus();
   const jobs = new SqliteTranslationJobRepository(storage);
   bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
-  const pollCycle = new PollCycle({
-    github,
-    repository: trackingRepository,
-    unitOfWork,
-    publisher: bus,
-    clock,
-    project: toPollProjectConfig(config.project!), // tạm: bước 6 rẽ nhánh không project
-    classifyStorageError: classifyStorageFailure,
-  });
+  const pollProject = config.project ? toPollProjectConfig(config.project) : null;
   const settings = new SqliteSettingStore(storage);
   const pollRecords = new SettingPollRecordStore(settings);
   const engineRuns = new SettingEngineRunRecordStore(settings);
-  const recordedPollCycle = new PollRecorder({ cycle: pollCycle, store: pollRecords, clock });
+  const recordedPollCycle = pollProject
+  ? new PollRecorder({
+      cycle: new PollCycle({
+        github,
+        repository: trackingRepository,
+        unitOfWork,
+        publisher: bus,
+        clock,
+        project: pollProject,
+        classifyStorageError: classifyStorageFailure,
+      }),
+      store: pollRecords,
+      clock,
+    })
+  : undefined;
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), clock });
   const translator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
@@ -442,7 +449,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     baseUrl: `http://localhost:${real.port ?? Number(process.env.PORT ?? 4317)}`,
     log,
   });
-  const scheduler = new PollScheduler({
+  const scheduler = recordedPollCycle ? new PollScheduler({
     // Đánh thức worker sau mỗi chu kỳ (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
     runCycle: async () => {
       try {
@@ -454,7 +461,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     pollIntervalMin: config.pollIntervalMin,
     log,
     ...(real.schedule ? { schedule: real.schedule } : {}),
-  });
+  }) : new IdlePollScheduler({ log });
   return {
     translator,
     github,
@@ -464,7 +471,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage,
     queries: buildQueries({
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
-      configuredProject: new StaticConfiguredProject(config.project ? toPollProjectConfig(config.project) : null),
+      configuredProject: new StaticConfiguredProject(pollProject),
       pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null,
     }),
     readState,
@@ -489,7 +496,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       return result;
     },
     scheduler,
-    pollCycle: recordedPollCycle,
+    ...(recordedPollCycle ? { pollCycle: recordedPollCycle } : {}),
     translationWorker,
     toastDispatcher,
   };

@@ -4,6 +4,7 @@ import type { LifecycleDeps } from "./lifecycle.ts";
 import type { startup as startupFn } from "./startup.ts";
 import type { FileLineLog, FileLineLogOptions } from "./shared/infrastructure/logging/file-line-log.ts";
 import { createTeeLog } from "./shared/infrastructure/logging/tee-log.ts";
+import { CONFIG_FILE_NAME } from "./shared/infrastructure/app-config.ts";
 import type { Clock } from "./shared/ports/clock.port.ts";
 
 export interface WireMainOptions {
@@ -36,7 +37,7 @@ export function wireMain(options: WireMainOptions): WireMainResult {
   if (!started.ok) return { ok: false, lines: started.lines, exitCode: started.exitCode };
   const fileLog = options.createFileLog({ dir: path.join(started.dataDir, "logs"), clock: options.clock });
   const log = createTeeLog({ out: options.out, file: fileLog });
-  const deps = build(options.mode, { config: started.config, storage: started.storage, port: options.port, log, logFile: fileLog.filePath });
+  const deps = build(options.mode, { config: started.config, storage: started.storage, port: options.port, log, logFile: fileLog.filePath, configFile: path.join(started.dataDir, CONFIG_FILE_NAME) });
   const { environmentChecks: _checks, checkEnvironment, ...rest } = deps;
   return { ok: true, deps, lifecycleDeps: { ...rest, checkEnvironment, instanceLock: started.instanceLock }, log };
 }
