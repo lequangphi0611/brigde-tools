@@ -493,6 +493,7 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | D8 | 2026-12-02 | GATE 2 | Testid mới: `issue-row-mark-read`, `bell-more`, `bell-list`, `bell-loading`, `bell-refresh-error`, `bell-mark-all-error`, `issue-row-mark-error`, `issue-mark-error` | E2E cần định vị ổn định |
 | D9 | 2026-12-02 | sau GATE 2 | User yêu cầu: nút đánh dấu đã đọc dùng icon + tooltip, không để chữ dài. Áp cho nút dòng Inbox và nút trang issue; giữ chữ cho "Đánh dấu tất cả đã đọc" trong panel; tooltip hiện cả khi focus; `aria-label` giữ tên truy cập | Theo user; nút dòng lặp trên mọi dòng nên chữ gây rối. Giữ chữ ở panel vì là thao tác hàng loạt, cần rõ nghĩa trước khi bấm |
 | D10 | 2026-12-02 | GATE 3 | Duyệt 13 e2e Phần A (`e2e/specs/006b-read-state.spec.ts`) và khoá. A6, A12, A16, A17 và nhãn "99+" của A13 kiểm bằng unit khi implement; A14 chưa kiểm `/queue` (vòng 2) | Orchestrator chạy lại: 13 đỏ vì thiếu `bell`/`bell-count`/`issue-row-unread`, không lỗi setup; e2e-writer chạy toàn bộ: 72 test đã khoá vẫn xanh |
+| D11 | 2026-12-02 | Implement | Sửa locator helper `readByOpening` trong e2e đã khoá (`.or` khớp 2 phần tử khi issue đã dịch → chỉ lấy `h1`) và re-lock | User đồng ý ("Ok", 2026-12-02); chỉ sửa bộ chọn, không đổi hành vi được kiểm |
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -501,3 +502,4 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | GATE 1 | 2026-12-02 | User duyệt hết theo đề xuất, giao orchestrator tự quyết các cổng sau (D1–D5). Spec approved |
 | 2 Design (A) | 2026-12-02 | Canvas https://claude.ai/artifact/DTfWd2WgTBHGhfkXEnsUyU; GATE 2 orchestrator duyệt (D6–D8); mục UI Phần A chốt |
 | 3 E2E (A) | 2026-12-02 | 13 test đỏ đúng lý do; GATE 3 orchestrator duyệt (D10); `pnpm e2e:lock` |
+| 4 Implement (A) | 2026-12-02 | Hai lượt implementer (backend bước 1–5, web + docs bước 6–8); dừng vì lỗi locator trong e2e đã khoá → user đồng ý sửa, relock (D11) |

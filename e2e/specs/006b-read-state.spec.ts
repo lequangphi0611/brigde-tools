@@ -101,7 +101,7 @@ async function readByOpening(page: Page, id: string) {
   await openHome(page);
   await expect(unreadMark(page, id)).toBeVisible(T10);
   await openIssue(page, id);
-  await expect(page.getByTestId("issue-title-vi").or(page.getByTestId("issue-title-ja"))).toBeVisible();
+  await expect(page.getByTestId("issue-title-vi").or(page.locator("h1[data-testid='issue-title-ja']"))).toBeVisible();
   await expectNotInBell(page, id);
 }
 
