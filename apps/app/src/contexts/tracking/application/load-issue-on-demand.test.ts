@@ -7,6 +7,7 @@ import { ControllableClock, FakeGitHub } from "../../../test-harness/fakes.ts";
 import { RecordingEventBus } from "../../../test-harness/recording-event-bus.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
 import { LoadIssueOnDemand } from "./load-issue-on-demand.ts";
+import { trackedProjectId } from "../domain/issue.ts";
 import { PollCycle, type PollProjectConfig } from "./poll-cycle.ts";
 
 const t = (hm: string) => `2026-11-20T${hm}:00Z`;
@@ -45,6 +46,7 @@ class Env {
     });
   }
   poll() {
+    this.repo.ensureProject({ id: trackedProjectId(this.project), owner: this.project.owner, ownerType: this.project.ownerType, number: this.project.number });
     return new PollCycle({
       github: this.github, repository: this.repo, unitOfWork: new SqliteUnitOfWork(this.db), publisher: this.bus,
       clock: this.clock, project: this.project, elapsedClock: () => 0, classifyStorageError: classifyStorageFailure,

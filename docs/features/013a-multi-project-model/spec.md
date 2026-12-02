@@ -81,7 +81,7 @@ Chu kỳ đầu của project P (`baselinedAt = NULL`): không lấy chi tiết,
 
 ### Q-7. Bản ghi poll và `/status`
 - **Bản ghi gộp theo vòng** (`PollRecord`, khoá `setting` `tracking.lastPoll` như 009): `finishedAt` = lúc vòng xong; `status` = trạng thái "nặng" nhất theo thứ tự FAIL > PARTIAL > BASELINE > OK; `reason` = `reason` của project FAIL có `seq` nhỏ nhất; `lastSuccessAt` chỉ tiến khi vòng không có project FAIL. **Một project → giống hệt 009** (cùng `status`, `reason`, mốc giờ).
-- **Bản ghi theo project** (`ProjectPollRecord`: `finishedAt`, `status`, `reason?`) lưu trên hàng `tracked_project`, ghi sau mỗi chu kỳ của project (kể cả FAIL). Ghi lỗi thì nuốt, không làm hỏng vòng (như `PollRecorder`).
+- **Bản ghi theo project** (`ProjectPollRecord`: `finishedAt`, `status`, `reason?`) lưu trên hàng `tracked_project`, ghi sau cả vòng (cùng lúc với bản ghi gộp, kể cả project FAIL); vòng ném lỗi lạ thì không ghi bản ghi theo project. Ghi lỗi thì nuốt, không làm hỏng vòng (như `PollRecorder`).
 - `pollOverdue` tính trên bản ghi gộp (ngưỡng `3 × pollIntervalMin` không đổi). `statusProblems` không đổi.
 - `StatusView.poll` thêm `projects: [{ seq, title, owner, ownerType, number, last: ProjectPollRecord | null }]` (project đang theo dõi, theo `seq`). `configured` = danh sách không rỗng (022).
 - UI: danh sách chỉ render khi `projects.length ≥ 2` (một project thì khối Poll giữ nguyên từng phần tử như 009/022).
@@ -196,6 +196,8 @@ Scenario: AC-12 trackingDecision với nhiều board (bảng quyết định)
   And closedHere = true, otherBoards = [{closed: false}], stored mở, updatedAt mới hơn → refresh (closed hiệu lực false, closedHere true)
   And closedHere = true, otherBoards = [{closed: true}] → skip_closed (stored có) / store_closed (stored không có)
   And closedHere = false, otherBoards = [{closed: true}] → như mở
+  And (review) closedHere = false, otherBoards = [{closed: true}], stored `closed = true` + `contentsLoaded = false` (board khác lưu chỉ có mốc), project chưa có hàng `project_issue` của issue, project đã lấy mốc → discover (kết quả không phụ thuộc thứ tự seq); đã có hàng của project (issue lấy mốc lúc baseline) → giữ nhánh cũ
+  And (review) skip_closed không tiến mốc khi có board khác đang tính (board đó có thể mở lại + có comment trong cùng vòng); project_issue / issue.closed chỉ ghi khi khác giá trị đang có; chi tiết missing hoặc kind đổi vẫn ghi hàng thành viên của issue đã có
   And effectiveClosed(closedHere, others) = closedHere && others.every(o => o.closed)
 
 Scenario: AC-13 Lấy mốc project mới không báo dồn, kể cả issue đã theo dõi qua project khác
@@ -395,3 +397,4 @@ Chỉ chép lại các dòng trạng thái (không owner, không title).
 | 3 E2E | 2026-12-02 | 5 test (AC-18…22) trong `e2e/specs/013a-multi-project-model.spec.ts`; harness thêm `setProjects`, `seedBoard`. 4 đỏ vì thiếu `/__test__/projects`, `/__test__/github/board`; AC-22 xanh sẵn (test chống hồi quy, chấp nhận). Orchestrator duyệt GATE 3, `pnpm e2e:lock` |
 | 4 Implement | 2026-12-02 | Hai lượt implementer: bước 1–7 (ae5bb1b…0f42cb5), bước 8–10 + lỗi đồng bộ lúc khởi động (d90b2bf…ff87281). Chấp nhận dòng `[storage] FAIL` (cách format `StorageError` có sẵn của 005c) thay cho `[startup] FAIL`; thêm testid `status-poll-project-never` ngoài spec |
 | 5 Verify | 2026-12-02 | Orchestrator chạy `pnpm verify`: exit 0, unit 1369/1369, lock OK, e2e 108 passed |
+| Review fix | 2026-12-02 | Sửa theo reviewer: thêm ca discover bù vào `trackingDecision` (tham số `onThisBoard`), `skip_closed` không tiến mốc khi có board khác, ghi `project_issue`/`closed` chỉ khi khác, ghi hàng thành viên cả khi missing/kind đổi, `PollCycle` đọc project thay vì `ensureProject`, bản ghi poll theo project ghi sau cả vòng (Q-7), `HarnessProjects` chuyển sang `test-harness/`. Bảng quyết định AC-12 thêm hai dòng |

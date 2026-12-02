@@ -63,7 +63,8 @@ import { ScriptedClaudeCliProbe } from "./test-harness/scripted-claude-cli-probe
 import type { ConfiguredProjects } from "./contexts/tracking/application/configured-projects.port.ts";
 import { SqliteConfiguredProjects } from "./contexts/tracking/infrastructure/sqlite-configured-projects.ts";
 import { PollRound } from "./contexts/tracking/application/poll-round.ts";
-import { SyncConfiguredProjects, type SyncResult } from "./contexts/tracking/application/sync-configured-projects.ts";
+import type { HarnessProjects } from "./test-harness/harness-projects.ts";
+import { SyncConfiguredProjects } from "./contexts/tracking/application/sync-configured-projects.ts";
 import { formatProjectsSyncLine } from "./contexts/tracking/application/projects-sync-line.ts";
 import type { PollRecordStore } from "./contexts/tracking/application/poll-record-store.port.ts";
 import type { EngineRunRecordStore } from "./contexts/translation/application/engine-run-record-store.port.ts";
@@ -174,13 +175,6 @@ export interface Deps {
   };
 }
 
-/** Điều khiển project cho harness (013a): đọc, đồng bộ (đúng `SyncConfiguredProjects`) và khôi phục mặc định. */
-export interface HarnessProjects {
-  list: () => ReturnType<ConfiguredProjects["list"]>;
-  sync: (configured: readonly PollProjectConfig[]) => SyncResult;
-  /** Đồng bộ lại `[FAKE_POLL_PROJECT]` (sau `/reset` đã xoá bảng). */
-  reset: () => void;
-}
 
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
 export const FAKE_GH_HOST = "ghes.example";

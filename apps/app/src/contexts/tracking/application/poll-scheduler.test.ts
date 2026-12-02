@@ -59,7 +59,7 @@ describe("AC-26 PollScheduler", () => {
     expect(lines.map((l) => l.split(" ").slice(0, 3).join(" "))).toEqual(["[poll] OK project=1", "[poll] OK project=2", "[poll] OK project=3"]);
     expect(timers).toHaveLength(1);
   });
-  it("lỗi không phải GitHubFailure: in FAIL internal và vẫn hẹn tiếp", async () => {
+  it("lỗi không phải GitHubFailure: in FAIL internal (cố ý không có project=<seq>: lỗi ở cả vòng) và vẫn hẹn tiếp", async () => {
     const { sched, timers, lines } = setup([async () => {
       throw new Error("boom");
     }]);

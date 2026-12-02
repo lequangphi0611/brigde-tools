@@ -7,7 +7,7 @@ import type { ToastDispatcher } from "../contexts/notification/application/toast
 import { z } from "zod";
 import { CLI_CONFIG_FIELDS } from "@app/core-translate";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
-import type { HarnessProjects } from "../composition-root.ts";
+import type { HarnessProjects } from "./harness-projects.ts";
 import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
 import type { TranslationFailureReason } from "@app/core-translate";

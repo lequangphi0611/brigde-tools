@@ -81,11 +81,18 @@ export class PollCycle {
     const scanIds = scan.issues.map((s) => s.nodeId);
     // 013a: stored và board khác đọc theo lô, trên toàn app (issue có thể do project khác lưu).
     const stored = repository.getIssues(scanIds);
-    const others = otherBoardsByIssue(repository.listBoardsOf(scanIds), projectId);
+    const boards = splitBoards(repository.listBoardsOf(scanIds), projectId);
     const planned = scan.issues
       .map((stamp) => ({
         stamp,
-        decision: trackingDecision({ stamp, stored: stored.get(stamp.nodeId), closeRule: project, baselined, otherBoards: countedBoards(others.get(stamp.nodeId)) }),
+        decision: trackingDecision({
+          stamp,
+          stored: stored.get(stamp.nodeId),
+          closeRule: project,
+          baselined,
+          otherBoards: countedBoards(boards.others.get(stamp.nodeId)),
+          onThisBoard: boards.mine.has(stamp.nodeId),
+        }),
       }))
       .sort((a, b) => Date.parse(a.stamp.updatedAt) - Date.parse(b.stamp.updatedAt) || a.stamp.nodeId.localeCompare(b.stamp.nodeId));
     const ids = planned.filter((p) => needsDetails(p.decision.kind)).map((p) => p.stamp.nodeId);
@@ -104,17 +111,19 @@ export class PollCycle {
     const now = () => clock.now().toISOString();
 
     // Pha ghi (đồng bộ).
-    const ensured = repository.ensureProject({ id: projectId, owner: project.owner, ownerType: project.ownerType, number: project.number });
+    // Hàng project do `SyncConfiguredProjects` tạo; thiếu là lỗi lập trình (không tự chèn ở đây).
+    const ensured = repository.getProject(projectId);
+    if (!ensured) throw new Error(`project_not_found:${projectId}`);
     if (scan.title !== null && scan.title !== ensured.title) repository.setProjectTitle(projectId, scan.title);
     if (!baselined) {
       unitOfWork.run(() => {
         // Đọc lại trong transaction: project khác có thể vừa ghi issue (013a Q-5).
         const current = repository.getIssues(scanIds);
-        const boards = otherBoardsByIssue(repository.listBoardsOf(scanIds), projectId);
+        const inTx = splitBoards(repository.listBoardsOf(scanIds), projectId);
         for (const { stamp, decision } of planned) {
           const id = stamp.nodeId;
           const row = current.get(id);
-          const mine = boards.get(id);
+          const mine = inTx.others.get(id);
           const write = baselineWrite(row, (mine ?? []).some((b) => b.projectActive && b.onBoard && b.projectBaselined));
           const closed = effectiveClosed(decision.closedHere, countedBoards(mine));
           if (write === "insert_mark") repository.saveIssue(markOnly(projectId, id, stamp.updatedAt, closed));
@@ -133,23 +142,30 @@ export class PollCycle {
       const snapshot = snapshots.get(stamp.nodeId);
       if (needsDetails(decision.kind) && !snapshot) {
         counts.missing++;
+        // Thiếu chi tiết vẫn ghi hàng thành viên của issue đã có trong DB (013a).
+        try {
+          unitOfWork.run(() => recordMembership(repository, projectId, stamp.nodeId, decision.closedHere));
+        } catch {
+          counts.failed++;
+        }
         continue;
       }
       try {
         const result = unitOfWork.run(() => {
           // Đọc lại trong transaction: nếu chu kỳ khác đã xử lý issue này thì bỏ qua (không phát event trùng, ADR-0011).
           const current = repository.getIssue(stamp.nodeId);
-          const mine = otherBoardsByIssue(repository.listBoardsOf([stamp.nodeId]), projectId).get(stamp.nodeId);
-          const again = trackingDecision({ stamp, stored: current, closeRule: project, baselined: true, otherBoards: countedBoards(mine) });
-          if (again.kind !== decision.kind) return { newIssues: 0, newComments: 0, edited: 0, closedChanged: 0 };
+          const fresh = splitBoards(repository.listBoardsOf([stamp.nodeId]), projectId);
+          const others = countedBoards(fresh.others.get(stamp.nodeId));
+          const again = trackingDecision({ stamp, stored: current, closeRule: project, baselined: true, otherBoards: others, onThisBoard: fresh.mine.has(stamp.nodeId) });
+          if (again.kind !== decision.kind) {
+            recordMembership(repository, projectId, stamp.nodeId, again.closedHere);
+            return { newIssues: 0, newComments: 0, edited: 0, closedChanged: 0 };
+          }
           const events: DomainEvent[] = [];
           const delta = { newIssues: 0, newComments: 0, edited: 0, closedChanged: 0 };
-          apply({ repository, decision: again, projectId, stamp, previous: current, snapshot, events, delta, occurredAt: now() });
-          // 013a: ghi hàng project_issue và đóng hiệu lực của issue (cùng transaction).
-          if (repository.getIssue(stamp.nodeId)) {
-            repository.saveProjectIssue({ projectId, issueId: stamp.nodeId, closed: again.closedHere, onBoard: true });
-            repository.setIssueClosed(stamp.nodeId, again.closed);
-          }
+          apply({ repository, decision: again, projectId, stamp, previous: current, snapshot, events, delta, occurredAt: now(), heldByOthers: others.length > 0 });
+          // 013a: hàng project_issue và đóng hiệu lực của issue (cùng transaction; chỉ ghi khi khác).
+          recordMembership(repository, projectId, stamp.nodeId, again.closedHere);
           if (events.length > 0) publisher.publish(events);
           return delta;
         });
@@ -175,16 +191,34 @@ export class PollCycle {
   }
 }
 
-/** Hàng `project_issue` của project khác, theo issue. */
-function otherBoardsByIssue(boards: readonly IssueBoard[], projectId: string): Map<string, IssueBoard[]> {
-  const out = new Map<string, IssueBoard[]>();
+/** Hàng `project_issue` của project đang quét (`mine`) và của project khác (`others`), theo issue. */
+function splitBoards(boards: readonly IssueBoard[], projectId: string): { mine: Map<string, IssueBoard>; others: Map<string, IssueBoard[]> } {
+  const mine = new Map<string, IssueBoard>();
+  const others = new Map<string, IssueBoard[]>();
   for (const b of boards) {
-    if (b.projectId === projectId) continue;
-    const list = out.get(b.issueId);
+    if (b.projectId === projectId) {
+      mine.set(b.issueId, b);
+      continue;
+    }
+    const list = others.get(b.issueId);
     if (list) list.push(b);
-    else out.set(b.issueId, [b]);
+    else others.set(b.issueId, [b]);
   }
-  return out;
+  return { mine, others };
+}
+
+/**
+ * Ghi hàng thành viên `project_issue` (`onBoard = true`) và đóng hiệu lực của issue đã có trong DB; chỉ ghi khi khác giá
+ * trị đang có (tránh fsync thừa). Đọc board và issue mới trong transaction. Issue chưa lưu thì không làm gì.
+ */
+function recordMembership(repository: TrackingRepository, projectId: string, issueId: string, closedHere: boolean): void {
+  const issue = repository.getIssue(issueId);
+  if (!issue) return;
+  const { mine, others } = splitBoards(repository.listBoardsOf([issueId]), projectId);
+  const row = mine.get(issueId);
+  if (!row || row.closed !== closedHere || !row.onBoard) repository.saveProjectIssue({ projectId, issueId, closed: closedHere, onBoard: true });
+  const closed = effectiveClosed(closedHere, countedBoards(others.get(issueId)));
+  if (issue.closed !== closed) repository.setIssueClosed(issueId, closed);
 }
 
 /** Board khác được tính vào đóng hiệu lực: project đang theo dõi và issue còn nằm trên board. */
@@ -213,11 +247,13 @@ interface ApplyInput {
   events: DomainEvent[];
   delta: { newIssues: number; newComments: number; edited: number; closedChanged: number };
   occurredAt: string;
+  /** Có board khác đang tính cho issue này (013a). */
+  heldByOthers: boolean;
 }
 
 /** Ghi trạng thái và gom event của một issue; chạy trong transaction của issue đó. */
 function apply(i: ApplyInput): void {
-  const { repository, decision, projectId, stamp, previous, snapshot, events, delta, occurredAt } = i;
+  const { repository, decision, projectId, stamp, previous, snapshot, events, delta, occurredAt, heldByOthers } = i;
   switch (decision.kind) {
     case "store_closed":
       repository.saveIssue(markOnly(projectId, stamp.nodeId, stamp.updatedAt, true));
@@ -226,6 +262,9 @@ function apply(i: ApplyInput): void {
     case "skip_closed": {
       if (!previous) return;
       // `closed` (đóng hiệu lực) do `PollCycle` ghi sau `apply`.
+      // Có board khác đang tính: không tiến mốc, vì board đó có thể đã mở lại + có comment trong cùng vòng mà chu kỳ của
+      // nó (chạy sau) cần thấy (013a). Mốc đứng yên vô hại: lúc mở lại, `refresh` so nội dung.
+      if (heldByOthers) return;
       const newer = isAfter(stamp.updatedAt, previous.ghUpdatedAt);
       if (newer) {
         repository.saveIssue({ ...previous, ghUpdatedAt: laterTimestamp(previous.ghUpdatedAt, stamp.updatedAt) });

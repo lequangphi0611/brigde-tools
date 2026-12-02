@@ -57,6 +57,7 @@ class Env {
     });
   }
   cycle() {
+    this.repo.ensureProject({ id: trackedProjectId(this.project), owner: this.project.owner, ownerType: this.project.ownerType, number: this.project.number });
     return new PollCycle({
       github: this.github, repository: this.repo, unitOfWork: new SqliteUnitOfWork(this.db), publisher: this.bus,
       clock: this.clock, project: this.project, elapsedClock: () => 0, classifyStorageError: classifyStorageFailure,
@@ -289,12 +290,13 @@ describe("AC-14…17 lỗi và missing", () => {
     await env.run();
     expect(types(env.take())[0]).toBe("ID:N");
   });
-  it("AC-14 chưa lấy mốc: lỗi không ghi hàng nào, thành công đầu tiên là BASELINE", async () => {
+  it("AC-14 chưa lấy mốc: lỗi không lấy mốc, không ghi issue, thành công đầu tiên là BASELINE", async () => {
     env.github.scanProject = async () => {
       throw new GitHubFailure("timeout");
     };
     await env.run();
-    expect(env.repo.getProject(env.pid)).toBeUndefined();
+    expect(env.repo.getProject(env.pid)?.baselinedAt).toBeNull();
+    expect(env.repo.listIssues(env.pid)).toEqual([]);
     env.github = new FakeGitHub();
     env.board([{ issue: issue("A", "10:00") }]);
     expect((await env.run()).status).toBe("BASELINE");

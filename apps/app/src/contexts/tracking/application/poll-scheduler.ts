@@ -48,6 +48,8 @@ export class PollScheduler {
     try {
       lines = (await this.deps.runRound()).projects.map((p) => formatPollLine(p.report, p.seq));
     } catch {
+      // Cả vòng ném lỗi lạ (`PollRound` đã bắt lỗi từng project, nên chỉ lỗi ngoài chu kỳ mới tới đây): dòng không có `project=<seq>`
+      // vì không biết project nào. `PollRecorder` đã ghi FAIL `internal` cho bản ghi gộp.
       lines = [formatPollLine({ status: "FAIL", cause: { type: "internal" } })];
     }
     for (const line of lines) {

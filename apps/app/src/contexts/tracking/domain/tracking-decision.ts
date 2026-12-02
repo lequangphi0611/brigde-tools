@@ -25,18 +25,23 @@ export function needsDetails(kind: TrackingDecisionKind): boolean {
  */
 export function trackingDecision(input: {
   stamp: Pick<IssueStamp, "updatedAt" | "state" | "status">;
-  stored: Pick<StoredIssue, "ghUpdatedAt" | "listening"> | undefined;
+  stored: (Pick<StoredIssue, "ghUpdatedAt" | "listening"> & Partial<Pick<StoredIssue, "closed" | "contentsLoaded">>) | undefined;
   closeRule: CloseRule;
   baselined: boolean;
   /** 013a: trạng thái đóng của issue trên các board khác đang tính (project đang theo dõi, `onBoard`). Mặc định không có. */
   otherBoards?: readonly { readonly closed: boolean }[];
+  /** 013a: issue đã có hàng `project_issue` của project đang quét. Mặc định `true` (không áp dụng ca discover bù). */
+  onThisBoard?: boolean;
 }): TrackingDecision {
-  const { stamp, stored, closeRule, baselined, otherBoards = [] } = input;
+  const { stamp, stored, closeRule, baselined, otherBoards = [], onThisBoard = true } = input;
   const closedHere = isIssueClosed(stamp, closeRule);
   const closed = effectiveClosed(closedHere, otherBoards);
   if (!baselined) return { kind: "baseline", closed, closedHere };
   if (closed) return { kind: stored ? "skip_closed" : "store_closed", closed, closedHere };
   if (!stored) return { kind: "discover", closed, closedHere };
+  // 013a: board khác (seq nhỏ hơn) đã lưu issue chỉ có mốc vì thấy nó đóng; ở đây nó mở hiệu lực và chưa từng được phát hiện.
+  // `onThisBoard = false` loại issue lấy mốc lúc baseline của project này (đã có hàng) khỏi ca này.
+  if (!onThisBoard && stored.closed === true && stored.contentsLoaded === false) return { kind: "discover", closed, closedHere };
   if (!isAfter(stamp.updatedAt, stored.ghUpdatedAt)) return { kind: "unchanged", closed, closedHere };
   // 006b: issue không theo dõi vẫn lấy chi tiết và lưu nội dung, nhưng im lặng (không event → không job, không toast).
   return { kind: isListening(stored) ? "refresh" : "refresh_silent", closed, closedHere };

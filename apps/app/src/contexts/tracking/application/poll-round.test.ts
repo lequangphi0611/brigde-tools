@@ -320,3 +320,66 @@ describe("AC-15 issue rời board", () => {
     expect(env.take()).toEqual([]);
   });
 });
+
+describe("013a review: kết quả không phụ thuộc thứ tự seq", () => {
+  it("issue mới đóng ở P1, mở ở P2 cùng vòng → được phát hiện đúng một lần", async () => {
+    await baselined([[], []], [["Done"], []]);
+    const x = issue("X", "10:00");
+    env.board(1, [{ issue: x, status: "Done" }]);
+    env.board(2, [{ issue: x, status: "Doing" }]);
+    await env.run();
+    // P1 chỉ lưu mốc (đóng); P2 phát hiện (event mang project của chu kỳ phát hiện)
+    expect(kinds(env.take())).toEqual(["ID:X:org:fake/2", "CC:X:new_issue:org:fake/2"]);
+    expect(env.repo.getIssue("X")).toMatchObject({ contentsLoaded: true, closed: false });
+    await env.run();
+    expect(env.take()).toEqual([]);
+  });
+
+  it("đóng ở cả hai, P2 mở lại + comment cùng vòng → comment không bị mất", async () => {
+    await baselined([[], []], [["Done"], ["Done"]]);
+    env.board(1, [{ issue: issue("X", "10:00") }]);
+    env.board(2, [{ issue: issue("X", "10:00") }]);
+    await env.run();
+    env.board(1, [{ issue: issue("X", "10:05"), status: "Done" }]);
+    env.board(2, [{ issue: issue("X", "10:05"), status: "Done" }]);
+    await env.run();
+    env.take();
+    const c = issue("X", "10:10", { comments: [cm("C", "10:10")] });
+    env.board(1, [{ issue: c, status: "Done" }]);
+    env.board(2, [{ issue: c, status: "Doing" }]);
+    await env.run();
+    await env.run();
+    expect(env.take().map((e) => (e.type === "ContentChanged" ? e.contentIds.length : 0)).some((n) => n > 0)).toBe(true);
+  });
+
+  it("issue unchanged không ghi lại hàng project_issue/closed", async () => {
+    await baselined([[]]);
+    env.board(1, [{ issue: issue("X", "10:00") }]);
+    await env.run();
+    const sqls: string[] = [];
+    const raw = env.db.raw;
+    const prepare = raw.prepare.bind(raw);
+    raw.prepare = ((sql: string) => {
+      sqls.push(sql);
+      return prepare(sql);
+    }) as typeof raw.prepare;
+    await env.run();
+    raw.prepare = prepare;
+    expect(sqls.filter((q) => /INSERT[\s\S]*project_issue|UPDATE issue SET closed/i.test(q))).toEqual([]);
+  });
+
+  it("chi tiết missing vẫn ghi hàng thành viên của issue đã có", async () => {
+    await baselined([[], []]);
+    const x = issue("X", "10:00");
+    env.board(1, [{ issue: x }]);
+    env.board(2, []);
+    await env.run();
+    env.take();
+    // P2 thấy X (cập nhật mới) nhưng chi tiết trả missing
+    env.board(2, [{ issue: issue("X", "10:30") }]);
+    const fetch = env.github.fetchIssueDetails.bind(env.github);
+    env.github.fetchIssueDetails = async (ids) => ({ ...(await fetch(ids)), issues: [], missing: [...ids] });
+    await env.run();
+    expect(env.repo.listBoardsOf(["X"]).map((b) => [b.projectId, b.onBoard])).toEqual([["org:fake/1", true], ["org:fake/2", true]]);
+  });
+});
