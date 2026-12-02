@@ -31,6 +31,24 @@ describe("AC-27 formatPollLine", () => {
   });
 });
 
+describe("013a AC-7 project=<seq>", () => {
+  it("ngay sau trạng thái, phần còn lại như 005b", () => {
+    expect(formatPollLine({ status: "BASELINE", stats: stats(), ms: 1900 }, 2)).toBe(
+      "[poll] BASELINE project=2 issues=286 closed=263 skipped=pr:0,draft:0,noaccess:0 pages=3 ms=1900",
+    );
+    expect(formatPollLine({ status: "OK", stats: stats(), ms: 5 }, 2)).toMatch(/^\[poll\] OK project=2 issues=286 /);
+    expect(formatPollLine({ status: "PARTIAL", stats: stats({ failed: 1 }), ms: 5 }, 2)).toMatch(/^\[poll\] PARTIAL project=2 /);
+    expect(formatPollLine({ status: "FAIL", cause: { type: "github", reason: "network" }, ms: 12 }, 2)).toBe("[poll] FAIL project=2 github:network ms=12");
+    expect(formatPollLine({ status: "FAIL", cause: { type: "storage", sqliteCode: 5 } }, 2)).toBe("[poll] FAIL project=2 storage sqlite=5");
+    expect(formatPollLine({ status: "FAIL", cause: { type: "storage" } }, 2)).toBe("[poll] FAIL project=2 storage");
+    expect(formatPollLine({ status: "FAIL", cause: { type: "internal" } }, 2)).toBe("[poll] FAIL project=2 internal");
+  });
+  it("không chứa owner, số project, title, node id", () => {
+    const line = formatPollLine({ status: "OK", stats: stats(), ms: 1 }, 7);
+    expect(line).not.toMatch(/acme|secret|title|node/i);
+  });
+});
+
 describe("022 AC-5 formatPollIdleLine", () => {
   it("đúng một dòng cố định", () => {
     expect(formatPollIdleLine()).toBe("[poll] IDLE no_project");
