@@ -263,3 +263,18 @@ Bảng kiểm Windows chung cho 007a (khoá một instance) và 007 (toast issue
 | 8 | 007 + 007a | Rà toàn bộ output | Không dòng nào chứa title, nội dung, tên project, owner, hostname, node id, URL, PID (ngoài `[startup] config=` / `[storage] db=` đã có) |
 
 Dòng `[toast]`: `START pending=<n> interrupted=<n>` (khi `pnpm start`; `interrupted` = hàng `sending` dở của lần chạy trước, không gửi lại), `OK kind=new_issue ms=<n>`, `FAIL kind=new_issue reason=<unsupported_platform|not_found|timeout|process_failed|bad_toast|content_missing|internal>[ code=<exit>]`, `FAIL storage[ sqlite=<n>]`. Không có retry: một toast lỗi giữ `failed`. Bước 0 FAIL thì dự phòng là đưa dữ liệu vào `-EncodedCommand` như `diagnose --toast` (cần user đồng ý, ADR-0016).
+
+## Kiểm Dịch ngay và mở issue bằng URL (011)
+
+Chạy trên máy Windows thật với `pnpm start` (project cá nhân trên GHES, `config.json` như mục "Kiểm hàng đợi dịch", `timeoutSeconds` 900). Mở `http://localhost:4317/`. Gõ lại **chỉ** các dòng log, không gõ URL, owner, repo, số issue hay title thật. Kết quả "Cần kiểm chứng" của spec (hình dạng `NOT_FOUND` trên GHES) ghi vào `docs/spikes/` (một file mới hoặc cuối file này) rồi cập nhật mô phỏng của `fake-gh.mjs` nếu khác.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Chờ `[poll] BASELINE`. Dán URL của một issue **đã có trên board** nhưng chưa có nội dung (issue cũ, poll chỉ lưu mốc) vào ô "Mở issue bằng URL" | `[open-issue] OK events=0`; trang `/issues/<id>` mở, title/body/comment hiện tiếng Nhật "Chưa dịch", có nút "Dịch ngay (N)". Chu kỳ poll kế tiếp `[poll] OK … new=0 newComments=0 edited=0 …` (không phát trùng, không toast) |
+| 2 | Bấm "Dịch ngay" | `[translate] OK job=… segments=<N> …`, các khối hiện bản Việt, không toast |
+| 3 | Dán URL một issue **đã đóng** chỉ có mốc, rồi "Dịch ngay" | `[open-issue] OK events=0`, hộp "Đã đóng", dịch được (không `[translate] SKIP reason=closed`) |
+| 4 | Dán URL issue **không nằm trên board** (cùng repo) | `[open-issue] NOT_ON_BOARD`; ô báo "Issue không nằm trên board đang theo dõi." |
+| 5 | Dán URL có số **không tồn tại** của repo có thật; rồi URL của một **pull request** (`/pull/<n>` → `[open-issue] INVALID reason=not_issue_url`; số của PR dạng `/issues/<n>` → `NOT_FOUND`); rồi repo không tồn tại | `[open-issue] NOT_FOUND` mỗi lần, ô báo "Không tìm thấy issue trên GitHub." Ghi lại nếu có dòng `FAIL reason=process_failed` hay `bad_output` thay cho `NOT_FOUND` (nghĩa là `gh` trả lỗi khác dự đoán, adapter cần sửa) |
+| 6 | Đổi tên repo trên GitHub (tuỳ chọn), dán URL cũ | `NOT_FOUND` hoặc mở được: ghi lại hành vi |
+| 7 | `gh auth logout` rồi dán URL | `[open-issue] FAIL reason=not_authenticated`; ô báo kèm lệnh `gh auth login --hostname <GH_HOST>`; đăng nhập lại rồi bấm gửi lại thì mở được |
+| 8 | Rà output | Dòng `[open-issue] …` chỉ có mã và số; không URL, owner, repo, số, node id |

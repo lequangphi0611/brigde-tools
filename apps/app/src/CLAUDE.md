@@ -56,11 +56,12 @@ cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test
 - Repository adapter `sqlite-<x>-repository.ts` nằm trong `infrastructure/` của context sở hữu bảng. Context không đọc bảng của context khác.
 - Test repository chạy trên SQLite `:memory:` thật (`openAppStorage`), không mock DB.
 
-**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`). Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
+**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`). Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
 
 ## HTTP API (`server/app.ts`)
 - Route chỉ: parse/validate input (`zod`) → gọi `queries/` (đọc) hoặc use case application (ghi) → trả DTO JSON. Không logic nghiệp vụ, không đọc repository trực tiếp để trả UI.
 - **`GET` không bao giờ thay đổi dữ liệu.** Ghi dùng `POST`/`PUT`/`DELETE` riêng.
+- **Route `access: "write"` bắt buộc `Content-Type: application/json`** (kiểm trong `createApiRouter`, không tự kiểm ở từng route): thiếu hoặc sai kiểu thì `415 { error: "unsupported_media_type" }` và handler không chạy. Form HTML không gửi được kiểu này mà không preflight CORS (server không trả header CORS), nên đây là cách chặn CSRF rẻ tới khi có auth (ADR-0017 "Để mở"). Client luôn gửi header này kể cả body `{}`; test route ghi phải gửi `content-type: application/json`.
 - Lỗi trả JSON `{ error: "<mã_snake_case>" }` với status đúng nghĩa (404 `issue_not_found`, 400 `invalid_input`…). `/api/*` không khớp route nào trả JSON 404 (không rơi xuống `index.html`).
 - **Không đổi URL API đã có** (`/api/issues`, `/api/issues/:id`): e2e đã khoá phụ thuộc vào chúng.
 - **Mọi route `/api/*` đăng ký qua `createApiRouter` (`server/api-route.ts`, ADR-0017)**: `api.route("POST", "/api/…", { tool: "translator", access: "write" }, handler)`. Không gọi `app.get/post` thẳng cho `/api/*`. Helper ném lỗi nếu `GET` không phải `read` hoặc `read` không phải `GET`. `api-route.test.ts` kiểm mọi route Hono dưới `/api/` đều có metadata và giữ bảng route hiện tại (thêm route thì cập nhật bảng trong test). Khi có auth, middleware đọc bảng này. Lọc theo phạm vi project nằm ở `queries/`, nên không được bỏ qua `queries/` cho dữ liệu UI.

@@ -46,5 +46,10 @@ Chọn b + d + f + h.
 - 014 thêm mức ưu tiên vào cột `priority` có sẵn; 006b thêm huỷ/dừng/tạm dừng trên cùng bảng (có thể cần trạng thái mới bằng migration mới).
 - `recover` giả định một process; hai instance trên một DB (trước 020) có thể chạy trùng job.
 
+## Cập nhật 011 (Dịch ngay)
+- `JobItem.reason` thêm `requested` (migration `0007` dựng lại `job_content`); `jobPriority` thêm mức 2; thứ tự gộp `new_issue` > `new_comment` > `requested` > `edited`. Dịch ngay là một đường ghi job thứ hai bên cạnh handler `ContentChanged`, cùng bảng, cùng index unique có điều kiện, trong một `UnitOfWork`.
+- Worker: issue đang đóng chỉ bỏ mục không phải `requested` (trước đây bỏ cả job). Không toast cho `requested`.
+- Không đổi quyết định gốc: một job = một issue, đọc text lúc chạy, không lịch sử job.
+
 ## Cần kiểm chứng
 - Thời gian một job theo độ dài trên máy thật (dòng `[translate] … chars=… ms=…`, bảng kiểm của 006) để chọn lại `timeoutSeconds` / `concurrency`.
