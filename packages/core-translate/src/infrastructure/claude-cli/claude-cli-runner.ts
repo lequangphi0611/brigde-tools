@@ -177,11 +177,11 @@ const PROBE_TIMEOUT_MS = 30_000;
 const PROBE_MAX_STDOUT = 64 * 1024;
 const VERSION_MAX_CHARS = 80;
 
-/** Dòng đầu stdout, bỏ ký tự điều khiển, tối đa 80 ký tự in được; không có gì thì null. */
+/** Dòng đầu stdout, bỏ chuỗi CSI (`ESC [ … m`) rồi ký tự điều khiển, tối đa 80 ký tự in được; không có gì thì null. */
 function cleanVersion(stdout: string): string | null {
   const first = stdout.split(/\r?\n/).find((l) => l.trim() !== "") ?? "";
   // eslint-disable-next-line no-control-regex
-  const cleaned = first.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim().slice(0, VERSION_MAX_CHARS).trim();
+  const cleaned = first.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "").replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim().slice(0, VERSION_MAX_CHARS).trim();
   return cleaned === "" ? null : cleaned;
 }
 
@@ -236,6 +236,7 @@ function probe(command: string, args: string[], cwd: string, timeoutMs: number, 
       size += b.length;
     });
     child.stderr.on("data", () => {}); // bỏ: không bao giờ trả stderr
+    // Theo hợp đồng spec: mọi lỗi `error` của spawn (ENOENT, EACCES, ENOEXEC…) đều quy về `not_found`.
     child.on("error", () => finish({ ok: false, reason: "not_found" }));
     child.on("close", (code) => {
       if (timedOut) return finish({ ok: false, reason: "timeout" });

@@ -115,7 +115,7 @@ describe("probeClaudeCliVersion (009 AC-20)", () => {
 
   it("làm sạch phiên bản: dòng đầu, bỏ ký tự điều khiển, tối đa 80 ký tự; stdout rỗng → version null", async () => {
     const long = "v".repeat(200);
-    await expect(probeClaudeCliVersion(probeConfig("ok", ["--fake-version", `\u001b[1m2.1.0\u0007 (Claude Code)`]).config)).resolves.toEqual({ ok: true, version: "[1m2.1.0 (Claude Code)" });
+    await expect(probeClaudeCliVersion(probeConfig("ok", ["--fake-version", `\u001b[1m2.1.0\u0007 (Claude Code)`]).config)).resolves.toEqual({ ok: true, version: "2.1.0 (Claude Code)" });
     await expect(probeClaudeCliVersion(probeConfig("ok", ["--fake-version", long]).config)).resolves.toEqual({ ok: true, version: "v".repeat(80) });
     await expect(probeClaudeCliVersion(probeConfig("ok", ["--fake-version", ""]).config)).resolves.toEqual({ ok: true, version: null });
   });

@@ -12,18 +12,20 @@ Mục đích: trả lời "môi trường chạy của app có dùng được kh
 
 - `StatusProblem` = `github` | `claude_cli` | `poll_failed` | `poll_overdue` | `engine_failed`; hàm thuần `statusProblems(input)` (input là kiểu khai báo lại trong Operations domain: kết quả kiểm môi trường, `PollRecord`, cờ trễ, `EngineRunRecord`; read model ánh xạ từ Tracking/Translation). Nguồn của huy hiệu cảnh báo trên sidebar và trường `problems` của trang tình trạng.
 
+Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-translate` và `shared/ports` (kiểu thuần, không I/O), theo tiền lệ `contexts/notification/domain`.
+
 ## Invariant
 - Tối đa **một** lần kiểm chạy cùng lúc; lời gọi chồng nhận cùng kết quả (không spawn thêm).
 - Kiểm không bao giờ reject; lỗi bất ngờ của một mục → mục đó `process_failed`, mục kia không ảnh hưởng.
 - Không gọi `claude -p` (không tốn quota): Claude CLI chỉ kiểm cấu hình (`loadCliConfig`) + `--version` qua runner của core-translate (ADR-0003).
 - Kết quả và dòng log `[check]` không chứa stderr, giá trị `env` của cấu hình Claude CLI, nội dung issue; dòng log còn không chứa login, `GH_HOST`, đường dẫn.
 - Đọc trạng thái (`GET /api/status`, `GET /api/status/summary`) không bao giờ kích hoạt kiểm.
-- Chưa kiểm / chưa poll / chưa gọi Claude không phải vấn đề; `PARTIAL`, job lỗi và `input_too_large` không phải vấn đề vận hành (009 GATE 1, Câu 13 còn mở cho job lỗi).
+- Chưa kiểm / chưa poll / chưa gọi Claude không phải vấn đề; `PARTIAL`, job lỗi và `input_too_large` không phải vấn đề vận hành (009 GATE 1; Câu 13 đã chốt: không tính job lỗi vào vấn đề vận hành).
 
 ## Use case
 - `EnvironmentChecks.run(): Promise<EnvironmentReport>` — song song `GitHubGateway.checkAccess()` và `ClaudeCliProbe.check()`, mỗi mục có timeout, `checkedAt` từ `Clock`.
 - `EnvironmentChecks.current()` — `{ state: "never" | "checking" | "done", last }`.
-- Người gọi: `lifecycle.onListening` (nhánh thật, một lần, in `[check]`), `POST /api/status/checks`, sau này wizard 013.
+- Người gọi: `lifecycle.onListening` (nhánh thật, một lần, qua `checkEnvironment` là nơi duy nhất in `[check]`; lời gọi chồng với POST dùng chung một lần chạy, một dòng), `POST /api/status/checks`, sau này wizard 013.
 
 ## Ports
 - `GitHubGateway.checkAccess()` (`shared/ports`, port dùng chung với Tracking; adapter `GhCliGateway`, fake `FakeGitHub`).
