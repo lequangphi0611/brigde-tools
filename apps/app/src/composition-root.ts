@@ -299,7 +299,13 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       return result;
     },
     openIssueByUrl: async (url) => {
-      const result = await openIssueUseCase.open(url); // đã commit
+      let result: OpenIssueResult;
+      try {
+        result = await openIssueUseCase.open(url); // đã commit
+      } catch (e) {
+        log("[open-issue] FAIL reason=internal");
+        throw e;
+      }
       log(formatOpenIssueLine(result));
       if (result.kind === "opened" && result.events > 0) translationWorker.nudge();
       return result;

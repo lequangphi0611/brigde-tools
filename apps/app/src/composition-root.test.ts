@@ -412,6 +412,17 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.deps.storage.close();
   });
 
+  it("011 openIssueByUrl: use case ném lỗi lạ → một dòng [open-issue] FAIL reason=internal rồi ném lại", async () => {
+    const a = bootQueue();
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.deps.scheduler!.stop();
+    a.deps.storage.raw.exec("DROP TABLE issue"); // lỗi lưu trữ, không phải GitHubFailure
+    a.lines.length = 0;
+    await expect(a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1")).rejects.toThrow();
+    expect(a.lines).toEqual(["[open-issue] FAIL reason=internal"]);
+  });
+
   it("chưa start(): nudge sau chu kỳ không lấy job nào", async () => {
     const a = bootQueue();
     a.deps.scheduler!.start();
