@@ -19,6 +19,8 @@ export interface SeedIssue {
   comments?: SeedComment[];
   state?: "OPEN" | "CLOSED";
   status?: string;
+  /** `false`: issue tồn tại trên GitHub nhưng không nằm trên board (vào `extraIssues` của fake). Mặc định trên board. */
+  onBoard?: false;
 }
 
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
@@ -55,6 +57,10 @@ export class Harness {
   /** Bắt đầu dịch (bơm hàng đợi) mà không chờ xong. */
   async startTranslation() {
     await this.api.post("/__test__/translate/start");
+  }
+  /** `count` lần gọi GitHubGateway kế tiếp ném `GitHubFailure(reason)` (not_authenticated, network, timeout, ...). */
+  async failGitHub(count: number, reason: string) {
+    await this.api.post("/__test__/github/failures", { data: { count, reason } });
   }
   async toasts(): Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
