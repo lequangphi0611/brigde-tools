@@ -81,7 +81,9 @@ src/
 | `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó |
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
 | `Notice` | hộp thông báo trong trang (`default` / `error`), có `title`, `actions` |
-| `Button` | nút `primary` / `secondary`, mặc định `type="button"` |
+| `Button` | nút `primary` / `secondary` / `ghost`, mặc định `type="button"` |
+| `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy` |
+| `Tooltip` | chú thích hiện khi hover và focus, bọc một phần tử tương tác |
 | `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ |
 | `JaTag` | nhãn "JA" cho bản gốc tiếng Nhật |
 | `Markdown` | **cách duy nhất** render markdown không tin cậy (sanitize, ADR-0014) |
