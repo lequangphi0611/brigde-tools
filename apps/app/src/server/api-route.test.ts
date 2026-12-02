@@ -70,6 +70,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/queue/resume", "translator", "write"],
       ["POST", "/api/issues/open-by-url", "translator", "write"],
       ["POST", "/api/issues/:id/load", "translator", "write"],
+      ["GET", "/api/backlog", "translator", "read"],
       ["GET", "/api/onboarding", "translator", "read"],
       ["GET", "/api/status", "translator", "read"],
       ["GET", "/api/status/summary", "translator", "read"],

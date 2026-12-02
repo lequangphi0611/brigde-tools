@@ -278,6 +278,39 @@ describe("023 AC-8 POST /api/issues/:id/load", () => {
   });
 });
 
+describe("023 AC-6 GET /api/backlog", () => {
+  it("200 đúng hình; state closed; mặc định open", async () => {
+    await post("/reset");
+    await post("/github/issues", [snap("I_E", { number: 5, title: "古い課題E", updatedAt: "2026-12-01T01:00:00Z" })]);
+    await post("/poll");
+    const res = await app.request("/api/backlog?project=1&state=open");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
+      project: { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, lastPolledAt: expect.any(String) },
+      state: "open",
+      counts: { open: 1, closed: 0 },
+      total: 1,
+      rows: [{
+        id: "I_E", repo: "acme/web", number: 5, url: "https://ghes.example/acme/web/issues/12", titleSource: "古い課題E", titleTranslation: null,
+        updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true,
+      }],
+    });
+    const closed = await (await app.request("/api/backlog?project=1&state=closed")).json();
+    expect(closed).toMatchObject({ state: "closed", total: 0, rows: [], counts: { open: 1, closed: 0 } });
+    expect(await (await app.request("/api/backlog")).json()).toMatchObject({ state: "open", project: { seq: 1 }, total: 1 });
+    expect((await (await app.request("/api/backlog?project=9")).json()).project).toBeNull();
+  });
+
+  it("project=0, project=abc, state=xyz → 400 invalid_input", async () => {
+    for (const q of ["project=0", "project=abc", "project=-1", "state=xyz", "project=1.5"]) {
+      const res = await app.request(`/api/backlog?${q}`);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_input" });
+    }
+  });
+});
+
 describe("009 AC-23 /api/status*", () => {
   const json = { "content-type": "application/json" };
   const claudeFake = () => deps.harness!.claudeCliProbe;

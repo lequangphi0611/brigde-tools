@@ -30,6 +30,12 @@ const isoInstant = z.string().datetime({ offset: true });
 const markReadBody = z.object({ upTo: isoInstant.nullable() });
 const markAllReadBody = z.object({ upTo: isoInstant });
 
+/** `GET /api/backlog` (023): `project` là số hiệu nguyên dương, `state` ∈ open|closed|all. */
+const backlogQuery = z.object({
+  project: z.string().regex(/^[1-9][0-9]{0,8}$/).optional(),
+  state: z.enum(["open", "closed", "all"]).optional(),
+});
+
 const openByUrlBody = z.object({ url: z.string() });
 
 export function createApp(deps: Deps) {
@@ -141,6 +147,16 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
       case "github_failed":
         return c.json({ error: "github_failed", reason: result.reason }, 502);
     }
+  });
+  api.route("GET", "/api/backlog", { tool: "translator", access: "read" }, (c) => {
+    const parsed = backlogQuery.safeParse({ project: c.req.query("project"), state: c.req.query("state") });
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    return c.json(
+      deps.queries.backlog.get({
+        ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
+        ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
+      }),
+    );
   });
   // Màn onboarding + guard `/` (022): chỉ đọc cấu hình.
   api.route("GET", "/api/onboarding", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.onboarding.get()));
