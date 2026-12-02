@@ -1,4 +1,4 @@
-import type { ClaudeCliCheckDto, EnvironmentDto, GitHubCheckDto, PollStatusDto, StatusDto } from "./api.ts";
+import type { ClaudeCliCheckDto, EnvironmentDto, GitHubCheckDto, PollProjectDto, PollStatusDto, StatusDto } from "./api.ts";
 
 /** Nhãn, câu lỗi và gợi ý của trang tình trạng (copy chốt ở GATE 2, spec 009 mục UI). Chuỗi có thể chứa `mã` giữa hai dấu backtick. */
 
@@ -208,6 +208,22 @@ export const pollIntervalLabel = (min: number): string => `${min} phút`;
 export const overdueTitle = (intervalMin: number): string => `Không có chu kỳ mới trong hơn ${3 * intervalMin} phút`;
 export const overdueBody = (intervalMin: number): string =>
   `Gấp 3 lần chu kỳ ${intervalMin} phút. App có thể bị treo, hoặc máy vừa thức dậy sau khi ngủ. Nếu không tự hết, khởi động lại app.`;
+
+// ── Danh sách project trong khối Poll (013a) ───────────────────────────────
+
+/** Chỉ liệt kê từng project khi có từ 2 project (một project: khối giữ nguyên như 009/022). */
+export const showPollProjects = (poll: StatusDto["poll"]): boolean => poll.configured && poll.projects.length >= 2;
+
+/** Tên hiển thị: `title` nguyên văn; chưa biết (null hoặc rỗng) → `owner/number`. */
+export const projectDisplayName = (p: PollProjectDto): string => (p.title !== null && p.title.trim() !== "" ? p.title : projectRef(p));
+
+export const projectRef = (p: Pick<PollProjectDto, "owner" | "number">): string => `${p.owner}/${p.number}`;
+
+/** Số hiệu để tra với `[poll] … project=<seq>` trong log. */
+export const projectSeqLabel = (seq: number): string => `#${seq}`;
+
+export const PROJECT_NEVER_POLLED = "Chưa poll";
+export const POLL_PROJECTS_LABEL = "Project";
 
 // ── Hàng đợi + lần gọi Claude cuối ───────────────────────────────────────────
 
