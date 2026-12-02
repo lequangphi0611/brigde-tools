@@ -10,7 +10,7 @@
 - Hết `pausedUntil` → tự bật lại, **không** bắn bù.
 - `ProjectResumed` → đúng **một** `SummaryToast` ("N mục mới").
 - Listen lại issue → dịch bù, **không** toast bù.
-- Toast title = title tiếng Việt; bấm → `http://localhost:<port>/issues/<encodeURIComponent(issueId)>`, `issueId` = `TranslationReady.issueId` (node id của `Issue`). Route do 008 định nghĩa (`parseRoute`/`issuePath` ở `apps/app/web/src/lib/route.ts`); 007 chỉ dựng URL, không tra cứu thêm.
+- Toast title = title tiếng Việt; bấm → `http://localhost:<port>/issues/<encodeURIComponent(issueId)>`, `issueId` = `TranslationReady.issueId` (node id của `Issue`). Route do 008 định nghĩa (từ ADR-0017: `issueRoute` ở `apps/app/web/src/tools/translator/routes.ts`, test mã hoá ở `app/router.test.ts`); 007 chỉ dựng URL, không tra cứu thêm.
 
 ## Ghi nhận và gửi toast (007, ADR-0016)
 - Handler `RecordToastOnTranslationReady` (đồng bộ, trong transaction của worker dịch): `toastDecision(event)` → chèn `ToastRecord` `pending`, bỏ qua nếu đã có `(issueId, kind)`.

@@ -7,7 +7,8 @@ Quy ước cho process Node (Hono + `node:sqlite` + adapter hệ ngoài). Áp d�
 ```
 composition-root.ts   # NƠI DUY NHẤT chọn adapter thật/fake (APP_ADAPTERS), lắp handler event, dựng Queries
 startup.ts, lifecycle.ts, main.ts   # khởi động (khoá instance, config, DB), dừng có thứ tự
-server/app.ts         # Hono: kiểm Host, CSP, /api/*, /__test__ (chỉ fake), file tĩnh web/dist
+server/app.ts         # Hono: kiểm Host, CSP, /api/* (qua createApiRouter), /__test__ (chỉ fake), file tĩnh web/dist
+server/api-route.ts   # đăng ký route /api/* kèm { tool, access } (ADR-0017)
 queries/              # read model cho UI, ghép nhiều context, chỉ đọc (ADR-0013)
 contexts/<ctx>/
   domain/             # thuần: kiểu, invariant, hàm quyết định. Không I/O, không Date.now, không import ngoài domain
@@ -62,7 +63,7 @@ cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test
 - **`GET` không bao giờ thay đổi dữ liệu.** Ghi dùng `POST`/`PUT`/`DELETE` riêng.
 - Lỗi trả JSON `{ error: "<mã_snake_case>" }` với status đúng nghĩa (404 `issue_not_found`, 400 `invalid_input`…). `/api/*` không khớp route nào trả JSON 404 (không rơi xuống `index.html`).
 - **Không đổi URL API đã có** (`/api/issues`, `/api/issues/:id`): e2e đã khoá phụ thuộc vào chúng.
-- Chuẩn bị cho auth (ADR-0017, Proposed): mỗi route `/api/*` khai báo `{ tool, access: "read" | "write" }` qua helper đăng ký route (thêm khi có route `write` đầu tiên hoặc trong story refactor). Lọc theo phạm vi project sau này nằm ở `queries/`. Không được bỏ qua `queries/` cho dữ liệu UI.
+- **Mọi route `/api/*` đăng ký qua `createApiRouter` (`server/api-route.ts`, ADR-0017)**: `api.route("POST", "/api/…", { tool: "translator", access: "write" }, handler)`. Không gọi `app.get/post` thẳng cho `/api/*`. Helper ném lỗi nếu `GET` không phải `read` hoặc `read` không phải `GET`. `api-route.test.ts` kiểm mọi route Hono dưới `/api/` đều có metadata và giữ bảng route hiện tại (thêm route thì cập nhật bảng trong test). Khi có auth, middleware đọc bảng này. Lọc theo phạm vi project nằm ở `queries/`, nên không được bỏ qua `queries/` cho dữ liệu UI.
 - Giữ middleware kiểm `Host` và CSP cho mọi response (ADR-0014). Allowlist Host chỉ mở rộng **cùng lúc** với auth.
 
 ## Test
@@ -72,4 +73,4 @@ cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test
 
 ## Khi thêm…
 - **Context mới:** `contexts/<ctx>/{domain,application,infrastructure}`, doc `docs/domain/bounded-contexts/<ctx>.md`, cập nhật `context-map.md`. (Identity/Access cho auth sau này cũng là context riêng.)
-- **Tool thứ hai trong shell:** chưa tách server theo tool. Khi tool đó có story thật thì bàn ADR cho `apps/app/src/tools/<tool>/…` (ADR-0017, bước 3).
+- **Tool thứ hai trong shell:** chưa tách server theo tool. Route của tool khai báo `tool: "<id>"`. Khi tool đó có story thật thì bàn ADR cho `apps/app/src/tools/<tool>/…` (ADR-0017).

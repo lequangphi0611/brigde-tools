@@ -2,7 +2,7 @@
 
 Nguồn chính là Design System artifact của dự án (brand book đầy đủ). Trong repo, `apps/app/web/src/styles/tokens.json` là bản sao, và là **nguồn cho code**: sửa token thì sửa ở cả hai nơi, rồi chạy `pnpm tokens` để sinh lại `tokens.css`. Test `scripts/tokens/tokens-css.test.ts` fail nếu CSS lệch với JSON.
 
-Phạm vi: chỉ token. Component do từng story tự viết bằng CSS thường + `var(--…)`.
+Phạm vi: chỉ token. Component tự viết CSS Modules (`*.module.css`) + `var(--…)`; lớp kiểu chữ `.t-*` và reset là CSS toàn cục, nạp trước CSS module (ADR-0017, quy ước ở `apps/app/web/CLAUDE.md`).
 
 ## Quy tắc
 
