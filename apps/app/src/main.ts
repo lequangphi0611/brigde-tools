@@ -23,8 +23,11 @@ if (mode === "fake") {
 }
 
 const app = createApp(deps);
+// Fake (có `harness`) không tự kiểm môi trường khi khởi động: e2e bấm "Kiểm lại" (009).
+const { environmentChecks, ...depsWithoutChecks } = deps;
+const lifecycleDeps = deps.harness ? depsWithoutChecks : { ...depsWithoutChecks, environmentChecks };
 const lifecycle = createLifecycle({
-  deps: instanceLock ? { ...deps, instanceLock } : deps,
+  deps: instanceLock ? { ...lifecycleDeps, instanceLock } : lifecycleDeps,
   log: (line) => console.log(line),
   closeServer: () => void server.close(),
   exit: (code) => process.exit(code),

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
 import { createLifecycle, formatListenError } from "./lifecycle.ts";
 
-function setup(opts: { recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> } } = {}) {
+function setup(opts: { checks?: { run: () => Promise<EnvironmentReport> }; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> } } = {}) {
   const calls: string[] = [];
   const exits: number[] = [];
   const deps = opts.fake
@@ -30,6 +31,7 @@ function setup(opts: { recover?: () => void; running?: number; fake?: boolean; t
         scheduler: { start: () => calls.push("scheduler.start"), stop: () => calls.push("scheduler.stop") },
         storage: { close: () => calls.push("db.close") },
         instanceLock: { release: () => calls.push("lock.release") },
+        ...(opts.checks ? { environmentChecks: opts.checks } : {}),
       };
   const lifecycle = createLifecycle({
     deps,
@@ -184,5 +186,44 @@ describe("007 AC-17 thứ tự có bộ gửi toast", () => {
     expect(calls).not.toContain("toast.start");
     expect(calls).toContain("toast.stop");
     expect(calls.at(-1)).toBe("exit 1");
+  });
+});
+
+describe("lifecycle: kiểm môi trường khi khởi động (009 AC-22)", () => {
+  const report: EnvironmentReport = {
+    checkedAt: "2026-12-01T03:00:00.000Z",
+    github: { status: "fail", reason: "not_authenticated" },
+    claudeCli: { status: "ok", version: "secret-version" },
+  };
+
+  it("gọi run() đúng một lần sau scheduler.start(), không chờ, rồi in một dòng [check]", async () => {
+    let resolve!: (r: EnvironmentReport) => void;
+    const { lifecycle, calls } = setup({ checks: { run: () => (calls.push("check.run"), new Promise((r) => (resolve = r))) } });
+    lifecycle.onListening();
+    expect(calls).toEqual(["worker.recover", "worker.start", "scheduler.start", "check.run"]);
+    resolve(report);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls.at(-1)).toBe("[check] gh=FAIL:not_authenticated claude=OK");
+    expect(calls.filter((c) => c === "check.run")).toHaveLength(1);
+  });
+
+  it("run() ném lỗi (đồng bộ hoặc reject) không làm thoát app", async () => {
+    const a = setup({ checks: { run: () => Promise.reject(new Error("boom")) } });
+    a.lifecycle.onListening();
+    const b = setup({ checks: { run: () => { throw new Error("sync"); } } });
+    b.lifecycle.onListening();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(a.exits).toEqual([]);
+    expect(b.exits).toEqual([]);
+    expect(b.calls).toContain("scheduler.start");
+  });
+
+  it("khi recover lỗi (teardown) thì không kiểm", () => {
+    const { lifecycle, calls, exits } = setup({ recover: () => { throw new Error("db"); }, checks: { run: () => (calls.push("check.run"), Promise.resolve(report)) } });
+    lifecycle.onListening();
+    expect(calls).not.toContain("check.run");
+    expect(exits).toEqual([1]);
   });
 });

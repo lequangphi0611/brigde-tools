@@ -4,6 +4,10 @@ import { clearAllTables } from "./clear-storage.ts";
 import type { PollRecorder } from "../contexts/tracking/application/poll-recorder.ts";
 import type { TranslationWorker } from "../contexts/translation/application/translation-worker.ts";
 import type { ToastDispatcher } from "../contexts/notification/application/toast-dispatcher.ts";
+import { z } from "zod";
+import { CLI_CONFIG_FIELDS } from "@app/core-translate";
+import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
+import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
 import type { TranslationFailureReason } from "@app/core-translate";
 import type { GitHubFailureReason } from "../shared/ports/github-gateway.port.ts";
@@ -19,12 +23,26 @@ const GITHUB_FAILURE_REASONS: readonly GitHubFailureReason[] = [
   "gh_not_found", "not_authenticated", "scope_missing", "project_not_found", "projects_v2_unsupported", "network", "timeout", "process_failed", "bad_output",
 ];
 
+const claudeCliCheckSchema = z.union([
+  z.object({ status: z.literal("ok"), version: z.string().nullable() }).strict(),
+  z
+    .object({
+      status: z.literal("config_problem"),
+      code: z.enum(["config_missing", "config_not_json", "config_invalid", "forbidden_flag", "command_cmd_bat"]),
+      field: z.enum(CLI_CONFIG_FIELDS as [string, ...string[]]).optional(),
+    })
+    .strict(),
+  z.object({ status: z.literal("not_runnable"), reason: z.enum(["not_found", "timeout", "process_failed"]) }).strict(),
+]);
+
 export function testHarnessRoutes(deps: {
   storage: Database;
   github: FakeGitHub;
   notifier: RecordingNotifier;
   clock: ControllableClock;
   pollCycle: PollRecorder;
+  claudeCliProbe: ScriptedClaudeCliProbe;
+  environmentChecks: EnvironmentChecks;
   translationWorker: TranslationWorker;
   scriptedTranslator: ScriptedTranslator;
   toastDispatcher: ToastDispatcher;
@@ -35,6 +53,8 @@ export function testHarnessRoutes(deps: {
     deps.notifier.sent.length = 0;
     deps.clock.reset();
     deps.scriptedTranslator.reset();
+    deps.claudeCliProbe.reset();
+    deps.environmentChecks.reset();
     clearAllTables(deps.storage);
     return c.json({ ok: true });
   });
@@ -47,6 +67,13 @@ export function testHarnessRoutes(deps: {
     const { count, reason } = await c.req.json<{ count: number; reason: GitHubFailureReason }>();
     if (!Number.isInteger(count) || count < 0 || !GITHUB_FAILURE_REASONS.includes(reason)) return c.json({ error: "bad_request" }, 400);
     deps.github.failNext(count, reason);
+    return c.json({ ok: true });
+  });
+  /** Đặt kết quả cho mọi lần kiểm Claude CLI kế tiếp (009); body là một `ClaudeCliCheck`, sai dạng → 400; `/reset` xoá. */
+  r.post("/claude-cli/probe", async (c) => {
+    const body = claudeCliCheckSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "bad_request" }, 400);
+    deps.claudeCliProbe.set(body.data as Parameters<ScriptedClaudeCliProbe["set"]>[0]);
     return c.json({ ok: true });
   });
   r.post("/clock", async (c) => {

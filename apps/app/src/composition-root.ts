@@ -40,6 +40,12 @@ import { formatOpenIssueLine } from "./contexts/tracking/application/open-issue-
 import { TranslateNow, type TranslateNowResult } from "./contexts/translation/application/translate-now.ts";
 import { IssueListQuery } from "./queries/issue-list.ts";
 import { IssuePageQuery } from "./queries/issue-page.ts";
+import { StatusQuery } from "./queries/status.ts";
+import { EnvironmentChecks } from "./contexts/operations/application/environment-checks.ts";
+import { ClaudeCliConfigProbe } from "./contexts/operations/infrastructure/claude-cli-config-probe.ts";
+import { ScriptedClaudeCliProbe } from "./test-harness/scripted-claude-cli-probe.ts";
+import type { PollRecordStore } from "./contexts/tracking/application/poll-record-store.port.ts";
+import type { EngineRunRecordStore } from "./contexts/translation/application/engine-run-record-store.port.ts";
 import type { TrackingRepository } from "./contexts/tracking/application/tracking-repository.port.ts";
 import type { TranslationJobRepository } from "./contexts/translation/application/translation-job-repository.port.ts";
 import type { UnitOfWork } from "./shared/ports/unit-of-work.port.ts";
@@ -54,10 +60,27 @@ import { UnsupportedPlatformNotifier } from "./contexts/notification/infrastruct
 export interface Queries {
   issuePage: IssuePageQuery;
   issueList: IssueListQuery;
+  /** Trang tình trạng + huy hiệu (009): chỉ đọc, không bao giờ kích hoạt kiểm môi trường. */
+  status: StatusQuery;
 }
 
-function buildQueries(deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork }): Queries {
-  return { issuePage: new IssuePageQuery(deps), issueList: new IssueListQuery(deps) };
+interface QueriesWiring {
+  tracking: TrackingRepository;
+  jobs: TranslationJobRepository;
+  unitOfWork: UnitOfWork;
+  environmentChecks: EnvironmentChecks;
+  pollRecords: PollRecordStore;
+  engineRuns: EngineRunRecordStore;
+  clock: Clock;
+  pollIntervalMin: number;
+  ghHost: string;
+  claudeCliConfigPath: string;
+  /** Đường dẫn file log (Phần B); null khi không ghi file (fake, hoặc chưa lắp). */
+  logFile: string | null;
+}
+
+function buildQueries(w: QueriesWiring): Queries {
+  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), status: new StatusQuery(w) };
 }
 
 export interface Deps {
@@ -74,6 +97,8 @@ export interface Deps {
   translateNow: (issueId: string) => TranslateNowResult;
   /** Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
   openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
+  /** Kiểm môi trường (009): `POST /api/status/checks` gọi `run()`; nhánh thật còn kiểm một lần khi khởi động (`lifecycle`). */
+  environmentChecks: EnvironmentChecks;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
   scheduler?: PollScheduler;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
@@ -89,6 +114,9 @@ export interface Deps {
     notifier: RecordingNotifier;
     clock: ControllableClock;
     pollCycle: PollRecorder;
+    /** Kiểm Claude CLI giả (009): đặt kết quả qua `POST /__test__/claude-cli/probe`. */
+    claudeCliProbe: ScriptedClaudeCliProbe;
+    environmentChecks: EnvironmentChecks;
     /** Worker hàng đợi dịch (006): không tự chạy, test gọi `drain()`. */
     translationWorker: TranslationWorker;
     scriptedTranslator: ScriptedTranslator;
@@ -99,6 +127,12 @@ export interface Deps {
 
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
 export const FAKE_GH_HOST = "ghes.example";
+
+/** Chu kỳ poll của chế độ fake (009): ngưỡng trễ = 3 × giá trị này. */
+export const FAKE_POLL_INTERVAL_MIN = 5;
+
+/** Đường dẫn file cấu hình Claude CLI hiện trên trang tình trạng ở chế độ fake. */
+export const FAKE_CLAUDE_CLI_CONFIG_PATH = "/fake/config/claude-cli.local.json";
 
 /** Project cố định của chế độ fake (005b); chu kỳ chỉ chạy khi test gọi `POST /__test__/poll`. */
 export const FAKE_POLL_PROJECT: PollProjectConfig = { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] };
@@ -188,7 +222,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       classifyStorageError: classifyStorageFailure,
     });
     const settings = new SqliteSettingStore(storage);
-    const recordedPollCycle = new PollRecorder({ cycle: pollCycle, store: new SettingPollRecordStore(settings), clock });
+    const pollRecords = new SettingPollRecordStore(settings);
+    const engineRuns = new SettingEngineRunRecordStore(settings);
+    const recordedPollCycle = new PollRecorder({ cycle: pollCycle, store: pollRecords, clock });
+    const claudeCliProbe = new ScriptedClaudeCliProbe();
+    const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, clock });
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
     const translator = new CachingTranslator({
       inner: scriptedTranslator,
@@ -206,7 +244,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       concurrency: () => 2,
       policy: DEFAULT_RETRY_POLICY,
       log: () => {},
-      engineRuns: new SettingEngineRunRecordStore(settings),
+      engineRuns,
       classifyStorageError: classifyStorageFailure,
     });
     const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
@@ -223,10 +261,14 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       clock,
       settings,
       storage,
-      queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
+      queries: buildQueries({
+        tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
+        pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null,
+      }),
+      environmentChecks,
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, translationWorker, scriptedTranslator, toastDispatcher },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -249,7 +291,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     classifyStorageError: classifyStorageFailure,
   });
   const settings = new SqliteSettingStore(storage);
-  const recordedPollCycle = new PollRecorder({ cycle: pollCycle, store: new SettingPollRecordStore(settings), clock });
+  const pollRecords = new SettingPollRecordStore(settings);
+  const engineRuns = new SettingEngineRunRecordStore(settings);
+  const recordedPollCycle = new PollRecorder({ cycle: pollCycle, store: pollRecords, clock });
+  const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
+  const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), clock });
   const translator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
   const translationWorker = new TranslationWorker({
     repository: jobs,
@@ -261,7 +307,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     concurrency: cliConcurrency(config.claudeCliConfig),
     policy: config.translationQueue,
     log,
-    engineRuns: new SettingEngineRunRecordStore(settings),
+    engineRuns,
     classifyStorageError: classifyStorageFailure,
     ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
   });
@@ -272,7 +318,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     unitOfWork,
     publisher: bus,
     clock,
-    host: real.ghHost ?? process.env["GH_HOST"] ?? "",
+    host: ghHost,
   });
   const platform = real.platform ?? process.platform;
   const notifier = real.notifier ?? (platform === "win32" ? new PowerShellToastNotifier() : new UnsupportedPlatformNotifier());
@@ -301,7 +347,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     clock,
     settings,
     storage,
-    queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
+    queries: buildQueries({
+      tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
+      pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: null, // logFile: Phần B (log file)
+    }),
+    environmentChecks,
     translateNow: (issueId) => {
       const result = translateNowUseCase.run(issueId); // đã commit
       if (result.kind === "queued" && result.count > 0) translationWorker.nudge();
