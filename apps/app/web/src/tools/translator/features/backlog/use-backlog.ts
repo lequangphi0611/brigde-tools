@@ -30,11 +30,15 @@ export function useLoadIssue() {
         client.invalidateQueries({ queryKey: backlogQueryKeyBase }),
         client.invalidateQueries({ queryKey: ["translator", "issue-list"], exact: true }),
       ]);
-      await navigate({ to: "/issues/$id", params: { id: result.issueId } });
     },
   });
   return {
-    load: (issueId: string) => mutation.mutate(issueId),
+    load: (issueId: string) =>
+      mutation.mutate(issueId, {
+        onSuccess: (result: LoadIssueResult) => {
+          if (result.kind !== "failed") void navigate({ to: "/issues/$id", params: { id: result.issueId } });
+        },
+      }),
     pendingId: mutation.isPending ? mutation.variables : null,
     failureOf: (issueId: string): LoadFailure | null => failures[issueId] ?? null,
   };

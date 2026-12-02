@@ -23,7 +23,7 @@ export function issue(nodeId: string, patch: Partial<GitHubIssueSnapshot> = {}):
     nodeId,
     repo: "acme/web",
     number: 1,
-    url: `https://ghes.example.test/acme/web/issues/1`,
+    url: `https://ghes.example.test/acme/web/issues/${patch.number ?? 1}`,
     title: "ログイン不具合",
     body: "本文",
     assignees: ["tanaka"],
@@ -33,7 +33,7 @@ export function issue(nodeId: string, patch: Partial<GitHubIssueSnapshot> = {}):
   };
 }
 
-const CARD = (number: number, title: string) => ({ repo: "acme/web", number, url: `https://ghes.example.test/acme/web/issues/1`, title });
+const CARD = (number: number, title: string) => ({ repo: "acme/web", number, url: `https://ghes.example.test/acme/web/issues/${number}`, title });
 
 export const CONTRACT_TITLE = "開発ボード";
 

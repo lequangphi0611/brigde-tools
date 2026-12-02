@@ -104,7 +104,7 @@ export class LoadIssueOnDemand {
     });
   }
 
-  /** Lời gọi chồng cùng `repo#number` dùng chung một lần gọi GitHub. */
+  /** Lời gọi chồng cùng node id dùng chung một lần gọi GitHub. */
   private fetchById(issueId: string): Promise<IssueDetails> {
     const running = this.inFlightById.get(issueId);
     if (running) return running;
@@ -115,6 +115,7 @@ export class LoadIssueOnDemand {
     return started;
   }
 
+  /** Lời gọi chồng cùng `repo#number` dùng chung một lần gọi GitHub. */
   private fetch(repo: string, number: number): Promise<GitHubIssueSnapshot | null> {
     const key = `${repo.toLowerCase()}#${number}`;
     const running = this.inFlight.get(key);

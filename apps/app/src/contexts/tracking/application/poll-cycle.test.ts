@@ -595,6 +595,45 @@ describe("023 AC-3 chu kỳ poll ghi thẻ issue", () => {
     expect(env.take()).toEqual([]);
   });
 
+  it("issue listening = false vẫn có thẻ và không đổi gì khác", async () => {
+    await baseline([{ issue: issue("E", "08:00", { number: 5 }) }]);
+    env.repo.setListening("E", false);
+    const before = env.repo.getIssue("E");
+    env.board([{ issue: issue("E", "08:00", { number: 5, title: "đổi tiêu đề" }) }]);
+    expect((await env.run()).status).toBe("OK");
+    expect(env.repo.listIssueCards(["E"]).get("E")).toMatchObject({ issueId: "E", number: 5, title: "đổi tiêu đề" });
+    expect(env.repo.getIssue("E")).toEqual(before);
+    expect(env.repo.getIssue("E")?.listening).toBe(false);
+    expect(env.take()).toEqual([]);
+  });
+
+  it("read state không đổi trước/sau khi ghi thẻ", async () => {
+    await withContent(issue("A", "10:00", { number: 12 }), [{ issue: issue("E", "08:00", { number: 5 }) }]);
+    env.repo.updateReadState("A", { unreadSince: t("10:05"), lastTranslatedAt: t("10:04") });
+    const ids = ["A", "E"];
+    const before = env.repo.listReadStates(ids);
+    env.board([{ issue: issue("A", "10:00", { number: 12, title: "A mới" }) }, { issue: issue("E", "08:00", { number: 5, title: "E mới" }) }]);
+    expect((await env.run()).status).toBe("OK");
+    expect(env.repo.listIssueCards(ids).get("E")?.title).toBe("E mới");
+    expect(env.repo.listReadStates(ids)).toEqual(before);
+  });
+
+  it("hai project cùng thấy một issue: một thẻ, chạy lại không ghi", async () => {
+    env.board([{ issue: issue("E", "08:00", { number: 5 }) }]);
+    expect((await env.run()).status).toBe("BASELINE");
+    env.project = { ...env.project, number: 2 };
+    env.board([{ issue: issue("E", "08:00", { number: 5 }) }]);
+    expect((await env.run()).status).toBe("BASELINE");
+    expect(env.repo.listIssueCards(["E"]).size).toBe(1);
+    const writes = spyCardWrites();
+    expect((await env.run()).status).toBe("OK");
+    env.project = { ...env.project, number: 1 };
+    env.board([{ issue: issue("E", "08:00", { number: 5 }) }]);
+    expect((await env.run()).status).toBe("OK");
+    expect(writes).toEqual([]);
+    expect(env.repo.listIssueCards(["E"]).size).toBe(1);
+  });
+
   it("chu kỳ FAIL (scanProject ném) không ghi thẻ", async () => {
     await baseline([{ issue: issue("E", "08:00") }]);
     env.board([{ issue: issue("E", "08:00", { title: "đổi" }) }]);
