@@ -73,6 +73,13 @@ describe("FakeGitHub (harness)", () => {
     await expect(fake.fetchIssueByNumber({ repo: "a/b", number: 1 })).resolves.toBeNull();
   });
 
+  it("fetchIssueByNumber so repo không phân biệt hoa thường (như GitHub)", async () => {
+    const fake = new FakeGitHub();
+    const { comments: _c, ...a } = issue("I_a", { number: 5 });
+    fake.seedIssues([a]);
+    expect((await fake.fetchIssueByNumber({ repo: "ACME/Web", number: 5 }))?.nodeId).toBe("I_a");
+  });
+
   it("reset xoá lỗi đã nạp", async () => {
     const fake = new FakeGitHub();
     fake.failNext(5, "network");

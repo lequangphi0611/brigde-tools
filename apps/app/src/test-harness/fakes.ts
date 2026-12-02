@@ -103,7 +103,7 @@ export class FakeGitHub implements GitHubGateway {
   async fetchIssueByNumber(ref: IssueRef): Promise<GitHubIssueSnapshot | null> {
     this.maybeFail();
     const found = [...(this.fixture.extraIssues ?? []), ...this.fixture.items.flatMap((i) => (i.kind === "issue" ? [i.issue] : []))].find(
-      (i) => i.repo === ref.repo && i.number === ref.number,
+      (i) => i.repo.toLowerCase() === ref.repo.toLowerCase() && i.number === ref.number,
     );
     return found ? { ...found, comments: [...found.comments].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : null;
   }
