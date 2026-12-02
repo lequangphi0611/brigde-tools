@@ -19,7 +19,9 @@ export interface TrackingRepository {
   getIssue(id: string): StoredIssue | undefined;
   /** Chỉ đọc (008): issue đã tải nội dung (`contentsLoaded`) của MỌI project, `ghUpdatedAt` giảm dần (so bằng thời điểm), rồi `id`; tối đa `limit`. */
   listRecentIssues(limit: number): StoredIssue[];
-  /** Chèn hoặc ghi đè toàn bộ trường của issue. */
+  /** Đặt `listening` (006b): `false` = không theo dõi, `null` = theo dõi (mặc định). Issue không tồn tại thì không làm gì. */
+  setListening(issueId: string, listening: boolean | null): void;
+  /** Chèn hoặc ghi đè các trường của issue, trừ read state và `listening` (có hàm riêng). */
   saveIssue(issue: StoredIssue): void;
   listContents(issueId: string): Array<Content & { issueId: string }>;
   /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua), một câu truy vấn. */

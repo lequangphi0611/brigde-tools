@@ -1,0 +1,47 @@
+import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+
+export type QueueJobState = "running" | "waiting" | "failed";
+export type QueueReason = "new_issue" | "new_comment" | "edited" | "requested";
+
+/** DTO khai báo lại từ `GET /api/queue` (khớp `QueueView` phía server; web không import server). */
+export interface QueueRowDto {
+  readonly jobId: number;
+  readonly issueId: string;
+  readonly repo: string | null;
+  readonly number: number | null;
+  readonly projectTitle: string | null;
+  readonly titleSource: string;
+  readonly titleTranslation: { readonly text: string; readonly stale: boolean } | null;
+  readonly state: QueueJobState;
+  readonly itemCount: number;
+  readonly reason: QueueReason;
+  readonly createdAt: string;
+  readonly startedAt: string | null;
+  readonly nextAttemptAt: string | null;
+  readonly attempts: number;
+  readonly maxAttempts: number;
+  readonly lastError: string | null;
+  readonly cancelling: boolean;
+}
+
+export interface QueueDto {
+  readonly paused: boolean;
+  readonly running: readonly QueueRowDto[];
+  readonly waiting: readonly QueueRowDto[];
+  readonly failed: readonly QueueRowDto[];
+}
+
+export const queueQueryKey = ["translator", "queue"] as const;
+
+export const fetchQueue = (signal?: AbortSignal): Promise<FetchResult<QueueDto>> => getJson("/api/queue", signal, (j) => j as QueueDto);
+
+async function postJson(url: string): Promise<void> {
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: "{}" });
+  if (!res.ok) throw new Error(`${url} ${res.status}`);
+}
+
+/** Dùng cho cả "Huỷ" và "Dừng": huỷ mọi job của issue rồi thôi theo dõi. */
+export const postCancelTranslation = (issueId: string): Promise<void> => postJson(`/api/issues/${encodeURIComponent(issueId)}/cancel-translation`);
+export const postRetryJob = (jobId: number): Promise<void> => postJson(`/api/queue/jobs/${jobId}/retry`);
+export const postPauseQueue = (): Promise<void> => postJson("/api/queue/pause");
+export const postResumeQueue = (): Promise<void> => postJson("/api/queue/resume");

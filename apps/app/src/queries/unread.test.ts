@@ -28,7 +28,7 @@ beforeEach(() => {
   jobs = new SqliteTranslationJobRepository(db);
   clock = new ControllableClock();
   clock.set("2026-12-01T09:00:00.000Z");
-  const deps = { tracking, jobs, unitOfWork: new SqliteUnitOfWork(db), clock };
+  const deps = { tracking, jobs, pause: { isPaused: () => false, setPaused: () => {} }, unitOfWork: new SqliteUnitOfWork(db), clock };
   unread = new UnreadQuery(deps);
   list = new IssueListQuery(deps);
   page = new IssuePageQuery(deps);

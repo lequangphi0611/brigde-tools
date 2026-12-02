@@ -28,4 +28,14 @@ export interface StoredIssue {
   readonly number: number | null;
   readonly url: string | null;
   readonly assignees: readonly string[] | null;
+  /**
+   * 006b (ADR-0020): `false` = không theo dõi (không dịch tự động, không toast; vẫn lưu nội dung im lặng).
+   * Vắng mặt = theo dõi (cột NULL; project listen là 018). `saveIssue` không bao giờ ghi trường này, chỉ `setListening`.
+   */
+  readonly listening?: boolean;
+}
+
+/** Hiệu lực `issue.listening ?? true`. */
+export function isListening(issue: Pick<StoredIssue, "listening">): boolean {
+  return issue.listening !== false;
 }

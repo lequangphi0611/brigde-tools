@@ -245,6 +245,21 @@ Ghi mọi cặp `chars=` / `ms=` (chỉ `engine=called`, kèm `segments=`, `conc
 | 6 (phần khoá) | End task process `node` trong Task Manager rồi `pnpm start` lại | Khởi động bình thường, không `already_running`. Nếu vẫn `already_running` ngay rồi được sau vài giây: báo lại (cần thêm thử lại ~2 giây, ADR-0015) |
 | 8 (phần khoá) | Rà output | Các dòng `[startup] FAIL …` không có đường dẫn, PID |
 
+## Kiểm hàng đợi: dừng và tạm dừng (006b, AC-B16)
+
+Kiểm trên máy Windows thật, `pnpm start`, `claude -p` thật, `timeoutSeconds` đủ lớn (vd. 900). Mở `/queue`. Mở Task Manager (hoặc Process Explorer) để đếm process `claude`/`node` con.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Comment vào issue có body dài (> 2000 ký tự); khi `/queue` hiện "Đang dịch" mà log chưa có `[translate]` cho job đó, ghi lại các process `claude`/`node` con (Claude CLI có sinh process con khi `--tools ""` không?) | Có hàng "Đang dịch" |
+| 2 | Bấm "Dừng" trên hàng đó, xác nhận "Dừng dịch" | Hàng ở lại với "Đang dừng…", trong vòng 5 giây Task Manager không còn process `claude`/`node` con của lần dịch đó, hàng biến mất; log `[translate] CANCEL job=<id> ms=<n>`; không toast; chuông không sáng; trang issue có hộp "Không theo dõi" |
+| 3 | (Nếu bước 2 kill không ăn) ghi lại | Phương án lùi (ADR-0020): lần gọi chạy nốt rồi hàng biến mất, vẫn không hiện bản dịch, không toast; "Theo dõi lại" + "Dịch ngay" trúng cache (`engine=skipped`) |
+| 4 | Bấm "Tạm dừng hàng đợi", comment mới vào một issue khác | `[queue] PAUSE`; hàng mới nằm ở "Đang chờ", không có `[translate]`; sidebar có dấu tạm dừng cạnh "Hàng đợi" |
+| 5 | Ctrl+C rồi `pnpm start` lại | `[queue] START recovered=0 queued=<n> failed=<n> paused=1`; vẫn tạm dừng, worker không lấy job |
+| 6 | Bấm "Bật lại" | `[queue] RESUME`, job được dịch (`[translate] OK …`) |
+
+Dòng log mới: `[translate] CANCEL job=<id> ms=<n>` (job bị huỷ/dừng, không ghi bản dịch), `[queue] PAUSE`, `[queue] RESUME`, và `paused=0|1` trong `[queue] START`. Ghi kết quả bước 1–3 (có process con không, kill có ăn không) vào ADR-0020 mục "Cần kiểm chứng".
+
 ## Kiểm toast issue mới (007/007a)
 
 Bảng kiểm Windows chung cho 007a (khoá một instance) và 007 (toast issue mới): chạy **một lần** trên máy Windows thật, project cá nhân trên GHES (không dùng project công ty), `config.json` như mục "Kiểm hàng đợi dịch", `timeoutSeconds` 900. Gõ lại **chỉ** các dòng log; không gõ title, tên project hay URL thật. Bảng đầy đủ và cột "Story" nằm ở `docs/features/007-new-issue-toast/spec.md`; kết quả ghi vào `docs/spikes/windows-toast.md` (Lần 3).

@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkCliConfig } from "./cli-config.ts";
 import { existsSync } from "node:fs";
 import { fixedArgs, findEnvelope, probeClaudeCliVersion, runClaudeCli } from "./claude-cli-runner.ts";
@@ -53,6 +53,47 @@ describe("runClaudeCli", () => {
     await expect(setup("hang", 10).run("x")).rejects.toMatchObject({ reason: "timeout" });
     expect(Date.now() - started).toBeLessThan(15_000);
   }, 20_000);
+
+  it("AC-B15 abort sau khi spawn → CliRunFailure aborted nhanh, process giả đã chết", async () => {
+    const record = join(dir, `hang-abort-${Math.random()}.jsonl`);
+    const config = { command: process.execPath, args: [FAKE, "--fake-mode", "hang", "--fake-record", record], timeoutSeconds: 60 };
+    const ac = new AbortController();
+    const started = Date.now();
+    const p = runClaudeCli({ config, schema, systemPrompt: SYSTEM, stdin: "x", signal: ac.signal });
+    const assertion = expect(p).rejects.toMatchObject({ reason: "aborted" });
+    await vi.waitFor(() => expect(existsSync(record)).toBe(true));
+    ac.abort();
+    await assertion;
+    expect(Date.now() - started).toBeLessThan(2_000);
+    const [call] = JSON.parse(`[${readFileSync(record, "utf8").trim().split("\n").join(",")}]`);
+    expect(() => process.kill(call.pid, 0)).toThrow(expect.objectContaining({ code: "ESRCH" }));
+    expect(existsSync(call.cwd)).toBe(false);
+    expect(call.cwd).toMatch(/ghit-ai-/);
+  });
+
+  it("abort khi cháu giữ pipe (không có close) vẫn reject nhanh và dọn thư mục tạm", async () => {
+    const record = join(dir, `orphan-${Math.random()}.jsonl`);
+    const config = { command: process.execPath, args: [FAKE, "--fake-mode", "orphan", "--fake-record", record], timeoutSeconds: 60 };
+    const ac = new AbortController();
+    const started = Date.now();
+    const p = runClaudeCli({ config, schema, systemPrompt: SYSTEM, stdin: "x", signal: ac.signal });
+    const assertion = expect(p).rejects.toMatchObject({ reason: "aborted" });
+    await vi.waitFor(() => expect(existsSync(record)).toBe(true));
+    ac.abort();
+    await assertion;
+    expect(Date.now() - started).toBeLessThan(4_000);
+    const [call] = JSON.parse(`[${readFileSync(record, "utf8").trim().split("\n").join(",")}]`);
+    expect(existsSync(call.cwd)).toBe(false);
+  });
+
+  it("AC-B15 signal đã abort trước khi gọi → không spawn", async () => {
+    const record = join(dir, `pre-abort-${Math.random()}.jsonl`);
+    const config = { command: process.execPath, args: [FAKE, "--fake-record", record], timeoutSeconds: 30 };
+    const ac = new AbortController();
+    ac.abort();
+    await expect(runClaudeCli({ config, schema, systemPrompt: SYSTEM, stdin: "x", signal: ac.signal })).rejects.toMatchObject({ reason: "aborted" });
+    expect(existsSync(record)).toBe(false);
+  });
 
   it("command không tồn tại → process_failed có thông báo hướng dẫn", async () => {
     await expect(

@@ -1,9 +1,9 @@
 import type { IssueStamp } from "./github-view.ts";
 import { isIssueClosed, type CloseRule } from "./close-rule.ts";
-import type { StoredIssue } from "./issue.ts";
+import { isListening, type StoredIssue } from "./issue.ts";
 import { isAfter } from "./timestamps.ts";
 
-export type TrackingDecisionKind = "baseline" | "store_closed" | "skip_closed" | "discover" | "refresh" | "unchanged";
+export type TrackingDecisionKind = "baseline" | "store_closed" | "skip_closed" | "discover" | "refresh" | "refresh_silent" | "unchanged";
 
 export interface TrackingDecision {
   readonly kind: TrackingDecisionKind;
@@ -11,9 +11,9 @@ export interface TrackingDecision {
   readonly closed: boolean;
 }
 
-/** Chỉ `discover` và `refresh` cần lấy chi tiết. */
+/** `discover`, `refresh` và `refresh_silent` cần lấy chi tiết. */
 export function needsDetails(kind: TrackingDecisionKind): boolean {
-  return kind === "discover" || kind === "refresh";
+  return kind === "discover" || kind === "refresh" || kind === "refresh_silent";
 }
 
 /**
@@ -22,7 +22,7 @@ export function needsDetails(kind: TrackingDecisionKind): boolean {
  */
 export function trackingDecision(input: {
   stamp: Pick<IssueStamp, "updatedAt" | "state" | "status">;
-  stored: Pick<StoredIssue, "ghUpdatedAt"> | undefined;
+  stored: Pick<StoredIssue, "ghUpdatedAt" | "listening"> | undefined;
   closeRule: CloseRule;
   baselined: boolean;
 }): TrackingDecision {
@@ -31,5 +31,7 @@ export function trackingDecision(input: {
   if (!baselined) return { kind: "baseline", closed };
   if (closed) return { kind: stored ? "skip_closed" : "store_closed", closed };
   if (!stored) return { kind: "discover", closed };
-  return { kind: isAfter(stamp.updatedAt, stored.ghUpdatedAt) ? "refresh" : "unchanged", closed };
+  if (!isAfter(stamp.updatedAt, stored.ghUpdatedAt)) return { kind: "unchanged", closed };
+  // 006b: issue không theo dõi vẫn lấy chi tiết và lưu nội dung, nhưng im lặng (không event → không job, không toast).
+  return { kind: isListening(stored) ? "refresh" : "refresh_silent", closed };
 }

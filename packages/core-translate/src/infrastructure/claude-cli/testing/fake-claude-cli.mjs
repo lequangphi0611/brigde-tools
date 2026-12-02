@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Thay Claude CLI trong test (không bao giờ gọi AI). Cấu hình như người dùng thật:
 //   { "command": "<node>", "args": ["<file này>", "--fake-mode", "ok", "--fake-record", "<file.jsonl>"] }
-// Mode: ok (mặc định) · slow (--fake-delay ms) · hang · garbage · fail (exit 2, in stderr) · wrapped (log trước dòng JSON).
+// Mode: ok (mặc định) · slow (--fake-delay ms) · hang · orphan (sinh cháu giữ pipe rồi treo) · garbage · fail (exit 2, in stderr) · wrapped (log trước dòng JSON).
 // Stdin không có <segment: "ok" trả structured_output { translation: "[vi] <nội dung trong <source>> " }.
 // Stdin có <segment: trả structured_output { segments: [{ id, translation: "[vi] <nội dung segment>" }] }; thêm mode
 //   batch-missing (bỏ segment cuối) · batch-extra (thêm id lạ) · batch-drop-placeholder (xoá ⟦1⟧ đầu tiên)
@@ -10,6 +10,7 @@
 //     --fake-version <text> (009: khi argv có `--version` in <text> thay vì phiên bản mặc định; mode fail/hang vẫn áp dụng)
 //     --fake-lock <file> (tạo độc quyền lúc bắt đầu, xoá khi kết thúc; đã có → thoát lỗi, phát hiện gọi song song).
 // Record: mỗi lần gọi một dòng JSON, có startedAt/endedAt (ms epoch; endedAt được ghi khi trả lời xong, hang/fail thì không có).
+import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 
 const argv = process.argv.slice(2);
@@ -50,7 +51,7 @@ process.stdin.setEncoding("utf8");
 process.stdin.on("data", (c) => (stdin += c));
 process.stdin.on("end", async () => {
   if (record) {
-    entry = { argv, stdin, cwd: process.cwd(), envProbe: process.env.FAKE_ENV_PROBE, startedAt };
+    entry = { argv, stdin, pid: process.pid, cwd: process.cwd(), envProbe: process.env.FAKE_ENV_PROBE, startedAt };
     appendFileSync(record, JSON.stringify(entry) + "\n");
     recordLine = readFileSync(record, "utf8").trim().split("\n").length - 1;
   }
@@ -61,6 +62,11 @@ process.stdin.on("end", async () => {
     process.exit(2);
   }
   if (mode === "garbage") return void process.stdout.write("not json at all");
+  if (mode === "orphan") {
+    // Cháu giữ pipe stdout/stderr của cha (tới 6s) để mô phỏng cây process: cha chết mà `close` không tới.
+    spawn(process.execPath, ["-e", "setTimeout(()=>{},6000)"], { stdio: "inherit" }).unref();
+    return void setTimeout(() => {}, 1e9);
+  }
   if (mode === "hang") return void setTimeout(() => {}, 1e9);
   if (argv.includes("--version")) {
     finishRecord();

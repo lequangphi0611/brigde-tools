@@ -165,6 +165,40 @@ describe("AC-3/4/5 issue mới và không đổi", () => {
   });
 });
 
+describe("AC-B14 issue không theo dõi (006b)", () => {
+  it("refresh_silent: lưu comment mới, mốc tiến, contentsLoaded, không event", async () => {
+    await withContent(issue("A", "10:00", { comments: [cm("c1", "09:00")] }));
+    env.repo.setListening("A", false);
+    env.board([{ issue: issue("A", "10:30", { comments: [cm("c1", "09:00"), cm("c2", "10:30")] }) }]);
+    const r = await env.run();
+    expect(env.take()).toEqual([]);
+    expect(env.repo.getIssue("A")).toMatchObject({ ghUpdatedAt: t("10:30"), contentsLoaded: true, listening: false });
+    expect(env.repo.listContents("A").map((c) => c.id)).toContain("comment:c2");
+    expect(stats(r)).toMatchObject({ details: 1, newIssues: 0 });
+    await env.run();
+    expect(env.detailCalls).toHaveLength(1);
+  });
+  it("issue chỉ có mốc + unlisten: lấy chi tiết, lưu im lặng", async () => {
+    await baseline([{ issue: issue("A", "10:00") }]);
+    env.repo.setListening("A", false);
+    env.board([{ issue: issue("A", "10:30", { comments: [cm("c3", "10:30")] }) }]);
+    await env.run();
+    expect(env.take()).toEqual([]);
+    expect(env.repo.getIssue("A")).toMatchObject({ contentsLoaded: true, listening: false });
+  });
+  it("theo dõi lại (listening null): comment mới tiếp theo lại phát ContentChanged", async () => {
+    await withContent(issue("A", "10:00"));
+    env.repo.setListening("A", false);
+    env.board([{ issue: issue("A", "10:30", { comments: [cm("c2", "10:30")] }) }]);
+    await env.run();
+    env.repo.setListening("A", null);
+    env.board([{ issue: issue("A", "11:00", { comments: [cm("c2", "10:30"), cm("c3", "11:00")] }) }]);
+    await env.run();
+    expect(types(env.take())).toEqual(["CC:A:new_comment:comment:c3"]);
+    expect(env.repo.getIssue("A")?.listening).toBeUndefined();
+  });
+});
+
 describe("AC-6…13 refresh", () => {
   it("AC-6 comment mới", async () => {
     await withContent(issue("A", "10:00", { comments: [cm("c1", "09:00")] }));

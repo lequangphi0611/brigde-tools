@@ -27,6 +27,8 @@ export interface TranslationJob {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly startedAt: string | null;
+  /** Yêu cầu huỷ (006b, ADR-0020): chỉ job `running` có giá trị; worker xoá job thay vì lưu kết quả. */
+  readonly cancelRequestedAt: string | null;
   readonly items: readonly JobItem[];
 }
 

@@ -1,6 +1,6 @@
 # ADR-0020: Huỷ, dừng và tạm dừng hàng đợi dịch: huỷ ghi DB trước, `AbortSignal` qua port `Translator`, kill cây process
 
-- Trạng thái: Proposed (story 006b, Phần B; chờ GATE 1)
+- Trạng thái: Proposed (story 006b, Phần B; đã implement, chờ review rồi đổi Accepted)
 - Ngày: 2026-12-02
 - Liên quan: ADR-0003 (runner `claude -p`), ADR-0006 (port theo lô), ADR-0009 (cache theo đoạn), ADR-0011 (event đồng bộ trong transaction), ADR-0012 (hàng đợi dịch phía app), ADR-0018 (`refreshIssue`), story 006b (`docs/features/006b-read-state-and-queue/spec.md`), 019, 020
 
@@ -30,7 +30,7 @@ Tạm dừng:
 - p. Trong bộ nhớ. Mất khi restart.
 - q. **`SettingStore` khoá `translation.queuePaused`**; worker kiểm trước mỗi `claimNext`.
 
-## Quyết định (đề xuất)
+## Quyết định
 Chọn **2 + b + y + q**.
 - Huỷ theo **issue**: trong một `UnitOfWork`: xoá job `queued`/`failed`, đặt `cancel_requested_at` cho job `running`, phát `IssueTranslationCancelled`. Sau commit, worker abort job đang chạy (nếu đang giữ) và `nudge()`.
 - Worker: sau `translate` (thành công hoặc lỗi) đọc lại job; có `cancel_requested_at` → xoá job, không ghi `content_translation`, không phát `TranslationReady`, không ghi `EngineRunRecord` cho lỗi do abort; dòng `[translate] CANCEL job=<id> ms=<n>`. `complete`/`reschedule`/`fail` không bao giờ áp cho job đang huỷ.
@@ -45,6 +45,14 @@ Chọn **2 + b + y + q**.
 - Job đang huỷ vẫn chiếm một slot `concurrency` tới khi process dừng (kill được: vài giây; không được: tới khi xong hoặc timeout).
 - Index unique `job_issue_running` giữ nguyên; Dịch ngay trong lúc job đang huỷ tạo job `queued` riêng.
 - 020 (kill `claude` khi tắt app) dùng lại hàm kill cây.
+
+## Ghi nhận khi triển khai (006b vòng 2)
+- Migration `0009-issue-listening-job-cancel.sql`: `issue.listening` (NULL/1 = theo dõi, 0 = không) và `job.cancel_requested_at`; không dựng lại bảng.
+- `kill-process-tree.ts` (core-translate): nhận `platform` tiêm vào để unit test không cần Windows; Windows `taskkill /PID <pid> /T /F` không shell, nơi khác `SIGKILL`. Windows chỉ gọi `child.kill` dự phòng sau khi taskkill kết thúc với mã ≠ 0 hoặc lỗi (kill cha trước làm cháu mồ côi nên taskkill không liệt kê được cây). Runner không chờ `close` quá 300ms sau `exit` khi đã chủ động kill (cháu có thể giữ pipe): destroy stdout/stderr rồi reject. Timeout của runner dùng chung hàm này.
+- API: `POST /api/issues/:id/cancel-translation` (dùng cho cả "Huỷ" và "Dừng"), `POST /api/queue/jobs/:jobId/retry`, `POST /api/queue/pause|resume`, `POST /api/issues/:id/relisten`, `GET /api/queue`; mọi route ghi cần `Content-Type: application/json`. Sau commit, route abort `AbortController` của job đang chạy và `nudge()`.
+- Web: `tools/translator/features/queue`; "Dừng" để hàng ở nhóm "Đang dịch" với `data-cancelling="true"` ("Đang dừng…") tới khi worker xoá job. Tạm dừng có dấu `nav-queue-paused` trên sidebar (`NavBadge.tone = "neutral"`).
+- `TranslationWorker.drain()` không còn reset tally ở đầu lần gọi mà reset sau khi trả báo cáo: job bắt đầu bằng `pump()` và xong trước lần `drain()` kế tiếp vẫn được tính (e2e AC-B11).
+- `ScriptedTranslator` (harness) tôn trọng `signal`: lần gọi đang giữ mà bị abort thì reject ngay.
 
 ## Cần kiểm chứng
 - `taskkill /PID <pid> /T /F` từ Node (`shell: false`) dừng hết cây process của `claude.exe` / `node cli.js`, kể cả khi app chạy từ Task Scheduler; không còn process trong Task Manager sau 5 giây. Cách kiểm: bảng kiểm AC-B16 của spec 006b.

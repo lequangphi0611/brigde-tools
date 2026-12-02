@@ -13,7 +13,7 @@
   - (005b, user chốt 2026-11-27) `CloseRule` theo project: `statusField` (mặc định `Status`) + `closedStatuses` (rỗng = chỉ dùng state, không đọc Status khi quét). So tên option sau NFKC + trim + viết thường. Field Status `missing`/`not_single_select` → chỉ dùng state, `[poll] … warn=…`.
 
 ### `Issue` (aggregate root)
-- Trường: `id` (GitHub node id), `projectId`, `repo`, `number`, `url`, `assignees`, `listening` (`null` = kế thừa; `false` = không theo dõi; thêm ở 006b vòng 2, draft), `unreadSince` + `lastTranslatedAt` (read state, 006b vòng 1, đã có; thay `readAt` dự kiến ở 010), `ghUpdatedAt`, `closed` (005b), `contentsLoaded` (005b; `false` = issue chỉ có mốc, `repo`/`number`/`url`/`assignees` chưa có).
+- Trường: `id` (GitHub node id), `projectId`, `repo`, `number`, `url`, `assignees`, `listening` (`null` = kế thừa; `false` = không theo dõi; thêm ở 006b vòng 2; trong code vắng `listening` = null), `unreadSince` + `lastTranslatedAt` (read state, 006b vòng 1, đã có; thay `readAt` dự kiến ở 010), `ghUpdatedAt`, `closed` (005b), `contentsLoaded` (005b; `false` = issue chỉ có mốc, `repo`/`number`/`url`/`assignees` chưa có).
 - Trong code, dạng lưu của `Issue` là `StoredIssue` (`domain/issue.ts`; giữ tên vì chưa gồm danh sách `Content`, repository đọc `Content` riêng). Domain khai báo kiểu tối thiểu của dữ liệu GitHub ở `domain/github-view.ts` (không import port).
 - Chứa danh sách `Content` (entity): `id` (`ContentId`: `title:<issueId>` / `body:<issueId>` / `comment:<commentNodeId>`), `kind: title|body|comment`, `ghId`, `author`, `text` (bản gốc tiếng Nhật nguyên văn, không chuẩn hoá), `hash` (sha256 của text nguyên văn), `ghCreatedAt`, `ghUpdatedAt`.
 - **Invariant:**

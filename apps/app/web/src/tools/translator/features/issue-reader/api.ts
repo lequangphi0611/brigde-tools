@@ -9,6 +9,8 @@ export interface IssueDto {
   readonly number: number | null;
   readonly url: string | null;
   readonly closed: boolean;
+  /** `false` = đã huỷ dịch (006b): app vẫn tải nội dung nhưng không tự dịch, không báo. */
+  readonly listening: boolean;
   readonly contentsLoaded: boolean;
   readonly ghUpdatedAt: string;
 }
@@ -36,6 +38,8 @@ export interface IssuePageDto {
   readonly contents: readonly ContentDto[];
   /** Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011); 0 khi không có gì cần dịch hoặc issue chỉ có mốc. */
   readonly translateNow: { readonly count: number };
+  /** Hàng đợi dịch (006b): `paused` toàn cục; `waiting` = issue này có job đang chờ. */
+  readonly queue: { readonly paused: boolean; readonly waiting: boolean };
 }
 
 export const issuePageQueryKey = (id: string) => ["translator", "issue-page", id] as const;
@@ -55,4 +59,14 @@ export async function postTranslateNow(id: string): Promise<{ readonly queued: n
   const json = (await res.json()) as { queued?: unknown };
   if (typeof json.queued !== "number") throw new Error("translate-now: phản hồi không hợp lệ");
   return { queued: json.queued };
+}
+
+/** `POST /api/issues/:id/relisten` (006b): theo dõi lại issue đã huỷ dịch. Ném lỗi khi mạng hỏng hoặc status không phải 2xx. */
+export async function postRelisten(id: string): Promise<void> {
+  const res = await fetch(`/api/issues/${encodeURIComponent(id)}/relisten`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: "{}",
+  });
+  if (!res.ok) throw new Error(`relisten ${res.status}`);
 }

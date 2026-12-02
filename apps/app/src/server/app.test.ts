@@ -92,7 +92,7 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
     const body = JSON.parse(text);
     expect(body.issue).toEqual({
       id: "I_A", projectId: "org:fake/1", repo: "acme/web", number: 12, url: "https://ghes.example/acme/web/issues/12",
-      closed: false, contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00Z",
+      closed: false, contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00Z", listening: true,
     });
     expect(body.contents.map((c: { kind: string }) => c.kind)).toEqual(["title", "body", "comment"]);
     expect(body.contents[0]).toMatchObject({ id: "title:I_A", source: "題名", translation: { text: "[vi] 題名", stale: false }, job: null });
@@ -392,5 +392,84 @@ describe("006b AC-A16 API đã đọc / chưa đọc", () => {
     expect((await send("/api/unread/mark-all-read", { upTo: "x" })).status).toBe(400);
     expect((await send("/api/unread/mark-all-read", { upTo: asOf }, {})).status).toBe(415);
     expect((await send("/api/issues/I_A/unread", {}, {})).status).toBe(415);
+  });
+});
+
+describe("006b AC-B17 API hàng đợi", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const send = (path: string, body: unknown = {}, headers: Record<string, string> = JSON_HEADERS) =>
+    app.request(path, { method: "POST", headers, body: JSON.stringify(body) });
+  const getJson = async (path: string) => (await app.request(path)).json();
+  /** BASELINE rỗng, rồi nạp issue mới (job chờ, chưa dịch). */
+  async function seedQueued(...nodeIds: string[]) {
+    await post("/reset");
+    await post("/github/issues", []);
+    await post("/poll");
+    await post("/github/issues", nodeIds.map((id, i) => snap(id, { number: 12 + i })));
+    await post("/poll");
+  }
+
+  it("GET /api/queue: rỗng; job chờ; paused; không đổi dữ liệu", async () => {
+    await post("/reset");
+    expect(await getJson("/api/queue")).toEqual({ paused: false, running: [], waiting: [], failed: [] });
+    await seedQueued("I_A");
+    for (let i = 0; i < 3; i++) await app.request("/api/queue");
+    const view = await getJson("/api/queue");
+    expect(view.waiting).toHaveLength(1);
+    expect(view.waiting[0]).toMatchObject({ issueId: "I_A", state: "waiting", repo: "acme/web", number: 12, titleSource: "題名", reason: "new_issue", itemCount: 2, maxAttempts: 3 });
+    expect(deps.queries.queue.get().waiting).toHaveLength(1);
+  });
+
+  it("cancel-translation: 404 issue không có; huỷ job chờ rồi gọi lại → 0/0; issue thành không theo dõi", async () => {
+    await seedQueued("I_A");
+    let res = await send("/api/issues/khong-co/cancel-translation");
+    expect([res.status, await res.json()]).toEqual([404, { error: "issue_not_found" }]);
+    expect(await (await send("/api/issues/I_A/cancel-translation")).json()).toEqual({ cancelledQueued: 1, cancelledRunning: 0 });
+    expect(await (await send("/api/issues/I_A/cancel-translation")).json()).toEqual({ cancelledQueued: 0, cancelledRunning: 0 });
+    expect((await getJson("/api/queue")).waiting).toEqual([]);
+    expect((await getJson("/api/issues/I_A")).issue.listening).toBe(false);
+    res = await send("/api/issues/I_A/relisten");
+    expect([res.status, await res.json()]).toEqual([200, { listening: true }]);
+    expect((await getJson("/api/issues/I_A")).issue.listening).toBe(true);
+    res = await send("/api/issues/khong-co/relisten");
+    expect([res.status, await res.json()]).toEqual([404, { error: "issue_not_found" }]);
+  });
+
+  it("retry: job lỗi → chờ; 404 không có; 409 không phải lỗi; 400 id sai", async () => {
+    await seedQueued("I_A");
+    await post("/translator/failures", { count: 1, reason: "input_too_large" });
+    await post("/translate");
+    const { failed } = await getJson("/api/queue");
+    expect(failed).toHaveLength(1);
+    const jobId = failed[0].jobId;
+    expect((await send("/api/queue/jobs/999/retry")).status).toBe(404);
+    expect((await send("/api/queue/jobs/abc/retry")).status).toBe(400);
+    expect(await (await send(`/api/queue/jobs/${jobId}/retry`)).json()).toEqual({ retried: true });
+    const view = await getJson("/api/queue");
+    expect([view.failed.length, view.waiting.length]).toEqual([0, 1]);
+    const res = await send(`/api/queue/jobs/${jobId}/retry`);
+    expect([res.status, await res.json()]).toEqual([409, { error: "job_not_failed" }]);
+  });
+
+  it("pause / resume (idempotent) đổi paused; worker không lấy job khi tạm dừng", async () => {
+    await seedQueued("I_A");
+    expect(await (await send("/api/queue/pause")).json()).toEqual({ paused: true });
+    expect(await (await send("/api/queue/pause")).json()).toEqual({ paused: true });
+    expect((await getJson("/api/queue")).paused).toBe(true);
+    expect((await getJson("/api/issues/I_A")).queue).toEqual({ paused: true, waiting: true });
+    expect(await (await post("/translate")).json()).toMatchObject({ ok: 0, remaining: 1 });
+    expect(await (await send("/api/queue/resume")).json()).toEqual({ paused: false });
+    expect((await getJson("/api/queue")).paused).toBe(false);
+    expect(await (await post("/translate")).json()).toMatchObject({ ok: 1, remaining: 0 });
+  });
+
+  it("thiếu Content-Type json → 415 cho mọi route ghi mới, không đổi dữ liệu", async () => {
+    await seedQueued("I_A");
+    for (const path of ["/api/issues/I_A/cancel-translation", "/api/issues/I_A/relisten", "/api/queue/jobs/1/retry", "/api/queue/pause", "/api/queue/resume"]) {
+      const res = await send(path, {}, {});
+      expect([path, res.status]).toEqual([path, 415]);
+    }
+    const view = await getJson("/api/queue");
+    expect([view.paused, view.waiting.length]).toEqual([false, 1]);
   });
 });

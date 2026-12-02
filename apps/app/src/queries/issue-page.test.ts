@@ -5,6 +5,8 @@ import { SqliteTranslationJobRepository } from "../contexts/translation/infrastr
 import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { ControllableClock } from "../test-harness/fakes.ts";
+import { SqliteSettingStore } from "../shared/infrastructure/sqlite/sqlite-setting-store.ts";
+import { SettingQueuePauseStore } from "../contexts/translation/infrastructure/setting-queue-pause-store.ts";
 import { IssueListQuery } from "./issue-list.ts";
 import { IssuePageQuery } from "./issue-page.ts";
 
@@ -20,11 +22,13 @@ let tracking: SqliteTrackingRepository;
 let jobs: SqliteTranslationJobRepository;
 let page: IssuePageQuery;
 let list: IssueListQuery;
+let pause: SettingQueuePauseStore;
 beforeEach(() => {
   const db = openAppStorage({ path: ":memory:" });
   tracking = new SqliteTrackingRepository(db);
   jobs = new SqliteTranslationJobRepository(db);
-  const deps = { tracking, jobs, unitOfWork: new SqliteUnitOfWork(db), clock: new ControllableClock() };
+  pause = new SettingQueuePauseStore(new SqliteSettingStore(db));
+  const deps = { tracking, jobs, pause, unitOfWork: new SqliteUnitOfWork(db), clock: new ControllableClock() };
   page = new IssuePageQuery(deps);
   list = new IssueListQuery(deps);
   tracking.ensureProject({ id: "p", owner: "o", ownerType: "org", number: 1 });
@@ -66,11 +70,27 @@ describe("AC-23 IssuePageQuery", () => {
     expect(page.get("zzz")).toBeUndefined();
     tracking.saveIssue(issue("M", { contentsLoaded: false, repo: null, number: null, url: null }));
     expect(page.get("M")).toEqual({
-      issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T },
+      issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T, listening: true },
       contents: [],
       translateNow: { count: 0 },
       read: { unread: false, lastTranslatedAt: null },
+      queue: { paused: false, waiting: false },
     });
+  });
+
+  it("006b listening theo issue; queue.paused theo cờ; queue.waiting theo job queued của issue", () => {
+    tracking.saveIssue(issue("A"));
+    tracking.saveIssue(issue("B"));
+    tracking.upsertContents("A", [content("title:A", "title", "t")]);
+    tracking.upsertContents("B", [content("title:B", "title", "t")]);
+    jobs.enqueue({ projectId: "p", issueId: "B", contentIds: ["title:B"], reason: "new_issue", occurredAt: T });
+    expect(page.get("A")).toMatchObject({ issue: { listening: true }, queue: { paused: false, waiting: false } });
+    tracking.setListening("A", false);
+    pause.setPaused(true);
+    expect(page.get("A")).toMatchObject({ issue: { listening: false }, queue: { paused: true, waiting: false } });
+    expect(page.get("B")).toMatchObject({ issue: { listening: true }, queue: { paused: true, waiting: true } });
+    jobs.claimNext(T);
+    expect(page.get("B")!.queue.waiting).toBe(false); // đang chạy không phải đang chờ
   });
 
   it("011 translateNow.count: theo translateNowSelection (chưa dịch, cũ, lỗi tính; rỗng, đang chờ, hiện hành không)", () => {

@@ -1,6 +1,6 @@
 # 006b — Đã đọc / chưa đọc + chuông, và trang hàng đợi dịch
 
-- Trạng thái: approved (GATE 1, 2026-12-02)
+- Trạng thái: done (2026-12-02; AC-B16 bảng kiểm Windows do user chạy tay)
 - Context: **Phần A** — Tracking (read state của `Issue`, handler `TranslationReady`, ADR-0011), read model `UnreadQuery` / mở rộng `IssueListQuery` + `IssuePageQuery` (ADR-0013), shell web (chuông, ADR-0017). **Phần B** — Translation phía app (huỷ / dừng / tạm dừng hàng đợi, ADR-0012, ADR-0020 Proposed), `core-translate` (huỷ lần dịch qua `AbortSignal`, runner ADR-0003), Tracking (unlisten tối thiểu của issue, `trackingDecision`, `refreshIssue`), read model `QueueQuery`, web `tools/translator/features/queue`
 - Cần UI: có
 
@@ -424,8 +424,66 @@ Scenario: AC-B17 API hàng đợi (unit, Hono app.request)
 
 **A11y:** nút chuông `<button type="button" aria-expanded aria-controls="bell-panel" aria-describedby="bell-desc">`, huy hiệu `aria-hidden`. `#bell-panel` luôn trong DOM với `hidden`, nội dung chỉ render khi mở; `role="region"` + `aria-labelledby` tiêu đề (không phải heading: giữ đúng một `h1`, không heading chứa "Inbox"). Danh sách `ul` các link. `bell-error` `role="alert"` (chỉ khi mở panel); lỗi bấm đánh dấu và lỗi làm mới `role="status"`; lỗi tự đánh dấu khi mở trang im lặng (AC-A15). Nút đang gửi `disabled` + `aria-busy="true"`. Bàn phím: Enter/Space mở, focus ở lại nút (disclosure, không bẫy focus); Tab qua nút đánh dấu tất cả rồi từng mục; Esc (ở nút hoặc trong panel) đóng, focus về chuông; bấm ngoài / bấm mục / đổi route thì đóng; sau "Đánh dấu tất cả đã đọc" panel giữ mở ở trạng thái rỗng, focus về chuông. Tên truy cập link dòng chưa đọc bắt đầu bằng "Chưa đọc" (không chỉ dựa vào màu).
 
-### Phần B (vòng 2)
-Chờ design ở vòng 2.
+### Phần B (vòng 2) — chốt GATE 2, 2026-12-02 (orchestrator duyệt thay user, D14)
+- **Canvas:** https://claude.ai/artifact/5EyvvxbGHXHaQPpB1Ymajs. Đây là artifact riêng tư làm bằng HTML/CSS, chỉ dùng token từ `tokens.json`, đã render bằng Chromium. Phiên này không có Design Artifact, giống D6.
+
+**Bố cục**
+- **Sidebar:** thêm mục "Hàng đợi" (`nav-queue`, `activeOn: ["/queue"]`, icon `IconQueue`), thứ tự Inbox → Hàng đợi → Tình trạng. Khi hàng đợi đang tạm dừng, mục này có dấu nhỏ `nav-queue-paused` (`aria-hidden`, kèm sr-only "Hàng đợi đang tạm dừng"), dùng biến thể huy hiệu trung tính, không dùng huy hiệu cảnh báo của 009.
+- **`/queue`** (`PageLayout`, `queue-page`):
+  - Thanh trên: h1 duy nhất "Hàng đợi dịch". Mép phải là một `<button>` đổi qua lại, focus giữ nguyên:
+    - đang chạy: `Button secondary` + `IconPause` "Tạm dừng hàng đợi" (`queue-pause`);
+    - đang tạm dừng: `Button primary` + `IconPlay` "Bật lại" (`queue-resume`).
+  - Khi tạm dừng có `Notice role="status"` (`queue-paused`) ở đầu trang.
+  - Ba `section` có `aria-labelledby` tới h2: "Đang dịch ({n})" (`queue-running`), "Đang chờ ({n})" (`queue-waiting`, dùng `ol` có cột số thứ tự `aria-hidden`), "Lỗi ({n})" (`queue-failed`).
+  - Hàng đợi có job thì luôn hiện cả ba nhóm; nhóm rỗng có một dòng mờ. Trống hoàn toàn thì chỉ hiện `queue-empty`.
+- **Hàng `queue-row`** (`data-issue-id`, `data-job-id`, `data-state` = `running|waiting|failed`, `data-cancelling`):
+  - Chỉ title là link tới `/issues/:id`; chưa dịch thì hiện `JaTag` + title Nhật.
+  - Meta: `{repo}#{n} · {project} · {n} nội dung · {lý do}`.
+  - Cột trạng thái:
+    - đang dịch: `StatusBadge translating` "Đang dịch" + "từ HH:mm";
+    - đang chờ: "Xếp hàng lúc HH:mm";
+    - chờ thử lại: "Dịch lỗi ({lý do})" + "Thử lại lúc HH:mm · `mã` · Đã thử a/max lần" (`queue-row-retry`);
+    - lỗi: "Dịch lỗi ({lý do})" + "`mã` · Đã thử a/max lần" (nhãn lấy từ `errorReasonLabel`).
+  - Nút là `IconButton` + Tooltip (D9): Dừng `queue-stop` (đang dịch), Huỷ `queue-cancel` (đang chờ), Dịch lại `queue-retry` + Huỷ (lỗi).
+  - 720px: dòng đầu là title + nút, dòng sau là trạng thái.
+- **Xác nhận tại hàng** (`queue-confirm`, `role="group"`):
+  - Gồm tiêu đề, câu giải thích, nút `primary` "Huỷ dịch"/"Dừng dịch" (`queue-confirm-yes`) và nút `ghost` "Giữ lại" (`queue-confirm-no`).
+  - Mỗi lúc chỉ một hộp mở. "Dịch lại" không cần xác nhận.
+  - Nút kích hoạt có `aria-expanded` + `aria-controls`. Mở hộp thì focus vào "Giữ lại"; Esc hoặc "Giữ lại" đóng hộp và trả focus về nút icon; xác nhận xong thì focus về h2 của nhóm (`tabindex=-1`).
+- **Sau khi xác nhận:**
+  - Huỷ: hàng biến mất ở lần làm mới kế tiếp.
+  - Dừng: hàng ở lại nhóm "Đang dịch" với `data-cancelling="true"` và `queue-row-cancelling` "Đang dừng…" (dòng phụ "Đợi tiến trình Claude thoát"), không còn nút. Job chờ cùng issue biến mất (AC-B6).
+- **Trang issue:**
+  - `Notice role="note"` (`issue-unlistened`) đặt sau đầu trang, gồm: nhãn "Không theo dõi", câu giải thích, câu nhắc Dịch ngay (chỉ khi có nút Dịch ngay), và `Button secondary` "Theo dõi lại" (`issue-relisten`).
+  - Theo dõi lại thành công thì hộp được thay bằng `issue-relisten-done` (`role="status"`, `tabindex=-1`, nhận focus).
+  - Khi tạm dừng và issue có nội dung đang chờ: `Notice role="note"` (`issue-queue-paused`, không dùng alert để giữ AC-A15), có link tới `/queue`.
+  - Issue vừa đóng vừa không theo dõi thì hiện cả hai hộp, hộp "Đã đóng" trước.
+- **Icon mới:** `IconQueue`, `IconPause`, `IconPlay`, `IconStop`, `IconX`, `IconRetry`, `IconEyeOff`. Không cần token mới.
+
+**Copy chốt**
+| Chỗ | Copy |
+|---|---|
+| Mục sidebar / h1 | Hàng đợi / Hàng đợi dịch |
+| Nút thanh trên | Tạm dừng hàng đợi / Bật lại |
+| h2 | Đang dịch ({n}) / Đang chờ ({n}) / Lỗi ({n}) |
+| Dòng phụ nhóm chờ / lỗi | Theo thứ tự app sẽ dịch. / App sẽ dịch lại khi nội dung trên GitHub thay đổi, hoặc khi bạn bấm “Dịch lại”. |
+| Nhóm rỗng | Không có issue đang dịch. / Không có issue đang chờ. / Không có job lỗi. |
+| Rỗng toàn trang | Hàng đợi trống. / phụ: Nội dung mới hoặc đã sửa trên board sẽ được xếp vào đây để dịch. |
+| Đang tải / lỗi tải | Đang tải hàng đợi… / Không tải được hàng đợi · App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại. + “Thử lại” |
+| Lỗi làm mới / lỗi tạm dừng | Không cập nhật được, đang thử lại… / Không đổi được trạng thái hàng đợi, hãy thử lại. |
+| Hộp tạm dừng | nhãn “Tạm dừng”; **Hàng đợi dịch đang tạm dừng. Việc dịch đã xếp hàng vẫn được giữ.**; phụ: Việc đang dịch vẫn chạy nốt. Issue mới và “Dịch ngay” vẫn được xếp hàng, chỉ chưa dịch cho tới khi bạn bấm “Bật lại”. |
+| Nhãn lý do | Issue mới / Bình luận mới / Nội dung đã sửa / Dịch ngay |
+| Nút icon (aria-label = tooltip) | Dừng / Huỷ / Dịch lại |
+| Xác nhận Huỷ | **Huỷ dịch {repo}#{n}?** Mọi việc dịch của issue này sẽ bị bỏ. App thôi tự dịch issue này cho tới khi bạn bấm “Theo dõi lại” trên trang issue. [Huỷ dịch] [Giữ lại] |
+| Xác nhận Dừng | **Dừng dịch {repo}#{n}?** Phần đang dịch sẽ bị bỏ, cùng mọi việc dịch đang chờ của issue này. App thôi tự dịch issue này cho tới khi bạn bấm “Theo dõi lại” trên trang issue. [Dừng dịch] [Giữ lại] |
+| Lỗi trên hàng (`queue-row-error`) | Không huỷ được, hãy thử lại. / Không dừng được, hãy thử lại. / Không gửi được yêu cầu dịch lại, hãy thử lại. |
+| Hộp không theo dõi | nhãn “Không theo dõi”; Bạn đã huỷ dịch issue này. App vẫn tải nội dung mới từ GitHub nhưng không tự dịch và không báo.; (khi có Dịch ngay) Nút “Dịch ngay” vẫn dịch được nội dung app đang lưu.; [Theo dõi lại]; đang gửi: Đang gửi… |
+| Lỗi / xong theo dõi lại | Không theo dõi lại được, hãy thử lại. / nhãn “Đang theo dõi” + Từ giờ nội dung mới của issue này sẽ được dịch và báo như bình thường. |
+| Trang issue khi tạm dừng | nhãn “Tạm dừng”; **Hàng đợi dịch đang tạm dừng.** Nội dung “Đang chờ dịch” sẽ được dịch khi bạn bật lại ở trang [Hàng đợi]. |
+
+**`data-testid`:** `nav-queue`, `nav-queue-paused`, `queue-page`, `queue-loading`, `queue-load-error`, `queue-refresh-error`, `queue-pause`, `queue-resume`, `queue-paused`, `queue-pause-error`, `queue-running`, `queue-waiting`, `queue-failed`, `queue-empty`, `queue-row`, `queue-stop`, `queue-cancel`, `queue-retry`, `queue-confirm`, `queue-confirm-yes`, `queue-confirm-no`, `queue-row-cancelling`, `queue-row-retry`, `queue-row-error`, `issue-unlistened`, `issue-relisten`, `issue-relisten-error`, `issue-relisten-done`, `issue-queue-paused`.
+
+**A11y:** mỗi trang một h1, không heading nào chứa chữ "Inbox". Lỗi do người dùng bấm dùng `role="status"`; chỉ lỗi tải trang dùng `role="alert"`. Nút đang gửi có `disabled` + `aria-busy`. Trạng thái luôn có chữ đi kèm. Vì nút xác nhận có chữ "Huỷ dịch"/"Dừng dịch", e2e định vị bằng testid hoặc `exact: true`.
 
 ## Ngoài phạm vi
 - Lọc Inbox theo project / liên quan tới tôi, nhóm theo project (010); lọc "chỉ chưa đọc" ở Inbox (Câu 6).
@@ -496,6 +554,13 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | D11 | 2026-12-02 | Implement | Sửa locator helper `readByOpening` trong e2e đã khoá (`.or` khớp 2 phần tử khi issue đã dịch → chỉ lấy `h1`) và re-lock | User đồng ý ("Ok", 2026-12-02); chỉ sửa bộ chọn, không đổi hành vi được kiểm |
 | D12 | 2026-12-02 | Review (A) | Sửa 3 should-fix (focus nút trang issue, ubiquitous-language, bảng `shared/ui`) + 4 nit (test migration bền với 0009, `IconButton` busy, `bell-title` luôn có, test AC-A17 qua bus). Để lại các nit: tooltip chưa đóng bằng Esc (WCAG 1.4.13) và `font-size` viết thẳng; `params` của link chuông ép kiểu `as object`; bấm "Đánh dấu đã đọc" khi đang chưa đọc tay gửi 2 POST `read` (idempotent); `listUnread` đọc hết rồi sắp bằng JS; luật "chỉ có mốc" lặp ở hai use case | Không must-fix; các nit để lại vô hại ở quy mô một board, ghi ở đây để xử lý sau |
 | D13 | 2026-12-02 | GATE 4 (A) | Tạo PR vòng 1 (Phần A) vào `main`; roadmap ghi "vòng 1 ✅", chưa ✅ cả 006b; spec giữ `approved` tới khi vòng 2 xong | Câu 1 (b): mỗi vòng một PR |
+| D14 | 2026-12-02 | GATE 2 (B) | Duyệt canvas Phần B và nhận cả 12 chỗ lệch/thêm của designer. Gồm: nút xác nhận "Huỷ dịch"/"Dừng dịch" (e2e dùng testid); ba nhóm luôn hiện khi có job; thêm "Xếp hàng lúc", "Đã thử a/max", nhãn lý do và số nội dung; `issue-relisten-done` nhận focus; hai hộp khi issue vừa đóng vừa không theo dõi; dấu tạm dừng `nav-queue-paused`; 7 icon mới. Không làm link từ `/status` sang `/queue` | Chi tiết trình bày, không đổi hành vi trong AC. Giữ `nav-queue-paused` vì trạng thái tạm dừng còn nguyên sau khởi động lại nên dễ quên |
+| D15 | 2026-12-02 | GATE 3 (B) | Duyệt 11 e2e Phần B (`e2e/specs/006b-translation-queue.spec.ts`) và khoá; `ScriptedTranslator` tôn trọng `AbortSignal` (tham số tuỳ chọn). Không khoá thứ tự giữa job chờ thử lại và job chờ thường trong B1 (spec nói sắp theo priority, `createdAt`, `id`; implementer giữ đúng quy tắc đó). AC-B4 chỉ kiểm hàng biến mất trong 10 s, "Đang dừng…" kiểm bằng unit/không khoá. B9, B13–B15, B17 kiểm bằng unit; B16 do user chạy trên Windows | Orchestrator chạy lại: 11 đỏ vì thiếu `nav-queue`/`queue-*`, phần dựng dữ liệu harness chạy được; e2e-writer chạy toàn bộ: 85 test đã khoá vẫn xanh |
+| D16 | 2026-12-02 | Implement (B) | Nhận `StoredIssue.listening?: boolean` (vắng mặt = NULL = đang theo dõi) thay cho `boolean \| null` | Cùng ngữ nghĩa, không phải sửa hàng loạt test dựng `StoredIssue` |
+| D17 | 2026-12-02 | Implement (B) | Nhận các quyết định nhỏ của implementer: "Dịch lại" job lỗi giữ reason gốc (issue mới lỗi hẳn được dịch lại thì vẫn toast, vì chưa từng được báo); `cancel-translation` luôn phát event khi issue tồn tại; `[queue] START` chỉ in `paused=1` khi đang tạm dừng; job huỷ đếm vào `skipped`; `drain()` reset tally sau khi trả báo cáo (sửa AC-B11); chờ thử lại không có giờ thì hiện "Thử lại khi tới lượt"; sidebar đọc `GET /api/queue` mỗi 3 giây để biết đang tạm dừng | Không đổi AC; nếu sau này thấy tốn thì thêm endpoint summary |
+| D18 | 2026-12-02 | Implement (B) | Sửa hai e2e đã khoá rồi re-lock: AC-B2 thêm `harness` để reset dữ liệu; AC-B6 dòng cuối đổi từ "không có `content-vi`" (bất khả thi vì 008 luôn render khối này) sang "không có `[vi]` trong `content-vi`" | User đồng ý ("Ok", 2026-12-02); chỉ sửa cách kiểm, không đổi hành vi |
+| D19 | 2026-12-02 | Review (B) | Sửa must-fix kill cây process (đợi `taskkill` xong mới kill dự phòng; runner settle theo `exit` + grace 300 ms khi đã kill), should-fix AC-B15 (pid ESRCH, thư mục tạm bị xoá), hai nit (import domain Tracking, focus/pending theo hàng). Để lại 2 nit: timer grace không `clearTimeout` khi `close` đến trước (vô hại); ngoài Windows `SIGKILL` không dừng cháu (app chạy Windows) | Review lượt 2 APPROVE; orchestrator xác nhận test "cháu giữ pipe" đỏ trên runner cũ |
+| D20 | 2026-12-02 | GATE 4 (B) | **ADR-0020 giữ Proposed** tới khi user chạy bảng kiểm AC-B16 trên Windows thật (kill cây process, Claude CLI có sinh process con không); roadmap đánh dấu 006b ✅ kèm ghi chú này; tạo PR vòng 2 | Rủi ro chính của ADR chưa kiểm chứng; phương án lùi (B9) giữ hành vi đúng dù kill không ăn |
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -508,3 +573,9 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | 5 Verify (A) | 2026-12-02 | Orchestrator chạy `pnpm verify`: 1215 unit, lock OK (7 file), 85 e2e xanh |
 | 6 Review (A) | 2026-12-02 | CHANGES_REQUESTED (0 must-fix, 3 should-fix) → sửa (D12) → verify xanh |
 | 7 PR (A) | 2026-12-02 | PR vòng 1 (D13). Tiếp: vòng 2 (Phần B) từ bước 2 design |
+| 2 Design (B) | 2026-12-02 | Canvas https://claude.ai/artifact/5EyvvxbGHXHaQPpB1Ymajs; GATE 2 orchestrator duyệt (D14) |
+| 3 E2E (B) | 2026-12-02 | 11 test đỏ đúng lý do; GATE 3 orchestrator duyệt (D15); `pnpm e2e:lock` |
+| 4 Implement (B) | 2026-12-02 | Ba lượt implementer (bước 9–10, 11–12, 13–14); hai e2e đã khoá sai → user đồng ý sửa, relock (D18) |
+| 5 Verify (B) | 2026-12-02 | `pnpm verify`: 1267 unit, lock OK (8 file), 96 e2e |
+| 6 Review (B) | 2026-12-02 | Lượt 1 CHANGES_REQUESTED (1 must-fix) → sửa → lượt 2 APPROVE (D19) |
+| 7 PR (B) | 2026-12-02 | PR vòng 2 (D20) |

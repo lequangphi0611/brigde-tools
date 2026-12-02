@@ -549,6 +549,47 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
   });
 });
 
+describe("006b AC-B13 tạm dừng bền qua khởi động lại", () => {
+  it("translation.queuePaused = 1: START … paused=1, worker không claim job; Bật lại thì dịch", async () => {
+    const a = bootQueue();
+    a.deps.settings.set("translation.queuePaused", "1");
+    a.deps.storage.close();
+    const b = bootQueue();
+    b.lifecycle.onListening();
+    await waitLine(b.lines, /^\[poll\] BASELINE/);
+    expect(b.lines[0]).toBe("[queue] START recovered=0 queued=0 failed=0 paused=1");
+    b.addIssue();
+    b.firePoll();
+    await waitLine(b.lines, /^\[poll\] OK /);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(b.deps.storage.raw.prepare("SELECT status FROM job").all()).toEqual([{ status: "queued" }]);
+    expect(b.lines.some((l) => l.startsWith("[translate]"))).toBe(false);
+    b.deps.queue.resume();
+    await waitLine(b.lines, /^\[translate\] OK /);
+    expect(b.lines).toContain("[queue] RESUME");
+    b.deps.translationWorker!.stop();
+    b.deps.scheduler!.stop();
+    b.deps.storage.close();
+  });
+
+  it("huỷ qua Deps.queue: job chờ bị xoá, issue không theo dõi (listening = 0), không có TranslationReady", async () => {
+    const a = bootQueue();
+    a.lifecycle.onListening();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.deps.translationWorker!.stop(); // chỉ poll, không dịch
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[poll\] OK /);
+    const issueId = (a.deps.storage.raw.prepare("SELECT issue_id FROM job").get() as { issue_id: string }).issue_id;
+    expect(a.deps.queue.cancelIssueTranslation(issueId)).toMatchObject({ kind: "ok", cancelledQueued: 1, cancelledRunning: 0 });
+    expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM job").get()).toEqual({ n: 0 });
+    expect(a.deps.storage.raw.prepare("SELECT listening FROM issue WHERE id = ?").get(issueId)).toEqual({ listening: 0 });
+    expect(a.deps.queue.cancelIssueTranslation("khong-co")).toEqual({ kind: "issue_not_found" });
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+});
+
 describe("007 nhánh thật: toast issue mới (AC-16, AC-17)", () => {
   async function newIssueToast(a: ReturnType<typeof bootQueue>, until: RegExp) {
     a.lifecycle.onListening();

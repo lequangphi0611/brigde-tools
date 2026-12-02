@@ -1,6 +1,7 @@
 export type { Language, Direction } from "./domain/language.ts";
 export type {
   Translator,
+  TranslateOptions,
   TranslationContext,
   TranslationSegment,
   TranslationRequest,

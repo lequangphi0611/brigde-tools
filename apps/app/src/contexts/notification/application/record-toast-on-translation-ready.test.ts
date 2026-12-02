@@ -77,7 +77,7 @@ describe("AC-8 cùng transaction với worker dịch", () => {
         { contentId: `title:${issueId}`, kind: "title" as const, text: "題名", hash: sha("題名"), createdAt: null },
         { contentId: `body:${issueId}`, kind: "body" as const, text: "本文", hash: sha("本文"), createdAt: null },
       ];
-      return { closed: false, title: "題名", contents: all.filter((c) => wanted.has(c.contentId)) };
+      return { closed: false, listening: true, title: "題名", contents: all.filter((c) => wanted.has(c.contentId)) };
     },
     readAll: () => undefined,
   };

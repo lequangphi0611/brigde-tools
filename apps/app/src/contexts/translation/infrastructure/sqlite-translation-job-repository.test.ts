@@ -405,3 +405,54 @@ describe("failedCountsByReason (009 AC-21)", () => {
     expect(repo.failedCountsByReason()).toEqual({ timeout: 2, input_too_large: 1 });
   });
 });
+
+describe("006b huỷ, dịch lại, listQueue, recover job đang huỷ", () => {
+  it("cancelForIssue xoá queued/failed, đặt cancelRequestedAt cho running (một lần), idempotent", () => {
+    repo.enqueue(change("A", ["title:A"], "new_issue"));
+    const running = repo.claimNext(T("10:00"))!;
+    repo.enqueue(change("A", ["comment:c1"], "new_comment", T("10:01"))); // queued cùng issue
+    repo.enqueue(change("B", ["title:B"], "new_issue"));
+    expect(repo.cancelForIssue("A", T("10:02"))).toEqual({ queued: 1, running: 1, runningJobIds: [running.id] });
+    expect(repo.get(running.id)?.cancelRequestedAt).toBe(T("10:02"));
+    expect(repo.list().map((j) => [j.issueId, j.status])).toEqual([["A", "running"], ["B", "queued"]]);
+    expect(repo.cancelForIssue("A", T("10:03"))).toEqual({ queued: 0, running: 0, runningJobIds: [] });
+    expect(repo.get(running.id)?.cancelRequestedAt).toBe(T("10:02"));
+  });
+
+  it("recover xoá job running đang huỷ, không tính vào số trả về, không trả về queued", () => {
+    repo.enqueue(change("A", ["title:A"], "new_issue"));
+    const a = repo.claimNext(T("10:00"))!;
+    repo.enqueue(change("B", ["title:B"], "new_issue"));
+    repo.claimNext(T("10:00"));
+    repo.cancelForIssue("A", T("10:01"));
+    expect(repo.recover(T("12:00"), 3)).toBe(1);
+    expect(repo.get(a.id)).toBeUndefined();
+    expect(repo.list().map((j) => [j.issueId, j.status, j.cancelRequestedAt])).toEqual([["B", "queued", null]]);
+  });
+
+  it("retryFailed: failed → queued, attempts 0, lastError null; không phải failed / không có thì báo", () => {
+    repo.enqueue(change("A", ["title:A"], "new_issue"));
+    const job = repo.claimNext(T("10:00"))!;
+    expect(repo.retryFailed(job.id, T("10:01"))).toBe("not_failed");
+    repo.fail(job.id, "input_too_large", T("10:02"));
+    expect(repo.retryFailed(job.id, T("10:03"))).toBe("ok");
+    expect(repo.get(job.id)).toMatchObject({ status: "queued", attempts: 0, lastError: null, nextAttemptAt: null, createdAt: T("10:00"), updatedAt: T("10:03") });
+    expect(repo.get(job.id)?.items).toEqual([{ contentId: "title:A", reason: "new_issue" }]);
+    expect(repo.retryFailed(999, T("10:04"))).toBe("not_found");
+  });
+
+  it("listQueue chia ba nhóm; waiting theo priority giảm dần, createdAt, id", () => {
+    repo.enqueue(change("E", ["body:E"], "edited", T("10:00"))); // priority 0
+    repo.enqueue(change("N", ["title:N"], "new_issue", T("10:05"))); // 1
+    repo.enqueue(change("M", ["title:M"], "new_issue", T("10:01"))); // 1
+    repo.enqueue(change("R", ["title:R"], "new_issue", T("09:00")));
+    repo.enqueue(change("F", ["title:F"], "new_issue", T("08:00")));
+    const f = repo.claimNext(T("10:10"))!; // F chạy trước (priority 1, sớm nhất)
+    repo.fail(f.id, "input_too_large", T("10:11"));
+    const r = repo.claimNext(T("10:12"))!; // R
+    const q = repo.listQueue();
+    expect(q.running.map((j) => j.id)).toEqual([r.id]);
+    expect(q.failed.map((j) => j.issueId)).toEqual(["F"]);
+    expect(q.waiting.map((j) => j.issueId)).toEqual(["M", "N", "E"]);
+  });
+});

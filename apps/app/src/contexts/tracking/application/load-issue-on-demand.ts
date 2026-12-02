@@ -2,6 +2,7 @@ import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { DomainEventPublisher } from "../../../shared/ports/domain-event-publisher.port.ts";
 import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
+import { isListening } from "../domain/issue.ts";
 import { parseIssueUrl } from "../domain/parse-issue-url.ts";
 import { isAfter } from "../domain/timestamps.ts";
 import { refreshIssue } from "./refresh-issue.ts";
@@ -60,6 +61,7 @@ export class LoadIssueOnDemand {
         observedUpdatedAt: snap.updatedAt,
         closed: current.closed,
         occurredAt: clock.now().toISOString(),
+        silent: !isListening(current),
       });
       // Issue đóng, hoặc snapshot không mới hơn mốc: lưu im lặng (005b: comment lúc đóng không tính là mới).
       const silent = current.closed || !isAfter(snap.updatedAt, current.ghUpdatedAt);

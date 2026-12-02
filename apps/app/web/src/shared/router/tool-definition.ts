@@ -2,10 +2,15 @@ import type { LinkProps } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 import type { Polled } from "../api/polled.ts";
 
-/** Huy hiệu cảnh báo cạnh mục điều hướng: hiện `count` (số, không chỉ màu); `description` là câu cho trình đọc màn hình. */
+/**
+ * Huy hiệu cạnh mục điều hướng. Mặc định là cảnh báo: hiện `count` (số, không chỉ màu). `tone: "neutral"` là dấu trạng thái
+ * (không số, icon tạm dừng) với `testId` riêng. `description` là câu cho trình đọc màn hình.
+ */
 export interface NavBadge {
-  readonly count: number;
+  readonly count?: number;
   readonly description: string;
+  readonly tone?: "warning" | "neutral";
+  readonly testId?: string;
 }
 
 /** Mục điều hướng của một tool trong sidebar. */

@@ -20,7 +20,7 @@ export interface RefreshedIssue {
 /**
  * Một lần `refresh` của một issue đã biết (005b, ADR-0018): ghi issue với `contentsLoaded = true`, mốc
  * `max(previous, observed, snapshot)`, ghi nội dung đổi, phân loại theo mốc `M = previous.ghUpdatedAt` trước khi ghi.
- * Dùng chung cho `PollCycle` (`refresh`) và `LoadIssueOnDemand`. Chạy trong transaction của bên gọi; không phát event.
+ * `silent` (006b): như trên nhưng không phát event. Dùng chung cho `PollCycle` (`refresh`, `refresh_silent`) và `LoadIssueOnDemand`. Chạy trong transaction của bên gọi; không phát event.
  */
 export function refreshIssue(input: {
   repository: TrackingRepository;
@@ -30,13 +30,16 @@ export function refreshIssue(input: {
   observedUpdatedAt: string;
   closed: boolean;
   occurredAt: string;
+  /** 006b: issue không theo dõi → vẫn ghi issue + nội dung, mốc tiến, nhưng không trả event nào. */
+  silent?: boolean;
 }): RefreshedIssue {
-  const { repository, previous, snapshot, observedUpdatedAt, closed, occurredAt } = input;
+  const { repository, previous, snapshot, observedUpdatedAt, closed, occurredAt, silent = false } = input;
   const storedHashes = new Map(repository.listContents(snapshot.nodeId).map((c) => [c.id, c.hash]));
   const diff = diffContents({ snapshot, storedHashes, contentsLoaded: previous.contentsLoaded, previousUpdatedAt: previous.ghUpdatedAt });
   repository.saveIssue(detailedIssue(previous.projectId, snapshot, laterTimestamp(previous.ghUpdatedAt, laterTimestamp(observedUpdatedAt, snapshot.updatedAt)), closed));
   repository.upsertContents(snapshot.nodeId, diff.upserts);
   const events: DomainEvent[] = [];
+  if (silent) return { events, newComments: diff.newComments.length, edited: diff.edited.length };
   if (diff.newComments.length > 0) {
     events.push({ type: "ContentChanged", projectId: previous.projectId, issueId: snapshot.nodeId, contentIds: diff.newComments, reason: "new_comment", occurredAt });
   }

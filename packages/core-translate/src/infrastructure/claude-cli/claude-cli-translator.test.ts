@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runTranslatorContract } from "../../application/translator.contract.ts";
 import { TranslationFailure } from "../../application/translation-failure.ts";
 import type { TranslationRequest } from "../../application/translator.port.ts";
@@ -278,6 +278,28 @@ describe("ClaudeCliTranslator", () => {
     expect([e.reason, e.message]).toEqual(["not_configured", "Chưa có tệp cấu hình Claude CLI"]);
     writeFileSync(configPath, JSON.stringify({ command: process.execPath, args: [FAKE] }));
     expect(texts(await t.translate(req([["a", "一"]])))).toEqual(["[vi] 一"]);
+  });
+});
+
+describe("ClaudeCliTranslator signal (006b)", () => {
+  it("abort giữa chừng → AbortError và không gọi con tiếp theo", async () => {
+    const { translator, calls } = setup({ maxInputChars: 1000, mode: "hang" });
+    const ac = new AbortController();
+    const p = translator.translate(req([["a", jp(700)], ["b", jp(700)]]), { signal: ac.signal });
+    const assertion = expect(p).rejects.toMatchObject({ name: "AbortError" });
+    await vi.waitFor(() => expect(calls()).toHaveLength(1));
+    ac.abort();
+    await assertion;
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls()).toHaveLength(1);
+  });
+
+  it("signal đã abort trước khi gọi → không chạy CLI", async () => {
+    const { translator, calls } = setup();
+    const ac = new AbortController();
+    ac.abort();
+    await expect(translator.translate(req([["a", "本文"]]), { signal: ac.signal })).rejects.toMatchObject({ name: "AbortError" });
+    expect(calls()).toHaveLength(0);
   });
 });
 

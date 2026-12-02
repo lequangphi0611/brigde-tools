@@ -110,6 +110,18 @@ describe("LoadIssueOnDemand: issue chỉ có mốc", () => {
     expect(env.detailCalls).toBe(0);
   });
 
+  it("AC-B14 issue unlisten: lưu nội dung mới, không event", async () => {
+    await env.baseline({ issue: issue("I_E", "10:00", { comments: [cm("C0", "09:00")] }) });
+    await env.useCase().open(URL21);
+    env.repo.setListening("I_E", false);
+    env.board({ issue: issue("I_E", "12:00", { comments: [cm("C0", "09:00"), cm("C2", "11:00")] }) });
+    const r = await env.useCase().open(URL21);
+    expect(r).toEqual({ kind: "opened", issueId: "I_E", events: 0 });
+    expect(env.bus.published).toEqual([]);
+    expect(env.repo.listContents("I_E").map((c) => c.id)).toContain("comment:C2");
+    expect(env.repo.getIssue("I_E")).toMatchObject({ ghUpdatedAt: t("12:00"), listening: false });
+  });
+
   it("mốc lưu mới hơn snapshot: mốc không lùi", async () => {
     await env.baseline({ issue: issue("I_E", "12:00") });
     env.board({ issue: issue("I_E", "10:00") });
