@@ -232,3 +232,96 @@ describe("011 AC-25 POST /api/issues/open-by-url", () => {
     expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 0 });
   });
 });
+
+describe("009 AC-23 /api/status*", () => {
+  const json = { "content-type": "application/json" };
+  const claudeFake = () => deps.harness!.claudeCliProbe;
+
+  it("GET /api/status và /summary không kích hoạt kiểm, trả đúng hình dạng (fake)", async () => {
+    await post("/reset");
+    const res = await app.request("/api/status");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      environment: { state: "never", checkedAt: null, ghHost: "ghes.example", github: null, claudeCli: null, claudeCliConfigPath: "/fake/config/claude-cli.local.json" },
+      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false },
+      queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
+      lastEngineRun: null,
+      problems: [],
+      logFile: null,
+    });
+    expect(await (await app.request("/api/status/summary")).json()).toEqual({ problems: [] });
+    expect(claudeFake().calls).toBe(0);
+    expect(deps.environmentChecks.current().state).toBe("never");
+  });
+
+  it("POST /api/status/checks chạy kiểm, trả khối environment state done; GET sau đó thấy kết quả", async () => {
+    await post("/reset");
+    const res = await app.request("/api/status/checks", { method: "POST", headers: json, body: "{}" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      state: "done",
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      ghHost: "ghes.example",
+      github: { status: "ok", login: "fake-user" },
+      claudeCli: { status: "ok", version: "0.0.0-fake" },
+      claudeCliConfigPath: "/fake/config/claude-cli.local.json",
+    });
+    expect(claudeFake().calls).toBe(1);
+    expect(((await (await app.request("/api/status")).json()) as { environment: { state: string } }).environment.state).toBe("done");
+  });
+
+  it("POST thiếu Content-Type JSON → 415, kiểm không chạy", async () => {
+    await post("/reset");
+    for (const headers of [{}, { "content-type": "text/plain" }, { "content-type": "application/x-www-form-urlencoded" }]) {
+      const res = await app.request("/api/status/checks", { method: "POST", headers, body: "a=b" });
+      expect(res.status).toBe(415);
+      expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+    }
+    expect(claudeFake().calls).toBe(0);
+  });
+
+  it("problems của /api/status bằng /summary; kết hợp kiểm lỗi + poll FAIL", async () => {
+    await post("/reset");
+    await post("/github/failures", { count: 1, reason: "network" });
+    await post("/poll"); // FAIL github:network
+    await post("/claude-cli/probe", { status: "config_problem", code: "config_missing" });
+    await app.request("/api/status/checks", { method: "POST", headers: json, body: "{}" });
+    const full = (await (await app.request("/api/status")).json()) as { problems: string[]; poll: { last: { status: string; reason: string } } };
+    const summary = (await (await app.request("/api/status/summary")).json()) as { problems: string[] };
+    expect(full.poll.last).toMatchObject({ status: "FAIL", reason: "github:network" });
+    expect(full.problems).toEqual(["claude_cli", "poll_failed"]);
+    expect(summary.problems).toEqual(full.problems);
+  });
+
+  it("DTO không chứa stderr hay giá trị env", async () => {
+    await post("/reset");
+    await app.request("/api/status/checks", { method: "POST", headers: json, body: "{}" });
+    const text = await (await app.request("/api/status")).text();
+    expect(text).not.toMatch(/stderr|"env"/);
+  });
+
+  it("nhánh thật: POST in dòng [check]; GET không spawn", async () => {
+    const lines: string[] = [];
+    const { buildDeps: build } = await import("../composition-root.ts");
+    const { openAppStorage } = await import("../shared/infrastructure/sqlite/app-storage.ts");
+    const storage = openAppStorage({ path: ":memory:" });
+    const real = build(undefined, {
+      config: { pollIntervalMin: 7, claudeCliConfig: "/khong/co/claude.json", project: { owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }, translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 600 } } as never,
+      storage,
+      log: (l) => lines.push(l),
+      ghHost: "ghes.example",
+      gh: { command: "lenh-khong-ton-tai-gh" },
+      notifier: { notify: async () => ({ ok: true }) } as never,
+    });
+    const realApp = createApp(real);
+    const view = (await (await realApp.request("/api/status")).json()) as { environment: { state: string; claudeCliConfigPath: string }; poll: { intervalMin: number }; logFile: unknown };
+    expect(view.environment).toMatchObject({ state: "never", claudeCliConfigPath: "/khong/co/claude.json" });
+    expect(view.poll.intervalMin).toBe(7);
+    expect(view.logFile).toBeNull();
+    expect(lines).toEqual([]);
+    const res = await realApp.request("/api/status/checks", { method: "POST", headers: json, body: "{}" });
+    expect(await res.json()).toMatchObject({ state: "done", github: { status: "fail", reason: "gh_not_found" }, claudeCli: { status: "config_problem", code: "config_missing" } });
+    expect(lines).toEqual(["[check] gh=FAIL:gh_not_found claude=FAIL:config_missing"]);
+    storage.close();
+  });
+});

@@ -42,6 +42,8 @@ import { IssueListQuery } from "./queries/issue-list.ts";
 import { IssuePageQuery } from "./queries/issue-page.ts";
 import { StatusQuery } from "./queries/status.ts";
 import { EnvironmentChecks } from "./contexts/operations/application/environment-checks.ts";
+import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
+import { formatCheckLine } from "./contexts/operations/application/check-line.ts";
 import { ClaudeCliConfigProbe } from "./contexts/operations/infrastructure/claude-cli-config-probe.ts";
 import { ScriptedClaudeCliProbe } from "./test-harness/scripted-claude-cli-probe.ts";
 import type { PollRecordStore } from "./contexts/tracking/application/poll-record-store.port.ts";
@@ -99,6 +101,8 @@ export interface Deps {
   openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
   /** Kiểm môi trường (009): `POST /api/status/checks` gọi `run()`; nhánh thật còn kiểm một lần khi khởi động (`lifecycle`). */
   environmentChecks: EnvironmentChecks;
+  /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
+  checkEnvironment: () => Promise<EnvironmentReport>;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
   scheduler?: PollScheduler;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
@@ -266,6 +270,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
         pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null,
       }),
       environmentChecks,
+      checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher },
@@ -352,6 +357,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: null, // logFile: Phần B (log file)
     }),
     environmentChecks,
+    checkEnvironment: async () => {
+      const report = await environmentChecks.run();
+      log(formatCheckLine(report));
+      return report;
+    },
     translateNow: (issueId) => {
       const result = translateNowUseCase.run(issueId); // đã commit
       if (result.kind === "queued" && result.count > 0) translationWorker.nudge();
