@@ -228,6 +228,8 @@ Kiểm trên máy Windows thật, `pnpm start`, GHES có Projects v2. Chỉ gõ 
 | 8 | Thêm một issue thử vào board vừa thêm | Toast "Issue mới · <tên board>" trong một chu kỳ |
 | 9 | Mở `<dataDir>\logs\app.log` | Có các dòng `[projects] INSPECT/ADD` |
 
+Lưu ý: nếu sau này khai báo cùng project vào `config.json`, viết owner đúng hoa/thường như lúc thêm bằng wizard (wizard so không phân biệt hoa thường, đồng bộ cấu hình thì so chính xác); khác hoa/thường sẽ thành hai hàng cùng board và board bị quét hai lần.
+
 Cần kiểm chứng: hình GraphQL của `describeProject` trên GHES 3.20 (bước 2); `project_not_found` cho project không có quyền đọc (bước 6); `wake()` từ handler HTTP chạy vòng trong cùng process mà không chặn trang (bước 3). Ghi kết quả bên dưới khi chạy.
 
 Kết quả: (chưa chạy)
