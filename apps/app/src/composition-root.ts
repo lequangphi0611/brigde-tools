@@ -38,7 +38,10 @@ import { ScriptedTranslator } from "./test-harness/scripted-translator.ts";
 import { LoadIssueOnDemand, type OpenIssueResult } from "./contexts/tracking/application/load-issue-on-demand.ts";
 import { formatOpenIssueLine } from "./contexts/tracking/application/open-issue-line.ts";
 import { TranslateNow, type TranslateNowResult } from "./contexts/translation/application/translate-now.ts";
+import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./contexts/tracking/application/mark-read.ts";
+import { MarkUnreadOnTranslationReady } from "./contexts/tracking/application/mark-unread-on-translation-ready.ts";
 import { IssueListQuery } from "./queries/issue-list.ts";
+import { UnreadQuery } from "./queries/unread.ts";
 import { IssuePageQuery } from "./queries/issue-page.ts";
 import { StatusQuery } from "./queries/status.ts";
 import { EnvironmentChecks } from "./contexts/operations/application/environment-checks.ts";
@@ -62,6 +65,8 @@ import { UnsupportedPlatformNotifier } from "./contexts/notification/infrastruct
 export interface Queries {
   issuePage: IssuePageQuery;
   issueList: IssueListQuery;
+  /** Chuông (006b): issue chưa đọc, chỉ đọc. */
+  unread: UnreadQuery;
   /** Trang tình trạng + huy hiệu (009): chỉ đọc, không bao giờ kích hoạt kiểm môi trường. */
   status: StatusQuery;
 }
@@ -82,7 +87,7 @@ interface QueriesWiring {
 }
 
 function buildQueries(w: QueriesWiring): Queries {
-  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), status: new StatusQuery(w) };
+  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), unread: new UnreadQuery(w), status: new StatusQuery(w) };
 }
 
 export interface Deps {
@@ -99,6 +104,8 @@ export interface Deps {
   translateNow: (issueId: string) => TranslateNowResult;
   /** Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
   openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
+  /** Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. */
+  readState: { markRead: MarkIssueRead; markUnread: MarkIssueUnread; markAllRead: MarkAllRead };
   /** Kiểm môi trường (009): `POST /api/status/checks` gọi `run()`; nhánh thật còn kiểm một lần khi khởi động (`lifecycle`). */
   environmentChecks: EnvironmentChecks;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
@@ -205,6 +212,13 @@ function wireToasts(w: ToastWiring): ToastDispatcher {
   return dispatcher;
 }
 
+/** Tracking (006b): bản dịch mới làm issue chưa đọc (cùng transaction với worker) + use case đánh dấu. */
+function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork; bus: InProcessEventBus; clock: Clock }): Deps["readState"] {
+  w.bus.subscribe("TranslationReady", new MarkUnreadOnTranslationReady(w.tracking).handle);
+  const deps = { repository: w.tracking, unitOfWork: w.unitOfWork, clock: w.clock };
+  return { markRead: new MarkIssueRead(deps), markUnread: new MarkIssueUnread(deps), markAllRead: new MarkAllRead(deps) };
+}
+
 /** Nơi DUY NHẤT quyết định adapter thật hay fake. Nhánh thật cần `real` (từ `startup()`). */
 export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   if (mode === "fake") {
@@ -255,6 +269,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     });
     const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
     const openIssueUseCase = new LoadIssueOnDemand({ github, repository: trackingRepository, unitOfWork, publisher: bus, clock, host: FAKE_GH_HOST });
+    const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock });
     const toastDispatcher = wireToasts({
       storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
       baseUrl: `http://localhost:${process.env.PORT ?? 4317}`,
@@ -271,6 +286,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
         pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null,
       }),
+      readState,
       environmentChecks,
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId) => translateNowUseCase.run(issueId),
@@ -329,6 +345,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   });
   const platform = real.platform ?? process.platform;
   const notifier = real.notifier ?? (platform === "win32" ? new PowerShellToastNotifier() : new UnsupportedPlatformNotifier());
+  const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock });
   const toastDispatcher = wireToasts({
     storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
     baseUrl: `http://localhost:${real.port ?? Number(process.env.PORT ?? 4317)}`,
@@ -358,6 +375,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
       pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null,
     }),
+    readState,
     environmentChecks,
     checkEnvironment: createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }),
     translateNow: (issueId) => {

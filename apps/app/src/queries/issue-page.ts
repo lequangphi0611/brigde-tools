@@ -1,5 +1,6 @@
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import type { ContentKind } from "../contexts/tracking/domain/content.ts";
+import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import { translateNowSelection } from "../contexts/translation/domain/translate-now-selection.ts";
 import { contentTranslationStatus, type ContentJobView, type ContentTranslationView } from "../contexts/translation/domain/content-translation-status.ts";
@@ -20,6 +21,8 @@ export interface IssuePageView {
   readonly contents: readonly IssuePageContent[];
   /** Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011, `translateNowSelection`); 0 khi issue chỉ có mốc. */
   readonly translateNow: { readonly count: number };
+  /** Đã đọc / chưa đọc (006b): `lastTranslatedAt` là mốc `upTo` khi UI gửi đánh dấu đã đọc. */
+  readonly read: { readonly unread: boolean; readonly lastTranslatedAt: string | null };
 }
 
 export interface IssuePageContent {
@@ -60,7 +63,9 @@ export class IssuePageQuery {
         contentsLoaded: issue.contentsLoaded,
         ghUpdatedAt: issue.ghUpdatedAt,
       };
-      if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 } };
+      const readState = tracking.getReadState(issueId) ?? READ_STATE_READ;
+      const read = { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt };
+      if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read };
       const translations = new Map(jobs.listTranslationsForIssue(issueId).map((t) => [t.contentId, t]));
       const issueJobs = jobs.listJobsForIssue(issueId);
       const stored = tracking.listContents(issueId);
@@ -89,7 +94,7 @@ export class IssuePageQuery {
             job: status.job,
           };
         });
-      return { issue: head, contents, translateNow: { count } };
+      return { issue: head, contents, translateNow: { count }, read };
     });
   }
 }

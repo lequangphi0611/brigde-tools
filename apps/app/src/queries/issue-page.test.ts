@@ -4,6 +4,7 @@ import { contentHash, type Content } from "../contexts/tracking/domain/content.t
 import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
+import { ControllableClock } from "../test-harness/fakes.ts";
 import { IssueListQuery } from "./issue-list.ts";
 import { IssuePageQuery } from "./issue-page.ts";
 
@@ -23,7 +24,7 @@ beforeEach(() => {
   const db = openAppStorage({ path: ":memory:" });
   tracking = new SqliteTrackingRepository(db);
   jobs = new SqliteTranslationJobRepository(db);
-  const deps = { tracking, jobs, unitOfWork: new SqliteUnitOfWork(db) };
+  const deps = { tracking, jobs, unitOfWork: new SqliteUnitOfWork(db), clock: new ControllableClock() };
   page = new IssuePageQuery(deps);
   list = new IssueListQuery(deps);
   tracking.ensureProject({ id: "p", owner: "o", ownerType: "org", number: 1 });
@@ -68,6 +69,7 @@ describe("AC-23 IssuePageQuery", () => {
       issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T },
       contents: [],
       translateNow: { count: 0 },
+      read: { unread: false, lastTranslatedAt: null },
     });
   });
 
@@ -103,8 +105,8 @@ describe("IssueListQuery", () => {
     jobs.enqueue({ projectId: "p", issueId: "A", contentIds: ["title:A"], reason: "new_issue", occurredAt: T });
     jobs.complete(jobs.claimNext(T)!.id, [{ contentId: "title:A", issueId: "A", sourceHash: contentHash("題A"), text: "[vi] 題A", model: null, translatedAt: T }]);
     expect(list.recent()).toEqual([
-      { id: "A", repo: "acme/web", number: 12, closed: false, ghUpdatedAt: "2026-12-01T03:00:00Z", titleSource: "題A", titleTranslation: { text: "[vi] 題A", stale: false } },
-      { id: "D", repo: "acme/web", number: 12, closed: true, ghUpdatedAt: "2026-12-01T02:00:00Z", titleSource: "題D", titleTranslation: null },
+      { id: "A", repo: "acme/web", number: 12, closed: false, ghUpdatedAt: "2026-12-01T03:00:00Z", titleSource: "題A", titleTranslation: { text: "[vi] 題A", stale: false }, unread: false, lastTranslatedAt: null },
+      { id: "D", repo: "acme/web", number: 12, closed: true, ghUpdatedAt: "2026-12-01T02:00:00Z", titleSource: "題D", titleTranslation: null, unread: false, lastTranslatedAt: null },
     ]);
     expect(list.recent(1).map((r) => r.id)).toEqual(["A"]);
   });
