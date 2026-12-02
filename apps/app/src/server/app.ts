@@ -84,6 +84,33 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
     return c.json(deps.readState.markAllRead.run(body.data.upTo));
   });
+  // Theo dõi lại issue đã huỷ dịch (006b). Không event, không dịch bù.
+  api.route("POST", "/api/issues/:id/relisten", { tool: "translator", access: "write" }, (c) => {
+    const result = deps.readState.relisten.run(c.req.param("id") ?? "");
+    return result.kind === "ok" ? c.json({ listening: true }) : c.json({ error: "issue_not_found" }, 404);
+  });
+  // Hàng đợi dịch (006b). GET không đổi dữ liệu; huỷ / dịch lại / tạm dừng / bật lại là POST riêng.
+  api.route("GET", "/api/queue", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.queue.get()));
+  api.route("POST", "/api/issues/:id/cancel-translation", { tool: "translator", access: "write" }, (c) => {
+    const result = deps.queue.cancelIssueTranslation(c.req.param("id") ?? "");
+    return result.kind === "ok"
+      ? c.json({ cancelledQueued: result.cancelledQueued, cancelledRunning: result.cancelledRunning })
+      : c.json({ error: "issue_not_found" }, 404);
+  });
+  api.route("POST", "/api/queue/jobs/:jobId/retry", { tool: "translator", access: "write" }, (c) => {
+    const raw = c.req.param("jobId") ?? "";
+    if (!/^[0-9]+$/.test(raw)) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.queue.retryFailedJob(Number(raw));
+    return result === "ok" ? c.json({ retried: true }) : c.json({ error: result === "not_found" ? "job_not_found" : "job_not_failed" }, result === "not_found" ? 404 : 409);
+  });
+  api.route("POST", "/api/queue/pause", { tool: "translator", access: "write" }, (c) => {
+    deps.queue.pause();
+    return c.json({ paused: true });
+  });
+  api.route("POST", "/api/queue/resume", { tool: "translator", access: "write" }, (c) => {
+    deps.queue.resume();
+    return c.json({ paused: false });
+  });
   api.route("POST", "/api/issues/open-by-url", { tool: "translator", access: "write" }, async (c) => {
     const body = openByUrlBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);

@@ -51,6 +51,7 @@ import { MarkUnreadOnTranslationReady } from "./contexts/tracking/application/ma
 import { IssueListQuery } from "./queries/issue-list.ts";
 import { UnreadQuery } from "./queries/unread.ts";
 import { IssuePageQuery } from "./queries/issue-page.ts";
+import { QueueQuery } from "./queries/queue.ts";
 import { StatusQuery } from "./queries/status.ts";
 import { EnvironmentChecks } from "./contexts/operations/application/environment-checks.ts";
 import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
@@ -75,6 +76,8 @@ export interface Queries {
   issueList: IssueListQuery;
   /** Chuông (006b): issue chưa đọc, chỉ đọc. */
   unread: UnreadQuery;
+  /** Trang hàng đợi (006b): chỉ đọc. */
+  queue: QueueQuery;
   /** Trang tình trạng + huy hiệu (009): chỉ đọc, không bao giờ kích hoạt kiểm môi trường. */
   status: StatusQuery;
 }
@@ -87,6 +90,9 @@ interface QueriesWiring {
   pollRecords: PollRecordStore;
   engineRuns: EngineRunRecordStore;
   clock: Clock;
+  pause: QueuePauseStore;
+  /** `RetryPolicy.maxAttempts` của worker (hiện ở hàng đợi). */
+  retryMaxAttempts: number;
   pollIntervalMin: number;
   ghHost: string;
   claudeCliConfigPath: string;
@@ -95,7 +101,7 @@ interface QueriesWiring {
 }
 
 function buildQueries(w: QueriesWiring): Queries {
-  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), unread: new UnreadQuery(w), status: new StatusQuery(w) };
+  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w) };
 }
 
 export interface Deps {
@@ -348,7 +354,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       storage,
       queries: buildQueries({
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
-        pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null,
+        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null,
       }),
       readState,
       queue,
@@ -443,7 +449,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage,
     queries: buildQueries({
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
-      pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null,
+      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null,
     }),
     readState,
     queue,

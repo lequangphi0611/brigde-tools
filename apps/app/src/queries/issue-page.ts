@@ -1,5 +1,7 @@
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import type { ContentKind } from "../contexts/tracking/domain/content.ts";
+import { isListening } from "../contexts/tracking/domain/issue.ts";
+import type { QueuePauseStore } from "../contexts/translation/application/queue-pause-store.port.ts";
 import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import { translateNowSelection } from "../contexts/translation/domain/translate-now-selection.ts";
@@ -17,12 +19,16 @@ export interface IssuePageView {
     readonly closed: boolean;
     readonly contentsLoaded: boolean;
     readonly ghUpdatedAt: string;
+    /** Issue đang được theo dõi (006b); `false` sau khi huỷ dịch, tới khi "Theo dõi lại". */
+    readonly listening: boolean;
   };
   readonly contents: readonly IssuePageContent[];
   /** Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011, `translateNowSelection`); 0 khi issue chỉ có mốc. */
   readonly translateNow: { readonly count: number };
   /** Đã đọc / chưa đọc (006b): `lastTranslatedAt` là mốc `upTo` khi UI gửi đánh dấu đã đọc. */
   readonly read: { readonly unread: boolean; readonly lastTranslatedAt: string | null };
+  /** Hàng đợi dịch (006b): `paused` toàn cục; `waiting` = issue có job đang chờ (`queued`) trong hàng đợi. */
+  readonly queue: { readonly paused: boolean; readonly waiting: boolean };
 }
 
 export interface IssuePageContent {
@@ -45,11 +51,11 @@ const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  */
 export class IssuePageQuery {
   constructor(
-    private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork },
+    private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; pause: QueuePauseStore; unitOfWork: UnitOfWork },
   ) {}
 
   get(issueId: string): IssuePageView | undefined {
-    const { tracking, jobs, unitOfWork } = this.deps;
+    const { tracking, jobs, pause, unitOfWork } = this.deps;
     return unitOfWork.run(() => {
       const issue = tracking.getIssue(issueId);
       if (!issue) return undefined;
@@ -62,10 +68,12 @@ export class IssuePageQuery {
         closed: issue.closed,
         contentsLoaded: issue.contentsLoaded,
         ghUpdatedAt: issue.ghUpdatedAt,
+        listening: isListening(issue),
       };
       const readState = tracking.getReadState(issueId) ?? READ_STATE_READ;
       const read = { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt };
-      if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read };
+      const paused = pause.isPaused();
+      if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read, queue: { paused, waiting: false } };
       const translations = new Map(jobs.listTranslationsForIssue(issueId).map((t) => [t.contentId, t]));
       const issueJobs = jobs.listJobsForIssue(issueId);
       const stored = tracking.listContents(issueId);
@@ -94,7 +102,7 @@ export class IssuePageQuery {
             job: status.job,
           };
         });
-      return { issue: head, contents, translateNow: { count }, read };
+      return { issue: head, contents, translateNow: { count }, read, queue: { paused, waiting: issueJobs.some((j) => j.status === "queued") } };
     });
   }
 }
