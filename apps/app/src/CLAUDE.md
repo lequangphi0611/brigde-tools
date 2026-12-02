@@ -1,0 +1,75 @@
+# CLAUDE.md: backend (`apps/app/src`)
+
+Quy ước cho process Node (Hono + `node:sqlite` + adapter hệ ngoài). Áp dụng cùng `packages/core-translate` (riêng package đó: **không import gì từ `apps/`**). Quyết định gốc nằm trong `docs/architecture/adr/`. Model, invariant, event: `docs/domain/bounded-contexts/`, `docs/domain/context-map.md`. Tên trong code theo `docs/domain/ubiquitous-language.md`.
+
+## Bản đồ thư mục
+
+```
+composition-root.ts   # NƠI DUY NHẤT chọn adapter thật/fake (APP_ADAPTERS), lắp handler event, dựng Queries
+startup.ts, lifecycle.ts, main.ts   # khởi động (khoá instance, config, DB), dừng có thứ tự
+server/app.ts         # Hono: kiểm Host, CSP, /api/*, /__test__ (chỉ fake), file tĩnh web/dist
+queries/              # read model cho UI, ghép nhiều context, chỉ đọc (ADR-0013)
+contexts/<ctx>/
+  domain/             # thuần: kiểu, invariant, hàm quyết định. Không I/O, không Date.now, không import ngoài domain
+  application/        # use case, handler event, worker; *.port.ts khai báo port của context
+  infrastructure/     # adapter: sqlite-*-repository, adapter hệ ngoài (gh-cli/, powershell-toast/), testing/ (process giả)
+shared/
+  ports/              # port hệ ngoài dùng chung: GitHubGateway, Notifier, Clock, UnitOfWork, SettingStore, DomainEventPublisher
+  events/             # kiểu domain event (chỉ ID + lý do)
+  infrastructure/     # sqlite/ (mở DB, migration, UoW), events/ (bus), config, data-dir, instance-lock
+test-harness/         # fake + route /__test__ cho APP_ADAPTERS=fake
+cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test)
+```
+
+## Luật phụ thuộc (DDD)
+- `domain` → chỉ `domain` của chính context (và kiểu thuần trong `shared/events`).
+- `application` → `domain` của mình + port (`*.port.ts` của mình, `shared/ports`).
+- `infrastructure` → `application` + `domain` của mình + `shared/infrastructure`. Adapter đọc dữ liệu context khác chỉ qua **port đọc** của context đó (mẫu `TrackingIssueContentReader`, `IssueToastContentReader`).
+- Context **không import domain/repository của nhau**. Giao tiếp bằng domain event chứa ID (`shared/events`), bus đồng bộ trong transaction (ADR-0011).
+- `queries/` là ngoại lệ chỉ đọc có kiểm soát (ADR-0013): được gọi phương thức đọc của port nhiều context, không ghi, không phát event, không chứa quy tắc nghiệp vụ.
+- Chỉ `composition-root.ts` biết lớp adapter cụ thể. Nơi khác nhận port qua constructor.
+
+## Viết code
+
+**Domain**
+- Kiểu `interface`/`type` với trường `readonly`. Hàm quyết định thuần (`toastDecision`, `trackingDecision`, `retryDecision`) trả giá trị, không ném lỗi cho ca nghiệp vụ dự kiến (dùng union / `null`).
+- Thời gian nhận qua tham số (ISO UTC string lấy từ `Clock` ở application), không gọi `new Date()` trong domain.
+
+**Application**
+- Lớp có dependency qua constructor `private readonly`. Handler event là arrow property `handle = (event) => …` (để đăng ký vào bus không mất `this`).
+- Handler event chạy **trong transaction của bên phát**: chỉ ghi DB, không I/O ngoài, không `await`. Lỗi ném ra để rollback (ADR-0011). Việc chậm (spawn, mạng) đi theo mẫu "ghi hàng pending → worker/dispatcher xử lý ngoài transaction" (ADR-0012, ADR-0016).
+- Đọc nhiều bảng cần nhất quán → trong một `UnitOfWork.run`.
+
+**Port**
+- File `<tên>.port.ts`. Phương thức đặt tên theo nghĩa nghiệp vụ (`claimNextPending`, `recordIfAbsent`), không lộ bảng/SQL. JSDoc ghi ngữ nghĩa: idempotent?, gọi trong/ngoài transaction?, trả gì khi không có.
+- Đồng bộ khi adapter là `node:sqlite`. Bất đồng bộ chỉ cho hệ ngoài thật (gh, claude, powershell).
+
+**Hệ ngoài (ACL)**
+- Hệ ngoài mới: **port + fake trong `test-harness/` trước, adapter thật sau**. Port có contract test chung chạy cho cả fake và adapter thật (mẫu `shared/ports/testing/github-gateway.contract.ts`).
+- Spawn process: `shell: false`, dữ liệu không tin cậy qua stdin (không qua argv), có timeout + kill, không in stderr/nội dung người dùng ra log. Claude CLI **chỉ** qua `runClaudeCli` (ADR-0003). Toast theo ADR-0016.
+- Lỗi hệ ngoài được phân loại thành mã (union string, vd. `ToastErrorCode`, `gh-failure.ts`), không để JSON/stdout của hệ ngoài lọt vào domain.
+
+**Lưu trữ (ADR-0004, ADR-0008)**
+- Migration: `shared/infrastructure/sqlite/migrations/NNNN-<tên>.sql`, một chuỗi toàn app. **File đã merge thì không sửa**, chỉ thêm file mới.
+- Thời gian lưu dạng ISO UTC lấy từ `Clock`, không dùng `CURRENT_TIMESTAMP`.
+- Repository adapter `sqlite-<x>-repository.ts` nằm trong `infrastructure/` của context sở hữu bảng. Context không đọc bảng của context khác.
+- Test repository chạy trên SQLite `:memory:` thật (`openAppStorage`), không mock DB.
+
+**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`). Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
+
+## HTTP API (`server/app.ts`)
+- Route chỉ: parse/validate input (`zod`) → gọi `queries/` (đọc) hoặc use case application (ghi) → trả DTO JSON. Không logic nghiệp vụ, không đọc repository trực tiếp để trả UI.
+- **`GET` không bao giờ thay đổi dữ liệu.** Ghi dùng `POST`/`PUT`/`DELETE` riêng.
+- Lỗi trả JSON `{ error: "<mã_snake_case>" }` với status đúng nghĩa (404 `issue_not_found`, 400 `invalid_input`…). `/api/*` không khớp route nào trả JSON 404 (không rơi xuống `index.html`).
+- **Không đổi URL API đã có** (`/api/issues`, `/api/issues/:id`): e2e đã khoá phụ thuộc vào chúng.
+- Chuẩn bị cho auth (ADR-0017, Proposed): mỗi route `/api/*` khai báo `{ tool, access: "read" | "write" }` qua helper đăng ký route (thêm khi có route `write` đầu tiên hoặc trong story refactor). Lọc theo phạm vi project sau này nằm ở `queries/`. Không được bỏ qua `queries/` cho dữ liệu UI.
+- Giữ middleware kiểm `Host` và CSP cho mọi response (ADR-0014). Allowlist Host chỉ mở rộng **cùng lúc** với auth.
+
+## Test
+- TDD với Vitest, `*.test.ts` cạnh file. Domain: test thuần. Application: fake port. Adapter: hệ ngoài giả ở mức process (`fake-claude-cli.mjs`, `fake-gh.mjs`, `fake-powershell.mjs`). Không gọi AI/GitHub/Windows thật trong test.
+- Năng lực điều khiển mới cho e2e → thêm vào cả `test-harness/routes.ts` và fixture `Harness` (`e2e/support/harness.ts`), cập nhật bảng trong `docs/architecture/testing-harness.md`.
+- Không sửa `e2e/specs/**`, không chạy `pnpm e2e:lock` (xem CLAUDE.md gốc).
+
+## Khi thêm…
+- **Context mới:** `contexts/<ctx>/{domain,application,infrastructure}`, doc `docs/domain/bounded-contexts/<ctx>.md`, cập nhật `context-map.md`. (Identity/Access cho auth sau này cũng là context riêng.)
+- **Tool thứ hai trong shell:** chưa tách server theo tool. Khi tool đó có story thật thì bàn ADR cho `apps/app/src/tools/<tool>/…` (ADR-0017, bước 3).

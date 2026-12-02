@@ -38,6 +38,7 @@ pnpm monorepo, TypeScript strict, ESM, import nội bộ có đuôi `.ts` (chạ
 - `apps/app/src/shared/infrastructure/sqlite` — hạ tầng lưu trữ dùng chung (`node:sqlite`: mở DB, pragma, transaction, migration). Một chuỗi migration toàn app `migrations/NNNN-<tên>.sql`, file đã merge thì không sửa, chỉ thêm file mới; thời gian lưu ISO UTC lấy từ `Clock`, không dùng `CURRENT_TIMESTAMP`. Repository adapter của context nằm trong `infrastructure/` của context đó. Chế độ fake dùng SQLite `:memory:` thật. Chi tiết: ADR-0008.
 - `apps/app/src/composition-root.ts` — **nơi duy nhất** chọn adapter thật hay fake, theo `APP_ADAPTERS`.
 - `apps/app/src/server` (Hono) phục vụ `/api/*` và build tĩnh của `apps/app/web` (Vite + React).
+- UI: quy ước viết component, cấu trúc thư mục, style, testid, a11y: **`apps/app/web/CLAUDE.md`**. Quy ước backend (luật phụ thuộc DDD, port, migration, HTTP API): **`apps/app/src/CLAUDE.md`**. Shell nhiều tool, TanStack Router/Query, quyền read/write theo route: ADR-0017 (Proposed).
 - UI: CSS thường + biến CSS từ design system (chỉ token). `apps/app/web/src/styles/tokens.json` là bản sao token của Design System artifact; sửa ở đó rồi `pnpm tokens`, không sửa `tokens.css` bằng tay, không viết mã màu thẳng trong component. Quy tắc dùng màu, chữ, trạng thái: README của design system (tóm tắt trong `docs/architecture/design-tokens.md`).
 
 Từ vựng (`docs/domain/ubiquitous-language.md`) là bắt buộc cho tên trong code. Model, invariant, event của từng context: `docs/domain/bounded-contexts/`. Quyết định kiến trúc: `docs/architecture/adr/`.
