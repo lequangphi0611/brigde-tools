@@ -141,3 +141,31 @@ describe("N1 lỗi hỏng DB trong lúc migrate", () => {
     expect(err.sqliteCode).toBe(errcode);
   });
 });
+
+describe("011 AC-14 migration 0007 job_content nhận requested", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("giữ hàng cũ, nhận requested, vẫn từ chối reason lạ, CASCADE còn", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(6));
+    expect(db.schemaVersion()).toBe(6);
+    const t = "2026-12-01T00:00:00Z";
+    db.raw.prepare("INSERT INTO job (id, project_id, issue_id, status, priority, attempts, created_at, updated_at) VALUES (1, 'P', 'I1', 'queued', 1, 0, ?, ?)").run(t, t);
+    for (const [c, r] of [["c1", "new_issue"], ["c2", "new_comment"], ["c3", "edited"]] as const) {
+      db.raw.prepare("INSERT INTO job_content (job_id, content_id, reason) VALUES (1, ?, ?)").run(c, r);
+    }
+    expect(runMigrations(db, all)).toEqual([7]);
+    const rows = db.raw.prepare("SELECT content_id, reason FROM job_content ORDER BY rowid").all();
+    expect(rows).toEqual([
+      { content_id: "c1", reason: "new_issue" },
+      { content_id: "c2", reason: "new_comment" },
+      { content_id: "c3", reason: "edited" },
+    ]);
+    db.raw.prepare("INSERT INTO job_content (job_id, content_id, reason) VALUES (1, 'c4', 'requested')").run();
+    expect(() => db.raw.prepare("INSERT INTO job_content (job_id, content_id, reason) VALUES (1, 'c5', 'weird')").run()).toThrow();
+    expect(db.raw.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    db.raw.prepare("DELETE FROM job WHERE id = 1").run();
+    expect(db.raw.prepare("SELECT count(*) n FROM job_content").get()).toEqual({ n: 0 });
+  });
+});
