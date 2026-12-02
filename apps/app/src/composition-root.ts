@@ -53,6 +53,7 @@ import { UnreadQuery } from "./queries/unread.ts";
 import { IssuePageQuery } from "./queries/issue-page.ts";
 import { QueueQuery } from "./queries/queue.ts";
 import { StatusQuery } from "./queries/status.ts";
+import { OnboardingQuery } from "./queries/onboarding.ts";
 import { EnvironmentChecks } from "./contexts/operations/application/environment-checks.ts";
 import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
 import { createLoggedEnvironmentCheck } from "./contexts/operations/application/logged-environment-check.ts";
@@ -82,6 +83,8 @@ export interface Queries {
   queue: QueueQuery;
   /** Trang tình trạng + huy hiệu (009): chỉ đọc, không bao giờ kích hoạt kiểm môi trường. */
   status: StatusQuery;
+  /** Màn onboarding + guard `/` (022): chỉ đọc. */
+  onboarding: OnboardingQuery;
 }
 
 interface QueriesWiring {
@@ -101,10 +104,12 @@ interface QueriesWiring {
   claudeCliConfigPath: string;
   /** Đường dẫn file log (Phần B); null khi không ghi file (fake, hoặc chưa lắp). */
   logFile: string | null;
+  /** Đường dẫn tuyệt đối `config.json` (022); null khi không biết. */
+  configFile: string | null;
 }
 
 function buildQueries(w: QueriesWiring): Queries {
-  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w) };
+  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w) };
 }
 
 export interface Deps {
@@ -173,6 +178,8 @@ export const FAKE_POLL_INTERVAL_MIN = 5;
 export const FAKE_CLAUDE_CLI_CONFIG_PATH = "/fake/config/claude-cli.local.json";
 
 /** Project cố định của chế độ fake (005b); chu kỳ chỉ chạy khi test gọi `POST /__test__/poll`. */
+/** Đường dẫn `config.json` giả của chế độ fake (022). */
+export const FAKE_CONFIG_FILE = "/fake/data/config.json";
 export const FAKE_POLL_PROJECT: PollProjectConfig = { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] };
 
 /** Đầu vào nhánh thật: kết quả của `startup()` (storage đã mở, cấu hình đã kiểm) + chỗ tiêm cho test. */
@@ -190,6 +197,8 @@ export interface RealWiring {
   gh?: Partial<GhCliConfig>;
   /** Hẹn giờ tiêm vào cho `PollScheduler` (test). */
   schedule?: (fn: () => void, delayMs: number) => () => void;
+  /** Đường dẫn tuyệt đối `<dataDir>/config.json` cho `/api/onboarding` (022). */
+  configFile?: string;
   /** Hẹn giờ tiêm vào cho `TranslationWorker` (test); riêng với `schedule` của poller. */
   translationSchedule?: (fn: () => void, delayMs: number) => () => void;
   /** Cổng HTTP của app, để dựng `http://localhost:<port>` cho toast (mặc định `PORT` hoặc 4317). */
@@ -357,7 +366,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       storage,
       queries: buildQueries({
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProject: new StaticConfiguredProject(FAKE_POLL_PROJECT),
-        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null,
+        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE,
       }),
       readState,
       queue,
@@ -453,7 +462,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     queries: buildQueries({
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
       configuredProject: new StaticConfiguredProject(config.project ? toPollProjectConfig(config.project) : null),
-      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null,
+      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null,
     }),
     readState,
     queue,
