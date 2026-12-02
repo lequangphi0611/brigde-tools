@@ -2,6 +2,9 @@ export type ParseIssueUrlResult =
   | { readonly ok: true; readonly repo: string; readonly number: number }
   | { readonly ok: false; readonly reason: "invalid_url" | "wrong_host" | "not_issue_url" };
 
+/** Int32 của GraphQL (`$number: Int!`): lớn hơn thì GitHub từ chối, coi như URL sai. */
+const MAX_ISSUE_NUMBER = 2_147_483_647;
+
 const fail = (reason: "invalid_url" | "wrong_host" | "not_issue_url"): ParseIssueUrlResult => ({ ok: false, reason });
 
 /**
@@ -24,6 +27,6 @@ export function parseIssueUrl(text: string, host: string): ParseIssueUrlResult {
   if (!/^[1-9][0-9]*$/.test(rawNumber)) return fail("invalid_url");
   if (rest.length > 0) return fail("not_issue_url");
   const number = Number(rawNumber);
-  if (!Number.isSafeInteger(number)) return fail("invalid_url");
+  if (number > MAX_ISSUE_NUMBER) return fail("invalid_url");
   return { ok: true, repo: `${owner}/${repo}`, number };
 }

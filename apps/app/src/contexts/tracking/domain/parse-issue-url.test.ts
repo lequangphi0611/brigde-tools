@@ -33,6 +33,12 @@ describe("parseIssueUrl", () => {
     },
   );
 
+  it("số issue vượt Int32 → invalid_url; đúng Int32 tối đa thì nhận", () => {
+    expect(parseIssueUrl("https://ghes.example/acme/web/issues/2147483648", HOST)).toEqual({ ok: false, reason: "invalid_url" });
+    expect(parseIssueUrl("https://ghes.example/acme/web/issues/99999999999999999999", HOST)).toEqual({ ok: false, reason: "invalid_url" });
+    expect(parseIssueUrl("https://ghes.example/acme/web/issues/2147483647", HOST)).toEqual({ ok: true, repo: "acme/web", number: 2147483647 });
+  });
+
   it("wrong_host", () => {
     expect(parseIssueUrl("https://github.com/acme/web/issues/12", HOST)).toEqual({ ok: false, reason: "wrong_host" });
   });
