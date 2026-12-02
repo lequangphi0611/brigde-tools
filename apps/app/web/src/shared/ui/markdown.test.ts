@@ -22,6 +22,12 @@ describe("Markdown an toàn (ADR-0014)", () => {
     expect(out).toContain("<pre><code>a\nb\n</code></pre>");
   });
 
+  it("không chèn <br> sát thẻ HTML khối như <details>/<summary>, vẫn giữ <br> cạnh thẻ nội dòng (024)", () => {
+    const details = html("<details>\n<summary>ログ</summary>\n本文1\n本文2\n</details>");
+    expect(details).toMatch(/<details>\s*<summary>ログ<\/summary>\s*本文1<br\/>\s*本文2\s*<\/details>/);
+    expect(html("前の行\n<b>太字</b>\n後の行")).toMatch(/前の行<br\/>\s*<b>太字<\/b><br\/>\s*後の行/);
+  });
+
   it("bỏ script, on*, comment HTML; link javascript: và tương đối thành chữ", () => {
     const out = html(
       [

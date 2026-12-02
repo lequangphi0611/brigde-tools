@@ -28,6 +28,33 @@ const remarkNoHtmlFlow = function (this: { data(): Record<string, unknown> }): v
   (data.micromarkExtensions ??= []).push({ disable: { null: ["htmlFlow"] } }, htmlBlockExtension);
 } as unknown as PluggableList[number];
 
+/** Tên thẻ của khối HTML loại 6 theo CommonMark (GitHub coi là khối, không chèn `<br>` quanh chúng). */
+const BLOCK_TAG =
+  /^<\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?=[\s/>])/i;
+
+interface MdNode {
+  type: string;
+  value?: string;
+  children?: MdNode[];
+}
+
+const isBlockHtml = (n: MdNode | undefined): boolean => n?.type === "html" && BLOCK_TAG.test(n.value ?? "");
+
+/**
+ * Chạy sau `remark-breaks` (024): vì `htmlFlow` đã tắt, `<details>`/`<summary>`... là HTML nội dòng trong đoạn văn, nên
+ * xuống dòng sát chúng cũng thành `<br>` (thừa dòng trống khi mở details). Bỏ `break` nằm ngay trước/sau thẻ khối;
+ * `break` cạnh thẻ nội dòng (`<b>`, `<img>`) giữ nguyên như GitHub.
+ */
+const remarkNoBreakBesideBlockHtml = function (): (tree: MdNode) => void {
+  const walk = (node: MdNode): void => {
+    const kids = node.children;
+    if (!kids) return;
+    node.children = kids.filter((k, i) => !(k.type === "break" && (isBlockHtml(kids[i - 1]) || isBlockHtml(kids[i + 1]))));
+    node.children.forEach(walk);
+  };
+  return walk;
+} as unknown as PluggableList[number];
+
 const SAFE_HREF = /^(?:https?:|mailto:)/i;
 const SAFE_SRC = /^https?:/i;
 
@@ -76,7 +103,7 @@ export const Markdown = memo(function Markdown({ text }: { readonly text: string
   return (
     <MarkdownBoundary key={text} text={text}>
       <div className={styles.md}>
-        <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks, remarkNoHtmlFlow]} rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]} components={components}>
+        <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks, remarkNoBreakBesideBlockHtml, remarkNoHtmlFlow]} rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]} components={components}>
           {text}
         </ReactMarkdown>
       </div>
