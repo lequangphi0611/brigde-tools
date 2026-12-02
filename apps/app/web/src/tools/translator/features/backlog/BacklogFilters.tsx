@@ -9,10 +9,12 @@ interface BacklogFiltersProps {
   readonly counts: { readonly open: number; readonly closed: number };
   readonly onProjectChange: (seq: number) => void;
   readonly onStateChange: (state: BacklogState) => void;
+  /** false: chỉ bộ chọn board (board chưa quét thì chưa có gì để lọc Mở/Đóng). */
+  readonly showState?: boolean;
 }
 
 /** Thanh lọc (023): bộ chọn board (chỉ khi ≥ 2 project) + nhóm Mở / Đóng / Tất cả (`aria-pressed`). */
-export function BacklogFilters({ projects, selectedSeq, state, counts, onProjectChange, onStateChange }: BacklogFiltersProps) {
+export function BacklogFilters({ projects, selectedSeq, state, counts, onProjectChange, onStateChange, showState = true }: BacklogFiltersProps) {
   const countOf = (s: BacklogState): number | null => (s === "open" ? counts.open : s === "closed" ? counts.closed : null);
   return (
     <div className={styles.bar}>
@@ -26,20 +28,22 @@ export function BacklogFilters({ projects, selectedSeq, state, counts, onProject
           </select>
         </div>
       ) : null}
-      <div className={styles.group}>
-        <span className="t-label" id="backlog-state-label">Trạng thái</span>
-        <div className={styles.seg} role="group" aria-labelledby="backlog-state-label" data-testid="backlog-state">
-          {STATE_OPTIONS.map((o) => {
-            const n = countOf(o.state);
-            return (
-              <button key={o.state} type="button" className={styles.segBtn} aria-pressed={state === o.state} data-testid={o.testId} onClick={() => onStateChange(o.state)}>
-                {o.label}
-                {n !== null ? <span className={styles.count} data-testid={`backlog-count-${o.state}`}>{n}</span> : null}
-              </button>
-            );
-          })}
+      {showState ? (
+        <div className={styles.group}>
+          <span className="t-label" id="backlog-state-label">Trạng thái</span>
+          <div className={styles.seg} role="group" aria-labelledby="backlog-state-label" data-testid="backlog-state">
+            {STATE_OPTIONS.map((o) => {
+              const n = countOf(o.state);
+              return (
+                <button key={o.state} type="button" className={styles.segBtn} aria-pressed={state === o.state} data-testid={o.testId} onClick={() => onStateChange(o.state)}>
+                  {o.label}
+                  {n !== null ? <span className={styles.count} data-testid={`backlog-count-${o.state}`}>{n}</span> : null}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

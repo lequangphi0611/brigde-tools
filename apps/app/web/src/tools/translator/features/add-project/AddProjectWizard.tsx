@@ -1,0 +1,133 @@
+import { Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "../../../../shared/ui/Button.tsx";
+import { hostOfUrl } from "../../shared/github-hint.ts";
+import { ConfirmStep } from "./ConfirmStep.tsx";
+import { EnvStep } from "./EnvStep.tsx";
+import { ProjectStep } from "./ProjectStep.tsx";
+import { RulesStep } from "./RulesStep.tsx";
+import { STEP_TITLE_ID } from "./StepHeading.tsx";
+import { WizardSteps } from "./WizardSteps.tsx";
+import { initialRules, rulesPayload, selectField, toggleOption, type RulesForm } from "./rules-form.ts";
+import { useAddProject, useInspectProject } from "./use-add-project.ts";
+import { useEnvCheck } from "./use-env-check.ts";
+import { neighbour, resolveStep, type WizardFlow, type WizardStep } from "./wizard-step.ts";
+import styles from "./AddProjectWizard.module.css";
+
+export interface WizardLocation {
+  readonly step: WizardStep;
+  readonly url?: string;
+}
+
+interface AddProjectWizardProps {
+  readonly flow: WizardFlow;
+  /** Search param `step` thô (đã qua zod; sai thì `undefined`). */
+  readonly step: string | undefined;
+  /** Search param `url`: điền sẵn ô URL khi tải lại trang. */
+  readonly url: string | undefined;
+  /** Đổi bước = đổi search param của route đang mở. */
+  readonly onNavigate: (to: WizardLocation, options?: { readonly replace: boolean }) => void;
+}
+
+/**
+ * Wizard thêm project (013b): 4 bước ở `/onboarding`, 3 bước ở `/projects/new`. Bước nằm trên search param; kết quả kiểm
+ * project là dữ liệu mutation trong bộ nhớ nên mở thẳng `rules`/`confirm` thì về bước Project. Lựa chọn field/cột là
+ * state form cục bộ.
+ */
+export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddProjectWizardProps) {
+  const inspect = useInspectProject();
+  const add = useAddProject();
+  const [urlText, setUrlText] = useState(url ?? "");
+  const [rules, setRules] = useState<RulesForm | null>(null);
+  const inspected = inspect.result?.kind === "ok" ? inspect.result.data : null;
+  const step = resolveStep(flow, rawStep, inspected !== null);
+  const env = useEnvCheck(step === "env");
+  const form = rules ?? (inspected !== null ? initialRules(inspected.fields, inspected.suggestion) : null);
+
+  // Đổi bước (không phải lần mở trang): focus h2 của bước mới.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    titleRef.current?.focus();
+    titleRef.current?.scrollIntoView({ block: "nearest" });
+  }, [step]);
+
+  const trimmed = urlText.trim();
+  const go = (to: WizardStep | null): void => {
+    if (to !== null) onNavigate({ step: to, ...(trimmed !== "" ? { url: trimmed } : {}) });
+  };
+  const host = env.env?.ghHost ?? hostOfUrl(urlText);
+  const login = env.env?.github?.status === "ok" ? env.env.github.login : null;
+
+  const runInspect = (): void => {
+    add.reset();
+    setRules(null);
+    onNavigate({ step: "project", url: trimmed }, { replace: true });
+    inspect.run(trimmed, (data) => setRules(initialRules(data.fields, data.suggestion)));
+  };
+  const changeUrl = (text: string): void => {
+    setUrlText(text);
+    setRules(null);
+    inspect.reset();
+  };
+
+  const back = neighbour(flow, step, "back");
+  const next = neighbour(flow, step, "next");
+
+  return (
+    <section className={styles.wizard} data-testid="wizard" data-step={step} data-flow={flow} aria-labelledby={STEP_TITLE_ID}>
+      <WizardSteps flow={flow} current={step} />
+      {step === "env" ? <EnvStep titleRef={titleRef} check={env} /> : null}
+      {step === "project" ? (
+        <ProjectStep
+          titleRef={titleRef}
+          urlText={urlText}
+          placeholder={`https://${host}/orgs/<org>/projects/<số>`}
+          pending={inspect.pending}
+          result={inspect.result}
+          errorContext={{ host, login }}
+          onUrlChange={changeUrl}
+          onInspect={runInspect}
+        />
+      ) : null}
+      {step === "rules" && inspected !== null && form !== null ? (
+        <RulesStep
+          titleRef={titleRef}
+          fields={inspected.fields}
+          suggestion={inspected.suggestion}
+          form={form}
+          onSelectField={(name) => setRules(selectField(inspected.fields, inspected.suggestion, name))}
+          onToggle={(option, checked) => setRules(toggleOption(form, inspected.fields, option, checked))}
+        />
+      ) : null}
+      {step === "confirm" && inspected !== null && form !== null ? <ConfirmStep titleRef={titleRef} project={inspected.project} rules={form} error={add.error} /> : null}
+      <div className={styles.footer}>
+        <div className={styles.side}>
+          {back !== null ? (
+            <Button data-testid="wizard-back" disabled={add.pending} onClick={() => go(back)}>Quay lại</Button>
+          ) : flow === "add" ? (
+            <Link to="/backlog" search={{}} data-testid="wizard-cancel">Huỷ</Link>
+          ) : null}
+        </div>
+        <div className={styles.side}>
+          {step === "env" ? (
+            <Button variant="primary" data-testid="wizard-next" disabled={!env.gate.canContinue} aria-busy={env.gate.busy ? "true" : undefined} onClick={() => go(next)}>Tiếp tục</Button>
+          ) : null}
+          {step === "project" && inspected !== null ? (
+            <Button variant="primary" data-testid="wizard-next" onClick={() => go(next)}>Tiếp tục</Button>
+          ) : null}
+          {step === "rules" ? (
+            <Button variant="primary" data-testid="wizard-next" onClick={() => go(next)}>Tiếp tục</Button>
+          ) : null}
+          {step === "confirm" && form !== null ? (
+            <Button variant="primary" data-testid="wizard-add" disabled={add.pending} aria-busy={add.pending ? "true" : undefined} onClick={() => add.run({ url: trimmed, ...rulesPayload(form) })}>
+              {add.pending ? "Đang thêm…" : "Thêm project"}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}

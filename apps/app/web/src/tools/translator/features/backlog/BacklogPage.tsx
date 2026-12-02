@@ -1,7 +1,7 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconList } from "../../../../shared/ui/Icons.tsx";
+import { IconList, IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
@@ -89,11 +89,20 @@ function Body({ data, state, requestedSeq, now, pendingId, failureOf, onLoad, on
   return (
     <>
       <header className={styles.head}>
-        <h2 className="t-title-section" data-testid="backlog-project-title">{projectName(project)}</h2>
-        <p className={`${styles.muted} t-meta`}>
-          {scanned ? scanLine(project, project.lastPolledAt, formatTime(project.lastPolledAt ?? "", now)) : `${projectRefLabel(project)} · Chưa quét`}
-        </p>
+        <div className={styles.headText}>
+          <h2 className="t-title-section" data-testid="backlog-project-title">{projectName(project)}</h2>
+          <p className={`${styles.muted} t-meta`}>
+            {scanned ? scanLine(project, project.lastPolledAt, formatTime(project.lastPolledAt ?? "", now)) : `${projectRefLabel(project)} · Chưa quét`}
+          </p>
+        </div>
+        <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
+          <IconPlus />
+          Thêm project
+        </Link>
       </header>
+      {!scanned && data.projects.length >= 2 ? (
+        <BacklogFilters projects={data.projects} selectedSeq={project.seq} state={state} counts={data.counts} onProjectChange={onProjectChange} onStateChange={onStateChange} showState={false} />
+      ) : null}
       {!scanned ? (
         <div className={styles.message} data-testid="backlog-not-scanned">
           <IconList size={28} strokeWidth={1.25} />

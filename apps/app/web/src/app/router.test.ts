@@ -21,6 +21,13 @@ describe("route của Issue Translator (URL đã khoá bởi toast ADR-0005 và 
     expect((await load("/onboarding")).routeId).toBe("/onboarding");
   });
 
+  it("/projects/new là wizard thêm project (013b); step và url hợp lệ được giữ", async () => {
+    const ok = await load("/projects/new?step=rules&url=https%3A%2F%2Fghes.example%2Forgs%2Fa%2Fprojects%2F1");
+    expect(ok.routeId).toBe("/projects/new");
+    expect(ok.router.state.matches.at(-1)?.search).toEqual({ step: "rules", url: "https://ghes.example/orgs/a/projects/1" });
+    expect((await load("/onboarding?step=confirm")).router.state.matches.at(-1)?.search).toEqual({ step: "confirm" });
+  });
+
   it("/issues/<encodeURIComponent(id)> giải mã id, kể cả + / =", async () => {
     const id = "MDU6SXNzdWUx+/ab=";
     const r = await load(`/issues/${encodeURIComponent(id)}`);

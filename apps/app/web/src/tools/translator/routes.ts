@@ -1,6 +1,7 @@
 import { createRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import { rootRoute } from "../../shared/router/root-route.ts";
+import { AddProjectPage } from "./features/add-project/index.ts";
 import { BacklogPage } from "./features/backlog/index.ts";
 import { InboxPage } from "./features/inbox/index.ts";
 import { IssueRoute } from "./features/issue-reader/index.ts";
@@ -21,15 +22,23 @@ export const inboxRoute = createRoute({
   },
   component: InboxPage,
 });
+const wizardSearch = z.object({
+  // Bước của wizard thêm project (013b) và URL đã dán; giá trị sai → bỏ (về bước đầu / ô trống).
+  step: z.enum(["env", "project", "rules", "confirm"]).optional().catch(undefined),
+  url: z.string().max(2000).optional().catch(undefined),
+});
 export const onboardingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/onboarding",
+  validateSearch: wizardSearch,
   // Đã có project → về Inbox (guard hai chiều, luôn hỏi lại server).
   beforeLoad: async ({ context }) => {
     if (guardTarget("/onboarding", await readOnboarding(context.queryClient)) === "/") throw redirect({ to: "/" });
   },
   component: OnboardingPage,
 });
+// Thêm project khi đã có project (013b): không guard, chưa có project vẫn mở được (wizard không có bước Môi trường).
+export const projectsNewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", validateSearch: wizardSearch, component: AddProjectPage });
 export const issueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/issues/$id", component: IssueRoute });
 export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", component: StatusPage });
 
@@ -51,4 +60,4 @@ export const backlogRoute = createRoute({
   component: BacklogPage,
 });
 
-export const translatorRoutes = [inboxRoute, onboardingRoute, backlogRoute, issueRoute, queueRoute, statusRoute] as const;
+export const translatorRoutes = [inboxRoute, onboardingRoute, backlogRoute, projectsNewRoute, issueRoute, queueRoute, statusRoute] as const;

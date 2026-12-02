@@ -11,7 +11,7 @@ export const translatorTool: ToolDefinition = {
   icon: IconTranslate,
   nav: [
     { label: "Inbox", icon: IconInbox, to: "/", testId: "nav-inbox", activeOn: ["/", "/issues/$id", "/onboarding"] },
-    { label: "Backlog", icon: IconList, to: "/backlog", testId: "nav-backlog", activeOn: ["/backlog"] },
+    { label: "Backlog", icon: IconList, to: "/backlog", testId: "nav-backlog", activeOn: ["/backlog", "/projects/new"] },
     { label: "Hàng đợi", icon: IconQueue, to: "/queue", testId: "nav-queue", activeOn: ["/queue"], useBadge: useQueuePausedBadge },
     { label: "Tình trạng", icon: IconActivity, to: "/status", testId: "nav-status", activeOn: ["/status"], useBadge: useStatusBadge },
   ],

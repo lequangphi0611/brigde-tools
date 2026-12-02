@@ -1,5 +1,9 @@
 .page { display: flex; flex-direction: column; gap: var(--space-3); }
-.head h2, .head p { margin: 0; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.headText { min-width: 0; }
+.headText h2, .headText p { margin: 0; }
+.addProject { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); color: var(--ai); font-size: 13px; line-height: 20px; font-weight: 500; text-decoration: none; }
+.addProject:hover { background: var(--ai-soft); }
 .muted { color: var(--ink-muted); margin: 0; }
 .list { list-style: none; margin: 0; padding: 0; }
 .message { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); padding: 64px var(--space-4); }

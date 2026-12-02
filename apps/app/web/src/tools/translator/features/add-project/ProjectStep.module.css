@@ -1,0 +1,9 @@
+.step { display: flex; flex-direction: column; gap: var(--space-4); }
+.step p { margin: 0; }
+.form { display: flex; flex-direction: column; gap: var(--space-2); }
+.urlRow { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.input { flex: 1 1 280px; min-width: 0; min-height: var(--control-h); padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 13px; }
+.input[aria-invalid="true"] { border-color: var(--status-failed); }
+.status { color: var(--ink-muted); min-height: 20px; }
+.summary { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+.repos { margin: 0; padding: 0; list-style: none; }
