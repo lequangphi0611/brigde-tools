@@ -207,3 +207,31 @@ describe("013a AC-2 migration 0010 giữ dữ liệu cũ", () => {
     expect(() => db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq) VALUES ('org:a/2', 'a', 'org', 2, 1)").run()).toThrow();
   });
 });
+
+describe("023 AC-2 migration 0011 issue_card", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+  const t = "2026-12-01T00:00:00Z";
+
+  it("nâng cấp từ 10: bảng issue_card rỗng, dữ liệu cũ không đổi", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(10));
+    expect(db.schemaVersion()).toBe(10);
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, baselined_at) VALUES ('org:a/1', 'a', 'org', 1, ?)").run(t);
+    db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I1', 'org:a/1', ?, 0, 0)").run(t);
+    db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded, repo, number, url, assignees) VALUES ('I2', 'org:a/1', ?, 0, 1, 'o/r', 1, 'u', '[]')").run(t);
+    db.raw.prepare("INSERT INTO project_issue (project_id, issue_id, closed, on_board) VALUES ('org:a/1', 'I1', 0, 1)").run();
+    const tables = ["issue", "content", "project_issue", "tracked_project"];
+    const before = tables.map((n) => db.raw.prepare(`SELECT * FROM ${n}`).all());
+    expect(runMigrations(db, upTo(11))).toEqual([11]);
+    expect(db.schemaVersion()).toBe(11);
+    expect(db.raw.prepare("SELECT count(*) n FROM issue_card").get()).toEqual({ n: 0 });
+    expect(tables.map((n) => db.raw.prepare(`SELECT * FROM ${n}`).all())).toEqual(before);
+  });
+
+  it("DB rỗng ở 10 lên 11 không lỗi", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(10));
+    expect(runMigrations(db, upTo(11))).toEqual([11]);
+  });
+});

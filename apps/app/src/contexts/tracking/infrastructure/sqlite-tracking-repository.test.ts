@@ -264,3 +264,44 @@ describe("migration 0008 + read state (006b)", () => {
     });
   });
 });
+
+describe("023 issue_card + listOnBoard", () => {
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  const p2 = { id: "user:x/2", owner: "x", ownerType: "user" as const, number: 2 };
+  const card = (issueId: string, over = {}) => ({ issueId, repo: "acme/web", number: 5, url: "https://h/5", title: "題", ghUpdatedAt: "2026-12-01T01:00:00Z", ...over });
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+    repo.ensureProject(p2);
+  });
+
+  it("saveIssueCard chèn/ghi đè, listIssueCards theo lô, không đụng hàng issue", () => {
+    repo.saveIssue(issue({ id: "E" }));
+    const before = repo.getIssue("E");
+    repo.saveIssueCard(card("E"));
+    expect(repo.listIssueCards(["E", "zz"])).toEqual(new Map([["E", card("E")]]));
+    repo.saveIssueCard(card("E", { title: "新" }));
+    expect(repo.listIssueCards(["E"]).get("E")?.title).toBe("新");
+    expect(repo.getIssue("E")).toEqual(before);
+    expect(repo.listIssueCards([])).toEqual(new Map());
+  });
+
+  it("listOnBoard: chỉ on_board = 1, đóng theo board này, kèm thẻ; project đã bỏ hoặc lạ → rỗng", () => {
+    for (const id of ["A", "B", "C", "R"]) repo.saveIssue(issue({ id }));
+    repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: pid, issueId: "B", closed: true, onBoard: true });
+    repo.saveProjectIssue({ projectId: pid, issueId: "R", closed: false, onBoard: false });
+    repo.saveProjectIssue({ projectId: p2.id, issueId: "B", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: p2.id, issueId: "C", closed: false, onBoard: true });
+    repo.saveIssueCard(card("B"));
+    const rows = repo.listOnBoard(pid);
+    expect(rows.map((r) => [r.issue.id, r.closedOnBoard, r.card?.issueId ?? null])).toEqual([["A", false, null], ["B", true, "B"]]);
+    expect(repo.listOnBoard(p2.id).map((r) => [r.issue.id, r.closedOnBoard])).toEqual([["B", false], ["C", false]]);
+    repo.removeProject(p2.id, "2026-12-01T00:00:00Z");
+    expect(repo.listOnBoard(p2.id)).toEqual([]);
+    expect(repo.listOnBoard("khong-co")).toEqual([]);
+  });
+});
+

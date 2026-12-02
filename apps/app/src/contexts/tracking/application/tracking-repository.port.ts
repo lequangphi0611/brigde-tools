@@ -1,5 +1,5 @@
 import type { Content } from "../domain/content.ts";
-import type { IssueBoard, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { ProjectPollRecord } from "../domain/poll-record.ts";
 import type { IssueReadState } from "../domain/read-state.ts";
 
@@ -51,6 +51,12 @@ export interface TrackingRepository {
   saveProjectIssue(row: ProjectIssue): void;
   /** Sau quét thành công: `onBoard = true` cho hàng của project có trong `presentIssueIds`, `false` cho hàng còn lại. Không tạo hàng. */
   setOnBoard(projectId: string, presentIssueIds: readonly string[]): void;
+  /** Chỉ đọc theo lô (023): thẻ của các issue đã cho; issue không có thẻ thì vắng trong map. */
+  listIssueCards(issueIds: readonly string[]): Map<string, IssueCard>;
+  /** Chèn hoặc ghi đè thẻ (theo `issueId`, issue phải tồn tại). Không đụng hàng `issue`. */
+  saveIssueCard(card: IssueCard): void;
+  /** Chỉ đọc (023): hàng `project_issue` có `onBoard = true` của project đang theo dõi (`removedAt = null`), theo issue id; project không theo dõi → rỗng. */
+  listOnBoard(projectId: string): OnBoardIssue[];
   /** Ghi `issue.closed` (đóng hiệu lực), không đụng cột khác. */
   setIssueClosed(issueId: string, closed: boolean): void;
   /** Chỉ đọc (008): issue đã tải nội dung (`contentsLoaded`) của MỌI project, `ghUpdatedAt` giảm dần (so bằng thời điểm), rồi `id`; tối đa `limit`. */

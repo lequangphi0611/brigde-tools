@@ -37,6 +37,25 @@ export interface ProjectIssue {
   readonly onBoard: boolean;
 }
 
+/** Thẻ issue (023, ADR-0022): thông tin hiển thị lấy từ lần quét board. Chỉ để liệt kê backlog, không tham gia quyết định theo dõi. */
+export interface IssueCard {
+  readonly issueId: string;
+  readonly repo: string;
+  readonly number: number;
+  readonly url: string;
+  readonly title: string;
+  /** `Issue.updatedAt` của lần quét gần nhất. */
+  readonly ghUpdatedAt: string;
+}
+
+/** Một dòng backlog của project: issue nằm trên board, đóng theo board này, thẻ (nếu có). */
+export interface OnBoardIssue {
+  readonly issue: StoredIssue;
+  /** Đóng trên board này (`ProjectIssue.closed`), khác đóng hiệu lực. */
+  readonly closedOnBoard: boolean;
+  readonly card: IssueCard | null;
+}
+
 /** `ProjectIssue` kèm trạng thái của project, để tính đóng hiệu lực và "ai giữ mốc". */
 export interface IssueBoard extends ProjectIssue {
   /** Project đang theo dõi (`removedAt = null`). */

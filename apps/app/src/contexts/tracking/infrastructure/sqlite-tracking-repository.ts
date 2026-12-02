@@ -1,7 +1,7 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
-import type { IssueBoard, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
 import { markRead, unreadAt, type IssueReadState } from "../domain/read-state.ts";
 
@@ -35,6 +35,17 @@ interface IssueRow {
   assignees: string | null;
   listening?: number | null;
 }
+
+interface IssueCardRow {
+  issue_id: string;
+  repo: string;
+  number: number;
+  url: string;
+  title: string;
+  gh_updated_at: string;
+}
+
+const toCard = (r: IssueCardRow): IssueCard => ({ issueId: r.issue_id, repo: r.repo, number: r.number, url: r.url, title: r.title, ghUpdatedAt: r.gh_updated_at });
 
 interface ReadStateRow {
   id: string;
@@ -240,6 +251,49 @@ export class SqliteTrackingRepository implements TrackingRepository {
       const want = present.has(r.issue_id) ? 1 : 0;
       if (want !== r.on_board) update.run(want, projectId, r.issue_id);
     }
+  }
+
+  listIssueCards(issueIds: readonly string[]): Map<string, IssueCard> {
+    const out = new Map<string, IssueCard>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw.prepare(`SELECT * FROM issue_card WHERE issue_id IN (${marks})`).all(...chunk) as unknown as IssueCardRow[];
+      for (const row of rows) out.set(row.issue_id, toCard(row));
+    }
+    return out;
+  }
+
+  saveIssueCard(card: IssueCard): void {
+    this.db.raw
+      .prepare(
+        `INSERT INTO issue_card (issue_id, repo, number, url, title, gh_updated_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (issue_id) DO UPDATE SET repo = excluded.repo, number = excluded.number, url = excluded.url, title = excluded.title, gh_updated_at = excluded.gh_updated_at`,
+      )
+      .run(card.issueId, card.repo, card.number, card.url, card.title, card.ghUpdatedAt);
+  }
+
+  listOnBoard(projectId: string): OnBoardIssue[] {
+    const rows = this.db.raw
+      .prepare(
+        `SELECT i.*, pi.closed AS pi_closed, c.repo AS c_repo, c.number AS c_number, c.url AS c_url, c.title AS c_title, c.gh_updated_at AS c_updated
+         FROM project_issue pi
+         JOIN tracked_project p ON p.id = pi.project_id AND p.removed_at IS NULL
+         JOIN issue i ON i.id = pi.issue_id
+         LEFT JOIN issue_card c ON c.issue_id = i.id
+         WHERE pi.project_id = ? AND pi.on_board = 1
+         ORDER BY i.id`,
+      )
+      .all(projectId) as unknown as Array<
+      IssueRow & { pi_closed: number; c_repo: string | null; c_number: number | null; c_url: string | null; c_title: string | null; c_updated: string | null }
+    >;
+    return rows.map((r) => ({
+      issue: toIssue(r),
+      closedOnBoard: r.pi_closed === 1,
+      card:
+        r.c_repo !== null && r.c_number !== null && r.c_url !== null && r.c_title !== null && r.c_updated !== null
+          ? { issueId: r.id, repo: r.c_repo, number: r.c_number, url: r.c_url, title: r.c_title, ghUpdatedAt: r.c_updated }
+          : null,
+    }));
   }
 
   setIssueClosed(issueId: string, closed: boolean): void {
