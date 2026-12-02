@@ -81,6 +81,8 @@ describe("createFileLineLog", () => {
     const fails: string[] = [];
     const log = createFileLineLog({ dir, clock, maxBytes: 4, onFailure: (l) => fails.push(l) });
     log.write("z");
+    log.write("y");
+    log.write("x");
     expect(fails).toHaveLength(1);
     expect(readFileSync(path.join(dir, "app.log"), "utf8")).toContain("z");
   });

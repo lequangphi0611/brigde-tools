@@ -37,16 +37,27 @@ export function createFileLineLog(options: FileLineLogOptions): FileLineLog {
   const onFailure = options.onFailure ?? ((line: string) => console.error(line));
   const filePath = path.join(options.dir, "app.log");
   const rotated = (n: number) => path.join(options.dir, `app.${n}.log`);
-  let failing = false;
+  let writeFailing = false;
+  let rotateFailing = false;
 
-  function fail(e: unknown): void {
-    if (failing) return;
-    failing = true;
+  function report(e: unknown): void {
     try {
       onFailure(`[log] FAIL code=${errorCode(e)}`);
     } catch {
       // không để lỗi in làm dừng app
     }
+  }
+
+  function failWrite(e: unknown): void {
+    if (writeFailing) return;
+    writeFailing = true;
+    report(e);
+  }
+
+  function failRotate(e: unknown): void {
+    if (rotateFailing) return;
+    rotateFailing = true;
+    report(e);
   }
 
   function rotateIfNeeded(): void {
@@ -66,8 +77,9 @@ export function createFileLineLog(options: FileLineLogOptions): FileLineLog {
         }
       }
       renameSync(filePath, rotated(1));
+      rotateFailing = false; // chỉ reset khi xoay thành công
     } catch (e) {
-      fail(e); // vẫn ghi vào app.log hiện tại, thử xoay lại ở lần sau
+      failRotate(e); // vẫn ghi vào app.log hiện tại, thử xoay lại ở lần sau
     }
   }
 
@@ -78,9 +90,9 @@ export function createFileLineLog(options: FileLineLogOptions): FileLineLog {
         mkdirSync(options.dir, { recursive: true });
         rotateIfNeeded();
         appendFileSync(filePath, `${options.clock.now().toISOString()} ${line}\n`, "utf8");
-        failing = false;
+        writeFailing = false;
       } catch (e) {
-        fail(e);
+        failWrite(e);
       }
     },
   };
