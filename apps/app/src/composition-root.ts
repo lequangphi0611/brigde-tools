@@ -32,6 +32,7 @@ import { cliConcurrency } from "./contexts/translation/infrastructure/cli-concur
 import { SqliteTranslationJobRepository } from "./contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { TrackingIssueContentReader } from "./contexts/translation/infrastructure/tracking-issue-content-reader.ts";
 import { ScriptedTranslator } from "./test-harness/scripted-translator.ts";
+import { TranslateNow, type TranslateNowResult } from "./contexts/translation/application/translate-now.ts";
 import { IssueListQuery } from "./queries/issue-list.ts";
 import { IssuePageQuery } from "./queries/issue-page.ts";
 import type { TrackingRepository } from "./contexts/tracking/application/tracking-repository.port.ts";
@@ -64,6 +65,8 @@ export interface Deps {
   storage: Database;
   /** Read model cho `/api/issues*` (008, ADR-0013). */
   queries: Queries;
+  /** Dịch ngay (011): use case ghi job; nhánh thật nudge worker sau commit khi có nội dung mới vào hàng đợi. */
+  translateNow: (issueId: string) => TranslateNowResult;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
   scheduler?: PollScheduler;
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
@@ -191,6 +194,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       log: () => {},
       classifyStorageError: classifyStorageFailure,
     });
+    const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
     const toastDispatcher = wireToasts({
       storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
       baseUrl: `http://localhost:${process.env.PORT ?? 4317}`,
@@ -204,6 +208,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       settings: new SqliteSettingStore(storage),
       storage,
       queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
+      translateNow: (issueId) => translateNowUseCase.run(issueId),
       harness: { storage, github, notifier, clock, pollCycle, translationWorker, scriptedTranslator, toastDispatcher },
     };
   }
@@ -240,6 +245,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     classifyStorageError: classifyStorageFailure,
     ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
   });
+  const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
   const platform = real.platform ?? process.platform;
   const notifier = real.notifier ?? (platform === "win32" ? new PowerShellToastNotifier() : new UnsupportedPlatformNotifier());
   const toastDispatcher = wireToasts({
@@ -268,6 +274,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     settings: new SqliteSettingStore(storage),
     storage,
     queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
+    translateNow: (issueId) => {
+      const result = translateNowUseCase.run(issueId); // đã commit
+      if (result.kind === "queued" && result.count > 0) translationWorker.nudge();
+      return result;
+    },
     scheduler,
     pollCycle,
     translationWorker,

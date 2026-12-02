@@ -117,3 +117,51 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
     ]);
   });
 });
+
+describe("011 AC-10 POST /api/issues/:id/translate-now", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const postNow = (id: string, init: RequestInit = { headers: JSON_HEADERS, body: "{}" }) =>
+    app.request(`/api/issues/${encodeURIComponent(id)}/translate-now`, { method: "POST", ...init });
+  /** Issue đã tải nội dung nhưng chưa dịch: BASELINE, B có comment cũ, rồi comment mới → title/body/C0 lưu im lặng. */
+  async function seedSilent() {
+    await post("/reset");
+    const b = (comments: unknown[], updatedAt: string) => snap("I_B", { number: 20, title: "古い課題", body: "古い説明", updatedAt, comments });
+    const c0 = { nodeId: "C_0", author: "tanaka", body: "古いコメント", createdAt: "2026-11-20T09:00:00Z", updatedAt: "2026-11-20T09:00:00Z" };
+    const c2 = { nodeId: "C_2", author: "tanaka", body: "新しいコメント", createdAt: "2026-11-21T09:00:00Z", updatedAt: "2026-11-21T09:00:00Z" };
+    await post("/github/issues", [b([c0], "2026-11-20T10:00:00Z"), snap("I_M", { number: 21, updatedAt: "2026-11-20T10:00:00Z" })]);
+    await post("/poll");
+    await post("/github/issues", [b([c0, c2], "2026-11-21T10:00:00Z"), snap("I_M", { number: 21, updatedAt: "2026-11-20T10:00:00Z" })]);
+    await post("/poll");
+    await post("/translate");
+  }
+
+  it("200 {queued: n}, lần hai {queued: 0}; GET có translateNow.count", async () => {
+    await seedSilent();
+    expect((await (await app.request("/api/issues/I_B")).json()).translateNow).toEqual({ count: 3 });
+    const res = await postNow("I_B");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ queued: 3 });
+    expect((await (await app.request("/api/issues/I_B")).json()).translateNow).toEqual({ count: 0 });
+    expect(await (await postNow("I_B")).json()).toEqual({ queued: 0 });
+    expect(deps.harness!.storage.raw.prepare("SELECT count(*) n FROM job_content").get()).toEqual({ n: 3 });
+  });
+
+  it("id không có → 404; issue chỉ có mốc → 200 {queued: 0}, count 0", async () => {
+    await seedSilent();
+    const missing = await postNow("khong-co");
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "issue_not_found" });
+    expect(await (await postNow("I_M")).json()).toEqual({ queued: 0 });
+    expect((await (await app.request("/api/issues/I_M")).json()).translateNow).toEqual({ count: 0 });
+  });
+
+  it("thiếu Content-Type hoặc form → 415 unsupported_media_type, không ghi job", async () => {
+    await seedSilent();
+    for (const init of [{ body: "{}" }, { headers: { "content-type": "application/x-www-form-urlencoded" }, body: "a=b" }]) {
+      const res = await postNow("I_B", init);
+      expect(res.status).toBe(415);
+      expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+    }
+    expect(deps.harness!.storage.raw.prepare("SELECT count(*) n FROM job").get()).toEqual({ n: 0 });
+  });
+});

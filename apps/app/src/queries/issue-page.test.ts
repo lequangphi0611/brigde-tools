@@ -67,7 +67,21 @@ describe("AC-23 IssuePageQuery", () => {
     expect(page.get("M")).toEqual({
       issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T },
       contents: [],
+      translateNow: { count: 0 },
     });
+  });
+
+  it("011 translateNow.count: theo translateNowSelection (chưa dịch, cũ, lỗi tính; rỗng, đang chờ, hiện hành không)", () => {
+    tracking.saveIssue(issue("A"));
+    tracking.upsertContents("A", [
+      content("title:A", "title", "t"), content("body:A", "body", ""), content("comment:c1", "comment", "c1", "2026-12-01T03:00:10Z"),
+      content("comment:c2", "comment", "c2", "2026-12-01T03:00:20Z"), content("comment:c3", "comment", "c3", "2026-12-01T03:00:30Z"),
+    ]);
+    expect(page.get("A")!.translateNow).toEqual({ count: 4 }); // body rỗng không tính
+    jobs.enqueue({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], reason: "new_comment", occurredAt: T });
+    expect(page.get("A")!.translateNow).toEqual({ count: 3 });
+    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A", "comment:c2", "comment:c3"], occurredAt: T });
+    expect(page.get("A")!.translateNow).toEqual({ count: 0 });
   });
 
   it("JSON không lộ hash, sourceHash, model, attempts", () => {

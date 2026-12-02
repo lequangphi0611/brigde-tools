@@ -10,7 +10,21 @@ describe("createApiRouter", () => {
     const api = createApiRouter(app);
     api.route("POST", "/api/x", { tool: "translator", access: "write" }, (c) => c.json({ ok: true }));
     expect(api.table).toEqual([{ method: "POST", path: "/api/x", tool: "translator", access: "write" }]);
-    expect((await app.request("/api/x", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/api/x", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
+  });
+
+  it("route write chỉ nhận Content-Type application/json (415, handler không chạy)", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app);
+    let calls = 0;
+    api.route("POST", "/api/x", { tool: "translator", access: "write" }, (c) => (calls++, c.json({ ok: true })));
+    for (const headers of [{}, { "content-type": "application/x-www-form-urlencoded" }, { "content-type": "text/plain" }]) {
+      const res = await app.request("/api/x", { method: "POST", headers, body: "a=b" });
+      expect(res.status).toBe(415);
+      expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+    }
+    expect(calls).toBe(0);
+    expect((await app.request("/api/x", { method: "POST", headers: { "content-type": "Application/JSON; charset=utf-8" }, body: "{}" })).status).toBe(200);
   });
 
   it("GET phải là read, read phải là GET", () => {
@@ -43,6 +57,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/health", "app", "read"],
       ["GET", "/api/issues", "translator", "read"],
       ["GET", "/api/issues/:id", "translator", "read"],
+      ["POST", "/api/issues/:id/translate-now", "translator", "write"],
     ]);
   });
 });

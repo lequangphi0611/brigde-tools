@@ -54,6 +54,11 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
     const view = id === undefined ? undefined : deps.queries.issuePage.get(id);
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
+  api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "write" }, (c) => {
+    const id = c.req.param("id");
+    const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id);
+    return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
+  });
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
   app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 

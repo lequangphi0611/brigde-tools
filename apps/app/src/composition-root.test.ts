@@ -364,6 +364,26 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.deps.storage.close();
   });
 
+  it("011 AC-10 translateNow: queued > 0 thì nudge worker đúng một lần sau commit, queued = 0 thì không", async () => {
+    const a = bootQueue();
+    const nudge = vi.spyOn(a.deps.translationWorker!, "nudge");
+    a.deps.scheduler!.start();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[poll\] OK/);
+    a.deps.scheduler!.stop();
+    a.deps.storage.raw.exec("DELETE FROM job"); // bỏ job new_issue để nội dung thành "chưa dịch"
+    nudge.mockClear();
+    expect(a.deps.translateNow("I_NODE-SECRET")).toEqual({ kind: "queued", count: 2 });
+    expect(nudge).toHaveBeenCalledTimes(1);
+    expect(a.deps.translateNow("I_NODE-SECRET")).toEqual({ kind: "queued", count: 0 });
+    expect(a.deps.translateNow("I_1")).toEqual({ kind: "queued", count: 0 }); // chỉ có mốc
+    expect(a.deps.translateNow("khong-co")).toEqual({ kind: "issue_not_found" });
+    expect(nudge).toHaveBeenCalledTimes(1);
+    a.deps.storage.close();
+  });
+
   it("chưa start(): nudge sau chu kỳ không lấy job nào", async () => {
     const a = bootQueue();
     a.deps.scheduler!.start();
