@@ -2,13 +2,14 @@ import { Component, memo, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
+import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { htmlBlockExtension } from "./markdown-html-blocks.ts";
 import styles from "./Markdown.module.css";
 type PluggableList = NonNullable<ComponentProps<typeof ReactMarkdown>["remarkPlugins"]>;
 
 /**
- * Renderer markdown an toàn cho body/comment (ADR-0014): GFM + HTML thô qua `rehype-raw`, rồi `rehype-sanitize`
+ * Renderer markdown an toàn cho body/comment (ADR-0014): GFM, xuống dòng đơn thành `<br>` như GitHub (`remark-breaks`, 024), HTML thô qua `rehype-raw`, rồi `rehype-sanitize`
  * (danh sách cho phép theo schema GitHub, bỏ script, style, iframe, thuộc tính on..., comment HTML). Không dùng `dangerouslySetInnerHTML`.
  * Chỉ `http(s):`/`mailto:` cho href, chỉ `http(s):` cho src; còn lại (kể cả URL tương đối) thành chữ thường.
  */
@@ -75,7 +76,7 @@ export const Markdown = memo(function Markdown({ text }: { readonly text: string
   return (
     <MarkdownBoundary key={text} text={text}>
       <div className={styles.md}>
-        <ReactMarkdown remarkPlugins={[remarkGfm, remarkNoHtmlFlow]} rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]} components={components}>
+        <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks, remarkNoHtmlFlow]} rehypePlugins={[rehypeRaw, [rehypeSanitize, schema]]} components={components}>
           {text}
         </ReactMarkdown>
       </div>

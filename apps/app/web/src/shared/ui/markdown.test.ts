@@ -14,6 +14,14 @@ describe("Markdown an toàn (ADR-0014)", () => {
     expect(out).toContain("<table>");
   });
 
+  it("xuống dòng đơn (\\n, \\r\\n) thành <br> như GitHub; dòng trống vẫn tách đoạn; code block không có <br> (024)", () => {
+    expect(html("一行目\n二行目\r\n三行目")).toMatch(/<p>一行目<br\/>\r?\n?二行目<br\/>\r?\n?三行目<\/p>/);
+    const out = html("段落1\n\n段落2\n\n```\na\nb\n```");
+    expect(out).toContain("<p>段落1</p>");
+    expect(out).toContain("<p>段落2</p>");
+    expect(out).toContain("<pre><code>a\nb\n</code></pre>");
+  });
+
   it("bỏ script, on*, comment HTML; link javascript: và tương đối thành chữ", () => {
     const out = html(
       [
