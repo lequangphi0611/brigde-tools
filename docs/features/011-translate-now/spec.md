@@ -367,18 +367,51 @@ E2E đã khoá: không spec nào phải sửa (phản biện 10). `pnpm e2e` to�
 - ADR cần viết: **ADR-0018 (Proposed)** lấy chi tiết một issue theo yêu cầu, ngoài `PollCycle` (`docs/architecture/adr/0018-on-demand-issue-load.md`). Phần Dịch ngay nằm trong khuôn ADR-0012/0017, ghi nhận vào ADR-0012 khi implement.
 
 ## UI (nếu có)
-Chờ bước design (GATE 2). Yêu cầu tối thiểu từ AC để designer chốt:
-- Nút `translate-now` trên trang issue khi `translateNow.count > 0`, kể cả khi có hộp "issue-closed"; vị trí (đầu trang / thanh trên cạnh "Hiển thị") do designer chọn. Có hiển thị số nội dung hay không (vd. "Dịch ngay (3)") — designer đề xuất; e2e chỉ dựa vào testid và tên bắt đầu bằng "Dịch ngay".
-- Đang gửi (POST chưa xong): nút `disabled` + `aria-busy="true"`; thường rất ngắn (không gọi `gh`).
-- Lỗi gửi: `translate-now-error` `role="alert"` (copy tạm ở AC-8); nút vẫn bấm được.
-- Sau khi gửi: không thông báo riêng (các khối chuyển "Đang chờ dịch" là đủ) — designer có thể đề xuất `role="status"` ngắn.
-- Không đổi các câu cố định của 008 đã khoá (phản biện 10). Tên nút tránh trùng "Thử lại", "Song song", "Chỉ tiếng Việt", "Xem bản gốc".
-- Chế độ "Chỉ tiếng Việt": nút vẫn hiện; khối chưa có bản Việt vẫn mở bản gốc như 008.
-- Cửa sổ hẹp 720px: nút không che trail / nhóm "Hiển thị".
-- **Ô mở issue bằng URL ở `/`** (vị trí trong thanh trên hay đầu vùng nội dung: designer chọn, Câu 13): `<form data-testid="open-issue-url">` + `<input type="url" data-testid="open-issue-url-input">` có nhãn + nút `open-issue-url-submit`; luôn hiện, kể cả khi Inbox rỗng (không ẩn `inbox-empty`); không có heading chứa chữ "Inbox"; Enter để gửi.
-- Đang mở (chờ `gh`, thường 0,5–3 giây, có thể tới timeout 60 giây mỗi lần gọi `gh`): nút `disabled` + `aria-busy="true"`; timeout phía web đủ dài (≥ 130 giây) để nhận `github_failed timeout` của server.
-- Lỗi: `open-issue-url-error` `role="alert"`, `data-error-code` (`invalid_url` / `wrong_host` / `not_issue_url` / `issue_not_found` / `issue_not_on_board` / `github_failed` / `network` khi app không phản hồi), `data-reason` khi `github_failed`. Copy cho từng mã + `GitHubFailureReason` (vd. `not_authenticated` → nhắc chạy `gh auth login`) chốt ở GATE 2. Lỗi biến mất khi sửa ô nhập hoặc gửi thành công.
-- Thành công: điều hướng tới `/issues/$id` (không tải lại trang), `invalidateQueries` danh sách.
+Canvas đã chốt GATE 2 (2026-12-02): https://claude.ai/artifact/BtXzP3pnfVnxtKw3Eg7SaR (13 artboard: 1a–1e trang issue, 2 issue đóng tối, 3 Dịch lại, 4 hẹp 720, 5a–5e Inbox + ô URL + bảng lỗi). Chỉ token (`var(--…)`), không thiếu token. Quy ước component: `apps/app/web/CLAUDE.md`.
+
+### Trang issue `/issues/:id`
+- `<header>` thành lưới `minmax(0,1fr) auto`, `column-gap: --space-6`: cột trái giữ nguyên 008 (h1, title JA, meta — h1 không chứa nút), cột phải căn đỉnh chứa nút. Màn < 900px: một cột, nút xuống dưới dòng meta, căn trái. Topbar không đổi.
+- Nút `translate-now`: `<button type="button">`, `Button variant="primary"` + `IconTranslate`, nhãn **"Dịch ngay (N)"** (N = `translateNow.count`), cùng nhãn cho ca Dịch lại khối "Dịch lỗi". Chỉ render khi N > 0, cả khi có hộp "issue-closed" và ở chế độ "Chỉ tiếng Việt".
+- Đang gửi: nút `disabled` + `aria-busy="true"`, nhãn giữ nguyên; `<span role="status">` luôn trong DOM (rỗng lúc rảnh) hiện "Đang gửi…". Giữ disabled tới khi `invalidateQueries` xong. `Button` thêm kiểu `:disabled` (nền `--surface-2`, chữ `--ink-muted`, viền trong suốt).
+- Đã gửi: `translate-now-done` (`role="status"`) thế chỗ nút: `queued > 0` → "Đã đưa N nội dung vào hàng đợi dịch."; `queued = 0` → "Không còn nội dung nào cần dịch."
+- Lỗi gửi: `Notice variant="error"` `translate-now-error` `role="alert"` ngay dưới header (trên hộp "Đã đóng"), một `<p>`: "Không gửi được yêu cầu dịch. Kiểm tra app còn đang chạy rồi thử lại." Không nút riêng; bấm lại thì xoá lỗi khi bắt đầu gửi.
+- Hộp "issue-closed": câu đã khoá của 008 giữ nguyên; khi có nút thêm dòng phụ "Nút “Dịch ngay” vẫn dịch được nội dung app đang lưu."
+- Khối nội dung: giữ nguyên 008, không thêm câu.
+
+### Trang `/` — form mở issue bằng URL
+- Đầu vùng nội dung, trên câu phụ và danh sách/khối rỗng (`inbox-empty` giữ nguyên); rộng tối đa `--measure`, `padding-bottom: --space-6`. Không có heading chứa "Inbox".
+- `<form noValidate data-testid="open-issue-url">` (bắt buộc `noValidate`, nếu không trình duyệt chặn "abc" và AC-17 không nhận `invalid_url`). Thứ tự: `<label for="open-issue-url-input" class="t-label">` "Mở issue bằng URL" → hàng [ô nhập flex 1 + nút + `role="status"`] → hộp lỗi → câu gợi ý (`t-meta`, `--ink-muted`).
+- Ô nhập `open-issue-url-input`: `<input type="url" id="open-issue-url-input" autocomplete="off" spellcheck="false">`, placeholder "https://…/owner/repo/issues/123", `aria-describedby` → hộp lỗi + câu gợi ý, `aria-invalid="true"` + viền `--status-failed` khi lỗi; vẫn sửa được khi đang mở.
+- Nút `open-issue-url-submit`: `type="submit"`, "Mở issue"; đang mở: `disabled` + `aria-busy="true"`, status "Đang lấy issue từ GitHub…".
+- Câu gợi ý: "Dán link issue từ board đang theo dõi, kể cả issue chưa có trong danh sách. App lấy nội dung mới nhất từ GitHub rồi mở trang issue."
+- Lỗi `open-issue-url-error`: `role="alert"`, `id` cho `aria-describedby`, `data-error-code`, `data-reason` chỉ khi `github_failed`. Dáng Notice error (`Notice` nhận thêm `data-*`); dòng 1 `t-body-strong` `--status-failed` + `IconWarn`, dòng 2 `t-meta` `--ink` (có `<code>`). Hai `<p>` → e2e kiểm bằng `data-error-code` + `toContainText` từng câu. Lỗi biến mất khi sửa ô nhập hoặc gửi thành công. Thành công: điều hướng `/issues/$id`, `invalidateQueries` danh sách.
+
+| `data-error-code` | Tiêu đề | Câu giải thích |
+|---|---|---|
+| `invalid_url` | "URL không hợp lệ." | "Dán đầy đủ link issue, dạng https://<máy chủ GitHub>/<owner>/<repo>/issues/<số>." |
+| `wrong_host` | "URL không thuộc máy chủ GitHub app đang theo dõi." | "App chỉ mở issue trên máy chủ đã cấu hình trong GH_HOST. Kiểm tra lại tên máy chủ trong link." |
+| `not_issue_url` | "Đây không phải link issue." | "Link cần có dạng …/<owner>/<repo>/issues/<số>. Link pull request hay trang repo không mở được." |
+| `issue_not_found` | "Không tìm thấy issue trên GitHub." | "Issue không tồn tại, bạn không có quyền xem, hoặc số này là pull request." |
+| `issue_not_on_board` | "Issue không nằm trên board đang theo dõi." | "App chỉ mở issue có trên board. Nếu issue vừa được thêm vào board, chờ chu kỳ poll sau rồi thử lại." |
+| `github_failed` | "Không lấy được issue từ GitHub." | theo `data-reason`, bảng dưới |
+| `network` (app không phản hồi) | "Không gửi được yêu cầu." | "App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại." |
+| `unknown` (thêm ở GATE 2: 500, `invalid_input`, mã lạ) | "Không mở được issue." | "Lỗi không rõ. Thử lại; nếu vẫn lỗi, xem log của app." |
+
+| `data-reason` (`github_failed`) | Câu giải thích |
+|---|---|
+| `not_authenticated` | "`gh` chưa đăng nhập vào máy chủ GitHub. Chạy `gh auth login --hostname <GH_HOST>` rồi thử lại." |
+| `scope_missing` | "Token của `gh` thiếu quyền. Chạy `gh auth refresh -s read:project --hostname <GH_HOST>` rồi thử lại." |
+| `gh_not_found` | "Không tìm thấy lệnh `gh` trên máy. Cài GitHub CLI, đăng nhập rồi khởi động lại app." |
+| `network` | "Không kết nối được tới máy chủ GitHub. Kiểm tra mạng hoặc VPN rồi thử lại." |
+| `timeout` | "GitHub phản hồi quá lâu. Thử lại sau ít phút." |
+| `process_failed` | "Lệnh `gh` bị lỗi. Thử lại; nếu vẫn lỗi, chạy `pnpm diagnose` để kiểm tra." |
+| `bad_output` | "Không đọc được kết quả từ `gh`. Thử lại; nếu vẫn lỗi, chạy `pnpm diagnose` để kiểm tra." |
+| còn lại | "Lỗi không rõ. Thử lại; nếu vẫn lỗi, chạy `pnpm diagnose` để kiểm tra." |
+
+`<GH_HOST>` hiển thị tên máy chủ thật. Timeout phía web ≥ 130 giây.
+
+### data-testid
+`translate-now`, `translate-now-done`, `translate-now-error`, `open-issue-url`, `open-issue-url-input`, `open-issue-url-submit`, `open-issue-url-error`. Không dùng `content-status`, `issue-row`; không nút tên "Thử lại", "Song song", "Chỉ tiếng Việt", "Xem bản gốc".
 
 ## Ngoài phạm vi
 - **Trang backlog** (xem toàn bộ issue trên board kể cả issue chỉ có mốc, mở rộng `scanProject` lấy title/số/repo) → **023** (M3), dùng lại `LoadIssueOnDemand` của 011.
@@ -449,3 +482,5 @@ Cỡ ước lượng: **M+, sát L** (13 bước, 25 AC: 16 e2e + 9 unit; 2 năn
 | GATE 1 — trả lời câu hỏi | 2026-12-02 | User trả lời 10 câu theo khuyến nghị: (1) phương án (b), thêm story 023 "Backlog: xem toàn bộ issue trên board" (M3) nhận phần issue chỉ có mốc; (2) unlisten bỏ khỏi 011, ghi vào 006b; (3) gộp Dịch lại + vá `input_too_large`; (4) tự kèm title/body dời sang 014; (5) issue đóng không gọi GitHub; (6) một nút; (7) không toast; (8) priority 2; (9) giữ copy 008, không re-lock; (10) `Content-Type: application/json` (415) cho route write, ghi quy ước vào `apps/app/src/CLAUDE.md`. Không AC nào đổi. Roadmap cập nhật dòng 006b, 011, 014, thêm 023. Spec vẫn draft |
 | Đổi phạm vi | 2026-12-02 | User gộp "mở issue bằng URL" vào 011 (023 chỉ còn trang backlog). Kiểm code: port chỉ có `scanProject` + `fetchIssueDetails(nodeIds)`, issue chỉ có mốc không có `repo`/`number` → method mới `fetchIssueByNumber`; `PollCycle` đọc lại + tính lại quyết định trong transaction → `LoadIssueOnDemand` theo cùng mẫu, ngữ nghĩa `refresh` một issue, mốc `max(M, snapshot.updatedAt)`, không `new_issue` (ADR-0018 Proposed). Thêm AC-15…25 (7 e2e, 4 unit), phản biện 14–21, harness `onBoard: false` + `failGitHub`; không re-lock (008 AC-19 vẫn đúng). Cập nhật `ubiquitous-language.md`, `tracking.md`, roadmap 011/023. Câu 11–17 chờ user. Cỡ M+ sát L. Spec vẫn draft |
 | GATE 1 — duyệt | 2026-12-02 | User trả lời Câu 11–17 theo khuyến nghị (từ chối issue ngoài board; luôn gọi GitHub; vị trí ô URL chốt ở GATE 2; chỉ mở trang; giữ Câu 5; hai lượt implementer một PR; chỉ URL đầy đủ). Không AC nào đổi. Spec approved (25 AC), ADR-0018 Proposed |
+| 2 Design | 2026-12-02 | Designer không có tool Artifact → dựng canvas HTML bằng token thật; orchestrator publish: https://claude.ai/artifact/BtXzP3pnfVnxtKw3Eg7SaR (13 artboard). Chờ GATE 2 |
+| GATE 2 — duyệt | 2026-12-02 | User duyệt canvas; chấp nhận nhãn "Dịch ngay (N)", thêm `translate-now-done`, dòng phụ trong hộp "issue-closed"; mã lỗi `unknown`. Mục UI cập nhật. AC không đổi hành vi |
