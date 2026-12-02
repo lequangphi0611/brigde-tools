@@ -260,7 +260,7 @@ describe("009 AC-23 /api/status*", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       state: "done",
-      checkedAt: "2026-01-01T00:00:00.000Z",
+      checkedAt: "2026-12-01T03:00:00.000Z",
       ghHost: "ghes.example",
       github: { status: "ok", login: "fake-user" },
       claudeCli: { status: "ok", version: "0.0.0-fake" },

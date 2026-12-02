@@ -1,12 +1,22 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
-import type { ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
+import type { NavBadge, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
+import { IconWarn } from "../../shared/ui/Icons.tsx";
 import styles from "./Sidebar.module.css";
 
 interface SidebarProps {
   readonly tools: readonly ToolDefinition[];
 }
 
+/** Mục có huy hiệu: gọi hook của tool ở component riêng (số hook cố định theo mục). */
+function BadgedNavLink({ item, useBadge }: { readonly item: ToolNavItem; readonly useBadge: () => NavBadge | null }) {
+  return <NavLinkView item={item} badge={useBadge()} />;
+}
+
 function NavLink({ item }: { readonly item: ToolNavItem }) {
+  return item.useBadge ? <BadgedNavLink item={item} useBadge={item.useBadge} /> : <NavLinkView item={item} badge={null} />;
+}
+
+function NavLinkView({ item, badge }: { readonly item: ToolNavItem; readonly badge: NavBadge | null }) {
   const matchRoute = useMatchRoute();
   const current = item.activeOn.some((to) => {
     try {
@@ -16,18 +26,34 @@ function NavLink({ item }: { readonly item: ToolNavItem }) {
     }
   });
   const Icon = item.icon;
+  const alertId = `${item.testId}-alert`;
+  const descId = `${alertId}-desc`;
   return (
-    <Link
-      to={item.to}
-      className={`${styles.item} t-ui`}
-      data-testid={item.testId}
-      activeOptions={{ exact: true }}
-      activeProps={{}}
-      {...(current ? { "aria-current": "page" as const } : { "aria-current": undefined })}
-    >
-      <Icon />
-      {item.label}
-    </Link>
+    <>
+      <Link
+        to={item.to}
+        className={`${styles.item} t-ui`}
+        data-testid={item.testId}
+        activeOptions={{ exact: true }}
+        activeProps={{}}
+        {...(current ? { "aria-current": "page" as const } : { "aria-current": undefined })}
+        {...(badge ? { "aria-describedby": descId } : {})}
+      >
+        <Icon />
+        {item.label}
+        {badge ? (
+          <span className={`${styles.badge} t-meta`} data-testid={alertId} aria-hidden="true">
+            <IconWarn size={12} />
+            {badge.count}
+          </span>
+        ) : null}
+      </Link>
+      {badge ? (
+        <span id={descId} className="sr-only">
+          {badge.description}
+        </span>
+      ) : null}
+    </>
   );
 }
 

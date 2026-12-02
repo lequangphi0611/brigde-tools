@@ -145,7 +145,7 @@ export class RecordingNotifier implements Notifier {
 }
 
 export class ControllableClock implements Clock {
-  static readonly INITIAL = "2026-01-01T00:00:00Z";
+  static readonly INITIAL = "2026-12-01T03:00:00Z";
   private current = new Date(ControllableClock.INITIAL);
   now() {
     return new Date(this.current);
