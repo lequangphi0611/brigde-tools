@@ -155,7 +155,7 @@ describe("011 AC-14 migration 0007 job_content nhận requested", () => {
     for (const [c, r] of [["c1", "new_issue"], ["c2", "new_comment"], ["c3", "edited"]] as const) {
       db.raw.prepare("INSERT INTO job_content (job_id, content_id, reason) VALUES (1, ?, ?)").run(c, r);
     }
-    expect(runMigrations(db, all)).toEqual([7]);
+    expect(runMigrations(db, upTo(7))).toEqual([7]);
     const rows = db.raw.prepare("SELECT content_id, reason FROM job_content ORDER BY rowid").all();
     expect(rows).toEqual([
       { content_id: "c1", reason: "new_issue" },

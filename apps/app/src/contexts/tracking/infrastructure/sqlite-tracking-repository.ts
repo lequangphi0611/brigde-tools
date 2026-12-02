@@ -2,6 +2,7 @@ import type { Database } from "../../../shared/infrastructure/sqlite/open-databa
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
 import type { StoredIssue, TrackedProject } from "../domain/issue.ts";
+import { markRead, unreadAt, type IssueReadState } from "../domain/read-state.ts";
 
 interface ProjectRow {
   id: string;
@@ -24,6 +25,14 @@ interface IssueRow {
   url: string | null;
   assignees: string | null;
 }
+
+interface ReadStateRow {
+  id: string;
+  unread_since: string | null;
+  last_translated_at: string | null;
+}
+
+const toReadState = (r: ReadStateRow): IssueReadState => ({ unreadSince: r.unread_since, lastTranslatedAt: r.last_translated_at });
 
 interface ContentRow {
   id: string;
@@ -173,5 +182,53 @@ export class SqliteTrackingRepository implements TrackingRepository {
       if (best === null || Date.parse(gh_updated_at) > Date.parse(best)) best = gh_updated_at;
     }
     return best;
+  }
+
+  getReadState(issueId: string): IssueReadState | undefined {
+    const row = this.db.raw.prepare("SELECT id, unread_since, last_translated_at FROM issue WHERE id = ?").get(issueId) as ReadStateRow | undefined;
+    return row && toReadState(row);
+  }
+
+  listReadStates(issueIds: readonly string[]): Map<string, IssueReadState> {
+    if (issueIds.length === 0) return new Map();
+    const marks = issueIds.map(() => "?").join(", ");
+    const rows = this.db.raw
+      .prepare(`SELECT id, unread_since, last_translated_at FROM issue WHERE id IN (${marks})`)
+      .all(...issueIds) as unknown as ReadStateRow[];
+    return new Map(rows.map((r) => [r.id, toReadState(r)] as const));
+  }
+
+  updateReadState(issueId: string, state: IssueReadState): void {
+    this.db.raw
+      .prepare("UPDATE issue SET unread_since = ?, last_translated_at = ? WHERE id = ?")
+      .run(state.unreadSince, state.lastTranslatedAt, issueId);
+  }
+
+  listUnread(limit: number): Array<{ issue: StoredIssue; readState: IssueReadState }> {
+    const rows = this.db.raw.prepare("SELECT * FROM issue WHERE unread_since IS NOT NULL ORDER BY id").all() as unknown as Array<IssueRow & ReadStateRow>;
+    const at = (s: IssueReadState): number => Date.parse(unreadAt(s) ?? "") || 0;
+    return rows
+      .map((r) => ({ issue: toIssue(r), readState: toReadState(r) }))
+      .sort((a, b) => at(b.readState) - at(a.readState) || (a.issue.id < b.issue.id ? -1 : a.issue.id > b.issue.id ? 1 : 0))
+      .slice(0, Math.max(0, limit));
+  }
+
+  countUnread(): number {
+    const row = this.db.raw.prepare("SELECT COUNT(*) AS n FROM issue WHERE unread_since IS NOT NULL").get() as { n: number };
+    return row.n;
+  }
+
+  markAllRead(upTo: string): number {
+    const rows = this.db.raw
+      .prepare("SELECT id, unread_since, last_translated_at FROM issue WHERE unread_since IS NOT NULL")
+      .all() as unknown as ReadStateRow[];
+    let marked = 0;
+    for (const r of rows) {
+      const result = markRead(toReadState(r), upTo);
+      if (!result.changed) continue;
+      this.updateReadState(r.id, result.state);
+      marked++;
+    }
+    return marked;
   }
 }
