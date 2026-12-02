@@ -163,10 +163,11 @@ export const CLAUDE_OK_NOTE = "Chỉ kiểm cấu hình và `--version`. Claude 
 
 // ── Poll ─────────────────────────────────────────────────────────────────────
 
-export type PollState = "unknown" | "ok" | "fail" | "overdue";
+export type PollState = "idle" | "unknown" | "ok" | "fail" | "overdue";
 
-/** Vừa FAIL vừa trễ → hiện theo FAIL. */
+/** Chưa có project (022) thắng mọi nhánh; vừa FAIL vừa trễ → hiện theo FAIL. */
 export function pollState(poll: StatusDto["poll"]): PollState {
+  if (!poll.configured) return "idle";
   if (poll.last === null) return "unknown";
   if (poll.last.status === "FAIL") return "fail";
   return poll.overdue ? "overdue" : "ok";
@@ -177,6 +178,7 @@ export const pollResultLabel = (status: PollStatusDto): string => POLL_RESULT[st
 
 export function pollBadge(poll: StatusDto["poll"]): BlockBadge {
   const state = pollState(poll);
+  if (state === "idle") return { tone: "neutral", label: "Chưa có project" };
   if (state === "unknown") return { tone: "neutral", label: "Chưa poll" };
   if (state === "fail") return { tone: "failed", label: "Lỗi" };
   if (state === "overdue") return { tone: "warning", label: "Poll đang trễ" };
