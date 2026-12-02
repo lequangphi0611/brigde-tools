@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { checkCliConfig } from "./cli-config.ts";
-import { fixedArgs, findEnvelope, runClaudeCli } from "./claude-cli-runner.ts";
+import { existsSync } from "node:fs";
+import { fixedArgs, findEnvelope, probeClaudeCliVersion, runClaudeCli } from "./claude-cli-runner.ts";
 
 const FAKE = fileURLToPath(new URL("./testing/fake-claude-cli.mjs", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "ghit-cli-test-"));
@@ -81,5 +82,54 @@ describe("checkCliConfig", () => {
   it("trên Windows từ chối .cmd/.bat", () => {
     expect(checkCliConfig({ command: "C:\\npm\\claude.cmd" }, "win32")).toMatchObject({ ok: false });
     expect(checkCliConfig({ command: "C:\\npm\\claude.cmd" }, "linux")).toMatchObject({ ok: true });
+  });
+});
+
+describe("probeClaudeCliVersion (009 AC-20)", () => {
+  const probeConfig = (mode: string, extra: string[] = []) => {
+    const record = join(dir, `probe-${mode}-${Math.random()}.jsonl`);
+    const config = { command: process.execPath, args: [FAKE, "--fake-mode", mode, "--fake-record", record, ...extra] };
+    const calls = () => readFileSync(record, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    return { config, calls };
+  };
+
+  it("argv = args của cấu hình + --version (không -p, không cờ cố định), stdin rỗng, cwd tạm rỗng đã xoá sau đó", async () => {
+    const { config, calls } = probeConfig("ok");
+    await expect(probeClaudeCliVersion(config)).resolves.toEqual({ ok: true, version: "0.0.0-fake (Claude Code)" });
+    const [call] = calls();
+    // argv ghi lại không gồm đường dẫn script (args[0])
+    expect(call.argv).toEqual([...config.args.slice(1), "--version"]);
+    expect(call.argv).not.toContain("-p");
+    expect(call.argv).not.toContain("--tools");
+    expect(call.argv).not.toContain("--output-format");
+    expect(call.stdin).toBe("");
+    expect(call.cwd).toMatch(/ghit-ai-/);
+    expect(existsSync(call.cwd)).toBe(false);
+  });
+
+  it("truyền env của cấu hình", async () => {
+    const { config, calls } = probeConfig("ok");
+    await probeClaudeCliVersion({ ...config, env: { FAKE_ENV_PROBE: "x" } });
+    expect(calls()[0].envProbe).toBe("x");
+  });
+
+  it("làm sạch phiên bản: dòng đầu, bỏ ký tự điều khiển, tối đa 80 ký tự; stdout rỗng → version null", async () => {
+    const long = "v".repeat(200);
+    await expect(probeClaudeCliVersion(probeConfig("ok", ["--fake-version", `\u001b[1m2.1.0\u0007 (Claude Code)`]).config)).resolves.toEqual({ ok: true, version: "[1m2.1.0 (Claude Code)" });
+    await expect(probeClaudeCliVersion(probeConfig("ok", ["--fake-version", long]).config)).resolves.toEqual({ ok: true, version: "v".repeat(80) });
+    await expect(probeClaudeCliVersion(probeConfig("ok", ["--fake-version", ""]).config)).resolves.toEqual({ ok: true, version: null });
+  });
+
+  it("command không tồn tại → not_found; exit ≠ 0 → process_failed (không trả stderr)", async () => {
+    await expect(probeClaudeCliVersion({ command: join(dir, "nope.exe"), args: [] })).resolves.toEqual({ ok: false, reason: "not_found" });
+    const r = await probeClaudeCliVersion(probeConfig("fail").config);
+    expect(r).toEqual({ ok: false, reason: "process_failed" });
+    expect(JSON.stringify(r)).not.toContain("not logged in");
+  });
+
+  it("hang → timeout (kill)", async () => {
+    const started = Date.now();
+    await expect(probeClaudeCliVersion(probeConfig("hang").config, { timeoutMs: 300 })).resolves.toEqual({ ok: false, reason: "timeout" });
+    expect(Date.now() - started).toBeLessThan(5_000);
   });
 });

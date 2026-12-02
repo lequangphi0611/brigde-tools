@@ -7,6 +7,7 @@
 //   batch-missing (bỏ segment cuối) · batch-extra (thêm id lạ) · batch-drop-placeholder (xoá ⟦1⟧ đầu tiên)
 //   · batch-result-text (JSON nằm trong `result`, không có structured_output).
 // Cờ: --fake-fail-on <n> (lần gọi thứ n theo số dòng record thì thoát lỗi như mode fail)
+//     --fake-version <text> (009: khi argv có `--version` in <text> thay vì phiên bản mặc định; mode fail/hang vẫn áp dụng)
 //     --fake-lock <file> (tạo độc quyền lúc bắt đầu, xoá khi kết thúc; đã có → thoát lỗi, phát hiện gọi song song).
 // Record: mỗi lần gọi một dòng JSON, có startedAt/endedAt (ms epoch; endedAt được ghi khi trả lời xong, hang/fail thì không có).
 import { appendFileSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
@@ -61,6 +62,10 @@ process.stdin.on("end", async () => {
   }
   if (mode === "garbage") return void process.stdout.write("not json at all");
   if (mode === "hang") return void setTimeout(() => {}, 1e9);
+  if (argv.includes("--version")) {
+    finishRecord();
+    return void process.stdout.write(opt("--fake-version", "0.0.0-fake (Claude Code)") + "\n");
+  }
   if (mode === "slow") await new Promise((r) => setTimeout(r, Number(opt("--fake-delay", "800"))));
 
   const done = (envelope) => {
