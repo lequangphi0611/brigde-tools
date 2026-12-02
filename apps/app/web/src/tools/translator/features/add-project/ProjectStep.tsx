@@ -88,6 +88,7 @@ export function ProjectStep({ titleRef, urlText, placeholder, pending, result, e
       </form>
       {error !== null && copy !== null ? (
         <Notice
+          flush
           variant="error"
           role="alert"
           id="wizard-project-error"

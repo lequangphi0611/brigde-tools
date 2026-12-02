@@ -11,15 +11,17 @@ interface NoticeProps extends DataAttributes {
   readonly testId?: string;
   /** `id` để `aria-describedby` của ô nhập trỏ tới. */
   readonly id?: string;
+  /** Bỏ khoảng cách dưới: dùng khi khối cha đã có `gap` (vd. bước wizard). */
+  readonly flush?: boolean;
   /** Hàng nút hành động dưới nội dung. */
   readonly actions?: ReactNode;
   readonly children: ReactNode;
 }
 
 /** Hộp thông báo trong trang: phân cấp bằng nền, không viền. */
-export function Notice({ variant = "default", role, title, testId, id, actions, children, ...data }: NoticeProps) {
+export function Notice({ variant = "default", role, title, testId, id, flush = false, actions, children, ...data }: NoticeProps) {
   return (
-    <div className={`${styles.notice} ${variant === "error" ? styles.error : variant === "warning" ? styles.warning : ""}`} role={role} id={id} data-testid={testId} {...data}>
+    <div className={`${styles.notice} ${variant === "error" ? styles.error : variant === "warning" ? styles.warning : ""} ${flush ? styles.flush : ""}`} role={role} id={id} data-testid={testId} {...data}>
       {title !== undefined ? <p className={`${styles.title} t-body-strong`}>{title}</p> : null}
       {children}
       {actions !== undefined ? <div className={styles.actions}>{actions}</div> : null}

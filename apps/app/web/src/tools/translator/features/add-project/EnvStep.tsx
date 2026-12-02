@@ -50,7 +50,7 @@ export function EnvStep({ titleRef, check }: EnvStepProps) {
       </p>
       {loadState === "loading" ? <p className="t-meta" aria-busy="true">Đang tải tình trạng môi trường…</p> : null}
       {loadState === "error" ? (
-        <Notice variant="error" role="alert" testId="wizard-env-error" title="Không đọc được tình trạng môi trường" actions={<Button variant="primary" onClick={check.retryLoad}>Thử lại</Button>}>
+        <Notice flush variant="error" role="alert" testId="wizard-env-error" title="Không đọc được tình trạng môi trường" actions={<Button variant="primary" onClick={check.retryLoad}>Thử lại</Button>}>
           <p>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
         </Notice>
       ) : null}
@@ -106,12 +106,12 @@ export function EnvStep({ titleRef, check }: EnvStepProps) {
         <RichText text="Máy chủ GitHub lấy từ biến môi trường `GH_HOST` lúc chạy app. Muốn đổi máy chủ, đặt lại `GH_HOST` rồi khởi động lại app." />
       </p>
       {gate.claudeWarning ? (
-        <Notice variant="warning" role="note" testId="wizard-env-claude-warning" title="Có thể tiếp tục">
+        <Notice flush variant="warning" role="note" testId="wizard-env-claude-warning" title="Có thể tiếp tục">
           <p>Project vẫn được thêm và quét; bản dịch sẽ lỗi tới khi sửa Claude CLI. Sửa xong, dịch lại các job lỗi ở trang Hàng đợi.</p>
         </Notice>
       ) : null}
       {recheck.failed ? (
-        <Notice variant="error" role="alert" testId="wizard-env-recheck-error" title="Không gửi được yêu cầu kiểm lại">
+        <Notice flush variant="error" role="alert" testId="wizard-env-recheck-error" title="Không gửi được yêu cầu kiểm lại">
           <p>App không phản hồi. Kết quả trên là của lần kiểm trước; kiểm tra app còn đang chạy rồi bấm “Kiểm lại”.</p>
         </Notice>
       ) : null}

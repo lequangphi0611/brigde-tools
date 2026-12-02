@@ -28,7 +28,7 @@ export function ConfirmStep({ titleRef, project, rules, error }: ConfirmStepProp
         <Fact label="Field trạng thái">{summary.field}</Fact>
         <Fact label="Cột đã đóng">{summary.closed}</Fact>
       </Facts>
-      <Notice role="note" testId="wizard-confirm-baseline-note">
+      <Notice flush role="note" testId="wizard-confirm-baseline-note">
         <p>Lần quét đầu chỉ lấy mốc: issue đang có trên board sẽ không được báo hay dịch. Chỉ issue mới và comment mới từ sau lúc đó.</p>
       </Notice>
       <p className="t-meta">Sau khi thêm, app quét board ngay; danh sách ở Backlog hiện ra sau vài giây.</p>
@@ -36,7 +36,7 @@ export function ConfirmStep({ titleRef, project, rules, error }: ConfirmStepProp
         <RichText text="Cột đã đóng chưa sửa được trong app. Muốn đổi sau này, khai báo project trong `config.json`." />
       </p>
       {error !== null && copy !== null ? (
-        <Notice variant="error" role="alert" testId="wizard-add-error" title={copy.title} data-error-code={error.code}>
+        <Notice flush variant="error" role="alert" testId="wizard-add-error" title={copy.title} data-error-code={error.code}>
           <p>{copy.hint}</p>
           {copy.backlogSeq !== null ? <Link to="/backlog" search={{ project: copy.backlogSeq }}>Mở Backlog của project này</Link> : null}
         </Notice>

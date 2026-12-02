@@ -5,3 +5,4 @@
 .actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .warning { background: var(--status-warning-bg); color: var(--ink); }
 .warning .title { color: var(--status-warning); }
+.flush { margin-bottom: 0; }
