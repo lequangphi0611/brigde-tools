@@ -181,7 +181,7 @@ test("AC-12 Lỗi khi tải nội dung từ backlog", async ({ page, harness }) 
 
   const res = await page.request.get("/api/issues/I_E");
   expect(res.ok()).toBe(true);
-  expect((await res.json()).contentsLoaded).toBe(false);
+  expect((await res.json()).issue.contentsLoaded).toBe(false);
 });
 
 test("AC-13 Mở issue đã tải nội dung từ backlog", async ({ page, harness }) => {
@@ -189,7 +189,7 @@ test("AC-13 Mở issue đã tải nội dung từ backlog", async ({ page, harne
   await openBacklog(page);
   await row(page, "I_A").getByTestId("backlog-row-title").click();
   await expect(page).toHaveURL(/\/issues\/I_A$/, T10);
-  await expect(page.locator("h1[data-testid='issue-title-ja']")).toHaveText("ログイン画面が崩れる", T10);
+  await expect(page.getByTestId("issue-title-ja")).toHaveText("ログイン画面が崩れる", T10);
 });
 
 test("AC-14 Nhiều project: issue trên hai board, đóng theo board", async ({ page, harness }) => {
