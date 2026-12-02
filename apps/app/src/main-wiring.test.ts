@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Deps } from "./composition-root.ts";
 import { wireMain } from "./main-wiring.ts";
+import { StorageError } from "./shared/infrastructure/sqlite/storage-error.ts";
 import type { StartupResult } from "./startup.ts";
 
 const clock = { now: () => new Date("2026-12-01T00:00:00.000Z") };
@@ -65,5 +66,32 @@ describe("wireMain (009 AC-25…AC-29)", () => {
   it("022 AC-3: config không có project vẫn lắp được (wireMain ok)", () => {
     const { result } = setup(undefined, { ...okStart, config: { project: null } } as unknown as StartupResult);
     expect(result.ok).toBe(true);
+  });
+
+  it("013a: StorageError khi lắp nhánh thật (đồng bộ project) → dòng [storage] FAIL, đóng DB, nhả khoá, exit 1", () => {
+    const calls: string[] = [];
+    const started = { ok: true, dataDir: "/data", config: {}, storage: { close: () => void calls.push("close") }, instanceLock: { release: () => void calls.push("release") } } as unknown as StartupResult;
+    const result = wireMain({
+      mode: undefined,
+      port: 4317,
+      startup: () => started,
+      createFileLog: (o) => ({ filePath: `${o.dir}/app.log`, write: () => {} }),
+      clock,
+      out: () => {},
+      buildDeps: (() => {
+        throw new StorageError("open_failed", "ghi project lỗi", { sqliteCode: 13 });
+      }) as never,
+    });
+    expect(result).toEqual({ ok: false, lines: ["[storage] FAIL open_failed sqlite=13: ghi project lỗi", expect.stringMatching(/^\[storage\] db=.*app\.db$/)], exitCode: 1 });
+    expect(calls).toEqual(["close", "release"]);
+  });
+
+  it("013a: lỗi không phải StorageError được ném tiếp (sau khi nhả tài nguyên)", () => {
+    const calls: string[] = [];
+    const started = { ok: true, dataDir: "/data", config: {}, storage: { close: () => void calls.push("close") }, instanceLock: { release: () => void calls.push("release") } } as unknown as StartupResult;
+    expect(() =>
+      wireMain({ mode: undefined, port: 1, startup: () => started, createFileLog: (o) => ({ filePath: o.dir, write: () => {} }), clock, out: () => {}, buildDeps: (() => { throw new Error("boom"); }) as never }),
+    ).toThrow("boom");
+    expect(calls).toEqual(["close", "release"]);
   });
 });

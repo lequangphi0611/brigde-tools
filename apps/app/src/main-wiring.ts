@@ -4,6 +4,8 @@ import type { LifecycleDeps } from "./lifecycle.ts";
 import type { startup as startupFn } from "./startup.ts";
 import type { FileLineLog, FileLineLogOptions } from "./shared/infrastructure/logging/file-line-log.ts";
 import { createTeeLog } from "./shared/infrastructure/logging/tee-log.ts";
+import { formatStorageError } from "./startup.ts";
+import { StorageError } from "./shared/infrastructure/sqlite/storage-error.ts";
 import { CONFIG_FILE_NAME } from "./shared/infrastructure/app-config.ts";
 import type { Clock } from "./shared/ports/clock.port.ts";
 
@@ -37,7 +39,20 @@ export function wireMain(options: WireMainOptions): WireMainResult {
   if (!started.ok) return { ok: false, lines: started.lines, exitCode: started.exitCode };
   const fileLog = options.createFileLog({ dir: path.join(started.dataDir, "logs"), clock: options.clock });
   const log = createTeeLog({ out: options.out, file: fileLog });
-  const deps = build(options.mode, { config: started.config, storage: started.storage, port: options.port, log, logFile: fileLog.filePath, configFile: path.join(started.dataDir, CONFIG_FILE_NAME) });
+  let deps: Deps;
+  try {
+    deps = build(options.mode, { config: started.config, storage: started.storage, port: options.port, log, logFile: fileLog.filePath, configFile: path.join(started.dataDir, CONFIG_FILE_NAME) });
+  } catch (e) {
+    // Lỗi lưu trữ khi lắp nhánh thật (vd. `SyncConfiguredProjects` ghi DB lúc khởi động, 013a): cùng dạng dòng với lỗi mở DB; nhả khoá + đóng DB.
+    try {
+      started.storage.close();
+    } catch {
+      /* đang thoát vì lỗi khác */
+    }
+    started.instanceLock.release();
+    if (e instanceof StorageError) return { ok: false, lines: formatStorageError(e, path.join(started.dataDir, "app.db")), exitCode: 1 };
+    throw e;
+  }
   const { environmentChecks: _checks, checkEnvironment, ...rest } = deps;
   return { ok: true, deps, lifecycleDeps: { ...rest, checkEnvironment, instanceLock: started.instanceLock }, log };
 }
