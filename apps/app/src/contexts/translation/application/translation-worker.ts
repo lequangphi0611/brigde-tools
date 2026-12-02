@@ -3,7 +3,9 @@ import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { DomainEventPublisher } from "../../../shared/ports/domain-event-publisher.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import { retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
+import type { EngineRunRecord } from "../domain/engine-run-record.ts";
 import type { ContentTranslation, JobErrorCode, JobItem, TranslationJob } from "../domain/translation-job.ts";
+import type { EngineRunRecordStore } from "./engine-run-record-store.port.ts";
 import type { IssueContentReader } from "./issue-content-reader.port.ts";
 import { formatQueueStartLine, formatTranslateLine, type TranslateOutcome, type TranslationReport } from "./translate-line.ts";
 import type { TranslationJobRepository } from "./translation-job-repository.port.ts";
@@ -20,6 +22,8 @@ export interface TranslationWorkerDeps {
   readonly concurrency: () => number;
   readonly policy: RetryPolicy;
   readonly log: (line: string) => void;
+  /** Ghi lần gọi engine cuối (009); bỏ qua thì không ghi. Lỗi ghi bị nuốt. */
+  readonly engineRuns?: EngineRunRecordStore;
   /** Phân loại lỗi lưu trữ: `undefined` = không phải lỗi lưu trữ. */
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
   /** Đồng hồ đo thời gian chạy (ms); mặc định `performance.now`. */
@@ -207,6 +211,15 @@ export class TranslationWorker {
     this.safeLog(formatTranslateLine(outcome));
   }
 
+  /** Ghi `EngineRunRecord`; lỗi ghi không bao giờ đổi kết quả job. */
+  private recordEngineRun(outcome: EngineRunRecord["outcome"]): void {
+    try {
+      this.deps.engineRuns?.record({ at: this.deps.clock.now().toISOString(), outcome });
+    } catch {
+      // nuốt
+    }
+  }
+
   /** `log` ném lỗi không bao giờ làm worker dừng hay sinh unhandled rejection. */
   private safeLog(line: string): void {
     try {
@@ -276,7 +289,9 @@ export class TranslationWorker {
         if (!result.segments.some((s) => s.id === c.contentId)) throw new Error("Translator không trả đủ đoạn");
       }
     } catch (e) {
-      return this.settleFailure(job, e instanceof TranslationFailure ? e.reason : "internal", ms());
+      const code: JobErrorCode = e instanceof TranslationFailure ? e.reason : "internal";
+      this.recordEngineRun(code);
+      return this.settleFailure(job, code, ms());
     }
 
     const translatedAt = now();
@@ -294,6 +309,7 @@ export class TranslationWorker {
       repository.complete(job.id, translations);
       publisher.publish([{ type: "TranslationReady", projectId: job.projectId, issueId: job.issueId, contents: items, occurredAt: translatedAt }]);
     });
+    if (result.model !== null) this.recordEngineRun("ok"); // trúng cache hết (engine=skipped) thì không gọi engine
     return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms() };
   }
 }

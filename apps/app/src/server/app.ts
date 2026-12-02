@@ -79,6 +79,13 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
         return c.json({ error: "github_failed", reason: result.reason }, 502);
     }
   });
+  // Trang tình trạng (009). GET không bao giờ kích hoạt kiểm (spawn); chỉ POST (write) mới chạy.
+  api.route("GET", "/api/status", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.get()));
+  api.route("GET", "/api/status/summary", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.summary()));
+  api.route("POST", "/api/status/checks", { tool: "translator", access: "write" }, async (c) => {
+    await deps.checkEnvironment(); // không bao giờ reject
+    return c.json(deps.queries.status.environment());
+  });
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
   app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
 

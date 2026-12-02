@@ -45,3 +45,9 @@ export const IconChevron = ({ size = 12, strokeWidth = 1.5 }: IconProps) => (
     <path d="M2.5 4.5L6 8l3.5-3.5" />
   </svg>
 );
+
+export const IconActivity = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M1.5 8h3l2-5 3 10 2-5h3" />
+  </svg>
+);

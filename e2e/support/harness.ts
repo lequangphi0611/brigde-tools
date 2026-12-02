@@ -23,6 +23,11 @@ export interface SeedIssue {
   onBoard?: false;
 }
 
+export type ClaudeCliProbeResult =
+  | { status: "ok"; version: string | null }
+  | { status: "config_problem"; code: string; field?: string }
+  | { status: "not_runnable"; reason: "not_found" | "timeout" | "process_failed" };
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -62,7 +67,11 @@ export class Harness {
   async failGitHub(count: number, reason: string) {
     await this.api.post("/__test__/github/failures", { data: { count, reason } });
   }
-  async toasts(): Promise<Array<{ title: string; body: string; openUrl: string }>> {
+  /** Đặt kết quả cho mọi lần kiểm Claude CLI kế tiếp (tới khi đặt lại hoặc reset). Mặc định: ok, version "0.0.0-fake". */
+  async setClaudeCliProbe(result: ClaudeCliProbeResult) {
+    await this.api.post("/__test__/claude-cli/probe", { data: result });
+  }
+  async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }
 }

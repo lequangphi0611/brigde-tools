@@ -1,0 +1,42 @@
+import path from "node:path";
+import { buildDeps, type Deps } from "./composition-root.ts";
+import type { LifecycleDeps } from "./lifecycle.ts";
+import type { startup as startupFn } from "./startup.ts";
+import type { FileLineLog, FileLineLogOptions } from "./shared/infrastructure/logging/file-line-log.ts";
+import { createTeeLog } from "./shared/infrastructure/logging/tee-log.ts";
+import type { Clock } from "./shared/ports/clock.port.ts";
+
+export interface WireMainOptions {
+  readonly mode: string | undefined;
+  readonly port: number;
+  readonly startup: () => ReturnType<typeof startupFn>;
+  readonly createFileLog: (options: FileLineLogOptions) => FileLineLog;
+  readonly clock: Clock;
+  readonly out: (line: string) => void;
+  readonly buildDeps?: typeof buildDeps;
+}
+
+export type WireMainResult =
+  | { readonly ok: true; readonly deps: Deps; readonly lifecycleDeps: LifecycleDeps; readonly log: (line: string) => void }
+  | { readonly ok: false; readonly lines: readonly string[]; readonly exitCode: number };
+
+/**
+ * Lắp phần phụ thuộc của `main.ts` (hàm thuần, test được). Fake: không startup, không file log, không kiểm môi trường khi
+ * khởi động. Nhánh thật: startup ok → log đi cả stdout lẫn `<dataDir>/logs/app.log`, kiểm môi trường một lần khi khởi động
+ * (009, AC-25…AC-29). Startup FAIL: không tạo file log.
+ */
+export function wireMain(options: WireMainOptions): WireMainResult {
+  const build = options.buildDeps ?? buildDeps;
+  if (options.mode === "fake") {
+    const deps = build("fake");
+    const { environmentChecks: _checks, checkEnvironment: _check, ...rest } = deps;
+    return { ok: true, deps, lifecycleDeps: rest, log: options.out };
+  }
+  const started = options.startup();
+  if (!started.ok) return { ok: false, lines: started.lines, exitCode: started.exitCode };
+  const fileLog = options.createFileLog({ dir: path.join(started.dataDir, "logs"), clock: options.clock });
+  const log = createTeeLog({ out: options.out, file: fileLog });
+  const deps = build(options.mode, { config: started.config, storage: started.storage, port: options.port, log, logFile: fileLog.filePath });
+  const { environmentChecks: _checks, checkEnvironment, ...rest } = deps;
+  return { ok: true, deps, lifecycleDeps: { ...rest, checkEnvironment, instanceLock: started.instanceLock }, log };
+}

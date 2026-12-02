@@ -10,6 +10,7 @@ describe("classifyGhFailure", () => {
     ["gh: Could not resolve to an Organization with the login of 'acme'.", "project_not_found"],
     ["Could not resolve to a User with the login of 'x'", "project_not_found"],
     ["Field 'projectV2' doesn't exist on type 'Organization'", "projects_v2_unsupported"],
+    ["Field 'projectsV2' doesn't exist on type 'User'", "projects_v2_unsupported"],
     ["error connecting to ghes.example.test: dial tcp 10.0.0.1:443: i/o timeout", "network"],
     ["tls: failed to verify certificate: x509: certificate signed by unknown authority", "network"],
     ["Get proxy: ENOTFOUND", "network"],

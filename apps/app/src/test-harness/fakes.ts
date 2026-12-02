@@ -17,6 +17,9 @@ import type { Notifier, Toast } from "../shared/ports/notifier.port.ts";
 /** Số item mỗi trang quét, khớp `items(first: 100)` của adapter thật. */
 export const SCAN_PAGE_SIZE = 100;
 
+/** Login mặc định của `FakeGitHub.checkAccess` và fake-gh (op `Viewer`). */
+export const FAKE_GH_LOGIN = "fake-user";
+
 export class FakeGitHub implements GitHubGateway {
   fixture: GitHubFixture = emptyFixture();
   private failures: { remaining: number; reason: GitHubFailureReason } | null = null;
@@ -68,6 +71,12 @@ export class FakeGitHub implements GitHubGateway {
   reset(): void {
     this.fixture = emptyFixture();
     this.failures = null;
+  }
+
+  /** 009: tài khoản `fake-user`; chịu `failNext` như các method khác. */
+  async checkAccess(): Promise<{ login: string }> {
+    this.maybeFail();
+    return { login: FAKE_GH_LOGIN };
   }
 
   async scanProject(_project: ProjectRef, options: ScanOptions): Promise<ProjectScan> {
@@ -136,7 +145,7 @@ export class RecordingNotifier implements Notifier {
 }
 
 export class ControllableClock implements Clock {
-  static readonly INITIAL = "2026-01-01T00:00:00Z";
+  static readonly INITIAL = "2026-12-01T03:00:00Z";
   private current = new Date(ControllableClock.INITIAL);
   now() {
     return new Date(this.current);

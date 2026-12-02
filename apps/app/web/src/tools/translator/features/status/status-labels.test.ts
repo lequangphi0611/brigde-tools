@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import type { EnvironmentDto, StatusDto } from "./api.ts";
+import {
+  claudeBadge,
+  claudeProblem,
+  engineBadge,
+  engineNote,
+  engineState,
+  githubBadge,
+  githubProblem,
+  githubState,
+  overdueTitle,
+  pollBadge,
+  pollFailSentence,
+  pollReasonLine,
+  pollState,
+  queueReasonRows,
+  splitCode,
+} from "./status-labels.ts";
+
+const env = (over: Partial<EnvironmentDto> = {}): EnvironmentDto => ({
+  state: "never",
+  checkedAt: null,
+  ghHost: "ghes.example",
+  github: null,
+  claudeCli: null,
+  claudeCliConfigPath: "/c.json",
+  ...over,
+});
+const poll = (over: Partial<StatusDto["poll"]> = {}): StatusDto["poll"] => ({ intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, ...over });
+
+describe("splitCode", () => {
+  it("tách đoạn mã giữa hai backtick", () => {
+    expect(splitCode("a `b` c")).toEqual([
+      { text: "a ", code: false },
+      { text: "b", code: true },
+      { text: " c", code: false },
+    ]);
+    expect(splitCode("`x`")).toEqual([{ text: "x", code: true }]);
+  });
+  it("không backtick hoặc backtick lẻ: chữ thường nguyên văn", () => {
+    expect(splitCode("abc")).toEqual([{ text: "abc", code: false }]);
+    expect(splitCode("a `b")).toEqual([{ text: "a `b", code: false }]);
+  });
+});
+
+describe("githubProblem", () => {
+  it("not_authenticated và scope_missing kèm lệnh với host", () => {
+    expect(githubProblem("not_authenticated", "h.example").hint.command).toBe("gh auth login --hostname h.example");
+    expect(githubProblem("scope_missing", "h.example").hint.command).toBe("gh auth refresh -s read:project --hostname h.example");
+  });
+  it("network nêu host trong câu, không có lệnh", () => {
+    const p = githubProblem("network", "h.example");
+    expect(p.hint.command).toBeNull();
+    expect(p.hint.text).toContain("`h.example`");
+  });
+  it("mã lạ và bad_output rơi về câu process_failed", () => {
+    expect(githubProblem("zzz", "h").sentence).toBe("Lệnh `gh` bị lỗi");
+    expect(githubProblem("toString", "h").sentence).toBe("Lệnh `gh` bị lỗi");
+  });
+});
+
+describe("trạng thái và huy hiệu GitHub / Claude", () => {
+  it("chưa kiểm, đang kiểm lần đầu, ok, lỗi", () => {
+    expect(githubState(env())).toBe("unknown");
+    expect(githubBadge(env()).label).toBe("Chưa kiểm");
+    expect(githubBadge(env({ state: "checking" })).label).toBe("Đang kiểm…");
+    expect(githubBadge(env({ github: { status: "ok", login: "u" } }))).toEqual({ tone: "ok", label: "Đã đăng nhập" });
+    expect(githubState(env({ github: { status: "fail", reason: "network" } }))).toBe("fail");
+    expect(claudeBadge(env({ claudeCli: { status: "ok", version: null } }))).toEqual({ tone: "ok", label: "Chạy được" });
+    expect(claudeBadge(env({ claudeCli: { status: "not_runnable", reason: "timeout" } })).tone).toBe("failed");
+  });
+});
+
+describe("claudeProblem", () => {
+  it("config_invalid nêu field và quy tắc", () => {
+    const p = claudeProblem({ status: "config_problem", code: "config_invalid", field: "timeoutSeconds" });
+    expect(p.sentence).toContain("`timeoutSeconds`");
+    expect(p.hint.text).toContain("từ 10 đến 1800");
+    expect(p.hint.text?.endsWith("Sửa xong bấm “Kiểm lại”.")).toBe(true);
+  });
+  it("config_invalid không field hoặc field lạ", () => {
+    expect(claudeProblem({ status: "config_problem", code: "config_invalid" }).sentence).toBe("File cấu hình Claude CLI sai định dạng");
+    expect(claudeProblem({ status: "config_problem", code: "config_invalid", field: "toString" }).hint.text).toBe("Sửa xong bấm “Kiểm lại”.");
+  });
+  it("forbidden_flag nêu args; not_runnable theo lý do", () => {
+    expect(claudeProblem({ status: "config_problem", code: "forbidden_flag", field: "args" }).sentence).toContain("args");
+    expect(claudeProblem({ status: "not_runnable", reason: "not_found" }).sentence).toBe("Không chạy được lệnh trong cấu hình");
+    expect(claudeProblem({ status: "not_runnable", reason: "timeout" }).sentence).toContain("quá thời gian");
+    expect(claudeProblem({ status: "not_runnable", reason: "process_failed" }).sentence).toContain("thoát với lỗi");
+  });
+  it("config_missing và config_not_json", () => {
+    expect(claudeProblem({ status: "config_problem", code: "config_missing" }).sentence).toBe("Chưa có file cấu hình Claude CLI");
+    expect(claudeProblem({ status: "config_problem", code: "config_not_json" }).sentence).toContain("không phải JSON");
+  });
+});
+
+describe("poll", () => {
+  const at = "2026-12-01T03:00:00.000Z";
+  it("chưa poll, ok, trễ, lỗi; lỗi thắng trễ", () => {
+    expect(pollState(poll())).toBe("unknown");
+    expect(pollBadge(poll()).label).toBe("Chưa poll");
+    expect(pollState(poll({ last: { finishedAt: at, status: "OK" } }))).toBe("ok");
+    expect(pollBadge(poll({ last: { finishedAt: at, status: "BASELINE" } })).label).toBe("Lấy mốc");
+    expect(pollState(poll({ last: { finishedAt: at, status: "OK" }, overdue: true }))).toBe("overdue");
+    expect(pollBadge(poll({ last: { finishedAt: at, status: "OK" }, overdue: true })).tone).toBe("warning");
+    expect(pollState(poll({ last: { finishedAt: at, status: "FAIL", reason: "internal" }, overdue: true }))).toBe("fail");
+  });
+  it("câu lỗi theo mã", () => {
+    expect(pollFailSentence("github:network", "h")).toBe("Chu kỳ cuối lỗi: Không kết nối được `GH_HOST`");
+    expect(pollFailSentence("storage", "h")).toContain("cơ sở dữ liệu");
+    expect(pollFailSentence("internal", "h")).toContain("nội bộ");
+    expect(pollFailSentence(undefined, "h")).toBe("Chu kỳ cuối lỗi");
+  });
+  it("dòng mã: chỉ mã github nhắc khối GitHub", () => {
+    expect(pollReasonLine("github:network")).toContain("xem gợi ý ở khối GitHub");
+    expect(pollReasonLine("internal")).toBe("Mã lỗi `internal`. App tự thử lại ở chu kỳ sau.");
+  });
+  it("tiêu đề trễ = 3 × chu kỳ", () => expect(overdueTitle(5)).toBe("Không có chu kỳ mới trong hơn 15 phút"));
+});
+
+describe("queueReasonRows", () => {
+  it("mã đã biết theo thứ tự cố định, mã lạ xếp sau, bỏ số 0", () => {
+    expect(queueReasonRows({ timeout: 2, zeta: 1, input_too_large: 1, alpha: 3, bad_output: 0 })).toEqual([
+      { code: "input_too_large", count: 1 },
+      { code: "timeout", count: 2 },
+      { code: "alpha", count: 3 },
+      { code: "zeta", count: 1 },
+    ]);
+    expect(queueReasonRows({})).toEqual([]);
+  });
+});
+
+describe("lần gọi Claude cuối", () => {
+  const run = (outcome: string) => ({ at: "2026-12-01T03:00:00.000Z", outcome });
+  it("trạng thái: chưa gọi, ok, input_too_large là ok, lỗi khác là fail", () => {
+    expect(engineState(null)).toBe("unknown");
+    expect(engineState(run("ok"))).toBe("ok");
+    expect(engineState(run("input_too_large"))).toBe("ok");
+    expect(engineState(run("timeout"))).toBe("fail");
+  });
+  it("huy hiệu: input_too_large trung tính", () => {
+    expect(engineBadge(run("ok"))).toEqual({ tone: "ok", label: "Thành công" });
+    expect(engineBadge(run("input_too_large"))).toEqual({ tone: "neutral", label: "Nội dung quá dài" });
+    expect(engineBadge(run("timeout")).tone).toBe("failed");
+  });
+  it("ghi chú theo mã", () => {
+    expect(engineNote("timeout")).toBe("Job tự thử lại theo lịch. Tăng `timeoutSeconds` trong file cấu hình Claude CLI nếu lặp lại.");
+    expect(engineNote("input_too_large")).toContain("Claude CLI vẫn chạy bình thường");
+  });
+});

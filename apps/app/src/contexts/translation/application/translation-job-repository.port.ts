@@ -63,6 +63,8 @@ export interface TranslationJobRepository {
   /** `next_attempt_at` nhỏ nhất của các job `queued` có `next_attempt_at > now` (hẹn timer của worker); không có thì `undefined`. */
   earliestNextAttemptAt(now: string): string | undefined;
   counts(): JobCounts;
+  /** Chỉ đọc (009): số job `failed` theo `lastError`; chỉ gồm mã có ít nhất một job. */
+  failedCountsByReason(): Partial<Record<JobErrorCode, number>>;
   get(jobId: number): TranslationJob | undefined;
   /** Mọi job theo `id` (cho test, 009). */
   list(): TranslationJob[];

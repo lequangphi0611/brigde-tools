@@ -12,6 +12,15 @@ runGitHubGatewayContract("FakeGitHub", {
   },
 });
 
+describe("FakeGitHub.checkAccess (009)", () => {
+  it("chịu failNext: ném GitHubFailure đúng mã rồi trở lại bình thường (đếm cả checkAccess)", async () => {
+    const fake = new FakeGitHub();
+    fake.failNext(1, "not_authenticated");
+    await expect(fake.checkAccess()).rejects.toMatchObject({ reason: "not_authenticated" });
+    await expect(fake.checkAccess()).resolves.toEqual({ login: "fake-user" });
+  });
+});
+
 describe("FakeGitHub (harness)", () => {
   it("seedIssues: comment mặc định [], board không có Status", async () => {
     const fake = new FakeGitHub();

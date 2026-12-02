@@ -10,14 +10,14 @@ startup.ts, lifecycle.ts, main.ts   # khởi động (khoá instance, config, DB
 server/app.ts         # Hono: kiểm Host, CSP, /api/* (qua createApiRouter), /__test__ (chỉ fake), file tĩnh web/dist
 server/api-route.ts   # đăng ký route /api/* kèm { tool, access } (ADR-0017)
 queries/              # read model cho UI, ghép nhiều context, chỉ đọc (ADR-0013)
-contexts/<ctx>/
+contexts/<ctx>/        # tracking, translation, notification, operations (009: kiểm môi trường `gh` + Claude CLI, statusProblems; không bảng, không event)
   domain/             # thuần: kiểu, invariant, hàm quyết định. Không I/O, không Date.now, không import ngoài domain
   application/        # use case, handler event, worker; *.port.ts khai báo port của context
   infrastructure/     # adapter: sqlite-*-repository, adapter hệ ngoài (gh-cli/, powershell-toast/), testing/ (process giả)
 shared/
   ports/              # port hệ ngoài dùng chung: GitHubGateway, Notifier, Clock, UnitOfWork, SettingStore, DomainEventPublisher
   events/             # kiểu domain event (chỉ ID + lý do)
-  infrastructure/     # sqlite/ (mở DB, migration, UoW), events/ (bus), config, data-dir, instance-lock
+  infrastructure/     # sqlite/ (mở DB, migration, UoW), events/ (bus), logging/ (file log xoay vòng, tee; chỉ nhánh thật), config, data-dir, instance-lock
 test-harness/         # fake + route /__test__ cho APP_ADAPTERS=fake
 cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test)
 ```
@@ -56,7 +56,7 @@ cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test
 - Repository adapter `sqlite-<x>-repository.ts` nằm trong `infrastructure/` của context sở hữu bảng. Context không đọc bảng của context khác.
 - Test repository chạy trên SQLite `:memory:` thật (`openAppStorage`), không mock DB.
 
-**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`). Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
+**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[check]`). Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
 
 ## HTTP API (`server/app.ts`)
 - Route chỉ: parse/validate input (`zod`) → gọi `queries/` (đọc) hoặc use case application (ghi) → trả DTO JSON. Không logic nghiệp vụ, không đọc repository trực tiếp để trả UI.

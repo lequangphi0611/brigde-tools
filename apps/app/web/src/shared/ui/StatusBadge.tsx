@@ -1,7 +1,7 @@
 import type { ComponentPropsWithoutRef } from "react";
 import styles from "./StatusBadge.module.css";
 
-export type StatusTone = "translating" | "failed" | "neutral";
+export type StatusTone = "translating" | "failed" | "neutral" | "ok" | "warning";
 
 interface StatusBadgeProps extends Omit<ComponentPropsWithoutRef<"span">, "className" | "style"> {
   readonly tone: StatusTone;

@@ -7,6 +7,8 @@ export interface LifecycleDeps {
   /** Bộ gửi toast (007, chỉ nhánh thật): `start` sau worker, `stop` chờ lần gửi đang chạy xong trước khi đóng DB. */
   readonly toastDispatcher?: { start(): void; stop(): Promise<void> };
   readonly scheduler?: { start(): void; stop(): void };
+  /** Kiểm môi trường (009, chỉ nhánh thật): chạy một lần sau `scheduler.start()`, không chờ. Việc in `[check]` do `checkEnvironment` lo (một chỗ); lifecycle chỉ truyền `shouldLog` để không in sau khi bắt đầu tắt. */
+  readonly checkEnvironment?: (options: { shouldLog: () => boolean }) => Promise<unknown>;
   readonly storage: { close(): void };
   /** Khoá một instance (007a, chỉ nhánh thật); nhả sau khi đóng DB. */
   readonly instanceLock?: { release(): void };
@@ -31,7 +33,7 @@ export function formatListenError(error: unknown, port: number): string {
 }
 
 export interface Lifecycle {
-  /** Gọi khi server đã bind cổng: recover → worker.start → toastDispatcher.start → scheduler.start. Chế độ fake (không có worker/scheduler): không làm gì. */
+  /** Gọi khi server đã bind cổng: recover → worker.start → toastDispatcher.start → scheduler.start → kiểm môi trường (không chờ). Chế độ fake (không có worker/scheduler): không làm gì. */
   onListening(): void;
   /** Gọi khi server lỗi bind cổng: in một dòng FAIL, đóng DB, thoát 1; không recover/worker/scheduler. */
   onServerError(error: unknown, port: number): void;
@@ -77,6 +79,17 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
     else finish();
   }
 
+  /** Kiểm một lần, không chờ; lỗi (kể cả đồng bộ) không dừng app. */
+  function startEnvironmentCheck(): void {
+    const check = deps.checkEnvironment;
+    if (!check) return;
+    try {
+      void check({ shouldLog: () => !shuttingDown }).catch(() => undefined);
+    } catch {
+      // không làm thoát app
+    }
+  }
+
   return {
     onListening() {
       if (shuttingDown) return;
@@ -95,6 +108,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
       }
       deps.toastDispatcher?.start();
       deps.scheduler?.start();
+      startEnvironmentCheck();
     },
     onServerError(error, port) {
       if (shuttingDown) return;

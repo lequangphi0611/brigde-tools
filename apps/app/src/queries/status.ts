@@ -1,0 +1,124 @@
+import type { Clock } from "../shared/ports/clock.port.ts";
+import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
+import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
+import type { ClaudeCliCheck, EnvironmentState, GitHubCheck } from "../contexts/operations/domain/environment-report.ts";
+import { statusProblems, type StatusProblem } from "../contexts/operations/domain/status-problems.ts";
+import type { PollRecordStore } from "../contexts/tracking/application/poll-record-store.port.ts";
+import { pollOverdue } from "../contexts/tracking/domain/poll-overdue.ts";
+import type { PollRecordStatus } from "../contexts/tracking/domain/poll-record.ts";
+import type { EngineRunRecordStore } from "../contexts/translation/application/engine-run-record-store.port.ts";
+import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
+import type { JobErrorCode } from "../contexts/translation/domain/translation-job.ts";
+
+/** Khối `environment` của `GET /api/status` và `POST /api/status/checks` (009). Không có stderr, `env`, hay nội dung issue. */
+export interface EnvironmentView {
+  readonly state: "never" | "checking" | "done";
+  readonly checkedAt: string | null;
+  readonly ghHost: string;
+  readonly github: GitHubCheck | null;
+  readonly claudeCli: ClaudeCliCheck | null;
+  readonly claudeCliConfigPath: string;
+}
+
+/** DTO của trang tình trạng (009); JSON của `GET /api/status` đúng hình này. */
+export interface StatusView {
+  readonly environment: EnvironmentView;
+  readonly poll: {
+    readonly intervalMin: number;
+    readonly last: { readonly finishedAt: string; readonly status: PollRecordStatus; readonly reason?: string } | null;
+    readonly lastSuccessAt: string | null;
+    readonly overdue: boolean;
+  };
+  readonly queue: {
+    readonly queued: number;
+    readonly running: number;
+    readonly failed: number;
+    readonly failedByReason: Partial<Record<JobErrorCode, number>>;
+  };
+  readonly lastEngineRun: { readonly at: string; readonly outcome: "ok" | JobErrorCode } | null;
+  readonly problems: readonly StatusProblem[];
+  /** Đường dẫn file log (nhánh thật); null ở fake. */
+  readonly logFile: string | null;
+}
+
+export interface StatusSummaryView {
+  readonly problems: readonly StatusProblem[];
+}
+
+export interface StatusQueryDeps {
+  readonly environmentChecks: Pick<EnvironmentChecks, "current">;
+  readonly pollRecords: PollRecordStore;
+  readonly engineRuns: EngineRunRecordStore;
+  readonly jobs: Pick<TranslationJobRepository, "counts" | "failedCountsByReason">;
+  readonly unitOfWork: UnitOfWork;
+  readonly clock: Clock;
+  readonly pollIntervalMin: number;
+  readonly ghHost: string;
+  readonly claudeCliConfigPath: string;
+  readonly logFile: string | null;
+}
+
+/**
+ * Read model (ADR-0013) của trang tình trạng và huy hiệu sidebar (009). Chỉ đọc: không bao giờ kích hoạt kiểm môi trường
+ * (spawn) và không ghi. `problems` dùng chung hàm thuần `statusProblems` cho cả `get()` và `summary()`.
+ */
+export class StatusQuery {
+  constructor(private readonly deps: StatusQueryDeps) {}
+
+  private environmentView(env: EnvironmentState): EnvironmentView {
+    const { state, last } = env;
+    return {
+      state,
+      checkedAt: last?.checkedAt ?? null,
+      ghHost: this.deps.ghHost,
+      github: last?.github ?? null,
+      claudeCli: last?.claudeCli ?? null,
+      claudeCliConfigPath: this.deps.claudeCliConfigPath,
+    };
+  }
+
+  environment(): EnvironmentView {
+    return this.environmentView(this.deps.environmentChecks.current());
+  }
+
+  summary(): StatusSummaryView {
+    const lastPoll = this.deps.pollRecords.last();
+    return { problems: this.problems(this.deps.environmentChecks.current(), lastPoll, this.overdue(lastPoll), this.deps.engineRuns.last()) };
+  }
+
+  get(): StatusView {
+    const { deps } = this;
+    // Mỗi nguồn đọc đúng một lần để `problems` và các phần khác của view nhất quán với nhau.
+    const env = deps.environmentChecks.current();
+    const lastPoll = deps.pollRecords.last();
+    const engine = deps.engineRuns.last();
+    const overdue = this.overdue(lastPoll);
+    const { counts, failedByReason } = deps.unitOfWork.run(() => ({ counts: deps.jobs.counts(), failedByReason: deps.jobs.failedCountsByReason() }));
+    return {
+      environment: this.environmentView(env),
+      poll: {
+        intervalMin: deps.pollIntervalMin,
+        last: lastPoll,
+        lastSuccessAt: deps.pollRecords.lastSuccessAt(),
+        overdue,
+      },
+      queue: { queued: counts.queued, running: counts.running, failed: counts.failed, failedByReason },
+      lastEngineRun: engine,
+      problems: this.problems(env, lastPoll, overdue, engine),
+      logFile: deps.logFile,
+    };
+  }
+
+  private overdue(lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>): boolean {
+    return pollOverdue(lastPoll?.finishedAt ?? null, this.deps.pollIntervalMin, this.deps.clock.now().toISOString());
+  }
+
+  private problems(
+    environment: EnvironmentState,
+    lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>,
+    pollOverdue: boolean,
+    lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
+  ): StatusProblem[] {
+    return statusProblems({ environment, lastPoll, pollOverdue, lastEngineRun });
+  }
+}

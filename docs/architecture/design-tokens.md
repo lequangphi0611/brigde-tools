@@ -10,7 +10,7 @@ Phạm vi: chỉ token. Component tự viết CSS Modules (`*.module.css`) + `va
 - **Chàm `--ai`** là màu chính: link, nút chính (chữ `--on-ai`), chấm chưa đọc, focus. `--ai-soft` làm nền nhãn "liên quan tới tôi".
 - **Son `--shu`** chỉ dùng để đánh dấu bản gốc tiếng Nhật (nhãn JA). Không dùng cho lỗi.
 - Nền: `--bg` (vùng đọc) → `--surface-1` (sidebar, thanh công cụ) → `--surface-2` (hover, đang chọn). Cột tiếng Nhật dùng `--ja-surface`, code dùng `--code-surface`.
-- Trạng thái luôn có chữ, không chỉ dựa vào màu: `--status-translating`, `--status-failed`, `--status-ok`, `--status-paused`, mỗi cái kèm nền `-bg` (riêng tạm dừng dùng nền `--surface-2`).
+- Trạng thái luôn có chữ, không chỉ dựa vào màu: `--status-translating`, `--status-failed`, `--status-ok`, `--status-warning`, `--status-paused`, mỗi cái kèm nền `-bg` (riêng tạm dừng dùng nền `--surface-2`). `--status-warning(-bg)` (009) là cảnh báo chưa phải lỗi (poll đang trễ), cùng giá trị nhóm translating ở cả sáng và tối; cần đồng bộ lại Design System artifact.
 - Phân tách bằng `--border` 1px, không đổ bóng. `--border-subtle` (008) chỉ cho đường chia **trang trí** (mép sidebar, đáy thanh trên, giữa khối, giữa hàng danh sách); ranh giới control (ô nhập, nút có viền) vẫn `--border-strong`. `--shadow-popover` chỉ dùng cho menu nổi.
 - Font hệ thống Windows, không tải font ngoài: `--font-sans` (Segoe UI, cho tiếng Việt), `--font-ja` (Yu Gothic UI; tự áp cho `:lang(ja)`), `--font-mono` (Cascadia Mono).
 - Kiểu chữ là class `.t-title-page`, `.t-title-section`, `.t-body`, `.t-body-strong`, `.t-meta`, `.t-label`, `.t-body-ja`, `.t-code`, `.t-ui` (008: 13px/20px/500, chữ giao diện: sidebar, thanh trên, nút, segmented; không dùng cho nội dung đọc).

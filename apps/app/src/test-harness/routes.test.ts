@@ -163,3 +163,39 @@ describe("011 /__test__/github", () => {
     expect((await post("/github/failures", { count: -1, reason: "network" })).status).toBe(400);
   });
 });
+
+describe("009 harness: kiểm Claude CLI", () => {
+  const setup = () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = async (path: string, body?: unknown) =>
+      app.request(`/__test__${path}`, { method: "POST", ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    return { deps, post };
+  };
+
+  it("mặc định ok 0.0.0-fake; đặt kết quả áp dụng cho mọi lần kiểm tới khi reset", async () => {
+    const { deps, post } = setup();
+    expect((await deps.environmentChecks.run()).claudeCli).toEqual({ status: "ok", version: "0.0.0-fake" });
+    expect((await post("/claude-cli/probe", { status: "config_problem", code: "config_invalid", field: "timeoutSeconds" })).status).toBe(200);
+    expect((await deps.environmentChecks.run()).claudeCli).toEqual({ status: "config_problem", code: "config_invalid", field: "timeoutSeconds" });
+    expect((await deps.environmentChecks.run()).claudeCli.status).toBe("config_problem");
+    await post("/reset");
+    expect(deps.environmentChecks.current()).toEqual({ state: "never", last: null });
+    expect((await deps.environmentChecks.run()).claudeCli).toEqual({ status: "ok", version: "0.0.0-fake" });
+  });
+
+  it("body sai dạng → 400 và không đổi kết quả", async () => {
+    const { deps, post } = setup();
+    for (const bad of [{}, { status: "nope" }, { status: "config_problem", code: "x" }, { status: "not_runnable", reason: "x" }, { status: "ok" }, "text"]) {
+      expect((await post("/claude-cli/probe", bad)).status).toBe(400);
+    }
+    expect((await deps.environmentChecks.run()).claudeCli.status).toBe("ok");
+  });
+
+  it("failGitHub áp cho checkAccess; /reset xoá lỗi", async () => {
+    const { deps, post } = setup();
+    await post("/github/failures", { count: 1, reason: "not_authenticated" });
+    expect((await deps.environmentChecks.run()).github).toEqual({ status: "fail", reason: "not_authenticated" });
+    expect((await deps.environmentChecks.run()).github).toEqual({ status: "ok", login: "fake-user" });
+  });
+});

@@ -14,6 +14,8 @@ import { DEFAULT_RETRY_POLICY, type RetryPolicy } from "../domain/retry-decision
 import { cliConcurrency } from "../infrastructure/cli-concurrency.ts";
 import { SqliteTranslationCache } from "../infrastructure/sqlite-translation-cache.ts";
 import { SqliteTranslationJobRepository } from "../infrastructure/sqlite-translation-job-repository.ts";
+import type { EngineRunRecordStore } from "./engine-run-record-store.port.ts";
+import type { EngineRunRecord } from "../domain/engine-run-record.ts";
 import type { ContentKind, IssueContentReader, IssueContentSnapshot, IssueContentView, ReadContent } from "./issue-content-reader.port.ts";
 import type { ContentChange } from "./translation-job-repository.port.ts";
 import { TranslationWorker } from "./translation-worker.ts";
@@ -67,6 +69,20 @@ class Probe implements Translator {
   }
 }
 
+class MemoryEngineRuns implements EngineRunRecordStore {
+  value: EngineRunRecord | null = null;
+  writes: EngineRunRecord[] = [];
+  fail = false;
+  last() {
+    return this.value;
+  }
+  record(r: EngineRunRecord) {
+    if (this.fail) throw new Error("db hỏng");
+    this.value = r;
+    this.writes.push(r);
+  }
+}
+
 const flush = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
 };
@@ -80,6 +96,7 @@ class Env {
   probe = new Probe();
   bus = new RecordingEventBus();
   logs: string[] = [];
+  engineRuns = new MemoryEngineRuns();
   concurrency = 2;
   concurrencyFn: (() => number) | null = null;
   logHook: ((line: string) => void) | null = null;
@@ -117,7 +134,7 @@ class Env {
         this.logs.push(l);
         this.logHook?.(l);
       },
-      classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
+      engineRuns: this.engineRuns, classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
       schedule: (fn, delayMs) => {
         const t = { fn, delayMs, cancelled: false };
         this.timers.push(t);
@@ -954,5 +971,73 @@ describe("006c AC-8 stop()", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+});
+
+describe("EngineRunRecord (009 AC-21)", () => {
+  it("job OK có gọi engine ghi outcome ok với giờ Clock", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    await env.worker.drain();
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "ok" });
+  });
+
+  it("RETRY và FAIL ghi outcome = mã lỗi", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures.push(new TranslationFailure("timeout"));
+    await env.worker.drain();
+    expect(env.repo.counts().queued).toBe(1);
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "timeout" });
+
+    env.enqueue("B", ["title:B"], "new_issue");
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.probe.failures.push(new TranslationFailure("input_too_large"));
+    await env.worker.drain();
+    expect(env.repo.counts().failed).toBe(1);
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "input_too_large" });
+  });
+
+  it("WAIT not_configured ghi outcome not_configured", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures.push(new TranslationFailure("not_configured"));
+    await env.worker.drain();
+    expect(env.engineRuns.value?.outcome).toBe("not_configured");
+  });
+
+  it("lỗi ngoài translator (không phải TranslationFailure) ghi internal", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures.push(new Error("boom"));
+    await env.worker.drain();
+    expect(env.engineRuns.value?.outcome).toBe("internal");
+  });
+
+  it("job trúng cache hết (engine=skipped) và job SKIP không ghi", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    await env.worker.drain();
+    env.engineRuns.writes.length = 0;
+    // cùng nội dung → trúng cache
+    env.enqueue("A", ["title:A"], "edited");
+    await env.worker.drain();
+    expect(env.engineRuns.writes).toEqual([]);
+    // issue không còn → SKIP missing
+    env.enqueue("Z", ["title:Z"], "new_issue");
+    await env.worker.drain();
+    expect(env.engineRuns.writes).toEqual([]);
+    // issue đóng → SKIP closed
+    env.reader.set("C", [["title:C", "title", "題名C"]], true);
+    env.enqueue("C", ["title:C"], "new_issue");
+    await env.worker.drain();
+    expect(env.engineRuns.writes).toEqual([]);
+  });
+
+  it("ghi bản ghi ném lỗi thì job vẫn hoàn tất", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.engineRuns.fail = true;
+    expect(await env.worker.drain()).toMatchObject({ ok: 1, remaining: 0 });
   });
 });

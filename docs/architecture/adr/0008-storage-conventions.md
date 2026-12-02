@@ -17,7 +17,7 @@
    - biến môi trường `APP_DATA_DIR` nếu có (đường dẫn tuyệt đối);
    - Windows: `%LOCALAPPDATA%\gh-issue-translator` (không dùng `%APPDATA%`/Roaming);
    - nơi khác: `$XDG_DATA_HOME/gh-issue-translator`, mặc định `~/.local/share/gh-issue-translator`.
-   File DB: `<dataDir>/app.db` (kèm `app.db-wal`, `app.db-shm` do WAL). Không bao giờ nằm trong thư mục repo. Log file (009) dùng cùng `dataDir`.
+   File DB: `<dataDir>/app.db` (kèm `app.db-wal`, `app.db-shm` do WAL). Không bao giờ nằm trong thư mục repo. Log file (009 Phần B): `<dataDir>/logs/app.log` (xoay vòng 1 MiB × 5 file: `app.1.log`…`app.4.log`), chỉ nhánh thật của `pnpm start` ghi, sau khi đã giữ khoá instance.
 2. **Một chuỗi migration toàn app**, file `NNNN-<tên>.sql` trong `apps/app/src/shared/infrastructure/sqlite/migrations/`, đánh số liên tục từ `0001`. Story nào thêm bảng (kể cả bảng cho port của `core-translate` như cache 003) thì thêm file kế tiếp. Tên bảng là số ít, snake_case, mang tên khái niệm trong ubiquitous language (`setting`, `job`…). File migration đã merge thì **không sửa**, chỉ thêm file mới.
 3. **Thời gian lưu dạng TEXT ISO-8601 UTC lấy từ port `Clock`**. Logic không dựa vào `CURRENT_TIMESTAMP`/`datetime('now')` của SQLite.
 4. **Chế độ fake dùng adapter SQLite thật với DB `:memory:`**, migration chạy như máy thật; `/__test__/reset` xoá mọi hàng của mọi bảng (giữ schema). Không viết repository fake trong bộ nhớ. Unit test của application dùng adapter SQLite `:memory:` qua một helper chung.

@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
+import { SettingPollRecordStore } from "../contexts/tracking/infrastructure/setting-poll-record-store.ts";
+import { SettingEngineRunRecordStore } from "../contexts/translation/infrastructure/setting-engine-run-record-store.ts";
+import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
+import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
+import { SqliteSettingStore } from "../shared/infrastructure/sqlite/sqlite-setting-store.ts";
+import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
+import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
+import { ControllableClock } from "../test-harness/fakes.ts";
+import { StatusQuery } from "./status.ts";
+
+function setup(opts: { githubFails?: boolean; logFile?: string | null } = {}) {
+  const db = openAppStorage({ path: ":memory:" });
+  const settings = new SqliteSettingStore(db);
+  const clock = new ControllableClock();
+  clock.set("2026-12-01T03:00:00Z");
+  const pollRecords = new SettingPollRecordStore(settings);
+  const engineRuns = new SettingEngineRunRecordStore(settings);
+  const jobs = new SqliteTranslationJobRepository(db);
+  let probed = 0;
+  const environmentChecks = new EnvironmentChecks({
+    github: { checkAccess: async () => (probed++, opts.githubFails ? Promise.reject(new GitHubFailure("network")) : { login: "fake-user" }) },
+    claude: { check: async () => (probed++, { status: "ok", version: "1.0" } as const) },
+    clock,
+  });
+  const query = new StatusQuery({
+    environmentChecks, pollRecords, engineRuns, jobs, unitOfWork: new SqliteUnitOfWork(db), clock,
+    pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null,
+  });
+  return { query, pollRecords, engineRuns, environmentChecks, clock, probed: () => probed, jobs };
+}
+
+describe("StatusQuery (009)", () => {
+  it("trạng thái ban đầu: chưa kiểm, chưa poll, hàng đợi trống, không vấn đề", () => {
+    const { query } = setup();
+    expect(query.get()).toEqual({
+      environment: { state: "never", checkedAt: null, ghHost: "ghes.example", github: null, claudeCli: null, claudeCliConfigPath: "/fake/config/claude-cli.local.json" },
+      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false },
+      queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
+      lastEngineRun: null,
+      problems: [],
+      logFile: null,
+    });
+    expect(query.summary()).toEqual({ problems: [] });
+  });
+
+  it("đọc không bao giờ kích hoạt kiểm", () => {
+    const s = setup();
+    s.query.get();
+    s.query.summary();
+    expect(s.probed()).toBe(0);
+  });
+
+  it("ghép kết quả kiểm, poll, lần gọi Claude; problems của get = của summary", async () => {
+    const s = setup({ githubFails: true, logFile: "/x/app.log" });
+    await s.environmentChecks.run();
+    s.pollRecords.record({ finishedAt: "2026-12-01T02:00:00.000Z", status: "OK" }, true); // 60 phút trước → trễ
+    s.engineRuns.record({ at: "2026-12-01T02:59:00.000Z", outcome: "timeout" });
+    const view = s.query.get();
+    expect(view.environment).toMatchObject({ state: "done", checkedAt: "2026-12-01T03:00:00.000Z", github: { status: "fail", reason: "network" }, claudeCli: { status: "ok" } });
+    expect(view.poll).toMatchObject({ last: { status: "OK" }, lastSuccessAt: "2026-12-01T02:00:00.000Z", overdue: true });
+    expect(view.lastEngineRun).toEqual({ at: "2026-12-01T02:59:00.000Z", outcome: "timeout" });
+    expect(view.problems).toEqual(["github", "poll_overdue", "engine_failed"]);
+    expect(s.query.summary().problems).toEqual(view.problems);
+    expect(view.logFile).toBe("/x/app.log");
+  });
+
+  it("chưa trễ khi đúng 3 × chu kỳ", () => {
+    const s = setup();
+    s.pollRecords.record({ finishedAt: "2026-12-01T02:45:00.000Z", status: "OK" }, true);
+    expect(s.query.get().poll.overdue).toBe(false);
+  });
+
+  it("get() đọc clock đúng một lần để poll.overdue và problems nhất quán", () => {
+    const s = setup();
+    s.pollRecords.record({ finishedAt: "2026-12-01T02:00:00.000Z", status: "OK" }, true);
+    let reads = 0;
+    const now = s.clock.now.bind(s.clock);
+    s.clock.now = () => (reads++, now());
+    s.query.get();
+    expect(reads).toBe(1);
+  });
+});

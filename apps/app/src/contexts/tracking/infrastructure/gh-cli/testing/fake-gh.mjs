@@ -7,7 +7,8 @@
 //                    · error-partial (chỉ IssueByNumber: repository null + errors FORBIDDEN, exit 1) · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
 //                    · garbage · bad-shape · huge (FAKE_GH_HUGE_BYTES, mặc định 33 MiB)
 //   FAKE_GH_RECORD   file JSONL: mỗi lần gọi một dòng { argv, stdin, operationName, env }
-// Nhận diện query qua `operationName` trong body stdin: ScanProject · IssueDetails · IssueComments · IssueByNumber.
+// Nhận diện query qua `operationName` trong body stdin: ScanProject · IssueDetails · IssueComments · IssueByNumber · Viewer (009: login `fake-user`;
+// scope-partial → viewer.projectsV2 null + INSUFFICIENT_SCOPES, exit 1; unsupported → `projectsV2` không tồn tại trên viewer).
 // Phân trang: items 100/trang, comment 100/trang; cursor là chuỗi "c<offset>".
 import { appendFileSync, readFileSync } from "node:fs";
 
@@ -42,6 +43,15 @@ async function main() {
   }
 
   if (argv.join(" ") !== "api graphql --input -") fail("fake-gh: unexpected arguments", 64);
+
+  if (operationName === "Viewer") {
+    if (mode === "unsupported") return fail("gh: Field 'projectsV2' doesn't exist on type 'User'", 1);
+    if (mode === "scope-partial") {
+      process.stdout.write(JSON.stringify({ data: { viewer: { login: "fake-user", projectsV2: null } }, errors: [{ type: "INSUFFICIENT_SCOPES", path: ["viewer", "projectsV2"], message: "Your token has not been granted the required scopes to execute this query. The 'projectsV2' field requires one of the following scopes: ['read:project']" }] }));
+      process.stderr.write("gh: Your token has not been granted the required scopes to execute this query.\n");
+      process.exit(1);
+    }
+  }
 
   switch (mode) {
     case "auth":
@@ -83,6 +93,7 @@ async function main() {
   const fixture = JSON.parse(readFileSync(process.env.FAKE_GH_FIXTURE, "utf8"));
   const v = body.variables ?? {};
   const query = String(body.query ?? "");
+  if (operationName === "Viewer") return out({ viewer: { login: "fake-user", projectsV2: { totalCount: 0 } } });
   if (operationName === "ScanProject") return scan(fixture, v, query);
   if (operationName === "IssueDetails") return details(fixture, v);
   if (operationName === "IssueComments") return comments(fixture, v);

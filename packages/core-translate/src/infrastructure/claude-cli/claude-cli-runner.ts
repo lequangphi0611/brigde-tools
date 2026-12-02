@@ -168,3 +168,82 @@ function run(command: string, args: string[], stdin: string, cwd: string, timeou
     child.stdin.end(stdin, "utf8");
   });
 }
+
+export type ClaudeCliProbeResult =
+  | { readonly ok: true; readonly version: string | null }
+  | { readonly ok: false; readonly reason: "not_found" | "timeout" | "process_failed" };
+
+const PROBE_TIMEOUT_MS = 30_000;
+const PROBE_MAX_STDOUT = 64 * 1024;
+const VERSION_MAX_CHARS = 80;
+
+/** Dòng đầu stdout, bỏ chuỗi CSI (`ESC [ … m`) rồi ký tự điều khiển, tối đa 80 ký tự in được; không có gì thì null. */
+function cleanVersion(stdout: string): string | null {
+  const first = stdout.split(/\r?\n/).find((l) => l.trim() !== "") ?? "";
+  // eslint-disable-next-line no-control-regex
+  const cleaned = first.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "").replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim().slice(0, VERSION_MAX_CHARS).trim();
+  return cleaned === "" ? null : cleaned;
+}
+
+/**
+ * Kiểm Claude CLI chạy được mà không gọi model (009, ADR-0019): `<command> <args> --version`.
+ * Cùng quy tắc an toàn như `runClaudeCli` (không shell, cwd tạm rỗng, stdin rỗng, có timeout + kill) và không bao giờ trả stderr.
+ * Không ném lỗi: mọi thất bại là `{ ok: false, reason }`. `options.timeoutMs` chỉ để test (mặc định 30 giây).
+ */
+export async function probeClaudeCliVersion(
+  config: Pick<CliConfig, "command" | "args"> & Partial<Pick<CliConfig, "env">>,
+  options: { timeoutMs?: number } = {},
+): Promise<ClaudeCliProbeResult> {
+  let cwd: string;
+  try {
+    cwd = await mkdtemp(join(tmpdir(), "ghit-ai-"));
+  } catch {
+    return { ok: false, reason: "process_failed" };
+  }
+  try {
+    return await probe(config.command, [...config.args, "--version"], cwd, options.timeoutMs ?? PROBE_TIMEOUT_MS, config.env ?? {});
+  } finally {
+    await rm(cwd, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+  }
+}
+
+function probe(command: string, args: string[], cwd: string, timeoutMs: number, env: Record<string, string>): Promise<ClaudeCliProbeResult> {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn(command, args, { cwd, env: { ...process.env, ...env }, shell: false, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    } catch {
+      resolve({ ok: false, reason: "not_found" });
+      return;
+    }
+    const out: Buffer[] = [];
+    let size = 0;
+    let timedOut = false;
+    let settled = false;
+    const finish = (r: ClaudeCliProbeResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(r);
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, timeoutMs);
+    child.stdout.on("data", (b: Buffer) => {
+      if (size >= PROBE_MAX_STDOUT) return;
+      out.push(b.subarray(0, PROBE_MAX_STDOUT - size));
+      size += b.length;
+    });
+    child.stderr.on("data", () => {}); // bỏ: không bao giờ trả stderr
+    // Theo hợp đồng spec: mọi lỗi `error` của spawn (ENOENT, EACCES, ENOEXEC…) đều quy về `not_found`.
+    child.on("error", () => finish({ ok: false, reason: "not_found" }));
+    child.on("close", (code) => {
+      if (timedOut) return finish({ ok: false, reason: "timeout" });
+      if (code !== 0) return finish({ ok: false, reason: "process_failed" });
+      finish({ ok: true, version: cleanVersion(Buffer.concat(out).toString("utf8")) });
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end();
+  });
+}

@@ -144,7 +144,7 @@ describe("AC-3/4/5 issue mới và không đổi", () => {
     expect(env.repo.listContents("N")).toHaveLength(4);
     expect(env.repo.getIssue("N")).toMatchObject({ contentsLoaded: true, repo: "o/r", closed: false });
     expect(stats(r)).toMatchObject({ newIssues: 1, details: 1 });
-    expect(es[0]).toMatchObject({ occurredAt: "2026-01-01T00:00:00.000Z" });
+    expect(es[0]).toMatchObject({ occurredAt: "2026-12-01T03:00:00.000Z" });
   });
   it("AC-4 issue cũ mới vào board là issue mới", async () => {
     await baseline([{ issue: issue("A", "10:00") }]);

@@ -1,6 +1,12 @@
 import type { LinkProps } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 
+/** Huy hiệu cảnh báo cạnh mục điều hướng: hiện `count` (số, không chỉ màu); `description` là câu cho trình đọc màn hình. */
+export interface NavBadge {
+  readonly count: number;
+  readonly description: string;
+}
+
 /** Mục điều hướng của một tool trong sidebar. */
 export interface ToolNavItem {
   readonly label: string;
@@ -9,6 +15,8 @@ export interface ToolNavItem {
   readonly testId: string;
   /** Mục được đánh dấu `aria-current="page"` khi URL khớp **chính xác** một trong các route này. */
   readonly activeOn: ReadonlyArray<NonNullable<LinkProps["to"]>>;
+  /** Hook do tool cung cấp (ADR-0017): `null` = không huy hiệu. Sidebar gọi nó ở mục có trường này. */
+  readonly useBadge?: () => NavBadge | null;
 }
 
 /**

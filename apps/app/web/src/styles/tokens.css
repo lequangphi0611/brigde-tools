@@ -22,6 +22,8 @@
   --status-failed-bg: #fde8e6;
   --status-ok: #1b6b36;
   --status-ok-bg: #e3f4e8;
+  --status-warning: #7a5000;
+  --status-warning-bg: #fff1cc;
   --status-paused: #565d6b;
   --shadow-popover: 0 4px 16px rgba(22,25,31,0.12);
 }
@@ -48,6 +50,8 @@
     --status-failed-bg: #3d1714;
     --status-ok: #7fd49a;
     --status-ok-bg: #13321f;
+    --status-warning: #f2c063;
+    --status-warning-bg: #3a2e10;
     --status-paused: #a2a9b6;
     --shadow-popover: 0 4px 16px rgba(0,0,0,0.5);
   }

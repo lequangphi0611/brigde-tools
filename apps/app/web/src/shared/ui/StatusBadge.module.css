@@ -3,3 +3,5 @@
 .translating { color: var(--status-translating); background: var(--status-translating-bg); }
 .failed { color: var(--status-failed); background: var(--status-failed-bg); white-space: normal; }
 .neutral { color: var(--status-paused); background: var(--surface-2); }
+.ok { color: var(--status-ok); background: var(--status-ok-bg); }
+.warning { color: var(--status-warning); background: var(--status-warning-bg); }

@@ -278,3 +278,35 @@ Chạy trên máy Windows thật với `pnpm start` (project cá nhân trên GHE
 | 6 | Đổi tên repo trên GitHub (tuỳ chọn), dán URL cũ | `NOT_FOUND` hoặc mở được: ghi lại hành vi |
 | 7 | `gh auth logout` rồi dán URL | `[open-issue] FAIL reason=not_authenticated`; ô báo kèm lệnh `gh auth login --hostname <GH_HOST>`; đăng nhập lại rồi bấm gửi lại thì mở được |
 | 8 | Rà output | Dòng `[open-issue] …` chỉ có mã và số; không URL, owner, repo, số, node id |
+
+## Kiểm trang tình trạng (009)
+
+Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` và `config/claude-cli.local.json` như mục "Kiểm hàng đợi dịch"). Mở `http://localhost:4317/status`. Gõ lại **chỉ** các dòng `[check]` và kết luận ngắn, không gõ login, host, đường dẫn. Kết quả của các mục "Cần kiểm chứng" #1, #2, #4 trong `docs/features/009-status-page/spec.md` ghi vào `docs/spikes/` (hoặc cuối file này) rồi cập nhật spec và `fake-gh.mjs` nếu khác dự đoán.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `pnpm start`, mở `/status` ngay sau khi có `listening on …` | Có dòng `[check] gh=OK claude=OK` sau vài giây; trang hiện "Đã đăng nhập" (login, host) và "Chạy được" (phiên bản) với giờ kiểm; sidebar không có huy hiệu |
+| 2 | Chờ một chu kỳ `[poll]`; xem khối Poll board | Chu kỳ cuối và "Lần thành công cuối" đúng giờ máy; tự làm mới sau vài giây, không cần tải lại |
+| 3 | `gh auth logout --hostname $env:GH_HOST`, bấm "Kiểm lại" | Dòng `[check] gh=FAIL:not_authenticated claude=OK`; khối GitHub hiện lệnh `gh auth login --hostname <host>` chép được; huy hiệu sidebar hiện "1"; chu kỳ poll kế tiếp `[poll] FAIL github:not_authenticated` thì khối Poll cũng lỗi (huy hiệu "2"). Đăng nhập lại, "Kiểm lại" → hết lỗi, huy hiệu mất sau chu kỳ poll thành công. (Cần kiểm chứng #1) |
+| 4 | `gh auth refresh --remove-scopes read:project --hostname $env:GH_HOST`, "Kiểm lại"; rồi `gh auth refresh -s read:project` và kiểm lại | Mong `[check] gh=FAIL:scope_missing`, rồi `gh=OK`. Nếu GHES không báo lỗi scope ở `viewer.projectsV2` thì ghi lại (checkAccess chỉ kiểm đăng nhập, scope dựa vào dòng poll). (Cần kiểm chứng #1) |
+| 5 | Đổi tên `config/claude-cli.local.json` rồi "Kiểm lại"; sửa `timeoutSeconds` thành `5`; trả lại | `claude=FAIL:config_missing`, rồi `claude=FAIL:config_invalid:timeoutSeconds`; khối Claude CLI nêu đường dẫn file và cách sửa; trả lại → `claude=OK` |
+| 6 | Với `config/claude-cli.local.json` thật (có `--model`/`--settings` trong `args` nếu bạn dùng), bấm "Kiểm lại" | `claude=OK` với phiên bản; không tốn lượt dùng. Lỗi `process_failed` mà chạy tay `command` + `args` + `--version` vẫn thoát 0 thì ghi lại (có thể phải lọc `--model`). Xem thư mục tạm rỗng của lần chạy có bị xoá không, `--version` có tự cập nhật gì không. (Cần kiểm chứng #2, #4) |
+| 7 | Sửa `command` thành đường dẫn sai, "Kiểm lại" | `claude=FAIL:not_found`; khối hiện "Không chạy được lệnh trong cấu hình" |
+| 8 | Dịch một issue bằng Claude đã đăng xuất / cấu hình sai khiến job lỗi | Khối "Lần gọi Claude cuối" hiện lỗi ngay (trước khi job hết số lần thử); sidebar huy hiệu; job lỗi theo mã hiện ở khối Hàng đợi |
+| 9 | Rà output | Dòng `[check]` chỉ có mã (`gh=…`, `claude=…`); không login, host, đường dẫn, phiên bản |
+
+Dòng `[check]`: `[check] gh=<OK|FAIL:<mã GitHub>> claude=<OK|FAIL:<mã cấu hình>[:<field>]|FAIL:<not_found|timeout|process_failed>>`, in một lần khi khởi động và sau mỗi lần "Kiểm lại" ở nhánh thật.
+
+
+### Kiểm log ra file (009 Phần B, AC-31)
+
+Chạy `pnpm start` trên máy Windows thật vài phút. File log: `%LOCALAPPDATA%\gh-issue-translator\logs\app.log` (trang `/status` hiện đúng đường dẫn này ở "status-log-file").
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| L1 | `pnpm start`, chờ ít nhất một chu kỳ `[poll]`, mở `app.log` | Có `listening on …`, `[check] …`, `[poll] …`; mỗi dòng bắt đầu bằng giờ ISO UTC (`2026-…Z`), nội dung dòng giống hệt stdout; UTF-8, xuống dòng `\n` |
+| L2 | Ctrl+C rồi `pnpm start` lại | File ghi nối tiếp (không bị xoá); dòng cũ còn nguyên |
+| L3 | Chạy `pnpm start` lần hai khi lần một đang chạy | `[startup] FAIL already_running` chỉ ra màn hình; `app.log` của instance đầu không có dòng mới nào từ instance hai |
+| L4 | Mở `/status` | Hiện đúng đường dẫn `app.log`; mở file bằng Notepad trong lúc app chạy rồi xem app vẫn ghi tiếp, không có `[log] FAIL` |
+| L5 | (tuỳ chọn) Nối file tới >1 MiB hoặc chờ lâu | Xuất hiện `app.1.log`; tối đa `app.log` + `app.1…4.log`; nếu đổi tên lỗi (EPERM/EBUSY do chương trình khác giữ file) thì đúng một dòng `[log] FAIL code=…` |
+| L6 | Rà file | Không có nội dung issue, bản dịch, stderr của gh/claude, stack trace |
