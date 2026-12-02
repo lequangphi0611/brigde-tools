@@ -151,3 +151,4 @@ Không nên cắt: 011 "Dịch ngay" (thiếu nó thì issue cũ không bao gi�
 
 - Làm một story: `/feature <số story>`, ví dụ `/feature 005b`. Orchestrator lấy mô tả ở bảng trên làm user story đầu vào, `analyst` mở rộng thành spec `docs/features/005b-…/spec.md`.
 - Xong story thì đánh dấu ở đây (thêm ✅ vào cột #). Story mới phát sinh thì thêm vào mốc phù hợp với số tiếp theo.
+- Epic hay tool mới cần nhiều story: `/roadmap <ý tưởng>` tạo lộ trình rồi thêm story vào đây sau khi user duyệt. Sau mỗi mốc: `/roadmap replan` để đối chiếu roadmap với tiến độ thật.

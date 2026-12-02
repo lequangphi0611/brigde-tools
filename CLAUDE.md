@@ -57,6 +57,8 @@ Chi tiết: `docs/architecture/testing-harness.md`.
 
 ## Workflow
 
+Ý tưởng, tool mới trong Bridge Tools hoặc epic lớn (nhiều story) đi qua skill `/roadmap <ý tưởng | epic | URL issue>` (`.claude/skills/roadmap/SKILL.md`), agent `strategist` (opus): discovery (vấn đề, phạm vi, giả định cần kiểm) → phương án → lộ trình nhiều mốc với story cỡ S/M, có cổng duyệt giữa các bước. Đầu ra: `docs/product/tools/<slug>/{vision,roadmap}.md` (tool mới) hoặc `docs/product/epics/<slug>.md` + dòng story trong roadmap của tool (epic). Strategist không viết AC hay code, không tự sửa roadmap đang có (chỉ đề xuất). Sau mỗi mốc: `/roadmap replan`. Không đưa dữ liệu công ty vào truy vấn web.
+
 Tính năng mới đi qua skill `/feature <số story trong roadmap | story | URL issue>` (`.claude/skills/feature/SKILL.md`), có cổng duyệt của user giữa các bước:
 
 1. `analyst` (opus) → `docs/features/NNN-slug/spec.md` theo `_template.md`
@@ -69,4 +71,4 @@ Tính năng mới đi qua skill `/feature <số story trong roadmap | story | UR
 
 Sửa lỗi nhỏ (cỡ S, không đổi hành vi đã khoá, không cần design) đi luồng rút gọn `/bugfix <triệu chứng | URL issue>` (`.claude/skills/bugfix/SKILL.md`): chẩn đoán → spec ngắn → test tái hiện đỏ (e2e mới thì lock; lỗi logic thuần chỉ cần unit) → sửa → verify → (review) → PR; số `NNN` chung với story, commit `fix(<ctx>): … (NNN)`.
 
-Tiếp tục dở dang: `/feature resume NNN` hoặc `/bugfix resume NNN` (đọc "Workflow log" trong spec). Commit: `docs(NNN): …`, `test(e2e): lock behavior for NNN`, `feat(<ctx>): … (NNN)`.
+Tiếp tục dở dang: `/feature resume NNN`, `/bugfix resume NNN` hoặc `/roadmap resume <slug>` (đọc "Workflow log" trong spec). Commit: `docs(NNN): …`, `test(e2e): lock behavior for NNN`, `feat(<ctx>): … (NNN)`.
