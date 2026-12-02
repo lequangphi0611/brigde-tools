@@ -94,7 +94,15 @@ describe("011 AC-13 requested", () => {
     ] });
     const next = applyRequest(failed, ["a"], "2026-11-21T00:00:00.000Z");
     expect(next).toMatchObject({ status: "queued", attempts: 0, nextAttemptAt: null, lastError: null, priority: 2, createdAt: failed.createdAt, updatedAt: "2026-11-21T00:00:00.000Z" });
-    expect(next.items).toEqual([{ contentId: "a", reason: "requested" }, { contentId: "b", reason: "new_comment" }]);
+    expect(next.items).toEqual([{ contentId: "a", reason: "requested" }, { contentId: "b", reason: "requested" }]);
+  });
+  it("applyRequest trên job failed: mục không được chọn (body rỗng) cũng không còn new_issue; edited giữ nguyên", () => {
+    const failed = job({ status: "failed", lastError: "process_failed", items: [
+      { contentId: "title", reason: "new_issue" }, { contentId: "body", reason: "new_issue" }, { contentId: "c", reason: "edited" },
+    ] });
+    const next = applyRequest(failed, ["title"], "t");
+    expect(next.items).toEqual([{ contentId: "title", reason: "requested" }, { contentId: "body", reason: "requested" }, { contentId: "c", reason: "edited" }]);
+    expect(next.items.some((i) => i.reason === "new_issue" || i.reason === "new_comment")).toBe(false);
   });
   it("applyRequest trên job failed input_too_large: mục cũ không bị bỏ", () => {
     const failed = job({ status: "failed", lastError: "input_too_large", items: [{ contentId: "a", reason: "new_issue" }, { contentId: "b", reason: "new_issue" }] });

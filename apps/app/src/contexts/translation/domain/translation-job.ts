@@ -85,17 +85,21 @@ export function applyChange(job: TranslationJob, incoming: readonly JobItem[], o
 
 /**
  * Áp yêu cầu Dịch ngay vào job `queued`/`failed` đã có của issue. Mục được chọn ghi `reason = requested` (ghi đè reason cũ
- * của cùng `contentId`); mục khác giữ nguyên, kể cả của job `input_too_large`. Job `failed` được mở lại: `queued`,
+ * của cùng `contentId`); mục khác giữ nguyên, kể cả của job `input_too_large`; riêng job `failed` mở lại thì mọi mục `new_issue`/`new_comment` thành `requested` (không toast). Job `failed` được mở lại: `queued`,
  * `attempts = 0`, chạy ngay, `lastError = null` (để UI hiện "Đang chờ dịch", không phải "thử lại lúc"). `createdAt` giữ nguyên.
  */
 export function applyRequest(job: TranslationJob, contentIds: readonly string[], occurredAt: string): TranslationJob {
   if (job.status === "running") throw new Error("job running không bị sửa");
   const chosen = new Set(contentIds);
-  const kept = job.items.map((i) => (chosen.has(i.contentId) ? { contentId: i.contentId, reason: "requested" as const } : i));
+  const reopened = job.status === "failed";
+  // Job `failed` mở lại bởi Dịch ngay không được toast (Câu 7), kể cả mục không được chọn (vd. body rỗng của issue mới):
+  // mọi mục mang `new_issue`/`new_comment` thành `requested`. `edited` giữ nguyên (không toast).
+  const kept = job.items.map((i) =>
+    chosen.has(i.contentId) || (reopened && i.reason !== "edited") ? { contentId: i.contentId, reason: "requested" as const } : i,
+  );
   const have = new Set(job.items.map((i) => i.contentId));
   const added = contentIds.filter((id, n) => !have.has(id) && contentIds.indexOf(id) === n).map((contentId) => ({ contentId, reason: "requested" as const }));
   const items = [...kept, ...added];
-  const reopened = job.status === "failed";
   return {
     ...job,
     items,

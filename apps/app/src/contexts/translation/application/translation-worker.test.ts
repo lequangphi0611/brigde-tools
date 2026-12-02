@@ -634,6 +634,16 @@ describe("AC-20, AC-21", () => {
     expect(env.probe.calls[0]!.segments.map((s) => s.id).sort()).toEqual(["comment:c1", "title:A"]);
     expect(env.bus.published[0]).toMatchObject({ contents: expect.arrayContaining([{ contentId: "comment:c1", reason: "new_comment" }, { contentId: "title:A", reason: "requested" }]) });
   });
+  it("011 Dịch lại job failed của issue mới (body rỗng không được chọn): TranslationReady không có new_issue/new_comment → không toast", async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"], ["body:A", "body", ""]]);
+    env.enqueue("A", ["title:A", "body:A"], "new_issue");
+    env.repo.fail(env.repo.claimNext(iso("09:00"))!.id, "process_failed", iso("09:00"));
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: iso("10:00") });
+    await env.worker.drain();
+    const reasons = (env.bus.published[0] as { contents: Array<{ reason: string }> }).contents.map((c) => c.reason);
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(reasons.every((r) => r === "requested")).toBe(true);
+  });
   it("AC-21 mục không còn bị bỏ; không còn mục nào thì xoá job", async () => {
     env.reader.set("A", [["body:A", "body", "本文A"]]);
     env.enqueue("A", ["comment:cX", "body:A"], "new_comment");
