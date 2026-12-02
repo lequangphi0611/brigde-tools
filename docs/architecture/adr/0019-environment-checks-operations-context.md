@@ -38,3 +38,8 @@ Cách kiểm `gh`: (x) `gh auth status --hostname` + đọc văn bản; (y) Grap
 
 ## Để mở
 - Ca GHES thiếu scope trả lỗi một phần hay toàn phần; `--version` với `args` thật của người dùng (spec 009, "Cần kiểm chứng").
+
+## Ghi nhận khi triển khai (009)
+- Web: `ToolNavItem.useBadge?: () => NavBadge | null` (`shared/router`); `Sidebar` gọi hook ở component riêng cho mục có trường này, huy hiệu `aria-hidden` kèm mô tả `.sr-only` nằm ngoài link (tên truy cập của link giữ nguyên) qua `aria-describedby`. Hook `useStatusBadge` ở `tools/translator/features/status` đọc `GET /api/status/summary` mỗi 3s; lỗi tải thì không hiện huy hiệu.
+- Token `--status-warning(-bg)` thêm cho khối "Poll đang trễ".
+- `ControllableClock.INITIAL` (harness) đổi thành `2026-12-01T03:00:00Z` để giờ fake sau `reset` khớp dữ liệu chung của e2e 009.
