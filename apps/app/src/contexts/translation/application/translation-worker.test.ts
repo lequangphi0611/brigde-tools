@@ -640,7 +640,7 @@ describe("AC-20, AC-21", () => {
     env.repo.fail(env.repo.claimNext(iso("09:00"))!.id, "process_failed", iso("09:00"));
     env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: iso("10:00") });
     await env.worker.drain();
-    const reasons = (env.bus.published[0] as { contents: Array<{ reason: string }> }).contents.map((c) => c.reason);
+    const reasons = (env.bus.published[0] as unknown as { contents: Array<{ reason: string }> }).contents.map((c) => c.reason);
     expect(reasons.length).toBeGreaterThan(0);
     expect(reasons.every((r) => r === "requested")).toBe(true);
   });
