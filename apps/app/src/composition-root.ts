@@ -58,6 +58,8 @@ import type { EnvironmentReport } from "./contexts/operations/domain/environment
 import { createLoggedEnvironmentCheck } from "./contexts/operations/application/logged-environment-check.ts";
 import { ClaudeCliConfigProbe } from "./contexts/operations/infrastructure/claude-cli-config-probe.ts";
 import { ScriptedClaudeCliProbe } from "./test-harness/scripted-claude-cli-probe.ts";
+import type { ConfiguredProject } from "./contexts/tracking/application/configured-project.port.ts";
+import { StaticConfiguredProject } from "./contexts/tracking/infrastructure/static-configured-project.ts";
 import type { PollRecordStore } from "./contexts/tracking/application/poll-record-store.port.ts";
 import type { EngineRunRecordStore } from "./contexts/translation/application/engine-run-record-store.port.ts";
 import type { TrackingRepository } from "./contexts/tracking/application/tracking-repository.port.ts";
@@ -88,6 +90,7 @@ interface QueriesWiring {
   unitOfWork: UnitOfWork;
   environmentChecks: EnvironmentChecks;
   pollRecords: PollRecordStore;
+  configuredProject: ConfiguredProject;
   engineRuns: EngineRunRecordStore;
   clock: Clock;
   pause: QueuePauseStore;
@@ -353,7 +356,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       settings,
       storage,
       queries: buildQueries({
-        tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
+        tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProject: new StaticConfiguredProject(FAKE_POLL_PROJECT),
         pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null,
       }),
       readState,
@@ -449,6 +452,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage,
     queries: buildQueries({
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
+      configuredProject: new StaticConfiguredProject(config.project ? toPollProjectConfig(config.project) : null),
       pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null,
     }),
     readState,

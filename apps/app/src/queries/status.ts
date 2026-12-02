@@ -3,6 +3,7 @@ import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
 import type { ClaudeCliCheck, EnvironmentState, GitHubCheck } from "../contexts/operations/domain/environment-report.ts";
 import { statusProblems, type StatusProblem } from "../contexts/operations/domain/status-problems.ts";
+import type { ConfiguredProject } from "../contexts/tracking/application/configured-project.port.ts";
 import type { PollRecordStore } from "../contexts/tracking/application/poll-record-store.port.ts";
 import { pollOverdue } from "../contexts/tracking/domain/poll-overdue.ts";
 import type { PollRecordStatus } from "../contexts/tracking/domain/poll-record.ts";
@@ -28,6 +29,8 @@ export interface StatusView {
     readonly last: { readonly finishedAt: string; readonly status: PollRecordStatus; readonly reason?: string } | null;
     readonly lastSuccessAt: string | null;
     readonly overdue: boolean;
+    /** Có project đã cấu hình (022); `false` → bản ghi poll cũ không còn ý nghĩa, không trễ, không báo lỗi poll. */
+    readonly configured: boolean;
   };
   readonly queue: {
     readonly queued: number;
@@ -48,6 +51,7 @@ export interface StatusSummaryView {
 export interface StatusQueryDeps {
   readonly environmentChecks: Pick<EnvironmentChecks, "current">;
   readonly pollRecords: PollRecordStore;
+  readonly configuredProject: ConfiguredProject;
   readonly engineRuns: EngineRunRecordStore;
   readonly jobs: Pick<TranslationJobRepository, "counts" | "failedCountsByReason">;
   readonly unitOfWork: UnitOfWork;
@@ -101,6 +105,7 @@ export class StatusQuery {
         last: lastPoll,
         lastSuccessAt: deps.pollRecords.lastSuccessAt(),
         overdue,
+        configured: this.configured(),
       },
       queue: { queued: counts.queued, running: counts.running, failed: counts.failed, failedByReason },
       lastEngineRun: engine,
@@ -109,7 +114,12 @@ export class StatusQuery {
     };
   }
 
+  private configured(): boolean {
+    return this.deps.configuredProject.get() !== null;
+  }
+
   private overdue(lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>): boolean {
+    if (!this.configured()) return false;
     return pollOverdue(lastPoll?.finishedAt ?? null, this.deps.pollIntervalMin, this.deps.clock.now().toISOString());
   }
 
@@ -119,6 +129,6 @@ export class StatusQuery {
     pollOverdue: boolean,
     lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
   ): StatusProblem[] {
-    return statusProblems({ environment, lastPoll, pollOverdue, lastEngineRun });
+    return statusProblems({ environment, lastPoll, pollOverdue, pollConfigured: this.configured(), lastEngineRun });
   }
 }

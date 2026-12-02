@@ -9,7 +9,7 @@ const report = (over: Partial<EnvironmentReport> = {}): EnvironmentReport => ({
   ...over,
 });
 const done = (r: EnvironmentReport): EnvironmentState => ({ state: "done", last: r });
-const base: StatusProblemsInput = { environment: { state: "never", last: null }, lastPoll: null, pollOverdue: false, lastEngineRun: null };
+const base: StatusProblemsInput = { environment: { state: "never", last: null }, lastPoll: null, pollOverdue: false, pollConfigured: true, lastEngineRun: null };
 
 describe("statusProblems (AC-24)", () => {
   it("chưa kiểm, chưa poll, chưa gọi Claude: không có vấn đề", () => {
@@ -54,8 +54,30 @@ describe("statusProblems (AC-24)", () => {
         environment: done(report({ github: { status: "fail", reason: "network" }, claudeCli: { status: "not_runnable", reason: "not_found" } })),
         lastPoll: { status: "FAIL" },
         pollOverdue: true,
+        pollConfigured: true,
         lastEngineRun: { outcome: "process_failed" },
       }),
     ).toEqual(["github", "claude_cli", "poll_failed", "engine_failed"]);
+  });
+});
+
+describe("022 AC-6 pollConfigured = false", () => {
+  const off = { ...base, pollConfigured: false };
+  it("bỏ poll_failed và poll_overdue", () => {
+    expect(statusProblems({ ...off, lastPoll: { status: "FAIL" }, pollOverdue: true })).toEqual([]);
+    expect(statusProblems({ ...off, pollOverdue: true })).toEqual([]);
+  });
+  it("github, claude_cli, engine_failed vẫn tính", () => {
+    expect(
+      statusProblems({
+        ...off,
+        lastPoll: { status: "FAIL" },
+        environment: done(report({ github: { status: "fail", reason: "network" }, claudeCli: { status: "not_runnable", reason: "not_found" } })),
+        lastEngineRun: { outcome: "timeout" },
+      }),
+    ).toEqual(["github", "claude_cli", "engine_failed"]);
+  });
+  it("pollConfigured = true: như 009", () => {
+    expect(statusProblems({ ...base, lastPoll: { status: "FAIL" }, pollOverdue: true })).toEqual(["poll_failed"]);
   });
 });

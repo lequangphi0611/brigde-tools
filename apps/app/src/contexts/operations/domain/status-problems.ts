@@ -7,6 +7,8 @@ export interface StatusProblemsInput {
   readonly environment: EnvironmentState;
   readonly lastPoll: { readonly status: "BASELINE" | "OK" | "PARTIAL" | "FAIL" } | null;
   readonly pollOverdue: boolean;
+  /** Có project đã cấu hình (022). `false` → không báo vấn đề poll (bản ghi cũ của project trước không còn ý nghĩa). */
+  readonly pollConfigured: boolean;
   readonly lastEngineRun: { readonly outcome: string } | null;
 }
 
@@ -19,7 +21,9 @@ export function statusProblems(input: StatusProblemsInput): StatusProblem[] {
   const last = input.environment.last;
   if (last?.github.status === "fail") problems.push("github");
   if (last && last.claudeCli.status !== "ok") problems.push("claude_cli");
-  if (input.lastPoll?.status === "FAIL") problems.push("poll_failed");
+  if (!input.pollConfigured) {
+    // chưa có project: không có vấn đề poll
+  } else if (input.lastPoll?.status === "FAIL") problems.push("poll_failed");
   else if (input.pollOverdue) problems.push("poll_overdue");
   const outcome = input.lastEngineRun?.outcome;
   if (outcome !== undefined && outcome !== "ok" && outcome !== "input_too_large") problems.push("engine_failed");

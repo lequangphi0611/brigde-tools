@@ -8,9 +8,10 @@ import { SqliteSettingStore } from "../shared/infrastructure/sqlite/sqlite-setti
 import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
 import { ControllableClock } from "../test-harness/fakes.ts";
+import { StaticConfiguredProject } from "../contexts/tracking/infrastructure/static-configured-project.ts";
 import { StatusQuery } from "./status.ts";
 
-function setup(opts: { githubFails?: boolean; logFile?: string | null } = {}) {
+function setup(opts: { githubFails?: boolean; logFile?: string | null; configured?: boolean } = {}) {
   const db = openAppStorage({ path: ":memory:" });
   const settings = new SqliteSettingStore(db);
   const clock = new ControllableClock();
@@ -25,7 +26,7 @@ function setup(opts: { githubFails?: boolean; logFile?: string | null } = {}) {
     clock,
   });
   const query = new StatusQuery({
-    environmentChecks, pollRecords, engineRuns, jobs, unitOfWork: new SqliteUnitOfWork(db), clock,
+    environmentChecks, pollRecords, engineRuns, jobs, configuredProject: new StaticConfiguredProject(opts.configured === false ? null : { owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }), unitOfWork: new SqliteUnitOfWork(db), clock,
     pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null,
   });
   return { query, pollRecords, engineRuns, environmentChecks, clock, probed: () => probed, jobs };
@@ -36,7 +37,7 @@ describe("StatusQuery (009)", () => {
     const { query } = setup();
     expect(query.get()).toEqual({
       environment: { state: "never", checkedAt: null, ghHost: "ghes.example", github: null, claudeCli: null, claudeCliConfigPath: "/fake/config/claude-cli.local.json" },
-      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false },
+      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true },
       queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
       lastEngineRun: null,
       problems: [],
@@ -80,5 +81,17 @@ describe("StatusQuery (009)", () => {
     s.clock.now = () => (reads++, now());
     s.query.get();
     expect(reads).toBe(1);
+  });
+});
+
+describe("StatusQuery chưa có project (022 AC-6)", () => {
+  it("bản ghi FAIL cũ và trễ: configured=false, overdue=false, không vấn đề poll (get và summary)", () => {
+    const s = setup({ configured: false });
+    s.pollRecords.record({ finishedAt: "2026-11-20T02:00:00.000Z", status: "FAIL", reason: "network" }, false);
+    const view = s.query.get();
+    expect(view.poll.configured).toBe(false);
+    expect(view.poll.overdue).toBe(false);
+    expect(view.problems).toEqual([]);
+    expect(s.query.summary()).toEqual({ problems: [] });
   });
 });
