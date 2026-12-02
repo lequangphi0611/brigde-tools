@@ -2,5 +2,6 @@
   "e2e/specs/007-new-issue-toast.spec.ts": "6663327d0684b2ce3308bae44d481d654f94a4002306182b084cb120aeda1354",
   "e2e/specs/008-issue-page.spec.ts": "d845c6d655e4e424e82ab3973d93302d00ef9423f83abd6c68bb67ba955f38b3",
   "e2e/specs/011-translate-now.spec.ts": "3bb4e25735231223e82c10917a44e7380c4291f7bdde0a8dd49c6e30bdb92f20",
+  "e2e/specs/024-markdown-line-breaks.spec.ts": "8cb6bf157406d2ab962e7f4cc9109d422542aeeb5a445ba6941d5a2c3ca4ee3a",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
