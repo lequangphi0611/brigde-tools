@@ -125,6 +125,10 @@ export class FakeGitHub implements GitHubGateway {
           nodeId: item.issue.nodeId,
           updatedAt: item.issue.updatedAt,
           state: item.state ?? "OPEN",
+          repo: item.issue.repo,
+          number: item.issue.number,
+          url: item.issue.url,
+          title: item.issue.title,
           status: option ? { name: option.name, optionId: option.optionId } : null,
         });
       }

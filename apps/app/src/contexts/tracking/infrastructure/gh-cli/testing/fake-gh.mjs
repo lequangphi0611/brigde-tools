@@ -146,7 +146,7 @@ function scan(fixture, v, query) {
     if (it.kind === "draftIssue") return { ...base, content: { __typename: "DraftIssue" } };
     const node = {
       ...base,
-      content: { __typename: "Issue", id: it.issue.nodeId, updatedAt: it.issue.updatedAt, state: it.state ?? "OPEN" },
+      content: { __typename: "Issue", id: it.issue.nodeId, updatedAt: it.issue.updatedAt, state: it.state ?? "OPEN", number: it.issue.number, url: it.issue.url, title: it.issue.title, repository: { nameWithOwner: it.issue.repo } },
     };
     if (withStatus) {
       const matches = sf && sf.name === v.statusField;

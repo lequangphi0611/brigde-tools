@@ -31,7 +31,7 @@ function scanQuery(ownerField: "organization" | "user"): string {
       items(first: ${PAGE_SIZE}, after: $cursor) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          content { __typename ... on Issue { id updatedAt state } }
+          content { __typename ... on Issue { id updatedAt state number url title repository { nameWithOwner } } }
           fieldValueByName(name: $statusField) @include(if: $withStatus) {
             __typename
             ... on ProjectV2ItemFieldSingleSelectValue { name optionId }
@@ -91,7 +91,15 @@ const scanProjectSchema = z.object({
   field: z.object({ __typename: z.string() }).nullable().optional(),
   items: z.object({ pageInfo, nodes: z.array(scanItem) }),
 });
-const issueContent = z.object({ id: z.string().min(1), updatedAt: iso, state: z.enum(["OPEN", "CLOSED"]) });
+const issueContent = z.object({
+  id: z.string().min(1),
+  updatedAt: iso,
+  state: z.enum(["OPEN", "CLOSED"]),
+  number: z.number().int(),
+  url: z.string(),
+  title: z.string(),
+  repository: z.object({ nameWithOwner: z.string() }),
+});
 const singleSelect = z.object({ name: z.string(), optionId: z.string() });
 
 const commentNode = z.object({
@@ -181,7 +189,7 @@ export class GhCliGateway implements GitHubGateway {
           if (seen.has(c.id)) continue;
           seen.add(c.id);
           const sel = statusField === "found" && item.fieldValueByName?.__typename === "ProjectV2ItemFieldSingleSelectValue" ? singleSelect.safeParse(item.fieldValueByName) : undefined;
-          issues.push({ nodeId: c.id, updatedAt: c.updatedAt, state: c.state, status: sel?.success ? { name: sel.data.name, optionId: sel.data.optionId } : null });
+          issues.push({ nodeId: c.id, updatedAt: c.updatedAt, state: c.state, repo: c.repository.nameWithOwner, number: c.number, url: c.url, title: c.title, status: sel?.success ? { name: sel.data.name, optionId: sel.data.optionId } : null });
         }
       }
       if (!p.items.pageInfo.hasNextPage) break;

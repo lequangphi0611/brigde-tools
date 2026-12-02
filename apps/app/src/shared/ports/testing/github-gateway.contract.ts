@@ -33,6 +33,8 @@ export function issue(nodeId: string, patch: Partial<GitHubIssueSnapshot> = {}):
   };
 }
 
+const CARD = (number: number, title: string) => ({ repo: "acme/web", number, url: `https://ghes.example.test/acme/web/issues/1`, title });
+
 export const CONTRACT_TITLE = "開発ボード";
 
 export const STATUS_OPTIONS = [
@@ -87,10 +89,10 @@ export function runGitHubGatewayContract(name: string, options: { create: (fixtu
       const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status" });
       expect(scan.statusField).toBe("found");
       expect(scan.issues).toEqual([
-        { nodeId: "I_open", updatedAt: "2026-11-03T00:00:00Z", state: "OPEN", status: { name: "In Progress", optionId: "opt_1" } },
-        { nodeId: "I_closed", updatedAt: "2026-11-02T00:00:00Z", state: "CLOSED", status: { name: "Done", optionId: "opt_2" } },
-        { nodeId: "I_nostatus", updatedAt: "2026-11-01T00:00:00Z", state: "OPEN", status: null },
-        { nodeId: "I_1", updatedAt: "2026-11-04T00:00:00Z", state: "OPEN", status: null },
+        { nodeId: "I_open", updatedAt: "2026-11-03T00:00:00Z", state: "OPEN", ...CARD(1, "ログイン不具合"), status: { name: "In Progress", optionId: "opt_1" } },
+        { nodeId: "I_closed", updatedAt: "2026-11-02T00:00:00Z", state: "CLOSED", ...CARD(2, "ログイン不具合"), status: { name: "Done", optionId: "opt_2" } },
+        { nodeId: "I_nostatus", updatedAt: "2026-11-01T00:00:00Z", state: "OPEN", ...CARD(3, "ログイン不具合"), status: null },
+        { nodeId: "I_1", updatedAt: "2026-11-04T00:00:00Z", state: "OPEN", ...CARD(4, "日本語のタイトル 🙂"), status: null },
       ]);
       expect(scan.pages).toBe(1);
     });

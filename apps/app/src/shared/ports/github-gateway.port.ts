@@ -21,6 +21,11 @@ export interface ProjectIssueStamp {
   readonly nodeId: string;
   readonly updatedAt: string; // ISO — luôn là Issue.updatedAt, không phải item.updatedAt
   readonly state: "OPEN" | "CLOSED"; // Issue.state
+  /** Thông tin thẻ issue (023, ADR-0022): để liệt kê backlog, kể cả issue chưa tải nội dung. */
+  readonly repo: string; // owner/name
+  readonly number: number;
+  readonly url: string;
+  readonly title: string;
   /** null: không yêu cầu field, field không có, item chưa có giá trị, hoặc field không phải single select. */
   readonly status: ProjectItemStatus | null;
 }

@@ -69,6 +69,19 @@ describe("GhCliGateway.scanProject", () => {
     expect(det!.body.variables).toEqual({ ids: ["I_1"] });
   });
 
+  it("023 AC-1: query ScanProject lấy thẻ issue; item thiếu title hoặc number không nguyên -> bad_output", async () => {
+    const { gw, calls } = gateway(contractFixture(), "ok");
+    await gw.scanProject(CONTRACT_PROJECT, N);
+    expect(JSON.parse(calls()[0]!.stdin).query).toContain("... on Issue { id updatedAt state number url title repository { nameWithOwner } }");
+    for (const patch of [{ title: undefined }, { number: 1.5 }]) {
+      const fixture = contractFixture();
+      const first = fixture.items.find((i) => i.kind === "issue") as unknown as { issue: Record<string, unknown> };
+      first.issue = { ...first.issue, ...patch };
+      const bad = gateway(fixture, "ok");
+      await expect(bad.gw.scanProject(CONTRACT_PROJECT, N)).rejects.toMatchObject({ reason: "bad_output" });
+    }
+  });
+
   it("AC-7: projectV2 null (org và user) -> project_not_found", async () => {
     for (const ownerType of ["org", "user"] as const) {
       const { gw } = gateway(contractFixture(), "project-null");
