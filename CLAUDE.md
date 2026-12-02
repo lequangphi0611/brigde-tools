@@ -67,4 +67,6 @@ Tính năng mới đi qua skill `/feature <số story trong roadmap | story | UR
 6. `reviewer` (opus), chỉ đọc
 7. Push + PR theo `.github/pull_request_template.md`
 
+Sửa lỗi nhỏ (cỡ S, không đổi hành vi đã khoá, không cần design) đi luồng rút gọn `/bugfix <triệu chứng | URL issue>` (`.claude/skills/bugfix/SKILL.md`): chẩn đoán → spec ngắn → test tái hiện đỏ + lock → sửa → verify → (review) → PR; số `NNN` chung với story, commit `fix(<ctx>): … (NNN)`.
+
 Tiếp tục dở dang: `/feature resume NNN` (đọc "Workflow log" trong spec). Commit: `docs(NNN): …`, `test(e2e): lock behavior for NNN`, `feat(<ctx>): … (NNN)`.
