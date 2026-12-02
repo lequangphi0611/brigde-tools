@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Database } from "../shared/infrastructure/sqlite/open-database.ts";
 import { clearAllTables } from "./clear-storage.ts";
-import type { PollCycle } from "../contexts/tracking/application/poll-cycle.ts";
+import type { PollRecorder } from "../contexts/tracking/application/poll-recorder.ts";
 import type { TranslationWorker } from "../contexts/translation/application/translation-worker.ts";
 import type { ToastDispatcher } from "../contexts/notification/application/toast-dispatcher.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
@@ -24,7 +24,7 @@ export function testHarnessRoutes(deps: {
   github: FakeGitHub;
   notifier: RecordingNotifier;
   clock: ControllableClock;
-  pollCycle: PollCycle;
+  pollCycle: PollRecorder;
   translationWorker: TranslationWorker;
   scriptedTranslator: ScriptedTranslator;
   toastDispatcher: ToastDispatcher;

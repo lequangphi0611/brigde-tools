@@ -25,6 +25,8 @@ import type { AppConfig } from "./shared/infrastructure/app-config.ts";
 import { GhCliGateway } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
 import { PollScheduler } from "./contexts/tracking/application/poll-scheduler.ts";
+import { PollRecorder } from "./contexts/tracking/application/poll-recorder.ts";
+import { SettingPollRecordStore } from "./contexts/tracking/infrastructure/setting-poll-record-store.ts";
 import { EnqueueOnContentChanged } from "./contexts/translation/application/enqueue-on-content-changed.ts";
 import { TranslationWorker } from "./contexts/translation/application/translation-worker.ts";
 import { DEFAULT_RETRY_POLICY } from "./contexts/translation/domain/retry-decision.ts";
@@ -78,14 +80,14 @@ export interface Deps {
   /** Chỉ có ở nhánh thật (007): người gọi `start()` sau worker, `stop()` (chờ) trước khi đóng DB. Fake giữ trong `harness`. */
   toastDispatcher?: ToastDispatcher;
   /** Chỉ có ở nhánh thật; test chạy trực tiếp một chu kỳ mà không chờ hẹn giờ. */
-  pollCycle?: PollCycle;
+  pollCycle?: PollRecorder;
   /** Chỉ có khi chạy fake — để mount test-harness routes. */
   harness?: {
     storage: Database;
     github: FakeGitHub;
     notifier: RecordingNotifier;
     clock: ControllableClock;
-    pollCycle: PollCycle;
+    pollCycle: PollRecorder;
     /** Worker hàng đợi dịch (006): không tự chạy, test gọi `drain()`. */
     translationWorker: TranslationWorker;
     scriptedTranslator: ScriptedTranslator;
@@ -184,6 +186,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       project: FAKE_POLL_PROJECT,
       classifyStorageError: classifyStorageFailure,
     });
+    const settings = new SqliteSettingStore(storage);
+    const recordedPollCycle = new PollRecorder({ cycle: pollCycle, store: new SettingPollRecordStore(settings), clock });
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
     const translator = new CachingTranslator({
       inner: scriptedTranslator,
@@ -215,12 +219,12 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       github,
       notifier,
       clock,
-      settings: new SqliteSettingStore(storage),
+      settings,
       storage,
       queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
-      harness: { storage, github, notifier, clock, pollCycle, translationWorker, scriptedTranslator, toastDispatcher },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, translationWorker, scriptedTranslator, toastDispatcher },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -242,6 +246,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     project: toPollProjectConfig(config),
     classifyStorageError: classifyStorageFailure,
   });
+  const settings = new SqliteSettingStore(storage);
+  const recordedPollCycle = new PollRecorder({ cycle: pollCycle, store: new SettingPollRecordStore(settings), clock });
   const translator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
   const translationWorker = new TranslationWorker({
     repository: jobs,
@@ -276,7 +282,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     // Đánh thức worker sau mỗi chu kỳ (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
     runCycle: async () => {
       try {
-        return await pollCycle.run();
+        return await recordedPollCycle.run();
       } finally {
         translationWorker.nudge();
       }
@@ -290,7 +296,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     github,
     notifier,
     clock,
-    settings: new SqliteSettingStore(storage),
+    settings,
     storage,
     queries: buildQueries({ tracking: trackingRepository, jobs, unitOfWork }),
     translateNow: (issueId) => {
@@ -311,7 +317,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       return result;
     },
     scheduler,
-    pollCycle,
+    pollCycle: recordedPollCycle,
     translationWorker,
     toastDispatcher,
   };
