@@ -116,3 +116,9 @@ export const IconEyeOff = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
     <path d="M2 12L12 2" />
   </svg>
 );
+
+export const IconPlus = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M8 3v10M3 8h10" />
+  </svg>
+);

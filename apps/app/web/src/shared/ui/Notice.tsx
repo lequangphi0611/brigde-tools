@@ -4,7 +4,7 @@ import styles from "./Notice.module.css";
 type DataAttributes = { readonly [K in `data-${string}`]?: string };
 
 interface NoticeProps extends DataAttributes {
-  readonly variant?: "default" | "error";
+  readonly variant?: "default" | "error" | "warning";
   /** `alert` cho lỗi chặn màn hình, `note` cho thông tin. */
   readonly role?: "alert" | "note" | "status";
   readonly title?: string;
@@ -19,7 +19,7 @@ interface NoticeProps extends DataAttributes {
 /** Hộp thông báo trong trang: phân cấp bằng nền, không viền. */
 export function Notice({ variant = "default", role, title, testId, id, actions, children, ...data }: NoticeProps) {
   return (
-    <div className={`${styles.notice} ${variant === "error" ? styles.error : ""}`} role={role} id={id} data-testid={testId} {...data}>
+    <div className={`${styles.notice} ${variant === "error" ? styles.error : variant === "warning" ? styles.warning : ""}`} role={role} id={id} data-testid={testId} {...data}>
       {title !== undefined ? <p className={`${styles.title} t-body-strong`}>{title}</p> : null}
       {children}
       {actions !== undefined ? <div className={styles.actions}>{actions}</div> : null}
