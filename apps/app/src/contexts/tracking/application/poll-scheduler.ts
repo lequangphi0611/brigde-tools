@@ -1,9 +1,9 @@
-import type { PollReport } from "./poll-report.ts";
+import type { PollRoundReport } from "./poll-report.ts";
 import { formatPollLine } from "./poll-line.ts";
 
 export interface PollSchedulerDeps {
-  /** Chạy một chu kỳ (thường `() => pollCycle.run()`); ném lỗi cũng được. */
-  readonly runCycle: () => Promise<PollReport>;
+  /** Chạy một vòng poll (thường `() => pollRecorder.run()`); ném lỗi cũng được. */
+  readonly runRound: () => Promise<PollRoundReport>;
   readonly pollIntervalMin: number;
   readonly log: (line: string) => void;
   /** Hẹn giờ tiêm vào; trả hàm huỷ. Mặc định `setTimeout` (unref). */
@@ -17,8 +17,9 @@ const defaultSchedule: NonNullable<PollSchedulerDeps["schedule"]> = (fn, delayMs
 };
 
 /**
- * Vòng lặp poll: chạy ngay khi `start()`, rồi hẹn chu kỳ sau `pollIntervalMin` phút kể từ lúc chu kỳ trước xong.
- * Không bao giờ hai chu kỳ cùng lúc; mọi lỗi được bắt và in `[poll] FAIL internal`.
+ * Vòng lặp poll: chạy ngay khi `start()`, rồi hẹn vòng sau `pollIntervalMin` phút kể từ lúc vòng trước xong (013a: mỗi vòng
+ * quét tuần tự mọi project, mỗi project một dòng `[poll] … project=<seq>`). Không bao giờ hai vòng cùng lúc; vòng ném lỗi
+ * được bắt và in `[poll] FAIL internal`.
  */
 export class PollScheduler {
   private cancelTimer: (() => void) | null = null;
@@ -43,16 +44,18 @@ export class PollScheduler {
     if (this.running || this.stopped) return;
     this.running = true;
     this.cancelTimer = null;
-    let line: string;
+    let lines: string[];
     try {
-      line = formatPollLine(await this.deps.runCycle());
+      lines = (await this.deps.runRound()).projects.map((p) => formatPollLine(p.report, p.seq));
     } catch {
-      line = formatPollLine({ status: "FAIL", cause: { type: "internal" } });
+      lines = [formatPollLine({ status: "FAIL", cause: { type: "internal" } })];
     }
-    try {
-      this.deps.log(line);
-    } catch {
-      // log lỗi không được làm dừng vòng lặp
+    for (const line of lines) {
+      try {
+        this.deps.log(line);
+      } catch {
+        // log lỗi không được làm dừng vòng lặp
+      }
     }
     this.running = false;
     if (this.stopped) return;

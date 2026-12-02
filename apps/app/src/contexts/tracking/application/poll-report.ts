@@ -26,3 +26,17 @@ export type PollFailureCause =
 export type PollReport =
   | { readonly status: "BASELINE" | "OK" | "PARTIAL"; readonly stats: PollStats; readonly warn?: PollWarning; readonly ms: number }
   | { readonly status: "FAIL"; readonly cause: PollFailureCause; readonly ms?: number };
+
+/** Kết quả chu kỳ của một project trong một vòng (013a). `finishedAt` = lúc chu kỳ của project đó xong (ISO, từ `Clock`). */
+export interface ProjectPollReport {
+  readonly seq: number;
+  readonly projectId: string;
+  readonly finishedAt: string;
+  readonly report: PollReport;
+}
+
+/**
+ * Báo cáo một vòng poll (013a, `PollRound`): các trường ngoài `projects` là `PollReport` của project "nặng" nhất
+ * (FAIL > PARTIAL > BASELINE > OK, trong cùng mức lấy `seq` nhỏ nhất); một project thì đúng bằng `PollReport` của nó.
+ */
+export type PollRoundReport = PollReport & { readonly projects: readonly ProjectPollReport[] };
