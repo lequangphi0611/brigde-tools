@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { formatAddLine, formatInspectLine } from "./projects-line.ts";
+import type { InspectProjectResult } from "./inspect-project.ts";
+
+const ok = (fields: number, items: number): InspectProjectResult => ({
+  kind: "ok",
+  ref: { owner: "acme-secret", ownerType: "org", number: 4242 },
+  description: {
+    title: "ボード秘密",
+    singleSelectFields: Array.from({ length: fields }, (_, i) => ({ name: `F${i}`, options: [] })),
+    itemCount: items,
+    sample: { items: Math.min(items, 100), repos: [{ repo: "acme-secret/web", issues: 1 }], inaccessible: 0 },
+  },
+  suggestion: { statusField: null, closedStatuses: [] },
+});
+
+describe("formatInspectLine / formatAddLine (013b AC-7)", () => {
+  it("đúng các dòng trong Q-4", () => {
+    expect(formatInspectLine(ok(1, 286), 812.4)).toBe("[projects] INSPECT OK fields=1 items=286 ms=812");
+    expect(formatInspectLine({ kind: "invalid", reason: "wrong_host" }, 0)).toBe("[projects] INSPECT INVALID reason=wrong_host");
+    expect(formatInspectLine({ kind: "already_tracked", seq: 1, source: "config" }, 0)).toBe("[projects] INSPECT DUPLICATE project=1");
+    expect(formatInspectLine({ kind: "github_failed", reason: "project_not_found" }, 0)).toBe("[projects] INSPECT FAIL reason=project_not_found");
+    expect(formatAddLine({ kind: "added", seq: 4, reactivated: false })).toBe("[projects] ADD project=4 reactivated=0");
+    expect(formatAddLine({ kind: "added", seq: 3, reactivated: true })).toBe("[projects] ADD project=3 reactivated=1");
+    expect(formatAddLine({ kind: "already_tracked", seq: 2, source: "app" })).toBe("[projects] ADD DUPLICATE project=2");
+    expect(formatAddLine({ kind: "invalid", reason: "closed_without_field" })).toBe("[projects] ADD INVALID reason=closed_without_field");
+  });
+
+  it("không chứa owner, title, số project GitHub", () => {
+    const line = formatInspectLine(ok(2, 7), 5);
+    expect(line).not.toMatch(/acme-secret|ボード|4242/);
+  });
+});

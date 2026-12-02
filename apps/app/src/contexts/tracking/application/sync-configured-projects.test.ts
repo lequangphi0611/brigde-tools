@@ -6,6 +6,7 @@ import { ControllableClock } from "../../../test-harness/fakes.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
 import { SqliteConfiguredProjects } from "../infrastructure/sqlite-configured-projects.ts";
 import type { PollProjectConfig } from "./poll-cycle.ts";
+import { AddProject } from "./add-project.ts";
 import { SyncConfiguredProjects } from "./sync-configured-projects.ts";
 
 const p = (n: number, closedStatuses: string[] = []): PollProjectConfig => ({ owner: "o", ownerType: "org", number: n, statusField: "Status", closedStatuses });
@@ -78,5 +79,32 @@ describe("SyncConfiguredProjects (013a AC-3)", () => {
     expect(new SqliteConfiguredProjects(repo).list()).toEqual([]);
     sync.run([p(2, ["Done"])]);
     expect(new SqliteConfiguredProjects(repo).list()).toEqual([{ id: id(2), seq: 2, owner: "o", ownerType: "org", number: 2, statusField: "Status", closedStatuses: ["Done"] }]);
+  });
+
+  describe("hàng do wizard thêm (013b AC-6)", () => {
+    const fake = (n: number, closedStatuses: string[] = []): PollProjectConfig => ({ owner: "fake", ownerType: "org", number: n, statusField: "Status", closedStatuses });
+    const addApp = () => {
+      const add = new AddProject({ repository: repo, unitOfWork: new SqliteUnitOfWork(db), ghHost: "ghes.example" });
+      add.run({ url: "https://ghes.example/orgs/fake/projects/2", statusField: "Status", closedStatuses: ["完了"] });
+      add.run({ url: "https://ghes.example/orgs/o/projects/3", statusField: null, closedStatuses: [] });
+    };
+
+    it("đồng bộ không bỏ hàng app, kể cả hàng vừa theo dõi lại", () => {
+      seed(); // org:o/3 đã bỏ
+      sync.run([fake(1)]);
+      addApp();
+      expect(repo.getProject(id(3))).toMatchObject({ source: "app", removedAt: null });
+      expect(sync.run([fake(1)])).toEqual({ active: 3, added: 0, updated: 0, removed: 0 });
+      expect(repo.getProject("org:fake/2")).toMatchObject({ source: "app", closedStatuses: ["完了"], removedAt: null });
+      expect(repo.getProject(id(3))).toMatchObject({ source: "app", removedAt: null });
+    });
+
+    it("config khai báo project hàng app -> chuyển sang config, giữ mốc", () => {
+      sync.run([fake(1)]);
+      addApp();
+      repo.markBaselined("org:fake/2", "2026-11-05T00:00:00.000Z");
+      expect(sync.run([fake(1), fake(2, ["Done"])])).toMatchObject({ added: 0, updated: 1, removed: 0 });
+      expect(repo.getProject("org:fake/2")).toMatchObject({ source: "config", closedStatuses: ["Done"], baselinedAt: "2026-11-05T00:00:00.000Z" });
+    });
   });
 });
