@@ -180,9 +180,10 @@ export const FAKE_POLL_INTERVAL_MIN = 5;
 /** Đường dẫn file cấu hình Claude CLI hiện trên trang tình trạng ở chế độ fake. */
 export const FAKE_CLAUDE_CLI_CONFIG_PATH = "/fake/config/claude-cli.local.json";
 
-/** Project cố định của chế độ fake (005b); chu kỳ chỉ chạy khi test gọi `POST /__test__/poll`. */
 /** Đường dẫn `config.json` giả của chế độ fake (022). */
 export const FAKE_CONFIG_FILE = "/fake/data/config.json";
+
+/** Project cố định của chế độ fake (005b); chu kỳ chỉ chạy khi test gọi `POST /__test__/poll`. */
 export const FAKE_POLL_PROJECT: PollProjectConfig = { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] };
 
 /** Đầu vào nhánh thật: kết quả của `startup()` (storage đã mở, cấu hình đã kiểm) + chỗ tiêm cho test. */

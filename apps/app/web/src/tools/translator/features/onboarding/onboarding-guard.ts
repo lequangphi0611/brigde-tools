@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { fetchOnboarding, onboardingQueryKey, type OnboardingDto } from "./api.ts";
+import { onboardingQueryOptions, type OnboardingDto } from "./api.ts";
 
 /**
  * Hỏi server còn thiếu project không (staleTime 0: luôn hỏi lại). Lỗi bất kỳ → `null` (fail open: guard không được
@@ -7,15 +7,7 @@ import { fetchOnboarding, onboardingQueryKey, type OnboardingDto } from "./api.t
  */
 export async function readOnboarding(queryClient: QueryClient): Promise<OnboardingDto | null> {
   try {
-    return await queryClient.fetchQuery({
-      queryKey: onboardingQueryKey,
-      staleTime: 0,
-      queryFn: async ({ signal }) => {
-        const r = await fetchOnboarding(signal);
-        if (r.kind !== "ok") throw new Error("onboarding unavailable");
-        return r.data;
-      },
-    });
+    return await queryClient.fetchQuery({ ...onboardingQueryOptions, staleTime: 0 });
   } catch {
     return null;
   }

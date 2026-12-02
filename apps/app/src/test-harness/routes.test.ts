@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildDeps } from "../composition-root.ts";
 import { createApp } from "../server/app.ts";
 
@@ -210,6 +210,7 @@ describe("022 AC-8 harness: chưa có project", () => {
   };
   it("poll trả 409 no_project, không PollRecord, không gọi FakeGitHub; reset khôi phục", async () => {
     const { deps, post } = setup();
+    const scan = vi.spyOn(deps.harness!.github, "scanProject");
     await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z")]);
     expect((await post("/project", { configured: false })).status).toBe(200);
     expect(deps.queries.onboarding.get().hasProject).toBe(false);
@@ -217,6 +218,7 @@ describe("022 AC-8 harness: chưa có project", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "no_project" });
     expect(deps.queries.status.get().poll.last).toBeNull();
+    expect(scan).not.toHaveBeenCalled();
     await post("/reset");
     expect(deps.queries.onboarding.get().hasProject).toBe(true);
     await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z")]);
