@@ -43,7 +43,7 @@ import { IssuePageQuery } from "./queries/issue-page.ts";
 import { StatusQuery } from "./queries/status.ts";
 import { EnvironmentChecks } from "./contexts/operations/application/environment-checks.ts";
 import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
-import { formatCheckLine } from "./contexts/operations/application/check-line.ts";
+import { createLoggedEnvironmentCheck } from "./contexts/operations/application/logged-environment-check.ts";
 import { ClaudeCliConfigProbe } from "./contexts/operations/infrastructure/claude-cli-config-probe.ts";
 import { ScriptedClaudeCliProbe } from "./test-harness/scripted-claude-cli-probe.ts";
 import type { PollRecordStore } from "./contexts/tracking/application/poll-record-store.port.ts";
@@ -359,11 +359,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null,
     }),
     environmentChecks,
-    checkEnvironment: async () => {
-      const report = await environmentChecks.run();
-      log(formatCheckLine(report));
-      return report;
-    },
+    checkEnvironment: createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }),
     translateNow: (issueId) => {
       const result = translateNowUseCase.run(issueId); // đã commit
       if (result.kind === "queued" && result.count > 0) translationWorker.nudge();

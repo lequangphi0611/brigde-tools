@@ -1,6 +1,4 @@
 import { formatQueueFailLine, formatQueueStopLine } from "./contexts/translation/application/translate-line.ts";
-import { formatCheckLine } from "./contexts/operations/application/check-line.ts";
-import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
 import { classifyStorageFailure } from "./shared/infrastructure/sqlite/storage-error.ts";
 
 /** Phần của `Deps` mà thủ tục khởi động/tắt cần (khai báo cấu trúc để test bằng deps giả). */
@@ -9,8 +7,8 @@ export interface LifecycleDeps {
   /** Bộ gửi toast (007, chỉ nhánh thật): `start` sau worker, `stop` chờ lần gửi đang chạy xong trước khi đóng DB. */
   readonly toastDispatcher?: { start(): void; stop(): Promise<void> };
   readonly scheduler?: { start(): void; stop(): void };
-  /** Kiểm môi trường (009, chỉ nhánh thật): chạy một lần sau `scheduler.start()`, không chờ; in dòng `[check]`. */
-  readonly environmentChecks?: { run(): Promise<EnvironmentReport> };
+  /** Kiểm môi trường (009, chỉ nhánh thật): chạy một lần sau `scheduler.start()`, không chờ. Việc in `[check]` do `checkEnvironment` lo (một chỗ). */
+  readonly checkEnvironment?: () => Promise<unknown>;
   readonly storage: { close(): void };
   /** Khoá một instance (007a, chỉ nhánh thật); nhả sau khi đóng DB. */
   readonly instanceLock?: { release(): void };
@@ -83,15 +81,10 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
 
   /** Kiểm một lần, không chờ; lỗi (kể cả đồng bộ) không dừng app. */
   function startEnvironmentCheck(): void {
-    const checks = deps.environmentChecks;
-    if (!checks) return;
+    const check = deps.checkEnvironment;
+    if (!check) return;
     try {
-      void checks
-        .run()
-        .then((report) => {
-          if (!shuttingDown) log(formatCheckLine(report));
-        })
-        .catch(() => undefined);
+      void check().catch(() => undefined);
     } catch {
       // không làm thoát app
     }

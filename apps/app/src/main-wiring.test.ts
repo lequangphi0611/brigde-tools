@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import type { Deps } from "./composition-root.ts";
+import { wireMain } from "./main-wiring.ts";
+import type { StartupResult } from "./startup.ts";
+
+const clock = { now: () => new Date("2026-12-01T00:00:00.000Z") };
+const checkEnvironment = async () => ({}) as never;
+const environmentChecks = { run: async () => ({}) as never };
+const fakeDeps = (extra: object = {}) => ({ storage: { close() {} }, environmentChecks, checkEnvironment, ...extra }) as unknown as Deps;
+
+function setup(mode: string | undefined, started?: StartupResult) {
+  const created: string[] = [];
+  const out: string[] = [];
+  const written: string[] = [];
+  const built: { mode: string | undefined; real: unknown }[] = [];
+  const result = wireMain({
+    mode,
+    port: 4317,
+    startup: () => started ?? { ok: false, lines: ["x"], exitCode: 1 },
+    createFileLog: (o) => (created.push(o.dir), { filePath: `${o.dir}/app.log`, write: (l) => void written.push(l) }),
+    clock,
+    out: (l) => void out.push(l),
+    buildDeps: ((m: string | undefined, real: unknown) => (built.push({ mode: m, real }), fakeDeps(m === "fake" ? { harness: {} } : {}))) as never,
+  });
+  return { result, created, out, written, built };
+}
+
+const okStart = { ok: true, dataDir: "/data", config: {}, storage: {}, instanceLock: { release() {} } } as unknown as StartupResult;
+
+describe("wireMain (009 AC-25…AC-29)", () => {
+  it("fake: không tạo file log, không có kiểm môi trường khi khởi động", () => {
+    const { result, created } = setup("fake");
+    expect(created).toEqual([]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.lifecycleDeps).not.toHaveProperty("checkEnvironment");
+    expect(result.lifecycleDeps).not.toHaveProperty("environmentChecks");
+  });
+
+  it("startup FAIL: không tạo file log, trả dòng lỗi và exitCode", () => {
+    const { result, created, built } = setup(undefined);
+    expect(created).toEqual([]);
+    expect(built).toEqual([]);
+    expect(result).toEqual({ ok: false, lines: ["x"], exitCode: 1 });
+  });
+
+  it("nhánh thật: tee log (stdout + file), logFile, kiểm khi khởi động, giữ khoá instance", () => {
+    const { result, created, out, written, built } = setup(undefined, okStart);
+    expect(created).toEqual(["/data/logs"]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    result.log("[poll] hi");
+    expect(out).toEqual(["[poll] hi"]);
+    expect(written).toEqual(["[poll] hi"]);
+    expect((built[0]?.real as { logFile: string }).logFile).toBe("/data/logs/app.log");
+    expect(result.lifecycleDeps.checkEnvironment).toBe(checkEnvironment);
+    expect(result.lifecycleDeps.instanceLock).toBeDefined();
+  });
+});
