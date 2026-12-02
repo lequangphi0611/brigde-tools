@@ -1,6 +1,6 @@
 # 013a — Mô hình nhiều project (chưa có wizard)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Tracking (bảng project là nguồn sự thật, quan hệ issue ↔ project nhiều-nhiều, `PollRound`, `trackingDecision`, đồng bộ cấu hình); hạ tầng (`app-config`, migration `0010`, `composition-root`, harness); read model `StatusQuery`/`OnboardingQuery` (ADR-0013); web: một danh sách nhỏ trong khối Poll của `/status`
 - Cần UI: có (nhỏ: danh sách project trong khối "Poll board" của `/status`, chỉ hiện khi có từ 2 project; xem mục UI)
 
@@ -398,3 +398,5 @@ Chỉ chép lại các dòng trạng thái (không owner, không title).
 | 4 Implement | 2026-12-02 | Hai lượt implementer: bước 1–7 (ae5bb1b…0f42cb5), bước 8–10 + lỗi đồng bộ lúc khởi động (d90b2bf…ff87281). Chấp nhận dòng `[storage] FAIL` (cách format `StorageError` có sẵn của 005c) thay cho `[startup] FAIL`; thêm testid `status-poll-project-never` ngoài spec |
 | 5 Verify | 2026-12-02 | Orchestrator chạy `pnpm verify`: exit 0, unit 1369/1369, lock OK, e2e 108 passed |
 | Review fix | 2026-12-02 | Sửa theo reviewer: thêm ca discover bù vào `trackingDecision` (tham số `onThisBoard`), `skip_closed` không tiến mốc khi có board khác, ghi `project_issue`/`closed` chỉ khi khác, ghi hàng thành viên cả khi missing/kind đổi, `PollCycle` đọc project thay vì `ensureProject`, bản ghi poll theo project ghi sau cả vòng (Q-7), `HarnessProjects` chuyển sang `test-harness/`. Bảng quyết định AC-12 thêm hai dòng |
+| 6 Review | 2026-12-02 | Vòng 1 CHANGES_REQUESTED (1 must-fix: issue mới đóng ở board seq nhỏ, mở ở board kia không bao giờ được phát hiện; 3 should-fix: mất comment khi `skip_closed` tiến mốc, ghi thừa mỗi chu kỳ, thiếu hàng thành viên) → sửa ở 1558017. Vòng 2 APPROVE; orchestrator vẫn cho sửa 3 should-fix (discover bù kẹt khi missing, event mang project gốc, chỉ discover bù khi mốc sau lấy mốc) → 7c75d3e. Giới hạn chấp nhận: issue cũ (updatedAt trước lấy mốc của project gốc) đóng ở P1 và mở ở P2 không được discover bù |
+| 7 PR | 2026-12-02 | `pnpm verify` xanh (1376 unit, 108 e2e). Spec done, roadmap ✅. ADR-0021 giữ Proposed tới khi user chạy bảng kiểm Windows AC-23 |
