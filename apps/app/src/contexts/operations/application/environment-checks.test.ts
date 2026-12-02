@@ -107,4 +107,14 @@ describe("EnvironmentChecks (AC-18)", () => {
     await p;
     expect(checks.current()).toEqual({ state: "never", last: null });
   });
+
+  it("execute reject bất ngờ không kẹt ở checking", async () => {
+    const checks = new EnvironmentChecks({
+      github: { checkAccess: async () => ({ login: "u" }) },
+      claude: { check: async () => ({ status: "ok", version: "1" }) },
+      clock: { now: () => { throw new Error("clock"); } },
+    });
+    await expect(checks.run()).rejects.toThrow("clock");
+    expect(checks.current()).toEqual({ state: "never", last: null });
+  });
 });

@@ -1,7 +1,7 @@
 import type { Clock } from "../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
-import type { ClaudeCliCheck, GitHubCheck } from "../contexts/operations/domain/environment-report.ts";
+import type { ClaudeCliCheck, EnvironmentState, GitHubCheck } from "../contexts/operations/domain/environment-report.ts";
 import { statusProblems, type StatusProblem } from "../contexts/operations/domain/status-problems.ts";
 import type { PollRecordStore } from "../contexts/tracking/application/poll-record-store.port.ts";
 import { pollOverdue } from "../contexts/tracking/domain/poll-overdue.ts";
@@ -65,8 +65,8 @@ export interface StatusQueryDeps {
 export class StatusQuery {
   constructor(private readonly deps: StatusQueryDeps) {}
 
-  environment(): EnvironmentView {
-    const { state, last } = this.deps.environmentChecks.current();
+  private environmentView(env: EnvironmentState): EnvironmentView {
+    const { state, last } = env;
     return {
       state,
       checkedAt: last?.checkedAt ?? null,
@@ -77,17 +77,25 @@ export class StatusQuery {
     };
   }
 
+  environment(): EnvironmentView {
+    return this.environmentView(this.deps.environmentChecks.current());
+  }
+
   summary(): StatusSummaryView {
-    return { problems: this.problems() };
+    const lastPoll = this.deps.pollRecords.last();
+    return { problems: this.problems(this.deps.environmentChecks.current(), lastPoll, this.deps.engineRuns.last()) };
   }
 
   get(): StatusView {
     const { deps } = this;
-    const { lastPoll, overdue } = this.pollState();
-    const { counts, failedByReason } = deps.unitOfWork.run(() => ({ counts: deps.jobs.counts(), failedByReason: deps.jobs.failedCountsByReason() }));
+    // Mỗi nguồn đọc đúng một lần để `problems` và các phần khác của view nhất quán với nhau.
+    const env = deps.environmentChecks.current();
+    const lastPoll = deps.pollRecords.last();
     const engine = deps.engineRuns.last();
+    const overdue = this.overdue(lastPoll);
+    const { counts, failedByReason } = deps.unitOfWork.run(() => ({ counts: deps.jobs.counts(), failedByReason: deps.jobs.failedCountsByReason() }));
     return {
-      environment: this.environment(),
+      environment: this.environmentView(env),
       poll: {
         intervalMin: deps.pollIntervalMin,
         last: lastPoll,
@@ -96,24 +104,20 @@ export class StatusQuery {
       },
       queue: { queued: counts.queued, running: counts.running, failed: counts.failed, failedByReason },
       lastEngineRun: engine,
-      problems: this.problems(),
+      problems: this.problems(env, lastPoll, engine),
       logFile: deps.logFile,
     };
   }
 
-  private pollState() {
-    const lastPoll = this.deps.pollRecords.last();
-    const overdue = pollOverdue(lastPoll?.finishedAt ?? null, this.deps.pollIntervalMin, this.deps.clock.now().toISOString());
-    return { lastPoll, overdue };
+  private overdue(lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>): boolean {
+    return pollOverdue(lastPoll?.finishedAt ?? null, this.deps.pollIntervalMin, this.deps.clock.now().toISOString());
   }
 
-  private problems(): StatusProblem[] {
-    const { lastPoll, overdue } = this.pollState();
-    return statusProblems({
-      environment: this.deps.environmentChecks.current(),
-      lastPoll,
-      pollOverdue: overdue,
-      lastEngineRun: this.deps.engineRuns.last(),
-    });
+  private problems(
+    environment: EnvironmentState,
+    lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>,
+    lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
+  ): StatusProblem[] {
+    return statusProblems({ environment, lastPoll, pollOverdue: this.overdue(lastPoll), lastEngineRun });
   }
 }

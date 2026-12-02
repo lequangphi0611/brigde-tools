@@ -41,13 +41,15 @@ export class EnvironmentChecks {
   run(): Promise<EnvironmentReport> {
     if (this.inFlight) return this.inFlight;
     const epoch = this.epoch;
-    const p: Promise<EnvironmentReport> = this.execute().then((report) => {
-      if (epoch === this.epoch) {
-        this.last = report;
-        if (this.inFlight === p) this.inFlight = null;
-      }
-      return report;
-    });
+    const p: Promise<EnvironmentReport> = this.execute()
+      .then((report) => {
+        if (epoch === this.epoch) this.last = report;
+        return report;
+      })
+      .finally(() => {
+        // Kể cả khi reject bất ngờ cũng không kẹt ở `checking`.
+        if (epoch === this.epoch && this.inFlight === p) this.inFlight = null;
+      });
     this.inFlight = p;
     return p;
   }
