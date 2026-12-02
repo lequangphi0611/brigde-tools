@@ -10,7 +10,7 @@ Mục đích: trả lời "môi trường chạy của app có dùng được kh
   - `ClaudeCliCheck` = `{ status: "ok", version | null }` | `{ status: "config_problem", code: CliConfigProblemCode, field? }` | `{ status: "not_runnable", reason: "not_found" | "timeout" | "process_failed" }`.
 - Không aggregate, không bảng, không event. Kết quả cuối giữ trong bộ nhớ của process (mất khi restart; nhánh thật kiểm lại khi khởi động).
 
-- `StatusProblem` = `github` | `claude_cli` | `poll_failed` | `poll_overdue` | `engine_failed`; hàm thuần `statusProblems(input)` (input là kiểu khai báo lại trong Operations domain: kết quả kiểm môi trường, `PollRecord`, cờ trễ, `EngineRunRecord`; read model ánh xạ từ Tracking/Translation). Nguồn của huy hiệu cảnh báo trên sidebar và trường `problems` của trang tình trạng.
+- `StatusProblem` = `github` | `claude_cli` | `poll_failed` | `poll_overdue` | `engine_failed`; hàm thuần `statusProblems(input)` (input là kiểu khai báo lại trong Operations domain: kết quả kiểm môi trường, `PollRecord`, cờ trễ, `EngineRunRecord`; read model ánh xạ từ Tracking/Translation). Nguồn của huy hiệu cảnh báo trên sidebar và trường `problems` của trang tình trạng. (022, draft) Input thêm `pollConfigured`: `false` (chưa có project) → không bao giờ trả `poll_failed`/`poll_overdue`, kể cả khi `PollRecord` cũ của project trước là FAIL hoặc đã trễ; read model đặt `poll.overdue = false`.
 
 Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-translate` và `shared/ports` (kiểu thuần, không I/O), theo tiền lệ `contexts/notification/domain`.
 
