@@ -24,7 +24,6 @@ import { ControllableClock, FakeGitHub, RecordingNotifier } from "./test-harness
 import type { AppConfig } from "./shared/infrastructure/app-config.ts";
 import { GhCliGateway } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
-import { IdlePollScheduler } from "./contexts/tracking/application/idle-poll-scheduler.ts";
 import { PollScheduler } from "./contexts/tracking/application/poll-scheduler.ts";
 import { SettingEngineRunRecordStore } from "./contexts/translation/infrastructure/setting-engine-run-record-store.ts";
 import { PollRecorder } from "./contexts/tracking/application/poll-recorder.ts";
@@ -67,6 +66,9 @@ import { SqliteConfiguredProjects } from "./contexts/tracking/infrastructure/sql
 import { PollRound } from "./contexts/tracking/application/poll-round.ts";
 import type { HarnessProjects } from "./test-harness/harness-projects.ts";
 import { SyncConfiguredProjects } from "./contexts/tracking/application/sync-configured-projects.ts";
+import { AddProject, type AddProjectInput, type AddProjectResult } from "./contexts/tracking/application/add-project.ts";
+import { InspectProject, type InspectProjectResult } from "./contexts/tracking/application/inspect-project.ts";
+import { formatAddLine, formatInspectLine } from "./contexts/tracking/application/projects-line.ts";
 import { formatProjectsSyncLine } from "./contexts/tracking/application/projects-sync-line.ts";
 import type { PollRecordStore } from "./contexts/tracking/application/poll-record-store.port.ts";
 import type { EngineRunRecordStore } from "./contexts/translation/application/engine-run-record-store.port.ts";
@@ -149,6 +151,13 @@ export interface Deps {
     pause: () => void;
     resume: () => void;
   };
+  /** Kiểm project cho wizard (013b, ADR-0023): không ghi DB; nhánh thật in một dòng `[projects] INSPECT …`. */
+  inspectProject: (url: string) => Promise<InspectProjectResult>;
+  /**
+   * Thêm project từ wizard (013b): `AddProject` (một `UnitOfWork`, không gọi GitHub); nhánh thật in một dòng `[projects] ADD …`
+   * và, khi `added`, đánh thức poller sau commit để lần quét đầu (lấy mốc) chạy ngay. Fake không có scheduler: e2e gọi `harness.runPoll()`.
+   */
+  addProject: (input: AddProjectInput) => AddProjectResult;
   /** Kiểm môi trường (009): `POST /api/status/checks` gọi `run()`; nhánh thật còn kiểm một lần khi khởi động (`lifecycle`). */
   environmentChecks: EnvironmentChecks;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
@@ -159,7 +168,7 @@ export interface Deps {
   translationWorker?: TranslationWorker;
   /** Chỉ có ở nhánh thật (007): người gọi `start()` sau worker, `stop()` (chờ) trước khi đóng DB. Fake giữ trong `harness`. */
   toastDispatcher?: ToastDispatcher;
-  /** Chỉ có ở nhánh thật khi có project (022: chưa có project thì `undefined`, không poll); test chạy trực tiếp một chu kỳ mà không chờ hẹn giờ. */
+  /** Chỉ có ở nhánh thật (013b: luôn dựng, kể cả khi chưa có project; `PollScheduler` nằm im thay vì không dựng); test chạy trực tiếp một chu kỳ mà không chờ hẹn giờ. */
   pollCycle?: PollRecorder;
   /** Chỉ có khi chạy fake — để mount test-harness routes. */
   harness?: {
@@ -393,6 +402,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
     const openIssueUseCase = new LoadIssueOnDemand({ github, repository: trackingRepository, unitOfWork, publisher: bus, clock, host: FAKE_GH_HOST });
     const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock });
+    const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST });
+    const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost: FAKE_GH_HOST });
     const queue = wireQueueControl({
       reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log: () => {},
     });
@@ -415,6 +426,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       readState,
       queue,
       environmentChecks,
+      inspectProject: (url) => inspectUseCase.run(url),
+      addProject: (input) => addProjectUseCase.run(input),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
@@ -435,11 +448,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const settings = new SqliteSettingStore(storage);
   const pollRecords = new SettingPollRecordStore(settings);
   const engineRuns = new SettingEngineRunRecordStore(settings);
-  // 013a: đồng bộ cấu hình vào bảng project (một dòng log), rồi poller và UI chỉ đọc bảng. Idle/không Idle quyết định một lần ở đây (022).
+  // 013a: đồng bộ cấu hình vào bảng project (một dòng log), rồi poller và UI chỉ đọc bảng. Poller luôn được dựng (013b): `PollScheduler` nằm im khi chưa có project và thức dậy khi `addProject`.
   const configuredProjects = new SqliteConfiguredProjects(trackingRepository);
   log(formatProjectsSyncLine(new SyncConfiguredProjects({ repository: trackingRepository, unitOfWork, clock }).run(config.projects.map(toPollProjectConfig))));
-  const recordedPollCycle =
-    configuredProjects.list().length > 0 ? wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords }) : undefined;
+  const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), clock });
   const translator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
@@ -479,21 +491,22 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     baseUrl: `http://localhost:${real.port ?? Number(process.env.PORT ?? 4317)}`,
     log,
   });
-  const scheduler = recordedPollCycle
-    ? new PollScheduler({
-        // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
-        runRound: async () => {
-          try {
-            return await recordedPollCycle.run();
-          } finally {
-            translationWorker.nudge();
-          }
-        },
-        pollIntervalMin: config.pollIntervalMin,
-        log,
-        ...(real.schedule ? { schedule: real.schedule } : {}),
-      })
-    : new IdlePollScheduler({ log });
+  const scheduler = new PollScheduler({
+    // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
+    runRound: async () => {
+      try {
+        return await recordedPollCycle.run();
+      } finally {
+        translationWorker.nudge();
+      }
+    },
+    hasProjects: () => configuredProjects.list().length > 0,
+    pollIntervalMin: config.pollIntervalMin,
+    log,
+    ...(real.schedule ? { schedule: real.schedule } : {}),
+  });
+  const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost });
+  const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost });
   return {
     translator,
     github,
@@ -509,6 +522,30 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     readState,
     queue,
     environmentChecks,
+    inspectProject: async (url) => {
+      const startedAt = clock.now().getTime();
+      let result: InspectProjectResult;
+      try {
+        result = await inspectUseCase.run(url);
+      } catch (e) {
+        log("[projects] INSPECT FAIL reason=internal");
+        throw e;
+      }
+      log(formatInspectLine(result, clock.now().getTime() - startedAt));
+      return result;
+    },
+    addProject: (input) => {
+      let result: AddProjectResult;
+      try {
+        result = addProjectUseCase.run(input); // đã commit
+      } catch (e) {
+        log("[projects] ADD FAIL reason=internal");
+        throw e;
+      }
+      log(formatAddLine(result));
+      if (result.kind === "added") scheduler.wake();
+      return result;
+    },
     checkEnvironment: createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }),
     translateNow: (issueId) => {
       const result = translateNowUseCase.run(issueId); // đã commit
@@ -540,7 +577,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       return result;
     },
     scheduler,
-    ...(recordedPollCycle ? { pollCycle: recordedPollCycle } : {}),
+    pollCycle: recordedPollCycle,
     translationWorker,
     toastDispatcher,
   };

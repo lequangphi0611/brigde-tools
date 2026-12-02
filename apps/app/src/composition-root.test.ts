@@ -661,19 +661,20 @@ describe("007 nhánh thật: toast issue mới (AC-16, AC-17)", () => {
 const SECRETS_007 = ["OWNER-SECRET", "NODE-SECRET", "TITLE-SECRET", "BODY-SECRET"];
 
 describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
-  function bootNoProject(config: object = {}) {
+  function bootNoProject(config: object = {}, ghFixture?: GitHubFixture) {
     writeFileSync(path.join(dir, "config.json"), JSON.stringify({ claudeCliConfig: path.join(dir, "no-such.json"), ...config }));
     const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
     if (!started.ok) throw new Error(started.lines.join("\n"));
-    const fake = setupFakeGh({ project: { owner: "o", ownerType: "org", number: 1 }, statusField: null, items: [] } as unknown as GitHubFixture, "ok", {}, { GH_HOST: "ghes.example.test" });
+    const fake = setupFakeGh(ghFixture ?? ({ project: { owner: "o", ownerType: "org", number: 1 }, statusField: null, items: [] } as unknown as GitHubFixture), "ok", {}, { GH_HOST: "ghes.example.test" });
     const lines: string[] = [];
     const timers: number[] = [];
+    const wakes: Array<() => void> = [];
     const deps = buildDeps("real", {
       config: started.config,
       storage: started.storage,
       log: (l) => lines.push(l), // giữ nguyên thứ tự, gồm dòng `[projects] SYNC` (013a AC-5)
       gh: fake.config,
-      schedule: (_fn, ms) => (timers.push(ms), () => {}),
+      schedule: (fn, ms) => (timers.push(ms), wakes.push(fn), () => {}),
       translationSchedule: () => () => {},
       port: 4317,
       ghHost: "ghes.example.test",
@@ -682,12 +683,13 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     });
     const exits: number[] = [];
     const lifecycle = createLifecycle({ deps, log: (l) => lines.push(l), closeServer: () => {}, exit: (c) => exits.push(c) });
-    return { deps, lines, timers, lifecycle, exits };
+    return { deps, lines, timers, wakes, lifecycle, exits, fake };
   }
 
-  it("AC-3: không PollCycle, có scheduler (nằm im)", () => {
+  // 013b: nhánh thật luôn dựng PollRound + PollScheduler (nằm im khi chưa có project, thức dậy khi AddProject) nên `pollCycle` có mặt.
+  it("AC-3 (sửa bởi 013b): có PollCycle và scheduler (nằm im)", () => {
     const a = bootNoProject();
-    expect(a.deps.pollCycle).toBeUndefined();
+    expect(a.deps.pollCycle).toBeDefined();
     expect(a.deps.scheduler).toBeDefined();
     a.deps.storage.close();
   });
@@ -732,7 +734,7 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     first.deps.storage.close();
     const second = bootNoProject();
     expect(second.lines).toEqual(["[projects] SYNC active=0 added=0 updated=0 removed=1"]);
-    expect(second.deps.pollCycle).toBeUndefined();
+    expect(second.deps.pollCycle).toBeDefined(); // 013b: luôn dựng; nằm im do scheduler
     expect(second.deps.queries.onboarding.get().hasProject).toBe(false);
     second.deps.storage.close();
   });
@@ -752,5 +754,69 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     expect(a.lines.some((l) => l.includes("IDLE"))).toBe(false);
     a.deps.scheduler!.stop();
     a.deps.storage.close();
+  });
+
+  describe("013b AC-9: thêm project khi đang nằm im", () => {
+    const P2 = { owner: "fake", ownerType: "org", number: 2 } as const;
+    const board: GitHubFixture = {
+      project: { ...P2, title: "Bảng thứ hai" },
+      statusField: null,
+      items: [1, 2].map((n) => ({
+        kind: "issue" as const,
+        issue: { nodeId: `I_${n}`, repo: "o/r", number: n, url: `https://x/${n}`, title: `t${n}`, body: `b${n}`, assignees: [], updatedAt: "2026-11-03T00:00:00Z", comments: [] },
+      })),
+    };
+    const URL_P2 = "https://ghes.example.test/orgs/fake/projects/2";
+
+    it("SYNC rồi đúng một IDLE; addProject -> ADD rồi BASELINE ngay (không chờ hẹn giờ), không fetchIssueDetails, không job, không toast", async () => {
+      const a = bootNoProject({}, board);
+      const details = vi.spyOn(a.deps.github, "fetchIssueDetails");
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[check\]/);
+      expect(a.lines.filter((l) => /^\[(projects|poll)\]/.test(l))).toEqual(["[projects] SYNC active=0 added=0 updated=0 removed=0", "[poll] IDLE no_project"]);
+      expect(a.deps.pollCycle).toBeDefined();
+      expect(a.timers).toEqual([]);
+
+      const inspected = await a.deps.inspectProject(URL_P2);
+      expect(inspected.kind).toBe("ok");
+      expect(a.lines.filter((l) => l.startsWith("[projects] INSPECT"))).toHaveLength(1);
+      expect(a.lines.find((l) => l.startsWith("[projects] INSPECT"))).toMatch(/^\[projects\] INSPECT OK fields=0 items=2 ms=\d+$/);
+
+      const added = a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] });
+      expect(added).toEqual({ kind: "added", seq: 1, reactivated: false });
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 issues=2 /);
+      const logs = a.lines.filter((l) => /^\[(projects|poll)\]/.test(l) && !l.includes("INSPECT"));
+      expect(logs.slice(0, 4).map((l) => l.split(" ").slice(0, 3).join(" "))).toEqual([
+        "[projects] SYNC active=0",
+        "[poll] IDLE no_project",
+        "[projects] ADD project=1",
+        "[poll] BASELINE project=1",
+      ]);
+      expect(a.lines).toContain("[projects] ADD project=1 reactivated=0");
+      expect(details).not.toHaveBeenCalled();
+      const count = (t: string) => (a.deps.storage.raw.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n;
+      expect([count("job"), count("toast")]).toEqual([0, 0]);
+      expect(a.deps.queries.onboarding.get().hasProject).toBe(true);
+
+      // Thêm lại / URL sai: một dòng mỗi lần, không wake thêm vòng.
+      expect(a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] })).toEqual({ kind: "already_tracked", seq: 1, source: "app" });
+      expect(a.lines).toContain("[projects] ADD DUPLICATE project=1");
+      await a.deps.inspectProject(URL_P2);
+      expect(a.lines).toContain("[projects] INSPECT DUPLICATE project=1");
+      expect(a.lines.join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example/);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
+    it("inspectProject lỗi GitHub in INSPECT FAIL reason=<mã>; lỗi lạ in reason=internal và ném tiếp", async () => {
+      const a = bootNoProject({}, board);
+      const missing = await a.deps.inspectProject("https://ghes.example.test/orgs/fake/projects/9");
+      expect(missing).toEqual({ kind: "github_failed", reason: "project_not_found" });
+      expect(a.lines).toContain("[projects] INSPECT FAIL reason=project_not_found");
+      vi.spyOn(a.deps.github, "describeProject").mockRejectedValue(new Error("boom"));
+      await expect(a.deps.inspectProject(URL_P2)).rejects.toThrow("boom");
+      expect(a.lines).toContain("[projects] INSPECT FAIL reason=internal");
+      a.deps.storage.close();
+    });
   });
 });
