@@ -10,7 +10,7 @@ const NETWORK_PATTERN =
  * chỉ dùng để so khớp, không bao giờ đưa vào `GitHubFailure`.
  */
 export function classifyGhFailure(text: string): GitHubFailureReason | null {
-  if (/projectV2/i.test(text) && /doesn't exist|undefined field/i.test(text)) return "projects_v2_unsupported";
+  if (/projects?V2/i.test(text) && /doesn't exist|undefined field/i.test(text)) return "projects_v2_unsupported";
   if (/INSUFFICIENT_SCOPES|read:project|required scopes/i.test(text)) return "scope_missing";
   if (/Could not resolve to an? (Organization|User)\b/i.test(text)) return "project_not_found";
   if (/HTTP 401|Bad credentials|gh auth login|not logged/i.test(text)) return "not_authenticated";

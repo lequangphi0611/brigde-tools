@@ -233,3 +233,41 @@ describe("GhCliGateway.fetchIssueByNumber", () => {
     await expect(gw.fetchIssueByNumber({ repo: "acme/web", number: 4 })).rejects.toMatchObject({ reason: "timeout" });
   });
 });
+
+describe("GhCliGateway.checkAccess (009 AC-19)", () => {
+  it("operationName Viewer, query qua stdin, không có owner/biến nào ở argv; trả { login }", async () => {
+    const { gw, calls } = gateway(contractFixture());
+    expect(await gw.checkAccess()).toEqual({ login: "fake-user" });
+    const [call] = calls();
+    expect(calls()).toHaveLength(1);
+    expect(call!.operationName).toBe("Viewer");
+    expect(call!.argv).toEqual(["api", "graphql", "--input", "-"]);
+    const body = JSON.parse(call!.stdin) as { query: string; variables: Record<string, unknown> };
+    expect(body.query).toContain("viewer");
+    expect(body.query).toContain("projectsV2(first: 1)");
+    expect(body.variables).toEqual({});
+  });
+
+  it.each<[string, GitHubFailureReason]>([
+    ["auth", "not_authenticated"],
+    ["scope", "scope_missing"],
+    ["scope-partial", "scope_missing"],
+    ["unsupported", "projects_v2_unsupported"],
+    ["network", "network"],
+    ["fail", "process_failed"],
+    ["garbage", "bad_output"],
+    ["bad-shape", "bad_output"],
+  ])("chế độ %s -> %s, lỗi không chứa host", async (mode, reason) => {
+    const { gw } = gateway(contractFixture(), mode);
+    const e = await gw.checkAccess().catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(GitHubFailure);
+    expect((e as GitHubFailure).reason).toBe(reason);
+    expect(`${(e as GitHubFailure).message} ${(e as GitHubFailure).detail ?? ""}`).not.toMatch(/ghes\.example|fake-user/);
+  });
+
+  it("treo -> timeout; lệnh không tồn tại -> gh_not_found", async () => {
+    const { gw } = gateway(contractFixture(), "hang", {}, { timeoutMs: 300 });
+    await expect(gw.checkAccess()).rejects.toMatchObject({ reason: "timeout" });
+    await expect(new GhCliGateway({ command: "/definitely/not/gh" }).checkAccess()).rejects.toMatchObject({ reason: "gh_not_found" });
+  });
+});

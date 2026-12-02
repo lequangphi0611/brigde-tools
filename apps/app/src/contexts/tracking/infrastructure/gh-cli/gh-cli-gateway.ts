@@ -66,6 +66,13 @@ const ISSUE_BY_NUMBER_QUERY = `query IssueByNumber($owner: String!, $name: Strin
   }
 }`;
 
+const VIEWER_QUERY = `query Viewer {
+  viewer { login projectsV2(first: 1) { totalCount } }
+}`;
+
+/** Trần thời gian của `checkAccess` (một lần gọi nhẹ; không để trang tình trạng chờ lâu). */
+const CHECK_ACCESS_TIMEOUT_MS = 20_000;
+
 const COMMENTS_QUERY = `query IssueComments($id: ID!, $cursor: String) {
   node(id: $id) {
     ... on Issue { comments(first: ${PAGE_SIZE}, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { ${COMMENT_FIELDS} } } }
@@ -107,6 +114,7 @@ const issueNode = z.object({
 });
 const detailsData = z.object({ nodes: z.array(z.record(z.string(), z.unknown()).nullable()) });
 const byNumberData = z.object({ repository: z.object({ issue: z.record(z.string(), z.unknown()).nullable() }).nullable() });
+const viewerData = z.object({ viewer: z.object({ login: z.string().min(1) }).loose() });
 const commentsData = z.object({ node: z.object({ comments: z.object({ pageInfo, nodes: z.array(commentNode) }) }).nullable() });
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -232,6 +240,17 @@ export class GhCliGateway implements GitHubGateway {
       return null;
     }
     return this.toSnapshot(parse(issueNode, issue), { commentPages: 0 });
+  }
+
+  /** 009, ADR-0019. Một query `viewer { login projectsV2 }`: đăng nhập + scope `read:project` + Projects v2 trong một lần gọi. */
+  async checkAccess(): Promise<{ login: string }> {
+    const { data, partial, failureHint } = await runGhCli(
+      { ...this.config, timeoutMs: Math.min(this.config.timeoutMs, CHECK_ACCESS_TIMEOUT_MS) },
+      { operationName: "Viewer", query: VIEWER_QUERY, variables: {} },
+    );
+    // Có login nhưng `projectsV2` null kèm errors (thiếu scope…): không được coi là OK.
+    if (partial) throw new GitHubFailure(failureHint ?? "process_failed");
+    return { login: parse(viewerData, data).viewer.login };
   }
 
   private async toSnapshot(n: z.infer<typeof issueNode>, stats: { commentPages: number }): Promise<GitHubIssueSnapshot> {

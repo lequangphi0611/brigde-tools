@@ -169,6 +169,10 @@ export function runGitHubGatewayContract(name: string, options: { create: (fixtu
       expect(await gateway.fetchIssueByNumber({ repo: "acme/web", number: 999 })).toBeNull();
     });
 
+    it("checkAccess trả login của tài khoản đang dùng (009)", async () => {
+      expect(await (await make()).checkAccess()).toEqual({ login: "fake-user" });
+    });
+
     it("id lặp chỉ trả một lần", async () => {
       const details = await (await make()).fetchIssueDetails(["I_open", "I_open"]);
       expect(details.issues.map((i) => i.nodeId)).toEqual(["I_open"]);

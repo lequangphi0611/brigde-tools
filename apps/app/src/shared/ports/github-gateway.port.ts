@@ -96,6 +96,12 @@ export interface GitHubGateway {
    * Lỗi hệ thống (xác thực, mạng, timeout…) ném `GitHubFailure`.
    */
   fetchIssueByNumber(ref: IssueRef): Promise<GitHubIssueSnapshot | null>;
+  /**
+   * Kiểm truy cập (009, ADR-0019): `gh` có trong PATH, đã đăng nhập vào `GH_HOST`, mạng ổn, token có scope `read:project`,
+   * máy chủ có Projects v2. Trả login của tài khoản đang dùng. Không ghi DB, không phát event, không cần project.
+   * Lỗi (kể cả thiếu scope) ném `GitHubFailure`; không có kết quả "null".
+   */
+  checkAccess(): Promise<{ readonly login: string }>;
 }
 
 export interface IssueRef {
