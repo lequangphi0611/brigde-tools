@@ -5,6 +5,7 @@ import {
   type GitHubGateway,
   type GitHubIssueSnapshot,
   type IssueDetails,
+  type IssueRef,
   type ProjectIssueStamp,
   type ProjectRef,
   type ProjectScan,
@@ -54,6 +55,17 @@ const DETAILS_QUERY = `query IssueDetails($ids: [ID!]!) {
   }
 }`;
 
+const ISSUE_BY_NUMBER_QUERY = `query IssueByNumber($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      id number url title body updatedAt
+      repository { nameWithOwner }
+      assignees(first: 20) { nodes { login } }
+      comments(first: ${PAGE_SIZE}) { pageInfo { hasNextPage endCursor } totalCount nodes { ${COMMENT_FIELDS} } }
+    }
+  }
+}`;
+
 const COMMENTS_QUERY = `query IssueComments($id: ID!, $cursor: String) {
   node(id: $id) {
     ... on Issue { comments(first: ${PAGE_SIZE}, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { ${COMMENT_FIELDS} } } }
@@ -94,6 +106,7 @@ const issueNode = z.object({
   comments: z.object({ pageInfo, nodes: z.array(commentNode) }),
 });
 const detailsData = z.object({ nodes: z.array(z.record(z.string(), z.unknown()).nullable()) });
+const byNumberData = z.object({ repository: z.object({ issue: z.record(z.string(), z.unknown()).nullable() }).nullable() });
 const commentsData = z.object({ node: z.object({ comments: z.object({ pageInfo, nodes: z.array(commentNode) }) }).nullable() });
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -194,29 +207,49 @@ export class GhCliGateway implements GitHubGateway {
           missing.push(id); // null (đã xoá / không có quyền) hoặc node không phải Issue
           continue;
         }
-        const n = parse(issueNode, raw);
-        const comments = n.comments.nodes.map(toComment);
-        let next = n.comments.pageInfo;
-        while (next.hasNextPage) {
-          if (next.endCursor === null) throw new GitHubFailure("bad_output", "cursor");
-          const more = await this.commentPage(n.id, next.endCursor, stats);
-          comments.push(...more.nodes.map(toComment));
-          next = more.pageInfo;
-        }
-        found.set(n.id, {
-          nodeId: n.id,
-          repo: n.repository.nameWithOwner,
-          number: n.number,
-          url: n.url,
-          title: n.title,
-          body: n.body,
-          assignees: n.assignees.nodes.map((a) => a.login),
-          updatedAt: n.updatedAt,
-          comments: dedupeSorted(comments),
-        });
+        const snapshot = await this.toSnapshot(parse(issueNode, raw), stats);
+        found.set(snapshot.nodeId, snapshot);
       }
     }
     return { details: { issues: ids.filter((id) => found.has(id)).map((id) => found.get(id)!), missing }, stats };
+  }
+
+  /** 011, ADR-0018. `null` khi repo hoặc issue không đọc được (không tồn tại, không quyền, số là PR). */
+  async fetchIssueByNumber(ref: IssueRef): Promise<GitHubIssueSnapshot | null> {
+    const [owner, name, ...rest] = ref.repo.split("/");
+    if (!owner || !name || rest.length > 0 || !Number.isInteger(ref.number)) return null;
+    const { data, failureHint } = await runGhCli(this.config, {
+      operationName: "IssueByNumber",
+      query: ISSUE_BY_NUMBER_QUERY,
+      variables: { owner, name, number: ref.number },
+    });
+    // Lỗi một phần do token: repository null kèm lỗi xác thực/scope không phải "không tìm thấy".
+    if (failureHint === "scope_missing" || failureHint === "not_authenticated") throw new GitHubFailure(failureHint);
+    const issue = parse(byNumberData, data).repository?.issue ?? null;
+    if (issue === null) return null;
+    return this.toSnapshot(parse(issueNode, issue), { commentPages: 0 });
+  }
+
+  private async toSnapshot(n: z.infer<typeof issueNode>, stats: { commentPages: number }): Promise<GitHubIssueSnapshot> {
+    const comments = n.comments.nodes.map(toComment);
+    let next = n.comments.pageInfo;
+    while (next.hasNextPage) {
+      if (next.endCursor === null) throw new GitHubFailure("bad_output", "cursor");
+      const more = await this.commentPage(n.id, next.endCursor, stats);
+      comments.push(...more.nodes.map(toComment));
+      next = more.pageInfo;
+    }
+    return {
+      nodeId: n.id,
+      repo: n.repository.nameWithOwner,
+      number: n.number,
+      url: n.url,
+      title: n.title,
+      body: n.body,
+      assignees: n.assignees.nodes.map((a) => a.login),
+      updatedAt: n.updatedAt,
+      comments: dedupeSorted(comments),
+    };
   }
 
   private async commentPage(id: string, cursor: string, stats: { commentPages: number }) {

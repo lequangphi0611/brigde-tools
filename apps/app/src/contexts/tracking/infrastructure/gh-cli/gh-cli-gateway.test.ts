@@ -183,3 +183,52 @@ describe("GhCliGateway.fetchIssueDetails", () => {
     await expect(gw.fetchIssueDetails(["I_1"])).rejects.toMatchObject({ reason: "bad_output" });
   });
 });
+
+describe("GhCliGateway.fetchIssueByNumber", () => {
+  it("AC-24: owner, repo, number chỉ ở biến GraphQL trên stdin, không ở argv hay query", async () => {
+    const { gw, calls } = gateway(contractFixture());
+    await gw.fetchIssueByNumber({ repo: 'ev"il/we-b', number: 4 });
+    const [call] = calls().map((c) => ({ ...c, body: JSON.parse(c.stdin) }));
+    expect(call!.operationName).toBe("IssueByNumber");
+    expect(call!.argv).toEqual(["api", "graphql", "--input", "-"]);
+    expect(call!.body.variables).toEqual({ owner: 'ev"il', name: "we-b", number: 4 });
+    expect(call!.body.query).not.toMatch(/ev|we-b/);
+  });
+
+  it("comment > 100: một lần IssueByNumber + hai lần IssueComments", async () => {
+    const comments = Array.from({ length: 230 }, (_, i) => ({ nodeId: `C_${i}`, author: "a", body: "x", createdAt: new Date(Date.UTC(2026, 10, 1, 0, 0, i)).toISOString(), updatedAt: "2026-11-02T00:00:00Z" }));
+    const { gw, calls } = gateway({ ...contractFixture(), extraIssues: [issue("I_2", { number: 9, comments })] });
+    const found = await gw.fetchIssueByNumber({ repo: "acme/web", number: 9 });
+    expect(found?.comments).toHaveLength(230);
+    expect(calls().map((c) => c.operationName)).toEqual(["IssueByNumber", "IssueComments", "IssueComments"]);
+  });
+
+  it("repo hoặc số không đúng dạng -> null, không gọi gh", async () => {
+    const { gw, calls } = gateway(contractFixture());
+    expect(await gw.fetchIssueByNumber({ repo: "acme", number: 1 })).toBeNull();
+    expect(await gw.fetchIssueByNumber({ repo: "a/b/c", number: 1 })).toBeNull();
+    expect(calls()).toHaveLength(0);
+  });
+
+  it.each<[string, GitHubFailureReason]>([
+    ["auth", "not_authenticated"],
+    ["scope", "scope_missing"],
+    ["scope-partial", "scope_missing"],
+    ["auth-partial", "not_authenticated"],
+    ["network", "network"],
+    ["fail", "process_failed"],
+    ["garbage", "bad_output"],
+    ["bad-shape", "bad_output"],
+  ])("AC-24 chế độ %s -> %s (không lẫn với 'không tìm thấy')", async (mode, reason) => {
+    const { gw } = gateway(contractFixture(), mode);
+    const e = await gw.fetchIssueByNumber({ repo: "acme/web", number: 4 }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(GitHubFailure);
+    expect((e as GitHubFailure).reason).toBe(reason);
+    expect(`${(e as GitHubFailure).message} ${(e as GitHubFailure).detail ?? ""}`).not.toMatch(/acme|ghes\.example/);
+  });
+
+  it("treo -> timeout", async () => {
+    const { gw } = gateway(contractFixture(), "hang", {}, { timeoutMs: 300 });
+    await expect(gw.fetchIssueByNumber({ repo: "acme/web", number: 4 })).rejects.toMatchObject({ reason: "timeout" });
+  });
+});

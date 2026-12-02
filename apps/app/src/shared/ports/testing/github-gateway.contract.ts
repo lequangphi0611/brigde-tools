@@ -67,8 +67,12 @@ export function contractFixture(): GitHubFixture {
     project: { ...CONTRACT_PROJECT, title: CONTRACT_TITLE },
     statusField: { name: "Status", kind: "single_select", options: STATUS_OPTIONS },
     items,
+    extraIssues: [issue("I_off", { repo: "acme/api", number: 7, title: "ボード外", updatedAt: "2026-10-01T00:00:00Z", comments: [comment("C_off", "sato", "外のコメント", "2026-10-01T01:00:00Z")] })],
   };
 }
+
+const manyComments = (n: number): GitHubCommentSnapshot[] =>
+  Array.from({ length: n }, (_, i) => comment(`C_${String(i).padStart(3, "0")}`, "suzuki", `コメント ${i}`, new Date(Date.UTC(2026, 10, 5, 0, 0, i)).toISOString()));
 
 export function runGitHubGatewayContract(name: string, options: { create: (fixture: GitHubFixture) => GitHubGateway | Promise<GitHubGateway> }): void {
   const make = async (patch: Partial<GitHubFixture> = {}) => options.create({ ...contractFixture(), ...patch });
@@ -133,6 +137,36 @@ export function runGitHubGatewayContract(name: string, options: { create: (fixtu
 
     it("fetchIssueDetails([]) trả rỗng", async () => {
       expect(await (await make()).fetchIssueDetails([])).toEqual({ issues: [], missing: [] });
+    });
+
+    it("fetchIssueByNumber trả snapshot đủ trường của issue trên board (tiếng Nhật, code block, ghost là null)", async () => {
+      const found = await (await make()).fetchIssueByNumber({ repo: "acme/web", number: 4 });
+      expect(found).toEqual((contractFixture().items[3] as Extract<FixtureItem, { kind: "issue" }>).issue);
+    });
+
+    it("fetchIssueByNumber trả cả issue CLOSED (không áp quy tắc close)", async () => {
+      const found = await (await make()).fetchIssueByNumber({ repo: "acme/web", number: 2 });
+      expect(found?.nodeId).toBe("I_closed");
+    });
+
+    it("fetchIssueByNumber trả issue tồn tại nhưng không nằm trên board", async () => {
+      const found = await (await make()).fetchIssueByNumber({ repo: "acme/api", number: 7 });
+      expect(found?.nodeId).toBe("I_off");
+      expect(found?.repo).toBe("acme/api");
+      expect(found?.comments.map((c) => c.nodeId)).toEqual(["C_off"]);
+    });
+
+    it("fetchIssueByNumber: comment > 100 trả đủ, theo createdAt", async () => {
+      const big = issue("I_big", { number: 50, comments: manyComments(230) });
+      const found = await (await make({ items: [{ kind: "issue", issue: big }] })).fetchIssueByNumber({ repo: "acme/web", number: 50 });
+      expect(found?.comments).toHaveLength(230);
+      expect(found?.comments.map((c) => c.nodeId)).toEqual(big.comments.map((c) => c.nodeId));
+    });
+
+    it("fetchIssueByNumber: repo không có, số không có (hoặc là PR) → null", async () => {
+      const gateway = await make();
+      expect(await gateway.fetchIssueByNumber({ repo: "acme/none", number: 4 })).toBeNull();
+      expect(await gateway.fetchIssueByNumber({ repo: "acme/web", number: 999 })).toBeNull();
     });
 
     it("id lặp chỉ trả một lần", async () => {

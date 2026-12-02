@@ -118,6 +118,21 @@ describe("fake-gh", () => {
     expect(third.pageInfo.hasNextPage).toBe(false);
   });
 
+  it("IssueByNumber: issue có (kể cả ngoài board), repo lạ -> repository null + NOT_FOUND, số lạ -> issue null + NOT_FOUND, exit 1", async () => {
+    const body = (owner: string, name: string, number: number) => ({ operationName: "IssueByNumber", query: "q", variables: { owner, name, number } });
+    const ok = await run(body("acme", "web", 4));
+    expect(ok.code).toBe(0);
+    expect(JSON.parse(ok.stdout).data.repository.issue).toMatchObject({ id: "I_1", number: 4, repository: { nameWithOwner: "acme/web" } });
+    const off = await run(body("acme", "api", 7));
+    expect(JSON.parse(off.stdout).data.repository.issue.id).toBe("I_off");
+    const noRepo = await run(body("acme", "none", 1));
+    expect(noRepo.code).toBe(1);
+    expect(JSON.parse(noRepo.stdout)).toMatchObject({ data: { repository: null }, errors: [{ type: "NOT_FOUND", path: ["repository"] }] });
+    const noIssue = await run(body("acme", "web", 999));
+    expect(noIssue.code).toBe(1);
+    expect(JSON.parse(noIssue.stdout)).toMatchObject({ data: { repository: { issue: null } }, errors: [{ type: "NOT_FOUND", path: ["repository", "issue"] }] });
+  });
+
   it("ghi lại argv, stdin, operationName và biến môi trường", async () => {
     const r = await run(scanBody(), { env: { GH_HOST: "ghes.example.test", GH_PROMPT_DISABLED: "1" } });
     expect(r.record).toHaveLength(1);
