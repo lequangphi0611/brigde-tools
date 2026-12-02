@@ -25,6 +25,7 @@ import type { AppConfig } from "./shared/infrastructure/app-config.ts";
 import { GhCliGateway } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
 import { PollScheduler } from "./contexts/tracking/application/poll-scheduler.ts";
+import { SettingEngineRunRecordStore } from "./contexts/translation/infrastructure/setting-engine-run-record-store.ts";
 import { PollRecorder } from "./contexts/tracking/application/poll-recorder.ts";
 import { SettingPollRecordStore } from "./contexts/tracking/infrastructure/setting-poll-record-store.ts";
 import { EnqueueOnContentChanged } from "./contexts/translation/application/enqueue-on-content-changed.ts";
@@ -205,6 +206,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       concurrency: () => 2,
       policy: DEFAULT_RETRY_POLICY,
       log: () => {},
+      engineRuns: new SettingEngineRunRecordStore(settings),
       classifyStorageError: classifyStorageFailure,
     });
     const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
@@ -259,6 +261,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     concurrency: cliConcurrency(config.claudeCliConfig),
     policy: config.translationQueue,
     log,
+    engineRuns: new SettingEngineRunRecordStore(settings),
     classifyStorageError: classifyStorageFailure,
     ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
   });

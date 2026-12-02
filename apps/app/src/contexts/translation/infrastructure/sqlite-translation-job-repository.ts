@@ -169,6 +169,13 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     return { queued: by("queued"), running: by("running"), failed: by("failed") };
   }
 
+  failedCountsByReason(): Partial<Record<JobErrorCode, number>> {
+    const rows = this.db.raw
+      .prepare("SELECT last_error code, count(*) n FROM job WHERE status = 'failed' AND last_error IS NOT NULL GROUP BY last_error")
+      .all() as Array<{ code: JobErrorCode; n: number }>;
+    return Object.fromEntries(rows.map((r) => [r.code, r.n]));
+  }
+
   get(jobId: number): TranslationJob | undefined {
     const row = this.db.raw.prepare("SELECT * FROM job WHERE id = ?").get(jobId) as JobRow | undefined;
     return row && this.toJob(row);

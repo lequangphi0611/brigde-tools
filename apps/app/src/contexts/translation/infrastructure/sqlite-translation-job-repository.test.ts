@@ -384,3 +384,24 @@ describe("011 AC-13 requestTranslation", () => {
     expect(repo.claimNext(T("12:00"))!.issueId).toBe("B");
   });
 });
+
+describe("failedCountsByReason (009 AC-21)", () => {
+  const fail = (issueId: string, code: "timeout" | "input_too_large" | "bad_output") => {
+    repo.enqueue(change(issueId, [`title:${issueId}`], "new_issue"));
+    repo.fail(repo.claimNext(T("10:00"))!.id, code, T("10:01"));
+  };
+
+  it("không có job lỗi → {}", () => {
+    expect(repo.failedCountsByReason()).toEqual({});
+  });
+
+  it("chỉ đếm job failed, nhóm theo lastError; job queued có lastError không tính", () => {
+    fail("A", "timeout");
+    fail("B", "timeout");
+    fail("C", "input_too_large");
+    repo.enqueue(change("D", ["title:D"], "new_issue"));
+    const d = repo.claimNext(T("10:02"))!;
+    repo.reschedule(d.id, { attempts: 1, nextAttemptAt: T("11:00"), lastError: "bad_output" }, T("10:02"));
+    expect(repo.failedCountsByReason()).toEqual({ timeout: 2, input_too_large: 1 });
+  });
+});
