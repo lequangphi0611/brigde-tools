@@ -1,5 +1,5 @@
 import type { TrackingRepository } from "../../tracking/application/tracking-repository.port.ts";
-import type { IssueContentReader, IssueContentView, ReadContent } from "../application/issue-content-reader.port.ts";
+import type { IssueContentReader, IssueContentSnapshot, IssueContentView, ReadContent } from "../application/issue-content-reader.port.ts";
 
 const KIND_ORDER = { title: 0, body: 1, comment: 2 } as const;
 
@@ -15,8 +15,10 @@ export class TrackingIssueContentReader implements IssueContentReader {
     return this.view(issueId, (id) => wanted.has(id));
   }
 
-  readAll(issueId: string): IssueContentView | undefined {
-    return this.view(issueId, () => true);
+  readAll(issueId: string): IssueContentSnapshot | undefined {
+    const view = this.view(issueId, () => true);
+    const issue = this.tracking.getIssue(issueId);
+    return view && issue && { ...view, projectId: issue.projectId };
   }
 
   private view(issueId: string, include: (contentId: string) => boolean): IssueContentView | undefined {

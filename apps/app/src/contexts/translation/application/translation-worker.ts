@@ -246,11 +246,13 @@ export class TranslationWorker {
 
     // Đọc nội dung lúc chạy (text mới nhất), ngoài transaction.
     const view = reader.read(job.issueId, job.items.map((i) => i.contentId));
-    if (view?.closed) {
+    // Issue đóng: chỉ mục `requested` (người dùng bấm Dịch ngay, 011) được dịch; không còn mục nào thì bỏ job.
+    const requestedIds = new Set(job.items.filter((i) => i.reason === "requested").map((i) => i.contentId));
+    if (view?.closed && requestedIds.size === 0) {
       unitOfWork.run(() => repository.drop(job.id));
       return { kind: "skip", jobId: job.id, reason: "closed" };
     }
-    const contents = view?.contents ?? [];
+    const contents = (view?.contents ?? []).filter((c) => !view?.closed || requestedIds.has(c.contentId));
     if (contents.length === 0) {
       unitOfWork.run(() => repository.drop(job.id));
       return { kind: "skip", jobId: job.id, reason: "missing" };

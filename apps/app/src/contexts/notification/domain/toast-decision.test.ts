@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TranslationReady } from "../../../shared/events/translation-events.ts";
 import { toastDecision } from "./toast-kind.ts";
 
-const ev = (...reasons: Array<"new_issue" | "new_comment" | "edited">): TranslationReady => ({
+const ev = (...reasons: Array<"new_issue" | "new_comment" | "edited" | "requested">): TranslationReady => ({
   type: "TranslationReady",
   projectId: "p",
   issueId: "i",
@@ -20,5 +20,12 @@ describe("AC-7 toastDecision chỉ báo new_issue", () => {
     expect(toastDecision(ev("edited"))).toBeNull();
     expect(toastDecision(ev("new_comment", "edited"))).toBeNull();
     expect(toastDecision(ev())).toBeNull();
+  });
+});
+
+describe("011 AC-12 requested không toast", () => {
+  it("chỉ requested, hoặc requested lẫn new_comment/edited -> null", () => {
+    expect(toastDecision(ev("requested"))).toBeNull();
+    expect(toastDecision(ev("requested", "new_comment", "edited"))).toBeNull();
   });
 });

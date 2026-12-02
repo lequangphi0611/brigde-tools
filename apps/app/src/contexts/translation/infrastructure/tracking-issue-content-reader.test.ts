@@ -71,7 +71,7 @@ describe("TrackingIssueContentReader (AC-7, AC-8, AC-21)", () => {
 
   it("011 readAll: mọi nội dung theo thứ tự; issue chỉ có mốc → rỗng; không có → undefined", () => {
     tracking.saveIssue(issue({ contentsLoaded: false }));
-    expect(reader.readAll("A")).toEqual({ closed: false, title: null, contents: [] });
+    expect(reader.readAll("A")).toEqual({ closed: false, title: null, contents: [], projectId: PID });
     tracking.upsertContents("A", [
       content("comment:c1", "comment", "コメント1", "2026-11-20T09:00:00Z"),
       content("body:A", "body", "本文"),

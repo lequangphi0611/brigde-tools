@@ -17,6 +17,11 @@ export interface IssueContentView {
   readonly contents: readonly ReadContent[];
 }
 
+/** Kết quả `readAll`: như `IssueContentView` kèm project của issue (để tạo job). */
+export interface IssueContentSnapshot extends IssueContentView {
+  readonly projectId: string;
+}
+
 /**
  * Port đọc nội dung issue lúc chạy job (ADR-0012). Đồng bộ. Trả `undefined` nếu issue không còn trong kho của Tracking
  * (worker coi như không còn mục nào).
@@ -27,5 +32,5 @@ export interface IssueContentReader {
    * Mọi nội dung của issue (011, Dịch ngay) cùng thứ tự và hình như `read`. Issue chỉ có mốc (chưa tải nội dung) → `contents: []`;
    * issue không có → `undefined`. Gọi trong `UnitOfWork.run` để nhất quán với bản dịch và job.
    */
-  readAll(issueId: string): IssueContentView | undefined;
+  readAll(issueId: string): IssueContentSnapshot | undefined;
 }
