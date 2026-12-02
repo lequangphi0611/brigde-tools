@@ -10,6 +10,8 @@ describe("AC-23 dòng log chỉ có mã và số", () => {
     [{ kind: "fail", jobId: 20, reason: "input_too_large", attempt: 1, maxAttempts: 3, ms: 12 }, "[translate] FAIL job=20 reason=input_too_large attempt=1/3 ms=12"],
     [{ kind: "wait", jobId: 21, reason: "not_configured", nextSec: 1800 }, "[translate] WAIT job=21 reason=not_configured next=1800s"],
     [{ kind: "skip", jobId: 22, reason: "closed" }, "[translate] SKIP job=22 reason=closed"],
+    [{ kind: "skip", jobId: 23, reason: "unlistened" }, "[translate] SKIP job=23 reason=unlistened"],
+    [{ kind: "cancel", jobId: 24, ms: 1200 }, "[translate] CANCEL job=24 ms=1200"],
     [{ kind: "storage", sqliteCode: 5 }, "[translate] FAIL storage sqlite=5"],
     [{ kind: "storage" }, "[translate] FAIL storage"],
     [{ kind: "internal" }, "[translate] FAIL internal"],
@@ -19,6 +21,10 @@ describe("AC-23 dòng log chỉ có mã và số", () => {
   });
   it("START", () => {
     expect(formatQueueStartLine({ recovered: 1, queued: 3, failed: 0 })).toBe("[queue] START recovered=1 queued=3 failed=0");
+  });
+  it("START có paused=1 chỉ khi tạm dừng", () => {
+    expect(formatQueueStartLine({ recovered: 0, queued: 2, failed: 1, paused: true })).toBe("[queue] START recovered=0 queued=2 failed=1 paused=1");
+    expect(formatQueueStartLine({ recovered: 0, queued: 2, failed: 1, paused: false })).toBe("[queue] START recovered=0 queued=2 failed=1");
   });
   it("kiểu outcome không có chỗ cho owner, node id, ContentId, title, text (mọi trường là số hoặc mã)", () => {
     const line = formatTranslateLine({ kind: "ok", jobId: 1, segments: 1, chars: 5, engine: "called", attempt: 1, ms: 1 });

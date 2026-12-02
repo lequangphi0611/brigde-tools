@@ -9,7 +9,8 @@ export type TranslateOutcome =
   | { kind: "retry"; jobId: number; reason: JobErrorCode; attempt: number; maxAttempts: number; nextSec: number; ms: number }
   | { kind: "fail"; jobId: number; reason: JobErrorCode; attempt: number; maxAttempts: number; ms: number }
   | { kind: "wait"; jobId: number; reason: JobErrorCode; nextSec: number }
-  | { kind: "skip"; jobId: number; reason: "closed" | "missing" }
+  | { kind: "skip"; jobId: number; reason: "closed" | "missing" | "unlistened" }
+  | { kind: "cancel"; jobId: number; ms: number }
   | { kind: "storage"; sqliteCode?: number }
   | { kind: "internal" };
 
@@ -25,6 +26,8 @@ export function formatTranslateLine(o: TranslateOutcome): string {
       return `[translate] WAIT job=${o.jobId} reason=${o.reason} next=${o.nextSec}s`;
     case "skip":
       return `[translate] SKIP job=${o.jobId} reason=${o.reason}`;
+    case "cancel":
+      return `[translate] CANCEL job=${o.jobId} ms=${o.ms}`;
     case "storage":
       return o.sqliteCode !== undefined ? `[translate] FAIL storage sqlite=${o.sqliteCode}` : "[translate] FAIL storage";
     case "internal":
@@ -32,8 +35,9 @@ export function formatTranslateLine(o: TranslateOutcome): string {
   }
 }
 
-export function formatQueueStartLine(s: { recovered: number; queued: number; failed: number }): string {
-  return `[queue] START recovered=${s.recovered} queued=${s.queued} failed=${s.failed}`;
+/** `paused=1` chỉ xuất hiện khi hàng đợi đang tạm dừng (006b); dòng cũ không đổi. */
+export function formatQueueStartLine(s: { recovered: number; queued: number; failed: number; paused?: boolean }): string {
+  return `[queue] START recovered=${s.recovered} queued=${s.queued} failed=${s.failed}${s.paused ? " paused=1" : ""}`;
 }
 
 export function formatQueueStopLine(s: { running: number }): string {

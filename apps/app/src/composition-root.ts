@@ -38,6 +38,12 @@ import { ScriptedTranslator } from "./test-harness/scripted-translator.ts";
 import { LoadIssueOnDemand, type OpenIssueResult } from "./contexts/tracking/application/load-issue-on-demand.ts";
 import { formatOpenIssueLine } from "./contexts/tracking/application/open-issue-line.ts";
 import { TranslateNow, type TranslateNowResult } from "./contexts/translation/application/translate-now.ts";
+import { CancelIssueTranslation, type CancelIssueTranslationResult } from "./contexts/translation/application/cancel-issue-translation.ts";
+import { PauseQueue, ResumeQueue } from "./contexts/translation/application/pause-queue.ts";
+import { RetryFailedJob } from "./contexts/translation/application/retry-failed-job.ts";
+import type { RetryFailedResult } from "./contexts/translation/application/translation-job-repository.port.ts";
+import { SettingQueuePauseStore } from "./contexts/translation/infrastructure/setting-queue-pause-store.ts";
+import type { QueuePauseStore } from "./contexts/translation/application/queue-pause-store.port.ts";
 import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./contexts/tracking/application/mark-read.ts";
 import { RelistenIssue } from "./contexts/tracking/application/relisten-issue.ts";
 import { UnlistenOnTranslationCancelled } from "./contexts/tracking/application/unlisten-on-translation-cancelled.ts";
@@ -108,6 +114,16 @@ export interface Deps {
   openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
   /** Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. */
   readState: { markRead: MarkIssueRead; markUnread: MarkIssueUnread; markAllRead: MarkAllRead; relisten: RelistenIssue };
+  /**
+   * Điều khiển hàng đợi dịch (006b): mỗi lệnh một `UnitOfWork`; sau commit abort lần dịch đang chạy của issue bị huỷ
+   * và đánh thức worker (ADR-0020). Không cần worker chạy nền: fake cũng abort được job do `harness` bơm.
+   */
+  queue: {
+    cancelIssueTranslation: (issueId: string) => CancelIssueTranslationResult;
+    retryFailedJob: (jobId: number) => RetryFailedResult;
+    pause: () => void;
+    resume: () => void;
+  };
   /** Kiểm môi trường (009): `POST /api/status/checks` gọi `run()`; nhánh thật còn kiểm một lần khi khởi động (`lifecycle`). */
   environmentChecks: EnvironmentChecks;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
@@ -223,6 +239,45 @@ function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork
   return { markRead: new MarkIssueRead(deps), markUnread: new MarkIssueUnread(deps), markAllRead: new MarkAllRead(deps), relisten: new RelistenIssue(deps) };
 }
 
+interface QueueControlWiring {
+  reader: TrackingIssueContentReader;
+  jobs: TranslationJobRepository;
+  unitOfWork: UnitOfWork;
+  bus: InProcessEventBus;
+  clock: Clock;
+  pause: QueuePauseStore;
+  worker: TranslationWorker;
+  log: (line: string) => void;
+}
+
+/** Translation (006b): huỷ / dịch lại / tạm dừng; sau commit abort job đang chạy và nudge worker. */
+function wireQueueControl(w: QueueControlWiring): Deps["queue"] {
+  const cancel = new CancelIssueTranslation({ reader: w.reader, jobs: w.jobs, unitOfWork: w.unitOfWork, publisher: w.bus, clock: w.clock });
+  const retry = new RetryFailedJob({ jobs: w.jobs, unitOfWork: w.unitOfWork, clock: w.clock });
+  const pause = new PauseQueue({ store: w.pause, log: w.log });
+  const resume = new ResumeQueue({ store: w.pause, log: w.log });
+  return {
+    cancelIssueTranslation: (issueId) => {
+      const result = cancel.run(issueId); // đã commit
+      if (result.kind === "ok") {
+        w.worker.abortJobs(result.runningJobIds);
+        w.worker.nudge();
+      }
+      return result;
+    },
+    retryFailedJob: (jobId) => {
+      const result = retry.run(jobId);
+      if (result === "ok") w.worker.nudge();
+      return result;
+    },
+    pause: () => pause.run(),
+    resume: () => {
+      resume.run();
+      w.worker.nudge();
+    },
+  };
+}
+
 /** Nơi DUY NHẤT quyết định adapter thật hay fake. Nhánh thật cần `real` (từ `startup()`). */
 export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   if (mode === "fake") {
@@ -258,6 +313,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       engineVersion: () => ({ promptVersion: "fake/1", configuredModel: "" }),
     });
     // Worker không tự chạy và không recover tự động: e2e gọi `POST /__test__/translate` (drain) cho tất định.
+    const pauseStore = new SettingQueuePauseStore(settings);
     const translationWorker = new TranslationWorker({
       repository: jobs,
       reader: new TrackingIssueContentReader(trackingRepository),
@@ -265,6 +321,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       unitOfWork,
       publisher: bus,
       clock,
+      pause: pauseStore,
       concurrency: () => 2,
       policy: DEFAULT_RETRY_POLICY,
       log: () => {},
@@ -274,6 +331,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
     const openIssueUseCase = new LoadIssueOnDemand({ github, repository: trackingRepository, unitOfWork, publisher: bus, clock, host: FAKE_GH_HOST });
     const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock });
+    const queue = wireQueueControl({
+      reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log: () => {},
+    });
     const toastDispatcher = wireToasts({
       storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
       baseUrl: `http://localhost:${process.env.PORT ?? 4317}`,
@@ -291,6 +351,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
         pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null,
       }),
       readState,
+      queue,
       environmentChecks,
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId) => translateNowUseCase.run(issueId),
@@ -324,6 +385,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), clock });
   const translator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
+  const pauseStore = new SettingQueuePauseStore(settings);
   const translationWorker = new TranslationWorker({
     repository: jobs,
     reader: new TrackingIssueContentReader(trackingRepository),
@@ -331,6 +393,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     unitOfWork,
     publisher: bus,
     clock,
+    pause: pauseStore,
     concurrency: cliConcurrency(config.claudeCliConfig),
     policy: config.translationQueue,
     log,
@@ -350,6 +413,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const platform = real.platform ?? process.platform;
   const notifier = real.notifier ?? (platform === "win32" ? new PowerShellToastNotifier() : new UnsupportedPlatformNotifier());
   const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock });
+  const queue = wireQueueControl({
+    reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log,
+  });
   const toastDispatcher = wireToasts({
     storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
     baseUrl: `http://localhost:${real.port ?? Number(process.env.PORT ?? 4317)}`,
@@ -380,6 +446,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null,
     }),
     readState,
+    queue,
     environmentChecks,
     checkEnvironment: createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }),
     translateNow: (issueId) => {

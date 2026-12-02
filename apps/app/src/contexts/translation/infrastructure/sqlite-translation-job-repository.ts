@@ -1,5 +1,13 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import type { ContentChange, JobCounts, TranslationJobRepository, TranslationRequest } from "../application/translation-job-repository.port.ts";
+import type {
+  CancelledJobs,
+  ContentChange,
+  JobCounts,
+  QueueJobs,
+  RetryFailedResult,
+  TranslationJobRepository,
+  TranslationRequest,
+} from "../application/translation-job-repository.port.ts";
 import {
   applyChange,
   applyRequest,
@@ -26,6 +34,7 @@ interface JobRow {
   created_at: string;
   updated_at: string;
   started_at: string | null;
+  cancel_requested_at: string | null;
 }
 
 interface TranslationRow {
@@ -143,8 +152,14 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
 
   recover(now: string, maxAttempts: number): number {
     const running = this.db.raw.prepare("SELECT id FROM job WHERE status = 'running' ORDER BY id").all() as Array<{ id: number }>;
+    let handled = 0;
     for (const { id } of running) {
       const job = this.mustGet(id);
+      if (job.cancelRequestedAt !== null) {
+        this.drop(id); // job đang huỷ mà process đã chết: không dịch lại
+        continue;
+      }
+      handled++;
       if (job.attempts >= maxAttempts) {
         const failed: TranslationJob = { ...job, status: "failed", lastError: "internal", nextAttemptAt: null, updatedAt: now };
         this.settle(job, failed, (target) => mergeFailed(target, failed, now));
@@ -153,7 +168,37 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
       const queued: TranslationJob = { ...job, status: "queued", nextAttemptAt: null, updatedAt: now };
       this.settle(job, queued, (target) => mergeRetried(target, queued, now));
     }
-    return running.length;
+    return handled;
+  }
+
+  cancelForIssue(issueId: string, now: string): CancelledJobs {
+    const waiting = this.db.raw.prepare("SELECT id FROM job WHERE issue_id = ? AND status IN ('queued', 'failed')").all(issueId) as Array<{ id: number }>;
+    for (const { id } of waiting) this.drop(id);
+    const running = this.db.raw
+      .prepare("SELECT id FROM job WHERE issue_id = ? AND status = 'running' AND cancel_requested_at IS NULL ORDER BY id")
+      .all(issueId) as Array<{ id: number }>;
+    for (const { id } of running) this.db.raw.prepare("UPDATE job SET cancel_requested_at = ?, updated_at = ? WHERE id = ?").run(now, now, id);
+    return { queued: waiting.length, running: running.length, runningJobIds: running.map((r) => r.id) };
+  }
+
+  retryFailed(jobId: number, now: string): RetryFailedResult {
+    const job = this.get(jobId);
+    if (!job) return "not_found";
+    if (job.status !== "failed") return "not_failed";
+    this.save({ ...job, status: "queued", attempts: 0, nextAttemptAt: null, lastError: null, updatedAt: now });
+    return "ok";
+  }
+
+  listQueue(): QueueJobs {
+    const rows = this.db.raw.prepare("SELECT * FROM job ORDER BY id").all() as unknown as JobRow[];
+    const jobs = rows.map((r) => this.toJob(r));
+    const byStart = (a: TranslationJob, b: TranslationJob) => (a.startedAt ?? "").localeCompare(b.startedAt ?? "") || a.id - b.id;
+    const byTurn = (a: TranslationJob, b: TranslationJob) => b.priority - a.priority || a.createdAt.localeCompare(b.createdAt) || a.id - b.id;
+    return {
+      running: jobs.filter((j) => j.status === "running").sort(byStart),
+      waiting: jobs.filter((j) => j.status === "queued").sort(byTurn),
+      failed: jobs.filter((j) => j.status === "failed").sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id - b.id),
+    };
   }
 
   earliestNextAttemptAt(now: string): string | undefined {
@@ -274,6 +319,7 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
       createdAt: r.created_at,
       updatedAt: r.updated_at,
       startedAt: r.started_at,
+      cancelRequestedAt: r.cancel_requested_at,
       items: items.map((i) => ({ contentId: i.content_id, reason: i.reason })),
     };
   }

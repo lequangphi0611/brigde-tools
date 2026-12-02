@@ -25,7 +25,7 @@ beforeEach(() => {
     readAll: (id) => issues.get(id),
   };
   useCase = new TranslateNow({ reader, jobs: repo, unitOfWork: uow, clock });
-  issues.set("A", { projectId: "p", closed: false, title: "t", contents: [content("title:A", "title", "題"), content("body:A", "body", "本文"), content("comment:c1", "comment", "  ")] });
+  issues.set("A", { projectId: "p", closed: false, listening: true, title: "t", contents: [content("title:A", "title", "題"), content("body:A", "body", "本文"), content("comment:c1", "comment", "  ")] });
 });
 
 describe("011 AC-13 TranslateNow", () => {
@@ -34,7 +34,7 @@ describe("011 AC-13 TranslateNow", () => {
     expect(repo.list()).toEqual([]);
   });
   it("issue chỉ có mốc → queued 0, không tạo job", () => {
-    issues.set("E", { projectId: "p", closed: false, title: null, contents: [] });
+    issues.set("E", { projectId: "p", closed: false, listening: true, title: null, contents: [] });
     expect(useCase.run("E")).toEqual({ kind: "queued", count: 0 });
     expect(repo.list()).toEqual([]);
   });

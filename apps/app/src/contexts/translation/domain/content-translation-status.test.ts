@@ -7,7 +7,7 @@ const content = { contentId: "c1", hash: "h2" };
 const tr = (sourceHash: string): ContentTranslation => ({ contentId: "c1", issueId: "A", sourceHash, text: "[vi]", model: null, translatedAt: T });
 const job = (over: Partial<TranslationJob> & { ids?: string[] }): TranslationJob => ({
   id: 1, projectId: "p", issueId: "A", status: "queued", priority: 0, attempts: 0, nextAttemptAt: null, lastError: null,
-  createdAt: T, updatedAt: T, startedAt: null, items: (over.ids ?? ["c1"]).map((contentId) => ({ contentId, reason: "edited" as const })), ...over,
+  createdAt: T, updatedAt: T, startedAt: null, cancelRequestedAt: null, items: (over.ids ?? ["c1"]).map((contentId) => ({ contentId, reason: "edited" as const })), ...over,
 });
 
 describe("contentTranslationStatus (AC-22)", () => {

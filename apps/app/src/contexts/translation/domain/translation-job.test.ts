@@ -3,7 +3,7 @@ import { applyChange, applyRequest, jobPriority, mergeFailed, mergeJobItems, mer
 
 const job = (over: Partial<TranslationJob> = {}): TranslationJob => ({
   id: 1, projectId: "p", issueId: "A", status: "queued", priority: 1, attempts: 0, nextAttemptAt: null, lastError: null,
-  createdAt: "2026-11-20T10:00:00.000Z", updatedAt: "2026-11-20T10:00:00.000Z", startedAt: null,
+  createdAt: "2026-11-20T10:00:00.000Z", updatedAt: "2026-11-20T10:00:00.000Z", startedAt: null, cancelRequestedAt: null,
   items: [{ contentId: "comment:c1", reason: "new_comment" }], ...over,
 });
 

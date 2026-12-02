@@ -24,6 +24,22 @@ export interface JobCounts {
   readonly failed: number;
 }
 
+/** Kết quả `cancelForIssue`: số job chờ/lỗi đã xoá, số job đang chạy mới bị yêu cầu huỷ (kèm id để abort). */
+export interface CancelledJobs {
+  readonly queued: number;
+  readonly running: number;
+  readonly runningJobIds: readonly number[];
+}
+
+export type RetryFailedResult = "ok" | "not_found" | "not_failed";
+
+/** Hàng đợi chia ba nhóm (006b, trang `/queue`). `waiting` theo thứ tự worker sẽ lấy: priority giảm dần, `createdAt`, `id`. */
+export interface QueueJobs {
+  readonly running: TranslationJob[];
+  readonly waiting: TranslationJob[];
+  readonly failed: TranslationJob[];
+}
+
 /**
  * Port lưu hàng đợi dịch (ADR-0012). Đồng bộ như `TrackingRepository`; mọi thao tác ghi gọi trong `UnitOfWork.run`.
  * Thời gian (`now`) do caller đưa vào từ `Clock` dạng ISO UTC. Invariant: mỗi issue tối đa một job `queued`/`failed`
@@ -57,9 +73,19 @@ export interface TranslationJobRepository {
   drop(jobId: number): void;
   /**
    * Mọi job running → queued, `nextAttemptAt = NULL`, giữ `attempts`; gộp nếu đã có job queued. Job đã dùng hết lượt
-   * (`attempts >= maxAttempts`, vd làm process chết nhiều lần) → failed `internal` (gộp như `fail`). Trả số job được xử lý.
+   * (`attempts >= maxAttempts`, vd làm process chết nhiều lần) → failed `internal` (gộp như `fail`). Job đang huỷ
+   * (`cancelRequestedAt`) bị xoá (006b), không tính vào số trả về. Trả số job được trả về queued/failed.
    */
   recover(now: string, maxAttempts: number): number;
+  /**
+   * Huỷ mọi job của issue (006b, ADR-0020): xoá job `queued`/`failed`, đặt `cancelRequestedAt = now` cho job `running`
+   * chưa bị huỷ. Idempotent: gọi lại khi không còn gì thì trả 0/0.
+   */
+  cancelForIssue(issueId: string, now: string): CancelledJobs;
+  /** Dịch lại job lỗi (006b): `failed` → `queued`, `attempts = 0`, chạy ngay, `lastError = null`; mục và `createdAt` giữ nguyên. */
+  retryFailed(jobId: number, now: string): RetryFailedResult;
+  /** Chỉ đọc (006b): mọi job chia theo trạng thái, cho trang hàng đợi. */
+  listQueue(): QueueJobs;
   /** `next_attempt_at` nhỏ nhất của các job `queued` có `next_attempt_at > now` (hẹn timer của worker); không có thì `undefined`. */
   earliestNextAttemptAt(now: string): string | undefined;
   counts(): JobCounts;

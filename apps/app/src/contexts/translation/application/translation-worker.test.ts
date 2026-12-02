@@ -19,16 +19,18 @@ import type { EngineRunRecord } from "../domain/engine-run-record.ts";
 import type { ContentKind, IssueContentReader, IssueContentSnapshot, IssueContentView, ReadContent } from "./issue-content-reader.port.ts";
 import type { ContentChange } from "./translation-job-repository.port.ts";
 import { TranslationWorker } from "./translation-worker.ts";
+import { CancelIssueTranslation } from "./cancel-issue-translation.ts";
 
 const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
 const iso = (hm: string, sec = "00") => `2026-11-20T${hm}:${sec}.000Z`;
 
 /** Reader giả: nội dung theo issue, sửa được giữa các lần chạy. */
 class FakeReader implements IssueContentReader {
-  issues = new Map<string, { closed: boolean; contents: ReadContent[] }>();
-  set(issueId: string, contents: Array<[string, ContentKind, string]>, closed = false) {
+  issues = new Map<string, { closed: boolean; listening: boolean; contents: ReadContent[] }>();
+  set(issueId: string, contents: Array<[string, ContentKind, string]>, closed = false, listening = true) {
     this.issues.set(issueId, {
       closed,
+      listening,
       contents: contents.map(([contentId, kind, text], i) => ({ contentId, kind, text, hash: sha(text), createdAt: kind === "comment" ? `2026-11-20T09:0${i}:00Z` : null })),
     });
   }
@@ -36,11 +38,11 @@ class FakeReader implements IssueContentReader {
     const issue = this.issues.get(issueId);
     if (!issue) return undefined;
     const wanted = new Set(contentIds);
-    return { closed: issue.closed, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents.filter((c) => wanted.has(c.contentId)) };
+    return { closed: issue.closed, listening: issue.listening, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents.filter((c) => wanted.has(c.contentId)) };
   }
   readAll(issueId: string): IssueContentSnapshot | undefined {
     const issue = this.issues.get(issueId);
-    return issue && { projectId: "p", closed: issue.closed, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents };
+    return issue && { projectId: "p", closed: issue.closed, listening: issue.listening, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents };
   }
 }
 
@@ -97,6 +99,7 @@ class Env {
   bus = new RecordingEventBus();
   logs: string[] = [];
   engineRuns = new MemoryEngineRuns();
+  paused = false;
   concurrency = 2;
   concurrencyFn: (() => number) | null = null;
   logHook: ((line: string) => void) | null = null;
@@ -135,6 +138,7 @@ class Env {
         this.logHook?.(l);
       },
       engineRuns: this.engineRuns, classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
+      pause: { isPaused: () => this.paused, setPaused: (p) => void (this.paused = p) },
       schedule: (fn, delayMs) => {
         const t = { fn, delayMs, cancelled: false };
         this.timers.push(t);
@@ -1039,5 +1043,106 @@ describe("EngineRunRecord (009 AC-21)", () => {
     env.enqueue("A", ["title:A"], "new_issue");
     env.engineRuns.fail = true;
     expect(await env.worker.drain()).toMatchObject({ ok: 1, remaining: 0 });
+  });
+});
+
+describe("006b huỷ, tạm dừng, không theo dõi", () => {
+  const cancelUseCase = () =>
+    new CancelIssueTranslation({ reader: env.reader, jobs: env.repo, unitOfWork: new SqliteUnitOfWork(env.db), publisher: env.bus, clock: env.clock });
+  const content = (id: string) => `title:${id}`;
+  const setIssue = (id: string, listening = true) => env.reader.set(id, [[content(id), "title", `題名${id}`]], false, listening);
+
+  it("AC-B9 translator bỏ qua signal: huỷ xong mới trả kết quả → job bị xoá, không bản dịch, không TranslationReady, log CANCEL; cache có bản dịch (Dịch ngay sau đó engine=skipped)", async () => {
+    setIssue("A");
+    env.enqueue("A", [content("A")], "new_issue");
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    expect(env.probe.pending).toHaveLength(1);
+    const job = env.repo.list()[0]!;
+    const result = cancelUseCase().run("A");
+    expect(result).toMatchObject({ kind: "ok", cancelledQueued: 0, cancelledRunning: 1, runningJobIds: [job.id] });
+    expect(env.repo.get(job.id)?.cancelRequestedAt).not.toBeNull();
+    env.worker.abortJobs([job.id]); // Probe bỏ qua signal
+    await flush();
+    expect(env.repo.get(job.id)).toBeDefined(); // vẫn giữ slot tới khi translator trả
+    env.probe.pending.shift()!.release();
+    await env.worker.drain();
+    expect(env.repo.list()).toEqual([]);
+    expect(env.repo.listTranslationsForIssue("A")).toEqual([]);
+    expect(env.bus.published.map((e) => e.type)).toEqual(["IssueTranslationCancelled"]);
+    expect(env.logs).toContain(`[translate] CANCEL job=${job.id} ms=0`);
+    expect(env.engineRuns.writes).toEqual([]);
+    // Theo dõi lại + Dịch ngay: trúng cache.
+    env.probe.hold = false;
+    env.enqueue("A", [content("A")], "edited");
+    env.logs.length = 0;
+    await env.worker.drain();
+    expect(env.logs.some((l) => /^\[translate\] OK .* engine=skipped /.test(l))).toBe(true);
+  });
+
+  it("huỷ job đang chạy rồi translator lỗi: vẫn xoá job (không retry, không fail)", async () => {
+    setIssue("A");
+    env.enqueue("A", [content("A")], "new_issue");
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    const job = env.repo.list()[0]!;
+    cancelUseCase().run("A");
+    env.worker.abortJobs([job.id]);
+    env.probe.pending.shift()!.fail(new TranslationFailure("timeout"));
+    await env.worker.drain();
+    expect(env.repo.list()).toEqual([]);
+    expect(env.logs.some((l) => l.startsWith("[translate] CANCEL "))).toBe(true);
+    expect(env.engineRuns.writes).toEqual([]);
+  });
+
+  it("huỷ xoá job chờ và job lỗi của issue; issue khác không đổi; gọi lại → 0/0", () => {
+    setIssue("A");
+    setIssue("B");
+    env.enqueue("A", [content("A")], "new_issue");
+    env.enqueue("B", [content("B")], "new_issue");
+    expect(cancelUseCase().run("A")).toMatchObject({ kind: "ok", cancelledQueued: 1, cancelledRunning: 0, runningJobIds: [] });
+    expect(env.repo.list().map((j) => j.issueId)).toEqual(["B"]);
+    expect(cancelUseCase().run("A")).toMatchObject({ kind: "ok", cancelledQueued: 0, cancelledRunning: 0 });
+    expect(cancelUseCase().run("khong-co")).toEqual({ kind: "issue_not_found" });
+  });
+
+  it("tạm dừng: không lấy job; job đang chạy chạy nốt; bật lại thì drain dịch", async () => {
+    setIssue("A");
+    setIssue("B");
+    env.concurrency = 1;
+    env.enqueue("A", [content("A")], "new_issue");
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    env.enqueue("B", [content("B")], "new_issue", iso("10:01"));
+    env.paused = true;
+    env.probe.hold = false;
+    env.probe.pending.shift()!.release();
+    expect(await env.worker.drain()).toMatchObject({ ok: 1, remaining: 1 });
+    expect(env.repo.list().map((j) => j.issueId)).toEqual(["B"]);
+    env.paused = false;
+    expect(await env.worker.drain()).toMatchObject({ ok: 1, remaining: 0 });
+  });
+
+  it("recover in paused=1 chỉ khi tạm dừng", () => {
+    env.worker.recover();
+    expect(env.logs.at(-1)).toBe("[queue] START recovered=0 queued=0 failed=0");
+    env.paused = true;
+    env.worker.recover();
+    expect(env.logs.at(-1)).toBe("[queue] START recovered=0 queued=0 failed=0 paused=1");
+  });
+
+  it("issue không theo dõi: chỉ dịch mục requested; không còn mục requested thì SKIP unlistened", async () => {
+    env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c1", "comment", "コメント"]], false, false);
+    env.enqueue("A", ["title:A", "comment:c1"], "new_comment");
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], occurredAt: iso("10:01") });
+    await env.worker.drain();
+    expect(env.probe.calls.map((c) => c.segments.map((s) => s.id))).toEqual([["comment:c1"]]);
+    env.enqueue("A", ["title:A"], "edited");
+    env.logs.length = 0;
+    expect(await env.worker.drain()).toMatchObject({ ok: 0, skipped: 1 });
+    expect(env.logs[0]).toMatch(/^\[translate\] SKIP job=\d+ reason=unlistened$/);
   });
 });

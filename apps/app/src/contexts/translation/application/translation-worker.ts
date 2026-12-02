@@ -8,6 +8,7 @@ import type { ContentTranslation, JobErrorCode, JobItem, TranslationJob } from "
 import type { EngineRunRecordStore } from "./engine-run-record-store.port.ts";
 import type { IssueContentReader } from "./issue-content-reader.port.ts";
 import { formatQueueStartLine, formatTranslateLine, type TranslateOutcome, type TranslationReport } from "./translate-line.ts";
+import type { QueuePauseStore } from "./queue-pause-store.port.ts";
 import type { TranslationJobRepository } from "./translation-job-repository.port.ts";
 
 export interface TranslationWorkerDeps {
@@ -26,6 +27,8 @@ export interface TranslationWorkerDeps {
   readonly engineRuns?: EngineRunRecordStore;
   /** Phân loại lỗi lưu trữ: `undefined` = không phải lỗi lưu trữ. */
   readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
+  /** Tạm dừng hàng đợi (006b): bỏ qua thì không bao giờ tạm dừng. Đọc trước mỗi lần lấy job. */
+  readonly pause?: QueuePauseStore;
   /** Đồng hồ đo thời gian chạy (ms); mặc định `performance.now`. */
   readonly elapsedClock?: () => number;
   /** Hẹn giờ cho vòng lặp `start()`; trả hàm huỷ. Mặc định `setTimeout` (unref). Riêng với `PollScheduler` để test điều khiển độc lập. */
@@ -51,6 +54,8 @@ export class TranslationWorker {
   private looping = false;
   /** Sau `stop()` thì `pump()` không lấy job mới (kể cả `finally → pump()` của job đang chạy). */
   private stopped = false;
+  /** AbortController của từng job đang dịch (006b): `abortJobs` sau commit của lệnh huỷ. */
+  private readonly controllers = new Map<number, AbortController>();
   private cancelTimer: (() => void) | null = null;
   private nudgeHandle: NodeJS.Immediate | null = null;
 
@@ -78,7 +83,25 @@ export class TranslationWorker {
     const { repository, unitOfWork, clock, log } = this.deps;
     const recovered = unitOfWork.run(() => repository.recover(clock.now().toISOString(), this.deps.policy.maxAttempts));
     const counts = repository.counts();
-    log(formatQueueStartLine({ recovered, queued: counts.queued, failed: counts.failed }));
+    log(formatQueueStartLine({ recovered, queued: counts.queued, failed: counts.failed, paused: this.isPaused() }));
+  }
+
+  /** Hàng đợi đang tạm dừng? Lỗi đọc coi như đang tạm dừng (không lấy job khi không chắc). */
+  private isPaused(): boolean {
+    try {
+      return this.deps.pause?.isPaused() ?? false;
+    } catch (e) {
+      this.logError(e);
+      return true;
+    }
+  }
+
+  /**
+   * Abort lần dịch của các job đã bị yêu cầu huỷ (gọi SAU commit của `CancelIssueTranslation`). Job không do worker này
+   * giữ thì bỏ qua. Kết quả (kể cả khi translator bỏ qua signal) không bao giờ được lưu: `process` đọc lại `cancelRequestedAt`.
+   */
+  abortJobs(jobIds: readonly number[]): void {
+    for (const id of jobIds) this.controllers.get(id)?.abort();
   }
 
   /** Số job worker này đang chạy. */
@@ -145,6 +168,7 @@ export class TranslationWorker {
     const { repository, unitOfWork, clock } = this.deps;
     for (;;) {
       if (this.inFlight.size >= this.slots()) return;
+      if (this.isPaused()) return;
       let job: TranslationJob | undefined;
       try {
         job = unitOfWork.run(() => repository.claimNext(clock.now().toISOString()));
@@ -207,7 +231,7 @@ export class TranslationWorker {
     if (outcome.kind === "ok") this.tally.ok++;
     else if (outcome.kind === "retry" || outcome.kind === "wait") this.tally.retried++;
     else if (outcome.kind === "fail") this.tally.failed++;
-    else if (outcome.kind === "skip") this.tally.skipped++;
+    else if (outcome.kind === "skip" || outcome.kind === "cancel") this.tally.skipped++;
     this.safeLog(formatTranslateLine(outcome));
   }
 
@@ -259,13 +283,14 @@ export class TranslationWorker {
 
     // Đọc nội dung lúc chạy (text mới nhất), ngoài transaction.
     const view = reader.read(job.issueId, job.items.map((i) => i.contentId));
-    // Issue đóng: chỉ mục `requested` (người dùng bấm Dịch ngay, 011) được dịch; không còn mục nào thì bỏ job.
+    // Issue đóng hoặc không theo dõi (006b): chỉ mục `requested` (người dùng bấm Dịch ngay, 011) được dịch; không còn mục nào thì bỏ job.
     const requestedIds = new Set(job.items.filter((i) => i.reason === "requested").map((i) => i.contentId));
-    if (view?.closed && requestedIds.size === 0) {
+    const onlyRequested = view !== undefined && (view.closed || !view.listening);
+    if (onlyRequested && requestedIds.size === 0) {
       unitOfWork.run(() => repository.drop(job.id));
-      return { kind: "skip", jobId: job.id, reason: "closed" };
+      return { kind: "skip", jobId: job.id, reason: view.closed ? "closed" : "unlistened" };
     }
-    const contents = (view?.contents ?? []).filter((c) => !view?.closed || requestedIds.has(c.contentId));
+    const contents = (view?.contents ?? []).filter((c) => !onlyRequested || requestedIds.has(c.contentId));
     if (contents.length === 0) {
       unitOfWork.run(() => repository.drop(job.id));
       return { kind: "skip", jobId: job.id, reason: "missing" };
@@ -282,13 +307,32 @@ export class TranslationWorker {
     };
     const chars = contents.reduce((n, c) => n + c.text.length, 0);
 
+    const controller = new AbortController();
+    this.controllers.set(job.id, controller);
     let result;
+    let failure: { error: unknown } | undefined;
     try {
-      result = await translator.translate(request);
+      result = await translator.translate(request, { signal: controller.signal });
       for (const c of contents) {
         if (!result.segments.some((s) => s.id === c.contentId)) throw new Error("Translator không trả đủ đoạn");
       }
     } catch (e) {
+      failure = { error: e };
+    } finally {
+      this.controllers.delete(job.id);
+    }
+
+    // Job đang huỷ (006b, ADR-0020): bỏ kết quả hoặc lỗi, xoá job; không `content_translation`, không `TranslationReady`.
+    // Đọc lại sau lần dịch, không có `await` giữa bước này và bước ghi bên dưới. Kết quả vẫn nằm trong cache của translator.
+    const cancelled = unitOfWork.run(() => {
+      if (repository.get(job.id)?.cancelRequestedAt == null) return false;
+      repository.drop(job.id);
+      return true;
+    });
+    if (cancelled) return { kind: "cancel", jobId: job.id, ms: ms() };
+
+    if (failure || !result) {
+      const e = failure?.error;
       const code: JobErrorCode = e instanceof TranslationFailure ? e.reason : "internal";
       this.recordEngineRun(code);
       return this.settleFailure(job, code, ms());

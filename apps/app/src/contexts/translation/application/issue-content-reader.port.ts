@@ -11,6 +11,8 @@ export interface ReadContent {
 
 export interface IssueContentView {
   readonly closed: boolean;
+  /** Issue đang được theo dõi (006b); `false` thì worker chỉ dịch mục `requested`. */
+  readonly listening: boolean;
   /** Title gốc (làm `hint` khi title không nằm trong job); null nếu chưa có. */
   readonly title: string | null;
   /** Chỉ các mục tìm thấy trong số `contentIds` yêu cầu, theo thứ tự title, body, comment (theo `createdAt`, rồi `contentId`). */
