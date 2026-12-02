@@ -1,6 +1,6 @@
 # 006b — Đã đọc / chưa đọc + chuông, và trang hàng đợi dịch
 
-- Trạng thái: approved (GATE 1, 2026-12-02)
+- Trạng thái: done (2026-12-02; AC-B16 bảng kiểm Windows do user chạy tay)
 - Context: **Phần A** — Tracking (read state của `Issue`, handler `TranslationReady`, ADR-0011), read model `UnreadQuery` / mở rộng `IssueListQuery` + `IssuePageQuery` (ADR-0013), shell web (chuông, ADR-0017). **Phần B** — Translation phía app (huỷ / dừng / tạm dừng hàng đợi, ADR-0012, ADR-0020 Proposed), `core-translate` (huỷ lần dịch qua `AbortSignal`, runner ADR-0003), Tracking (unlisten tối thiểu của issue, `trackingDecision`, `refreshIssue`), read model `QueueQuery`, web `tools/translator/features/queue`
 - Cần UI: có
 
@@ -559,6 +559,8 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | D16 | 2026-12-02 | Implement (B) | Nhận `StoredIssue.listening?: boolean` (vắng mặt = NULL = đang theo dõi) thay cho `boolean \| null` | Cùng ngữ nghĩa, không phải sửa hàng loạt test dựng `StoredIssue` |
 | D17 | 2026-12-02 | Implement (B) | Nhận các quyết định nhỏ của implementer: "Dịch lại" job lỗi giữ reason gốc (issue mới lỗi hẳn được dịch lại thì vẫn toast, vì chưa từng được báo); `cancel-translation` luôn phát event khi issue tồn tại; `[queue] START` chỉ in `paused=1` khi đang tạm dừng; job huỷ đếm vào `skipped`; `drain()` reset tally sau khi trả báo cáo (sửa AC-B11); chờ thử lại không có giờ thì hiện "Thử lại khi tới lượt"; sidebar đọc `GET /api/queue` mỗi 3 giây để biết đang tạm dừng | Không đổi AC; nếu sau này thấy tốn thì thêm endpoint summary |
 | D18 | 2026-12-02 | Implement (B) | Sửa hai e2e đã khoá rồi re-lock: AC-B2 thêm `harness` để reset dữ liệu; AC-B6 dòng cuối đổi từ "không có `content-vi`" (bất khả thi vì 008 luôn render khối này) sang "không có `[vi]` trong `content-vi`" | User đồng ý ("Ok", 2026-12-02); chỉ sửa cách kiểm, không đổi hành vi |
+| D19 | 2026-12-02 | Review (B) | Sửa must-fix kill cây process (đợi `taskkill` xong mới kill dự phòng; runner settle theo `exit` + grace 300 ms khi đã kill), should-fix AC-B15 (pid ESRCH, thư mục tạm bị xoá), hai nit (import domain Tracking, focus/pending theo hàng). Để lại 2 nit: timer grace không `clearTimeout` khi `close` đến trước (vô hại); ngoài Windows `SIGKILL` không dừng cháu (app chạy Windows) | Review lượt 2 APPROVE; orchestrator xác nhận test "cháu giữ pipe" đỏ trên runner cũ |
+| D20 | 2026-12-02 | GATE 4 (B) | **ADR-0020 giữ Proposed** tới khi user chạy bảng kiểm AC-B16 trên Windows thật (kill cây process, Claude CLI có sinh process con không); roadmap đánh dấu 006b ✅ kèm ghi chú này; tạo PR vòng 2 | Rủi ro chính của ADR chưa kiểm chứng; phương án lùi (B9) giữ hành vi đúng dù kill không ăn |
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -574,3 +576,6 @@ User (2026-12-02): "Duyệt hết, tôi đang bận nên cứ làm như bạn qu
 | 2 Design (B) | 2026-12-02 | Canvas https://claude.ai/artifact/5EyvvxbGHXHaQPpB1Ymajs; GATE 2 orchestrator duyệt (D14) |
 | 3 E2E (B) | 2026-12-02 | 11 test đỏ đúng lý do; GATE 3 orchestrator duyệt (D15); `pnpm e2e:lock` |
 | 4 Implement (B) | 2026-12-02 | Ba lượt implementer (bước 9–10, 11–12, 13–14); hai e2e đã khoá sai → user đồng ý sửa, relock (D18) |
+| 5 Verify (B) | 2026-12-02 | `pnpm verify`: 1267 unit, lock OK (8 file), 96 e2e |
+| 6 Review (B) | 2026-12-02 | Lượt 1 CHANGES_REQUESTED (1 must-fix) → sửa → lượt 2 APPROVE (D19) |
+| 7 PR (B) | 2026-12-02 | PR vòng 2 (D20) |
