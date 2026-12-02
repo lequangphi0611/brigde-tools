@@ -218,7 +218,7 @@ export class GhCliGateway implements GitHubGateway {
   async fetchIssueByNumber(ref: IssueRef): Promise<GitHubIssueSnapshot | null> {
     const [owner, name, ...rest] = ref.repo.split("/");
     if (!owner || !name || rest.length > 0 || !Number.isInteger(ref.number)) return null;
-    const { data, failureHint } = await runGhCli(this.config, {
+    const { data, failureHint, partial, errorTypes } = await runGhCli(this.config, {
       operationName: "IssueByNumber",
       query: ISSUE_BY_NUMBER_QUERY,
       variables: { owner, name, number: ref.number },
@@ -226,7 +226,11 @@ export class GhCliGateway implements GitHubGateway {
     // Lỗi một phần do token: repository null kèm lỗi xác thực/scope không phải "không tìm thấy".
     if (failureHint === "scope_missing" || failureHint === "not_authenticated") throw new GitHubFailure(failureHint);
     const issue = parse(byNumberData, data).repository?.issue ?? null;
-    if (issue === null) return null;
+    if (issue === null) {
+      // `null` chỉ khi GitHub nói "không có" (mọi lỗi là NOT_FOUND, hoặc không có lỗi). Lỗi khác (FORBIDDEN, rate limit…) là lỗi hệ thống.
+      if (partial && (errorTypes.length === 0 || errorTypes.some((t) => t !== "NOT_FOUND"))) throw new GitHubFailure(failureHint ?? "process_failed");
+      return null;
+    }
     return this.toSnapshot(parse(issueNode, issue), { commentPages: 0 });
   }
 

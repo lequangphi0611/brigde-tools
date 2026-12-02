@@ -4,7 +4,7 @@
 //   FAKE_GH_FIXTURE  đường dẫn file JSON kiểu GitHubFixture (test-harness/github-fixture.ts)
 //   FAKE_GH_MODE     ok (mặc định) · partial (như ok; id không có trong fixture luôn trả null + errors + exit 1)
 //                    · auth · scope · scope-partial (data null + errors INSUFFICIENT_SCOPES, exit 1; với IssueDetails: mọi node null)
-//                    · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
+//                    · error-partial (chỉ IssueByNumber: repository null + errors FORBIDDEN, exit 1) · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
 //                    · garbage · bad-shape · huge (FAKE_GH_HUGE_BYTES, mặc định 33 MiB)
 //   FAKE_GH_RECORD   file JSONL: mỗi lần gọi một dòng { argv, stdin, operationName, env }
 // Nhận diện query qua `operationName` trong body stdin: ScanProject · IssueDetails · IssueComments · IssueByNumber.
@@ -201,6 +201,10 @@ function comments(fixture, v) {
 }
 
 function byNumber(fixture, v) {
+  if (mode === "error-partial") {
+    // Lỗi không phải NOT_FOUND (vd. FORBIDDEN, rate limit): repository null kèm errors, gh thoát mã 1.
+    return out({ repository: null }, [{ type: "FORBIDDEN", path: ["repository"], message: "Resource not accessible" }]);
+  }
   if (mode === "scope-partial" || mode === "auth-partial") {
     const scope = mode === "scope-partial";
     return out({ repository: null }, [{ type: scope ? "INSUFFICIENT_SCOPES" : "UNAUTHORIZED", path: ["repository"], message: scope ? "Your token has not been granted the required scopes to execute this query. INSUFFICIENT_SCOPES" : "Bad credentials" }]);

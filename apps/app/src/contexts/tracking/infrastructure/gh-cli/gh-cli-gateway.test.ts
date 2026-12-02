@@ -215,6 +215,7 @@ describe("GhCliGateway.fetchIssueByNumber", () => {
     ["scope", "scope_missing"],
     ["scope-partial", "scope_missing"],
     ["auth-partial", "not_authenticated"],
+    ["error-partial", "process_failed"],
     ["network", "network"],
     ["fail", "process_failed"],
     ["garbage", "bad_output"],
