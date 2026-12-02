@@ -298,3 +298,19 @@ describe("CachingTranslator", () => {
     expect(found.get(cacheKeyString(key))).toEqual({ text: "[vi] 一つ目", model: "fake" });
   });
 });
+
+describe("CachingTranslator signal (006b)", () => {
+  it("chuyền options (signal) cho translator bên trong", async () => {
+    const seen: Array<AbortSignal | undefined> = [];
+    const inner: Translator = {
+      translate: async (r, o) => {
+        seen.push(o?.signal);
+        return new FakeTranslator().translate(r);
+      },
+    };
+    const t = new CachingTranslator({ inner, cache: new InMemoryTranslationCache(), engineVersion: () => ENGINE });
+    const ac = new AbortController();
+    await t.translate(req([["a", "本文"]]), { signal: ac.signal });
+    expect(seen).toEqual([ac.signal]);
+  });
+});

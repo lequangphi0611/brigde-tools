@@ -3,12 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CliConfig } from "./cli-config.ts";
+import { killProcessTree } from "./kill-process-tree.ts";
 
 // Chạy Claude CLI cài trên máy người dùng (ADR-0003; chiến lược lấy từ p-quizzz). Dùng chung cho mọi tính năng AI.
 // An toàn: không shell, nội dung đi qua stdin (không bao giờ ở argv), cwd là thư mục tạm rỗng (không CLAUDE.md,
 // không file repo), model không có tool hay MCP server.
 
-export type CliFailureReason = "timeout" | "bad_output" | "process_failed";
+export type CliFailureReason = "timeout" | "bad_output" | "process_failed" | "aborted";
 
 /** Một lần chạy thất bại. Adapter map sang lỗi của port mình. `stderrTail` chỉ để ghi log local khi chẩn đoán, không hiển thị UI. */
 export class CliRunFailure extends Error {
@@ -106,14 +107,17 @@ export interface RunClaudeCliInput {
   systemPrompt: string;
   /** Toàn bộ user prompt. Chỉ đi qua stdin. */
   stdin: string;
+  /** Huỷ (006b, ADR-0020): abort → kill cả cây process, ném `CliRunFailure("aborted")`. Đã abort trước khi gọi thì không spawn. */
+  signal?: AbortSignal;
 }
 
 /** Chạy CLI một lần từ thư mục tạm rỗng. Ném `CliRunFailure`. */
 export async function runClaudeCli(input: RunClaudeCliInput): Promise<{ body: unknown; model: string | null }> {
-  const { config } = input;
+  const { config, signal } = input;
+  if (signal?.aborted) throw new CliRunFailure("aborted");
   const cwd = await mkdtemp(join(tmpdir(), "ghit-ai-"));
   try {
-    const stdout = await run(config.command, [...config.args, ...fixedArgs(input.schema, input.systemPrompt)], input.stdin, cwd, config.timeoutSeconds * 1000, config.env ?? {});
+    const stdout = await run(config.command, [...config.args, ...fixedArgs(input.schema, input.systemPrompt)], input.stdin, cwd, config.timeoutSeconds * 1000, config.env ?? {}, signal);
     return readCliResult(stdout);
   } finally {
     // Dọn dẹp là phụ: trên Windows thư mục có thể còn bị giữ (hook/process con của CLI chưa thoát, antivirus) → EPERM.
@@ -122,7 +126,7 @@ export async function runClaudeCli(input: RunClaudeCliInput): Promise<{ body: un
   }
 }
 
-function run(command: string, args: string[], stdin: string, cwd: string, timeoutMs: number, env: Record<string, string>): Promise<string> {
+function run(command: string, args: string[], stdin: string, cwd: string, timeoutMs: number, env: Record<string, string>, signal?: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     let child;
     try {
@@ -136,16 +140,27 @@ function run(command: string, args: string[], stdin: string, cwd: string, timeou
     let err = "";
     let timedOut = false;
     let overflow = false;
+    let aborted = false;
+    const onAbort = () => {
+      aborted = true;
+      killProcessTree(child);
+    };
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill("SIGKILL");
+      killProcessTree(child);
     }, timeoutMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
     child.stdout.on("data", (b: Buffer) => {
       if (overflow) return;
       size += b.length;
       if (size > MAX_OUTPUT) {
         overflow = true; // output quá lớn là output hỏng, không phải lỗi process
-        child.kill("SIGKILL");
+        killProcessTree(child);
       } else out.push(b);
     });
     // Giữ đuôi stderr để chẩn đoán (Task Scheduler: PATH, xác thực, encoding). Không đưa ra UI.
@@ -154,11 +169,12 @@ function run(command: string, args: string[], stdin: string, cwd: string, timeou
       err = (err + s).slice(-STDERR_TAIL);
     });
     child.on("error", () => {
-      clearTimeout(timer);
-      reject(new CliRunFailure("process_failed", START_FAILED, err));
+      cleanup();
+      reject(new CliRunFailure(aborted ? "aborted" : "process_failed", aborted ? undefined : START_FAILED, err));
     });
     child.on("close", (code) => {
-      clearTimeout(timer);
+      cleanup();
+      if (aborted) return reject(new CliRunFailure("aborted", undefined, err));
       if (timedOut) return reject(new CliRunFailure("timeout", undefined, err));
       if (overflow) return reject(new CliRunFailure("bad_output", undefined, err));
       if (code !== 0) return reject(new CliRunFailure("process_failed", undefined, err));

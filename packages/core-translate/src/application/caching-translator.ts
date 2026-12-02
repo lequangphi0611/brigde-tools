@@ -2,7 +2,7 @@ import { hasTranslatableText, protect } from "../domain/protected-spans.ts";
 import { cacheKeyString, translationCacheKey, type EngineVersion, type TranslationCacheKey } from "../domain/translation-cache-key.ts";
 import type { CachedTranslation, TranslationCache } from "./translation-cache.port.ts";
 import { assertValidTranslationRequest } from "./translation-request.ts";
-import type { TranslationRequest, TranslationResult, TranslationSegment, Translator } from "./translator.port.ts";
+import type { TranslateOptions, TranslationRequest, TranslationResult, TranslationSegment, Translator } from "./translator.port.ts";
 
 export type CacheStage = "engineVersion" | "lookup" | "store";
 
@@ -27,7 +27,7 @@ export interface CachingTranslatorOptions {
 export class CachingTranslator implements Translator {
   constructor(private readonly options: CachingTranslatorOptions) {}
 
-  async translate(request: TranslationRequest): Promise<TranslationResult> {
+  async translate(request: TranslationRequest, options?: TranslateOptions): Promise<TranslationResult> {
     const { inner, cache, engineVersion } = this.options;
     // 1. Request sai bị từ chối trước mọi thao tác cache.
     assertValidTranslationRequest(request);
@@ -42,7 +42,7 @@ export class CachingTranslator implements Translator {
       version = await engineVersion();
     } catch (error) {
       this.notifyFailed("engineVersion", error);
-      return inner.translate(request);
+      return inner.translate(request, options);
     }
 
     // 4. Khoá từng đoạn, tra một lần; lỗi tra → mọi đoạn trượt.
@@ -78,7 +78,7 @@ export class CachingTranslator implements Translator {
     let model: string | null = null;
     if (misses.length > 0) {
       // 6–7. Một lần gọi cho phần trượt; lỗi ném nguyên đối tượng, không ghi gì.
-      const result = await inner.translate({ direction: request.direction, segments: misses, context: request.context });
+      const result = await inner.translate({ direction: request.direction, segments: misses, context: request.context }, options);
       model = result.model;
       translated = new Map(result.segments.map((s) => [s.id, s.text]));
       // Inner bỏ sót id là vi phạm hợp đồng Translator: lỗi lập trình, không ghi cache.

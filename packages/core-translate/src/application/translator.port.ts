@@ -31,6 +31,11 @@ export interface TranslationResult {
  * Lỗi vận hành ném `TranslationFailure`; request sai (id rỗng/trùng) là lỗi lập trình, ném Error thường.
  * Không có kết quả một phần.
  */
+export interface TranslateOptions {
+  /** Huỷ lần dịch (006b, ADR-0020). Bị abort → reject với `Error` có `name === "AbortError"`. Tuỳ chọn: tool dịch chat không dùng. */
+  readonly signal?: AbortSignal;
+}
+
 export interface Translator {
-  translate(request: TranslationRequest): Promise<TranslationResult>;
+  translate(request: TranslationRequest, options?: TranslateOptions): Promise<TranslationResult>;
 }

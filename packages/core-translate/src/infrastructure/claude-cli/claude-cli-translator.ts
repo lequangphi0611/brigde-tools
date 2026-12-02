@@ -1,6 +1,6 @@
 import { assertValidTranslationRequest } from "../../application/translation-request.ts";
 import { TranslationFailure } from "../../application/translation-failure.ts";
-import type { TranslationRequest, TranslationResult, Translator } from "../../application/translator.port.ts";
+import type { TranslateOptions, TranslationRequest, TranslationResult, Translator } from "../../application/translator.port.ts";
 import { mergeGlossary } from "../../domain/glossary.ts";
 import { hasTranslatableText, protect, restore } from "../../domain/protected-spans.ts";
 import { loadCliConfig, type CliConfig } from "./cli-config.ts";
@@ -17,7 +17,15 @@ const FAILURE_MESSAGE = {
   timeout: "Claude CLI chạy quá thời gian cho phép",
   process_failed: "Claude CLI chạy thất bại",
   bad_output: "Claude CLI trả kết quả không hợp lệ",
-} as const;
+} as const satisfies Record<Exclude<CliRunFailure["reason"], "aborted">, string>;
+
+function abortError(): Error {
+  return Object.assign(new Error("aborted"), { name: "AbortError" });
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) throw abortError();
+}
 
 /**
  * Adapter `Translator` gọi `claude -p` (ADR-0003, ADR-0006). Đọc cấu hình mỗi lần dịch. Các lần gọi con chạy tuần tự.
@@ -26,7 +34,7 @@ const FAILURE_MESSAGE = {
 export class ClaudeCliTranslator implements Translator {
   constructor(private readonly configPath: string) {}
 
-  async translate(request: TranslationRequest): Promise<TranslationResult> {
+  async translate(request: TranslationRequest, options?: TranslateOptions): Promise<TranslationResult> {
     assertValidTranslationRequest(request);
     const loaded = await loadCliConfig(this.configPath);
     if (!loaded.ok) throw new TranslationFailure("not_configured", loaded.problem, loaded.code, undefined, loaded.field);
@@ -50,10 +58,11 @@ export class ClaudeCliTranslator implements Translator {
     let model: string | null = null;
     let first = true;
     for (const batch of plan.batches) {
+      throwIfAborted(options?.signal);
       const terms = batchTerms(glossary, batch, request.direction);
       const systemPrompt = translationSystemPrompt(request.direction, { hasGlossary: terms.length > 0 });
       const stdin = buildTranslationStdin(request.context.hint, terms, batch, request.direction);
-      const out = await this.runBatch(config, systemPrompt, stdin, batch, spansById);
+      const out = await this.runBatch(config, systemPrompt, stdin, batch, spansById, options?.signal);
       if (first) model = out.model;
       first = false;
       for (const [id, text] of out.texts) translated.set(id, text);
@@ -71,6 +80,7 @@ export class ClaudeCliTranslator implements Translator {
     stdin: string,
     batch: ReadonlyArray<BatchItem>,
     spansById: ReadonlyMap<string, ReadonlyArray<string>>,
+    signal?: AbortSignal,
   ): Promise<{ texts: Map<string, string>; model: string | null }> {
     let result;
     try {
@@ -79,9 +89,11 @@ export class ClaudeCliTranslator implements Translator {
         schema: TRANSLATION_OUTPUT_JSON_SCHEMA,
         systemPrompt,
         stdin,
+        ...(signal ? { signal } : {}),
       });
     } catch (e) {
       if (e instanceof CliRunFailure) {
+        if (e.reason === "aborted") throw abortError();
         const message = e.hasCustomMessage ? e.message : FAILURE_MESSAGE[e.reason];
         throw new TranslationFailure(e.reason, message, undefined, e.stderrTail || undefined);
       }
