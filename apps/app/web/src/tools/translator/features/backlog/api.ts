@@ -35,11 +35,12 @@ export interface BacklogDto {
 }
 
 export const backlogQueryKeyBase = ["translator", "backlog"] as const;
-export const backlogQueryKey = (project: number | undefined, state: BacklogState) => [...backlogQueryKeyBase, project ?? null, state] as const;
+export const backlogQueryKey = (project: number | undefined, state: BacklogState, q: string) => [...backlogQueryKeyBase, project ?? null, state, q] as const;
 
-export const fetchBacklog = (project: number | undefined, state: BacklogState, signal?: AbortSignal): Promise<FetchResult<BacklogDto>> => {
+export const fetchBacklog = (project: number | undefined, state: BacklogState, q: string, signal?: AbortSignal): Promise<FetchResult<BacklogDto>> => {
   const qs = new URLSearchParams({ state });
   if (project !== undefined) qs.set("project", String(project));
+  if (q !== "") qs.set("q", q);
   return getJson(`/api/backlog?${qs.toString()}`, signal, (j) => j as BacklogDto);
 };
 

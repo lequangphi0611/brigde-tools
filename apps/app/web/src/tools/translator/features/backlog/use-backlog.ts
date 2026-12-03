@@ -6,9 +6,9 @@ import { backlogQueryKey, backlogQueryKeyBase, fetchBacklog, postLoadIssue, type
 
 type LoadFailure = Extract<LoadIssueResult, { kind: "failed" }>;
 
-/** Backlog của một project + bộ lọc, tự cập nhật khi tab hiện. */
-export const useBacklog = (project: number | undefined, state: BacklogState) =>
-  usePolledQuery(backlogQueryKey(project, state), (signal) => fetchBacklog(project, state, signal));
+/** Backlog của một project + bộ lọc + từ khoá, tự cập nhật khi tab hiện. Giữ dữ liệu cũ khi đổi bộ lọc để ô tìm không bị dựng lại. */
+export const useBacklog = (project: number | undefined, state: BacklogState, q: string) =>
+  usePolledQuery(backlogQueryKey(project, state, q), (signal) => fetchBacklog(project, state, q, signal), { keepPrevious: true });
 
 /**
  * Tải nội dung một issue chỉ có mốc (023). Thành công: làm mới backlog + Inbox rồi mở trang issue.
