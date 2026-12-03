@@ -8,14 +8,22 @@ import { IssueRoute } from "./features/issue-reader/index.ts";
 import { guardTarget, OnboardingPage, readOnboarding } from "./features/onboarding/index.ts";
 import { QueuePage } from "./features/queue/index.ts";
 import { StatusPage } from "./features/status/index.ts";
+import { searchTextParam } from "./shared/search-param.ts";
 
 /**
  * Route của tool Issue Translator. Giữ nguyên URL `/` và `/issues/<encodeURIComponent(id)>`: toast (ADR-0005) và e2e đã khoá
  * phụ thuộc vào chúng. Tool sau dùng tiền tố `/<tool-id>/…`.
  */
+const inboxSearch = z.object({
+  // Giá trị sai → bỏ (dùng mặc định): state = open|closed|all, project = số hiệu nguyên dương, q = từ khoá (≤ 200 ký tự).
+  state: z.enum(["open", "closed", "all"]).optional().catch(undefined),
+  project: z.coerce.number().int().positive().optional().catch(undefined),
+  q: searchTextParam,
+});
 export const inboxRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
+  validateSearch: inboxSearch,
   // Chưa có project → /onboarding (022). Lỗi đọc trạng thái thì ở lại Inbox (fail open).
   beforeLoad: async ({ context }) => {
     if (guardTarget("/", await readOnboarding(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
@@ -48,6 +56,7 @@ const backlogSearch = z.object({
   // Giá trị sai → bỏ (dùng mặc định): project = số hiệu nguyên dương, state = open|closed|all.
   project: z.coerce.number().int().positive().optional().catch(undefined),
   state: z.enum(["open", "closed", "all"]).optional().catch(undefined),
+  q: searchTextParam,
 });
 export const backlogRoute = createRoute({
   getParentRoute: () => rootRoute,

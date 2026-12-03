@@ -28,7 +28,7 @@ export function useLoadIssue() {
       }
       await Promise.all([
         client.invalidateQueries({ queryKey: backlogQueryKeyBase }),
-        client.invalidateQueries({ queryKey: ["translator", "issue-list"], exact: true }),
+        client.invalidateQueries({ queryKey: ["translator", "issue-list"] }),
       ]);
     },
   });

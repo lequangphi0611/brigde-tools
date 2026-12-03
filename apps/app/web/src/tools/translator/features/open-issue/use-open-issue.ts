@@ -10,7 +10,7 @@ export function useOpenIssue() {
     mutationFn: (url: string) => postOpenByUrl(url),
     onSuccess: async (result: OpenByUrlResult) => {
       if (result.kind !== "opened") return;
-      await client.invalidateQueries({ queryKey: ["translator", "issue-list"], exact: true });
+      await client.invalidateQueries({ queryKey: ["translator", "issue-list"] });
       await navigate({ to: "/issues/$id", params: { id: result.issueId } });
     },
   });

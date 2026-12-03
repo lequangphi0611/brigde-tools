@@ -122,3 +122,10 @@ export const IconPlus = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
     <path d="M8 3v10M3 8h10" />
   </svg>
 );
+
+export const IconSearch = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <circle cx="6" cy="6" r="3.75" />
+    <path d="M8.9 8.9L12 12" />
+  </svg>
+);

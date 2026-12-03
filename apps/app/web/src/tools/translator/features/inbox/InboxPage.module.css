@@ -1,6 +1,12 @@
-.sub { margin: 0 0 var(--space-3); color: var(--ink-muted); }
+.list { display: flex; flex-direction: column; gap: var(--space-3); border-top: 1px solid var(--border-subtle); padding-top: var(--space-6); }
+.sub { margin: 0; color: var(--ink-muted); }
 .rows { list-style: none; margin: 0; padding: 0; }
+.rows[aria-busy="true"] { opacity: 0.7; }
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); padding: 96px var(--space-4); }
 .empty svg { color: var(--ink-muted); margin-bottom: var(--space-2); }
 .empty p { margin: 0; }
+.message { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); padding: 64px var(--space-4); }
+.message p { margin: 0; }
+.message a { margin-top: var(--space-2); color: var(--ai); }
+.message button { margin-top: var(--space-3); }
 .muted { color: var(--ink-muted); }
