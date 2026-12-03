@@ -102,6 +102,11 @@ export class Harness {
     const res = await this.api.post("/__test__/github/board", { data: board });
     if (!res.ok()) throw new Error(`POST /__test__/github/board failed: ${res.status()}`);
   }
+  /** Bản dịch cố định theo text nguồn (010): mục khớp đúng khoá trả bản đã nạp, mục khác giữ "[vi] " + text. `reset` xoá. */
+  async setTranslationOutputs(outputs: Record<string, string>) {
+    const res = await this.api.post("/__test__/translator/outputs", { data: { outputs } });
+    if (!res.ok()) throw new Error(`POST /__test__/translator/outputs failed: ${res.status()}`);
+  }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }
