@@ -118,6 +118,17 @@ describe("008 giữ lần dịch, bắt đầu dịch không chờ, seed state",
     await post("/translator/release");
   });
 
+  it("027 reset xoá số đếm của job cũ đã chờ xong: báo cáo dịch của test sau chỉ tính job của nó", async () => {
+    const { post } = setup();
+    await seedNew(post);
+    await post("/translator/hold");
+    await post("/translate/start");
+    await post("/reset");
+    await seedNew(post);
+    await post("/translator/failures", { count: 1, reason: "input_too_large" });
+    expect(await (await post("/translate")).json()).toMatchObject({ ok: 0, failed: 1 });
+  });
+
   it("POST /github/issues nhận state: issue CLOSED được poll ghi nhận đã đóng", async () => {
     const { deps, post } = setup();
     await post("/github/issues", []);
