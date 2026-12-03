@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { EnvironmentDto, StatusDto } from "./api.ts";
 import { Fact, Facts } from "./Facts.tsx";
+import { PollProjects } from "./PollProjects.tsx";
 import { ProblemBox } from "./ProblemBox.tsx";
 import { RichText } from "./RichText.tsx";
 import {
@@ -13,6 +14,7 @@ import {
   pollReasonLine,
   pollResultLabel,
   pollState,
+  showPollProjects,
 } from "./status-labels.ts";
 import { StatusSection } from "./StatusSection.tsx";
 import { StatusTime } from "./StatusTime.tsx";
@@ -84,6 +86,7 @@ export function PollBlock({ poll, environment, now }: PollBlockProps) {
         ) : null}
         <Fact label="Chu kỳ" testId="status-poll-interval">{pollIntervalLabel(poll.intervalMin)}</Fact>
       </Facts>
+      {showPollProjects(poll) ? <PollProjects projects={poll.projects} now={now} /> : null}
     </StatusSection>
   );
 }

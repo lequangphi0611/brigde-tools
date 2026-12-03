@@ -96,3 +96,78 @@ describe("FakeGitHub (harness)", () => {
     await expect(fake.fetchIssueDetails([])).resolves.toEqual({ issues: [], missing: [] });
   });
 });
+
+describe("FakeGitHub nhiều board (013a AC-16)", () => {
+  const P1 = { owner: "fake", ownerType: "org" as const, number: 1 };
+  const P2 = { owner: "fake", ownerType: "org" as const, number: 2 };
+  const P3 = { owner: "fake", ownerType: "org" as const, number: 3 };
+  const bare = (id: string, n: number) => {
+    const { comments: _c, ...rest } = issue(id, { number: n });
+    return rest;
+  };
+
+  it("mỗi project một board và một tên; seedIssues là board của fake/1; board chưa nạp là rỗng", async () => {
+    const fake = new FakeGitHub();
+    fake.seedIssues([bare("I_a", 1)]);
+    fake.seedBoard(P2, { title: "Bảng thứ hai", issues: [bare("I_b", 2)] });
+    const s1 = await fake.scanProject(P1, { statusField: null });
+    const s2 = await fake.scanProject(P2, { statusField: null });
+    const s3 = await fake.scanProject(P3, { statusField: null });
+    expect([s1.title, s1.issues.map((i) => i.nodeId)]).toEqual(["Fake Project", ["I_a"]]);
+    expect([s2.title, s2.issues.map((i) => i.nodeId)]).toEqual(["Bảng thứ hai", ["I_b"]]);
+    expect([s3.title, s3.issues]).toEqual([null, []]);
+  });
+
+  it("seedBoard cho fake/1 ghi vào board mặc định với tên của nó", async () => {
+    const fake = new FakeGitHub();
+    fake.seedBoard(P1, { title: "Tên khác", issues: [bare("I_a", 1)] });
+    expect((await fake.scanProject(P1, { statusField: null })).title).toBe("Tên khác");
+    fake.seedIssues([]);
+    expect((await fake.scanProject(P1, { statusField: null })).title).toBe("Fake Project");
+  });
+
+  it("statusOptions đặt field Status, bỏ qua thì giữ field cũ của project đó; Status riêng từng board", async () => {
+    const fake = new FakeGitHub();
+    fake.seedBoard(P2, { title: "B", issues: [], statusOptions: ["Doing", "Done"] });
+    fake.seedBoard(P2, { title: "B", issues: [{ ...bare("I_a", 1), status: "Done" }] });
+    fake.seedBoard(P1, { title: "A", issues: [{ ...bare("I_a", 1), status: "Done" }] });
+    const s2 = await fake.scanProject(P2, { statusField: "Status" });
+    expect(s2.statusField).toBe("found");
+    expect(s2.issues[0]?.status?.name).toBe("Done");
+    expect((await fake.scanProject(P1, { statusField: "Status" })).statusField).toBe("missing");
+  });
+
+  it("fetchIssueDetails và fetchIssueByNumber thấy issue của mọi board; reset xoá board", async () => {
+    const fake = new FakeGitHub();
+    fake.seedIssues([bare("I_a", 1)]);
+    fake.seedBoard(P2, { title: "B", issues: [bare("I_b", 2)] });
+    expect((await fake.fetchIssueDetails(["I_a", "I_b"])).issues.map((i) => i.nodeId)).toEqual(["I_a", "I_b"]);
+    expect((await fake.fetchIssueByNumber({ repo: "acme/web", number: 2 }))?.nodeId).toBe("I_b");
+    fake.reset();
+    expect((await fake.scanProject(P2, { statusField: null })).issues).toEqual([]);
+    expect((await fake.fetchIssueDetails(["I_b"])).missing).toEqual(["I_b"]);
+  });
+});
+
+describe("FakeGitHub.describeProject (013b AC-3)", () => {
+  const P = (number: number) => ({ owner: "fake", ownerType: "org" as const, number });
+
+  it("tồn tại: org:fake/1 và board đã seedBoard; org:fake/9 chưa nạp -> project_not_found", async () => {
+    const fake = new FakeGitHub();
+    fake.seedBoard(P(2), { title: "Bảng thứ hai", issues: [], statusOptions: ["未着手", "完了"] });
+    expect((await fake.describeProject(P(1))).title).toBe("Fake Project");
+    const two = await fake.describeProject(P(2));
+    expect(two.title).toBe("Bảng thứ hai");
+    expect(two.singleSelectFields).toEqual([{ name: "Status", options: [{ name: "未着手" }, { name: "完了" }] }]);
+    await expect(fake.describeProject(P(9))).rejects.toMatchObject({ reason: "project_not_found" });
+    fake.reset();
+    await expect(fake.describeProject(P(2))).rejects.toMatchObject({ reason: "project_not_found" });
+  });
+
+  it("chịu failNext", async () => {
+    const fake = new FakeGitHub();
+    fake.failNext(1, "network");
+    await expect(fake.describeProject(P(1))).rejects.toMatchObject({ reason: "network" });
+    await expect(fake.describeProject(P(1))).resolves.toMatchObject({ itemCount: 0 });
+  });
+});

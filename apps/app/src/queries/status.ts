@@ -3,10 +3,11 @@ import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
 import type { ClaudeCliCheck, EnvironmentState, GitHubCheck } from "../contexts/operations/domain/environment-report.ts";
 import { statusProblems, type StatusProblem } from "../contexts/operations/domain/status-problems.ts";
-import type { ConfiguredProject } from "../contexts/tracking/application/configured-project.port.ts";
+import type { ConfiguredProjects } from "../contexts/tracking/application/configured-projects.port.ts";
 import type { PollRecordStore } from "../contexts/tracking/application/poll-record-store.port.ts";
 import { pollOverdue } from "../contexts/tracking/domain/poll-overdue.ts";
-import type { PollRecordStatus } from "../contexts/tracking/domain/poll-record.ts";
+import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
+import type { PollRecordStatus, ProjectPollRecord } from "../contexts/tracking/domain/poll-record.ts";
 import type { EngineRunRecordStore } from "../contexts/translation/application/engine-run-record-store.port.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { JobErrorCode } from "../contexts/translation/domain/translation-job.ts";
@@ -21,6 +22,17 @@ export interface EnvironmentView {
   readonly claudeCliConfigPath: string;
 }
 
+/** Một project đang theo dõi trên `/status` (013a): số hiệu để tra `[poll] … project=<seq>` trong log. */
+export interface PollProjectView {
+  readonly seq: number;
+  /** `ProjectV2.title`; null = chưa lấy được (chưa poll lần nào). */
+  readonly title: string | null;
+  readonly owner: string;
+  readonly ownerType: "org" | "user";
+  readonly number: number;
+  readonly last: ProjectPollRecord | null;
+}
+
 /** DTO của trang tình trạng (009); JSON của `GET /api/status` đúng hình này. */
 export interface StatusView {
   readonly environment: EnvironmentView;
@@ -31,6 +43,8 @@ export interface StatusView {
     readonly overdue: boolean;
     /** Có project đã cấu hình (022); `false` → bản ghi poll cũ không còn ý nghĩa, không trễ, không báo lỗi poll. */
     readonly configured: boolean;
+    /** Project đang theo dõi theo `seq` (013a). */
+    readonly projects: readonly PollProjectView[];
   };
   readonly queue: {
     readonly queued: number;
@@ -51,7 +65,9 @@ export interface StatusSummaryView {
 export interface StatusQueryDeps {
   readonly environmentChecks: Pick<EnvironmentChecks, "current">;
   readonly pollRecords: PollRecordStore;
-  readonly configuredProject: ConfiguredProject;
+  readonly configuredProjects: ConfiguredProjects;
+  /** Nguồn tên project + bản ghi poll theo project (013a). */
+  readonly tracking: Pick<TrackingRepository, "listProjects">;
   readonly engineRuns: EngineRunRecordStore;
   readonly jobs: Pick<TranslationJobRepository, "counts" | "failedCountsByReason">;
   readonly unitOfWork: UnitOfWork;
@@ -106,6 +122,7 @@ export class StatusQuery {
         lastSuccessAt: deps.pollRecords.lastSuccessAt(),
         overdue,
         configured: this.configured(),
+        projects: deps.tracking.listProjects().map((p) => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, last: p.lastPoll })),
       },
       queue: { queued: counts.queued, running: counts.running, failed: counts.failed, failedByReason },
       lastEngineRun: engine,
@@ -115,7 +132,7 @@ export class StatusQuery {
   }
 
   private configured(): boolean {
-    return this.deps.configuredProject.get() !== null;
+    return this.deps.configuredProjects.list().length > 0;
   }
 
   private overdue(lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>): boolean {

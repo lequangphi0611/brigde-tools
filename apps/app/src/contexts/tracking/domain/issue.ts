@@ -1,12 +1,17 @@
 import type { ProjectKey } from "./github-view.ts";
+import type { CloseRule } from "./close-rule.ts";
+import type { PollRecordStatus } from "./poll-record.ts";
 
 /** Khoá ổn định của project suy từ cấu hình: `<ownerType>:<owner>/<number>`. */
 export function trackedProjectId(ref: ProjectKey): string {
   return `${ref.ownerType}:${ref.owner}/${ref.number}`;
 }
 
-/** Trạng thái chạy của project (cấu hình khác như `CloseRule` không lưu). */
-export interface TrackedProject {
+/** Nguồn của hàng project (013a): `config` do đồng bộ cấu hình quản lý; `app` dành cho wizard 013b. */
+export type ProjectSource = "config" | "app";
+
+/** Project (013a): `CloseRule`, số hiệu `seq`, nguồn, trạng thái theo dõi và trạng thái chạy. */
+export interface TrackedProject extends CloseRule {
   readonly id: string;
   readonly owner: string;
   readonly ownerType: "org" | "user";
@@ -15,13 +20,57 @@ export interface TrackedProject {
   readonly lastPolledAt: string | null;
   /** Tên project (`ProjectV2.title`, 007); null = chưa biết. */
   readonly title: string | null;
+  /** Số hiệu project: nguyên dương, duy nhất, không dùng lại; dùng trong dòng `[poll] … project=<seq>`. */
+  readonly seq: number;
+  readonly source: ProjectSource;
+  /** Thời điểm bỏ khỏi cấu hình; null = đang theo dõi. */
+  readonly removedAt: string | null;
+  /** Bản ghi poll gần nhất của project (013a); null = chưa poll. */
+  readonly lastPoll: { readonly finishedAt: string; readonly status: PollRecordStatus; readonly reason?: string } | null;
+}
+
+/** Issue trên board (013a): quan hệ issue ↔ project. `closed` theo `CloseRule` của project đó; `onBoard = false` khi issue đã rời board. */
+export interface ProjectIssue {
+  readonly projectId: string;
+  readonly issueId: string;
+  readonly closed: boolean;
+  readonly onBoard: boolean;
+}
+
+/** Thẻ issue (023, ADR-0022): thông tin hiển thị lấy từ lần quét board. Chỉ để liệt kê backlog, không tham gia quyết định theo dõi. */
+export interface IssueCard {
+  readonly issueId: string;
+  readonly repo: string;
+  readonly number: number;
+  readonly url: string;
+  readonly title: string;
+  /** `Issue.updatedAt` của lần quét gần nhất. */
+  readonly ghUpdatedAt: string;
+}
+
+/** Một dòng backlog của project: issue nằm trên board, đóng theo board này, thẻ (nếu có). */
+export interface OnBoardIssue {
+  readonly issue: StoredIssue;
+  /** Đóng trên board này (`ProjectIssue.closed`), khác đóng hiệu lực. */
+  readonly closedOnBoard: boolean;
+  readonly card: IssueCard | null;
+}
+
+/** `ProjectIssue` kèm trạng thái của project, để tính đóng hiệu lực và "ai giữ mốc". */
+export interface IssueBoard extends ProjectIssue {
+  /** Project đang theo dõi (`removedAt = null`). */
+  readonly projectActive: boolean;
+  /** Project đã lấy mốc. */
+  readonly projectBaselined: boolean;
 }
 
 /** `StoredIssue` = dạng lưu của aggregate `Issue` (tracking.md): giữ tên này vì chưa gồm `Content`. Issue đã lưu. `contentsLoaded = false` = issue chỉ có mốc, ba trường sau là null. */
 export interface StoredIssue {
   readonly id: string;
+  /** Project gốc (013a): project đã lưu issue lần đầu, không bao giờ đổi. */
   readonly projectId: string;
   readonly ghUpdatedAt: string;
+  /** Đóng hiệu lực (013a): đóng trên mọi board đang tính. */
   readonly closed: boolean;
   readonly contentsLoaded: boolean;
   readonly repo: string | null;

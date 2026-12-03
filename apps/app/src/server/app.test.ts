@@ -233,6 +233,84 @@ describe("011 AC-25 POST /api/issues/open-by-url", () => {
   });
 });
 
+describe("023 AC-8 POST /api/issues/:id/load", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const load = (id: string, init?: RequestInit) => app.request(`/api/issues/${id}/load`, { method: "POST", ...(init ?? { headers: JSON_HEADERS, body: "{}" }) });
+  const E = snap("I_E", { number: 21, repo: "acme/web", title: "古い課題E", url: "https://ghes.example/acme/web/issues/21" });
+
+  async function seedMarkOnly() {
+    await post("/reset");
+    await post("/github/issues", [E]);
+    await post("/poll");
+  }
+
+  it("200 {issueId}; 404 issue_not_found; 404 issue_unavailable; 502 github_failed + reason", async () => {
+    await seedMarkOnly();
+    const ok = await load("I_E");
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ issueId: "I_E" });
+    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 2 });
+
+    const none = await load("khong-co");
+    expect(none.status).toBe(404);
+    expect(await none.json()).toEqual({ error: "issue_not_found" });
+
+    await seedMarkOnly();
+    await post("/github/issues", []);
+    const gone = await load("I_E");
+    expect(gone.status).toBe(404);
+    expect(await gone.json()).toEqual({ error: "issue_unavailable" });
+
+    await post("/github/failures", { count: 1, reason: "network" });
+    const failed = await load("I_E");
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toEqual({ error: "github_failed", reason: "network" });
+  });
+
+  it("415 khi thiếu Content-Type JSON, không gọi GitHub", async () => {
+    await seedMarkOnly();
+    for (const init of [{ body: "{}" }, { headers: { "content-type": "application/x-www-form-urlencoded" }, body: "a=b" }]) {
+      const res = await load("I_E", init);
+      expect(res.status).toBe(415);
+      expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+    }
+    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 0 });
+  });
+});
+
+describe("023 AC-6 GET /api/backlog", () => {
+  it("200 đúng hình; state closed; mặc định open", async () => {
+    await post("/reset");
+    await post("/github/issues", [snap("I_E", { number: 5, title: "古い課題E", updatedAt: "2026-12-01T01:00:00Z" })]);
+    await post("/poll");
+    const res = await app.request("/api/backlog?project=1&state=open");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
+      project: { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, lastPolledAt: expect.any(String) },
+      state: "open",
+      counts: { open: 1, closed: 0 },
+      total: 1,
+      rows: [{
+        id: "I_E", repo: "acme/web", number: 5, url: "https://ghes.example/acme/web/issues/12", titleSource: "古い課題E", titleTranslation: null,
+        updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true,
+      }],
+    });
+    const closed = await (await app.request("/api/backlog?project=1&state=closed")).json();
+    expect(closed).toMatchObject({ state: "closed", total: 0, rows: [], counts: { open: 1, closed: 0 } });
+    expect(await (await app.request("/api/backlog")).json()).toMatchObject({ state: "open", project: { seq: 1 }, total: 1 });
+    expect((await (await app.request("/api/backlog?project=9")).json()).project).toBeNull();
+  });
+
+  it("project=0, project=abc, state=xyz → 400 invalid_input", async () => {
+    for (const q of ["project=0", "project=abc", "project=-1", "state=xyz", "project=1.5"]) {
+      const res = await app.request(`/api/backlog?${q}`);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_input" });
+    }
+  });
+});
+
 describe("009 AC-23 /api/status*", () => {
   const json = { "content-type": "application/json" };
   const claudeFake = () => deps.harness!.claudeCliProbe;
@@ -243,7 +321,7 @@ describe("009 AC-23 /api/status*", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       environment: { state: "never", checkedAt: null, ghHost: "ghes.example", github: null, claudeCli: null, claudeCliConfigPath: "/fake/config/claude-cli.local.json" },
-      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true },
+      poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [{ seq: 1, title: null, owner: "fake", ownerType: "org", number: 1, last: null }] },
       queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
       lastEngineRun: null,
       problems: [],
@@ -306,7 +384,7 @@ describe("009 AC-23 /api/status*", () => {
     const { openAppStorage } = await import("../shared/infrastructure/sqlite/app-storage.ts");
     const storage = openAppStorage({ path: ":memory:" });
     const real = build(undefined, {
-      config: { pollIntervalMin: 7, claudeCliConfig: "/khong/co/claude.json", project: { owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }, translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 600 } } as never,
+      config: { pollIntervalMin: 7, claudeCliConfig: "/khong/co/claude.json", projects: [{ owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }], translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 600 } } as never,
       storage,
       log: (l) => lines.push(l),
       logFile: "/data/logs/app.log",
@@ -319,10 +397,10 @@ describe("009 AC-23 /api/status*", () => {
     expect(view.environment).toMatchObject({ state: "never", claudeCliConfigPath: "/khong/co/claude.json" });
     expect(view.poll.intervalMin).toBe(7);
     expect(view.logFile).toBe("/data/logs/app.log");
-    expect(lines).toEqual([]);
+    expect(lines).toEqual(["[projects] SYNC active=1 added=1 updated=0 removed=0"]); // chỉ dòng đồng bộ lúc dựng, GET không in gì thêm
     const res = await realApp.request("/api/status/checks", { method: "POST", headers: json, body: "{}" });
     expect(await res.json()).toMatchObject({ state: "done", github: { status: "fail", reason: "gh_not_found" }, claudeCli: { status: "config_problem", code: "config_missing" } });
-    expect(lines).toEqual(["[check] gh=FAIL:gh_not_found claude=FAIL:config_missing"]);
+    expect(lines.slice(1)).toEqual(["[check] gh=FAIL:gh_not_found claude=FAIL:config_missing"]);
     storage.close();
   });
 });
@@ -483,6 +561,117 @@ describe("022 AC-7 GET /api/onboarding", () => {
     await post("/project", { configured: false });
     expect(await (await app.request("/api/onboarding")).json()).toEqual({ hasProject: false, configFile: "/fake/data/config.json" });
     await post("/reset");
+    expect(await (await app.request("/api/onboarding")).json()).toMatchObject({ hasProject: true });
+  });
+});
+
+describe("013b AC-10 POST /api/projects/inspect và /api/projects", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const P2_URL = "https://ghes.example/orgs/fake/projects/2";
+  const call = (path: string, body: unknown, init?: RequestInit) =>
+    app.request(path, { method: "POST", ...(init ?? { headers: JSON_HEADERS, body: JSON.stringify(body) }) });
+  const inspect = (url: unknown, init?: RequestInit) => call("/api/projects/inspect", { url }, init);
+  const add = (body: unknown, init?: RequestInit) => call("/api/projects", body, init);
+  const seedP2 = () =>
+    post("/github/board", {
+      project: { owner: "fake", number: 2 },
+      title: "Bảng thứ hai",
+      issues: [snap("I_OLD", { number: 30 })],
+      statusOptions: ["未着手", "対応中", "完了"],
+    });
+  const tracked = () => deps.queries.onboarding.get().hasProject;
+
+  it("inspect 200: project, itemCount, mẫu, field, gợi ý; không ghi DB", async () => {
+    await seedP2();
+    const res = await inspect(P2_URL);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      project: { owner: "fake", ownerType: "org", number: 2, title: "Bảng thứ hai" },
+      itemCount: 1,
+      sample: { items: 1, repos: [{ repo: "acme/web", issues: 1 }], inaccessible: 0 },
+      fields: [{ name: "Status", options: ["未着手", "対応中", "完了"] }],
+      suggestion: { statusField: "Status", closedStatuses: ["完了"] },
+    });
+    expect(deps.harness!.projects.list().map((p) => p.number)).toEqual([1]);
+  });
+
+  it("inspect lỗi: 400 mã URL, 409 already_tracked, 404 project_not_found, 502 github_failed + reason", async () => {
+    await seedP2();
+    const cases: Array<[string, number, unknown]> = [
+      ["https://github.com/orgs/fake/projects/2", 400, { error: "wrong_host" }],
+      ["https://ghes.example/acme/web/issues/1", 400, { error: "not_project_url" }],
+      ["abc", 400, { error: "invalid_url" }],
+      ["https://ghes.example/orgs/FAKE/projects/1", 409, { error: "already_tracked", seq: 1, source: "config" }],
+      ["https://ghes.example/orgs/fake/projects/9", 404, { error: "project_not_found" }],
+    ];
+    for (const [url, status, body] of cases) {
+      const res = await inspect(url);
+      expect([url, res.status, await res.json()]).toEqual([url, status, body]);
+    }
+    await post("/github/failures", { count: 1, reason: "network" });
+    const res = await inspect(P2_URL);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "github_failed", reason: "network" });
+  });
+
+  it("add 200 {seq, reactivated}; trùng 409; đã bỏ được theo dõi lại reactivated true; lỗi 400", async () => {
+    const res = await add({ url: P2_URL, statusField: "Status", closedStatuses: ["完了"] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ seq: 2, reactivated: false });
+    expect(deps.harness!.projects.list().map((p) => [p.seq, p.closedStatuses])).toEqual([[1, []], [2, ["完了"]]]);
+    const dup = await add({ url: P2_URL, statusField: null, closedStatuses: [] });
+    expect(dup.status).toBe(409);
+    expect(await dup.json()).toEqual({ error: "already_tracked", seq: 2, source: "app" });
+    for (const [body, error] of [
+      [{ url: P2_URL.replace("2", "3"), statusField: null, closedStatuses: ["Done"] }, "closed_without_field"],
+      [{ url: "https://github.com/orgs/a/projects/1", statusField: null, closedStatuses: [] }, "wrong_host"],
+      [{ url: "https://ghes.example/orgs/a/projects", statusField: null, closedStatuses: [] }, "not_project_url"],
+      [{ url: "abc", statusField: null, closedStatuses: [] }, "invalid_url"],
+    ] as const) {
+      const bad = await add(body);
+      expect([bad.status, await bad.json()]).toEqual([400, { error }]);
+    }
+    // project config đã bỏ rồi thêm lại: theo dõi lại, seq giữ
+    deps.harness!.projects.sync([]);
+    const again = await add({ url: "https://ghes.example/orgs/fake/projects/1", statusField: null, closedStatuses: [] });
+    expect(await again.json()).toEqual({ seq: 1, reactivated: true });
+  });
+
+  it("thiếu Content-Type: application/json -> 415, handler không chạy", async () => {
+    const before = deps.harness!.projects.list().length;
+    for (const headers of [{}, { "content-type": "text/plain" }]) {
+      const a = await add(null, { headers, body: JSON.stringify({ url: P2_URL, statusField: null, closedStatuses: [] }) });
+      expect(a.status).toBe(415);
+      expect(await a.json()).toEqual({ error: "unsupported_media_type" });
+      expect((await inspect(null, { headers, body: JSON.stringify({ url: P2_URL }) })).status).toBe(415);
+    }
+    expect(deps.harness!.projects.list()).toHaveLength(before);
+  });
+
+  it("body sai dạng -> 400 invalid_input", async () => {
+    const tooMany = Array.from({ length: 51 }, (_, i) => `o${i}`);
+    for (const body of [{ url: 123 }, { url: "" }, {}]) {
+      const res = await inspect(null, { headers: JSON_HEADERS, body: JSON.stringify(body) });
+      expect([res.status, await res.json()]).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect((await inspect(null, { headers: JSON_HEADERS, body: "not json" })).status).toBe(400);
+    for (const body of [
+      { url: P2_URL, statusField: "Status", closedStatuses: tooMany },
+      { url: P2_URL, statusField: "", closedStatuses: [] },
+      { url: P2_URL, statusField: null },
+      { url: P2_URL, statusField: "S", closedStatuses: [""] },
+      { statusField: null, closedStatuses: [] },
+    ]) {
+      const res = await add(body);
+      expect([res.status, await res.json()]).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(deps.harness!.projects.list()).toHaveLength(1);
+  });
+
+  it("GET /api/onboarding sau khi add lúc chưa có project -> hasProject true", async () => {
+    await post("/project", { configured: false });
+    expect(tracked()).toBe(false);
+    expect((await add({ url: P2_URL, statusField: null, closedStatuses: [] })).status).toBe(200);
     expect(await (await app.request("/api/onboarding")).json()).toMatchObject({ hasProject: true });
   });
 });

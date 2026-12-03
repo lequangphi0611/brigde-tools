@@ -6,6 +6,7 @@ import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-u
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
 import { ControllableClock, FakeGitHub } from "../../../test-harness/fakes.ts";
+import { trackedProjectId } from "../../tracking/domain/issue.ts";
 import { PollCycle, type PollProjectConfig } from "../../tracking/application/poll-cycle.ts";
 import { SqliteTrackingRepository } from "../../tracking/infrastructure/sqlite-tracking-repository.ts";
 import { SqliteTranslationJobRepository } from "../infrastructure/sqlite-translation-job-repository.ts";
@@ -32,6 +33,7 @@ class Env {
     this.github.seedIssues(issues);
   }
   async poll() {
+    this.tracking.ensureProject({ id: trackedProjectId(this.project), owner: this.project.owner, ownerType: this.project.ownerType, number: this.project.number });
     return new PollCycle({
       github: this.github, repository: this.tracking, unitOfWork: new SqliteUnitOfWork(this.db), publisher: this.bus,
       clock: this.clock, project: this.project, elapsedClock: () => 0, classifyStorageError: classifyStorageFailure,

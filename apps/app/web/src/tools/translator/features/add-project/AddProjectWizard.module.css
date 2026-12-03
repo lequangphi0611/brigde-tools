@@ -1,0 +1,7 @@
+.wizard { display: flex; flex-direction: column; gap: var(--space-6); max-width: var(--measure); padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.side { display: flex; align-items: center; gap: var(--space-3); }
+
+@media (max-width: 899px) {
+  .wizard { padding: var(--space-4); }
+}

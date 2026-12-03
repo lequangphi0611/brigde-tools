@@ -19,6 +19,16 @@ export interface EnvironmentDto {
 
 export type PollStatusDto = "BASELINE" | "OK" | "PARTIAL" | "FAIL";
 
+export interface PollProjectDto {
+  readonly seq: number;
+  /** `ProjectV2.title`; null = chưa lấy được. */
+  readonly title: string | null;
+  readonly owner: string;
+  readonly ownerType: "org" | "user";
+  readonly number: number;
+  readonly last: { readonly finishedAt: string; readonly status: PollStatusDto; readonly reason?: string } | null;
+}
+
 export interface StatusDto {
   readonly environment: EnvironmentDto;
   readonly poll: {
@@ -28,6 +38,8 @@ export interface StatusDto {
     readonly overdue: boolean;
     /** Có project đã cấu hình (022); false → khối Poll hiện `idle`. */
     readonly configured: boolean;
+    /** Project đang theo dõi theo `seq` (013a). */
+    readonly projects: readonly PollProjectDto[];
   };
   readonly queue: {
     readonly queued: number;

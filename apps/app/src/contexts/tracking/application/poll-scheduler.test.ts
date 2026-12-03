@@ -1,20 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { PollScheduler } from "./poll-scheduler.ts";
-import type { PollReport } from "./poll-report.ts";
+import type { PollReport, PollRoundReport } from "./poll-report.ts";
 
-const ok: PollReport = {
+const okReport: PollReport = {
   status: "OK", ms: 1,
   stats: { issues: 0, closed: 0, skipped: { pullRequest: 0, draftIssue: 0, inaccessible: 0 }, pages: 1, details: 0, missing: 0, newIssues: 0, newComments: 0, edited: 0, closedChanged: 0, failed: 0 },
 };
+const round = (...seqs: number[]): PollRoundReport => ({ ...okReport, projects: seqs.map((seq) => ({ seq, projectId: `p${seq}`, finishedAt: "2026-12-01T03:00:00.000Z", report: okReport })) });
+const ok = round(1);
 
-function setup(runs: Array<() => Promise<PollReport>>) {
+function setup(runs: Array<() => Promise<PollRoundReport>>, hasProjects?: () => boolean) {
   const lines: string[] = [];
   const timers: Array<{ fn: () => void; delayMs: number; cancelled: boolean }> = [];
   let started = 0;
   const sched = new PollScheduler({
     pollIntervalMin: 5,
+    ...(hasProjects ? { hasProjects } : {}),
     log: (l) => lines.push(l),
-    runCycle: () => {
+    runRound: () => {
       const run = runs[started++];
       if (!run) throw new Error("hết kịch bản");
       return run();
@@ -33,7 +36,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 
 describe("AC-26 PollScheduler", () => {
   it("chạy ngay, hẹn chu kỳ sau chỉ khi chu kỳ trước xong, cách 5 phút", async () => {
-    let finish!: (r: PollReport) => void;
+    let finish!: (r: PollRoundReport) => void;
     const { sched, timers, started, lines } = setup([() => new Promise((r) => (finish = r)), async () => ok]);
     sched.start();
     sched.start(); // gọi lại không chạy chồng
@@ -44,13 +47,20 @@ describe("AC-26 PollScheduler", () => {
     await flush();
     expect(timers).toHaveLength(1);
     expect(timers[0]?.delayMs).toBe(5 * 60_000);
-    expect(lines[0]).toMatch(/^\[poll\] OK /);
+    expect(lines[0]).toMatch(/^\[poll\] OK project=1 /);
     timers[0]?.fn();
     await flush();
     expect(started()).toBe(2);
     expect(timers).toHaveLength(2);
   });
-  it("lỗi không phải GitHubFailure: in FAIL internal và vẫn hẹn tiếp", async () => {
+  it("013a: mỗi project một dòng theo thứ tự seq, hẹn vòng sau một lần", async () => {
+    const { sched, timers, lines } = setup([async () => round(1, 2, 3)]);
+    sched.start();
+    await flush();
+    expect(lines.map((l) => l.split(" ").slice(0, 3).join(" "))).toEqual(["[poll] OK project=1", "[poll] OK project=2", "[poll] OK project=3"]);
+    expect(timers).toHaveLength(1);
+  });
+  it("lỗi không phải GitHubFailure: in FAIL internal (cố ý không có project=<seq>: lỗi ở cả vòng) và vẫn hẹn tiếp", async () => {
     const { sched, timers, lines } = setup([async () => {
       throw new Error("boom");
     }]);
@@ -78,7 +88,7 @@ describe("AC-26 PollScheduler", () => {
       log: () => {
         throw new Error("log hỏng");
       },
-      runCycle: async () => ok,
+      runRound: async () => ok,
       schedule: (fn) => {
         timers.push(fn);
         return () => {};
@@ -87,5 +97,130 @@ describe("AC-26 PollScheduler", () => {
     sched.start();
     await flush();
     expect(timers).toHaveLength(1);
+  });
+});
+
+describe("013b AC-8 PollScheduler nằm im và thức dậy", () => {
+  it("không có project: một dòng IDLE, không vòng, không hẹn giờ; có project rồi wake() -> vòng ngay rồi hẹn 5 phút", async () => {
+    let has = false;
+    const { sched, lines, timers, started } = setup([async () => ok], () => has);
+    sched.start();
+    sched.start();
+    await flush();
+    expect(lines).toEqual(["[poll] IDLE no_project"]);
+    expect(started()).toBe(0);
+    expect(timers).toHaveLength(0);
+    has = true;
+    sched.wake();
+    await flush();
+    expect(started()).toBe(1);
+    expect(lines[1]).toMatch(/^\[poll\] OK project=1 /);
+    expect(timers).toHaveLength(1);
+    expect(timers[0]?.delayMs).toBe(5 * 60_000);
+  });
+
+  it("đang chờ hẹn giờ mà wake() -> huỷ hẹn giờ cũ, chạy vòng ngay", async () => {
+    const { sched, timers, started } = setup([async () => ok, async () => ok]);
+    sched.start();
+    await flush();
+    expect(timers).toHaveLength(1);
+    sched.wake();
+    await flush();
+    expect(timers[0]?.cancelled).toBe(true);
+    expect(started()).toBe(2);
+    expect(timers).toHaveLength(2);
+    expect(timers[1]?.cancelled).toBe(false);
+  });
+
+  it("wake() 3 lần khi vòng đang chạy -> đúng một vòng nữa ngay sau đó, rồi hẹn như thường", async () => {
+    let finish!: (r: PollRoundReport) => void;
+    const { sched, timers, started } = setup([() => new Promise((r) => (finish = r)), async () => ok]);
+    sched.start();
+    sched.wake();
+    sched.wake();
+    sched.wake();
+    expect(started()).toBe(1);
+    finish(ok);
+    await flush();
+    expect(started()).toBe(2);
+    expect(timers).toHaveLength(1);
+    await flush();
+    expect(started()).toBe(2);
+  });
+
+  it("stop() rồi wake() -> không chạy vòng; chưa start() thì wake() cũng không", async () => {
+    const { sched, started } = setup([async () => ok]);
+    sched.wake();
+    sched.start();
+    await flush();
+    sched.stop();
+    sched.wake();
+    await flush();
+    expect(started()).toBe(1);
+  });
+
+  it("hasProjects() = true lúc start() -> như trước 013b: vòng ngay, không dòng IDLE", async () => {
+    const { sched, lines } = setup([async () => ok], () => true);
+    sched.start();
+    await flush();
+    expect(lines.some((l) => l.includes("IDLE"))).toBe(false);
+    expect(lines).toHaveLength(1);
+  });
+
+  it("trước vòng mà hasProjects() = false -> không gọi runRound, về nằm im, không dòng thêm, không hẹn giờ", async () => {
+    let has = true;
+    const { sched, lines, timers, started } = setup([async () => ok, async () => ok], () => has);
+    sched.start();
+    await flush();
+    expect(started()).toBe(1);
+    has = false;
+    timers[0]?.fn();
+    await flush();
+    expect(started()).toBe(1);
+    expect(lines).toHaveLength(1);
+    expect(timers).toHaveLength(1);
+    has = true;
+    sched.wake();
+    await flush();
+    expect(started()).toBe(2);
+  });
+  it("hasProjects() ném lỗi: không unhandled rejection, in [poll] FAIL internal, không gọi runRound, hẹn vòng sau (từ start, từ hẹn giờ, từ wake)", async () => {
+    let broken = false;
+    const { sched, lines, timers, started } = setup([async () => ok, async () => ok], () => {
+      if (broken) throw new Error("SQLITE_BUSY");
+      return true;
+    });
+    const rejections: unknown[] = [];
+    const onRejection = (e: unknown): void => void rejections.push(e);
+    process.on("unhandledRejection", onRejection);
+    try {
+      broken = true;
+      sched.start();
+      await flush();
+      expect(started()).toBe(0);
+      expect(lines).toEqual(["[poll] FAIL internal"]);
+      expect(timers).toHaveLength(1);
+      expect(timers[0]?.delayMs).toBe(5 * 60_000);
+
+      timers[0]?.fn(); // từ hẹn giờ
+      await flush();
+      expect(started()).toBe(0);
+      expect(lines).toHaveLength(2);
+      expect(timers).toHaveLength(2);
+
+      sched.wake(); // từ wake(): huỷ hẹn giờ cũ, hẹn lại
+      await flush();
+      expect(lines).toHaveLength(3);
+      expect(timers[1]?.cancelled).toBe(true);
+      expect(timers).toHaveLength(3);
+
+      broken = false;
+      timers[2]?.fn();
+      await flush();
+      expect(started()).toBe(1);
+      expect(rejections).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onRejection);
+    }
   });
 });

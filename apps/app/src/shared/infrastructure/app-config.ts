@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { isAbsoluteFor } from "./data-dir.ts";
 
-/** Cấu hình app tạm ở `<dataDir>/config.json` tới khi 013 có UI (005c). */
+/** Cấu hình app ở `<dataDir>/config.json` (005c); từ 013a là một nguồn nhập project, bảng `tracked_project` là nguồn sự thật. */
 export const CONFIG_FILE_NAME = "config.json";
 
 export const DEFAULT_CLAUDE_CLI_CONFIG = path.resolve(
@@ -11,15 +11,21 @@ export const DEFAULT_CLAUDE_CLI_CONFIG = path.resolve(
   "../../../../../config/claude-cli.local.json",
 );
 
+/** Một project trong cấu hình (005c; 013a: `projects` là mảng các phần tử này). */
+export interface ProjectConfigEntry {
+  readonly owner: string;
+  readonly ownerType: "org" | "user";
+  readonly number: number;
+  readonly statusField: string;
+  readonly closedStatuses: readonly string[];
+}
+
 export interface AppConfig {
-  /** `null` khi `config.json` không có khoá `project` (022: chưa có project, poller nằm im). */
-  readonly project: {
-    readonly owner: string;
-    readonly ownerType: "org" | "user";
-    readonly number: number;
-    readonly statusField: string;
-    readonly closedStatuses: readonly string[];
-  } | null;
+  /**
+   * Project trong cấu hình (013a): khoá `projects` (mảng) hoặc khoá `project` cũ (mảng một phần tử); rỗng khi không có
+   * (022: chưa có project, poller nằm im). Là nguồn nhập của `SyncConfiguredProjects`, không phải nguồn sự thật.
+   */
+  readonly projects: readonly ProjectConfigEntry[];
   readonly pollIntervalMin: number;
   readonly claudeCliConfig: string;
   /** Hàng đợi dịch (006c); khớp `RetryPolicy` của context Translation. Đọc một lần khi khởi động. */
@@ -47,14 +53,17 @@ const translationQueueSchema = z
     if (q.retryMaxDelaySec < q.retryBaseDelaySec) ctx.addIssue({ code: "custom", path: ["retryMaxDelaySec"], message: "retryMaxDelaySec < retryBaseDelaySec" });
   });
 
+const projectSchema = z.object({
+  owner: z.string().min(1),
+  ownerType: z.enum(["org", "user"]).default("org"),
+  number: z.number().int().positive(),
+  statusField: z.string().min(1).default("Status"),
+  closedStatuses: z.array(z.string().min(1)).default([]),
+});
+
 const schema = z.object({
-  project: z.object({
-    owner: z.string().min(1),
-    ownerType: z.enum(["org", "user"]).default("org"),
-    number: z.number().int().positive(),
-    statusField: z.string().min(1).default("Status"),
-    closedStatuses: z.array(z.string().min(1)).default([]),
-  }).optional(),
+  project: projectSchema.optional(),
+  projects: z.array(projectSchema).optional(),
   pollIntervalMin: z.number().int().min(1).max(60).default(5),
   claudeCliConfig: z.string().min(1).optional(),
   translationQueue: translationQueueSchema.prefault({}),
@@ -92,12 +101,20 @@ export function loadAppConfig(options: LoadAppConfigOptions): AppConfigResult {
     return { ok: false, error: { code: "config_invalid", field: issuePath.length === 0 ? "(root)" : issuePath.join(".") } };
   }
   const d = parsed.data;
+  if (d.project !== undefined && d.projects !== undefined) return { ok: false, error: { code: "config_invalid", field: "projects" } };
+  const projects = d.projects ?? (d.project ? [d.project] : []);
+  const seen = new Set<string>();
+  for (const [i, p] of projects.entries()) {
+    const key = `${p.ownerType}:${p.owner}/${p.number}`;
+    if (seen.has(key)) return { ok: false, error: { code: "config_invalid", field: `projects.${i}` } };
+    seen.add(key);
+  }
   const platform = options.platform ?? process.platform;
   const claude = d.claudeCliConfig ?? options.defaultClaudeCliConfig ?? DEFAULT_CLAUDE_CLI_CONFIG;
   return {
     ok: true,
     config: {
-      project: d.project ?? null,
+      projects,
       pollIntervalMin: d.pollIntervalMin,
       translationQueue: d.translationQueue,
       // Đường dẫn tương đối tính từ dataDir (không phụ thuộc cwd).

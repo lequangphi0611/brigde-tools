@@ -30,7 +30,21 @@ const isoInstant = z.string().datetime({ offset: true });
 const markReadBody = z.object({ upTo: isoInstant.nullable() });
 const markAllReadBody = z.object({ upTo: isoInstant });
 
+/** `GET /api/backlog` (023): `project` là số hiệu nguyên dương, `state` ∈ open|closed|all. */
+const backlogQuery = z.object({
+  project: z.string().regex(/^[1-9][0-9]{0,8}$/).optional(),
+  state: z.enum(["open", "closed", "all"]).optional(),
+});
+
 const openByUrlBody = z.object({ url: z.string() });
+
+// Wizard thêm project (013b, Q-6).
+const inspectProjectBody = z.object({ url: z.string().min(1).max(2000) });
+const addProjectBody = z.object({
+  url: z.string().min(1).max(2000),
+  statusField: z.string().min(1).max(100).nullable(),
+  closedStatuses: z.array(z.string().min(1).max(100)).max(50),
+});
 
 export function createApp(deps: Deps) {
   return createAppWithApiTable(deps).app;
@@ -128,6 +142,30 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
         return c.json({ error: "github_failed", reason: result.reason }, 502);
     }
   });
+  // Tải nội dung issue chỉ có mốc từ backlog (023, ADR-0022): theo node id.
+  api.route("POST", "/api/issues/:id/load", { tool: "translator", access: "write" }, async (c) => {
+    const result = await deps.loadIssue(c.req.param("id") ?? "");
+    switch (result.kind) {
+      case "opened":
+        return c.json({ issueId: result.issueId });
+      case "issue_not_found":
+        return c.json({ error: "issue_not_found" }, 404);
+      case "issue_unavailable":
+        return c.json({ error: "issue_unavailable" }, 404);
+      case "github_failed":
+        return c.json({ error: "github_failed", reason: result.reason }, 502);
+    }
+  });
+  api.route("GET", "/api/backlog", { tool: "translator", access: "read" }, (c) => {
+    const parsed = backlogQuery.safeParse({ project: c.req.query("project"), state: c.req.query("state") });
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    return c.json(
+      deps.queries.backlog.get({
+        ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
+        ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
+      }),
+    );
+  });
   // Màn onboarding + guard `/` (022): chỉ đọc cấu hình.
   api.route("GET", "/api/onboarding", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.onboarding.get()));
   // Trang tình trạng (009). GET không bao giờ kích hoạt kiểm (spawn); chỉ POST (write) mới chạy.
@@ -136,6 +174,43 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   api.route("POST", "/api/status/checks", { tool: "translator", access: "write" }, async (c) => {
     await deps.checkEnvironment(); // không bao giờ reject
     return c.json(deps.queries.status.environment());
+  });
+  // Wizard thêm project (013b, ADR-0023). `inspect` là POST dù không ghi DB: nó chạy lệnh ngoài theo yêu cầu (như `status/checks`).
+  api.route("POST", "/api/projects/inspect", { tool: "translator", access: "write" }, async (c) => {
+    const body = inspectProjectBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = await deps.inspectProject(body.data.url);
+    switch (result.kind) {
+      case "invalid":
+        return c.json({ error: result.reason }, 400);
+      case "already_tracked":
+        return c.json({ error: "already_tracked", seq: result.seq, source: result.source }, 409);
+      case "github_failed":
+        return result.reason === "project_not_found" ? c.json({ error: "project_not_found" }, 404) : c.json({ error: "github_failed", reason: result.reason }, 502);
+      case "ok": {
+        const { ref, description, suggestion } = result;
+        return c.json({
+          project: { owner: ref.owner, ownerType: ref.ownerType, number: ref.number, title: description.title },
+          itemCount: description.itemCount,
+          sample: description.sample,
+          fields: description.singleSelectFields.map((f) => ({ name: f.name, options: f.options.map((o) => o.name) })),
+          suggestion,
+        });
+      }
+    }
+  });
+  api.route("POST", "/api/projects", { tool: "translator", access: "write" }, async (c) => {
+    const body = addProjectBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.addProject(body.data);
+    switch (result.kind) {
+      case "invalid":
+        return c.json({ error: result.reason }, 400);
+      case "already_tracked":
+        return c.json({ error: "already_tracked", seq: result.seq, source: result.source }, 409);
+      case "added":
+        return c.json({ seq: result.seq, reactivated: result.reactivated });
+    }
   });
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
   app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));

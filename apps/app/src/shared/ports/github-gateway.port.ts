@@ -21,6 +21,11 @@ export interface ProjectIssueStamp {
   readonly nodeId: string;
   readonly updatedAt: string; // ISO — luôn là Issue.updatedAt, không phải item.updatedAt
   readonly state: "OPEN" | "CLOSED"; // Issue.state
+  /** Thông tin thẻ issue (023, ADR-0022): để liệt kê backlog, kể cả issue chưa tải nội dung. */
+  readonly repo: string; // owner/name
+  readonly number: number;
+  readonly url: string;
+  readonly title: string;
   /** null: không yêu cầu field, field không có, item chưa có giá trị, hoặc field không phải single select. */
   readonly status: ProjectItemStatus | null;
 }
@@ -37,6 +42,34 @@ export interface ProjectScan {
   readonly skipped: { readonly pullRequest: number; readonly draftIssue: number; readonly inaccessible: number };
   readonly statusField: "found" | "missing" | "not_single_select" | "not_requested";
   readonly pages: number;
+}
+
+export interface ProjectFieldOption {
+  readonly name: string;
+}
+
+/** Field single select của board (013b); `options` theo thứ tự của GitHub. */
+export interface ProjectSingleSelectField {
+  readonly name: string;
+  readonly options: readonly ProjectFieldOption[];
+}
+
+/** Mô tả project cho wizard thêm project (013b, ADR-0023): đủ để người dùng nhận ra board và chọn `CloseRule`. */
+export interface ProjectDescription {
+  /** `ProjectV2.title`; không phải chuỗi → null (như `ProjectScan.title`). */
+  readonly title: string | null;
+  /** Chỉ field single select, thứ tự như GitHub. */
+  readonly singleSelectFields: readonly ProjectSingleSelectField[];
+  /** `items.totalCount` (mọi loại item). */
+  readonly itemCount: number;
+  /** Mẫu từ ≤ 100 item đầu (một lần gọi, không phân trang). */
+  readonly sample: {
+    readonly items: number;
+    /** Issue trong mẫu theo repo, số issue giảm dần rồi tên tăng dần. */
+    readonly repos: readonly { readonly repo: string; readonly issues: number }[];
+    /** Item `content` null hoặc kiểu lạ trong mẫu (PR, draft không tính). */
+    readonly inaccessible: number;
+  };
 }
 
 export interface GitHubCommentSnapshot {
@@ -102,6 +135,12 @@ export interface GitHubGateway {
    * Lỗi (kể cả thiếu scope) ném `GitHubFailure`; không có kết quả "null".
    */
   checkAccess(): Promise<{ readonly login: string }>;
+  /**
+   * Mô tả project cho wizard (013b): tên, field single select + option, số item, mẫu repo từ ≤ 100 item đầu. Một lần gọi
+   * `gh`, chỉ chạy khi người dùng bấm "Kiểm tra". Không ghi DB. Project không tồn tại hoặc không có quyền →
+   * `GitHubFailure("project_not_found")` (ưu tiên `scope_missing`/`not_authenticated`); sai hình → `bad_output`. Không có kết quả `null`.
+   */
+  describeProject(project: ProjectRef): Promise<ProjectDescription>;
 }
 
 export interface IssueRef {

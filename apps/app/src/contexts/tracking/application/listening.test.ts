@@ -28,6 +28,7 @@ describe("listening (006b)", () => {
     repo.setListening("A", false);
     repo.saveIssue({ ...issue("A"), ghUpdatedAt: "2026-11-21T10:00:00Z" });
     expect(repo.getIssue("A")).toMatchObject({ listening: false, ghUpdatedAt: "2026-11-21T10:00:00Z" });
+    repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: false, onBoard: true });
     expect(repo.listIssues(pid)[0]?.listening).toBe(false);
   });
 

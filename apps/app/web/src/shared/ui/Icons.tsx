@@ -72,6 +72,13 @@ export const IconQueue = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
   </svg>
 );
 
+export const IconList = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M6 4h7.5M6 8h7.5M6 12h7.5" />
+    <path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01" strokeLinecap="round" strokeWidth={strokeWidth + 0.75} />
+  </svg>
+);
+
 export const IconPause = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
     <path d="M5 3v8M9 3v8" />
@@ -107,5 +114,11 @@ export const IconEyeOff = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
     <path d="M1.5 7s2-3.5 5.5-3.5S12.5 7 12.5 7s-2 3.5-5.5 3.5S1.5 7 1.5 7z" />
     <circle cx="7" cy="7" r="1.5" />
     <path d="M2 12L12 2" />
+  </svg>
+);
+
+export const IconPlus = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M8 3v10M3 8h10" />
   </svg>
 );

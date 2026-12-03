@@ -1,6 +1,6 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { DomainEventPublisher } from "../../../shared/ports/domain-event-publisher.port.ts";
-import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
+import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails } from "../../../shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import { isListening } from "../domain/issue.ts";
 import { parseIssueUrl } from "../domain/parse-issue-url.ts";
@@ -13,6 +13,13 @@ export type OpenIssueResult =
   | { readonly kind: "invalid_url"; readonly reason: "invalid_url" | "wrong_host" | "not_issue_url" }
   | { readonly kind: "issue_not_found" }
   | { readonly kind: "issue_not_on_board" }
+  | { readonly kind: "github_failed"; readonly reason: GitHubFailureReason };
+
+/** Kết quả `load(issueId)` (023). */
+export type LoadIssueResult =
+  | { readonly kind: "opened"; readonly issueId: string; readonly events: number }
+  | { readonly kind: "issue_not_found" }
+  | { readonly kind: "issue_unavailable" }
   | { readonly kind: "github_failed"; readonly reason: GitHubFailureReason };
 
 export interface LoadIssueOnDemandDeps {
@@ -33,6 +40,8 @@ export interface LoadIssueOnDemandDeps {
 export class LoadIssueOnDemand {
   private readonly inFlight = new Map<string, Promise<GitHubIssueSnapshot | null>>();
 
+  private readonly inFlightById = new Map<string, Promise<IssueDetails>>();
+
   constructor(private readonly deps: LoadIssueOnDemandDeps) {}
 
   async open(url: string): Promise<OpenIssueResult> {
@@ -46,9 +55,33 @@ export class LoadIssueOnDemand {
       throw e;
     }
     if (snapshot === null) return { kind: "issue_not_found" };
-    const snap = snapshot;
+    return this.apply(snapshot);
+  }
+
+  /**
+   * Tải nội dung theo node id (023, ADR-0022): `fetchIssueDetails([issueId])`, rồi cùng đoạn ghi với `open(url)`.
+   * Issue phải đã có trong bảng `issue`; không bao giờ `IssueDiscovered` / `new_issue`.
+   */
+  async load(issueId: string): Promise<LoadIssueResult> {
+    if (!this.deps.repository.getIssue(issueId)) return { kind: "issue_not_found" };
+    let details: IssueDetails;
+    try {
+      details = await this.fetchById(issueId);
+    } catch (e) {
+      if (e instanceof GitHubFailure) return { kind: "github_failed", reason: e.reason };
+      throw e;
+    }
+    const snapshot = details.issues.find((s) => s.nodeId === issueId);
+    if (!snapshot) return { kind: "issue_unavailable" };
+    const result = this.apply(snapshot);
+    // `issue_not_on_board` không xảy ra: issue có hàng `issue` (kiểm ở trên) và không bị xoá.
+    return result.kind === "issue_not_on_board" ? { kind: "issue_not_found" } : result;
+  }
+
+  /** Phần sau khi có snapshot (dùng chung `open` và `load`): một `UnitOfWork`, đọc lại issue, `refreshIssue`, quy tắc im lặng. */
+  private apply(snap: GitHubIssueSnapshot): { readonly kind: "opened"; readonly issueId: string; readonly events: number } | { readonly kind: "issue_not_on_board" } {
     const { repository, unitOfWork, publisher, clock } = this.deps;
-    return unitOfWork.run((): OpenIssueResult => {
+    return unitOfWork.run((): ReturnType<LoadIssueOnDemand["apply"]> => {
       const current = repository.getIssue(snap.nodeId);
       if (!current) return { kind: "issue_not_on_board" };
       // Issue mở: poll đã tải (và đi tới mốc này hoặc xa hơn) trong lúc chờ GitHub thì không ghi đè.
@@ -69,6 +102,17 @@ export class LoadIssueOnDemand {
       if (events.length > 0) publisher.publish(events);
       return { kind: "opened", issueId: snap.nodeId, events: events.length };
     });
+  }
+
+  /** Lời gọi chồng cùng node id dùng chung một lần gọi GitHub. */
+  private fetchById(issueId: string): Promise<IssueDetails> {
+    const running = this.inFlightById.get(issueId);
+    if (running) return running;
+    const started = this.deps.github.fetchIssueDetails([issueId]).finally(() => {
+      this.inFlightById.delete(issueId);
+    });
+    this.inFlightById.set(issueId, started);
+    return started;
   }
 
   /** Lời gọi chồng cùng `repo#number` dùng chung một lần gọi GitHub. */

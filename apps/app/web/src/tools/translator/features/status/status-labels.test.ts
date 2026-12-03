@@ -14,6 +14,10 @@ import {
   pollFailSentence,
   pollReasonLine,
   pollState,
+  projectDisplayName,
+  projectRef,
+  projectSeqLabel,
+  showPollProjects,
   queueReasonRows,
   splitCode,
 } from "./status-labels.ts";
@@ -27,7 +31,7 @@ const env = (over: Partial<EnvironmentDto> = {}): EnvironmentDto => ({
   claudeCliConfigPath: "/c.json",
   ...over,
 });
-const poll = (over: Partial<StatusDto["poll"]> = {}): StatusDto["poll"] => ({ intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, ...over });
+const poll = (over: Partial<StatusDto["poll"]> = {}): StatusDto["poll"] => ({ intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [], ...over });
 
 describe("splitCode", () => {
   it("tách đoạn mã giữa hai backtick", () => {
@@ -152,5 +156,22 @@ describe("lần gọi Claude cuối", () => {
   it("ghi chú theo mã", () => {
     expect(engineNote("timeout")).toBe("Job tự thử lại theo lịch. Tăng `timeoutSeconds` trong file cấu hình Claude CLI nếu lặp lại.");
     expect(engineNote("input_too_large")).toContain("Claude CLI vẫn chạy bình thường");
+  });
+});
+
+describe("danh sách project trong khối Poll (013a)", () => {
+  const proj = (seq: number, title: string | null = null) => ({ seq, title, owner: "fake", ownerType: "org" as const, number: seq, last: null });
+  it("chỉ hiện khi có từ 2 project đã cấu hình", () => {
+    expect(showPollProjects(poll({ projects: [proj(1)] }))).toBe(false);
+    expect(showPollProjects(poll({ projects: [proj(1), proj(2)] }))).toBe(true);
+    expect(showPollProjects(poll({ configured: false, projects: [proj(1), proj(2)] }))).toBe(false);
+    expect(showPollProjects(poll())).toBe(false);
+  });
+  it("tên: title nguyên văn, thiếu thì owner/number", () => {
+    expect(projectDisplayName(proj(1, "Bảng thứ hai"))).toBe("Bảng thứ hai");
+    expect(projectDisplayName(proj(2, null))).toBe("fake/2");
+    expect(projectDisplayName(proj(3, "  "))).toBe("fake/3");
+    expect(projectRef(proj(2))).toBe("fake/2");
+    expect(projectSeqLabel(2)).toBe("#2");
   });
 });

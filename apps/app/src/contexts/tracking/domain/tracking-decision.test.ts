@@ -7,18 +7,19 @@ const stamp = (updatedAt: string, state: "OPEN" | "CLOSED" = "OPEN", status: str
   state,
   status: status === null ? null : { name: status, optionId: "o" },
 });
-const decide = (s: ReturnType<typeof stamp>, stored: string | undefined, baselined = true, listening?: boolean) =>
+const decide = (s: ReturnType<typeof stamp>, stored: string | undefined, baselined = true, listening?: boolean, otherBoards: readonly { closed: boolean }[] = []) =>
   trackingDecision({
     stamp: s,
     stored: stored === undefined ? undefined : { ghUpdatedAt: stored, ...(listening === undefined ? {} : { listening }) },
     closeRule,
     baselined,
+    otherBoards,
   });
 
 describe("trackingDecision", () => {
   it("AC-1: project chưa lấy mốc → baseline, closed theo quy tắc", () => {
-    expect(decide(stamp("2026-11-20T10:00:00Z"), undefined, false)).toEqual({ kind: "baseline", closed: false });
-    expect(decide(stamp("2026-11-20T10:00:00Z", "CLOSED"), undefined, false)).toEqual({ kind: "baseline", closed: true });
+    expect(decide(stamp("2026-11-20T10:00:00Z"), undefined, false)).toEqual({ kind: "baseline", closed: false, closedHere: false });
+    expect(decide(stamp("2026-11-20T10:00:00Z", "CLOSED"), undefined, false)).toEqual({ kind: "baseline", closed: true, closedHere: true });
   });
   it("AC-20: đóng, chưa biết → store_closed (kể cả theo Status)", () => {
     expect(decide(stamp("2026-11-20T10:00:00Z", "CLOSED"), undefined).kind).toBe("store_closed");
@@ -41,6 +42,22 @@ describe("trackingDecision", () => {
     expect(decide(stamp("2026-11-20T19:00:00+09:00"), "2026-11-20T10:00:00Z").kind).toBe("unchanged");
     expect(decide(stamp("2026-11-20T19:00:01+09:00"), "2026-11-20T10:00:00Z").kind).toBe("refresh");
   });
+  it("013a: issue chỉ có mốc, lưu đóng sau lần lấy mốc của project gốc, chưa có hàng của project này, mở hiệu lực → discover (tất định theo thứ tự seq)", () => {
+    const decideAt = (onThisBoard: boolean, stored: { ghUpdatedAt: string; closed: boolean; contentsLoaded: boolean }, originBaselinedAt: string | null | undefined) =>
+      trackingDecision({ stamp: stamp("2026-11-20T10:00:00Z"), stored, closeRule, baselined: true, otherBoards: [{ closed: true }], onThisBoard, originBaselinedAt });
+    const marked = { ghUpdatedAt: "2026-11-20T10:00:00Z", closed: true, contentsLoaded: false };
+    expect(decideAt(false, marked, "2026-11-20T09:00:00Z").kind).toBe("discover");
+    // đã có hàng của project này (vd. issue lấy mốc lúc baseline) → giữ nhánh cũ
+    expect(decideAt(true, marked, "2026-11-20T09:00:00Z").kind).toBe("unchanged");
+    // đã tải nội dung, hoặc lưu là mở → không discover lại
+    expect(decideAt(false, { ...marked, contentsLoaded: true }, "2026-11-20T09:00:00Z").kind).toBe("unchanged");
+    expect(decideAt(false, { ...marked, closed: false }, "2026-11-20T09:00:00Z").kind).toBe("unchanged");
+    // Q-5: mốc của issue không sau lần lấy mốc của project gốc (issue cũ nằm ở cột Done lúc lấy mốc) → không discover
+    expect(decideAt(false, marked, "2026-11-20T10:00:00Z").kind).toBe("unchanged");
+    expect(decideAt(false, marked, "2026-11-20T11:00:00Z").kind).toBe("unchanged");
+    expect(decideAt(false, marked, null).kind).toBe("unchanged");
+    expect(decideAt(false, marked, undefined).kind).toBe("unchanged");
+  });
   it("chỉ discover, refresh và refresh_silent cần chi tiết", () => {
     const need = (["baseline", "store_closed", "skip_closed", "discover", "refresh", "refresh_silent", "unchanged"] as const).filter(needsDetails);
     expect(need).toEqual(["discover", "refresh", "refresh_silent"]);
@@ -50,7 +67,7 @@ describe("trackingDecision", () => {
 describe("trackingDecision: issue không theo dõi (006b AC-B14)", () => {
   it("mở, đã biết, unlisten, updatedAt mới hơn → refresh_silent (cần chi tiết)", () => {
     const d = decide(stamp("2026-11-20T10:30:00Z"), "2026-11-20T10:00:00Z", true, false);
-    expect(d).toEqual({ kind: "refresh_silent", closed: false });
+    expect(d).toEqual({ kind: "refresh_silent", closed: false, closedHere: false });
     expect(needsDetails(d.kind)).toBe(true);
   });
   it("đóng + unlisten vẫn skip_closed", () => {
@@ -60,5 +77,24 @@ describe("trackingDecision: issue không theo dõi (006b AC-B14)", () => {
     expect(decide(stamp("2026-11-20T10:30:00Z"), "2026-11-20T10:00:00Z", true, true).kind).toBe("refresh");
     expect(decide(stamp("2026-11-20T10:30:00Z"), "2026-11-20T10:00:00Z").kind).toBe("refresh");
     expect(decide(stamp("2026-11-20T10:00:00Z"), "2026-11-20T10:00:00Z", true, false).kind).toBe("unchanged");
+  });
+});
+
+describe("trackingDecision: nhiều board (013a AC-12)", () => {
+  const closedStamp = stamp("2026-11-20T10:30:00Z", "OPEN", "Done");
+  const T0 = "2026-11-20T10:00:00Z";
+  it("đóng ở đây, board khác mở, stored mở, mốc mới hơn → refresh (closed hiệu lực false, closedHere true)", () => {
+    expect(decide(closedStamp, T0, true, undefined, [{ closed: false }])).toEqual({ kind: "refresh", closed: false, closedHere: true });
+  });
+  it("đóng ở đây và mọi board khác → skip_closed / store_closed", () => {
+    expect(decide(closedStamp, T0, true, undefined, [{ closed: true }]).kind).toBe("skip_closed");
+    expect(decide(closedStamp, undefined, true, undefined, [{ closed: true }]).kind).toBe("store_closed");
+  });
+  it("mở ở đây, board khác đóng → như mở", () => {
+    expect(decide(stamp("2026-11-20T10:30:00Z"), T0, true, undefined, [{ closed: true }])).toEqual({ kind: "refresh", closed: false, closedHere: false });
+    expect(decide(stamp(T0), undefined, true, undefined, [{ closed: true }]).kind).toBe("discover");
+  });
+  it("đóng ở đây, board khác mở, chưa biết → discover", () => {
+    expect(decide(closedStamp, undefined, true, undefined, [{ closed: false }]).kind).toBe("discover");
   });
 });

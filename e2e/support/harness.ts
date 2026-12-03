@@ -23,6 +23,22 @@ export interface SeedIssue {
   onBoard?: false;
 }
 
+/** Project khai báo cho `setProjects` (013a); mặc định ownerType "org", statusField "Status", closedStatuses []. */
+export interface ProjectSpec {
+  owner: string;
+  number: number;
+  ownerType?: "org" | "user";
+  statusField?: string;
+  closedStatuses?: string[];
+}
+/** Board giả của một project (013a). `statusOptions` là các option của field Status. */
+export interface BoardSeed {
+  project: { owner: string; number: number; ownerType?: "org" | "user" };
+  title: string;
+  issues: SeedIssue[];
+  statusOptions?: string[];
+}
+
 export type ClaudeCliProbeResult =
   | { status: "ok"; version: string | null }
   | { status: "config_problem"; code: string; field?: string }
@@ -41,7 +57,7 @@ export class Harness {
     await this.api.post("/__test__/clock", { data: { now: nowIso } });
   }
   /** Chạy một chu kỳ poll (005b); trả `PollReport`. Chu kỳ đầu sau reset là BASELINE. */
-  async runPoll(): Promise<{ status: string; stats?: Record<string, unknown>; cause?: unknown }> {
+  async runPoll(): Promise<{ status: string; stats?: Record<string, unknown>; cause?: unknown; projects?: Array<{ seq: number; projectId: string; report: { status: string } }> }> {
     return (await this.api.post("/__test__/poll")).json();
   }
   /** Chạy hàng đợi dịch (006) tới khi hết job chạy được tại giờ hiện tại; trả `TranslationReport`. */
@@ -75,6 +91,16 @@ export class Harness {
   async setProjectConfigured(configured: boolean) {
     const res = await this.api.post("/__test__/project", { data: { configured } });
     if (!res.ok()) throw new Error(`POST /__test__/project failed: ${res.status()}`);
+  }
+  /** Đồng bộ danh sách project đang theo dõi như khi khởi động (013a, `SyncConfiguredProjects`). `reset` về `[org:fake/1]`. */
+  async setProjects(projects: ProjectSpec[]) {
+    const res = await this.api.post("/__test__/projects", { data: { projects } });
+    if (!res.ok()) throw new Error(`POST /__test__/projects failed: ${res.status()}`);
+  }
+  /** Nạp board riêng cho một project (013a); board chưa nạp là rỗng. `seedIssues` vẫn là board của org:fake/1. */
+  async seedBoard(board: BoardSeed) {
+    const res = await this.api.post("/__test__/github/board", { data: board });
+    if (!res.ok()) throw new Error(`POST /__test__/github/board failed: ${res.status()}`);
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

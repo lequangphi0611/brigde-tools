@@ -19,6 +19,10 @@ export function Fact({ label, testId, children }: FactProps) {
   );
 }
 
-export function Facts({ children }: { readonly children: ReactNode }) {
-  return <dl className={styles.facts}>{children}</dl>;
+export function Facts({ children, testId }: { readonly children: ReactNode; readonly testId?: string }) {
+  return (
+    <dl className={styles.facts} data-testid={testId}>
+      {children}
+    </dl>
+  );
 }

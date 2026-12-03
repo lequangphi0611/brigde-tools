@@ -2,7 +2,8 @@ import { useId, useState, type FormEvent } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
-import { hostOfUrl, openIssueErrorCopy } from "./open-issue-error.ts";
+import { hostOfUrl } from "../../shared/github-hint.ts";
+import { openIssueErrorCopy } from "./open-issue-error.ts";
 import { useOpenIssue } from "./use-open-issue.ts";
 import styles from "./OpenIssueForm.module.css";
 

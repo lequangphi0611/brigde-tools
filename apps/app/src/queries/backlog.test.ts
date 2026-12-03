@@ -1,0 +1,161 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { contentHash, type Content } from "../contexts/tracking/domain/content.ts";
+import { SqliteTrackingRepository } from "../contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
+import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
+import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
+import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
+import { BacklogQuery, BACKLOG_LIMIT } from "./backlog.ts";
+
+const T = "2026-12-01T03:00:00.000Z";
+const P1 = "org:fake/1";
+const P2 = "org:fake/2";
+const P3 = "org:fake/3";
+
+let tracking: SqliteTrackingRepository;
+let jobs: SqliteTranslationJobRepository;
+let query: BacklogQuery;
+let db: ReturnType<typeof openAppStorage>;
+
+beforeEach(() => {
+  db = openAppStorage({ path: ":memory:" });
+  tracking = new SqliteTrackingRepository(db);
+  jobs = new SqliteTranslationJobRepository(db);
+  query = new BacklogQuery({ tracking, jobs, unitOfWork: new SqliteUnitOfWork(db) });
+});
+
+const addProject = (id: string, number: number, title: string | null = null) => {
+  tracking.ensureProject({ id, owner: "fake", ownerType: "org", number });
+  if (title) tracking.setProjectTitle(id, title);
+};
+const addIssue = (id: string, over: { loaded?: boolean; updatedAt?: string; listening?: boolean } = {}, origin = P1) => {
+  const loaded = over.loaded ?? false;
+  tracking.saveIssue({
+    id, projectId: origin, ghUpdatedAt: over.updatedAt ?? T, closed: false, contentsLoaded: loaded,
+    repo: loaded ? "acme/web" : null, number: loaded ? 12 : null, url: loaded ? `https://h/${id}` : null, assignees: loaded ? [] : null,
+  });
+  if (over.listening === false) tracking.setListening(id, false);
+};
+const onBoard = (project: string, issue: string, closed = false, on = true) => tracking.saveProjectIssue({ projectId: project, issueId: issue, closed, onBoard: on });
+const card = (id: string, over = {}) => tracking.saveIssueCard({ issueId: id, repo: "acme/web", number: 5, url: `https://h/${id}`, title: `card ${id}`, ghUpdatedAt: T, ...over });
+const title = (id: string, text: string): Content => ({ id: `title:${id}`, kind: "title", ghId: null, author: null, text, hash: contentHash(text), ghCreatedAt: null, ghUpdatedAt: T });
+const ids = (v: { rows: readonly { id: string }[] }) => v.rows.map((r) => r.id);
+
+function seed() {
+  addProject(P1, 1, "Board 1");
+  addProject(P2, 2);
+  addProject(P3, 3);
+  addIssue("E", { updatedAt: "2026-12-01T00:00:00Z" });
+  card("E", { ghUpdatedAt: "2026-12-01T01:00:00Z", title: "古い課題E" });
+  addIssue("A", { loaded: true, updatedAt: "2026-12-01T03:00:00Z" });
+  card("A");
+  tracking.upsertContents("A", [title("A", "ログイン")]);
+  addIssue("D", { loaded: true, updatedAt: "2026-12-01T02:00:00Z" });
+  tracking.upsertContents("D", [title("D", "別の課題D")]);
+  addIssue("C", { updatedAt: "2026-12-01T00:30:00Z" });
+  addIssue("X", { updatedAt: "2026-12-01T00:10:00Z" });
+  addIssue("R", { updatedAt: "2026-12-01T00:20:00Z" });
+  addIssue("Y", { updatedAt: "2026-12-01T02:30:00Z" });
+  for (const id of ["E", "A", "D"]) onBoard(P1, id);
+  onBoard(P1, "C", true);
+  onBoard(P1, "X", true);
+  onBoard(P1, "R", false, false);
+  onBoard(P2, "X");
+  onBoard(P2, "Y");
+  jobs.enqueue({ projectId: P1, issueId: "A", contentIds: ["title:A"], reason: "new_issue", occurredAt: T });
+  const job = jobs.claimNext(T)!;
+  jobs.complete(job.id, [{ contentId: "title:A", issueId: "A", sourceHash: contentHash("ログイン"), text: "[vi] ログイン", model: null, translatedAt: T }]);
+  tracking.markPolled(P1, T);
+  tracking.markPolled(P2, T);
+  tracking.removeProject(P3, T);
+}
+
+describe("023 AC-5 BacklogQuery", () => {
+  it("project 1, open: A, D, E theo updatedAt giảm dần; dòng đã tải/chỉ mốc đúng nguồn; counts, total", () => {
+    seed();
+    const v = query.get({ project: 1, state: "open" });
+    expect(ids(v)).toEqual(["A", "D", "E"]);
+    expect(v.rows[0]).toMatchObject({ id: "A", titleSource: "ログイン", titleTranslation: { text: "[vi] ログイン", stale: false }, repo: "acme/web", number: 12, contentsLoaded: true, closedOnBoard: false, listening: true });
+    expect(v.rows[1]).toMatchObject({ id: "D", titleSource: "別の課題D", titleTranslation: null, contentsLoaded: true });
+    expect(v.rows[2]).toEqual({
+      id: "E", repo: "acme/web", number: 5, url: "https://h/E", titleSource: "古い課題E", titleTranslation: null,
+      updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true,
+    });
+    expect(v.counts).toEqual({ open: 3, closed: 2 });
+    expect(v.total).toBe(3);
+    expect(v.project).toMatchObject({ seq: 1, title: "Board 1", lastPolledAt: T });
+    expect(v.projects.map((p) => p.seq)).toEqual([1, 2]);
+  });
+
+  it("state closed / all; đóng theo board", () => {
+    seed();
+    expect(ids(query.get({ project: 1, state: "closed" })).sort()).toEqual(["C", "X"]);
+    expect(query.get({ project: 1, state: "all" }).rows).toHaveLength(5);
+    expect(ids(query.get({ project: 2, state: "open" }))).toEqual(["Y", "X"]);
+    expect(query.get({ project: 2, state: "closed" }).rows).toEqual([]);
+  });
+
+  it("project đã bỏ hoặc lạ → project null; không tham số → seq nhỏ nhất; không project → rỗng", () => {
+    seed();
+    for (const project of [3, 9]) {
+      const v = query.get({ project });
+      expect(v).toMatchObject({ project: null, rows: [], counts: { open: 0, closed: 0 }, total: 0 });
+      expect(v.projects.map((p) => p.seq)).toEqual([1, 2]);
+    }
+    expect(query.get({}).project?.seq).toBe(1);
+    expect(query.get().state).toBe("open");
+    tracking.removeProject(P1, T);
+    tracking.removeProject(P2, T);
+    expect(query.get({})).toMatchObject({ projects: [], project: null });
+  });
+
+  it("dòng chỉ mốc chưa có thẻ: title/số/url null, updatedAt = mốc; hoà updatedAt thì id tăng dần", () => {
+    addProject(P1, 1);
+    addIssue("B", { updatedAt: "2026-12-01T01:00:00Z" });
+    addIssue("A", { updatedAt: "2026-12-01T01:00:00Z" });
+    onBoard(P1, "A");
+    onBoard(P1, "B");
+    const v = query.get({ project: 1 });
+    expect(ids(v)).toEqual(["A", "B"]);
+    expect(v.rows[0]).toMatchObject({ titleSource: null, repo: null, number: null, url: null, updatedAt: "2026-12-01T01:00:00Z" });
+  });
+
+  it("project mới chưa quét: lastPolledAt null, rows rỗng", () => {
+    addProject(P1, 1);
+    expect(query.get({ project: 1 })).toMatchObject({ project: { lastPolledAt: null }, rows: [], total: 0 });
+  });
+
+  it("thẻ ưu tiên cho thứ tự; issue không theo dõi có listening false", () => {
+    addProject(P1, 1);
+    addIssue("A", { updatedAt: "2026-12-01T00:00:00Z", listening: false });
+    addIssue("B", { updatedAt: "2026-12-01T01:00:00Z" });
+    card("A", { ghUpdatedAt: "2026-12-01T05:00:00Z" });
+    onBoard(P1, "A");
+    onBoard(P1, "B");
+    const v = query.get({ project: 1 });
+    expect(ids(v)).toEqual(["A", "B"]);
+    expect(v.rows[0]!.listening).toBe(false);
+  });
+
+  it("1005 dòng khớp: trả 1000 dòng đầu, total 1005", () => {
+    addProject(P1, 1);
+    db.raw.exec("BEGIN");
+    for (let i = 0; i < BACKLOG_LIMIT + 5; i++) {
+      const id = `I${String(i).padStart(4, "0")}`;
+      addIssue(id, { updatedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString() });
+      onBoard(P1, id);
+    }
+    db.raw.exec("COMMIT");
+    const v = query.get({ project: 1 });
+    expect(v.rows).toHaveLength(BACKLOG_LIMIT);
+    expect(v.total).toBe(BACKLOG_LIMIT + 5);
+    expect(v.rows[0]!.id).toBe("I1004");
+    expect(v.counts.open).toBe(BACKLOG_LIMIT + 5);
+  });
+
+  it("không ghi gì", () => {
+    seed();
+    const before = db.raw.prepare("SELECT total_changes() n").get();
+    query.get({ project: 1, state: "all" });
+    expect(db.raw.prepare("SELECT total_changes() n").get()).toEqual(before);
+  });
+});

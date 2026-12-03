@@ -23,7 +23,7 @@ describe("AppConfig (AC-1)", () => {
     expect(r).toEqual({
       ok: true,
       config: {
-        project: { owner: "acme-secret", ownerType: "org", number: 12, statusField: "Status", closedStatuses: [] },
+        projects: [{ owner: "acme-secret", ownerType: "org", number: 12, statusField: "Status", closedStatuses: [] }],
         pollIntervalMin: 5,
         claudeCliConfig: DEFAULT_CLAUDE_CLI_CONFIG,
         translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 1800 },
@@ -33,7 +33,7 @@ describe("AppConfig (AC-1)", () => {
 
   it("ownerType user, khoá lạ bị bỏ qua, BOM được chấp nhận", () => {
     const r = load("﻿" + JSON.stringify({ ...base, project: { ...base.project, ownerType: "user" }, extra: 1 }));
-    expect(r.ok && r.config.project?.ownerType).toBe("user");
+    expect(r.ok && r.config.projects[0]?.ownerType).toBe("user");
   });
 
   it("claudeCliConfig tương đối tính từ dataDir", () => {
@@ -77,7 +77,7 @@ describe("AppConfig (AC-1)", () => {
 describe("AppConfig không có project (022 AC-1, AC-2)", () => {
   it.each([[{}], [{ pollIntervalMin: 2 }], [{ translationQueue: { maxAttempts: 4 } }]])("project = null %#", (v) => {
     const r = load(JSON.stringify(v));
-    expect(r.ok && r.config.project).toBeNull();
+    expect(r.ok && r.config.projects).toEqual([]);
     expect(r.ok && r.config.pollIntervalMin).toBe((v as { pollIntervalMin?: number }).pollIntervalMin ?? 5);
     expect(r.ok && r.config.claudeCliConfig).toBe(DEFAULT_CLAUDE_CLI_CONFIG);
     expect(r.ok && r.config.translationQueue.maxAttempts).toBe((v as { translationQueue?: { maxAttempts: number } }).translationQueue?.maxAttempts ?? 3);
@@ -125,5 +125,29 @@ describe("AppConfig translationQueue (006c AC-1)", () => {
   });
   it("không phải object → field translationQueue", () => {
     expect(failField(q(5))).toContain('"field":"translationQueue"');
+  });
+});
+
+describe("013a AC-1 projects là mảng", () => {
+  const cfg = (v: unknown) => load(JSON.stringify(v));
+  it("hai phần tử theo thứ tự, mặc định như 005c", () => {
+    const r = cfg({ projects: [{ owner: "a", number: 1 }, { owner: "b", ownerType: "user", number: 2, closedStatuses: ["Done"] }] });
+    expect(r.ok && r.config.projects).toEqual([
+      { owner: "a", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] },
+      { owner: "b", ownerType: "user", number: 2, statusField: "Status", closedStatuses: ["Done"] },
+    ]);
+  });
+  it("khoá project cũ = mảng một phần tử; {} hoặc projects [] = rỗng", () => {
+    const r = cfg({ project: { owner: "a", number: 1 } });
+    expect(r.ok && r.config.projects).toEqual([{ owner: "a", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }]);
+    expect(cfg({})).toMatchObject({ ok: true, config: { projects: [] } });
+    expect(cfg({ projects: [] })).toMatchObject({ ok: true, config: { projects: [] } });
+  });
+  it("lỗi: cả hai khoá, trùng, field con sai, project null, thiếu file", () => {
+    expect(failField({ project: { owner: "a", number: 1 }, projects: [] })).toContain('"field":"projects"');
+    expect(failField({ projects: [{ owner: "a", number: 1 }, { owner: "a", ownerType: "org", number: 1 }] })).toContain('"field":"projects.1"');
+    expect(failField({ projects: [{ owner: "a", number: "1" }] })).toContain('"field":"projects.0.number"');
+    expect(failField({ project: null })).toContain('"field":"project"');
+    expect(load(null)).toMatchObject({ ok: false, error: { code: "config_missing" } });
   });
 });

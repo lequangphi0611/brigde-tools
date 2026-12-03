@@ -173,6 +173,8 @@ Chạy `pnpm start` (không phải `pnpm dev`, vốn chỉ chạy fake). Dòng c
 | 7 | Bỏ `GH_HOST` rồi chạy | `[startup] FAIL gh_host_unset` |
 | 8 | Từ 022: đặt `config.json` = `{}` (không có khoá `project`), chạy `pnpm start`; mở `http://localhost:4317/` | `listening on …`, rồi đúng một dòng `[poll] IDLE no_project`, không `[startup] FAIL`, không dòng `[poll]` nào nữa; dòng IDLE cũng có trong `logs/app.log`. Trình duyệt chuyển sang `/onboarding` ("Chưa có project nào", hiện đường dẫn file); `/status` khối Poll "Chưa có project", không cảnh báo poll. Thêm khối `project`, chạy lại: `/` vào Inbox, `[poll] BASELINE …`. File `config.json` bị thiếu hẳn vẫn là `[startup] FAIL config_missing`; `"project": null` là `config_invalid field=project` |
 
+Từ 013a mỗi dòng `[poll]` có `project=<seq>` ngay sau trạng thái (ví dụ `[poll] BASELINE project=1 issues=…`; số hiệu do app cấp, tra tên project ở `/status`) và trước dòng `[poll]` đầu có đúng một dòng `[projects] SYNC active=<n> added=<a> updated=<u> removed=<r>`; các bảng dưới vẫn đúng với phần còn lại của dòng.
+
 Dòng `[poll]` (chỉ mã và số đếm, không owner, số project, hostname, tên field/Status, title, nội dung):
 
 | Trường | Ý nghĩa |
@@ -190,6 +192,66 @@ Dòng `[poll]` (chỉ mã và số đếm, không owner, số project, hostname,
 Lỗi khởi động (exit 2): `[startup] FAIL gh_host_unset` · `data_dir_invalid data=<nguồn>` · `config_missing` (kèm dòng riêng `[startup] config=<đường dẫn>`) · `config_invalid field=<field>` (`(root)` = không phải JSON/object; field như `project.number`, `pollIntervalMin`, `project.closedStatuses.0`). Lưu ý: lỗi đọc `config.json` khác "không có file" (không có quyền, đường dẫn là thư mục, `EPERM`) hiện in `config_invalid field=(root)`, không phải `config_missing`. Lỗi lưu trữ (exit 1): `[storage] FAIL <reason>[ migration=N][ sqlite=C]: <message>` kèm dòng riêng `[storage] db=<đường dẫn>`. `gh` chưa đăng nhập / thiếu scope / mạng lỗi không chặn khởi động: chu kỳ in `[poll] FAIL github:<reason> ms=…` rồi thử lại chu kỳ sau.
 
 Ghi số đo vào `docs/spikes/projects-v2-polling.md` (Lần 5). `closed=` ở bước 1 lệch số thấy trên board thì kiểm `closedStatuses` và tên field.
+
+## Kiểm nhiều project (013a, AC-23)
+
+Kiểm trên máy Windows thật, `pnpm start`, hai project Projects v2 trên GHES (ít nhất một issue thử nằm trên cả hai board). Chỉ gõ lại các dòng trạng thái (`[projects]`, `[poll]`, `[startup]`, `[storage]`), không owner, không title. Không chặn merge.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Nâng cấp tại chỗ: giải nén bản mới đè lên, giữ `dataDir` cũ (DB migration 9, `config.json` có khoá `project`), `pnpm start` | `[projects] SYNC active=1 added=0 updated=<0\|1> removed=0`, rồi `[poll] OK project=1 …` (không phải `BASELINE`); không toast nào cho issue cũ |
+| 2 | Đổi `project` thành `projects: [ <khối cũ>, <project thứ hai> ]`, khởi động lại | `added=1`; vòng đầu `[poll] OK project=1 …` và `[poll] BASELINE project=2 …`; không toast; `/status` có danh sách 2 project (`#1`, `#2`, tên đúng) |
+| 3 | Thêm một issue thử vào cả hai board | Đúng một toast, dòng 2 là tên project `#1`; vòng sau không toast thêm |
+| 4 | Nếu project thứ hai có `closedStatuses`: chuyển issue thử sang cột đóng ở một board, thêm comment | Trang issue vẫn có bản dịch comment (đóng hiệu lực = đóng trên mọi board) |
+| 5 | Sửa `number` của project thứ hai thành số không tồn tại, khởi động lại | Mỗi vòng `[poll] FAIL project=2 github:project_not_found …` còn `[poll] OK project=1 …` vẫn chạy; `/status` báo lỗi, dòng `#2` là "Lỗi" |
+| 6 | Xoá phần tử thứ hai khỏi `projects`, khởi động lại | `removed=1`, chỉ còn dòng `project=1` |
+| 7 | Để cả `project` lẫn `projects` | `[startup] FAIL config_invalid field=projects` |
+| 8 | Mở `<dataDir>\logs\app.log` | Có các dòng `[projects]` và `[poll] … project=` |
+
+Cần kiểm chứng: cùng một issue trên hai board trả cùng `nodeId` qua hai `scanProject` (bước 3: một toast duy nhất chứng minh); Status là của project item, mỗi board một giá trị (bước 4). Ghi kết quả bên dưới khi chạy.
+
+Kết quả: (chưa chạy)
+
+## Kiểm wizard thêm project (013b, AC-17)
+
+Kiểm trên máy Windows thật, `pnpm start`, GHES có Projects v2. Chỉ gõ lại các dòng trạng thái và số đếm (`[projects]`, `[poll]`), không owner, không title, không URL. Không chặn merge.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Khởi động chưa có project: `dataDir` mới (hoặc bản sao) với `config.json` = `{}`, `pnpm start`; mở `http://localhost:4317` | Log `[projects] SYNC active=0 …` rồi `[poll] IDLE no_project`; trình duyệt chuyển sang `/onboarding`, bước Môi trường: `gh` OK có tài khoản và `GH_HOST`, Claude CLI OK; khối "Cách khác: thêm bằng file cấu hình" hiện bên dưới |
+| 2 | Kiểm project thật: sang bước Project, dán URL copy từ thanh địa chỉ trình duyệt (thường có `/views/<k>`), bấm "Kiểm tra" | Thấy tên board, `owner/number`, loại, số item, mẫu repo; bước sau thấy field Status với đủ option. Log `[projects] INSPECT OK fields=<n> items=<n> ms=<n>`: ghi `fields`, `items`, `ms`. So `items` với `github-check` cùng board (`issues` + các số `skipped`); lệch thì báo. Nếu `INSPECT FAIL reason=bad_output`: chạy `github-check … --raw` và báo (kiểm chứng `fields(first:)`, `options { name }`, `items.totalCount` trên GHES 3.20) |
+| 3 | Thêm: chọn cột đã đóng (xem gợi ý "Done/完了…" có chọn sẵn đúng không), Xác nhận, bấm "Thêm project" | Log `[projects] ADD project=1 reactivated=0`, ngay sau đó (không đợi chu kỳ) `[poll] BASELINE project=1 issues=<n> …`; không toast; trình duyệt sang `/backlog?project=1`, danh sách hiện sau vài giây (tải lại nếu cần); `backlog-count-open + backlog-count-closed` bằng `issues=` của dòng BASELINE |
+| 4 | Tắt app, chạy lại | `[projects] SYNC active=1 added=0 updated=0 removed=0` (hàng `app` không bị bỏ), `[poll] OK project=1 …` (không phải `BASELINE`) |
+| 5 | Thêm project thứ hai: ở `/backlog` bấm "Thêm project" (`/projects/new`, không có bước Môi trường), dán URL board thứ hai; sau đó dán lại URL board thứ nhất | `[poll] BASELINE project=2 …` ngay sau dòng `ADD`; board thứ nhất báo "đã được theo dõi (#1)" kèm link Backlog, log `[projects] INSPECT DUPLICATE project=1` |
+| 6 | Lỗi: URL sai máy chủ (vd. `https://github.com/orgs/x/projects/1`); số project không tồn tại; (nếu tiện) tắt VPN | Báo sai máy chủ, `INSPECT INVALID reason=wrong_host`; "Không tìm thấy project…", `INSPECT FAIL reason=project_not_found`; `reason=network` kèm gợi ý mạng/VPN |
+| 7 | Project của user (nếu có board `/users/<tên>/projects/<n>`) | Kiểm và thêm được như org |
+| 8 | Thêm một issue thử vào board vừa thêm | Toast "Issue mới · <tên board>" trong một chu kỳ |
+| 9 | Mở `<dataDir>\logs\app.log` | Có các dòng `[projects] INSPECT/ADD` |
+
+Lưu ý: nếu sau này khai báo cùng project vào `config.json`, viết owner đúng hoa/thường như lúc thêm bằng wizard (wizard so không phân biệt hoa thường, đồng bộ cấu hình thì so chính xác); khác hoa/thường sẽ thành hai hàng cùng board và board bị quét hai lần.
+
+Cần kiểm chứng: hình GraphQL của `describeProject` trên GHES 3.20 (bước 2); `project_not_found` cho project không có quyền đọc (bước 6); `wake()` từ handler HTTP chạy vòng trong cùng process mà không chặn trang (bước 3). Ghi kết quả bên dưới khi chạy.
+
+Kết quả: (chưa chạy)
+
+## Kiểm backlog (023, AC-17)
+
+Kiểm trên máy Windows thật với GHES, `pnpm start`, cùng buổi với "Kiểm nhiều project (013a, AC-23)". Chỉ chép lại số đếm và dòng trạng thái (`[poll]`, `[load-issue]`), không owner, không title, không số issue. Không chặn merge. Bước 1 chạy **trước** khi nâng cấp lên bản 023.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Chi phí quét: trên bản **trước** 023 chạy `pnpm -s github-check --owner <org\|user> --number <n>`, ghi `pages`, `issues`, `scanMs`; trên bản 023 chạy lại cùng lệnh | `scanMs` sau không quá 2 lần `scanMs` trước (query quét thêm `number url title repository { nameWithOwner }`). Vượt thì báo để xét phương án dự phòng của ADR-0022 (`nodes(ids:)` riêng cho issue chưa có thẻ) |
+| 2 | Nâng cấp tại chỗ: giữ `dataDir`, `pnpm start` | Migration lên 11 không lỗi; vòng đầu `[poll] OK project=1 …` (không `BASELINE`); không toast |
+| 3 | Mở `/backlog`, cộng `backlog-count-open` + `backlog-count-closed` | Bằng `issues=` của `github-check` (cùng board, cùng lúc). Ghi hai số |
+| 4 | Chọn một dòng "Chỉ có mốc", so `repo#number` và title với GitHub | Đúng (chỉ ghi đúng/sai) |
+| 5 | Bấm "Tải nội dung" ở một dòng "Chỉ có mốc" | Mở `/issues/<id>` có nội dung tiếng Nhật "Chưa dịch"; log `[load-issue] OK events=<n>`; bấm "Dịch ngay" có bản dịch; không toast |
+| 6 | Một issue ở cột thuộc `closedStatuses` | Nằm ở bộ lọc "Đóng" (nhãn "Đóng trên board"), không ở "Mở" |
+| 7 | Nếu đã cấu hình 2 project (013a): mở `/backlog` | Có bộ chọn "Board" với hai board; issue thử nằm trên cả hai board có ở backlog của cả hai |
+| 8 | Mở `<dataDir>\logs\app.log` | Có dòng `[load-issue]`, không chứa id, repo, số, title |
+
+Dòng `[load-issue]`: `OK events=<n>`, `NOT_FOUND`, `UNAVAILABLE`, `FAIL reason=<gh_not_found|not_authenticated|scope_missing|network|timeout|process_failed|bad_output|internal|…>`.
+
+Kết quả: (chưa chạy)
 
 ## Kiểm hàng đợi dịch (006/006c)
 

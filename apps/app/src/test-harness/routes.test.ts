@@ -229,3 +229,80 @@ describe("022 AC-8 harness: chưa có project", () => {
     for (const body of [{}, { configured: "no" }, { configured: true, x: 1 }, "x", null]) expect((await post("/project", body)).status).toBe(400);
   });
 });
+
+describe("013a AC-16 harness nhiều project", () => {
+  const setup = () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = async (path: string, body?: unknown) =>
+      app.request(`/__test__${path}`, { method: "POST", ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    const projects = () => deps.storage.raw.prepare("SELECT id, seq, baselined_at FROM tracked_project WHERE removed_at IS NULL ORDER BY seq").all();
+    return { deps, post, projects };
+  };
+
+  it("sau reset có đúng org:fake/1 (seq 1), kể cả sau khi đổi project", async () => {
+    const { post, projects } = setup();
+    expect(projects()).toEqual([{ id: "org:fake/1", seq: 1, baselined_at: null }]);
+    await post("/projects", { projects: [{ owner: "fake", number: 2 }] });
+    await post("/reset");
+    expect(projects()).toEqual([{ id: "org:fake/1", seq: 1, baselined_at: null }]);
+  });
+
+  it("/projects đồng bộ như SyncConfiguredProjects: fake/2 có seq 2, chưa lấy mốc; trả số đếm", async () => {
+    const { post, projects } = setup();
+    const res = await post("/projects", { projects: [{ owner: "fake", number: 1 }, { owner: "fake", number: 2 }] });
+    expect(await res.json()).toEqual({ ok: true, active: 2, added: 1, updated: 0, removed: 0 });
+    expect(projects()).toEqual([
+      { id: "org:fake/1", seq: 1, baselined_at: null },
+      { id: "org:fake/2", seq: 2, baselined_at: null },
+    ]);
+  });
+
+  it("/github/board nạp board riêng; /poll trả báo cáo cả vòng với projects theo seq", async () => {
+    const { post } = setup();
+    await post("/projects", { projects: [{ owner: "fake", number: 1 }, { owner: "fake", number: 2 }] });
+    expect((await post("/github/board", { project: { owner: "fake", number: 2 }, title: "Bảng thứ hai", issues: [snap("B", "2026-11-20T10:00:00Z")], statusOptions: ["Doing", "Done"] })).status).toBe(200);
+    const report = await (await post("/poll")).json();
+    expect(report).toMatchObject({ status: "BASELINE", stats: { issues: 0 } });
+    expect(report.projects.map((p: { seq: number; projectId: string; report: { status: string } }) => [p.seq, p.projectId, p.report.status])).toEqual([
+      [1, "org:fake/1", "BASELINE"],
+      [2, "org:fake/2", "BASELINE"],
+    ]);
+    expect(report.projects[1].report.stats.issues).toBe(1);
+  });
+
+  it("một project: các trường ngoài projects bằng PollReport của project đó", async () => {
+    const { post } = setup();
+    await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z")]);
+    const report = await (await post("/poll")).json();
+    const { projects, ...rest } = report;
+    expect(projects).toHaveLength(1);
+    expect(rest).toEqual(projects[0].report);
+  });
+
+  it("/project {configured:false} = đồng bộ rỗng, /poll → 409 no_project; true = đồng bộ lại org:fake/1", async () => {
+    const { post, projects } = setup();
+    await post("/project", { configured: false });
+    expect(projects()).toEqual([]);
+    const res = await post("/poll");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "no_project" });
+    await post("/project", { configured: true });
+    expect(projects()).toEqual([{ id: "org:fake/1", seq: 1, baselined_at: null }]);
+    expect((await post("/poll")).status).toBe(200);
+  });
+
+  it("body sai dạng → 400", async () => {
+    const { post } = setup();
+    for (const [path, body] of [
+      ["/projects", {}],
+      ["/projects", { projects: [{ owner: "fake", number: "2" }] }],
+      ["/projects", { projects: [{ owner: "fake" }] }],
+      ["/github/board", {}],
+      ["/github/board", { project: { owner: "fake", number: 2 }, title: "x" }],
+      ["/github/board", { project: { owner: "fake", number: 2 }, title: "x", issues: [{ nodeId: "A" }] }],
+    ] as const) {
+      expect((await post(path, body)).status, path + JSON.stringify(body)).toBe(400);
+    }
+  });
+});

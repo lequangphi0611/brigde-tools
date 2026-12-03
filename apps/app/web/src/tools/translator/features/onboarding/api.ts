@@ -1,4 +1,5 @@
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+import { onboardingQueryKey } from "../../shared/onboarding-key.ts";
 
 /** DTO khai báo lại từ `GET /api/onboarding` (khớp `OnboardingView` phía server; web không import server). */
 export interface OnboardingDto {
@@ -6,7 +7,7 @@ export interface OnboardingDto {
   readonly configFile: string | null;
 }
 
-export const onboardingQueryKey = ["translator", "onboarding"] as const;
+export { onboardingQueryKey };
 
 export const fetchOnboarding = (signal?: AbortSignal): Promise<FetchResult<OnboardingDto>> =>
   getJson("/api/onboarding", signal, (j) => j as OnboardingDto);
