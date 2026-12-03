@@ -11,8 +11,9 @@
 .mutedText { margin: 0; color: var(--ink-muted); }
 .statuses { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
 
-/* Chế độ Chỉ tiếng Việt. Đóng: cột Việt giữ bề rộng đọc, meta vẫn trải hết hàng nên nút "Xem bản gốc" cùng một chỗ (mép phải) với lúc mở. */
-[data-view-mode="vi"] .block:not([data-ja-open="true"]) { grid-template-columns: minmax(0, var(--measure)) minmax(0, 1fr); }
+/* Chế độ Chỉ tiếng Việt. Đóng: cột Việt nới tới --measure-wide (026), meta vẫn trải hết hàng nên nút "Xem bản gốc" cùng một chỗ (mép phải) với lúc mở. */
+[data-view-mode="vi"] .block:not([data-ja-open="true"]) { grid-template-columns: minmax(0, var(--measure-wide)) minmax(0, 1fr); }
+[data-view-mode="vi"] .block:not([data-ja-open="true"]) .colVi { max-width: var(--measure-wide); }
 .jaToggle { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ai); font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
 .jaToggle:hover { background: var(--ai-soft); }
 .jaToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
