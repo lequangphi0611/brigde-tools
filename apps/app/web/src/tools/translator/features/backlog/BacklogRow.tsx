@@ -6,6 +6,7 @@ import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { hostOfUrl } from "../../shared/github-hint.ts";
+import { issuePanelNav } from "../issue-reader/index.ts";
 import type { BacklogRowDto } from "./api.ts";
 import { loadErrorCopy, rowRef, rowTags, rowTitle, type LoadErrorCode } from "./backlog-labels.ts";
 import styles from "./BacklogRow.module.css";
@@ -13,6 +14,10 @@ import styles from "./BacklogRow.module.css";
 interface BacklogRowProps {
   readonly row: BacklogRowDto;
   readonly now: Date;
+  /** Search hiện tại của `/backlog` (giữ bộ lọc khi mở panel). */
+  readonly search: object;
+  /** Dòng đang mở trong panel (027). */
+  readonly panelCurrent: boolean;
   /** Dòng này đang tải nội dung. */
   readonly pending: boolean;
   /** Có dòng nào đang tải (các nút khác bị khoá). */
@@ -22,7 +27,7 @@ interface BacklogRowProps {
 }
 
 /** Một dòng backlog (023): ref + title (link khi đã tải nội dung), nhãn, thời điểm cập nhật, nút "Tải nội dung" khi chỉ có mốc. */
-export function BacklogRow({ row, now, pending, busy, failure, onLoad }: BacklogRowProps) {
+export function BacklogRow({ row, now, search, panelCurrent, pending, busy, failure, onLoad }: BacklogRowProps) {
   const titleId = useId();
   const title = rowTitle(row);
   const ref = rowRef(row);
@@ -30,14 +35,14 @@ export function BacklogRow({ row, now, pending, busy, failure, onLoad }: Backlog
   const fullTitle = title.kind === "no-card" ? undefined : title.kind === "link" && title.vi !== null ? `${title.vi}\n${title.ja}` : title.ja;
 
   return (
-    <li className={styles.row} data-testid="backlog-row" data-issue-id={row.id} data-loaded={String(row.contentsLoaded)} data-closed={String(row.closedOnBoard)} data-listening={String(row.listening)}>
+    <li className={styles.row} data-testid="backlog-row" data-issue-id={row.id} data-loaded={String(row.contentsLoaded)} data-closed={String(row.closedOnBoard)} data-listening={String(row.listening)} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
       <div className={styles.title} id={titleId}>
         {title.kind === "no-card" ? (
           <span className={`${styles.muted} t-body`} data-testid="backlog-row-no-card">
             Chưa có thông tin, chờ lần quét sau
           </span>
         ) : title.kind === "link" ? (
-          <Link to="/issues/$id" params={{ id: row.id }} className={styles.titleLink} data-testid="backlog-row-title" {...(fullTitle !== undefined ? { title: fullTitle } : {})}>
+          <Link {...issuePanelNav("/backlog", search, row.id)} className={styles.titleLink} data-testid="backlog-row-title" {...(fullTitle !== undefined ? { title: fullTitle } : {})}>
             {title.vi !== null ? (
               <>
                 <span className={`${styles.line} t-body-strong`} lang="vi">{title.vi}</span>

@@ -150,14 +150,14 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
         <div className={styles.headMain}>
           {viTitle !== null ? (
             <>
-              <h1 className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
+              <h1 id="issue-panel-title" className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
               <p className={`${styles.titleJa} t-body-ja`}>
                 <JaTag />
                 <span lang="ja" data-testid="issue-title-ja">{titleContent?.source}</span>
               </p>
             </>
           ) : (
-            <h1 className="t-title-page" lang="ja" data-testid="issue-title-ja">{titleContent?.source ?? ""}</h1>
+            <h1 id="issue-panel-title" className="t-title-page" lang="ja" data-testid="issue-title-ja">{titleContent?.source ?? ""}</h1>
           )}
           <p className={`${styles.meta} t-meta`}>
             {issue.url ? (

@@ -4,6 +4,7 @@ import { IconInbox, IconSearch } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
+import { IssuePanel } from "../issue-reader/index.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
@@ -35,12 +36,15 @@ export function InboxPage() {
         <Body
           data={value.data}
           filters={filters}
+          search={search}
+          panelIssue={search.issue}
           busy={stale}
           onQChange={(q) => go({ ...filters, q }, true)}
           onProjectChange={(project) => go({ ...filters, project }, false)}
           onStateChange={(state) => go({ ...filters, state }, false)}
         />
       ) : null}
+      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" /> : null}
     </PageLayout>
   );
 }
@@ -48,13 +52,15 @@ export function InboxPage() {
 interface BodyProps {
   readonly data: IssueListDto;
   readonly filters: Filters;
+  readonly search: object;
+  readonly panelIssue: string | undefined;
   readonly busy: boolean;
   readonly onQChange: (q: string) => void;
   readonly onProjectChange: (seq: number | undefined) => void;
   readonly onStateChange: (state: Filters["state"]) => void;
 }
 
-function Body({ data, filters, busy, onQChange, onProjectChange, onStateChange }: BodyProps) {
+function Body({ data, filters, search, panelIssue, busy, onQChange, onProjectChange, onStateChange }: BodyProps) {
   const now = new Date();
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
@@ -111,7 +117,7 @@ function Body({ data, filters, busy, onQChange, onProjectChange, onStateChange }
             <p role="note" className={`${styles.sub} t-meta`} data-testid="inbox-truncated">{truncatedLine(data.issues.length, data.total)}</p>
           ) : null}
           <ul className={styles.rows}>
-            {data.issues.map((r) => <IssueRow key={r.id} row={r} now={now} />)}
+            {data.issues.map((r) => <IssueRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} />)}
           </ul>
         </>
       ) : null}

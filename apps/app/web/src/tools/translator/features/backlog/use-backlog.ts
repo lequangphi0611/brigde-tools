@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { usePolledQuery } from "../../../../shared/api/use-polled-query.ts";
+import { issuePanelNav } from "../issue-reader/index.ts";
 import { backlogQueryKey, backlogQueryKeyBase, fetchBacklog, postLoadIssue, type BacklogState, type LoadIssueResult } from "./api.ts";
 
 type LoadFailure = Extract<LoadIssueResult, { kind: "failed" }>;
@@ -11,12 +12,13 @@ export const useBacklog = (project: number | undefined, state: BacklogState, q: 
   usePolledQuery(backlogQueryKey(project, state, q), (signal) => fetchBacklog(project, state, q, signal), { keepPrevious: true });
 
 /**
- * Tải nội dung một issue chỉ có mốc (023). Thành công: làm mới backlog + Inbox rồi mở trang issue.
+ * Tải nội dung một issue chỉ có mốc (023). Thành công: làm mới backlog + Inbox rồi mở issue dạng panel (027).
  * Lỗi giữ theo từng dòng (UI state, không phải dữ liệu server) tới lần bấm sau của dòng đó.
  */
 export function useLoadIssue() {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const search: object = useSearch({ strict: false });
   const [failures, setFailures] = useState<Readonly<Record<string, LoadFailure>>>({});
   const mutation = useMutation({
     mutationFn: (issueId: string) => postLoadIssue(issueId),
@@ -36,7 +38,7 @@ export function useLoadIssue() {
     load: (issueId: string) =>
       mutation.mutate(issueId, {
         onSuccess: (result: LoadIssueResult) => {
-          if (result.kind !== "failed") void navigate({ to: "/issues/$id", params: { id: result.issueId } });
+          if (result.kind !== "failed") void navigate(issuePanelNav("/backlog", search, result.issueId));
         },
       }),
     pendingId: mutation.isPending ? mutation.variables : null,

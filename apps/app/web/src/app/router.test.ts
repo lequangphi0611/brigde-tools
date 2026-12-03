@@ -62,6 +62,7 @@ describe("route của Issue Translator (URL đã khoá bởi toast ADR-0005 và 
         expect(loc.search).toEqual({ state: "all", q: "課題", issue: id });
         expect(loc.maskedLocation?.href).toBe(`/issues/${encodeURIComponent(id)}`);
         expect(loc.unmaskOnReload).toBe(true);
+        expect(loc.maskedLocation?.unmaskOnReload).toBe(true);
       }
     });
 

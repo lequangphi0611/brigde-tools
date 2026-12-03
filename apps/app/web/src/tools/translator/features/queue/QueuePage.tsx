@@ -1,3 +1,4 @@
+import { getRouteApi } from "@tanstack/react-router";
 import { useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconPause, IconPlay, IconWarn } from "../../../../shared/ui/Icons.tsx";
@@ -6,6 +7,7 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { QueueDto, QueueJobState, QueueRowDto } from "./api.ts";
 import { confirmKindOf, groupEmptyText, groupHeading, isQueueEmpty, type RowErrorKind } from "./queue-labels.ts";
+import { IssuePanel } from "../issue-reader/index.ts";
 import { QueueRow } from "./QueueRow.tsx";
 import { useQueue, useQueueActions } from "./use-queue.ts";
 import styles from "./QueuePage.module.css";
@@ -16,7 +18,10 @@ const GROUP_NOTE: Readonly<Partial<Record<QueueJobState, string>>> = {
 };
 
 /** Trang `/queue` (006b): ba nhóm job, huỷ/dừng/dịch lại, tạm dừng hàng đợi. Tự làm mới 3s. */
+const route = getRouteApi("/queue");
+
 export function QueuePage() {
+  const { issue: panelIssue } = route.useSearch();
   const { value, retry } = useQueue();
   const actions = useQueueActions();
   const [confirmJobId, setConfirmJobId] = useState<number | null>(null);
@@ -69,6 +74,7 @@ export function QueuePage() {
                 key={row.jobId}
                 row={row}
                 now={now}
+                panelCurrent={panelIssue === row.issueId}
                 position={group === "waiting" ? i + 1 : null}
                 confirming={confirmJobId === row.jobId}
                 confirmPending={actions.cancel.isPending && actions.cancel.variables === row.issueId}
@@ -119,6 +125,7 @@ export function QueuePage() {
         </Notice>
       ) : null}
       {data !== null ? <QueueBody data={data} refreshError={value.state === "ok" && value.refreshError} pauseFailed={(actions.pause.isError || actions.resume.isError) && !toggling} renderGroup={renderGroup} /> : null}
+      {panelIssue !== undefined ? <IssuePanel issueId={panelIssue} list="/queue" /> : null}
     </PageLayout>
   );
 }

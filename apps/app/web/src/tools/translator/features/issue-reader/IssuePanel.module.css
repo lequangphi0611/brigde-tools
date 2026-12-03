@@ -1,0 +1,26 @@
+.backdrop { position: fixed; inset: 0; z-index: 40; background: var(--scrim); }
+/* Gốc hộp thoại đứng yên ở vị trí cuối (e2e đo toạ độ ngay khi hiện). */
+.panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 41; width: min(var(--panel-max), calc(100% - var(--sidebar-width) - var(--panel-peek))); overflow: hidden; outline: none; }
+.sheet { height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); border-left: 1px solid var(--border); font-family: var(--font-sans); font-size: 15px; line-height: 24px; }
+.topbar { flex: none; min-height: var(--topbar-h); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-subtle); background: var(--bg); }
+.ref { margin: 0; }
+.keys { margin: 0; color: var(--ink-muted); }
+.keys kbd { padding: 0 var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-1); font-family: var(--font-mono); font-size: 12px; }
+.actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.divider { width: 1px; height: 20px; background: var(--border-subtle); }
+.body { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: var(--space-6) var(--space-6) var(--space-8); }
+
+@media (max-width: 899px) {
+  .panel { width: 100%; }
+  .sheet { border-left: 0; }
+  .keys { display: none; }
+  .body { padding: var(--space-4); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: panelIn 180ms ease-out; }
+  .backdrop { animation: scrimIn 180ms ease-out; }
+}
+/* Hiện dần từ mép phải bằng clip-path (không dùng transform: toạ độ và scrollWidth của gốc hộp thoại phải đúng ngay khi hiện, e2e đo ngay). */
+@keyframes panelIn { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes scrimIn { from { opacity: 0; } to { opacity: 1; } }

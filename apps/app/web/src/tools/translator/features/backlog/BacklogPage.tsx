@@ -8,6 +8,7 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
 import type { BacklogDto, BacklogState } from "./api.ts";
+import { IssuePanel } from "../issue-reader/index.ts";
 import { BacklogFilters } from "./BacklogFilters.tsx";
 import { BacklogRow } from "./BacklogRow.tsx";
 import { emptyCopy, projectName, projectRefLabel, scanLine, truncatedLine } from "./backlog-labels.ts";
@@ -56,6 +57,8 @@ export function BacklogPage() {
               q={q}
               busy={stale}
               requestedSeq={search.project}
+              search={search}
+              panelIssue={search.issue}
               now={now}
               pendingId={pendingId}
               failureOf={failureOf}
@@ -67,6 +70,7 @@ export function BacklogPage() {
           </>
         ) : null}
       </div>
+      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/backlog" /> : null}
     </PageLayout>
   );
 }
@@ -78,6 +82,8 @@ interface BodyProps {
   /** Đang hiện dữ liệu của bộ lọc trước (keepPreviousData): giữ nguyên danh sách, chỉ đánh dấu `aria-busy`. */
   readonly busy: boolean;
   readonly requestedSeq: number | undefined;
+  readonly search: object;
+  readonly panelIssue: string | undefined;
   readonly now: Date;
   readonly pendingId: string | null;
   readonly failureOf: ReturnType<typeof useLoadIssue>["failureOf"];
@@ -87,7 +93,7 @@ interface BodyProps {
   readonly onQChange: (q: string) => void;
 }
 
-function Body({ data, state, q, busy, requestedSeq, now, pendingId, failureOf, onLoad, onProjectChange, onStateChange, onQChange }: BodyProps) {
+function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pendingId, failureOf, onLoad, onProjectChange, onStateChange, onQChange }: BodyProps) {
   const { project } = data;
   if (project === null) {
     return (
@@ -147,7 +153,7 @@ function Body({ data, state, q, busy, requestedSeq, now, pendingId, failureOf, o
           ) : (
             <ul className={styles.list} data-testid="backlog-list">
               {data.rows.map((r) => (
-                <BacklogRow key={r.id} row={r} now={now} pending={pendingId === r.id} busy={pendingId !== null} failure={failureOf(r.id)} onLoad={onLoad} />
+                <BacklogRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} pending={pendingId === r.id} busy={pendingId !== null} failure={failureOf(r.id)} onLoad={onLoad} />
               ))}
             </ul>
           )}
