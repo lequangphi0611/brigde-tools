@@ -61,12 +61,17 @@ export interface TrackingRepository {
   setIssueClosed(issueId: string, closed: boolean): void;
   /** Chỉ đọc (008): issue đã tải nội dung (`contentsLoaded`) của MỌI project, `ghUpdatedAt` giảm dần (so bằng thời điểm), rồi `id`; tối đa `limit`. */
   listRecentIssues(limit: number): StoredIssue[];
+  /**
+   * Chỉ đọc (010): mọi issue đã tải nội dung (`contentsLoaded`) của mọi project, theo id (read model tự sắp).
+   * Có `onBoardOfProject` thì chỉ issue có `project_issue` của project đó với `onBoard = true`, project đang theo dõi (`removedAt = null`).
+   */
+  listLoadedIssues(filter?: { onBoardOfProject?: string }): StoredIssue[];
   /** Đặt `listening` (006b): `false` = không theo dõi, `null` = theo dõi (mặc định). Issue không tồn tại thì không làm gì. */
   setListening(issueId: string, listening: boolean | null): void;
   /** Chèn hoặc ghi đè các trường của issue, trừ project gốc (`projectId` chỉ ghi lần chèn đầu), read state và `listening` (có hàm riêng). */
   saveIssue(issue: StoredIssue): void;
   listContents(issueId: string): Array<Content & { issueId: string }>;
-  /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua), một câu truy vấn. */
+  /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua); chia lô 500 id mỗi câu truy vấn. */
   listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }>;
   /** Chèn hoặc cập nhật (theo `Content.id`); không xoá content nào. */
   upsertContents(issueId: string, contents: readonly Content[]): void;

@@ -313,6 +313,22 @@ export class SqliteTrackingRepository implements TrackingRepository {
       .slice(0, Math.max(0, limit));
   }
 
+  listLoadedIssues(filter: { onBoardOfProject?: string } = {}): StoredIssue[] {
+    const rows =
+      filter.onBoardOfProject === undefined
+        ? (this.db.raw.prepare("SELECT * FROM issue WHERE contents_loaded = 1 ORDER BY id").all() as unknown as IssueRow[])
+        : (this.db.raw
+            .prepare(
+              `SELECT i.* FROM issue i
+               JOIN project_issue pi ON pi.issue_id = i.id AND pi.project_id = ? AND pi.on_board = 1
+               JOIN tracked_project p ON p.id = pi.project_id AND p.removed_at IS NULL
+               WHERE i.contents_loaded = 1
+               ORDER BY i.id`,
+            )
+            .all(filter.onBoardOfProject) as unknown as IssueRow[]);
+    return rows.map(toIssue);
+  }
+
   setListening(issueId: string, listening: boolean | null): void {
     this.db.raw.prepare("UPDATE issue SET listening = ? WHERE id = ?").run(listening === null ? null : listening ? 1 : 0, issueId);
   }
@@ -345,12 +361,16 @@ export class SqliteTrackingRepository implements TrackingRepository {
   }
 
   listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }> {
-    if (issueIds.length === 0) return [];
-    const marks = issueIds.map(() => "?").join(", ");
-    const rows = this.db.raw
-      .prepare(`SELECT * FROM content WHERE kind = 'title' AND issue_id IN (${marks}) ORDER BY rowid`)
-      .all(...issueIds) as unknown as ContentRow[];
-    return rows.map(toContent);
+    const out: Array<Content & { issueId: string }> = [];
+    for (let i = 0; i < issueIds.length; i += 500) {
+      const chunk = issueIds.slice(i, i + 500);
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT * FROM content WHERE kind = 'title' AND issue_id IN (${marks}) ORDER BY rowid`)
+        .all(...chunk) as unknown as ContentRow[];
+      out.push(...rows.map(toContent));
+    }
+    return out;
   }
 
   upsertContents(issueId: string, contents: readonly Content[]): void {
