@@ -310,11 +310,11 @@ test("AC-14 Tìm trên Backlog", async ({ page, harness }) => {
 
   await input.fill("古い");
   await expect(page.getByTestId("backlog-row")).toHaveCount(1, T10);
-  expect(await bRowIds(page)).toEqual(["I_E"]);
+  await expect.poll(() => bRowIds(page), T10).toEqual(["I_E"]);
 
   await input.fill("đăng nhập");
   await expect(page.getByTestId("backlog-row")).toHaveCount(1, T10);
-  expect(await bRowIds(page)).toEqual(["I_A"]);
+  await expect.poll(() => bRowIds(page), T10).toEqual(["I_A"]);
 
   await input.fill("không có");
   await expect(page.getByTestId("backlog-no-results")).toBeVisible(T10);
@@ -331,5 +331,5 @@ test("AC-14 Tìm trên Backlog", async ({ page, harness }) => {
   await page.getByTestId("backlog-search-clear").click();
   await expect(page).not.toHaveURL(/q=/);
   await expect(page.getByTestId("backlog-row")).toHaveCount(3, T10);
-  expect(await bRowIds(page)).toEqual(["I_A", "I_D", "I_E"]);
+  await expect.poll(() => bRowIds(page), T10).toEqual(["I_A", "I_D", "I_E"]);
 });
