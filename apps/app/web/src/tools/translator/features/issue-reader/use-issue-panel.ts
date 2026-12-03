@@ -9,7 +9,10 @@ import { PANEL_HISTORY_FLAG, type IssuePanelList } from "./issue-panel-nav.ts";
  */
 export function useCloseIssuePanel(list: IssuePanelList): () => void {
   const router = useRouter();
+  const closingRef = useRef(false);
   return () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
     // Vị trí thật (route danh sách), không phải vị trí mặt nạ của `history.location`: history chỉ giữ state thật trong `__tempLocation`.
     const state = router.state.location.state as unknown as Record<string, unknown>;
     if (state[PANEL_HISTORY_FLAG] === true) {
@@ -49,15 +52,18 @@ export function useModalPanel(panelRef: { readonly current: HTMLElement | null }
 
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === "Escape") {
+        if (e.isComposing) return;
         e.preventDefault();
-        closeRef.current();
+        if (!e.repeat) closeRef.current();
         return;
       }
       if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
       const panel = panelRef.current;
       if (panel === null) return;
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(visible);
-      const target = trapTarget(items.length, items.indexOf(document.activeElement as HTMLElement), e.shiftKey);
+      const active = document.activeElement as HTMLElement | null;
+      const stray = active !== null && active !== panel && panel.contains(active) && !items.includes(active);
+      const target = trapTarget(items.length, active === null ? -1 : items.indexOf(active), e.shiftKey, stray);
       if (target === null) return;
       e.preventDefault();
       (target === "first" ? items[0] : items[items.length - 1])?.focus();
@@ -76,7 +82,11 @@ export function useModalPanel(panelRef: { readonly current: HTMLElement | null }
       }
       const main = document.querySelector<HTMLElement>("main");
       if (main !== null) {
-        main.setAttribute("tabindex", "-1");
+        const had = main.hasAttribute("tabindex");
+        if (!had) {
+          main.setAttribute("tabindex", "-1");
+          main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+        }
         main.focus({ preventScroll: true });
       }
     };

@@ -60,7 +60,6 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
     <>
       <div className={styles.backdrop} data-testid="issue-panel-backdrop" aria-hidden="true" onClick={close} />
       <IssueReader
-        key={issueId}
         issueId={issueId}
         notFoundAction={<Button variant="secondary" data-testid="issue-not-found-close" onClick={close}>Quay lại danh sách</Button>}
         frame={({ label, controls, mode, children }) => (
@@ -91,7 +90,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
                 </IconButton>
               </div>
             </div>
-            <div className={styles.body} data-testid="issue-page" data-view-mode={mode}>
+            <div key={issueId} className={styles.body} data-testid="issue-page" data-view-mode={mode}>
               {children}
             </div>
             </div>

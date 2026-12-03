@@ -18,6 +18,10 @@ describe("trapTarget", () => {
     expect(trapTarget(3, -1, false)).toBe("first");
     expect(trapTarget(3, -1, true)).toBe("last");
   });
+  it("focus ở phần tử trong panel nhưng ngoài dãy (vd. vùng cuộn được): để trình duyệt tự đi", () => {
+    expect(trapTarget(3, -1, false, true)).toBeNull();
+    expect(trapTarget(3, -1, true, true)).toBeNull();
+  });
   it("một phần tử duy nhất: luôn giữ ở đó", () => {
     expect(trapTarget(1, 0, false)).toBe("first");
     expect(trapTarget(1, 0, true)).toBe("last");
