@@ -128,7 +128,8 @@ Thứ tự làm (user chốt 2026-12-01; R1 chèn trước 011 ngày 2026-12-02)
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 020 | Cài / gỡ chạy nền khi đăng nhập (Task Scheduler), cổng cố định. Phần "chỉ một instance" đã chuyển sang 007a (2026-12-01, ADR-0015); có thể bật thêm tuỳ chọn "Do not start a new instance" của Task Scheduler | vận hành | – | S | M2 (cần 005c: `pnpm start`), 007a |
+| 020a | (Tách từ 020, user chốt 2026-12-03; kéo lên làm trước 014a) Chạy nền khi đăng nhập: lệnh cài / gỡ / dừng / chạy task Task Scheduler chạy app ẩn, cổng cố định; thư mục cài cố định (`C:\tools\bridge-tools`) với `releases\<giờ>` + `current.txt` (task đọc `current.txt`); lệnh cài lần đầu từ thư mục giải nén tay; tạo `Deploy Bridge Tools.cmd` trên Desktop (dùng ở 020b); dòng `[startup] version=<ghi lúc build>` trong log và trên `/status`; **README vận hành cho user** (cài lần đầu, dừng/chạy, gỡ, xem log/tình trạng) | vận hành | ít | M | 007a, 009 |
+| 020b | (Tách từ 020) Deploy từ zip tự tải: `pnpm deploy-zip [đường dẫn]` (mặc định tìm `brigde-tools*.zip` mới nhất trong Downloads, hỏi xác nhận, từ chối zip cũ hơn bản đang chạy), tự giải nén bằng `tar.exe` vào `releases\<giờ>`, `pnpm install --frozen-lockfile` + `pnpm build` khi bản cũ vẫn chạy, dừng task + chờ khoá 007a nhả, backup `app.db`, trỏ `current.txt`, chạy lại, health check, không lên thì tự rollback (khôi phục DB + bản cũ), giữ 3 bản; `pnpm deploy-rollback`; dòng `[deploy] OK\|FAIL <bước>`; bổ sung README vận hành (deploy, rollback) | vận hành | – | M | 020a |
 | 021 | Hướng dẫn cài đặt lần đầu (gh, Claude CLI, file cấu hình) và trang tình trạng đầy đủ (chuyển từ 009 ở GATE 1, 2026-12-02: toast khi app hỏng, đếm toast lỗi, nút "Thử dịch mẫu" gọi `claude -p` thật). (Ghi chú 2026-12-01: phần hướng dẫn cài đặt lần đầu có thể gộp vào wizard onboarding của 013) | vận hành | có | S | 009 |
 
 **Nghiệm thu MVP (trên máy thật, có checklist ghi lại):**
