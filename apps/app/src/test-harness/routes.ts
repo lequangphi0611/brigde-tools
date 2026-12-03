@@ -157,6 +157,13 @@ export function testHarnessRoutes(deps: {
     deps.scriptedTranslator.failNext(count, reason);
     return c.json({ ok: true });
   });
+  /** Bản dịch cố định theo text nguồn (010): body `{ outputs: Record<string, string> }`, thay toàn bộ bản đã nạp; sai dạng → 400; `/reset` xoá. */
+  r.post("/translator/outputs", async (c) => {
+    const body = z.object({ outputs: z.record(z.string(), z.string()) }).strict().safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "bad_request" }, 400);
+    deps.scriptedTranslator.setOutputs(body.data.outputs);
+    return c.json({ ok: true });
+  });
   /** Giữ các lần dịch kế tiếp (treo tới `release`). */
   r.post("/translator/hold", (c) => {
     deps.scriptedTranslator.hold();

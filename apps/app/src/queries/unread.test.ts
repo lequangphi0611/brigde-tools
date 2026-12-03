@@ -76,7 +76,7 @@ describe("IssueListQuery / IssuePageQuery mở rộng read state (006b)", () => 
     tracking.saveIssue(issue("A"));
     tracking.saveIssue(issue("B", { ghUpdatedAt: at(-10) }));
     tracking.updateReadState("A", { unreadSince: at(1), lastTranslatedAt: at(1) });
-    const rows = list.recent();
+    const rows = list.list().issues;
     expect(rows.map((r) => [r.id, r.unread, r.lastTranslatedAt])).toEqual([["A", true, at(1)], ["B", false, null]]);
     expect(page.get("A")?.read).toEqual({ unread: true, lastTranslatedAt: at(1) });
     expect(page.get("B")?.read).toEqual({ unread: false, lastTranslatedAt: null });

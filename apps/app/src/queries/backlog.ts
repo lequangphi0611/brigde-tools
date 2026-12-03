@@ -1,7 +1,8 @@
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
-import { titleContentId } from "../contexts/tracking/domain/content.ts";
+import { titleContentId, type Content } from "../contexts/tracking/domain/content.ts";
 import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
+import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 
 /** Số dòng tối đa trả về sau lọc (023); `total` vẫn là số dòng sau lọc. */
@@ -39,6 +40,8 @@ export interface BacklogView {
   readonly counts: { readonly open: number; readonly closed: number };
   readonly total: number;
   readonly rows: readonly BacklogRow[];
+  /** Từ khoá đã cắt khoảng trắng (010); có `q` thì `counts` và `total` tính sau tìm. */
+  readonly filter: { readonly q: string | null };
 }
 
 const info = (p: TrackedProject): BacklogProjectInfo => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number });
@@ -50,31 +53,61 @@ const info = (p: TrackedProject): BacklogProjectInfo => ({ seq: p.seq, title: p.
 export class BacklogQuery {
   constructor(private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork }) {}
 
-  get(input: { project?: number; state?: BacklogState } = {}): BacklogView {
+  get(input: { project?: number; state?: BacklogState; q?: string } = {}): BacklogView {
     const { tracking, jobs, unitOfWork } = this.deps;
     const state = input.state ?? "open";
+    const q = input.q?.trim() ? input.q.trim() : null;
+    const search = q === null ? null : parseIssueSearch(q);
     return unitOfWork.run((): BacklogView => {
       const active = tracking.listProjects();
       const projects = active.map(info);
       const selected = input.project === undefined ? active[0] : active.find((p) => p.seq === input.project);
-      if (!selected) return { projects, project: null, state, counts: { open: 0, closed: 0 }, total: 0, rows: [] };
+      if (!selected) return { projects, project: null, state, counts: { open: 0, closed: 0 }, total: 0, rows: [], filter: { q } };
 
-      const all = tracking.listOnBoard(selected.id);
-      const counts = { open: all.filter((r) => !r.closedOnBoard).length, closed: all.filter((r) => r.closedOnBoard).length };
+      const onBoardRows = tracking.listOnBoard(selected.id);
+      const titlesOf = (ids: readonly string[]) =>
+        new Map(
+          tracking
+            .listTitles(ids)
+            .filter((c) => c.id === titleContentId(c.issueId))
+            .map((c) => [c.issueId, c] as const),
+        );
+      const translationsOf = (titles: Map<string, { id: string }>) =>
+        new Map(jobs.listTranslations([...titles.values()].map((t) => t.id)).map((t) => [t.contentId, t]));
+
+      // Tìm (010): đọc title + bản dịch của mọi issue đã tải trên board trước khi lọc trạng thái và cắt trần.
+      let titles = new Map<string, Content>();
+      let translations = translationsOf(titles);
+      let all = onBoardRows.map((r) => ({ r, byNumber: false }));
+      if (search) {
+        titles = titlesOf(onBoardRows.filter((r) => r.issue.contentsLoaded).map((r) => r.issue.id));
+        translations = translationsOf(titles);
+        all = [];
+        for (const r of onBoardRows) {
+          const { issue, card } = r;
+          const title = issue.contentsLoaded ? titles.get(issue.id) : undefined;
+          const translation = title ? translations.get(title.id) : undefined;
+          const source = title?.text ?? card?.title;
+          const found = matchIssueSearch(search, {
+            repo: issue.contentsLoaded ? issue.repo : (card?.repo ?? null),
+            number: issue.contentsLoaded ? issue.number : (card?.number ?? null),
+            titles: [source, translation?.text].filter((t): t is string => t !== undefined),
+          });
+          if (found.matched) all.push({ r, byNumber: found.byNumber });
+        }
+      }
+
+      const counts = { open: all.filter((x) => !x.r.closedOnBoard).length, closed: all.filter((x) => x.r.closedOnBoard).length };
       const filtered = all
-        .filter((r) => (state === "all" ? true : state === "closed" ? r.closedOnBoard : !r.closedOnBoard))
-        .map((r) => ({ r, updatedAt: r.card?.ghUpdatedAt ?? r.issue.ghUpdatedAt }))
-        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || (a.r.issue.id < b.r.issue.id ? -1 : a.r.issue.id > b.r.issue.id ? 1 : 0));
+        .filter((x) => (state === "all" ? true : state === "closed" ? x.r.closedOnBoard : !x.r.closedOnBoard))
+        .map((x) => ({ r: x.r, byNumber: x.byNumber, updatedAt: x.r.card?.ghUpdatedAt ?? x.r.issue.ghUpdatedAt }))
+        .sort((a, b) => Number(b.byNumber) - Number(a.byNumber) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || (a.r.issue.id < b.r.issue.id ? -1 : a.r.issue.id > b.r.issue.id ? 1 : 0));
       const shown = filtered.slice(0, BACKLOG_LIMIT);
 
-      const loadedIds = shown.filter((x) => x.r.issue.contentsLoaded).map((x) => x.r.issue.id);
-      const titles = new Map(
-        tracking
-          .listTitles(loadedIds)
-          .filter((c) => c.id === titleContentId(c.issueId))
-          .map((c) => [c.issueId, c] as const),
-      );
-      const translations = new Map(jobs.listTranslations([...titles.values()].map((t) => t.id)).map((t) => [t.contentId, t]));
+      if (!search) {
+        titles = titlesOf(shown.filter((x) => x.r.issue.contentsLoaded).map((x) => x.r.issue.id));
+        translations = translationsOf(titles);
+      }
 
       const rows = shown.map(({ r, updatedAt }): BacklogRow => {
         const { issue, card } = r;
@@ -94,7 +127,7 @@ export class BacklogQuery {
           listening: issue.listening !== false,
         };
       });
-      return { projects, project: { ...info(selected), lastPolledAt: selected.lastPolledAt }, state, counts, total: filtered.length, rows };
+      return { projects, project: { ...info(selected), lastPolledAt: selected.lastPolledAt }, state, counts, total: filtered.length, rows, filter: { q } };
     });
   }
 }

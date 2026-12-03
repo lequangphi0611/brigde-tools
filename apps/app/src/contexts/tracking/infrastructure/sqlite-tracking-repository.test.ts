@@ -80,15 +80,40 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
     expect(repo.getIssue("zzz")).toBeUndefined();
   });
 
-  it("listRecentIssues: mọi project, chỉ issue đã tải nội dung, ghUpdatedAt giảm dần theo thời điểm, có giới hạn", () => {
-    repo.ensureProject({ id: "other", owner: "x", ownerType: "user", number: 2 });
-    repo.saveIssue(issue({ id: "A", contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00Z" }));
-    repo.saveIssue(issue({ id: "B", projectId: "other", contentsLoaded: true, ghUpdatedAt: "2026-11-20T10:00:00.500Z" }));
-    repo.saveIssue(issue({ id: "C", contentsLoaded: true, ghUpdatedAt: "2026-11-20T09:00:00Z" }));
-    repo.saveIssue(issue({ id: "D", contentsLoaded: false, ghUpdatedAt: "2026-11-21T00:00:00Z" }));
-    expect(repo.listRecentIssues(10).map((i) => i.id)).toEqual(["B", "A", "C"]);
-    expect(repo.listRecentIssues(2).map((i) => i.id)).toEqual(["B", "A"]);
-    expect(repo.listRecentIssues(0)).toEqual([]);
+  it("010 listLoadedIssues: mọi issue đã tải; onBoardOfProject loại onBoard false, project đã bỏ, chỉ-có-mốc", () => {
+    const other = "org:fake/2";
+    repo.ensureProject({ id: other, owner: "fake", ownerType: "org", number: 2 });
+    repo.saveIssue(issue({ id: "A", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "B", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "R", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "E", contentsLoaded: false }));
+    repo.saveIssue(issue({ id: "Z", projectId: other, contentsLoaded: true }));
+    repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: other, issueId: "A", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: pid, issueId: "B", closed: true, onBoard: true });
+    repo.saveProjectIssue({ projectId: pid, issueId: "R", closed: false, onBoard: false });
+    repo.saveProjectIssue({ projectId: pid, issueId: "E", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: other, issueId: "Z", closed: false, onBoard: true });
+    const ids = (f?: { onBoardOfProject?: string }) => repo.listLoadedIssues(f).map((i) => i.id);
+    expect(ids()).toEqual(["A", "B", "R", "Z"]);
+    expect(ids({})).toEqual(["A", "B", "R", "Z"]);
+    expect(ids({ onBoardOfProject: pid })).toEqual(["A", "B"]);
+    expect(ids({ onBoardOfProject: other })).toEqual(["A", "Z"]);
+    expect(ids({ onBoardOfProject: "khong-co" })).toEqual([]);
+    db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run("2026-12-01T00:00:00.000Z", other);
+    expect(ids({ onBoardOfProject: other })).toEqual([]);
+  });
+
+  it("010 listTitles chia lô: 1200 id trả đủ 1200 title, [] khi rỗng", () => {
+    const n = 1200;
+    const idsAll = Array.from({ length: n }, (_, i) => `I${i}`);
+    for (const id of idsAll) {
+      repo.saveIssue(issue({ id, contentsLoaded: true }));
+      repo.upsertContents(id, [content(`title:${id}`, `t${id}`, "title")]);
+    }
+    expect(repo.listTitles(idsAll)).toHaveLength(n);
+    expect(new Set(repo.listTitles(idsAll).map((t) => t.issueId)).size).toBe(n);
+    expect(repo.listTitles([])).toEqual([]);
   });
 
   it("content giữ text nguyên văn từng byte (CRLF, emoji, rỗng) và upsert theo id", () => {

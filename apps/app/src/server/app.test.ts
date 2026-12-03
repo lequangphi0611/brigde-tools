@@ -118,6 +118,41 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
   });
 });
 
+describe("010 AC-3 GET /api/issues với tham số lọc", () => {
+  it("200 đúng hình Q-5, mặc định state open", async () => {
+    await seedTranslated("I_A");
+    const res = await app.request("/api/issues");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Object.keys(body).sort()).toEqual(["counts", "filter", "issues", "project", "projects", "total"]);
+    expect(body).toMatchObject({
+      total: 1,
+      counts: { open: 1, closed: 0 },
+      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
+      project: null,
+      filter: { state: "open", project: null, q: null },
+    });
+    expect(body.issues.map((r: { id: string }) => r.id)).toEqual(["I_A"]);
+  });
+
+  it("state=all&project=2&q=%23%2012 → filter echo, q cắt khoảng trắng", async () => {
+    await post("/reset");
+    const body = await (await app.request("/api/issues?state=all&project=2&q=%23%2012")).json();
+    expect(body.filter).toEqual({ state: "all", project: 2, q: "# 12" });
+    expect(body).toMatchObject({ project: null, issues: [], total: 0 });
+    expect((await (await app.request("/api/issues?q=%20%2012%20")).json()).filter.q).toBe("12");
+  });
+
+  it("state sai, project không hợp lệ, q > 200 ký tự → 400 invalid_input; q = 200 vẫn nhận", async () => {
+    for (const q of ["state=xyz", "project=0", "project=abc", "project=1.5", `q=${"a".repeat(201)}`]) {
+      const res = await app.request(`/api/issues?${q}`);
+      expect(res.status, q).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_input" });
+    }
+    expect((await app.request(`/api/issues?q=${"a".repeat(200)}`)).status).toBe(200);
+  });
+});
+
 describe("011 AC-10 POST /api/issues/:id/translate-now", () => {
   const JSON_HEADERS = { "content-type": "application/json" };
   const postNow = (id: string, init: RequestInit = { headers: JSON_HEADERS, body: "{}" }) =>
@@ -295,6 +330,7 @@ describe("023 AC-6 GET /api/backlog", () => {
         id: "I_E", repo: "acme/web", number: 5, url: "https://ghes.example/acme/web/issues/12", titleSource: "古い課題E", titleTranslation: null,
         updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true,
       }],
+      filter: { q: null },
     });
     const closed = await (await app.request("/api/backlog?project=1&state=closed")).json();
     expect(closed).toMatchObject({ state: "closed", total: 0, rows: [], counts: { open: 1, closed: 0 } });
@@ -303,11 +339,28 @@ describe("023 AC-6 GET /api/backlog", () => {
   });
 
   it("project=0, project=abc, state=xyz → 400 invalid_input", async () => {
-    for (const q of ["project=0", "project=abc", "project=-1", "state=xyz", "project=1.5"]) {
+    for (const q of ["project=0", "project=abc", "project=-1", "state=xyz", "project=1.5", `q=${"a".repeat(201)}`]) {
       const res = await app.request(`/api/backlog?${q}`);
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: "invalid_input" });
     }
+  });
+});
+
+describe("010 AC-4 GET /api/backlog?q=", () => {
+  it("q lọc theo số/title thẻ, filter.q echo; q > 200 ký tự → 400", async () => {
+    await post("/reset");
+    await post("/github/issues", [snap("I_E", { number: 5, title: "古い課題E", updatedAt: "2026-12-01T01:00:00Z" })]);
+    await post("/poll");
+    const hit = await (await app.request("/api/backlog?project=1&q=%23%205")).json();
+    expect(hit).toMatchObject({ total: 0, filter: { q: "# 5" } });
+    const num = await (await app.request("/api/backlog?project=1&q=%235")).json();
+    expect(num).toMatchObject({ total: 1, filter: { q: "#5" } });
+    expect(num.rows.map((r: { id: string }) => r.id)).toEqual(["I_E"]);
+    expect((await (await app.request(`/api/backlog?project=1&q=${encodeURIComponent("古い")}`)).json()).total).toBe(1);
+    const bad = await app.request(`/api/backlog?q=${"a".repeat(201)}`);
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: "invalid_input" });
   });
 });
 

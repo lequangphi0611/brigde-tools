@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { normalizeSearchText, searchTextParam, SEARCH_MAX_LENGTH } from "./search-param.ts";
+
+describe("searchTextParam", () => {
+  it("nhận chuỗi, số (?q=12) và đổi về chuỗi", () => {
+    expect(searchTextParam.parse("ログイン")).toBe("ログイン");
+    expect(searchTextParam.parse(12)).toBe("12");
+    expect(searchTextParam.parse("#12")).toBe("#12");
+  });
+  it("vắng hoặc kiểu lạ → undefined", () => {
+    expect(searchTextParam.parse(undefined)).toBeUndefined();
+    expect(searchTextParam.parse({ a: 1 })).toBeUndefined();
+    expect(searchTextParam.parse(true)).toBeUndefined();
+  });
+  it("không cắt đôi cặp surrogate ở biên 200", () => {
+    const out = searchTextParam.parse("a".repeat(199) + "😀😀")!;
+    expect(out).toBe("a".repeat(199));
+    expect(searchTextParam.parse("a".repeat(198) + "😀😀")).toBe("a".repeat(198) + "😀");
+  });
+  it("cắt ở 200 ký tự", () => {
+    expect(searchTextParam.parse("a".repeat(500))).toHaveLength(SEARCH_MAX_LENGTH);
+  });
+});
+
+describe("normalizeSearchText", () => {
+  it("cắt khoảng trắng hai đầu, rỗng → undefined", () => {
+    expect(normalizeSearchText("  #12 ")).toBe("#12");
+    expect(normalizeSearchText("   ")).toBeUndefined();
+    expect(normalizeSearchText("")).toBeUndefined();
+    expect(normalizeSearchText(undefined)).toBeUndefined();
+  });
+});

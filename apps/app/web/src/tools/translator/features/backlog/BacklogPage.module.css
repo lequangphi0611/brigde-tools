@@ -10,3 +10,4 @@
 .message svg { color: var(--ink-muted); margin-bottom: var(--space-2); }
 .message p { margin: 0; }
 .message a { margin-top: var(--space-2); color: var(--ai); }
+.message button { margin-top: var(--space-3); }

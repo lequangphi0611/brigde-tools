@@ -306,3 +306,33 @@ describe("013a AC-16 harness nhiều project", () => {
     }
   });
 });
+
+describe("010 AC-15 POST /__test__/translator/outputs", () => {
+  it("bản dịch cố định áp cho title khớp, mục khác giữ tiền tố [vi]; sai dạng → 400; reset xoá", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = async (path: string, body?: unknown) =>
+      app.request(`/__test__${path}`, { method: "POST", ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    const translated = (id: string) => (deps.storage.raw.prepare("SELECT text FROM content_translation WHERE content_id = ?").get(`title:${id}`) as { text: string } | undefined)?.text;
+    expect((await post("/translator/outputs", { outputs: "x" })).status).toBe(400);
+    expect((await post("/translator/outputs", { outputs: { a: 1 } })).status).toBe(400);
+    expect((await post("/translator/outputs", { outputs: { "ログイン画面が崩れる": "Màn hình đăng nhập bị vỡ" } })).status).toBe(200);
+    const A = { ...snap("A", "2026-11-20T10:00:00Z"), title: "ログイン画面が崩れる" };
+    const D = { ...snap("D", "2026-11-20T10:00:00Z"), number: 2, title: "別の課題D" };
+    await post("/github/issues", []);
+    await post("/poll");
+    await post("/github/issues", [A, D]);
+    await post("/poll");
+    await post("/translate");
+    expect(translated("A")).toBe("Màn hình đăng nhập bị vỡ");
+    expect(translated("D")).toBe("[vi] 別の課題D");
+
+    await post("/reset");
+    await post("/github/issues", []);
+    await post("/poll");
+    await post("/github/issues", [A]);
+    await post("/poll");
+    await post("/translate");
+    expect(translated("A")).toBe("[vi] ログイン画面が崩れる");
+  });
+});

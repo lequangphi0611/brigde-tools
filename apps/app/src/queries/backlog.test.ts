@@ -159,3 +159,71 @@ describe("023 AC-5 BacklogQuery", () => {
     expect(db.raw.prepare("SELECT total_changes() n").get()).toEqual(before);
   });
 });
+
+describe("010 AC-4 BacklogQuery có tìm", () => {
+  function seedSearch() {
+    addProject(P1, 1, "Board 1");
+    addIssue("E", { updatedAt: "2026-12-01T00:00:00Z" });
+    card("E", { ghUpdatedAt: "2026-12-01T01:00:00Z", title: "古い課題E" });
+    addIssue("A", { loaded: true, updatedAt: "2026-12-01T03:00:00Z" });
+    tracking.upsertContents("A", [title("A", "ログイン画面が崩れる")]);
+    addIssue("D", { loaded: true, updatedAt: "2026-12-01T02:00:00Z" });
+    tracking.upsertContents("D", [title("D", "別の課題D")]);
+    addIssue("C", { updatedAt: "2026-12-01T00:30:00Z" });
+    card("C", { number: 7, title: "閉じた課題C", ghUpdatedAt: "2026-12-01T00:30:00Z" });
+    addIssue("N", { updatedAt: "2026-12-01T00:10:00Z" });
+    for (const id of ["E", "A", "D", "N"]) onBoard(P1, id);
+    onBoard(P1, "C", true);
+    jobs.enqueue({ projectId: P1, issueId: "A", contentIds: ["title:A"], reason: "new_issue", occurredAt: T });
+    jobs.complete(jobs.claimNext(T)!.id, [{ contentId: "title:A", issueId: "A", sourceHash: contentHash("ログイン画面が崩れる"), text: "Màn hình đăng nhập bị vỡ", model: null, translatedAt: T }]);
+  }
+
+  it("#5 → E (thẻ), counts và total sau tìm, filter.q", () => {
+    seedSearch();
+    const v = query.get({ project: 1, state: "all", q: "#5" });
+    expect(ids(v)).toEqual(["E"]);
+    expect(v.total).toBe(1);
+    expect(v.counts).toEqual({ open: 1, closed: 0 });
+    expect(v.filter).toEqual({ q: "#5" });
+  });
+
+  it("title thẻ, bản dịch title, title đã tải chưa dịch", () => {
+    seedSearch();
+    expect(ids(query.get({ project: 1, state: "all", q: "古い" }))).toEqual(["E"]);
+    expect(ids(query.get({ project: 1, state: "all", q: "đăng nhập" }))).toEqual(["A"]);
+    expect(ids(query.get({ project: 1, state: "all", q: "別の" }))).toEqual(["D"]);
+  });
+
+  it("counts tính sau tìm, trước lọc trạng thái", () => {
+    seedSearch();
+    const v = query.get({ project: 1, state: "open", q: "閉じた" });
+    expect(v.rows).toEqual([]);
+    expect(v.counts).toEqual({ open: 0, closed: 1 });
+    expect(v.total).toBe(0);
+  });
+
+  it("N (không có thẻ, chưa tải) không khớp q nào khác null", () => {
+    seedSearch();
+    for (const q of ["N", "12", "#5", "課題", "acme/web#5"]) expect(ids(query.get({ project: 1, state: "all", q }))).not.toContain("N");
+    expect(ids(query.get({ project: 1, state: "all" }))).toContain("N");
+  });
+
+  it("q=12: dòng khớp số đứng trước dòng chỉ khớp title mới hơn (Q-1)", () => {
+    addProject(P1, 1, "Board 1");
+    addIssue("OLD", { updatedAt: "2026-12-01T00:00:00Z" });
+    card("OLD", { number: 12, title: "古い課題", ghUpdatedAt: "2026-12-01T00:00:00Z" });
+    addIssue("NEW", { updatedAt: "2026-12-01T05:00:00Z" });
+    card("NEW", { number: 40, title: "12月の障害", ghUpdatedAt: "2026-12-01T05:00:00Z" });
+    onBoard(P1, "OLD");
+    onBoard(P1, "NEW");
+    expect(ids(query.get({ project: 1, q: "12" }))).toEqual(["OLD", "NEW"]);
+  });
+
+  it("không q (hoặc q rỗng) → giống hệt 023, filter.q null", () => {
+    seedSearch();
+    const base = query.get({ project: 1, state: "all" });
+    expect(base.filter).toEqual({ q: null });
+    expect(base.rows).toHaveLength(5);
+    expect(query.get({ project: 1, state: "all", q: "   " })).toEqual(base);
+  });
+});

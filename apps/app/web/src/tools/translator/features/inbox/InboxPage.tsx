@@ -1,17 +1,27 @@
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconInbox } from "../../../../shared/ui/Icons.tsx";
+import { IconInbox, IconSearch } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
+import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
+import { InboxFilters } from "./InboxFilters.tsx";
+import { dataFilters, filtersFromSearch, listKind, projectNotFound, searchFromFilters, truncatedLine } from "./inbox-search.ts";
 import { IssueRow } from "./IssueRow.tsx";
 import { useIssueList } from "./use-issue-list.ts";
 import styles from "./InboxPage.module.css";
 
-/** Danh sách tối thiểu ở `/` (008): issue đã tải nội dung, mới cập nhật trước. 010 thay thế bằng Inbox đầy đủ. */
+const route = getRouteApi("/");
+
+/** Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, lọc project, tìm theo số / title; mới cập nhật trước. */
 export function InboxPage() {
-  const { value, retry } = useIssueList();
-  const rows = value.state === "ok" ? value.data : null;
-  const now = new Date();
+  const search = route.useSearch();
+  const navigate = useNavigate();
+  const filters = filtersFromSearch(search);
+  const { value, retry, stale } = useIssueList(filters);
+
+  const go = (next: Filters, replace: boolean): void => void navigate({ to: "/", search: searchFromFilters(next), replace });
 
   return (
     <PageLayout topbar={<TopbarTitle>Inbox</TopbarTitle>}>
@@ -21,21 +31,90 @@ export function InboxPage() {
           <p>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
         </Notice>
       ) : null}
-      {rows !== null && rows.length === 0 ? (
+      {value.state === "ok" ? (
+        <Body
+          data={value.data}
+          filters={filters}
+          busy={stale}
+          onQChange={(q) => go({ ...filters, q }, true)}
+          onProjectChange={(project) => go({ ...filters, project }, false)}
+          onStateChange={(state) => go({ ...filters, state }, false)}
+        />
+      ) : null}
+    </PageLayout>
+  );
+}
+
+interface BodyProps {
+  readonly data: IssueListDto;
+  readonly filters: Filters;
+  readonly busy: boolean;
+  readonly onQChange: (q: string) => void;
+  readonly onProjectChange: (seq: number | undefined) => void;
+  readonly onStateChange: (state: Filters["state"]) => void;
+}
+
+function Body({ data, filters, busy, onQChange, onProjectChange, onStateChange }: BodyProps) {
+  const now = new Date();
+  // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
+  const shown = dataFilters(data);
+  const missing = projectNotFound(data);
+  if (missing !== null) {
+    return (
+      <section aria-label="Danh sách issue" className={styles.list}>
+        <div className={styles.message} data-testid="inbox-project-not-found">
+          <p className="t-body-strong">Không tìm thấy project.</p>
+          <p className={`${styles.muted} t-meta`}>Project #{missing} không có trong danh sách đang theo dõi.</p>
+          <Link to="/" search={{}}>Xem mọi project</Link>
+        </div>
+      </section>
+    );
+  }
+  const kind = listKind(data, shown.q);
+  const showAll = (): void => onStateChange("all");
+  const copy: NoResultsCopy | null =
+    kind !== "no-results" ? null : shown.q !== "" ? searchNoResultsCopy(shown.q, shown.state, data.counts) : stateNoResultsCopy(shown.state === "closed" ? "closed" : "open");
+
+  return (
+    <section aria-label="Danh sách issue" className={styles.list} aria-busy={busy ? "true" : undefined}>
+      <InboxFilters
+        q={filters.q}
+        projects={data.projects}
+        selectedSeq={filters.project}
+        state={filters.state}
+        counts={data.counts}
+        showSearchAndState={kind !== "empty"}
+        onQChange={onQChange}
+        onProjectChange={onProjectChange}
+        onStateChange={onStateChange}
+      />
+      {shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
+      {kind === "empty" ? (
         <div className={styles.empty}>
           <IconInbox size={28} strokeWidth={1.25} />
           <p className="t-body-strong" data-testid="inbox-empty">Chưa có issue nào.</p>
           <p className={`${styles.muted} t-meta`}>Issue sẽ hiện ở đây khi app tải nội dung của issue từ board.</p>
         </div>
       ) : null}
-      {rows !== null && rows.length > 0 ? (
+      {copy !== null ? (
+        <div className={styles.message} data-testid="inbox-no-results" data-reason={shown.q !== "" ? "search" : "state"}>
+          <IconSearch size={28} strokeWidth={1.25} />
+          <p className="t-body-strong">{copy.title}</p>
+          <p className={`${styles.muted} t-meta`}>{copy.detail}</p>
+          {copy.showAll ? <Button variant="secondary" data-testid="inbox-no-results-show-all" onClick={showAll}>Xem Tất cả</Button> : null}
+        </div>
+      ) : null}
+      {kind === "list" ? (
         <>
           <p className={`${styles.sub} t-meta`}>Issue đã tải nội dung, mới cập nhật trước.</p>
+          {data.total > data.issues.length ? (
+            <p role="note" className={`${styles.sub} t-meta`} data-testid="inbox-truncated">{truncatedLine(data.issues.length, data.total)}</p>
+          ) : null}
           <ul className={styles.rows}>
-            {rows.map((r) => <IssueRow key={r.id} row={r} now={now} />)}
+            {data.issues.map((r) => <IssueRow key={r.id} row={r} now={now} />)}
           </ul>
         </>
       ) : null}
-    </PageLayout>
+    </section>
   );
 }
