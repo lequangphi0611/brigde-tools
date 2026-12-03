@@ -330,6 +330,7 @@ describe("023 AC-6 GET /api/backlog", () => {
         id: "I_E", repo: "acme/web", number: 5, url: "https://ghes.example/acme/web/issues/12", titleSource: "古い課題E", titleTranslation: null,
         updatedAt: "2026-12-01T01:00:00Z", closedOnBoard: false, contentsLoaded: false, listening: true,
       }],
+      filter: { q: null },
     });
     const closed = await (await app.request("/api/backlog?project=1&state=closed")).json();
     expect(closed).toMatchObject({ state: "closed", total: 0, rows: [], counts: { open: 1, closed: 0 } });
@@ -338,11 +339,28 @@ describe("023 AC-6 GET /api/backlog", () => {
   });
 
   it("project=0, project=abc, state=xyz → 400 invalid_input", async () => {
-    for (const q of ["project=0", "project=abc", "project=-1", "state=xyz", "project=1.5"]) {
+    for (const q of ["project=0", "project=abc", "project=-1", "state=xyz", "project=1.5", `q=${"a".repeat(201)}`]) {
       const res = await app.request(`/api/backlog?${q}`);
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: "invalid_input" });
     }
+  });
+});
+
+describe("010 AC-4 GET /api/backlog?q=", () => {
+  it("q lọc theo số/title thẻ, filter.q echo; q > 200 ký tự → 400", async () => {
+    await post("/reset");
+    await post("/github/issues", [snap("I_E", { number: 5, title: "古い課題E", updatedAt: "2026-12-01T01:00:00Z" })]);
+    await post("/poll");
+    const hit = await (await app.request("/api/backlog?project=1&q=%23%205")).json();
+    expect(hit).toMatchObject({ total: 0, filter: { q: "# 5" } });
+    const num = await (await app.request("/api/backlog?project=1&q=%235")).json();
+    expect(num).toMatchObject({ total: 1, filter: { q: "#5" } });
+    expect(num.rows.map((r: { id: string }) => r.id)).toEqual(["I_E"]);
+    expect((await (await app.request(`/api/backlog?project=1&q=${encodeURIComponent("古い")}`)).json()).total).toBe(1);
+    const bad = await app.request(`/api/backlog?q=${"a".repeat(201)}`);
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({ error: "invalid_input" });
   });
 });
 

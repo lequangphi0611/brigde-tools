@@ -34,6 +34,7 @@ const markAllReadBody = z.object({ upTo: isoInstant });
 const backlogQuery = z.object({
   project: z.string().regex(/^[1-9][0-9]{0,8}$/).optional(),
   state: z.enum(["open", "closed", "all"]).optional(),
+  q: z.string().max(200).optional(),
 });
 
 /** `GET /api/issues` (010): `state` ∈ open|closed|all, `project` là số hiệu nguyên dương, `q` tối đa 200 ký tự. */
@@ -174,12 +175,13 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
     }
   });
   api.route("GET", "/api/backlog", { tool: "translator", access: "read" }, (c) => {
-    const parsed = backlogQuery.safeParse({ project: c.req.query("project"), state: c.req.query("state") });
+    const parsed = backlogQuery.safeParse({ project: c.req.query("project"), state: c.req.query("state"), q: c.req.query("q") });
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     return c.json(
       deps.queries.backlog.get({
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
+        ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
       }),
     );
   });
