@@ -85,7 +85,7 @@ Scenario: AC-4 Link dòng vẫn trỏ tới trang issue (mở tab mới)
   Then tab mới hiện trang đầy đủ của I_A
 
 Scenario: AC-5 Esc đóng panel, giữ nguyên bộ lọc, ô tìm và focus về dòng
-  Given Inbox `/?state=all&project=1&q=課題` có I_A, I_D
+  Given Inbox `/?state=all&project=1&q=課題` có I_A (title chứa "課題"), I_D
   And đã bấm dòng I_A (panel mở)
   When nhấn Esc
   Then `issue-panel` biến mất, URL đúng bằng `/?state=all&project=1&q=課題`
@@ -345,3 +345,4 @@ Mỗi câu có khuyến nghị; orchestrator có thể chốt theo khuyến ngh�
 | GATE 1 | 2026-12-03 | Orchestrator duyệt (user giao quyền duyệt gate). Chốt 6 câu hỏi theo khuyến nghị: (1) panel modal; (2) chuông mở trang đầy đủ; (3) "Tải nội dung" + "Mở issue bằng URL" mở panel; (4) j/k cả ba danh sách — đường cắt 027b nếu vượt cỡ; (5) có nút "Mở trang đầy đủ" (replace); (6) bề rộng panel do designer chốt theo AC-23 |
 | 2 Design / GATE 2 | 2026-12-03 | Canvas https://claude.ai/artifact/TWcWrDkfhYqs7EMjnXH9b8 (8 artboard). Orchestrator duyệt; giữ cả 6 chỗ lệch/thêm của designer (tô dòng đang mở, gợi ý phím, "Quay lại danh sách", link mở trang đầy đủ, media + container query, nút 32px); 3 token mới |
 | 3 Khoá hành vi (dở) | 2026-12-03 | e2e-writer viết 25 test (23 đỏ đúng lý do: thiếu `issue-panel`; AC-11 xanh chặn hồi quy). Chưa lock. Còn: AC-4 chập chờn (job đang dịch biến mất khỏi `/queue` khi chạy cả file) — điều tra trước khi lock; sửa dữ liệu AC-5 trong spec (title A phải chứa "課題"). User tạm dừng, làm tiếp 11h30 |
+| GATE 3 | 2026-12-03 | AC-4 chập chờn: nguyên nhân là `/__test__/reset` thả lần dịch đang treo nhưng không chờ, `finally → pump()` của job cũ nhận job của test sau trước khi kịp hold. Sửa harness: `TranslationWorker.settle()` + reset chờ (unit `routes.test.ts`); AC-4 xanh 6/6 lần lặp. Sửa dữ liệu AC-5. Orchestrator duyệt, `pnpm e2e:lock` |

@@ -186,6 +186,11 @@ export class TranslationWorker {
     }
   }
 
+  /** Chờ tới khi không còn job đang chạy, không chủ động bơm job mới (harness `/__test__/reset` dùng trước khi xoá bảng, 027). */
+  async settle(): Promise<void> {
+    while (this.inFlight.size > 0) await Promise.race([...this.inFlight]);
+  }
+
   /** Bơm, chờ, lặp tới khi không còn job chạy được tại giờ hiện tại và không còn job đang chạy. */
   drain(): Promise<TranslationReport> {
     // Gọi chồng thì nhận lại kết quả của lần đang chạy (không reset tally giữa chừng).

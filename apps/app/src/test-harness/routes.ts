@@ -80,11 +80,14 @@ export function testHarnessRoutes(deps: {
   toastDispatcher: ToastDispatcher;
 }) {
   const r = new Hono();
-  r.post("/reset", (c) => {
+  r.post("/reset", async (c) => {
     deps.github.reset();
     deps.notifier.sent.length = 0;
     deps.clock.reset();
     deps.scriptedTranslator.reset();
+    // Lần dịch đang treo vừa được thả: chờ job cũ chạy xong (027). Không chờ thì `finally → pump()` của nó có thể
+    // nhận job của test sau trước khi test đó kịp `hold`.
+    await deps.translationWorker.settle();
     deps.claudeCliProbe.reset();
     deps.environmentChecks.reset();
     clearAllTables(deps.storage);
