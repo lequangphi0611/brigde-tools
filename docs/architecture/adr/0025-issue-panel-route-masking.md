@@ -29,4 +29,9 @@ Chọn a.
 - Xấu: dựa vào masking (ít dùng) và cấu trúc `history.state` nội bộ của TanStack; nâng phiên bản router phải chạy lại e2e Back/F5 của 027 (AC-8, AC-10). Gõ tay `/?issue=<id>` (không mặt nạ) cũng mở panel — chấp nhận. Guard `beforeLoad` của route danh sách chạy ở mỗi lần mở/đóng/j/k: bỏ qua khi `cause === "stay"` (Cần kiểm chứng khi implement).
 
 ## Ghi nhận khi triển khai
-(Điền khi implement 027.)
+- `cause === "stay"` của TanStack Router đã được xác nhận: điều hướng giữ nguyên route danh sách (không unmount) khi chỉ đổi search `issue`, nên danh sách giữ cuộn và dữ liệu.
+- `unmaskOnReload` phải đặt trong `mask` (không chỉ ở cấp `navigate`): router chỉ đọc nó từ vị trí đã che khi ghi `__tempKey` vào history; đặt sai thì F5 hiện lại danh sách + panel.
+- Cờ `issuePanel` trong `router.state.location.state` (mục lịch sử do mở panel tạo ra) phải ép kiểu `as never` vì kiểu `HistoryState` không mở rộng được từ app; đọc cờ từ vị trí thật (`router.state.location`), không phải vị trí mặt nạ. j/k điều hướng bằng `replace: true` qua `issuePanelNav` nên giữ cờ, đóng panel vẫn lùi đúng lịch sử.
+- Hiệu ứng mở dùng `clip-path` thay `translateX`, vì e2e đo toạ độ của gốc `issue-panel` ngay khi hiện (transform làm sai toạ độ).
+- Ở chế độ "Chỉ tiếng Việt" khi khối đóng đặt `column-gap: 0` để cột Việt không lệch do khoảng cách của cột ẩn.
+- j/k: dãy id do trang danh sách truyền vào (`inboxSequence`, `backlogSequence`, `queueSequence`), không vòng ở hai đầu; issue đang xem rời danh sách thì j/k không làm gì; mỗi issue xem qua j/k được đánh dấu đã đọc như mở trang.
