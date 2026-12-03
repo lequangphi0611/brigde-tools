@@ -1,6 +1,6 @@
 # 013b — Wizard thêm project (onboarding + "Thêm project")
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Tracking (port `GitHubGateway.describeProject` mới, hàm thuần `parseProjectUrl` + `suggestCloseRule`, use case `InspectProject` + `AddProject` ghi `tracked_project` `source = app`, `PollScheduler` thức dậy khi có project mới); Operations (chỉ dùng lại `EnvironmentChecks`, không đổi); web: feature `add-project` trong tool translator, `/onboarding` thay màn tĩnh, route mới `/projects/new`, link trên `/backlog`
 - Cần UI: có (wizard 4 bước trên `/onboarding`, 3 bước trên `/projects/new`, một link trên `/backlog`; mục UI chờ bước design)
 
@@ -477,3 +477,5 @@ Chỉ chép lại dòng trạng thái và số đếm (không owner, không titl
 | 3 E2E | 2026-12-02 | 7 test (AC-11…16, AC-13 hai test) trong `e2e/specs/013b-project-wizard.spec.ts`, không thêm harness. Cả 7 đỏ vì thiếu wizard/testid. Orchestrator duyệt GATE 3, `pnpm e2e:lock` |
 | 4 Implement | 2026-12-03 | Hai lượt implementer: backend bước 1–6 (3ef8d6e…5a09690; đổi assert unit 022 AC-3 + 013a AC-5 vì nhánh thật luôn dựng PollScheduler), web + docs bước 7–9 (d320cbf, 330f902, 0d312d3, 9f39592; lượt 2 bị ngắt một lần vì giới hạn API rồi tiếp tục). Chấp nhận: bộ chọn board hiện cả khi board chưa quét (cần cho AC-15), Notice `flush`, key onboarding chuyển sang `shared/`, testid phụ `wizard-env-*` |
 | 5 Verify | 2026-12-03 | Orchestrator chạy `pnpm verify`: exit 0, 1549 unit, lock OK (12 file), 123 e2e |
+| 6 Review | 2026-12-03 | APPROVE, không must-fix. Should-fix: `PollScheduler.hasProjects()` ngoài `try` → lỗi SQLite thành unhandled rejection làm chết process → sửa: in `[poll] FAIL internal`, không ghi PollRecord, hẹn vòng sau. Nit đã sửa: xoá `wizard-add-error` khi đổi bước, tiền tố `[projects]` trong `apps/app/src/CLAUDE.md`, lưu ý hoa/thường owner trong bảng kiểm. Ngoại lệ chấp nhận: `AddProjectWizard` gọi hook dữ liệu (wizard dùng chung cho hai Page) thay vì Page |
+| 7 PR | 2026-12-03 | `pnpm verify` xanh (1550 unit, 123 e2e, lock OK). Spec done, roadmap ✅. ADR-0023 giữ Proposed tới khi user chạy bảng kiểm Windows AC-17 |
