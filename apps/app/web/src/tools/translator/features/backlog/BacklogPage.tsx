@@ -8,7 +8,7 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
 import type { BacklogDto, BacklogState } from "./api.ts";
-import { IssuePanel } from "../issue-reader/index.ts";
+import { backlogSequence, IssuePanel } from "../issue-reader/index.ts";
 import { BacklogFilters } from "./BacklogFilters.tsx";
 import { BacklogRow } from "./BacklogRow.tsx";
 import { emptyCopy, projectName, projectRefLabel, scanLine, truncatedLine } from "./backlog-labels.ts";
@@ -70,7 +70,7 @@ export function BacklogPage() {
           </>
         ) : null}
       </div>
-      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/backlog" /> : null}
+      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/backlog" sequence={value.state === "ok" ? backlogSequence(value.data.rows) : []} /> : null}
     </PageLayout>
   );
 }

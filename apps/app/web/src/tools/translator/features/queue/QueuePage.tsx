@@ -7,7 +7,7 @@ import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/Pa
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { QueueDto, QueueJobState, QueueRowDto } from "./api.ts";
 import { confirmKindOf, groupEmptyText, groupHeading, isQueueEmpty, type RowErrorKind } from "./queue-labels.ts";
-import { IssuePanel } from "../issue-reader/index.ts";
+import { IssuePanel, queueSequence } from "../issue-reader/index.ts";
 import { QueueRow } from "./QueueRow.tsx";
 import { useQueue, useQueueActions } from "./use-queue.ts";
 import styles from "./QueuePage.module.css";
@@ -125,7 +125,7 @@ export function QueuePage() {
         </Notice>
       ) : null}
       {data !== null ? <QueueBody data={data} refreshError={value.state === "ok" && value.refreshError} pauseFailed={(actions.pause.isError || actions.resume.isError) && !toggling} renderGroup={renderGroup} /> : null}
-      {panelIssue !== undefined ? <IssuePanel issueId={panelIssue} list="/queue" /> : null}
+      {panelIssue !== undefined ? <IssuePanel issueId={panelIssue} list="/queue" sequence={data !== null ? queueSequence(data) : []} /> : null}
     </PageLayout>
   );
 }

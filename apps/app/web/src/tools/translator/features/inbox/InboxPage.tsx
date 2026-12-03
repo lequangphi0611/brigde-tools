@@ -4,7 +4,7 @@ import { IconInbox, IconSearch } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
-import { IssuePanel } from "../issue-reader/index.ts";
+import { inboxSequence, IssuePanel } from "../issue-reader/index.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
@@ -44,7 +44,7 @@ export function InboxPage() {
           onStateChange={(state) => go({ ...filters, state }, false)}
         />
       ) : null}
-      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" /> : null}
+      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={value.state === "ok" ? inboxSequence(value.data.issues) : []} /> : null}
     </PageLayout>
   );
 }

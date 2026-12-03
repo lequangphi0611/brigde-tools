@@ -1,12 +1,14 @@
-import { useNavigate } from "@tanstack/react-router";
-import { useRef } from "react";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconExternal, IconX } from "../../../../shared/ui/Icons.tsx";
 import { IconLink } from "../../../../shared/ui/IconLink.tsx";
 import { IssueReader } from "./IssueReader.tsx";
-import type { IssuePanelList } from "./issue-panel-nav.ts";
+import { issuePanelNav, type IssuePanelList } from "./issue-panel-nav.ts";
+import { nextIssueId } from "./issue-sequence.ts";
+import { panelKeyAction } from "./panel-keys.ts";
 import { useCloseIssuePanel, useModalPanel } from "./use-issue-panel.ts";
 import styles from "./IssuePanel.module.css";
 
@@ -14,17 +16,39 @@ interface IssuePanelProps {
   readonly issueId: string;
   /** Route danh sách đang nằm sau panel. */
   readonly list: IssuePanelList;
+  /** Dãy id đang hiển thị trên danh sách, cho phím j/k; thiếu thì j/k không làm gì. */
+  readonly sequence?: readonly string[];
 }
 
 /**
  * Panel issue (027, ADR-0025): hộp thoại modal trượt từ bên phải, ruột là `IssueReader` như trang đầy đủ.
  * Dựng bằng portal vào `body` để `#root` (sidebar + danh sách) `inert` được mà panel vẫn tương tác.
  */
-export function IssuePanel({ issueId, list }: IssuePanelProps) {
+export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const close = useCloseIssuePanel(list);
   const navigate = useNavigate();
   useModalPanel(panelRef, issueId, close);
+
+  // j/k: chuyển issue bằng `replace` (không thêm lịch sử), giữ cờ `issuePanel` để đóng panel vẫn lùi đúng.
+  const router = useRouter();
+  const stepRef = useRef<(dir: "next" | "prev") => void>(() => {});
+  stepRef.current = (dir) => {
+    const target = nextIssueId(sequence, issueId, dir);
+    if (target === null) return;
+    const { issue: _drop, ...rest } = router.state.location.search as Record<string, unknown>;
+    void navigate({ ...issuePanelNav(list, rest, target), replace: true } as never);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const dir = panelKeyAction({ key: e.key, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey, repeat: e.repeat, isComposing: e.isComposing, target: e.target as HTMLElement | null });
+      if (dir === null) return;
+      e.preventDefault();
+      stepRef.current(dir);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   const openFullPage = (e: React.MouseEvent<HTMLAnchorElement>): void => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
