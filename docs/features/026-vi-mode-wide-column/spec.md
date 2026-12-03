@@ -1,6 +1,6 @@
 # 026 — Chế độ "Chỉ tiếng Việt": cột Việt rộng hơn (bugfix)
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Context: Tracking (UI trang issue `/issues/:id`)
 - Cần UI: không (user chốt hướng ở chat 2026-12-03; chỉ đổi bề rộng, không đổi copy/testid)
 - Loại: bugfix — luồng rút gọn
@@ -57,4 +57,5 @@ Scenario: AC-4 Nút "Xem bản gốc" vẫn ở mép phải hàng meta (chặn h
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 0 Chẩn đoán | 2026-12-03 | Nguyên nhân: `--measure` 72ch ở `ContentBlock.module.css:5,15` |
-| 1 Spec ngắn (GATE A) | 2026-12-03 | Chờ user duyệt |
+| 1 Spec ngắn (GATE A) | 2026-12-03 | User duyệt hướng căn trái 120ch; gộp chung PR với 027 |
+| 2 Test tái hiện (GATE B) | 2026-12-03 | AC-1 đỏ đúng lý do (cột Việt 681px = 72ch), AC-2..4 xanh; chờ user duyệt |
