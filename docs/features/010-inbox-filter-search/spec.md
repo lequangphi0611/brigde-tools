@@ -1,6 +1,6 @@
 # 010 — Inbox: lọc Mở/Đóng, lọc theo project, tìm issue (cả trên Backlog)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Tracking (read model `IssueListQuery` mở rộng, `BacklogQuery` thêm tìm; phương thức đọc mới của `TrackingRepository`); hàm thuần tìm issue ở tầng query (ADR-0013, ADR-0024 Proposed); web: Inbox `/` và Backlog `/backlog` trong tool translator; harness: nạp bản dịch cố định cho `ScriptedTranslator`
 - Cần UI: có (thanh lọc + ô tìm trên Inbox, ô tìm trên Backlog, các trạng thái rỗng mới; mục UI chờ bước design)
 
@@ -372,3 +372,9 @@ Mọi câu đã có quyết định (orchestrator, uỷ quyền user); lý do �
 | 1 Phân tích | 2026-12-03 | Analyst viết spec draft: 15 AC (5 unit, 10 e2e), Cần UI: có (thanh lọc + ô tìm Inbox, ô tìm Backlog, trạng thái rỗng mới). 9 câu hỏi mở, đều đã có quyết định (orchestrator, uỷ quyền user). Cắt "nhóm theo project" (issue nhiều-nhiều, phá thứ tự thời gian và trần 100). Tìm chạy trong read model trước trần (ADR-0024 Proposed), NFKC + lowercase, `#n` chỉ số / `n` số hoặc title. Rà mọi e2e đã khoá: không test nào phải sửa nếu giữ 4 ràng buộc (mặc định không lên URL, `inbox-empty` giữ nghĩa, câu phụ + không heading "Inbox" mới, Backlog không `q` giống 023). Harness thêm bản dịch cố định. Cập nhật `ubiquitous-language.md`, `bounded-contexts/tracking.md`. Cỡ M (cận trên), đường cắt 010b "Tìm trên Backlog" |
 | GATE 1 | 2026-12-03 | Orchestrator duyệt (user uỷ quyền duyệt gate, 2026-12-03): giữ nguyên 9 quyết định của analyst, gồm cắt "nhóm theo project" và chấp nhận issue đóng hiệu lực còn chưa đọc chỉ thấy qua chuông / lọc "Đóng"/"Tất cả". Spec → approved |
 | 2 Design / GATE 2 | 2026-12-03 | Designer không có công cụ Artifact → bản dựng HTML token-only `design-mock.html` (17 artboard), không có URL canvas. Orchestrator duyệt (uỷ quyền): nhận 8/9 đề xuất lệch, từ chối sửa viền select Backlog (ngoài phạm vi). Mục UI cập nhật |
+| Canvas | 2026-12-03 | Design đã chốt được đưa nguyên lên Design Artifact: https://claude.ai/artifact/1BSfxYWgoMz4Txi6tJ8wed (17 artboard). Sửa `.claude/agents/designer.md` để designer dùng MCP `claude-artifacts` trên phiên cloud |
+| 4 Implement | 2026-12-03 | Lượt 1 bước 1–6 (backend + harness), lượt 2 bước 7–9 (web + docs). Số đo 5 000 issue: Inbox `q` ~52 ms / không `q` ~15 ms; Backlog `q` ~37 ms / không `q` ~19 ms |
+| GATE 3 lock | 2026-12-03 | User trả lời "Ok khoá" (lệnh lock bị bộ phân loại auto mode chặn khi chỉ có uỷ quyền chung). Trước khi khoá: AC-14 đổi 3 assertion sang `expect.poll` (race debounce, không đổi hành vi). `66465b2` |
+| 5 Verify | 2026-12-03 | `pnpm verify` xanh: unit 1602, e2e 133/133, lock OK (13 file) |
+| 6 Review | 2026-12-03 | Vòng 1 CHANGES_REQUESTED (must-fix Backlog ẩn dòng "Đang tải…" lệch UI; should-fix Inbox trạng thái từ URL + dữ liệu placeholder; should-fix Backlog bỏ khớp số trước; 2 nit) → sửa 5 commit. Vòng 2 APPROVED; nit để lại: câu not-found Backlog lấy seq từ URL khi dữ liệu là placeholder (chớp thoáng) |
+| 7 PR | 2026-12-03 | Spec done, roadmap ✅. ADR-0024 giữ Proposed (chờ user) |
