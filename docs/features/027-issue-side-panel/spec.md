@@ -281,12 +281,34 @@ Không spec đã khoá nào dùng `page.goBack`, Esc khi đang ở trang issue, 
 - ADR: **ADR-0025 (Proposed)** — mở issue dạng panel bằng route masking của TanStack Router (`docs/architecture/adr/0025-issue-panel-route-masking.md`). Sau khi implement: cập nhật `apps/app/web/CLAUDE.md` mục Router (link mở issue từ danh sách dùng helper có `mask`, không tự viết `Link to="/issues/$id"` trong danh sách).
 
 ## UI (nếu có)
-Chờ bước design. Ràng buộc từ phân tích cho designer:
-- Panel neo mép phải, cao bằng cửa sổ, rộng đủ cho chế độ Song song hai cột (gợi ý: ở cửa sổ 1280px vẫn thấy một phần danh sách bên trái, AC-23); cửa sổ < 900px: rộng bằng cửa sổ. Lớp phủ phần còn thấy của danh sách (token, không tự pha màu/bóng; `--shadow-popover` hiện có hoặc token mới qua `tokens.json`).
-- Thanh trên của panel: `repo#number` (thay trail "Inbox / …"), nhóm nút của trang issue (đánh dấu đã đọc / chưa đọc, chế độ hiển thị), nút mở trang đầy đủ (`issue-panel-full-page`), nút đóng (`issue-panel-close`, `IconButton` có `label`). Cần copy cho: tên nút đóng, tên nút mở trang đầy đủ, gợi ý phím j/k (nếu hiện).
-- Trạng thái trong panel: `issue-loading`, `issue-load-error`, `issue-not-found` (link "Về Inbox" trong panel nên thành hành động đóng panel — designer chốt), `issue-not-loaded`.
-- Hiệu ứng trượt tôn trọng `prefers-reduced-motion`.
-- Không đổi trang đầy đủ (008/026).
+Canvas (GATE 2 duyệt 2026-12-03): https://claude.ai/artifact/TWcWrDkfhYqs7EMjnXH9b8 — artboard `Main` (Inbox + panel, Song song, 1280), `Backlog-vi`, `Queue-dark`, `Inbox-720`, `State-loading|error|notfound|notloaded`.
+
+**Bố cục**
+- Panel neo phải, cao bằng cửa sổ, nền `--bg`, viền trái 1px `--border`, không bóng. Bề rộng `min(var(--panel-max), calc(100% - var(--sidebar-width) - var(--panel-peek)))`; cửa sổ < 900px: 100%, bỏ viền trái. 1280 → panel 880px, còn thấy 160px danh sách.
+- Lớp phủ `--scrim` phủ sidebar + danh sách; phần sau `inert`; bấm lớp phủ đóng panel, không mở dòng bên dưới.
+- Thanh trên panel (cao `--topbar-h`, đáy `--border-subtle`, flex-wrap), trái → phải: `repo#number` (`issue-panel-ref`, thay trail); gợi ý phím (`issue-panel-keys`, ẩn khi < 900px); đẩy phải: nút Đánh dấu đã đọc/chưa đọc, nhóm "Hiển thị"; đường chia 1px; link "Mở trang đầy đủ"; nút "Đóng" (mép phải). Khi tải / lỗi / không tìm thấy / chưa tải: chỉ còn ref (hoặc "Issue"), "Mở trang đầy đủ", "Đóng".
+- Thân panel cuộn dọc riêng, không cuộn ngang; ruột `IssueReader` padding `--space-6 --space-6 --space-8` (720: `--space-4`), giữ nguyên CSS 008/026.
+- Bố cục một cột: giữ `@media (max-width: 899px)` cho cả hai vỏ, thêm `@container (max-width: 559px)` trên ruột (`container-type: inline-size`) cho panel hẹp (một ngưỡng container không giữ được hành vi trang đầy đủ ở 720 và 900).
+- Trượt `translateX(100%)` → 0, 180ms ease-out, lớp phủ hiện dần; chỉ khi `prefers-reduced-motion: no-preference`.
+- Focus: mở → gốc hộp thoại (`tabindex="-1"`); bẫy Tab; đóng → link dòng.
+- Dòng đang mở trong panel: `data-panel-current="true"`, nền `--ai-soft`, đổi theo j/k (thêm ngoài AC, orchestrator giữ).
+
+**Copy mới**
+| Chỗ | Copy |
+|---|---|
+| Nút đóng (tên + tooltip) | `Đóng` |
+| Link mở trang đầy đủ (tên + tooltip) | `Mở trang đầy đủ` |
+| Gợi ý phím | `j/k: issue sau / trước · Esc: đóng` (`<kbd>` cho j, k, Esc) |
+| Ref khi chưa có dữ liệu; `aria-label` hộp thoại khi chưa có h1 | `Issue` |
+| Nút trong `issue-not-found` ở panel (thay "Về Inbox") | `Quay lại danh sách` |
+Copy khác giữ nguyên trang issue.
+
+**data-testid / thuộc tính**
+- `issue-panel`: `role="dialog"`, `aria-modal="true"`, `tabindex="-1"`, `aria-describedby="issue-panel-keys"`, `aria-labelledby="issue-panel-title"` (h1 hiện có mang `id="issue-panel-title"`) hoặc `aria-label="Issue"` khi chưa có h1.
+- `issue-panel-close` (`<button>`, IconButton), `issue-panel-full-page` (`<a href="/issues/<id>">`, mở bằng `replace`; cần primitive `IconLink` cùng style), `issue-panel-backdrop` (`aria-hidden`), `issue-panel-ref`, `issue-panel-keys`, `issue-not-found-close`.
+- Giữ nguyên trong panel mọi testid trang issue (`issue-page` + `data-view-mode` trên gốc ruột, `issue-title-vi|ja` là `h1`, `issue-github-link`, `issue-mark-read|unread`, `view-mode*`, `translate-now*`, `content*`, `issue-closed`, `issue-loading`, `issue-load-error`, `issue-not-found`, `issue-not-loaded`).
+
+**Token mới** (thêm vào `tokens.json` → `pnpm tokens`; cần đồng bộ ngược Design System artifact): `scrim` (sáng `rgba(22,25,31,0.32)`, tối `rgba(0,0,0,0.6)`), `panel-max` 1120px, `panel-peek` 160px. Thời lượng 180ms viết thẳng (chưa có họ token motion).
 
 ## Ngoài phạm vi
 - Chuông, toast mở panel (Câu 2).
@@ -321,3 +343,4 @@ Mỗi câu có khuyến nghị; orchestrator có thể chốt theo khuyến ngh�
 |---|---|---|
 | 1 Phân tích | 2026-12-03 | Spec draft, 24 AC; ADR-0025 Proposed (route masking, `unmaskOnReload: true`); không spec đã khoá nào phải sửa nếu giữ `h1` + testid trong panel và chuông mở trang đầy đủ; 6 câu hỏi mở có khuyến nghị |
 | GATE 1 | 2026-12-03 | Orchestrator duyệt (user giao quyền duyệt gate). Chốt 6 câu hỏi theo khuyến nghị: (1) panel modal; (2) chuông mở trang đầy đủ; (3) "Tải nội dung" + "Mở issue bằng URL" mở panel; (4) j/k cả ba danh sách — đường cắt 027b nếu vượt cỡ; (5) có nút "Mở trang đầy đủ" (replace); (6) bề rộng panel do designer chốt theo AC-23 |
+| 2 Design / GATE 2 | 2026-12-03 | Canvas https://claude.ai/artifact/TWcWrDkfhYqs7EMjnXH9b8 (8 artboard). Orchestrator duyệt; giữ cả 6 chỗ lệch/thêm của designer (tô dòng đang mở, gợi ý phím, "Quay lại danh sách", link mở trang đầy đủ, media + container query, nút 32px); 3 token mới |
