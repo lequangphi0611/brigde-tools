@@ -286,7 +286,35 @@ Nếu e2e-writer/implementer phát hiện test đã khoá vỡ ngoài bảng nà
 - ADR: **ADR-0024 (Proposed)** `docs/architecture/adr/0024-issue-list-filter-search-in-read-model.md`.
 
 ## UI (nếu có)
-Chờ bước design. Hợp đồng tối thiểu cho designer (đổi được copy/bố cục; giữ testid, `data-*`, điều kiện hiện, URL):
+**Design đã chốt (GATE 2, orchestrator uỷ quyền, 2026-12-03).** Không có Design Artifact trong phiên designer → bản dựng HTML/CSS chỉ dùng token, 17 artboard: `docs/features/010-inbox-filter-search/design-mock.html` (mở bằng trình duyệt; tham khảo bố cục, không phải mã nguồn).
+
+Bố cục Inbox `/`: topbar `<h1>` "Inbox" → `OpenIssueForm` (011, giữ nguyên) → `<section aria-label="Danh sách issue">` (border-top `--border-subtle`, padding-top `--space-6`, gap `--space-3`) gồm thanh lọc flex-wrap theo thứ tự **Tìm issue → Project (≥ 2 project) → Trạng thái**, rồi câu phụ (+ dòng truncated), rồi danh sách `issue-row` không đổi. Ô tìm khác ô URL: nằm dưới đường chia, có icon kính lúp (`IconSearch` mới trong `shared/ui/Icons.tsx`), không nút gửi, nhãn ngắn. Ô tìm `flex: 1 1 320px; max-width: 420px`, viền `--border-strong`, cao `--control-h`; nút xoá IconButton 32px chồng mép phải; ẩn `::-webkit-search-cancel-button`. Nhóm Trạng thái chép segmented của `BacklogFilters`. Select project viền `--border-strong`. Màn < 900px: ô tìm chiếm cả hàng. `inbox-empty`: ẩn ô tìm + nhóm trạng thái, giữ select project nếu ≥ 2 project. `inbox-project-not-found`: ẩn cả thanh lọc. Thông báo rỗng dùng dáng `.msg` của Backlog. Đổi bộ lọc: `placeholderData: keepPreviousData` + `aria-busy`, không trạng thái loading mới. Ô tìm là component dùng chung trong `tools/translator/shared/` (Inbox + Backlog). Bỏ qua cập nhật `q` khi đang composition IME.
+
+Backlog `/backlog`: cùng component ô tìm, đứng đầu thanh lọc 023 (trước "Board", "Trạng thái"); `backlog-no-results` thay chỗ danh sách. Phần khác của 023 không đổi (Backlog giữ chữ "Board", Inbox dùng "Project").
+
+Copy chốt:
+| Chỗ | Copy |
+|---|---|
+| Nhãn ô tìm (cả hai trang) | `Tìm issue` |
+| Placeholder | `Số issue (#123) hoặc tiêu đề` |
+| Nút xoá (aria-label + tooltip) | `Xoá từ khoá` |
+| Select Inbox | nhãn `Project`; lựa chọn đầu `Mọi project` (value rỗng), rồi tên project |
+| Nhóm trạng thái | nhãn `Trạng thái`; `Mở` {n}, `Đóng` {n}, `Tất cả` |
+| Câu phụ (nguyên văn, khi có dòng) | `Issue đã tải nội dung, mới cập nhật trước.` |
+| `inbox-no-results` search | `Không có issue khớp “{q}”.` + nếu trạng thái kia có kết quả: `Có {n} issue đã đóng khớp từ khoá.` (lọc Đóng: `Có {n} issue đang mở khớp từ khoá.`) + nút `Xem Tất cả`; không thì `Tìm theo số issue (#123) hoặc chữ trong tiêu đề tiếng Nhật / tiếng Việt, gõ đúng dấu.` |
+| `inbox-no-results` state=open | `Không có issue đang mở.` / `Issue đã đóng vẫn xem được ở “Đóng” hoặc “Tất cả”.` + `Xem Tất cả` |
+| `inbox-no-results` state=closed | `Không có issue đã đóng.` / `Issue đang mở xem ở “Mở” hoặc “Tất cả”.` + `Xem Tất cả` |
+| `inbox-truncated` | `Đang hiện 100 / {total} issue. Dùng ô tìm để thu hẹp.` |
+| `inbox-project-not-found` | `Không tìm thấy project.` / `Project #{seq} không có trong danh sách đang theo dõi.` / link `Xem mọi project` → `/` |
+| `inbox-empty` (giữ 008) | `Chưa có issue nào.` / `Issue sẽ hiện ở đây khi app tải nội dung của issue từ board.` |
+| `backlog-no-results` | như `inbox-no-results` search |
+| Live region (sr-only) | `{total} issue.` |
+
+`data-testid` thêm ngoài hợp đồng dưới (đã duyệt): `inbox-no-results-show-all`, `backlog-no-results-show-all` (đặt `state=all`, giữ `q` + project), `inbox-result-status` (`<p class="sr-only" role="status">`, chỉ khi có `q`). Thuộc tính: `inbox-search-input` = `<input type="search" id maxLength=200 autocomplete="off" spellcheck="false">` + `<label for>`; `inbox-state` có `aria-labelledby`; `inbox-truncated` `role="note"`.
+
+Quyết định GATE 2 cho các chỗ lệch: nhận nút "Xem Tất cả" (cả hai trang), câu đuôi truncated, live region, ẩn thanh lọc khi rỗng/không tìm thấy, `IconSearch`, component ô tìm dùng chung. **Không** sửa viền select của `BacklogFilters` (ngoài phạm vi, ghi lại cho story sau).
+
+Hợp đồng tối thiểu (giữ testid, `data-*`, điều kiện hiện, URL):
 - **Inbox `/`** (trong `PageLayout` hiện có, topbar "Inbox" giữ nguyên, không thêm heading chứa chữ "Inbox"):
   - Ô tìm: `<input type="search" data-testid="inbox-search-input" maxLength=200>` có nhãn truy cập được (đề xuất "Tìm issue"; placeholder đề xuất "Số issue (#123) hoặc tiêu đề"); nút `inbox-search-clear` (chỉ khi ô có chữ). Phải phân biệt rõ với ô "Mở issue bằng URL" (`open-issue-url-input`, 011).
   - Nhóm lọc `role="group" data-testid="inbox-state"`: `inbox-state-open` "Mở" + `inbox-count-open`, `inbox-state-closed` "Đóng" + `inbox-count-closed`, `inbox-state-all` "Tất cả"; `aria-pressed` (mẫu `BacklogFilters`).
@@ -343,3 +371,4 @@ Mọi câu đã có quyết định (orchestrator, uỷ quyền user); lý do �
 |---|---|---|
 | 1 Phân tích | 2026-12-03 | Analyst viết spec draft: 15 AC (5 unit, 10 e2e), Cần UI: có (thanh lọc + ô tìm Inbox, ô tìm Backlog, trạng thái rỗng mới). 9 câu hỏi mở, đều đã có quyết định (orchestrator, uỷ quyền user). Cắt "nhóm theo project" (issue nhiều-nhiều, phá thứ tự thời gian và trần 100). Tìm chạy trong read model trước trần (ADR-0024 Proposed), NFKC + lowercase, `#n` chỉ số / `n` số hoặc title. Rà mọi e2e đã khoá: không test nào phải sửa nếu giữ 4 ràng buộc (mặc định không lên URL, `inbox-empty` giữ nghĩa, câu phụ + không heading "Inbox" mới, Backlog không `q` giống 023). Harness thêm bản dịch cố định. Cập nhật `ubiquitous-language.md`, `bounded-contexts/tracking.md`. Cỡ M (cận trên), đường cắt 010b "Tìm trên Backlog" |
 | GATE 1 | 2026-12-03 | Orchestrator duyệt (user uỷ quyền duyệt gate, 2026-12-03): giữ nguyên 9 quyết định của analyst, gồm cắt "nhóm theo project" và chấp nhận issue đóng hiệu lực còn chưa đọc chỉ thấy qua chuông / lọc "Đóng"/"Tất cả". Spec → approved |
+| 2 Design / GATE 2 | 2026-12-03 | Designer không có công cụ Artifact → bản dựng HTML token-only `design-mock.html` (17 artboard), không có URL canvas. Orchestrator duyệt (uỷ quyền): nhận 8/9 đề xuất lệch, từ chối sửa viền select Backlog (ngoài phạm vi). Mục UI cập nhật |
