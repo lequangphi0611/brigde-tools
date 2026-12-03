@@ -8,7 +8,7 @@ import { IssueRoute } from "./features/issue-reader/index.ts";
 import { guardTarget, OnboardingPage, readOnboarding } from "./features/onboarding/index.ts";
 import { QueuePage } from "./features/queue/index.ts";
 import { StatusPage } from "./features/status/index.ts";
-import { searchTextParam } from "./shared/search-param.ts";
+import { issueParam, searchTextParam } from "./shared/search-param.ts";
 
 /**
  * Route của tool Issue Translator. Giữ nguyên URL `/` và `/issues/<encodeURIComponent(id)>`: toast (ADR-0005) và e2e đã khoá
@@ -19,13 +19,16 @@ const inboxSearch = z.object({
   state: z.enum(["open", "closed", "all"]).optional().catch(undefined),
   project: z.coerce.number().int().positive().optional().catch(undefined),
   q: searchTextParam,
+  // Panel issue đang mở (027, ADR-0025): tham số ẩn, URL hiển thị là /issues/<id>.
+  issue: issueParam,
 });
 export const inboxRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   validateSearch: inboxSearch,
   // Chưa có project → /onboarding (022). Lỗi đọc trạng thái thì ở lại Inbox (fail open).
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, cause }) => {
+    if (cause === "stay") return; // chỉ đổi search (mở/đóng/chuyển panel): không hỏi lại server (027)
     if (guardTarget("/", await readOnboarding(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
   },
   component: InboxPage,
@@ -50,20 +53,22 @@ export const projectsNewRoute = createRoute({ getParentRoute: () => rootRoute, p
 export const issueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/issues/$id", component: IssueRoute });
 export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", component: StatusPage });
 
-export const queueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/queue", component: QueuePage });
+export const queueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/queue", validateSearch: z.object({ issue: issueParam }), component: QueuePage });
 
 const backlogSearch = z.object({
   // Giá trị sai → bỏ (dùng mặc định): project = số hiệu nguyên dương, state = open|closed|all.
   project: z.coerce.number().int().positive().optional().catch(undefined),
   state: z.enum(["open", "closed", "all"]).optional().catch(undefined),
   q: searchTextParam,
+  issue: issueParam,
 });
 export const backlogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/backlog",
   validateSearch: backlogSearch,
   // Chưa có project → /onboarding (022). Lỗi đọc trạng thái thì ở lại (fail open).
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, cause }) => {
+    if (cause === "stay") return; // xem inboxRoute
     if (guardTarget("/backlog", await readOnboarding(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
   },
   component: BacklogPage,

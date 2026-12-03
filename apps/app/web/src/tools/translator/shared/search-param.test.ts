@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeSearchText, searchTextParam, SEARCH_MAX_LENGTH } from "./search-param.ts";
+import { issueParam, normalizeSearchText, searchTextParam, SEARCH_MAX_LENGTH } from "./search-param.ts";
 
 describe("searchTextParam", () => {
   it("nhận chuỗi, số (?q=12) và đổi về chuỗi", () => {
@@ -28,5 +28,19 @@ describe("normalizeSearchText", () => {
     expect(normalizeSearchText("   ")).toBeUndefined();
     expect(normalizeSearchText("")).toBeUndefined();
     expect(normalizeSearchText(undefined)).toBeUndefined();
+  });
+});
+
+describe("issueParam (027)", () => {
+  it("nhận chuỗi 1–200 ký tự và số", () => {
+    expect(issueParam.parse("I_A")).toBe("I_A");
+    expect(issueParam.parse("x".repeat(200))).toHaveLength(200);
+    expect(issueParam.parse(123)).toBe("123");
+  });
+  it("rỗng, quá dài, vắng hoặc kiểu lạ → undefined (không mở panel)", () => {
+    expect(issueParam.parse("")).toBeUndefined();
+    expect(issueParam.parse("x".repeat(201))).toBeUndefined();
+    expect(issueParam.parse(undefined)).toBeUndefined();
+    expect(issueParam.parse({ a: 1 })).toBeUndefined();
   });
 });

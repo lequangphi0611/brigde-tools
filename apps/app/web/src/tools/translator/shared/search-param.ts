@@ -25,3 +25,16 @@ export const normalizeSearchText = (raw: string | undefined): string | undefined
   const t = raw?.trim();
   return t ? t : undefined;
 };
+
+/**
+ * Search param `issue` (027): id issue đang mở trong panel, 1–200 ký tự. TanStack đọc `?issue=123` thành số nên nhận cả số;
+ * rỗng, quá dài hoặc kiểu lạ → bỏ (không mở panel).
+ */
+export const issueParam = z
+  .union([z.string(), z.number()])
+  .transform((v) => {
+    const s = String(v);
+    return s.length >= 1 && s.length <= 200 ? s : undefined;
+  })
+  .optional()
+  .catch(undefined);
