@@ -23,3 +23,8 @@
   .colHead { display: none; }
 }
 .reader { container-type: inline-size; }
+
+@container (max-width: 559px) {
+  .head { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-3); }
+  .colHead { display: none; }
+}

@@ -21,3 +21,8 @@
 @media (max-width: 899px) {
   .block { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Panel hẹp (027): ruột tự xếp một cột theo bề rộng của chính nó; @media ở trên vẫn lo trang đầy đủ. */
+@container (max-width: 559px) {
+  .block { grid-template-columns: minmax(0, 1fr); }
+}
