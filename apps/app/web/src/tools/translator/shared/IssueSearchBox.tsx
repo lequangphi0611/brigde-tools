@@ -14,15 +14,13 @@ interface IssueSearchBoxProps {
   readonly value: string;
   /** Từ khoá đã cắt khoảng trắng ("" = bỏ tìm). */
   readonly onCommit: (q: string) => void;
-  /** Báo có từ khoá đã gõ mà chưa gửi (đang chờ debounce): trang có thể ngừng coi kết quả hiện tại là của từ khoá mới. */
-  readonly onPendingChange?: (pending: boolean) => void;
 }
 
 /**
  * Ô "Tìm issue" dùng chung Inbox và Backlog. Gõ → `onCommit` sau 300 ms không gõ, Enter → ngay,
  * nút xoá → bỏ từ khoá và focus về ô. Không cập nhật giữa chừng khi đang composition (IME tiếng Nhật).
  */
-export function IssueSearchBox({ testIdPrefix, value, onCommit, onPendingChange }: IssueSearchBoxProps) {
+export function IssueSearchBox({ testIdPrefix, value, onCommit }: IssueSearchBoxProps) {
   const [text, setText] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -38,9 +36,6 @@ export function IssueSearchBox({ testIdPrefix, value, onCommit, onPendingChange 
     }
   }, [value]);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const pending = text.trim() !== value.trim();
-  useEffect(() => onPendingChange?.(pending), [pending, onPendingChange]);
-  useEffect(() => () => onPendingChange?.(false), [onPendingChange]);
 
   const commit = (raw: string): void => {
     clearTimeout(timer.current);

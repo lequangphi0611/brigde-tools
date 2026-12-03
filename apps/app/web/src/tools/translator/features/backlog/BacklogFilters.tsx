@@ -12,17 +12,16 @@ interface BacklogFiltersProps {
   readonly onProjectChange: (seq: number) => void;
   readonly onStateChange: (state: BacklogState) => void;
   readonly onQChange: (q: string) => void;
-  readonly onQPendingChange?: (pending: boolean) => void;
   /** false: chỉ bộ chọn board (board chưa quét thì chưa có gì để lọc Mở/Đóng). */
   readonly showState?: boolean;
 }
 
 /** Thanh lọc (023, 010): ô Tìm issue + bộ chọn board (chỉ khi ≥ 2 project) + nhóm Mở / Đóng / Tất cả (`aria-pressed`). */
-export function BacklogFilters({ projects, selectedSeq, state, q, counts, onProjectChange, onStateChange, onQChange, onQPendingChange, showState = true }: BacklogFiltersProps) {
+export function BacklogFilters({ projects, selectedSeq, state, q, counts, onProjectChange, onStateChange, onQChange, showState = true }: BacklogFiltersProps) {
   const countOf = (s: BacklogState): number | null => (s === "open" ? counts.open : s === "closed" ? counts.closed : null);
   return (
     <div className={styles.bar}>
-      {showState ? <IssueSearchBox testIdPrefix="backlog" value={q} onCommit={onQChange} {...(onQPendingChange ? { onPendingChange: onQPendingChange } : {})} /> : null}
+      {showState ? <IssueSearchBox testIdPrefix="backlog" value={q} onCommit={onQChange} /> : null}
       {projects.length >= 2 ? (
         <div className={styles.group}>
           <label htmlFor="backlog-project-select" className="t-label">Board</label>

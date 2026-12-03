@@ -32,6 +32,8 @@ export interface BacklogDto {
   readonly counts: { readonly open: number; readonly closed: number };
   readonly total: number;
   readonly rows: readonly BacklogRowDto[];
+  /** Từ khoá đã chuẩn hoá mà server dùng (echo). */
+  readonly filter: { readonly q: string | null };
 }
 
 export const backlogQueryKeyBase = ["translator", "backlog"] as const;

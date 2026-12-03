@@ -24,7 +24,7 @@ Chọn a.
 
 ## Backlog (bổ sung khi implement 010)
 - `BacklogQuery.get` nhận thêm `q` và dùng cùng `parseIssueSearch` / `matchIssueSearch` trên `repo`, `number`, title gốc (thẻ `issue_card` khi chỉ có mốc, `content` khi đã tải) và bản dịch title hiện có. Có `q` thì `counts` và `total` tính sau tìm (trước lọc trạng thái); không `q` thì kết quả giống hệt 023. Backlog giữ lọc theo **đóng trên board**, khác Inbox (đóng hiệu lực).
-- Web: một component "Tìm issue" dùng chung (debounce 300 ms, Enter gửi ngay, bỏ qua khi composition). Trang Backlog giữ dữ liệu cũ khi đổi từ khoá nhưng ẩn các dòng cũ cho tới khi dữ liệu mới về, để kết quả của từ khoá mới không bị lẫn với kết quả cũ.
+- Web: một component "Tìm issue" dùng chung (debounce 300 ms, Enter gửi ngay, bỏ qua khi composition). Cả Inbox và Backlog giữ dữ liệu cũ khi đổi bộ lọc/từ khoá (`keepPreviousData`) và chỉ đánh dấu `aria-busy`, không có trạng thái loading mới; trạng thái hiển thị (not-found, rỗng, không kết quả) quyết định theo `filter` mà server echo trong dữ liệu, URL chỉ cho control.
 
 ## Hệ quả
 - Mỗi lần gọi đọc toàn bộ issue đã tải + title + bản dịch title: O(n) với n vài nghìn, ước tính vài chục ms trên SQLite `:memory:`/file local. **Cần kiểm chứng** với 5 000 issue (spec 010). Vượt ngưỡng → thêm lọc trạng thái trong SQL, hoặc cache theo mốc thay đổi; không đổi hợp đồng API.
