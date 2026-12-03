@@ -78,28 +78,30 @@ export class BacklogQuery {
       // Tìm (010): đọc title + bản dịch của mọi issue đã tải trên board trước khi lọc trạng thái và cắt trần.
       let titles = new Map<string, Content>();
       let translations = translationsOf(titles);
-      let all = onBoardRows;
+      let all = onBoardRows.map((r) => ({ r, byNumber: false }));
       if (search) {
         titles = titlesOf(onBoardRows.filter((r) => r.issue.contentsLoaded).map((r) => r.issue.id));
         translations = translationsOf(titles);
-        all = onBoardRows.filter((r) => {
+        all = [];
+        for (const r of onBoardRows) {
           const { issue, card } = r;
           const title = issue.contentsLoaded ? titles.get(issue.id) : undefined;
           const translation = title ? translations.get(title.id) : undefined;
           const source = title?.text ?? card?.title;
-          return matchIssueSearch(search, {
+          const found = matchIssueSearch(search, {
             repo: issue.contentsLoaded ? issue.repo : (card?.repo ?? null),
             number: issue.contentsLoaded ? issue.number : (card?.number ?? null),
             titles: [source, translation?.text].filter((t): t is string => t !== undefined),
-          }).matched;
-        });
+          });
+          if (found.matched) all.push({ r, byNumber: found.byNumber });
+        }
       }
 
-      const counts = { open: all.filter((r) => !r.closedOnBoard).length, closed: all.filter((r) => r.closedOnBoard).length };
+      const counts = { open: all.filter((x) => !x.r.closedOnBoard).length, closed: all.filter((x) => x.r.closedOnBoard).length };
       const filtered = all
-        .filter((r) => (state === "all" ? true : state === "closed" ? r.closedOnBoard : !r.closedOnBoard))
-        .map((r) => ({ r, updatedAt: r.card?.ghUpdatedAt ?? r.issue.ghUpdatedAt }))
-        .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || (a.r.issue.id < b.r.issue.id ? -1 : a.r.issue.id > b.r.issue.id ? 1 : 0));
+        .filter((x) => (state === "all" ? true : state === "closed" ? x.r.closedOnBoard : !x.r.closedOnBoard))
+        .map((x) => ({ r: x.r, byNumber: x.byNumber, updatedAt: x.r.card?.ghUpdatedAt ?? x.r.issue.ghUpdatedAt }))
+        .sort((a, b) => Number(b.byNumber) - Number(a.byNumber) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || (a.r.issue.id < b.r.issue.id ? -1 : a.r.issue.id > b.r.issue.id ? 1 : 0));
       const shown = filtered.slice(0, BACKLOG_LIMIT);
 
       if (!search) {

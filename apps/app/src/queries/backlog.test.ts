@@ -208,6 +208,17 @@ describe("010 AC-4 BacklogQuery có tìm", () => {
     expect(ids(query.get({ project: 1, state: "all" }))).toContain("N");
   });
 
+  it("q=12: dòng khớp số đứng trước dòng chỉ khớp title mới hơn (Q-1)", () => {
+    addProject(P1, 1, "Board 1");
+    addIssue("OLD", { updatedAt: "2026-12-01T00:00:00Z" });
+    card("OLD", { number: 12, title: "古い課題", ghUpdatedAt: "2026-12-01T00:00:00Z" });
+    addIssue("NEW", { updatedAt: "2026-12-01T05:00:00Z" });
+    card("NEW", { number: 40, title: "12月の障害", ghUpdatedAt: "2026-12-01T05:00:00Z" });
+    onBoard(P1, "OLD");
+    onBoard(P1, "NEW");
+    expect(ids(query.get({ project: 1, q: "12" }))).toEqual(["OLD", "NEW"]);
+  });
+
   it("không q (hoặc q rỗng) → giống hệt 023, filter.q null", () => {
     seedSearch();
     const base = query.get({ project: 1, state: "all" });
