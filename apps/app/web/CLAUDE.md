@@ -83,7 +83,7 @@ src/
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
 | `Notice` | hộp thông báo trong trang (`default` / `error`), có `title`, `actions` |
 | `Button` | nút `primary` / `secondary` / `ghost`, mặc định `type="button"` |
-| `IconLink` | như `IconButton` nhưng là `<a href>` (điều hướng), vd. "Mở trang đầy đủ" của panel |
+| `IconLink` | như `IconButton` nhưng là `<a href>` (điều hướng), vd. "Mở trang đầy đủ" của panel. Ngoại lệ quy tắc hai lần: mới một nơi dùng, giữ ở `shared/ui` vì cùng họ `IconButton` (designer yêu cầu) |
 | `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy` |
 | `Tooltip` | chú thích hiện khi hover và focus, bọc một phần tử tương tác |
 | `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ |
