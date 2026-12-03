@@ -27,7 +27,7 @@ Chọn a.
 - Web: một component "Tìm issue" dùng chung (debounce 300 ms, Enter gửi ngay, bỏ qua khi composition). Cả Inbox và Backlog giữ dữ liệu cũ khi đổi bộ lọc/từ khoá (`keepPreviousData`) và chỉ đánh dấu `aria-busy`, không có trạng thái loading mới; trạng thái hiển thị (not-found, rỗng, không kết quả) quyết định theo `filter` mà server echo trong dữ liệu, URL chỉ cho control.
 
 ## Hệ quả
-- Mỗi lần gọi đọc toàn bộ issue đã tải + title + bản dịch title: O(n) với n vài nghìn, ước tính vài chục ms trên SQLite `:memory:`/file local. **Cần kiểm chứng** với 5 000 issue (spec 010). Vượt ngưỡng → thêm lọc trạng thái trong SQL, hoặc cache theo mốc thay đổi; không đổi hợp đồng API.
+- Mỗi lần gọi đọc toàn bộ issue đã tải + title + bản dịch title: O(n) với n vài nghìn, ước tính vài chục ms trên SQLite `:memory:`/file local. **Đã đo** (BacklogQuery, SQLite `:memory:`, 5 000 issue đã tải có title, trung bình 10 lần): có `q` ~37 ms, không `q` ~19 ms; đạt, chưa cần tối ưu (còn Windows máy thật khi vận hành). Vượt ngưỡng → thêm lọc trạng thái trong SQL, hoặc cache theo mốc thay đổi; không đổi hợp đồng API.
 - Không thêm bảng, migration hay trigger; đổi quy tắc tìm chỉ là sửa một hàm thuần có test.
 - Tìm chuỗi con không xếp hạng theo độ liên quan; không tìm body/comment. Muốn tìm toàn văn sau này thì xét lại (c) với tokenizer phù hợp.
 
