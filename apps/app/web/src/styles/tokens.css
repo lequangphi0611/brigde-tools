@@ -24,6 +24,7 @@
   --status-ok-bg: #e3f4e8;
   --status-warning: #7a5000;
   --status-warning-bg: #fff1cc;
+  --scrim: rgba(22,25,31,0.32);
   --status-paused: #565d6b;
   --shadow-popover: 0 4px 16px rgba(22,25,31,0.12);
 }
@@ -52,6 +53,7 @@
     --status-ok-bg: #13321f;
     --status-warning: #f2c063;
     --status-warning-bg: #3a2e10;
+    --scrim: rgba(0,0,0,0.6);
     --status-paused: #a2a9b6;
     --shadow-popover: 0 4px 16px rgba(0,0,0,0.5);
   }
@@ -69,9 +71,12 @@
   --radius-lg: 10px;
   --radius-pill: 999px;
   --measure: 72ch;
+  --measure-wide: 120ch;
   --sidebar-width: 240px;
   --topbar-h: 48px;
   --control-h: 32px;
+  --panel-max: 1120px;
+  --panel-peek: 160px;
   --content-max: 1440px;
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
   --font-ja: "Yu Gothic UI", "Meiryo UI", Meiryo, "Hiragino Sans", "Noto Sans JP", sans-serif;

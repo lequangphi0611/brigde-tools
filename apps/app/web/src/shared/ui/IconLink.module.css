@@ -1,0 +1,2 @@
+.link { display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); text-decoration: none; cursor: pointer; }
+.link:hover { background: var(--surface-2); color: var(--ink); text-decoration: none; }

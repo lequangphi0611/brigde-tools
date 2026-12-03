@@ -11,5 +11,7 @@
   "e2e/specs/022-start-without-project.spec.ts": "777f1a2dbc59a218a4de6fc489618de852f017dc673e290f31fa741dcbd6dcc0",
   "e2e/specs/023-board-backlog.spec.ts": "dfadfdc0892420fc832da2d44244bdb671b779d8aa7b0aed84a48df281b79333",
   "e2e/specs/024-markdown-line-breaks.spec.ts": "8cb6bf157406d2ab962e7f4cc9109d422542aeeb5a445ba6941d5a2c3ca4ee3a",
+  "e2e/specs/026-vi-mode-wide-column.spec.ts": "5771a8bdcfd137f9e0a5df460d34ca9cac35da09ff393c1c5dee37f7b90b8283",
+  "e2e/specs/027-issue-side-panel.spec.ts": "7e2ef67e0569159d983c5b0d260a9510b9862d06a8f4639c24188272967ac31a",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

@@ -1,5 +1,6 @@
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 260px); column-gap: var(--space-4); row-gap: var(--space-2); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
 .row[data-cancelling="true"] { opacity: 0.8; }
+.row[data-panel-current="true"] { background: var(--ai-soft); }
 .pos { color: var(--ink-muted); text-align: right; }
 .row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) auto minmax(0, 260px); }
 .main { min-width: 0; }

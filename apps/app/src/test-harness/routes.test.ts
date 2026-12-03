@@ -104,6 +104,31 @@ describe("008 giữ lần dịch, bắt đầu dịch không chờ, seed state",
     expect(jobStatus(deps)).toBeUndefined();
   });
 
+  it("027 reset chờ job đang treo chạy xong: job của test sau không bị job cũ bơm mất trước khi hold", async () => {
+    const { deps, post } = setup();
+    await seedNew(post);
+    await post("/translator/hold");
+    await post("/translate/start");
+    await post("/reset"); // không chờ thêm: test e2e kế tiếp seed ngay
+    await seedNew(post);
+    await post("/translator/hold");
+    await post("/translate/start");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(jobStatus(deps)).toBe("running"); // vẫn đang treo, không bị dịch xong ngoài hold
+    await post("/translator/release");
+  });
+
+  it("027 reset xoá số đếm của job cũ đã chờ xong: báo cáo dịch của test sau chỉ tính job của nó", async () => {
+    const { post } = setup();
+    await seedNew(post);
+    await post("/translator/hold");
+    await post("/translate/start");
+    await post("/reset");
+    await seedNew(post);
+    await post("/translator/failures", { count: 1, reason: "input_too_large" });
+    expect(await (await post("/translate")).json()).toMatchObject({ ok: 0, failed: 1 });
+  });
+
   it("POST /github/issues nhận state: issue CLOSED được poll ghi nhận đã đóng", async () => {
     const { deps, post } = setup();
     await post("/github/issues", []);

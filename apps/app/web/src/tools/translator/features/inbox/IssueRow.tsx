@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import { issuePanelNav } from "../issue-reader/index.ts";
 import type { IssueRowDto } from "./api.ts";
 import { RowMarkReadButton } from "./RowMarkReadButton.tsx";
 import styles from "./IssueRow.module.css";
@@ -9,18 +10,22 @@ import styles from "./IssueRow.module.css";
 interface IssueRowProps {
   readonly row: IssueRowDto;
   readonly now: Date;
+  /** Search hiện tại của `/` (giữ bộ lọc khi mở panel). */
+  readonly search: object;
+  /** Dòng đang mở trong panel (027). */
+  readonly panelCurrent: boolean;
 }
 
 /**
  * Một dòng của danh sách: title (Việt, hoặc Nhật khi chưa dịch) + meta; link phủ gần cả dòng sang trang issue.
  * Dòng chưa đọc có chấm (kèm chữ cho trình đọc màn hình) và nút đánh dấu đã đọc ở mép phải, nằm ngoài `<a>`.
  */
-export function IssueRow({ row, now }: IssueRowProps) {
+export function IssueRow({ row, now, search, panelCurrent }: IssueRowProps) {
   const label = row.repo !== null && row.number !== null ? `${row.repo}#${row.number}` : null;
   const titleClass = `${styles.title} ${row.unread ? "t-body-strong" : "t-body"}`;
   return (
-    <li className={styles.row} data-testid="issue-row" data-issue-id={row.id}>
-      <Link to="/issues/$id" params={{ id: row.id }} className={styles.link}>
+    <li className={styles.row} data-testid="issue-row" data-issue-id={row.id} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
+      <Link {...issuePanelNav("/", search, row.id)} className={styles.link}>
         <span className={styles.dotCell}>
           {row.unread ? (
             <span className={styles.dot} data-testid="issue-row-unread">

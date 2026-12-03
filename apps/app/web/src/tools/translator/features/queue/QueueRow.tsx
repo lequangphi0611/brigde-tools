@@ -6,12 +6,14 @@ import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconRetry, IconStop, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import { errorReasonLabel } from "../issue-reader/index.ts";
+import { errorReasonLabel, issuePanelNav } from "../issue-reader/index.ts";
 import type { QueueRowDto } from "./api.ts";
 import { attemptsText, confirmCopy, confirmKindOf, isRetryWaiting, retryAtText, rowErrorText, rowLabel, rowMeta, type RowErrorKind } from "./queue-labels.ts";
 import styles from "./QueueRow.module.css";
 
 interface QueueRowProps {
+  /** Dòng đang mở trong panel (027). */
+  readonly panelCurrent: boolean;
   readonly row: QueueRowDto;
   readonly now: Date;
   /** Số thứ tự trong nhóm chờ (từ 1); `null` ở nhóm khác. */
@@ -73,7 +75,7 @@ function Status({ row, now }: { readonly row: QueueRowDto; readonly now: Date })
 }
 
 /** Một hàng của hàng đợi dịch: title (link), meta, trạng thái, nút icon và hộp xác nhận tại hàng (006b). */
-export function QueueRow({ row, now, position, confirming, confirmPending, retryPending, error, onAsk, onKeep, onConfirm, onRetry }: QueueRowProps) {
+export function QueueRow({ row, now, panelCurrent, position, confirming, confirmPending, retryPending, error, onAsk, onKeep, onConfirm, onRetry }: QueueRowProps) {
   const rootRef = useRef<HTMLLIElement>(null);
   
   const kind = confirmKindOf(row);
@@ -109,6 +111,7 @@ export function QueueRow({ row, now, position, confirming, confirmPending, retry
       className={styles.row}
       data-testid="queue-row"
       data-issue-id={row.issueId}
+      {...(panelCurrent ? { "data-panel-current": "true" } : {})}
       data-job-id={String(row.jobId)}
       data-state={row.state}
       data-numbered={position !== null ? "true" : "false"}
@@ -118,11 +121,11 @@ export function QueueRow({ row, now, position, confirming, confirmPending, retry
       <div className={styles.main}>
         <p className={`${styles.title} t-body`}>
           {row.titleTranslation !== null ? (
-            <Link to="/issues/$id" params={{ id: row.issueId }} lang="vi">{row.titleTranslation.text}</Link>
+            <Link {...issuePanelNav("/queue", {}, row.issueId)} lang="vi">{row.titleTranslation.text}</Link>
           ) : (
             <>
               <JaTag />
-              <Link to="/issues/$id" params={{ id: row.issueId }} lang="ja">{row.titleSource}</Link>
+              <Link {...issuePanelNav("/queue", {}, row.issueId)} lang="ja">{row.titleSource}</Link>
             </>
           )}
         </p>

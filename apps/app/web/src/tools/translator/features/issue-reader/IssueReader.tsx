@@ -1,11 +1,10 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconExternal, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
-import { PageLayout, TopbarActions } from "../../../../shared/ui/PageLayout.tsx";
 import { PageMessage, PageMessageMuted } from "../../../../shared/ui/PageMessage.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import type { ContentDto } from "./api.ts";
@@ -13,7 +12,6 @@ import { ContentBlock } from "./ContentBlock.tsx";
 import { defaultJaOpen } from "./content-block.ts";
 import { issueLabel } from "./issue-label.ts";
 import { QueuePausedNote, RelistenDone, UnlistenedNotice } from "./ListeningNotices.tsx";
-import { IssueTrail } from "./IssueTrail.tsx";
 import { MarkReadControl } from "./MarkReadControl.tsx";
 import { useAutoMarkRead } from "./use-auto-mark-read.ts";
 import { TranslateNowControl } from "./TranslateNowControl.tsx";
@@ -24,18 +22,29 @@ import { useTranslateNow } from "./use-translate-now.ts";
 import { useMarkIssueRead, useMarkIssueUnread } from "../unread/index.ts";
 import { loadViewMode, saveViewMode, type ViewMode } from "./view-mode.ts";
 import { ViewModeSwitch } from "./ViewModeSwitch.tsx";
-import styles from "./IssuePage.module.css";
+import styles from "./IssueReader.module.css";
 
-const route = getRouteApi("/issues/$id");
-
-/** Component của route `/issues/$id`: `key` theo id để đổi issue thì state (chế độ mở/đóng từng khối) làm lại từ đầu. */
-export function IssueRoute() {
-  const { id } = route.useParams();
-  return <IssuePage key={id} issueId={id} />;
+/** Các phần ruột giao cho vỏ (trang đầy đủ hoặc panel) sắp xếp: nhãn cho thanh trên, nhóm điều khiển, thân trang. */
+export interface IssueFrameParts {
+  /** `repo#number`, hoặc "Issue" khi chưa có dữ liệu. */
+  readonly label: string;
+  /** Đánh dấu đã đọc/chưa đọc + chế độ hiển thị; null khi chưa có dữ liệu (loading, lỗi, không tìm thấy, chưa tải). */
+  readonly controls: ReactNode;
+  readonly mode: ViewMode;
+  /** Thân trang, đã bọc gốc ruột (`container-type: inline-size`). */
+  readonly children: ReactNode;
 }
 
-/** Trang issue (008): tiếng Việt và tiếng Nhật song song, tự cập nhật, các trạng thái toàn trang. */
-function IssuePage({ issueId }: { readonly issueId: string }) {
+interface IssueReaderProps {
+  readonly issueId: string;
+  /** Vỏ nhận các phần của ruột và dựng bố cục (PageLayout hoặc hộp thoại). */
+  readonly frame: (parts: IssueFrameParts) => ReactNode;
+  /** Nút trong `issue-not-found`: mặc định "Về Inbox". */
+  readonly notFoundAction?: ReactNode;
+}
+
+/** Ruột trang issue (008): tiếng Việt và tiếng Nhật song song, tự cập nhật, các trạng thái. Không biết vỏ nào bao quanh. */
+export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps) {
   const { value, retry } = useIssuePage(issueId);
   const translateNowCount = value.state === "ok" ? value.data.translateNow.count : 0;
   const translateNow = useTranslateNow(issueId, translateNowCount);
@@ -53,16 +62,13 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
     setJaOverride(new Map());
     saveViewMode(next);
   };
-  const layout = (topbar: ReactNode, children: ReactNode) => (
-    <PageLayout topbar={topbar} data-testid="issue-page" data-view-mode={mode}>
-      {children}
-    </PageLayout>
-  );
-  const plainTrail = <IssueTrail label="Issue" />;
+  const layout = (label: string, controls: ReactNode, children: ReactNode) =>
+    frame({ label, controls, mode, children: <div className={styles.reader}>{children}</div> });
 
   if (value.state === "loading") {
     return layout(
-      plainTrail,
+      "Issue",
+      null,
       <div data-testid="issue-loading" aria-busy="true">
         <div className={`${styles.skelLine} ${styles.skelShort}`} />
         <div className={`${styles.skelLine} ${styles.skelLong}`} />
@@ -72,7 +78,8 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
   }
   if (value.state === "error") {
     return layout(
-      plainTrail,
+      "Issue",
+      null,
       <Notice variant="error" role="alert" testId="issue-load-error" title="Không tải được issue" actions={<Button variant="primary" onClick={retry}>Thử lại</Button>}>
         <p>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
       </Notice>,
@@ -80,8 +87,9 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
   }
   if (value.state === "not_found") {
     return layout(
-      plainTrail,
-      <PageMessage title="Không tìm thấy issue" testId="issue-not-found" action={<Link to="/">Về Inbox</Link>}>
+      "Issue",
+      null,
+      <PageMessage title="Không tìm thấy issue" testId="issue-not-found" action={notFoundAction ?? <Link to="/">Về Inbox</Link>}>
         <p>App chưa có issue này. Có thể link đã sai, hoặc issue chưa được tải từ board.</p>
       </PageMessage>,
     );
@@ -89,7 +97,8 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
   const { issue, contents, read, queue } = value.data;
   if (!issue.contentsLoaded) {
     return layout(
-      plainTrail,
+      "Issue",
+      null,
       <PageMessage title="Issue chưa tải nội dung" testId="issue-not-loaded">
         <p>App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment.</p>
         <PageMessageMuted>Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub.</PageMessageMuted>
@@ -102,27 +111,24 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
   const viTitle = titleContent?.translation?.text ?? null;
   const comments = contents.filter((c) => c.kind === "comment");
   const label = issueLabel(issue);
-  const topbar = (
+  const controls = (
     <>
-      <IssueTrail label={label} />
-      <TopbarActions>
-        <MarkReadControl
-          unread={read.unread}
-          pending={markRead.isPending || markUnread.isPending}
-          failed={markRead.isError || markUnread.isError}
-          onMarkRead={() => {
-            setManualUnread(false);
-            markUnread.reset();
-            markRead.mutate({ issueId, upTo: read.lastTranslatedAt });
-          }}
-          onMarkUnread={() => {
-            setManualUnread(true);
-            markRead.reset();
-            markUnread.mutate({ issueId });
-          }}
-        />
-        <ViewModeSwitch mode={mode} onChange={changeMode} />
-      </TopbarActions>
+      <MarkReadControl
+        unread={read.unread}
+        pending={markRead.isPending || markUnread.isPending}
+        failed={markRead.isError || markUnread.isError}
+        onMarkRead={() => {
+          setManualUnread(false);
+          markUnread.reset();
+          markRead.mutate({ issueId, upTo: read.lastTranslatedAt });
+        }}
+        onMarkUnread={() => {
+          setManualUnread(true);
+          markRead.reset();
+          markUnread.mutate({ issueId });
+        }}
+      />
+      <ViewModeSwitch mode={mode} onChange={changeMode} />
     </>
   );
   const renderBlock = (c: ContentDto) => (
@@ -137,20 +143,21 @@ function IssuePage({ issueId }: { readonly issueId: string }) {
   );
 
   return layout(
-    topbar,
+    label,
+    controls,
     <>
       <header className={styles.head}>
         <div className={styles.headMain}>
           {viTitle !== null ? (
             <>
-              <h1 className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
+              <h1 id="issue-panel-title" className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
               <p className={`${styles.titleJa} t-body-ja`}>
                 <JaTag />
                 <span lang="ja" data-testid="issue-title-ja">{titleContent?.source}</span>
               </p>
             </>
           ) : (
-            <h1 className="t-title-page" lang="ja" data-testid="issue-title-ja">{titleContent?.source ?? ""}</h1>
+            <h1 id="issue-panel-title" className="t-title-page" lang="ja" data-testid="issue-title-ja">{titleContent?.source ?? ""}</h1>
           )}
           <p className={`${styles.meta} t-meta`}>
             {issue.url ? (

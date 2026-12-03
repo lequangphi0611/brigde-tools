@@ -50,6 +50,7 @@ src/
 ## Router (TanStack Router, code-based)
 - Không dùng plugin file-based, không có file sinh tự động.
 - Param đọc bằng `getRouteApi("<path>").useParams()` trong component route. Link luôn dùng `<Link to="/issues/$id" params={{ id }}>` (có kiểu), không tự nối chuỗi URL.
+- Mở issue từ danh sách (Inbox, Backlog, Hàng đợi, "Tải nội dung", "Mở issue bằng URL") dùng `issuePanelNav(list, search, id)` (`features/issue-reader`, có `mask` `/issues/$id` + `unmaskOnReload` đặt trong mask), không tự viết `Link to="/issues/$id"` trong danh sách; `IssuePanel` + testid `issue-panel*` là hợp đồng (027, ADR-0025). Hộp thoại dựng bằng portal, `#root` `inert`; gốc `issue-panel` không được dịch chuyển bằng transform (e2e đo ngay khi hiện).
 - **Không đổi URL đã có** (`/`, `/issues/$id`): toast và e2e đã khoá phụ thuộc vào chúng. Id luôn được mã hoá như `encodeURIComponent` (đã có test).
 - Bộ lọc, tab, bước wizard để trên **search params** (validate bằng `zod` qua `validateSearch`), không lưu song song trong state.
 - Redirect/guard (vd. chưa có project → onboarding ở 022) đặt trong `beforeLoad` của route, không đặt trong `useEffect`.
@@ -82,6 +83,7 @@ src/
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
 | `Notice` | hộp thông báo trong trang (`default` / `error`), có `title`, `actions` |
 | `Button` | nút `primary` / `secondary` / `ghost`, mặc định `type="button"` |
+| `IconLink` | như `IconButton` nhưng là `<a href>` (điều hướng), vd. "Mở trang đầy đủ" của panel. Ngoại lệ quy tắc hai lần: mới một nơi dùng, giữ ở `shared/ui` vì cùng họ `IconButton` (designer yêu cầu) |
 | `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy` |
 | `Tooltip` | chú thích hiện khi hover và focus, bọc một phần tử tương tác |
 | `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ |
