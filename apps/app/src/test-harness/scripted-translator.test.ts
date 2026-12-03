@@ -52,4 +52,35 @@ describe("ScriptedTranslator", () => {
     t.release();
     await expect(p).rejects.toMatchObject({ reason: "timeout" });
   });
+
+  it("010 AC-15 setOutputs: khớp đúng text nguồn trả bản cố định, mục khác qua translator bên trong, giữ thứ tự", async () => {
+    const t = new ScriptedTranslator(new FakeTranslator());
+    t.setOutputs({ "ログイン画面が崩れる": "Màn hình đăng nhập bị vỡ" });
+    const out = await t.translate({
+      ...request,
+      segments: [{ id: "a", text: "ログイン画面が崩れる" }, { id: "b", text: "別の課題D" }, { id: "c", text: "ログイン画面が崩れる " }],
+    });
+    expect(out.segments).toEqual([
+      { id: "a", text: "Màn hình đăng nhập bị vỡ" },
+      { id: "b", text: "[vi] 別の課題D" },
+      { id: "c", text: "[vi] ログイン画面が崩れる " },
+    ]);
+    const only = await t.translate({ ...request, segments: [{ id: "a", text: "ログイン画面が崩れる" }] });
+    expect(only.segments).toEqual([{ id: "a", text: "Màn hình đăng nhập bị vỡ" }]);
+  });
+
+  it("010 reset xoá bản cố định; failNext và hold vẫn áp trước", async () => {
+    const t = new ScriptedTranslator(new FakeTranslator());
+    const req = { ...request, segments: [{ id: "a", text: "ログイン" }] };
+    t.setOutputs({ ログイン: "Đăng nhập" });
+    t.failNext(1, "timeout");
+    await expect(t.translate(req)).rejects.toMatchObject({ reason: "timeout" });
+    expect((await t.translate(req)).segments[0]!.text).toBe("Đăng nhập");
+    t.hold();
+    const p = t.translate(req);
+    t.release();
+    expect((await p).segments[0]!.text).toBe("Đăng nhập");
+    t.reset();
+    expect((await t.translate(req)).segments[0]!.text).toBe("[vi] ログイン");
+  });
 });

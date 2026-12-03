@@ -36,8 +36,19 @@ export class ScriptedTranslator implements Translator {
     for (const f of w) f();
   }
 
+  private outputs = new Map<string, string>();
+
+  /**
+   * Bản dịch cố định (010): đoạn có text nguồn khớp đúng một khoá trả bản đã nạp; đoạn khác chuyển cho translator bên trong.
+   * Thay thế toàn bộ map đã nạp trước đó. `reset()` xoá.
+   */
+  setOutputs(outputs: Readonly<Record<string, string>>): void {
+    this.outputs = new Map(Object.entries(outputs));
+  }
+
   reset(): void {
     this.remaining = 0;
+    this.outputs = new Map();
     this.release();
   }
 
@@ -67,6 +78,13 @@ export class ScriptedTranslator implements Translator {
       this.remaining--;
       throw new TranslationFailure(this.reason);
     }
-    return this.inner.translate(request);
+    if (this.outputs.size === 0) return this.inner.translate(request);
+    const rest = request.segments.filter((seg) => !this.outputs.has(seg.text));
+    const innerResult = rest.length === 0 ? { segments: [], model: null } : await this.inner.translate({ ...request, segments: rest });
+    const translated = new Map(innerResult.segments.map((seg) => [seg.id, seg.text] as const));
+    return {
+      segments: request.segments.map((seg) => ({ id: seg.id, text: this.outputs.get(seg.text) ?? translated.get(seg.id) ?? seg.text })),
+      model: innerResult.model,
+    };
   }
 }
