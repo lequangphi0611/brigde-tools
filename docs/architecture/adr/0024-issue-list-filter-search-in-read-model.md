@@ -22,6 +22,10 @@ Chọn a.
 2. Hàm thuần `parseIssueSearch` / `matchIssueSearch` ở `apps/app/src/queries/issue-search.ts`, dùng chung Inbox và Backlog: chuẩn hoá `NFKC` + `toLowerCase()`, không bỏ dấu, không gộp kana; `#n` / `owner/repo#n` chỉ theo số, `n` theo số hoặc title (khớp số xếp trước), còn lại là các mảnh AND trên title Nhật + bản dịch title hiện có. Đây là quy tắc hiển thị, không phải invariant nghiệp vụ, nên được nằm ở tầng query.
 3. Trần áp **sau** lọc và tìm; DTO trả `total` và `counts { open, closed }` (sau project + tìm, trước lọc trạng thái).
 
+## Backlog (bổ sung khi implement 010)
+- `BacklogQuery.get` nhận thêm `q` và dùng cùng `parseIssueSearch` / `matchIssueSearch` trên `repo`, `number`, title gốc (thẻ `issue_card` khi chỉ có mốc, `content` khi đã tải) và bản dịch title hiện có. Có `q` thì `counts` và `total` tính sau tìm (trước lọc trạng thái); không `q` thì kết quả giống hệt 023. Backlog giữ lọc theo **đóng trên board**, khác Inbox (đóng hiệu lực).
+- Web: một component "Tìm issue" dùng chung (debounce 300 ms, Enter gửi ngay, bỏ qua khi composition). Trang Backlog giữ dữ liệu cũ khi đổi từ khoá nhưng ẩn các dòng cũ cho tới khi dữ liệu mới về, để kết quả của từ khoá mới không bị lẫn với kết quả cũ.
+
 ## Hệ quả
 - Mỗi lần gọi đọc toàn bộ issue đã tải + title + bản dịch title: O(n) với n vài nghìn, ước tính vài chục ms trên SQLite `:memory:`/file local. **Cần kiểm chứng** với 5 000 issue (spec 010). Vượt ngưỡng → thêm lọc trạng thái trong SQL, hoặc cache theo mốc thay đổi; không đổi hợp đồng API.
 - Không thêm bảng, migration hay trigger; đổi quy tắc tìm chỉ là sửa một hàm thuần có test.
