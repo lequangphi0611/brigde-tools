@@ -12,6 +12,11 @@ describe("searchTextParam", () => {
     expect(searchTextParam.parse({ a: 1 })).toBeUndefined();
     expect(searchTextParam.parse(true)).toBeUndefined();
   });
+  it("không cắt đôi cặp surrogate ở biên 200", () => {
+    const out = searchTextParam.parse("a".repeat(199) + "😀😀")!;
+    expect(out).toBe("a".repeat(199));
+    expect(searchTextParam.parse("a".repeat(198) + "😀😀")).toBe("a".repeat(198) + "😀");
+  });
   it("cắt ở 200 ký tự", () => {
     expect(searchTextParam.parse("a".repeat(500))).toHaveLength(SEARCH_MAX_LENGTH);
   });
