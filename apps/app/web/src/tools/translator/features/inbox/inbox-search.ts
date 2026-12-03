@@ -20,6 +20,20 @@ export function searchFromFilters(f: InboxFilters): { state?: InboxState; projec
   };
 }
 
+/**
+ * Bộ lọc mà dữ liệu đang hiển thị thực sự thuộc về (server echo `filter`). Khi `keepPreviousData` còn giữ dữ liệu của key cũ,
+ * URL đã đổi nhưng dữ liệu chưa: quyết định trạng thái (not-found / empty / no-results) phải dựa vào đây, URL chỉ cho control.
+ */
+export const dataFilters = (data: { readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null } }): InboxFilters => ({
+  state: data.filter.state,
+  project: data.filter.project ?? undefined,
+  q: data.filter.q ?? "",
+});
+
+/** Project được hỏi (theo `filter` của dữ liệu) không có trong danh sách đang theo dõi. */
+export const projectNotFound = (data: { readonly project: unknown; readonly filter: { readonly project: number | null } }): number | null =>
+  data.filter.project !== null && data.project === null ? data.filter.project : null;
+
 export type EmptyKind = "empty" | "no-results" | "list";
 
 /**

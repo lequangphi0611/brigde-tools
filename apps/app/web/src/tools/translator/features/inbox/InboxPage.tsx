@@ -7,7 +7,7 @@ import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../
 import { OpenIssueForm } from "../open-issue/index.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
-import { filtersFromSearch, listKind, searchFromFilters, truncatedLine } from "./inbox-search.ts";
+import { dataFilters, filtersFromSearch, listKind, projectNotFound, searchFromFilters, truncatedLine } from "./inbox-search.ts";
 import { IssueRow } from "./IssueRow.tsx";
 import { useIssueList } from "./use-issue-list.ts";
 import styles from "./InboxPage.module.css";
@@ -56,21 +56,24 @@ interface BodyProps {
 
 function Body({ data, filters, busy, onQChange, onProjectChange, onStateChange }: BodyProps) {
   const now = new Date();
-  if (filters.project !== undefined && data.project === null) {
+  // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
+  const shown = dataFilters(data);
+  const missing = projectNotFound(data);
+  if (missing !== null) {
     return (
       <section aria-label="Danh sách issue" className={styles.list}>
         <div className={styles.message} data-testid="inbox-project-not-found">
           <p className="t-body-strong">Không tìm thấy project.</p>
-          <p className={`${styles.muted} t-meta`}>Project #{filters.project} không có trong danh sách đang theo dõi.</p>
+          <p className={`${styles.muted} t-meta`}>Project #{missing} không có trong danh sách đang theo dõi.</p>
           <Link to="/" search={{}}>Xem mọi project</Link>
         </div>
       </section>
     );
   }
-  const kind = listKind(data, filters.q);
+  const kind = listKind(data, shown.q);
   const showAll = (): void => onStateChange("all");
   const copy: NoResultsCopy | null =
-    kind !== "no-results" ? null : filters.q !== "" ? searchNoResultsCopy(filters.q, filters.state, data.counts) : stateNoResultsCopy(filters.state === "closed" ? "closed" : "open");
+    kind !== "no-results" ? null : shown.q !== "" ? searchNoResultsCopy(shown.q, shown.state, data.counts) : stateNoResultsCopy(shown.state === "closed" ? "closed" : "open");
 
   return (
     <section aria-label="Danh sách issue" className={styles.list} aria-busy={busy ? "true" : undefined}>
@@ -85,7 +88,7 @@ function Body({ data, filters, busy, onQChange, onProjectChange, onStateChange }
         onProjectChange={onProjectChange}
         onStateChange={onStateChange}
       />
-      {filters.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
+      {shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
       {kind === "empty" ? (
         <div className={styles.empty}>
           <IconInbox size={28} strokeWidth={1.25} />
@@ -94,7 +97,7 @@ function Body({ data, filters, busy, onQChange, onProjectChange, onStateChange }
         </div>
       ) : null}
       {copy !== null ? (
-        <div className={styles.message} data-testid="inbox-no-results" data-reason={filters.q !== "" ? "search" : "state"}>
+        <div className={styles.message} data-testid="inbox-no-results" data-reason={shown.q !== "" ? "search" : "state"}>
           <IconSearch size={28} strokeWidth={1.25} />
           <p className="t-body-strong">{copy.title}</p>
           <p className={`${styles.muted} t-meta`}>{copy.detail}</p>

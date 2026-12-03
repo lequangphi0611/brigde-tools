@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filtersFromSearch, listKind, projectLabel, searchFromFilters, truncatedLine } from "./inbox-search.ts";
+import { dataFilters, filtersFromSearch, projectNotFound, listKind, projectLabel, searchFromFilters, truncatedLine } from "./inbox-search.ts";
 
 describe("filtersFromSearch / searchFromFilters", () => {
   it("URL trống → mặc định, và ngược lại không ghi gì lên URL", () => {
@@ -30,5 +30,23 @@ describe("nhãn", () => {
   it("projectLabel: tên hoặc owner/số", () => {
     expect(projectLabel({ title: "Fake Project", owner: "fake", number: 1 })).toBe("Fake Project");
     expect(projectLabel({ title: null, owner: "fake", number: 2 })).toBe("fake/2");
+  });
+});
+
+describe("dataFilters / projectNotFound (dữ liệu placeholder của key cũ)", () => {
+  const base = { projects: [], issues: [], counts: { open: 0, closed: 0 } };
+  it("chọn project từ Mọi project khi data cũ có project null: không báo not-found", () => {
+    const old = { ...base, project: null, filter: { state: "open" as const, project: null, q: null } };
+    expect(projectNotFound(old)).toBeNull();
+    expect(dataFilters(old)).toEqual({ state: "open", project: undefined, q: "" });
+  });
+  it("Xem mọi project từ not-found: data cũ vẫn là not-found của project 7 cho tới khi data mới về", () => {
+    const old = { ...base, project: null, filter: { state: "open" as const, project: 7, q: null } };
+    expect(projectNotFound(old)).toBe(7);
+    expect(dataFilters(old).project).toBe(7);
+  });
+  it("đổi Mở → Đóng: trạng thái hiển thị theo state của data", () => {
+    const old = { ...base, project: null, filter: { state: "open" as const, project: null, q: "abc" } };
+    expect(dataFilters(old)).toEqual({ state: "open", project: undefined, q: "abc" });
   });
 });
