@@ -1,6 +1,6 @@
 # 026 — Chế độ "Chỉ tiếng Việt": cột Việt rộng hơn (bugfix)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Tracking (UI trang issue `/issues/:id`)
 - Cần UI: không (user chốt hướng ở chat 2026-12-03; chỉ đổi bề rộng, không đổi copy/testid)
 - Loại: bugfix — luồng rút gọn
@@ -61,4 +61,4 @@ Scenario: AC-4 Nút "Xem bản gốc" vẫn ở mép phải hàng meta (chặn h
 | 2 Test tái hiện (GATE B) | 2026-12-03 | AC-1 đỏ đúng lý do (cột Việt 681px = 72ch), AC-2..4 xanh; user duyệt, `pnpm e2e:lock` (từ đây user giao orchestrator tự duyệt gate + lock, chỉ báo kết quả) |
 | 3 Sửa | 2026-12-03 | Token `--measure-wide` 120ch + 2 dòng CSS trong `ContentBlock.module.css`; ghi chú `design-tokens.md` |
 | 4 Verify | 2026-12-03 | `pnpm verify` xanh (137 e2e, lock OK). Bỏ review: chỉ CSS + token, không đụng vùng bắt buộc review |
-| 5 PR (GATE C) | | Gộp chung PR với 027 (user chốt) |
+| 5 PR (GATE C) | 2026-12-03 | Gộp chung PR với 027 (user chốt); orchestrator duyệt theo quyền user giao |

@@ -1,6 +1,6 @@
 # 027 — Mở issue dạng panel bên phải từ danh sách
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: Tracking (UI tool translator: Inbox `/`, Backlog `/backlog`, Trang hàng đợi `/queue`, Trang issue `/issues/:id`). Không đổi backend, không migration, không đổi port.
 - Cần UI: có (panel mới chồng lên danh sách; mục UI chờ bước design)
 
@@ -348,3 +348,5 @@ Mỗi câu có khuyến nghị; orchestrator có thể chốt theo khuyến ngh�
 | GATE 3 | 2026-12-03 | AC-4 chập chờn: nguyên nhân là `/__test__/reset` thả lần dịch đang treo nhưng không chờ, `finally → pump()` của job cũ nhận job của test sau trước khi kịp hold. Sửa harness: `TranslationWorker.settle()` + reset chờ (unit `routes.test.ts`); AC-4 xanh 6/6 lần lặp. Sửa dữ liệu AC-5. Orchestrator duyệt, `pnpm e2e:lock` |
 | 4 Implement | 2026-12-03 | 3 lượt implementer (bước 1–4, 5, 6–7). Orchestrator sửa thêm harness: reset xoá số đếm sau `settle()` (006b AC-B3) |
 | 5 Verify | 2026-12-03 | Orchestrator tự chạy `pnpm verify`: 1629 unit, lock OK (15 file), 162 e2e xanh |
+| 6 Review | 2026-12-03 | `reviewer` APPROVE, không must-fix; sửa S1–S4 + N1, N3, N5; để lại N2 (kiểu `search: object`), N4 (tên id h1), N6 (commit lock gộp harness, đã push). Verify lại: 1630 unit, 162 e2e, lock OK |
+| 7 PR (GATE 4) | 2026-12-03 | Orchestrator duyệt theo quyền user giao; PR chung với 026 |
