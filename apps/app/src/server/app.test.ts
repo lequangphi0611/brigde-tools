@@ -118,6 +118,41 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
   });
 });
 
+describe("010 AC-3 GET /api/issues với tham số lọc", () => {
+  it("200 đúng hình Q-5, mặc định state open", async () => {
+    await seedTranslated("I_A");
+    const res = await app.request("/api/issues");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Object.keys(body).sort()).toEqual(["counts", "filter", "issues", "project", "projects", "total"]);
+    expect(body).toMatchObject({
+      total: 1,
+      counts: { open: 1, closed: 0 },
+      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
+      project: null,
+      filter: { state: "open", project: null, q: null },
+    });
+    expect(body.issues.map((r: { id: string }) => r.id)).toEqual(["I_A"]);
+  });
+
+  it("state=all&project=2&q=%23%2012 → filter echo, q cắt khoảng trắng", async () => {
+    await post("/reset");
+    const body = await (await app.request("/api/issues?state=all&project=2&q=%23%2012")).json();
+    expect(body.filter).toEqual({ state: "all", project: 2, q: "# 12" });
+    expect(body).toMatchObject({ project: null, issues: [], total: 0 });
+    expect((await (await app.request("/api/issues?q=%20%2012%20")).json()).filter.q).toBe("12");
+  });
+
+  it("state sai, project không hợp lệ, q > 200 ký tự → 400 invalid_input; q = 200 vẫn nhận", async () => {
+    for (const q of ["state=xyz", "project=0", "project=abc", "project=1.5", `q=${"a".repeat(201)}`]) {
+      const res = await app.request(`/api/issues?${q}`);
+      expect(res.status, q).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_input" });
+    }
+    expect((await app.request(`/api/issues?q=${"a".repeat(200)}`)).status).toBe(200);
+  });
+});
+
 describe("011 AC-10 POST /api/issues/:id/translate-now", () => {
   const JSON_HEADERS = { "content-type": "application/json" };
   const postNow = (id: string, init: RequestInit = { headers: JSON_HEADERS, body: "{}" }) =>

@@ -36,6 +36,13 @@ const backlogQuery = z.object({
   state: z.enum(["open", "closed", "all"]).optional(),
 });
 
+/** `GET /api/issues` (010): `state` ∈ open|closed|all, `project` là số hiệu nguyên dương, `q` tối đa 200 ký tự. */
+const issuesQuery = z.object({
+  state: z.enum(["open", "closed", "all"]).optional(),
+  project: z.string().regex(/^[1-9][0-9]{0,8}$/).optional(),
+  q: z.string().max(200).optional(),
+});
+
 const openByUrlBody = z.object({ url: z.string() });
 
 // Wizard thêm project (013b, Q-6).
@@ -70,7 +77,17 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   // Mọi route /api/* khai báo { tool, access } (ADR-0017). Không đổi URL đã có: e2e đã khoá phụ thuộc vào chúng.
   const api = createApiRouter(app);
   api.route("GET", "/api/health", { tool: "app", access: "read" }, (c) => c.json({ ok: true }));
-  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.issueList.list()));
+  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => {
+    const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q") });
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    return c.json(
+      deps.queries.issueList.list({
+        ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
+        ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
+        ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
+      }),
+    );
+  });
   api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, (c) => {
     const id = c.req.param("id");
     const view = id === undefined ? undefined : deps.queries.issuePage.get(id);
