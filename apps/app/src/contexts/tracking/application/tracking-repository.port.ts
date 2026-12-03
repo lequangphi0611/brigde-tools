@@ -59,8 +59,6 @@ export interface TrackingRepository {
   listOnBoard(projectId: string): OnBoardIssue[];
   /** Ghi `issue.closed` (đóng hiệu lực), không đụng cột khác. */
   setIssueClosed(issueId: string, closed: boolean): void;
-  /** Chỉ đọc (008): issue đã tải nội dung (`contentsLoaded`) của MỌI project, `ghUpdatedAt` giảm dần (so bằng thời điểm), rồi `id`; tối đa `limit`. */
-  listRecentIssues(limit: number): StoredIssue[];
   /**
    * Chỉ đọc (010): mọi issue đã tải nội dung (`contentsLoaded`) của mọi project, theo id (read model tự sắp).
    * Có `onBoardOfProject` thì chỉ issue có `project_issue` của project đó với `onBoard = true`, project đang theo dõi (`removedAt = null`).

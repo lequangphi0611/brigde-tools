@@ -70,7 +70,7 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   // Mọi route /api/* khai báo { tool, access } (ADR-0017). Không đổi URL đã có: e2e đã khoá phụ thuộc vào chúng.
   const api = createApiRouter(app);
   api.route("GET", "/api/health", { tool: "app", access: "read" }, (c) => c.json({ ok: true }));
-  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => c.json({ issues: deps.queries.issueList.recent() }));
+  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.issueList.list()));
   api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, (c) => {
     const id = c.req.param("id");
     const view = id === undefined ? undefined : deps.queries.issuePage.get(id);

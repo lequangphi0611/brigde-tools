@@ -305,14 +305,6 @@ export class SqliteTrackingRepository implements TrackingRepository {
     return row && toIssue(row);
   }
 
-  listRecentIssues(limit: number): StoredIssue[] {
-    const rows = this.db.raw.prepare("SELECT * FROM issue WHERE contents_loaded = 1 ORDER BY id").all() as unknown as IssueRow[];
-    return rows
-      .map(toIssue)
-      .sort((a, b) => Date.parse(b.ghUpdatedAt) - Date.parse(a.ghUpdatedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-      .slice(0, Math.max(0, limit));
-  }
-
   listLoadedIssues(filter: { onBoardOfProject?: string } = {}): StoredIssue[] {
     const rows =
       filter.onBoardOfProject === undefined

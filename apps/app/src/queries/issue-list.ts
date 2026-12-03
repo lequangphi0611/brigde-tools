@@ -1,10 +1,12 @@
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
-import { titleContentId } from "../contexts/tracking/domain/content.ts";
+import { titleContentId, type Content } from "../contexts/tracking/domain/content.ts";
+import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
 import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
+import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 
-/** Một dòng của danh sách tối thiểu ở `/` (008). `GET /api/issues` trả `{ issues: IssueListRow[] }`. */
+/** Một dòng của danh sách tối thiểu ở `/` (008). `GET /api/issues` trả `IssueListView`. */
 export interface IssueListRow {
   readonly id: string;
   readonly repo: string | null;
@@ -19,25 +21,105 @@ export interface IssueListRow {
   readonly lastTranslatedAt: string | null;
 }
 
-/** Read model (ADR-0013): issue đã tải nội dung, mới cập nhật trước, mọi project. Chỉ đọc. */
+/** Số dòng tối đa của Inbox sau lọc + tìm (010); `total` vẫn là số dòng sau lọc + tìm. */
+export const INBOX_LIMIT = 100;
+
+export type InboxState = "open" | "closed" | "all";
+
+export interface InboxProjectInfo {
+  readonly seq: number;
+  readonly title: string | null;
+  readonly owner: string;
+  readonly ownerType: "org" | "user";
+  readonly number: number;
+}
+
+/** DTO `GET /api/issues` (010, Q-5). */
+export interface IssueListView {
+  readonly issues: readonly IssueListRow[];
+  readonly total: number;
+  /** Sau lọc project và tìm, trước lọc trạng thái (đóng hiệu lực `Issue.closed`). */
+  readonly counts: { readonly open: number; readonly closed: number };
+  readonly projects: readonly InboxProjectInfo[];
+  /** `null`: không lọc project, hoặc `seq` không thuộc project đang theo dõi. */
+  readonly project: InboxProjectInfo | null;
+  readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null };
+}
+
+const info = (p: TrackedProject): InboxProjectInfo => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number });
+
+const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Read model (ADR-0013, ADR-0024): issue đã tải nội dung, mọi project hoặc một project, lọc trạng thái (đóng hiệu lực),
+ * tìm theo số / title Nhật / title Việt, mới cập nhật trước, trần `INBOX_LIMIT`. Chỉ đọc, trong một `UnitOfWork`.
+ */
 export class IssueListQuery {
   constructor(
     private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork },
   ) {}
 
-  recent(limit = 100): IssueListRow[] {
+  list(input: { state?: InboxState; project?: number; q?: string } = {}): IssueListView {
     const { tracking, jobs, unitOfWork } = this.deps;
-    return unitOfWork.run(() => {
-      const issues = tracking.listRecentIssues(limit);
-      const titles = new Map(
-        tracking
-          .listTitles(issues.map((i) => i.id))
-          .filter((c) => c.id === titleContentId(c.issueId))
-          .map((c) => [c.issueId, c] as const),
-      );
-      const readStates = tracking.listReadStates(issues.map((i) => i.id));
-      const translations = new Map(jobs.listTranslations([...titles.values()].map((t) => t.id)).map((t) => [t.contentId, t]));
-      return issues.map((i) => {
+    const state = input.state ?? "open";
+    const q = input.q?.trim() ? input.q.trim() : null;
+    const search = q === null ? null : parseIssueSearch(q);
+    return unitOfWork.run((): IssueListView => {
+      const active = tracking.listProjects();
+      const projects = active.map(info);
+      const filter = { state, project: input.project ?? null, q };
+      const selected = input.project === undefined ? undefined : active.find((p) => p.seq === input.project);
+      if (input.project !== undefined && !selected) {
+        return { issues: [], total: 0, counts: { open: 0, closed: 0 }, projects, project: null, filter };
+      }
+
+      const scoped = tracking.listLoadedIssues(selected ? { onBoardOfProject: selected.id } : {});
+      const titleOf = (ids: readonly string[]): Map<string, Content> =>
+        new Map(
+          tracking
+            .listTitles(ids)
+            .filter((c) => c.id === titleContentId(c.issueId))
+            .map((c) => [c.issueId, c] as const),
+        );
+      const translationsOf = (titles: Map<string, Content>) =>
+        new Map(jobs.listTranslations([...titles.values()].map((t) => t.id)).map((t) => [t.contentId, t]));
+
+      let titles = new Map<string, Content>();
+      let translations = translationsOf(titles);
+      let candidates = scoped.map((issue) => ({ issue, byNumber: false }));
+      if (search) {
+        titles = titleOf(scoped.map((i) => i.id));
+        translations = translationsOf(titles);
+        candidates = [];
+        for (const issue of scoped) {
+          const title = titles.get(issue.id);
+          const translation = title ? translations.get(title.id) : undefined;
+          const found = matchIssueSearch(search, {
+            repo: issue.repo,
+            number: issue.number,
+            titles: [title?.text, translation?.text].filter((t): t is string => t !== undefined),
+          });
+          if (found.matched) candidates.push({ issue, byNumber: found.byNumber });
+        }
+      }
+
+      const counts = { open: candidates.filter((c) => !c.issue.closed).length, closed: candidates.filter((c) => c.issue.closed).length };
+      const filtered = candidates
+        .filter((c) => (state === "all" ? true : state === "closed" ? c.issue.closed : !c.issue.closed))
+        .sort(
+          (a, b) =>
+            Number(b.byNumber) - Number(a.byNumber) ||
+            Date.parse(b.issue.ghUpdatedAt) - Date.parse(a.issue.ghUpdatedAt) ||
+            byId(a.issue.id, b.issue.id),
+        );
+      const shown = filtered.slice(0, INBOX_LIMIT).map((c) => c.issue);
+
+      if (!search) {
+        titles = titleOf(shown.map((i) => i.id));
+        translations = translationsOf(titles);
+      }
+      const readStates = tracking.listReadStates(shown.map((i) => i.id));
+      const issues = shown.map((i): IssueListRow => {
         const title = titles.get(i.id);
         const translation = title ? translations.get(title.id) : undefined;
         const readState = readStates.get(i.id);
@@ -53,6 +135,7 @@ export class IssueListQuery {
           lastTranslatedAt: readState?.lastTranslatedAt ?? null,
         };
       });
+      return { issues, total: filtered.length, counts, projects, project: selected ? info(selected) : null, filter };
     });
   }
 }

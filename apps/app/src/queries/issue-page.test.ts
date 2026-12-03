@@ -115,28 +115,11 @@ describe("AC-23 IssuePageQuery", () => {
   });
 });
 
-describe("IssueListQuery", () => {
-  it("chỉ issue đã tải nội dung, mới cập nhật trước, title Việt khi có, có giới hạn", () => {
-    tracking.saveIssue(issue("A", { ghUpdatedAt: "2026-12-01T03:00:00Z" }));
-    tracking.saveIssue(issue("D", { ghUpdatedAt: "2026-12-01T02:00:00Z", closed: true }));
-    tracking.saveIssue(issue("E", { contentsLoaded: false, ghUpdatedAt: "2026-12-02T00:00:00Z" }));
-    tracking.upsertContents("A", [content("title:A", "title", "題A")]);
-    tracking.upsertContents("D", [content("title:D", "title", "題D")]);
-    jobs.enqueue({ projectId: "p", issueId: "A", contentIds: ["title:A"], reason: "new_issue", occurredAt: T });
-    jobs.complete(jobs.claimNext(T)!.id, [{ contentId: "title:A", issueId: "A", sourceHash: contentHash("題A"), text: "[vi] 題A", model: null, translatedAt: T }]);
-    expect(list.recent()).toEqual([
-      { id: "A", repo: "acme/web", number: 12, closed: false, ghUpdatedAt: "2026-12-01T03:00:00Z", titleSource: "題A", titleTranslation: { text: "[vi] 題A", stale: false }, unread: false, lastTranslatedAt: null },
-      { id: "D", repo: "acme/web", number: 12, closed: true, ghUpdatedAt: "2026-12-01T02:00:00Z", titleSource: "題D", titleTranslation: null, unread: false, lastTranslatedAt: null },
-    ]);
-    expect(list.recent(1).map((r) => r.id)).toEqual(["A"]);
-  });
-});
-
 describe("023 AC-4 thẻ issue không đổi Inbox và trang issue", () => {
-  it("issue chỉ có mốc có thẻ: recent() không có, get() không url/repo/number, contents rỗng", () => {
+  it("issue chỉ có mốc có thẻ: danh sách không có, get() không url/repo/number, contents rỗng", () => {
     tracking.saveIssue(issue("E", { contentsLoaded: false, repo: null, number: null, url: null, assignees: null }));
     tracking.saveIssueCard({ issueId: "E", repo: "acme/web", number: 5, url: "https://ghes.example/acme/web/issues/5", title: "古い課題E", ghUpdatedAt: T });
-    expect(list.recent().map((r) => r.id)).toEqual([]);
+    expect(list.list({ state: "all" }).issues.map((r) => r.id)).toEqual([]);
     const page_ = page.get("E")!;
     expect(page_.issue.contentsLoaded).toBe(false);
     expect(page_.contents).toEqual([]);
