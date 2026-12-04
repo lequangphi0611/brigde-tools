@@ -88,14 +88,17 @@ export class FakePackageManager implements PackageManager {
   failBuild: PackageResult = { ok: true };
   calls: string[] = [];
   constructor(private readonly log: OpLog = []) {}
-  async install(dir: string): Promise<PackageResult> {
+  logFiles: string[] = [];
+  async install(dir: string, logFile: string): Promise<PackageResult> {
     this.log.push("pnpm.install");
     this.calls.push(`install:${dir}`);
+    this.logFiles.push(logFile);
     return this.failInstall;
   }
-  async build(dir: string): Promise<PackageResult> {
+  async build(dir: string, logFile: string): Promise<PackageResult> {
     this.log.push("pnpm.build");
     this.calls.push(`build:${dir}`);
+    this.logFiles.push(logFile);
     return this.failBuild;
   }
 }

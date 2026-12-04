@@ -118,7 +118,8 @@ export class InstallService {
     };
     const failStep = (step: string, extra?: string): ServiceResult => {
       cleanup();
-      return { lines: [...lines, formatServiceLine("FAIL", "install", `step=${step}`, extra)], exitCode: 1 };
+      const logLine = step.startsWith("pnpm_") ? [formatServiceDetail("log", servicePaths.installLog(installRoot))] : [];
+      return { lines: [...lines, formatServiceLine("FAIL", "install", `step=${step}`, extra), ...logLine], exitCode: 1 };
     };
 
     try {
@@ -133,10 +134,12 @@ export class InstallService {
       } catch {
         throw new StepFailure("write_files");
       }
-      const installed = await packages.install(releaseDir);
-      if (!installed.ok) throw new StepFailure("pnpm_install");
-      const built = await packages.build(releaseDir);
-      if (!built.ok) throw new StepFailure("pnpm_build");
+      const installLog = servicePaths.installLog(installRoot);
+      const exit = (r: { exitCode: number | null }) => `exit=${r.exitCode ?? "none"}`;
+      const installed = await packages.install(releaseDir, installLog);
+      if (!installed.ok) throw new StepFailure("pnpm_install", exit(installed));
+      const built = await packages.build(releaseDir, installLog);
+      if (!built.ok) throw new StepFailure("pnpm_build", exit(built));
 
       try {
         files.writeText(servicePaths.launcher(installRoot), files.readText(w.join(environment.sourceDir, "scripts", "service", "launcher.mjs")));

@@ -8,6 +8,7 @@ export const servicePaths = {
   currentTxt: (root: string) => w.join(root, "current.txt"),
   launcher: (root: string) => w.join(root, "launcher.mjs"),
   bridgeToolsCmd: (root: string) => w.join(root, "bridge-tools.cmd"),
+  installLog: (root: string) => w.join(root, "logs", "install.log"),
   serviceLog: (root: string) => w.join(root, "logs", "service.log"),
   releases: (root: string) => w.join(root, "releases"),
   release: (root: string, id: string) => w.join(root, "releases", id),

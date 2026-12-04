@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { PackageManager, PackageResult } from "../package-manager.port.ts";
 import { runProcess, type RunProcess } from "./run-process.ts";
 
@@ -6,6 +8,8 @@ export interface PnpmPackageManagerOptions {
   /** `npm_execpath` (đường dẫn pnpm.cjs); Node ≥ 20 trên Windows không spawn được `pnpm.cmd` khi không shell. */
   readonly pnpmPath: string;
   readonly run?: RunProcess;
+  /** Ghi nối vào file log; mặc định `fs.appendFileSync` (tạo thư mục cha). Lỗi ghi log bị nuốt. */
+  readonly appendLog?: (file: string, text: string) => void;
   readonly timeoutMs?: number;
 }
 
@@ -16,16 +20,27 @@ export class PnpmPackageManager implements PackageManager {
     this.run = options.run ?? runProcess;
   }
 
-  install(dir: string): Promise<PackageResult> {
-    return this.exec(dir, ["install", "--frozen-lockfile"]);
+  install(dir: string, logFile: string): Promise<PackageResult> {
+    return this.exec(dir, logFile, ["install", "--frozen-lockfile"]);
   }
 
-  build(dir: string): Promise<PackageResult> {
-    return this.exec(dir, ["build"]);
+  build(dir: string, logFile: string): Promise<PackageResult> {
+    return this.exec(dir, logFile, ["build"]);
   }
 
-  private async exec(dir: string, args: readonly string[]): Promise<PackageResult> {
+  private async exec(dir: string, logFile: string, args: readonly string[]): Promise<PackageResult> {
     const outcome = await this.run(this.options.nodePath, [this.options.pnpmPath, ...args], { cwd: dir, timeoutMs: this.options.timeoutMs ?? 15 * 60_000 });
+    const append = this.options.appendLog ?? appendFile;
+    try {
+      append(logFile, `$ pnpm ${args.join(" ")} (cwd=${dir})\n${outcome.stdout}${outcome.stderr}[exit=${outcome.code ?? outcome.failure ?? "none"}]\n`);
+    } catch {
+      // không ghi được log không làm hỏng việc cài
+    }
     return outcome.code === 0 ? { ok: true } : { ok: false, exitCode: outcome.code };
   }
+}
+
+function appendFile(file: string, text: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, text, "utf8");
 }

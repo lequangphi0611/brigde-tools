@@ -175,7 +175,7 @@ describe("InstallService: bước cài thất bại (AC-11)", () => {
     const s = setup();
     prep(s);
     const r = await s.run();
-    expect(r).toEqual({ lines: [`[service] FAIL install step=${step}`], exitCode: 1 });
+    expect(r).toEqual({ lines: [`[service] FAIL install step=${step} exit=${step === "pnpm_install" ? 1 : 2}`, `[service] log=${ROOT}\\logs\\install.log`], exitCode: 1 });
     expect(s.files.files.has(`${ROOT}\\current.txt`)).toBe(false);
     expect(s.log).not.toContain("task.register");
     expect([...s.files.files.keys()].some((k) => k.startsWith(RELEASE))).toBe(false);
@@ -202,7 +202,15 @@ describe("InstallService: bước cài thất bại (AC-11)", () => {
     const s = setup();
     s.packages.failBuild = { ok: false, exitCode: 1 };
     s.files.failOn("remove:");
-    expect((await s.run()).lines).toEqual([`[service] dir=${RELEASE}`, "[service] FAIL install step=pnpm_build"]);
+    expect((await s.run()).lines).toEqual([`[service] dir=${RELEASE}`, "[service] FAIL install step=pnpm_build exit=1", `[service] log=${ROOT}\\logs\\install.log`]);
+  });
+
+  it("pnpm nhận đường dẫn install.log ngoài release; exit không rõ -> exit=none", async () => {
+    const s = setup();
+    s.packages.failBuild = { ok: false, exitCode: null };
+    const r = await s.run();
+    expect(s.packages.logFiles).toEqual([`${ROOT}\\logs\\install.log`, `${ROOT}\\logs\\install.log`]);
+    expect(r.lines[0]).toBe("[service] FAIL install step=pnpm_build exit=none");
   });
 });
 
