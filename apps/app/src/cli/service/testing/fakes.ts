@@ -100,7 +100,7 @@ export class FakePackageManager implements PackageManager {
   }
 }
 
-/** File hệ thống trong bộ nhớ, phân tách `\` (Windows). `failOn(substr)` làm mọi thao tác ghi/chép/xoá chạm đường dẫn chứa `substr` ném lỗi. */
+/** File hệ thống trong bộ nhớ, phân tách `\` (Windows). `failOn(substr)` làm thao tác có chuỗi `<op>:<đường dẫn>` chứa `substr` ném lỗi. */
 export class FakeInstallFiles implements InstallFiles {
   readonly files = new Map<string, string>();
   readonly dirs = new Set<string>();
@@ -112,7 +112,7 @@ export class FakeInstallFiles implements InstallFiles {
   }
   private guard(op: string, target: string): void {
     this.log.push(`${op}:${target}`);
-    if (this.failing.some((f) => target.includes(f))) throw new Error(`fs_failure ${op}`);
+    if (this.failing.some((f) => `${op}:${target}`.includes(f))) throw new Error(`fs_failure ${op}`);
   }
   /** Dựng sẵn cây nguồn: file (đường dẫn tuyệt đối) và các thư mục cha. */
   seed(file: string, content = ""): void {
