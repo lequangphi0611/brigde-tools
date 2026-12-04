@@ -67,27 +67,28 @@ C:\tools\bridge-tools\
 - Trigger: lúc đăng nhập của **user hiện tại** (`DOMAIN\user`), trễ 30 giây (mạng/VPN chưa lên thì chu kỳ poll đầu FAIL và tự hồi phục ở chu kỳ sau, không cần chờ lâu hơn).
 - Principal: user hiện tại, `LogonType Interactive`, `RunLevel Limited` (giống diagnose).
 - Settings: `MultipleInstances IgnoreNew`, `ExecutionTimeLimit` không giới hạn, chạy khi dùng pin và không dừng khi rút sạc, **không** restart-on-failure, `Hidden` không cần.
-- Action: `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand <b64>`; script: `& '<nodePath>' '<installRoot>\launcher.mjs'; exit $LASTEXITCODE`. Working directory `installRoot`.
+- Action: `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand <b64>`; script (sửa theo review, S1): `if (-not (Test-Path -LiteralPath '<nodePath>')) { exit 4 }; & '<nodePath>' '<installRoot>\launcher.mjs'; exit $(if ($null -eq $LASTEXITCODE) { 1 } else { $LASTEXITCODE })` (node không còn → mã 4, không báo 0). Working directory `installRoot`.
 - Đăng ký qua PowerShell `ScheduledTasks` (`Register-ScheduledTask`), script qua `-EncodedCommand`, như `checkScheduler` của diagnose.
 
 ### Launcher (`scripts/service/launcher.mjs`, chép vào `installRoot`)
 1. Mở/cắt `logs\service.log`, ghi `<giờ UTC> [launcher] START`.
 2. Đọc `service.json` (thiếu/hỏng → `[launcher] FAIL service_config`), `current.txt` (bỏ BOM, trim; thiếu → `current_missing`; không khớp `^\d{8}-\d{6}$` → `release_invalid`), kiểm `releases\<id>\apps\app\web\dist\index.html` và `releases\<id>\apps\app\src\main.ts` (thiếu → `release_missing` / `build_missing`).
 3. Spawn `<nodePath> --import tsx <release>\apps\app\src\main.ts` (đường dẫn tuyệt đối để `stop` nhận diện được), cwd `<release>\apps\app`, env = env của task + `PORT` + `env` trong `service.json`, `windowsHide: true`, stdin/stdout bỏ, **stderr ghi vào `service.log`**. Ghi `[launcher] START release=<id> port=<n>`.
+3b. (sửa theo review, S5) Task Scheduler đôi khi thiếu `APPDATA`/`LOCALAPPDATA` trong env: launcher bù từ `os.homedir()` (`<home>\AppData\Roaming|Local`) khi thiếu; không đổi AC-7 (`service.json.env` vẫn chỉ `GH_HOST`/`APP_DATA_DIR`). Điểm vào của launcher so bằng realpath, không phân biệt hoa/thường (S2); `WindowsAppProcesses.find` khớp dòng lệnh theo cả `installRoot` gốc lẫn realpath, không phân biệt hoa/thường, và ném `TaskSchedulerError` có mã (`process_find_<n>` → `code=`, N9).
 4. Chờ app thoát → `[launcher] EXIT code=<n>` → launcher thoát cùng mã. Lỗi của chính launcher thoát mã 3 (khác 1/2 của app).
 
 ### Lệnh `service` (`apps/app/src/cli/service/`)
 - Mỗi lệnh in một dòng kết quả cuối `[service] OK <lệnh> …` hoặc `[service] FAIL <lệnh> <mã> …`; dòng FAIL không chứa đường dẫn hay `GH_HOST` (đường dẫn, nếu cần, in dòng riêng `[service] dir=…` / `[service] log=…`), giống quy ước `[startup]`. Mã thoát: 0 OK, 2 lỗi người dùng sửa được (đầu vào, cấu hình, chưa cài), 1 lỗi hệ thống.
-- Điểm vào: `pnpm -s service <lệnh>` (script root, `tsx`) và `<installRoot>\bridge-tools.cmd <lệnh>` (đọc `current.txt`, chạy `node --import tsx` CLI của release hiện hành; `install` chỉ chạy được từ thư mục nguồn).
-- Gọi `pnpm` từ lệnh cài: `node <npm_execpath> …` (Node ≥ 20 trên Windows không spawn được `pnpm.cmd` khi `shell: false`); thiếu `npm_execpath` (không chạy qua `pnpm`) → `FAIL install not_via_pnpm`.
+- Điểm vào: `pnpm -s service <lệnh>` (script root, `tsx`) và `<installRoot>\bridge-tools.cmd <lệnh>` (đọc `current.txt`, chạy `node --import tsx` CLI của release hiện hành; `install` chỉ chạy được từ thư mục nguồn). Sửa theo review (M1): cmd.exe đọc `.bat` theo code page OEM, không phải UTF-8, nên file KHÔNG nhúng `installRoot` (lấy lúc chạy bằng `%~dp0`, bỏ `\` cuối) và các dòng trước `chcp 65001` thuần ASCII; chỉ `nodePath` được nhúng, sau `chcp 65001 >nul` (lưu code page cũ rồi khôi phục sau khi chạy, giữ mã thoát), `%` nhân đôi thành `%%`. `current.txt` ghi không xuống dòng; launcher đọc được cả không xuống dòng, LF, CRLF (sửa theo review, N7).
+- Gọi `pnpm` từ lệnh cài (sửa theo review, S4): `npm_execpath` đuôi `.exe` (pnpm standalone) → spawn trực tiếp; `.js/.cjs/.mjs` → `node <npm_execpath> …` (Node ≥ 20 trên Windows không spawn được `pnpm.cmd` khi `shell: false`); thiếu hoặc đuôi khác (`.cmd`…) → `FAIL install not_via_pnpm`. stdout/stderr của pnpm ghi nối vào `<installRoot>\logs\install.log` (nằm ngoài release nên còn sau khi dọn release dở); `FAIL install step=pnpm_install|pnpm_build exit=<n>` rồi dòng `[service] log=<…>\install.log` (S3).
 - Ports của CLI (khai báo trong `cli/service/`, fake cho unit test cạnh đó; không có e2e nên không vào `test-harness/`):
   - `TaskScheduler`: `query(name) → { state: "missing" | "ready" | "running" | "disabled", lastRunAt, lastResult } `, `register(definition)`, `run(name)`, `end(name)`, `unregister(name)`.
   - `AppProcesses`: `find(installRoot) → pid[]` (node có dòng lệnh chứa `<installRoot>\releases\` và `\apps\app\src\main.ts`), `killTree(pid)`.
   - `AppProbe`: `responds(port, timeoutMs) → "app" | "other" | "none"` (`GET http://127.0.0.1:<port>/api/status/summary`, Host đúng ADR-0014; JSON có `problems` → `app`; kết nối được mà không phải app → `other`).
-  - `PackageManager`: `install(dir)`, `build(dir)` (kết quả `ok` | `{ failed, exitCode }`).
+  - `PackageManager`: `install(dir, logFile)`, `build(dir, logFile)` (kết quả `ok` | `{ failed, exitCode }`).
   - `InstallFiles`: chép cây thư mục có bộ lọc, ghi file, đọc file, kiểm tồn tại.
   - `Clock` (dùng lại `shared/ports`).
-- Hàm thuần (unit): `releaseId(nowIso)`, `parseCurrentRelease(text)`, `validateInstallDir(dir, sourceDir, platform)`, `commitFromSource(folderName, flag)`, `taskDefinition(opts)` (→ cấu trúc + script PowerShell, có quote), `launcherCommand(...)`, `formatServiceLine(...)`, `describeLastResult(code)` (dùng lại bảng `describeTaskResult` của diagnose, thêm mã 1/2/3 của app/launcher).
+- Hàm thuần (unit): `releaseId(nowIso)`, `parseCurrentRelease(text)`, `validateInstallDir(dir, sourceDir, platform)`, `commitFromSource(folderName, flag)`, `taskDefinition(opts)` (→ cấu trúc + script PowerShell, có quote), `launcherCommand(...)`, `formatServiceLine(...)`, `describeLastResult(code)` (dùng lại bảng `describeTaskResult` của diagnose, thêm mã 1/2/3 của app/launcher và 4 của action = "không thấy node.exe, cài lại").
 
 ### `BuildInfo` (hạ tầng dùng chung)
 - `apps/app/src/shared/infrastructure/build-info.ts`: `parseBuildInfo(text) → { version, commit }`; đọc `<gốc mã nguồn>/build-info.json` (tương đối theo file như `DEFAULT_CLAUDE_CLI_CONFIG`). Không có file → `{ version: "dev", commit: null }`; hỏng/sai dạng → `{ version: "unknown", commit: null }`.
@@ -144,6 +145,7 @@ Scenario: AC-6 Kiểm trước khi cài, dừng ở lỗi đầu tiên và khôn
     | GH_HOST trống                                                    | [service] FAIL install gh_host_unset         | 2 |
     | dataDir không có config.json / config.json không hợp lệ          | [service] FAIL install config_missing / config_invalid field=<f> | 2 |
     | --dir tương đối, UNC, nằm trong thư mục nguồn hoặc chứa thư mục nguồn | [service] FAIL install install_dir_invalid reason=<relative|unc|inside_source|contains_source> | 2 |
+    | APP_DATA_DIR không hợp lệ (thêm khi implement)                   | [service] FAIL install config_invalid field=APP_DATA_DIR | 2 |
     | --port ngoài 1024–65535                                          | [service] FAIL install port_invalid          | 2 |
     | task "Bridge Tools" đã tồn tại                                   | [service] FAIL install already_installed     | 2 |
     | cổng đã có app trả lời (vd pnpm start trong terminal)            | [service] FAIL install app_running port=<n>  | 2 |
@@ -153,7 +155,7 @@ Scenario: AC-6 Kiểm trước khi cài, dừng ở lỗi đầu tiên và khôn
 Scenario: AC-7 Cài lần đầu thành công
   Given mọi kiểm ở AC-6 đạt, đồng hồ 2026-12-03T10:15:00Z, thư mục nguồn tên "brigde-tools-main" có config/claude-cli.local.json
   When chạy "service install" (mặc định --dir C:\tools\bridge-tools, --port 4317)
-  Then các bước chạy đúng thứ tự: tạo releases\20261203-101500 → chép thư mục nguồn (bỏ mọi node_modules, .git, apps\app\web\dist, test-results, playwright-report, logs, *.db) gồm cả config\*.local.json → ghi build-info.json {version "20261203-101500", commit null} → pnpm install --frozen-lockfile trong release → pnpm build trong release → ghi launcher.mjs, service.json {port 4317, nodePath = node đang chạy, taskName "Bridge Tools", env {GH_HOST của phiên}} → ghi bridge-tools.cmd → ghi current.txt "20261203-101500" → đăng ký task → chạy task → chờ app trả lời trên cổng
+  Then các bước chạy đúng thứ tự: tạo releases\20261203-101500 → chép thư mục nguồn (bỏ mọi node_modules, .git, apps\app\web\dist, test-results, playwright-report, logs, *.db, *.db-wal, *.db-shm [sửa theo review, N6]) gồm cả config\*.local.json → ghi build-info.json {version "20261203-101500", commit null} → pnpm install --frozen-lockfile trong release → pnpm build trong release → ghi launcher.mjs, service.json {port 4317, nodePath = node đang chạy, taskName "Bridge Tools", env {GH_HOST của phiên}} → ghi bridge-tools.cmd → ghi current.txt "20261203-101500" → đăng ký task → chạy task → chờ app trả lời trên cổng
   And khi AppProbe trả "app" trong 60 giây thì in "[service] OK install release=20261203-101500 port=4317" rồi dòng "[service] dir=C:\tools\bridge-tools", exit 0
   And phiên có APP_DATA_DIR thì service.json.env có APP_DATA_DIR; không có thì không có khoá đó
 
@@ -286,13 +288,13 @@ Không e2e được Task Scheduler, PowerShell, `taskkill` (Linux CI, chế đ�
 ### Bảng kiểm Windows (máy công ty, user non-admin; ghi kết quả vào `docs/spikes/diagnose.md` mục "Kiểm chạy nền (020a)")
 | Bước | Thao tác | Mong đợi |
 |---|---|---|
-| W0 | Dừng `pnpm start` đang chạy trong terminal. Tải zip, giải nén, `pnpm install`, `pnpm -s service install` | `[service] OK install release=… port=4317`; `C:\tools\bridge-tools\releases\<id>` có `node_modules`, `apps\app\web\dist`, `build-info.json`, `config\claude-cli.local.json` |
+| W0 | Dừng `pnpm start` đang chạy trong terminal. Ghi `$env:npm_execpath` (qua `pnpm exec node -p "process.env.npm_execpath"` hoặc `pnpm -s exec`; S4: `.exe`/`.cjs`). Tải zip, giải nén, `pnpm install`, `pnpm -s service install` (lần thử thêm với `--dir` có chữ Việt, vd `C:\tools\Công cụ`: `bridge-tools.cmd status` chạy đúng, M1) | `[service] OK install release=… port=4317`; `C:\tools\bridge-tools\releases\<id>` có `node_modules`, `apps\app\web\dist`, `build-info.json`, `config\claude-cli.local.json` |
 | W1 | (trong W0) User không phải admin | Đăng ký được task có trigger lúc đăng nhập. Không được → ghi `code=` của `step=register_task`, dừng, báo (Câu 4) |
 | W2 | `schtasks /query /tn "Bridge Tools" /xml` | Có `LogonTrigger` với `UserId` của mình, `ExecutionTimeLimit` `PT0S`, `DisallowStartIfOnBatteries` false, `StopIfGoingOnBatteries` false, `MultipleInstancesPolicy` IgnoreNew, không có `RestartOnFailure` |
 | W3 | Đăng xuất rồi đăng nhập lại | Sau ~30 s app tự chạy (mở `http://localhost:4317` được). Ghi lại: có thấy cửa sổ chớp không, bao lâu. Không có cửa sổ console nào ở lại. Task Manager: một `powershell.exe` + một `node.exe` launcher + một `node.exe` app |
 | W4 | Khởi động lại máy, đăng nhập | Như W3; `/status` poll chạy; `app.log` có `[startup] version=<id> commit=…`; job dở trước khi tắt máy được dịch tiếp (`[queue] START recovered=…`), không toast trùng |
 | W5 | Có issue mới trên board (hoặc chờ) | Toast tiếng Việt hiện khi app chạy bằng task; bấm toast mở `http://localhost:4317/issues/<id>` |
-| W6 | `/status` | Hiện phiên bản `<id>` (và commit nếu cài từ thư mục `brigde-tools-<sha>`); `GH_HOST` đúng (đã lấy từ `service.json`, không cần `setx`) |
+| W6 | `/status` | Hiện phiên bản `<id>` (và commit nếu cài từ thư mục `brigde-tools-<sha>`); `GH_HOST` đúng (đã lấy từ `service.json`, không cần `setx`); `gh` OK trên /status khi app chạy bằng task (S5: `APPDATA`/`LOCALAPPDATA` đủ) |
 | W7 | Khi đang dịch một job (`claude` có trong Task Manager): (a) `Stop-ScheduledTask -TaskName "Bridge Tools"` một mình, xem Task Manager, rồi (b) `bridge-tools.cmd stop` | (a) ghi lại: node app / `claude` có còn sống không (cập nhật ADR-0026 "Cần kiểm chứng"). (b) `[service] OK stop`; không còn `node.exe` app, `claude`, `gh` nào của app; `localhost:4317` không mở được |
 | W8 | `bridge-tools.cmd start`, rồi `status` | `[service] OK start …`; `status` `task=running app=up release=<id> version=<id>` |
 | W9 | Task đang chạy, mở terminal `pnpm start` trong thư mục nguồn | `[startup] FAIL already_running`, task không bị ảnh hưởng |
@@ -301,6 +303,8 @@ Không e2e được Task Scheduler, PowerShell, `taskkill` (Linux CI, chế đ�
 | W12 | (Laptop) rút sạc khi app đang chạy | App vẫn chạy |
 | W13 | `bridge-tools.cmd uninstall` | `[service] OK uninstall`; Task Scheduler không còn "Bridge Tools"; app không chạy; `dataDir` nguyên vẹn. Xoá tay `C:\tools\bridge-tools` được (không có file bị khoá) |
 | W14 | Rà output các lệnh | Dòng `[service] FAIL …` không có đường dẫn, `GH_HOST`, login |
+
+Ghi chú (không sửa code, sửa theo review): N4 task mặc định Priority 7 (thấp hơn tiến trình thường): nếu dịch chậm thì cân nhắc `-Priority 5/6` khi đăng ký; N5 `user` lấy từ `USERDOMAIN\USERNAME` có thể sai trên máy Entra ID/AAD (kiểm `whoami` nếu `register_task` báo lỗi principal); N8 `stop` ngay lúc launcher vừa khởi động có thể race (task đã `end` nhưng app chưa spawn): chạy `status`/`stop` lại.
 
 W1 hoặc W3 không đạt → ghi Workflow log, báo user (phương án lùi: Câu 4 / `conhost --headless`).
 
@@ -353,4 +357,5 @@ User duyệt cả 5 đề xuất mặc định ở GATE 1 (2026-12-04).
 | 1 Phân tích | 2026-12-03 | Spec draft, 21 AC (AC-3/AC-4 e2e; AC-1, AC-2, AC-5, AC-6…AC-20 unit; AC-21 review) + bảng kiểm Windows W0–W14. ADR-0026 Proposed. Phản biện chính: `GH_HOST` không có trong ngữ cảnh task; lỗi khởi động mất khi chạy ẩn (→ `service.log`); `pnpm start` sinh cây process + cwd `web/dist` (→ launcher chạy `node --import tsx` thẳng); dừng = kill cây process; mặc định task 72h / pin; không restart-on-failure; file cấu hình Claude CLI không có trong zip. 5 câu hỏi mở có đề xuất mặc định |
 | GATE 1 | 2026-12-04 | User duyệt spec và cả 5 đề xuất mặc định; bỏ bước 2 design (UI chỉ một dòng, dùng kiểu sẵn có). Được phép sửa `CLAUDE.md` ở bước 10 theo luồng thường |
 | 3 Khoá e2e | 2026-12-04 | AC-3, AC-4 đỏ (harness 404); user duyệt và uỷ quyền chạy tới PR không cần hỏi |
+| Sửa theo review | 2026-12-04 | M1 (`bridge-tools.cmd` không nhúng installRoot, `chcp 65001`), S1 (exit 4 khi thiếu node), S2 (realpath/hoa-thường), S3 (`install.log`, `exit=`), S4 (`npm_execpath` .exe/.js), S5 (bù `APPDATA`), S6 (test unregister), N2, N3, N6, N7, N9; ghi chú N4/N5/N8 vào bảng W |
 | 4 Implement lượt 3 | 2026-12-04 | Adapter thật + test mức process, `main.ts`/`run-service.ts`, script `service`, README vận hành, bảng kiểm W0–W14 trong diagnose, cập nhật CLAUDE.md/ADR-0026. Bảng kiểm Windows chưa chạy (user) |

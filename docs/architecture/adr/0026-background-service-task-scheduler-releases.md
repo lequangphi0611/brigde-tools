@@ -42,7 +42,7 @@
 - Dừng: **(iii)**. Không thêm route tắt app.
 - Cổng cố định trong `service.json` (mặc định 4317), không thêm khoá `port` vào `config.json`.
 - `BuildInfo` như trên; nhánh thật in `[startup] version=<v> commit=<7 ký tự|none>` sau khi mở file log; `/status` hiện phiên bản (`StatusView.build`); không có file → `dev`, hỏng → `unknown`.
-- Lệnh vận hành là CLI trong `apps/app/src/cli/service/` với port riêng (`TaskScheduler`, `AppProcesses`, `AppProbe`, `PackageManager`, `InstallFiles`) + fake cho unit test; adapter thật dùng PowerShell `ScheduledTasks` qua `-EncodedCommand` (như diagnose), `Win32_Process` + `taskkill`, HTTP tới `127.0.0.1:<port>`, `node <npm_execpath>` để gọi pnpm.
+- Lệnh vận hành là CLI trong `apps/app/src/cli/service/` với port riêng (`TaskScheduler`, `AppProcesses`, `AppProbe`, `PackageManager`, `InstallFiles`) + fake cho unit test; adapter thật dùng PowerShell `ScheduledTasks` qua `-EncodedCommand` (như diagnose), `Win32_Process` + `taskkill`, HTTP tới `127.0.0.1:<port>`, `node <npm_execpath>` (hoặc `npm_execpath` `.exe` trực tiếp) để gọi pnpm.
 
 ## Hệ quả
 - Kill cứng mỗi lần dừng: an toàn với thiết kế hiện có (giao tác SQLite, `recover` job `running`, toast tối đa một lần, khoá 007a do OS nhả) và dọn luôn `claude`/`gh` con. Mất dòng `[queue] STOP` khi dừng.
@@ -65,6 +65,7 @@
 
 ## Ghi nhận khi triển khai (020a)
 - Cấu trúc code: `apps/app/src/cli/service/` (use case + port + `domain/` thuần), adapter thật trong `cli/service/infrastructure/` (`PowerShellTaskScheduler`, `WindowsAppProcesses`, `HttpAppProbe`, `PnpmPackageManager`, `NodeInstallFiles`), điểm vào `main.ts` + `run-service.ts`, launcher `scripts/service/launcher.mjs`. Test mức process bằng `infrastructure/testing/fake-powershell.mjs`; không chạy được PowerShell/Task Scheduler thật trên Linux CI nên hành vi thật nằm ở bảng kiểm W0–W14 (`docs/spikes/diagnose.md`, "Kiểm chạy nền (020a)").
+- Sửa theo review: `bridge-tools.cmd` không nhúng `installRoot` (cmd.exe đọc `.bat` theo code page OEM nên đường dẫn có chữ Việt hỏng): lấy gốc bằng `%~dp0`; `nodePath` nhúng sau `chcp 65001` (khôi phục code page cũ, `%`→`%%`). Action của task thoát mã 4 khi `node.exe` không còn. `npm_execpath` `.exe` chạy thẳng, `.js/.cjs/.mjs` qua node. Log pnpm lúc cài ở `<installRoot>\logs\install.log`. Launcher bù `APPDATA`/`LOCALAPPDATA` từ `os.homedir()`; điểm vào so bằng realpath. `current.txt` ghi không xuống dòng.
 - `bridge-tools.cmd` đặt `BRIDGE_TOOLS_ROOT` (không có `\` cuối) và `cd` vào `<release>\apps\app` trước khi chạy CLI; `main.ts` lấy `installRoot` từ biến này, không có thì dùng `C:\tools\bridge-tools`. Có biến này thì `install` bị từ chối (`run_from_source`).
 - Task đăng ký bằng `New-ScheduledTaskTrigger -AtLogOn` + `$t.Delay = 'PT30S'`, `ExecutionTimeLimit ([TimeSpan]::Zero)`; `Stop-ScheduledTask`/`Unregister-ScheduledTask` dùng `-ErrorAction SilentlyContinue` (idempotent). Trạng thái `Queued` được coi là `running`; `LastRunTime` trước năm 2000 (task chưa chạy) thành `never`.
 - Lỗi Task Scheduler thành mã ngắn (`access_denied`, hex HRESULT trong stderr, `exit_<n>`, `timeout`, `powershell_not_found`), không đưa stderr thô ra dòng `[service]`.

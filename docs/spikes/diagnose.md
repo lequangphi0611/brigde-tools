@@ -396,13 +396,13 @@ Chạy trên máy Windows công ty, user thường (không admin), theo `docs/op
 
 | Bước | Thao tác | Mong đợi |
 |---|---|---|
-| W0 | Dừng `pnpm start` đang chạy trong terminal. Tải zip, giải nén, `pnpm install`, `pnpm -s service install` | `[service] OK install release=… port=4317`; `C:\tools\bridge-tools\releases\<id>` có `node_modules`, `apps\app\web\dist`, `build-info.json`, `config\claude-cli.local.json` |
+| W0 | Dừng `pnpm start` đang chạy trong terminal. Ghi `npm_execpath` của pnpm (`pnpm -s exec node -p "process.env.npm_execpath"`; đuôi `.exe` chạy thẳng, `.js/.cjs/.mjs` qua node, đuôi khác → `not_via_pnpm`). Tải zip, giải nén, `pnpm install`, `pnpm -s service install`; thử thêm một lần với `--dir` có chữ Việt (vd `C:\tools\Công cụ`) rồi `bridge-tools.cmd status` (cmd.exe đọc `.bat` theo code page OEM: file không nhúng đường dẫn cài, dùng `%~dp0` + `chcp 65001`) | `[service] OK install release=… port=4317`; `C:\tools\bridge-tools\releases\<id>` có `node_modules`, `apps\app\web\dist`, `build-info.json`, `config\claude-cli.local.json` |
 | W1 | (trong W0) User không phải admin | Đăng ký được task có trigger lúc đăng nhập. Không được → ghi `code=` của `step=register_task`, dừng, báo (Câu 4) |
 | W2 | `schtasks /query /tn "Bridge Tools" /xml` | Có `LogonTrigger` với `UserId` của mình, `ExecutionTimeLimit` `PT0S`, `DisallowStartIfOnBatteries` false, `StopIfGoingOnBatteries` false, `MultipleInstancesPolicy` IgnoreNew, không có `RestartOnFailure` |
 | W3 | Đăng xuất rồi đăng nhập lại | Sau ~30 s app tự chạy (mở `http://localhost:4317` được). Ghi lại: có thấy cửa sổ chớp không, bao lâu. Không có cửa sổ console nào ở lại. Task Manager: một `powershell.exe` + một `node.exe` launcher + một `node.exe` app |
 | W4 | Khởi động lại máy, đăng nhập | Như W3; `/status` poll chạy; `app.log` có `[startup] version=<id> commit=…`; job dở trước khi tắt máy được dịch tiếp (`[queue] START recovered=…`), không toast trùng |
 | W5 | Có issue mới trên board (hoặc chờ) | Toast tiếng Việt hiện khi app chạy bằng task; bấm toast mở `http://localhost:4317/issues/<id>` |
-| W6 | `/status` | Hiện phiên bản `<id>` (và commit nếu cài từ thư mục `brigde-tools-<sha>`); `GH_HOST` đúng (đã lấy từ `service.json`, không cần `setx`) |
+| W6 | `/status` | Hiện phiên bản `<id>` (và commit nếu cài từ thư mục `brigde-tools-<sha>`); `GH_HOST` đúng (đã lấy từ `service.json`, không cần `setx`); `gh` OK trên /status khi app chạy bằng task (launcher bù `APPDATA`/`LOCALAPPDATA` nếu task thiếu) |
 | W7 | Khi đang dịch một job (`claude` có trong Task Manager): (a) `Stop-ScheduledTask -TaskName "Bridge Tools"` một mình, xem Task Manager, rồi (b) `bridge-tools.cmd stop` | (a) ghi lại: node app / `claude` có còn sống không (cập nhật ADR-0026 "Cần kiểm chứng"). (b) `[service] OK stop`; không còn `node.exe` app, `claude`, `gh` nào của app; `localhost:4317` không mở được |
 | W8 | `bridge-tools.cmd start`, rồi `status` | `[service] OK start …`; `status` `task=running app=up release=<id> version=<id>` |
 | W9 | Task đang chạy, mở terminal `pnpm start` trong thư mục nguồn | `[startup] FAIL already_running`, task không bị ảnh hưởng |
@@ -411,5 +411,7 @@ Chạy trên máy Windows công ty, user thường (không admin), theo `docs/op
 | W12 | (Laptop) rút sạc khi app đang chạy | App vẫn chạy |
 | W13 | `bridge-tools.cmd uninstall` | `[service] OK uninstall`; Task Scheduler không còn "Bridge Tools"; app không chạy; `dataDir` nguyên vẹn. Xoá tay `C:\tools\bridge-tools` được (không có file bị khoá) |
 | W14 | Rà output các lệnh | Dòng `[service] FAIL …` không có đường dẫn, `GH_HOST`, login |
+
+Ghi chú theo review (không sửa code): N4 task mặc định Priority 7 — dịch chậm thì cân nhắc đăng ký với `-Priority 5/6`; N5 `user` lấy từ `USERDOMAIN\USERNAME` có thể sai trên máy Entra ID (so với `whoami` nếu `register_task` lỗi); N8 `stop` đúng lúc launcher vừa khởi động có thể race (chạy lại `status`/`stop`).
 
 W1 hoặc W3 không đạt: ghi Workflow log trong `docs/features/020a-background-service/spec.md`, báo user (phương án lùi: lối tắt Startup folder hoặc `conhost --headless`, story riêng).

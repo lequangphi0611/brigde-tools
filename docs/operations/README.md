@@ -103,7 +103,7 @@ Dòng `[service] FAIL …` không chứa đường dẫn hay `GH_HOST`; nếu c�
 | `FAIL install app_running port=<n>` | Đã có app chạy trên cổng (vd `pnpm start`) | Tắt app đó rồi cài lại |
 | `FAIL install port_in_use port=<n>` | Chương trình khác chiếm cổng | Đổi `--port` hoặc tắt chương trình đó |
 | `FAIL install step=copy` / `write_files` | Không chép/ghi được file (ổ đầy, thiếu quyền, file bị khoá) | Sửa lỗi ổ đĩa/quyền; thư mục release dở dang đã được dọn (nếu không, lệnh in `dir=` để xoá tay) |
-| `FAIL install step=pnpm_install` / `pnpm_build` | `pnpm install --frozen-lockfile` hoặc `pnpm build` trong bản cài lỗi (mạng, registry, proxy) | Chạy lại; thử `pnpm install` trong thư mục nguồn xem lỗi gì |
+| `FAIL install step=pnpm_install` / `pnpm_build exit=<n>` | `pnpm install --frozen-lockfile` hoặc `pnpm build` trong bản cài lỗi (mạng, registry, proxy) | Mở `<thư mục cài>\logs\install.log` (lệnh in `log=`; file nằm ngoài release nên còn sau khi dọn); chạy lại; thử `pnpm install` trong thư mục nguồn |
 | `FAIL install step=register_task code=<mã>` | Task Scheduler từ chối tạo task (`access_denied` hoặc mã HRESULT: chính sách công ty chặn) | Báo quản trị viên; các file đã ghi được giữ, cài lại sau khi được cấp quyền |
 | `FAIL install step=run_task code=<mã>` | Đăng ký được nhưng không chạy được task | Xem `code=`; thử `bridge-tools.cmd start`; task vẫn được đăng ký |
 | `FAIL install step=start_timeout` | App không trả lời trong 60 giây | Mở `service.log` (lệnh in `log=`); task vẫn được đăng ký, dùng `status`/`stop`/`uninstall` |
@@ -150,7 +150,8 @@ Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `al
 | `0x41301:vẫn đang chạy` | Task đang chạy | Bình thường khi app đang chạy |
 | `0x41303:chưa chạy lần nào` | Task chưa được khởi động | `start`, hoặc đăng xuất rồi đăng nhập lại |
 | `0x41306:bị dừng giữa chừng` | Task bị dừng (vd `stop`) | Bình thường sau `stop` |
-| `0x80070002` / `0x8007010b` | Không tìm thấy `node.exe`/script, hoặc thư mục làm việc không hợp lệ (đã xoá/di chuyển thư mục cài hoặc Node) | Gỡ rồi cài lại |
+| `0x4` | Task chạy nhưng `node.exe` đã bị xoá/di chuyển (Node được gỡ hoặc nâng cấp sang thư mục khác) | Cài lại Node rồi `uninstall` và cài lại từ thư mục nguồn |
+| `0x80070002` / `0x8007010b` | Không tìm thấy `powershell.exe`/script, hoặc thư mục làm việc không hợp lệ (đã xoá/di chuyển thư mục cài) | Gỡ rồi cài lại |
 | `0x80070005` / `0x80070569` | Bị từ chối quyền / user không được phép logon cho task (chính sách) | Báo quản trị viên |
 
 ### Tình huống khác
