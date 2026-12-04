@@ -261,7 +261,13 @@ export class RollbackService {
     };
 
     this.line("STEP", "revert_stop");
-    if (!(await stopAndWait(this.asSwitchDeps(), p.installRoot, p.config))) stuck("revert_stop");
+    let revertStopped = false;
+    try {
+      revertStopped = await stopAndWait(this.asSwitchDeps(), p.installRoot, p.config);
+    } catch {
+      revertStopped = false;
+    }
+    if (!revertStopped) stuck("revert_stop");
 
     if (safety !== null) {
       this.line("STEP", "revert_restore");

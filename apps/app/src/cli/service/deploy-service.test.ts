@@ -568,6 +568,27 @@ describe("DeployService: tự rollback (AC-13, AC-14)", () => {
   });
 });
 
+describe("DeployService: lỗi bất ngờ lúc dừng app khi tự rollback (orchestrator, sau review)", () => {
+  it("stopAndWait ném lúc revert → rollback=failed at=revert_stop, không FAIL unexpected", async () => {
+    const s = setup();
+    simulateApp(s, { broken: new Set([NEW_ID]), running: true });
+    const base = s.scheduler.onRun!;
+    s.scheduler.onRun = (n) => {
+      base(n);
+      if (s.files.files.get(`${ROOT}\\current.txt`) === NEW_ID) {
+        s.scheduler.query = async () => {
+          throw new TaskSchedulerError("0x2");
+        };
+      }
+    };
+    expect(await s.run()).toBe(1);
+    const fail = s.lines.find((l) => l.includes("rollback=failed"));
+    expect(fail).toMatch(/at=revert_stop$/);
+    expect(s.lines.join("\n")).not.toContain("FAIL unexpected");
+    expect([...s.dirLock.held]).toEqual([]);
+  });
+});
+
 describe("DeployService: dọn và lối tắt (AC-15, AC-16)", () => {
   it("giữ 3 bản và 3 bản sao DB + file được tham chiếu, không đụng mục lạ", async () => {
     const s = setup();

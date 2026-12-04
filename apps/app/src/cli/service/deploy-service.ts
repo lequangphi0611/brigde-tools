@@ -306,7 +306,13 @@ export class DeployService {
     };
 
     this.line("STEP", "revert_stop");
-    if (!(await stopAndWait(this.asSwitchDeps(), c.installRoot, c.config))) stuck("revert_stop");
+    let stopped = false;
+    try {
+      stopped = await stopAndWait(this.asSwitchDeps(), c.installRoot, c.config);
+    } catch {
+      stopped = false;
+    }
+    if (!stopped) stuck("revert_stop");
 
     this.line("STEP", "revert_restore");
     let dataLock: { release(): void } | null = null;
