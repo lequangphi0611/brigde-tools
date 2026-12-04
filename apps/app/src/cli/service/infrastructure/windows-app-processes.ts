@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import type { AppProcesses } from "../app-processes.port.ts";
 import { psQuote } from "../domain/task-definition.ts";
 import type { PowerShell } from "./powershell.ts";
@@ -10,14 +11,23 @@ export class WindowsAppProcesses implements AppProcesses {
   constructor(
     private readonly powershell: PowerShell,
     private readonly run: RunProcess = runProcess,
+    private readonly realpath: (p: string) => string = (p) => fs.realpathSync(p),
   ) {}
 
   async find(installRoot: string): Promise<readonly number[]> {
-    const releases = `${installRoot.replace(/[\\/]+$/, "")}\\releases\\`;
+    // Dòng lệnh có thể mang đường dẫn gốc (task/launcher) hoặc realpath (junction, symlink): khớp một trong hai, không phân biệt hoa/thường.
+    const roots = [installRoot.replace(/[\\/]+$/, "")];
+    try {
+      const real = this.realpath(roots[0]!).replace(/[\\/]+$/, "");
+      if (real.toLowerCase() !== roots[0]!.toLowerCase()) roots.push(real);
+    } catch {
+      // thư mục không còn: chỉ dùng đường dẫn gốc
+    }
+    const releases = roots.map((r) => psQuote(`${r}\\releases\\`)).join(",");
     const main = "\\apps\\app\\src\\main.ts";
-    const outcome = await this.powershell.exec(`$a = ${psQuote(releases)}
+    const outcome = await this.powershell.exec(`$a = @(${releases})
 $b = ${psQuote(main)}
-Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($a, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and $_.CommandLine.IndexOf($b, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | ForEach-Object { $_.ProcessId }`);
+Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $c = $_.CommandLine; $c -and $c.IndexOf($b, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and @($a | Where-Object { $c.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count -gt 0 } | ForEach-Object { $_.ProcessId }`);
     if (outcome.code !== 0) throw new Error("find_failed");
     return outcome.stdout
       .split(/\r?\n/)

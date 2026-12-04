@@ -5,7 +5,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error — module .mjs không có khai báo kiểu
-import { runLauncher } from "./launcher.mjs";
+import { isEntryPoint, runLauncher } from "./launcher.mjs";
 
 const ID = "20261203-101500";
 let root: string;
@@ -136,5 +136,23 @@ describe("launcher: chạy như script (điểm vào)", () => {
     const r = spawnSync(process.execPath, [path.join(root, "launcher.mjs")], { cwd: tmpdir() });
     expect(r.status).toBe(3);
     expect(log()).toContain("[launcher] FAIL service_config");
+  });
+});
+
+describe("launcher: nhận diện điểm vào", () => {
+  const url = "file:///tools/bt/launcher.mjs";
+  it("Windows: không phân biệt hoa/thường", () => {
+    const real = (p: string) => p;
+    expect(isEntryPoint(url, "/TOOLS/BT/Launcher.mjs", "win32", real)).toBe(true);
+  });
+  it("so bằng realpath (junction/symlink)", () => {
+    const real = (p: string) => (p.includes("link") ? "/real/launcher.mjs" : p);
+    expect(isEntryPoint("file:///link/launcher.mjs", "/other/link/launcher.mjs", "linux", real)).toBe(true);
+  });
+  it("khác file hoặc không có argv1 -> false; Linux phân biệt hoa/thường", () => {
+    const real = (p: string) => p;
+    expect(isEntryPoint("file:///a/launcher.mjs", "/b/x.mjs", "linux", real)).toBe(false);
+    expect(isEntryPoint("file:///a/Launcher.mjs", "/a/launcher.mjs", "linux", real)).toBe(false);
+    expect(isEntryPoint("file:///a/launcher.mjs", undefined, "linux", real)).toBe(false);
   });
 });

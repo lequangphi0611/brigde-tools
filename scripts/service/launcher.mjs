@@ -4,7 +4,7 @@
 import { spawn as nodeSpawn } from "node:child_process";
 import * as nodeFs from "node:fs";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 export const LAUNCHER_FAIL_EXIT = 3;
 export const MAX_LOG_BYTES = 1024 * 1024;
@@ -111,8 +111,21 @@ export async function runLauncher(options) {
   });
 }
 
-const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
-if (isMain) {
+/** Điểm vào so bằng realpath, không phân biệt hoa/thường trên Windows (đường dẫn Windows không phân biệt hoa/thường; junction/symlink). */
+export function isEntryPoint(metaUrl, argv1, platform = process.platform, realpath = nodeFs.realpathSync) {
+  if (argv1 === undefined) return false;
+  const real = (p) => {
+    try {
+      return realpath(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  const norm = (p) => (platform === "win32" ? p.toLowerCase() : p);
+  return norm(real(fileURLToPath(metaUrl))) === norm(real(path.resolve(argv1)));
+}
+
+if (isEntryPoint(import.meta.url, process.argv[1])) {
   const installRoot = path.dirname(fileURLToPath(import.meta.url));
   runLauncher({ installRoot, env: process.env }).then(
     (code) => process.exit(code),
