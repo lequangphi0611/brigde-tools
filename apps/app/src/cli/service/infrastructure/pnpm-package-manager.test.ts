@@ -32,12 +32,36 @@ describe("PnpmPackageManager", () => {
     expect(appended).toEqual([["C:\\log\\install.log", "$ pnpm build (cwd=C:\\rel)\nout\nerr\n[exit=7]\n"]]);
     const throwing = new PnpmPackageManager({
       nodePath: "n",
-      pnpmPath: "p",
+      pnpmPath: "p.cjs",
       run: async () => ({ code: 0, stdout: "", stderr: "" }),
       appendLog: () => {
         throw new Error("EACCES");
       },
     });
     expect(await throwing.install("d", "l")).toEqual({ ok: true });
+  });
+  it("npm_execpath .exe: spawn thẳng, không qua node", async () => {
+    const calls: Array<{ exe: string; args: readonly string[] }> = [];
+    const pm = new PnpmPackageManager({
+      nodePath: "C:\\node\\node.exe",
+      pnpmPath: "C:\\pnpm\\pnpm.exe",
+      run: async (exe, args) => {
+        calls.push({ exe, args });
+        return { code: 0, stdout: "", stderr: "" };
+      },
+      appendLog: () => {},
+    });
+    await pm.install("d", "l");
+    expect(calls).toEqual([{ exe: "C:\\pnpm\\pnpm.exe", args: ["install", "--frozen-lockfile"] }]);
+  });
+  it("npm_execpath lạ (.cmd) -> ok:false, không spawn", async () => {
+    const pm = new PnpmPackageManager({
+      nodePath: "n",
+      pnpmPath: "C:\\pnpm\\pnpm.cmd",
+      run: async () => {
+        throw new Error("không được spawn");
+      },
+    });
+    expect(await pm.build("d", "l")).toEqual({ ok: false, exitCode: null });
   });
 });

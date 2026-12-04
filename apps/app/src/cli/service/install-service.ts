@@ -7,6 +7,7 @@ import { bridgeToolsCmd } from "./domain/bridge-tools-cmd.ts";
 import { commitFromSource } from "./domain/commit-from-source.ts";
 import { formatServiceDetail, formatServiceLine } from "./domain/format-service-line.ts";
 import { DEFAULT_INSTALL_DIR, validateInstallDir } from "./domain/install-dir.ts";
+import { pnpmCommand } from "./domain/pnpm-command.ts";
 import { shouldCopyToRelease } from "./domain/release-copy-filter.ts";
 import { releaseId } from "./domain/release-id.ts";
 import { DEFAULT_PORT, isValidPort, serializeServiceConfig } from "./domain/service-config.ts";
@@ -72,7 +73,7 @@ export class InstallService {
 
     // 1. Kiểm trước, theo thứ tự bảng AC-6; dừng ở lỗi đầu tiên, chưa ghi gì.
     if (environment.platform !== "win32") return usage("unsupported_platform");
-    if (!env["npm_execpath"]) return usage("not_via_pnpm");
+    if (!pnpmCommand(env["npm_execpath"])) return usage("not_via_pnpm");
     const ghHost = env["GH_HOST"];
     if (!ghHost || ghHost.trim() === "") return usage("gh_host_unset");
 

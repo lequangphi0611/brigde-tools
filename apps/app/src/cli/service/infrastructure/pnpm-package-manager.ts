@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pnpmCommand } from "../domain/pnpm-command.ts";
 import type { PackageManager, PackageResult } from "../package-manager.port.ts";
 import { runProcess, type RunProcess } from "./run-process.ts";
 
@@ -13,7 +14,7 @@ export interface PnpmPackageManagerOptions {
   readonly timeoutMs?: number;
 }
 
-/** pnpm trong một thư mục: `node <npm_execpath> install --frozen-lockfile` / `build`. Không ném. */
+/** pnpm trong một thư mục: `node <npm_execpath>` (.js/.cjs/.mjs) hoặc `<npm_execpath>` (.exe), `install --frozen-lockfile` / `build`. Không ném. */
 export class PnpmPackageManager implements PackageManager {
   private readonly run: RunProcess;
   constructor(private readonly options: PnpmPackageManagerOptions) {
@@ -29,7 +30,11 @@ export class PnpmPackageManager implements PackageManager {
   }
 
   private async exec(dir: string, logFile: string, args: readonly string[]): Promise<PackageResult> {
-    const outcome = await this.run(this.options.nodePath, [this.options.pnpmPath, ...args], { cwd: dir, timeoutMs: this.options.timeoutMs ?? 15 * 60_000 });
+    const command = pnpmCommand(this.options.pnpmPath);
+    if (!command) return { ok: false, exitCode: null };
+    const exe = command.viaNode ? this.options.nodePath : this.options.pnpmPath;
+    const exeArgs = command.viaNode ? [this.options.pnpmPath, ...args] : [...args];
+    const outcome = await this.run(exe, exeArgs, { cwd: dir, timeoutMs: this.options.timeoutMs ?? 15 * 60_000 });
     const append = this.options.appendLog ?? appendFile;
     try {
       append(logFile, `$ pnpm ${args.join(" ")} (cwd=${dir})\n${outcome.stdout}${outcome.stderr}[exit=${outcome.code ?? outcome.failure ?? "none"}]\n`);
