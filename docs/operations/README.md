@@ -188,20 +188,20 @@ Cài xong có lối tắt `Deploy Bridge Tools.cmd` trên Desktop; từ lần sa
    C:\tools\bridge-tools\bridge-tools.cmd deploy [<đường dẫn zip>] [--yes]
    ```
 
-   Không có đường dẫn: lấy zip `brigde-tools*.zip` mới nhất (theo giờ sửa file) trong Downloads (thư mục Downloads lấy từ Windows, kể cả khi bị chuyển hướng). `--yes`: không hỏi xác nhận. Từ thư mục nguồn chạy được `pnpm -s service deploy [zip] [--yes]` (cùng code).
+   **Đường dẫn zip phải đầy đủ** (vd `C:\Users\<bạn>\Downloads\brigde-tools-main.zip`, hoặc kéo-thả file zip vào cửa sổ lệnh để điền sẵn): `bridge-tools.cmd` chạy CLI ở thư mục của bản đang chạy nên đường dẫn tương đối bị hiểu sai; đường dẫn tương đối bị từ chối bằng `FAIL zip_path_not_absolute`. Không có đường dẫn: lấy zip `brigde-tools*.zip` mới nhất (theo giờ sửa file) trong Downloads (thư mục Downloads lấy từ Windows, kể cả khi bị chuyển hướng). `--yes`: không hỏi xác nhận. Từ thư mục nguồn chạy được `pnpm -s service deploy [zip] [--yes]` (cùng code).
 3. Lệnh in tên file zip, giờ tải, kích thước, commit, bản đang chạy rồi hỏi `Deploy file này? (y/N)`. Chỉ `y`/`yes` mới tiếp tục; trả lời khác (hoặc đóng cửa sổ) in `[deploy] CANCEL` và không ghi gì.
 4. Các bước (mỗi bước in `[deploy] STEP <tên>` ngay trước khi làm):
    - **Dựng** khi bản cũ **vẫn chạy**: `extract`, `copy_config` (chép `config\*.local.json` từ bản đang chạy), `write_files`, `pnpm_install`, `pnpm_build` (vài phút; app vẫn dùng được). Lỗi ở đây: bản mới bị xoá, bản cũ không bị đụng.
    - **Đổi bản**: `stop` (app dừng) → `backup` (sao lưu `app.db` vào `<dataDir>\backups\app-<YYYYMMDD-HHmmss>.db`) → `switch` (ghi `deploy.json`, `current.txt`, `launcher.mjs`) → `start` → `health_check` (app trả lời và `/api/status` báo đúng phiên bản mới). App chỉ dừng trong khoảng `stop` tới `start`: vài giây tới vài chục giây tuỳ cỡ DB.
    - **Tự rollback** nếu từ `switch` trở đi bản mới không lên: dừng, khôi phục bản sao DB, trỏ lại bản cũ, chạy lại, xoá bản mới (`revert_stop`, `revert_restore`, `revert_switch`, `revert_start`, `revert_health_check`). Kết thúc `[deploy] FAIL step=<bước> … rollback=ok`.
-   - Lỗi ở `stop`/`backup` (trước khi đổi gì): chạy lại bản cũ, DB không đổi, `rollback=ok|failed`.
+   - Lỗi ở `stop`/`backup` (trước khi đổi gì, kể cả lỗi bất ngờ như không giữ được khoá hay không đọc được DB, báo `reason=unexpected`) và lỗi ghi `deploy.json` ở `switch`: chạy lại bản cũ, DB không đổi, `rollback=ok|failed`.
 5. Thành công in `[deploy] OK release=<id mới> previous=<id cũ>` rồi `[deploy] backup=<đường dẫn bản sao>`; `/status` hiện phiên bản mới. Lệnh cũng dọn bản cũ và ghi lại lối tắt Desktop.
 
 **Đừng đóng cửa sổ hay Ctrl+C khi đang deploy.** Lỡ đóng: chạy `bridge-tools.cmd status`, rồi `start` (app đang nằm im) hoặc `rollback`; nếu trạng thái lạ, xem "Quay lại bằng tay". Không chạy `start`/`stop` song song với deploy. Hai deploy cùng lúc: cửa sổ sau in `FAIL deploy_in_progress`.
 
 Giới hạn: lệnh không nhận zip **cũ hơn hoặc bằng** bản đang chạy (so giờ tải file với giờ tải zip của bản đang chạy) và không có `--force`; muốn về bản cũ dùng `rollback`. Tải zip A rồi zip B, rồi mới deploy A: B bị coi là cũ, tải lại B.
 
-Từ máy không có `npm_execpath` (bấm lối tắt, `bridge-tools.cmd`), lệnh gọi `cmd /c pnpm …`: cần `pnpm` có trong PATH của phiên đăng nhập (corepack hoặc pnpm toàn cục), không thì `FAIL step=pnpm_install exit=9009`. Node có thể in dòng `ExperimentalWarning: SQLite ...` ra stderr: vô hại.
+Từ máy không có `npm_execpath` (bấm lối tắt, `bridge-tools.cmd`), lệnh gọi `cmd /c pnpm …`: cần `pnpm` có trong PATH của phiên đăng nhập (corepack hoặc pnpm toàn cục), không thì `FAIL step=pnpm_install exit=9009`.
 
 ## Rollback
 
@@ -247,10 +247,12 @@ Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn;
 | `FAIL zip_not_found` (+ `dir=`) | Không có zip khớp `brigde-tools*.zip` trong Downloads, hoặc đường dẫn chỉ định không có file | Tải zip hoặc chỉ đường dẫn: `deploy <zip>` |
 | `FAIL downloads_not_found` | Không xác định được thư mục Downloads | Chỉ đường dẫn zip: `deploy <zip>` |
 | `FAIL zip_invalid` | Đường dẫn chỉ định không có đuôi `.zip` hoặc là thư mục | Chỉ đúng file zip |
+| `FAIL zip_path_not_absolute` | Đường dẫn zip chỉ định không đầy đủ (tương đối, `\x`, `C:x`) | Dùng đường dẫn đầy đủ `C:\…\x.zip` hoặc kéo-thả file vào cửa sổ |
 | `FAIL zip_corrupt` | `tar.exe` không đọc được zip (tải dở/hỏng, hoặc không có `System32\tar.exe`: Windows cũ hơn 10 bản 1803) | Tải lại zip, đợi tải xong |
 | `FAIL zip_layout` | Zip không đúng cấu trúc (không phải zip của repo này, hai thư mục gốc, thiếu file bắt buộc) | Tải đúng zip "Download ZIP" của repo |
 | `FAIL already_deployed release=<id>` | Zip này đúng là bản đang chạy | Không cần làm gì; muốn bản khác thì tải zip mới |
 | `FAIL zip_older_than_current` (kèm `INFO zip_downloaded=… current_downloaded=…`) | Zip tải không muộn hơn bản đang chạy | **Tải lại zip** (giờ tải là giờ sửa file) rồi deploy; về bản cũ: `rollback` |
+| `FAIL db_corrupt` | Không đọc được `app.db` hiện tại (hỏng hoặc không phải SQLite) khi kiểm trước; exit 2, chưa dừng app | Khôi phục `app.db` từ `<dataDir>\backups` bằng tay (mục "Quay lại bằng tay", bước 3) hoặc xử lý theo `/status`; rồi chạy lại |
 | `FAIL schema_older_than_db` | Zip có ít migration hơn DB hiện tại (vd zip của nhánh cũ): bản đó chắc chắn không mở được DB | Tải zip đúng nhánh/mới hơn |
 | `FAIL running_outside_task port=<n>` / `port_in_use port=<n>` | App chạy ngoài task (vd `pnpm start`) / chương trình khác chiếm cổng | Tắt chương trình đó rồi chạy lại |
 | `FAIL config_invalid field=APP_DATA_DIR` | `service.json` có `APP_DATA_DIR` không hợp lệ | Sửa `env.APP_DATA_DIR` trong `service.json` |
@@ -259,10 +261,13 @@ Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn;
 | `FAIL step=extract exit=<n>` / `reason=release_exists` | `tar.exe` lỗi / thư mục release trùng id (deploy hai lần trong cùng giây) | Chạy lại sau vài giây |
 | `FAIL step=copy_config` / `write_files` | Không chép/ghi được file (ổ đầy, thiếu quyền) | Sửa ổ đĩa/quyền; chạy lại. Bản cũ vẫn chạy |
 | `FAIL step=pnpm_install exit=<n>` / `pnpm_build` (+ `log=`) | `pnpm` lỗi (mạng, registry, proxy). **`exit=9009` = không thấy `pnpm` trong PATH** của phiên (lối tắt/`bridge-tools.cmd` không có `npm_execpath`) | Xem `logs\install.log`; với 9009: bật corepack (`corepack enable`) hoặc cài pnpm vào PATH rồi chạy lại, hoặc deploy từ thư mục nguồn bằng `pnpm -s service deploy`. Bản cũ vẫn chạy |
-| `FAIL step=stop reason=stop_timeout rollback=<ok\|failed>` | Không dừng hẳn được app trong 15 giây | Xem Task Manager tìm `node.exe` còn sót; `rollback=failed` → `status`/`start` |
+| `FAIL step=stop reason=stop_timeout rollback=<ok\|failed>` (+ `log=` khi `failed`) | Không dừng hẳn được app trong 15 giây | Xem Task Manager tìm `node.exe` còn sót; `rollback=failed` → `status`/`start` |
 | `FAIL step=stop reason=data_dir_busy rollback=…` | Có chương trình khác (vd `pnpm start`) giữ `instance.lock` của `dataDir` sau khi app đã dừng | Tắt chương trình đó rồi chạy lại |
+| `FAIL step=stop\|backup reason=unexpected rollback=…` | Lỗi bất ngờ khi dừng/giữ khoá/đọc DB/sao lưu (vd không giữ được `instance.lock`, Task Scheduler báo lỗi, DB hỏng sau khi dừng); chạy lại bản cũ | Chạy `status`; sửa nguyên nhân rồi chạy lại |
 | `FAIL step=backup reason=<mã> rollback=…` | Không sao lưu được DB: `corrupt` (DB không qua kiểm tra), `write_failed` (ổ đầy/thiếu quyền), `backup_exists` | Sửa nguyên nhân rồi chạy lại; bản cũ được chạy lại, DB không đổi |
-| `FAIL step=switch` / `start code=<mã>` / `start reason=start_timeout` / `health_check reason=version_mismatch` + `rollback=ok` | Bản mới không lên → đã tự rollback (DB khôi phục từ bản sao, bản cũ chạy lại, bản mới bị xoá) | Xem `log=` (`service.log`); báo lỗi bản mới |
+| `FAIL step=switch rollback=<ok\|failed>` (không có `reason=`) | Không ghi được `deploy.json` (ổ đầy/thiếu quyền): chạy lại bản cũ, **DB không bị khôi phục** (DB chưa bị bản mới ghi), thư mục bản mới giữ lại (dọn ở lần deploy sau); `failed` kèm `log=` | Sửa ổ đĩa/quyền; chạy lại. `failed` → `status`/`start` |
+| `FAIL step=switch` (không `reason=`, ghi `current.txt`/`launcher.mjs` lỗi) / `start code=<mã>` / `start reason=start_timeout` / `health_check reason=version_mismatch` + `rollback=ok` | Bản mới không lên → đã tự rollback (DB khôi phục từ bản sao, bản cũ chạy lại, bản mới bị xoá) | Xem `log=` (`service.log`); báo lỗi bản mới |
+| `dir=<đường dẫn>` ngay sau dòng `FAIL` | Không xoá được thư mục bản mới sau lỗi dựng/tự rollback (file bị khoá) | Xoá tay thư mục đó khi không còn bị khoá |
 | `… rollback=failed at=<revert_bước>` (+ `backup=`, `log=`) | Tự rollback cũng lỗi: dừng ở đó, giữ `deploy.json`, bản mới và bản sao | "Quay lại bằng tay" (bản sao ở dòng `backup=`) |
 | `WARN prune_failed` | Không dọn được bản cũ/bản sao (file bị khoá) | Vô hại; xoá tay thư mục cũ trong `releases` khi không còn bị khoá |
 | `WARN desktop_shortcut_failed` | Không ghi được lối tắt Desktop (Desktop không xác định, thiếu quyền) | Vô hại; deploy bằng `bridge-tools.cmd deploy` |
@@ -270,7 +275,9 @@ Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn;
 | `[rollback] FAIL no_previous` | Không có `deploy.json` hợp lệ cho bản đang chạy (chưa deploy, đã rollback rồi, deploy dở) | Không rollback được; dùng "Quay lại bằng tay" nếu cần |
 | `[rollback] FAIL previous_missing release=<id>` | Thư mục bản trước đã bị xoá hoặc thiếu `web\dist`/`main.ts` | Không rollback được: tải lại zip của bản muốn chạy và cài lại (mục "Cài lần đầu"), hoặc tải zip mới hơn rồi `deploy` |
 | `[rollback] FAIL backup_missing` | Cần khôi phục DB mà bản sao không còn/không dùng được (hoặc schema của nó mới hơn bản trước) | Không rollback tự động được; cài lại bản mới hơn hoặc khôi phục tay nếu bạn còn file DB phù hợp |
-| `[rollback] FAIL step=<stop\|backup> reason=<…> revert=<ok\|failed>` | Lỗi trước khi đổi gì: chạy lại bản đang chạy | Như `deploy` cùng bước |
+| `[rollback] WARN data_loss` (kèm `INFO … db=restore backup_at=<giờ>`) | Bản trước không mở được DB hiện tại: rollback sẽ khôi phục bản sao, mất dữ liệu ghi sau giờ sao lưu (xem mục Rollback); hỏi xác nhận sau dòng này | Chỉ là cảnh báo; trả lời `n` nếu không muốn mất dữ liệu |
+| `[rollback] FAIL db_corrupt` | Như `deploy`: không đọc được `app.db` hiện tại; exit 2, chưa dừng app | Như `deploy` |
+| `[rollback] FAIL step=<stop\|backup> reason=<…> revert=<ok\|failed>` (+ `log=` khi `failed`) | Lỗi trước khi đổi gì (gồm `reason=unexpected`): chạy lại bản đang chạy | Như `deploy` cùng bước |
 | `[rollback] FAIL step=<restore\|switch\|start\|health_check> … revert=ok` | Bản trước không lên: đã quay lại bản đang chạy trước rollback (DB khôi phục từ bản sao an toàn), giữ `deploy.json` | Xem `service.log` |
 | `[rollback] FAIL … revert=failed at=<revert_bước>` | Quay lại cũng lỗi | "Quay lại bằng tay"; bản sao an toàn ở `backup=` |
 | `[service] WARN desktop_shortcut_failed` (lệnh `install`) / `desktop_shortcut_left` (lệnh `uninstall`) | Không ghi/xoá được lối tắt Desktop | Vô hại; xoá tay `Deploy Bridge Tools.cmd` trên Desktop nếu còn |

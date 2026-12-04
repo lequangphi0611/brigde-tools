@@ -129,11 +129,12 @@ Scenario: AC-3 Kiểm trước theo thứ tự, dừng ở lỗi đầu tiên, k
     | current.txt thiếu/sai dạng hoặc releases\<current> không có         | [deploy] FAIL current_invalid           | 2 |
     | đang có deploy/rollback khác (deploy.lock bận)                      | [deploy] FAIL deploy_in_progress        | 2 |
     | task disabled                                                       | [deploy] FAIL task_disabled             | 2 |
-    | tìm zip lỗi (AC-1, AC-2)                                            | zip_not_found / downloads_not_found / zip_invalid | 2 |
+    | tìm zip lỗi (AC-1, AC-2)                                            | zip_not_found / downloads_not_found / zip_invalid / zip_path_not_absolute | 2 |
     | ZipArchive.list thất bại (zip tải dở/hỏng)                          | [deploy] FAIL zip_corrupt               | 2 |
     | cấu trúc zip sai (AC-5)                                             | [deploy] FAIL zip_layout                | 2 |
     | cùng sha256 với zip của bản đang chạy (AC-4)                        | [deploy] FAIL already_deployed release=<current> | 2 |
     | zip tải không muộn hơn bản đang chạy (AC-4)                         | [deploy] FAIL zip_older_than_current    | 2 |
+    | app.db hiện tại không đọc được (schemaVersion ném lỗi)              | [deploy] FAIL db_corrupt                | 2 |
     | số migration lớn nhất trong zip < schemaVersion của app.db          | [deploy] FAIL schema_older_than_db      | 2 |
     | cổng có app trả lời nhưng task không chạy (pnpm start)              | [deploy] FAIL running_outside_task port=<n> | 2 |
     | cổng bị chương trình khác chiếm                                     | [deploy] FAIL port_in_use port=<n>      | 2 |
@@ -425,7 +426,17 @@ Lượt 2 (bước 6–10). Lệch/chi tiết:
 - `WARN data_loss` của rollback kèm một dòng `[rollback] INFO <giải thích tiếng Việt>` ngay sau đó.
 - `FakeDatabaseBackup` đếm lời gọi `snapshot`/`restore` riêng (`snapshotCalls`/`restoreCalls`) để `…ErrorOnCall` đúng khi lời gọi lỗi không được ghi vào `snapshots`/`restores`.
 - `install` ghi lối tắt Desktop sau khi cài xong (trước dòng OK trong nhật ký thao tác nhưng WARN `desktop_shortcut_failed` đứng sau dòng `dir=`); `uninstall` xoá lối tắt sau khi gỡ task thành công, không xoá khi `already_removed`.
-- Node in `ExperimentalWarning: SQLite` ra stderr khi chạy `deploy`/`rollback` (không chặn được vì `bridge-tools.cmd` không đổi); README ghi là vô hại.
+
+- Sửa theo review (2026-12-04):
+  - `stopAndBackup` (deploy) và các bước `stop`/giữ khoá `dataDir` của `perform` (rollback) bắt mọi exception (`acquireWithRetry` ném, `schemaVersion` hỏng sau khi dừng, `stopAndWait` ném `TaskSchedulerError`) và chuyển thành `step=stop|backup reason=unexpected`, đi vào `failBeforeRecord`/`failEarly` (chạy lại bản cũ, `rollback|revert=ok|failed`); không còn `FAIL unexpected` khi app đã dừng.
+  - `isOurDeployShortcut` so không phân biệt hoa/thường (đường dẫn Windows).
+  - Zip chỉ định phải là đường dẫn đầy đủ (`X:\` hoặc UNC); không thì `FAIL zip_path_not_absolute` exit 2 (chọn mã riêng thay vì `zip_invalid` để README chỉ đúng cách sửa). `bridge-tools.cmd` chạy CLI với cwd là thư mục release nên đường dẫn tương đối sai nghĩa.
+  - Kiểm trước đọc `schemaVersion` của `app.db` ném lỗi → `FAIL db_corrupt` exit 2 (deploy và rollback), chưa dừng app.
+  - `parseMigrationFileNames` tách sang `shared/infrastructure/sqlite/migration-file-names.ts` (thuần, không `node:*`); `migrations.ts` vẫn export lại. Domain CLI (`inspect-zip-entries`, `max-migration`) import file thuần.
+  - Dòng `dir=` in **sau** dòng `FAIL` (cả lỗi dựng lẫn tự rollback). `rollback` với `revert=failed` ở giai đoạn đầu in thêm `log=` như `deploy`.
+  - `PnpmPackageManager` nhánh không có `npm_execpath` chạy `%ComSpec%` (đường dẫn tuyệt đối) hoặc `<SystemRoot>\System32\cmd.exe` (`resolveCmdPath`), không dựa vào PATH.
+  - `bridge-tools.cmd` (020a) chạy `node --disable-warning=ExperimentalWarning --import tsx …` nên không còn dòng `ExperimentalWarning: SQLite`; lối tắt Desktop chỉ `call bridge-tools.cmd` nên không đổi. Mẫu đổi này an toàn vì chưa ai cài bản 020a riêng; bản cài trước đó phải cài lại mới có cờ.
+  - README: bảng sự cố đối chiếu lại với code (dòng `step=switch` tách ca ghi `deploy.json` lỗi: chạy lại bản cũ, không khôi phục DB, giữ release mới; thêm `WARN data_loss`, `db_corrupt`, `zip_path_not_absolute`, `reason=unexpected`, `dir=`).
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
@@ -434,3 +445,4 @@ Lượt 2 (bước 6–10). Lệch/chi tiết:
 | GATE 1 | 2026-12-04 | Orchestrator duyệt theo uỷ quyền của user (chạy tới PR không hỏi): giữ cả Phần D (rollback thủ công là lý do chọn `releases\`), giữ 7 quyết định mặc định. Không UI, không e2e → bỏ bước 2 và 3. 020b đi chung branch/PR #26 với 020a nên user cài lần đầu đã có `deploy` (rủi ro 1 không xảy ra nếu chưa cài bản 020a riêng) |
 | 4 Implement (lượt 1/2) | 2026-12-04 | Bước 1–5: hàm thuần, port + fake, `DeployService` (kiểm trước, hỏi, dựng, đổi bản, tự rollback, dọn, lối tắt) + `release-switch.ts`. Còn: adapter (bước 6), CLI (7), install/uninstall (8), `RollbackService` (9), docs (10) |
 | 4 Implement (lượt 2/2) | 2026-12-04 | Bước 6–10: adapter (SQLite thật cho AC-11), `RollbackService`, lệnh `deploy`/`rollback` trong CLI, lối tắt trong install/uninstall, README vận hành, bảng kiểm D0–D14, ADR-0027 "Ghi nhận khi triển khai" (giữ Proposed), `CLAUDE.md`, roadmap (tên lệnh; chưa ✅). Bảng kiểm Windows do user chạy |
+| Sửa theo review | 2026-12-04 | Bắt exception khi dừng/sao lưu (deploy, rollback), lối tắt so hoa/thường, `zip_path_not_absolute`, `db_corrupt`, tách migration-file-names thuần, `dir=` sau FAIL, `log=` khi `revert=failed`, `cmd.exe` tuyệt đối, `--disable-warning=ExperimentalWarning`, README + ADR cập nhật |

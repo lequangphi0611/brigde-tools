@@ -438,4 +438,4 @@ Chạy trên máy Windows công ty, user thường, sau khi cài theo `docs/oper
 | D13 | Bấm đúp lối tắt hai lần nhanh | Cửa sổ thứ hai `FAIL deploy_in_progress` (sau khi trả lời hoặc ngay lúc kiểm) |
 | D14 | `bridge-tools.cmd uninstall` | Lối tắt Desktop bị xoá; `dataDir\backups` còn |
 
-Ghi chú: Node có thể in `ExperimentalWarning: SQLite …` ra stderr khi chạy `deploy`/`rollback`; vô hại. Dòng `[rollback] FAIL task_disabled` (task bị tắt) chưa có trong bảng spec, kiểm khi tiện.
+Ghi chú: Dòng `[rollback] FAIL task_disabled` (task bị tắt) chưa có trong bảng spec, kiểm khi tiện.
