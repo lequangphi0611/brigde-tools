@@ -139,6 +139,18 @@ describe("launcher: chạy như script (điểm vào)", () => {
   });
 });
 
+describe("launcher: bù APPDATA/LOCALAPPDATA (task thiếu env)", () => {
+  it("thiếu -> lấy từ homedir; có sẵn -> giữ nguyên; service.env vẫn thắng", async () => {
+    install();
+    const a = fakeSpawn(0);
+    await runLauncher({ installRoot: root, env: {}, homedir: "C:\\Users\\an", now: NOW, spawn: a.spawn });
+    expect(a.calls[0]!.opts["env"]).toMatchObject({ APPDATA: "C:\\Users\\an\\AppData\\Roaming", LOCALAPPDATA: "C:\\Users\\an\\AppData\\Local" });
+    const b = fakeSpawn(0);
+    await runLauncher({ installRoot: root, env: { APPDATA: "D:\\ra", LOCALAPPDATA: "D:\\rl" }, homedir: "C:\\Users\\an", now: NOW, spawn: b.spawn });
+    expect(b.calls[0]!.opts["env"]).toMatchObject({ APPDATA: "D:\\ra", LOCALAPPDATA: "D:\\rl" });
+  });
+});
+
 describe("launcher: nhận diện điểm vào", () => {
   const url = "file:///tools/bt/launcher.mjs";
   it("Windows: không phân biệt hoa/thường", () => {

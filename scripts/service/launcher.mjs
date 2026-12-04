@@ -3,6 +3,7 @@
 // để thay launcher không cần đăng ký lại task. Thoát cùng mã của app; lỗi của chính launcher: mã 3.
 import { spawn as nodeSpawn } from "node:child_process";
 import * as nodeFs from "node:fs";
+import { homedir as osHomedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,7 +37,7 @@ function parseServiceJson(text) {
 }
 
 /**
- * @param {{ installRoot: string, env: Record<string, string | undefined>, now?: () => Date, spawn?: typeof nodeSpawn, fs?: typeof nodeFs }} options
+ * @param {{ installRoot: string, env: Record<string, string | undefined>, now?: () => Date, homedir?: string, spawn?: typeof nodeSpawn, fs?: typeof nodeFs }} options
  * @returns {Promise<number>} mã thoát của launcher
  */
 export async function runLauncher(options) {
@@ -79,7 +80,12 @@ export async function runLauncher(options) {
   if (!fs.existsSync(release)) return fail("release_missing");
   if (!fs.existsSync(path.join(appDir, "web", "dist", "index.html")) || !fs.existsSync(mainTs)) return fail("build_missing");
 
-  const env = { ...options.env, ...service.env, PORT: String(service.port) };
+  // Task chạy từ Task Scheduler đôi khi thiếu APPDATA/LOCALAPPDATA (ảnh hưởng gh, dataDir mặc định): bù từ thư mục home.
+  const home = options.homedir ?? osHomedir();
+  const base = { ...options.env };
+  if (!base["APPDATA"]) base["APPDATA"] = path.win32.join(home, "AppData", "Roaming");
+  if (!base["LOCALAPPDATA"]) base["LOCALAPPDATA"] = path.win32.join(home, "AppData", "Local");
+  const env = { ...base, ...service.env, PORT: String(service.port) };
   let child;
   try {
     child = spawn(service.nodePath, ["--import", "tsx", mainTs], { cwd: appDir, env, windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
