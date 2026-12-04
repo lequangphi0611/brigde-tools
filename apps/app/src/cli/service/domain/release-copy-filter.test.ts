@@ -14,6 +14,8 @@ describe("shouldCopyToRelease", () => {
     "logs\\app.log",
     "app.db",
     "data\\x.db",
+    "app.db-wal",
+    "data\\app.db-shm",
   ])("bỏ %s", (p) => {
     expect(shouldCopyToRelease(p)).toBe(false);
   });
