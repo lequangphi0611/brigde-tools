@@ -38,7 +38,9 @@ export function psQuote(value: string): string {
 /** Script của action: ngắn, cố định; mọi logic ở `launcher.mjs` (ADR-0026). */
 export function launcherCommand(nodePath: string, installRoot: string): string {
   const launcher = `${installRoot.replace(/[\\/]+$/, "")}\\launcher.mjs`;
-  return `& ${psQuote(nodePath)} ${psQuote(launcher)}; exit $LASTEXITCODE`;
+  const node = psQuote(nodePath);
+  // Node không còn: thoát 4 (không để PowerShell báo 0 khi `&` không chạy được). Mã khác lấy từ launcher/app.
+  return `if (-not (Test-Path -LiteralPath ${node})) { exit 4 }; & ${node} ${psQuote(launcher)}; exit $(if ($null -eq $LASTEXITCODE) { 1 } else { $LASTEXITCODE })`;
 }
 
 /** Định nghĩa task `Bridge Tools` (spec 020a, mục Task). Thuần; adapter dịch sang `ScheduledTasks`. */

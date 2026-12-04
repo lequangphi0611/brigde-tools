@@ -6,6 +6,7 @@ describe("describeLastResult", () => {
     expect(describeLastResult(0)).toBe("0x0:đã chạy xong");
     expect(describeLastResult(1)).toContain("0x1:app thoát mã 1");
     expect(describeLastResult(2)).toBe("0x2:lỗi cấu hình (xem service.log)");
+    expect(describeLastResult(4)).toContain("0x4:không thấy node.exe, cài lại");
     expect(describeLastResult("3")).toBe("0x3:launcher không chạy được release (xem service.log)");
   });
   it("mã của Task Scheduler, kể cả dạng âm", () => {

@@ -29,14 +29,18 @@ describe("taskDefinition", () => {
     expect(m).not.toBeNull();
     const decoded = Buffer.from(m![1]!, "base64").toString("utf16le");
     expect(decoded).toBe(def.action.script);
-    expect(decoded).toBe(`& 'C:\\Program Files\\nodejs\\node.exe' 'C:\\tools\\bridge tools Việt\\launcher.mjs'; exit $LASTEXITCODE`);
+    expect(decoded).toBe(
+      "if (-not (Test-Path -LiteralPath 'C:\\Program Files\\nodejs\\node.exe')) { exit 4 }; & 'C:\\Program Files\\nodejs\\node.exe' 'C:\\tools\\bridge tools Việt\\launcher.mjs'; exit $(if ($null -eq $LASTEXITCODE) { 1 } else { $LASTEXITCODE })",
+    );
     expect(def.action.workingDirectory).toBe(ROOT);
   });
 });
 
 describe("launcherCommand", () => {
   it("nhân đôi nháy đơn trong đường dẫn", () => {
-    expect(launcherCommand("C:\\n'o\\node.exe", "C:\\it's\\bt")).toBe(`& 'C:\\n''o\\node.exe' 'C:\\it''s\\bt\\launcher.mjs'; exit $LASTEXITCODE`);
+    const script = launcherCommand("C:\\n'o\\node.exe", "C:\\it's\\bt");
+    expect(script).toContain("Test-Path -LiteralPath 'C:\\n''o\\node.exe'");
+    expect(script).toContain("& 'C:\\n''o\\node.exe' 'C:\\it''s\\bt\\launcher.mjs'");
   });
   it("bỏ dấu \\ cuối của installRoot", () => {
     expect(launcherCommand("n", "C:\\bt\\")).toContain("'C:\\bt\\launcher.mjs'");

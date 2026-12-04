@@ -1,9 +1,10 @@
-/** Giải nghĩa `LastTaskResult` của Task Scheduler. Bảng phản chiếu `describeTaskResult` của `scripts/diagnose/checks.mjs` (không import được: ngoài rootDir), thêm mã thoát 1/2/3 của app và launcher (020a). */
+/** Giải nghĩa `LastTaskResult` của Task Scheduler. Bảng phản chiếu `describeTaskResult` của `scripts/diagnose/checks.mjs` (không import được: ngoài rootDir), thêm mã thoát 1/2/3/4 của app và launcher (020a). */
 const KNOWN: Readonly<Record<number, string>> = {
   0: "đã chạy xong",
   1: "app thoát mã 1 (already_running, port_in_use, lỗi lưu trữ hoặc crash; xem service.log)",
   2: "lỗi cấu hình (xem service.log)",
   3: "launcher không chạy được release (xem service.log)",
+  4: "không thấy node.exe, cài lại (pnpm service install sau khi gỡ)",
   0x41301: "vẫn đang chạy (quá hạn chờ)",
   0x41303: "chưa chạy lần nào (task không được khởi động)",
   0x41306: "bị dừng giữa chừng",
