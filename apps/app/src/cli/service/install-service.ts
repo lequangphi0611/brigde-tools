@@ -150,7 +150,7 @@ export class InstallService {
             installedAt: nowIso,
           }),
         );
-        files.writeText(servicePaths.bridgeToolsCmd(installRoot), bridgeToolsCmd(environment.nodePath, installRoot));
+        files.writeText(servicePaths.bridgeToolsCmd(installRoot), bridgeToolsCmd(environment.nodePath));
         files.writeText(servicePaths.currentTxt(installRoot), `${id}\n`);
       } catch {
         throw new StepFailure("write_files");

@@ -120,6 +120,16 @@ describe("InstallService: cài thành công (AC-7, AC-8, AC-9)", () => {
     expect(s.scheduler.registered?.principal.user).toBe("CORP\\an");
   });
 
+  it("--dir có dấu: bridge-tools.cmd không nhúng đường dẫn cài (cmd đọc theo code page OEM)", async () => {
+    s = setup();
+    const dir = "C:\\tools\\Công cụ Việt";
+    const r = await s.run({ dir });
+    expect(r.exitCode).toBe(0);
+    const cmd = s.files.files.get(`${dir}\\bridge-tools.cmd`)!;
+    expect(cmd).toContain("%~dp0");
+    expect(cmd).not.toContain("Công cụ");
+  });
+
   it("--dir, --port; APP_DATA_DIR của phiên vào service.json.env", async () => {
     s = setup({ env: { ...ENV.env, APP_DATA_DIR: "D:\\data" } });
     s.files.seed(path.join("D:\\data", "config.json"), "{}");
