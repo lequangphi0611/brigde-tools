@@ -183,14 +183,16 @@ export class DeployService {
       await this.build({ installRoot, currentId, id, releaseDir, zipFile, sha256, downloadedAt, commit: inspection.commit });
     } catch (e) {
       if (!(e instanceof BuildFailure)) throw e;
+      let leftover = false;
       if (e.extra !== "reason=release_exists") {
         try {
           files.removeTree(releaseDir);
         } catch {
-          out(formatDeployDetail(P, "dir", releaseDir));
+          leftover = true;
         }
       }
       this.line("FAIL", `step=${e.step}`, e.extra);
+      if (leftover) detail("dir", releaseDir);
       if (e.step.startsWith("pnpm_")) detail("log", servicePaths.installLog(installRoot));
       throw new Finish(1);
     }
@@ -237,18 +239,20 @@ export class DeployService {
     return { scheduler, processes, probe, files, clock, sleeper, dirLock };
   }
 
-  /** STEP stop + STEP backup; khoá dataDir chỉ giữ trong hàm này và nhả trước khi trả về (kể cả lỗi). */
+  /** STEP stop + STEP backup; khoá dataDir chỉ giữ trong hàm này và nhả trước khi trả về (kể cả lỗi). Mọi exception → `reason=unexpected` để vào `failBeforeRecord`. */
   private async stopAndBackup(c: SwitchContext): Promise<{ ok: true; backup: DeployBackup | null } | { ok: false; step: "stop" | "backup"; reason: string }> {
     const { files, clock, database } = this.deps;
-    this.line("STEP", "stop");
-    if (!(await stopAndWait(this.asSwitchDeps(), c.installRoot, c.config))) return { ok: false, step: "stop", reason: "stop_timeout" };
+    let step: "stop" | "backup" = "stop";
     let dataLock: { release(): void } | null = null;
     try {
+      this.line("STEP", "stop");
+      if (!(await stopAndWait(this.asSwitchDeps(), c.installRoot, c.config))) return { ok: false, step: "stop", reason: "stop_timeout" };
       if (files.exists(c.dataDir)) {
         const got = await acquireWithRetry(this.deps, c.dataDir, "instance.lock");
         if (got === "busy") return { ok: false, step: "stop", reason: "data_dir_busy" };
         dataLock = got;
       }
+      step = "backup";
       this.line("STEP", "backup");
       const dbFile = servicePaths.dbFile(c.dataDir);
       if (database.schemaVersion(dbFile) === null) return { ok: true, backup: null };
@@ -261,8 +265,14 @@ export class DeployService {
       } catch (e) {
         return { ok: false, step: "backup", reason: e instanceof DatabaseBackupError ? e.code : "write_failed" };
       }
+    } catch {
+      return { ok: false, step, reason: "unexpected" };
     } finally {
-      dataLock?.release();
+      try {
+        dataLock?.release();
+      } catch {
+        // nhả khoá lỗi không che lỗi gốc
+      }
     }
   }
 
@@ -314,13 +324,15 @@ export class DeployService {
     const started = await startAndVerify(this.asSwitchDeps(), c.config, c.currentId, (step) => this.line("STEP", `revert_${step}`));
     if (!started.ok) return stuck(`revert_${started.step}`);
 
+    let leftover = false;
     try {
       files.removeFile(servicePaths.deployJson(c.installRoot));
       files.removeTree(c.releaseDir);
     } catch {
-      out(formatDeployDetail(P, "dir", c.releaseDir));
+      leftover = true;
     }
     this.line("FAIL", `step=${failure.step}`, failure.detail, "rollback=ok");
+    if (leftover) out(formatDeployDetail(P, "dir", c.releaseDir));
     out(formatDeployDetail(P, "log", servicePaths.serviceLog(c.installRoot)));
     throw new Finish(1);
   }

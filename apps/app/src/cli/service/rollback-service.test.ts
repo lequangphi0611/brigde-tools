@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DeployEnvironment } from "./deploy-service.ts";
 import { RollbackService } from "./rollback-service.ts";
+import { TaskSchedulerError } from "./task-scheduler.port.ts";
 import { makeFakes, ROOT, simulateApp } from "./testing/setup.ts";
 
 const DATA_DIR = "C:\\Users\\u\\AppData\\Local\\gh-issue-translator";
@@ -225,7 +226,34 @@ describe("RollbackService: lỗi (AC-20)", () => {
     s.database.snapshotError = "write_failed";
     s.scheduler.onRun = null;
     expect(await s.run({ yes: true })).toBe(1);
-    expect(s.lines.at(-1)).toBe("[rollback] FAIL step=backup reason=write_failed revert=failed");
+    expect(s.lines.slice(-2)).toEqual(["[rollback] FAIL step=backup reason=write_failed revert=failed", `[rollback] log=${ROOT}\\logs\\service.log`]);
+  });
+  it("dirLock dataDir ném: step=stop reason=unexpected, chạy lại bản hiện hành", async () => {
+    const s = setup({ dbVersion: 3 });
+    const real = s.dirLock.acquire.bind(s.dirLock);
+    s.dirLock.acquire = (dir, file) => {
+      if (file === "instance.lock") throw new Error("EPERM C:\\secret");
+      return real(dir, file);
+    };
+    expect(await s.run({ yes: true })).toBe(1);
+    expect(s.lines.at(-1)).toBe("[rollback] FAIL step=stop reason=unexpected revert=ok");
+    expect(s.lines.join("\n")).not.toContain("secret");
+    expect(s.files.readTextOrNull(`${ROOT}\\current.txt`)).toBe(CUR);
+    expect(s.log.filter((l) => l.startsWith("task.run"))).toHaveLength(1);
+    expect(s.dirLock.held.size).toBe(0);
+  });
+  it("stopAndWait ném: step=stop reason=unexpected, chạy lại bản hiện hành", async () => {
+    const s = setup({ dbVersion: 3 });
+    const real = s.scheduler.query.bind(s.scheduler);
+    let n = 0;
+    s.scheduler.query = async (...a) => {
+      if (++n === 2) throw new TaskSchedulerError("0x2");
+      return real(...a);
+    };
+    expect(await s.run({ yes: true })).toBe(1);
+    expect(s.lines.at(-1)).toBe("[rollback] FAIL step=stop reason=unexpected revert=ok");
+    expect(s.files.readTextOrNull(`${ROOT}\\current.txt`)).toBe(CUR);
+    expect(s.dirLock.held.size).toBe(0);
   });
   it("bản trước không lên (start_timeout): quay lại bản hiện hành, khôi phục bản sao an toàn, giữ deploy.json", async () => {
     const s = setup({ dbVersion: 3 });

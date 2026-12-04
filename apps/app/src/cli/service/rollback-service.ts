@@ -176,16 +176,28 @@ export class RollbackService {
     const failEarly = async (failure: Failure): Promise<never> => {
       const ok = await rerunApp(this.asSwitchDeps(), p.config);
       this.line("FAIL", `step=${failure.step}`, failure.detail, `revert=${ok ? "ok" : "failed"}`);
+      if (!ok) out(formatDeployDetail(P, "log", servicePaths.serviceLog(p.installRoot)));
       throw new Finish(1);
     };
 
     this.line("STEP", "stop");
-    if (!(await stopAndWait(this.asSwitchDeps(), p.installRoot, p.config))) return failEarly({ step: "stop", detail: "reason=stop_timeout" });
+    let stopped: boolean;
+    try {
+      stopped = await stopAndWait(this.asSwitchDeps(), p.installRoot, p.config);
+    } catch {
+      return failEarly({ step: "stop", detail: "reason=unexpected" });
+    }
+    if (!stopped) return failEarly({ step: "stop", detail: "reason=stop_timeout" });
 
     if (restoring) {
       let dataLock: { release(): void } | null = null;
       try {
-        const got = await acquireWithRetry(this.deps, p.dataDir, "instance.lock");
+        let got: Awaited<ReturnType<typeof acquireWithRetry>>;
+        try {
+          got = await acquireWithRetry(this.deps, p.dataDir, "instance.lock");
+        } catch {
+          return await failEarly({ step: "stop", detail: "reason=unexpected" });
+        }
         if (got === "busy") return await failEarly({ step: "stop", detail: "reason=data_dir_busy" });
         dataLock = got;
 

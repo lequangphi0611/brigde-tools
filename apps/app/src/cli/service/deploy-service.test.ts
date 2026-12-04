@@ -244,7 +244,8 @@ describe("DeployService: dựng release (AC-7, AC-8, AC-9)", () => {
       s.packages.failBuild = { ok: false, exitCode: 1 };
       s.files.failOn(`remove:${NEW_RELEASE}`);
       expect(await s.run()).toBe(1);
-      expect(s.lines).toContain(`[deploy] dir=${NEW_RELEASE}`);
+      const fail = s.lines.findIndex((l) => l.startsWith("[deploy] FAIL step="));
+      expect(s.lines[fail + 1]).toBe(`[deploy] dir=${NEW_RELEASE}`);
     });
   });
 });
@@ -374,6 +375,57 @@ describe("DeployService: lỗi trước khi ghi deploy.json (AC-12)", () => {
     s.scheduler.runError = "0x1";
     expect(await s.run()).toBe(1);
     expect(s.lines.slice(-2)).toEqual(["[deploy] FAIL step=backup reason=write_failed rollback=failed", `[deploy] log=${SERVICE_LOG}`]);
+  });
+});
+
+describe("DeployService: exception khi dừng/sao lưu vẫn chạy lại bản cũ", () => {
+  const cases: Array<[string, (s: ReturnType<typeof setup>) => void, string]> = [
+    [
+      "dirLock ném",
+      (s) => {
+        const real = s.dirLock.acquire.bind(s.dirLock);
+        s.dirLock.acquire = (dir, file) => {
+          if (file === "instance.lock") throw new Error("EPERM C:\\secret");
+          return real(dir, file);
+        };
+      },
+      "[deploy] FAIL step=stop reason=unexpected rollback=ok",
+    ],
+    [
+      "schemaVersion ném sau khi dừng",
+      (s) => {
+        const real = s.database.schemaVersion.bind(s.database);
+        let n = 0;
+        s.database.schemaVersion = (f) => {
+          if (++n >= 2) throw new Error("corrupt");
+          return real(f);
+        };
+      },
+      "[deploy] FAIL step=backup reason=unexpected rollback=ok",
+    ],
+    [
+      "stopAndWait ném (TaskSchedulerError)",
+      (s) => {
+        const real = s.scheduler.query.bind(s.scheduler);
+        let n = 0;
+        s.scheduler.query = async (...a) => {
+          if (++n >= 2 && n <= 2) throw new TaskSchedulerError("0x2");
+          return real(...a);
+        };
+      },
+      "[deploy] FAIL step=stop reason=unexpected rollback=ok",
+    ],
+  ];
+  it.each(cases)("%s", async (_n, arrange, expected) => {
+    const s = setup();
+    arrange(s);
+    expect(await s.run()).toBe(1);
+    expect(s.lines.at(-1)).toBe(expected);
+    expect(s.lines.join("\n")).not.toContain("secret");
+    expect(s.files.files.get(`${ROOT}\\current.txt`)).toBe(`${OLD_ID}\n`);
+    expect(s.files.files.has(`${ROOT}\\deploy.json`)).toBe(false);
+    expect([...s.dirLock.held]).toEqual([]);
+    expect(s.log.filter((l) => l.startsWith("task.run"))).toHaveLength(1);
   });
 });
 
