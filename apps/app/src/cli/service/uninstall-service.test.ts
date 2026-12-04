@@ -37,4 +37,22 @@ describe("UninstallService (AC-19)", () => {
     expect(r.lines.slice(0, 2)).toEqual(["[service] WARN stop_timeout", "[service] OK uninstall"]);
     expect(s.log).toContain("task.unregister:Bridge Tools");
   });
+
+  it("gỡ task bị từ chối: FAIL uninstall unregister_failed code=..., exit 1, không dòng OK", async () => {
+    const s = setup();
+    s.scheduler.state = "ready";
+    s.scheduler.unregisterError = "access_denied";
+    expect(await s.service.execute(ROOT)).toEqual({ lines: ["[service] FAIL uninstall unregister_failed code=access_denied"], exitCode: 1 });
+    expect(s.scheduler.state).toBe("ready");
+  });
+
+  it("stop_timeout rồi gỡ task lỗi: giữ WARN đứng trước dòng FAIL", async () => {
+    const s = setup();
+    s.scheduler.state = "running";
+    s.probe.set("app");
+    s.scheduler.unregisterError = "access_denied";
+    const r = await s.service.execute(ROOT);
+    expect(r.exitCode).toBe(1);
+    expect(r.lines).toEqual(["[service] WARN stop_timeout", "[service] FAIL uninstall unregister_failed code=access_denied"]);
+  });
 });

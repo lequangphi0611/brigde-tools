@@ -20,6 +20,7 @@ export class FakeTaskScheduler implements TaskScheduler {
   registered: TaskDefinition | null = null;
   registerError: string | null = null;
   runError: string | null = null;
+  unregisterError: string | null = null;
   /** Trạng thái sau `run` (mặc định chạy được). */
   stateAfterRun: TaskState = "running";
   constructor(private readonly log: OpLog = []) {}
@@ -44,6 +45,7 @@ export class FakeTaskScheduler implements TaskScheduler {
   }
   async unregister(name: string): Promise<void> {
     this.log.push(`task.unregister:${name}`);
+    if (this.unregisterError) throw new TaskSchedulerError(this.unregisterError);
     this.state = "missing";
     this.registered = null;
   }
