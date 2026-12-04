@@ -17,6 +17,8 @@ import type { InstallFiles } from "./install-files.port.ts";
 import type { PackageManager } from "./package-manager.port.ts";
 import type { ServiceResult } from "./service-result.ts";
 import type { Sleeper } from "./sleeper.port.ts";
+import type { UserFolders } from "./user-folders.port.ts";
+import { DEPLOY_SHORTCUT_FILE, deployShortcutCmd } from "./domain/deploy-shortcut.ts";
 import { TaskSchedulerError, type TaskScheduler } from "./task-scheduler.port.ts";
 import { START_TIMEOUT_MS, waitForProbe } from "./wait-for-app.ts";
 
@@ -49,6 +51,8 @@ export interface InstallDeps {
   readonly files: InstallFiles;
   readonly clock: Clock;
   readonly sleeper: Sleeper;
+  /** Lối tắt `Deploy Bridge Tools.cmd` trên Desktop (020b). */
+  readonly folders: UserFolders;
 }
 
 const w = path.win32;
@@ -67,7 +71,7 @@ export class InstallService {
   constructor(private readonly deps: InstallDeps) {}
 
   async execute(request: InstallRequest, environment: InstallEnvironment): Promise<ServiceResult> {
-    const { scheduler, probe, packages, files, clock, sleeper } = this.deps;
+    const { scheduler, probe, packages, files, clock, sleeper, folders } = this.deps;
     const { env } = environment;
     const usage = (...parts: string[]): ServiceResult => ({ lines: [formatServiceLine("FAIL", "install", ...parts)], exitCode: 2 });
 
@@ -180,6 +184,16 @@ export class InstallService {
     const up = await waitForProbe({ probe, clock, sleeper }, port, (r) => r === "app", START_TIMEOUT_MS);
     if (!up) return { lines: [...lines, formatServiceLine("FAIL", "install", "step=start_timeout"), formatServiceDetail("log", servicePaths.serviceLog(installRoot))], exitCode: 1 };
 
-    return { lines: [...lines, formatServiceLine("OK", "install", `release=${id}`, `port=${port}`), formatServiceDetail("dir", installRoot)], exitCode: 0 };
+    // AC-16 (020b): lối tắt Desktop ghi sau khi cài xong; lỗi chỉ là WARN.
+    const shortcut: string[] = [];
+    try {
+      const desktop = await folders.desktop();
+      if (desktop === null) throw new Error("no_desktop");
+      files.writeText(w.join(desktop, DEPLOY_SHORTCUT_FILE), deployShortcutCmd(installRoot));
+    } catch {
+      shortcut.push(formatServiceLine("WARN", "desktop_shortcut_failed"));
+    }
+
+    return { lines: [...lines, formatServiceLine("OK", "install", `release=${id}`, `port=${port}`), formatServiceDetail("dir", installRoot), ...shortcut], exitCode: 0 };
   }
 }

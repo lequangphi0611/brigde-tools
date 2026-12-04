@@ -37,6 +37,7 @@ const packages = new PnpmPackageManager({ nodePath: process.execPath, pnpmPath: 
 const common = { scheduler, probe, files, clock: systemClock, sleeper: systemSleeper };
 const stopDeps = { ...common, processes };
 
+const folders = new PowerShellUserFolders(powershell, homedir());
 const stop = new StopService(stopDeps);
 const start = new StartService(common);
 const bridgeRoot = env["BRIDGE_TOOLS_ROOT"];
@@ -50,7 +51,7 @@ const database = new SqliteDatabaseBackup();
 
 const result = await runService(process.argv.slice(2), {
   install: (request) =>
-    new InstallService({ ...common, packages }).execute(request, {
+    new InstallService({ ...common, packages, folders }).execute(request, {
       platform: process.platform,
       env,
       homedir: homedir(),
@@ -64,14 +65,14 @@ const result = await runService(process.argv.slice(2), {
     stop: (root) => stop.execute(root),
     restart: (root) => new RestartService(stop, start).execute(root),
     status: (root) => new StatusService(common).execute(root),
-    uninstall: (root) => new UninstallService(stopDeps).execute(root),
+    uninstall: (root) => new UninstallService({ ...stopDeps, folders }).execute(root),
   },
   deploy: (request) =>
     new DeployService({
       ...stopDeps,
       packages,
       zip: new WindowsTarZipArchive(),
-      folders: new PowerShellUserFolders(powershell, homedir()),
+      folders,
       confirm,
       database,
       dirLock,

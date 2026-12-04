@@ -35,7 +35,7 @@ function setup(overrides: Partial<InstallEnvironment> = {}, seedClaudeConfig = t
   if (seedClaudeConfig) f.files.seed(`${SOURCE}\\config\\claude-cli.local.json`, "{}");
   f.probe.set("none", "app");
   const environment = { ...ENV, ...overrides };
-  const service = new InstallService({ scheduler: f.scheduler, probe: f.probe, packages: f.packages, files: f.files, clock: f.clock, sleeper: f.sleeper });
+  const service = new InstallService({ scheduler: f.scheduler, probe: f.probe, packages: f.packages, files: f.files, clock: f.clock, sleeper: f.sleeper, folders: f.folders });
   const run = (request: InstallRequest = {}) => service.execute(request, environment);
   /** Mọi thao tác ghi sau khi seed (log ghi từ lúc gọi). */
   return { ...f, run };
@@ -102,6 +102,7 @@ describe("InstallService: cài thành công (AC-7, AC-8, AC-9)", () => {
       `write:${ROOT}\\current.txt`,
       "task.register",
       `task.run:${TASK_NAME}`,
+      "write:C:\\Users\\u\\Desktop\\Deploy Bridge Tools.cmd",
     ]);
     expect(s.packages.calls).toEqual([`install:${RELEASE}`, `build:${RELEASE}`]);
     const keys = [...s.files.files.keys()].filter((k) => k.startsWith(RELEASE)).map((k) => k.slice(RELEASE.length + 1));
@@ -239,5 +240,28 @@ describe("InstallService: đăng ký / chạy task (AC-12)", () => {
     expect(r).toEqual({ lines: ["[service] FAIL install step=start_timeout", `[service] log=${ROOT}\\logs\\service.log`], exitCode: 1 });
     expect(s.scheduler.state).toBe("running");
     expect(s.clock.now().getTime() - new Date(NOW).getTime()).toBeGreaterThanOrEqual(60_000);
+  });
+});
+
+describe("InstallService: lối tắt Desktop (AC-16)", () => {
+  it("ghi Deploy Bridge Tools.cmd lên Desktop sau khi cài xong", async () => {
+    const s = setup();
+    const r = await s.run();
+    expect(r.exitCode).toBe(0);
+    const text = s.files.readTextOrNull("C:\\Users\\u\\Desktop\\Deploy Bridge Tools.cmd")!;
+    expect(text).toContain("rem bridge-tools-deploy-shortcut");
+    expect(text).toContain(`call "${ROOT}\\bridge-tools.cmd" deploy`);
+    const ok = s.log.findIndex((l) => l.startsWith("task.run"));
+    expect(s.log.findIndex((l) => l.includes("Deploy Bridge Tools.cmd"))).toBeGreaterThan(ok);
+  });
+  it("Desktop không xác định hoặc ghi lỗi: WARN desktop_shortcut_failed sau dòng OK, vẫn exit 0", async () => {
+    const s = setup();
+    s.folders.desktopDir = null;
+    expect(await s.run()).toEqual({ lines: ["[service] OK install release=20261203-101500 port=4317", `[service] dir=${ROOT}`, "[service] WARN desktop_shortcut_failed"], exitCode: 0 });
+    const t = setup();
+    t.files.failOn("Deploy Bridge Tools.cmd");
+    const r = await t.run();
+    expect(r.exitCode).toBe(0);
+    expect(r.lines.at(-1)).toBe("[service] WARN desktop_shortcut_failed");
   });
 });
