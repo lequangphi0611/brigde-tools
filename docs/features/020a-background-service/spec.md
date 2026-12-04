@@ -1,8 +1,8 @@
 # 020a — Chạy nền khi đăng nhập (Task Scheduler), thư mục cài có release, phiên bản trên `/status`, README vận hành
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Context: công cụ vận hành ngoài process app (`apps/app/src/cli/service/` + launcher `scripts/service/`); hạ tầng dùng chung (`BuildInfo`, dòng `[startup] version=`); Operations / read model `StatusQuery` (trường `build` trên `/status`); web `tools/translator/features/status`. ADR-0026 (Proposed)
-- Cần UI: có (nhỏ: một dòng "Phiên bản" trên `/status`; mục UI chờ bước design)
+- Cần UI: có (nhỏ: một dòng "Phiên bản" trên `/status`; user bỏ bước design ở GATE 1, dùng kiểu dòng sẵn có của trang)
 
 > **Nguồn:** dòng 020a của `docs/product/roadmap.md` (M6), tách từ 020 (user chốt 2026-12-03). Bối cảnh user chốt: máy chạy thật là máy Windows công ty, code lấy bằng zip GitHub tự tải (không có `.git`, không push ngược); `pnpm start` trong terminal đã chạy ổn. 020b (deploy từ zip, rollback, giữ 3 bản) là story sau: **spec này không viết AC cho 020b** nhưng bố cục thư mục, `current.txt`, launcher, lệnh dừng/chạy và health check được thiết kế để 020b dùng lại nguyên vẹn.
 
@@ -308,7 +308,7 @@ W1 hoặc W3 không đạt → ghi Workflow log, báo user (phương án lùi: C
 - `docs/domain/bounded-contexts/operations.md`: thêm mục 020a (BuildInfo trên `/status`; CLI vận hành nằm ngoài process app).
 
 ## UI (nếu có)
-Chờ bước design. Yêu cầu tối thiểu: trên `/status` một dòng/ô "Phiên bản" hiện `version` và (nếu có) 7 ký tự đầu `commit`; ca `dev` ("Chạy từ mã nguồn") và `unknown` ("Không rõ phiên bản") có copy riêng. Testid đề xuất: `status-build-version`, `status-build-commit` (designer chốt). Không thêm nút.
+Bỏ bước design (user, GATE 1 2026-12-04): dùng lại kiểu dòng/ô sẵn có của trang `/status`, không thêm khối mới. Trên `/status` một dòng/ô "Phiên bản" hiện `version` và (nếu có) 7 ký tự đầu `commit`; ca `dev` ("Chạy từ mã nguồn") và `unknown` ("Không rõ phiên bản") có copy riêng. Nhãn: "Phiên bản". Testid: `status-build-version`, `status-build-commit` (chỉ có khi có commit). Không thêm nút.
 
 ## Ngoài phạm vi
 - Deploy từ zip, rollback, giữ 3 bản, sao lưu `app.db`, file `Deploy Bridge Tools.cmd` trên Desktop (020b; Câu 1).
@@ -320,18 +320,19 @@ Chờ bước design. Yêu cầu tối thiểu: trên `/status` một dòng/ô "
 - Hiện trạng thái task / nút dừng-chạy trên UI.
 
 ## Câu hỏi mở
-- [ ] 1. **`Deploy Bridge Tools.cmd` trên Desktop:** chuyển sang 020b (020a không tạo; điểm vào `<installRoot>\bridge-tools.cmd` có sẵn để 020b thêm `deploy`)? **Đề xuất: có, chuyển sang 020b** (phản biện 15).
-- [ ] 2. **Tự khởi động lại khi app chết:** 020a không tự khởi động lại (không restart-on-failure, launcher không lặp); app chết thì nằm im tới lần đăng nhập sau hoặc `start`, `status` cho biết mã thoát? **Đề xuất: đồng ý**; nếu thấy crash khi vận hành thì mở story đổi mã thoát + thử lại có giới hạn (phản biện 9).
-- [ ] 3. **Biến môi trường cho task:** lệnh cài chép `GH_HOST` (và `APP_DATA_DIR` nếu có) của phiên hiện tại vào `service.json`, launcher đặt lại; đổi host thì gỡ rồi cài lại (hoặc sửa `service.json` rồi `restart`)? Thay vì bắt người dùng `setx GH_HOST`. **Đề xuất: chép vào `service.json`** (phản biện 1).
-- [ ] 4. **Nếu GPO chặn user thường tạo task có trigger đăng nhập** (bước W1): dừng ở `FAIL step=register_task` và báo, chưa làm phương án lối tắt Startup folder trong 020a? **Đề xuất: đồng ý**, chỉ làm phương án lùi khi W1 thật sự fail.
-- [ ] 5. **README và cỡ story:** README vận hành đặt ở `docs/operations/README.md`, thêm `README.md` ngắn ở gốc repo (thấy ngay khi giải nén zip / trên GitHub) chỉ tới nó; giữ 020a là một story M (làm Phần A phiên bản trước, tách thành 020a-1 chỉ khi cần cắt)? **Đề xuất: đồng ý cả hai.**
+User duyệt cả 5 đề xuất mặc định ở GATE 1 (2026-12-04).
+- [x] 1. **`Deploy Bridge Tools.cmd` trên Desktop:** chuyển sang 020b (020a không tạo; điểm vào `<installRoot>\bridge-tools.cmd` có sẵn để 020b thêm `deploy`)? **Đề xuất: có, chuyển sang 020b** (phản biện 15).
+- [x] 2. **Tự khởi động lại khi app chết:** 020a không tự khởi động lại (không restart-on-failure, launcher không lặp); app chết thì nằm im tới lần đăng nhập sau hoặc `start`, `status` cho biết mã thoát? **Đề xuất: đồng ý**; nếu thấy crash khi vận hành thì mở story đổi mã thoát + thử lại có giới hạn (phản biện 9).
+- [x] 3. **Biến môi trường cho task:** lệnh cài chép `GH_HOST` (và `APP_DATA_DIR` nếu có) của phiên hiện tại vào `service.json`, launcher đặt lại; đổi host thì gỡ rồi cài lại (hoặc sửa `service.json` rồi `restart`)? Thay vì bắt người dùng `setx GH_HOST`. **Đề xuất: chép vào `service.json`** (phản biện 1).
+- [x] 4. **Nếu GPO chặn user thường tạo task có trigger đăng nhập** (bước W1): dừng ở `FAIL step=register_task` và báo, chưa làm phương án lối tắt Startup folder trong 020a? **Đề xuất: đồng ý**, chỉ làm phương án lùi khi W1 thật sự fail.
+- [x] 5. **README và cỡ story:** README vận hành đặt ở `docs/operations/README.md`, thêm `README.md` ngắn ở gốc repo (thấy ngay khi giải nén zip / trên GitHub) chỉ tới nó; giữ 020a là một story M (làm Phần A phiên bản trước, tách thành 020a-1 chỉ khi cần cắt)? **Đề xuất: đồng ý cả hai.**
 
 ## Kế hoạch implement
 (Mỗi bước một commit; thứ tự domain → application → infrastructure → HTTP → UI. Phần A đi trước, độc lập với Phần B–E.)
 1. **`BuildInfo`:** `shared/infrastructure/build-info.ts` (`parseBuildInfo`, đọc file tương đối theo mã nguồn) + test. AC-1. `feat(shared): build info (020a)`.
 2. **Dòng `[startup] version=`:** `main-wiring.ts` in sau khi mở file log; test thứ tự và ca startup lỗi. AC-2.
 3. **`StatusView.build` + harness:** `queries/status.ts`, composition root (thật: đọc file; fake: holder), `POST /__test__/build-info`, `Harness.setBuildInfo`, bảng trong `docs/architecture/testing-harness.md`; test route. AC-5.
-4. **UI `/status`** theo design (sau GATE 2, e2e AC-3/AC-4 đã khoá).
+4. **UI `/status`** theo mục UI (e2e AC-3/AC-4 đã khoá).
 5. **Hàm thuần CLI vận hành:** `cli/service/domain/` — `releaseId`, `parseCurrentRelease`, `validateInstallDir`, `commitFromSource`, `taskDefinition` (+ script PowerShell, quote), `formatServiceLine`, `describeLastResult`. AC-8, AC-10 (phần cấu trúc), AC-18 (giải nghĩa).
 6. **Launcher:** `scripts/service/launcher.mjs` (Node thuần, không dependency) + `launcher.test.ts` (process con giả, thư mục tạm, BOM, cắt log). AC-13, AC-14.
 7. **Ports + use case:** `cli/service/*.port.ts`, fake cạnh test; `InstallService` (AC-6, AC-7, AC-9, AC-11, AC-12), `StopService`/`StartService`/`RestartService`/`StatusService`/`UninstallService` (AC-15…AC-19).
@@ -343,3 +344,4 @@ Chờ bước design. Yêu cầu tối thiểu: trên `/status` một dòng/ô "
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-03 | Spec draft, 21 AC (AC-3/AC-4 e2e; AC-1, AC-2, AC-5, AC-6…AC-20 unit; AC-21 review) + bảng kiểm Windows W0–W14. ADR-0026 Proposed. Phản biện chính: `GH_HOST` không có trong ngữ cảnh task; lỗi khởi động mất khi chạy ẩn (→ `service.log`); `pnpm start` sinh cây process + cwd `web/dist` (→ launcher chạy `node --import tsx` thẳng); dừng = kill cây process; mặc định task 72h / pin; không restart-on-failure; file cấu hình Claude CLI không có trong zip. 5 câu hỏi mở có đề xuất mặc định |
+| GATE 1 | 2026-12-04 | User duyệt spec và cả 5 đề xuất mặc định; bỏ bước 2 design (UI chỉ một dòng, dùng kiểu sẵn có). Được phép sửa `CLAUDE.md` ở bước 10 theo luồng thường |
