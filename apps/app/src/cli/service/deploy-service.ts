@@ -164,7 +164,12 @@ export class DeployService {
     } catch {
       return this.fail(2, "config_invalid", "field=APP_DATA_DIR");
     }
-    const dbVersion = database.schemaVersion(servicePaths.dbFile(dataDir));
+    let dbVersion: number | null;
+    try {
+      dbVersion = database.schemaVersion(servicePaths.dbFile(dataDir));
+    } catch {
+      return this.fail(2, "db_corrupt");
+    }
     if (dbVersion !== null && inspection.maxMigration < dbVersion) this.fail(2, "schema_older_than_db");
 
     const probed = await probe.responds(config.port, 1_000);

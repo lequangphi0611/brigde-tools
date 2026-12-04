@@ -124,7 +124,12 @@ export class RollbackService {
     if (probed === "other") this.fail(2, "port_in_use", `port=${config.port}`);
 
     // 2. Kế hoạch DB (AC-18).
-    const dbVersion = database.schemaVersion(servicePaths.dbFile(dataDir));
+    let dbVersion: number | null;
+    try {
+      dbVersion = database.schemaVersion(servicePaths.dbFile(dataDir));
+    } catch {
+      return this.fail(2, "db_corrupt");
+    }
     let backup: { schemaVersion: number } | null = null;
     if (record.backup) {
       try {

@@ -386,6 +386,20 @@ describe("DeployService: lỗi trước khi ghi deploy.json (AC-12)", () => {
   });
 });
 
+describe("DeployService: DB hỏng khi kiểm trước", () => {
+  it("db_corrupt, exit 2, chưa dừng/ghi gì", async () => {
+    const s = setup();
+    s.database.schemaVersion = () => {
+      throw new Error("file is not a database C:\\secret");
+    };
+    expect(await s.run()).toBe(2);
+    expect(s.lines.at(-1)).toBe("[deploy] FAIL db_corrupt");
+    expect(s.lines.join("\n")).not.toContain("secret");
+    expect(s.log.some((l) => l.startsWith("task.end") || l.startsWith("task.run") || l.startsWith("kill:"))).toBe(false);
+    expect(s.dirLock.held.size).toBe(0);
+  });
+});
+
 describe("DeployService: exception khi dừng/sao lưu vẫn chạy lại bản cũ", () => {
   const cases: Array<[string, (s: ReturnType<typeof setup>) => void, string]> = [
     [

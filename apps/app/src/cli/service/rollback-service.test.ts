@@ -191,6 +191,19 @@ describe("RollbackService: thực hiện (AC-19)", () => {
   });
 });
 
+describe("RollbackService: DB hỏng khi kiểm trước", () => {
+  it("db_corrupt, exit 2, không ghi gì", async () => {
+    const s = setup();
+    s.database.schemaVersion = () => {
+      throw new Error("file is not a database");
+    };
+    expect(await s.run({ yes: true })).toBe(2);
+    expect(s.lines).toEqual(["[rollback] FAIL db_corrupt"]);
+    expect(s.writes()).toEqual([]);
+    expect(s.dirLock.held.size).toBe(0);
+  });
+});
+
 describe("RollbackService: lỗi (AC-20)", () => {
   it("stop timeout: quay lại bản đang chạy, không đổi gì", async () => {
     const s = setup({ dbVersion: 3 });
