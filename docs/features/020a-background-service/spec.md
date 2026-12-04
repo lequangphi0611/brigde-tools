@@ -345,3 +345,4 @@ User duyệt cả 5 đề xuất mặc định ở GATE 1 (2026-12-04).
 |---|---|---|
 | 1 Phân tích | 2026-12-03 | Spec draft, 21 AC (AC-3/AC-4 e2e; AC-1, AC-2, AC-5, AC-6…AC-20 unit; AC-21 review) + bảng kiểm Windows W0–W14. ADR-0026 Proposed. Phản biện chính: `GH_HOST` không có trong ngữ cảnh task; lỗi khởi động mất khi chạy ẩn (→ `service.log`); `pnpm start` sinh cây process + cwd `web/dist` (→ launcher chạy `node --import tsx` thẳng); dừng = kill cây process; mặc định task 72h / pin; không restart-on-failure; file cấu hình Claude CLI không có trong zip. 5 câu hỏi mở có đề xuất mặc định |
 | GATE 1 | 2026-12-04 | User duyệt spec và cả 5 đề xuất mặc định; bỏ bước 2 design (UI chỉ một dòng, dùng kiểu sẵn có). Được phép sửa `CLAUDE.md` ở bước 10 theo luồng thường |
+| 3 Khoá e2e | 2026-12-04 | AC-3, AC-4 đỏ (harness 404); user duyệt và uỷ quyền chạy tới PR không cần hỏi |
