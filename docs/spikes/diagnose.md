@@ -388,3 +388,28 @@ Chạy `pnpm start` trên máy Windows thật vài phút. File log: `%LOCALAPPDA
 | L4 | Mở `/status` | Hiện đúng đường dẫn `app.log`; mở file bằng Notepad trong lúc app chạy rồi xem app vẫn ghi tiếp, không có `[log] FAIL` |
 | L5 | (tuỳ chọn) Nối file tới >1 MiB hoặc chờ lâu | Xuất hiện `app.1.log`; tối đa `app.log` + `app.1…4.log`; nếu đổi tên lỗi (EPERM/EBUSY do chương trình khác giữ file) thì đúng một dòng `[log] FAIL code=…` |
 | L6 | Rà file | Không có nội dung issue, bản dịch, stderr của gh/claude, stack trace |
+
+
+## Kiểm chạy nền (020a)
+
+Chạy trên máy Windows công ty, user thường (không admin), theo `docs/operations/README.md`. Điều kiện trước: Node, pnpm, `gh` đã đăng nhập, `GH_HOST` trong phiên cài, `config.json`, `config/claude-cli.local.json`. Gõ lại **chỉ** các dòng `[service]`, `[launcher]`, `[startup]` và kết luận ngắn (không gõ login, host, đường dẫn). Kết quả của các mục "Cần kiểm chứng" trong ADR-0026 (W1, W3, W7a, W7b) ghi vào ADR-0026 mục "Ghi nhận khi triển khai" rồi đổi trạng thái ADR sang Accepted khi đạt.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| W0 | Dừng `pnpm start` đang chạy trong terminal. Tải zip, giải nén, `pnpm install`, `pnpm -s service install` | `[service] OK install release=… port=4317`; `C:\tools\bridge-tools\releases\<id>` có `node_modules`, `apps\app\web\dist`, `build-info.json`, `config\claude-cli.local.json` |
+| W1 | (trong W0) User không phải admin | Đăng ký được task có trigger lúc đăng nhập. Không được → ghi `code=` của `step=register_task`, dừng, báo (Câu 4) |
+| W2 | `schtasks /query /tn "Bridge Tools" /xml` | Có `LogonTrigger` với `UserId` của mình, `ExecutionTimeLimit` `PT0S`, `DisallowStartIfOnBatteries` false, `StopIfGoingOnBatteries` false, `MultipleInstancesPolicy` IgnoreNew, không có `RestartOnFailure` |
+| W3 | Đăng xuất rồi đăng nhập lại | Sau ~30 s app tự chạy (mở `http://localhost:4317` được). Ghi lại: có thấy cửa sổ chớp không, bao lâu. Không có cửa sổ console nào ở lại. Task Manager: một `powershell.exe` + một `node.exe` launcher + một `node.exe` app |
+| W4 | Khởi động lại máy, đăng nhập | Như W3; `/status` poll chạy; `app.log` có `[startup] version=<id> commit=…`; job dở trước khi tắt máy được dịch tiếp (`[queue] START recovered=…`), không toast trùng |
+| W5 | Có issue mới trên board (hoặc chờ) | Toast tiếng Việt hiện khi app chạy bằng task; bấm toast mở `http://localhost:4317/issues/<id>` |
+| W6 | `/status` | Hiện phiên bản `<id>` (và commit nếu cài từ thư mục `brigde-tools-<sha>`); `GH_HOST` đúng (đã lấy từ `service.json`, không cần `setx`) |
+| W7 | Khi đang dịch một job (`claude` có trong Task Manager): (a) `Stop-ScheduledTask -TaskName "Bridge Tools"` một mình, xem Task Manager, rồi (b) `bridge-tools.cmd stop` | (a) ghi lại: node app / `claude` có còn sống không (cập nhật ADR-0026 "Cần kiểm chứng"). (b) `[service] OK stop`; không còn `node.exe` app, `claude`, `gh` nào của app; `localhost:4317` không mở được |
+| W8 | `bridge-tools.cmd start`, rồi `status` | `[service] OK start …`; `status` `task=running app=up release=<id> version=<id>` |
+| W9 | Task đang chạy, mở terminal `pnpm start` trong thư mục nguồn | `[startup] FAIL already_running`, task không bị ảnh hưởng |
+| W10 | `bridge-tools.cmd stop`; `pnpm start` trong terminal; `bridge-tools.cmd start`; `status` | `start` → `FAIL start running_outside_task`; `status` có `note=running_outside_task`. Dừng `pnpm start`, `start` lại → OK |
+| W11 | Sửa `config.json` sai (vd `pollIntervalMin: 0`), `restart`, `status`, mở `service.log` | `start_timeout`; `status` `last_result=0x2:lỗi cấu hình`; `service.log` có `[startup] FAIL config_invalid field=pollIntervalMin`. Sửa lại, `restart` → OK |
+| W12 | (Laptop) rút sạc khi app đang chạy | App vẫn chạy |
+| W13 | `bridge-tools.cmd uninstall` | `[service] OK uninstall`; Task Scheduler không còn "Bridge Tools"; app không chạy; `dataDir` nguyên vẹn. Xoá tay `C:\tools\bridge-tools` được (không có file bị khoá) |
+| W14 | Rà output các lệnh | Dòng `[service] FAIL …` không có đường dẫn, `GH_HOST`, login |
+
+W1 hoặc W3 không đạt: ghi Workflow log trong `docs/features/020a-background-service/spec.md`, báo user (phương án lùi: lối tắt Startup folder hoặc `conhost --headless`, story riêng).

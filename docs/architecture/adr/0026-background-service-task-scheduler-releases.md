@@ -62,3 +62,12 @@
 - `Stop-ScheduledTask` một mình có dừng node app và `claude` con không (W7a) — chỉ để ghi nhận, thiết kế không dựa vào.
 - Restart-on-failure của Task Scheduler có áp cho process thoát mã ≠ 0 không (không chặn; 020a không dùng).
 - Đọc `CommandLine` của `Win32_Process` cho process cùng user không cần quyền admin (W7b).
+
+## Ghi nhận khi triển khai (020a)
+- Cấu trúc code: `apps/app/src/cli/service/` (use case + port + `domain/` thuần), adapter thật trong `cli/service/infrastructure/` (`PowerShellTaskScheduler`, `WindowsAppProcesses`, `HttpAppProbe`, `PnpmPackageManager`, `NodeInstallFiles`), điểm vào `main.ts` + `run-service.ts`, launcher `scripts/service/launcher.mjs`. Test mức process bằng `infrastructure/testing/fake-powershell.mjs`; không chạy được PowerShell/Task Scheduler thật trên Linux CI nên hành vi thật nằm ở bảng kiểm W0–W14 (`docs/spikes/diagnose.md`, "Kiểm chạy nền (020a)").
+- `bridge-tools.cmd` đặt `BRIDGE_TOOLS_ROOT` (không có `\` cuối) và `cd` vào `<release>\apps\app` trước khi chạy CLI; `main.ts` lấy `installRoot` từ biến này, không có thì dùng `C:\tools\bridge-tools`. Có biến này thì `install` bị từ chối (`run_from_source`).
+- Task đăng ký bằng `New-ScheduledTaskTrigger -AtLogOn` + `$t.Delay = 'PT30S'`, `ExecutionTimeLimit ([TimeSpan]::Zero)`; `Stop-ScheduledTask`/`Unregister-ScheduledTask` dùng `-ErrorAction SilentlyContinue` (idempotent). Trạng thái `Queued` được coi là `running`; `LastRunTime` trước năm 2000 (task chưa chạy) thành `never`.
+- Lỗi Task Scheduler thành mã ngắn (`access_denied`, hex HRESULT trong stderr, `exit_<n>`, `timeout`, `powershell_not_found`), không đưa stderr thô ra dòng `[service]`.
+- Bảng `describeLastResult` chép từ `describeTaskResult` của diagnose (không import được vì ngoài rootDir); một test đồng bộ so hai bảng.
+- Dòng ngoài danh sách ban đầu của spec đã được ghi vào AC (đánh dấu "thêm khi implement"): `FAIL start port_in_use|run_task|not_installed`, `FAIL install step=run_task`, `FAIL uninstall unregister_failed`, `WARN remove_dir_manually`, `FAIL <lệnh> task_scheduler|unexpected`.
+- ADR vẫn **Proposed** tới khi bảng kiểm Windows chạy xong (đặc biệt W1 đăng ký task không admin, W3 chớp cửa sổ, W7 dừng cây process, W11 `last_result`).

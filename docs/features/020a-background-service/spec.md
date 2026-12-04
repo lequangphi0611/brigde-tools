@@ -186,7 +186,9 @@ Scenario: AC-12 Đăng ký hoặc chạy task bị từ chối
   Given các file đã ghi xong (AC-7 tới current.txt)
   When TaskScheduler.register thất bại (vd Access denied do GPO)
   Then in "[service] FAIL install step=register_task code=<mã>" exit 1; giữ nguyên các file (cài lại sau khi sửa quyền dùng lại được thư mục: AC-6 chỉ chặn khi task đã tồn tại)
-  When register được nhưng app không trả lời trong 60 giây
+  When register được nhưng chạy task thất bại
+  Then in "[service] FAIL install step=run_task code=<mã>" exit 1, giữ file và task đã đăng ký (thêm khi implement)
+  When register và chạy được nhưng app không trả lời trong 60 giây
   Then in "[service] FAIL install step=start_timeout" kèm dòng "[service] log=<installRoot>\logs\service.log", exit 1; task vẫn được đăng ký (status/stop/uninstall dùng được)
 ```
 
@@ -223,6 +225,7 @@ Scenario: AC-16 Chạy
   Then gọi TaskScheduler.run, chờ AppProbe "app" tối đa 60 giây → "[service] OK start release=<id> port=4317"
   And app đã trả lời trên cổng trước khi chạy: task đang chạy → "[service] OK start already_running"; task không chạy → "[service] FAIL start running_outside_task port=4317" exit 2 (có pnpm start khác đang chạy; không gọi run)
   And task bị tắt (disabled) → "[service] FAIL start task_disabled" exit 2
+  And (thêm khi implement) task chưa cài (service.json hỏng/không có hoặc task missing) → "[service] FAIL start not_installed" exit 2; cổng bị chương trình khác chiếm → "[service] FAIL start port_in_use port=<n>" exit 2; TaskScheduler.run bị từ chối → "[service] FAIL start run_task code=<mã>" exit 1
   And không trả lời sau 60 giây → "[service] FAIL start start_timeout" + dòng log=, exit 1
 
 Scenario: AC-17 Khởi động lại
@@ -243,11 +246,15 @@ Scenario: AC-19 Gỡ
   And in "[service] OK uninstall" và dòng "[service] dir=<installRoot>" kèm lời nhắc xoá thư mục bằng tay; không xoá installRoot, không đụng dataDir
   And task không có → "[service] OK uninstall already_removed"
   And dừng thất bại (stop_timeout) → vẫn gỡ task, in "[service] WARN stop_timeout" trước dòng OK
+  And (thêm khi implement) dòng nhắc xoá tay là "[service] WARN remove_dir_manually" (sau dòng dir=); unregister bị từ chối → "[service] FAIL uninstall unregister_failed code=<mã>" exit 1
 
 Scenario: AC-20 Lệnh và tham số sai
   When "service" không có lệnh, lệnh lạ, hoặc cờ lạ
   Then in cách dùng và "[service] FAIL usage" exit 2
   And "bridge-tools.cmd install" (từ thư mục cài) → "[service] FAIL install run_from_source" exit 2
+  And (thêm khi implement) cờ của install là "--dir <v>" hoặc "--dir=<v>", mỗi cờ tối đa một lần và phải có giá trị; các lệnh khác không nhận tham số; "--port" không phải số → port_invalid (qua AC-6)
+  And (thêm khi implement) lỗi Task Scheduler không bắt được ở lệnh → "[service] FAIL <lệnh> task_scheduler code=<mã>" exit 1 (vd code=powershell_not_found trên máy không có PowerShell); lỗi lạ khác → "[service] FAIL <lệnh> unexpected" exit 1, không in stack/đường dẫn
+  And (thêm khi implement) lệnh vận hành (không phải install) chạy từ thư mục nguồn bằng "pnpm -s service <lệnh>" dùng installRoot mặc định C:\tools\bridge-tools; "bridge-tools.cmd" đặt BRIDGE_TOOLS_ROOT nên dùng đúng thư mục cài
 ```
 
 ### Phần E — README vận hành
@@ -346,3 +353,4 @@ User duyệt cả 5 đề xuất mặc định ở GATE 1 (2026-12-04).
 | 1 Phân tích | 2026-12-03 | Spec draft, 21 AC (AC-3/AC-4 e2e; AC-1, AC-2, AC-5, AC-6…AC-20 unit; AC-21 review) + bảng kiểm Windows W0–W14. ADR-0026 Proposed. Phản biện chính: `GH_HOST` không có trong ngữ cảnh task; lỗi khởi động mất khi chạy ẩn (→ `service.log`); `pnpm start` sinh cây process + cwd `web/dist` (→ launcher chạy `node --import tsx` thẳng); dừng = kill cây process; mặc định task 72h / pin; không restart-on-failure; file cấu hình Claude CLI không có trong zip. 5 câu hỏi mở có đề xuất mặc định |
 | GATE 1 | 2026-12-04 | User duyệt spec và cả 5 đề xuất mặc định; bỏ bước 2 design (UI chỉ một dòng, dùng kiểu sẵn có). Được phép sửa `CLAUDE.md` ở bước 10 theo luồng thường |
 | 3 Khoá e2e | 2026-12-04 | AC-3, AC-4 đỏ (harness 404); user duyệt và uỷ quyền chạy tới PR không cần hỏi |
+| 4 Implement lượt 3 | 2026-12-04 | Adapter thật + test mức process, `main.ts`/`run-service.ts`, script `service`, README vận hành, bảng kiểm W0–W14 trong diagnose, cập nhật CLAUDE.md/ADR-0026. Bảng kiểm Windows chưa chạy (user) |
