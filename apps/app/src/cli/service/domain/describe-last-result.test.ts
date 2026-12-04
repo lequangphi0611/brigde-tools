@@ -19,4 +19,13 @@ describe("describeLastResult", () => {
     expect(describeLastResult(null)).toBe("unknown:không đọc được");
     expect(describeLastResult("abc")).toBe("unknown:không đọc được");
   });
+
+  it("đồng bộ với bảng của scripts/diagnose (trừ mã 1 cố ý khác, và 2/3 chỉ có ở đây)", async () => {
+    const diagnose = "../../../../../../scripts/diagnose/checks.mjs";
+    const { describeTaskResult } = (await import(/* @vite-ignore */ new URL(diagnose, import.meta.url).href)) as { describeTaskResult: (c: number) => string };
+    for (const code of [0, 0x41301, 0x41303, 0x41306, 0x8007010b, 0x80070002, 0x80070005, 0x80070569]) {
+      const theirs = describeTaskResult(code).split(": ").slice(1).join(": ");
+      expect(describeLastResult(code).split(":").slice(1).join(":")).toBe(theirs);
+    }
+  });
 });
