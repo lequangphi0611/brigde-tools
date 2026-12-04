@@ -379,10 +379,31 @@ describe("009 AC-23 /api/status*", () => {
       lastEngineRun: null,
       problems: [],
       logFile: null,
+      build: { version: "dev", commit: null },
     });
     expect(await (await app.request("/api/status/summary")).json()).toEqual({ problems: [] });
     expect(claudeFake().calls).toBe(0);
     expect(deps.environmentChecks.current().state).toBe("never");
+  });
+
+  it("020a AC-5: GET /api/status trả build; POST /__test__/build-info đặt, null/rỗng và /reset về dev, sai dạng → 400", async () => {
+    await post("/reset");
+    const build = async () => ((await (await app.request("/api/status")).json()) as { build: unknown }).build;
+    const set = (body: string) => app.request("/__test__/build-info", { method: "POST", headers: json, body });
+    expect((await set('{"version":"20261203-101500","commit":null}')).status).toBe(200);
+    expect(await build()).toEqual({ version: "20261203-101500", commit: null });
+    expect((await set('{"version":"20261203-101500","commit":"abc1234def"}')).status).toBe(200);
+    expect(await build()).toEqual({ version: "20261203-101500", commit: "abc1234def" });
+    expect((await set("null")).status).toBe(200);
+    expect(await build()).toEqual({ version: "dev", commit: null });
+    await set('{"version":"unknown","commit":null}');
+    expect((await set("")).status).toBe(200);
+    expect(await build()).toEqual({ version: "dev", commit: null });
+    expect((await set('{"version":""}')).status).toBe(400);
+    expect((await set("{oops")).status).toBe(400);
+    await set('{"version":"unknown","commit":null}');
+    await post("/reset");
+    expect(await build()).toEqual({ version: "dev", commit: null });
   });
 
   it("POST /api/status/checks chạy kiểm, trả khối environment state done; GET sau đó thấy kết quả", async () => {

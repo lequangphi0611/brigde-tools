@@ -55,6 +55,8 @@ import { UnreadQuery } from "./queries/unread.ts";
 import { IssuePageQuery } from "./queries/issue-page.ts";
 import { QueueQuery } from "./queries/queue.ts";
 import { StatusQuery } from "./queries/status.ts";
+import { readBuildInfo, type BuildInfo } from "./shared/infrastructure/build-info.ts";
+import { HarnessBuildInfo } from "./test-harness/harness-build-info.ts";
 import { OnboardingQuery } from "./queries/onboarding.ts";
 import { EnvironmentChecks } from "./contexts/operations/application/environment-checks.ts";
 import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
@@ -117,6 +119,8 @@ interface QueriesWiring {
   logFile: string | null;
   /** Đường dẫn tuyệt đối `config.json` (022); null khi không biết. */
   configFile: string | null;
+  /** Thông tin bản dựng hiện trên `/status` (020a); fake đọc từ holder của harness mỗi lần. */
+  buildInfo: () => BuildInfo;
 }
 
 function buildQueries(w: QueriesWiring): Queries {
@@ -187,6 +191,8 @@ export interface Deps {
     scriptedTranslator: ScriptedTranslator;
     /** Bộ gửi toast (007): không tự chạy, test gọi `drain()`. */
     toastDispatcher: ToastDispatcher;
+    /** BuildInfo giả (020a): đặt qua `POST /__test__/build-info`; `reset` về `dev`. */
+    buildInfo: HarnessBuildInfo;
   };
 }
 
@@ -223,6 +229,8 @@ export interface RealWiring {
   schedule?: (fn: () => void, delayMs: number) => () => void;
   /** Đường dẫn tuyệt đối `<dataDir>/config.json` cho `/api/onboarding` (022). */
   configFile?: string;
+  /** Thông tin bản dựng (020a); bỏ trống thì đọc `build-info.json` ở gốc mã nguồn. */
+  buildInfo?: BuildInfo;
   /** Hẹn giờ tiêm vào cho `TranslationWorker` (test); riêng với `schedule` của poller. */
   translationSchedule?: (fn: () => void, delayMs: number) => () => void;
   /** Cổng HTTP của app, để dựng `http://localhost:<port>` cho toast (mặc định `PORT` hoặc 4317). */
@@ -353,6 +361,7 @@ function wireQueueControl(w: QueueControlWiring): Deps["queue"] {
 export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   if (mode === "fake") {
     const github = new FakeGitHub();
+    const harnessBuildInfo = new HarnessBuildInfo();
     const notifier = new RecordingNotifier();
     const clock = new ControllableClock();
     // Fake dùng SQLite thật trong bộ nhớ (ADR-0008), không đụng tới dataDir.
@@ -421,7 +430,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       storage,
       queries: buildQueries({
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProjects,
-        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE,
+        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(),
       }),
       readState,
       queue,
@@ -432,7 +441,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -441,6 +450,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const github = buildRealGitHubGateway(real.gh ?? {});
   const log = real.log ?? ((line: string) => console.log(line));
   const trackingRepository = new SqliteTrackingRepository(storage);
+  const buildInfo = real.buildInfo ?? readBuildInfo();
   const unitOfWork = new SqliteUnitOfWork(storage);
   const bus = new InProcessEventBus();
   const jobs = new SqliteTranslationJobRepository(storage);
@@ -517,7 +527,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     queries: buildQueries({
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
       configuredProjects,
-      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null,
+      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo,
     }),
     readState,
     queue,
