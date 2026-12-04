@@ -3,8 +3,13 @@ import { ControllableClock } from "../../../test-harness/fakes.ts";
 import type { AppProbe, ProbeResult } from "../app-probe.port.ts";
 import type { AppProcesses } from "../app-processes.port.ts";
 import type { TaskDefinition } from "../domain/task-definition.ts";
-import type { CopyFilter, InstallFiles } from "../install-files.port.ts";
+import type { CopyFilter, FileStat, InstallFiles } from "../install-files.port.ts";
 import type { PackageManager, PackageResult } from "../package-manager.port.ts";
+import { DatabaseBackupError, type DatabaseBackup } from "../database-backup.port.ts";
+import type { Confirm } from "../confirm.port.ts";
+import type { DirLock, DirLockHandle } from "../dir-lock.port.ts";
+import type { UserFolders } from "../user-folders.port.ts";
+import type { ZipArchive, ZipExtractResult, ZipListResult } from "../zip-archive.port.ts";
 import type { Sleeper } from "../sleeper.port.ts";
 import { TaskSchedulerError, type TaskInfo, type TaskScheduler, type TaskState } from "../task-scheduler.port.ts";
 
@@ -23,6 +28,9 @@ export class FakeTaskScheduler implements TaskScheduler {
   unregisterError: string | null = null;
   /** Trạng thái sau `run` (mặc định chạy được). */
   stateAfterRun: TaskState = "running";
+  /** Test nối để mô phỏng app bật/tắt theo task. */
+  onRun: ((name: string) => void) | null = null;
+  onEnd: ((name: string) => void) | null = null;
   constructor(private readonly log: OpLog = []) {}
 
   async query(): Promise<TaskInfo> {
@@ -38,10 +46,12 @@ export class FakeTaskScheduler implements TaskScheduler {
     this.log.push(`task.run:${name}`);
     if (this.runError) throw new TaskSchedulerError(this.runError);
     this.state = this.stateAfterRun;
+    this.onRun?.(name);
   }
   async end(name: string): Promise<void> {
     this.log.push(`task.end:${name}`);
     if (this.state === "running") this.state = "ready";
+    this.onEnd?.(name);
   }
   async unregister(name: string): Promise<void> {
     this.log.push(`task.unregister:${name}`);
@@ -77,6 +87,14 @@ export class FakeAppProbe implements AppProbe {
   set(...script: ProbeResult[]): void {
     this.script = [...script];
   }
+  /** Kết quả của `buildVersion` (test/`simulateApp` đặt). */
+  version: string | null = null;
+  versionCalls = 0;
+  async buildVersion(): Promise<string | null> {
+    this.versionCalls++;
+    this.log.push("probe.version");
+    return this.version;
+  }
   async responds(port: number, timeoutMs: number): Promise<ProbeResult> {
     this.calls.push({ port, timeoutMs });
     this.log.push("probe");
@@ -109,9 +127,14 @@ export class FakePackageManager implements PackageManager {
 export class FakeInstallFiles implements InstallFiles {
   readonly files = new Map<string, string>();
   readonly dirs = new Set<string>();
+  readonly mtimes = new Map<string, number>();
   private failing: string[] = [];
   constructor(private readonly log: OpLog = []) {}
 
+  /** Đặt mtime (ISO) cho file/thư mục dựng sẵn. */
+  setMtime(file: string, iso: string): void {
+    this.mtimes.set(file, Date.parse(iso));
+  }
   failOn(substr: string): void {
     this.failing = [...this.failing, substr];
   }
@@ -156,7 +179,22 @@ export class FakeInstallFiles implements InstallFiles {
   listDir(dir: string): readonly string[] {
     const out = new Set<string>();
     for (const f of this.files.keys()) if (w.dirname(f) === dir) out.add(w.basename(f));
+    for (const d of this.dirs) if (w.dirname(d) === dir) out.add(w.basename(d));
     return [...out];
+  }
+  stat(p: string): FileStat | null {
+    const content = this.files.get(p);
+    if (content !== undefined) return { mtimeMs: this.mtimes.get(p) ?? 0, size: Buffer.byteLength(content), isFile: true };
+    if (this.dirs.has(p)) return { mtimeMs: this.mtimes.get(p) ?? 0, size: 0, isFile: false };
+    return null;
+  }
+  copyFile(from: string, to: string): void {
+    this.guard("copyfile", to);
+    this.files.set(to, this.readText(from));
+  }
+  removeFile(file: string): void {
+    this.guard("removefile", file);
+    this.files.delete(file);
   }
   removeTree(dir: string): void {
     this.guard("remove", dir);
@@ -176,5 +214,117 @@ export class FakeSleeper implements Sleeper {
   constructor(private readonly clock: ControllableClock) {}
   async sleep(ms: number): Promise<void> {
     this.clock.set(new Date(this.clock.now().getTime() + ms).toISOString());
+  }
+}
+
+/** Zip giả: `entries` theo tên file; `files` là các file được "giải nén" vào `toDir` (đường dẫn tương đối `\`). */
+export class FakeZipArchive implements ZipArchive {
+  readonly listings = new Map<string, ZipListResult>();
+  readonly hashes = new Map<string, string>();
+  readonly extractFiles = new Map<string, Record<string, string>>();
+  extractResult: ZipExtractResult = { ok: true };
+  extracted: Array<{ zip: string; toDir: string }> = [];
+  constructor(
+    private readonly files: FakeInstallFiles,
+    private readonly log: OpLog = [],
+  ) {}
+  async list(zipFile: string): Promise<ZipListResult> {
+    this.log.push(`zip.list:${zipFile}`);
+    return this.listings.get(zipFile) ?? { ok: false, exitCode: 1 };
+  }
+  async extract(zipFile: string, toDir: string): Promise<ZipExtractResult> {
+    this.log.push(`zip.extract:${toDir}`);
+    this.extracted.push({ zip: zipFile, toDir });
+    if (!this.extractResult.ok) return this.extractResult;
+    for (const [rel, content] of Object.entries(this.extractFiles.get(zipFile) ?? {})) this.files.seed(w.join(toDir, rel), content);
+    return { ok: true };
+  }
+  async sha256(file: string): Promise<string> {
+    return this.hashes.get(file) ?? `sha-of-${file}`;
+  }
+}
+
+export class FakeUserFolders implements UserFolders {
+  downloadsDir: string | null = "C:\\Users\\u\\Downloads";
+  desktopDir: string | null = "C:\\Users\\u\\Desktop";
+  async downloads(): Promise<string | null> {
+    return this.downloadsDir;
+  }
+  async desktop(): Promise<string | null> {
+    return this.desktopDir;
+  }
+}
+
+/** `answers` trả lần lượt (hết thì false = EOF). Ghi lại câu hỏi. */
+export class FakeConfirm implements Confirm {
+  answers: boolean[] = [];
+  questions: string[] = [];
+  constructor(private readonly log: OpLog = []) {}
+  async ask(question: string): Promise<boolean> {
+    this.log.push("confirm");
+    this.questions.push(question);
+    return this.answers.shift() ?? false;
+  }
+}
+
+export class FakeDatabaseBackup implements DatabaseBackup {
+  /** Đường dẫn DB -> user_version; thiếu = không có file. */
+  readonly versions = new Map<string, number>();
+  snapshotError: string | null = null;
+  restoreError: string | null = null;
+  /** Lỗi chỉ ở lần gọi thứ n (1-based) của snapshot/restore. */
+  snapshotErrorOnCall: Record<number, string> = {};
+  restoreErrorOnCall: Record<number, string> = {};
+  snapshots: Array<{ db: string; backup: string }> = [];
+  restores: Array<{ backup: string; db: string }> = [];
+  constructor(private readonly log: OpLog = []) {}
+  schemaVersion(dbFile: string): number | null {
+    return this.versions.get(dbFile) ?? null;
+  }
+  snapshot(dbFile: string, backupFile: string): { schemaVersion: number } {
+    this.log.push(`db.snapshot:${backupFile}`);
+    const n = this.snapshots.length + 1;
+    const code = this.snapshotErrorOnCall[n] ?? this.snapshotError;
+    if (code) throw new DatabaseBackupError(code);
+    const v = this.versions.get(dbFile);
+    if (v === undefined) throw new DatabaseBackupError("missing");
+    this.snapshots.push({ db: dbFile, backup: backupFile });
+    this.versions.set(backupFile, v);
+    return { schemaVersion: v };
+  }
+  restore(backupFile: string, dbFile: string): void {
+    this.log.push(`db.restore:${backupFile}`);
+    const n = this.restores.length + 1;
+    const code = this.restoreErrorOnCall[n] ?? this.restoreError;
+    if (code) throw new DatabaseBackupError(code);
+    const v = this.versions.get(backupFile);
+    if (v === undefined) throw new DatabaseBackupError("missing");
+    this.restores.push({ backup: backupFile, db: dbFile });
+    this.versions.set(dbFile, v);
+  }
+}
+
+/** `busy[<dir>\\<file>]` = số lần `acquire` đầu trả "busy" (Infinity = luôn bận). `held` = các khoá đang giữ. */
+export class FakeDirLock implements DirLock {
+  readonly busy = new Map<string, number>();
+  readonly held = new Set<string>();
+  acquired: string[] = [];
+  constructor(private readonly log: OpLog = []) {}
+  acquire(dir: string, fileName: string): DirLockHandle | "busy" {
+    const key = w.join(dir, fileName);
+    const remaining = this.busy.get(key) ?? 0;
+    if (remaining > 0 || this.held.has(key)) {
+      if (remaining > 0 && remaining !== Infinity) this.busy.set(key, remaining - 1);
+      this.log.push(`lock.busy:${key}`);
+      return "busy";
+    }
+    this.log.push(`lock.acquire:${key}`);
+    this.held.add(key);
+    this.acquired.push(key);
+    return {
+      release: () => {
+        if (this.held.delete(key)) this.log.push(`lock.release:${key}`);
+      },
+    };
   }
 }

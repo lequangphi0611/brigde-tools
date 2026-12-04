@@ -6,4 +6,6 @@ export type ProbeResult = "app" | "other" | "none";
  */
 export interface AppProbe {
   responds(port: number, timeoutMs: number): Promise<ProbeResult>;
+  /** `GET /api/status` → `build.version` (020b health check). Lỗi/thiếu trường → null. Không ném. */
+  buildVersion(port: number): Promise<string | null>;
 }

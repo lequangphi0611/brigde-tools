@@ -44,4 +44,19 @@ describe("NodeInstallFiles", () => {
     expect(files.exists(file)).toBe(false);
     files.removeTree(path.join(root, "a"));
   });
+
+  it("stat, copyFile, removeFile", () => {
+    const d = tmp();
+    const files = new NodeInstallFiles();
+    const a = path.join(d, "a.txt");
+    expect(files.stat(a)).toBeNull();
+    files.writeText(a, "xin chào");
+    expect(files.stat(a)).toMatchObject({ isFile: true, size: Buffer.byteLength("xin chào") });
+    expect(files.stat(d)?.isFile).toBe(false);
+    files.copyFile(a, path.join(d, "sub", "b.txt"));
+    expect(files.readText(path.join(d, "sub", "b.txt"))).toBe("xin chào");
+    files.removeFile(a);
+    files.removeFile(a);
+    expect(files.exists(a)).toBe(false);
+  });
 });
