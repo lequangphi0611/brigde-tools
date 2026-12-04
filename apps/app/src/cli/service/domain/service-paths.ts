@@ -13,4 +13,14 @@ export const servicePaths = {
   releases: (root: string) => w.join(root, "releases"),
   release: (root: string, id: string) => w.join(root, "releases", id),
   buildInfo: (root: string, id: string) => w.join(root, "releases", id, "build-info.json"),
+  // 020b
+  deployJson: (root: string) => w.join(root, "deploy.json"),
+  deployLock: (root: string) => w.join(root, "deploy.lock"),
+  releaseLauncher: (root: string, id: string) => w.join(root, "releases", id, "scripts", "service", "launcher.mjs"),
+  releaseMigrations: (root: string, id: string) => w.join(root, "releases", id, "apps", "app", "src", "shared", "infrastructure", "sqlite", "migrations"),
+  releaseConfigDir: (root: string, id: string) => w.join(root, "releases", id, "config"),
+  /** Thư mục bản sao DB và file trong `dataDir`. */
+  backups: (dataDir: string) => w.join(dataDir, "backups"),
+  backupFile: (dataDir: string, name: string) => w.join(dataDir, "backups", name),
+  dbFile: (dataDir: string) => w.join(dataDir, "app.db"),
 };
