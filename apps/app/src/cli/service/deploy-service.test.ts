@@ -97,6 +97,14 @@ describe("DeployService: tìm zip (AC-1, AC-2)", () => {
     expect(await s3.run({ zip: "C:\\tmp\\d.zip" })).toBe(2);
     expect(s3.lines).toEqual(["[deploy] FAIL zip_invalid"]);
   });
+  it.each(["bản mới.zip", ".\\bản mới.zip", "..\\x\\a.zip", "\\x\\a.zip", "C:a.zip"])("đường dẫn không tuyệt đối %s -> zip_path_not_absolute (bridge-tools.cmd chạy ở thư mục release)", async (zip) => {
+    const s = setup();
+    s.files.seed(zip, "");
+    expect(await s.run({ zip })).toBe(2);
+    expect(s.lines).toEqual(["[deploy] FAIL zip_path_not_absolute"]);
+    expect(s.wrote()).toEqual([]);
+    expect(s.dirLock.held.size).toBe(0);
+  });
 });
 
 describe("DeployService: kiểm trước (AC-3, AC-4)", () => {

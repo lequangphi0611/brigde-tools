@@ -59,6 +59,11 @@ export interface DeployDeps {
 }
 
 const w = path.win32;
+
+/** Ổ đĩa + `\\` hoặc UNC (`\\server\\share`); `\\x` (gốc ổ hiện tại) và `C:x` (cwd theo ổ) không đủ. */
+function isFullyQualified(p: string): boolean {
+  return /^[A-Za-z]:[\\/]/.test(p) || /^[\\/]{2}[^\\/]/.test(p);
+}
 const P = "deploy" as const;
 
 class Finish extends Error {
@@ -363,6 +368,8 @@ export class DeployService {
   private async findZip(request: DeployRequest, detail: (key: "dir" | "log" | "backup" | "zip", value: string) => void): Promise<string> {
     const { files, folders } = this.deps;
     if (request.zip !== undefined) {
+      // bridge-tools.cmd chạy CLI với cwd là thư mục release nên đường dẫn tương đối sẽ bị hiểu sai.
+      if (!isFullyQualified(request.zip)) this.fail(2, "zip_path_not_absolute");
       const stat = files.stat(request.zip);
       if (!stat) this.fail(2, "zip_not_found");
       if (!stat.isFile || !request.zip.toLowerCase().endsWith(".zip")) this.fail(2, "zip_invalid");
