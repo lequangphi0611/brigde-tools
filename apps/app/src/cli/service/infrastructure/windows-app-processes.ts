@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import type { AppProcesses } from "../app-processes.port.ts";
+import { TaskSchedulerError } from "../task-scheduler.port.ts";
 import { psQuote } from "../domain/task-definition.ts";
 import type { PowerShell } from "./powershell.ts";
 import { runProcess, type RunProcess } from "./run-process.ts";
@@ -28,7 +29,7 @@ export class WindowsAppProcesses implements AppProcesses {
     const outcome = await this.powershell.exec(`$a = @(${releases})
 $b = ${psQuote(main)}
 Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $c = $_.CommandLine; $c -and $c.IndexOf($b, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and @($a | Where-Object { $c.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count -gt 0 } | ForEach-Object { $_.ProcessId }`);
-    if (outcome.code !== 0) throw new Error("find_failed");
+    if (outcome.code !== 0) throw new TaskSchedulerError(`process_find_${outcome.failure ?? outcome.code ?? "none"}`);
     return outcome.stdout
       .split(/\r?\n/)
       .map((l) => l.trim())
@@ -38,6 +39,6 @@ Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $c = 
 
   async killTree(pid: number): Promise<void> {
     const outcome = await this.run("taskkill", ["/PID", String(pid), "/T", "/F"], { timeoutMs: 15_000 });
-    if (outcome.code !== 0 && outcome.code !== ALREADY_GONE) throw new Error(`taskkill_failed code=${outcome.code ?? "none"}`);
+    if (outcome.code !== 0 && outcome.code !== ALREADY_GONE) throw new TaskSchedulerError(`taskkill_${outcome.failure ?? outcome.code ?? "none"}`);
   }
 }

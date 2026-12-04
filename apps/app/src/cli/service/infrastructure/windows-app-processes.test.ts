@@ -40,7 +40,7 @@ describe("WindowsAppProcesses", () => {
     expect(await new WindowsAppProcesses(fixture.powershell, undefined, () => "C:\\x").find("C:\\x")).toEqual([]);
     fixture.dispose();
     fixture = fakePowerShell({ FAKE_PS_EXIT: "1" });
-    await expect(new WindowsAppProcesses(fixture.powershell, undefined, () => "C:\\x").find("C:\\x")).rejects.toThrow("find_failed");
+    await expect(new WindowsAppProcesses(fixture.powershell, undefined, () => "C:\\x").find("C:\\x")).rejects.toMatchObject({ name: "TaskSchedulerError", code: "process_find_1" });
   });
 
   it("killTree: taskkill /PID <pid> /T /F; 128 (đã chết) không lỗi; mã khác ném", async () => {
@@ -57,6 +57,6 @@ describe("WindowsAppProcesses", () => {
     code = 128;
     await processes.killTree(42);
     code = 1;
-    await expect(processes.killTree(42)).rejects.toThrow("taskkill_failed");
+    await expect(processes.killTree(42)).rejects.toMatchObject({ code: "taskkill_1" });
   });
 });
