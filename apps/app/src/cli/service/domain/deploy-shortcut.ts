@@ -16,6 +16,7 @@ export function deployShortcutCmd(installRoot: string): string {
 
 /** File là lối tắt do mình ghi cho đúng `installRoot` (có dòng đánh dấu và đúng dòng `call`). */
 export function isOurDeployShortcut(text: string, installRoot: string): boolean {
-  const lines = text.replace(/^﻿/, "").split(/\r?\n/).map((l) => l.trim());
-  return lines.includes(DEPLOY_SHORTCUT_MARKER) && lines.includes(callLine(installRoot));
+  // Windows không phân biệt hoa/thường trong đường dẫn: so không phân biệt.
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/).map((l) => l.trim().toLowerCase());
+  return lines.includes(DEPLOY_SHORTCUT_MARKER) && lines.includes(callLine(installRoot).toLowerCase());
 }

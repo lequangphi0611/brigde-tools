@@ -30,4 +30,8 @@ describe("isOurDeployShortcut", () => {
     expect(isOurDeployShortcut(deployShortcutCmd("C:\\other"), ROOT)).toBe(false);
     expect(isOurDeployShortcut("rem bridge-tools-deploy-shortcut\r\n", ROOT)).toBe(false);
   });
+  it("so đường dẫn không phân biệt hoa/thường (Windows)", () => {
+    expect(isOurDeployShortcut(deployShortcutCmd("C:\\Tools\\Bridge-Tools"), "c:\\tools\\bridge-tools")).toBe(true);
+    expect(isOurDeployShortcut(deployShortcutCmd("C:\\Tools\\Bridge-Tools"), "C:\\tools\\other")).toBe(false);
+  });
 });
