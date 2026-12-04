@@ -1,6 +1,6 @@
 # 020b — Deploy bản mới từ zip tự tải, tự rollback khi không lên, giữ 3 bản, lệnh rollback, lối tắt Desktop
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: công cụ vận hành ngoài process app (`apps/app/src/cli/service/`, launcher `scripts/service/`); hạ tầng dùng chung (`instance-lock.ts`, `sqlite/migrations.ts`, `build-info.ts`, `data-dir.ts`). ADR-0026 (Proposed, mục "Cho 020b"), ADR-0027 (Proposed, mới)
 - Cần UI: không
 
@@ -446,3 +446,5 @@ Lượt 2 (bước 6–10). Lệch/chi tiết:
 | 4 Implement (lượt 1/2) | 2026-12-04 | Bước 1–5: hàm thuần, port + fake, `DeployService` (kiểm trước, hỏi, dựng, đổi bản, tự rollback, dọn, lối tắt) + `release-switch.ts`. Còn: adapter (bước 6), CLI (7), install/uninstall (8), `RollbackService` (9), docs (10) |
 | 4 Implement (lượt 2/2) | 2026-12-04 | Bước 6–10: adapter (SQLite thật cho AC-11), `RollbackService`, lệnh `deploy`/`rollback` trong CLI, lối tắt trong install/uninstall, README vận hành, bảng kiểm D0–D14, ADR-0027 "Ghi nhận khi triển khai" (giữ Proposed), `CLAUDE.md`, roadmap (tên lệnh; chưa ✅). Bảng kiểm Windows do user chạy |
 | Sửa theo review | 2026-12-04 | Bắt exception khi dừng/sao lưu (deploy, rollback), lối tắt so hoa/thường, `zip_path_not_absolute`, `db_corrupt`, tách migration-file-names thuần, `dir=` sau FAIL, `log=` khi `revert=failed`, `cmd.exe` tuyệt đối, `--disable-warning=ExperimentalWarning`, README + ADR cập nhật |
+| 6 Review | 2026-12-04 | APPROVED (không must-fix); implementer sửa 3 should-fix + nit 4–9 + bỏ ExperimentalWarning trong `bridge-tools.cmd`; orchestrator sửa thêm: `stopAndWait` ném lúc tự rollback/revert → `rollback=failed at=revert_stop` thay vì `FAIL unexpected` (deploy + rollback). Còn lại: lỗi bất ngờ khác trong `switchRelease`/`autoRevert` vẫn ra `FAIL unexpected` (hiếm, các bước chính đã có try/catch) |
+| 7 PR | 2026-12-04 | Spec done, roadmap ✅; ADR-0027 giữ Proposed tới khi user chạy bảng kiểm D0–D14. Chung PR #26 với 020a |
