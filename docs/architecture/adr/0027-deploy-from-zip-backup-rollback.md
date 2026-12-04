@@ -50,3 +50,14 @@
 - `cmd.exe /c pnpm` từ phiên không có `npm_execpath` (corepack / pnpm toàn cục) (D4).
 - Đổi tên đè `app.db` không bị antivirus chặn (D10).
 - Desktop chuyển hướng OneDrive vẫn ghi được lối tắt (D0).
+
+## Ghi nhận khi triển khai
+Trạng thái giữ **Proposed** tới khi bảng kiểm D0–D14 (`docs/spikes/diagnose.md`, mục "Kiểm deploy (020b)") đạt trên máy Windows công ty. Chi tiết cài đặt (story 020b, `apps/app/src/cli/service/`):
+- Thủ tục đổi bản dùng chung giữa `deploy` và `rollback` nằm ở `release-switch.ts` (`stopAndWait`, `acquireWithRetry`, `activateRelease`, `startAndVerify`, `rerunApp`); không in dòng nào, người gọi in STEP/FAIL. Khoá `dataDir` chỉ lấy khi thư mục `dataDir` tồn tại và luôn được nhả **trước** khi chạy lại task (kể cả khi lỗi).
+- `SqliteDatabaseBackup`: `schemaVersion` mở chỉ đọc; `snapshot` kiểm `quick_check` nguồn rồi `VACUUM INTO ?` và kiểm lại bản sao; `restore` chép sang `app.db.restore-tmp` rồi xoá `-wal`/`-shm` và đổi tên đè. Test bằng SQLite thật, mô phỏng kill cứng bằng cách chép `app.db` + `-wal` (không `-shm`) khi kết nối còn mở.
+- `acquireInstanceLock(dir, clock, fileName = "instance.lock")`: thêm tham số tên file; app giữ nguyên hành vi. `NodeDirLock` bọc hàm đó cho `deploy.lock`.
+- `WindowsTarZipArchive` gọi `%SystemRoot%\System32\tar.exe` tuyệt đối (test bằng `testing/fake-tar.mjs`). `PowerShellUserFolders` trả đường dẫn qua base64 UTF-8 (đường dẫn có chữ Việt không bị code page OEM của stdout làm hỏng).
+- `PnpmPackageManager`: `npm_execpath` hợp lệ như 020a; rỗng/không hợp lệ → `cmd.exe /d /s /c pnpm <đối số cố định>`. `InstallService` vẫn từ chối `not_via_pnpm` (chỉ deploy dùng nhánh `cmd`).
+- Rollback thủ công khôi phục DB chỉ khi `user_version` của DB > số migration lớn nhất của bản đích (đọc từ thư mục `migrations` của release đích) và bản sao dùng được; bản sao an toàn (`backups\app-<giờ>.db`) lấy trước khi khôi phục. Lỗi sau khi đã khôi phục → quay lại bằng cách khôi phục bản sao an toàn.
+- `rollback` thêm kiểm `task_disabled` (spec chỉ liệt kê cho `deploy`); `install` ghi lối tắt Desktop sau dòng OK, `uninstall` xoá nếu `isOurDeployShortcut`.
+- Đã biết, chưa làm: Node in `ExperimentalWarning: SQLite` ra stderr khi chạy `deploy`/`rollback` (template `bridge-tools.cmd` không đổi được bằng deploy).

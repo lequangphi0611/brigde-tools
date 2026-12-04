@@ -416,9 +416,21 @@ Lượt 1 (bước 1–5 của kế hoạch). Lệch/chi tiết so với thiết
 - Lối tắt Desktop do deploy ghi đè vô điều kiện (đúng spec); chỉ `uninstall` kiểm `isOurDeployShortcut`.
 - Dọn (`releasesToPrune`/`backupsToPrune`) chạy trước khi ghi lối tắt; lỗi ở phần dọn bỏ qua phần còn lại của lần dọn đó (một dòng WARN `prune_failed`).
 
+Lượt 2 (bước 6–10). Lệch/chi tiết:
+- Thứ tự commit: bước 9 (`RollbackService`) làm trước bước 7 (CLI) để `run-service.ts`/`main.ts` nối được cả `deploy` lẫn `rollback` trong một commit.
+- File adapter: `NodeDirLock` (`infrastructure/node-dir-lock.ts`, test `node-dir-lock.test.ts` có process con), `WindowsTarZipArchive` nhận `executable`/`prefixArgs` để test bằng `testing/fake-tar.mjs`, `PowerShellUserFolders` trả đường dẫn qua base64 UTF-8, `StdinConfirm` (readline), `SqliteDatabaseBackup`.
+- `maxMigrationInDir(fileNames)` (`domain/max-migration.ts`) mới thêm cho `RollbackService` (số migration lớn nhất của bản đích; không đọc được → `previous_missing`).
+- `PnpmPackageManager`: `pnpmCommand` null (rỗng, `.cmd`, lạ) → `cmd.exe /d /s /c pnpm …`; test `.cmd` của 020a đổi theo (không còn `ok:false` không spawn). `InstallService` vẫn chặn `not_via_pnpm`.
+- `RollbackService` thêm kiểm `task_disabled` (spec chỉ liệt kê ở AC-3). Kiểm trước theo thứ tự: platform, not_installed, current_invalid, deploy.lock, no_previous, previous_missing, task_disabled, config_invalid, running_outside_task/port_in_use, backup_missing. Kiểm "bản sao dùng được" đọc `schemaVersion` của chính file bản sao (không tin `deploy.json.backup.schemaVersion`).
+- `WARN data_loss` của rollback kèm một dòng `[rollback] INFO <giải thích tiếng Việt>` ngay sau đó.
+- `FakeDatabaseBackup` đếm lời gọi `snapshot`/`restore` riêng (`snapshotCalls`/`restoreCalls`) để `…ErrorOnCall` đúng khi lời gọi lỗi không được ghi vào `snapshots`/`restores`.
+- `install` ghi lối tắt Desktop sau khi cài xong (trước dòng OK trong nhật ký thao tác nhưng WARN `desktop_shortcut_failed` đứng sau dòng `dir=`); `uninstall` xoá lối tắt sau khi gỡ task thành công, không xoá khi `already_removed`.
+- Node in `ExperimentalWarning: SQLite` ra stderr khi chạy `deploy`/`rollback` (không chặn được vì `bridge-tools.cmd` không đổi); README ghi là vô hại.
+
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-04 | Spec draft, 23 AC (unit hàm thuần / fake port / SQLite thật / mức process; AC-23 review; không e2e, Cần UI: không) + bảng kiểm Windows D0–D14. ADR-0027 Proposed; cập nhật `ubiquitous-language.md`, `operations.md`, ADR-0026 ("Cho 020b" → ADR-0027). Phản biện chính: deploy đầu tiên không chạy từ bản 020a (cài lại); CLI cũ cài code mới (hợp đồng tương thích ngược, không ghi `bridge-tools.cmd`); sao lưu WAL bằng `VACUUM INTO`, khôi phục phải xoá `-wal`/`-shm`; khoá `dataDir` khi sao lưu; rollback khôi phục DB chỉ khi schema bắt buộc (mất dữ liệu, dịch lại, toast lại); `tar.exe` System32 (GNU tar của Git không đọc zip); `cmd /c pnpm` khi không có `npm_execpath`. 7 câu hỏi mở đều chốt mặc định (orchestrator duyệt) |
 | GATE 1 | 2026-12-04 | Orchestrator duyệt theo uỷ quyền của user (chạy tới PR không hỏi): giữ cả Phần D (rollback thủ công là lý do chọn `releases\`), giữ 7 quyết định mặc định. Không UI, không e2e → bỏ bước 2 và 3. 020b đi chung branch/PR #26 với 020a nên user cài lần đầu đã có `deploy` (rủi ro 1 không xảy ra nếu chưa cài bản 020a riêng) |
 | 4 Implement (lượt 1/2) | 2026-12-04 | Bước 1–5: hàm thuần, port + fake, `DeployService` (kiểm trước, hỏi, dựng, đổi bản, tự rollback, dọn, lối tắt) + `release-switch.ts`. Còn: adapter (bước 6), CLI (7), install/uninstall (8), `RollbackService` (9), docs (10) |
+| 4 Implement (lượt 2/2) | 2026-12-04 | Bước 6–10: adapter (SQLite thật cho AC-11), `RollbackService`, lệnh `deploy`/`rollback` trong CLI, lối tắt trong install/uninstall, README vận hành, bảng kiểm D0–D14, ADR-0027 "Ghi nhận khi triển khai" (giữ Proposed), `CLAUDE.md`, roadmap (tên lệnh; chưa ✅). Bảng kiểm Windows do user chạy |

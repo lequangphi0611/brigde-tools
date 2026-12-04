@@ -415,3 +415,27 @@ Chạy trên máy Windows công ty, user thường (không admin), theo `docs/op
 Ghi chú theo review (không sửa code): N4 task mặc định Priority 7 — dịch chậm thì cân nhắc đăng ký với `-Priority 5/6`; N5 `user` lấy từ `USERDOMAIN\USERNAME` có thể sai trên máy Entra ID (so với `whoami` nếu `register_task` lỗi); N8 `stop` đúng lúc launcher vừa khởi động có thể race (chạy lại `status`/`stop`).
 
 W1 hoặc W3 không đạt: ghi Workflow log trong `docs/features/020a-background-service/spec.md`, báo user (phương án lùi: lối tắt Startup folder hoặc `conhost --headless`, story riêng).
+
+## Kiểm deploy (020b)
+
+Chạy trên máy Windows công ty, user thường, sau khi cài theo `docs/operations/README.md` (bản đã có `deploy`). Điều kiện trước: bản cài chạy được (`bridge-tools.cmd status` → `app=up`), có ít nhất một zip bản mới hơn tải về qua trình duyệt. Gõ lại **chỉ** các dòng `[deploy]`, `[rollback]`, `[service]` và kết luận ngắn (không gõ login, host, đường dẫn). Kết quả của các mục "Cần kiểm chứng" trong ADR-0027 (D0, D1, D2, D3, D4, D6, D10) ghi vào ADR-0027 mục "Ghi nhận khi triển khai" rồi đổi trạng thái ADR sang Accepted khi đạt.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| D0 | Bản đang cài là 020a (chưa có `deploy`): `bridge-tools.cmd uninstall`, giải nén zip có 020b, `pnpm install`, `pnpm -s service install` | `[service] OK install …`; Desktop (cả khi Desktop nằm trong OneDrive) có `Deploy Bridge Tools.cmd`; dữ liệu cũ còn (Inbox như trước) |
+| D1 | Tải zip mới bằng Edge (và Chrome nếu có) vào Downloads; ghi lại Downloads có bị chuyển hướng không | Bấm đúp lối tắt: dòng INFO đúng tên file và giờ tải (so với giờ tải thật trong trình duyệt), hỏi `Deploy file này? (y/N)`, chữ Việt hiển thị đúng; trả `n` → `CANCEL`, cửa sổ chờ bấm phím |
+| D2 | Bấm lại, trả `y` | Các dòng STEP lần lượt; app vẫn mở được trong lúc `pnpm_install`/`pnpm_build`; `[deploy] OK release=<mới> previous=<cũ>`; `/status` hiện phiên bản mới; app dừng bao lâu (ghi lại); `--strip-components` đúng (`releases\<id>\package.json` có, không có lớp `brigde-tools-main\`) |
+| D3 | Chép zip, cắt đôi file (`fsutil file seteof <file> <nửa kích thước>`), `bridge-tools.cmd deploy <file cắt>` | `[deploy] FAIL zip_corrupt` (tar thoát ≠ 0), không tạo release |
+| D4 | Trong cửa sổ mới (không qua pnpm) `bridge-tools.cmd deploy` với zip mới hơn | `pnpm install` chạy qua `cmd /c pnpm` (corepack hoặc pnpm toàn cục); ghi lại `npm_execpath` có/không; nếu `exit=9009` thì ghi PATH có pnpm không |
+| D5 | Deploy lại đúng zip vừa deploy | `FAIL already_deployed` |
+| D6 | Có Git for Windows trong PATH (`where tar` ra GNU tar trước) | Deploy vẫn giải nén được (dùng `System32\tar.exe`) |
+| D7 | Đang dịch một job thì deploy | Sau OK: job dịch tiếp (`[queue] START recovered=…`), không toast trùng; `backups\app-*.db` mở được (DB Browser hoặc `sqlite3`) |
+| D8 | Làm bản mới hỏng có chủ đích: giải nén zip, thêm `process.exit(1)` vào đầu `apps\app\src\main.ts`, nén lại thành `brigde-tools-broken.zip` (giữ một thư mục gốc), `bridge-tools.cmd deploy <file>` | `FAIL step=start reason=start_timeout rollback=ok`; `/status` về phiên bản cũ; `releases\<mới>` bị xoá; dữ liệu nguyên vẹn |
+| D9 | `bridge-tools.cmd rollback` sau D2 (bản mới không thêm migration) | `INFO … db=keep`, hỏi; `y` → `[rollback] OK … db=kept`; dữ liệu ghi sau deploy còn |
+| D10 | Deploy bản có migration mới, dùng vài phút (đánh dấu đã đọc vài issue), rồi `rollback` | `db=restore backup_at=…`, `WARN data_loss`; `OK … db=restored` + `backup=`; trạng thái đọc trở về lúc deploy |
+| D11 | `rollback` lần nữa | `FAIL no_previous` |
+| D12 | Deploy ba lần liên tiếp (zip tải mới mỗi lần) | Còn đúng 3 thư mục trong `releases` (gồm hiện hành + trước), `backups` ≤ 4 file; xoá được thư mục cũ (không bị khoá) |
+| D13 | Bấm đúp lối tắt hai lần nhanh | Cửa sổ thứ hai `FAIL deploy_in_progress` (sau khi trả lời hoặc ngay lúc kiểm) |
+| D14 | `bridge-tools.cmd uninstall` | Lối tắt Desktop bị xoá; `dataDir\backups` còn |
+
+Ghi chú: Node có thể in `ExperimentalWarning: SQLite …` ra stderr khi chạy `deploy`/`rollback`; vô hại. Dòng `[rollback] FAIL task_disabled` (task bị tắt) chưa có trong bảng spec, kiểm khi tiện.
