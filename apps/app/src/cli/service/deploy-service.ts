@@ -11,10 +11,15 @@ import { formatLocalTime } from "./domain/format-local-time.ts";
 import { inspectZipEntries } from "./domain/inspect-zip-entries.ts";
 import { pickLatestZip } from "./domain/pick-latest-zip.ts";
 import { parseCurrentRelease, releaseId } from "./domain/release-id.ts";
-import { parseServiceConfig } from "./domain/service-config.ts";
+import { parseServiceConfig, type ServiceConfig } from "./domain/service-config.ts";
 import { servicePaths } from "./domain/service-paths.ts";
 import { parseCurrentBuildSource, zipFreshness } from "./domain/zip-freshness.ts";
+import { DatabaseBackupError } from "./database-backup.port.ts";
+import { backupFileName, serializeDeployRecord, type DeployBackup } from "./domain/deploy-record.ts";
+import { backupsToPrune, releasesToPrune } from "./domain/retention.ts";
+import { DEPLOY_SHORTCUT_FILE, deployShortcutCmd } from "./domain/deploy-shortcut.ts";
 import type { DirLock } from "./dir-lock.port.ts";
+import { acquireWithRetry, activateRelease, rerunApp, startAndVerify, stopAndWait, type StartOutcome } from "./release-switch.ts";
 import type { InstallFiles } from "./install-files.port.ts";
 import type { PackageManager } from "./package-manager.port.ts";
 import type { Sleeper } from "./sleeper.port.ts";
@@ -60,6 +65,15 @@ class Finish extends Error {
   constructor(readonly exitCode: 0 | 1 | 2) {
     super("finish");
   }
+}
+
+interface SwitchContext {
+  readonly installRoot: string;
+  readonly config: ServiceConfig;
+  readonly dataDir: string;
+  readonly currentId: string;
+  readonly id: string;
+  readonly releaseDir: string;
 }
 
 /** Dựng release thất bại ở một bước (AC-9). */
@@ -180,7 +194,158 @@ export class DeployService {
       if (e.step.startsWith("pnpm_")) detail("log", servicePaths.installLog(installRoot));
       throw new Finish(1);
     }
-    // TODO(020b bước 5): đổi bản, health check, tự rollback, dọn, lối tắt.
+
+    // 4. Đổi bản (AC-10, AC-12, AC-13, AC-14) rồi dọn và ghi lối tắt (AC-15, AC-16).
+    const switched = await this.switchRelease({ installRoot, config, dataDir, currentId, id, releaseDir });
+    await this.housekeeping(installRoot, id, currentId, switched.backup, environment);
+    this.line("OK", `release=${id}`, `previous=${currentId}`);
+    if (switched.backup) detail("backup", servicePaths.backupFile(dataDir, switched.backup.file));
+  }
+
+  /** Dừng → sao lưu → ghi deploy.json/current.txt/launcher → chạy → health check. Lỗi: chạy lại bản cũ hoặc tự rollback; ném `Finish(1)`. */
+  private async switchRelease(c: SwitchContext): Promise<{ backup: DeployBackup | null }> {
+    const { files, clock } = this.deps;
+    const prepared = await this.stopAndBackup(c);
+    if (!prepared.ok) return this.failBeforeRecord(c, prepared.step, prepared.reason);
+    const backup = prepared.backup;
+
+    this.line("STEP", "switch");
+    const record = { release: c.id, previous: c.currentId, deployedAt: clock.now().toISOString(), backup };
+    try {
+      files.writeText(servicePaths.deployJson(c.installRoot), serializeDeployRecord(record));
+    } catch {
+      try {
+        files.removeFile(servicePaths.deployJson(c.installRoot));
+      } catch {
+        // deploy.json dở dang không hợp lệ vì release ≠ current.txt
+      }
+      return this.failBeforeRecord(c, "switch");
+    }
+    try {
+      activateRelease(files, c.installRoot, c.id);
+    } catch {
+      return this.autoRevert(c, backup, { step: "switch" });
+    }
+
+    const started: StartOutcome = await startAndVerify(this.asSwitchDeps(), c.config, c.id, (step) => this.line("STEP", step));
+    if (!started.ok) return this.autoRevert(c, backup, { step: started.step, detail: started.detail });
+    return { backup };
+  }
+
+  private asSwitchDeps() {
+    const { scheduler, processes, probe, files, clock, sleeper, dirLock } = this.deps;
+    return { scheduler, processes, probe, files, clock, sleeper, dirLock };
+  }
+
+  /** STEP stop + STEP backup; khoá dataDir chỉ giữ trong hàm này và nhả trước khi trả về (kể cả lỗi). */
+  private async stopAndBackup(c: SwitchContext): Promise<{ ok: true; backup: DeployBackup | null } | { ok: false; step: "stop" | "backup"; reason: string }> {
+    const { files, clock, database } = this.deps;
+    this.line("STEP", "stop");
+    if (!(await stopAndWait(this.asSwitchDeps(), c.installRoot, c.config))) return { ok: false, step: "stop", reason: "stop_timeout" };
+    let dataLock: { release(): void } | null = null;
+    try {
+      if (files.exists(c.dataDir)) {
+        const got = await acquireWithRetry(this.deps, c.dataDir, "instance.lock");
+        if (got === "busy") return { ok: false, step: "stop", reason: "data_dir_busy" };
+        dataLock = got;
+      }
+      this.line("STEP", "backup");
+      const dbFile = servicePaths.dbFile(c.dataDir);
+      if (database.schemaVersion(dbFile) === null) return { ok: true, backup: null };
+      const takenAt = clock.now().toISOString();
+      const file = backupFileName(takenAt);
+      try {
+        files.ensureDir(servicePaths.backups(c.dataDir));
+        const { schemaVersion } = database.snapshot(dbFile, servicePaths.backupFile(c.dataDir, file));
+        return { ok: true, backup: { file, takenAt, schemaVersion } };
+      } catch (e) {
+        return { ok: false, step: "backup", reason: e instanceof DatabaseBackupError ? e.code : "write_failed" };
+      }
+    } finally {
+      dataLock?.release();
+    }
+  }
+
+  /** AC-12: lỗi trước khi có deploy.json: chạy lại bản cũ, DB không đổi. */
+  private async failBeforeRecord(c: SwitchContext, step: string, reason?: string): Promise<never> {
+    const ok = await rerunApp(this.asSwitchDeps(), c.config);
+    this.line("FAIL", `step=${step}`, reason ? `reason=${reason}` : undefined, `rollback=${ok ? "ok" : "failed"}`);
+    if (!ok) this.deps.out(formatDeployDetail(P, "log", servicePaths.serviceLog(c.installRoot)));
+    throw new Finish(1);
+  }
+
+  /** AC-13, AC-14: tự rollback về bản cũ, luôn khôi phục DB từ bản sao vừa tạo (hoặc xoá DB bản mới tạo nếu trước đó không có DB). */
+  private async autoRevert(c: SwitchContext, backup: DeployBackup | null, failure: { step: string; detail?: string }): Promise<never> {
+    const { files, database, out } = this.deps;
+    const dbFile = servicePaths.dbFile(c.dataDir);
+    const stuck = (at: string): never => {
+      this.line("FAIL", `step=${failure.step}`, failure.detail, "rollback=failed", `at=${at}`);
+      if (backup) out(formatDeployDetail(P, "backup", servicePaths.backupFile(c.dataDir, backup.file)));
+      out(formatDeployDetail(P, "log", servicePaths.serviceLog(c.installRoot)));
+      throw new Finish(1);
+    };
+
+    this.line("STEP", "revert_stop");
+    if (!(await stopAndWait(this.asSwitchDeps(), c.installRoot, c.config))) stuck("revert_stop");
+
+    this.line("STEP", "revert_restore");
+    let dataLock: { release(): void } | null = null;
+    try {
+      if (files.exists(c.dataDir)) {
+        const got = await acquireWithRetry(this.deps, c.dataDir, "instance.lock");
+        if (got === "busy") return stuck("revert_restore");
+        dataLock = got;
+      }
+      if (backup) database.restore(servicePaths.backupFile(c.dataDir, backup.file), dbFile);
+      else for (const f of [dbFile, `${dbFile}-wal`, `${dbFile}-shm`]) files.removeFile(f);
+    } catch {
+      return stuck("revert_restore");
+    } finally {
+      dataLock?.release();
+    }
+
+    this.line("STEP", "revert_switch");
+    try {
+      activateRelease(files, c.installRoot, c.currentId);
+    } catch {
+      return stuck("revert_switch");
+    }
+
+    const started = await startAndVerify(this.asSwitchDeps(), c.config, c.currentId, (step) => this.line("STEP", `revert_${step}`));
+    if (!started.ok) return stuck(`revert_${started.step}`);
+
+    try {
+      files.removeFile(servicePaths.deployJson(c.installRoot));
+      files.removeTree(c.releaseDir);
+    } catch {
+      out(formatDeployDetail(P, "dir", c.releaseDir));
+    }
+    this.line("FAIL", `step=${failure.step}`, failure.detail, "rollback=ok");
+    out(formatDeployDetail(P, "log", servicePaths.serviceLog(c.installRoot)));
+    throw new Finish(1);
+  }
+
+  /** AC-15, AC-16: dọn bản cũ + bản sao DB, ghi lối tắt Desktop. Lỗi chỉ là WARN. */
+  private async housekeeping(installRoot: string, id: string, previous: string, backup: DeployBackup | null, environment: DeployEnvironment): Promise<void> {
+    const { files, folders } = this.deps;
+    try {
+      for (const old of releasesToPrune(files.listDir(servicePaths.releases(installRoot)), id, previous)) files.removeTree(servicePaths.release(installRoot, old));
+      const config = parseServiceConfig(files.readTextOrNull(servicePaths.serviceJson(installRoot)));
+      if (config) {
+        const dataDir = resolveDataDir({ ...environment.env, ...config.env }, environment.platform, environment.homedir);
+        const dir = servicePaths.backups(dataDir);
+        for (const name of backupsToPrune(files.listDir(dir), backup?.file ?? null)) files.removeFile(w.join(dir, name));
+      }
+    } catch {
+      this.line("WARN", "prune_failed");
+    }
+    try {
+      const desktop = await folders.desktop();
+      if (desktop === null) throw new Error("no_desktop");
+      files.writeText(w.join(desktop, DEPLOY_SHORTCUT_FILE), deployShortcutCmd(installRoot));
+    } catch {
+      this.line("WARN", "desktop_shortcut_failed");
+    }
   }
 
   private async findZip(request: DeployRequest, detail: (key: "dir" | "log" | "backup" | "zip", value: string) => void): Promise<string> {

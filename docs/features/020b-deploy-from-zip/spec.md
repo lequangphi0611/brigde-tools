@@ -402,8 +402,23 @@ User uỷ quyền orchestrator duyệt các cổng (2026-12-03): mỗi câu đã
 9. **`RollbackService`** (dùng lại `switchRelease`/`revert` của bước 5). AC-17…AC-20. *(cắt được → 020b-2)*
 10. **Docs:** README vận hành (AC-23), "Kiểm deploy (020b)" (D0–D14) trong `docs/spikes/diagnose.md`, câu trạng thái + lệnh trong `CLAUDE.md` (cần user đồng ý), ADR-0027 "Ghi nhận khi triển khai", roadmap 020b ✅ + tên lệnh. `pnpm verify` xanh. Bảng kiểm Windows do user chạy.
 
+## Thêm khi implement
+Lượt 1 (bước 1–5 của kế hoạch). Lệch/chi tiết so với thiết kế trên; spec này là nguồn sự thật.
+- `InstallFiles.stat` trả `{ mtimeMs, size, isFile }` (thêm `isFile` để AC-1 loại thư mục tên `*.zip`). `NodeInstallFiles.stat|copyFile|removeFile` và `HttpAppProbe.buildVersion` làm ngay ở bước 3 (không đợi bước 6) vì đổi interface port thì adapter phải biên dịch được.
+- `zipFreshness(zip, current)` nhận `current` từ `parseCurrentBuildSource(text)` (`builtAt`, `source`) và trả object `{ result: "ok" | "already_deployed" | "older" | "unknown", currentDownloadedAt? }` (cần giờ của bản đang chạy để in dòng INFO của AC-4).
+- `formatLocalTime(iso, offsetMinutes)`: `offsetMinutes` là phút lệch về phía đông UTC (UTC+7 = 420), không phải `Date.getTimezoneOffset()`.
+- `rollbackDbPlan(dbVersion, targetMaxMigration, backup)`: `backup` là `{ schemaVersion } | null`; người gọi truyền null khi `deploy.json.backup` null hoặc file bản sao không còn.
+- `parseDeployRecord` chỉ nhận `backup.file` đúng mẫu `app-<YYYYMMDD-HHmmss>.db` (chặn đường dẫn lạ trong `deploy.json`).
+- `DeployService.execute(request, environment, installRoot)` trả mã thoát (`0|1|2`) và in từng dòng qua `deps.out` (không dùng `ServiceResult`). `DeployEnvironment` = `{ platform, env, homedir, tzOffsetMinutes }`. `service.json.env.APP_DATA_DIR` sai dạng ở kiểm trước → `[deploy] FAIL config_invalid field=APP_DATA_DIR` exit 2.
+- Dòng `[deploy] zip=<path>` chỉ in khi người dùng chỉ định đường dẫn; zip tự tìm chỉ lộ tên file trong dòng INFO.
+- Thủ tục dùng chung với `RollbackService` nằm ở `cli/service/release-switch.ts` (`stopAndWait`, `acquireWithRetry`, `activateRelease`, `startAndVerify`, `rerunApp`); không in dòng nào, người gọi in STEP/FAIL. Khoá dataDir chỉ lấy khi thư mục `dataDir` tồn tại (chưa chạy app lần nào thì không có gì để khoá).
+- Lỗi ghi `deploy.json` (trước `current.txt`) được coi là lỗi trước bản ghi: `FAIL step=switch rollback=<ok|failed>`, không khôi phục DB (chưa đổi gì).
+- Lối tắt Desktop do deploy ghi đè vô điều kiện (đúng spec); chỉ `uninstall` kiểm `isOurDeployShortcut`.
+- Dọn (`releasesToPrune`/`backupsToPrune`) chạy trước khi ghi lối tắt; lỗi ở phần dọn bỏ qua phần còn lại của lần dọn đó (một dòng WARN `prune_failed`).
+
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-04 | Spec draft, 23 AC (unit hàm thuần / fake port / SQLite thật / mức process; AC-23 review; không e2e, Cần UI: không) + bảng kiểm Windows D0–D14. ADR-0027 Proposed; cập nhật `ubiquitous-language.md`, `operations.md`, ADR-0026 ("Cho 020b" → ADR-0027). Phản biện chính: deploy đầu tiên không chạy từ bản 020a (cài lại); CLI cũ cài code mới (hợp đồng tương thích ngược, không ghi `bridge-tools.cmd`); sao lưu WAL bằng `VACUUM INTO`, khôi phục phải xoá `-wal`/`-shm`; khoá `dataDir` khi sao lưu; rollback khôi phục DB chỉ khi schema bắt buộc (mất dữ liệu, dịch lại, toast lại); `tar.exe` System32 (GNU tar của Git không đọc zip); `cmd /c pnpm` khi không có `npm_execpath`. 7 câu hỏi mở đều chốt mặc định (orchestrator duyệt) |
 | GATE 1 | 2026-12-04 | Orchestrator duyệt theo uỷ quyền của user (chạy tới PR không hỏi): giữ cả Phần D (rollback thủ công là lý do chọn `releases\`), giữ 7 quyết định mặc định. Không UI, không e2e → bỏ bước 2 và 3. 020b đi chung branch/PR #26 với 020a nên user cài lần đầu đã có `deploy` (rủi ro 1 không xảy ra nếu chưa cài bản 020a riêng) |
+| 4 Implement (lượt 1/2) | 2026-12-04 | Bước 1–5: hàm thuần, port + fake, `DeployService` (kiểm trước, hỏi, dựng, đổi bản, tự rollback, dọn, lối tắt) + `release-switch.ts`. Còn: adapter (bước 6), CLI (7), install/uninstall (8), `RollbackService` (9), docs (10) |
