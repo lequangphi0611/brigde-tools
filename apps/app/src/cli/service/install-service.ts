@@ -155,7 +155,7 @@ export class InstallService {
           }),
         );
         files.writeText(servicePaths.bridgeToolsCmd(installRoot), bridgeToolsCmd(environment.nodePath));
-        files.writeText(servicePaths.currentTxt(installRoot), `${id}\n`);
+        files.writeText(servicePaths.currentTxt(installRoot), id);
       } catch {
         throw new StepFailure("write_files");
       }

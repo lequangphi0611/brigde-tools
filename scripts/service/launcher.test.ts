@@ -139,6 +139,13 @@ describe("launcher: chạy như script (điểm vào)", () => {
   });
 });
 
+describe("launcher: current.txt không xuống dòng, LF hoặc CRLF (đều đọc được)", () => {
+  it.each([ID, `${ID}\n`, `${ID}\r\n`])("%j", async (current) => {
+    install({ current });
+    expect(await runLauncher({ installRoot: root, env: {}, now: NOW, spawn: fakeSpawn(0).spawn })).toBe(0);
+  });
+});
+
 describe("launcher: bù APPDATA/LOCALAPPDATA (task thiếu env)", () => {
   it("thiếu -> lấy từ homedir; có sẵn -> giữ nguyên; service.env vẫn thắng", async () => {
     install();

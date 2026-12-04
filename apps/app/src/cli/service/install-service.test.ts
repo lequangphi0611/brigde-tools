@@ -115,7 +115,7 @@ describe("InstallService: cài thành công (AC-7, AC-8, AC-9)", () => {
       installedAt: "2026-12-03T10:15:00.000Z",
     });
     expect(s.files.files.get(`${ROOT}\\launcher.mjs`)).toBe("// launcher");
-    expect(s.files.files.get(`${ROOT}\\current.txt`)).toBe("20261203-101500\n");
+    expect(s.files.files.get(`${ROOT}\\current.txt`)).toBe("20261203-101500");
     expect(s.files.files.get(`${ROOT}\\bridge-tools.cmd`)).toContain("BRIDGE_TOOLS_ROOT");
     expect(s.scheduler.registered?.action.workingDirectory).toBe(ROOT);
     expect(s.scheduler.registered?.principal.user).toBe("CORP\\an");
