@@ -275,6 +275,8 @@ export class FakeDatabaseBackup implements DatabaseBackup {
   /** Lỗi chỉ ở lần gọi thứ n (1-based) của snapshot/restore. */
   snapshotErrorOnCall: Record<number, string> = {};
   restoreErrorOnCall: Record<number, string> = {};
+  snapshotCalls = 0;
+  restoreCalls = 0;
   snapshots: Array<{ db: string; backup: string }> = [];
   restores: Array<{ backup: string; db: string }> = [];
   constructor(private readonly log: OpLog = []) {}
@@ -283,7 +285,7 @@ export class FakeDatabaseBackup implements DatabaseBackup {
   }
   snapshot(dbFile: string, backupFile: string): { schemaVersion: number } {
     this.log.push(`db.snapshot:${backupFile}`);
-    const n = this.snapshots.length + 1;
+    const n = ++this.snapshotCalls;
     const code = this.snapshotErrorOnCall[n] ?? this.snapshotError;
     if (code) throw new DatabaseBackupError(code);
     const v = this.versions.get(dbFile);
@@ -294,7 +296,7 @@ export class FakeDatabaseBackup implements DatabaseBackup {
   }
   restore(backupFile: string, dbFile: string): void {
     this.log.push(`db.restore:${backupFile}`);
-    const n = this.restores.length + 1;
+    const n = ++this.restoreCalls;
     const code = this.restoreErrorOnCall[n] ?? this.restoreError;
     if (code) throw new DatabaseBackupError(code);
     const v = this.versions.get(backupFile);
