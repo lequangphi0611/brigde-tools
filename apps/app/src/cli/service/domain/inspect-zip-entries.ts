@@ -1,4 +1,4 @@
-import { parseMigrationFileNames } from "../../../shared/infrastructure/sqlite/migrations.ts";
+import { parseMigrationFileNames } from "../../../shared/infrastructure/sqlite/migration-file-names.ts";
 import { commitFromSource } from "./commit-from-source.ts";
 
 export type ZipInspection =
