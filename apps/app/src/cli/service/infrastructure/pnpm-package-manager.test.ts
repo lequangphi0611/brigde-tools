@@ -54,14 +54,26 @@ describe("PnpmPackageManager", () => {
     await pm.install("d", "l");
     expect(calls).toEqual([{ exe: "C:\\pnpm\\pnpm.exe", args: ["install", "--frozen-lockfile"] }]);
   });
-  it("npm_execpath lạ (.cmd) -> ok:false, không spawn", async () => {
-    const pm = new PnpmPackageManager({
-      nodePath: "n",
-      pnpmPath: "C:\\pnpm\\pnpm.cmd",
-      run: async () => {
-        throw new Error("không được spawn");
-      },
-    });
-    expect(await pm.build("d", "l")).toEqual({ ok: false, exitCode: null });
+  it("không có npm_execpath hợp lệ (rỗng hoặc .cmd): cmd.exe /d /s /c pnpm <đối số cố định> trong dir, ghi log như cũ", async () => {
+    for (const pnpmPath of ["", "C:\\pnpm\\pnpm.cmd"]) {
+      const calls: Array<{ exe: string; args: readonly string[]; cwd?: string | undefined }> = [];
+      const appended: string[] = [];
+      const pm = new PnpmPackageManager({
+        nodePath: "C:\\node\\node.exe",
+        pnpmPath,
+        run: async (exe, args, options) => {
+          calls.push({ exe, args, cwd: options?.cwd });
+          return { code: 9009, stdout: "", stderr: "" };
+        },
+        appendLog: (_f, t) => void appended.push(t),
+      });
+      expect(await pm.install("C:\\rel", "l")).toEqual({ ok: false, exitCode: 9009 });
+      await pm.build("C:\\rel", "l");
+      expect(calls).toEqual([
+        { exe: "cmd.exe", args: ["/d", "/s", "/c", "pnpm install --frozen-lockfile"], cwd: "C:\\rel" },
+        { exe: "cmd.exe", args: ["/d", "/s", "/c", "pnpm build"], cwd: "C:\\rel" },
+      ]);
+      expect(appended[0]).toContain("[exit=9009]");
+    }
   });
 });

@@ -6,7 +6,10 @@ import { runProcess, type RunProcess } from "./run-process.ts";
 
 export interface PnpmPackageManagerOptions {
   readonly nodePath: string;
-  /** `npm_execpath` (pnpm.cjs/.js chạy bằng node, `pnpm.exe` chạy thẳng); Node ≥ 20 trên Windows không spawn được `pnpm.cmd` khi không shell. */
+  /**
+   * `npm_execpath` (pnpm.cjs/.js chạy bằng node, `pnpm.exe` chạy thẳng); Node ≥ 20 trên Windows không spawn được `pnpm.cmd` khi không shell.
+   * Rỗng/không hợp lệ (chạy từ `bridge-tools.cmd` hoặc lối tắt, không qua pnpm) → `cmd.exe /d /s /c pnpm <đối số cố định>` (020b, ADR-0027).
+   */
   readonly pnpmPath: string;
   readonly run?: RunProcess;
   /** Ghi nối vào file log; mặc định `fs.appendFileSync` (tạo thư mục cha). Lỗi ghi log bị nuốt. */
@@ -14,7 +17,7 @@ export interface PnpmPackageManagerOptions {
   readonly timeoutMs?: number;
 }
 
-/** pnpm trong một thư mục: `node <npm_execpath>` (.js/.cjs/.mjs) hoặc `<npm_execpath>` (.exe), `install --frozen-lockfile` / `build`. Không ném. */
+/** pnpm trong một thư mục: `node <npm_execpath>` (.js/.cjs/.mjs), `<npm_execpath>` (.exe) hoặc `cmd /c pnpm` (không có npm_execpath hợp lệ), `install --frozen-lockfile` / `build`. Không ném. */
 export class PnpmPackageManager implements PackageManager {
   private readonly run: RunProcess;
   constructor(private readonly options: PnpmPackageManagerOptions) {
@@ -31,9 +34,9 @@ export class PnpmPackageManager implements PackageManager {
 
   private async exec(dir: string, logFile: string, args: readonly string[]): Promise<PackageResult> {
     const command = pnpmCommand(this.options.pnpmPath);
-    if (!command) return { ok: false, exitCode: null };
-    const exe = command.viaNode ? this.options.nodePath : this.options.pnpmPath;
-    const exeArgs = command.viaNode ? [this.options.pnpmPath, ...args] : [...args];
+    // Đối số là hằng của code (không có dữ liệu người dùng) nên đi qua cmd.exe an toàn; pnpm tìm trong PATH của phiên (corepack theo packageManager của zip).
+    const exe = !command ? "cmd.exe" : command.viaNode ? this.options.nodePath : this.options.pnpmPath;
+    const exeArgs = !command ? ["/d", "/s", "/c", `pnpm ${args.join(" ")}`] : command.viaNode ? [this.options.pnpmPath, ...args] : [...args];
     const outcome = await this.run(exe, exeArgs, { cwd: dir, timeoutMs: this.options.timeoutMs ?? 15 * 60_000 });
     const append = this.options.appendLog ?? appendFile;
     try {
