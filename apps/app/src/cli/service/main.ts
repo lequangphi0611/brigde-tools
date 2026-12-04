@@ -7,7 +7,7 @@ import { DeployService } from "./deploy-service.ts";
 import { HttpAppProbe } from "./infrastructure/http-app-probe.ts";
 import { NodeDirLock } from "./infrastructure/node-dir-lock.ts";
 import { NodeInstallFiles } from "./infrastructure/node-install-files.ts";
-import { PnpmPackageManager } from "./infrastructure/pnpm-package-manager.ts";
+import { PnpmPackageManager, resolveCmdPath } from "./infrastructure/pnpm-package-manager.ts";
 import { PowerShell } from "./infrastructure/powershell.ts";
 import { PowerShellTaskScheduler } from "./infrastructure/powershell-task-scheduler.ts";
 import { PowerShellUserFolders } from "./infrastructure/powershell-user-folders.ts";
@@ -33,7 +33,7 @@ const processes = new WindowsAppProcesses(powershell);
 const probe = new HttpAppProbe();
 const files = new NodeInstallFiles();
 // Không có npm_execpath (chạy từ bridge-tools.cmd hoặc lối tắt Desktop) → PnpmPackageManager dùng `cmd /c pnpm` (020b, ADR-0027).
-const packages = new PnpmPackageManager({ nodePath: process.execPath, pnpmPath: env["npm_execpath"] ?? "" });
+const packages = new PnpmPackageManager({ nodePath: process.execPath, pnpmPath: env["npm_execpath"] ?? "", cmdPath: resolveCmdPath(env) });
 const common = { scheduler, probe, files, clock: systemClock, sleeper: systemSleeper };
 const stopDeps = { ...common, processes };
 

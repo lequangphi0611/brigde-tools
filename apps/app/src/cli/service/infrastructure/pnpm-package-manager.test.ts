@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PnpmPackageManager } from "./pnpm-package-manager.ts";
+import { PnpmPackageManager, resolveCmdPath } from "./pnpm-package-manager.ts";
 import type { RunProcess } from "./run-process.ts";
 
 function setup(code: number | null, stdout = "", stderr = "") {
@@ -61,6 +61,7 @@ describe("PnpmPackageManager", () => {
       const pm = new PnpmPackageManager({
         nodePath: "C:\\node\\node.exe",
         pnpmPath,
+        cmdPath: "C:\\Windows\\System32\\cmd.exe",
         run: async (exe, args, options) => {
           calls.push({ exe, args, cwd: options?.cwd });
           return { code: 9009, stdout: "", stderr: "" };
@@ -70,10 +71,20 @@ describe("PnpmPackageManager", () => {
       expect(await pm.install("C:\\rel", "l")).toEqual({ ok: false, exitCode: 9009 });
       await pm.build("C:\\rel", "l");
       expect(calls).toEqual([
-        { exe: "cmd.exe", args: ["/d", "/s", "/c", "pnpm install --frozen-lockfile"], cwd: "C:\\rel" },
-        { exe: "cmd.exe", args: ["/d", "/s", "/c", "pnpm build"], cwd: "C:\\rel" },
+        { exe: "C:\\Windows\\System32\\cmd.exe", args: ["/d", "/s", "/c", "pnpm install --frozen-lockfile"], cwd: "C:\\rel" },
+        { exe: "C:\\Windows\\System32\\cmd.exe", args: ["/d", "/s", "/c", "pnpm build"], cwd: "C:\\rel" },
       ]);
       expect(appended[0]).toContain("[exit=9009]");
     }
+  });
+});
+
+describe("resolveCmdPath", () => {
+  it("dùng ComSpec tuyệt đối", () => {
+    expect(resolveCmdPath({ ComSpec: "D:\\Win\\System32\\cmd.exe" })).toBe("D:\\Win\\System32\\cmd.exe");
+  });
+  it("không có ComSpec hợp lệ: <SystemRoot>\\System32\\cmd.exe, rồi C:\\Windows", () => {
+    expect(resolveCmdPath({ ComSpec: "cmd.exe", SystemRoot: "E:\\WINNT" })).toBe("E:\\WINNT\\System32\\cmd.exe");
+    expect(resolveCmdPath({})).toBe("C:\\Windows\\System32\\cmd.exe");
   });
 });
