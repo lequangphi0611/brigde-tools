@@ -1,6 +1,6 @@
 # 020a — Chạy nền khi đăng nhập (Task Scheduler), thư mục cài có release, phiên bản trên `/status`, README vận hành
 
-- Trạng thái: approved
+- Trạng thái: done
 - Context: công cụ vận hành ngoài process app (`apps/app/src/cli/service/` + launcher `scripts/service/`); hạ tầng dùng chung (`BuildInfo`, dòng `[startup] version=`); Operations / read model `StatusQuery` (trường `build` trên `/status`); web `tools/translator/features/status`. ADR-0026 (Proposed)
 - Cần UI: có (nhỏ: một dòng "Phiên bản" trên `/status`; user bỏ bước design ở GATE 1, dùng kiểu dòng sẵn có của trang)
 
@@ -359,3 +359,5 @@ User duyệt cả 5 đề xuất mặc định ở GATE 1 (2026-12-04).
 | 3 Khoá e2e | 2026-12-04 | AC-3, AC-4 đỏ (harness 404); user duyệt và uỷ quyền chạy tới PR không cần hỏi |
 | Sửa theo review | 2026-12-04 | M1 (`bridge-tools.cmd` không nhúng installRoot, `chcp 65001`), S1 (exit 4 khi thiếu node), S2 (realpath/hoa-thường), S3 (`install.log`, `exit=`), S4 (`npm_execpath` .exe/.js), S5 (bù `APPDATA`), S6 (test unregister), N2, N3, N6, N7, N9; ghi chú N4/N5/N8 vào bảng W |
 | 4 Implement lượt 3 | 2026-12-04 | Adapter thật + test mức process, `main.ts`/`run-service.ts`, script `service`, README vận hành, bảng kiểm W0–W14 trong diagnose, cập nhật CLAUDE.md/ADR-0026. Bảng kiểm Windows chưa chạy (user) |
+| 6 Review vòng 2 | 2026-12-04 | APPROVED. Orchestrator sửa should-fix (`set "CURRENT="` + `if not defined CURRENT` trong `bridge-tools.cmd`) và nit JSDoc; nit còn lại để sau (install.log không xoay vòng, Ctrl+C không khôi phục chcp, tên `TaskSchedulerError` cho lỗi tìm process, thứ tự Workflow log) |
+| 7 PR | 2026-12-04 | Spec done, roadmap ✅; ADR-0026 giữ Proposed tới khi user chạy bảng kiểm W0–W14 trên Windows |
