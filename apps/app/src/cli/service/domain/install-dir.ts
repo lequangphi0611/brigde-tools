@@ -1,10 +1,15 @@
 import path from "node:path";
-import { isAbsoluteFor } from "../../../shared/infrastructure/data-dir.ts";
 
 export const DEFAULT_INSTALL_DIR = "C:\\tools\\bridge-tools";
 
 export type InstallDirReason = "relative" | "unc" | "inside_source" | "contains_source";
 export type InstallDirResult = { readonly ok: true; readonly dir: string } | { readonly ok: false; readonly reason: InstallDirReason };
+
+/** Tuyệt đối theo nền tảng (win32 đòi ổ đĩa hoặc UNC). Chép logic nhỏ từ `data-dir.ts` để domain của CLI không import module infrastructure. */
+function isAbsoluteFor(platform: string, p: string): boolean {
+  if (platform === "win32") return path.win32.isAbsolute(p) && /^([A-Za-z]:|[\\/]{2})/.test(p);
+  return path.posix.isAbsolute(p);
+}
 
 /** Ràng buộc thư mục cài (ADR-0026): tuyệt đối, không UNC (khoá/WAL không tin cậy trên ổ mạng), không lồng với thư mục nguồn. Thuần, không I/O. */
 export function validateInstallDir(dir: string, sourceDir: string, platform: string): InstallDirResult {
