@@ -31,3 +31,8 @@ Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-tr
 - `GitHubGateway.checkAccess()` (`shared/ports`, port dùng chung với Tracking; adapter `GhCliGateway`, fake `FakeGitHub`).
 - `ClaudeCliProbe.check(): Promise<ClaudeCliCheck>` (port của Operations) → adapter `ClaudeCliConfigProbe(configPath)` (đọc lại file cấu hình mỗi lần, `probeClaudeCliVersion` của core-translate); fake `ScriptedClaudeCliProbe` trong `test-harness/`.
 - `Clock`.
+
+## 020a (draft, ADR-0026 Proposed): phiên bản trên `/status` và CLI vận hành
+- `StatusView.build = { version, commit }` lấy từ `BuildInfo` (hạ tầng dùng chung `shared/infrastructure/build-info.ts`, đọc `build-info.json` ở gốc release một lần lúc khởi động; fake: holder đặt qua `POST /__test__/build-info`). Không phải dữ liệu của Operations domain, không tham gia `statusProblems`.
+- CLI vận hành (`apps/app/src/cli/service/`: cài/gỡ/dừng/chạy/tình trạng task Task Scheduler `Bridge Tools`) **chạy ngoài process app**, không import context nào ngoài kiểm cấu hình dùng chung (`loadAppConfig`, `resolveDataDir`). Port riêng của CLI: `TaskScheduler`, `AppProcesses`, `AppProbe`, `PackageManager`, `InstallFiles` (+ `Clock`). Không bảng, không event.
+- Invariant vận hành: `dataDir` không nằm trong `installRoot` và không bị lệnh cài/gỡ đụng tới; `current.txt` chỉ ghi sau khi release đã install + build xong; dò trạng thái app bằng HTTP tới cổng, **không** bằng thử lấy `instance.lock` (giữ khoá dù ngắn có thể làm app đang khởi động báo `already_running`).
