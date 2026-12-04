@@ -52,6 +52,8 @@
 - File cấu hình Claude CLI mặc định nằm trong mã nguồn (`config/claude-cli.local.json`, không có trong zip): lệnh cài chép `config/*.local.json` vào release.
 
 ## Cho 020b
+> Đã thiết kế chi tiết ở ADR-0027 (020b, Proposed); các gạch đầu dòng dưới đây là ghi chú gốc của 020a.
+
 - Release mới: giải nén vào `releases\<id>`, `pnpm install --frozen-lockfile` + `pnpm build` trong lúc bản cũ vẫn chạy; chép `config/*.local.json` từ release hiện hành; ghi `build-info.json` (commit đọc từ comment của zip do `git archive` tạo — Cần kiểm chứng với zip của GHES).
 - Đổi bản: `stop` (AC-15 của 020a) → sao lưu `app.db` (kill cứng để lại WAL: chép cả `app.db-wal`, hoặc mở DB rồi `VACUUM INTO`) → ghi `current.txt` → `start` (chờ app trả lời = health check) → lỗi thì ghi lại `current.txt` cũ + khôi phục DB.
 - Lệnh `deploy`/`rollback` thêm vào `bridge-tools.cmd`; `Deploy Bridge Tools.cmd` trên Desktop dùng `[Environment]::GetFolderPath('Desktop')` (Desktop có thể bị chuyển hướng sang OneDrive).
