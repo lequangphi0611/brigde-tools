@@ -1,5 +1,5 @@
 export interface PnpmCommand {
-  /** `null` = chạy `npm_execpath` trực tiếp; ngược lại là node, `npm_execpath` đứng đầu đối số. */
+  /** `false` = chạy `npm_execpath` trực tiếp (`.exe`); `true` = chạy bằng node, `npm_execpath` đứng đầu đối số. */
   readonly viaNode: boolean;
 }
 

@@ -29,4 +29,10 @@ describe("bridgeToolsCmd", () => {
     const t = bridgeToolsCmd("D:\\Công cụ 100%\\node.exe");
     expect(t).toContain('"D:\\Công cụ 100%%\\node.exe" --import tsx');
   });
+  it("xoá CURRENT trước set /p và báo current_missing khi current.txt rỗng (review vòng 2)", () => {
+    const lines = bridgeToolsCmd("C:\\node\\node.exe").split("\r\n");
+    const setp = lines.findIndex((l) => l.startsWith("set /p CURRENT="));
+    expect(lines[setp - 1]).toBe('set "CURRENT="');
+    expect(lines[setp + 1]).toBe("if not defined CURRENT (");
+  });
 });

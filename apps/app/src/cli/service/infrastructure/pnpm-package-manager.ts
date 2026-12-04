@@ -6,7 +6,7 @@ import { runProcess, type RunProcess } from "./run-process.ts";
 
 export interface PnpmPackageManagerOptions {
   readonly nodePath: string;
-  /** `npm_execpath` (đường dẫn pnpm.cjs); Node ≥ 20 trên Windows không spawn được `pnpm.cmd` khi không shell. */
+  /** `npm_execpath` (pnpm.cjs/.js chạy bằng node, `pnpm.exe` chạy thẳng); Node ≥ 20 trên Windows không spawn được `pnpm.cmd` khi không shell. */
   readonly pnpmPath: string;
   readonly run?: RunProcess;
   /** Ghi nối vào file log; mặc định `fs.appendFileSync` (tạo thư mục cha). Lỗi ghi log bị nuốt. */
