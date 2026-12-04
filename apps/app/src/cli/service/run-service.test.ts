@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { runService, type RunServiceDeps } from "./run-service.ts";
 import type { InstallRequest } from "./install-service.ts";
+import type { DeployRequest } from "./deploy-service.ts";
+import type { RollbackRequest } from "./rollback-service.ts";
 import { TaskSchedulerError } from "./task-scheduler.port.ts";
 
 function setup(fromInstallDir = false) {
   const installs: InstallRequest[] = [];
   const operated: string[] = [];
+  const deploys: DeployRequest[] = [];
+  const rollbacks: RollbackRequest[] = [];
   const op = (name: string) => async (root: string) => {
     operated.push(`${name}:${root}`);
     return { lines: [`[service] OK ${name}`], exitCode: 0 as const };
@@ -16,10 +20,18 @@ function setup(fromInstallDir = false) {
       return { lines: ["[service] OK install"], exitCode: 0 };
     },
     operate: { start: op("start"), stop: op("stop"), restart: op("restart"), status: op("status"), uninstall: op("uninstall") },
+    deploy: async (r) => {
+      deploys.push(r);
+      return 0;
+    },
+    rollback: async (r) => {
+      rollbacks.push(r);
+      return 0;
+    },
     installRoot: "C:\\tools\\bridge-tools",
     fromInstallDir,
   };
-  return { deps, installs, operated };
+  return { deps, installs, operated, deploys, rollbacks };
 }
 const usageFail = { exitCode: 2, lines: expect.arrayContaining(["[service] FAIL usage"]) };
 
@@ -62,5 +74,38 @@ describe("runService (AC-20)", () => {
     const throwing: RunServiceDeps = { ...deps, operate: { ...deps.operate, status: async () => { throw new TaskSchedulerError("access_denied"); }, stop: async () => { throw new Error("C:\\secret"); } } };
     expect(await runService(["status"], throwing)).toEqual({ lines: ["[service] FAIL status task_scheduler code=access_denied"], exitCode: 1 });
     expect(await runService(["stop"], throwing)).toEqual({ lines: ["[service] FAIL stop unexpected"], exitCode: 1 });
+  });
+
+  it("AC-21 deploy: một đường dẫn tuỳ chọn và --yes một lần ở vị trí bất kỳ; chạy được cả khi có BRIDGE_TOOLS_ROOT", async () => {
+    const { deps, deploys } = setup(true);
+    await runService(["deploy"], deps);
+    await runService(["deploy", "C:\\tmp\\bản mới.zip", "--yes"], deps);
+    await runService(["deploy", "--yes", "x.zip"], deps);
+    expect(deploys).toEqual([{ yes: false }, { yes: true, zip: "C:\\tmp\\bản mới.zip" }, { yes: true, zip: "x.zip" }]);
+  });
+
+  it("AC-21 deploy/rollback trả mã thoát của use case và không in thêm dòng nào (use case tự in dần)", async () => {
+    const { deps } = setup();
+    expect(await runService(["deploy"], { ...deps, deploy: async () => 2 })).toEqual({ lines: [], exitCode: 2 });
+    expect(await runService(["rollback", "--yes"], { ...deps, rollback: async () => 1 })).toEqual({ lines: [], exitCode: 1 });
+  });
+
+  it("AC-21 rollback: chỉ --yes", async () => {
+    const { deps, rollbacks } = setup();
+    await runService(["rollback"], deps);
+    await runService(["rollback", "--yes"], deps);
+    expect(rollbacks).toEqual([{ yes: false }, { yes: true }]);
+  });
+
+  it("AC-21 cờ lạ, hai đường dẫn, lặp cờ, tham số cho rollback -> usage (có dòng deploy/rollback) exit 2, không chạy gì", async () => {
+    const { deps, deploys, rollbacks } = setup();
+    for (const argv of [["deploy", "--wat"], ["deploy", "a.zip", "b.zip"], ["deploy", "--yes", "--yes"], ["deploy", "--dir", "x"], ["rollback", "a.zip"], ["rollback", "--yes", "--yes"], ["rollback", "--force"]]) {
+      const r = await runService(argv, deps);
+      expect(r).toMatchObject(usageFail);
+      expect(r.lines.join("\n")).toMatch(/deploy \[/);
+      expect(r.lines.join("\n")).toMatch(/rollback \[--yes\]/);
+    }
+    expect(deploys).toEqual([]);
+    expect(rollbacks).toEqual([]);
   });
 });

@@ -1,5 +1,7 @@
 import { formatServiceLine } from "./domain/format-service-line.ts";
+import type { DeployRequest } from "./deploy-service.ts";
 import type { InstallRequest } from "./install-service.ts";
+import type { RollbackRequest } from "./rollback-service.ts";
 import type { ServiceResult } from "./service-result.ts";
 import { TaskSchedulerError } from "./task-scheduler.port.ts";
 
@@ -10,11 +12,17 @@ export const USAGE_LINES: readonly string[] = [
   "Cách dùng: service <lệnh>",
   "  install [--dir <thư mục>] [--port <số>] [--commit <hash>]   cài và chạy nền (chỉ từ thư mục nguồn, qua pnpm -s service)",
   "  start | stop | restart | status | uninstall",
+  "  deploy [<đường dẫn zip>] [--yes]   cài bản mới từ zip (mặc định: zip brigde-tools*.zip mới nhất trong Downloads)",
+  "  rollback [--yes]                   về bản trước một bước",
 ];
 
 export interface RunServiceDeps {
   readonly install: (request: InstallRequest) => Promise<ServiceResult>;
   readonly operate: Readonly<Record<OperateCommand, (installRoot: string) => Promise<ServiceResult>>>;
+  /** `deploy`: tự in từng dòng khi chạy (không gom cuối), trả mã thoát. */
+  readonly deploy: (request: DeployRequest) => Promise<0 | 1 | 2>;
+  /** `rollback`: như `deploy`. */
+  readonly rollback: (request: RollbackRequest) => Promise<0 | 1 | 2>;
   /** Thư mục cài dùng cho start/stop/restart/status/uninstall. */
   readonly installRoot: string;
   /** true khi chạy từ `<installRoot>\bridge-tools.cmd` (có `BRIDGE_TOOLS_ROOT`): lệnh `install` bị từ chối. */
@@ -48,6 +56,26 @@ function parseInstallFlags(args: readonly string[]): InstallRequest | null {
   };
 }
 
+/** Phân tích `deploy`: tối đa một đường dẫn (không bắt đầu bằng `--`), `--yes` tối đa một lần, vị trí bất kỳ; `null` = sai cú pháp. */
+function parseDeployFlags(args: readonly string[]): DeployRequest | null {
+  let zip: string | undefined;
+  let yes = false;
+  for (const arg of args) {
+    if (arg === "--yes") {
+      if (yes) return null;
+      yes = true;
+    } else if (arg.startsWith("--") || arg === "" || zip !== undefined) return null;
+    else zip = arg;
+  }
+  return { yes, ...(zip !== undefined ? { zip } : {}) };
+}
+
+/** Phân tích `rollback`: chỉ `--yes` (một lần). */
+function parseRollbackFlags(args: readonly string[]): RollbackRequest | null {
+  if (args.length === 0) return { yes: false };
+  return args.length === 1 && args[0] === "--yes" ? { yes: true } : null;
+}
+
 /** Điều phối `service <lệnh> [cờ]` (AC-20). Thuần theo `deps`: không đọc process, test bằng stub. Lỗi không lường trước thành một dòng FAIL (exit 1), không lộ stack. */
 export async function runService(argv: readonly string[], deps: RunServiceDeps): Promise<ServiceResult> {
   try {
@@ -64,6 +92,14 @@ async function dispatch(argv: readonly string[], deps: RunServiceDeps): Promise<
     if (deps.fromInstallDir) return { lines: [formatServiceLine("FAIL", "install", "run_from_source")], exitCode: 2 };
     const request = parseInstallFlags(rest);
     return request ? deps.install(request) : usage();
+  }
+  if (command === "deploy") {
+    const request = parseDeployFlags(rest);
+    return request ? { lines: [], exitCode: await deps.deploy(request) } : usage();
+  }
+  if (command === "rollback") {
+    const request = parseRollbackFlags(rest);
+    return request ? { lines: [], exitCode: await deps.rollback(request) } : usage();
   }
   const op = OPERATE_COMMANDS.find((c) => c === command);
   if (!op || rest.length > 0) return usage();
