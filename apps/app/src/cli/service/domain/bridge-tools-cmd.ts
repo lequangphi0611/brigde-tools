@@ -1,6 +1,6 @@
 /**
  * Nội dung `<installRoot>\bridge-tools.cmd` (lệnh vận hành). Đọc `current.txt`, chạy CLI `service` của release hiện hành
- * bằng `node --import tsx`, cwd `<release>\apps\app`.
+ * bằng `node --disable-warning=ExperimentalWarning --import tsx` (không in cảnh báo `node:sqlite`, Node ≥ 22.13), cwd `<release>\apps\app`.
  *
  * cmd.exe đọc .bat theo code page OEM, không phải UTF-8 (sửa theo review 020a, M1), nên:
  * - gốc cài lấy lúc chạy bằng `%~dp0` (bỏ `\` cuối), KHÔNG nhúng `installRoot` vào file;
@@ -33,7 +33,7 @@ export function bridgeToolsCmd(nodePath: string): string {
     'if defined OLDCP set "OLDCP=%OLDCP: =%"',
     'if defined OLDCP set "OLDCP=%OLDCP:.=%"',
     "chcp 65001 >nul",
-    `"${node}" --import tsx "%BRIDGE_TOOLS_ROOT%\\releases\\%CURRENT%\\apps\\app\\src\\cli\\service\\main.ts" %*`,
+    `"${node}" --disable-warning=ExperimentalWarning --import tsx "%BRIDGE_TOOLS_ROOT%\\releases\\%CURRENT%\\apps\\app\\src\\cli\\service\\main.ts" %*`,
     'set "RC=%ERRORLEVEL%"',
     "if defined OLDCP chcp %OLDCP% >nul",
     "exit /b %RC%",
