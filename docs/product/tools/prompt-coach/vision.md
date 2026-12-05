@@ -1,6 +1,6 @@
 # Vision — Prompt Coach (tool trong Bridge Tools)
 
-- Trạng thái: draft (discovery đã qua GATE 1; mục 11 "Phương án" chờ user chọn trước bước `roadmap`)
+- Trạng thái: draft (đã qua GATE 1, GATE 2; lộ trình ở [roadmap.md](roadmap.md), chờ duyệt)
 - Ngày: 2026-12-05
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017: tool registry, `tools/<tool>/features`)
 - Phụ thuộc định hướng: refactor cấu trúc (028) → **AI core dùng chung** (key theo người + proxy LiteLLM, epic `platform`, discovery riêng) → **prompt-coach** → auth/quyền → chatbot
@@ -20,8 +20,16 @@
 | 2026-12-05 | GATE 1: server = **laptop Windows của user**, chạy dạng service khi máy bật | user |
 | 2026-12-05 | GATE 1: **được phép** lưu prompt thô có code trên server | user |
 | 2026-12-05 | GATE 1: chatbot hướng dẫn **không thuộc** tool này | user |
+| 2026-12-05 | GATE 2: **A + C** vào lộ trình. C: spike skill `/coach` cục bộ, không phụ thuộc platform, chạy song song. A: tool trong app, dán tay, giữ hai điều kiện thiết kế (API JSON theo người; mỗi lượt review lưu phiên bản rubric + model) | user |
+| 2026-12-05 | GATE 2: **B** sang giai đoạn 2, dưới đường cắt, kèm cổng chuyển sang B | user |
+| 2026-12-05 | GATE 2: Q5, Q6, Q7 **để mở**, gắn vào story liên quan thành "câu hỏi mở theo story"; analyst phân tích sâu khi implement | user |
+| 2026-12-05 | GATE 2 (ngữ cảnh platform): HTTP trong LAN, chấp nhận key đi dạng rõ; thứ tự platform 028a/028b → mốc xem chung (đăng nhập, member chỉ xem theo board) → UI quản trị → AI core (LiteLLM, virtual key). Story prompt-coach đánh số từ **036** (028–035 dành cho platform) | user |
 
 ---
+
+## Lộ trình
+
+Theo mốc và story: [roadmap.md](roadmap.md).
 
 ## 1. Vấn đề
 
@@ -216,15 +224,17 @@ Cơ chế áp dụng lại (theo thứ tự đề xuất):
 
 Đã trả lời ở GATE 1 (2026-12-05, xem Nhật ký quyết định):
 - [x] Q1: đau = H1 + H2 (H3 để sau). `/insights` chưa thử → giả định G6 vẫn cần kiểm chứng, không chặn.
-- [x] Q2: spike skill `/coach` **chưa chốt**, chỉ là lựa chọn song song (phương án C, mục 11).
+- [x] Q2: spike skill `/coach` là lựa chọn song song (phương án C, mục 11); GATE 2 chốt **có làm**.
 - [x] Q3: được lưu prompt thô có code trên server (G4 xác nhận).
 - [x] Q6 (một phần): server = laptop Windows của user, chạy dạng service; LLM = LiteLLM, virtual key mỗi người.
 
-Còn mở (không chặn bước `options`, cần trước `roadmap`):
-1. **Q4 — Chọn phương án** ở mục 11 (A / B / C) và có làm spike C song song không.
-2. **Q5 — Hình thức chấm điểm và rubric:** checklist tiêu chí hay điểm tổng; có thêm quy ước team không. — *Khuyến nghị:* checklist, điểm tổng chỉ để tham khảo, không xếp hạng; rubric mặc định lấy từ best practices + vài tiêu chí team.
-3. **Q6 (phần còn lại) — Số member dự kiến và ngôn ngữ** viết prompt / ngôn ngữ phản hồi. — *Khuyến nghị:* phản hồi theo ngôn ngữ của prompt, mặc định tiếng Việt.
-4. **Q7 — Tín hiệu "đã sai"** cho vòng học (mục 11.1): chấp nhận người dùng tự báo + dán kết quả ở MVP không?
+Đã trả lời ở GATE 2:
+- [x] Q4: **A + C**, B giai đoạn 2.
+
+Còn mở theo quyết định GATE 2, gắn vào story trong [roadmap.md](roadmap.md) (mục "Câu hỏi mở theo story"):
+1. **Q5 — Hình thức chấm điểm và rubric:** checklist tiêu chí hay điểm tổng; có thêm quy ước team không. — *Khuyến nghị:* checklist, điểm tổng chỉ để tham khảo, không xếp hạng; rubric mặc định lấy từ best practices + vài tiêu chí team.
+2. **Q6 (phần còn lại) — Số member dự kiến và ngôn ngữ** viết prompt / ngôn ngữ phản hồi. — *Khuyến nghị:* phản hồi theo ngôn ngữ của prompt, mặc định tiếng Việt.
+3. **Q7 — Tín hiệu "đã sai"** cho vòng học (mục 11.1): chấp nhận người dùng tự báo + dán kết quả ở MVP không?
 
 ## 11. Phương án
 
