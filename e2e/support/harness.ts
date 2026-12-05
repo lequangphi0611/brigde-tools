@@ -107,6 +107,11 @@ export class Harness {
     const res = await this.api.post("/__test__/translator/outputs", { data: { outputs } });
     if (!res.ok()) throw new Error(`POST /__test__/translator/outputs failed: ${res.status()}`);
   }
+  /** Đặt BuildInfo của app fake (020a); `null` về mặc định `dev` (chạy từ mã nguồn). `reset` cũng về `dev`. */
+  async setBuildInfo(info: { version: string; commit: string | null } | null) {
+    const res = await this.api.post("/__test__/build-info", { data: info });
+    if (!res.ok()) throw new Error(`POST /__test__/build-info failed: ${res.status()}`);
+  }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }

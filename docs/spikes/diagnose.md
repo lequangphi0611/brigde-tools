@@ -388,3 +388,54 @@ Chạy `pnpm start` trên máy Windows thật vài phút. File log: `%LOCALAPPDA
 | L4 | Mở `/status` | Hiện đúng đường dẫn `app.log`; mở file bằng Notepad trong lúc app chạy rồi xem app vẫn ghi tiếp, không có `[log] FAIL` |
 | L5 | (tuỳ chọn) Nối file tới >1 MiB hoặc chờ lâu | Xuất hiện `app.1.log`; tối đa `app.log` + `app.1…4.log`; nếu đổi tên lỗi (EPERM/EBUSY do chương trình khác giữ file) thì đúng một dòng `[log] FAIL code=…` |
 | L6 | Rà file | Không có nội dung issue, bản dịch, stderr của gh/claude, stack trace |
+
+
+## Kiểm chạy nền (020a)
+
+Chạy trên máy Windows công ty, user thường (không admin), theo `docs/operations/README.md`. Điều kiện trước: Node, pnpm, `gh` đã đăng nhập, `GH_HOST` trong phiên cài, `config.json`, `config/claude-cli.local.json`. Gõ lại **chỉ** các dòng `[service]`, `[launcher]`, `[startup]` và kết luận ngắn (không gõ login, host, đường dẫn). Kết quả của các mục "Cần kiểm chứng" trong ADR-0026 (W1, W3, W7a, W7b) ghi vào ADR-0026 mục "Ghi nhận khi triển khai" rồi đổi trạng thái ADR sang Accepted khi đạt.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| W0 | Dừng `pnpm start` đang chạy trong terminal. Ghi `npm_execpath` của pnpm (`pnpm -s exec node -p "process.env.npm_execpath"`; đuôi `.exe` chạy thẳng, `.js/.cjs/.mjs` qua node, đuôi khác → `not_via_pnpm`). Tải zip, giải nén, `pnpm install`, `pnpm -s service install`; thử thêm một lần với `--dir` có chữ Việt (vd `C:\tools\Công cụ`) rồi `bridge-tools.cmd status` (cmd.exe đọc `.bat` theo code page OEM: file không nhúng đường dẫn cài, dùng `%~dp0` + `chcp 65001`) | `[service] OK install release=… port=4317`; `C:\tools\bridge-tools\releases\<id>` có `node_modules`, `apps\app\web\dist`, `build-info.json`, `config\claude-cli.local.json` |
+| W1 | (trong W0) User không phải admin | Đăng ký được task có trigger lúc đăng nhập. Không được → ghi `code=` của `step=register_task`, dừng, báo (Câu 4) |
+| W2 | `schtasks /query /tn "Bridge Tools" /xml` | Có `LogonTrigger` với `UserId` của mình, `ExecutionTimeLimit` `PT0S`, `DisallowStartIfOnBatteries` false, `StopIfGoingOnBatteries` false, `MultipleInstancesPolicy` IgnoreNew, không có `RestartOnFailure` |
+| W3 | Đăng xuất rồi đăng nhập lại | Sau ~30 s app tự chạy (mở `http://localhost:4317` được). Ghi lại: có thấy cửa sổ chớp không, bao lâu. Không có cửa sổ console nào ở lại. Task Manager: một `powershell.exe` + một `node.exe` launcher + một `node.exe` app |
+| W4 | Khởi động lại máy, đăng nhập | Như W3; `/status` poll chạy; `app.log` có `[startup] version=<id> commit=…`; job dở trước khi tắt máy được dịch tiếp (`[queue] START recovered=…`), không toast trùng |
+| W5 | Có issue mới trên board (hoặc chờ) | Toast tiếng Việt hiện khi app chạy bằng task; bấm toast mở `http://localhost:4317/issues/<id>` |
+| W6 | `/status` | Hiện phiên bản `<id>` (và commit nếu cài từ thư mục `brigde-tools-<sha>`); `GH_HOST` đúng (đã lấy từ `service.json`, không cần `setx`); `gh` OK trên /status khi app chạy bằng task (launcher bù `APPDATA`/`LOCALAPPDATA` nếu task thiếu) |
+| W7 | Khi đang dịch một job (`claude` có trong Task Manager): (a) `Stop-ScheduledTask -TaskName "Bridge Tools"` một mình, xem Task Manager, rồi (b) `bridge-tools.cmd stop` | (a) ghi lại: node app / `claude` có còn sống không (cập nhật ADR-0026 "Cần kiểm chứng"). (b) `[service] OK stop`; không còn `node.exe` app, `claude`, `gh` nào của app; `localhost:4317` không mở được |
+| W8 | `bridge-tools.cmd start`, rồi `status` | `[service] OK start …`; `status` `task=running app=up release=<id> version=<id>` |
+| W9 | Task đang chạy, mở terminal `pnpm start` trong thư mục nguồn | `[startup] FAIL already_running`, task không bị ảnh hưởng |
+| W10 | `bridge-tools.cmd stop`; `pnpm start` trong terminal; `bridge-tools.cmd start`; `status` | `start` → `FAIL start running_outside_task`; `status` có `note=running_outside_task`. Dừng `pnpm start`, `start` lại → OK |
+| W11 | Sửa `config.json` sai (vd `pollIntervalMin: 0`), `restart`, `status`, mở `service.log` | `start_timeout`; `status` `last_result=0x2:lỗi cấu hình`; `service.log` có `[startup] FAIL config_invalid field=pollIntervalMin`. Sửa lại, `restart` → OK |
+| W12 | (Laptop) rút sạc khi app đang chạy | App vẫn chạy |
+| W13 | `bridge-tools.cmd uninstall` | `[service] OK uninstall`; Task Scheduler không còn "Bridge Tools"; app không chạy; `dataDir` nguyên vẹn. Xoá tay `C:\tools\bridge-tools` được (không có file bị khoá) |
+| W14 | Rà output các lệnh | Dòng `[service] FAIL …` không có đường dẫn, `GH_HOST`, login |
+
+Ghi chú theo review (không sửa code): N4 task mặc định Priority 7 — dịch chậm thì cân nhắc đăng ký với `-Priority 5/6`; N5 `user` lấy từ `USERDOMAIN\USERNAME` có thể sai trên máy Entra ID (so với `whoami` nếu `register_task` lỗi); N8 `stop` đúng lúc launcher vừa khởi động có thể race (chạy lại `status`/`stop`).
+
+W1 hoặc W3 không đạt: ghi Workflow log trong `docs/features/020a-background-service/spec.md`, báo user (phương án lùi: lối tắt Startup folder hoặc `conhost --headless`, story riêng).
+
+## Kiểm deploy (020b)
+
+Chạy trên máy Windows công ty, user thường, sau khi cài theo `docs/operations/README.md` (bản đã có `deploy`). Điều kiện trước: bản cài chạy được (`bridge-tools.cmd status` → `app=up`), có ít nhất một zip bản mới hơn tải về qua trình duyệt. Gõ lại **chỉ** các dòng `[deploy]`, `[rollback]`, `[service]` và kết luận ngắn (không gõ login, host, đường dẫn). Kết quả của các mục "Cần kiểm chứng" trong ADR-0027 (D0, D1, D2, D3, D4, D6, D10) ghi vào ADR-0027 mục "Ghi nhận khi triển khai" rồi đổi trạng thái ADR sang Accepted khi đạt.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| D0 | Bản đang cài là 020a (chưa có `deploy`): `bridge-tools.cmd uninstall`, giải nén zip có 020b, `pnpm install`, `pnpm -s service install` | `[service] OK install …`; Desktop (cả khi Desktop nằm trong OneDrive) có `Deploy Bridge Tools.cmd`; dữ liệu cũ còn (Inbox như trước) |
+| D1 | Tải zip mới bằng Edge (và Chrome nếu có) vào Downloads; ghi lại Downloads có bị chuyển hướng không | Bấm đúp lối tắt: dòng INFO đúng tên file và giờ tải (so với giờ tải thật trong trình duyệt), hỏi `Deploy file này? (y/N)`, chữ Việt hiển thị đúng; trả `n` → `CANCEL`, cửa sổ chờ bấm phím |
+| D2 | Bấm lại, trả `y` | Các dòng STEP lần lượt; app vẫn mở được trong lúc `pnpm_install`/`pnpm_build`; `[deploy] OK release=<mới> previous=<cũ>`; `/status` hiện phiên bản mới; app dừng bao lâu (ghi lại); `--strip-components` đúng (`releases\<id>\package.json` có, không có lớp `brigde-tools-main\`) |
+| D3 | Chép zip, cắt đôi file (`fsutil file seteof <file> <nửa kích thước>`), `bridge-tools.cmd deploy <file cắt>` | `[deploy] FAIL zip_corrupt` (tar thoát ≠ 0), không tạo release |
+| D4 | Trong cửa sổ mới (không qua pnpm) `bridge-tools.cmd deploy` với zip mới hơn | `pnpm install` chạy qua `cmd /c pnpm` (corepack hoặc pnpm toàn cục); ghi lại `npm_execpath` có/không; nếu `exit=9009` thì ghi PATH có pnpm không |
+| D5 | Deploy lại đúng zip vừa deploy | `FAIL already_deployed` |
+| D6 | Có Git for Windows trong PATH (`where tar` ra GNU tar trước) | Deploy vẫn giải nén được (dùng `System32\tar.exe`) |
+| D7 | Đang dịch một job thì deploy | Sau OK: job dịch tiếp (`[queue] START recovered=…`), không toast trùng; `backups\app-*.db` mở được (DB Browser hoặc `sqlite3`) |
+| D8 | Làm bản mới hỏng có chủ đích: giải nén zip, thêm `process.exit(1)` vào đầu `apps\app\src\main.ts`, nén lại thành `brigde-tools-broken.zip` (giữ một thư mục gốc), `bridge-tools.cmd deploy <file>` | `FAIL step=start reason=start_timeout rollback=ok`; `/status` về phiên bản cũ; `releases\<mới>` bị xoá; dữ liệu nguyên vẹn |
+| D9 | `bridge-tools.cmd rollback` sau D2 (bản mới không thêm migration) | `INFO … db=keep`, hỏi; `y` → `[rollback] OK … db=kept`; dữ liệu ghi sau deploy còn |
+| D10 | Deploy bản có migration mới, dùng vài phút (đánh dấu đã đọc vài issue), rồi `rollback` | `db=restore backup_at=…`, `WARN data_loss`; `OK … db=restored` + `backup=`; trạng thái đọc trở về lúc deploy |
+| D11 | `rollback` lần nữa | `FAIL no_previous` |
+| D12 | Deploy ba lần liên tiếp (zip tải mới mỗi lần) | Còn đúng 3 thư mục trong `releases` (gồm hiện hành + trước), `backups` ≤ 4 file; xoá được thư mục cũ (không bị khoá) |
+| D13 | Bấm đúp lối tắt hai lần nhanh | Cửa sổ thứ hai `FAIL deploy_in_progress` (sau khi trả lời hoặc ngay lúc kiểm) |
+| D14 | `bridge-tools.cmd uninstall` | Lối tắt Desktop bị xoá; `dataDir\backups` còn |
+
+Ghi chú: Dòng `[rollback] FAIL task_disabled` (task bị tắt) chưa có trong bảng spec, kiểm khi tiện.

@@ -34,9 +34,9 @@ function safeCode(e: unknown): string {
 
 /**
  * Khoá một instance theo dataDir (ADR-0015): khoá độc quyền SQLite trên `<dataDir>/instance.lock`, giữ tới `release()`
- * hoặc tới khi process chết (OS nhả). Không xoá file.
+ * hoặc tới khi process chết (OS nhả). Không xoá file. `fileName` mặc định `instance.lock` (020b dùng thêm `deploy.lock`, ADR-0027).
  */
-export function acquireInstanceLock(dataDir: string, clock: Clock): InstanceLockResult {
+export function acquireInstanceLock(dataDir: string, clock: Clock, fileName = "instance.lock"): InstanceLockResult {
   let db: DatabaseSync | undefined;
   const closeQuietly = () => {
     try {
@@ -47,7 +47,7 @@ export function acquireInstanceLock(dataDir: string, clock: Clock): InstanceLock
     db = undefined;
   };
   try {
-    db = new DatabaseSync(path.join(dataDir, "instance.lock"));
+    db = new DatabaseSync(path.join(dataDir, fileName));
     db.exec("PRAGMA busy_timeout = 0");
     db.exec("PRAGMA locking_mode = EXCLUSIVE");
     db.exec("BEGIN EXCLUSIVE");

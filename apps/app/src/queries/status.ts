@@ -1,3 +1,4 @@
+import type { BuildInfo } from "../shared/infrastructure/build-info.ts";
 import type { Clock } from "../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
@@ -56,6 +57,8 @@ export interface StatusView {
   readonly problems: readonly StatusProblem[];
   /** Đường dẫn file log (nhánh thật); null ở fake. */
   readonly logFile: string | null;
+  /** Phiên bản đã cài (020a): `dev` = chạy từ mã nguồn, `unknown` = `build-info.json` hỏng. */
+  readonly build: BuildInfo;
 }
 
 export interface StatusSummaryView {
@@ -76,6 +79,8 @@ export interface StatusQueryDeps {
   readonly ghHost: string;
   readonly claudeCliConfigPath: string;
   readonly logFile: string | null;
+  /** Thông tin bản dựng (020a); hàm để harness đổi được giữa các request. */
+  readonly buildInfo: () => BuildInfo;
 }
 
 /**
@@ -128,6 +133,7 @@ export class StatusQuery {
       lastEngineRun: engine,
       problems: this.problems(env, lastPoll, overdue, engine),
       logFile: deps.logFile,
+      build: deps.buildInfo(),
     };
   }
 

@@ -6,6 +6,8 @@ import { ClaudeBlock } from "./ClaudeBlock.tsx";
 import { GithubBlock } from "./GithubBlock.tsx";
 import { PollBlock } from "./PollBlock.tsx";
 import { QueueBlock } from "./QueueBlock.tsx";
+import { buildLabel } from "./build-label.ts";
+import type { StatusDto } from "./api.ts";
 import { useRecheck } from "./use-recheck.ts";
 import { useStatus } from "./use-status.ts";
 import styles from "./StatusPage.module.css";
@@ -69,9 +71,25 @@ export function StatusPage() {
               File log: <code>{data.logFile}</code>
             </p>
           ) : null}
+          <BuildLine build={data.build} />
         </div>
       ) : null}
     </PageLayout>
+  );
+}
+
+function BuildLine({ build }: { readonly build: StatusDto["build"] }) {
+  const label = buildLabel(build);
+  return (
+    <p className="t-meta">
+      Phiên bản: <span data-testid="status-build-version">{label.version}</span>
+      {label.commit !== null ? (
+        <>
+          {" "}
+          (commit <code data-testid="status-build-commit">{label.commit}</code>)
+        </>
+      ) : null}
+    </p>
   );
 }
 

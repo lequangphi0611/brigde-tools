@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Deps } from "./composition-root.ts";
 import { wireMain } from "./main-wiring.ts";
 import { StorageError } from "./shared/infrastructure/sqlite/storage-error.ts";
+import type { BuildInfo } from "./shared/infrastructure/build-info.ts";
 import type { StartupResult } from "./startup.ts";
 
 const clock = { now: () => new Date("2026-12-01T00:00:00.000Z") };
@@ -9,7 +10,7 @@ const checkEnvironment = async () => ({}) as never;
 const environmentChecks = { run: async () => ({}) as never };
 const fakeDeps = (extra: object = {}) => ({ storage: { close() {} }, environmentChecks, checkEnvironment, ...extra }) as unknown as Deps;
 
-function setup(mode: string | undefined, started?: StartupResult) {
+function setup(mode: string | undefined, started?: StartupResult, buildInfo: BuildInfo = { version: "dev", commit: null }) {
   const created: string[] = [];
   const out: string[] = [];
   const written: string[] = [];
@@ -20,6 +21,7 @@ function setup(mode: string | undefined, started?: StartupResult) {
     startup: () => started ?? { ok: false, lines: ["x"], exitCode: 1 },
     createFileLog: (o) => (created.push(o.dir), { filePath: `${o.dir}/app.log`, write: (l) => void written.push(l) }),
     clock,
+    buildInfo,
     out: (l) => void out.push(l),
     buildDeps: ((m: string | undefined, real: unknown) => (built.push({ mode: m, real }), fakeDeps(m === "fake" ? { harness: {} } : {}))) as never,
   });
@@ -51,8 +53,8 @@ describe("wireMain (009 AC-25…AC-29)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     result.log("[poll] hi");
-    expect(out).toEqual(["[poll] hi"]);
-    expect(written).toEqual(["[poll] hi"]);
+    expect(out).toEqual(["[startup] version=dev commit=none", "[poll] hi"]);
+    expect(written).toEqual(["[startup] version=dev commit=none", "[poll] hi"]);
     expect((built[0]?.real as { logFile: string }).logFile).toBe("/data/logs/app.log");
     expect(result.lifecycleDeps.checkEnvironment).toBe(checkEnvironment);
     expect(result.lifecycleDeps.instanceLock).toBeDefined();
@@ -77,6 +79,7 @@ describe("wireMain (009 AC-25…AC-29)", () => {
       startup: () => started,
       createFileLog: (o) => ({ filePath: `${o.dir}/app.log`, write: () => {} }),
       clock,
+      buildInfo: { version: "dev", commit: null },
       out: () => {},
       buildDeps: (() => {
         throw new StorageError("open_failed", "ghi project lỗi", { sqliteCode: 13 });
@@ -90,8 +93,46 @@ describe("wireMain (009 AC-25…AC-29)", () => {
     const calls: string[] = [];
     const started = { ok: true, dataDir: "/data", config: {}, storage: { close: () => void calls.push("close") }, instanceLock: { release: () => void calls.push("release") } } as unknown as StartupResult;
     expect(() =>
-      wireMain({ mode: undefined, port: 1, startup: () => started, createFileLog: (o) => ({ filePath: o.dir, write: () => {} }), clock, out: () => {}, buildDeps: (() => { throw new Error("boom"); }) as never }),
+      wireMain({ mode: undefined, port: 1, startup: () => started, createFileLog: (o) => ({ filePath: o.dir, write: () => {} }), clock, buildInfo: { version: "dev", commit: null }, out: () => {}, buildDeps: (() => { throw new Error("boom"); }) as never }),
     ).toThrow("boom");
     expect(calls).toEqual(["close", "release"]);
+  });
+});
+
+describe("wireMain dòng phiên bản (020a AC-2)", () => {
+  it("là dòng đầu tiên, sau khi mở file log và trước khi dựng deps; commit cắt 7 ký tự", () => {
+    const order: string[] = [];
+    const out: string[] = [];
+    const written: string[] = [];
+    wireMain({
+      mode: undefined,
+      port: 4317,
+      startup: () => okStart,
+      createFileLog: (o) => (order.push("open-log"), { filePath: `${o.dir}/app.log`, write: (l) => void (order.push("write"), written.push(l)) }),
+      clock,
+      buildInfo: { version: "20261203-101500", commit: "abc1234def" },
+      out: (l) => void out.push(l),
+      buildDeps: (() => (order.push("build"), fakeDeps())) as never,
+    });
+    expect(out).toEqual(["[startup] version=20261203-101500 commit=abc1234"]);
+    expect(written).toEqual(out);
+    expect(order).toEqual(["open-log", "write", "build"]);
+  });
+
+  it("commit null → none", () => {
+    const { out } = setup(undefined, okStart, { version: "20261203-101500", commit: null });
+    expect(out).toEqual(["[startup] version=20261203-101500 commit=none"]);
+  });
+
+  it("startup FAIL: không in dòng version, không mở file log", () => {
+    const { out, written, created } = setup(undefined, undefined, { version: "20261203-101500", commit: "abc1234" });
+    expect(out).toEqual([]);
+    expect(written).toEqual([]);
+    expect(created).toEqual([]);
+  });
+
+  it("fake: không in dòng version", () => {
+    const { out } = setup("fake");
+    expect(out).toEqual([]);
   });
 });

@@ -7,6 +7,7 @@ import type { ToastDispatcher } from "../contexts/notification/application/toast
 import { z } from "zod";
 import { CLI_CONFIG_FIELDS } from "@app/core-translate";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
+import type { HarnessBuildInfo } from "./harness-build-info.ts";
 import type { HarnessProjects } from "./harness-projects.ts";
 import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
@@ -66,6 +67,8 @@ const claudeCliCheckSchema = z.union([
   z.object({ status: z.literal("not_runnable"), reason: z.enum(["not_found", "timeout", "process_failed"]) }).strict(),
 ]);
 
+const buildInfoSchema = z.object({ version: z.string().min(1), commit: z.string().min(1).nullable() }).strict();
+
 export function testHarnessRoutes(deps: {
   storage: Database;
   github: FakeGitHub;
@@ -78,6 +81,7 @@ export function testHarnessRoutes(deps: {
   translationWorker: TranslationWorker;
   scriptedTranslator: ScriptedTranslator;
   toastDispatcher: ToastDispatcher;
+  buildInfo: HarnessBuildInfo;
 }) {
   const r = new Hono();
   r.post("/reset", async (c) => {
@@ -91,6 +95,7 @@ export function testHarnessRoutes(deps: {
     deps.claudeCliProbe.reset();
     deps.environmentChecks.reset();
     clearAllTables(deps.storage);
+    deps.buildInfo.reset();
     deps.projects.reset(); // bảng project vừa bị xoá: nạp lại org:fake/1 (013a)
     return c.json({ ok: true });
   });
@@ -110,6 +115,26 @@ export function testHarnessRoutes(deps: {
     const body = claudeCliCheckSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "bad_request" }, 400);
     deps.claudeCliProbe.set(body.data as Parameters<ScriptedClaudeCliProbe["set"]>[0]);
+    return c.json({ ok: true });
+  });
+  /** Đặt BuildInfo của app fake (020a): body `{ version, commit }` hoặc `null`/rỗng (về `dev`); sai dạng → 400; `/reset` về `dev`. */
+  r.post("/build-info", async (c) => {
+    const text = await c.req.text();
+    let raw: unknown = null;
+    if (text.trim() !== "") {
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        return c.json({ error: "invalid_json" }, 400);
+      }
+    }
+    if (raw === null) {
+      deps.buildInfo.set(null);
+      return c.json({ ok: true });
+    }
+    const body = buildInfoSchema.safeParse(raw);
+    if (!body.success) return c.json({ error: "invalid_body" }, 400);
+    deps.buildInfo.set(body.data);
     return c.json({ ok: true });
   });
   r.post("/clock", async (c) => {

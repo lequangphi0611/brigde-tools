@@ -5,6 +5,7 @@ import { createLifecycle } from "./lifecycle.ts";
 import { createApp } from "./server/app.ts";
 import { startup } from "./startup.ts";
 import { createFileLineLog } from "./shared/infrastructure/logging/file-line-log.ts";
+import { readBuildInfo } from "./shared/infrastructure/build-info.ts";
 import { systemClock } from "./shared/ports/clock.port.ts";
 
 const port = Number(process.env.PORT ?? 4317);
@@ -16,6 +17,7 @@ const wired = wireMain({
   startup: () => startup({ env: process.env, platform: process.platform, homedir: homedir() }),
   createFileLog: createFileLineLog,
   clock: systemClock,
+  buildInfo: readBuildInfo(),
   out: (line) => console.log(line),
 });
 if (!wired.ok) {

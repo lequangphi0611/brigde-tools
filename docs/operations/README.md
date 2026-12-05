@@ -1,0 +1,283 @@
+# Vận hành Bridge Tools (chạy nền trên Windows)
+
+Tài liệu cho người cài và chạy app trên máy Windows (user thường, không cần admin). App chạy nền bằng một task của Task Scheduler tên `Bridge Tools`, tự chạy khi bạn đăng nhập Windows, giao diện ở `http://localhost:4317`. Thiết kế: `docs/architecture/adr/0026-*.md` (chạy nền) và `docs/architecture/adr/0027-*.md` (deploy từ zip), spec: `docs/features/020a-background-service/spec.md`, `docs/features/020b-deploy-from-zip/spec.md`.
+
+## Chuẩn bị
+
+Cần có trước khi cài:
+
+1. **Node.js ≥ 22.13** và **pnpm** (`corepack enable` hoặc cài pnpm riêng). Kiểm: `node -v`, `pnpm -v`.
+2. **`gh` (GitHub CLI) đã đăng nhập vào máy chủ GitHub của bạn** kèm scope `read:project`:
+   `gh auth login --hostname <host>` rồi `gh auth refresh -s read:project --hostname <host>`.
+3. **Biến `GH_HOST`** = hostname GitHub Enterprise (vd `github.example.co.jp`). Đặt trong **phiên PowerShell dùng để cài**: `$env:GH_HOST = "<host>"`. Lệnh cài chép giá trị này vào `service.json` của bản cài, task nền không cần `setx`.
+4. **`<dataDir>\config.json`** với `dataDir` mặc định `%LOCALAPPDATA%\gh-issue-translator` (hoặc theo `APP_DATA_DIR` nếu bạn đặt, cũng trong phiên cài). Phải có file (có thể chỉ là `{}`: app chạy không project, thêm project sau bằng trang `/onboarding`). Ví dụ có project:
+   ```json
+   { "projects": [ { "owner": "<org hoặc user>", "ownerType": "org", "number": 1, "closedStatuses": ["Done"] } ], "pollIntervalMin": 5 }
+   ```
+   Chi tiết các khoá: `docs/spikes/diagnose.md`, mục "Kiểm poller".
+5. **`config/claude-cli.local.json`** trong thư mục nguồn (chép từ `config/claude-cli.example.json`, sửa `command` thành đường dẫn tuyệt đối tới `claude.exe`). File này không có trong zip GitHub. Lệnh cài chép mọi `config/*.local.json` vào bản cài. Thiếu file: cài vẫn chạy nhưng in `[service] WARN claude_config_missing` và job dịch chờ `not_configured`.
+
+## Cài lần đầu
+
+Cài lần đầu từ zip tải tay. Các lần cập nhật sau dùng lệnh `deploy` (mục "Deploy: cập nhật bản mới").
+
+> **Đang chạy bản 020a cài riêng (trước khi có `deploy`)?** Bản đó chưa có lệnh `deploy`: gỡ (`bridge-tools.cmd uninstall`) rồi cài lại theo mục này từ zip mới (xem "Cập nhật lần đầu từ bản 020a"). Khuyến nghị: cài lần đầu **sau khi** PR 020a + 020b đã merge, để bản cài đầu tiên đã có `deploy`, `rollback` và lối tắt Desktop.
+
+```powershell
+# 1. Giải nén zip vào một thư mục (tên dạng brigde-tools-<sha> thì commit được ghi vào phiên bản)
+cd <thư mục đã giải nén>
+pnpm install
+# 2. Đặt GH_HOST (và config.json, config/claude-cli.local.json như mục Chuẩn bị), rồi:
+$env:GH_HOST = "<host>"
+pnpm -s service install
+```
+
+Cờ của `install`:
+
+| Cờ | Mặc định | Ý nghĩa |
+|---|---|---|
+| `--dir <thư mục>` | `C:\tools\bridge-tools` | Thư mục cài (`installRoot`). Phải là đường dẫn tuyệt đối trên ổ cục bộ (không UNC), không nằm trong hoặc chứa thư mục nguồn |
+| `--port <số>` | `4317` | Cổng của app, 1024–65535 |
+| `--commit <hash>` | lấy từ tên thư mục nguồn `brigde-tools-<sha>`, không có thì không ghi | 7–40 ký tự hex, hiện trên `/status` |
+
+Lệnh cài kiểm trước (không ghi gì nếu lỗi), chép mã nguồn vào `releases\<id>`, chạy `pnpm install --frozen-lockfile` và `pnpm build` trong đó, đăng ký task, chạy task rồi chờ app trả lời tối đa 60 giây. Thành công in:
+
+```
+[service] OK install release=<id> port=4317
+[service] dir=C:\tools\bridge-tools
+```
+
+Cài xong, lệnh ghi thêm lối tắt **`Deploy Bridge Tools.cmd`** lên Desktop (bấm đúp để deploy bản mới, xem mục Deploy); không ghi được thì in `[service] WARN desktop_shortcut_failed` và kết quả vẫn là OK (deploy bằng `bridge-tools.cmd deploy` như thường).
+
+Phải cài từ thư mục nguồn bằng `pnpm -s service install` (cần `pnpm` để gọi pnpm đúng cách). Dữ liệu (`app.db`, `config.json`, log của app) nằm ở `dataDir`, không nằm trong thư mục cài, cài hay gỡ không đụng tới.
+
+## Dừng, chạy, khởi động lại, tình trạng
+
+Dùng `bridge-tools.cmd` trong thư mục cài (ở PowerShell: `C:\tools\bridge-tools\bridge-tools.cmd <lệnh>`):
+
+| Lệnh | Việc làm | Dòng thành công |
+|---|---|---|
+| `stop` | Dừng task, dừng cứng mọi process app còn sót, chờ cổng hết app tối đa 15 giây | `[service] OK stop` (hoặc `OK stop already_stopped`) |
+| `start` | Chạy task, chờ app trả lời tối đa 60 giây | `[service] OK start release=<id> port=<n>` (hoặc `OK start already_running`) |
+| `restart` | `stop` rồi `start` | hai dòng OK |
+| `status` | Chỉ đọc, một dòng | `[service] STATUS task=<missing\|ready\|running\|disabled> app=<up\|down\|other> release=<id\|none> version=<…> port=<n> last_run=<ISO UTC\|never> last_result=<hex>:<giải nghĩa>` |
+| `uninstall` | Dừng rồi gỡ task | `[service] OK uninstall` |
+
+`status` có thêm `note=running_outside_task` khi app đang chạy mà không phải do task (vd `pnpm start` ở terminal). Exit code: 0 = OK, 2 = lỗi bạn sửa được (đầu vào, cấu hình, chưa cài), 1 = lỗi hệ thống.
+
+Task tự chạy khoảng 30 giây sau khi đăng nhập. App chết giữa chừng thì nằm im tới lần đăng nhập sau hoặc tới khi `start` (không tự khởi động lại).
+
+## Chạy song song với `pnpm start`
+
+Mỗi `dataDir` chỉ cho một instance. Đang có app chạy nền thì `pnpm start` ở terminal in `[startup] FAIL already_running` và không ảnh hưởng gì. Muốn chạy bằng terminal: `bridge-tools.cmd stop` trước. Ngược lại, `pnpm start` đang chạy thì `bridge-tools.cmd start` báo `FAIL start running_outside_task`: tắt `pnpm start` rồi `start` lại.
+
+## Gỡ
+
+```powershell
+C:\tools\bridge-tools\bridge-tools.cmd uninstall
+```
+
+In `[service] OK uninstall`, dòng `[service] dir=<thư mục cài>` và `[service] WARN remove_dir_manually`: lệnh không xoá thư mục cài, hãy xoá tay thư mục đó nếu không dùng nữa (chạy `uninstall` từ chính thư mục cài thì xoá sau khi lệnh kết thúc). **Dữ liệu ở `dataDir` được giữ nguyên, gồm cả thư mục `backups` (bản sao DB của deploy).** Lối tắt `Deploy Bridge Tools.cmd` trên Desktop bị xoá nếu đúng là của lệnh cài này (file lạ cùng tên được giữ; không xoá được thì `[service] WARN desktop_shortcut_left`). Task không còn: `[service] OK uninstall already_removed`.
+
+## Xem log
+
+| Nơi | Nội dung |
+|---|---|
+| `<installRoot>\logs\service.log` | Dòng `[launcher] …` và stderr của app khi chạy bằng task (lỗi khởi động `[startup] FAIL …`, crash). Quay vòng khi > 1 MiB (giữ `service.log.1`) |
+| `<dataDir>\logs\app.log` | Dòng `[poll]`, `[queue]`, `[translate]`, `[toast]`, `[check]`, `[startup] version=…` của app đang chạy |
+| `http://localhost:4317/status` | Tình trạng `gh`, Claude CLI, poll, hàng đợi và **Phiên bản** đang chạy |
+
+## Xử lý sự cố
+
+Dòng `[service] FAIL …` không chứa đường dẫn hay `GH_HOST`; nếu cần, lệnh in thêm dòng riêng `[service] dir=…` / `[service] log=…`.
+
+### Lệnh `install`
+
+| Dòng | Nguyên nhân | Cách sửa |
+|---|---|---|
+| `FAIL install unsupported_platform` | Không phải Windows | Chạy trên máy Windows |
+| `FAIL install not_via_pnpm` | Không chạy qua pnpm | Dùng `pnpm -s service install` |
+| `FAIL install gh_host_unset` | Phiên chưa có `GH_HOST` | `$env:GH_HOST = "<host>"` rồi cài lại |
+| `FAIL install config_missing` | Chưa có `<dataDir>\config.json` | Tạo file (tối thiểu `{}`) |
+| `FAIL install config_invalid field=<f>` | `config.json` sai tại khoá `<f>` (`APP_DATA_DIR` = đường dẫn dữ liệu không hợp lệ) | Sửa khoá đó (xem `docs/spikes/diagnose.md`) |
+| `FAIL install install_dir_invalid reason=<r>` | `relative` (không tuyệt đối), `unc` (đường dẫn mạng), `inside_source` / `contains_source` (lồng với thư mục nguồn) | Chọn `--dir` khác, ví dụ `C:\tools\bridge-tools` |
+| `FAIL install port_invalid` | `--port` ngoài 1024–65535 hoặc không phải số | Sửa `--port` |
+| `FAIL install commit_invalid` | `--commit` không phải 7–40 ký tự hex | Sửa hoặc bỏ cờ |
+| `FAIL install already_installed` | Task `Bridge Tools` đã tồn tại | `bridge-tools.cmd uninstall` rồi cài lại (cập nhật bản: dùng `deploy`) |
+| `FAIL install app_running port=<n>` | Đã có app chạy trên cổng (vd `pnpm start`) | Tắt app đó rồi cài lại |
+| `FAIL install port_in_use port=<n>` | Chương trình khác chiếm cổng | Đổi `--port` hoặc tắt chương trình đó |
+| `FAIL install step=copy` / `write_files` | Không chép/ghi được file (ổ đầy, thiếu quyền, file bị khoá) | Sửa lỗi ổ đĩa/quyền; thư mục release dở dang đã được dọn (nếu không, lệnh in `dir=` để xoá tay) |
+| `FAIL install step=pnpm_install` / `pnpm_build exit=<n>` | `pnpm install --frozen-lockfile` hoặc `pnpm build` trong bản cài lỗi (mạng, registry, proxy) | Mở `<thư mục cài>\logs\install.log` (lệnh in `log=`; file nằm ngoài release nên còn sau khi dọn); chạy lại; thử `pnpm install` trong thư mục nguồn |
+| `FAIL install step=register_task code=<mã>` | Task Scheduler từ chối tạo task (`access_denied` hoặc mã HRESULT: chính sách công ty chặn) | Báo quản trị viên; các file đã ghi được giữ, cài lại sau khi được cấp quyền |
+| `FAIL install step=run_task code=<mã>` | Đăng ký được nhưng không chạy được task | Xem `code=`; thử `bridge-tools.cmd start`; task vẫn được đăng ký |
+| `FAIL install step=start_timeout` | App không trả lời trong 60 giây | Mở `service.log` (lệnh in `log=`); task vẫn được đăng ký, dùng `status`/`stop`/`uninstall` |
+| `WARN claude_config_missing` | Thiếu `config/*.local.json` trong thư mục nguồn | Tạo `config/claude-cli.local.json` rồi cài lại (sau `uninstall`), hoặc chép file vào `releases\<id>\config\` rồi `restart` |
+
+### Lệnh vận hành
+
+| Dòng | Nguyên nhân | Cách sửa |
+|---|---|---|
+| `FAIL start\|stop not_installed` | Chưa cài, hoặc `service.json`/task không có | `pnpm -s service install` |
+| `FAIL start task_disabled` | Task bị tắt trong Task Scheduler | Bật lại task "Bridge Tools" trong Task Scheduler |
+| `FAIL start running_outside_task port=<n>` | Có app khác (thường là `pnpm start`) đang chạy trên cổng | Tắt app đó rồi `start` |
+| `FAIL start port_in_use port=<n>` | Chương trình khác chiếm cổng | Tắt chương trình đó hoặc cài lại với `--port` khác |
+| `FAIL start run_task code=<mã>` | Task Scheduler từ chối chạy task | Xem `code=`; báo quản trị viên nếu `access_denied` |
+| `FAIL start start_timeout` | App không trả lời trong 60 giây | `service.log` (dòng `log=`), xem bảng `last_result` bên dưới |
+| `FAIL stop stop_timeout port=<n>` | Sau 15 giây cổng vẫn có app | Thử lại `stop`; xem Task Manager tìm `node.exe` còn sót |
+| `FAIL uninstall unregister_failed code=<mã>` | Không gỡ được task | Xem `code=`; gỡ tay trong Task Scheduler |
+| `WARN stop_timeout` (trong `uninstall`) | Không dừng được app nhưng task vẫn được gỡ | Tắt `node.exe` còn sót bằng Task Manager |
+| `FAIL <lệnh> task_scheduler code=powershell_not_found` | Không tìm thấy `powershell.exe` | Kiểm biến `SystemRoot`/PATH |
+| `FAIL <lệnh> task_scheduler code=<mã>` / `unexpected` | Lỗi Task Scheduler/lỗi lạ | Chạy lại; báo kèm `code=` |
+| `FAIL install run_from_source` | Chạy `bridge-tools.cmd install` từ thư mục cài | Cài từ thư mục nguồn bằng `pnpm -s service install` |
+| `FAIL usage` | Thiếu lệnh, lệnh lạ hoặc cờ lạ | Đọc phần "Cách dùng" in ngay phía trên |
+| `FAIL current_missing` / `release_missing` (từ `bridge-tools.cmd`) | Thư mục cài thiếu `current.txt` hoặc bản hiện hành | Cài lại |
+
+### `[launcher] FAIL …` trong `service.log` (launcher thoát mã 3)
+
+| Mã | Nguyên nhân | Cách sửa |
+|---|---|---|
+| `service_config` | `service.json` thiếu hoặc hỏng | Gỡ rồi cài lại |
+| `current_missing` / `release_invalid` | `current.txt` thiếu hoặc id không đúng dạng `YYYYMMDD-HHmmss` | Gỡ rồi cài lại |
+| `release_missing` | Thư mục `releases\<id>` không còn | Gỡ rồi cài lại (đừng xoá tay trong `releases`) |
+| `build_missing` | Thiếu `apps\app\web\dist\index.html` hoặc `main.ts` trong bản cài | Gỡ rồi cài lại |
+
+Lỗi của app (`[startup] FAIL gh_host_unset`, `config_invalid field=…`, `already_running`, `[storage] FAIL …`) cũng nằm trong `service.log`.
+
+### `last_result` trong `status`
+
+| Giá trị | Nghĩa | Cách sửa |
+|---|---|---|
+| `0x0:đã chạy xong` | App đã thoát bình thường | `start` nếu cần |
+| `0x1:app thoát mã 1` | `already_running`, `port_in_use`, lỗi lưu trữ hoặc crash | `service.log` |
+| `0x2:lỗi cấu hình` | `[startup] FAIL gh_host_unset / config_missing / config_invalid …` | Sửa theo dòng trong `service.log`, rồi `restart` (đổi `GH_HOST`: sửa `service.json` hoặc gỡ và cài lại) |
+| `0x3:launcher không chạy được release` | Xem bảng `[launcher] FAIL` | như trên |
+| `0x41301:vẫn đang chạy` | Task đang chạy | Bình thường khi app đang chạy |
+| `0x41303:chưa chạy lần nào` | Task chưa được khởi động | `start`, hoặc đăng xuất rồi đăng nhập lại |
+| `0x41306:bị dừng giữa chừng` | Task bị dừng (vd `stop`) | Bình thường sau `stop` |
+| `0x4` | Task chạy nhưng `node.exe` đã bị xoá/di chuyển (Node được gỡ hoặc nâng cấp sang thư mục khác) | Cài lại Node rồi `uninstall` và cài lại từ thư mục nguồn |
+| `0x80070002` / `0x8007010b` | Không tìm thấy `powershell.exe`/script, hoặc thư mục làm việc không hợp lệ (đã xoá/di chuyển thư mục cài) | Gỡ rồi cài lại |
+| `0x80070005` / `0x80070569` | Bị từ chối quyền / user không được phép logon cho task (chính sách) | Báo quản trị viên |
+
+### Tình huống khác
+
+- **Cửa sổ chớp lúc đăng nhập:** action chạy PowerShell `-WindowStyle Hidden`, có thể chớp rất ngắn. Nếu khó chịu, báo lại để đổi action (story riêng).
+- **GH_HOST sai / đổi host:** sửa `env.GH_HOST` trong `<installRoot>\service.json` rồi `restart`, hoặc gỡ và cài lại với `GH_HOST` mới.
+- **Toast không hiện / không dịch:** xem `/status` (khối `gh`, Claude CLI) và mục "Kiểm chạy nền" trong `docs/spikes/diagnose.md`.
+- **Xoá được thư mục cài không:** được, sau `uninstall`. Nếu Windows báo file đang bị dùng thì còn `node.exe` của app: chạy lại `stop`.
+
+## Cập nhật lần đầu từ bản 020a
+
+`bridge-tools.cmd` chạy CLI của **bản đang cài**; bản cài bằng 020a riêng chưa có lệnh `deploy` (in `[service] FAIL usage`). Chỉ lần chuyển lên bản có `deploy` đi đường cài lại (dữ liệu ở `dataDir` không bị đụng):
+
+```powershell
+C:\tools\bridge-tools\bridge-tools.cmd uninstall
+# giải nén zip mới, cd vào thư mục đó
+pnpm install
+$env:GH_HOST = "<host>"
+pnpm -s service install
+```
+
+Cài xong có lối tắt `Deploy Bridge Tools.cmd` trên Desktop; từ lần sau chỉ cần `deploy`. Nếu bản đang cài đã có `deploy` mà logic deploy của nó có lỗi, đường vòng là chạy deploy bằng code mới từ thư mục giải nén: `pnpm -s service deploy <zip>` (dùng thư mục cài mặc định `C:\tools\bridge-tools`) hoặc cài lại như trên. `bridge-tools.cmd` không bao giờ được `deploy` ghi lại (cmd.exe đọc file đang chạy theo vị trí byte); đổi mẫu `bridge-tools.cmd` = cài lại.
+
+## Deploy: cập nhật bản mới
+
+1. Tải zip bản mới từ GitHub (nút Code > Download ZIP) bằng trình duyệt; zip vào thư mục Downloads (tên `brigde-tools*.zip`, vd `brigde-tools-main (1).zip`). Đợi tải xong hẳn (file đang tải có đuôi `.crdownload`/`.part` nên không bị chọn nhầm).
+2. Bấm đúp **`Deploy Bridge Tools.cmd`** trên Desktop, hoặc chạy:
+
+   ```powershell
+   C:\tools\bridge-tools\bridge-tools.cmd deploy [<đường dẫn zip>] [--yes]
+   ```
+
+   **Đường dẫn zip phải đầy đủ** (vd `C:\Users\<bạn>\Downloads\brigde-tools-main.zip`, hoặc kéo-thả file zip vào cửa sổ lệnh để điền sẵn): `bridge-tools.cmd` chạy CLI ở thư mục của bản đang chạy nên đường dẫn tương đối bị hiểu sai; đường dẫn tương đối bị từ chối bằng `FAIL zip_path_not_absolute`. Không có đường dẫn: lấy zip `brigde-tools*.zip` mới nhất (theo giờ sửa file) trong Downloads (thư mục Downloads lấy từ Windows, kể cả khi bị chuyển hướng). `--yes`: không hỏi xác nhận. Từ thư mục nguồn chạy được `pnpm -s service deploy [zip] [--yes]` (cùng code).
+3. Lệnh in tên file zip, giờ tải, kích thước, commit, bản đang chạy rồi hỏi `Deploy file này? (y/N)`. Chỉ `y`/`yes` mới tiếp tục; trả lời khác (hoặc đóng cửa sổ) in `[deploy] CANCEL` và không ghi gì.
+4. Các bước (mỗi bước in `[deploy] STEP <tên>` ngay trước khi làm):
+   - **Dựng** khi bản cũ **vẫn chạy**: `extract`, `copy_config` (chép `config\*.local.json` từ bản đang chạy), `write_files`, `pnpm_install`, `pnpm_build` (vài phút; app vẫn dùng được). Lỗi ở đây: bản mới bị xoá, bản cũ không bị đụng.
+   - **Đổi bản**: `stop` (app dừng) → `backup` (sao lưu `app.db` vào `<dataDir>\backups\app-<YYYYMMDD-HHmmss>.db`) → `switch` (ghi `deploy.json`, `current.txt`, `launcher.mjs`) → `start` → `health_check` (app trả lời và `/api/status` báo đúng phiên bản mới). App chỉ dừng trong khoảng `stop` tới `start`: vài giây tới vài chục giây tuỳ cỡ DB.
+   - **Tự rollback** nếu từ `switch` trở đi bản mới không lên: dừng, khôi phục bản sao DB, trỏ lại bản cũ, chạy lại, xoá bản mới (`revert_stop`, `revert_restore`, `revert_switch`, `revert_start`, `revert_health_check`). Kết thúc `[deploy] FAIL step=<bước> … rollback=ok`.
+   - Lỗi ở `stop`/`backup` (trước khi đổi gì, kể cả lỗi bất ngờ như không giữ được khoá hay không đọc được DB, báo `reason=unexpected`) và lỗi ghi `deploy.json` ở `switch`: chạy lại bản cũ, DB không đổi, `rollback=ok|failed`.
+5. Thành công in `[deploy] OK release=<id mới> previous=<id cũ>` rồi `[deploy] backup=<đường dẫn bản sao>`; `/status` hiện phiên bản mới. Lệnh cũng dọn bản cũ và ghi lại lối tắt Desktop.
+
+**Đừng đóng cửa sổ hay Ctrl+C khi đang deploy.** Lỡ đóng: chạy `bridge-tools.cmd status`, rồi `start` (app đang nằm im) hoặc `rollback`; nếu trạng thái lạ, xem "Quay lại bằng tay". Không chạy `start`/`stop` song song với deploy. Hai deploy cùng lúc: cửa sổ sau in `FAIL deploy_in_progress`.
+
+Giới hạn: lệnh không nhận zip **cũ hơn hoặc bằng** bản đang chạy (so giờ tải file với giờ tải zip của bản đang chạy) và không có `--force`; muốn về bản cũ dùng `rollback`. Tải zip A rồi zip B, rồi mới deploy A: B bị coi là cũ, tải lại B.
+
+Từ máy không có `npm_execpath` (bấm lối tắt, `bridge-tools.cmd`), lệnh gọi `cmd /c pnpm …`: cần `pnpm` có trong PATH của phiên đăng nhập (corepack hoặc pnpm toàn cục), không thì `FAIL step=pnpm_install exit=9009`.
+
+## Rollback
+
+```powershell
+C:\tools\bridge-tools\bridge-tools.cmd rollback [--yes]
+```
+
+Về **bản trước một bước** (bản trước deploy gần nhất). Chỉ dùng được khi bản mới chạy được nhưng có lỗi, và ngay sau một deploy (có `deploy.json` trỏ đúng bản đang chạy); chạy lần nữa in `FAIL no_previous`. Lệnh in kế hoạch rồi hỏi `Rollback về bản <id>? (y/N)`:
+
+- `[rollback] INFO from=<mới> to=<cũ> db=keep`: bản mới không thêm migration, bản cũ mở được DB hiện tại: **giữ DB, không mất gì**.
+- `[rollback] INFO … db=restore backup_at=<giờ>` kèm `[rollback] WARN data_loss`: bản mới đã thêm migration nên bản cũ không mở được DB hiện tại (`schema_too_new`); phải khôi phục bản sao lúc deploy. **Mọi thứ ghi sau giờ sao lưu mất**: bản dịch (tốn quota Claude để dịch lại), trạng thái đã đọc, project thêm từ UI, theo dõi lại/huỷ theo dõi; mốc theo dõi lùi lại nên issue thay đổi sau giờ đó có thể được **dịch lại và báo toast lần hai**. DB hiện tại được sao lưu trước khi khôi phục (`[rollback] backup=<đường dẫn>` sau `OK`), lấy lại bằng tay được.
+
+Các bước: `stop`, (nếu `db=restore`: `backup`, `restore`), `switch`, `start`, `health_check`; thành công in `[rollback] OK release=<cũ> from=<mới> db=<kept|restored>`. Lỗi: quay lại bản đang chạy trước rollback (`revert=ok`, giữ `deploy.json`) hoặc `revert=failed at=<bước>` (làm tiếp theo mục dưới). Thư mục của bản mới không bị xoá (dọn ở lần deploy sau).
+
+## Quay lại bằng tay
+
+Dùng khi lệnh in `rollback=failed` / `revert=failed`, hoặc `bridge-tools.cmd` không chạy được (vd bản mới hỏng CLI):
+
+1. Dừng app: `bridge-tools.cmd stop` (hoặc Task Scheduler: End task "Bridge Tools"; Task Manager: tắt `node.exe` của app).
+2. Mở `<installRoot>\releases`, chọn id bản muốn chạy (tên `YYYYMMDD-HHmmss`, thư mục có `apps\app\web\dist\index.html`). Sửa `<installRoot>\current.txt` thành id đó (một dòng, không thêm chữ khác) và chép `releases\<id>\scripts\service\launcher.mjs` đè `<installRoot>\launcher.mjs`. Xoá `<installRoot>\deploy.json`.
+3. Nếu cần khôi phục DB (bản đích báo `schema_too_new` trong `logs\service.log`): trong `<dataDir>` xoá **trước** `app.db-wal` và `app.db-shm`, rồi chép `<dataDir>\backups\app-<…>.db` đè `app.db`. **Để `app.db-wal` cũ cạnh file đã khôi phục sẽ làm DB hỏng.** Bản sao DB chỉ nên chép khi app đã dừng.
+4. Chạy lại: `bridge-tools.cmd start` (hoặc Task Scheduler Run), kiểm `status` và `/status`.
+
+Không còn cách nào: gỡ (`uninstall`) và cài lại từ zip (mục "Cài lần đầu"); `dataDir` giữ nguyên.
+
+## Giữ 3 bản và thư mục `backups`
+
+- `<installRoot>\releases`: sau mỗi deploy thành công giữ 3 bản mới nhất theo id, **không bao giờ xoá bản đang chạy và bản trước**; thư mục không đúng dạng id không bị đụng. Xoá được thư mục cũ bằng tay (không bị khoá khi app đã dừng).
+- `<dataDir>\backups`: giữ 3 file `app-*.db` mới nhất cộng file mà `deploy.json` đang tham chiếu; file khác trong thư mục không bị đụng. Nằm trong `dataDir` (thư mục riêng của bạn), không ở thư mục cài, và còn sau `uninstall`. Mở được bằng `sqlite3` hoặc DB Browser.
+- `<installRoot>\logs\install.log` nhận cả log `pnpm` của deploy.
+
+## Xử lý sự cố: `deploy` và `rollback`
+
+Dòng `[deploy] FAIL …` / `[rollback] FAIL …` không chứa đường dẫn; đường dẫn đi ở dòng riêng (`dir=`, `log=`, `backup=`, `zip=`). Exit code: 0 = OK hoặc CANCEL, 2 = lỗi bạn sửa được (kiểm trước, không ghi gì), 1 = lỗi hệ thống (có `step=`).
+
+| Dòng | Nguyên nhân | Cách sửa |
+|---|---|---|
+| `FAIL unsupported_platform` | Không phải Windows | Chạy trên máy Windows |
+| `FAIL not_installed` | Chưa cài, hoặc `service.json`/task `Bridge Tools` không có | Cài (mục "Cài lần đầu") |
+| `FAIL current_invalid` | `current.txt` thiếu/sai hoặc `releases\<id>` không còn | Xem "Quay lại bằng tay", hoặc gỡ và cài lại |
+| `FAIL deploy_in_progress` | Deploy/rollback khác đang chạy (hoặc cửa sổ trước còn mở) | Đợi cửa sổ kia xong; nếu không còn cửa sổ nào, thử lại sau vài giây |
+| `FAIL task_disabled` | Task bị tắt trong Task Scheduler | Bật lại task "Bridge Tools" |
+| `FAIL zip_not_found` (+ `dir=`) | Không có zip khớp `brigde-tools*.zip` trong Downloads, hoặc đường dẫn chỉ định không có file | Tải zip hoặc chỉ đường dẫn: `deploy <zip>` |
+| `FAIL downloads_not_found` | Không xác định được thư mục Downloads | Chỉ đường dẫn zip: `deploy <zip>` |
+| `FAIL zip_invalid` | Đường dẫn chỉ định không có đuôi `.zip` hoặc là thư mục | Chỉ đúng file zip |
+| `FAIL zip_path_not_absolute` | Đường dẫn zip chỉ định không đầy đủ (tương đối, `\x`, `C:x`) | Dùng đường dẫn đầy đủ `C:\…\x.zip` hoặc kéo-thả file vào cửa sổ |
+| `FAIL zip_corrupt` | `tar.exe` không đọc được zip (tải dở/hỏng, hoặc không có `System32\tar.exe`: Windows cũ hơn 10 bản 1803) | Tải lại zip, đợi tải xong |
+| `FAIL zip_layout` | Zip không đúng cấu trúc (không phải zip của repo này, hai thư mục gốc, thiếu file bắt buộc) | Tải đúng zip "Download ZIP" của repo |
+| `FAIL already_deployed release=<id>` | Zip này đúng là bản đang chạy | Không cần làm gì; muốn bản khác thì tải zip mới |
+| `FAIL zip_older_than_current` (kèm `INFO zip_downloaded=… current_downloaded=…`) | Zip tải không muộn hơn bản đang chạy | **Tải lại zip** (giờ tải là giờ sửa file) rồi deploy; về bản cũ: `rollback` |
+| `FAIL db_corrupt` | Không đọc được `app.db` hiện tại (hỏng hoặc không phải SQLite) khi kiểm trước; exit 2, chưa dừng app | Khôi phục `app.db` từ `<dataDir>\backups` bằng tay (mục "Quay lại bằng tay", bước 3) hoặc xử lý theo `/status`; rồi chạy lại |
+| `FAIL schema_older_than_db` | Zip có ít migration hơn DB hiện tại (vd zip của nhánh cũ): bản đó chắc chắn không mở được DB | Tải zip đúng nhánh/mới hơn |
+| `FAIL running_outside_task port=<n>` / `port_in_use port=<n>` | App chạy ngoài task (vd `pnpm start`) / chương trình khác chiếm cổng | Tắt chương trình đó rồi chạy lại |
+| `FAIL config_invalid field=APP_DATA_DIR` | `service.json` có `APP_DATA_DIR` không hợp lệ | Sửa `env.APP_DATA_DIR` trong `service.json` |
+| `WARN current_build_unknown` | Không đọc được `build-info.json` của bản đang chạy nên không kiểm tuổi zip | Chỉ là cảnh báo; vẫn hỏi xác nhận |
+| `WARN claude_config_missing` | Bản đang chạy không có `config\*.local.json` để chép | Tạo `config\claude-cli.local.json` trong `releases\<id mới>\config\` rồi `restart` |
+| `FAIL step=extract exit=<n>` / `reason=release_exists` | `tar.exe` lỗi / thư mục release trùng id (deploy hai lần trong cùng giây) | Chạy lại sau vài giây |
+| `FAIL step=copy_config` / `write_files` | Không chép/ghi được file (ổ đầy, thiếu quyền) | Sửa ổ đĩa/quyền; chạy lại. Bản cũ vẫn chạy |
+| `FAIL step=pnpm_install exit=<n>` / `pnpm_build` (+ `log=`) | `pnpm` lỗi (mạng, registry, proxy). **`exit=9009` = không thấy `pnpm` trong PATH** của phiên (lối tắt/`bridge-tools.cmd` không có `npm_execpath`) | Xem `logs\install.log`; với 9009: bật corepack (`corepack enable`) hoặc cài pnpm vào PATH rồi chạy lại, hoặc deploy từ thư mục nguồn bằng `pnpm -s service deploy`. Bản cũ vẫn chạy |
+| `FAIL step=stop reason=stop_timeout rollback=<ok\|failed>` (+ `log=` khi `failed`) | Không dừng hẳn được app trong 15 giây | Xem Task Manager tìm `node.exe` còn sót; `rollback=failed` → `status`/`start` |
+| `FAIL step=stop reason=data_dir_busy rollback=…` | Có chương trình khác (vd `pnpm start`) giữ `instance.lock` của `dataDir` sau khi app đã dừng | Tắt chương trình đó rồi chạy lại |
+| `FAIL step=stop\|backup reason=unexpected rollback=…` | Lỗi bất ngờ khi dừng/giữ khoá/đọc DB/sao lưu (vd không giữ được `instance.lock`, Task Scheduler báo lỗi, DB hỏng sau khi dừng); chạy lại bản cũ | Chạy `status`; sửa nguyên nhân rồi chạy lại |
+| `FAIL step=backup reason=<mã> rollback=…` | Không sao lưu được DB: `corrupt` (DB không qua kiểm tra), `write_failed` (ổ đầy/thiếu quyền), `backup_exists` | Sửa nguyên nhân rồi chạy lại; bản cũ được chạy lại, DB không đổi |
+| `FAIL step=switch rollback=<ok\|failed>` (không có `reason=`) | Không ghi được `deploy.json` (ổ đầy/thiếu quyền): chạy lại bản cũ, **DB không bị khôi phục** (DB chưa bị bản mới ghi), thư mục bản mới giữ lại (dọn ở lần deploy sau); `failed` kèm `log=` | Sửa ổ đĩa/quyền; chạy lại. `failed` → `status`/`start` |
+| `FAIL step=switch` (không `reason=`, ghi `current.txt`/`launcher.mjs` lỗi) / `start code=<mã>` / `start reason=start_timeout` / `health_check reason=version_mismatch` + `rollback=ok` | Bản mới không lên → đã tự rollback (DB khôi phục từ bản sao, bản cũ chạy lại, bản mới bị xoá) | Xem `log=` (`service.log`); báo lỗi bản mới |
+| `dir=<đường dẫn>` ngay sau dòng `FAIL` | Không xoá được thư mục bản mới sau lỗi dựng/tự rollback (file bị khoá) | Xoá tay thư mục đó khi không còn bị khoá |
+| `… rollback=failed at=<revert_bước>` (+ `backup=`, `log=`) | Tự rollback cũng lỗi: dừng ở đó, giữ `deploy.json`, bản mới và bản sao | "Quay lại bằng tay" (bản sao ở dòng `backup=`) |
+| `WARN prune_failed` | Không dọn được bản cũ/bản sao (file bị khoá) | Vô hại; xoá tay thư mục cũ trong `releases` khi không còn bị khoá |
+| `WARN desktop_shortcut_failed` | Không ghi được lối tắt Desktop (Desktop không xác định, thiếu quyền) | Vô hại; deploy bằng `bridge-tools.cmd deploy` |
+| `FAIL unexpected` | Lỗi không lường trước | Chạy `status`; xem "Quay lại bằng tay" nếu app không lên; báo kèm bước cuối đã in |
+| `[rollback] FAIL no_previous` | Không có `deploy.json` hợp lệ cho bản đang chạy (chưa deploy, đã rollback rồi, deploy dở) | Không rollback được; dùng "Quay lại bằng tay" nếu cần |
+| `[rollback] FAIL previous_missing release=<id>` | Thư mục bản trước đã bị xoá hoặc thiếu `web\dist`/`main.ts` | Không rollback được: tải lại zip của bản muốn chạy và cài lại (mục "Cài lần đầu"), hoặc tải zip mới hơn rồi `deploy` |
+| `[rollback] FAIL backup_missing` | Cần khôi phục DB mà bản sao không còn/không dùng được (hoặc schema của nó mới hơn bản trước) | Không rollback tự động được; cài lại bản mới hơn hoặc khôi phục tay nếu bạn còn file DB phù hợp |
+| `[rollback] WARN data_loss` (kèm `INFO … db=restore backup_at=<giờ>`) | Bản trước không mở được DB hiện tại: rollback sẽ khôi phục bản sao, mất dữ liệu ghi sau giờ sao lưu (xem mục Rollback); hỏi xác nhận sau dòng này | Chỉ là cảnh báo; trả lời `n` nếu không muốn mất dữ liệu |
+| `[rollback] FAIL db_corrupt` | Như `deploy`: không đọc được `app.db` hiện tại; exit 2, chưa dừng app | Như `deploy` |
+| `[rollback] FAIL step=<stop\|backup> reason=<…> revert=<ok\|failed>` (+ `log=` khi `failed`) | Lỗi trước khi đổi gì (gồm `reason=unexpected`): chạy lại bản đang chạy | Như `deploy` cùng bước |
+| `[rollback] FAIL step=<restore\|switch\|start\|health_check> … revert=ok` | Bản trước không lên: đã quay lại bản đang chạy trước rollback (DB khôi phục từ bản sao an toàn), giữ `deploy.json` | Xem `service.log` |
+| `[rollback] FAIL … revert=failed at=<revert_bước>` | Quay lại cũng lỗi | "Quay lại bằng tay"; bản sao an toàn ở `backup=` |
+| `[service] WARN desktop_shortcut_failed` (lệnh `install`) / `desktop_shortcut_left` (lệnh `uninstall`) | Không ghi/xoá được lối tắt Desktop | Vô hại; xoá tay `Deploy Bridge Tools.cmd` trên Desktop nếu còn |
