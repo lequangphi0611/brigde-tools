@@ -160,11 +160,11 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 |---|---|---|---|---|---|
 | 028a | `CLAUDE.md` gốc chỉ điều hướng; hướng dẫn riêng cho translator; sắp docs theo tool; chốt cấu trúc đích backend | docs | – | S | – |
 | 028b | Dời code backend translator vào cấu trúc theo tool, tách phần dùng chung, test luật import; giữ `e2e/specs/` | hạ tầng | – | M | 028a |
-| 029 | Tài khoản, đăng nhập, phiên phía server; onboarding admin lần đầu chỉ từ máy server | Identity & Access | có | M | 028b |
-| 030 | Quyền theo tool + board; CLI `bridge-tools.cmd user …` | Identity & Access | ít | M | 029 |
+| 029 | Tài khoản, đăng nhập, phiên phía server; onboarding admin lần đầu chỉ từ máy server; tự đổi mật khẩu, buộc đổi sau khi được đặt lại | Identity & Access | có | M | 028b |
+| 030 | Quyền theo tool + board; CLI `bridge-tools.cmd user …` (cũng là lối khôi phục cuối khi admin quên mật khẩu) | Identity & Access | ít | M | 029 |
 | 031 | Translator chỉ xem cho member (lọc board ở server, ẩn thao tác ghi, không đổi trạng thái đọc của admin) | Tracking + Identity & Access | có | M | 030, 048 |
 | 032 | Mở truy cập LAN chỉ HTTP; bảng kiểm "máy khác mở được" | hạ tầng + vận hành | ít | S | 031 |
-| 033 | Trang quản trị tài khoản (cắt được) | Identity & Access | có | M | 030 |
+| 033 | Trang quản trị tài khoản, nhiều admin đặt lại mật khẩu cho nhau (cắt được) | Identity & Access | có | M | 030 |
 | 034 | AI core: chẩn đoán LiteLLM công ty, port LLM dùng chung, adapter, fake | AI | – | M | 028b |
 | 035 | Virtual key theo tài khoản: che như mật khẩu, mã hoá khi lưu, mất khoá chủ → nhập lại; URL proxy mặc định do admin đặt | AI + Identity & Access | có | M | 034, 029 |
 | 036–047 | Prompt-coach, xem roadmap của tool | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, 034, 035 |
