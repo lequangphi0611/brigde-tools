@@ -1,6 +1,6 @@
 # Epic: Nền tảng Bridge Tools (platform)
 
-Trạng thái: draft (discovery)
+Trạng thái: draft (discovery đã qua GATE 1; phương án chờ user chọn)
 Ngày: 2026-12-05
 Loại: epic trong app Bridge Tools đã có (không phải tool mới)
 
@@ -9,6 +9,7 @@ Loại: epic trong app Bridge Tools đã có (không phải tool mới)
 | Ngày | Quyết định | Ai chốt |
 |---|---|---|
 | 2026-12-05 | Bước 0 / GATE 0: (1) Triển khai **một server do admin chạy**, đồng nghiệp trỏ tới qua mạng nội bộ; nội dung issue được phép đưa lên vì là nội bộ công ty (lời user). (2) GH Translator **giữ `claude -p` của admin** trên server; member chỉ xem kết quả dịch (không Dịch ngay, không thao tác hàng đợi…). Migrate translator sang Claude SDK "ai dùng key nấy" để sau, không gấp. (3) Proxy LLM là **LiteLLM** (nhiều nhà cung cấp); AI core dùng chung phải đi qua đó bằng key của người dùng + base URL proxy, admin đặt URL mặc định. (4) Refactor CLAUDE.md + chia folder theo tool = **story 028**, story đầu tiên của epic, làm thẳng. (5) Thứ tự định hướng: 028 → AI core → (prompt-coach, roadmap riêng, phụ thuộc AI core, không phụ thuộc auth) → auth / quyền theo tool / IP check → chatbot cuối | user |
+| 2026-12-05 | GATE 1: (1) **Đổi thứ tự:** 028 → auth + quyền theo tool + member xem translator → AI core (LiteLLM, virtual key) → prompt-coach (roadmap riêng) → chatbot (rất xa, chỉ khi có nhiều tool; mốc "để sau", coi như ngoài epic). Lý do: prompt-coach còn phải kiểm chứng, view chung translator có giá trị ngay. (2) Member chỉ xem **các board admin chỉ định cho từng người** (quyền theo project, không chỉ theo tool). (3) **Chưa cần** chưa đọc riêng từng người: member mở trang không được đổi trạng thái đọc của admin; chuông và nút đọc chỉ hiện với admin. (4) Member không có `claude -p`: chỉ xem bản dịch; không Dịch ngay, không thao tác hàng đợi, không thêm project. (5) LLM của công ty qua LiteLLM, **virtual key** do LiteLLM công ty cấp; admin chỉ đặt URL proxy mặc định, **không vận hành LiteLLM**. (6) **Server = laptop Windows của user**, chạy nền khi máy bật (020a); member chỉ vào được khi laptop bật — ràng buộc đã chấp nhận. (7) Lưu prompt thô có code trên server: được phép. (8) IP check: tuỳ chọn, để sau trong epic, không chặn. (9) Chưa trả lời: HTTP hay HTTPS trong LAN, quyền mở firewall → đưa vào phương án như rủi ro/spike. (10) 028 được tách 028a/028b nếu cần | user |
 
 ---
 
@@ -49,11 +50,12 @@ Số lượng member, phòng ban, dự án nào: **chưa có dữ liệu** (xem 
 | Cấu trúc repo | 028: `CLAUDE.md` gốc chỉ điều hướng; hướng dẫn + docs nghiệp vụ + code backend theo tool; phần shared (shell, auth, AI core) tách rõ | Tách thành package riêng mỗi tool | Đổi tên/di chuyển `packages/core-translate` (dùng chung với tool dịch chat bên ngoài) |
 | AI core | Port gọi LLM dùng chung (một lần gọi, có huỷ, có timeout), adapter LiteLLM, cấu hình URL proxy mặc định của admin + URL riêng của người dùng, lưu key người dùng đã mã hoá, log trạng thái không nội dung | Streaming nếu tool cần; hạn mức/chi phí theo người (LiteLLM có sẵn tính năng này, xem 6.3) | Tự host model; gọi thẳng nhà cung cấp không qua LiteLLM |
 | GH Translator | Giữ `claude -p` của admin; member chỉ xem | Migrate sang AI core, ai dùng key nấy (user chốt "để sau") | Member tự chạy `claude -p` |
+| Ẩn/chặn với member (GATE 1) | Chuông, nút đọc/chưa đọc, tự đánh dấu đã đọc khi mở trang (chỉ admin), Dịch ngay, mở issue bằng URL / Tải nội dung (gọi `gh`), `/queue`, `/status`, wizard thêm project, `/onboarding` | Chưa đọc riêng từng người | |
 | Tài khoản | Admin có sẵn; admin tạo tài khoản member, đặt/đổi mật khẩu, khoá tài khoản | Member tự đổi mật khẩu; SSO công ty nếu có | Tự đăng ký; quên mật khẩu qua email |
-| Quyền | Theo tool (được dùng / không), trong tool theo route `{ tool, access }` đã có (ADR-0017); translator: member = read | Phạm vi project cho member (ADR-0017 đã dự tính "chỉ xem các project user chọn") — chờ Câu hỏi 4 | Vai trò tuỳ biến, nhóm, phân quyền chi tiết theo issue |
-| Mạng | Bind ra LAN, mở rộng allowlist `Host` **cùng lúc** với auth (ADR-0014) | HTTPS nội bộ nếu Câu hỏi 3 chọn để sau | Truy cập từ Internet |
-| IP check | Tuỳ chọn (user: "có thì kiểm kỹ hơn") — đề xuất để sau, xem 7 | Allowlist dải mạng | |
-| Chatbot | Ưu tiên cuối, discovery riêng khi tới lượt | | |
+| Quyền | Theo tool (được dùng / không), trong tool theo route `{ tool, access }` đã có (ADR-0017); translator: member = read, **chỉ các board admin chỉ định cho từng người** (GATE 1) | | Vai trò tuỳ biến, nhóm, phân quyền chi tiết theo issue |
+| Mạng | Bind ra LAN, mở rộng allowlist `Host` **cùng lúc** với auth (ADR-0014); server = laptop Windows của admin, chỉ sẵn sàng khi máy bật (GATE 1) | HTTPS nội bộ nếu phương án chọn để sau (mục 9) | Truy cập từ Internet; máy chủ luôn bật |
+| IP check | | Tuỳ chọn, mốc cuối của epic, không chặn (GATE 1) | |
+| Chatbot | | Rất xa, chỉ khi có nhiều tool (GATE 1) — coi như ngoài epic | |
 | prompt-coach | **Không** thiết kế ở đây; epic chỉ cung cấp AI core | | |
 
 **028 (một dòng):** Viết lại `CLAUDE.md` gốc thành bản điều hướng, thêm hướng dẫn riêng của tool translator, chuyển code backend + docs nghiệp vụ của translator vào cấu trúc theo tool, tách rõ shared, không đổi hành vi. **Lý do làm trước:** mọi story sau (AI core, auth, prompt-coach) phải đặt file theo cấu trúc mới; làm sau thì phải dời file hai lần và đụng import của nhiều nhánh song song.
@@ -137,9 +139,69 @@ Số lượng member, phòng ban, dự án nào: **chưa có dữ liệu** (xem 
 
 ## 8. Câu hỏi mở (câu chặn quyết định trước)
 
+> Kết quả GATE 1 (2026-12-05): Câu 1 → không còn áp dụng (auth lên trước AI core; phản biện 7.1 hết hiệu lực, AI core gắn key vào tài khoản đã có). Câu 2 → virtual key của LiteLLM công ty, admin không vận hành LiteLLM (G2 giảm, G3 vẫn cần spike trên proxy công ty). Câu 4 → board chỉ định từng member, chưa đọc không riêng (G1 được xử lý bằng quyền theo board). Câu 5 → laptop của user, chấp nhận chỉ sẵn sàng khi máy bật (G5 chấp nhận); quyền firewall **chưa trả lời**. Câu 6 → IP check để sau; chatbot rất xa. **Còn mở:** Câu 3 (HTTP/HTTPS) và phần firewall của Câu 5 → xử lý ở mục 9 như spike.
+
 1. **(Chặn thứ tự AI core / prompt-coach)** Trước khi có đăng nhập, prompt-coach chỉ admin dùng (localhost), key gắn vào tài khoản admin hạt giống? *Khuyến nghị: có — AI core kèm lược đồ tài khoản tối thiểu, không kéo auth lên.* Nếu muốn đồng nghiệp dùng prompt-coach ngay bản đầu thì auth phải lên trước prompt-coach.
 2. **(Chặn thiết kế lưu key)** "Key của user" là gì: **virtual key do LiteLLM cấp** hay key gốc của nhà cung cấp (Anthropic/OpenAI…)? LiteLLM đã có sẵn trong công ty (ai vận hành, phiên bản) hay admin phải tự dựng (cần PostgreSQL cho virtual key)? *Khuyến nghị: chỉ nhận virtual key LiteLLM — thu hồi/hạn mức ở proxy, lộ key ít hại hơn.*
 3. **(Chặn auth)** Truy cập qua LAN dùng HTTP thường hay phải HTTPS? Công ty có CA nội bộ / chứng chỉ cho máy không? *Khuyến nghị: không nhận mật khẩu và key từ máy khác qua HTTP thường; nếu chưa có chứng chỉ thì spike HTTPS trước story auth.*
 4. **(Chặn phạm vi quyền translator)** Member xem **mọi** project admin theo dõi, hay chỉ project admin chọn cho từng người? Có repo/board nào bị giới hạn quyền trên GHES không? Member có cần trạng thái chưa đọc riêng không? *Khuyến nghị: bản đầu mọi project nếu không có board nhạy cảm; read state theo tài khoản (mở trang của member không đổi "chưa đọc" của admin).*
 5. **(Chặn mốc LAN)** Server chạy trên máy nào: laptop Windows của admin (chỉ sống khi admin đăng nhập, cần quyền mở firewall inbound) hay một máy luôn bật? Bạn có quyền local admin / IT cho phép mở cổng không? *Khuyến nghị: trả lời trước khi lập mốc auth; nếu laptop thì chấp nhận "chỉ sẵn sàng trong giờ admin làm việc" là điều kiện rõ ràng.*
 6. **(Không chặn)** IP check: để sau hay làm cùng auth? Mạng có VPN / DHCP không? Và chatbot: có cần thật, hay một trang hướng dẫn tĩnh là đủ trước? *Khuyến nghị: IP check để sau (allowlist dải mạng nếu cần); chatbot giữ cuối, cân nhắc trang hướng dẫn trước.*
+
+## 9. Phương án (chế độ `options`, sau GATE 1)
+
+### 9.1 Điểm chung của mọi hướng (không phải lựa chọn)
+
+- **M0 spike LAN trước khi viết auth:** trên laptop thật: (a) bind ra địa chỉ LAN và mở từ máy đồng nghiệp; (b) Windows Firewall có cho tạo rule inbound không (thường cần quyền admin cục bộ; laptop công ty có thể bị IT khoá bằng chính sách) — Cần kiểm chứng; (c) máy có tên/IP ổn định không (DHCP); (d) công ty có CA nội bộ / cấp được chứng chỉ cho máy không. Đầu ra: một trang ghi kết quả + quyết định HTTP/HTTPS. **Nếu (b) thất bại thì cả nhánh chia sẻ dừng** (chỉ còn 028 và AI core cho admin), nên spike phải trước mọi story auth.
+- **028 tách đôi:** 028a — `CLAUDE.md` gốc chỉ điều hướng + hướng dẫn riêng của tool translator + docs nghiệp vụ theo tool, định nghĩa cấu trúc đích (S). 028b — dời code backend của translator vào cấu trúc theo tool, tách rõ shared, cập nhật đường dẫn trong 028a; giữ nguyên `e2e/specs/` để không phải khoá lại (M). Lý do tách: dời code đụng mọi import, gộp với viết docs thành L.
+- **Kiểm quyền ở server, không chỉ ẩn UI:** middleware đọc `{ tool, access }` (ADR-0017); phạm vi board lọc ở `queries/` (Inbox, Backlog, trang issue, tìm kiếm) — issue nằm trên nhiều board (`project_issue`) thì member thấy nếu **một** board của nó được cấp; `/issues/:id` ngoài phạm vi trả như không tồn tại. Route write của translator (gồm `POST /api/issues/:id/read`, Dịch ngay, mở bằng URL, Tải nội dung, hàng đợi, thêm project) chỉ admin.
+- **Đọc/chưa đọc chỉ là của admin (GATE 1):** việc tự đánh dấu đã đọc khi mở trang chỉ xảy ra khi người xem là admin; chuông (`ToolDefinition.bell`) và nút đọc ẩn với member; huy hiệu `/status` cũng ẩn. UI cần biết "tôi là ai, được gì" (đề xuất thuật ngữ: **Phiên**, **Quyền truy cập tool**, **Board được cấp**).
+- **Trước khi có member, localhost = admin** (giữ hành vi hiện nay; e2e đã khoá không đổi). Mở allowlist `Host` cùng lúc với auth (ADR-0014).
+- **Phiên + mật khẩu (khuyến nghị cho mọi hướng có mật khẩu):** phiên lưu phía server trong SQLite (thu hồi = xoá hàng, có hiệu lực ngay request kế tiếp — đúng mục tiêu ở mục 3), cookie `HttpOnly` + `SameSite=Strict` (+ `Secure` khi có HTTPS); không dùng JWT không trạng thái (khó thu hồi). Băm mật khẩu bằng `scrypt` có sẵn trong `node:crypto` (không thêm module native — tránh rủi ro build trên Windows như argon2/bcrypt native). CSRF: route write đã bắt buộc `Content-Type: application/json` (011) + `SameSite`. Giới hạn số lần đăng nhập sai.
+
+### 9.2 Ba hướng
+
+**Hướng A — Mỏng toàn tuyến: chỉ xem trước, quản trị bằng CLI, giao diện quản trị sau**
+- M0 spike LAN → 028a → 028b → **M2 xem chung**: đăng nhập, phiên, member chỉ xem translator theo board được cấp, ẩn/chặn hành động admin; tài khoản + cấp tool + cấp board quản lý bằng lệnh `bridge-tools.cmd user …` trên laptop (admin vốn đã dùng CLI 020a/020b) → **M3 quản trị trên UI** (trang tài khoản, cấp tool/board, khoá, đặt lại mật khẩu) → M4 AI core (virtual key theo tài khoản, URL proxy mặc định) → để sau: IP check, chatbot.
+- Giá trị sớm nhất: đồng nghiệp đầu tiên đọc được bản dịch ngay sau M2, khoảng 2–3 story sau 028.
+- Rủi ro: CLI quản trị là đường tạm, sẽ có hai lối quản trị (CLI giữ lại cho khôi phục admin quên mật khẩu — vẫn có ích).
+- Chi phí: thấp nhất tới giá trị đầu; tổng cộng ngang B (UI quản trị chỉ dời ra sau).
+- Khó đảo ngược: lược đồ tài khoản/phiên/quyền theo board (migration) — giống mọi hướng.
+
+**Hướng B — Làm trọn một lần rồi mới mở cho member**
+- M0 → 028a/b → auth + UI quản trị tài khoản/tool/board + HTTPS + IP check, nghiệm thu cả gói → mới mở LAN → AI core.
+- Giá trị sớm nhất: muộn (đồng nghiệp chờ cả gói, ước ~2× số story của A trước lần dùng thật đầu).
+- Rủi ro: thiết kế UI quản trị trước khi biết member dùng thế nào (bao nhiêu người, đổi quyền thường không); làm IP check trong khi user nói để sau.
+- Chi phí: cao nhất trước giá trị đầu; ít đường tạm.
+- Khó đảo ngược: như A.
+
+**Hướng C — Không mật khẩu: link mời có token theo member**
+- Admin tạo "member" + board được cấp (CLI hoặc UI), app sinh link mời một lần; mở link → đặt phiên dài hạn vào cookie; thu hồi = xoá phiên/member. Không trang đăng nhập, không lưu mật khẩu.
+- Giá trị sớm nhất: sớm nhất (ít story hơn A một chút: không có màn đăng nhập, không đổi mật khẩu).
+- Rủi ro: link bị chuyển tiếp = người khác vào được; mất cookie (xoá trình duyệt, máy khác) phải xin link mới; qua HTTP thì token lộ y như mật khẩu. Khi AI core gắn virtual key theo người, "người" chỉ là một cookie → yếu hơn để giữ key.
+- Chi phí: thấp nhất; nhưng muốn thêm mật khẩu sau thì phải làm lại phần đăng nhập.
+- Khó đảo ngược: thấp (bảng member/phiên dùng lại được), nhưng tạo thói quen dùng link.
+
+### 9.3 HTTP hay HTTPS trong LAN
+
+| Cách | Ưu | Nhược |
+|---|---|---|
+| H1 HTTP tới hết epic | Không cần chứng chỉ | Mật khẩu, cookie phiên, virtual key đi dạng rõ trong mạng; không đặt được `Secure` |
+| H2 HTTPS ngay từ mốc auth, chứng chỉ do CA nội bộ cấp | Đúng chuẩn, trình duyệt không cảnh báo | Phụ thuộc IT (chưa biết có không); chứng chỉ gắn tên máy/IP — laptop đổi IP thì vỡ; thêm bước gia hạn vào vận hành |
+| H3 HTTPS tự ký | Không phụ thuộc IT | Mọi member phải bấm qua cảnh báo hoặc cài chứng chỉ thủ công; tập thói quen bỏ qua cảnh báo |
+| **H4 Theo cổng (khuyến nghị)** | Giá trị sớm, rủi ro có giới hạn | M2 chạy HTTP **chỉ khi**: mật khẩu member do admin sinh ngẫu nhiên (không trùng mật khẩu công ty), phiên có hạn, thu hồi được; **HTTPS (H2, lùi H3) là điều kiện bắt buộc trước khi AI core nhận virtual key từ máy không phải localhost**. Spike M0 trả lời có CA nội bộ không |
+
+### 9.4 Khuyến nghị
+
+**Hướng A + H4**, với M0 spike LAN đứng đầu (song song được với 028a vì không đụng code).
+- Đúng lý do GATE 1: view chung translator có giá trị ngay → A đưa member vào dùng sớm nhất mà vẫn có tài khoản thật (B quá muộn; C rẻ hơn chút nhưng yếu đúng chỗ AI core cần sau này: danh tính để gắn key).
+- Quản trị bằng CLI hợp với thực tế: admin là một người, ngồi trên chính máy server, đã quen `bridge-tools.cmd`; UI quản trị làm khi số member/tần suất đổi quyền cho thấy cần (cổng dùng thật sau M2).
+- Phần khó đảo ngược (lược đồ tài khoản, phiên, board được cấp; mở bind/`Host`) giống nhau ở mọi hướng → ghi ADR trước M2.
+- Đường lùi: M0 cho thấy firewall bị khoá → dừng nhánh chia sẻ, làm 028 + AI core cho admin, xin IT mở cổng; không viết auth khi chưa vào được từ máy khác.
+
+**ADR cần viết (khi lập lộ trình):** mở truy cập LAN (bind, allowlist `Host`, HTTP/HTTPS — sửa định hướng ADR-0014); tài khoản, phiên, băm mật khẩu, quyền theo tool + board (mở rộng ADR-0017 phần authz); cấu trúc thư mục theo tool cho backend + docs (028); AI core (giao thức LiteLLM, lưu virtual key mã hoá, chỗ đặt package).
+
+**Câu hỏi cho user ở GATE 2:**
+1. Chọn hướng A / B / C (khuyến nghị A)?
+2. Đồng ý H4: HTTP cho mốc xem chung với điều kiện trên, HTTPS bắt buộc trước AI core nhận key từ máy khác?
+3. Bạn có thể tự chạy spike M0 trên laptop (thử mở cổng firewall, hỏi IT về chứng chỉ nội bộ) trước khi bắt đầu story auth không?
