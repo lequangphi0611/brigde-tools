@@ -1,6 +1,6 @@
 # Vision — Prompt Coach (tool trong Bridge Tools)
 
-- Trạng thái: draft (đã qua GATE 1, GATE 2; lộ trình ở [roadmap.md](roadmap.md), chờ duyệt)
+- Trạng thái: approved (GATE 3, 2026-12-05; lộ trình ở [roadmap.md](roadmap.md))
 - Ngày: 2026-12-05
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017: tool registry, `tools/<tool>/features`)
 - Phụ thuộc định hướng: refactor cấu trúc (028) → **AI core dùng chung** (key theo người + proxy LiteLLM, epic `platform`, discovery riêng) → **prompt-coach** → auth/quyền → chatbot

@@ -1,6 +1,6 @@
 # Lộ trình — Prompt Coach
 
-- Trạng thái: draft (chờ user duyệt)
+- Trạng thái: approved (GATE 3, 2026-12-05)
 - Ngày: 2026-12-05
 - Vision, phạm vi, phương án: [vision.md](vision.md) (phương án A + C, GATE 2)
 
