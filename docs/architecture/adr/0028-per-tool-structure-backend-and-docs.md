@@ -79,6 +79,14 @@ Quy tắc chỗ đặt: chỉ một tool dùng → trong `tools/<tool>/`; ≥ 2 
 - `composition-root.ts` (653 dòng) có thể tách hàm lắp ráp theo tool nhưng quyền chọn adapter thật/fake vẫn chỉ ở đó.
 - **Việc để mở cho 028b:** 028b phải chốt cơ chế nối route của tool: `tools/<tool>/http/` export gì (vd. một hàm đăng ký nhận `createApiRouter` và các dependency) và `server/app.ts` / composition root gọi ra sao. Hiện mọi route `/api/*` viết inline trong `server/app.ts`, nên chưa có mẫu để tool thứ hai theo.
 
+## Bổ sung 028b (đề xuất của analyst, chờ user duyệt cùng spec `docs/features/028b-per-tool-backend-structure/spec.md`)
+- **Nối route của tool** (đóng "Việc để mở cho 028b"): `tools/<tool>/http/<tool>-api.ts` export `interface <Tool>ApiDeps` và `register<Tool>Api(api: ApiRouter, deps, viewerOf: (c) => ViewerId)`; `server/app.ts` gọi sau `GET /api/health`, trước fallback 404. Người xem truyền vào bằng tham số nên tool vẫn chỉ import `server/api-route.ts`. `Deps` của composition root `extends` kiểu deps của tool.
+- **Đồ giả kỹ thuật dùng chung** (`ControllableClock`, `RecordingEventBus`, `clearAllTables`) dời xuống `shared/testing/` thay vì giữ ở `test-harness/` như bảng ánh xạ: test của tool import chúng mà không phạm luật "tools không import `test-harness/**`".
+- **Harness theo tool:** `tools/<tool>/test-harness/routes.ts` trả route tương đối + hook reset (trước/sau khi xoá bảng); `test-harness/routes.ts` gốc giữ `/reset`, `/clock`, `/build-info`, mount route của tool, URL `/__test__/*` không đổi.
+- **Ngoại lệ có tên:** `tools/<tool>/cli/**` được import `composition-root.ts` (CLI là điểm vào process như `main.ts`).
+- **`shared/infrastructure/app-config.ts`:** (nếu user chọn phương án A của spec 028b) giữ chung tới khi tool thứ hai cần khoá trong `config.json`; khi đó thêm cơ chế tool khai báo khối config, `startup.ts` và `cli/service` ghép.
+- **Test luật import:** `apps/app/src/architecture.test.ts` (Vitest, trích import bằng `ts.preProcessFile` của gói `typescript` đã có, không thêm dependency) + `packages/core-translate/src/architecture.test.ts`.
+
 ## Phương án đã cân nhắc
 - **Mỗi tool một package** (`packages/translator-app`…): tách cứng nhất, nhưng phải tách cả composition root, harness, build; epic đã loại khỏi phạm vi.
 - **Dời cả `docs/features/` và `docs/domain/` vào thư mục tool:** đối xứng nhưng số `NNN` chung toàn repo, story platform không thuộc tool nào, skill/agent hard-code đường dẫn, ~100 tham chiếu trong spec/ADR cũ gãy. Lợi ích điều hướng đạt được bằng hướng dẫn tool + chỉ mục.
