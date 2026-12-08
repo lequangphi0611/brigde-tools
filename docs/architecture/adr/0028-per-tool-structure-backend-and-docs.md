@@ -1,6 +1,6 @@
 # ADR-0028: Cấu trúc theo tool cho backend và docs, luật import tool / shared
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (user duyệt ở GATE 1 của 028b, 2026-12-08)
 - Ngày: 2026-12-08
 - Liên quan: story 028a (`docs/features/028a-claude-md-navigation/spec.md`, định nghĩa), 028b (thực hiện phần backend), ADR-0017 (shell nhiều tool phía web, metadata `{ tool, access }`; mục "Tách server theo tool"), ADR-0008 (một chuỗi migration toàn app), ADR-0011 (bus event đồng bộ), ADR-0013 (read model `queries/`), epic `docs/product/epics/platform.md` (M1, "ADR cần viết" mục 1)
 
@@ -78,6 +78,18 @@ Quy tắc chỗ đặt: chỉ một tool dùng → trong `tools/<tool>/`; ≥ 2 
 - Docs giữ toàn cục nên skill/agent và link trong spec/ADR cũ không gãy; đổi lại, lọc "story của translator" phải qua hướng dẫn tool hoặc dòng `Tool:` của spec chứ không qua thư mục.
 - `composition-root.ts` (653 dòng) có thể tách hàm lắp ráp theo tool nhưng quyền chọn adapter thật/fake vẫn chỉ ở đó.
 - **Việc để mở cho 028b:** 028b phải chốt cơ chế nối route của tool: `tools/<tool>/http/` export gì (vd. một hàm đăng ký nhận `createApiRouter` và các dependency) và `server/app.ts` / composition root gọi ra sao. Hiện mọi route `/api/*` viết inline trong `server/app.ts`, nên chưa có mẫu để tool thứ hai theo.
+
+## Bổ sung 028b (đã thực hiện; spec `docs/features/028b-per-tool-backend-structure/spec.md`)
+Bảng ánh xạ ở mục 2 được thực hiện với các điều chỉnh sau (D-* là mã quyết định trong spec 028b):
+- **Nối route của tool (D-3, đóng "Việc để mở cho 028b"):** `tools/<tool>/http/<tool>-api.ts` export `interface <Tool>ApiDeps` và `register<Tool>Api(api: ApiRouter, deps, viewerOf: (c) => ViewerId)`; `server/app.ts` gọi sau `GET /api/health`, trước fallback 404. Người xem truyền vào bằng tham số nên tool vẫn chỉ import `server/api-route.ts`. `Deps` của composition root `extends` kiểu deps của tool. Mẫu: `tools/translator/http/translator-api.ts`; `api-route.test.ts` không đổi là bằng chứng không đổi URL, quyền, thứ tự.
+- **Đồ giả kỹ thuật dùng chung (D-4)** (`ControllableClock`, `RecordingEventBus`, `clearAllTables`) ở `shared/testing/` thay vì `test-harness/` như bảng ánh xạ: test của tool import chúng mà không phạm luật "tools không import `test-harness/**`".
+- **Harness theo tool (D-5):** `tools/<tool>/test-harness/routes.ts` export `<tool>Harness(deps)` trả `{ routes, resetBeforeStorage, resetAfterStorage }`; `test-harness/routes.ts` gốc giữ `/reset`, `/clock`, `/build-info`, gọi hook theo thứ tự cố định và mount route của tool; URL `/__test__/*` không đổi.
+- **Ngoại lệ có tên (L5):** `tools/<tool>/cli/**` được import `composition-root.ts` (CLI là điểm vào process như `main.ts`; vẫn chỉ composition root biết adapter cụ thể).
+- **`shared/infrastructure/app-config.ts` (D-7, phương án A):** giữ chung; mọi khoá hiện có là của translator nhưng `startup.ts` và `cli/service/install-service.ts` (nền tảng) cùng kiểm file. **Nợ:** khi tool thứ hai cần khoá trong `config.json`, thêm cơ chế tool khai báo khối config, `startup.ts` và `cli/service` ghép.
+- **Ngoại lệ `shared/events/domain-event.ts` (D-8):** `DomainEvent` là hợp mọi event nên import **kiểu** từ `tools/translator/shared/events/`, trái L1; khai ngoại lệ có tên trong `architecture.test.ts`. **Nợ:** đảo phụ thuộc (mỗi tool đăng ký event của mình) khi tool thứ hai phát event.
+- **Phạm vi luật DDD trong test:** L8 (`application` không import `infrastructure`) và L9 (context không import context khác, trừ port đọc) chỉ áp cho file không phải `*.test.ts`, vì test tích hợp dựng sqlite thật và seed chéo context. L7 (domain) áp mọi file.
+- **Test luật import:** `apps/app/src/architecture.test.ts` (Vitest, trích import bằng `ts.preProcessFile` của gói `typescript` đã có, không thêm dependency; L1-L12) + `packages/core-translate/src/architecture.test.ts`.
+- **Composition root** giữ một file, chỉ sửa import; tách wiring theo tool khi tool thứ hai cần (039).
 
 ## Phương án đã cân nhắc
 - **Mỗi tool một package** (`packages/translator-app`…): tách cứng nhất, nhưng phải tách cả composition root, harness, build; epic đã loại khỏi phạm vi.

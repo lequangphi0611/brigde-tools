@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { EnvironmentReport } from "./contexts/operations/domain/environment-report.ts";
+import type { EnvironmentReport } from "./tools/translator/contexts/operations/domain/environment-report.ts";
 import { createLifecycle, formatListenError } from "./lifecycle.ts";
 
 function setup(opts: { checks?: (options: { shouldLog: () => boolean }) => Promise<unknown>; recover?: () => void; running?: number; fake?: boolean; toast?: { stop: () => Promise<void> } } = {}) {

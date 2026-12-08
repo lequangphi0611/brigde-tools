@@ -1,0 +1,370 @@
+import { TranslationFailure, type TranslationRequest, type Translator } from "@app/core-translate";
+import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import type { DomainEventPublisher } from "../../../../../shared/ports/domain-event-publisher.port.ts";
+import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import { retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
+import type { EngineRunRecord } from "../domain/engine-run-record.ts";
+import type { ContentTranslation, JobErrorCode, JobItem, TranslationJob } from "../domain/translation-job.ts";
+import type { EngineRunRecordStore } from "./engine-run-record-store.port.ts";
+import type { IssueContentReader } from "./issue-content-reader.port.ts";
+import { formatQueueStartLine, formatTranslateLine, type TranslateOutcome, type TranslationReport } from "./translate-line.ts";
+import type { QueuePauseStore } from "./queue-pause-store.port.ts";
+import type { TranslationJobRepository } from "./translation-job-repository.port.ts";
+
+export interface TranslationWorkerDeps {
+  readonly repository: TranslationJobRepository;
+  readonly reader: IssueContentReader;
+  /** Đã bọc `CachingTranslator` (003). */
+  readonly translator: Translator;
+  readonly unitOfWork: UnitOfWork;
+  readonly publisher: DomainEventPublisher;
+  readonly clock: Clock;
+  /** Đọc mỗi lần bơm (cấu hình đổi không cần restart). */
+  readonly concurrency: () => number;
+  readonly policy: RetryPolicy;
+  readonly log: (line: string) => void;
+  /** Ghi lần gọi engine cuối (009); bỏ qua thì không ghi. Lỗi ghi bị nuốt. */
+  readonly engineRuns?: EngineRunRecordStore;
+  /** Phân loại lỗi lưu trữ: `undefined` = không phải lỗi lưu trữ. */
+  readonly classifyStorageError: (e: unknown) => { sqliteCode?: number } | undefined;
+  /** Tạm dừng hàng đợi (006b): bỏ qua thì không bao giờ tạm dừng. Đọc trước mỗi lần lấy job. */
+  readonly pause?: QueuePauseStore;
+  /** Đồng hồ đo thời gian chạy (ms); mặc định `performance.now`. */
+  readonly elapsedClock?: () => number;
+  /** Hẹn giờ cho vòng lặp `start()`; trả hàm huỷ. Mặc định `setTimeout` (unref). Riêng với `PollScheduler` để test điều khiển độc lập. */
+  readonly schedule?: (fn: () => void, delayMs: number) => () => void;
+}
+
+const MIN_ARM_MS = 1_000;
+/** Nhịp an toàn và trần của timer: bù lần bơm bị lỡ (lỗi lưu trữ, đồng hồ nhảy, máy ngủ). */
+const MAX_ARM_MS = 60_000;
+
+const defaultSchedule: NonNullable<TranslationWorkerDeps["schedule"]> = (fn, delayMs) => {
+  const handle = setTimeout(fn, delayMs);
+  handle.unref();
+  return () => clearTimeout(handle);
+};
+
+/** Worker của hàng đợi dịch (ADR-0012): lấy job, dịch, ghi kết quả, thử lại, khôi phục. */
+export class TranslationWorker {
+  private readonly inFlight = new Set<Promise<void>>();
+  private tally = { ok: 0, retried: 0, failed: 0, skipped: 0 };
+  private draining: Promise<TranslationReport> | null = null;
+  /** Vòng lặp nền (`start()`/`stop()`); fake và `drain()` không dùng. */
+  private looping = false;
+  /** Sau `stop()` thì `pump()` không lấy job mới (kể cả `finally → pump()` của job đang chạy). */
+  private stopped = false;
+  /** AbortController của từng job đang dịch (006b): `abortJobs` sau commit của lệnh huỷ. */
+  private readonly controllers = new Map<number, AbortController>();
+  private cancelTimer: (() => void) | null = null;
+  private nudgeHandle: NodeJS.Immediate | null = null;
+
+  constructor(private readonly deps: TranslationWorkerDeps) {
+    // Delay 0 làm job lỗi được lấy lại ngay trong cùng `drain()` (vòng lặp vô hạn).
+    const { maxAttempts, retryBaseDelaySec, retryMaxDelaySec } = deps.policy;
+    for (const n of [maxAttempts, retryBaseDelaySec, retryMaxDelaySec]) {
+      if (!Number.isInteger(n) || n < 1) throw new Error("RetryPolicy: maxAttempts, retryBaseDelaySec, retryMaxDelaySec phải là số nguyên ≥ 1");
+    }
+  }
+
+  /** `concurrency()` ném lỗi hoặc trả giá trị không hợp lệ thì dùng 2 (như cấu hình Claude CLI không đọc được). */
+  private slots(): number {
+    try {
+      const n = this.deps.concurrency();
+      return Number.isInteger(n) && n >= 1 ? n : 2;
+    } catch {
+      return 2;
+    }
+  }
+
+  /** Khôi phục job dở (chạy trước lần bơm đầu tiên) và in `[queue] START …`. Ném lỗi khi worker đang có job chạy. */
+  recover(): void {
+    if (this.inFlight.size > 0) throw new Error("recover() không được gọi khi đang có job chạy");
+    const { repository, unitOfWork, clock, log } = this.deps;
+    const recovered = unitOfWork.run(() => repository.recover(clock.now().toISOString(), this.deps.policy.maxAttempts));
+    const counts = repository.counts();
+    log(formatQueueStartLine({ recovered, queued: counts.queued, failed: counts.failed, paused: this.isPaused() }));
+  }
+
+  /** Hàng đợi đang tạm dừng? Lỗi đọc coi như đang tạm dừng (không lấy job khi không chắc). */
+  private isPaused(): boolean {
+    try {
+      return this.deps.pause?.isPaused() ?? false;
+    } catch (e) {
+      this.logError(e);
+      return true;
+    }
+  }
+
+  /**
+   * Abort lần dịch của các job đã bị yêu cầu huỷ (gọi SAU commit của `CancelIssueTranslation`). Job không do worker này
+   * giữ thì bỏ qua. Kết quả (kể cả khi translator bỏ qua signal) không bao giờ được lưu: `process` đọc lại `cancelRequestedAt`.
+   */
+  abortJobs(jobIds: readonly number[]): void {
+    for (const id of jobIds) this.controllers.get(id)?.abort();
+  }
+
+  /** Số job worker này đang chạy. */
+  running(): number {
+    return this.inFlight.size;
+  }
+
+  /** Bật vòng lặp: bơm ngay rồi hẹn timer. Gọi lần hai khi đang chạy: không làm gì. */
+  start(): void {
+    if (this.looping) return;
+    this.looping = true;
+    this.stopped = false;
+    this.pump();
+    this.arm();
+  }
+
+  /** Tắt vòng lặp, huỷ timer và `nudge` đang chờ. Job đang chạy để nguyên. Idempotent. */
+  stop(): void {
+    this.looping = false;
+    this.stopped = true;
+    this.cancelTimer?.();
+    this.cancelTimer = null;
+    if (this.nudgeHandle) clearImmediate(this.nudgeHandle);
+    this.nudgeHandle = null;
+  }
+
+  /** Đánh thức worker (sau chu kỳ poll): hẹn một lần `pump()` + `arm()`; gộp nhiều lần gọi. Không làm gì khi chưa `start()` hoặc đã `stop()`. */
+  nudge(): void {
+    if (!this.looping || this.nudgeHandle) return;
+    this.nudgeHandle = setImmediate(() => {
+      this.nudgeHandle = null;
+      if (!this.looping) return;
+      this.pump();
+      this.arm();
+    });
+  }
+
+  /** Một timer `clamp(next_attempt_at sớm nhất − now, 1s, 60s)`; không có job hẹn giờ thì 60s. Mỗi lần thức tính lại theo giờ hệ thống. */
+  private arm(): void {
+    this.cancelTimer?.();
+    this.cancelTimer = null;
+    if (!this.looping) return;
+    let delay = MAX_ARM_MS;
+    try {
+      const now = this.deps.clock.now();
+      const earliest = this.deps.repository.earliestNextAttemptAt(now.toISOString());
+      if (earliest !== undefined) delay = Math.min(MAX_ARM_MS, Math.max(MIN_ARM_MS, Date.parse(earliest) - now.getTime()));
+    } catch (e) {
+      this.logError(e);
+    }
+    if (!Number.isFinite(delay)) delay = MAX_ARM_MS;
+    const schedule = this.deps.schedule ?? defaultSchedule;
+    this.cancelTimer = schedule(() => {
+      this.cancelTimer = null;
+      if (!this.looping) return;
+      this.pump();
+      this.arm();
+    }, delay);
+  }
+
+  /** Lấp đầy slot rảnh bằng job chạy được ngay; không đợi job chạy xong. */
+  pump(): void {
+    if (this.stopped) return;
+    const { repository, unitOfWork, clock } = this.deps;
+    for (;;) {
+      if (this.inFlight.size >= this.slots()) return;
+      if (this.isPaused()) return;
+      let job: TranslationJob | undefined;
+      try {
+        job = unitOfWork.run(() => repository.claimNext(clock.now().toISOString()));
+      } catch (e) {
+        this.logError(e);
+        return;
+      }
+      if (!job) return;
+      const running = this.run(job).finally(() => {
+        this.inFlight.delete(running);
+        this.pump();
+        this.arm(); // job vừa hẹn thử lại có thể làm `next_attempt_at` sớm nhất đổi
+      });
+      this.inFlight.add(running);
+    }
+  }
+
+  /**
+   * Chờ tới khi không còn job đang chạy, không chủ động bơm job mới, rồi xoá số đếm của báo cáo `drain()`.
+   * Chỉ harness `/__test__/reset` dùng, trước khi xoá bảng (027): job cũ không được nhận job của test sau, và không được tính vào báo cáo của nó.
+   */
+  async settle(): Promise<void> {
+    while (this.inFlight.size > 0) await Promise.race([...this.inFlight]);
+    this.tally = { ok: 0, retried: 0, failed: 0, skipped: 0 };
+  }
+
+  /** Bơm, chờ, lặp tới khi không còn job chạy được tại giờ hiện tại và không còn job đang chạy. */
+  drain(): Promise<TranslationReport> {
+    // Gọi chồng thì nhận lại kết quả của lần đang chạy (không reset tally giữa chừng).
+    if (this.draining) return this.draining;
+    const running = this.runDrain().finally(() => {
+      this.draining = null;
+    });
+    this.draining = running;
+    return running;
+  }
+
+  private async runDrain(): Promise<TranslationReport> {
+    // Không reset tally ở đầu: job bắt đầu bằng `pump()` trước đó và đã xong trước lần drain này vẫn được tính (006b, AC-B11).
+    this.pump();
+    while (this.inFlight.size > 0) await Promise.race([...this.inFlight]);
+    const counts = this.deps.repository.counts();
+    const report = { ...this.tally, remaining: counts.queued + counts.running };
+    this.tally = { ok: 0, retried: 0, failed: 0, skipped: 0 };
+    return report;
+  }
+
+  private async run(job: TranslationJob): Promise<void> {
+    const timer = this.deps.elapsedClock ?? (() => performance.now());
+    const started = timer();
+    const ms = () => Math.round(timer() - started);
+    let outcome: TranslateOutcome;
+    try {
+      outcome = await this.process(job, ms);
+    } catch (e) {
+      this.logError(e);
+      // Lỗi ngoài lần dịch (đọc nội dung, lưu kết quả, event handler): không để job đứng `running` — đưa về như một lần thử lỗi `internal`.
+      try {
+        if (this.deps.repository.get(job.id)?.status !== "running") return;
+        this.record(this.settleFailure(job, "internal", ms()));
+      } catch (e2) {
+        this.logError(e2); // chính lệnh này lỗi: job đứng running tới lần recover sau
+      }
+      return;
+    }
+    // Job đã xử lý xong: lỗi từ đây (vd. `log`) chỉ bị nuốt, không đổi DB.
+    this.record(outcome);
+  }
+
+  private record(outcome: TranslateOutcome): void {
+    if (outcome.kind === "ok") this.tally.ok++;
+    else if (outcome.kind === "retry" || outcome.kind === "wait") this.tally.retried++;
+    else if (outcome.kind === "fail") this.tally.failed++;
+    else if (outcome.kind === "skip" || outcome.kind === "cancel") this.tally.skipped++;
+    this.safeLog(formatTranslateLine(outcome));
+  }
+
+  /** Ghi `EngineRunRecord`; lỗi ghi không bao giờ đổi kết quả job. */
+  private recordEngineRun(outcome: EngineRunRecord["outcome"]): void {
+    try {
+      this.deps.engineRuns?.record({ at: this.deps.clock.now().toISOString(), outcome });
+    } catch {
+      // nuốt
+    }
+  }
+
+  /** `log` ném lỗi không bao giờ làm worker dừng hay sinh unhandled rejection. */
+  private safeLog(line: string): void {
+    try {
+      this.deps.log(line);
+    } catch {
+      // nuốt
+    }
+  }
+
+  /** Lỗi của chính worker (DB, event handler): không dừng vòng lặp; job có thể ở `running` tới lần khôi phục sau. */
+  private logError(e: unknown): void {
+    const storage = this.deps.classifyStorageError(e);
+    this.safeLog(
+      formatTranslateLine(storage ? { kind: "storage", ...(storage.sqliteCode !== undefined ? { sqliteCode: storage.sqliteCode } : {}) } : { kind: "internal" }),
+    );
+  }
+
+  /** Quyết định thử lại / failed / chờ cho một lần lỗi, ghi trong UoW riêng. */
+  private settleFailure(job: TranslationJob, code: JobErrorCode, ms: number): TranslateOutcome {
+    const { repository, unitOfWork, clock, policy } = this.deps;
+    const decision = retryDecision(code, job.attempts, policy, clock.now());
+    const at = clock.now().toISOString();
+    if (decision.action === "fail") {
+      unitOfWork.run(() => repository.fail(job.id, decision.lastError, at));
+      return { kind: "fail", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, ms };
+    }
+    unitOfWork.run(() =>
+      repository.reschedule(job.id, { attempts: decision.attempts, nextAttemptAt: decision.nextAttemptAt, lastError: decision.lastError }, at),
+    );
+    if (decision.action === "wait") return { kind: "wait", jobId: job.id, reason: code, nextSec: decision.delaySec };
+    return { kind: "retry", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, nextSec: decision.delaySec, ms };
+  }
+
+  private async process(job: TranslationJob, ms: () => number): Promise<TranslateOutcome> {
+    const { repository, reader, translator, unitOfWork, publisher, clock } = this.deps;
+    const now = () => clock.now().toISOString();
+
+    // Đọc nội dung lúc chạy (text mới nhất), ngoài transaction.
+    const view = reader.read(job.issueId, job.items.map((i) => i.contentId));
+    // Issue đóng hoặc không theo dõi (006b): chỉ mục `requested` (người dùng bấm Dịch ngay, 011) được dịch; không còn mục nào thì bỏ job.
+    const requestedIds = new Set(job.items.filter((i) => i.reason === "requested").map((i) => i.contentId));
+    const onlyRequested = view !== undefined && (view.closed || !view.listening);
+    if (onlyRequested && requestedIds.size === 0) {
+      unitOfWork.run(() => repository.drop(job.id));
+      return { kind: "skip", jobId: job.id, reason: view.closed ? "closed" : "unlistened" };
+    }
+    const contents = (view?.contents ?? []).filter((c) => !onlyRequested || requestedIds.has(c.contentId));
+    if (contents.length === 0) {
+      unitOfWork.run(() => repository.drop(job.id));
+      return { kind: "skip", jobId: job.id, reason: "missing" };
+    }
+    const found = new Set(contents.map((c) => c.contentId));
+    const items: JobItem[] = job.items.filter((i) => found.has(i.contentId));
+    if (items.length !== job.items.length) unitOfWork.run(() => repository.keepItems(job.id, [...found]));
+
+    const titleInJob = contents.some((c) => c.kind === "title");
+    const request: TranslationRequest = {
+      direction: { from: "ja", to: "vi" },
+      segments: contents.map((c) => ({ id: c.contentId, text: c.text })),
+      context: { glossary: [], ...(!titleInJob && view?.title ? { hint: view.title } : {}) },
+    };
+    const chars = contents.reduce((n, c) => n + c.text.length, 0);
+
+    const controller = new AbortController();
+    this.controllers.set(job.id, controller);
+    let result;
+    let failure: { error: unknown } | undefined;
+    try {
+      result = await translator.translate(request, { signal: controller.signal });
+      for (const c of contents) {
+        if (!result.segments.some((s) => s.id === c.contentId)) throw new Error("Translator không trả đủ đoạn");
+      }
+    } catch (e) {
+      failure = { error: e };
+    } finally {
+      this.controllers.delete(job.id);
+    }
+
+    // Job đang huỷ (006b, ADR-0020): bỏ kết quả hoặc lỗi, xoá job; không `content_translation`, không `TranslationReady`.
+    // Đọc lại sau lần dịch, không có `await` giữa bước này và bước ghi bên dưới. Kết quả vẫn nằm trong cache của translator.
+    const cancelled = unitOfWork.run(() => {
+      if (repository.get(job.id)?.cancelRequestedAt == null) return false;
+      repository.drop(job.id);
+      return true;
+    });
+    if (cancelled) return { kind: "cancel", jobId: job.id, ms: ms() };
+
+    if (failure || !result) {
+      const e = failure?.error;
+      const code: JobErrorCode = e instanceof TranslationFailure ? e.reason : "internal";
+      this.recordEngineRun(code);
+      return this.settleFailure(job, code, ms());
+    }
+
+    const translatedAt = now();
+    const byId = new Map(result.segments.map((s) => [s.id, s.text]));
+    const translations: ContentTranslation[] = contents.map((c) => ({
+      contentId: c.contentId,
+      issueId: job.issueId,
+      sourceHash: c.hash,
+      text: byId.get(c.contentId)!,
+      model: result.model,
+      translatedAt,
+    }));
+    // Lưu kết quả, xoá job và phát event cùng một transaction.
+    unitOfWork.run(() => {
+      repository.complete(job.id, translations);
+      publisher.publish([{ type: "TranslationReady", projectId: job.projectId, issueId: job.issueId, contents: items, occurredAt: translatedAt }]);
+    });
+    if (result.model !== null) this.recordEngineRun("ok"); // trúng cache hết (engine=skipped) thì không gọi engine
+    return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms() };
+  }
+}

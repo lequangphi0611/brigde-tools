@@ -6,28 +6,37 @@ Quy ước cho process Node (Hono + `node:sqlite` + adapter hệ ngoài). Áp d�
 
 ```
 composition-root.ts   # NƠI DUY NHẤT chọn adapter thật/fake (APP_ADAPTERS), lắp handler event, dựng Queries
-startup.ts, lifecycle.ts, main.ts   # khởi động (khoá instance, config, DB), dừng có thứ tự
-server/app.ts         # Hono: kiểm Host, CSP, /api/* (qua createApiRouter), /__test__ (chỉ fake), file tĩnh web/dist
-server/api-route.ts   # đăng ký route /api/* kèm { tool, access } (ADR-0017)
-queries/              # read model cho UI, ghép nhiều context, chỉ đọc (ADR-0013)
-contexts/<ctx>/        # tracking, translation, notification, operations (009: kiểm môi trường `gh` + Claude CLI, statusProblems; không bảng, không event)
-  domain/             # thuần: kiểu, invariant, hàm quyết định. Không I/O, không Date.now, không import ngoài domain
-  application/        # use case, handler event, worker; *.port.ts khai báo port của context
-  infrastructure/     # adapter: sqlite-*-repository, adapter hệ ngoài (gh-cli/, powershell-toast/), testing/ (process giả)
-shared/
-  ports/              # port hệ ngoài dùng chung: GitHubGateway, Notifier, Clock, UnitOfWork, SettingStore, DomainEventPublisher
-  events/             # kiểu domain event (chỉ ID + lý do)
+startup.ts, lifecycle.ts, main.ts, main-wiring.ts   # khởi động (khoá instance, config, DB), dừng có thứ tự
+server/app.ts         # Hono: kiểm Host, CSP, /api/health, gọi register<Tool>Api, /__test__ (chỉ fake), file tĩnh web/dist
+server/api-route.ts   # createApiRouter: đăng ký route /api/* kèm { tool, access } (ADR-0017)
+server/viewer.ts      # currentViewer (người xem của request, 048)
+tools/<tool>/         # code của một tool (hiện có: translator). Cấu trúc và luật: ADR-0028
+  contexts/<ctx>/     # translator: tracking, translation, notification, operations (kiểm môi trường `gh` + Claude CLI; không bảng, không event)
+    domain/           # thuần: kiểu, invariant, hàm quyết định. Không I/O, không Date.now, không import ngoài domain
+    application/      # use case, handler event, worker; *.port.ts khai báo port của context
+    infrastructure/   # adapter: sqlite-*-repository, adapter hệ ngoài (gh-cli/, powershell-toast/), testing/ (process giả)
+  queries/            # read model cho UI của tool, ghép nhiều context của tool, chỉ đọc (ADR-0013)
+  http/<tool>-api.ts  # register<Tool>Api(api, deps, viewerOf) + <Tool>ApiDeps: route /api/* của tool (zod schema ở đây)
+  shared/{ports,events}/   # port và event dùng trong tool: GitHubGateway, Notifier, TrackingEvent, TranslationEvent
+  cli/<lệnh>/         # lệnh pnpm riêng của tool (main.ts mỏng + run-<lệnh>.ts có test)
+  test-harness/       # fake riêng tool (FakeGitHub, ScriptedTranslator…) + routes.ts (<tool>Harness: route /__test__ của tool)
+shared/               # kernel kỹ thuật mọi tool dùng, không mang nghiệp vụ tool nào
+  ports/              # Clock, UnitOfWork, SettingStore, DomainEventPublisher
+  events/             # domain-event.ts (kiểu gốc DomainEvent)
   infrastructure/     # sqlite/ (mở DB, migration, UoW), events/ (bus), logging/ (file log xoay vòng, tee; chỉ nhánh thật), config, data-dir, instance-lock
-test-harness/         # fake + route /__test__ cho APP_ADAPTERS=fake
-cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test)
+  testing/            # đồ giả kỹ thuật dùng chung: ControllableClock, RecordingEventBus, clearAllTables
+cli/service/          # CLI nền tảng: cài/chạy nền/deploy/rollback (không import tools/, contexts/)
+test-harness/         # khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP_ADAPTERS=fake
 ```
 
 ## Luật phụ thuộc (DDD)
-- `domain` → chỉ `domain` của chính context (và kiểu thuần trong `shared/events`).
-- `application` → `domain` của mình + port (`*.port.ts` của mình, `shared/ports`).
+Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-L12; đọc file đó để biết ngoại lệ có tên). Tóm tắt:
+- `shared/` không import `tools/`, `server/`, `test-harness/`, `cli/`, file gốc. `tools/<a>` không import `tools/<b>`. `tools/` chỉ import `server/api-route.ts` (không import `test-harness/` gốc, `cli/` gốc, file gốc); ngoại lệ: `tools/<t>/cli/**` được import `composition-root.ts`. `cli/service/` không import `tools/`.
+- `domain` → chỉ `domain` của chính context (và kiểu thuần trong `shared/events`, `shared/ports`, `tools/<t>/shared/{ports,events}`).
+- `application` → `domain` của mình + port (`*.port.ts` của mình, `shared/ports`, `tools/<t>/shared/ports`); không import `infrastructure`.
 - `infrastructure` → `application` + `domain` của mình + `shared/infrastructure`. Adapter đọc dữ liệu context khác chỉ qua **port đọc** của context đó (mẫu `TrackingIssueContentReader`, `IssueToastContentReader`).
-- Context **không import domain/repository của nhau**. Giao tiếp bằng domain event chứa ID (`shared/events`), bus đồng bộ trong transaction (ADR-0011).
-- `queries/` là ngoại lệ chỉ đọc có kiểm soát (ADR-0013): được gọi phương thức đọc của port nhiều context, không ghi, không phát event, không chứa quy tắc nghiệp vụ.
+- Context **không import domain/repository của nhau**. Giao tiếp bằng domain event chứa ID (`tools/<t>/shared/events`), bus đồng bộ trong transaction (ADR-0011). (L8, L9 chỉ áp cho code không phải `*.test.ts`: test tích hợp được seed chéo context.)
+- `tools/<t>/queries/` là ngoại lệ chỉ đọc có kiểm soát (ADR-0013): được gọi phương thức đọc của port nhiều context của tool, không import `infrastructure/`, không ghi, không phát event, không chứa quy tắc nghiệp vụ.
 - Chỉ `composition-root.ts` biết lớp adapter cụ thể. Nơi khác nhận port qua constructor.
 
 ## Viết code
@@ -46,7 +55,7 @@ cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test
 - Đồng bộ khi adapter là `node:sqlite`. Bất đồng bộ chỉ cho hệ ngoài thật (gh, claude, powershell).
 
 **Hệ ngoài (ACL)**
-- Hệ ngoài mới: **port + fake trong `test-harness/` trước, adapter thật sau**. Port có contract test chung chạy cho cả fake và adapter thật (mẫu `shared/ports/testing/github-gateway.contract.ts`).
+- Hệ ngoài mới: **port + fake trong `tools/<tool>/test-harness/` trước, adapter thật sau**. Port có contract test chung chạy cho cả fake và adapter thật (mẫu `tools/translator/shared/ports/testing/github-gateway.contract.ts`).
 - Spawn process: `shell: false`, dữ liệu không tin cậy qua stdin (không qua argv), có timeout + kill, không in stderr/nội dung người dùng ra log. Claude CLI **chỉ** qua `runClaudeCli` (ADR-0003). Toast theo ADR-0016.
 - Lỗi hệ ngoài được phân loại thành mã (union string, vd. `ToastErrorCode`, `gh-failure.ts`), không để JSON/stdout của hệ ngoài lọt vào domain.
 
@@ -58,7 +67,8 @@ cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test
 
 **Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`, `[storage]`; ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`; `[deploy]`, `[rollback]` do CLI `deploy`/`rollback` in). Bảng ý nghĩa từng tiền tố: `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
 
-## HTTP API (`server/app.ts`)
+## HTTP API (`tools/<tool>/http/`, `server/app.ts`)
+- Route của tool nằm ở `tools/<tool>/http/<tool>-api.ts`: `register<Tool>Api(api, deps, viewerOf)` (mẫu `tools/translator/http/translator-api.ts`); `server/app.ts` chỉ thêm một dòng gọi và truyền `currentViewer`. Tool chỉ import `server/api-route.ts`.
 - Route chỉ: parse/validate input (`zod`) → gọi `queries/` (đọc) hoặc use case application (ghi) → trả DTO JSON. Không logic nghiệp vụ, không đọc repository trực tiếp để trả UI.
 - **`GET` không bao giờ thay đổi dữ liệu.** Ghi dùng `POST`/`PUT`/`DELETE` riêng.
 - **Route `access: "write"` bắt buộc `Content-Type: application/json`** (kiểm trong `createApiRouter`, không tự kiểm ở từng route): thiếu hoặc sai kiểu thì `415 { error: "unsupported_media_type" }` và handler không chạy. Form HTML không gửi được kiểu này mà không preflight CORS (server không trả header CORS), nên đây là cách chặn CSRF rẻ tới khi có auth (ADR-0017 "Để mở"). Client luôn gửi header này kể cả body `{}`; test route ghi phải gửi `content-type: application/json`.
@@ -69,9 +79,10 @@ cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test
 
 ## Test
 - TDD với Vitest, `*.test.ts` cạnh file. Domain: test thuần. Application: fake port. Adapter: hệ ngoài giả ở mức process (`fake-claude-cli.mjs`, `fake-gh.mjs`, `fake-powershell.mjs`). Không gọi AI/GitHub/Windows thật trong test.
-- Năng lực điều khiển mới cho e2e → thêm vào cả `test-harness/routes.ts` và fixture `Harness` (`e2e/support/harness.ts`), cập nhật bảng trong `docs/architecture/testing-harness.md`.
+- Đồ giả kỹ thuật dùng chung nhiều tool (`ControllableClock`, `RecordingEventBus`, `clearAllTables`) ở `shared/testing/`; đồ giả của tool ở `tools/<tool>/test-harness/`.
+- Năng lực điều khiển mới cho e2e → thêm vào `tools/<tool>/test-harness/routes.ts` (khung chung `/reset`, `/clock`, `/build-info` ở `test-harness/routes.ts`) và fixture `Harness` (`e2e/support/harness.ts`), cập nhật bảng trong `docs/architecture/testing-harness.md`.
 - Không sửa `e2e/specs/**`, không chạy `pnpm e2e:lock` (xem CLAUDE.md gốc).
 
 ## Khi thêm…
-- **Context mới:** `contexts/<ctx>/{domain,application,infrastructure}`, doc `docs/domain/bounded-contexts/<ctx>.md`, cập nhật `context-map.md`. (Identity/Access cho auth sau này cũng là context riêng.)
-- **Tool thứ hai trong shell:** route của tool khai báo `tool: "<id>"` (định danh dùng chung ở mọi nơi). Cấu trúc đích backend theo tool `apps/app/src/tools/<tool>/{contexts,queries,http,shared,cli,test-harness}` và luật import: ADR-0028 (story 028b dời code translator vào đó; tool mới đặt file theo cấu trúc đích, không vào cây phẳng). Hướng dẫn tool: `docs/product/tools/<tool>/README.md`.
+- **Context mới của một tool:** `tools/<tool>/contexts/<ctx>/{domain,application,infrastructure}`, doc `docs/domain/bounded-contexts/<ctx>.md`, cập nhật `context-map.md`. Context nền tảng (vd Identity/Access cho auth) ở `contexts/<ctx>/` gốc (thư mục chưa có file, tạo khi cần; không import `tools/`).
+- **Tool mới trong shell:** route khai báo `tool: "<id>"`; đặt file theo `tools/<tool>/{contexts,queries,http,shared,cli,test-harness}`, thêm `register<Tool>Api` trong `http/` và một dòng gọi trong `server/app.ts`, harness `<tool>Harness` mount trong `test-harness/routes.ts`. Luật và lý do: ADR-0028. Hướng dẫn tool: `docs/product/tools/<tool>/README.md`.

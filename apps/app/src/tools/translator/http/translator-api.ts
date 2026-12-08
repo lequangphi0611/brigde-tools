@@ -1,0 +1,276 @@
+import type { Context } from "hono";
+import { z } from "zod";
+import type { ApiRouter } from "../../../server/api-route.ts";
+import type { ViewerId } from "../../../shared/viewer.ts";
+import type { BacklogQuery } from "../queries/backlog.ts";
+import type { IssueListQuery } from "../queries/issue-list.ts";
+import type { IssuePageQuery } from "../queries/issue-page.ts";
+import type { OnboardingQuery } from "../queries/onboarding.ts";
+import type { QueueQuery } from "../queries/queue.ts";
+import type { StatusQuery } from "../queries/status.ts";
+import type { UnreadQuery } from "../queries/unread.ts";
+import type { ViewingProjectQuery } from "../queries/viewing-project.ts";
+import type { LoadIssueResult, OpenIssueResult } from "../contexts/tracking/application/load-issue-on-demand.ts";
+import type { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "../contexts/tracking/application/mark-read.ts";
+import type { RelistenIssue } from "../contexts/tracking/application/relisten-issue.ts";
+import type { AddProjectInput, AddProjectResult } from "../contexts/tracking/application/add-project.ts";
+import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
+import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
+import type { TranslateNowResult } from "../contexts/translation/application/translate-now.ts";
+import type { CancelIssueTranslationResult } from "../contexts/translation/application/cancel-issue-translation.ts";
+import type { RetryFailedResult } from "../contexts/translation/application/translation-job-repository.port.ts";
+import type { EnvironmentReport } from "../contexts/operations/domain/environment-report.ts";
+
+/** Read model cho UI (ADR-0013); chỉ server HTTP dùng. */
+export interface TranslatorQueries {
+  issuePage: IssuePageQuery;
+  issueList: IssueListQuery;
+  /** Project đang xem + danh sách project (048): ô sidebar và màn `/projects`. */
+  viewingProject: ViewingProjectQuery;
+  /** Trang backlog (023): issue trên board của một project, chỉ đọc. */
+  backlog: BacklogQuery;
+  /** Chuông (006b): issue chưa đọc, chỉ đọc. */
+  unread: UnreadQuery;
+  /** Trang hàng đợi (006b): chỉ đọc. */
+  queue: QueueQuery;
+  /** Trang tình trạng + huy hiệu (009): chỉ đọc, không bao giờ kích hoạt kiểm môi trường. */
+  status: StatusQuery;
+  /** Màn onboarding + guard `/` (022): chỉ đọc. */
+  onboarding: OnboardingQuery;
+}
+
+/** Phần của `Deps` mà route `/api/*` của translator dùng (028b D-3); `composition-root.ts` `Deps extends TranslatorApiDeps`. */
+export interface TranslatorApiDeps {
+  /** Read model cho `/api/issues*` (008, ADR-0013). */
+  queries: TranslatorQueries;
+  /** Dịch ngay (011): use case ghi job; nhánh thật nudge worker sau commit khi có nội dung mới vào hàng đợi. */
+  translateNow: (issueId: string) => TranslateNowResult;
+  /** Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
+  openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
+  /** Tải nội dung issue theo node id từ backlog (023, ADR-0022): như `openIssueByUrl`, in một dòng `[load-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
+  loadIssue: (issueId: string) => Promise<LoadIssueResult>;
+  /** Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. */
+  readState: { markRead: MarkIssueRead; markUnread: MarkIssueUnread; markAllRead: MarkAllRead; relisten: RelistenIssue };
+  /**
+   * Điều khiển hàng đợi dịch (006b): mỗi lệnh một `UnitOfWork`; sau commit abort lần dịch đang chạy của issue bị huỷ
+   * và đánh thức worker (ADR-0020). Không cần worker chạy nền: fake cũng abort được job do `harness` bơm.
+   */
+  queue: {
+    cancelIssueTranslation: (issueId: string) => CancelIssueTranslationResult;
+    retryFailedJob: (jobId: number) => RetryFailedResult;
+    pause: () => void;
+    resume: () => void;
+  };
+  /** Kiểm project cho wizard (013b, ADR-0023): không ghi DB; nhánh thật in một dòng `[projects] INSPECT …`. */
+  inspectProject: (url: string) => Promise<InspectProjectResult>;
+  /**
+   * Thêm project từ wizard (013b): `AddProject` (một `UnitOfWork`, không gọi GitHub); nhánh thật in một dòng `[projects] ADD …`
+   * và, khi `added`, đánh thức poller sau commit để lần quét đầu (lấy mốc) chạy ngay. Fake không có scheduler: e2e gọi `harness.runPoll()`.
+   */
+  addProject: (input: AddProjectInput) => AddProjectResult;
+  /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
+  selectViewingProject: (viewer: ViewerId, seq: number) => SelectViewingProjectResult;
+  /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
+  checkEnvironment: (options?: { shouldLog?: () => boolean }) => Promise<EnvironmentReport>;
+}
+
+/** `upTo` của lệnh đánh dấu đã đọc (006b): mốc ISO mà UI đã hiển thị. */
+const isoInstant = z.string().datetime({ offset: true });
+const markReadBody = z.object({ upTo: isoInstant.nullable() });
+const markAllReadBody = z.object({ upTo: isoInstant });
+
+/** `GET /api/backlog` (023): `project` là số hiệu nguyên dương, `state` ∈ open|closed|all. */
+const backlogQuery = z.object({
+  project: z.string().regex(/^[1-9][0-9]{0,8}$/).optional(),
+  state: z.enum(["open", "closed", "all"]).optional(),
+  q: z.string().max(200).optional(),
+});
+
+/** `GET /api/issues` (010): `state` ∈ open|closed|all, `project` là số hiệu nguyên dương, `q` tối đa 200 ký tự. */
+const issuesQuery = z.object({
+  state: z.enum(["open", "closed", "all"]).optional(),
+  project: z.string().regex(/^[1-9][0-9]{0,8}$/).optional(),
+  q: z.string().max(200).optional(),
+});
+
+/** `PUT /api/viewing-project` (048): `project` là số hiệu nguyên dương. */
+const viewingProjectBody = z.object({ project: z.number().int().positive() });
+
+const openByUrlBody = z.object({ url: z.string() });
+
+// Wizard thêm project (013b, Q-6).
+const inspectProjectBody = z.object({ url: z.string().min(1).max(2000) });
+const addProjectBody = z.object({
+  url: z.string().min(1).max(2000),
+  statusField: z.string().min(1).max(100).nullable(),
+  closedStatuses: z.array(z.string().min(1).max(100)).max(50),
+});
+
+/** Đăng ký 24 route `/api/*` của translator theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, viewerOf: (c: Context) => ViewerId): void {
+  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => {
+    const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q") });
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    return c.json(
+      deps.queries.issueList.list({
+        viewer: viewerOf(c),
+        ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
+        ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
+        ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
+      }),
+    );
+  });
+  api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, (c) => {
+    const id = c.req.param("id");
+    const view = id === undefined ? undefined : deps.queries.issuePage.get(id);
+    return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
+  });
+  api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "write" }, (c) => {
+    const id = c.req.param("id");
+    const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id);
+    return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
+  });
+  // Đã đọc / chưa đọc + chuông (006b). GET không đổi dữ liệu; đánh dấu là POST riêng.
+  api.route("GET", "/api/unread", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.unread.get()));
+  api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, async (c) => {
+    const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.readState.markRead.run(c.req.param("id") ?? "", body.data.upTo);
+    return result.kind === "ok" ? c.json({ unread: result.unread }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
+  });
+  api.route("POST", "/api/issues/:id/unread", { tool: "translator", access: "write" }, (c) => {
+    const result = deps.readState.markUnread.run(c.req.param("id") ?? "");
+    return result.kind === "ok" ? c.json({ unread: true }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
+  });
+  api.route("POST", "/api/unread/mark-all-read", { tool: "translator", access: "write" }, async (c) => {
+    const body = markAllReadBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    return c.json(deps.readState.markAllRead.run(body.data.upTo));
+  });
+  // Theo dõi lại issue đã huỷ dịch (006b). Không event, không dịch bù.
+  api.route("POST", "/api/issues/:id/relisten", { tool: "translator", access: "write" }, (c) => {
+    const result = deps.readState.relisten.run(c.req.param("id") ?? "");
+    return result.kind === "ok" ? c.json({ listening: true }) : c.json({ error: "issue_not_found" }, 404);
+  });
+  // Hàng đợi dịch (006b). GET không đổi dữ liệu; huỷ / dịch lại / tạm dừng / bật lại là POST riêng.
+  api.route("GET", "/api/queue", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.queue.get()));
+  api.route("POST", "/api/issues/:id/cancel-translation", { tool: "translator", access: "write" }, (c) => {
+    const result = deps.queue.cancelIssueTranslation(c.req.param("id") ?? "");
+    return result.kind === "ok"
+      ? c.json({ cancelledQueued: result.cancelledQueued, cancelledRunning: result.cancelledRunning })
+      : c.json({ error: "issue_not_found" }, 404);
+  });
+  api.route("POST", "/api/queue/jobs/:jobId/retry", { tool: "translator", access: "write" }, (c) => {
+    const raw = c.req.param("jobId") ?? "";
+    if (!/^[0-9]+$/.test(raw)) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.queue.retryFailedJob(Number(raw));
+    return result === "ok" ? c.json({ retried: true }) : c.json({ error: result === "not_found" ? "job_not_found" : "job_not_failed" }, result === "not_found" ? 404 : 409);
+  });
+  api.route("POST", "/api/queue/pause", { tool: "translator", access: "write" }, (c) => {
+    deps.queue.pause();
+    return c.json({ paused: true });
+  });
+  api.route("POST", "/api/queue/resume", { tool: "translator", access: "write" }, (c) => {
+    deps.queue.resume();
+    return c.json({ paused: false });
+  });
+  api.route("POST", "/api/issues/open-by-url", { tool: "translator", access: "write" }, async (c) => {
+    const body = openByUrlBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = await deps.openIssueByUrl(body.data.url);
+    switch (result.kind) {
+      case "opened":
+        return c.json({ issueId: result.issueId });
+      case "invalid_url":
+        return c.json({ error: result.reason }, 400);
+      case "issue_not_found":
+        return c.json({ error: "issue_not_found" }, 404);
+      case "issue_not_on_board":
+        return c.json({ error: "issue_not_on_board" }, 409);
+      case "github_failed":
+        return c.json({ error: "github_failed", reason: result.reason }, 502);
+    }
+  });
+  // Tải nội dung issue chỉ có mốc từ backlog (023, ADR-0022): theo node id.
+  api.route("POST", "/api/issues/:id/load", { tool: "translator", access: "write" }, async (c) => {
+    const result = await deps.loadIssue(c.req.param("id") ?? "");
+    switch (result.kind) {
+      case "opened":
+        return c.json({ issueId: result.issueId });
+      case "issue_not_found":
+        return c.json({ error: "issue_not_found" }, 404);
+      case "issue_unavailable":
+        return c.json({ error: "issue_unavailable" }, 404);
+      case "github_failed":
+        return c.json({ error: "github_failed", reason: result.reason }, 502);
+    }
+  });
+  api.route("GET", "/api/backlog", { tool: "translator", access: "read" }, (c) => {
+    const parsed = backlogQuery.safeParse({ project: c.req.query("project"), state: c.req.query("state"), q: c.req.query("q") });
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    return c.json(
+      deps.queries.backlog.get({
+        viewer: viewerOf(c),
+        ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
+        ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
+        ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
+      }),
+    );
+  });
+  // Màn onboarding + guard `/` (022): chỉ đọc cấu hình.
+  api.route("GET", "/api/onboarding", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.onboarding.get()));
+  // Trang tình trạng (009). GET không bao giờ kích hoạt kiểm (spawn); chỉ POST (write) mới chạy.
+  api.route("GET", "/api/status", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.get()));
+  api.route("GET", "/api/status/summary", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.summary()));
+  api.route("POST", "/api/status/checks", { tool: "translator", access: "write" }, async (c) => {
+    await deps.checkEnvironment(); // không bao giờ reject
+    return c.json(deps.queries.status.environment());
+  });
+  // Wizard thêm project (013b, ADR-0023). `inspect` là POST dù không ghi DB: nó chạy lệnh ngoài theo yêu cầu (như `status/checks`).
+  api.route("POST", "/api/projects/inspect", { tool: "translator", access: "write" }, async (c) => {
+    const body = inspectProjectBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = await deps.inspectProject(body.data.url);
+    switch (result.kind) {
+      case "invalid":
+        return c.json({ error: result.reason }, 400);
+      case "already_tracked":
+        return c.json({ error: "already_tracked", seq: result.seq, source: result.source }, 409);
+      case "github_failed":
+        return result.reason === "project_not_found" ? c.json({ error: "project_not_found" }, 404) : c.json({ error: "github_failed", reason: result.reason }, 502);
+      case "ok": {
+        const { ref, description, suggestion } = result;
+        return c.json({
+          project: { owner: ref.owner, ownerType: ref.ownerType, number: ref.number, title: description.title },
+          itemCount: description.itemCount,
+          sample: description.sample,
+          fields: description.singleSelectFields.map((f) => ({ name: f.name, options: f.options.map((o) => o.name) })),
+          suggestion,
+        });
+      }
+    }
+  });
+  api.route("POST", "/api/projects", { tool: "translator", access: "write" }, async (c) => {
+    const body = addProjectBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.addProject(body.data);
+    switch (result.kind) {
+      case "invalid":
+        return c.json({ error: result.reason }, 400);
+      case "already_tracked":
+        return c.json({ error: "already_tracked", seq: result.seq, source: result.source }, 409);
+      case "added":
+        return c.json({ seq: result.seq, reactivated: result.reactivated });
+    }
+  });
+  // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
+  api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c) })));
+  api.route("PUT", "/api/viewing-project", { tool: "translator", access: "write" }, async (c) => {
+    const body = viewingProjectBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.selectViewingProject(viewerOf(c), body.data.project);
+    if (result.kind === "project_not_found") return c.json({ error: "project_not_found" }, 404);
+    const { seq, title, owner, ownerType, number } = result.project;
+    return c.json({ project: { seq, title, owner, ownerType, number } });
+  });
+}

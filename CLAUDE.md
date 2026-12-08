@@ -53,7 +53,7 @@ pnpm monorepo, TypeScript strict, ESM, import nội bộ có đuôi `.ts` (chạ
 - `packages/core-translate` dùng chung với một tool dịch chat khác → **không được import gì từ `apps/`**.
 - `apps/app/src`: bounded context DDD (domain thuần, application chỉ dùng domain + port, context không import domain của nhau, giao tiếp qua domain event hoặc ID); `shared/` là kernel kỹ thuật; cấu trúc đích theo tool ở ADR-0028. Chi tiết luật: `apps/app/src/CLAUDE.md`.
 - `apps/app/src/composition-root.ts` là **nơi duy nhất** chọn adapter thật hay fake, theo `APP_ADAPTERS`.
-- Hệ ngoài mới → port + fake trong `apps/app/src/test-harness/` trước, adapter thật sau.
+- Hệ ngoài mới → port + fake trong `apps/app/src/tools/<tool>/test-harness/` (đồ giả kỹ thuật chung: `apps/app/src/shared/testing/`) trước, adapter thật sau.
 - Migration: một chuỗi toàn app (ADR-0008); migration đã merge thì không sửa, chỉ thêm file mới; thời gian lưu ISO UTC lấy từ `Clock`.
 - Gọi Claude CLI: luôn qua `runClaudeCli` (không shell, nội dung qua stdin, cwd tạm rỗng, `--tools ""`); không tự `spawn` claude ở chỗ khác. Không gọi AI thật trong test (dùng `fake-claude-cli.mjs`). Lý do: ADR-0003.
 - Tên trong code theo `docs/domain/ubiquitous-language.md` (bắt buộc).

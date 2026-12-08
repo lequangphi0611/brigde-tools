@@ -1,0 +1,228 @@
+import {
+  GitHubFailure,
+  type GitHubFailureReason,
+  type GitHubGateway,
+  type GitHubIssueSnapshot,
+  type IssueDetails,
+  type IssueRef,
+  type ProjectDescription,
+  type ProjectIssueStamp,
+  type ProjectRef,
+  type ProjectScan,
+  type ScanOptions,
+} from "../shared/ports/github-gateway.port.ts";
+import type { GitHubFixture } from "./github-fixture.ts";
+import type { Notifier, Toast } from "../shared/ports/notifier.port.ts";
+
+/** Số item mỗi trang quét, khớp `items(first: 100)` của adapter thật. */
+export const SCAN_PAGE_SIZE = 100;
+
+/** Login mặc định của `FakeGitHub.checkAccess` và fake-gh (op `Viewer`). */
+export const FAKE_GH_LOGIN = "fake-user";
+
+/** Khoá project của harness: `<ownerType>:<owner>/<number>` (trùng `trackedProjectId`). */
+const projectKey = (p: ProjectRef): string => `${p.ownerType}:${p.owner}/${p.number}`;
+
+/** Board mặc định của harness (`seedIssues`, `fixture`): project `org:fake/1`. */
+const DEFAULT_PROJECT_KEY = "org:fake/1";
+
+/** Issue nạp cho board (`seedIssues` / `seedBoard`). */
+export type SeedBoardIssue = Omit<GitHubIssueSnapshot, "comments"> & {
+  comments?: GitHubIssueSnapshot["comments"];
+  state?: "OPEN" | "CLOSED";
+  status?: string;
+  /** `false`: issue tồn tại trên GitHub nhưng không nằm trên board (vào `extraIssues`). */
+  onBoard?: boolean;
+};
+
+export class FakeGitHub implements GitHubGateway {
+  /** Board mặc định (`org:fake/1`; với project lạ ngoài `fake` cũng đọc board này, cho test đơn lẻ). */
+  fixture: GitHubFixture = emptyFixture();
+  /** 013a: board riêng của các project khác (`seedBoard`); project `fake/N` chưa nạp là board rỗng. */
+  private readonly boards = new Map<string, GitHubFixture>();
+  private failures: { remaining: number; reason: GitHubFailureReason } | null = null;
+
+  /** Harness (011): `count` lần gọi kế tiếp (bất kỳ method) ném `GitHubFailure(reason)`; `count = 0` huỷ. */
+  failNext(count: number, reason: GitHubFailureReason): void {
+    this.failures = count > 0 ? { remaining: count, reason } : null;
+  }
+
+  private maybeFail(): void {
+    if (!this.failures) return;
+    const { reason } = this.failures;
+    if (--this.failures.remaining <= 0) this.failures = null;
+    throw new GitHubFailure(reason);
+  }
+
+  load(fixture: GitHubFixture): void {
+    this.fixture = fixture;
+  }
+
+  /** Harness e2e: nạp board của project mặc định `org:fake/1`, chỉ có Issue OPEN và không Status trừ khi issue nêu `status`. */
+  seedIssues(issues: ReadonlyArray<SeedBoardIssue>): void {
+    this.fixture = boardFixture({ owner: "fake", ownerType: "org", number: 1 }, "Fake Project", issues, null);
+  }
+
+  /**
+   * Harness e2e (013a): nạp board riêng của một project. `statusOptions` đặt field "Status" (single select); bỏ qua thì
+   * giữ field đã nạp trước đó của chính project này. Project `org:fake/1` ghi vào `fixture` (cùng board với `seedIssues`).
+   */
+  seedBoard(project: ProjectRef, board: { title: string; issues: ReadonlyArray<SeedBoardIssue>; statusOptions?: readonly string[] }): void {
+    const key = projectKey(project);
+    const previous = key === DEFAULT_PROJECT_KEY ? this.fixture : this.boards.get(key);
+    const statusField: GitHubFixture["statusField"] = board.statusOptions
+      ? { name: "Status", kind: "single_select", options: board.statusOptions.map((name, i) => ({ name, optionId: `opt_${i}` })) }
+      : (previous?.statusField ?? null);
+    const fixture = boardFixture(project, board.title, board.issues, statusField);
+    if (key === DEFAULT_PROJECT_KEY) this.fixture = fixture;
+    else this.boards.set(key, fixture);
+  }
+
+  private boardFor(project: ProjectRef): GitHubFixture {
+    const key = projectKey(project);
+    const own = this.boards.get(key);
+    if (own) return own;
+    if (key !== DEFAULT_PROJECT_KEY && project.owner === "fake" && project.ownerType === "org") return emptyBoard(project);
+    return this.fixture;
+  }
+
+  private allBoards(): GitHubFixture[] {
+    return [this.fixture, ...this.boards.values()];
+  }
+
+  reset(): void {
+    this.fixture = emptyFixture();
+    this.boards.clear();
+    this.failures = null;
+  }
+
+  /** 009: tài khoản `fake-user`; chịu `failNext` như các method khác. */
+  async checkAccess(): Promise<{ login: string }> {
+    this.maybeFail();
+    return { login: FAKE_GH_LOGIN };
+  }
+
+  async scanProject(project: ProjectRef, options: ScanOptions): Promise<ProjectScan> {
+    this.maybeFail();
+    const board = this.boardFor(project);
+    const { items, statusField } = board;
+    let mode: ProjectScan["statusField"] = "not_requested";
+    if (options.statusField !== null) {
+      if (!statusField || statusField.name !== options.statusField) mode = "missing";
+      else mode = statusField.kind === "single_select" ? "found" : "not_single_select";
+    }
+    const skipped = { pullRequest: 0, draftIssue: 0, inaccessible: 0 };
+    const seen = new Set<string>();
+    const issues: ProjectIssueStamp[] = [];
+    for (const item of items) {
+      if (item.kind === "pullRequest") skipped.pullRequest++;
+      else if (item.kind === "draftIssue") skipped.draftIssue++;
+      else if (item.kind === "inaccessible") skipped.inaccessible++;
+      else if (!seen.has(item.issue.nodeId)) {
+        seen.add(item.issue.nodeId);
+        const option = mode === "found" && item.status !== undefined ? statusField?.options.find((o) => o.name === item.status) : undefined;
+        issues.push({
+          nodeId: item.issue.nodeId,
+          updatedAt: item.issue.updatedAt,
+          state: item.state ?? "OPEN",
+          repo: item.issue.repo,
+          number: item.issue.number,
+          url: item.issue.url,
+          title: item.issue.title,
+          status: option ? { name: option.name, optionId: option.optionId } : null,
+        });
+      }
+    }
+    const rawTitle: unknown = board.project.title;
+    return { title: typeof rawTitle === "string" ? rawTitle : null, issues, skipped, statusField: mode, pages: Math.max(1, Math.ceil(items.length / SCAN_PAGE_SIZE)) };
+  }
+
+  /**
+   * 013b: project tồn tại ⇔ `org:fake/1`, board đã `seedBoard`, hoặc project của `fixture` đã `load`; còn lại `project_not_found`
+   * (khác `scanProject`, vốn trả board rỗng cho `fake/N` chưa nạp). Mẫu tính từ 100 item đầu.
+   */
+  async describeProject(project: ProjectRef): Promise<ProjectDescription> {
+    this.maybeFail();
+    const key = projectKey(project);
+    const board = this.boards.get(key) ?? (key === DEFAULT_PROJECT_KEY || key === projectKey(this.fixture.project) ? this.fixture : undefined);
+    if (!board) throw new GitHubFailure("project_not_found");
+    const rawTitle: unknown = board.project.title;
+    const sampleItems = board.items.slice(0, SCAN_PAGE_SIZE);
+    const perRepo = new Map<string, number>();
+    let inaccessible = 0;
+    for (const item of sampleItems) {
+      if (item.kind === "inaccessible") inaccessible++;
+      else if (item.kind === "issue") perRepo.set(item.issue.repo, (perRepo.get(item.issue.repo) ?? 0) + 1);
+    }
+    const field = board.statusField;
+    return {
+      title: typeof rawTitle === "string" ? rawTitle : null,
+      singleSelectFields: field && field.kind === "single_select" ? [{ name: field.name, options: field.options.map((o) => ({ name: o.name })) }] : [],
+      itemCount: board.items.length,
+      sample: {
+        items: sampleItems.length,
+        repos: [...perRepo].map(([repo, issues]) => ({ repo, issues })).sort((a, b) => b.issues - a.issues || a.repo.localeCompare(b.repo)),
+        inaccessible,
+      },
+    };
+  }
+
+  async fetchIssueByNumber(ref: IssueRef): Promise<GitHubIssueSnapshot | null> {
+    this.maybeFail();
+    const found = this.allBoards()
+      .flatMap((b) => [...(b.extraIssues ?? []), ...b.items.flatMap((i) => (i.kind === "issue" ? [i.issue] : []))])
+      .find(
+      (i) => i.repo.toLowerCase() === ref.repo.toLowerCase() && i.number === ref.number,
+    );
+    return found ? { ...found, comments: [...found.comments].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : null;
+  }
+
+  async fetchIssueDetails(nodeIds: readonly string[]): Promise<IssueDetails> {
+    this.maybeFail();
+    const known = new Map<string, GitHubIssueSnapshot>();
+    for (const board of this.allBoards()) {
+      for (const i of board.extraIssues ?? []) known.set(i.nodeId, i);
+      for (const item of board.items) if (item.kind === "issue") known.set(item.issue.nodeId, item.issue);
+    }
+    const issues: GitHubIssueSnapshot[] = [];
+    const missing: string[] = [];
+    for (const id of new Set(nodeIds)) {
+      const found = known.get(id);
+      if (!found) missing.push(id);
+      else issues.push({ ...found, comments: [...found.comments].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) });
+    }
+    return { issues, missing };
+  }
+}
+
+function emptyBoard(project: ProjectRef): GitHubFixture {
+  return { project: { ...project, title: null }, statusField: null, items: [] };
+}
+
+function boardFixture(project: ProjectRef, title: string, issues: ReadonlyArray<SeedBoardIssue>, statusField: GitHubFixture["statusField"]): GitHubFixture {
+  const items: GitHubFixture["items"][number][] = [];
+  const extraIssues: GitHubIssueSnapshot[] = [];
+  for (const { state, status, comments, onBoard, ...i } of issues) {
+    const issue = { ...i, comments: comments ?? [] };
+    if (onBoard === false) extraIssues.push(issue);
+    else
+      items.push({
+        kind: "issue" as const,
+        issue,
+        ...(state !== undefined ? { state } : {}),
+        ...(status !== undefined ? { status } : {}),
+      });
+  }
+  return { project: { ...project, title }, statusField, items, ...(extraIssues.length > 0 ? { extraIssues } : {}) };
+}
+
+function emptyFixture(): GitHubFixture {
+  return { project: { owner: "fake", ownerType: "org", number: 1, title: "Fake Project" }, statusField: null, items: [] };
+}
+
+export class RecordingNotifier implements Notifier {
+  readonly sent: Toast[] = [];
+  async notify(toast: Toast) {
+    this.sent.push(toast);
+  }
+}

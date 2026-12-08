@@ -62,11 +62,16 @@ function livingDocs(): string[] {
     "docs/product/README.md",
     "docs/features/_template.md",
     "docs/features/README.md",
+    "docs/architecture/overview.md",
+    "docs/architecture/testing-harness.md",
+    "docs/domain/context-map.md",
+    "docs/domain/ubiquitous-language.md",
   ];
   const tools = listMd("docs/product/tools").filter((f) => /^docs\/product\/tools\/[^/]+\/README\.md$/.test(f));
+  const contexts = listMd("docs/domain/bounded-contexts", 0);
   const agents = listMd(".claude/agents", 0);
   const skills = readdirSync(join(REPO, ".claude/skills")).map((d) => `.claude/skills/${d}/SKILL.md`);
-  return [...fixed, ...tools, ...agents, ...skills].filter((f) => existsSync(join(REPO, f)));
+  return [...fixed, ...tools, ...contexts, ...agents, ...skills].filter((f) => existsSync(join(REPO, f)));
 }
 
 describe("tài liệu hướng dẫn sống (AC-7)", () => {

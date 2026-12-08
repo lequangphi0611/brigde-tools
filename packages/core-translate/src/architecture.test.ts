@@ -1,0 +1,32 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+/** `packages/core-translate` dùng chung với tool khác: không được import gì từ `apps/` (CLAUDE.md gốc, ADR-0028 L11). */
+const SRC = path.dirname(fileURLToPath(import.meta.url));
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    if (name === "node_modules") return [];
+    const p = path.join(dir, name);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+
+const files = walk(SRC).filter((f) => f.endsWith(".ts"));
+
+describe("core-translate không import apps (L11)", () => {
+  it("không specifier nào trỏ vào apps/ hay @app/app", () => {
+    expect(files.length).toBeGreaterThan(10);
+    const bad = files.flatMap((f) =>
+      ts
+        .preProcessFile(readFileSync(f, "utf8"), true, true)
+        .importedFiles.map((i) => i.fileName)
+        .filter((s) => /(^|\/)apps\//.test(s) || s === "@app/app" || s.startsWith("@app/app/"))
+        .map((s) => `${path.relative(SRC, f)} → ${s}`),
+    );
+    expect(bad).toEqual([]);
+  });
+});

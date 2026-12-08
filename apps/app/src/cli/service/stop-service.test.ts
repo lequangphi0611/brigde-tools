@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { ControllableClock } from "../../test-harness/fakes.ts";
+import { ControllableClock } from "../../shared/testing/controllable-clock.ts";
 import { serializeServiceConfig } from "./domain/service-config.ts";
 import { StopService } from "./stop-service.ts";
 import { FakeAppProbe, FakeAppProcesses, FakeInstallFiles, FakeSleeper, FakeTaskScheduler, type OpLog } from "./testing/fakes.ts";
