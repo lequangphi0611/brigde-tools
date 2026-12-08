@@ -129,8 +129,8 @@ describe("010 AC-3 GET /api/issues với tham số lọc", () => {
       total: 1,
       counts: { open: 1, closed: 0 },
       projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
-      project: null,
-      filter: { state: "open", project: null, q: null },
+      project: { seq: 1, title: "Fake Project" },
+      filter: { state: "open", project: 1, q: null },
     });
     expect(body.issues.map((r: { id: string }) => r.id)).toEqual(["I_A"]);
   });

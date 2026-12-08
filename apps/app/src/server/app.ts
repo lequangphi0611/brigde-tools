@@ -1,3 +1,4 @@
+import { currentViewer } from "./viewer.ts";
 import { Hono } from "hono";
 import { z } from "zod";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -83,6 +84,7 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     return c.json(
       deps.queries.issueList.list({
+        viewer: currentViewer(c),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
@@ -179,6 +181,7 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     return c.json(
       deps.queries.backlog.get({
+        viewer: currentViewer(c),
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),

@@ -4,6 +4,8 @@ import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
+import type { ViewerId } from "../shared/viewer.ts";
+import { resolveViewingProject } from "../contexts/tracking/domain/viewing-project.ts";
 
 /** Số dòng tối đa trả về sau lọc (023); `total` vẫn là số dòng sau lọc. */
 export const BACKLOG_LIMIT = 1000;
@@ -53,7 +55,7 @@ const info = (p: TrackedProject): BacklogProjectInfo => ({ seq: p.seq, title: p.
 export class BacklogQuery {
   constructor(private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork }) {}
 
-  get(input: { project?: number; state?: BacklogState; q?: string } = {}): BacklogView {
+  get(input: { viewer: ViewerId; project?: number; state?: BacklogState; q?: string }): BacklogView {
     const { tracking, jobs, unitOfWork } = this.deps;
     const state = input.state ?? "open";
     const q = input.q?.trim() ? input.q.trim() : null;
@@ -61,7 +63,7 @@ export class BacklogQuery {
     return unitOfWork.run((): BacklogView => {
       const active = tracking.listProjects();
       const projects = active.map(info);
-      const selected = input.project === undefined ? active[0] : active.find((p) => p.seq === input.project);
+      const selected = input.project === undefined ? resolveViewingProject(tracking.getViewingProject(input.viewer), active) : active.find((p) => p.seq === input.project);
       if (!selected) return { projects, project: null, state, counts: { open: 0, closed: 0 }, total: 0, rows: [], filter: { q } };
 
       const onBoardRows = tracking.listOnBoard(selected.id);
