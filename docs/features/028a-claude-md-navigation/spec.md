@@ -1,6 +1,6 @@
 # 028a — `CLAUDE.md` gốc chỉ điều hướng; hướng dẫn riêng tool translator; docs theo tool; cấu trúc đích backend
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (cấu trúc repo)
 - Context: không (docs, cấu trúc repo)
 - Cần UI: không
