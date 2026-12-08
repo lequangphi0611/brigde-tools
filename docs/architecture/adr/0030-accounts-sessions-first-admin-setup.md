@@ -1,6 +1,6 @@
 # ADR-0030: Tài khoản, phiên phía server, thiết lập admin lần đầu từ máy server
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-08
 - Liên quan: story 029 (spec `docs/features/029-accounts-login-sessions/spec.md`), epic `docs/product/epics/platform.md` (GATE 2, 3, 4; mục 9.1; "ADR cần viết" mục 2), ADR-0008 (migration chỉ thêm), ADR-0011 (event đồng bộ trong transaction), ADR-0014 (kiểm Host, CSP), ADR-0017 (metadata `{ tool, access }`, `GET` không ghi), ADR-0026/0027 (chạy nền, deploy, probe sức khoẻ), ADR-0028 (context nền tảng ở `contexts/` gốc), ADR-0029 (người xem)
 

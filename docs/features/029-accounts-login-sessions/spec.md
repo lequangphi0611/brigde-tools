@@ -1,6 +1,6 @@
 # 029 — Tài khoản, đăng nhập, phiên phía server
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (dùng chung mọi tool); chạm translator ở người xem của project đang xem (048) và ở guard của web
 - Context: **Identity & Access** (mới, context nền tảng `apps/app/src/contexts/identity-access/`; bảng `user_account`, `user_session`, migration `0013`); Tracking (handler mới chuyển lựa chọn project đang xem của người xem `local` sang admin đầu tiên); HTTP nền tảng `apps/app/src/server/identity/` (cổng phiên cho `/api/*`, route đăng nhập/thiết lập/đổi mật khẩu); CLI `service` (probe sức khoẻ); web shell (`/setup`, `/login`, `/account`, guard phiên, khối người dùng trên sidebar)
 - Cần UI: có (trang thiết lập admin lần đầu, trang đăng nhập, trang tài khoản để đổi mật khẩu, khối người dùng + đăng xuất trên sidebar; mục UI chờ bước design)
@@ -557,3 +557,5 @@ Thuộc tính: `autocomplete` `username` / `new-password` / `current-password`; 
 | 4 Implement lượt 3 | 2026-12-08 | Bước 10–11 xong (f6537df web, a644425 docs). Quyết định: bắt 401 bằng bọc `globalThis.fetch` một lần (`shared/api/session-expiry.ts`); `setRootGuard` trong `shared/router/root-route.ts`; guard chỉ cache khi `authenticated` |
 | 5 Verify | 2026-12-08 | Orchestrator chạy `pnpm verify`: typecheck xanh, unit 2213 xanh, lock OK (20 file), e2e 193 passed |
 | 6 Review | 2026-12-08 | Reviewer APPROVE, 0 must-fix, 2 should-fix (throttle vượt được bằng request song song; `safeRedirect` không chặn ký tự điều khiển `/\t/evil`), 4 nit. Orchestrator quyết: sửa hết trong 029 (kể cả nit 6: thêm `AUTOINCREMENT` vào 0013 vì migration chưa merge vào main; sửa README "Quên mật khẩu"). Giao implementer sau 30 phút chờ |
+| 6b Sửa theo review | 2026-12-08 | 7334e1f, 2d6cf66, 96fd808: sửa đủ 2 should-fix + 4 nit (throttle `reserve` trước verify + trần 10 000 khoá; `safeRedirect` từ chối `[\x00-\x20\x7f]`; `<Navigate>`; hash giả tính sẵn; interceptor chỉ `/api/` cùng origin, bỏ `DELETE /api/session`; `AUTOINCREMENT`, lệnh Quên mật khẩu xoá cả `viewing_project`). Orchestrator chạy lại `pnpm verify`: unit 2217 xanh, lock OK, e2e 193 passed |
+| 7 Hoàn tất | 2026-12-08 | Spec done, roadmap ✅, ADR-0030 Accepted (orchestrator, user uỷ quyền). Push nhánh `claude/ecstatic-ritchie-q8jqkf`; **chưa tạo PR** (quyết định phiên: các story nối tiếp cùng nhánh, cuối phiên hỏi user gộp/tách PR). Còn chờ user: bảng kiểm Windows AC-30 (`docs/spikes/diagnose.md`) |
