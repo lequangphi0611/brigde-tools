@@ -23,3 +23,8 @@
   .sub { padding-left: 0; flex-direction: row; }
   .badge { margin-left: 0; }
 }
+
+/* Cửa sổ rộng: sidebar ghim theo khung nhìn, cửa sổ vẫn là phần tử cuộn (049; giữ window.scrollY mà e2e 027 dựa vào) */
+@media (min-width: 900px) {
+  .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+}
