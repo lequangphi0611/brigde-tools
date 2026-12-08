@@ -27,23 +27,26 @@ export interface LogInDeps {
 
 /** Đăng nhập (029, D-7). Username không tồn tại vẫn băm/so một lần (hash giả) để thời gian không lộ username. */
 export class LogIn {
-  private dummyHash: Promise<string> | null = null;
+  private readonly dummyHash: Promise<string>;
 
-  constructor(private readonly deps: LogInDeps) {}
+  constructor(private readonly deps: LogInDeps) {
+    // Tính sẵn khi dựng để lần đầu gặp username không tồn tại không tốn hai lần băm.
+    this.dummyHash = deps.hasher.hash("bridge-tools-dummy-password");
+    this.dummyHash.catch(() => undefined);
+  }
 
   async logIn(usernameTyped: string, password: string, clientAddress: string): Promise<LogInResult> {
     const { accounts, hasher, throttle, unitOfWork, clock, sessions } = this.deps;
     if (accounts.count() === 0) return { ok: false, error: "setup_required" };
     const usernameKey = usernameKeyOf(usernameTyped);
     const key = LoginThrottle.keyOf(usernameKey, clientAddress);
-    const decision = throttle.check(key);
+    const decision = throttle.reserve(key);
     if (decision.blocked) return { ok: false, error: "too_many_attempts", retryAfterSec: decision.retryAfterSec };
 
     const account = accounts.findByUsernameKey(usernameKey);
     const normalized = normalizePassword(password);
-    const matches = await hasher.verify(normalized, account ? account.passwordHash : await this.dummy());
+    const matches = await hasher.verify(normalized, account ? account.passwordHash : await this.dummyHash);
     if (!account || !matches) {
-      throttle.recordFailure(key);
       return { ok: false, error: "invalid_credentials" };
     }
     throttle.clear(key);
@@ -54,10 +57,5 @@ export class LogIn {
       const sessionToken = issueSession(this.deps, account.id);
       return { ok: true, userId: account.id, user: { username: account.username, role: account.role }, sessionToken };
     });
-  }
-
-  private dummy(): Promise<string> {
-    this.dummyHash ??= this.deps.hasher.hash("bridge-tools-dummy-password");
-    return this.dummyHash;
   }
 }

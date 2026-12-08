@@ -159,6 +159,29 @@ describe("029 AC-7 LogIn và giới hạn sai", () => {
     expect(await s.logIn.logIn("octo-cat", P, "10.0.0.5")).toMatchObject({ ok: true });
   });
 
+  it("10 lời gọi đồng thời với hasher chậm, sai mật khẩu → tối đa 5 lần verify, còn lại too_many_attempts", async () => {
+    const verify = vi.spyOn(s.hasher, "verify").mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return false;
+    });
+    const results = await Promise.all(Array.from({ length: 10 }, () => s.logIn.logIn("octo-cat", "sai-mat-khau-1", "10.0.0.5")));
+    expect(verify).toHaveBeenCalledTimes(5);
+    expect(results.filter((r) => !r.ok && r.error === "too_many_attempts")).toHaveLength(5);
+    expect(results.filter((r) => !r.ok && r.error === "invalid_credentials")).toHaveLength(5);
+  });
+
+  it("LoginThrottle: trần số khoá, đầy thì dọn khoá hết hạn rồi bỏ khoá cũ nhất", () => {
+    const t = new LoginThrottle(s.clock, 3);
+    for (const k of ["a", "b", "c"]) t.recordFailure(k);
+    expect(t.size).toBe(3);
+    t.recordFailure("d");
+    expect(t.size).toBe(3);
+    expect(t.check("a")).toEqual({ blocked: false });
+    s.clock.set("2026-12-02T00:20:00Z");
+    t.recordFailure("e");
+    expect(t.size).toBe(1);
+  });
+
   it("4 lần sai rồi 1 lần đúng → đếm về 0", async () => {
     for (let i = 0; i < 4; i++) await s.logIn.logIn("octo-cat", "sai-mat-khau-1", "10.0.0.5");
     expect(await s.logIn.logIn("octo-cat", P, "10.0.0.5")).toMatchObject({ ok: true });

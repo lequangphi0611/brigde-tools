@@ -34,15 +34,15 @@ export class ChangePassword {
   async change(user: CurrentUser, currentPassword: string, newPassword: string, clientAddress: string): Promise<ChangePasswordResult> {
     const { accounts, sessions, hasher, throttle, unitOfWork, clock } = this.deps;
     const key = LoginThrottle.keyOf(user.username.toLowerCase(), clientAddress);
-    const decision = throttle.check(key);
+    const decision = throttle.reserve(key);
     if (decision.blocked) return { ok: false, error: "too_many_attempts", retryAfterSec: decision.retryAfterSec };
 
     const account = accounts.findById(user.userId);
     const current = normalizePassword(currentPassword);
     if (!account || !(await hasher.verify(current, account.passwordHash))) {
-      throttle.recordFailure(key);
       return { ok: false, error: "wrong_current_password" };
     }
+    throttle.release(key);
     const policy = checkPasswordPolicy(newPassword, account.username);
     if (!policy.ok) return policy;
     if (policy.password === current) return { ok: false, error: "password_unchanged" };
