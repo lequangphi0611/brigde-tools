@@ -53,7 +53,7 @@ CREATE TABLE viewing_project (
   - 200 `{ "project": { "seq", "title", "owner", "ownerType", "number" } }`.
   - 404 `{ "error": "project_not_found" }` (không có hoặc đã bỏ theo dõi; sau 031: ngoài board được cấp).
   - 400 `{ "error": "invalid_input" }` (`project` không phải số nguyên dương, body không phải JSON object).
-- Không có `GET /api/viewing-project`: mọi màn theo board trả `projects` (project xem được) và `project` (hiệu lực) trong read model của mình (đã có ở 010/023).
+- ~~Không có `GET /api/viewing-project`~~ (ĐÃ BỊ THAY THẾ bởi AC-23: có `GET /api/viewing-project` do `ViewingProjectQuery` phục vụ ô sidebar và màn `/projects`). Mọi màn theo board vẫn trả `projects` (project xem được) và `project` (hiệu lực) trong read model của mình (đã có ở 010/023).
 
 ### D-5. Read model và API danh sách
 - `IssueListQuery.list({ viewer, state?, project?, q? })` và `BacklogQuery.get({ viewer, project?, state?, q? })`: `project` vắng → **project đang xem hiệu lực** của `viewer` (Inbox: thay "mọi project"; Backlog: thay "`seq` nhỏ nhất"). `project` có → giữ nghĩa cũ (lọc theo `seq` đó, không ghi gì; không đang theo dõi → `project: null`, rỗng), chỉ còn dùng cho link cũ không hợp lệ (D-6).
@@ -302,10 +302,10 @@ Hợp đồng UI (`data-testid` là hợp đồng, copy chốt):
 - **Bảng** `viewing-project-picker`: `role="dialog"`, `aria-label="Chọn project"`, neo dưới nút (popover), rộng ~ 26–30rem, cao tối đa theo khung nhìn, cuộn khi nhiều project. Mở: focus vào radio đang chọn. Esc hoặc bấm ra ngoài: đóng, không đổi gì, focus trả về nút.
 - **Thẻ** `viewing-project-option` (`data-seq`), mỗi thẻ là một `<label>` lớn (cao ≥ 4rem, padding rộng, viền; thẻ đang chọn viền/nền nhấn theo token) chứa `<input type="radio" name="viewing-project">` (radio thật, thấy rõ ở bên trái, `checked` = project đang xem) + dòng tên (chữ lớn) + dòng `viewing-project-option-ref` "`owner/number`" (chữ phụ) + huy hiệu `viewing-project-unread` hiện số issue chưa đọc khi > 0 (không hiện khi 0). Nhóm `role="radiogroup"`; phím mũi tên đi giữa radio như radio gốc.
 - **Chọn** thẻ khác (click hoặc mũi tên/Space): gọi `PUT /api/viewing-project`; trong lúc chạy các radio `disabled`, bảng `aria-busy`; thành công → bảng đóng, focus về nút, danh sách tải theo project mới (giữ `viewing-project-pending` như trước). Lỗi → bảng vẫn mở, hiện `viewing-project-error` (copy như cũ) trong bảng, danh sách project được làm mới.
-- **Số chưa đọc theo project**: cùng định nghĩa "chưa đọc" của chuông (006b, `queries/unread.ts`), lọc theo issue đang nằm trên board của project đó; issue trên hai board được đếm ở cả hai. Mỗi phần tử `projects` của `GET /api/issues` và `GET /api/backlog` thêm `unreadCount: number`.
+- **Số chưa đọc theo project**: cùng định nghĩa "chưa đọc" của chuông (006b, `queries/unread.ts`), lọc theo issue đang nằm trên board của project đó; issue trên hai board được đếm ở cả hai. ~~Mỗi phần tử `projects` của `GET /api/issues` và `GET /api/backlog` thêm `unreadCount: number`~~ (sau review: `unreadCount` chuyển sang `GET /api/viewing-project` (AC-23, `ViewingProjectQuery`); Inbox/Backlog không còn trả field này, unit test AC-20 nằm ở `queries/viewing-project.test.ts`).
 
 ```gherkin
-Scenario: AC-20 Unit: unreadCount theo project trong read model Inbox và Backlog
+Scenario: AC-20 Unit: unreadCount theo project trong read model viewing-project (GET /api/viewing-project)
   Given hai project, A (trên cả hai board) và Y (chỉ fake/2) có bản dịch chưa đọc, D (chỉ fake/1) đã đọc
   Then projects[seq 1].unreadCount = 1 và projects[seq 2].unreadCount = 2
   And đánh dấu đã đọc A thì cả hai giảm 1
