@@ -176,8 +176,10 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
     expect(violations((from, to) => /^(tools\/[^/]+\/)?queries\//.test(from) && !isTest(from) && contextOf(to)?.layer === "infrastructure")).toEqual([]);
   });
 
-  it("L12 không còn file nào ở contexts/ và queries/ gốc", () => {
-    expect(codeFiles.map(rel).filter((p) => inDir(p, "contexts") || inDir(p, "queries"))).toEqual([]);
+  // 029: `contexts/` gốc là chỗ của context nền tảng (identity-access); chỉ context nền tảng đã khai báo mới được nằm ở đây.
+  const PLATFORM_CONTEXTS = ["identity-access"];
+  it("L12 không còn file nào ở queries/ gốc; contexts/ gốc chỉ chứa context nền tảng đã khai báo", () => {
+    expect(codeFiles.map(rel).filter((p) => inDir(p, "queries") || (inDir(p, "contexts") && !PLATFORM_CONTEXTS.some((c) => inDir(p, `contexts/${c}`))))).toEqual([]);
   });
 });
 
