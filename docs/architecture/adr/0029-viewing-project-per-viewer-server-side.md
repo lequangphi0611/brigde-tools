@@ -1,6 +1,6 @@
 # ADR-0029: Project đang xem lưu phía server theo người xem
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (user duyệt 2026-12-08)
 - Ngày: 2026-12-08
 - Liên quan: story 048 (spec `docs/features/048-single-viewing-project/spec.md`), 010 (lọc `?project=` trên Inbox), 023 (Backlog `?project=`), ADR-0008 (migration chỉ thêm), ADR-0013 (read model), ADR-0017 (metadata `{ tool, access }`, `GET` ⇔ `read`), ADR-0021 (số hiệu project), epic platform (029 đăng nhập, 030 quyền, 031 member chỉ xem)
 
@@ -28,4 +28,4 @@ Chọn a.
 - 030/031 (**nợ**): `access: "write"` sẽ là chỉ admin; member phải đổi được project đang xem. Cần thêm loại quyền cho thiết lập riêng của người xem (vd. `access: "self"`, không phải GET, vẫn bắt buộc JSON) hoặc ngoại lệ cho route này. `SelectViewingProject` và `resolveViewingProject` nhận tập xem được = board được cấp.
 - 016 (xoá project): FK `viewing_project.project_id → tracked_project.id` đang bật; phải xoá hàng trỏ tới project bị xoá trước.
 - Inbox không còn chế độ mọi project; issue không còn trên board nào đang theo dõi không hiện ở Inbox (vẫn mở được bằng URL, chuông, toast).
-- Chuông, hàng đợi, `/status`, trang issue không phụ thuộc project đang xem (đề xuất, spec 048 Câu hỏi 2, 4, 5).
+- Chuông, hàng đợi, `/status`, trang issue không phụ thuộc project đang xem (đã chốt, spec 048 Câu hỏi 2, 4, 5).

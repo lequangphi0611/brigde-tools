@@ -419,3 +419,4 @@ Các AC e2e cũ đổi thao tác chọn project sang: bấm `sidebar-project` �
 | Bổ sung UI | 2026-12-08 | User đổi `<select>` → nút + bảng thẻ radio có số chưa đọc (AC-20..22); relock 0ccc574; implement 267f131, d4aa165 + neo bảng |
 | GATE 2 (lần 2) | 2026-12-08 | User bác popover, duyệt canvas sidebar + `/projects` (card, không radio); ô project ở đầu sidebar ngoài nhóm translator; icon đổi giữ cả khi 1 project |
 | Implement sidebar | 2026-12-08 | relock f31935b; 7854686 GET /api/viewing-project, 8b743ae `/projects`, 79a8d4b chỗ cắm `sidebarHeader`, 049d5ac bỏ popover. Lỗi đổi project dùng `Notice` thay khung tự vẽ của canvas |
+| ADR | 2026-12-08 | User duyệt ADR-0029 → Accepted |

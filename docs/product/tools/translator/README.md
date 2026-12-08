@@ -83,7 +83,7 @@ Tiền tố `[poll]`, `[queue]`, `[translate]`, `[toast]`, `[check]`, `[projects
 
 ## ADR liên quan
 
-0003 Claude CLI runner, 0005 toast PowerShell, 0008 lưu trữ, 0009 cache dịch, 0010 gateway `gh`, 0011 event đồng bộ, 0012 hàng đợi dịch, 0013 read model cho UI, 0014 markdown không tin cậy, 0015 khoá một instance, 0016 toast ghi rồi gửi, 0017 shell nhiều tool, 0018 tải issue theo yêu cầu, 0019 kiểm môi trường, 0020 huỷ và tạm dừng hàng đợi, 0021 nhiều project, 0022 thẻ issue từ board, 0023 thêm project từ UI, 0024 lọc và tìm, 0025 panel issue, 0026 chạy nền, 0027 deploy, 0029 project đang xem theo người xem (Proposed). Thư mục: `docs/architecture/adr/`. Cấu trúc theo tool: ADR-0028.
+0003 Claude CLI runner, 0005 toast PowerShell, 0008 lưu trữ, 0009 cache dịch, 0010 gateway `gh`, 0011 event đồng bộ, 0012 hàng đợi dịch, 0013 read model cho UI, 0014 markdown không tin cậy, 0015 khoá một instance, 0016 toast ghi rồi gửi, 0017 shell nhiều tool, 0018 tải issue theo yêu cầu, 0019 kiểm môi trường, 0020 huỷ và tạm dừng hàng đợi, 0021 nhiều project, 0022 thẻ issue từ board, 0023 thêm project từ UI, 0024 lọc và tìm, 0025 panel issue, 0026 chạy nền, 0027 deploy, 0029 project đang xem theo người xem. Thư mục: `docs/architecture/adr/`. Cấu trúc theo tool: ADR-0028.
 
 ## Bẫy đã biết
 
