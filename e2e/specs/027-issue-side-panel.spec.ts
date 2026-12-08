@@ -489,6 +489,8 @@ test("AC-19 j/k không thêm lịch sử và đánh dấu đã đọc từng iss
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   await expect(bellCount(page)).toHaveText("2", T10);
   await openPanelFromInbox(page, "I_D");
+  // "Đã xem" = nội dung I_D đã hiện; chờ trước khi nhấn j để không race trên máy chậm (057).
+  await expect(panel(page).getByTestId("issue-title-vi")).toHaveText("[vi] 別の課題D", T10);
 
   await page.keyboard.press("j");
   await urlIs(page, "I_F");
