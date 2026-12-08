@@ -1,12 +1,12 @@
 import { projectInfo, type ProjectInfo } from "./project-info.ts";
-import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
-import { titleContentId, type Content } from "../contexts/tracking/domain/content.ts";
+import type { TrackingRepository } from "../tools/translator/contexts/tracking/application/tracking-repository.port.ts";
+import { titleContentId, type Content } from "../tools/translator/contexts/tracking/domain/content.ts";
 import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
-import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
-import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
+import { isUnread, READ_STATE_READ } from "../tools/translator/contexts/tracking/domain/read-state.ts";
+import type { TranslationJobRepository } from "../tools/translator/contexts/translation/application/translation-job-repository.port.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 import type { ViewerId } from "../shared/viewer.ts";
-import { resolveViewingProject } from "../contexts/tracking/domain/viewing-project.ts";
+import { resolveViewingProject } from "../tools/translator/contexts/tracking/domain/viewing-project.ts";
 
 /** Một dòng của danh sách tối thiểu ở `/` (008). `GET /api/issues` trả `IssueListView`. */
 export interface IssueListRow {

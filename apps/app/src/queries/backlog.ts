@@ -1,11 +1,11 @@
 import { projectInfo, type ProjectInfo } from "./project-info.ts";
-import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
-import { titleContentId, type Content } from "../contexts/tracking/domain/content.ts";
-import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
+import type { TrackingRepository } from "../tools/translator/contexts/tracking/application/tracking-repository.port.ts";
+import { titleContentId, type Content } from "../tools/translator/contexts/tracking/domain/content.ts";
+import type { TranslationJobRepository } from "../tools/translator/contexts/translation/application/translation-job-repository.port.ts";
 import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 import type { ViewerId } from "../shared/viewer.ts";
-import { resolveViewingProject } from "../contexts/tracking/domain/viewing-project.ts";
+import { resolveViewingProject } from "../tools/translator/contexts/tracking/domain/viewing-project.ts";
 
 /** Số dòng tối đa trả về sau lọc (023); `total` vẫn là số dòng sau lọc. */
 export const BACKLOG_LIMIT = 1000;

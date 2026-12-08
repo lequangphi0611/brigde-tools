@@ -1,5 +1,5 @@
-import type { ClaudeCliProbe } from "../contexts/operations/application/claude-cli-probe.port.ts";
-import type { ClaudeCliCheck } from "../contexts/operations/domain/environment-report.ts";
+import type { ClaudeCliProbe } from "../tools/translator/contexts/operations/application/claude-cli-probe.port.ts";
+import type { ClaudeCliCheck } from "../tools/translator/contexts/operations/domain/environment-report.ts";
 
 /** Mặc định của chế độ fake (009): Claude CLI chạy được. */
 export const DEFAULT_FAKE_CLAUDE_CLI_CHECK: ClaudeCliCheck = { status: "ok", version: "0.0.0-fake" };

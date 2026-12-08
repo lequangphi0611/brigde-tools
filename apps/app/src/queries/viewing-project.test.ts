@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { SqliteTrackingRepository } from "../contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
+import { SqliteTrackingRepository } from "../tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
 import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { ViewingProjectQuery } from "./viewing-project.ts";

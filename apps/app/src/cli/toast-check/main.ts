@@ -1,5 +1,5 @@
-import { PowerShellToastNotifier } from "../../contexts/notification/infrastructure/powershell-toast/powershell-toast-notifier.ts";
-import { UnsupportedPlatformNotifier } from "../../contexts/notification/infrastructure/unsupported-platform-notifier.ts";
+import { PowerShellToastNotifier } from "../../tools/translator/contexts/notification/infrastructure/powershell-toast/powershell-toast-notifier.ts";
+import { UnsupportedPlatformNotifier } from "../../tools/translator/contexts/notification/infrastructure/unsupported-platform-notifier.ts";
 import { runToastCheck } from "./run-toast-check.ts";
 
 process.exitCode = await runToastCheck({

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { contentHash, type Content } from "../contexts/tracking/domain/content.ts";
-import { SqliteTrackingRepository } from "../contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
-import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
+import { contentHash, type Content } from "../tools/translator/contexts/tracking/domain/content.ts";
+import { SqliteTrackingRepository } from "../tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
+import { SqliteTranslationJobRepository } from "../tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { INBOX_LIMIT, IssueListQuery } from "./issue-list.ts";

@@ -1,0 +1,389 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import { openAppStorage } from "../../../../../shared/infrastructure/sqlite/app-storage.ts";
+import { loadMigrations, runMigrations } from "../../../../../shared/infrastructure/sqlite/migrations.ts";
+import { openDatabase, type Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
+import { clearAllTables } from "../../../../../shared/testing/clear-storage.ts";
+import { contentHash, type Content } from "../domain/content.ts";
+import { trackedProjectId, type StoredIssue } from "../domain/issue.ts";
+import { SqliteTrackingRepository } from "./sqlite-tracking-repository.ts";
+
+const ref = { owner: "fake", ownerType: "org" as const, number: 1 };
+const pid = trackedProjectId(ref);
+
+const issue = (over: Partial<StoredIssue> = {}): StoredIssue => ({
+  id: "A",
+  projectId: pid,
+  ghUpdatedAt: "2026-11-20T10:00:00Z",
+  closed: false,
+  contentsLoaded: false,
+  repo: null,
+  number: null,
+  url: null,
+  assignees: null,
+  ...over,
+});
+
+const content = (id: string, text: string, kind: Content["kind"] = "comment"): Content => ({
+  id,
+  kind,
+  ghId: kind === "comment" ? id.replace("comment:", "") : null,
+  author: kind === "comment" ? "u" : null,
+  text,
+  hash: contentHash(text),
+  ghCreatedAt: kind === "comment" ? "2026-11-20T09:00:00Z" : null,
+  ghUpdatedAt: "2026-11-20T10:00:00Z",
+});
+
+describe("migration 0003 + SqliteTrackingRepository", () => {
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+  });
+
+  it("schemaVersion = số migration, có bảng tracked_project / issue / content", () => {
+    expect(db.schemaVersion()).toBe(loadMigrations().length);
+    expect(loadMigrations().some((m) => m.name === "0003-tracking")).toBe(true);
+    const names = (db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{ name: string }>).map((r) => r.name);
+    expect(names).toEqual(expect.arrayContaining(["tracked_project", "issue", "content"]));
+  });
+
+  it("ensureProject: khởi tạo chưa lấy mốc, gọi lại không ghi đè", () => {
+    expect(repo.getProject(pid)).toEqual({
+      id: pid, ...ref, baselinedAt: null, lastPolledAt: null, title: null,
+      statusField: "Status", closedStatuses: [], seq: 1, source: "config", removedAt: null, lastPoll: null,
+    });
+    repo.markBaselined(pid, "2026-01-01T00:00:00.000Z");
+    repo.markPolled(pid, "2026-01-01T00:05:00.000Z");
+    expect(repo.ensureProject({ id: pid, ...ref })).toMatchObject({ baselinedAt: "2026-01-01T00:00:00.000Z", lastPolledAt: "2026-01-01T00:05:00.000Z" });
+    expect(repo.getProject("khac")).toBeUndefined();
+  });
+
+  it("AC-20: migration 0005 thêm title (null khi mới), setProjectTitle ghi đè", () => {
+    expect(repo.ensureProject({ id: pid, ...ref }).title).toBeNull();
+    repo.setProjectTitle(pid, "開発ボード");
+    expect(repo.getProject(pid)?.title).toBe("開発ボード");
+    repo.setProjectTitle(pid, "新ボード");
+    expect(repo.getProject(pid)?.title).toBe("新ボード");
+  });
+
+  it("issue chỉ có mốc và issue đủ chi tiết được lưu/đọc đúng, saveIssue ghi đè", () => {
+    repo.saveIssue(issue());
+    expect(repo.getIssue("A")).toEqual(issue());
+    const full = issue({ ghUpdatedAt: "2026-11-20T10:30:00Z", closed: true, contentsLoaded: true, repo: "o/r", number: 7, url: "https://x/7", assignees: ["a", "b"] });
+    repo.saveIssue(full);
+    expect(repo.getIssue("A")).toEqual(full);
+    repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: true, onBoard: true });
+    expect(repo.listIssues(pid)).toEqual([full]);
+    expect(repo.getIssue("zzz")).toBeUndefined();
+  });
+
+  it("010 listLoadedIssues: mọi issue đã tải; onBoardOfProject loại onBoard false, project đã bỏ, chỉ-có-mốc", () => {
+    const other = "org:fake/2";
+    repo.ensureProject({ id: other, owner: "fake", ownerType: "org", number: 2 });
+    repo.saveIssue(issue({ id: "A", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "B", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "R", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "E", contentsLoaded: false }));
+    repo.saveIssue(issue({ id: "Z", projectId: other, contentsLoaded: true }));
+    repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: other, issueId: "A", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: pid, issueId: "B", closed: true, onBoard: true });
+    repo.saveProjectIssue({ projectId: pid, issueId: "R", closed: false, onBoard: false });
+    repo.saveProjectIssue({ projectId: pid, issueId: "E", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: other, issueId: "Z", closed: false, onBoard: true });
+    const ids = (f?: { onBoardOfProject?: string }) => repo.listLoadedIssues(f).map((i) => i.id);
+    expect(ids()).toEqual(["A", "B", "R", "Z"]);
+    expect(ids({})).toEqual(["A", "B", "R", "Z"]);
+    expect(ids({ onBoardOfProject: pid })).toEqual(["A", "B"]);
+    expect(ids({ onBoardOfProject: other })).toEqual(["A", "Z"]);
+    expect(ids({ onBoardOfProject: "khong-co" })).toEqual([]);
+    db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run("2026-12-01T00:00:00.000Z", other);
+    expect(ids({ onBoardOfProject: other })).toEqual([]);
+  });
+
+  it("010 listTitles chia lô: 1200 id trả đủ 1200 title, [] khi rỗng", () => {
+    const n = 1200;
+    const idsAll = Array.from({ length: n }, (_, i) => `I${i}`);
+    for (const id of idsAll) {
+      repo.saveIssue(issue({ id, contentsLoaded: true }));
+      repo.upsertContents(id, [content(`title:${id}`, `t${id}`, "title")]);
+    }
+    expect(repo.listTitles(idsAll)).toHaveLength(n);
+    expect(new Set(repo.listTitles(idsAll).map((t) => t.issueId)).size).toBe(n);
+    expect(repo.listTitles([])).toEqual([]);
+  });
+
+  it("content giữ text nguyên văn từng byte (CRLF, emoji, rỗng) và upsert theo id", () => {
+    repo.saveIssue(issue({ contentsLoaded: true }));
+    const text = "コード\r\n```js\r\nx\r\n```  @a 😀 ";
+    repo.upsertContents("A", [content("title:A", "題名", "title"), content("body:A", "", "body"), content("comment:c1", text)]);
+    repo.upsertContents("A", [content("comment:c1", text + " ")]);
+    const rows = repo.listContents("A");
+    expect(rows.map((r) => r.id)).toEqual(["title:A", "body:A", "comment:c1"]);
+    expect(rows[1]?.text).toBe("");
+    expect(rows[2]?.text).toBe(text + " ");
+    expect(rows[2]?.hash).toBe(contentHash(text + " "));
+    expect(rows[0]).toMatchObject({ ghId: null, ghCreatedAt: null, issueId: "A" });
+  });
+
+  it("listTitles: chỉ title của các issue được hỏi, một lần, bỏ issue không có title, danh sách rỗng", () => {
+    repo.saveIssue(issue({ id: "A", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "B", contentsLoaded: true }));
+    repo.saveIssue(issue({ id: "C", contentsLoaded: true }));
+    repo.upsertContents("A", [content("title:A", "題名A", "title"), content("body:A", "本文", "body"), content("comment:c1", "x")]);
+    repo.upsertContents("B", [content("title:B", "題名B", "title")]);
+    repo.upsertContents("C", [content("body:C", "本文", "body")]);
+    expect(repo.listTitles(["A", "C", "none"]).map((t) => [t.issueId, t.id, t.text])).toEqual([["A", "title:A", "題名A"]]);
+    expect(repo.listTitles(["B", "A"]).map((t) => t.id).sort()).toEqual(["title:A", "title:B"]);
+    expect(repo.listTitles([])).toEqual([]);
+  });
+
+  it("khoá ngoại: issue của project lạ, content của issue lạ bị từ chối", () => {
+    expect(() => repo.saveIssue(issue({ projectId: "none" }))).toThrow();
+    expect(() => repo.upsertContents("none", [content("comment:c", "x")])).toThrow();
+  });
+
+  it("lastSeen = mốc lớn nhất theo thời điểm (không theo chuỗi), null khi chưa có issue", () => {
+    expect(repo.lastSeen(pid)).toBeNull();
+    repo.saveIssue(issue({ id: "A", ghUpdatedAt: "2026-11-20T10:00:00Z" }));
+    repo.saveIssue(issue({ id: "B", ghUpdatedAt: "2026-11-20T19:30:00+09:00" })); // = 10:30Z, chuỗi nhỏ hơn "…T10:00" ở ký tự đầu? không, lớn hơn; kiểm bằng thời điểm
+    repo.saveIssue(issue({ id: "C", ghUpdatedAt: "2026-11-20T09:00:00Z" }));
+    for (const id of ["A", "B", "C"]) repo.saveProjectIssue({ projectId: pid, issueId: id, closed: false, onBoard: true });
+    expect(repo.lastSeen(pid)).toBe("2026-11-20T19:30:00+09:00");
+  });
+
+  it("clearAllTables tự gồm bảng Tracking", () => {
+    repo.saveIssue(issue({ contentsLoaded: true }));
+    repo.upsertContents("A", [content("comment:c1", "x")]);
+    clearAllTables(db);
+    for (const t of ["tracked_project", "issue", "content"]) {
+      expect((db.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n).toBe(0);
+    }
+    expect(db.schemaVersion()).toBe(loadMigrations().length);
+  });
+});
+
+describe("migration 0008 + read state (006b)", () => {
+  const T1 = "2026-12-01T03:00:00.000Z";
+  const T2 = "2026-12-01T04:00:00.000Z";
+  const T3 = "2026-12-01T05:00:00.000Z";
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+  });
+
+  it("AC-A6: dữ liệu có sẵn khi nâng cấp từ schema 0007 đều đã đọc", () => {
+    const old = openDatabase(":memory:");
+    runMigrations(old, loadMigrations().filter((m) => m.number <= 7));
+    old.raw.exec(`INSERT INTO tracked_project (id, owner, owner_type, number) VALUES ('${pid}', 'fake', 'org', 1)`);
+    for (const id of ["A", "B", "C"]) {
+      old.raw.exec(
+        `INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded, repo, number, url) VALUES ('${id}', '${pid}', '2026-11-20T10:00:00Z', 0, 1, 'o/r', 1, 'u')`,
+      );
+    }
+    expect(runMigrations(old, loadMigrations())).toContain(8);
+    const upgraded = new SqliteTrackingRepository(old);
+    expect(upgraded.countUnread()).toBe(0);
+    for (const id of ["A", "B", "C"]) expect(upgraded.getReadState(id)).toEqual({ unreadSince: null, lastTranslatedAt: null });
+  });
+
+  it("updateReadState / getReadState / listReadStates; saveIssue không ghi đè read state", () => {
+    repo.saveIssue(issue({ id: "A", contentsLoaded: true, repo: "o/r", number: 1 }));
+    expect(repo.getReadState("A")).toEqual({ unreadSince: null, lastTranslatedAt: null });
+    expect(repo.getReadState("zzz")).toBeUndefined();
+    repo.updateReadState("A", { unreadSince: T1, lastTranslatedAt: T1 });
+    repo.saveIssue(issue({ id: "A", ghUpdatedAt: "2026-11-21T10:00:00Z", contentsLoaded: true, repo: "o/r", number: 1 }));
+    expect(repo.getReadState("A")).toEqual({ unreadSince: T1, lastTranslatedAt: T1 });
+    expect(repo.listReadStates(["A", "zzz"])).toEqual(new Map([["A", { unreadSince: T1, lastTranslatedAt: T1 }]]));
+    expect(repo.listReadStates([])).toEqual(new Map());
+  });
+
+  it("listUnread: mới nhất trước theo coalesce(lastTranslatedAt, unreadSince), có giới hạn; countUnread", () => {
+    for (const id of ["A", "B", "C", "D"]) repo.saveIssue(issue({ id, contentsLoaded: true, repo: "o/r", number: 1 }));
+    repo.updateReadState("A", { unreadSince: T1, lastTranslatedAt: T1 });
+    repo.updateReadState("B", { unreadSince: T1, lastTranslatedAt: T3 });
+    repo.updateReadState("C", { unreadSince: T2, lastTranslatedAt: null });
+    expect(repo.countUnread()).toBe(3);
+    expect(repo.listUnread(10).map((r) => r.issue.id)).toEqual(["B", "C", "A"]);
+    expect(repo.listUnread(2).map((r) => r.issue.id)).toEqual(["B", "C"]);
+    expect(repo.listUnread(1)[0]?.readState).toEqual({ unreadSince: T1, lastTranslatedAt: T3 });
+  });
+
+  it("markAllRead(upTo): không nuốt bản dịch mới hơn upTo (AC-A12)", () => {
+    for (const id of ["A", "B", "C"]) repo.saveIssue(issue({ id, contentsLoaded: true, repo: "o/r", number: 1 }));
+    repo.updateReadState("A", { unreadSince: T1, lastTranslatedAt: T1 });
+    repo.updateReadState("B", { unreadSince: T1, lastTranslatedAt: T2 });
+    repo.updateReadState("C", { unreadSince: T2, lastTranslatedAt: null });
+    expect(repo.markAllRead(T1)).toBe(2); // A và C; B có bản dịch T2 > T1
+    expect(repo.getReadState("A")?.unreadSince).toBeNull();
+    expect(repo.getReadState("B")?.unreadSince).toBe(T1);
+    expect(repo.getReadState("C")?.unreadSince).toBeNull();
+    expect(repo.countUnread()).toBe(1);
+  });
+
+  describe("013a: project nhiều, project_issue", () => {
+    const cfg = { statusField: "Status", closedStatuses: ["Done"], source: "config" as const };
+    const ref2 = { id: "org:fake/2", owner: "fake", ownerType: "org" as const, number: 2 };
+
+    it("insertProject: seq = max + 1 (kể cả hàng đã bỏ), listProjects chỉ hàng đang theo dõi theo seq", () => {
+      const p2 = repo.insertProject({ ...ref2, ...cfg });
+      expect(p2).toMatchObject({ seq: 2, statusField: "Status", closedStatuses: ["Done"], source: "config", baselinedAt: null, removedAt: null });
+      repo.removeProject(p2.id, "2026-12-01T00:00:00.000Z");
+      const p3 = repo.insertProject({ ...ref2, id: "org:fake/3", number: 3, ...cfg });
+      expect(p3.seq).toBe(3);
+      expect(repo.listProjects().map((p) => p.seq)).toEqual([1, 3]);
+      expect(repo.listAllProjects().map((p) => p.seq)).toEqual([1, 2, 3]);
+      expect(repo.getProject(p2.id)?.removedAt).toBe("2026-12-01T00:00:00.000Z");
+    });
+
+    it("reactivateProject: bỏ removedAt, xoá mốc, giữ seq và lastPolledAt; updateProjectConfig giữ mốc", () => {
+      repo.markBaselined(pid, "2026-01-01T00:00:00.000Z");
+      repo.markPolled(pid, "2026-01-02T00:00:00.000Z");
+      repo.updateProjectConfig(pid, cfg);
+      expect(repo.getProject(pid)).toMatchObject({ closedStatuses: ["Done"], baselinedAt: "2026-01-01T00:00:00.000Z" });
+      repo.removeProject(pid, "2026-02-01T00:00:00.000Z");
+      repo.reactivateProject(pid, { ...cfg, closedStatuses: [] });
+      expect(repo.getProject(pid)).toMatchObject({ removedAt: null, baselinedAt: null, lastPolledAt: "2026-01-02T00:00:00.000Z", seq: 1, closedStatuses: [] });
+    });
+
+    it("recordProjectPoll ghi và đọc lại (có/không reason)", () => {
+      repo.recordProjectPoll(pid, { finishedAt: "2026-12-01T03:00:00.000Z", status: "FAIL", reason: "github:network" });
+      expect(repo.getProject(pid)?.lastPoll).toEqual({ finishedAt: "2026-12-01T03:00:00.000Z", status: "FAIL", reason: "github:network" });
+      repo.recordProjectPoll(pid, { finishedAt: "2026-12-01T03:05:00.000Z", status: "OK" });
+      expect(repo.getProject(pid)?.lastPoll).toEqual({ finishedAt: "2026-12-01T03:05:00.000Z", status: "OK" });
+    });
+
+    it("saveIssue không bao giờ đổi project gốc", () => {
+      repo.insertProject({ ...ref2, ...cfg });
+      repo.saveIssue(issue({ id: "A", projectId: pid }));
+      repo.saveIssue(issue({ id: "A", projectId: ref2.id, ghUpdatedAt: "2026-11-21T00:00:00Z" }));
+      expect(repo.getIssue("A")).toMatchObject({ projectId: pid, ghUpdatedAt: "2026-11-21T00:00:00Z" });
+    });
+
+    it("getIssues theo lô, listBoardsOf kèm trạng thái project, setOnBoard, setIssueClosed", () => {
+      repo.insertProject({ ...ref2, ...cfg });
+      repo.markBaselined(ref2.id, "2026-12-01T00:00:00.000Z");
+      repo.saveIssue(issue({ id: "A" }));
+      repo.saveIssue(issue({ id: "B" }));
+      repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: false, onBoard: true });
+      repo.saveProjectIssue({ projectId: ref2.id, issueId: "A", closed: true, onBoard: true });
+      repo.saveProjectIssue({ projectId: ref2.id, issueId: "B", closed: false, onBoard: true });
+      expect([...repo.getIssues(["A", "B", "zzz"]).keys()].sort()).toEqual(["A", "B"]);
+      expect(repo.getIssues([]).size).toBe(0);
+      expect(repo.listBoardsOf(["A"])).toEqual([
+        { projectId: pid, issueId: "A", closed: false, onBoard: true, projectActive: true, projectBaselined: false },
+        { projectId: ref2.id, issueId: "A", closed: true, onBoard: true, projectActive: true, projectBaselined: true },
+      ]);
+      repo.removeProject(ref2.id, "2026-12-02T00:00:00.000Z");
+      expect(repo.listBoardsOf(["B"])[0]).toMatchObject({ projectActive: false });
+      repo.setOnBoard(ref2.id, ["B"]);
+      expect(repo.listBoardsOf(["A", "B"]).filter((b) => b.projectId === ref2.id).map((b) => [b.issueId, b.onBoard])).toEqual([["A", false], ["B", true]]);
+      repo.setIssueClosed("A", true);
+      expect(repo.getIssue("A")?.closed).toBe(true);
+    });
+  });
+});
+
+describe("023 issue_card + listOnBoard", () => {
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  const p2 = { id: "user:x/2", owner: "x", ownerType: "user" as const, number: 2 };
+  const card = (issueId: string, over = {}) => ({ issueId, repo: "acme/web", number: 5, url: "https://h/5", title: "題", ghUpdatedAt: "2026-12-01T01:00:00Z", ...over });
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+    repo.ensureProject(p2);
+  });
+
+  it("saveIssueCard chèn/ghi đè, listIssueCards theo lô, không đụng hàng issue", () => {
+    repo.saveIssue(issue({ id: "E" }));
+    const before = repo.getIssue("E");
+    repo.saveIssueCard(card("E"));
+    expect(repo.listIssueCards(["E", "zz"])).toEqual(new Map([["E", card("E")]]));
+    repo.saveIssueCard(card("E", { title: "新" }));
+    expect(repo.listIssueCards(["E"]).get("E")?.title).toBe("新");
+    expect(repo.getIssue("E")).toEqual(before);
+    expect(repo.listIssueCards([])).toEqual(new Map());
+  });
+
+  it("listOnBoard: chỉ on_board = 1, đóng theo board này, kèm thẻ; project đã bỏ hoặc lạ → rỗng", () => {
+    for (const id of ["A", "B", "C", "R"]) repo.saveIssue(issue({ id }));
+    repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: pid, issueId: "B", closed: true, onBoard: true });
+    repo.saveProjectIssue({ projectId: pid, issueId: "R", closed: false, onBoard: false });
+    repo.saveProjectIssue({ projectId: p2.id, issueId: "B", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: p2.id, issueId: "C", closed: false, onBoard: true });
+    repo.saveIssueCard(card("B"));
+    const rows = repo.listOnBoard(pid);
+    expect(rows.map((r) => [r.issue.id, r.closedOnBoard, r.card?.issueId ?? null])).toEqual([["A", false, null], ["B", true, "B"]]);
+    expect(repo.listOnBoard(p2.id).map((r) => [r.issue.id, r.closedOnBoard])).toEqual([["B", false], ["C", false]]);
+    repo.removeProject(p2.id, "2026-12-01T00:00:00Z");
+    expect(repo.listOnBoard(p2.id)).toEqual([]);
+    expect(repo.listOnBoard("khong-co")).toEqual([]);
+  });
+});
+
+
+describe("048 AC-2 viewing_project", () => {
+  const P1 = trackedProjectId({ owner: "fake", ownerType: "org", number: 1 });
+  const P2 = trackedProjectId({ owner: "fake", ownerType: "org", number: 2 });
+  const row = (db: Database, viewer: string) => db.raw.prepare("SELECT * FROM viewing_project WHERE viewer_id = ?").get(viewer);
+  const setup = (db: Database) => {
+    const repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: P1, owner: "fake", ownerType: "org", number: 1 });
+    repo.ensureProject({ id: P2, owner: "fake", ownerType: "org", number: 2 });
+    return repo;
+  };
+
+  it("lưu, ghi đè một hàng, tách theo người xem, FK", () => {
+    const db = openAppStorage({ path: ":memory:" });
+    const repo = setup(db);
+    expect(repo.getViewingProject("local")).toBeNull();
+    repo.saveViewingProject("local", P2, "2026-12-01T00:00:00.000Z");
+    expect(repo.getViewingProject("local")).toBe(P2);
+    repo.saveViewingProject("local", P1, "2026-12-02T00:00:00.000Z");
+    expect(repo.getViewingProject("local")).toBe(P1);
+    expect(row(db, "local")).toMatchObject({ project_id: P1, selected_at: "2026-12-02T00:00:00.000Z" });
+    expect(repo.getViewingProject("u-khac")).toBeNull();
+    repo.saveViewingProject("u-khac", P2, "2026-12-03T00:00:00.000Z");
+    expect(repo.getViewingProject("local")).toBe(P1);
+    expect(() => repo.saveViewingProject("x", "org:fake/99", "2026-12-03T00:00:00.000Z")).toThrow();
+    expect(row(db, "x")).toBeUndefined();
+    expect(db.raw.prepare("SELECT count(*) n FROM viewing_project").get()).toEqual({ n: 2 });
+  });
+
+  it("clearAllTables xoá bảng viewing_project", () => {
+    const db = openAppStorage({ path: ":memory:" });
+    setup(db).saveViewingProject("local", P1, "2026-12-01T00:00:00.000Z");
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT count(*) n FROM viewing_project").get()).toEqual({ n: 0 });
+  });
+
+  it("còn sau khi đóng và mở lại file DB", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "viewing-project-"));
+    try {
+      const file = path.join(dir, "app.db");
+      const first = openAppStorage({ path: file });
+      setup(first).saveViewingProject("local", P2, "2026-12-01T00:00:00.000Z");
+      first.close();
+      const second = openAppStorage({ path: file });
+      try {
+        expect(new SqliteTrackingRepository(second).getViewingProject("local")).toBe(P2);
+      } finally {
+        second.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

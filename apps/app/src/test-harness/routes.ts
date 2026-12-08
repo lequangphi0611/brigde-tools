@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import type { Database } from "../shared/infrastructure/sqlite/open-database.ts";
 import { clearAllTables } from "../shared/testing/clear-storage.ts";
-import type { PollRecorder } from "../contexts/tracking/application/poll-recorder.ts";
-import type { TranslationWorker } from "../contexts/translation/application/translation-worker.ts";
-import type { ToastDispatcher } from "../contexts/notification/application/toast-dispatcher.ts";
+import type { PollRecorder } from "../tools/translator/contexts/tracking/application/poll-recorder.ts";
+import type { TranslationWorker } from "../tools/translator/contexts/translation/application/translation-worker.ts";
+import type { ToastDispatcher } from "../tools/translator/contexts/notification/application/toast-dispatcher.ts";
 import { z } from "zod";
 import { CLI_CONFIG_FIELDS } from "@app/core-translate";
-import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
+import type { EnvironmentChecks } from "../tools/translator/contexts/operations/application/environment-checks.ts";
 import type { HarnessBuildInfo } from "./harness-build-info.ts";
 import type { HarnessProjects } from "./harness-projects.ts";
 import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";

@@ -1,0 +1,97 @@
+import type { Content } from "../domain/content.ts";
+import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { ProjectPollRecord } from "../domain/poll-record.ts";
+import type { IssueReadState } from "../domain/read-state.ts";
+import type { ViewerId } from "../../../../../shared/viewer.ts";
+
+/**
+ * Port của context Tracking: lưu project, issue, content. Đồng bộ vì `node:sqlite` đồng bộ; gọi trong
+ * `UnitOfWork.run` khi cần nguyên tử (ADR-0011). Không có `await` giữa các lời gọi trong một transaction.
+ */
+export interface TrackingRepository {
+  /**
+   * Tạo hàng project (chưa lấy mốc, `source = config`, `CloseRule` mặc định, `seq` = max + 1) nếu chưa có; trả trạng thái
+   * hiện tại. Không đổi hàng đã có (kể cả hàng đã bỏ).
+   */
+  ensureProject(ref: { id: string; owner: string; ownerType: "org" | "user"; number: number }): TrackedProject;
+  getProject(id: string): TrackedProject | undefined;
+  /** Project đang theo dõi (`removedAt = null`), theo `seq` tăng dần (013a). */
+  listProjects(): TrackedProject[];
+  /** Mọi project kể cả đã bỏ, theo `seq` (cho `SyncConfiguredProjects`). */
+  listAllProjects(): TrackedProject[];
+  /** Thêm project mới (chưa lấy mốc), `seq` = max(seq) + 1 trên cả hàng đã bỏ. */
+  insertProject(project: {
+    id: string;
+    owner: string;
+    ownerType: "org" | "user";
+    number: number;
+    statusField: string;
+    closedStatuses: readonly string[];
+    source: ProjectSource;
+  }): TrackedProject;
+  /** Ghi `CloseRule` (và nguồn) của hàng đã có; không đụng mốc/`removedAt`. */
+  updateProjectConfig(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void;
+  /** Theo dõi lại project đã bỏ: `removedAt = null`, `baselinedAt = null` (lấy mốc lại), ghi `CloseRule`; `seq`, `lastPolledAt` giữ. */
+  reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void;
+  /** Bỏ project khỏi theo dõi: `removedAt = at`. Không xoá gì khác. */
+  removeProject(id: string, at: string): void;
+  /** Ghi bản ghi poll của project (013a). */
+  recordProjectPoll(projectId: string, record: ProjectPollRecord): void;
+  markBaselined(projectId: string, at: string): void;
+  markPolled(projectId: string, at: string): void;
+  /** Ghi tên project (007); `PollCycle` chỉ gọi khi tên khác null và khác giá trị đã lưu. */
+  setProjectTitle(projectId: string, title: string): void;
+  /** Mọi issue có hàng `project_issue` của project (kể cả `onBoard = false`), theo id. */
+  listIssues(projectId: string): StoredIssue[];
+  getIssue(id: string): StoredIssue | undefined;
+  /** Đọc theo lô (013a): issue đã lưu trong ids (toàn app, không phụ thuộc project); id không có thì vắng trong map. */
+  getIssues(ids: readonly string[]): Map<string, StoredIssue>;
+  /** Mọi hàng `project_issue` của các issue đã cho (mọi project), kèm trạng thái project. */
+  listBoardsOf(issueIds: readonly string[]): IssueBoard[];
+  /** Chèn hoặc ghi đè hàng `project_issue`; issue và project phải tồn tại. */
+  saveProjectIssue(row: ProjectIssue): void;
+  /** Sau quét thành công: `onBoard = true` cho hàng của project có trong `presentIssueIds`, `false` cho hàng còn lại. Không tạo hàng. */
+  setOnBoard(projectId: string, presentIssueIds: readonly string[]): void;
+  /** Chỉ đọc theo lô (023): thẻ của các issue đã cho; issue không có thẻ thì vắng trong map. */
+  listIssueCards(issueIds: readonly string[]): Map<string, IssueCard>;
+  /** Chèn hoặc ghi đè thẻ (theo `issueId`, issue phải tồn tại). Không đụng hàng `issue`. */
+  saveIssueCard(card: IssueCard): void;
+  /** Chỉ đọc (023): hàng `project_issue` có `onBoard = true` của project đang theo dõi (`removedAt = null`), theo issue id; project không theo dõi → rỗng. */
+  listOnBoard(projectId: string): OnBoardIssue[];
+  /** Ghi `issue.closed` (đóng hiệu lực), không đụng cột khác. */
+  setIssueClosed(issueId: string, closed: boolean): void;
+  /**
+   * Chỉ đọc (010): mọi issue đã tải nội dung (`contentsLoaded`) của mọi project, theo id (read model tự sắp).
+   * Có `onBoardOfProject` thì chỉ issue có `project_issue` của project đó với `onBoard = true`, project đang theo dõi (`removedAt = null`).
+   */
+  listLoadedIssues(filter?: { onBoardOfProject?: string }): StoredIssue[];
+  /** Đặt `listening` (006b): `false` = không theo dõi, `null` = theo dõi (mặc định). Issue không tồn tại thì không làm gì. */
+  setListening(issueId: string, listening: boolean | null): void;
+  /** Chèn hoặc ghi đè các trường của issue, trừ project gốc (`projectId` chỉ ghi lần chèn đầu), read state và `listening` (có hàm riêng). */
+  saveIssue(issue: StoredIssue): void;
+  listContents(issueId: string): Array<Content & { issueId: string }>;
+  /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua); chia lô 500 id mỗi câu truy vấn. */
+  listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }>;
+  /** Chèn hoặc cập nhật (theo `Content.id`); không xoá content nào. */
+  upsertContents(issueId: string, contents: readonly Content[]): void;
+  /** `MAX(Issue.ghUpdatedAt)` của các issue có hàng `project_issue` của project (so bằng thời điểm), null nếu chưa có issue. Cho 009 / 018. */
+  lastSeen(projectId: string): string | null;
+  /** Read state của issue (006b); `undefined` khi issue không tồn tại. Issue có sẵn trước migration 0008 là đã đọc. */
+  getReadState(issueId: string): IssueReadState | undefined;
+  /** Chỉ đọc theo lô: read state của các issue đã cho (issue không tồn tại thì bỏ qua), một câu truy vấn. */
+  listReadStates(issueIds: readonly string[]): Map<string, IssueReadState>;
+  /** Ghi read state; không đụng cột khác. Issue không tồn tại thì không làm gì. `saveIssue` không bao giờ ghi đè read state. */
+  updateReadState(issueId: string, state: IssueReadState): void;
+  /** Chỉ đọc: issue chưa đọc, `coalesce(lastTranslatedAt, unreadSince)` giảm dần (so bằng thời điểm), rồi `id`; tối đa `limit`. */
+  listUnread(limit: number): Array<{ issue: StoredIssue; readState: IssueReadState }>;
+  /** Chỉ đọc: số issue chưa đọc. */
+  countUnread(): number;
+  /** Chỉ đọc (048): số issue chưa đọc theo project, chỉ tính issue đang nằm trên board (`project_issue.on_board = 1`); issue trên hai board được đếm ở cả hai. Project không có issue chưa đọc thì không có khoá. Một câu truy vấn. */
+  countUnreadByProject(): Map<string, number>;
+  /** Đánh dấu đã đọc mọi issue chưa đọc mà `markRead(state, upTo)` cho phép (bản dịch mới hơn `upTo` thì giữ). Trả số issue đã đổi. */
+  markAllRead(upTo: string): number;
+  /** Chỉ đọc (048): id project đang xem đã lưu của người xem; `null` khi chưa chọn. Không kiểm project còn theo dõi (đó là việc của `resolveViewingProject`). */
+  getViewingProject(viewer: ViewerId): string | null;
+  /** Upsert lựa chọn của người xem (một hàng mỗi người xem); `projectId` phải có trong `tracked_project` (FK), không thì ném. `selectedAt` là ISO UTC từ `Clock`. */
+  saveViewingProject(viewer: ViewerId, projectId: string, selectedAt: string): void;
+}

@@ -33,17 +33,17 @@ Mọi context hiện có đều của translator. Model, invariant, event: `docs
 
 | Context | Doc | Code | Ghi chú |
 |---|---|---|---|
-| Tracking | `docs/domain/bounded-contexts/tracking.md` | `apps/app/src/contexts/tracking` | Project, issue, phát hiện thay đổi, poller (`PollCycle`, `PollRound`, `PollScheduler`), đọc/chưa đọc, nhiều project (`SyncConfiguredProjects`, `InspectProject`, `AddProject`) |
-| Translation | `docs/domain/bounded-contexts/translation.md` | `packages/core-translate` (không import `apps/`) + `apps/app/src/contexts/translation` | Lõi dịch + adapter `Translator` qua `runClaudeCli` (ADR-0003); hàng đợi dịch bền, cache (ADR-0009, ADR-0012) |
-| Notification | `docs/domain/bounded-contexts/notification.md` | `apps/app/src/contexts/notification` | Toast: ghi trong transaction rồi gửi tối đa một lần (ADR-0016) |
-| Operations | `docs/domain/bounded-contexts/operations.md` | `apps/app/src/contexts/operations` | Kiểm môi trường cho `/status` và wizard (ADR-0019) |
+| Tracking | `docs/domain/bounded-contexts/tracking.md` | `apps/app/src/tools/translator/contexts/tracking` | Project, issue, phát hiện thay đổi, poller (`PollCycle`, `PollRound`, `PollScheduler`), đọc/chưa đọc, nhiều project (`SyncConfiguredProjects`, `InspectProject`, `AddProject`) |
+| Translation | `docs/domain/bounded-contexts/translation.md` | `packages/core-translate` (không import `apps/`) + `apps/app/src/tools/translator/contexts/translation` | Lõi dịch + adapter `Translator` qua `runClaudeCli` (ADR-0003); hàng đợi dịch bền, cache (ADR-0009, ADR-0012) |
+| Notification | `docs/domain/bounded-contexts/notification.md` | `apps/app/src/tools/translator/contexts/notification` | Toast: ghi trong transaction rồi gửi tối đa một lần (ADR-0016) |
+| Operations | `docs/domain/bounded-contexts/operations.md` | `apps/app/src/tools/translator/contexts/operations` | Kiểm môi trường cho `/status` và wizard (ADR-0019) |
 
 ## Thư mục code
 
 Đường dẫn **hiện tại** (backend còn phẳng; web đã theo tool). Cấu trúc đích backend `apps/app/src/tools/translator/{contexts,queries,http,shared,cli,test-harness}` đổi ở story 028b theo ADR-0028; khi đó cập nhật mục này.
 
 - Web: `apps/app/web/src/tools/translator/{routes.ts,tool.ts,features/<x>,shared}`. Quy ước: `apps/app/web/CLAUDE.md`.
-- Backend context: `apps/app/src/contexts/{tracking,translation,notification,operations}/{domain,application,infrastructure}`.
+- Backend context: `apps/app/src/tools/translator/contexts/{tracking,translation,notification,operations}/{domain,application,infrastructure}`.
 - Read model: `apps/app/src/queries/`.
 - Route `/api/*`: `apps/app/src/server/app.ts`, helper `apps/app/src/server/api-route.ts`.
 - Port và event của translator: `apps/app/src/shared/ports/{github-gateway,notifier}.port.ts`, `apps/app/src/shared/events/{tracking,translation}-events.ts`.
@@ -56,9 +56,9 @@ Mọi hệ ngoài đi qua port, domain không thấy JSON của GitHub hay stdou
 
 | Hệ ngoài | Port | Adapter thật | ADR |
 |---|---|---|---|
-| GitHub (GHES, `GH_HOST`) | `GitHubGateway` (`scanProject`, `fetchIssueDetails`, `describeProject`, `checkAccess`) | `GhCliGateway` ở `apps/app/src/contexts/tracking/infrastructure/gh-cli/` | 0010 |
+| GitHub (GHES, `GH_HOST`) | `GitHubGateway` (`scanProject`, `fetchIssueDetails`, `describeProject`, `checkAccess`) | `GhCliGateway` ở `apps/app/src/tools/translator/contexts/tracking/infrastructure/gh-cli/` | 0010 |
 | Claude CLI | `Translator` (core-translate), `ClaudeCliProbe` | `runClaudeCli` ở `packages/core-translate/src/infrastructure/claude-cli/`; không tự `spawn` claude chỗ khác | 0003 |
-| Windows toast | `Notifier` | PowerShell WinRT ở `apps/app/src/contexts/notification/infrastructure/powershell-toast/` | 0005, 0016 |
+| Windows toast | `Notifier` | PowerShell WinRT ở `apps/app/src/tools/translator/contexts/notification/infrastructure/powershell-toast/` | 0005, 0016 |
 
 ## E2E và harness
 

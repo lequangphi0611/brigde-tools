@@ -1,4 +1,4 @@
-import { formatQueueFailLine, formatQueueStopLine } from "./contexts/translation/application/translate-line.ts";
+import { formatQueueFailLine, formatQueueStopLine } from "./tools/translator/contexts/translation/application/translate-line.ts";
 import { classifyStorageFailure } from "./shared/infrastructure/sqlite/storage-error.ts";
 
 /** Phần của `Deps` mà thủ tục khởi động/tắt cần (khai báo cấu trúc để test bằng deps giả). */

@@ -1,7 +1,7 @@
-import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
-import { titleContentId } from "../contexts/tracking/domain/content.ts";
-import { unreadAt } from "../contexts/tracking/domain/read-state.ts";
-import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
+import type { TrackingRepository } from "../tools/translator/contexts/tracking/application/tracking-repository.port.ts";
+import { titleContentId } from "../tools/translator/contexts/tracking/domain/content.ts";
+import { unreadAt } from "../tools/translator/contexts/tracking/domain/read-state.ts";
+import type { TranslationJobRepository } from "../tools/translator/contexts/translation/application/translation-job-repository.port.ts";
 import type { Clock } from "../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 

@@ -1,11 +1,11 @@
-import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
-import type { ContentKind } from "../contexts/tracking/domain/content.ts";
-import { isListening } from "../contexts/tracking/domain/issue.ts";
-import type { QueuePauseStore } from "../contexts/translation/application/queue-pause-store.port.ts";
-import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
-import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
-import { translateNowSelection } from "../contexts/translation/domain/translate-now-selection.ts";
-import { contentTranslationStatus, type ContentJobView, type ContentTranslationView } from "../contexts/translation/domain/content-translation-status.ts";
+import type { TrackingRepository } from "../tools/translator/contexts/tracking/application/tracking-repository.port.ts";
+import type { ContentKind } from "../tools/translator/contexts/tracking/domain/content.ts";
+import { isListening } from "../tools/translator/contexts/tracking/domain/issue.ts";
+import type { QueuePauseStore } from "../tools/translator/contexts/translation/application/queue-pause-store.port.ts";
+import { isUnread, READ_STATE_READ } from "../tools/translator/contexts/tracking/domain/read-state.ts";
+import type { TranslationJobRepository } from "../tools/translator/contexts/translation/application/translation-job-repository.port.ts";
+import { translateNowSelection } from "../tools/translator/contexts/translation/domain/translate-now-selection.ts";
+import { contentTranslationStatus, type ContentJobView, type ContentTranslationView } from "../tools/translator/contexts/translation/domain/content-translation-status.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 
 /** DTO của trang issue (008). Không phải kiểu domain; JSON của `GET /api/issues/:id` đúng hình này. */

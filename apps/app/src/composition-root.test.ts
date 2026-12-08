@@ -7,8 +7,8 @@ import type { Translator } from "@app/core-translate";
 import { acquireInstanceLock } from "./shared/infrastructure/instance-lock.ts";
 import { buildDeps, buildRealTranslator, openRealTranslationRuntime, type Deps } from "./composition-root.ts";
 import { startup } from "./startup.ts";
-import { GhCliGateway } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
-import { setupFakeGh } from "./contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
+import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
+import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
 import type { GitHubFixture } from "./test-harness/github-fixture.ts";
 import { systemClock } from "./shared/ports/clock.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
@@ -218,7 +218,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     return { deps, lines, delays, fake };
   }
   const cycle = async (deps: Deps, lines: string[]) => {
-    const { formatPollLine } = await import("./contexts/tracking/application/poll-line.ts");
+    const { formatPollLine } = await import("./tools/translator/contexts/tracking/application/poll-line.ts");
     const line = formatPollLine(await deps.pollCycle!.run(), 1);
     lines.push(line);
     return line;

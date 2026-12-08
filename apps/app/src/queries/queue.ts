@@ -1,8 +1,8 @@
-import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
-import { titleContentId } from "../contexts/tracking/domain/content.ts";
-import type { QueuePauseStore } from "../contexts/translation/application/queue-pause-store.port.ts";
-import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
-import { strongerReason, type JobErrorCode, type JobItemReason, type TranslationJob } from "../contexts/translation/domain/translation-job.ts";
+import type { TrackingRepository } from "../tools/translator/contexts/tracking/application/tracking-repository.port.ts";
+import { titleContentId } from "../tools/translator/contexts/tracking/domain/content.ts";
+import type { QueuePauseStore } from "../tools/translator/contexts/translation/application/queue-pause-store.port.ts";
+import type { TranslationJobRepository } from "../tools/translator/contexts/translation/application/translation-job-repository.port.ts";
+import { strongerReason, type JobErrorCode, type JobItemReason, type TranslationJob } from "../tools/translator/contexts/translation/domain/translation-job.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 
 export type QueueJobState = "running" | "waiting" | "failed";

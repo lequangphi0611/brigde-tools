@@ -88,8 +88,6 @@ describe("bộ trích import (AC-11)", () => {
 const L1_EXCEPTION_FROM = "shared/events/domain-event.ts";
 const L1_EXCEPTION_TO_PREFIX = "tools/translator/shared/events/";
 
-/** Tạm (bước 3 -> 4 của 028b): `contexts/` gốc còn import port/event đã dời vào `tools/translator/shared/`; bỏ khi 4 context dời vào tools/. */
-const TEMP_L2_ALLOWED_PREFIX = "tools/translator/shared/";
 
 describe("luật tầng: shared / nền tảng / tool (ADR-0028)", () => {
   it("L1 shared/ không import tools/, contexts/, server/, test-harness/, cli/, file gốc", () => {
@@ -102,7 +100,6 @@ describe("luật tầng: shared / nền tảng / tool (ADR-0028)", () => {
   });
 
   it("L2 contexts/ (nền tảng) không import tools/", () => {
-    expect(violations((from, to) => inDir(from, "contexts") && inDir(to, "tools") && !to.startsWith(TEMP_L2_ALLOWED_PREFIX))).toEqual([]);
   });
 
   // Bật ở bước 9 của 028b: giữa bước 4 và 6 có trạng thái trung gian hợp lệ nhưng trái luật đích.

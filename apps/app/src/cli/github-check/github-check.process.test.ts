@@ -10,7 +10,7 @@ import { contractFixture } from "../../tools/translator/shared/ports/testing/git
 // cấu hình lệnh gh vào code production chỉ cho test. Cùng đường code đã được run-github-check.test.ts phủ trên mọi OS
 // (dùng fake gh qua process.execPath + argsPrefix); trên máy Windows thật kiểm bằng chạy `github-check`.
 const REPO = fileURLToPath(new URL("../../../../../", import.meta.url));
-const FAKE = path.join(REPO, "apps/app/src/contexts/tracking/infrastructure/gh-cli/testing/fake-gh.mjs");
+const FAKE = path.join(REPO, "apps/app/src/tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh.mjs");
 const base = path.join(REPO, "node_modules", ".cache");
 mkdirSync(base, { recursive: true });
 const root = mkdtempSync(path.join(base, "ghcheck-process-"));
