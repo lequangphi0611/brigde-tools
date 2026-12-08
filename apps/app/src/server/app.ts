@@ -238,6 +238,7 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
     }
   });
   // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
+  api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: currentViewer(c) })));
   api.route("PUT", "/api/viewing-project", { tool: "translator", access: "write" }, async (c) => {
     const body = viewingProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);

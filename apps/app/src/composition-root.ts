@@ -51,6 +51,7 @@ import { UnlistenOnTranslationCancelled } from "./contexts/tracking/application/
 import { MarkUnreadOnTranslationReady } from "./contexts/tracking/application/mark-unread-on-translation-ready.ts";
 import { BacklogQuery } from "./queries/backlog.ts";
 import { IssueListQuery } from "./queries/issue-list.ts";
+import { ViewingProjectQuery } from "./queries/viewing-project.ts";
 import { UnreadQuery } from "./queries/unread.ts";
 import { IssuePageQuery } from "./queries/issue-page.ts";
 import { QueueQuery } from "./queries/queue.ts";
@@ -90,6 +91,8 @@ import { UnsupportedPlatformNotifier } from "./contexts/notification/infrastruct
 export interface Queries {
   issuePage: IssuePageQuery;
   issueList: IssueListQuery;
+  /** Project đang xem + danh sách project (048): ô sidebar và màn `/projects`. */
+  viewingProject: ViewingProjectQuery;
   /** Trang backlog (023): issue trên board của một project, chỉ đọc. */
   backlog: BacklogQuery;
   /** Chuông (006b): issue chưa đọc, chỉ đọc. */
@@ -126,7 +129,7 @@ interface QueriesWiring {
 }
 
 function buildQueries(w: QueriesWiring): Queries {
-  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), backlog: new BacklogQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w) };
+  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), viewingProject: new ViewingProjectQuery(w), backlog: new BacklogQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w) };
 }
 
 export interface Deps {

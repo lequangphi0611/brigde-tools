@@ -50,7 +50,7 @@ export interface IssueListView {
   readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null };
 }
 
-const info = (p: TrackedProject, unread: ReadonlyMap<string, number> = new Map()): InboxProjectInfo => ({
+export const info = (p: TrackedProject, unread: ReadonlyMap<string, number> = new Map()): InboxProjectInfo => ({
   seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, unreadCount: unread.get(p.id) ?? 0,
 });
 

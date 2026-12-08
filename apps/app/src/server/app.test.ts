@@ -772,6 +772,16 @@ describe("048 AC-6 PUT /api/viewing-project", () => {
     expect((await (await app.request("/api/issues")).json()).project.seq).toBe(1);
   });
 
+  it("GET /api/viewing-project (AC-23): project hiệu lực + projects; đổi theo PUT; GET không ghi", async () => {
+    await twoProjects();
+    const get = async () => (await app.request("/api/viewing-project")).json();
+    expect(await get()).toMatchObject({ project: { seq: 1, unreadCount: 0 }, projects: [{ seq: 1 }, { seq: 2 }] });
+    await put('{"project":2}');
+    expect((await get()).project.seq).toBe(2);
+    await post("/reset");
+    expect((await get()).project.seq).toBe(1);
+  });
+
   it("404 project_not_found; 400 invalid_input; 415 thiếu content-type", async () => {
     await twoProjects();
     const nf = await put('{"project":9}');
