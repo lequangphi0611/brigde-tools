@@ -329,15 +329,45 @@ Scenario: AC-24 Bảng kiểm Windows (thủ công, không chặn merge)
 - ADR: **ADR-0032 (Proposed)** `docs/architecture/adr/0032-invite-links-admin-area.md` (token lưu rõ, quyền mẫu JSON, địa chỉ do server dựng, khu Quản trị là tool hệ thống `admin` ở `app/admin/`; bổ sung ADR-0017, ADR-0028 phần tool hệ thống).
 
 ## UI (nếu có)
-Chờ bước design. Đầu vào cho designer:
-- Sidebar (admin): thêm tool "Quản trị" (icon, mục "Link mời" `nav-admin-invites`) trong nhóm "Công cụ", dưới translator. Ràng buộc từ e2e đã khoá: Phản biện 9.
-- Màn `/admin/invites` (`admin-invites-page`, một `h1` "Link mời"):
-  - Form tạo: tool (hôm nay chỉ "Issue Translator"; bật thì hiện danh sách project đang theo dõi, nhãn `title ?? ref`, phụ `ref`), hạn dùng (`invite-expiry`: 1 ngày / 7 ngày (mặc định) / 30 ngày / Không hạn), nút `invite-create`. Trạng thái: đang tải danh mục, lỗi tải (Notice + Thử lại), không có project (`invite-no-projects`), đang tạo (`aria-busy`), lỗi tạo (map mã lỗi → câu).
-  - Link vừa tạo (`invite-created`): ô chỉ đọc `invite-created-url`, nút `invite-created-copy`, phản hồi `invite-copied` (`role="status"`); phương án khi không có `navigator.clipboard` (Phản biện 8). Một câu nhắc: link dùng nhiều lần, ai có link đều tạo được tài khoản tới khi dừng hoặc hết hạn; không cấp quyền admin.
-  - Danh sách (`invite-list`, `invite-list-empty` khi trống): mỗi `invite-row` có `data-status`, `data-invite-id`: trạng thái (chữ, không chỉ màu), tool + project, tạo lúc / bởi, hạn dùng ("Không hạn" / "Hết hạn lúc …" / "Đã dừng lúc …"); link `active` có `invite-row-copy`, `invite-row-stop`.
-  - Dừng mời: xác nhận (`invite-stop-confirm`, có "Huỷ") vì không bật lại được.
-  - Dòng phụ về việc link chỉ mở được khi app mở cho mạng nội bộ (Câu hỏi 8).
-- Member: `no-access-page` hiện có (030), không thiết kế mới.
+Canvas (GATE 2 duyệt 2026-12-08 bởi orchestrator): https://claude.ai/artifact/RgATi3f23dowbfESoRwvWq — 10 artboard (Main, Empty, StopConfirm, NoProjects, Loading, LoadErrors, CreateError-Fallback, Narrow 720px, Dark, Member-NoAccess).
+
+### Bố cục
+- **Sidebar admin:** "Quản trị" (icon `IconShield`, `li data-tool="admin"`) là mục thứ hai trong danh sách "Công cụ", cùng cấp "Issue Translator"; mục con "Link mời" (`IconLink`, `nav-admin-invites`, `aria-current="page"` ở `/admin/invites`). Không thêm nhãn nhóm, không có chữ "Công cụ" thứ hai; `ul.sub` có `aria-labelledby` trỏ tên tool. Dưới 900px: tên tool ẩn như cũ; `.list` xếp ngang (`flex-direction: row; flex-wrap: wrap`) + vạch `--border-subtle` giữa hai tool. Chạy lại 008 AC-31/32, 048 AC-24, 049 AC-2.
+- **Trang `/admin/invites`** (`admin-invites-page` trên `main`): `PageLayout`, `TopbarTitle` h1 "Link mời"; cột tối đa 880px, khối cách `--space-8`. Trên cùng Notice default `invite-lan-hint` (copy để trong một hằng, 032 xoá).
+- **"Tạo link mời"** (h2, `invite-form`, tối đa `--measure`): `fieldset` `invite-tool` (`data-tool="translator"`) với checkbox mỗi project (`invite-project-option`, `data-project-id`; nhãn `title ?? ref`, phụ `ref`); tool project-scoped được tính khi có ≥ 1 project; `select` `invite-expiry` (1 / 7 chọn sẵn `value="7"` / 30 / Không hạn `value="none"`); nút primary `invite-create` (vô hiệu + câu nhắc qua `aria-describedby`); dòng `t-meta` quy tắc.
+- **Khối vừa tạo** `invite-created`: nền `--surface-1`; `input readonly` mono `invite-created-url` + nút secondary `invite-created-copy`; phản hồi `role="status"`: `invite-copied` "Đã sao chép" (`--status-ok`), dự phòng không có `navigator.clipboard`: chọn sẵn ô (viền `--ai`, nền `--ai-soft`) + `invite-copy-hint`. **Không dùng `execCommand`.** E2E đọc URL bằng `toHaveValue`.
+- **"Link đã tạo"** `invite-list` (một `ul`, thứ tự server mới nhất trước, không chia nhóm); `invite-list-empty`. Hàng `invite-row` (`data-status`, `data-invite-id`): grid 96px | 1fr | auto; nhãn trạng thái (Đang mời `--status-ok`/`--status-ok-bg`; Đã dừng, Hết hạn `--status-paused`/`--surface-2`); dòng chính "Issue Translator ·" + project; meta; hàng đang mời có `invite-row-url` (mono, cắt "…"), `invite-row-copy` (secondary), `invite-row-stop` (ghost, `aria-expanded`, `aria-controls`), phản hồi `invite-row-copied` / `invite-row-copy-hint`, lỗi `invite-row-error`. Xác nhận tại hàng theo mẫu `queue-confirm` 006b: vùng `invite-stop` (`role="group"`), nút primary `invite-stop-confirm`, `invite-stop-cancel`. 720px: hàng một cột.
+- **State:** `invite-form-loading` / `invite-list-loading`; `invite-form-error` + `invite-form-retry`, `invite-list-error` + `invite-list-retry` (độc lập); `invite-no-projects` (nút tạo vô hiệu); `invite-create-error`.
+- **Member:** `no-access-page` mẫu 030 biến thể (b), `data-reason="tool"`, `data-tool="admin"`.
+
+### Copy chốt
+| Chỗ | Copy |
+|---|---|
+| Sidebar | Quản trị / Link mời |
+| h1 | Link mời |
+| `invite-lan-hint` | Người nhận chỉ mở được link khi app mở cho mạng nội bộ. Hiện app chỉ nhận kết nối từ chính máy này, nên chưa gửi link cho đồng nghiệp được. |
+| h2 | Tạo link mời / Link đã tạo |
+| Gợi ý project | Chọn project người nhận được xem. |
+| Hạn dùng | Hạn dùng: 1 ngày / 7 ngày / 30 ngày / Không hạn |
+| Nút tạo / chờ / vô hiệu | Tạo link mời / Đang tạo… / Chọn ít nhất một project để tạo link. |
+| Quy tắc | Link dùng được nhiều lần: ai có link đều tạo được tài khoản thành viên với quyền trên, tới khi bạn dừng mời hoặc link hết hạn. Link không bao giờ cấp quyền admin và không sửa được sau khi tạo. |
+| Khối vừa tạo | Đã tạo link mời · nhãn ẩn ô: Link mời vừa tạo · nút: Sao chép · Link này cũng nằm trong danh sách bên dưới, sao chép lại được khi còn đang mời. |
+| Sao chép | Đã sao chép / dự phòng: Đã chọn sẵn link. Nhấn Ctrl+C để sao chép. |
+| Trạng thái | Đang mời / Đã dừng / Hết hạn |
+| Meta hàng | Tạo lúc {formatTime} bởi {username} · Hết hạn lúc {formatTime} \| Không hạn \| Đã dừng lúc {formatTime} |
+| Project thôi theo dõi | {ref} (đã thôi theo dõi) |
+| Nút hàng | Sao chép link / Dừng mời |
+| Xác nhận dừng | Dừng link mời này? · Sau khi dừng, không ai tạo được tài khoản bằng link này nữa. Không bật lại được: muốn mời tiếp thì tạo link mới. Người đã vào bằng link vẫn giữ tài khoản và quyền. · Dừng mời / Huỷ |
+| Lỗi dừng / 409 | Không dừng được, hãy thử lại. / Link này đã không còn hiệu lực. Danh sách đã được tải lại. |
+| Lỗi tạo | `project_not_found`: Có project vừa thôi được theo dõi. Danh sách project đã được tải lại, hãy chọn lại rồi tạo link. · khác: Không tạo được link mời, hãy thử lại. |
+| Không có project | Chưa có project nào đang theo dõi · Link mời của Issue Translator cần ít nhất một project. Thêm project ở Issue Translator rồi quay lại đây. · Mở Issue Translator (`/`) |
+| Đang tải | Đang tải danh sách project… / Đang tải link mời… |
+| Lỗi tải | Không tải được danh sách project — Chưa tạo được link mời lúc này. Kiểm tra app còn chạy rồi thử lại. / Không tải được danh sách link mời — Kiểm tra app còn chạy rồi thử lại. · Thử lại |
+| Danh sách trống | Chưa có link mời nào. — Link bạn tạo sẽ hiện ở đây, kèm trạng thái và nút dừng mời. |
+| Member | Bạn chưa được cấp quyền dùng Quản trị. Liên hệ admin nếu bạn cần dùng. |
+
+### Quyết định GATE 2 (orchestrator)
+Giữ mọi đề xuất của designer: `input readonly` (e2e dùng `toHaveValue`), không checkbox bật/tắt tool, một `ul` có nhãn trạng thái, các phần thêm ngoài AC (URL rút gọn ở hàng, phản hồi sao chép ở hàng, câu nhắc trong khối vừa tạo, link "Mở Issue Translator", câu "người đã vào vẫn giữ tài khoản", lỗi 409), không `execCommand`, sidebar hẹp xếp ngang, nút xác nhận primary, icon mới `IconShield`/`IconLink` (+ `IconCopy` nếu chưa có), copy dòng nhắc gom vào một hằng.
 
 ## Ngoài phạm vi
 - Trang `/invite/<token>`, tạo tài khoản qua link, chép quyền, giới hạn tốc độ tạo tài khoản, nối tài khoản ↔ link, cột "số người đã vào" (059; Câu hỏi 3).
@@ -381,3 +411,4 @@ Chờ bước design. Đầu vào cho designer:
 |---|---|---|
 | 1 Phân tích | 2026-12-08 | Analyst viết spec draft: 24 AC (14 unit, 8 e2e mới, 1 e2e toàn bộ, 1 thủ công), Cần UI: có. Chốt đề xuất hợp đồng link cho 059/032: token 32 byte lưu rõ (chỉ trả URL khi `active`), trạng thái tính từ `Clock` (`stopped` ưu tiên `expired`), quyền mẫu JSON bất biến kiểm bằng `checkToolGrants` + ≥1 project đang theo dõi, URL do server dựng từ `inviteBaseUrl()` (032 chỉ thay nguồn). Phát hiện: "số người đã vào" chưa có dữ liệu trước 059; bộ chọn project cần port `GrantableProjectCatalog`; clipboard không chạy trên HTTP LAN; ràng buộc sidebar từ e2e đã khoá. 11 câu hỏi mở, đều có khuyến nghị. Thêm thuật ngữ vào `ubiquitous-language.md`, mục Link mời trong `bounded-contexts/identity-access.md`, dòng `context-map.md`, ADR-0032 Proposed |
 | GATE 1 | 2026-12-08 | Orchestrator duyệt thay user (uỷ quyền): chốt 11 câu theo khuyến nghị (token lưu rõ — ai đọc được `app.db` đã ở trên máy server, ghi rủi ro vào README vận hành; tool hệ thống `admin`; "số người đã vào" dời 059; hạn 1/7/30/Không hạn, API 1–90|null; kiểm project tồn tại; không nhãn; không poll; có dòng nhắc trước 032). Thêm (rủi ro 4): UI luôn hiện link trong ô chỉ đọc cạnh nút Sao chép; khi `navigator.clipboard` không có (HTTP qua IP LAN sau 032) thì bấm Sao chép sẽ chọn sẵn nội dung ô và hiện hướng dẫn Ctrl+C. Spec → approved |
+| 2 Design / GATE 2 | 2026-12-08 | Canvas https://claude.ai/artifact/RgATi3f23dowbfESoRwvWq (10 artboard). Orchestrator duyệt, giữ mọi đề xuất; thêm testid ở mục UI |
