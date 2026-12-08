@@ -102,14 +102,26 @@ describe("luật tầng: shared / nền tảng / tool (ADR-0028)", () => {
   it("L2 contexts/ (nền tảng) không import tools/", () => {
   });
 
-  // Bật ở bước 9 của 028b: giữa bước 4 và 6 có trạng thái trung gian hợp lệ nhưng trái luật đích.
-  it.todo("L3 tools/ không import contexts/ gốc");
+  it("L3 tools/ không import contexts/ gốc", () => {
+    expect(violations((from, to) => inDir(from, "tools") && inDir(to, "contexts"))).toEqual([]);
+  });
 
   it("L4 tools/<a>/ không import tools/<b>/", () => {
     expect(violations((from, to) => toolOf(from) !== undefined && toolOf(to) !== undefined && toolOf(from) !== toolOf(to))).toEqual([]);
   });
 
-  it.todo("L5 tools/ chỉ import server/api-route.ts; không import test-harness/, cli/, file gốc (ngoại lệ: tools/<t>/cli/ → composition-root.ts)");
+  it("L5 tools/ chỉ import server/api-route.ts; không import test-harness/, cli/, file gốc", () => {
+    // Ngoại lệ có tên: CLI của tool là điểm vào process (như main.ts) nên được import composition-root.ts, nơi duy nhất biết adapter cụ thể.
+    const CLI_MAY_IMPORT_ROOT = (from: string, to: string): boolean => /^tools\/[^/]+\/cli\//.test(from) && to === "composition-root.ts";
+    expect(
+      violations(
+        (from, to) =>
+          inDir(from, "tools") &&
+          !CLI_MAY_IMPORT_ROOT(from, to) &&
+          ((inDir(to, "server") && to !== "server/api-route.ts") || inDir(to, "test-harness") || inDir(to, "cli") || isRootFile(to)),
+      ),
+    ).toEqual([]);
+  });
 
   it("L6 cli/service/ không import tools/ hay contexts/", () => {
     expect(violations((from, to) => inDir(from, "cli/service") && (inDir(to, "tools") || inDir(to, "contexts")))).toEqual([]);
@@ -157,7 +169,9 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
     expect(violations((from, to) => /^(tools\/[^/]+\/)?queries\//.test(from) && !isTest(from) && contextOf(to)?.layer === "infrastructure")).toEqual([]);
   });
 
-  it.todo("L12 không còn context của translator ở contexts/ gốc và không còn queries/ gốc");
+  it("L12 không còn file nào ở contexts/ và queries/ gốc", () => {
+    expect(codeFiles.map(rel).filter((p) => inDir(p, "contexts") || inDir(p, "queries"))).toEqual([]);
+  });
 });
 
 describe("script package.json gốc (AC-7)", () => {
