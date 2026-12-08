@@ -495,7 +495,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       environmentChecks,
       inspectProject: (url) => inspectUseCase.run(url),
       addProject: (input) => addProjectUseCase.run(input),
-      selectViewingProject: (viewer, seq) => selectViewingProjectUseCase.select(viewer, seq),
+      selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
@@ -620,7 +620,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       if (result.kind === "added") scheduler.wake();
       return result;
     },
-    selectViewingProject: (viewer, seq) => selectViewingProjectUseCase.select(viewer, seq),
+    selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
     checkEnvironment: createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }),
     translateNow: (issueId) => {
       const result = translateNowUseCase.run(issueId); // đã commit

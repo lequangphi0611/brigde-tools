@@ -157,3 +157,25 @@ describe("030 AC-10 GET /api/session trả access", () => {
     expect(await res.json()).toEqual({ user: { username: "thanh-vien-a", role: "member" }, access: { tools: [{ tool: "translator", projects: ["org:fake/1"] }] } });
   });
 });
+
+describe("030 AC-11 PUT /api/viewing-project theo phạm vi", () => {
+  const put = (cookieValue: string, project: number) =>
+    app.request("/api/viewing-project", { method: "PUT", headers: { ...JSON_HEADERS, cookie: cookieValue }, body: JSON.stringify({ project }) }, LOOPBACK);
+  const seq = async (cookieValue: string) => ((await (await app.request("/api/viewing-project", { headers: { cookie: cookieValue } }, LOOPBACK)).json()) as { project: { seq: number } }).project.seq;
+
+  beforeEach(() => {
+    deps.harness!.projects.sync([
+      { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] },
+      { owner: "fake", ownerType: "org", number: 2, statusField: "Status", closedStatuses: [] },
+    ]);
+  });
+
+  it("member: trong phạm vi 200, ngoài phạm vi 404 project_not_found và giữ lựa chọn; admin: project 2 → 200", async () => {
+    expect((await put(cookies.MT, 1)).status).toBe(200);
+    const out = await put(cookies.MT, 2);
+    expect(out.status).toBe(404);
+    expect(await out.json()).toEqual({ error: "project_not_found" });
+    expect(await seq(cookies.MT)).toBe(1);
+    expect((await put(cookies.A, 2)).status).toBe(200);
+  });
+});

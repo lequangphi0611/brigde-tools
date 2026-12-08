@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { ApiRouter } from "../../../server/api-route.ts";
+import type { ProjectScope } from "../../../shared/project-scope.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
 import type { BacklogQuery } from "../queries/backlog.ts";
 import type { IssueListQuery } from "../queries/issue-list.ts";
@@ -69,7 +70,7 @@ export interface TranslatorApiDeps {
    */
   addProject: (input: AddProjectInput) => AddProjectResult;
   /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
-  selectViewingProject: (viewer: ViewerId, seq: number) => SelectViewingProjectResult;
+  selectViewingProject: (viewer: ViewerId, seq: number, scope: ProjectScope) => SelectViewingProjectResult;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
   checkEnvironment: (options?: { shouldLog?: () => boolean }) => Promise<EnvironmentReport>;
 }
@@ -107,7 +108,7 @@ const addProjectBody = z.object({
 });
 
 /** Đăng ký 24 route `/api/*` của translator theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
-export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, viewerOf: (c: Context) => ViewerId): void {
+export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, viewerOf: (c: Context) => ViewerId, projectScopeOf: (c: Context) => ProjectScope): void {
   api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => {
     const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q") });
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
@@ -268,7 +269,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
   api.route("PUT", "/api/viewing-project", { tool: "translator", access: "self" }, async (c) => {
     const body = viewingProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = deps.selectViewingProject(viewerOf(c), body.data.project);
+    const result = deps.selectViewingProject(viewerOf(c), body.data.project, projectScopeOf(c));
     if (result.kind === "project_not_found") return c.json({ error: "project_not_found" }, 404);
     const { seq, title, owner, ownerType, number } = result.project;
     return c.json({ project: { seq, title, owner, ownerType, number } });

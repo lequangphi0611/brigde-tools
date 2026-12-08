@@ -834,7 +834,7 @@ describe("029 AC-9 tích hợp: SetUpFirstAdmin thật + AdoptLocalViewingProjec
       { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] },
       { owner: "fake", ownerType: "org", number: 2, statusField: "Status", closedStatuses: [] },
     ]);
-    expect(deps.selectViewingProject("local", 2)).toMatchObject({ kind: "ok" });
+    expect(deps.selectViewingProject("local", 2, { kind: "all" })).toMatchObject({ kind: "ok" });
     return deps;
   }
 
