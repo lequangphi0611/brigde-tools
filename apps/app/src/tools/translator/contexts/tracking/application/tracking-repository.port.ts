@@ -94,4 +94,6 @@ export interface TrackingRepository {
   getViewingProject(viewer: ViewerId): string | null;
   /** Upsert lựa chọn của người xem (một hàng mỗi người xem); `projectId` phải có trong `tracked_project` (FK), không thì ném. `selectedAt` là ISO UTC từ `Clock`. */
   saveViewingProject(viewer: ViewerId, projectId: string, selectedAt: string): void;
+  /** 029: đổi chủ hàng lựa chọn từ `from` sang `to` (giữ `project_id`, `selected_at`) khi `from` có hàng và `to` chưa có. Trả `true` nếu đã đổi. Gọi trong transaction của bên phát event. */
+  adoptViewingProject(from: ViewerId, to: ViewerId): boolean;
 }

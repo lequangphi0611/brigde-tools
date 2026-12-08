@@ -47,6 +47,7 @@ import { SettingQueuePauseStore } from "./tools/translator/contexts/translation/
 import type { QueuePauseStore } from "./tools/translator/contexts/translation/application/queue-pause-store.port.ts";
 import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./tools/translator/contexts/tracking/application/mark-read.ts";
 import { RelistenIssue } from "./tools/translator/contexts/tracking/application/relisten-issue.ts";
+import { AdoptLocalViewingProject } from "./tools/translator/contexts/tracking/application/adopt-local-viewing-project.ts";
 import { UnlistenOnTranslationCancelled } from "./tools/translator/contexts/tracking/application/unlisten-on-translation-cancelled.ts";
 import { MarkUnreadOnTranslationReady } from "./tools/translator/contexts/tracking/application/mark-unread-on-translation-ready.ts";
 import { BacklogQuery } from "./tools/translator/queries/backlog.ts";
@@ -273,6 +274,8 @@ function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork
   w.bus.subscribe("TranslationReady", new MarkUnreadOnTranslationReady(w.tracking).handle);
   // 006b: huỷ dịch → issue không theo dõi nữa (cùng transaction với use case huỷ, ADR-0011).
   w.bus.subscribe("IssueTranslationCancelled", new UnlistenOnTranslationCancelled(w.tracking).handle);
+  // 029: admin đầu tiên nhận lựa chọn project đang xem của người xem `local` (cùng transaction với SetUpFirstAdmin).
+  w.bus.subscribe("FirstAdminCreated", new AdoptLocalViewingProject(w.tracking).handle);
   const deps = { repository: w.tracking, unitOfWork: w.unitOfWork, clock: w.clock };
   return { markRead: new MarkIssueRead(deps), markUnread: new MarkIssueUnread(deps), markAllRead: new MarkAllRead(deps), relisten: new RelistenIssue(deps) };
 }
