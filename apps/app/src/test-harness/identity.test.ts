@@ -7,6 +7,38 @@ const post = (app: ReturnType<typeof createApp>, path: string, body?: unknown) =
   app.request(`/__test__/identity${path}`, { method: "POST", ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
 const count = (d: ReturnType<typeof buildDeps>, t: string) => (d.storage.raw.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n;
 
+const put = (app: ReturnType<typeof createApp>, path: string, body: unknown) =>
+  app.request(`/__test__/identity${path}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+describe("030 AC-12 harness cấp quyền", () => {
+  it("PUT /access cấp quyền (thấy ở GET /api/session), lỗi đúng mã, clear/reset xoá quyền", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    await post(app, "/accounts", { username: "dong-nghiep", password: "mat-khau-dong-nghiep", role: "member" });
+    const { token } = (await (await post(app, "/sessions", { username: "dong-nghiep" })).json()) as { token: string };
+    const cookie = `${deps.identity.cookieName}=${token}`;
+    const session = async () => (await app.request("/api/session", { headers: { cookie } })).json();
+
+    expect((await put(app, "/access", { username: "dong-nghiep", tools: [{ tool: "translator", projects: ["org:fake/1"] }] })).status).toBe(200);
+    expect(await session()).toMatchObject({ access: { tools: [{ tool: "translator", projects: ["org:fake/1"] }] } });
+
+    expect((await put(app, "/access", { username: "khong-co", tools: [] })).status).toBe(404);
+    const bad = await put(app, "/access", { username: "dong-nghiep", tools: [{ tool: "admin", projects: [] }] });
+    expect([bad.status, await bad.json()]).toEqual([400, { error: "tool_not_grantable" }]);
+    const admin = await put(app, "/access", { username: DEFAULT_USERNAME, tools: [] });
+    expect([admin.status, await admin.json()]).toEqual([400, { error: "admin_has_full_access" }]);
+    expect(count(deps, "user_tool_grant")).toBe(1);
+
+    await post(app, "/clear");
+    expect([count(deps, "user_tool_grant"), count(deps, "user_project_grant")]).toEqual([0, 0]);
+
+    await post(app, "/accounts", { username: "dong-nghiep", password: "mat-khau-dong-nghiep", role: "member" });
+    await put(app, "/access", { username: "dong-nghiep", tools: [{ tool: "translator", projects: ["org:fake/1"] }] });
+    await app.request("/__test__/reset", { method: "POST" });
+    expect([count(deps, "user_tool_grant"), count(deps, "user_project_grant")]).toEqual([0, 0]);
+  });
+});
+
 describe("029 D-14 harness identity", () => {
   it("fake khởi động đã có admin mặc định + phiên cố định; default idempotent", async () => {
     const deps = buildDeps("fake");

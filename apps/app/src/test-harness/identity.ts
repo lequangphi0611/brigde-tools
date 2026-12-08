@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
 import { issueSession } from "../contexts/identity-access/application/issue-session.ts";
+import type { SetUserAccess } from "../contexts/identity-access/application/set-user-access.ts";
 import type { PasswordHasher } from "../contexts/identity-access/application/password-hasher.port.ts";
 import type { SessionRepository } from "../contexts/identity-access/application/session-repository.port.ts";
 import type { SessionTokens } from "../contexts/identity-access/application/session-tokens.port.ts";
@@ -53,6 +54,8 @@ export interface IdentityHarnessDeps {
   sessions: SessionRepository;
   tokens: SessionTokens;
   hasher: PasswordHasher;
+  /** Use case thật mà 059/033 sẽ dùng (030): harness cấp quyền qua đúng quy tắc kiểm. */
+  setUserAccess: SetUserAccess;
   throttle: { reset(): void };
   cookieName: string;
   address: ClientAddressOverride;
@@ -69,6 +72,9 @@ export interface IdentityHarness {
 
 const accountSchema = z.object({ username: z.string(), password: z.string(), role: z.enum(["admin", "member"]).default("admin") }).strict();
 const sessionSchema = z.object({ username: z.string() }).strict();
+const accessSchema = z
+  .object({ username: z.string(), tools: z.array(z.object({ tool: z.string(), projects: z.array(z.string()).optional() }).strict()) })
+  .strict();
 const addressSchema = z.object({ address: z.string().min(1).nullable() }).strict();
 
 export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
@@ -111,6 +117,15 @@ export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
     if (!account) return c.json({ error: "not_found" }, 404);
     const token = issueSession({ sessions, tokens, clock }, account.id);
     return c.json({ cookieName, token });
+  });
+  r.put("/access", async (c) => {
+    const body = accessSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "bad_request" }, 400);
+    const account = accounts.findByUsernameKey(usernameKeyOf(body.data.username));
+    if (!account) return c.json({ error: "not_found" }, 404);
+    const result = deps.setUserAccess.set(account.id, body.data.tools.map((t) => (t.projects ? { tool: t.tool, projects: t.projects } : { tool: t.tool })));
+    if (!result.ok) return c.json({ error: result.error }, 400);
+    return c.json({ ok: true });
   });
   r.post("/client-address", async (c) => {
     const body = addressSchema.safeParse(await c.req.json().catch(() => undefined));
