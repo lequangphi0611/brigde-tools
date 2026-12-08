@@ -1,6 +1,6 @@
 # Epic: Xem sub-issue và pin issue song song (issue-split-view)
 
-Trạng thái: approved (GATE 2+3 gộp, 2026-12-08)
+Trạng thái: approved (GATE 2+3 gộp, 2026-12-08; bỏ phụ thuộc 053 → 032 ngày 2026-12-08)
 Ngày: 2026-12-08 (tạo 2026-12-07 với slug `issue-dependencies`)
 Loại: epic nhỏ trong tool GH Issue Translator đã có (không phải tool mới)
 
@@ -11,9 +11,8 @@ Loại: epic nhỏ trong tool GH Issue Translator đã có (không phải tool m
 | 2026-12-07 | Bước 0: (1) "Project" = các board GitHub Projects v2 đang theo dõi trong translator (Dự án theo dõi, `TrackedProject`). Tiền đề user nêu: có một story để khi xem thì chỉ xem **một project** cho tới khi bấm đổi (hiện xem tất cả). (2) Hai cách xác định phụ thuộc: (a) **cơ học**: sub-issue và có thể "blocked by" của GitHub; (b) **bằng AI**: user/admin **dạy AI cách đọc** quy tắc phụ thuộc riêng của từng project (giống glossary theo project); (b) cần AI core của platform (034/035, LiteLLM, virtual key). (3) "Làm được" = **không bị issue nào còn mở chặn** và **chưa ai được assign** | user |
 | 2026-12-08 | GATE 1 — đổi phạm vi: **bỏ** "task làm được", blocked-by, sơ đồ phụ thuộc, dạy AI đọc phụ thuộc ("phần issue block này không cần làm"). **Phạm vi mới:** (1) task có sub-issue; khi xem task thì thấy danh sách sub-issue, bấm một sub-issue thì nó hiện **song song với issue cha**; (2) **pin issue đang xem**: mở issue khác (kể cả không phải con) thì hiện song song với issue đã pin; cần cách mở thêm issue khác khi đang ở popup (panel 027); (3) **chỉ pin 1 issue**. Đổi slug `issue-dependencies` → `issue-split-view`; phần đã bỏ giữ ở mục "Đã bỏ" | user |
 | 2026-12-08 | GATE 1 (bổ sung): (1) **Hai popup song song, mỗi issue một popup riêng**, tổng bề rộng gấp đôi một popup hiện tại; không nhét hai issue vào popup cũ; mỗi popup giữ bố cục của nó (Việt \| Nhật). Màn hẹp vẫn nêu thành câu hỏi, không đổi hướng. (2) Lối mở issue khác khi đang ở popup: **danh sách sub-issue ngay trong popup** là lối chính trong phạm vi; link `#123`, ô tìm, URL để sau (trừ khi pin cần một lối mở issue không phải sub-issue → câu hỏi có khuyến nghị) | user |
-
----
 | 2026-12-08 | GATE 2+3 (phỏng vấn user): (1) **Pin chỉ giữ trong lúc ở trang hiện tại** — chuyển trang (Inbox ↔ Backlog…) hoặc F5 là mất pin → pin là trạng thái trong bộ nhớ của trang, **không** lưu `localStorage` (thay khuyến nghị cũ); analyst chốt F5 khi URL đang có hai popup thì mở lại hai popup nhưng không còn pin, hay chỉ mở popup đang xem. (2) Mở sub-issue **không** tự pin cha, cha là neo tạm; đang pin A mà bấm con của B thì A giữ, con thay B. (3) Mở issue không phải con khi đang pin: Esc đóng popup → bấm dòng trong danh sách (không thêm lối mới). (4) Màn hẹp: chia đều + container query, < ~900px gập popup neo thành thanh; designer chốt ngưỡng. (5) Sub-issue ngoài board: chỉ thẻ + link GitHub. (6) **Thứ tự: cả epic (kể cả spike 053) làm sau platform M2** (sau 032), 054 trên cấu trúc thư mục mới nên không phải dời code | user |
+| 2026-12-08 | Replan platform (GATE 4): **bỏ phụ thuộc 053 → 032** — thay ý (6) của GATE 2+3; epic không còn chờ platform M2. 028b đã xong nên 054 viết trên cấu trúc thư mục mới. Che sub-issue ngoài phạm vi khi có member vẫn theo luật 031 | user |
 
 ## 1. Vấn đề
 
@@ -131,7 +130,7 @@ Có trường hay không (A1); số issue có con / có cha, max số con, con n
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 053 | Spike sub-issue: mở rộng `github-check` (cờ mới), không ghi DB, chỉ in mã và số: có trường `subIssues`/`parent`/`subIssuesSummary` không; số issue có con / có cha; max số con; con ngoài board / ngoài repo / `null`; `scanMs` khi thêm `parent { id }`. Bước tay trên project cá nhân: thêm một con, so `Issue.updatedAt` của cha. Ghi kết quả vào `docs/spikes/` | Tracking (CLI) | – | S | platform M2 (032) |
+| 053 | Spike sub-issue: mở rộng `github-check` (cờ mới), không ghi DB, chỉ in mã và số: có trường `subIssues`/`parent`/`subIssuesSummary` không; số issue có con / có cha; max số con; con ngoài board / ngoài repo / `null`; `scanMs` khi thêm `parent { id }`. Bước tay trên project cá nhân: thêm một con, so `Issue.updatedAt` của cha. Ghi kết quả vào `docs/spikes/` | Tracking (CLI) | – | S | – (replan 2026-12-08: bỏ phụ thuộc platform M2) |
 
 **Xong khi:** biết có trường hay không, chọn được (i)/(ii) ở Phản biện 8. Không có trường thì bỏ 054, 055 lấy pin làm lối vào.
 

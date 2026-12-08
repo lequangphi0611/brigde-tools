@@ -154,31 +154,34 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 
 ## Sau MVP — epic platform và tool prompt-coach (approved 2026-12-05)
 
-- **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng: 028a → 028b → 029 → 030 → 031 → 032 (032 cần thêm 052); 034 song song sau 028b; 035 sau 034 + 029.
+- **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member vào qua link mời và xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035, 058–060**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng (replan 2026-12-08, GATE 4): 028b → 029 → 030 → 058 → 059 (hoặc 033) → 032; 032 cần thêm 031, 033, 052, 059, 060; 034 song song sau 028b; 035 sau 034 + 029.
 - **Tool prompt-coach** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) làm song song được ngay; M1 trở đi cần AI core (034, 035) và đăng nhập (029–031).
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 028a ✅ | `CLAUDE.md` gốc chỉ điều hướng; hướng dẫn riêng cho translator; sắp docs theo tool; chốt cấu trúc đích backend | docs | – | S | – |
 | 028b ✅ | Dời code backend translator vào cấu trúc theo tool, tách phần dùng chung, test luật import; giữ `e2e/specs/`. Spec: [028b](../features/028b-per-tool-backend-structure/spec.md) (done; AC-14 kiểm Windows chờ user) | hạ tầng | – | M | 028a |
-| 029 | Tài khoản, đăng nhập, phiên phía server; onboarding admin lần đầu chỉ từ máy server; tự đổi mật khẩu, buộc đổi sau khi được đặt lại; **bắt buộc:** project đang xem (048) chuyển từ người xem cố định sang người dùng đăng nhập | Identity & Access | có | M | 028b |
-| 030 | Quyền theo tool + board; CLI `bridge-tools.cmd user …` (cũng là lối khôi phục cuối khi admin quên mật khẩu) | Identity & Access | ít | M | 029 |
+| 029 | (replan 2026-12-08) Tài khoản, đăng nhập, phiên phía server; **username = username GitHub**; onboarding admin lần đầu chỉ từ máy server (điền sẵn `login` của `gh`); tự đổi mật khẩu (đặt lại + buộc đổi chuyển sang 060); **bắt buộc:** project đang xem (048) chuyển từ người xem cố định sang người dùng đăng nhập | Identity & Access | có | M | 028b |
+| 030 | (replan 2026-12-08) Quyền theo tool + project, authz `{ tool, access }` + vai trò, `access: "self"` (nợ ADR-0029), API "tôi là ai, được gì", sidebar lọc theo quyền; bỏ CLI quản trị | Identity & Access | ít | M | 029 |
 | 031 | Translator chỉ xem cho member (lọc board ở server, ẩn thao tác ghi, không đổi trạng thái đọc của admin) | Tracking + Identity & Access | có | M | 030, 048 |
+| 058 | (replan 2026-12-08) Khu Quản trị trên sidebar (chỉ admin, ngang translator) + link mời: tạo (tool, project, hạn tuỳ chọn mặc định 7 ngày), danh sách, dừng mời; dùng nhiều lần, không sửa được, không cấp admin | Identity & Access | có | M | 030 |
+| 059 | (replan 2026-12-08) Tạo tài khoản qua link mời: username GitHub + mật khẩu tự đặt (cảnh báo không dùng mật khẩu công ty), quyền chép từ link lúc tạo, link dừng/hết hạn bị từ chối | Identity & Access | có | M | 058 |
+| 060 | (replan 2026-12-08) CLI khôi phục: `user list`, `user reset-password` (mật khẩu tạm, buộc đổi, thu hồi phiên) | Identity & Access | – | S | 029 |
 | 052 | Đẩy thay đổi bằng SSE + SharedWorker (một kết nối cho mọi tab), poll chậm dự phòng; thay poll 3 giây trước khi mở LAN | hạ tầng web + server | ít | M | 028b |
-| 032 | Mở truy cập LAN chỉ HTTP; bảng kiểm "máy khác mở được" | hạ tầng + vận hành | ít | S | 031, 052 |
-| 033 | Trang quản trị tài khoản, nhiều admin đặt lại mật khẩu cho nhau (cắt được) | Identity & Access | có | M | 030 |
+| 032 | (replan 2026-12-08) Mở truy cập LAN chỉ HTTP; link mời bằng địa chỉ LAN; bảng kiểm "máy khác mở được" | hạ tầng + vận hành | ít | S | 031, 033, 052, 059, 060 |
+| 033 | (replan 2026-12-08) Màn Thành viên trong khu Quản trị: sửa tool/project từng member, khoá, đặt lại mật khẩu, sửa username GitHub, nhiều admin (không còn cắt được, làm trước 032) | Identity & Access | có | M | 058, 060 |
 | 034 | AI core: chẩn đoán LiteLLM công ty, port LLM dùng chung, adapter, fake | AI | – | M | 028b |
 | 035 | Virtual key theo tài khoản: che như mật khẩu, mã hoá khi lưu, mất khoá chủ → nhập lại; URL proxy mặc định do admin đặt | AI + Identity & Access | có | M | 034, 029 |
-| 036–047 | Prompt-coach, xem roadmap của tool | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, 034, 035 |
+| 036–047 | Prompt-coach, xem roadmap của tool (member dùng cần thêm 059 và 032) | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, 034, 035 |
 
 
 ## Xem sub-issue và pin issue song song — sau platform M2 (approved 2026-12-08)
 
-Chi tiết: [epics/issue-split-view.md](epics/issue-split-view.md). Làm sau 032 (platform M2). Đường găng: 053 → 054 → 055 → 056.
+Chi tiết: [epics/issue-split-view.md](epics/issue-split-view.md). Không còn chờ platform M2 (replan 2026-12-08, user bỏ phụ thuộc 053 → 032; 028b đã xong nên 054 viết trên cấu trúc mới). Đường găng: 053 → 054 → 055 → 056.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 053 | Spike sub-issue trên GHES 3.20: có field `subIssues`/`parent` không, đếm con ngoài board/repo, đo thời gian quét; kết quả quyết định có làm 054 | Tracking (CLI) | – | S | 032 |
+| 053 | Spike sub-issue trên GHES 3.20: có field `subIssues`/`parent` không, đếm con ngoài board/repo, đo thời gian quét; kết quả quyết định có làm 054 (replan 2026-12-08: bỏ phụ thuộc 032) | Tracking (CLI) | – | S | – |
 | 054 | Lưu quan hệ cha/con; danh sách sub-issue trong popup và trang issue (con ngoài board chỉ thẻ + link GitHub) | Tracking | có | M | 053 |
 | 055 | Hai popup song song cha \| con, mỗi popup giữ Việt \| Nhật; trạng thái trên URL; màn hẹp co lại rồi gập popup neo | Tracking (UI) | có | M | 054, 027 |
 | 056 | Pin một issue (chỉ trong trang hiện tại, chuyển trang/F5 là mất); khi có pin, mở issue khác hiện cạnh issue đã pin | Tracking (UI) | có | S | 055 |
