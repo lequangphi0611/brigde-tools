@@ -281,3 +281,31 @@ describe("029 AC-4 migration 0013 identity-access", () => {
     expect(cols).toEqual(["token_hash", "user_id", "created_at", "expires_at"]);
   });
 });
+
+describe("030 AC-4 migration 0014 tool-project-grants", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 13: hai bảng rỗng, tài khoản và phiên cũ không đổi, user_version = 14", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(13));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO user_session (token_hash, user_id, created_at, expires_at) VALUES ('x', 1, 't', 'u')").run();
+    const before = ["user_account", "user_session"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(14))).toEqual([14]);
+    expect(db.schemaVersion()).toBe(14);
+    expect(db.raw.prepare("SELECT count(*) n FROM user_tool_grant").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT count(*) n FROM user_project_grant").get()).toEqual({ n: 0 });
+    expect(["user_account", "user_session"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+  });
+
+  it("khoá ngoại: tool grant cần tài khoản; project grant cần tool grant cùng (user_id, tool)", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(14));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('M', 'm', 'member', 'h', 't', 't')").run();
+    expect(() => db.raw.prepare("INSERT INTO user_tool_grant (user_id, tool, granted_at) VALUES (99, 'translator', 't')").run()).toThrow(/FOREIGN KEY/);
+    expect(() => db.raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (1, 'translator', 'org:a/1')").run()).toThrow(/FOREIGN KEY/);
+    db.raw.prepare("INSERT INTO user_tool_grant (user_id, tool, granted_at) VALUES (1, 'translator', 't')").run();
+    expect(() => db.raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (1, 'translator', 'org:a/1')").run()).not.toThrow();
+  });
+});
