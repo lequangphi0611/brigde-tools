@@ -124,11 +124,11 @@ Chưa có lệnh đặt lại trong app (sẽ có ở story 060). Lối tạm, *
 
 ```powershell
 C:\tools\bridge-tools\bridge-tools.cmd stop
-node --no-warnings -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec('DELETE FROM user_session; DELETE FROM user_account;'); db.close()" "<dataDir>\app.db"
+node --no-warnings -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec('DELETE FROM user_session; DELETE FROM user_account; DELETE FROM viewing_project;'); db.close()" "<dataDir>\app.db"
 C:\tools\bridge-tools\bridge-tools.cmd start
 ```
 
-Lệnh chỉ xoá `user_session` và `user_account`; project, issue, bản dịch giữ nguyên, và lựa chọn project đang xem của `user:1` được admin mới (id 1) dùng lại. Admin mới phải tạo bằng username GitHub của mình. Đã thử trên DB tạm (còn hai bảng, 0 hàng sau lệnh).
+Lệnh xoá `user_session`, `user_account` và mọi lựa chọn project đang xem (`viewing_project`); project, issue, bản dịch giữ nguyên. Không xoá `sqlite_sequence` nên admin mới có id lớn hơn (không dùng lại id cũ, không thừa hưởng dữ liệu theo `user:<id>` của tài khoản cũ). Admin mới phải tạo bằng username GitHub của mình. Đã thử trên DB tạm (còn hai bảng, 0 hàng sau lệnh).
 
 ## Xử lý sự cố
 

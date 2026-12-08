@@ -829,7 +829,7 @@ describe("029 AC-9 tích hợp: SetUpFirstAdmin thật + AdoptLocalViewingProjec
   /** Fake không có tài khoản, hai project, người xem `local` đã chọn project seq 2. */
   function seeded(): Deps {
     const deps = buildDeps("fake");
-    deps.storage.raw.exec("DELETE FROM user_session; DELETE FROM user_account");
+    deps.storage.raw.exec("DELETE FROM user_session; DELETE FROM user_account; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
     deps.harness!.projects.sync([
       { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] },
       { owner: "fake", ownerType: "org", number: 2, statusField: "Status", closedStatuses: [] },

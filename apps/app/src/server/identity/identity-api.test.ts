@@ -22,7 +22,7 @@ const tokenOf = (res: Response): string => new RegExp(`${COOKIE()}=([^;]+)`).exe
 /** App chưa có tài khoản nào (fake có thể đã có admin mặc định, 029 D-14). */
 function emptyApp() {
   deps = buildDeps("fake");
-  deps.storage.raw.exec("DELETE FROM user_session; DELETE FROM user_account");
+  deps.storage.raw.exec("DELETE FROM user_session; DELETE FROM user_account; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
   app = createApp(deps);
 }
 async function withAdmin(): Promise<string> {

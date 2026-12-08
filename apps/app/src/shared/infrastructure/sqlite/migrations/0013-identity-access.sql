@@ -1,6 +1,6 @@
 -- 029 (ADR-0030): tài khoản và phiên. Thời gian ISO UTC từ Clock.
 CREATE TABLE user_account (
-  id INTEGER PRIMARY KEY,                                  -- UserId; người xem = 'user:' || id
+  id INTEGER PRIMARY KEY AUTOINCREMENT,                               -- UserId; người xem = 'user:' || id
   username TEXT NOT NULL,                                  -- username GitHub như đã gõ
   username_key TEXT NOT NULL UNIQUE,                       -- chữ thường, so trùng
   role TEXT NOT NULL CHECK (role IN ('admin', 'member')),

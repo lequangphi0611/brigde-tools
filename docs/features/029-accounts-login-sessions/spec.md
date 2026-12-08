@@ -104,7 +104,7 @@ Là admin chạy Bridge Tools trên laptop, tôi muốn app có tài khoản và
 ```sql
 -- 029 (ADR-0030): tài khoản và phiên. Thời gian ISO UTC từ Clock.
 CREATE TABLE user_account (
-  id INTEGER PRIMARY KEY,                                  -- UserId; người xem = 'user:' || id
+  id INTEGER PRIMARY KEY AUTOINCREMENT,                    -- UserId (không dùng lại id); người xem = 'user:' || id
   username TEXT NOT NULL,                                  -- username GitHub như đã gõ
   username_key TEXT NOT NULL UNIQUE,                       -- chữ thường, so trùng
   role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
@@ -123,7 +123,7 @@ CREATE TABLE user_session (
 CREATE INDEX user_session_by_user ON user_session (user_id);
 ```
 - Không chèn hàng nào (app nâng cấp lên 029 ở trạng thái `setup_required`). 060 thêm cột "buộc đổi mật khẩu" bằng migration riêng; 033 thêm trạng thái khoá.
-- `INTEGER PRIMARY KEY` không `AUTOINCREMENT`: sau `/__test__/reset` id bắt đầu lại từ 1.
+- `AUTOINCREMENT`: id không bao giờ dùng lại (tài khoản bị xoá không để `user:<id>` cũ trỏ nhầm sang người mới). `clearAllTables` xoá cả `sqlite_sequence` nên sau `/__test__/reset` id vẫn bắt đầu lại từ 1.
 
 ### D-11. Tương thích probe của CLI `service` (Câu hỏi 1)
 - `GET /api/health` (công khai) trả thêm `{ ok: true, app: "bridge-tools", build: { version, commit } }` (khoá cũ `ok` giữ nguyên).
