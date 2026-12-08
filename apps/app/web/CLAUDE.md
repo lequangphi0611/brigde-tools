@@ -17,7 +17,7 @@ src/
     shell/                # AppShell (layout gốc), Sidebar (dựng từ registry)
     NotFoundPage.tsx
   tools/<tool-id>/
-    tool.ts               # ToolDefinition: id, name, icon, nav
+    tool.ts               # ToolDefinition: id, name, icon, nav, bell?, sidebarHeader? (ô đầu sidebar, 048)
     routes.ts             # createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
     features/<feature>/
       index.ts            # public API: chỉ thứ routes.ts / feature khác cần

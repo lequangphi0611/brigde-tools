@@ -1,7 +1,7 @@
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
 import { viewingProjectQueryKey } from "../../shared/viewing-project.ts";
 
-/** Một project trong `GET /api/viewing-project` (khớp `InboxProjectInfo` phía server; web không import server). */
+/** Một project trong `GET /api/viewing-project` (khớp `ViewingProjectInfo` phía server; web không import server). */
 export interface ViewingProjectDto {
   readonly seq: number;
   readonly title: string | null;

@@ -1,6 +1,6 @@
+import { projectInfo, type ProjectInfo } from "./project-info.ts";
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import { titleContentId, type Content } from "../contexts/tracking/domain/content.ts";
-import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
@@ -11,16 +11,6 @@ import { resolveViewingProject } from "../contexts/tracking/domain/viewing-proje
 export const BACKLOG_LIMIT = 1000;
 
 export type BacklogState = "open" | "closed" | "all";
-
-export interface BacklogProjectInfo {
-  readonly seq: number;
-  readonly title: string | null;
-  readonly owner: string;
-  readonly ownerType: "org" | "user";
-  readonly number: number;
-  /** Số issue chưa đọc (định nghĩa như chuông, 006b) đang nằm trên board của project này (048). */
-  readonly unreadCount: number;
-}
 
 export interface BacklogRow {
   readonly id: string;
@@ -38,8 +28,8 @@ export interface BacklogRow {
 
 /** DTO `GET /api/backlog` (023). */
 export interface BacklogView {
-  readonly projects: readonly BacklogProjectInfo[];
-  readonly project: (BacklogProjectInfo & { readonly lastPolledAt: string | null }) | null;
+  readonly projects: readonly ProjectInfo[];
+  readonly project: (ProjectInfo & { readonly lastPolledAt: string | null }) | null;
   readonly state: BacklogState;
   readonly counts: { readonly open: number; readonly closed: number };
   readonly total: number;
@@ -47,10 +37,6 @@ export interface BacklogView {
   /** Từ khoá đã cắt khoảng trắng (010); có `q` thì `counts` và `total` tính sau tìm. */
   readonly filter: { readonly q: string | null };
 }
-
-const info = (p: TrackedProject, unread: ReadonlyMap<string, number> = new Map()): BacklogProjectInfo => ({
-  seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, unreadCount: unread.get(p.id) ?? 0,
-});
 
 /**
  * Read model (ADR-0013) cho `/backlog` (023): mọi issue đang nằm trên một board (`on_board = 1`) của project đang theo dõi,
@@ -66,8 +52,7 @@ export class BacklogQuery {
     const search = q === null ? null : parseIssueSearch(q);
     return unitOfWork.run((): BacklogView => {
       const active = tracking.listProjects();
-      const unreadByProject = tracking.countUnreadByProject();
-      const projects = active.map((p) => info(p, unreadByProject));
+      const projects = active.map((p) => projectInfo(p));
       const selected = input.project === undefined ? resolveViewingProject(tracking.getViewingProject(input.viewer), active) : active.find((p) => p.seq === input.project);
       if (!selected) return { projects, project: null, state, counts: { open: 0, closed: 0 }, total: 0, rows: [], filter: { q } };
 
@@ -134,7 +119,7 @@ export class BacklogQuery {
           listening: issue.listening !== false,
         };
       });
-      return { projects, project: { ...info(selected, unreadByProject), lastPolledAt: selected.lastPolledAt }, state, counts, total: filtered.length, rows, filter: { q } };
+      return { projects, project: { ...projectInfo(selected), lastPolledAt: selected.lastPolledAt }, state, counts, total: filtered.length, rows, filter: { q } };
     });
   }
 }

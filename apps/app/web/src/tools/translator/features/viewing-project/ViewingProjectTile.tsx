@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { useLinkProps, useRouterState } from "@tanstack/react-router";
 import { IconSwap } from "../../../../shared/ui/Icons.tsx";
 import { fromState } from "./return-target.ts";
 import { projectDisplayName, tileAccessibleName, tileRefText, tileTarget } from "./viewing-project-labels.ts";
@@ -13,21 +13,26 @@ import styles from "./ViewingProjectTile.module.css";
 export function ViewingProjectTile() {
   const { value } = useViewingProjects();
   const location = useRouterState({ select: (s) => s.location });
+  const onProjects = location.pathname === "/projects";
+  const to = tileTarget(value.state === "ok" ? value.data.projects.length : 0);
+  // `aria-current` do TanStack tự gắn theo tiền tố; lấy props rồi tự quyết: chỉ trang `/projects` đúng là "page", `/projects/new` thì không.
+  const linkProps = useLinkProps({
+    to,
+    ...(to === "/projects" ? { state: fromState(onProjects, location.href, location.state) } : { search: {} }),
+    activeOptions: { exact: true, includeSearch: false },
+  });
   if (value.state !== "ok" || value.data.project === null) return null;
   const { project, projects } = value.data;
-  const to = tileTarget(projects.length);
-  const onProjects = location.pathname === "/projects";
   const ref = tileRefText(project);
   return (
-    <Link
-      to={to}
-      {...(to === "/projects" ? { state: fromState(onProjects, location.href, location.state) as never } : {})}
+    <a
+      {...linkProps}
       className={styles.tile}
       data-testid="sidebar-project"
       data-seq={project.seq}
       aria-label={tileAccessibleName(project, projects.length)}
       aria-current={onProjects ? "page" : undefined}
-      activeProps={{}}
+      data-status={undefined}
     >
       <span className={styles.text}>
         <span className={`${styles.label} t-label`}>Project đang xem</span>
@@ -37,6 +42,6 @@ export function ViewingProjectTile() {
       <span className={styles.icon}>
         <IconSwap />
       </span>
-    </Link>
+    </a>
   );
 }

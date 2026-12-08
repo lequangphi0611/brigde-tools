@@ -240,15 +240,3 @@ describe("010 AC-4 BacklogQuery có tìm", () => {
     expect(query.get({ viewer: V, project: 1, state: "all", q: "   " })).toEqual(base);
   });
 });
-
-describe("048 AC-20 unreadCount theo project (Backlog)", () => {
-  it("issue trên hai board đếm ở cả hai; đã đọc thì giảm", () => {
-    seed();
-    tracking.updateReadState("X", { unreadSince: T, lastTranslatedAt: T });
-    tracking.updateReadState("Y", { unreadSince: T, lastTranslatedAt: T });
-    const counts = (v: ReturnType<BacklogQuery["get"]>) => v.projects.map((p) => [p.seq, p.unreadCount]);
-    expect(counts(query.get({ viewer: V }))).toEqual([[1, 1], [2, 2]]);
-    tracking.updateReadState("X", { unreadSince: null, lastTranslatedAt: T });
-    expect(counts(query.get({ viewer: V }))).toEqual([[1, 0], [2, 1]]);
-  });
-});

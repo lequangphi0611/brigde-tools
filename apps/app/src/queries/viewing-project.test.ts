@@ -37,3 +37,23 @@ describe("ViewingProjectQuery (048 AC-23)", () => {
     expect(tracking.getViewingProject(V)).toBe("org:fake/2");
   });
 });
+
+describe("048 AC-20 unreadCount theo project", () => {
+  it("issue trên hai board đếm ở cả hai; đã đọc thì giảm", () => {
+    tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
+    tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });
+    for (const id of ["A", "K"]) {
+      tracking.saveIssue({ id, projectId: "org:fake/1", ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 1, url: `https://h/${id}`, assignees: [] });
+    }
+    for (const [p, i] of [["org:fake/1", "A"], ["org:fake/2", "A"], ["org:fake/2", "K"]] as const) {
+      tracking.saveProjectIssue({ projectId: p, issueId: i, closed: false, onBoard: true });
+    }
+    tracking.updateReadState("A", { unreadSince: T, lastTranslatedAt: T });
+    tracking.updateReadState("K", { unreadSince: T, lastTranslatedAt: T });
+    const counts = () => query.get({ viewer: V }).projects.map((p) => [p.seq, p.unreadCount]);
+    expect(counts()).toEqual([[1, 1], [2, 2]]);
+    tracking.updateReadState("A", { unreadSince: null, lastTranslatedAt: T });
+    expect(counts()).toEqual([[1, 0], [2, 1]]);
+    expect(query.get({ viewer: V }).project?.unreadCount).toBe(0);
+  });
+});

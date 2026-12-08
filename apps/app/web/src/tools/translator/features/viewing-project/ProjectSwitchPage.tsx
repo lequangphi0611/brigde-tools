@@ -21,18 +21,24 @@ export function ProjectSwitchPage() {
   const { value, retry } = useViewingProjects();
 
   const goBack = (): void => {
+    if (router.state.location.pathname !== "/projects") return;
     if (from !== null) router.history.back();
     else void navigate({ to: "/", replace: true });
   };
-  const { select, pending, pendingSeq, failure } = useSwitchProject(goBack);
+  const { select, pending, pendingSeq, failure } = useSwitchProject();
 
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
   useEffect(() => {
+    if (pending) return;
     const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key === "Escape" && !e.defaultPrevented) goBack();
+      if (e.key === "Escape" && !e.defaultPrevented) goBackRef.current();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  });
+  }, [pending]);
+
+  const lastPicked = useRef<number | null>(null);
 
   const listRef = useRef<HTMLUListElement>(null);
   const focused = useRef(false);
@@ -45,6 +51,17 @@ export function ProjectSwitchPage() {
       focused.current = true;
     }
   }, [ready, value]);
+
+  const hasFailure = failure !== null;
+  useEffect(() => {
+    if (!hasFailure) return;
+    const list = listRef.current;
+    const picked = lastPicked.current;
+    const target =
+      (picked !== null ? list?.querySelector<HTMLButtonElement>(`button[data-seq="${picked}"]`) : null) ??
+      list?.querySelector<HTMLButtonElement>('button[aria-current="true"]');
+    target?.focus();
+  }, [failure, hasFailure]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLUListElement>): void => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -59,7 +76,10 @@ export function ProjectSwitchPage() {
   const onPick = (p: ViewingProjectDto, current: ViewingProjectDto | null): void => {
     if (pending) return;
     if (current !== null && p.seq === current.seq) goBack();
-    else select(p.seq);
+    else {
+      lastPicked.current = p.seq;
+      select(p.seq, goBack);
+    }
   };
 
   const error = failure === null ? null : switchErrorCopy(failure);
@@ -68,7 +88,7 @@ export function ProjectSwitchPage() {
       data-testid="project-switch-page"
       topbar={
         <>
-          <button type="button" className={styles.back} data-testid="project-switch-back" onClick={goBack}>
+          <button type="button" className={styles.back} data-testid="project-switch-back" aria-disabled={pending ? "true" : undefined} onClick={() => { if (!pending) goBack(); }}>
             <IconBack />
             Quay lại
           </button>

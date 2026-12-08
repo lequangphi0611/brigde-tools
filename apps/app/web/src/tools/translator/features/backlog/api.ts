@@ -9,8 +9,6 @@ export interface BacklogProjectDto {
   readonly owner: string;
   readonly ownerType: "org" | "user";
   readonly number: number;
-  /** Số issue chưa đọc trên board của project (048). */
-  readonly unreadCount: number;
 }
 
 /** Hình JSON của một dòng `GET /api/backlog` (khớp `BacklogRow` phía server; web không import server). */

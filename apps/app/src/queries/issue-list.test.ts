@@ -176,16 +176,3 @@ describe("010 AC-2 IssueListQuery.list", () => {
     expect(dump()).toBe(before);
   });
 });
-
-describe("048 AC-20 unreadCount theo project (Inbox)", () => {
-  it("issue trên hai board đếm ở cả hai; đã đọc thì giảm", () => {
-    seed();
-    tracking.updateReadState("A", { unreadSince: T, lastTranslatedAt: T });
-    tracking.updateReadState("K", { unreadSince: T, lastTranslatedAt: T });
-    const counts = (v: ReturnType<IssueListQuery["list"]>) => v.projects.map((p) => [p.seq, p.unreadCount]);
-    expect(counts(query.list({ viewer: V }))).toEqual([[1, 1], [2, 2]]);
-    tracking.updateReadState("A", { unreadSince: null, lastTranslatedAt: T });
-    expect(counts(query.list({ viewer: V }))).toEqual([[1, 0], [2, 1]]);
-    expect(query.list({ viewer: V }).project?.unreadCount).toBe(0);
-  });
-});
