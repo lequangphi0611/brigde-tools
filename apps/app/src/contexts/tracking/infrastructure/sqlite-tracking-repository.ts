@@ -433,6 +433,18 @@ export class SqliteTrackingRepository implements TrackingRepository {
     return row.n;
   }
 
+  countUnreadByProject(): Map<string, number> {
+    const rows = this.db.raw
+      .prepare(
+        `SELECT pi.project_id AS project_id, COUNT(*) AS n FROM project_issue pi
+         JOIN issue i ON i.id = pi.issue_id
+         WHERE pi.on_board = 1 AND i.unread_since IS NOT NULL
+         GROUP BY pi.project_id`,
+      )
+      .all() as unknown as Array<{ project_id: string; n: number }>;
+    return new Map(rows.map((r) => [r.project_id, r.n] as const));
+  }
+
   markAllRead(upTo: string): number {
     const rows = this.db.raw
       .prepare("SELECT id, unread_since, last_translated_at FROM issue WHERE unread_since IS NOT NULL")

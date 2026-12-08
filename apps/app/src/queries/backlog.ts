@@ -18,6 +18,8 @@ export interface BacklogProjectInfo {
   readonly owner: string;
   readonly ownerType: "org" | "user";
   readonly number: number;
+  /** Số issue chưa đọc (định nghĩa như chuông, 006b) đang nằm trên board của project này (048). */
+  readonly unreadCount: number;
 }
 
 export interface BacklogRow {
@@ -46,7 +48,9 @@ export interface BacklogView {
   readonly filter: { readonly q: string | null };
 }
 
-const info = (p: TrackedProject): BacklogProjectInfo => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number });
+const info = (p: TrackedProject, unread: ReadonlyMap<string, number> = new Map()): BacklogProjectInfo => ({
+  seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, unreadCount: unread.get(p.id) ?? 0,
+});
 
 /**
  * Read model (ADR-0013) cho `/backlog` (023): mọi issue đang nằm trên một board (`on_board = 1`) của project đang theo dõi,
@@ -62,7 +66,8 @@ export class BacklogQuery {
     const search = q === null ? null : parseIssueSearch(q);
     return unitOfWork.run((): BacklogView => {
       const active = tracking.listProjects();
-      const projects = active.map(info);
+      const unreadByProject = tracking.countUnreadByProject();
+      const projects = active.map((p) => info(p, unreadByProject));
       const selected = input.project === undefined ? resolveViewingProject(tracking.getViewingProject(input.viewer), active) : active.find((p) => p.seq === input.project);
       if (!selected) return { projects, project: null, state, counts: { open: 0, closed: 0 }, total: 0, rows: [], filter: { q } };
 
@@ -129,7 +134,7 @@ export class BacklogQuery {
           listening: issue.listening !== false,
         };
       });
-      return { projects, project: { ...info(selected), lastPolledAt: selected.lastPolledAt }, state, counts, total: filtered.length, rows, filter: { q } };
+      return { projects, project: { ...info(selected, unreadByProject), lastPolledAt: selected.lastPolledAt }, state, counts, total: filtered.length, rows, filter: { q } };
     });
   }
 }

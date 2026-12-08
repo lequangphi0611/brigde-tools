@@ -321,8 +321,8 @@ describe("023 AC-6 GET /api/backlog", () => {
     const res = await app.request("/api/backlog?project=1&state=open");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
-      project: { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, lastPolledAt: expect.any(String) },
+      projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, unreadCount: 0 }],
+      project: { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, unreadCount: 0, lastPolledAt: expect.any(String) },
       state: "open",
       counts: { open: 1, closed: 0 },
       total: 1,

@@ -34,6 +34,8 @@ export interface InboxProjectInfo {
   readonly owner: string;
   readonly ownerType: "org" | "user";
   readonly number: number;
+  /** Số issue chưa đọc (định nghĩa như chuông, 006b) đang nằm trên board của project này (048). */
+  readonly unreadCount: number;
 }
 
 /** DTO `GET /api/issues` (010, Q-5). */
@@ -48,7 +50,9 @@ export interface IssueListView {
   readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null };
 }
 
-const info = (p: TrackedProject): InboxProjectInfo => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number });
+const info = (p: TrackedProject, unread: ReadonlyMap<string, number> = new Map()): InboxProjectInfo => ({
+  seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, unreadCount: unread.get(p.id) ?? 0,
+});
 
 const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -68,7 +72,8 @@ export class IssueListQuery {
     const search = q === null ? null : parseIssueSearch(q);
     return unitOfWork.run((): IssueListView => {
       const active = tracking.listProjects();
-      const projects = active.map(info);
+      const unreadByProject = tracking.countUnreadByProject();
+      const projects = active.map((p) => info(p, unreadByProject));
       const selected =
         input.project === undefined
           ? (resolveViewingProject(tracking.getViewingProject(input.viewer), active) ?? undefined)
@@ -138,7 +143,7 @@ export class IssueListQuery {
           lastTranslatedAt: readState?.lastTranslatedAt ?? null,
         };
       });
-      return { issues, total: filtered.length, counts, projects, project: info(selected), filter };
+      return { issues, total: filtered.length, counts, projects, project: info(selected, unreadByProject), filter };
     });
   }
 }
