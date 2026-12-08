@@ -1,6 +1,6 @@
 # Bounded Context: Operations (vận hành) — draft 009
 
-Vị trí: `apps/app/src/contexts/operations/{domain,application,infrastructure}`. Supporting. Quyết định: ADR-0019 (Accepted).
+Vị trí: `apps/app/src/tools/translator/contexts/operations/{domain,application,infrastructure}`. Supporting. Quyết định: ADR-0019 (Accepted).
 
 Mục đích: trả lời "môi trường chạy của app có dùng được không" (`gh`, Claude CLI) cho trang tình trạng (009), wizard onboarding (013, bước kiểm `gh`/`claude`) và trang tình trạng đầy đủ (021). Không theo dõi issue, không dịch.
 
@@ -12,7 +12,7 @@ Mục đích: trả lời "môi trường chạy của app có dùng được kh
 
 - `StatusProblem` = `github` | `claude_cli` | `poll_failed` | `poll_overdue` | `engine_failed`; hàm thuần `statusProblems(input)` (input là kiểu khai báo lại trong Operations domain: kết quả kiểm môi trường, `PollRecord`, cờ trễ, `EngineRunRecord`; read model ánh xạ từ Tracking/Translation). Nguồn của huy hiệu cảnh báo trên sidebar và trường `problems` của trang tình trạng. (022, draft) Input thêm `pollConfigured`: `false` (chưa có project) → không bao giờ trả `poll_failed`/`poll_overdue`, kể cả khi `PollRecord` cũ của project trước là FAIL hoặc đã trễ; read model đặt `poll.overdue = false`.
 
-Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-translate` và `shared/ports` (kiểu thuần, không I/O), theo tiền lệ `contexts/notification/domain`.
+Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-translate` và `tools/translator/shared/ports` (kiểu thuần, không I/O), theo tiền lệ `tools/translator/contexts/notification/domain`.
 
 ## Invariant
 - Tối đa **một** lần kiểm chạy cùng lúc; lời gọi chồng nhận cùng kết quả (không spawn thêm).
@@ -28,7 +28,7 @@ Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-tr
 - Người gọi: `lifecycle.onListening` (nhánh thật, một lần, qua `checkEnvironment` là nơi duy nhất in `[check]`; lời gọi chồng với POST dùng chung một lần chạy, một dòng), `POST /api/status/checks`, sau này wizard 013.
 
 ## Ports
-- `GitHubGateway.checkAccess()` (`shared/ports`, port dùng chung với Tracking; adapter `GhCliGateway`, fake `FakeGitHub`).
+- `GitHubGateway.checkAccess()` (`tools/translator/shared/ports`, port dùng chung với Tracking; adapter `GhCliGateway`, fake `FakeGitHub`).
 - `ClaudeCliProbe.check(): Promise<ClaudeCliCheck>` (port của Operations) → adapter `ClaudeCliConfigProbe(configPath)` (đọc lại file cấu hình mỗi lần, `probeClaudeCliVersion` của core-translate); fake `ScriptedClaudeCliProbe` trong `test-harness/`.
 - `Clock`.
 

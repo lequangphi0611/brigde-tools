@@ -231,7 +231,7 @@ Translator hiện trả lời "issue này nói gì" (dịch) và "có gì mới"
 | D3 | Mỗi project Nhật ghi phụ thuộc theo kiểu riêng (có nơi dùng sub-issue, có nơi viết trong body), nên một quy tắc cơ học không đủ | Admin (người cấu hình project) | Chưa có; đây là lý do user đề xuất cách (b) |
 
 **Dữ kiện từ repo cho thấy hôm nay app chưa có nguyên liệu nào cho việc này:**
-- Lần quét board (`scanProject`) chỉ lấy `id updatedAt state number url title repository` + giá trị field Status (`apps/app/src/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts:27-44`). **Không có assignee, sub-issue, blocked-by.**
+- Lần quét board (`scanProject`) chỉ lấy `id updatedAt state number url title repository` + giá trị field Status (`apps/app/src/tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts:27-44`). **Không có assignee, sub-issue, blocked-by.**
 - Assignee chỉ có trong `fetchIssueDetails` / `fetchIssueByNumber` (`assignees(first: 20)`, cùng file dòng 65, 76), lưu cột `issue.assignees` (`migrations/0003-tracking.sql:19`), tức là **chỉ có ở issue đã tải nội dung**, và chỉ được làm mới khi `Issue.updatedAt` đổi. Issue chỉ có mốc (phần lớn board sau lần lấy mốc) không có assignee.
 - Backlog (023) đã liệt kê **mọi issue trên một board**, kể cả issue chỉ có mốc, qua Thẻ issue `issue_card` (ADR-0022) và lọc theo **đóng trên board**. Đây là nền gần nhất cho danh sách "làm được".
 

@@ -26,7 +26,7 @@ User muốn biến nó thành **nền tảng cho nhiều tool, nhiều người*
 
 | # | Đau ở đâu | Của ai | Hiện xoay xở thế nào |
 |---|---|---|---|
-| P1 | `CLAUDE.md` gốc là một đoạn trạng thái dài (mọi story 001→027 dồn trong một câu), backend để mọi context của translator ngang hàng với thứ dùng chung (`apps/app/src/contexts/{tracking,translation,notification,operations}`), docs (`docs/features`, `docs/domain`, `docs/product/roadmap.md`) không chia theo tool. Thêm tool thứ hai thì agent không biết đọc gì, đặt file ở đâu | User (PO) + các agent trong workflow | Web đã chia theo tool (`apps/app/web/src/tools/translator`, ADR-0017); phần còn lại dựa vào agent đọc hết |
+| P1 | `CLAUDE.md` gốc là một đoạn trạng thái dài (mọi story 001→027 dồn trong một câu), backend để mọi context của translator ngang hàng với thứ dùng chung (`contexts/{tracking,translation,notification,operations}` gốc của `apps/app/src`, trước 028b), docs (`docs/features`, `docs/domain`, `docs/product/roadmap.md`) không chia theo tool. Thêm tool thứ hai thì agent không biết đọc gì, đặt file ở đâu | User (PO) + các agent trong workflow | Web đã chia theo tool (`apps/app/web/src/tools/translator`, ADR-0017); phần còn lại dựa vào agent đọc hết |
 | P2 | Tool tiếp theo (prompt-coach) và chatbot cần gọi LLM nhưng chỉ có runner `claude -p` (ADR-0003) gắn với tài khoản Claude của người chạy máy, một nhà cung cấp, không có khái niệm "key của ai" | User + đồng nghiệp muốn dùng tool AI | Chưa có; translator dùng `claude -p` của chính user |
 | P3 | Đồng nghiệp muốn đọc bản dịch issue nhưng app chỉ mở được trên máy của user | Đồng nghiệp trong dự án Nhật | (Giả định) gửi link GitHub, tự dịch, hoặc hỏi user |
 | P4 | Không có cách cấp/thu hồi quyền dùng từng tool cho từng người | User (admin) | Chưa cần vì chưa chia sẻ |
@@ -94,7 +94,7 @@ Số lượng member, phòng ban, dự án nào: **chưa có dữ liệu** (xem 
 | D1 | Server bind `127.0.0.1` | `apps/app/src/main.ts:36` |
 | D2 | Kiểm `Host` chỉ cho `localhost`/`127.0.0.1`/`[::1]`; mở tên máy/IP LAN → 403; mở allowlist cùng lúc với auth | ADR-0014 |
 | D3 | Web đã chia `tools/translator/features/*`; mỗi route API có `{ tool, access }`; định hướng member chỉ xem, chỉ project được chọn | ADR-0017, `apps/app/web/src/tools/translator/` |
-| D4 | Backend chưa chia theo tool: 4 context của translator nằm thẳng dưới `apps/app/src/contexts/` | cấu trúc repo |
+| D4 | Backend chưa chia theo tool: 4 context của translator nằm thẳng dưới `contexts/` gốc của `apps/app/src` (trước 028b) | cấu trúc repo |
 | D5 | Đánh dấu đã đọc là route write `POST /api/issues/:id/read`; mở trang issue là đã đọc; read state thuộc Tracking, theo issue (không theo người) | `apps/app/src/server/api-route.test.ts:62`, `ubiquitous-language.md` ("Chưa đọc") |
 | D6 | Task chạy nền chỉ khi admin đăng nhập, `Interactive`; HTTP probe tới `127.0.0.1:<port>` | ADR-0026 |
 | D7 | Deploy sao lưu `app.db` vào `<dataDir>\backups`, giữ 3 bản | ADR-0027 |

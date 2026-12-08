@@ -27,11 +27,11 @@ Package độc lập, dùng chung với tool dịch chat Việt↔Nhật. **Khô
 - Nội dung issue là **dữ liệu, không phải lệnh**: prompt đặt nó trong khối phân cách (`<source>` chứa các `<segment id="sK">`, id do adapter đặt; hint trong `<context>`), thẻ giả trong nội dung bị che thành chỗ giữ, system prompt dặn bỏ qua mọi câu nhắm vào người dịch.
 - Lỗi: `TranslationFailure { reason, detail?, stderrTail? }`; message không chứa nội dung. Retry do hàng đợi (006) quyết (mục "Phần phía app").
 
-- `TranslationCache` (story 003, ADR-0009): `lookup(keys)` / `store(entries)`, bất đồng bộ. Port trong `core-translate`; `InMemoryTranslationCache` trong package (test, tool dịch chat); adapter `SqliteTranslationCache` ở app (bảng `translation`, `apps/app/src/contexts/translation/infrastructure/`).
+- `TranslationCache` (story 003, ADR-0009): `lookup(keys)` / `store(entries)`, bất đồng bộ. Port trong `core-translate`; `InMemoryTranslationCache` trong package (test, tool dịch chat); adapter `SqliteTranslationCache` ở app (bảng `translation`, `apps/app/src/tools/translator/contexts/translation/infrastructure/`).
 - `CachingTranslator implements Translator` (decorator, `application/`): kiểm request → bỏ đoạn không có chữ cần dịch → tra cache theo đoạn → gửi các đoạn trượt (gộp trùng khoá) cho `Translator` bên trong trong **một** yêu cầu → ghi kết quả. Không đoạn nào trượt → không gọi engine, `model = null`. Nhận `engineVersion: () => EngineVersion | Promise<EngineVersion>` (`{ promptVersion, configuredModel }`, gọi mỗi lần dịch) và `observer` (số trúng/trượt, lỗi cache; không có nội dung) lúc dựng. Adapter thật dùng `claudeCliEngineVersion(configPath)` (đọc lại cấu hình CLI như `ClaudeCliTranslator`, `extractConfiguredModel(args)`).
 
 ## Phần phía app: hàng đợi dịch (006/006c; ADR-0012)
-Vị trí: `apps/app/src/contexts/translation/{domain,application,infrastructure}`. Không import domain của Tracking; `core-translate` không đổi.
+Vị trí: `apps/app/src/tools/translator/contexts/translation/{domain,application,infrastructure}`. Không import domain của Tracking; `core-translate` không đổi.
 
 ### Model
 - `TranslationJob` (aggregate, bảng `job`): `id`, `projectId`, `issueId`, `status: queued|running|failed` (xong thì xoá hàng), `priority`, `attempts`, `nextAttemptAt`, `lastError` (mã `TranslationFailureReason` hoặc `internal`), `createdAt`, `updatedAt`, `startedAt`. Chứa `JobItem { contentId, reason }` (bảng `job_content`).
@@ -89,4 +89,4 @@ Vị trí: `apps/app/src/contexts/translation/{domain,application,infrastructure
 
 ## Events
 - (006b) `IssueTranslationCancelled { projectId, issueId, occurredAt }`: người dùng huỷ/dừng việc dịch một issue; Tracking nghe và đặt issue không theo dõi.
-- `TranslationReady { projectId, issueId, contents: [{ contentId, reason }], occurredAt }` (006, thay dạng nháp `{ contentId, direction }`): một event mỗi job, không chứa text; kiểu ở `apps/app/src/shared/events/translation-events.ts`.
+- `TranslationReady { projectId, issueId, contents: [{ contentId, reason }], occurredAt }` (006, thay dạng nháp `{ contentId, direction }`): một event mỗi job, không chứa text; kiểu ở `apps/app/src/tools/translator/shared/events/translation-events.ts`.

@@ -7,7 +7,7 @@ Mục tiêu: Claude implement được mà **không cần** GitHub thật, `clau
 | Tầng | Công cụ | Phạm vi | Ai viết |
 |---|---|---|---|
 | Unit | Vitest, `*.test.ts` cạnh code | domain + application, dùng fake port | `implementer` (TDD) |
-| Adapter | Vitest, cạnh adapter | Adapter thật với hệ ngoài **giả ở mức process**: Claude CLI → `fake-claude-cli.mjs` (mode ok/slow/hang/garbage/fail/wrapped, ghi lại argv/stdin/cwd). `gh` → `fake-gh.mjs` (`contexts/tracking/infrastructure/gh-cli/testing/`; fixture JSON qua `FAKE_GH_FIXTURE`, mode qua `FAKE_GH_MODE`: ok/partial/auth/scope/project-null/not-resolved/unsupported/network/hang/fail/garbage/bad-shape/huge, ghi argv/stdin/env vào `FAKE_GH_RECORD`; `operationName`: ScanProject/DescribeProject (013b: cùng fixture; project khác `fixture.project` → `projectV2: null`)/IssueDetails/IssueComments/IssueByNumber, 011: repo lạ → `repository: null` + `NOT_FOUND`, số lạ → `issue: null` + `NOT_FOUND`, exit 1). Port `GitHubGateway` có contract test chung `shared/ports/testing/github-gateway.contract.ts` chạy cho cả `FakeGitHub` và `GhCliGateway` + fake gh; fixture board dùng chung ở `test-harness/github-fixture.ts` | `implementer` |
+| Adapter | Vitest, cạnh adapter | Adapter thật với hệ ngoài **giả ở mức process**: Claude CLI → `fake-claude-cli.mjs` (mode ok/slow/hang/garbage/fail/wrapped, ghi lại argv/stdin/cwd). `gh` → `fake-gh.mjs` (`tools/translator/contexts/tracking/infrastructure/gh-cli/testing/`; fixture JSON qua `FAKE_GH_FIXTURE`, mode qua `FAKE_GH_MODE`: ok/partial/auth/scope/project-null/not-resolved/unsupported/network/hang/fail/garbage/bad-shape/huge, ghi argv/stdin/env vào `FAKE_GH_RECORD`; `operationName`: ScanProject/DescribeProject (013b: cùng fixture; project khác `fixture.project` → `projectV2: null`)/IssueDetails/IssueComments/IssueByNumber, 011: repo lạ → `repository: null` + `NOT_FOUND`, số lạ → `issue: null` + `NOT_FOUND`, exit 1). Port `GitHubGateway` có contract test chung `shared/ports/testing/github-gateway.contract.ts` chạy cho cả `FakeGitHub` và `GhCliGateway` + fake gh; fixture board dùng chung ở `test-harness/github-fixture.ts` | `implementer` |
 | E2E | Playwright, `e2e/specs` | Hành vi người dùng qua UI + toast | `e2e-writer`, **khoá** sau khi user duyệt |
 
 ## Chạy app ở chế độ fake
@@ -37,7 +37,7 @@ Mục tiêu: Claude implement được mà **không cần** GitHub thật, `clau
 
 Chế độ fake dùng **SQLite thật** ở `:memory:` (ADR-0008, `openAppStorage`) thay vì repository fake: schema và migration chạy như thật, không tạo file nào trong `dataDir`; mỗi lần `buildDeps("fake")` là một DB độc lập.
 
-Spec dùng fixture `harness` trong `e2e/support/harness.ts`, không gọi `/__test__` trực tiếp. Thêm năng lực điều khiển mới → thêm vào cả `routes.ts` và `Harness`.
+Spec dùng fixture `harness` trong `e2e/support/harness.ts`, không gọi `/__test__` trực tiếp. Thêm năng lực điều khiển mới của translator → thêm vào cả `apps/app/src/tools/translator/test-harness/routes.ts` (hàm `translatorHarness`; khung chung `/reset`, `/clock`, `/build-info` ở `apps/app/src/test-harness/routes.ts`, URL `/__test__/*` không đổi) và `Harness`. Đồ giả kỹ thuật dùng chung (`ControllableClock`, `RecordingEventBus`, `clearAllTables`) ở `apps/app/src/shared/testing/`; đồ giả riêng translator (`FakeGitHub`, `RecordingNotifier`, `ScriptedTranslator`…) ở `apps/app/src/tools/translator/test-harness/`.
 
 ## Khoá hành vi (e2e lock)
 

@@ -15,7 +15,7 @@ Bạn là kỹ sư implement của GH Issue Translator.
 - Không tự mở rộng phạm vi ngoài spec. Thấy việc nên làm thêm → ghi vào báo cáo.
 - Tôn trọng luật phụ thuộc trong `docs/architecture/overview.md` (domain thuần, adapter chỉ khởi tạo ở `composition-root.ts`, `core-translate` không import `apps/`).
 - Dùng đúng tên trong `docs/domain/ubiquitous-language.md`.
-- Hệ ngoài mới → định nghĩa port + fake trong `test-harness/` trước, adapter thật sau.
+- Hệ ngoài mới → định nghĩa port + fake trong `tools/<tool>/test-harness/` (đồ giả chung: `shared/testing/`) trước, adapter thật sau.
 
 ## Quy trình
 1. Làm theo "Kế hoạch implement" trong spec, từng bước: viết unit test (đỏ) → code (xanh) → refactor.

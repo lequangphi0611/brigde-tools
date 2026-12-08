@@ -10,7 +10,7 @@ Process Node chạy nền trên Windows theo dõi GitHub Projects v2 (tiếng Nh
 
 ## Màn hình
 
-Route khai báo ở `apps/app/web/src/tools/translator/routes.ts`; mỗi màn là một feature dưới `apps/app/web/src/tools/translator/features/<x>`. Backend: route `/api/*` khai báo `{ tool: "translator", access }` trong `apps/app/src/server/app.ts`; read model trong `apps/app/src/tools/translator/queries/` (ADR-0013).
+Route khai báo ở `apps/app/web/src/tools/translator/routes.ts`; mỗi màn là một feature dưới `apps/app/web/src/tools/translator/features/<x>`. Backend: route `/api/*` khai báo `{ tool: "translator", access }` trong `apps/app/src/tools/translator/http/translator-api.ts`; read model trong `apps/app/src/tools/translator/queries/` (ADR-0013).
 
 | Route | Feature web | Backend (read model / use case) | Context | ADR chính | Spec | E2E |
 |---|---|---|---|---|---|---|
@@ -40,14 +40,14 @@ Mọi context hiện có đều của translator. Model, invariant, event: `docs
 
 ## Thư mục code
 
-Đường dẫn **hiện tại** (backend còn phẳng; web đã theo tool). Cấu trúc đích backend `apps/app/src/tools/translator/{contexts,queries,http,shared,cli,test-harness}` đổi ở story 028b theo ADR-0028; khi đó cập nhật mục này.
+Cấu trúc backend theo tool (ADR-0028, từ story 028b); luật import được test ở `apps/app/src/architecture.test.ts`.
 
 - Web: `apps/app/web/src/tools/translator/{routes.ts,tool.ts,features/<x>,shared}`. Quy ước: `apps/app/web/CLAUDE.md`.
 - Backend context: `apps/app/src/tools/translator/contexts/{tracking,translation,notification,operations}/{domain,application,infrastructure}`.
 - Read model: `apps/app/src/tools/translator/queries/`.
-- Route `/api/*`: `apps/app/src/server/app.ts`, helper `apps/app/src/server/api-route.ts`.
-- Port và event của translator: `apps/app/src/shared/ports/{github-gateway,notifier}.port.ts`, `apps/app/src/shared/events/{tracking,translation}-events.ts`.
-- CLI riêng: `apps/app/src/cli/{github-check,translate-issue,toast-check}`.
+- Route `/api/*`: `apps/app/src/tools/translator/http/translator-api.ts` (`registerTranslatorApi`, `TranslatorApiDeps`), nối từ `apps/app/src/server/app.ts`; helper `apps/app/src/server/api-route.ts`.
+- Port và event của translator: `apps/app/src/tools/translator/shared/ports/{github-gateway,notifier}.port.ts`, `apps/app/src/tools/translator/shared/events/{tracking,translation}-events.ts`.
+- CLI riêng: `apps/app/src/tools/translator/cli/{github-check,translate-issue,toast-check}`.
 - Migration: một chuỗi toàn app ở `apps/app/src/shared/infrastructure/sqlite/migrations/` (ADR-0008).
 
 ## Hệ ngoài và adapter
@@ -63,7 +63,7 @@ Mọi hệ ngoài đi qua port, domain không thấy JSON của GitHub hay stdou
 ## E2E và harness
 
 - Mọi spec trong `e2e/specs/*.spec.ts` hiện đều là của translator; spec khoá hành vi, không sửa khi implement, không chạy `pnpm e2e:lock` (xem `CLAUDE.md`).
-- Harness fake (`APP_ADAPTERS=fake`): `FakeGitHub`, `FakeTranslator`, `RecordingNotifier`, `ControllableClock`, route `/__test__/*` (kể cả `POST /__test__/translator/outputs` nạp bản dịch cố định). Chi tiết: `docs/architecture/testing-harness.md`. Code: `apps/app/src/test-harness/`. E2E chỉ đi qua fixture `harness` ở `e2e/support/harness.ts`.
+- Harness fake (`APP_ADAPTERS=fake`): `FakeGitHub`, `FakeTranslator`, `RecordingNotifier`, `ControllableClock`, route `/__test__/*` (kể cả `POST /__test__/translator/outputs` nạp bản dịch cố định). Chi tiết: `docs/architecture/testing-harness.md`. Code: `apps/app/src/tools/translator/test-harness/` (route và fake của translator), khung chung `apps/app/src/test-harness/`, đồ giả kỹ thuật `apps/app/src/shared/testing/`. E2E chỉ đi qua fixture `harness` ở `e2e/support/harness.ts`.
 
 ## Lệnh riêng
 
