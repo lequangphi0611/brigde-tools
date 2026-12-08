@@ -27,13 +27,9 @@ export function BacklogPage() {
   const { load, pendingId, failureOf } = useLoadIssue();
   const now = new Date();
 
-  // Ô tìm dùng replace (không đầy lịch sử); đổi board/trạng thái giữ từ khoá.
-  const go = (project: number | undefined, next: BacklogState, nextQ: string, replace = false): void =>
-    void navigate({
-      to: "/backlog",
-      search: { ...(project !== undefined ? { project } : {}), ...(next !== "open" ? { state: next } : {}), ...(nextQ !== "" ? { q: nextQ } : {}) },
-      replace,
-    });
+  // Ô tìm dùng replace (không đầy lịch sử); đổi trạng thái giữ từ khoá. Project không nằm trên URL (048).
+  const go = (next: BacklogState, nextQ: string, replace = false): void =>
+    void navigate({ to: "/backlog", search: { ...(next !== "open" ? { state: next } : {}), ...(nextQ !== "" ? { q: nextQ } : {}) }, replace });
 
   return (
     <PageLayout topbar={<TopbarTitle>Backlog</TopbarTitle>}>
@@ -63,9 +59,8 @@ export function BacklogPage() {
               pendingId={pendingId}
               failureOf={failureOf}
               onLoad={load}
-              onProjectChange={(seq) => go(seq, state, q)}
-              onStateChange={(next) => go(search.project ?? value.data.project?.seq, next, q)}
-              onQChange={(next) => go(search.project, state, next, true)}
+              onStateChange={(next) => go(next, q)}
+              onQChange={(next) => go(state, next, true)}
             />
           </>
         ) : null}
@@ -88,12 +83,11 @@ interface BodyProps {
   readonly pendingId: string | null;
   readonly failureOf: ReturnType<typeof useLoadIssue>["failureOf"];
   readonly onLoad: (issueId: string) => void;
-  readonly onProjectChange: (seq: number) => void;
   readonly onStateChange: (state: BacklogState) => void;
   readonly onQChange: (q: string) => void;
 }
 
-function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pendingId, failureOf, onLoad, onProjectChange, onStateChange, onQChange }: BodyProps) {
+function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pendingId, failureOf, onLoad, onStateChange, onQChange }: BodyProps) {
   const { project } = data;
   if (project === null) {
     return (
@@ -124,9 +118,6 @@ function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pen
           Thêm project
         </Link>
       </header>
-      {!scanned && data.projects.length >= 2 ? (
-        <BacklogFilters projects={data.projects} selectedSeq={project.seq} state={state} counts={data.counts} onProjectChange={onProjectChange} onStateChange={onStateChange} showState={false} q={q} onQChange={onQChange} />
-      ) : null}
       {!scanned ? (
         <div className={styles.message} data-testid="backlog-not-scanned">
           <IconList size={28} strokeWidth={1.25} />
@@ -136,7 +127,7 @@ function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pen
         </div>
       ) : (
         <>
-          <BacklogFilters projects={data.projects} selectedSeq={project.seq} state={state} q={q} counts={data.counts} onProjectChange={onProjectChange} onStateChange={onStateChange} onQChange={onQChange} />
+          <BacklogFilters state={state} q={q} counts={data.counts} onStateChange={onStateChange} onQChange={onQChange} />
           <p className={`${styles.muted} t-meta`}>Issue đang nằm trên board, mới cập nhật trước.</p>
           {data.total > data.rows.length ? (
             <p role="note" className={`${styles.muted} t-meta`} data-testid="backlog-truncated">{truncatedLine(data.rows.length, data.total)}</p>

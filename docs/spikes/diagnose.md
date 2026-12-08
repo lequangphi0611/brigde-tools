@@ -357,6 +357,18 @@ Chạy trên máy Windows thật với `pnpm start` (project cá nhân trên GHE
 | 7 | `gh auth logout` rồi dán URL | `[open-issue] FAIL reason=not_authenticated`; ô báo kèm lệnh `gh auth login --hostname <GH_HOST>`; đăng nhập lại rồi bấm gửi lại thì mở được |
 | 8 | Rà output | Dòng `[open-issue] …` chỉ có mã và số; không URL, owner, repo, số, node id |
 
+## Kiểm project đang xem (048)
+
+AC-19, thủ công, không chặn merge. Máy Windows thật đang chạy bản trước 048 với ≥ 2 project trong `config.json`; dataDir giữ nguyên. Không gõ lại tên project, owner hay URL thật.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Deploy bản 048 (`pnpm -s service deploy`), giữ dataDir | Khởi động không lỗi, migration lên 12 (`viewing_project` có, chưa có hàng) |
+| 2 | Mở `/` và `/backlog` | Cả hai hiện project có `seq` nhỏ nhất; có bộ chọn project, không có "Mọi project" |
+| 3 | Chọn project thứ hai ở bộ chọn, bấm `nav-backlog` | Backlog hiện đúng project thứ hai (giữ khi chuyển màn) |
+| 4 | `pnpm -s service restart`, mở lại `/` rồi `/backlog` | Cả hai màn vẫn hiện project thứ hai (lưu ở server) |
+| 5 | Mở một link cũ `/?project=<seq>` hợp lệ | URL được bỏ `project=`, project đang xem đổi theo |
+
 ## Kiểm trang tình trạng (009)
 
 Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` và `config/claude-cli.local.json` như mục "Kiểm hàng đợi dịch"). Mở `http://localhost:4317/status`. Gõ lại **chỉ** các dòng `[check]` và kết luận ngắn, không gõ login, host, đường dẫn. Kết quả của các mục "Cần kiểm chứng" #1, #2, #4 trong `docs/features/009-status-page/spec.md` ghi vào `docs/spikes/` (hoặc cuối file này) rồi cập nhật spec và `fake-gh.mjs` nếu khác dự đoán.

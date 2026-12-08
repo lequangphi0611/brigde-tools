@@ -2,6 +2,7 @@ import type { Content } from "../domain/content.ts";
 import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { ProjectPollRecord } from "../domain/poll-record.ts";
 import type { IssueReadState } from "../domain/read-state.ts";
+import type { ViewerId } from "../../../shared/viewer.ts";
 
 /**
  * Port của context Tracking: lưu project, issue, content. Đồng bộ vì `node:sqlite` đồng bộ; gọi trong
@@ -85,6 +86,12 @@ export interface TrackingRepository {
   listUnread(limit: number): Array<{ issue: StoredIssue; readState: IssueReadState }>;
   /** Chỉ đọc: số issue chưa đọc. */
   countUnread(): number;
+  /** Chỉ đọc (048): số issue chưa đọc theo project, chỉ tính issue đang nằm trên board (`project_issue.on_board = 1`); issue trên hai board được đếm ở cả hai. Project không có issue chưa đọc thì không có khoá. Một câu truy vấn. */
+  countUnreadByProject(): Map<string, number>;
   /** Đánh dấu đã đọc mọi issue chưa đọc mà `markRead(state, upTo)` cho phép (bản dịch mới hơn `upTo` thì giữ). Trả số issue đã đổi. */
   markAllRead(upTo: string): number;
+  /** Chỉ đọc (048): id project đang xem đã lưu của người xem; `null` khi chưa chọn. Không kiểm project còn theo dõi (đó là việc của `resolveViewingProject`). */
+  getViewingProject(viewer: ViewerId): string | null;
+  /** Upsert lựa chọn của người xem (một hàng mỗi người xem); `projectId` phải có trong `tracked_project` (FK), không thì ném. `selectedAt` là ISO UTC từ `Clock`. */
+  saveViewingProject(viewer: ViewerId, projectId: string, selectedAt: string): void;
 }

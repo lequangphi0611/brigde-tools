@@ -119,7 +119,7 @@ describe("023 AC-4 thẻ issue không đổi Inbox và trang issue", () => {
   it("issue chỉ có mốc có thẻ: danh sách không có, get() không url/repo/number, contents rỗng", () => {
     tracking.saveIssue(issue("E", { contentsLoaded: false, repo: null, number: null, url: null, assignees: null }));
     tracking.saveIssueCard({ issueId: "E", repo: "acme/web", number: 5, url: "https://ghes.example/acme/web/issues/5", title: "古い課題E", ghUpdatedAt: T });
-    expect(list.list({ state: "all" }).issues.map((r) => r.id)).toEqual([]);
+    expect(list.list({ viewer: "local", state: "all" }).issues.map((r) => r.id)).toEqual([]);
     const page_ = page.get("E")!;
     expect(page_.issue.contentsLoaded).toBe(false);
     expect(page_.contents).toEqual([]);

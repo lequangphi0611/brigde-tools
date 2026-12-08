@@ -2,6 +2,7 @@ import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
 import { IconActivity, IconInbox, IconList, IconQueue, IconTranslate } from "../../shared/ui/Icons.tsx";
 import { useQueuePausedBadge } from "./features/queue/index.ts";
 import { useStatusBadge } from "./features/status/index.ts";
+import { ViewingProjectTile } from "./features/viewing-project/index.ts";
 import { useBell, useMarkAllRead } from "./features/unread/index.ts";
 
 /** Tool Issue Translator trong shell (ADR-0017). */
@@ -15,5 +16,6 @@ export const translatorTool: ToolDefinition = {
     { label: "Hàng đợi", icon: IconQueue, to: "/queue", testId: "nav-queue", activeOn: ["/queue"], useBadge: useQueuePausedBadge },
     { label: "Tình trạng", icon: IconActivity, to: "/status", testId: "nav-status", activeOn: ["/status"], useBadge: useStatusBadge },
   ],
+  sidebarHeader: ViewingProjectTile,
   bell: { useBell, useMarkAllRead },
 };

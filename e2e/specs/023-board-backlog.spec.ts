@@ -74,7 +74,7 @@ test("AC-9 Backlog liệt kê mọi issue đang mở trên board, kể cả issu
   await openBacklog(page);
   await expect(page.getByRole("heading", { name: "Backlog", exact: true })).toBeVisible(T10);
   await expect(page.getByTestId("backlog-project-title")).toHaveText(TITLE_1);
-  await expect(page.getByTestId("backlog-project-select")).toHaveCount(0);
+  await expect(page.getByTestId("sidebar-project")).toHaveAttribute("href", "/projects/new", T10);
 
   await expect(page.getByTestId("backlog-row")).toHaveCount(3, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_D", "I_E"]);
@@ -202,16 +202,28 @@ test("AC-14 Nhiều project: issue trên hai board, đóng theo board", async ({
   await harness.runPoll();
 
   await openBacklog(page);
-  const select = page.getByTestId("backlog-project-select");
-  await expect(select).toBeVisible(T10);
-  await expect(select.locator("option")).toHaveText([TITLE_1, TITLE_2]);
-  await expect(select.locator("option:checked")).toHaveText(TITLE_1);
+  const projectLink = page.getByTestId("sidebar-project");
+  const projectName = page.getByTestId("sidebar-project-name");
+  const cards = page.getByTestId("project-switch-page").getByTestId("viewing-project-option");
+  await expect(projectLink).toBeVisible(T10);
+  await expect(projectName).toContainText(TITLE_1);
+  await projectLink.click();
+  await expect(page).toHaveURL(/\/projects$/, T10);
+  await expect(cards).toHaveCount(2, T10);
+  await expect(cards.nth(0)).toContainText(TITLE_1);
+  await expect(cards.nth(1)).toContainText(TITLE_2);
+  await expect(cards.filter({ hasText: TITLE_1 }).getByTestId("viewing-project-current")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/backlog$/, T10);
   await expect(page.getByTestId("backlog-row")).toHaveCount(1, T10);
   await expect(row(page, "I_D")).toBeVisible();
   await expect(page.getByTestId("backlog-count-closed")).toContainText("1");
 
-  await select.selectOption({ label: TITLE_2 });
-  await expect(page).toHaveURL(/project=2/);
+  await projectLink.click();
+  await expect(page).toHaveURL(/\/projects$/, T10);
+  await cards.filter({ hasText: TITLE_2 }).click();
+  await expect(page).toHaveURL(/\/backlog$/, T10);
+  await expect(projectName).toContainText(TITLE_2, T10);
   await expect(page.getByTestId("backlog-row")).toHaveCount(2, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_Y"]);
   await expect(row(page, "I_Y")).toContainText("二枚目の課題Y");

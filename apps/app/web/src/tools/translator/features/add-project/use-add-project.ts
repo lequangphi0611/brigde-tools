@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { backlogQueryKeyBase } from "../backlog/index.ts";
 import { statusQueryKey, statusSummaryQueryKey } from "../status/index.ts";
 import { onboardingQueryKey } from "../../shared/onboarding-key.ts";
+import { viewingProjectQueryKey } from "../../shared/viewing-project.ts";
 import { postAddProject, postInspect, type AddProjectInput, type InspectOkDto, type InspectResult } from "./api.ts";
 
 /**
@@ -26,7 +27,7 @@ export function useInspectProject() {
 
 /**
  * Bước Xác nhận: `POST /api/projects`. Thành công: làm mới `onboarding`, `status`, `backlog` rồi mở
- * `/backlog?project=<seq>` (backlog hiện "chưa quét" tới khi chu kỳ đầu xong).
+ * `/backlog?project=<seq>`: link chuyển project (048) đặt project mới thành project đang xem rồi bỏ `project` khỏi URL, nên URL cuối là `/backlog` (backlog hiện "chưa quét" tới khi chu kỳ đầu xong).
  */
 export function useAddProject() {
   const client = useQueryClient();
@@ -40,6 +41,7 @@ export function useAddProject() {
         client.invalidateQueries({ queryKey: statusQueryKey, exact: true }),
         client.invalidateQueries({ queryKey: statusSummaryQueryKey, exact: true }),
         client.invalidateQueries({ queryKey: backlogQueryKeyBase }),
+        client.invalidateQueries({ queryKey: viewingProjectQueryKey, exact: true }),
       ]);
       void navigate({ to: "/backlog", search: { project: result.seq } });
     },

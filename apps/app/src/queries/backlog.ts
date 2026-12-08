@@ -1,22 +1,16 @@
+import { projectInfo, type ProjectInfo } from "./project-info.ts";
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import { titleContentId, type Content } from "../contexts/tracking/domain/content.ts";
-import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
+import type { ViewerId } from "../shared/viewer.ts";
+import { resolveViewingProject } from "../contexts/tracking/domain/viewing-project.ts";
 
 /** Số dòng tối đa trả về sau lọc (023); `total` vẫn là số dòng sau lọc. */
 export const BACKLOG_LIMIT = 1000;
 
 export type BacklogState = "open" | "closed" | "all";
-
-export interface BacklogProjectInfo {
-  readonly seq: number;
-  readonly title: string | null;
-  readonly owner: string;
-  readonly ownerType: "org" | "user";
-  readonly number: number;
-}
 
 export interface BacklogRow {
   readonly id: string;
@@ -34,8 +28,8 @@ export interface BacklogRow {
 
 /** DTO `GET /api/backlog` (023). */
 export interface BacklogView {
-  readonly projects: readonly BacklogProjectInfo[];
-  readonly project: (BacklogProjectInfo & { readonly lastPolledAt: string | null }) | null;
+  readonly projects: readonly ProjectInfo[];
+  readonly project: (ProjectInfo & { readonly lastPolledAt: string | null }) | null;
   readonly state: BacklogState;
   readonly counts: { readonly open: number; readonly closed: number };
   readonly total: number;
@@ -44,8 +38,6 @@ export interface BacklogView {
   readonly filter: { readonly q: string | null };
 }
 
-const info = (p: TrackedProject): BacklogProjectInfo => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number });
-
 /**
  * Read model (ADR-0013) cho `/backlog` (023): mọi issue đang nằm trên một board (`on_board = 1`) của project đang theo dõi,
  * ghép thẻ issue, tiêu đề đã tải và bản dịch tiêu đề. Chỉ đọc, trong một `UnitOfWork`.
@@ -53,15 +45,15 @@ const info = (p: TrackedProject): BacklogProjectInfo => ({ seq: p.seq, title: p.
 export class BacklogQuery {
   constructor(private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork }) {}
 
-  get(input: { project?: number; state?: BacklogState; q?: string } = {}): BacklogView {
+  get(input: { viewer: ViewerId; project?: number; state?: BacklogState; q?: string }): BacklogView {
     const { tracking, jobs, unitOfWork } = this.deps;
     const state = input.state ?? "open";
     const q = input.q?.trim() ? input.q.trim() : null;
     const search = q === null ? null : parseIssueSearch(q);
     return unitOfWork.run((): BacklogView => {
       const active = tracking.listProjects();
-      const projects = active.map(info);
-      const selected = input.project === undefined ? active[0] : active.find((p) => p.seq === input.project);
+      const projects = active.map((p) => projectInfo(p));
+      const selected = input.project === undefined ? resolveViewingProject(tracking.getViewingProject(input.viewer), active) : active.find((p) => p.seq === input.project);
       if (!selected) return { projects, project: null, state, counts: { open: 0, closed: 0 }, total: 0, rows: [], filter: { q } };
 
       const onBoardRows = tracking.listOnBoard(selected.id);
@@ -127,7 +119,7 @@ export class BacklogQuery {
           listening: issue.listening !== false,
         };
       });
-      return { projects, project: { ...info(selected), lastPolledAt: selected.lastPolledAt }, state, counts, total: filtered.length, rows, filter: { q } };
+      return { projects, project: { ...projectInfo(selected), lastPolledAt: selected.lastPolledAt }, state, counts, total: filtered.length, rows, filter: { q } };
     });
   }
 }

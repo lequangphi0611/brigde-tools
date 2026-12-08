@@ -1,4 +1,5 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
+import type { ViewerId } from "../../../shared/viewer.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
 import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
@@ -168,6 +169,17 @@ export class SqliteTrackingRepository implements TrackingRepository {
     this.db.raw
       .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ?, removed_at = NULL, baselined_at = NULL WHERE id = ?")
       .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
+  }
+
+  getViewingProject(viewer: ViewerId): string | null {
+    const row = this.db.raw.prepare("SELECT project_id FROM viewing_project WHERE viewer_id = ?").get(viewer) as { project_id: string } | undefined;
+    return row?.project_id ?? null;
+  }
+
+  saveViewingProject(viewer: ViewerId, projectId: string, selectedAt: string): void {
+    this.db.raw
+      .prepare("INSERT INTO viewing_project (viewer_id, project_id, selected_at) VALUES (?, ?, ?) ON CONFLICT (viewer_id) DO UPDATE SET project_id = excluded.project_id, selected_at = excluded.selected_at")
+      .run(viewer, projectId, selectedAt);
   }
 
   removeProject(id: string, at: string): void {
@@ -419,6 +431,18 @@ export class SqliteTrackingRepository implements TrackingRepository {
   countUnread(): number {
     const row = this.db.raw.prepare("SELECT COUNT(*) AS n FROM issue WHERE unread_since IS NOT NULL").get() as { n: number };
     return row.n;
+  }
+
+  countUnreadByProject(): Map<string, number> {
+    const rows = this.db.raw
+      .prepare(
+        `SELECT pi.project_id AS project_id, COUNT(*) AS n FROM project_issue pi
+         JOIN issue i ON i.id = pi.issue_id
+         WHERE pi.on_board = 1 AND i.unread_since IS NOT NULL
+         GROUP BY pi.project_id`,
+      )
+      .all() as unknown as Array<{ project_id: string; n: number }>;
+    return new Map(rows.map((r) => [r.project_id, r.n] as const));
   }
 
   markAllRead(upTo: string): number {

@@ -172,7 +172,8 @@ test("AC-5 Esc đóng panel, giữ nguyên bộ lọc, ô tìm và focus về d�
   expect(pathAndSearch(page)).toBe(before);
   expect(before).toContain("q=課題");
   await expect(page.getByTestId("inbox-state-all")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("inbox-project-select").locator("option:checked")).toHaveText("Fake Project");
+  await expect(page.getByTestId("sidebar-project")).toHaveAttribute("href", "/projects");
+  await expect(page.getByTestId("sidebar-project-name")).toContainText("Fake Project");
   await expect(page.getByTestId("inbox-search-input")).toHaveValue("課題");
   await expect(inboxLink(page, "I_A")).toBeFocused();
 });
@@ -209,7 +210,7 @@ test("AC-6 Nút đóng", async ({ page, harness }) => {
   await close.click();
   await expect(panel(page)).toHaveCount(0);
   expect(pathAndSearch(page)).toBe(before);
-  expect(before).toBe("/backlog?project=2&state=closed");
+  expect(before).toBe("/backlog?state=closed");
   await expect(backlogTitle(page, "I_Y")).toBeFocused();
 });
 

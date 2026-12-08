@@ -15,7 +15,7 @@ import styles from "./InboxPage.module.css";
 
 const route = getRouteApi("/");
 
-/** Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, lọc project, tìm theo số / title; mới cập nhật trước. */
+/** Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, project đang xem, tìm theo số / title; mới cập nhật trước. */
 export function InboxPage() {
   const search = route.useSearch();
   const navigate = useNavigate();
@@ -40,7 +40,6 @@ export function InboxPage() {
           panelIssue={search.issue}
           busy={stale}
           onQChange={(q) => go({ ...filters, q }, true)}
-          onProjectChange={(project) => go({ ...filters, project }, false)}
           onStateChange={(state) => go({ ...filters, state }, false)}
         />
       ) : null}
@@ -56,11 +55,10 @@ interface BodyProps {
   readonly panelIssue: string | undefined;
   readonly busy: boolean;
   readonly onQChange: (q: string) => void;
-  readonly onProjectChange: (seq: number | undefined) => void;
   readonly onStateChange: (state: Filters["state"]) => void;
 }
 
-function Body({ data, filters, search, panelIssue, busy, onQChange, onProjectChange, onStateChange }: BodyProps) {
+function Body({ data, filters, search, panelIssue, busy, onQChange, onStateChange }: BodyProps) {
   const now = new Date();
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
@@ -71,7 +69,7 @@ function Body({ data, filters, search, panelIssue, busy, onQChange, onProjectCha
         <div className={styles.message} data-testid="inbox-project-not-found">
           <p className="t-body-strong">Không tìm thấy project.</p>
           <p className={`${styles.muted} t-meta`}>Project #{missing} không có trong danh sách đang theo dõi.</p>
-          <Link to="/" search={{}}>Xem mọi project</Link>
+          <Link to="/" search={{}}>Về project đang xem</Link>
         </div>
       </section>
     );
@@ -83,17 +81,7 @@ function Body({ data, filters, search, panelIssue, busy, onQChange, onProjectCha
 
   return (
     <section aria-label="Danh sách issue" className={styles.list} aria-busy={busy ? "true" : undefined}>
-      <InboxFilters
-        q={filters.q}
-        projects={data.projects}
-        selectedSeq={filters.project}
-        state={filters.state}
-        counts={data.counts}
-        showSearchAndState={kind !== "empty"}
-        onQChange={onQChange}
-        onProjectChange={onProjectChange}
-        onStateChange={onStateChange}
-      />
+      {kind !== "empty" ? <InboxFilters q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} /> : null}
       {shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
       {kind === "empty" ? (
         <div className={styles.empty}>

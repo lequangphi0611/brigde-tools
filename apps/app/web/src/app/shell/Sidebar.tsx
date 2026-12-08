@@ -67,6 +67,7 @@ function NavLinkView({ item, badge }: { readonly item: ToolNavItem; readonly bad
 /** Sidebar: thương hiệu + nhóm "Công cụ", mỗi tool một mục với các trang con. */
 export function Sidebar({ tools }: SidebarProps) {
   const bell = tools.find((t) => t.bell !== undefined)?.bell;
+  const Header = tools.find((t) => t.sidebarHeader !== undefined)?.sidebarHeader;
   return (
     <div className={styles.sidebar} data-testid="app-sidebar">
       <div className={styles.brand}>
@@ -76,6 +77,11 @@ export function Sidebar({ tools }: SidebarProps) {
       {bell ? (
         <div className={styles.bell}>
           <Bell bell={bell} />
+        </div>
+      ) : null}
+      {Header ? (
+        <div className={styles.header}>
+          <Header />
         </div>
       ) : null}
       <nav className={styles.nav} aria-label="Điều hướng">

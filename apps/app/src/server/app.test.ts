@@ -129,8 +129,8 @@ describe("010 AC-3 GET /api/issues với tham số lọc", () => {
       total: 1,
       counts: { open: 1, closed: 0 },
       projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
-      project: null,
-      filter: { state: "open", project: null, q: null },
+      project: { seq: 1, title: "Fake Project" },
+      filter: { state: "open", project: 1, q: null },
     });
     expect(body.issues.map((r: { id: string }) => r.id)).toEqual(["I_A"]);
   });
@@ -747,5 +747,51 @@ describe("013b AC-10 POST /api/projects/inspect và /api/projects", () => {
     expect(tracked()).toBe(false);
     expect((await add({ url: P2_URL, statusField: null, closedStatuses: [] })).status).toBe(200);
     expect(await (await app.request("/api/onboarding")).json()).toMatchObject({ hasProject: true });
+  });
+});
+
+describe("048 AC-6 PUT /api/viewing-project", () => {
+  const JSON_HEADERS = { "content-type": "application/json" };
+  const put = (body: string, headers: Record<string, string> = JSON_HEADERS) => app.request("/api/viewing-project", { method: "PUT", headers, body });
+  const twoProjects = async () => {
+    await post("/reset");
+    await post("/projects", { projects: [
+      { owner: "fake", ownerType: "org", number: 1 },
+      { owner: "fake", ownerType: "org", number: 2 },
+    ] });
+  };
+
+  it("200 trả project; GET /api/issues và /api/backlog sau đó theo project 2; reset xoá lựa chọn", async () => {
+    await twoProjects();
+    const res = await put('{"project":2}');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ project: { seq: 2, owner: "fake", ownerType: "org", number: 2 } });
+    expect((await (await app.request("/api/issues")).json()).project.seq).toBe(2);
+    expect((await (await app.request("/api/backlog")).json()).project.seq).toBe(2);
+    await post("/reset");
+    expect((await (await app.request("/api/issues")).json()).project.seq).toBe(1);
+  });
+
+  it("GET /api/viewing-project (AC-23): project hiệu lực + projects; đổi theo PUT; GET không ghi", async () => {
+    await twoProjects();
+    const get = async () => (await app.request("/api/viewing-project")).json();
+    expect(await get()).toMatchObject({ project: { seq: 1 }, projects: [{ seq: 1 }, { seq: 2 }] });
+    await put('{"project":2}');
+    expect((await get()).project.seq).toBe(2);
+    await post("/reset");
+    expect((await get()).project.seq).toBe(1);
+  });
+
+  it("404 project_not_found; 400 invalid_input; 415 thiếu content-type", async () => {
+    await twoProjects();
+    const nf = await put('{"project":9}');
+    expect(nf.status).toBe(404);
+    expect(await nf.json()).toEqual({ error: "project_not_found" });
+    for (const body of ['{"project":0}', '{"project":"abc"}', "{}", "khong-phai-json"]) {
+      const res = await put(body);
+      expect(res.status, body).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_input" });
+    }
+    expect((await put('{"project":2}', {})).status).toBe(415);
   });
 });

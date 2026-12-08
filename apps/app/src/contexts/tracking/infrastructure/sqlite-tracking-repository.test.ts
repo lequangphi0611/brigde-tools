@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { loadMigrations, runMigrations } from "../../../shared/infrastructure/sqlite/migrations.ts";
@@ -330,3 +333,57 @@ describe("023 issue_card + listOnBoard", () => {
   });
 });
 
+
+describe("048 AC-2 viewing_project", () => {
+  const P1 = trackedProjectId({ owner: "fake", ownerType: "org", number: 1 });
+  const P2 = trackedProjectId({ owner: "fake", ownerType: "org", number: 2 });
+  const row = (db: Database, viewer: string) => db.raw.prepare("SELECT * FROM viewing_project WHERE viewer_id = ?").get(viewer);
+  const setup = (db: Database) => {
+    const repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: P1, owner: "fake", ownerType: "org", number: 1 });
+    repo.ensureProject({ id: P2, owner: "fake", ownerType: "org", number: 2 });
+    return repo;
+  };
+
+  it("lưu, ghi đè một hàng, tách theo người xem, FK", () => {
+    const db = openAppStorage({ path: ":memory:" });
+    const repo = setup(db);
+    expect(repo.getViewingProject("local")).toBeNull();
+    repo.saveViewingProject("local", P2, "2026-12-01T00:00:00.000Z");
+    expect(repo.getViewingProject("local")).toBe(P2);
+    repo.saveViewingProject("local", P1, "2026-12-02T00:00:00.000Z");
+    expect(repo.getViewingProject("local")).toBe(P1);
+    expect(row(db, "local")).toMatchObject({ project_id: P1, selected_at: "2026-12-02T00:00:00.000Z" });
+    expect(repo.getViewingProject("u-khac")).toBeNull();
+    repo.saveViewingProject("u-khac", P2, "2026-12-03T00:00:00.000Z");
+    expect(repo.getViewingProject("local")).toBe(P1);
+    expect(() => repo.saveViewingProject("x", "org:fake/99", "2026-12-03T00:00:00.000Z")).toThrow();
+    expect(row(db, "x")).toBeUndefined();
+    expect(db.raw.prepare("SELECT count(*) n FROM viewing_project").get()).toEqual({ n: 2 });
+  });
+
+  it("clearAllTables xoá bảng viewing_project", () => {
+    const db = openAppStorage({ path: ":memory:" });
+    setup(db).saveViewingProject("local", P1, "2026-12-01T00:00:00.000Z");
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT count(*) n FROM viewing_project").get()).toEqual({ n: 0 });
+  });
+
+  it("còn sau khi đóng và mở lại file DB", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "viewing-project-"));
+    try {
+      const file = path.join(dir, "app.db");
+      const first = openAppStorage({ path: file });
+      setup(first).saveViewingProject("local", P2, "2026-12-01T00:00:00.000Z");
+      first.close();
+      const second = openAppStorage({ path: file });
+      try {
+        expect(new SqliteTrackingRepository(second).getViewingProject("local")).toBe(P2);
+      } finally {
+        second.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

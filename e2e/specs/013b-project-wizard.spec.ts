@@ -50,7 +50,7 @@ async function addP2ViaOnboarding(page: Page) {
   await page.getByTestId("wizard-next").click();
   await expect(page.getByTestId("wizard-step-confirm")).toBeVisible();
   await page.getByTestId("wizard-add").click();
-  await expect(page).toHaveURL(/\/backlog\?project=2$/, T10);
+  await expect(page).toHaveURL(/\/backlog$/, T10);
 }
 
 test("AC-11 Onboarding: wizard thêm project đầu tiên, lần quét đầu chỉ lấy mốc", async ({ page, harness }) => {
@@ -96,7 +96,7 @@ test("AC-11 Onboarding: wizard thêm project đầu tiên, lần quét đầu ch
   await expect(page.getByTestId("wizard-confirm-baseline-note")).toBeVisible();
 
   await page.getByTestId("wizard-add").click();
-  await expect(page).toHaveURL(/\/backlog\?project=2$/, T10);
+  await expect(page).toHaveURL(/\/backlog$/, T10);
   await expect(page.getByTestId("backlog-not-scanned")).toBeVisible(T10);
 
   await harness.runPoll();
@@ -221,14 +221,21 @@ test("AC-15 Thêm project khi đã có project; trùng project", async ({ page, 
   await expect(page.getByTestId("wizard-step-confirm")).toBeVisible();
   await page.getByTestId("wizard-add").click();
 
-  await expect(page).toHaveURL(/\/backlog\?project=2$/, T10);
-  const select = page.getByTestId("backlog-project-select");
-  await expect(select).toContainText("Fake Project", T10);
-  await expect(select).toContainText("fake/2");
+  await expect(page).toHaveURL(/\/backlog$/, T10);
+  await expect(page.getByTestId("sidebar-project")).toBeVisible(T10);
+  await expect(page.getByTestId("sidebar-project")).toHaveAttribute("href", "/projects", T10);
+  await page.getByTestId("sidebar-project").click();
+  await expect(page).toHaveURL(/\/projects$/, T10);
+  const cards = page.getByTestId("project-switch-page").getByTestId("viewing-project-option");
+  await expect(cards).toHaveCount(2, T10);
+  await expect(cards.nth(0)).toContainText("Fake Project");
+  await expect(cards.nth(1)).toContainText("fake/2");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/backlog$/, T10);
 
   await harness.runPoll();
   await page.reload();
-  await expect(page.getByTestId("backlog-project-select")).toContainText(TITLE_2, T10);
+  await expect(page.getByTestId("sidebar-project-name")).toContainText(TITLE_2, T10);
 });
 
 test("AC-16 Màn onboarding vẫn có cách thêm bằng file cấu hình", async ({ page, harness }) => {

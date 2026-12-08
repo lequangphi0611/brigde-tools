@@ -1,10 +1,12 @@
+import { projectInfo, type ProjectInfo } from "./project-info.ts";
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import { titleContentId, type Content } from "../contexts/tracking/domain/content.ts";
 import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
 import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
-import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
+import type { ViewerId } from "../shared/viewer.ts";
+import { resolveViewingProject } from "../contexts/tracking/domain/viewing-project.ts";
 
 /** Một dòng của danh sách tối thiểu ở `/` (008). `GET /api/issues` trả `IssueListView`. */
 export interface IssueListRow {
@@ -26,32 +28,22 @@ export const INBOX_LIMIT = 100;
 
 export type InboxState = "open" | "closed" | "all";
 
-export interface InboxProjectInfo {
-  readonly seq: number;
-  readonly title: string | null;
-  readonly owner: string;
-  readonly ownerType: "org" | "user";
-  readonly number: number;
-}
-
 /** DTO `GET /api/issues` (010, Q-5). */
 export interface IssueListView {
   readonly issues: readonly IssueListRow[];
   readonly total: number;
   /** Sau lọc project và tìm, trước lọc trạng thái (đóng hiệu lực `Issue.closed`). */
   readonly counts: { readonly open: number; readonly closed: number };
-  readonly projects: readonly InboxProjectInfo[];
-  /** `null`: không lọc project, hoặc `seq` không thuộc project đang theo dõi. */
-  readonly project: InboxProjectInfo | null;
+  readonly projects: readonly ProjectInfo[];
+  /** Project đã dùng để lọc (project đang xem hiệu lực, hoặc `seq` được hỏi tường minh); `null`: không có project nào, hoặc `seq` hỏi không thuộc project đang theo dõi. */
+  readonly project: ProjectInfo | null;
   readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null };
 }
-
-const info = (p: TrackedProject): InboxProjectInfo => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number });
 
 const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * Read model (ADR-0013, ADR-0024): issue đã tải nội dung, mọi project hoặc một project, lọc trạng thái (đóng hiệu lực),
+ * Read model (ADR-0013, ADR-0024): issue đã tải nội dung của một project (project đang xem hiệu lực của người xem, 048; hoặc `project` tường minh), lọc trạng thái (đóng hiệu lực),
  * tìm theo số / title Nhật / title Việt, mới cập nhật trước, trần `INBOX_LIMIT`. Chỉ đọc, trong một `UnitOfWork`.
  */
 export class IssueListQuery {
@@ -59,21 +51,22 @@ export class IssueListQuery {
     private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork },
   ) {}
 
-  list(input: { state?: InboxState; project?: number; q?: string } = {}): IssueListView {
+  list(input: { viewer: ViewerId; state?: InboxState; project?: number; q?: string }): IssueListView {
     const { tracking, jobs, unitOfWork } = this.deps;
     const state = input.state ?? "open";
     const q = input.q?.trim() ? input.q.trim() : null;
     const search = q === null ? null : parseIssueSearch(q);
     return unitOfWork.run((): IssueListView => {
       const active = tracking.listProjects();
-      const projects = active.map(info);
-      const filter = { state, project: input.project ?? null, q };
-      const selected = input.project === undefined ? undefined : active.find((p) => p.seq === input.project);
-      if (input.project !== undefined && !selected) {
-        return { issues: [], total: 0, counts: { open: 0, closed: 0 }, projects, project: null, filter };
-      }
+      const projects = active.map((p) => projectInfo(p));
+      const selected =
+        input.project === undefined
+          ? (resolveViewingProject(tracking.getViewingProject(input.viewer), active) ?? undefined)
+          : active.find((p) => p.seq === input.project);
+      const filter = { state, project: input.project ?? selected?.seq ?? null, q };
+      if (!selected) return { issues: [], total: 0, counts: { open: 0, closed: 0 }, projects, project: null, filter };
 
-      const scoped = tracking.listLoadedIssues(selected ? { onBoardOfProject: selected.id } : {});
+      const scoped = tracking.listLoadedIssues({ onBoardOfProject: selected.id });
       const titleOf = (ids: readonly string[]): Map<string, Content> =>
         new Map(
           tracking
@@ -135,7 +128,7 @@ export class IssueListQuery {
           lastTranslatedAt: readState?.lastTranslatedAt ?? null,
         };
       });
-      return { issues, total: filtered.length, counts, projects, project: selected ? info(selected) : null, filter };
+      return { issues, total: filtered.length, counts, projects, project: projectInfo(selected), filter };
     });
   }
 }
