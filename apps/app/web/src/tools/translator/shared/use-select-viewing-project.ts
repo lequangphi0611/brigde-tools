@@ -21,6 +21,8 @@ export function useSelectViewingProject() {
   const result = mutation.data;
   return {
     select: (seq: number): void => mutation.mutate(seq),
+    /** Xoá lỗi của lần đổi trước (gọi khi mở lại bảng). */
+    resetError: (): void => mutation.reset(),
     pending: mutation.isPending,
     pendingSeq: mutation.isPending ? mutation.variables : undefined,
     error: !mutation.isPending && result !== undefined && result !== "ok" ? selectErrorCopy(result) : null,
