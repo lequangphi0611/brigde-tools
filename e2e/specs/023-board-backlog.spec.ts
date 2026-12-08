@@ -204,13 +204,25 @@ test("AC-14 Nhiều project: issue trên hai board, đóng theo board", async ({
   await openBacklog(page);
   const select = page.getByTestId("backlog-project-select");
   await expect(select).toBeVisible(T10);
-  await expect(select.locator("option")).toHaveText([TITLE_1, TITLE_2]);
-  await expect(select.locator("option:checked")).toHaveText(TITLE_1);
+  await expect(select).toContainText(TITLE_1);
+  await select.click();
+  const picker = page.getByTestId("viewing-project-picker");
+  await expect(picker).toBeVisible(T10);
+  const options = picker.getByTestId("viewing-project-option");
+  await expect(options).toHaveCount(2);
+  await expect(options.nth(0)).toContainText(TITLE_1);
+  await expect(options.nth(1)).toContainText(TITLE_2);
+  await expect(options.filter({ hasText: TITLE_1 }).getByRole("radio")).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0, T10);
   await expect(page.getByTestId("backlog-row")).toHaveCount(1, T10);
   await expect(row(page, "I_D")).toBeVisible();
   await expect(page.getByTestId("backlog-count-closed")).toContainText("1");
 
-  await select.selectOption({ label: TITLE_2 });
+  await select.click();
+  await options.filter({ hasText: TITLE_2 }).click();
+  await expect(picker).toHaveCount(0, T10);
+  await expect(select).toContainText(TITLE_2, T10);
   await expect(page.getByTestId("backlog-row")).toHaveCount(2, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_Y"]);
   await expect(row(page, "I_Y")).toContainText("二枚目の課題Y");

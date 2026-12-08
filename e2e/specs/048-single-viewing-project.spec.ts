@@ -39,7 +39,39 @@ const rowIds = (page: Page) => page.getByTestId("issue-row").evaluateAll((els) =
 const bRowIds = (page: Page) => page.getByTestId("backlog-row").evaluateAll((els) => els.map((e) => e.getAttribute("data-issue-id")));
 const inboxSelect = (page: Page) => page.getByTestId("inbox-project-select");
 const backlogSelect = (page: Page) => page.getByTestId("backlog-project-select");
-const checkedOf = (select: Locator) => select.locator("option:checked");
+const picker = (page: Page): Locator => page.getByTestId("viewing-project-picker");
+const optionsOf = (page: Page): Locator => picker(page).getByTestId("viewing-project-option");
+const optionOf = (page: Page, label: string): Locator => optionsOf(page).filter({ hasText: label });
+const checkedRadio = (page: Page): Locator => picker(page).getByRole("radio", { checked: true });
+
+/** Mở bảng thẻ project từ nút của màn (nếu chưa mở). */
+async function openPicker(page: Page, button: Locator) {
+  if (!(await picker(page).isVisible())) await button.click();
+  await expect(picker(page)).toBeVisible(T10);
+}
+
+/** Mở bảng, bấm thẻ theo tên, chờ bảng đóng và chữ trên nút đổi (trạng thái ổn định). */
+async function pickProject(page: Page, button: Locator, label: string) {
+  await openPicker(page, button);
+  await optionOf(page, label).click();
+  await expect(picker(page)).toHaveCount(0, T10);
+  await expect(button).toContainText(label, T10);
+}
+
+/** Project đang xem = chữ trên nút. */
+async function currentProject(button: Locator, label: string) {
+  await expect(button).toHaveAttribute("aria-haspopup", "dialog", T10);
+  await expect(button).toContainText(label, T10);
+}
+
+/** Mở bảng, kiểm danh sách tên trên các thẻ theo thứ tự, rồi đóng bằng Esc. */
+async function expectPickerNames(page: Page, button: Locator, names: string[]) {
+  await openPicker(page, button);
+  await expect(optionsOf(page)).toHaveCount(names.length, T10);
+  for (const [i, name] of names.entries()) await expect(optionsOf(page).nth(i)).toContainText(name);
+  await page.keyboard.press("Escape");
+  await expect(picker(page)).toHaveCount(0, T10);
+}
 const panel = (page: Page): Locator => page.getByTestId("issue-panel");
 const urlIs = (page: Page, id: string) => expect(page).toHaveURL(new RegExp(`/issues/${id}$`));
 
@@ -62,8 +94,7 @@ async function twoProjects(harness: Harness) {
 
 /** Chọn project ở Inbox rồi chờ danh sách đổi xong (trạng thái ổn định) trước khi làm gì tiếp. */
 async function chooseOnInbox(page: Page, label: string, expectedIds: string[]) {
-  await inboxSelect(page).selectOption({ label });
-  await expect(checkedOf(inboxSelect(page))).toHaveText(label, T10);
+  await pickProject(page, inboxSelect(page), label);
   await expect.poll(() => rowIds(page), T10).toEqual(expectedIds);
 }
 
@@ -73,8 +104,12 @@ test("AC-7 Lần đầu xem project seq nhỏ nhất, không còn Mọi project"
 
   const select = inboxSelect(page);
   await expect(select).toBeVisible(T10);
-  expect(await select.locator("option").allTextContents()).toEqual([TITLE_1, TITLE_2]);
-  await expect(checkedOf(select)).toHaveText(TITLE_1);
+  await currentProject(select, TITLE_1);
+  await expectPickerNames(page, select, [TITLE_1, TITLE_2]);
+  await openPicker(page, select);
+  await expect(optionOf(page, TITLE_1).getByRole("radio")).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(picker(page)).toHaveCount(0, T10);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_D"]);
   await expect(inboxRow(page, "I_Y")).toHaveCount(0);
@@ -92,18 +127,18 @@ test("AC-8 Đổi trên Inbox, giữ khi sang Backlog, tải lại và tab mới
   await page.getByTestId("nav-backlog").click();
   await expect(page).toHaveURL(/\/backlog$/, T10);
   await expect(backlogSelect(page)).toBeVisible(T10);
-  await expect(checkedOf(backlogSelect(page))).toHaveText(TITLE_2, T10);
+  await currentProject(backlogSelect(page), TITLE_2);
   await expect(page.getByTestId("backlog-project-title")).toHaveText(TITLE_2);
   await expect.poll(() => bRowIds(page), T10).toEqual(["I_A", "I_Y"]);
 
   await page.clock.setFixedTime(NOW);
   await page.reload();
-  await expect(checkedOf(backlogSelect(page))).toHaveText(TITLE_2, T10);
+  await currentProject(backlogSelect(page), TITLE_2);
 
   const tab = await page.context().newPage();
   await tab.clock.setFixedTime(NOW);
   await tab.goto("/");
-  await expect(checkedOf(inboxSelect(tab))).toHaveText(TITLE_2, T10);
+  await currentProject(inboxSelect(tab), TITLE_2);
   await expect.poll(() => rowIds(tab), T10).toEqual(["I_A", "I_Y"]);
 });
 
@@ -113,21 +148,19 @@ test("AC-9 Đổi trên Backlog thì Inbox theo, giữ lọc trạng thái và �
   await expect(backlogSelect(page)).toBeVisible(T10);
   await expect.poll(() => bRowIds(page), T10).toEqual(["I_A", "I_D"]);
 
-  await backlogSelect(page).selectOption({ label: TITLE_2 });
-  await expect(checkedOf(backlogSelect(page))).toHaveText(TITLE_2, T10);
+  await pickProject(page, backlogSelect(page), TITLE_2);
   await expect.poll(() => bRowIds(page), T10).toEqual(["I_A", "I_Y"]);
   await expect(page).toHaveURL(/\/backlog\?state=all$/);
   expect(page.url()).not.toContain("project=");
 
   await page.getByTestId("nav-inbox").click();
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_2, T10);
+  await currentProject(inboxSelect(page), TITLE_2);
   await expect.poll(() => rowIds(page), T10).toEqual(["I_A", "I_Y"]);
 
   await page.getByTestId("inbox-search-input").fill("二枚目");
   await expect.poll(() => rowIds(page), T10).toEqual(["I_Y"]);
 
-  await inboxSelect(page).selectOption({ label: TITLE_1 });
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_1, T10);
+  await pickProject(page, inboxSelect(page), TITLE_1);
   await expect(page).toHaveURL(/q=/);
   await expect(page.getByTestId("inbox-no-results")).toBeVisible(T10);
   await expect(page.getByTestId("inbox-no-results")).toHaveAttribute("data-reason", "search");
@@ -137,22 +170,22 @@ test("AC-10 Link cũ ?project=<seq> hợp lệ đổi project đang xem rồi b�
   await twoProjects(harness);
 
   await open(page, "/?project=2&state=all");
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_2, T10);
+  await currentProject(inboxSelect(page), TITLE_2);
   await expect(page).toHaveURL(/\/\?state=all$/);
   expect(page.url()).not.toContain("project=");
   await expect.poll(() => rowIds(page), T10).toEqual(["I_A", "I_Y"]);
 
   await open(page, "/backlog");
-  await expect(checkedOf(backlogSelect(page))).toHaveText(TITLE_2, T10);
+  await currentProject(backlogSelect(page), TITLE_2);
 
   await open(page, "/backlog?project=1&state=closed");
-  await expect(checkedOf(backlogSelect(page))).toHaveText(TITLE_1, T10);
+  await currentProject(backlogSelect(page), TITLE_1);
   await expect(page).toHaveURL(/\/backlog\?state=closed$/);
 
   await page.clock.setFixedTime(NOW);
   await page.goBack();
   await expect(page).toHaveURL(/\/backlog$/, T10);
-  await expect(checkedOf(backlogSelect(page))).toHaveText(TITLE_1, T10);
+  await currentProject(backlogSelect(page), TITLE_1);
 });
 
 test("AC-11 Link cũ ?project=<seq> không hợp lệ không đổi project đang xem", async ({ page, harness }) => {
@@ -169,7 +202,7 @@ test("AC-11 Link cũ ?project=<seq> không hợp lệ không đổi project đan
   await expect(page.getByTestId("issue-row")).toHaveCount(0);
   await back.click();
   await expect(page).toHaveURL(/\/$/, T10);
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_2, T10);
+  await currentProject(inboxSelect(page), TITLE_2);
 
   await open(page, "/backlog?project=9");
   const bNotFound = page.getByTestId("backlog-project-not-found");
@@ -177,7 +210,7 @@ test("AC-11 Link cũ ?project=<seq> không hợp lệ không đổi project đan
   const bBack = bNotFound.getByRole("link");
   await expect(bBack).toHaveAttribute("href", "/backlog");
   await bBack.click();
-  await expect(checkedOf(backlogSelect(page))).toHaveText(TITLE_2, T10);
+  await currentProject(backlogSelect(page), TITLE_2);
 });
 
 test("AC-12 Project đang xem bị bỏ theo dõi", async ({ page, harness }) => {
@@ -196,7 +229,7 @@ test("AC-12 Project đang xem bị bỏ theo dõi", async ({ page, harness }) =>
 
   await harness.setProjects([P1, P2]);
   await open(page);
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_2, T10);
+  await currentProject(inboxSelect(page), TITLE_2);
 });
 
 test("AC-13 Đổi sang project vừa bị bỏ theo dõi khi trang đang mở", async ({ page, harness }) => {
@@ -215,11 +248,12 @@ test("AC-13 Đổi sang project vừa bị bỏ theo dõi khi trang đang mở",
 
   await open(page);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_1);
+  await currentProject(inboxSelect(page), TITLE_1);
 
   hold = true;
   await harness.setProjects([P1, P3]);
-  await inboxSelect(page).selectOption({ label: TITLE_2 });
+  await openPicker(page, inboxSelect(page));
+  await optionOf(page, TITLE_2).click();
 
   const err = page.getByTestId("viewing-project-error");
   await expect(err).toBeVisible(T10);
@@ -227,8 +261,14 @@ test("AC-13 Đổi sang project vừa bị bỏ theo dõi khi trang đang mở",
 
   hold = false;
   for (const r of held.splice(0)) void r.continue().catch(() => {});
-  await expect.poll(() => inboxSelect(page).locator("option").allTextContents(), T10).toEqual([TITLE_1, "fake/3"]);
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_1);
+  await expect(optionsOf(page)).toHaveCount(2, T10);
+  await expect(optionsOf(page).nth(0)).toContainText(TITLE_1, T10);
+  await expect(optionsOf(page).nth(1)).toContainText("fake/3", T10);
+  await expect(checkedRadio(page)).toHaveCount(1);
+  await expect(optionOf(page, TITLE_1).getByRole("radio")).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(picker(page)).toHaveCount(0, T10);
+  await currentProject(inboxSelect(page), TITLE_1);
   await expect.poll(() => rowIds(page), T10).toEqual(["I_A", "I_D"]);
 });
 
@@ -260,12 +300,12 @@ test("AC-14 Thêm project bằng wizard thì project mới thành project đang 
   await runWizard(page);
 
   await expect(page).toHaveURL(/\/backlog$/, T10);
-  await expect(checkedOf(backlogSelect(page))).toHaveText("fake/2", T10);
+  await currentProject(backlogSelect(page), "fake/2");
 
   await harness.runPoll();
   await page.getByTestId("nav-inbox").click();
   await expect(page).toHaveURL(/\/$/, T10);
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_2, T10);
+  await currentProject(inboxSelect(page), TITLE_2);
   await expect(page.getByTestId("inbox-empty")).toBeVisible(T10);
 });
 
@@ -304,7 +344,7 @@ test("AC-16 Trang issue, toast và chuông không đổi project đang xem", asy
 
   await open(page);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_1);
+  await currentProject(inboxSelect(page), TITLE_1);
   await expect(page.getByTestId("bell-count")).toHaveText("3", T10);
   await page.getByTestId("bell").click();
   await expect(page.locator('[data-testid="bell-item"][data-issue-id="I_Y"]')).toBeVisible(T10);
@@ -315,7 +355,7 @@ test("AC-16 Trang issue, toast và chuông không đổi project đang xem", asy
   await expect(page.getByTestId("issue-title-vi")).toHaveText("[vi] 二枚目の課題Y", T10);
 
   await page.getByTestId("nav-inbox").click();
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_1, T10);
+  await currentProject(inboxSelect(page), TITLE_1);
   await expect.poll(() => rowIds(page), T10).toEqual(["I_A", "I_D"]);
   await expect(inboxRow(page, "I_Y")).toHaveCount(0);
   await expect(page.getByTestId("bell-count")).toHaveText("2", T10);
@@ -345,7 +385,7 @@ test("AC-18 Hàng đợi và Tình trạng không lọc theo project đang xem",
   await twoProjects(harness); // chưa runTranslation: A, D, Y đang chờ trong hàng đợi
 
   await open(page);
-  await expect(checkedOf(inboxSelect(page))).toHaveText(TITLE_1, T10);
+  await currentProject(inboxSelect(page), TITLE_1);
 
   await open(page, "/queue");
   await expect(page.locator('[data-testid="queue-row"][data-issue-id="I_Y"]')).toBeVisible(T10);
@@ -358,4 +398,68 @@ test("AC-18 Hàng đợi và Tình trạng không lọc theo project đang xem",
   await expect(rows.nth(0)).toContainText(TITLE_1);
   await expect(rows.nth(1)).toHaveAttribute("data-seq", "2");
   await expect(rows.nth(1)).toContainText(TITLE_2);
+});
+
+/** Hai project, đã dịch hết; D (chỉ fake/1) được đánh dấu đã đọc như người dùng. */
+async function twoProjectsDRead(page: Page, harness: Harness) {
+  await twoProjects(harness);
+  await harness.runTranslation();
+  await open(page);
+  await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
+  await inboxRow(page, "I_D").getByTestId("issue-row-mark-read").click();
+  await expect(inboxRow(page, "I_D").getByTestId("issue-row-mark-read")).toHaveCount(0, T10);
+}
+
+test("AC-21 Bảng thẻ project có radio", async ({ page, harness }) => {
+  await twoProjectsDRead(page, harness);
+
+  const button = inboxSelect(page);
+  await currentProject(button, TITLE_1);
+  await button.click();
+  await expect(picker(page)).toBeVisible(T10);
+  await expect(picker(page)).toHaveAttribute("role", "dialog");
+  await expect(optionsOf(page)).toHaveCount(2);
+  await expect(optionsOf(page).nth(0)).toContainText(TITLE_1);
+  await expect(optionsOf(page).nth(1)).toContainText(TITLE_2);
+  const first = optionOf(page, TITLE_1);
+  const second = optionOf(page, TITLE_2);
+  await expect(first.getByRole("radio")).toBeChecked();
+  await expect(first.getByRole("radio")).toBeFocused();
+  await expect(second.getByRole("radio")).not.toBeChecked();
+  await expect(second.getByTestId("viewing-project-option-ref")).toHaveText("fake/2");
+  await expect(second.getByTestId("viewing-project-unread")).toHaveText("2");
+  await expect(first.getByTestId("viewing-project-unread")).toHaveText("1");
+
+  await second.click();
+  await expect(picker(page)).toHaveCount(0, T10);
+  await expect(button).toBeFocused();
+  await currentProject(button, TITLE_2);
+  await expect.poll(() => rowIds(page), T10).toEqual(["I_A", "I_Y"]);
+});
+
+test("AC-22 Đóng bảng không đổi project; chọn bằng bàn phím", async ({ page, harness }) => {
+  await twoProjects(harness);
+  await open(page);
+  await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
+
+  const button = inboxSelect(page);
+  await button.click();
+  await expect(picker(page)).toBeVisible(T10);
+  await page.keyboard.press("Escape");
+  await expect(picker(page)).toHaveCount(0, T10);
+  await expect(button).toBeFocused();
+  await currentProject(button, TITLE_1);
+  expect(await rowIds(page)).toEqual(["I_A", "I_D"]);
+
+  await open(page, "/backlog");
+  const bButton = backlogSelect(page);
+  await expect(bButton).toBeVisible(T10);
+  await bButton.click();
+  await expect(picker(page)).toBeVisible(T10);
+  await expect(optionOf(page, TITLE_1).getByRole("radio")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  if (!(await optionOf(page, TITLE_2).getByRole("radio").isChecked())) await page.keyboard.press("Space");
+  await expect(picker(page)).toHaveCount(0, T10);
+  await currentProject(bButton, TITLE_2);
+  await expect.poll(() => bRowIds(page), T10).toEqual(["I_A", "I_Y"]);
 });

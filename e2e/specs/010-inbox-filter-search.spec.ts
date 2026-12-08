@@ -240,12 +240,24 @@ test("AC-12 Lọc theo project", async ({ page, harness }) => {
   await open(page);
   const select = page.getByTestId("inbox-project-select");
   await expect(select).toBeVisible(T10);
-  expect(await select.locator("option").allTextContents()).toEqual(["Fake Project", "Bảng thứ hai"]);
-  await expect(select.locator("option:checked")).toHaveText("Fake Project");
+  await expect(select).toContainText("Fake Project");
+  await select.click();
+  const picker = page.getByTestId("viewing-project-picker");
+  await expect(picker).toBeVisible(T10);
+  await expect(picker.getByTestId("viewing-project-option")).toHaveCount(2);
+  await expect(picker.getByTestId("viewing-project-option").nth(0)).toContainText("Fake Project");
+  await expect(picker.getByTestId("viewing-project-option").nth(1)).toContainText("Bảng thứ hai");
+  await expect(picker.getByRole("radio", { checked: true })).toHaveCount(1);
+  await expect(picker.getByTestId("viewing-project-option").filter({ hasText: "Fake Project" }).getByRole("radio")).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0, T10);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_D"]);
 
-  await select.selectOption({ label: "Bảng thứ hai" });
+  await select.click();
+  await picker.getByTestId("viewing-project-option").filter({ hasText: "Bảng thứ hai" }).click();
+  await expect(picker).toHaveCount(0, T10);
+  await expect(select).toContainText("Bảng thứ hai", T10);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_Y"]);
 
@@ -253,7 +265,7 @@ test("AC-12 Lọc theo project", async ({ page, harness }) => {
   await page.clock.setFixedTime(NOW);
   await page.reload();
   await expect(page).toHaveURL(/state=all/);
-  await expect(page.getByTestId("inbox-project-select").locator("option:checked")).toHaveText("Bảng thứ hai", T10);
+  await expect(page.getByTestId("inbox-project-select")).toContainText("Bảng thứ hai", T10);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_Y"]);
 

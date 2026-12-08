@@ -223,8 +223,15 @@ test("AC-15 Thêm project khi đã có project; trùng project", async ({ page, 
 
   await expect(page).toHaveURL(/\/backlog$/, T10);
   const select = page.getByTestId("backlog-project-select");
-  await expect(select).toContainText("Fake Project", T10);
-  await expect(select).toContainText("fake/2");
+  await expect(select).toBeVisible(T10);
+  await select.click();
+  const picker = page.getByTestId("viewing-project-picker");
+  await expect(picker).toBeVisible(T10);
+  await expect(picker.getByTestId("viewing-project-option")).toHaveCount(2, T10);
+  await expect(picker.getByTestId("viewing-project-option").nth(0)).toContainText("Fake Project");
+  await expect(picker.getByTestId("viewing-project-option").nth(1)).toContainText("fake/2");
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0, T10);
 
   await harness.runPoll();
   await page.reload();

@@ -172,7 +172,8 @@ test("AC-5 Esc đóng panel, giữ nguyên bộ lọc, ô tìm và focus về d�
   expect(pathAndSearch(page)).toBe(before);
   expect(before).toContain("q=課題");
   await expect(page.getByTestId("inbox-state-all")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("inbox-project-select").locator("option:checked")).toHaveText("Fake Project");
+  await expect(page.getByTestId("inbox-project-select")).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(page.getByTestId("inbox-project-select")).toContainText("Fake Project");
   await expect(page.getByTestId("inbox-search-input")).toHaveValue("課題");
   await expect(inboxLink(page, "I_A")).toBeFocused();
 });
