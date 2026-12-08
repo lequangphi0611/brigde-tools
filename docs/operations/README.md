@@ -116,6 +116,7 @@ Từ 029 app đòi đăng nhập cho mọi `/api/*` (trang web chuyển sang `/l
 - **Lần đầu sau khi nâng cấp lên 029:** app chưa có tài khoản nào (log in `[auth] STATE setup_required`). Mở `http://localhost:4317` **trên chính máy chạy app**: trang chuyển tới `/setup`, username điền sẵn login `gh`; đặt mật khẩu (ít nhất 10 ký tự) để tạo admin. Admin chỉ tạo được từ máy server; mở từ máy khác chỉ thấy lời nhắc. Project đang xem đã chọn trước đó được giữ cho admin này.
 - **Luôn mở bằng `http://localhost:4317`** (không dùng `127.0.0.1` hay IP): cookie phiên gắn theo host, nên đăng nhập ở host này không có ở host kia, và toast mở `localhost`. Cookie tên `bt_session_<cổng>` nên bản cài và `pnpm dev` không đè nhau. Phiên sống 30 ngày kể từ lúc đăng nhập.
 - **Rủi ro HTTP (đã chấp nhận):** app chỉ phục vụ HTTP, mật khẩu không được mã hoá khi gửi đi. Đặt một mật khẩu chỉ dùng cho Bridge Tools, đừng dùng lại mật khẩu công ty. Đăng nhập sai 5 lần trong 15 phút (theo username + địa chỉ) thì bị chặn tạm.
+- **Không có CLI quản trị tài khoản hay cấp quyền** (030). Hôm nay chỉ có admin (tạo ở `/setup`, có mọi quyền). Cấp tool/project cho member sẽ làm qua link mời (058/059) và màn Thành viên (033); CLI chỉ còn khôi phục mật khẩu (060).
 - Tự đổi mật khẩu ở trang `/account` (đổi xong mọi phiên khác bị đăng xuất).
 
 ### Quên mật khẩu

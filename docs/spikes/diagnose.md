@@ -386,6 +386,17 @@ Thủ công, không chặn merge. Máy Windows thật đang chạy bản trướ
 | 9 | Thử mục "Quên mật khẩu" ở `docs/operations/README.md` trên DB thật | App về `setup_required`, tạo lại admin được |
 | 10 | Chạy `gh api user --jq .login` và so với quy tắc username (1–39 ký tự chữ, số, `-`, `_`) | Login hợp lệ; nếu GHES trả dạng khác (vd. có `.`), báo để nới quy tắc `parseUsername` |
 
+## Kiểm phân quyền (030, AC-22)
+
+Thủ công, không chặn merge. Máy Windows thật đang chạy bản 029 và đã có admin. Hôm nay chưa có đường tạo member thật (058/059), nên chỉ kiểm rằng admin không bị ảnh hưởng và migration lên 14.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 030 | Deploy OK; log `[storage]` có migration lên 14 |
+| 2 | Đăng nhập admin, mở Inbox, Backlog, Hàng đợi, Tình trạng | Hiện đủ như trước; sidebar có chuông và ô project |
+| 3 | Bấm Dịch ngay, Tạm dừng hàng đợi, đổi project đang xem, đổi mật khẩu, đăng xuất | Chạy như trước (không `403`) |
+| 4 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 14 > 13), cảnh báo mất dữ liệu như ADR-0027 |
+
 ## Kiểm trang tình trạng (009)
 
 Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` và `config/claude-cli.local.json` như mục "Kiểm hàng đợi dịch"). Mở `http://localhost:4317/status`. Gõ lại **chỉ** các dòng `[check]` và kết luận ngắn, không gõ login, host, đường dẫn. Kết quả của các mục "Cần kiểm chứng" #1, #2, #4 trong `docs/features/009-status-page/spec.md` ghi vào `docs/spikes/` (hoặc cuối file này) rồi cập nhật spec và `fake-gh.mjs` nếu khác dự đoán.

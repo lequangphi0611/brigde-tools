@@ -15,10 +15,11 @@ src/
     tool-registry.ts      # danh sách tool theo thứ tự sidebar
     query-client.ts       # mặc định TanStack Query (retry: false…)
     shell/                # AppShell (layout gốc; /setup và /login không có sidebar), Sidebar (dựng từ registry + khối người dùng)
-    identity/             # danh tính nền tảng (029): trang /setup, /login, /account, guard phiên của rootRoute (session-guard.ts, root-guard.ts), safe-redirect.ts, session-expiry.ts (401 giữa chừng → /login), UserBlock (sidebar)
+    identity/             # danh tính nền tảng (029): trang /setup, /login, /account, guard phiên của rootRoute (session-guard.ts, root-guard.ts), safe-redirect.ts, session-expiry.ts (401 giữa chừng → /login; 403 forbidden → đọc lại phiên + `router.invalidate()`), tool-access.ts (`visibleTools`, `toolAccessTarget`, copy trang chưa được cấp quyền), use-session.ts, UserBlock (sidebar)
     NotFoundPage.tsx
+    NoAccessPage.tsx      # trang "chưa được cấp quyền" (030), vẽ bởi defaultErrorComponent khi ToolAccessDenied
   tools/<tool-id>/
-    tool.ts               # ToolDefinition: id, name, icon, nav, bell?, sidebarHeader? (ô đầu sidebar, 048)
+    tool.ts               # ToolDefinition: id, name, icon, nav, system? (030), bell?, sidebarHeader? (ô đầu sidebar, 048)
     routes.ts             # createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
     features/<feature>/
       index.ts            # public API: chỉ thứ routes.ts / feature khác cần
@@ -31,7 +32,7 @@ src/
   shared/
     ui/                   # primitive theo design system (danh sách bên dưới)
     api/                  # getJson/FetchResult, Polled + usePolledQuery, session-expiry (bọc fetch: 401 unauthenticated/setup_required → callback do app/identity đăng ký)
-    router/               # rootRoute dùng chung, kiểu ToolDefinition
+    router/               # rootRoute dùng chung, kiểu ToolDefinition, tool-guard.ts (requireTool, ToolAccessDenied)
     lib/                  # hàm thuần không thuộc tool nào (format-time)
   styles/                 # tokens.json → tokens.css (sinh bằng pnpm tokens), base.css (reset, [hidden])
 ```
@@ -56,6 +57,9 @@ src/
 - Bộ lọc, tab, bước wizard để trên **search params** (validate bằng `zod` qua `validateSearch`), không lưu song song trong state.
 - Redirect/guard (vd. chưa có project → onboarding ở 022) đặt trong `beforeLoad` của route, không đặt trong `useEffect`.
 - **Guard phiên (029)** chạy đầu tiên cho mọi điều hướng, đăng ký bằng `setRootGuard` ở `app/router.tsx` (`rootRoute` ở `shared/` không import `app/`): đọc `GET /api/session` (đã đăng nhập thì dùng cache, còn lại hỏi lại), `setup_required` → `/setup`, `anonymous` → `/login?redirect=…`, đã đăng nhập mà vào `/login`/`/setup` → `redirect` hợp lệ hoặc `/`; lỗi mạng cho qua. `redirect` luôn qua `safeRedirect`. Mọi lời gọi ghi (kể cả `DELETE /api/session`) gửi `Content-Type: application/json`. Feature của tool không tự xử lý 401: `shared/api/session-expiry.ts` lo.
+
+- **Quyền theo tool (030, ADR-0031).** `GET /api/session` trả `access.tools`; `SessionDto` giữ `access`. `ToolDefinition.system?: true` = tool hệ thống (chỉ admin thấy). `visibleTools(tools, session)` (`app/identity/tool-access.ts`): admin thấy mọi tool, member chỉ tool có trong `access.tools` và không `system`; Sidebar dựng từ tool hiển thị (chuông và `sidebarHeader` lấy từ tool hiển thị đầu tiên có trường đó; không tool nào thì `sidebar-no-tools`, không chuông, không `sidebar-project`). Mọi route của tool gọi `requireTool("<id>", context)` (`shared/router/tool-guard.ts`) ĐẦU `beforeLoad` (sau guard phiên, trước guard riêng như onboarding): không có quyền thì ném `ToolAccessDenied`, `defaultErrorComponent` của router vẽ `NoAccessPage` (`no-access-page`, `data-reason`, `data-tool`) trong shell, URL giữ nguyên, không gọi API của tool. Route nền tảng (`/account`, `/login`, `/setup`) không gọi `requireTool`. Route tool mới phải gọi `requireTool`. Ẩn UI không phải lớp bảo vệ: server kiểm (ADR-0017).
+- **Bắt 403 giữa chừng (030):** `shared/api/session-expiry.ts` nhận `403 { error: "forbidden" }` từ `/api/*` cùng origin → callback `onAccessLost` do `app/identity/session-expiry.ts` đăng ký: đọc lại `GET /api/session` (bỏ cache), nếu quyền/vai trò đổi thì `router.invalidate()` (guard chạy lại, hiện trang chưa được cấp quyền); quyền không đổi thì không làm gì. Quyền được cấp thêm chỉ hiện sau khi tải lại trang.
 
 ## Dữ liệu (TanStack Query)
 - Component không gọi `fetch`. Đọc: hook của feature → `api.ts`. Query key khai báo ở `api.ts`, bắt đầu bằng id tool: `["translator", "issue-page", id]`.

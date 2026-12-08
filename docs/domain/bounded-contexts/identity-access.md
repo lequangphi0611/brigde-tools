@@ -2,7 +2,7 @@
 
 Vị trí: `contexts/identity-access/{domain,application,infrastructure}` (dưới `apps/app/src`, tạo ở 029) (context **nền tảng**, mọi tool dùng; ADR-0028). HTTP: `server/identity/` (dưới `apps/app/src`, tạo ở 029). Quyết định: ADR-0030 (Proposed). Spec: `docs/features/029-accounts-login-sessions/spec.md`.
 
-Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030 draft, ADR-0031 Proposed, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058/059; màn Thành viên 033; khôi phục mật khẩu 060.
+Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Proposed, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058/059; màn Thành viên 033; khôi phục mật khẩu 060.
 
 ## Model
 - `UserAccount` (aggregate): `{ id: UserId, username, usernameKey, role: "admin" | "member", passwordHash, createdAt, passwordChangedAt, lastLoginAt | null }`.
@@ -42,9 +42,9 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 ## HTTP (nền tảng, `server/identity/`)
 - Cổng phiên cho `/api/*` (route không khai `public`), gắn người dùng hiện tại vào request; `currentViewer(c)` = `viewerIdOf(userId)`.
 - Route: `GET|POST|DELETE /api/session`, `GET|POST /api/setup`, `PUT /api/account/password`; `GET /api/health` công khai mang `build`.
-- Ngoại lệ probe vận hành: `GET /api/status/summary`, `GET /api/status` không cần phiên khi socket loopback (ADR-0030 mục 9, tạm thời).
+- Ngoại lệ probe vận hành: `GET /api/status/summary`, `GET /api/status` không cần phiên khi socket loopback (ADR-0030 mục 9, tạm thời). (030) Chỉ miễn khi **không có phiên hợp lệ**: có cookie hợp lệ thì gắn người dùng và cổng phân quyền xét như route thường (member không tool nhận `403`).
 
-## Phân quyền (030, draft, ADR-0031 Proposed)
+## Phân quyền (030, ADR-0031 Proposed)
 
 ### Model
 - `GrantableTool { id, scope: "project" | "none" }`: danh mục tool cấp được, nền tảng khai (`server/tool-catalog.ts` dưới `apps/app/src`, tạo ở 030), truyền vào use case như dữ liệu. Tool hệ thống (`SYSTEM_TOOLS`) và `"app"` không cấp được.
