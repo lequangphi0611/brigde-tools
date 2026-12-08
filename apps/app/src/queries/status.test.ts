@@ -7,7 +7,7 @@ import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteSettingStore } from "../shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
-import { ControllableClock } from "../test-harness/fakes.ts";
+import { ControllableClock } from "../shared/testing/controllable-clock.ts";
 import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import { StatusQuery } from "./status.ts";
 

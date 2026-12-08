@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { loadMigrations } from "../../../shared/infrastructure/sqlite/migrations.ts";
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import { clearAllTables } from "../../../test-harness/clear-storage.ts";
+import { clearAllTables } from "../../../shared/testing/clear-storage.ts";
 import type { ContentChange } from "../application/translation-job-repository.port.ts";
 import type { ContentTranslation } from "../domain/translation-job.ts";
 import { SqliteTranslationJobRepository } from "./sqlite-translation-job-repository.ts";

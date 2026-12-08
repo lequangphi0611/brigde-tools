@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DomainEvent } from "../shared/events/domain-event.ts";
+import type { DomainEvent } from "../events/domain-event.ts";
 import { RecordingEventBus } from "./recording-event-bus.ts";
 
 const ev = (issueId: string): DomainEvent => ({ type: "IssueDiscovered", projectId: "p", issueId, occurredAt: "t" });

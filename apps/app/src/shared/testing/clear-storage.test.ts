@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openDatabase } from "../shared/infrastructure/sqlite/open-database.ts";
+import { openDatabase } from "../infrastructure/sqlite/open-database.ts";
 import { clearAllTables } from "./clear-storage.ts";
 
 describe("clearAllTables (N3)", () => {

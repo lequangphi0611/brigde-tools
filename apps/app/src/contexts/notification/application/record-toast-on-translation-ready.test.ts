@@ -7,7 +7,7 @@ import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storag
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
-import { ControllableClock } from "../../../test-harness/fakes.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import type { IssueContentReader, IssueContentView } from "../../translation/application/issue-content-reader.port.ts";
 import { TranslationWorker } from "../../translation/application/translation-worker.ts";
 import { DEFAULT_RETRY_POLICY } from "../../translation/domain/retry-decision.ts";

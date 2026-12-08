@@ -1,5 +1,5 @@
-import type { DomainEvent } from "../shared/events/domain-event.ts";
-import type { DomainEventPublisher } from "../shared/ports/domain-event-publisher.port.ts";
+import type { DomainEvent } from "../events/domain-event.ts";
+import type { DomainEventPublisher } from "../ports/domain-event-publisher.port.ts";
 
 /**
  * Bus ghi lại event cho test. `failWhen`: nếu có event trong lô thoả điều kiện thì `publish` ném lỗi

@@ -3,8 +3,9 @@ import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storag
 import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
-import { ControllableClock, FakeGitHub } from "../../../test-harness/fakes.ts";
-import { RecordingEventBus } from "../../../test-harness/recording-event-bus.ts";
+import { FakeGitHub } from "../../../test-harness/fakes.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
+import { RecordingEventBus } from "../../../shared/testing/recording-event-bus.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
 import { LoadIssueOnDemand } from "./load-issue-on-demand.ts";
 import { trackedProjectId } from "../domain/issue.ts";

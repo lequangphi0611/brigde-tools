@@ -1,4 +1,4 @@
-import { ControllableClock } from "../../../test-harness/fakes.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { serializeServiceConfig, type ServiceConfig } from "../domain/service-config.ts";
 import { parseCurrentRelease } from "../domain/release-id.ts";
 import {

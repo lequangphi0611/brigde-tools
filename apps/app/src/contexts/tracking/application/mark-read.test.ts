@@ -3,7 +3,7 @@ import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storag
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { TranslationReady } from "../../../shared/events/translation-events.ts";
 import { InProcessEventBus } from "../../../shared/infrastructure/events/in-process-event-bus.ts";
-import { ControllableClock } from "../../../test-harness/fakes.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { trackedProjectId, type StoredIssue } from "../domain/issue.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
 import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./mark-read.ts";

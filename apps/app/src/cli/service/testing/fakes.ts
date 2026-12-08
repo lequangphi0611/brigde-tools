@@ -1,5 +1,5 @@
 import path from "node:path";
-import { ControllableClock } from "../../../test-harness/fakes.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import type { AppProbe, ProbeResult } from "../app-probe.port.ts";
 import type { AppProcesses } from "../app-processes.port.ts";
 import type { TaskDefinition } from "../domain/task-definition.ts";

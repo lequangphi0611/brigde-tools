@@ -20,7 +20,8 @@ import { classifyStorageFailure } from "./shared/infrastructure/sqlite/storage-e
 import { SqliteUnitOfWork } from "./shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { PollCycle, type PollProjectConfig } from "./contexts/tracking/application/poll-cycle.ts";
 import { SqliteTrackingRepository } from "./contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
-import { ControllableClock, FakeGitHub, RecordingNotifier } from "./test-harness/fakes.ts";
+import { FakeGitHub, RecordingNotifier } from "./test-harness/fakes.ts";
+import { ControllableClock } from "./shared/testing/controllable-clock.ts";
 import type { AppConfig } from "./shared/infrastructure/app-config.ts";
 import { GhCliGateway } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";

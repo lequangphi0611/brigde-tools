@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import type { Database } from "../shared/infrastructure/sqlite/open-database.ts";
-import { clearAllTables } from "./clear-storage.ts";
+import { clearAllTables } from "../shared/testing/clear-storage.ts";
 import type { PollRecorder } from "../contexts/tracking/application/poll-recorder.ts";
 import type { TranslationWorker } from "../contexts/translation/application/translation-worker.ts";
 import type { ToastDispatcher } from "../contexts/notification/application/toast-dispatcher.ts";
@@ -13,7 +13,8 @@ import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
 import type { TranslationFailureReason } from "@app/core-translate";
 import type { GitHubFailureReason } from "../shared/ports/github-gateway.port.ts";
-import type { FakeGitHub, RecordingNotifier, ControllableClock } from "./fakes.ts";
+import type { FakeGitHub, RecordingNotifier } from "./fakes.ts";
+import type { ControllableClock } from "../shared/testing/controllable-clock.ts";
 
 /**
  * API điều khiển CHỈ dành cho e2e. Chỉ được mount khi APP_ADAPTERS=fake (xem main.ts).

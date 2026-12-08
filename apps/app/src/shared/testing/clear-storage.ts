@@ -1,4 +1,4 @@
-import type { Database } from "../shared/infrastructure/sqlite/open-database.ts";
+import type { Database } from "../infrastructure/sqlite/open-database.ts";
 
 /**
  * Xoá mọi hàng của mọi bảng người dùng; giữ schema và user_version. Tạm tắt kiểm khoá ngoại.

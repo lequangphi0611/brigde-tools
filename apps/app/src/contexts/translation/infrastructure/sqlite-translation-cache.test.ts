@@ -7,8 +7,8 @@ import { cacheKeyString, type TranslationCacheKey } from "@app/core-translate";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { openDatabase } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import { loadMigrations, runMigrations } from "../../../shared/infrastructure/sqlite/migrations.ts";
-import { ControllableClock } from "../../../test-harness/fakes.ts";
-import { clearAllTables } from "../../../test-harness/clear-storage.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
+import { clearAllTables } from "../../../shared/testing/clear-storage.ts";
 import { SqliteTranslationCache } from "./sqlite-translation-cache.ts";
 
 runTranslationCacheContract("SqliteTranslationCache", {

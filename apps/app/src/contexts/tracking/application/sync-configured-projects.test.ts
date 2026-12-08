@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import { ControllableClock } from "../../../test-harness/fakes.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
 import { SqliteConfiguredProjects } from "../infrastructure/sqlite-configured-projects.ts";
 import type { PollProjectConfig } from "./poll-cycle.ts";

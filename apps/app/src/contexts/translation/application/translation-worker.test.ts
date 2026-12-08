@@ -8,8 +8,8 @@ import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storag
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
-import { ControllableClock } from "../../../test-harness/fakes.ts";
-import { RecordingEventBus } from "../../../test-harness/recording-event-bus.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
+import { RecordingEventBus } from "../../../shared/testing/recording-event-bus.ts";
 import { DEFAULT_RETRY_POLICY, type RetryPolicy } from "../domain/retry-decision.ts";
 import { cliConcurrency } from "../infrastructure/cli-concurrency.ts";
 import { SqliteTranslationCache } from "../infrastructure/sqlite-translation-cache.ts";

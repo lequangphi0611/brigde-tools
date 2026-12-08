@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import { ControllableClock } from "../../../test-harness/fakes.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { SqliteTranslationJobRepository } from "../infrastructure/sqlite-translation-job-repository.ts";
 import type { IssueContentReader, IssueContentSnapshot } from "./issue-content-reader.port.ts";
 import { TranslateNow } from "./translate-now.ts";

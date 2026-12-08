@@ -1,4 +1,3 @@
-import type { Clock } from "../shared/ports/clock.port.ts";
 import {
   GitHubFailure,
   type GitHubFailureReason,
@@ -225,19 +224,5 @@ export class RecordingNotifier implements Notifier {
   readonly sent: Toast[] = [];
   async notify(toast: Toast) {
     this.sent.push(toast);
-  }
-}
-
-export class ControllableClock implements Clock {
-  static readonly INITIAL = "2026-12-01T03:00:00Z";
-  private current = new Date(ControllableClock.INITIAL);
-  now() {
-    return new Date(this.current);
-  }
-  set(iso: string) {
-    this.current = new Date(iso);
-  }
-  reset() {
-    this.current = new Date(ControllableClock.INITIAL);
   }
 }

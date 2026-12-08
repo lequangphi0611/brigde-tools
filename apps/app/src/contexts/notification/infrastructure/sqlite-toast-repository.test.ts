@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { loadMigrations } from "../../../shared/infrastructure/sqlite/migrations.ts";
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import { clearAllTables } from "../../../test-harness/clear-storage.ts";
+import { clearAllTables } from "../../../shared/testing/clear-storage.ts";
 import { SqliteToastRepository } from "./sqlite-toast-repository.ts";
 
 const T = (s: string) => `2026-11-20T10:00:${s}.000Z`;

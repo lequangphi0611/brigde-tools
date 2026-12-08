@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { loadMigrations, runMigrations } from "../../../shared/infrastructure/sqlite/migrations.ts";
 import { openDatabase, type Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import { clearAllTables } from "../../../test-harness/clear-storage.ts";
+import { clearAllTables } from "../../../shared/testing/clear-storage.ts";
 import { contentHash, type Content } from "../domain/content.ts";
 import { trackedProjectId, type StoredIssue } from "../domain/issue.ts";
 import { SqliteTrackingRepository } from "./sqlite-tracking-repository.ts";

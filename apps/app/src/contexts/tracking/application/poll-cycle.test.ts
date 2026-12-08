@@ -12,8 +12,9 @@ import {
   type ProjectScan,
 } from "../../../shared/ports/github-gateway.port.ts";
 import type { GitHubFixture, FixtureItem } from "../../../test-harness/github-fixture.ts";
-import { ControllableClock, FakeGitHub } from "../../../test-harness/fakes.ts";
-import { RecordingEventBus } from "../../../test-harness/recording-event-bus.ts";
+import { FakeGitHub } from "../../../test-harness/fakes.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
+import { RecordingEventBus } from "../../../shared/testing/recording-event-bus.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
 import { trackedProjectId } from "../domain/issue.ts";
 import { PollCycle, type PollProjectConfig } from "./poll-cycle.ts";

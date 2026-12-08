@@ -4,7 +4,7 @@ import { SqliteTrackingRepository } from "../contexts/tracking/infrastructure/sq
 import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import { ControllableClock } from "../test-harness/fakes.ts";
+import { ControllableClock } from "../shared/testing/controllable-clock.ts";
 import { IssueListQuery } from "./issue-list.ts";
 import { IssuePageQuery } from "./issue-page.ts";
 import { UnreadQuery } from "./unread.ts";
