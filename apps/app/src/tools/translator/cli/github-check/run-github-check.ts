@@ -1,4 +1,4 @@
-import { GitHubFailure, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails, type ProjectRef } from "../../tools/translator/shared/ports/github-gateway.port.ts";
+import { GitHubFailure, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails, type ProjectRef } from "../../shared/ports/github-gateway.port.ts";
 import { countJapaneseChars } from "../translate-issue/issue-input.ts";
 
 export const USAGE = `Cách dùng:

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 
 // Spawn đúng lệnh người dùng gõ (`pnpm translate-issue -- <file>`) từ một thư mục con của repo, không phải apps/app.
-const REPO = fileURLToPath(new URL("../../../../../", import.meta.url));
+const REPO = fileURLToPath(new URL("../../../../../../../", import.meta.url));
 const FAKE = path.join(REPO, "packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs");
 const base = path.join(REPO, "node_modules", ".cache");
 mkdirSync(base, { recursive: true });

@@ -4,9 +4,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { runTranslateIssue, runTranslateIssueSafely } from "./run-translate-issue.ts";
+import { DEFAULT_CLAUDE_CLI_CONFIG } from "../../../../shared/infrastructure/app-config.ts";
+import { DEFAULT_CONFIG, runTranslateIssue, runTranslateIssueSafely } from "./run-translate-issue.ts";
 
-const FAKE = fileURLToPath(new URL("../../../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
+it("đường dẫn cấu hình mặc định là <repo>/config/claude-cli.local.json, trùng DEFAULT_CLAUDE_CLI_CONFIG của app-config (028b AC-7)", () => {
+  const repo = fileURLToPath(new URL("../../../../../../../", import.meta.url));
+  expect(DEFAULT_CONFIG).toBe(path.join(repo, "config", "claude-cli.local.json"));
+  expect(DEFAULT_CONFIG).toBe(DEFAULT_CLAUDE_CLI_CONFIG);
+});
+
+const FAKE = fileURLToPath(new URL("../../../../../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
 const root = mkdtempSync(path.join(tmpdir(), "ghit-run-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 

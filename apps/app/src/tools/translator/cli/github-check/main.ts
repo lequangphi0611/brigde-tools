@@ -1,4 +1,4 @@
-import { buildRealGitHubGateway } from "../../composition-root.ts";
+import { buildRealGitHubGateway } from "../../../../composition-root.ts";
 import { runGithubCheckSafely } from "./run-github-check.ts";
 
 const code = await runGithubCheckSafely({

@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { PowerShellToastNotifier } from "../../tools/translator/contexts/notification/infrastructure/powershell-toast/powershell-toast-notifier.ts";
-import { ToastFailure, type Notifier } from "../../tools/translator/shared/ports/notifier.port.ts";
+import { PowerShellToastNotifier } from "../../contexts/notification/infrastructure/powershell-toast/powershell-toast-notifier.ts";
+import { ToastFailure, type Notifier } from "../../shared/ports/notifier.port.ts";
 import { runToastCheck } from "./run-toast-check.ts";
 
-const FAKE = fileURLToPath(new URL("../../tools/translator/contexts/notification/infrastructure/powershell-toast/testing/fake-powershell.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../../contexts/notification/infrastructure/powershell-toast/testing/fake-powershell.mjs", import.meta.url));
 let dir: string;
 let record: string;
 beforeEach(() => {

@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLI_CONFIG_FIELDS, hasTranslatableText, protect, TranslationFailure, type CachingObserver, type TranslationRequest, type Translator } from "@app/core-translate";
-import { openRealTranslationRuntime, type RealTranslationRuntime } from "../../composition-root.ts";
-import { dataDirSource, resolveDataDir } from "../../shared/infrastructure/data-dir.ts";
-import { StorageError } from "../../shared/infrastructure/sqlite/storage-error.ts";
+import { openRealTranslationRuntime, type RealTranslationRuntime } from "../../../../composition-root.ts";
+import { dataDirSource, resolveDataDir } from "../../../../shared/infrastructure/data-dir.ts";
+import { StorageError } from "../../../../shared/infrastructure/sqlite/storage-error.ts";
 import { countJapaneseChars, decodeInputBytes, parseIssueJson } from "./issue-input.ts";
 import { formatStatusLine, type StatusFields } from "./status-line.ts";
 
@@ -19,7 +19,7 @@ export const USAGE = `Cách dùng:
   --out        ghi bản dịch ra file UTF-8 có BOM; stdout chỉ còn dòng trạng thái
 `;
 
-const DEFAULT_CONFIG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../../config/claude-cli.local.json");
+export const DEFAULT_CONFIG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../../../../config/claude-cli.local.json");
 
 export interface Sink {
   write(chunk: string): void;
