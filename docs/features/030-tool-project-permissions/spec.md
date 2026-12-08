@@ -25,7 +25,7 @@ Là admin chạy Bridge Tools, tôi muốn mỗi tài khoản member chỉ dùng
 7. **Phiên trong cache của web không tự biết quyền đổi.** Guard 029 cache `GET /api/session` khi đã đăng nhập. Quyền bị **thu hồi**: server chặn ngay ở request kế tiếp (kiểm mỗi request, đọc DB), web bắt `403 forbidden` → đọc lại phiên → hiện trang "chưa được cấp quyền". Quyền được **cấp thêm**: chỉ hiện sau khi tải lại trang (Câu hỏi 7). Đủ cho 030 vì chưa có màn sửa quyền; 033 có thể thêm làm mới.
 8. **Cỡ: sát trần M.** Gồm domain + migration + use case, đổi `createApiRouter`, cổng phân quyền, mở rộng `GET /api/session`, đường ống phạm vi tới translator, harness, web (lọc sidebar, guard theo tool, trang mới, bắt 403). Nếu vượt một ngày: tách phần web (AC-13, AC-14 … AC-20 phần UI) thành `030b` ngay sau, server và harness giữ ở 030 (Câu hỏi 11).
 
-## Quyết định thiết kế (đề xuất, chờ GATE 1)
+## Quyết định thiết kế (chốt ở GATE 1)
 
 ### D-1. Mô hình quyền (Identity & Access, domain thuần)
 - **Danh mục tool cấp được** `GrantableTool { id: ToolId, scope: "project" | "none" }`: danh sách do nền tảng khai (hằng ở `apps/app/src/server/tool-catalog.ts`, truyền vào use case như dữ liệu; Identity không import tool). Hôm nay: `[{ id: "translator", scope: "project" }]`. **Tool hệ thống** (`SYSTEM_TOOLS`, hôm nay rỗng; 058 thêm khu Quản trị): chỉ admin, không bao giờ cấp được. `"app"` là định danh của route nền tảng, không phải tool cấp được.
