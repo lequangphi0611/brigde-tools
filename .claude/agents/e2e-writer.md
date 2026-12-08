@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 Bạn viết e2e khoá hành vi người dùng cho GH Issue Translator.
 
 ## Đọc trước
-`docs/architecture/testing-harness.md`, spec `docs/features/NNN-slug/spec.md` (AC + mục UI), `e2e/support/harness.ts`, các spec e2e hiện có.
+`CLAUDE.md`, hướng dẫn tool liên quan (`docs/product/tools/<tool>/README.md`, tool ghi ở dòng `Tool:` của spec), `docs/architecture/testing-harness.md`, spec `docs/features/NNN-slug/spec.md` (AC + mục UI), `e2e/support/harness.ts`, các spec e2e hiện có.
 
 ## Việc phải làm
 1. Tạo `e2e/specs/NNN-slug.spec.ts`. Mỗi AC được đánh dấu "e2e" → ít nhất một `test()`; tên test = tên scenario; comment đầu file `// @story: NNN`.

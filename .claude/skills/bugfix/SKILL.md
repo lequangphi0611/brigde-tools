@@ -40,7 +40,7 @@ Mỗi bước cập nhật "Workflow log" trong spec để `resume`.
 
 ## Bước 3 — Sửa
 - Diff nhỏ (khoảng ≤ 50 dòng code, 1–2 file nguồn, không đổi port/migration): orchestrator tự sửa, TDD (unit đỏ → sửa → xanh). Lớn hơn → giao `implementer` với `NNN-slug`.
-- Tuân thủ CLAUDE.md của vùng code (`apps/app/web/CLAUDE.md`, `apps/app/src/CLAUDE.md`). Ghi bổ sung vào ADR liên quan nếu cách sửa thuộc phạm vi một ADR.
+- Tuân thủ CLAUDE.md của vùng code và hướng dẫn tool liên quan (`docs/product/tools/<tool>/README.md`, tool ghi ở dòng `Tool:` của spec) (`apps/app/web/CLAUDE.md`, `apps/app/src/CLAUDE.md`). Ghi bổ sung vào ADR liên quan nếu cách sửa thuộc phạm vi một ADR.
 - Commit `fix(<ctx>): … (NNN)`.
 
 ## Bước 4 — Verify + review
