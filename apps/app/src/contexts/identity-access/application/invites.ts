@@ -98,30 +98,28 @@ export class ListInvites {
   constructor(private readonly deps: InviteDeps) {}
 
   list(): InviteView[] {
-    const { invites, accounts, projects, unitOfWork, clock } = this.deps;
-    return unitOfWork.run(() => {
-      const now = clock.now().toISOString();
-      const names = new Map<UserId, string | null>();
-      const nameOf = (id: UserId): string | null => {
-        if (!names.has(id)) names.set(id, accounts.findById(id)?.username ?? null);
-        return names.get(id) ?? null;
-      };
-      return invites.list().map((invite): InviteView => ({
-        invite,
-        status: inviteStatusAt(invite, now),
-        createdByName: nameOf(invite.createdBy),
-        tools: invite.grants.map((g) => {
-          const current = new Map(projects.projectsOf(g.tool).map((p) => [p.id, p]));
-          return {
-            tool: g.tool,
-            projects: (g.projects ?? []).map((id): InviteProjectView => {
-              const p = current.get(id);
-              return p ? { id, title: p.title, ref: p.ref, tracked: true } : { id, title: null, ref: refOfProjectId(id), tracked: false };
-            }),
-          };
-        }),
-      }));
-    });
+    const { invites, unitOfWork } = this.deps;
+    return unitOfWork.run(() => invites.list().map((invite) => this.viewOf(invite)));
+  }
+
+  /** View của một link (trạng thái tại `Clock`, project theo danh mục hiện hành). Chỉ đọc. */
+  viewOf(invite: Invite): InviteView {
+    const { accounts, projects, clock } = this.deps;
+    return {
+      invite,
+      status: inviteStatusAt(invite, clock.now().toISOString()),
+      createdByName: accounts.findById(invite.createdBy)?.username ?? null,
+      tools: invite.grants.map((g) => {
+        const current = new Map(projects.projectsOf(g.tool).map((p) => [p.id, p]));
+        return {
+          tool: g.tool,
+          projects: (g.projects ?? []).map((id): InviteProjectView => {
+            const p = current.get(id);
+            return p ? { id, title: p.title, ref: p.ref, tracked: true } : { id, title: null, ref: refOfProjectId(id), tracked: false };
+          }),
+        };
+      }),
+    };
   }
 }
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildDeps } from "../composition-root.ts";
 import { createApiRouter } from "./api-route.ts";
 import { createAppWithApiTable } from "./app.ts";
-import { KNOWN_TOOLS } from "./tool-catalog.ts";
+import { GRANTABLE_TOOLS, KNOWN_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
 
 describe("createApiRouter", () => {
   it("đăng ký route và ghi bảng metadata", async () => {
@@ -122,6 +122,14 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(apiTable.filter((r) => r.adminOnly)).toEqual([]);
   });
 
+  it("058 AC-7 SYSTEM_TOOLS và không route sửa/xoá link mời", () => {
+    expect(SYSTEM_TOOLS).toEqual(["admin"]);
+    expect(KNOWN_TOOLS).toContain("admin");
+    expect(GRANTABLE_TOOLS.map((t) => t.id)).toEqual(["translator"]);
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    expect(apiTable.filter((r) => r.path.startsWith("/api/admin/invites") && ["PUT", "PATCH", "DELETE"].includes(r.method))).toEqual([]);
+  });
+
   it("bảng hiện tại", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.map((r) => [r.method, r.path, r.tool, r.access, r.public === true ? "public" : ""])).toEqual([
@@ -132,6 +140,10 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/setup", "app", "read", "public"],
       ["POST", "/api/setup", "app", "write", "public"],
       ["PUT", "/api/account/password", "app", "self", ""],
+      ["GET", "/api/admin/grantable-tools", "admin", "read", ""],
+      ["GET", "/api/admin/invites", "admin", "read", ""],
+      ["POST", "/api/admin/invites", "admin", "write", ""],
+      ["POST", "/api/admin/invites/:id/stop", "admin", "write", ""],
       ["GET", "/api/issues", "translator", "read", ""],
       ["GET", "/api/issues/:id", "translator", "read", ""],
       ["POST", "/api/issues/:id/translate-now", "translator", "write", ""],

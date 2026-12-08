@@ -4,6 +4,7 @@ import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
 import { registerTranslatorApi } from "../tools/translator/http/translator-api.ts";
 import { createApiRouter, type ApiRouteEntry } from "./api-route.ts";
+import { registerInviteApi } from "./identity/invite-api.ts";
 import { registerIdentityApi } from "./identity/identity-api.ts";
 import { createAccessGate } from "./identity/access-gate.ts";
 import { projectScopeOf } from "./access.ts";
@@ -60,6 +61,8 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   // `GET /api/health` công khai (029, D-11): CLI `service` dò app + đọc `build` (khoá cũ `ok` giữ nguyên).
   api.route("GET", "/api/health", { tool: "app", access: "read", public: true }, (c) => c.json({ ok: true, app: "bridge-tools", build: deps.buildInfo() }));
   registerIdentityApi(api, deps.identity);
+  // 058: khu Quản trị (tool hệ thống `admin`): link mời.
+  registerInviteApi(api, deps.invites);
   registerTranslatorApi(api, deps, currentViewer, projectScopeOf("translator"));
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
   // Cũng qua cổng: chưa đăng nhập thì 401 chứ không lộ route nào có hay không.

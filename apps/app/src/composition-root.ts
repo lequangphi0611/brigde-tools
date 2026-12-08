@@ -98,6 +98,11 @@ import { LoginThrottle } from "./contexts/identity-access/application/login-thro
 import type { PasswordHasher } from "./contexts/identity-access/application/password-hasher.port.ts";
 import { ReadUserAccess } from "./contexts/identity-access/application/read-user-access.ts";
 import { SetUserAccess } from "./contexts/identity-access/application/set-user-access.ts";
+import { CreateInvite, ListGrantableTools, ListInvites, StopInvite } from "./contexts/identity-access/application/invites.ts";
+import { CryptoInviteTokens } from "./contexts/identity-access/infrastructure/crypto-invite-tokens.ts";
+import { SqliteInviteRepository } from "./contexts/identity-access/infrastructure/sqlite-invite-repository.ts";
+import { createGrantableProjectCatalog, type TrackedProjectSource } from "./server/identity/grantable-project-catalog.ts";
+import type { InviteApiDeps } from "./server/identity/invite-api.ts";
 import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
 import { GRANTABLE_TOOLS } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
@@ -145,6 +150,8 @@ function buildQueries(w: QueriesWiring): Queries {
 export interface Deps extends TranslatorApiDeps {
   /** Tài khoản, phiên, thiết lập admin (029): `server/identity/` dựng route và cổng phiên từ đây. */
   identity: IdentityApiDeps;
+  /** Link mời của khu Quản trị (058): use case + địa chỉ gốc của link do server dựng. */
+  invites: InviteApiDeps;
   /** Thông tin bản dựng hiện ở `GET /api/health` (029, D-11); fake đọc từ holder của harness mỗi lần. */
   buildInfo: () => BuildInfo;
   translator: Translator;
@@ -199,11 +206,16 @@ interface IdentityWiring {
   port: number;
   log: (line: string) => void;
   clientAddress?: (c: Context) => string;
+  /** Project đang theo dõi của translator, cho bộ chọn project của link mời (058; truyền theo cấu trúc, Identity không import tool). */
+  trackedProjects: TrackedProjectSource;
+  /** Địa chỉ gốc của link mời (058, D-2): cùng nguồn `baseUrl` của toast; 032 thay bằng địa chỉ LAN. */
+  inviteBaseUrl: () => string;
 }
 
 /** Các phần Identity dựng chung hai nhánh; nhánh fake giữ lại để harness dựng admin mặc định, phiên, và xoá đếm sai. */
 export interface WiredIdentity {
   api: IdentityApiDeps;
+  invites: InviteApiDeps;
   accounts: UserAccountRepository;
   sessions: SessionRepository;
   tokens: SessionTokens;
@@ -235,7 +247,24 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     log: w.log,
   };
   const setUserAccess = new SetUserAccess({ accounts, access: userAccess, unitOfWork: w.unitOfWork, clock: w.clock, catalog: GRANTABLE_TOOLS });
-  return { api, accounts, sessions, tokens, hasher: w.hasher, throttle, setUserAccess };
+  const inviteDeps = {
+    invites: new SqliteInviteRepository(w.storage),
+    accounts,
+    tokens: new CryptoInviteTokens(),
+    projects: createGrantableProjectCatalog({ translator: w.trackedProjects }),
+    unitOfWork: w.unitOfWork,
+    clock: w.clock,
+    catalog: GRANTABLE_TOOLS,
+  };
+  const invites: InviteApiDeps = {
+    createInvite: new CreateInvite(inviteDeps),
+    stopInvite: new StopInvite(inviteDeps),
+    listInvites: new ListInvites(inviteDeps),
+    listGrantableTools: new ListGrantableTools(inviteDeps),
+    inviteBaseUrl: w.inviteBaseUrl,
+    log: w.log,
+  };
+  return { api, invites, accounts, sessions, tokens, hasher: w.hasher, throttle, setUserAccess };
 }
 
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
@@ -469,6 +498,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const addressOverride = new ClientAddressOverride();
     const wiredIdentity = wireIdentity({
       storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS), serverLogin: createServerGitHubLogin(github), port: fakePort, log: () => {},
+      trackedProjects: trackingRepository, inviteBaseUrl: () => `http://localhost:${fakePort}`,
       clientAddress: (c) => addressOverride.resolve(c, clientAddressOf),
     });
     // 029 D-14: app fake khởi động đã có admin mặc định `fake-user` (và `/reset` tạo lại).
@@ -479,6 +509,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     identityHarnessDeps.ensureDefault();
     return {
       identity: wiredIdentity.api,
+      invites: wiredIdentity.invites,
       buildInfo: () => harnessBuildInfo.get(),
       translator,
       github,
@@ -555,13 +586,18 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const queue = wireQueueControl({
     reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log,
   });
+  const port = real.port ?? Number(process.env.PORT ?? 4317);
+  // Một nguồn địa chỉ gốc cho toast và link mời (058, D-2); 032 chỉ thay chỗ này.
+  const baseUrl = `http://localhost:${port}`;
   const toastDispatcher = wireToasts({
     storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
-    baseUrl: `http://localhost:${real.port ?? Number(process.env.PORT ?? 4317)}`,
+    baseUrl,
     log,
   });
-  const port = real.port ?? Number(process.env.PORT ?? 4317);
-  const wiredIdentity = wireIdentity({ storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), port, log });
+  const wiredIdentity = wireIdentity({
+    storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), port, log,
+    trackedProjects: trackingRepository, inviteBaseUrl: () => baseUrl,
+  });
   const scheduler = new PollScheduler({
     // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
     runRound: async () => {
@@ -581,6 +617,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   return {
     identity: wiredIdentity.api,
+    invites: wiredIdentity.invites,
     buildInfo: () => buildInfo,
     translator,
     github,
