@@ -1,0 +1,159 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildDeps, type Deps } from "../../composition-root.ts";
+import { SetUserAccess } from "../../contexts/identity-access/application/set-user-access.ts";
+import { SqliteUserAccessRepository } from "../../contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
+import { SqliteUserAccountRepository } from "../../contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
+import { SqliteUnitOfWork } from "../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
+import type { ApiRouteEntry } from "../api-route.ts";
+import { createAppWithApiTable } from "../app.ts";
+import { GRANTABLE_TOOLS } from "../tool-catalog.ts";
+
+const PASSWORD = "mat-khau-admin-1";
+const LOOPBACK = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+const LAN = { incoming: { socket: { remoteAddress: "192.168.1.20" } } };
+const JSON_HEADERS = { "content-type": "application/json" };
+
+let deps: Deps;
+let app: ReturnType<typeof createAppWithApiTable>["app"];
+let table: readonly ApiRouteEntry[];
+let setAccess: SetUserAccess;
+let cookies: { A: string; MT: string; MN: string };
+let ids: { MT: number; MN: number };
+
+const concrete = (path: string) => path.replace(/:\w+/g, "x");
+const req = (e: { method: string; path: string }, cookie?: string, opts: { json?: boolean; env?: object } = {}) =>
+  app.request(
+    concrete(e.path),
+    { method: e.method, headers: { ...(e.method !== "GET" && opts.json !== false ? JSON_HEADERS : {}), ...(cookie ? { cookie } : {}) }, ...(e.method === "GET" ? {} : { body: "{}" }) },
+    opts.env ?? LOOPBACK,
+  );
+const cookie = (t: string) => `${deps.identity.cookieName}=${t}`;
+
+async function member(username: string): Promise<{ id: number; cookie: string }> {
+  const h = deps.harness!.identity.routes;
+  const created = await h.request("/accounts", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ username, password: PASSWORD, role: "member" }) });
+  const { id } = (await created.json()) as { id: number };
+  const session = (await (await h.request("/sessions", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ username }) })).json()) as { token: string };
+  return { id, cookie: cookie(session.token) };
+}
+
+beforeEach(async () => {
+  deps = buildDeps("fake");
+  deps.storage.raw.exec("DELETE FROM user_project_grant; DELETE FROM user_tool_grant; DELETE FROM user_session; DELETE FROM user_account");
+  ({ app, apiTable: table } = createAppWithApiTable(deps));
+  const r = await deps.identity.setUp.setUp("octo-cat", PASSWORD);
+  const mt = await member("thanh-vien-a");
+  const mn = await member("thanh-vien-b");
+  setAccess = new SetUserAccess({
+    accounts: new SqliteUserAccountRepository(deps.storage),
+    access: new SqliteUserAccessRepository(deps.storage),
+    unitOfWork: new SqliteUnitOfWork(deps.storage),
+    clock: deps.harness!.clock,
+    catalog: GRANTABLE_TOOLS,
+  });
+  setAccess.set(mt.id, [{ tool: "translator", projects: ["org:fake/1"] }]);
+  ids = { MT: mt.id, MN: mn.id };
+  cookies = { A: cookie(r.ok ? r.sessionToken : ""), MT: mt.cookie, MN: mn.cookie };
+});
+
+const translatorRoutes = () => table.filter((r) => r.tool === "translator");
+
+describe("030 AC-9 cổng phân quyền", () => {
+  it("member không tool: mọi route translator → 403 forbidden", async () => {
+    expect(translatorRoutes().length).toBeGreaterThan(20);
+    for (const r of translatorRoutes()) {
+      const res = await req(r, cookies.MN);
+      expect([r.method, r.path, res.status]).toEqual([r.method, r.path, 403]);
+      expect(await res.json()).toEqual({ error: "forbidden" });
+    }
+  });
+
+  it("member không tool: route nền tảng (read, self) đi qua phân quyền", async () => {
+    expect((await app.request("/api/session", { headers: { cookie: cookies.MN } }, LOOPBACK)).status).toBe(200);
+    const wrong = await app.request("/api/account/password", { method: "PUT", headers: { ...JSON_HEADERS, cookie: cookies.MN }, body: JSON.stringify({ currentPassword: "sai-mat-khau-1", newPassword: "mat-khau-moi-12" }) }, LOOPBACK);
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toEqual({ error: "wrong_current_password" });
+    expect((await app.request("/api/session", { method: "DELETE", headers: { ...JSON_HEADERS, cookie: cookies.MN }, body: "{}" }, LOOPBACK)).status).toBe(204);
+  });
+
+  it("member có translator: read qua, write 403, viewing-project (self) không bị 403", async () => {
+    for (const r of translatorRoutes()) {
+      const res = await req(r, cookies.MT);
+      if (r.access === "write") {
+        expect([r.method, r.path, res.status]).toEqual([r.method, r.path, 403]);
+        expect(await res.json()).toEqual({ error: "forbidden" });
+      } else {
+        expect([401, 403]).not.toContain(res.status);
+      }
+    }
+  });
+
+  it("admin: không route nào 403", async () => {
+    for (const r of table.filter((x) => !x.public)) {
+      if (r.method === "DELETE" && r.path === "/api/session") continue;
+      expect((await req(r, cookies.A)).status, `${r.method} ${r.path}`).not.toBe(403);
+    }
+  });
+
+  it("không cookie → 401 (trước phân quyền)", async () => {
+    const res = await req({ method: "POST", path: "/api/queue/pause" }, undefined, { env: LAN });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "unauthenticated" });
+  });
+
+  it("thứ tự 403 trước 415: member không tool thiếu JSON → 403; member có tool gọi route self thiếu JSON → 415", async () => {
+    expect((await req({ method: "POST", path: "/api/queue/pause" }, cookies.MN, { json: false })).status).toBe(403);
+    expect((await req({ method: "PUT", path: "/api/viewing-project" }, cookies.MN, { json: false })).status).toBe(403);
+    const res = await req({ method: "PUT", path: "/api/viewing-project" }, cookies.MT, { json: false });
+    expect(res.status).toBe(415);
+  });
+
+  it("ngoại lệ probe loopback giữ nguyên (không cookie)", async () => {
+    for (const p of ["/api/status/summary", "/api/status"]) expect((await app.request(p, {}, LOOPBACK)).status, p).toBe(200);
+  });
+
+  it("thu hồi có hiệu lực ở request kế tiếp, không cần đăng nhập lại", async () => {
+    expect((await app.request("/api/issues", { headers: { cookie: cookies.MT } }, LOOPBACK)).status).toBe(200);
+    setAccess.set(ids.MT, []);
+    const res = await app.request("/api/issues", { headers: { cookie: cookies.MT } }, LOOPBACK);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "forbidden" });
+  });
+
+  it("/api/khong-co với cookie member không tool → 404 not_found", async () => {
+    const res = await app.request("/api/khong-co", { headers: { cookie: cookies.MN } }, LOOPBACK);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "not_found" });
+  });
+
+  it("route chỉ admin (adminOnly) → member có tool bị 403, admin qua", async () => {
+    const { Hono } = await import("hono");
+    const { createApiRouter } = await import("../api-route.ts");
+    const { createAccessGate } = await import("./access-gate.ts");
+    const local = new Hono();
+    const api = createApiRouter(local, { guard: createAccessGate(deps.identity) });
+    api.route("GET", "/api/only-admin", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json({ ok: true }));
+    expect((await local.request("/api/only-admin", { headers: { cookie: cookies.MT } }, LOOPBACK)).status).toBe(403);
+    expect((await local.request("/api/only-admin", { headers: { cookie: cookies.A } }, LOOPBACK)).status).toBe(200);
+  });
+});
+
+describe("030 AC-10 GET /api/session trả access", () => {
+  const session = async (c?: string) => (await app.request("/api/session", { headers: c ? { cookie: c } : {} }, LOOPBACK)).json();
+
+  it("admin / member có translator / member không tool", async () => {
+    expect(await session(cookies.A)).toEqual({ state: "authenticated", user: { username: "octo-cat", role: "admin" }, access: { tools: [{ tool: "translator", projects: "all" }] } });
+    expect(await session(cookies.MT)).toMatchObject({ user: { role: "member" }, access: { tools: [{ tool: "translator", projects: ["org:fake/1"] }] } });
+    expect(await session(cookies.MN)).toMatchObject({ access: { tools: [] } });
+  });
+
+  it("anonymous không đổi", async () => {
+    expect(await session()).toEqual({ state: "anonymous" });
+  });
+
+  it("POST /api/session trả user + access của member", async () => {
+    const res = await app.request("/api/session", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ username: "thanh-vien-a", password: PASSWORD }) }, LOOPBACK);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ user: { username: "thanh-vien-a", role: "member" }, access: { tools: [{ tool: "translator", projects: ["org:fake/1"] }] } });
+  });
+});

@@ -64,11 +64,11 @@ describe("029 AC-12 GET/POST /api/setup", () => {
   it("POST từ loopback: 201, cookie đúng thuộc tính, đăng nhập luôn; sau đó GET/POST → 409", async () => {
     const res = await call("POST", "/api/setup", { body: { username: "octo-cat", password: PASSWORD } });
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ user: { username: "octo-cat", role: "admin" } });
+    expect(await res.json()).toEqual({ user: { username: "octo-cat", role: "admin" }, access: { tools: [{ tool: "translator", projects: "all" }] } });
     const cookie = res.headers.get("set-cookie") ?? "";
     expect(cookie).toMatch(new RegExp(`^bt_session_\\d+=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000$`));
     expect(cookie).not.toContain("Secure");
-    expect(await (await call("GET", "/api/session", { cookie: tokenOf(res) })).json()).toEqual({ state: "authenticated", user: { username: "octo-cat", role: "admin" } });
+    expect(await (await call("GET", "/api/session", { cookie: tokenOf(res) })).json()).toEqual({ state: "authenticated", user: { username: "octo-cat", role: "admin" }, access: { tools: [{ tool: "translator", projects: "all" }] } });
     for (const r of [await call("GET", "/api/setup"), await call("POST", "/api/setup", { body: { username: "x", password: PASSWORD } })]) {
       expect(r.status).toBe(409);
       expect(await r.json()).toEqual({ error: "already_set_up" });
@@ -103,14 +103,14 @@ describe("029 AC-13 /api/session", () => {
     const token = await withAdmin();
     expect(await (await call("GET", "/api/session")).json()).toEqual({ state: "anonymous" });
     expect(await (await call("GET", "/api/session", { cookie: "sai" })).json()).toEqual({ state: "anonymous" });
-    expect(await (await call("GET", "/api/session", { cookie: token })).json()).toEqual({ state: "authenticated", user: { username: "octo-cat", role: "admin" } });
+    expect(await (await call("GET", "/api/session", { cookie: token })).json()).toEqual({ state: "authenticated", user: { username: "octo-cat", role: "admin" }, access: { tools: [{ tool: "translator", projects: "all" }] } });
   });
 
   it("POST đúng: 200 + cookie, không phân biệt hoa thường, từ máy khác vẫn được; sai: 401 invalid_credentials", async () => {
     await withAdmin();
     const ok = await call("POST", "/api/session", { from: LAN, body: { username: "OCTO-CAT", password: PASSWORD } });
     expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ user: { username: "octo-cat", role: "admin" } });
+    expect(await ok.json()).toEqual({ user: { username: "octo-cat", role: "admin" }, access: { tools: [{ tool: "translator", projects: "all" }] } });
     expect(ok.headers.get("set-cookie")).toMatch(/HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/);
     for (const body of [{ username: "octo-cat", password: "sai-mat-khau-1" }, { username: "khong-co", password: PASSWORD }]) {
       const res = await call("POST", "/api/session", { body });

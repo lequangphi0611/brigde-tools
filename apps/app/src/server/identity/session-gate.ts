@@ -1,5 +1,4 @@
 import type { Context } from "hono";
-import type { ApiGuard } from "../api-route.ts";
 import { isLoopbackAddress } from "./client-address.ts";
 import { setCurrentUser } from "./current-user.ts";
 import type { IdentityApiDeps } from "./identity-deps.ts";
@@ -21,10 +20,17 @@ export function resolveRequestUser(c: Context, identity: IdentityApiDeps) {
  * Cổng phiên cho `/api/*` (029, D-5), gắn vào `createApiRouter`: route công khai → qua; ngoại lệ probe; app
  * `setup_required` → 401; không phiên hợp lệ → 401; hợp lệ → gắn người dùng hiện tại vào context.
  */
-export function createSessionGate(identity: IdentityApiDeps): ApiGuard {
+export type SessionGuard = (c: Context, route: { readonly method: string; readonly public: boolean }) => Response | null;
+
+export function createSessionGate(identity: IdentityApiDeps): SessionGuard {
   return (c, route) => {
     if (route.public) return null;
-    if (route.method === "GET" && OPERATIONAL_PROBE_PATHS.includes(c.req.path) && isLoopbackAddress(identity.clientAddress(c))) return null;
+    if (route.method === "GET" && OPERATIONAL_PROBE_PATHS.includes(c.req.path) && isLoopbackAddress(identity.clientAddress(c))) {
+      // Không phiên (hoặc phiên sai) vẫn qua. Có phiên hợp lệ thì gắn người dùng để cổng phân quyền (030) xét như route thường.
+      const probeUser = resolveRequestUser(c, identity);
+      if (probeUser) setCurrentUser(c, probeUser);
+      return null;
+    }
     if (identity.authState.current() === "setup_required") return c.json({ error: "setup_required" }, 401);
     const user = resolveRequestUser(c, identity);
     if (!user) return c.json({ error: "unauthenticated" }, 401);

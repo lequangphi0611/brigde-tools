@@ -3,6 +3,7 @@ import type { AuthState } from "../../contexts/identity-access/application/auth-
 import type { ChangePassword } from "../../contexts/identity-access/application/change-password.ts";
 import type { LogIn } from "../../contexts/identity-access/application/log-in.ts";
 import type { LogOut } from "../../contexts/identity-access/application/log-out.ts";
+import type { ReadUserAccess } from "../../contexts/identity-access/application/read-user-access.ts";
 import type { ResolveSession } from "../../contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "../../contexts/identity-access/application/server-github-login.port.ts";
 import type { SetUpFirstAdmin } from "../../contexts/identity-access/application/set-up-first-admin.ts";
@@ -15,6 +16,8 @@ export interface IdentityApiDeps {
   readonly logOut: LogOut;
   readonly changePassword: ChangePassword;
   readonly resolveSession: ResolveSession;
+  /** Quyền của người dùng (030): cổng phân quyền và `GET /api/session` đọc mỗi request. */
+  readonly readAccess: ReadUserAccess;
   readonly serverLogin: ServerGitHubLogin;
   /** Tên cookie phiên (`bt_session_<port>`). */
   readonly cookieName: string;

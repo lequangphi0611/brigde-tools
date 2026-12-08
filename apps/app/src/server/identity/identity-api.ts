@@ -4,6 +4,7 @@ import { parseUsername } from "../../contexts/identity-access/domain/username.ts
 import type { ApiRouter } from "../api-route.ts";
 import { authLine } from "./auth-line.ts";
 import { isLoopbackAddress } from "./client-address.ts";
+import { accessDtoOf } from "./access-dto.ts";
 import { currentUserOf } from "./current-user.ts";
 import type { IdentityApiDeps } from "./identity-deps.ts";
 import { sessionClearCookie, sessionSetCookie } from "./session-cookie.ts";
@@ -31,7 +32,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
   api.route("GET", "/api/session", { tool: "app", access: "read", public: true }, (c) => {
     if (identity.authState.current() === "setup_required") return c.json({ state: "setup_required", setupAllowedHere: isLoopbackAddress(addressOf(c)) });
     const user = resolveRequestUser(c, identity);
-    return c.json(user ? { state: "authenticated", user: { username: user.username, role: user.role } } : { state: "anonymous" });
+    return c.json(user ? { state: "authenticated", user: { username: user.username, role: user.role }, access: accessDtoOf(identity.readAccess.of(user)) } : { state: "anonymous" });
   });
 
   api.route("POST", "/api/session", { tool: "app", access: "write", public: true }, async (c) => {
@@ -42,7 +43,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
     if (result.ok) {
       identity.log(authLine.login(result.userId));
       withCookie(c, result.sessionToken);
-      return c.json({ user: result.user });
+      return c.json({ user: result.user, access: accessDtoOf(identity.readAccess.of({ userId: result.userId, role: result.user.role })) });
     }
     if (result.error === "setup_required") return c.json({ error: "setup_required" }, 409);
     identity.log(authLine.loginFail(result.error, from));
@@ -79,7 +80,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
     if (!result.ok) return c.json({ error: result.error }, result.error === "already_set_up" ? 409 : 400);
     identity.log(authLine.setup(result.userId));
     withCookie(c, result.sessionToken);
-    return c.json({ user: result.user }, 201);
+    return c.json({ user: result.user, access: accessDtoOf(identity.readAccess.of({ userId: result.userId, role: result.user.role })) }, 201);
   });
 
   api.route("PUT", "/api/account/password", { tool: "app", access: "self" }, async (c) => {

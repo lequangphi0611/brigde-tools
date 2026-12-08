@@ -96,6 +96,10 @@ import { LogIn } from "./contexts/identity-access/application/log-in.ts";
 import { LogOut } from "./contexts/identity-access/application/log-out.ts";
 import { LoginThrottle } from "./contexts/identity-access/application/login-throttle.ts";
 import type { PasswordHasher } from "./contexts/identity-access/application/password-hasher.port.ts";
+import { ReadUserAccess } from "./contexts/identity-access/application/read-user-access.ts";
+import { SetUserAccess } from "./contexts/identity-access/application/set-user-access.ts";
+import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
+import { GRANTABLE_TOOLS } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
 import type { SessionRepository } from "./contexts/identity-access/application/session-repository.port.ts";
@@ -205,6 +209,8 @@ export interface WiredIdentity {
   tokens: SessionTokens;
   hasher: PasswordHasher;
   throttle: LoginThrottle;
+  /** Đặt quyền truy cập tool/project (030): harness dùng; 059 và 033 sẽ dùng ở nhánh thật. */
+  setUserAccess: SetUserAccess;
 }
 
 /** Identity & Access (029): use case + repository SQLite, giới hạn đăng nhập sai trong bộ nhớ dùng `Clock`. */
@@ -213,6 +219,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
   const sessions = new SqliteSessionRepository(w.storage);
   const tokens = new CryptoSessionTokens();
   const throttle = new LoginThrottle(w.clock);
+  const userAccess = new SqliteUserAccessRepository(w.storage);
   const base = { accounts, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, clock: w.clock };
   const api: IdentityApiDeps = {
     authState: new AuthState(accounts),
@@ -221,12 +228,14 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     logOut: new LogOut(sessions),
     changePassword: new ChangePassword({ ...base, throttle }),
     resolveSession: new ResolveSession({ sessions, accounts, tokens, clock: w.clock }),
+    readAccess: new ReadUserAccess({ access: userAccess, catalog: GRANTABLE_TOOLS }),
     serverLogin: w.serverLogin,
     cookieName: sessionCookieName(w.port),
     clientAddress: w.clientAddress ?? clientAddressOf,
     log: w.log,
   };
-  return { api, accounts, sessions, tokens, hasher: w.hasher, throttle };
+  const setUserAccess = new SetUserAccess({ accounts, access: userAccess, unitOfWork: w.unitOfWork, clock: w.clock, catalog: GRANTABLE_TOOLS });
+  return { api, accounts, sessions, tokens, hasher: w.hasher, throttle, setUserAccess };
 }
 
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
