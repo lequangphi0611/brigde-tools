@@ -148,12 +148,12 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 |---|---|---|---|---|---|
 | 049 | (Bugfix) Sidebar shell cuộn theo nội dung → sidebar cố định, chỉ vùng nội dung cuộn, để chuyển tool dễ | shell (UI) | có | S | – |
 | 051 | (Bugfix) Bảng trong body/comment issue bị ngắt dòng giữa từ (theo ký tự), khó đọc → giữ chữ trong ô, bảng rộng thì cuộn ngang | Tracking (UI) | có | S | 008 |
-| 048 | **Phạm vi project dùng chung:** user chọn tập n project đang theo dõi; Inbox và Backlog cùng dùng phạm vi này (hiện lọc `?project=` riêng từng màn nên qua Backlog ra project khác); đổi được bất cứ lúc nào; lưu ở server. Là nền cho platform 031 (phạm vi của member = tập board admin cấp; sau này member có key tự thêm project). Đổi hành vi đã khoá của 010/023 (`?project=`) → cần user duyệt re-lock. Câu hỏi cho analyst: Backlog thành hợp của n board hay chọn một board trong phạm vi; lưu theo người (khi có auth) hay một giá trị chung trước | Tracking | có | M | 010, 023 |
+| 048 | **Một project đang xem, dùng chung cho mọi màn** (replan 2026-12-08, user chốt: thay "tập n project"): tập board được phép xem vẫn là n (hôm nay = mọi project đang theo dõi; sau 031 = board admin cấp), nhưng Inbox, Backlog (và các màn theo board về sau) xem **một project tại một thời điểm**, giữ nguyên khi chuyển màn, đổi bằng bộ chọn project; lưu ở server. Hiện Inbox xem tất cả và lọc `?project=` riêng từng màn nên qua Backlog ra project khác. Là nền cho 031 (member đổi trong tập board được cấp; sau này member có key tự thêm project). Đổi hành vi đã khoá của 010/023 (`?project=`) → cần user duyệt re-lock. Câu hỏi cho analyst: Inbox có giữ lựa chọn "Tất cả project" không; lưu theo người (khi có auth) hay một giá trị chung trước | Tracking | có | M | 010, 023 |
 | 050 | Inbox nhóm theo ngày để dễ tra cứu. Câu hỏi cho analyst: nhóm theo ngày cập nhật issue hay ngày có bản dịch; tương tác với trần 100 dòng và lọc/tìm của 010; có thể đụng e2e đã khoá của Inbox | Tracking (UI) | có | S–M | 048 |
 
 ## Sau MVP — epic platform và tool prompt-coach (approved 2026-12-05)
 
-- **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng: 028a → 028b → 029 → 030 → 031 → 032; 034 song song sau 028b; 035 sau 034 + 029.
+- **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng: 028a → 028b → 029 → 030 → 031 → 032 (032 cần thêm 052); 034 song song sau 028b; 035 sau 034 + 029.
 - **Tool prompt-coach** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) làm song song được ngay; M1 trở đi cần AI core (034, 035) và đăng nhập (029–031).
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
@@ -163,11 +163,24 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 | 029 | Tài khoản, đăng nhập, phiên phía server; onboarding admin lần đầu chỉ từ máy server; tự đổi mật khẩu, buộc đổi sau khi được đặt lại | Identity & Access | có | M | 028b |
 | 030 | Quyền theo tool + board; CLI `bridge-tools.cmd user …` (cũng là lối khôi phục cuối khi admin quên mật khẩu) | Identity & Access | ít | M | 029 |
 | 031 | Translator chỉ xem cho member (lọc board ở server, ẩn thao tác ghi, không đổi trạng thái đọc của admin) | Tracking + Identity & Access | có | M | 030, 048 |
-| 032 | Mở truy cập LAN chỉ HTTP; bảng kiểm "máy khác mở được" | hạ tầng + vận hành | ít | S | 031 |
+| 052 | Đẩy thay đổi bằng SSE + SharedWorker (một kết nối cho mọi tab), poll chậm dự phòng; thay poll 3 giây trước khi mở LAN | hạ tầng web + server | ít | M | 028b |
+| 032 | Mở truy cập LAN chỉ HTTP; bảng kiểm "máy khác mở được" | hạ tầng + vận hành | ít | S | 031, 052 |
 | 033 | Trang quản trị tài khoản, nhiều admin đặt lại mật khẩu cho nhau (cắt được) | Identity & Access | có | M | 030 |
 | 034 | AI core: chẩn đoán LiteLLM công ty, port LLM dùng chung, adapter, fake | AI | – | M | 028b |
 | 035 | Virtual key theo tài khoản: che như mật khẩu, mã hoá khi lưu, mất khoá chủ → nhập lại; URL proxy mặc định do admin đặt | AI + Identity & Access | có | M | 034, 029 |
 | 036–047 | Prompt-coach, xem roadmap của tool | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, 034, 035 |
+
+
+## Xem sub-issue và pin issue song song — sau platform M2 (approved 2026-12-08)
+
+Chi tiết: [epics/issue-split-view.md](epics/issue-split-view.md). Làm sau 032 (platform M2). Đường găng: 053 → 054 → 055 → 056.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 053 | Spike sub-issue trên GHES 3.20: có field `subIssues`/`parent` không, đếm con ngoài board/repo, đo thời gian quét; kết quả quyết định có làm 054 | Tracking (CLI) | – | S | 032 |
+| 054 | Lưu quan hệ cha/con; danh sách sub-issue trong popup và trang issue (con ngoài board chỉ thẻ + link GitHub) | Tracking | có | M | 053 |
+| 055 | Hai popup song song cha \| con, mỗi popup giữ Việt \| Nhật; trạng thái trên URL; màn hẹp co lại rồi gập popup neo | Tracking (UI) | có | M | 054, 027 |
+| 056 | Pin một issue (chỉ trong trang hiện tại, chuyển trang/F5 là mất); khi có pin, mở issue khác hiện cạnh issue đã pin | Tracking (UI) | có | S | 055 |
 
 ---
 
