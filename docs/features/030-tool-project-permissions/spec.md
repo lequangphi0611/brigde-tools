@@ -324,11 +324,32 @@ Scenario: AC-22 Bảng kiểm Windows (thủ công, không chặn merge)
 - ADR: **ADR-0031 (Proposed)** `docs/architecture/adr/0031-tool-project-grants-route-authorization.md` (bổ sung ADR-0017 phần quyền, trả nợ ADR-0029). ADR-0029 thêm dòng hệ quả đã thực hiện khi implement xong.
 
 ## UI (nếu có)
-Chờ bước design. Đầu vào cho designer:
-- **Trang chưa được cấp quyền** (`no-access-page` trên `main` của `PageLayout`, trong shell, có sidebar): hai biến thể (a) member chưa có tool nào (mở `/`), (b) mở route của một tool không được cấp (nêu tên tool, vd. "Issue Translator"). Một `h1`, câu hướng dẫn liên hệ admin, link "Tài khoản" tuỳ chọn. Không có nút gọi API của tool.
-- **Sidebar khi không có tool nào hiển thị**: nhóm "Công cụ" ẩn hay hiện câu trống (designer chọn); khối người dùng 029 giữ nguyên vị trí; không chuông, không ô project đang xem. Không đổi gì sidebar của admin (ràng buộc e2e `008` AC-31/32, `048`, `049`).
-- `/account`: `account-role` đã có "Thành viên" cho member (029), không đổi. Danh sách quyền trên `/account` không thuộc 030.
-- Copy đề xuất: (a) h1 "Chưa có tool nào" + "Tài khoản của bạn chưa được cấp tool nào. Liên hệ admin để được cấp quyền."; (b) h1 "Không có quyền truy cập" + "Bạn chưa được cấp quyền dùng {tên tool}. Liên hệ admin nếu bạn cần dùng."
+Canvas (GATE 2 duyệt 2026-12-08 bởi orchestrator): https://claude.ai/artifact/WHvUcMuq2NcwyXyJvmJp3p — 7 artboard (no-tools: main/deep link/dark/720px; tool-denied minh hoạ; /account member rộng/hẹp).
+
+### Màn hình
+- **`no-access-page`** (cùng mẫu `NotFoundPage`): `PageLayout data-testid="no-access-page"` với `data-reason="no-tools" | "tool"` và `data-tool="<id>"` (khi `tool`); thanh trên để trống (một `h1` duy nhất); trong `PageMessage` (tối đa `--measure`): `h1` `t-title-page`, câu chính `t-body`, dòng phụ `PageMessageMuted`, link `t-ui` màu `--ai` tới `/account`. Không nút gọi API tool, không mục nav nào `aria-current`. Không vẽ loading (guard chờ `GET /api/session` không render gì).
+- **Quy tắc biến thể:** `access.tools` rỗng → (a) ở mọi route của tool (kể cả `/`, deep link, URL giữ nguyên); có tool nhưng không có tool của route → (b). Hôm nay danh mục chỉ có translator nên (b) chỉ kiểm bằng unit (hàm chọn copy), không e2e.
+- **Sidebar member không có tool:** không chuông, không `sidebar-project`; giữ `nav aria-label="Điều hướng"`, nhãn "Công cụ" và dòng `t-meta` `--ink-muted` "Không có tool" (`sidebar-no-tools`) thay cho `ul` rỗng; khối người dùng 029 ghim đáy. Hẹp < 900px: nhãn "Công cụ" ẩn như cũ, "Không có tool" vẫn hiện; khối người dùng cần `margin-left: auto` **chỉ khi không có chuông** (vd. `.sidebar:not(:has(.bell)) .user` hoặc class).
+- **Sidebar admin:** không đổi DOM. Sau implement chạy lại 008 AC-31/32, 048 AC-24 (đổi CSS `.user`).
+- **`/account` member:** bố cục 029, `account-role` = "Thành viên", `sidebar-account` `aria-current="page"`.
+
+### Copy chốt
+| Chỗ | Copy |
+|---|---|
+| (a) h1 | Chưa có tool nào |
+| (a) câu chính | Tài khoản của bạn chưa được cấp tool nào. Liên hệ admin để được cấp quyền. |
+| (b) h1 | Không có quyền truy cập |
+| (b) câu chính | Bạn chưa được cấp quyền dùng {tên tool}. Liên hệ admin nếu bạn cần dùng. ({tên tool} = `ToolDefinition.name`) |
+| Dòng phụ (a, b) | Khi admin đã cấp quyền, tải lại trang này để thấy tool. |
+| Link (a, b) | Mở trang Tài khoản |
+| Sidebar nhóm trống | Không có tool |
+| `/account` vai trò | Thành viên |
+
+### data-testid
+`no-access-page` (trên `main`, có `data-reason`, `data-tool`), `no-access-account`, `sidebar-no-tools`; giữ `app-sidebar`, `sidebar-user`, `sidebar-account`, `sidebar-logout`, `account-page`, `account-role`.
+
+### Quyết định GATE 2 (orchestrator)
+Giữ cả 5 khuyến nghị của designer: quy tắc biến thể trên; dòng phụ "tải lại trang" (giải thích AC-18); link "Mở trang Tài khoản"; câu trống "Không có tool" (cố ý khác h1 để `getByText` không trùng); thanh trên trống.
 
 ## Ngoài phạm vi
 - Lọc dữ liệu đọc của translator theo project được cấp (Inbox, Backlog, tìm kiếm, `GET /api/viewing-project`, trang issue/panel, chuông, bộ đếm, hàng đợi), gắn `adminOnly` cho route đọc của translator, ẩn nút ghi, không đánh dấu đã đọc khi không phải admin, màn trống khi member chưa có project (031).
@@ -374,3 +395,4 @@ Chờ bước design. Đầu vào cho designer:
 |---|---|---|
 | 1 Phân tích | 2026-12-08 | Analyst viết spec draft: 22 AC (13 unit, 7 e2e mới, 1 e2e toàn bộ, 1 thủ công), Cần UI: có (ít). Ranh giới 030/031: 030 = lớp route + phía ghi của route `self`, 031 = mọi chỗ đọc của translator. Phát hiện: `DELETE /api/session` và `PUT /api/account/password` cũng phải thành `self` (không thì member không đăng xuất/đổi mật khẩu được); "bỏ CLI quản trị" không có code để bỏ; admin mọi quyền ngầm định giữ e2e cũ xanh. 11 câu hỏi mở, đều có khuyến nghị. Thêm thuật ngữ vào `ubiquitous-language.md`, mục Phân quyền trong `bounded-contexts/identity-access.md`, dòng `context-map.md`, ADR-0031 Proposed |
 | GATE 1 | 2026-12-08 | Orchestrator duyệt thay user (uỷ quyền): chốt 11 câu theo khuyến nghị (030 = lớp route + đường ống `projectScopeOf`, mọi chỗ đọc translator để 031; `adminOnly` có cơ chế, chưa gắn; một mã `403 forbidden`; admin quyền ngầm định; mở rộng `GET /api/session`). Rủi ro 3 chấp nhận: giữa 030 và 031 member có translator đọc được mọi project — chấp nhận vì app chỉ nghe loopback tới 032 và 032 phụ thuộc 031; không phát hành mở LAN trước 031. "CLI 030" trong log GATE 3 của epic là lịch sử, không sửa (CLI khôi phục là 060). Spec → approved |
+| 2 Design / GATE 2 | 2026-12-08 | Canvas https://claude.ai/artifact/WHvUcMuq2NcwyXyJvmJp3p (7 artboard). Orchestrator duyệt, giữ 5 khuyến nghị; thêm testid `no-access-account`, `sidebar-no-tools`, `data-reason`/`data-tool` |
