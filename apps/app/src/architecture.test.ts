@@ -1,0 +1,168 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Kiểm tự động luật import backend (ADR-0028 mục 3 + luật DDD của `apps/app/src/CLAUDE.md`), story 028b, spec D-6.
+ * Mỗi vi phạm in `from → to` (đường dẫn so với `src/`); test so với mảng rỗng.
+ * Context được nhận diện cả ở `contexts/<c>/` (nền tảng) lẫn `tools/<t>/contexts/<c>/` (của tool).
+ */
+const SRC = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(SRC, "../../..");
+
+/** File lắp ráp ở gốc `src/` (không tool nào được import, trừ ngoại lệ L5). */
+const ROOT_FILES = ["composition-root.ts", "main.ts", "main-wiring.ts", "startup.ts", "lifecycle.ts"];
+
+/** Các specifier (mọi kiểu import/export-from/import động) trong một đoạn mã TypeScript; bỏ qua comment. */
+export function extractSpecifiers(text: string): string[] {
+  return ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
+}
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    if (name === "node_modules") return [];
+    const p = path.join(dir, name);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+
+const rel = (abs: string): string => path.relative(SRC, abs).split(path.sep).join("/");
+const codeFiles = walk(SRC).filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"));
+
+/** Import tương đối của một file, đã giải thành đường dẫn so với `src/`. */
+function relativeImports(file: string): string[] {
+  return extractSpecifiers(readFileSync(file, "utf8"))
+    .filter((s) => s.startsWith("."))
+    .map((s) => rel(path.resolve(path.dirname(file), s)));
+}
+
+const edges: Array<{ from: string; to: string }> = codeFiles.flatMap((f) => relativeImports(f).map((to) => ({ from: rel(f), to })));
+
+const violations = (check: (from: string, to: string) => boolean): string[] =>
+  edges.filter((e) => check(e.from, e.to)).map((e) => `${e.from} → ${e.to}`);
+
+const isTest = (p: string): boolean => p.endsWith(".test.ts");
+const inDir = (p: string, dir: string): boolean => p.startsWith(`${dir}/`);
+const toolOf = (p: string): string | undefined => (inDir(p, "tools") ? p.split("/")[1] : undefined);
+const isRootFile = (p: string): boolean => ROOT_FILES.includes(p);
+
+/** `{ id, layer }` của file nằm trong một context (`contexts/<c>/<layer>/` hoặc `tools/<t>/contexts/<c>/<layer>/`). */
+function contextOf(p: string): { id: string; layer: string } | undefined {
+  const m = /^((?:tools\/[^/]+\/)?contexts\/[^/]+)\/(domain|application|infrastructure)(?:\/|$)/.exec(p);
+  return m ? { id: m[1] ?? "", layer: m[2] ?? "" } : undefined;
+}
+
+const isInfrastructure = (p: string): boolean => contextOf(p)?.layer === "infrastructure" || inDir(p, "shared/infrastructure");
+
+describe("bộ trích import (AC-11)", () => {
+  it("lấy đủ 6 specifier, bỏ chuỗi trong comment", () => {
+    const sample = [
+      'import { a } from "./static.ts";',
+      'import type { B } from "./type-only.ts";',
+      'export { c } from "./re-export.ts";',
+      'export * from "./star.ts";',
+      'const d = await import("./dynamic.ts");',
+      "import {",
+      "  e,",
+      "  f,",
+      '} from "./multi-line.ts";',
+      '// import x from "../comment-line.ts";',
+      '/* import("../comment-block.ts") */',
+      'const s = "../plain-string.ts";',
+    ].join("\n");
+    expect(extractSpecifiers(sample)).toEqual(["./static.ts", "./type-only.ts", "./re-export.ts", "./star.ts", "./dynamic.ts", "./multi-line.ts"]);
+  });
+
+  it("quét đủ nhiều để không pass rỗng", () => {
+    expect(codeFiles.length).toBeGreaterThan(300);
+    expect(edges.length).toBeGreaterThan(1000);
+  });
+});
+
+/** Tạm (bước 1 của 028b): contract test của GitHubGateway còn nằm ở `shared/ports/testing/`, sẽ dời sang `tools/translator/shared/` ở bước 3; bỏ ngoại lệ này khi đó. */
+const TEMP_L1_EXCEPTION = "shared/ports/testing/github-gateway.contract.ts";
+
+describe("luật tầng: shared / nền tảng / tool (ADR-0028)", () => {
+  it("L1 shared/ không import tools/, contexts/, server/, test-harness/, cli/, file gốc", () => {
+    expect(
+      violations(
+        (from, to) =>
+          from !== TEMP_L1_EXCEPTION && inDir(from, "shared") && (["tools", "contexts", "queries", "server", "test-harness", "cli"].some((d) => inDir(to, d)) || isRootFile(to)),
+      ),
+    ).toEqual([]);
+  });
+
+  it("L2 contexts/ (nền tảng) không import tools/", () => {
+    expect(violations((from, to) => inDir(from, "contexts") && inDir(to, "tools"))).toEqual([]);
+  });
+
+  // Bật ở bước 9 của 028b: giữa bước 4 và 6 có trạng thái trung gian hợp lệ nhưng trái luật đích.
+  it.todo("L3 tools/ không import contexts/ gốc");
+
+  it("L4 tools/<a>/ không import tools/<b>/", () => {
+    expect(violations((from, to) => toolOf(from) !== undefined && toolOf(to) !== undefined && toolOf(from) !== toolOf(to))).toEqual([]);
+  });
+
+  it.todo("L5 tools/ chỉ import server/api-route.ts; không import test-harness/, cli/, file gốc (ngoại lệ: tools/<t>/cli/ → composition-root.ts)");
+
+  it("L6 cli/service/ không import tools/ hay contexts/", () => {
+    expect(violations((from, to) => inDir(from, "cli/service") && (inDir(to, "tools") || inDir(to, "contexts")))).toEqual([]);
+  });
+});
+
+describe("luật DDD trong context và read model (L7-L10)", () => {
+  it("L7 domain/ không import application/, infrastructure/, domain context khác, shared/infrastructure, queries/, http/, test-harness/", () => {
+    expect(
+      violations((from, to) => {
+        const f = contextOf(from);
+        if (f?.layer !== "domain") return false;
+        const t = contextOf(to);
+        if (t && (t.layer !== "domain" || t.id !== f.id)) return true;
+        return inDir(to, "shared/infrastructure") || /(^|\/)(queries|http|test-harness)\//.test(to);
+      }),
+    ).toEqual([]);
+  });
+
+  // L8, L9 chỉ áp cho file không phải test: test tích hợp của use case/adapter được dựng sqlite thật và đọc chéo context để seed dữ liệu.
+  it("L8 application/ (không phải test) không import infrastructure/ và không import context khác", () => {
+    expect(
+      violations((from, to) => {
+        const f = contextOf(from);
+        if (f?.layer !== "application" || isTest(from)) return false;
+        const t = contextOf(to);
+        return isInfrastructure(to) || (t !== undefined && t.id !== f.id);
+      }),
+    ).toEqual([]);
+  });
+
+  it("L9 context (không phải test) không import context khác, trừ infrastructure/ -> <C2>/application/*.port.ts (port đọc)", () => {
+    expect(
+      violations((from, to) => {
+        const f = contextOf(from);
+        const t = contextOf(to);
+        if (!f || !t || f.id === t.id || isTest(from)) return false;
+        const readPort = f.layer === "infrastructure" && t.layer === "application" && /\.port\.ts$/.test(to);
+        return !readPort;
+      }),
+    ).toEqual([]);
+  });
+
+  it("L10 queries/ (không phải test) không import infrastructure/ của context", () => {
+    expect(violations((from, to) => /^(tools\/[^/]+\/)?queries\//.test(from) && !isTest(from) && contextOf(to)?.layer === "infrastructure")).toEqual([]);
+  });
+
+  it.todo("L12 không còn context của translator ở contexts/ gốc và không còn queries/ gốc");
+});
+
+describe("script package.json gốc (AC-7)", () => {
+  const pkg = JSON.parse(readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> };
+
+  it("mọi script dạng `tsx <đường dẫn>` trỏ tới file tồn tại", () => {
+    const tsxScripts = Object.entries(pkg.scripts).filter(([, cmd]) => /^tsx\s+\S+/.test(cmd));
+    expect(tsxScripts.map(([name]) => name)).toEqual(expect.arrayContaining(["translate-issue", "github-check", "toast-check", "service"]));
+    const missing = tsxScripts.filter(([, cmd]) => !existsSync(path.join(REPO_ROOT, /^tsx\s+(\S+)/.exec(cmd)?.[1] ?? ""))).map(([name]) => name);
+    expect(missing).toEqual([]);
+  });
+});
