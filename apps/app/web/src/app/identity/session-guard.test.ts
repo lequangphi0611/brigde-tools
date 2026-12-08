@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionQueryKey, type SessionDto } from "./api.ts";
 import { readSession, sessionGuardTarget } from "./session-guard.ts";
 
-const auth: SessionDto = { state: "authenticated", user: { username: "u", role: "admin" } };
+const auth: SessionDto = { state: "authenticated", user: { username: "u", role: "admin" }, access: { tools: [{ tool: "translator", projects: "all" }] } };
 const anon: SessionDto = { state: "anonymous" };
 const setup: SessionDto = { state: "setup_required", setupAllowedHere: true };
 

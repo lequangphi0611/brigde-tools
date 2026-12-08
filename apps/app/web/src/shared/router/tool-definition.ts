@@ -56,14 +56,16 @@ export interface ToolBell {
 
 /**
  * Khai báo một tool trong shell "Bridge Tools" (ADR-0017). Shell dựng sidebar từ danh sách tool ở `app/tool-registry.ts`;
- * cây route của tool được nối trong `app/router.tsx`. Sau này lọc theo quyền của người xem.
+ * cây route của tool được nối trong `app/router.tsx`. Sidebar lọc theo quyền của người xem bằng `visibleTools` (030).
  */
 export interface ToolDefinition {
   readonly id: string;
   readonly name: string;
   readonly icon: ComponentType;
   readonly nav: readonly ToolNavItem[];
-  /** Tuỳ chọn: chuông chưa đọc trên shell. Chỉ tool đầu tiên có trường này được vẽ. */
+  /** Tool hệ thống (030): chỉ admin thấy, không bao giờ cấp được (058 dùng cho khu Quản trị). */
+  readonly system?: true;
+  /** Tuỳ chọn: chuông chưa đọc trên shell. Chỉ tool hiển thị đầu tiên có trường này được vẽ. */
   readonly bell?: ToolBell;
   /** Tuỳ chọn: phần đầu sidebar, dưới dòng thương hiệu và trên nhóm "Công cụ" (vd. ô project đang xem, 048). Component tự lo dữ liệu và tự trả `null` khi không có gì để hiện. Chỉ tool đầu tiên có trường này được vẽ. */
   readonly sidebarHeader?: ComponentType;

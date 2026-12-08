@@ -1,6 +1,8 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { NavBadge, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import { IconPause, IconWarn } from "../../shared/ui/Icons.tsx";
+import { visibleTools } from "../identity/tool-access.ts";
+import { useSession } from "../identity/use-session.ts";
 import { UserBlock } from "../identity/UserBlock.tsx";
 import { Bell } from "./Bell.tsx";
 import styles from "./Sidebar.module.css";
@@ -65,8 +67,9 @@ function NavLinkView({ item, badge }: { readonly item: ToolNavItem; readonly bad
   );
 }
 
-/** Sidebar: thương hiệu + nhóm "Công cụ", mỗi tool một mục với các trang con. */
-export function Sidebar({ tools }: SidebarProps) {
+/** Sidebar: thương hiệu + nhóm "Công cụ", mỗi tool hiển thị với người dùng (030) một mục với các trang con. Không có tool nào thì dòng "Không có tool", không chuông, không ô project. */
+export function Sidebar({ tools: allTools }: SidebarProps) {
+  const tools = visibleTools(allTools, useSession());
   const bell = tools.find((t) => t.bell !== undefined)?.bell;
   const Header = tools.find((t) => t.sidebarHeader !== undefined)?.sidebarHeader;
   return (
@@ -87,6 +90,9 @@ export function Sidebar({ tools }: SidebarProps) {
       ) : null}
       <nav className={styles.nav} aria-label="Điều hướng">
         <p className={`${styles.group} t-label`} id="nav-tools-label">Công cụ</p>
+        {tools.length === 0 ? (
+          <p className={`${styles.empty} t-meta`} data-testid="sidebar-no-tools">Không có tool</p>
+        ) : (
         <ul className={styles.list} aria-labelledby="nav-tools-label">
           {tools.map((tool) => {
             const ToolIcon = tool.icon;
@@ -107,8 +113,9 @@ export function Sidebar({ tools }: SidebarProps) {
             );
           })}
         </ul>
+        )}
       </nav>
-      <UserBlock />
+      <UserBlock pushRight={!bell} />
     </div>
   );
 }

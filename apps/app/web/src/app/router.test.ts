@@ -1,6 +1,8 @@
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 import { issuePanelNav } from "../tools/translator/features/issue-reader/index.ts";
+import { ToolAccessDenied } from "../shared/router/tool-guard.ts";
+import { sessionQueryKey } from "./identity/api.ts";
 import { queryClient } from "./query-client.ts";
 import { routeTree } from "./router.tsx";
 
@@ -96,5 +98,36 @@ describe("route của Issue Translator (URL đã khoá bởi toast ADR-0005 và 
         fetchSpy.mockRestore();
       }
     });
+  });
+});
+
+describe("guard theo tool (030)", () => {
+  const member = (tools: Array<{ tool: string; projects: string[] }>) =>
+    queryClient.setQueryData(sessionQueryKey, { state: "authenticated", user: { username: "m", role: "member" }, access: { tools } });
+
+  it.each(["/", "/backlog", "/queue", "/status", "/onboarding", "/projects/new", "/issues/I_A"])("%s: member không tool → ToolAccessDenied, không gọi API, URL giữ nguyên", async (path) => {
+    member([]);
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      const { router } = await load(path);
+      const error = router.state.matches.find((m) => m.status === "error")?.error;
+      expect(error).toBeInstanceOf(ToolAccessDenied);
+      expect(router.state.location.pathname).toBe(path.split("?")[0]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      queryClient.clear();
+    }
+  });
+
+  it("route nền tảng /account không bị chặn", async () => {
+    member([]);
+    try {
+      const { router, routeId } = await load("/account");
+      expect(routeId).toBe("/account");
+      expect(router.state.matches.some((m) => m.status === "error")).toBe(false);
+    } finally {
+      queryClient.clear();
+    }
   });
 });

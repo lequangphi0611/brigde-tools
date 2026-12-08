@@ -1,30 +1,23 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useMatchRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { IconLogout, IconUser } from "../../shared/ui/Icons.tsx";
-import { deleteSession, fetchSession, sessionQueryKey, type SessionDto } from "./api.ts";
+import { deleteSession, sessionQueryKey, type SessionDto } from "./api.ts";
+import { useSession } from "./use-session.ts";
 import styles from "./UserBlock.module.css";
 
 /**
  * Khối người dùng cuối sidebar (029): username, link "Tài khoản", nút "Đăng xuất". Dưới 900px cùng DOM nhưng chỉ còn hai nút icon
- * (nhãn chuyển `sr-only` bằng CSS).
+ * (nhãn chuyển `sr-only` bằng CSS). `pushRight`: hẹp, không có chuông đẩy khối sang phải thì khối tự đẩy (030).
  */
-export function UserBlock() {
+export function UserBlock({ pushRight = false }: { readonly pushRight?: boolean }) {
   const router = useRouter();
   const client = useQueryClient();
   const matchRoute = useMatchRoute();
   const [busy, setBusy] = useState(false);
-  const session = useQuery({
-    queryKey: sessionQueryKey,
-    queryFn: async () => {
-      const r = await fetchSession();
-      if (!r.ok) throw new Error("session unavailable");
-      return r.data;
-    },
-    staleTime: Infinity,
-  });
-  if (session.data?.state !== "authenticated") return null;
-  const username = session.data.user.username;
+  const session = useSession();
+  if (session?.state !== "authenticated") return null;
+  const username = session.user.username;
   const onAccount = matchRoute({ to: "/account" }) !== false;
 
   const logout = async (): Promise<void> => {
@@ -40,7 +33,7 @@ export function UserBlock() {
   };
 
   return (
-    <section className={styles.user} aria-label="Người dùng">
+    <section className={pushRight ? `${styles.user} ${styles.pushRight}` : styles.user} aria-label="Người dùng">
       <span className={styles.who}>
         <span className={styles.dot} aria-hidden="true">{username.slice(0, 1).toUpperCase()}</span>
         <span className={`${styles.name} t-ui`} data-testid="sidebar-user">{username}</span>

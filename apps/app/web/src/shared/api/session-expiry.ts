@@ -11,11 +11,23 @@ export function sessionLostReason(status: number, body: unknown): SessionLost | 
   return code === "unauthenticated" || code === "setup_required" ? code : null;
 }
 
+/** 403 `forbidden` của cổng phân quyền (030): quyền đã đổi giữa chừng. Mã khác (vd. `forbidden_host`) không tính. */
+export function accessLostReason(status: number, body: unknown): "forbidden" | null {
+  if (status !== 403 || typeof body !== "object" || body === null) return null;
+  return (body as { error?: unknown }).error === "forbidden" ? "forbidden" : null;
+}
+
 let handler: ((reason: SessionLost) => void) | null = null;
+let accessHandler: (() => void) | null = null;
 let installed = false;
 
 export function onSessionLost(cb: (reason: SessionLost) => void): void {
   handler = cb;
+}
+
+/** `app/` đăng ký: gọi khi một lời gọi `/api/*` nhận 403 `forbidden` (đọc lại phiên, chạy lại guard). */
+export function onAccessLost(cb: () => void): void {
+  accessHandler = cb;
 }
 
 /** Chỉ request cùng origin tới `/api/*`, trừ `DELETE /api/session` (đăng xuất phiên đã chết không báo mất phiên lần hai). */
@@ -43,6 +55,10 @@ export function installSessionExpiryInterceptor(): void {
       const body: unknown = await res.clone().json().catch(() => null);
       const reason = sessionLostReason(res.status, body);
       if (reason !== null) handler?.(reason);
+    }
+    if (res.status === 403 && isWatchedRequest(args[0], args[1])) {
+      const body: unknown = await res.clone().json().catch(() => null);
+      if (accessLostReason(res.status, body) !== null) accessHandler?.();
     }
     return res;
   };

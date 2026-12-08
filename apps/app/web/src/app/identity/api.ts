@@ -4,7 +4,18 @@ import type { QueryClient } from "@tanstack/react-query";
 export type SessionDto =
   | { readonly state: "setup_required"; readonly setupAllowedHere: boolean }
   | { readonly state: "anonymous" }
-  | { readonly state: "authenticated"; readonly user: UserDto };
+  | { readonly state: "authenticated"; readonly user: UserDto; readonly access: AccessDto };
+
+/** "Được gì" (030, D-4): tool được dùng; `projects` = `"all"` (admin) hoặc danh sách project được cấp, vắng khi tool không theo project. Tool hệ thống không liệt kê (suy từ `role`). */
+export interface AccessDto {
+  readonly tools: ReadonlyArray<{ readonly tool: string; readonly projects?: "all" | readonly string[] }>;
+}
+
+/** Thân `POST /api/session` (200) và `POST /api/setup` (201). */
+export interface SignedInDto {
+  readonly user: UserDto;
+  readonly access: AccessDto;
+}
 
 export interface UserDto {
   readonly username: string;
@@ -50,16 +61,16 @@ async function call<T>(method: string, url: string, body: unknown, pick: (json: 
 
 export const fetchSession = (): Promise<CallResult<SessionDto>> => call("GET", "/api/session", undefined, (j) => j as SessionDto);
 export const fetchSetupInfo = (): Promise<CallResult<SetupInfoDto>> => call("GET", "/api/setup", undefined, (j) => j as SetupInfoDto);
-export const postSetup = (username: string, password: string): Promise<CallResult<{ user: UserDto }>> =>
-  call("POST", "/api/setup", { username, password }, (j) => j as { user: UserDto });
-export const postLogin = (username: string, password: string): Promise<CallResult<{ user: UserDto }>> =>
-  call("POST", "/api/session", { username, password }, (j) => j as { user: UserDto });
+export const postSetup = (username: string, password: string): Promise<CallResult<SignedInDto>> =>
+  call("POST", "/api/setup", { username, password }, (j) => j as SignedInDto);
+export const postLogin = (username: string, password: string): Promise<CallResult<SignedInDto>> =>
+  call("POST", "/api/session", { username, password }, (j) => j as SignedInDto);
 export const deleteSession = (): Promise<CallResult<null>> => call("DELETE", "/api/session", {}, () => null);
 export const putPassword = (currentPassword: string, newPassword: string): Promise<CallResult<null>> =>
   call("PUT", "/api/account/password", { currentPassword, newPassword }, () => null);
 
 /** Đặt phiên vào cache sau khi đăng nhập/thiết lập thành công (guard dùng lại, không gọi lại server). */
-export function setAuthenticated(client: QueryClient, user: UserDto): void {
-  const session: SessionDto = { state: "authenticated", user };
+export function setAuthenticated(client: QueryClient, signedIn: SignedInDto): void {
+  const session: SessionDto = { state: "authenticated", user: signedIn.user, access: signedIn.access };
   client.setQueryData<SessionDto>(sessionQueryKey, session);
 }

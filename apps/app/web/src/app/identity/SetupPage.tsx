@@ -92,7 +92,7 @@ function SetupForm({ suggestedUsername }: { readonly suggestedUsername: string |
     const result = await postSetup(username.trim(), password);
     setPending(false);
     if (result.ok) {
-      setAuthenticated(client, result.data.user);
+      setAuthenticated(client, result.data);
       router.history.push("/");
       return;
     }

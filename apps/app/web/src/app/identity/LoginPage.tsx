@@ -40,7 +40,7 @@ export function LoginPage() {
     const result = await postLogin(username.trim(), password);
     setPending(false);
     if (result.ok) {
-      setAuthenticated(client, result.data.user);
+      setAuthenticated(client, result.data);
       router.history.push(safeRedirect(redirect));
       return;
     }
