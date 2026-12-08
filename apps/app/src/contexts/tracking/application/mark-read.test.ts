@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import type { TranslationReady } from "../../../shared/events/translation-events.ts";
+import type { TranslationReady } from "../../../tools/translator/shared/events/translation-events.ts";
 import { InProcessEventBus } from "../../../shared/infrastructure/events/in-process-event-bus.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { trackedProjectId, type StoredIssue } from "../domain/issue.ts";

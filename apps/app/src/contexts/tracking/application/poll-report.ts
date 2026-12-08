@@ -1,4 +1,4 @@
-import type { GitHubFailureReason, ProjectScan } from "../../../shared/ports/github-gateway.port.ts";
+import type { GitHubFailureReason, ProjectScan } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 
 /** Số đếm của một chu kỳ; `PollCycle` tự đếm (không dùng `detailStats` của adapter). */
 export interface PollStats {

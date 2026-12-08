@@ -1,4 +1,4 @@
-import type { TranslationReady } from "../../../shared/events/translation-events.ts";
+import type { TranslationReady } from "../../../tools/translator/shared/events/translation-events.ts";
 import { onTranslationReady } from "../domain/read-state.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
 

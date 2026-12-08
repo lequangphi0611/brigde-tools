@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { FakeTranslator, TranslationFailure, type TranslationRequest, type TranslationResult, type Translator } from "@app/core-translate";
-import type { TranslationReady } from "../../../shared/events/translation-events.ts";
+import type { TranslationReady } from "../../../tools/translator/shared/events/translation-events.ts";
 import { InProcessEventBus } from "../../../shared/infrastructure/events/in-process-event-bus.ts";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";

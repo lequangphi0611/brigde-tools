@@ -16,7 +16,7 @@ import { loadMigrations } from "./shared/infrastructure/sqlite/migrations.ts";
 import { createApp } from "./server/app.ts";
 import { createLifecycle } from "./lifecycle.ts";
 import { RecordingNotifier } from "./test-harness/fakes.ts";
-import type { Notifier } from "./shared/ports/notifier.port.ts";
+import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 
 let dir: string;
 /** Các test dựng lại nhánh thật trong cùng process không kiểm khoá (007a có test riêng). */

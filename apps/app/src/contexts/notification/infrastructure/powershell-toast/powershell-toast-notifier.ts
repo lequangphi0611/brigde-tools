@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { ToastFailure, type Notifier, type Toast } from "../../../../shared/ports/notifier.port.ts";
+import { ToastFailure, type Notifier, type Toast } from "../../../../tools/translator/shared/ports/notifier.port.ts";
 import { buildToastXml } from "./build-toast-xml.ts";
 import { encodedToastScript } from "./toast-script.ts";
 

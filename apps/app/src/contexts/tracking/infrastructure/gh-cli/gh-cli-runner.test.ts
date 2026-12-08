@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { contractFixture } from "../../../../shared/ports/testing/github-gateway.contract.ts";
-import { GitHubFailure, type GitHubFailureReason } from "../../../../shared/ports/github-gateway.port.ts";
+import { contractFixture } from "../../../../tools/translator/shared/ports/testing/github-gateway.contract.ts";
+import { GitHubFailure, type GitHubFailureReason } from "../../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { DEFAULT_GH_CLI_CONFIG, runGhCli, treeKillCommand, type GhCliConfig, type GhGraphqlRequest } from "./gh-cli-runner.ts";
 
 const FAKE = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-gh.mjs");

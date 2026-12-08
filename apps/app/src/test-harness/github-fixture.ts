@@ -1,4 +1,4 @@
-import type { GitHubIssueSnapshot, ProjectRef } from "../shared/ports/github-gateway.port.ts";
+import type { GitHubIssueSnapshot, ProjectRef } from "../tools/translator/shared/ports/github-gateway.port.ts";
 
 /**
  * Dữ liệu một board Projects v2 giả. Dùng chung cho `FakeGitHub` (trong bộ nhớ) và `fake-gh.mjs` (mức process)

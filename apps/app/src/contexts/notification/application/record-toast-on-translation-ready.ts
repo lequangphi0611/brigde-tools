@@ -1,4 +1,4 @@
-import type { TranslationReady } from "../../../shared/events/translation-events.ts";
+import type { TranslationReady } from "../../../tools/translator/shared/events/translation-events.ts";
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import { toastDecision } from "../domain/toast-kind.ts";
 import type { ToastRepository } from "./toast-repository.port.ts";

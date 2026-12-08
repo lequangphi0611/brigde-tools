@@ -1,4 +1,4 @@
-import { ToastFailure, type Notifier } from "../../shared/ports/notifier.port.ts";
+import { ToastFailure, type Notifier } from "../../tools/translator/shared/ports/notifier.port.ts";
 
 export const USAGE = `Cách dùng:
   pnpm -s toast-check [--port <n>]

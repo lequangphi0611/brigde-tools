@@ -1,4 +1,4 @@
-import type { Toast } from "../../../shared/ports/notifier.port.ts";
+import type { Toast } from "../../../tools/translator/shared/ports/notifier.port.ts";
 
 export const TOAST_TITLE_MAX = 200;
 export const TOAST_PROJECT_MAX = 100;

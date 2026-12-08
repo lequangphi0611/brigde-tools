@@ -1,4 +1,4 @@
-import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type ProjectDescription } from "../../../shared/ports/github-gateway.port.ts";
+import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type ProjectDescription } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { sameProjectRef } from "../domain/project-ref.ts";
 import type { ProjectSource } from "../domain/issue.ts";
 import { parseProjectUrl, type ParsedProjectRef, type ParseProjectUrlFailure } from "../domain/parse-project-url.ts";

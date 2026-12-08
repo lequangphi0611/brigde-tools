@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PowerShellToastNotifier } from "../../contexts/notification/infrastructure/powershell-toast/powershell-toast-notifier.ts";
-import { ToastFailure, type Notifier } from "../../shared/ports/notifier.port.ts";
+import { ToastFailure, type Notifier } from "../../tools/translator/shared/ports/notifier.port.ts";
 import { runToastCheck } from "./run-toast-check.ts";
 
 const FAKE = fileURLToPath(new URL("../../contexts/notification/infrastructure/powershell-toast/testing/fake-powershell.mjs", import.meta.url));

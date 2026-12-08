@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
+import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { FakeGitHub } from "../../../test-harness/fakes.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { RecordingEventBus } from "../../../shared/testing/recording-event-bus.ts";

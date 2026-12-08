@@ -8,8 +8,8 @@ import {
   type Translator,
 } from "@app/core-translate";
 import { systemClock, type Clock } from "./shared/ports/clock.port.ts";
-import type { GitHubGateway } from "./shared/ports/github-gateway.port.ts";
-import type { Notifier } from "./shared/ports/notifier.port.ts";
+import type { GitHubGateway } from "./tools/translator/shared/ports/github-gateway.port.ts";
+import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
 import type { Database } from "./shared/infrastructure/sqlite/open-database.ts";
 import { SqliteSettingStore } from "./shared/infrastructure/sqlite/sqlite-setting-store.ts";

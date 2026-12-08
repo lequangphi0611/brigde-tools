@@ -1,4 +1,4 @@
-import type { JobItemReason } from "../../../shared/events/translation-events.ts";
+import type { JobItemReason } from "../../../tools/translator/shared/events/translation-events.ts";
 
 /**
  * Trạng thái đã đọc / chưa đọc của một `Issue` (006b, tracking.md). Thuần: thời gian nhận qua tham số.

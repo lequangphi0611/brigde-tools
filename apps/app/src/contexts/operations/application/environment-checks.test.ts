@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GitHubFailure } from "../../../shared/ports/github-gateway.port.ts";
+import { GitHubFailure } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import type { ClaudeCliCheck } from "../domain/environment-report.ts";
 import { EnvironmentChecks } from "./environment-checks.ts";
 

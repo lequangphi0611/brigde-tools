@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { GitHubFailure, type GitHubFailureReason } from "../../../../shared/ports/github-gateway.port.ts";
+import { GitHubFailure, type GitHubFailureReason } from "../../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { classifyGhFailure } from "./gh-failure.ts";
 
 // Chạy `gh api graphql --input -` (ADR-0010; mẫu runner an toàn của ADR-0003). Không shell, query + biến chỉ đi qua

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
-import { GitHubFailure } from "../../../shared/ports/github-gateway.port.ts";
+import { GitHubFailure } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { FakeGitHub } from "../../../test-harness/fakes.ts";
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
 import { InspectProject } from "./inspect-project.ts";

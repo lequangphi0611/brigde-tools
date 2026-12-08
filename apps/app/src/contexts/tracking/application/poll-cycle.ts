@@ -7,7 +7,7 @@ import {
   type GitHubIssueSnapshot,
   type ProjectRef,
   type ProjectScan,
-} from "../../../shared/ports/github-gateway.port.ts";
+} from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import { scanStatusField, type CloseRule } from "../domain/close-rule.ts";
 import { contentsOf } from "../domain/diff-contents.ts";

@@ -12,7 +12,7 @@ import type { HarnessProjects } from "./harness-projects.ts";
 import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
 import type { TranslationFailureReason } from "@app/core-translate";
-import type { GitHubFailureReason } from "../shared/ports/github-gateway.port.ts";
+import type { GitHubFailureReason } from "../tools/translator/shared/ports/github-gateway.port.ts";
 import type { FakeGitHub, RecordingNotifier } from "./fakes.ts";
 import type { ControllableClock } from "../shared/testing/controllable-clock.ts";
 

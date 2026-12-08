@@ -1,4 +1,4 @@
-import type { IssueTranslationCancelled } from "../../../shared/events/translation-events.ts";
+import type { IssueTranslationCancelled } from "../../../tools/translator/shared/events/translation-events.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
 
 /**

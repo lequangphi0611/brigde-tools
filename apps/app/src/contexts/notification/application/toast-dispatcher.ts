@@ -1,5 +1,5 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
-import { ToastFailure, type Notifier } from "../../../shared/ports/notifier.port.ts";
+import { ToastFailure, type Notifier } from "../../../tools/translator/shared/ports/notifier.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import { buildIssueToast } from "../domain/build-issue-toast.ts";
 import type { ToastErrorCode } from "../domain/toast-kind.ts";

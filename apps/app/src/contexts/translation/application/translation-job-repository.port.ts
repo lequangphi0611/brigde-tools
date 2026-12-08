@@ -1,4 +1,4 @@
-import type { ContentChangeReason } from "../../../shared/events/tracking-events.ts";
+import type { ContentChangeReason } from "../../../tools/translator/shared/events/tracking-events.ts";
 import type { ContentTranslation, JobErrorCode, TranslationJob } from "../domain/translation-job.ts";
 
 /** Thay đổi nội dung cần dịch (lấy từ `ContentChanged`). */

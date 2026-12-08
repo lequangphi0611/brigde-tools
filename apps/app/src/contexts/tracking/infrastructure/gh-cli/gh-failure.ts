@@ -1,4 +1,4 @@
-import type { GitHubFailureReason } from "../../../../shared/ports/github-gateway.port.ts";
+import type { GitHubFailureReason } from "../../../../tools/translator/shared/ports/github-gateway.port.ts";
 
 // Chỉ các mẫu lỗi mạng cụ thể (mã errno, thông điệp Go/Node/TLS); chữ "connect"/"timeout"/"proxy" trần có thể nằm trong nội dung issue.
 const NETWORK_PATTERN =

@@ -1,5 +1,5 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
-import { GitHubFailure, type GitHubGateway } from "../../../shared/ports/github-gateway.port.ts";
+import { GitHubFailure, type GitHubGateway } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import type { ClaudeCliCheck, EnvironmentReport, EnvironmentState, GitHubCheck } from "../domain/environment-report.ts";
 import type { ClaudeCliProbe } from "./claude-cli-probe.port.ts";
 

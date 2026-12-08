@@ -3,7 +3,7 @@ import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storag
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
-import { ToastFailure, type Notifier, type Toast } from "../../../shared/ports/notifier.port.ts";
+import { ToastFailure, type Notifier, type Toast } from "../../../tools/translator/shared/ports/notifier.port.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { SqliteToastRepository } from "../infrastructure/sqlite-toast-repository.ts";
 import type { ToastContent, ToastContentReader } from "./toast-content-reader.port.ts";

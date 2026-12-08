@@ -10,9 +10,9 @@ import {
   type ProjectRef,
   type ProjectScan,
   type ScanOptions,
-} from "../shared/ports/github-gateway.port.ts";
+} from "../tools/translator/shared/ports/github-gateway.port.ts";
 import type { GitHubFixture } from "./github-fixture.ts";
-import type { Notifier, Toast } from "../shared/ports/notifier.port.ts";
+import type { Notifier, Toast } from "../tools/translator/shared/ports/notifier.port.ts";
 
 /** Số item mỗi trang quét, khớp `items(first: 100)` của adapter thật. */
 export const SCAN_PAGE_SIZE = 100;

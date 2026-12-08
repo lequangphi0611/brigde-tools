@@ -1,6 +1,6 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { DomainEventPublisher } from "../../../shared/ports/domain-event-publisher.port.ts";
-import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails } from "../../../shared/ports/github-gateway.port.ts";
+import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import { isListening } from "../domain/issue.ts";
 import { parseIssueUrl } from "../domain/parse-issue-url.ts";

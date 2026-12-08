@@ -4,7 +4,7 @@ import { InProcessEventBus } from "../../../shared/infrastructure/events/in-proc
 import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
+import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { FakeGitHub } from "../../../test-harness/fakes.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { trackedProjectId } from "../../tracking/domain/issue.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FixtureItem, GitHubFixture } from "../../../test-harness/github-fixture.ts";
+import type { FixtureItem, GitHubFixture } from "../../../../../test-harness/github-fixture.ts";
 import type { GitHubCommentSnapshot, GitHubGateway, GitHubIssueSnapshot, ProjectRef } from "../github-gateway.port.ts";
 
 /**

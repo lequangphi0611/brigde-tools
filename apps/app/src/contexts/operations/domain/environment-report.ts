@@ -1,5 +1,5 @@
 import type { CliConfigField, CliConfigProblemCode } from "@app/core-translate";
-import type { GitHubFailureReason } from "../../../shared/ports/github-gateway.port.ts";
+import type { GitHubFailureReason } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 
 /** Kết quả kiểm truy cập GitHub (`GitHubGateway.checkAccess`). */
 export type GitHubCheck = { readonly status: "ok"; readonly login: string } | { readonly status: "fail"; readonly reason: GitHubFailureReason };

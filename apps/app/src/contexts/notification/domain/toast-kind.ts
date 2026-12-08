@@ -1,5 +1,5 @@
-import type { TranslationReady } from "../../../shared/events/translation-events.ts";
-import type { ToastFailureReason } from "../../../shared/ports/notifier.port.ts";
+import type { TranslationReady } from "../../../tools/translator/shared/events/translation-events.ts";
+import type { ToastFailureReason } from "../../../tools/translator/shared/ports/notifier.port.ts";
 
 /** Loại toast; 014 thêm loại khác. */
 export type ToastKind = "new_issue";

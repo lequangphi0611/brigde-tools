@@ -81,21 +81,28 @@ describe("bộ trích import (AC-11)", () => {
   });
 });
 
-/** Tạm (bước 1 của 028b): contract test của GitHubGateway còn nằm ở `shared/ports/testing/`, sẽ dời sang `tools/translator/shared/` ở bước 3; bỏ ngoại lệ này khi đó. */
-const TEMP_L1_EXCEPTION = "shared/ports/testing/github-gateway.contract.ts";
+/**
+ * Ngoại lệ L1 có tên (028b, phát hiện ở bước 3): `DomainEvent` là hợp mọi event của app nên `shared/events/domain-event.ts`
+ * import KIỂU từ event của translator. Spec chưa tính trường hợp này; đề xuất đảo phụ thuộc (đăng ký event theo tool) khi có tool thứ hai.
+ */
+const L1_EXCEPTION_FROM = "shared/events/domain-event.ts";
+const L1_EXCEPTION_TO_PREFIX = "tools/translator/shared/events/";
+
+/** Tạm (bước 3 -> 4 của 028b): `contexts/` gốc còn import port/event đã dời vào `tools/translator/shared/`; bỏ khi 4 context dời vào tools/. */
+const TEMP_L2_ALLOWED_PREFIX = "tools/translator/shared/";
 
 describe("luật tầng: shared / nền tảng / tool (ADR-0028)", () => {
   it("L1 shared/ không import tools/, contexts/, server/, test-harness/, cli/, file gốc", () => {
     expect(
       violations(
         (from, to) =>
-          from !== TEMP_L1_EXCEPTION && inDir(from, "shared") && (["tools", "contexts", "queries", "server", "test-harness", "cli"].some((d) => inDir(to, d)) || isRootFile(to)),
+          !(from === L1_EXCEPTION_FROM && to.startsWith(L1_EXCEPTION_TO_PREFIX)) && inDir(from, "shared") && (["tools", "contexts", "queries", "server", "test-harness", "cli"].some((d) => inDir(to, d)) || isRootFile(to)),
       ),
     ).toEqual([]);
   });
 
   it("L2 contexts/ (nền tảng) không import tools/", () => {
-    expect(violations((from, to) => inDir(from, "contexts") && inDir(to, "tools"))).toEqual([]);
+    expect(violations((from, to) => inDir(from, "contexts") && inDir(to, "tools") && !to.startsWith(TEMP_L2_ALLOWED_PREFIX))).toEqual([]);
   });
 
   // Bật ở bước 9 của 028b: giữa bước 4 và 6 có trạng thái trung gian hợp lệ nhưng trái luật đích.

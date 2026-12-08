@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TranslationReady } from "../../../shared/events/translation-events.ts";
+import type { TranslationReady } from "../../../tools/translator/shared/events/translation-events.ts";
 import { toastDecision } from "./toast-kind.ts";
 
 const ev = (...reasons: Array<"new_issue" | "new_comment" | "edited" | "requested">): TranslationReady => ({

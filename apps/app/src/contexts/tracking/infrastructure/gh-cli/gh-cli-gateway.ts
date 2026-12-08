@@ -11,7 +11,7 @@ import {
   type ProjectRef,
   type ProjectScan,
   type ScanOptions,
-} from "../../../../shared/ports/github-gateway.port.ts";
+} from "../../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { DEFAULT_GH_CLI_CONFIG, runGhCli, type GhCliConfig } from "./gh-cli-runner.ts";
 
 // Adapter `GitHubGateway` qua `gh api graphql` (ADR-0010). Hai pha: quét board (chỉ nodeId + Issue.updatedAt + state

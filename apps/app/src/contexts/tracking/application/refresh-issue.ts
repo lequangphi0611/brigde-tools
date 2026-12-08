@@ -1,5 +1,5 @@
 import type { DomainEvent } from "../../../shared/events/domain-event.ts";
-import type { GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
+import type { GitHubIssueSnapshot } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { diffContents } from "../domain/diff-contents.ts";
 import type { StoredIssue } from "../domain/issue.ts";
 import { laterTimestamp } from "../domain/timestamps.ts";

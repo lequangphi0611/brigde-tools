@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
+import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { commentContentId, contentHash } from "./content.ts";
 import { contentsOf, diffContents } from "./diff-contents.ts";
 

@@ -1,5 +1,5 @@
-import type { ContentChangeReason } from "../../../shared/events/tracking-events.ts";
-import type { JobItemReason } from "../../../shared/events/translation-events.ts";
+import type { ContentChangeReason } from "../../../tools/translator/shared/events/tracking-events.ts";
+import type { JobItemReason } from "../../../tools/translator/shared/events/translation-events.ts";
 
 export type { JobItemReason };
 

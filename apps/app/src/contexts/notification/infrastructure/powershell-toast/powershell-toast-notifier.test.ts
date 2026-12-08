@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastFailure, type Toast } from "../../../../shared/ports/notifier.port.ts";
+import { ToastFailure, type Toast } from "../../../../tools/translator/shared/ports/notifier.port.ts";
 import { buildToastXml } from "./build-toast-xml.ts";
 import { PowerShellToastNotifier } from "./powershell-toast-notifier.ts";
 import { TOAST_SCRIPT, encodedToastScript } from "./toast-script.ts";

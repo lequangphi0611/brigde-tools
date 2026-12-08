@@ -10,7 +10,7 @@ import {
   type GitHubIssueSnapshot,
   type IssueDetails,
   type ProjectScan,
-} from "../../../shared/ports/github-gateway.port.ts";
+} from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import type { GitHubFixture, FixtureItem } from "../../../test-harness/github-fixture.ts";
 import { FakeGitHub } from "../../../test-harness/fakes.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";

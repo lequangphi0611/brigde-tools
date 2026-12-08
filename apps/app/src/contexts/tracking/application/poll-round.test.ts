@@ -3,7 +3,7 @@ import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storag
 import { classifyStorageFailure } from "../../../shared/infrastructure/sqlite/storage-error.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import { GitHubFailure, type GitHubCommentSnapshot, type GitHubIssueSnapshot, type ProjectRef } from "../../../shared/ports/github-gateway.port.ts";
+import { GitHubFailure, type GitHubCommentSnapshot, type GitHubIssueSnapshot, type ProjectRef } from "../../../tools/translator/shared/ports/github-gateway.port.ts";
 import { FakeGitHub } from "../../../test-harness/fakes.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { RecordingEventBus } from "../../../shared/testing/recording-event-bus.ts";

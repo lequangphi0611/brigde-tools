@@ -1,4 +1,4 @@
-import type { ContentChanged } from "../../../shared/events/tracking-events.ts";
+import type { ContentChanged } from "../../../tools/translator/shared/events/tracking-events.ts";
 import type { TranslationJobRepository } from "./translation-job-repository.port.ts";
 
 /**

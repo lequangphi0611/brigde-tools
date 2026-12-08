@@ -1,4 +1,4 @@
-import { ToastFailure, type Notifier } from "../../../shared/ports/notifier.port.ts";
+import { ToastFailure, type Notifier } from "../../../tools/translator/shared/ports/notifier.port.ts";
 
 /** Nhánh thật không chạy trên Windows: mọi toast thất bại có mã (thay `NoopNotifier`, 007). */
 export class UnsupportedPlatformNotifier implements Notifier {
