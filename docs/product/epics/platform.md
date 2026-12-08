@@ -1,7 +1,7 @@
 # Epic: Nền tảng Bridge Tools (platform)
 
-Trạng thái: approved (GATE 3, 2026-12-05)
-Ngày: 2026-12-05
+Trạng thái: approved (GATE 4 — replan, 2026-12-08)
+Ngày: 2026-12-05 (replan 2026-12-08)
 Loại: epic trong app Bridge Tools đã có (không phải tool mới)
 
 ## Nhật ký quyết định
@@ -12,11 +12,10 @@ Loại: epic trong app Bridge Tools đã có (không phải tool mới)
 | 2026-12-05 | GATE 1: (1) **Đổi thứ tự:** 028 → auth + quyền theo tool + member xem translator → AI core (LiteLLM, virtual key) → prompt-coach (roadmap riêng) → chatbot (rất xa, chỉ khi có nhiều tool; mốc "để sau", coi như ngoài epic). Lý do: prompt-coach còn phải kiểm chứng, view chung translator có giá trị ngay. (2) Member chỉ xem **các board admin chỉ định cho từng người** (quyền theo project, không chỉ theo tool). (3) **Chưa cần** chưa đọc riêng từng người: member mở trang không được đổi trạng thái đọc của admin; chuông và nút đọc chỉ hiện với admin. (4) Member không có `claude -p`: chỉ xem bản dịch; không Dịch ngay, không thao tác hàng đợi, không thêm project. (5) LLM của công ty qua LiteLLM, **virtual key** do LiteLLM công ty cấp; admin chỉ đặt URL proxy mặc định, **không vận hành LiteLLM**. (6) **Server = laptop Windows của user**, chạy nền khi máy bật (020a); member chỉ vào được khi laptop bật — ràng buộc đã chấp nhận. (7) Lưu prompt thô có code trên server: được phép. (8) IP check: tuỳ chọn, để sau trong epic, không chặn. (9) Chưa trả lời: HTTP hay HTTPS trong LAN, quyền mở firewall → đưa vào phương án như rủi ro/spike. (10) 028 được tách 028a/028b nếu cần | user |
 | 2026-12-05 | GATE 2: (1) **Hướng A** (mỏng toàn tuyến, quản trị bằng CLI trước, UI quản trị sau). (2) **Chỉ HTTP**, kể cả khi AI core nhận virtual key — **rủi ro đã chấp nhận**: mật khẩu, cookie phiên, virtual key đi dạng rõ trong LAN; HTTPS thành story tuỳ chọn dưới đường cắt; giữ biện pháp không cần HTTPS (virtual key có giới hạn ở LiteLLM, không hiện lại key sau khi lưu, thu hồi phiên). (3) **Không spike firewall riêng**: máy nội bộ chung LAN đã chia sẻ được với nhau (lời user); thành bước kiểm trong bảng kiểm Windows của story mở LAN (bind ra LAN, máy khác mở được, ghi lệnh firewall nếu cần); fail thì replan. (4) Chatbot ngoài epic / dưới đường cắt. (5) Đánh số: 028a, 028b, 029–035; 036 trở đi dành cho prompt-coach | user |
 | 2026-12-05 | Bổ sung cho AI core (035): ô nhập virtual key kiểu password; sau khi lưu chỉ hiện dạng che (vd. `sk-…abcd`) + nút Thay / Xoá, API không trả key về client; mã hoá khi lưu (vd. AES-GCM qua `node:crypto`), khoá chủ ngoài `app.db` và ngoài `backups\`; key không xuất hiện trong log, `/status`, thông báo lỗi. Giới hạn ghi rõ: server phải giải mã để gọi LiteLLM nên người kiểm soát máy chủ (admin) về kỹ thuật vẫn lấy được key — "không ai thấy" = không ai thấy qua UI, DB, backup, log; mã hoá khi lưu không thay HTTPS lúc truyền (rủi ro HTTP vẫn còn) | user |
-
----
 | 2026-12-05 | GATE 3: duyệt lộ trình. Sửa 029: **bỏ "loopback = admin không cần đăng nhập"**; thay bằng **onboarding admin lần đầu** — app chưa có admin thì UI mở màn tạo admin (username + mật khẩu), chỉ cho phép từ chính máy server (kiểm theo địa chỉ socket loopback, không theo header); máy khác vào lúc đó bị từ chối. Từ khi đã có admin: không kiểm IP, admin đăng nhập từ máy nào cũng được bằng username + mật khẩu (kể cả trên laptop). Quên mật khẩu admin → CLI 030 trên máy server. 035 thêm: mất khoá chủ → key đánh dấu "cần nhập lại", không lỗi app. Thêm dưới đường cắt: dịch song song theo số key (pool worker), member tự onboarding project. Story ưu tiên trước epic (048–051) ghi trong `docs/product/roadmap.md` | user |
 | 2026-12-05 | GATE 3 (bổ sung): user xác nhận máy nội bộ chung LAN mở được nhau → giữ 032 ở vị trí cũ. **Quên mật khẩu luôn có lối khôi phục, kể cả admin.** User gợi ý "nhờ một người trong app xác nhận"; orchestrator khuyến nghị và ghi theo biến thể an toàn hơn: (1) member quên → admin đặt lại (CLI 030 / UI 033), mật khẩu tạm một lần, **buộc đổi ở lần đăng nhập kế tiếp**; (2) admin quên → **một admin khác** đặt lại (cho phép ≥ 2 admin, khuyến nghị luôn có 2), hoặc CLI trên máy server — lối cuối luôn có, vì ai nắm máy server là gốc tin cậy; (3) **không** cho member xác nhận để khôi phục admin (một member bị lừa hoặc thông đồng là chiếm được admin; app không có kênh thứ hai như email/SMS). Mọi lần đặt lại thu hồi phiên cũ và ghi log `[auth]`. Kéo "tự đổi mật khẩu" từ dưới đường cắt vào 029. Câu hỏi để analyst 029/033 hỏi lại user: có cần member xác nhận lẫn nhau cho member (không cho admin) không — khuyến nghị không | user + orchestrator |
 | 2026-12-07 | Thêm 052 (user): chuyển cập nhật UI từ poll 3 giây (`usePolledQuery`) sang **SSE đẩy tín hiệu thay đổi + SharedWorker** (một kết nối cho mọi tab, tránh giới hạn 6 kết nối/host của HTTP/1.1), poll chậm làm dự phòng; làm trước 032 để ngày mở LAN server không bị poll dồn | user |
+| 2026-12-08 | GATE 4 (replan, user theo mọi khuyến nghị của strategist): (1) **Đổi Hướng A:** UI quản trị lên đường găng M2; CLI chỉ còn khôi phục (060). (2) **Link mời** (058): admin tạo trên khu **Quản trị** (mục trên sidebar ngang translator, chỉ admin thấy, tool hệ thống trong registry — không cấp được qua link), chọn tool + project, **dùng nhiều lần, không giới hạn số người**, hạn dùng tuỳ chọn (**mặc định 7 ngày**, có "không hạn"), **dừng mời** → không tạo tài khoản được bằng link đó nữa; link **không sửa được** sau khi tạo, **không bao giờ cấp admin**. (3) **Quyền trên link là mẫu** chép vào tài khoản lúc tạo; dừng/hết hạn link không ảnh hưởng người đã vào; admin sửa quyền từng member ở màn Thành viên (033). (4) Tạo tài khoản qua link (059): **username đăng nhập = username GitHub**, tự khai (kiểm định dạng, trùng, tồn tại nếu kiểm chứng được), **không dùng để phân quyền**, admin sửa được; xác minh thật (OAuth GHES) để sau. (5) **Chấp nhận mật khẩu member tự đặt qua HTTP** (thay biện pháp "admin sinh ngẫu nhiên" của GATE 2), có cảnh báo không dùng mật khẩu công ty trên form + độ dài tối thiểu. (6) "Admin duyệt trước khi tài khoản qua link dùng được" để dưới đường cắt. (7) 033 thành màn Thành viên, không còn cắt được, làm trước 032; cơ chế đặt lại mật khẩu (mật khẩu tạm + buộc đổi) chuyển từ 029 sang 060. (8) Bỏ phụ thuộc 053 → 032 của epic issue-split-view | user |
 
 ## 1. Vấn đề
 
@@ -56,8 +55,8 @@ Số lượng member, phòng ban, dự án nào: **chưa có dữ liệu** (xem 
 | AI core | Port gọi LLM dùng chung (một lần gọi, có huỷ, có timeout), adapter LiteLLM, cấu hình URL proxy mặc định của admin + URL riêng của người dùng, lưu key người dùng đã mã hoá, log trạng thái không nội dung | Streaming nếu tool cần; hạn mức/chi phí theo người (LiteLLM có sẵn tính năng này, xem 6.3) | Tự host model; gọi thẳng nhà cung cấp không qua LiteLLM |
 | GH Translator | Giữ `claude -p` của admin; member chỉ xem | Migrate sang AI core, ai dùng key nấy (user chốt "để sau") | Member tự chạy `claude -p` |
 | Ẩn/chặn với member (GATE 1) | Chuông, nút đọc/chưa đọc, tự đánh dấu đã đọc khi mở trang (chỉ admin), Dịch ngay, mở issue bằng URL / Tải nội dung (gọi `gh`), `/queue`, `/status`, wizard thêm project, `/onboarding` | Chưa đọc riêng từng người | |
-| Tài khoản | Admin có sẵn; admin tạo tài khoản member, đặt/đổi mật khẩu, khoá tài khoản | Member tự đổi mật khẩu; SSO công ty nếu có | Tự đăng ký; quên mật khẩu qua email |
-| Quyền | Theo tool (được dùng / không), trong tool theo route `{ tool, access }` đã có (ADR-0017); translator: member = read, **chỉ các board admin chỉ định cho từng người** (GATE 1) | | Vai trò tuỳ biến, nhóm, phân quyền chi tiết theo issue |
+| Tài khoản | Admin có sẵn (onboarding lần đầu); admin tạo **link mời** (tool + project, hạn dùng tuỳ chọn, dừng được); member tự tạo tài khoản qua link với **username GitHub** + mật khẩu tự đặt; tự đổi mật khẩu; admin sửa quyền, khoá, đặt lại mật khẩu (replan 2026-12-08) | Xác minh username GitHub thật (OAuth GHES); admin duyệt tài khoản qua link; SSO công ty nếu có | Tự đăng ký **không có link mời**; quên mật khẩu qua email |
+| Quyền | Theo tool (được dùng / không), trong tool theo route `{ tool, access }` đã có (ADR-0017); translator: member = read, **chỉ các board admin chỉ định cho từng người** (GATE 1); quyền chép từ link mời lúc tạo tài khoản, admin sửa từng người; vai trò admin không cấp qua link (GATE 4) | | Vai trò tuỳ biến, nhóm, phân quyền chi tiết theo issue |
 | Mạng | Bind ra LAN, mở rộng allowlist `Host` **cùng lúc** với auth (ADR-0014); server = laptop Windows của admin, chỉ sẵn sàng khi máy bật (GATE 1) | HTTPS nội bộ nếu phương án chọn để sau (mục 9) | Truy cập từ Internet; máy chủ luôn bật |
 | IP check | | Tuỳ chọn, mốc cuối của epic, không chặn (GATE 1) | |
 | Chatbot | | Rất xa, chỉ khi có nhiều tool (GATE 1) — coi như ngoài epic | |
@@ -213,7 +212,7 @@ Số lượng member, phòng ban, dự án nào: **chưa có dữ liệu** (xem 
 
 ## 10. Lộ trình (chế độ `roadmap`, sau GATE 2)
 
-Hướng A, chỉ HTTP. Story của epic chỉ được thêm vào `docs/product/roadmap.md` sau khi user duyệt (orchestrator làm). Số story: 028a, 028b, 029–035 (đã kiểm `docs/features/` và `docs/product/roadmap.md`: chưa dùng; số lớn nhất đang có là 027). **036 trở đi dành cho prompt-coach.** Việc dưới đường cắt chưa đánh số, lấy số mới khi được kéo vào.
+Hướng A, chỉ HTTP. Story của epic chỉ được thêm vào `docs/product/roadmap.md` sau khi user duyệt (orchestrator làm). Số story: 028a, 028b, 029–035, **058–060** (thêm ở replan 2026-12-08; 053–057 đã dùng) (đã kiểm `docs/features/` và `docs/product/roadmap.md`: chưa dùng; số lớn nhất đang có là 027). **036 trở đi dành cho prompt-coach.** Việc dưới đường cắt chưa đánh số, lấy số mới khi được kéo vào.
 
 Nguyên tắc sắp xếp:
 1. **Rủi ro trước:** rủi ro cao còn lại là giao thức LiteLLM công ty (G3) → bước kiểm đầu tiên của 034 là lệnh chẩn đoán gọi thử proxy thật, trước khi dựng port. Bind ra LAN/firewall (G4) được user hạ mức → bước kiểm trong bảng kiểm Windows của 032; fail thì `/roadmap replan`.
@@ -224,25 +223,31 @@ Không ghi ngày (không có số đo tốc độ riêng cho loại việc này)
 
 ### Đường găng
 
+(replan 2026-12-08)
+
 ```
-028a ─▶ 028b ─┬─▶ 029 ─▶ 030 ─▶ 031 ─▶ 032 ══▶ [M2: member xem translator qua LAN]
-              │                  │
-              │                  └─▶ 033 (UI quản trị, song song được với 031/032)
-              │
-              └─▶ 034 (AI core, không cần auth) ──┐
-                                   029 ──────────┴─▶ 035 ══▶ [M4: AI core xong] ──▶ prompt-coach (036+)
+028a ✅ ─▶ 028b ✅ ─┬─▶ 029 ─▶ 030 ─▶ 058 ─▶ 059 ──────────────┐
+                   │    │       │      └──▶ 033 ◀── 060 ◀─┐  │
+                   │    │       └──▶ 031 ──────────────────┼──┤
+                   │    └──────────────────────────────────┘  ├─▶ 032 ══▶ [M2: member vào qua link mời, xem translator qua LAN]
+                   ├─▶ 052 ────────────────────────────────────┘
+                   │
+                   └─▶ 034 (AI core, không cần auth) ──┐
+                                        029 ──────────┴─▶ 035 ══▶ [M4: AI core xong] ──▶ prompt-coach (036+)
 ```
 
-Đường găng tới giá trị đầu: 028a → 028b → 029 → 030 → 031 → 032. 034 chạy song song sau 028b. Prompt-coach cho member cần cả 035 và 032.
+Đường găng tới giá trị đầu: 029 → 030 → 058 → 059 (hoặc 033) → 032. 031, 060, 052 song song được; 032 cần cả 031, 033, 052, 059, 060. 034 chạy song song sau 028b. Prompt-coach cho member cần cả 035, 059 và 032.
 
-### Rủi ro đã chấp nhận (GATE 2)
+### Rủi ro đã chấp nhận (GATE 2, cập nhật GATE 4)
 
 | Rủi ro | Giảm nhẹ không cần HTTPS (phải giữ) |
 |---|---|
-| Mật khẩu, cookie phiên, virtual key đi dạng rõ trong LAN (HTTP); mã hoá khi lưu (035) không bảo vệ lúc truyền | Mật khẩu member do admin sinh ngẫu nhiên, khác mật khẩu công ty; phiên có hạn, thu hồi được (xoá hàng phiên); virtual key do LiteLLM giới hạn (model, ngân sách) và thu hồi được ở LiteLLM; key không bao giờ hiện lại sau khi lưu, không vào log/API; README vận hành ghi rõ rủi ro |
+| Mật khẩu, cookie phiên, virtual key đi dạng rõ trong LAN (HTTP); mã hoá khi lưu (035) không bảo vệ lúc truyền | Mật khẩu member **do member tự đặt** khi tạo tài khoản qua link mời (GATE 4, thay "admin sinh ngẫu nhiên"): form cảnh báo không dùng mật khẩu công ty, độ dài tối thiểu; mật khẩu tạm khi đặt lại do app sinh ngẫu nhiên; phiên có hạn, thu hồi được (xoá hàng phiên); virtual key do LiteLLM giới hạn (model, ngân sách) và thu hồi được ở LiteLLM; key không bao giờ hiện lại sau khi lưu, không vào log/API; README vận hành ghi rõ rủi ro |
 | Admin (người kiểm soát laptop) về kỹ thuật lấy được virtual key của member, vì server phải giải mã để gọi LiteLLM | Ghi rõ trên trang nhập key và README; virtual key có giới hạn và thu hồi được ở LiteLLM |
 | Server chỉ sẵn sàng khi laptop bật (ADR-0026) | Trang đăng nhập/README nói rõ; không cam kết sẵn sàng |
 | `gh` của admin đọc mọi board admin thấy | Member chỉ thấy board được cấp, lọc ở server (031) |
+| Lộ link mời (chat chuyển tiếp, lịch sử trình duyệt, bắt gói HTTP) → người ngoài nhóm tạo được tài khoản với quyền của link cho tới khi link bị dừng (GATE 4) | Link không bao giờ cấp admin; dừng mời có hiệu lực ngay; hạn dùng mặc định 7 ngày; token entropy cao; giới hạn tốc độ tạo tài khoản; admin thấy ai vào qua link nào (033) và khoá được tài khoản (thu hồi phiên) |
+| Username GitHub tự khai, không xác minh (GATE 4) | Không dùng để phân quyền (chỉ là bộ lọc trong board đã được cấp); duy nhất; admin sửa được (033); username của admin lấy từ `gh` của server. Xác minh thật để sau |
 
 ---
 
@@ -253,34 +258,33 @@ Không ghi ngày (không có số đo tốc độ riêng cho loại việc này)
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 028a ✅ | `CLAUDE.md` gốc chỉ còn điều hướng (dự án là app nhiều tool; đọc gì khi sửa tool X, khi sửa shared; lệnh; workflow), bỏ mục trạng thái liệt kê story; thêm hướng dẫn riêng cho tool translator (nghiệp vụ, context, thư mục code web/backend, e2e, bảng kiểm Windows); sắp docs nghiệp vụ theo tool (vision/roadmap/features/domain của translator) và định nghĩa **cấu trúc đích** cho backend (thư mục tool vs `shared`/platform) mà 028b thực hiện. Không đổi code, không dời `e2e/specs/` | docs | – | S | – |
-| 028b | Dời code backend của translator (contexts tracking, translation phía app, notification, phần operations riêng của translator, `queries/`, CLI riêng) vào cấu trúc theo tool đã chốt ở 028a; tách rõ phần dùng chung (server, sqlite, logging, shell API, sau này identity/AI); cập nhật luật import (test kiến trúc như `apps/app/web/src/architecture.test.ts`) và đường dẫn trong docs; không đổi hành vi, giữ nguyên `e2e/specs/` và lock; migration không đổi | hạ tầng | – | M | 028a |
+| 028b ✅ | Dời code backend của translator (contexts tracking, translation phía app, notification, phần operations riêng của translator, `queries/`, CLI riêng) vào cấu trúc theo tool đã chốt ở 028a; tách rõ phần dùng chung (server, sqlite, logging, shell API, sau này identity/AI); cập nhật luật import (test kiến trúc như `apps/app/web/src/architecture.test.ts`) và đường dẫn trong docs; không đổi hành vi, giữ nguyên `e2e/specs/` và lock; migration không đổi | hạ tầng | – | M | 028a |
 
 **Xong khi:** `pnpm verify` xanh, `e2e/specs.lock.json` không đổi; luật "tool không import tool khác" được kiểm bằng test; `CLAUDE.md` gốc không còn danh sách story.
 **Cổng dùng thật:** một phiên mới được giao một sửa nhỏ trong translator tìm đúng hướng dẫn và thư mục chỉ từ `CLAUDE.md` gốc.
 
 ## M2 — Member xem GH Translator qua LAN (walking skeleton chia sẻ)
 
-**Mục tiêu:** admin tạo tài khoản cho đồng nghiệp bằng CLI, cấp board; đồng nghiệp đăng nhập từ máy khác, chỉ đọc bản dịch của board được cấp.
+**Mục tiêu:** admin tạo link mời trên khu Quản trị (tool + board), đồng nghiệp tự tạo tài khoản qua link bằng username GitHub, đăng nhập từ máy khác, chỉ đọc bản dịch của board được cấp; admin sửa quyền, khoá từng người trên màn Thành viên (replan 2026-12-08).
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 029 | Tài khoản + đăng nhập + phiên: context mới (đề xuất tên Identity & Access); tài khoản admin hạt giống, vai trò `admin`/`member`; mật khẩu băm `scrypt` (`node:crypto`); phiên lưu phía server trong SQLite, cookie `HttpOnly` + `SameSite=Strict`, có hạn; trang đăng nhập + đăng xuất trên shell; giới hạn đăng nhập sai; middleware gắn người dùng vào request. **Onboarding admin lần đầu (user, GATE 3):** chưa có admin → UI mở màn tạo admin (username + mật khẩu), chỉ nhận từ chính máy server (địa chỉ socket loopback, không theo header); máy khác bị từ chối. Đã có admin → không kiểm IP, đăng nhập từ máy nào cũng được (kể cả laptop). E2E: harness tạo sẵn admin/phiên để spec cũ không đổi — analyst xác nhận, nếu buộc sửa spec đã khoá thì xin user. Route `access: "write"` chỉ cho admin. **Tự đổi mật khẩu** (kéo từ dưới đường cắt) và **buộc đổi mật khẩu sau khi được đặt lại** (mật khẩu tạm một lần); mỗi lần đổi/đặt lại thu hồi phiên cũ. **Bắt buộc (user, 2026-12-08):** project đang xem của 048 đang lưu theo một người xem cố định → chuyển sang khoá theo người dùng đăng nhập (người dùng mới mặc định ra sao: analyst hỏi user). Chưa mở LAN | Identity & Access (mới) + hạ tầng server | có (đăng nhập) | M | 028b |
-| 030 | Quyền theo tool và theo board: admin cấp cho member các tool được dùng và các board (Dự án theo dõi) của translator; sidebar/`ToolDefinition` lọc theo quyền; middleware từ chối route của tool không được cấp; lệnh `bridge-tools.cmd user add|list|passwd|disable|grant|revoke` (mật khẩu ngẫu nhiên in một lần; `disable`/`passwd` thu hồi mọi phiên) — CLI trên máy server là lối khôi phục cuối, luôn có, khi admin quên mật khẩu (kể cả khi chỉ có một admin) | Identity & Access | ít (sidebar) | M | 029 |
-| 031 | Translator ở chế độ chỉ xem cho member: Inbox, Backlog, tìm kiếm, trang issue/panel và bộ đếm chỉ gồm issue nằm trên **ít nhất một board được cấp** (lọc ở `queries/`; ngoài phạm vi = không tồn tại); ẩn với member: chuông, nút đọc/chưa đọc, Dịch ngay, mở bằng URL, Tải nội dung, Thêm project, `/queue`, `/status`, `/onboarding`, huy hiệu tình trạng; **mở trang không đánh dấu đã đọc khi người xem không phải admin**; API "tôi là ai, được gì" cho UI. Member chưa được cấp board nào → màn trống có hướng dẫn liên hệ admin | Tracking (read model) + Identity & Access + UI translator | có | M | 030, 048 (phạm vi project dùng chung) |
+| 029 | Tài khoản + đăng nhập + phiên: context mới (đề xuất tên Identity & Access); tài khoản admin hạt giống, vai trò `admin`/`member`; **username = username GitHub** (không phân biệt hoa thường, duy nhất; replan 2026-12-08); mật khẩu băm `scrypt` (`node:crypto`); phiên lưu phía server trong SQLite, cookie `HttpOnly` + `SameSite=Strict`, có hạn; trang đăng nhập + đăng xuất trên shell; giới hạn đăng nhập sai; middleware gắn người dùng vào request. **Onboarding admin lần đầu (user, GATE 3):** chưa có admin → UI mở màn tạo admin (username GitHub, điền sẵn `login` của `gh` trên server qua `GitHubGateway.checkAccess`, + mật khẩu), chỉ nhận từ chính máy server (địa chỉ socket loopback, không theo header); máy khác bị từ chối. Đã có admin → không kiểm IP, đăng nhập từ máy nào cũng được (kể cả laptop). E2E: harness tạo sẵn admin/phiên để spec cũ không đổi — analyst xác nhận, nếu buộc sửa spec đã khoá thì xin user. Route `access: "write"` chỉ cho admin. **Tự đổi mật khẩu** (kéo từ dưới đường cắt), đổi thì thu hồi phiên cũ. (Replan 2026-12-08: "đặt lại → mật khẩu tạm + buộc đổi" chuyển sang 060 để giữ cỡ M.) **Bắt buộc (user, 2026-12-08):** project đang xem của 048 đang lưu theo một người xem cố định → chuyển sang khoá theo người dùng đăng nhập (người dùng mới mặc định ra sao: analyst hỏi user; hàng `local` chuyển sang admin bằng migration mới). Chưa mở LAN | Identity & Access (mới) + hạ tầng server | có (đăng nhập) | M | 028b |
+| 030 | (replan 2026-12-08) Quyền theo tool và theo project (board): mô hình quyền được cấp theo tài khoản (tool + project của translator); middleware authz đọc `{ tool, access }` + vai trò, từ chối route của tool không được cấp, route `write` chỉ admin; thêm **`access: "self"`** cho thiết lập riêng của người xem (trả nợ ADR-0029: member đổi được project đang xem trong tập được cấp); **API "tôi là ai, được gì"** cho UI (chuyển từ 031); sidebar/`ToolDefinition` lọc theo quyền, mục chỉ admin thấy (khu Quản trị, tool hệ thống, không cấp được). **Bỏ CLI quản trị** (UI 058/033 thay; khôi phục ở 060). Quyền tạo qua harness trong test | Identity & Access | ít (sidebar) | M | 029 |
+| 031 | Translator ở chế độ chỉ xem cho member: Inbox, Backlog, tìm kiếm, trang issue/panel và bộ đếm chỉ gồm issue nằm trên **ít nhất một board được cấp** (lọc ở `queries/`; ngoài phạm vi = không tồn tại); ẩn với member: chuông, nút đọc/chưa đọc, Dịch ngay, mở bằng URL, Tải nội dung, Thêm project, `/queue`, `/status`, `/onboarding`, huy hiệu tình trạng; **mở trang không đánh dấu đã đọc khi người xem không phải admin** (API "tôi là ai, được gì" đã chuyển sang 030, replan 2026-12-08). Member chưa được cấp board nào → màn trống có hướng dẫn liên hệ admin | Tracking (read model) + Identity & Access + UI translator | có | M | 030, 048 (phạm vi project dùng chung) |
+| 058 | (replan 2026-12-08) **Khu Quản trị + link mời:** mục "Quản trị" trên sidebar ngang translator, chỉ admin thấy (tool hệ thống trong registry, ADR-0017 cần bổ sung). Màn Link mời: tạo link (chọn tool; có translator thì chọn project; hạn dùng tuỳ chọn, mặc định 7 ngày, có "không hạn"), sao chép, danh sách (đang mời / đã dừng / hết hạn, số người đã vào), **Dừng mời**. Link dùng nhiều lần, không giới hạn số người, token entropy cao, **không bao giờ cấp vai trò admin**, không sửa được sau khi tạo | Identity & Access (đọc danh sách project qua read model) | có | M | 030 |
+| 059 | (replan 2026-12-08) **Tạo tài khoản qua link mời:** trang `/invite/<token>` không cần đăng nhập; link đã dừng, hết hạn hoặc sai → "không còn hiệu lực"; nhập username GitHub (kiểm định dạng, trùng; kiểm tồn tại qua `gh` của server nếu kiểm chứng được trên GHES) + mật khẩu + nhắc lại, **cảnh báo không dùng mật khẩu công ty**, độ dài tối thiểu; tạo member với quyền **chép từ link lúc tạo** (mẫu, không ràng buộc về sau), ghi link nguồn; đăng nhập luôn; giới hạn tốc độ; log `[auth]` không chứa mật khẩu/token | Identity & Access | có | M | 058 |
+| 033 | (replan 2026-12-08, chuyển từ M3, **không còn cắt được**) **Màn Thành viên** trong khu Quản trị: danh sách (username GitHub, vai trò, trạng thái, vào qua link nào, lần đăng nhập cuối); sửa tool và project cho từng member (dùng lại bộ chọn của 058); khoá/mở (thu hồi phiên); đặt lại mật khẩu (mật khẩu tạm + buộc đổi, cơ chế 060); sửa username GitHub; **nhiều admin**: nâng/hạ admin, admin này đặt lại mật khẩu cho admin khác (không hạ/khoá admin cuối, không tự khoá mình; không cho member khôi phục admin). Vượt M thì tách phần nhiều admin sang số mới | Identity & Access | có | M | 058, 060 |
+| 060 | (replan 2026-12-08) **CLI khôi phục trên máy server:** `bridge-tools.cmd user list\|reset-password <login>` — mật khẩu tạm in một lần, **buộc đổi ở lần đăng nhập kế tiếp**, thu hồi mọi phiên, log `[auth]`; cơ chế đặt lại (chuyển từ 029) dùng chung với 033. Lối khôi phục cuối, luôn có, khi admin quên mật khẩu (kể cả khi chỉ có một admin; GATE 3) | Identity & Access | – | S | 029 |
 | 052 | **Đẩy thay đổi bằng SSE, thay poll 3 giây** (user, 2026-12-07): endpoint SSE phát tín hiệu "key nào đã đổi" khi có domain event (`TranslationReady`, xong một vòng poll, job đổi trạng thái, read state…); event **chỉ chứa tên key, không chứa dữ liệu**, client `invalidateQueries` rồi tải lại qua API có kiểm quyền (không lộ dữ liệu ngoài quyền khi có member); **SharedWorker** giữ một kết nối SSE cho mọi tab (HTTP/1.1 chỉ 6 kết nối/host); poll chậm (30–60 giây) làm dự phòng khi mất kết nối; đếm request/giây và số kết nối SSE trên `/status`. Câu hỏi cho analyst: Playwright test SharedWorker được tới đâu — không được thì dùng BroadcastChannel + Web Locks (một tab giữ EventSource, phát lại cho tab khác); harness cần cách phát event; spec e2e đã khoá nào dựa vào tự cập nhật sau 3 giây | hạ tầng web + server (shared) | ít | M | 028b |
-| 032 | Mở truy cập LAN: cấu hình địa chỉ bind (mặc định vẫn `127.0.0.1`), allowlist `Host` thêm tên máy/IP LAN chỉ khi auth bật (ADR-0014), đường dẫn mở app cho member; dòng log khởi động ghi chế độ bind; README vận hành (bật LAN, tạo tài khoản, rủi ro HTTP đã chấp nhận, chỉ sẵn sàng khi laptop bật); **bảng kiểm Windows có bước: bind ra LAN, máy đồng nghiệp mở được, ghi lệnh firewall nếu cần** — fail thì dừng và replan; kiểm lại 020a/020b (probe health vẫn qua loopback) | hạ tầng + vận hành | ít | S | 031, 052 |
+| 032 | Mở truy cập LAN: cấu hình địa chỉ bind (mặc định vẫn `127.0.0.1`), allowlist `Host` thêm tên máy/IP LAN chỉ khi auth bật (ADR-0014), đường dẫn mở app cho member; **link mời hiện bằng địa chỉ LAN** (trước 032 chỉ là localhost); `/login` và `/invite/*` là route công khai qua allowlist `Host`; dòng log khởi động ghi chế độ bind; README vận hành (bật LAN, link mời, rủi ro lộ link + cách dừng link/khoá tài khoản, rủi ro HTTP đã chấp nhận, chỉ sẵn sàng khi laptop bật) (replan 2026-12-08); **bảng kiểm Windows có bước: bind ra LAN, máy đồng nghiệp mở được, ghi lệnh firewall nếu cần** — fail thì dừng và replan; kiểm lại 020a/020b (probe health vẫn qua loopback) | hạ tầng + vận hành | ít | S | 031, 033, 052, 059, 060 |
 
-**Xong khi:** từ máy khác trong LAN, member đăng nhập, chỉ thấy tool và board được cấp, mọi route write trả từ chối ở server; admin `disable` → request kế tiếp của member bị chặn; trạng thái chưa đọc của admin không đổi sau khi member mở issue; bảng kiểm Windows của 032 qua.
-**Cổng dùng thật:** ít nhất một đồng nghiệp thật đọc bản dịch board của họ trong vài ngày làm việc; ghi lại số lần không vào được (laptop tắt, IP đổi) để quyết HTTPS/IP check/033.
+**Xong khi:** từ máy khác trong LAN, member đăng nhập, chỉ thấy tool và board được cấp, mọi route write trả từ chối ở server; member vào qua link chỉ có quyền của link; admin dừng link → không tạo được tài khoản qua link đó nữa; admin sửa quyền một member → có hiệu lực ở request kế tiếp; admin khoá tài khoản → request kế tiếp của member bị chặn; trạng thái chưa đọc của admin không đổi sau khi member mở issue; bảng kiểm Windows của 032 qua.
+**Cổng dùng thật:** ít nhất một đồng nghiệp thật đọc bản dịch board của họ trong vài ngày làm việc; ghi lại số lần không vào được (laptop tắt, IP đổi) để quyết HTTPS/IP check/xác minh username GitHub.
 
 ## M3 — Quản trị trên UI
 
-| # | Story | Context | UI | Cỡ | Phụ thuộc |
-|---|---|---|---|---|---|
-| 033 | Trang quản trị tài khoản (chỉ admin): danh sách tài khoản, tạo member (mật khẩu ngẫu nhiên hiện một lần), đặt lại mật khẩu, khoá/mở, cấp/thu tool và board (dùng lại use case của 030), thu hồi phiên; **nhiều admin**: admin này đặt lại mật khẩu cho admin khác (khuyến nghị luôn có 2 admin); không cho member khôi phục admin | Identity & Access | có | M | 030 (song song được với 031/032) |
-
-**Xong khi:** mọi việc của lệnh `user` làm được trên UI; CLI vẫn chạy (lối khôi phục).
-**Cổng dùng thật:** admin cấp tài khoản cho người mới mà không mở terminal. (Nếu số member nhỏ và ít đổi quyền ở cổng M2 → được cắt, xem đường cắt.)
+Replan 2026-12-08 (GATE 4): đã gộp vào M2 — 033 thành màn Thành viên, làm trước 032; link mời là 058/059; CLI khôi phục là 060.
 
 ## M4 — AI core (LiteLLM, virtual key) → điểm nối prompt-coach
 
@@ -303,6 +307,11 @@ Không ghi ngày (không có số đo tốc độ riêng cho loại việc này)
 | Chatbot hướng dẫn | Ngoài epic; khi có nhiều tool. Cân nhắc trang hướng dẫn tĩnh trước |
 | Dịch song song theo số key (user, GATE 3) | Sau "Translator sang AI core". Pool worker: mỗi virtual key thêm suất chạy; job vẫn gắn với issue nên nhiều người cùng theo dõi một project chỉ ra một job, bản dịch dùng chung. Chốt khi làm: job của project dùng chung trừ vào key của ai (người theo dõi đầu, chia vòng, chủ project) |
 | Member tự onboarding project (user, GATE 3) | Cần member có key. Server vẫn poll bằng `gh` của admin → board admin không có quyền thì không poll được; quyền board của member do admin duyệt hay tự động |
+| Admin duyệt trước khi tài khoản qua link mời dùng được (GATE 4) | Chặn lộ link mạnh nhất; thêm một bước cho admin |
+| Báo admin (chuông/toast) khi có người vào qua link mời (GATE 4) | Tín hiệu sớm khi link bị lộ |
+| Khoá mọi tài khoản đã vào qua một link (GATE 4) | Phản ứng nhanh khi link bị lộ; 033 khoá được từng người |
+| Xác minh username GitHub thật (OAuth app trên GHES) (GATE 4) | Cần khi app làm thay người dùng trên GitHub hoặc báo riêng theo người. Cần kiểm chứng: đăng ký OAuth app trên GHES, callback về địa chỉ LAN HTTP, chính sách IT |
+| "Việc assign cho tôi" theo từng tài khoản (GATE 4) | Dùng username GitHub của tài khoản; phụ thuộc 014 (phát hiện assign) |
 
 ## Checklist nghiệm thu epic
 
@@ -311,23 +320,26 @@ Không ghi ngày (không có số đo tốc độ riêng cho loại việc này)
 - [ ] Member đăng nhập từ máy khác, chỉ thấy tool + board được cấp; vào thẳng URL issue ngoài phạm vi → không thấy
 - [ ] Member không gọi được route write nào (kiểm ở server, không chỉ ẩn nút); chưa đọc của admin không đổi
 - [ ] Admin khoá tài khoản / đổi mật khẩu → phiên của member mất hiệu lực ngay
+- [ ] Link mời đã dừng hoặc hết hạn không tạo được tài khoản; link không bao giờ cấp admin; member vào qua link chỉ có quyền của link
 - [ ] Ô nhập key kiểu password; virtual key lưu mã hoá (khoá chủ ngoài `app.db`/`backups\`), chỉ hiện dạng che, không có trong log/API/`/status`/thông báo lỗi/bản sao lưu; giới hạn "admin máy chủ vẫn lấy được" được ghi rõ; gọi được LiteLLM công ty bằng key của từng người
-- [ ] README vận hành ghi rõ: chỉ HTTP (rủi ro đã chấp nhận), chỉ sẵn sàng khi laptop bật, cách tạo/khoá tài khoản
+- [ ] README vận hành ghi rõ: chỉ HTTP (rủi ro đã chấp nhận), chỉ sẵn sàng khi laptop bật, link mời (tạo, dừng, rủi ro lộ link), cách khoá tài khoản, khôi phục admin bằng CLI
 
 ## Đường cắt nếu cần ra sớm hơn
 
 | Có thể dời | Lý do giữ được |
 |---|---|
-| 033 UI quản trị | CLI của 030 làm đủ việc cho một admin ngồi trên chính laptop |
+| Hạn dùng tuỳ chọn của link mời (058) | Dừng mời tay vẫn chặn được link |
+| Sửa username GitHub, cột "vào qua link nào" (033) | Chưa có tính năng dùng username GitHub; khoá vẫn có |
+| Nâng/hạ admin, nhiều admin (033) | CLI 060 khôi phục được admin duy nhất |
 | Phần URL proxy riêng của người dùng trong 035 | URL mặc định của admin đủ khi công ty chỉ có một LiteLLM |
 | Mọi dòng ở "Để sau" | Đã ngoài phạm vi bắt buộc |
 
-**Không nên cắt:** 028b (mọi story sau đặt file theo cấu trúc mới; dời sau = dời hai lần); lọc board ở server trong 031 (thiếu thì member thấy mọi board admin thấy — trái quyết định GATE 1); "không đánh dấu đã đọc khi không phải admin" (031); bảng kiểm LAN của 032; mã hoá + không hiện lại key trong 035 (biện pháp thay HTTPS đã cam kết ở GATE 2); bước chẩn đoán LiteLLM đầu 034 (rủi ro cao duy nhất còn lại).
+**Không nên cắt:** 028b (mọi story sau đặt file theo cấu trúc mới; dời sau = dời hai lần); dừng mời (058), link không cấp admin, khoá tài khoản (033), CLI khôi phục 060 (GATE 4); lọc board ở server trong 031 (thiếu thì member thấy mọi board admin thấy — trái quyết định GATE 1); "không đánh dấu đã đọc khi không phải admin" (031); bảng kiểm LAN của 032; mã hoá + không hiện lại key trong 035 (biện pháp thay HTTPS đã cam kết ở GATE 2); bước chẩn đoán LiteLLM đầu 034 (rủi ro cao duy nhất còn lại).
 
 ## ADR cần viết (không viết ở đây)
 
 1. Cấu trúc theo tool cho backend + docs, luật import tool/shared (028a/028b; bổ sung ADR-0017 phía server).
-2. Tài khoản, phiên phía server, băm mật khẩu, onboarding admin lần đầu chỉ từ máy server, quyền theo tool + board, authz đọc `{ tool, access }` (029–031; mở rộng ADR-0017).
+2. Tài khoản, phiên phía server, băm mật khẩu, onboarding admin lần đầu chỉ từ máy server, quyền theo tool + board, authz đọc `{ tool, access }`, `access: "self"` (029–031; mở rộng ADR-0017). Replan 2026-12-08 thêm: link mời (độ dài token, lưu token thế nào, quyền là mẫu chép lúc tạo, không cấp admin, hạn dùng, dừng mời), username = username GitHub không dùng để phân quyền, khu Quản trị là "tool hệ thống" trong registry (bổ sung ADR-0017, ADR-0028) (058–060, 033).
 3. Mở truy cập LAN chỉ HTTP: bind, allowlist `Host` cùng auth, rủi ro đã chấp nhận (032; thay định hướng trong ADR-0014).
 4. AI core: giao thức LiteLLM chọn sau chẩn đoán, port dùng chung, chỗ đặt package/context (034).
 5. Lưu virtual key: AES-GCM qua `node:crypto`, chỗ để và quyền file của khoá chủ (ngoài `app.db`, ngoài `backups\`), quan hệ với sao lưu/rollback của ADR-0027 (bản sao lưu không mang khoá chủ), mất/xoay khoá chủ, che key trong UI/API/log, giới hạn "admin máy chủ lấy được key" (035).
