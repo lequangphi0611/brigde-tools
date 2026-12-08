@@ -1,6 +1,6 @@
 # ADR-0028: Cấu trúc theo tool cho backend và docs, luật import tool / shared
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (user duyệt ở GATE 1 của 028b, 2026-12-08)
 - Ngày: 2026-12-08
 - Liên quan: story 028a (`docs/features/028a-claude-md-navigation/spec.md`, định nghĩa), 028b (thực hiện phần backend), ADR-0017 (shell nhiều tool phía web, metadata `{ tool, access }`; mục "Tách server theo tool"), ADR-0008 (một chuỗi migration toàn app), ADR-0011 (bus event đồng bộ), ADR-0013 (read model `queries/`), epic `docs/product/epics/platform.md` (M1, "ADR cần viết" mục 1)
 

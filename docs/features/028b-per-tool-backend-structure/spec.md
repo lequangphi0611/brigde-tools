@@ -1,6 +1,6 @@
 # 028b — Dời backend translator vào cấu trúc theo tool, tách phần dùng chung, test luật import
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (cấu trúc repo, dùng chung); code được dời là của `translator`
 - Context: không đổi model. Dời code của Tracking, Translation (phía app), Notification, Operations; kernel `shared/`; HTTP `server/`; harness `test-harness/`
 - Cần UI: không (không đổi màn hình, không đổi web)
@@ -286,3 +286,6 @@ Rủi ro chính và cách giảm:
 | Implement bước 6-8 | 2026-12-08 | Bước 6: dời đồ giả/harness riêng translator (R), rồi tách `routes.ts` thành `translatorHarness` + route gốc (`/reset` đúng thứ tự D-5); `pnpm e2e` 183 pass. Bước 7: `registerTranslatorApi` + `TranslatorApiDeps`/`TranslatorQueries` ở `tools/translator/http/translator-api.ts`, `Deps extends TranslatorApiDeps`, `Queries` là alias; `api-route.test.ts` không đổi; e2e 183 pass. Bước 8: CLI dời, `package.json` và `DEFAULT_CONFIG` (+2 cấp, export, test AC-7); `translate-issue --help` và `github-check` (không tham số) khởi động được. Unit 2084 xanh (+3 todo). Sửa câu AC-9 theo L9 |
 | Implement bước 9-10 | 2026-12-08 | Bước 9: bật L3, L5 (ngoại lệ `tools/<t>/cli → composition-root.ts`), L12; vi phạm giả kiểm tay đều đỏ đúng một dòng mỗi cái và đã hoàn tác: `shared/viewer.ts → tools/translator/queries/unread.ts` (L1), `tracking/domain → infrastructure/sqlite-tracking-repository.ts` (L7), `queries/unread.ts → composition-root.ts` và `http/translator-api.ts → test-harness/routes.ts` (L5). Bước 10: docs theo AC-12 (CLAUDE.md gốc, `apps/app/src/CLAUDE.md`, overview, testing-harness, context-map, bounded-contexts, ubiquitous-language, README translator, epics, agents e2e-writer/implementer), mở rộng tập kiểm `doc-paths.test.ts`, ADR-0028 mục "Bổ sung 028b" chính thức (vẫn Proposed). Grep AC-12 rỗng. Unit 2087 xanh, 0 todo |
 | Fix review 1 | 2026-12-08 | Khôi phục thân test L2 (vi phạm giả `contexts/x/a.ts → tools/…` thấy đỏ, đã xoá; không còn `it(` thân rỗng); thêm test ngoại lệ L1 của `domain-event.ts` chỉ gồm `import type`; đường dẫn đầy đủ trong `testing-harness.md`; xoá JSDoc trùng ở `translator-api.ts`; prompt-coach README trỏ mẫu `register<Tool>Api` |
+| 5 Verify | 2026-12-08 | Orchestrator chạy `pnpm verify` sau fix review: xanh — 2088 unit, lock OK 19 file, 183 e2e. `e2e/` và migrations không đổi so với origin/main |
+| 6 Review | 2026-12-08 | Reviewer: 1 must-fix (L2 thân rỗng) + 1 should-fix + 3 nit, đã sửa hết ở 18dd057. AC-4 đạt (7 file mẫu còn lịch sử), AC-13 đạt cả B/C/D |
+| 7 PR | 2026-12-08 | Spec done, roadmap ✅, ADR-0028 Accepted (theo GATE 1). AC-14 (Windows: service deploy/rollback, github-check, toast-check) chờ user sau merge |
