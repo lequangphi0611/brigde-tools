@@ -15,14 +15,14 @@
                  └──────────────────────────────────────────────────┘
 ```
 
-| Context | Vị trí code | Loại | Ghi chú |
-|---|---|---|---|
-| Tracking | `apps/app/src/contexts/tracking` | Core domain | Logic khó nhất: phát hiện thay đổi, listen 3 mức, backfill |
-| Translation | `packages/core-translate` | Generic / shared kernel | Tái dùng cho tool dịch chat → KHÔNG được import gì từ `apps/` |
-| Translation (phía app) | `apps/app/src/contexts/translation` | Supporting | (006, draft, ADR-0012) Hàng đợi dịch bền, `content_translation`, adapter cho port của core-translate. Nghe `ContentChanged`, đọc text gốc qua port `IssueContentReader` (adapter bọc `TrackingRepository`), phát `TranslationReady` |
-| Operations | `apps/app/src/contexts/operations` | Supporting | (009, draft, ADR-0019 Accepted) Kiểm môi trường dùng chung cho trang tình trạng (009), wizard (013), 021: `EnvironmentChecks` gọi `GitHubGateway.checkAccess()` và port `ClaudeCliProbe` (adapter dùng `loadCliConfig` + `probeClaudeCliVersion` của core-translate). Không bảng, không event; kết quả cuối giữ trong bộ nhớ |
-| (006b, draft) | | | Tracking nghe `TranslationReady` (read state: chưa đọc) và `IssueTranslationCancelled` (không theo dõi issue), cả hai đồng bộ trong transaction của Translation phía app (ADR-0011, ADR-0020) |
-| Notification | `apps/app/src/contexts/notification` | Supporting | Chỉ bắn toast khi bản dịch đã sẵn. (007, ADR-0016) Nghe `TranslationReady`, ghi bảng `toast` trong transaction, gửi ngoài transaction; đọc title tiếng Việt qua port `ToastContentReader` (adapter bọc port đọc của Tracking + Translation phía app) |
+| Context | Tool | Vị trí code | Loại | Ghi chú |
+|---|---|---|---|---|
+| Tracking | translator | `apps/app/src/contexts/tracking` | Core domain | Logic khó nhất: phát hiện thay đổi, listen 3 mức, backfill |
+| Translation | translator | `packages/core-translate` | Generic / shared kernel | Tái dùng cho tool dịch chat → KHÔNG được import gì từ `apps/` |
+| Translation (phía app) | translator | `apps/app/src/contexts/translation` | Supporting | (006, draft, ADR-0012) Hàng đợi dịch bền, `content_translation`, adapter cho port của core-translate. Nghe `ContentChanged`, đọc text gốc qua port `IssueContentReader` (adapter bọc `TrackingRepository`), phát `TranslationReady` |
+| Operations | translator | `apps/app/src/contexts/operations` | Supporting | (009, draft, ADR-0019 Accepted) Kiểm môi trường dùng chung cho trang tình trạng (009), wizard (013), 021: `EnvironmentChecks` gọi `GitHubGateway.checkAccess()` và port `ClaudeCliProbe` (adapter dùng `loadCliConfig` + `probeClaudeCliVersion` của core-translate). Không bảng, không event; kết quả cuối giữ trong bộ nhớ |
+| (006b, draft) | translator | | | Tracking nghe `TranslationReady` (read state: chưa đọc) và `IssueTranslationCancelled` (không theo dõi issue), cả hai đồng bộ trong transaction của Translation phía app (ADR-0011, ADR-0020) |
+| Notification | translator | `apps/app/src/contexts/notification` | Supporting | Chỉ bắn toast khi bản dịch đã sẵn. (007, ADR-0016) Nghe `TranslationReady`, ghi bảng `toast` trong transaction, gửi ngoài transaction; đọc title tiếng Việt qua port `ToastContentReader` (adapter bọc port đọc của Tracking + Translation phía app) |
 
 ## Quan hệ & quy tắc
 

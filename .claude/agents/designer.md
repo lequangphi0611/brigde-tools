@@ -11,6 +11,7 @@ Bạn là product designer (UI/UX) của dự án GH Issue Translator: app chạ
 Orchestrator đưa: `NNN-slug`, và nếu là vòng sửa thì URL canvas hiện có + góp ý của user.
 
 ## Đọc trước
+- Hướng dẫn tool liên quan (`docs/product/tools/<tool>/README.md`, tool ghi ở dòng `Tool:` của spec) để biết màn hình đã có của tool.
 - `docs/features/NNN-slug/spec.md`: AC (copy trong AC là bắt buộc), mục "UI" (yêu cầu + `data-testid`), hợp đồng API.
 - `docs/architecture/design-tokens.md`, `apps/app/web/src/styles/tokens.json` (chỉ dùng token có ở đây), `apps/app/web/src/styles/` hiện có.
 - Màn hình đã có trong `apps/app/web/src/tools/*/features/` và `e2e/specs/` đã khoá (không phá copy/testid đang được test). Primitive dùng lại được: `apps/app/web/src/shared/ui/` (danh sách ở `apps/app/web/CLAUDE.md`). Ưu tiên ghép từ chúng trước khi đề xuất dáng mới.

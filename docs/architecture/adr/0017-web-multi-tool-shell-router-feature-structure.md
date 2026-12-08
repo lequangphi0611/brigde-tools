@@ -76,7 +76,7 @@ apps/app/web/src/
 ### Thứ tự
 1. **Refactor web + metadata route server: làm ngay, trước 011** (user chốt 2026-12-02, cùng PR với ADR này): thêm dependency, chuyển sang cấu trúc trên, **không đổi hành vi**. Toàn bộ e2e đã khoá phải xanh mà không sửa `e2e/specs/**`, giữ nguyên `data-testid` và URL. Không đi qua `/feature` (không đổi hành vi người dùng). Commit `refactor(web): …`.
 2. Từ 011 trở đi mọi màn hình viết theo cấu trúc mới; route ghi dữ liệu khai báo `access: "write"`.
-3. **Tách server theo tool** (`apps/app/src/tools/<tool>/contexts/…`): khi tool thứ hai có story thật.
+3. **Tách server theo tool** (`apps/app/src/tools/<tool>/contexts/…`): khi tool thứ hai có story thật. Xem ADR-0028.
 4. **Auth + chia sẻ:** sau MVP.
 
 ## Hệ quả

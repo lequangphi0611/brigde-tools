@@ -156,7 +156,7 @@ Hướng đề xuất (để chốt ở `options`):
 - Lượt phân tích và prompt thô **riêng tư theo người** mặc định; trước auth thì chỉ có admin.
 - **Share bài học, không share prompt thô:** bài học là quy tắc trừu tượng + ví dụ trước/sau do người dùng duyệt (AI có thể viết lại ví dụ cho trung tính).
 - Bước quét bí mật trước khi lưu/share (regex cho token, key, mật khẩu phổ biến) + xem trước; có nút xoá lượt phân tích; cân nhắc thời hạn giữ prompt thô.
-- Đối chiếu với câu hỏi mở đã có trong `docs/product/vision.md` về chia sẻ qua mạng và chính sách dữ liệu công ty.
+- Đối chiếu với câu hỏi mở đã có trong `docs/product/tools/translator/vision.md` về chia sẻ qua mạng và chính sách dữ liệu công ty.
 
 ### 6d. "Bài học" khác gì một ghi chú
 

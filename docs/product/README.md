@@ -1,0 +1,23 @@
+# Sản phẩm — chỉ mục cấp app
+
+Bridge Tools là app localhost gồm nhiều tool trong một shell (ADR-0017). Trang này là điểm vào cho tài liệu sản phẩm; người sửa một tool đọc **hướng dẫn tool** của tool đó trước.
+
+## Tool
+
+| Tool | Hướng dẫn tool | Vision | Lộ trình | Trạng thái |
+|---|---|---|---|---|
+| `translator` (GH Issue Translator) | [tools/translator/README.md](tools/translator/README.md) | [tools/translator/vision.md](tools/translator/vision.md) | MVP trong [roadmap.md](roadmap.md) | Đang chạy |
+| `prompt-coach` (Prompt Coach) | [tools/prompt-coach/README.md](tools/prompt-coach/README.md) | [tools/prompt-coach/vision.md](tools/prompt-coach/vision.md) | [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md) | Chưa có code |
+
+Thêm tool mới: skill `/roadmap` thêm một dòng vào bảng này; định danh `<tool>` dùng chung ở mọi nơi (ADR-0028 mục 1).
+
+## Epic
+
+| Epic | Mô tả |
+|---|---|
+| [epics/platform.md](epics/platform.md) | Nền tảng dùng chung: cấu trúc theo tool, đăng nhập và quyền, AI core |
+| [epics/issue-split-view.md](epics/issue-split-view.md) | Xem issue chia đôi (tool translator) |
+
+## Sổ story
+
+[roadmap.md](roadmap.md) là sổ đăng ký mọi story của toàn app. Số `NNN` đánh chung toàn repo (kể cả story platform và prompt-coach); spec ở `docs/features/NNN-slug/spec.md`, dòng `Tool:` trong spec ghi tool sở hữu.

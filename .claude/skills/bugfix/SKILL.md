@@ -30,7 +30,7 @@ Mỗi bước cập nhật "Workflow log" trong spec để `resume`.
 ## Bước 1 — Spec ngắn
 - `NNN` đánh chung với story: số lớn nhất trong `docs/features/` và `roadmap.md` + 1. `slug` kebab-case tiếng Anh. Thêm dòng vào mốc đang làm của roadmap, mở đầu bằng `(Bugfix, user báo <ngày>)`.
 - Branch: đang ở `main` → `git checkout -b fix/NNN-slug`; môi trường chỉ định branch thì dùng branch đó.
-- `docs/features/NNN-slug/spec.md` gồm: tiêu đề `NNN — … (bugfix)`, Trạng thái, Context, `Cần UI: không`, `Loại: bugfix`; mục **Lỗi** (triệu chứng), **Nguyên nhân**, **Acceptance criteria** (Gherkin, gồm ít nhất một AC chặn hồi quy cho hành vi lân cận), bảng AC → test, **Tác động domain** (thường "không"; ghi ADR cần bổ sung), **Ngoài phạm vi**, **Kế hoạch implement** (ngắn), **Workflow log**.
+- `docs/features/NNN-slug/spec.md` gồm: tiêu đề `NNN — … (bugfix)`, Trạng thái, `Tool:`, Context, `Cần UI: không`, `Loại: bugfix`; mục **Lỗi** (triệu chứng), **Nguyên nhân**, **Acceptance criteria** (Gherkin, gồm ít nhất một AC chặn hồi quy cho hành vi lân cận), bảng AC → test, **Tác động domain** (thường "không"; ghi ADR cần bổ sung), **Ngoài phạm vi**, **Kế hoạch implement** (ngắn), **Workflow log**.
 - **GATE A:** trình bày nguyên nhân (file:dòng), cách sửa đề xuất và phương án khác nếu có, AC (1 dòng/AC), ngoài phạm vi. Duyệt → `Trạng thái: approved`, commit `docs(NNN): spec <slug> (bugfix)`.
 
 ## Bước 2 — Test tái hiện
@@ -40,7 +40,7 @@ Mỗi bước cập nhật "Workflow log" trong spec để `resume`.
 
 ## Bước 3 — Sửa
 - Diff nhỏ (khoảng ≤ 50 dòng code, 1–2 file nguồn, không đổi port/migration): orchestrator tự sửa, TDD (unit đỏ → sửa → xanh). Lớn hơn → giao `implementer` với `NNN-slug`.
-- Tuân thủ CLAUDE.md của vùng code (`apps/app/web/CLAUDE.md`, `apps/app/src/CLAUDE.md`). Ghi bổ sung vào ADR liên quan nếu cách sửa thuộc phạm vi một ADR.
+- Tuân thủ CLAUDE.md của vùng code (`apps/app/web/CLAUDE.md`, `apps/app/src/CLAUDE.md`) và hướng dẫn tool liên quan (`docs/product/tools/<tool>/README.md`, tool ghi ở dòng `Tool:` của spec). Ghi bổ sung vào ADR liên quan nếu cách sửa thuộc phạm vi một ADR.
 - Commit `fix(<ctx>): … (NNN)`.
 
 ## Bước 4 — Verify + review

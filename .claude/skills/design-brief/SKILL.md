@@ -5,7 +5,7 @@ description: Soạn prompt dạng text để user dán vào Claude Design (đón
 
 # Design brief cho Claude Design
 
-Đọc spec `docs/features/NNN-slug/spec.md` (user story, AC, mục UI), `docs/product/vision.md`, và UI hiện có trong `apps/app/web/src` để giữ nhất quán. Sau đó **in ra chat** một code block chứa prompt theo khung dưới (điền cụ thể, bỏ mục không áp dụng). Không ghi file.
+Đọc spec `docs/features/NNN-slug/spec.md` (user story, AC, mục UI), `docs/product/README.md` (và vision của tool liên quan trong `docs/product/tools/<tool>/vision.md`), và UI hiện có trong `apps/app/web/src` để giữ nhất quán. Sau đó **in ra chat** một code block chứa prompt theo khung dưới (điền cụ thể, bỏ mục không áp dụng). Không ghi file.
 
 Sau code block, nói với user một câu: dán vào Claude Design, rồi gửi lại kết quả (ảnh/link/HTML/mô tả) để chốt mục UI.
 

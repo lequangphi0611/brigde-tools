@@ -1,6 +1,6 @@
 # Lộ trình ra MVP
 
-MVP = phạm vi cột "MVP" trong `vision.md`: nhiều Projects v2, dịch Nhật→Việt (title/body/comment), toast theo quy tắc, inbox, glossary hai tầng, listen/unlisten. Giai đoạn 2 (Việt→Nhật, post comment) nằm ngoài.
+MVP = phạm vi cột "MVP" trong `docs/product/tools/translator/vision.md`: nhiều Projects v2, dịch Nhật→Việt (title/body/comment), toast theo quy tắc, inbox, glossary hai tầng, listen/unlisten. Giai đoạn 2 (Việt→Nhật, post comment) nằm ngoài.
 
 Nguyên tắc sắp xếp:
 1. **Rủi ro trước:** spike những thứ chỉ kiểm được trên Windows trước khi viết tính năng phụ thuộc vào chúng.
@@ -158,7 +158,7 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 028a | `CLAUDE.md` gốc chỉ điều hướng; hướng dẫn riêng cho translator; sắp docs theo tool; chốt cấu trúc đích backend | docs | – | S | – |
+| 028a ✅ | `CLAUDE.md` gốc chỉ điều hướng; hướng dẫn riêng cho translator; sắp docs theo tool; chốt cấu trúc đích backend | docs | – | S | – |
 | 028b | Dời code backend translator vào cấu trúc theo tool, tách phần dùng chung, test luật import; giữ `e2e/specs/` | hạ tầng | – | M | 028a |
 | 029 | Tài khoản, đăng nhập, phiên phía server; onboarding admin lần đầu chỉ từ máy server; tự đổi mật khẩu, buộc đổi sau khi được đặt lại | Identity & Access | có | M | 028b |
 | 030 | Quyền theo tool + board; CLI `bridge-tools.cmd user …` (cũng là lối khôi phục cuối khi admin quên mật khẩu) | Identity & Access | ít | M | 029 |

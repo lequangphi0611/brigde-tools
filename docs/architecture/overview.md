@@ -6,7 +6,7 @@ Một process Node nền (Task Scheduler khi đăng nhập) chứa: Poller, Tran
 
 ```
 packages/core-translate/src/{domain,application,infrastructure}   # Translation context
-apps/app/src/
+apps/app/src/                    # hiện phẳng; cấu trúc đích theo tool (tools/<tool>/{contexts,queries,http,shared,cli,test-harness}) ở ADR-0028, đổi ở story 028b
   contexts/<ctx>/domain          # entity, VO, invariant, event — thuần TS, không I/O
   contexts/<ctx>/application     # use case, gọi port
   contexts/<ctx>/infrastructure  # adapter: SQLite repo, gh CLI, claude CLI, toast

@@ -60,7 +60,7 @@ Mỗi khi chuyển bước, cập nhật mục "Workflow log" trong spec (bướ
 - `should-fix`/`nit` → liệt kê cho user chọn sửa hay để lại.
 
 ## Bước 7 — PR
-1. Spec → `Trạng thái: done`; đánh dấu ✅ story trong `docs/product/roadmap.md`; ADR Proposed liên quan → Accepted nếu user đồng ý.
+1. Story đổi màn hình/context/lệnh/ADR → cập nhật `docs/product/tools/<tool>/README.md`. Spec → `Trạng thái: done`; đánh dấu ✅ story trong `docs/product/roadmap.md`; ADR Proposed liên quan → Accepted nếu user đồng ý.
 2. **GATE 4:** tóm tắt cho user: commits, kết quả verify, finding còn lại. Xác nhận trước khi push.
 3. `git push -u origin <branch>`. Tạo PR bằng GitHub MCP theo `.github/pull_request_template.md`: title `feat: <story> (NNN)`, body link spec, bảng AC→test, kết quả verify, finding còn lại. Base = `main`.
 4. Báo link PR cho user; hỏi có muốn theo dõi PR (CI/review) không.

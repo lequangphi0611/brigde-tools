@@ -84,8 +84,29 @@ In `[service] OK uninstall`, dòng `[service] dir=<thư mục cài>` và `[servi
 | Nơi | Nội dung |
 |---|---|
 | `<installRoot>\logs\service.log` | Dòng `[launcher] …` và stderr của app khi chạy bằng task (lỗi khởi động `[startup] FAIL …`, crash). Quay vòng khi > 1 MiB (giữ `service.log.1`) |
-| `<dataDir>\logs\app.log` | Dòng `[poll]`, `[queue]`, `[translate]`, `[toast]`, `[check]`, `[startup] version=…` của app đang chạy |
+| `<dataDir>\logs\app.log` | Mọi dòng trạng thái của app đang chạy (bảng bên dưới), tiền tố giờ UTC; xoay vòng khi > 1 MiB, giữ 5 file. Instance thứ hai trên cùng `dataDir` dừng ở `[startup] FAIL already_running` và không đụng file log |
 | `http://localhost:4317/status` | Tình trạng `gh`, Claude CLI, poll, hàng đợi và **Phiên bản** đang chạy |
+
+### Dòng trạng thái trong log
+
+Mỗi tiến trình nền in một dòng có tiền tố cố định, không chứa nội dung issue, bản dịch, login hay host. Hàm dựng dòng nằm cạnh use case (`*-line.ts`). Chi tiết từng dòng và cách kiểm trên Windows: `docs/spikes/diagnose.md` (mục ghi ở cột cuối).
+
+| Tiền tố | Ai in | Ý nghĩa | Mục kiểm trong `diagnose.md` |
+|---|---|---|---|
+| `[startup]` | `startup.ts`, `main-wiring.ts`, `lifecycle.ts` | `version=<…>` phiên bản đang chạy; `config=`, `FAIL config_missing\|config_invalid\|already_running\|instance_lock` lỗi khởi động | Kiểm chạy nền (020a) |
+| `[storage]` | `startup.ts` | `db=` mở DB; `FAIL` lỗi lưu trữ (kể cả lúc đồng bộ project từ `config.json`) | Kiểm nhiều project (013a) |
+| `[projects]` | Tracking | `SYNC` đồng bộ `config.json` vào bảng project; `INSPECT`, `ADD` từ wizard thêm project | Kiểm nhiều project (013a), wizard (013b) |
+| `[poll]` | Tracking (`PollRound`) | Mỗi vòng quét: `BASELINE`, kết quả, `project=<seq>`; `IDLE no_project` nằm im khi chưa có project; `FAIL` | Kiểm poller (005b/005c) |
+| `[queue]` | Translation | `START` (kèm `paused=0\|1`), `PAUSE`, `RESUME`, `FAIL` của hàng đợi dịch | Kiểm hàng đợi dịch (006/006c), dừng và tạm dừng (006b) |
+| `[translate]` | Translation | `OK`, `RETRY`, `FAIL`, `WAIT`, `SKIP`, `CANCEL` cho mỗi job dịch | Kiểm hàng đợi dịch (006/006c), dừng và tạm dừng (006b) |
+| `[toast]` | Notification | `OK`, `FAIL` khi gửi toast issue mới | Kiểm toast (007/007a) |
+| `[check]` | Operations | Kết quả kiểm `gh` và Claude CLI (lúc khởi động và nút "Kiểm lại") | Kiểm trang tình trạng (009) |
+| `[open-issue]` | Tracking | Mở issue bằng URL: `OK`, `NOT_FOUND`, `NOT_ON_BOARD`, `FAIL` | Kiểm Dịch ngay và mở issue bằng URL (011) |
+| `[load-issue]` | Tracking | "Tải nội dung" ở Backlog: `OK events=<n>`, `NOT_FOUND`, `UNAVAILABLE`, `FAIL reason=<…>` | Kiểm backlog (023) |
+| `[service]` | CLI `service` (ngoài app) | `OK`, `FAIL`, `WARN`, `STATUS` của `install`/`start`/`stop`/`restart`/`status`/`uninstall` | Kiểm chạy nền (020a) |
+| `[launcher]` | `scripts/service/launcher.mjs` | Dòng của launcher trong `service.log` | Kiểm chạy nền (020a) |
+| `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |
+| `[rollback]` | CLI `rollback` | Kết quả quay về bản trước | Kiểm deploy (020b) |
 
 ## Xử lý sự cố
 

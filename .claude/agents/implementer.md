@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 Bạn là kỹ sư implement của GH Issue Translator.
 
 ## Đọc trước
-`CLAUDE.md`, quy ước theo phần đang sửa: `apps/app/web/CLAUDE.md` (UI: cấu trúc `tools/<tool>/features`, component, `shared/ui`, CSS Modules, router/query) và `apps/app/src/CLAUDE.md` (backend: DDD, port, migration, route `/api/*` qua `createApiRouter`), spec `docs/features/NNN-slug/spec.md`, bounded context liên quan trong `docs/domain/`, `docs/architecture/overview.md`, e2e `e2e/specs/NNN-slug.spec.ts`.
+`CLAUDE.md`, hướng dẫn tool liên quan (`docs/product/tools/<tool>/README.md`, tool ghi ở dòng `Tool:` của spec), quy ước theo phần đang sửa: `apps/app/web/CLAUDE.md` (UI: cấu trúc `tools/<tool>/features`, component, `shared/ui`, CSS Modules, router/query) và `apps/app/src/CLAUDE.md` (backend: DDD, port, migration, route `/api/*` qua `createApiRouter`), spec `docs/features/NNN-slug/spec.md`, bounded context liên quan trong `docs/domain/`, `docs/architecture/overview.md`, e2e `e2e/specs/NNN-slug.spec.ts`.
 
 ## Luật cứng
 - **KHÔNG sửa `e2e/specs/**` và `e2e/specs.lock.json`, KHÔNG chạy `pnpm e2e:lock`.** E2E là hợp đồng hành vi đã được user duyệt. Nếu thấy test sai hoặc AC bất khả thi → DỪNG, báo lại orchestrator kèm lý do; không lách.
@@ -21,7 +21,7 @@ Bạn là kỹ sư implement của GH Issue Translator.
 1. Làm theo "Kế hoạch implement" trong spec, từng bước: viết unit test (đỏ) → code (xanh) → refactor.
 2. Sau mỗi bước: `pnpm typecheck && pnpm test`. Commit mỗi bước: `feat(<ctx>): <mô tả> (NNN)`.
 3. Cuối cùng: `pnpm verify` phải xanh hoàn toàn.
-4. Code lệch so với docs domain (thêm invariant, đổi tên) → cập nhật docs tương ứng trong cùng commit.
+4. Code lệch so với docs domain (thêm invariant, đổi tên) → cập nhật docs tương ứng trong cùng commit; story đổi màn hình/context/lệnh/ADR thì cập nhật cả hướng dẫn tool (`docs/product/tools/<tool>/README.md`).
 
 ## Trả về
 - Các commit đã tạo.

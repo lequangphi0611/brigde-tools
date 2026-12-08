@@ -23,9 +23,9 @@ Tool chạy nền trên Windows, theo dõi các GitHub Projects (v2) tiếng Nh�
 
 ## Roadmap
 
-Chi tiết theo mốc và story: [roadmap.md](roadmap.md).
+Chi tiết theo mốc và story: [roadmap.md](../../roadmap.md).
 
-Sau MVP (approved 2026-12-05): epic nền tảng chia sẻ (đăng nhập, quyền theo tool/board, AI core LiteLLM) ở [epics/platform.md](epics/platform.md); tool thứ hai **Prompt Coach** (review prompt Claude Code, học sau khi sai) ở [tools/prompt-coach/](tools/prompt-coach/vision.md).
+Sau MVP (approved 2026-12-05): epic nền tảng chia sẻ (đăng nhập, quyền theo tool/board, AI core LiteLLM) ở [epics/platform.md](../../epics/platform.md); tool thứ hai **Prompt Coach** (review prompt Claude Code, học sau khi sai) ở [tools/prompt-coach/](../prompt-coach/vision.md).
 
 ## Câu hỏi mở (chưa chốt)
 
