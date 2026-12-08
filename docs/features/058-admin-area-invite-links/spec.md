@@ -24,7 +24,7 @@ Là admin chạy Bridge Tools, tôi muốn có khu Quản trị trên sidebar (c
 9. **Sidebar thêm một nhóm cho admin: e2e đã khoá có kiểm cấu trúc sidebar** (008 AC-31 danh sách "Công cụ", AC-32 cửa sổ hẹp ẩn tên tool, 048 AC-24 vị trí ô project so với nhãn "Công cụ", 049 AC-2 thanh ngang hẹp cao < 450px). Đã rà: thêm một tool vào cùng danh sách "Công cụ" không phá các assert hiện có **nếu** design giữ (a) nhãn nhóm tool ẩn ở < 900px như "Issue Translator", (b) thanh ngang ở 720px vẫn thấp hơn 450px khi có thêm mục "Link mời", (c) không thêm chữ "Công cụ" thứ hai. Designer phải kiểm ba điều này; implementer chạy lại 008, 048, 049 sau khi gắn sidebar.
 10. **Cỡ: sát trần M.** Server (domain, migration, 3 use case, 2 port, 4 route, log) + web (tool hệ thống mới, màn có form + danh sách + sao chép + xác nhận dừng). Nếu vượt một ngày: tách web (AC-14 … AC-22) thành `058b` ngay sau, server + harness giữ ở 058 (Câu hỏi 10).
 
-## Quyết định thiết kế (đề xuất, chốt ở GATE 1)
+## Quyết định thiết kế (chốt ở GATE 1)
 
 ### D-1. Link mời (Identity & Access, domain thuần)
 - **Link mời** `Invite` (aggregate): `{ id: InviteId, token: InviteToken, grants: readonly ToolGrant[], createdBy: UserId, createdAt, expiresAt: string | null, stoppedAt: string | null, stoppedBy: UserId | null }`.
