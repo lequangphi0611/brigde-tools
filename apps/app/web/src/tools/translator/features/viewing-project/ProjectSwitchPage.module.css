@@ -1,0 +1,20 @@
+.switch { max-width: 40rem; display: flex; flex-direction: column; gap: var(--space-4); }
+.switch p { margin: 0; }
+.muted { color: var(--ink-muted); }
+.back { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 28px; margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); font: 500 13px/20px var(--font-sans); cursor: pointer; }
+.back:hover { background: var(--surface-2); color: var(--ink); }
+.add { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink); font: 500 13px/20px var(--font-sans); text-decoration: none; }
+.add:hover { border-color: var(--ink-muted); }
+.options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.card { width: 100%; display: flex; align-items: center; gap: var(--space-4); min-height: 4.5rem; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); color: var(--ink); font-family: var(--font-sans); text-align: left; cursor: pointer; }
+.card:hover { border-color: var(--border-strong); }
+.card[aria-current="true"] { border: 2px solid var(--ai); padding: calc(var(--space-4) - 1px); background: var(--ai-soft); }
+.card:disabled { cursor: default; }
+.card[data-pending="true"] { border-color: var(--ai); }
+.options[aria-busy="true"] .card:not([data-pending="true"]) { opacity: 0.6; }
+.cardText { display: flex; flex: 1; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.cardName { font-size: 16px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.cardRef { color: var(--ink-muted); }
+.cardSide { flex: none; display: flex; align-items: center; gap: var(--space-2); }
+.tag { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--ai); color: var(--on-ai); }
+.unread { min-width: 1.5rem; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--ai); color: var(--on-ai); font-size: 12px; line-height: 24px; font-weight: 600; text-align: center; }

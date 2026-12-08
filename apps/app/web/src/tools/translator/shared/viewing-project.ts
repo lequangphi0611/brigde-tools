@@ -19,6 +19,9 @@ export async function putViewingProject(seq: number): Promise<SelectResult> {
   }
 }
 
+/** Query key của `GET /api/viewing-project`: ô sidebar, màn `/projects`, add-project và link chuyển project cùng dùng. */
+export const viewingProjectQueryKey = ["translator", "viewing-project"] as const;
+
 /**
  * Tiền tố query key của các màn theo project đang xem (Inbox, Backlog). Khai báo lại ở đây (không import feature) vì
  * `shared/` không được import `features/`; `api.ts` của hai feature dùng cùng chuỗi.
@@ -50,6 +53,7 @@ export async function applyProjectLink(client: QueryClient, seq: number): Promis
   if (result === "ok") {
     await Promise.all(viewingProjectQueryKeys.map((queryKey) => client.cancelQueries({ queryKey })));
     for (const queryKey of viewingProjectQueryKeys) client.removeQueries({ queryKey });
+    await client.invalidateQueries({ queryKey: viewingProjectQueryKey, exact: true });
   }
   return "switched";
 }

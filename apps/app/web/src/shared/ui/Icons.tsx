@@ -129,3 +129,15 @@ export const IconSearch = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
     <path d="M8.9 8.9L12 12" />
   </svg>
 );
+
+export const IconBack = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M8.5 3L4.5 7l4 4" />
+  </svg>
+);
+
+export const IconSwap = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.5 5.5h10l-2.5-2.5M13.5 10.5h-10l2.5 2.5" />
+  </svg>
+);

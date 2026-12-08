@@ -6,6 +6,7 @@ import { BacklogPage } from "./features/backlog/index.ts";
 import { InboxPage } from "./features/inbox/index.ts";
 import { IssueRoute } from "./features/issue-reader/index.ts";
 import { guardTarget, OnboardingPage, readOnboarding } from "./features/onboarding/index.ts";
+import { ProjectSwitchPage } from "./features/viewing-project/index.ts";
 import { QueuePage } from "./features/queue/index.ts";
 import { StatusPage } from "./features/status/index.ts";
 import { issueParam, searchTextParam } from "./shared/search-param.ts";
@@ -54,6 +55,15 @@ export const onboardingRoute = createRoute({
 });
 // Thêm project khi đã có project (013b): không guard, chưa có project vẫn mở được (wizard không có bước Môi trường).
 export const projectsNewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", validateSearch: wizardSearch, component: AddProjectPage });
+// Màn "Đổi project" (048): project đang xem cho mọi màn. Chưa có project → /onboarding như Inbox.
+export const projectsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/projects",
+  beforeLoad: async ({ context }) => {
+    if (guardTarget("/projects", await readOnboarding(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
+  },
+  component: ProjectSwitchPage,
+});
 export const issueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/issues/$id", component: IssueRoute });
 export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", component: StatusPage });
 
@@ -80,4 +90,4 @@ export const backlogRoute = createRoute({
   component: BacklogPage,
 });
 
-export const translatorRoutes = [inboxRoute, onboardingRoute, backlogRoute, projectsNewRoute, issueRoute, queueRoute, statusRoute] as const;
+export const translatorRoutes = [inboxRoute, onboardingRoute, backlogRoute, projectsRoute, projectsNewRoute, issueRoute, queueRoute, statusRoute] as const;

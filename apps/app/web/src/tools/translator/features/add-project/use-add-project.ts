@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { backlogQueryKeyBase } from "../backlog/index.ts";
 import { statusQueryKey, statusSummaryQueryKey } from "../status/index.ts";
 import { onboardingQueryKey } from "../../shared/onboarding-key.ts";
+import { viewingProjectQueryKey } from "../../shared/viewing-project.ts";
 import { postAddProject, postInspect, type AddProjectInput, type InspectOkDto, type InspectResult } from "./api.ts";
 
 /**
@@ -40,6 +41,7 @@ export function useAddProject() {
         client.invalidateQueries({ queryKey: statusQueryKey, exact: true }),
         client.invalidateQueries({ queryKey: statusSummaryQueryKey, exact: true }),
         client.invalidateQueries({ queryKey: backlogQueryKeyBase }),
+        client.invalidateQueries({ queryKey: viewingProjectQueryKey, exact: true }),
       ]);
       void navigate({ to: "/backlog", search: { project: result.seq } });
     },
