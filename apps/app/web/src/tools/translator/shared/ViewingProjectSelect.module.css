@@ -3,7 +3,7 @@
 .anchor { position: relative; }
 .trigger { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 13px; cursor: pointer; }
 .trigger:hover { background: var(--surface-1); }
-.picker { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); left: 0; box-sizing: border-box; width: min(30rem, calc(100vw - var(--space-8))); max-height: min(28rem, 70vh); overflow-y: auto; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); box-shadow: var(--shadow-popover); }
+.picker { position: absolute; z-index: 20; top: calc(100% + var(--space-1)); right: 0; box-sizing: border-box; width: min(30rem, calc(100vw - var(--sidebar-width) - var(--space-8))); max-height: min(28rem, 70vh); overflow-y: auto; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); box-shadow: var(--shadow-popover); }
 .picker[aria-busy="true"] { opacity: 0.7; }
 .options { display: flex; flex-direction: column; gap: var(--space-2); }
 .card { display: flex; align-items: center; gap: var(--space-4); box-sizing: border-box; min-height: 4.5rem; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); color: var(--ink); cursor: pointer; }
