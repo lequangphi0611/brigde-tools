@@ -12,15 +12,17 @@ Process Node chạy nền trên Windows theo dõi GitHub Projects v2 (tiếng Nh
 
 Route khai báo ở `apps/app/web/src/tools/translator/routes.ts`; mỗi màn là một feature dưới `apps/app/web/src/tools/translator/features/<x>`. Backend: route `/api/*` khai báo `{ tool: "translator", access }` trong `apps/app/src/server/app.ts`; read model trong `apps/app/src/queries/` (ADR-0013).
 
-| Route | Feature web | Backend (read model / use case) | Context | ADR chính |
-|---|---|---|---|---|
-| `/` Inbox (lọc Mở/Đóng, project, tìm `?q=`; mở issue bằng URL; panel issue) | `features/inbox`, `features/open-issue`, `features/issue-reader` (panel) | `queries/issue-list.ts`, `queries/issue-search.ts`; `LoadIssueOnDemand` (mở bằng URL và `load`) | Tracking | 0013, 0018, 0024, 0025 |
-| `/issues/:id` trang issue Việt \| Nhật, "Dịch ngay", "Theo dõi lại", đã đọc/chưa đọc | `features/issue-reader`, `features/unread` | `queries/issue-page.ts`, `queries/unread.ts` (`UnreadQuery`); `refreshIssue`, `mark-read`, `RelistenIssue` | Tracking, Translation | 0012, 0013, 0014, 0018, 0025 |
-| `/queue` hàng đợi dịch (huỷ, dừng, dịch lại, tạm dừng) | `features/queue` | `queries/queue.ts` (`QueueQuery`); `TranslationWorker` | Translation | 0012, 0020 |
-| `/status` tình trạng (`gh`, Claude CLI, poll, job lỗi, phiên bản, danh sách project) | `features/status` | `queries/status.ts` (`StatusQuery`); `EnvironmentChecks`, `BuildInfo` | Operations | 0019, 0021, 0026 |
-| `/backlog` mọi issue trên board, chọn board, "Tải nội dung" | `features/backlog` | `queries/backlog.ts`; `LoadIssueOnDemand.load` | Tracking | 0021, 0022, 0024 |
-| `/onboarding` chưa có project: kiểm môi trường, dán URL, chọn field, xác nhận | `features/onboarding` (dùng lại các bước của `features/add-project`) | `queries/onboarding.ts`; `InspectProject`, `AddProject` | Tracking, Operations | 0023 |
-| `/projects/new` thêm project khi đã có project (3 bước) | `features/add-project` | `InspectProject`, `AddProject` | Tracking | 0021, 0023 |
+| Route | Feature web | Backend (read model / use case) | Context | ADR chính | Spec | E2E |
+|---|---|---|---|---|---|---|
+| `/` Inbox (lọc Mở/Đóng, project, tìm `?q=`; mở issue bằng URL; panel issue) | `features/inbox`, `features/open-issue`, `features/issue-reader` (panel) | `queries/issue-list.ts`, `queries/issue-search.ts`; `LoadIssueOnDemand` (mở bằng URL và `load`) | Tracking | 0013, 0018, 0024, 0025 | `docs/features/010-inbox-filter-search/spec.md`, `docs/features/011-translate-now/spec.md`, `docs/features/027-issue-side-panel/spec.md` | `e2e/specs/010-inbox-filter-search.spec.ts`, `e2e/specs/011-translate-now.spec.ts`, `e2e/specs/027-issue-side-panel.spec.ts` |
+| `/issues/:id` trang issue Việt \| Nhật, "Dịch ngay", "Theo dõi lại", đã đọc/chưa đọc | `features/issue-reader`, `features/unread` | `queries/issue-page.ts`, `queries/unread.ts` (`UnreadQuery`); `refreshIssue`, `mark-read`, `RelistenIssue` | Tracking, Translation | 0012, 0013, 0014, 0018, 0025 | `docs/features/008-issue-page/spec.md`, `docs/features/006b-read-state-and-queue/spec.md`, `docs/features/011-translate-now/spec.md`, `docs/features/024-markdown-line-breaks/spec.md`, `docs/features/026-vi-mode-wide-column/spec.md` | `e2e/specs/008-issue-page.spec.ts`, `e2e/specs/006b-read-state.spec.ts`, `e2e/specs/011-translate-now.spec.ts`, `e2e/specs/024-markdown-line-breaks.spec.ts`, `e2e/specs/026-vi-mode-wide-column.spec.ts` |
+| `/queue` hàng đợi dịch (huỷ, dừng, dịch lại, tạm dừng) | `features/queue` | `queries/queue.ts` (`QueueQuery`); `TranslationWorker` | Translation | 0012, 0020 | `docs/features/006b-read-state-and-queue/spec.md`, `docs/features/006-translation-job-queue/spec.md` | `e2e/specs/006b-translation-queue.spec.ts` |
+| `/status` tình trạng (`gh`, Claude CLI, poll, job lỗi, phiên bản, danh sách project) | `features/status` | `queries/status.ts` (`StatusQuery`); `EnvironmentChecks`, `BuildInfo` | Operations | 0019, 0021, 0026 | `docs/features/009-status-page/spec.md` | `e2e/specs/009-status-page.spec.ts` |
+| `/backlog` mọi issue trên board, chọn board, "Tải nội dung" | `features/backlog` | `queries/backlog.ts`; `LoadIssueOnDemand.load` | Tracking | 0021, 0022, 0024 | `docs/features/023-board-backlog/spec.md` | `e2e/specs/023-board-backlog.spec.ts` |
+| `/onboarding` chưa có project: kiểm môi trường, dán URL, chọn field, xác nhận | `features/onboarding` (dùng lại các bước của `features/add-project`) | `queries/onboarding.ts`; `InspectProject`, `AddProject` | Tracking, Operations | 0023 | `docs/features/022-start-without-project/spec.md`, `docs/features/013b-project-wizard/spec.md` | `e2e/specs/022-start-without-project.spec.ts`, `e2e/specs/013b-project-wizard.spec.ts` |
+| `/projects/new` thêm project khi đã có project (3 bước) | `features/add-project` | `InspectProject`, `AddProject` | Tracking | 0021, 0023 | `docs/features/013b-project-wizard/spec.md` | `e2e/specs/013b-project-wizard.spec.ts` |
+
+Copy UI (nhãn nút, thông báo) đã ghi trong spec được user duyệt: đổi copy là đổi hành vi đã duyệt, phải hỏi user, kể cả khi e2e không khoá chữ đó. Tên thư mục spec và file e2e có thể khác nhau nên bảng ghi cả hai.
 
 Chuông chưa đọc trên shell đi qua `ToolDefinition.bell` ở `apps/app/web/src/tools/translator/tool.ts`; huy hiệu cảnh báo cạnh mục "Tình trạng" qua `ToolNavItem.useBadge` (ADR-0017, ADR-0019).
 

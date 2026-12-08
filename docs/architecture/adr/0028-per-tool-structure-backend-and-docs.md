@@ -73,6 +73,7 @@ Quy tắc chỗ đặt: chỉ một tool dùng → trong `tools/<tool>/`; ≥ 2 
 - 028b đụng gần như mọi import của backend và `package.json` gốc; nhánh song song sửa backend (048, 050…) phải rebase. Không đổi hành vi, không đổi migration, không đổi URL.
 - Docs giữ toàn cục nên skill/agent và link trong spec/ADR cũ không gãy; đổi lại, lọc "story của translator" phải qua hướng dẫn tool hoặc dòng `Tool:` của spec chứ không qua thư mục.
 - `composition-root.ts` (653 dòng) có thể tách hàm lắp ráp theo tool nhưng quyền chọn adapter thật/fake vẫn chỉ ở đó.
+- **Việc để mở cho 028b:** 028b phải chốt cơ chế nối route của tool: `tools/<tool>/http/` export gì (vd. một hàm đăng ký nhận `createApiRouter` và các dependency) và `server/app.ts` / composition root gọi ra sao. Hiện mọi route `/api/*` viết inline trong `server/app.ts`, nên chưa có mẫu để tool thứ hai theo.
 
 ## Phương án đã cân nhắc
 - **Mỗi tool một package** (`packages/translator-app`…): tách cứng nhất, nhưng phải tách cả composition root, harness, build; epic đã loại khỏi phạm vi.
