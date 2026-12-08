@@ -56,7 +56,7 @@ cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test
 - Repository adapter `sqlite-<x>-repository.ts` nằm trong `infrastructure/` của context sở hữu bảng. Context không đọc bảng của context khác.
 - Test repository chạy trên SQLite `:memory:` thật (`openAppStorage`), không mock DB.
 
-**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`; ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`). Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
+**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`, `[storage]`; ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`; `[deploy]`, `[rollback]` do CLI `deploy`/`rollback` in). Bảng ý nghĩa từng tiền tố: `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
 
 ## HTTP API (`server/app.ts`)
 - Route chỉ: parse/validate input (`zod`) → gọi `queries/` (đọc) hoặc use case application (ghi) → trả DTO JSON. Không logic nghiệp vụ, không đọc repository trực tiếp để trả UI.
@@ -74,4 +74,4 @@ cli/<lệnh>/           # lệnh pnpm (main.ts mỏng + run-<lệnh>.ts có test
 
 ## Khi thêm…
 - **Context mới:** `contexts/<ctx>/{domain,application,infrastructure}`, doc `docs/domain/bounded-contexts/<ctx>.md`, cập nhật `context-map.md`. (Identity/Access cho auth sau này cũng là context riêng.)
-- **Tool thứ hai trong shell:** chưa tách server theo tool. Route của tool khai báo `tool: "<id>"`. Khi tool đó có story thật thì bàn ADR cho `apps/app/src/tools/<tool>/…` (ADR-0017).
+- **Tool thứ hai trong shell:** route của tool khai báo `tool: "<id>"` (định danh dùng chung ở mọi nơi). Cấu trúc đích backend theo tool `apps/app/src/tools/<tool>/{contexts,queries,http,shared,cli,test-harness}` và luật import: ADR-0028 (story 028b dời code translator vào đó; tool mới đặt file theo cấu trúc đích, không vào cây phẳng). Hướng dẫn tool: `docs/product/tools/<tool>/README.md`.

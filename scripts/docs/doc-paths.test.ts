@@ -70,12 +70,7 @@ function livingDocs(): string[] {
 }
 
 describe("tài liệu hướng dẫn sống (AC-7)", () => {
-  // Tạm tắt tới bước 4 của 028a: docs/product/README.md đã link tới hướng dẫn tool chưa viết
-  // (translator ở bước 3, prompt-coach ở bước 4). Bật lại ở commit bước 4.
-  const EXISTENCE_ENABLED = false;
-  const itExists = EXISTENCE_ENABLED ? it : it.skip;
-
-  itExists("mọi đường dẫn được nhắc đều tồn tại", () => {
+  it("mọi đường dẫn được nhắc đều tồn tại", () => {
     const missing: string[] = [];
     for (const file of livingDocs()) {
       const md = readFileSync(join(REPO, file), "utf8");

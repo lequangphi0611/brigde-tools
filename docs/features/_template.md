@@ -1,6 +1,7 @@
 # <NNN> — <Tên story>
 
 - Trạng thái: draft | approved | in-progress | done
+- Tool: translator | prompt-coach | platform (cấu trúc repo, dùng chung)
 - Context: Tracking | Translation | Notification
 - Cần UI: có | không
 
