@@ -1,6 +1,6 @@
 # 028b — Dời backend translator vào cấu trúc theo tool, tách phần dùng chung, test luật import
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: platform (cấu trúc repo, dùng chung); code được dời là của `translator`
 - Context: không đổi model. Dời code của Tracking, Translation (phía app), Notification, Operations; kernel `shared/`; HTTP `server/`; harness `test-harness/`
 - Cần UI: không (không đổi màn hình, không đổi web)
@@ -240,9 +240,11 @@ Không.
 - Sửa đường dẫn trong spec/ADR đã xong (lịch sử), như 028a.
 
 ## Câu hỏi mở
-1. [ ] **`app-config.ts`: giữ chung (A) hay tách khoá của translator ngay (B)?** (D-7). ADR-0028 ghi tách; đề xuất **A** vì tách đúng cách cần cơ chế "tool khai báo khối config" mà chưa có tool thứ hai để kiểm, và `cli/service install` (nền tảng) đang kiểm cả file. Chọn A thì ADR-0028 sửa dòng ánh xạ đó thành nợ.
-2. [ ] **Đóng băng merge backend trong lúc làm 028b?** 028b đụng ~300 file backend. Hôm nay không có nhánh backend nào khác đang mở. Đề xuất: không bắt đầu story backend khác (050, 052, 053…) tới khi 028b merge; story chỉ sửa web/docs thì không sao.
-3. [ ] **ADR-0028 → Accepted khi 028b merge?** Kèm mục "Bổ sung 028b" (lệch bảng ánh xạ ở D-4, D-7 và cơ chế D-3). Đề xuất: user duyệt Accepted ở bước PR.
+1. [x] **`app-config.ts`: giữ chung (A) hay tách khoá của translator ngay (B)?** (D-7). ADR-0028 ghi tách; đề xuất **A** vì tách đúng cách cần cơ chế "tool khai báo khối config" mà chưa có tool thứ hai để kiểm, và `cli/service install` (nền tảng) đang kiểm cả file. Chọn A thì ADR-0028 sửa dòng ánh xạ đó thành nợ.
+2. [x] **Đóng băng merge backend trong lúc làm 028b?** 028b đụng ~300 file backend. Hôm nay không có nhánh backend nào khác đang mở. Đề xuất: không bắt đầu story backend khác (050, 052, 053…) tới khi 028b merge; story chỉ sửa web/docs thì không sao.
+3. [x] **ADR-0028 → Accepted khi 028b merge?** Kèm mục "Bổ sung 028b" (lệch bảng ánh xạ ở D-4, D-7 và cơ chế D-3). Đề xuất: user duyệt Accepted ở bước PR.
+
+Trả lời (user, GATE 1, 2026-12-08): (1) **A** — giữ `app-config.ts` chung, ghi nợ trong ADR-0028; (2) **có** — không bắt đầu/merge story backend khác tới khi 028b merge; (3) **có** — ADR-0028 → Accepted ở bước PR kèm mục "Bổ sung 028b"; (4) **một PR** cho cả 11 bước (orchestrator đã đề xuất tách hai PR sau bước 5, user chọn gộp).
 
 ## Cần kiểm chứng
 - `import ts from "typescript"` trong file test dưới `apps/app/src` chạy được với Vitest và qua `tsc -p apps/app/tsconfig.json` (gói ở devDependencies gốc, pnpm đặt ở `node_modules` gốc; `typescript` có sẵn kiểu). Kiểm ở bước 1; không được thì dùng regex như bản web + thêm nhánh `import(` (AC-11 vẫn giữ).
@@ -275,3 +277,4 @@ Rủi ro chính và cách giảm:
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-08 | Analyst viết spec draft: 14 AC (8 khoá bằng unit/test có sẵn, 3 bằng lệnh/review, 1 kịch bản subagent, 1 thủ công Windows, 1 `pnpm verify`), Cần UI: không. Phạm vi chỉ backend `apps/app/src` (+ test kiến trúc của core-translate, docs). Đề xuất: cơ chế `registerTranslatorApi(api, deps, viewerOf)` cho route tool; đồ giả chung sang `shared/testing/` (lệch bảng ADR-0028); harness translator tách với `/reset` gọi hook theo thứ tự cố định; ngoại lệ `tools/<t>/cli/** → composition-root.ts`; test luật import bằng Vitest + `ts.preProcessFile`, không thêm dependency; `composition-root.ts` chưa tách. 3 câu hỏi mở (app-config, đóng băng merge backend, ADR-0028 Accepted). Thêm mục "Bổ sung 028b (đề xuất)" vào ADR-0028 |
+| GATE 1 | 2026-12-08 | User duyệt spec. Chọn: app-config giữ chung (A); đóng băng story backend khác tới khi 028b merge; ADR-0028 → Accepted ở bước PR; **một PR**. Không UI → bỏ bước 2. Không e2e mới → bước 3 thay bằng test kiến trúc viết trước (bước 1 kế hoạch) |
