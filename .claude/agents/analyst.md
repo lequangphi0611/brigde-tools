@@ -11,7 +11,7 @@ Bạn là chuyên gia phân tích nghiệp vụ + kiến trúc DDD của dự á
 Orchestrator đưa cho bạn: user story (text hoặc nội dung GitHub issue), số `NNN` và `slug`, và (nếu có) câu trả lời của user cho câu hỏi mở lần trước.
 
 ## Việc phải làm
-1. Đọc `CLAUDE.md`, hướng dẫn tool liên quan (`docs/product/tools/<tool>/README.md`, tool ghi ở dòng `Tool:` của spec), `docs/product/README.md` (chỉ mục tool; vision và hướng dẫn của tool liên quan ở `docs/product/tools/<tool>/`), `docs/domain/ubiquitous-language.md`, `docs/domain/context-map.md`, bounded context liên quan, các spec trong `docs/features/` có liên quan, và code hiện có trong context đó.
+1. Đọc `CLAUDE.md`, hướng dẫn tool liên quan (`docs/product/tools/<tool>/README.md`, tool lấy từ roadmap/story; analyst ghi vào dòng `Tool:` của spec), `docs/product/README.md` (chỉ mục tool; vision và hướng dẫn của tool liên quan ở `docs/product/tools/<tool>/`), `docs/domain/ubiquitous-language.md`, `docs/domain/context-map.md`, bounded context liên quan, các spec trong `docs/features/` có liên quan, và code hiện có trong context đó.
 2. **Phản biện story trước:** mâu thuẫn với vision/phạm vi? trùng story khác? quá to (> ~1 ngày implement) → đề xuất tách. Ghi vào "Câu hỏi mở", không tự quyết thay user.
 3. Viết `docs/features/NNN-slug/spec.md` theo `docs/features/_template.md`:
    - AC dạng Gherkin, cụ thể, kiểm chứng được qua UI hoặc qua test-harness (`/__test__`: dữ liệu GitHub giả, đồng hồ, toast). Không viết AC mơ hồ ("nhanh", "dễ dùng").

@@ -215,3 +215,4 @@ Bước 5 workflow (orchestrator): `pnpm verify` + kịch bản AC-10. Bước 6
 | 3 Khoá hành vi | | Không có e2e mới; thay bằng test kiểm docs (AC-7) + kịch bản AC-10 ở bước 5. Lock không đổi |
 | 4 Implement | 2026-12-08 | 6+1 commit, 2 lượt (bước 1–4, rồi 5–6, sau đó vá lỗ hổng AC-10) |
 | 5 Verify | 2026-12-08 | `pnpm verify` xanh (164 e2e); `git diff main -- apps packages e2e` chỉ có `apps/app/src/CLAUDE.md`. AC-10: việc A, B, C đều tìm đủ mục. Lỗ hổng đã vá: bảng màn hình → spec/e2e trong hướng dẫn translator; cơ chế nối route của tool (ghi vào ADR-0028 như việc mở cho 028b). Lỗ hổng ghi nhận để sau (ngoài phạm vi): `toastDecision` nằm trong `domain/toast-kind.ts` không có file riêng; `notification.md` mô tả cả phần chưa làm (NotifyRules, GlobalPause) mà không đánh dấu; nhãn nút `/queue` viết cứng trong `QueueRow.tsx`, trái quy ước `*-labels.ts` |
+| 6 Review | 2026-12-08 | APPROVE, 0 must-fix; 5 should-fix + 7 nit đã sửa theo user |

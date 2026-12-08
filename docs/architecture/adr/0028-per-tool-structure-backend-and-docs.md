@@ -47,6 +47,9 @@ tools/<tool>/
 | route translator trong `server/app.ts` | `tools/translator/http/` |
 | `shared/ports/{github-gateway,notifier}.port.ts` (+ `testing/`), `shared/events/{tracking,translation}-events.ts` | `tools/translator/shared/{ports,events}/` |
 | `cli/{github-check,translate-issue,toast-check}` | `tools/translator/cli/` (đường dẫn script trong `package.json` gốc đổi theo, tên lệnh `pnpm` giữ nguyên) |
+| `shared/infrastructure/app-config.ts`: phần cấu hình project (`ProjectConfigEntry`, `statusField`, khoá `project`/`projects`) | `tools/translator/` (vd. `tools/translator/shared/project-config.ts`); phần kernel giữ chung trong `shared/infrastructure/` (dataDir, đọc `config.json`, port, …) |
+| `test-harness/`: file riêng translator (`fakes.ts` gồm FakeGitHub, `github-fixture.ts`, `harness-projects.ts`, `scripted-translator.ts`, `scripted-claude-cli-probe.ts`, `fake-github.test.ts` và route `/__test__` riêng translator như nạp issue, `translator/outputs`) | `tools/translator/test-harness/` |
+| `test-harness/`: phần chung (mount `/__test__` gốc, `routes.ts` khung, `clear-storage`, `recording-event-bus`, `harness-build-info`, clock) | **giữ chung** ở `test-harness/` |
 | `shared/infrastructure/sqlite/migrations/` | **giữ nguyên** (một chuỗi toàn app, ADR-0008) |
 | `packages/core-translate` | **giữ nguyên** (dùng chung với tool dịch chat bên ngoài) |
 | `e2e/specs/` | **giữ nguyên** (không re-lock) |
@@ -56,11 +59,12 @@ Quy tắc chỗ đặt: chỉ một tool dùng → trong `tools/<tool>/`; ≥ 2 
 ### 3. Luật import backend (028b viết test kiến trúc, mẫu `apps/app/web/src/architecture.test.ts`)
 - `shared/**` không import `tools/**`, `contexts/**`, `server/**`, `test-harness/**`, file gốc (`composition-root.ts`, `main*.ts`, `startup.ts`, `lifecycle.ts`).
 - `contexts/**` (nền tảng) không import `tools/**`.
+- `tools/**` không import `contexts/**`: tool dùng năng lực nền tảng (người đang đăng nhập, gọi LLM) chỉ qua port khai báo trong `shared/ports`, adapter nối ở `composition-root.ts`. Test kiến trúc kiểm được luật này.
 - `tools/<a>/**` không import `tools/<b>/**`, `server/**` (ngoài `server/api-route.ts` để đăng ký route), `test-harness/**`, file gốc.
 - Bên trong một tool và một context: luật DDD hiện có giữ nguyên (`apps/app/src/CLAUDE.md`, mục "Luật phụ thuộc").
 - `packages/core-translate` không import `apps/**` (giữ).
 - Chỉ file gốc, `server/` và `test-harness/` được import nhiều tool để lắp ráp.
-- Cách tool dùng năng lực của context nền tảng (người đang đăng nhập, gọi LLM): qua port khai báo trong `shared/ports`, quyết định chi tiết ở ADR của 029 / 034.
+- Hình dạng cụ thể của các port nền tảng (người đang đăng nhập, gọi LLM): quyết định chi tiết ở ADR của 029 / 034.
 
 ### 4. Docs
 - **Hướng dẫn tool** `docs/product/tools/<tool>/README.md`: điểm vào duy nhất cho người/agent sửa tool đó (nghiệp vụ, context, thư mục code web + backend, e2e, lệnh riêng, bảng kiểm Windows, bẫy đã biết, ADR liên quan). Không chứa danh sách story theo thời gian.
@@ -78,5 +82,5 @@ Quy tắc chỗ đặt: chỉ một tool dùng → trong `tools/<tool>/`; ≥ 2 
 ## Phương án đã cân nhắc
 - **Mỗi tool một package** (`packages/translator-app`…): tách cứng nhất, nhưng phải tách cả composition root, harness, build; epic đã loại khỏi phạm vi.
 - **Dời cả `docs/features/` và `docs/domain/` vào thư mục tool:** đối xứng nhưng số `NNN` chung toàn repo, story platform không thuộc tool nào, skill/agent hard-code đường dẫn, ~100 tham chiếu trong spec/ADR cũ gãy. Lợi ích điều hướng đạt được bằng hướng dẫn tool + chỉ mục.
-- **Đặt context nền tảng ở `platform/contexts/`** thay vì `contexts/` gốc: tên tự giải thích hơn nhưng thêm một khái niệm thư mục thứ ba cạnh `shared/`; chờ user chọn (câu hỏi mở của 028a).
+- **Đặt context nền tảng ở `platform/contexts/`** thay vì `contexts/` gốc: tên tự giải thích hơn nhưng thêm một khái niệm thư mục thứ ba cạnh `shared/`; **đã loại**: user chọn `contexts/` gốc (2026-12-08, 028a).
 - **Giữ backend phẳng tới khi có tool thứ hai** (định hướng cũ của ADR-0017): rẻ hôm nay nhưng 029/034/039 sẽ đặt file vào cây phẳng rồi phải dời lần hai.

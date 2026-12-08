@@ -90,17 +90,14 @@ describe("tài liệu hướng dẫn sống (AC-7)", () => {
 
 describe("CLAUDE.md gốc (AC-1)", () => {
   const claudeMd = readFileSync(join(REPO, "CLAUDE.md"), "utf8");
-  const GATE_ENABLED = true;
-  const it5 = GATE_ENABLED ? it : it.skip;
-
-  it5("không còn 'Trạng thái hiện tại' và số story ngoài khối code", () => {
+  it("không còn 'Trạng thái hiện tại' và số story ngoài khối code", () => {
     const text = stripFencedBlocks(claudeMd);
     expect(text).not.toContain("Trạng thái hiện tại");
     const withoutInline = text.replace(/`\/feature <số story[^`]*`/g, "");
     expect(withoutInline.match(/\b0[0-9]{2}[a-z]?\b/g) ?? []).toEqual([]);
   });
 
-  it5("tối đa 100 dòng, 8000 ký tự, mỗi dòng không quá 400 ký tự", () => {
+  it("tối đa 100 dòng, 8000 ký tự, mỗi dòng không quá 400 ký tự", () => {
     const lines = claudeMd.split("\n");
     expect(lines.length).toBeLessThanOrEqual(100);
     expect(claudeMd.length).toBeLessThanOrEqual(8000);
