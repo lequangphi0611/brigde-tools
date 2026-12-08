@@ -1,0 +1,34 @@
+import type { Context } from "hono";
+import type { ApiGuard } from "../api-route.ts";
+import { isLoopbackAddress } from "./client-address.ts";
+import { setCurrentUser } from "./current-user.ts";
+import type { IdentityApiDeps } from "./identity-deps.ts";
+import { sessionTokenOf } from "./session-cookie.ts";
+
+/**
+ * Ngoại lệ probe vận hành (029, D-11): hai route GET này không cần phiên khi socket là loopback, để CLI `service`
+ * của bản đã cài trước 029 dò được app mới (không thì deploy tự rollback). Bỏ khi mọi bản cài đã có CLI >= 029 (ADR-0030).
+ */
+export const OPERATIONAL_PROBE_PATHS: readonly string[] = ["/api/status/summary", "/api/status"];
+
+/** Người dùng của phiên trong cookie, hoặc `null` (không cookie, token sai, hết hạn). */
+export function resolveRequestUser(c: Context, identity: IdentityApiDeps) {
+  const token = sessionTokenOf(c, identity.cookieName);
+  return token === null ? null : identity.resolveSession.resolve(token);
+}
+
+/**
+ * Cổng phiên cho `/api/*` (029, D-5), gắn vào `createApiRouter`: route công khai → qua; ngoại lệ probe; app
+ * `setup_required` → 401; không phiên hợp lệ → 401; hợp lệ → gắn người dùng hiện tại vào context.
+ */
+export function createSessionGate(identity: IdentityApiDeps): ApiGuard {
+  return (c, route) => {
+    if (route.public) return null;
+    if (route.method === "GET" && OPERATIONAL_PROBE_PATHS.includes(c.req.path) && isLoopbackAddress(identity.clientAddress(c))) return null;
+    if (identity.authState.current() === "setup_required") return c.json({ error: "setup_required" }, 401);
+    const user = resolveRequestUser(c, identity);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    setCurrentUser(c, user);
+    return null;
+  };
+}

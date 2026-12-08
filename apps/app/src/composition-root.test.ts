@@ -820,3 +820,43 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     });
   });
 });
+
+describe("029 AC-9 tích hợp: SetUpFirstAdmin thật + AdoptLocalViewingProject (fake, SQLite thật)", () => {
+  const PASSWORD = "mat-khau-admin-1";
+  const viewers = (d: Deps) => d.storage.raw.prepare("SELECT viewer_id AS v, project_id AS p FROM viewing_project ORDER BY viewer_id").all() as Array<{ v: string; p: string }>;
+  const accountCount = (d: Deps) => (d.storage.raw.prepare("SELECT count(*) AS n FROM user_account").get() as { n: number }).n;
+
+  /** Fake không có tài khoản, hai project, người xem `local` đã chọn project seq 2. */
+  function seeded(): Deps {
+    const deps = buildDeps("fake");
+    deps.storage.raw.exec("DELETE FROM user_session; DELETE FROM user_account");
+    deps.harness!.projects.sync([
+      { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] },
+      { owner: "fake", ownerType: "org", number: 2, statusField: "Status", closedStatuses: [] },
+    ]);
+    expect(deps.selectViewingProject("local", 2)).toMatchObject({ kind: "ok" });
+    return deps;
+  }
+
+  it("thiết lập admin: hàng local chuyển thành user:<id>, cùng project; một tài khoản + một phiên", async () => {
+    const deps = seeded();
+    const before = viewers(deps);
+    expect(before.map((r) => r.v)).toEqual(["local"]);
+    const result = await deps.identity.setUp.setUp("octo-cat", PASSWORD);
+    expect(result).toMatchObject({ ok: true, userId: 1 });
+    expect(viewers(deps)).toEqual([{ v: "user:1", p: before[0]!.p }]);
+    expect(accountCount(deps)).toBe(1);
+    expect(deps.queries.viewingProject.get({ viewer: "user:1" })).toMatchObject({ project: { seq: 2 } });
+  });
+
+  it("handler ném lỗi → SetUpFirstAdmin rollback: không tài khoản, không phiên, hàng local nguyên vẹn", async () => {
+    const deps = seeded();
+    deps.storage.raw.exec("ALTER TABLE viewing_project RENAME TO viewing_project_gone"); // adoptViewingProject sẽ ném
+    await expect(deps.identity.setUp.setUp("octo-cat", PASSWORD)).rejects.toThrow();
+    expect(accountCount(deps)).toBe(0);
+    expect((deps.storage.raw.prepare("SELECT count(*) AS n FROM user_session").get() as { n: number }).n).toBe(0);
+    expect(deps.identity.authState.current()).toBe("setup_required");
+    deps.storage.raw.exec("ALTER TABLE viewing_project_gone RENAME TO viewing_project");
+    expect(viewers(deps).map((r) => r.v)).toEqual(["local"]);
+  });
+});

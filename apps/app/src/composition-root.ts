@@ -86,6 +86,27 @@ import { IssueToastContentReader } from "./tools/translator/contexts/notificatio
 import { PowerShellToastNotifier } from "./tools/translator/contexts/notification/infrastructure/powershell-toast/powershell-toast-notifier.ts";
 import { SqliteToastRepository } from "./tools/translator/contexts/notification/infrastructure/sqlite-toast-repository.ts";
 import { UnsupportedPlatformNotifier } from "./tools/translator/contexts/notification/infrastructure/unsupported-platform-notifier.ts";
+import type { IdentityApiDeps } from "./server/identity/identity-deps.ts";
+import { clientAddressOf } from "./server/identity/client-address.ts";
+import { sessionCookieName } from "./server/identity/session-cookie.ts";
+import { createServerGitHubLogin } from "./server/identity/server-github-login.ts";
+import { AuthState } from "./contexts/identity-access/application/auth-state.ts";
+import { ChangePassword } from "./contexts/identity-access/application/change-password.ts";
+import { LogIn } from "./contexts/identity-access/application/log-in.ts";
+import { LogOut } from "./contexts/identity-access/application/log-out.ts";
+import { LoginThrottle } from "./contexts/identity-access/application/login-throttle.ts";
+import type { PasswordHasher } from "./contexts/identity-access/application/password-hasher.port.ts";
+import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
+import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
+import type { SessionRepository } from "./contexts/identity-access/application/session-repository.port.ts";
+import type { SessionTokens } from "./contexts/identity-access/application/session-tokens.port.ts";
+import { SetUpFirstAdmin } from "./contexts/identity-access/application/set-up-first-admin.ts";
+import type { UserAccountRepository } from "./contexts/identity-access/application/user-account-repository.port.ts";
+import { CHEAP_SCRYPT_PARAMS, ScryptPasswordHasher } from "./contexts/identity-access/infrastructure/scrypt-password-hasher.ts";
+import { CryptoSessionTokens } from "./contexts/identity-access/infrastructure/session-tokens.ts";
+import { SqliteSessionRepository } from "./contexts/identity-access/infrastructure/sqlite-session-repository.ts";
+import { SqliteUserAccountRepository } from "./contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
+import type { Context } from "hono";
 
 export type Queries = TranslatorQueries;
 
@@ -117,6 +138,10 @@ function buildQueries(w: QueriesWiring): Queries {
 }
 
 export interface Deps extends TranslatorApiDeps {
+  /** Tài khoản, phiên, thiết lập admin (029): `server/identity/` dựng route và cổng phiên từ đây. */
+  identity: IdentityApiDeps;
+  /** Thông tin bản dựng hiện ở `GET /api/health` (029, D-11); fake đọc từ holder của harness mỗi lần. */
+  buildInfo: () => BuildInfo;
   translator: Translator;
   github: GitHubGateway;
   notifier: Notifier;
@@ -156,6 +181,50 @@ export interface Deps extends TranslatorApiDeps {
   };
 }
 
+
+interface IdentityWiring {
+  storage: Database;
+  unitOfWork: UnitOfWork;
+  bus: InProcessEventBus;
+  clock: Clock;
+  hasher: PasswordHasher;
+  serverLogin: ServerGitHubLogin;
+  port: number;
+  log: (line: string) => void;
+  clientAddress?: (c: Context) => string;
+}
+
+/** Các phần Identity dựng chung hai nhánh; nhánh fake giữ lại để harness dựng admin mặc định, phiên, và xoá đếm sai. */
+export interface WiredIdentity {
+  api: IdentityApiDeps;
+  accounts: UserAccountRepository;
+  sessions: SessionRepository;
+  tokens: SessionTokens;
+  hasher: PasswordHasher;
+  throttle: LoginThrottle;
+}
+
+/** Identity & Access (029): use case + repository SQLite, giới hạn đăng nhập sai trong bộ nhớ dùng `Clock`. */
+function wireIdentity(w: IdentityWiring): WiredIdentity {
+  const accounts = new SqliteUserAccountRepository(w.storage);
+  const sessions = new SqliteSessionRepository(w.storage);
+  const tokens = new CryptoSessionTokens();
+  const throttle = new LoginThrottle(w.clock);
+  const base = { accounts, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, clock: w.clock };
+  const api: IdentityApiDeps = {
+    authState: new AuthState(accounts),
+    setUp: new SetUpFirstAdmin({ ...base, events: w.bus }),
+    logIn: new LogIn({ ...base, throttle }),
+    logOut: new LogOut(sessions),
+    changePassword: new ChangePassword({ ...base, throttle }),
+    resolveSession: new ResolveSession({ sessions, accounts, tokens, clock: w.clock }),
+    serverLogin: w.serverLogin,
+    cookieName: sessionCookieName(w.port),
+    clientAddress: w.clientAddress ?? clientAddressOf,
+    log: w.log,
+  };
+  return { api, accounts, sessions, tokens, hasher: w.hasher, throttle };
+}
 
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
 export const FAKE_GH_HOST = "ghes.example";
@@ -384,7 +453,13 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       baseUrl: `http://localhost:${process.env.PORT ?? 4317}`,
       log: () => {},
     });
+    const fakePort = Number(process.env.PORT ?? 4317);
+    const wiredIdentity = wireIdentity({
+      storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS), serverLogin: createServerGitHubLogin(github), port: fakePort, log: () => {},
+    });
     return {
+      identity: wiredIdentity.api,
+      buildInfo: () => harnessBuildInfo.get(),
       translator,
       github,
       notifier,
@@ -465,6 +540,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     baseUrl: `http://localhost:${real.port ?? Number(process.env.PORT ?? 4317)}`,
     log,
   });
+  const port = real.port ?? Number(process.env.PORT ?? 4317);
+  const wiredIdentity = wireIdentity({ storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), port, log });
   const scheduler = new PollScheduler({
     // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
     runRound: async () => {
@@ -483,6 +560,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   return {
+    identity: wiredIdentity.api,
+    buildInfo: () => buildInfo,
     translator,
     github,
     notifier,
