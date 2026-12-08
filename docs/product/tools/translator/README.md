@@ -1,0 +1,93 @@
+# Hướng dẫn tool: translator (GH Issue Translator)
+
+Điểm vào duy nhất cho người hoặc agent sửa tool translator. Đọc file này sau `CLAUDE.md` gốc; phần dùng chung (server, sqlite, shell web) đọc thêm `apps/app/src/CLAUDE.md` và `apps/app/web/CLAUDE.md`.
+
+> Quy ước: file này mô tả **hiện trạng theo màn hình, context, thư mục, lệnh, ADR**. Cập nhật khi thêm hoặc đổi màn hình, context, lệnh, ADR; không ghi theo story, không ghi nhật ký. Danh sách story ở `docs/product/roadmap.md`.
+
+## Nghiệp vụ
+
+Process Node chạy nền trên Windows theo dõi GitHub Projects v2 (tiếng Nhật), dịch issue và comment sang tiếng Việt bằng `claude -p` chạy local, báo issue mới bằng toast Windows, và đọc bản dịch ở `localhost` (cột Việt | Nhật). Vision, phạm vi, câu hỏi mở: `docs/product/tools/translator/vision.md`. Lộ trình MVP và sổ story toàn app: `docs/product/roadmap.md`.
+
+## Màn hình
+
+Route khai báo ở `apps/app/web/src/tools/translator/routes.ts`; mỗi màn là một feature dưới `apps/app/web/src/tools/translator/features/<x>`. Backend: route `/api/*` khai báo `{ tool: "translator", access }` trong `apps/app/src/server/app.ts`; read model trong `apps/app/src/queries/` (ADR-0013).
+
+| Route | Feature web | Backend (read model / use case) | Context | ADR chính |
+|---|---|---|---|---|
+| `/` Inbox (lọc Mở/Đóng, project, tìm `?q=`; mở issue bằng URL; panel issue) | `features/inbox`, `features/open-issue`, `features/issue-reader` (panel) | `queries/issue-list.ts`, `queries/issue-search.ts`; `LoadIssueOnDemand` (mở bằng URL và `load`) | Tracking | 0013, 0018, 0024, 0025 |
+| `/issues/:id` trang issue Việt \| Nhật, "Dịch ngay", "Theo dõi lại", đã đọc/chưa đọc | `features/issue-reader`, `features/unread` | `queries/issue-page.ts`, `queries/unread.ts` (`UnreadQuery`); `refreshIssue`, `mark-read`, `RelistenIssue` | Tracking, Translation | 0012, 0013, 0014, 0018, 0025 |
+| `/queue` hàng đợi dịch (huỷ, dừng, dịch lại, tạm dừng) | `features/queue` | `queries/queue.ts` (`QueueQuery`); `TranslationWorker` | Translation | 0012, 0020 |
+| `/status` tình trạng (`gh`, Claude CLI, poll, job lỗi, phiên bản, danh sách project) | `features/status` | `queries/status.ts` (`StatusQuery`); `EnvironmentChecks`, `BuildInfo` | Operations | 0019, 0021, 0026 |
+| `/backlog` mọi issue trên board, chọn board, "Tải nội dung" | `features/backlog` | `queries/backlog.ts`; `LoadIssueOnDemand.load` | Tracking | 0021, 0022, 0024 |
+| `/onboarding` chưa có project: kiểm môi trường, dán URL, chọn field, xác nhận | `features/onboarding` (dùng lại các bước của `features/add-project`) | `queries/onboarding.ts`; `InspectProject`, `AddProject` | Tracking, Operations | 0023 |
+| `/projects/new` thêm project khi đã có project (3 bước) | `features/add-project` | `InspectProject`, `AddProject` | Tracking | 0021, 0023 |
+
+Chuông chưa đọc trên shell đi qua `ToolDefinition.bell` ở `apps/app/web/src/tools/translator/tool.ts`; huy hiệu cảnh báo cạnh mục "Tình trạng" qua `ToolNavItem.useBadge` (ADR-0017, ADR-0019).
+
+## Context
+
+Mọi context hiện có đều của translator. Model, invariant, event: `docs/domain/bounded-contexts/<ctx>.md`; thuật ngữ: `docs/domain/ubiquitous-language.md`; quan hệ: `docs/domain/context-map.md`.
+
+| Context | Doc | Code | Ghi chú |
+|---|---|---|---|
+| Tracking | `docs/domain/bounded-contexts/tracking.md` | `apps/app/src/contexts/tracking` | Project, issue, phát hiện thay đổi, poller (`PollCycle`, `PollRound`, `PollScheduler`), đọc/chưa đọc, nhiều project (`SyncConfiguredProjects`, `InspectProject`, `AddProject`) |
+| Translation | `docs/domain/bounded-contexts/translation.md` | `packages/core-translate` (không import `apps/`) + `apps/app/src/contexts/translation` | Lõi dịch + adapter `Translator` qua `runClaudeCli` (ADR-0003); hàng đợi dịch bền, cache (ADR-0009, ADR-0012) |
+| Notification | `docs/domain/bounded-contexts/notification.md` | `apps/app/src/contexts/notification` | Toast: ghi trong transaction rồi gửi tối đa một lần (ADR-0016) |
+| Operations | `docs/domain/bounded-contexts/operations.md` | `apps/app/src/contexts/operations` | Kiểm môi trường cho `/status` và wizard (ADR-0019) |
+
+## Thư mục code
+
+Đường dẫn **hiện tại** (backend còn phẳng; web đã theo tool). Cấu trúc đích backend `apps/app/src/tools/translator/{contexts,queries,http,shared,cli,test-harness}` đổi ở story 028b theo ADR-0028; khi đó cập nhật mục này.
+
+- Web: `apps/app/web/src/tools/translator/{routes.ts,tool.ts,features/<x>,shared}`. Quy ước: `apps/app/web/CLAUDE.md`.
+- Backend context: `apps/app/src/contexts/{tracking,translation,notification,operations}/{domain,application,infrastructure}`.
+- Read model: `apps/app/src/queries/`.
+- Route `/api/*`: `apps/app/src/server/app.ts`, helper `apps/app/src/server/api-route.ts`.
+- Port và event của translator: `apps/app/src/shared/ports/{github-gateway,notifier}.port.ts`, `apps/app/src/shared/events/{tracking,translation}-events.ts`.
+- CLI riêng: `apps/app/src/cli/{github-check,translate-issue,toast-check}`.
+- Migration: một chuỗi toàn app ở `apps/app/src/shared/infrastructure/sqlite/migrations/` (ADR-0008).
+
+## Hệ ngoài và adapter
+
+Mọi hệ ngoài đi qua port, domain không thấy JSON của GitHub hay stdout của CLI (ACL, `docs/domain/context-map.md`).
+
+| Hệ ngoài | Port | Adapter thật | ADR |
+|---|---|---|---|
+| GitHub (GHES, `GH_HOST`) | `GitHubGateway` (`scanProject`, `fetchIssueDetails`, `describeProject`, `checkAccess`) | `GhCliGateway` ở `apps/app/src/contexts/tracking/infrastructure/gh-cli/` | 0010 |
+| Claude CLI | `Translator` (core-translate), `ClaudeCliProbe` | `runClaudeCli` ở `packages/core-translate/src/infrastructure/claude-cli/`; không tự `spawn` claude chỗ khác | 0003 |
+| Windows toast | `Notifier` | PowerShell WinRT ở `apps/app/src/contexts/notification/infrastructure/powershell-toast/` | 0005, 0016 |
+
+## E2E và harness
+
+- Mọi spec trong `e2e/specs/*.spec.ts` hiện đều là của translator; spec khoá hành vi, không sửa khi implement, không chạy `pnpm e2e:lock` (xem `CLAUDE.md`).
+- Harness fake (`APP_ADAPTERS=fake`): `FakeGitHub`, `FakeTranslator`, `RecordingNotifier`, `ControllableClock`, route `/__test__/*` (kể cả `POST /__test__/translator/outputs` nạp bản dịch cố định). Chi tiết: `docs/architecture/testing-harness.md`. Code: `apps/app/src/test-harness/`. E2E chỉ đi qua fixture `harness` ở `e2e/support/harness.ts`.
+
+## Lệnh riêng
+
+- `pnpm -s translate-issue <file.json> [--config <path>] [--out <file>]`: dịch title+body của một issue (JSON xuất bằng `gh`) bằng `claude -p` thật, cache vào `app.db`, in dòng trạng thái cuối.
+- `pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên>] [--days <1-30>] [--max-details <1-200>] [--raw]`: cần `GH_HOST`; quét board Projects v2 + lấy chi tiết issue gần đây bằng `gh` thật, in một dòng số đếm (không ghi DB, không gọi Claude).
+- `pnpm -s toast-check [--port <n>]`: gửi một toast thử qua PowerShell thật (Windows), in `OK`/`FAIL`.
+- `pnpm start` (nhánh adapter thật): cần `GH_HOST` và `<dataDir>/config.json`. Khoá `project`/`projects` trong file là tuỳ chọn: thiếu thì poller nằm im (`[poll] IDLE no_project`) và `/` chuyển sang `/onboarding`. `config.json` đồng bộ vào bảng `tracked_project` mỗi lần khởi động (`SyncConfiguredProjects`, ADR-0021); project thêm từ UI ghi `source = app`. Kiểm: `docs/spikes/diagnose.md` mục "Kiểm poller".
+- Chạy nền: `pnpm -s service …` và `deploy`/`rollback`: `docs/operations/README.md` (nền tảng, không riêng translator).
+
+## Bảng kiểm Windows
+
+Kiểm trên máy Windows thật theo `docs/spikes/diagnose.md`, theo mục: kiểm adapter GitHub, dịch thử một issue, poller, nhiều project, wizard thêm project, backlog, hàng đợi dịch, dừng và tạm dừng (kill cây process trên Windows, ADR-0020), toast issue mới, Dịch ngay và mở issue bằng URL, trang tình trạng và log ra file, chạy nền (W0–W14), deploy (D0–D14). Toast và `github-check` đã kiểm trên Windows; các mục còn lại kiểm khi vận hành. Spike M0 là mốc trong `docs/product/roadmap.md`.
+
+## Dòng log
+
+Tiền tố `[poll]`, `[queue]`, `[translate]`, `[toast]`, `[check]`, `[projects]`, `[load-issue]`, `[open-issue]`, `[storage]`, `[startup]`: bảng đầy đủ (ai in, ý nghĩa, mục kiểm) ở `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng nằm cạnh use case, tên `*-line.ts`.
+
+## ADR liên quan
+
+0003 Claude CLI runner, 0005 toast PowerShell, 0008 lưu trữ, 0009 cache dịch, 0010 gateway `gh`, 0011 event đồng bộ, 0012 hàng đợi dịch, 0013 read model cho UI, 0014 markdown không tin cậy, 0015 khoá một instance, 0016 toast ghi rồi gửi, 0017 shell nhiều tool, 0018 tải issue theo yêu cầu, 0019 kiểm môi trường, 0020 huỷ và tạm dừng hàng đợi, 0021 nhiều project, 0022 thẻ issue từ board, 0023 thêm project từ UI, 0024 lọc và tìm, 0025 panel issue, 0026 chạy nền, 0027 deploy. Thư mục: `docs/architecture/adr/`. Cấu trúc theo tool: ADR-0028.
+
+## Bẫy đã biết
+
+- Mốc theo dõi luôn là `Issue.updatedAt`, không phải `updatedAt` của project item.
+- Projects v2 không sort theo thời gian phía server: phải quét rồi lọc.
+- Route write bắt buộc `Content-Type: application/json` (ADR-0018); markdown render qua đường an toàn, có CSP và kiểm Host (ADR-0014).
+
+## Tìm spec của tool
+
+Sổ story: `docs/product/roadmap.md`. Spec: `docs/features/NNN-slug/spec.md`, dòng `Tool:` ghi `translator` (spec cũ trước 028a chưa có dòng này: mặc định là translator nếu không phải story platform 028–035 hoặc prompt-coach 036–047). Epic liên quan: `docs/product/epics/`.
