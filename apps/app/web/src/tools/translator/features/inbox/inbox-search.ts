@@ -1,21 +1,23 @@
 import type { InboxFilters, InboxState } from "./api.ts";
 
-/** Search params của `/` sau `validateSearch`: giá trị mặc định (Mở, mọi project, không từ khoá) vắng mặt. */
+/**
+ * Search params của `/` sau `validateSearch`: giá trị mặc định (Mở, không từ khoá) vắng mặt. `project` chỉ còn là link chuyển
+ * project (048): hợp lệ thì `beforeLoad` bỏ nó khỏi URL; không hợp lệ thì ở lại để hiện "không tìm thấy" (không bao giờ do `go` ghi).
+ */
 export interface InboxSearch {
   readonly state?: InboxState | undefined;
   readonly project?: number | undefined;
   readonly q?: string | undefined;
 }
 
-/** URL → bộ lọc đầy đủ (điền mặc định). */
+/** URL → bộ lọc đầy đủ (điền mặc định). `project` = project được hỏi tường minh qua link cũ không hợp lệ, không phải lựa chọn của người xem. */
 export const filtersFromSearch = (s: InboxSearch): InboxFilters => ({ state: s.state ?? "open", project: s.project, q: s.q?.trim() ?? "" });
 
-/** Bộ lọc → search params, bỏ giá trị mặc định để `/` không có tham số khi chưa lọc (022, 006b, 013b khoá `/\/$/`). */
-export function searchFromFilters(f: InboxFilters): { state?: InboxState; project?: number; q?: string } {
+/** Bộ lọc → search params, bỏ giá trị mặc định để `/` không có tham số khi chưa lọc (022, 006b, 013b khoá `/\/$/`). Không ghi `project` (048). */
+export function searchFromFilters(f: InboxFilters): { state?: InboxState; q?: string } {
   const q = f.q.trim();
   return {
     ...(f.state !== "open" ? { state: f.state } : {}),
-    ...(f.project !== undefined ? { project: f.project } : {}),
     ...(q !== "" ? { q } : {}),
   };
 }

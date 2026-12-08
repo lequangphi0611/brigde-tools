@@ -26,7 +26,7 @@ export function useInspectProject() {
 
 /**
  * Bước Xác nhận: `POST /api/projects`. Thành công: làm mới `onboarding`, `status`, `backlog` rồi mở
- * `/backlog?project=<seq>` (backlog hiện "chưa quét" tới khi chu kỳ đầu xong).
+ * `/backlog?project=<seq>`: link chuyển project (048) đặt project mới thành project đang xem rồi bỏ `project` khỏi URL, nên URL cuối là `/backlog` (backlog hiện "chưa quét" tới khi chu kỳ đầu xong).
  */
 export function useAddProject() {
   const client = useQueryClient();

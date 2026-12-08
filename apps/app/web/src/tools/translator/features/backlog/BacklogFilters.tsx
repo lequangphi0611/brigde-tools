@@ -1,15 +1,17 @@
 import { IssueSearchBox } from "../../shared/IssueSearchBox.tsx";
+import type { ViewingProjectSelection } from "../../shared/use-select-viewing-project.ts";
+import { ViewingProjectSelect } from "../../shared/ViewingProjectSelect.tsx";
 import type { BacklogProjectDto, BacklogState } from "./api.ts";
-import { projectName, STATE_OPTIONS } from "./backlog-labels.ts";
+import { STATE_OPTIONS } from "./backlog-labels.ts";
 import styles from "./BacklogFilters.module.css";
 
 interface BacklogFiltersProps {
   readonly projects: readonly BacklogProjectDto[];
   readonly selectedSeq: number;
+  readonly selection: ViewingProjectSelection;
   readonly state: BacklogState;
   readonly q: string;
   readonly counts: { readonly open: number; readonly closed: number };
-  readonly onProjectChange: (seq: number) => void;
   readonly onStateChange: (state: BacklogState) => void;
   readonly onQChange: (q: string) => void;
   /** false: chỉ bộ chọn board (board chưa quét thì chưa có gì để lọc Mở/Đóng). */
@@ -17,21 +19,12 @@ interface BacklogFiltersProps {
 }
 
 /** Thanh lọc (023, 010): ô Tìm issue + bộ chọn board (chỉ khi ≥ 2 project) + nhóm Mở / Đóng / Tất cả (`aria-pressed`). */
-export function BacklogFilters({ projects, selectedSeq, state, q, counts, onProjectChange, onStateChange, onQChange, showState = true }: BacklogFiltersProps) {
+export function BacklogFilters({ projects, selectedSeq, selection, state, q, counts, onStateChange, onQChange, showState = true }: BacklogFiltersProps) {
   const countOf = (s: BacklogState): number | null => (s === "open" ? counts.open : s === "closed" ? counts.closed : null);
   return (
     <div className={styles.bar}>
       {showState ? <IssueSearchBox testIdPrefix="backlog" value={q} onCommit={onQChange} /> : null}
-      {projects.length >= 2 ? (
-        <div className={styles.group}>
-          <label htmlFor="backlog-project-select" className="t-label">Board</label>
-          <select id="backlog-project-select" data-testid="backlog-project-select" className={styles.select} value={selectedSeq} onChange={(e) => onProjectChange(Number(e.target.value))}>
-            {projects.map((p) => (
-              <option key={p.seq} value={p.seq}>{projectName(p)}</option>
-            ))}
-          </select>
-        </div>
-      ) : null}
+      <ViewingProjectSelect testId="backlog-project-select" label="Board" projects={projects} selectedSeq={selectedSeq} selection={selection} />
       {showState ? (
         <div className={styles.group}>
           <span className="t-label" id="backlog-state-label">Trạng thái</span>

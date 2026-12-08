@@ -8,7 +8,7 @@ describe("filtersFromSearch / searchFromFilters", () => {
     expect(searchFromFilters(f)).toEqual({});
   });
   it("chỉ ghi giá trị khác mặc định", () => {
-    expect(searchFromFilters({ state: "all", project: 2, q: " #12 " })).toEqual({ state: "all", project: 2, q: "#12" });
+    expect(searchFromFilters({ state: "all", project: 2, q: " #12 " })).toEqual({ state: "all", q: "#12" }); // project không bao giờ lên URL (048)
     expect(searchFromFilters({ state: "open", project: undefined, q: "   " })).toEqual({});
     expect(searchFromFilters({ state: "closed", project: undefined, q: "" })).toEqual({ state: "closed" });
   });

@@ -5,6 +5,7 @@ import { IconList, IconPlus, IconSearch } from "../../../../shared/ui/Icons.tsx"
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import { useSelectViewingProject, type ViewingProjectSelection } from "../../shared/use-select-viewing-project.ts";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
 import type { BacklogDto, BacklogState } from "./api.ts";
@@ -25,15 +26,12 @@ export function BacklogPage() {
   const q = normalizeSearchText(search.q) ?? "";
   const { value, retry, stale } = useBacklog(search.project, state, q);
   const { load, pendingId, failureOf } = useLoadIssue();
+  const selection = useSelectViewingProject();
   const now = new Date();
 
-  // Ô tìm dùng replace (không đầy lịch sử); đổi board/trạng thái giữ từ khoá.
-  const go = (project: number | undefined, next: BacklogState, nextQ: string, replace = false): void =>
-    void navigate({
-      to: "/backlog",
-      search: { ...(project !== undefined ? { project } : {}), ...(next !== "open" ? { state: next } : {}), ...(nextQ !== "" ? { q: nextQ } : {}) },
-      replace,
-    });
+  // Ô tìm dùng replace (không đầy lịch sử); đổi trạng thái giữ từ khoá. Project không nằm trên URL (048).
+  const go = (next: BacklogState, nextQ: string, replace = false): void =>
+    void navigate({ to: "/backlog", search: { ...(next !== "open" ? { state: next } : {}), ...(nextQ !== "" ? { q: nextQ } : {}) }, replace });
 
   return (
     <PageLayout topbar={<TopbarTitle>Backlog</TopbarTitle>}>
@@ -56,6 +54,7 @@ export function BacklogPage() {
               state={state}
               q={q}
               busy={stale}
+              selection={selection}
               requestedSeq={search.project}
               search={search}
               panelIssue={search.issue}
@@ -63,9 +62,8 @@ export function BacklogPage() {
               pendingId={pendingId}
               failureOf={failureOf}
               onLoad={load}
-              onProjectChange={(seq) => go(seq, state, q)}
-              onStateChange={(next) => go(search.project ?? value.data.project?.seq, next, q)}
-              onQChange={(next) => go(search.project, state, next, true)}
+              onStateChange={(next) => go(next, q)}
+              onQChange={(next) => go(state, next, true)}
             />
           </>
         ) : null}
@@ -81,6 +79,7 @@ interface BodyProps {
   readonly q: string;
   /** Đang hiện dữ liệu của bộ lọc trước (keepPreviousData): giữ nguyên danh sách, chỉ đánh dấu `aria-busy`. */
   readonly busy: boolean;
+  readonly selection: ViewingProjectSelection;
   readonly requestedSeq: number | undefined;
   readonly search: object;
   readonly panelIssue: string | undefined;
@@ -88,12 +87,11 @@ interface BodyProps {
   readonly pendingId: string | null;
   readonly failureOf: ReturnType<typeof useLoadIssue>["failureOf"];
   readonly onLoad: (issueId: string) => void;
-  readonly onProjectChange: (seq: number) => void;
   readonly onStateChange: (state: BacklogState) => void;
   readonly onQChange: (q: string) => void;
 }
 
-function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pendingId, failureOf, onLoad, onProjectChange, onStateChange, onQChange }: BodyProps) {
+function Body({ data, state, q, busy, selection, requestedSeq, search, panelIssue, now, pendingId, failureOf, onLoad, onStateChange, onQChange }: BodyProps) {
   const { project } = data;
   if (project === null) {
     return (
@@ -125,7 +123,7 @@ function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pen
         </Link>
       </header>
       {!scanned && data.projects.length >= 2 ? (
-        <BacklogFilters projects={data.projects} selectedSeq={project.seq} state={state} counts={data.counts} onProjectChange={onProjectChange} onStateChange={onStateChange} showState={false} q={q} onQChange={onQChange} />
+        <BacklogFilters projects={data.projects} selectedSeq={project.seq} selection={selection} state={state} counts={data.counts} onStateChange={onStateChange} showState={false} q={q} onQChange={onQChange} />
       ) : null}
       {!scanned ? (
         <div className={styles.message} data-testid="backlog-not-scanned">
@@ -136,26 +134,32 @@ function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pen
         </div>
       ) : (
         <>
-          <BacklogFilters projects={data.projects} selectedSeq={project.seq} state={state} q={q} counts={data.counts} onProjectChange={onProjectChange} onStateChange={onStateChange} onQChange={onQChange} />
-          <p className={`${styles.muted} t-meta`}>Issue đang nằm trên board, mới cập nhật trước.</p>
-          {data.total > data.rows.length ? (
-            <p role="note" className={`${styles.muted} t-meta`} data-testid="backlog-truncated">{truncatedLine(data.rows.length, data.total)}</p>
-          ) : null}
-          {shownQ !== "" ? <p className="sr-only" role="status">{data.total} issue.</p> : null}
-          {data.rows.length === 0 && shownQ !== "" ? (
-            <NoResults q={shownQ} state={shownState} counts={data.counts} onShowAll={() => onStateChange("all")} />
-          ) : data.rows.length === 0 ? (
-            <div className={styles.message} data-testid="backlog-empty" data-state={shownState}>
-              <IconList size={28} strokeWidth={1.25} />
-              <p className="t-body-strong">{emptyCopy(shownState)}</p>
-              <p className={`${styles.muted} t-meta`}>Pull request và draft issue không hiển thị ở đây.</p>
-            </div>
+          <BacklogFilters projects={data.projects} selectedSeq={project.seq} selection={selection} state={state} q={q} counts={data.counts} onStateChange={onStateChange} onQChange={onQChange} />
+          {selection.pending ? (
+            <p className={`${styles.muted} t-meta`} role="status" data-testid="viewing-project-pending">Đang đổi project…</p>
           ) : (
-            <ul className={styles.list} data-testid="backlog-list">
-              {data.rows.map((r) => (
-                <BacklogRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} pending={pendingId === r.id} busy={pendingId !== null} failure={failureOf(r.id)} onLoad={onLoad} />
-              ))}
-            </ul>
+            <>
+              <p className={`${styles.muted} t-meta`}>Issue đang nằm trên board, mới cập nhật trước.</p>
+              {data.total > data.rows.length ? (
+                <p role="note" className={`${styles.muted} t-meta`} data-testid="backlog-truncated">{truncatedLine(data.rows.length, data.total)}</p>
+              ) : null}
+              {shownQ !== "" ? <p className="sr-only" role="status">{data.total} issue.</p> : null}
+              {data.rows.length === 0 && shownQ !== "" ? (
+                <NoResults q={shownQ} state={shownState} counts={data.counts} onShowAll={() => onStateChange("all")} />
+              ) : data.rows.length === 0 ? (
+                <div className={styles.message} data-testid="backlog-empty" data-state={shownState}>
+                  <IconList size={28} strokeWidth={1.25} />
+                  <p className="t-body-strong">{emptyCopy(shownState)}</p>
+                  <p className={`${styles.muted} t-meta`}>Pull request và draft issue không hiển thị ở đây.</p>
+                </div>
+              ) : (
+                <ul className={styles.list} data-testid="backlog-list">
+                  {data.rows.map((r) => (
+                    <BacklogRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} pending={pendingId === r.id} busy={pendingId !== null} failure={failureOf(r.id)} onLoad={onLoad} />
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </>
       )}
