@@ -10,6 +10,9 @@ startup.ts, lifecycle.ts, main.ts, main-wiring.ts   # khởi động (khoá inst
 server/app.ts         # Hono: kiểm Host, CSP, /api/health, gọi register<Tool>Api, /__test__ (chỉ fake), file tĩnh web/dist
 server/api-route.ts   # createApiRouter: đăng ký route /api/* kèm { tool, access } (ADR-0017)
 server/viewer.ts      # currentViewer (người xem của request = user:<id> của người dùng hiện tại, 048/029)
+server/tool-catalog.ts  # danh mục tool: APP_TOOL, GRANTABLE_TOOLS, SYSTEM_TOOLS (030)
+server/access.ts      # đọc quyền của người dùng hiện tại từ DB mỗi request (030)
+server/identity/access-gate.ts  # cổng phân quyền /api/* (030): decideRouteAccess → 403 forbidden
 server/identity/      # HTTP nền tảng của danh tính (029): cổng phiên cho /api/* (session-gate.ts), cookie bt_session_<port>, clientAddressOf (địa chỉ socket), identity-api.ts (/api/session, /api/setup, /api/account/password), auth-line.ts (dòng [auth])
 contexts/identity-access/  # context NỀN TẢNG (không thuộc tool nào, không import tools/): tài khoản, mật khẩu scrypt, phiên phía server, thiết lập admin lần đầu, giới hạn đăng nhập sai (domain/application/infrastructure; ADR-0030, doc docs/domain/bounded-contexts/identity-access.md)
 tools/<tool>/         # code của một tool (hiện có: translator). Cấu trúc và luật: ADR-0028
@@ -18,11 +21,12 @@ tools/<tool>/         # code của một tool (hiện có: translator). Cấu tr
     application/      # use case, handler event, worker; *.port.ts khai báo port của context
     infrastructure/   # adapter: sqlite-*-repository, adapter hệ ngoài (gh-cli/, powershell-toast/), testing/ (process giả)
   queries/            # read model cho UI của tool, ghép nhiều context của tool, chỉ đọc (ADR-0013)
-  http/<tool>-api.ts  # register<Tool>Api(api, deps, viewerOf) + <Tool>ApiDeps: route /api/* của tool (zod schema ở đây)
+  http/<tool>-api.ts  # register<Tool>Api(api, deps, viewerOf, projectScopeOf) + <Tool>ApiDeps: route /api/* của tool (zod schema ở đây)
   shared/{ports,events}/   # port và event dùng trong tool: GitHubGateway, Notifier, TrackingEvent, TranslationEvent
   cli/<lệnh>/         # lệnh pnpm riêng của tool (main.ts mỏng + run-<lệnh>.ts có test)
   test-harness/       # fake riêng tool (FakeGitHub, ScriptedTranslator…) + routes.ts (<tool>Harness: route /__test__ của tool)
 shared/               # kernel kỹ thuật mọi tool dùng, không mang nghiệp vụ tool nào
+  project-scope.ts    # ProjectScope (all | only): phạm vi project truyền từ server vào tool (030)
   ports/              # Clock, UnitOfWork, SettingStore, DomainEventPublisher
   events/             # domain-event.ts (kiểu gốc DomainEvent)
   infrastructure/     # sqlite/ (mở DB, migration, UoW), events/ (bus), logging/ (file log xoay vòng, tee; chỉ nhánh thật), config, data-dir, instance-lock
@@ -71,7 +75,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 **Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`, `[storage]`, `[auth]` (đăng nhập, 029); ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`; `[deploy]`, `[rollback]` do CLI `deploy`/`rollback` in). Bảng ý nghĩa từng tiền tố: `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
 
 ## HTTP API (`tools/<tool>/http/`, `server/app.ts`)
-- Route của tool nằm ở `tools/<tool>/http/<tool>-api.ts`: `register<Tool>Api(api, deps, viewerOf)` (mẫu `tools/translator/http/translator-api.ts`); `server/app.ts` chỉ thêm một dòng gọi và truyền `currentViewer`. Tool chỉ import `server/api-route.ts`.
+- Route của tool nằm ở `tools/<tool>/http/<tool>-api.ts`: `register<Tool>Api(api, deps, viewerOf, projectScopeOf)` (mẫu `tools/translator/http/translator-api.ts`); `server/app.ts` chỉ thêm một dòng gọi và truyền `currentViewer`. Tool chỉ import `server/api-route.ts`.
 - Route chỉ: parse/validate input (`zod`) → gọi `queries/` (đọc) hoặc use case application (ghi) → trả DTO JSON. Không logic nghiệp vụ, không đọc repository trực tiếp để trả UI.
 - **`GET` không bao giờ thay đổi dữ liệu.** Ghi dùng `POST`/`PUT`/`DELETE` riêng.
 - **Route `access: "write"` bắt buộc `Content-Type: application/json`** (kiểm trong `createApiRouter`, không tự kiểm ở từng route): thiếu hoặc sai kiểu thì `415 { error: "unsupported_media_type" }` và handler không chạy. Form HTML không gửi được kiểu này mà không preflight CORS (server không trả header CORS), nên đây là cách chặn CSRF rẻ tới khi có auth (ADR-0017 "Để mở"). Client luôn gửi header này kể cả body `{}`; test route ghi phải gửi `content-type: application/json`.

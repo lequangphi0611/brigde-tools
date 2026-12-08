@@ -59,10 +59,10 @@ export type RouteDecision = "allow" | "forbidden";
 export function decideRouteAccess(access: UserAccess, route: RouteForAccess): RouteDecision {
   if (access.kind === "full") return "allow";
   if (route.system) return "forbidden";
+  if (route.adminOnly) return "forbidden";
   if (route.tool === APP_TOOL) return route.access === "write" ? "forbidden" : "allow";
   if (!access.tools.some((g) => g.tool === route.tool)) return "forbidden";
   if (route.access === "write") return "forbidden";
-  if (route.access === "read" && route.adminOnly) return "forbidden";
   return "allow";
 }
 

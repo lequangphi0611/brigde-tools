@@ -43,6 +43,13 @@ describe("030 AC-4 SqliteUserAccessRepository", () => {
     expect(repo.grantsOf(2)).toEqual([{ tool: "translator", projects: ["q"] }]);
   });
 
+  it("xoá tài khoản thì quyền biến mất (ON DELETE CASCADE)", () => {
+    repo.replaceGrants(1, [{ tool: "translator", projects: ["p"] }, { tool: "alpha", projects: null }], T);
+    db.raw.prepare("DELETE FROM user_account WHERE id = 1").run();
+    expect(db.raw.prepare("SELECT count(*) n FROM user_tool_grant").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT count(*) n FROM user_project_grant").get()).toEqual({ n: 0 });
+  });
+
   it("clearAllTables xoá cả hai bảng", () => {
     repo.replaceGrants(1, [{ tool: "translator", projects: ["p"] }], T);
     clearAllTables(db);

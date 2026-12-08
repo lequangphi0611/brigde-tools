@@ -4,6 +4,7 @@ import { issuePanelNav } from "../tools/translator/features/issue-reader/index.t
 import { ToolAccessDenied } from "../shared/router/tool-guard.ts";
 import { sessionQueryKey } from "./identity/api.ts";
 import { queryClient } from "./query-client.ts";
+import { translatorRoutes } from "../tools/translator/routes.ts";
 import { routeTree } from "./router.tsx";
 
 async function load(path: string) {
@@ -105,18 +106,22 @@ describe("guard theo tool (030)", () => {
   const member = (tools: Array<{ tool: string; projects: string[] }>) =>
     queryClient.setQueryData(sessionQueryKey, { state: "authenticated", user: { username: "m", role: "member" }, access: { tools } });
 
-  it.each(["/", "/backlog", "/queue", "/status", "/onboarding", "/projects/new", "/issues/I_A"])("%s: member không tool → ToolAccessDenied, không gọi API, URL giữ nguyên", async (path) => {
-    member([]);
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
-    try {
-      const { router } = await load(path);
-      const error = router.state.matches.find((m) => m.status === "error")?.error;
-      expect(error).toBeInstanceOf(ToolAccessDenied);
-      expect(router.state.location.pathname).toBe(path.split("?")[0]);
-      expect(fetchSpy).not.toHaveBeenCalled();
-    } finally {
-      fetchSpy.mockRestore();
-      queryClient.clear();
+  it("mọi route của translator: member không tool → ToolAccessDenied, không gọi API, URL giữ nguyên", async () => {
+    expect(translatorRoutes.length).toBeGreaterThan(0);
+    for (const route of translatorRoutes) {
+      const path = route.fullPath.replace("$id", "I_A");
+      member([]);
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      try {
+        const { router } = await load(path);
+        const error = router.state.matches.find((m) => m.status === "error")?.error;
+        expect(error, path).toBeInstanceOf(ToolAccessDenied);
+        expect(router.state.location.pathname).toBe(path);
+        expect(fetchSpy).not.toHaveBeenCalled();
+      } finally {
+        fetchSpy.mockRestore();
+        queryClient.clear();
+      }
     }
   });
 

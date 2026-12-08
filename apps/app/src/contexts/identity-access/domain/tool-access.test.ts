@@ -45,6 +45,13 @@ describe("030 AC-1 decideRouteAccess", () => {
     for (const access of levels) expect(decideRouteAccess(memberNone, { tool: "translator", access })).toBe("forbidden");
   });
 
+  it("route app + adminOnly: member forbidden, full allow", () => {
+    const route: RouteForAccess = { tool: "app", access: "read", adminOnly: true };
+    expect(decideRouteAccess(memberNone, route)).toBe("forbidden");
+    expect(decideRouteAccess(memberWith(["org:fake/1"]), route)).toBe("forbidden");
+    expect(decideRouteAccess(full, route)).toBe("allow");
+  });
+
   it("projects rỗng không ảnh hưởng quyết định route", () => {
     for (const access of levels) {
       expect(decideRouteAccess(memberWith([]), { tool: "translator", access })).toBe(decideRouteAccess(memberWith(["org:fake/1"]), { tool: "translator", access }));
