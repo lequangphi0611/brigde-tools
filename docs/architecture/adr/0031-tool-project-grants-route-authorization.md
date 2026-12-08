@@ -1,6 +1,6 @@
 # ADR-0031: Quyền theo tool và project, phân quyền route theo `{ tool, access }` + vai trò
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-08
 - Liên quan: story 030 (spec `docs/features/030-tool-project-permissions/spec.md`), 031 (lọc dữ liệu translator theo project được cấp), 058/059 (link mời mang quyền), 033 (màn Thành viên); epic `docs/product/epics/platform.md` (GATE 1 mục 2, GATE 4 mục 1–3, mục 9.1, "ADR cần viết" mục 2); ADR-0017 (metadata `{ tool, access }`, `GET ⇔ read`, quyền ở server), ADR-0028 (tool không import context nền tảng), ADR-0029 (nợ: thiết lập riêng của người xem), ADR-0030 (tài khoản, phiên, cổng phiên)
 
