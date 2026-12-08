@@ -451,12 +451,53 @@ Harness mới: xem D-14 (cập nhật bảng trong `docs/architecture/testing-ha
 - ADR: **ADR-0030 (Proposed)** `docs/architecture/adr/0030-accounts-sessions-first-admin-setup.md`. ADR-0029 thêm dòng hệ quả đã thực hiện khi implement xong (không sửa nội dung đã duyệt).
 
 ## UI (nếu có)
-Chờ bước design. Ràng buộc cho designer (để không vỡ e2e đã khoá):
-- `/setup`, `/login`: không có sidebar (`app-sidebar` không render), một `h1`, form có nhãn. `/account`: trong shell, `PageLayout`.
-- Khối người dùng trên sidebar: không chứa chữ "Inbox", "Issue Translator", "Công cụ"; không là link tên "Inbox"; không đổi thứ tự/vị trí của dòng "Bridge Tools", ô `sidebar-project` (đầu sidebar, trên "Công cụ") và nhóm "Công cụ" (`008` AC-31, `048` AC-24). Ở cửa sổ hẹp (< 900px) sidebar vẫn là thanh ngang nằm hoàn toàn trên tiêu đề trang (`008` AC-32, `049` AC-2): khối người dùng phải gọn (vd. chỉ nút icon có `aria-label`) hoặc ẩn vào menu.
-- Testid đề xuất (hợp đồng sau khi khoá): `setup-page`, `setup-username`, `setup-password`, `setup-password-confirm`, `setup-submit`, `setup-error`, `setup-remote-denied`; `login-page`, `login-username`, `login-password`, `login-submit`, `login-error`; `sidebar-user`, `sidebar-account`, `sidebar-logout`; `account-page`, `account-username`, `account-current-password`, `account-new-password`, `account-new-password-confirm`, `account-password-submit`, `account-password-error`, `account-password-done`.
-- Copy cần chốt: tiêu đề và câu giải thích của `/setup` (tạo admin, username là username GitHub, chỉ làm được trên máy chạy app, cảnh báo **không dùng lại mật khẩu công ty** vì app chạy HTTP), `setup-remote-denied`, `login-error` (sai, bị chặn), câu dưới form đăng nhập "Quên mật khẩu: …" (trước 060 chưa có lối khôi phục; Câu hỏi 12), các lỗi của `/account`.
-- Ô mật khẩu `type="password"`, `autocomplete` đúng (`username`, `current-password`, `new-password`); nút gửi `aria-busy` khi chờ; lỗi `role="alert"`.
+Canvas (GATE 2 duyệt 2026-12-08 bởi orchestrator): https://claude.ai/artifact/BM9aH8PgAqhQ8BuUScE2b9 — 21 artboard (setup ×9, login ×6, account + sidebar ×6, gồm loading/error/dark/hẹp).
+
+### Màn hình
+- **`/setup`, `/login`**: không sidebar; `<main data-testid="setup-page|login-page">` nền `--surface-1`, căn giữa; dòng thương hiệu ô "B" + "Bridge Tools"; card `--bg`, viền `--border`, `--radius-lg`, padding `--space-6`, rộng tối đa 480px (setup) / 400px (login); một `h1` `t-title-page`; ô nhập có `<label>` + gợi ý `t-meta`; lỗi trong `Notice variant="error"` (`role="alert"`) ngay trên nút gửi; nút chính trải hết card. `/setup` có `Notice variant="warning"` (`role="note"`) trên vùng lỗi. `/login` có dòng "Quên mật khẩu" dưới card.
+- **`/account`**: trong shell, `PageLayout`, `TopbarTitle` "Tài khoản" (h1); thân rộng tối đa `--measure`, 2 section `h2`: "Thông tin" (`dl` dáng Facts: Username GitHub, Vai trò) và "Đổi mật khẩu" (câu giải thích, form tối đa 360px, khối lỗi / khối đã đổi, nút chính không trải rộng).
+- **Khối người dùng trên sidebar**: `<section aria-label="Người dùng">` cuối sidebar sau `nav`, không đổi thứ tự "Bridge Tools" / `sidebar-project` / "Công cụ". Rộng: viền trên `--border-subtle`; dòng 1 chấm chữ cái đầu (`--ai-soft`/`--ai`) + username (cắt "…"); dòng 2 link "Tài khoản" (`aria-current="page"` ở /account); dòng 3 nút "Đăng xuất". Dưới 900px: cùng DOM, username và nhãn chuyển `sr-only`, còn 2 nút icon 32px có `title`, đứng sau chuông. Implementer: sidebar ngang < 900px thêm `flex-wrap: wrap; row-gap: var(--space-2)`; sidebar rộng ghim khối xuống đáy (`grid-column: 1 / -1; align-self: end`, hàng nav giãn); chạy lại e2e 008 AC-31/32, 048 AC-24, 049 AC-1/2.
+- State: guard chờ `GET /api/session` thì không render gì (tránh chớp); `setup-loading` "Đang kiểm tra máy này…"; `setup-load-error` "Không kết nối được app." / "Kiểm tra app còn đang chạy rồi thử lại." / nút "Thử lại".
+
+### Copy chốt
+| Chỗ | Copy |
+|---|---|
+| /setup h1 | Thiết lập admin lần đầu |
+| /setup giới thiệu | App chưa có tài khoản nào. Tạo tài khoản admin để bắt đầu; từ nay mở app phải đăng nhập. |
+| /setup meta | Chỉ làm được trên chính máy đang chạy app. |
+| Nhãn username | Username GitHub |
+| Gợi ý username (gh có login / gh lỗi) | Lấy từ `gh` trên máy này. Sửa nếu chưa đúng. / Không đọc được username từ `gh`. Nhập username GitHub của bạn. |
+| Mật khẩu / gợi ý / nhắc lại | Mật khẩu / Ít nhất 10 ký tự, khác username. / Nhập lại mật khẩu |
+| Cảnh báo | **Không dùng lại mật khẩu công ty** — App chạy qua HTTP, mật khẩu không được mã hoá khi gửi đi. Đặt một mật khẩu chỉ dùng cho Bridge Tools. |
+| Nút setup / chờ | Tạo admin và đăng nhập / Đang tạo admin… |
+| setup-error | Nhập username GitHub. · Username không hợp lệ: chỉ gồm chữ, số, `-`, `_`, tối đa 39 ký tự, không bắt đầu hay kết thúc bằng `-` hoặc `_`, không có `--`. · Mật khẩu cần ít nhất 10 ký tự. · Mật khẩu tối đa 128 ký tự. · Mật khẩu không được trùng username. · Hai mật khẩu không khớp. · 409: App đã có admin. + "Có người vừa tạo admin trên máy này. [Đi tới đăng nhập]" |
+| Lỗi mạng / 5xx (mọi form) | Không kết nối được app. + Kiểm tra app còn đang chạy rồi thử lại. |
+| `invalid_input` | Dữ liệu gửi lên không hợp lệ. Tải lại trang rồi thử lại. |
+| setup-remote-denied | **Chưa có tài khoản admin. Mở app trên chính máy đang chạy app để tạo admin.** / Vì an toàn, admin đầu tiên chỉ tạo được từ máy đó. Khi đã có admin, tải lại trang này để đăng nhập. / nút "Tải lại" |
+| /login h1, nút, chờ | Đăng nhập / Đăng nhập / Đang đăng nhập… |
+| login-error | 401: Sai username hoặc mật khẩu. · 429: Sai quá nhiều lần. Thử lại sau {n} phút. (n = ceil(retryAfterSec/60), ≥ 1) + "Đăng nhập tạm khoá cho username này trên máy này." · ô trống (không gửi): Nhập username và mật khẩu. |
+| login-forgot | Quên mật khẩu: chưa đặt lại được trong app. Trên máy chạy app, làm theo mục "Quên mật khẩu" trong hướng dẫn vận hành. |
+| Sidebar | {username} · Tài khoản (title "Tài khoản ({username})") · Đăng xuất |
+| /account | Tài khoản · Thông tin · Username GitHub · Vai trò: Admin · Đổi mật khẩu |
+| /account giải thích | Đổi xong, mọi phiên đăng nhập khác (máy khác, trình duyệt khác) bị đăng xuất. Trình duyệt này vẫn đăng nhập. |
+| /account nhãn | Mật khẩu hiện tại / Mật khẩu mới (gợi ý: Ít nhất 10 ký tự, khác username và khác mật khẩu hiện tại.) / Nhập lại mật khẩu mới |
+| Nút /account / chờ | Đổi mật khẩu / Đang đổi… |
+| account-password-error | Mật khẩu hiện tại không đúng. · Nhập mật khẩu hiện tại. · Mật khẩu mới cần ít nhất 10 ký tự. · Mật khẩu mới tối đa 128 ký tự. · Mật khẩu mới không được trùng username. · Mật khẩu mới phải khác mật khẩu hiện tại. · Hai mật khẩu mới không khớp. · Sai quá nhiều lần. Thử lại sau {n} phút. |
+| account-password-done | Đã đổi mật khẩu. Các phiên đăng nhập khác đã bị đăng xuất. + "Trình duyệt này vẫn đăng nhập. Máy và trình duyệt khác phải đăng nhập lại bằng mật khẩu mới." |
+
+Hành vi form: setup kiểm ở web theo thứ tự username → độ dài → khớp, lỗi thì không gửi, focus ô sai; login sai thì xoá ô mật khẩu, focus vào đó, giữ username; account đổi xong xoá cả ba ô. Đăng xuất: chờ thì `aria-busy`; 401 coi như đã đăng xuất → /login; lỗi mạng ở lại.
+
+### data-testid
+`setup-page`, `setup-username`, `setup-password`, `setup-password-confirm`, `setup-submit`, `setup-error`, `setup-remote-denied`, `setup-loading`, `setup-load-error`, `setup-password-warning`, `setup-remote-reload`; `login-page`, `login-username`, `login-password`, `login-submit`, `login-error`, `login-forgot`; `sidebar-user` (span chỉ chứa username), `sidebar-account` (`<a href="/account">`), `sidebar-logout` (`<button>`); `account-page` (trên `main` của `PageLayout`), `account-username`, `account-role`, `account-current-password`, `account-new-password`, `account-new-password-confirm`, `account-password-submit`, `account-password-error`, `account-password-done`.
+
+Thuộc tính: `autocomplete` `username` / `new-password` / `current-password`; username `autocapitalize="none"` `spellcheck="false"`; nút gửi khi chờ `aria-busy="true"` + `disabled`; lỗi `role="alert"` + `id` cho `aria-describedby`; "đã đổi" `role="status"`; form `noValidate`; form /account có `<input hidden autocomplete="username">`.
+
+### Quyết định GATE 2 (orchestrator)
+- Giữ: copy AC nguyên văn + dòng phụ `t-meta`; `account-role`; nút "Tải lại" ở remote-denied và link "Đi tới đăng nhập" ở 409.
+- Thêm biến thể `success` cho `shared/ui/Notice` (token `--status-ok`/`--status-ok-bg`, icon check) cho `account-password-done`.
+- Để story sau: câu "Phiên đăng nhập đã hết hạn…" khi bị đẩy về /login giữa chừng.
+- README vận hành phải có mục tên đúng "Quên mật khẩu" (dòng `login-forgot` trỏ tới).
+- Artifact design system thiếu `status-warning(-bg)`, `scrim` so với repo: không chặn 029, ghi lại để đồng bộ sau.
 
 ## Ngoài phạm vi
 - Phân quyền theo vai trò, tool, project; `access: "self"`; lọc sidebar theo quyền; API "tôi được gì" đầy đủ (030).
@@ -509,3 +550,4 @@ Chờ bước design. Ràng buộc cho designer (để không vỡ e2e đã kho�
 |---|---|---|
 | 1 Phân tích | 2026-12-08 | Analyst viết spec draft: 30 AC (18 unit, 10 e2e mới, 1 e2e toàn bộ, 1 thủ công), Cần UI: có. Phát hiện: CLI `service` cũ dò `/api/status*` sẽ tự rollback khi deploy lên 029 (D-11); `viewing_project` không chuyển được bằng migration (event `FirstAdminCreated`); harness tạo admin + phiên cố định, fixture tự động gắn cookie để e2e cũ không đổi. 13 câu hỏi mở, đều có khuyến nghị. Thêm thuật ngữ vào `ubiquitous-language.md`, tạo `bounded-contexts/identity-access.md`, dòng mới trong `context-map.md`, ADR-0030 Proposed |
 | GATE 1 | 2026-12-08 | Orchestrator duyệt thay user (user uỷ quyền toàn bộ phiên): chốt 13 câu theo khuyến nghị (câu 12: giữ thứ tự 060 sau 058, dùng lối tạm trong README). Sửa epic: `SameSite=Lax` (mục 9.1, dòng 029), dòng bảng kiểm "không cần đăng nhập" lỗi thời. Spec → approved |
+| 2 Design / GATE 2 | 2026-12-08 | Canvas https://claude.ai/artifact/BM9aH8PgAqhQ8BuUScE2b9 (21 artboard). Orchestrator duyệt; quyết định ở mục UI. Thêm testid `setup-loading`, `setup-load-error`, `setup-password-warning`, `setup-remote-reload`, `login-forgot`, `account-role` |
