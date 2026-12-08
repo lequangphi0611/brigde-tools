@@ -1,6 +1,6 @@
 # 049 — Sidebar shell đứng yên khi cuộn nội dung (bugfix)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: shell (dùng chung mọi tool)
 - Context: shell web (UI), không đụng bounded context backend
 - Cần UI: không (không đổi bố cục, chỉ ghim sidebar)
@@ -53,6 +53,7 @@ Không. Không đổi ADR (ADR-0017 không quy định cách cuộn).
 |---|---|---|
 | 0 Chẩn đoán | 2026-12-08 | Gộp với 051 trong một lượt, một PR (user) |
 | 1 Spec ngắn (GATE A) | 2026-12-08 | User duyệt phương án A |
-| 2 Test tái hiện (GATE B) | 2026-12-08 | User duyệt; AC-1 đỏ đúng lý do, AC-2 xanh. `pnpm e2e:lock` bị bộ phân loại quyền của phiên chặn → chờ user tự chạy hoặc cấp quyền |
+| 2 Test tái hiện (GATE B) | 2026-12-08 | User duyệt; AC-1 đỏ đúng lý do, AC-2 xanh. `pnpm e2e:lock` (lần đầu bị bộ phân loại quyền chặn, chạy lại khi user yêu cầu trực tiếp) |
 | 3 Sửa | 2026-12-08 | Orchestrator tự sửa (CSS, 1 file) |
-| 4 Verify | 2026-12-08 | typecheck xanh; 2041 unit xanh; 168 e2e xanh; `e2e:lock:check` chưa qua (chưa khoá). Bỏ review: chỉ đổi CSS layout, không đụng render không tin cậy/sanitize, Claude CLI, migration, hàng đợi, toast |
+| 4 Verify | 2026-12-08 | typecheck xanh; 2041 unit xanh; 168 e2e xanh; sau khoá: `pnpm verify` xanh (2041 unit, lock OK 18 file, 168 e2e). Bỏ review: chỉ đổi CSS layout, không đụng render không tin cậy/sanitize, Claude CLI, migration, hàng đợi, toast |
+| 5 PR (GATE C) | | Chờ user xác nhận |
