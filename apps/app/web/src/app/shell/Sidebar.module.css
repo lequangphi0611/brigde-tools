@@ -1,7 +1,10 @@
-.sidebar { background: var(--surface-1); border-right: 1px solid var(--border-subtle); padding: var(--space-3) var(--space-2); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand bell" "nav nav"; align-content: start; align-items: center; gap: var(--space-4) var(--space-1); }
-.bell { grid-area: bell; }
-.nav { grid-area: nav; }
-.brand { grid-area: brand; display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-2); color: var(--ink); }
+.sidebar { background: var(--surface-1); border-right: 1px solid var(--border-subtle); padding: var(--space-3) var(--space-2); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; gap: var(--space-4) var(--space-1); }
+.bell { grid-column: 2; }
+.nav { grid-column: 1 / -1; }
+/* Chỗ cắm đầu sidebar: chiếm cả hàng; rỗng (tool chưa có gì để hiện) thì không chiếm chỗ và không thêm khoảng cách. */
+.header { grid-column: 1 / -1; }
+.header:empty { display: none; }
+.brand { grid-column: 1; display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-2); color: var(--ink); }
 .mark { width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); background: var(--ai); color: var(--on-ai); font-size: 11px; line-height: 1; font-weight: 700; }
 .brandName { font-weight: 600; }
 

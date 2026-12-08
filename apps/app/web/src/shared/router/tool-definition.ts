@@ -65,4 +65,6 @@ export interface ToolDefinition {
   readonly nav: readonly ToolNavItem[];
   /** Tuỳ chọn: chuông chưa đọc trên shell. Chỉ tool đầu tiên có trường này được vẽ. */
   readonly bell?: ToolBell;
+  /** Tuỳ chọn: phần đầu sidebar, dưới dòng thương hiệu và trên nhóm "Công cụ" (vd. ô project đang xem, 048). Component tự lo dữ liệu và tự trả `null` khi không có gì để hiện. Chỉ tool đầu tiên có trường này được vẽ. */
+  readonly sidebarHeader?: ComponentType;
 }
