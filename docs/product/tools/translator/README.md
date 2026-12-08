@@ -10,7 +10,7 @@ Process Node chạy nền trên Windows theo dõi GitHub Projects v2 (tiếng Nh
 
 ## Màn hình
 
-Route khai báo ở `apps/app/web/src/tools/translator/routes.ts`; mỗi màn là một feature dưới `apps/app/web/src/tools/translator/features/<x>`. Backend: route `/api/*` khai báo `{ tool: "translator", access }` trong `apps/app/src/server/app.ts`; read model trong `apps/app/src/queries/` (ADR-0013).
+Route khai báo ở `apps/app/web/src/tools/translator/routes.ts`; mỗi màn là một feature dưới `apps/app/web/src/tools/translator/features/<x>`. Backend: route `/api/*` khai báo `{ tool: "translator", access }` trong `apps/app/src/server/app.ts`; read model trong `apps/app/src/tools/translator/queries/` (ADR-0013).
 
 | Route | Feature web | Backend (read model / use case) | Context | ADR chính | Spec | E2E |
 |---|---|---|---|---|---|---|
@@ -44,7 +44,7 @@ Mọi context hiện có đều của translator. Model, invariant, event: `docs
 
 - Web: `apps/app/web/src/tools/translator/{routes.ts,tool.ts,features/<x>,shared}`. Quy ước: `apps/app/web/CLAUDE.md`.
 - Backend context: `apps/app/src/tools/translator/contexts/{tracking,translation,notification,operations}/{domain,application,infrastructure}`.
-- Read model: `apps/app/src/queries/`.
+- Read model: `apps/app/src/tools/translator/queries/`.
 - Route `/api/*`: `apps/app/src/server/app.ts`, helper `apps/app/src/server/api-route.ts`.
 - Port và event của translator: `apps/app/src/shared/ports/{github-gateway,notifier}.port.ts`, `apps/app/src/shared/events/{tracking,translation}-events.ts`.
 - CLI riêng: `apps/app/src/cli/{github-check,translate-issue,toast-check}`.

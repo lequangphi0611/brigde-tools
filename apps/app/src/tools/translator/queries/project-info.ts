@@ -1,4 +1,4 @@
-import type { TrackedProject } from "../tools/translator/contexts/tracking/domain/issue.ts";
+import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 
 /** Thông tin hiển thị của một project đang theo dõi, dùng chung cho read model Inbox, Backlog và viewing-project. */
 export interface ProjectInfo {

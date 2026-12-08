@@ -1,8 +1,8 @@
-import type { TrackingRepository } from "../tools/translator/contexts/tracking/application/tracking-repository.port.ts";
-import type { TrackedProject } from "../tools/translator/contexts/tracking/domain/issue.ts";
-import { resolveViewingProject } from "../tools/translator/contexts/tracking/domain/viewing-project.ts";
-import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
-import type { ViewerId } from "../shared/viewer.ts";
+import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
+import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
+import { resolveViewingProject } from "../contexts/tracking/domain/viewing-project.ts";
+import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
+import type { ViewerId } from "../../../shared/viewer.ts";
 import { projectInfo, type ProjectInfo } from "./project-info.ts";
 
 /** Project kèm số issue chưa đọc (định nghĩa như chuông, 006b) đang nằm trên board của project đó (048, AC-20). */

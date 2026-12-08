@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { EnvironmentChecks } from "../tools/translator/contexts/operations/application/environment-checks.ts";
-import { SettingPollRecordStore } from "../tools/translator/contexts/tracking/infrastructure/setting-poll-record-store.ts";
-import { SettingEngineRunRecordStore } from "../tools/translator/contexts/translation/infrastructure/setting-engine-run-record-store.ts";
-import { SqliteTranslationJobRepository } from "../tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
-import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
-import { SqliteSettingStore } from "../shared/infrastructure/sqlite/sqlite-setting-store.ts";
-import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import { GitHubFailure } from "../tools/translator/shared/ports/github-gateway.port.ts";
-import { ControllableClock } from "../shared/testing/controllable-clock.ts";
-import type { TrackedProject } from "../tools/translator/contexts/tracking/domain/issue.ts";
+import { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
+import { SettingPollRecordStore } from "../contexts/tracking/infrastructure/setting-poll-record-store.ts";
+import { SettingEngineRunRecordStore } from "../contexts/translation/infrastructure/setting-engine-run-record-store.ts";
+import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
+import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
+import { SqliteSettingStore } from "../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
+import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
+import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
+import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import { StatusQuery } from "./status.ts";
 
 function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; tracked?: TrackedProject[] } = {}) {

@@ -1,4 +1,4 @@
-import type { ConfiguredProjects } from "../tools/translator/contexts/tracking/application/configured-projects.port.ts";
+import type { ConfiguredProjects } from "../contexts/tracking/application/configured-projects.port.ts";
 
 /** DTO màn onboarding (022). `GET /api/onboarding` trả đúng hình này. */
 export interface OnboardingView {

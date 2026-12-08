@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { SqliteTrackingRepository } from "../tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
-import { contentHash, type Content } from "../tools/translator/contexts/tracking/domain/content.ts";
-import { SqliteTranslationJobRepository } from "../tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
-import { openAppStorage } from "../shared/infrastructure/sqlite/app-storage.ts";
-import { SqliteUnitOfWork } from "../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import { ControllableClock } from "../shared/testing/controllable-clock.ts";
-import { SqliteSettingStore } from "../shared/infrastructure/sqlite/sqlite-setting-store.ts";
-import { SettingQueuePauseStore } from "../tools/translator/contexts/translation/infrastructure/setting-queue-pause-store.ts";
+import { SqliteTrackingRepository } from "../contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
+import { contentHash, type Content } from "../contexts/tracking/domain/content.ts";
+import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
+import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
+import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
+import { SqliteSettingStore } from "../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
+import { SettingQueuePauseStore } from "../contexts/translation/infrastructure/setting-queue-pause-store.ts";
 import { IssueListQuery } from "./issue-list.ts";
 import { IssuePageQuery } from "./issue-page.ts";
 

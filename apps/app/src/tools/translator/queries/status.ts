@@ -1,17 +1,17 @@
-import type { BuildInfo } from "../shared/infrastructure/build-info.ts";
-import type { Clock } from "../shared/ports/clock.port.ts";
-import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
-import type { EnvironmentChecks } from "../tools/translator/contexts/operations/application/environment-checks.ts";
-import type { ClaudeCliCheck, EnvironmentState, GitHubCheck } from "../tools/translator/contexts/operations/domain/environment-report.ts";
-import { statusProblems, type StatusProblem } from "../tools/translator/contexts/operations/domain/status-problems.ts";
-import type { ConfiguredProjects } from "../tools/translator/contexts/tracking/application/configured-projects.port.ts";
-import type { PollRecordStore } from "../tools/translator/contexts/tracking/application/poll-record-store.port.ts";
-import { pollOverdue } from "../tools/translator/contexts/tracking/domain/poll-overdue.ts";
-import type { TrackingRepository } from "../tools/translator/contexts/tracking/application/tracking-repository.port.ts";
-import type { PollRecordStatus, ProjectPollRecord } from "../tools/translator/contexts/tracking/domain/poll-record.ts";
-import type { EngineRunRecordStore } from "../tools/translator/contexts/translation/application/engine-run-record-store.port.ts";
-import type { TranslationJobRepository } from "../tools/translator/contexts/translation/application/translation-job-repository.port.ts";
-import type { JobErrorCode } from "../tools/translator/contexts/translation/domain/translation-job.ts";
+import type { BuildInfo } from "../../../shared/infrastructure/build-info.ts";
+import type { Clock } from "../../../shared/ports/clock.port.ts";
+import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
+import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
+import type { ClaudeCliCheck, EnvironmentState, GitHubCheck } from "../contexts/operations/domain/environment-report.ts";
+import { statusProblems, type StatusProblem } from "../contexts/operations/domain/status-problems.ts";
+import type { ConfiguredProjects } from "../contexts/tracking/application/configured-projects.port.ts";
+import type { PollRecordStore } from "../contexts/tracking/application/poll-record-store.port.ts";
+import { pollOverdue } from "../contexts/tracking/domain/poll-overdue.ts";
+import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
+import type { PollRecordStatus, ProjectPollRecord } from "../contexts/tracking/domain/poll-record.ts";
+import type { EngineRunRecordStore } from "../contexts/translation/application/engine-run-record-store.port.ts";
+import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
+import type { JobErrorCode } from "../contexts/translation/domain/translation-job.ts";
 
 /** Khối `environment` của `GET /api/status` và `POST /api/status/checks` (009). Không có stderr, `env`, hay nội dung issue. */
 export interface EnvironmentView {
