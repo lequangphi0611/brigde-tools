@@ -107,6 +107,7 @@ import { CryptoSessionTokens } from "./contexts/identity-access/infrastructure/s
 import { SqliteSessionRepository } from "./contexts/identity-access/infrastructure/sqlite-session-repository.ts";
 import { SqliteUserAccountRepository } from "./contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
 import type { Context } from "hono";
+import { ClientAddressOverride, identityHarness, type IdentityHarness } from "./test-harness/identity.ts";
 
 export type Queries = TranslatorQueries;
 
@@ -178,6 +179,8 @@ export interface Deps extends TranslatorApiDeps {
     toastDispatcher: ToastDispatcher;
     /** BuildInfo giả (020a): đặt qua `POST /__test__/build-info`; `reset` về `dev`. */
     buildInfo: HarnessBuildInfo;
+    /** Admin mặc định, tài khoản, phiên, địa chỉ client giả (029, D-14). */
+    identity: IdentityHarness;
   };
 }
 
@@ -454,9 +457,17 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       log: () => {},
     });
     const fakePort = Number(process.env.PORT ?? 4317);
+    const addressOverride = new ClientAddressOverride();
     const wiredIdentity = wireIdentity({
       storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS), serverLogin: createServerGitHubLogin(github), port: fakePort, log: () => {},
+      clientAddress: (c) => addressOverride.resolve(c, clientAddressOf),
     });
+    // 029 D-14: app fake khởi động đã có admin mặc định `fake-user` (và `/reset` tạo lại).
+    const identityHarnessDeps = identityHarness({
+      storage, clock, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions, tokens: wiredIdentity.tokens, hasher: wiredIdentity.hasher,
+      throttle: wiredIdentity.throttle, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
+    });
+    identityHarnessDeps.ensureDefault();
     return {
       identity: wiredIdentity.api,
       buildInfo: () => harnessBuildInfo.get(),
@@ -480,7 +491,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");

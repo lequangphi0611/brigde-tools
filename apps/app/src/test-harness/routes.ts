@@ -5,6 +5,7 @@ import { clearAllTables } from "../shared/testing/clear-storage.ts";
 import type { ControllableClock } from "../shared/testing/controllable-clock.ts";
 import { translatorHarness, type TranslatorHarnessDeps } from "../tools/translator/test-harness/routes.ts";
 import type { HarnessBuildInfo } from "./harness-build-info.ts";
+import type { IdentityHarness } from "./identity.ts";
 
 /**
  * API điều khiển CHỈ dành cho e2e. Chỉ được mount khi APP_ADAPTERS=fake (xem main.ts).
@@ -16,6 +17,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   storage: Database;
   clock: ControllableClock;
   buildInfo: HarnessBuildInfo;
+  identity: IdentityHarness;
 }) {
   const r = new Hono();
   const translator = translatorHarness(deps);
@@ -25,6 +27,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     clearAllTables(deps.storage);
     deps.buildInfo.reset();
     translator.resetAfterStorage();
+    deps.identity.reset(); // 029: xoá đếm đăng nhập sai, địa chỉ giả, tạo lại admin mặc định
     return c.json({ ok: true });
   });
   /** Đặt BuildInfo của app fake (020a): body `{ version, commit }` hoặc `null`/rỗng (về `dev`); sai dạng → 400; `/reset` về `dev`. */
@@ -52,6 +55,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     deps.clock.set(now);
     return c.json({ ok: true });
   });
+  r.route("/identity", deps.identity.routes);
   r.route("/", translator.routes);
   return r;
 }

@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { buildDeps } from "../composition-root.ts";
+import { createApp } from "../server/app.ts";
+import { DEFAULT_PASSWORD, DEFAULT_SESSION_TOKEN, DEFAULT_USERNAME } from "./identity.ts";
+
+const post = (app: ReturnType<typeof createApp>, path: string, body?: unknown) =>
+  app.request(`/__test__/identity${path}`, { method: "POST", ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+const count = (d: ReturnType<typeof buildDeps>, t: string) => (d.storage.raw.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n;
+
+describe("029 D-14 harness identity", () => {
+  it("fake khởi động đã có admin mặc định + phiên cố định; default idempotent", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    expect(count(deps, "user_account")).toBe(1);
+    const res = await post(app, "/default");
+    expect(await res.json()).toEqual({ cookieName: deps.identity.cookieName, token: DEFAULT_SESSION_TOKEN });
+    expect([count(deps, "user_account"), count(deps, "user_session")]).toEqual([1, 1]);
+    expect(deps.identity.resolveSession.resolve(DEFAULT_SESSION_TOKEN)).toMatchObject({ username: DEFAULT_USERNAME, role: "admin" });
+  });
+
+  it("admin mặc định đăng nhập được bằng mật khẩu mặc định", async () => {
+    const deps = buildDeps("fake");
+    expect(await deps.identity.logIn.logIn("FAKE-USER", DEFAULT_PASSWORD, "127.0.0.1")).toMatchObject({ ok: true });
+  });
+
+  it("clear → setup_required; accounts kiểm chính sách; sessions tạo phiên dùng được; reset tạo lại admin mặc định", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    await post(app, "/clear");
+    expect(deps.identity.authState.current()).toBe("setup_required");
+    expect((await post(app, "/accounts", { username: "-bad", password: "mat-khau-dong-nghiep" })).status).toBe(400);
+    expect((await post(app, "/accounts", { username: "dong-nghiep", password: "ngan" })).status).toBe(400);
+    expect((await post(app, "/accounts", { username: "dong-nghiep", password: "mat-khau-dong-nghiep" })).status).toBe(201);
+    expect((await post(app, "/accounts", { username: "DONG-NGHIEP", password: "mat-khau-dong-nghiep" })).status).toBe(409);
+    expect((await post(app, "/sessions", { username: "khong-co" })).status).toBe(404);
+    const { token } = (await (await post(app, "/sessions", { username: "dong-nghiep" })).json()) as { token: string };
+    expect(deps.identity.resolveSession.resolve(token)).toMatchObject({ username: "dong-nghiep", userId: 1 });
+    await app.request("/__test__/reset", { method: "POST" });
+    expect(deps.identity.resolveSession.resolve(token)).toBeNull();
+    expect(deps.identity.resolveSession.resolve(DEFAULT_SESSION_TOKEN)).toMatchObject({ username: DEFAULT_USERNAME, userId: 1 });
+  });
+
+  it("client-address ghi đè địa chỉ của /api/*, reset bỏ ghi đè", async () => {
+    const deps = buildDeps("fake");
+    deps.storage.raw.exec("DELETE FROM user_session; DELETE FROM user_account");
+    const app = createApp(deps);
+    const env = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+    const setup = async () => (await (await app.request("/api/setup", {}, env)).json()) as { allowedHere: boolean };
+    expect((await setup()).allowedHere).toBe(true);
+    await post(app, "/client-address", { address: "192.168.1.20" });
+    expect((await setup()).allowedHere).toBe(false);
+    expect((await post(app, "/client-address", { address: 5 })).status).toBe(400);
+    await post(app, "/client-address", { address: null });
+    expect((await setup()).allowedHere).toBe(true);
+  });
+
+  it("reset xoá đếm đăng nhập sai", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    for (let i = 0; i < 5; i++) await deps.identity.logIn.logIn("fake-user", "sai-mat-khau-1", "10.0.0.1");
+    expect(await deps.identity.logIn.logIn("fake-user", DEFAULT_PASSWORD, "10.0.0.1")).toMatchObject({ ok: false, error: "too_many_attempts" });
+    await app.request("/__test__/reset", { method: "POST" });
+    expect(await deps.identity.logIn.logIn("fake-user", DEFAULT_PASSWORD, "10.0.0.1")).toMatchObject({ ok: true });
+  });
+});
