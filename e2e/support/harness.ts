@@ -112,16 +112,52 @@ export class Harness {
     const res = await this.api.post("/__test__/build-info", { data: info });
     if (!res.ok()) throw new Error(`POST /__test__/build-info failed: ${res.status()}`);
   }
+  /** Xoá mọi tài khoản và phiên → app ở trạng thái `setup_required` (029). `reset` tạo lại admin mặc định. */
+  async clearAccounts() {
+    const res = await this.api.post("/__test__/identity/clear");
+    if (!res.ok()) throw new Error(`POST /__test__/identity/clear failed: ${res.status()}`);
+  }
+  /** Tạo tài khoản qua chính sách username/mật khẩu của app (029); `role` mặc định `admin`. */
+  async createAccount(account: { username: string; password: string; role?: "admin" | "member" }) {
+    const res = await this.api.post("/__test__/identity/accounts", { data: account });
+    if (!res.ok()) throw new Error(`POST /__test__/identity/accounts failed: ${res.status()}`);
+  }
+  /** Tạo phiên mới cho tài khoản (hạn theo đồng hồ hiện tại); trả tên cookie và token để gắn vào browser context. */
+  async createSession(username: string): Promise<{ cookieName: string; token: string }> {
+    const res = await this.api.post("/__test__/identity/sessions", { data: { username } });
+    if (!res.ok()) throw new Error(`POST /__test__/identity/sessions failed: ${res.status()}`);
+    return res.json();
+  }
+  /** Mọi request `/api/*` kế tiếp coi như đến từ địa chỉ này; `null` = địa chỉ socket thật. `reset` về `null`. */
+  async setClientAddress(address: string | null) {
+    const res = await this.api.post("/__test__/identity/client-address", { data: { address } });
+    if (!res.ok()) throw new Error(`POST /__test__/identity/client-address failed: ${res.status()}`);
+  }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }
 }
 
-export const test = base.extend<{ harness: Harness }>({
+export const test = base.extend<{ harness: Harness; defaultSession: void }>({
   harness: async ({ request }, use) => {
     const h = new Harness(request);
     await h.reset();
     await use(h);
   },
+  /**
+   * 029 (D-14): mọi test mở sẵn phiên của admin mặc định `fake-user` bằng cookie trong browser context.
+   * Endpoint chưa có (trước khi 029 được implement) → bỏ qua để e2e cũ vẫn chạy như trước.
+   */
+  defaultSession: [
+    async ({ request, context, baseURL }, use) => {
+      const res = await request.post("/__test__/identity/default");
+      if (res.ok() && baseURL) {
+        const { cookieName, token } = (await res.json()) as { cookieName: string; token: string };
+        await context.addCookies([{ name: cookieName, value: token, url: baseURL }]);
+      }
+      await use();
+    },
+    { auto: true },
+  ],
 });
 export { expect } from "@playwright/test";

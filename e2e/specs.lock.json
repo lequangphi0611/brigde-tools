@@ -14,6 +14,7 @@
   "e2e/specs/024-markdown-line-breaks.spec.ts": "8cb6bf157406d2ab962e7f4cc9109d422542aeeb5a445ba6941d5a2c3ca4ee3a",
   "e2e/specs/026-vi-mode-wide-column.spec.ts": "5771a8bdcfd137f9e0a5df460d34ca9cac35da09ff393c1c5dee37f7b90b8283",
   "e2e/specs/027-issue-side-panel.spec.ts": "e75e5a3a66945e209936dd49be9cdbd7c10d93576074abba04bf2dde47eb640d",
+  "e2e/specs/029-accounts-login-sessions.spec.ts": "b317cb4f668c6c0b8dad56def2501215827eda378f63a352ca81fcd1b09b8f23",
   "e2e/specs/048-single-viewing-project.spec.ts": "8eb62d6f96e15e76990b56148ff6bfb9de591b2b16bf0fa61c3bd1b875c4ed0e",
   "e2e/specs/049-sticky-shell-sidebar.spec.ts": "0b7cc134eda1d229ddcc72791992a6c2cd7591b50afe06852a90521136760623",
   "e2e/specs/051-markdown-table-word-wrap.spec.ts": "c32a64f2a73ff733fce6a1d4f059847394f6a87ade98973161e3127ea7d568ed",
