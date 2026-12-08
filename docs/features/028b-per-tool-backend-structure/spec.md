@@ -169,7 +169,7 @@ Scenario: AC-8 Test luật tầng: shared / nền tảng / tool
   Then test báo đúng một vi phạm dạng `shared/… → tools/translator/queries/unread.ts` (kiểm tay ở bước 9, không commit)
 
 Scenario: AC-9 Test luật DDD trong context và read model
-  Then luật L7–L10 của D-6 đều có test và xanh trên code đã dời
+  Then luật L7–L10 của D-6 đều có test và xanh trên code đã dời (L8 và L9 chỉ áp cho file không phải `*.test.ts`; L7 áp mọi file)
   When thêm thử vào một file `…/tracking/domain/*.ts` một import tới `…/tracking/infrastructure/sqlite-tracking-repository.ts`
   Then test báo vi phạm (kiểm tay, không commit)
 
@@ -283,3 +283,4 @@ Rủi ro chính và cách giảm:
 | GATE 1 | 2026-12-08 | User duyệt spec. Chọn: app-config giữ chung (A); đóng băng story backend khác tới khi 028b merge; ADR-0028 → Accepted ở bước PR; **một PR**. Không UI → bỏ bước 2. Không e2e mới → bước 3 thay bằng test kiến trúc viết trước (bước 1 kế hoạch) |
 | Implement bước 1-3 | 2026-12-08 | `749c1bc` test kiến trúc (`apps/app/src/architecture.test.ts` L1-L2, L4, L6-L10 + AC-11 + script `package.json`; L3, L5, L12 `it.todo`; `packages/core-translate/src/architecture.test.ts`); vi phạm giả (shared→queries, domain→infrastructure) thấy đỏ. Bước 2 đồ giả chung sang `shared/testing/`; bước 3 port/event sang `tools/translator/shared/`. Unit 2083 xanh (+3 todo; baseline 2071). Lệch: L8/L9 chỉ áp file không phải test (test tích hợp seed chéo context); `shared/events/domain-event.ts` (hợp event) import kiểu từ `tools/translator/shared/events` nên L1 cần ngoại lệ có tên (spec chưa tính); L2 tạm cho phép `tools/translator/shared/` tới bước 4 |
 | Implement bước 4-5 | 2026-12-08 | Bốn context và `queries/` dời vào `tools/translator/` (R 156 + 19, không D+A). Bỏ `TEMP_L2_ALLOWED_PREFIX`. Sửa `import.meta.url` của `claude-cli-config-probe.test.ts` (+2 cấp), FAKE trong `github-check.process.test.ts` và `run-toast-check.test.ts`. Sửa đường dẫn context/queries trong README translator để `doc-paths` xanh (phần docs còn lại để bước 10). Unit 2083 xanh (+3 todo); `pnpm e2e` 183 pass sau bước 4. Ghi nhận quyết định: D-8, L8/L9 bỏ test, ghi chú bước 6 |
+| Implement bước 6-8 | 2026-12-08 | Bước 6: dời đồ giả/harness riêng translator (R), rồi tách `routes.ts` thành `translatorHarness` + route gốc (`/reset` đúng thứ tự D-5); `pnpm e2e` 183 pass. Bước 7: `registerTranslatorApi` + `TranslatorApiDeps`/`TranslatorQueries` ở `tools/translator/http/translator-api.ts`, `Deps extends TranslatorApiDeps`, `Queries` là alias; `api-route.test.ts` không đổi; e2e 183 pass. Bước 8: CLI dời, `package.json` và `DEFAULT_CONFIG` (+2 cấp, export, test AC-7); `translate-issue --help` và `github-check` (không tham số) khởi động được. Unit 2084 xanh (+3 todo). Sửa câu AC-9 theo L9 |
