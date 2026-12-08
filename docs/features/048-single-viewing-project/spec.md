@@ -1,6 +1,6 @@
 # 048 — Một project đang xem, dùng chung cho mọi màn
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator
 - Context: Tracking (thuật ngữ mới **Người xem**, **Project đang xem**, **Project xem được**; bảng `viewing_project`, migration `0012`; read model `IssueListQuery`, `BacklogQuery`); HTTP: `PUT /api/viewing-project`, đổi nghĩa "vắng `project`" của `GET /api/issues` và `GET /api/backlog`; web: Inbox `/`, Backlog `/backlog`, wizard thêm project (013b)
 - Cần UI: có (bộ chọn project bỏ "Mọi project", trạng thái lỗi khi đổi, copy `inbox-project-not-found` mới; mục UI chờ bước design)
@@ -324,6 +324,8 @@ Scenario: AC-22 E2E: đóng bảng không đổi project; chọn bằng bàn ph�
   When tôi mở bảng trên "/backlog", nhấn ArrowDown rồi Space (nếu radio chưa được chọn bởi mũi tên)
   Then project đang xem là "Bảng thứ hai" và bảng đóng
 ```
+**Thêm khi implement (chấp nhận):** bấm thẻ của project đang chọn thì chỉ đóng bảng, không PUT; bấm ra ngoài thì đóng mà không ép focus về nút (Esc và chọn thành công mới trả focus); bảng neo mép phải nút, rộng tối đa 30rem. `unreadCount` tính bằng một câu SQL (`TrackingRepository.countUnreadByProject`).
+
 Các AC e2e cũ (AC-7…AC-18, 010 AC-12, 023 AC-14, 013b, 027) đổi thao tác "chọn trong select / đọc option:checked" thành "mở bảng, bấm thẻ / đọc chữ trên nút hoặc radio checked"; hành vi khác giữ nguyên.
 
 ## Ngoài phạm vi
@@ -368,3 +370,4 @@ Các AC e2e cũ (AC-7…AC-18, 010 AC-12, 023 AC-14, 013b, 027) đổi thao tác
 | 5 Verify | 2026-12-08 | `pnpm verify` xanh: 2061 unit, lock OK 19 file, 180 e2e |
 | 6 Review | 2026-12-08 | APPROVE, không must-fix; sửa 2 should-fix (cache màn kia, khoá select khi đang đổi) + 3 nit ở 5e0b4ee |
 | 7 PR | 2026-12-08 | Done; ADR-0029 giữ Proposed chờ user |
+| Bổ sung UI | 2026-12-08 | User đổi `<select>` → nút + bảng thẻ radio có số chưa đọc (AC-20..22); relock 0ccc574; implement 267f131, d4aa165 + neo bảng |
