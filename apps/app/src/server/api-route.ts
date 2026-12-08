@@ -1,7 +1,11 @@
 import type { Context, Hono } from "hono";
 
-/** `read`: chỉ đọc (người được share dạng xem dùng được); `write`: thay đổi dữ liệu. ADR-0017. */
-export type ApiAccess = "read" | "write";
+/**
+ * Mức truy cập route (ADR-0017, 030 D-2). `read`: chỉ đọc, luôn `GET`. `self`: thiết lập riêng của chính người gọi
+ * (phiên, mật khẩu của mình, lựa chọn theo người xem), không bao giờ `GET`, bắt buộc JSON như `write`. `write`: thay đổi
+ * dữ liệu dùng chung, chỉ admin.
+ */
+export type ApiAccess = "read" | "self" | "write";
 export type ApiMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 /** Metadata quyền của một route `/api/*`. Middleware authz (khi có auth) đọc bảng này, không suy từ URL. */
@@ -10,6 +14,8 @@ export interface ApiRouteMeta {
   readonly access: ApiAccess;
   /** Route công khai (029, D-5): không qua cổng phiên. Chỉ route nền tảng `tool: "app"` được khai. */
   readonly public?: true;
+  /** Route đọc chỉ admin (030, D-2). Chỉ hợp lệ với `read`: `write` vốn chỉ admin, `self` không nhận. */
+  readonly adminOnly?: true;
 }
 
 export interface ApiRouteEntry extends ApiRouteMeta {
@@ -19,11 +25,17 @@ export interface ApiRouteEntry extends ApiRouteMeta {
 
 type Handler = (c: Context) => Response | Promise<Response>;
 
-/**
- * Cổng chạy trước handler của mọi route `/api/*` (029, D-5): trả `Response` để chặn, `null` để cho qua.
- * `public` = route khai `public: true` (không bị chặn bởi cổng phiên).
- */
-export type ApiGuard = (c: Context, route: { readonly method: string; readonly public: boolean }) => Response | null | Promise<Response | null>;
+/** Metadata của route đang được gọi, đưa cho cổng (029 D-5, 030 D-3). `public` = route khai `public: true`. */
+export interface ApiGuardRoute {
+  readonly method: string;
+  readonly public: boolean;
+  readonly tool: string;
+  readonly access: ApiAccess;
+  readonly adminOnly: boolean;
+}
+
+/** Cổng chạy trước handler của mọi route `/api/*`: trả `Response` để chặn, `null` để cho qua. */
+export type ApiGuard = (c: Context, route: ApiGuardRoute) => Response | null | Promise<Response | null>;
 
 export interface ApiRouter {
   route(method: ApiMethod, path: string, meta: ApiRouteMeta, handler: Handler): void;
@@ -33,10 +45,10 @@ export interface ApiRouter {
 
 /**
  * Nơi duy nhất đăng ký route `/api/*` (ADR-0017). Bắt buộc khai báo `{ tool, access }`; `GET` luôn là `read`,
- * `read` luôn là `GET` (GET không bao giờ thay đổi dữ liệu). Route `write` bắt buộc `Content-Type: application/json` (415). Sai thì ném lúc dựng app, không đợi tới lúc chạy.
+ * `read` luôn là `GET` (GET không bao giờ thay đổi dữ liệu). Route `write` và `self` bắt buộc `Content-Type: application/json` (415). Sai thì ném lúc dựng app, không đợi tới lúc chạy.
  */
-export function createApiRouter(app: Hono, options: { guard?: ApiGuard } = {}): ApiRouter {
-  const { guard } = options;
+export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownTools?: readonly string[] } = {}): ApiRouter {
+  const { guard, knownTools } = options;
   const table: ApiRouteEntry[] = [];
   return {
     table,
@@ -44,14 +56,17 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard } = {}): 
       if (!path.startsWith("/api/")) throw new Error(`api route phải bắt đầu bằng /api/: ${path}`);
       if ((method === "GET") !== (meta.access === "read")) throw new Error(`${method} ${path}: GET phải là read và ngược lại`);
       if (meta.public && meta.tool !== "app") throw new Error(`${method} ${path}: chỉ route tool "app" được khai public`);
+      if (meta.public && meta.access === "self") throw new Error(`${method} ${path}: route self không thể public (không có người dùng)`);
+      if (meta.adminOnly && meta.access !== "read") throw new Error(`${method} ${path}: adminOnly chỉ đi với read`);
+      if (knownTools && !knownTools.includes(meta.tool)) throw new Error(`${method} ${path}: tool "${meta.tool}" không có trong danh mục`);
       table.push({ method, path, ...meta });
-      const isPublic = meta.public === true;
+      const guardRoute: ApiGuardRoute = { method, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true };
       app.on(method, path, async (c) => {
         if (guard) {
-          const denied = await guard(c, { method, public: isPublic });
+          const denied = await guard(c, guardRoute);
           if (denied) return denied;
         }
-        if (meta.access === "write") {
+        if (meta.access === "write" || meta.access === "self") {
           // Route ghi chỉ nhận JSON: form HTML không gửi được kiểu này mà không preflight CORS (chặn CSRF rẻ, 011; cùng cookie SameSite=Lax, 029).
           const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
           if (type !== "application/json") return c.json({ error: "unsupported_media_type" }, 415);

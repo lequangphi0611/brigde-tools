@@ -53,7 +53,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
     return c.json({ error: "invalid_credentials" }, 401);
   });
 
-  api.route("DELETE", "/api/session", { tool: "app", access: "write" }, (c) => {
+  api.route("DELETE", "/api/session", { tool: "app", access: "self" }, (c) => {
     const user = userOf(c);
     if (!user) return c.json({ error: "unauthenticated" }, 401);
     identity.logOut.logOut(user.sessionTokenHash);
@@ -82,7 +82,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
     return c.json({ user: result.user }, 201);
   });
 
-  api.route("PUT", "/api/account/password", { tool: "app", access: "write" }, async (c) => {
+  api.route("PUT", "/api/account/password", { tool: "app", access: "self" }, async (c) => {
     const user = userOf(c);
     if (!user) return c.json({ error: "unauthenticated" }, 401);
     const body = await readBody(c, changePasswordSchema);

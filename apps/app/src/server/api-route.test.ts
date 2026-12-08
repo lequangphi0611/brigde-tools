@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildDeps } from "../composition-root.ts";
 import { createApiRouter } from "./api-route.ts";
 import { createAppWithApiTable } from "./app.ts";
+import { KNOWN_TOOLS } from "./tool-catalog.ts";
 
 describe("createApiRouter", () => {
   it("đăng ký route và ghi bảng metadata", async () => {
@@ -52,6 +53,52 @@ describe("createApiRouter", () => {
     expect((await app.request("/api/closed", { method: "POST" })).status).toBe(401);
   });
 
+  it("030 AC-7 mức self: không đi với GET, bắt JSON (415), không public", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app);
+    const h = () => new Response();
+    expect(() => api.route("PUT", "/api/a", { tool: "translator", access: "self" }, h)).not.toThrow();
+    expect(() => api.route("GET", "/api/b", { tool: "translator", access: "self" }, h)).toThrow(/GET phải là read/);
+    expect(() => api.route("PUT", "/api/c", { tool: "app", access: "self", public: true }, h)).toThrow(/self/);
+    let calls = 0;
+    api.route("PUT", "/api/x", { tool: "translator", access: "self" }, (c) => (calls++, c.json({ ok: true })));
+    const res = await app.request("/api/x", { method: "PUT", body: "{}" });
+    expect(res.status).toBe(415);
+    expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+    expect(calls).toBe(0);
+    expect((await app.request("/api/x", { method: "PUT", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
+  });
+
+  it("030 AC-7 adminOnly chỉ đi với read", () => {
+    const api = createApiRouter(new Hono());
+    const h = () => new Response();
+    expect(() => api.route("GET", "/api/a", { tool: "translator", access: "read", adminOnly: true }, h)).not.toThrow();
+    expect(() => api.route("PUT", "/api/b", { tool: "translator", access: "self", adminOnly: true }, h)).toThrow(/adminOnly/);
+    expect(() => api.route("POST", "/api/c", { tool: "translator", access: "write", adminOnly: true }, h)).toThrow(/adminOnly/);
+  });
+
+  it("030 AC-7 knownTools: tool lạ bị từ chối lúc dựng", () => {
+    const api = createApiRouter(new Hono(), { knownTools: ["app", "translator"] });
+    const h = () => new Response();
+    expect(() => api.route("GET", "/api/a", { tool: "khong-co", access: "read" }, h)).toThrow(/khong-co/);
+    expect(() => api.route("GET", "/api/b", { tool: "app", access: "read" }, h)).not.toThrow();
+    expect(() => api.route("GET", "/api/c", { tool: "translator", access: "read" }, h)).not.toThrow();
+  });
+
+  it("030 AC-7 guard nhận metadata của route", async () => {
+    const seen: unknown[] = [];
+    const app = new Hono();
+    const api = createApiRouter(app, { guard: (_c, route) => (seen.push(route), null) });
+    api.route("GET", "/api/a", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json({}));
+    api.route("GET", "/api/b", { tool: "app", access: "read", public: true }, (c) => c.json({}));
+    await app.request("/api/a");
+    await app.request("/api/b");
+    expect(seen).toEqual([
+      { method: "GET", public: false, tool: "translator", access: "read", adminOnly: true },
+      { method: "GET", public: true, tool: "app", access: "read", adminOnly: false },
+    ]);
+  });
+
   it("chỉ nhận đường /api/", () => {
     const api = createApiRouter(new Hono());
     expect(() => api.route("GET", "/x", { tool: "t", access: "read" }, () => new Response())).toThrow(/\/api\//);
@@ -69,16 +116,22 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
+  it("030 AC-8 mọi route có tool thuộc danh mục nền tảng, không route nào adminOnly", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
+    expect(apiTable.filter((r) => r.adminOnly)).toEqual([]);
+  });
+
   it("bảng hiện tại", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.map((r) => [r.method, r.path, r.tool, r.access, r.public === true ? "public" : ""])).toEqual([
       ["GET", "/api/health", "app", "read", "public"],
       ["GET", "/api/session", "app", "read", "public"],
       ["POST", "/api/session", "app", "write", "public"],
-      ["DELETE", "/api/session", "app", "write", ""],
+      ["DELETE", "/api/session", "app", "self", ""],
       ["GET", "/api/setup", "app", "read", "public"],
       ["POST", "/api/setup", "app", "write", "public"],
-      ["PUT", "/api/account/password", "app", "write", ""],
+      ["PUT", "/api/account/password", "app", "self", ""],
       ["GET", "/api/issues", "translator", "read", ""],
       ["GET", "/api/issues/:id", "translator", "read", ""],
       ["POST", "/api/issues/:id/translate-now", "translator", "write", ""],
@@ -102,7 +155,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/projects/inspect", "translator", "write", ""],
       ["POST", "/api/projects", "translator", "write", ""],
       ["GET", "/api/viewing-project", "translator", "read", ""],
-      ["PUT", "/api/viewing-project", "translator", "write", ""],
+      ["PUT", "/api/viewing-project", "translator", "self", ""],
     ]);
   });
 });

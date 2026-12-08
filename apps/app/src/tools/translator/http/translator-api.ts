@@ -265,7 +265,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
   });
   // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
   api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c) })));
-  api.route("PUT", "/api/viewing-project", { tool: "translator", access: "write" }, async (c) => {
+  api.route("PUT", "/api/viewing-project", { tool: "translator", access: "self" }, async (c) => {
     const body = viewingProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
     const result = deps.selectViewingProject(viewerOf(c), body.data.project);
