@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
+import { Navigate, useRouter } from "@tanstack/react-router";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "../../shared/ui/Button.tsx";
 import { Notice } from "../../shared/ui/Notice.tsx";
@@ -14,7 +14,6 @@ const TITLE = "Thiết lập admin lần đầu";
 
 /** `/setup`: tạo admin đầu tiên, chỉ từ máy server (D-6). Username điền sẵn login `gh` khi đọc được. */
 export function SetupPage() {
-  const router = useRouter();
   const info = useQuery({
     queryKey: setupInfoQueryKey,
     queryFn: fetchSetupInfo,
@@ -33,8 +32,7 @@ export function SetupPage() {
   const result = info.data;
   if (!result.ok) {
     if (result.code === "already_set_up") {
-      router.history.push("/");
-      return null;
+      return <Navigate to="/" replace />;
     }
     return (
       <AuthPage testId="setup-page" width="setup" title={TITLE}>

@@ -18,6 +18,20 @@ export function onSessionLost(cb: (reason: SessionLost) => void): void {
   handler = cb;
 }
 
+/** Chỉ request cùng origin tới `/api/*`, trừ `DELETE /api/session` (đăng xuất phiên đã chết không báo mất phiên lần hai). */
+export function isWatchedRequest(input: RequestInfo | URL, init?: RequestInit): boolean {
+  const base = globalThis.location?.origin ?? "http://localhost";
+  let url: URL;
+  try {
+    url = new URL(input instanceof Request ? input.url : String(input), base);
+  } catch {
+    return false;
+  }
+  if (url.origin !== base || !url.pathname.startsWith("/api/")) return false;
+  const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+  return !(method === "DELETE" && url.pathname === "/api/session");
+}
+
 /** Bọc `fetch` toàn cục một lần: đọc bản sao của phản hồi 401 để nhận ra mất phiên, không đụng tới phản hồi trả về. */
 export function installSessionExpiryInterceptor(): void {
   if (installed) return;
@@ -25,7 +39,7 @@ export function installSessionExpiryInterceptor(): void {
   const original = globalThis.fetch.bind(globalThis);
   globalThis.fetch = async (...args: Parameters<typeof fetch>): Promise<Response> => {
     const res = await original(...args);
-    if (res.status === 401) {
+    if (res.status === 401 && isWatchedRequest(args[0], args[1])) {
       const body: unknown = await res.clone().json().catch(() => null);
       const reason = sessionLostReason(res.status, body);
       if (reason !== null) handler?.(reason);
