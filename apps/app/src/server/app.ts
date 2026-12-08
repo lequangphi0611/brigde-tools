@@ -1,10 +1,10 @@
-import { currentViewer } from "./viewer.ts";
 import { Hono } from "hono";
 import { z } from "zod";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
 import { createApiRouter, type ApiRouteEntry } from "./api-route.ts";
+import { currentViewer } from "./viewer.ts";
 
 /**
  * Host được phép (ADR-0014, chống DNS rebinding). Hằng số một chỗ để mở rộng sau; so khớp phần hostname, bỏ cổng.

@@ -1,4 +1,5 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
+import type { ViewerId } from "../../../shared/viewer.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
 import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
@@ -170,12 +171,12 @@ export class SqliteTrackingRepository implements TrackingRepository {
       .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
   }
 
-  getViewingProject(viewer: string): string | null {
+  getViewingProject(viewer: ViewerId): string | null {
     const row = this.db.raw.prepare("SELECT project_id FROM viewing_project WHERE viewer_id = ?").get(viewer) as { project_id: string } | undefined;
     return row?.project_id ?? null;
   }
 
-  saveViewingProject(viewer: string, projectId: string, selectedAt: string): void {
+  saveViewingProject(viewer: ViewerId, projectId: string, selectedAt: string): void {
     this.db.raw
       .prepare("INSERT INTO viewing_project (viewer_id, project_id, selected_at) VALUES (?, ?, ?) ON CONFLICT (viewer_id) DO UPDATE SET project_id = excluded.project_id, selected_at = excluded.selected_at")
       .run(viewer, projectId, selectedAt);

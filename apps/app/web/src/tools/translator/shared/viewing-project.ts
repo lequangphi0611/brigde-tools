@@ -34,6 +34,8 @@ export const viewingProjectQueryKeys = [
  */
 export async function refreshViewingProjectData(client: QueryClient): Promise<void> {
   await Promise.all(viewingProjectQueryKeys.map((queryKey) => client.cancelQueries({ queryKey })));
+  // Màn kia (không active) còn cache của project cũ: bỏ hẳn để khi chuyển màn không thoáng hiện dữ liệu cũ.
+  for (const queryKey of viewingProjectQueryKeys) client.removeQueries({ queryKey, type: "inactive" });
   await Promise.all(viewingProjectQueryKeys.map((queryKey) => client.invalidateQueries({ queryKey })));
 }
 

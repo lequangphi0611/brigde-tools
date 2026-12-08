@@ -38,6 +38,7 @@ export function ViewingProjectSelect({ testId, label, projects, selectedSeq, sel
         className={styles.select}
         value={shown === undefined ? "" : String(shown)}
         aria-busy={pending ? "true" : undefined}
+        disabled={pending}
         onChange={(e) => select(Number(e.target.value))}
       >
         {projects.map((p) => (

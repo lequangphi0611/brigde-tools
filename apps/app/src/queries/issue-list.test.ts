@@ -93,7 +93,6 @@ describe("010 AC-2 IssueListQuery.list", () => {
 
   it("048 AC-4 project đang xem: chọn P2; P2 bị bỏ thì rơi về P1 và GET không ghi; không có project nào", () => {
     seed();
-    const saved = (ids_: string) => db.raw.prepare("SELECT project_id FROM viewing_project WHERE viewer_id = 'local'").get() as { project_id: string } | undefined ?? ids_;
     tracking.saveViewingProject(V, P2, T);
     const v = query.list({ viewer: V });
     expect(v.project?.seq).toBe(2);
@@ -102,9 +101,9 @@ describe("010 AC-2 IssueListQuery.list", () => {
     expect(query.list({ viewer: "u-khac" }).project?.seq).toBe(1);
     db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run(T, P2);
     expect(query.list({ viewer: V }).project?.seq).toBe(1);
-    expect(saved("x")).toEqual({ project_id: P2 });
+    expect(tracking.getViewingProject(V)).toBe(P2);
     expect(query.list({ viewer: V, project: 9 })).toMatchObject({ project: null, issues: [], counts: { open: 0, closed: 0 }, filter: { project: 9 } });
-    expect(saved("x")).toEqual({ project_id: P2 });
+    expect(tracking.getViewingProject(V)).toBe(P2);
     db.raw.prepare("UPDATE tracked_project SET removed_at = ?").run(T);
     expect(query.list({ viewer: V })).toMatchObject({ project: null, projects: [], issues: [], filter: { project: null } });
   });

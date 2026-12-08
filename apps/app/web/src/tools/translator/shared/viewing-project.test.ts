@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { selectErrorCopy } from "./use-select-viewing-project.ts";
-import { applyProjectLink, putViewingProject } from "./viewing-project.ts";
+import { applyProjectLink, putViewingProject, refreshViewingProjectData } from "./viewing-project.ts";
 
 const respond = (status: number) => vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status }));
 afterEach(() => vi.restoreAllMocks());
@@ -34,6 +34,17 @@ describe("applyProjectLink", () => {
     expect(client.getQueryData(["translator", "issue-list", "open", null, ""])).toBeUndefined();
     respond(503);
     expect(await applyProjectLink(client, 2)).toBe("switched");
+  });
+});
+
+describe("refreshViewingProjectData", () => {
+  it("bỏ cache của query không active (màn kia), query active chỉ bị invalidate", async () => {
+    const client = new QueryClient();
+    client.setQueryData(["translator", "issue-list", "open", null, ""], { x: 1 });
+    client.setQueryData(["translator", "backlog", "open", null, ""], { x: 2 });
+    await refreshViewingProjectData(client);
+    expect(client.getQueryData(["translator", "issue-list", "open", null, ""])).toBeUndefined();
+    expect(client.getQueryData(["translator", "backlog", "open", null, ""])).toBeUndefined();
   });
 });
 
