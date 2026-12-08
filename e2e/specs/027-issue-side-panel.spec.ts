@@ -209,7 +209,7 @@ test("AC-6 Nút đóng", async ({ page, harness }) => {
   await close.click();
   await expect(panel(page)).toHaveCount(0);
   expect(pathAndSearch(page)).toBe(before);
-  expect(before).toBe("/backlog?project=2&state=closed");
+  expect(before).toBe("/backlog?state=closed");
   await expect(backlogTitle(page, "I_Y")).toBeFocused();
 });
 

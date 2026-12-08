@@ -211,7 +211,6 @@ test("AC-14 Nhiều project: issue trên hai board, đóng theo board", async ({
   await expect(page.getByTestId("backlog-count-closed")).toContainText("1");
 
   await select.selectOption({ label: TITLE_2 });
-  await expect(page).toHaveURL(/project=2/);
   await expect(page.getByTestId("backlog-row")).toHaveCount(2, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_Y"]);
   await expect(row(page, "I_Y")).toContainText("二枚目の課題Y");

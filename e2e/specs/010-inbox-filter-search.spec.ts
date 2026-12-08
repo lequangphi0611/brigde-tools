@@ -240,20 +240,18 @@ test("AC-12 Lọc theo project", async ({ page, harness }) => {
   await open(page);
   const select = page.getByTestId("inbox-project-select");
   await expect(select).toBeVisible(T10);
-  expect(await select.locator("option").allTextContents()).toEqual(["Mọi project", "Fake Project", "Bảng thứ hai"]);
-  await expect(select.locator("option:checked")).toHaveText("Mọi project");
-  await expect(page.getByTestId("issue-row")).toHaveCount(3, T10);
-  expect(await rowIds(page)).toEqual(["I_A", "I_Y", "I_D"]);
+  expect(await select.locator("option").allTextContents()).toEqual(["Fake Project", "Bảng thứ hai"]);
+  await expect(select.locator("option:checked")).toHaveText("Fake Project");
+  await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
+  expect(await rowIds(page)).toEqual(["I_A", "I_D"]);
 
   await select.selectOption({ label: "Bảng thứ hai" });
-  await expect(page).toHaveURL(/project=2/);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   expect(await rowIds(page)).toEqual(["I_A", "I_Y"]);
 
   await page.getByTestId("inbox-state-all").click();
   await page.clock.setFixedTime(NOW);
   await page.reload();
-  await expect(page).toHaveURL(/project=2/);
   await expect(page).toHaveURL(/state=all/);
   await expect(page.getByTestId("inbox-project-select").locator("option:checked")).toHaveText("Bảng thứ hai", T10);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
@@ -261,7 +259,7 @@ test("AC-12 Lọc theo project", async ({ page, harness }) => {
 
   await open(page, "/?project=9");
   await expect(page.getByTestId("inbox-project-not-found")).toBeVisible(T10);
-  await expect(page.getByTestId("inbox-project-not-found").getByRole("link", { name: "Xem mọi project" })).toHaveAttribute("href", "/");
+  await expect(page.getByTestId("inbox-project-not-found").getByRole("link", { name: "Về project đang xem" })).toHaveAttribute("href", "/");
   await expect(page.getByTestId("issue-row")).toHaveCount(0);
 
   await harness.reset();
