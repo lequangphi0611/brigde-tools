@@ -1,6 +1,6 @@
 # 048 — Một project đang xem, dùng chung cho mọi màn
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator
 - Context: Tracking (thuật ngữ mới **Người xem**, **Project đang xem**, **Project xem được**; bảng `viewing_project`, migration `0012`; read model `IssueListQuery`, `BacklogQuery`); HTTP: `PUT /api/viewing-project`, đổi nghĩa "vắng `project`" của `GET /api/issues` và `GET /api/backlog`; web: Inbox `/`, Backlog `/backlog`, wizard thêm project (013b)
 - Cần UI: có (bộ chọn project bỏ "Mọi project", trạng thái lỗi khi đổi, copy `inbox-project-not-found` mới; mục UI chờ bước design)
@@ -294,7 +294,7 @@ Bỏ bước design (orchestrator, theo uỷ quyền của user 2026-12-08): tha
 - Copy cần duyệt lại: `inbox-project-not-found` dòng 2 và link (hiện "Xem mọi project"; đề xuất "Về project đang xem"). Đổi copy là đổi hành vi đã duyệt.
 - Không thêm heading nào chứa chữ "Inbox" (ràng buộc r3 của 010, smoke).
 
-### Bổ sung (user, 2026-12-08, sau review): bảng thẻ project có radio thay cho `<select>`
+### ~~Bổ sung (user, 2026-12-08, sau review): bảng thẻ project có radio thay cho `<select>`~~ (ĐÃ BỊ THAY THẾ bởi mục "Thay thế … sidebar + màn `/projects`" bên dưới; AC-21, AC-22 bỏ; AC-20 `unreadCount` giữ)
 User yêu cầu: chọn project bằng **thẻ lớn có radio**, không dùng `<select>`. User chốt: trên màn chỉ còn **nút gọn**, bấm mở **bảng thẻ** (không đặt thẻ thẳng trên màn, không làm trang riêng); mỗi thẻ hiện **tên + owner/số + số issue chưa đọc**. Hệ quả: re-lock thêm các dòng dùng `selectOption` / `option:checked` trong 010 AC-12, 023 AC-14, 027, 013b, 048 (cùng file đã re-lock của 048, khoá lại một lần trong PR này).
 
 Hợp đồng UI (`data-testid` là hợp đồng, copy chốt):
@@ -395,6 +395,7 @@ Các AC e2e cũ đổi thao tác chọn project sang: bấm `sidebar-project` �
 - Inbox tự làm mới 3 giây/lần (010): sau `PUT`, phải huỷ/bỏ qua lần làm mới đang bay của project cũ để không nháy về project cũ. Kiểm bằng e2e AC-8 (chọn rồi kiểm ngay số dòng).
 
 ## Kế hoạch implement
+(Bước 6 web về bộ chọn trên thanh lọc đã bị thay bằng ô sidebar + `/projects`, xem mục "Thay thế".)
 (TDD, mỗi bước một commit. Backend vẫn ở đường dẫn phẳng hiện tại; nếu 028b đã merge trước thì theo cấu trúc ADR-0028.)
 1. **Domain:** `apps/app/src/shared/viewer.ts` (`ViewerId`, `LOCAL_VIEWER`); `apps/app/src/contexts/tracking/domain/viewing-project.ts` (`resolveViewingProject`) + test (AC-1).
 2. **Lưu trữ:** migration `0012-viewing-project.sql` + test nâng cấp từ 11; `TrackingRepository.getViewingProject` / `saveViewingProject` (port + SQLite + fake nếu có) + test (AC-2); kiểm `clearAllTables` xoá bảng mới.
@@ -417,3 +418,4 @@ Các AC e2e cũ đổi thao tác chọn project sang: bấm `sidebar-project` �
 | 7 PR | 2026-12-08 | Done; ADR-0029 giữ Proposed chờ user |
 | Bổ sung UI | 2026-12-08 | User đổi `<select>` → nút + bảng thẻ radio có số chưa đọc (AC-20..22); relock 0ccc574; implement 267f131, d4aa165 + neo bảng |
 | GATE 2 (lần 2) | 2026-12-08 | User bác popover, duyệt canvas sidebar + `/projects` (card, không radio); ô project ở đầu sidebar ngoài nhóm translator; icon đổi giữ cả khi 1 project |
+| Implement sidebar | 2026-12-08 | relock f31935b; 7854686 GET /api/viewing-project, 8b743ae `/projects`, 79a8d4b chỗ cắm `sidebarHeader`, 049d5ac bỏ popover. Lỗi đổi project dùng `Notice` thay khung tự vẽ của canvas |
