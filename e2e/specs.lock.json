@@ -19,5 +19,6 @@
   "e2e/specs/048-single-viewing-project.spec.ts": "8eb62d6f96e15e76990b56148ff6bfb9de591b2b16bf0fa61c3bd1b875c4ed0e",
   "e2e/specs/049-sticky-shell-sidebar.spec.ts": "0b7cc134eda1d229ddcc72791992a6c2cd7591b50afe06852a90521136760623",
   "e2e/specs/051-markdown-table-word-wrap.spec.ts": "c32a64f2a73ff733fce6a1d4f059847394f6a87ade98973161e3127ea7d568ed",
+  "e2e/specs/058-admin-area-invite-links.spec.ts": "54e0f123eff9b4449fa8958d38c64fd7d529d94ffd76ba68816d7af4c3813304",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
