@@ -128,6 +128,11 @@ export class Harness {
     if (!res.ok()) throw new Error(`POST /__test__/identity/sessions failed: ${res.status()}`);
     return res.json();
   }
+  /** Thay toàn bộ quyền truy cập tool/project của một member qua `SetUserAccess` (030); `[]` = thu hồi hết. */
+  async setAccess(username: string, tools: Array<{ tool: string; projects?: string[] }>) {
+    const res = await this.api.put("/__test__/identity/access", { data: { username, tools } });
+    if (!res.ok()) throw new Error(`PUT /__test__/identity/access failed: ${res.status()}`);
+  }
   /** Mọi request `/api/*` kế tiếp coi như đến từ địa chỉ này; `null` = địa chỉ socket thật. `reset` về `null`. */
   async setClientAddress(address: string | null) {
     const res = await this.api.post("/__test__/identity/client-address", { data: { address } });
