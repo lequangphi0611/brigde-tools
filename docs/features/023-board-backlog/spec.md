@@ -4,6 +4,8 @@
 - Context: Tracking (mở rộng `ProjectIssueStamp` của port `GitHubGateway`, entity mới `IssueCard` + migration `0011`, `PollCycle` ghi thẻ issue, `LoadIssueOnDemand.load(issueId)`); read model `BacklogQuery` (ADR-0013, ghép Tracking + Translation); web: trang `/backlog` trong tool translator + mục sidebar
 - Cần UI: có (trang mới `/backlog`, mục sidebar "Backlog"; xem mục UI, chờ bước design)
 
+> **Đổi bởi 048:** vắng `project` = project đang xem hiệu lực (không còn "`seq` nhỏ nhất" riêng của Backlog); `project` không còn trên URL, chỉ còn là link chuyển project (AC-14 đổi). Xem `docs/features/048-single-viewing-project/spec.md`.
+>
 > **Nguồn:** dòng 023 của `docs/product/roadmap.md` (user thêm ở GATE 1 của 011; làm sau 013a, user chốt 2026-12-02): "Backlog: xem toàn bộ issue trên board, kể cả issue chỉ có mốc. Mở rộng `scanProject` lấy title/số/repo (sửa port 005a, contract test, `GhCliGateway`) để liệt kê. Phần lấy chi tiết theo yêu cầu đã làm ở 011 (`LoadIssueOnDemand`, ADR-0018), 023 chỉ dùng lại khi bấm mở / Dịch ngay ở issue chỉ có mốc. 008 AC-19 đã khoá: danh sách `/` không có issue chỉ có mốc → backlog là màn riêng". Cỡ M, phụ thuộc 011, 008, 013a (xong).
 >
 > **User chốt trước khi phân tích (2026-12-02):** backlog là **màn riêng** (không đụng 008 AC-19), lọc theo project bằng `?project=`, phải tính cho nhiều project.

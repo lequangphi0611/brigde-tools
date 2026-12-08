@@ -288,7 +288,9 @@ Unit test không khoá nhưng đổi kỳ vọng: 010 AC-2/AC-3 (`list({})` = m�
 Bỏ bước design (orchestrator, theo uỷ quyền của user 2026-12-08): thay đổi nhỏ, đi theo UI tối giản bám AC. Copy `inbox-project-not-found` dòng 2 và link chốt "Về project đang xem"; copy `viewing-project-error` dùng bản tạm ở AC-13. Ràng buộc cho designer (để không mở rộng re-lock):
 - Giữ bộ chọn ở thanh lọc của từng màn với testid hiện có `inbox-project-select` (nhãn "Project") và `backlog-project-select` (nhãn "Board"); dùng chung một component (đề xuất `tools/translator/shared/ViewingProjectSelect.tsx`). Chỉ hiện khi có ≥ 2 project xem được (như 010/023). Không đưa bộ chọn lên shell trong story này (đổi testid sẽ vỡ thêm 010, 023, 027, 013b).
 - Bỏ lựa chọn "Mọi project". Lựa chọn = project xem được theo `seq`, tên = `title` hoặc `owner/number`.
-- Cần thêm: trạng thái lỗi khi đổi (`viewing-project-error`, copy tạm AC-13); trong lúc `PUT` đang chạy: select `aria-busy`, giữ danh sách cũ (`keepPreviousData` như 010).
+- Cần thêm: trạng thái lỗi khi đổi (`viewing-project-error`, copy tạm AC-13); trong lúc `PUT` đang chạy: select `aria-busy`.
+- **Lệch đã chấp nhận (implement):** trong lúc đổi project, danh sách tạm ẩn và hiện `viewing-project-pending` ("Đang đổi project…") thay cho `keepPreviousData`. Lý do: tránh hiện issue của project cũ dưới bộ chọn đã đổi, và tránh race với 010 AC-12.
+- Copy đã dùng (đọc trong code): `viewing-project-error` = "Không đổi được project: project không còn được theo dõi." (404 `project_not_found`) hoặc "Không đổi được project: app không phản hồi." (lỗi khác); `viewing-project-pending` = "Đang đổi project…".
 - Copy cần duyệt lại: `inbox-project-not-found` dòng 2 và link (hiện "Xem mọi project"; đề xuất "Về project đang xem"). Đổi copy là đổi hành vi đã duyệt.
 - Không thêm heading nào chứa chữ "Inbox" (ràng buộc r3 của 010, smoke).
 

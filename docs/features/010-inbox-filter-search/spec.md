@@ -4,6 +4,8 @@
 - Context: Tracking (read model `IssueListQuery` mở rộng, `BacklogQuery` thêm tìm; phương thức đọc mới của `TrackingRepository`); hàm thuần tìm issue ở tầng query (ADR-0013, ADR-0024 Proposed); web: Inbox `/` và Backlog `/backlog` trong tool translator; harness: nạp bản dịch cố định cho `ScriptedTranslator`
 - Cần UI: có (thanh lọc + ô tìm trên Inbox, ô tìm trên Backlog, các trạng thái rỗng mới; mục UI chờ bước design)
 
+> **Đổi bởi 048:** bỏ lựa chọn "Mọi project" ở Inbox (AC-12 đổi: mặc định project đang xem, `project` không còn trên URL, link chuyển project; copy `inbox-project-not-found` thành "Về project đang xem"). Xem `docs/features/048-single-viewing-project/spec.md`.
+>
 > **Nguồn:** dòng 010 của `docs/product/roadmap.md` (cập nhật 2026-12-03): "Inbox gộp mọi project, nhóm theo project (đã đọc/chưa đọc + chuông đã chuyển sang 006b). **User chốt 2026-12-03:** lọc theo project; lọc Mở/Đóng theo đóng hiệu lực, **mặc định Mở** (đổi hành vi 008 → được re-lock e2e liên quan); tìm theo số issue (trùng số giữa các repo thì ra nhiều dòng) hoặc title tiếng Nhật / tiếng Việt, phía server (danh sách hiện giới hạn 100 dòng), không cần bỏ qua dấu tiếng Việt; tìm cả trên Backlog (023: title tiếng Nhật từ thẻ + số). Lọc "liên quan tới tôi" chuyển sang 014". Cỡ M, phụ thuộc 008, 023 (xong).
 >
 > **User đã chốt (không hỏi lại):** (1) tìm theo số `123` hoặc `#123`, số trùng giữa các repo → nhiều dòng, mỗi dòng có repo; (2) Inbox mặc định lọc **Mở** theo đóng hiệu lực (`Issue.closed`), có Đóng / Tất cả, được sửa + re-lock e2e đã khoá bị ảnh hưởng; (3) tìm title tiếng Nhật hoặc tiếng Việt (bản dịch hiện có), không cần bỏ qua dấu; analyst tự chọn chuẩn hoá; (4) tìm cả trên Backlog (đổi Câu 5 của 023); (5) lọc "liên quan tới tôi" thuộc 014.
