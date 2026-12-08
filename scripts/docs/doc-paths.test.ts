@@ -89,9 +89,8 @@ describe("tài liệu hướng dẫn sống (AC-7)", () => {
 });
 
 describe("CLAUDE.md gốc (AC-1)", () => {
-  // Bật ở bước 5 của 028a, sau khi viết lại CLAUDE.md gốc (hiện còn đoạn "Trạng thái hiện tại").
   const claudeMd = readFileSync(join(REPO, "CLAUDE.md"), "utf8");
-  const GATE_ENABLED = false;
+  const GATE_ENABLED = true;
   const it5 = GATE_ENABLED ? it : it.skip;
 
   it5("không còn 'Trạng thái hiện tại' và số story ngoài khối code", () => {

@@ -1,6 +1,6 @@
 # Lộ trình ra MVP
 
-MVP = phạm vi cột "MVP" trong `vision.md`: nhiều Projects v2, dịch Nhật→Việt (title/body/comment), toast theo quy tắc, inbox, glossary hai tầng, listen/unlisten. Giai đoạn 2 (Việt→Nhật, post comment) nằm ngoài.
+MVP = phạm vi cột "MVP" trong `docs/product/tools/translator/vision.md`: nhiều Projects v2, dịch Nhật→Việt (title/body/comment), toast theo quy tắc, inbox, glossary hai tầng, listen/unlisten. Giai đoạn 2 (Việt→Nhật, post comment) nằm ngoài.
 
 Nguyên tắc sắp xếp:
 1. **Rủi ro trước:** spike những thứ chỉ kiểm được trên Windows trước khi viết tính năng phụ thuộc vào chúng.
