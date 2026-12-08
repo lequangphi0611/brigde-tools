@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll } from "vitest";
-import type { GitHubFixture } from "../../../../../../../test-harness/github-fixture.ts";
+import type { GitHubFixture } from "../../../../../test-harness/github-fixture.ts";
 import { DEFAULT_GH_CLI_CONFIG, type GhCliConfig } from "../gh-cli-runner.ts";
 
 // Thư mục tạm của mọi `setupFakeGh` trong file test này, dọn khi file test xong.

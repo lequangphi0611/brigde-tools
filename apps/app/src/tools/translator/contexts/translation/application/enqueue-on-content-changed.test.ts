@@ -5,7 +5,7 @@ import { classifyStorageFailure } from "../../../../../shared/infrastructure/sql
 import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { GitHubCommentSnapshot, GitHubIssueSnapshot } from "../../../shared/ports/github-gateway.port.ts";
-import { FakeGitHub } from "../../../../../test-harness/fakes.ts";
+import { FakeGitHub } from "../../../test-harness/fakes.ts";
 import { ControllableClock } from "../../../../../shared/testing/controllable-clock.ts";
 import { trackedProjectId } from "../../tracking/domain/issue.ts";
 import { PollCycle, type PollProjectConfig } from "../../tracking/application/poll-cycle.ts";

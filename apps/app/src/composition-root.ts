@@ -20,7 +20,7 @@ import { classifyStorageFailure } from "./shared/infrastructure/sqlite/storage-e
 import { SqliteUnitOfWork } from "./shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { PollCycle, type PollProjectConfig } from "./tools/translator/contexts/tracking/application/poll-cycle.ts";
 import { SqliteTrackingRepository } from "./tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
-import { FakeGitHub, RecordingNotifier } from "./test-harness/fakes.ts";
+import { FakeGitHub, RecordingNotifier } from "./tools/translator/test-harness/fakes.ts";
 import { ControllableClock } from "./shared/testing/controllable-clock.ts";
 import type { AppConfig } from "./shared/infrastructure/app-config.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
@@ -35,7 +35,7 @@ import { DEFAULT_RETRY_POLICY } from "./tools/translator/contexts/translation/do
 import { cliConcurrency } from "./tools/translator/contexts/translation/infrastructure/cli-concurrency.ts";
 import { SqliteTranslationJobRepository } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { TrackingIssueContentReader } from "./tools/translator/contexts/translation/infrastructure/tracking-issue-content-reader.ts";
-import { ScriptedTranslator } from "./test-harness/scripted-translator.ts";
+import { ScriptedTranslator } from "./tools/translator/test-harness/scripted-translator.ts";
 import { LoadIssueOnDemand, type LoadIssueResult, type OpenIssueResult } from "./tools/translator/contexts/tracking/application/load-issue-on-demand.ts";
 import { formatLoadIssueLine } from "./tools/translator/contexts/tracking/application/load-issue-line.ts";
 import { formatOpenIssueLine } from "./tools/translator/contexts/tracking/application/open-issue-line.ts";
@@ -64,11 +64,11 @@ import { EnvironmentChecks } from "./tools/translator/contexts/operations/applic
 import type { EnvironmentReport } from "./tools/translator/contexts/operations/domain/environment-report.ts";
 import { createLoggedEnvironmentCheck } from "./tools/translator/contexts/operations/application/logged-environment-check.ts";
 import { ClaudeCliConfigProbe } from "./tools/translator/contexts/operations/infrastructure/claude-cli-config-probe.ts";
-import { ScriptedClaudeCliProbe } from "./test-harness/scripted-claude-cli-probe.ts";
+import { ScriptedClaudeCliProbe } from "./tools/translator/test-harness/scripted-claude-cli-probe.ts";
 import type { ConfiguredProjects } from "./tools/translator/contexts/tracking/application/configured-projects.port.ts";
 import { SqliteConfiguredProjects } from "./tools/translator/contexts/tracking/infrastructure/sqlite-configured-projects.ts";
 import { PollRound } from "./tools/translator/contexts/tracking/application/poll-round.ts";
-import type { HarnessProjects } from "./test-harness/harness-projects.ts";
+import type { HarnessProjects } from "./tools/translator/test-harness/harness-projects.ts";
 import { SyncConfiguredProjects } from "./tools/translator/contexts/tracking/application/sync-configured-projects.ts";
 import { SelectViewingProject, type SelectViewingProjectResult } from "./tools/translator/contexts/tracking/application/select-viewing-project.ts";
 import type { ViewerId } from "./shared/viewer.ts";

@@ -9,13 +9,13 @@ import { buildDeps, buildRealTranslator, openRealTranslationRuntime, type Deps }
 import { startup } from "./startup.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
-import type { GitHubFixture } from "./test-harness/github-fixture.ts";
+import type { GitHubFixture } from "./tools/translator/test-harness/github-fixture.ts";
 import { systemClock } from "./shared/ports/clock.port.ts";
 import { openAppStorage } from "./shared/infrastructure/sqlite/app-storage.ts";
 import { loadMigrations } from "./shared/infrastructure/sqlite/migrations.ts";
 import { createApp } from "./server/app.ts";
 import { createLifecycle } from "./lifecycle.ts";
-import { RecordingNotifier } from "./test-harness/fakes.ts";
+import { RecordingNotifier } from "./tools/translator/test-harness/fakes.ts";
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 
 let dir: string;

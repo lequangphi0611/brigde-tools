@@ -8,12 +8,12 @@ import { z } from "zod";
 import { CLI_CONFIG_FIELDS } from "@app/core-translate";
 import type { EnvironmentChecks } from "../tools/translator/contexts/operations/application/environment-checks.ts";
 import type { HarnessBuildInfo } from "./harness-build-info.ts";
-import type { HarnessProjects } from "./harness-projects.ts";
-import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";
-import type { ScriptedTranslator } from "./scripted-translator.ts";
+import type { HarnessProjects } from "../tools/translator/test-harness/harness-projects.ts";
+import type { ScriptedClaudeCliProbe } from "../tools/translator/test-harness/scripted-claude-cli-probe.ts";
+import type { ScriptedTranslator } from "../tools/translator/test-harness/scripted-translator.ts";
 import type { TranslationFailureReason } from "@app/core-translate";
 import type { GitHubFailureReason } from "../tools/translator/shared/ports/github-gateway.port.ts";
-import type { FakeGitHub, RecordingNotifier } from "./fakes.ts";
+import type { FakeGitHub, RecordingNotifier } from "../tools/translator/test-harness/fakes.ts";
 import type { ControllableClock } from "../shared/testing/controllable-clock.ts";
 
 /**

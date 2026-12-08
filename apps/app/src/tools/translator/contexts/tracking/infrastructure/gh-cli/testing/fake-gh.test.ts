@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { contractFixture, issue } from "../../../../../shared/ports/testing/github-gateway.contract.ts";
-import type { FixtureItem, GitHubFixture } from "../../../../../../../test-harness/github-fixture.ts";
+import type { FixtureItem, GitHubFixture } from "../../../../../test-harness/github-fixture.ts";
 
 const FAKE = join(dirname(fileURLToPath(import.meta.url)), "fake-gh.mjs");
 

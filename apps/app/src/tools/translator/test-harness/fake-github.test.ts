@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { GitHubFailure } from "../tools/translator/shared/ports/github-gateway.port.ts";
-import { runGitHubGatewayContract } from "../tools/translator/shared/ports/testing/github-gateway.contract.ts";
+import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
+import { runGitHubGatewayContract } from "../shared/ports/testing/github-gateway.contract.ts";
 import { FakeGitHub, SCAN_PAGE_SIZE } from "./fakes.ts";
-import { issue } from "../tools/translator/shared/ports/testing/github-gateway.contract.ts";
+import { issue } from "../shared/ports/testing/github-gateway.contract.ts";
 
 runGitHubGatewayContract("FakeGitHub", {
   create: (fixture) => {
