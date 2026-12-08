@@ -20,7 +20,7 @@ Loại: epic trong app Bridge Tools đã có (không phải tool mới)
 
 ## 1. Vấn đề
 
-Hôm nay Bridge Tools là app **một người, một máy**: bind `127.0.0.1` (`apps/app/src/main.ts:36`), không auth, kiểm `Host` chỉ cho loopback (ADR-0014), toast và chạy nền theo phiên đăng nhập Windows của chính người đó (ADR-0026). Vision ghi "Chia sẻ chỉ xem + đăng nhập" là Giai đoạn 2 (`docs/product/vision.md`, dòng "Truy cập UI").
+Hôm nay Bridge Tools là app **một người, một máy**: bind `127.0.0.1` (`apps/app/src/main.ts:36`), không auth, kiểm `Host` chỉ cho loopback (ADR-0014), toast và chạy nền theo phiên đăng nhập Windows của chính người đó (ADR-0026). Vision ghi "Chia sẻ chỉ xem + đăng nhập" là Giai đoạn 2 (`docs/product/tools/translator/vision.md`, dòng "Truy cập UI").
 
 User muốn biến nó thành **nền tảng cho nhiều tool, nhiều người** trong công ty. Bốn chỗ đau cụ thể:
 

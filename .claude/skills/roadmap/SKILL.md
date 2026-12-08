@@ -51,7 +51,7 @@ Mỗi bước, ghi một dòng vào "Nhật ký quyết định" của file đí
 ## Bước 4 — Ghi nhận
 1. File đích → `Trạng thái: approved`.
 2. Epic trong tool đã có: thêm các story vào `docs/product/roadmap.md` (mốc mới hoặc mốc phù hợp, mô tả 1 dòng + link file epic). Thay đổi với story/mốc **đã có** (đổi thứ tự, tách, cắt) → **GATE 4**: liệt kê từng thay đổi, user xác nhận rồi mới sửa.
-3. Tool mới: thêm một dòng trỏ tới `docs/product/tools/<slug>/` ở mục "Ứng dụng chứa" hoặc mục phù hợp trong `docs/product/vision.md` (hỏi user nếu đổi phạm vi của vision).
+3. Tool mới: thêm một dòng trỏ tới `docs/product/tools/<slug>/` (hướng dẫn tool, vision, roadmap) vào bảng tool trong `docs/product/README.md` (hỏi user nếu đổi phạm vi của vision).
 4. Commit `docs(product): roadmap <slug>`. Push lên branch làm việc khi user đồng ý; không tạo PR trừ khi user yêu cầu.
 5. Hỏi user có cần bản trang (artifact riêng tư) để chia sẻ với team/stakeholder không; có thì xuất từ file đã duyệt, không thêm nội dung mới. Không đưa thông tin nội bộ công ty lên trang mà user chưa xem.
 6. Báo user story đầu tiên nên chạy: `/feature <số>`.
