@@ -1,6 +1,6 @@
 # 057 — e2e 027 AC-19 chập chờn trên CI (bugfix test)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator
 - Context: Tracking (đánh dấu đã đọc) — chỉ sửa test
 - Cần UI: không
@@ -41,4 +41,6 @@ Không.
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 0 Chẩn đoán | 2026-12-08 | CI PR #30 fail; xác nhận lỗi có từ trước, tái hiện bằng request chậm |
-| 1–2 Spec + test (GATE A/B) | 2026-12-08 | User duyệt sửa trong PR #30; test nháp chậm 1,5 s xanh sau sửa. `pnpm e2e:lock` bị bộ phân loại quyền chặn → chờ user |
+| 1–2 Spec + test (GATE A/B) | 2026-12-08 | User duyệt sửa trong PR #30; test nháp chậm 1,5 s xanh sau sửa. `pnpm e2e:lock` chạy theo yêu cầu trực tiếp của user |
+| 3–4 Sửa + verify | 2026-12-08 | Re-lock 027; `pnpm verify` xanh (2041 unit, lock OK 18 file, 168 e2e). Bỏ review: chỉ thêm một bước chờ trong test |
+| 5 PR | 2026-12-08 | Gộp vào PR #30 (user) |
