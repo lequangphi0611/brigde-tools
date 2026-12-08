@@ -39,11 +39,10 @@ import { ScriptedTranslator } from "./tools/translator/test-harness/scripted-tra
 import { LoadIssueOnDemand, type LoadIssueResult, type OpenIssueResult } from "./tools/translator/contexts/tracking/application/load-issue-on-demand.ts";
 import { formatLoadIssueLine } from "./tools/translator/contexts/tracking/application/load-issue-line.ts";
 import { formatOpenIssueLine } from "./tools/translator/contexts/tracking/application/open-issue-line.ts";
-import { TranslateNow, type TranslateNowResult } from "./tools/translator/contexts/translation/application/translate-now.ts";
-import { CancelIssueTranslation, type CancelIssueTranslationResult } from "./tools/translator/contexts/translation/application/cancel-issue-translation.ts";
+import { TranslateNow } from "./tools/translator/contexts/translation/application/translate-now.ts";
+import { CancelIssueTranslation } from "./tools/translator/contexts/translation/application/cancel-issue-translation.ts";
 import { PauseQueue, ResumeQueue } from "./tools/translator/contexts/translation/application/pause-queue.ts";
 import { RetryFailedJob } from "./tools/translator/contexts/translation/application/retry-failed-job.ts";
-import type { RetryFailedResult } from "./tools/translator/contexts/translation/application/translation-job-repository.port.ts";
 import { SettingQueuePauseStore } from "./tools/translator/contexts/translation/infrastructure/setting-queue-pause-store.ts";
 import type { QueuePauseStore } from "./tools/translator/contexts/translation/application/queue-pause-store.port.ts";
 import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./tools/translator/contexts/tracking/application/mark-read.ts";
@@ -57,11 +56,11 @@ import { UnreadQuery } from "./tools/translator/queries/unread.ts";
 import { IssuePageQuery } from "./tools/translator/queries/issue-page.ts";
 import { QueueQuery } from "./tools/translator/queries/queue.ts";
 import { StatusQuery } from "./tools/translator/queries/status.ts";
+import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/http/translator-api.ts";
 import { readBuildInfo, type BuildInfo } from "./shared/infrastructure/build-info.ts";
 import { HarnessBuildInfo } from "./test-harness/harness-build-info.ts";
 import { OnboardingQuery } from "./tools/translator/queries/onboarding.ts";
 import { EnvironmentChecks } from "./tools/translator/contexts/operations/application/environment-checks.ts";
-import type { EnvironmentReport } from "./tools/translator/contexts/operations/domain/environment-report.ts";
 import { createLoggedEnvironmentCheck } from "./tools/translator/contexts/operations/application/logged-environment-check.ts";
 import { ClaudeCliConfigProbe } from "./tools/translator/contexts/operations/infrastructure/claude-cli-config-probe.ts";
 import { ScriptedClaudeCliProbe } from "./tools/translator/test-harness/scripted-claude-cli-probe.ts";
@@ -70,9 +69,8 @@ import { SqliteConfiguredProjects } from "./tools/translator/contexts/tracking/i
 import { PollRound } from "./tools/translator/contexts/tracking/application/poll-round.ts";
 import type { HarnessProjects } from "./tools/translator/test-harness/harness-projects.ts";
 import { SyncConfiguredProjects } from "./tools/translator/contexts/tracking/application/sync-configured-projects.ts";
-import { SelectViewingProject, type SelectViewingProjectResult } from "./tools/translator/contexts/tracking/application/select-viewing-project.ts";
-import type { ViewerId } from "./shared/viewer.ts";
-import { AddProject, type AddProjectInput, type AddProjectResult } from "./tools/translator/contexts/tracking/application/add-project.ts";
+import { SelectViewingProject } from "./tools/translator/contexts/tracking/application/select-viewing-project.ts";
+import { AddProject, type AddProjectResult } from "./tools/translator/contexts/tracking/application/add-project.ts";
 import { InspectProject, type InspectProjectResult } from "./tools/translator/contexts/tracking/application/inspect-project.ts";
 import { formatAddLine, formatInspectLine } from "./tools/translator/contexts/tracking/application/projects-line.ts";
 import { formatProjectsSyncLine } from "./tools/translator/contexts/tracking/application/projects-sync-line.ts";
@@ -88,23 +86,7 @@ import { PowerShellToastNotifier } from "./tools/translator/contexts/notificatio
 import { SqliteToastRepository } from "./tools/translator/contexts/notification/infrastructure/sqlite-toast-repository.ts";
 import { UnsupportedPlatformNotifier } from "./tools/translator/contexts/notification/infrastructure/unsupported-platform-notifier.ts";
 
-/** Read model cho UI (ADR-0013); chỉ server HTTP dùng. */
-export interface Queries {
-  issuePage: IssuePageQuery;
-  issueList: IssueListQuery;
-  /** Project đang xem + danh sách project (048): ô sidebar và màn `/projects`. */
-  viewingProject: ViewingProjectQuery;
-  /** Trang backlog (023): issue trên board của một project, chỉ đọc. */
-  backlog: BacklogQuery;
-  /** Chuông (006b): issue chưa đọc, chỉ đọc. */
-  unread: UnreadQuery;
-  /** Trang hàng đợi (006b): chỉ đọc. */
-  queue: QueueQuery;
-  /** Trang tình trạng + huy hiệu (009): chỉ đọc, không bao giờ kích hoạt kiểm môi trường. */
-  status: StatusQuery;
-  /** Màn onboarding + guard `/` (022): chỉ đọc. */
-  onboarding: OnboardingQuery;
-}
+export type Queries = TranslatorQueries;
 
 interface QueriesWiring {
   tracking: TrackingRepository;
@@ -133,7 +115,7 @@ function buildQueries(w: QueriesWiring): Queries {
   return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), viewingProject: new ViewingProjectQuery(w), backlog: new BacklogQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w) };
 }
 
-export interface Deps {
+export interface Deps extends TranslatorApiDeps {
   translator: Translator;
   github: GitHubGateway;
   notifier: Notifier;
@@ -141,39 +123,8 @@ export interface Deps {
   settings: SettingStore;
   /** Handle SQLite dùng chung; đóng khi tắt app. */
   storage: Database;
-  /** Read model cho `/api/issues*` (008, ADR-0013). */
-  queries: Queries;
-  /** Dịch ngay (011): use case ghi job; nhánh thật nudge worker sau commit khi có nội dung mới vào hàng đợi. */
-  translateNow: (issueId: string) => TranslateNowResult;
-  /** Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
-  openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
-  /** Tải nội dung issue theo node id từ backlog (023, ADR-0022): như `openIssueByUrl`, in một dòng `[load-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
-  loadIssue: (issueId: string) => Promise<LoadIssueResult>;
-  /** Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. */
-  readState: { markRead: MarkIssueRead; markUnread: MarkIssueUnread; markAllRead: MarkAllRead; relisten: RelistenIssue };
-  /**
-   * Điều khiển hàng đợi dịch (006b): mỗi lệnh một `UnitOfWork`; sau commit abort lần dịch đang chạy của issue bị huỷ
-   * và đánh thức worker (ADR-0020). Không cần worker chạy nền: fake cũng abort được job do `harness` bơm.
-   */
-  queue: {
-    cancelIssueTranslation: (issueId: string) => CancelIssueTranslationResult;
-    retryFailedJob: (jobId: number) => RetryFailedResult;
-    pause: () => void;
-    resume: () => void;
-  };
-  /** Kiểm project cho wizard (013b, ADR-0023): không ghi DB; nhánh thật in một dòng `[projects] INSPECT …`. */
-  inspectProject: (url: string) => Promise<InspectProjectResult>;
-  /**
-   * Thêm project từ wizard (013b): `AddProject` (một `UnitOfWork`, không gọi GitHub); nhánh thật in một dòng `[projects] ADD …`
-   * và, khi `added`, đánh thức poller sau commit để lần quét đầu (lấy mốc) chạy ngay. Fake không có scheduler: e2e gọi `harness.runPoll()`.
-   */
-  addProject: (input: AddProjectInput) => AddProjectResult;
-  /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
-  selectViewingProject: (viewer: ViewerId, seq: number) => SelectViewingProjectResult;
   /** Kiểm môi trường (009): `POST /api/status/checks` gọi `run()`; nhánh thật còn kiểm một lần khi khởi động (`lifecycle`). */
   environmentChecks: EnvironmentChecks;
-  /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
-  checkEnvironment: (options?: { shouldLog?: () => boolean }) => Promise<EnvironmentReport>;
   /** Chỉ có ở nhánh thật: người gọi (main.ts) `start()` sau khi server lên và `stop()` khi tắt. */
   scheduler?: { start(): void; stop(): void };
   /** Chỉ có ở nhánh thật (006c): người gọi `recover()` → `start()` sau khi server lên, `stop()` khi tắt. Fake giữ worker trong `harness`. */
