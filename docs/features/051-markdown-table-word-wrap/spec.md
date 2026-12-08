@@ -54,4 +54,4 @@ Không. ADR-0014 không đổi (chỉ CSS, không đụng sanitize).
 | 2 Test tái hiện (GATE B) | 2026-12-08 | User duyệt; AC-1 đỏ đúng lý do, AC-2 xanh. `pnpm e2e:lock` (lần đầu bị bộ phân loại quyền chặn, chạy lại khi user yêu cầu trực tiếp) |
 | 3 Sửa | 2026-12-08 | Orchestrator tự sửa (CSS, 1 file) |
 | 4 Verify | 2026-12-08 | typecheck xanh; 2041 unit xanh; 168 e2e xanh; sau khoá: `pnpm verify` xanh (2041 unit, lock OK 18 file, 168 e2e). Bỏ review: chỉ đổi CSS layout, không đụng render không tin cậy/sanitize, Claude CLI, migration, hàng đợi, toast |
-| 5 PR (GATE C) | | Chờ user xác nhận |
+| 5 PR (GATE C) | 2026-12-08 | User duyệt; PR #30 (gộp 049 + 051, kèm docs 048) |
