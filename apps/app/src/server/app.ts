@@ -45,6 +45,9 @@ const issuesQuery = z.object({
   q: z.string().max(200).optional(),
 });
 
+/** `PUT /api/viewing-project` (048): `project` là số hiệu nguyên dương. */
+const viewingProjectBody = z.object({ project: z.number().int().positive() });
+
 const openByUrlBody = z.object({ url: z.string() });
 
 // Wizard thêm project (013b, Q-6).
@@ -233,6 +236,15 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
       case "added":
         return c.json({ seq: result.seq, reactivated: result.reactivated });
     }
+  });
+  // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
+  api.route("PUT", "/api/viewing-project", { tool: "translator", access: "write" }, async (c) => {
+    const body = viewingProjectBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.selectViewingProject(currentViewer(c), body.data.project);
+    if (result.kind === "project_not_found") return c.json({ error: "project_not_found" }, 404);
+    const { seq, title, owner, ownerType, number } = result.project;
+    return c.json({ project: { seq, title, owner, ownerType, number } });
   });
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
   app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));

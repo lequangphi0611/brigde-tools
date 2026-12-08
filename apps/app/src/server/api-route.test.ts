@@ -77,6 +77,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/status/checks", "translator", "write"],
       ["POST", "/api/projects/inspect", "translator", "write"],
       ["POST", "/api/projects", "translator", "write"],
+      ["PUT", "/api/viewing-project", "translator", "write"],
     ]);
   });
 });

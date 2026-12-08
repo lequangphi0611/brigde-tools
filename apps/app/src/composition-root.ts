@@ -68,6 +68,8 @@ import { SqliteConfiguredProjects } from "./contexts/tracking/infrastructure/sql
 import { PollRound } from "./contexts/tracking/application/poll-round.ts";
 import type { HarnessProjects } from "./test-harness/harness-projects.ts";
 import { SyncConfiguredProjects } from "./contexts/tracking/application/sync-configured-projects.ts";
+import { SelectViewingProject, type SelectViewingProjectResult } from "./contexts/tracking/application/select-viewing-project.ts";
+import type { ViewerId } from "./shared/viewer.ts";
 import { AddProject, type AddProjectInput, type AddProjectResult } from "./contexts/tracking/application/add-project.ts";
 import { InspectProject, type InspectProjectResult } from "./contexts/tracking/application/inspect-project.ts";
 import { formatAddLine, formatInspectLine } from "./contexts/tracking/application/projects-line.ts";
@@ -162,6 +164,8 @@ export interface Deps {
    * và, khi `added`, đánh thức poller sau commit để lần quét đầu (lấy mốc) chạy ngay. Fake không có scheduler: e2e gọi `harness.runPoll()`.
    */
   addProject: (input: AddProjectInput) => AddProjectResult;
+  /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
+  selectViewingProject: (viewer: ViewerId, seq: number) => SelectViewingProjectResult;
   /** Kiểm môi trường (009): `POST /api/status/checks` gọi `run()`; nhánh thật còn kiểm một lần khi khởi động (`lifecycle`). */
   environmentChecks: EnvironmentChecks;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
@@ -413,6 +417,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock });
     const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST });
     const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost: FAKE_GH_HOST });
+    const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
     const queue = wireQueueControl({
       reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log: () => {},
     });
@@ -437,6 +442,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       environmentChecks,
       inspectProject: (url) => inspectUseCase.run(url),
       addProject: (input) => addProjectUseCase.run(input),
+      selectViewingProject: (viewer, seq) => selectViewingProjectUseCase.select(viewer, seq),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
@@ -517,6 +523,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   });
   const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost });
   const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost });
+  const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   return {
     translator,
     github,
@@ -556,6 +563,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       if (result.kind === "added") scheduler.wake();
       return result;
     },
+    selectViewingProject: (viewer, seq) => selectViewingProjectUseCase.select(viewer, seq),
     checkEnvironment: createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }),
     translateNow: (issueId) => {
       const result = translateNowUseCase.run(issueId); // đã commit
