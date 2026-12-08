@@ -1,6 +1,6 @@
 # 048 — Một project đang xem, dùng chung cho mọi màn
 
-- Trạng thái: done
+- Trạng thái: approved
 - Tool: translator
 - Context: Tracking (thuật ngữ mới **Người xem**, **Project đang xem**, **Project xem được**; bảng `viewing_project`, migration `0012`; read model `IssueListQuery`, `BacklogQuery`); HTTP: `PUT /api/viewing-project`, đổi nghĩa "vắng `project`" của `GET /api/issues` và `GET /api/backlog`; web: Inbox `/`, Backlog `/backlog`, wizard thêm project (013b)
 - Cần UI: có (bộ chọn project bỏ "Mọi project", trạng thái lỗi khi đổi, copy `inbox-project-not-found` mới; mục UI chờ bước design)
@@ -328,6 +328,51 @@ Scenario: AC-22 E2E: đóng bảng không đổi project; chọn bằng bàn ph�
 
 Các AC e2e cũ (AC-7…AC-18, 010 AC-12, 023 AC-14, 013b, 027) đổi thao tác "chọn trong select / đọc option:checked" thành "mở bảng, bấm thẻ / đọc chữ trên nút hoặc radio checked"; hành vi khác giữ nguyên.
 
+### Thay thế (user, 2026-12-08, GATE 2 lần 2): project đang xem trên sidebar + màn `/projects`
+User bác bảng thẻ popover ở trên (mục "Bổ sung … bảng thẻ project", **bị thay thế toàn bộ**). Canvas đã duyệt: https://claude.ai/artifact/BNLiqGB2aRPzKowqjvGz3X (riêng vị trí ô project: user chốt **đưa ra khỏi nhóm "Issue Translator"**, đặt ở đầu sidebar ngay dưới dòng "Bridge Tools", trên "Công cụ"; canvas còn vẽ ô trong nhóm translator, phần còn lại giữ nguyên). Không radio: mỗi project là **card** có trạng thái đã chọn / chưa chọn.
+
+**Ô project trên sidebar** (`sidebar-project`, `<a>`, `data-seq`):
+- Shell không biết project: thêm chỗ cắm ở đầu sidebar (vd. `ToolDefinition.sidebarHeader` hoặc slot shell-level do registry cung cấp); translator render ô. Hiện ở mọi màn (kể cả trang issue, `/queue`, `/status`, `/projects`, `/projects/new`), trừ khi chưa có project nào (không render).
+- Nội dung: nhãn "Project đang xem", tên `sidebar-project-name` (`title` hoặc `owner/number`, cắt 2 dòng), ref `sidebar-project-ref` `owner/number` (bỏ khi không có title), icon đổi (mũi tên hai chiều, cả khi chỉ có 1 project). Cả ô là link.
+- `href`: ≥ 2 project xem được → `/projects`; đúng 1 → `/projects/new`. Tên truy cập: "Project đang xem <tên> <ref>, đổi project" / "…, thêm project".
+- Trạng thái: thường, hover, focus, `aria-current="page"` khi ở `/projects`. Cửa sổ < 900px: chip một dòng tối đa 10rem.
+- Dữ liệu: `GET /api/viewing-project` mới → `{ project: {seq,title,owner,ownerType,number,unreadCount} | null, projects: [...] }` (người xem `currentViewer`, project đang xem hiệu lực; GET không ghi). Đổi project / thêm project / poll làm mới query này.
+
+**Màn `/projects` "Đổi project"** (`project-switch-page`):
+- Thanh trên: `project-switch-back` "Quay lại", h1 "Đổi project", `project-switch-add` "Thêm project" → `/projects/new`.
+- Câu giới thiệu: "Inbox và Backlog chỉ hiện issue của project đang xem. Chọn project để đổi, app đưa bạn về màn vừa mở." Gợi ý: "Nhấn Esc hoặc “Quay lại” để về màn trước mà không đổi project."
+- Danh sách `<ul aria-label="Project xem được">`, mỗi card `viewing-project-option` là `<button>` (`data-seq`), tên, `viewing-project-option-ref` (`owner/number`; không có title thì dòng "Chưa có tên trên GitHub"), `viewing-project-unread` (khi > 0). Card đang xem: `aria-current="true"`, viền dày + nền nhấn + nhãn `viewing-project-current` "✓ Đang xem".
+- Bấm card khác: PUT; đang chạy → mọi card `disabled`, danh sách `aria-busy`, `viewing-project-pending` "Đang đổi project…"; thành công → xoá cache Inbox/Backlog, về màn trước (lịch sử trong app) hoặc `/` nếu không có. Bấm card đang xem → chỉ quay lại. Lỗi → ở lại, `viewing-project-error` (copy cũ; 404 thêm "Danh sách bên dưới đã được làm mới.") và danh sách làm mới.
+- Esc / "Quay lại" → về màn trước (hoặc `/`), không đổi. Vào màn: focus card đang xem. ↑/↓ chuyển focus giữa card (không chọn).
+- Tải: `project-switch-loading` "Đang tải danh sách project…"; lỗi `project-switch-load-error`. Vào thẳng `/projects` với 1 project vẫn hiện 1 card + Thêm; 0 project → guard onboarding.
+
+**Inbox/Backlog:** bỏ `inbox-project-select`, `backlog-project-select`, `viewing-project-picker`; thanh lọc chỉ còn Tìm + Trạng thái; không thêm tên project trên Inbox. Backlog giữ `backlog-project-title`, `backlog-add-project`. `viewing-project-pending` chuyển sang `/projects`. Wizard thêm project giữ hành vi cũ (project mới thành project đang xem, tới `/backlog`). Link chuyển `?project=` giữ nguyên.
+
+```gherkin
+Scenario: AC-23 Unit: GET /api/viewing-project
+  Then trả project đang xem hiệu lực + projects (kèm unreadCount); không có project → project null, projects []; GET không ghi
+
+Scenario: AC-24 E2E: ô project trên sidebar
+  Given hai project
+  When tôi mở "/", "/queue", "/status", trang issue
+  Then "sidebar-project" hiện "Fake Project", ref "fake/1", href "/projects", nằm ngoài nhóm "Issue Translator" (trước mục "Công cụ")
+  And Inbox không có "inbox-project-select"
+  Given chỉ một project → href "/projects/new"; chưa có project → không có "sidebar-project"
+
+Scenario: AC-25 E2E: đổi project qua /projects rồi quay về màn trước
+  Given hai project, tôi ở "/backlog?state=all"
+  When tôi bấm "sidebar-project"
+  Then URL "/projects", card "Fake Project" có "viewing-project-current" và aria-current, card "Bảng thứ hai" có ref "fake/2" và "viewing-project-unread"
+  When tôi bấm card "Bảng thứ hai"
+  Then URL về "/backlog?state=all", backlog-project-title "Bảng thứ hai", sidebar-project hiện "Bảng thứ hai"
+
+Scenario: AC-26 E2E: quay lại không đổi; thêm project; deep link
+  When ở "/projects" tôi nhấn Esc (hoặc bấm "project-switch-back") → về màn trước, project không đổi
+  When tôi bấm "project-switch-add" → URL "/projects/new"
+  When tôi mở thẳng "/projects" rồi chọn card khác → về "/"
+```
+Các AC e2e cũ đổi thao tác chọn project sang: bấm `sidebar-project` → bấm card trên `/projects`; đọc project đang xem qua `sidebar-project-name`. AC-21, AC-22 (popover) bỏ, thay bằng AC-24..26. AC-13: card và lỗi trên `/projects`.
+
 ## Ngoài phạm vi
 - Màn xem gộp mọi project; nhãn project trên dòng Inbox; màn cho issue đã tải nhưng không còn trên board nào đang theo dõi (Phản biện 3).
 - Bộ chọn project trên shell / topbar dùng cho mọi tool.
@@ -371,3 +416,4 @@ Các AC e2e cũ (AC-7…AC-18, 010 AC-12, 023 AC-14, 013b, 027) đổi thao tác
 | 6 Review | 2026-12-08 | APPROVE, không must-fix; sửa 2 should-fix (cache màn kia, khoá select khi đang đổi) + 3 nit ở 5e0b4ee |
 | 7 PR | 2026-12-08 | Done; ADR-0029 giữ Proposed chờ user |
 | Bổ sung UI | 2026-12-08 | User đổi `<select>` → nút + bảng thẻ radio có số chưa đọc (AC-20..22); relock 0ccc574; implement 267f131, d4aa165 + neo bảng |
+| GATE 2 (lần 2) | 2026-12-08 | User bác popover, duyệt canvas sidebar + `/projects` (card, không radio); ô project ở đầu sidebar ngoài nhóm translator; icon đổi giữ cả khi 1 project |
