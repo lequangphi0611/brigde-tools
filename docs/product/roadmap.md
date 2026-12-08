@@ -170,6 +170,18 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 | 035 | Virtual key theo tài khoản: che như mật khẩu, mã hoá khi lưu, mất khoá chủ → nhập lại; URL proxy mặc định do admin đặt | AI + Identity & Access | có | M | 034, 029 |
 | 036–047 | Prompt-coach, xem roadmap của tool | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, 034, 035 |
 
+
+## Xem sub-issue và pin issue song song — sau platform M2 (approved 2026-12-08)
+
+Chi tiết: [epics/issue-split-view.md](epics/issue-split-view.md). Làm sau 032 (platform M2). Đường găng: 053 → 054 → 055 → 056.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 053 | Spike sub-issue trên GHES 3.20: có field `subIssues`/`parent` không, đếm con ngoài board/repo, đo thời gian quét; kết quả quyết định có làm 054 | Tracking (CLI) | – | S | 032 |
+| 054 | Lưu quan hệ cha/con; danh sách sub-issue trong popup và trang issue (con ngoài board chỉ thẻ + link GitHub) | Tracking | có | M | 053 |
+| 055 | Hai popup song song cha \| con, mỗi popup giữ Việt \| Nhật; trạng thái trên URL; màn hẹp co lại rồi gập popup neo | Tracking (UI) | có | M | 054, 027 |
+| 056 | Pin một issue (chỉ trong trang hiện tại, chuyển trang/F5 là mất); khi có pin, mở issue khác hiện cạnh issue đã pin | Tracking (UI) | có | S | 055 |
+
 ---
 
 ## Đường cắt nếu cần ra MVP sớm hơn

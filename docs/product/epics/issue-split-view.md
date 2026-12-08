@@ -1,6 +1,6 @@
 # Epic: Xem sub-issue và pin issue song song (issue-split-view)
 
-Trạng thái: draft (discovery + phương án + lộ trình ngắn, chờ GATE 2)
+Trạng thái: approved (GATE 2+3 gộp, 2026-12-08)
 Ngày: 2026-12-08 (tạo 2026-12-07 với slug `issue-dependencies`)
 Loại: epic nhỏ trong tool GH Issue Translator đã có (không phải tool mới)
 
@@ -13,6 +13,7 @@ Loại: epic nhỏ trong tool GH Issue Translator đã có (không phải tool m
 | 2026-12-08 | GATE 1 (bổ sung): (1) **Hai popup song song, mỗi issue một popup riêng**, tổng bề rộng gấp đôi một popup hiện tại; không nhét hai issue vào popup cũ; mỗi popup giữ bố cục của nó (Việt \| Nhật). Màn hẹp vẫn nêu thành câu hỏi, không đổi hướng. (2) Lối mở issue khác khi đang ở popup: **danh sách sub-issue ngay trong popup** là lối chính trong phạm vi; link `#123`, ô tìm, URL để sau (trừ khi pin cần một lối mở issue không phải sub-issue → câu hỏi có khuyến nghị) | user |
 
 ---
+| 2026-12-08 | GATE 2+3 (phỏng vấn user): (1) **Pin chỉ giữ trong lúc ở trang hiện tại** — chuyển trang (Inbox ↔ Backlog…) hoặc F5 là mất pin → pin là trạng thái trong bộ nhớ của trang, **không** lưu `localStorage` (thay khuyến nghị cũ); analyst chốt F5 khi URL đang có hai popup thì mở lại hai popup nhưng không còn pin, hay chỉ mở popup đang xem. (2) Mở sub-issue **không** tự pin cha, cha là neo tạm; đang pin A mà bấm con của B thì A giữ, con thay B. (3) Mở issue không phải con khi đang pin: Esc đóng popup → bấm dòng trong danh sách (không thêm lối mới). (4) Màn hẹp: chia đều + container query, < ~900px gập popup neo thành thanh; designer chốt ngưỡng. (5) Sub-issue ngoài board: chỉ thẻ + link GitHub. (6) **Thứ tự: cả epic (kể cả spike 053) làm sau platform M2** (sau 032), 054 trên cấu trúc thư mục mới nên không phải dời code | user |
 
 ## 1. Vấn đề
 
@@ -101,7 +102,7 @@ Có trường hay không (A1); số issue có con / có cha, max số con, con n
    - Mở con khi chưa pin: **không** ngầm pin cha. Đóng popup đang xem, j/k, hoặc mở dòng khác từ danh sách thì về một popup. Muốn giữ cha thì bấm Pin.
    - Đã pin A, đang xem B, bấm con C trong popup B: A giữ nguyên, C thay B ở popup đang xem (pin thắng), Back về B. Muốn đối chiếu B với C thì "Pin B" (thay pin, chỉ một).
    - Bấm con trong popup neo: con mở ở popup đang xem. Bấm con trong popup đang xem khi chưa pin: đi sâu xuống (popup neo thành issue vừa xem, con ở popup đang xem). Quy tắc chi tiết để analyst chốt.
-3. **URL, F5, deep link:** trạng thái hai popup phải nằm ở URL để F5 / Back đúng, ví dụ `/issues/<đang xem>?side=<neo>` (tên tham số để analyst chốt, đi cùng route masking ADR-0025). Pin lưu ở `localStorage` (một giá trị, theo trình duyệt) để còn sau khi đóng popup và đổi trang. Đây chính là thứ làm "mở issue khác thì hiện song song với issue đã pin" hoạt động với danh sách. Toast/deep link: Câu hỏi 1.
+3. **URL, F5, deep link:** trạng thái hai popup phải nằm ở URL để F5 / Back đúng, ví dụ `/issues/<đang xem>?side=<neo>` (tên tham số để analyst chốt, đi cùng route masking ADR-0025). ~~Pin lưu ở `localStorage`~~ → user chốt 2026-12-08: pin chỉ sống trong trang hiện tại, chuyển trang hoặc F5 là mất. Đây chính là thứ làm "mở issue khác thì hiện song song với issue đã pin" hoạt động với danh sách. Toast/deep link: Câu hỏi 1.
 4. **Bề rộng hai popup (user chốt: mỗi issue một popup, gấp đôi, giữ Việt | Nhật):** một popup hiện rộng `min(1120px, 100% − sidebar − 160px)`, khoảng 880px ở cửa sổ 1280px. Gấp đôi là khoảng 1760px cộng sidebar, nên chỉ vừa màn khoảng ≥ 1920px. Trên laptop 1280–1600px thì không đủ chỗ cho hai popup đầy đủ. Khuyến nghị (Câu hỏi 4), giữ đúng hướng "hai popup riêng":
    - Đủ rộng: mỗi popup rộng như hiện tại, đứng cạnh nhau, bỏ phần nhìn thấy danh sách (peek), vẫn có lớp phủ.
    - Không đủ: hai popup **chia đều** phần còn lại. Ruột mỗi popup đã có container query 559px (027) nên tự xếp Nhật dưới Việt khi hẹp. Bố cục của từng popup giữ nguyên, chỉ xếp dọc, không cuộn ngang.
@@ -130,7 +131,7 @@ Có trường hay không (A1); số issue có con / có cha, max số con, con n
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 053 | Spike sub-issue: mở rộng `github-check` (cờ mới), không ghi DB, chỉ in mã và số: có trường `subIssues`/`parent`/`subIssuesSummary` không; số issue có con / có cha; max số con; con ngoài board / ngoài repo / `null`; `scanMs` khi thêm `parent { id }`. Bước tay trên project cá nhân: thêm một con, so `Issue.updatedAt` của cha. Ghi kết quả vào `docs/spikes/` | Tracking (CLI) | – | S | – |
+| 053 | Spike sub-issue: mở rộng `github-check` (cờ mới), không ghi DB, chỉ in mã và số: có trường `subIssues`/`parent`/`subIssuesSummary` không; số issue có con / có cha; max số con; con ngoài board / ngoài repo / `null`; `scanMs` khi thêm `parent { id }`. Bước tay trên project cá nhân: thêm một con, so `Issue.updatedAt` của cha. Ghi kết quả vào `docs/spikes/` | Tracking (CLI) | – | S | platform M2 (032) |
 
 **Xong khi:** biết có trường hay không, chọn được (i)/(ii) ở Phản biện 8. Không có trường thì bỏ 054, 055 lấy pin làm lối vào.
 
@@ -147,7 +148,7 @@ Có trường hay không (A1); số issue có con / có cha, max số con, con n
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 056 | Pin một issue: nút "Pin" / "Bỏ pin" trên popup và trang issue; lưu một giá trị ở `localStorage`; khi có pin, mọi lần mở issue khác (sub-issue, dòng danh sách sau khi đóng popup, j/k) mở popup đang xem cạnh popup đã pin; pin issue khác thì thay pin; issue đã pin không còn đọc được (không tồn tại / ngoài phạm vi) thì tự bỏ pin; dòng đang pin có dấu hiệu trong danh sách. Lối mở không phải sub-issue theo Câu hỏi 3 | Tracking (UI) | có | S | 055 |
+| 056 | Pin một issue: nút "Pin" / "Bỏ pin" trên popup và trang issue; pin là trạng thái của trang hiện tại (không lưu `localStorage`): chuyển trang hoặc F5 là mất pin (user, 2026-12-08); khi có pin, mọi lần mở issue khác (sub-issue, dòng danh sách sau khi đóng popup, j/k) mở popup đang xem cạnh popup đã pin; pin issue khác thì thay pin; issue đã pin không còn đọc được (không tồn tại / ngoài phạm vi) thì tự bỏ pin; dòng đang pin có dấu hiệu trong danh sách. Lối mở không phải sub-issue theo Câu hỏi 3 | Tracking (UI) | có | S | 055 |
 
 **Xong khi:** pin A rồi đọc lần lượt nhiều issue (sub-issue, danh sách, j/k) mà A luôn ở popup của nó.
 
@@ -188,7 +189,7 @@ Nếu 053 bác bỏ A1: 027 ─▶ 055 (lối vào = pin) ─▶ 056 gộp vào 
 ### ADR cần viết (không viết ở đây)
 
 1. Nguồn dữ liệu sub-issue: đọc ở pha quét hay pha chi tiết, lưu quan hệ cha/con, con ngoài board (054; bổ sung ADR-0010/0022).
-2. Hai popup và pin: tham số URL cùng route masking của ADR-0025, bề rộng/gập theo cửa sổ, pin ở `localStorage`, Esc/Back/j/k khi có hai popup (055/056; bổ sung ADR-0025).
+2. Hai popup và pin: tham số URL cùng route masking của ADR-0025, bề rộng/gập theo cửa sổ, pin là trạng thái trang (không lưu bền), Esc/Back/j/k khi có hai popup (055/056; bổ sung ADR-0025).
 
 Số story: 053–056 (đã kiểm: 048–052 đã dùng, 036–047 của prompt-coach; số lớn nhất trong `docs/features/` là 027). Phần để sau lấy số khi được kéo vào. Chưa có tốc độ đo được cho epic này.
 
