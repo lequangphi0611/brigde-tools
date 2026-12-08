@@ -1,6 +1,6 @@
 # 048 — Một project đang xem, dùng chung cho mọi màn
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator
 - Context: Tracking (thuật ngữ mới **Người xem**, **Project đang xem**, **Project xem được**; bảng `viewing_project`, migration `0012`; read model `IssueListQuery`, `BacklogQuery`); HTTP: `PUT /api/viewing-project`, đổi nghĩa "vắng `project`" của `GET /api/issues` và `GET /api/backlog`; web: Inbox `/`, Backlog `/backlog`, wizard thêm project (013b)
 - Cần UI: có (bộ chọn project bỏ "Mọi project", trạng thái lỗi khi đổi, copy `inbox-project-not-found` mới; mục UI chờ bước design)
@@ -331,3 +331,8 @@ Bỏ bước design (orchestrator, theo uỷ quyền của user 2026-12-08): tha
 | 1 Phân tích | 2026-12-08 | Analyst viết spec draft: 19 AC (6 unit, 12 e2e trong đó AC-13 có thể lùi về unit, 1 thủ công), Cần UI: có. Bỏ "Mọi project" và lưu theo người xem `local` theo quyết định user 2026-12-08. Đề xuất URL không mang project, `?project=` là link chuyển project (phương án A): re-lock 4 file e2e (010 AC-12, 023 AC-14, 027 AC-6, 013b AC-11/12/15); phương án B chỉ re-lock 010 AC-12. 5 câu hỏi mở, đều có đề xuất. Thêm thuật ngữ vào `ubiquitous-language.md`, mục project đang xem vào `bounded-contexts/tracking.md`; ADR-0029 Proposed |
 | GATE 1 | 2026-12-08 | Duyệt (user uỷ quyền cho orchestrator): 5 câu hỏi theo đề xuất, URL phương án A. Re-lock 010 AC-12, 023 AC-14, 027 AC-6, 013b AC-11/12/15 được chấp nhận là hệ quả của 048 |
 | 2 Design | 2026-12-08 | Bỏ qua (UI nhỏ), UI tối giản theo AC |
+| 3 Khoá e2e | 2026-12-08 | 12 test AC-7..AC-18 đỏ đúng lý do; re-lock 010/023/027/013b; commit e3f3f05 |
+| 4 Implement | 2026-12-08 | Backend 5 commit (7ecdbcb..dd779ed), web abb128c (lệch: danh sách tạm ẩn khi đổi project), docs 4f2650c |
+| 5 Verify | 2026-12-08 | `pnpm verify` xanh: 2061 unit, lock OK 19 file, 180 e2e |
+| 6 Review | 2026-12-08 | APPROVE, không must-fix; sửa 2 should-fix (cache màn kia, khoá select khi đang đổi) + 3 nit ở 5e0b4ee |
+| 7 PR | 2026-12-08 | Done; ADR-0029 giữ Proposed chờ user |
