@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, type Deps } from "../composition-root.ts";
 import { createApp } from "./app.ts";
+import { DEFAULT_SESSION_TOKEN, withSessionCookie } from "../test-harness/identity.ts";
 
 const snap = (nodeId: string, over: Record<string, unknown> = {}) => ({
   nodeId, repo: "acme/web", number: 12, url: "https://ghes.example/acme/web/issues/12", title: "題名", body: "本文", assignees: [], updatedAt: "2026-11-20T10:00:00Z", ...over,
@@ -27,7 +28,7 @@ async function seedTranslated(nodeId: string) {
 
 beforeEach(() => {
   deps = buildDeps("fake");
-  app = createApp(deps);
+  app = withSessionCookie(createApp(deps), deps.identity.cookieName, DEFAULT_SESSION_TOKEN); // 029: qua cổng phiên bằng admin mặc định
 });
 
 describe("AC-20 kiểm Host", () => {
@@ -466,7 +467,8 @@ describe("009 AC-23 /api/status*", () => {
       gh: { command: "lenh-khong-ton-tai-gh" },
       notifier: { notify: async () => ({ ok: true }) } as never,
     });
-    const realApp = createApp(real);
+    const admin = await real.identity.setUp.setUp("octo-cat", "mat-khau-admin-1");
+    const realApp = withSessionCookie(createApp(real), real.identity.cookieName, admin.ok ? admin.sessionToken : "");
     const view = (await (await realApp.request("/api/status")).json()) as { environment: { state: string; claudeCliConfigPath: string }; poll: { intervalMin: number }; logFile: unknown };
     expect(view.environment).toMatchObject({ state: "never", claudeCliConfigPath: "/khong/co/claude.json" });
     expect(view.poll.intervalMin).toBe(7);

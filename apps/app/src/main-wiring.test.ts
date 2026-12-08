@@ -8,7 +8,8 @@ import type { StartupResult } from "./startup.ts";
 const clock = { now: () => new Date("2026-12-01T00:00:00.000Z") };
 const checkEnvironment = async () => ({}) as never;
 const environmentChecks = { run: async () => ({}) as never };
-const fakeDeps = (extra: object = {}) => ({ storage: { close() {} }, environmentChecks, checkEnvironment, ...extra }) as unknown as Deps;
+const STATE_LINE = "[auth] STATE setup_required — mở http://localhost:4317/setup trên máy này";
+const fakeDeps = (extra: object = {}) => ({ storage: { close() {} }, environmentChecks, checkEnvironment, identity: { authState: { accountCount: () => 0 } }, ...extra }) as unknown as Deps;
 
 function setup(mode: string | undefined, started?: StartupResult, buildInfo: BuildInfo = { version: "dev", commit: null }) {
   const created: string[] = [];
@@ -29,6 +30,20 @@ function setup(mode: string | undefined, started?: StartupResult, buildInfo: Bui
 }
 
 const okStart = { ok: true, dataDir: "/data", config: {}, storage: {}, instanceLock: { release() {} } } as unknown as StartupResult;
+
+describe("wireMain [auth] STATE (029 AC-17)", () => {
+  it("có tài khoản in ready accounts=<n>; fake không in", () => {
+    const out: string[] = [];
+    wireMain({
+      mode: undefined, port: 4317, startup: () => okStart, createFileLog: (o) => ({ filePath: `${o.dir}/app.log`, write: () => {} }), clock, buildInfo: { version: "dev", commit: null }, out: (l) => void out.push(l),
+      buildDeps: (() => fakeDeps({ identity: { authState: { accountCount: () => 2 } } })) as never,
+    });
+    expect(out).toContain("[auth] STATE ready accounts=2");
+    const fakeOut: string[] = [];
+    wireMain({ mode: "fake", port: 4317, startup: () => okStart, createFileLog: () => ({ filePath: "", write: () => {} }), clock, buildInfo: { version: "dev", commit: null }, out: (l) => void fakeOut.push(l), buildDeps: (() => fakeDeps({ harness: {} })) as never });
+    expect(fakeOut).toEqual([]);
+  });
+});
 
 describe("wireMain (009 AC-25…AC-29)", () => {
   it("fake: không tạo file log, không có kiểm môi trường khi khởi động", () => {
@@ -53,8 +68,8 @@ describe("wireMain (009 AC-25…AC-29)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     result.log("[poll] hi");
-    expect(out).toEqual(["[startup] version=dev commit=none", "[poll] hi"]);
-    expect(written).toEqual(["[startup] version=dev commit=none", "[poll] hi"]);
+    expect(out).toEqual(["[startup] version=dev commit=none", STATE_LINE, "[poll] hi"]);
+    expect(written).toEqual(["[startup] version=dev commit=none", STATE_LINE, "[poll] hi"]);
     expect((built[0]?.real as { logFile: string }).logFile).toBe("/data/logs/app.log");
     expect(result.lifecycleDeps.checkEnvironment).toBe(checkEnvironment);
     expect(result.lifecycleDeps.instanceLock).toBeDefined();
@@ -114,14 +129,14 @@ describe("wireMain dòng phiên bản (020a AC-2)", () => {
       out: (l) => void out.push(l),
       buildDeps: (() => (order.push("build"), fakeDeps())) as never,
     });
-    expect(out).toEqual(["[startup] version=20261203-101500 commit=abc1234"]);
+    expect(out).toEqual(["[startup] version=20261203-101500 commit=abc1234", STATE_LINE]);
     expect(written).toEqual(out);
-    expect(order).toEqual(["open-log", "write", "build"]);
+    expect(order).toEqual(["open-log", "write", "build", "write"]); // dòng version, dựng deps, rồi dòng [auth] STATE
   });
 
   it("commit null → none", () => {
     const { out } = setup(undefined, okStart, { version: "20261203-101500", commit: null });
-    expect(out).toEqual(["[startup] version=20261203-101500 commit=none"]);
+    expect(out).toEqual(["[startup] version=20261203-101500 commit=none", STATE_LINE]);
   });
 
   it("startup FAIL: không in dòng version, không mở file log", () => {

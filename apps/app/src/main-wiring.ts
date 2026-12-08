@@ -9,6 +9,7 @@ import { StorageError } from "./shared/infrastructure/sqlite/storage-error.ts";
 import { CONFIG_FILE_NAME } from "./shared/infrastructure/app-config.ts";
 import type { Clock } from "./shared/ports/clock.port.ts";
 import type { BuildInfo } from "./shared/infrastructure/build-info.ts";
+import { authLine } from "./server/identity/auth-line.ts";
 
 export interface WireMainOptions {
   readonly mode: string | undefined;
@@ -58,6 +59,8 @@ export function wireMain(options: WireMainOptions): WireMainResult {
     if (e instanceof StorageError) return { ok: false, lines: formatStorageError(e, path.join(started.dataDir, "app.db")), exitCode: 1 };
     throw e;
   }
+  // 029 D-12: trạng thái xác thực khi khởi động (sau dòng `[projects] SYNC` của lúc lắp).
+  log(authLine.state(deps.identity.authState.accountCount(), options.port));
   const { environmentChecks: _checks, checkEnvironment, ...rest } = deps;
   return { ok: true, deps, lifecycleDeps: { ...rest, checkEnvironment, instanceLock: started.instanceLock }, log };
 }

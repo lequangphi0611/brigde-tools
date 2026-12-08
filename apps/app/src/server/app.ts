@@ -5,6 +5,7 @@ import { testHarnessRoutes } from "../test-harness/routes.ts";
 import { registerTranslatorApi } from "../tools/translator/http/translator-api.ts";
 import { createApiRouter, type ApiRouteEntry } from "./api-route.ts";
 import { registerIdentityApi } from "./identity/identity-api.ts";
+import { createSessionGate } from "./identity/session-gate.ts";
 import { currentViewer } from "./viewer.ts";
 
 /**
@@ -49,13 +50,16 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   });
 
   // Mọi route /api/* khai báo { tool, access } (ADR-0017). Không đổi URL đã có: e2e đã khoá phụ thuộc vào chúng.
-  const api = createApiRouter(app);
+  // 029 (D-5): cổng phiên cho mọi route không khai `public`; ngoại lệ probe vận hành ở `session-gate.ts` (D-11).
+  const gate = createSessionGate(deps.identity);
+  const api = createApiRouter(app, { guard: gate });
   // `GET /api/health` công khai (029, D-11): CLI `service` dò app + đọc `build` (khoá cũ `ok` giữ nguyên).
   api.route("GET", "/api/health", { tool: "app", access: "read", public: true }, (c) => c.json({ ok: true, app: "bridge-tools", build: deps.buildInfo() }));
   registerIdentityApi(api, deps.identity);
   registerTranslatorApi(api, deps, currentViewer);
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
-  app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+  // Cũng qua cổng: chưa đăng nhập thì 401 chứ không lộ route nào có hay không.
+  app.all("/api/*", async (c) => (await gate(c, { method: c.req.method, public: false })) ?? c.json({ error: "not_found" }, 404));
 
   if (deps.harness) app.route("/__test__", testHarnessRoutes(deps.harness));
   app.use("/*", serveStatic({ root: "./web/dist" }));

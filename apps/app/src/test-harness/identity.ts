@@ -129,3 +129,18 @@ export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
     },
   };
 }
+
+/**
+ * Bọc app Hono của test: request nào chưa có `cookie` thì mang cookie phiên đã cho (thường là admin mặc định,
+ * `DEFAULT_SESSION_TOKEN`). Để test `app.request` cũ đi qua cổng phiên (029) mà không phải lặp header ở từng lời gọi.
+ */
+export function withSessionCookie(app: Hono, cookieName: string, token: string): Hono {
+  const authed = Object.create(app) as Hono;
+  authed.request = ((input: RequestInfo | URL, init?: RequestInit, env?: unknown, ctx?: unknown) => {
+    if (typeof input !== "string" && !(input instanceof URL)) return (app.request as (...a: unknown[]) => unknown)(input, init, env, ctx);
+    const headers = new Headers(init?.headers);
+    if (!headers.has("cookie")) headers.set("cookie", `${cookieName}=${token}`);
+    return (app.request as (...a: unknown[]) => unknown)(input, { ...init, headers }, env, ctx);
+  }) as Hono["request"];
+  return authed;
+}
