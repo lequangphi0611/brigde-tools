@@ -1,6 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { selectErrorCopy } from "./use-select-viewing-project.ts";
 import { applyProjectLink, putViewingProject, refreshViewingProjectData } from "./viewing-project.ts";
 
 const respond = (status: number) => vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status }));
@@ -45,12 +44,5 @@ describe("refreshViewingProjectData", () => {
     await refreshViewingProjectData(client);
     expect(client.getQueryData(["translator", "issue-list", "open", null, ""])).toBeUndefined();
     expect(client.getQueryData(["translator", "backlog", "open", null, ""])).toBeUndefined();
-  });
-});
-
-describe("selectErrorCopy", () => {
-  it("copy theo AC-13", () => {
-    expect(selectErrorCopy("not_found")).toContain("Không đổi được project");
-    expect(selectErrorCopy("error")).toContain("Không đổi được project");
   });
 });

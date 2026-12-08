@@ -3,7 +3,6 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconInbox, IconSearch } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
-import { useSelectViewingProject, type ViewingProjectSelection } from "../../shared/use-select-viewing-project.ts";
 import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
 import { inboxSequence, IssuePanel } from "../issue-reader/index.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
@@ -22,7 +21,6 @@ export function InboxPage() {
   const navigate = useNavigate();
   const filters = filtersFromSearch(search);
   const { value, retry, stale } = useIssueList(filters);
-  const selection = useSelectViewingProject();
 
   const go = (next: Filters, replace: boolean): void => void navigate({ to: "/", search: searchFromFilters(next), replace });
 
@@ -41,7 +39,6 @@ export function InboxPage() {
           search={search}
           panelIssue={search.issue}
           busy={stale}
-          selection={selection}
           onQChange={(q) => go({ ...filters, q }, true)}
           onStateChange={(state) => go({ ...filters, state }, false)}
         />
@@ -57,12 +54,11 @@ interface BodyProps {
   readonly search: object;
   readonly panelIssue: string | undefined;
   readonly busy: boolean;
-  readonly selection: ViewingProjectSelection;
   readonly onQChange: (q: string) => void;
   readonly onStateChange: (state: Filters["state"]) => void;
 }
 
-function Body({ data, filters, search, panelIssue, busy, selection, onQChange, onStateChange }: BodyProps) {
+function Body({ data, filters, search, panelIssue, busy, onQChange, onStateChange }: BodyProps) {
   const now = new Date();
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
@@ -85,29 +81,16 @@ function Body({ data, filters, search, panelIssue, busy, selection, onQChange, o
 
   return (
     <section aria-label="Danh sách issue" className={styles.list} aria-busy={busy ? "true" : undefined}>
-      <InboxFilters
-        q={filters.q}
-        projects={data.projects}
-        selectedSeq={data.project?.seq}
-        selection={selection}
-        state={filters.state}
-        counts={data.counts}
-        showSearchAndState={kind !== "empty"}
-        onQChange={onQChange}
-        onStateChange={onStateChange}
-      />
-      {selection.pending ? (
-        <p className={`${styles.muted} t-meta`} role="status" data-testid="viewing-project-pending">Đang đổi project…</p>
-      ) : null}
-      {selection.pending ? null : shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
-      {!selection.pending && kind === "empty" ? (
+      {kind !== "empty" ? <InboxFilters q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} /> : null}
+      {shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
+      {kind === "empty" ? (
         <div className={styles.empty}>
           <IconInbox size={28} strokeWidth={1.25} />
           <p className="t-body-strong" data-testid="inbox-empty">Chưa có issue nào.</p>
           <p className={`${styles.muted} t-meta`}>Issue sẽ hiện ở đây khi app tải nội dung của issue từ board.</p>
         </div>
       ) : null}
-      {!selection.pending && copy !== null ? (
+      {copy !== null ? (
         <div className={styles.message} data-testid="inbox-no-results" data-reason={shown.q !== "" ? "search" : "state"}>
           <IconSearch size={28} strokeWidth={1.25} />
           <p className="t-body-strong">{copy.title}</p>
@@ -115,7 +98,7 @@ function Body({ data, filters, search, panelIssue, busy, selection, onQChange, o
           {copy.showAll ? <Button variant="secondary" data-testid="inbox-no-results-show-all" onClick={showAll}>Xem Tất cả</Button> : null}
         </div>
       ) : null}
-      {!selection.pending && kind === "list" ? (
+      {kind === "list" ? (
         <>
           <p className={`${styles.sub} t-meta`}>Issue đã tải nội dung, mới cập nhật trước.</p>
           {data.total > data.issues.length ? (
