@@ -95,3 +95,28 @@ describe("029 D-14 harness identity", () => {
     expect(await deps.identity.logIn.logIn("fake-user", DEFAULT_PASSWORD, "10.0.0.1")).toMatchObject({ ok: true });
   });
 });
+
+describe("058 AC-13 harness dọn link mời", () => {
+  const addInvite = (deps: ReturnType<typeof buildDeps>) =>
+    deps.storage.raw
+      .prepare("INSERT INTO invite_link (token, grants, created_by, created_at) VALUES ('t', '[]', 1, '2026-12-10T01:00:00.000Z')")
+      .run();
+
+  it("clear xoá invite_link trước user_account, không lỗi khoá ngoại", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    addInvite(deps);
+    expect(count(deps, "invite_link")).toBe(1);
+    const res = await post(app, "/clear");
+    expect(res.status).toBe(200);
+    expect(count(deps, "invite_link")).toBe(0);
+  });
+
+  it("/__test__/reset không còn link mời", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    addInvite(deps);
+    await app.request("/__test__/reset", { method: "POST" });
+    expect(count(deps, "invite_link")).toBe(0);
+  });
+});

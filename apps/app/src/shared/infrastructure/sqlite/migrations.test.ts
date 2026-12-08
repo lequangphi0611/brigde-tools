@@ -309,3 +309,21 @@ describe("030 AC-4 migration 0014 tool-project-grants", () => {
     expect(() => db.raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (1, 'translator', 'org:a/1')").run()).not.toThrow();
   });
 });
+
+describe("058 AC-3 migration 0015 invite-links", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 14: bảng rỗng, dữ liệu cũ không đổi, user_version = 15", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(14));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO user_session (token_hash, user_id, created_at, expires_at) VALUES ('x', 1, 't', 'u')").run();
+    const tables = ["user_account", "user_session", "user_tool_grant", "user_project_grant"];
+    const before = tables.map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(15))).toEqual([15]);
+    expect(db.schemaVersion()).toBe(15);
+    expect(db.raw.prepare("SELECT count(*) n FROM invite_link").get()).toEqual({ n: 0 });
+    expect(tables.map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+  });
+});
