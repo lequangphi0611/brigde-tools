@@ -369,6 +369,23 @@ AC-19, thủ công, không chặn merge. Máy Windows thật đang chạy bản 
 | 4 | `pnpm -s service restart`, mở lại `/` rồi `/backlog` | Cả hai màn vẫn hiện project thứ hai (lưu ở server) |
 | 5 | Mở một link cũ `/?project=<seq>` hợp lệ | URL được bỏ `project=`, project đang xem đổi theo |
 
+## Kiểm đăng nhập (029, AC-30)
+
+Thủ công, không chặn merge. Máy Windows thật đang chạy bản trước 029 (có project, đã chọn project đang xem khác `seq` 1), cài bằng service. Không gõ lại tên project, owner hay URL vào file này.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 029 (CLI của bản cũ) | Deploy OK, không tự rollback (CLI cũ dò `/api/status/summary` từ loopback vẫn qua); `app.log` có `[auth] STATE setup_required` |
+| 2 | Mở `http://localhost:4317` | Chuyển tới `/setup`, username điền sẵn login `gh`; tạo admin; Inbox hiện đúng project đã chọn trước nâng cấp; `app.log` có `[auth] SETUP user=1` |
+| 3 | Ghi `from=` ở dòng `[auth] LOGIN_FAIL` (đăng nhập sai một lần) | Địa chỉ socket là `127.0.0.1` hay `::ffff:127.0.0.1` (xác nhận cách nhận máy server) |
+| 4 | Bấm một toast bản dịch mới | Trình duyệt mở trang issue, không hỏi đăng nhập (cookie `SameSite=Lax` được gửi khi điều hướng cấp cao nhất) |
+| 5 | `pnpm -s service restart`, mở lại | Vẫn đăng nhập |
+| 6 | `bridge-tools.cmd rollback` (CLI 029 dò app trước 029) rồi `deploy` lại | Cả hai OK; DB rollback theo `RollbackDbPlan` (`user_version` 13 > 12 → khôi phục bản sao, cảnh báo mất tài khoản vừa tạo); deploy lại thì `/setup` lại |
+| 7 | Mở `http://<IP LAN của máy>:4317` từ chính máy đó | Host bị chặn như trước (chưa mở LAN, 032) |
+| 8 | Đo thời gian đăng nhập (`LOGIN` so với lúc bấm) | `scrypt` `N=2^15` khoảng 50–150 ms; > 300 ms thì giảm `N` (chuỗi băm tự mô tả, không cần migration) |
+| 9 | Thử mục "Quên mật khẩu" ở `docs/operations/README.md` trên DB thật | App về `setup_required`, tạo lại admin được |
+| 10 | Chạy `gh api user --jq .login` và so với quy tắc username (1–39 ký tự chữ, số, `-`, `_`) | Login hợp lệ; nếu GHES trả dạng khác (vd. có `.`), báo để nới quy tắc `parseUsername` |
+
 ## Kiểm trang tình trạng (009)
 
 Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` và `config/claude-cli.local.json` như mục "Kiểm hàng đợi dịch"). Mở `http://localhost:4317/status`. Gõ lại **chỉ** các dòng `[check]` và kết luận ngắn, không gõ login, host, đường dẫn. Kết quả của các mục "Cần kiểm chứng" #1, #2, #4 trong `docs/features/009-status-page/spec.md` ghi vào `docs/spikes/` (hoặc cuối file này) rồi cập nhật spec và `fake-gh.mjs` nếu khác dự đoán.

@@ -75,7 +75,9 @@ Mọi hệ ngoài đi qua port, domain không thấy JSON của GitHub hay stdou
 
 ## Bảng kiểm Windows
 
-Kiểm trên máy Windows thật theo `docs/spikes/diagnose.md`, theo mục: kiểm adapter GitHub, dịch thử một issue, poller, nhiều project, project đang xem (048), wizard thêm project, backlog, hàng đợi dịch, dừng và tạm dừng (kill cây process trên Windows, ADR-0020), toast issue mới, Dịch ngay và mở issue bằng URL, trang tình trạng và log ra file, chạy nền (W0–W14), deploy (D0–D14). Toast và `github-check` đã kiểm trên Windows; các mục còn lại kiểm khi vận hành. Spike M0 là mốc trong `docs/product/roadmap.md`.
+**Người dùng và người xem (029).** Mọi màn của translator nằm sau cổng phiên của nền tảng (`/login`, `/setup`, `/account` thuộc shell, không thuộc tool). Người xem của mỗi request là `user:<id>` của người dùng đăng nhập (`currentViewer`), nên project đang xem là lựa chọn riêng từng người; lựa chọn cũ của `local` chuyển sang admin đầu tiên. Toast mở `http://localhost:<cổng>/issues/<id>`; chưa đăng nhập thì thấy `/login` rồi quay lại đúng trang. Tool không import context danh tính, chỉ nhận người xem qua `viewerOf`.
+
+Kiểm trên máy Windows thật theo `docs/spikes/diagnose.md`, theo mục: kiểm adapter GitHub, dịch thử một issue, poller, nhiều project, project đang xem (048), đăng nhập (029), wizard thêm project, backlog, hàng đợi dịch, dừng và tạm dừng (kill cây process trên Windows, ADR-0020), toast issue mới, Dịch ngay và mở issue bằng URL, trang tình trạng và log ra file, chạy nền (W0–W14), deploy (D0–D14). Toast và `github-check` đã kiểm trên Windows; các mục còn lại kiểm khi vận hành. Spike M0 là mốc trong `docs/product/roadmap.md`.
 
 ## Dòng log
 
@@ -83,7 +85,7 @@ Tiền tố `[poll]`, `[queue]`, `[translate]`, `[toast]`, `[check]`, `[projects
 
 ## ADR liên quan
 
-0003 Claude CLI runner, 0005 toast PowerShell, 0008 lưu trữ, 0009 cache dịch, 0010 gateway `gh`, 0011 event đồng bộ, 0012 hàng đợi dịch, 0013 read model cho UI, 0014 markdown không tin cậy, 0015 khoá một instance, 0016 toast ghi rồi gửi, 0017 shell nhiều tool, 0018 tải issue theo yêu cầu, 0019 kiểm môi trường, 0020 huỷ và tạm dừng hàng đợi, 0021 nhiều project, 0022 thẻ issue từ board, 0023 thêm project từ UI, 0024 lọc và tìm, 0025 panel issue, 0026 chạy nền, 0027 deploy, 0029 project đang xem theo người xem. Thư mục: `docs/architecture/adr/`. Cấu trúc theo tool: ADR-0028.
+0003 Claude CLI runner, 0005 toast PowerShell, 0008 lưu trữ, 0009 cache dịch, 0010 gateway `gh`, 0011 event đồng bộ, 0012 hàng đợi dịch, 0013 read model cho UI, 0014 markdown không tin cậy, 0015 khoá một instance, 0016 toast ghi rồi gửi, 0017 shell nhiều tool, 0018 tải issue theo yêu cầu, 0019 kiểm môi trường, 0020 huỷ và tạm dừng hàng đợi, 0021 nhiều project, 0022 thẻ issue từ board, 0023 thêm project từ UI, 0024 lọc và tìm, 0025 panel issue, 0026 chạy nền, 0027 deploy, 0029 project đang xem theo người xem, 0030 tài khoản, phiên, thiết lập admin lần đầu. Thư mục: `docs/architecture/adr/`. Cấu trúc theo tool: ADR-0028.
 
 ## Bẫy đã biết
 

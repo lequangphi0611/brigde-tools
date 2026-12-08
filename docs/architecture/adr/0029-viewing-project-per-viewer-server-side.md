@@ -29,3 +29,4 @@ Chọn a.
 - 016 (xoá project): FK `viewing_project.project_id → tracked_project.id` đang bật; phải xoá hàng trỏ tới project bị xoá trước.
 - Inbox không còn chế độ mọi project; issue không còn trên board nào đang theo dõi không hiện ở Inbox (vẫn mở được bằng URL, chuông, toast).
 - Chuông, hàng đợi, `/status`, trang issue không phụ thuộc project đang xem (đã chốt, spec 048 Câu hỏi 2, 4, 5).
+- 029 (đã thực hiện): `currentViewer` trả `user:<id>` của người dùng hiện tại do cổng phiên gắn (không bao giờ rơi về `local`); hàng `local` chuyển sang admin đầu tiên bằng handler Tracking `AdoptLocalViewingProject` nghe `FirstAdminCreated` (không migration; `0012` không đổi). Xem ADR-0030.

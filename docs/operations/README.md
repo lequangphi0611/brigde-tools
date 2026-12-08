@@ -107,6 +107,28 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[launcher]` | `scripts/service/launcher.mjs` | Dòng của launcher trong `service.log` | Kiểm chạy nền (020a) |
 | `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |
 | `[rollback]` | CLI `rollback` | Kết quả quay về bản trước | Kiểm deploy (020b) |
+| `[auth]` | Identity & Access (`server/identity/auth-line.ts`) | `STATE setup_required` (kèm gợi ý mở `http://localhost:<port>/setup` trên máy này) hoặc `STATE ready accounts=<n>` lúc khởi động; `SETUP user=<id>`, `LOGIN user=<id>`, `LOGIN_FAIL reason=invalid_credentials\|too_many_attempts from=<địa chỉ>`, `LOGOUT user=<id>`, `PASSWORD_CHANGED user=<id> revoked=<n>`, `PASSWORD_FAIL user=<id> reason=…`. Không bao giờ có mật khẩu, token, cookie, hash hay username đã gõ khi thất bại | Kiểm đăng nhập (029) |
+
+## Tài khoản và đăng nhập (029)
+
+Từ 029 app đòi đăng nhập cho mọi `/api/*` (trang web chuyển sang `/login`). Poll, dịch, toast chạy nền không đổi.
+
+- **Lần đầu sau khi nâng cấp lên 029:** app chưa có tài khoản nào (log in `[auth] STATE setup_required`). Mở `http://localhost:4317` **trên chính máy chạy app**: trang chuyển tới `/setup`, username điền sẵn login `gh`; đặt mật khẩu (ít nhất 10 ký tự) để tạo admin. Admin chỉ tạo được từ máy server; mở từ máy khác chỉ thấy lời nhắc. Project đang xem đã chọn trước đó được giữ cho admin này.
+- **Luôn mở bằng `http://localhost:4317`** (không dùng `127.0.0.1` hay IP): cookie phiên gắn theo host, nên đăng nhập ở host này không có ở host kia, và toast mở `localhost`. Cookie tên `bt_session_<cổng>` nên bản cài và `pnpm dev` không đè nhau. Phiên sống 30 ngày kể từ lúc đăng nhập.
+- **Rủi ro HTTP (đã chấp nhận):** app chỉ phục vụ HTTP, mật khẩu không được mã hoá khi gửi đi. Đặt một mật khẩu chỉ dùng cho Bridge Tools, đừng dùng lại mật khẩu công ty. Đăng nhập sai 5 lần trong 15 phút (theo username + địa chỉ) thì bị chặn tạm.
+- Tự đổi mật khẩu ở trang `/account` (đổi xong mọi phiên khác bị đăng xuất).
+
+### Quên mật khẩu
+
+Chưa có lệnh đặt lại trong app (sẽ có ở story 060). Lối tạm, **chỉ làm trên máy chạy app**: dừng app, xoá hai bảng tài khoản và phiên, chạy lại; app về trạng thái thiết lập và bạn tạo admin mới ở `/setup`.
+
+```powershell
+C:\tools\bridge-tools\bridge-tools.cmd stop
+node --no-warnings -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec('DELETE FROM user_session; DELETE FROM user_account;'); db.close()" "<dataDir>\app.db"
+C:\tools\bridge-tools\bridge-tools.cmd start
+```
+
+Lệnh chỉ xoá `user_session` và `user_account`; project, issue, bản dịch giữ nguyên, và lựa chọn project đang xem của `user:1` được admin mới (id 1) dùng lại. Admin mới phải tạo bằng username GitHub của mình. Đã thử trên DB tạm (còn hai bảng, 0 hàng sau lệnh).
 
 ## Xử lý sự cố
 

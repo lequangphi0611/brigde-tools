@@ -9,7 +9,9 @@ composition-root.ts   # NƠI DUY NHẤT chọn adapter thật/fake (APP_ADAPTERS
 startup.ts, lifecycle.ts, main.ts, main-wiring.ts   # khởi động (khoá instance, config, DB), dừng có thứ tự
 server/app.ts         # Hono: kiểm Host, CSP, /api/health, gọi register<Tool>Api, /__test__ (chỉ fake), file tĩnh web/dist
 server/api-route.ts   # createApiRouter: đăng ký route /api/* kèm { tool, access } (ADR-0017)
-server/viewer.ts      # currentViewer (người xem của request, 048)
+server/viewer.ts      # currentViewer (người xem của request = user:<id> của người dùng hiện tại, 048/029)
+server/identity/      # HTTP nền tảng của danh tính (029): cổng phiên cho /api/* (session-gate.ts), cookie bt_session_<port>, clientAddressOf (địa chỉ socket), identity-api.ts (/api/session, /api/setup, /api/account/password), auth-line.ts (dòng [auth])
+contexts/identity-access/  # context NỀN TẢNG (không thuộc tool nào, không import tools/): tài khoản, mật khẩu scrypt, phiên phía server, thiết lập admin lần đầu, giới hạn đăng nhập sai (domain/application/infrastructure; ADR-0030, doc docs/domain/bounded-contexts/identity-access.md)
 tools/<tool>/         # code của một tool (hiện có: translator). Cấu trúc và luật: ADR-0028
   contexts/<ctx>/     # translator: tracking, translation, notification, operations (kiểm môi trường `gh` + Claude CLI; không bảng, không event)
     domain/           # thuần: kiểu, invariant, hàm quyết định. Không I/O, không Date.now, không import ngoài domain
@@ -27,6 +29,7 @@ shared/               # kernel kỹ thuật mọi tool dùng, không mang nghi�
   testing/            # đồ giả kỹ thuật dùng chung: ControllableClock, RecordingEventBus, clearAllTables
 cli/service/          # CLI nền tảng: cài/chạy nền/deploy/rollback (không import tools/, contexts/)
 test-harness/         # khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP_ADAPTERS=fake
+  identity.ts         # /__test__/identity/* (admin mặc định fake-user + phiên token cố định, xoá/tạo tài khoản và phiên, ghi đè địa chỉ client; 029)
 ```
 
 ## Luật phụ thuộc (DDD)
@@ -65,7 +68,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 - Repository adapter `sqlite-<x>-repository.ts` nằm trong `infrastructure/` của context sở hữu bảng. Context không đọc bảng của context khác.
 - Test repository chạy trên SQLite `:memory:` thật (`openAppStorage`), không mock DB.
 
-**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`, `[storage]`; ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`; `[deploy]`, `[rollback]` do CLI `deploy`/`rollback` in). Bảng ý nghĩa từng tiền tố: `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
+**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`, `[storage]`, `[auth]` (đăng nhập, 029); ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`; `[deploy]`, `[rollback]` do CLI `deploy`/`rollback` in). Bảng ý nghĩa từng tiền tố: `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
 
 ## HTTP API (`tools/<tool>/http/`, `server/app.ts`)
 - Route của tool nằm ở `tools/<tool>/http/<tool>-api.ts`: `register<Tool>Api(api, deps, viewerOf)` (mẫu `tools/translator/http/translator-api.ts`); `server/app.ts` chỉ thêm một dòng gọi và truyền `currentViewer`. Tool chỉ import `server/api-route.ts`.
@@ -74,7 +77,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 - **Route `access: "write"` bắt buộc `Content-Type: application/json`** (kiểm trong `createApiRouter`, không tự kiểm ở từng route): thiếu hoặc sai kiểu thì `415 { error: "unsupported_media_type" }` và handler không chạy. Form HTML không gửi được kiểu này mà không preflight CORS (server không trả header CORS), nên đây là cách chặn CSRF rẻ tới khi có auth (ADR-0017 "Để mở"). Client luôn gửi header này kể cả body `{}`; test route ghi phải gửi `content-type: application/json`.
 - Lỗi trả JSON `{ error: "<mã_snake_case>" }` với status đúng nghĩa (404 `issue_not_found`, 400 `invalid_input`…). `/api/*` không khớp route nào trả JSON 404 (không rơi xuống `index.html`).
 - **Không đổi URL API đã có** (`/api/issues`, `/api/issues/:id`): e2e đã khoá phụ thuộc vào chúng.
-- **Mọi route `/api/*` đăng ký qua `createApiRouter` (`server/api-route.ts`, ADR-0017)**: `api.route("POST", "/api/…", { tool: "translator", access: "write" }, handler)`. Không gọi `app.get/post` thẳng cho `/api/*`. Helper ném lỗi nếu `GET` không phải `read` hoặc `read` không phải `GET`. `api-route.test.ts` kiểm mọi route Hono dưới `/api/` đều có metadata và giữ bảng route hiện tại (thêm route thì cập nhật bảng trong test). Khi có auth, middleware đọc bảng này. Lọc theo phạm vi project nằm ở `queries/`, nên không được bỏ qua `queries/` cho dữ liệu UI.
+- **Mọi route `/api/*` đăng ký qua `createApiRouter` (`server/api-route.ts`, ADR-0017)**: `api.route("POST", "/api/…", { tool: "translator", access: "write" }, handler)`. Không gọi `app.get/post` thẳng cho `/api/*`. Helper ném lỗi nếu `GET` không phải `read` hoặc `read` không phải `GET`. `api-route.test.ts` kiểm mọi route Hono dưới `/api/` đều có metadata và giữ bảng route hiện tại (thêm route thì cập nhật bảng trong test). Cổng phiên (029, `server/identity/session-gate.ts`) đọc bảng này: route không khai `public: true` (chỉ `tool: "app"`) đòi phiên hợp lệ, không thì `401 unauthenticated`/`setup_required`; người dùng hiện tại gắn vào context để `currentViewer` đọc. Dòng `[auth]` không bao giờ in mật khẩu, token, cookie, hash hay username đã gõ khi thất bại. Lọc theo phạm vi project nằm ở `queries/`, nên không được bỏ qua `queries/` cho dữ liệu UI.
 - Giữ middleware kiểm `Host` và CSP cho mọi response (ADR-0014). Allowlist Host chỉ mở rộng **cùng lúc** với auth.
 
 ## Test
@@ -84,5 +87,5 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 - Không sửa `e2e/specs/**`, không chạy `pnpm e2e:lock` (xem CLAUDE.md gốc).
 
 ## Khi thêm…
-- **Context mới của một tool:** `tools/<tool>/contexts/<ctx>/{domain,application,infrastructure}`, doc `docs/domain/bounded-contexts/<ctx>.md`, cập nhật `context-map.md`. Context nền tảng (vd Identity/Access cho auth) ở `contexts/<ctx>/` gốc (thư mục chưa có file, tạo khi cần; không import `tools/`).
+- **Context mới của một tool:** `tools/<tool>/contexts/<ctx>/{domain,application,infrastructure}`, doc `docs/domain/bounded-contexts/<ctx>.md`, cập nhật `context-map.md`. Context nền tảng (vd Identity/Access cho auth) ở `contexts/<ctx>/` gốc (đã có `identity-access`, 029; không import `tools/`).
 - **Tool mới trong shell:** route khai báo `tool: "<id>"`; đặt file theo `tools/<tool>/{contexts,queries,http,shared,cli,test-harness}`, thêm `register<Tool>Api` trong `http/` và một dòng gọi trong `server/app.ts`, harness `<tool>Harness` mount trong `test-harness/routes.ts`. Luật và lý do: ADR-0028. Hướng dẫn tool: `docs/product/tools/<tool>/README.md`.

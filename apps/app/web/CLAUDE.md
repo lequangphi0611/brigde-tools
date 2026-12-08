@@ -14,7 +14,8 @@ src/
     router.test.ts        # khoá URL và cách mã hoá id (toast ADR-0005 phụ thuộc)
     tool-registry.ts      # danh sách tool theo thứ tự sidebar
     query-client.ts       # mặc định TanStack Query (retry: false…)
-    shell/                # AppShell (layout gốc), Sidebar (dựng từ registry)
+    shell/                # AppShell (layout gốc; /setup và /login không có sidebar), Sidebar (dựng từ registry + khối người dùng)
+    identity/             # danh tính nền tảng (029): trang /setup, /login, /account, guard phiên của rootRoute (session-guard.ts, root-guard.ts), safe-redirect.ts, session-expiry.ts (401 giữa chừng → /login), UserBlock (sidebar)
     NotFoundPage.tsx
   tools/<tool-id>/
     tool.ts               # ToolDefinition: id, name, icon, nav, bell?, sidebarHeader? (ô đầu sidebar, 048)
@@ -29,7 +30,7 @@ src/
     shared/               # chỉ khi ≥ 2 feature của cùng tool cần
   shared/
     ui/                   # primitive theo design system (danh sách bên dưới)
-    api/                  # getJson/FetchResult, Polled + usePolledQuery
+    api/                  # getJson/FetchResult, Polled + usePolledQuery, session-expiry (bọc fetch: 401 unauthenticated/setup_required → callback do app/identity đăng ký)
     router/               # rootRoute dùng chung, kiểu ToolDefinition
     lib/                  # hàm thuần không thuộc tool nào (format-time)
   styles/                 # tokens.json → tokens.css (sinh bằng pnpm tokens), base.css (reset, [hidden])
@@ -54,6 +55,7 @@ src/
 - **Không đổi URL đã có** (`/`, `/issues/$id`): toast và e2e đã khoá phụ thuộc vào chúng. Id luôn được mã hoá như `encodeURIComponent` (đã có test).
 - Bộ lọc, tab, bước wizard để trên **search params** (validate bằng `zod` qua `validateSearch`), không lưu song song trong state.
 - Redirect/guard (vd. chưa có project → onboarding ở 022) đặt trong `beforeLoad` của route, không đặt trong `useEffect`.
+- **Guard phiên (029)** chạy đầu tiên cho mọi điều hướng, đăng ký bằng `setRootGuard` ở `app/router.tsx` (`rootRoute` ở `shared/` không import `app/`): đọc `GET /api/session` (đã đăng nhập thì dùng cache, còn lại hỏi lại), `setup_required` → `/setup`, `anonymous` → `/login?redirect=…`, đã đăng nhập mà vào `/login`/`/setup` → `redirect` hợp lệ hoặc `/`; lỗi mạng cho qua. `redirect` luôn qua `safeRedirect`. Mọi lời gọi ghi (kể cả `DELETE /api/session`) gửi `Content-Type: application/json`. Feature của tool không tự xử lý 401: `shared/api/session-expiry.ts` lo.
 
 ## Dữ liệu (TanStack Query)
 - Component không gọi `fetch`. Đọc: hook của feature → `api.ts`. Query key khai báo ở `api.ts`, bắt đầu bằng id tool: `["translator", "issue-page", id]`.
@@ -81,7 +83,7 @@ src/
 |---|---|
 | `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó |
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
-| `Notice` | hộp thông báo trong trang (`default` / `error`), có `title`, `actions` |
+| `Notice` | hộp thông báo trong trang (`default` / `error` / `warning` / `success`), có `title`, `actions` |
 | `Button` | nút `primary` / `secondary` / `ghost`, mặc định `type="button"` |
 | `IconLink` | như `IconButton` nhưng là `<a href>` (điều hướng), vd. "Mở trang đầy đủ" của panel. Ngoại lệ quy tắc hai lần: mới một nơi dùng, giữ ở `shared/ui` vì cùng họ `IconButton` (designer yêu cầu) |
 | `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy` |
