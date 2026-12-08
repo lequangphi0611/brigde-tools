@@ -1,6 +1,7 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { NavBadge, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import { IconPause, IconWarn } from "../../shared/ui/Icons.tsx";
+import { UserBlock } from "../identity/UserBlock.tsx";
 import { Bell } from "./Bell.tsx";
 import styles from "./Sidebar.module.css";
 
@@ -107,6 +108,7 @@ export function Sidebar({ tools }: SidebarProps) {
           })}
         </ul>
       </nav>
+      <UserBlock />
     </div>
   );
 }

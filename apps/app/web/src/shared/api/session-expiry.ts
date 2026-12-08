@@ -1,0 +1,35 @@
+/**
+ * Phiên mất hiệu lực giữa chừng (029, D-13): mọi lời gọi `/api/*` nhận `401` có mã `unauthenticated` hoặc `setup_required`
+ * → báo cho `app/` (đăng ký callback; `shared/` không import `app/`). Một chỗ duy nhất nên mọi `fetch` của feature đều được phủ.
+ */
+export type SessionLost = "unauthenticated" | "setup_required";
+
+/** Mã lỗi 401 của cổng phiên; `null` nếu không phải mất phiên (vd. `invalid_credentials` của đăng nhập, mã lạ, JSON hỏng). */
+export function sessionLostReason(status: number, body: unknown): SessionLost | null {
+  if (status !== 401 || typeof body !== "object" || body === null) return null;
+  const code = (body as { error?: unknown }).error;
+  return code === "unauthenticated" || code === "setup_required" ? code : null;
+}
+
+let handler: ((reason: SessionLost) => void) | null = null;
+let installed = false;
+
+export function onSessionLost(cb: (reason: SessionLost) => void): void {
+  handler = cb;
+}
+
+/** Bọc `fetch` toàn cục một lần: đọc bản sao của phản hồi 401 để nhận ra mất phiên, không đụng tới phản hồi trả về. */
+export function installSessionExpiryInterceptor(): void {
+  if (installed) return;
+  installed = true;
+  const original = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = async (...args: Parameters<typeof fetch>): Promise<Response> => {
+    const res = await original(...args);
+    if (res.status === 401) {
+      const body: unknown = await res.clone().json().catch(() => null);
+      const reason = sessionLostReason(res.status, body);
+      if (reason !== null) handler?.(reason);
+    }
+    return res;
+  };
+}

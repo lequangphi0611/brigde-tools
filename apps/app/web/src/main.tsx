@@ -6,7 +6,10 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { queryClient } from "./app/query-client.ts";
+import { installSessionExpiry } from "./app/identity/session-expiry.ts";
 import { router } from "./app/router.tsx";
+
+installSessionExpiry(router, queryClient);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

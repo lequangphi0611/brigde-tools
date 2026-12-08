@@ -1,10 +1,13 @@
-import { Outlet } from "@tanstack/react-router";
+import { Outlet, useLocation } from "@tanstack/react-router";
 import { tools } from "../tool-registry.ts";
 import { Sidebar } from "./Sidebar.tsx";
 import styles from "./AppShell.module.css";
 
 /** Layout gốc của "Bridge Tools": sidebar trái (dựng từ tool registry) + vùng nội dung của route (`PageLayout`). */
 export function AppShell() {
+  const { pathname } = useLocation();
+  // /setup và /login vẽ không có sidebar (029).
+  if (pathname === "/setup" || pathname === "/login") return <Outlet />;
   return (
     <div className={styles.app}>
       <div className={styles.shell}>

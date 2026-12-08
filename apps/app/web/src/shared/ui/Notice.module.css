@@ -6,3 +6,8 @@
 .warning { background: var(--status-warning-bg); color: var(--ink); }
 .warning .title { color: var(--status-warning); }
 .flush { margin-bottom: 0; }
+.success { background: var(--status-ok-bg); color: var(--ink); }
+.success .title { color: var(--status-ok); }
+.withIcon { display: flex; gap: var(--space-2); align-items: flex-start; }
+.withIcon > svg { flex: none; margin-top: 5px; color: var(--status-ok); }
+.body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }

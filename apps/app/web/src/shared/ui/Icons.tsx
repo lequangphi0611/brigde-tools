@@ -141,3 +141,16 @@ export const IconSwap = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M2.5 5.5h10l-2.5-2.5M13.5 10.5h-10l2.5 2.5" />
   </svg>
 );
+
+export const IconUser = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <circle cx="8" cy="5.5" r="2.5" />
+    <path d="M3 13.5c.5-2.4 2.5-3.5 5-3.5s4.5 1.1 5 3.5" />
+  </svg>
+);
+
+export const IconLogout = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M10 5l3 3-3 3M13 8H6" />
+  </svg>
+);

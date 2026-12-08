@@ -1,0 +1,65 @@
+import type { QueryClient } from "@tanstack/react-query";
+
+/** DTO khai báo lại từ `GET /api/session` (khớp server; web không import server). */
+export type SessionDto =
+  | { readonly state: "setup_required"; readonly setupAllowedHere: boolean }
+  | { readonly state: "anonymous" }
+  | { readonly state: "authenticated"; readonly user: UserDto };
+
+export interface UserDto {
+  readonly username: string;
+  readonly role: "admin" | "member";
+}
+
+/** `GET /api/setup` (200). 409 `already_set_up` được trả riêng. */
+export interface SetupInfoDto {
+  readonly allowedHere: boolean;
+  readonly suggestedUsername: string | null;
+}
+
+export const sessionQueryKey = ["app", "session"] as const;
+export const setupInfoQueryKey = ["app", "setup-info"] as const;
+
+/** Kết quả lời gọi ghi/đọc: `code` là mã lỗi của server (`error`), `"network"` khi mạng/5xx/JSON hỏng. */
+export type CallResult<T> =
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly status: number; readonly code: string; readonly retryAfterSec: number | null };
+
+async function call<T>(method: string, url: string, body: unknown, pick: (json: unknown) => T): Promise<CallResult<T>> {
+  try {
+    const res = await fetch(url, {
+      method,
+      // Mọi lời gọi ghi (kể cả DELETE) bắt buộc JSON (415 nếu thiếu).
+      headers: method === "GET" ? { accept: "application/json" } : { "content-type": "application/json", accept: "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const json: unknown = res.status === 204 ? null : await res.json().catch(() => null);
+    if (res.ok) return { ok: true, data: pick(json) };
+    const obj = (typeof json === "object" && json !== null ? json : {}) as { error?: unknown; retryAfterSec?: unknown };
+    const known = res.status < 500 && typeof obj.error === "string";
+    return {
+      ok: false,
+      status: res.status,
+      code: known ? (obj.error as string) : "network",
+      retryAfterSec: typeof obj.retryAfterSec === "number" ? obj.retryAfterSec : null,
+    };
+  } catch {
+    return { ok: false, status: 0, code: "network", retryAfterSec: null };
+  }
+}
+
+export const fetchSession = (): Promise<CallResult<SessionDto>> => call("GET", "/api/session", undefined, (j) => j as SessionDto);
+export const fetchSetupInfo = (): Promise<CallResult<SetupInfoDto>> => call("GET", "/api/setup", undefined, (j) => j as SetupInfoDto);
+export const postSetup = (username: string, password: string): Promise<CallResult<{ user: UserDto }>> =>
+  call("POST", "/api/setup", { username, password }, (j) => j as { user: UserDto });
+export const postLogin = (username: string, password: string): Promise<CallResult<{ user: UserDto }>> =>
+  call("POST", "/api/session", { username, password }, (j) => j as { user: UserDto });
+export const deleteSession = (): Promise<CallResult<null>> => call("DELETE", "/api/session", {}, () => null);
+export const putPassword = (currentPassword: string, newPassword: string): Promise<CallResult<null>> =>
+  call("PUT", "/api/account/password", { currentPassword, newPassword }, () => null);
+
+/** Đặt phiên vào cache sau khi đăng nhập/thiết lập thành công (guard dùng lại, không gọi lại server). */
+export function setAuthenticated(client: QueryClient, user: UserDto): void {
+  const session: SessionDto = { state: "authenticated", user };
+  client.setQueryData<SessionDto>(sessionQueryKey, session);
+}
