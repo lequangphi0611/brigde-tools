@@ -100,6 +100,7 @@ describe("luật tầng: shared / nền tảng / tool (ADR-0028)", () => {
   });
 
   it("L2 contexts/ (nền tảng) không import tools/", () => {
+    expect(violations((from, to) => inDir(from, "contexts") && inDir(to, "tools"))).toEqual([]);
   });
 
   it("L3 tools/ không import contexts/ gốc", () => {
@@ -139,6 +140,12 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
         return inDir(to, "shared/infrastructure") || /(^|\/)(queries|http|test-harness)\//.test(to);
       }),
     ).toEqual([]);
+  });
+
+  it("ngoại lệ L1 của domain-event.ts chỉ gồm `import type`", () => {
+    const lines = readFileSync(path.join(SRC, L1_EXCEPTION_FROM), "utf8").split("\n").filter((l) => l.includes(L1_EXCEPTION_TO_PREFIX));
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.filter((l) => !l.startsWith("import type "))).toEqual([]);
   });
 
   // L8, L9 chỉ áp cho file không phải test: test tích hợp của use case/adapter được dựng sqlite thật và đọc chéo context để seed dữ liệu.

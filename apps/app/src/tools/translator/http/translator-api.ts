@@ -70,7 +70,6 @@ export interface TranslatorApiDeps {
   addProject: (input: AddProjectInput) => AddProjectResult;
   /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
   selectViewingProject: (viewer: ViewerId, seq: number) => SelectViewingProjectResult;
-  /** Kiểm môi trường (009): `POST /api/status/checks`. */
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
   checkEnvironment: (options?: { shouldLog?: () => boolean }) => Promise<EnvironmentReport>;
 }

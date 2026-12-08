@@ -15,6 +15,7 @@ Trạng thái: **chưa có code** (lộ trình đã duyệt, story từ 036). Fi
 - Backend: `apps/app/src/tools/prompt-coach/{contexts/coaching,queries,http,shared,cli,test-harness}`; route khai báo `{ tool: "prompt-coach", access }` qua `createApiRouter`.
 - Docs: `docs/product/tools/prompt-coach/`; context Coaching sẽ thêm doc ở `docs/domain/bounded-contexts/` và dòng trong `docs/domain/context-map.md` (cột Tool = `prompt-coach`).
 - Dùng chung với tool khác thì đưa xuống `apps/app/src/shared/` hoặc `contexts/` gốc của `apps/app/src` (nền tảng, tạo khi cần); tool này không import `tools/translator`.
+- Mẫu nối route `/api/*`: hàm `register<Tool>Api(api, deps, viewerOf)` như `apps/app/src/tools/translator/http/translator-api.ts`, gọi từ `apps/app/src/server/app.ts`.
 
 ## Tìm spec của tool
 
