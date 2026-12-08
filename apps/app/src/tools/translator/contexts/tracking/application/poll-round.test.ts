@@ -83,7 +83,7 @@ class Env {
   }
 }
 const kinds = (es: ReturnType<Env["take"]>) =>
-  es.map((e) => (e.type === "ContentChanged" ? `CC:${e.issueId}:${e.reason}:${e.projectId}` : `ID:${e.issueId}:${e.projectId}`));
+  es.map((e) => (e.type === "ContentChanged" ? `CC:${e.issueId}:${e.reason}:${e.projectId}` : e.type === "IssueDiscovered" ? `ID:${e.issueId}:${e.projectId}` : e.type));
 const statuses = (r: { projects: readonly { report: PollReport }[] }) => r.projects.map((p) => p.report.status);
 
 let env: Env;
