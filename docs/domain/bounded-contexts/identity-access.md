@@ -2,7 +2,7 @@
 
 Vị trí: `contexts/identity-access/{domain,application,infrastructure}` (dưới `apps/app/src`, tạo ở 029) (context **nền tảng**, mọi tool dùng; ADR-0028). HTTP: `server/identity/` (dưới `apps/app/src`, tạo ở 029). Quyết định: ADR-0030 (Proposed). Spec: `docs/features/029-accounts-login-sessions/spec.md`.
 
-Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058/059; màn Thành viên 033; khôi phục mật khẩu 060.
+Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058 (phía admin, ADR-0032 Proposed, spec `docs/features/058-admin-area-invite-links/spec.md`) / 059 (tạo tài khoản qua link); màn Thành viên 033; khôi phục mật khẩu 060.
 
 ## Model
 - `UserAccount` (aggregate): `{ id: UserId, username, usernameKey, role: "admin" | "member", passwordHash, createdAt, passwordChangedAt, lastLoginAt | null }`.
@@ -72,3 +72,35 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - `GET /api/session` (`authenticated`) thêm `access.tools`; `POST /api/session`, `POST /api/setup` trả cùng khối.
 - Route `self`: `DELETE /api/session`, `PUT /api/account/password`, `PUT /api/viewing-project` (translator, kiểm project thuộc phạm vi khi ghi).
 - Translator nhận phạm vi qua tham số `projectScopeOf` của `registerTranslatorApi` (không import context này).
+
+## Link mời (058, draft, ADR-0032 Proposed)
+
+### Model
+- `Invite` (aggregate, bảng `invite_link`, migration `0015`): `{ id: InviteId, token, grants: ToolGrant[], createdBy: UserId, createdAt, expiresAt | null, stoppedAt | null, stoppedBy | null }`. Không có vai trò.
+- **Quyền mẫu** `grants`: `checkInviteTemplate(input, catalog, projectsOf)` = `checkToolGrants` + `invite_needs_tool` (rỗng) + `invite_needs_project` (tool theo project mà không project nào) + `project_not_found` (project không đang theo dõi lúc tạo). Lưu JSON đã chuẩn hoá.
+- **Hạn dùng**: `expiresInDays` 1–90 hoặc `null`; `expiresAtOf(createdAt, days)`.
+- **Trạng thái** `inviteStatusAt(invite, now)`: `stopped` (ưu tiên) | `expired` (`now ≥ expiresAt`) | `active`. `stopDecision`: chỉ `active` dừng được.
+- **Token** 32 byte base64url, `UNIQUE`, lưu rõ. **Địa chỉ link mời** dựng ở HTTP từ `inviteBaseUrl()`, không lưu.
+
+### Invariant
+- Link không sửa được; thay đổi duy nhất là dừng mời, một chiều, một lần, chỉ khi `active`.
+- Link không bao giờ cấp admin: không có trường vai trò; API tạo từ chối trường lạ (`invalid_input`); tài khoản tạo qua link luôn là `member` (059).
+- Quyền mẫu có ít nhất một tool; tool theo project có ít nhất một project đang theo dõi lúc tạo.
+- Token và URL không bao giờ vào log; API chỉ trả URL cho admin và chỉ khi link `active`.
+- Dừng hay hết hạn không ảnh hưởng tài khoản đã tạo qua link (quyền là mẫu, GATE 4).
+
+### Use case
+- `CreateInvite.create(createdBy, { tools, expiresInDays })` → `{ invite }` | `invite_needs_tool` | `invite_needs_project` | `project_not_found` | mã của `checkToolGrants`.
+- `StopInvite.stop(id, by)` → ok | `invite_not_found` | `invite_not_active`.
+- `ListInvites.list()` → mới nhất trước, kèm trạng thái tại `Clock`, username người tạo, project kèm tên/`tracked`.
+- `ListGrantableTools.list()` → danh mục tool cấp được kèm project chọn được.
+- 059 thêm: tra link bằng token, tạo tài khoản `member`, chép quyền mẫu bằng `SetUserAccess`.
+
+### Ports
+- `InviteRepository` (SQLite, `invite_link`): `add`, `findById`, `list`, `markStopped` (059 thêm `findByToken`).
+- `InviteTokens.generate()` (adapter `node:crypto`).
+- `GrantableProjectCatalog.projectsOf(tool)`: project chọn được của tool; adapter ở `server/identity/` bọc nguồn đọc của tool theo cấu trúc (translator: `TrackingRepository.listProjects()`, project đang theo dõi), lắp ở composition root như `ServerGitHubLogin`.
+
+### HTTP (tool hệ thống `admin`)
+- `GET /api/admin/grantable-tools`, `GET /api/admin/invites` (`read`); `POST /api/admin/invites`, `POST /api/admin/invites/:id/stop` (`write`). Member → `403 forbidden` (tool hệ thống, 030). Không có route sửa/xoá.
+- Log `[auth] INVITE_CREATED invite=… by=… tools=… projects=<số> expires=<ISO|never>`, `[auth] INVITE_STOPPED invite=… by=…`.
