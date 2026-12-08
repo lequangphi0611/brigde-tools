@@ -87,4 +87,8 @@ export interface TrackingRepository {
   countUnread(): number;
   /** Đánh dấu đã đọc mọi issue chưa đọc mà `markRead(state, upTo)` cho phép (bản dịch mới hơn `upTo` thì giữ). Trả số issue đã đổi. */
   markAllRead(upTo: string): number;
+  /** Chỉ đọc (048): id project đang xem đã lưu của người xem; `null` khi chưa chọn. Không kiểm project còn theo dõi (đó là việc của `resolveViewingProject`). */
+  getViewingProject(viewer: string): string | null;
+  /** Upsert lựa chọn của người xem (một hàng mỗi người xem); `projectId` phải có trong `tracked_project` (FK), không thì ném. `selectedAt` là ISO UTC từ `Clock`. */
+  saveViewingProject(viewer: string, projectId: string, selectedAt: string): void;
 }

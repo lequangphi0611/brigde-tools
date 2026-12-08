@@ -170,6 +170,17 @@ export class SqliteTrackingRepository implements TrackingRepository {
       .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
   }
 
+  getViewingProject(viewer: string): string | null {
+    const row = this.db.raw.prepare("SELECT project_id FROM viewing_project WHERE viewer_id = ?").get(viewer) as { project_id: string } | undefined;
+    return row?.project_id ?? null;
+  }
+
+  saveViewingProject(viewer: string, projectId: string, selectedAt: string): void {
+    this.db.raw
+      .prepare("INSERT INTO viewing_project (viewer_id, project_id, selected_at) VALUES (?, ?, ?) ON CONFLICT (viewer_id) DO UPDATE SET project_id = excluded.project_id, selected_at = excluded.selected_at")
+      .run(viewer, projectId, selectedAt);
+  }
+
   removeProject(id: string, at: string): void {
     this.db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run(at, id);
   }

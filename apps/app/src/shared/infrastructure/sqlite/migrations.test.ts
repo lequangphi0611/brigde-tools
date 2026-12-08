@@ -235,3 +235,20 @@ describe("023 AC-2 migration 0011 issue_card", () => {
     expect(runMigrations(db, upTo(11))).toEqual([11]);
   });
 });
+
+describe("048 AC-2 migration 0012 viewing_project", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 11: bảng rỗng, dữ liệu cũ không đổi", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(11));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq) VALUES ('org:a/1', 'a', 'org', 1, 1)").run();
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq) VALUES ('org:a/2', 'a', 'org', 2, 2)").run();
+    const before = db.raw.prepare("SELECT * FROM tracked_project").all();
+    expect(runMigrations(db, upTo(12))).toEqual([12]);
+    expect(db.schemaVersion()).toBe(12);
+    expect(db.raw.prepare("SELECT count(*) n FROM viewing_project").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT * FROM tracked_project").all()).toEqual(before);
+  });
+});
