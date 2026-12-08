@@ -1,6 +1,6 @@
 # 048 — Một project đang xem, dùng chung cho mọi màn
 
-- Trạng thái: done
+- Trạng thái: approved
 - Tool: translator
 - Context: Tracking (thuật ngữ mới **Người xem**, **Project đang xem**, **Project xem được**; bảng `viewing_project`, migration `0012`; read model `IssueListQuery`, `BacklogQuery`); HTTP: `PUT /api/viewing-project`, đổi nghĩa "vắng `project`" của `GET /api/issues` và `GET /api/backlog`; web: Inbox `/`, Backlog `/backlog`, wizard thêm project (013b)
 - Cần UI: có (bộ chọn project bỏ "Mọi project", trạng thái lỗi khi đổi, copy `inbox-project-not-found` mới; mục UI chờ bước design)
@@ -293,6 +293,38 @@ Bỏ bước design (orchestrator, theo uỷ quyền của user 2026-12-08): tha
 - Copy đã dùng (đọc trong code): `viewing-project-error` = "Không đổi được project: project không còn được theo dõi." (404 `project_not_found`) hoặc "Không đổi được project: app không phản hồi." (lỗi khác); `viewing-project-pending` = "Đang đổi project…".
 - Copy cần duyệt lại: `inbox-project-not-found` dòng 2 và link (hiện "Xem mọi project"; đề xuất "Về project đang xem"). Đổi copy là đổi hành vi đã duyệt.
 - Không thêm heading nào chứa chữ "Inbox" (ràng buộc r3 của 010, smoke).
+
+### Bổ sung (user, 2026-12-08, sau review): bảng thẻ project có radio thay cho `<select>`
+User yêu cầu: chọn project bằng **thẻ lớn có radio**, không dùng `<select>`. User chốt: trên màn chỉ còn **nút gọn**, bấm mở **bảng thẻ** (không đặt thẻ thẳng trên màn, không làm trang riêng); mỗi thẻ hiện **tên + owner/số + số issue chưa đọc**. Hệ quả: re-lock thêm các dòng dùng `selectOption` / `option:checked` trong 010 AC-12, 023 AC-14, 027, 013b, 048 (cùng file đã re-lock của 048, khoá lại một lần trong PR này).
+
+Hợp đồng UI (`data-testid` là hợp đồng, copy chốt):
+- **Nút mở** giữ testid `inbox-project-select` / `backlog-project-select` (để AC "không hiện khi < 2 project" giữ nguyên): `<button aria-haspopup="dialog" aria-expanded>`, nhãn nhìn thấy "Project" (Inbox) / "Board" (Backlog), chữ trên nút = tên project đang xem (`title` hoặc `owner/number`) + dấu ▾. Chỉ hiện khi ≥ 2 project xem được.
+- **Bảng** `viewing-project-picker`: `role="dialog"`, `aria-label="Chọn project"`, neo dưới nút (popover), rộng ~ 26–30rem, cao tối đa theo khung nhìn, cuộn khi nhiều project. Mở: focus vào radio đang chọn. Esc hoặc bấm ra ngoài: đóng, không đổi gì, focus trả về nút.
+- **Thẻ** `viewing-project-option` (`data-seq`), mỗi thẻ là một `<label>` lớn (cao ≥ 4rem, padding rộng, viền; thẻ đang chọn viền/nền nhấn theo token) chứa `<input type="radio" name="viewing-project">` (radio thật, thấy rõ ở bên trái, `checked` = project đang xem) + dòng tên (chữ lớn) + dòng `viewing-project-option-ref` "`owner/number`" (chữ phụ) + huy hiệu `viewing-project-unread` hiện số issue chưa đọc khi > 0 (không hiện khi 0). Nhóm `role="radiogroup"`; phím mũi tên đi giữa radio như radio gốc.
+- **Chọn** thẻ khác (click hoặc mũi tên/Space): gọi `PUT /api/viewing-project`; trong lúc chạy các radio `disabled`, bảng `aria-busy`; thành công → bảng đóng, focus về nút, danh sách tải theo project mới (giữ `viewing-project-pending` như trước). Lỗi → bảng vẫn mở, hiện `viewing-project-error` (copy như cũ) trong bảng, danh sách project được làm mới.
+- **Số chưa đọc theo project**: cùng định nghĩa "chưa đọc" của chuông (006b, `queries/unread.ts`), lọc theo issue đang nằm trên board của project đó; issue trên hai board được đếm ở cả hai. Mỗi phần tử `projects` của `GET /api/issues` và `GET /api/backlog` thêm `unreadCount: number`.
+
+```gherkin
+Scenario: AC-20 Unit: unreadCount theo project trong read model Inbox và Backlog
+  Given hai project, A (trên cả hai board) và Y (chỉ fake/2) có bản dịch chưa đọc, D (chỉ fake/1) đã đọc
+  Then projects[seq 1].unreadCount = 1 và projects[seq 2].unreadCount = 2
+  And đánh dấu đã đọc A thì cả hai giảm 1
+
+Scenario: AC-21 E2E: bảng thẻ project có radio
+  Given hai project (dữ liệu chung), D đã đọc
+  When tôi mở "/" và bấm "inbox-project-select" (chữ trên nút chứa "Fake Project")
+  Then "viewing-project-picker" hiện 2 "viewing-project-option" theo seq, radio của "Fake Project" được chọn và đang có focus
+  And thẻ "Bảng thứ hai" có "viewing-project-option-ref" "fake/2" và "viewing-project-unread" = "2"; thẻ "Fake Project" có "viewing-project-unread" = "1"
+  When tôi bấm thẻ "Bảng thứ hai"
+  Then bảng đóng, focus về "inbox-project-select", chữ trên nút chứa "Bảng thứ hai", Inbox có dòng I_A, I_Y
+
+Scenario: AC-22 E2E: đóng bảng không đổi project; chọn bằng bàn phím
+  When tôi mở bảng rồi nhấn Esc
+  Then bảng đóng, project đang xem không đổi, focus về nút
+  When tôi mở bảng trên "/backlog", nhấn ArrowDown rồi Space (nếu radio chưa được chọn bởi mũi tên)
+  Then project đang xem là "Bảng thứ hai" và bảng đóng
+```
+Các AC e2e cũ (AC-7…AC-18, 010 AC-12, 023 AC-14, 013b, 027) đổi thao tác "chọn trong select / đọc option:checked" thành "mở bảng, bấm thẻ / đọc chữ trên nút hoặc radio checked"; hành vi khác giữ nguyên.
 
 ## Ngoài phạm vi
 - Màn xem gộp mọi project; nhãn project trên dòng Inbox; màn cho issue đã tải nhưng không còn trên board nào đang theo dõi (Phản biện 3).
