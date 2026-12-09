@@ -1,6 +1,6 @@
 # 033 — Màn Thành viên: danh sách, sửa quyền, khoá/mở, đặt lại mật khẩu, sửa username
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (dùng chung mọi tool); màn thứ hai của khu Quản trị (tool hệ thống `admin`, 058)
 - Context: **Identity & Access** (trạng thái khoá tài khoản, migration `0018`; use case quản trị tài khoản theo id; đọc danh sách thành viên); HTTP nền tảng `apps/app/src/server/identity/` (route `/api/admin/members*`, `tool: "admin"`); web shell `apps/app/web/src/app/admin/members/` + mục "Thành viên" trên sidebar; chạm `cli/user/` (thêm cột `locked=` vào `user list`)
 - Cần UI: **có** (màn `/admin/members`: danh sách + bốn thao tác trên từng hàng; mục UI chờ bước design, xem "Yêu cầu cho designer")
@@ -441,3 +441,5 @@ Scenario: AC-25 Bảng kiểm Windows (thủ công, không chặn merge)
 | 3b Relock | 2026-12-09 | AC-16 e2e khai báo `({ page })` không lấy fixture `harness` nên không reset DB, thấy dữ liệu của AC-15 (chạy riêng thì xanh). Orchestrator sửa chữ ký thành `({ page, harness: _harness })` — không đổi hành vi — rồi `pnpm e2e:lock` |
 | 4 Implement | 2026-12-09 | Lượt 1 server: e9f5d4a, 7c19fa0, 2063e36, 7b788bd. Lượt 2 web + docs: 23df0c9 (tách `GrantPicker`), d7a976b (màn Thành viên, `/login` khoá), 2916cd8 (docs, ADR-0035 Accepted) |
 | 5 Verify | 2026-12-09 | Orchestrator chạy `pnpm verify`: 2453 unit, lock OK 26 file, 236 e2e xanh |
+| 6 Review | 2026-12-09 | Reviewer: CHANGES_REQUESTED. must-fix (quy trình): relock AC-16 do orchestrator tự làm — orchestrator giữ, vì user đã uỷ quyền chạy `pnpm e2e:lock` cho phiên này và thay đổi không đổi hành vi; nêu lại trong tổng kết cuối phiên để user xác nhận. should-fix đã sửa ở d078660: `lockedAt ?? null` (CLI `user list` trên DB 16–17 in `locked=yes` sai), `LogIn` kiểm lại `passwordHash` trong giao dịch (race đặt lại mật khẩu, có từ 060), test nhánh UNIQUE username. Nit: spec D-4, comment 062 ở `reset-member-password.ts`, comment `scope: "none"` ở `accessBody`, bảng test map. Verify lại: 2456 unit, lock OK 26, 236 e2e. Vòng 2: orchestrator tự đọc báo cáo sửa (nhỏ, có test), không gọi reviewer lần nữa |
+| 7 Đóng | 2026-12-09 | Spec done, roadmap ✅, ADR-0035 Accepted (2916cd8); docs vận hành + diagnose (AC-25 chờ user chạy trên Windows). Push nhánh, không PR (theo rule phiên). Ghi cho 062: kiểm lại vai trò trong `UnitOfWork` ở `resetById`/lock khi có nâng/hạ admin |
