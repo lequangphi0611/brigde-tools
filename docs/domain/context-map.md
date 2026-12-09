@@ -31,6 +31,7 @@
 - Context giao tiếp qua **domain event** trong process (in-memory bus), không gọi chéo repository của nhau. Bus đồng bộ, handler chạy trong transaction SQLite của bên phát, không outbox (ADR-0011, Accepted, story 005b); kiểu event ở `apps/app/src/tools/translator/shared/events/`, chỉ chứa ID.
 - (008, ADR-0013 Proposed) **Ngoại lệ chỉ đọc cho UI:** read model ở `apps/app/src/tools/translator/queries/` (không thuộc context nào) được gọi phương thức đọc của port nhiều context và ghép theo ID cho một màn hình (trang issue 008, sau này 010/006b; 009: `StatusQuery` ghép Operations + Tracking + Translation phía app). Context vẫn không import nhau; query không ghi, không phát event.
 - `core-translate` là upstream; `app` là downstream (conformist với API `translate()`).
+- (052, draft, ADR-0037 Proposed) **Tín hiệu thay đổi cho UI** không phải domain event: context và tiến trình nền báo "chủ đề nào vừa đổi" qua port kỹ thuật `ChangeSignals` (kernel `shared/ports`, chỉ ghi bộ nhớ, gọi được trong transaction); trạm đẩy của nền tảng phát ra luồng SSE ở tick sau. Handler bus nối domain event có sẵn sang chủ đề ở composition root; route ghi 2xx phát qua `createApiRouter`. Tín hiệu không chứa dữ liệu; context không phụ thuộc trạm đẩy.
 
 ## Lưu trữ (hạ tầng dùng chung, không phải context)
 
