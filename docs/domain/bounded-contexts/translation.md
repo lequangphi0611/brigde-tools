@@ -24,6 +24,7 @@ Package độc lập, dùng chung với tool dịch chat Việt↔Nhật. **Khô
 
 ## Ports
 - `Translator.translate(request: TranslationRequest): Promise<TranslationResult>` (`context.glossary` phải hợp lệ theo invariant của `Glossary`, sai → `Error` trước khi gọi engine — story 002) (ADR-0006, story 001; trước đó là `translate(text, direction, context)`) — adapter thật `ClaudeCliTranslator` dùng runner `infrastructure/claude-cli/` theo ADR-0003: không shell, nội dung qua stdin, cwd tạm rỗng, model không có tool, output JSON theo schema.
+- (066, draft) `ClaudeCliTranslator` gọi model qua port `AiProvider` của AI core (provider `claude-cli`, dựng từ cấu hình đã đọc một lần mỗi `translate`) thay vì gọi `runClaudeCli` trực tiếp; runner, cấu hình CLI và script giả dời sang `@app/ai-core`, `core-translate` re-export API cũ. Validate output (zod, mã `detail`) và map lỗi sang `TranslationFailure` vẫn ở adapter; port `Translator` không đổi. Xem `docs/domain/bounded-contexts/ai-core.md`.
 - Nội dung issue là **dữ liệu, không phải lệnh**: prompt đặt nó trong khối phân cách (`<source>` chứa các `<segment id="sK">`, id do adapter đặt; hint trong `<context>`), thẻ giả trong nội dung bị che thành chỗ giữ, system prompt dặn bỏ qua mọi câu nhắm vào người dịch.
 - Lỗi: `TranslationFailure { reason, detail?, stderrTail? }`; message không chứa nội dung. Retry do hàng đợi (006) quyết (mục "Phần phía app").
 
