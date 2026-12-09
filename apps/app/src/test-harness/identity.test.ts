@@ -138,3 +138,27 @@ describe("060 D-8 harness reset-password", () => {
     expect([weak.status, await weak.json()]).toEqual([400, { error: "password_too_short" }]);
   });
 });
+
+describe("059 AC-13 harness dọn invite_signup", () => {
+  const seed = (deps: ReturnType<typeof buildDeps>) => {
+    deps.storage.raw.prepare("INSERT INTO invite_link (token, grants, created_by, created_at) VALUES ('t', '[]', 1, '2026-12-10T01:00:00.000Z')").run();
+    deps.storage.raw.prepare("INSERT INTO invite_signup (user_id, invite_id, created_at) VALUES (1, 1, '2026-12-10T01:00:00.000Z')").run();
+  };
+
+  it("clear xoá invite_signup trước invite_link và user_account", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    seed(deps);
+    const res = await post(app, "/clear");
+    expect(res.status).toBe(200);
+    for (const t of ["invite_signup", "invite_link", "user_account"]) expect(count(deps, t)).toBe(0);
+  });
+
+  it("/__test__/reset không còn invite_signup; đếm giới hạn tạo tài khoản về 0", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    seed(deps);
+    await app.request("/__test__/reset", { method: "POST" });
+    expect(count(deps, "invite_signup")).toBe(0);
+  });
+});

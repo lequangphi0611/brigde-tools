@@ -94,7 +94,7 @@ import { AuthState } from "./contexts/identity-access/application/auth-state.ts"
 import { ChangePassword } from "./contexts/identity-access/application/change-password.ts";
 import { LogIn } from "./contexts/identity-access/application/log-in.ts";
 import { LogOut } from "./contexts/identity-access/application/log-out.ts";
-import { LoginThrottle } from "./contexts/identity-access/application/login-throttle.ts";
+import { LoginThrottle, SignupThrottle } from "./contexts/identity-access/application/login-throttle.ts";
 import type { PasswordHasher } from "./contexts/identity-access/application/password-hasher.port.ts";
 import { ReadUserAccess } from "./contexts/identity-access/application/read-user-access.ts";
 import { SetUserAccess } from "./contexts/identity-access/application/set-user-access.ts";
@@ -221,6 +221,8 @@ export interface WiredIdentity {
   tokens: SessionTokens;
   hasher: PasswordHasher;
   throttle: LoginThrottle;
+  /** Giới hạn tạo tài khoản qua link mời (059): harness xoá đếm ở `/reset`. */
+  signupThrottle: SignupThrottle;
   /** Đặt quyền truy cập tool/project (030): harness dùng; 059 và 033 sẽ dùng ở nhánh thật. */
   setUserAccess: SetUserAccess;
 }
@@ -231,6 +233,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
   const sessions = new SqliteSessionRepository(w.storage);
   const tokens = new CryptoSessionTokens();
   const throttle = new LoginThrottle(w.clock);
+  const signupThrottle = new SignupThrottle(w.clock);
   const userAccess = new SqliteUserAccessRepository(w.storage);
   const base = { accounts, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, clock: w.clock };
   const api: IdentityApiDeps = {
@@ -264,7 +267,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     inviteBaseUrl: w.inviteBaseUrl,
     log: w.log,
   };
-  return { api, invites, accounts, sessions, tokens, hasher: w.hasher, throttle, setUserAccess };
+  return { api, invites, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
 }
 
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
@@ -508,7 +511,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     // 029 D-14: app fake khởi động đã có admin mặc định `fake-user` (và `/reset` tạo lại).
     const identityHarnessDeps = identityHarness({
       storage, clock, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions, tokens: wiredIdentity.tokens, hasher: wiredIdentity.hasher, setUserAccess: wiredIdentity.setUserAccess,
-      throttle: wiredIdentity.throttle, unitOfWork, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
+      throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
     return {

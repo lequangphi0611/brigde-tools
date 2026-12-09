@@ -61,6 +61,8 @@ export interface IdentityHarnessDeps {
   /** Use case thật mà 059/033 sẽ dùng (030): harness cấp quyền qua đúng quy tắc kiểm. */
   setUserAccess: SetUserAccess;
   throttle: { reset(): void };
+  /** Giới hạn tạo tài khoản qua link mời (059): `/reset` xoá đếm. */
+  signupThrottle: { reset(): void };
   unitOfWork: UnitOfWork;
   /** In dòng `[auth]` (đã dựng bằng `authLine`). */
   log: (line: string) => void;
@@ -106,7 +108,7 @@ export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
   const r = new Hono();
   r.post("/default", (c) => c.json(ensureDefault()));
   r.post("/clear", (c) => {
-    deps.storage.raw.exec("DELETE FROM invite_link; DELETE FROM user_project_grant; DELETE FROM user_tool_grant; DELETE FROM user_session; DELETE FROM user_account; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
+    deps.storage.raw.exec("DELETE FROM invite_signup; DELETE FROM invite_link; DELETE FROM user_project_grant; DELETE FROM user_tool_grant; DELETE FROM user_session; DELETE FROM user_account; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
     return c.json({ ok: true });
   });
   r.post("/accounts", async (c) => {
@@ -163,6 +165,7 @@ export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
     ensureDefault,
     reset() {
       deps.throttle.reset();
+      deps.signupThrottle.reset();
       deps.address.set(null);
       ensureDefault();
     },

@@ -10,6 +10,12 @@ export interface InviteRepository {
   add(invite: NewInvite): InviteId;
   /** `null` khi không có. */
   findById(id: InviteId): Invite | null;
+  /** Tra link theo token chính xác (059); `null` khi không có. Chỉ đọc. */
+  findByToken(token: string): Invite | null;
+  /** Ghi link nguồn của tài khoản mới (059). Mỗi tài khoản tối đa một hàng (PRIMARY KEY). Gọi trong `UnitOfWork.run`. */
+  recordSignup(userId: UserId, inviteId: InviteId, at: string): void;
+  /** Số tài khoản đã vào theo link (059); link không ai vào không có trong map. Chỉ đọc. */
+  signupCounts(): ReadonlyMap<InviteId, number>;
   /** Mọi link, mới nhất trước (`created_at` giảm, rồi `id` giảm). Chỉ đọc. */
   list(): Invite[];
   /** Ghi `stoppedAt`/`stoppedBy`. Người gọi đã kiểm `stopDecision`. */

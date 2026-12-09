@@ -342,3 +342,25 @@ describe("060 AC-2 migration 0016 password-reset", () => {
     expect(() => db.raw.prepare("UPDATE user_account SET must_change_password = 2").run()).toThrow(/CHECK/);
   });
 });
+
+describe("059 AC-3 migration 0017 invite-signup", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 16 giữ dữ liệu cũ, tạo invite_signup rỗng, user_version = 17, ràng buộc", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(16));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO invite_link (token, grants, created_by, created_at) VALUES ('tok', '[]', 1, 't')").run();
+    const before = ["user_account", "invite_link"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(17))).toEqual([17]);
+    expect(db.schemaVersion()).toBe(17);
+    expect(db.raw.prepare("SELECT count(*) n FROM invite_signup").get()).toEqual({ n: 0 });
+    expect(["user_account", "invite_link"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+    const ins = (u: number, i: number) => db.raw.prepare("INSERT INTO invite_signup (user_id, invite_id, created_at) VALUES (?, ?, 't')").run(u, i);
+    expect(() => ins(99, 1)).toThrow(/FOREIGN KEY/);
+    expect(() => ins(1, 99)).toThrow(/FOREIGN KEY/);
+    ins(1, 1);
+    expect(() => ins(1, 1)).toThrow(/PRIMARY KEY|UNIQUE/);
+  });
+});

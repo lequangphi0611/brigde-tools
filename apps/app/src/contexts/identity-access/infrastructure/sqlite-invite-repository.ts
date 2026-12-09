@@ -53,6 +53,20 @@ export class SqliteInviteRepository implements InviteRepository {
     return row ? toInvite(row) : null;
   }
 
+  findByToken(token: string): Invite | null {
+    const row = this.db.raw.prepare("SELECT * FROM invite_link WHERE token = ?").get(token) as Row | undefined;
+    return row ? toInvite(row) : null;
+  }
+
+  recordSignup(userId: UserId, inviteId: InviteId, at: string): void {
+    this.db.raw.prepare("INSERT INTO invite_signup (user_id, invite_id, created_at) VALUES (?, ?, ?)").run(userId, inviteId, at);
+  }
+
+  signupCounts(): ReadonlyMap<InviteId, number> {
+    const rows = this.db.raw.prepare("SELECT invite_id, count(*) AS n FROM invite_signup GROUP BY invite_id").all() as unknown as Array<{ invite_id: number; n: number }>;
+    return new Map(rows.map((r) => [r.invite_id, r.n]));
+  }
+
   list(): Invite[] {
     return (this.db.raw.prepare("SELECT * FROM invite_link ORDER BY created_at DESC, id DESC").all() as unknown as Row[]).map(toInvite);
   }

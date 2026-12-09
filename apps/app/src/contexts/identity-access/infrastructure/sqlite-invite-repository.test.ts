@@ -59,3 +59,43 @@ describe("058 AC-3 SqliteInviteRepository", () => {
     expect(repo.list()).toEqual([]);
   });
 });
+
+describe("059 AC-3 SqliteInviteRepository: tra token, link nguồn, đếm", () => {
+  let db: Database;
+  let repo: SqliteInviteRepository;
+  const users = () => new SqliteUserAccountRepository(db);
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteInviteRepository(db);
+    users().add({ username: "A", usernameKey: "a", role: "admin", passwordHash: "h", createdAt: T });
+  });
+  const member = (n: string) => users().add({ username: n, usernameKey: n, role: "member", passwordHash: "h", createdAt: T }).id;
+
+  it("findByToken trả đúng link, token lạ → null", () => {
+    const id = repo.add(base);
+    repo.add({ ...base, token: "tok-2" });
+    expect(repo.findByToken("tok-1")).toEqual({ id, ...base, stoppedAt: null, stoppedBy: null });
+    expect(repo.findByToken("khong-co")).toBeNull();
+  });
+
+  it("recordSignup + signupCounts; link không ai vào không có trong map; khoá ngoại và PRIMARY KEY", () => {
+    const l1 = repo.add(base);
+    const l2 = repo.add({ ...base, token: "tok-2" });
+    repo.add({ ...base, token: "tok-3" });
+    const [u1, u2, u3] = [member("u1"), member("u2"), member("u3")] as [number, number, number];
+    repo.recordSignup(u1, l1, T);
+    repo.recordSignup(u2, l1, T);
+    repo.recordSignup(u3, l2, T);
+    expect(repo.signupCounts()).toEqual(new Map([[l1, 2], [l2, 1]]));
+    expect(() => repo.recordSignup(u1, l2, T)).toThrow(/UNIQUE|PRIMARY/);
+    expect(() => repo.recordSignup(99, l1, T)).toThrow(/FOREIGN KEY/);
+    expect(() => repo.recordSignup(1, 99, T)).toThrow(/FOREIGN KEY/);
+  });
+
+  it("clearAllTables xoá invite_signup", () => {
+    const l1 = repo.add(base);
+    repo.recordSignup(member("u1"), l1, T);
+    clearAllTables(db);
+    expect(repo.signupCounts().size).toBe(0);
+  });
+});
