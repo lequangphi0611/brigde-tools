@@ -156,7 +156,7 @@ test("AC-15 E2E: hạ admin khác, người bị hạ không bị đăng xuất"
   const session = await boss.page.request.get("/api/session");
   expect(session.status()).toBe(200);
   const body = await session.json();
-  expect(body.role).toBe("member");
+  expect(body.user.role).toBe("member");
   expect(body.access.tools).toEqual([]);
   await boss.ctx.close();
 });
