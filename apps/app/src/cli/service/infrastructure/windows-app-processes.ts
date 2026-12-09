@@ -7,7 +7,7 @@ import { runProcess, type RunProcess } from "./run-process.ts";
 
 const ALREADY_GONE = 128; // taskkill: không tìm thấy process
 
-/** Process node của app (ADR-0026 cách dừng iii): tìm bằng `Win32_Process`, dừng cây bằng `taskkill /PID /T /F` như `kill-process-tree.ts` của core-translate. */
+/** Process node của app (ADR-0026 cách dừng iii): tìm bằng `Win32_Process`, dừng cây bằng `taskkill /PID /T /F` như `kill-process-tree.ts` của ai-core. */
 export class WindowsAppProcesses implements AppProcesses {
   constructor(
     private readonly powershell: PowerShell,

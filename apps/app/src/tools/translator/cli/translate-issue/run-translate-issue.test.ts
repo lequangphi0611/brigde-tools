@@ -13,7 +13,7 @@ it("đường dẫn cấu hình mặc định là <repo>/config/claude-cli.local
   expect(DEFAULT_CONFIG).toBe(DEFAULT_CLAUDE_CLI_CONFIG);
 });
 
-const FAKE = fileURLToPath(new URL("../../../../../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../../../../../../../packages/ai-core/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
 const root = mkdtempSync(path.join(tmpdir(), "ghit-run-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 

@@ -3,8 +3,7 @@ import { TranslationFailure } from "../../application/translation-failure.ts";
 import type { TranslateOptions, TranslationRequest, TranslationResult, Translator } from "../../application/translator.port.ts";
 import { mergeGlossary } from "../../domain/glossary.ts";
 import { hasTranslatableText, protect, restore } from "../../domain/protected-spans.ts";
-import { loadCliConfig, type CliConfig } from "./cli-config.ts";
-import { CliRunFailure, runClaudeCli } from "./claude-cli-runner.ts";
+import { CliRunFailure, loadCliConfig, runClaudeCli, type CliConfig } from "@app/ai-core";
 import { batchTerms, planBatches, type BatchItem } from "./chunking.ts";
 import {
   buildTranslationStdin,

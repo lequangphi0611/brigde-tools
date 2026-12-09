@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fixedArgs } from "../../packages/core-translate/src/infrastructure/claude-cli/claude-cli-runner.ts";
-import { checkCliConfig, FORBIDDEN_CLI_FLAGS } from "../../packages/core-translate/src/infrastructure/claude-cli/cli-config.ts";
+import { fixedArgs } from "../../packages/ai-core/src/infrastructure/claude-cli/claude-cli-runner.ts";
+import { checkCliConfig, FORBIDDEN_CLI_FLAGS } from "../../packages/ai-core/src/infrastructure/claude-cli/cli-config.ts";
 import { resolveDataDir } from "../../apps/app/src/shared/infrastructure/data-dir.ts";
 // @ts-expect-error — module .mjs không có khai báo kiểu
 import * as c from "./checks.mjs";

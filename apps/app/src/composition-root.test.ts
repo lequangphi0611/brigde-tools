@@ -77,7 +77,7 @@ describe("composition root fake: cache bản dịch (003 AC-16)", () => {
 });
 
 describe("buildRealTranslator (003b)", () => {
-  const FAKE = fileURLToPath(new URL("../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
+  const FAKE = fileURLToPath(new URL("../../../packages/ai-core/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
   const request = {
     direction: { from: "ja", to: "vi" },
     segments: [{ id: "title", text: "ログイン不具合" }, { id: "body", text: "再現手順があります" }],
@@ -264,7 +264,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
     await expect(a.deps.translator.translate(req)).rejects.toMatchObject({ reason: "not_configured" });
     // Tạo file đúng tại đường dẫn của config (đọc lại mỗi lần dịch): dịch thành công chứng tỏ đường dẫn đó được dùng.
-    const fakeCli = fileURLToPath(new URL("../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
+    const fakeCli = fileURLToPath(new URL("../../../packages/ai-core/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
     writeFileSync(path.join(dir, "no-such.json"), JSON.stringify({ command: process.execPath, args: [fakeCli], timeoutSeconds: 30 }));
     expect((await a.deps.translator.translate(req)).segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
     a.deps.storage.close();
@@ -275,7 +275,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
   });
 });
 
-const FAKE_CLI = fileURLToPath(new URL("../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
+const FAKE_CLI = fileURLToPath(new URL("../../../packages/ai-core/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
 
 /** Dựng nhánh thật trong thư mục tạm với fake-gh + fake-claude-cli (006c); hẹn giờ của poller và worker đều do test điều khiển. */
 function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number>; initialIssue?: boolean; notifier?: Notifier; platform?: NodeJS.Platform; lan?: unknown } = {}) {

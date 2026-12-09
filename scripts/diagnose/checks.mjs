@@ -14,7 +14,7 @@ export const CLAUDE_SCHEMA = {
 export const CLAUDE_SYSTEM_PROMPT =
   "Dịch văn bản tiếng Nhật trong <source> sang tiếng Việt. Giữ nguyên inline code và @mention. Chỉ trả về trường translation.";
 
-/** PHẢI giống `FORBIDDEN_CLI_FLAGS` trong core-translate (cli-config.ts); checks.test.ts giữ hai bên đồng bộ. */
+/** PHẢI giống `FORBIDDEN_CLI_FLAGS` trong ai-core (cli-config.ts); checks.test.ts giữ hai bên đồng bộ. */
 export const CLAUDE_FORBIDDEN_FLAGS = [
   "-p", "--print", "--mcp-config", "--tools", "--allowedtools", "--allowed-tools", "--disallowedtools", "--disallowed-tools",
   "--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--add-dir", "--plugin-dir", "--agents",
@@ -31,7 +31,7 @@ export function findForbiddenFlag(args) {
   return undefined;
 }
 
-/** PHẢI giống khoảng của CliConfigSchema trong core-translate (cli-config.ts); checks.test.ts giữ đồng bộ. */
+/** PHẢI giống khoảng của CliConfigSchema trong ai-core (cli-config.ts); checks.test.ts giữ đồng bộ. */
 export const CLAUDE_CONFIG_RANGES = {
   timeoutSeconds: [10, 1800],
   concurrency: [1, 4],
@@ -49,7 +49,7 @@ export function findConfigRangeProblem(cfg) {
   return undefined;
 }
 
-/** PHẢI giống `fixedArgs` trong core-translate (claude-cli-runner.ts); checks.test.ts giữ hai bên đồng bộ. */
+/** PHẢI giống `fixedArgs` trong ai-core (claude-cli-runner.ts); checks.test.ts giữ hai bên đồng bộ. */
 export function claudeFixedArgs(schema, systemPrompt) {
   return [
     "-p",

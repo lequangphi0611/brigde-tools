@@ -1,16 +1,16 @@
+import { FAKE_CLAUDE_CLI_PATH } from "@app/ai-core/testing";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { runTranslatorContract } from "../../application/translator.contract.ts";
 import { TranslationFailure } from "../../application/translation-failure.ts";
 import type { TranslationRequest } from "../../application/translator.port.ts";
-import { fixedArgs } from "./claude-cli-runner.ts";
+import { fixedArgs } from "@app/ai-core";
 import { ClaudeCliTranslator } from "./claude-cli-translator.ts";
 import { TRANSLATION_OUTPUT_JSON_SCHEMA, translationSystemPrompt } from "./translation-prompt.ts";
 
-const FAKE = fileURLToPath(new URL("./testing/fake-claude-cli.mjs", import.meta.url));
+const FAKE = FAKE_CLAUDE_CLI_PATH;
 const dir = mkdtempSync(join(tmpdir(), "ghit-translator-test-"));
 const ja2vi = { from: "ja", to: "vi" } as const;
 

@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { ClaudeCliConfigProbe } from "./claude-cli-config-probe.ts";
 
 const REPO = fileURLToPath(new URL("../../../../../../../../", import.meta.url));
-const FAKE = path.join(REPO, "packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs");
+const FAKE = path.join(REPO, "packages/ai-core/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs");
 const base = path.join(REPO, "node_modules", ".cache");
 mkdirSync(base, { recursive: true });
 const root = mkdtempSync(path.join(base, "ghit-probe-"));
