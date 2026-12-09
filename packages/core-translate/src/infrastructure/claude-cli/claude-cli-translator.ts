@@ -3,7 +3,7 @@ import { TranslationFailure } from "../../application/translation-failure.ts";
 import type { TranslateOptions, TranslationRequest, TranslationResult, Translator } from "../../application/translator.port.ts";
 import { mergeGlossary } from "../../domain/glossary.ts";
 import { hasTranslatableText, protect, restore } from "../../domain/protected-spans.ts";
-import { CliRunFailure, loadCliConfig, runClaudeCli, type CliConfig } from "@app/ai-core";
+import { AiCallFailure, ClaudeCliProvider, loadCliConfig, type AiProvider } from "@app/ai-core";
 import { batchTerms, planBatches, type BatchItem } from "./chunking.ts";
 import {
   buildTranslationStdin,
@@ -16,7 +16,7 @@ const FAILURE_MESSAGE = {
   timeout: "Claude CLI chạy quá thời gian cho phép",
   process_failed: "Claude CLI chạy thất bại",
   bad_output: "Claude CLI trả kết quả không hợp lệ",
-} as const satisfies Record<Exclude<CliRunFailure["reason"], "aborted">, string>;
+} as const satisfies Record<Exclude<AiCallFailure["reason"], "aborted" | "credential_unsupported">, string>;
 
 function abortError(): Error {
   return Object.assign(new Error("aborted"), { name: "AbortError" });
@@ -38,6 +38,7 @@ export class ClaudeCliTranslator implements Translator {
     const loaded = await loadCliConfig(this.configPath);
     if (!loaded.ok) throw new TranslationFailure("not_configured", loaded.problem, loaded.code, undefined, loaded.field);
     const config = loaded.config;
+    const provider = new ClaudeCliProvider(config); // cấu hình đã đọc một lần, không đọc lại cho provider
 
     const prepared = request.segments.map((s) => ({ id: s.id, text: s.text, ...protect(s.text) }));
     const toSend = prepared.filter((p) => hasTranslatableText(p.masked));
@@ -61,7 +62,7 @@ export class ClaudeCliTranslator implements Translator {
       const terms = batchTerms(glossary, batch, request.direction);
       const systemPrompt = translationSystemPrompt(request.direction, { hasGlossary: terms.length > 0 });
       const stdin = buildTranslationStdin(request.context.hint, terms, batch, request.direction);
-      const out = await this.runBatch(config, systemPrompt, stdin, batch, spansById, options?.signal);
+      const out = await this.runBatch(provider, systemPrompt, stdin, batch, spansById, options?.signal);
       if (first) model = out.model;
       first = false;
       for (const [id, text] of out.texts) translated.set(id, text);
@@ -74,7 +75,7 @@ export class ClaudeCliTranslator implements Translator {
   }
 
   private async runBatch(
-    config: CliConfig,
+    provider: AiProvider,
     systemPrompt: string,
     stdin: string,
     batch: ReadonlyArray<BatchItem>,
@@ -83,23 +84,22 @@ export class ClaudeCliTranslator implements Translator {
   ): Promise<{ texts: Map<string, string>; model: string | null }> {
     let result;
     try {
-      result = await runClaudeCli({
-        config,
-        schema: TRANSLATION_OUTPUT_JSON_SCHEMA,
-        systemPrompt,
-        stdin,
-        ...(signal ? { signal } : {}),
-      });
+      result = await provider.call(
+        { systemPrompt, content: stdin, outputSchema: TRANSLATION_OUTPUT_JSON_SCHEMA },
+        signal ? { signal } : {},
+      );
     } catch (e) {
-      if (e instanceof CliRunFailure) {
+      if (e instanceof AiCallFailure) {
         if (e.reason === "aborted") throw abortError();
-        const message = e.hasCustomMessage ? e.message : FAILURE_MESSAGE[e.reason];
-        throw new TranslationFailure(e.reason, message, undefined, e.stderrTail || undefined);
+        // credential_unsupported không xảy ra vì không truyền credential; vẫn map an toàn thành process_failed.
+        const reason = e.reason === "credential_unsupported" ? "process_failed" : e.reason;
+        const message = e.hasCustomMessage ? e.message : FAILURE_MESSAGE[reason];
+        throw new TranslationFailure(reason, message, undefined, e.diagnostic || undefined);
       }
       throw e;
     }
 
-    const parsed = TranslationOutputSchema.safeParse(result.body);
+    const parsed = TranslationOutputSchema.safeParse(result.output);
     if (!parsed.success) throw bad("invalid_schema");
     const byKey = new Map<string, string>();
     for (const s of parsed.data.segments) {
