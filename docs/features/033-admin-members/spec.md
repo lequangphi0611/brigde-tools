@@ -114,6 +114,56 @@ Màn và state cần vẽ (testid đề xuất là hợp đồng cho e2e-writer,
 10. **Member** mở URL: `no-access-page` mẫu 058. **720px**: hàng một cột. **Dark**.
 11. **`/login`**: thông báo tài khoản đã khoá trong `login-error`.
 
+## UI (GATE 2, duyệt 2026-12-09)
+
+Canvas: https://claude.ai/artifact/BppG6dHS2QueyVLkPbfXRU (gắn "GH Issue Translator Design System"; dùng lại stylesheet + sidebar canvas 058). 14 artboard: Main, AccessEditor, AccessEditor-States, LockUnlock, LockConfirm-NoLink, ResetPassword, Username, Loading, LoadError, OnlySelf, Narrow 720, Dark, Member-NoAccess, Login-Locked.
+
+**Bố cục**
+- Sidebar: "Thành viên" (`nav-admin-members`, `aria-current="page"`, icon mới `IconUsers` nét 1.5px) ngay sau "Link mời" trong tool Quản trị. 720px: cùng hàng ngang, thanh ngang < 450px (chạy lại e2e 008 AC-31/32, 048 AC-24, 049 AC-2).
+- Trang `main[data-testid=admin-members-page]`, h1 "Thành viên", cột tối đa 880px, dòng giới thiệu `t-meta`, `ul member-list` (viền `--border-subtle`).
+- Hàng `member-row` (`data-member-id`, `data-role`, `data-status`): lưới `128px | 1fr`. Trái: nhãn trạng thái chữ `t-label` — Đang hoạt động `--status-ok/-bg`; Chờ đổi mật khẩu `--status-warning/-bg`; Đã khoá `--status-paused` trên `--surface-2` (+ `IconLock` tuỳ chọn; tông trung tính như "Đã dừng" 058, không dùng `--status-failed`). Phải: username `t-body-strong` + chip "Bạn" (`--ai-soft`/`--ai`) + vai trò `t-meta`; quyền `t-body`; nguồn `t-meta`; đăng nhập cuối · số phiên · giờ khoá `t-meta`; hàng nút ghost. 720px: một cột.
+- Vùng thao tác: panel `--surface-1`, `--radius-lg`, tối đa `--measure`, dưới cột phải; mỗi hàng mở một vùng; nút mở có `aria-expanded`/`aria-controls`, nền `--surface-2` khi mở; vùng `role="group"`, kết quả mật khẩu tạm `role="region"`.
+- Xác nhận: nút primary + Huỷ ghost (mẫu `invite-stop`). Mở khoá không xác nhận.
+- Mật khẩu tạm: `input readonly` mono 15px + nút secondary "Sao chép" (cơ chế 058, không `execCommand`; dự phòng chọn sẵn chữ, viền `--ai`, nền `--ai-soft`). Khi kết quả còn hiện, các nút khác của hàng vô hiệu tới khi bấm Xong; state kết quả giữ theo id member, không mất khi danh sách tải lại lúc focus.
+- `/login`: `login-error` dạng Notice lỗi (dòng chính + dòng phụ), như lỗi 029.
+- Mọi nút hàng `aria-describedby` → username của hàng; lỗi `role="alert"`; ô username lỗi `aria-invalid` + `aria-describedby`.
+
+**Copy chính xác**
+
+| Chỗ | Copy |
+|---|---|
+| Sidebar / h1 | Thành viên |
+| Giới thiệu | Mọi tài khoản của app, theo thứ tự tạo. Với tài khoản admin (kể cả bạn), ở đây chỉ sửa được username. |
+| Trạng thái | Đang hoạt động / Đã khoá / Chờ đổi mật khẩu |
+| Vai trò | Admin / Thành viên · chip: Bạn |
+| Quyền | Mọi quyền · Issue Translator · {title ?? ref}, … · {ref} (đã thôi theo dõi) · Chưa được cấp tool nào |
+| Nguồn | Vào qua Link mời #{N} · tạo {dd/MM} bởi {username} · Đang mời\|Đã dừng\|Hết hạn · Không qua link mời |
+| Đăng nhập | Đăng nhập lần cuối {formatTime} · Chưa đăng nhập |
+| Phiên / khoá | {n} phiên đang mở · Không có phiên nào · Khoá lúc {formatTime} |
+| Nút hàng | Sửa quyền · Sửa username · Đặt lại mật khẩu · Khoá tài khoản · Mở khoá |
+| Hàng của bạn | Đổi mật khẩu của bạn ở trang Tài khoản. (link `/account`) |
+| Sửa quyền | Sửa quyền của {u} · Chọn project người này được xem. Bỏ chọn hết thì người này không còn dùng Issue Translator. · Người này không bị đăng xuất. Quyền mới áp dụng từ lần thao tác kế tiếp của họ. · Lưu quyền / Huỷ |
+| Lỗi lưu quyền | Không lưu được quyền, hãy thử lại. |
+| Danh mục project | Đang tải danh sách project… · Không tải được danh sách project — Kiểm tra app còn chạy rồi thử lại. · Thử lại · Chưa có project nào đang theo dõi. Thêm project ở Issue Translator để cấp thêm quyền; project đã cấp vẫn hiện bên dưới, bỏ chọn được. |
+| Khoá | Khoá tài khoản {u}? · Người này không đăng nhập được nữa và mọi phiên đăng nhập bị đăng xuất ngay. Quyền và dữ liệu giữ nguyên; bạn mở khoá lại được bất cứ lúc nào. · Khoá tài khoản / Huỷ |
+| Nhắc link | Link mời #{N} vẫn đang mời · Người này đã vào bằng link đó. Ai có link, kể cả người này, vẫn tạo được tài khoản mới. Dừng link ở màn Link mời nếu cần. · Mở Link mời |
+| Đặt lại | Đặt lại mật khẩu cho {u}? · App tạo một mật khẩu tạm. Mật khẩu cũ hết dùng được và mọi phiên đăng nhập của người này bị đăng xuất ngay. Ở lần đăng nhập kế tiếp, người này phải đặt mật khẩu mới. · (đang khoá) Tài khoản đang bị khoá và vẫn khoá sau khi đặt lại. · Đặt lại mật khẩu / Huỷ |
+| Mật khẩu tạm | Mật khẩu tạm của {u} · Sao chép · Đã sao chép / Đã chọn sẵn mật khẩu. Nhấn Ctrl+C để sao chép. · Mật khẩu này chỉ hiện một lần: bấm Xong hoặc rời trang là không xem lại được (lỡ mất thì đặt lại lần nữa). Gửi cho {u} qua kênh riêng, không gửi vào nhóm chat. Ở lần đăng nhập kế tiếp, {u} phải đặt mật khẩu mới. · Xong |
+| Username | Sửa username của {u} · nhãn: Username GitHub · gợi ý: Sửa khi username GitHub bị gõ sai. Người này đăng nhập bằng username mới, mật khẩu giữ nguyên, không bị đăng xuất. · (chính mình) Bạn đăng nhập bằng username mới từ lần sau. Mật khẩu và phiên hiện tại giữ nguyên. · Lưu username / Huỷ |
+| Lỗi username | `username_taken`: Username này đã có người dùng. + Danh sách đã được tải lại. Chọn username khác. · `invalid_username`: dùng lại `USERNAME_RULE` |
+| Lỗi tại hàng | 404: Không tìm thấy tài khoản này nữa. Danh sách đã được tải lại. · 409 `cannot_target_self`/`target_is_admin`: Không làm được thao tác này với tài khoản này. Danh sách đã được tải lại. · khác: Không thực hiện được, hãy thử lại. |
+| Danh sách | Đang tải danh sách thành viên… · Không tải được danh sách thành viên — Kiểm tra app còn chạy rồi thử lại. · Thử lại |
+| Chỉ có mình | Chưa có thành viên nào. · Đồng nghiệp tự tạo tài khoản bằng link mời bạn gửi, rồi hiện ở đây kèm quyền và trạng thái. · Tạo link mời (`/admin/invites`) |
+| /login | Tài khoản đã bị khoá. (dòng phụ) Liên hệ admin để mở lại. |
+| Member vào `/admin/members` | Không đổi so với 058 (tên tool "Quản trị") |
+
+**data-testid**
+- Theo spec: `nav-admin-members`, `admin-members-page`, `member-list`, `member-row`, `member-username`, `member-self`, `member-role`, `member-status`, `member-source`, `member-last-login`, `member-access`, `member-list-loading`, `member-list-error`, `member-list-retry`, `member-list-only-self`, `member-edit-access`, `member-lock`, `member-unlock`, `member-reset-password`, `member-edit-username`, `member-access-editor`, `member-access-project-option` (+`data-project-id`, đặt trên `label` như code 058), `member-access-save`, `member-access-cancel`, `member-access-error`, `member-lock-group`, `member-lock-confirm`, `member-lock-cancel`, `member-lock-invite-hint`, `member-reset-group`, `member-reset-confirm`, `member-reset-cancel`, `member-temp-password`, `member-temp-password-copy`, `member-temp-password-done`, `member-username-input`, `member-username-save`, `member-username-cancel`, `member-username-error`, `member-row-error`.
+- Thêm (designer): `member-username-editor`, `member-temp-password-result`, `member-temp-password-copied`, `member-temp-password-copy-hint`, `member-access-loading`, `member-access-catalog-error`, `member-access-catalog-retry`, `member-access-no-projects`, `member-lock-invite-link`, `member-list-only-self-link`, `member-self-account`, `member-sessions`, `member-locked-at`, `member-reset-locked-note`.
+- `member-source`, `member-last-login` chứa cả chữ dẫn ("Vào qua …", "Đăng nhập lần cuối …").
+
+**Phần thêm ngoài AC (orchestrator chấp nhận cả 6):** dòng giới thiệu, câu "Đổi mật khẩu… Tài khoản" trên hàng của bạn, số phiên + "Khoá lúc"; câu "không bị đăng xuất" ở sửa quyền/username, ghi chú "vẫn khoá sau khi đặt lại"; vô hiệu nút hàng khi mật khẩu tạm còn hiện (state theo id member); câu "lỡ mất thì đặt lại" + "không gửi vào nhóm chat"; "Danh sách đã được tải lại" ở lỗi username_taken/404/409; "Đã khoá" tông trung tính. Không đổi hành vi AC → không quay GATE 1. API danh sách cần trả số phiên đang mở và `lockedAt` (thêm vào `ListMembers` nếu chưa có).
+
 ## E2E đã khoá: ảnh hưởng
 - **058** (`058-admin-area-invite-links.spec.ts`): `nav-admin-invites`, `/admin` → `/admin/invites`, testid `invite-*` phải giữ nguyên khi tách bộ chọn. Không đổi nếu D-6 làm đúng.
 - **008 AC-31/32, 048 AC-24, 049 AC-2**: sidebar thêm một mục con; điều kiện ở Phản biện 12.
@@ -386,3 +436,4 @@ Scenario: AC-25 Bảng kiểm Windows (thủ công, không chặn merge)
 |---|---|---|
 | 1 Phân tích | 2026-12-09 | Analyst viết spec draft: 25 AC (14 unit, 9 e2e mới, 1 e2e toàn bộ, 1 thủ công), Cần UI: có. Đề xuất tách nhiều admin sang 062 (033 chỉ thao tác lên member, hàng admin chỉ sửa username). "Lần đăng nhập cuối" đã có (`last_login_at`); khoá cần migration `0018` (`locked_at`). Khoá + đặt lại thu hồi phiên; sửa quyền/username không. 12 câu hỏi mở kèm đề xuất. ADR-0035 nháp (Proposed); cập nhật `ubiquitous-language.md`, `bounded-contexts/identity-access.md`, `context-map.md` |
 | GATE 1 | 2026-12-09 | Orchestrator duyệt (uỷ quyền của user): Q1 tách **062** "Nhiều admin" (đã thêm vào roadmap + epic, phụ thuộc 033, chặn 032; thứ tự còn lại 033 → 062 → 031 → 052 → 032). Q2 **không** tách 033b — giữ một story, implement chia nhiều lượt implementer (server → web). Q3–Q12 theo đề xuất analyst: thu hồi phiên chỉ khi khoá/đặt lại; `account_locked` chỉ khi mật khẩu đúng; chưa thêm hạn mật khẩu tạm (032 xem lại, gợi ý 72h); thao tác lên chính mình chỉ sửa username; khoá chỉ nhắc link nguồn đang mời; giữ ngữ nghĩa bộ chọn 058; ghi sau thắng + tải lại khi focus; mục "Thành viên" sau "Link mời", `/admin` vẫn về `/admin/invites`; mở khoá không xác nhận; sắp id tăng dần. ADR-0035 Proposed |
+| 2 Design / GATE 2 | 2026-12-09 | Designer: canvas https://claude.ai/artifact/BppG6dHS2QueyVLkPbfXRU (14 artboard). Orchestrator duyệt, chấp nhận 6 phần thêm ngoài AC, ghi mục "UI". Không xem hình render (designer cũng chưa) — rủi ro chiều cao frame chỉ ảnh hưởng canvas, không ảnh hưởng hành vi |
