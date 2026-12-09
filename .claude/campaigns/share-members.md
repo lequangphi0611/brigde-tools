@@ -18,12 +18,12 @@
 | 8 | 033 | /feature | ✅ | c65bb6d |
 | 9 | 063 | /feature | ✅ | c9dbdae |
 | 10 | 062 | /feature | ✅ | 96744c7 |
-| 11 | 031 | /feature | đang làm | |
+| 11 | 031 | /feature | ✅ | 0eb28e4 |
 | 12 | 052 | /feature | chờ | |
 | 13 | 032 | /feature | chờ (cần user: bảng kiểm Windows) | |
 
 ## Hẹn kế
-(chưa có — đang chạy 031)
+2026-12-09 17:46 UTC (00:46 VN 10/12) · trig_01KrS2euMJr2uYQz1qdCULCk · `/campaign resume share-members`
 
 ## Cần user xác nhận cuối chiến dịch
 - 033: relock e2e AC-16 (chỉ thêm fixture harness).
@@ -32,6 +32,8 @@
 - 061: sửa thêm `/projects/new` (member không poll `/api/status`).
 - 062: relock 063 AC-5 (thêm `member-promote`); relock 062 AC-15 (`body.role` → `body.user.role`, sửa đường dẫn trường).
 - 062: `NoAccessPage` luôn có `data-tool`; rủi ro chấp nhận: mọi admin ngang quyền, lối thoát cuối là CLI `user reset-password`.
+- 031: `/api/onboarding` + `/api/unread` chỉ admin; member đọc state trung tính; title dòng backlog chỉ có mốc là link với member; domain được import kernel `shared/project-scope.ts` (ghi vào luật).
+- 031: phát hiện lỗi có sẵn ngoài phạm vi — header Backlog chật (nhãn "Tìm issue" sát phụ đề) ở cả admin; đề xuất `/bugfix` riêng.
 
 ## Việc user phải làm tay
 - Bảng kiểm Windows gom: 029 AC-30, 030 AC-22, 058 AC-24, 060 AC-23, 059 AC-23, 033 AC-25 (+063: Escape hai lần, Tab trong hộp thoại, font Segoe) — trước 032.
