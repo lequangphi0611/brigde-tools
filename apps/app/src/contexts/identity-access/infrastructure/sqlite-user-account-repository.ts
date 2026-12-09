@@ -88,6 +88,14 @@ export class SqliteUserAccountRepository implements UserAccountRepository {
     this.db.raw.prepare("UPDATE user_account SET username = ?, username_key = ? WHERE id = ?").run(username, usernameKey, id);
   }
 
+  changeRole(id: UserId, role: Role): void {
+    this.db.raw.prepare("UPDATE user_account SET role = ? WHERE id = ?").run(role, id);
+  }
+
+  countUnlockedAdmins(): number {
+    return (this.db.raw.prepare("SELECT count(*) AS n FROM user_account WHERE role = 'admin' AND locked_at IS NULL").get() as { n: number }).n;
+  }
+
   list(): UserAccount[] {
     return (this.db.raw.prepare("SELECT * FROM user_account ORDER BY id").all() as unknown as Row[]).map(toAccount);
   }

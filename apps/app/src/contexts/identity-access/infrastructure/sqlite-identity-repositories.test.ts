@@ -122,4 +122,18 @@ describe("029 AC-4 SqliteUserAccountRepository + SqliteSessionRepository", () =>
   it("phiên của tài khoản không tồn tại bị khoá ngoại chặn", () => {
     expect(() => sessions.add({ tokenHash: "a", userId: 5, createdAt: T, expiresAt: T })).toThrow();
   });
+
+  it("062 AC-3 changeRole và countUnlockedAdmins", () => {
+    const a = accounts.add(account({ username: "A", usernameKey: "a" }));
+    const b = accounts.add(account({ username: "B", usernameKey: "b" }));
+    const m = accounts.add(account({ username: "M", usernameKey: "m", role: "member" }));
+    accounts.lock(b.id, T);
+    expect(accounts.countUnlockedAdmins()).toBe(1);
+    accounts.changeRole(m.id, "admin");
+    expect(accounts.findById(m.id)).toEqual({ ...m, role: "admin" });
+    expect(accounts.countUnlockedAdmins()).toBe(2);
+    accounts.changeRole(m.id, "member");
+    expect(accounts.countUnlockedAdmins()).toBe(1);
+    expect(accounts.findById(a.id)?.role).toBe("admin");
+  });
 });
