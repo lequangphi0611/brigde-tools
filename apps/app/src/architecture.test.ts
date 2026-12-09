@@ -129,6 +129,18 @@ describe("luật tầng: shared / nền tảng / tool (ADR-0028)", () => {
   });
 });
 
+describe("luật CLI khôi phục (060)", () => {
+  it("L11 cli/user/ chỉ import contexts/identity-access/, shared/, cli/service/ (và chính nó); không tools/, server/, test-harness/, file gốc", () => {
+    expect(
+      violations(
+        (from, to) =>
+          inDir(from, "cli/user") &&
+          (inDir(to, "tools") || inDir(to, "server") || inDir(to, "test-harness") || isRootFile(to) || (inDir(to, "contexts") && !inDir(to, "contexts/identity-access"))),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("luật DDD trong context và read model (L7-L10)", () => {
   it("L7 domain/ không import application/, infrastructure/, domain context khác, shared/infrastructure, queries/, http/, test-harness/", () => {
     expect(

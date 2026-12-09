@@ -79,6 +79,8 @@ const result = await runService(process.argv.slice(2), {
       out,
     }).execute(request, deployEnvironment, installRoot),
   rollback: (request) => new RollbackService({ ...stopDeps, confirm, database, dirLock, out }).execute(request, deployEnvironment, installRoot),
+  // Chỉ lệnh `user` nạp module khôi phục (node:sqlite, context Identity); lệnh vận hành khác không đụng tới. L6 giữ nguyên.
+  user: async (args) => (await import("../user/main-user.ts")).mainUser(args, installRoot),
   installRoot,
   fromInstallDir: Boolean(bridgeRoot),
 });

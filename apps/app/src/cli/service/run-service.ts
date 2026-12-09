@@ -14,6 +14,8 @@ export const USAGE_LINES: readonly string[] = [
   "  start | stop | restart | status | uninstall",
   "  deploy [<đường dẫn zip>] [--yes]   cài bản mới từ zip (mặc định: zip brigde-tools*.zip mới nhất trong Downloads)",
   "  rollback [--yes]                   về bản trước một bước",
+  "  user list                          liệt kê tài khoản (khôi phục mật khẩu, 060)",
+  "  user reset-password <username> [--yes]   đặt lại mật khẩu: in mật khẩu tạm một lần, buộc đổi ở lần đăng nhập kế tiếp",
 ];
 
 export interface RunServiceDeps {
@@ -23,6 +25,8 @@ export interface RunServiceDeps {
   readonly deploy: (request: DeployRequest) => Promise<0 | 1 | 2>;
   /** `rollback`: như `deploy`. */
   readonly rollback: (request: RollbackRequest) => Promise<0 | 1 | 2>;
+  /** `user …` (060): nhận phần sau `user`; tự in từng dòng (kể cả `[user] FAIL usage`), trả mã thoát. Nạp động ở `main.ts`. */
+  readonly user: (args: readonly string[]) => Promise<ServiceResult>;
   /** Thư mục cài dùng cho start/stop/restart/status/uninstall. */
   readonly installRoot: string;
   /** true khi chạy từ `<installRoot>\bridge-tools.cmd` (có `BRIDGE_TOOLS_ROOT`): lệnh `install` bị từ chối. */
@@ -101,6 +105,7 @@ async function dispatch(argv: readonly string[], deps: RunServiceDeps): Promise<
     const request = parseRollbackFlags(rest);
     return request ? { lines: [], exitCode: await deps.rollback(request) } : usage();
   }
+  if (command === "user") return deps.user(rest);
   const op = OPERATE_COMMANDS.find((c) => c === command);
   if (!op || rest.length > 0) return usage();
   return deps.operate[op](deps.installRoot);
