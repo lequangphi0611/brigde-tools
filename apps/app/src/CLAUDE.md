@@ -43,7 +43,7 @@ test-harness/         # khung /__test__ (/reset, /clock, /build-info), mount rou
 ## Luật phụ thuộc (DDD)
 Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-L12; đọc file đó để biết ngoại lệ có tên). Tóm tắt:
 - `shared/` không import `tools/`, `server/`, `test-harness/`, `cli/`, file gốc. `tools/<a>` không import `tools/<b>`. `tools/` chỉ import `server/api-route.ts` (không import `test-harness/` gốc, `cli/` gốc, file gốc); ngoại lệ: `tools/<t>/cli/**` được import `composition-root.ts`. `cli/service/` không import `tools/`, `contexts/`. `cli/user/` (L11) chỉ import `contexts/identity-access/`, `shared/`, `cli/service/`.
-- `domain` → chỉ `domain` của chính context (và kiểu thuần trong `shared/events`, `shared/ports`, `tools/<t>/shared/{ports,events}`).
+- `domain` → chỉ `domain` của chính context (và kiểu thuần trong `shared/events`, `shared/ports`, `tools/<t>/shared/{ports,events}`; kernel thuần `shared/project-scope.ts` (`ProjectScope`, `inScope`) cũng được import từ domain, vd `issue-scope.ts` của Tracking, 031). `architecture.test.ts` L7 chỉ cấm domain import `shared/infrastructure`, nên không cần danh sách cho phép riêng.
 - `application` → `domain` của mình + port (`*.port.ts` của mình, `shared/ports`, `tools/<t>/shared/ports`); không import `infrastructure`.
 - `infrastructure` → `application` + `domain` của mình + `shared/infrastructure`. Adapter đọc dữ liệu context khác chỉ qua **port đọc** của context đó (mẫu `TrackingIssueContentReader`, `IssueToastContentReader`).
 - Context **không import domain/repository của nhau**. Giao tiếp bằng domain event chứa ID (`tools/<t>/shared/events`), bus đồng bộ trong transaction (ADR-0011). (L8, L9 chỉ áp cho code không phải `*.test.ts`: test tích hợp được seed chéo context.)
