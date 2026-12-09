@@ -59,6 +59,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - Quyền và vai trò đọc lại từ DB mỗi request: thu hồi có hiệu lực ở request kế tiếp, không cần thu hồi phiên.
 - Route `write` và route `adminOnly` chỉ admin; route `self` cho mọi người có quyền tool (route `app`: mọi người đã đăng nhập); member không có tool thì mọi route của tool đó bị từ chối, kể cả `read`.
 - (061) Hàng đợi và Tình trạng của translator là vận hành, chỉ admin: `GET /api/queue`, `GET /api/status`, `GET /api/status/summary` là `adminOnly`; ngoại lệ probe vận hành chỉ còn tác dụng khi không có phiên hợp lệ. Web ẩn mục sidebar và chặn URL bằng **trang chỉ admin**.
+- (031, draft) Thêm `GET /api/unread` (chuông chỉ admin) và `GET /api/onboarding` (guard 022 chỉ admin; member không qua guard này) vào route `adminOnly`; `/onboarding`, `/projects/new` là trang chỉ admin. Lọc dữ liệu đọc theo phạm vi project nằm ở read model của translator (`tracking.md`), không ở cổng phân quyền.
 - Không kiểm project được cấp có tồn tại (không đọc bảng của Tracking).
 
 ### Use case

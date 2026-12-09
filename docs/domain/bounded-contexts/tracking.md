@@ -91,6 +91,12 @@ Tracking nghe (006b, draft): `TranslationReady` (read state) và `IssueTranslati
 - Use case `SelectViewingProject.select(viewer, seq)`: một `UnitOfWork`; `seq` không thuộc project xem được → `project_not_found`, không ghi. Không event, không log. HTTP `PUT /api/viewing-project` (`access: "write"`; nợ 030: member phải đổi được). Đổi bằng ô project trên sidebar và màn `/projects`; đọc qua read model `ViewingProjectQuery` / `GET /api/viewing-project` (project đang xem hiệu lực, project xem được, `unreadCount`).
 - `IssueListQuery.list` và `BacklogQuery.get` nhận `viewer`; vắng `project` = project đang xem hiệu lực (Inbox bỏ chế độ mọi project). `project` tường minh chỉ cho link cũ không hợp lệ.
 - Chuông (`UnreadQuery`), hàng đợi, `/status`, trang issue không phụ thuộc project đang xem (spec 048, đã chốt).
+
+### Phạm vi xem của member (031, draft)
+- Hàm thuần (domain): `viewableProjects(active, scope)` = project đang theo dõi thuộc phạm vi project (kernel `ProjectScope`), là **project xem được** truyền vào `resolveViewingProject`; `isIssueInScope(boards, scope)` trên kết quả `listBoardsOf` (không thêm port): `all` → luôn đúng; `only` → issue đang nằm (`onBoard`) trên ≥ 1 board đang theo dõi thuộc phạm vi.
+- `IssueListQuery.list`, `BacklogQuery.get`, `ViewingProjectQuery.get` nhận `scope`: `projects`, project đang xem hiệu lực và `project=<seq>` tường minh chỉ trong project xem được (ngoài phạm vi = như `seq` không tồn tại). `IssuePageQuery.get(issueId, scope)`: ngoài phạm vi → không có (HTTP `404 issue_not_found`, cùng thân với issue không có); `issue.projectId` của member là board trong phạm vi `seq` nhỏ nhất mà issue đang nằm.
+- Invariant: chỉ admin có phạm vi `all` (ADR-0031). Phạm vi không phải `all` → read state trung tính (`unread: false`, `lastTranslatedAt: null`, `unreadCount: 0`): đọc/chưa đọc là trạng thái chung của admin, member không thấy, không đổi (route ghi `403` từ 030). Lựa chọn project đang xem ngoài phạm vi không bị ghi lại (rơi về `seq` nhỏ nhất lúc đọc, cấp lại thì có hiệu lực lại).
+- `UnreadQuery`, `OnboardingQuery` không lọc: route `adminOnly`. Hàng đợi không lọc theo board (replan 2026-12-09).
 - 016 (xoá project) phải xoá hàng `viewing_project` trỏ tới project trước khi xoá `tracked_project` (FK).
 
 ### Read model và UI của read state (006b vòng 1)
