@@ -88,6 +88,7 @@ import { SqliteToastRepository } from "./tools/translator/contexts/notification/
 import { UnsupportedPlatformNotifier } from "./tools/translator/contexts/notification/infrastructure/unsupported-platform-notifier.ts";
 import type { IdentityApiDeps } from "./server/identity/identity-deps.ts";
 import { PushHub, SESSION_TOPIC } from "./server/push/push-hub.ts";
+import { pushHarness, type PushHarness } from "./test-harness/push.ts";
 import type { ChangeSignals } from "./shared/ports/change-signals.port.ts";
 import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/events/change-topics.ts";
 import { createPushResolver } from "./server/push/push-subject.ts";
@@ -218,6 +219,8 @@ export interface Deps extends TranslatorApiDeps {
     buildInfo: HarnessBuildInfo;
     /** Admin mặc định, tài khoản, phiên, địa chỉ client giả (029, D-14). */
     identity: IdentityHarness;
+    /** Luồng đẩy (052, D-9): `/__test__/push/*`, cờ từ chối, tự phát của route harness. */
+    push: PushHarness;
   };
 }
 
@@ -656,7 +659,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");

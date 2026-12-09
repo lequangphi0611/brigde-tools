@@ -73,7 +73,7 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   api.route("GET", "/api/health", { tool: "app", access: "read", public: true }, (c) => c.json({ ok: true, app: "bridge-tools", build: deps.buildInfo() }));
   registerIdentityApi(api, deps.identity);
   // 052: luồng đẩy tín hiệu thay đổi (SSE), cùng cổng phiên/quyền như mọi /api/*.
-  registerPushApi(api, { hub: deps.pushHub });
+  registerPushApi(api, { hub: deps.pushHub, ...(deps.harness ? { refuse: () => deps.harness!.push.isRefusing() } : {}) });
   // 058: khu Quản trị (tool hệ thống `admin`): link mời.
   registerInviteApi(api, deps.invites);
   // 033: màn Thành viên (tool hệ thống `admin`).

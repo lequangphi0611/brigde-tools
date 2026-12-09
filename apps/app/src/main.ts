@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { serve } from "@hono/node-server";
 import { wireMain } from "./main-wiring.ts";
 import { createLifecycle } from "./lifecycle.ts";
+import { closeHttpServer } from "./server/close-server.ts";
 import { createApp } from "./server/app.ts";
 import { startup } from "./startup.ts";
 import { createFileLineLog } from "./shared/infrastructure/logging/file-line-log.ts";
@@ -29,7 +30,7 @@ const app = createApp(deps);
 const lifecycle = createLifecycle({
   deps: lifecycleDeps,
   log,
-  closeServer: () => void server.close(),
+  closeServer: () => closeHttpServer(server),
   exit: (code) => process.exit(code),
   drain: (done) => process.stdout.write("", () => process.stderr.write("", () => done())),
 });

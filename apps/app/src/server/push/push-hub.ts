@@ -110,6 +110,11 @@ export class PushHub implements ChangeSignals {
     }
   }
 
+  /** Mọi chủ đề đã đăng ký, thứ tự đăng ký (harness `"all"`).  */
+  allTopics(): readonly ChangeTopic[] {
+    return this.rules.map((r) => r.topic);
+  }
+
   /** Chủ đề đã đăng ký của một tool (tiền tố `<tool>.`), thứ tự đăng ký. */
   topicsOf(tool: string): readonly ChangeTopic[] {
     return this.rules.filter((r) => r.topic.startsWith(`${tool}.`)).map((r) => r.topic);

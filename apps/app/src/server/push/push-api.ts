@@ -6,6 +6,8 @@ import { pushSubjectOf } from "./push-subject.ts";
 
 export interface PushApiDeps {
   readonly hub: PushHub;
+  /** Harness (052): `true` thì từ chối mở luồng như hết chỗ. */
+  readonly refuse?: () => boolean;
 }
 
 /**
@@ -19,7 +21,7 @@ export function registerPushApi(api: ApiRouter, deps: PushApiDeps): void {
     const user = currentUserOf(c);
     const access = userAccessOf(c);
     if (!user || !access) return c.json({ error: "unauthenticated" }, 401);
-    if (!hub.canOpen(user.userId)) return c.json({ error: "push_unavailable" }, 503);
+    if (deps.refuse?.() || !hub.canOpen(user.userId)) return c.json({ error: "push_unavailable" }, 503);
     const res = streamSSE(c, async (stream) => {
       let end!: () => void;
       const ended = new Promise<void>((resolve) => (end = resolve));
