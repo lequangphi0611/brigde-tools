@@ -1,6 +1,6 @@
 # Epic: AI core dùng chung trên Claude Agent SDK qua LiteLLM, chạy song song `claude -p`, rồi key theo member (claude-sdk-migration)
 
-Trạng thái: discovery approved (GATE 1), phương án A chốt (GATE 2), lộ trình draft (chờ GATE 3) — 2026-12-09
+Trạng thái: approved (GATE 3, 2026-12-09)
 Ngày: 2026-12-09
 Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Chạm `packages/core-translate` (dùng chung với tool dịch chat), tool translator (hàng đợi job, Dịch ngay), Identity & Access (key theo tài khoản), khu Quản trị (hướng dẫn lấy key). Trùng một phần platform 034/035 và mục "Translator sang AI core, ai dùng key nấy" dưới đường cắt của platform.
 
@@ -19,6 +19,7 @@ Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Ch
 | 2026-12-09 | options — trình GATE 2: ba phương án cho M1 và cách nối sang M2 (mục 10). Khuyến nghị **Phương án C** (port trước, chọn provider theo project trên luồng thật, so sánh trên bộ mẫu; kho key mã hoá lên M1). Chạy bóng toàn bộ bị loại ở mọi phương án | strategist (đề xuất) |
 | 2026-12-09 | GATE 2: user chọn **Phương án A** (port trước, chọn provider **cho cả app**); lý do: "đằng nào cũng ảnh hưởng". Thêm **trang setting của admin có hai radio**: tool dịch dùng **SDK** hoặc **CLI**, chuyển qua lại tức thì — đây là **cơ chế rollback**. Radio là setting cấp app, chỉ admin; đổi radio áp cho **job mới**, job đang chạy chạy nốt (orchestrator). Verify parity bằng bộ mẫu **trước** khi admin bật SDK. Chạy bóng theo mẫu → dưới đường cắt. Bỏ câu "project nào thử trước" (M1 không theo project). M2 chỉ có nghĩa khi radio = SDK → hành vi khi radio = CLI là ràng buộc mốc + câu hỏi cho analyst (11.6) | user (+ ghi chú orchestrator) |
 | 2026-12-09 | roadmap — trình GATE 3: mục 11 (M0, M1, M2a, M2b; story 064–081); thay đổi đề xuất với story/mốc đã có ở 11.9 để trình GATE 4 | strategist (đề xuất) |
+| 2026-12-09 | GATE 3 — **duyệt lộ trình** 064–081 kèm: (1) 066 chạy song song M0 (không phụ thuộc 064); (2) radio = CLI → nút Dịch của member ẩn hoặc vô hiệu kèm lý do (analyst chốt chi tiết); (3) các ngưỡng T1–T7, 3.4, số ngày chạy SDK trước M2a, giới hạn `.md` để analyst chốt ở spec từng story, trần toàn máy chờ số đo 065 | user |
 
 ## 1. Vấn đề
 
@@ -363,7 +364,7 @@ M2a: [cổng duyệt M2a] ─▶ 073 (key member) ─▶ 075 (pool, góp key) �
 M2b: [cổng duyệt M2b] ─▶ 080 (slot chỉnh được) · 081 (dự phòng key admin theo project)
 ```
 
-Đường găng: **064 → 065 → 069 → 070 → 071** (M1); **073 → 075 → 076 → 077 → 078** (M2a). 066 và 067/068 chạy song song với 065 sau điểm dừng của 064.
+Đường găng: **064 → 065 → 069 → 070 → 071** (M1); **073 → 075 → 076 → 077 → 078** (M2a). 066 không phụ thuộc kết quả spike, chạy **song song M0** (GATE 3); nếu M0 fail, port vẫn dùng cho đường gọi API thuần. 067/068 chạy song song với 065 sau điểm dừng của 064.
 
 ### 11.2 M0 — Spike trên máy công ty
 
@@ -382,7 +383,7 @@ M2b: [cổng duyệt M2b] ─▶ 080 (slot chỉnh được) · 081 (dự phòng
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 066 | Tách `packages/ai-core`: port "một lần gọi có cấu trúc" (system prompt, nội dung, JSON schema, timeout, huỷ, credential tuỳ chọn) + provider `claude-cli` (dời runner, cấu hình CLI, fake); `core-translate` re-export API cũ, `ClaudeCliTranslator` đi qua port; bộ test hợp đồng chạy với fake; **không đổi hành vi**; sửa luật "luôn qua `runClaudeCli`" trong `CLAUDE.md` thành "qua AI core" | AI core (mới) / Translation | – | M | 064 (điểm dừng) |
+| 066 | Tách `packages/ai-core`: port "một lần gọi có cấu trúc" (system prompt, nội dung, JSON schema, timeout, huỷ, credential tuỳ chọn) + provider `claude-cli` (dời runner, cấu hình CLI, fake); `core-translate` re-export API cũ, `ClaudeCliTranslator` đi qua port; bộ test hợp đồng chạy với fake; **không đổi hành vi**; sửa luật "luôn qua `runClaudeCli`" trong `CLAUDE.md` thành "qua AI core" | AI core (mới) / Translation | – | M | – (song song M0, GATE 3) |
 | 067 | Kho bí mật AI phía app: lưu virtual key + base URL **của app** (admin), mã hoá khi lưu, khoá chủ ngoài `app.db` và `backups\`, mất khoá chủ → "cần nhập lại"; base URL kiểm hợp lệ (https, URL tuyệt đối, không user:pass, không query/fragment); API chỉ trả dạng che; key/URL không vào log, `/status`, thông báo lỗi. Hiện thực phần lõi của platform 035 cho admin | Identity & Access / AI (phía app) | – | M | 064 |
 | 068 | Trang **Cài đặt AI** trong khu Quản trị (chỉ admin): nhập/thay/xoá key, đặt base URL, nút kiểm thử (gọi qua provider, chỉ trả mã phân loại), hiện dạng che | Quản trị (UI) | có | S | 067 |
 | 069 | Provider `agent-sdk` trong `ai-core` (subpath hoặc dependency tuỳ chọn để tool dịch chat không bị kéo theo): bộ tuỳ chọn khoá bắt buộc từ 065, credential + base URL theo từng lần gọi qua `env`, structured output, timeout/huỷ, lỗi phân loại (key sai, hết hạn mức, proxy không tới, output sai); test bằng `query` tiêm vào; qua bộ test hợp đồng; test tự động khẳng định phiên chỉ có công cụ structured output (T5) | AI core | – | M | 066, 065 |
