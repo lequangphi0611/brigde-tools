@@ -1,6 +1,6 @@
 # 063 — Màn Thành viên dạng bảng gọn: một hàng mỗi người, thao tác qua menu ⋯ và hộp thoại
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (dùng chung mọi tool); màn Thành viên của khu Quản trị (tool hệ thống `admin`, 058/033)
 - Context: **Identity & Access** (chỉ phần web `apps/app/web/src/app/admin/members/` + primitive mới trong `apps/app/web/src/shared/ui/`). Server, API, harness, migration **không đổi**.
 - Cần UI: **có** (màn `/admin/members` đổi bố cục: bảng, menu ⋯, hộp thoại, thẻ ở 720px; mục UI chờ bước design, xem "Yêu cầu cho designer")
@@ -300,3 +300,5 @@ Scenario: AC-14 E2E đã khoá khác giữ nguyên
 | 3 Khoá hành vi | 2026-12-09 | e2e 063 mới 9 test (AC-4…AC-12, mọi test dùng fixture `harness`), sửa e2e 033 theo danh sách trong spec (`openActions`, AC-15/17–21). Đỏ 16/18 đúng lý do thiếu menu/bảng; 033 AC-16, AC-23 xanh. User đã đồng ý đổi hành vi (chọn hướng A, "impl đi"); orchestrator chạy `pnpm e2e:lock` |
 | 4 Implement | 2026-12-09 | d4fd397 (một commit: bỏ `rowActions` làm typecheck đỏ tới khi viết lại `MemberRow`). Lệch đã chấp nhận: menu mở sang trái nút ⋯ (menu bên dưới che nút ⋯ hàng kế), listener `focus`/`visibilitychange` riêng trong `use-members.ts`, `member-actions-status` mỗi hàng, nhãn thẻ là span thật |
 | 5 Verify | 2026-12-09 | Orchestrator chạy `pnpm verify`: 2458 unit, lock OK 27 file, 245 e2e xanh |
+| 6 Review | 2026-12-09 | Reviewer: CHANGES_REQUESTED (should-fix: focus `h1` khi 404 lúc hộp mở; `AccessEditor` không đóng khi 404/409; menu mở bằng chuột không đóng bằng Escape/Tab; tràn ngang 900–1150px). Orchestrator chụp màn thật thêm 3 lỗi: tooltip `IconButton` đè menu, thẻ xếp dọc (~370px), kẻ `thead` cụt. Sửa hết + nits ở 4461bcd: ngưỡng chuyển thẻ **1199px** (lệch spec 720px — đo không tràn ở 900/1000/1100/1200/1280), `ResetConfirm` chặn Huỷ/Escape khi đang chờ (lỗi có từ 033). Verify lại: 2458 unit, lock OK 27, 245 e2e. Orchestrator xem lại ảnh: menu, thẻ 720px đúng design. Không gọi reviewer vòng 2 |
+| 7 Đóng | 2026-12-09 | Spec done, roadmap ✅; spec 033 mục UI ghi "Bố cục thay bởi 063"; không ADR. Còn kiểm tay Edge/Windows (Escape lần 2, Tab trong `<dialog>`, font Segoe) — gộp vào bảng kiểm Windows của 033 |
