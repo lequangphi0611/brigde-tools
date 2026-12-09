@@ -45,8 +45,17 @@ export class CreateInvite {
       const checked = checkInviteTemplate(input.tools, catalog, (tool) => projects.projectsOf(tool).map((p) => p.id));
       if (!checked.ok) return checked;
       const createdAt = clock.now().toISOString();
-      const draft = { token: tokens.generate(), grants: checked.grants, createdBy, createdAt, expiresAt: expiresAtOf(createdAt, days) };
-      const id = invites.add(draft);
+      const base = { grants: checked.grants, createdBy, createdAt, expiresAt: expiresAtOf(createdAt, days) };
+      let draft = { token: tokens.generate(), ...base };
+      let id: InviteId;
+      try {
+        id = invites.add(draft);
+      } catch (e) {
+        // Token trùng (UNIQUE, xác suất không đáng kể): sinh lại đúng một lần; lỗi khác hoặc trùng lần hai thì ném.
+        if (!(e instanceof Error) || !/UNIQUE/.test(e.message)) throw e;
+        draft = { token: tokens.generate(), ...base };
+        id = invites.add(draft);
+      }
       return { ok: true, invite: { id, ...draft, stoppedAt: null, stoppedBy: null } };
     });
   }

@@ -23,7 +23,7 @@ function build() {
   const state = { projects: [{ id: "org:fake/1", title: "Fake Project", ref: "fake/1" }] as GrantableProject[] };
   const projects: GrantableProjectCatalog = { projectsOf: (tool) => (tool === "translator" ? state.projects : []) };
   const deps = { invites, accounts, tokens: { generate: () => `tok-${++n}` }, projects, unitOfWork: new SqliteUnitOfWork(db), clock, catalog };
-  return { db, clock, invites, state, create: new CreateInvite(deps), stop: new StopInvite(deps), list: new ListInvites(deps), tools: new ListGrantableTools(deps) };
+  return { deps, db, clock, invites, state, create: new CreateInvite(deps), stop: new StopInvite(deps), list: new ListInvites(deps), tools: new ListGrantableTools(deps) };
 }
 
 const tr = (projects?: string[]) => ({ tool: "translator", ...(projects ? { projects } : {}) });
@@ -41,6 +41,15 @@ describe("058 AC-4 CreateInvite", () => {
     const r2 = s.create.create(1, { tools: [tr(["org:fake/1"])], expiresInDays: null });
     expect(r2).toMatchObject({ ok: true, invite: { expiresAt: null } });
     expect(count(s)).toBe(2);
+  });
+
+  it("token trùng: sinh lại một lần; trùng lần hai thì ném", () => {
+    s.create.create(1, { tools: [tr(["org:fake/1"])], expiresInDays: 7 });
+    const seq = ["tok-1", "tok-fresh"];
+    const dup = new CreateInvite({ ...s.deps, tokens: { generate: () => seq.shift() ?? "tok-1" } });
+    expect(dup.create(1, { tools: [tr(["org:fake/1"])], expiresInDays: 7 })).toMatchObject({ ok: true, invite: { token: "tok-fresh" } });
+    const always = new CreateInvite({ ...s.deps, tokens: { generate: () => "tok-1" } });
+    expect(() => always.create(1, { tools: [tr(["org:fake/1"])], expiresInDays: 7 })).toThrow(/UNIQUE/);
   });
 
   it("lỗi → đúng mã, không ghi", () => {
