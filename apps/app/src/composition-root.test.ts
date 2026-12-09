@@ -509,6 +509,24 @@ describe("006c chế độ fake không đổi (AC-14)", () => {
   });
 });
 
+describe("062 AC-11 nhánh fake", () => {
+  it("MemberApiDeps.changeRole; PUT /api/admin/members/:id/role với phiên admin → 200", async () => {
+    const deps = buildDeps("fake");
+    expect(deps.members.changeRole).toBeDefined();
+    const app = createApp(deps);
+    const env = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+    const def = (await (await app.request("/__test__/identity/default", { method: "POST" }, env)).json()) as { cookieName: string; token: string };
+    const m = deps.storage.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('bob', 'bob', 'member', 'h', 't', 't')").run();
+    const res = await app.request(
+      `/api/admin/members/${Number(m.lastInsertRowid)}/role`,
+      { method: "PUT", headers: { cookie: `${def.cookieName}=${def.token}`, "content-type": "application/json" }, body: JSON.stringify({ role: "admin" }) },
+      env,
+    );
+    expect(res.status).toBe(200);
+    deps.storage.close();
+  });
+});
+
 describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
   const SECRETS = ["OWNER-SECRET", "NODE-SECRET", "TITLE-SECRET", "BODY-SECRET", "title:", "body:"];
   async function oneIssue(a: ReturnType<typeof bootQueue>, until: RegExp) {
@@ -708,6 +726,22 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     const m = a.deps.storage.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('bob', 'bob', 'member', 'h', 't', 't')").run();
     const reset = await a.deps.members.resetMemberPassword.reset(1, Number(m.lastInsertRowid));
     expect(reset).toMatchObject({ ok: true, temporaryPassword: expect.stringMatching(/^[a-z0-9]{4}(-[a-z0-9]{4}){3}$/) });
+    a.deps.storage.close();
+  });
+
+  it("062 AC-11 nhánh thật: MemberApiDeps.changeRole; PUT /api/admin/members/:id/role với phiên admin → 200", async () => {
+    const a = bootNoProject();
+    expect(a.deps.members.changeRole).toBeDefined();
+    const setup = await a.deps.identity.setUp.setUp("octo-cat", "mat-khau-admin-1");
+    if (!setup.ok) throw new Error("setup");
+    const m = a.deps.storage.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('bob', 'bob', 'member', 'h', 't', 't')").run();
+    const res = await createApp(a.deps).request(
+      `/api/admin/members/${Number(m.lastInsertRowid)}/role`,
+      { method: "PUT", headers: { cookie: `${a.deps.identity.cookieName}=${setup.sessionToken}`, "content-type": "application/json" }, body: JSON.stringify({ role: "admin" }) },
+      { incoming: { socket: { remoteAddress: "127.0.0.1" } } },
+    );
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { member: { role: string } }).member.role).toBe("admin");
     a.deps.storage.close();
   });
 
