@@ -94,16 +94,44 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - `StopInvite.stop(id, by)` → ok | `invite_not_found` | `invite_not_active`.
 - `ListInvites.list()` → mới nhất trước, kèm trạng thái tại `Clock`, username người tạo, project kèm tên/`tracked`.
 - `ListGrantableTools.list()` → danh mục tool cấp được kèm project chọn được.
-- 059 thêm: tra link bằng token, tạo tài khoản `member`, chép quyền mẫu bằng `SetUserAccess`.
+- 059: tra link bằng token, tạo tài khoản `member`, chép quyền mẫu (mục "Tạo tài khoản qua link mời" bên dưới).
 
 ### Ports
-- `InviteRepository` (SQLite, `invite_link`): `add`, `findById`, `list`, `markStopped` (059 thêm `findByToken`).
+- `InviteRepository` (SQLite, `invite_link`): `add`, `findById`, `list`, `markStopped`; 059 thêm `findByToken`, `recordSignup`, `signupCounts` (bảng `invite_signup`).
 - `InviteTokens.generate()` (adapter `node:crypto`).
 - `GrantableProjectCatalog.projectsOf(tool)`: project chọn được của tool; adapter ở `server/identity/` bọc nguồn đọc của tool theo cấu trúc (translator: `TrackingRepository.listProjects()`, project đang theo dõi), lắp ở composition root như `ServerGitHubLogin`.
 
 ### HTTP (tool hệ thống `admin`)
 - `GET /api/admin/grantable-tools`, `GET /api/admin/invites` (`read`); `POST /api/admin/invites`, `POST /api/admin/invites/:id/stop` (`write`). Member → `403 forbidden` (tool hệ thống, 030). Không có route sửa/xoá.
 - Log `[auth] INVITE_CREATED invite=… by=… tools=… projects=<số> expires=<ISO|never>`, `[auth] INVITE_STOPPED invite=… by=…`.
+
+## Tạo tài khoản qua link mời (059, draft, ADR-0034 Proposed)
+Spec: `docs/features/059-invite-signup/spec.md`.
+
+### Model
+- **Link nguồn** (bảng `invite_signup`, migration `0017`): `{ userId (PK), inviteId, createdAt }`, tài khoản được tạo qua link mời nào; tối đa một link nguồn mỗi tài khoản. Không có hàng = admin đầu tiên hoặc tài khoản tạo bằng harness. 033 đọc để hiện "vào qua link nào".
+- **Số người đã vào** của một link = số hàng `invite_signup` của link (`signupCounts`), trả trong DTO link mời (`joinedCount`).
+- `signupDecision(invite | null, now)` (thuần): `active` → ok; ngược lại `invite_unavailable` với `reason` `unknown` | `stopped` | `expired` (lý do chỉ vào log).
+- **Giới hạn tạo tài khoản** `SignupThrottle` (trong bộ nhớ): 10 lần gửi form / 15 phút / địa chỉ client, tính cả lần thành công; dùng chung hàm quyết định đã tham số hoá với `LoginThrottle` (5 lần / 15 phút, không đổi).
+
+### Invariant
+- Tài khoản tạo qua link luôn là `member`, `mustChangePassword` = 0; không có tham số vai trò.
+- Chỉ link `active` **tại thời điểm ghi** tạo được tài khoản: trạng thái được kiểm lại trong `UnitOfWork` (link bị dừng hay hết hạn khi người nhận đang điền form thì bị từ chối).
+- Thêm tài khoản, chép quyền mẫu (`checkToolGrants` + `replaceGrants`, không qua `SetUserAccess.set` vì `UnitOfWork` không lồng), ghi link nguồn, ghi lần đăng nhập, tạo phiên: một `UnitOfWork`.
+- Quyền mẫu chép một lần; sau đó link và quyền của tài khoản độc lập (dừng/hết hạn link, sửa quyền tài khoản không ảnh hưởng nhau).
+- API công khai không phân biệt link sai / đã dừng / hết hạn (một mã `invite_unavailable`).
+- Không log token, URL link, username đã gõ, mật khẩu, id project.
+
+### Use case
+- `GetInvitePreview.preview(token)` → `{ tools: [{ tool, projects?: [{ title, ref }] }] }` (chỉ project đang theo dõi) | `invite_unavailable`.
+- `SignUpWithInvite.signUp(token, username, password)` → `{ userId, inviteId, user, sessionToken, grants }` | `invalid_username` | lỗi chính sách mật khẩu | `invite_unavailable` (+ `reason`) | `username_taken`.
+- `ListInvites.list()` thêm `joinedCount`.
+
+### HTTP (route công khai, tool `app`)
+- `GET /api/invites/:token` (`read`, `public`): `200` xem trước | `404 invite_unavailable`.
+- `POST /api/invites/:token/signup` (`write`, `public`): thân `{ username, password }` strict; `201` + cookie phiên | `400` | `404 invite_unavailable` | `409 username_taken` | `429 too_many_attempts`.
+- Log `[auth] INVITE_SIGNUP user=… invite=… tools=… projects=<số> from=…`, `[auth] INVITE_SIGNUP_FAIL reason=… invite=<id|-> from=…`.
+- Web: trang `/invite/<token>` (khung `AuthPage`, không sidebar), miễn guard phiên.
 
 ## Đặt lại mật khẩu và buộc đổi (060, ADR-0033)
 
