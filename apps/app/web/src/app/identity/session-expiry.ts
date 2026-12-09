@@ -21,8 +21,15 @@ export function installSessionExpiry(router: Navigator, client: QueryClient): vo
     client.clear();
     router.history.push(reason === "setup_required" ? "/setup" : `/login?redirect=${encodeURIComponent(pathname + search)}`);
   });
+  const revalidate = createSessionRevalidator(router, client);
+  onAccessLost(revalidate);
+  installSessionExpiryInterceptor();
+}
+
+/** Đọc lại phiên rồi chạy lại guard nếu quyền/vai trò đổi (dùng cho 403 `forbidden` và chủ đề đẩy `app.session`, 052). Không chạy chồng. */
+export function createSessionRevalidator(router: Navigator, client: QueryClient): () => void {
   let refreshing = false;
-  onAccessLost(() => {
+  return () => {
     if (refreshing) return;
     refreshing = true;
     void refreshSession(client)
@@ -30,8 +37,7 @@ export function installSessionExpiry(router: Navigator, client: QueryClient): vo
       .finally(() => {
         refreshing = false;
       });
-  });
-  installSessionExpiryInterceptor();
+  };
 }
 
 /** Đọc lại `GET /api/session`, đặt vào cache; true khi quyền (hoặc vai trò) khác bản cache. Lỗi mạng / không còn đăng nhập: false (401 do interceptor lo). */

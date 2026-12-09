@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { queryKeysForTopics } from "./topics.ts";
+
+describe("queryKeysForTopics (D-2)", () => {
+  it("mỗi chủ đề ánh xạ đúng tập query key", () => {
+    expect(queryKeysForTopics(["translator.issues"])).toEqual([["translator", "issue-list"], ["translator", "issue-page"], ["translator", "backlog"]]);
+    expect(queryKeysForTopics(["translator.projects"])).toEqual([["translator", "viewing-project"], ["translator", "onboarding"], ["translator", "backlog"], ["translator", "issue-list"]]);
+    expect(queryKeysForTopics(["translator.unread"])).toEqual([["translator", "unread"], ["translator", "viewing-project"], ["translator", "issue-list"], ["translator", "issue-page"]]);
+    expect(queryKeysForTopics(["translator.queue"])).toEqual([["translator", "queue"]]);
+    expect(queryKeysForTopics(["translator.status"])).toEqual([["translator", "status"], ["translator", "status-summary"]]);
+    expect(queryKeysForTopics(["admin.members"])).toEqual([["admin", "members"]]);
+    expect(queryKeysForTopics(["admin.invites"])).toEqual([["admin", "invites"], ["admin", "grantable-tools"]]);
+    expect(queryKeysForTopics(["app.session"])).toEqual([["app", "session"]]);
+  });
+
+  it("chủ đề lạ bị bỏ qua, không lỗi (kể cả tên trùng thuộc tính Object)", () => {
+    expect(queryKeysForTopics(["nope", "__proto__", "toString", "translator.queue"])).toEqual([["translator", "queue"]]);
+    expect(queryKeysForTopics([])).toEqual([]);
+  });
+
+  it("hợp nhiều chủ đề không trùng key", () => {
+    const keys = queryKeysForTopics(["translator.issues", "translator.unread"]);
+    expect(keys).toHaveLength(5);
+    expect(new Set(keys.map((k) => JSON.stringify(k))).size).toBe(5);
+  });
+});

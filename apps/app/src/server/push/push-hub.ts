@@ -63,6 +63,8 @@ export type OpenResult = { readonly ok: true; readonly id: number; close(): void
 
 interface Connection {
   readonly id: number;
+  /** Số thứ tự tín hiệu lúc mở: tín hiệu ghi nhận trước đó không gửi cho kết nối này (nó vừa tải dữ liệu mới nhất). */
+  readonly openedAtSeq: number;
   subject: PushSubject;
   readonly sink: PushSink;
 }
@@ -85,8 +87,10 @@ export class PushHub implements ChangeSignals {
   private resolver: PushResolver | undefined;
   private readonly rules: TopicRule[] = [];
   private readonly connections = new Map<number, Connection>();
-  private broadcast = new Set<ChangeTopic>();
-  private targeted = new Map<UserId, Set<ChangeTopic>>();
+  private seq = 0;
+  /** Chủ đề đang chờ phát → số thứ tự lần ghi nhận gần nhất. */
+  private broadcast = new Map<ChangeTopic, number>();
+  private targeted = new Map<UserId, Map<ChangeTopic, number>>();
   private direct = new Map<number, Set<ChangeTopic>>();
   private cancelBatch: (() => void) | null = null;
   private cancelKeepAlive: (() => void) | null = null;
@@ -127,10 +131,10 @@ export class PushHub implements ChangeSignals {
       if (!this.rules.some((r) => r.topic === t)) continue;
       any = true;
       if (target) {
-        let set = this.targeted.get(target.userId);
-        if (!set) this.targeted.set(target.userId, (set = new Set()));
-        set.add(t);
-      } else this.broadcast.add(t);
+        let map = this.targeted.get(target.userId);
+        if (!map) this.targeted.set(target.userId, (map = new Map()));
+        map.set(t, ++this.seq);
+      } else this.broadcast.set(t, ++this.seq);
     }
     if (any) this.scheduleFlush();
   }
@@ -146,7 +150,7 @@ export class PushHub implements ChangeSignals {
   /** Mở một kết nối: kiểm giới hạn (10/người, 100 tổng), gửi `retry` + comment mở. */
   open(subject: PushSubject, sink: PushSink): OpenResult {
     if (!this.canOpen(subject.userId)) return { ok: false, reason: "limit" };
-    const conn: Connection = { id: this.nextId++, subject, sink };
+    const conn: Connection = { id: this.nextId++, openedAtSeq: this.seq, subject, sink };
     this.connections.set(conn.id, conn);
     this.ensureKeepAlive();
     if (!this.safeWrite(conn, "retry: 2000\n\n: open\n\n")) return { ok: false, reason: "limit" };
@@ -220,7 +224,7 @@ export class PushHub implements ChangeSignals {
     const broadcast = this.broadcast;
     const targeted = this.targeted;
     const direct = this.direct;
-    this.broadcast = new Set();
+    this.broadcast = new Map();
     this.targeted = new Map();
     this.direct = new Map();
     for (const conn of [...this.connections.values()]) {
@@ -228,8 +232,9 @@ export class PushHub implements ChangeSignals {
       const own = direct.get(conn.id);
       const topics = this.rules
         .filter((r) => {
-          if (r.audience.kind === "target") return own?.has(r.topic) === true || mine?.has(r.topic) === true;
-          const wanted = broadcast.has(r.topic) || mine?.has(r.topic) === true || own?.has(r.topic) === true;
+          const fresh = (m: ReadonlyMap<ChangeTopic, number> | undefined): boolean => (m?.get(r.topic) ?? 0) > conn.openedAtSeq;
+          if (r.audience.kind === "target") return own?.has(r.topic) === true || fresh(mine);
+          const wanted = fresh(broadcast) || fresh(mine) || own?.has(r.topic) === true;
           return wanted && this.recipient(conn.subject, r);
         })
         .map((r) => r.topic);

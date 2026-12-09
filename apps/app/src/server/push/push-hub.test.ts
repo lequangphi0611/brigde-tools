@@ -236,3 +236,16 @@ describe("PushHub giới hạn và vòng đời (AC-17)", () => {
     expect(() => hub.registerTopics([RULES[0]!])).toThrow(/đã đăng ký/);
   });
 });
+
+describe("PushHub: kết nối mở giữa lúc chờ gộp", () => {
+  it("không nhận tín hiệu ghi nhận trước lúc mở, vẫn nhận tín hiệu sau lúc mở", () => {
+    const { timers, hub, open } = setup();
+    const before = open(subject(1, FULL));
+    hub.signal(["translator.issues", "translator.queue"]);
+    const late = open(subject(1, FULL));
+    hub.signal(["translator.queue"]);
+    timers.advance(BATCH_MS);
+    expect(before.messages()).toEqual([["translator.issues", "translator.queue"]]);
+    expect(late.messages()).toEqual([["translator.queue"]]);
+  });
+});

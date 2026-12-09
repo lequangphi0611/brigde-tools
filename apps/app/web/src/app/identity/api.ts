@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { reconnectChangeFeed } from "../../shared/api/change-feed/index.ts";
 
 /** DTO khai báo lại từ `GET /api/session` (khớp server; web không import server). */
 export type SessionDto =
@@ -69,8 +70,11 @@ export const postSetup = (username: string, password: string): Promise<CallResul
 export const postLogin = (username: string, password: string): Promise<CallResult<SignedInDto>> =>
   call("POST", "/api/session", { username, password }, (j) => j as SignedInDto);
 export const deleteSession = (): Promise<CallResult<null>> => call("DELETE", "/api/session", {}, () => null);
-export const putPassword = (currentPassword: string, newPassword: string): Promise<CallResult<null>> =>
-  call("PUT", "/api/account/password", { currentPassword, newPassword }, () => null);
+export const putPassword = async (currentPassword: string, newPassword: string): Promise<CallResult<null>> => {
+  const result = await call<null>("PUT", "/api/account/password", { currentPassword, newPassword }, () => null);
+  if (result.ok) reconnectChangeFeed(); // đổi mật khẩu thu hồi các phiên khác và buộc kiểm lại phiên này (052)
+  return result;
+};
 
 /** `GET /api/invites/:token` (200, 059): quyền của link, chỉ project đang theo dõi; tool `scope: "none"` không có `projects`. */
 export interface InvitePreviewDto {
@@ -87,9 +91,11 @@ export const postInviteSignup = (token: string, username: string, password: stri
 export function setAuthenticated(client: QueryClient, signedIn: SignedInDto): void {
   const session: SessionDto = { state: "authenticated", user: signedIn.user, access: signedIn.access };
   client.setQueryData<SessionDto>(sessionQueryKey, session);
+  reconnectChangeFeed();
 }
 
 /** Xoá phiên khỏi cache sau khi đăng xuất (về `anonymous`). */
 export function setAnonymous(client: QueryClient): void {
   client.setQueryData<SessionDto>(sessionQueryKey, { state: "anonymous" });
+  reconnectChangeFeed();
 }
