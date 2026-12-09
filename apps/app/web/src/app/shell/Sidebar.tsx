@@ -97,12 +97,12 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
           {tools.map((tool) => {
             const ToolIcon = tool.icon;
             return (
-              <li key={tool.id}>
-                <span className={`${styles.toolName} t-ui`}>
+              <li key={tool.id} data-tool={tool.id}>
+                <span className={`${styles.toolName} t-ui`} id={`nav-tool-${tool.id}`}>
                   <ToolIcon />
                   {tool.name}
                 </span>
-                <ul className={styles.sub}>
+                <ul className={styles.sub} aria-labelledby={`nav-tool-${tool.id}`}>
                   {tool.nav.map((item) => (
                     <li key={item.testId}>
                       <NavLink item={item} />

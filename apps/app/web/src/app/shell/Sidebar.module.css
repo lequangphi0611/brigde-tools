@@ -27,6 +27,8 @@
   .bell { order: 3; margin-left: auto; }
   .nav { padding-top: 0; }
   .header { padding-top: 0; }
+  .list { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .list > li + li { padding-left: var(--space-2); border-left: 1px solid var(--border-subtle); }
   .group, .toolName { display: none; }
   .sub { padding-left: 0; flex-direction: row; }
   .badge { margin-left: 0; }

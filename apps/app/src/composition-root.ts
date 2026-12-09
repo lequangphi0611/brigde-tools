@@ -453,7 +453,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const projects: HarnessProjects = {
       list: () => configuredProjects.list(),
       sync: (configured) => syncProjects.run(configured),
-      reset: () => void syncProjects.run([FAKE_POLL_PROJECT]),
+      reset: () => {
+        syncProjects.run([FAKE_POLL_PROJECT]);
+        // 058: project mặc định có tên "Fake Project" ngay sau reset (như board fake), không đợi chu kỳ poll.
+        trackingRepository.setProjectTitle("org:fake/1", "Fake Project");
+      },
     };
     const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords });
     const claudeCliProbe = new ScriptedClaudeCliProbe();

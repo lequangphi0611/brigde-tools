@@ -4,6 +4,7 @@ import { setToolGuard, ToolAccessDenied } from "../shared/router/tool-guard.ts";
 import { readSession } from "./identity/session-guard.ts";
 import { toolAccessTarget } from "./identity/tool-access.ts";
 import { sessionGuard } from "./identity/root-guard.ts";
+import { adminRoutes } from "./admin/routes.ts";
 import { identityRoutes } from "./identity/routes.ts";
 import { translatorRoutes } from "../tools/translator/routes.ts";
 import { NotFoundPage } from "./NotFoundPage.tsx";
@@ -25,7 +26,7 @@ function RouteError(props: ErrorComponentProps) {
   return props.error instanceof ToolAccessDenied ? <NoAccessPage toolId={props.error.toolId} /> : <ErrorComponent {...props} />;
 }
 
-export const routeTree = rootRoute.addChildren([...identityRoutes, ...translatorRoutes]);
+export const routeTree = rootRoute.addChildren([...identityRoutes, ...adminRoutes, ...translatorRoutes]);
 
 export const router = createRouter({
   routeTree,

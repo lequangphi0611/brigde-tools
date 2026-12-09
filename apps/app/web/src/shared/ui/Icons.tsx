@@ -154,3 +154,24 @@ export const IconLogout = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M10 5l3 3-3 3M13 8H6" />
   </svg>
 );
+
+export const IconShield = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M8 1.75l5 1.75v4c0 3-2.1 5.1-5 6.25C5.1 12.6 3 10.5 3 7.5v-4z" />
+    <path d="M5.75 8l1.6 1.6L10.5 6.5" />
+  </svg>
+);
+
+export const IconLink = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M6.75 9.25a2.5 2.5 0 0 0 3.5 0l2.5-2.5a2.5 2.5 0 0 0-3.5-3.5l-.75.75" />
+    <path d="M9.25 6.75a2.5 2.5 0 0 0-3.5 0l-2.5 2.5a2.5 2.5 0 0 0 3.5 3.5l.75-.75" />
+  </svg>
+);
+
+export const IconCopy = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <rect x="4.5" y="4.5" width="7" height="7" rx="1" />
+    <path d="M9.5 4.5v-1a1 1 0 0 0-1-1h-5a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h1" />
+  </svg>
+);
