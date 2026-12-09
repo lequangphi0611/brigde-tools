@@ -1,7 +1,7 @@
 import type { StatusDto } from "./api.ts";
 import { formatRate } from "./push-label.ts";
 import { StatusSection } from "./StatusSection.tsx";
-import styles from "./QueueBlock.module.css";
+import styles from "./PushBlock.module.css";
 
 interface PushBlockProps {
   readonly push: StatusDto["push"];

@@ -1,4 +1,4 @@
-import type { ChangeTopic } from "../../../../shared/ports/change-signals.port.ts";
+import type { ChangeTopic } from "../../../shared/ports/change-signals.port.ts";
 
 /**
  * Chủ đề thay đổi của tool translator (052, D-2). Chỉ là tên; người nhận khai ở composition root.

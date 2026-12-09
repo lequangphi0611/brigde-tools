@@ -90,7 +90,7 @@ import type { IdentityApiDeps } from "./server/identity/identity-deps.ts";
 import { PushHub, SESSION_TOPIC } from "./server/push/push-hub.ts";
 import { pushHarness, type PushHarness } from "./test-harness/push.ts";
 import type { ChangeSignals } from "./shared/ports/change-signals.port.ts";
-import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/events/change-topics.ts";
+import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/change-topics.ts";
 import { createPushResolver } from "./server/push/push-subject.ts";
 import { RequestRateMeter } from "./server/push/request-rate-meter.ts";
 import { clientAddressOf } from "./server/identity/client-address.ts";

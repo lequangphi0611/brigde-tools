@@ -1,7 +1,7 @@
 import { TranslationFailure, type TranslationRequest, type Translator } from "@app/core-translate";
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import { noChangeSignals, type ChangeSignals } from "../../../../../shared/ports/change-signals.port.ts";
-import { SIGNAL_JOB_CHANGED } from "../../../shared/events/change-topics.ts";
+import { SIGNAL_JOB_CHANGED } from "../../../shared/change-topics.ts";
 import type { DomainEventPublisher } from "../../../../../shared/ports/domain-event-publisher.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
