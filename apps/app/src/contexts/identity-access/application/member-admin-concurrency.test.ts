@@ -9,8 +9,10 @@ import { ControllableClock } from "../../../shared/testing/controllable-clock.ts
 import { FixedTemporaryPasswords } from "../infrastructure/fixed-temporary-passwords.ts";
 import { CHEAP_SCRYPT_PARAMS, ScryptPasswordHasher } from "../infrastructure/scrypt-password-hasher.ts";
 import { SqliteSessionRepository } from "../infrastructure/sqlite-session-repository.ts";
+import { SqliteUserAccessRepository } from "../infrastructure/sqlite-user-access-repository.ts";
 import { SqliteUserAccountRepository } from "../infrastructure/sqlite-user-account-repository.ts";
 import type { PasswordHasher } from "./password-hasher.port.ts";
+import { ChangeRole } from "./change-role.ts";
 import { ChangeUsername } from "./change-username.ts";
 import { LockAccount } from "./lock-account.ts";
 import { ResetMemberPassword } from "./reset-member-password.ts";
@@ -39,6 +41,7 @@ function connection(file: string, hasher: PasswordHasher) {
   const accounts = new SqliteUserAccountRepository(db);
   const sessions = new SqliteSessionRepository(db);
   const unitOfWork = new SqliteUnitOfWork(db);
+  const access = new SqliteUserAccessRepository(db);
   const resetPassword = new ResetPassword({ accounts, sessions, hasher, temporaryPasswords: new FixedTemporaryPasswords([TEMP]), unitOfWork, clock });
   return {
     db,
@@ -46,6 +49,7 @@ function connection(file: string, hasher: PasswordHasher) {
     sessions,
     lock: new LockAccount({ accounts, sessions, unitOfWork, clock }),
     reset: new ResetMemberPassword({ accounts, resetPassword }),
+    changeRole: new ChangeRole({ accounts, access, unitOfWork, clock }),
     rename: new ChangeUsername({ accounts, unitOfWork }),
   };
 }
@@ -115,5 +119,67 @@ describe("033 AC-11 đồng thời (SQLite file, hai kết nối)", () => {
     expect(rename.change(1, m.id, "N1")).toEqual({ ok: false, error: "username_taken" });
     expect(a.accounts.findById(m.id)?.username).toBe("m1");
     a.db.close();
+  });
+});
+
+describe("062 AC-8 không bao giờ còn 0 admin chưa khoá (SQLite file, hai kết nối)", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "bt-062-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const setup = (name: string, hasherB: PasswordHasher = new GatedHasher()) => {
+    const file = path.join(dir, `${name}.db`);
+    const x = connection(file, new GatedHasher());
+    const y = connection(file, hasherB);
+    const a = x.accounts.add({ username: "admin-a", usernameKey: "admin-a", role: "admin", passwordHash: "h", createdAt: "t" });
+    const b = x.accounts.add({ username: "admin-b", usernameKey: "admin-b", role: "admin", passwordHash: "h", createdAt: "t" });
+    const m = x.accounts.add({ username: "m1", usernameKey: "m1", role: "member", passwordHash: "h", createdAt: "t" });
+    return { x, y, a, b, m, close: () => (x.db.close(), y.db.close()) };
+  };
+  type Conn = ReturnType<typeof connection>;
+  const ops: Record<string, (c: Conn, actor: number, target: number) => { ok: boolean; error?: string }> = {
+    demote: (c, actor, target) => c.changeRole.change(actor, target, "member"),
+    lock: (c, actor, target) => c.lock.lock(actor, target),
+  };
+
+  for (const [first, second] of [["demote", "demote"], ["lock", "lock"], ["demote", "lock"], ["lock", "demote"]] as const) {
+    for (const order of ["a-first", "b-first"] as const) {
+      it(`${first}/${second} (${order}): đúng một thành công, cái kia actor_not_admin, còn 1 admin chưa khoá`, () => {
+        const t = setup(`${first}-${second}-${order}`);
+        // A thực hiện `first` lên B, B thực hiện `second` lên A; cả hai đã qua "cổng" khi còn là admin.
+        const runA = () => ops[first]!(t.x, t.a.id, t.b.id);
+        const runB = () => ops[second]!(t.y, t.b.id, t.a.id);
+        const results = order === "a-first" ? [runA(), runB()] : [runB(), runA()];
+        expect(results.filter((r) => r.ok)).toHaveLength(1);
+        expect(results.filter((r) => !r.ok).map((r) => r.error)).toEqual(["actor_not_admin"]);
+        expect(t.x.accounts.countUnlockedAdmins()).toBe(1);
+        t.close();
+      });
+    }
+  }
+
+  it("B nâng M trong khi A hạ B trước khi B ghi → M vẫn là member", () => {
+    const t = setup("promote");
+    expect(t.x.changeRole.change(t.a.id, t.b.id, "member")).toMatchObject({ ok: true });
+    expect(t.y.changeRole.change(t.b.id, t.m.id, "admin")).toEqual({ ok: false, error: "actor_not_admin" });
+    expect(t.x.accounts.findById(t.m.id)?.role).toBe("member");
+    t.close();
+  });
+
+  it("B đặt lại mật khẩu A (băm xong, chưa ghi) trong khi A hạ B → mật khẩu A không đổi, B nhận actor_not_admin", async () => {
+    const hasherB = new GatedHasher();
+    const t = setup("reset", hasherB);
+    let release!: () => void;
+    hasherB.gate = new Promise<void>((r) => (release = r));
+    const before = t.x.accounts.findById(t.a.id);
+    const pending = t.y.reset.reset(t.b.id, t.a.id);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(t.x.changeRole.change(t.a.id, t.b.id, "member")).toMatchObject({ ok: true });
+    release();
+    expect(await pending).toEqual({ ok: false, error: "actor_not_admin" });
+    expect(t.x.accounts.findById(t.a.id)).toEqual(before);
+    t.close();
   });
 });

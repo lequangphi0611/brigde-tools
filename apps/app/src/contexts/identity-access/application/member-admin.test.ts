@@ -11,6 +11,8 @@ import { SqliteUserAccessRepository } from "../infrastructure/sqlite-user-access
 import { SqliteUserAccountRepository } from "../infrastructure/sqlite-user-account-repository.ts";
 import type { GrantableTool } from "../domain/tool-access.ts";
 import type { PasswordHasher } from "./password-hasher.port.ts";
+import { ChangeRole } from "./change-role.ts";
+import { ReadUserAccess } from "./read-user-access.ts";
 import { ChangeUsername } from "./change-username.ts";
 import { ListMembers } from "./list-members.ts";
 import { LockAccount, UnlockAccount } from "./lock-account.ts";
@@ -64,6 +66,8 @@ function build() {
     unlock: new UnlockAccount({ accounts, unitOfWork }),
     resetMember: new ResetMemberPassword({ accounts, resetPassword }),
     changeUsername: new ChangeUsername({ accounts, unitOfWork }),
+    changeRole: new ChangeRole({ accounts, access, unitOfWork, clock }),
+    readAccess: new ReadUserAccess({ access, catalog: CATALOG }),
     setAccess: new SetMemberAccess({ accounts, access, unitOfWork, clock, catalog: CATALOG }),
     list: new ListMembers({ accounts, sessions, invites, access, projects, unitOfWork, clock }),
     logIn: new LogIn({ accounts, sessions, hasher, tokens, throttle, unitOfWork, clock }),
@@ -76,6 +80,11 @@ const count = (s: S, table: string): number => (s.db.raw.prepare(`SELECT count(*
 
 async function seed(s: S, username: string, role: "admin" | "member", password = MEMBER_PASSWORD) {
   return s.accounts.add({ username, usernameKey: username.toLowerCase(), role, passwordHash: await s.hasher.hash(password), createdAt: "2026-11-01T00:00:00.000Z" });
+}
+function issueToken(s: S, userId: number): string {
+  const { token, tokenHash } = s.tokens.generate();
+  s.sessions.add({ tokenHash, userId, createdAt: "2026-11-01T00:00:00.000Z", expiresAt: "2027-01-01T00:00:00.000Z" });
+  return token;
 }
 const addSession = (s: S, userId: number, hash: string, expiresAt: string) => s.sessions.add({ tokenHash: hash, userId, createdAt: "2026-11-01T00:00:00.000Z", expiresAt });
 
@@ -415,5 +424,75 @@ describe("062 AC-7 kiểm lại người thao tác trong giao dịch", () => {
     const lock = new LockAccount({ accounts: racing, sessions: s.sessions, unitOfWork: new SqliteUnitOfWork(s.db), clock: s.clock });
     expect(lock.lock(999, b.id)).toEqual({ ok: false, error: "last_admin" });
     expect(s.accounts.findById(b.id)?.lockedAt).toBeNull();
+  });
+});
+
+describe("062 AC-4 nâng member lên admin", () => {
+  it("xoá hàng quyền, giữ phiên và mọi cột khác; idempotent; member khoá vẫn khoá", async () => {
+    const s = build();
+    const a = await seed(s, "admin-a", "admin");
+    const m = await seed(s, "Octo-Cat", "member");
+    s.access.replaceGrants(m.id, [{ tool: "translator", projects: ["org:fake/1"] }], T0);
+    const token = issueToken(s, m.id);
+    const before = s.accounts.findById(m.id)!;
+    expect(s.changeRole.change(a.id, m.id, "admin")).toEqual({ ok: true, changed: true, from: "member", to: "admin", grantsRemoved: 1 });
+    expect(s.accounts.findById(m.id)).toEqual({ ...before, role: "admin" });
+    expect(s.access.grantsOf(m.id)).toEqual([]);
+    expect(count(s, "user_session")).toBe(1);
+    const user = s.resolve.resolve(token)!;
+    expect(user.role).toBe("admin");
+    expect(s.readAccess.of(user)).toMatchObject({ kind: "full" });
+    expect(s.changeRole.change(a.id, m.id, "admin")).toEqual({ ok: true, changed: false, from: "admin", to: "admin", grantsRemoved: 0 });
+
+    const k = await seed(s, "kay", "member");
+    s.lock.lock(a.id, k.id);
+    expect(s.accounts.countUnlockedAdmins()).toBe(2);
+    expect(s.changeRole.change(a.id, k.id, "admin")).toMatchObject({ ok: true, changed: true });
+    expect(s.accounts.findById(k.id)).toMatchObject({ role: "admin" });
+    expect(s.accounts.findById(k.id)?.lockedAt).not.toBeNull();
+    expect(s.accounts.countUnlockedAdmins()).toBe(2);
+  });
+});
+
+describe("062 AC-5 hạ admin xuống member", () => {
+  it("giữ phiên, không tool nào; không tự hạ; admin khoá hạ được; không tồn tại", async () => {
+    const s = build();
+    const a = await seed(s, "admin-a", "admin");
+    const b = await seed(s, "admin-b", "admin");
+    const c = await seed(s, "admin-c", "admin");
+    s.accounts.lock(c.id, T0);
+    const token = issueToken(s, b.id);
+    expect(s.changeRole.change(a.id, b.id, "member")).toEqual({ ok: true, changed: true, from: "admin", to: "member", grantsRemoved: 0 });
+    expect(count(s, "user_session")).toBe(1);
+    const user = s.resolve.resolve(token)!;
+    expect(user.role).toBe("member");
+    expect(s.readAccess.of(user)).toMatchObject({ kind: "granted", tools: [] });
+    expect(count(s, "user_tool_grant")).toBe(0);
+    expect(s.changeRole.change(a.id, a.id, "member")).toEqual({ ok: false, error: "cannot_target_self" });
+    expect(s.accounts.findById(a.id)?.role).toBe("admin");
+    expect(s.changeRole.change(a.id, c.id, "member")).toMatchObject({ ok: true, changed: true });
+    expect(s.accounts.findById(c.id)).toMatchObject({ role: "member" });
+    expect(s.accounts.findById(c.id)?.lockedAt).not.toBeNull();
+    expect(s.changeRole.change(a.id, 999, "member")).toEqual({ ok: false, error: "member_not_found" });
+  });
+
+  it("người thao tác không còn là admin → actor_not_admin", async () => {
+    const s = build();
+    const a = await seed(s, "admin-a", "admin");
+    const m = await seed(s, "m", "member");
+    s.accounts.changeRole(a.id, "member");
+    expect(s.changeRole.change(a.id, m.id, "admin")).toEqual({ ok: false, error: "actor_not_admin" });
+    expect(s.changeRole.change(999, m.id, "admin")).toEqual({ ok: false, error: "actor_not_admin" });
+    expect(s.accounts.findById(m.id)?.role).toBe("member");
+  });
+
+  it("hạ admin chưa khoá cuối cùng → last_admin (lưới an toàn)", async () => {
+    const s = build();
+    const b = await seed(s, "admin-b", "admin");
+    const racing = Object.create(s.accounts) as typeof s.accounts;
+    racing.findById = (id) => (id === 999 ? { ...b, id: 999 } : s.accounts.findById(id));
+    const change = new ChangeRole({ accounts: racing, access: s.access, unitOfWork: new SqliteUnitOfWork(s.db), clock: s.clock });
+    expect(change.change(999, b.id, "member")).toEqual({ ok: false, error: "last_admin" });
+    expect(s.accounts.findById(b.id)?.role).toBe("admin");
   });
 });
