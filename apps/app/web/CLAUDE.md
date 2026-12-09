@@ -16,6 +16,7 @@ src/
     query-client.ts       # mặc định TanStack Query (retry: false…)
     shell/                # AppShell (layout gốc; /setup và /login không có sidebar), Sidebar (dựng từ registry + khối người dùng)
     identity/             # danh tính nền tảng (029): trang /setup, /login, /account, guard phiên của rootRoute (session-guard.ts, root-guard.ts), safe-redirect.ts, session-expiry.ts (401 giữa chừng → /login; 403 forbidden → đọc lại phiên + `router.invalidate()`), tool-access.ts (`visibleTools`, `toolAccessTarget`, copy trang chưa được cấp quyền), use-session.ts, UserBlock (sidebar)
+    admin/                # khu Quản trị (058): tool HỆ THỐNG `admin` (tool.ts `system: true`, routes.ts gọi `requireTool("admin")`, /admin chuyển /admin/invites), invites/ (trang Link mời: logic thuần invite-logic.ts, copy gom ở invite-copy.ts, sao chép bằng navigator.clipboard, dự phòng chọn sẵn ô + hint, không execCommand). Ở `app/` vì là nền tảng, không phải `tools/`
     NotFoundPage.tsx
     NoAccessPage.tsx      # trang "chưa được cấp quyền" (030), vẽ bởi defaultErrorComponent khi ToolAccessDenied
   tools/<tool-id>/
@@ -46,6 +47,8 @@ src/
 **Feature** = một màn hình hoặc một cụm hành động người dùng nhìn thấy (inbox, issue-reader, queue, status, onboarding…), đặt tên theo `docs/domain/ubiquitous-language.md`. Không tạo feature theo loại kỹ thuật (`forms/`, `modals/`).
 
 **Thêm trang cho tool có sẵn:** tạo `features/<x>/`, xuất component route qua `index.ts`, thêm `createRoute` vào `tools/<tool>/routes.ts` (+ mảng `<tool>Routes`), thêm mục `nav` ở `tool.ts` nếu trang có trong sidebar (`activeOn` liệt kê các route làm mục đó sáng).
+
+**Tool hệ thống (058):** tool của nền tảng chỉ admin thấy (`system: true`, vd `admin`) đặt ở `app/<id>/` (không `tools/`), vẫn một dòng ở `tool-registry.ts` và `requireTool`; tên tool lấy từ registry. Sidebar: `li[data-tool]`, `ul.sub` có `aria-labelledby` trỏ tên tool; dưới 900px `.list` xếp ngang có vạch ngăn giữa các tool.
 
 **Thêm tool mới:** `tools/<id>/{tool.ts,routes.ts,features/}`. URL dùng tiền tố `/<id>/…`. Thêm một dòng ở `app/tool-registry.ts` và nối `...<id>Routes` trong `app/router.tsx`.
 

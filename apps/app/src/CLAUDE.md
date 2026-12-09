@@ -13,8 +13,9 @@ server/viewer.ts      # currentViewer (người xem của request = user:<id> c�
 server/tool-catalog.ts  # danh mục tool: APP_TOOL, GRANTABLE_TOOLS, SYSTEM_TOOLS (030)
 server/access.ts      # đọc quyền của người dùng hiện tại từ DB mỗi request (030)
 server/identity/access-gate.ts  # cổng phân quyền /api/* (030): decideRouteAccess → 403 forbidden
-server/identity/      # HTTP nền tảng của danh tính (029): cổng phiên cho /api/* (session-gate.ts), cookie bt_session_<port>, clientAddressOf (địa chỉ socket), identity-api.ts (/api/session, /api/setup, /api/account/password), auth-line.ts (dòng [auth])
-contexts/identity-access/  # context NỀN TẢNG (không thuộc tool nào, không import tools/): tài khoản, mật khẩu scrypt, phiên phía server, thiết lập admin lần đầu, giới hạn đăng nhập sai (domain/application/infrastructure; ADR-0030, doc docs/domain/bounded-contexts/identity-access.md)
+server/identity/      # HTTP nền tảng của danh tính (029): cổng phiên cho /api/* (session-gate.ts), cookie bt_session_<port>, clientAddressOf (địa chỉ socket), identity-api.ts (/api/session, /api/setup, /api/account/password), auth-line.ts (dòng [auth], gồm INVITE_CREATED/INVITE_STOPPED không token)
+server/identity/invite-api.ts  # khu Quản trị (058): /api/admin/{grantable-tools,invites,invites/:id/stop} với tool hệ thống `admin` (SYSTEM_TOOLS); `inviteBaseUrl()` do composition root cấp (URL link mời dựng mỗi lần đọc, không lưu); grantable-project-catalog.ts bọc TrackingRepository.listProjects() theo cấu trúc (Identity không import tool)
+contexts/identity-access/  # context NỀN TẢNG (không thuộc tool nào, không import tools/): tài khoản, mật khẩu scrypt, phiên phía server, thiết lập admin lần đầu, giới hạn đăng nhập sai, link mời (058: Invite, quyền mẫu, token lưu rõ, migration 0015, ADR-0032) (domain/application/infrastructure; ADR-0030, doc docs/domain/bounded-contexts/identity-access.md)
 tools/<tool>/         # code của một tool (hiện có: translator). Cấu trúc và luật: ADR-0028
   contexts/<ctx>/     # translator: tracking, translation, notification, operations (kiểm môi trường `gh` + Claude CLI; không bảng, không event)
     domain/           # thuần: kiểu, invariant, hàm quyết định. Không I/O, không Date.now, không import ngoài domain

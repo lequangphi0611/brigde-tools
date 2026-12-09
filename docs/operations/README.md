@@ -119,6 +119,14 @@ Từ 029 app đòi đăng nhập cho mọi `/api/*` (trang web chuyển sang `/l
 - **Không có CLI quản trị tài khoản hay cấp quyền** (030). Hôm nay chỉ có admin (tạo ở `/setup`, có mọi quyền). Cấp tool/project cho member sẽ làm qua link mời (058/059) và màn Thành viên (033); CLI chỉ còn khôi phục mật khẩu (060).
 - Tự đổi mật khẩu ở trang `/account` (đổi xong mọi phiên khác bị đăng xuất).
 
+## Link mời (058)
+
+Admin mở **Quản trị → Link mời** (`/admin/invites`, chỉ admin thấy) để tạo link mang sẵn tool + project đồng nghiệp được xem, hạn dùng 1 / 7 (mặc định) / 30 ngày hoặc không hạn. Link dùng được nhiều lần, không giới hạn số người, không bao giờ cấp admin, không sửa được; **Dừng mời** chặn ngay việc tạo tài khoản mới bằng link đó (người đã vào giữ tài khoản). Link hết hạn hoặc đã dừng vẫn nằm trong danh sách (không xoá).
+
+- **Link chưa dùng được trước 059 và 032:** trang `/invite/<token>` (059) và việc mở app cho mạng nội bộ (032) chưa có. Màn Link mời ghi dòng nhắc này; đừng gửi link cho ai trước đó.
+- **Rủi ro: token lưu rõ trong `app.db`** (ADR-0032). Admin cần sao chép lại link đang mời nên token không băm như phiên. Ai đọc được `app.db` hoặc bản sao của nó (`backups`, bản sao DB, chỉ nằm trên máy chạy app) tạo được tài khoản `member` với quyền của link còn hiệu lực; người đó vốn đã đọc được mọi issue đã tải trong cùng file. Giảm rủi ro: đặt hạn ngắn, dừng link khi không cần, không gửi link qua kênh công khai, không chép `app.db` ra ngoài máy. Token không bao giờ vào log (`app.log` chỉ có `[auth] INVITE_CREATED invite=<id> …` và `INVITE_STOPPED`, không token, URL hay id project); API chỉ trả URL cho link đang mời và chỉ cho admin.
+- **Nâng cấp / rollback:** bản 058 thêm migration 0015 (bảng `invite_link`). Rollback về bản 030 khôi phục DB trước nâng cấp (`RollbackDbPlan = restore`, ADR-0027) nên mất link mời đã tạo.
+
 ### Quên mật khẩu
 
 Chưa có lệnh đặt lại trong app (sẽ có ở story 060). Lối tạm, **chỉ làm trên máy chạy app**: dừng app, xoá hai bảng tài khoản và phiên, chạy lại; app về trạng thái thiết lập và bạn tạo admin mới ở `/setup`.

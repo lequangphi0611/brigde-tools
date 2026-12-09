@@ -73,7 +73,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - Route `self`: `DELETE /api/session`, `PUT /api/account/password`, `PUT /api/viewing-project` (translator, kiểm project thuộc phạm vi khi ghi).
 - Translator nhận phạm vi qua tham số `projectScopeOf` của `registerTranslatorApi` (không import context này).
 
-## Link mời (058, draft, ADR-0032 Proposed)
+## Link mời (058, ADR-0032)
 
 ### Model
 - `Invite` (aggregate, bảng `invite_link`, migration `0015`): `{ id: InviteId, token, grants: ToolGrant[], createdBy: UserId, createdAt, expiresAt | null, stoppedAt | null, stoppedBy | null }`. Không có vai trò.

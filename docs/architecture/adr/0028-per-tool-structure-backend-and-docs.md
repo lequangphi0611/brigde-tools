@@ -90,6 +90,7 @@ Bảng ánh xạ ở mục 2 được thực hiện với các điều chỉnh s
 - **Phạm vi luật DDD trong test:** L8 (`application` không import `infrastructure`) và L9 (context không import context khác, trừ port đọc) chỉ áp cho file không phải `*.test.ts`, vì test tích hợp dựng sqlite thật và seed chéo context. L7 (domain) áp mọi file.
 - **Test luật import:** `apps/app/src/architecture.test.ts` (Vitest, trích import bằng `ts.preProcessFile` của gói `typescript` đã có, không thêm dependency; L1-L12) + `packages/core-translate/src/architecture.test.ts`.
 - **Composition root** giữ một file, chỉ sửa import; tách wiring theo tool khi tool thứ hai cần (039).
+- **Tool hệ thống `admin` (058, ADR-0032):** tool thuộc nền tảng, không có thư mục `tools/admin/`: backend ở `contexts/identity-access` + `server/identity/invite-api.ts` (route `tool: "admin"`, `SYSTEM_TOOLS` ở `server/tool-catalog.ts`), web ở `apps/app/web/src/app/admin/`.
 
 ## Phương án đã cân nhắc
 - **Mỗi tool một package** (`packages/translator-app`…): tách cứng nhất, nhưng phải tách cả composition root, harness, build; epic đã loại khỏi phạm vi.

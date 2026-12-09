@@ -397,6 +397,20 @@ Thủ công, không chặn merge. Máy Windows thật đang chạy bản 029 và
 | 3 | Bấm Dịch ngay, Tạm dừng hàng đợi, đổi project đang xem, đổi mật khẩu, đăng xuất | Chạy như trước (không `403`) |
 | 4 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 14 > 13), cảnh báo mất dữ liệu như ADR-0027 |
 
+## Kiểm link mời (058)
+
+Thủ công, không chặn merge. Máy Windows thật chạy bản 030, đã có admin và ít nhất một project đang theo dõi.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 058 | Deploy OK; log `[storage]` có migration lên 15 |
+| 2 | Đăng nhập admin, mở `http://localhost:<port>` | Sidebar có "Quản trị" → "Link mời" cạnh Issue Translator; không vỡ bố cục |
+| 3 | Mở Link mời, chọn một project, hạn 7 ngày, Tạo link mời | Hiện link `http://localhost:<port>/invite/<43 ký tự>` và dòng "Đang mời" kèm hạn |
+| 4 | Bấm Sao chép, dán vào Notepad | Ra đúng link |
+| 5 | Dừng mời link đó, tải lại trang | Hàng chuyển "Đã dừng", không còn nút sao chép và không hiện link |
+| 6 | Đọc `app.log` | Có `[auth] INVITE_CREATED …` và `INVITE_STOPPED …`; không có token, `/invite/` hay id project |
+| 7 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 15 > 14), cảnh báo mất dữ liệu như ADR-0027 |
+
 ## Kiểm trang tình trạng (009)
 
 Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` và `config/claude-cli.local.json` như mục "Kiểm hàng đợi dịch"). Mở `http://localhost:4317/status`. Gõ lại **chỉ** các dòng `[check]` và kết luận ngắn, không gõ login, host, đường dẫn. Kết quả của các mục "Cần kiểm chứng" #1, #2, #4 trong `docs/features/009-status-page/spec.md` ghi vào `docs/spikes/` (hoặc cuối file này) rồi cập nhật spec và `fake-gh.mjs` nếu khác dự đoán.
