@@ -1,6 +1,6 @@
 # ADR-0003: Gọi `claude -p` qua runner an toàn (theo p-quizzz)
 
-- Trạng thái: Accepted (runner); cần spike trên Windows/Task Scheduler
+- Trạng thái: Accepted (runner); cần spike trên Windows/Task Scheduler. Thay một phần bởi ADR-0039 (Proposed): chỗ đặt runner và luật "luôn qua `runClaudeCli`"
 - Ngày: 2026-11-26
 - Tham khảo: `lequangphi0611/p-quizzz` — `src/server/infrastructure/ai-grader/claude-cli-runner.ts`, `grader-config.ts`, docs/architecture.md §11.6
 
