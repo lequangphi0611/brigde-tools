@@ -116,13 +116,15 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
-  it("030 AC-8 / 061 AC-6 mọi route có tool thuộc danh mục nền tảng, đúng ba route translator adminOnly", () => {
+  it("030 AC-8 / 061 AC-6 mọi route có tool thuộc danh mục nền tảng, đúng năm route translator adminOnly (031)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
     expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
+      "GET /api/onboarding translator",
       "GET /api/queue translator",
       "GET /api/status translator",
       "GET /api/status/summary translator",
+      "GET /api/unread translator",
     ]);
   });
 

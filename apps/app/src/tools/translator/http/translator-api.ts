@@ -133,7 +133,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
   });
   // Đã đọc / chưa đọc + chuông (006b). GET không đổi dữ liệu; đánh dấu là POST riêng.
-  api.route("GET", "/api/unread", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.unread.get()));
+  api.route("GET", "/api/unread", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.unread.get()));
   api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, async (c) => {
     const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
@@ -221,7 +221,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     );
   });
   // Màn onboarding + guard `/` (022): chỉ đọc cấu hình.
-  api.route("GET", "/api/onboarding", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.onboarding.get()));
+  api.route("GET", "/api/onboarding", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.onboarding.get()));
   // Trang tình trạng (009). GET không bao giờ kích hoạt kiểm (spawn); chỉ POST (write) mới chạy.
   api.route("GET", "/api/status", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.status.get()));
   api.route("GET", "/api/status/summary", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.status.summary()));

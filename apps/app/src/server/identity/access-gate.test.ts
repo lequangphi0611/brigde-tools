@@ -286,3 +286,43 @@ describe("060 AC-6 cổng phiên chặn người phải đổi mật khẩu", ()
     expect(await res.json()).toEqual({ ok: true, user: { username: "octo-cat", role: "admin", mustChangePassword: false } });
   });
 });
+
+describe("031 AC-7 member đọc theo phạm vi", () => {
+  const get = (p: string, c?: string, env: object = LOOPBACK) => app.request(p, { headers: c ? { cookie: c } : {} }, env);
+
+  it("member: /api/unread và /api/onboarding → 403, handler không chạy", async () => {
+    const calls: string[] = [];
+    const u = deps.queries.unread;
+    const o = deps.queries.onboarding;
+    const orig = { u: u.get, o: o.get };
+    u.get = () => (calls.push("unread"), orig.u.call(u));
+    o.get = () => (calls.push("onboarding"), orig.o.call(o));
+    try {
+      for (const p of ["/api/unread", "/api/onboarding"]) {
+        const res = await get(p, cookies.MT);
+        expect([p, res.status]).toEqual([p, 403]);
+        expect(await res.json()).toEqual({ error: "forbidden" });
+      }
+      expect(calls).toEqual([]);
+      for (const p of ["/api/unread", "/api/onboarding"]) expect((await get(p, cookies.A)).status, p).toBe(200);
+    } finally {
+      u.get = orig.u;
+      o.get = orig.o;
+    }
+  });
+
+  it("không cookie → 401 kể cả loopback", async () => {
+    for (const p of ["/api/unread", "/api/onboarding"]) expect((await get(p)).status, p).toBe(401);
+  });
+
+  it("member được cấp board không có trong app: không thấy project nào; issue không tồn tại và issue ngoài phạm vi cùng 404", async () => {
+    setAccess.set(ids.MT, [{ tool: "translator", projects: ["org:fake/9"] }]);
+    const list = (await (await get("/api/issues", cookies.MT)).json()) as { projects: unknown[]; project: unknown; issues: unknown[] };
+    expect(list).toMatchObject({ projects: [], project: null, issues: [] });
+    expect(await (await get("/api/viewing-project", cookies.MT)).json()).toEqual({ project: null, projects: [] });
+    expect(await (await get("/api/backlog?project=1", cookies.MT)).json()).toMatchObject({ project: null, rows: [] });
+    const missing = await get("/api/issues/I_KHONG_CO", cookies.MT);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ error: "issue_not_found" });
+  });
+});
