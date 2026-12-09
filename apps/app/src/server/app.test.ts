@@ -797,3 +797,20 @@ describe("048 AC-6 PUT /api/viewing-project", () => {
     expect((await put('{"project":2}', {})).status).toBe(415);
   });
 });
+
+describe("052 AC-16 middleware đếm request", () => {
+  it("đếm /api/* (kể cả 401), không đếm /api/events, /__test__/*, file tĩnh", async () => {
+    const local = buildDeps("fake");
+    let counted = 0;
+    local.requestRateMeter = { record: () => void counted++, requestsPerSecond: () => 0 } as unknown as Deps["requestRateMeter"];
+    const bare = createApp(local);
+    await bare.request("/api/health");
+    await bare.request("/api/issues"); // 401: vẫn đếm
+    expect(counted).toBe(2);
+    await bare.request("/api/events"); // 401 và không đếm
+    await bare.request("/__test__/toasts");
+    await bare.request("/index.html");
+    await bare.request("/");
+    expect(counted).toBe(2);
+  });
+});

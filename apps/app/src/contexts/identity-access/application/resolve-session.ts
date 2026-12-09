@@ -10,8 +10,12 @@ export class ResolveSession {
   constructor(private readonly deps: { sessions: SessionRepository; accounts: UserAccountRepository; tokens: SessionTokens; clock: Clock }) {}
 
   resolve(token: string): CurrentUser | null {
-    const { sessions, accounts, tokens, clock } = this.deps;
-    const tokenHash = tokens.hash(token);
+    return this.resolveHash(this.deps.tokens.hash(token));
+  }
+
+  /** Như `resolve` nhưng theo hash token (trạm đẩy 052 chỉ giữ hash, không giữ token thật để kiểm lại kết nối). */
+  resolveHash(tokenHash: string): CurrentUser | null {
+    const { sessions, accounts, clock } = this.deps;
     const session = sessions.findByTokenHash(tokenHash);
     if (!session || isSessionExpired(session.expiresAt, clock.now().toISOString())) return null;
     const account = accounts.findById(session.userId);

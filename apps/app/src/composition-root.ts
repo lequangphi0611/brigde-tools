@@ -87,6 +87,9 @@ import { PowerShellToastNotifier } from "./tools/translator/contexts/notificatio
 import { SqliteToastRepository } from "./tools/translator/contexts/notification/infrastructure/sqlite-toast-repository.ts";
 import { UnsupportedPlatformNotifier } from "./tools/translator/contexts/notification/infrastructure/unsupported-platform-notifier.ts";
 import type { IdentityApiDeps } from "./server/identity/identity-deps.ts";
+import { PushHub } from "./server/push/push-hub.ts";
+import { createPushResolver } from "./server/push/push-subject.ts";
+import { RequestRateMeter } from "./server/push/request-rate-meter.ts";
 import { clientAddressOf } from "./server/identity/client-address.ts";
 import { sessionCookieName } from "./server/identity/session-cookie.ts";
 import { createServerGitHubLogin } from "./server/identity/server-github-login.ts";
@@ -167,6 +170,10 @@ export interface Deps extends TranslatorApiDeps {
   inviteSignup: InviteSignupApiDeps;
   /** Màn Thành viên của khu Quản trị (033). */
   members: MemberApiDeps;
+  /** Trạm đẩy tín hiệu thay đổi (052): `GET /api/events`, nguồn tín hiệu đăng ký ở composition root. Lifecycle đóng mọi luồng khi tắt. */
+  pushHub: PushHub;
+  /** Số đo request `/api/*` (052, D-10). */
+  requestRateMeter: RequestRateMeter;
   /** Thông tin bản dựng hiện ở `GET /api/health` (029, D-11); fake đọc từ holder của harness mỗi lần. */
   buildInfo: () => BuildInfo;
   translator: Translator;
@@ -210,6 +217,14 @@ export interface Deps extends TranslatorApiDeps {
   };
 }
 
+
+/** Trạm đẩy + đồng hồ đếm request (052): dựng chung hai nhánh. Chủ đề và nguồn tín hiệu của tool đăng ký ở đây (bước sau). */
+function buildPush(identity: IdentityApiDeps): { pushHub: PushHub; requestRateMeter: RequestRateMeter } {
+  return {
+    pushHub: new PushHub({ resolve: createPushResolver(identity) }),
+    requestRateMeter: new RequestRateMeter(() => performance.now()),
+  };
+}
 
 interface IdentityWiring {
   storage: Database;
@@ -556,6 +571,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     identityHarnessDeps.ensureDefault();
     return {
       identity: wiredIdentity.api,
+      ...buildPush(wiredIdentity.api),
       invites: wiredIdentity.invites,
       inviteSignup: wiredIdentity.inviteSignup,
       members: wiredIdentity.members,
@@ -666,6 +682,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   return {
     identity: wiredIdentity.api,
+    ...buildPush(wiredIdentity.api),
     invites: wiredIdentity.invites,
     inviteSignup: wiredIdentity.inviteSignup,
     members: wiredIdentity.members,

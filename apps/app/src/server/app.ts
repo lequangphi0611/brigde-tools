@@ -13,6 +13,8 @@ import { projectScopeOf } from "./access.ts";
 import { createSessionGate } from "./identity/session-gate.ts";
 import { KNOWN_TOOLS } from "./tool-catalog.ts";
 import { currentViewer } from "./viewer.ts";
+import { registerPushApi } from "./push/push-api.ts";
+import { shouldCountRequest } from "./push/request-rate-meter.ts";
 
 /**
  * Host được phép (ADR-0014, chống DNS rebinding). Hằng số một chỗ để mở rộng sau; so khớp phần hostname, bỏ cổng.
@@ -49,6 +51,12 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
     await next();
   });
 
+  // 052 (D-10): đếm request /api/* (trừ /api/events) cho số đo trên /status, kể cả request bị 401/403.
+  app.use("*", async (c, next) => {
+    if (shouldCountRequest(c.req.path)) deps.requestRateMeter.record();
+    await next();
+  });
+
   // CSP cho mọi response (có nghĩa với HTML: trang và index.html dự phòng; vô hại với JSON/asset, và không phụ thuộc web/dist đã build).
   app.use("*", async (c, next) => {
     await next();
@@ -63,6 +71,8 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   // `GET /api/health` công khai (029, D-11): CLI `service` dò app + đọc `build` (khoá cũ `ok` giữ nguyên).
   api.route("GET", "/api/health", { tool: "app", access: "read", public: true }, (c) => c.json({ ok: true, app: "bridge-tools", build: deps.buildInfo() }));
   registerIdentityApi(api, deps.identity);
+  // 052: luồng đẩy tín hiệu thay đổi (SSE), cùng cổng phiên/quyền như mọi /api/*.
+  registerPushApi(api, { hub: deps.pushHub });
   // 058: khu Quản trị (tool hệ thống `admin`): link mời.
   registerInviteApi(api, deps.invites);
   // 033: màn Thành viên (tool hệ thống `admin`).

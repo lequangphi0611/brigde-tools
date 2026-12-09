@@ -91,6 +91,18 @@ describe("lifecycle (006c AC-9)", () => {
     expect(calls).toEqual(["server.close", "db.close", "exit 0"]);
   });
 
+  it("052 AC-17: shutdown đóng mọi luồng đẩy trước khi đóng server HTTP", () => {
+    const calls: string[] = [];
+    const lifecycle = createLifecycle({
+      deps: { storage: { close: () => calls.push("db.close") }, pushHub: { closeAll: () => calls.push("push.closeAll") } },
+      log: () => {},
+      closeServer: () => calls.push("server.close"),
+      exit: (c) => calls.push(`exit ${c}`),
+    });
+    lifecycle.shutdown();
+    expect(calls).toEqual(["push.closeAll", "server.close", "db.close", "exit 0"]);
+  });
+
   it("onListening sau khi đã shutdown: không làm gì", () => {
     const { lifecycle, calls } = setup();
     lifecycle.shutdown();
