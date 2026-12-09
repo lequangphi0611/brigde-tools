@@ -17,7 +17,7 @@ Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-tr
 ## Invariant
 - Tối đa **một** lần kiểm chạy cùng lúc; lời gọi chồng nhận cùng kết quả (không spawn thêm).
 - Kiểm không bao giờ reject; lỗi bất ngờ của một mục → mục đó `process_failed`, mục kia không ảnh hưởng.
-- Không gọi `claude -p` (không tốn quota): Claude CLI chỉ kiểm cấu hình (`loadCliConfig`) + `--version` qua runner của core-translate (ADR-0003).
+- Không gọi `claude -p` (không tốn quota): Claude CLI chỉ kiểm cấu hình (`loadCliConfig`) + `--version` qua runner của AI core (`packages/ai-core`, ADR-0003, re-export ở `core-translate`).
 - Kết quả và dòng log `[check]` không chứa stderr, giá trị `env` của cấu hình Claude CLI, nội dung issue; dòng log còn không chứa login, `GH_HOST`, đường dẫn.
 - Đọc trạng thái (`GET /api/status`, `GET /api/status/summary`) không bao giờ kích hoạt kiểm.
 - Chưa kiểm / chưa poll / chưa gọi Claude không phải vấn đề; `PARTIAL`, job lỗi và `input_too_large` không phải vấn đề vận hành (009 GATE 1; Câu 13 đã chốt: không tính job lỗi vào vấn đề vận hành).

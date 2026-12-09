@@ -1,6 +1,6 @@
 # CLAUDE.md: backend (`apps/app/src`)
 
-Quy ước cho process Node (Hono + `node:sqlite` + adapter hệ ngoài). Áp dụng cùng `packages/core-translate` (riêng package đó: **không import gì từ `apps/`**). Quyết định gốc nằm trong `docs/architecture/adr/`. Model, invariant, event: `docs/domain/bounded-contexts/`, `docs/domain/context-map.md`. Tên trong code theo `docs/domain/ubiquitous-language.md`.
+Quy ước cho process Node (Hono + `node:sqlite` + adapter hệ ngoài). Áp dụng cùng `packages/core-translate` và `packages/ai-core` (riêng hai package đó: **không import gì từ `apps/`**). Quyết định gốc nằm trong `docs/architecture/adr/`. Model, invariant, event: `docs/domain/bounded-contexts/`, `docs/domain/context-map.md`. Tên trong code theo `docs/domain/ubiquitous-language.md`.
 
 ## Bản đồ thư mục
 
@@ -70,7 +70,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 
 **Hệ ngoài (ACL)**
 - Hệ ngoài mới: **port + fake trong `tools/<tool>/test-harness/` trước, adapter thật sau**. Port có contract test chung chạy cho cả fake và adapter thật (mẫu `tools/translator/shared/ports/testing/github-gateway.contract.ts`).
-- Spawn process: `shell: false`, dữ liệu không tin cậy qua stdin (không qua argv), có timeout + kill, không in stderr/nội dung người dùng ra log. Claude CLI **chỉ** qua `runClaudeCli` (ADR-0003). Toast theo ADR-0016.
+- Spawn process: `shell: false`, dữ liệu không tin cậy qua stdin (không qua argv), có timeout + kill, không in stderr/nội dung người dùng ra log. Gọi model **chỉ** qua AI core (`packages/ai-core`, ADR-0003, ADR-0039). Toast theo ADR-0016.
 - Lỗi hệ ngoài được phân loại thành mã (union string, vd. `ToastErrorCode`, `gh-failure.ts`), không để JSON/stdout của hệ ngoài lọt vào domain.
 
 **Lưu trữ (ADR-0004, ADR-0008)**
@@ -94,7 +94,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 - Giữ middleware kiểm `Host` và CSP cho mọi response (ADR-0014). Allowlist Host = loopback + `lan.hosts` khi chế độ mạng `lan` (032, `deps.networkMode()`), so khớp chính xác; `main.ts` hạ chữ thường header `Host` trước hono (`server/host-header.ts`) vì thư viện từ chối `Host` chữ hoa có cổng bằng 400. Nhánh fake luôn bind `127.0.0.1`.
 
 ## Test
-- TDD với Vitest, `*.test.ts` cạnh file. Domain: test thuần. Application: fake port. Adapter: hệ ngoài giả ở mức process (`fake-claude-cli.mjs`, `fake-gh.mjs`, `fake-powershell.mjs`). Không gọi AI/GitHub/Windows thật trong test.
+- TDD với Vitest, `*.test.ts` cạnh file. Domain: test thuần. Application: fake port. Adapter: hệ ngoài giả ở mức process (`fake-claude-cli.mjs` ở `packages/ai-core`, `fake-gh.mjs`, `fake-powershell.mjs`). Không gọi AI/GitHub/Windows thật trong test.
 - Đồ giả kỹ thuật dùng chung nhiều tool (`ControllableClock`, `RecordingEventBus`, `clearAllTables`) ở `shared/testing/`; đồ giả của tool ở `tools/<tool>/test-harness/`.
 - Năng lực điều khiển mới cho e2e → thêm vào `tools/<tool>/test-harness/routes.ts` (khung chung `/reset`, `/clock`, `/build-info` ở `test-harness/routes.ts`) và fixture `Harness` (`e2e/support/harness.ts`), cập nhật bảng trong `docs/architecture/testing-harness.md`.
 - Không sửa `e2e/specs/**`, không chạy `pnpm e2e:lock` (xem CLAUDE.md gốc).

@@ -34,7 +34,7 @@ Mọi context hiện có đều của translator. Model, invariant, event: `docs
 | Context | Doc | Code | Ghi chú |
 |---|---|---|---|
 | Tracking | `docs/domain/bounded-contexts/tracking.md` | `apps/app/src/tools/translator/contexts/tracking` | Project, issue, phát hiện thay đổi, poller (`PollCycle`, `PollRound`, `PollScheduler`), đọc/chưa đọc, nhiều project (`SyncConfiguredProjects`, `InspectProject`, `AddProject`) |
-| Translation | `docs/domain/bounded-contexts/translation.md` | `packages/core-translate` (không import `apps/`) + `apps/app/src/tools/translator/contexts/translation` | Lõi dịch + adapter `Translator` qua `runClaudeCli` (ADR-0003); hàng đợi dịch bền, cache (ADR-0009, ADR-0012) |
+| Translation | `docs/domain/bounded-contexts/translation.md` | `packages/core-translate` (không import `apps/`) + `apps/app/src/tools/translator/contexts/translation` | Lõi dịch + adapter `Translator` gọi model qua AI core (`packages/ai-core`, ADR-0003, ADR-0039); hàng đợi dịch bền, cache (ADR-0009, ADR-0012) |
 | Notification | `docs/domain/bounded-contexts/notification.md` | `apps/app/src/tools/translator/contexts/notification` | Toast: ghi trong transaction rồi gửi tối đa một lần (ADR-0016) |
 | Operations | `docs/domain/bounded-contexts/operations.md` | `apps/app/src/tools/translator/contexts/operations` | Kiểm môi trường cho `/status` và wizard (ADR-0019) |
 
@@ -57,7 +57,7 @@ Mọi hệ ngoài đi qua port, domain không thấy JSON của GitHub hay stdou
 | Hệ ngoài | Port | Adapter thật | ADR |
 |---|---|---|---|
 | GitHub (GHES, `GH_HOST`) | `GitHubGateway` (`scanProject`, `fetchIssueDetails`, `describeProject`, `checkAccess`) | `GhCliGateway` ở `apps/app/src/tools/translator/contexts/tracking/infrastructure/gh-cli/` | 0010 |
-| Claude CLI | `Translator` (core-translate), `ClaudeCliProbe` | `runClaudeCli` ở `packages/core-translate/src/infrastructure/claude-cli/`; không tự `spawn` claude chỗ khác | 0003 |
+| Claude CLI | `Translator` (core-translate), `ClaudeCliProbe` | Provider `claude-cli` ở `packages/ai-core/src/infrastructure/claude-cli/` (`core-translate` re-export API cũ); không tự `spawn` claude chỗ khác | 0003, 0039 |
 | Windows toast | `Notifier` | PowerShell WinRT ở `apps/app/src/tools/translator/contexts/notification/infrastructure/powershell-toast/` | 0005, 0016 |
 
 ## E2E và harness

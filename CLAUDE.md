@@ -50,12 +50,12 @@ Lệnh riêng của translator (`translate-issue`, `github-check`, `toast-check`
 
 pnpm monorepo, TypeScript strict, ESM, import nội bộ có đuôi `.ts` (chạy bằng `tsx`).
 
-- `packages/core-translate` dùng chung với một tool dịch chat khác → **không được import gì từ `apps/`**.
+- `packages/core-translate` dùng chung với một tool dịch chat khác → **không được import gì từ `apps/`**; `packages/ai-core` cũng vậy và không import `core-translate`.
 - `apps/app/src`: bounded context DDD (domain thuần, application chỉ dùng domain + port, context không import domain của nhau, giao tiếp qua domain event hoặc ID); `shared/` là kernel kỹ thuật; cấu trúc đích theo tool ở ADR-0028. Chi tiết luật: `apps/app/src/CLAUDE.md`.
 - `apps/app/src/composition-root.ts` là **nơi duy nhất** chọn adapter thật hay fake, theo `APP_ADAPTERS`.
 - Hệ ngoài mới → port + fake trong `apps/app/src/tools/<tool>/test-harness/` (đồ giả kỹ thuật chung: `apps/app/src/shared/testing/`) trước, adapter thật sau.
 - Migration: một chuỗi toàn app (ADR-0008); migration đã merge thì không sửa, chỉ thêm file mới; thời gian lưu ISO UTC lấy từ `Clock`.
-- Gọi Claude CLI: luôn qua `runClaudeCli` (không shell, nội dung qua stdin, cwd tạm rỗng, `--tools ""`); không tự `spawn` claude ở chỗ khác. Không gọi AI thật trong test (dùng `fake-claude-cli.mjs`). Lý do: ADR-0003.
+- Gọi model (Claude): luôn qua AI core (`packages/ai-core`, port `AiProvider`); provider `claude-cli` giữ bảo đảm ADR-0003 (không shell, nội dung qua stdin, cwd tạm rỗng, `--tools ""`); không tự `spawn` claude ở chỗ khác. Không gọi AI thật trong test (`FakeAiProvider`, `fake-claude-cli.mjs`). Lý do: ADR-0003, ADR-0039.
 - Tên trong code theo `docs/domain/ubiquitous-language.md` (bắt buộc).
 - `apps/app/web/src/styles/tokens.json` là nguồn token (bản sao của Design System); sửa ở đó rồi `pnpm tokens`, không sửa `tokens.css` bằng tay, không viết mã màu thẳng trong component. Quy tắc dùng màu, chữ, trạng thái: `docs/architecture/design-tokens.md`.
 - Không đưa dữ liệu công ty (issue, tên repo, host nội bộ) vào truy vấn web hay dịch vụ ngoài.

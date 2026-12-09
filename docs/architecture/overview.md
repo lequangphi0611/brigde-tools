@@ -5,6 +5,7 @@ Một process Node nền (Task Scheduler khi đăng nhập) chứa: Poller, Tran
 ## Cấu trúc thư mục
 
 ```
+packages/ai-core/src/{application,infrastructure}                # AI core (port AiProvider, provider claude-cli)
 packages/core-translate/src/{domain,application,infrastructure}   # Translation context
 apps/app/src/                    # theo tool (ADR-0028); luật import khoá bằng apps/app/src/architecture.test.ts
   tools/<tool>/                  # code của một tool (hiện có: translator)
@@ -29,5 +30,5 @@ e2e/                             # Playwright — khoá hành vi người dùng
 - `application` chỉ import `domain` và port.
 - `infrastructure` implement port; chỉ `composition-root.ts` khởi tạo adapter.
 - Context không import `domain` của context khác — giao tiếp qua event hoặc ID.
-- `packages/core-translate` không import gì từ `apps/`.
+- `packages/core-translate` và `packages/ai-core` không import gì từ `apps/`; `ai-core` không import `core-translate` (một chiều `core-translate` → `ai-core`, chỉ qua tên package `@app/ai-core`). Chỉ `packages/ai-core/src/infrastructure/claude-cli/` được spawn process. Test: `packages/ai-core/src/architecture.test.ts`, `packages/core-translate/src/architecture.test.ts`.
 - Luật import theo tầng (`shared/` → nền tảng → `tools/<tool>/`, tool không import nhau, `tools/` chỉ import `server/api-route.ts` và, riêng `tools/<t>/cli/`, `composition-root.ts`) và luật DDD trong context được test tự động: `apps/app/src/architecture.test.ts`, `packages/core-translate/src/architecture.test.ts`. Quyết định: ADR-0028.

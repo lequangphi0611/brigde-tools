@@ -279,3 +279,4 @@ Không có.
 | GATE 1 | 2026-12-09 | Orchestrator duyệt (campaign sdk-admin-verify, quyền uỷ toàn bộ): chấp nhận cả 7 mặc định của câu hỏi mở. Câu 1 (tool dịch chat dùng ngoài repo phải lấy kèm ai-core) đưa vào "Cần user xác nhận cuối chiến dịch" |
 | 2 Design | 2026-12-09 | Bỏ qua: Cần UI: không |
 | 3 e2e | 2026-12-09 | Bỏ qua: không đổi hành vi người dùng; e2e đã khoá phải xanh không sửa (`pnpm e2e:lock:check`) |
+| 4 Implement | 2026-12-09 | Implementer: 6 commit (ADR-0039 Proposed; khung package + test kiến trúc; port/fake/contract; dời runner; ClaudeCliProvider + `--fake-output` + tool mẫu; ClaudeCliTranslator qua port + docs). Lệch nhỏ: `cli-config.test.ts` có test `claudeCliEngineVersion` (thuộc dịch) nên tách sang `core-translate/.../claude-cli-engine-version.test.ts`, assertion giữ nguyên. ADR-0039 còn Proposed (chờ review). AC-17 (Windows thật) chưa chạy |
