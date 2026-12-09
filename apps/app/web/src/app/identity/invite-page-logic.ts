@@ -27,3 +27,6 @@ export function grantLine(name: string, projects: ReadonlyArray<{ readonly title
   const labels = (projects ?? []).map((p) => p.title ?? p.ref);
   return labels.length === 0 ? name : `${name}: ${labels.join(", ")}`;
 }
+
+/** Khi đăng xuất tại trang link mời: chỉ giữ query của chính link (`["invite", token]`); mọi cache khác thuộc người cũ. */
+export const keepOnSignOut = (queryKey: readonly unknown[]): boolean => queryKey[0] === "invite";

@@ -16,6 +16,8 @@ export interface InviteRepository {
   recordSignup(userId: UserId, inviteId: InviteId, at: string): void;
   /** Số tài khoản đã vào theo link (059); link không ai vào không có trong map. Chỉ đọc. */
   signupCounts(): ReadonlyMap<InviteId, number>;
+  /** Số tài khoản đã vào qua một link (059); 0 khi chưa ai. Chỉ đọc. */
+  signupCountOf(inviteId: InviteId): number;
   /** Mọi link, mới nhất trước (`created_at` giảm, rồi `id` giảm). Chỉ đọc. */
   list(): Invite[];
   /** Ghi `stoppedAt`/`stoppedBy`. Người gọi đã kiểm `stopDecision`. */

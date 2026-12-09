@@ -117,10 +117,10 @@ export class ListInvites {
   }
 
   /** View của một link (trạng thái tại `Clock`, project theo danh mục hiện hành). Chỉ đọc. */
-  viewOf(invite: Invite, counts: ReadonlyMap<InviteId, number> = this.deps.invites.signupCounts()): InviteView {
+  viewOf(invite: Invite, counts?: ReadonlyMap<InviteId, number>): InviteView {
     const { accounts, projects, clock } = this.deps;
     return {
-      joinedCount: counts.get(invite.id) ?? 0,
+      joinedCount: counts ? (counts.get(invite.id) ?? 0) : this.deps.invites.signupCountOf(invite.id),
       invite,
       status: inviteStatusAt(invite, clock.now().toISOString()),
       createdByName: accounts.findById(invite.createdBy)?.username ?? null,

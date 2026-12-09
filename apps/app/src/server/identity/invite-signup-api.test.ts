@@ -150,6 +150,17 @@ describe("059 AC-11 giới hạn tạo tài khoản", () => {
   });
 });
 
+describe("059 AC-11 đồng thời", () => {
+  it("15 POST hợp lệ song song cùng địa chỉ → đúng 10 không bị 429, tối đa 10 tài khoản", async () => {
+    const { token } = await createInvite();
+    const before = accountCount();
+    const res = await Promise.all(Array.from({ length: 15 }, (_, i) => signup(token, { username: `song-song-${i}`, password: PASSWORD })));
+    expect(res.filter((r) => r.status !== 429)).toHaveLength(10);
+    expect(res.filter((r) => r.status === 429)).toHaveLength(5);
+    expect(accountCount() - before).toBeLessThanOrEqual(10);
+  });
+});
+
 describe("059 AC-12 log [auth]", () => {
   it("INVITE_SIGNUP thành công và INVITE_SIGNUP_FAIL; không rò token, URL, username, mật khẩu, id project", async () => {
     const ok = await createInvite();

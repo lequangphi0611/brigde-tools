@@ -74,6 +74,7 @@ CREATE INDEX invite_signup_by_invite ON invite_signup (invite_id);
 |---|---|---|
 | `GET /api/invites/:token` | `{ tool: "app", access: "read", public: true }` | `200 { tools: [{ tool, projects?: [{ title, ref }] }] }`; `404 { error: "invite_unavailable" }` (sai dạng, không có, đã dừng, hết hạn, quyền mẫu không còn hợp lệ: cùng thân) |
 | `POST /api/invites/:token/signup` | `{ tool: "app", access: "write", public: true }` | Thân `{ username: string, password: string }` (zod `.strict()`, trường lạ như `role` → `400 invalid_input`). `201 { user: { username, role: "member", mustChangePassword: false }, access }` + `Set-Cookie` phiên (như `POST /api/setup`). Lỗi: `400 invalid_input`, `400 invalid_username`, `400 password_too_short|password_too_long|password_same_as_username`, `404 invite_unavailable`, `409 username_taken`, `429 too_many_attempts` |
+- Token sai dạng ở POST vẫn tính throttle và ghi log `INVITE_SIGNUP_FAIL reason=unknown invite=-` (404 `invite_unavailable`, không chạm DB).
 - Thứ tự trong handler POST: zod → throttle → use case. Cổng phiên không chạy (route công khai). Có cookie phiên cũ vẫn tạo được (server không xét); cookie mới đè cookie cũ (phiên cũ vẫn còn hạn trong DB tới khi hết hạn; chấp nhận, web chặn ca này ở D-8).
 - `GET /api/admin/invites` (058): `InviteDto` thêm `joinedCount: number` (số tài khoản có link nguồn này). `POST /api/admin/invites` và `…/stop` trả cùng DTO (`joinedCount` 0 với link mới).
 - Log `[auth]` (`auth-line.ts`), **không token, không URL, không username đã gõ, không mật khẩu, không id project**:

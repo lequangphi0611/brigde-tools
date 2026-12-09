@@ -8,7 +8,7 @@ import { deleteSession, fetchInvitePreview, inviteQueryKey, postInviteSignup, se
 import { AuthPage } from "./AuthPage.tsx";
 import { FormErrorNotice } from "./FormError.tsx";
 import { inviteSignupServerError, NETWORK_ERROR, validateSetup, type FormError } from "./identity-copy.ts";
-import { grantLine, invitePageState, toolName } from "./invite-page-logic.ts";
+import { grantLine, invitePageState, keepOnSignOut, toolName } from "./invite-page-logic.ts";
 import { TextField } from "./TextField.tsx";
 import { useSession } from "./use-session.ts";
 import styles from "./auth-form.module.css";
@@ -71,7 +71,11 @@ export function InvitePage() {
   }
 
   async function signOut(): Promise<void> {
-    await deleteSession();
+    const result = await deleteSession();
+    // 401 coi như đã đăng xuất; lỗi khác (mạng) thì ở lại, như UserBlock.
+    if (!result.ok && result.status !== 401) return;
+    // Xoá dữ liệu của người cũ (trừ link đang xem) trước khi hiện form.
+    client.removeQueries({ predicate: (q) => !keepOnSignOut(q.queryKey) });
     setAnonymous(client);
   }
 
