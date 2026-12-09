@@ -16,12 +16,12 @@ export const cardRefText = (p: ProjectName): string => (hasTitle(p) ? projectRef
 /** Dòng ref trên ô sidebar: bỏ khi không có title (tên đã là `owner/number`). */
 export const tileRefText = (p: ProjectName): string | null => (hasTitle(p) ? projectRefText(p) : null);
 
-/** Đích của ô sidebar: ≥ 2 project xem được → đổi project; đúng 1 → thêm project. */
-export const tileTarget = (projectCount: number): "/projects" | "/projects/new" => (projectCount >= 2 ? "/projects" : "/projects/new");
+/** Đích của ô sidebar: member luôn tới `/projects` (031); admin: ≥ 2 project xem được → đổi project; đúng 1 → thêm project. */
+export const tileTarget = (projectCount: number, isAdmin: boolean): "/projects" | "/projects/new" => (!isAdmin || projectCount >= 2 ? "/projects" : "/projects/new");
 
 /** Tên truy cập của ô sidebar. */
-export const tileAccessibleName = (p: ProjectName, projectCount: number): string =>
-  `Project đang xem ${[projectDisplayName(p), tileRefText(p)].filter((s) => s !== null).join(" ")}, ${projectCount >= 2 ? "đổi project" : "thêm project"}`;
+export const tileAccessibleName = (p: ProjectName, projectCount: number, isAdmin: boolean): string =>
+  `Project đang xem ${[projectDisplayName(p), tileRefText(p)].filter((s) => s !== null).join(" ")}, ${!isAdmin || projectCount >= 2 ? "đổi project" : "thêm project"}`;
 
 /** Copy lỗi đổi project (048 AC-13); 404 thêm câu báo danh sách đã làm mới. */
 export const switchErrorCopy = (result: "not_found" | "error"): { readonly title: string; readonly detail: string | null } =>

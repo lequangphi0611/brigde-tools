@@ -6,6 +6,7 @@ import { IconList, IconPlus, IconSearch } from "../../../../shared/ui/Icons.tsx"
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
 import type { BacklogDto, BacklogState } from "./api.ts";
@@ -91,6 +92,7 @@ interface BodyProps {
 function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pendingId, failureOf, onLoad, onStateChange, onQChange }: BodyProps) {
   const isAdmin = useIsAdmin();
   const { project } = data;
+  if (!isAdmin && data.projects.length === 0) return <NoBoardMessage />;
   if (project === null) {
     return (
       <div className={styles.message} data-testid="backlog-project-not-found">
@@ -115,10 +117,12 @@ function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pen
             {scanned ? scanLine(project, project.lastPolledAt, formatTime(project.lastPolledAt ?? "", now)) : `${projectRefLabel(project)} · Chưa quét`}
           </p>
         </div>
-        <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
-          <IconPlus />
-          Thêm project
-        </Link>
+        {isAdmin ? (
+          <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
+            <IconPlus />
+            Thêm project
+          </Link>
+        ) : null}
       </header>
       {!scanned ? (
         <div className={styles.message} data-testid="backlog-not-scanned">

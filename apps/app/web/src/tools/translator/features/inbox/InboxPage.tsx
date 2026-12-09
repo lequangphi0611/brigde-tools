@@ -1,8 +1,10 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconInbox, IconSearch } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
 import { inboxSequence, IssuePanel } from "../issue-reader/index.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
@@ -21,18 +23,21 @@ export function InboxPage() {
   const navigate = useNavigate();
   const filters = filtersFromSearch(search);
   const { value, retry, stale } = useIssueList(filters);
+  const isAdmin = useIsAdmin();
+  const noBoard = !isAdmin && value.state === "ok" && value.data.projects.length === 0;
 
   const go = (next: Filters, replace: boolean): void => void navigate({ to: "/", search: searchFromFilters(next), replace });
 
   return (
     <PageLayout topbar={<TopbarTitle>Inbox</TopbarTitle>}>
-      <OpenIssueForm />
+      {isAdmin ? <OpenIssueForm /> : null}
       {value.state === "error" ? (
         <Notice variant="error" role="alert" title="Không tải được danh sách" actions={<Button variant="primary" onClick={retry}>Thử lại</Button>}>
           <p>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
         </Notice>
       ) : null}
-      {value.state === "ok" ? (
+      {noBoard ? <NoBoardMessage /> : null}
+      {value.state === "ok" && !noBoard ? (
         <Body
           data={value.data}
           filters={filters}

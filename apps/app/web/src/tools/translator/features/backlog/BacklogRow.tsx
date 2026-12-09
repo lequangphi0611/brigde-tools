@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
@@ -28,6 +29,7 @@ interface BacklogRowProps {
 
 /** Một dòng backlog (023): ref + title (link khi đã tải nội dung), nhãn, thời điểm cập nhật, nút "Tải nội dung" khi chỉ có mốc. */
 export function BacklogRow({ row, now, search, panelCurrent, pending, busy, failure, onLoad }: BacklogRowProps) {
+  const isAdmin = useIsAdmin();
   const titleId = useId();
   const title = rowTitle(row);
   const ref = rowRef(row);
@@ -78,7 +80,7 @@ export function BacklogRow({ row, now, search, panelCurrent, pending, busy, fail
         <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>
       </div>
       <div className={styles.action}>
-        {!row.contentsLoaded ? (
+        {!row.contentsLoaded && isAdmin ? (
           <Button variant="secondary" data-testid="backlog-load" aria-describedby={titleId} disabled={busy} {...(pending ? { "aria-busy": "true" as const } : {})} onClick={() => onLoad(row.id)}>
             {pending ? "Đang tải…" : "Tải nội dung"}
           </Button>

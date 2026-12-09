@@ -17,17 +17,20 @@ interface UnlistenedNoticeProps {
 
 /** Hộp "Không theo dõi" (006b): issue đã huỷ dịch, kèm "Theo dõi lại". */
 export function UnlistenedNotice({ canTranslateNow, pending, failed, onRelisten }: UnlistenedNoticeProps) {
+  const isAdmin = useIsAdmin();
   return (
     <Notice
       role="note"
       testId="issue-unlistened"
       actions={
+        !isAdmin ? undefined : (
         <>
           <Button data-testid="issue-relisten" disabled={pending} aria-busy={pending ? "true" : undefined} onClick={onRelisten}>
             Theo dõi lại
           </Button>
           <span role="status" className="t-meta">{pending ? "Đang gửi…" : ""}</span>
         </>
+        )
       }
     >
       <div>
@@ -36,7 +39,11 @@ export function UnlistenedNotice({ canTranslateNow, pending, failed, onRelisten 
           Không theo dõi
         </StatusBadge>
       </div>
-      <p>Bạn đã huỷ dịch issue này. App vẫn tải nội dung mới từ GitHub nhưng không tự dịch và không báo.</p>
+      <p>
+        {isAdmin
+          ? "Bạn đã huỷ dịch issue này. App vẫn tải nội dung mới từ GitHub nhưng không tự dịch và không báo."
+          : "Issue này đang tạm ngừng dịch. Nội dung mới từ GitHub vẫn được tải nhưng không được dịch."}
+      </p>
       {canTranslateNow ? <p className="t-meta">{TRANSLATE_NOW_CLOSED_NOTE}</p> : null}
       {failed && !pending ? <p role="status" className="t-meta" data-testid="issue-relisten-error">Không theo dõi lại được, hãy thử lại.</p> : null}
     </Notice>
