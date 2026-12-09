@@ -13,6 +13,7 @@ import { projectScopeOf } from "./access.ts";
 import { createSessionGate } from "./identity/session-gate.ts";
 import { KNOWN_TOOLS } from "./tool-catalog.ts";
 import { currentViewer } from "./viewer.ts";
+import { createRouteSignals } from "./push/route-signals.ts";
 import { registerPushApi } from "./push/push-api.ts";
 import { shouldCountRequest } from "./push/request-rate-meter.ts";
 
@@ -67,7 +68,7 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   // 029 (D-5): cổng phiên cho mọi route không khai `public`; ngoại lệ probe vận hành ở `session-gate.ts` (D-11).
   // 030 (D-3): cổng phân quyền = cổng phiên + quyết định theo vai trò/quyền (403). Route không khớp chỉ qua cổng phiên.
   const sessionGate = createSessionGate(deps.identity);
-  const api = createApiRouter(app, { guard: createAccessGate(deps.identity), knownTools: KNOWN_TOOLS });
+  const api = createApiRouter(app, { guard: createAccessGate(deps.identity), knownTools: KNOWN_TOOLS, afterWrite: createRouteSignals(deps.pushHub) });
   // `GET /api/health` công khai (029, D-11): CLI `service` dò app + đọc `build` (khoá cũ `ok` giữ nguyên).
   api.route("GET", "/api/health", { tool: "app", access: "read", public: true }, (c) => c.json({ ok: true, app: "bridge-tools", build: deps.buildInfo() }));
   registerIdentityApi(api, deps.identity);

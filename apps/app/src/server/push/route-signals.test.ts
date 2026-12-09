@@ -1,0 +1,81 @@
+import { Hono } from "hono";
+import { describe, expect, it } from "vitest";
+import type { ApiGuard } from "../api-route.ts";
+import { createApiRouter } from "../api-route.ts";
+import { setCurrentUser } from "../identity/current-user.ts";
+import { createRouteSignals } from "./route-signals.ts";
+
+type Call = { kind: "signal"; topics: readonly string[]; target?: { userId: number } } | { kind: "revalidate" };
+
+function setup() {
+  const calls: Call[] = [];
+  const hub = {
+    signal: (topics: readonly string[], target?: { userId: number }) => void calls.push({ kind: "signal", topics: [...topics], ...(target ? { target } : {}) }),
+    topicsOf: (tool: string) => (tool === "translator" ? ["translator.issues", "translator.queue"] : []),
+    revalidate: () => void calls.push({ kind: "revalidate" }),
+  };
+  const guard: ApiGuard = (c) => (setCurrentUser(c, { userId: 7, username: "u", role: "admin", sessionTokenHash: "h", mustChangePassword: false }), null);
+  const app = new Hono();
+  const api = createApiRouter(app, { guard, afterWrite: createRouteSignals(hub) });
+  const json = { "content-type": "application/json" };
+  const send = (method: string, path: string) => app.request(path, { method, headers: json, body: "{}" });
+  return { calls, api, app, send };
+}
+
+describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
+  it("route write 2xx của translator phát mọi chủ đề translator, không target", async () => {
+    const { calls, api, send } = setup();
+    api.route("POST", "/api/w", { tool: "translator", access: "write" }, (c) => c.json({ ok: true }));
+    await send("POST", "/api/w");
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"] }]);
+  });
+
+  it("route self 2xx chỉ tới kết nối của chính người gọi", async () => {
+    const { calls, api, send } = setup();
+    api.route("PUT", "/api/s", { tool: "translator", access: "self" }, (c) => c.json({ ok: true }));
+    await send("PUT", "/api/s");
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"], target: { userId: 7 } }]);
+  });
+
+  it("route ghi 2xx của app và admin phát admin.members, admin.invites rồi kiểm lại kết nối", async () => {
+    const { calls, api, send } = setup();
+    api.route("POST", "/api/a", { tool: "admin", access: "write" }, (c) => c.json({ ok: true }));
+    api.route("PUT", "/api/b", { tool: "app", access: "self" }, (c) => c.json({ ok: true }));
+    await send("POST", "/api/a");
+    await send("PUT", "/api/b");
+    expect(calls).toEqual([
+      { kind: "signal", topics: ["admin.members", "admin.invites"] },
+      { kind: "revalidate" },
+      { kind: "signal", topics: ["admin.members", "admin.invites"] },
+      { kind: "revalidate" },
+    ]);
+  });
+
+  it("GET, response 4xx, 5xx, 415 và handler ném lỗi không phát gì", async () => {
+    const { calls, api, app, send } = setup();
+    api.route("GET", "/api/g", { tool: "translator", access: "read" }, (c) => c.json({ ok: true }));
+    api.route("POST", "/api/e4", { tool: "translator", access: "write" }, (c) => c.json({ error: "x" }, 400));
+    api.route("POST", "/api/e5", { tool: "admin", access: "write" }, (c) => c.json({ error: "x" }, 500));
+    api.route("POST", "/api/boom", { tool: "translator", access: "write" }, () => {
+      throw new Error("boom");
+    });
+    await app.request("/api/g");
+    await send("POST", "/api/e4");
+    await send("POST", "/api/e5");
+    await send("POST", "/api/boom");
+    await app.request("/api/e4", { method: "POST", body: "x" }); // 415
+    expect(calls).toEqual([]);
+  });
+
+  it("móc ném lỗi không làm hỏng response đã thành công", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app, {
+      afterWrite: () => {
+        throw new Error("hub hỏng");
+      },
+    });
+    api.route("POST", "/api/w", { tool: "translator", access: "write" }, (c) => c.json({ ok: true }));
+    const res = await app.request("/api/w", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    expect(res.status).toBe(200);
+  });
+});

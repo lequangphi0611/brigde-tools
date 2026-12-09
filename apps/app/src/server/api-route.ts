@@ -39,6 +39,12 @@ export interface ApiGuardRoute {
 /** Cổng chạy trước handler của mọi route `/api/*`: trả `Response` để chặn, `null` để cho qua. */
 export type ApiGuard = (c: Context, route: ApiGuardRoute) => Response | null | Promise<Response | null>;
 
+/**
+ * Móc chạy SAU handler của route `write`/`self` khi response là 2xx (052, D-3): nguồn "route ghi thành công" của tín hiệu
+ * thay đổi. Không chạy cho `GET`, response 4xx/5xx hay handler ném lỗi. Lỗi của móc bị nuốt (không làm hỏng response đã thành công).
+ */
+export type ApiAfterWrite = (c: Context, route: ApiGuardRoute) => void;
+
 export interface ApiRouter {
   route(method: ApiMethod, path: string, meta: ApiRouteMeta, handler: Handler): void;
   /** Bảng route đã khai báo, theo thứ tự đăng ký. */
@@ -49,8 +55,8 @@ export interface ApiRouter {
  * Nơi duy nhất đăng ký route `/api/*` (ADR-0017). Bắt buộc khai báo `{ tool, access }`; `GET` luôn là `read`,
  * `read` luôn là `GET` (GET không bao giờ thay đổi dữ liệu). Route `write` và `self` bắt buộc `Content-Type: application/json` (415). Sai thì ném lúc dựng app, không đợi tới lúc chạy.
  */
-export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownTools?: readonly string[] } = {}): ApiRouter {
-  const { guard, knownTools } = options;
+export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownTools?: readonly string[]; afterWrite?: ApiAfterWrite } = {}): ApiRouter {
+  const { guard, knownTools, afterWrite } = options;
   const table: ApiRouteEntry[] = [];
   return {
     table,
@@ -73,7 +79,15 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
           const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
           if (type !== "application/json") return c.json({ error: "unsupported_media_type" }, 415);
         }
-        return handler(c);
+        const res = await handler(c);
+        if (afterWrite && meta.access !== "read" && res.status >= 200 && res.status < 300) {
+          try {
+            afterWrite(c, guardRoute);
+          } catch {
+            // tín hiệu thay đổi không được làm hỏng route đã ghi thành công
+          }
+        }
+        return res;
       });
     },
   };
