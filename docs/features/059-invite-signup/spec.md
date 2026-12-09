@@ -1,6 +1,6 @@
 # 059 — Tạo tài khoản qua link mời
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (dùng chung mọi tool); không chạm code translator (danh mục project đọc qua port `GrantableProjectCatalog` của 058)
 - Context: **Identity & Access** (tra link bằng token, tạo tài khoản `member` qua link, chép quyền mẫu, ghi link nguồn, giới hạn tạo tài khoản, bảng `invite_signup`, migration `0017`); HTTP nền tảng `apps/app/src/server/identity/` (route công khai `/api/invites/:token*`, cột "số người đã vào" trong DTO link mời); web shell (`app/identity/`: trang `/invite/$token` dùng khung `AuthPage`; guard phiên miễn `/invite/*`; `app/admin/invites/`: số người đã vào trên hàng link)
 - Cần UI: có (trang mới `/invite/<token>` 5 trạng thái + một dòng trên hàng link mời của 058). Mục UI đã đề xuất đủ copy và `data-testid` theo khung `AuthPage`/`SetupPage`; orchestrator có thể bỏ bước Design Artifact (Câu hỏi 12)
@@ -398,3 +398,7 @@ Màn Link mời (058): trong dòng meta của `invite-row`, thêm `span` `invite
 | 2 Design | 2026-12-09 | Bỏ Design Artifact (khung `AuthPage` + mẫu `SetupPage`); mục UI của analyst (copy + `data-testid`) là hợp đồng |
 | 3 Khoá e2e | 2026-12-09 | e2e-writer: 7 test AC-15…AC-21, không cần helper harness mới; đỏ vì thiếu trang `/invite/*`. Orchestrator duyệt GATE 3, chạy `pnpm e2e:lock`. Ghi chú: testid `invite-form` trùng tên với form tạo link của 058 nhưng khác route — chấp nhận |
 | 4 Implement lượt 1 | 2026-12-09 | Backend (4 commit): 2393 unit xanh, e2e 216 pass / 7 đỏ (web lượt 2). Orchestrator chấp nhận: `Deps.inviteSignup` tách khỏi `InviteApiDeps`; lỗi mang `inviteId`/`reason` cho log; token sai dạng ở POST vẫn tính throttle và log `reason=unknown invite=-` |
+| 4 Implement lượt 2 | 2026-12-09 | Web + docs (2 commit): trang `/invite/$token` 5 trạng thái, miễn guard/AppShell/session-expiry, `invite-row-joined`; docs vận hành, diagnose, bản đồ backend/web, domain, ghi chú ADR-0032. Chấp nhận: `hasSidebar` tách `shell/shell-layout.ts` |
+| 5 Verify | 2026-12-09 | Orchestrator chạy `pnpm verify`: 2399 unit, lock OK (24 file), 223 e2e xanh |
+| 6 Review | 2026-12-09 | APPROVE, không must-fix. Orchestrator quyết sửa hết: đăng xuất ở trang link mời theo mẫu `UserBlock` + dọn cache (giữ query phiên và invite); test 15 POST song song (đúng 10 qua); `signupCountOf`; spec D-6/ADR-0034 ghi token sai dạng vẫn tính throttle. Sau sửa `pnpm verify`: 2401 unit, lock OK, 223 e2e xanh |
+| 7 Done | 2026-12-09 | Spec done, roadmap ✅, ADR-0034 Accepted; không tạo PR (rule phiên). Chờ user: bảng kiểm Windows AC-23 (`docs/spikes/diagnose.md` mục "Kiểm tạo tài khoản qua link mời (059)") |

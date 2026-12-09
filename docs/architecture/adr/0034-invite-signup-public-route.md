@@ -1,6 +1,6 @@
 # ADR-0034: Tạo tài khoản qua link mời (route công khai, giới hạn, link nguồn)
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-09)
 - Ngày: 2026-12-09
 - Liên quan: story 059 (spec `docs/features/059-invite-signup/spec.md`), 058 (link mời, ADR-0032), 033 (màn Thành viên, đọc link nguồn), 032 (LAN, allowlist `Host`); ADR-0030 (tài khoản, phiên, route công khai, throttle đăng nhập), ADR-0031 (`checkToolGrants`, `SetUserAccess`), ADR-0011 (`UnitOfWork` không lồng), ADR-0027 (rollback DB); epic `docs/product/epics/platform.md` (GATE 4 mục 2–6, rủi ro "lộ link mời", "username GitHub tự khai")
 
