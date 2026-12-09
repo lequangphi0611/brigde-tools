@@ -8,7 +8,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 066 tách `packages/ai-core` + provider `claude-cli` | /feature | chờ | |
+| 1 | 066 tách `packages/ai-core` + provider `claude-cli` | /feature | đang làm (implement) | |
 | 2 | 064 lệnh chẩn đoán SDK ↔ LiteLLM (code + fake) | /feature | chờ | |
 | 3 | 065 spike khoá phiên / Task Scheduler / RAM-CPU (code) | /feature | chờ | |
 | ⏸ | user chạy 064 + 065 trên máy công ty, báo kết quả | tay | chờ | |
@@ -24,6 +24,9 @@
 ## Cần user xác nhận cuối chiến dịch
 - 072 để ngoài chiến dịch (user "như đề xuất"; orchestrator chọn để sau vì không cần cho mục tiêu verify).
 
+- 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core` (T8 chỉ kiểm được bằng mặt API trong repo).
+
 ## Việc user phải làm tay
 - Chạy spike 064 + 065 trên laptop công ty (terminal + `--scheduler`).
+- 066 AC-17: `diagnose` + dịch thật một issue trên Windows sau deploy.
 - Chạy 070 trên bộ issue mẫu thật; bảng kiểm Windows của từng story.
