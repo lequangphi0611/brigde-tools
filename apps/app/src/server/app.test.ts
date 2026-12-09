@@ -381,10 +381,22 @@ describe("009 AC-23 /api/status*", () => {
       problems: [],
       logFile: null,
       build: { version: "dev", commit: null },
+      push: { connections: 0, requestsPerSecond: expect.any(Number) },
     });
     expect(await (await app.request("/api/status/summary")).json()).toEqual({ problems: [] });
     expect(claudeFake().calls).toBe(0);
     expect(deps.environmentChecks.current().state).toBe("never");
+  });
+
+  it("052 AC-12: GET /api/status trả push { connections, requestsPerSecond } từ trạm đẩy và đồng hồ request", async () => {
+    await post("/reset");
+    const open = deps.pushHub.open({ userId: 1, username: "u", role: "admin", access: { kind: "full" }, sessionTokenHash: "h" }, { write: () => {}, close: () => {} });
+    for (let i = 0; i < 6; i++) await app.request("/api/status/summary");
+    const { push } = (await (await app.request("/api/status")).json()) as { push: { connections: number; requestsPerSecond: number } };
+    expect(push.connections).toBe(1);
+    expect(push.requestsPerSecond).toBeGreaterThan(0);
+    expect(Number.isInteger(push.connections)).toBe(true);
+    if (open.ok) open.close();
   });
 
   it("020a AC-5: GET /api/status trả build; POST /__test__/build-info đặt, null/rỗng và /reset về dev, sai dạng → 400", async () => {

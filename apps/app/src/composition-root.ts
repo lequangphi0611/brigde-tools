@@ -157,6 +157,8 @@ interface QueriesWiring {
   configFile: string | null;
   /** Thông tin bản dựng hiện trên `/status` (020a); fake đọc từ holder của harness mỗi lần. */
   buildInfo: () => BuildInfo;
+  /** Số đo luồng đẩy cho `/status` (052). */
+  pushMetrics: () => { connections: number; requestsPerSecond: number };
 }
 
 function buildQueries(w: QueriesWiring): Queries {
@@ -526,6 +528,10 @@ function wireQueueControl(w: QueueControlWiring): Deps["queue"] {
   };
 }
 
+function pushMetricsOf(push: { pushHub: PushHub; requestRateMeter: RequestRateMeter }): { connections: number; requestsPerSecond: number } {
+  return { connections: push.pushHub.connectionCount(), requestsPerSecond: push.requestRateMeter.requestsPerSecond() };
+}
+
 /** Bọc một hàm bất đồng bộ: xong (kể cả lỗi) thì báo UI (052). */
 function signalAfter<A extends unknown[], R>(fn: (...args: A) => Promise<R>, signals: ChangeSignals, topics: readonly string[]): (...args: A) => Promise<R> {
   return async (...args) => {
@@ -622,9 +628,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
+    const push = buildPush(pushHub, wiredIdentity.api);
     return {
       identity: wiredIdentity.api,
-      ...buildPush(pushHub, wiredIdentity.api),
+      ...push,
       invites: wiredIdentity.invites,
       inviteSignup: wiredIdentity.inviteSignup,
       members: wiredIdentity.members,
@@ -637,7 +644,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       storage,
       queries: buildQueries({
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProjects,
-        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(),
+        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(), pushMetrics: () => pushMetricsOf(push),
       }),
       readState,
       queue,
@@ -736,9 +743,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost });
   const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
+  const push = buildPush(pushHub, wiredIdentity.api);
   return {
     identity: wiredIdentity.api,
-    ...buildPush(pushHub, wiredIdentity.api),
+    ...push,
     invites: wiredIdentity.invites,
     inviteSignup: wiredIdentity.inviteSignup,
     members: wiredIdentity.members,
@@ -752,7 +760,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     queries: buildQueries({
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
       configuredProjects,
-      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo,
+      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo, pushMetrics: () => pushMetricsOf(push),
     }),
     readState,
     queue,

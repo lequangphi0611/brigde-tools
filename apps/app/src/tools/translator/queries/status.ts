@@ -59,6 +59,14 @@ export interface StatusView {
   readonly logFile: string | null;
   /** Phiên bản đã cài (020a): `dev` = chạy từ mã nguồn, `unknown` = `build-info.json` hỏng. */
   readonly build: BuildInfo;
+  /** Số đo luồng đẩy (052, D-10): số kết nối đang mở, request/giây trung bình 60 giây gần nhất. */
+  readonly push: PushMetrics;
+}
+
+/** Số đo của luồng đẩy, do composition root cấp (tool không import `server/`). */
+export interface PushMetrics {
+  readonly connections: number;
+  readonly requestsPerSecond: number;
 }
 
 export interface StatusSummaryView {
@@ -81,6 +89,8 @@ export interface StatusQueryDeps {
   readonly logFile: string | null;
   /** Thông tin bản dựng (020a); hàm để harness đổi được giữa các request. */
   readonly buildInfo: () => BuildInfo;
+  /** Số đo luồng đẩy (052); hàm để đọc mới mỗi request. */
+  readonly pushMetrics: () => PushMetrics;
 }
 
 /**
@@ -134,6 +144,7 @@ export class StatusQuery {
       problems: this.problems(env, lastPoll, overdue, engine),
       logFile: deps.logFile,
       build: deps.buildInfo(),
+      push: deps.pushMetrics(),
     };
   }
 
