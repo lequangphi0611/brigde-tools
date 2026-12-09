@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionQueryKey, type SessionDto } from "./api.ts";
 import { readSession, sessionGuardTarget } from "./session-guard.ts";
 
-const auth: SessionDto = { state: "authenticated", user: { username: "u", role: "admin" }, access: { tools: [{ tool: "translator", projects: "all" }] } };
+const auth: SessionDto = { state: "authenticated", user: { username: "u", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }] } };
 const anon: SessionDto = { state: "anonymous" };
 const setup: SessionDto = { state: "setup_required", setupAllowedHere: true };
 
@@ -26,6 +26,23 @@ describe("sessionGuardTarget", () => {
   });
   it("không đọc được phiên: cho qua", () => {
     expect(sessionGuardTarget("/", "/", undefined, null)).toBeNull();
+  });
+});
+
+describe("060 sessionGuardTarget khi buộc đổi mật khẩu", () => {
+  const forced: SessionDto = { ...auth, user: { username: "u", role: "admin", mustChangePassword: true } } as SessionDto;
+  it("mọi đường trừ /change-password chuyển tới /change-password?redirect=<href>", () => {
+    expect(sessionGuardTarget("/backlog", "/backlog?state=all", undefined, forced)).toEqual({ to: "/change-password", redirect: "/backlog?state=all" });
+    expect(sessionGuardTarget("/", "/", undefined, forced)).toEqual({ to: "/change-password", redirect: "/" });
+    expect(sessionGuardTarget("/change-password", "/change-password?redirect=%2F", "/", forced)).toBeNull();
+  });
+  it("/login và /setup giữ redirect hợp lệ của /login", () => {
+    expect(sessionGuardTarget("/login", "/login?redirect=/backlog", "/backlog", forced)).toEqual({ to: "/change-password", redirect: "/backlog" });
+    expect(sessionGuardTarget("/login", "/login?redirect=//evil", "//evil", forced)).toEqual({ to: "/change-password", redirect: "/" });
+    expect(sessionGuardTarget("/setup", "/setup", "/backlog", forced)).toEqual({ to: "/change-password", redirect: "/" });
+  });
+  it("không có cờ mà vào /change-password → /", () => {
+    expect(sessionGuardTarget("/change-password", "/change-password", undefined, auth)).toEqual({ to: "/", href: "/" });
   });
 });
 

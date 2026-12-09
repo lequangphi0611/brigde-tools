@@ -20,6 +20,8 @@ export interface SignedInDto {
 export interface UserDto {
   readonly username: string;
   readonly role: "admin" | "member";
+  /** Phải đổi mật khẩu trước khi dùng gì khác (060). */
+  readonly mustChangePassword: boolean;
 }
 
 /** `GET /api/setup` (200). 409 `already_set_up` được trả riêng. */

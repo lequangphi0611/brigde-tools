@@ -9,7 +9,7 @@ describe("safeRedirect (AC-18)", () => {
   });
 
   it("đường lạ hoặc nguy hiểm về /", () => {
-    for (const bad of [null, undefined, "", "issues", "//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "/ /evil.example", "http://evil.example/", "/login", "/login?redirect=/", "/setup"]) {
+    for (const bad of [null, undefined, "", "issues", "//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "/ /evil.example", "http://evil.example/", "/login", "/login?redirect=/", "/setup", "/change-password", "/change-password?redirect=/backlog"]) {
       expect(safeRedirect(bad)).toBe("/");
     }
   });

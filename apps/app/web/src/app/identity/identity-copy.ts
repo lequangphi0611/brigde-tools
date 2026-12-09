@@ -79,3 +79,12 @@ export function passwordChangeServerError(code: string, retryAfterSec: number | 
     default: return NETWORK_ERROR;
   }
 }
+
+/** Dòng `login-forgot` (060): trỏ tới CLI khôi phục trên máy chạy app. */
+export const FORGOT_PASSWORD_COPY = 'Quên mật khẩu: nhờ người quản trị chạy "bridge-tools.cmd user reset-password <username>" trên máy chạy app để nhận mật khẩu tạm.';
+
+/** Lỗi trang buộc đổi mật khẩu: nhắc lại không khớp dùng chữ riêng ("Mật khẩu nhập lại không khớp."). */
+export function validateForcedChange(current: string, next: string, confirm: string): FormError | null {
+  const invalid = validatePasswordChange(current, next, confirm);
+  return invalid?.field === "confirm" ? { message: "Mật khẩu nhập lại không khớp.", field: "confirm" } : invalid;
+}

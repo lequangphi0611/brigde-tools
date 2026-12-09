@@ -8,10 +8,10 @@ const translator: ToolDefinition = { id: "translator", name: "Issue Translator",
 const sys: ToolDefinition = { id: "admin", name: "Quản trị", icon: Icon, nav: [], system: true };
 const tools = [translator, sys];
 
-const admin: SessionDto = { state: "authenticated", user: { username: "a", role: "admin" }, access: { tools: [{ tool: "translator", projects: "all" }] } };
-const member: SessionDto = { state: "authenticated", user: { username: "m", role: "member" }, access: { tools: [{ tool: "translator", projects: ["org:fake/1"] }] } };
-const bare: SessionDto = { state: "authenticated", user: { username: "m", role: "member" }, access: { tools: [] } };
-const sneaky: SessionDto = { state: "authenticated", user: { username: "m", role: "member" }, access: { tools: [{ tool: "admin" }] } };
+const admin: SessionDto = { state: "authenticated", user: { username: "a", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }] } };
+const member: SessionDto = { state: "authenticated", user: { username: "m", role: "member", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: ["org:fake/1"] }] } };
+const bare: SessionDto = { state: "authenticated", user: { username: "m", role: "member", mustChangePassword: false }, access: { tools: [] } };
+const sneaky: SessionDto = { state: "authenticated", user: { username: "m", role: "member", mustChangePassword: false }, access: { tools: [{ tool: "admin" }] } };
 
 describe("030 AC-13 visibleTools", () => {
   it("admin thấy mọi tool kể cả tool hệ thống", () => {

@@ -15,6 +15,7 @@ export async function sessionGuard(client: QueryClient, location: GuardLocation)
   const target = sessionGuardTarget(location.pathname, location.href, loginRedirect, await readSession(client));
   if (target === null) return;
   if (target.to === "/login") throw redirect({ to: "/login", search: { redirect: target.redirect }, replace: true });
+  if (target.to === "/change-password") throw redirect({ to: "/change-password", search: { redirect: target.redirect }, replace: true });
   if (target.to === "/setup") throw redirect({ to: "/setup", replace: true });
   throw redirect({ href: target.href ?? "/", replace: true });
 }

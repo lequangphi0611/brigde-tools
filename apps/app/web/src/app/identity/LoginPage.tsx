@@ -5,7 +5,7 @@ import { Button } from "../../shared/ui/Button.tsx";
 import { postLogin, setAuthenticated } from "./api.ts";
 import { AuthPage } from "./AuthPage.tsx";
 import { FormErrorNotice } from "./FormError.tsx";
-import { loginServerError, validateLogin, type FormError } from "./identity-copy.ts";
+import { FORGOT_PASSWORD_COPY, loginServerError, validateLogin, type FormError } from "./identity-copy.ts";
 import { safeRedirect } from "./safe-redirect.ts";
 import { TextField } from "./TextField.tsx";
 import styles from "./auth-form.module.css";
@@ -58,7 +58,7 @@ export function LoginPage() {
       title="Đăng nhập"
       below={
         <p className={`${styles.meta} t-meta`} data-testid="login-forgot">
-          Quên mật khẩu: chưa đặt lại được trong app. Trên máy chạy app, làm theo mục "Quên mật khẩu" trong hướng dẫn vận hành.
+          {FORGOT_PASSWORD_COPY}
         </p>
       }
     >

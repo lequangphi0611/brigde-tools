@@ -47,3 +47,13 @@ describe("lỗi từ server", () => {
     expect(passwordChangeServerError("too_many_attempts", 120).message).toBe("Sai quá nhiều lần. Thử lại sau 2 phút.");
   });
 });
+
+describe("060 copy buộc đổi mật khẩu", () => {
+  it("login-forgot trỏ tới CLI; nhắc lại không khớp dùng chữ riêng", async () => {
+    const { FORGOT_PASSWORD_COPY, validateForcedChange } = await import("./identity-copy.ts");
+    expect(FORGOT_PASSWORD_COPY).toContain("user reset-password");
+    expect(validateForcedChange("tam", "mat-khau-moi-12", "mat-khau-moi-13")).toEqual({ message: "Mật khẩu nhập lại không khớp.", field: "confirm" });
+    expect(validateForcedChange("tam", "ngan", "ngan")?.message).toBe("Mật khẩu mới cần ít nhất 10 ký tự.");
+    expect(validateForcedChange("tam", "mat-khau-moi-12", "mat-khau-moi-12")).toBeNull();
+  });
+});

@@ -12,13 +12,15 @@ export async function readSession(client: QueryClient): Promise<SessionDto | nul
   return r.data;
 }
 
-export type GuardTarget = { readonly to: "/setup" } | { readonly to: "/login"; readonly redirect?: string } | { readonly to: "/"; readonly href?: string } | null;
+export type GuardTarget = { readonly to: "/setup" } | { readonly to: "/change-password"; readonly redirect: string } | { readonly to: "/login"; readonly redirect?: string } | { readonly to: "/"; readonly href?: string } | null;
 
 /**
  * Đích chuyển hướng của guard phiên (D-13). `href` = đường hiện tại + search (giữ để quay lại sau đăng nhập). null = ở lại.
  * - `setup_required` → `/setup` (mọi đường trừ `/setup`)
  * - `anonymous` → `/login?redirect=…` (mọi đường trừ `/login`, `/setup`; `/setup` cũng về `/login`)
  * - `authenticated` mà vào `/login` hay `/setup` → `redirect` hợp lệ hoặc `/`
+ * - `authenticated` + `mustChangePassword` (060): mọi đường trừ `/change-password` → `/change-password?redirect=<href>`
+ *   (vào `/login`/`/setup` thì giữ `redirect` của `/login`); không có cờ mà vào `/change-password` → `/`
  */
 export function sessionGuardTarget(pathname: string, href: string, loginRedirect: string | undefined, session: SessionDto | null): GuardTarget {
   if (session === null) return null;
@@ -27,6 +29,12 @@ export function sessionGuardTarget(pathname: string, href: string, loginRedirect
     if (pathname === "/login") return null;
     return { to: "/login", redirect: href };
   }
+  // Đọc lỏng: phản hồi lạ (thiếu `user`) coi như không có cờ, không ném trong guard.
+  if ((session as { user?: { mustChangePassword?: boolean } }).user?.mustChangePassword === true) {
+    if (pathname === "/change-password") return null;
+    return { to: "/change-password", redirect: pathname === "/login" || pathname === "/setup" ? safeRedirect(pathname === "/login" ? loginRedirect : undefined) : href };
+  }
+  if (pathname === "/change-password") return { to: "/", href: "/" };
   if (pathname === "/login" || pathname === "/setup") return { to: "/", href: safeRedirect(pathname === "/login" ? loginRedirect : undefined) };
   return null;
 }

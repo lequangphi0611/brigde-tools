@@ -11,10 +11,14 @@ export function sessionLostReason(status: number, body: unknown): SessionLost | 
   return code === "unauthenticated" || code === "setup_required" ? code : null;
 }
 
-/** 403 `forbidden` của cổng phân quyền (030): quyền đã đổi giữa chừng. Mã khác (vd. `forbidden_host`) không tính. */
-export function accessLostReason(status: number, body: unknown): "forbidden" | null {
+/**
+ * 403 `forbidden` của cổng phân quyền (030, quyền đã đổi giữa chừng) hoặc `password_change_required` (060, tài khoản vừa bị đặt lại
+ * mật khẩu). Mã khác (vd. `forbidden_host`) không tính.
+ */
+export function accessLostReason(status: number, body: unknown): "forbidden" | "password_change_required" | null {
   if (status !== 403 || typeof body !== "object" || body === null) return null;
-  return (body as { error?: unknown }).error === "forbidden" ? "forbidden" : null;
+  const code = (body as { error?: unknown }).error;
+  return code === "forbidden" || code === "password_change_required" ? code : null;
 }
 
 let handler: ((reason: SessionLost) => void) | null = null;
@@ -25,7 +29,7 @@ export function onSessionLost(cb: (reason: SessionLost) => void): void {
   handler = cb;
 }
 
-/** `app/` đăng ký: gọi khi một lời gọi `/api/*` nhận 403 `forbidden` (đọc lại phiên, chạy lại guard). */
+/** `app/` đăng ký: gọi khi một lời gọi `/api/*` nhận 403 `forbidden` hay `password_change_required` (đọc lại phiên, chạy lại guard). */
 export function onAccessLost(cb: () => void): void {
   accessHandler = cb;
 }

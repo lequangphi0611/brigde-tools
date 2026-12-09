@@ -15,6 +15,9 @@ describe("sessionLostReason", () => {
 });
 
 describe("030 AC-13 accessLostReason", () => {
+  it("060 403 password_change_required cũng tính", () => {
+    expect(accessLostReason(403, { error: "password_change_required" })).toBe("password_change_required");
+  });
   it("403 forbidden → forbidden; thân khác, 401, 404 → null", () => {
     expect(accessLostReason(403, { error: "forbidden" })).toBe("forbidden");
     expect(accessLostReason(403, { error: "forbidden_host" })).toBeNull();

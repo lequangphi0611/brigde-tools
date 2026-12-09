@@ -104,7 +104,7 @@ describe("route của Issue Translator (URL đã khoá bởi toast ADR-0005 và 
 
 describe("guard theo tool (030)", () => {
   const member = (tools: Array<{ tool: string; projects: string[] }>) =>
-    queryClient.setQueryData(sessionQueryKey, { state: "authenticated", user: { username: "m", role: "member" }, access: { tools } });
+    queryClient.setQueryData(sessionQueryKey, { state: "authenticated", user: { username: "m", role: "member", mustChangePassword: false }, access: { tools } });
 
   it("mọi route của translator: member không tool → ToolAccessDenied, không gọi API, URL giữ nguyên", async () => {
     expect(translatorRoutes.length).toBeGreaterThan(0);
