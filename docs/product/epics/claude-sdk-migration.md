@@ -1,6 +1,6 @@
 # Epic: AI core dùng chung trên Claude Agent SDK qua LiteLLM, chạy song song `claude -p`, rồi key theo member (claude-sdk-migration)
 
-Trạng thái: discovery approved (GATE 1, 2026-12-09)
+Trạng thái: discovery approved (GATE 1, 2026-12-09); phương án draft (chờ GATE 2)
 Ngày: 2026-12-09
 Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Chạm `packages/core-translate` (dùng chung với tool dịch chat), tool translator (hàng đợi job, Dịch ngay), Identity & Access (key theo tài khoản), khu Quản trị (hướng dẫn lấy key). Trùng một phần platform 034/035 và mục "Translator sang AI core, ai dùng key nấy" dưới đường cắt của platform.
 
@@ -16,6 +16,7 @@ Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Ch
 | 2026-12-09 | GATE 1: (1) Máy công ty xác thực Claude bằng **key**; LiteLLM do **công ty vận hành**; **được phép** gửi nội dung issue qua LiteLLM. (2) AI core trên Agent SDK **thay** hướng "Claude API thuần" của platform 034. Mốc (b) **ngoài epic** (để sau). (3) Member có key thì **tự dịch được** — đảo 031 có chủ ý. (4) Key ở M1 = virtual key LiteLLM của admin, **mã hoá khi lưu** như 035. (5) Hướng điều phối: app tự điều phối theo từng project; số key trong project tăng thì số job dịch song song của project tăng theo. Chưa trả lời: base URL (i)/(ii)/(iii), http hay https | user |
 | 2026-12-09 | GATE 1 — **đề xuất của orchestrator, chờ user duyệt ở GATE 1 lần 2**: **một epic, hai mốc** — M1 admin verify SDK song song `claude -p` (key admin), M2 key member + pool key theo project; platform 034/035 trỏ sang epic này (đổi roadmap đã có → cổng duyệt sau). Mô hình pool key theo project (mục 9): góp key có đồng ý, slot theo key, trần toàn máy thắng, chọn key theo lượt, xử lý key lỗi, không tự rơi sang key admin trừ khi admin bật cho project. Strategist đánh giá ở mục 9 | orchestrator (đề xuất) |
 | 2026-12-09 | GATE 1 lần 2 — **duyệt discovery**: (1) Duyệt **một epic, hai mốc** với ba điều kiện ở 7.7. (2) Base URL: **(i) một URL chung do admin cấu hình**, LiteLLM chạy **https**. (3) Issue thuộc nhiều project: lấy key từ **project đầu tiên có key khoẻ, theo thứ tự cố định**. (4) Chỉ member **đã góp key vào pool của project** mới được bấm Dịch ở project đó. (5) Hết key khoẻ: **có toast** "issue mới, chưa dịch được". Các ngưỡng `[…]` ở 3.1, 3.4, 9 để điền ở bước roadmap/spec | user |
+| 2026-12-09 | options — trình GATE 2: ba phương án cho M1 và cách nối sang M2 (mục 10). Khuyến nghị **Phương án C** (port trước, chọn provider theo project trên luồng thật, so sánh trên bộ mẫu; kho key mã hoá lên M1). Chạy bóng toàn bộ bị loại ở mọi phương án | strategist (đề xuất) |
 
 ## 1. Vấn đề
 
@@ -259,3 +260,76 @@ Trả lời: (1) duyệt; (2) (i) URL chung do admin cấu hình, https; (3) pro
 | P3 | Hai project cùng có job chờ thì cả hai đều được chạy trong […] phút, dù một project có nhiều key hơn | […] |
 | P4 | Trần toàn máy giữ RAM/CPU laptop dưới […] khi chạy đủ trần (đo ở M1) | […] |
 | P5 | Người góp key xem được danh sách job đã tiêu key của mình; rút key → không job mới nào dùng key đó | Bắt buộc |
+
+## 10. Phương án (options, trình GATE 2)
+
+Phạm vi: cách đi qua **M1** (admin verify provider SDK song song `claude -p`) và cách M1 nối sang **M2** (key member, pool theo project). Không phải AC, không phải danh sách story.
+
+### 10.1 Chung cho mọi phương án
+
+**M0 — spike trên máy công ty, đứng đầu ở mọi hướng.** Không viết code sản phẩm trước khi có kết quả M0.
+
+| Hỏi | Giả định | Đầu ra cụ thể |
+|---|---|---|
+| Agent SDK gọi được LiteLLM công ty (https) bằng virtual key admin; biến nào dùng được (`ANTHROPIC_AUTH_TOKEN` hay `ANTHROPIC_API_KEY`); phiên bản LiteLLM | G2 | Một lần gọi OK, ghi mã + số đếm, không in key/URL đầy đủ |
+| Key/URL trong settings user hoặc managed settings có đè/chặn `env` của app không; `settingSources: []` còn xác thực được không | G3 | Bảng: cấu hình nào thắng, có managed settings không (D9, D10) |
+| LiteLLM có model Claude nào cho virtual key | G4 | Danh sách tên model |
+| Phiên khoá đủ chặt (tool, MCP, file phiên, `CLAUDE.md`, hook) | G1, G7 | Kết quả đọc message khởi tạo phiên; có hook nào chạy không |
+| Dưới Task Scheduler; `pnpm install` gói native; huỷ giữa chừng; phân loại lỗi 401/429/URL sai | G5, G6, G10, G11, G8 | Mục mới trong `diagnose`, ghi vào một file spike trong `docs/spikes/` |
+| RAM/CPU của một process Claude Code khi dịch | P4 | Số đo trên laptop, đầu vào cho trần toàn máy |
+
+**Đường lùi nếu M0 fail:** G3 fail (managed settings ghim đích hoặc ép đăng nhập) hoặc G4 fail (không có model Claude) → Agent SDK không dùng được trên máy này; dừng epic, trình user hai lựa chọn: provider gọi API thuần (`@anthropic-ai/sdk` → LiteLLM) trên cùng port, hoặc giữ `claude -p` và chỉ làm M2 bằng `env` theo lần gọi. Phương án nào có port tách sẵn thì lùi rẻ hơn (lý do chính của khuyến nghị).
+
+**Loại ở mọi phương án: chạy bóng toàn bộ** (mỗi job gọi cả hai provider): nhân đôi token trên key admin (D7), chiếm suất `concurrency` vốn đã chậm (8–154 giây mỗi lần gọi), cần chỗ lưu bản dịch bóng. Giá trị thêm so với "bộ mẫu + một project chạy thật" không đủ bù.
+
+**Không đổi ở mọi phương án:** `claude -p` giữ song song (3.4); tool dịch chat không phải sửa code (T8); không gọi AI thật trong test (T6); key và base URL đều không vào log (5).
+
+### 10.2 Ba phương án
+
+**A — Port trước, chọn provider toàn cục, so sánh trên bộ mẫu.**
+M0 → tách `packages/ai-core` (port + provider `claude-cli` = runner hiện tại dời sang, `core-translate` re-export; thuần refactor, test cũ giữ hành vi) → kho key mã hoá + setting base URL (phần lõi của 035, cho key admin) → provider `agent-sdk` → admin chọn provider **cho cả app** bằng cấu hình → lệnh so sánh trên bộ issue mẫu local → bật SDK cho cả app một thời gian.
+Nối M2: pool key gắn vào kho key đã có; điều phối theo project là phần mới hoàn toàn ở M2.
+
+**B — SDK thẳng trong `core-translate`, rút `ai-core` sau.**
+M0 → thêm adapter dịch dùng Agent SDK cạnh `ClaudeCliTranslator` trong `core-translate`, key admin mã hoá (bắt buộc theo GATE 1 mục 4) → chọn provider toàn cục → bộ mẫu → dùng thật. Tách `ai-core` khi prompt-coach (hoặc M2) cần.
+Nối M2: phải tách `ai-core` trước hoặc trong M2, tức dời file và import hai lần.
+
+**C — Port trước, chọn provider theo project trên luồng thật (khuyến nghị).**
+Như A cho tới provider `agent-sdk`, khác ở cách verify: setting **provider theo project** (mặc định `claude-cli`); admin bật `agent-sdk` cho **một project ít rủi ro** trước, đọc log so với các project còn lại, mở dần; lệnh so sánh trên bộ mẫu vẫn giữ để chấm parity (T1). Issue thuộc nhiều project dùng setting của project đầu tiên theo thứ tự cố định (cùng quy tắc đã chốt cho pool, GATE 1 lần 2 mục 3).
+Nối M2: "nguồn key của project" ở M1 là key admin; M2 thay bằng pool của project, key admin thành một key góp vào pool (dự phòng chỉ khi admin bật cho project, đã chốt). Điều phối theo project, quy tắc issue nhiều project, chỗ đặt setting đều đã có từ M1.
+
+### 10.3 So sánh
+
+| | A — Port trước, toàn cục | B — SDK trong `core-translate` trước | **C — Port trước, theo project** |
+|---|---|---|---|
+| Giá trị tới sớm nhất | Muộn hơn B: refactor + kho key trước khi admin chạy SDK lần đầu | **Sớm nhất**: admin dùng SDK ngay sau M0 + một adapter | Như A, nhưng bản dịch thật qua SDK tới sớm và **an toàn hơn** (một project, không cả app) |
+| Chất lượng bằng chứng parity | Bộ mẫu + giai đoạn bật toàn cục (đổi một lần, khó so cùng kỳ) | Như A | Bộ mẫu + **so cùng kỳ** giữa project SDK và project CLI trên luồng thật |
+| Rủi ro | Thấp; bật toàn cục là bước nhảy lớn, lỗi ảnh hưởng mọi project | **Cao**: Agent SDK (~381 MB Windows, D6) vào thẳng gói tool dịch chat dùng (G9, T8); port mọc theo hình translator, prompt-coach khó dùng; tách sau là refactor lớn trên mã đang chạy | Thấp; thêm một setting và quy tắc chọn theo project (lỗi cấu hình chỉ hỏng một project) |
+| Chi phí tương đối | Trung bình | Thấp ở M1, **cao nhất** tính cả M2 (làm hai lần) | Trung bình, hơn A một chút (setting theo project, hiển thị provider trên Tình trạng theo project) |
+| Đường lùi khi M0 fail (G3/G4) | Rẻ: thêm provider API thuần trên port có sẵn | Đắt: chưa có port, phải tách trước | Rẻ như A |
+| Khó đảo ngược | Ranh giới `ai-core` + API re-export cho tool dịch chat; lược đồ kho key (migration đã merge không sửa, ADR-0008) | Dependency đã vào `core-translate`: tool dịch chat nâng cấp là kéo theo, rút ra khó | Như A + lược đồ setting theo project (sẽ thành chỗ neo pool ở M2 → muốn đúng ngay, cần ADR) |
+| Khớp M2 | Trung bình: điều phối theo project làm mới ở M2 | Kém | **Tốt nhất**: M2 chỉ đổi "nguồn key" của project từ key admin sang pool |
+| Kho key mã hoá (phần 035) | Lên M1 | Lên M1 (bắt buộc), nhưng nằm trong `core-translate` hoặc app — chỗ đặt dễ phải dời | Lên M1, chỗ đặt dứt khoát (Identity & Access phía app, AI core chỉ nhận credential theo lần gọi) |
+
+### 10.4 Khuyến nghị: Phương án C
+
+1. **Đường lùi rẻ là quan trọng nhất ở đây.** M0 có ba giả định chặn (G2–G4) chưa kiểm; nếu Agent SDK không chạy được trên máy công ty, port tách sẵn cho phép đổi sang provider API thuần mà không đụng translator. B mất lợi thế này.
+2. **Bằng chứng tốt hơn với giá thấp hơn chạy bóng.** Một project chạy SDK trên luồng thật, so cùng kỳ với project chạy CLI, cộng bộ mẫu cho parity: không nhân đôi token, lỗi chỉ ảnh hưởng một project.
+3. **M2 là điều phối theo project.** C đặt sẵn đúng trục đó ở M1 (setting theo project, quy tắc issue nhiều project), nên M2 là thay nguồn key chứ không dựng lại điều phối.
+4. **Kho key mã hoá lên M1** là bắt buộc theo GATE 1 mục 4 ở mọi phương án; C đặt nó ở phía app (Identity & Access), AI core chỉ nhận credential theo từng lần gọi → `ai-core` và `core-translate` không biết lưu trữ, giữ luật không import `apps/`.
+5. **Cái giá phải chấp nhận:** admin chạy SDK thật muộn hơn B (sau refactor + kho key); lược đồ setting theo project và kho key là quyết định khó đảo ngược, phải có ADR trước khi code.
+
+**Biến thể tuỳ chọn (dưới đường cắt):** chạy bóng **theo mẫu** (vd. một phần nhỏ job của một project CLI cũng chạy SDK, chỉ để so, không hiển thị) — chỉ thêm nếu bộ mẫu + project thật vẫn chưa đủ để chấm T1; cần chỗ lưu kết quả bóng (migration) nên không mặc định.
+
+### 10.5 ADR cần viết nếu chọn C (lúc lập lộ trình)
+
+1. AI core: `packages/ai-core`, port và provider, `core-translate` re-export, luật thay ADR-0003 và câu trong `CLAUDE.md`.
+2. Cấu hình an toàn của provider `agent-sdk` (bộ tuỳ chọn bắt buộc, kiểm bằng test trên message khởi tạo phiên).
+3. Kho key + base URL: mã hoá khi lưu, khoá chủ, dạng che, quan hệ với 035 (thay hay hiện thực 035).
+4. Provider và nguồn key theo project, quy tắc issue nhiều project (neo cho pool ở M2).
+
+### 10.6 Câu hỏi cho GATE 2
+
+1. Chọn **C** (khuyến nghị), A hay B?
+2. Project nào làm project thử đầu tiên cho provider SDK (ít issue, ít rủi ro)? Hay để admin chọn lúc chạy?
+3. Biến thể "chạy bóng theo mẫu" để dưới đường cắt — đồng ý?
