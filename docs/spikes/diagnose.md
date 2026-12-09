@@ -425,6 +425,17 @@ Thủ công, không chặn merge. Máy Windows thật chạy bản 058/060, đã
 | 6 | Đọc `app.log` | Có `INVITE_SIGNUP`, `INVITE_SIGNUP_FAIL reason=stopped`; không có token, `/invite/`, mật khẩu |
 | 7 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 17 > 16), cảnh báo mất dữ liệu như ADR-0027 |
 
+## Kiểm chế độ chỉ xem của member (031)
+
+Thủ công, không chặn merge. Máy Windows thật chạy bản 031, admin có từ 2 project, một member được cấp đúng 1 board (link mời 059 hoặc màn Thành viên 033).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Member đăng nhập từ trình duyệt khác trên cùng máy (chưa mở LAN) | Chỉ thấy board được cấp ở Inbox, Backlog, `/projects`; không chuông, không nút ghi |
+| 2 | Member mở vài issue, kể cả mở thẳng URL issue của board khác | Issue của board khác hiện "Không tìm thấy issue" |
+| 3 | Admin kiểm chuông | Số chưa đọc không đổi so với trước khi member mở |
+| 4 | Member mở thẳng `/onboarding` | Trang "Không có quyền truy cập" (chỉ admin) |
+
 ## Kiểm màn Thành viên (033)
 
 Thủ công, không chặn merge (AC-25). Máy Windows thật chạy bản 058/059/060, đã có admin, ít nhất một project đang theo dõi và một link đang mời.

@@ -34,4 +34,5 @@
 - Giữa 030 và 031, member có quyền translator đọc được dữ liệu mọi project qua route `read`. Chấp nhận vì chưa có đường tạo member thật trước 059 và 032 (mở LAN) phụ thuộc 031; thứ tự này phải giữ.
 - Quyền được cấp thêm chỉ hiện trên web sau khi tải lại (thu hồi thì có hiệu lực ngay ở server).
 - Project bị bỏ/xoá để lại hàng quyền vô hại; 016 (xoá project) có thể dọn hàng quyền qua event nếu cần.
+- Hệ quả đã thực hiện (031): read model Inbox/Backlog/trang issue/project đang xem lọc theo phạm vi, `/api/unread` và `/api/onboarding` là `adminOnly`, web ẩn thao tác ghi và chuông với member.
 - ADR-0029: nợ `access: "self"` được trả; phần "read model nhận tập xem được = board được cấp" làm ở 031.
