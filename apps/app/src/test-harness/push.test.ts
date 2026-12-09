@@ -8,8 +8,8 @@ const admin: PushSubject = { userId: 1, username: "fake-user", role: "admin", ac
 function setup() {
   const deps = buildDeps("fake");
   const app = createApp(deps);
-  const post = (path: string, body?: unknown) =>
-    app.request(`/__test__${path}`, { method: "POST", ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+  const post = (path: string, body?: unknown, method = "POST") =>
+    app.request(`/__test__${path}`, { method, ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
   const spy: string[][] = [];
   const realSignal = deps.pushHub.signal.bind(deps.pushHub);
   deps.pushHub.signal = (topics, target) => {
@@ -74,7 +74,6 @@ describe("052 harness /__test__/push/*", () => {
       ["/clock", { now: "2026-12-01T00:00:00Z" }],
       ["/build-info", { version: "1", commit: null }],
       ["/projects", { projects: [] }],
-      ["/identity/accounts", { username: "m1", password: "member-pass-12345", role: "member" }],
     ] as const) {
       spy.length = 0;
       const before = revalidations();
@@ -92,6 +91,22 @@ describe("052 harness /__test__/push/*", () => {
       spy.length = 0;
       await post(path, body);
       expect(spy.filter((t) => t.length === all.length), path).toEqual([]);
+    }
+  });
+
+  it("D-9: route tài khoản/phiên/quyền chỉ phát chủ đề quản trị (như route app/admin thật) + kiểm lại kết nối, không đẩy chủ đề vận hành tới trang admin đang mở (052 sửa hồi quy 061 AC-7)", async () => {
+    const { post, spy, revalidations } = setup();
+    for (const [path, body, method] of [
+      ["/identity/accounts", { username: "m1", password: "member-pass-12345", role: "member" }, "POST"],
+      ["/identity/access", { username: "m1", tools: [] }, "PUT"],
+      ["/identity/sessions", { username: "m1" }, "POST"],
+    ] as const) {
+      spy.length = 0;
+      const before = revalidations();
+      const res = await post(path, body, method);
+      expect(res.ok, path).toBe(true);
+      expect(spy, path).toEqual([["admin.members", "admin.invites"]]);
+      expect(revalidations(), path).toBe(before + 1);
     }
   });
 });

@@ -14,6 +14,8 @@ export interface PushHarness {
   reset(): void;
   /** Phát mọi chủ đề + kiểm lại mọi kết nối (D-9): route harness đổi trạng thái ngoài luồng ứng dụng gọi sau khi xong. */
   signalAllAndRevalidate(): void;
+  /** Như route ghi `app`/`admin` thật: chỉ chủ đề quản trị + kiểm lại kết nối (route tài khoản/phiên/quyền của harness). */
+  signalAdminAndRevalidate(): void;
 }
 
 const signalSchema = z.object({ topics: z.union([z.literal("all"), z.array(z.string())]) }).strict();
@@ -55,6 +57,10 @@ export function pushHarness(hub: PushHarnessHub): PushHarness {
     },
     signalAllAndRevalidate() {
       hub.signal(hub.allTopics());
+      hub.revalidate();
+    },
+    signalAdminAndRevalidate() {
+      hub.signal(["admin.members", "admin.invites"]);
       hub.revalidate();
     },
   };

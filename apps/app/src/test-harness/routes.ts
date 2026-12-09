@@ -13,7 +13,9 @@ import type { PushHarness } from "./push.ts";
  * Gốc giữ `/reset`, `/clock`, `/build-info`; route của tool mount từ `tools/<tool>/test-harness/routes.ts`.
  */
 /** Route harness tự phát tín hiệu (052, D-9). `/reset` đóng luồng nên không cần. */
-const AUTO_SIGNAL_PATH = /^\/__test__\/(clock|project|projects|build-info|identity\/(default|clear|accounts|sessions|access|reset-password))$/;
+const AUTO_SIGNAL_PATH = /^\/__test__\/(clock|project|projects|build-info|identity\/(default|clear))$/;
+/** Tài khoản/phiên/quyền: production là route `app`/`admin` → chỉ chủ đề quản trị. Phát `all` sẽ khiến trang admin đang mở tải lại Hàng đợi/Tình trạng sau khi trình duyệt đã đổi sang phiên member (061 AC-7). */
+const ADMIN_SIGNAL_PATH = /^\/__test__\/identity\/(accounts|sessions|access|reset-password)$/;
 
 const buildInfoSchema = z.object({ version: z.string().min(1), commit: z.string().min(1).nullable() }).strict();
 
@@ -32,6 +34,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     await next();
     if (c.req.method === "POST" || c.req.method === "PUT") {
       if (c.res.ok && AUTO_SIGNAL_PATH.test(c.req.path)) deps.push.signalAllAndRevalidate();
+      else if (c.res.ok && ADMIN_SIGNAL_PATH.test(c.req.path)) deps.push.signalAdminAndRevalidate();
     }
   });
   r.post("/reset", async (c) => {
