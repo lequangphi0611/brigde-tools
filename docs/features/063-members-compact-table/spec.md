@@ -91,7 +91,20 @@ Màn và state cần vẽ (testid ở D-1…D-3 là hợp đồng cho e2e-writer
 6. **720px**: thẻ, menu mở trong thẻ, hộp thoại ở 720px. **Dark**: bảng, menu, hộp thoại.
 7. Kiểm token: menu nổi (bóng/viền), hộp thoại; thiếu token thì thêm vào `tokens.json` (không mã màu trong component).
 
-## UI (nếu có)
+## UI (GATE 2, user duyệt 2026-12-09)
+
+Canvas: https://claude.ai/artifact/36SxkcfbpZCdweR8CtwmG7 (18 artboard: Main, Menu-Open, Menu-Variants, Menu-LastRow, RowError, Dlg-Access, Dlg-Access-States, Dlg-Username, Dlg-Lock-Reset, Dlg-TempPassword, Loading, LoadError, OnlySelf, Narrow, Narrow-Menu, Narrow-Dialog, Dark, Dark-Dialog). Copy theo D-7 + 033; testid theo D-1…D-3, không thêm.
+
+- **Bảng 1280:** `table-layout:fixed`, hết bề rộng trang (bỏ giới hạn 880px). Cột Username 176 · Trạng thái 156 · Quyền co giãn · Vào qua 176 · Đăng nhập cuối 140 · ⋯ 48. Tiêu đề `t-label` `--ink-muted`, kẻ dưới `--border`; ô padding `--space-2`×`--space-3`, kẻ hàng `--border-subtle`, hover/menu mở nền `--surface-1`. Dòng 1: tên `t-body-strong` + chip "Bạn" (`--ai-soft`/`--ai`), nhãn trạng thái `t-label`, giá trị `t-meta` `--ink`. Dòng 2 (chỉ khi có dữ liệu, `t-meta` `--ink-muted`): **vai trò dưới tên** (lệch D-1, đã duyệt), "Khoá lúc …", "tạo … bởi …", "{n} phiên đang mở". Quyền xuống dòng, không cắt; tiền tố "Issue Translator ·" muted.
+- **Ngưỡng AC-4:** `member-row` ≤ **64px** ở 1280×800 với dữ liệu e2e (đo 59px); hàng có `member-row-error` hoặc quyền rất dài ngoài assert.
+- **Menu ⋯:** nút 32×32 icon ba chấm `--ink-muted`, `aria-expanded=true` nền `--surface-2`; menu tuyệt đối dưới nút căn phải, min 208px, nền `--bg`, viền `--border`, `--radius-md`, `--shadow-popover`, padding `--space-1`; mục 32px `t-ui`, focus nền `--surface-2` + viền 2px `--ai`; separator 1px `--border-subtle` giữa nhóm; hàng cuối lật lên. Nút ⋯ `id="member-{id}-actions"`, `aria-controls="member-{id}-menu"`; menu `aria-labelledby` nút; mục `role="menuitem"`, `tabindex="-1"`.
+- **Hộp thoại:** `<dialog>` 480px (Sửa quyền 560px), tối đa viewport − 32px; padding `--space-6`, `--radius-lg`, viền `--border`, không bóng; tiêu đề `t-title-section` (dùng lại tiêu đề vùng 033); nút căn phải, primary trước, **Huỷ secondary** (đổi từ ghost, đã duyệt); nền phủ `--scrim` (bấm nền không đóng — sửa mô tả `usage` của `--scrim` trong `tokens.json` rồi `pnpm tokens`). `aria-labelledby="member-{id}-dlg-h"`; Khoá/Đặt lại/Mật khẩu tạm thêm `aria-describedby="member-{id}-dlg-d"`. Câu giải thích chính của Khoá/Đặt lại dùng `t-body`. `h1` `tabindex="-1"` nhận focus khi hàng không còn.
+- **Lỗi tại hàng:** trong ô Username, `t-meta` `--status-failed` + icon cảnh báo; hàng được cao hơn 2 dòng.
+- **720px:** cùng DOM, ẩn `thead`; `tr` thành thẻ (viền `--border`, `--radius-lg`, cách `--space-2`); đầu thẻ tên + vai trò, ⋯ góc phải; cặp nhãn–giá trị, cột nhãn 112px; menu thẻ cuối lật lên; hộp thoại viewport − 32px.
+- **Dark:** chỉ đổi biến token.
+- Cần kiểm trên Windows: font Segoe ở cột 156/140px ("Khoá lúc 09/12 10:15", "3 phiên đang mở").
+
+## UI (nếu có, xem mục trên)
 (Chờ bước design / GATE 2.)
 
 ## E2E đã khoá: ảnh hưởng
@@ -283,3 +296,4 @@ Scenario: AC-14 E2E đã khoá khác giữ nguyên
 |---|---|---|
 | 1 Phân tích | 2026-12-09 | Analyst viết spec draft: 14 AC (3 unit, 9 e2e mới ở `063-members-compact-table.spec.ts`, 1 sửa + relock 033, 1 toàn bộ), Cần UI: có. Đề xuất hộp thoại `<dialog>` modal trong DOM của hàng (giữ locator theo hàng của e2e 033), menu ⋯ theo mẫu WAI-ARIA menu button, thông tin phụ ở dòng meta thứ hai, 720px cùng DOM đổi CSS. Chỉ web; không ADR. 8 câu hỏi mở kèm đề xuất |
 | GATE 1 | 2026-12-09 | Orchestrator duyệt (uỷ quyền; user đã chọn hướng A "bảng gọn + menu ⋯", làm trước 062). Q1 hộp thoại modal `<dialog>` trong DOM của hàng (không panel phải); Q2 dòng meta thứ hai trong ô, chỉ khi có dữ liệu; Q3 không sắp/lọc, giữ thứ tự id, quyền dài xuống dòng; Q4 mục menu "Đổi mật khẩu của bạn" giữ `member-self-account`; Q5 Escape đóng mọi hộp trừ hộp mật khẩu tạm, bấm nền không đóng; Q6 `MenuButton`/`Dialog`/`menu-keys` ở `shared/ui/`, không chuyển `IssuePanel`; Q7 sửa e2e 033 theo danh sách + file e2e 063 mới, relock; Q8 ngưỡng chiều cao hàng do designer chốt, đặt rộng (assert "≤ 2 dòng", không bó sát pixel). Canvas sẽ gửi user xem trước khi khoá e2e |
+| 2 Design / GATE 2 | 2026-12-09 | Designer: canvas https://claude.ai/artifact/36SxkcfbpZCdweR8CtwmG7 (18 artboard, có ảnh PNG kiểm không cắt frame). **User tự duyệt** ("Ok") 7 ảnh. Chấp nhận lệch: vai trò dưới tên, ngưỡng hàng 64px, Huỷ secondary, hàng lỗi cao hơn 2 dòng, icon cảnh báo, sửa mô tả `--scrim` |
