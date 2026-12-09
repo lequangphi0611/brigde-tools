@@ -58,6 +58,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - Quyền ghi bằng thay thế toàn bộ trong một `UnitOfWork` (không cộng dồn, không ghi nửa chừng); tool phải thuộc danh mục, không trùng tool; project bỏ trùng, 1–200 ký tự.
 - Quyền và vai trò đọc lại từ DB mỗi request: thu hồi có hiệu lực ở request kế tiếp, không cần thu hồi phiên.
 - Route `write` và route `adminOnly` chỉ admin; route `self` cho mọi người có quyền tool (route `app`: mọi người đã đăng nhập); member không có tool thì mọi route của tool đó bị từ chối, kể cả `read`.
+- (061, draft) Hàng đợi và Tình trạng của translator là vận hành, chỉ admin: `GET /api/queue`, `GET /api/status`, `GET /api/status/summary` là `adminOnly`; ngoại lệ probe vận hành chỉ còn tác dụng khi không có phiên hợp lệ. Web ẩn mục sidebar và chặn URL bằng **trang chỉ admin**.
 - Không kiểm project được cấp có tồn tại (không đọc bảng của Tracking).
 
 ### Use case
