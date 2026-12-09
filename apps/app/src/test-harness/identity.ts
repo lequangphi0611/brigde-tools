@@ -3,6 +3,10 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
 import { issueSession } from "../contexts/identity-access/application/issue-session.ts";
+import { ResetPassword } from "../contexts/identity-access/application/reset-password.ts";
+import { FixedTemporaryPasswords } from "../contexts/identity-access/infrastructure/fixed-temporary-passwords.ts";
+import { authLine } from "../server/identity/auth-line.ts";
+import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
 import type { SetUserAccess } from "../contexts/identity-access/application/set-user-access.ts";
 import type { PasswordHasher } from "../contexts/identity-access/application/password-hasher.port.ts";
 import type { SessionRepository } from "../contexts/identity-access/application/session-repository.port.ts";
@@ -57,6 +61,9 @@ export interface IdentityHarnessDeps {
   /** Use case thật mà 059/033 sẽ dùng (030): harness cấp quyền qua đúng quy tắc kiểm. */
   setUserAccess: SetUserAccess;
   throttle: { reset(): void };
+  unitOfWork: UnitOfWork;
+  /** In dòng `[auth]` (đã dựng bằng `authLine`). */
+  log: (line: string) => void;
   cookieName: string;
   address: ClientAddressOverride;
 }
@@ -75,6 +82,7 @@ const sessionSchema = z.object({ username: z.string() }).strict();
 const accessSchema = z
   .object({ username: z.string(), tools: z.array(z.object({ tool: z.string(), projects: z.array(z.string()).optional() }).strict()) })
   .strict();
+const resetPasswordSchema = z.object({ username: z.string(), temporaryPassword: z.string() }).strict();
 const addressSchema = z.object({ address: z.string().min(1).nullable() }).strict();
 
 export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
@@ -91,6 +99,9 @@ export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
     }
     return { cookieName, token: DEFAULT_SESSION_TOKEN };
   }
+
+  const temporaryPasswords = new FixedTemporaryPasswords([]);
+  const resetPassword = new ResetPassword({ accounts, sessions, hasher: deps.hasher, temporaryPasswords, unitOfWork: deps.unitOfWork, clock });
 
   const r = new Hono();
   r.post("/default", (c) => c.json(ensureDefault()));
@@ -126,6 +137,19 @@ export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
     const result = deps.setUserAccess.set(account.id, body.data.tools.map((t) => (t.projects ? { tool: t.tool, projects: t.projects } : { tool: t.tool })));
     if (!result.ok) return c.json({ error: result.error }, 400);
     return c.json({ ok: true });
+  });
+  r.post("/reset-password", async (c) => {
+    const body = resetPasswordSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "bad_request" }, 400);
+    const username = parseUsername(body.data.username);
+    if (!username.ok || !accounts.findByUsernameKey(username.usernameKey)) return c.json({ error: "user_not_found" }, 404);
+    const policy = checkPasswordPolicy(body.data.temporaryPassword, username.username);
+    if (!policy.ok) return c.json({ error: policy.error }, 400);
+    temporaryPasswords.set(policy.password);
+    const result = await resetPassword.reset(username.username);
+    if (!result.ok) return c.json({ error: result.error }, 404);
+    deps.log(authLine.passwordReset(result.userId, result.revoked));
+    return c.json({ userId: result.userId, revoked: result.revoked });
   });
   r.post("/client-address", async (c) => {
     const body = addressSchema.safeParse(await c.req.json().catch(() => undefined));

@@ -508,7 +508,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     // 029 D-14: app fake khởi động đã có admin mặc định `fake-user` (và `/reset` tạo lại).
     const identityHarnessDeps = identityHarness({
       storage, clock, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions, tokens: wiredIdentity.tokens, hasher: wiredIdentity.hasher, setUserAccess: wiredIdentity.setUserAccess,
-      throttle: wiredIdentity.throttle, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
+      throttle: wiredIdentity.throttle, unitOfWork, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
     return {

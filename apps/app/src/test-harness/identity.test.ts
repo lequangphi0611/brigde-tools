@@ -120,3 +120,21 @@ describe("058 AC-13 harness dọn link mời", () => {
     expect(count(deps, "invite_link")).toBe(0);
   });
 });
+
+describe("060 D-8 harness reset-password", () => {
+  const TEMP = "temp-pass-1234-abcd";
+  it("chạy ResetPassword: bật cờ, thu hồi phiên, mật khẩu tạm đăng nhập được; 404 / 400", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const res = await post(app, "/reset-password", { username: DEFAULT_USERNAME, temporaryPassword: TEMP });
+    expect([res.status, await res.json()]).toEqual([200, { userId: 1, revoked: 1 }]);
+    expect(deps.identity.resolveSession.resolve(DEFAULT_SESSION_TOKEN)).toBeNull();
+    expect(await deps.identity.logIn.logIn(DEFAULT_USERNAME, DEFAULT_PASSWORD, "127.0.0.1")).toMatchObject({ ok: false });
+    expect(await deps.identity.logIn.logIn(DEFAULT_USERNAME, TEMP, "127.0.0.1")).toMatchObject({ ok: true, user: { mustChangePassword: true } });
+
+    const missing = await post(app, "/reset-password", { username: "khong-co", temporaryPassword: TEMP });
+    expect([missing.status, await missing.json()]).toEqual([404, { error: "user_not_found" }]);
+    const weak = await post(app, "/reset-password", { username: DEFAULT_USERNAME, temporaryPassword: "ngan" });
+    expect([weak.status, await weak.json()]).toEqual([400, { error: "password_too_short" }]);
+  });
+});
