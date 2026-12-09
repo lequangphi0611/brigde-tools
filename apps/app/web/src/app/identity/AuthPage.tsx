@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import styles from "./AuthPage.module.css";
 
 interface AuthPageProps {
-  readonly testId: "setup-page" | "login-page" | "password-change-page";
+  readonly testId: "setup-page" | "login-page" | "password-change-page" | "invite-page";
   readonly width: "setup" | "login";
   readonly title: string;
   readonly children: ReactNode;

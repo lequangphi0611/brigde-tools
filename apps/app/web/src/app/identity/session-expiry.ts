@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { installSessionExpiryInterceptor, onAccessLost, onSessionLost } from "../../shared/api/session-expiry.ts";
+import { isInvitePath } from "./session-guard.ts";
 import { fetchSession, sessionQueryKey, type SessionDto } from "./api.ts";
 
 interface Navigator {
@@ -16,7 +17,7 @@ interface Navigator {
 export function installSessionExpiry(router: Navigator, client: QueryClient): void {
   onSessionLost((reason) => {
     const { pathname, search } = window.location;
-    if (pathname === "/login" || pathname === "/setup") return;
+    if (pathname === "/login" || pathname === "/setup" || isInvitePath(pathname)) return;
     client.clear();
     router.history.push(reason === "setup_required" ? "/setup" : `/login?redirect=${encodeURIComponent(pathname + search)}`);
   });

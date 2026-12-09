@@ -24,6 +24,12 @@ describe("sessionGuardTarget", () => {
     expect(sessionGuardTarget("/setup", "/setup", "/backlog", auth)).toEqual({ to: "/", href: "/" });
     expect(sessionGuardTarget("/backlog", "/backlog", undefined, auth)).toBeNull();
   });
+  it("059: /invite/* miễn guard (kể cả mustChangePassword); setup_required vẫn về /setup", () => {
+    const must: SessionDto = { state: "authenticated", user: { username: "u", role: "member", mustChangePassword: true }, access: { tools: [] } };
+    for (const s of [anon, auth, must]) expect(sessionGuardTarget("/invite/abc", "/invite/abc", undefined, s)).toBeNull();
+    expect(sessionGuardTarget("/invite/abc", "/invite/abc", undefined, setup)).toEqual({ to: "/setup" });
+    expect(sessionGuardTarget("/inbox", "/inbox", undefined, anon)).toEqual({ to: "/login", redirect: "/inbox" });
+  });
   it("không đọc được phiên: cho qua", () => {
     expect(sessionGuardTarget("/", "/", undefined, null)).toBeNull();
   });

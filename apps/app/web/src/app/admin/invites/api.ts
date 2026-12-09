@@ -20,6 +20,8 @@ export interface InviteDto {
   readonly createdBy: string | null;
   readonly expiresAt: string | null;
   readonly stoppedAt: string | null;
+  /** Số tài khoản đã tạo qua link này (059). */
+  readonly joinedCount: number;
 }
 
 export interface GrantableToolDto {

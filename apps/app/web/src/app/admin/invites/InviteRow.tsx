@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { formatTime } from "../../../shared/lib/format-time.ts";
 import { InviteCallError, type InviteDto } from "./api.ts";
 import { copy } from "./invite-copy.ts";
-import { projectLabel, rowActions, statusLabel, toolDisplayName } from "./invite-logic.ts";
+import { joinedLabel, projectLabel, rowActions, statusLabel, toolDisplayName } from "./invite-logic.ts";
 import { tools as registry } from "../../tool-registry.ts";
 import { useCopy } from "./use-copy.ts";
 import { useStopInvite } from "./use-invites.ts";
@@ -56,7 +56,9 @@ export function InviteRow({ invite }: { readonly invite: InviteDto }) {
         {summary.map((line, i) => (
           <p key={invite.tools[i]?.tool ?? i} className="t-body" data-testid="invite-row-tool" data-tool={invite.tools[i]?.tool}>{line}</p>
         ))}
-        <p className={`${styles.meta} t-meta`}>{rowMeta(invite)}</p>
+        <p className={`${styles.meta} t-meta`}>
+          {rowMeta(invite)} · <span data-testid="invite-row-joined" data-count={String(invite.joinedCount)}>{joinedLabel(invite.joinedCount)}</span>
+        </p>
         {actions.copy && invite.url !== null ? (
           <p className={styles.urlLine}>
             <span ref={urlRef} className={`${styles.url} ${state === "fallback" ? styles.urlSelected : ""} t-meta`} data-testid="invite-row-url">{invite.url}</span>

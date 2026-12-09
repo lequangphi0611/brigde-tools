@@ -71,8 +71,24 @@ export const deleteSession = (): Promise<CallResult<null>> => call("DELETE", "/a
 export const putPassword = (currentPassword: string, newPassword: string): Promise<CallResult<null>> =>
   call("PUT", "/api/account/password", { currentPassword, newPassword }, () => null);
 
+/** `GET /api/invites/:token` (200, 059): quyền của link, chỉ project đang theo dõi; tool `scope: "none"` không có `projects`. */
+export interface InvitePreviewDto {
+  readonly tools: ReadonlyArray<{ readonly tool: string; readonly projects?: ReadonlyArray<{ readonly title: string | null; readonly ref: string }> }>;
+}
+
+export const inviteQueryKey = (token: string) => ["invite", token] as const;
+export const fetchInvitePreview = (token: string): Promise<CallResult<InvitePreviewDto>> =>
+  call("GET", `/api/invites/${encodeURIComponent(token)}`, undefined, (j) => j as InvitePreviewDto);
+export const postInviteSignup = (token: string, username: string, password: string): Promise<CallResult<SignedInDto>> =>
+  call("POST", `/api/invites/${encodeURIComponent(token)}/signup`, { username, password }, (j) => j as SignedInDto);
+
 /** Đặt phiên vào cache sau khi đăng nhập/thiết lập thành công (guard dùng lại, không gọi lại server). */
 export function setAuthenticated(client: QueryClient, signedIn: SignedInDto): void {
   const session: SessionDto = { state: "authenticated", user: signedIn.user, access: signedIn.access };
   client.setQueryData<SessionDto>(sessionQueryKey, session);
+}
+
+/** Xoá phiên khỏi cache sau khi đăng xuất (về `anonymous`). */
+export function setAnonymous(client: QueryClient): void {
+  client.setQueryData<SessionDto>(sessionQueryKey, { state: "anonymous" });
 }

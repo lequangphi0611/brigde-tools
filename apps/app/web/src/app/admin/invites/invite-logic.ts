@@ -51,3 +51,6 @@ export function rowActions(status: InviteStatus): { readonly copy: boolean; read
 export function projectLabel(p: InviteProjectDto): string {
   return p.tracked ? (p.title ?? p.ref) : `${p.ref} (đã thôi theo dõi)`;
 }
+
+/** Dòng "số người đã vào" của hàng link (059). */
+export const joinedLabel = (n: number): string => (n === 0 ? "Chưa ai vào" : `${n} người đã vào`);

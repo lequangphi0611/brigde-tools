@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  loginServerError, minutesLeft, NETWORK_ERROR, passwordChangeServerError, passwordLength, setupServerError, validateLogin, validatePasswordChange, validateSetup,
+  inviteSignupServerError, loginServerError, minutesLeft, NETWORK_ERROR, passwordChangeServerError, passwordLength, setupServerError, validateLogin, validatePasswordChange, validateSetup,
 } from "./identity-copy.ts";
 
 describe("validateSetup", () => {
@@ -55,5 +55,16 @@ describe("060 copy buộc đổi mật khẩu", () => {
     expect(validateForcedChange("tam", "mat-khau-moi-12", "mat-khau-moi-13")).toEqual({ message: "Mật khẩu nhập lại không khớp.", field: "confirm" });
     expect(validateForcedChange("tam", "ngan", "ngan")?.message).toBe("Mật khẩu mới cần ít nhất 10 ký tự.");
     expect(validateForcedChange("tam", "mat-khau-moi-12", "mat-khau-moi-12")).toBeNull();
+  });
+});
+
+describe("059 inviteSignupServerError", () => {
+  it("map mã lỗi", () => {
+    expect(inviteSignupServerError("username_taken", null)).toMatchObject({ message: "Username này đã có tài khoản.", field: "username", goLogin: true });
+    expect(inviteSignupServerError("too_many_attempts", 900).message).toBe("Thử quá nhiều lần. Thử lại sau 15 phút.");
+    expect(inviteSignupServerError("invalid_username", null).field).toBe("username");
+    expect(inviteSignupServerError("password_too_short", null).field).toBe("password");
+    expect(inviteSignupServerError("invalid_input", null).message).toBe("Dữ liệu gửi lên không hợp lệ.");
+    expect(inviteSignupServerError("network", null)).toEqual(NETWORK_ERROR);
   });
 });

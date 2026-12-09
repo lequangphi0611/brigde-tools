@@ -88,3 +88,17 @@ export function validateForcedChange(current: string, next: string, confirm: str
   const invalid = validatePasswordChange(current, next, confirm);
   return invalid?.field === "confirm" ? { message: "Mật khẩu nhập lại không khớp.", field: "confirm" } : invalid;
 }
+
+/** Lỗi gửi form tạo tài khoản qua link mời (059). `invite_unavailable` do trang xử lý (chuyển trạng thái), không qua đây. */
+export function inviteSignupServerError(code: string, retryAfterSec: number | null): FormError {
+  switch (code) {
+    case "username_taken": return { message: "Username này đã có tài khoản.", hint: "Nếu đó là bạn, hãy đăng nhập. Nếu không, kiểm tra lại username GitHub.", field: "username", goLogin: true };
+    case "too_many_attempts": return { message: `Thử quá nhiều lần. Thử lại sau ${minutesLeft(retryAfterSec)} phút.`, hint: "Việc tạo tài khoản tạm khoá trên máy này." };
+    case "invalid_username":
+    case "password_too_short":
+    case "password_too_long":
+    case "password_same_as_username":
+    case "invalid_input": return setupServerError(code);
+    default: return NETWORK_ERROR;
+  }
+}

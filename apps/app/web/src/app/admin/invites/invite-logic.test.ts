@@ -53,3 +53,11 @@ describe("058 AC-14 logic thuần màn Link mời", () => {
     expect(projectLabel({ id: "org:fake/2", title: null, ref: "fake/2", tracked: false })).toBe("fake/2 (đã thôi theo dõi)");
   });
 });
+
+describe("059 joinedLabel", () => {
+  it("0 → Chưa ai vào; n → n người đã vào", async () => {
+    const { joinedLabel } = await import("./invite-logic.ts");
+    expect(joinedLabel(0)).toBe("Chưa ai vào");
+    expect(joinedLabel(1)).toBe("1 người đã vào");
+  });
+});

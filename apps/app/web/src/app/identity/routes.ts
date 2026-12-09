@@ -3,6 +3,7 @@ import { z } from "zod";
 import { rootRoute } from "../../shared/router/root-route.ts";
 import { AccountPage } from "./AccountPage.tsx";
 import { ChangePasswordPage } from "./ChangePasswordPage.tsx";
+import { InvitePage } from "./InvitePage.tsx";
 import { LoginPage } from "./LoginPage.tsx";
 import { SetupPage } from "./SetupPage.tsx";
 
@@ -22,4 +23,7 @@ export const changePasswordRoute = createRoute({
 });
 export const accountRoute = createRoute({ getParentRoute: () => rootRoute, path: "/account", component: AccountPage });
 
-export const identityRoutes = [setupRoute, loginRoute, changePasswordRoute, accountRoute];
+/** `/invite/<token>` (059): công khai, không sidebar, miễn guard phiên (xem `session-guard.ts`). */
+export const invitePage = createRoute({ getParentRoute: () => rootRoute, path: "/invite/$token", component: InvitePage });
+
+export const identityRoutes = [setupRoute, loginRoute, changePasswordRoute, accountRoute, invitePage];

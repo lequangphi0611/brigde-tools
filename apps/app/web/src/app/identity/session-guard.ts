@@ -12,11 +12,15 @@ export async function readSession(client: QueryClient): Promise<SessionDto | nul
   return r.data;
 }
 
+/** `/invite/<token>` (059): miễn guard phiên, không sidebar, không tính "mất phiên". */
+export const isInvitePath = (pathname: string): boolean => pathname.startsWith("/invite/");
+
 export type GuardTarget = { readonly to: "/setup" } | { readonly to: "/change-password"; readonly redirect: string } | { readonly to: "/login"; readonly redirect?: string } | { readonly to: "/"; readonly href?: string } | null;
 
 /**
  * Đích chuyển hướng của guard phiên (D-13). `href` = đường hiện tại + search (giữ để quay lại sau đăng nhập). null = ở lại.
  * - `setup_required` → `/setup` (mọi đường trừ `/setup`)
+ * - `/invite/*` (059): luôn ở lại (trừ `setup_required` → `/setup`)
  * - `anonymous` → `/login?redirect=…` (mọi đường trừ `/login`, `/setup`; `/setup` cũng về `/login`)
  * - `authenticated` mà vào `/login` hay `/setup` → `redirect` hợp lệ hoặc `/`
  * - `authenticated` + `mustChangePassword` (060): mọi đường trừ `/change-password` → `/change-password?redirect=<href>`
@@ -25,6 +29,8 @@ export type GuardTarget = { readonly to: "/setup" } | { readonly to: "/change-pa
 export function sessionGuardTarget(pathname: string, href: string, loginRedirect: string | undefined, session: SessionDto | null): GuardTarget {
   if (session === null) return null;
   if (session.state === "setup_required") return pathname === "/setup" ? null : { to: "/setup" };
+  // 059: trang link mời công khai, mở được khi chưa đăng nhập; người đã đăng nhập tự thấy trạng thái "đang đăng nhập" của trang.
+  if (isInvitePath(pathname)) return null;
   if (session.state === "anonymous") {
     if (pathname === "/login") return null;
     return { to: "/login", redirect: href };
