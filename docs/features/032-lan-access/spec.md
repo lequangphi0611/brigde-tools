@@ -1,6 +1,6 @@
 # 032 — Mở truy cập LAN (chỉ HTTP): bind cấu hình được, allowlist `Host`, link mời bằng địa chỉ LAN
 
-- Trạng thái: implemented
+- Trạng thái: done
 - Tool: platform (server dùng chung, composition root, CLI vận hành, docs vận hành); chạm translator ở toast (Notification) và khu Quản trị (Link mời, 058)
 - Context: **nền tảng HTTP / kernel kỹ thuật** (`shared/`, `server/app.ts`, `main.ts`, `composition-root.ts`); Identity & Access (HTTP: địa chỉ link mời); Notification (địa chỉ toast, không đổi domain); Vận hành (log khởi động, README, bảng kiểm)
 - Cần UI: **có (nhỏ)**: một Notice có sẵn của 058 (`invite-lan-hint`) đổi copy và chỉ hiện khi LAN tắt (Câu hỏi 2). Không màn hình mới. Nếu orchestrator chốt copy đề xuất ở mục UI thì có thể bỏ bước designer.
