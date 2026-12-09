@@ -42,7 +42,7 @@ Là admin chạy Bridge Tools, tôi muốn có khu Quản trị trên sidebar (c
 - **Dừng mời** `stopDecision(invite, now)`: chỉ `active` → dừng được; `stopped` hoặc `expired` → `invite_not_active`.
 
 ### D-2. Token và địa chỉ link
-- **Token link mời**: 32 byte `crypto.randomBytes`, base64url (43 ký tự `A–Z a–z 0–9 - _`), port `InviteTokens.generate()` (adapter `CryptoInviteTokens`; fake trong unit có thể trả chuỗi cố định). Duy nhất (`UNIQUE`; trùng thì sinh lại, xác suất không đáng kể).
+- **Token link mời**: 32 byte `crypto.randomBytes`, base64url (43 ký tự `A–Z a–z 0–9 - _`), port `InviteTokens.generate()` (adapter `CryptoInviteTokens`; fake trong unit có thể trả chuỗi cố định). Duy nhất (`UNIQUE`; trùng thì `CreateInvite` sinh lại đúng một lần, trùng lần hai thì ném lỗi lưu trữ; xác suất không đáng kể).
 - **Lưu rõ** trong `invite_link.token` (Câu hỏi 1). Không bao giờ in vào log, không nằm trong DTO của link không còn `active`.
 - **Địa chỉ link mời** = `inviteBaseUrl() + "/invite/" + token`, dựng ở HTTP (`server/identity/`), **không lưu**. `inviteBaseUrl: () => string` là phụ thuộc của `InviteApiDeps`, composition root cấp:
   - nhánh thật: `http://localhost:<port>` (cùng giá trị `baseUrl` của toast);
@@ -66,7 +66,7 @@ CREATE TABLE invite_link (
   CHECK ((stopped_at IS NULL) = (stopped_by IS NULL))
 ) STRICT;
 ```
-- Quyền mẫu lưu JSON thay vì hai bảng như 0014: bất biến, luôn đọc cả khối, không truy vấn theo project (ADR-0032 mục Các lựa chọn). Repository đọc lại qua `checkToolGrants` (danh mục hiện hành) chỉ để parse; JSON hỏng → ném (lỗi lưu trữ, không phải ca nghiệp vụ).
+- Quyền mẫu lưu JSON thay vì hai bảng như 0014: bất biến, luôn đọc cả khối, không truy vấn theo project (ADR-0032 mục Các lựa chọn). Repository tự kiểm dạng JSON khi đọc (mảng `{ tool, projects? }` đúng kiểu, không qua danh mục hiện hành); JSON hỏng → ném (lỗi lưu trữ, không phải ca nghiệp vụ).
 - `clearAllTables` tự quét. `POST /__test__/identity/clear` xoá `invite_link` **trước** `user_account` (khoá ngoại).
 - Rollback về bản 030: `user_version 15 > 14` → `RollbackDbPlan = restore` (ADR-0027), mất link mời đã tạo (chấp nhận).
 
