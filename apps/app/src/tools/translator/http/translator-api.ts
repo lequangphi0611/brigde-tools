@@ -115,6 +115,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     return c.json(
       deps.queries.issueList.list({
         viewer: viewerOf(c),
+        scope: projectScopeOf(c),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
@@ -123,7 +124,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
   });
   api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, (c) => {
     const id = c.req.param("id");
-    const view = id === undefined ? undefined : deps.queries.issuePage.get(id);
+    const view = id === undefined ? undefined : deps.queries.issuePage.get(id, projectScopeOf(c));
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
   api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "write" }, (c) => {
@@ -212,6 +213,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     return c.json(
       deps.queries.backlog.get({
         viewer: viewerOf(c),
+        scope: projectScopeOf(c),
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
@@ -265,7 +267,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     }
   });
   // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
-  api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c) })));
+  api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));
   api.route("PUT", "/api/viewing-project", { tool: "translator", access: "self" }, async (c) => {
     const body = viewingProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);

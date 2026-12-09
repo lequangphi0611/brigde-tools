@@ -897,7 +897,7 @@ describe("029 AC-9 tích hợp: SetUpFirstAdmin thật + AdoptLocalViewingProjec
     expect(result).toMatchObject({ ok: true, userId: 1 });
     expect(viewers(deps)).toEqual([{ v: "user:1", p: before[0]!.p }]);
     expect(accountCount(deps)).toBe(1);
-    expect(deps.queries.viewingProject.get({ viewer: "user:1" })).toMatchObject({ project: { seq: 2 } });
+    expect(deps.queries.viewingProject.get({ viewer: "user:1", scope: { kind: "all" } })).toMatchObject({ project: { seq: 2 } });
   });
 
   it("handler ném lỗi → SetUpFirstAdmin rollback: không tài khoản, không phiên, hàng local nguyên vẹn", async () => {
