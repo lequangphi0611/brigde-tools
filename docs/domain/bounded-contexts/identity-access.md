@@ -2,7 +2,7 @@
 
 Vị trí: `contexts/identity-access/{domain,application,infrastructure}` (dưới `apps/app/src`, tạo ở 029) (context **nền tảng**, mọi tool dùng; ADR-0028). HTTP: `server/identity/` (dưới `apps/app/src`, tạo ở 029). Quyết định: ADR-0030 (Proposed). Spec: `docs/features/029-accounts-login-sessions/spec.md`.
 
-Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058 (phía admin, ADR-0032 Accepted, spec `docs/features/058-admin-area-invite-links/spec.md`) / 059 (tạo tài khoản qua link); màn Thành viên 033; khôi phục mật khẩu 060 (ADR-0033, spec `docs/features/060-cli-password-recovery/spec.md`).
+Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058 (phía admin, ADR-0032 Accepted, spec `docs/features/058-admin-area-invite-links/spec.md`) / 059 (tạo tài khoản qua link); màn Thành viên 033 (spec `docs/features/033-admin-members/spec.md`, draft); khôi phục mật khẩu 060 (ADR-0033, spec `docs/features/060-cli-password-recovery/spec.md`).
 
 ## Model
 - `UserAccount` (aggregate): `{ id: UserId, username, usernameKey, role: "admin" | "member", passwordHash, createdAt, passwordChangedAt, lastLoginAt | null }`.
@@ -157,3 +157,30 @@ Spec: `docs/features/059-invite-signup/spec.md`.
 
 ### CLI khôi phục (ngoài process app)
 - `bridge-tools.cmd user list | user reset-password <username> [--yes]` (`pnpm -s service user …` từ thư mục nguồn): lệnh con của CLI `service`, code ở `cli/user/` dưới `apps/app/src` (được import context này; `cli/service/` vẫn không). Mở thẳng `<dataDir>\app.db` khi app chạy hay tắt (WAL, `busy_timeout`), không chạy migration, không ghi `app.log`; in `[user] …`, mật khẩu tạm một dòng `[user] TEMP_PASSWORD`.
+
+## Màn Thành viên (033, ADR-0035 Proposed, draft)
+Spec: `docs/features/033-admin-members/spec.md`. Nhiều admin (nâng/hạ, luật admin cuối) tách sang 062 (đề xuất).
+
+### Model
+- `UserAccount` thêm `lockedAt: string | null` (cột `locked_at`, migration `0018`; `null` = không khoá).
+- **Trạng thái tài khoản** `accountStatusOf(account)` (tính, không lưu): `locked` (ưu tiên) | `password_change_required` | `active`.
+- **Thao tác quản trị tài khoản** `memberActionDecision(actorId, target, action)` (thuần), `action` ∈ `set_access` | `lock` | `unlock` | `reset_password` | `change_username`: sửa username luôn được; hành động khác lên chính mình → `cannot_target_self`, lên admin → `target_is_admin` (062 nới).
+- **Hàng thành viên** (đọc, `ListMembers`): tài khoản + trạng thái + lần đăng nhập cuối (`lastLoginAt`, có từ 0013) + số phiên còn hạn + link nguồn (`invite_signup`, kèm trạng thái link tại `Clock`) + quyền (admin `full`; member kèm tên project qua `GrantableProjectCatalog`).
+
+### Invariant
+- Tài khoản đã khoá không đăng nhập được: `LogIn` kiểm **sau** khi mật khẩu đúng và kiểm lại trong `UnitOfWork` trước khi cấp phiên → `account_locked` (sai mật khẩu vẫn `invalid_credentials`); `ResolveSession` trả `null` cho mọi phiên của tài khoản đã khoá.
+- Khoá = ghi `lockedAt` + xoá mọi phiên trong một `UnitOfWork`; khoá/mở idempotent; mở khoá không cấp phiên, không đổi mật khẩu, cờ buộc đổi, quyền.
+- Đặt lại mật khẩu từ web theo `userId` (`ResetPassword.resetById`); tài khoản đã khoá vẫn khoá sau khi đặt lại. Mật khẩu tạm chỉ trả một lần trong response (`Cache-Control: no-store`), không vào log.
+- Sửa quyền, sửa username **không** thu hồi phiên (quyền đọc lại mỗi request). Sửa username giữ `userId`, quyền, link nguồn, project đang xem (`user:<id>`); `usernameKey` trùng → `username_taken` (kiểm trong giao dịch, `UNIQUE` là lưới cuối).
+- 033: mọi thao tác trừ sửa username chỉ áp cho member khác chính mình. Trước 062 nhánh thật chỉ có một admin, nên không phát sinh luật "admin cuối".
+- Không event mới.
+
+### Use case
+- `ListMembers.list(actor)`; `SetMemberAccess.set(actor, userId, grants)`; `LockAccount.lock(actor, userId)` → `{ changed, revoked }`; `UnlockAccount.unlock(actor, userId)` → `{ changed }`; `ResetMemberPassword.reset(actor, userId)` → `{ temporaryPassword, revoked }`; `ChangeUsername.change(actor, userId, username)` → `{ changed }` | `invalid_username` | `username_taken`. Lỗi chung: `member_not_found`, `cannot_target_self`, `target_is_admin`.
+
+### Ports
+- `UserAccountRepository` thêm `lock(id, at)`, `unlock(id)`, `changeUsername(id, username, usernameKey)`; `InviteRepository` thêm `signupSources()`.
+
+### HTTP (tool hệ thống `admin`)
+- `GET /api/admin/members` (`read`); `PUT /api/admin/members/:id/access`, `POST …/lock`, `POST …/unlock`, `POST …/reset-password`, `PUT …/username` (`write`). `POST /api/session` của tài khoản khoá với mật khẩu đúng → `403 account_locked`.
+- Log `[auth] MEMBER_ACCESS_SET`, `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED`, `PASSWORD_RESET … by=<id>`, `USERNAME_CHANGED`, `LOGIN_FAIL reason=account_locked`; chỉ id, không username, không mật khẩu tạm, không id project.
