@@ -17,5 +17,5 @@ export const translatorTool: ToolDefinition = {
     { label: "Tình trạng", icon: IconActivity, to: "/status", testId: "nav-status", activeOn: ["/status"], useBadge: useStatusBadge, adminOnly: true },
   ],
   sidebarHeader: ViewingProjectTile,
-  bell: { useBell, useMarkAllRead },
+  bell: { adminOnly: true, useBell, useMarkAllRead },
 };

@@ -52,6 +52,8 @@ export interface BellData {
 
 /** Chuông trên shell (006b, ADR-0017): dữ liệu và lệnh của tool, vẽ ở shell. Hook được gọi ở component riêng của shell. */
 export interface ToolBell {
+  /** Chuông chỉ admin (031): member không mount chuông (không poll API chỉ admin). */
+  readonly adminOnly?: true;
   readonly useBell: () => { readonly value: Polled<BellData>; readonly retry: () => void };
   readonly useMarkAllRead: () => { readonly markAll: (asOf: string) => void; readonly pending: boolean; readonly failed: boolean };
 }

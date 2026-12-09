@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { guardTarget, readOnboarding } from "./onboarding-guard.ts";
+import { sessionQueryKey } from "../../../../shared/api/viewer-role.ts";
+import { guardTarget, readOnboarding, readOnboardingForAdmin } from "./onboarding-guard.ts";
 
 describe("guardTarget", () => {
   const none = { hasProject: false, configFile: "/c.json" };
@@ -35,5 +36,25 @@ describe("readOnboarding", () => {
     expect(await readOnboarding(new QueryClient())).toBeNull();
     vi.stubGlobal("fetch", async () => new Response("x", { status: 500 }));
     expect(await readOnboarding(new QueryClient())).toBeNull();
+  });
+});
+
+describe("031 AC-8 readOnboardingForAdmin", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const session = (role: string) => ({ state: "authenticated", user: { username: "x", role } });
+  it("member hoặc chưa biết phiên: không gọi API, null", async () => {
+    const fetchSpy = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const member = new QueryClient();
+    member.setQueryData(sessionQueryKey, session("member"));
+    expect(await readOnboardingForAdmin(member)).toBeNull();
+    expect(await readOnboardingForAdmin(new QueryClient())).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+  it("admin: như readOnboarding", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ hasProject: false, configFile: null }), { status: 200 }));
+    const admin = new QueryClient();
+    admin.setQueryData(sessionQueryKey, session("admin"));
+    expect(await readOnboardingForAdmin(admin)).toEqual({ hasProject: false, configFile: null });
   });
 });

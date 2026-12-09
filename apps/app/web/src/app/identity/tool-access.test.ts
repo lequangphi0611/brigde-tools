@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
 import type { SessionDto } from "./api.ts";
-import { adminRouteTarget, noAccessCopy, noAccessReason, toolAccessTarget, visibleNavItems, visibleTools } from "./tool-access.ts";
+import { adminRouteTarget, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
 
 const Icon = () => null;
 const translator: ToolDefinition = { id: "translator", name: "Issue Translator", icon: Icon, nav: [] };
@@ -83,5 +83,19 @@ describe("061 AC-11 mục và guard chỉ admin", () => {
       hint: "Các trang khác của Issue Translator vẫn dùng bình thường.",
       link: "Mở trang Tài khoản",
     });
+  });
+});
+
+describe("031 AC-8 visibleBell", () => {
+  const bell = { adminOnly: true as const, useBell: (() => null) as never, useMarkAllRead: (() => null) as never };
+  const withBell: ToolDefinition = { ...translator, bell };
+  it("admin và phiên chưa biết → chuông; member → null", () => {
+    expect(visibleBell([withBell], admin)).toBe(bell);
+    expect(visibleBell([withBell], null)).toBe(bell);
+    expect(visibleBell([withBell], member)).toBeNull();
+  });
+  it("chuông không adminOnly vẫn hiện với member", () => {
+    const open = { useBell: bell.useBell, useMarkAllRead: bell.useMarkAllRead };
+    expect(visibleBell([{ ...translator, bell: open }], member)).toBe(open);
   });
 });

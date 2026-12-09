@@ -1,2 +1,2 @@
 export { OnboardingPage } from "./OnboardingPage.tsx";
-export { guardTarget, readOnboarding } from "./onboarding-guard.ts";
+export { guardTarget, readOnboarding, readOnboardingForAdmin } from "./onboarding-guard.ts";

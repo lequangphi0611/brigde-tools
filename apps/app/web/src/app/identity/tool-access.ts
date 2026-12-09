@@ -1,4 +1,4 @@
-import type { ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
+import type { ToolBell, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import type { SessionDto } from "./api.ts";
 
 /**
@@ -16,6 +16,13 @@ export function visibleTools(tools: readonly ToolDefinition[], session: SessionD
 export function visibleNavItems(tool: ToolDefinition, session: SessionDto | null | undefined): readonly ToolNavItem[] {
   if (session?.state !== "authenticated" || session.user.role === "admin") return tool.nav;
   return tool.nav.filter((item) => item.adminOnly !== true);
+}
+
+/** Chuông của tool hiển thị đầu tiên có chuông (031): member không thấy chuông `adminOnly`; chưa biết phiên → giữ (fail open, server vẫn chặn). */
+export function visibleBell(tools: readonly ToolDefinition[], session: SessionDto | null | undefined): ToolBell | null {
+  const bell = tools.find((t) => t.bell !== undefined)?.bell ?? null;
+  if (bell?.adminOnly === true && session?.state === "authenticated" && session.user.role !== "admin") return null;
+  return bell;
 }
 
 /** Route chỉ admin: member → `"admin_only"`; admin hoặc chưa biết phiên → null (server vẫn chặn). */

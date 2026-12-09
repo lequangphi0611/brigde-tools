@@ -1,7 +1,7 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { NavBadge, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import { IconPause, IconWarn } from "../../shared/ui/Icons.tsx";
-import { visibleNavItems, visibleTools } from "../identity/tool-access.ts";
+import { visibleBell, visibleNavItems, visibleTools } from "../identity/tool-access.ts";
 import { useSession } from "../identity/use-session.ts";
 import { UserBlock } from "../identity/UserBlock.tsx";
 import { Bell } from "./Bell.tsx";
@@ -71,7 +71,7 @@ function NavLinkView({ item, badge }: { readonly item: ToolNavItem; readonly bad
 export function Sidebar({ tools: allTools }: SidebarProps) {
   const session = useSession();
   const tools = visibleTools(allTools, session);
-  const bell = tools.find((t) => t.bell !== undefined)?.bell;
+  const bell = visibleBell(tools, session) ?? undefined;
   const Header = tools.find((t) => t.sidebarHeader !== undefined)?.sidebarHeader;
   return (
     <div className={styles.sidebar} data-testid="app-sidebar">

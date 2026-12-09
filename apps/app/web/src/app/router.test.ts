@@ -84,6 +84,7 @@ describe("route của Issue Translator (URL đã khoá bởi toast ADR-0005 và 
       });
       try {
         queryClient.clear();
+        queryClient.setQueryData(sessionQueryKey, { state: "authenticated", user: { username: "a", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }] } });
         const { router } = await load("/");
         const onboardingCalls = () => calls.filter((u) => u.includes("/api/onboarding")).length;
         expect(onboardingCalls()).toBe(1);
@@ -99,6 +100,52 @@ describe("route của Issue Translator (URL đã khoá bởi toast ADR-0005 và 
         fetchSpy.mockRestore();
       }
     });
+  });
+});
+
+describe("031 guard onboarding theo vai trò", () => {
+  const session = (role: string) =>
+    queryClient.setQueryData(sessionQueryKey, { state: "authenticated", user: { username: "u", role, mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: role === "admin" ? "all" : ["org:fake/1"] }] } });
+  const spyOnboarding = () => {
+    const calls: string[] = [];
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      calls.push(String(input));
+      return Promise.resolve(new Response(JSON.stringify({ hasProject: false, configFile: "/c.json" }), { status: 200, headers: { "content-type": "application/json" } }));
+    });
+    return { calls, spy };
+  };
+  it("member: /, /backlog, /projects không gọi /api/onboarding và không chuyển hướng", async () => {
+    const { calls, spy } = spyOnboarding();
+    try {
+      for (const path of ["/", "/backlog", "/projects"]) {
+        queryClient.clear();
+        session("member");
+        const { router } = await load(path);
+        expect(router.state.location.pathname).toBe(path);
+      }
+      expect(calls.filter((u) => u.includes("/api/onboarding"))).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("admin: vẫn gọi /api/onboarding (022)", async () => {
+    const { calls, spy } = spyOnboarding();
+    try {
+      queryClient.clear();
+      session("admin");
+      await load("/");
+      expect(calls.filter((u) => u.includes("/api/onboarding"))).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("member: /onboarding và /projects/new là trang chỉ admin", async () => {
+    for (const path of ["/onboarding", "/projects/new"]) {
+      queryClient.clear();
+      session("member");
+      const { router } = await load(path);
+      expect(router.state.matches.at(-1)?.error).toBeInstanceOf(AdminOnlyDenied);
+    }
   });
 });
 

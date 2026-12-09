@@ -6,9 +6,11 @@ export interface AutoMarkReadInput {
   readonly suppressed: boolean;
   /** Tab đang hiện. */
   readonly visible: boolean;
+  /** Người xem là admin (031): member không đổi trạng thái đọc của admin. */
+  readonly isAdmin: boolean;
 }
 
 /** Có nên tự gửi "đã đọc" không: đang xem (tab hiện), issue chưa đọc, và người dùng không vừa chủ động đánh dấu chưa đọc. */
-export function shouldAutoMarkRead({ contentsLoaded, unread, suppressed, visible }: AutoMarkReadInput): boolean {
-  return contentsLoaded && unread && !suppressed && visible;
+export function shouldAutoMarkRead({ contentsLoaded, unread, suppressed, visible, isAdmin }: AutoMarkReadInput): boolean {
+  return contentsLoaded && unread && !suppressed && visible && isAdmin;
 }
