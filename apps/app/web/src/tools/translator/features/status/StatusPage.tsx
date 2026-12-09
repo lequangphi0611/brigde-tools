@@ -5,6 +5,7 @@ import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { ClaudeBlock } from "./ClaudeBlock.tsx";
 import { GithubBlock } from "./GithubBlock.tsx";
 import { PollBlock } from "./PollBlock.tsx";
+import { PushBlock } from "./PushBlock.tsx";
 import { QueueBlock } from "./QueueBlock.tsx";
 import { buildLabel } from "./build-label.ts";
 import type { StatusDto } from "./api.ts";
@@ -65,6 +66,9 @@ export function StatusPage() {
           <div className={styles.grid}>
             <PollBlock poll={data.poll} environment={data.environment} now={now} />
             <QueueBlock queue={data.queue} lastEngineRun={data.lastEngineRun} now={now} />
+          </div>
+          <div className={styles.grid}>
+            <PushBlock push={data.push} />
           </div>
           {data.logFile !== null ? (
             <p className="t-meta" data-testid="status-log-file">
