@@ -184,3 +184,29 @@ Spec: `docs/features/033-admin-members/spec.md`. Nhiều admin (nâng/hạ, lu�
 ### HTTP (tool hệ thống `admin`)
 - `GET /api/admin/members` (`read`); `PUT /api/admin/members/:id/access`, `POST …/lock`, `POST …/unlock`, `POST …/reset-password`, `PUT …/username` (`write`). `POST /api/session` của tài khoản khoá với mật khẩu đúng → `403 account_locked`.
 - Log `[auth] MEMBER_ACCESS_SET`, `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED`, `PASSWORD_RESET … by=<id>`, `USERNAME_CHANGED`, `LOGIN_FAIL reason=account_locked`; chỉ id, không username, không mật khẩu tạm, không id project.
+
+## Nhiều admin (062, ADR-0036 Proposed)
+Spec: `docs/features/062-multi-admin/spec.md` (draft).
+
+### Model
+- `memberActionDecision(actor, target, action)` nhận **tài khoản người thao tác** `{ id, role, lockedAt }` (đọc trong giao dịch); `action` thêm `promote` | `demote`. Thứ tự: người thao tác không phải admin chưa khoá → `actor_not_admin`; `change_username` → ok; chính mình → `cannot_target_self`; `set_access` lên admin → `target_is_admin`; còn lại ok (khoá/mở/đặt lại/hạ admin khác được).
+- **Admin chưa khoá**: `role = admin` và `lockedAt = null` (tính cả đang buộc đổi mật khẩu). `lastAdminDecision(target, action, unlockedAdminCount)`: hạ/khoá một admin chưa khoá khi đếm ≤ 1 → `last_admin`.
+
+### Invariant
+- Luôn còn ≥ 1 admin chưa khoá: `ChangeRole` (hạ) và `LockAccount` đếm trong cùng `UnitOfWork` trước khi ghi.
+- Mọi use case ghi của màn Thành viên (`ChangeRole`, `LockAccount`, `UnlockAccount`, `ResetMemberPassword` qua `guard` của `ResetPassword.resetById`, `SetMemberAccess`, `ChangeUsername`) đọc lại người thao tác trong `UnitOfWork`.
+- Nâng: ghi `role = admin` + xoá mọi hàng quyền trong một giao dịch (admin không có hàng quyền). Hạ: `role = member`, không tạo hàng quyền (không tool nào).
+- Đổi vai trò không thu hồi phiên, không đổi khoá, mật khẩu, cờ buộc đổi, username, link nguồn, project đang xem. Không tự hạ, không tự khoá.
+- Không đường khôi phục admin nào ngoài admin khác (web) và CLI `user reset-password` (060); member, link mời, CLI không đổi được vai trò.
+- Không event mới.
+
+### Use case
+- `ChangeRole.change(actor, userId, role)` → `{ changed, from, to, grantsRemoved }` | `actor_not_admin` | `member_not_found` | `cannot_target_self` | `last_admin`.
+- `LockAccount.lock` thêm `last_admin`; mọi use case ghi của màn Thành viên thêm `actor_not_admin`.
+
+### Ports
+- `UserAccountRepository.changeRole(id, role)`, `.countUnlockedAdmins()`; `ResetPassword.resetById(userId, { guard? })`.
+
+### HTTP
+- `PUT /api/admin/members/:id/role` (`{ tool: "admin", access: "write" }`), thân `{ role: "admin" | "member" }` strict, idempotent. `actor_not_admin` → `403 forbidden`; `last_admin` → `409`.
+- Log `[auth] ROLE_CHANGED user=<id> by=<id> from=<role> to=<role>` chỉ khi đổi.
