@@ -29,6 +29,7 @@ function inviteDto(view: InviteView, baseUrl: string) {
   return {
     id: invite.id,
     status,
+    joinedCount: view.joinedCount,
     url: status === "active" ? `${baseUrl}/invite/${invite.token}` : null,
     tools: view.tools.map((t) => ({ tool: t.tool, projects: t.projects.map((p) => ({ id: p.id, title: p.title, ref: p.ref, tracked: p.tracked })) })),
     createdAt: invite.createdAt,

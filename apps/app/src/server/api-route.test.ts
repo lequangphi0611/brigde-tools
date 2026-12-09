@@ -144,6 +144,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/admin/invites", "admin", "read", ""],
       ["POST", "/api/admin/invites", "admin", "write", ""],
       ["POST", "/api/admin/invites/:id/stop", "admin", "write", ""],
+      ["GET", "/api/invites/:token", "app", "read", "public"],
+      ["POST", "/api/invites/:token/signup", "app", "write", "public"],
       ["GET", "/api/issues", "translator", "read", ""],
       ["GET", "/api/issues/:id", "translator", "read", ""],
       ["POST", "/api/issues/:id/translate-now", "translator", "write", ""],

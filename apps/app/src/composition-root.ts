@@ -103,6 +103,8 @@ import { CryptoInviteTokens } from "./contexts/identity-access/infrastructure/cr
 import { SqliteInviteRepository } from "./contexts/identity-access/infrastructure/sqlite-invite-repository.ts";
 import { createGrantableProjectCatalog, type TrackedProjectSource } from "./server/identity/grantable-project-catalog.ts";
 import type { InviteApiDeps } from "./server/identity/invite-api.ts";
+import type { InviteSignupApiDeps } from "./server/identity/invite-signup-api.ts";
+import { GetInvitePreview, SignUpWithInvite } from "./contexts/identity-access/application/sign-up-with-invite.ts";
 import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
 import { GRANTABLE_TOOLS } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
@@ -152,6 +154,8 @@ export interface Deps extends TranslatorApiDeps {
   identity: IdentityApiDeps;
   /** Link mời của khu Quản trị (058): use case + địa chỉ gốc của link do server dựng. */
   invites: InviteApiDeps;
+  /** Route công khai tạo tài khoản qua link mời (059). */
+  inviteSignup: InviteSignupApiDeps;
   /** Thông tin bản dựng hiện ở `GET /api/health` (029, D-11); fake đọc từ holder của harness mỗi lần. */
   buildInfo: () => BuildInfo;
   translator: Translator;
@@ -216,6 +220,7 @@ interface IdentityWiring {
 export interface WiredIdentity {
   api: IdentityApiDeps;
   invites: InviteApiDeps;
+  inviteSignup: InviteSignupApiDeps;
   accounts: UserAccountRepository;
   sessions: SessionRepository;
   tokens: SessionTokens;
@@ -267,7 +272,16 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     inviteBaseUrl: w.inviteBaseUrl,
     log: w.log,
   };
-  return { api, invites, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
+  const inviteSignup: InviteSignupApiDeps = {
+    signUp: new SignUpWithInvite({ invites: inviteDeps.invites, accounts, access: userAccess, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, clock: w.clock, catalog: GRANTABLE_TOOLS }),
+    preview: new GetInvitePreview({ invites: inviteDeps.invites, projects: inviteDeps.projects, clock: w.clock, catalog: GRANTABLE_TOOLS }),
+    throttle: signupThrottle,
+    readAccess: api.readAccess,
+    cookieName: api.cookieName,
+    clientAddress: api.clientAddress,
+    log: w.log,
+  };
+  return { api, invites, inviteSignup, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
 }
 
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
@@ -517,6 +531,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     return {
       identity: wiredIdentity.api,
       invites: wiredIdentity.invites,
+      inviteSignup: wiredIdentity.inviteSignup,
       buildInfo: () => harnessBuildInfo.get(),
       translator,
       github,
@@ -625,6 +640,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   return {
     identity: wiredIdentity.api,
     invites: wiredIdentity.invites,
+    inviteSignup: wiredIdentity.inviteSignup,
     buildInfo: () => buildInfo,
     translator,
     github,

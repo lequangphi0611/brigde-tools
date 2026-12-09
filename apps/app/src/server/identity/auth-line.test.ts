@@ -23,6 +23,11 @@ describe("029 AC-17 dòng [auth]", () => {
     expect(authLine.inviteCreated(4, 1, ["translator"], 2, null)).toBe("[auth] INVITE_CREATED invite=4 by=1 tools=translator projects=2 expires=never");
     expect(authLine.inviteStopped(3, 1)).toBe("[auth] INVITE_STOPPED invite=3 by=1");
   });
+  it("059 INVITE_SIGNUP*", () => {
+    expect(authLine.inviteSignup(5, 3, ["translator"], 1, "10.0.0.5")).toBe("[auth] INVITE_SIGNUP user=5 invite=3 tools=translator projects=1 from=10.0.0.5");
+    expect(authLine.inviteSignupFail("stopped", 3, "10.0.0.5")).toBe("[auth] INVITE_SIGNUP_FAIL reason=stopped invite=3 from=10.0.0.5");
+    expect(authLine.inviteSignupFail("too_many_attempts", null, "10.0.0.5")).toBe("[auth] INVITE_SIGNUP_FAIL reason=too_many_attempts invite=- from=10.0.0.5");
+  });
   it("STATE: chưa có tài khoản kèm gợi ý /setup; có thì đếm", () => {
     expect(authLine.state(0, 4317)).toMatch(/^\[auth\] STATE setup_required .*http:\/\/localhost:4317\/setup/);
     expect(authLine.state(3, 4317)).toBe("[auth] STATE ready accounts=3");

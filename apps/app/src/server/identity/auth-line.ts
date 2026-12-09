@@ -14,6 +14,11 @@ export const authLine = {
   inviteCreated: (inviteId: number, by: number, tools: readonly string[], projects: number, expiresAt: string | null): string =>
     `[auth] INVITE_CREATED invite=${inviteId} by=${by} tools=${tools.join(",")} projects=${projects} expires=${expiresAt ?? "never"}`,
   inviteStopped: (inviteId: number, by: number): string => `[auth] INVITE_STOPPED invite=${inviteId} by=${by}`,
+  /** Tạo tài khoản qua link mời (059): không token, không URL, không username đã gõ, không id project. */
+  inviteSignup: (userId: number, inviteId: number, tools: readonly string[], projects: number, from: string): string =>
+    `[auth] INVITE_SIGNUP user=${userId} invite=${inviteId} tools=${tools.join(",")} projects=${projects} from=${from}`,
+  inviteSignupFail: (reason: "unknown" | "stopped" | "expired" | "template_invalid" | "username_taken" | "too_many_attempts", inviteId: number | null, from: string): string =>
+    `[auth] INVITE_SIGNUP_FAIL reason=${reason} invite=${inviteId ?? "-"} from=${from}`,
   /** Khởi động: chưa có tài khoản thì kèm gợi ý mở trang thiết lập. */
   state: (accounts: number, port: number): string =>
     accounts === 0 ? `[auth] STATE setup_required — mở http://localhost:${port}/setup trên máy này` : `[auth] STATE ready accounts=${accounts}`,
