@@ -1,6 +1,6 @@
 # ADR-0032: Link mời (token, lưu trữ, địa chỉ) và khu Quản trị là tool hệ thống
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-08
 - Liên quan: story 058 (spec `docs/features/058-admin-area-invite-links/spec.md`), 059 (tạo tài khoản qua link), 032 (LAN, link bằng địa chỉ LAN), 033 (màn Thành viên); epic `docs/product/epics/platform.md` (GATE 4 mục 2–3, rủi ro "lộ link mời", "ADR cần viết" mục 2); ADR-0017 (shell nhiều tool, `ToolDefinition`), ADR-0028 (tool không import context nền tảng), ADR-0030 (token phiên băm sha256), ADR-0031 (danh mục tool cấp được, tool hệ thống, `checkToolGrants`, `SetUserAccess`), ADR-0027 (bản sao DB, rollback)
 

@@ -2,7 +2,7 @@
 
 Vị trí: `contexts/identity-access/{domain,application,infrastructure}` (dưới `apps/app/src`, tạo ở 029) (context **nền tảng**, mọi tool dùng; ADR-0028). HTTP: `server/identity/` (dưới `apps/app/src`, tạo ở 029). Quyết định: ADR-0030 (Proposed). Spec: `docs/features/029-accounts-login-sessions/spec.md`.
 
-Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058 (phía admin, ADR-0032 Proposed, spec `docs/features/058-admin-area-invite-links/spec.md`) / 059 (tạo tài khoản qua link); màn Thành viên 033; khôi phục mật khẩu 060.
+Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058 (phía admin, ADR-0032 Accepted, spec `docs/features/058-admin-area-invite-links/spec.md`) / 059 (tạo tài khoản qua link); màn Thành viên 033; khôi phục mật khẩu 060.
 
 ## Model
 - `UserAccount` (aggregate): `{ id: UserId, username, usernameKey, role: "admin" | "member", passwordHash, createdAt, passwordChangedAt, lastLoginAt | null }`.

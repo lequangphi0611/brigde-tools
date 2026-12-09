@@ -1,6 +1,6 @@
 # 058 — Khu Quản trị và link mời (tạo, danh sách, dừng mời)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (dùng chung mọi tool); khu Quản trị là **tool hệ thống** `admin` đầu tiên (`SYSTEM_TOOLS`, `ToolDefinition.system`); chạm translator chỉ ở chỗ composition root đọc danh sách project đang theo dõi cho bộ chọn project (qua port của Identity, translator không đổi code)
 - Context: **Identity & Access** (link mời: model, invariant, bảng `invite_link`, migration `0015`, use case tạo/liệt kê/dừng, port `GrantableProjectCatalog`, `InviteTokens`); HTTP nền tảng `apps/app/src/server/identity/` (route `/api/admin/*` `tool: "admin"`, dựng địa chỉ link mời); `apps/app/src/server/tool-catalog.ts` (`SYSTEM_TOOLS = ["admin"]`); web shell (`app/admin/`: mục "Quản trị" trên sidebar, màn Link mời)
 - Cần UI: có (mục "Quản trị" trên sidebar, màn Link mời: form tạo, link vừa tạo + sao chép, danh sách theo trạng thái, dừng mời; mục UI chờ bước design)
@@ -326,7 +326,7 @@ Scenario: AC-24 Bảng kiểm Windows (thủ công, không chặn merge)
 - Port mới: `InviteRepository`, `InviteTokens`, `GrantableProjectCatalog` (Identity); `InviteApiDeps.inviteBaseUrl` (HTTP).
 - Migration: `0015-invite-links.sql`.
 - Bounded context: `docs/domain/bounded-contexts/identity-access.md` (mục Link mời, đã thêm draft), `context-map.md` (dòng Identity & Access: đọc project đang theo dõi qua `GrantableProjectCatalog`, đã thêm).
-- ADR: **ADR-0032 (Proposed)** `docs/architecture/adr/0032-invite-links-admin-area.md` (token lưu rõ, quyền mẫu JSON, địa chỉ do server dựng, khu Quản trị là tool hệ thống `admin` ở `app/admin/`; bổ sung ADR-0017, ADR-0028 phần tool hệ thống).
+- ADR: **ADR-0032 (Accepted)** `docs/architecture/adr/0032-invite-links-admin-area.md` (token lưu rõ, quyền mẫu JSON, địa chỉ do server dựng, khu Quản trị là tool hệ thống `admin` ở `app/admin/`; bổ sung ADR-0017, ADR-0028 phần tool hệ thống).
 
 ## UI (nếu có)
 Canvas (GATE 2 duyệt 2026-12-08 bởi orchestrator): https://claude.ai/artifact/RgATi3f23dowbfESoRwvWq — 10 artboard (Main, Empty, StopConfirm, NoProjects, Loading, LoadErrors, CreateError-Fallback, Narrow 720px, Dark, Member-NoAccess).
@@ -416,3 +416,5 @@ Giữ mọi đề xuất của designer: `input readonly` (e2e dùng `toHaveValu
 | 4 Implement lượt 1 | 2026-12-08 | Bước 1–5 (da83a91…85f5397). Orchestrator chạy lại typecheck + test xanh. Quyết định: `invalid_expiry` phòng thủ ở application (HTTP trả `invalid_input` qua zod); nhánh thật dùng chung `baseUrl` cho toast và link mời |
 | 4 Implement lượt 2 | 2026-12-09 | Bước 6–7 (22140d0, 920dcdc, 1e13541). Orchestrator chấp nhận: `HarnessProjects.reset()` (chỉ fake) đặt tên "Fake Project" cho `org:fake/1` theo dữ liệu chung ghi trong spec để AC-17 chạy mà không re-lock; sửa `app.test.ts` 009 AC-23 theo. Ghi nhận: 2 commit giữa có unit đỏ, đã xanh ở 1e13541 |
 | 5 Verify | 2026-12-09 | Orchestrator chạy `pnpm verify`: unit 2318 xanh, lock OK (22 file), e2e 208 passed |
+| 6 Review | 2026-12-09 | Reviewer APPROVE, 0 must-fix, 2 should-fix (ghi lệch harness reset; tên tool viết cứng ở màn Link mời), 4 nit. Sửa hết: e9fba5d, 7765f28, 5bb8811 (tên tool từ registry, form theo danh mục, sinh lại token 1 lần, `createdBy` null → "?", bỏ `IconCopy`). Orchestrator chạy lại `pnpm verify`: unit 2320 xanh, lock OK, e2e 208 passed |
+| 7 Hoàn tất | 2026-12-09 | Spec done, roadmap ✅, ADR-0032 Accepted. Push, chưa tạo PR. Chờ user: bảng kiểm Windows AC-24 (`docs/spikes/diagnose.md` mục "Kiểm link mời (058)"). Cho 032: xoá `LAN_HINT`/`invite-lan-hint`, đổi `baseUrl` dùng chung toast + link mời |
