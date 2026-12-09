@@ -158,8 +158,8 @@ Spec: `docs/features/059-invite-signup/spec.md`.
 ### CLI khôi phục (ngoài process app)
 - `bridge-tools.cmd user list | user reset-password <username> [--yes]` (`pnpm -s service user …` từ thư mục nguồn): lệnh con của CLI `service`, code ở `cli/user/` dưới `apps/app/src` (được import context này; `cli/service/` vẫn không). Mở thẳng `<dataDir>\app.db` khi app chạy hay tắt (WAL, `busy_timeout`), không chạy migration, không ghi `app.log`; in `[user] …`, mật khẩu tạm một dòng `[user] TEMP_PASSWORD`.
 
-## Màn Thành viên (033, ADR-0035 Proposed, draft)
-Spec: `docs/features/033-admin-members/spec.md`. Nhiều admin (nâng/hạ, luật admin cuối) tách sang 062 (đề xuất).
+## Màn Thành viên (033, ADR-0035)
+Spec: `docs/features/033-admin-members/spec.md`. Nhiều admin (nâng/hạ, luật admin cuối) tách sang 062.
 
 ### Model
 - `UserAccount` thêm `lockedAt: string | null` (cột `locked_at`, migration `0018`; `null` = không khoá).

@@ -108,7 +108,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |
 | `[rollback]` | CLI `rollback` | Kết quả quay về bản trước | Kiểm deploy (020b) |
 | `[user]` | CLI khôi phục `service user …` (ngoài process app, chỉ in ra stdout, không ghi `app.log`) | `db=<đường dẫn>`, `OK list accounts=<n>`, `OK reset-password user=<id> username=<tên> revoked=<n>`, `TEMP_PASSWORD <…>` (chỉ ở cửa sổ lệnh), `INFO`, `CANCEL`, `FAIL <mã>` | Kiểm khôi phục mật khẩu (060) |
-| `[auth]` | Identity & Access (`server/identity/auth-line.ts`) | `STATE setup_required` (kèm gợi ý mở `http://localhost:<port>/setup` trên máy này) hoặc `STATE ready accounts=<n>` lúc khởi động; `SETUP user=<id>`, `LOGIN user=<id>` (thêm ` must_change=1` khi tài khoản đang bị buộc đổi mật khẩu), `LOGIN_FAIL reason=invalid_credentials\|too_many_attempts from=<địa chỉ>`, `LOGOUT user=<id>`, `PASSWORD_CHANGED user=<id> revoked=<n>` (thêm ` forced=1` khi đổi lúc bị buộc đổi), `PASSWORD_FAIL user=<id> reason=…`. Không bao giờ có mật khẩu, token, cookie, hash hay username đã gõ khi thất bại | Kiểm đăng nhập (029) |
+| `[auth]` | Identity & Access (`server/identity/auth-line.ts`) | `STATE setup_required` (kèm gợi ý mở `http://localhost:<port>/setup` trên máy này) hoặc `STATE ready accounts=<n>` lúc khởi động; `SETUP user=<id>`, `LOGIN user=<id>` (thêm ` must_change=1` khi tài khoản đang bị buộc đổi mật khẩu), `LOGIN_FAIL reason=invalid_credentials\|too_many_attempts\|account_locked from=<địa chỉ>`, `LOGOUT user=<id>`, `PASSWORD_CHANGED user=<id> revoked=<n>` (thêm ` forced=1` khi đổi lúc bị buộc đổi), `PASSWORD_FAIL user=<id> reason=…`; màn Thành viên (033, chỉ id): `MEMBER_ACCESS_SET user=<id> by=<id> tools=<ids\|-> projects=<số>`, `ACCOUNT_LOCKED user=<id> by=<id> revoked=<n>`, `ACCOUNT_UNLOCKED user=<id> by=<id>`, `PASSWORD_RESET user=<id> by=<id> revoked=<n>`, `USERNAME_CHANGED user=<id> by=<id>`. Không bao giờ có mật khẩu, token, cookie, hash hay username đã gõ khi thất bại | Kiểm đăng nhập (029) |
 
 ## Tài khoản và đăng nhập (029)
 
@@ -130,6 +130,17 @@ Admin mở **Quản trị → Link mời** (`/admin/invites`, chỉ admin thấy
 - **Rủi ro: token lưu rõ trong `app.db`** (ADR-0032). Admin cần sao chép lại link đang mời nên token không băm như phiên. Ai đọc được `app.db` hoặc bản sao của nó (`backups`, bản sao DB, chỉ nằm trên máy chạy app) tạo được tài khoản `member` với quyền của link còn hiệu lực; người đó vốn đã đọc được mọi issue đã tải trong cùng file. Giảm rủi ro: đặt hạn ngắn, dừng link khi không cần, không gửi link qua kênh công khai, không chép `app.db` ra ngoài máy. Token không bao giờ vào log (`app.log` chỉ có `[auth] INVITE_CREATED invite=<id> …` và `INVITE_STOPPED`, không token, URL hay id project); API chỉ trả URL cho link đang mời và chỉ cho admin.
 - **Nâng cấp / rollback:** bản 058 thêm migration 0015 (bảng `invite_link`). Rollback về bản 030 khôi phục DB trước nâng cấp (`RollbackDbPlan = restore`, ADR-0027) nên mất link mời đã tạo.
 - **Nâng cấp / rollback (060):** bản 060 thêm migration 0016 (cột `must_change_password`). Rollback về bản trước 060 khôi phục DB trước nâng cấp (`RollbackDbPlan = restore`) nên mất mọi đặt lại mật khẩu, tài khoản và dữ liệu ghi sau lúc sao lưu.
+
+## Màn Thành viên (033, ADR-0035)
+
+Admin mở **Quản trị → Thành viên** (`/admin/members`) để xem mọi tài khoản (vai trò, trạng thái, vào qua link mời nào, lần đăng nhập cuối) và với từng member: **sửa quyền** (tool + project, không đăng xuất người đó), **khoá / mở khoá**, **đặt lại mật khẩu**, **sửa username**. Hàng admin (kể cả của bạn) chỉ sửa được username; nhiều admin tách sang 062.
+
+- **Khoá:** người bị khoá không đăng nhập được (báo "Tài khoản đã bị khoá" chỉ khi mật khẩu đúng) và mọi phiên đăng nhập bị đăng xuất ngay. Quyền, dữ liệu giữ nguyên; mở khoá không cấp phiên. Khoá **không** dừng link mời đã dùng: nếu link còn đang mời, người đó tạo lại được tài khoản mới, nên dừng link ở **Link mời** nếu cần.
+- **Đặt lại mật khẩu trên web:** app tạo mật khẩu tạm, hiện **một lần** trên màn hình (bấm Xong hoặc rời trang là mất; lỡ mất thì đặt lại lần nữa), mật khẩu cũ hết dùng, mọi phiên bị đăng xuất, người đó phải đặt mật khẩu mới ở lần đăng nhập kế tiếp. Tài khoản đang khoá vẫn khoá sau khi đặt lại. Mật khẩu tạm không vào log, response có `Cache-Control: no-store`.
+- **Rủi ro: mật khẩu tạm không có hạn.** Mật khẩu tạm chưa dùng nằm trong lịch sử chat là mật khẩu thật cho tới khi người đó đổi. Gửi qua kênh riêng, không gửi vào nhóm chat; admin vô hiệu mật khẩu tạm cũ bằng cách đặt lại lần nữa. Hạn mật khẩu tạm (gợi ý 72 giờ) để 032 quyết khi app mở cho mạng nội bộ.
+- **Đồng thời:** mỗi thao tác là một giao dịch; username trùng do tab khác vừa đặt báo `username_taken`; sửa quyền là thay toàn bộ (ghi sau thắng). Danh sách tải lại sau mỗi thao tác và khi cửa sổ được focus lại.
+- **CLI:** `bridge-tools.cmd user list` có thêm cột `locked=yes|no`; CLI vẫn chấp nhận DB `user_version` 16-18.
+- **Nâng cấp / rollback (033):** bản 033 thêm migration 0018 (cột `locked_at`). Rollback về bản trước 033 khôi phục DB trước nâng cấp (`RollbackDbPlan = restore`, `user_version` 18 > 17) nên mất mọi khoá tài khoản, đổi username, quyền, đặt lại mật khẩu làm sau nâng cấp.
 
 ### Quên mật khẩu
 

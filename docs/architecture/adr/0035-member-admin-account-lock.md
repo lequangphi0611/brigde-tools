@@ -1,6 +1,6 @@
 # ADR-0035: Màn Thành viên: khoá tài khoản, thu hồi phiên, đặt lại mật khẩu trên web
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-09
 - Liên quan: story 033 (spec `docs/features/033-admin-members/spec.md`), 062 (nhiều admin, đề xuất tách); ADR-0030 (tài khoản, phiên), ADR-0031 (quyền, đọc lại mỗi request), ADR-0032 (khu Quản trị), ADR-0033 (đặt lại mật khẩu, buộc đổi), ADR-0034 (link nguồn)
 
@@ -18,7 +18,7 @@
 - **Đặt lại mật khẩu trên web:** (a) trả mật khẩu tạm một lần trong response; (b) admin tự nhập mật khẩu tạm (admin biết mật khẩu, phải chọn đủ mạnh); (c) chỉ CLI.
 - **Đồng thời sửa quyền:** (a) ghi sau thắng; (b) khoá lạc quan (phiên bản/ETag, thêm cột và nhánh lỗi UI).
 
-## Quyết định (đề xuất)
+## Quyết định
 1. Migration `0018`: `user_account.locked_at TEXT` (`NULL` = không khoá). Không lưu người khoá (log `[auth]` có).
 2. Khoá = ghi `locked_at` + xoá mọi phiên trong một `UnitOfWork`; idempotent. `LogIn` kiểm khoá sau khi mật khẩu đúng và kiểm lại trong `UnitOfWork` trước khi cấp phiên; `ResolveSession` trả `null` cho tài khoản khoá. Mở khoá chỉ xoá `locked_at`.
 3. Báo `403 account_locked` chỉ khi mật khẩu đúng (c); sai mật khẩu giữ `invalid_credentials`.

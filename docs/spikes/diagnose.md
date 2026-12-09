@@ -425,6 +425,22 @@ Thủ công, không chặn merge. Máy Windows thật chạy bản 058/060, đã
 | 6 | Đọc `app.log` | Có `INVITE_SIGNUP`, `INVITE_SIGNUP_FAIL reason=stopped`; không có token, `/invite/`, mật khẩu |
 | 7 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 17 > 16), cảnh báo mất dữ liệu như ADR-0027 |
 
+## Kiểm màn Thành viên (033)
+
+Thủ công, không chặn merge (AC-25). Máy Windows thật chạy bản 058/059/060, đã có admin, ít nhất một project đang theo dõi và một link đang mời.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 033 | Deploy OK; log `[storage]` có migration lên 18 |
+| 2 | Admin mở Quản trị → Thành viên | Danh sách có admin ("Bạn", chỉ sửa username) và các member kèm trạng thái, link nguồn, lần đăng nhập cuối |
+| 3 | Tạo member qua link mời trong InPrivate (từ chính máy), rồi khoá member đó | Cửa sổ InPrivate bị đăng xuất ở thao tác kế tiếp; đăng nhập lại báo "Tài khoản đã bị khoá"; khung xác nhận khoá nhắc link nguồn còn đang mời |
+| 4 | Mở khoá, member đăng nhập lại | Vào được, quyền cũ giữ nguyên |
+| 5 | Đặt lại mật khẩu member | Hiện mật khẩu tạm một lần; dùng nó đăng nhập thì bị buộc đổi mật khẩu; bấm Xong rồi tải lại thì không còn mật khẩu tạm |
+| 6 | Sửa quyền (đổi project) và sửa username của member | Member không bị đăng xuất; đăng nhập bằng username mới được |
+| 7 | Đọc `app.log` | Có `[auth] MEMBER_ACCESS_SET`, `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED`, `PASSWORD_RESET`, `USERNAME_CHANGED`, `LOGIN_FAIL reason=account_locked`; không có mật khẩu tạm, username, id project |
+| 8 | `bridge-tools.cmd user list` | Mỗi dòng có `locked=yes\|no` |
+| 9 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 18 > 17), cảnh báo mất dữ liệu như ADR-0027 |
+
 ## Kiểm trang tình trạng (009)
 
 Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` và `config/claude-cli.local.json` như mục "Kiểm hàng đợi dịch"). Mở `http://localhost:4317/status`. Gõ lại **chỉ** các dòng `[check]` và kết luận ngắn, không gõ login, host, đường dẫn. Kết quả của các mục "Cần kiểm chứng" #1, #2, #4 trong `docs/features/009-status-page/spec.md` ghi vào `docs/spikes/` (hoặc cuối file này) rồi cập nhật spec và `fake-gh.mjs` nếu khác dự đoán.
