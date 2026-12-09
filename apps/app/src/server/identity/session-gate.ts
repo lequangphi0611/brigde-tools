@@ -10,6 +10,12 @@ import { sessionTokenOf } from "./session-cookie.ts";
  */
 export const OPERATIONAL_PROBE_PATHS: readonly string[] = ["/api/status/summary", "/api/status"];
 
+/**
+ * Route duy nhất mà phiên của tài khoản buộc đổi mật khẩu (060, D-4) được gọi ngoài route công khai: đăng xuất và đổi mật khẩu.
+ * Dạng `"<METHOD> <path>"`.
+ */
+export const PASSWORD_CHANGE_ALLOWED: readonly string[] = ["DELETE /api/session", "PUT /api/account/password"];
+
 /** Người dùng của phiên trong cookie, hoặc `null` (không cookie, token sai, hết hạn). */
 export function resolveRequestUser(c: Context, identity: IdentityApiDeps) {
   const token = sessionTokenOf(c, identity.cookieName);

@@ -179,3 +179,33 @@ describe("030 AC-11 PUT /api/viewing-project theo phạm vi", () => {
     expect((await put(cookies.A, 2)).status).toBe(200);
   });
 });
+
+describe("060 AC-6 cổng phiên chặn người phải đổi mật khẩu", () => {
+  const send = (method: string, path: string, cookieValue?: string, env: object = LOOPBACK) =>
+    app.request(path, { method, headers: { ...(method !== "GET" ? JSON_HEADERS : {}), ...(cookieValue ? { cookie: cookieValue } : {}) }, ...(method !== "GET" ? { body: "{}" } : {}) }, env);
+
+  it("403 password_change_required cho mọi route trừ session/đổi mật khẩu/đăng xuất; 401 đứng trước; probe loopback không cookie vẫn qua", async () => {
+    const repo = new SqliteUserAccountRepository(deps.storage);
+    repo.resetPassword(repo.findByUsernameKey("octo-cat")!.id, "scrypt$x", "2026-12-01T00:00:00.000Z");
+    for (const [m, p] of [["GET", "/api/unread"], ["GET", "/api/admin/invites"], ["PUT", "/api/viewing-project"], ["POST", "/api/queue/pause"]] as const) {
+      const res = await send(m, p, cookies.A);
+      expect([m, p, res.status]).toEqual([m, p, 403]);
+      expect(await res.json()).toEqual({ error: "password_change_required" });
+    }
+    const session = await send("GET", "/api/session", cookies.A);
+    expect(session.status).toBe(200);
+    expect(await session.json()).toMatchObject({ state: "authenticated", user: { mustChangePassword: true } });
+
+    const change = await send("PUT", "/api/account/password", cookies.A);
+    expect([400, 429]).toContain(change.status); // qua cổng; thân rỗng nên handler từ chối
+    expect(await change.json()).not.toEqual({ error: "password_change_required" });
+    expect((await send("DELETE", "/api/session", cookies.A)).status).toBe(204);
+
+    expect((await send("GET", "/api/unread")).status).toBe(401);
+    expect((await send("GET", "/api/status")).status).toBe(200);
+  });
+
+  it("tài khoản không có cờ không bị chặn", async () => {
+    expect((await send("GET", "/api/unread", cookies.A)).status).toBe(200);
+  });
+});
