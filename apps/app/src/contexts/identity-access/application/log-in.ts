@@ -55,12 +55,14 @@ export class LogIn {
       // Đọc lại trong giao dịch (033): khoá xảy ra giữa lúc so mật khẩu và lúc cấp phiên vẫn không được cấp phiên.
       const fresh = accounts.findById(account.id);
       if (!fresh) return { ok: false, error: "invalid_credentials" };
+      // Mật khẩu đổi/đặt lại giữa lúc so và lúc cấp phiên: mật khẩu vừa so không còn hiệu lực.
+      if (fresh.passwordHash !== account.passwordHash) return { ok: false, error: "invalid_credentials" };
       if (!loginLockDecision(fresh).ok) return { ok: false, error: "account_locked" };
       const now = clock.now().toISOString();
       accounts.recordLogin(account.id, now);
       sessions.deleteExpired(now);
       const sessionToken = issueSession(this.deps, account.id);
-      return { ok: true, userId: account.id, user: { username: account.username, role: account.role, mustChangePassword: account.mustChangePassword }, sessionToken };
+      return { ok: true, userId: account.id, user: { username: fresh.username, role: fresh.role, mustChangePassword: fresh.mustChangePassword }, sessionToken };
     });
   }
 }

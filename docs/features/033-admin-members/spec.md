@@ -78,7 +78,7 @@ ALTER TABLE user_account ADD COLUMN locked_at TEXT;
 - Lỗi chung: `404 member_not_found` (kể cả `:id` không phải số nguyên dương); `409 cannot_target_self`; `409 target_is_admin`. Member gọi bất kỳ route nào → `403 forbidden` (tool hệ thống, 030); thứ tự `401` → `403 password_change_required` → `403 forbidden` → `415` → handler giữ nguyên.
 - `MemberDto` = hàng của `ListMembers` (D-3), thời gian ISO UTC; không bao giờ có hash, token, mật khẩu tạm (trừ trường `temporaryPassword` riêng của response đặt lại).
 - `POST /api/session` (029): tài khoản khoá + mật khẩu đúng → `403 { error: "account_locked" }`.
-- Log `[auth]` (`auth-line.ts`), chỉ id, không username, không id project, không mật khẩu tạm, chỉ in khi có thay đổi:
+- Log `[auth]` (`auth-line.ts`), chỉ id, không username, không id project, không mật khẩu tạm, chỉ in khi có thay đổi (riêng `MEMBER_ACCESS_SET` in mỗi lần lưu thành công vì sửa quyền là thay toàn bộ, không so sánh với quyền cũ):
   - `[auth] MEMBER_ACCESS_SET user=<id> by=<id> tools=<ids|-> projects=<số>`
   - `[auth] ACCOUNT_LOCKED user=<id> by=<id> revoked=<n>` / `[auth] ACCOUNT_UNLOCKED user=<id> by=<id>`
   - `[auth] PASSWORD_RESET user=<id> by=<id> revoked=<n>` (cùng dạng dòng harness 060 `by=harness`)
@@ -364,12 +364,12 @@ Scenario: AC-25 Bảng kiểm Windows (thủ công, không chặn merge)
 |---|---|---|
 | AC-1 | unit | `apps/app/src/contexts/identity-access/domain/account-admin.test.ts` |
 | AC-2 | unit (SQLite) | `apps/app/src/shared/infrastructure/sqlite/migrations.test.ts` (hoặc test migration hiện có), `apps/app/src/contexts/identity-access/infrastructure/sqlite-user-account-repository.test.ts`, `sqlite-invite-repository.test.ts` |
-| AC-3 | unit | `apps/app/src/contexts/identity-access/application/lock-account.test.ts` |
-| AC-4 | unit | `apps/app/src/contexts/identity-access/application/log-in.test.ts`, `resolve-session.test.ts` |
-| AC-5 | unit | `apps/app/src/contexts/identity-access/application/reset-member-password.test.ts`, `reset-password.test.ts` |
-| AC-6 | unit | `apps/app/src/contexts/identity-access/application/change-username.test.ts` |
-| AC-7 | unit | `apps/app/src/contexts/identity-access/application/set-member-access.test.ts` |
-| AC-8 | unit | `apps/app/src/contexts/identity-access/application/list-members.test.ts` |
+| AC-3 | unit | `apps/app/src/contexts/identity-access/application/member-admin.test.ts` |
+| AC-4 | unit | `apps/app/src/contexts/identity-access/application/member-admin.test.ts` (gồm `LogIn`, `ResolveSession`) |
+| AC-5 | unit | `apps/app/src/contexts/identity-access/application/member-admin.test.ts` |
+| AC-6 | unit | `apps/app/src/contexts/identity-access/application/member-admin.test.ts` |
+| AC-7 | unit | `apps/app/src/contexts/identity-access/application/member-admin.test.ts` |
+| AC-8 | unit | `apps/app/src/contexts/identity-access/application/member-admin.test.ts` |
 | AC-9 | unit (HTTP) | `apps/app/src/server/identity/member-api.test.ts`, `identity-api.test.ts`, `apps/app/src/server/api-route.test.ts` |
 | AC-10 | unit | `apps/app/src/server/identity/auth-line.test.ts`, `member-api.test.ts` |
 | AC-11 | unit (SQLite file) | `apps/app/src/contexts/identity-access/application/member-admin-concurrency.test.ts` |

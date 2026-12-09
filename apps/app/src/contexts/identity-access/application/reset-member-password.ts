@@ -15,6 +15,7 @@ export type ResetMemberPasswordResult =
 export class ResetMemberPassword {
   constructor(private readonly deps: { accounts: UserAccountRepository; resetPassword: ResetPassword }) {}
 
+  // 062: kiểm lại vai trò trong UnitOfWork khi có nâng/hạ admin (hiện kiểm ngoài giao dịch vì chưa có đường đổi vai trò trên web).
   async reset(actor: UserId, userId: UserId): Promise<ResetMemberPasswordResult> {
     const target = this.deps.accounts.findById(userId);
     if (!target) return { ok: false, error: "member_not_found" };

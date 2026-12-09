@@ -25,7 +25,8 @@ const toAccount = (r: Row): UserAccount => ({
   passwordChangedAt: r.password_changed_at,
   lastLoginAt: r.last_login_at,
   mustChangePassword: r.must_change_password === 1,
-  lockedAt: r.locked_at,
+  // DB cũ (CLI chấp nhận user_version 16-17) chưa có cột `locked_at` → undefined.
+  lockedAt: r.locked_at ?? null,
 });
 
 export class SqliteUserAccountRepository implements UserAccountRepository {

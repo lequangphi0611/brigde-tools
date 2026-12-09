@@ -63,7 +63,10 @@ export function accessToSelection(access: MemberAccessDto): Selection {
   return Object.fromEntries(access.tools.map((t) => [t.tool, t.projects.map((p) => p.id)]));
 }
 
-/** Thân `PUT /api/admin/members/:id/access`: chỉ tool có project được chọn (bỏ hết project → `tools: []`). */
+/**
+ * Thân `PUT /api/admin/members/:id/access`: chỉ tool có project được chọn (bỏ hết project → `tools: []`).
+ * Cảnh báo: tool `scope: "none"` (cấp cả tool, không project) sẽ bị bỏ khỏi thân; hiện chỉ có translator (`scope: "project"`), tool kiểu này cần xử lý riêng.
+ */
 export function accessBody(selection: Selection): { readonly tools: ReadonlyArray<{ readonly tool: string; readonly projects: string[] }> } {
   return {
     tools: Object.entries(selection)

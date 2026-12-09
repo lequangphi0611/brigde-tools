@@ -171,6 +171,18 @@ describe("060 AC-9 user list", () => {
     expect(lines.join("\n")).not.toMatch(/scrypt\$|bob-0/);
   });
 
+  it("DB user_version 17 (chưa có locked_at) → locked=no cho mọi tài khoản", async () => {
+    await seed();
+    const raw = new DatabaseSync(dbA);
+    raw.exec("ALTER TABLE user_account DROP COLUMN locked_at; PRAGMA user_version = 17");
+    raw.close();
+    const r = await run(["list"]);
+    expect(r.exitCode).toBe(0);
+    const rows = lines.filter((l) => l.includes("username="));
+    expect(rows).toHaveLength(2);
+    for (const l of rows) expect(l).toContain("locked=no");
+  });
+
   it("033 AC-13 tài khoản đã khoá in locked=yes; schema 18 vẫn được chấp nhận", async () => {
     await seed();
     const raw = new DatabaseSync(dbA);

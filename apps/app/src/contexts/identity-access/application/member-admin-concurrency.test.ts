@@ -102,4 +102,18 @@ describe("033 AC-11 đồng thời (SQLite file, hai kết nối)", () => {
       b.db.close();
     }
   });
+
+  it("UNIQUE lọt qua bước kiểm (đua) được dịch thành username_taken, không ném ra ngoài", () => {
+    const a = connection(file, new GatedHasher());
+    a.accounts.add({ username: "admin", usernameKey: "admin", role: "admin", passwordHash: "h", createdAt: "t" });
+    const m = a.accounts.add({ username: "m1", usernameKey: "m1", role: "member", passwordHash: "h", createdAt: "t" });
+    a.accounts.add({ username: "n1", usernameKey: "n1", role: "member", passwordHash: "h", createdAt: "t" });
+    // Repo giả: bước kiểm không thấy hàng trùng (như khi hàng được chèn sau bước kiểm), còn ghi thì chạm UNIQUE thật.
+    const racing = Object.create(a.accounts) as SqliteUserAccountRepository;
+    racing.findByUsernameKey = () => null;
+    const rename = new ChangeUsername({ accounts: racing, unitOfWork: new SqliteUnitOfWork(a.db) });
+    expect(rename.change(1, m.id, "N1")).toEqual({ ok: false, error: "username_taken" });
+    expect(a.accounts.findById(m.id)?.username).toBe("m1");
+    a.db.close();
+  });
 });

@@ -163,6 +163,20 @@ describe("033 AC-4 tài khoản đã khoá không đăng nhập, không dùng ph
     expect(s.accounts.findById(m.id)?.lastLoginAt).toBeNull();
   });
 
+  it("đặt lại mật khẩu giữa lúc so mật khẩu và lúc cấp phiên → invalid_credentials, không phiên", async () => {
+    const a = await seed(s, "admin-a", "admin");
+    const m = await seed(s, "Octo-Cat", "member");
+    let release!: () => void;
+    s.hasher.gate = new Promise<void>((res) => (release = res));
+    const pending = s.logIn.logIn("Octo-Cat", MEMBER_PASSWORD, "1.2.3.4");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await s.resetMember.reset(a.id, m.id)).toMatchObject({ ok: true });
+    release();
+    expect(await pending).toEqual({ ok: false, error: "invalid_credentials" });
+    expect(count(s, "user_session")).toBe(0);
+    expect(s.accounts.findById(m.id)?.lastLoginAt).toBeNull();
+  });
+
   it("ResolveSession trả null cho phiên của tài khoản đã khoá", async () => {
     const a = await seed(s, "admin-a", "admin");
     const m = await seed(s, "Octo-Cat", "member");
