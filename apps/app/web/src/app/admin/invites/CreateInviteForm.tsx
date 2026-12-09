@@ -6,6 +6,7 @@ import { InviteCallError, type InviteDto } from "./api.ts";
 import { copy } from "./invite-copy.ts";
 import { canCreate, createInviteBody, DEFAULT_EXPIRY, expiryLabel, expiryOptions, expiryValue, parseExpiry, toolDisplayName, type Expiry, type Selection } from "./invite-logic.ts";
 import { tools as registry } from "../../tool-registry.ts";
+import { GrantPicker } from "../shared/GrantPicker.tsx";
 import { useCopy } from "./use-copy.ts";
 import { useCreateInvite, useGrantableTools } from "./use-invites.ts";
 import styles from "./CreateInviteForm.module.css";
@@ -71,15 +72,12 @@ export function CreateInviteForm() {
                 ) : (
                   <>
                     <p className={`${styles.meta} t-meta`}>{copy.projectsHint}</p>
-                    <div className={styles.options}>
-                      {projects.map((p) => (
-                        <label key={p.id} className={styles.option} data-testid="invite-project-option" data-project-id={p.id}>
-                          <input type="checkbox" checked={(selected[t.tool] ?? []).includes(p.id)} onChange={(e) => toggle(t.tool, p.id, e.target.checked)} />
-                          <span className="t-body">{p.title ?? p.ref}</span>
-                          <span className={`${styles.ref} t-meta`}>{p.ref}</span>
-                        </label>
-                      ))}
-                    </div>
+                    <GrantPicker
+                      testIdPrefix="invite"
+                      projects={projects.map((p) => ({ id: p.id, label: p.title ?? p.ref, ref: p.ref }))}
+                      selected={selected[t.tool] ?? []}
+                      onToggle={(id, on) => toggle(t.tool, id, on)}
+                    />
                   </>
                 )}
               </fieldset>
