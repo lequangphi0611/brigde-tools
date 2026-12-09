@@ -143,6 +143,7 @@ test("AC-5 E2E: mục menu theo hàng", async ({ page, harness, playwright, base
   expect(await itemTestIds(m.getByTestId("member-actions-menu"))).toEqual([
     "member-edit-access",
     "member-edit-username",
+    "member-promote",
     "member-reset-password",
     "member-lock",
   ]);

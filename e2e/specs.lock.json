@@ -24,6 +24,7 @@
   "e2e/specs/059-invite-signup.spec.ts": "87c96c34eabb7e75cbffed01aad019a8392141d9fb7df2d24c6e974344571b98",
   "e2e/specs/060-cli-password-recovery.spec.ts": "b42608de05a3943573a89fd98a1e2794cca40e95eaca7eb845eae1e4b69c85e1",
   "e2e/specs/061-translator-ops-admin-only.spec.ts": "784a6301f495ce3f1337421f6576327a0d03c6a945da8deb733e198bd5b98a5a",
-  "e2e/specs/063-members-compact-table.spec.ts": "f6952e0154cb7872f7576374c88b1013050b6baa7c681725d190a93068ad6e0c",
+  "e2e/specs/062-multi-admin.spec.ts": "df22f256b9dd3ec117efdc38d6f0bee8dde92e7c23f9aa52126813770c91a1e8",
+  "e2e/specs/063-members-compact-table.spec.ts": "ce2a16205747a15cf75e616423e0a35da86f09a1d1cc3c62cea3932872ac4b30",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
