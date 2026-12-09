@@ -19,16 +19,17 @@ const flat = (parts: readonly { text: string }[]) => parts.map((p) => p.text).jo
 
 describe("rowTitle", () => {
   it("đã tải + có bản dịch: link, chữ Việt + dòng Nhật phụ", () => {
-    expect(rowTitle(row({ titleTranslation: { text: "[vi] ログイン", stale: false } }))).toEqual({ kind: "link", vi: "[vi] ログイン", ja: "ログイン" });
+    expect(rowTitle(row({ titleTranslation: { text: "[vi] ログイン", stale: false } }), true)).toEqual({ kind: "link", vi: "[vi] ログイン", ja: "ログイン" });
   });
   it("đã tải chưa dịch: link chỉ có Nhật", () => {
-    expect(rowTitle(row())).toEqual({ kind: "link", vi: null, ja: "ログイン" });
+    expect(rowTitle(row(), true)).toEqual({ kind: "link", vi: null, ja: "ログイン" });
   });
   it("chỉ có mốc, có thẻ: không link", () => {
-    expect(rowTitle(row({ contentsLoaded: false }))).toEqual({ kind: "plain", ja: "ログイン" });
+    expect(rowTitle(row({ contentsLoaded: false }), true)).toEqual({ kind: "plain", ja: "ログイン" });
+    expect(rowTitle(row({ contentsLoaded: false }), false)).toEqual({ kind: "link", vi: null, ja: "ログイン" });
   });
   it("chỉ có mốc, chưa có thẻ: no-card", () => {
-    expect(rowTitle(row({ contentsLoaded: false, titleSource: null, repo: null, number: null, url: null }))).toEqual({ kind: "no-card" });
+    expect(rowTitle(row({ contentsLoaded: false, titleSource: null, repo: null, number: null, url: null }), true)).toEqual({ kind: "no-card" });
   });
 });
 

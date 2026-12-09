@@ -31,15 +31,13 @@ interface BacklogRowProps {
 export function BacklogRow({ row, now, search, panelCurrent, pending, busy, failure, onLoad }: BacklogRowProps) {
   const isAdmin = useIsAdmin();
   const titleId = useId();
-  const rawTitle = rowTitle(row);
-  // Member không có nút "Tải nội dung" (031): dòng chỉ có mốc vẫn mở được panel để thấy "chưa tải nội dung".
-  const title = rawTitle.kind === "plain" && !isAdmin ? ({ kind: "link", vi: null, ja: rawTitle.ja } as const) : rawTitle;
+  const title = rowTitle(row, isAdmin);
   const ref = rowRef(row);
   const copy = failure ? loadErrorCopy(failure.code, failure.reason, hostOfUrl(row.url ?? "")) : null;
   const fullTitle = title.kind === "no-card" ? undefined : title.kind === "link" && title.vi !== null ? `${title.vi}\n${title.ja}` : title.ja;
 
   return (
-    <li className={styles.row} data-testid="backlog-row" data-issue-id={row.id} data-loaded={String(row.contentsLoaded)} data-closed={String(row.closedOnBoard)} data-listening={String(row.listening)} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
+    <li className={isAdmin ? styles.row : `${styles.row} ${styles.rowReadonly}`} data-testid="backlog-row" data-issue-id={row.id} data-loaded={String(row.contentsLoaded)} data-closed={String(row.closedOnBoard)} data-listening={String(row.listening)} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
       <div className={styles.title} id={titleId}>
         {title.kind === "no-card" ? (
           <span className={`${styles.muted} t-body`} data-testid="backlog-row-no-card">
@@ -81,13 +79,15 @@ export function BacklogRow({ row, now, search, panelCurrent, pending, busy, fail
         {ref !== null ? <span aria-hidden="true">·</span> : null}
         <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>
       </div>
-      <div className={styles.action}>
-        {!row.contentsLoaded && isAdmin ? (
+      {isAdmin ? (
+        <div className={styles.action}>
+          {!row.contentsLoaded ? (
           <Button variant="secondary" data-testid="backlog-load" aria-describedby={titleId} disabled={busy} {...(pending ? { "aria-busy": "true" as const } : {})} onClick={() => onLoad(row.id)}>
             {pending ? "Đang tải…" : "Tải nội dung"}
           </Button>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      ) : null}
       {failure && copy ? (
         <div className={styles.error} role="alert" data-testid="backlog-row-error" data-error-code={failure.code}>
           <IconWarn />

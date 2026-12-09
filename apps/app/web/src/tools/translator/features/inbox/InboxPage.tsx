@@ -39,6 +39,7 @@ export function InboxPage() {
       {noBoard ? <NoBoardMessage /> : null}
       {value.state === "ok" && !noBoard ? (
         <Body
+          isAdmin={isAdmin}
           data={value.data}
           filters={filters}
           search={search}
@@ -54,6 +55,7 @@ export function InboxPage() {
 }
 
 interface BodyProps {
+  readonly isAdmin: boolean;
   readonly data: IssueListDto;
   readonly filters: Filters;
   readonly search: object;
@@ -63,14 +65,14 @@ interface BodyProps {
   readonly onStateChange: (state: Filters["state"]) => void;
 }
 
-function Body({ data, filters, search, panelIssue, busy, onQChange, onStateChange }: BodyProps) {
+function Body({ isAdmin, data, filters, search, panelIssue, busy, onQChange, onStateChange }: BodyProps) {
   const now = new Date();
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
   const missing = projectNotFound(data);
   if (missing !== null) {
     return (
-      <section aria-label="Danh sách issue" className={styles.list}>
+      <section aria-label="Danh sách issue" className={isAdmin ? styles.list : `${styles.list} ${styles.listFirst}`}>
         <div className={styles.message} data-testid="inbox-project-not-found">
           <p className="t-body-strong">Không tìm thấy project.</p>
           <p className={`${styles.muted} t-meta`}>Project #{missing} không có trong danh sách đang theo dõi.</p>
@@ -85,7 +87,7 @@ function Body({ data, filters, search, panelIssue, busy, onQChange, onStateChang
     kind !== "no-results" ? null : shown.q !== "" ? searchNoResultsCopy(shown.q, shown.state, data.counts) : stateNoResultsCopy(shown.state === "closed" ? "closed" : "open");
 
   return (
-    <section aria-label="Danh sách issue" className={styles.list} aria-busy={busy ? "true" : undefined}>
+    <section aria-label="Danh sách issue" className={isAdmin ? styles.list : `${styles.list} ${styles.listFirst}`} aria-busy={busy ? "true" : undefined}>
       {kind !== "empty" ? <InboxFilters q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} /> : null}
       {shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
       {kind === "empty" ? (
