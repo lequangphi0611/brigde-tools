@@ -911,3 +911,76 @@ describe("029 AC-9 tích hợp: SetUpFirstAdmin thật + AdoptLocalViewingProjec
     expect(viewers(deps).map((r) => r.v)).toEqual(["local"]);
   });
 });
+
+describe("052 nguồn tín hiệu thay đổi (AC-13, AC-5 phần người nhận)", () => {
+  it("handler bus: mỗi event phát đúng tập chủ đề của bảng D-3", async () => {
+    const { InProcessEventBus } = await import("./shared/infrastructure/events/in-process-event-bus.ts");
+    const { wireTranslatorSignals } = await import("./composition-root.ts");
+    const bus = new InProcessEventBus();
+    const got: string[][] = [];
+    wireTranslatorSignals(bus, { signal: (topics) => void got.push([...topics]) });
+    const at = "2026-12-09T00:00:00.000Z";
+    bus.publish([{ type: "IssueDiscovered", projectId: "p", issueId: "i", occurredAt: at } as never]);
+    bus.publish([{ type: "ContentChanged", projectId: "p", issueId: "i", contentId: "c", reason: "edited", occurredAt: at } as never]);
+    bus.publish([{ type: "IssueTranslationCancelled", projectId: "p", issueId: "i", occurredAt: at }]);
+    bus.publish([{ type: "TranslationReady", projectId: "p", issueId: "i", contents: [], occurredAt: at }]);
+    expect(got).toEqual([
+      ["translator.issues", "translator.queue"],
+      ["translator.issues", "translator.queue"],
+      ["translator.issues", "translator.queue"],
+      ["translator.issues", "translator.unread", "translator.queue", "translator.status"],
+    ]);
+  });
+
+  it("vòng poll (cả nhánh fake) phát issues, projects, queue, status, kể cả khi FAIL", async () => {
+    const deps = buildDeps("fake");
+    const spy = vi.spyOn(deps.pushHub, "signal");
+    deps.harness!.github.failNext(1, "network");
+    await deps.harness!.pollCycle.run();
+    expect(spy).toHaveBeenCalledWith(["translator.issues", "translator.projects", "translator.queue", "translator.status"]);
+  });
+
+  it("khai báo chủ đề: 5 chủ đề translator, 2 chủ đề admin, app.session", () => {
+    const deps = buildDeps("fake");
+    expect(deps.pushHub.topicsOf("translator")).toEqual(["translator.issues", "translator.projects", "translator.unread", "translator.queue", "translator.status"]);
+    expect(deps.pushHub.topicsOf("admin")).toEqual(["admin.members", "admin.invites"]);
+    expect(deps.pushHub.topicsOf("app")).toEqual(["app.session"]);
+  });
+
+  it("người nhận theo D-2: admin đủ, member có translator chỉ issues + projects, member không tool không nhận", () => {
+    vi.useFakeTimers();
+    try {
+      const deps = buildDeps("fake");
+      const hub = deps.pushHub;
+      const writes = (access: import("./contexts/identity-access/domain/tool-access.ts").UserAccess, userId: number) => {
+        const out: string[] = [];
+        hub.open({ userId, username: `u${userId}`, role: access.kind === "full" ? "admin" : "member", access, sessionTokenHash: `h${userId}` }, { write: (c) => void out.push(c), close: () => {} });
+        return out;
+      };
+      const admin = writes({ kind: "full" }, 1);
+      const member = writes({ kind: "granted", tools: [{ tool: "translator", projects: null }] }, 2);
+      const none = writes({ kind: "granted", tools: [] }, 3);
+      hub.signal([...hub.topicsOf("translator"), ...hub.topicsOf("admin"), "app.session"]);
+      vi.advanceTimersByTime(300);
+      const topicsOf = (w: string[]) => w.filter((c) => c.startsWith("event: change")).map((c) => (JSON.parse(c.split("data: ")[1]!) as { topics: string[] }).topics);
+      expect(topicsOf(admin)).toEqual([["translator.issues", "translator.projects", "translator.unread", "translator.queue", "translator.status", "admin.members", "admin.invites"]]);
+      expect(topicsOf(member)).toEqual([["translator.issues", "translator.projects"]]);
+      expect(topicsOf(none)).toEqual([]);
+      hub.closeAll();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("kiểm môi trường xong (nhánh thật) phát translator.status", async () => {
+    const { buildDeps: build } = await import("./composition-root.ts");
+    writeFileSync(path.join(dir, "config.json"), JSON.stringify({ project: { owner: "fake", number: 1 }, pollIntervalMin: 7, claudeCliConfig: path.join(dir, "no-such.json") }));
+    const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
+    if (!started.ok) throw new Error(started.lines.join("\n"));
+    const deps = build("real", { config: started.config, storage: started.storage, log: () => {}, schedule: () => () => {} });
+    const spy = vi.spyOn(deps.pushHub, "signal");
+    await deps.checkEnvironment();
+    expect(spy).toHaveBeenCalledWith(["translator.status"]);
+    started.storage.close();
+  });
+});

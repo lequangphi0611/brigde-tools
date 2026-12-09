@@ -100,6 +100,7 @@ class Env {
   logs: string[] = [];
   engineRuns = new MemoryEngineRuns();
   paused = false;
+  signals: Array<readonly string[]> = [];
   concurrency = 2;
   concurrencyFn: (() => number) | null = null;
   logHook: ((line: string) => void) | null = null;
@@ -138,6 +139,7 @@ class Env {
         this.logHook?.(l);
       },
       engineRuns: this.engineRuns, classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
+      signals: { signal: (topics) => void this.signals.push([...topics]) },
       pause: { isPaused: () => this.paused, setPaused: (p) => void (this.paused = p) },
       schedule: (fn, delayMs) => {
         const t = { fn, delayMs, cancelled: false };
@@ -1146,5 +1148,28 @@ describe("006b huỷ, tạm dừng, không theo dõi", () => {
     env.logs.length = 0;
     expect(await env.worker.drain()).toMatchObject({ ok: 0, skipped: 1 });
     expect(env.logs[0]).toMatch(/^\[translate\] SKIP job=\d+ reason=unlistened$/);
+  });
+});
+
+describe("052 AC-13 job đổi trạng thái phát tín hiệu thay đổi", () => {
+  const TOPICS = ["translator.issues", "translator.queue", "translator.status"];
+  it("nhận chạy rồi xong: mỗi lần đổi phát issues, queue, status", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    await env.worker.drain();
+    expect(env.signals.length).toBeGreaterThanOrEqual(2);
+    for (const t of env.signals) expect(t).toEqual(TOPICS);
+  });
+  it("lỗi và hẹn thử lại cũng phát", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures.push(new TranslationFailure("timeout"));
+    env.worker.pump();
+    await flush();
+    expect(env.signals.length).toBeGreaterThanOrEqual(2);
+  });
+  it("không có job thì không phát", () => {
+    env.worker.pump();
+    expect(env.signals).toEqual([]);
   });
 });

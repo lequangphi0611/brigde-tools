@@ -1,5 +1,7 @@
 import { TranslationFailure, type TranslationRequest, type Translator } from "@app/core-translate";
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
+import { noChangeSignals, type ChangeSignals } from "../../../../../shared/ports/change-signals.port.ts";
+import { SIGNAL_JOB_CHANGED } from "../../../shared/events/change-topics.ts";
 import type { DomainEventPublisher } from "../../../../../shared/ports/domain-event-publisher.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
@@ -33,6 +35,8 @@ export interface TranslationWorkerDeps {
   readonly elapsedClock?: () => number;
   /** Hẹn giờ cho vòng lặp `start()`; trả hàm huỷ. Mặc định `setTimeout` (unref). Riêng với `PollScheduler` để test điều khiển độc lập. */
   readonly schedule?: (fn: () => void, delayMs: number) => () => void;
+  /** Báo cho UI khi job đổi trạng thái (052): nhận chạy, xong, lỗi, hẹn thử lại, huỷ, bỏ. Chỉ ghi nhận trong bộ nhớ. */
+  readonly signals?: ChangeSignals;
 }
 
 const MIN_ARM_MS = 1_000;
@@ -64,6 +68,14 @@ export class TranslationWorker {
     const { maxAttempts, retryBaseDelaySec, retryMaxDelaySec } = deps.policy;
     for (const n of [maxAttempts, retryBaseDelaySec, retryMaxDelaySec]) {
       if (!Number.isInteger(n) || n < 1) throw new Error("RetryPolicy: maxAttempts, retryBaseDelaySec, retryMaxDelaySec phải là số nguyên ≥ 1");
+    }
+  }
+
+  private signalJobChanged(): void {
+    try {
+      (this.deps.signals ?? noChangeSignals).signal(SIGNAL_JOB_CHANGED);
+    } catch {
+      // tín hiệu UI không bao giờ làm hỏng worker
     }
   }
 
@@ -177,8 +189,10 @@ export class TranslationWorker {
         return;
       }
       if (!job) return;
+      this.signalJobChanged(); // job vừa sang `running`
       const running = this.run(job).finally(() => {
         this.inFlight.delete(running);
+        this.signalJobChanged(); // xong, lỗi, hẹn thử lại, huỷ hoặc bỏ
         this.pump();
         this.arm(); // job vừa hẹn thử lại có thể làm `next_attempt_at` sớm nhất đổi
       });

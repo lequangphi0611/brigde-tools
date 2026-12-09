@@ -82,7 +82,7 @@ export function accessChanged(a: PushSubject, b: PushSubject): boolean {
  */
 export class PushHub implements ChangeSignals {
   private readonly timers: PushTimers;
-  private readonly resolver: PushResolver | undefined;
+  private resolver: PushResolver | undefined;
   private readonly rules: TopicRule[] = [];
   private readonly connections = new Map<number, Connection>();
   private broadcast = new Set<ChangeTopic>();
@@ -95,6 +95,11 @@ export class PushHub implements ChangeSignals {
   constructor(options: PushHubOptions = {}) {
     this.timers = options.timers ?? realPushTimers;
     this.resolver = options.resolve;
+  }
+
+  /** Gắn hàm kiểm lại mặc định khi Identity được lắp sau trạm (composition root). */
+  bindResolver(resolve: PushResolver): void {
+    this.resolver = resolve;
   }
 
   /** Đăng ký chủ đề + người nhận (thứ tự đăng ký = thứ tự trong message). Chủ đề trùng: ném. */

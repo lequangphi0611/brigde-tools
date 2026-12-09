@@ -87,7 +87,9 @@ import { PowerShellToastNotifier } from "./tools/translator/contexts/notificatio
 import { SqliteToastRepository } from "./tools/translator/contexts/notification/infrastructure/sqlite-toast-repository.ts";
 import { UnsupportedPlatformNotifier } from "./tools/translator/contexts/notification/infrastructure/unsupported-platform-notifier.ts";
 import type { IdentityApiDeps } from "./server/identity/identity-deps.ts";
-import { PushHub } from "./server/push/push-hub.ts";
+import { PushHub, SESSION_TOPIC } from "./server/push/push-hub.ts";
+import type { ChangeSignals } from "./shared/ports/change-signals.port.ts";
+import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/events/change-topics.ts";
 import { createPushResolver } from "./server/push/push-subject.ts";
 import { RequestRateMeter } from "./server/push/request-rate-meter.ts";
 import { clientAddressOf } from "./server/identity/client-address.ts";
@@ -218,12 +220,37 @@ export interface Deps extends TranslatorApiDeps {
 }
 
 
-/** Trạm đẩy + đồng hồ đếm request (052): dựng chung hai nhánh. Chủ đề và nguồn tín hiệu của tool đăng ký ở đây (bước sau). */
-function buildPush(identity: IdentityApiDeps): { pushHub: PushHub; requestRateMeter: RequestRateMeter } {
-  return {
-    pushHub: new PushHub({ resolve: createPushResolver(identity) }),
-    requestRateMeter: new RequestRateMeter(() => performance.now()),
-  };
+/**
+ * Trạm đẩy (052): tạo sớm (worker, bus, vòng poll cần `ChangeSignals`) và khai báo chủ đề + người nhận (D-2) của translator,
+ * `admin` và nền tảng. Kernel không biết tên chủ đề của tool; chỉ chỗ này biết.
+ */
+function createPushHub(): PushHub {
+  const hub = new PushHub();
+  hub.registerTopics([
+    { topic: TRANSLATOR_TOPICS.issues, audience: { kind: "tool", tool: "translator" } },
+    { topic: TRANSLATOR_TOPICS.projects, audience: { kind: "tool", tool: "translator" } },
+    { topic: TRANSLATOR_TOPICS.unread, audience: { kind: "admin" } },
+    { topic: TRANSLATOR_TOPICS.queue, audience: { kind: "admin" } },
+    { topic: TRANSLATOR_TOPICS.status, audience: { kind: "admin" } },
+    { topic: "admin.members", audience: { kind: "admin" } },
+    { topic: "admin.invites", audience: { kind: "admin" } },
+    { topic: SESSION_TOPIC, audience: { kind: "target" } },
+  ]);
+  return hub;
+}
+
+/** Nguồn tín hiệu "domain event" (D-3). Handler chỉ ghi nhận trong bộ nhớ; trạm phát ở tick sau (ADR-0011). */
+export function wireTranslatorSignals(bus: Pick<InProcessEventBus, "subscribe">, signals: ChangeSignals): void {
+  for (const type of ["IssueDiscovered", "ContentChanged", "IssueTranslationCancelled"] as const) {
+    bus.subscribe(type, () => signals.signal(SIGNAL_ISSUE_AND_QUEUE));
+  }
+  bus.subscribe("TranslationReady", () => signals.signal(SIGNAL_TRANSLATION_READY));
+}
+
+/** Hoàn tất lắp trạm đẩy khi Identity đã có (kiểm lại kết nối dùng `ResolveSession`) + đồng hồ đếm request. */
+function buildPush(hub: PushHub, identity: IdentityApiDeps): { pushHub: PushHub; requestRateMeter: RequestRateMeter } {
+  hub.bindResolver(createPushResolver(identity));
+  return { pushHub: hub, requestRateMeter: new RequestRateMeter(() => performance.now()) };
 }
 
 interface IdentityWiring {
@@ -383,11 +410,13 @@ interface RoundWiring {
   clock: Clock;
   configuredProjects: ConfiguredProjects;
   pollRecords: PollRecordStore;
+  /** Báo UI sau mỗi vòng poll, mọi kết quả kể cả FAIL (052, D-3). */
+  signals: ChangeSignals;
 }
 
 /** Tracking (013a): vòng poll tuần tự mọi project đang theo dõi, bọc bộ ghi bản ghi poll (gộp + theo project). */
 function wirePollRound(w: RoundWiring): PollRecorder {
-  const round = new PollRound({
+  const pollRound = new PollRound({
     projects: w.configuredProjects,
     clock: w.clock,
     createCycle: (project) =>
@@ -401,6 +430,16 @@ function wirePollRound(w: RoundWiring): PollRecorder {
         classifyStorageError: classifyStorageFailure,
       }),
   });
+  // Vòng poll xong (kể cả ném lỗi) → tín hiệu; trạm gộp 200 ms nên bản ghi poll đã lưu trước khi phát.
+  const round = {
+    run: async () => {
+      try {
+        return await pollRound.run();
+      } finally {
+        w.signals.signal(SIGNAL_POLL_ROUND);
+      }
+    },
+  };
   return new PollRecorder({ round, store: w.pollRecords, projectRecords: w.repository, clock: w.clock });
 }
 
@@ -487,6 +526,17 @@ function wireQueueControl(w: QueueControlWiring): Deps["queue"] {
   };
 }
 
+/** Bọc một hàm bất đồng bộ: xong (kể cả lỗi) thì báo UI (052). */
+function signalAfter<A extends unknown[], R>(fn: (...args: A) => Promise<R>, signals: ChangeSignals, topics: readonly string[]): (...args: A) => Promise<R> {
+  return async (...args) => {
+    try {
+      return await fn(...args);
+    } finally {
+      signals.signal(topics);
+    }
+  };
+}
+
 /** Nơi DUY NHẤT quyết định adapter thật hay fake. Nhánh thật cần `real` (từ `startup()`). */
 export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   if (mode === "fake") {
@@ -499,6 +549,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const trackingRepository = new SqliteTrackingRepository(storage);
     const unitOfWork = new SqliteUnitOfWork(storage);
     const bus = new InProcessEventBus();
+    const pushHub = createPushHub();
+    wireTranslatorSignals(bus, pushHub);
     const jobs = new SqliteTranslationJobRepository(storage);
     bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
     const settings = new SqliteSettingStore(storage);
@@ -517,7 +569,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
         trackingRepository.setProjectTitle("org:fake/1", "Fake Project");
       },
     };
-    const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords });
+    const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
     const claudeCliProbe = new ScriptedClaudeCliProbe();
     const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, clock });
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
@@ -541,6 +593,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       log: () => {},
       engineRuns,
       classifyStorageError: classifyStorageFailure,
+      signals: pushHub,
     });
     const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
     const openIssueUseCase = new LoadIssueOnDemand({ github, repository: trackingRepository, unitOfWork, publisher: bus, clock, host: FAKE_GH_HOST });
@@ -571,7 +624,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     identityHarnessDeps.ensureDefault();
     return {
       identity: wiredIdentity.api,
-      ...buildPush(wiredIdentity.api),
+      ...buildPush(pushHub, wiredIdentity.api),
       invites: wiredIdentity.invites,
       inviteSignup: wiredIdentity.inviteSignup,
       members: wiredIdentity.members,
@@ -608,6 +661,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const buildInfo = real.buildInfo ?? readBuildInfo();
   const unitOfWork = new SqliteUnitOfWork(storage);
   const bus = new InProcessEventBus();
+  const pushHub = createPushHub();
+  wireTranslatorSignals(bus, pushHub);
   const jobs = new SqliteTranslationJobRepository(storage);
   bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
   const settings = new SqliteSettingStore(storage);
@@ -616,7 +671,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 013a: đồng bộ cấu hình vào bảng project (một dòng log), rồi poller và UI chỉ đọc bảng. Poller luôn được dựng (013b): `PollScheduler` nằm im khi chưa có project và thức dậy khi `addProject`.
   const configuredProjects = new SqliteConfiguredProjects(trackingRepository);
   log(formatProjectsSyncLine(new SyncConfiguredProjects({ repository: trackingRepository, unitOfWork, clock }).run(config.projects.map(toPollProjectConfig))));
-  const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords });
+  const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), clock });
   const translator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
@@ -634,6 +689,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     log,
     engineRuns,
     classifyStorageError: classifyStorageFailure,
+    signals: pushHub,
     ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
   });
   const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
@@ -682,7 +738,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   return {
     identity: wiredIdentity.api,
-    ...buildPush(wiredIdentity.api),
+    ...buildPush(pushHub, wiredIdentity.api),
     invites: wiredIdentity.invites,
     inviteSignup: wiredIdentity.inviteSignup,
     members: wiredIdentity.members,
@@ -726,7 +782,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       return result;
     },
     selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
-    checkEnvironment: createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }),
+    checkEnvironment: signalAfter(createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }), pushHub, SIGNAL_ENVIRONMENT_CHECKED),
     translateNow: (issueId) => {
       const result = translateNowUseCase.run(issueId); // đã commit
       if (result.kind === "queued" && result.count > 0) translationWorker.nudge();
