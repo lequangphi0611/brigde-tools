@@ -27,6 +27,7 @@ describe("lỗi từ server", () => {
   });
   it("login: 401 và 429 có số phút làm tròn lên, tối thiểu 1", () => {
     expect(loginServerError("invalid_credentials", null).message).toBe("Sai username hoặc mật khẩu.");
+    expect(loginServerError("account_locked", null)).toEqual({ message: "Tài khoản đã bị khoá.", hint: "Liên hệ admin để mở lại.", field: "password" });
     expect(loginServerError("too_many_attempts", 900).message).toBe("Sai quá nhiều lần. Thử lại sau 15 phút.");
     expect(minutesLeft(61)).toBe(2);
     expect(minutesLeft(0)).toBe(1);

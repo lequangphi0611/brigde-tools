@@ -1,0 +1,3 @@
+.body { max-width: 880px; display: flex; flex-direction: column; gap: var(--space-4); }
+.muted { margin: 0; color: var(--ink-muted); }
+.list { list-style: none; margin: 0; padding: 0; }

@@ -12,7 +12,7 @@ export interface FormError {
 
 export const NETWORK_ERROR: FormError = { message: "Không kết nối được app.", hint: "Kiểm tra app còn đang chạy rồi thử lại." };
 
-const USERNAME_RULE = "Username không hợp lệ: chỉ gồm chữ, số, `-`, `_`, tối đa 39 ký tự, không bắt đầu hay kết thúc bằng `-` hoặc `_`, không có `--`.";
+export const USERNAME_RULE = "Username không hợp lệ: chỉ gồm chữ, số, `-`, `_`, tối đa 39 ký tự, không bắt đầu hay kết thúc bằng `-` hoặc `_`, không có `--`.";
 
 /** Số ký tự (code point sau NFC), cùng cách đếm của server. */
 export function passwordLength(value: string): number {
@@ -52,6 +52,7 @@ export function validateLogin(username: string, password: string): FormError | n
 export function loginServerError(code: string, retryAfterSec: number | null): FormError {
   switch (code) {
     case "invalid_credentials": return { message: "Sai username hoặc mật khẩu.", field: "password" };
+    case "account_locked": return { message: "Tài khoản đã bị khoá.", hint: "Liên hệ admin để mở lại.", field: "password" };
     case "too_many_attempts": return { message: `Sai quá nhiều lần. Thử lại sau ${minutesLeft(retryAfterSec)} phút.`, hint: "Đăng nhập tạm khoá cho username này trên máy này.", field: "password" };
     case "invalid_input": return { message: "Dữ liệu gửi lên không hợp lệ.", hint: "Tải lại trang rồi thử lại." };
     default: return NETWORK_ERROR;
