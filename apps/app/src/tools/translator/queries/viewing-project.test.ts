@@ -63,6 +63,10 @@ describe("031 AC-4 ViewingProjectQuery theo phạm vi", () => {
   it("member: board được cấp, unreadCount 0, không ghi lựa chọn", () => {
     tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
     tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });
+    tracking.saveIssue({ id: "U", projectId: "org:fake/2", ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 1, url: "https://h/U", assignees: [] });
+    tracking.saveProjectIssue({ projectId: "org:fake/2", issueId: "U", closed: false, onBoard: true });
+    tracking.updateReadState("U", { unreadSince: T, lastTranslatedAt: T });
+    expect(query.get({ viewer: V, scope: { kind: "all" } }).projects.map((p) => [p.seq, p.unreadCount])).toEqual([[1, 0], [2, 1]]);
     tracking.saveViewingProject(V, "org:fake/1", T);
     const v = query.get({ viewer: V, scope: only("org:fake/2") });
     expect(v.project?.seq).toBe(2);

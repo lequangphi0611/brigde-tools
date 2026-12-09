@@ -2,6 +2,7 @@ import { projectInfo, type ProjectInfo } from "./project-info.ts";
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import { titleContentId, type Content } from "../contexts/tracking/domain/content.ts";
 import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
+import { seesReadState } from "../contexts/tracking/domain/issue-scope.ts";
 import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
@@ -59,7 +60,7 @@ export class IssueListQuery {
     const search = q === null ? null : parseIssueSearch(q);
     return unitOfWork.run((): IssueListView => {
       const active = viewableProjects(tracking.listProjects(), input.scope);
-      const neutral = input.scope.kind !== "all";
+      const neutral = !seesReadState(input.scope);
       const projects = active.map((p) => projectInfo(p));
       const selected =
         input.project === undefined

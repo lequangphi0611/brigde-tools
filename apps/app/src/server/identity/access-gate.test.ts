@@ -4,6 +4,7 @@ import { SetUserAccess } from "../../contexts/identity-access/application/set-us
 import { SqliteUserAccessRepository } from "../../contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
 import { CHEAP_SCRYPT_PARAMS, ScryptPasswordHasher } from "../../contexts/identity-access/infrastructure/scrypt-password-hasher.ts";
 import { SqliteUserAccountRepository } from "../../contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
+import { SqliteTrackingRepository } from "../../tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
 import { SqliteUnitOfWork } from "../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { ApiRouteEntry } from "../api-route.ts";
 import { createAppWithApiTable } from "../app.ts";
@@ -324,5 +325,34 @@ describe("031 AC-7 member đọc theo phạm vi", () => {
     const missing = await get("/api/issues/I_KHONG_CO", cookies.MT);
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ error: "issue_not_found" });
+  });
+
+  it("member B2: issue ngoài phạm vi 404 giống hệt issue không tồn tại; issue trong phạm vi 200, read trung tính; admin thấy cả hai", async () => {
+    const T = "2026-12-01T03:00:00.000Z";
+    const tracking = new SqliteTrackingRepository(deps.storage);
+    tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
+    tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });
+    for (const [id, board] of [["I_A", "org:fake/1"], ["I_Y", "org:fake/2"]] as const) {
+      tracking.saveIssue({ id, projectId: board, ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 1, url: `https://h/${id}`, assignees: [] });
+      tracking.saveProjectIssue({ projectId: board, issueId: id, closed: false, onBoard: true });
+      tracking.updateReadState(id, { unreadSince: T, lastTranslatedAt: T });
+    }
+    setAccess.set(ids.MT, [{ tool: "translator", projects: ["org:fake/2"] }]);
+
+    const outside = await get("/api/issues/I_A", cookies.MT);
+    const missing = await get("/api/issues/I_KHONG_CO", cookies.MT);
+    expect([outside.status, missing.status]).toEqual([404, 404]);
+    expect(await outside.json()).toEqual(await missing.json());
+
+    const inside = await get("/api/issues/I_Y", cookies.MT);
+    expect(inside.status).toBe(200);
+    expect(((await inside.json()) as { read: { unread: boolean } }).read.unread).toBe(false);
+
+    const list = (await (await get("/api/issues", cookies.MT)).json()) as { projects: Array<{ seq: number }>; issues: Array<{ id: string }> };
+    expect(list.projects.map((p) => p.seq)).toEqual([2]);
+    expect(list.issues.map((i) => i.id)).toEqual(["I_Y"]);
+
+    expect((await get("/api/issues/I_A", cookies.A)).status).toBe(200);
+    expect(((await (await get("/api/unread", cookies.A)).json()) as { count: number }).count).toBe(2);
   });
 });

@@ -46,7 +46,7 @@ export interface TrackingRepository {
   getIssue(id: string): StoredIssue | undefined;
   /** Đọc theo lô (013a): issue đã lưu trong ids (toàn app, không phụ thuộc project); id không có thì vắng trong map. */
   getIssues(ids: readonly string[]): Map<string, StoredIssue>;
-  /** Mọi hàng `project_issue` của các issue đã cho (mọi project), kèm trạng thái project. */
+  /** Mọi hàng `project_issue` của các issue đã cho (mọi project), kèm trạng thái project; sắp theo `seq` của project rồi id issue. */
   listBoardsOf(issueIds: readonly string[]): IssueBoard[];
   /** Chèn hoặc ghi đè hàng `project_issue`; issue và project phải tồn tại. */
   saveProjectIssue(row: ProjectIssue): void;

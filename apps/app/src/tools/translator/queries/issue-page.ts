@@ -7,8 +7,7 @@ import type { TranslationJobRepository } from "../contexts/translation/applicati
 import { translateNowSelection } from "../contexts/translation/domain/translate-now-selection.ts";
 import { contentTranslationStatus, type ContentJobView, type ContentTranslationView } from "../contexts/translation/domain/content-translation-status.ts";
 import type { ProjectScope } from "../../../shared/project-scope.ts";
-import { inScope } from "../../../shared/project-scope.ts";
-import { isIssueInScope } from "../contexts/tracking/domain/issue-scope.ts";
+import { isIssueInScope, scopedBoardOf, seesReadState } from "../contexts/tracking/domain/issue-scope.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 
 /** DTO của trang issue (008). Không phải kiểu domain; JSON của `GET /api/issues/:id` đúng hình này. */
@@ -65,12 +64,7 @@ export class IssuePageQuery {
       const boards = scope.kind === "all" ? [] : tracking.listBoardsOf([issueId]);
       if (!isIssueInScope(boards, scope)) return undefined;
       // Member: id board trong phạm vi có seq nhỏ nhất mà issue đang nằm (không lộ project gốc ngoài phạm vi).
-      let projectId = issue.projectId;
-      if (scope.kind !== "all") {
-        const seqOf = new Map(tracking.listProjects().map((p) => [p.id, p.seq] as const));
-        const mine = boards.filter((b) => b.onBoard && b.projectActive && inScope(scope, b.projectId)).sort((a, b) => (seqOf.get(a.projectId) ?? 0) - (seqOf.get(b.projectId) ?? 0));
-        projectId = mine[0]?.projectId ?? projectId;
-      }
+      const projectId = scopedBoardOf(boards, scope)?.projectId ?? issue.projectId;
       const head = {
         id: issue.id,
         projectId,
@@ -83,7 +77,7 @@ export class IssuePageQuery {
         listening: isListening(issue),
       };
       const readState = tracking.getReadState(issueId) ?? READ_STATE_READ;
-      const read = scope.kind === "all" ? { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt } : { unread: false, lastTranslatedAt: null };
+      const read = seesReadState(scope) ? { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt } : { unread: false, lastTranslatedAt: null };
       const paused = pause.isPaused();
       if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read, queue: { paused, waiting: false } };
       const translations = new Map(jobs.listTranslationsForIssue(issueId).map((t) => [t.contentId, t]));
