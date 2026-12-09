@@ -1,8 +1,8 @@
 import { createRouter, ErrorComponent, type ErrorComponentProps } from "@tanstack/react-router";
 import { rootRoute, setRootGuard } from "../shared/router/root-route.ts";
-import { setToolGuard, ToolAccessDenied } from "../shared/router/tool-guard.ts";
+import { AdminOnlyDenied, setAdminGuard, setToolGuard, ToolAccessDenied } from "../shared/router/tool-guard.ts";
 import { readSession } from "./identity/session-guard.ts";
-import { toolAccessTarget } from "./identity/tool-access.ts";
+import { adminRouteTarget, toolAccessTarget } from "./identity/tool-access.ts";
 import { sessionGuard } from "./identity/root-guard.ts";
 import { adminRoutes } from "./admin/routes.ts";
 import { identityRoutes } from "./identity/routes.ts";
@@ -22,8 +22,13 @@ setToolGuard(async (toolId, context) => {
   if (toolAccessTarget(toolId, tools, await readSession(context.queryClient)) === "no_access") throw new ToolAccessDenied(toolId);
 });
 
+// Guard trang chỉ admin (061): chạy sau guard theo tool.
+setAdminGuard(async (context) => adminRouteTarget(await readSession(context.queryClient)) === "admin_only");
+
 function RouteError(props: ErrorComponentProps) {
-  return props.error instanceof ToolAccessDenied ? <NoAccessPage toolId={props.error.toolId} /> : <ErrorComponent {...props} />;
+  if (props.error instanceof ToolAccessDenied) return <NoAccessPage toolId={props.error.toolId} />;
+  if (props.error instanceof AdminOnlyDenied) return <NoAccessPage toolId={props.error.toolId} adminOnly />;
+  return <ErrorComponent {...props} />;
 }
 
 export const routeTree = rootRoute.addChildren([...identityRoutes, ...adminRoutes, ...translatorRoutes]);

@@ -1,4 +1,4 @@
-import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
+import type { ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import type { SessionDto } from "./api.ts";
 
 /**
@@ -10,6 +10,17 @@ export function visibleTools(tools: readonly ToolDefinition[], session: SessionD
   if (session.user.role === "admin") return tools;
   const granted = new Set(session.access.tools.map((t) => t.tool));
   return tools.filter((t) => t.system !== true && granted.has(t.id));
+}
+
+/** Mục sidebar của tool hiển thị với người xem (061): member không thấy mục `adminOnly`; chưa biết phiên → giữ hết (fail open). */
+export function visibleNavItems(tool: ToolDefinition, session: SessionDto | null | undefined): readonly ToolNavItem[] {
+  if (session?.state !== "authenticated" || session.user.role === "admin") return tool.nav;
+  return tool.nav.filter((item) => item.adminOnly !== true);
+}
+
+/** Route chỉ admin: member → `"admin_only"`; admin hoặc chưa biết phiên → null (server vẫn chặn). */
+export function adminRouteTarget(session: SessionDto | null | undefined): "admin_only" | null {
+  return session?.state === "authenticated" && session.user.role !== "admin" ? "admin_only" : null;
 }
 
 export type ToolAccessTarget = "no_access";
@@ -33,7 +44,10 @@ export interface NoAccessCopy {
 }
 
 /** Copy chốt ở spec 030 (mục UI). `toolName` = `ToolDefinition.name` của tool bị từ chối (chỉ dùng cho biến thể b). */
-export function noAccessCopy(reason: "no-tools" | "tool", toolName: string): NoAccessCopy {
+export function noAccessCopy(reason: "no-tools" | "tool" | "admin", toolName: string): NoAccessCopy {
+  if (reason === "admin") {
+    return { title: "Không có quyền truy cập", message: "Trang này chỉ dành cho admin. Liên hệ admin nếu bạn cần xem.", hint: `Các trang khác của ${toolName} vẫn dùng bình thường.`, link: "Mở trang Tài khoản" };
+  }
   const hint = "Khi admin đã cấp quyền, tải lại trang này để thấy tool.";
   const link = "Mở trang Tài khoản";
   return reason === "no-tools"

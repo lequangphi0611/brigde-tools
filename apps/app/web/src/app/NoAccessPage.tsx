@@ -8,18 +8,20 @@ import styles from "./NoAccessPage.module.css";
 
 interface NoAccessPageProps {
   readonly toolId: string;
+  /** Trang chỉ admin của tool được cấp (061): biến thể `data-reason="admin"`. */
+  readonly adminOnly?: boolean;
 }
 
 /**
  * Trang "chưa được cấp quyền" (030): route của một tool mà người dùng không thấy. Cùng mẫu `NotFoundPage` (shell đầy đủ, thanh trên
  * trống, URL giữ nguyên). Không gọi API của tool, không vẽ loading.
  */
-export function NoAccessPage({ toolId }: NoAccessPageProps) {
+export function NoAccessPage({ toolId, adminOnly = false }: NoAccessPageProps) {
   const session = useSession();
-  const reason = noAccessReason(tools, session);
+  const reason = adminOnly ? "admin" : noAccessReason(tools, session);
   const copy = noAccessCopy(reason, tools.find((t) => t.id === toolId)?.name ?? toolId);
   return (
-    <PageLayout data-testid="no-access-page" data-reason={reason} {...(reason === "tool" ? { "data-tool": toolId } : {})}>
+    <PageLayout data-testid="no-access-page" data-reason={reason} {...(reason !== "no-tools" ? { "data-tool": toolId } : {})}>
       <PageMessage
         title={copy.title}
         action={

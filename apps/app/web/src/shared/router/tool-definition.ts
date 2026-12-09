@@ -23,6 +23,8 @@ export interface ToolNavItem {
   readonly activeOn: ReadonlyArray<NonNullable<LinkProps["to"]>>;
   /** Hook do tool cung cấp (ADR-0017): `null` = không huy hiệu. Sidebar gọi nó ở mục có trường này. */
   readonly useBadge?: () => NavBadge | null;
+  /** Trang chỉ admin (061): sidebar bỏ mục với member (hook huy hiệu không mount, không poll); route tương ứng gọi `requireAdminPage`. */
+  readonly adminOnly?: true;
 }
 
 /** Một mục trong dropdown chuông: tool dựng sẵn link và nhãn, shell chỉ trình bày. */

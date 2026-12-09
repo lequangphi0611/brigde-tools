@@ -1,7 +1,7 @@
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { NavBadge, ToolDefinition, ToolNavItem } from "../../shared/router/tool-definition.ts";
 import { IconPause, IconWarn } from "../../shared/ui/Icons.tsx";
-import { visibleTools } from "../identity/tool-access.ts";
+import { visibleNavItems, visibleTools } from "../identity/tool-access.ts";
 import { useSession } from "../identity/use-session.ts";
 import { UserBlock } from "../identity/UserBlock.tsx";
 import { Bell } from "./Bell.tsx";
@@ -69,7 +69,8 @@ function NavLinkView({ item, badge }: { readonly item: ToolNavItem; readonly bad
 
 /** Sidebar: thương hiệu + nhóm "Công cụ", mỗi tool hiển thị với người dùng (030) một mục với các trang con. Không có tool nào thì dòng "Không có tool", không chuông, không ô project. */
 export function Sidebar({ tools: allTools }: SidebarProps) {
-  const tools = visibleTools(allTools, useSession());
+  const session = useSession();
+  const tools = visibleTools(allTools, session);
   const bell = tools.find((t) => t.bell !== undefined)?.bell;
   const Header = tools.find((t) => t.sidebarHeader !== undefined)?.sidebarHeader;
   return (
@@ -103,7 +104,7 @@ export function Sidebar({ tools: allTools }: SidebarProps) {
                   {tool.name}
                 </span>
                 <ul className={styles.sub} aria-labelledby={`nav-tool-${tool.id}`}>
-                  {tool.nav.map((item) => (
+                  {visibleNavItems(tool, session).map((item) => (
                     <li key={item.testId}>
                       <NavLink item={item} />
                     </li>

@@ -1,7 +1,7 @@
 import { createRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
-import { requireTool } from "../../shared/router/tool-guard.ts";
+import { requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
 import { AddProjectPage } from "./features/add-project/index.ts";
 import { BacklogPage } from "./features/backlog/index.ts";
 import { InboxPage } from "./features/inbox/index.ts";
@@ -72,9 +72,14 @@ export const projectsRoute = createRoute({
   component: ProjectSwitchPage,
 });
 export const issueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/issues/$id", beforeLoad: requireTranslator, component: IssueRoute });
-export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", beforeLoad: requireTranslator, component: StatusPage });
+/** Trang chỉ admin (061): sau `requireTranslator`, member được dùng translator vẫn thấy trang chưa được cấp quyền biến thể `admin`. */
+const requireTranslatorAdmin = async ({ context }: { readonly context: RouterContext }) => {
+  await requireTranslator({ context });
+  await requireAdminPage("translator", context);
+};
+export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", beforeLoad: requireTranslatorAdmin, component: StatusPage });
 
-export const queueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/queue", validateSearch: z.object({ issue: issueParam }), beforeLoad: requireTranslator, component: QueuePage });
+export const queueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/queue", validateSearch: z.object({ issue: issueParam }), beforeLoad: requireTranslatorAdmin, component: QueuePage });
 
 const backlogSearch = z.object({
   // Giá trị sai → bỏ (dùng mặc định): state = open|closed|all. `project`: link chuyển project như Inbox (048).

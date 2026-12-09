@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
 import type { SessionDto } from "./api.ts";
-import { noAccessCopy, noAccessReason, toolAccessTarget, visibleTools } from "./tool-access.ts";
+import { adminRouteTarget, noAccessCopy, noAccessReason, toolAccessTarget, visibleNavItems, visibleTools } from "./tool-access.ts";
 
 const Icon = () => null;
 const translator: ToolDefinition = { id: "translator", name: "Issue Translator", icon: Icon, nav: [] };
@@ -55,5 +55,33 @@ describe("biến thể trang chưa được cấp quyền", () => {
     expect(noAccessCopy("no-tools", "X")).toMatchObject({ title: "Chưa có tool nào", message: "Tài khoản của bạn chưa được cấp tool nào. Liên hệ admin để được cấp quyền." });
     expect(noAccessCopy("tool", "Issue Translator")).toMatchObject({ title: "Không có quyền truy cập", message: "Bạn chưa được cấp quyền dùng Issue Translator. Liên hệ admin nếu bạn cần dùng." });
     expect(noAccessCopy("tool", "X").link).toBe("Mở trang Tài khoản");
+  });
+});
+
+describe("061 AC-11 mục và guard chỉ admin", () => {
+  const nav = (label: string, adminOnly?: true) => ({ label, icon: Icon, to: "/" as const, testId: label, activeOn: [], ...(adminOnly ? { adminOnly } : {}) });
+  const tool: ToolDefinition = { ...translator, nav: [nav("Inbox"), nav("Backlog"), nav("Hàng đợi", true), nav("Tình trạng", true)] };
+  const labels = (s: SessionDto | null) => visibleNavItems(tool, s).map((i) => i.label);
+  it("admin thấy bốn mục, member chỉ Inbox/Backlog", () => {
+    expect(labels(admin)).toEqual(["Inbox", "Backlog", "Hàng đợi", "Tình trạng"]);
+    expect(labels(member)).toEqual(["Inbox", "Backlog"]);
+  });
+  it("chưa biết phiên: giữ bốn mục (fail open)", () => {
+    expect(labels(null)).toHaveLength(4);
+    expect(labels({ state: "anonymous" })).toHaveLength(4);
+  });
+  it("adminRouteTarget: member admin_only; admin và chưa biết phiên null", () => {
+    expect(adminRouteTarget(member)).toBe("admin_only");
+    expect(adminRouteTarget(admin)).toBeNull();
+    expect(adminRouteTarget(null)).toBeNull();
+    expect(adminRouteTarget({ state: "anonymous" })).toBeNull();
+  });
+  it("copy biến thể admin", () => {
+    expect(noAccessCopy("admin", "Issue Translator")).toEqual({
+      title: "Không có quyền truy cập",
+      message: "Trang này chỉ dành cho admin. Liên hệ admin nếu bạn cần xem.",
+      hint: "Các trang khác của Issue Translator vẫn dùng bình thường.",
+      link: "Mở trang Tài khoản",
+    });
   });
 });

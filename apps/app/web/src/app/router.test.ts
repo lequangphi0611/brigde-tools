@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 import { issuePanelNav } from "../tools/translator/features/issue-reader/index.ts";
-import { ToolAccessDenied } from "../shared/router/tool-guard.ts";
+import { AdminOnlyDenied, ToolAccessDenied } from "../shared/router/tool-guard.ts";
 import { sessionQueryKey } from "./identity/api.ts";
 import { queryClient } from "./query-client.ts";
 import { translatorRoutes } from "../tools/translator/routes.ts";
@@ -122,6 +122,25 @@ describe("guard theo tool (030)", () => {
         fetchSpy.mockRestore();
         queryClient.clear();
       }
+    }
+  });
+
+  it("061: member có translator mở /queue, /status → AdminOnlyDenied; admin qua; member không tool vẫn ToolAccessDenied (thứ tự guard)", async () => {
+    for (const path of ["/queue", "/status", "/queue?issue=I_A"]) {
+      member([{ tool: "translator", projects: ["org:fake/1"] }]);
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      try {
+        const { router } = await load(path);
+        expect(router.state.matches.find((m) => m.status === "error")?.error, path).toBeInstanceOf(AdminOnlyDenied);
+        expect(fetchSpy).not.toHaveBeenCalled();
+      } finally {
+        fetchSpy.mockRestore();
+        queryClient.clear();
+      }
+      member([]);
+      const { router } = await load(path);
+      expect(router.state.matches.find((m) => m.status === "error")?.error, path).toBeInstanceOf(ToolAccessDenied);
+      queryClient.clear();
     }
   });
 
