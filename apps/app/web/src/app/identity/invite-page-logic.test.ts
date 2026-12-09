@@ -27,7 +27,8 @@ describe("059 AC-14 invitePageState", () => {
 describe("059 keepOnSignOut", () => {
   it("chỉ giữ query của link mời", () => {
     expect(keepOnSignOut(["invite", "tok"])).toBe(true);
-    expect(keepOnSignOut(["app", "session"])).toBe(false);
+    expect(keepOnSignOut(["app", "session"])).toBe(true);
+    expect(keepOnSignOut(["app", "setup-info"])).toBe(false);
     expect(keepOnSignOut(["issues"])).toBe(false);
   });
 });

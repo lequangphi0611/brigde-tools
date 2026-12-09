@@ -75,8 +75,9 @@ export function InvitePage() {
     // 401 coi như đã đăng xuất; lỗi khác (mạng) thì ở lại, như UserBlock.
     if (!result.ok && result.status !== 401) return;
     // Xoá dữ liệu của người cũ (trừ link đang xem) trước khi hiện form.
-    client.removeQueries({ predicate: (q) => !keepOnSignOut(q.queryKey) });
+    // Đặt phiên anonymous trước, giữ query phiên (đang có observer) để trang vẽ lại.
     setAnonymous(client);
+    client.removeQueries({ predicate: (q) => !keepOnSignOut(q.queryKey) });
   }
 
   return (
