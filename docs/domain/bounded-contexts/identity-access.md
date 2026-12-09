@@ -159,12 +159,12 @@ Spec: `docs/features/059-invite-signup/spec.md`.
 - `bridge-tools.cmd user list | user reset-password <username> [--yes]` (`pnpm -s service user …` từ thư mục nguồn): lệnh con của CLI `service`, code ở `cli/user/` dưới `apps/app/src` (được import context này; `cli/service/` vẫn không). Mở thẳng `<dataDir>\app.db` khi app chạy hay tắt (WAL, `busy_timeout`), không chạy migration, không ghi `app.log`; in `[user] …`, mật khẩu tạm một dòng `[user] TEMP_PASSWORD`.
 
 ## Màn Thành viên (033, ADR-0035)
-Spec: `docs/features/033-admin-members/spec.md`. Nhiều admin (nâng/hạ, luật admin cuối) tách sang 062.
+Spec: `docs/features/033-admin-members/spec.md`. Nhiều admin (nâng/hạ, luật admin cuối): mục "Nhiều admin (062)" bên dưới.
 
 ### Model
 - `UserAccount` thêm `lockedAt: string | null` (cột `locked_at`, migration `0018`; `null` = không khoá).
 - **Trạng thái tài khoản** `accountStatusOf(account)` (tính, không lưu): `locked` (ưu tiên) | `password_change_required` | `active`.
-- **Thao tác quản trị tài khoản** `memberActionDecision(actorId, target, action)` (thuần), `action` ∈ `set_access` | `lock` | `unlock` | `reset_password` | `change_username`: sửa username luôn được; hành động khác lên chính mình → `cannot_target_self`, lên admin → `target_is_admin` (062 nới).
+- **Thao tác quản trị tài khoản** `memberActionDecision(actor, target, action)` (thuần; chữ ký 062: `actor` là tài khoản người thao tác), `action` ∈ `set_access` | `lock` | `unlock` | `reset_password` | `change_username`: sửa username luôn được; hành động khác lên chính mình → `cannot_target_self`, lên admin → `target_is_admin` (062 nới: chỉ còn cho `set_access`).
 - **Hàng thành viên** (đọc, `ListMembers`): tài khoản + trạng thái + lần đăng nhập cuối (`lastLoginAt`, có từ 0013) + số phiên còn hạn + link nguồn (`invite_signup`, kèm trạng thái link tại `Clock`) + quyền (admin `full`; member kèm tên project qua `GrantableProjectCatalog`).
 
 ### Invariant
@@ -185,8 +185,8 @@ Spec: `docs/features/033-admin-members/spec.md`. Nhiều admin (nâng/hạ, lu�
 - `GET /api/admin/members` (`read`); `PUT /api/admin/members/:id/access`, `POST …/lock`, `POST …/unlock`, `POST …/reset-password`, `PUT …/username` (`write`). `POST /api/session` của tài khoản khoá với mật khẩu đúng → `403 account_locked`.
 - Log `[auth] MEMBER_ACCESS_SET`, `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED`, `PASSWORD_RESET … by=<id>`, `USERNAME_CHANGED`, `LOGIN_FAIL reason=account_locked`; chỉ id, không username, không mật khẩu tạm, không id project.
 
-## Nhiều admin (062, ADR-0036 Proposed)
-Spec: `docs/features/062-multi-admin/spec.md` (draft).
+## Nhiều admin (062, ADR-0036)
+Spec: `docs/features/062-multi-admin/spec.md`. Đã implement; ADR-0036 còn Proposed tới khi story đóng.
 
 ### Model
 - `memberActionDecision(actor, target, action)` nhận **tài khoản người thao tác** `{ id, role, lockedAt }` (đọc trong giao dịch); `action` thêm `promote` | `demote`. Thứ tự: người thao tác không phải admin chưa khoá → `actor_not_admin`; `change_username` → ok; chính mình → `cannot_target_self`; `set_access` lên admin → `target_is_admin`; còn lại ok (khoá/mở/đặt lại/hạ admin khác được).
@@ -197,6 +197,7 @@ Spec: `docs/features/062-multi-admin/spec.md` (draft).
 - Mọi use case ghi của màn Thành viên (`ChangeRole`, `LockAccount`, `UnlockAccount`, `ResetMemberPassword` qua `guard` của `ResetPassword.resetById`, `SetMemberAccess`, `ChangeUsername`) đọc lại người thao tác trong `UnitOfWork`.
 - Nâng: ghi `role = admin` + xoá mọi hàng quyền trong một giao dịch (admin không có hàng quyền). Hạ: `role = member`, không tạo hàng quyền (không tool nào).
 - Đổi vai trò không thu hồi phiên, không đổi khoá, mật khẩu, cờ buộc đổi, username, link nguồn, project đang xem. Không tự hạ, không tự khoá.
+- Web: menu ⋯ có "Nâng lên admin" (hàng member) và "Hạ xuống thành viên" (hàng admin khác), mỗi mục một hộp xác nhận (`RoleConfirm`); `409 last_admin` báo tại hàng; `403 forbidden` (người thao tác vừa bị hạ/khoá) làm web đọc lại phiên.
 - Không đường khôi phục admin nào ngoài admin khác (web) và CLI `user reset-password` (060); member, link mời, CLI không đổi được vai trò.
 - Không event mới.
 

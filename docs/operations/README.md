@@ -133,7 +133,8 @@ Admin mở **Quản trị → Link mời** (`/admin/invites`, chỉ admin thấy
 
 ## Màn Thành viên (033, ADR-0035)
 
-Admin mở **Quản trị → Thành viên** (`/admin/members`) để xem mọi tài khoản (vai trò, trạng thái, vào qua link mời nào, lần đăng nhập cuối) và với từng member, qua menu **⋯** của hàng (mở hộp thoại; 063): **sửa quyền** (tool + project, không đăng xuất người đó), **khoá / mở khoá**, **đặt lại mật khẩu**, **sửa username**. Hàng admin (kể cả của bạn) chỉ sửa được username; nhiều admin tách sang 062.
+Admin mở **Quản trị → Thành viên** (`/admin/members`) để xem mọi tài khoản (vai trò, trạng thái, vào qua link mời nào, lần đăng nhập cuối) và với từng member, qua menu **⋯** của hàng (mở hộp thoại; 063): **sửa quyền** (tool + project, không đăng xuất người đó), **khoá / mở khoá**, **đặt lại mật khẩu**, **sửa username**. Hàng của bạn chỉ sửa được username. Từ 062 có nhiều admin: menu ⋯ còn **Nâng lên admin** (member) / **Hạ xuống thành viên** (admin khác), và admin khoá, mở khoá, đặt lại mật khẩu được admin khác (không tự hạ/khoá mình; luôn còn ít nhất một admin chưa khoá). Nâng xoá quyền tool riêng (admin có mọi quyền); hạ để người đó chưa có tool nào, cấp lại ở Sửa quyền. Không ai bị đăng xuất khi nâng/hạ. Log `[auth] ROLE_CHANGED user=<id> by=<id> from=… to=…`.
+- **Khuyến nghị: luôn có ít nhất 2 admin** để một admin quên mật khẩu thì admin kia đặt lại trên web, không phải ra máy server. Member không có đường nào khôi phục admin.
 
 - **Khoá:** người bị khoá không đăng nhập được (báo "Tài khoản đã bị khoá" chỉ khi mật khẩu đúng) và mọi phiên đăng nhập bị đăng xuất ngay. Quyền, dữ liệu giữ nguyên; mở khoá không cấp phiên. Khoá **không** dừng link mời đã dùng: nếu link còn đang mời, người đó tạo lại được tài khoản mới, nên dừng link ở **Link mời** nếu cần.
 - **Đặt lại mật khẩu trên web:** app tạo mật khẩu tạm, hiện **một lần** trên màn hình (bấm Xong hoặc rời trang là mất; lỡ mất thì đặt lại lần nữa), mật khẩu cũ hết dùng, mọi phiên bị đăng xuất, người đó phải đặt mật khẩu mới ở lần đăng nhập kế tiếp. Tài khoản đang khoá vẫn khoá sau khi đặt lại. Mật khẩu tạm không vào log, response có `Cache-Control: no-store`.
@@ -144,7 +145,7 @@ Admin mở **Quản trị → Thành viên** (`/admin/members`) để xem mọi 
 
 ### Quên mật khẩu
 
-Lối khôi phục luôn có, **chỉ làm trên máy chạy app** (060, ADR-0033). Chạy được khi app đang chạy hay đang tắt; không cần dừng app.
+Lối khôi phục luôn có, **chỉ làm trên máy chạy app** (060, ADR-0033). Admin quên mật khẩu mà còn admin khác chưa khoá: admin kia đặt lại ở Quản trị → Thành viên (062); CLI dưới đây là lối cuối (kể cả khi chỉ còn một admin). Chạy được khi app đang chạy hay đang tắt; không cần dừng app.
 
 ```powershell
 C:\tools\bridge-tools\bridge-tools.cmd user list

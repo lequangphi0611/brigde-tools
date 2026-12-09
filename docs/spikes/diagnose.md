@@ -440,6 +440,7 @@ Thủ công, không chặn merge (AC-25). Máy Windows thật chạy bản 058/0
 | 7 | Đọc `app.log` | Có `[auth] MEMBER_ACCESS_SET`, `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED`, `PASSWORD_RESET`, `USERNAME_CHANGED`, `LOGIN_FAIL reason=account_locked`; không có mật khẩu tạm, username, id project |
 | 8 | `bridge-tools.cmd user list` | Mỗi dòng có `locked=yes\|no` |
 | 9 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 18 > 17), cảnh báo mất dữ liệu như ADR-0027 |
+| 10 (062) | Nâng một member lên admin rồi hạ lại; thử khoá/đặt lại mật khẩu admin thứ hai; đọc `app.log` | Người bị nâng/hạ không bị đăng xuất; không tự hạ/khoá được mình; `app.log` có `[auth] ROLE_CHANGED user=<id> by=<id> from=… to=…` |
 
 ## Kiểm trang tình trạng (009)
 
