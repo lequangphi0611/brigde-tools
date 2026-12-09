@@ -28,19 +28,6 @@ function startInTab(handlers: FeedHandlers): FeedCore {
 }
 
 /**
- * Chờ lần tải đầu của trang xong rồi thêm một nhịp trước khi mở luồng: luồng/worker không tranh băng thông với các request đầu,
- * và tab công cụ đo "mạng rảnh" (Playwright `networkidle`) không bị luồng mở sẵn chặn mãi (request script của SharedWorker và luồng
- * SSE không bao giờ kết thúc). Trong khoảng này poll dự phòng (30 giây, trạng thái `connecting`) lo phần cập nhật.
- */
-export const START_DELAY_AFTER_LOAD_MS = 1200;
-
-function afterPageLoad(fn: () => void): void {
-  const go = (): void => void setTimeout(fn, START_DELAY_AFTER_LOAD_MS);
-  if (document.readyState === "complete") go();
-  else window.addEventListener("load", go, { once: true });
-}
-
-/**
  * Nối luồng đẩy: SharedWorker `bridge-change-feed` (một kết nối cho mọi tab) khi trình duyệt có; không có hoặc worker lỗi
  * khi tải → cùng code chạy ngay trong tab.
  */
@@ -72,7 +59,7 @@ export function connectChangeFeed(handlers: FeedHandlers): FeedConnection {
       fallback();
     }
   };
-  afterPageLoad(start);
+  start();
   return {
     reconnect() {
       if (!started) return; // chưa nối: lần nối đầu đã mang cookie hiện tại
