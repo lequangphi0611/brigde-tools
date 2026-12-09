@@ -133,7 +133,7 @@ Admin mở **Quản trị → Link mời** (`/admin/invites`, chỉ admin thấy
 
 ## Màn Thành viên (033, ADR-0035)
 
-Admin mở **Quản trị → Thành viên** (`/admin/members`) để xem mọi tài khoản (vai trò, trạng thái, vào qua link mời nào, lần đăng nhập cuối) và với từng member: **sửa quyền** (tool + project, không đăng xuất người đó), **khoá / mở khoá**, **đặt lại mật khẩu**, **sửa username**. Hàng admin (kể cả của bạn) chỉ sửa được username; nhiều admin tách sang 062.
+Admin mở **Quản trị → Thành viên** (`/admin/members`) để xem mọi tài khoản (vai trò, trạng thái, vào qua link mời nào, lần đăng nhập cuối) và với từng member, qua menu **⋯** của hàng (mở hộp thoại; 063): **sửa quyền** (tool + project, không đăng xuất người đó), **khoá / mở khoá**, **đặt lại mật khẩu**, **sửa username**. Hàng admin (kể cả của bạn) chỉ sửa được username; nhiều admin tách sang 062.
 
 - **Khoá:** người bị khoá không đăng nhập được (báo "Tài khoản đã bị khoá" chỉ khi mật khẩu đúng) và mọi phiên đăng nhập bị đăng xuất ngay. Quyền, dữ liệu giữ nguyên; mở khoá không cấp phiên. Khoá **không** dừng link mời đã dùng: nếu link còn đang mời, người đó tạo lại được tài khoản mới, nên dừng link ở **Link mời** nếu cần.
 - **Đặt lại mật khẩu trên web:** app tạo mật khẩu tạm, hiện **một lần** trên màn hình (bấm Xong hoặc rời trang là mất; lỡ mất thì đặt lại lần nữa), mật khẩu cũ hết dùng, mọi phiên bị đăng xuất, người đó phải đặt mật khẩu mới ở lần đăng nhập kế tiếp. Tài khoản đang khoá vẫn khoá sau khi đặt lại. Mật khẩu tạm không vào log, response có `Cache-Control: no-store`.

@@ -8,11 +8,13 @@ import { MemberRow } from "./MemberRow.tsx";
 import { useMembers } from "./use-members.ts";
 import styles from "./MembersPage.module.css";
 
-/** `/admin/members`: mọi tài khoản + sửa quyền, khoá/mở, đặt lại mật khẩu, sửa username (033). */
+/** `/admin/members`: mọi tài khoản dạng bảng + thao tác qua menu ⋯ và hộp thoại (033, 063). */
 export function MembersPage() {
   const members = useMembers();
   // Mật khẩu tạm theo id member: sống ở trang (không mất khi danh sách tải lại lúc focus), mất khi rời trang.
   const [temporary, setTemporary] = useState<Readonly<Record<number, string>>>({});
+  const [openMenu, setOpenMenu] = useState<number | null>(null);
+  const setMenu = (id: number, open: boolean): void => setOpenMenu((cur) => (open ? id : cur === id ? null : cur));
   const set = (id: number, password: string): void => setTemporary((cur) => ({ ...cur, [id]: password }));
   const done = (id: number): void =>
     setTemporary((cur) => {
@@ -32,11 +34,32 @@ export function MembersPage() {
           </Notice>
         ) : (
           <>
-            <ul className={styles.list} data-testid="member-list">
-              {(members.data ?? []).map((m) => (
-                <MemberRow key={m.id} member={m} temporaryPassword={temporary[m.id]} onTemporaryPassword={set} onTemporaryPasswordDone={done} />
-              ))}
-            </ul>
+            <table className={styles.table} data-testid="member-list">
+              <caption className="sr-only">{copy.tableCaption}</caption>
+              <colgroup>
+                <col className={styles.cName} />
+                <col className={styles.cStatus} />
+                <col />
+                <col className={styles.cSource} />
+                <col className={styles.cLogin} />
+                <col className={styles.cActions} />
+              </colgroup>
+              <thead className={styles.head}>
+                <tr>
+                  <th scope="col" className="t-label">{copy.columns.username}</th>
+                  <th scope="col" className="t-label">{copy.columns.status}</th>
+                  <th scope="col" className="t-label">{copy.columns.access}</th>
+                  <th scope="col" className="t-label">{copy.columns.source}</th>
+                  <th scope="col" className="t-label">{copy.columns.lastLogin}</th>
+                  <th scope="col" className="sr-only">{copy.columns.actions}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(members.data ?? []).map((m) => (
+                  <MemberRow key={m.id} member={m} temporaryPassword={temporary[m.id]} onTemporaryPassword={set} onTemporaryPasswordDone={done} menuOpen={openMenu === m.id} onMenuOpenChange={setMenu} />
+                ))}
+              </tbody>
+            </table>
             {(members.data ?? []).every((m) => m.role === "admin") ? (
               <Notice testId="member-list-only-self" role="note" title={copy.onlySelfTitle} flush actions={<Link to="/admin/invites" className="t-ui" data-testid="member-list-only-self-link">{copy.onlySelfLink}</Link>}>
                 <p>{copy.onlySelfBody}</p>

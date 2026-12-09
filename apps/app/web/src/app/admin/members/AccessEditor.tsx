@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { Dialog } from "../../../shared/ui/Dialog.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { tools as registry } from "../../tool-registry.ts";
 import { toolDisplayName, type Selection } from "../invites/invite-logic.ts";
@@ -17,7 +18,7 @@ interface AccessEditorProps {
   readonly onError: (status: number, code: string) => void;
 }
 
-/** Vùng "Sửa quyền": bộ chọn project dùng lại từ 058; bỏ hết project = thu hồi translator. */
+/** Hộp thoại "Sửa quyền": bộ chọn project dùng lại từ 058; bỏ hết project = thu hồi translator. */
 export function AccessEditor({ member, onClose, onError }: AccessEditorProps) {
   const catalog = useGrantableTools();
   const save = useSetAccess();
@@ -48,8 +49,8 @@ export function AccessEditor({ member, onClose, onError }: AccessEditorProps) {
 
   const scoped = (catalog.data ?? []).filter((t) => t.scope === "project");
   return (
-    <div className={styles.panel} role="group" aria-labelledby={headingId} data-testid="member-access-editor">
-      <p id={headingId} className="t-body-strong">{copy.accessTitle(member.username)}</p>
+    <Dialog testId="member-access-editor" labelledBy={headingId} wide initialFocus={['input[type="checkbox"]', '[data-testid="member-access-cancel"]']} onDismiss={onClose}>
+      <h2 id={headingId} className={`${styles.title} t-title-section`}>{copy.accessTitle(member.username)}</h2>
       <p className={`${styles.muted} t-meta`}>{copy.accessHint}</p>
       {catalog.isPending ? (
         <p className="t-meta" role="status" data-testid="member-access-loading">{copy.catalogLoading}</p>
@@ -73,8 +74,8 @@ export function AccessEditor({ member, onClose, onError }: AccessEditorProps) {
       {failed ? <p className={`${styles.error} t-meta`} role="alert" data-testid="member-access-error">{copy.accessFailed}</p> : null}
       <div className={styles.actions}>
         <Button variant="primary" data-testid="member-access-save" disabled={save.isPending || catalog.isPending} aria-busy={save.isPending ? "true" : undefined} onClick={submit}>{copy.accessSave}</Button>
-        <Button variant="ghost" data-testid="member-access-cancel" onClick={onClose}>{copy.cancel}</Button>
+        <Button variant="secondary" data-testid="member-access-cancel" onClick={onClose}>{copy.cancel}</Button>
       </div>
-    </div>
+    </Dialog>
   );
 }

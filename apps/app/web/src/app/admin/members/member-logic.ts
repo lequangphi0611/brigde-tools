@@ -14,17 +14,21 @@ export function memberStatusLabel(status: MemberStatus): string {
 
 export const roleLabel = (role: MemberDto["role"]): string => (role === "admin" ? "Admin" : "Thành viên");
 
-/** "Vào qua Link mời #N · tạo dd/MM bởi X · Đang mời" hoặc "Không qua link mời". */
-export function sourceLabel(source: MemberSourceDto | null): string {
-  if (source === null) return copy.noSource;
-  const d = new Date(source.createdAt);
-  const day = Number.isNaN(d.getTime()) ? source.createdAt : `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`;
-  return `Vào qua Link mời #${source.inviteId} · tạo ${day} bởi ${source.createdBy ?? "?"} · ${inviteStatusLabel(source.status)}`;
+const ddMM = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`;
+};
+
+/** Ô "Vào qua": dòng chính "Link mời #N · Đang mời" hoặc "Không qua link mời"; dòng meta "tạo dd/MM bởi X" (chỉ khi qua link). */
+export function sourceCell(source: MemberSourceDto | null): { readonly main: string; readonly detail: string | null } {
+  if (source === null) return { main: copy.noSource, detail: null };
+  return { main: `Link mời #${source.inviteId} · ${inviteStatusLabel(source.status)}`, detail: `tạo ${ddMM(source.createdAt)} bởi ${source.createdBy ?? "?"}` };
 }
 
-export const lastLoginLabel = (iso: string | null): string => (iso === null ? copy.neverLoggedIn : `Đăng nhập lần cuối ${formatTime(iso)}`);
+export const lastLoginCell = (iso: string | null): string => (iso === null ? copy.neverLoggedIn : formatTime(iso));
 
-export const sessionsLabel = (n: number): string => (n === 0 ? copy.noSessions : `${n} phiên đang mở`);
+/** Dòng meta số phiên; không có phiên thì không có dòng. */
+export const sessionsCell = (n: number): string | null => (n === 0 ? null : `${n} phiên đang mở`);
 
 export const lockedAtLabel = (iso: string): string => `Khoá lúc ${formatTime(iso)}`;
 
@@ -39,19 +43,16 @@ export function accessLines(access: MemberAccessDto, toolName: (id: string) => s
   return access.tools.map((t) => `${toolName(t.tool)} · ${t.projects.map(projectLabel).join(", ")}`);
 }
 
-export interface RowActions {
-  readonly editAccess: boolean;
-  readonly lock: boolean;
-  readonly unlock: boolean;
-  readonly resetPassword: boolean;
-  readonly editUsername: boolean;
-}
+export type MemberMenuItem = "edit-access" | "edit-username" | "reset-password" | "lock" | "unlock" | "self-account";
 
-/** Admin và chính mình: chỉ sửa username. Member: đủ bốn thao tác (khoá hoặc mở khoá theo trạng thái) + sửa username. */
-export function rowActions(m: Pick<MemberDto, "role" | "isSelf" | "status">): RowActions {
-  if (m.role === "admin" || m.isSelf) return { editAccess: false, lock: false, unlock: false, resetPassword: false, editUsername: true };
-  const locked = m.status === "locked";
-  return { editAccess: true, lock: !locked, unlock: locked, resetPassword: true, editUsername: true };
+/**
+ * Mục menu ⋯ của hàng, chia nhóm (nhóm cách nhau bằng separator). Admin và chính mình: không có quyền/khoá/đặt lại;
+ * hàng của mình thêm lối tới trang Tài khoản. 062 sẽ thêm nhóm "vai trò" giữa nhóm "sửa" và nhóm "truy cập".
+ */
+export function memberMenu(m: Pick<MemberDto, "role" | "isSelf" | "status">): MemberMenuItem[][] {
+  if (m.isSelf) return [["edit-username", "self-account"]];
+  if (m.role === "admin") return [["edit-username"]];
+  return [["edit-access", "edit-username"], ["reset-password", m.status === "locked" ? "unlock" : "lock"]];
 }
 
 /** Id link nguồn nếu link còn đang mời (khung xác nhận khoá nhắc); không thì `null`. */

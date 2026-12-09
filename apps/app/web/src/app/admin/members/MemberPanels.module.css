@@ -1,5 +1,6 @@
-.panel { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); max-width: var(--measure); }
-.panel p { margin: 0; }
+.form { display: flex; flex-direction: column; gap: var(--space-3); }
+.title { margin: 0; }
+.form p { margin: 0; }
 .muted { color: var(--ink-muted); }
 .actions { display: flex; gap: var(--space-2); align-items: center; padding-top: var(--space-2); flex-wrap: wrap; }
 .error { margin: 0; color: var(--status-failed); }

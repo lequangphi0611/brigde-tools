@@ -1,0 +1,66 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import styles from "./Dialog.module.css";
+
+interface DialogProps {
+  readonly testId: string;
+  readonly labelledBy: string;
+  readonly describedBy?: string;
+  /** Selector (trong hộp) thử lần lượt để focus khi mở; không khớp thì để trình duyệt chọn. */
+  readonly initialFocus?: readonly string[];
+  /** Escape gọi `onDismiss`. `false` (hộp mật khẩu tạm): Escape không đóng, và hộp tự mở lại nếu trình duyệt vẫn đóng. */
+  readonly dismissible?: boolean;
+  readonly onDismiss?: () => void;
+  readonly wide?: boolean;
+  readonly children: ReactNode;
+}
+
+/**
+ * Hộp thoại modal bằng `<dialog>` + `showModal()` (top layer, phần còn lại của trang inert). Có mặt trong DOM = đang mở; cha quyết định
+ * mở/đóng bằng cách render hoặc bỏ. Khác `IssuePanel` (portal + `#root` inert): hộp nằm ngay tại chỗ cha đặt nên locator theo hàng vẫn dùng được.
+ * Bấm nền không đóng. Cha tự trả focus khi đóng.
+ */
+export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dismissible = true, onDismiss, wide = false, children }: DialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const live = useRef({ dismissible, onDismiss });
+  live.current = { dismissible, onDismiss };
+
+  useEffect(() => {
+    const el = ref.current;
+    if (el === null) return;
+    const show = (): void => {
+      if (!el.open) el.showModal();
+    };
+    show();
+    for (const selector of initialFocus) {
+      const target = el.querySelector<HTMLElement>(selector);
+      if (target !== null) {
+        target.focus();
+        break;
+      }
+    }
+    const onCancel = (e: Event): void => {
+      e.preventDefault();
+      if (live.current.dismissible) live.current.onDismiss?.();
+    };
+    // Chrome vẫn có thể đóng hộp ở Escape lần hai dù đã huỷ `cancel`: hộp không đóng được thì mở lại.
+    const onClose = (): void => {
+      if (!live.current.dismissible && el.isConnected) {
+        show();
+      }
+    };
+    el.addEventListener("cancel", onCancel);
+    el.addEventListener("close", onClose);
+    return () => {
+      el.removeEventListener("cancel", onCancel);
+      el.removeEventListener("close", onClose);
+    };
+    // Chỉ chạy lúc mở.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <dialog ref={ref} className={`${styles.dialog} ${wide ? styles.wide : ""}`} aria-labelledby={labelledBy} aria-describedby={describedBy} data-testid={testId}>
+      {children}
+    </dialog>
+  );
+}

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { Dialog } from "../../../shared/ui/Dialog.tsx";
 import type { MemberDto } from "./api.ts";
 import { copy } from "./member-copy.ts";
 import { usernameErrorText } from "./member-logic.ts";
@@ -11,7 +12,7 @@ interface UsernameEditorProps {
   readonly onClose: () => void;
 }
 
-/** Vùng "Sửa username": lỗi hiện ngay trong vùng (không đóng), danh sách được tải lại khi 409/404. */
+/** Hộp thoại "Sửa username": lỗi hiện ngay trong hộp (không đóng), danh sách được tải lại khi 409/404. */
 export function UsernameEditor({ member, onClose }: UsernameEditorProps) {
   const change = useChangeUsername(member.isSelf);
   const [value, setValue] = useState(member.username);
@@ -40,21 +41,9 @@ export function UsernameEditor({ member, onClose }: UsernameEditorProps) {
   };
 
   return (
-    <form
-      className={styles.panel}
-      role="group"
-      aria-labelledby={headingId}
-      noValidate
-      data-testid="member-username-editor"
-      onSubmit={submit}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
-    >
-      <p id={headingId} className="t-body-strong">{copy.usernameTitle(member.username)}</p>
+    <Dialog testId="member-username-editor" labelledBy={headingId} initialFocus={['[data-testid="member-username-input"]']} onDismiss={onClose}>
+    <form className={styles.form} noValidate onSubmit={submit}>
+      <h2 id={headingId} className={`${styles.title} t-title-section`}>{copy.usernameTitle(member.username)}</h2>
       <label className={styles.field}>
         <span className="t-label">{copy.usernameLabel}</span>
         <input
@@ -78,8 +67,9 @@ export function UsernameEditor({ member, onClose }: UsernameEditorProps) {
       ) : null}
       <div className={styles.actions}>
         <Button variant="primary" type="submit" data-testid="member-username-save" disabled={change.isPending} aria-busy={change.isPending ? "true" : undefined}>{copy.usernameSave}</Button>
-        <Button variant="ghost" data-testid="member-username-cancel" onClick={onClose}>{copy.cancel}</Button>
+        <Button variant="secondary" data-testid="member-username-cancel" onClick={onClose}>{copy.cancel}</Button>
       </div>
     </form>
+    </Dialog>
   );
 }

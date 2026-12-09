@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { Dialog } from "../../../shared/ui/Dialog.tsx";
 import type { MemberDto } from "./api.ts";
 import { copy } from "./member-copy.ts";
 import { activeSourceInvite } from "./member-logic.ts";
@@ -9,36 +10,21 @@ import styles from "./MemberPanels.module.css";
 
 interface LockConfirmProps {
   readonly member: MemberDto;
-  readonly id: string;
   readonly onClose: () => void;
   readonly onError: (status: number, code: string) => void;
 }
 
 /** Xác nhận khoá tại hàng (mẫu `invite-stop`); nhắc link nguồn còn đang mời. */
-export function LockConfirm({ member, id, onClose, onError }: LockConfirmProps) {
+export function LockConfirm({ member, onClose, onError }: LockConfirmProps) {
   const lock = useLock();
-  const rootRef = useRef<HTMLDivElement>(null);
   const headingId = useId();
+  const bodyId = useId();
   const inviteId = activeSourceInvite(member);
-  useEffect(() => rootRef.current?.querySelector<HTMLButtonElement>('[data-testid="member-lock-cancel"]')?.focus(), []);
 
   return (
-    <div
-      className={styles.panel}
-      ref={rootRef}
-      id={id}
-      role="group"
-      aria-labelledby={headingId}
-      data-testid="member-lock-group"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
-    >
-      <p id={headingId} className="t-body-strong">{copy.lockTitle(member.username)}</p>
-      <p className={`${styles.muted} t-meta`}>{copy.lockBody}</p>
+    <Dialog testId="member-lock-group" labelledBy={headingId} describedBy={bodyId} initialFocus={['[data-testid="member-lock-cancel"]']} onDismiss={onClose}>
+      <h2 id={headingId} className={`${styles.title} t-title-section`}>{copy.lockTitle(member.username)}</h2>
+      <p id={bodyId} className="t-body">{copy.lockBody}</p>
       {inviteId !== null ? (
         <div className={styles.hintBox} data-testid="member-lock-invite-hint">
           <p className="t-body-strong">{copy.inviteHintTitle(inviteId)}</p>
@@ -65,8 +51,8 @@ export function LockConfirm({ member, id, onClose, onError }: LockConfirmProps) 
         >
           {copy.lockConfirm}
         </Button>
-        <Button variant="ghost" data-testid="member-lock-cancel" onClick={onClose}>{copy.cancel}</Button>
+        <Button variant="secondary" data-testid="member-lock-cancel" onClick={onClose}>{copy.cancel}</Button>
       </div>
-    </div>
+    </Dialog>
   );
 }

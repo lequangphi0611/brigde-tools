@@ -19,7 +19,7 @@ export function PageLayout({ topbar, children, ...rest }: PageLayoutProps) {
 
 /** Tiêu đề trang đặt trong thanh trên (vd. "Inbox"). */
 export function TopbarTitle({ children }: { readonly children: ReactNode }) {
-  return <h1 className={`${styles.title} t-ui`}>{children}</h1>;
+  return <h1 className={`${styles.title} t-ui`} tabIndex={-1}>{children}</h1>;
 }
 
 /** Nhóm điều khiển dồn về mép phải thanh trên. */

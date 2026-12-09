@@ -1,8 +1,23 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sessionQueryKey } from "../../../shared/api/viewer-role.ts";
 import { fetchMembers, membersQueryKey, postLock, postResetPassword, postUnlock, putAccess, putUsername, type MemberDto } from "./api.ts";
 
 export function useMembers() {
+  const client = useQueryClient();
+  // Tải lại khi quay lại cửa sổ/tab. TanStack Query 5 chỉ nghe `visibilitychange` trên `window` (bỏ `focus`), nên nghe thêm ở đây:
+  // `focus` của cửa sổ và `visibilitychange` của tài liệu (giữ danh sách đúng khi admin sửa ở nơi khác, 033/063).
+  useEffect(() => {
+    const reload = (): void => {
+      if (document.visibilityState === "visible") void client.invalidateQueries({ queryKey: membersQueryKey });
+    };
+    window.addEventListener("focus", reload);
+    document.addEventListener("visibilitychange", reload);
+    return () => {
+      window.removeEventListener("focus", reload);
+      document.removeEventListener("visibilitychange", reload);
+    };
+  }, [client]);
   return useQuery({
     queryKey: membersQueryKey,
     queryFn: async ({ signal }): Promise<readonly MemberDto[]> => {

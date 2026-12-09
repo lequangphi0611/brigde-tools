@@ -183,3 +183,11 @@ export const IconLock = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2" />
   </svg>
 );
+
+export const IconMore = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <circle cx="3.5" cy="8" r="0.9" fill="currentColor" />
+    <circle cx="8" cy="8" r="0.9" fill="currentColor" />
+    <circle cx="12.5" cy="8" r="0.9" fill="currentColor" />
+  </svg>
+);

@@ -1,19 +1,24 @@
-.row { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: var(--space-2) var(--space-4); align-items: start; padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle); }
-.status { min-width: 0; }
+.row { border-bottom: 1px solid var(--border-subtle); }
+.row:hover, .active { background: var(--surface-1); }
+.row td { padding: var(--space-2) var(--space-3); vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+.actions { position: relative; text-align: right; }
+.label { display: none; color: var(--ink-muted); }
+.name, .cell, .actions { min-width: 0; }
+.line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-pill); }
 .ok { color: var(--status-ok); background: var(--status-ok-bg); }
 .warning { color: var(--status-warning); background: var(--status-warning-bg); }
 .locked { color: var(--status-paused); background: var(--surface-2); }
-.main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.main p { margin: 0; overflow-wrap: anywhere; }
-.head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .chip { padding: 0 var(--space-2); border-radius: var(--radius-pill); color: var(--ai); background: var(--ai-soft); }
-.line { margin: 0; }
 .meta { color: var(--ink-muted); }
-.actions { display: flex; gap: var(--space-1); align-items: center; flex-wrap: wrap; padding-top: var(--space-1); }
-.actions button[aria-expanded="true"] { background: var(--surface-2); }
-.error { color: var(--status-failed); }
+.access { margin: 0; }
+.error { display: flex; align-items: flex-start; gap: var(--space-1); margin: var(--space-1) 0 0; color: var(--status-failed); }
 
 @media (max-width: 899px) {
-  .row { grid-template-columns: minmax(0, 1fr); }
+  .row { position: relative; display: block; margin-bottom: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .row td { display: block; padding: 0; }
+  .name { padding-right: 40px; padding-bottom: var(--space-1); }
+  .cell { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); padding-top: var(--space-1); }
+  .label { display: block; }
+  .actions { position: absolute; top: var(--space-2); right: var(--space-2); }
 }

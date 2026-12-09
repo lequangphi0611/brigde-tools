@@ -1,14 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
-import { Button } from "../../../shared/ui/Button.tsx";
-import { IconLock } from "../../../shared/ui/Icons.tsx";
+import { useEffect, useRef, useState } from "react";
+import { IconLock, IconWarn } from "../../../shared/ui/Icons.tsx";
+import { MenuButton, MenuItem, MenuSeparator, menuItemClass } from "../../../shared/ui/MenuButton.tsx";
 import { tools as registry } from "../../tool-registry.ts";
 import { toolDisplayName } from "../invites/invite-logic.ts";
 import type { MemberDto } from "./api.ts";
 import { AccessEditor } from "./AccessEditor.tsx";
 import { LockConfirm } from "./LockConfirm.tsx";
 import { copy } from "./member-copy.ts";
-import { accessLines, lastLoginLabel, lockedAtLabel, memberStatusLabel, roleLabel, rowActions, rowErrorText, sessionsLabel, sourceLabel } from "./member-logic.ts";
+import { accessLines, lastLoginCell, lockedAtLabel, memberMenu, memberStatusLabel, roleLabel, rowErrorText, sessionsCell, sourceCell, type MemberMenuItem } from "./member-logic.ts";
 import { ResetConfirm } from "./ResetConfirm.tsx";
 import { TempPasswordResult } from "./TempPasswordResult.tsx";
 import { UsernameEditor } from "./UsernameEditor.tsx";
@@ -23,107 +23,153 @@ interface MemberRowProps {
   readonly temporaryPassword: string | undefined;
   readonly onTemporaryPassword: (id: number, password: string) => void;
   readonly onTemporaryPasswordDone: (id: number) => void;
+  /** Menu ⋯ của hàng này đang mở (trang giữ để mỗi lúc chỉ một menu mở). */
+  readonly menuOpen: boolean;
+  readonly onMenuOpenChange: (id: number, open: boolean) => void;
 }
 
 const statusClass = { active: styles.ok, password_change_required: styles.warning, locked: styles.locked } as const;
+const menuLabel: Record<MemberMenuItem, string> = {
+  "edit-access": copy.buttons.access,
+  "edit-username": copy.buttons.username,
+  "reset-password": copy.buttons.reset,
+  lock: copy.buttons.lock,
+  unlock: copy.buttons.unlock,
+  "self-account": copy.ownPassword,
+};
 
-/** Một tài khoản: thông tin, nút thao tác và (tối đa) một vùng thao tác đang mở. */
-export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTemporaryPasswordDone }: MemberRowProps) {
+/** Một tài khoản: một hàng bảng (thẻ ở màn hẹp), thao tác qua menu ⋯ và hộp thoại đặt trong ô cuối của chính hàng. */
+export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTemporaryPasswordDone, menuOpen, onMenuOpenChange }: MemberRowProps) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  const [unlockedNote, setUnlockedNote] = useState("");
+  const rowRef = useRef<HTMLTableRowElement>(null);
+  const gone = useRef(false);
   const unlock = useUnlock();
   const usernameId = `member-username-${member.id}`;
-  const panelId = useId();
-  const actions = rowActions(member);
-  const locked = temporaryPassword !== undefined;
+  const groups = memberMenu(member);
   const lines = accessLines(member.access, (id) => toolDisplayName(registry, id));
+  const source = sourceCell(member.source);
+  const sessions = sessionsCell(member.activeSessions);
+  const dialogOpen = panel !== null || temporaryPassword !== undefined;
 
-  const toggle = (next: Panel): void => {
-    setRowError(null);
-    setPanel((cur) => (cur === next ? null : next));
-  };
+  const focusActions = (): void => rowRef.current?.querySelector<HTMLElement>('[data-testid="member-actions"]')?.focus();
+  // Hộp đóng (mọi lý do; đặt lại → kết quả không tính vì hộp kết quả mở ngay) → trả focus về nút ⋯; hàng không còn → h1.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !dialogOpen && !gone.current) focusActions();
+    wasOpen.current = dialogOpen;
+  }, [dialogOpen]);
+
   const close = (): void => setPanel(null);
-  const fail = (status: number, code: string): void => setRowError(rowErrorText(status, code));
-  const button = (testId: string, label: string, next: Panel) => (
-    <Button
-      variant="ghost"
-      data-testid={testId}
-      aria-describedby={usernameId}
-      aria-expanded={panel === next}
-      aria-controls={panel === next ? panelId : undefined}
-      disabled={locked}
-      onClick={() => toggle(next)}
-    >
-      {label}
-    </Button>
-  );
+  const fail = (status: number, code: string): void => {
+    setRowError(rowErrorText(status, code));
+    if (status === 404 || code === "member_not_found") {
+      gone.current = true;
+      document.querySelector<HTMLElement>("h1")?.focus();
+    }
+  };
+
+  const choose = (item: MemberMenuItem): void => {
+    onMenuOpenChange(member.id, false);
+    setRowError(null);
+    if (item === "edit-access") setPanel("access");
+    else if (item === "edit-username") setPanel("username");
+    else if (item === "reset-password") setPanel("reset");
+    else if (item === "lock") setPanel("lock");
+    else if (item === "unlock") {
+      unlock.mutate(member.id, {
+        onSuccess: () => {
+          setUnlockedNote(copy.unlocked(member.username));
+          focusActions();
+        },
+        onError: (e) => fail((e as { status?: number }).status ?? 0, (e as { code?: string }).code ?? "network"),
+      });
+    }
+  };
+
+  const label = (text: string) => <span className={`${styles.label} t-label`}>{text}</span>;
 
   return (
-    <li className={styles.row} data-testid="member-row" data-member-id={String(member.id)} data-role={member.role} data-status={member.status}>
-      <div className={styles.status}>
-        <span className={`${styles.badge} ${statusClass[member.status]} t-label`} data-testid="member-status">
-          {member.status === "locked" ? <IconLock size={12} /> : null}
-          {memberStatusLabel(member.status)}
-        </span>
-      </div>
-      <div className={styles.main}>
-        <p className={styles.head}>
+    <tr ref={rowRef} className={`${styles.row} ${menuOpen ? styles.active : ""}`} data-testid="member-row" data-member-id={String(member.id)} data-role={member.role} data-status={member.status}>
+      <td className={styles.name}>
+        <div className={styles.line}>
           <span id={usernameId} className="t-body-strong" data-testid="member-username">{member.username}</span>
           {member.isSelf ? <span className={`${styles.chip} t-label`} data-testid="member-self">{copy.you}</span> : null}
-          <span className="t-meta" data-testid="member-role">{roleLabel(member.role)}</span>
-        </p>
-        <div className="t-body" data-testid="member-access">
+        </div>
+        <div className={`${styles.meta} t-meta`} data-testid="member-role">{roleLabel(member.role)}</div>
+        {rowError !== null ? (
+          <p className={`${styles.error} t-meta`} role="alert" data-testid="member-row-error">
+            <IconWarn size={12} />
+            {rowError}
+          </p>
+        ) : null}
+      </td>
+      <td className={styles.cell}>
+        {label(copy.columns.status)}
+        <div>
+          <span className={`${styles.badge} ${statusClass[member.status]} t-label`} data-testid="member-status">
+            {member.status === "locked" ? <IconLock size={12} /> : null}
+            {memberStatusLabel(member.status)}
+          </span>
+          {member.lockedAt !== null ? <div className={`${styles.meta} t-meta`} data-testid="member-locked-at">{lockedAtLabel(member.lockedAt)}</div> : null}
+        </div>
+      </td>
+      <td className={styles.cell}>
+        {label(copy.columns.access)}
+        <div className="t-meta" data-testid="member-access">
           {lines.map((line) => (
-            <p key={line} className={styles.line}>{line}</p>
+            <p key={line} className={styles.access}>{line}</p>
           ))}
         </div>
-        <p className={`${styles.meta} t-meta`} data-testid="member-source">{sourceLabel(member.source)}</p>
-        <p className={`${styles.meta} t-meta`}>
-          <span data-testid="member-last-login">{lastLoginLabel(member.lastLoginAt)}</span>
-          {" · "}
-          <span data-testid="member-sessions">{sessionsLabel(member.activeSessions)}</span>
-          {member.lockedAt !== null ? (
-            <>
-              {" · "}
-              <span data-testid="member-locked-at">{lockedAtLabel(member.lockedAt)}</span>
-            </>
-          ) : null}
-        </p>
-        <div className={styles.actions}>
-          {actions.editAccess ? button("member-edit-access", copy.buttons.access, "access") : null}
-          {actions.editUsername ? button("member-edit-username", copy.buttons.username, "username") : null}
-          {actions.resetPassword ? button("member-reset-password", copy.buttons.reset, "reset") : null}
-          {actions.lock ? button("member-lock", copy.buttons.lock, "lock") : null}
-          {actions.unlock ? (
-            <Button
-              variant="ghost"
-              data-testid="member-unlock"
-              aria-describedby={usernameId}
-              disabled={locked || unlock.isPending}
-              onClick={() => {
-                setRowError(null);
-                unlock.mutate(member.id, { onError: (e) => fail((e as { status?: number }).status ?? 0, (e as { code?: string }).code ?? "network") });
-              }}
-            >
-              {copy.buttons.unlock}
-            </Button>
-          ) : null}
-          {member.isSelf ? (
-            <span className="t-meta" data-testid="member-self-account">
-              {copy.ownPassword}{" "}
-              <Link to="/account">{copy.ownPasswordLink}</Link>.
-            </span>
-          ) : null}
+      </td>
+      <td className={styles.cell}>
+        {label(copy.columns.source)}
+        <div>
+          <div className="t-meta" data-testid="member-source">{source.main}</div>
+          {source.detail !== null ? <div className={`${styles.meta} t-meta`} data-testid="member-source-detail">{source.detail}</div> : null}
         </div>
-        {rowError !== null ? <p className={`${styles.error} t-meta`} role="alert" data-testid="member-row-error">{rowError}</p> : null}
+      </td>
+      <td className={styles.cell}>
+        {label(copy.columns.lastLogin)}
+        <div>
+          <div className="t-meta" data-testid="member-last-login">{lastLoginCell(member.lastLoginAt)}</div>
+          {sessions !== null ? <div className={`${styles.meta} t-meta`} data-testid="member-sessions">{sessions}</div> : null}
+        </div>
+      </td>
+      <td className={styles.actions}>
+        <MenuButton
+          idBase={`member-${member.id}`}
+          label={copy.actionsLabel(member.username)}
+          buttonTestId="member-actions"
+          menuTestId="member-actions-menu"
+          open={menuOpen}
+          onOpenChange={(open) => onMenuOpenChange(member.id, open)}
+        >
+          {groups.map((group, i) => (
+            <div key={group.join()} role="none">
+              {i > 0 ? <MenuSeparator /> : null}
+              {group.map((item) =>
+                item === "self-account" ? (
+                  <Link key={item} to="/account" role="menuitem" tabIndex={-1} className={`${menuItemClass} t-ui`} data-testid="member-self-account" onClick={() => onMenuOpenChange(member.id, false)}>
+                    {menuLabel[item]}
+                  </Link>
+                ) : (
+                  <MenuItem key={item} data-testid={`member-${item}`} onClick={() => choose(item)}>{menuLabel[item]}</MenuItem>
+                ),
+              )}
+            </div>
+          ))}
+        </MenuButton>
+        <span className="sr-only" role="status" data-testid="member-actions-status">{unlockedNote}</span>
+        {panel === "access" ? <AccessEditor member={member} onClose={close} onError={fail} /> : null}
+        {panel === "lock" ? <LockConfirm member={member} onClose={close} onError={fail} /> : null}
+        {panel === "reset" ? <ResetConfirm member={member} onClose={close} onTemporaryPassword={(p) => onTemporaryPassword(member.id, p)} onError={fail} /> : null}
+        {panel === "username" ? <UsernameEditor member={member} onClose={close} /> : null}
         {temporaryPassword !== undefined ? (
           <TempPasswordResult username={member.username} password={temporaryPassword} onDone={() => onTemporaryPasswordDone(member.id)} />
         ) : null}
-        {panel === "access" ? <div id={panelId}><AccessEditor member={member} onClose={close} onError={fail} /></div> : null}
-        {panel === "lock" ? <LockConfirm member={member} id={panelId} onClose={close} onError={fail} /> : null}
-        {panel === "reset" ? <ResetConfirm member={member} id={panelId} onClose={close} onTemporaryPassword={(p) => onTemporaryPassword(member.id, p)} onError={fail} /> : null}
-        {panel === "username" ? <div id={panelId}><UsernameEditor member={member} onClose={close} /></div> : null}
-      </div>
-    </li>
+      </td>
+    </tr>
   );
 }

@@ -1,0 +1,5 @@
+.dialog { width: 480px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; margin: auto; padding: var(--space-6); box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); color: var(--ink); box-shadow: none; }
+.dialog[open] { display: flex; flex-direction: column; gap: var(--space-3); }
+.dialog::backdrop { background: var(--scrim); }
+.wide { width: 560px; }
+.dialog p { margin: 0; }

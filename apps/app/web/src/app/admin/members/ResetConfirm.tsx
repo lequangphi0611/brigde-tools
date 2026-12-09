@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
+import { Dialog } from "../../../shared/ui/Dialog.tsx";
 import type { MemberDto } from "./api.ts";
 import { copy } from "./member-copy.ts";
 import { useResetPassword } from "./use-members.ts";
@@ -7,7 +8,6 @@ import styles from "./MemberPanels.module.css";
 
 interface ResetConfirmProps {
   readonly member: MemberDto;
-  readonly id: string;
   readonly onClose: () => void;
   /** Mật khẩu tạm nhận được: cha giữ theo id member (không mất khi danh sách tải lại). */
   readonly onTemporaryPassword: (password: string) => void;
@@ -15,29 +15,15 @@ interface ResetConfirmProps {
 }
 
 /** Xác nhận đặt lại mật khẩu tại hàng; tài khoản đang khoá được báo "vẫn khoá sau khi đặt lại". */
-export function ResetConfirm({ member, id, onClose, onTemporaryPassword, onError }: ResetConfirmProps) {
+export function ResetConfirm({ member, onClose, onTemporaryPassword, onError }: ResetConfirmProps) {
   const reset = useResetPassword();
-  const rootRef = useRef<HTMLDivElement>(null);
   const headingId = useId();
-  useEffect(() => rootRef.current?.querySelector<HTMLButtonElement>('[data-testid="member-reset-cancel"]')?.focus(), []);
+  const bodyId = useId();
 
   return (
-    <div
-      ref={rootRef}
-      className={styles.panel}
-      id={id}
-      role="group"
-      aria-labelledby={headingId}
-      data-testid="member-reset-group"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
-    >
-      <p id={headingId} className="t-body-strong">{copy.resetTitle(member.username)}</p>
-      <p className={`${styles.muted} t-meta`}>{copy.resetBody}</p>
+    <Dialog testId="member-reset-group" labelledBy={headingId} describedBy={bodyId} initialFocus={['[data-testid="member-reset-cancel"]']} onDismiss={onClose}>
+      <h2 id={headingId} className={`${styles.title} t-title-section`}>{copy.resetTitle(member.username)}</h2>
+      <p id={bodyId} className="t-body">{copy.resetBody}</p>
       {member.status === "locked" ? <p className={`${styles.muted} t-meta`} data-testid="member-reset-locked-note">{copy.resetLockedNote}</p> : null}
       <div className={styles.actions}>
         <Button
@@ -61,8 +47,8 @@ export function ResetConfirm({ member, id, onClose, onTemporaryPassword, onError
         >
           {copy.resetConfirm}
         </Button>
-        <Button variant="ghost" data-testid="member-reset-cancel" onClick={onClose}>{copy.cancel}</Button>
+        <Button variant="secondary" data-testid="member-reset-cancel" onClick={onClose}>{copy.cancel}</Button>
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GrantableToolDto } from "../invites/api.ts";
 import type { MemberAccessDto, MemberDto } from "./api.ts";
 import {
-  accessBody, accessLines, accessToSelection, activeSourceInvite, lastLoginLabel, memberStatusLabel, pickerProjects, rowActions, rowErrorText, sessionsLabel, sourceLabel, usernameErrorText,
+  accessBody, accessLines, accessToSelection, activeSourceInvite, lastLoginCell, memberMenu, memberStatusLabel, pickerProjects, rowErrorText, sessionsCell, sourceCell, usernameErrorText,
 } from "./member-logic.ts";
 
 const granted: MemberAccessDto = {
@@ -14,21 +14,24 @@ const member = (over: Partial<MemberDto> = {}): MemberDto => ({
   lastLoginAt: null, activeSessions: 0, isSelf: false, source: null, access: granted, ...over,
 });
 
-describe("033 AC-14 logic thuần màn Thành viên", () => {
-  it("nhãn trạng thái, lần đăng nhập cuối, số phiên", () => {
+describe("033/063 logic thuần màn Thành viên", () => {
+  it("nhãn trạng thái", () => {
     expect(["active", "locked", "password_change_required"].map((s) => memberStatusLabel(s as MemberDto["status"]))).toEqual(["Đang hoạt động", "Đã khoá", "Chờ đổi mật khẩu"]);
-    expect(lastLoginLabel(null)).toBe("Chưa đăng nhập");
-    expect(lastLoginLabel("2026-12-10T02:00:00.000Z")).toMatch(/^Đăng nhập lần cuối \d/);
-    expect(sessionsLabel(0)).toBe("Không có phiên nào");
-    expect(sessionsLabel(2)).toBe("2 phiên đang mở");
   });
 
-  it("nhãn link nguồn", () => {
-    expect(sourceLabel(null)).toBe("Không qua link mời");
+  it("063 AC-3 nhãn ô: vào qua, đăng nhập cuối, phiên", () => {
+    expect(sourceCell(null)).toEqual({ main: "Không qua link mời", detail: null });
     const src = { inviteId: 3, createdAt: "2026-12-10T05:00:00.000Z", createdBy: "fake-user", status: "active" as const };
-    expect(sourceLabel(src)).toMatch(/^Vào qua Link mời #3 · tạo \d\d\/\d\d bởi fake-user · Đang mời$/);
-    expect(sourceLabel({ ...src, status: "stopped", createdBy: null })).toMatch(/bởi \? · Đã dừng$/);
-    expect(sourceLabel({ ...src, status: "expired" })).toMatch(/Hết hạn$/);
+    const active = sourceCell(src);
+    expect(active.main).toBe("Link mời #3 · Đang mời");
+    expect(active.detail).toMatch(/^tạo \d\d\/\d\d bởi fake-user$/);
+    expect(sourceCell({ ...src, status: "stopped" }).main).toBe("Link mời #3 · Đã dừng");
+    expect(sourceCell({ ...src, status: "expired" }).main).toBe("Link mời #3 · Hết hạn");
+    expect(sourceCell({ ...src, createdBy: null }).detail).toMatch(/bởi \?$/);
+    expect(lastLoginCell(null)).toBe("Chưa đăng nhập");
+    expect(lastLoginCell("2026-12-10T02:00:00.000Z")).toMatch(/\d{2}:\d{2}/);
+    expect(sessionsCell(0)).toBeNull();
+    expect(sessionsCell(2)).toBe("2 phiên đang mở");
   });
 
   it("dòng quyền", () => {
@@ -38,13 +41,14 @@ describe("033 AC-14 logic thuần màn Thành viên", () => {
     expect(accessLines(granted, name)).toEqual(["Issue Translator · Fake Project, old/9 (đã thôi theo dõi)"]);
   });
 
-  it("thao tác của hàng", () => {
-    expect(rowActions(member())).toEqual({ editAccess: true, lock: true, unlock: false, resetPassword: true, editUsername: true });
-    expect(rowActions(member({ status: "locked" }))).toEqual({ editAccess: true, lock: false, unlock: true, resetPassword: true, editUsername: true });
-    const onlyName = { editAccess: false, lock: false, unlock: false, resetPassword: false, editUsername: true };
-    expect(rowActions(member({ role: "admin", isSelf: true }))).toEqual(onlyName);
-    expect(rowActions(member({ role: "admin" }))).toEqual(onlyName);
-    expect(rowActions(member({ isSelf: true }))).toEqual(onlyName);
+  it("063 AC-1 mục menu theo hàng", () => {
+    const common = [["edit-access", "edit-username"], ["reset-password", "lock"]];
+    expect(memberMenu(member())).toEqual(common);
+    expect(memberMenu(member({ status: "password_change_required" }))).toEqual(common);
+    expect(memberMenu(member({ status: "locked" }))).toEqual([["edit-access", "edit-username"], ["reset-password", "unlock"]]);
+    expect(memberMenu(member({ role: "admin", isSelf: true }))).toEqual([["edit-username", "self-account"]]);
+    expect(memberMenu(member({ role: "admin" }))).toEqual([["edit-username"]]);
+    expect(memberMenu(member({ isSelf: true }))).toEqual([["edit-username", "self-account"]]);
   });
 
   it("link nguồn đang mời → nhắc khi khoá", () => {
