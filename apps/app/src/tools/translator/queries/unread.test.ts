@@ -77,9 +77,9 @@ describe("IssueListQuery / IssuePageQuery mở rộng read state (006b)", () => 
     tracking.saveIssue(issue("B", { ghUpdatedAt: at(-10) }));
     for (const id of ["A", "B"]) tracking.saveProjectIssue({ projectId: "p", issueId: id, closed: false, onBoard: true });
     tracking.updateReadState("A", { unreadSince: at(1), lastTranslatedAt: at(1) });
-    const rows = list.list({ viewer: "local" }).issues;
+    const rows = list.list({ viewer: "local", scope: { kind: "all" } }).issues;
     expect(rows.map((r) => [r.id, r.unread, r.lastTranslatedAt])).toEqual([["A", true, at(1)], ["B", false, null]]);
-    expect(page.get("A")?.read).toEqual({ unread: true, lastTranslatedAt: at(1) });
-    expect(page.get("B")?.read).toEqual({ unread: false, lastTranslatedAt: null });
+    expect(page.get("A", { kind: "all" })?.read).toEqual({ unread: true, lastTranslatedAt: at(1) });
+    expect(page.get("B", { kind: "all" })?.read).toEqual({ unread: false, lastTranslatedAt: null });
   });
 });

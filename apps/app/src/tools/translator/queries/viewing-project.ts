@@ -1,6 +1,8 @@
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
-import { resolveViewingProject } from "../contexts/tracking/domain/viewing-project.ts";
+import type { ProjectScope } from "../../../shared/project-scope.ts";
+import { seesReadState } from "../contexts/tracking/domain/issue-scope.ts";
+import { resolveViewingProject, viewableProjects } from "../contexts/tracking/domain/viewing-project.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
 import { projectInfo, type ProjectInfo } from "./project-info.ts";
@@ -22,11 +24,11 @@ export interface ViewingProjectView {
 export class ViewingProjectQuery {
   constructor(private readonly deps: { tracking: TrackingRepository; unitOfWork: UnitOfWork }) {}
 
-  get(input: { viewer: ViewerId }): ViewingProjectView {
+  get(input: { viewer: ViewerId; scope: ProjectScope }): ViewingProjectView {
     const { tracking, unitOfWork } = this.deps;
     return unitOfWork.run((): ViewingProjectView => {
-      const active = tracking.listProjects();
-      const unread = tracking.countUnreadByProject();
+      const active = viewableProjects(tracking.listProjects(), input.scope);
+      const unread = seesReadState(input.scope) ? tracking.countUnreadByProject() : new Map<string, number>();
       const selected = resolveViewingProject(tracking.getViewingProject(input.viewer), active);
       const withUnread = (p: TrackedProject): ViewingProjectInfo => ({ ...projectInfo(p), unreadCount: unread.get(p.id) ?? 0 });
       return { project: selected ? withUnread(selected) : null, projects: active.map(withUnread) };

@@ -9,6 +9,8 @@ export interface LifecycleDeps {
   readonly scheduler?: { start(): void; stop(): void };
   /** Kiểm môi trường (009, chỉ nhánh thật): chạy một lần sau `scheduler.start()`, không chờ. Việc in `[check]` do `checkEnvironment` lo (một chỗ); lifecycle chỉ truyền `shouldLog` để không in sau khi bắt đầu tắt. */
   readonly checkEnvironment?: (options: { shouldLog: () => boolean }) => Promise<unknown>;
+  /** Trạm đẩy (052): đóng mọi luồng SSE trước khi đóng server HTTP để `server.close()` không chờ treo. */
+  readonly pushHub?: { closeAll(): void };
   readonly storage: { close(): void };
   /** Khoá một instance (007a, chỉ nhánh thật); nhả sau khi đóng DB. */
   readonly instanceLock?: { release(): void };
@@ -62,6 +64,7 @@ export function createLifecycle(options: LifecycleOptions): Lifecycle {
     };
     const finish = () => {
       if (announceStop && deps.translationWorker) swallow(() => log(formatQueueStopLine({ running: deps.translationWorker!.running() })));
+      swallow(() => deps.pushHub?.closeAll());
       swallow(closeServer);
       swallow(() => deps.storage.close());
       swallow(() => deps.instanceLock?.release());

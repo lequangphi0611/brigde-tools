@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { isAbsoluteFor } from "./data-dir.ts";
+import { parseLanConfig, type NetworkMode } from "./network-mode.ts";
 
 /** Cấu hình app ở `<dataDir>/config.json` (005c); từ 013a là một nguồn nhập project, bảng `tracked_project` là nguồn sự thật. */
 export const CONFIG_FILE_NAME = "config.json";
@@ -34,6 +35,8 @@ export interface AppConfig {
     readonly retryBaseDelaySec: number;
     readonly retryMaxDelaySec: number;
   };
+  /** Chế độ mạng (032): khoá `lan`; thiếu hoặc `enabled: false` → loopback. Đọc một lần khi khởi động. */
+  readonly network: NetworkMode;
 }
 
 export type AppConfigError =
@@ -67,6 +70,8 @@ const schema = z.object({
   pollIntervalMin: z.number().int().min(1).max(60).default(5),
   claudeCliConfig: z.string().min(1).optional(),
   translationQueue: translationQueueSchema.prefault({}),
+  // 032: kiểm riêng ở `parseLanConfig` để field lỗi chính xác (`lan.hosts.<i>`).
+  lan: z.unknown().optional(),
 });
 
 export interface LoadAppConfigOptions {
@@ -109,6 +114,8 @@ export function loadAppConfig(options: LoadAppConfigOptions): AppConfigResult {
     if (seen.has(key)) return { ok: false, error: { code: "config_invalid", field: `projects.${i}` } };
     seen.add(key);
   }
+  const lan = parseLanConfig(d.lan);
+  if (!lan.ok) return { ok: false, error: { code: "config_invalid", field: lan.field } };
   const platform = options.platform ?? process.platform;
   const claude = d.claudeCliConfig ?? options.defaultClaudeCliConfig ?? DEFAULT_CLAUDE_CLI_CONFIG;
   return {
@@ -117,6 +124,7 @@ export function loadAppConfig(options: LoadAppConfigOptions): AppConfigResult {
       projects,
       pollIntervalMin: d.pollIntervalMin,
       translationQueue: d.translationQueue,
+      network: lan.mode,
       // Đường dẫn tương đối tính từ dataDir (không phụ thuộc cwd).
       claudeCliConfig: isAbsoluteFor(platform, claude) ? claude : (platform === "win32" ? path.win32 : path.posix).resolve(options.dataDir, claude),
     },

@@ -74,7 +74,7 @@ function seed() {
 describe("010 AC-2 IssueListQuery.list", () => {
   it("mặc định (chưa chọn): project seq nhỏ nhất; issue mở đã tải, mới cập nhật trước; không C, E, R, Z; counts, filter", () => {
     seed();
-    const v = query.list({ viewer: V });
+    const v = query.list({ viewer: V, scope: { kind: "all" } });
     expect(ids(v)).toEqual(["A", "D"]);
     expect(v.counts).toEqual({ open: 2, closed: 1 });
     expect(v.total).toBe(2);
@@ -82,69 +82,69 @@ describe("010 AC-2 IssueListQuery.list", () => {
     expect(v.filter).toEqual({ state: "open", project: 1, q: null });
     expect(v.projects.map((p) => p.seq)).toEqual([1, 2]);
     expect(v.issues[0]).toMatchObject({ id: "A", repo: "acme/web", number: 12, titleSource: "ログイン画面が崩れる", titleTranslation: { text: "Màn hình đăng nhập bị vỡ", stale: false } });
-    expect(query.list({ viewer: V })).toEqual(v);
+    expect(query.list({ viewer: V, scope: { kind: "all" } })).toEqual(v);
   });
 
   it("state closed / all", () => {
     seed();
-    expect(ids(query.list({ viewer: V, state: "closed" }))).toEqual(["C"]);
-    expect(ids(query.list({ viewer: V, state: "all" }))).toEqual(["A", "D", "C"]);
+    expect(ids(query.list({ viewer: V, scope: { kind: "all" }, state: "closed" }))).toEqual(["C"]);
+    expect(ids(query.list({ viewer: V, scope: { kind: "all" }, state: "all" }))).toEqual(["A", "D", "C"]);
   });
 
   it("048 AC-4 project đang xem: chọn P2; P2 bị bỏ thì rơi về P1 và GET không ghi; không có project nào", () => {
     seed();
     tracking.saveViewingProject(V, P2, T);
-    const v = query.list({ viewer: V });
+    const v = query.list({ viewer: V, scope: { kind: "all" } });
     expect(v.project?.seq).toBe(2);
     expect(v.filter.project).toBe(2);
     expect(ids(v)).toEqual(["A", "K"]);
-    expect(query.list({ viewer: "u-khac" }).project?.seq).toBe(1);
+    expect(query.list({ viewer: "u-khac", scope: { kind: "all" } }).project?.seq).toBe(1);
     db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run(T, P2);
-    expect(query.list({ viewer: V }).project?.seq).toBe(1);
+    expect(query.list({ viewer: V, scope: { kind: "all" } }).project?.seq).toBe(1);
     expect(tracking.getViewingProject(V)).toBe(P2);
-    expect(query.list({ viewer: V, project: 9 })).toMatchObject({ project: null, issues: [], counts: { open: 0, closed: 0 }, filter: { project: 9 } });
+    expect(query.list({ viewer: V, scope: { kind: "all" }, project: 9 })).toMatchObject({ project: null, issues: [], counts: { open: 0, closed: 0 }, filter: { project: 9 } });
     expect(tracking.getViewingProject(V)).toBe(P2);
     db.raw.prepare("UPDATE tracked_project SET removed_at = ?").run(T);
-    expect(query.list({ viewer: V })).toMatchObject({ project: null, projects: [], issues: [], filter: { project: null } });
+    expect(query.list({ viewer: V, scope: { kind: "all" } })).toMatchObject({ project: null, projects: [], issues: [], filter: { project: null } });
   });
 
   it("lọc project theo onBoard của project đang theo dõi", () => {
     seed();
-    const p1 = query.list({ viewer: V, project: 1 });
+    const p1 = query.list({ viewer: V, scope: { kind: "all" }, project: 1 });
     expect(ids(p1)).toEqual(["A", "D"]);
     expect(p1.counts).toEqual({ open: 2, closed: 1 });
     expect(p1.project).toMatchObject({ seq: 1, title: "Board 1", owner: "fake", ownerType: "org", number: 1 });
-    expect(ids(query.list({ viewer: V, project: 2 }))).toEqual(["A", "K"]);
+    expect(ids(query.list({ viewer: V, scope: { kind: "all" }, project: 2 }))).toEqual(["A", "K"]);
     for (const project of [3, 9]) {
-      const v = query.list({ viewer: V, project });
+      const v = query.list({ viewer: V, scope: { kind: "all" }, project });
       expect(v).toMatchObject({ project: null, issues: [], total: 0, counts: { open: 0, closed: 0 }, filter: { project } });
     }
   });
 
   it("tìm theo số: #12 → hai repo; repo#số; 12 đặt khớp số trước", () => {
     seed();
-    expect(ids(query.list({ viewer: V, q: "#12" }))).toEqual(["A"]);
-    expect(ids(query.list({ viewer: V, project: 2, q: "#12" }))).toEqual(["A", "K"]);
-    expect(ids(query.list({ viewer: V, project: 2, q: "acme/api#12" }))).toEqual(["K"]);
+    expect(ids(query.list({ viewer: V, scope: { kind: "all" }, q: "#12" }))).toEqual(["A"]);
+    expect(ids(query.list({ viewer: V, scope: { kind: "all" }, project: 2, q: "#12" }))).toEqual(["A", "K"]);
+    expect(ids(query.list({ viewer: V, scope: { kind: "all" }, project: 2, q: "acme/api#12" }))).toEqual(["K"]);
     addIssue("M", { updatedAt: "2026-12-01T04:00:00Z", number: 40 });
     setTitle("M", "12月の障害");
     onBoard(P1, "M");
-    expect(ids(query.list({ viewer: V, q: "12" }))).toEqual(["A", "M"]);
-    expect(query.list({ viewer: V, q: "  #12 " }).filter.q).toBe("#12");
+    expect(ids(query.list({ viewer: V, scope: { kind: "all" }, q: "12" }))).toEqual(["A", "M"]);
+    expect(query.list({ viewer: V, scope: { kind: "all" }, q: "  #12 " }).filter.q).toBe("#12");
   });
 
   it("tìm theo bản dịch title, kể cả bản dịch cũ (stale)", () => {
     seed();
-    expect(ids(query.list({ viewer: V, q: "đăng nhập" }))).toEqual(["A"]);
+    expect(ids(query.list({ viewer: V, scope: { kind: "all" }, q: "đăng nhập" }))).toEqual(["A"]);
     setTitle("A", "ログイン画面が大きく崩れる"); // nguồn đổi → bản dịch stale
-    const v = query.list({ viewer: V, q: "đăng nhập" });
+    const v = query.list({ viewer: V, scope: { kind: "all" }, q: "đăng nhập" });
     expect(ids(v)).toEqual(["A"]);
     expect(v.issues[0]!.titleTranslation?.stale).toBe(true);
   });
 
   it("counts tính sau tìm, trước lọc trạng thái", () => {
     seed();
-    const v = query.list({ viewer: V, q: "閉じた", state: "open" });
+    const v = query.list({ viewer: V, scope: { kind: "all" }, q: "閉じた", state: "open" });
     expect(v.issues).toEqual([]);
     expect(v.counts).toEqual({ open: 0, closed: 1 });
     expect(v.filter).toEqual({ state: "open", project: 1, q: "閉じた" });
@@ -158,12 +158,12 @@ describe("010 AC-2 IssueListQuery.list", () => {
       setTitle(id, n === 1 ? "最古の課題" : `課題 ${n}`);
       onBoard(P1, id);
     }
-    const all = query.list({ viewer: V });
+    const all = query.list({ viewer: V, scope: { kind: "all" } });
     expect(INBOX_LIMIT).toBe(100);
     expect(all.issues).toHaveLength(100);
     expect(all.total).toBe(150);
     expect(ids(all)).not.toContain("B001");
-    const found = query.list({ viewer: V, q: "最古" });
+    const found = query.list({ viewer: V, scope: { kind: "all" }, q: "最古" });
     expect(ids(found)).toEqual(["B001"]);
     expect(found.total).toBe(1);
   });
@@ -172,7 +172,46 @@ describe("010 AC-2 IssueListQuery.list", () => {
     seed();
     const dump = () => JSON.stringify(["issue", "content", "project_issue", "job", "content_translation"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all()));
     const before = dump();
-    query.list({ viewer: V, q: "12", state: "all", project: 1 });
+    query.list({ viewer: V, scope: { kind: "all" }, q: "12", state: "all", project: 1 });
     expect(dump()).toBe(before);
+  });
+});
+
+describe("031 AC-2 Inbox lọc theo phạm vi", () => {
+  const only = (...ids: string[]) => ({ kind: "only" as const, projectIds: new Set(ids) });
+  function twoBoards() {
+    addProject(P1, 1);
+    addProject(P2, 2, "Bảng thứ hai");
+    addIssue("IA", { number: 12 });
+    setTitle("IA", "ログイン画面が崩れる");
+    onBoard(P1, "IA");
+    addIssue("IY", { number: 20, origin: P2 });
+    setTitle("IY", "二枚目の課題Y");
+    onBoard(P2, "IY");
+    tracking.updateReadState("IY", { unreadSince: T, lastTranslatedAt: T });
+    tracking.updateReadState("IA", { unreadSince: T, lastTranslatedAt: T });
+    tracking.saveViewingProject(V, P1, T);
+  }
+  it("member rơi về board được cấp, read state trung tính, project ngoài phạm vi = không tồn tại", () => {
+    twoBoards();
+    const v = query.list({ viewer: V, scope: only(P2) });
+    expect(v.project?.seq).toBe(2);
+    expect(v.projects.map((p) => p.seq)).toEqual([2]);
+    expect(ids(v)).toEqual(["IY"]);
+    expect(v.issues.every((r) => r.unread === false && r.lastTranslatedAt === null)).toBe(true);
+    expect(tracking.getViewingProject(V)).toBe(P1);
+    const out = query.list({ viewer: V, scope: only(P2), project: 1 });
+    expect(out.project).toBeNull();
+    expect(out.issues).toEqual([]);
+    expect(ids(query.list({ viewer: V, scope: only(P2), q: "#12" }))).toEqual([]);
+    expect(ids(query.list({ viewer: V, scope: only(P2), q: "ログイン" }))).toEqual([]);
+  });
+  it("admin không đổi; phạm vi rỗng → trống", () => {
+    twoBoards();
+    const a = query.list({ viewer: V, scope: { kind: "all" } });
+    expect(a.project?.seq).toBe(1);
+    expect(a.issues.find((r) => r.id === "IA")?.unread).toBe(true);
+    const e = query.list({ viewer: V, scope: only() });
+    expect(e).toMatchObject({ project: null, projects: [], issues: [], counts: { open: 0, closed: 0 } });
   });
 });

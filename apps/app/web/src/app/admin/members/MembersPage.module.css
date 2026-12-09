@@ -1,0 +1,16 @@
+.body { display: flex; flex-direction: column; gap: var(--space-4); }
+.muted { margin: 0; color: var(--ink-muted); max-width: var(--measure); }
+.table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.cName { width: 176px; }
+.cStatus { width: 156px; }
+.cSource { width: 176px; }
+.cLogin { width: 140px; }
+.cActions { width: 48px; }
+.head tr { border-bottom: 1px solid var(--border); }
+.head th { text-align: left; padding: var(--space-2) var(--space-3); color: var(--ink-muted); font-weight: 500; }
+
+/* Ngưỡng chuyển thẻ của màn này (cùng giá trị ở MemberRow.module.css): bảng cần ≥ ~1200px để cột Quyền còn đọc được. */
+@media (max-width: 1199px) {
+  .table, .table tbody { display: block; }
+  .head { display: none; }
+}

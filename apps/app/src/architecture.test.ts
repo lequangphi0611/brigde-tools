@@ -129,6 +129,18 @@ describe("luật tầng: shared / nền tảng / tool (ADR-0028)", () => {
   });
 });
 
+describe("luật CLI khôi phục (060)", () => {
+  it("L11 cli/user/ chỉ import contexts/identity-access/, shared/, cli/service/ (và chính nó); không tools/, server/, test-harness/, file gốc", () => {
+    expect(
+      violations(
+        (from, to) =>
+          inDir(from, "cli/user") &&
+          (inDir(to, "tools") || inDir(to, "server") || inDir(to, "test-harness") || isRootFile(to) || (inDir(to, "contexts") && !inDir(to, "contexts/identity-access"))),
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("luật DDD trong context và read model (L7-L10)", () => {
   it("L7 domain/ không import application/, infrastructure/, domain context khác, shared/infrastructure, queries/, http/, test-harness/", () => {
     expect(
@@ -176,8 +188,10 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
     expect(violations((from, to) => /^(tools\/[^/]+\/)?queries\//.test(from) && !isTest(from) && contextOf(to)?.layer === "infrastructure")).toEqual([]);
   });
 
-  it("L12 không còn file nào ở contexts/ và queries/ gốc", () => {
-    expect(codeFiles.map(rel).filter((p) => inDir(p, "contexts") || inDir(p, "queries"))).toEqual([]);
+  // 029: `contexts/` gốc là chỗ của context nền tảng (identity-access); chỉ context nền tảng đã khai báo mới được nằm ở đây.
+  const PLATFORM_CONTEXTS = ["identity-access"];
+  it("L12 không còn file nào ở queries/ gốc; contexts/ gốc chỉ chứa context nền tảng đã khai báo", () => {
+    expect(codeFiles.map(rel).filter((p) => inDir(p, "queries") || (inDir(p, "contexts") && !PLATFORM_CONTEXTS.some((c) => inDir(p, `contexts/${c}`))))).toEqual([]);
   });
 });
 

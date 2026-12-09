@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { isAdminSession, sessionQueryKey } from "../../../../shared/api/viewer-role.ts";
 import { onboardingQueryOptions, type OnboardingDto } from "./api.ts";
 
 /**
@@ -11,6 +12,15 @@ export async function readOnboarding(queryClient: QueryClient): Promise<Onboardi
   } catch {
     return null;
   }
+}
+
+/**
+ * Như `readOnboarding` nhưng chỉ khi phiên là admin (031): `/api/onboarding` là route chỉ admin, member (hoặc chưa biết phiên)
+ * không gọi, guard 022 bỏ qua (trả `null` = ở lại).
+ */
+export async function readOnboardingForAdmin(queryClient: QueryClient): Promise<OnboardingDto | null> {
+  if (!isAdminSession(queryClient.getQueryData(sessionQueryKey))) return null;
+  return readOnboarding(queryClient);
 }
 
 /** Đích chuyển hướng của guard: `/`, `/backlog` và `/projects` → `/onboarding` khi chưa có project; `/onboarding` → `/` khi đã có. null = ở lại. */

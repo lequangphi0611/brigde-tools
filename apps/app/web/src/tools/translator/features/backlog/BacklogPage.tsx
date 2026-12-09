@@ -1,3 +1,4 @@
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -5,6 +6,7 @@ import { IconList, IconPlus, IconSearch } from "../../../../shared/ui/Icons.tsx"
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
 import type { BacklogDto, BacklogState } from "./api.ts";
@@ -88,7 +90,9 @@ interface BodyProps {
 }
 
 function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pendingId, failureOf, onLoad, onStateChange, onQChange }: BodyProps) {
+  const isAdmin = useIsAdmin();
   const { project } = data;
+  if (!isAdmin && data.projects.length === 0) return <NoBoardMessage />;
   if (project === null) {
     return (
       <div className={styles.message} data-testid="backlog-project-not-found">
@@ -113,17 +117,19 @@ function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pen
             {scanned ? scanLine(project, project.lastPolledAt, formatTime(project.lastPolledAt ?? "", now)) : `${projectRefLabel(project)} · Chưa quét`}
           </p>
         </div>
-        <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
-          <IconPlus />
-          Thêm project
-        </Link>
+        {isAdmin ? (
+          <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
+            <IconPlus />
+            Thêm project
+          </Link>
+        ) : null}
       </header>
       {!scanned ? (
         <div className={styles.message} data-testid="backlog-not-scanned">
           <IconList size={28} strokeWidth={1.25} />
           <p className="t-body-strong">Board chưa được quét.</p>
           <p className={`${styles.muted} t-meta`}>Danh sách có sau lần poll đầu tiên.</p>
-          <Link to="/status">Xem trang Tình trạng</Link>
+          {isAdmin ? <Link to="/status">Xem trang Tình trạng</Link> : null}
         </div>
       ) : (
         <>

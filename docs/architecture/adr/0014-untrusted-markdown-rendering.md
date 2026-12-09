@@ -33,5 +33,6 @@ Phòng thủ thêm:
 - Thêm dependency vào `apps/app` (web). E2E khoá hành vi chống XSS (AC-5 của 008); unit khoá CSP và kiểm Host.
 - Link `#123`, `@user` không được autolink như GitHub.
 - Ảnh GHES có thể không hiện nếu cần cookie phiên (Cần kiểm chứng ở 008); không ảnh hưởng an toàn.
-- Mở app bằng tên máy hay IP LAN (không phải loopback) sẽ bị 403 — đúng ý (app chỉ cho máy local).
+- Mở app bằng tên máy hay IP LAN (không phải loopback) sẽ bị 403 (ở chế độ `loopback`) — đúng ý (app chỉ cho máy local).
 - Định hướng sau MVP (`vision.md`): chia sẻ chỉ xem + đăng nhập. Khi đó vẫn giữ kiểm `Host`, mở rộng allowlist **cùng lúc** với auth (không mở allowlist khi chưa có auth); bind ra ngoài `127.0.0.1` cần đối chiếu chính sách dữ liệu công ty trước.
+- **Bổ sung (032, ADR-0038):** allowlist `Host` mở rộng theo chế độ mạng (`lan.hosts` trong `config.json`, so khớp chính xác); bind `0.0.0.0` khi bật LAN, mặc định vẫn `127.0.0.1`. Cổng phiên (029) là điều kiện đã có từ trước.

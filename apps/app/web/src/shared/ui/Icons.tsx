@@ -141,3 +141,53 @@ export const IconSwap = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M2.5 5.5h10l-2.5-2.5M13.5 10.5h-10l2.5 2.5" />
   </svg>
 );
+
+export const IconUser = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <circle cx="8" cy="5.5" r="2.5" />
+    <path d="M3 13.5c.5-2.4 2.5-3.5 5-3.5s4.5 1.1 5 3.5" />
+  </svg>
+);
+
+export const IconLogout = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M10 5l3 3-3 3M13 8H6" />
+  </svg>
+);
+
+export const IconShield = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M8 1.75l5 1.75v4c0 3-2.1 5.1-5 6.25C5.1 12.6 3 10.5 3 7.5v-4z" />
+    <path d="M5.75 8l1.6 1.6L10.5 6.5" />
+  </svg>
+);
+
+export const IconLink = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M6.75 9.25a2.5 2.5 0 0 0 3.5 0l2.5-2.5a2.5 2.5 0 0 0-3.5-3.5l-.75.75" />
+    <path d="M9.25 6.75a2.5 2.5 0 0 0-3.5 0l-2.5 2.5a2.5 2.5 0 0 0 3.5 3.5l.75-.75" />
+  </svg>
+);
+
+export const IconUsers = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <circle cx="6" cy="5.5" r="2.25" />
+    <path d="M1.75 13.25c0-2.3 1.9-3.75 4.25-3.75s4.25 1.45 4.25 3.75" />
+    <path d="M10.5 3.5a2.25 2.25 0 0 1 0 4.25M11.5 9.6c1.6.35 2.75 1.5 2.75 3.65" />
+  </svg>
+);
+
+export const IconLock = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <rect x="3.25" y="7" width="9.5" height="6.75" rx="1.25" />
+    <path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2" />
+  </svg>
+);
+
+export const IconMore = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <circle cx="3.5" cy="8" r="0.9" fill="currentColor" />
+    <circle cx="8" cy="8" r="0.9" fill="currentColor" />
+    <circle cx="12.5" cy="8" r="0.9" fill="currentColor" />
+  </svg>
+);

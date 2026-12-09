@@ -1,7 +1,6 @@
 import type { FetchResult } from "./get-json.ts";
 
-/** Chu kỳ tự cập nhật của màn hình đang mở (chỉ chạy khi tab hiện). */
-export const REFRESH_INTERVAL_MS = 3000;
+/** Chu kỳ poll dự phòng (60 giây khi luồng đẩy mở, 30 giây khi không) nằm ở `change-feed/schedule.ts` (052). */
 /** Một request quá hạn này tính là lỗi và bị huỷ. */
 export const REQUEST_TIMEOUT_MS = 10_000;
 

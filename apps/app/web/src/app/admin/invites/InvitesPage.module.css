@@ -1,0 +1,5 @@
+.body { max-width: 880px; display: flex; flex-direction: column; gap: var(--space-8); }
+.section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.section h2 { margin: 0; }
+.list { list-style: none; margin: 0; padding: 0; }
+.muted { margin: 0; color: var(--ink-muted); }

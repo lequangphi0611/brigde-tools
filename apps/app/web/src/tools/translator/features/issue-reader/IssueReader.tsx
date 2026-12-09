@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconExternal, IconWarn } from "../../../../shared/ui/Icons.tsx";
@@ -45,6 +46,7 @@ interface IssueReaderProps {
 
 /** Ruột trang issue (008): tiếng Việt và tiếng Nhật song song, tự cập nhật, các trạng thái. Không biết vỏ nào bao quanh. */
 export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps) {
+  const isAdmin = useIsAdmin();
   const { value, retry } = useIssuePage(issueId);
   const translateNowCount = value.state === "ok" ? value.data.translateNow.count : 0;
   const translateNow = useTranslateNow(issueId, translateNowCount);
@@ -113,7 +115,7 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
   const label = issueLabel(issue);
   const controls = (
     <>
-      <MarkReadControl
+      {isAdmin ? <MarkReadControl
         unread={read.unread}
         pending={markRead.isPending || markUnread.isPending}
         failed={markRead.isError || markUnread.isError}
@@ -127,7 +129,7 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
           markRead.reset();
           markUnread.mutate({ issueId });
         }}
-      />
+      /> : null}
       <ViewModeSwitch mode={mode} onChange={changeMode} />
     </>
   );
@@ -180,10 +182,10 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
             ) : null}
           </p>
         </div>
-        <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} />
+        {isAdmin ? <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} /> : null}
       </header>
 
-      {translateNow.failed && !translateNow.pending ? (
+      {isAdmin && translateNow.failed && !translateNow.pending ? (
         <Notice variant="error" role="alert" testId="translate-now-error">
           <p>{TRANSLATE_NOW_ERROR_TEXT}</p>
         </Notice>
@@ -195,12 +197,12 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
             <StatusBadge tone="neutral">Đã đóng</StatusBadge>
           </div>
           <p>Issue này đã đóng. App không tự dịch và không báo nội dung mới của issue đã đóng.</p>
-          {showTranslateNow(translateNowCount) ? <p className="t-meta">{TRANSLATE_NOW_CLOSED_NOTE}</p> : null}
+          {isAdmin && showTranslateNow(translateNowCount) ? <p className="t-meta">{TRANSLATE_NOW_CLOSED_NOTE}</p> : null}
         </Notice>
       ) : null}
 
       {!issue.listening ? (
-        <UnlistenedNotice canTranslateNow={showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />
+        <UnlistenedNotice canTranslateNow={isAdmin && showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />
       ) : relisten.done ? (
         <RelistenDone />
       ) : null}

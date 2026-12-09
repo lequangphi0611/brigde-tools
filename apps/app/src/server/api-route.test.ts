@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildDeps } from "../composition-root.ts";
 import { createApiRouter } from "./api-route.ts";
 import { createAppWithApiTable } from "./app.ts";
+import { GRANTABLE_TOOLS, KNOWN_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
 
 describe("createApiRouter", () => {
   it("đăng ký route và ghi bảng metadata", async () => {
@@ -34,6 +35,70 @@ describe("createApiRouter", () => {
     expect(() => api.route("POST", "/api/a", { tool: "t", access: "read" }, h)).toThrow(/GET phải là read/);
   });
 
+  it("public chỉ cho tool app (029 AC-11)", () => {
+    const api = createApiRouter(new Hono());
+    const h = () => new Response();
+    expect(() => api.route("GET", "/api/a", { tool: "translator", access: "read", public: true }, h)).toThrow(/public/);
+    expect(() => api.route("GET", "/api/a", { tool: "app", access: "read", public: true }, h)).not.toThrow();
+  });
+
+  it("guard chặn route không public, route public qua; guard chạy trước kiểm Content-Type (029 D-5)", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app, { guard: (c, route) => (route.public ? null : c.json({ error: "unauthenticated" }, 401)) });
+    api.route("GET", "/api/open", { tool: "app", access: "read", public: true }, (c) => c.json({ ok: true }));
+    api.route("GET", "/api/closed", { tool: "app", access: "read" }, (c) => c.json({ ok: true }));
+    api.route("POST", "/api/closed", { tool: "app", access: "write" }, (c) => c.json({ ok: true }));
+    expect((await app.request("/api/open")).status).toBe(200);
+    expect((await app.request("/api/closed")).status).toBe(401);
+    expect((await app.request("/api/closed", { method: "POST" })).status).toBe(401);
+  });
+
+  it("030 AC-7 mức self: không đi với GET, bắt JSON (415), không public", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app);
+    const h = () => new Response();
+    expect(() => api.route("PUT", "/api/a", { tool: "translator", access: "self" }, h)).not.toThrow();
+    expect(() => api.route("GET", "/api/b", { tool: "translator", access: "self" }, h)).toThrow(/GET phải là read/);
+    expect(() => api.route("PUT", "/api/c", { tool: "app", access: "self", public: true }, h)).toThrow(/self/);
+    let calls = 0;
+    api.route("PUT", "/api/x", { tool: "translator", access: "self" }, (c) => (calls++, c.json({ ok: true })));
+    const res = await app.request("/api/x", { method: "PUT", body: "{}" });
+    expect(res.status).toBe(415);
+    expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+    expect(calls).toBe(0);
+    expect((await app.request("/api/x", { method: "PUT", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
+  });
+
+  it("030 AC-7 adminOnly chỉ đi với read", () => {
+    const api = createApiRouter(new Hono());
+    const h = () => new Response();
+    expect(() => api.route("GET", "/api/a", { tool: "translator", access: "read", adminOnly: true }, h)).not.toThrow();
+    expect(() => api.route("PUT", "/api/b", { tool: "translator", access: "self", adminOnly: true }, h)).toThrow(/adminOnly/);
+    expect(() => api.route("POST", "/api/c", { tool: "translator", access: "write", adminOnly: true }, h)).toThrow(/adminOnly/);
+  });
+
+  it("030 AC-7 knownTools: tool lạ bị từ chối lúc dựng", () => {
+    const api = createApiRouter(new Hono(), { knownTools: ["app", "translator"] });
+    const h = () => new Response();
+    expect(() => api.route("GET", "/api/a", { tool: "khong-co", access: "read" }, h)).toThrow(/khong-co/);
+    expect(() => api.route("GET", "/api/b", { tool: "app", access: "read" }, h)).not.toThrow();
+    expect(() => api.route("GET", "/api/c", { tool: "translator", access: "read" }, h)).not.toThrow();
+  });
+
+  it("030 AC-7 guard nhận metadata của route", async () => {
+    const seen: unknown[] = [];
+    const app = new Hono();
+    const api = createApiRouter(app, { guard: (_c, route) => (seen.push(route), null) });
+    api.route("GET", "/api/a", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json({}));
+    api.route("GET", "/api/b", { tool: "app", access: "read", public: true }, (c) => c.json({}));
+    await app.request("/api/a");
+    await app.request("/api/b");
+    expect(seen).toEqual([
+      { method: "GET", path: "/api/a", public: false, tool: "translator", access: "read", adminOnly: true },
+      { method: "GET", path: "/api/b", public: true, tool: "app", access: "read", adminOnly: false },
+    ]);
+  });
+
   it("chỉ nhận đường /api/", () => {
     const api = createApiRouter(new Hono());
     expect(() => api.route("GET", "/x", { tool: "t", access: "read" }, () => new Response())).toThrow(/\/api\//);
@@ -51,34 +116,74 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
+  it("030 AC-8 / 061 AC-6 mọi route có tool thuộc danh mục nền tảng, đúng năm route translator adminOnly (031)", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
+    expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
+      "GET /api/onboarding translator",
+      "GET /api/queue translator",
+      "GET /api/status translator",
+      "GET /api/status/summary translator",
+      "GET /api/unread translator",
+    ]);
+  });
+
+  it("058 AC-7 SYSTEM_TOOLS và không route sửa/xoá link mời", () => {
+    expect(SYSTEM_TOOLS).toEqual(["admin"]);
+    expect(KNOWN_TOOLS).toContain("admin");
+    expect(GRANTABLE_TOOLS.map((t) => t.id)).toEqual(["translator"]);
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    expect(apiTable.filter((r) => r.path.startsWith("/api/admin/invites") && ["PUT", "PATCH", "DELETE"].includes(r.method))).toEqual([]);
+  });
+
   it("bảng hiện tại", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
-    expect(apiTable.map((r) => [r.method, r.path, r.tool, r.access])).toEqual([
-      ["GET", "/api/health", "app", "read"],
-      ["GET", "/api/issues", "translator", "read"],
-      ["GET", "/api/issues/:id", "translator", "read"],
-      ["POST", "/api/issues/:id/translate-now", "translator", "write"],
-      ["GET", "/api/unread", "translator", "read"],
-      ["POST", "/api/issues/:id/read", "translator", "write"],
-      ["POST", "/api/issues/:id/unread", "translator", "write"],
-      ["POST", "/api/unread/mark-all-read", "translator", "write"],
-      ["POST", "/api/issues/:id/relisten", "translator", "write"],
-      ["GET", "/api/queue", "translator", "read"],
-      ["POST", "/api/issues/:id/cancel-translation", "translator", "write"],
-      ["POST", "/api/queue/jobs/:jobId/retry", "translator", "write"],
-      ["POST", "/api/queue/pause", "translator", "write"],
-      ["POST", "/api/queue/resume", "translator", "write"],
-      ["POST", "/api/issues/open-by-url", "translator", "write"],
-      ["POST", "/api/issues/:id/load", "translator", "write"],
-      ["GET", "/api/backlog", "translator", "read"],
-      ["GET", "/api/onboarding", "translator", "read"],
-      ["GET", "/api/status", "translator", "read"],
-      ["GET", "/api/status/summary", "translator", "read"],
-      ["POST", "/api/status/checks", "translator", "write"],
-      ["POST", "/api/projects/inspect", "translator", "write"],
-      ["POST", "/api/projects", "translator", "write"],
-      ["GET", "/api/viewing-project", "translator", "read"],
-      ["PUT", "/api/viewing-project", "translator", "write"],
+    expect(apiTable.map((r) => [r.method, r.path, r.tool, r.access, r.public === true ? "public" : ""])).toEqual([
+      ["GET", "/api/health", "app", "read", "public"],
+      ["GET", "/api/session", "app", "read", "public"],
+      ["POST", "/api/session", "app", "write", "public"],
+      ["DELETE", "/api/session", "app", "self", ""],
+      ["GET", "/api/setup", "app", "read", "public"],
+      ["POST", "/api/setup", "app", "write", "public"],
+      ["PUT", "/api/account/password", "app", "self", ""],
+      ["GET", "/api/events", "app", "read", ""],
+      ["GET", "/api/admin/grantable-tools", "admin", "read", ""],
+      ["GET", "/api/admin/invites", "admin", "read", ""],
+      ["POST", "/api/admin/invites", "admin", "write", ""],
+      ["POST", "/api/admin/invites/:id/stop", "admin", "write", ""],
+      ["GET", "/api/admin/members", "admin", "read", ""],
+      ["PUT", "/api/admin/members/:id/access", "admin", "write", ""],
+      ["POST", "/api/admin/members/:id/lock", "admin", "write", ""],
+      ["POST", "/api/admin/members/:id/unlock", "admin", "write", ""],
+      ["POST", "/api/admin/members/:id/reset-password", "admin", "write", ""],
+      ["PUT", "/api/admin/members/:id/username", "admin", "write", ""],
+      ["PUT", "/api/admin/members/:id/role", "admin", "write", ""],
+      ["GET", "/api/invites/:token", "app", "read", "public"],
+      ["POST", "/api/invites/:token/signup", "app", "write", "public"],
+      ["GET", "/api/issues", "translator", "read", ""],
+      ["GET", "/api/issues/:id", "translator", "read", ""],
+      ["POST", "/api/issues/:id/translate-now", "translator", "write", ""],
+      ["GET", "/api/unread", "translator", "read", ""],
+      ["POST", "/api/issues/:id/read", "translator", "write", ""],
+      ["POST", "/api/issues/:id/unread", "translator", "write", ""],
+      ["POST", "/api/unread/mark-all-read", "translator", "write", ""],
+      ["POST", "/api/issues/:id/relisten", "translator", "write", ""],
+      ["GET", "/api/queue", "translator", "read", ""],
+      ["POST", "/api/issues/:id/cancel-translation", "translator", "write", ""],
+      ["POST", "/api/queue/jobs/:jobId/retry", "translator", "write", ""],
+      ["POST", "/api/queue/pause", "translator", "write", ""],
+      ["POST", "/api/queue/resume", "translator", "write", ""],
+      ["POST", "/api/issues/open-by-url", "translator", "write", ""],
+      ["POST", "/api/issues/:id/load", "translator", "write", ""],
+      ["GET", "/api/backlog", "translator", "read", ""],
+      ["GET", "/api/onboarding", "translator", "read", ""],
+      ["GET", "/api/status", "translator", "read", ""],
+      ["GET", "/api/status/summary", "translator", "read", ""],
+      ["POST", "/api/status/checks", "translator", "write", ""],
+      ["POST", "/api/projects/inspect", "translator", "write", ""],
+      ["POST", "/api/projects", "translator", "write", ""],
+      ["GET", "/api/viewing-project", "translator", "read", ""],
+      ["PUT", "/api/viewing-project", "translator", "self", ""],
     ]);
   });
 });

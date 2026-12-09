@@ -1,11 +1,12 @@
 import { createRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
-import { rootRoute } from "../../shared/router/root-route.ts";
+import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
+import { requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
 import { AddProjectPage } from "./features/add-project/index.ts";
 import { BacklogPage } from "./features/backlog/index.ts";
 import { InboxPage } from "./features/inbox/index.ts";
 import { IssueRoute } from "./features/issue-reader/index.ts";
-import { guardTarget, OnboardingPage, readOnboarding } from "./features/onboarding/index.ts";
+import { guardTarget, OnboardingPage, readOnboarding, readOnboardingForAdmin } from "./features/onboarding/index.ts";
 import { ProjectSwitchPage } from "./features/viewing-project/index.ts";
 import { QueuePage } from "./features/queue/index.ts";
 import { StatusPage } from "./features/status/index.ts";
@@ -16,6 +17,15 @@ import { applyProjectLink } from "./shared/viewing-project.ts";
  * Route của tool Issue Translator. Giữ nguyên URL `/` và `/issues/<encodeURIComponent(id)>`: toast (ADR-0005) và e2e đã khoá
  * phụ thuộc vào chúng. Tool sau dùng tiền tố `/<tool-id>/…`.
  */
+/** Mọi route của tool gọi đầu `beforeLoad` (030): chưa được cấp quyền thì trang "chưa được cấp quyền", không chạy guard riêng. */
+const requireTranslator = ({ context }: { readonly context: RouterContext }) => requireTool("translator", context);
+
+/** Trang chỉ admin (061): sau `requireTranslator`, member được dùng translator vẫn thấy trang chưa được cấp quyền biến thể `admin`. */
+const requireTranslatorAdmin = async ({ context }: { readonly context: RouterContext }) => {
+  await requireTranslator({ context });
+  await requireAdminPage("translator", context);
+};
+
 const inboxSearch = z.object({
   // Giá trị sai → bỏ (dùng mặc định): state = open|closed|all, q = từ khoá (≤ 200 ký tự).
   // `project` chỉ là link chuyển project (048): beforeLoad áp rồi bỏ khỏi URL; không áp được (404) thì ở lại để hiện "không tìm thấy".
@@ -31,8 +41,9 @@ export const inboxRoute = createRoute({
   validateSearch: inboxSearch,
   // Chưa có project → /onboarding (022). Lỗi đọc trạng thái thì ở lại Inbox (fail open).
   beforeLoad: async ({ context, cause, search }) => {
+    await requireTranslator({ context });
     if (cause === "stay") return; // chỉ đổi search (mở/đóng/chuyển panel): không hỏi lại server (027)
-    if (guardTarget("/", await readOnboarding(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
+    if (guardTarget("/", await readOnboardingForAdmin(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
     const { project, ...rest } = search;
     if (project !== undefined && (await applyProjectLink(context.queryClient, project)) === "switched") throw redirect({ to: "/", search: rest, replace: true });
   },
@@ -49,25 +60,27 @@ export const onboardingRoute = createRoute({
   validateSearch: wizardSearch,
   // Đã có project → về Inbox (guard hai chiều, luôn hỏi lại server).
   beforeLoad: async ({ context }) => {
+    await requireTranslatorAdmin({ context });
     if (guardTarget("/onboarding", await readOnboarding(context.queryClient)) === "/") throw redirect({ to: "/" });
   },
   component: OnboardingPage,
 });
-// Thêm project khi đã có project (013b): không guard, chưa có project vẫn mở được (wizard không có bước Môi trường).
-export const projectsNewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", validateSearch: wizardSearch, component: AddProjectPage });
+// Thêm project khi đã có project (013b): chỉ admin (031), không guard onboarding, chưa có project vẫn mở được (wizard không có bước Môi trường).
+export const projectsNewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", validateSearch: wizardSearch, beforeLoad: requireTranslatorAdmin, component: AddProjectPage });
 // Màn "Đổi project" (048): project đang xem cho mọi màn. Chưa có project → /onboarding như Inbox.
 export const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/projects",
   beforeLoad: async ({ context }) => {
-    if (guardTarget("/projects", await readOnboarding(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
+    await requireTranslator({ context });
+    if (guardTarget("/projects", await readOnboardingForAdmin(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
   },
   component: ProjectSwitchPage,
 });
-export const issueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/issues/$id", component: IssueRoute });
-export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", component: StatusPage });
+export const issueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/issues/$id", beforeLoad: requireTranslator, component: IssueRoute });
+export const statusRoute = createRoute({ getParentRoute: () => rootRoute, path: "/status", beforeLoad: requireTranslatorAdmin, component: StatusPage });
 
-export const queueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/queue", validateSearch: z.object({ issue: issueParam }), component: QueuePage });
+export const queueRoute = createRoute({ getParentRoute: () => rootRoute, path: "/queue", validateSearch: z.object({ issue: issueParam }), beforeLoad: requireTranslatorAdmin, component: QueuePage });
 
 const backlogSearch = z.object({
   // Giá trị sai → bỏ (dùng mặc định): state = open|closed|all. `project`: link chuyển project như Inbox (048).
@@ -82,8 +95,9 @@ export const backlogRoute = createRoute({
   validateSearch: backlogSearch,
   // Chưa có project → /onboarding (022). Lỗi đọc trạng thái thì ở lại (fail open).
   beforeLoad: async ({ context, cause, search }) => {
+    await requireTranslator({ context });
     if (cause === "stay") return; // xem inboxRoute
-    if (guardTarget("/backlog", await readOnboarding(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
+    if (guardTarget("/backlog", await readOnboardingForAdmin(context.queryClient)) === "/onboarding") throw redirect({ to: "/onboarding" });
     const { project, ...rest } = search;
     if (project !== undefined && (await applyProjectLink(context.queryClient, project)) === "switched") throw redirect({ to: "/backlog", search: rest, replace: true });
   },

@@ -1,3 +1,5 @@
+import type { ProjectScope } from "../../../../../shared/project-scope.ts";
+import { inScope } from "../../../../../shared/project-scope.ts";
 import type { TrackedProject } from "./issue.ts";
 
 /**
@@ -12,4 +14,9 @@ export function resolveViewingProject<P extends Pick<TrackedProject, "id" | "seq
   let min: P | null = null;
   for (const p of viewable) if (min === null || p.seq < min.seq) min = p;
   return min;
+}
+
+/** Project xem được (031, D-1): project đang theo dõi ∩ phạm vi project của người xem; giữ thứ tự đầu vào. */
+export function viewableProjects<P extends Pick<TrackedProject, "id">>(active: readonly P[], scope: ProjectScope): P[] {
+  return active.filter((p) => inScope(scope, p.id));
 }

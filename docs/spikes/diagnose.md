@@ -369,6 +369,90 @@ AC-19, thủ công, không chặn merge. Máy Windows thật đang chạy bản 
 | 4 | `pnpm -s service restart`, mở lại `/` rồi `/backlog` | Cả hai màn vẫn hiện project thứ hai (lưu ở server) |
 | 5 | Mở một link cũ `/?project=<seq>` hợp lệ | URL được bỏ `project=`, project đang xem đổi theo |
 
+## Kiểm đăng nhập (029, AC-30)
+
+Thủ công, không chặn merge. Máy Windows thật đang chạy bản trước 029 (có project, đã chọn project đang xem khác `seq` 1), cài bằng service. Không gõ lại tên project, owner hay URL vào file này.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 029 (CLI của bản cũ) | Deploy OK, không tự rollback (CLI cũ dò `/api/status/summary` từ loopback vẫn qua); `app.log` có `[auth] STATE setup_required` |
+| 2 | Mở `http://localhost:4317` | Chuyển tới `/setup`, username điền sẵn login `gh`; tạo admin; Inbox hiện đúng project đã chọn trước nâng cấp; `app.log` có `[auth] SETUP user=1` |
+| 3 | Ghi `from=` ở dòng `[auth] LOGIN_FAIL` (đăng nhập sai một lần) | Địa chỉ socket là `127.0.0.1` hay `::ffff:127.0.0.1` (xác nhận cách nhận máy server) |
+| 4 | Bấm một toast bản dịch mới | Trình duyệt mở trang issue, không hỏi đăng nhập (cookie `SameSite=Lax` được gửi khi điều hướng cấp cao nhất) |
+| 5 | `pnpm -s service restart`, mở lại | Vẫn đăng nhập |
+| 6 | `bridge-tools.cmd rollback` (CLI 029 dò app trước 029) rồi `deploy` lại | Cả hai OK; DB rollback theo `RollbackDbPlan` (`user_version` 13 > 12 → khôi phục bản sao, cảnh báo mất tài khoản vừa tạo); deploy lại thì `/setup` lại |
+| 7 | Mở `http://<IP LAN của máy>:4317` từ chính máy đó | Host bị chặn như trước khi chưa bật LAN (mặc định, 032) |
+| 8 | Đo thời gian đăng nhập (`LOGIN` so với lúc bấm) | `scrypt` `N=2^15` khoảng 50–150 ms; > 300 ms thì giảm `N` (chuỗi băm tự mô tả, không cần migration) |
+| 9 | Thử mục "Quên mật khẩu" ở `docs/operations/README.md` trên DB thật | App về `setup_required`, tạo lại admin được |
+| 10 | Chạy `gh api user --jq .login` và so với quy tắc username (1–39 ký tự chữ, số, `-`, `_`) | Login hợp lệ; nếu GHES trả dạng khác (vd. có `.`), báo để nới quy tắc `parseUsername` |
+
+## Kiểm phân quyền (030, AC-22)
+
+Thủ công, không chặn merge. Máy Windows thật đang chạy bản 029 và đã có admin. Hôm nay chưa có đường tạo member thật (058/059), nên chỉ kiểm rằng admin không bị ảnh hưởng và migration lên 14.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 030 | Deploy OK; log `[storage]` có migration lên 14 |
+| 2 | Đăng nhập admin, mở Inbox, Backlog, Hàng đợi, Tình trạng | Hiện đủ như trước; sidebar có chuông và ô project |
+| 3 | Bấm Dịch ngay, Tạm dừng hàng đợi, đổi project đang xem, đổi mật khẩu, đăng xuất | Chạy như trước (không `403`) |
+| 4 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 14 > 13), cảnh báo mất dữ liệu như ADR-0027 |
+
+## Kiểm link mời (058)
+
+Thủ công, không chặn merge. Máy Windows thật chạy bản 030, đã có admin và ít nhất một project đang theo dõi.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 058 | Deploy OK; log `[storage]` có migration lên 15 |
+| 2 | Đăng nhập admin, mở `http://localhost:<port>` | Sidebar có "Quản trị" → "Link mời" cạnh Issue Translator; không vỡ bố cục |
+| 3 | Mở Link mời, chọn một project, hạn 7 ngày, Tạo link mời | Hiện link `http://localhost:<port>/invite/<43 ký tự>` và dòng "Đang mời" kèm hạn |
+| 4 | Bấm Sao chép, dán vào Notepad | Ra đúng link |
+| 5 | Dừng mời link đó, tải lại trang | Hàng chuyển "Đã dừng", không còn nút sao chép và không hiện link |
+| 6 | Đọc `app.log` | Có `[auth] INVITE_CREATED …` và `INVITE_STOPPED …`; không có token, `/invite/` hay id project |
+| 7 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 15 > 14), cảnh báo mất dữ liệu như ADR-0027 |
+
+## Kiểm tạo tài khoản qua link mời (059)
+
+Thủ công, không chặn merge. Máy Windows thật chạy bản 058/060, đã có admin, ít nhất một project đang theo dõi và một link đang mời.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 059 | Deploy OK; log `[storage]` có migration lên 17 |
+| 2 | Mở link mời trong cửa sổ InPrivate trên chính máy server | Trang "Tạo tài khoản" (không sidebar) liệt kê tool và project của link |
+| 3 | Tạo tài khoản `thu-nghiem-059` với mật khẩu tự đặt | Vào app ngay; chỉ thấy Issue Translator, không thấy Quản trị |
+| 4 | Admin mở Link mời | Hàng link hiện "1 người đã vào" |
+| 5 | Dừng link, mở lại link trong InPrivate | Hiện "Link mời không còn hiệu lực"; `thu-nghiem-059` vẫn đăng nhập được |
+| 6 | Đọc `app.log` | Có `INVITE_SIGNUP`, `INVITE_SIGNUP_FAIL reason=stopped`; không có token, `/invite/`, mật khẩu |
+| 7 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 17 > 16), cảnh báo mất dữ liệu như ADR-0027 |
+
+## Kiểm chế độ chỉ xem của member (031)
+
+Thủ công, không chặn merge. Máy Windows thật chạy bản 031, admin có từ 2 project, một member được cấp đúng 1 board (link mời 059 hoặc màn Thành viên 033).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Member đăng nhập từ trình duyệt khác trên cùng máy (chưa mở LAN) | Chỉ thấy board được cấp ở Inbox, Backlog, `/projects`; không chuông, không nút ghi |
+| 2 | Member mở vài issue, kể cả mở thẳng URL issue của board khác | Issue của board khác hiện "Không tìm thấy issue" |
+| 3 | Admin kiểm chuông | Số chưa đọc không đổi so với trước khi member mở |
+| 4 | Member mở thẳng `/onboarding` | Trang "Không có quyền truy cập" (chỉ admin) |
+
+## Kiểm màn Thành viên (033)
+
+Thủ công, không chặn merge (AC-25). Máy Windows thật chạy bản 058/059/060, đã có admin, ít nhất một project đang theo dõi và một link đang mời.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 033 | Deploy OK; log `[storage]` có migration lên 18 |
+| 2 | Admin mở Quản trị → Thành viên | Danh sách có admin ("Bạn", chỉ sửa username) và các member kèm trạng thái, link nguồn, lần đăng nhập cuối |
+| 3 | Tạo member qua link mời trong InPrivate (từ chính máy), rồi khoá member đó | Cửa sổ InPrivate bị đăng xuất ở thao tác kế tiếp; đăng nhập lại báo "Tài khoản đã bị khoá"; khung xác nhận khoá nhắc link nguồn còn đang mời |
+| 4 | Mở khoá, member đăng nhập lại | Vào được, quyền cũ giữ nguyên |
+| 5 | Đặt lại mật khẩu member | Hiện mật khẩu tạm một lần; dùng nó đăng nhập thì bị buộc đổi mật khẩu; bấm Xong rồi tải lại thì không còn mật khẩu tạm |
+| 6 | Sửa quyền (đổi project) và sửa username của member | Member không bị đăng xuất; đăng nhập bằng username mới được |
+| 7 | Đọc `app.log` | Có `[auth] MEMBER_ACCESS_SET`, `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED`, `PASSWORD_RESET`, `USERNAME_CHANGED`, `LOGIN_FAIL reason=account_locked`; không có mật khẩu tạm, username, id project |
+| 8 | `bridge-tools.cmd user list` | Mỗi dòng có `locked=yes\|no` |
+| 9 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 18 > 17), cảnh báo mất dữ liệu như ADR-0027 |
+| 10 (062) | Nâng một member lên admin rồi hạ lại; thử khoá/đặt lại mật khẩu admin thứ hai; đọc `app.log` | Người bị nâng/hạ không bị đăng xuất; không tự hạ/khoá được mình; `app.log` có `[auth] ROLE_CHANGED user=<id> by=<id> from=… to=…` |
+
 ## Kiểm trang tình trạng (009)
 
 Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` và `config/claude-cli.local.json` như mục "Kiểm hàng đợi dịch"). Mở `http://localhost:4317/status`. Gõ lại **chỉ** các dòng `[check]` và kết luận ngắn, không gõ login, host, đường dẫn. Kết quả của các mục "Cần kiểm chứng" #1, #2, #4 trong `docs/features/009-status-page/spec.md` ghi vào `docs/spikes/` (hoặc cuối file này) rồi cập nhật spec và `fake-gh.mjs` nếu khác dự đoán.
@@ -451,3 +535,40 @@ Chạy trên máy Windows công ty, user thường, sau khi cài theo `docs/oper
 | D14 | `bridge-tools.cmd uninstall` | Lối tắt Desktop bị xoá; `dataDir\backups` còn |
 
 Ghi chú: Dòng `[rollback] FAIL task_disabled` (task bị tắt) chưa có trong bảng spec, kiểm khi tiện.
+
+## Kiểm truy cập LAN (032, AC-17)
+
+Thủ công, user chạy trên laptop thật khi quyết định bật LAN; cần một máy đồng nghiệp cùng mạng công ty. Không chặn merge (mặc định app vẫn chỉ nghe `127.0.0.1`). Bước 0 khuyến nghị, không bắt buộc. Kết quả ghi vào Workflow log của `docs/features/032-lan-access/spec.md`. Bước nào fail thì tắt LAN (`"enabled": false`, `restart`) và `/roadmap replan`. Hướng dẫn bật/tắt: `docs/operations/README.md` mục "Mở truy cập LAN (032)".
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 0 (khuyến nghị) | Chạy gom bảng kiểm Windows của 029, 030, 058, 059, 060, 033/063, 052 (các mục trên); đối chiếu chính sách dữ liệu công ty về chia sẻ trong LAN (ADR-0014) | Đều qua; ghi kết quả |
+| 1 | `bridge-tools.cmd status`, `deploy` bản 032 (chưa sửa `config.json`) | Deploy OK; log `[startup] network=loopback bind=127.0.0.1 port=4317` |
+| 2 | Từ máy đồng nghiệp mở `http://<tên máy>:4317` | Không kết nối được (app chưa nghe LAN) |
+| 3 | Lấy tên máy (`hostname`) và IP (`ipconfig`); khai `"lan": { "enabled": true, "hosts": ["<tên máy>", "<IP>"] }` trong `config.json`; `bridge-tools.cmd restart` | Hai dòng OK; log `[startup] network=lan bind=0.0.0.0 port=4317 hosts=2`; `status` `app=up` |
+| 4 | Ghi lại có hộp thoại Windows Defender Firewall hiện ra không (task chạy ẩn), đã chọn gì | Ghi kết quả (Cần kiểm chứng) |
+| 5 | Từ máy đồng nghiệp mở `http://<tên máy>:4317` rồi `http://<IP>:4317` | Thấy trang đăng nhập. Không mở được → tạo rule firewall (lệnh trong README, quyền admin cục bộ) rồi thử lại; vẫn không được → ghi lỗi, tắt LAN, `/roadmap replan` |
+| 6 | Từ máy đồng nghiệp mở `http://<IP khác của laptop, nếu có>:4317` hoặc dùng IP không khai | `403` (JSON `forbidden_host`) |
+| 7 | Admin (trên laptop, `localhost`) tạo link mời chỉ một board | Link dạng `http://<tên máy>:4317/invite/…`; Notice nhắc LAN không còn; nút Sao chép chạy (laptop là `localhost`) |
+| 8 | Đồng nghiệp mở link, tạo tài khoản, xem translator | Chỉ thấy board được cấp; không có Hàng đợi, Tình trạng, Quản trị; trang tự cập nhật khi có bản dịch mới (052 qua LAN, SharedWorker trên HTTP không phải `localhost`; `edge://inspect/#workers`) |
+| 9 | Admin dừng link; đồng nghiệp thứ hai mở link | "Link mời không còn hiệu lực" |
+| 10 | Admin khoá tài khoản đồng nghiệp; đồng nghiệp tải lại trang | Bị đưa về đăng nhập; đăng nhập báo "Tài khoản đã bị khoá" |
+| 11 | Mở toast issue mới trên laptop | Mở `http://localhost:4317/issues/…`, admin vẫn đăng nhập |
+| 12 | `bridge-tools.cmd status`, `restart`, `deploy` (cùng zip), `rollback` rồi `deploy` lại | Đều OK (probe qua `127.0.0.1` khi bind `0.0.0.0`); sau rollback về trước 032 log không có `network=`, máy đồng nghiệp không kết nối được; deploy lại thì LAN bật lại |
+| 13 | Trong khi app chạy nền ở LAN, chạy `pnpm dev` với `PORT=4317` ở repo | Ghi kết quả: `port_in_use` hay cả hai cùng chạy (Cần kiểm chứng; luôn dùng `PORT` khác cho `pnpm dev`) |
+| 14 | Đọc `app.log` | Không có tên máy/IP đã khai trong dòng `[startup]`; `[auth] LOGIN … from=<IP đồng nghiệp>` |
+| 15 | Đặt `"enabled": false`, `restart` | Log `network=loopback`; máy đồng nghiệp không kết nối được |
+
+## Kiểm khôi phục mật khẩu (060)
+
+Chạy trên máy Windows công ty, bản cài đã có 060 (migration 0016) đang chạy nền, ít nhất một tài khoản. Gõ lại **chỉ** các dòng `[user]` (che mật khẩu tạm khi chép) và kết luận ngắn; không gõ username thật nếu là dữ liệu công ty. Không chặn merge. Hướng dẫn dùng: `docs/operations/README.md` mục "Quên mật khẩu" (AC-23).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| U1 | Đăng nhập cùng một tài khoản ở hai trình duyệt; chạy `bridge-tools.cmd user list` (app đang chạy) | `[user] db=<…>\app.db`, `OK list accounts=<n>`, dòng tài khoản có `sessions=2 must_change=no` |
+| U2 | `bridge-tools.cmd user reset-password <username>`, trả `y` | `OK reset-password … revoked=2`, một dòng `TEMP_PASSWORD xxxx-xxxx-xxxx-xxxx`, dòng hướng dẫn. Trả `n` hoặc Enter: `CANCEL`, không đổi gì |
+| U3 | Thao tác tiếp ở cả hai trình duyệt, không restart app | Cả hai về `/login` ở thao tác kế tiếp |
+| U4 | Đăng nhập bằng mật khẩu tạm | Chuyển tới `/change-password`, không sidebar; mở trang khác vẫn bị đưa về đó; đổi mật khẩu xong dùng được app; `user list` cho `must_change=no` |
+| U5 | `bridge-tools.cmd stop`; `user reset-password <username> --yes`; `bridge-tools.cmd start` | Reset chạy được khi app tắt; mật khẩu tạm mới đăng nhập được sau `start` |
+| U6 | Mở `logs\app.log` | Có `[auth] LOGIN user=<id> must_change=1` và `PASSWORD_CHANGED … forced=1`; **không** có mật khẩu tạm |
+| U7 | `user reset-password khong-co`; chạy với `APP_DATA_DIR` trỏ thư mục trống; `echo y \| bridge-tools.cmd user reset-password <username>` | `FAIL user_not_found` (exit 2, không hỏi); `FAIL db_missing`, không tạo `app.db`; pipe `y` hoạt động (EOF = không) |

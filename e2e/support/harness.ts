@@ -44,6 +44,13 @@ export type ClaudeCliProbeResult =
   | { status: "config_problem"; code: string; field?: string }
   | { status: "not_runnable"; reason: "not_found" | "timeout" | "process_failed" };
 
+/** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
+function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
+  if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
+    throw new Error(`${what} failed: ${res.status()} (endpoint harness chưa có?)`);
+  }
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -112,16 +119,96 @@ export class Harness {
     const res = await this.api.post("/__test__/build-info", { data: info });
     if (!res.ok()) throw new Error(`POST /__test__/build-info failed: ${res.status()}`);
   }
+  /** Xoá mọi tài khoản và phiên → app ở trạng thái `setup_required` (029). `reset` tạo lại admin mặc định. */
+  async clearAccounts() {
+    const res = await this.api.post("/__test__/identity/clear");
+    if (!res.ok()) throw new Error(`POST /__test__/identity/clear failed: ${res.status()}`);
+  }
+  /** Tạo tài khoản qua chính sách username/mật khẩu của app (029); `role` mặc định `admin`. */
+  async createAccount(account: { username: string; password: string; role?: "admin" | "member" }) {
+    const res = await this.api.post("/__test__/identity/accounts", { data: account });
+    if (!res.ok()) throw new Error(`POST /__test__/identity/accounts failed: ${res.status()}`);
+  }
+  /** Tạo phiên mới cho tài khoản (hạn theo đồng hồ hiện tại); trả tên cookie và token để gắn vào browser context. */
+  async createSession(username: string): Promise<{ cookieName: string; token: string }> {
+    const res = await this.api.post("/__test__/identity/sessions", { data: { username } });
+    if (!res.ok()) throw new Error(`POST /__test__/identity/sessions failed: ${res.status()}`);
+    return res.json();
+  }
+  /** Thay toàn bộ quyền truy cập tool/project của một member qua `SetUserAccess` (030); `[]` = thu hồi hết. */
+  async setAccess(username: string, tools: Array<{ tool: string; projects?: string[] }>) {
+    const res = await this.api.put("/__test__/identity/access", { data: { username, tools } });
+    if (!res.ok()) throw new Error(`PUT /__test__/identity/access failed: ${res.status()}`);
+  }
+  /** Đặt lại mật khẩu bằng use case `ResetPassword` với mật khẩu tạm cố định (060): bật cờ buộc đổi, thu hồi mọi phiên. */
+  async resetPassword(username: string, temporaryPassword: string): Promise<{ userId: number; revoked: number }> {
+    const res = await this.api.post("/__test__/identity/reset-password", { data: { username, temporaryPassword } });
+    if (!res.ok()) throw new Error(`POST /__test__/identity/reset-password failed: ${res.status()}`);
+    return res.json();
+  }
+  /** Mọi request `/api/*` kế tiếp coi như đến từ địa chỉ này; `null` = địa chỉ socket thật. `reset` về `null`. */
+  async setClientAddress(address: string | null) {
+    const res = await this.api.post("/__test__/identity/client-address", { data: { address } });
+    if (!res.ok()) throw new Error(`POST /__test__/identity/client-address failed: ${res.status()}`);
+  }
+  /**
+   * 052: phát tín hiệu thay đổi qua đúng đường lọc người nhận như tín hiệu thật. `"all"` = mọi chủ đề.
+   * Chủ đề lạ hoặc sai dạng → 400 (throw).
+   */
+  async signalChange(topics: string[] | "all") {
+    const res = await this.api.post("/__test__/push/signal", { data: { topics } });
+    pushOk(res, "POST /__test__/push/signal");
+  }
+  /** 052: các kết nối đẩy (`GET /api/events`) đang mở, mỗi kết nối một phần tử. */
+  async pushConnections(): Promise<Array<{ userId: number; username: string }>> {
+    const res = await this.api.get("/__test__/push/connections");
+    pushOk(res, "GET /__test__/push/connections");
+    return ((await res.json()) as { connections: Array<{ userId: number; username: string }> }).connections;
+  }
+  /** 052: server đóng mọi luồng đẩy đang mở (mô phỏng mất mạng, restart). */
+  async dropPushConnections() {
+    const res = await this.api.post("/__test__/push/drop");
+    pushOk(res, "POST /__test__/push/drop");
+  }
+  /** 052: `true` thì `GET /api/events` trả 503 `push_unavailable` (không nối được). `reset` tắt. */
+  async refusePush(refuse: boolean) {
+    const res = await this.api.post("/__test__/push/refuse", { data: { refuse } });
+    pushOk(res, "POST /__test__/push/refuse");
+  }
+  /**
+   * 032: đặt chế độ mạng của app fake trong bộ nhớ (không đổi bind). `string[]` = chế độ lan với các host đó
+   * (host đầu tiên là địa chỉ chia sẻ cho link mời); `null` = loopback. `reset` về loopback.
+   * Route chưa có hoặc body sai → throw (không nhầm với thành công).
+   */
+  async setNetwork(lanHosts: string[] | null) {
+    const res = await this.api.post("/__test__/network", { data: { lanHosts } });
+    pushOk(res, "POST /__test__/network");
+  }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }
 }
 
-export const test = base.extend<{ harness: Harness }>({
+export const test = base.extend<{ harness: Harness; defaultSession: void }>({
   harness: async ({ request }, use) => {
     const h = new Harness(request);
     await h.reset();
     await use(h);
   },
+  /**
+   * 029 (D-14): mọi test mở sẵn phiên của admin mặc định `fake-user` bằng cookie trong browser context.
+   * Endpoint chưa có (trước khi 029 được implement) → bỏ qua để e2e cũ vẫn chạy như trước.
+   */
+  defaultSession: [
+    async ({ request, context, baseURL }, use) => {
+      const res = await request.post("/__test__/identity/default");
+      if (res.ok() && baseURL) {
+        const { cookieName, token } = (await res.json()) as { cookieName: string; token: string };
+        await context.addCookies([{ name: cookieName, value: token, url: baseURL }]);
+      }
+      await use();
+    },
+    { auto: true },
+  ],
 });
 export { expect } from "@playwright/test";

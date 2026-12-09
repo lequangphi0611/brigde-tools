@@ -5,26 +5,50 @@ import { clearAllTables } from "../shared/testing/clear-storage.ts";
 import type { ControllableClock } from "../shared/testing/controllable-clock.ts";
 import { translatorHarness, type TranslatorHarnessDeps } from "../tools/translator/test-harness/routes.ts";
 import type { HarnessBuildInfo } from "./harness-build-info.ts";
+import type { IdentityHarness } from "./identity.ts";
+import type { PushHarness } from "./push.ts";
+import { networkRoutes, type HarnessNetwork } from "./network.ts";
 
 /**
  * API điều khiển CHỈ dành cho e2e. Chỉ được mount khi APP_ADAPTERS=fake (xem main.ts).
  * Gốc giữ `/reset`, `/clock`, `/build-info`; route của tool mount từ `tools/<tool>/test-harness/routes.ts`.
  */
+/** Route harness tự phát tín hiệu (052, D-9). `/reset` đóng luồng nên không cần. */
+const AUTO_SIGNAL_PATH = /^\/__test__\/(clock|project|projects|build-info|identity\/(default|clear))$/;
+/** Tài khoản/phiên/quyền: production là route `app`/`admin` → chỉ chủ đề quản trị. Phát `all` sẽ khiến trang admin đang mở tải lại Hàng đợi/Tình trạng sau khi trình duyệt đã đổi sang phiên member (061 AC-7). */
+const ADMIN_SIGNAL_PATH = /^\/__test__\/identity\/(accounts|sessions|access|reset-password)$/;
+
 const buildInfoSchema = z.object({ version: z.string().min(1), commit: z.string().min(1).nullable() }).strict();
 
 export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   storage: Database;
   clock: ControllableClock;
   buildInfo: HarnessBuildInfo;
+  identity: IdentityHarness;
+  push: PushHarness;
+  /** Chế độ mạng của app fake (032): `POST /__test__/network`; `/reset` về loopback. */
+  network: HarnessNetwork;
 }) {
   const r = new Hono();
   const translator = translatorHarness(deps);
+  // 052 (D-9): route đổi trạng thái NGOÀI luồng ứng dụng mà production có route/tiến trình riêng → phát mọi chủ đề + kiểm lại
+  // kết nối sau khi xong. Route chạy luồng nền thật (/poll, /translate…) và route chỉ nạp đồ giả không phát: tín hiệu phải đến từ nối dây thật.
+  r.use("*", async (c, next) => {
+    await next();
+    if (c.req.method === "POST" || c.req.method === "PUT") {
+      if (c.res.ok && AUTO_SIGNAL_PATH.test(c.req.path)) deps.push.signalAllAndRevalidate();
+      else if (c.res.ok && ADMIN_SIGNAL_PATH.test(c.req.path)) deps.push.signalAdminAndRevalidate();
+    }
+  });
   r.post("/reset", async (c) => {
     deps.clock.reset();
     await translator.resetBeforeStorage();
     clearAllTables(deps.storage);
     deps.buildInfo.reset();
     translator.resetAfterStorage();
+    deps.identity.reset(); // 029: xoá đếm đăng nhập sai, địa chỉ giả, tạo lại admin mặc định
+    deps.push.reset(); // 052: đóng mọi luồng đẩy, tắt từ chối
+    deps.network.reset(); // 032: về loopback
     return c.json({ ok: true });
   });
   /** Đặt BuildInfo của app fake (020a): body `{ version, commit }` hoặc `null`/rỗng (về `dev`); sai dạng → 400; `/reset` về `dev`. */
@@ -52,6 +76,9 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     deps.clock.set(now);
     return c.json({ ok: true });
   });
+  r.route("/identity", deps.identity.routes);
+  r.route("/push", deps.push.routes);
+  r.route("/", networkRoutes(deps.network));
   r.route("/", translator.routes);
   return r;
 }

@@ -11,7 +11,7 @@ import { ControllableClock } from "../../../shared/testing/controllable-clock.ts
 import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
 import { StatusQuery } from "./status.ts";
 
-function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; tracked?: TrackedProject[] } = {}) {
+function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; tracked?: TrackedProject[]; push?: { connections: number; requestsPerSecond: number } } = {}) {
   const db = openAppStorage({ path: ":memory:" });
   const settings = new SqliteSettingStore(db);
   const clock = new ControllableClock();
@@ -27,7 +27,7 @@ function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: {
   });
   const query = new StatusQuery({
     environmentChecks, pollRecords, engineRuns, jobs, tracking: { listProjects: () => opts.tracked ?? [] }, configuredProjects: { list: () => (opts.configured === false ? [] : [{ id: "org:o/1", seq: 1, owner: "o", ownerType: "org" as const, number: 1, statusField: "Status", closedStatuses: [] }]) }, unitOfWork: new SqliteUnitOfWork(db), clock,
-    pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null, buildInfo: () => opts.build ?? { version: "dev", commit: null },
+    pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null, buildInfo: () => opts.build ?? { version: "dev", commit: null }, pushMetrics: () => opts.push ?? { connections: 0, requestsPerSecond: 0 },
   });
   return { query, pollRecords, engineRuns, environmentChecks, clock, probed: () => probed, jobs };
 }
@@ -43,8 +43,18 @@ describe("StatusQuery (009)", () => {
       problems: [],
       logFile: null,
       build: { version: "dev", commit: null },
+      push: { connections: 0, requestsPerSecond: 0 },
     });
     expect(query.summary()).toEqual({ problems: [] });
+  });
+
+  it("052 AC-12: push lấy từ pushMetrics, đọc mỗi lần", () => {
+    let m = { connections: 1, requestsPerSecond: 0.1 };
+    const { query } = setup({});
+    expect(query.get().push).toEqual({ connections: 0, requestsPerSecond: 0 });
+    const other = setup({ push: m });
+    expect(other.query.get().push).toEqual({ connections: 1, requestsPerSecond: 0.1 });
+    m = { connections: 2, requestsPerSecond: 3 };
   });
 
   it("020a AC-5: build lấy từ BuildInfo, đọc mỗi lần", () => {

@@ -1,0 +1,30 @@
+import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
+import type { UserAccessRepository } from "../application/user-access-repository.port.ts";
+import type { UserId } from "../domain/session.ts";
+import type { ToolGrant } from "../domain/tool-access.ts";
+
+export class SqliteUserAccessRepository implements UserAccessRepository {
+  constructor(private readonly db: Database) {}
+
+  grantsOf(userId: UserId): ToolGrant[] {
+    const tools = this.db.raw.prepare("SELECT tool FROM user_tool_grant WHERE user_id = ? ORDER BY tool").all(userId) as Array<{ tool: string }>;
+    const projects = this.db.raw.prepare("SELECT tool, project_id FROM user_project_grant WHERE user_id = ? ORDER BY tool, project_id").all(userId) as Array<{ tool: string; project_id: string }>;
+    return tools.map(({ tool }) => {
+      const ids = projects.filter((p) => p.tool === tool).map((p) => p.project_id);
+      // Lưu trữ không biết `scope` của tool: không có hàng project thì `[]`; `ReadUserAccess` đổi thành `null` cho tool `scope: "none"`.
+      return { tool, projects: ids };
+    });
+  }
+
+  replaceGrants(userId: UserId, grants: readonly ToolGrant[], at: string): void {
+    const { raw } = this.db;
+    raw.prepare("DELETE FROM user_project_grant WHERE user_id = ?").run(userId);
+    raw.prepare("DELETE FROM user_tool_grant WHERE user_id = ?").run(userId);
+    const addTool = raw.prepare("INSERT INTO user_tool_grant (user_id, tool, granted_at) VALUES (?, ?, ?)");
+    const addProject = raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (?, ?, ?)");
+    for (const g of grants) {
+      addTool.run(userId, g.tool, at);
+      for (const p of g.projects ?? []) addProject.run(userId, g.tool, p);
+    }
+  }
+}

@@ -252,3 +252,133 @@ describe("048 AC-2 migration 0012 viewing_project", () => {
     expect(db.raw.prepare("SELECT * FROM tracked_project").all()).toEqual(before);
   });
 });
+
+describe("029 AC-4 migration 0013 identity-access", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 12: hai bảng rỗng, dữ liệu Tracking và viewing_project cũ không đổi", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(12));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq) VALUES ('org:a/1', 'a', 'org', 1, 1)").run();
+    db.raw.prepare("INSERT INTO viewing_project (viewer_id, project_id, selected_at) VALUES ('local', 'org:a/1', '2026-12-01T00:00:00.000Z')").run();
+    const before = ["tracked_project", "viewing_project"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(13))).toEqual([13]);
+    expect(db.schemaVersion()).toBe(13);
+    expect(db.raw.prepare("SELECT count(*) n FROM user_account").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT count(*) n FROM user_session").get()).toEqual({ n: 0 });
+    expect(["tracked_project", "viewing_project"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+  });
+
+  it("username_key UNIQUE, role CHECK, không cột nào chứa token", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(13));
+    const ins = db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES (?, ?, ?, 'h', 't', 't')");
+    ins.run("Octo", "octo", "admin");
+    expect(() => ins.run("octo", "octo", "admin")).toThrow(/UNIQUE/);
+    expect(() => ins.run("x", "x", "root")).toThrow(/CHECK/);
+    const cols = (db.raw.prepare("PRAGMA table_info(user_session)").all() as Array<{ name: string }>).map((c) => c.name);
+    expect(cols).toEqual(["token_hash", "user_id", "created_at", "expires_at"]);
+  });
+});
+
+describe("030 AC-4 migration 0014 tool-project-grants", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 13: hai bảng rỗng, tài khoản và phiên cũ không đổi, user_version = 14", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(13));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO user_session (token_hash, user_id, created_at, expires_at) VALUES ('x', 1, 't', 'u')").run();
+    const before = ["user_account", "user_session"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(14))).toEqual([14]);
+    expect(db.schemaVersion()).toBe(14);
+    expect(db.raw.prepare("SELECT count(*) n FROM user_tool_grant").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT count(*) n FROM user_project_grant").get()).toEqual({ n: 0 });
+    expect(["user_account", "user_session"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+  });
+
+  it("khoá ngoại: tool grant cần tài khoản; project grant cần tool grant cùng (user_id, tool)", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(14));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('M', 'm', 'member', 'h', 't', 't')").run();
+    expect(() => db.raw.prepare("INSERT INTO user_tool_grant (user_id, tool, granted_at) VALUES (99, 'translator', 't')").run()).toThrow(/FOREIGN KEY/);
+    expect(() => db.raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (1, 'translator', 'org:a/1')").run()).toThrow(/FOREIGN KEY/);
+    db.raw.prepare("INSERT INTO user_tool_grant (user_id, tool, granted_at) VALUES (1, 'translator', 't')").run();
+    expect(() => db.raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (1, 'translator', 'org:a/1')").run()).not.toThrow();
+  });
+});
+
+describe("058 AC-3 migration 0015 invite-links", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 14: bảng rỗng, dữ liệu cũ không đổi, user_version = 15", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(14));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO user_session (token_hash, user_id, created_at, expires_at) VALUES ('x', 1, 't', 'u')").run();
+    const tables = ["user_account", "user_session", "user_tool_grant", "user_project_grant"];
+    const before = tables.map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(15))).toEqual([15]);
+    expect(db.schemaVersion()).toBe(15);
+    expect(db.raw.prepare("SELECT count(*) n FROM invite_link").get()).toEqual({ n: 0 });
+    expect(tables.map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+  });
+});
+
+describe("060 AC-2 migration 0016 password-reset", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 15: hàng cũ có must_change_password = 0, user_version = 16, CHECK 0/1", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(15));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    expect(runMigrations(db, upTo(16))).toEqual([16]);
+    expect(db.schemaVersion()).toBe(16);
+    expect(db.raw.prepare("SELECT must_change_password AS m FROM user_account").get()).toEqual({ m: 0 });
+    expect(() => db.raw.prepare("UPDATE user_account SET must_change_password = 2").run()).toThrow(/CHECK/);
+  });
+});
+
+describe("059 AC-3 migration 0017 invite-signup", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 16 giữ dữ liệu cũ, tạo invite_signup rỗng, user_version = 17, ràng buộc", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(16));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO invite_link (token, grants, created_by, created_at) VALUES ('tok', '[]', 1, 't')").run();
+    const before = ["user_account", "invite_link"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(17))).toEqual([17]);
+    expect(db.schemaVersion()).toBe(17);
+    expect(db.raw.prepare("SELECT count(*) n FROM invite_signup").get()).toEqual({ n: 0 });
+    expect(["user_account", "invite_link"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+    const ins = (u: number, i: number) => db.raw.prepare("INSERT INTO invite_signup (user_id, invite_id, created_at) VALUES (?, ?, 't')").run(u, i);
+    expect(() => ins(99, 1)).toThrow(/FOREIGN KEY/);
+    expect(() => ins(1, 99)).toThrow(/FOREIGN KEY/);
+    ins(1, 1);
+    expect(() => ins(1, 1)).toThrow(/PRIMARY KEY|UNIQUE/);
+  });
+});
+
+describe("033 AC-2 migration 0018 account-lock", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 17 giữ cột cũ, locked_at = NULL, user_version = 18", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(17));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('B', 'b', 'member', 'h', 't', 't')").run();
+    const before = db.raw.prepare("SELECT * FROM user_account").all();
+    expect(runMigrations(db, upTo(18))).toEqual([18]);
+    expect(db.schemaVersion()).toBe(18);
+    const after = db.raw.prepare("SELECT * FROM user_account").all() as Array<Record<string, unknown>>;
+    expect(after.map((r) => r.locked_at)).toEqual([null, null]);
+    expect(after.map(({ locked_at: _l, ...rest }) => rest)).toEqual(before);
+  });
+});

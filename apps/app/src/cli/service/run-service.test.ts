@@ -10,6 +10,7 @@ function setup(fromInstallDir = false) {
   const operated: string[] = [];
   const deploys: DeployRequest[] = [];
   const rollbacks: RollbackRequest[] = [];
+  const users: string[][] = [];
   const op = (name: string) => async (root: string) => {
     operated.push(`${name}:${root}`);
     return { lines: [`[service] OK ${name}`], exitCode: 0 as const };
@@ -28,10 +29,14 @@ function setup(fromInstallDir = false) {
       rollbacks.push(r);
       return 0;
     },
+    user: async (args) => {
+      users.push([...args]);
+      return { lines: [], exitCode: 0 };
+    },
     installRoot: "C:\\tools\\bridge-tools",
     fromInstallDir,
   };
-  return { deps, installs, operated, deploys, rollbacks };
+  return { deps, installs, operated, deploys, rollbacks, users };
 }
 const usageFail = { exitCode: 2, lines: expect.arrayContaining(["[service] FAIL usage"]) };
 
@@ -107,5 +112,20 @@ describe("runService (AC-20)", () => {
     }
     expect(deploys).toEqual([]);
     expect(rollbacks).toEqual([]);
+  });
+
+  it("060 AC-7 user … chuyển nguyên phần sau `user` cho dep, kể cả khi chạy từ thư mục cài; lệnh khác không gọi dep user; cách dùng có hai dòng user", async () => {
+    const { deps, users } = setup(true);
+    for (const argv of [["user", "list"], ["user", "reset-password", "octo-cat"], ["user", "reset-password", "octo-cat", "--yes"], ["user", "reset-password", "--yes", "octo-cat"], ["user"]]) {
+      expect(await runService(argv, deps)).toEqual({ lines: [], exitCode: 0 });
+    }
+    expect(users).toEqual([["list"], ["reset-password", "octo-cat"], ["reset-password", "octo-cat", "--yes"], ["reset-password", "--yes", "octo-cat"], []]);
+    users.length = 0;
+    const usage = await runService([], deps);
+    expect(usage.lines.join("\n")).toMatch(/user list/);
+    expect(usage.lines.join("\n")).toMatch(/user reset-password <username> \[--yes\]/);
+    await runService(["status"], deps);
+    await runService(["start"], deps);
+    expect(users).toEqual([]);
   });
 });

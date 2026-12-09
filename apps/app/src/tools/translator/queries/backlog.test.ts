@@ -73,7 +73,7 @@ function seed() {
 describe("023 AC-5 BacklogQuery", () => {
   it("project 1, open: A, D, E theo updatedAt giảm dần; dòng đã tải/chỉ mốc đúng nguồn; counts, total", () => {
     seed();
-    const v = query.get({ viewer: V, project: 1, state: "open" });
+    const v = query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "open" });
     expect(ids(v)).toEqual(["A", "D", "E"]);
     expect(v.rows[0]).toMatchObject({ id: "A", titleSource: "ログイン", titleTranslation: { text: "[vi] ログイン", stale: false }, repo: "acme/web", number: 12, contentsLoaded: true, closedOnBoard: false, listening: true });
     expect(v.rows[1]).toMatchObject({ id: "D", titleSource: "別の課題D", titleTranslation: null, contentsLoaded: true });
@@ -89,36 +89,36 @@ describe("023 AC-5 BacklogQuery", () => {
 
   it("state closed / all; đóng theo board", () => {
     seed();
-    expect(ids(query.get({ viewer: V, project: 1, state: "closed" })).sort()).toEqual(["C", "X"]);
-    expect(query.get({ viewer: V, project: 1, state: "all" }).rows).toHaveLength(5);
-    expect(ids(query.get({ viewer: V, project: 2, state: "open" }))).toEqual(["Y", "X"]);
-    expect(query.get({ viewer: V, project: 2, state: "closed" }).rows).toEqual([]);
+    expect(ids(query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "closed" })).sort()).toEqual(["C", "X"]);
+    expect(query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all" }).rows).toHaveLength(5);
+    expect(ids(query.get({ viewer: V, scope: { kind: "all" }, project: 2, state: "open" }))).toEqual(["Y", "X"]);
+    expect(query.get({ viewer: V, scope: { kind: "all" }, project: 2, state: "closed" }).rows).toEqual([]);
   });
 
   it("project đã bỏ hoặc lạ → project null; không tham số → seq nhỏ nhất; không project → rỗng", () => {
     seed();
     for (const project of [3, 9]) {
-      const v = query.get({ viewer: V, project });
+      const v = query.get({ viewer: V, scope: { kind: "all" }, project });
       expect(v).toMatchObject({ project: null, rows: [], counts: { open: 0, closed: 0 }, total: 0 });
       expect(v.projects.map((p) => p.seq)).toEqual([1, 2]);
     }
-    expect(query.get({ viewer: V }).project?.seq).toBe(1);
-    expect(query.get({ viewer: V }).state).toBe("open");
+    expect(query.get({ viewer: V, scope: { kind: "all" } }).project?.seq).toBe(1);
+    expect(query.get({ viewer: V, scope: { kind: "all" } }).state).toBe("open");
     tracking.removeProject(P1, T);
     tracking.removeProject(P2, T);
-    expect(query.get({ viewer: V })).toMatchObject({ projects: [], project: null });
+    expect(query.get({ viewer: V, scope: { kind: "all" } })).toMatchObject({ projects: [], project: null });
   });
 
   it("048 AC-5 project đang xem: chọn P2; project tường minh không ghi; project đã bỏ → null", () => {
     seed();
     tracking.saveViewingProject(V, P2, T);
-    const v = query.get({ viewer: V });
+    const v = query.get({ viewer: V, scope: { kind: "all" } });
     expect(v.project?.seq).toBe(2);
     expect(ids(v)).toEqual(["Y", "X"]);
-    expect(query.get({ viewer: V, project: 1 }).project?.seq).toBe(1);
+    expect(query.get({ viewer: V, scope: { kind: "all" }, project: 1 }).project?.seq).toBe(1);
     expect(tracking.getViewingProject(V)).toBe(P2);
-    expect(query.get({ viewer: V, project: 3 })).toMatchObject({ project: null, rows: [] });
-    expect(query.get({ viewer: "u-khac" }).project?.seq).toBe(1);
+    expect(query.get({ viewer: V, scope: { kind: "all" }, project: 3 })).toMatchObject({ project: null, rows: [] });
+    expect(query.get({ viewer: "u-khac", scope: { kind: "all" } }).project?.seq).toBe(1);
   });
 
   it("dòng chỉ mốc chưa có thẻ: title/số/url null, updatedAt = mốc; hoà updatedAt thì id tăng dần", () => {
@@ -127,14 +127,14 @@ describe("023 AC-5 BacklogQuery", () => {
     addIssue("A", { updatedAt: "2026-12-01T01:00:00Z" });
     onBoard(P1, "A");
     onBoard(P1, "B");
-    const v = query.get({ viewer: V, project: 1 });
+    const v = query.get({ viewer: V, scope: { kind: "all" }, project: 1 });
     expect(ids(v)).toEqual(["A", "B"]);
     expect(v.rows[0]).toMatchObject({ titleSource: null, repo: null, number: null, url: null, updatedAt: "2026-12-01T01:00:00Z" });
   });
 
   it("project mới chưa quét: lastPolledAt null, rows rỗng", () => {
     addProject(P1, 1);
-    expect(query.get({ viewer: V, project: 1 })).toMatchObject({ project: { lastPolledAt: null }, rows: [], total: 0 });
+    expect(query.get({ viewer: V, scope: { kind: "all" }, project: 1 })).toMatchObject({ project: { lastPolledAt: null }, rows: [], total: 0 });
   });
 
   it("thẻ ưu tiên cho thứ tự; issue không theo dõi có listening false", () => {
@@ -144,7 +144,7 @@ describe("023 AC-5 BacklogQuery", () => {
     card("A", { ghUpdatedAt: "2026-12-01T05:00:00Z" });
     onBoard(P1, "A");
     onBoard(P1, "B");
-    const v = query.get({ viewer: V, project: 1 });
+    const v = query.get({ viewer: V, scope: { kind: "all" }, project: 1 });
     expect(ids(v)).toEqual(["A", "B"]);
     expect(v.rows[0]!.listening).toBe(false);
   });
@@ -158,7 +158,7 @@ describe("023 AC-5 BacklogQuery", () => {
       onBoard(P1, id);
     }
     db.raw.exec("COMMIT");
-    const v = query.get({ viewer: V, project: 1 });
+    const v = query.get({ viewer: V, scope: { kind: "all" }, project: 1 });
     expect(v.rows).toHaveLength(BACKLOG_LIMIT);
     expect(v.total).toBe(BACKLOG_LIMIT + 5);
     expect(v.rows[0]!.id).toBe("I1004");
@@ -168,7 +168,7 @@ describe("023 AC-5 BacklogQuery", () => {
   it("không ghi gì", () => {
     seed();
     const before = db.raw.prepare("SELECT total_changes() n").get();
-    query.get({ viewer: V, project: 1, state: "all" });
+    query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all" });
     expect(db.raw.prepare("SELECT total_changes() n").get()).toEqual(before);
   });
 });
@@ -193,7 +193,7 @@ describe("010 AC-4 BacklogQuery có tìm", () => {
 
   it("#5 → E (thẻ), counts và total sau tìm, filter.q", () => {
     seedSearch();
-    const v = query.get({ viewer: V, project: 1, state: "all", q: "#5" });
+    const v = query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all", q: "#5" });
     expect(ids(v)).toEqual(["E"]);
     expect(v.total).toBe(1);
     expect(v.counts).toEqual({ open: 1, closed: 0 });
@@ -202,14 +202,14 @@ describe("010 AC-4 BacklogQuery có tìm", () => {
 
   it("title thẻ, bản dịch title, title đã tải chưa dịch", () => {
     seedSearch();
-    expect(ids(query.get({ viewer: V, project: 1, state: "all", q: "古い" }))).toEqual(["E"]);
-    expect(ids(query.get({ viewer: V, project: 1, state: "all", q: "đăng nhập" }))).toEqual(["A"]);
-    expect(ids(query.get({ viewer: V, project: 1, state: "all", q: "別の" }))).toEqual(["D"]);
+    expect(ids(query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all", q: "古い" }))).toEqual(["E"]);
+    expect(ids(query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all", q: "đăng nhập" }))).toEqual(["A"]);
+    expect(ids(query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all", q: "別の" }))).toEqual(["D"]);
   });
 
   it("counts tính sau tìm, trước lọc trạng thái", () => {
     seedSearch();
-    const v = query.get({ viewer: V, project: 1, state: "open", q: "閉じた" });
+    const v = query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "open", q: "閉じた" });
     expect(v.rows).toEqual([]);
     expect(v.counts).toEqual({ open: 0, closed: 1 });
     expect(v.total).toBe(0);
@@ -217,8 +217,8 @@ describe("010 AC-4 BacklogQuery có tìm", () => {
 
   it("N (không có thẻ, chưa tải) không khớp q nào khác null", () => {
     seedSearch();
-    for (const q of ["N", "12", "#5", "課題", "acme/web#5"]) expect(ids(query.get({ viewer: V, project: 1, state: "all", q }))).not.toContain("N");
-    expect(ids(query.get({ viewer: V, project: 1, state: "all" }))).toContain("N");
+    for (const q of ["N", "12", "#5", "課題", "acme/web#5"]) expect(ids(query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all", q }))).not.toContain("N");
+    expect(ids(query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all" }))).toContain("N");
   });
 
   it("q=12: dòng khớp số đứng trước dòng chỉ khớp title mới hơn (Q-1)", () => {
@@ -229,14 +229,34 @@ describe("010 AC-4 BacklogQuery có tìm", () => {
     card("NEW", { number: 40, title: "12月の障害", ghUpdatedAt: "2026-12-01T05:00:00Z" });
     onBoard(P1, "OLD");
     onBoard(P1, "NEW");
-    expect(ids(query.get({ viewer: V, project: 1, q: "12" }))).toEqual(["OLD", "NEW"]);
+    expect(ids(query.get({ viewer: V, scope: { kind: "all" }, project: 1, q: "12" }))).toEqual(["OLD", "NEW"]);
   });
 
   it("không q (hoặc q rỗng) → giống hệt 023, filter.q null", () => {
     seedSearch();
-    const base = query.get({ viewer: V, project: 1, state: "all" });
+    const base = query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all" });
     expect(base.filter).toEqual({ q: null });
     expect(base.rows).toHaveLength(5);
-    expect(query.get({ viewer: V, project: 1, state: "all", q: "   " })).toEqual(base);
+    expect(query.get({ viewer: V, scope: { kind: "all" }, project: 1, state: "all", q: "   " })).toEqual(base);
+  });
+});
+
+describe("031 AC-3 Backlog lọc theo phạm vi", () => {
+  const only = (...ids: string[]) => ({ kind: "only" as const, projectIds: new Set(ids) });
+  it("member chỉ thấy board được cấp", () => {
+    addProject(P1, 1);
+    addProject(P2, 2);
+    addIssue("IA");
+    onBoard(P1, "IA");
+    addIssue("IY", {}, P2);
+    onBoard(P2, "IY");
+    addIssue("IZ", {}, P2);
+    onBoard(P2, "IZ");
+    const v = query.get({ viewer: V, scope: only(P2) });
+    expect(v.project?.seq).toBe(2);
+    expect(v.projects.map((p) => p.seq)).toEqual([2]);
+    expect(v.rows.map((r) => r.id).sort()).toEqual(["IY", "IZ"]);
+    expect(query.get({ viewer: V, scope: only(P2), project: 1 })).toMatchObject({ project: null, rows: [] });
+    expect(query.get({ viewer: V, scope: { kind: "all" } }).project?.seq).toBe(1);
   });
 });

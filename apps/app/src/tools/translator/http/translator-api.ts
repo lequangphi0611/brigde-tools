@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { ApiRouter } from "../../../server/api-route.ts";
+import type { ProjectScope } from "../../../shared/project-scope.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
 import type { BacklogQuery } from "../queries/backlog.ts";
 import type { IssueListQuery } from "../queries/issue-list.ts";
@@ -69,7 +70,7 @@ export interface TranslatorApiDeps {
    */
   addProject: (input: AddProjectInput) => AddProjectResult;
   /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
-  selectViewingProject: (viewer: ViewerId, seq: number) => SelectViewingProjectResult;
+  selectViewingProject: (viewer: ViewerId, seq: number, scope: ProjectScope) => SelectViewingProjectResult;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
   checkEnvironment: (options?: { shouldLog?: () => boolean }) => Promise<EnvironmentReport>;
 }
@@ -107,13 +108,14 @@ const addProjectBody = z.object({
 });
 
 /** Đăng ký 24 route `/api/*` của translator theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
-export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, viewerOf: (c: Context) => ViewerId): void {
+export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, viewerOf: (c: Context) => ViewerId, projectScopeOf: (c: Context) => ProjectScope): void {
   api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => {
     const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q") });
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     return c.json(
       deps.queries.issueList.list({
         viewer: viewerOf(c),
+        scope: projectScopeOf(c),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
@@ -122,7 +124,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
   });
   api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, (c) => {
     const id = c.req.param("id");
-    const view = id === undefined ? undefined : deps.queries.issuePage.get(id);
+    const view = id === undefined ? undefined : deps.queries.issuePage.get(id, projectScopeOf(c));
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
   api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "write" }, (c) => {
@@ -131,7 +133,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
   });
   // Đã đọc / chưa đọc + chuông (006b). GET không đổi dữ liệu; đánh dấu là POST riêng.
-  api.route("GET", "/api/unread", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.unread.get()));
+  api.route("GET", "/api/unread", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.unread.get()));
   api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, async (c) => {
     const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
@@ -152,8 +154,8 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     const result = deps.readState.relisten.run(c.req.param("id") ?? "");
     return result.kind === "ok" ? c.json({ listening: true }) : c.json({ error: "issue_not_found" }, 404);
   });
-  // Hàng đợi dịch (006b). GET không đổi dữ liệu; huỷ / dịch lại / tạm dừng / bật lại là POST riêng.
-  api.route("GET", "/api/queue", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.queue.get()));
+  // Hàng đợi dịch (006b). GET /api/queue chỉ admin (061: vận hành). GET không đổi dữ liệu; huỷ / dịch lại / tạm dừng / bật lại là POST riêng.
+  api.route("GET", "/api/queue", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.queue.get()));
   api.route("POST", "/api/issues/:id/cancel-translation", { tool: "translator", access: "write" }, (c) => {
     const result = deps.queue.cancelIssueTranslation(c.req.param("id") ?? "");
     return result.kind === "ok"
@@ -211,6 +213,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     return c.json(
       deps.queries.backlog.get({
         viewer: viewerOf(c),
+        scope: projectScopeOf(c),
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
@@ -218,10 +221,10 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     );
   });
   // Màn onboarding + guard `/` (022): chỉ đọc cấu hình.
-  api.route("GET", "/api/onboarding", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.onboarding.get()));
+  api.route("GET", "/api/onboarding", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.onboarding.get()));
   // Trang tình trạng (009). GET không bao giờ kích hoạt kiểm (spawn); chỉ POST (write) mới chạy.
-  api.route("GET", "/api/status", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.get()));
-  api.route("GET", "/api/status/summary", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.summary()));
+  api.route("GET", "/api/status", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.status.get()));
+  api.route("GET", "/api/status/summary", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.status.summary()));
   api.route("POST", "/api/status/checks", { tool: "translator", access: "write" }, async (c) => {
     await deps.checkEnvironment(); // không bao giờ reject
     return c.json(deps.queries.status.environment());
@@ -264,11 +267,11 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     }
   });
   // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
-  api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c) })));
-  api.route("PUT", "/api/viewing-project", { tool: "translator", access: "write" }, async (c) => {
+  api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));
+  api.route("PUT", "/api/viewing-project", { tool: "translator", access: "self" }, async (c) => {
     const body = viewingProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = deps.selectViewingProject(viewerOf(c), body.data.project);
+    const result = deps.selectViewingProject(viewerOf(c), body.data.project, projectScopeOf(c));
     if (result.kind === "project_not_found") return c.json({ error: "project_not_found" }, 404);
     const { seq, title, owner, ownerType, number } = result.project;
     return c.json({ project: { seq, title, owner, ownerType, number } });

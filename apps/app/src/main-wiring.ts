@@ -9,6 +9,9 @@ import { StorageError } from "./shared/infrastructure/sqlite/storage-error.ts";
 import { CONFIG_FILE_NAME } from "./shared/infrastructure/app-config.ts";
 import type { Clock } from "./shared/ports/clock.port.ts";
 import type { BuildInfo } from "./shared/infrastructure/build-info.ts";
+import { authLine } from "./server/identity/auth-line.ts";
+import { bindAddressOf, LOOPBACK_MODE } from "./shared/infrastructure/network-mode.ts";
+import { listeningLine, networkLine } from "./shared/infrastructure/network-line.ts";
 
 export interface WireMainOptions {
   readonly mode: string | undefined;
@@ -23,7 +26,16 @@ export interface WireMainOptions {
 }
 
 export type WireMainResult =
-  | { readonly ok: true; readonly deps: Deps; readonly lifecycleDeps: LifecycleDeps; readonly log: (line: string) => void }
+  | {
+      readonly ok: true;
+      readonly deps: Deps;
+      readonly lifecycleDeps: LifecycleDeps;
+      readonly log: (line: string) => void;
+      /** Địa chỉ bind (032, D-2); app fake luôn `127.0.0.1` (D-3). */
+      readonly bind: string;
+      /** Hai dòng in khi server đã bind xong: `[startup] network=…` rồi `listening on …` (D-6). Không chứa tên host/IP. */
+      readonly listenLines: readonly string[];
+    }
   | { readonly ok: false; readonly lines: readonly string[]; readonly exitCode: number };
 
 /**
@@ -36,7 +48,9 @@ export function wireMain(options: WireMainOptions): WireMainResult {
   if (options.mode === "fake") {
     const deps = build("fake");
     const { environmentChecks: _checks, checkEnvironment: _check, ...rest } = deps;
-    return { ok: true, deps, lifecycleDeps: rest, log: options.out };
+    // D-3: app fake không đọc cấu hình mạng và không bao giờ bind ngoài loopback (harness chỉ đổi allowlist + địa chỉ chia sẻ).
+    const bind = bindAddressOf(LOOPBACK_MODE);
+    return { ok: true, deps, lifecycleDeps: rest, log: options.out, bind, listenLines: [networkLine(LOOPBACK_MODE, options.port), listeningLine(bind, options.port, options.mode)] };
   }
   const started = options.startup();
   if (!started.ok) return { ok: false, lines: started.lines, exitCode: started.exitCode };
@@ -58,6 +72,17 @@ export function wireMain(options: WireMainOptions): WireMainResult {
     if (e instanceof StorageError) return { ok: false, lines: formatStorageError(e, path.join(started.dataDir, "app.db")), exitCode: 1 };
     throw e;
   }
+  // 029 D-12: trạng thái xác thực khi khởi động (sau dòng `[projects] SYNC` của lúc lắp).
+  log(authLine.state(deps.identity.authState.accountCount(), options.port));
   const { environmentChecks: _checks, checkEnvironment, ...rest } = deps;
-  return { ok: true, deps, lifecycleDeps: { ...rest, checkEnvironment, instanceLock: started.instanceLock }, log };
+  const network = deps.networkMode();
+  const bind = bindAddressOf(network);
+  return {
+    ok: true,
+    deps,
+    lifecycleDeps: { ...rest, checkEnvironment, instanceLock: started.instanceLock },
+    log,
+    bind,
+    listenLines: [networkLine(network, options.port), listeningLine(bind, options.port, options.mode)],
+  };
 }

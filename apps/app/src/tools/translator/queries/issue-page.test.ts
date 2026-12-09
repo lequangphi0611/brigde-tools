@@ -44,7 +44,7 @@ describe("AC-23 IssuePageQuery", () => {
       content("comment:c2a", "comment", "2a", "2026-12-01T03:00:10Z"),
       content("title:A", "title", "t"),
     ]);
-    expect(page.get("A")!.contents.map((c) => c.id)).toEqual(["title:A", "body:A", "comment:c2a", "comment:c2b", "comment:c3"]);
+    expect(page.get("A", { kind: "all" })!.contents.map((c) => c.id)).toEqual(["title:A", "body:A", "comment:c2a", "comment:c2b", "comment:c3"]);
   });
 
   it("ghép bản dịch và job của đúng issue, tính stale", () => {
@@ -60,16 +60,16 @@ describe("AC-23 IssuePageQuery", () => {
       { contentId: "title:A", issueId: "A", sourceHash: contentHash("t"), text: "[vi] t", model: null, translatedAt: T },
       { contentId: "body:A", issueId: "A", sourceHash: "cu", text: "[vi] cu", model: null, translatedAt: T },
     ]);
-    const view = page.get("A")!;
+    const view = page.get("A", { kind: "all" })!;
     expect(view.contents[0]).toMatchObject({ translation: { text: "[vi] t", stale: false }, job: null });
     expect(view.contents[1]).toMatchObject({ translation: { text: "[vi] cu", stale: true }, job: null });
-    expect(page.get("B")!.contents[0]).toMatchObject({ translation: null, job: { state: "queued" } });
+    expect(page.get("B", { kind: "all" })!.contents[0]).toMatchObject({ translation: null, job: { state: "queued" } });
   });
 
   it("id không có -> undefined; issue chỉ có mốc -> contentsLoaded false, contents rỗng", () => {
-    expect(page.get("zzz")).toBeUndefined();
+    expect(page.get("zzz", { kind: "all" })).toBeUndefined();
     tracking.saveIssue(issue("M", { contentsLoaded: false, repo: null, number: null, url: null }));
-    expect(page.get("M")).toEqual({
+    expect(page.get("M", { kind: "all" })).toEqual({
       issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T, listening: true },
       contents: [],
       translateNow: { count: 0 },
@@ -84,13 +84,13 @@ describe("AC-23 IssuePageQuery", () => {
     tracking.upsertContents("A", [content("title:A", "title", "t")]);
     tracking.upsertContents("B", [content("title:B", "title", "t")]);
     jobs.enqueue({ projectId: "p", issueId: "B", contentIds: ["title:B"], reason: "new_issue", occurredAt: T });
-    expect(page.get("A")).toMatchObject({ issue: { listening: true }, queue: { paused: false, waiting: false } });
+    expect(page.get("A", { kind: "all" })).toMatchObject({ issue: { listening: true }, queue: { paused: false, waiting: false } });
     tracking.setListening("A", false);
     pause.setPaused(true);
-    expect(page.get("A")).toMatchObject({ issue: { listening: false }, queue: { paused: true, waiting: false } });
-    expect(page.get("B")).toMatchObject({ issue: { listening: true }, queue: { paused: true, waiting: true } });
+    expect(page.get("A", { kind: "all" })).toMatchObject({ issue: { listening: false }, queue: { paused: true, waiting: false } });
+    expect(page.get("B", { kind: "all" })).toMatchObject({ issue: { listening: true }, queue: { paused: true, waiting: true } });
     jobs.claimNext(T);
-    expect(page.get("B")!.queue.waiting).toBe(false); // đang chạy không phải đang chờ
+    expect(page.get("B", { kind: "all" })!.queue.waiting).toBe(false); // đang chạy không phải đang chờ
   });
 
   it("011 translateNow.count: theo translateNowSelection (chưa dịch, cũ, lỗi tính; rỗng, đang chờ, hiện hành không)", () => {
@@ -99,18 +99,18 @@ describe("AC-23 IssuePageQuery", () => {
       content("title:A", "title", "t"), content("body:A", "body", ""), content("comment:c1", "comment", "c1", "2026-12-01T03:00:10Z"),
       content("comment:c2", "comment", "c2", "2026-12-01T03:00:20Z"), content("comment:c3", "comment", "c3", "2026-12-01T03:00:30Z"),
     ]);
-    expect(page.get("A")!.translateNow).toEqual({ count: 4 }); // body rỗng không tính
+    expect(page.get("A", { kind: "all" })!.translateNow).toEqual({ count: 4 }); // body rỗng không tính
     jobs.enqueue({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], reason: "new_comment", occurredAt: T });
-    expect(page.get("A")!.translateNow).toEqual({ count: 3 });
+    expect(page.get("A", { kind: "all" })!.translateNow).toEqual({ count: 3 });
     jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A", "comment:c2", "comment:c3"], occurredAt: T });
-    expect(page.get("A")!.translateNow).toEqual({ count: 0 });
+    expect(page.get("A", { kind: "all" })!.translateNow).toEqual({ count: 0 });
   });
 
   it("JSON không lộ hash, sourceHash, model, attempts", () => {
     tracking.saveIssue(issue("A"));
     tracking.upsertContents("A", [content("title:A", "title", "t")]);
     jobs.enqueue({ projectId: "p", issueId: "A", contentIds: ["title:A"], reason: "new_issue", occurredAt: T });
-    const json = JSON.stringify(page.get("A"));
+    const json = JSON.stringify(page.get("A", { kind: "all" }));
     for (const key of ["hash", "sourceHash", "model", "attempts"]) expect(json).not.toContain(`"${key}"`);
   });
 });
@@ -119,10 +119,39 @@ describe("023 AC-4 thẻ issue không đổi Inbox và trang issue", () => {
   it("issue chỉ có mốc có thẻ: danh sách không có, get() không url/repo/number, contents rỗng", () => {
     tracking.saveIssue(issue("E", { contentsLoaded: false, repo: null, number: null, url: null, assignees: null }));
     tracking.saveIssueCard({ issueId: "E", repo: "acme/web", number: 5, url: "https://ghes.example/acme/web/issues/5", title: "古い課題E", ghUpdatedAt: T });
-    expect(list.list({ viewer: "local", state: "all" }).issues.map((r) => r.id)).toEqual([]);
-    const page_ = page.get("E")!;
+    expect(list.list({ viewer: "local", scope: { kind: "all" }, state: "all" }).issues.map((r) => r.id)).toEqual([]);
+    const page_ = page.get("E", { kind: "all" })!;
     expect(page_.issue.contentsLoaded).toBe(false);
     expect(page_.contents).toEqual([]);
     expect(page_.issue).toMatchObject({ repo: null, number: null, url: null });
+  });
+});
+
+describe("031 AC-5 IssuePageQuery theo phạm vi", () => {
+  const only = (...ids: string[]) => ({ kind: "only" as const, projectIds: new Set(ids) });
+  const board = (project: string, issueId: string, onBoard = true) => tracking.saveProjectIssue({ projectId: project, issueId, closed: false, onBoard });
+  beforeEach(() => {
+    tracking.ensureProject({ id: "q", owner: "o", ownerType: "org", number: 2 });
+    for (const id of ["IA", "IY", "IB"]) tracking.saveIssue(issue(id, { projectId: id === "IY" ? "q" : "p" }));
+    board("p", "IA");
+    board("q", "IY");
+    board("p", "IB");
+    board("q", "IB");
+    tracking.updateReadState("IY", { unreadSince: T, lastTranslatedAt: T });
+  });
+  it("trong phạm vi: read trung tính, projectId là board trong phạm vi; ngoài phạm vi: undefined", () => {
+    const y = page.get("IY", only("q"))!;
+    expect(y.read).toEqual({ unread: false, lastTranslatedAt: null });
+    expect(y.issue.projectId).toBe("q");
+    expect(page.get("IA", only("q"))).toBeUndefined();
+    expect(page.get("IB", only("q"))!.issue.projectId).toBe("q");
+  });
+  it("issue rời board hoặc board bị bỏ → undefined với member, admin vẫn thấy", () => {
+    board("q", "IY", false);
+    expect(page.get("IY", only("q"))).toBeUndefined();
+    expect(page.get("IY", { kind: "all" })).toBeDefined();
+    board("q", "IB", true);
+    tracking.removeProject("q", T);
+    expect(page.get("IB", only("q"))).toBeUndefined();
   });
 });

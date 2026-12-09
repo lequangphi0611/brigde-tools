@@ -82,10 +82,13 @@ const rowOf = (page: Page, id: string) => page.locator(`[data-testid="issue-row"
 const unreadMark = (page: Page, id: string) => rowOf(page, id).getByTestId("issue-row-unread");
 const isUnreadRequest = (r: { url(): string }) => /\/api\/unread(\?.*)?$/.test(r.url());
 
-/** Chờ hai nhịp làm mới chuông (3 giây) để chứng minh một trạng thái bền, không chờ theo thời gian cố định. */
-async function waitTwoBellRefreshes(page: Page) {
-  await page.waitForResponse(isUnreadRequest);
-  await page.waitForResponse(isUnreadRequest);
+/** Kích hai lần tải lại chuông (052: tín hiệu đẩy `translator.unread`) để chứng minh một trạng thái bền, không chờ theo thời gian cố định. */
+async function waitTwoBellRefreshes(page: Page, harness: Harness) {
+  for (let i = 0; i < 2; i++) {
+    const response = page.waitForResponse(isUnreadRequest);
+    await harness.signalChange(["translator.unread"]);
+    await response;
+  }
 }
 
 /** Mở chuông và chờ tới khi dữ liệu đã tải xong mà issue `id` không còn trong danh sách chưa đọc. */
@@ -226,7 +229,7 @@ test("AC-A8 Bản dịch mới tới khi đang xem trang thì tự đã đọc",
   await harness.runTranslation();
   await expect(page.locator('[data-testid="content"][data-kind="comment"]').nth(1).getByTestId("content-vi")).toContainText("[vi] 追加コメント", T10);
   await expect(page.getByTestId("bell-empty")).toBeVisible(T10);
-  await waitTwoBellRefreshes(page);
+  await waitTwoBellRefreshes(page, harness);
   await expect(bellCount(page)).toHaveCount(0);
   await expect(page.getByTestId("bell-empty")).toBeVisible();
 });
@@ -240,7 +243,7 @@ test("AC-A9 Đánh dấu chưa đọc trên trang issue", async ({ page, harness
   await expect(page.getByTestId("issue-mark-unread")).toHaveAccessibleName("Đánh dấu chưa đọc");
   await page.getByTestId("issue-mark-unread").click();
   await expect(bellCount(page)).toHaveText("1", T10);
-  await waitTwoBellRefreshes(page);
+  await waitTwoBellRefreshes(page, harness);
   await expect(bellCount(page)).toHaveText("1");
   await expect(page.getByTestId("issue-mark-unread")).toHaveCount(0);
   await expect(page.getByTestId("issue-mark-read")).toHaveAccessibleName("Đánh dấu đã đọc");
@@ -361,7 +364,7 @@ test("AC-A15 Lỗi tải chuông và lỗi đánh dấu không làm hỏng trang
   await openIssue(page, "I_A");
   await expect(page.getByTestId("issue-title-vi")).toHaveText(`[vi] ${TITLE}`);
   await expect(bellCount(page)).toHaveText("1", T10);
-  await waitTwoBellRefreshes(page);
+  await waitTwoBellRefreshes(page, harness);
   await expect(bellCount(page)).toHaveText("1");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

@@ -182,6 +182,13 @@ export class SqliteTrackingRepository implements TrackingRepository {
       .run(viewer, projectId, selectedAt);
   }
 
+  adoptViewingProject(from: ViewerId, to: ViewerId): boolean {
+    const result = this.db.raw
+      .prepare("UPDATE viewing_project SET viewer_id = ? WHERE viewer_id = ? AND NOT EXISTS (SELECT 1 FROM viewing_project WHERE viewer_id = ?)")
+      .run(to, from, to);
+    return Number(result.changes) > 0;
+  }
+
   removeProject(id: string, at: string): void {
     this.db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run(at, id);
   }

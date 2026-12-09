@@ -83,7 +83,7 @@ const stats = (r: PollReport): PollStats => {
   if (r.status === "FAIL") throw new Error("FAIL: " + JSON.stringify(r.cause));
   return r.stats;
 };
-const types = (es: ReturnType<Env["take"]>) => es.map((e) => (e.type === "ContentChanged" ? `CC:${e.issueId}:${e.reason}:${e.contentIds.join(",")}` : `ID:${e.issueId}`));
+const types = (es: ReturnType<Env["take"]>) => es.map((e) => (e.type === "ContentChanged" ? `CC:${e.issueId}:${e.reason}:${e.contentIds.join(",")}` : e.type === "IssueDiscovered" ? `ID:${e.issueId}` : e.type));
 
 let env: Env;
 beforeEach(() => {
@@ -432,7 +432,7 @@ describe("AC-24/25", () => {
   it("AC-25 lỗi một issue không chặn issue khác", async () => {
     await baseline([]);
     env.board([{ issue: issue("N1", "10:00") }, { issue: issue("N2", "10:10") }]);
-    env.bus.failWhen = (e) => e.issueId === "N1";
+    env.bus.failWhen = (e) => "issueId" in e && e.issueId === "N1";
     const r = await env.run();
     expect(r.status).toBe("PARTIAL");
     expect(stats(r).failed).toBe(1);

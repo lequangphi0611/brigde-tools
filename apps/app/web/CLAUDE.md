@@ -14,10 +14,13 @@ src/
     router.test.ts        # khoá URL và cách mã hoá id (toast ADR-0005 phụ thuộc)
     tool-registry.ts      # danh sách tool theo thứ tự sidebar
     query-client.ts       # mặc định TanStack Query (retry: false…)
-    shell/                # AppShell (layout gốc), Sidebar (dựng từ registry)
+    shell/                # AppShell (layout gốc; /setup, /login, /change-password và /invite/* không có sidebar: `shell-layout.ts` `hasSidebar`), Sidebar (dựng từ registry + khối người dùng)
+    identity/             # danh tính nền tảng (029): trang /setup, /login, /account, `/invite/$token` (059: InvitePage, công khai, `invite-page-logic.ts` chọn trạng thái; `isInvitePath` miễn guard phiên và session-expiry), guard phiên của rootRoute (session-guard.ts, root-guard.ts), safe-redirect.ts, session-expiry.ts (401 giữa chừng → /login; 403 forbidden → đọc lại phiên + `router.invalidate()`), tool-access.ts (`visibleTools`, `toolAccessTarget`, copy trang chưa được cấp quyền), use-session.ts, UserBlock (sidebar)
+    admin/                # khu Quản trị (058): tool HỆ THỐNG `admin` (tool.ts `system: true`, routes.ts gọi `requireTool("admin")`, /admin chuyển /admin/invites), members/ (màn Thành viên 033, bố cục bảng gọn 063: `MembersPage` (`table`, một menu mở mỗi lúc) + `MemberRow` (`tr` năm ô + ô ⋯; ở < 900px cùng DOM thành thẻ bằng CSS) + năm hộp thoại `AccessEditor`/`LockConfirm`/`ResetConfirm`/`UsernameEditor`/`RoleConfirm` (062: nâng/hạ admin) + hộp kết quả `TempPasswordResult`, đều là `Dialog` đặt trong ô cuối của hàng; logic thuần `member-logic.ts` (`memberMenu` quyết mục menu, gồm mục Nâng lên admin / Hạ xuống thành viên của 062), copy `member-copy.ts`; query `["admin","members"]` tải lại khi focus; mật khẩu tạm giữ theo id member ở state của trang, không lưu ở đâu khác), shared/ (`GrantPicker`: bộ chọn project dùng chung của Link mời và Thành viên, nhận tiền tố `data-testid`), invites/ (trang Link mời: logic thuần invite-logic.ts, copy gom ở invite-copy.ts, sao chép bằng navigator.clipboard, dự phòng chọn sẵn ô + hint, không execCommand). Ở `app/` vì là nền tảng, không phải `tools/`
     NotFoundPage.tsx
+    NoAccessPage.tsx      # trang "chưa được cấp quyền" (030), vẽ bởi defaultErrorComponent khi ToolAccessDenied
   tools/<tool-id>/
-    tool.ts               # ToolDefinition: id, name, icon, nav, bell?, sidebarHeader? (ô đầu sidebar, 048)
+    tool.ts               # ToolDefinition: id, name, icon, nav, system? (030), bell? (`ToolBell.adminOnly?`: chuông chỉ admin, 031; shell lọc qua `visibleBell` ở `app/identity/tool-access.ts`), sidebarHeader? (ô đầu sidebar, 048)
     routes.ts             # createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
     features/<feature>/
       index.ts            # public API: chỉ thứ routes.ts / feature khác cần
@@ -29,8 +32,8 @@ src/
     shared/               # chỉ khi ≥ 2 feature của cùng tool cần
   shared/
     ui/                   # primitive theo design system (danh sách bên dưới)
-    api/                  # getJson/FetchResult, Polled + usePolledQuery
-    router/               # rootRoute dùng chung, kiểu ToolDefinition
+    api/                  # change-feed/ (052: luồng đẩy SSE qua SharedWorker, một kết nối cho mọi tab; `installChangeFeed`, `useFeedStatus`, `pollIntervalMs`), getJson/FetchResult, Polled + usePolledQuery, session-expiry (bọc fetch: 401 unauthenticated/setup_required → callback do app/identity đăng ký)
+    router/               # rootRoute dùng chung, kiểu ToolDefinition, tool-guard.ts (requireTool, ToolAccessDenied)
     lib/                  # hàm thuần không thuộc tool nào (format-time)
   styles/                 # tokens.json → tokens.css (sinh bằng pnpm tokens), base.css (reset, [hidden])
 ```
@@ -45,6 +48,8 @@ src/
 
 **Thêm trang cho tool có sẵn:** tạo `features/<x>/`, xuất component route qua `index.ts`, thêm `createRoute` vào `tools/<tool>/routes.ts` (+ mảng `<tool>Routes`), thêm mục `nav` ở `tool.ts` nếu trang có trong sidebar (`activeOn` liệt kê các route làm mục đó sáng).
 
+**Tool hệ thống (058):** tool của nền tảng chỉ admin thấy (`system: true`, vd `admin`) đặt ở `app/<id>/` (không `tools/`), vẫn một dòng ở `tool-registry.ts` và `requireTool`; tên tool lấy từ registry. Sidebar: `li[data-tool]`, `ul.sub` có `aria-labelledby` trỏ tên tool; dưới 900px `.list` xếp ngang có vạch ngăn giữa các tool.
+
 **Thêm tool mới:** `tools/<id>/{tool.ts,routes.ts,features/}`. URL dùng tiền tố `/<id>/…`. Thêm một dòng ở `app/tool-registry.ts` và nối `...<id>Routes` trong `app/router.tsx`.
 
 ## Router (TanStack Router, code-based)
@@ -54,9 +59,15 @@ src/
 - **Không đổi URL đã có** (`/`, `/issues/$id`): toast và e2e đã khoá phụ thuộc vào chúng. Id luôn được mã hoá như `encodeURIComponent` (đã có test).
 - Bộ lọc, tab, bước wizard để trên **search params** (validate bằng `zod` qua `validateSearch`), không lưu song song trong state.
 - Redirect/guard (vd. chưa có project → onboarding ở 022) đặt trong `beforeLoad` của route, không đặt trong `useEffect`.
+- **Guard phiên (029)** chạy đầu tiên cho mọi điều hướng, đăng ký bằng `setRootGuard` ở `app/router.tsx` (`rootRoute` ở `shared/` không import `app/`): đọc `GET /api/session` (đã đăng nhập thì dùng cache, còn lại hỏi lại), `setup_required` → `/setup`, `anonymous` → `/login?redirect=…`, đã đăng nhập mà vào `/login`/`/setup` → `redirect` hợp lệ hoặc `/`; lỗi mạng cho qua. `redirect` luôn qua `safeRedirect`. Mọi lời gọi ghi (kể cả `DELETE /api/session`) gửi `Content-Type: application/json`. Feature của tool không tự xử lý 401: `shared/api/session-expiry.ts` lo.
+
+- **Quyền theo tool (030, ADR-0031).** `GET /api/session` trả `access.tools`; `SessionDto` giữ `access`. `ToolDefinition.system?: true` = tool hệ thống (chỉ admin thấy). `visibleTools(tools, session)` (`app/identity/tool-access.ts`): admin thấy mọi tool, member chỉ tool có trong `access.tools` và không `system`; Sidebar dựng từ tool hiển thị (chuông và `sidebarHeader` lấy từ tool hiển thị đầu tiên có trường đó; không tool nào thì `sidebar-no-tools`, không chuông, không `sidebar-project`). Mọi route của tool gọi `requireTool("<id>", context)` (`shared/router/tool-guard.ts`) ĐẦU `beforeLoad` (sau guard phiên, trước guard riêng như onboarding): không có quyền thì ném `ToolAccessDenied`, `defaultErrorComponent` của router vẽ `NoAccessPage` (`no-access-page`, `data-reason`, `data-tool`) trong shell, URL giữ nguyên, không gọi API của tool. Route nền tảng (`/account`, `/login`, `/setup`) không gọi `requireTool`. Route tool mới phải gọi `requireTool`. Ẩn UI không phải lớp bảo vệ: server kiểm (ADR-0017).
+- **Trang chỉ admin trong tool được cấp (061).** `ToolNavItem.adminOnly: true` → `visibleNavItems` bỏ mục với member (hook huy hiệu không mount, không poll); route gọi `requireAdminPage(toolId, context)` (`shared/router/tool-guard.ts`) SAU `requireTool`, member bị ném `AdminOnlyDenied` → `NoAccessPage` biến thể `data-reason="admin"`. Phiên chưa biết → fail open. Component của tool ẩn link tới trang chỉ admin và không gọi API `adminOnly` khi không phải admin bằng `useIsAdmin()` (`shared/api/viewer-role.ts`, đọc cache phiên, không fetch).
+- **Bắt 403 giữa chừng (030):** `shared/api/session-expiry.ts` nhận `403 { error: "forbidden" }` từ `/api/*` cùng origin → callback `onAccessLost` do `app/identity/session-expiry.ts` đăng ký: đọc lại `GET /api/session` (bỏ cache), nếu quyền/vai trò đổi thì `router.invalidate()` (guard chạy lại, hiện trang chưa được cấp quyền); quyền không đổi thì không làm gì. Quyền được cấp thêm chỉ hiện sau khi tải lại trang.
 
 ## Dữ liệu (TanStack Query)
 - Component không gọi `fetch`. Đọc: hook của feature → `api.ts`. Query key khai báo ở `api.ts`, bắt đầu bằng id tool: `["translator", "issue-page", id]`.
+- Cập nhật nền đi qua `shared/api/change-feed` (052, ADR-0037): server đẩy chủ đề, client invalidate query theo chủ đề; poll chỉ là dự phòng khi luồng mất (`pollIntervalMs`). Feature không viết poll/`setInterval`/`EventSource` riêng.
 - Màn hình tự cập nhật dùng `usePolledQuery` (`shared/api`). Hook này trả `Polled<T>`: `loading` / `error` (có `retry`) / `not_found` / `ok` + `refreshError`. Đừng tự dựng lại logic đó.
 - Ghi: `useMutation` trong hook của feature. Xong thì `invalidateQueries` đúng key bị ảnh hưởng, không tự sửa cache hay state cho khớp.
 - Không chép dữ liệu server vào `useState`. Không thêm thư viện state toàn cục (Redux, Zustand…) khi chưa có ADR.
@@ -81,10 +92,12 @@ src/
 |---|---|
 | `PageLayout` (+ `TopbarTitle`, `TopbarActions`) | `main` = thanh trên + trang; mọi trang đều bọc bằng nó |
 | `PageMessage` (+ `PageMessageMuted`) | thông báo chiếm cả trang: không tìm thấy, chưa có dữ liệu |
-| `Notice` | hộp thông báo trong trang (`default` / `error`), có `title`, `actions` |
+| `Notice` | hộp thông báo trong trang (`default` / `error` / `warning` / `success`), có `title`, `actions` |
 | `Button` | nút `primary` / `secondary` / `ghost`, mặc định `type="button"` |
 | `IconLink` | như `IconButton` nhưng là `<a href>` (điều hướng), vd. "Mở trang đầy đủ" của panel. Ngoại lệ quy tắc hai lần: mới một nơi dùng, giữ ở `shared/ui` vì cùng họ `IconButton` (designer yêu cầu) |
 | `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy` |
+| `MenuButton` (+ `MenuItem`, `MenuSeparator`, `menuItemClass`, logic phím thuần `menu-keys.ts`) | nút ⋯ + menu WAI-ARIA (`role="menu"`, mục `menuitem`), nằm ngay cạnh nút trong DOM, mở bên trái nút (không che nút hàng dưới) và lật lên khi thiếu chỗ; Escape trả focus nút, bấm ra ngoài đóng; trạng thái mở do cha giữ (mỗi lúc một menu). Dùng ở màn Thành viên (063) |
+| `Dialog` | hộp thoại modal bằng `<dialog>` + `showModal()`: có mặt trong DOM = đang mở, bấm nền không đóng, Escape gọi `onDismiss` (hoặc `dismissible={false}`: không đóng, tự mở lại nếu Chrome vẫn đóng ở Escape lần hai). **Khác `IssuePanel`** (portal + `#root` `inert`): hộp nằm tại chỗ cha đặt (vd. trong `member-row`) để locator theo hàng hoạt động và không cần quản `inert` thủ công; top layer lo hiện trên cùng và chặn phần còn lại. Cha tự trả focus khi đóng. Nền phủ `--scrim` |
 | `Tooltip` | chú thích hiện khi hover và focus, bọc một phần tử tương tác |
 | `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ |
 | `JaTag` | nhãn "JA" cho bản gốc tiếng Nhật |

@@ -1,9 +1,11 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconBack, IconCheck, IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import type { ViewingProjectDto } from "./api.ts";
 import { readFrom } from "./return-target.ts";
 import { cardRefText, projectDisplayName, switchErrorCopy } from "./viewing-project-labels.ts";
@@ -19,6 +21,8 @@ export function ProjectSwitchPage() {
   const navigate = useNavigate();
   const from = readFrom(useRouterState({ select: (s) => s.location.state }));
   const { value, retry } = useViewingProjects();
+  const isAdmin = useIsAdmin();
+  const noBoard = !isAdmin && value.state === "ok" && value.data.projects.length === 0;
 
   const goBack = (): void => {
     if (router.state.location.pathname !== "/projects") return;
@@ -93,15 +97,18 @@ export function ProjectSwitchPage() {
             Quay lại
           </button>
           <TopbarTitle>Đổi project</TopbarTitle>
-          <TopbarActions>
-            <Link to="/projects/new" search={{}} className={styles.add} data-testid="project-switch-add">
-              <IconPlus />
-              Thêm project
-            </Link>
-          </TopbarActions>
+          {isAdmin ? (
+            <TopbarActions>
+              <Link to="/projects/new" search={{}} className={styles.add} data-testid="project-switch-add">
+                <IconPlus />
+                Thêm project
+              </Link>
+            </TopbarActions>
+          ) : null}
         </>
       }
     >
+      {noBoard ? <NoBoardMessage /> : (
       <div className={styles.switch}>
         <p className={`${styles.muted} t-body`}>Inbox và Backlog chỉ hiện issue của project đang xem. Chọn project để đổi, app đưa bạn về màn vừa mở.</p>
         {value.state === "loading" ? (
@@ -145,7 +152,7 @@ export function ProjectSwitchPage() {
                           Đang xem
                         </span>
                       ) : null}
-                      {p.unreadCount > 0 ? (
+                      {isAdmin && p.unreadCount > 0 ? (
                         <>
                           <span className={styles.unread} data-testid="viewing-project-unread" aria-hidden="true">{p.unreadCount}</span>
                           <span className="sr-only">{`, ${p.unreadCount} issue chưa đọc`}</span>
@@ -160,6 +167,7 @@ export function ProjectSwitchPage() {
         ) : null}
         <p className={`${styles.muted} t-meta`}>Nhấn Esc hoặc “Quay lại” để về màn trước mà không đổi project.</p>
       </div>
+      )}
     </PageLayout>
   );
 }

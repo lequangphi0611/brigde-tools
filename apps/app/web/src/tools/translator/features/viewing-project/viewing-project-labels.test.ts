@@ -16,14 +16,23 @@ describe("viewing-project-labels (048)", () => {
   });
 
   it("đích và tên truy cập của ô sidebar", () => {
-    expect(tileTarget(2)).toBe("/projects");
-    expect(tileTarget(1)).toBe("/projects/new");
-    expect(tileAccessibleName(titled, 2)).toBe("Project đang xem Fake Project fake/1, đổi project");
-    expect(tileAccessibleName(untitled, 1)).toBe("Project đang xem fake/3, thêm project");
+    expect(tileTarget(2, true)).toBe("/projects");
+    expect(tileTarget(1, true)).toBe("/projects/new");
+    expect(tileAccessibleName(titled, 2, true)).toBe("Project đang xem Fake Project fake/1, đổi project");
+    expect(tileAccessibleName(untitled, 1, true)).toBe("Project đang xem fake/3, thêm project");
   });
 
   it("copy lỗi", () => {
     expect(switchErrorCopy("not_found").detail).toBe("Danh sách bên dưới đã được làm mới.");
     expect(switchErrorCopy("error")).toEqual({ title: "Không đổi được project: app không phản hồi.", detail: null });
+  });
+});
+
+describe("031 AC-8 tileTarget theo vai trò", () => {
+  it("admin giữ quy tắc 048; member luôn tới /projects", () => {
+    expect(tileTarget(1, false)).toBe("/projects");
+    expect(tileTarget(2, false)).toBe("/projects");
+    expect(tileTarget(1, true)).toBe("/projects/new");
+    expect(tileAccessibleName({ title: "Bảng", owner: "fake", number: 2 }, 1, false)).toBe("Project đang xem Bảng fake/2, đổi project");
   });
 });

@@ -46,7 +46,7 @@ export interface TrackingRepository {
   getIssue(id: string): StoredIssue | undefined;
   /** Đọc theo lô (013a): issue đã lưu trong ids (toàn app, không phụ thuộc project); id không có thì vắng trong map. */
   getIssues(ids: readonly string[]): Map<string, StoredIssue>;
-  /** Mọi hàng `project_issue` của các issue đã cho (mọi project), kèm trạng thái project. */
+  /** Mọi hàng `project_issue` của các issue đã cho (mọi project), kèm trạng thái project; sắp theo `seq` của project rồi id issue. */
   listBoardsOf(issueIds: readonly string[]): IssueBoard[];
   /** Chèn hoặc ghi đè hàng `project_issue`; issue và project phải tồn tại. */
   saveProjectIssue(row: ProjectIssue): void;
@@ -94,4 +94,6 @@ export interface TrackingRepository {
   getViewingProject(viewer: ViewerId): string | null;
   /** Upsert lựa chọn của người xem (một hàng mỗi người xem); `projectId` phải có trong `tracked_project` (FK), không thì ném. `selectedAt` là ISO UTC từ `Clock`. */
   saveViewingProject(viewer: ViewerId, projectId: string, selectedAt: string): void;
+  /** 029: đổi chủ hàng lựa chọn từ `from` sang `to` (giữ `project_id`, `selected_at`) khi `from` có hàng và `to` chưa có. Trả `true` nếu đã đổi. Gọi trong transaction của bên phát event. */
+  adoptViewingProject(from: ViewerId, to: ViewerId): boolean;
 }

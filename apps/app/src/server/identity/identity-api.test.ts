@@ -1,0 +1,213 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildDeps, type Deps } from "../../composition-root.ts";
+import { createApp } from "../app.ts";
+
+const PASSWORD = "mat-khau-admin-1";
+const LOOPBACK = "127.0.0.1";
+const LAN = "192.168.1.20";
+const JSON_HEADERS = { "content-type": "application/json" };
+
+let deps: Deps;
+let app: ReturnType<typeof createApp>;
+const COOKIE = () => deps.identity.cookieName;
+
+const call = (method: string, path: string, opts: { body?: unknown; cookie?: string; from?: string; headers?: Record<string, string> } = {}) =>
+  app.request(
+    path,
+    { method, headers: { ...(opts.body !== undefined ? JSON_HEADERS : method === "GET" ? {} : JSON_HEADERS), ...(opts.cookie ? { cookie: `${COOKIE()}=${opts.cookie}` } : {}), ...opts.headers }, ...(opts.body !== undefined ? { body: typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body) } : {}) },
+    { incoming: { socket: { remoteAddress: opts.from ?? LOOPBACK } } },
+  );
+const tokenOf = (res: Response): string => new RegExp(`${COOKIE()}=([^;]+)`).exec(res.headers.get("set-cookie") ?? "")?.[1] ?? "";
+
+/** App chưa có tài khoản nào (fake có thể đã có admin mặc định, 029 D-14). */
+function emptyApp() {
+  deps = buildDeps("fake");
+  deps.storage.raw.exec("DELETE FROM user_session; DELETE FROM user_account; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
+  app = createApp(deps);
+}
+async function withAdmin(): Promise<string> {
+  emptyApp();
+  const res = await call("POST", "/api/setup", { body: { username: "octo-cat", password: PASSWORD } });
+  expect(res.status).toBe(201);
+  return tokenOf(res);
+}
+beforeEach(emptyApp);
+
+describe("029 AC-12 GET/POST /api/setup", () => {
+  it("máy server (127.0.0.1, ::1, ::ffff:127.0.0.1): allowedHere, gợi ý login của gh", async () => {
+    for (const from of [LOOPBACK, "::1", "::ffff:127.0.0.1"]) {
+      const res = await call("GET", "/api/setup", { from });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ allowedHere: true, suggestedUsername: "fake-user" });
+    }
+  });
+
+  it("gh lỗi → suggestedUsername null", async () => {
+    deps.harness!.github.failNext(1, "not_authenticated");
+    expect(await (await call("GET", "/api/setup")).json()).toEqual({ allowedHere: true, suggestedUsername: null });
+  });
+
+  it("máy khác: allowedHere false dù có header giả loopback; không gọi gh", async () => {
+    deps.harness!.github.failNext(1, "not_authenticated"); // nếu bị gọi thì sẽ tiêu thụ
+    const res = await call("GET", "/api/setup", { from: LAN, headers: { host: "localhost", "x-forwarded-for": "127.0.0.1", forwarded: "for=127.0.0.1" } });
+    expect(await res.json()).toEqual({ allowedHere: false, suggestedUsername: null });
+    expect(await (await call("GET", "/api/setup")).json()).toEqual({ allowedHere: true, suggestedUsername: null }); // lần failNext vẫn còn
+  });
+
+  it("POST từ máy khác → 403 setup_local_only, không có tài khoản", async () => {
+    const res = await call("POST", "/api/setup", { from: LAN, body: { username: "octo-cat", password: PASSWORD } });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "setup_local_only" });
+    expect(deps.identity.authState.accountCount()).toBe(0);
+  });
+
+  it("POST từ loopback: 201, cookie đúng thuộc tính, đăng nhập luôn; sau đó GET/POST → 409", async () => {
+    const res = await call("POST", "/api/setup", { body: { username: "octo-cat", password: PASSWORD } });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ user: { username: "octo-cat", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }] } });
+    const cookie = res.headers.get("set-cookie") ?? "";
+    expect(cookie).toMatch(new RegExp(`^bt_session_\\d+=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000$`));
+    expect(cookie).not.toContain("Secure");
+    expect(await (await call("GET", "/api/session", { cookie: tokenOf(res) })).json()).toEqual({ state: "authenticated", user: { username: "octo-cat", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }] } });
+    for (const r of [await call("GET", "/api/setup"), await call("POST", "/api/setup", { body: { username: "x", password: PASSWORD } })]) {
+      expect(r.status).toBe(409);
+      expect(await r.json()).toEqual({ error: "already_set_up" });
+    }
+  });
+
+  it("body sai → 400 invalid_input / invalid_username / password_too_short", async () => {
+    const cases: Array<[unknown, string]> = [
+      [{ username: "octo-cat" }, "invalid_input"],
+      ["không phải json", "invalid_input"],
+      [{ username: "-bad", password: PASSWORD }, "invalid_username"],
+      [{ username: "octo-cat", password: "ngan" }, "password_too_short"],
+    ];
+    for (const [body, error] of cases) {
+      const res = await call("POST", "/api/setup", { body });
+      expect(res.status, error).toBe(400);
+      expect(await res.json()).toEqual({ error });
+    }
+    expect(deps.identity.authState.accountCount()).toBe(0);
+  });
+
+  it("thiếu Content-Type JSON → 415", async () => {
+    const res = await app.request("/api/setup", { method: "POST", body: "a=b" }, { incoming: { socket: { remoteAddress: LOOPBACK } } });
+    expect(res.status).toBe(415);
+  });
+});
+
+describe("029 AC-13 /api/session", () => {
+  it("GET: setup_required theo máy; anonymous; authenticated", async () => {
+    expect(await (await call("GET", "/api/session")).json()).toEqual({ state: "setup_required", setupAllowedHere: true });
+    expect(await (await call("GET", "/api/session", { from: LAN })).json()).toEqual({ state: "setup_required", setupAllowedHere: false });
+    const token = await withAdmin();
+    expect(await (await call("GET", "/api/session")).json()).toEqual({ state: "anonymous" });
+    expect(await (await call("GET", "/api/session", { cookie: "sai" })).json()).toEqual({ state: "anonymous" });
+    expect(await (await call("GET", "/api/session", { cookie: token })).json()).toEqual({ state: "authenticated", user: { username: "octo-cat", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }] } });
+  });
+
+  it("POST đúng: 200 + cookie, không phân biệt hoa thường, từ máy khác vẫn được; sai: 401 invalid_credentials", async () => {
+    await withAdmin();
+    const ok = await call("POST", "/api/session", { from: LAN, body: { username: "OCTO-CAT", password: PASSWORD } });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ user: { username: "octo-cat", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }] } });
+    expect(ok.headers.get("set-cookie")).toMatch(/HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/);
+    for (const body of [{ username: "octo-cat", password: "sai-mat-khau-1" }, { username: "khong-co", password: PASSWORD }]) {
+      const res = await call("POST", "/api/session", { body });
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "invalid_credentials" });
+    }
+    expect((await call("POST", "/api/session", { body: { username: "octo-cat" } })).status).toBe(400);
+  });
+
+  it("chưa có tài khoản → 409 setup_required", async () => {
+    const res = await call("POST", "/api/session", { body: { username: "a", password: PASSWORD } });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "setup_required" });
+  });
+
+  it("5 lần sai → lần 6 là 429 + Retry-After, kể cả mật khẩu đúng; máy khác vẫn vào được", async () => {
+    await withAdmin();
+    for (let i = 0; i < 5; i++) expect((await call("POST", "/api/session", { body: { username: "octo-cat", password: "sai-mat-khau-1" } })).status).toBe(401);
+    const blocked = await call("POST", "/api/session", { body: { username: "octo-cat", password: PASSWORD } });
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toEqual({ error: "too_many_attempts", retryAfterSec: 900 });
+    expect(blocked.headers.get("retry-after")).toBe("900");
+    expect((await call("POST", "/api/session", { from: LAN, body: { username: "octo-cat", password: PASSWORD } })).status).toBe(200);
+  });
+
+  it("DELETE: 204, cookie Max-Age=0, phiên đó mất hiệu lực; không cookie → 401", async () => {
+    const token = await withAdmin();
+    expect((await call("DELETE", "/api/session")).status).toBe(401);
+    const res = await call("DELETE", "/api/session", { cookie: token });
+    expect(res.status).toBe(204);
+    expect(res.headers.get("set-cookie")).toMatch(/^bt_session_\d+=; HttpOnly; SameSite=Lax; Path=\/; Max-Age=0$/);
+    expect(await (await call("GET", "/api/session", { cookie: token })).json()).toEqual({ state: "anonymous" });
+  });
+});
+
+describe("029 AC-14 PUT /api/account/password", () => {
+  const change = (cookie: string | undefined, body: unknown) => call("PUT", "/api/account/password", { ...(cookie ? { cookie } : {}), body });
+
+  it("đúng: 200, cookie mới, cookie cũ mất hiệu lực", async () => {
+    const old = await withAdmin();
+    const res = await change(old, { currentPassword: PASSWORD, newPassword: "mat-khau-moi-12" });
+    expect(res.status).toBe(200);
+    const fresh = tokenOf(res);
+    expect(fresh).not.toBe("");
+    expect(await (await call("GET", "/api/session", { cookie: old })).json()).toEqual({ state: "anonymous" });
+    expect(await (await call("GET", "/api/session", { cookie: fresh })).json()).toMatchObject({ state: "authenticated" });
+    expect((await call("POST", "/api/session", { body: { username: "octo-cat", password: "mat-khau-moi-12" } })).status).toBe(200);
+  });
+
+  it("sai mật khẩu hiện tại → 400; chính sách; trùng; 5 lần sai → lần 6 là 429", async () => {
+    const token = await withAdmin();
+    const r = await change(token, { currentPassword: "sai-mat-khau-1", newPassword: "mat-khau-moi-12" });
+    expect(r.status).toBe(400);
+    expect(await r.json()).toEqual({ error: "wrong_current_password" });
+    expect(await (await change(token, { currentPassword: PASSWORD, newPassword: "ngan" })).json()).toEqual({ error: "password_too_short" });
+    expect(await (await change(token, { currentPassword: PASSWORD, newPassword: PASSWORD })).json()).toEqual({ error: "password_unchanged" });
+    for (let i = 0; i < 4; i++) expect((await change(token, { currentPassword: "sai-mat-khau-1", newPassword: "mat-khau-moi-12" })).status).toBe(400);
+    const blocked = await change(token, { currentPassword: PASSWORD, newPassword: "mat-khau-moi-12" });
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toMatchObject({ error: "too_many_attempts" });
+  });
+
+  it("không cookie → 401; body sai → 400", async () => {
+    const token = await withAdmin();
+    const r = await change(undefined, { currentPassword: PASSWORD, newPassword: "mat-khau-moi-12" });
+    expect(r.status).toBe(401);
+    expect(await r.json()).toEqual({ error: "unauthenticated" });
+    expect((await change(token, { currentPassword: PASSWORD })).status).toBe(400);
+  });
+});
+
+describe("029 AC-16 GET /api/health", () => {
+  it("công khai, mang app và build, giữ khoá ok", async () => {
+    const res = await call("GET", "/api/health");
+    expect(await res.json()).toEqual({ ok: true, app: "bridge-tools", build: { version: "dev", commit: null } });
+  });
+});
+
+describe("029 AC-17 log [auth]", () => {
+  it("ghi SETUP/LOGIN/LOGIN_FAIL/LOGOUT/PASSWORD_CHANGED, không chứa bí mật hay username đã gõ", async () => {
+    const lines: string[] = [];
+    emptyApp();
+    deps = { ...deps, identity: { ...deps.identity, log: (l) => lines.push(l) } };
+    app = createApp(deps);
+    const setup = await call("POST", "/api/setup", { body: { username: "octo-cat", password: PASSWORD } });
+    await call("POST", "/api/session", { body: { username: "go-nham-ten", password: "sai-mat-khau-1" }, from: "10.0.0.5" });
+    const login = await call("POST", "/api/session", { body: { username: "octo-cat", password: PASSWORD } });
+    const change = await call("PUT", "/api/account/password", { cookie: tokenOf(login), body: { currentPassword: PASSWORD, newPassword: "mat-khau-moi-12" } });
+    await call("DELETE", "/api/session", { cookie: tokenOf(change) });
+    expect(lines).toEqual([
+      "[auth] SETUP user=1",
+      "[auth] LOGIN_FAIL reason=invalid_credentials from=10.0.0.5",
+      "[auth] LOGIN user=1",
+      "[auth] PASSWORD_CHANGED user=1 revoked=2",
+      "[auth] LOGOUT user=1",
+    ]);
+    const all = lines.join("\n");
+    for (const secret of [PASSWORD, "mat-khau-moi-12", "sai-mat-khau-1", "go-nham-ten", tokenOf(setup), tokenOf(login), tokenOf(change), "scrypt$"]) expect(all).not.toContain(secret);
+  });
+});

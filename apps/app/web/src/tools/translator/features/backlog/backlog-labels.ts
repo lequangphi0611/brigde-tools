@@ -35,11 +35,14 @@ export type RowTitle =
   | { readonly kind: "plain"; readonly ja: string }
   | { readonly kind: "no-card" };
 
-/** Ô title của dòng: đã tải → link (Việt nếu có bản dịch); chỉ có mốc → chữ Nhật không link; chưa có thẻ → `no-card`. */
-export function rowTitle(row: BacklogRowDto): RowTitle {
+/**
+ * Ô title của dòng: đã tải → link (Việt nếu có bản dịch); chỉ có mốc → chữ Nhật không link (admin, có nút "Tải nội dung");
+ * member (031) không có nút nên dòng chỉ có mốc vẫn là link để mở panel; chưa có thẻ → `no-card`.
+ */
+export function rowTitle(row: BacklogRowDto, isAdmin: boolean): RowTitle {
   if (row.titleSource === null) return { kind: "no-card" };
   if (row.contentsLoaded) return { kind: "link", vi: row.titleTranslation?.text ?? null, ja: row.titleSource };
-  return { kind: "plain", ja: row.titleSource };
+  return isAdmin ? { kind: "plain", ja: row.titleSource } : { kind: "link", vi: null, ja: row.titleSource };
 }
 
 export const rowRef = (row: Pick<BacklogRowDto, "repo" | "number">): string | null => (row.repo !== null && row.number !== null ? `${row.repo}#${row.number}` : null);

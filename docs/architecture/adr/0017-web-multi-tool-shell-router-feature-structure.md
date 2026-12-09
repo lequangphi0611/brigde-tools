@@ -63,7 +63,7 @@ apps/app/web/src/
   styles/                  # tokens.json → tokens.css (sinh), base.css (reset + .t-*)
 ```
 - Chiều import: `app → tools → shared`. `tools/<a>` không import `tools/<b>`. Feature chỉ import feature khác qua `index.ts` của feature đó. Chi tiết quy tắc component: `apps/app/web/CLAUDE.md`.
-- **Tool registry:** mỗi tool export `ToolDefinition { id, name, icon, nav: NavItem[], routes, actions }`. Shell dựng sidebar từ registry. Sau này lọc theo quyền của người đang xem. Thêm tool = thêm thư mục `tools/<id>/` + một dòng trong `tool-registry.ts`.
+- **Tool registry:** mỗi tool export `ToolDefinition { id, name, icon, nav: NavItem[], routes, actions }`. Shell dựng sidebar từ registry. Sau này lọc theo quyền của người đang xem. Thêm tool = thêm thư mục `tools/<id>/` + một dòng trong `tool-registry.ts`. Tool hệ thống `admin` (058, ADR-0032; `ToolDefinition.system`) là ngoại lệ có tên: nó thuộc nền tảng nên sống ở `app/admin/` (như `app/identity/`), không ở `tools/`, nhưng vẫn là một dòng trong `tool-registry.ts` và gọi `requireTool("admin")`.
 - **Router:** TanStack Router code-based. Route gốc giữ layout Shell. `/` và `/issues/$id` giữ nguyên URL (toast của ADR-0005 và spec 008 phụ thuộc). Tool mới có thể dùng tiền tố `/<tool-id>/…`. Issue Translator giữ URL hiện tại vì là tool mặc định.
 - **Dữ liệu:** TanStack Query cho mọi đọc/ghi qua API. Ngữ nghĩa `Polled` của 008 (thử lại, `refreshError`, `not_found` khi đang nền, dừng khi tab ẩn) phải giữ nguyên, và e2e 008 là thước đo.
 - **CSS:** CSS Modules cho component của tool và `shared/ui`. `base.css` giữ reset + `.t-*`. Chỉ dùng `var(--token)`.

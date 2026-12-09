@@ -1,4 +1,5 @@
 import { useLinkProps, useRouterState } from "@tanstack/react-router";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { IconSwap } from "../../../../shared/ui/Icons.tsx";
 import { fromState } from "./return-target.ts";
 import { projectDisplayName, tileAccessibleName, tileRefText, tileTarget } from "./viewing-project-labels.ts";
@@ -12,9 +13,10 @@ import styles from "./ViewingProjectTile.module.css";
  */
 export function ViewingProjectTile() {
   const { value } = useViewingProjects();
+  const isAdmin = useIsAdmin();
   const location = useRouterState({ select: (s) => s.location });
   const onProjects = location.pathname === "/projects";
-  const to = tileTarget(value.state === "ok" ? value.data.projects.length : 0);
+  const to = tileTarget(value.state === "ok" ? value.data.projects.length : 0, isAdmin);
   // `aria-current` do TanStack tự gắn theo tiền tố; lấy props rồi tự quyết: chỉ trang `/projects` đúng là "page", `/projects/new` thì không.
   const linkProps = useLinkProps({
     to,
@@ -30,7 +32,7 @@ export function ViewingProjectTile() {
       className={styles.tile}
       data-testid="sidebar-project"
       data-seq={project.seq}
-      aria-label={tileAccessibleName(project, projects.length)}
+      aria-label={tileAccessibleName(project, projects.length, isAdmin)}
       aria-current={onProjects ? "page" : undefined}
       data-status={undefined}
     >

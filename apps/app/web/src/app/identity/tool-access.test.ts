@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
+import type { SessionDto } from "./api.ts";
+import { adminRouteTarget, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
+
+const Icon = () => null;
+const translator: ToolDefinition = { id: "translator", name: "Issue Translator", icon: Icon, nav: [] };
+const sys: ToolDefinition = { id: "admin", name: "Quản trị", icon: Icon, nav: [], system: true };
+const tools = [translator, sys];
+
+const admin: SessionDto = { state: "authenticated", user: { username: "a", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }] } };
+const member: SessionDto = { state: "authenticated", user: { username: "m", role: "member", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: ["org:fake/1"] }] } };
+const bare: SessionDto = { state: "authenticated", user: { username: "m", role: "member", mustChangePassword: false }, access: { tools: [] } };
+const sneaky: SessionDto = { state: "authenticated", user: { username: "m", role: "member", mustChangePassword: false }, access: { tools: [{ tool: "admin" }] } };
+
+describe("030 AC-13 visibleTools", () => {
+  it("admin thấy mọi tool kể cả tool hệ thống", () => {
+    expect(visibleTools(tools, admin)).toEqual([translator, sys]);
+  });
+  it("member chỉ thấy tool được cấp, không bao giờ tool hệ thống", () => {
+    expect(visibleTools(tools, member)).toEqual([translator]);
+    expect(visibleTools(tools, bare)).toEqual([]);
+    expect(visibleTools(tools, sneaky)).toEqual([]);
+  });
+  it("chưa biết phiên: giữ nguyên (fail open)", () => {
+    expect(visibleTools(tools, null)).toEqual(tools);
+    expect(visibleTools(tools, { state: "anonymous" })).toEqual(tools);
+  });
+});
+
+describe("030 AC-13 toolAccessTarget", () => {
+  it("route của translator + member không tool → no_access", () => {
+    expect(toolAccessTarget("translator", tools, bare)).toBe("no_access");
+  });
+  it("route nền tảng (không thuộc tool) và admin → null", () => {
+    expect(toolAccessTarget(null, tools, bare)).toBeNull();
+    expect(toolAccessTarget("translator", tools, admin)).toBeNull();
+    expect(toolAccessTarget("translator", tools, member)).toBeNull();
+  });
+  it("tool hệ thống: member bị chặn, admin qua", () => {
+    expect(toolAccessTarget("admin", tools, member)).toBe("no_access");
+    expect(toolAccessTarget("admin", tools, admin)).toBeNull();
+  });
+  it("chưa biết phiên → null", () => {
+    expect(toolAccessTarget("translator", tools, null)).toBeNull();
+  });
+});
+
+describe("biến thể trang chưa được cấp quyền", () => {
+  it("không thấy tool nào → no-tools; có tool khác → tool", () => {
+    expect(noAccessReason(tools, bare)).toBe("no-tools");
+    expect(noAccessReason(tools, member)).toBe("tool");
+  });
+  it("copy chốt", () => {
+    expect(noAccessCopy("no-tools", "X")).toMatchObject({ title: "Chưa có tool nào", message: "Tài khoản của bạn chưa được cấp tool nào. Liên hệ admin để được cấp quyền." });
+    expect(noAccessCopy("tool", "Issue Translator")).toMatchObject({ title: "Không có quyền truy cập", message: "Bạn chưa được cấp quyền dùng Issue Translator. Liên hệ admin nếu bạn cần dùng." });
+    expect(noAccessCopy("tool", "X").link).toBe("Mở trang Tài khoản");
+  });
+});
+
+describe("061 AC-11 mục và guard chỉ admin", () => {
+  const nav = (label: string, adminOnly?: true) => ({ label, icon: Icon, to: "/" as const, testId: label, activeOn: [], ...(adminOnly ? { adminOnly } : {}) });
+  const tool: ToolDefinition = { ...translator, nav: [nav("Inbox"), nav("Backlog"), nav("Hàng đợi", true), nav("Tình trạng", true)] };
+  const labels = (s: SessionDto | null) => visibleNavItems(tool, s).map((i) => i.label);
+  it("admin thấy bốn mục, member chỉ Inbox/Backlog", () => {
+    expect(labels(admin)).toEqual(["Inbox", "Backlog", "Hàng đợi", "Tình trạng"]);
+    expect(labels(member)).toEqual(["Inbox", "Backlog"]);
+  });
+  it("chưa biết phiên: giữ bốn mục (fail open)", () => {
+    expect(labels(null)).toHaveLength(4);
+    expect(labels({ state: "anonymous" })).toHaveLength(4);
+  });
+  it("adminRouteTarget: member admin_only; admin và chưa biết phiên null", () => {
+    expect(adminRouteTarget(member)).toBe("admin_only");
+    expect(adminRouteTarget(admin)).toBeNull();
+    expect(adminRouteTarget(null)).toBeNull();
+    expect(adminRouteTarget({ state: "anonymous" })).toBeNull();
+  });
+  it("copy biến thể admin", () => {
+    expect(noAccessCopy("admin", "Issue Translator")).toEqual({
+      title: "Không có quyền truy cập",
+      message: "Trang này chỉ dành cho admin. Liên hệ admin nếu bạn cần xem.",
+      hint: "Các trang khác của Issue Translator vẫn dùng bình thường.",
+      link: "Mở trang Tài khoản",
+    });
+  });
+});
+
+describe("031 AC-8 visibleBell", () => {
+  const bell = { adminOnly: true as const, useBell: (() => null) as never, useMarkAllRead: (() => null) as never };
+  const withBell: ToolDefinition = { ...translator, bell };
+  it("admin và phiên chưa biết → chuông; member → null", () => {
+    expect(visibleBell([withBell], admin)).toBe(bell);
+    expect(visibleBell([withBell], null)).toBe(bell);
+    expect(visibleBell([withBell], member)).toBeNull();
+  });
+  it("chuông không adminOnly vẫn hiện với member", () => {
+    const open = { useBell: bell.useBell, useMarkAllRead: bell.useMarkAllRead };
+    expect(visibleBell([{ ...translator, bell: open }], member)).toBe(open);
+  });
+});

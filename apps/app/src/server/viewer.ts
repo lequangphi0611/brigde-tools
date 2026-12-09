@@ -1,10 +1,14 @@
 import type { Context } from "hono";
-import { LOCAL_VIEWER, type ViewerId } from "../shared/viewer.ts";
+import { viewerIdOf } from "../contexts/identity-access/domain/session.ts";
+import type { ViewerId } from "../shared/viewer.ts";
+import { currentUserOf } from "./identity/current-user.ts";
 
 /**
- * Người xem của request (048, D-1). Trước 029 (chưa có auth): luôn `LOCAL_VIEWER`, bỏ qua mọi header/cookie.
- * 029 chỉ thay thân hàm này bằng người dùng của phiên.
+ * Người xem của request (048, 029 D-9) = người dùng đăng nhập do cổng phiên gắn (`user:<id>`).
+ * Không có người dùng (lỗi lắp ráp: route chưa qua cổng) thì ném (500), không bao giờ rơi về `local`.
  */
-export function currentViewer(_c: Context): ViewerId {
-  return LOCAL_VIEWER;
+export function currentViewer(c: Context): ViewerId {
+  const user = currentUserOf(c);
+  if (!user) throw new Error("currentViewer: request chưa qua cổng phiên");
+  return viewerIdOf(user.userId);
 }

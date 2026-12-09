@@ -23,6 +23,8 @@ export interface ToolNavItem {
   readonly activeOn: ReadonlyArray<NonNullable<LinkProps["to"]>>;
   /** Hook do tool cung cấp (ADR-0017): `null` = không huy hiệu. Sidebar gọi nó ở mục có trường này. */
   readonly useBadge?: () => NavBadge | null;
+  /** Trang chỉ admin (061): sidebar bỏ mục với member (hook huy hiệu không mount, không poll); route tương ứng gọi `requireAdminPage`. */
+  readonly adminOnly?: true;
 }
 
 /** Một mục trong dropdown chuông: tool dựng sẵn link và nhãn, shell chỉ trình bày. */
@@ -50,20 +52,24 @@ export interface BellData {
 
 /** Chuông trên shell (006b, ADR-0017): dữ liệu và lệnh của tool, vẽ ở shell. Hook được gọi ở component riêng của shell. */
 export interface ToolBell {
+  /** Chuông chỉ admin (031): member không mount chuông (không poll API chỉ admin). */
+  readonly adminOnly?: true;
   readonly useBell: () => { readonly value: Polled<BellData>; readonly retry: () => void };
   readonly useMarkAllRead: () => { readonly markAll: (asOf: string) => void; readonly pending: boolean; readonly failed: boolean };
 }
 
 /**
  * Khai báo một tool trong shell "Bridge Tools" (ADR-0017). Shell dựng sidebar từ danh sách tool ở `app/tool-registry.ts`;
- * cây route của tool được nối trong `app/router.tsx`. Sau này lọc theo quyền của người xem.
+ * cây route của tool được nối trong `app/router.tsx`. Sidebar lọc theo quyền của người xem bằng `visibleTools` (030).
  */
 export interface ToolDefinition {
   readonly id: string;
   readonly name: string;
   readonly icon: ComponentType;
   readonly nav: readonly ToolNavItem[];
-  /** Tuỳ chọn: chuông chưa đọc trên shell. Chỉ tool đầu tiên có trường này được vẽ. */
+  /** Tool hệ thống (030): chỉ admin thấy, không bao giờ cấp được (058 dùng cho khu Quản trị). */
+  readonly system?: true;
+  /** Tuỳ chọn: chuông chưa đọc trên shell. Chỉ tool hiển thị đầu tiên có trường này được vẽ. */
   readonly bell?: ToolBell;
   /** Tuỳ chọn: phần đầu sidebar, dưới dòng thương hiệu và trên nhóm "Công cụ" (vd. ô project đang xem, 048). Component tự lo dữ liệu và tự trả `null` khi không có gì để hiện. Chỉ tool đầu tiên có trường này được vẽ. */
   readonly sidebarHeader?: ComponentType;

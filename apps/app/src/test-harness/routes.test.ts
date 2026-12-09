@@ -361,3 +361,43 @@ describe("010 AC-15 POST /__test__/translator/outputs", () => {
     expect(translated("A")).toBe("[vi] ログイン画面が崩れる");
   });
 });
+
+describe("032 AC-16 POST /__test__/network", () => {
+  const setup = () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = (path: string, body: unknown = {}) =>
+      app.request(`/__test__${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const hostOk = async (host: string) => (await app.request("/api/health", { headers: { host } })).status === 200;
+    return { deps, post, hostOk };
+  };
+
+  it("lanHosts hợp lệ → 200 {ok:true}, host được nhận; null và /reset về loopback", async () => {
+    const { post, hostOk } = setup();
+    const res = await post("/network", { lanHosts: ["bridge-pc"] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(await hostOk("bridge-pc:4317")).toBe(true);
+    await post("/network", { lanHosts: null });
+    expect(await hostOk("bridge-pc:4317")).toBe(false);
+    await post("/network", { lanHosts: ["bridge-pc"] });
+    await post("/reset");
+    expect(await hostOk("bridge-pc:4317")).toBe(false);
+  });
+
+  it.each([[{ lanHosts: ["http://x"] }], [{ lanHosts: [] }], [{ lanHosts: ["localhost"] }], [{}], [{ lanHosts: ["a"], extra: 1 }], [{ lanHosts: "a" }]])("body sai %j → 400 invalid_body, chế độ không đổi", async (body) => {
+    const { post, hostOk } = setup();
+    await post("/network", { lanHosts: ["keep-me"] });
+    const res = await post("/network", body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_body" });
+    expect(await hostOk("keep-me")).toBe(true);
+  });
+
+  it("không đổi bind: chỉ đổi allowlist và địa chỉ chia sẻ (link mời), toast giữ localhost", async () => {
+    const { deps, post } = setup();
+    await post("/network", { lanHosts: ["bridge-pc"] });
+    expect(deps.addresses.share()).toBe("http://bridge-pc:4317");
+    expect(deps.addresses.local()).toBe("http://localhost:4317");
+  });
+});

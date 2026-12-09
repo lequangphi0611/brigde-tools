@@ -2,11 +2,13 @@ import { projectInfo, type ProjectInfo } from "./project-info.ts";
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import { titleContentId, type Content } from "../contexts/tracking/domain/content.ts";
 import { matchIssueSearch, parseIssueSearch } from "./issue-search.ts";
+import { seesReadState } from "../contexts/tracking/domain/issue-scope.ts";
 import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
-import { resolveViewingProject } from "../contexts/tracking/domain/viewing-project.ts";
+import type { ProjectScope } from "../../../shared/project-scope.ts";
+import { resolveViewingProject, viewableProjects } from "../contexts/tracking/domain/viewing-project.ts";
 
 /** Một dòng của danh sách tối thiểu ở `/` (008). `GET /api/issues` trả `IssueListView`. */
 export interface IssueListRow {
@@ -51,13 +53,14 @@ export class IssueListQuery {
     private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork },
   ) {}
 
-  list(input: { viewer: ViewerId; state?: InboxState; project?: number; q?: string }): IssueListView {
+  list(input: { viewer: ViewerId; scope: ProjectScope; state?: InboxState; project?: number; q?: string }): IssueListView {
     const { tracking, jobs, unitOfWork } = this.deps;
     const state = input.state ?? "open";
     const q = input.q?.trim() ? input.q.trim() : null;
     const search = q === null ? null : parseIssueSearch(q);
     return unitOfWork.run((): IssueListView => {
-      const active = tracking.listProjects();
+      const active = viewableProjects(tracking.listProjects(), input.scope);
+      const neutral = !seesReadState(input.scope);
       const projects = active.map((p) => projectInfo(p));
       const selected =
         input.project === undefined
@@ -124,8 +127,8 @@ export class IssueListQuery {
           ghUpdatedAt: i.ghUpdatedAt,
           titleSource: title?.text ?? "",
           titleTranslation: translation && title ? { text: translation.text, stale: translation.sourceHash !== title.hash } : null,
-          unread: isUnread(readState ?? READ_STATE_READ),
-          lastTranslatedAt: readState?.lastTranslatedAt ?? null,
+          unread: neutral ? false : isUnread(readState ?? READ_STATE_READ),
+          lastTranslatedAt: neutral ? null : (readState?.lastTranslatedAt ?? null),
         };
       });
       return { issues, total: filtered.length, counts, projects, project: projectInfo(selected), filter };

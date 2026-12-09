@@ -52,6 +52,8 @@ export interface StatusDto {
   readonly logFile: string | null;
   /** Phiên bản đã cài (020a): `dev` = chạy từ mã nguồn, `unknown` = thông tin hỏng. */
   readonly build: { readonly version: string; readonly commit: string | null };
+  /** Luồng đẩy (052): số kết nối đẩy đang mở và request/giây (cửa sổ 60 giây). */
+  readonly push: { readonly connections: number; readonly requestsPerSecond: number };
 }
 
 export interface StatusSummaryDto {

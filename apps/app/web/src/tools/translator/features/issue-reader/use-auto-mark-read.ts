@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { useMarkIssueRead } from "../unread/index.ts";
 import type { ReadStateDto } from "./api.ts";
 import { shouldAutoMarkRead } from "./auto-mark-read.ts";
@@ -20,11 +21,12 @@ function useTabVisible(): boolean {
  */
 export function useAutoMarkRead(issueId: string, read: ReadStateDto | null, contentsLoaded: boolean, suppressed: boolean): void {
   const visible = useTabVisible();
+  const isAdmin = useIsAdmin();
   const { mutate } = useMarkIssueRead();
   const unread = read?.unread ?? false;
   const upTo = read?.lastTranslatedAt ?? null;
   useEffect(() => {
-    if (!shouldAutoMarkRead({ contentsLoaded, unread, suppressed, visible })) return;
+    if (!shouldAutoMarkRead({ contentsLoaded, unread, suppressed, visible, isAdmin })) return;
     mutate({ issueId, upTo }, { onError: () => undefined });
-  }, [issueId, contentsLoaded, unread, upTo, suppressed, visible, mutate]);
+  }, [issueId, contentsLoaded, unread, upTo, suppressed, visible, isAdmin, mutate]);
 }

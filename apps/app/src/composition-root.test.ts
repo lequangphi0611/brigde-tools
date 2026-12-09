@@ -278,7 +278,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
 const FAKE_CLI = fileURLToPath(new URL("../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
 
 /** Dựng nhánh thật trong thư mục tạm với fake-gh + fake-claude-cli (006c); hẹn giờ của poller và worker đều do test điều khiển. */
-function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number>; initialIssue?: boolean; notifier?: Notifier; platform?: NodeJS.Platform } = {}) {
+function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number>; initialIssue?: boolean; notifier?: Notifier; platform?: NodeJS.Platform; lan?: unknown } = {}) {
   const marker = { owner: "OWNER-SECRET", title: "TITLE-SECRET", body: "BODY-SECRET" };
   const cliPath = path.join(dir, "cli.json");
   if (opts.cli !== "missing") {
@@ -287,7 +287,7 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
   }
   writeFileSync(
     path.join(dir, "config.json"),
-    JSON.stringify({ project: { owner: marker.owner, number: 1 }, pollIntervalMin: 5, claudeCliConfig: cliPath, ...(opts.queue ? { translationQueue: opts.queue } : {}) }),
+    JSON.stringify({ project: { owner: marker.owner, number: 1 }, pollIntervalMin: 5, claudeCliConfig: cliPath, ...(opts.queue ? { translationQueue: opts.queue } : {}), ...(opts.lan ? { lan: opts.lan } : {}) }),
   );
   const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
   if (!started.ok) throw new Error(started.lines.join("\n"));
@@ -509,6 +509,24 @@ describe("006c chế độ fake không đổi (AC-14)", () => {
   });
 });
 
+describe("062 AC-11 nhánh fake", () => {
+  it("MemberApiDeps.changeRole; PUT /api/admin/members/:id/role với phiên admin → 200", async () => {
+    const deps = buildDeps("fake");
+    expect(deps.members.changeRole).toBeDefined();
+    const app = createApp(deps);
+    const env = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+    const def = (await (await app.request("/__test__/identity/default", { method: "POST" }, env)).json()) as { cookieName: string; token: string };
+    const m = deps.storage.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('bob', 'bob', 'member', 'h', 't', 't')").run();
+    const res = await app.request(
+      `/api/admin/members/${Number(m.lastInsertRowid)}/role`,
+      { method: "PUT", headers: { cookie: `${def.cookieName}=${def.token}`, "content-type": "application/json" }, body: JSON.stringify({ role: "admin" }) },
+      env,
+    );
+    expect(res.status).toBe(200);
+    deps.storage.close();
+  });
+});
+
 describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
   const SECRETS = ["OWNER-SECRET", "NODE-SECRET", "TITLE-SECRET", "BODY-SECRET", "title:", "body:"];
   async function oneIssue(a: ReturnType<typeof bootQueue>, until: RegExp) {
@@ -616,6 +634,33 @@ describe("006b AC-B13 tạm dừng bền qua khởi động lại", () => {
   });
 });
 
+describe("032 nhánh thật: AppAddresses (AC-1, AC-2, AC-14)", () => {
+  it("loopback: link mời và toast cùng localhost", () => {
+    const a = bootQueue();
+    expect(a.deps.networkMode()).toEqual({ kind: "loopback" });
+    expect(a.deps.addresses.share()).toBe("http://localhost:4317");
+    expect(a.deps.addresses.local()).toBe("http://localhost:4317");
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+
+  it("lan: link mời dùng host đầu, toast vẫn mở localhost", async () => {
+    const notifier = new RecordingNotifier();
+    const a = bootQueue({ notifier, lan: { enabled: true, hosts: ["Bridge-PC", "192.168.1.20"] } });
+    expect(a.deps.networkMode()).toEqual({ kind: "lan", hosts: ["bridge-pc", "192.168.1.20"] });
+    expect(a.deps.addresses.share()).toBe("http://bridge-pc:4317");
+    expect(a.deps.addresses.local()).toBe("http://localhost:4317");
+    a.lifecycle.onListening();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[toast\] OK /);
+    expect(notifier.sent[0]!.openUrl).toBe("http://localhost:4317/issues/I_NODE-SECRET");
+    a.lifecycle.shutdown();
+    await vi.waitFor(() => expect(a.exits).toEqual([0]));
+  });
+});
+
 describe("007 nhánh thật: toast issue mới (AC-16, AC-17)", () => {
   async function newIssueToast(a: ReturnType<typeof bootQueue>, until: RegExp) {
     a.lifecycle.onListening();
@@ -691,6 +736,39 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     const a = bootNoProject();
     expect(a.deps.pollCycle).toBeDefined();
     expect(a.deps.scheduler).toBeDefined();
+    a.deps.storage.close();
+  });
+
+  it("033 AC-12 nhánh thật dựng MemberApiDeps; GET /api/admin/members với phiên admin → 200", async () => {
+    const a = bootNoProject();
+    expect(a.deps.members.listMembers).toBeDefined();
+    expect(a.deps.members.resetMemberPassword).toBeDefined();
+    const setup = await a.deps.identity.setUp.setUp("octo-cat", "mat-khau-admin-1");
+    if (!setup.ok) throw new Error("setup");
+    const res = await createApp(a.deps).request("/api/admin/members", { headers: { cookie: `${a.deps.identity.cookieName}=${setup.sessionToken}` } }, { incoming: { socket: { remoteAddress: "127.0.0.1" } } });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { members: Array<{ username: string; role: string }> };
+    expect(body.members).toMatchObject([{ username: "octo-cat", role: "admin" }]);
+    // đặt lại mật khẩu dùng CryptoTemporaryPasswords: member thật, mật khẩu tạm dạng xxxx-xxxx-xxxx-xxxx
+    const m = a.deps.storage.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('bob', 'bob', 'member', 'h', 't', 't')").run();
+    const reset = await a.deps.members.resetMemberPassword.reset(1, Number(m.lastInsertRowid));
+    expect(reset).toMatchObject({ ok: true, temporaryPassword: expect.stringMatching(/^[a-z0-9]{4}(-[a-z0-9]{4}){3}$/) });
+    a.deps.storage.close();
+  });
+
+  it("062 AC-11 nhánh thật: MemberApiDeps.changeRole; PUT /api/admin/members/:id/role với phiên admin → 200", async () => {
+    const a = bootNoProject();
+    expect(a.deps.members.changeRole).toBeDefined();
+    const setup = await a.deps.identity.setUp.setUp("octo-cat", "mat-khau-admin-1");
+    if (!setup.ok) throw new Error("setup");
+    const m = a.deps.storage.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('bob', 'bob', 'member', 'h', 't', 't')").run();
+    const res = await createApp(a.deps).request(
+      `/api/admin/members/${Number(m.lastInsertRowid)}/role`,
+      { method: "PUT", headers: { cookie: `${a.deps.identity.cookieName}=${setup.sessionToken}`, "content-type": "application/json" }, body: JSON.stringify({ role: "admin" }) },
+      { incoming: { socket: { remoteAddress: "127.0.0.1" } } },
+    );
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { member: { role: string } }).member.role).toBe("admin");
     a.deps.storage.close();
   });
 
@@ -818,5 +896,118 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       expect(a.lines).toContain("[projects] INSPECT FAIL reason=internal");
       a.deps.storage.close();
     });
+  });
+});
+
+describe("029 AC-9 tích hợp: SetUpFirstAdmin thật + AdoptLocalViewingProject (fake, SQLite thật)", () => {
+  const PASSWORD = "mat-khau-admin-1";
+  const viewers = (d: Deps) => d.storage.raw.prepare("SELECT viewer_id AS v, project_id AS p FROM viewing_project ORDER BY viewer_id").all() as Array<{ v: string; p: string }>;
+  const accountCount = (d: Deps) => (d.storage.raw.prepare("SELECT count(*) AS n FROM user_account").get() as { n: number }).n;
+
+  /** Fake không có tài khoản, hai project, người xem `local` đã chọn project seq 2. */
+  function seeded(): Deps {
+    const deps = buildDeps("fake");
+    deps.storage.raw.exec("DELETE FROM user_session; DELETE FROM user_account; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
+    deps.harness!.projects.sync([
+      { owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] },
+      { owner: "fake", ownerType: "org", number: 2, statusField: "Status", closedStatuses: [] },
+    ]);
+    expect(deps.selectViewingProject("local", 2, { kind: "all" })).toMatchObject({ kind: "ok" });
+    return deps;
+  }
+
+  it("thiết lập admin: hàng local chuyển thành user:<id>, cùng project; một tài khoản + một phiên", async () => {
+    const deps = seeded();
+    const before = viewers(deps);
+    expect(before.map((r) => r.v)).toEqual(["local"]);
+    const result = await deps.identity.setUp.setUp("octo-cat", PASSWORD);
+    expect(result).toMatchObject({ ok: true, userId: 1 });
+    expect(viewers(deps)).toEqual([{ v: "user:1", p: before[0]!.p }]);
+    expect(accountCount(deps)).toBe(1);
+    expect(deps.queries.viewingProject.get({ viewer: "user:1", scope: { kind: "all" } })).toMatchObject({ project: { seq: 2 } });
+  });
+
+  it("handler ném lỗi → SetUpFirstAdmin rollback: không tài khoản, không phiên, hàng local nguyên vẹn", async () => {
+    const deps = seeded();
+    deps.storage.raw.exec("ALTER TABLE viewing_project RENAME TO viewing_project_gone"); // adoptViewingProject sẽ ném
+    await expect(deps.identity.setUp.setUp("octo-cat", PASSWORD)).rejects.toThrow();
+    expect(accountCount(deps)).toBe(0);
+    expect((deps.storage.raw.prepare("SELECT count(*) AS n FROM user_session").get() as { n: number }).n).toBe(0);
+    expect(deps.identity.authState.current()).toBe("setup_required");
+    deps.storage.raw.exec("ALTER TABLE viewing_project_gone RENAME TO viewing_project");
+    expect(viewers(deps).map((r) => r.v)).toEqual(["local"]);
+  });
+});
+
+describe("052 nguồn tín hiệu thay đổi (AC-13, AC-5 phần người nhận)", () => {
+  it("handler bus: mỗi event phát đúng tập chủ đề của bảng D-3", async () => {
+    const { InProcessEventBus } = await import("./shared/infrastructure/events/in-process-event-bus.ts");
+    const { wireTranslatorSignals } = await import("./composition-root.ts");
+    const bus = new InProcessEventBus();
+    const got: string[][] = [];
+    wireTranslatorSignals(bus, { signal: (topics) => void got.push([...topics]) });
+    const at = "2026-12-09T00:00:00.000Z";
+    bus.publish([{ type: "IssueDiscovered", projectId: "p", issueId: "i", occurredAt: at } as never]);
+    bus.publish([{ type: "ContentChanged", projectId: "p", issueId: "i", contentId: "c", reason: "edited", occurredAt: at } as never]);
+    bus.publish([{ type: "IssueTranslationCancelled", projectId: "p", issueId: "i", occurredAt: at }]);
+    bus.publish([{ type: "TranslationReady", projectId: "p", issueId: "i", contents: [], occurredAt: at }]);
+    expect(got).toEqual([
+      ["translator.issues", "translator.queue"],
+      ["translator.issues", "translator.queue"],
+      ["translator.issues", "translator.queue"],
+      ["translator.issues", "translator.unread", "translator.queue", "translator.status"],
+    ]);
+  });
+
+  it("vòng poll (cả nhánh fake) phát issues, projects, queue, status, kể cả khi FAIL", async () => {
+    const deps = buildDeps("fake");
+    const spy = vi.spyOn(deps.pushHub, "signal");
+    deps.harness!.github.failNext(1, "network");
+    await deps.harness!.pollCycle.run();
+    expect(spy).toHaveBeenCalledWith(["translator.issues", "translator.projects", "translator.queue", "translator.status"]);
+  });
+
+  it("khai báo chủ đề: 5 chủ đề translator, 2 chủ đề admin, app.session", () => {
+    const deps = buildDeps("fake");
+    expect(deps.pushHub.topicsOf("translator")).toEqual(["translator.issues", "translator.projects", "translator.unread", "translator.queue", "translator.status"]);
+    expect(deps.pushHub.topicsOf("admin")).toEqual(["admin.members", "admin.invites"]);
+    expect(deps.pushHub.topicsOf("app")).toEqual(["app.session"]);
+  });
+
+  it("người nhận theo D-2: admin đủ, member có translator chỉ issues + projects, member không tool không nhận", () => {
+    vi.useFakeTimers();
+    try {
+      const deps = buildDeps("fake");
+      const hub = deps.pushHub;
+      const writes = (access: import("./contexts/identity-access/domain/tool-access.ts").UserAccess, userId: number) => {
+        const out: string[] = [];
+        hub.open({ userId, username: `u${userId}`, role: access.kind === "full" ? "admin" : "member", access, sessionTokenHash: `h${userId}` }, { write: (c) => void out.push(c), close: () => {} });
+        return out;
+      };
+      const admin = writes({ kind: "full" }, 1);
+      const member = writes({ kind: "granted", tools: [{ tool: "translator", projects: null }] }, 2);
+      const none = writes({ kind: "granted", tools: [] }, 3);
+      hub.signal([...hub.topicsOf("translator"), ...hub.topicsOf("admin"), "app.session"]);
+      vi.advanceTimersByTime(300);
+      const topicsOf = (w: string[]) => w.filter((c) => c.startsWith("event: change")).map((c) => (JSON.parse(c.split("data: ")[1]!) as { topics: string[] }).topics);
+      expect(topicsOf(admin)).toEqual([["translator.issues", "translator.projects", "translator.unread", "translator.queue", "translator.status", "admin.members", "admin.invites"]]);
+      expect(topicsOf(member)).toEqual([["translator.issues", "translator.projects"]]);
+      expect(topicsOf(none)).toEqual([]);
+      hub.closeAll();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("kiểm môi trường xong (nhánh thật) phát translator.status", async () => {
+    const { buildDeps: build } = await import("./composition-root.ts");
+    writeFileSync(path.join(dir, "config.json"), JSON.stringify({ project: { owner: "fake", number: 1 }, pollIntervalMin: 7, claudeCliConfig: path.join(dir, "no-such.json") }));
+    const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
+    if (!started.ok) throw new Error(started.lines.join("\n"));
+    const deps = build("real", { config: started.config, storage: started.storage, log: () => {}, schedule: () => () => {} });
+    const spy = vi.spyOn(deps.pushHub, "signal");
+    await deps.checkEnvironment();
+    expect(spy).toHaveBeenCalledWith(["translator.status"]);
+    started.storage.close();
   });
 });
