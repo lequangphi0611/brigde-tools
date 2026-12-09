@@ -439,3 +439,5 @@ Scenario: AC-25 Bảng kiểm Windows (thủ công, không chặn merge)
 | 2 Design / GATE 2 | 2026-12-09 | Designer: canvas https://claude.ai/artifact/BppG6dHS2QueyVLkPbfXRU (14 artboard). Orchestrator duyệt, chấp nhận 6 phần thêm ngoài AC, ghi mục "UI". Không xem hình render (designer cũng chưa) — rủi ro chiều cao frame chỉ ảnh hưởng canvas, không ảnh hưởng hành vi |
 | 3 Khoá hành vi | 2026-12-09 | e2e 9 test (AC-15…AC-23), 9/9 đỏ đúng lý do thiếu tính năng; không thêm harness. Orchestrator duyệt GATE 3, chạy `pnpm e2e:lock` |
 | 3b Relock | 2026-12-09 | AC-16 e2e khai báo `({ page })` không lấy fixture `harness` nên không reset DB, thấy dữ liệu của AC-15 (chạy riêng thì xanh). Orchestrator sửa chữ ký thành `({ page, harness: _harness })` — không đổi hành vi — rồi `pnpm e2e:lock` |
+| 4 Implement | 2026-12-09 | Lượt 1 server: e9f5d4a, 7c19fa0, 2063e36, 7b788bd. Lượt 2 web + docs: 23df0c9 (tách `GrantPicker`), d7a976b (màn Thành viên, `/login` khoá), 2916cd8 (docs, ADR-0035 Accepted) |
+| 5 Verify | 2026-12-09 | Orchestrator chạy `pnpm verify`: 2453 unit, lock OK 26 file, 236 e2e xanh |
