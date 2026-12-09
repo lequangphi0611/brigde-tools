@@ -32,7 +32,7 @@ src/
     shared/               # chỉ khi ≥ 2 feature của cùng tool cần
   shared/
     ui/                   # primitive theo design system (danh sách bên dưới)
-    api/                  # getJson/FetchResult, Polled + usePolledQuery, session-expiry (bọc fetch: 401 unauthenticated/setup_required → callback do app/identity đăng ký)
+    api/                  # change-feed/ (052: luồng đẩy SSE qua SharedWorker, một kết nối cho mọi tab; `installChangeFeed`, `useFeedStatus`, `pollIntervalMs`), getJson/FetchResult, Polled + usePolledQuery, session-expiry (bọc fetch: 401 unauthenticated/setup_required → callback do app/identity đăng ký)
     router/               # rootRoute dùng chung, kiểu ToolDefinition, tool-guard.ts (requireTool, ToolAccessDenied)
     lib/                  # hàm thuần không thuộc tool nào (format-time)
   styles/                 # tokens.json → tokens.css (sinh bằng pnpm tokens), base.css (reset, [hidden])
@@ -67,6 +67,7 @@ src/
 
 ## Dữ liệu (TanStack Query)
 - Component không gọi `fetch`. Đọc: hook của feature → `api.ts`. Query key khai báo ở `api.ts`, bắt đầu bằng id tool: `["translator", "issue-page", id]`.
+- Cập nhật nền đi qua `shared/api/change-feed` (052, ADR-0037): server đẩy chủ đề, client invalidate query theo chủ đề; poll chỉ là dự phòng khi luồng mất (`pollIntervalMs`). Feature không viết poll/`setInterval`/`EventSource` riêng.
 - Màn hình tự cập nhật dùng `usePolledQuery` (`shared/api`). Hook này trả `Polled<T>`: `loading` / `error` (có `retry`) / `not_found` / `ok` + `refreshError`. Đừng tự dựng lại logic đó.
 - Ghi: `useMutation` trong hook của feature. Xong thì `invalidateQueries` đúng key bị ảnh hưởng, không tự sửa cache hay state cho khớp.
 - Không chép dữ liệu server vào `useState`. Không thêm thư viện state toàn cục (Redux, Zustand…) khi chưa có ADR.

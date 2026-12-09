@@ -15,7 +15,7 @@ apps/app/src/                    # theo tool (ADR-0028); luật import khoá b�
     cli/<lệnh>/                  # lệnh pnpm riêng của tool
     test-harness/                # fake + route /__test__ riêng của tool
   shared/                        # kernel kỹ thuật mọi tool dùng: ports/ (Clock, UnitOfWork, SettingStore, DomainEventPublisher), events/domain-event.ts, infrastructure/ (sqlite, migration, bus, log, config), testing/ (đồ giả chung)
-  server/                        # Hono: Host, CSP, health, createApiRouter, gọi register<Tool>Api, /__test__, file tĩnh
+  server/                        # Hono: Host, CSP, health, push/ (luồng đẩy SSE `/api/events`, 052), createApiRouter, gọi register<Tool>Api, /__test__, file tĩnh
   cli/service/                   # CLI nền tảng (cài/chạy nền/deploy/rollback)
   test-harness/                  # khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ khi APP_ADAPTERS=fake
   composition-root.ts            # nơi DUY NHẤT chọn adapter thật/fake
