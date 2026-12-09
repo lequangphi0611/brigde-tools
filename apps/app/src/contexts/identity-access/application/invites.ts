@@ -93,6 +93,8 @@ export interface InviteView {
   readonly status: InviteStatus;
   /** Username người tạo (`null` nếu tài khoản không còn). */
   readonly createdByName: string | null;
+  /** Số tài khoản đã tạo qua link này (059, `invite_signup`). */
+  readonly joinedCount: number;
   readonly tools: readonly { readonly tool: ToolId; readonly projects: readonly InviteProjectView[] }[];
 }
 
@@ -108,13 +110,17 @@ export class ListInvites {
 
   list(): InviteView[] {
     const { invites, unitOfWork } = this.deps;
-    return unitOfWork.run(() => invites.list().map((invite) => this.viewOf(invite)));
+    return unitOfWork.run(() => {
+      const counts = invites.signupCounts();
+      return invites.list().map((invite) => this.viewOf(invite, counts));
+    });
   }
 
   /** View của một link (trạng thái tại `Clock`, project theo danh mục hiện hành). Chỉ đọc. */
-  viewOf(invite: Invite): InviteView {
+  viewOf(invite: Invite, counts: ReadonlyMap<InviteId, number> = this.deps.invites.signupCounts()): InviteView {
     const { accounts, projects, clock } = this.deps;
     return {
+      joinedCount: counts.get(invite.id) ?? 0,
       invite,
       status: inviteStatusAt(invite, clock.now().toISOString()),
       createdByName: accounts.findById(invite.createdBy)?.username ?? null,
