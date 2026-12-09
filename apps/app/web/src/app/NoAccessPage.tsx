@@ -21,7 +21,7 @@ export function NoAccessPage({ toolId, adminOnly = false }: NoAccessPageProps) {
   const reason = adminOnly ? "admin" : noAccessReason(tools, session);
   const copy = noAccessCopy(reason, tools.find((t) => t.id === toolId)?.name ?? toolId);
   return (
-    <PageLayout data-testid="no-access-page" data-reason={reason} {...(reason !== "no-tools" ? { "data-tool": toolId } : {})}>
+    <PageLayout data-testid="no-access-page" data-reason={reason} data-tool={toolId}>
       <PageMessage
         title={copy.title}
         action={

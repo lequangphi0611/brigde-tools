@@ -10,12 +10,13 @@ import { LockConfirm } from "./LockConfirm.tsx";
 import { copy } from "./member-copy.ts";
 import { accessLines, lastLoginCell, lockedAtLabel, memberMenu, memberStatusLabel, roleLabel, rowErrorText, sessionsCell, sourceCell, type MemberMenuItem } from "./member-logic.ts";
 import { ResetConfirm } from "./ResetConfirm.tsx";
+import { RoleConfirm } from "./RoleConfirm.tsx";
 import { TempPasswordResult } from "./TempPasswordResult.tsx";
 import { UsernameEditor } from "./UsernameEditor.tsx";
 import { useUnlock } from "./use-members.ts";
 import styles from "./MemberRow.module.css";
 
-type Panel = "access" | "lock" | "reset" | "username";
+type Panel = "access" | "lock" | "reset" | "username" | "promote" | "demote";
 
 interface MemberRowProps {
   readonly member: MemberDto;
@@ -36,6 +37,8 @@ const menuLabel: Record<MemberMenuItem, string> = {
   lock: copy.buttons.lock,
   unlock: copy.buttons.unlock,
   "self-account": copy.ownPassword,
+  promote: copy.promote,
+  demote: copy.demote,
 };
 
 /** Một tài khoản: một hàng bảng (thẻ ở màn hẹp), thao tác qua menu ⋯ và hộp thoại đặt trong ô cuối của chính hàng. */
@@ -71,6 +74,10 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
 
   const focusHeading = (): void => document.querySelector<HTMLElement>("h1")?.focus();
   const close = (): void => setPanel(null);
+  const closeRole = (done: boolean): void => {
+    if (done) setUnlockedNote(panel === "promote" ? copy.promoted(member.username) : copy.demoted(member.username));
+    setPanel(null);
+  };
   const fail = (status: number, code: string): void => {
     setRowError(rowErrorText(status, code));
     if (status === 404 || code === "member_not_found") {
@@ -87,6 +94,8 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
     else if (item === "edit-username") setPanel("username");
     else if (item === "reset-password") setPanel("reset");
     else if (item === "lock") setPanel("lock");
+    else if (item === "promote") setPanel("promote");
+    else if (item === "demote") setPanel("demote");
     else if (item === "unlock") {
       unlock.mutate(member.id, {
         onSuccess: () => {
@@ -175,6 +184,7 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
         {panel === "access" ? <AccessEditor member={member} onClose={close} onError={fail} /> : null}
         {panel === "lock" ? <LockConfirm member={member} onClose={close} onError={fail} /> : null}
         {panel === "reset" ? <ResetConfirm member={member} onClose={close} onTemporaryPassword={(p) => onTemporaryPassword(member.id, p)} onError={fail} /> : null}
+        {panel === "promote" || panel === "demote" ? <RoleConfirm member={member} direction={panel} onClose={closeRole} onError={fail} /> : null}
         {panel === "username" ? <UsernameEditor member={member} onClose={close} /> : null}
         {temporaryPassword !== undefined ? (
           <TempPasswordResult username={member.username} password={temporaryPassword} onDone={() => onTemporaryPasswordDone(member.id)} />

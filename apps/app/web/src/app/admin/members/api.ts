@@ -73,3 +73,4 @@ export const postLock = (id: number): Promise<{ member: MemberDto }> => send("PO
 export const postUnlock = (id: number): Promise<{ member: MemberDto }> => send("POST", `${base(id)}/unlock`, {});
 export const postResetPassword = (id: number): Promise<{ member: MemberDto; temporaryPassword: string }> => send("POST", `${base(id)}/reset-password`, {});
 export const putUsername = (id: number, username: string): Promise<{ member: MemberDto }> => send("PUT", `${base(id)}/username`, { username });
+export const putRole = (id: number, role: "admin" | "member"): Promise<{ member: MemberDto }> => send("PUT", `${base(id)}/role`, { role });

@@ -41,13 +41,14 @@ describe("033/063 logic thuần màn Thành viên", () => {
     expect(accessLines(granted, name)).toEqual(["Issue Translator · Fake Project, old/9 (đã thôi theo dõi)"]);
   });
 
-  it("063 AC-1 mục menu theo hàng", () => {
-    const common = [["edit-access", "edit-username"], ["reset-password", "lock"]];
+  it("063 AC-1 + 062 AC-12 mục menu theo hàng", () => {
+    const common = [["edit-access", "edit-username"], ["promote"], ["reset-password", "lock"]];
     expect(memberMenu(member())).toEqual(common);
     expect(memberMenu(member({ status: "password_change_required" }))).toEqual(common);
-    expect(memberMenu(member({ status: "locked" }))).toEqual([["edit-access", "edit-username"], ["reset-password", "unlock"]]);
+    expect(memberMenu(member({ status: "locked" }))).toEqual([["edit-access", "edit-username"], ["promote"], ["reset-password", "unlock"]]);
     expect(memberMenu(member({ role: "admin", isSelf: true }))).toEqual([["edit-username", "self-account"]]);
-    expect(memberMenu(member({ role: "admin" }))).toEqual([["edit-username"]]);
+    expect(memberMenu(member({ role: "admin" }))).toEqual([["edit-username"], ["demote"], ["reset-password", "lock"]]);
+    expect(memberMenu(member({ role: "admin", status: "locked" }))).toEqual([["edit-username"], ["demote"], ["reset-password", "unlock"]]);
     expect(memberMenu(member({ isSelf: true }))).toEqual([["edit-username", "self-account"]]);
   });
 
@@ -74,6 +75,7 @@ describe("033/063 logic thuần màn Thành viên", () => {
   it("lỗi tại hàng và lỗi username", () => {
     expect(rowErrorText(404, "member_not_found")).toBe("Không tìm thấy tài khoản này nữa. Danh sách đã được tải lại.");
     expect(rowErrorText(409, "target_is_admin")).toBe("Không làm được thao tác này với tài khoản này. Danh sách đã được tải lại.");
+    expect(rowErrorText(409, "last_admin")).toBe("Phải còn ít nhất một admin chưa bị khoá. Danh sách đã được tải lại.");
     expect(rowErrorText(0, "network")).toBe("Không thực hiện được, hãy thử lại.");
     expect(usernameErrorText("username_taken", 409)).toEqual({ message: "Username này đã có người dùng.", hint: "Danh sách đã được tải lại. Chọn username khác." });
     expect(usernameErrorText("invalid_username", 400).message).toMatch(/^Username không hợp lệ/);

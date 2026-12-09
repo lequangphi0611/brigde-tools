@@ -43,16 +43,17 @@ export function accessLines(access: MemberAccessDto, toolName: (id: string) => s
   return access.tools.map((t) => `${toolName(t.tool)} · ${t.projects.map(projectLabel).join(", ")}`);
 }
 
-export type MemberMenuItem = "edit-access" | "edit-username" | "reset-password" | "lock" | "unlock" | "self-account";
+export type MemberMenuItem = "edit-access" | "edit-username" | "reset-password" | "lock" | "unlock" | "self-account" | "promote" | "demote";
 
 /**
  * Mục menu ⋯ của hàng, chia nhóm (nhóm cách nhau bằng separator). Admin và chính mình: không có quyền/khoá/đặt lại;
- * hàng của mình thêm lối tới trang Tài khoản. 062 sẽ thêm nhóm "vai trò" giữa nhóm "sửa" và nhóm "truy cập".
+ * hàng của mình thêm lối tới trang Tài khoản. Nhóm "vai trò" (nâng/hạ, 062) nằm giữa nhóm "sửa" và nhóm "truy cập"; admin khác có đặt lại/khoá như member.
  */
 export function memberMenu(m: Pick<MemberDto, "role" | "isSelf" | "status">): MemberMenuItem[][] {
   if (m.isSelf) return [["edit-username", "self-account"]];
-  if (m.role === "admin") return [["edit-username"]];
-  return [["edit-access", "edit-username"], ["reset-password", m.status === "locked" ? "unlock" : "lock"]];
+  const access: MemberMenuItem[] = ["reset-password", m.status === "locked" ? "unlock" : "lock"];
+  if (m.role === "admin") return [["edit-username"], ["demote"], access];
+  return [["edit-access", "edit-username"], ["promote"], access];
 }
 
 /** Id link nguồn nếu link còn đang mời (khung xác nhận khoá nhắc); không thì `null`. */
@@ -91,6 +92,7 @@ export function pickerProjects(tool: GrantableToolDto, access: MemberAccessDto):
 export function rowErrorText(status: number, code: string): string {
   if (status === 404 || code === "member_not_found") return copy.rowNotFound;
   if (code === "cannot_target_self" || code === "target_is_admin") return copy.rowRefused;
+  if (code === "last_admin") return copy.rowLastAdmin;
   return copy.rowFailed;
 }
 

@@ -1,7 +1,7 @@
 /** Copy chốt ở spec 033 (mục "UI (GATE 2)"). */
 export const copy = {
   title: "Thành viên",
-  intro: "Mọi tài khoản của app, theo thứ tự tạo. Với tài khoản admin (kể cả bạn), ở đây chỉ sửa được username.",
+  intro: "Mọi tài khoản của app, theo thứ tự tạo. Admin có mọi quyền nên không có mục Sửa quyền; với tài khoản của bạn, ở đây chỉ sửa được username.",
   you: "Bạn",
   ownPassword: "Đổi mật khẩu của bạn",
   columns: { username: "Username", status: "Trạng thái", access: "Quyền", source: "Vào qua", lastLogin: "Đăng nhập cuối", actions: "Thao tác" },
@@ -57,5 +57,17 @@ export const copy = {
   usernameReloaded: "Danh sách đã được tải lại. Chọn username khác.",
   rowNotFound: "Không tìm thấy tài khoản này nữa. Danh sách đã được tải lại.",
   rowRefused: "Không làm được thao tác này với tài khoản này. Danh sách đã được tải lại.",
+  rowLastAdmin: "Phải còn ít nhất một admin chưa bị khoá. Danh sách đã được tải lại.",
+  promote: "Nâng lên admin",
+  demote: "Hạ xuống thành viên",
+  promoteTitle: (u: string) => `Nâng ${u} lên admin?`,
+  promoteBody: (u: string) =>
+    `${u} sẽ có mọi quyền như bạn: dùng mọi tool và project, xem Hàng đợi và Tình trạng, quản lý link mời và thành viên (kể cả khoá, đặt lại mật khẩu hay hạ admin khác). Quyền tool đang cấp riêng cho ${u} bị bỏ vì admin không cần. ${u} không bị đăng xuất; quyền mới áp dụng từ lần thao tác kế tiếp.`,
+  promoteLockedNote: (u: string) => `Tài khoản đang bị khoá: ${u} chưa đăng nhập được cho tới khi được mở khoá.`,
+  demoteTitle: (u: string) => `Hạ ${u} xuống thành viên?`,
+  demoteBody: (u: string) =>
+    `${u} mất quyền quản trị từ lần thao tác kế tiếp, không bị đăng xuất. Sau khi hạ, ${u} chưa được cấp tool nào: cấp lại ở Sửa quyền nếu cần.`,
+  promoted: (u: string) => `Đã nâng ${u} lên admin.`,
+  demoted: (u: string) => `Đã hạ ${u} xuống thành viên.`,
   rowFailed: "Không thực hiện được, hãy thử lại.",
 } as const;
