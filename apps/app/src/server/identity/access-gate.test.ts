@@ -83,6 +83,8 @@ describe("030 AC-9 cổng phân quyền", () => {
       if (r.access === "write") {
         expect([r.method, r.path, res.status]).toEqual([r.method, r.path, 403]);
         expect(await res.json()).toEqual({ error: "forbidden" });
+      } else if (r.adminOnly) {
+        expect([r.method, r.path, res.status]).toEqual([r.method, r.path, 403]); // 061
       } else {
         expect([401, 403]).not.toContain(res.status);
       }
@@ -136,6 +138,66 @@ describe("030 AC-9 cổng phân quyền", () => {
     api.route("GET", "/api/only-admin", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json({ ok: true }));
     expect((await local.request("/api/only-admin", { headers: { cookie: cookies.MT } }, LOOPBACK)).status).toBe(403);
     expect((await local.request("/api/only-admin", { headers: { cookie: cookies.A } }, LOOPBACK)).status).toBe(200);
+  });
+});
+
+describe("061 vận hành translator chỉ admin", () => {
+  const OPS = ["/api/queue", "/api/status", "/api/status/summary"];
+  const PROBE = ["/api/status", "/api/status/summary"];
+  const get = (p: string, c?: string, env: object = LOOPBACK) => app.request(p, { headers: c ? { cookie: c } : {} }, env);
+
+  it("AC-1 member có translator: 403 forbidden, loopback và LAN, handler không chạy", async () => {
+    const q = deps.queries.queue;
+    const calls: string[] = [];
+    const orig = { q: q.get, s: deps.queries.status.get, m: deps.queries.status.summary };
+    q.get = () => (calls.push("queue"), orig.q.call(q));
+    deps.queries.status.get = () => (calls.push("status"), orig.s.call(deps.queries.status));
+    deps.queries.status.summary = () => (calls.push("summary"), orig.m.call(deps.queries.status));
+    for (const env of [LOOPBACK, LAN]) {
+      for (const p of OPS) {
+        const res = await get(p, cookies.MT, env);
+        expect([p, res.status]).toEqual([p, 403]);
+        expect(await res.json()).toEqual({ error: "forbidden" });
+      }
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("AC-2 admin 200", async () => {
+    for (const p of OPS) expect((await get(p, cookies.A)).status, p).toBe(200);
+  });
+
+  it("AC-3 probe loopback không phiên (hoặc cookie sai) → 200; /api/queue → 401", async () => {
+    for (const c of [undefined, `${deps.identity.cookieName}=sai-token`]) {
+      for (const p of PROBE) expect((await get(p, c)).status, p).toBe(200);
+      const q = await get("/api/queue", c);
+      expect(q.status).toBe(401);
+      expect(await q.json()).toEqual({ error: "unauthenticated" });
+    }
+    expect(await (await get("/api/status/summary")).json()).toHaveProperty("problems");
+    expect(await (await get("/api/status")).json()).toHaveProperty("build");
+  });
+
+  it("AC-4 loopback có phiên member → 403; đang buộc đổi mật khẩu → password_change_required", async () => {
+    for (const p of PROBE) {
+      const res = await get(p, cookies.MT);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "forbidden" });
+    }
+    new SqliteUserAccountRepository(deps.storage).resetPassword(ids.MT, "scrypt$x", "2026-12-01T00:00:00.000Z");
+    for (const p of PROBE) {
+      const res = await get(p, cookies.MT);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "password_change_required" });
+    }
+  });
+
+  it("AC-5 không loopback, không phiên → 401", async () => {
+    for (const p of OPS) {
+      const res = await get(p, undefined, LAN);
+      expect(res.status, p).toBe(401);
+      expect(await res.json()).toEqual({ error: "unauthenticated" });
+    }
   });
 });
 

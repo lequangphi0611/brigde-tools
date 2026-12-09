@@ -153,8 +153,8 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     const result = deps.readState.relisten.run(c.req.param("id") ?? "");
     return result.kind === "ok" ? c.json({ listening: true }) : c.json({ error: "issue_not_found" }, 404);
   });
-  // Hàng đợi dịch (006b). GET không đổi dữ liệu; huỷ / dịch lại / tạm dừng / bật lại là POST riêng.
-  api.route("GET", "/api/queue", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.queue.get()));
+  // Hàng đợi dịch (006b). GET /api/queue chỉ admin (061: vận hành). GET không đổi dữ liệu; huỷ / dịch lại / tạm dừng / bật lại là POST riêng.
+  api.route("GET", "/api/queue", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.queue.get()));
   api.route("POST", "/api/issues/:id/cancel-translation", { tool: "translator", access: "write" }, (c) => {
     const result = deps.queue.cancelIssueTranslation(c.req.param("id") ?? "");
     return result.kind === "ok"
@@ -221,8 +221,8 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
   // Màn onboarding + guard `/` (022): chỉ đọc cấu hình.
   api.route("GET", "/api/onboarding", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.onboarding.get()));
   // Trang tình trạng (009). GET không bao giờ kích hoạt kiểm (spawn); chỉ POST (write) mới chạy.
-  api.route("GET", "/api/status", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.get()));
-  api.route("GET", "/api/status/summary", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.status.summary()));
+  api.route("GET", "/api/status", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.status.get()));
+  api.route("GET", "/api/status/summary", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.status.summary()));
   api.route("POST", "/api/status/checks", { tool: "translator", access: "write" }, async (c) => {
     await deps.checkEnvironment(); // không bao giờ reject
     return c.json(deps.queries.status.environment());

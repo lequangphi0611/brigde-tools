@@ -6,7 +6,8 @@ import { sessionTokenOf } from "./session-cookie.ts";
 
 /**
  * Ngoại lệ probe vận hành (029, D-11): hai route GET này không cần phiên khi socket là loopback, để CLI `service`
- * của bản đã cài trước 029 dò được app mới (không thì deploy tự rollback). Bỏ khi mọi bản cài đã có CLI >= 029 (ADR-0030).
+ * của bản đã cài trước 029 dò được app mới (không thì deploy tự rollback). 061: chỉ miễn khi KHÔNG có phiên; có phiên hợp lệ thì
+ * cổng phân quyền xét như route thường (member → 403 vì `adminOnly`). `/api/queue` không nằm trong danh sách. Bỏ khi mọi bản cài đã có CLI >= 029 (ADR-0030).
  */
 export const OPERATIONAL_PROBE_PATHS: readonly string[] = ["/api/status/summary", "/api/status"];
 
