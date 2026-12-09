@@ -38,6 +38,17 @@ describe("startup nhánh thật (AC-2)", () => {
     expect(r).toEqual({ ok: false, lines: ["[startup] FAIL config_invalid field=project.number"], exitCode: 2 });
   });
 
+  it.each([
+    [{ enabled: true, hosts: ["secret-host:4317"] }, "lan.hosts.0"],
+    [{ enabled: true }, "lan.hosts"],
+    [{ enabled: "yes", hosts: ["secret-host"] }, "lan.enabled"],
+  ])("032 AC-3: lan sai %j → field=%s, không lộ giá trị, không mở DB", (lan, field) => {
+    let opened = false;
+    const r = startup({ ...base, env: { GH_HOST: "ghes.corp.test", APP_DATA_DIR: "/d" }, readFile: () => JSON.stringify({ project: { owner: "o", number: 7 }, lan }), openStorage: () => ((opened = true), fakeDb) });
+    expect(r).toEqual({ ok: false, lines: [`[startup] FAIL config_invalid field=${field}`], exitCode: 2 });
+    expect(opened).toBe(false);
+  });
+
   it("translationQueue sai (006c): config_invalid field=translationQueue.maxAttempts, không lộ giá trị", () => {
     const r = startup({
       ...base,

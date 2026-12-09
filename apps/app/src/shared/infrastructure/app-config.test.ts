@@ -27,8 +27,24 @@ describe("AppConfig (AC-1)", () => {
         pollIntervalMin: 5,
         claudeCliConfig: DEFAULT_CLAUDE_CLI_CONFIG,
         translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 1800 },
+        network: { kind: "loopback" },
       },
     });
+  });
+
+  it("032 AC-1/AC-2: khoá lan → network", () => {
+    const net = (lan: unknown) => { const r = load(JSON.stringify({ ...base, lan })); return r.ok ? r.config.network : r; };
+    expect(net(undefined)).toEqual({ kind: "loopback" });
+    expect(net({ enabled: false, hosts: ["bridge-pc"] })).toEqual({ kind: "loopback" });
+    expect(net({ enabled: true, hosts: [" Bridge-PC ", "192.168.1.20"] })).toEqual({ kind: "lan", hosts: ["bridge-pc", "192.168.1.20"] });
+  });
+
+  it("032 AC-3: lan sai → config_invalid field=lan…", () => {
+    const err = (lan: unknown) => { const r = load(JSON.stringify({ ...base, lan })); return r.ok ? "ok" : r.error; };
+    expect(err({ enabled: true })).toEqual({ code: "config_invalid", field: "lan.hosts" });
+    expect(err({ enabled: "yes", hosts: ["a"] })).toEqual({ code: "config_invalid", field: "lan.enabled" });
+    expect(err({ enabled: true, hosts: ["a", "A"] })).toEqual({ code: "config_invalid", field: "lan.hosts.1" });
+    expect(err("x")).toEqual({ code: "config_invalid", field: "lan" });
   });
 
   it("ownerType user, khoá lạ bị bỏ qua, BOM được chấp nhận", () => {
