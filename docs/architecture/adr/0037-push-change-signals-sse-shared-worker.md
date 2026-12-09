@@ -1,6 +1,6 @@
 # ADR-0037: Đẩy tín hiệu thay đổi qua SSE, một SharedWorker mỗi trình duyệt, poll chậm dự phòng
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-09
 - Liên quan: story 052 (spec `docs/features/052-sse-push-updates/spec.md`), 032 (mở LAN); ADR-0011 (bus đồng bộ trong transaction), ADR-0014 (Host allowlist, CSP), ADR-0017 (`createApiRouter`, TanStack Query), ADR-0030 (phiên), ADR-0031 (quyền, đọc lại mỗi request), ADR-0035 (khoá thu hồi phiên)
 

@@ -1,6 +1,6 @@
 # 052 — Đẩy thay đổi bằng SSE + SharedWorker, poll chậm dự phòng
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (dùng chung: `apps/app/src/server/push/` mới, `apps/app/src/shared/ports/`, khung harness `apps/app/src/test-harness/`; web `apps/app/web/src/shared/api/`); nguồn tín hiệu của translator nằm trong `apps/app/src/tools/translator/` và `composition-root.ts`; khối số đo trên trang `/status` của translator
 - Context: không đổi domain của context nào. Hạ tầng nền tảng (kernel kỹ thuật + HTTP server + web shared). Tracking, Translation phía app, Identity & Access chỉ là **nguồn** tín hiệu (qua port mới `ChangeSignals`, đăng ký ở composition root)
 - Cần UI: **có, nhỏ**: một khối "Cập nhật đẩy" trên trang `/status` (số kết nối đẩy, request/giây). Không thêm chỉ báo nào ở màn khác (Câu hỏi 6)
@@ -354,3 +354,6 @@ Mỗi câu kèm khuyến nghị mặc định để orchestrator chốt.
 | 3 Khoá e2e | 2026-12-09 | 12 test AC-1..AC-12 đỏ đúng lý do (thiếu `/api/events`, harness `/__test__/push/*`); relock 006b AC-A8/A9/A15 + 008 AC-28 (thay chờ nhịp poll bằng `harness.signalChange`). Orchestrator duyệt GATE 3 theo quyền uỷ, chạy `pnpm e2e:lock`. Lưu ý cho implementer: AC-7 ca Host giả chưa kiểm được Playwright có gửi header `Host` hay không |
 | 4 Implement | 2026-12-09 | 4 lượt implementer (c9f80f7…b7ad7a4). Orchestrator bác độ trễ 1,2 s khởi động worker (né `networkidle`), thay bằng relock 052 AC-1/AC-6 chờ `/api` yên (41cfaf7) |
 | 5 Verify | 2026-12-09 | `pnpm verify` xanh: 2597 unit, lock OK (30 file), 274 e2e |
+| 6 Review | 2026-12-09 | Reviewer APPROVE, không must-fix. Sửa 2 should-fix (đăng xuất `setAnonymous` → reconnect; test nhánh không SharedWorker + port hub) và nit 1,2,3,5,6 (b9854cc, 0b5a61d, ff79039); nit 4 (tab mới nhập worker tải lại một lượt) chấp nhận |
+| 6b Hồi quy | 2026-12-09 | Verify sau review đỏ chập chờn 061 AC-7: lô tín hiệu `all` từ route harness identity tới trang admin cũ trước khi `goto` commit. Sửa harness: route `identity/{accounts,sessions,access,reset-password}` chỉ phát `admin.*` + kiểm lại kết nối như route thật (f2ea077); D-9 tinh chỉnh, orchestrator duyệt theo quyền uỷ |
+| 7 Đóng | 2026-12-09 | `pnpm verify` xanh: 2608 unit, lock OK, 274 e2e. ADR-0037 → Accepted (quyền uỷ campaign). Ảnh `/status` đã gửi user. Không PR (campaign) |
