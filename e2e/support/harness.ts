@@ -133,6 +133,12 @@ export class Harness {
     const res = await this.api.put("/__test__/identity/access", { data: { username, tools } });
     if (!res.ok()) throw new Error(`PUT /__test__/identity/access failed: ${res.status()}`);
   }
+  /** Đặt lại mật khẩu bằng use case `ResetPassword` với mật khẩu tạm cố định (060): bật cờ buộc đổi, thu hồi mọi phiên. */
+  async resetPassword(username: string, temporaryPassword: string): Promise<{ userId: number; revoked: number }> {
+    const res = await this.api.post("/__test__/identity/reset-password", { data: { username, temporaryPassword } });
+    if (!res.ok()) throw new Error(`POST /__test__/identity/reset-password failed: ${res.status()}`);
+    return res.json();
+  }
   /** Mọi request `/api/*` kế tiếp coi như đến từ địa chỉ này; `null` = địa chỉ socket thật. `reset` về `null`. */
   async setClientAddress(address: string | null) {
     const res = await this.api.post("/__test__/identity/client-address", { data: { address } });
