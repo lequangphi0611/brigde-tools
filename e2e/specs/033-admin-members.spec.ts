@@ -79,7 +79,13 @@ async function loginViaForm(page: Page, username: string, password: string) {
   await page.getByTestId("login-submit").click();
 }
 
+async function openActions(r: Locator) {
+  await r.getByTestId("member-actions").click();
+  await expect(r.getByTestId("member-actions-menu")).toBeVisible(T10);
+}
+
 async function editUsername(r: Locator, next: string) {
+  await openActions(r);
   await r.getByTestId("member-edit-username").click();
   await r.getByTestId("member-username-input").fill(next);
   await r.getByTestId("member-username-save").click();
@@ -105,9 +111,12 @@ test("AC-15 E2E: danh sách thành viên", async ({ page, harness, playwright, b
   await expect(admin.getByTestId("member-self")).toBeVisible();
   await expect(admin.getByTestId("member-role")).toContainText("Admin");
   await expect(admin.getByTestId("member-access")).toContainText("Mọi quyền");
+  await openActions(admin);
   await expect(admin.getByTestId("member-lock")).toHaveCount(0);
   await expect(admin.getByTestId("member-reset-password")).toHaveCount(0);
   await expect(admin.getByTestId("member-edit-access")).toHaveCount(0);
+  await expect(admin.getByTestId("member-edit-username")).toBeVisible();
+  await page.keyboard.press("Escape");
 
   const m = row(page, M_NAME);
   await expect(m.getByTestId("member-last-login")).toContainText("Chưa đăng nhập");
@@ -117,7 +126,7 @@ test("AC-15 E2E: danh sách thành viên", async ({ page, harness, playwright, b
   await expect(l.getByTestId("member-source")).toContainText(`Link mời #${linkId}`);
   await expect(l.getByTestId("member-source")).toContainText("Đang mời");
   await expect(l.getByTestId("member-last-login")).not.toContainText("Chưa đăng nhập");
-  await expect(l.getByTestId("member-last-login")).toContainText("Đăng nhập lần cuối");
+  await expect(l.getByTestId("member-last-login")).toContainText(/\d{2}:\d{2}/);
 });
 
 test("AC-16 E2E: chỉ có mình admin", async ({ page, harness: _harness }) => {
@@ -137,6 +146,7 @@ test("AC-17 E2E: sửa quyền member", async ({ page, harness, playwright, base
 
   await page.goto("/admin/members");
   const m = row(page, M_NAME);
+  await openActions(m);
   await m.getByTestId("member-edit-access").click();
   const editor = m.getByTestId("member-access-editor");
   await expect(editor).toBeVisible(T10);
@@ -152,6 +162,7 @@ test("AC-17 E2E: sửa quyền member", async ({ page, harness, playwright, base
   const s1 = await mApi.get("/api/session");
   expect((await s1.json()).access.tools).toEqual([{ tool: "translator", projects: ["org:fake/2"] }]);
 
+  await openActions(m);
   await m.getByTestId("member-edit-access").click();
   await editor.getByTestId("member-access-project-option").filter({ hasText: TITLE_2 }).getByRole("checkbox").uncheck();
   await m.getByTestId("member-access-save").click();
@@ -170,6 +181,7 @@ test("AC-18 E2E: khoá và mở khoá", async ({ page, harness, browser, baseURL
 
   await page.goto("/admin/members");
   const m = row(page, M_NAME);
+  await openActions(m);
   await m.getByTestId("member-lock").click();
   await m.getByTestId("member-lock-confirm").click();
   await expect(m).toHaveAttribute("data-status", "locked", T10);
@@ -180,6 +192,7 @@ test("AC-18 E2E: khoá và mở khoá", async ({ page, harness, browser, baseURL
   await loginViaForm(member.page, M_NAME, M_PASSWORD);
   await expect(member.page.getByTestId("login-error")).toContainText("Tài khoản đã bị khoá", T10);
 
+  await openActions(m);
   await m.getByTestId("member-unlock").click();
   await expect(m).toHaveAttribute("data-status", "active", T10);
   await loginViaForm(member.page, M_NAME, M_PASSWORD);
@@ -194,6 +207,7 @@ test("AC-19 E2E: khoá nhắc link nguồn còn đang mời", async ({ page, har
 
   await page.goto("/admin/members");
   const l = row(page, L_NAME);
+  await openActions(l);
   await l.getByTestId("member-lock").click();
   const hint = l.getByTestId("member-lock-invite-hint");
   await expect(hint).toBeVisible(T10);
@@ -202,6 +216,7 @@ test("AC-19 E2E: khoá nhắc link nguồn còn đang mời", async ({ page, har
   await l.getByTestId("member-lock-cancel").click();
 
   const m = row(page, M_NAME);
+  await openActions(m);
   await m.getByTestId("member-lock").click();
   await expect(m.getByTestId("member-lock-confirm")).toBeVisible(T10);
   await expect(m.getByTestId("member-lock-invite-hint")).toHaveCount(0);
@@ -216,6 +231,7 @@ test("AC-20 E2E: đặt lại mật khẩu", async ({ page, harness, browser, ba
 
   await page.goto("/admin/members");
   const m = row(page, M_NAME);
+  await openActions(m);
   await m.getByTestId("member-reset-password").click();
   await m.getByTestId("member-reset-confirm").click();
   const temp = m.getByTestId("member-temp-password");
@@ -254,6 +270,7 @@ test("AC-21 E2E: sửa username", async ({ page, harness, playwright, baseURL })
   await expect(dog.getByTestId("member-username-error")).toContainText("đã có người dùng", T10);
   await expect(dog.getByTestId("member-username-error")).toBeVisible();
   await expect(row(page, "octo-dog")).toBeVisible();
+  await dog.getByTestId("member-username-cancel").click();
 
   await editUsername(row(page, "fake-user"), "fake-admin");
   const self = row(page, "fake-admin");
