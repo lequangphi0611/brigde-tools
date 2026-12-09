@@ -44,7 +44,7 @@ export function createFeedController(deps: FeedControllerDeps): {
     },
     handleStatus(status) {
       if (status === "open") {
-        // Lần open đầu cũng bắt kịp: luồng mở sau lần tải đầu (client.ts chờ trang tải xong), thay đổi trong khoảng đó chưa ai báo.
+        // Lần open đầu cũng bắt kịp: luồng mở sau lần tải đầu, thay đổi trong khoảng đó chưa ai báo.
         if (lostPending || !hadOpen) invalidateAll();
         hadOpen = true;
         lostPending = false;

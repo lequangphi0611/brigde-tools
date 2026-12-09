@@ -8,5 +8,5 @@ export type FeedMessage =
 
 /** Tab → worker. */
 export interface FeedCommand {
-  readonly type: "reconnect";
+  readonly type: "reconnect" | "bye";
 }
