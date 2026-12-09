@@ -93,7 +93,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 
 | Tiền tố | Ai in | Ý nghĩa | Mục kiểm trong `diagnose.md` |
 |---|---|---|---|
-| `[startup]` | `startup.ts`, `main-wiring.ts`, `lifecycle.ts` | `version=<…>` phiên bản đang chạy; `config=`, `FAIL config_missing\|config_invalid\|already_running\|instance_lock` lỗi khởi động | Kiểm chạy nền (020a) |
+| `[startup]` | `startup.ts`, `main-wiring.ts`, `lifecycle.ts` | `version=<…>` phiên bản đang chạy; `network=loopback\|lan bind=<địa chỉ> port=<n> [hosts=<số>]` chế độ mạng (032, không in tên host/IP); `config=`, `FAIL config_missing\|config_invalid\|already_running\|instance_lock` lỗi khởi động | Kiểm chạy nền (020a) |
 | `[storage]` | `startup.ts` | `db=` mở DB; `FAIL` lỗi lưu trữ (kể cả lúc đồng bộ project từ `config.json`) | Kiểm nhiều project (013a) |
 | `[projects]` | Tracking | `SYNC` đồng bộ `config.json` vào bảng project; `INSPECT`, `ADD` từ wizard thêm project | Kiểm nhiều project (013a), wizard (013b) |
 | `[poll]` | Tracking (`PollRound`) | Mỗi vòng quét: `BASELINE`, kết quả, `project=<seq>`; `IDLE no_project` nằm im khi chưa có project; `FAIL` | Kiểm poller (005b/005c) |
@@ -115,16 +115,40 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 Từ 029 app đòi đăng nhập cho mọi `/api/*` (trang web chuyển sang `/login`). Poll, dịch, toast chạy nền không đổi.
 
 - **Lần đầu sau khi nâng cấp lên 029:** app chưa có tài khoản nào (log in `[auth] STATE setup_required`). Mở `http://localhost:4317` **trên chính máy chạy app**: trang chuyển tới `/setup`, username điền sẵn login `gh`; đặt mật khẩu (ít nhất 10 ký tự) để tạo admin. Admin chỉ tạo được từ máy server; mở từ máy khác chỉ thấy lời nhắc. Project đang xem đã chọn trước đó được giữ cho admin này.
-- **Luôn mở bằng `http://localhost:4317`** (không dùng `127.0.0.1` hay IP): cookie phiên gắn theo host, nên đăng nhập ở host này không có ở host kia, và toast mở `localhost`. Cookie tên `bt_session_<cổng>` nên bản cài và `pnpm dev` không đè nhau. Phiên sống 30 ngày kể từ lúc đăng nhập.
+- **Trên laptop luôn mở bằng `http://localhost:4317`** (không dùng `127.0.0.1` hay IP; đồng nghiệp mở bằng tên máy khi bật LAN, mục "Mở truy cập LAN"): cookie phiên gắn theo host, nên đăng nhập ở host này không có ở host kia, và toast mở `localhost`. Cookie tên `bt_session_<cổng>` nên bản cài và `pnpm dev` không đè nhau. Phiên sống 30 ngày kể từ lúc đăng nhập.
 - **Rủi ro HTTP (đã chấp nhận):** app chỉ phục vụ HTTP, mật khẩu không được mã hoá khi gửi đi. Đặt một mật khẩu chỉ dùng cho Bridge Tools, đừng dùng lại mật khẩu công ty. Đăng nhập sai 5 lần trong 15 phút (theo username + địa chỉ) thì bị chặn tạm.
 - **Không có CLI quản trị tài khoản hay cấp quyền** (030). Hôm nay chỉ có admin (tạo ở `/setup`, có mọi quyền). Cấp tool/project cho member sẽ làm qua link mời (058/059) và màn Thành viên (033); CLI chỉ có khôi phục mật khẩu (060, mục "Quên mật khẩu").
 - Tự đổi mật khẩu ở trang `/account` (đổi xong mọi phiên khác bị đăng xuất).
+
+## Mở truy cập LAN (032, ADR-0038)
+
+**Mặc định app chỉ nghe `127.0.0.1`: merge bản 032 không mở gì ra mạng.** Chỉ bật khi bạn (admin, chủ laptop) muốn đồng nghiệp trong mạng công ty tự mở app qua link mời. Trước khi bật, **khuyến nghị** chạy gom bảng kiểm Windows của 029, 030, 058, 059, 060, 033/063, 052 (`docs/spikes/diagnose.md`) và đối chiếu chính sách dữ liệu công ty về chia sẻ trong LAN (ADR-0014; trách nhiệm của bạn, app không kiểm).
+
+**Bật:**
+1. Lấy tên máy (`hostname`) và IP (`ipconfig`). App không tự dò. Nên khai **tên máy trước, IP sau** (IP đổi theo DHCP); host đầu tiên là địa chỉ trong link mời.
+2. Thêm vào `<dataDir>/config.json`: `"lan": { "enabled": true, "hosts": ["<tên máy>", "<IP>"] }` (1 đến 10 host: tên máy, FQDN hoặc IPv4; không scheme, cổng, `*`, IPv6, `localhost`, `127.x`). Sai cấu hình thì app **không khởi động** (`[startup] FAIL config_invalid field=lan…`, mã 2); không tự lùi về loopback.
+3. `bridge-tools.cmd restart` (cấu hình chỉ đọc lúc khởi động). Xác nhận trong `app.log`: `[startup] network=lan bind=0.0.0.0 port=4317 hosts=<số>` rồi `listening on http://0.0.0.0:4317`. Dòng này không in tên host/IP. Chế độ mặc định: `[startup] network=loopback bind=127.0.0.1 port=4317`.
+4. Firewall: Windows có thể hiện hộp thoại cho `node.exe` lần đầu (task chạy ẩn nên dễ bỏ lỡ). Không mở được từ máy khác thì tạo rule bằng PowerShell **chạy quyền admin cục bộ**: `New-NetFirewallRule -DisplayName "Bridge Tools 4317" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 4317 -Profile Domain -RemoteAddress LocalSubnet`. Gỡ: `Remove-NetFirewallRule -DisplayName "Bridge Tools 4317"`. Nếu mạng công ty là profile `Private` (kiểm `Get-NetConnectionProfile`) hoặc máy đồng nghiệp ở subnet khác thì chỉnh `-Profile` / `-RemoteAddress` tương ứng.
+5. Đồng nghiệp mở `http://<tên máy>:4317` (hoặc `http://<IP>:4317`) và thấy trang đăng nhập. Host không khai (kể cả IP khác của laptop) nhận `403 forbidden_host`; so khớp chính xác, không hậu tố.
+
+**Cách dùng:** bạn vẫn quản trị trên laptop bằng `http://localhost:4317` (toast cũng mở `localhost`, nên phiên của bạn không đổi); **không nên quản trị từ máy khác** vì mật khẩu admin đi dạng rõ. Link mời tạo ở Quản trị → Link mời mang địa chỉ host đầu tiên; khi LAN tắt, màn đó hiện dòng nhắc trỏ tới mục này. Tạo admin đầu tiên (`/setup`) vẫn chỉ làm được trên chính laptop. Chạy `pnpm dev` song song với app nền đang ở LAN phải đặt `PORT` khác (Windows có thể cho hai process cùng bind `127.0.0.1:4317` và `0.0.0.0:4317`).
+
+**Rủi ro đã chấp nhận (chỉ HTTP, không HTTPS):**
+- Mật khẩu (đăng nhập, tạo tài khoản qua link, đổi mật khẩu, mật khẩu tạm), cookie phiên (30 ngày) và token link mời đi **dạng rõ** trong mạng. Ai bắt được gói trong cùng mạng (Wi-Fi chung, máy bị nhiễm) lấy được phiên hoặc link còn đang mời. Mật khẩu của app chỉ dùng cho app, không dùng lại mật khẩu công ty.
+- **Lộ link mời:** dừng link ngay ở Quản trị → Link mời (có hiệu lực tức thì); đặt hạn ngắn; không link nào cấp admin. **Lộ tài khoản:** khoá hoặc đặt lại mật khẩu ở Quản trị → Thành viên (thu hồi mọi phiên).
+- App **chỉ sẵn sàng khi laptop bật** và bạn đã đăng nhập Windows (task chạy khi đăng nhập).
+- Laptop đổi mạng (Wi-Fi công cộng, mạng nhà) khi đang bật LAN: app nghe mọi card mạng. **Tắt LAN khi rời mạng công ty.** Lớp chặn là allowlist `Host` (người lạ gõ IP không khai nhận `403`) và firewall (rule chỉ `Domain` + `LocalSubnet`).
+- Giới hạn đăng nhập sai và tạo tài khoản qua link tính theo địa chỉ máy kết nối (socket), không theo header.
+
+**Tắt:** đặt `"enabled": false` (hoặc xoá khoá `lan`), `bridge-tools.cmd restart`; gỡ rule firewall nếu đã tạo. **Rollback** về bản trước 032 bỏ qua khoá `lan` nên quay về `127.0.0.1`; deploy lại thì LAN bật lại theo `config.json`.
+
+Bảng kiểm "máy khác mở được" (thủ công, fail thì tắt LAN và `/roadmap replan`): `docs/spikes/diagnose.md` mục "Kiểm truy cập LAN (032)".
 
 ## Link mời (058)
 
 Admin mở **Quản trị → Link mời** (`/admin/invites`, chỉ admin thấy) để tạo link mang sẵn tool + project đồng nghiệp được xem, hạn dùng 1 / 7 (mặc định) / 30 ngày hoặc không hạn. Link dùng được nhiều lần, không giới hạn số người, không bao giờ cấp admin, không sửa được; **Dừng mời** chặn ngay việc tạo tài khoản mới bằng link đó (người đã vào giữ tài khoản). Link hết hạn hoặc đã dừng vẫn nằm trong danh sách (không xoá).
 
-- **Người nhận tạo tài khoản (059, ADR-0034):** mở `/invite/<token>` (không cần đăng nhập), nhập username GitHub và tự đặt mật khẩu (cảnh báo không dùng mật khẩu công ty) là có tài khoản `member` với quyền của link và được đăng nhập luôn. Link đã dừng, hết hạn hoặc sai đều hiện "Link mời không còn hiệu lực" (dừng có hiệu lực ngay cả khi người kia đang điền form). Màn Link mời hiện "N người đã vào" cho từng link. **Link bị lộ → dừng link ngay**; tài khoản đã tạo vẫn giữ quyền (khoá tài khoản là việc của 033). Giới hạn: 10 lần gửi form / 15 phút / địa chỉ client (trong bộ nhớ, mất khi khởi động lại), quá thì `429`. Trước 032 app chỉ nghe loopback nên đồng nghiệp ở máy khác chưa mở được link.
+- **Người nhận tạo tài khoản (059, ADR-0034):** mở `/invite/<token>` (không cần đăng nhập), nhập username GitHub và tự đặt mật khẩu (cảnh báo không dùng mật khẩu công ty) là có tài khoản `member` với quyền của link và được đăng nhập luôn. Link đã dừng, hết hạn hoặc sai đều hiện "Link mời không còn hiệu lực" (dừng có hiệu lực ngay cả khi người kia đang điền form). Màn Link mời hiện "N người đã vào" cho từng link. **Link bị lộ → dừng link ngay**; tài khoản đã tạo vẫn giữ quyền (khoá tài khoản là việc của 033). Giới hạn: 10 lần gửi form / 15 phút / địa chỉ client (trong bộ nhớ, mất khi khởi động lại), quá thì `429`. Mặc định app chỉ nghe loopback nên đồng nghiệp ở máy khác chưa mở được link: bật LAN theo mục "Mở truy cập LAN (032)"; link mời khi đó mang địa chỉ host đầu tiên của `lan.hosts`.
 - **Log tạo tài khoản qua link (059):** `[auth] INVITE_SIGNUP user=<id> invite=<id> tools=<…> projects=<số> from=<địa chỉ>` và `[auth] INVITE_SIGNUP_FAIL reason=<unknown|stopped|expired|template_invalid|username_taken|too_many_attempts> invite=<id|-> from=<địa chỉ>`; không token, URL, username đã gõ, mật khẩu hay id project.
 - **Nâng cấp / rollback (059):** bản 059 thêm migration 0017 (bảng `invite_signup`). Rollback về bản trước 059 khôi phục DB trước nâng cấp (`RollbackDbPlan = restore`, `user_version` 17 > 16) nên mất tài khoản tạo qua link sau lúc sao lưu.
 - **Rủi ro: token lưu rõ trong `app.db`** (ADR-0032). Admin cần sao chép lại link đang mời nên token không băm như phiên. Ai đọc được `app.db` hoặc bản sao của nó (`backups`, bản sao DB, chỉ nằm trên máy chạy app) tạo được tài khoản `member` với quyền của link còn hiệu lực; người đó vốn đã đọc được mọi issue đã tải trong cùng file. Giảm rủi ro: đặt hạn ngắn, dừng link khi không cần, không gửi link qua kênh công khai, không chép `app.db` ra ngoài máy. Token không bao giờ vào log (`app.log` chỉ có `[auth] INVITE_CREATED invite=<id> …` và `INVITE_STOPPED`, không token, URL hay id project); API chỉ trả URL cho link đang mời và chỉ cho admin.
@@ -138,7 +162,7 @@ Admin mở **Quản trị → Thành viên** (`/admin/members`) để xem mọi 
 
 - **Khoá:** người bị khoá không đăng nhập được (báo "Tài khoản đã bị khoá" chỉ khi mật khẩu đúng) và mọi phiên đăng nhập bị đăng xuất ngay. Quyền, dữ liệu giữ nguyên; mở khoá không cấp phiên. Khoá **không** dừng link mời đã dùng: nếu link còn đang mời, người đó tạo lại được tài khoản mới, nên dừng link ở **Link mời** nếu cần.
 - **Đặt lại mật khẩu trên web:** app tạo mật khẩu tạm, hiện **một lần** trên màn hình (bấm Xong hoặc rời trang là mất; lỡ mất thì đặt lại lần nữa), mật khẩu cũ hết dùng, mọi phiên bị đăng xuất, người đó phải đặt mật khẩu mới ở lần đăng nhập kế tiếp. Tài khoản đang khoá vẫn khoá sau khi đặt lại. Mật khẩu tạm không vào log, response có `Cache-Control: no-store`.
-- **Rủi ro: mật khẩu tạm không có hạn.** Mật khẩu tạm chưa dùng nằm trong lịch sử chat là mật khẩu thật cho tới khi người đó đổi. Gửi qua kênh riêng, không gửi vào nhóm chat; admin vô hiệu mật khẩu tạm cũ bằng cách đặt lại lần nữa. Hạn mật khẩu tạm (gợi ý 72 giờ) để 032 quyết khi app mở cho mạng nội bộ.
+- **Rủi ro: mật khẩu tạm không có hạn.** Mật khẩu tạm chưa dùng nằm trong lịch sử chat là mật khẩu thật cho tới khi người đó đổi. Gửi qua kênh riêng, không gửi vào nhóm chat; admin vô hiệu mật khẩu tạm cũ bằng cách đặt lại lần nữa. Mật khẩu tạm đi dạng rõ trong response: khi bật LAN, đặt lại mật khẩu từ laptop (`localhost`). Hạn mật khẩu tạm (gợi ý 72 giờ) chưa làm.
 - **Đồng thời:** mỗi thao tác là một giao dịch; username trùng do tab khác vừa đặt báo `username_taken`; sửa quyền là thay toàn bộ (ghi sau thắng). Danh sách tải lại sau mỗi thao tác và khi cửa sổ được focus lại.
 - **CLI:** `bridge-tools.cmd user list` có thêm cột `locked=yes|no`; CLI vẫn chấp nhận DB `user_version` 16-18.
 - **Nâng cấp / rollback (033):** bản 033 thêm migration 0018 (cột `locked_at`). Rollback về bản trước 033 khôi phục DB trước nâng cấp (`RollbackDbPlan = restore`, `user_version` 18 > 17) nên mất mọi khoá tài khoản, đổi username, quyền, đặt lại mật khẩu làm sau nâng cấp.

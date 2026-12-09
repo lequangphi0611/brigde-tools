@@ -381,7 +381,7 @@ Thủ công, không chặn merge. Máy Windows thật đang chạy bản trướ
 | 4 | Bấm một toast bản dịch mới | Trình duyệt mở trang issue, không hỏi đăng nhập (cookie `SameSite=Lax` được gửi khi điều hướng cấp cao nhất) |
 | 5 | `pnpm -s service restart`, mở lại | Vẫn đăng nhập |
 | 6 | `bridge-tools.cmd rollback` (CLI 029 dò app trước 029) rồi `deploy` lại | Cả hai OK; DB rollback theo `RollbackDbPlan` (`user_version` 13 > 12 → khôi phục bản sao, cảnh báo mất tài khoản vừa tạo); deploy lại thì `/setup` lại |
-| 7 | Mở `http://<IP LAN của máy>:4317` từ chính máy đó | Host bị chặn như trước (chưa mở LAN, 032) |
+| 7 | Mở `http://<IP LAN của máy>:4317` từ chính máy đó | Host bị chặn như trước khi chưa bật LAN (mặc định, 032) |
 | 8 | Đo thời gian đăng nhập (`LOGIN` so với lúc bấm) | `scrypt` `N=2^15` khoảng 50–150 ms; > 300 ms thì giảm `N` (chuỗi băm tự mô tả, không cần migration) |
 | 9 | Thử mục "Quên mật khẩu" ở `docs/operations/README.md` trên DB thật | App về `setup_required`, tạo lại admin được |
 | 10 | Chạy `gh api user --jq .login` và so với quy tắc username (1–39 ký tự chữ, số, `-`, `_`) | Login hợp lệ; nếu GHES trả dạng khác (vd. có `.`), báo để nới quy tắc `parseUsername` |
@@ -535,6 +535,29 @@ Chạy trên máy Windows công ty, user thường, sau khi cài theo `docs/oper
 | D14 | `bridge-tools.cmd uninstall` | Lối tắt Desktop bị xoá; `dataDir\backups` còn |
 
 Ghi chú: Dòng `[rollback] FAIL task_disabled` (task bị tắt) chưa có trong bảng spec, kiểm khi tiện.
+
+## Kiểm truy cập LAN (032, AC-17)
+
+Thủ công, user chạy trên laptop thật khi quyết định bật LAN; cần một máy đồng nghiệp cùng mạng công ty. Không chặn merge (mặc định app vẫn chỉ nghe `127.0.0.1`). Bước 0 khuyến nghị, không bắt buộc. Kết quả ghi vào Workflow log của `docs/features/032-lan-access/spec.md`. Bước nào fail thì tắt LAN (`"enabled": false`, `restart`) và `/roadmap replan`. Hướng dẫn bật/tắt: `docs/operations/README.md` mục "Mở truy cập LAN (032)".
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 0 (khuyến nghị) | Chạy gom bảng kiểm Windows của 029, 030, 058, 059, 060, 033/063, 052 (các mục trên); đối chiếu chính sách dữ liệu công ty về chia sẻ trong LAN (ADR-0014) | Đều qua; ghi kết quả |
+| 1 | `bridge-tools.cmd status`, `deploy` bản 032 (chưa sửa `config.json`) | Deploy OK; log `[startup] network=loopback bind=127.0.0.1 port=4317` |
+| 2 | Từ máy đồng nghiệp mở `http://<tên máy>:4317` | Không kết nối được (app chưa nghe LAN) |
+| 3 | Lấy tên máy (`hostname`) và IP (`ipconfig`); khai `"lan": { "enabled": true, "hosts": ["<tên máy>", "<IP>"] }` trong `config.json`; `bridge-tools.cmd restart` | Hai dòng OK; log `[startup] network=lan bind=0.0.0.0 port=4317 hosts=2`; `status` `app=up` |
+| 4 | Ghi lại có hộp thoại Windows Defender Firewall hiện ra không (task chạy ẩn), đã chọn gì | Ghi kết quả (Cần kiểm chứng) |
+| 5 | Từ máy đồng nghiệp mở `http://<tên máy>:4317` rồi `http://<IP>:4317` | Thấy trang đăng nhập. Không mở được → tạo rule firewall (lệnh trong README, quyền admin cục bộ) rồi thử lại; vẫn không được → ghi lỗi, tắt LAN, `/roadmap replan` |
+| 6 | Từ máy đồng nghiệp mở `http://<IP khác của laptop, nếu có>:4317` hoặc dùng IP không khai | `403` (JSON `forbidden_host`) |
+| 7 | Admin (trên laptop, `localhost`) tạo link mời chỉ một board | Link dạng `http://<tên máy>:4317/invite/…`; Notice nhắc LAN không còn; nút Sao chép chạy (laptop là `localhost`) |
+| 8 | Đồng nghiệp mở link, tạo tài khoản, xem translator | Chỉ thấy board được cấp; không có Hàng đợi, Tình trạng, Quản trị; trang tự cập nhật khi có bản dịch mới (052 qua LAN, SharedWorker trên HTTP không phải `localhost`; `edge://inspect/#workers`) |
+| 9 | Admin dừng link; đồng nghiệp thứ hai mở link | "Link mời không còn hiệu lực" |
+| 10 | Admin khoá tài khoản đồng nghiệp; đồng nghiệp tải lại trang | Bị đưa về đăng nhập; đăng nhập báo "Tài khoản đã bị khoá" |
+| 11 | Mở toast issue mới trên laptop | Mở `http://localhost:4317/issues/…`, admin vẫn đăng nhập |
+| 12 | `bridge-tools.cmd status`, `restart`, `deploy` (cùng zip), `rollback` rồi `deploy` lại | Đều OK (probe qua `127.0.0.1` khi bind `0.0.0.0`); sau rollback về trước 032 log không có `network=`, máy đồng nghiệp không kết nối được; deploy lại thì LAN bật lại |
+| 13 | Trong khi app chạy nền ở LAN, chạy `pnpm dev` với `PORT=4317` ở repo | Ghi kết quả: `port_in_use` hay cả hai cùng chạy (Cần kiểm chứng; luôn dùng `PORT` khác cho `pnpm dev`) |
+| 14 | Đọc `app.log` | Không có tên máy/IP đã khai trong dòng `[startup]`; `[auth] LOGIN … from=<IP đồng nghiệp>` |
+| 15 | Đặt `"enabled": false`, `restart` | Log `network=loopback`; máy đồng nghiệp không kết nối được |
 
 ## Kiểm khôi phục mật khẩu (060)
 

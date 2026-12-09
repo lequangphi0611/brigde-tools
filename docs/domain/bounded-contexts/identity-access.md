@@ -82,7 +82,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - **Quyền mẫu** `grants`: `checkInviteTemplate(input, catalog, projectsOf)` = `checkToolGrants` + `invite_needs_tool` (rỗng) + `invite_needs_project` (tool theo project mà không project nào) + `project_not_found` (project không đang theo dõi lúc tạo). Lưu JSON đã chuẩn hoá.
 - **Hạn dùng**: `expiresInDays` 1–90 hoặc `null`; `expiresAtOf(createdAt, days)`.
 - **Trạng thái** `inviteStatusAt(invite, now)`: `stopped` (ưu tiên) | `expired` (`now ≥ expiresAt`) | `active`. `stopDecision`: chỉ `active` dừng được.
-- **Token** 32 byte base64url, `UNIQUE`, lưu rõ. **Địa chỉ link mời** dựng ở HTTP từ `inviteBaseUrl()`, không lưu. (032, draft, ADR-0038 Proposed) `inviteBaseUrl()` = **địa chỉ chia sẻ** của `AppAddresses` (composition root): `localhost` ở chế độ mạng `loopback`, host LAN đầu tiên ở chế độ `lan`. Identity không biết chế độ mạng; máy server vẫn là socket loopback (`/setup`, ngoại lệ probe không đổi khi mở LAN).
+- **Token** 32 byte base64url, `UNIQUE`, lưu rõ. **Địa chỉ link mời** dựng ở HTTP từ `inviteBaseUrl()`, không lưu. (032, ADR-0038) `inviteBaseUrl()` = **địa chỉ chia sẻ** của `AppAddresses` (composition root): `localhost` ở chế độ mạng `loopback`, host LAN đầu tiên ở chế độ `lan`. Identity không biết chế độ mạng; máy server vẫn là socket loopback (`/setup`, ngoại lệ probe không đổi khi mở LAN).
 
 ### Invariant
 - Link không sửa được; thay đổi duy nhất là dừng mời, một chiều, một lần, chỉ khi `active`.

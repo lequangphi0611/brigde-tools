@@ -1,6 +1,6 @@
 # 032 — Mở truy cập LAN (chỉ HTTP): bind cấu hình được, allowlist `Host`, link mời bằng địa chỉ LAN
 
-- Trạng thái: approved
+- Trạng thái: implemented
 - Tool: platform (server dùng chung, composition root, CLI vận hành, docs vận hành); chạm translator ở toast (Notification) và khu Quản trị (Link mời, 058)
 - Context: **nền tảng HTTP / kernel kỹ thuật** (`shared/`, `server/app.ts`, `main.ts`, `composition-root.ts`); Identity & Access (HTTP: địa chỉ link mời); Notification (địa chỉ toast, không đổi domain); Vận hành (log khởi động, README, bảng kiểm)
 - Cần UI: **có (nhỏ)**: một Notice có sẵn của 058 (`invite-lan-hint`) đổi copy và chỉ hiện khi LAN tắt (Câu hỏi 2). Không màn hình mới. Nếu orchestrator chốt copy đề xuất ở mục UI thì có thể bỏ bước designer.
@@ -339,3 +339,4 @@ Mỗi câu kèm khuyến nghị mặc định (orchestrator duyệt được the
 | GATE 1 | 2026-12-09 | Orchestrator duyệt theo quyền uỷ campaign share-members: chốt 9 câu hỏi mở theo khuyến nghị — lệch roadmap có lý do: toast giữ `localhost` (cookie theo host), `invite-lan-hint` giữ nhưng chỉ hiện khi loopback (không xoá). Spec → approved |
 | 2 Design | 2026-12-09 | Bỏ designer: UI chỉ đổi điều kiện hiện + copy của Notice có sẵn (058) theo mục UI của spec |
 | 3 Khoá e2e | 2026-12-09 | 8 test AC-8..AC-15 đỏ đúng lý do (thiếu `/__test__/network`, copy hint mới). Log `from=` ở AC-13 chỉ kiểm bằng unit (harness không đọc log). Orchestrator duyệt GATE 3 theo quyền uỷ, `pnpm e2e:lock` |
+| 4 Implement | 2026-12-09 | 7 bước kế hoạch xong. Lệch nhỏ: `main.ts` hạ chữ thường header `Host` (`server/host-header.ts`) vì `@hono/node-server` 1.19 trả 400 cho `Host` chữ hoa có cổng (e2e AC-9 `BRIDGE-PC:4317`). AC-13 chạy UI với `--host-resolver-rules` được. AC-17 (bảng kiểm Windows) chưa chạy: việc của user khi bật LAN |

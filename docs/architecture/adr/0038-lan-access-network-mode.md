@@ -1,6 +1,6 @@
 # ADR-0038: Mở truy cập LAN chỉ HTTP: chế độ mạng trong `config.json`, bind `0.0.0.0`, allowlist `Host` theo cấu hình, hai địa chỉ app
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-09
 - Liên quan: story 032 (spec `docs/features/032-lan-access/spec.md`), epic `docs/product/epics/platform.md` (GATE 1 mục 6, GATE 2 mục 2–3, G4, G6, "ADR cần viết" mục 1); ADR-0014 (kiểm `Host`, sửa phần "Hệ quả"/định hướng), ADR-0026/0027 (chạy nền, probe `127.0.0.1`, deploy tự rollback), ADR-0030 (phiên, máy server = socket loopback, ngoại lệ probe), ADR-0032 (địa chỉ link mời do server dựng), ADR-0034 (route công khai tạo tài khoản qua link), ADR-0037 (SSE qua cùng cổng Host)
 
