@@ -1,6 +1,6 @@
 # Epic: AI core dùng chung trên Claude Agent SDK qua LiteLLM, chạy song song `claude -p`, rồi key theo member (claude-sdk-migration)
 
-Trạng thái: discovery approved (GATE 1, 2026-12-09); phương án draft (chờ GATE 2)
+Trạng thái: discovery approved (GATE 1), phương án A chốt (GATE 2), lộ trình draft (chờ GATE 3) — 2026-12-09
 Ngày: 2026-12-09
 Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Chạm `packages/core-translate` (dùng chung với tool dịch chat), tool translator (hàng đợi job, Dịch ngay), Identity & Access (key theo tài khoản), khu Quản trị (hướng dẫn lấy key). Trùng một phần platform 034/035 và mục "Translator sang AI core, ai dùng key nấy" dưới đường cắt của platform.
 
@@ -17,6 +17,8 @@ Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Ch
 | 2026-12-09 | GATE 1 — **đề xuất của orchestrator, chờ user duyệt ở GATE 1 lần 2**: **một epic, hai mốc** — M1 admin verify SDK song song `claude -p` (key admin), M2 key member + pool key theo project; platform 034/035 trỏ sang epic này (đổi roadmap đã có → cổng duyệt sau). Mô hình pool key theo project (mục 9): góp key có đồng ý, slot theo key, trần toàn máy thắng, chọn key theo lượt, xử lý key lỗi, không tự rơi sang key admin trừ khi admin bật cho project. Strategist đánh giá ở mục 9 | orchestrator (đề xuất) |
 | 2026-12-09 | GATE 1 lần 2 — **duyệt discovery**: (1) Duyệt **một epic, hai mốc** với ba điều kiện ở 7.7. (2) Base URL: **(i) một URL chung do admin cấu hình**, LiteLLM chạy **https**. (3) Issue thuộc nhiều project: lấy key từ **project đầu tiên có key khoẻ, theo thứ tự cố định**. (4) Chỉ member **đã góp key vào pool của project** mới được bấm Dịch ở project đó. (5) Hết key khoẻ: **có toast** "issue mới, chưa dịch được". Các ngưỡng `[…]` ở 3.1, 3.4, 9 để điền ở bước roadmap/spec | user |
 | 2026-12-09 | options — trình GATE 2: ba phương án cho M1 và cách nối sang M2 (mục 10). Khuyến nghị **Phương án C** (port trước, chọn provider theo project trên luồng thật, so sánh trên bộ mẫu; kho key mã hoá lên M1). Chạy bóng toàn bộ bị loại ở mọi phương án | strategist (đề xuất) |
+| 2026-12-09 | GATE 2: user chọn **Phương án A** (port trước, chọn provider **cho cả app**); lý do: "đằng nào cũng ảnh hưởng". Thêm **trang setting của admin có hai radio**: tool dịch dùng **SDK** hoặc **CLI**, chuyển qua lại tức thì — đây là **cơ chế rollback**. Radio là setting cấp app, chỉ admin; đổi radio áp cho **job mới**, job đang chạy chạy nốt (orchestrator). Verify parity bằng bộ mẫu **trước** khi admin bật SDK. Chạy bóng theo mẫu → dưới đường cắt. Bỏ câu "project nào thử trước" (M1 không theo project). M2 chỉ có nghĩa khi radio = SDK → hành vi khi radio = CLI là ràng buộc mốc + câu hỏi cho analyst (11.6) | user (+ ghi chú orchestrator) |
+| 2026-12-09 | roadmap — trình GATE 3: mục 11 (M0, M1, M2a, M2b; story 064–081); thay đổi đề xuất với story/mốc đã có ở 11.9 để trình GATE 4 | strategist (đề xuất) |
 
 ## 1. Vấn đề
 
@@ -333,3 +335,152 @@ Nối M2: "nguồn key của project" ở M1 là key admin; M2 thay bằng pool 
 1. Chọn **C** (khuyến nghị), A hay B?
 2. Project nào làm project thử đầu tiên cho provider SDK (ít issue, ít rủi ro)? Hay để admin chọn lúc chạy?
 3. Biến thể "chạy bóng theo mẫu" để dưới đường cắt — đồng ý?
+
+> GATE 2 (2026-12-09): user chọn **A**, không chọn khuyến nghị C. Phần "theo project" của C không vào M1; radio SDK/CLI cấp app thay cho bật dần theo project.
+
+## 11. Lộ trình (roadmap, trình GATE 3)
+
+Theo Phương án A + radio SDK/CLI (GATE 2). Không ghi ngày. Tốc độ quan sát được: chưa tính, vì chưa có story nào của epic này có Workflow log; không dùng số của epic khác.
+
+Nguyên tắc sắp xếp:
+1. **Rủi ro trước:** M0 spike trên máy công ty; **điểm dừng** sau 064 nếu G3/G4 fail.
+2. **Giá trị sớm:** cổng dùng thật của M1 là lần đầu admin bật radio SDK cho dịch thật, sau khi bộ mẫu qua parity.
+3. **Story vừa một lượt `/feature`:** cỡ S (≈ nửa ngày) hoặc M (≈ một ngày); cái L đã tách.
+4. M2a/M2b mỗi cái có **cổng duyệt riêng** trước khi bắt đầu (điều kiện b của 7.7).
+
+Số story: tiếp nối số lớn nhất đang dùng trong repo là 063 (`docs/features/063-members-compact-table`; các roadmap dùng tới 063) → epic này dùng **064–081**.
+
+### 11.1 Đường găng
+
+```
+M0:  064 (SDK ↔ LiteLLM, cấu hình máy) ──[ĐIỂM DỪNG: G3/G4 fail → dừng, trình user]──▶ 065 (khoá phiên, vận hành Windows)
+                                    │                                                        │
+M1:                                 ├─▶ 066 (tách ai-core + provider claude-cli) ───────────┼─▶ 069 (provider agent-sdk) ─▶ 070 (lệnh parity bộ mẫu) ─▶ 071 (radio SDK/CLI) ═▶ [cổng dùng thật M1]
+                                    └─▶ 067 (kho bí mật AI: key + base URL) ─▶ 068 (trang Cài đặt AI) ──────────────────┘                      └─▶ 072 (kiểm môi trường)
+                                                                                                                         ══▶ [M1 xong]
+M2a: [cổng duyệt M2a] ─▶ 073 (key member) ─▶ 075 (pool, góp key) ─▶ 076 (chủ key trên job) ─▶ 077 (suất chạy, trần) ─▶ 078 (lỗi key, toast) ─▶ [M2a xong]
+                              └─▶ 074 (hướng dẫn Markdown)            └─▶ 079 (member góp key được Dịch, xem job của key mình)
+M2b: [cổng duyệt M2b] ─▶ 080 (slot chỉnh được) · 081 (dự phòng key admin theo project)
+```
+
+Đường găng: **064 → 065 → 069 → 070 → 071** (M1); **073 → 075 → 076 → 077 → 078** (M2a). 066 và 067/068 chạy song song với 065 sau điểm dừng của 064.
+
+### 11.2 M0 — Spike trên máy công ty
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 064 | Spike SDK ↔ LiteLLM + cấu hình máy: lệnh chẩn đoán (kiểu `github-check`) gọi LiteLLM https bằng virtual key admin qua Agent SDK; biến nào dùng được (`ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_API_KEY`); settings user/managed có đè hoặc chặn `env` không, `settingSources: []` còn chạy không (G2, G3); danh sách model Claude (G4). In mã + số đếm, không in key, URL đầy đủ hay nội dung. Kết quả ghi vào một file mới trong `docs/spikes/` | AI (spike) | – | M | – |
+| 065 | Spike khoá phiên + vận hành Windows: message khởi tạo phiên với bộ tuỳ chọn khoá (tool, MCP, file phiên, `CLAUDE.md`, hook có chạy không; G1, G7); chạy dưới Task Scheduler (G5); `pnpm install --frozen-lockfile` với gói native hoặc `pathToClaudeCodeExecutable` (G6); huỷ giữa chừng (G10); lỗi 401/429/URL sai trông thế nào (G8); RAM/CPU một process khi dịch (P4) | AI (spike) | – | M | 064 |
+
+**Điểm dừng sau 064:** G3 fail (managed settings ghim đích hoặc ép kiểu đăng nhập) hoặc G4 fail (không có model Claude) → dừng epic, trình user hai lựa chọn ở 10.1 (provider API thuần trên cùng port, hoặc giữ `claude -p` và làm M2 bằng `env` theo lần gọi). G2 fail do cấu hình LiteLLM → nhờ bên vận hành LiteLLM, chưa dừng.
+
+**Xong khi:** file spike ghi đủ kết quả G1–G8 + số đo RAM/CPU; mục kiểm SDK trong `diagnose` chạy được ở terminal và `--scheduler` trên máy công ty; có danh sách bộ tuỳ chọn SDK bắt buộc (đầu vào cho 069 và ADR).
+
+**Cổng dùng thật:** không có (spike). Đầu ra là quyết định đi tiếp hay dừng.
+
+### 11.3 M1 — AI core + provider SDK + radio (admin)
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 066 | Tách `packages/ai-core`: port "một lần gọi có cấu trúc" (system prompt, nội dung, JSON schema, timeout, huỷ, credential tuỳ chọn) + provider `claude-cli` (dời runner, cấu hình CLI, fake); `core-translate` re-export API cũ, `ClaudeCliTranslator` đi qua port; bộ test hợp đồng chạy với fake; **không đổi hành vi**; sửa luật "luôn qua `runClaudeCli`" trong `CLAUDE.md` thành "qua AI core" | AI core (mới) / Translation | – | M | 064 (điểm dừng) |
+| 067 | Kho bí mật AI phía app: lưu virtual key + base URL **của app** (admin), mã hoá khi lưu, khoá chủ ngoài `app.db` và `backups\`, mất khoá chủ → "cần nhập lại"; base URL kiểm hợp lệ (https, URL tuyệt đối, không user:pass, không query/fragment); API chỉ trả dạng che; key/URL không vào log, `/status`, thông báo lỗi. Hiện thực phần lõi của platform 035 cho admin | Identity & Access / AI (phía app) | – | M | 064 |
+| 068 | Trang **Cài đặt AI** trong khu Quản trị (chỉ admin): nhập/thay/xoá key, đặt base URL, nút kiểm thử (gọi qua provider, chỉ trả mã phân loại), hiện dạng che | Quản trị (UI) | có | S | 067 |
+| 069 | Provider `agent-sdk` trong `ai-core` (subpath hoặc dependency tuỳ chọn để tool dịch chat không bị kéo theo): bộ tuỳ chọn khoá bắt buộc từ 065, credential + base URL theo từng lần gọi qua `env`, structured output, timeout/huỷ, lỗi phân loại (key sai, hết hạn mức, proxy không tới, output sai); test bằng `query` tiêm vào; qua bộ test hợp đồng; test tự động khẳng định phiên chỉ có công cụ structured output (T5) | AI core | – | M | 066, 065 |
+| 070 | Lệnh so sánh parity trên bộ mẫu (kiểu `translate-issue`): chạy cả hai provider trên thư mục issue mẫu ở máy local, cùng kiểm tra chặt của adapter, xuất báo cáo cạnh nhau cho admin chấm (T1) + số lỗi/độ trễ (T2, T3); dữ liệu không ra khỏi máy ngoài lần gọi LiteLLM | Translation (CLI) | – | M | 069, 067 |
+| 071 | **Radio SDK/CLI** trên trang Cài đặt AI (setting cấp app, chỉ admin): composition root chọn provider dịch theo setting **cho mỗi job mới**, job đang chạy chạy nốt; mặc định CLI; chọn SDK khi kho chưa có key hợp lệ → từ chối kèm lý do; log `[translate]` ghi provider; quyết định khoá cache (`EngineVersion`) theo provider; cập nhật hướng dẫn tool translator + vận hành | Translation (phía app) / Quản trị (UI) | có | M | 069, 068 |
+| 072 | Kiểm môi trường biết provider: `diagnose` (kể cả `--scheduler`), trang Tình trạng (009) và bước kiểm của wizard (013b) hiện provider đang chọn và kiểm provider đó (SDK: gọi thử LiteLLM; CLI: như cũ), không in key/URL đầy đủ | Operations | có | M | 071 |
+
+**Cổng dùng thật (M1):** 070 chạy trên bộ mẫu và đạt ngưỡng T1 → admin bật radio SDK cho dịch thật; quay về CLI bằng radio nếu thấy lạ.
+
+**Xong khi:** T1–T8 đạt ngưỡng user điền; radio đổi hai chiều không cần khởi động lại, job đang chạy không bị cắt; tool dịch chat chạy với `core-translate` mới không sửa code; `pnpm verify` xanh không gọi AI thật; key và base URL không tìm thấy dạng rõ trong `app.db`, bản sao lưu, log, `/status`, thông báo lỗi, response API.
+
+### 11.4 M2a — Key member + pool tối thiểu (cổng duyệt riêng)
+
+Điều kiện mở cổng: M1 xong và radio SDK đã chạy thật […] ngày (user điền). **Ràng buộc mốc:** pool chỉ dùng khi radio = SDK; hành vi khi radio = CLI xem 11.6.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 073 | Key member theo tài khoản: trang Tài khoản nhập/thay/xoá virtual key (kho 067), kiểm thử, trạng thái (đã lưu / cần nhập lại / hỏng / tạm nghỉ); base URL là URL chung của app (quyết định (i)), member không đặt được | Identity & Access / AI | có | M | 071 |
+| 074 | Hướng dẫn lấy key bằng Markdown: admin gõ tay trong khu Quản trị hoặc import file `.md` (chỉ `.md`, UTF-8, giới hạn […] KB, kiểm ở server); member đọc ngay trên trang Tài khoản qua renderer dùng chung (ADR-0014); chỉ người đã đăng nhập xem được | Quản trị + Identity & Access (UI) | có | M | 073 |
+| 075 | Pool key theo project: member góp key vào project được cấp với **đồng ý rõ ràng** (key trả tiền cho bản dịch dùng chung của project), ghi ai/lúc nào; rút lại được; mất quyền project hoặc xoá key → rút khỏi pool, job đang chạy chạy nốt | AI / Identity & Access | có | M | 073 |
+| 076 | Chủ key trên job (migration mới): job dịch (poll hoặc Dịch tay) chọn key khoẻ trong pool theo lượt; issue thuộc nhiều project lấy key từ project đầu tiên có key khoẻ theo thứ tự cố định; một key cho mọi lần gọi con của job; trúng cache không tiêu key | Translation (phía app) | – | M | 075 |
+| 077 | Suất chạy: mỗi key 1 slot; concurrency của project = số key khoẻ; trần toàn máy (theo số đo 065) thắng; xếp lượt giữa các project để project ít key không bị đói | Translation (phía app) | – | M | 076 |
+| 078 | Lỗi key tách khỏi lỗi job: 401/403 → key hỏng + báo chủ key; 429/hết budget → tạm nghỉ có thời hạn (mặc định admin đặt), job đổi key, **không** tính lượt thử; hết key khoẻ → job chờ + toast "issue mới, chưa dịch được" + trạng thái "pool không còn key khoẻ" cho admin và người góp key | Translation + Notification | có | M | 077 |
+| 079 | Member đã góp key vào pool của project được bấm **Dịch** ở project đó (đảo 031 có chủ ý; member chưa góp key vẫn như 031); người góp key xem được danh sách job đã tiêu key của mình (không xem `/queue`, giữ 061) | Tracking / Translation (UI) | có | M | 076 |
+
+**Cổng dùng thật (M2a):** một member thật đọc hướng dẫn, tự lấy key, góp vào một project, bấm Dịch, và LiteLLM ghi chi tiêu vào key của họ.
+
+**Xong khi:** K1–K7 và P1–P3, P5 đạt; key admin không bao giờ bị dùng cho job của project khi admin chưa bật dự phòng (M2b); toast "chưa dịch được" xuất hiện đúng một lần cho issue mới khi pool hết key khoẻ.
+
+### 11.5 M2b — Tinh chỉnh pool (cổng duyệt riêng)
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 080 | Slot mỗi key do admin chỉnh (mặc định 1); trần toàn máy vẫn thắng | AI / Quản trị (UI) | có | S | 077 |
+| 081 | Dự phòng key admin theo project: admin bật cho từng project; chỉ dùng khi pool hết key khoẻ; job ghi rõ đã dùng key admin | Translation / Quản trị (UI) | có | S | 078 |
+
+**Xong khi:** P4 đạt khi chạy đủ trần với slot > 1; project bật dự phòng không đứng khi pool hết key, project không bật thì vẫn chờ như 078.
+
+### 11.6 Ràng buộc mốc và câu hỏi cho analyst
+
+- **Radio = CLI trong M2:** mọi job dịch chạy bằng `claude -p` của admin; pool **không** được dùng, không tiêu key member. Câu hỏi cho analyst 079/075 (đề xuất của strategist, user chốt lúc làm spec): nút Dịch của member khi radio = CLI — **ẩn hoặc vô hiệu kèm lý do** "đang dùng CLI của admin" (đề xuất), hay cho dịch bằng CLI của admin (trái quyết định GATE 0/1 "member không có `claude -p`")? Key và việc góp key giữ nguyên, chỉ không dùng.
+- Đổi radio SDK → CLI khi job đang chạy bằng key member: job chạy nốt (cùng quy tắc 071).
+- Toast "issue mới, chưa dịch được" (078) **không** áp khi radio = CLI (pool không liên quan).
+- Analyst 071: dịch lại toàn bộ khi đổi provider hay dùng lại cache (quyết định khoá cache).
+
+### 11.7 Đường cắt
+
+| Cắt được nếu cần ra sớm | Khi cắt thì |
+|---|---|
+| 072 phần wizard (013b) | Kiểm provider chỉ ở `diagnose` + Tình trạng |
+| 074 hướng dẫn Markdown | Admin hướng dẫn member bằng tay; user đã yêu cầu tính năng này, chỉ cắt khi user đồng ý |
+| 080, 081 (cả M2b) | Mỗi key 1 slot; hết key thì chờ |
+| Chạy bóng theo mẫu (không đánh số) | Parity chỉ dựa vào bộ mẫu (070) + giai đoạn bật radio |
+| Báo cáo cạnh nhau đẹp trong 070 | Báo cáo dạng text/JSON thô |
+
+**Không nên cắt:** 064/065 (điểm dừng, bộ tuỳ chọn khoá); 067 (mã hoá key, GATE 1 mục 4); 070 (parity trước khi bật SDK, GATE 2); 071 (radio = cơ chế rollback, GATE 2); test T5 trong 069; đồng ý góp key trong 075; tách lỗi key khỏi lỗi job + toast trong 078 (GATE 1 lần 2 mục 5); xếp lượt giữa project trong 077.
+
+### 11.8 Checklist nghiệm thu epic
+
+- [ ] M0: file spike đủ G1–G8 + RAM/CPU; quyết định đi tiếp được ghi vào Nhật ký
+- [ ] `packages/ai-core` không import `apps/` hay `core-translate`; `core-translate` không import `apps/`; tool dịch chat không sửa code
+- [ ] Phiên SDK chỉ có công cụ structured output, không MCP, không file phiên, không `CLAUDE.md`/hook (test tự động)
+- [ ] Bộ mẫu qua parity (T1) trước lần đầu bật radio SDK
+- [ ] Radio SDK/CLI đổi tức thì, áp cho job mới, job đang chạy chạy nốt
+- [ ] Key và base URL: mã hoá khi lưu, dạng che trên UI/API, không trong log/`/status`/lỗi/bản sao lưu; mất khoá chủ → "cần nhập lại"
+- [ ] `pnpm verify` xanh không gọi AI thật; `diagnose --scheduler` qua với provider SDK
+- [ ] M2a: member góp key có đồng ý, rút được; job ghi chủ key; một key cho cả job; lỗi key không đốt lượt thử; toast "chưa dịch được"
+- [ ] M2a: issue nhiều project lấy key đúng thứ tự cố định; project ít key không bị đói
+- [ ] Hướng dẫn Markdown: chỉ `.md`, giới hạn kích thước, sanitize, chỉ người đăng nhập xem
+
+### 11.9 Thay đổi đề xuất với story/mốc ĐÃ CÓ (để orchestrator trình GATE 4)
+
+Strategist **không** sửa các file này; đây chỉ là đề xuất.
+
+| Ở đâu | Hiện tại | Đề xuất | Lý do |
+|---|---|---|---|
+| `docs/product/roadmap.md` (sổ story) | Không có 064–081 | Thêm 064–081 sau khi user duyệt GATE 3 | Sổ đăng ký chung |
+| Platform **034** (`platform.md:297`, `roadmap.md:176`) | AI core: chẩn đoán LiteLLM, port LLM, adapter (hướng SDK gọi API thuần, `platform.md:126`) | **Thay bằng** 064 + 066 + 069 của epic này; ghi "chuyển sang claude-sdk-migration"; dòng 126 ghi đã bị thay (GATE 1) | GATE 1 mục 2 |
+| Platform **035** (`platform.md:298`, `roadmap.md:177`) | Virtual key theo tài khoản, URL proxy mặc định + URL riêng | Tách: phần kho key + URL app → 067/068 (M1); key member → 073; bỏ "URL riêng của người dùng" (quyết định (i)); trạng thái key của member ở trang Tài khoản giữ trong 073 | Tránh hai kho key |
+| Platform mốc M4 "AI core" + cổng "034 + 035 xong thì prompt-coach bắt đầu" | Nối prompt-coach vào 034/035 | Nối vào **M1 của epic này** (066, 069, 067); member dùng prompt-coach cần thêm 073 | 034/035 không còn |
+| Platform dưới đường cắt: "Translator sang AI core, ai dùng key nấy", "Mô hình hai lớp", "Dịch song song theo số key" (`platform.md:310–313`) | Để sau | Chuyển vào M2a (073, 075–079); ghi đã có quy tắc (thứ tự cố định cho issue nhiều project, chỉ người góp key được Dịch) | GATE 1, GATE 1 lần 2 |
+| Platform "Phần URL proxy riêng của người dùng trong 035" (`platform.md:340`) | Dưới đường cắt | Bỏ hẳn (quyết định (i)) | GATE 1 lần 2 mục 2 |
+| Story **031** (member chỉ xem) và quyết định GATE 0/1 "member không có `claude -p`, không Dịch ngay" | Member không bao giờ Dịch | 079 thêm ngoại lệ: member đã góp key vào pool của project được Dịch ở project đó khi radio = SDK. e2e đã khoá của 031 nếu khẳng định "member không bao giờ thấy nút Dịch" thì phải re-lock khi làm 079 (cần user đồng ý) | GATE 1 mục 3 |
+| Story **061** (Hàng đợi, Tình trạng chỉ admin) | Không đổi | Giữ; danh sách "job đã tiêu key của tôi" (079) là màn riêng, không mở `/queue` | Tránh đảo 061 |
+| prompt-coach **038** (`tools/prompt-coach/roadmap.md:71`) | Gọi qua `runClaudeCli` | Gọi qua AI core (re-export vẫn chạy nếu làm trước 066) | Luật mới |
+| prompt-coach **039+** (phụ thuộc "034, 035") | 034, 035 | 066, 069, 067 (+ 073 khi member dùng) | 034/035 thay |
+| ADR-0003, `CLAUDE.md` (luật `runClaudeCli`), `docs/domain/context-map.md` | Runner CLI là đường duy nhất | ADR mới thay một phần ADR-0003; câu luật trong `CLAUDE.md` đổi ở 066; thêm context AI core vào context map | Đổi luật phải tường minh |
+
+### 11.10 ADR cần viết (khi làm story tương ứng)
+
+1. **AI core** (066): `packages/ai-core`, port và provider, `core-translate` re-export, quan hệ với tool dịch chat, luật thay ADR-0003.
+2. **Provider `agent-sdk`** (069): bộ tuỳ chọn khoá bắt buộc, credential theo lần gọi qua `env`, dependency tuỳ chọn, cách test không gọi AI thật.
+3. **Kho bí mật AI + base URL** (067): mã hoá, khoá chủ, dạng che, quan hệ với sao lưu/rollback (ADR-0027), quan hệ với 035.
+4. **Chọn provider cấp app** (071): radio, áp cho job mới, khoá cache theo provider.
+5. **Pool key theo project** (trước 075/076): đồng ý góp key, chủ key trên job, quy tắc issue nhiều project, suất chạy + trần toàn máy, tách lỗi key khỏi lỗi job, hành vi khi radio = CLI.
+
+### 11.11 Câu hỏi cho GATE 3
+
+1. Duyệt lộ trình (M0 có điểm dừng, M1 064–072, M2a 073–079, M2b 080–081)?
+2. Điền ngưỡng còn trống: T1–T7, 3.4, thời gian radio SDK chạy thật trước khi mở M2a, giới hạn kích thước `.md`.
+3. Đồng ý đề xuất ở 11.6: khi radio = CLI, nút Dịch của member ẩn/vô hiệu kèm lý do (không dùng CLI của admin cho member)?
