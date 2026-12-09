@@ -23,3 +23,4 @@ export {
   type CliFailureReason,
   type RunClaudeCliInput,
 } from "./infrastructure/claude-cli/claude-cli-runner.ts";
+export { ClaudeCliProvider } from "./infrastructure/claude-cli/claude-cli-provider.ts";
