@@ -44,6 +44,13 @@ export type ClaudeCliProbeResult =
   | { status: "config_problem"; code: string; field?: string }
   | { status: "not_runnable"; reason: "not_found" | "timeout" | "process_failed" };
 
+/** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
+function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
+  if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
+    throw new Error(`${what} failed: ${res.status()} (endpoint harness chưa có?)`);
+  }
+}
+
 /** Client cho test-harness API. Spec dùng `harness` thay vì gọi /__test__ trực tiếp. */
 export class Harness {
   constructor(private readonly api: APIRequestContext) {}
@@ -143,6 +150,30 @@ export class Harness {
   async setClientAddress(address: string | null) {
     const res = await this.api.post("/__test__/identity/client-address", { data: { address } });
     if (!res.ok()) throw new Error(`POST /__test__/identity/client-address failed: ${res.status()}`);
+  }
+  /**
+   * 052: phát tín hiệu thay đổi qua đúng đường lọc người nhận như tín hiệu thật. `"all"` = mọi chủ đề.
+   * Chủ đề lạ hoặc sai dạng → 400 (throw).
+   */
+  async signalChange(topics: string[] | "all") {
+    const res = await this.api.post("/__test__/push/signal", { data: { topics } });
+    pushOk(res, "POST /__test__/push/signal");
+  }
+  /** 052: các kết nối đẩy (`GET /api/events`) đang mở, mỗi kết nối một phần tử. */
+  async pushConnections(): Promise<Array<{ userId: number; username: string }>> {
+    const res = await this.api.get("/__test__/push/connections");
+    pushOk(res, "GET /__test__/push/connections");
+    return ((await res.json()) as { connections: Array<{ userId: number; username: string }> }).connections;
+  }
+  /** 052: server đóng mọi luồng đẩy đang mở (mô phỏng mất mạng, restart). */
+  async dropPushConnections() {
+    const res = await this.api.post("/__test__/push/drop");
+    pushOk(res, "POST /__test__/push/drop");
+  }
+  /** 052: `true` thì `GET /api/events` trả 503 `push_unavailable` (không nối được). `reset` tắt. */
+  async refusePush(refuse: boolean) {
+    const res = await this.api.post("/__test__/push/refuse", { data: { refuse } });
+    pushOk(res, "POST /__test__/push/refuse");
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

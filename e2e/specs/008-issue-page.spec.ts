@@ -548,6 +548,7 @@ test("AC-28 Lỗi khi tự cập nhật", async ({ page, harness }) => {
   await openIssue(page, "I_A");
   await expect(vi(blocks(page, "body"))).toContainText(`[vi] ${BODY}`);
   await page.route("**/api/issues/**", (r) => r.abort());
+  await harness.signalChange(["translator.issues"]);
   const refresh = page.getByTestId("issue-refresh-error");
   await expect(refresh).toBeVisible(T10);
   await expect(refresh).toHaveAttribute("role", "status");
@@ -557,6 +558,7 @@ test("AC-28 Lỗi khi tự cập nhật", async ({ page, harness }) => {
   await expect(vi(blocks(page, "comment"))).toContainText(`[vi] ${C1_BODY}`);
   await expect(page.getByTestId("issue-load-error")).toHaveCount(0);
   await page.unroute("**/api/issues/**");
+  await harness.signalChange(["translator.issues"]);
   await expect(refresh).toHaveCount(0, T10);
 });
 
