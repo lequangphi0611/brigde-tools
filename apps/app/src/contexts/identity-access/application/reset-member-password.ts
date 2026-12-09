@@ -15,7 +15,7 @@ export type ResetMemberPasswordResult =
 export class ResetMemberPassword {
   constructor(private readonly deps: { accounts: UserAccountRepository; resetPassword: ResetPassword }) {}
 
-  // 062: kiểm lại vai trò trong UnitOfWork khi có nâng/hạ admin (hiện kiểm ngoài giao dịch vì chưa có đường đổi vai trò trên web).
+  // Kiểm sớm ngoài giao dịch (khỏi băm vô ích), rồi kiểm lại người thao tác + đích trong giao dịch qua guard (062).
   async reset(actor: UserId, userId: UserId): Promise<ResetMemberPasswordResult> {
     const actorAccount = this.deps.accounts.findById(actor);
     if (!actorAccount) return { ok: false, error: "actor_not_admin" };
@@ -23,8 +23,15 @@ export class ResetMemberPassword {
     if (!target) return { ok: false, error: "member_not_found" };
     const decision = memberActionDecision(actorAccount, target, "reset_password");
     if (!decision.ok) return decision;
-    const result = await this.deps.resetPassword.resetById(userId);
-    if (!result.ok) return { ok: false, error: "member_not_found" };
+    const { accounts } = this.deps;
+    const result = await this.deps.resetPassword.resetById(userId, {
+      guard: (account) => {
+        const current = accounts.findById(actor);
+        if (!current) return { ok: false, error: "actor_not_admin" };
+        return memberActionDecision(current, account, "reset_password");
+      },
+    });
+    if (!result.ok) return { ok: false, error: result.error === "user_not_found" ? "member_not_found" : result.error };
     return { ok: true, temporaryPassword: result.temporaryPassword, revoked: result.revoked };
   }
 }

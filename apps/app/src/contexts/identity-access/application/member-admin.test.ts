@@ -29,9 +29,12 @@ const MEMBER_PASSWORD = "member-pass-123";
 /** Hasher cho phép dừng `verify` giữa chừng để mô phỏng khoá xảy ra giữa lúc so mật khẩu và lúc cấp phiên. */
 class GatedHasher implements PasswordHasher {
   gate: Promise<void> | null = null;
+  hashGate: Promise<void> | null = null;
   constructor(private readonly inner: PasswordHasher) {}
-  hash(p: string) {
-    return this.inner.hash(p);
+  async hash(p: string) {
+    const h = await this.inner.hash(p);
+    if (this.hashGate) await this.hashGate;
+    return h;
   }
   async verify(p: string, h: string) {
     const r = await this.inner.verify(p, h);
@@ -326,5 +329,91 @@ describe("033 AC-8 danh sách thành viên", () => {
     expect(rows[2]?.source).toEqual({ inviteId: 3, createdAt: "2026-12-09T00:00:00.000Z", createdBy: "fake-user", status: "stopped" });
     expect(rows[3]).toMatchObject({ status: "locked", mustChangePassword: true, lockedAt: T0 });
     expect(JSON.stringify(rows)).not.toMatch(/passwordHash|scrypt\$/);
+  });
+});
+
+describe("062 AC-6 khoá, mở khoá, đặt lại mật khẩu admin khác", () => {
+  it("giống member; không tự nhắm; set_access lên admin vẫn từ chối; đổi username được", async () => {
+    const s = build();
+    const a = await seed(s, "admin-a", "admin");
+    const b = await seed(s, "admin-b", "admin", "boss-pass-1234");
+    addSession(s, b.id, "b1", "2027-01-01T00:00:00.000Z");
+    addSession(s, b.id, "b2", "2027-01-02T00:00:00.000Z");
+    expect(s.lock.lock(a.id, b.id)).toEqual({ ok: true, changed: true, revoked: 2 });
+    expect(s.unlock.unlock(a.id, b.id)).toEqual({ ok: true, changed: true });
+    addSession(s, b.id, "b3", "2027-01-01T00:00:00.000Z");
+    expect(await s.resetMember.reset(a.id, b.id)).toEqual({ ok: true, temporaryPassword: TEMP, revoked: 1 });
+    expect(s.accounts.findById(b.id)).toMatchObject({ mustChangePassword: true, role: "admin", lockedAt: null });
+    expect(s.lock.lock(a.id, a.id)).toEqual({ ok: false, error: "cannot_target_self" });
+    expect(await s.resetMember.reset(a.id, a.id)).toEqual({ ok: false, error: "cannot_target_self" });
+    expect(s.setAccess.set(a.id, b.id, [])).toEqual({ ok: false, error: "target_is_admin" });
+    expect(s.changeUsername.change(a.id, b.id, "boss-2")).toEqual({ ok: true, changed: true });
+  });
+});
+
+describe("062 AC-7 kiểm lại người thao tác trong giao dịch", () => {
+  const fallen = ["hạ", "khoá", "xoá"] as const;
+  async function setup(how: (typeof fallen)[number]) {
+    const s = build();
+    const a = await seed(s, "admin-a", "admin");
+    const b = await seed(s, "admin-b", "admin");
+    const m = await seed(s, "Octo-Cat", "member");
+    const fall = () => {
+      if (how === "hạ") s.accounts.changeRole(a.id, "member");
+      else if (how === "khoá") s.accounts.lock(a.id, T0);
+      else {
+        s.db.raw.prepare("DELETE FROM user_account WHERE id = ?").run(a.id);
+      }
+    };
+    return { s, a, b, m, fall };
+  }
+
+  for (const how of fallen) {
+    it(`người thao tác bị ${how} trước use case → actor_not_admin, không ghi`, async () => {
+      const { s, a, b, m, fall } = await setup(how);
+      fall();
+      const before = s.accounts.list();
+      const nope = { ok: false, error: "actor_not_admin" };
+      expect(s.lock.lock(a.id, m.id)).toEqual(nope);
+      expect(s.unlock.unlock(a.id, m.id)).toEqual(nope);
+      expect(s.setAccess.set(a.id, m.id, [])).toEqual(nope);
+      expect(s.changeUsername.change(a.id, m.id, "new-name")).toEqual(nope);
+      expect(await s.resetMember.reset(a.id, b.id)).toEqual(nope);
+      expect(s.accounts.list()).toEqual(before);
+    });
+  }
+
+  it("đặt lại mật khẩu: A bị hạ trong lúc băm → actor_not_admin, B không đổi", async () => {
+    const { s, a, b, fall } = await setup("hạ");
+    addSession(s, b.id, "b1", "2027-01-01T00:00:00.000Z");
+    let release!: () => void;
+    s.hasher.hashGate = new Promise<void>((r) => (release = r));
+    const before = s.accounts.findById(b.id);
+    const pending = s.resetMember.reset(a.id, b.id);
+    await new Promise((r) => setTimeout(r, 20));
+    fall();
+    release();
+    expect(await pending).toEqual({ ok: false, error: "actor_not_admin" });
+    expect(s.accounts.findById(b.id)).toEqual(before);
+    expect(count(s, "user_session")).toBe(1);
+  });
+
+  it("ResetPassword.reset(username) không có guard (hợp đồng CLI 060)", async () => {
+    const { s, b } = await setup("hạ");
+    expect(await s.resetPassword.reset("admin-b")).toMatchObject({ ok: true, userId: b.id });
+  });
+
+  it("khoá admin chưa khoá cuối cùng → last_admin (lưới an toàn, actor hệ thống ngoài HTTP)", async () => {
+    const s = build();
+    const a = await seed(s, "admin-a", "admin");
+    const b = await seed(s, "admin-b", "admin");
+    s.accounts.lock(a.id, T0);
+    const only = { ...s.accounts.findById(b.id)! };
+    // Actor là chính một admin chưa khoá khác không tồn tại qua HTTP: dùng repo giả để actor hợp lệ nhưng đích là admin cuối.
+    const racing = Object.create(s.accounts) as typeof s.accounts;
+    racing.findById = (id) => (id === 999 ? { ...only, id: 999, role: "admin", lockedAt: null } : s.accounts.findById(id));
+    const lock = new LockAccount({ accounts: racing, sessions: s.sessions, unitOfWork: new SqliteUnitOfWork(s.db), clock: s.clock });
+    expect(lock.lock(999, b.id)).toEqual({ ok: false, error: "last_admin" });
+    expect(s.accounts.findById(b.id)?.lockedAt).toBeNull();
   });
 });

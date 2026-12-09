@@ -1,6 +1,6 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
-import { memberActionDecision } from "../domain/account-admin.ts";
+import { lastAdminDecision, memberActionDecision } from "../domain/account-admin.ts";
 import type { UserId } from "../domain/session.ts";
 import type { SessionRepository } from "./session-repository.port.ts";
 import type { UserAccountRepository } from "./user-account-repository.port.ts";
@@ -18,7 +18,7 @@ export interface LockAccountDeps {
 }
 
 /**
- * Khoá tài khoản member (033, D-3): ghi `lockedAt` và thu hồi mọi phiên trong một `UnitOfWork`. Idempotent: đã khoá
+ * Khoá tài khoản (033, D-3; 062: kiểm người thao tác và luật admin cuối): ghi `lockedAt` và thu hồi mọi phiên trong một `UnitOfWork`. Idempotent: đã khoá
  * thì không ghi gì. Không event. Người gọi log `[auth]` khi `changed`.
  */
 export class LockAccount {
@@ -34,6 +34,8 @@ export class LockAccount {
       const decision = memberActionDecision(actorAccount, target, "lock");
       if (!decision.ok) return decision;
       if (target.lockedAt !== null) return { ok: true, changed: false, revoked: 0 };
+      const lastAdmin = lastAdminDecision(target, "lock", accounts.countUnlockedAdmins());
+      if (!lastAdmin.ok) return lastAdmin;
       const now = clock.now().toISOString();
       accounts.lock(userId, now);
       sessions.deleteExpired(now); // trước, để `revoked` chỉ đếm phiên còn hạn
