@@ -1,6 +1,6 @@
 # 031 — Translator chỉ xem cho member
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (read model `queries/`, route `translator-api.ts`, web `apps/app/web/src/tools/translator/`); dùng cơ chế nền tảng của 030/061 (`projectScopeOf`, `adminOnly`, `requireAdminPage`, `useIsAdmin`, trang chưa được cấp quyền)
 - Context: **Tracking** (read model Inbox, Backlog, trang issue, project đang xem: lọc theo **phạm vi project**; hàm thuần mới ở domain); **Identity & Access** (chỉ gắn `adminOnly` cho thêm hai route, không đổi domain); web shell (`ToolDefinition.bell` chỉ admin) và web translator (ẩn thao tác ghi, màn chưa có board)
 - Cần UI: **có, ít** (ẩn phần tử có sẵn + một trạng thái trống theo mẫu `PageMessage` có sẵn + vài biến thể copy). **Đề xuất không cần Design Artifact** (Câu hỏi 9): copy và `data-testid` chốt ở mục UI bên dưới.
@@ -315,3 +315,5 @@ Không cần Design Artifact (đề xuất, Câu hỏi 9): ẩn phần tử có 
 | 3 Khoá e2e | 2026-12-09 | `e2e/specs/031-translator-member-readonly.spec.ts` 10 test (AC-9…AC-18): 9 đỏ đúng lý do (chưa lọc phạm vi, chưa có `translator-no-board`, `/onboarding` chưa chỉ admin, copy member), AC-12 xanh sẵn (chặn hồi quy). Không đổi harness. Orchestrator duyệt + `pnpm e2e:lock` |
 | 4 Implement | 2026-12-09 | 7 commit (515263f…2f6cfa6). Lệch: member thấy title dòng backlog chỉ có mốc là link mở panel (admin giữ nguyên) |
 | 5 Verify | 2026-12-09 | `pnpm verify` xanh: 2516 unit, 262 e2e |
+| 6 Review | 2026-12-09 | Reviewer APPROVE, không must-fix (rà 24 route, không rò ngoài phạm vi). 4 should-fix + 5 nit đã sửa (README màn hình, test AC-4/AC-7 chặt, `scopedBoardOf`/`seesReadState` vào domain, luật kernel `shared/project-scope.ts` được import từ domain, `rowTitle`). Sửa thêm 2 lỗi hình ảnh orchestrator thấy khi chụp: đường kẻ trống Inbox, cột trống Backlog của member |
+| 7 Đóng | 2026-12-09 | `pnpm verify` xanh: 2519 unit, 262 e2e. Chụp màn thật member (fake :4400, `shots6.cjs`). Ghi nhận lỗi có sẵn ngoài phạm vi: header Backlog chật (nhãn "Tìm issue" sát dòng phụ đề) ở cả admin → ứng viên `/bugfix`. Roadmap 031 ✅. Không PR (rule chiến dịch) |
