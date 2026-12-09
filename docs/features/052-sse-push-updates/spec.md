@@ -352,3 +352,5 @@ Mỗi câu kèm khuyến nghị mặc định để orchestrator chốt.
 | GATE 1 | 2026-12-09 | Orchestrator duyệt theo quyền uỷ campaign share-members: chốt cả 10 câu hỏi mở theo khuyến nghị (gồm relock 006b AC-A8/A9/A15 và 008 AC-28; member nhận tín hiệu `translator.issues` không lọc theo board — chấp nhận, xem lại sau). Spec → approved |
 | 2 Design | 2026-12-09 | Bỏ designer: UI chỉ một khối số liệu trên `/status` (admin), theo khuôn khối có sẵn của trang; chụp màn thật trước khi đóng story |
 | 3 Khoá e2e | 2026-12-09 | 12 test AC-1..AC-12 đỏ đúng lý do (thiếu `/api/events`, harness `/__test__/push/*`); relock 006b AC-A8/A9/A15 + 008 AC-28 (thay chờ nhịp poll bằng `harness.signalChange`). Orchestrator duyệt GATE 3 theo quyền uỷ, chạy `pnpm e2e:lock`. Lưu ý cho implementer: AC-7 ca Host giả chưa kiểm được Playwright có gửi header `Host` hay không |
+| 4 Implement | 2026-12-09 | 4 lượt implementer (c9f80f7…b7ad7a4). Orchestrator bác độ trễ 1,2 s khởi động worker (né `networkidle`), thay bằng relock 052 AC-1/AC-6 chờ `/api` yên (41cfaf7) |
+| 5 Verify | 2026-12-09 | `pnpm verify` xanh: 2597 unit, lock OK (30 file), 274 e2e |
