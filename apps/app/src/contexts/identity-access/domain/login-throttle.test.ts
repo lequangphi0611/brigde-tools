@@ -31,3 +31,18 @@ describe("029 AC-7 hàm quyết định LoginThrottle", () => {
     expect(failTimes(3)).toEqual({ firstFailureAt: T, failures: 3 });
   });
 });
+
+describe("059 AC-2 hàm quyết định tham số hoá", () => {
+  const signup = { maxAttempts: 10, windowMs: 15 * 60 * 1000 };
+  it("giới hạn riêng: chặn ở lần thứ 10, không chặn ở 9", () => {
+    let s: ThrottleState | null = null;
+    for (let i = 0; i < 9; i++) s = recordFailure(s, T, signup);
+    expect(decideThrottle(s, T, signup)).toEqual({ blocked: false });
+    s = recordFailure(s, T, signup);
+    expect(decideThrottle(s, T, signup)).toEqual({ blocked: true, retryAfterSec: 900 });
+    expect(decideThrottle(s, T + signup.windowMs, signup)).toEqual({ blocked: false });
+  });
+  it("mặc định vẫn 5 lần / 15 phút", () => {
+    expect(decideThrottle(failTimes(5), T, undefined)).toMatchObject({ blocked: true });
+  });
+});

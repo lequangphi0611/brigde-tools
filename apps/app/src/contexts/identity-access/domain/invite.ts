@@ -73,3 +73,14 @@ export type StopDecision = { readonly ok: true } | { readonly ok: false; readonl
 export function stopDecision(invite: Pick<Invite, "stoppedAt" | "expiresAt">, nowIso: string): StopDecision {
   return inviteStatusAt(invite, nowIso) === "active" ? { ok: true } : { ok: false, error: "invite_not_active" };
 }
+
+export type SignupUnavailableReason = "unknown" | "stopped" | "expired";
+
+export type SignupDecision = { readonly ok: true } | { readonly ok: false; readonly error: "invite_unavailable"; readonly reason: SignupUnavailableReason };
+
+/** Link có tạo được tài khoản lúc `nowIso` không (059, D-1). `null` = token không khớp link nào. Ra ngoài API chỉ một mã; `reason` chỉ vào log. */
+export function signupDecision(invite: Pick<Invite, "stoppedAt" | "expiresAt"> | null, nowIso: string): SignupDecision {
+  if (invite === null) return { ok: false, error: "invite_unavailable", reason: "unknown" };
+  const status = inviteStatusAt(invite, nowIso);
+  return status === "active" ? { ok: true } : { ok: false, error: "invite_unavailable", reason: status };
+}

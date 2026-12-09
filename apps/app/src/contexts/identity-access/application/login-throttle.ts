@@ -1,5 +1,5 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
-import { activeState, decideThrottle, recordFailure, type ThrottleDecision, type ThrottleState } from "../domain/login-throttle.ts";
+import { activeState, decideThrottle, LOGIN_THROTTLE_LIMIT, recordFailure, SIGNUP_THROTTLE_LIMIT, type ThrottleDecision, type ThrottleLimit, type ThrottleState } from "../domain/login-throttle.ts";
 
 /** Trần số khoá giữ trong bộ nhớ: đầy thì dọn khoá hết hạn, vẫn đầy thì bỏ khoá cũ nhất. */
 export const THROTTLE_MAX_KEYS = 10_000;
@@ -11,6 +11,7 @@ export class LoginThrottle {
   constructor(
     private readonly clock: Clock,
     private readonly maxKeys: number = THROTTLE_MAX_KEYS,
+    private readonly limit: ThrottleLimit = LOGIN_THROTTLE_LIMIT,
   ) {}
 
   static keyOf(usernameKey: string, clientAddress: string): string {
@@ -18,7 +19,7 @@ export class LoginThrottle {
   }
 
   check(key: string): ThrottleDecision {
-    return decideThrottle(this.states.get(key) ?? null, this.clock.now().getTime());
+    return decideThrottle(this.states.get(key) ?? null, this.clock.now().getTime(), this.limit);
   }
 
   /**
@@ -34,7 +35,7 @@ export class LoginThrottle {
 
   recordFailure(key: string): void {
     const now = this.clock.now().getTime();
-    const next = recordFailure(this.states.get(key) ?? null, now);
+    const next = recordFailure(this.states.get(key) ?? null, now, this.limit);
     if (!this.states.has(key) && this.states.size >= this.maxKeys) {
       this.prune(now);
       while (this.states.size >= this.maxKeys) {
@@ -69,6 +70,16 @@ export class LoginThrottle {
   }
 
   private prune(now: number): void {
-    for (const [key, state] of this.states) if (activeState(state, now) === null) this.states.delete(key);
+    for (const [key, state] of this.states) if (activeState(state, now, this.limit) === null) this.states.delete(key);
+  }
+}
+
+/**
+ * Giới hạn tạo tài khoản qua link mời (059, D-5): 10 lần gửi form / 15 phút / địa chỉ client, tính cả lần thành công
+ * (người gọi chỉ `reserve(address)`, không `clear`). Trong bộ nhớ; `reset()` cho `/__test__/reset`.
+ */
+export class SignupThrottle extends LoginThrottle {
+  constructor(clock: Clock, maxKeys: number = THROTTLE_MAX_KEYS) {
+    super(clock, maxKeys, SIGNUP_THROTTLE_LIMIT);
   }
 }

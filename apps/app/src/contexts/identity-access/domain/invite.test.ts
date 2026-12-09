@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkInviteTemplate, expiresAtOf, inviteStatusAt, stopDecision } from "./invite.ts";
+import { checkInviteTemplate, expiresAtOf, inviteStatusAt, signupDecision, stopDecision } from "./invite.ts";
 import type { GrantableTool } from "./tool-access.ts";
 
 const catalog: GrantableTool[] = [
@@ -53,5 +53,19 @@ describe("058 AC-2 hạn dùng, trạng thái, dừng mời", () => {
     expect(stopDecision(inv, T0)).toEqual({ ok: true });
     expect(stopDecision({ ...inv, stoppedAt: T0 }, T0)).toEqual({ ok: false, error: "invite_not_active" });
     expect(stopDecision(inv, "2026-12-18T00:00:00.000Z")).toEqual({ ok: false, error: "invite_not_active" });
+  });
+});
+
+describe("059 AC-1 signupDecision", () => {
+  const inv = { expiresAt: "2026-12-17T01:00:00.000Z", stoppedAt: null };
+  const unavailable = (reason: string) => ({ ok: false, error: "invite_unavailable", reason });
+  it("còn hạn → ok; đúng hạn → expired; đã dừng → stopped; null → unknown", () => {
+    expect(signupDecision(inv, "2026-12-17T00:59:59.999Z")).toEqual({ ok: true });
+    expect(signupDecision(inv, "2026-12-17T01:00:00.000Z")).toEqual(unavailable("expired"));
+    expect(signupDecision({ ...inv, stoppedAt: "2026-12-10T01:00:00.000Z" }, "2026-12-10T02:00:00.000Z")).toEqual(unavailable("stopped"));
+    expect(signupDecision(null, "2026-12-10T01:00:00.000Z")).toEqual(unavailable("unknown"));
+  });
+  it("không hạn, chưa dừng → ok kể cả năm 2099", () => {
+    expect(signupDecision({ expiresAt: null, stoppedAt: null }, "2099-01-01T00:00:00.000Z")).toEqual({ ok: true });
   });
 });
