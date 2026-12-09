@@ -21,7 +21,7 @@ export function ResetConfirm({ member, onClose, onTemporaryPassword, onError }: 
   const bodyId = useId();
 
   return (
-    <Dialog testId="member-reset-group" labelledBy={headingId} describedBy={bodyId} initialFocus={['[data-testid="member-reset-cancel"]']} onDismiss={onClose}>
+    <Dialog testId="member-reset-group" labelledBy={headingId} describedBy={bodyId} initialFocus={['[data-testid="member-reset-cancel"]']} onDismiss={() => (reset.isPending ? undefined : onClose())}>
       <h2 id={headingId} className={`${styles.title} t-title-section`}>{copy.resetTitle(member.username)}</h2>
       <p id={bodyId} className="t-body">{copy.resetBody}</p>
       {member.status === "locked" ? <p className={`${styles.muted} t-meta`} data-testid="member-reset-locked-note">{copy.resetLockedNote}</p> : null}
@@ -47,7 +47,7 @@ export function ResetConfirm({ member, onClose, onTemporaryPassword, onError }: 
         >
           {copy.resetConfirm}
         </Button>
-        <Button variant="secondary" data-testid="member-reset-cancel" onClick={onClose}>{copy.cancel}</Button>
+        <Button variant="secondary" data-testid="member-reset-cancel" disabled={reset.isPending} onClick={onClose}>{copy.cancel}</Button>
       </div>
     </Dialog>
   );

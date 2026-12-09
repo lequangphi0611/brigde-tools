@@ -30,14 +30,17 @@ export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dis
     const show = (): void => {
       if (!el.open) el.showModal();
     };
-    show();
-    for (const selector of initialFocus) {
-      const target = el.querySelector<HTMLElement>(selector);
-      if (target !== null) {
-        target.focus();
-        break;
+    const focusInitial = (): void => {
+      for (const selector of initialFocus) {
+        const target = el.querySelector<HTMLElement>(selector);
+        if (target !== null) {
+          target.focus();
+          break;
+        }
       }
-    }
+    };
+    show();
+    focusInitial();
     const onCancel = (e: Event): void => {
       e.preventDefault();
       if (live.current.dismissible) live.current.onDismiss?.();
@@ -46,6 +49,7 @@ export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dis
     const onClose = (): void => {
       if (!live.current.dismissible && el.isConnected) {
         show();
+        focusInitial();
       }
     };
     el.addEventListener("cancel", onCancel);

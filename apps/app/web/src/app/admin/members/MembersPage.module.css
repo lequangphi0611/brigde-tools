@@ -6,9 +6,11 @@
 .cSource { width: 176px; }
 .cLogin { width: 140px; }
 .cActions { width: 48px; }
-.head th { text-align: left; padding: var(--space-2) var(--space-3); color: var(--ink-muted); border-bottom: 1px solid var(--border); font-weight: 500; }
+.head tr { border-bottom: 1px solid var(--border); }
+.head th { text-align: left; padding: var(--space-2) var(--space-3); color: var(--ink-muted); font-weight: 500; }
 
-@media (max-width: 899px) {
+/* Ngưỡng chuyển thẻ của màn này (cùng giá trị ở MemberRow.module.css): bảng cần ≥ ~1200px để cột Quyền còn đọc được. */
+@media (max-width: 1199px) {
   .table, .table tbody { display: block; }
   .head { display: none; }
 }

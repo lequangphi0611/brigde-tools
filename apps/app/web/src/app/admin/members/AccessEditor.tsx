@@ -41,7 +41,10 @@ export function AccessEditor({ member, onClose, onError }: AccessEditorProps) {
         onError: (e) => {
           setFailed(true);
           const err = e as { status?: number; code?: string };
-          if (err.status === 404 || err.status === 409) onError(err.status, err.code ?? "");
+          if (err.status === 404 || err.status === 409) {
+            onError(err.status, err.code ?? "");
+            onClose();
+          }
         },
       },
     );

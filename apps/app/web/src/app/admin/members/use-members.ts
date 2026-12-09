@@ -5,8 +5,9 @@ import { fetchMembers, membersQueryKey, postLock, postResetPassword, postUnlock,
 
 export function useMembers() {
   const client = useQueryClient();
-  // Tải lại khi quay lại cửa sổ/tab. TanStack Query 5 chỉ nghe `visibilitychange` trên `window` (bỏ `focus`), nên nghe thêm ở đây:
-  // `focus` của cửa sổ và `visibilitychange` của tài liệu (giữ danh sách đúng khi admin sửa ở nơi khác, 033/063).
+  // Tải lại khi quay lại cửa sổ/tab. TanStack Query 5 chỉ nghe `visibilitychange` trên `window` và bỏ `focus`, nên nghe thêm `focus` của cửa sổ
+  // và `visibilitychange` ngay trên tài liệu (sự kiện không bubble lên `window` thì Query bỏ lỡ; e2e 063 AC-11 phát kiểu đó).
+  // Hai đường cùng tải lại là vô hại (invalidate gộp).
   useEffect(() => {
     const reload = (): void => {
       if (document.visibilityState === "visible") void client.invalidateQueries({ queryKey: membersQueryKey });

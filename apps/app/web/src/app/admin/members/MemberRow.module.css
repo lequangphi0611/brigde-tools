@@ -1,6 +1,6 @@
 .row { border-bottom: 1px solid var(--border-subtle); }
 .row:hover, .active { background: var(--surface-1); }
-.row td { padding: var(--space-2) var(--space-3); vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+.row td { padding: var(--space-2) var(--space-3); vertical-align: top; text-align: left; overflow-wrap: break-word; }
 .actions { position: relative; text-align: right; }
 .label { display: none; color: var(--ink-muted); }
 .name, .cell, .actions { min-width: 0; }
@@ -14,11 +14,12 @@
 .access { margin: 0; }
 .error { display: flex; align-items: flex-start; gap: var(--space-1); margin: var(--space-1) 0 0; color: var(--status-failed); }
 
-@media (max-width: 899px) {
+/* Cùng ngưỡng với MembersPage.module.css. */
+@media (max-width: 1199px) {
   .row { position: relative; display: block; margin-bottom: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); }
   .row td { display: block; padding: 0; }
   .name { padding-right: 40px; padding-bottom: var(--space-1); }
-  .cell { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); padding-top: var(--space-1); }
+  .row td.cell { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--space-3); padding-top: var(--space-1); }
   .label { display: block; }
   .actions { position: absolute; top: var(--space-2); right: var(--space-2); }
 }

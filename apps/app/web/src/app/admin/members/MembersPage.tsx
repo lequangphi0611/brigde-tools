@@ -51,7 +51,7 @@ export function MembersPage() {
                   <th scope="col" className="t-label">{copy.columns.access}</th>
                   <th scope="col" className="t-label">{copy.columns.source}</th>
                   <th scope="col" className="t-label">{copy.columns.lastLogin}</th>
-                  <th scope="col" className="sr-only">{copy.columns.actions}</th>
+                  <th scope="col"><span className="sr-only">{copy.columns.actions}</span></th>
                 </tr>
               </thead>
               <tbody>

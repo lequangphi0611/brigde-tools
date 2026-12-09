@@ -28,7 +28,8 @@ const items = (menu: HTMLElement | null): HTMLElement[] => (menu === null ? [] :
 export function MenuButton({ idBase, label, open, onOpenChange, buttonTestId, menuTestId, children }: MenuButtonProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const pendingFocus = useRef<number | null>(null);
+  /** Phím mở đang chờ focus mục khi menu hiện (chuột = "Enter": mục đầu). Số mục chỉ biết khi menu đã hiện. */
+  const pendingKey = useRef<string | null>(null);
   const [up, setUp] = useState(false);
   const buttonId = `${idBase}-actions`;
   const menuId = `${idBase}-menu`;
@@ -46,10 +47,11 @@ export function MenuButton({ idBase, label, open, onOpenChange, buttonTestId, me
       const room = menu.parentElement?.getBoundingClientRect();
       if (r.bottom > window.innerHeight && room !== undefined && room.bottom - r.height > 0) setUp(true);
     }
-    if (pendingFocus.current !== null) {
+    if (pendingKey.current !== null) {
       const list = items(menu);
-      list[pendingFocus.current === -1 ? list.length - 1 : pendingFocus.current]?.focus();
-      pendingFocus.current = null;
+      const a = menuOpenKeyAction(pendingKey.current, list.length);
+      if (a !== null) list[a.focus]?.focus();
+      pendingKey.current = null;
     }
   }, [open]);
 
@@ -64,11 +66,9 @@ export function MenuButton({ idBase, label, open, onOpenChange, buttonTestId, me
 
   const onButtonKeyDown = (e: KeyboardEvent): void => {
     if (open) return;
-    const a = menuOpenKeyAction(e.key, 1);
-    if (a === null) return;
+    if (menuOpenKeyAction(e.key, 1) === null) return;
     e.preventDefault();
-    // Số mục chưa biết khi menu đóng: -1 = mục cuối (↑).
-    pendingFocus.current = e.key === "ArrowUp" ? -1 : 0;
+    pendingKey.current = e.key;
     onOpenChange(true);
   };
 
@@ -94,16 +94,17 @@ export function MenuButton({ idBase, label, open, onOpenChange, buttonTestId, me
   };
 
   return (
-    <div className={`${styles.wrap} ${open ? styles.open : ""}`} ref={wrapRef}>
+    <div className={styles.wrap} ref={wrapRef}>
       <IconButton
         id={buttonId}
         label={label}
+        tooltip={false}
         data-testid={buttonTestId}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => {
-          pendingFocus.current = null;
+          pendingKey.current = open ? null : "Enter"; // mở bằng chuột: focus mục đầu (mẫu APG)
           onOpenChange(!open);
         }}
         onKeyDown={onButtonKeyDown}

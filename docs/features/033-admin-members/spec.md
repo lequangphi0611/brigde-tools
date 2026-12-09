@@ -116,6 +116,8 @@ Màn và state cần vẽ (testid đề xuất là hợp đồng cho e2e-writer,
 
 ## UI (GATE 2, duyệt 2026-12-09)
 
+> Bố cục thay bởi 063 (bảng gọn, menu ⋯, hộp thoại): copy và testid giữ; xem `docs/features/063-members-compact-table/spec.md`.
+
 Canvas: https://claude.ai/artifact/BppG6dHS2QueyVLkPbfXRU (gắn "GH Issue Translator Design System"; dùng lại stylesheet + sidebar canvas 058). 14 artboard: Main, AccessEditor, AccessEditor-States, LockUnlock, LockConfirm-NoLink, ResetPassword, Username, Loading, LoadError, OnlySelf, Narrow 720, Dark, Member-NoAccess, Login-Locked.
 
 **Bố cục**

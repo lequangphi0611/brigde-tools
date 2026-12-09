@@ -51,28 +51,38 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
   const lines = accessLines(member.access, (id) => toolDisplayName(registry, id));
   const source = sourceCell(member.source);
   const sessions = sessionsCell(member.activeSessions);
+  useEffect(() => {
+    if (unlockedNote === "") return;
+    const t = setTimeout(() => setUnlockedNote(""), 5000);
+    return () => clearTimeout(t);
+  }, [unlockedNote]);
   const dialogOpen = panel !== null || temporaryPassword !== undefined;
 
   const focusActions = (): void => rowRef.current?.querySelector<HTMLElement>('[data-testid="member-actions"]')?.focus();
   // Hộp đóng (mọi lý do; đặt lại → kết quả không tính vì hộp kết quả mở ngay) → trả focus về nút ⋯; hàng không còn → h1.
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (wasOpen.current && !dialogOpen && !gone.current) focusActions();
+    if (wasOpen.current && !dialogOpen) {
+      if (gone.current) focusHeading();
+      else focusActions();
+    }
     wasOpen.current = dialogOpen;
   }, [dialogOpen]);
 
+  const focusHeading = (): void => document.querySelector<HTMLElement>("h1")?.focus();
   const close = (): void => setPanel(null);
   const fail = (status: number, code: string): void => {
     setRowError(rowErrorText(status, code));
     if (status === 404 || code === "member_not_found") {
-      gone.current = true;
-      document.querySelector<HTMLElement>("h1")?.focus();
+      gone.current = true; // hộp đang mở sẽ đóng ngay sau đó, effect ở trên đưa focus về h1
+      if (!dialogOpen) focusHeading();
     }
   };
 
   const choose = (item: MemberMenuItem): void => {
     onMenuOpenChange(member.id, false);
     setRowError(null);
+    setUnlockedNote("");
     if (item === "edit-access") setPanel("access");
     else if (item === "edit-username") setPanel("username");
     else if (item === "reset-password") setPanel("reset");
