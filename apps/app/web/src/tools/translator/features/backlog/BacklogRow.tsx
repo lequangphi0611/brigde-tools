@@ -31,7 +31,9 @@ interface BacklogRowProps {
 export function BacklogRow({ row, now, search, panelCurrent, pending, busy, failure, onLoad }: BacklogRowProps) {
   const isAdmin = useIsAdmin();
   const titleId = useId();
-  const title = rowTitle(row);
+  const rawTitle = rowTitle(row);
+  // Member không có nút "Tải nội dung" (031): dòng chỉ có mốc vẫn mở được panel để thấy "chưa tải nội dung".
+  const title = rawTitle.kind === "plain" && !isAdmin ? ({ kind: "link", vi: null, ja: rawTitle.ja } as const) : rawTitle;
   const ref = rowRef(row);
   const copy = failure ? loadErrorCopy(failure.code, failure.reason, hostOfUrl(row.url ?? "")) : null;
   const fullTitle = title.kind === "no-card" ? undefined : title.kind === "link" && title.vi !== null ? `${title.vi}\n${title.ja}` : title.ja;
