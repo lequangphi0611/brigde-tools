@@ -3,7 +3,7 @@ import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "../../shared/ui/Button.tsx";
 import { Notice } from "../../shared/ui/Notice.tsx";
-import { deleteSession, putPassword, sessionQueryKey, type SessionDto } from "./api.ts";
+import { deleteSession, putPassword, sessionQueryKey, setAnonymous, type SessionDto } from "./api.ts";
 import { AuthPage } from "./AuthPage.tsx";
 import { FormErrorNotice } from "./FormError.tsx";
 import { passwordChangeServerError, validateForcedChange, type FormError } from "./identity-copy.ts";
@@ -60,7 +60,7 @@ export function ChangePasswordPage() {
     const result = await deleteSession();
     setLoggingOut(false);
     if (!result.ok && result.status !== 401) return;
-    client.setQueryData<SessionDto>(sessionQueryKey, { state: "anonymous" });
+    setAnonymous(client);
     router.history.push("/login");
     window.setTimeout(() => client.clear(), 0);
   };

@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useMatchRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { IconLogout, IconUser } from "../../shared/ui/Icons.tsx";
-import { deleteSession, sessionQueryKey, type SessionDto } from "./api.ts";
+import { deleteSession, setAnonymous } from "./api.ts";
 import { useSession } from "./use-session.ts";
 import styles from "./UserBlock.module.css";
 
@@ -27,7 +27,7 @@ export function UserBlock({ pushRight = false }: { readonly pushRight?: boolean 
     setBusy(false);
     // 401 coi như đã đăng xuất; lỗi mạng ở lại.
     if (!result.ok && result.status !== 401) return;
-    client.setQueryData<SessionDto>(sessionQueryKey, { state: "anonymous" });
+    setAnonymous(client);
     router.history.push("/login");
     window.setTimeout(() => client.clear(), 0);
   };
