@@ -20,10 +20,10 @@
 | 10 | 062 | /feature | ✅ | 96744c7 |
 | 11 | 031 | /feature | ✅ | 0eb28e4 |
 | 12 | 052 | /feature | ✅ | 0ef9169 |
-| 13 | 032 | /feature | chờ | |
+| 13 | 032 | /feature | đang làm | |
 
 ## Hẹn kế
-2026-12-09 23:27 UTC (06:27 VN 10/12) · trig_01UtfGKu5jouANP8T3BFZVCk · `/campaign resume share-members`
+Không hẹn — user yêu cầu chạy 032 ngay (2026-12-09 22:00 UTC).
 
 ## Cần user xác nhận cuối chiến dịch
 - 033: relock e2e AC-16 (chỉ thêm fixture harness).
