@@ -3,7 +3,7 @@
 - Quyền uỷ: toàn bộ — orchestrator tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock`.
 - Khoảng chờ giữa story: 90 phút (giãn mức dùng)
 - Nhánh: claude/ecstatic-ritchie-q8jqkf · PR: không; cuối chiến dịch hỏi gộp/tách
-- Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi ngoài quyền uỷ; tới 032 khi bảng kiểm Windows chưa chạy.
+- Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi ngoài quyền uỷ; (user bỏ điều kiện bảng kiểm Windows trước 032, 2026-12-09).
 
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
@@ -20,10 +20,10 @@
 | 10 | 062 | /feature | ✅ | 96744c7 |
 | 11 | 031 | /feature | ✅ | 0eb28e4 |
 | 12 | 052 | /feature | ✅ | 0ef9169 |
-| 13 | 032 | /feature | chờ (cần user: bảng kiểm Windows) | |
+| 13 | 032 | /feature | chờ | |
 
 ## Hẹn kế
-Không hẹn — dừng ở 032 chờ user chạy bảng kiểm Windows gom; xong thì gõ `/campaign resume share-members`.
+2026-12-09 23:27 UTC (06:27 VN 10/12) · trig_01UtfGKu5jouANP8T3BFZVCk · `/campaign resume share-members`
 
 ## Cần user xác nhận cuối chiến dịch
 - 033: relock e2e AC-16 (chỉ thêm fixture harness).
@@ -38,5 +38,7 @@ Không hẹn — dừng ở 032 chờ user chạy bảng kiểm Windows gom; xon
 - 052: chốt 10 câu hỏi mở theo khuyến nghị — poll dự phòng 60/30 s ("Poll đang trễ" chậm tới 60 s); member nhận tín hiệu `translator.issues` không lọc theo board (chỉ tên chủ đề); giới hạn 10/người, 100 tổng; không chỉ báo mất kết nối; bỏ designer; ADR-0037 Accepted.
 - 052: hồi quy chập chờn 061 AC-7 → sửa harness (route identity chỉ phát `admin.*`, tinh chỉnh D-9); gia cố "worker giữ phiên cũ khi đổi cookie không qua đăng xuất" để ngỏ, đề xuất story riêng nếu cần.
 
+- 032: user bỏ điều kiện "bảng kiểm Windows gom qua trước 032"; orchestrator làm 032 với bind mặc định vẫn 127.0.0.1, ghi bảng kiểm thành khuyến nghị trước khi bật LAN trong README vận hành.
+
 ## Việc user phải làm tay
-- Bảng kiểm Windows gom: 029 AC-30, 030 AC-22, 058 AC-24, 060 AC-23, 059 AC-23, 033 AC-25 (+063: Escape hai lần, Tab trong hộp thoại, font Segoe), 052 AC-20 (antivirus buffer SSE, restart/deploy tự nối lại, nhiều tab một kết nối) — trước 032.
+- Bảng kiểm Windows gom: 029 AC-30, 030 AC-22, 058 AC-24, 060 AC-23, 059 AC-23, 033 AC-25 (+063: Escape hai lần, Tab trong hộp thoại, font Segoe), 052 AC-20 (antivirus buffer SSE, restart/deploy tự nối lại, nhiều tab một kết nối) — không còn chặn 032 (user bỏ); nên chạy trước khi bật LAN thật.
