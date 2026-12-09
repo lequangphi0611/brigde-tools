@@ -327,3 +327,18 @@ describe("058 AC-3 migration 0015 invite-links", () => {
     expect(tables.map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
   });
 });
+
+describe("060 AC-2 migration 0016 password-reset", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 15: hàng cũ có must_change_password = 0, user_version = 16, CHECK 0/1", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(15));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    expect(runMigrations(db, upTo(16))).toEqual([16]);
+    expect(db.schemaVersion()).toBe(16);
+    expect(db.raw.prepare("SELECT must_change_password AS m FROM user_account").get()).toEqual({ m: 0 });
+    expect(() => db.raw.prepare("UPDATE user_account SET must_change_password = 2").run()).toThrow(/CHECK/);
+  });
+});

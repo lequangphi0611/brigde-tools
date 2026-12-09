@@ -20,6 +20,10 @@ export interface UserAccountRepository {
   findById(id: UserId): UserAccount | null;
   /** Ghi `lastLoginAt`. */
   recordLogin(id: UserId, at: string): void;
-  /** Đổi chuỗi băm và `passwordChangedAt`. */
+  /** Đổi chuỗi băm và `passwordChangedAt`; tắt `mustChangePassword`. */
   changePassword(id: UserId, passwordHash: string, at: string): void;
+  /** Đặt lại (060): ghi chuỗi băm, `passwordChangedAt = at`, bật `mustChangePassword`. */
+  resetPassword(id: UserId, passwordHash: string, at: string): void;
+  /** Mọi tài khoản theo `id` tăng dần. */
+  list(): UserAccount[];
 }

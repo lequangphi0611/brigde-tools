@@ -11,6 +11,8 @@ export interface UserAccount {
   readonly createdAt: string;
   readonly passwordChangedAt: string;
   readonly lastLoginAt: string | null;
+  /** Buộc đổi mật khẩu ở lần đăng nhập kế tiếp (060): bật khi đặt lại, tắt khi tự đổi mật khẩu. */
+  readonly mustChangePassword: boolean;
 }
 
 export interface Session {

@@ -31,6 +31,11 @@ export class SqliteSessionRepository implements SessionRepository {
     return Number(this.db.raw.prepare("DELETE FROM user_session WHERE user_id = ?").run(userId).changes);
   }
 
+  countActiveByUser(now: string): Map<UserId, number> {
+    const rows = this.db.raw.prepare("SELECT user_id, count(*) AS n FROM user_session WHERE expires_at > ? GROUP BY user_id").all(now) as Array<{ user_id: number; n: number }>;
+    return new Map(rows.map((r) => [r.user_id, r.n]));
+  }
+
   deleteExpired(now: string): number {
     return Number(this.db.raw.prepare("DELETE FROM user_session WHERE expires_at <= ?").run(now).changes);
   }

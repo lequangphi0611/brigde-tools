@@ -11,6 +11,7 @@ interface Row {
   created_at: string;
   password_changed_at: string;
   last_login_at: string | null;
+  must_change_password: number;
 }
 
 const toAccount = (r: Row): UserAccount => ({
@@ -22,6 +23,7 @@ const toAccount = (r: Row): UserAccount => ({
   createdAt: r.created_at,
   passwordChangedAt: r.password_changed_at,
   lastLoginAt: r.last_login_at,
+  mustChangePassword: r.must_change_password === 1,
 });
 
 export class SqliteUserAccountRepository implements UserAccountRepository {
@@ -44,6 +46,7 @@ export class SqliteUserAccountRepository implements UserAccountRepository {
       createdAt: account.createdAt,
       passwordChangedAt: account.createdAt,
       lastLoginAt: null,
+      mustChangePassword: false,
     };
   }
 
@@ -62,6 +65,14 @@ export class SqliteUserAccountRepository implements UserAccountRepository {
   }
 
   changePassword(id: UserId, passwordHash: string, at: string): void {
-    this.db.raw.prepare("UPDATE user_account SET password_hash = ?, password_changed_at = ? WHERE id = ?").run(passwordHash, at, id);
+    this.db.raw.prepare("UPDATE user_account SET password_hash = ?, password_changed_at = ?, must_change_password = 0 WHERE id = ?").run(passwordHash, at, id);
+  }
+
+  resetPassword(id: UserId, passwordHash: string, at: string): void {
+    this.db.raw.prepare("UPDATE user_account SET password_hash = ?, password_changed_at = ?, must_change_password = 1 WHERE id = ?").run(passwordHash, at, id);
+  }
+
+  list(): UserAccount[] {
+    return (this.db.raw.prepare("SELECT * FROM user_account ORDER BY id").all() as unknown as Row[]).map(toAccount);
   }
 }

@@ -24,7 +24,7 @@ describe("029 AC-4 SqliteUserAccountRepository + SqliteSessionRepository", () =>
   it("thêm, đọc theo khoá và id, đếm", () => {
     expect(accounts.count()).toBe(0);
     const a = accounts.add(account());
-    expect(a).toEqual({ id: 1, username: "Octo", usernameKey: "octo", role: "admin", passwordHash: "scrypt$x", createdAt: T, passwordChangedAt: T, lastLoginAt: null });
+    expect(a).toEqual({ id: 1, username: "Octo", usernameKey: "octo", role: "admin", passwordHash: "scrypt$x", createdAt: T, passwordChangedAt: T, lastLoginAt: null, mustChangePassword: false });
     expect(accounts.findByUsernameKey("octo")).toEqual(a);
     expect(accounts.findById(1)).toEqual(a);
     expect(accounts.findByUsernameKey("khac")).toBeNull();
@@ -43,6 +43,25 @@ describe("029 AC-4 SqliteUserAccountRepository + SqliteSessionRepository", () =>
     accounts.recordLogin(1, "2026-12-02T00:00:00.000Z");
     accounts.changePassword(1, "scrypt$y", "2026-12-03T00:00:00.000Z");
     expect(accounts.findById(1)).toMatchObject({ lastLoginAt: "2026-12-02T00:00:00.000Z", passwordHash: "scrypt$y", passwordChangedAt: "2026-12-03T00:00:00.000Z", createdAt: T });
+  });
+
+  it("060 AC-2 resetPassword bật cờ, changePassword tắt, list theo id, countActiveByUser", () => {
+    accounts.add(account());
+    accounts.add(account({ username: "B", usernameKey: "b", role: "member" }));
+    const at = "2026-12-05T00:00:00.000Z";
+    accounts.resetPassword(1, "scrypt$new", at);
+    expect(accounts.findById(1)).toMatchObject({ passwordHash: "scrypt$new", passwordChangedAt: at, mustChangePassword: true });
+    expect(accounts.findById(2)?.mustChangePassword).toBe(false);
+    accounts.changePassword(1, "scrypt$other", "2026-12-06T00:00:00.000Z");
+    expect(accounts.findById(1)?.mustChangePassword).toBe(false);
+    expect(accounts.list().map((a) => a.id)).toEqual([1, 2]);
+
+    const now = "2026-12-10T00:00:00.000Z";
+    sessions.add({ tokenHash: "a", userId: 1, createdAt: T, expiresAt: "2026-12-11T00:00:00.000Z" });
+    sessions.add({ tokenHash: "b", userId: 1, createdAt: T, expiresAt: "2026-12-12T00:00:00.000Z" });
+    sessions.add({ tokenHash: "c", userId: 1, createdAt: T, expiresAt: now });
+    sessions.add({ tokenHash: "d", userId: 2, createdAt: T, expiresAt: "2026-12-09T00:00:00.000Z" });
+    expect(sessions.countActiveByUser(now)).toEqual(new Map([[1, 2]]));
   });
 
   it("phiên: lưu băm (không có token), đọc, xoá một, xoá mọi phiên của tài khoản", () => {
