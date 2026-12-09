@@ -98,6 +98,14 @@ import { LoginThrottle, SignupThrottle } from "./contexts/identity-access/applic
 import type { PasswordHasher } from "./contexts/identity-access/application/password-hasher.port.ts";
 import { ReadUserAccess } from "./contexts/identity-access/application/read-user-access.ts";
 import { SetUserAccess } from "./contexts/identity-access/application/set-user-access.ts";
+import { ChangeUsername } from "./contexts/identity-access/application/change-username.ts";
+import { ListMembers } from "./contexts/identity-access/application/list-members.ts";
+import { LockAccount, UnlockAccount } from "./contexts/identity-access/application/lock-account.ts";
+import { ResetMemberPassword } from "./contexts/identity-access/application/reset-member-password.ts";
+import { ResetPassword } from "./contexts/identity-access/application/reset-password.ts";
+import { SetMemberAccess } from "./contexts/identity-access/application/set-member-access.ts";
+import { CryptoTemporaryPasswords } from "./contexts/identity-access/infrastructure/crypto-temporary-passwords.ts";
+import type { MemberApiDeps } from "./server/identity/member-api.ts";
 import { CreateInvite, ListGrantableTools, ListInvites, StopInvite } from "./contexts/identity-access/application/invites.ts";
 import { CryptoInviteTokens } from "./contexts/identity-access/infrastructure/crypto-invite-tokens.ts";
 import { SqliteInviteRepository } from "./contexts/identity-access/infrastructure/sqlite-invite-repository.ts";
@@ -156,6 +164,8 @@ export interface Deps extends TranslatorApiDeps {
   invites: InviteApiDeps;
   /** Route công khai tạo tài khoản qua link mời (059). */
   inviteSignup: InviteSignupApiDeps;
+  /** Màn Thành viên của khu Quản trị (033). */
+  members: MemberApiDeps;
   /** Thông tin bản dựng hiện ở `GET /api/health` (029, D-11); fake đọc từ holder của harness mỗi lần. */
   buildInfo: () => BuildInfo;
   translator: Translator;
@@ -221,6 +231,7 @@ export interface WiredIdentity {
   api: IdentityApiDeps;
   invites: InviteApiDeps;
   inviteSignup: InviteSignupApiDeps;
+  members: MemberApiDeps;
   accounts: UserAccountRepository;
   sessions: SessionRepository;
   tokens: SessionTokens;
@@ -281,7 +292,20 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     clientAddress: api.clientAddress,
     log: w.log,
   };
-  return { api, invites, inviteSignup, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
+  const members: MemberApiDeps = {
+    listMembers: new ListMembers({ accounts, sessions, invites: inviteDeps.invites, access: userAccess, projects: inviteDeps.projects, unitOfWork: w.unitOfWork, clock: w.clock }),
+    setMemberAccess: new SetMemberAccess({ accounts, access: userAccess, unitOfWork: w.unitOfWork, clock: w.clock, catalog: GRANTABLE_TOOLS }),
+    lockAccount: new LockAccount(base),
+    unlockAccount: new UnlockAccount(base),
+    resetMemberPassword: new ResetMemberPassword({
+      accounts,
+      // Mật khẩu tạm thật ở cả hai nhánh (033, D-5): không phải hệ ngoài; e2e đọc mật khẩu từ UI. Harness 060 giữ `FixedTemporaryPasswords` riêng.
+      resetPassword: new ResetPassword({ ...base, temporaryPasswords: new CryptoTemporaryPasswords() }),
+    }),
+    changeUsername: new ChangeUsername({ accounts, unitOfWork: w.unitOfWork }),
+    log: w.log,
+  };
+  return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
 }
 
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
@@ -532,6 +556,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       identity: wiredIdentity.api,
       invites: wiredIdentity.invites,
       inviteSignup: wiredIdentity.inviteSignup,
+      members: wiredIdentity.members,
       buildInfo: () => harnessBuildInfo.get(),
       translator,
       github,
@@ -641,6 +666,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     identity: wiredIdentity.api,
     invites: wiredIdentity.invites,
     inviteSignup: wiredIdentity.inviteSignup,
+    members: wiredIdentity.members,
     buildInfo: () => buildInfo,
     translator,
     github,

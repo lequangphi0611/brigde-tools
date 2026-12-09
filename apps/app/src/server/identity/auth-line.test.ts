@@ -28,6 +28,15 @@ describe("029 AC-17 dòng [auth]", () => {
     expect(authLine.inviteSignupFail("stopped", 3, "10.0.0.5")).toBe("[auth] INVITE_SIGNUP_FAIL reason=stopped invite=3 from=10.0.0.5");
     expect(authLine.inviteSignupFail("too_many_attempts", null, "10.0.0.5")).toBe("[auth] INVITE_SIGNUP_FAIL reason=too_many_attempts invite=- from=10.0.0.5");
   });
+  it("033 dòng của màn Thành viên: chỉ id", () => {
+    expect(authLine.memberAccessSet(5, 1, ["translator"], 2)).toBe("[auth] MEMBER_ACCESS_SET user=5 by=1 tools=translator projects=2");
+    expect(authLine.memberAccessSet(5, 1, [], 0)).toBe("[auth] MEMBER_ACCESS_SET user=5 by=1 tools=- projects=0");
+    expect(authLine.accountLocked(5, 1, 2)).toBe("[auth] ACCOUNT_LOCKED user=5 by=1 revoked=2");
+    expect(authLine.accountUnlocked(5, 1)).toBe("[auth] ACCOUNT_UNLOCKED user=5 by=1");
+    expect(authLine.passwordResetBy(5, 1, 2)).toBe("[auth] PASSWORD_RESET user=5 by=1 revoked=2");
+    expect(authLine.usernameChanged(5, 1)).toBe("[auth] USERNAME_CHANGED user=5 by=1");
+    expect(authLine.loginFail("account_locked", "10.0.0.5")).toBe("[auth] LOGIN_FAIL reason=account_locked from=10.0.0.5");
+  });
   it("STATE: chưa có tài khoản kèm gợi ý /setup; có thì đếm", () => {
     expect(authLine.state(0, 4317)).toMatch(/^\[auth\] STATE setup_required .*http:\/\/localhost:4317\/setup/);
     expect(authLine.state(3, 4317)).toBe("[auth] STATE ready accounts=3");

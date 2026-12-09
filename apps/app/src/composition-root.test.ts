@@ -694,6 +694,23 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     a.deps.storage.close();
   });
 
+  it("033 AC-12 nhánh thật dựng MemberApiDeps; GET /api/admin/members với phiên admin → 200", async () => {
+    const a = bootNoProject();
+    expect(a.deps.members.listMembers).toBeDefined();
+    expect(a.deps.members.resetMemberPassword).toBeDefined();
+    const setup = await a.deps.identity.setUp.setUp("octo-cat", "mat-khau-admin-1");
+    if (!setup.ok) throw new Error("setup");
+    const res = await createApp(a.deps).request("/api/admin/members", { headers: { cookie: `${a.deps.identity.cookieName}=${setup.sessionToken}` } }, { incoming: { socket: { remoteAddress: "127.0.0.1" } } });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { members: Array<{ username: string; role: string }> };
+    expect(body.members).toMatchObject([{ username: "octo-cat", role: "admin" }]);
+    // đặt lại mật khẩu dùng CryptoTemporaryPasswords: member thật, mật khẩu tạm dạng xxxx-xxxx-xxxx-xxxx
+    const m = a.deps.storage.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('bob', 'bob', 'member', 'h', 't', 't')").run();
+    const reset = await a.deps.members.resetMemberPassword.reset(1, Number(m.lastInsertRowid));
+    expect(reset).toMatchObject({ ok: true, temporaryPassword: expect.stringMatching(/^[a-z0-9]{4}(-[a-z0-9]{4}){3}$/) });
+    a.deps.storage.close();
+  });
+
   it("AC-4: onListening in đúng một dòng IDLE, không gọi gh scan/details, không PollRecord, hẹn giờ không chạy gì; shutdown exit 0", async () => {
     const a = bootNoProject();
     const scan = vi.spyOn(a.deps.github, "scanProject");

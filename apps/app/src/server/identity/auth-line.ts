@@ -9,6 +9,14 @@ export const authLine = {
   passwordChanged: (userId: number, revoked: number, forced = false): string => `[auth] PASSWORD_CHANGED user=${userId} revoked=${revoked}${forced ? " forced=1" : ""}`,
   /** Chỉ harness fake (060): không in mật khẩu tạm. */
   passwordReset: (userId: number, revoked: number): string => `[auth] PASSWORD_RESET user=${userId} by=harness revoked=${revoked}`,
+  /** Màn Thành viên (033): không mật khẩu tạm. */
+  passwordResetBy: (userId: number, by: number, revoked: number): string => `[auth] PASSWORD_RESET user=${userId} by=${by} revoked=${revoked}`,
+  /** Màn Thành viên (033): chỉ id, không username, không id project. */
+  memberAccessSet: (userId: number, by: number, tools: readonly string[], projects: number): string =>
+    `[auth] MEMBER_ACCESS_SET user=${userId} by=${by} tools=${tools.length > 0 ? tools.join(",") : "-"} projects=${projects}`,
+  accountLocked: (userId: number, by: number, revoked: number): string => `[auth] ACCOUNT_LOCKED user=${userId} by=${by} revoked=${revoked}`,
+  accountUnlocked: (userId: number, by: number): string => `[auth] ACCOUNT_UNLOCKED user=${userId} by=${by}`,
+  usernameChanged: (userId: number, by: number): string => `[auth] USERNAME_CHANGED user=${userId} by=${by}`,
   passwordFail: (userId: number, reason: "wrong_current_password" | "too_many_attempts"): string => `[auth] PASSWORD_FAIL user=${userId} reason=${reason}`,
   /** Link mời (058): không token, không URL, không id project. */
   inviteCreated: (inviteId: number, by: number, tools: readonly string[], projects: number, expiresAt: string | null): string =>
