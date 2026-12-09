@@ -98,6 +98,7 @@ import { LoginThrottle, SignupThrottle } from "./contexts/identity-access/applic
 import type { PasswordHasher } from "./contexts/identity-access/application/password-hasher.port.ts";
 import { ReadUserAccess } from "./contexts/identity-access/application/read-user-access.ts";
 import { SetUserAccess } from "./contexts/identity-access/application/set-user-access.ts";
+import { ChangeRole } from "./contexts/identity-access/application/change-role.ts";
 import { ChangeUsername } from "./contexts/identity-access/application/change-username.ts";
 import { ListMembers } from "./contexts/identity-access/application/list-members.ts";
 import { LockAccount, UnlockAccount } from "./contexts/identity-access/application/lock-account.ts";
@@ -303,6 +304,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
       resetPassword: new ResetPassword({ ...base, temporaryPasswords: new CryptoTemporaryPasswords() }),
     }),
     changeUsername: new ChangeUsername({ accounts, unitOfWork: w.unitOfWork }),
+    changeRole: new ChangeRole({ accounts, access: userAccess, unitOfWork: w.unitOfWork, clock: w.clock }),
     log: w.log,
   };
   return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };

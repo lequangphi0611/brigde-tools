@@ -17,6 +17,8 @@ export const authLine = {
   accountLocked: (userId: number, by: number, revoked: number): string => `[auth] ACCOUNT_LOCKED user=${userId} by=${by} revoked=${revoked}`,
   accountUnlocked: (userId: number, by: number): string => `[auth] ACCOUNT_UNLOCKED user=${userId} by=${by}`,
   usernameChanged: (userId: number, by: number): string => `[auth] USERNAME_CHANGED user=${userId} by=${by}`,
+  /** Đổi vai trò (062): chỉ id và vai trò, không số quyền bị xoá. */
+  roleChanged: (userId: number, by: number, from: "admin" | "member", to: "admin" | "member"): string => `[auth] ROLE_CHANGED user=${userId} by=${by} from=${from} to=${to}`,
   passwordFail: (userId: number, reason: "wrong_current_password" | "too_many_attempts"): string => `[auth] PASSWORD_FAIL user=${userId} reason=${reason}`,
   /** Link mời (058): không token, không URL, không id project. */
   inviteCreated: (inviteId: number, by: number, tools: readonly string[], projects: number, expiresAt: string | null): string =>

@@ -35,6 +35,7 @@ describe("029 AC-17 dòng [auth]", () => {
     expect(authLine.accountUnlocked(5, 1)).toBe("[auth] ACCOUNT_UNLOCKED user=5 by=1");
     expect(authLine.passwordResetBy(5, 1, 2)).toBe("[auth] PASSWORD_RESET user=5 by=1 revoked=2");
     expect(authLine.usernameChanged(5, 1)).toBe("[auth] USERNAME_CHANGED user=5 by=1");
+    expect(authLine.roleChanged(5, 1, "member", "admin")).toBe("[auth] ROLE_CHANGED user=5 by=1 from=member to=admin");
     expect(authLine.loginFail("account_locked", "10.0.0.5")).toBe("[auth] LOGIN_FAIL reason=account_locked from=10.0.0.5");
   });
   it("STATE: chưa có tài khoản kèm gợi ý /setup; có thì đếm", () => {

@@ -191,3 +191,87 @@ describe("033 AC-10 dòng [auth] của thao tác quản trị", () => {
     expect(lines[0]).toMatch(/^\[auth\] LOGIN_FAIL reason=account_locked from=\S+$/);
   });
 });
+
+describe("062 AC-9 API đổi vai trò", () => {
+  const role = (id: number | string, body: unknown, cookie?: string) => call("PUT", `/api/admin/members/${id}/role`, { body, ...(cookie ? { cookie } : {}) });
+
+  it("nâng member → admin/full; hạ admin → member/không tool", async () => {
+    const m = await member("Octo-Cat");
+    await grant("Octo-Cat");
+    const b = await member("boss-two", "admin");
+    let res = await role(m, { role: "admin" });
+    expect(res.status).toBe(200);
+    expect((await json(res)).member).toMatchObject({ id: m, role: "admin", access: { kind: "full" } });
+    res = await role(b, { role: "member" });
+    expect(res.status).toBe(200);
+    expect((await json(res)).member).toMatchObject({ id: b, role: "member", access: { kind: "granted", tools: [] } });
+  });
+
+  it("đầu vào sai → 400; :id sai / không có → 404; chính mình → 409", async () => {
+    const m = await member("Octo-Cat");
+    for (const body of [{ role: "owner" }, { role: "admin", x: 1 }, {}]) {
+      const res = await role(m, body);
+      expect([res.status, await res.json()]).toEqual([400, { error: "invalid_input" }]);
+    }
+    const bad = await app.request(`/api/admin/members/${m}/role`, { method: "PUT", headers: { ...JSON_HEADERS, cookie: cookieOf(DEFAULT_SESSION_TOKEN) }, body: "{khong json" });
+    expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_input" }]);
+    for (const id of ["abc", "999"]) {
+      const res = await role(id, { role: "admin" });
+      expect([res.status, await res.json()]).toEqual([404, { error: "member_not_found" }]);
+    }
+    const self = (await json(await call("GET", "/api/admin/members"))).members[0].id;
+    const res = await role(self, { role: "member" });
+    expect([res.status, await res.json()]).toEqual([409, { error: "cannot_target_self" }]);
+  });
+
+  it("last_admin → 409; actor_not_admin → 403 forbidden (mọi route ghi)", async () => {
+    const m = await member("Octo-Cat");
+    for (const [error, status, expected] of [["last_admin", 409, "last_admin"], ["actor_not_admin", 403, "forbidden"]] as const) {
+      const stub = { ...deps.members, changeRole: { change: () => ({ ok: false, error }) } } as unknown as Deps["members"];
+      const stubbed = createApp({ ...deps, members: stub });
+      const res = await stubbed.request(`/api/admin/members/${m}/role`, { method: "PUT", headers: { ...JSON_HEADERS, cookie: cookieOf(DEFAULT_SESSION_TOKEN) }, body: JSON.stringify({ role: "admin" }) });
+      expect([res.status, await res.json()]).toEqual([status, { error: expected }]);
+    }
+    const lockStub = { ...deps.members, lockAccount: { lock: () => ({ ok: false, error: "last_admin" }) } } as unknown as Deps["members"];
+    const res = await createApp({ ...deps, members: lockStub }).request(`/api/admin/members/${m}/lock`, { method: "POST", headers: { ...JSON_HEADERS, cookie: cookieOf(DEFAULT_SESSION_TOKEN) }, body: "{}" });
+    expect([res.status, await res.json()]).toEqual([409, { error: "last_admin" }]);
+  });
+
+  it("khoá, đặt lại mật khẩu admin khác → 200; sửa quyền admin khác → 409 target_is_admin", async () => {
+    const b = await member("boss-two", "admin");
+    expect((await call("POST", `/api/admin/members/${b}/lock`, { body: {} })).status).toBe(200);
+    expect((await call("POST", `/api/admin/members/${b}/reset-password`, { body: {} })).status).toBe(200);
+    const res = await call("PUT", `/api/admin/members/${b}/access`, { body: { tools: [] } });
+    expect([res.status, await res.json()]).toEqual([409, { error: "target_is_admin" }]);
+  });
+
+  it("member gọi → 403 forbidden ở cổng; role không đổi", async () => {
+    const m = await member("Octo-Cat");
+    const res = await role(m, { role: "admin" }, await sessionOf("Octo-Cat"));
+    expect([res.status, await res.json()]).toEqual([403, { error: "forbidden" }]);
+    expect((await json(await call("GET", "/api/admin/members"))).members.find((x: { id: number }) => x.id === m).role).toBe("member");
+  });
+});
+
+describe("062 AC-10 log ROLE_CHANGED", () => {
+  it("chỉ khi đổi; không in khi no-op hoặc bị từ chối", async () => {
+    const m = await member("Octo-Cat");
+    const b = await member("boss-two", "admin");
+    const self = (await json(await call("GET", "/api/admin/members"))).members[0].id;
+    lines.length = 0;
+    const put = (id: number, r: string) => call("PUT", `/api/admin/members/${id}/role`, { body: { role: r } });
+    await put(m, "admin");
+    await put(m, "admin"); // không đổi
+    await put(b, "member");
+    await put(self, "member"); // cannot_target_self
+    await call("POST", `/api/admin/members/${b}/lock`, { body: {} });
+    await call("POST", `/api/admin/members/${b}/reset-password`, { body: {} });
+    expect(lines).toEqual([
+      `[auth] ROLE_CHANGED user=${m} by=${self} from=member to=admin`,
+      `[auth] ROLE_CHANGED user=${b} by=${self} from=admin to=member`,
+      `[auth] ACCOUNT_LOCKED user=${b} by=${self} revoked=0`,
+      expect.stringMatching(new RegExp(`^\\[auth\\] PASSWORD_RESET user=${b} by=${self} revoked=0$`)),
+    ]);
+    for (const secret of ["Octo-Cat", "boss-two", PASSWORD, "scrypt$"]) expect(lines.join("\n")).not.toContain(secret);
+  });
+});

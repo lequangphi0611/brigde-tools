@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { z } from "zod";
+import type { ChangeRole } from "../../contexts/identity-access/application/change-role.ts";
 import type { ChangeUsername } from "../../contexts/identity-access/application/change-username.ts";
 import type { ListMembers, MemberView } from "../../contexts/identity-access/application/list-members.ts";
 import type { LockAccount, UnlockAccount } from "../../contexts/identity-access/application/lock-account.ts";
@@ -17,12 +18,14 @@ export interface MemberApiDeps {
   readonly unlockAccount: UnlockAccount;
   readonly resetMemberPassword: ResetMemberPassword;
   readonly changeUsername: ChangeUsername;
+  readonly changeRole: ChangeRole;
   /** In một dòng `[auth]`. */
   readonly log: (line: string) => void;
 }
 
 const emptySchema = z.object({}).strict();
 const accessSchema = z.object({ tools: z.array(z.object({ tool: z.string(), projects: z.array(z.string()).optional() }).strict()) }).strict();
+const roleSchema = z.object({ role: z.enum(["admin", "member"]) }).strict();
 const usernameSchema = z.object({ username: z.string() }).strict();
 
 /** `MemberDto` = hàng của `ListMembers`: không hash, không token; thời gian ISO UTC. */
@@ -58,7 +61,9 @@ export function registerMemberApi(api: ApiRouter, deps: MemberApiDeps): void {
   };
   const failure = (c: Context, error: string) => {
     if (error === "member_not_found") return c.json({ error }, 404);
-    if (error === "cannot_target_self" || error === "target_is_admin" || error === "username_taken") return c.json({ error }, 409);
+    // Người thao tác không còn là admin (062): cùng mã với cổng phân quyền để web đọc lại phiên (030).
+    if (error === "actor_not_admin") return c.json({ error: "forbidden" }, 403);
+    if (error === "cannot_target_self" || error === "target_is_admin" || error === "username_taken" || error === "last_admin") return c.json({ error }, 409);
     return c.json({ error }, 400);
   };
   /** `:id` hợp lệ = số nguyên dương; khác → null (404 member_not_found). */
@@ -133,6 +138,19 @@ export function registerMemberApi(api: ApiRouter, deps: MemberApiDeps): void {
     const result = deps.changeUsername.change(user.userId, id, body.username);
     if (!result.ok) return failure(c, result.error);
     if (result.changed) deps.log(authLine.usernameChanged(id, user.userId));
+    return respond(c, user.userId, id);
+  });
+
+  api.route("PUT", "/api/admin/members/:id/role", { tool: "admin", access: "write" }, async (c) => {
+    const user = currentUserOf(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    const id = idOf(c);
+    if (id === null) return c.json({ error: "member_not_found" }, 404);
+    const body = await readBody(c, roleSchema);
+    if (!body) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.changeRole.change(user.userId, id, body.role);
+    if (!result.ok) return failure(c, result.error);
+    if (result.changed) deps.log(authLine.roleChanged(id, user.userId, result.from, result.to));
     return respond(c, user.userId, id);
   });
 }
