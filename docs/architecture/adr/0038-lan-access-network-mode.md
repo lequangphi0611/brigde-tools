@@ -21,7 +21,7 @@
 
 **Địa chỉ trong toast khi bật LAN:** (a) giữ `localhost`; (b) dùng địa chỉ LAN như link mời. (b) toast chỉ hiện trên laptop, mở bằng host LAN thì admin mất phiên (cookie theo host) và toast hỏng khi IP đổi → (a).
 
-## Quyết định (đề xuất)
+## Quyết định
 1. **Chế độ mạng** (`NetworkMode`, kernel kỹ thuật `shared/`, hàm thuần): `loopback` (mặc định) hoặc `lan` với danh sách **host LAN được phép**. Đọc từ khoá `lan` của `config.json`: `{ "enabled": boolean (mặc định false), "hosts": string[] }`. `enabled: true` cần 1–10 host; mỗi host là tên DNS/NetBIOS (nhãn `[a-z0-9-]`, không bắt đầu/kết thúc bằng `-`, tối đa 253 ký tự) hoặc IPv4 chấm; chuẩn hoá chữ thường; từ chối loopback (`localhost`, `127.*`), `0.0.0.0`, IPv6, có scheme/cổng/đường dẫn/khoảng trắng/ký tự đại diện, trùng lặp. Sai → `[startup] FAIL config_invalid field=lan…` (exit 2) như mọi lỗi cấu hình, không in giá trị.
 2. **Bind:** `loopback` → `127.0.0.1`; `lan` → `0.0.0.0` (mọi IPv4, gồm cả loopback nên probe và toast không đổi). Không cho cấu hình IP bind tuỳ ý. **Nhánh fake (`APP_ADAPTERS=fake`) luôn bind `127.0.0.1`** bất kể cấu hình, vì nhánh này mount `/__test__`.
 3. **Allowlist `Host`** = hằng loopback của ADR-0014 + host LAN được phép (chỉ khi `lan`). So khớp chính xác hostname (bỏ cổng, không phân biệt hoa thường, không khớp hậu tố). Middleware vẫn chạy trước mọi thứ (cả `/__test__`, file tĩnh, `/api/events`). Không có đường nào cho host LAN đi qua mà không qua cổng phiên: route công khai giữ nguyên danh sách của 029/059 (`/api/health`, `/api/session`, `/api/setup` (loopback mới tạo được), `/api/invites/:token…`), trang `/login`, `/invite/*` chỉ là file tĩnh của SPA.

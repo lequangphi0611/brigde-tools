@@ -14,6 +14,8 @@ export const MAX_LAN_HOSTS = 10;
 /** Phần hostname (chữ thường) của header Host, bỏ cổng. */
 export function hostnameOf(hostHeader: string): string {
   const h = hostHeader.trim().toLowerCase();
+  // Host trùng bị gộp thành "a, b": không phải một hostname hợp lệ.
+  if (/[,\s]/.test(h)) return "";
   if (h.startsWith("[")) {
     const end = h.indexOf("]");
     return end === -1 ? h : h.slice(0, end + 1);
@@ -38,7 +40,7 @@ const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 function isIpv4(s: string): boolean {
   const parts = s.split(".");
-  return parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255);
+  return parts.length === 4 && parts.every((p) => /^(0|[1-9]\d{0,2})$/.test(p) && Number(p) <= 255);
 }
 
 /** Chuẩn hoá (trim, chữ thường) rồi kiểm một host LAN; `null` nếu không hợp lệ. */

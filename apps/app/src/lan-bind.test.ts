@@ -12,10 +12,13 @@ afterEach(async () => {
   close = undefined;
 });
 
+// Lưu ý: trên Windows, chạy test này (bind 0.0.0.0) có thể bật hộp thoại firewall cho node.exe.
 describe("032 AC-7 probe của CLI service qua loopback khi bind 0.0.0.0 (socket thật)", () => {
   it("responds/buildVersion qua 127.0.0.1; /api/status/summary từ loopback không cookie vẫn 200", async () => {
-    const deps = buildDeps("fake");
-    deps.harness!.network.set({ kind: "lan", hosts: ["bridge-pc"] });
+    const fakeDeps = buildDeps("fake");
+    fakeDeps.harness!.network.set({ kind: "lan", hosts: ["bridge-pc"] });
+    // Dựng app không có harness `/__test__` (như nhánh thật) sau khi đã đặt chế độ lan.
+    const { harness: _harness, ...deps } = fakeDeps;
     const app = createApp(deps);
     const server = serve({ fetch: app.fetch, hostname: bindAddressOf(deps.networkMode()), port: 0 });
     await new Promise<void>((r) => server.once("listening", () => r()));

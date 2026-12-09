@@ -16,6 +16,9 @@ describe("isAllowedHost (AC-4)", () => {
     for (const h of ["localhost", "localhost:1", "127.0.0.1:4317", "[::1]", "[::1]:4317"]) expect(isAllowedHost(h, loop), h).toBe(true);
     for (const h of ["bridge-pc:4317", "192.168.1.20:4317"]) expect(isAllowedHost(h, loop), h).toBe(false);
   });
+  it("lan: từ chối Host có dấu phẩy hoặc khoảng trắng bên trong (Host trùng bị gộp)", () => {
+    for (const h of ["bridge-pc, evil.example", "bridge-pc,evil.example", "bridge-pc evil.example", "evil.example, bridge-pc:4317"]) expect(isAllowedHost(h, lan("bridge-pc")), h).toBe(false);
+  });
   it("hostnameOf bỏ cổng, giữ ngoặc IPv6", () => {
     expect(hostnameOf(" Foo:80 ")).toBe("foo");
     expect(hostnameOf("[::1]:4317")).toBe("[::1]");
@@ -59,6 +62,8 @@ describe("parseLanConfig (AC-1..AC-3)", () => {
     [{ enabled: true, hosts: ["-bad-.example"] }, "lan.hosts.0"],
     [{ enabled: true, hosts: ["256.1.1.1"] }, "lan.hosts.0"],
     [{ enabled: true, hosts: ["1.2.3"] }, "lan.hosts.0"],
+    [{ enabled: true, hosts: ["192.168.01.20"] }, "lan.hosts.0"],
+    [{ enabled: true, hosts: ["010.0.0.1"] }, "lan.hosts.0"],
     [{ enabled: true, hosts: ["bridge-pc."] }, "lan.hosts.0"],
     [{ enabled: true, hosts: ["a b"] }, "lan.hosts.0"],
     [{ enabled: true, hosts: [5] }, "lan.hosts.0"],

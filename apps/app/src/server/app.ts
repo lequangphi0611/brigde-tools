@@ -30,7 +30,7 @@ export function createApp(deps: Deps) {
 export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readonly ApiRouteEntry[] } {
   const app = new Hono();
 
-  // Kiểm Host cho mọi request. Server node luôn có Host; khi không có (vd. test gọi `app.request`) dùng host của URL.
+  // Kiểm Host cho mọi request. HTTP/1.0 có thể không gửi Host, và test gọi `app.request` cũng không có; khi đó dùng host của URL (fallback địa chỉ bind, an toàn).
   app.use("*", async (c, next) => {
     const host = c.req.header("host") ?? new URL(c.req.url).host;
     if (!isAllowedHost(host, deps.networkMode())) return c.json({ error: "forbidden_host" }, 403);

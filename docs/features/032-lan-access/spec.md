@@ -244,7 +244,7 @@ Scenario: AC-18 README vận hành có mục "Mở truy cập LAN (032)"
 | AC-2 | unit | như AC-1; `apps/app/src/composition-root.test.ts` (`AppAddresses`) |
 | AC-3 | unit | `apps/app/src/shared/infrastructure/app-config.test.ts`, `apps/app/src/startup.test.ts` |
 | AC-4 | unit | `network-mode.test.ts`, `apps/app/src/server/app.test.ts` |
-| AC-5 | unit | `network-line.test.ts`, `apps/app/src/main-wiring.test.ts` |
+| AC-5 | unit | `apps/app/src/shared/infrastructure/network-mode.test.ts` (describe "network line (AC-5)"), `apps/app/src/main-wiring.test.ts` |
 | AC-6 | unit | `apps/app/src/main-wiring.test.ts` |
 | AC-7 | unit (socket thật, cổng trống) | `apps/app/src/cli/service/infrastructure/http-app-probe.test.ts` hoặc test tích hợp mới cạnh `main.ts` |
 | AC-8 | e2e | `e2e/specs/032-lan-access.spec.ts` |
