@@ -19,7 +19,7 @@
 | 9 | 063 | /feature | ✅ | c9dbdae |
 | 10 | 062 | /feature | ✅ | 96744c7 |
 | 11 | 031 | /feature | ✅ | 0eb28e4 |
-| 12 | 052 | /feature | chờ | |
+| 12 | 052 | /feature | đang làm | |
 | 13 | 032 | /feature | chờ (cần user: bảng kiểm Windows) | |
 
 ## Hẹn kế
