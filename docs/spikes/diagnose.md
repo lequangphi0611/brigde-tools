@@ -493,3 +493,17 @@ Chạy trên máy Windows công ty, user thường, sau khi cài theo `docs/oper
 | D14 | `bridge-tools.cmd uninstall` | Lối tắt Desktop bị xoá; `dataDir\backups` còn |
 
 Ghi chú: Dòng `[rollback] FAIL task_disabled` (task bị tắt) chưa có trong bảng spec, kiểm khi tiện.
+
+## Kiểm khôi phục mật khẩu (060)
+
+Chạy trên máy Windows công ty, bản cài đã có 060 (migration 0016) đang chạy nền, ít nhất một tài khoản. Gõ lại **chỉ** các dòng `[user]` (che mật khẩu tạm khi chép) và kết luận ngắn; không gõ username thật nếu là dữ liệu công ty. Không chặn merge. Hướng dẫn dùng: `docs/operations/README.md` mục "Quên mật khẩu" (AC-23).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| U1 | Đăng nhập cùng một tài khoản ở hai trình duyệt; chạy `bridge-tools.cmd user list` (app đang chạy) | `[user] db=<…>\app.db`, `OK list accounts=<n>`, dòng tài khoản có `sessions=2 must_change=no` |
+| U2 | `bridge-tools.cmd user reset-password <username>`, trả `y` | `OK reset-password … revoked=2`, một dòng `TEMP_PASSWORD xxxx-xxxx-xxxx-xxxx`, dòng hướng dẫn. Trả `n` hoặc Enter: `CANCEL`, không đổi gì |
+| U3 | Thao tác tiếp ở cả hai trình duyệt, không restart app | Cả hai về `/login` ở thao tác kế tiếp |
+| U4 | Đăng nhập bằng mật khẩu tạm | Chuyển tới `/change-password`, không sidebar; mở trang khác vẫn bị đưa về đó; đổi mật khẩu xong dùng được app; `user list` cho `must_change=no` |
+| U5 | `bridge-tools.cmd stop`; `user reset-password <username> --yes`; `bridge-tools.cmd start` | Reset chạy được khi app tắt; mật khẩu tạm mới đăng nhập được sau `start` |
+| U6 | Mở `logs\app.log` | Có `[auth] LOGIN user=<id> must_change=1` và `PASSWORD_CHANGED … forced=1`; **không** có mật khẩu tạm |
+| U7 | `user reset-password khong-co`; chạy với `APP_DATA_DIR` trỏ thư mục trống; `echo y \| bridge-tools.cmd user reset-password <username>` | `FAIL user_not_found` (exit 2, không hỏi); `FAIL db_missing`, không tạo `app.db`; pipe `y` hoạt động (EOF = không) |

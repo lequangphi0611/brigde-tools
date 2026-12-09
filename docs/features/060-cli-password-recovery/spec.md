@@ -44,7 +44,7 @@ ALTER TABLE user_account ADD COLUMN must_change_password INTEGER NOT NULL DEFAUL
 - **`ResetPassword.reset(username)`** → `{ ok: true, userId, username, role, temporaryPassword, revoked }` | `{ ok: false, error: "user_not_found" }`:
   - tra theo `usernameKey` (chữ thường của chuỗi đã bỏ khoảng trắng hai đầu); chuỗi không qua `parseUsername` cũng là `user_not_found`;
   - sinh mật khẩu tạm (qua chính sách, trùng username thì sinh lại, tối đa 3 lần rồi ném), băm **ngoài** transaction;
-  - trong một `UnitOfWork`: tra lại tài khoản (mất giữa chừng → `user_not_found`), `resetPassword`, `deleteAllOfUser` (đếm `revoked`), `deleteExpired(now)`;
+  - trong một `UnitOfWork`: tra lại tài khoản (mất giữa chừng → `user_not_found`), `resetPassword`, `deleteExpired(now)` rồi `deleteAllOfUser` (đếm `revoked` chỉ phiên còn hạn);
   - không đụng `LoginThrottle` (nằm ở process app), không đổi vai trò, quyền, project đang xem.
   - Người gọi: CLI khôi phục (060), harness (060), màn Thành viên (033, kiểm "ai được đặt lại cho ai" ở tầng gọi).
 - **`ListAccounts.list()`** → `{ id, username, role, createdAt, lastLoginAt, passwordChangedAt, mustChangePassword, activeSessions }[]` theo `id` tăng dần; không trả hash. 033 dùng lại được.
@@ -81,7 +81,7 @@ ALTER TABLE user_account ADD COLUMN must_change_password INTEGER NOT NULL DEFAUL
 ### D-7. Nối vào CLI `service` và luật phụ thuộc
 - `runService` thêm dep `user: (args: readonly string[]) => Promise<ServiceResult>`; `dispatch` chuyển `user …` cho dep (không kiểm `fromInstallDir`). `USAGE_LINES` thêm hai dòng `user list` / `user reset-password <username> [--yes]`.
 - `cli/service/main.ts` nạp `../user/main-user.ts` bằng `await import()` chỉ khi lệnh là `user` (lệnh vận hành khác không nạp `node:sqlite`, context Identity). `cli/service/**` vẫn không import `contexts/` (L6 giữ nguyên).
-- Luật mới L7 trong `architecture.test.ts`: `cli/user/` chỉ import `contexts/identity-access/`, `shared/`, `cli/service/` (port `Confirm`, `StdinConfirm`, `service-config`, `formatLocalTime`); không import `tools/`, `server/`, `test-harness/`, `composition-root.ts`.
+- Luật mới L11 (đặt tên L11 vì L7 đã dành cho luật DDD của `domain/`) trong `architecture.test.ts`: `cli/user/` chỉ import `contexts/identity-access/`, `shared/`, `cli/service/` (port `Confirm`, `StdinConfirm`, `service-config`, `formatLocalTime`); không import `tools/`, `server/`, `test-harness/`, `composition-root.ts`.
 
 ### D-8. Harness (không sửa `e2e/specs/**` cũ)
 - `POST /__test__/identity/reset-password` body `{ username, temporaryPassword }` (mật khẩu tạm phải qua chính sách, sai → 400): chạy **`ResetPassword`** với `TemporaryPasswords` trả đúng `temporaryPassword`; trả `{ userId, revoked }`; không có tài khoản → 404 `{ error: "user_not_found" }`.
@@ -210,7 +210,7 @@ Scenario: AC-11 Ghi khi app đang mở DB (integration, hai kết nối)
 Scenario: AC-12 Luật phụ thuộc
   When chạy architecture.test.ts
   Then L6 vẫn xanh (cli/service không import contexts/, tools/)
-  And L7: cli/user không import tools/, server/, test-harness/, composition-root.ts
+  And L11: cli/user không import tools/, server/, test-harness/, composition-root.ts
 
 Scenario: AC-13 Đăng nhập bằng mật khẩu tạm → trang buộc đổi (e2e)
   Given harness.resetPassword("fake-user", "temp-pass-1234-abcd") và context đã xoá cookie
@@ -354,9 +354,9 @@ Bỏ bước Design Artifact (orchestrator quyết, 2026-12-09): màn nhỏ, dù
 2. **Mật khẩu tạm + use case:** port `temporary-passwords.port.ts`, adapter `CryptoTemporaryPasswords` (AC-1); `ResetPassword`, `ListAccounts` (AC-3, AC-4); `ResolveSession`/`LogIn` mang `mustChangePassword`; `ChangePassword` và `auth-line` thêm `must_change=1`/`forced=1` (AC-5).
 3. **HTTP:** cổng phiên chặn `password_change_required` (hằng `PASSWORD_CHANGE_ALLOWED`), DTO `user.mustChangePassword` (AC-6); wiring `composition-root.ts` (thật + fake).
 4. **Harness:** `POST /__test__/identity/reset-password`, `harness.resetPassword`, `docs/architecture/testing-harness.md`. Chạy toàn bộ e2e: xanh (AC-21).
-5. **CLI:** `cli/user/` (`run-user.ts`, `user-line.ts`, `user-database.ts` tìm/mở DB, `main-user.ts`); `run-service.ts` thêm dep `user` + `USAGE_LINES`; `cli/service/main.ts` nạp động; luật L7 (AC-7 … AC-12). Thử tay `pnpm -s service user list` với `APP_DATA_DIR` tạm.
+5. **CLI:** `cli/user/` (`run-user.ts`, `user-line.ts`, `user-database.ts` tìm/mở DB, `main-user.ts`); `run-service.ts` thêm dep `user` + `USAGE_LINES`; `cli/service/main.ts` nạp động; luật L11 (AC-7 … AC-12). Thử tay `pnpm -s service user list` với `APP_DATA_DIR` tạm.
 6. **Web (sau design):** `sessionGuardTarget` nhánh `mustChangePassword` + test thuần; trang `/change-password`; bắt `403 password_change_required`; copy `login-forgot` (AC-13 … AC-20).
-7. **Docs:** `docs/operations/README.md` (mục "Quên mật khẩu" viết lại, bảng tiền tố `[user]`, trường `[auth]`, rollback 0016) (AC-22); `docs/spikes/diagnose.md` mục "Kiểm khôi phục mật khẩu (060)" (AC-23); `apps/app/src/CLAUDE.md` (bản đồ `cli/user/`, luật L7, `[user]`); `CLAUDE.md` gốc chỉ thêm `user list|reset-password` vào dòng `pnpm -s service <…>` nếu orchestrator đồng ý; ADR-0033 → Accepted; `docs/domain/*` bỏ chữ draft; ADR-0030 thêm dòng hệ quả (lối khôi phục đã có).
+7. **Docs:** `docs/operations/README.md` (mục "Quên mật khẩu" viết lại, bảng tiền tố `[user]`, trường `[auth]`, rollback 0016) (AC-22); `docs/spikes/diagnose.md` mục "Kiểm khôi phục mật khẩu (060)" (AC-23); `apps/app/src/CLAUDE.md` (bản đồ `cli/user/`, luật L11, `[user]`); `CLAUDE.md` gốc chỉ thêm `user list|reset-password` vào dòng `pnpm -s service <…>` nếu orchestrator đồng ý; ADR-0033 → Accepted; `docs/domain/*` bỏ chữ draft; ADR-0030 thêm dòng hệ quả (lối khôi phục đã có).
 
 ## Workflow log
 | Bước | Thời điểm | Kết quả |

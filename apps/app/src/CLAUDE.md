@@ -33,13 +33,14 @@ shared/               # kernel kỹ thuật mọi tool dùng, không mang nghi�
   infrastructure/     # sqlite/ (mở DB, migration, UoW), events/ (bus), logging/ (file log xoay vòng, tee; chỉ nhánh thật), config, data-dir, instance-lock
   testing/            # đồ giả kỹ thuật dùng chung: ControllableClock, RecordingEventBus, clearAllTables
 cli/service/          # CLI nền tảng: cài/chạy nền/deploy/rollback (không import tools/, contexts/)
+cli/user/             # CLI khôi phục (060, ADR-0033): `service user list|reset-password <username> [--yes]`; run-user.ts thuần theo deps, user-database.ts (mở app.db có sẵn, không migrate), user-recovery.ts, main-user.ts (nạp động từ cli/service/main.ts chỉ khi lệnh là `user`). Chỉ import contexts/identity-access/, shared/, cli/service/ (luật L11 ở architecture.test.ts: không tools/, server/, test-harness/, file gốc)
 test-harness/         # khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP_ADAPTERS=fake
   identity.ts         # /__test__/identity/* (admin mặc định fake-user + phiên token cố định, xoá/tạo tài khoản và phiên, ghi đè địa chỉ client; 029)
 ```
 
 ## Luật phụ thuộc (DDD)
 Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-L12; đọc file đó để biết ngoại lệ có tên). Tóm tắt:
-- `shared/` không import `tools/`, `server/`, `test-harness/`, `cli/`, file gốc. `tools/<a>` không import `tools/<b>`. `tools/` chỉ import `server/api-route.ts` (không import `test-harness/` gốc, `cli/` gốc, file gốc); ngoại lệ: `tools/<t>/cli/**` được import `composition-root.ts`. `cli/service/` không import `tools/`.
+- `shared/` không import `tools/`, `server/`, `test-harness/`, `cli/`, file gốc. `tools/<a>` không import `tools/<b>`. `tools/` chỉ import `server/api-route.ts` (không import `test-harness/` gốc, `cli/` gốc, file gốc); ngoại lệ: `tools/<t>/cli/**` được import `composition-root.ts`. `cli/service/` không import `tools/`, `contexts/`. `cli/user/` (L11) chỉ import `contexts/identity-access/`, `shared/`, `cli/service/`.
 - `domain` → chỉ `domain` của chính context (và kiểu thuần trong `shared/events`, `shared/ports`, `tools/<t>/shared/{ports,events}`).
 - `application` → `domain` của mình + port (`*.port.ts` của mình, `shared/ports`, `tools/<t>/shared/ports`); không import `infrastructure`.
 - `infrastructure` → `application` + `domain` của mình + `shared/infrastructure`. Adapter đọc dữ liệu context khác chỉ qua **port đọc** của context đó (mẫu `TrackingIssueContentReader`, `IssueToastContentReader`).
@@ -73,7 +74,7 @@ Luật được test tự động trong `apps/app/src/architecture.test.ts` (L1-
 - Repository adapter `sqlite-<x>-repository.ts` nằm trong `infrastructure/` của context sở hữu bảng. Context không đọc bảng của context khác.
 - Test repository chạy trên SQLite `:memory:` thật (`openAppStorage`), không mock DB.
 
-**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`, `[storage]`, `[auth]` (đăng nhập, 029); ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`; `[deploy]`, `[rollback]` do CLI `deploy`/`rollback` in). Bảng ý nghĩa từng tiền tố: `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
+**Log dòng trạng thái.** Mỗi tiến trình nền in một dòng tiền tố cố định (`[poll]`, `[queue]`, `[translate]`, `[toast]`, `[startup]`, `[open-issue]`, `[load-issue]`, `[check]`, `[projects]`, `[storage]`, `[auth]` (đăng nhập, 029); ngoài process app: `[service]` do CLI `cli/service/` in, `[launcher]` do `scripts/service/launcher.mjs` ghi vào `service.log`; `[deploy]`, `[rollback]` do CLI `deploy`/`rollback` in; `[user]` do CLI khôi phục `cli/user/` in, chỉ ra stdout, không ghi `app.log`). Bảng ý nghĩa từng tiền tố: `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng tách riêng (`*-line.ts`) và có test. Không in nội dung issue hay bản dịch.
 
 ## HTTP API (`tools/<tool>/http/`, `server/app.ts`)
 - Route của tool nằm ở `tools/<tool>/http/<tool>-api.ts`: `register<Tool>Api(api, deps, viewerOf, projectScopeOf)` (mẫu `tools/translator/http/translator-api.ts`); `server/app.ts` chỉ thêm một dòng gọi và truyền `currentViewer`. Tool chỉ import `server/api-route.ts`.

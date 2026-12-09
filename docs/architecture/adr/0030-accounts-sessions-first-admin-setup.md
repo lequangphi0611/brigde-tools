@@ -36,7 +36,7 @@
 - Sau khi nâng cấp lên 029, app ở trạng thái `setup_required` tới khi admin tạo tài khoản trên laptop; poll, dịch, toast chạy nền không đổi.
 - Admin phải đăng nhập cả trên laptop. Cookie gắn theo host: mở bằng `127.0.0.1` và toast mở `localhost` là hai phiên khác nhau; README hướng dẫn luôn dùng `http://localhost:<port>`.
 - `user_account.id` là `AUTOINCREMENT`: id không dùng lại sau khi xoá tài khoản, nên dữ liệu gắn `user:<id>` (vd. lựa chọn project đang xem) của tài khoản cũ không rơi sang người mới; lối tạm quên mật khẩu vì vậy dọn luôn bảng `viewing_project`.
-- Quên mật khẩu chưa có lối khôi phục tới 060 (CLI); README ghi lối tạm.
+- Quên mật khẩu chưa có lối khôi phục tới 060 (CLI); README ghi lối tạm. (060, ADR-0033) Lối khôi phục đã có: `bridge-tools.cmd user reset-password <username>` (mật khẩu tạm, buộc đổi, thu hồi phiên); lối tạm xoá bảng đã bỏ khỏi README.
 - 030 đọc `role` + metadata route để phân quyền, thêm `access: "self"`; 032 mở `Host`/bind, `/login`, `/setup` đã là route công khai.
 - Lộ `app.db`/bản sao lưu không lộ phiên đang sống (chỉ có hash) nhưng lộ hash mật khẩu (scrypt làm chậm dò).
 - Mật khẩu và cookie đi dạng rõ trong LAN sau 032 (rủi ro GATE 2).

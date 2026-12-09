@@ -2,7 +2,7 @@
 
 Vị trí: `contexts/identity-access/{domain,application,infrastructure}` (dưới `apps/app/src`, tạo ở 029) (context **nền tảng**, mọi tool dùng; ADR-0028). HTTP: `server/identity/` (dưới `apps/app/src`, tạo ở 029). Quyết định: ADR-0030 (Proposed). Spec: `docs/features/029-accounts-login-sessions/spec.md`.
 
-Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058 (phía admin, ADR-0032 Accepted, spec `docs/features/058-admin-area-invite-links/spec.md`) / 059 (tạo tài khoản qua link); màn Thành viên 033; khôi phục mật khẩu 060 (draft, ADR-0033 Proposed, spec `docs/features/060-cli-password-recovery/spec.md`).
+Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058 (phía admin, ADR-0032 Accepted, spec `docs/features/058-admin-area-invite-links/spec.md`) / 059 (tạo tài khoản qua link); màn Thành viên 033; khôi phục mật khẩu 060 (ADR-0033, spec `docs/features/060-cli-password-recovery/spec.md`).
 
 ## Model
 - `UserAccount` (aggregate): `{ id: UserId, username, usernameKey, role: "admin" | "member", passwordHash, createdAt, passwordChangedAt, lastLoginAt | null }`.
@@ -105,7 +105,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - `GET /api/admin/grantable-tools`, `GET /api/admin/invites` (`read`); `POST /api/admin/invites`, `POST /api/admin/invites/:id/stop` (`write`). Member → `403 forbidden` (tool hệ thống, 030). Không có route sửa/xoá.
 - Log `[auth] INVITE_CREATED invite=… by=… tools=… projects=<số> expires=<ISO|never>`, `[auth] INVITE_STOPPED invite=… by=…`.
 
-## Đặt lại mật khẩu và buộc đổi (060, draft, ADR-0033 Proposed)
+## Đặt lại mật khẩu và buộc đổi (060, ADR-0033)
 
 ### Model
 - `UserAccount` thêm `mustChangePassword: boolean` (cột `must_change_password`, migration `0016`, mặc định `false`).

@@ -107,7 +107,8 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[launcher]` | `scripts/service/launcher.mjs` | Dòng của launcher trong `service.log` | Kiểm chạy nền (020a) |
 | `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |
 | `[rollback]` | CLI `rollback` | Kết quả quay về bản trước | Kiểm deploy (020b) |
-| `[auth]` | Identity & Access (`server/identity/auth-line.ts`) | `STATE setup_required` (kèm gợi ý mở `http://localhost:<port>/setup` trên máy này) hoặc `STATE ready accounts=<n>` lúc khởi động; `SETUP user=<id>`, `LOGIN user=<id>`, `LOGIN_FAIL reason=invalid_credentials\|too_many_attempts from=<địa chỉ>`, `LOGOUT user=<id>`, `PASSWORD_CHANGED user=<id> revoked=<n>`, `PASSWORD_FAIL user=<id> reason=…`. Không bao giờ có mật khẩu, token, cookie, hash hay username đã gõ khi thất bại | Kiểm đăng nhập (029) |
+| `[user]` | CLI khôi phục `service user …` (ngoài process app, chỉ in ra stdout, không ghi `app.log`) | `db=<đường dẫn>`, `OK list accounts=<n>`, `OK reset-password user=<id> username=<tên> revoked=<n>`, `TEMP_PASSWORD <…>` (chỉ ở cửa sổ lệnh), `INFO`, `CANCEL`, `FAIL <mã>` | Kiểm khôi phục mật khẩu (060) |
+| `[auth]` | Identity & Access (`server/identity/auth-line.ts`) | `STATE setup_required` (kèm gợi ý mở `http://localhost:<port>/setup` trên máy này) hoặc `STATE ready accounts=<n>` lúc khởi động; `SETUP user=<id>`, `LOGIN user=<id>` (thêm ` must_change=1` khi tài khoản đang bị buộc đổi mật khẩu), `LOGIN_FAIL reason=invalid_credentials\|too_many_attempts from=<địa chỉ>`, `LOGOUT user=<id>`, `PASSWORD_CHANGED user=<id> revoked=<n>` (thêm ` forced=1` khi đổi lúc bị buộc đổi), `PASSWORD_FAIL user=<id> reason=…`. Không bao giờ có mật khẩu, token, cookie, hash hay username đã gõ khi thất bại | Kiểm đăng nhập (029) |
 
 ## Tài khoản và đăng nhập (029)
 
@@ -116,7 +117,7 @@ Từ 029 app đòi đăng nhập cho mọi `/api/*` (trang web chuyển sang `/l
 - **Lần đầu sau khi nâng cấp lên 029:** app chưa có tài khoản nào (log in `[auth] STATE setup_required`). Mở `http://localhost:4317` **trên chính máy chạy app**: trang chuyển tới `/setup`, username điền sẵn login `gh`; đặt mật khẩu (ít nhất 10 ký tự) để tạo admin. Admin chỉ tạo được từ máy server; mở từ máy khác chỉ thấy lời nhắc. Project đang xem đã chọn trước đó được giữ cho admin này.
 - **Luôn mở bằng `http://localhost:4317`** (không dùng `127.0.0.1` hay IP): cookie phiên gắn theo host, nên đăng nhập ở host này không có ở host kia, và toast mở `localhost`. Cookie tên `bt_session_<cổng>` nên bản cài và `pnpm dev` không đè nhau. Phiên sống 30 ngày kể từ lúc đăng nhập.
 - **Rủi ro HTTP (đã chấp nhận):** app chỉ phục vụ HTTP, mật khẩu không được mã hoá khi gửi đi. Đặt một mật khẩu chỉ dùng cho Bridge Tools, đừng dùng lại mật khẩu công ty. Đăng nhập sai 5 lần trong 15 phút (theo username + địa chỉ) thì bị chặn tạm.
-- **Không có CLI quản trị tài khoản hay cấp quyền** (030). Hôm nay chỉ có admin (tạo ở `/setup`, có mọi quyền). Cấp tool/project cho member sẽ làm qua link mời (058/059) và màn Thành viên (033); CLI chỉ còn khôi phục mật khẩu (060).
+- **Không có CLI quản trị tài khoản hay cấp quyền** (030). Hôm nay chỉ có admin (tạo ở `/setup`, có mọi quyền). Cấp tool/project cho member sẽ làm qua link mời (058/059) và màn Thành viên (033); CLI chỉ có khôi phục mật khẩu (060, mục "Quên mật khẩu").
 - Tự đổi mật khẩu ở trang `/account` (đổi xong mọi phiên khác bị đăng xuất).
 
 ## Link mời (058)
@@ -126,18 +127,37 @@ Admin mở **Quản trị → Link mời** (`/admin/invites`, chỉ admin thấy
 - **Link chưa dùng được trước 059 và 032:** trang `/invite/<token>` (059) và việc mở app cho mạng nội bộ (032) chưa có. Màn Link mời ghi dòng nhắc này; đừng gửi link cho ai trước đó.
 - **Rủi ro: token lưu rõ trong `app.db`** (ADR-0032). Admin cần sao chép lại link đang mời nên token không băm như phiên. Ai đọc được `app.db` hoặc bản sao của nó (`backups`, bản sao DB, chỉ nằm trên máy chạy app) tạo được tài khoản `member` với quyền của link còn hiệu lực; người đó vốn đã đọc được mọi issue đã tải trong cùng file. Giảm rủi ro: đặt hạn ngắn, dừng link khi không cần, không gửi link qua kênh công khai, không chép `app.db` ra ngoài máy. Token không bao giờ vào log (`app.log` chỉ có `[auth] INVITE_CREATED invite=<id> …` và `INVITE_STOPPED`, không token, URL hay id project); API chỉ trả URL cho link đang mời và chỉ cho admin.
 - **Nâng cấp / rollback:** bản 058 thêm migration 0015 (bảng `invite_link`). Rollback về bản 030 khôi phục DB trước nâng cấp (`RollbackDbPlan = restore`, ADR-0027) nên mất link mời đã tạo.
+- **Nâng cấp / rollback (060):** bản 060 thêm migration 0016 (cột `must_change_password`). Rollback về bản trước 060 khôi phục DB trước nâng cấp (`RollbackDbPlan = restore`) nên mất mọi đặt lại mật khẩu, tài khoản và dữ liệu ghi sau lúc sao lưu.
 
 ### Quên mật khẩu
 
-Chưa có lệnh đặt lại trong app (sẽ có ở story 060). Lối tạm, **chỉ làm trên máy chạy app**: dừng app, xoá hai bảng tài khoản và phiên, chạy lại; app về trạng thái thiết lập và bạn tạo admin mới ở `/setup`.
+Lối khôi phục luôn có, **chỉ làm trên máy chạy app** (060, ADR-0033). Chạy được khi app đang chạy hay đang tắt; không cần dừng app.
 
 ```powershell
-C:\tools\bridge-tools\bridge-tools.cmd stop
-node --no-warnings -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(process.argv[1]); db.exec('DELETE FROM user_session; DELETE FROM user_account; DELETE FROM viewing_project;'); db.close()" "<dataDir>\app.db"
-C:\tools\bridge-tools\bridge-tools.cmd start
+C:\tools\bridge-tools\bridge-tools.cmd user list
+C:\tools\bridge-tools\bridge-tools.cmd user reset-password <username> [--yes]
 ```
 
-Lệnh xoá `user_session`, `user_account` và mọi lựa chọn project đang xem (`viewing_project`); project, issue, bản dịch giữ nguyên. Không xoá `sqlite_sequence` nên admin mới có id lớn hơn (không dùng lại id cũ, không thừa hưởng dữ liệu theo `user:<id>` của tài khoản cũ). Admin mới phải tạo bằng username GitHub của mình. Đã thử trên DB tạm (còn hai bảng, 0 hàng sau lệnh).
+Từ thư mục nguồn: `pnpm -s service user list` / `pnpm -s service user reset-password <username>`.
+
+- `user list`: `[user] OK list accounts=<n>` rồi mỗi tài khoản một dòng `id=… username=… role=… must_change=<yes|no> sessions=<n> last_login=… created=…` (giờ địa phương; không in hash hay token). Chưa có tài khoản: `[user] INFO setup_required url=http://localhost:<port>/setup`.
+- `user reset-password <username>`: hỏi `[y/N]` (bỏ qua bằng `--yes`), rồi in `[user] OK reset-password user=<id> username=<tên> revoked=<n>` và đúng một dòng `[user] TEMP_PASSWORD <mật khẩu tạm>` (dạng `xxxx-xxxx-xxxx-xxxx`). Mật khẩu tạm **chỉ** hiện ở cửa sổ này (không vào log hay file): chép lại rồi đóng cửa sổ. Dùng được cho cả admin và member; username không phân biệt hoa thường.
+- Hiệu lực ở request kế tiếp, không cần restart: mọi phiên đăng nhập của tài khoản đó bị đăng xuất, mật khẩu cũ hết dùng. Đăng nhập bằng mật khẩu tạm thì app buộc đặt mật khẩu mới ngay (trang `/change-password`, không dùng được gì khác tới khi đổi xong). Mật khẩu tạm không có hạn.
+- Vai trò, quyền tool/project, project đang xem không đổi.
+- Vừa đăng nhập sai nhiều lần thì có thể bị chặn tới 15 phút (đếm nằm trong bộ nhớ app, CLI không xoá được): đợi hoặc `bridge-tools.cmd restart`.
+- CLI mở thẳng `<dataDir>\app.db` (`dataDir` tính như `deploy`: biến môi trường, đè bằng `env` trong `service.json`) và in `[user] db=<đường dẫn>` trước kết quả. Không tạo file khi thiếu DB, không chạy migration.
+
+| Dòng | Nguyên nhân | Cách sửa |
+|---|---|---|
+| `[user] FAIL usage` (exit 2) | Sai cú pháp | Xem hai dòng `user …` trong cách dùng |
+| `FAIL user_not_found` (2) | Không có username đó | `user list` |
+| `FAIL config_invalid field=APP_DATA_DIR` (2) | `APP_DATA_DIR` không tuyệt đối | Sửa biến môi trường hoặc `service.json` |
+| `FAIL db_missing` (2) | Không có `app.db` ở `dataDir` | Kiểm `[user] db=…`, đặt đúng `APP_DATA_DIR` |
+| `FAIL db_corrupt` (2) | File không phải SQLite hoặc hỏng | Khôi phục từ `backups` |
+| `FAIL schema_outdated db=<n> need=16` (2) | DB chưa lên migration 0016 | Chạy app (hoặc deploy bản 060) một lần rồi thử lại |
+| `FAIL schema_too_new db=<n> code=<m>` (2) | CLI cũ hơn DB | Chạy CLI của bản đang cài (`bridge-tools.cmd`) |
+| `FAIL db_busy` (1) | App giữ giao dịch ghi quá 5 giây | Chạy lại; không đổi gì |
+| `[user] CANCEL` (1) | Trả lời không ở câu xác nhận | Chạy lại và trả lời `y` |
 
 ## Xử lý sự cố
 
