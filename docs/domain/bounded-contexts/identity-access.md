@@ -2,7 +2,7 @@
 
 Vị trí: `contexts/identity-access/{domain,application,infrastructure}` (dưới `apps/app/src`, tạo ở 029) (context **nền tảng**, mọi tool dùng; ADR-0028). HTTP: `server/identity/` (dưới `apps/app/src`, tạo ở 029). Quyết định: ADR-0030 (Proposed). Spec: `docs/features/029-accounts-login-sessions/spec.md`.
 
-Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058 (phía admin, ADR-0032 Accepted, spec `docs/features/058-admin-area-invite-links/spec.md`) / 059 (tạo tài khoản qua link); màn Thành viên 033; khôi phục mật khẩu 060.
+Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được làm gì" ở mức route (phân quyền theo vai trò, tool, project, 030, ADR-0031 Accepted, spec `docs/features/030-tool-project-permissions/spec.md`). Lọc dữ liệu translator theo project được cấp là 031; link mời 058 (phía admin, ADR-0032 Accepted, spec `docs/features/058-admin-area-invite-links/spec.md`) / 059 (tạo tài khoản qua link); màn Thành viên 033; khôi phục mật khẩu 060 (draft, ADR-0033 Proposed, spec `docs/features/060-cli-password-recovery/spec.md`).
 
 ## Model
 - `UserAccount` (aggregate): `{ id: UserId, username, usernameKey, role: "admin" | "member", passwordHash, createdAt, passwordChangedAt, lastLoginAt | null }`.
@@ -104,3 +104,27 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 ### HTTP (tool hệ thống `admin`)
 - `GET /api/admin/grantable-tools`, `GET /api/admin/invites` (`read`); `POST /api/admin/invites`, `POST /api/admin/invites/:id/stop` (`write`). Member → `403 forbidden` (tool hệ thống, 030). Không có route sửa/xoá.
 - Log `[auth] INVITE_CREATED invite=… by=… tools=… projects=<số> expires=<ISO|never>`, `[auth] INVITE_STOPPED invite=… by=…`.
+
+## Đặt lại mật khẩu và buộc đổi (060, draft, ADR-0033 Proposed)
+
+### Model
+- `UserAccount` thêm `mustChangePassword: boolean` (cột `must_change_password`, migration `0016`, mặc định `false`).
+- **Mật khẩu tạm**: hệ thống sinh (`xxxx-xxxx-xxxx-xxxx`, bảng 31 ký tự dễ đọc, ≈ 79 bit), qua chính sách mật khẩu, băm như mọi mật khẩu; không hạn.
+
+### Invariant
+- Đặt lại = mật khẩu tạm + bật cờ + xoá mọi phiên của tài khoản, trong một `UnitOfWork`; không đổi vai trò, quyền, project đang xem.
+- Phiên của tài khoản có cờ chỉ gọi được route công khai, `DELETE /api/session`, `PUT /api/account/password`; còn lại `403 { error: "password_change_required" }` (sau `401`, trước `403 forbidden`).
+- Tự đổi mật khẩu thành công tắt cờ (vẫn đòi mật khẩu hiện tại = mật khẩu tạm; mới phải khác).
+- Mật khẩu tạm không bao giờ vào log, file, argv; chỉ trả cho người gọi `ResetPassword` một lần.
+
+### Use case
+- `ResetPassword.reset(username)` → `{ userId, username, role, temporaryPassword, revoked }` | `user_not_found`. Người gọi: CLI khôi phục (060), harness `POST /__test__/identity/reset-password` (060), màn Thành viên (033, kiểm ai được đặt lại cho ai ở tầng gọi).
+- `ListAccounts.list()` → tài khoản theo `id` (vai trò, lần đăng nhập cuối, `mustChangePassword`, số phiên còn hạn), không hash.
+- `ResolveSession`/`LogIn` mang `mustChangePassword`.
+
+### Ports
+- `TemporaryPasswords.generate()` (adapter `CryptoTemporaryPasswords`, `node:crypto`).
+- `UserAccountRepository.resetPassword(id, hash, at)`, `.list()`; `SessionRepository.countActiveByUser(now)`.
+
+### CLI khôi phục (ngoài process app)
+- `bridge-tools.cmd user list | user reset-password <username> [--yes]` (`pnpm -s service user …` từ thư mục nguồn): lệnh con của CLI `service`, code ở `cli/user/` dưới `apps/app/src` (được import context này; `cli/service/` vẫn không). Mở thẳng `<dataDir>\app.db` khi app chạy hay tắt (WAL, `busy_timeout`), không chạy migration, không ghi `app.log`; in `[user] …`, mật khẩu tạm một dòng `[user] TEMP_PASSWORD`.
