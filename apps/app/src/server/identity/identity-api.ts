@@ -32,7 +32,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
   api.route("GET", "/api/session", { tool: "app", access: "read", public: true }, (c) => {
     if (identity.authState.current() === "setup_required") return c.json({ state: "setup_required", setupAllowedHere: isLoopbackAddress(addressOf(c)) });
     const user = resolveRequestUser(c, identity);
-    return c.json(user ? { state: "authenticated", user: { username: user.username, role: user.role }, access: accessDtoOf(identity.readAccess.of(user)) } : { state: "anonymous" });
+    return c.json(user ? { state: "authenticated", user: { username: user.username, role: user.role, mustChangePassword: user.mustChangePassword }, access: accessDtoOf(identity.readAccess.of(user)) } : { state: "anonymous" });
   });
 
   api.route("POST", "/api/session", { tool: "app", access: "write", public: true }, async (c) => {
@@ -41,7 +41,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
     const from = addressOf(c);
     const result = await identity.logIn.logIn(body.username, body.password, from);
     if (result.ok) {
-      identity.log(authLine.login(result.userId));
+      identity.log(authLine.login(result.userId, result.user.mustChangePassword));
       withCookie(c, result.sessionToken);
       return c.json({ user: result.user, access: accessDtoOf(identity.readAccess.of({ userId: result.userId, role: result.user.role })) });
     }
@@ -80,7 +80,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
     if (!result.ok) return c.json({ error: result.error }, result.error === "already_set_up" ? 409 : 400);
     identity.log(authLine.setup(result.userId));
     withCookie(c, result.sessionToken);
-    return c.json({ user: result.user, access: accessDtoOf(identity.readAccess.of({ userId: result.userId, role: result.user.role })) }, 201);
+    return c.json({ user: { ...result.user, mustChangePassword: false }, access: accessDtoOf(identity.readAccess.of({ userId: result.userId, role: result.user.role })) }, 201);
   });
 
   api.route("PUT", "/api/account/password", { tool: "app", access: "self" }, async (c) => {
@@ -90,7 +90,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
     if (!body) return c.json({ error: "invalid_input" }, 400);
     const result = await identity.changePassword.change(user, body.currentPassword, body.newPassword, addressOf(c));
     if (result.ok) {
-      identity.log(authLine.passwordChanged(user.userId, result.revoked));
+      identity.log(authLine.passwordChanged(user.userId, result.revoked, result.forced));
       withCookie(c, result.sessionToken);
       return c.json({ ok: true });
     }

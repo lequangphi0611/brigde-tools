@@ -22,7 +22,7 @@ function build() {
   accounts.add({ username: "M", usernameKey: "m", role: "member", passwordHash: "h", createdAt: T });
   const set = new SetUserAccess({ accounts, access, unitOfWork: new SqliteUnitOfWork(db), clock, catalog });
   const read = new ReadUserAccess({ access, catalog });
-  const user = (userId: number, role: "admin" | "member"): CurrentUser => ({ userId, username: "x", role, sessionTokenHash: "s" });
+  const user = (userId: number, role: "admin" | "member"): CurrentUser => ({ userId, username: "x", role, sessionTokenHash: "s", mustChangePassword: false });
   return { db, access, set, read, user };
 }
 

@@ -10,7 +10,7 @@ import type { SessionTokens } from "./session-tokens.port.ts";
 import type { UserAccountRepository } from "./user-account-repository.port.ts";
 
 export type ChangePasswordResult =
-  | { readonly ok: true; readonly sessionToken: string; readonly revoked: number }
+  | { readonly ok: true; readonly sessionToken: string; readonly revoked: number; /** Đổi khi đang bị buộc đổi (060). */ readonly forced: boolean }
   | { readonly ok: false; readonly error: "wrong_current_password" | "password_unchanged" | PasswordPolicyError }
   | { readonly ok: false; readonly error: "too_many_attempts"; readonly retryAfterSec: number };
 
@@ -55,7 +55,7 @@ export class ChangePassword {
       const revoked = sessions.deleteAllOfUser(account.id);
       sessions.deleteExpired(now);
       const sessionToken = issueSession(this.deps, account.id);
-      return { ok: true, sessionToken, revoked };
+      return { ok: true, sessionToken, revoked, forced: account.mustChangePassword };
     });
   }
 }

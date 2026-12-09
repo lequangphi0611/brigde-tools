@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { setCurrentUser } from "./identity/current-user.ts";
 import { currentViewer } from "./viewer.ts";
 
-const user = (userId: number) => ({ userId, username: "u", role: "admin" as const, sessionTokenHash: "h" });
+const user = (userId: number) => ({ userId, username: "u", role: "admin" as const, sessionTokenHash: "h", mustChangePassword: false });
 
 describe("029 AC-15 currentViewer", () => {
   it("là user:<id> của người dùng hiện tại, bất kể header hay cookie", async () => {

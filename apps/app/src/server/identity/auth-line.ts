@@ -3,10 +3,12 @@
  */
 export const authLine = {
   setup: (userId: number): string => `[auth] SETUP user=${userId}`,
-  login: (userId: number): string => `[auth] LOGIN user=${userId}`,
+  login: (userId: number, mustChange = false): string => `[auth] LOGIN user=${userId}${mustChange ? " must_change=1" : ""}`,
   loginFail: (reason: "invalid_credentials" | "too_many_attempts", from: string): string => `[auth] LOGIN_FAIL reason=${reason} from=${from}`,
   logout: (userId: number): string => `[auth] LOGOUT user=${userId}`,
-  passwordChanged: (userId: number, revoked: number): string => `[auth] PASSWORD_CHANGED user=${userId} revoked=${revoked}`,
+  passwordChanged: (userId: number, revoked: number, forced = false): string => `[auth] PASSWORD_CHANGED user=${userId} revoked=${revoked}${forced ? " forced=1" : ""}`,
+  /** Chỉ harness fake (060): không in mật khẩu tạm. */
+  passwordReset: (userId: number, revoked: number): string => `[auth] PASSWORD_RESET user=${userId} by=harness revoked=${revoked}`,
   passwordFail: (userId: number, reason: "wrong_current_password" | "too_many_attempts"): string => `[auth] PASSWORD_FAIL user=${userId} reason=${reason}`,
   /** Link mời (058): không token, không URL, không id project. */
   inviteCreated: (inviteId: number, by: number, tools: readonly string[], projects: number, expiresAt: string | null): string =>

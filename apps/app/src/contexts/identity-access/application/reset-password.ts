@@ -1,0 +1,58 @@
+import type { Clock } from "../../../shared/ports/clock.port.ts";
+import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
+import { checkPasswordPolicy } from "../domain/password-policy.ts";
+import type { Role, UserId } from "../domain/session.ts";
+import { parseUsername } from "../domain/username.ts";
+import type { PasswordHasher } from "./password-hasher.port.ts";
+import type { SessionRepository } from "./session-repository.port.ts";
+import type { TemporaryPasswords } from "./temporary-passwords.port.ts";
+import type { UserAccountRepository } from "./user-account-repository.port.ts";
+
+export type ResetPasswordResult =
+  | { readonly ok: true; readonly userId: UserId; readonly username: string; readonly role: Role; readonly temporaryPassword: string; readonly revoked: number }
+  | { readonly ok: false; readonly error: "user_not_found" };
+
+export interface ResetPasswordDeps {
+  readonly accounts: UserAccountRepository;
+  readonly sessions: SessionRepository;
+  readonly hasher: PasswordHasher;
+  readonly temporaryPasswords: TemporaryPasswords;
+  readonly unitOfWork: UnitOfWork;
+  readonly clock: Clock;
+}
+
+const MAX_GENERATE_ATTEMPTS = 3;
+
+/**
+ * Đặt lại mật khẩu (060, D-3): sinh mật khẩu tạm, băm NGOÀI transaction; trong một `UnitOfWork`: ghi hash,
+ * bật `mustChangePassword`, thu hồi mọi phiên. Không đụng `LoginThrottle`, vai trò, quyền, project đang xem.
+ */
+export class ResetPassword {
+  constructor(private readonly deps: ResetPasswordDeps) {}
+
+  async reset(usernameTyped: string): Promise<ResetPasswordResult> {
+    const { accounts, sessions, hasher, temporaryPasswords, unitOfWork, clock } = this.deps;
+    const parsed = parseUsername(usernameTyped);
+    if (!parsed.ok) return { ok: false, error: "user_not_found" };
+    const found = accounts.findByUsernameKey(parsed.usernameKey);
+    if (!found) return { ok: false, error: "user_not_found" };
+
+    let temporaryPassword: string | null = null;
+    for (let i = 0; i < MAX_GENERATE_ATTEMPTS && temporaryPassword === null; i++) {
+      const policy = checkPasswordPolicy(temporaryPasswords.generate(), found.username);
+      if (policy.ok) temporaryPassword = policy.password;
+    }
+    if (temporaryPassword === null) throw new Error("Không sinh được mật khẩu tạm hợp lệ");
+    const passwordHash = await hasher.hash(temporaryPassword);
+
+    return unitOfWork.run((): ResetPasswordResult => {
+      const account = accounts.findById(found.id);
+      if (!account) return { ok: false, error: "user_not_found" };
+      const now = clock.now().toISOString();
+      accounts.resetPassword(account.id, passwordHash, now);
+      sessions.deleteExpired(now); // trước, để `revoked` chỉ đếm phiên còn hạn
+      const revoked = sessions.deleteAllOfUser(account.id);
+      return { ok: true, userId: account.id, username: account.username, role: account.role, temporaryPassword: temporaryPassword as string, revoked };
+    });
+  }
+}

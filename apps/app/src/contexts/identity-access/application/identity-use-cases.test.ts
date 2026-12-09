@@ -54,7 +54,7 @@ describe("029 AC-5 phiên: tạo, tra, hết hạn, thu hồi", () => {
     const row = s.db.raw.prepare("SELECT * FROM user_session").get() as { expires_at: string };
     expect(row.expires_at).toBe("2026-12-31T03:00:00.000Z");
     const writes = vi.spyOn(s.db.raw, "prepare");
-    expect(s.resolve.resolve(r.sessionToken)).toEqual({ userId: r.userId, username: "octo-cat", role: "admin", sessionTokenHash: s.tokens.hash(r.sessionToken) });
+    expect(s.resolve.resolve(r.sessionToken)).toEqual({ userId: r.userId, username: "octo-cat", role: "admin", sessionTokenHash: s.tokens.hash(r.sessionToken), mustChangePassword: false });
     expect(s.resolve.resolve("sai")).toBeNull();
     expect(writes.mock.calls.every(([sql]) => /^\s*SELECT/i.test(sql))).toBe(true);
     s.clock.set("2026-12-31T02:59:59Z");
@@ -239,5 +239,31 @@ describe("029 AC-8 ChangePassword", () => {
     expect(s.accounts.findById(1)?.passwordChangedAt).toBe("2026-12-02T00:00:00.000Z");
     expect(await s.logIn.logIn("octo-cat", P, "10.0.0.5")).toEqual({ ok: false, error: "invalid_credentials" });
     expect(await s.logIn.logIn("octo-cat", NEW, "10.0.0.5")).toMatchObject({ ok: true });
+  });
+});
+
+describe("060 AC-5 đăng nhập và đổi mật khẩu khi buộc đổi", () => {
+  it("LogIn/ResolveSession mang cờ; ChangePassword tắt cờ, forced, thu hồi, cấp phiên mới", async () => {
+    const s = build();
+    const r = await s.setUp.setUp("octo-cat", P);
+    if (!r.ok) throw new Error("setup");
+    const T = "tam-thoi-1234-abcd";
+    s.accounts.resetPassword(r.userId, await s.hasher.hash(T), s.clock.now().toISOString());
+    const login = await s.logIn.logIn("octo-cat", T, "10.0.0.1");
+    if (!login.ok) throw new Error("login");
+    expect(login.user.mustChangePassword).toBe(true);
+    expect(s.resolve.resolve(login.sessionToken)).toMatchObject({ mustChangePassword: true });
+    const user = s.resolve.resolve(login.sessionToken)!;
+
+    expect(await s.changePassword.change(user, T, T, "10.0.0.1")).toEqual({ ok: false, error: "password_unchanged" });
+    const changed = await s.changePassword.change(user, T, "new-password-99", "10.0.0.1");
+    expect(changed).toMatchObject({ ok: true, revoked: 2, forced: true });
+    expect(s.accounts.findById(r.userId)?.mustChangePassword).toBe(false);
+    expect(s.resolve.resolve(login.sessionToken)).toBeNull();
+    if (!changed.ok) throw new Error("change");
+    expect(s.resolve.resolve(changed.sessionToken)).toMatchObject({ mustChangePassword: false });
+
+    const again = await s.changePassword.change(s.resolve.resolve(changed.sessionToken)!, "new-password-99", "another-pass-77", "10.0.0.1");
+    expect(again).toMatchObject({ ok: true, forced: false });
   });
 });

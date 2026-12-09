@@ -6,6 +6,8 @@ export interface CurrentUser {
   readonly username: string;
   readonly role: Role;
   readonly sessionTokenHash: string;
+  /** Phải đổi mật khẩu trước khi dùng gì khác (060). */
+  readonly mustChangePassword: boolean;
 }
 
 export interface UserView {

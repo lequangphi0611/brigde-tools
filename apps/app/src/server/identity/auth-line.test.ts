@@ -11,6 +11,13 @@ describe("029 AC-17 dòng [auth]", () => {
     expect(authLine.passwordChanged(2, 3)).toBe("[auth] PASSWORD_CHANGED user=2 revoked=3");
     expect(authLine.passwordFail(2, "wrong_current_password")).toBe("[auth] PASSWORD_FAIL user=2 reason=wrong_current_password");
   });
+  it("060 must_change, forced, PASSWORD_RESET", () => {
+    expect(authLine.login(2, true)).toBe("[auth] LOGIN user=2 must_change=1");
+    expect(authLine.login(2, false)).toBe("[auth] LOGIN user=2");
+    expect(authLine.passwordChanged(2, 3, true)).toBe("[auth] PASSWORD_CHANGED user=2 revoked=3 forced=1");
+    expect(authLine.passwordChanged(2, 3, false)).toBe("[auth] PASSWORD_CHANGED user=2 revoked=3");
+    expect(authLine.passwordReset(2, 1)).toBe("[auth] PASSWORD_RESET user=2 by=harness revoked=1");
+  });
   it("058 INVITE_*", () => {
     expect(authLine.inviteCreated(3, 1, ["translator"], 1, "2026-12-17T01:00:00.000Z")).toBe("[auth] INVITE_CREATED invite=3 by=1 tools=translator projects=1 expires=2026-12-17T01:00:00.000Z");
     expect(authLine.inviteCreated(4, 1, ["translator"], 2, null)).toBe("[auth] INVITE_CREATED invite=4 by=1 tools=translator projects=2 expires=never");

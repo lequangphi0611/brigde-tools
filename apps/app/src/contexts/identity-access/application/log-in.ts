@@ -11,7 +11,7 @@ import type { SessionTokens } from "./session-tokens.port.ts";
 import type { UserAccountRepository } from "./user-account-repository.port.ts";
 
 export type LogInResult =
-  | { readonly ok: true; readonly userId: number; readonly user: UserView; readonly sessionToken: string }
+  | { readonly ok: true; readonly userId: number; readonly user: UserView & { readonly mustChangePassword: boolean }; readonly sessionToken: string }
   | { readonly ok: false; readonly error: "invalid_credentials" | "setup_required" }
   | { readonly ok: false; readonly error: "too_many_attempts"; readonly retryAfterSec: number };
 
@@ -55,7 +55,7 @@ export class LogIn {
       accounts.recordLogin(account.id, now);
       sessions.deleteExpired(now);
       const sessionToken = issueSession(this.deps, account.id);
-      return { ok: true, userId: account.id, user: { username: account.username, role: account.role }, sessionToken };
+      return { ok: true, userId: account.id, user: { username: account.username, role: account.role, mustChangePassword: account.mustChangePassword }, sessionToken };
     });
   }
 }
