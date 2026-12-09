@@ -386,6 +386,7 @@ describe("062 AC-7 kiểm lại người thao tác trong giao dịch", () => {
       expect(s.lock.lock(a.id, m.id)).toEqual(nope);
       expect(s.unlock.unlock(a.id, m.id)).toEqual(nope);
       expect(s.setAccess.set(a.id, m.id, [])).toEqual(nope);
+      expect(s.changeRole.change(a.id, m.id, "admin")).toEqual(nope);
       expect(s.changeUsername.change(a.id, m.id, "new-name")).toEqual(nope);
       expect(await s.resetMember.reset(a.id, b.id)).toEqual(nope);
       expect(s.accounts.list()).toEqual(before);

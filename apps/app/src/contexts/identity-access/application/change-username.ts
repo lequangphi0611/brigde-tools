@@ -29,7 +29,7 @@ export class ChangeUsername {
         const target = accounts.findById(userId);
         if (!target) return { ok: false, error: "member_not_found" };
         const decision = memberActionDecision(actorAccount, target, "change_username");
-        if (!decision.ok) return { ok: false, error: decision.error === "actor_not_admin" ? "actor_not_admin" : "member_not_found" };
+        if (!decision.ok) return { ok: false, error: "actor_not_admin" }; // sửa username luôn được: lỗi duy nhất có thể là actor_not_admin
         const owner = accounts.findByUsernameKey(parsed.usernameKey);
         if (owner && owner.id !== userId) return { ok: false, error: "username_taken" };
         if (target.username === parsed.username) return { ok: true, changed: false };

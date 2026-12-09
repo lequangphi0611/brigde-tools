@@ -41,7 +41,7 @@ export class ResetPassword {
     if (!parsed.ok) return { ok: false, error: "user_not_found" };
     const found = accounts.findByUsernameKey(parsed.usernameKey);
     if (!found) return { ok: false, error: "user_not_found" };
-    return this.resetFound(found) as Promise<ResetPasswordResult>;
+    return this.resetFound(found);
   }
 
   /** Đặt lại theo `userId` (033, D-3): cùng lõi với `reset(username)`, không nhắm nhầm khi username vừa đổi. */
@@ -51,6 +51,8 @@ export class ResetPassword {
     return this.resetFound(found, options.guard);
   }
 
+  private resetFound(found: { readonly id: UserId; readonly username: string }): Promise<ResetPasswordResult>;
+  private resetFound(found: { readonly id: UserId; readonly username: string }, guard?: ResetGuard): Promise<ResetByIdResult>;
   private async resetFound(found: { readonly id: UserId; readonly username: string }, guard?: ResetGuard): Promise<ResetByIdResult> {
     const { accounts, sessions, hasher, temporaryPasswords, unitOfWork, clock } = this.deps;
     let temporaryPassword: string | null = null;
