@@ -15,27 +15,12 @@ import { KNOWN_TOOLS } from "./tool-catalog.ts";
 import { currentViewer } from "./viewer.ts";
 import { createRouteSignals } from "./push/route-signals.ts";
 import { registerPushApi } from "./push/push-api.ts";
+import { isAllowedHost } from "../shared/infrastructure/network-mode.ts";
 import { shouldCountRequest } from "./push/request-rate-meter.ts";
-
-/**
- * Host được phép (ADR-0014, chống DNS rebinding). Hằng số một chỗ để mở rộng sau; so khớp phần hostname, bỏ cổng.
- * IPv6 giữ cả dấu ngoặc như trong header Host.
- */
-export const ALLOWED_HOSTNAMES: readonly string[] = ["localhost", "127.0.0.1", "[::1]"];
 
 /** Content-Security-Policy cho response HTML (ADR-0014). */
 export const CONTENT_SECURITY_POLICY =
   "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' http: https: data:; style-src 'self' 'unsafe-inline'";
-
-function hostnameOf(hostHeader: string): string {
-  const h = hostHeader.trim().toLowerCase();
-  if (h.startsWith("[")) {
-    const end = h.indexOf("]");
-    return end === -1 ? h : h.slice(0, end + 1);
-  }
-  const colon = h.indexOf(":");
-  return colon === -1 ? h : h.slice(0, colon);
-}
 
 export function createApp(deps: Deps) {
   return createAppWithApiTable(deps).app;
@@ -48,7 +33,7 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   // Kiểm Host cho mọi request. Server node luôn có Host; khi không có (vd. test gọi `app.request`) dùng host của URL.
   app.use("*", async (c, next) => {
     const host = c.req.header("host") ?? new URL(c.req.url).host;
-    if (!ALLOWED_HOSTNAMES.includes(hostnameOf(host))) return c.json({ error: "forbidden_host" }, 403);
+    if (!isAllowedHost(host, deps.networkMode())) return c.json({ error: "forbidden_host" }, 403);
     await next();
   });
 

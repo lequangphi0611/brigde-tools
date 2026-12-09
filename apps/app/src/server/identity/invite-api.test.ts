@@ -176,6 +176,15 @@ describe("058 AC-11 địa chỉ link do server dựng, không lưu", () => {
   });
 });
 
+describe("032 D-8 GET /api/admin/invites trả network", () => {
+  it("loopback / lan theo nguồn chế độ mạng", async () => {
+    deps.harness!.network.set({ kind: "lan", hosts: ["bridge-pc"] });
+    expect(((await (await call("GET", "/api/admin/invites")).json()) as { network: string }).network).toBe("lan");
+    deps.harness!.network.reset();
+    expect(((await (await call("GET", "/api/admin/invites")).json()) as { network: string }).network).toBe("loopback");
+  });
+});
+
 describe("058 AC-12 log [auth] của link mời", () => {
   it("INVITE_CREATED / INVITE_STOPPED, không lộ token, URL, id project; lỗi không ghi", async () => {
     const a = ((await (await create()).json()) as { invite: { id: number; url: string } }).invite;

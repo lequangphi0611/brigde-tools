@@ -9,7 +9,7 @@ const clock = { now: () => new Date("2026-12-01T00:00:00.000Z") };
 const checkEnvironment = async () => ({}) as never;
 const environmentChecks = { run: async () => ({}) as never };
 const STATE_LINE = "[auth] STATE setup_required — mở http://localhost:4317/setup trên máy này";
-const fakeDeps = (extra: object = {}) => ({ storage: { close() {} }, environmentChecks, checkEnvironment, identity: { authState: { accountCount: () => 0 } }, ...extra }) as unknown as Deps;
+const fakeDeps = (extra: object = {}) => ({ storage: { close() {} }, environmentChecks, checkEnvironment, identity: { authState: { accountCount: () => 0 } }, networkMode: () => ({ kind: "loopback" }), ...extra }) as unknown as Deps;
 
 function setup(mode: string | undefined, started?: StartupResult, buildInfo: BuildInfo = { version: "dev", commit: null }) {
   const created: string[] = [];
@@ -42,6 +42,41 @@ describe("wireMain [auth] STATE (029 AC-17)", () => {
     const fakeOut: string[] = [];
     wireMain({ mode: "fake", port: 4317, startup: () => okStart, createFileLog: () => ({ filePath: "", write: () => {} }), clock, buildInfo: { version: "dev", commit: null }, out: (l) => void fakeOut.push(l), buildDeps: (() => fakeDeps({ harness: {} })) as never });
     expect(fakeOut).toEqual([]);
+  });
+});
+
+describe("wireMain bind + dòng [startup] network (032 AC-5, AC-6)", () => {
+  const lanDeps = () => fakeDeps({ networkMode: () => ({ kind: "lan", hosts: ["bridge-pc", "10.1.2.3", "x"] }) });
+  const wire = (mode: string | undefined, deps: Deps, written: string[] = []) =>
+    wireMain({
+      mode, port: 4317, startup: () => okStart, createFileLog: (o) => ({ filePath: `${o.dir}/app.log`, write: (l) => void written.push(l) }), clock, buildInfo: { version: "dev", commit: null }, out: () => {},
+      buildDeps: (() => deps) as never,
+    });
+
+  it("AC-5 loopback: bind 127.0.0.1, hai dòng đúng mẫu", () => {
+    const r = wire(undefined, fakeDeps());
+    expect(r.ok && r.bind).toBe("127.0.0.1");
+    expect(r.ok && r.listenLines).toEqual(["[startup] network=loopback bind=127.0.0.1 port=4317", "listening on http://127.0.0.1:4317 (adapters=real)"]);
+  });
+
+  it("AC-5 lan: bind 0.0.0.0, dòng không chứa host/IP, ghi được vào app.log qua log", () => {
+    const written: string[] = [];
+    const r = wire(undefined, lanDeps(), written);
+    if (!r.ok) throw new Error("wire");
+    expect(r.bind).toBe("0.0.0.0");
+    expect(r.listenLines).toEqual(["[startup] network=lan bind=0.0.0.0 port=4317 hosts=3", "listening on http://0.0.0.0:4317 (adapters=real)"]);
+    for (const l of r.listenLines) {
+      r.log(l);
+      for (const secret of ["bridge-pc", "10.1.2.3"]) expect(l).not.toContain(secret);
+    }
+    expect(written).toEqual(expect.arrayContaining(r.listenLines as string[]));
+  });
+
+  it("AC-6 fake: luôn 127.0.0.1 dù deps (harness) đang ở chế độ lan", () => {
+    const r = wire("fake", fakeDeps({ harness: {}, networkMode: () => ({ kind: "lan", hosts: ["bridge-pc"] }) }));
+    if (!r.ok) throw new Error("wire");
+    expect(r.bind).toBe("127.0.0.1");
+    expect(r.listenLines).toEqual(["[startup] network=loopback bind=127.0.0.1 port=4317", "listening on http://127.0.0.1:4317 (adapters=fake)"]);
   });
 });
 

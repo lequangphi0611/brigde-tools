@@ -25,7 +25,7 @@ if (!wired.ok) {
   for (const line of wired.lines) console.error(line);
   process.exit(wired.exitCode);
 }
-const { deps, lifecycleDeps, log } = wired;
+const { deps, lifecycleDeps, log, bind, listenLines } = wired;
 const app = createApp(deps);
 const lifecycle = createLifecycle({
   deps: lifecycleDeps,
@@ -34,8 +34,8 @@ const lifecycle = createLifecycle({
   exit: (code) => process.exit(code),
   drain: (done) => process.stdout.write("", () => process.stderr.write("", () => done())),
 });
-const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port }, () => {
-  log(`listening on http://127.0.0.1:${port} (adapters=${mode ?? "real"})`);
+const server = serve({ fetch: app.fetch, hostname: bind, port }, () => {
+  for (const line of listenLines) log(line);
   lifecycle.onListening();
 });
 server.on("error", (e) => lifecycle.onServerError(e, port));

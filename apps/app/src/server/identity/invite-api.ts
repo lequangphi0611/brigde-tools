@@ -13,6 +13,8 @@ export interface InviteApiDeps {
   readonly listGrantableTools: ListGrantableTools;
   /** Địa chỉ gốc của link mời (D-2); gọi mỗi lần dựng URL, không lưu. 032 chỉ thay nguồn ở composition root. */
   readonly inviteBaseUrl: () => string;
+  /** Chế độ mạng hiện tại (032, D-8): `GET /api/admin/invites` trả kèm để web quyết định hiện dòng nhắc LAN. */
+  readonly networkMode: () => "loopback" | "lan";
   /** In một dòng `[auth]`. */
   readonly log: (line: string) => void;
 }
@@ -48,7 +50,7 @@ export function registerInviteApi(api: ApiRouter, deps: InviteApiDeps): void {
 
   api.route("GET", "/api/admin/grantable-tools", { tool: "admin", access: "read" }, (c) => c.json({ tools: deps.listGrantableTools.list() }));
 
-  api.route("GET", "/api/admin/invites", { tool: "admin", access: "read" }, (c) => c.json({ invites: deps.listInvites.list().map(dto) }));
+  api.route("GET", "/api/admin/invites", { tool: "admin", access: "read" }, (c) => c.json({ invites: deps.listInvites.list().map(dto), network: deps.networkMode() }));
 
   api.route("POST", "/api/admin/invites", { tool: "admin", access: "write" }, async (c: Context) => {
     const user = currentUserOf(c);

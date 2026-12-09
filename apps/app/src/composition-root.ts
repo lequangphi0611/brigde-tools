@@ -23,6 +23,7 @@ import { SqliteTrackingRepository } from "./tools/translator/contexts/tracking/i
 import { FakeGitHub, RecordingNotifier } from "./tools/translator/test-harness/fakes.ts";
 import { ControllableClock } from "./shared/testing/controllable-clock.ts";
 import type { AppConfig } from "./shared/infrastructure/app-config.ts";
+import { createAppAddresses, LOOPBACK_MODE, type AppAddresses, type NetworkMode } from "./shared/infrastructure/network-mode.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
 import { PollScheduler } from "./tools/translator/contexts/tracking/application/poll-scheduler.ts";
@@ -89,6 +90,7 @@ import { UnsupportedPlatformNotifier } from "./tools/translator/contexts/notific
 import type { IdentityApiDeps } from "./server/identity/identity-deps.ts";
 import { PushHub, SESSION_TOPIC } from "./server/push/push-hub.ts";
 import { pushHarness, type PushHarness } from "./test-harness/push.ts";
+import { HarnessNetwork } from "./test-harness/network.ts";
 import type { ChangeSignals } from "./shared/ports/change-signals.port.ts";
 import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/change-topics.ts";
 import { createPushResolver } from "./server/push/push-subject.ts";
@@ -179,6 +181,10 @@ export interface Deps extends TranslatorApiDeps {
   pushHub: PushHub;
   /** Số đo request `/api/*` (052, D-10). */
   requestRateMeter: RequestRateMeter;
+  /** Chế độ mạng hiện tại (032): middleware `Host` và `GET /api/admin/invites` đọc mỗi lần; nhánh thật là hằng từ cấu hình, fake do harness đặt. */
+  networkMode: () => NetworkMode;
+  /** Hai địa chỉ app từ một nguồn (032, D-5): `local()` cho toast, `share()` cho link mời. */
+  addresses: AppAddresses;
   /** Thông tin bản dựng hiện ở `GET /api/health` (029, D-11); fake đọc từ holder của harness mỗi lần. */
   buildInfo: () => BuildInfo;
   translator: Translator;
@@ -221,6 +227,8 @@ export interface Deps extends TranslatorApiDeps {
     identity: IdentityHarness;
     /** Luồng đẩy (052, D-9): `/__test__/push/*`, cờ từ chối, tự phát của route harness. */
     push: PushHarness;
+    /** Chế độ mạng giả (032, D-7): đổi allowlist + địa chỉ chia sẻ, không đổi bind. */
+    network: HarnessNetwork;
   };
 }
 
@@ -270,8 +278,10 @@ interface IdentityWiring {
   clientAddress?: (c: Context) => string;
   /** Project đang theo dõi của translator, cho bộ chọn project của link mời (058; truyền theo cấu trúc, Identity không import tool). */
   trackedProjects: TrackedProjectSource;
-  /** Địa chỉ gốc của link mời (058, D-2): cùng nguồn `baseUrl` của toast; 032 thay bằng địa chỉ LAN. */
+  /** Địa chỉ gốc của link mời (058, D-2): `AppAddresses.share()` (032). */
   inviteBaseUrl: () => string;
+  /** Chế độ mạng hiện tại (032, D-8): `GET /api/admin/invites` trả kèm. */
+  networkMode: () => NetworkMode;
 }
 
 /** Các phần Identity dựng chung hai nhánh; nhánh fake giữ lại để harness dựng admin mặc định, phiên, và xoá đếm sai. */
@@ -329,6 +339,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     listInvites: new ListInvites(inviteDeps),
     listGrantableTools: new ListGrantableTools(inviteDeps),
     inviteBaseUrl: w.inviteBaseUrl,
+    networkMode: () => w.networkMode().kind,
     log: w.log,
   };
   const inviteSignup: InviteSignupApiDeps = {
@@ -613,16 +624,18 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const queue = wireQueueControl({
       reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log: () => {},
     });
+    const fakePort = Number(process.env.PORT ?? 4317);
+    const harnessNetwork = new HarnessNetwork();
+    const addresses = createAppAddresses(harnessNetwork.get, fakePort);
     const toastDispatcher = wireToasts({
       storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
-      baseUrl: `http://localhost:${process.env.PORT ?? 4317}`,
+      baseUrl: addresses.local(),
       log: () => {},
     });
-    const fakePort = Number(process.env.PORT ?? 4317);
     const addressOverride = new ClientAddressOverride();
     const wiredIdentity = wireIdentity({
       storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS), serverLogin: createServerGitHubLogin(github), port: fakePort, log: () => {},
-      trackedProjects: trackingRepository, inviteBaseUrl: () => `http://localhost:${fakePort}`,
+      trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode: harnessNetwork.get,
       clientAddress: (c) => addressOverride.resolve(c, clientAddressOf),
     });
     // 029 D-14: app fake khởi động đã có admin mặc định `fake-user` (và `/reset` tạo lại).
@@ -635,6 +648,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     return {
       identity: wiredIdentity.api,
       ...push,
+      networkMode: harnessNetwork.get,
+      addresses,
       invites: wiredIdentity.invites,
       inviteSignup: wiredIdentity.inviteSignup,
       members: wiredIdentity.members,
@@ -659,7 +674,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub) },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), network: harnessNetwork },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -718,16 +733,18 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log,
   });
   const port = real.port ?? Number(process.env.PORT ?? 4317);
-  // Một nguồn địa chỉ gốc cho toast và link mời (058, D-2); 032 chỉ thay chỗ này.
-  const baseUrl = `http://localhost:${port}`;
+  // 032 (D-5): một nguồn `AppAddresses`: toast mở `localhost` (cookie theo host), link mời dùng địa chỉ chia sẻ.
+  const network = config.network ?? LOOPBACK_MODE; // thiếu (config dựng tay trong test) → loopback, an toàn
+  const networkMode = () => network;
+  const addresses = createAppAddresses(networkMode, port);
   const toastDispatcher = wireToasts({
     storage, tracking: trackingRepository, jobs, unitOfWork, bus, clock, notifier,
-    baseUrl,
+    baseUrl: addresses.local(),
     log,
   });
   const wiredIdentity = wireIdentity({
     storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), port, log,
-    trackedProjects: trackingRepository, inviteBaseUrl: () => baseUrl,
+    trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode,
   });
   const scheduler = new PollScheduler({
     // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
@@ -750,6 +767,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   return {
     identity: wiredIdentity.api,
     ...push,
+    networkMode,
+    addresses,
     invites: wiredIdentity.invites,
     inviteSignup: wiredIdentity.inviteSignup,
     members: wiredIdentity.members,

@@ -278,7 +278,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
 const FAKE_CLI = fileURLToPath(new URL("../../../packages/core-translate/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
 
 /** Dựng nhánh thật trong thư mục tạm với fake-gh + fake-claude-cli (006c); hẹn giờ của poller và worker đều do test điều khiển. */
-function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number>; initialIssue?: boolean; notifier?: Notifier; platform?: NodeJS.Platform } = {}) {
+function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number } | "missing"; queue?: Record<string, number>; initialIssue?: boolean; notifier?: Notifier; platform?: NodeJS.Platform; lan?: unknown } = {}) {
   const marker = { owner: "OWNER-SECRET", title: "TITLE-SECRET", body: "BODY-SECRET" };
   const cliPath = path.join(dir, "cli.json");
   if (opts.cli !== "missing") {
@@ -287,7 +287,7 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
   }
   writeFileSync(
     path.join(dir, "config.json"),
-    JSON.stringify({ project: { owner: marker.owner, number: 1 }, pollIntervalMin: 5, claudeCliConfig: cliPath, ...(opts.queue ? { translationQueue: opts.queue } : {}) }),
+    JSON.stringify({ project: { owner: marker.owner, number: 1 }, pollIntervalMin: 5, claudeCliConfig: cliPath, ...(opts.queue ? { translationQueue: opts.queue } : {}), ...(opts.lan ? { lan: opts.lan } : {}) }),
   );
   const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
   if (!started.ok) throw new Error(started.lines.join("\n"));
@@ -631,6 +631,33 @@ describe("006b AC-B13 tạm dừng bền qua khởi động lại", () => {
     expect(a.deps.queue.cancelIssueTranslation("khong-co")).toEqual({ kind: "issue_not_found" });
     a.deps.scheduler!.stop();
     a.deps.storage.close();
+  });
+});
+
+describe("032 nhánh thật: AppAddresses (AC-1, AC-2, AC-14)", () => {
+  it("loopback: link mời và toast cùng localhost", () => {
+    const a = bootQueue();
+    expect(a.deps.networkMode()).toEqual({ kind: "loopback" });
+    expect(a.deps.addresses.share()).toBe("http://localhost:4317");
+    expect(a.deps.addresses.local()).toBe("http://localhost:4317");
+    a.deps.scheduler!.stop();
+    a.deps.storage.close();
+  });
+
+  it("lan: link mời dùng host đầu, toast vẫn mở localhost", async () => {
+    const notifier = new RecordingNotifier();
+    const a = bootQueue({ notifier, lan: { enabled: true, hosts: ["Bridge-PC", "192.168.1.20"] } });
+    expect(a.deps.networkMode()).toEqual({ kind: "lan", hosts: ["bridge-pc", "192.168.1.20"] });
+    expect(a.deps.addresses.share()).toBe("http://bridge-pc:4317");
+    expect(a.deps.addresses.local()).toBe("http://localhost:4317");
+    a.lifecycle.onListening();
+    await waitLine(a.lines, /^\[poll\] BASELINE/);
+    a.addIssue();
+    a.firePoll();
+    await waitLine(a.lines, /^\[toast\] OK /);
+    expect(notifier.sent[0]!.openUrl).toBe("http://localhost:4317/issues/I_NODE-SECRET");
+    a.lifecycle.shutdown();
+    await vi.waitFor(() => expect(a.exits).toEqual([0]));
   });
 });
 

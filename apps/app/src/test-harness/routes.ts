@@ -7,6 +7,7 @@ import { translatorHarness, type TranslatorHarnessDeps } from "../tools/translat
 import type { HarnessBuildInfo } from "./harness-build-info.ts";
 import type { IdentityHarness } from "./identity.ts";
 import type { PushHarness } from "./push.ts";
+import { networkRoutes, type HarnessNetwork } from "./network.ts";
 
 /**
  * API điều khiển CHỈ dành cho e2e. Chỉ được mount khi APP_ADAPTERS=fake (xem main.ts).
@@ -25,6 +26,8 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   buildInfo: HarnessBuildInfo;
   identity: IdentityHarness;
   push: PushHarness;
+  /** Chế độ mạng của app fake (032): `POST /__test__/network`; `/reset` về loopback. */
+  network: HarnessNetwork;
 }) {
   const r = new Hono();
   const translator = translatorHarness(deps);
@@ -45,6 +48,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     translator.resetAfterStorage();
     deps.identity.reset(); // 029: xoá đếm đăng nhập sai, địa chỉ giả, tạo lại admin mặc định
     deps.push.reset(); // 052: đóng mọi luồng đẩy, tắt từ chối
+    deps.network.reset(); // 032: về loopback
     return c.json({ ok: true });
   });
   /** Đặt BuildInfo của app fake (020a): body `{ version, commit }` hoặc `null`/rỗng (về `dev`); sai dạng → 400; `/reset` về `dev`. */
@@ -74,6 +78,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   });
   r.route("/identity", deps.identity.routes);
   r.route("/push", deps.push.routes);
+  r.route("/", networkRoutes(deps.network));
   r.route("/", translator.routes);
   return r;
 }

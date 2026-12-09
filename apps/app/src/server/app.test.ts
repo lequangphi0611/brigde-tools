@@ -54,6 +54,32 @@ describe("AC-20 kiểm Host", () => {
   });
 });
 
+describe("032 AC-4 kiểm Host theo chế độ mạng", () => {
+  const status = async (host: string) => (await app.request("/api/health", { headers: { host } })).status;
+  it("lan: nhận host đã khai (không phân biệt hoa thường), từ chối hậu tố/tiền tố/rỗng; loopback luôn nhận", async () => {
+    deps.harness!.network.set({ kind: "lan", hosts: ["bridge-pc", "192.168.1.20"] });
+    for (const h of ["localhost:4317", "127.0.0.1:4317", "[::1]:4317", "bridge-pc", "BRIDGE-PC:4317", "192.168.1.20:4317"]) expect(await status(h), h).toBe(200);
+    for (const h of ["evil.example", "bridge-pc.evil.example", "xbridge-pc", "bridge-pc.", "192.168.1.21:4317", "0.0.0.0:4317"]) expect(await status(h), h).toBe(403);
+    const denied = await app.request("/api/health", { headers: { host: "evil.example" } });
+    expect(await denied.json()).toEqual({ error: "forbidden_host" });
+  });
+  it("loopback (mặc định): từ chối host LAN, kể cả file tĩnh", async () => {
+    for (const p of ["/", "/login", "/invite/abc", "/api/health", "/api/session", "/api/invites/abc", "/api/events"]) {
+      const res = await app.request(p, { headers: { host: "bridge-pc:4317" } });
+      expect(res.status, p).toBe(403);
+      expect(await res.json()).toEqual({ error: "forbidden_host" });
+    }
+  });
+  it("lan: GET /login và /invite/* công khai qua host LAN, không phiên vẫn 401 ở route khác", async () => {
+    deps.harness!.network.set({ kind: "lan", hosts: ["bridge-pc"] });
+    const bare = createApp(deps);
+    const h = { host: "bridge-pc:4317" };
+    for (const p of ["/login", "/invite/abc"]) expect((await bare.request(p, { headers: h })).status, p).not.toBe(403); // trang tĩnh: 200 khi đã build web (e2e), 404 khi chưa có web/dist
+    for (const p of ["/api/issues", "/api/admin/invites", "/api/status", "/api/queue", "/api/events"]) expect((await bare.request(p, { headers: h })).status, p).toBe(401);
+    expect((await bare.request("/api/session", { headers: h })).status).toBe(200);
+  });
+});
+
 describe("AC-21 CSP", () => {
   it("response của trang có script-src 'self' và object-src 'none' (kể cả khi web/dist chưa build)", async () => {
     const res = await app.request("/issues/I_A");
