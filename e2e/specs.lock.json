@@ -17,6 +17,7 @@
   "e2e/specs/029-accounts-login-sessions.spec.ts": "b317cb4f668c6c0b8dad56def2501215827eda378f63a352ca81fcd1b09b8f23",
   "e2e/specs/030-tool-project-permissions.spec.ts": "1939f8d9e7202d0c4ba10ea6bf8d6d5e5c88ec158dd21b2fccec336647207c30",
   "e2e/specs/031-translator-member-readonly.spec.ts": "4ec16e5a7e6aba1a538fa6aafe9fbef81cf0b9a35453895e7a268a4e91981e6f",
+  "e2e/specs/032-lan-access.spec.ts": "c50032368a3f1ca2a0143152425b2e29ecea59ca6ee6badad96dbbeae04b942e",
   "e2e/specs/033-admin-members.spec.ts": "feea64291cd61f1abe6002ce5f79cba58b8635f1ad8a509d6c931a337208ba72",
   "e2e/specs/048-single-viewing-project.spec.ts": "8eb62d6f96e15e76990b56148ff6bfb9de591b2b16bf0fa61c3bd1b875c4ed0e",
   "e2e/specs/049-sticky-shell-sidebar.spec.ts": "0b7cc134eda1d229ddcc72791992a6c2cd7591b50afe06852a90521136760623",

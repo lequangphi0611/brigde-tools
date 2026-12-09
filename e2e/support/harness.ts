@@ -175,6 +175,15 @@ export class Harness {
     const res = await this.api.post("/__test__/push/refuse", { data: { refuse } });
     pushOk(res, "POST /__test__/push/refuse");
   }
+  /**
+   * 032: đặt chế độ mạng của app fake trong bộ nhớ (không đổi bind). `string[]` = chế độ lan với các host đó
+   * (host đầu tiên là địa chỉ chia sẻ cho link mời); `null` = loopback. `reset` về loopback.
+   * Route chưa có hoặc body sai → throw (không nhầm với thành công).
+   */
+  async setNetwork(lanHosts: string[] | null) {
+    const res = await this.api.post("/__test__/network", { data: { lanHosts } });
+    pushOk(res, "POST /__test__/network");
+  }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }
