@@ -1,5 +1,6 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
+import { loginLockDecision } from "../domain/account-admin.ts";
 import { normalizePassword } from "../domain/password-policy.ts";
 import { usernameKeyOf } from "../domain/username.ts";
 import type { UserView } from "./current-user.ts";
@@ -12,7 +13,7 @@ import type { UserAccountRepository } from "./user-account-repository.port.ts";
 
 export type LogInResult =
   | { readonly ok: true; readonly userId: number; readonly user: UserView & { readonly mustChangePassword: boolean }; readonly sessionToken: string }
-  | { readonly ok: false; readonly error: "invalid_credentials" | "setup_required" }
+  | { readonly ok: false; readonly error: "invalid_credentials" | "setup_required" | "account_locked" }
   | { readonly ok: false; readonly error: "too_many_attempts"; readonly retryAfterSec: number };
 
 export interface LogInDeps {
@@ -51,6 +52,10 @@ export class LogIn {
     }
     throttle.clear(key);
     return unitOfWork.run((): LogInResult => {
+      // Đọc lại trong giao dịch (033): khoá xảy ra giữa lúc so mật khẩu và lúc cấp phiên vẫn không được cấp phiên.
+      const fresh = accounts.findById(account.id);
+      if (!fresh) return { ok: false, error: "invalid_credentials" };
+      if (!loginLockDecision(fresh).ok) return { ok: false, error: "account_locked" };
       const now = clock.now().toISOString();
       accounts.recordLogin(account.id, now);
       sessions.deleteExpired(now);

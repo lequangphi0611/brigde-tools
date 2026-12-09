@@ -51,6 +51,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
       c.header("Retry-After", String(result.retryAfterSec));
       return c.json({ error: "too_many_attempts", retryAfterSec: result.retryAfterSec }, 429);
     }
+    if (result.error === "account_locked") return c.json({ error: "account_locked" }, 403);
     return c.json({ error: "invalid_credentials" }, 401);
   });
 

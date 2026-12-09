@@ -99,7 +99,7 @@ export interface InviteView {
 }
 
 /** `org:<owner>/<number>` → `owner/number`; dạng khác → nguyên id. */
-function refOfProjectId(id: ProjectRef): string {
+export function refOfProjectId(id: ProjectRef): string {
   const m = /^org:(.+\/\d+)$/.exec(id);
   return m?.[1] ?? id;
 }

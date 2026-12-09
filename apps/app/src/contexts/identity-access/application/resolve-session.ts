@@ -15,7 +15,7 @@ export class ResolveSession {
     const session = sessions.findByTokenHash(tokenHash);
     if (!session || isSessionExpired(session.expiresAt, clock.now().toISOString())) return null;
     const account = accounts.findById(session.userId);
-    if (!account) return null;
+    if (!account || account.lockedAt !== null) return null;
     return { userId: account.id, username: account.username, role: account.role, sessionTokenHash: tokenHash, mustChangePassword: account.mustChangePassword };
   }
 }

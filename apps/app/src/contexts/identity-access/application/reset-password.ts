@@ -31,12 +31,23 @@ export class ResetPassword {
   constructor(private readonly deps: ResetPasswordDeps) {}
 
   async reset(usernameTyped: string): Promise<ResetPasswordResult> {
-    const { accounts, sessions, hasher, temporaryPasswords, unitOfWork, clock } = this.deps;
+    const { accounts } = this.deps;
     const parsed = parseUsername(usernameTyped);
     if (!parsed.ok) return { ok: false, error: "user_not_found" };
     const found = accounts.findByUsernameKey(parsed.usernameKey);
     if (!found) return { ok: false, error: "user_not_found" };
+    return this.resetFound(found);
+  }
 
+  /** Đặt lại theo `userId` (033, D-3): cùng lõi với `reset(username)`, không nhắm nhầm khi username vừa đổi. */
+  async resetById(userId: UserId): Promise<ResetPasswordResult> {
+    const found = this.deps.accounts.findById(userId);
+    if (!found) return { ok: false, error: "user_not_found" };
+    return this.resetFound(found);
+  }
+
+  private async resetFound(found: { readonly id: UserId; readonly username: string }): Promise<ResetPasswordResult> {
+    const { accounts, sessions, hasher, temporaryPasswords, unitOfWork, clock } = this.deps;
     let temporaryPassword: string | null = null;
     for (let i = 0; i < MAX_GENERATE_ATTEMPTS && temporaryPassword === null; i++) {
       const policy = checkPasswordPolicy(temporaryPasswords.generate(), found.username);

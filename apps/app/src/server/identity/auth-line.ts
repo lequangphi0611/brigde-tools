@@ -4,7 +4,7 @@
 export const authLine = {
   setup: (userId: number): string => `[auth] SETUP user=${userId}`,
   login: (userId: number, mustChange = false): string => `[auth] LOGIN user=${userId}${mustChange ? " must_change=1" : ""}`,
-  loginFail: (reason: "invalid_credentials" | "too_many_attempts", from: string): string => `[auth] LOGIN_FAIL reason=${reason} from=${from}`,
+  loginFail: (reason: "invalid_credentials" | "too_many_attempts" | "account_locked", from: string): string => `[auth] LOGIN_FAIL reason=${reason} from=${from}`,
   logout: (userId: number): string => `[auth] LOGOUT user=${userId}`,
   passwordChanged: (userId: number, revoked: number, forced = false): string => `[auth] PASSWORD_CHANGED user=${userId} revoked=${revoked}${forced ? " forced=1" : ""}`,
   /** Chỉ harness fake (060): không in mật khẩu tạm. */
