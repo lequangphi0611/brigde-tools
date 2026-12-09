@@ -19,11 +19,11 @@
 | 9 | 063 | /feature | ✅ | c9dbdae |
 | 10 | 062 | /feature | ✅ | 96744c7 |
 | 11 | 031 | /feature | ✅ | 0eb28e4 |
-| 12 | 052 | /feature | đang làm | |
+| 12 | 052 | /feature | ✅ | 0ef9169 |
 | 13 | 032 | /feature | chờ (cần user: bảng kiểm Windows) | |
 
 ## Hẹn kế
-2026-12-09 17:46 UTC (00:46 VN 10/12) · trig_01KrS2euMJr2uYQz1qdCULCk · `/campaign resume share-members`
+Không hẹn — dừng ở 032 chờ user chạy bảng kiểm Windows gom; xong thì gõ `/campaign resume share-members`.
 
 ## Cần user xác nhận cuối chiến dịch
 - 033: relock e2e AC-16 (chỉ thêm fixture harness).
@@ -34,6 +34,9 @@
 - 062: `NoAccessPage` luôn có `data-tool`; rủi ro chấp nhận: mọi admin ngang quyền, lối thoát cuối là CLI `user reset-password`.
 - 031: `/api/onboarding` + `/api/unread` chỉ admin; member đọc state trung tính; title dòng backlog chỉ có mốc là link với member; domain được import kernel `shared/project-scope.ts` (ghi vào luật).
 - 031: phát hiện lỗi có sẵn ngoài phạm vi — header Backlog chật (nhãn "Tìm issue" sát phụ đề) ở cả admin; đề xuất `/bugfix` riêng.
+- 052: relock 006b AC-A8/A9/A15 + 008 AC-28 (chờ `signalChange` thay nhịp poll); relock 052 AC-1/AC-6 (`networkidle` → chờ `/api` yên) thay vì để code trễ 1,2 s mở worker.
+- 052: chốt 10 câu hỏi mở theo khuyến nghị — poll dự phòng 60/30 s ("Poll đang trễ" chậm tới 60 s); member nhận tín hiệu `translator.issues` không lọc theo board (chỉ tên chủ đề); giới hạn 10/người, 100 tổng; không chỉ báo mất kết nối; bỏ designer; ADR-0037 Accepted.
+- 052: hồi quy chập chờn 061 AC-7 → sửa harness (route identity chỉ phát `admin.*`, tinh chỉnh D-9); gia cố "worker giữ phiên cũ khi đổi cookie không qua đăng xuất" để ngỏ, đề xuất story riêng nếu cần.
 
 ## Việc user phải làm tay
-- Bảng kiểm Windows gom: 029 AC-30, 030 AC-22, 058 AC-24, 060 AC-23, 059 AC-23, 033 AC-25 (+063: Escape hai lần, Tab trong hộp thoại, font Segoe) — trước 032.
+- Bảng kiểm Windows gom: 029 AC-30, 030 AC-22, 058 AC-24, 060 AC-23, 059 AC-23, 033 AC-25 (+063: Escape hai lần, Tab trong hộp thoại, font Segoe), 052 AC-20 (antivirus buffer SSE, restart/deploy tự nối lại, nhiều tab một kết nối) — trước 032.
