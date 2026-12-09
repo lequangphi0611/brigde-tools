@@ -186,7 +186,7 @@ Spec: `docs/features/033-admin-members/spec.md`. Nhiều admin (nâng/hạ, lu�
 - Log `[auth] MEMBER_ACCESS_SET`, `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED`, `PASSWORD_RESET … by=<id>`, `USERNAME_CHANGED`, `LOGIN_FAIL reason=account_locked`; chỉ id, không username, không mật khẩu tạm, không id project.
 
 ## Nhiều admin (062, ADR-0036)
-Spec: `docs/features/062-multi-admin/spec.md`. Đã implement; ADR-0036 còn Proposed tới khi story đóng.
+Spec: `docs/features/062-multi-admin/spec.md`. Đã implement (done 2026-12-09); ADR-0036 Accepted.
 
 ### Model
 - `memberActionDecision(actor, target, action)` nhận **tài khoản người thao tác** `{ id, role, lockedAt }` (đọc trong giao dịch); `action` thêm `promote` | `demote`. Thứ tự: người thao tác không phải admin chưa khoá → `actor_not_admin`; `change_username` → ok; chính mình → `cannot_target_self`; `set_access` lên admin → `target_is_admin`; còn lại ok (khoá/mở/đặt lại/hạ admin khác được).

@@ -1,6 +1,6 @@
 # ADR-0036: Nhiều admin: đổi vai trò, luật admin cuối chưa khoá, kiểm lại người thao tác trong giao dịch
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-09
 - Liên quan: story 062 (spec `docs/features/062-multi-admin/spec.md`), 033 (màn Thành viên), 063 (menu ⋯); ADR-0030 (tài khoản, phiên), ADR-0031 (quyền, admin không có hàng quyền, đọc lại mỗi request), ADR-0033 (đặt lại mật khẩu, CLI khôi phục), ADR-0035 (khoá, thu hồi phiên, `memberActionDecision`), ADR-0011 (`UnitOfWork`)
 

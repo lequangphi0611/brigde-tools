@@ -1,6 +1,6 @@
 # 062 — Nhiều admin trên màn Thành viên: nâng/hạ admin, khoá và đặt lại mật khẩu cho admin khác
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (dùng chung mọi tool); màn Thành viên của khu Quản trị (tool hệ thống `admin`, 033/063)
 - Context: **Identity & Access** (đổi vai trò, luật admin cuối chưa khoá, kiểm lại người thao tác trong giao dịch); HTTP nền tảng `apps/app/src/server/identity/member-api.ts` (thêm `PUT /api/admin/members/:id/role`); web `apps/app/web/src/app/admin/members/` (hai mục menu ⋯ + hai hộp xác nhận). **Không migration** (cột `user_account.role` có `CHECK (role IN ('admin','member'))` từ 0013).
 - Cần UI: **có** (thêm 2 mục menu ⋯ và 2 hộp xác nhận theo mẫu hộp Khoá của 063; không đổi bố cục bảng). Đề xuất **không cần Design Artifact mới**: designer chỉ duyệt copy + testid ở mục "Đề xuất UI" (xem Câu hỏi 8).
@@ -303,7 +303,7 @@ Không có AC thủ công trên Windows: không chạm hệ ngoài, OS hay migra
 - Thuật ngữ mới (→ `ubiquitous-language.md`, đã thêm): **Nâng lên admin / Hạ xuống thành viên** (`ChangeRole`, `PUT /api/admin/members/:id/role`, log `ROLE_CHANGED`); **Admin chưa khoá** và **luật admin cuối** (`lastAdminDecision`, `last_admin`); **người thao tác không còn là admin** (`actor_not_admin`). Cập nhật dòng "Vai trò", "Thao tác quản trị tài khoản", "Màn Thành viên".
 - Aggregate / invariant: `UserAccount.role` đổi được qua màn Thành viên; **luôn còn ≥ 1 admin chưa khoá** (kiểm trong giao dịch khi hạ/khoá admin); admin không có hàng quyền (nâng xoá hàng quyền trong cùng giao dịch); hạ → member không tool nào; mọi thao tác ghi của màn Thành viên kiểm lại người thao tác trong giao dịch. Không event mới.
 - Port: `UserAccountRepository.changeRole(id, role)`, `.countUnlockedAdmins()`; `ResetPassword.resetById(userId, { guard? })`.
-- ADR: **ADR-0036 (Proposed)** `docs/architecture/adr/0036-multi-admin-role-change-last-admin.md`.
+- ADR: **ADR-0036 (Accepted)** `docs/architecture/adr/0036-multi-admin-role-change-last-admin.md`.
 
 ## Ngoài phạm vi
 - Vai trò thứ ba / quyền quản trị chia nhỏ (vd. admin chỉ quản lý link mời).
@@ -357,3 +357,6 @@ Không có AC thủ công trên Windows: không chạm hệ ngoài, OS hay migra
 | 3 Khoá e2e | 2026-12-09 | `e2e/specs/062-multi-admin.spec.ts` 7 test (AC-13…AC-19) đỏ đúng lý do (thiếu mục menu/route `PUT …/role` 404); sửa `063 AC-5` thêm `member-promote` (1 dòng). Orchestrator duyệt GATE 3 + `pnpm e2e:lock` (uỷ quyền phiên; relock 063 đưa vào tổng kết cuối phiên) |
 | 4 Implement | 2026-12-09 | 9 commit (40e808a…934850a). Lệch: `NoAccessPage` luôn gắn `data-tool` (kể cả `no-tools`) để AC-15/18 thấy `data-tool="admin"`; cập nhật câu trong spec 030 |
 | Relock | 2026-12-09 | e2e AC-15 dòng 159 đọc sai trường `body.role` → `body.user.role` (DTO `/api/session` từ 030); hành vi không đổi. Orchestrator relock theo uỷ quyền; đưa vào tổng kết cuối phiên |
+| 5 Verify | 2026-12-09 | `pnpm verify` xanh: 2492 unit, 252 e2e, lock OK |
+| 6 Review | 2026-12-09 | Reviewer: không lỗi đúng đắn/race/DDD. must-fix duy nhất là quy trình (2 lần relock cần user xác nhận: 062 AC-15, 063 AC-5) → giữ theo uỷ quyền phiên, đưa vào tổng kết cuối phiên. 4 should-fix + 3 nit sửa ở a5679e5, e182009, c3e522a; 2 nit để lại (AC-6 unit chưa kiểm ResolveSession/LogIn — e2e AC-16 phủ; member không tool mở /admin thấy copy "chưa được cấp tool") |
+| 7 Đóng | 2026-12-09 | `pnpm verify` lại xanh: 2493 unit, 252 e2e. Chụp màn thật (fake :4400, `shots5.cjs`): menu admin khác, hộp hạ, sau nâng, thẻ 720px — bố cục không đổi so với 063. ADR-0036 → Accepted; roadmap + epic 062 ✅. Không PR (rule phiên) |
