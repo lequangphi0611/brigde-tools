@@ -105,7 +105,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - `GET /api/admin/grantable-tools`, `GET /api/admin/invites` (`read`); `POST /api/admin/invites`, `POST /api/admin/invites/:id/stop` (`write`). Member → `403 forbidden` (tool hệ thống, 030). Không có route sửa/xoá.
 - Log `[auth] INVITE_CREATED invite=… by=… tools=… projects=<số> expires=<ISO|never>`, `[auth] INVITE_STOPPED invite=… by=…`.
 
-## Tạo tài khoản qua link mời (059, draft, ADR-0034 Proposed)
+## Tạo tài khoản qua link mời (059, ADR-0034 Proposed)
 Spec: `docs/features/059-invite-signup/spec.md`.
 
 ### Model

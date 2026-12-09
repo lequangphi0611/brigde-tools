@@ -411,6 +411,20 @@ Thủ công, không chặn merge. Máy Windows thật chạy bản 030, đã có
 | 6 | Đọc `app.log` | Có `[auth] INVITE_CREATED …` và `INVITE_STOPPED …`; không có token, `/invite/` hay id project |
 | 7 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 15 > 14), cảnh báo mất dữ liệu như ADR-0027 |
 
+## Kiểm tạo tài khoản qua link mời (059)
+
+Thủ công, không chặn merge. Máy Windows thật chạy bản 058/060, đã có admin, ít nhất một project đang theo dõi và một link đang mời.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | `bridge-tools.cmd deploy` bản 059 | Deploy OK; log `[storage]` có migration lên 17 |
+| 2 | Mở link mời trong cửa sổ InPrivate trên chính máy server | Trang "Tạo tài khoản" (không sidebar) liệt kê tool và project của link |
+| 3 | Tạo tài khoản `thu-nghiem-059` với mật khẩu tự đặt | Vào app ngay; chỉ thấy Issue Translator, không thấy Quản trị |
+| 4 | Admin mở Link mời | Hàng link hiện "1 người đã vào" |
+| 5 | Dừng link, mở lại link trong InPrivate | Hiện "Link mời không còn hiệu lực"; `thu-nghiem-059` vẫn đăng nhập được |
+| 6 | Đọc `app.log` | Có `INVITE_SIGNUP`, `INVITE_SIGNUP_FAIL reason=stopped`; không có token, `/invite/`, mật khẩu |
+| 7 | `bridge-tools.cmd rollback` rồi `deploy` lại | Cả hai OK; `RollbackDbPlan` = restore (`user_version` 17 > 16), cảnh báo mất dữ liệu như ADR-0027 |
+
 ## Kiểm trang tình trạng (009)
 
 Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` và `config/claude-cli.local.json` như mục "Kiểm hàng đợi dịch"). Mở `http://localhost:4317/status`. Gõ lại **chỉ** các dòng `[check]` và kết luận ngắn, không gõ login, host, đường dẫn. Kết quả của các mục "Cần kiểm chứng" #1, #2, #4 trong `docs/features/009-status-page/spec.md` ghi vào `docs/spikes/` (hoặc cuối file này) rồi cập nhật spec và `fake-gh.mjs` nếu khác dự đoán.

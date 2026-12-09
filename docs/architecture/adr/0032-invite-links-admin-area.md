@@ -21,7 +21,7 @@
 ## Quyết định (đề xuất)
 1. **Link mời** là aggregate của Identity & Access: `{ id, token, grants, createdBy, createdAt, expiresAt | null, stoppedAt | null, stoppedBy | null }`, không có vai trò. Chỉ một thay đổi sau khi tạo: **dừng mời** (một chiều, chỉ khi đang mời). Không có route sửa/xoá.
 2. **Trạng thái** tính từ `Clock`, không lưu: `stopped` (ưu tiên) → `expired` (`now ≥ expiresAt`) → `active`.
-3. **Quyền mẫu**: `checkToolGrants` (030) + ít nhất một tool + tool `scope: "project"` có ít nhất một project **đang theo dõi lúc tạo**; lưu JSON đã chuẩn hoá. 059 chép bằng `SetUserAccess` (kiểm lại theo danh mục hiện hành).
+3. **Quyền mẫu**: `checkToolGrants` (030) + ít nhất một tool + tool `scope: "project"` có ít nhất một project **đang theo dõi lúc tạo**; lưu JSON đã chuẩn hoá. 059 chép quyền bằng `checkToolGrants` + `UserAccessRepository.replaceGrants` trong cùng giao dịch tạo tài khoản (kiểm lại theo danh mục hiện hành). Sửa bởi ADR-0034: không gọi `SetUserAccess.set` vì `UnitOfWork` không lồng và `set` tự mở giao dịch.
 4. **Token**: 32 byte ngẫu nhiên base64url, `UNIQUE`, lưu rõ; API chỉ trả URL cho link `active` và chỉ cho admin; không bao giờ vào log `[auth]`. 059 tra bằng token chính xác.
 5. **Địa chỉ link mời** = `inviteBaseUrl() + "/invite/" + token`, dựng ở `server/identity/`, không lưu. 058: `http://localhost:<port>` (cùng nguồn `baseUrl` của toast). 032 chỉ thay hàm trong composition root.
 6. **Khu Quản trị** là tool hệ thống `admin`: `SYSTEM_TOOLS = ["admin"]`, route `/api/admin/*` khai `{ tool: "admin", access: "read" | "write" }`; web `app/admin/` với `ToolDefinition { id: "admin", system: true }`, URL `/admin/*`, guard `requireTool("admin")`. Màn Thành viên (033) đặt cùng khu.

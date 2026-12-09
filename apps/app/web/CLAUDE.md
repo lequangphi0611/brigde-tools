@@ -14,8 +14,8 @@ src/
     router.test.ts        # khoá URL và cách mã hoá id (toast ADR-0005 phụ thuộc)
     tool-registry.ts      # danh sách tool theo thứ tự sidebar
     query-client.ts       # mặc định TanStack Query (retry: false…)
-    shell/                # AppShell (layout gốc; /setup và /login không có sidebar), Sidebar (dựng từ registry + khối người dùng)
-    identity/             # danh tính nền tảng (029): trang /setup, /login, /account, guard phiên của rootRoute (session-guard.ts, root-guard.ts), safe-redirect.ts, session-expiry.ts (401 giữa chừng → /login; 403 forbidden → đọc lại phiên + `router.invalidate()`), tool-access.ts (`visibleTools`, `toolAccessTarget`, copy trang chưa được cấp quyền), use-session.ts, UserBlock (sidebar)
+    shell/                # AppShell (layout gốc; /setup, /login, /change-password và /invite/* không có sidebar: `shell-layout.ts` `hasSidebar`), Sidebar (dựng từ registry + khối người dùng)
+    identity/             # danh tính nền tảng (029): trang /setup, /login, /account, `/invite/$token` (059: InvitePage, công khai, `invite-page-logic.ts` chọn trạng thái; `isInvitePath` miễn guard phiên và session-expiry), guard phiên của rootRoute (session-guard.ts, root-guard.ts), safe-redirect.ts, session-expiry.ts (401 giữa chừng → /login; 403 forbidden → đọc lại phiên + `router.invalidate()`), tool-access.ts (`visibleTools`, `toolAccessTarget`, copy trang chưa được cấp quyền), use-session.ts, UserBlock (sidebar)
     admin/                # khu Quản trị (058): tool HỆ THỐNG `admin` (tool.ts `system: true`, routes.ts gọi `requireTool("admin")`, /admin chuyển /admin/invites), invites/ (trang Link mời: logic thuần invite-logic.ts, copy gom ở invite-copy.ts, sao chép bằng navigator.clipboard, dự phòng chọn sẵn ô + hint, không execCommand). Ở `app/` vì là nền tảng, không phải `tools/`
     NotFoundPage.tsx
     NoAccessPage.tsx      # trang "chưa được cấp quyền" (030), vẽ bởi defaultErrorComponent khi ToolAccessDenied
