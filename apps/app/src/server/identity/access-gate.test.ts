@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, type Deps } from "../../composition-root.ts";
 import { SetUserAccess } from "../../contexts/identity-access/application/set-user-access.ts";
 import { SqliteUserAccessRepository } from "../../contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
+import { CHEAP_SCRYPT_PARAMS, ScryptPasswordHasher } from "../../contexts/identity-access/infrastructure/scrypt-password-hasher.ts";
 import { SqliteUserAccountRepository } from "../../contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
 import { SqliteUnitOfWork } from "../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { ApiRouteEntry } from "../api-route.ts";
@@ -207,5 +208,13 @@ describe("060 AC-6 cổng phiên chặn người phải đổi mật khẩu", ()
 
   it("tài khoản không có cờ không bị chặn", async () => {
     expect((await send("GET", "/api/unread", cookies.A)).status).toBe(200);
+  });
+
+  it("allowlist so theo đường khai báo, không theo đường request: PUT /api/account/password trả user.mustChangePassword = false", async () => {
+    const repo = new SqliteUserAccountRepository(deps.storage);
+    repo.resetPassword(repo.findByUsernameKey("octo-cat")!.id, await new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS).hash("tam-thoi-1234-abcd"), "2026-12-01T00:00:00.000Z");
+    const res = await app.request("/api/account/password", { method: "PUT", headers: { ...JSON_HEADERS, cookie: cookies.A }, body: JSON.stringify({ currentPassword: "tam-thoi-1234-abcd", newPassword: "mat-khau-moi-9999" }) }, LOOPBACK);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, user: { username: "octo-cat", role: "admin", mustChangePassword: false } });
   });
 });

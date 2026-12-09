@@ -94,8 +94,8 @@ describe("createApiRouter", () => {
     await app.request("/api/a");
     await app.request("/api/b");
     expect(seen).toEqual([
-      { method: "GET", public: false, tool: "translator", access: "read", adminOnly: true },
-      { method: "GET", public: true, tool: "app", access: "read", adminOnly: false },
+      { method: "GET", path: "/api/a", public: false, tool: "translator", access: "read", adminOnly: true },
+      { method: "GET", path: "/api/b", public: true, tool: "app", access: "read", adminOnly: false },
     ]);
   });
 

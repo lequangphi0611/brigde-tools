@@ -1,6 +1,6 @@
 /**
  * Đích sau đăng nhập từ search param `redirect`. Chỉ nhận đường tương đối cùng gốc: bắt đầu bằng `/`, không phải `//` hay `/\`
- * (URL cùng giao thức tới host khác), không phải `/login`, `/setup` hay `/change-password` (tránh vòng lặp), không phải `/change-password` (060). Sai → `/`.
+ * (URL cùng giao thức tới host khác), không phải `/login`, `/setup` hay `/change-password` (tránh vòng lặp; `/change-password` thêm ở 060). Sai → `/`.
  */
 export function safeRedirect(value: string | null | undefined): string {
   if (typeof value !== "string" || !value.startsWith("/")) return "/";

@@ -92,7 +92,7 @@ export function registerIdentityApi(api: ApiRouter, identity: IdentityApiDeps): 
     if (result.ok) {
       identity.log(authLine.passwordChanged(user.userId, result.revoked, result.forced));
       withCookie(c, result.sessionToken);
-      return c.json({ ok: true });
+      return c.json({ ok: true, user: { username: user.username, role: user.role, mustChangePassword: false } });
     }
     if (result.error === "wrong_current_password" || result.error === "too_many_attempts") identity.log(authLine.passwordFail(user.userId, result.error));
     if (result.error === "too_many_attempts") {

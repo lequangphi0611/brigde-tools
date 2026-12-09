@@ -91,11 +91,12 @@ export async function runUser(args: readonly string[], deps: RunUserDeps): Promi
       out(formatUserLine("FAIL", e.code, ...e.detail));
       return done(2);
     }
+    // SQLITE_BUSY có thể bị `openDatabase` bọc trong StorageError: ưu tiên `sqliteCode` của nó (như classifyStorageFailure).
+    const sqliteCode = e instanceof StorageError ? e.sqliteCode : sqliteErrorInfo(e).sqliteCode;
     if (e instanceof StorageError && e.reason === "corrupt") {
       out(formatUserLine("FAIL", "db_corrupt"));
       return done(2);
     }
-    const { sqliteCode } = sqliteErrorInfo(e);
     if (sqliteCode !== undefined && (sqliteCode & 0xff) === 5 /* SQLITE_BUSY */) {
       out(formatUserLine("FAIL", "db_busy"));
       return done(1);

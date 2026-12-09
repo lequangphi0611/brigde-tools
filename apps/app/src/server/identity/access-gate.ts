@@ -19,7 +19,7 @@ export function createAccessGate(identity: IdentityApiDeps): ApiGuard {
     if (route.public) return null;
     const user = currentUserOf(c);
     if (!user) return null; // ngoại lệ probe vận hành: không có người dùng, không phân quyền
-    if (user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED.includes(`${route.method} ${c.req.path}`)) {
+    if (user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED.includes(`${route.method} ${route.path}`)) {
       return c.json({ error: "password_change_required" }, 403); // 060: trước `forbidden`, sau 401
     }
     const access = identity.readAccess.of(user);

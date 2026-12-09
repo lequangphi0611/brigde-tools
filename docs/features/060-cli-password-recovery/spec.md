@@ -285,11 +285,11 @@ Scenario: AC-23 Bảng kiểm Windows (thủ công, docs/spikes/diagnose.md mụ
 | AC-1 | unit | `apps/app/src/contexts/identity-access/infrastructure/crypto-temporary-passwords.test.ts` |
 | AC-2 | unit | `apps/app/src/shared/infrastructure/sqlite/migrations.test.ts`, `apps/app/src/contexts/identity-access/infrastructure/sqlite-identity-repositories.test.ts` |
 | AC-3 | unit | `apps/app/src/contexts/identity-access/application/reset-password.test.ts` |
-| AC-4 | unit | `apps/app/src/contexts/identity-access/application/list-accounts.test.ts` |
+| AC-4 | unit | `apps/app/src/contexts/identity-access/application/reset-password.test.ts` |
 | AC-5 | unit | `apps/app/src/contexts/identity-access/application/identity-use-cases.test.ts`, `apps/app/src/server/identity/auth-line.test.ts` |
 | AC-6 | unit | `apps/app/src/server/identity/access-gate.test.ts`, `apps/app/src/server/identity/identity-api.test.ts` |
 | AC-7 | unit | `apps/app/src/cli/service/run-service.test.ts`, `apps/app/src/cli/user/run-user.test.ts` |
-| AC-8 | unit (integration SQLite file) | `apps/app/src/cli/user/user-database.test.ts` |
+| AC-8 | unit (integration SQLite file) | `apps/app/src/cli/user/run-user.test.ts` |
 | AC-9 | unit (integration) | `apps/app/src/cli/user/run-user.test.ts` |
 | AC-10 | unit (integration) | `apps/app/src/cli/user/run-user.test.ts` |
 | AC-11 | unit (integration, hai kết nối) | `apps/app/src/cli/user/run-user.test.ts` |

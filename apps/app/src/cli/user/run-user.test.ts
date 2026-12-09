@@ -8,6 +8,7 @@ import { CryptoTemporaryPasswords } from "../../contexts/identity-access/infrast
 import { SqliteSessionRepository } from "../../contexts/identity-access/infrastructure/sqlite-session-repository.ts";
 import { SqliteUserAccountRepository } from "../../contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
 import { openAppStorage } from "../../shared/infrastructure/sqlite/app-storage.ts";
+import { StorageError } from "../../shared/infrastructure/sqlite/storage-error.ts";
 import { ControllableClock } from "../../shared/testing/controllable-clock.ts";
 import { FakeConfirm } from "../service/testing/fakes.ts";
 import { runUser, type RunUserDeps } from "./run-user.ts";
@@ -253,6 +254,13 @@ describe("060 AC-11 ghi khi app đang mở DB", () => {
     expect(holder.raw.prepare("SELECT password_hash FROM user_account WHERE id = 2").get()).toEqual(before);
     expect(holder.raw.prepare("SELECT count(*) n FROM user_session WHERE user_id = 2").get()).toEqual({ n: 1 });
     holder.close();
+  });
+});
+
+describe("060 SQLITE_BUSY bọc trong StorageError", () => {
+  it("lúc mở DB → db_busy exit 1", async () => {
+    const r = await run(["list"], { open: () => { throw new StorageError("open_failed", "Không mở được DB", { sqliteCode: 5 }); } });
+    expect([r.exitCode, lines.at(-1)]).toEqual([1, "[user] FAIL db_busy"]);
   });
 });
 

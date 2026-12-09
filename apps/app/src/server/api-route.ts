@@ -28,6 +28,8 @@ type Handler = (c: Context) => Response | Promise<Response>;
 /** Metadata của route đang được gọi, đưa cho cổng (029 D-5, 030 D-3). `public` = route khai `public: true`. */
 export interface ApiGuardRoute {
   readonly method: string;
+  /** Đường khai báo của route (có thể có `:param`), không phải đường request. */
+  readonly path: string;
   readonly public: boolean;
   readonly tool: string;
   readonly access: ApiAccess;
@@ -60,7 +62,7 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
       if (meta.adminOnly && meta.access !== "read") throw new Error(`${method} ${path}: adminOnly chỉ đi với read`);
       if (knownTools && !knownTools.includes(meta.tool)) throw new Error(`${method} ${path}: tool "${meta.tool}" không có trong danh mục`);
       table.push({ method, path, ...meta });
-      const guardRoute: ApiGuardRoute = { method, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true };
+      const guardRoute: ApiGuardRoute = { method, path, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true };
       app.on(method, path, async (c) => {
         if (guard) {
           const denied = await guard(c, guardRoute);
