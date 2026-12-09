@@ -106,6 +106,7 @@ describe("033 AC-9 API Thành viên", () => {
     for (const [method, suffix, body] of [["PUT", "access", { tools: [] }], ["POST", "lock", {}], ["POST", "unlock", {}], ["POST", "reset-password", {}]] as const) {
       let res = await call(method, `/api/admin/members/${self}/${suffix}`, { body });
       expect([res.status, await res.json()]).toEqual([409, { error: "cannot_target_self" }]);
+      if (suffix !== "access") continue;
       res = await call(method, `/api/admin/members/${b}/${suffix}`, { body });
       expect([res.status, await res.json()]).toEqual([409, { error: "target_is_admin" }]);
     }

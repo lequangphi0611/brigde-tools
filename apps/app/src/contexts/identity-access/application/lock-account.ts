@@ -5,7 +5,7 @@ import type { UserId } from "../domain/session.ts";
 import type { SessionRepository } from "./session-repository.port.ts";
 import type { UserAccountRepository } from "./user-account-repository.port.ts";
 
-export type MemberAdminError = "member_not_found" | "cannot_target_self" | "target_is_admin";
+export type MemberAdminError = "member_not_found" | "cannot_target_self" | "target_is_admin" | "actor_not_admin" | "last_admin";
 
 export type LockAccountResult = { readonly ok: true; readonly changed: boolean; readonly revoked: number } | { readonly ok: false; readonly error: MemberAdminError };
 export type UnlockAccountResult = { readonly ok: true; readonly changed: boolean } | { readonly ok: false; readonly error: MemberAdminError };
@@ -27,9 +27,11 @@ export class LockAccount {
   lock(actor: UserId, userId: UserId): LockAccountResult {
     const { accounts, sessions, unitOfWork, clock } = this.deps;
     return unitOfWork.run((): LockAccountResult => {
+      const actorAccount = accounts.findById(actor);
+      if (!actorAccount) return { ok: false, error: "actor_not_admin" };
       const target = accounts.findById(userId);
       if (!target) return { ok: false, error: "member_not_found" };
-      const decision = memberActionDecision(actor, target, "lock");
+      const decision = memberActionDecision(actorAccount, target, "lock");
       if (!decision.ok) return decision;
       if (target.lockedAt !== null) return { ok: true, changed: false, revoked: 0 };
       const now = clock.now().toISOString();
@@ -48,9 +50,11 @@ export class UnlockAccount {
   unlock(actor: UserId, userId: UserId): UnlockAccountResult {
     const { accounts, unitOfWork } = this.deps;
     return unitOfWork.run((): UnlockAccountResult => {
+      const actorAccount = accounts.findById(actor);
+      if (!actorAccount) return { ok: false, error: "actor_not_admin" };
       const target = accounts.findById(userId);
       if (!target) return { ok: false, error: "member_not_found" };
-      const decision = memberActionDecision(actor, target, "unlock");
+      const decision = memberActionDecision(actorAccount, target, "unlock");
       if (!decision.ok) return decision;
       if (target.lockedAt === null) return { ok: true, changed: false };
       accounts.unlock(userId);

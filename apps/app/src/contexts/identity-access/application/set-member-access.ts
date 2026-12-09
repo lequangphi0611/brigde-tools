@@ -27,9 +27,11 @@ export class SetMemberAccess {
   set(actor: UserId, userId: UserId, grants: readonly ToolGrantInput[]): SetMemberAccessResult {
     const { accounts, access, unitOfWork, clock, catalog } = this.deps;
     return unitOfWork.run((): SetMemberAccessResult => {
+      const actorAccount = accounts.findById(actor);
+      if (!actorAccount) return { ok: false, error: "actor_not_admin" };
       const target = accounts.findById(userId);
       if (!target) return { ok: false, error: "member_not_found" };
-      const decision = memberActionDecision(actor, target, "set_access");
+      const decision = memberActionDecision(actorAccount, target, "set_access");
       if (!decision.ok) return decision;
       const checked = checkToolGrants(grants, catalog);
       if (!checked.ok) return checked;

@@ -110,10 +110,10 @@ describe("033 AC-3 khoá và mở khoá", () => {
     const a = await seed(s, "admin-a", "admin");
     const b = await seed(s, "admin-b", "admin");
     expect(s.lock.lock(a.id, a.id)).toEqual({ ok: false, error: "cannot_target_self" });
-    expect(s.lock.lock(a.id, b.id)).toEqual({ ok: false, error: "target_is_admin" });
     expect(s.lock.lock(a.id, 999)).toEqual({ ok: false, error: "member_not_found" });
-    expect(s.unlock.unlock(a.id, b.id)).toEqual({ ok: false, error: "target_is_admin" });
+    expect(s.unlock.unlock(a.id, a.id)).toEqual({ ok: false, error: "cannot_target_self" });
     expect(s.accounts.list().map((x) => x.lockedAt)).toEqual([null, null]);
+    expect(b.role).toBe("admin");
   });
 });
 
@@ -216,10 +216,8 @@ describe("033 AC-5 đặt lại mật khẩu từ màn Thành viên", () => {
 
   it("luật thao tác: không băm, không ghi", async () => {
     const a = await seed(s, "admin-a", "admin");
-    const b = await seed(s, "admin-b", "admin");
     const before = s.accounts.list();
     expect(await s.resetMember.reset(a.id, a.id)).toEqual({ ok: false, error: "cannot_target_self" });
-    expect(await s.resetMember.reset(a.id, b.id)).toEqual({ ok: false, error: "target_is_admin" });
     expect(await s.resetMember.reset(a.id, 999)).toEqual({ ok: false, error: "member_not_found" });
     expect(s.accounts.list()).toEqual(before);
   });

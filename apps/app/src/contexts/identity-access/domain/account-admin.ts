@@ -8,18 +8,39 @@ export function accountStatusOf(account: Pick<UserAccount, "lockedAt" | "mustCha
   return account.mustChangePassword ? "password_change_required" : "active";
 }
 
-export type MemberAction = "set_access" | "lock" | "unlock" | "reset_password" | "change_username";
+export type MemberAction = "set_access" | "lock" | "unlock" | "reset_password" | "change_username" | "promote" | "demote";
 
-export type MemberActionDecision = { readonly ok: true } | { readonly ok: false; readonly error: "cannot_target_self" | "target_is_admin" };
+export type MemberActionDecision =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly error: "actor_not_admin" | "cannot_target_self" | "target_is_admin" };
 
 /**
- * Quyết định thao tác quản trị tài khoản (033, D-1). Sửa username luôn được; thao tác khác không lên chính mình
- * và không lên admin (062 nới luật này).
+ * Quyết định thao tác quản trị tài khoản (033, 062 D-1). `actor` là tài khoản người thao tác đọc trong giao dịch:
+ * phải là admin chưa khoá. Sửa username luôn được; thao tác khác không lên chính mình; chỉ `set_access` bị từ chối lên admin.
  */
-export function memberActionDecision(actorId: UserId, target: { readonly id: UserId; readonly role: Role }, action: MemberAction): MemberActionDecision {
+export function memberActionDecision(
+  actor: Pick<UserAccount, "id" | "role" | "lockedAt">,
+  target: { readonly id: UserId; readonly role: Role },
+  action: MemberAction,
+): MemberActionDecision {
+  if (actor.role !== "admin" || actor.lockedAt !== null) return { ok: false, error: "actor_not_admin" };
   if (action === "change_username") return { ok: true };
-  if (target.id === actorId) return { ok: false, error: "cannot_target_self" };
-  if (target.role === "admin") return { ok: false, error: "target_is_admin" };
+  if (target.id === actor.id) return { ok: false, error: "cannot_target_self" };
+  if (action === "set_access" && target.role === "admin") return { ok: false, error: "target_is_admin" };
+  return { ok: true };
+}
+
+/**
+ * Luật admin cuối (062 D-1): không khoá/hạ admin chưa khoá cuối cùng. `unlockedAdminCount` đếm trong cùng giao dịch
+ * (admin chưa khoá = `role = admin` và `lockedAt = null`, kể cả đang chờ đổi mật khẩu).
+ */
+export function lastAdminDecision(
+  target: Pick<UserAccount, "role" | "lockedAt">,
+  action: MemberAction,
+  unlockedAdminCount: number,
+): { readonly ok: true } | { readonly ok: false; readonly error: "last_admin" } {
+  const removes = action === "lock" || action === "demote";
+  if (removes && target.role === "admin" && target.lockedAt === null && unlockedAdminCount <= 1) return { ok: false, error: "last_admin" };
   return { ok: true };
 }
 

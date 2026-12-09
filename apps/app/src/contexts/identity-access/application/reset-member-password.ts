@@ -17,9 +17,11 @@ export class ResetMemberPassword {
 
   // 062: kiểm lại vai trò trong UnitOfWork khi có nâng/hạ admin (hiện kiểm ngoài giao dịch vì chưa có đường đổi vai trò trên web).
   async reset(actor: UserId, userId: UserId): Promise<ResetMemberPasswordResult> {
+    const actorAccount = this.deps.accounts.findById(actor);
+    if (!actorAccount) return { ok: false, error: "actor_not_admin" };
     const target = this.deps.accounts.findById(userId);
     if (!target) return { ok: false, error: "member_not_found" };
-    const decision = memberActionDecision(actor, target, "reset_password");
+    const decision = memberActionDecision(actorAccount, target, "reset_password");
     if (!decision.ok) return decision;
     const result = await this.deps.resetPassword.resetById(userId);
     if (!result.ok) return { ok: false, error: "member_not_found" };
