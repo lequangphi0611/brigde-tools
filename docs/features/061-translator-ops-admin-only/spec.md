@@ -1,6 +1,6 @@
 # 061 — Vận hành translator chỉ admin: Hàng đợi, Tình trạng
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (route `/api/queue`, `/api/status*` và hai mục sidebar); dùng cơ chế nền tảng của 030 (`adminOnly`, cổng phân quyền, trang chưa được cấp quyền)
 - Context: **Identity & Access** (chỉ dùng `adminOnly` có sẵn, không đổi domain); HTTP translator `apps/app/src/tools/translator/http/translator-api.ts`; web shell (`ToolNavItem`, `Sidebar`, guard route, `NoAccessPage`) và `apps/app/web/src/tools/translator/` (`tool.ts`, `routes.ts`)
 - Cần UI: **không** (không cần Design Artifact: chỉ ẩn hai mục sidebar có sẵn và thêm một biến thể copy cho trang chưa được cấp quyền có sẵn của 030; copy chốt ở mục UI bên dưới, Câu hỏi 2)
@@ -162,3 +162,5 @@ Không cần Design Artifact. Chỉ:
 | 3 Khoá hành vi | 2026-12-09 | e2e 4 test (AC-7, AC-9 đỏ đúng lý do thiếu tính năng; AC-8, AC-10 xanh sẵn — ca bảo vệ hồi quy/thứ tự guard). Orchestrator duyệt GATE 3, chạy `pnpm e2e:lock` |
 | 4 Implement | 2026-12-09 | 3 commit: 2312628 (server adminOnly + unit), 53abaf1 (web nav/guard/no-access admin), 114981e (docs) |
 | 5 Verify | 2026-12-09 | Orchestrator chạy `pnpm verify`: 2411 unit, lock OK 25 file, 227 e2e xanh |
+| 6 Review | 2026-12-09 | Reviewer: CHANGES_REQUESTED — should-fix `/projects/new` gọi `/api/status` mỗi 3s với member (hồi quy do 061); link `/queue` trong `issue-queue-paused`; nit link Tình trạng ở Backlog + docs/test. Orchestrator quyết sửa hết trong 061 (không đẩy 031): 4a18999 (`useIsAdmin` ở `shared/api/viewer-role.ts`, `useEnvCheck` chỉ gọi status khi admin — hết 403 ở cả wizard `/onboarding`; copy member cho hộp tạm dừng; ẩn link Backlog). Verify lại: 2413 unit, lock OK, 227 e2e. Vòng 2: orchestrator tự đọc diff sửa (nhỏ, đúng finding), không gọi reviewer lần nữa |
+| 7 Đóng | 2026-12-09 | Spec done, roadmap ✅; hướng dẫn translator đã cập nhật (114981e); không ADR mới. Push nhánh, không PR (theo rule phiên) |
