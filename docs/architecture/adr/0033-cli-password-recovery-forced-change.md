@@ -1,6 +1,6 @@
 # ADR-0033: CLI khôi phục mật khẩu (lệnh `user` của CLI `service`) và buộc đổi mật khẩu
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-09)
 - Ngày: 2026-12-09
 - Liên quan: story 060 (spec `docs/features/060-cli-password-recovery/spec.md`), 033 (màn Thành viên, dùng lại cơ chế đặt lại); ADR-0026 (chạy nền), ADR-0027 (deploy, `bridge-tools.cmd`), ADR-0030 (tài khoản, phiên), ADR-0031 (không có CLI quản trị); epic `docs/product/epics/platform.md` (GATE 3, GATE 4)
 

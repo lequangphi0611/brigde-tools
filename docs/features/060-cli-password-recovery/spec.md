@@ -1,6 +1,6 @@
 # 060 — CLI khôi phục: liệt kê tài khoản, đặt lại mật khẩu (mật khẩu tạm + buộc đổi)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (dùng chung mọi tool)
 - Context: **Identity & Access** (cột "buộc đổi mật khẩu", migration `0016`; use case `ResetPassword`, `ListAccounts`; port `TemporaryPasswords`); HTTP nền tảng `apps/app/src/server/identity/` (cổng phiên chặn người phải đổi mật khẩu); CLI mới `apps/app/src/cli/user/`, gọi qua CLI `service` (`bridge-tools.cmd user …`, `pnpm -s service user …`); web shell (trang buộc đổi mật khẩu, dòng `login-forgot`)
 - Cần UI: **có** (một trang nhỏ: buộc đổi mật khẩu sau khi đăng nhập bằng mật khẩu tạm, không sidebar; sửa copy `login-forgot` trên `/login`; mục UI chờ bước design)
@@ -366,3 +366,7 @@ Bỏ bước Design Artifact (orchestrator quyết, 2026-12-09): màn nhỏ, dù
 | 2 Design | 2026-12-09 | Bỏ Design Artifact (màn nhỏ, dùng lại component `/setup` + `/account`); orchestrator viết mục UI: copy chính xác + `data-testid` |
 | 3 Khoá e2e | 2026-12-09 | e2e-writer: 8 test AC-13…AC-20 + harness `resetPassword` (endpoint `POST /__test__/identity/reset-password`); đỏ vì thiếu endpoint/copy. Orchestrator duyệt GATE 3 và chạy `pnpm e2e:lock` |
 | 4 Implement lượt 1 | 2026-12-09 | Backend + CLI (288dc52…9d68505): 2352 unit xanh, e2e 210 pass / 6 đỏ (web lượt 2). Orchestrator chấp nhận lệch: luật mới tên L11 (L7 đã dùng); `ResetPassword` xoá phiên hết hạn trước để `revoked` chỉ đếm phiên còn hạn; nhánh thật chưa lắp ResetPassword/ListAccounts vào app (033 lắp); CLI nối đường dẫn theo platform; `POST /api/setup` cũng trả `mustChangePassword`; mở DB CLI không bật WAL trước khi kiểm schema |
+| 4 Implement lượt 2 | 2026-12-09 | Web + docs (702d960, fa72287): trang `/change-password`, guard, 403 → đọc lại phiên, copy `login-forgot`; README vận hành, diagnose U1–U7, `apps/app/src/CLAUDE.md`, `CLAUDE.md` gốc (dòng service), domain, ADR-0030 |
+| 5 Verify | 2026-12-09 | Orchestrator chạy `pnpm verify`: 2357 unit, lock OK (23 file), 216 e2e xanh |
+| 6 Review | 2026-12-09 | Không must-fix. Orchestrator quyết sửa: should-fix `PUT /api/account/password` trả `user` (D-4); nit allowlist theo đường khai báo, `db_busy` qua `StorageError`, JSDoc, đường dẫn test trong bảng AC. Should-fix ADR-0033 → orchestrator chuyển Accepted. Sau sửa `pnpm verify`: 2359 unit, lock OK, 216 e2e xanh. Để lại: web vẫn tự vá cache thay vì dùng `user` trả về (tương đương) |
+| 7 Done | 2026-12-09 | Spec done, roadmap ✅, ADR-0033 Accepted; không tạo PR (rule phiên). Chờ user: bảng kiểm Windows AC-23 (`docs/spikes/diagnose.md` mục "Kiểm khôi phục mật khẩu (060)") |
