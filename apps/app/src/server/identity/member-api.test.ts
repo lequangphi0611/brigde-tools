@@ -235,6 +235,29 @@ describe("062 AC-9 API đổi vai trò", () => {
     const lockStub = { ...deps.members, lockAccount: { lock: () => ({ ok: false, error: "last_admin" }) } } as unknown as Deps["members"];
     const res = await createApp({ ...deps, members: lockStub }).request(`/api/admin/members/${m}/lock`, { method: "POST", headers: { ...JSON_HEADERS, cookie: cookieOf(DEFAULT_SESSION_TOKEN) }, body: "{}" });
     expect([res.status, await res.json()]).toEqual([409, { error: "last_admin" }]);
+    expect(lines).toEqual([]);
+  });
+
+  it("actor_not_admin → 403 forbidden ở mọi route ghi; không in log", async () => {
+    const m = await member("Octo-Cat");
+    lines.length = 0;
+    const deny = { ok: false, error: "actor_not_admin" };
+    const stub = {
+      ...deps.members,
+      setMemberAccess: { set: () => deny },
+      lockAccount: { lock: () => deny },
+      unlockAccount: { unlock: () => deny },
+      resetMemberPassword: { reset: async () => deny },
+      changeUsername: { change: () => deny },
+      changeRole: { change: () => deny },
+    } as unknown as Deps["members"];
+    const stubbed = createApp({ ...deps, members: stub });
+    const hit = (method: string, path: string, body: unknown) => stubbed.request(`/api/admin/members/${m}/${path}`, { method, headers: { ...JSON_HEADERS, cookie: cookieOf(DEFAULT_SESSION_TOKEN) }, body: JSON.stringify(body) });
+    for (const [method, path, body] of [["PUT", "access", { tools: [] }], ["POST", "lock", {}], ["POST", "unlock", {}], ["POST", "reset-password", {}], ["PUT", "username", { username: "new-name" }], ["PUT", "role", { role: "admin" }]] as const) {
+      const res = await hit(method, path, body);
+      expect([path, res.status, await res.json()]).toEqual([path, 403, { error: "forbidden" }]);
+    }
+    expect(lines).toEqual([]);
   });
 
   it("khoá, đặt lại mật khẩu admin khác → 200; sửa quyền admin khác → 409 target_is_admin", async () => {
