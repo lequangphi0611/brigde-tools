@@ -18,12 +18,12 @@
 | 8 | 033 | /feature | ✅ | c65bb6d |
 | 9 | 063 | /feature | ✅ | c9dbdae |
 | 10 | 062 | /feature | ✅ | 96744c7 |
-| 11 | 031 | /feature | chờ (kiểm lại phạm vi sau 061; thu hẹp/đóng nhanh nếu đã phủ) | |
+| 11 | 031 | /feature | đang làm | |
 | 12 | 052 | /feature | chờ | |
 | 13 | 032 | /feature | chờ (cần user: bảng kiểm Windows) | |
 
 ## Hẹn kế
-2026-12-09 15:09 UTC (22:09 VN) · trig_01PExNNWhyJ4uPW776PL5fc4 · `/campaign resume share-members`
+(chưa có — đang chạy 031)
 
 ## Cần user xác nhận cuối chiến dịch
 - 033: relock e2e AC-16 (chỉ thêm fixture harness).
