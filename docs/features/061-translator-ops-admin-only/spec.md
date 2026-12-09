@@ -99,11 +99,11 @@ Scenario: AC-11 Lọc mục và guard route ở web (logic thuần)
 
 | AC | Khoá bằng | File |
 |---|---|---|
-| AC-1 | unit (HTTP `app.request`, địa chỉ socket giả) | `apps/app/src/server/identity/access-gate.test.ts`, `apps/app/src/server/app.test.ts` |
-| AC-2 | unit | `apps/app/src/server/app.test.ts` |
-| AC-3 | unit | `apps/app/src/server/identity/session-gate.test.ts`, `apps/app/src/server/identity/access-gate.test.ts` |
+| AC-1 | unit (HTTP `app.request`, địa chỉ socket giả) | `apps/app/src/server/identity/access-gate.test.ts` |
+| AC-2 | unit | `apps/app/src/server/identity/access-gate.test.ts` |
+| AC-3 | unit | `apps/app/src/server/identity/access-gate.test.ts` |
 | AC-4 | unit | `apps/app/src/server/identity/access-gate.test.ts` |
-| AC-5 | unit | `apps/app/src/server/identity/session-gate.test.ts` |
+| AC-5 | unit | `apps/app/src/server/identity/access-gate.test.ts` |
 | AC-6 | unit | `apps/app/src/server/api-route.test.ts` (sửa ca 030 AC-8) |
 | AC-7 | e2e | `e2e/specs/061-translator-ops-admin-only.spec.ts` |
 | AC-8 | e2e | `e2e/specs/061-translator-ops-admin-only.spec.ts` |
@@ -127,6 +127,11 @@ Không cần Design Artifact. Chỉ:
   - Tiêu đề: "Không có quyền truy cập"
   - Nội dung: "Trang này chỉ dành cho admin. Liên hệ admin nếu bạn cần xem."
   - Dòng mờ: "Các trang khác của {toolName} vẫn dùng bình thường." (`{toolName}` = `ToolDefinition.name`, vd. "Issue Translator")
+
+### Bổ sung sau review (orchestrator, không đổi AC đã khoá)
+- Member không gọi API `adminOnly` ở nơi khác của translator: `useEnvCheck` (wizard `/projects/new` và `/onboarding`) chỉ bật `GET /api/status` và tự `POST /api/status/checks` khi `useIsAdmin()`; member dùng nhánh dự phòng `hostOfUrl`. Chưa biết phiên → không gọi. (Thay Câu hỏi 3: phần 403 của wizard được sửa ở 061.)
+- `QueuePausedNote` (trang issue): member không có link `/queue`; copy member: "Hàng đợi dịch đang tạm dừng. Admin bật lại thì bản dịch mới sẽ tiếp tục." (admin giữ copy cũ).
+- Backlog "Board chưa được quét": ẩn link "Xem trang Tình trạng" với member.
 
 ## Ngoài phạm vi
 - `/api/onboarding`, `/api/unread`, chuông, ẩn nút ghi, lọc board, wizard `/onboarding` của member (031).

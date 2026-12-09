@@ -153,14 +153,20 @@ describe("061 vận hành translator chỉ admin", () => {
     q.get = () => (calls.push("queue"), orig.q.call(q));
     deps.queries.status.get = () => (calls.push("status"), orig.s.call(deps.queries.status));
     deps.queries.status.summary = () => (calls.push("summary"), orig.m.call(deps.queries.status));
-    for (const env of [LOOPBACK, LAN]) {
-      for (const p of OPS) {
-        const res = await get(p, cookies.MT, env);
-        expect([p, res.status]).toEqual([p, 403]);
-        expect(await res.json()).toEqual({ error: "forbidden" });
+    try {
+      for (const env of [LOOPBACK, LAN]) {
+        for (const p of OPS) {
+          const res = await get(p, cookies.MT, env);
+          expect([p, res.status]).toEqual([p, 403]);
+          expect(await res.json()).toEqual({ error: "forbidden" });
+        }
       }
+      expect(calls).toEqual([]);
+    } finally {
+      q.get = orig.q;
+      deps.queries.status.get = orig.s;
+      deps.queries.status.summary = orig.m;
     }
-    expect(calls).toEqual([]);
   });
 
   it("AC-2 admin 200", async () => {

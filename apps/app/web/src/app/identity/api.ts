@@ -30,7 +30,8 @@ export interface SetupInfoDto {
   readonly suggestedUsername: string | null;
 }
 
-export const sessionQueryKey = ["app", "session"] as const;
+import { sessionQueryKey } from "../../shared/api/viewer-role.ts";
+export { sessionQueryKey };
 export const setupInfoQueryKey = ["app", "setup-info"] as const;
 
 /** Kết quả lời gọi ghi/đọc: `code` là mã lỗi của server (`error`), `"network"` khi mạng/5xx/JSON hỏng. */

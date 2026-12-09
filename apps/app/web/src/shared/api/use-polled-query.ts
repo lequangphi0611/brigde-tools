@@ -14,7 +14,7 @@ class LoadFailed extends Error {}
 export function usePolledQuery<T>(
   queryKey: QueryKey,
   load: (signal: AbortSignal) => Promise<FetchResult<T>>,
-  options: { readonly keepPrevious?: boolean } = {},
+  options: { readonly keepPrevious?: boolean; readonly enabled?: boolean } = {},
 ): { value: Polled<T>; retry: () => void; stale: boolean } {
   const client = useQueryClient();
   const query = useQuery<Loaded<T>>({
@@ -25,6 +25,7 @@ export function usePolledQuery<T>(
       return result;
     },
     refetchInterval: REFRESH_INTERVAL_MS,
+    enabled: options.enabled ?? true,
     ...(options.keepPrevious ? { placeholderData: keepPreviousData } : {}),
   });
   const retry = (): void => void client.resetQueries({ queryKey, exact: true });

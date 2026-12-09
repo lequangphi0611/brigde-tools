@@ -137,10 +137,13 @@ describe("guard theo tool (030)", () => {
         fetchSpy.mockRestore();
         queryClient.clear();
       }
-      member([]);
-      const { router } = await load(path);
-      expect(router.state.matches.find((m) => m.status === "error")?.error, path).toBeInstanceOf(ToolAccessDenied);
-      queryClient.clear();
+      try {
+        member([]);
+        const { router } = await load(path);
+        expect(router.state.matches.find((m) => m.status === "error")?.error, path).toBeInstanceOf(ToolAccessDenied);
+      } finally {
+        queryClient.clear();
+      }
     }
   });
 

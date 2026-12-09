@@ -1,3 +1,4 @@
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -88,6 +89,7 @@ interface BodyProps {
 }
 
 function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pendingId, failureOf, onLoad, onStateChange, onQChange }: BodyProps) {
+  const isAdmin = useIsAdmin();
   const { project } = data;
   if (project === null) {
     return (
@@ -123,7 +125,7 @@ function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pen
           <IconList size={28} strokeWidth={1.25} />
           <p className="t-body-strong">Board chưa được quét.</p>
           <p className={`${styles.muted} t-meta`}>Danh sách có sau lần poll đầu tiên.</p>
-          <Link to="/status">Xem trang Tình trạng</Link>
+          {isAdmin ? <Link to="/status">Xem trang Tình trạng</Link> : null}
         </div>
       ) : (
         <>

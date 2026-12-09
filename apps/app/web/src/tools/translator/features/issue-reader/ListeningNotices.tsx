@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconEyeOff } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
@@ -62,6 +63,20 @@ export function RelistenDone() {
 
 /** Hộp báo hàng đợi đang tạm dừng trên trang issue (role `note`, không phải alert). */
 export function QueuePausedNote() {
+  const isAdmin = useIsAdmin();
+  // Hàng đợi chỉ admin xem được (061): member không có link /queue.
+  if (!isAdmin) {
+    return (
+      <Notice role="note" testId="issue-queue-paused">
+        <div>
+          <StatusBadge tone="neutral">Tạm dừng</StatusBadge>
+        </div>
+        <p>
+          <strong>Hàng đợi dịch đang tạm dừng.</strong> Admin bật lại thì bản dịch mới sẽ tiếp tục.
+        </p>
+      </Notice>
+    );
+  }
   return (
     <Notice role="note" testId="issue-queue-paused">
       <div>
