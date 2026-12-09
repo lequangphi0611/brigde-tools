@@ -14,7 +14,7 @@ export const userDbLine = (dbFile: string): string => `[user] db=${dbFile}`;
 /** Một dòng tài khoản của `user list` (giờ địa phương theo `tzOffsetMinutes`). */
 export function userAccountRow(a: AccountSummary, tzOffsetMinutes: number): string {
   const last = a.lastLoginAt === null ? "never" : formatLocalTime(a.lastLoginAt, tzOffsetMinutes);
-  return `  id=${a.id} username=${a.username} role=${a.role} must_change=${a.mustChangePassword ? "yes" : "no"} sessions=${a.activeSessions} last_login=${last} created=${formatLocalTime(a.createdAt, tzOffsetMinutes)}`;
+  return `  id=${a.id} username=${a.username} role=${a.role} must_change=${a.mustChangePassword ? "yes" : "no"} locked=${a.lockedAt !== null ? "yes" : "no"} sessions=${a.activeSessions} last_login=${last} created=${formatLocalTime(a.createdAt, tzOffsetMinutes)}`;
 }
 
 export const temporaryPasswordLine = (password: string): string => `[user] TEMP_PASSWORD ${password}`;

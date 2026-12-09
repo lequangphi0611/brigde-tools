@@ -83,8 +83,8 @@ describe("060 AC-4 ListAccounts", () => {
     s.sessions.add({ tokenHash: "y", userId: bob.id, createdAt: "2026-11-03T00:00:00.000Z", expiresAt: "2026-11-04T00:00:00.000Z" });
     const rows = s.list.list();
     expect(rows).toEqual([
-      { id: 1, username: "alice", role: "admin", createdAt: "2026-11-01T00:00:00.000Z", lastLoginAt: "2026-11-30T00:00:00.000Z", passwordChangedAt: "2026-11-01T00:00:00.000Z", mustChangePassword: false, activeSessions: 0 },
-      { id: 2, username: "bob", role: "member", createdAt: "2026-11-02T00:00:00.000Z", lastLoginAt: null, passwordChangedAt: "2026-11-03T00:00:00.000Z", mustChangePassword: true, activeSessions: 1 },
+      { id: 1, username: "alice", role: "admin", createdAt: "2026-11-01T00:00:00.000Z", lastLoginAt: "2026-11-30T00:00:00.000Z", passwordChangedAt: "2026-11-01T00:00:00.000Z", mustChangePassword: false, lockedAt: null, activeSessions: 0 },
+      { id: 2, username: "bob", role: "member", createdAt: "2026-11-02T00:00:00.000Z", lastLoginAt: null, passwordChangedAt: "2026-11-03T00:00:00.000Z", mustChangePassword: true, lockedAt: null, activeSessions: 1 },
     ]);
     expect(JSON.stringify(rows)).not.toContain("passwordHash");
   });

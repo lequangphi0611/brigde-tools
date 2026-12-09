@@ -165,10 +165,21 @@ describe("060 AC-9 user list", () => {
     expect(lines).toEqual([
       `[user] db=${dbA}`,
       "[user] OK list accounts=2",
-      "  id=1 username=alice role=admin must_change=no sessions=0 last_login=2026-12-02 08:05 created=2026-12-01 03:00",
-      "  id=2 username=bob role=member must_change=yes sessions=1 last_login=never created=2026-12-01 03:00",
+      "  id=1 username=alice role=admin must_change=no locked=no sessions=0 last_login=2026-12-02 08:05 created=2026-12-01 03:00",
+      "  id=2 username=bob role=member must_change=yes locked=no sessions=1 last_login=never created=2026-12-01 03:00",
     ]);
     expect(lines.join("\n")).not.toMatch(/scrypt\$|bob-0/);
+  });
+
+  it("033 AC-13 tài khoản đã khoá in locked=yes; schema 18 vẫn được chấp nhận", async () => {
+    await seed();
+    const raw = new DatabaseSync(dbA);
+    raw.exec("UPDATE user_account SET locked_at = '2026-12-02T00:00:00.000Z' WHERE username = 'bob'");
+    expect(raw.prepare("PRAGMA user_version").get()).toEqual({ user_version: 18 });
+    raw.close();
+    const r = await run(["list"]);
+    expect(r.exitCode).toBe(0);
+    expect(lines.filter((l) => l.includes("locked=")).map((l) => /username=(\w+).*locked=(\w+)/.exec(l)!.slice(1))).toEqual([["alice", "no"], ["bob", "yes"]]);
   });
 
   it("chưa có tài khoản → INFO setup_required", async () => {

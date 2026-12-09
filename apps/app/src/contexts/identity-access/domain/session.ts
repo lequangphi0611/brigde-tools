@@ -13,6 +13,8 @@ export interface UserAccount {
   readonly lastLoginAt: string | null;
   /** Buộc đổi mật khẩu ở lần đăng nhập kế tiếp (060): bật khi đặt lại, tắt khi tự đổi mật khẩu. */
   readonly mustChangePassword: boolean;
+  /** Khoá tài khoản (033): ISO UTC từ `Clock`; `null` = không khoá. */
+  readonly lockedAt: string | null;
 }
 
 export interface Session {

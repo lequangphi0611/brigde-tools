@@ -11,6 +11,7 @@ export interface AccountSummary {
   readonly lastLoginAt: string | null;
   readonly passwordChangedAt: string;
   readonly mustChangePassword: boolean;
+  readonly lockedAt: string | null;
   /** Số phiên còn hạn. */
   readonly activeSessions: number;
 }
@@ -30,6 +31,7 @@ export class ListAccounts {
       lastLoginAt: a.lastLoginAt,
       passwordChangedAt: a.passwordChangedAt,
       mustChangePassword: a.mustChangePassword,
+      lockedAt: a.lockedAt,
       activeSessions: active.get(a.id) ?? 0,
     }));
   }

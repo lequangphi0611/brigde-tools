@@ -87,6 +87,7 @@ describe("059 AC-3 SqliteInviteRepository: tra token, link nguồn, đếm", () 
     repo.recordSignup(u2, l1, T);
     repo.recordSignup(u3, l2, T);
     expect(repo.signupCounts()).toEqual(new Map([[l1, 2], [l2, 1]]));
+    expect(repo.signupSources()).toEqual(new Map([[u1, l1], [u2, l1], [u3, l2]]));
     expect([repo.signupCountOf(l1), repo.signupCountOf(l2), repo.signupCountOf(99)]).toEqual([2, 1, 0]);
     expect(() => repo.recordSignup(u1, l2, T)).toThrow(/UNIQUE|PRIMARY/);
     expect(() => repo.recordSignup(99, l1, T)).toThrow(/FOREIGN KEY/);

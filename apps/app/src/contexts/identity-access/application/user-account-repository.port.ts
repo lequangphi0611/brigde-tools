@@ -24,6 +24,12 @@ export interface UserAccountRepository {
   changePassword(id: UserId, passwordHash: string, at: string): void;
   /** Đặt lại (060): ghi chuỗi băm, `passwordChangedAt = at`, bật `mustChangePassword`. */
   resetPassword(id: UserId, passwordHash: string, at: string): void;
+  /** Khoá (033): ghi `lockedAt = at`. Gọi trong `UnitOfWork.run`; người gọi đã kiểm trạng thái. */
+  lock(id: UserId, at: string): void;
+  /** Mở khoá (033): `lockedAt = null`. */
+  unlock(id: UserId): void;
+  /** Đổi username (033): `usernameKey` trùng tài khoản khác thì ném (ràng buộc UNIQUE). */
+  changeUsername(id: UserId, username: string, usernameKey: string): void;
   /** Mọi tài khoản theo `id` tăng dần. */
   list(): UserAccount[];
 }

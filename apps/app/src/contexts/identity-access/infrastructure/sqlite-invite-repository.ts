@@ -67,6 +67,11 @@ export class SqliteInviteRepository implements InviteRepository {
     return new Map(rows.map((r) => [r.invite_id, r.n]));
   }
 
+  signupSources(): ReadonlyMap<UserId, InviteId> {
+    const rows = this.db.raw.prepare("SELECT user_id, invite_id FROM invite_signup").all() as unknown as Array<{ user_id: number; invite_id: number }>;
+    return new Map(rows.map((r) => [r.user_id, r.invite_id]));
+  }
+
   signupCountOf(inviteId: InviteId): number {
     const row = this.db.raw.prepare("SELECT count(*) AS n FROM invite_signup WHERE invite_id = ?").get(inviteId) as { n: number };
     return row.n;

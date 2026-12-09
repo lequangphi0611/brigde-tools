@@ -24,7 +24,7 @@ describe("029 AC-4 SqliteUserAccountRepository + SqliteSessionRepository", () =>
   it("thêm, đọc theo khoá và id, đếm", () => {
     expect(accounts.count()).toBe(0);
     const a = accounts.add(account());
-    expect(a).toEqual({ id: 1, username: "Octo", usernameKey: "octo", role: "admin", passwordHash: "scrypt$x", createdAt: T, passwordChangedAt: T, lastLoginAt: null, mustChangePassword: false });
+    expect(a).toEqual({ id: 1, username: "Octo", usernameKey: "octo", role: "admin", passwordHash: "scrypt$x", createdAt: T, passwordChangedAt: T, lastLoginAt: null, mustChangePassword: false, lockedAt: null });
     expect(accounts.findByUsernameKey("octo")).toEqual(a);
     expect(accounts.findById(1)).toEqual(a);
     expect(accounts.findByUsernameKey("khac")).toBeNull();
@@ -36,6 +36,20 @@ describe("029 AC-4 SqliteUserAccountRepository + SqliteSessionRepository", () =>
     accounts.add(account());
     expect(() => accounts.add(account({ username: "octo" }))).toThrow();
     expect(accounts.count()).toBe(1);
+  });
+
+  it("033 AC-2 lock, unlock, changeUsername, list mang lockedAt", () => {
+    accounts.add(account());
+    accounts.add(account({ username: "B", usernameKey: "b", role: "member" }));
+    accounts.lock(2, T);
+    expect(accounts.findById(2)?.lockedAt).toBe(T);
+    expect(accounts.list().map((a) => a.lockedAt)).toEqual([null, T]);
+    accounts.unlock(2);
+    expect(accounts.findById(2)?.lockedAt).toBeNull();
+    accounts.changeUsername(2, "New-Name", "new-name");
+    expect(accounts.findById(2)).toMatchObject({ username: "New-Name", usernameKey: "new-name" });
+    expect(accounts.findByUsernameKey("b")).toBeNull();
+    expect(() => accounts.changeUsername(2, "OCTO", "octo")).toThrow(/UNIQUE/);
   });
 
   it("recordLogin và changePassword", () => {

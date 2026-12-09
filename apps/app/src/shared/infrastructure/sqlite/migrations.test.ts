@@ -364,3 +364,21 @@ describe("059 AC-3 migration 0017 invite-signup", () => {
     expect(() => ins(1, 1)).toThrow(/PRIMARY KEY|UNIQUE/);
   });
 });
+
+describe("033 AC-2 migration 0018 account-lock", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("nâng cấp từ 17 giữ cột cũ, locked_at = NULL, user_version = 18", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(17));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('B', 'b', 'member', 'h', 't', 't')").run();
+    const before = db.raw.prepare("SELECT * FROM user_account").all();
+    expect(runMigrations(db, upTo(18))).toEqual([18]);
+    expect(db.schemaVersion()).toBe(18);
+    const after = db.raw.prepare("SELECT * FROM user_account").all() as Array<Record<string, unknown>>;
+    expect(after.map((r) => r.locked_at)).toEqual([null, null]);
+    expect(after.map(({ locked_at: _l, ...rest }) => rest)).toEqual(before);
+  });
+});

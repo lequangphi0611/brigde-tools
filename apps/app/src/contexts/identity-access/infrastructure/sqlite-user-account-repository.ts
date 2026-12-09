@@ -12,6 +12,7 @@ interface Row {
   password_changed_at: string;
   last_login_at: string | null;
   must_change_password: number;
+  locked_at: string | null;
 }
 
 const toAccount = (r: Row): UserAccount => ({
@@ -24,6 +25,7 @@ const toAccount = (r: Row): UserAccount => ({
   passwordChangedAt: r.password_changed_at,
   lastLoginAt: r.last_login_at,
   mustChangePassword: r.must_change_password === 1,
+  lockedAt: r.locked_at,
 });
 
 export class SqliteUserAccountRepository implements UserAccountRepository {
@@ -47,6 +49,7 @@ export class SqliteUserAccountRepository implements UserAccountRepository {
       passwordChangedAt: account.createdAt,
       lastLoginAt: null,
       mustChangePassword: false,
+      lockedAt: null,
     };
   }
 
@@ -70,6 +73,18 @@ export class SqliteUserAccountRepository implements UserAccountRepository {
 
   resetPassword(id: UserId, passwordHash: string, at: string): void {
     this.db.raw.prepare("UPDATE user_account SET password_hash = ?, password_changed_at = ?, must_change_password = 1 WHERE id = ?").run(passwordHash, at, id);
+  }
+
+  lock(id: UserId, at: string): void {
+    this.db.raw.prepare("UPDATE user_account SET locked_at = ? WHERE id = ?").run(at, id);
+  }
+
+  unlock(id: UserId): void {
+    this.db.raw.prepare("UPDATE user_account SET locked_at = NULL WHERE id = ?").run(id);
+  }
+
+  changeUsername(id: UserId, username: string, usernameKey: string): void {
+    this.db.raw.prepare("UPDATE user_account SET username = ?, username_key = ? WHERE id = ?").run(username, usernameKey, id);
   }
 
   list(): UserAccount[] {
