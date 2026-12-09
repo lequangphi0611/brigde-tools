@@ -1,4 +1,4 @@
-import type { InviteProjectDto, InviteStatus } from "./api.ts";
+import type { GrantableToolDto, InviteProjectDto, InviteStatus } from "./api.ts";
 
 /** Lựa chọn hạn dùng trên UI (spec 058, D-1): số ngày, hoặc `null` = không hạn. */
 export const expiryOptions = [1, 7, 30, null] as const;
@@ -15,15 +15,29 @@ export function parseExpiry(value: string): Expiry {
 
 export const expiryLabel = (e: Expiry): string => (e === null ? "Không hạn" : `${e} ngày`);
 
-/** Thân `POST /api/admin/invites`. Không có trường vai trò: link không bao giờ cấp admin. */
-export function createInviteBody(tool: string, projects: readonly string[], expiresInDays: Expiry) {
-  return { tools: [{ tool, projects: [...projects] }], expiresInDays };
+/** Quyền đã chọn theo tool: `tool → id project`. */
+export type Selection = Readonly<Record<string, readonly string[]>>;
+
+/** Thân `POST /api/admin/invites`: chỉ tool có project được chọn. Không có trường vai trò: link không bao giờ cấp admin. */
+export function createInviteBody(selection: Selection, expiresInDays: Expiry) {
+  const tools = Object.entries(selection)
+    .filter(([, projects]) => projects.length > 0)
+    .map(([tool, projects]) => ({ tool, projects: [...projects] }));
+  return { tools, expiresInDays };
 }
 
-/** Nút tạo bật khi có project được chọn và chúng còn trong danh mục. */
-export function canCreate(selected: readonly string[], catalogProjectIds: readonly string[]): boolean {
-  return catalogProjectIds.length > 0 && selected.length > 0 && selected.every((id) => catalogProjectIds.includes(id));
+/** Nút tạo bật khi có project được chọn và mọi project đã chọn còn trong danh mục của tool đó. */
+export function canCreate(selection: Selection, catalog: readonly GrantableToolDto[]): boolean {
+  const entries = Object.entries(selection).filter(([, projects]) => projects.length > 0);
+  return entries.length > 0 && entries.every(([tool, projects]) => {
+    const ids = catalog.find((t) => t.tool === tool)?.projects?.map((p) => p.id) ?? [];
+    return projects.every((id) => ids.includes(id));
+  });
 }
+
+/** Tên tool để hiện: tra từ registry, rơi về id khi không có. */
+export const toolDisplayName = (registry: ReadonlyArray<{ readonly id: string; readonly name: string }>, id: string): string =>
+  registry.find((t) => t.id === id)?.name ?? id;
 
 export function statusLabel(status: InviteStatus): string {
   return status === "active" ? "Đang mời" : status === "stopped" ? "Đã dừng" : "Hết hạn";

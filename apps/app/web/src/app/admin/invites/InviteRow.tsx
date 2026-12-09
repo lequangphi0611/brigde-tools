@@ -3,13 +3,14 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { formatTime } from "../../../shared/lib/format-time.ts";
 import { InviteCallError, type InviteDto } from "./api.ts";
 import { copy } from "./invite-copy.ts";
-import { projectLabel, rowActions, statusLabel } from "./invite-logic.ts";
+import { projectLabel, rowActions, statusLabel, toolDisplayName } from "./invite-logic.ts";
+import { tools as registry } from "../../tool-registry.ts";
 import { useCopy } from "./use-copy.ts";
 import { useStopInvite } from "./use-invites.ts";
 import styles from "./InviteRow.module.css";
 
 function rowMeta(invite: InviteDto): string {
-  const created = `Tạo lúc ${formatTime(invite.createdAt)} bởi ${invite.createdBy}`;
+  const created = `Tạo lúc ${formatTime(invite.createdAt)} bởi ${invite.createdBy ?? copy.createdByUnknown}`;
   if (invite.status === "stopped" && invite.stoppedAt !== null) return `${created} · Đã dừng lúc ${formatTime(invite.stoppedAt)}`;
   return invite.expiresAt === null ? `${created} · Không hạn` : `${created} · Hết hạn lúc ${formatTime(invite.expiresAt)}`;
 }
@@ -47,12 +48,14 @@ export function InviteRow({ invite }: { readonly invite: InviteDto }) {
     });
   };
 
-  const projects = invite.tools.flatMap((t) => t.projects ?? []);
+  const summary = invite.tools.map((t) => `${toolDisplayName(registry, t.tool)} · ${(t.projects ?? []).map(projectLabel).join(", ")}`);
   return (
     <li ref={rootRef} className={styles.row} data-testid="invite-row" data-status={invite.status} data-invite-id={String(invite.id)}>
       <span className={`${styles.badge} ${invite.status === "active" ? styles.active : styles.inactive} t-meta`}>{statusLabel(invite.status)}</span>
       <div className={styles.main}>
-        <p className="t-body">{copy.toolName} · {projects.map(projectLabel).join(", ")}</p>
+        {summary.map((line, i) => (
+          <p key={invite.tools[i]?.tool ?? i} className="t-body" data-testid="invite-row-tool" data-tool={invite.tools[i]?.tool}>{line}</p>
+        ))}
         <p className={`${styles.meta} t-meta`}>{rowMeta(invite)}</p>
         {actions.copy && invite.url !== null ? (
           <p className={styles.urlLine}>

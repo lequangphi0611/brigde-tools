@@ -168,10 +168,3 @@ export const IconLink = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M9.25 6.75a2.5 2.5 0 0 0-3.5 0l-2.5 2.5a2.5 2.5 0 0 0 3.5 3.5l.75-.75" />
   </svg>
 );
-
-export const IconCopy = ({ size = 14, strokeWidth = 1.5 }: IconProps) => (
-  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
-    <rect x="4.5" y="4.5" width="7" height="7" rx="1" />
-    <path d="M9.5 4.5v-1a1 1 0 0 0-1-1h-5a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h1" />
-  </svg>
-);

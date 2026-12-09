@@ -4,43 +4,45 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { InviteCallError, type InviteDto } from "./api.ts";
 import { copy } from "./invite-copy.ts";
-import { canCreate, createInviteBody, DEFAULT_EXPIRY, expiryLabel, expiryOptions, expiryValue, parseExpiry, type Expiry } from "./invite-logic.ts";
+import { canCreate, createInviteBody, DEFAULT_EXPIRY, expiryLabel, expiryOptions, expiryValue, parseExpiry, toolDisplayName, type Expiry, type Selection } from "./invite-logic.ts";
+import { tools as registry } from "../../tool-registry.ts";
 import { useCopy } from "./use-copy.ts";
 import { useCreateInvite, useGrantableTools } from "./use-invites.ts";
 import styles from "./CreateInviteForm.module.css";
-
-const TOOL_ID = "translator";
 
 /** Khối "Tạo link mời": bộ chọn project (từ danh mục cấp được), hạn dùng, nút tạo, link vừa tạo. */
 export function CreateInviteForm() {
   const tools = useGrantableTools();
   const create = useCreateInvite();
-  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [selected, setSelected] = useState<Selection>({});
   const [expiry, setExpiry] = useState<Expiry>(DEFAULT_EXPIRY);
   const [created, setCreated] = useState<InviteDto | null>(null);
   const hintId = useId();
 
-  const projects = tools.data?.find((t) => t.tool === TOOL_ID)?.projects ?? [];
-  const ids = projects.map((p) => p.id);
-  const ready = canCreate(selected, ids);
+  const scoped = (tools.data ?? []).filter((t) => t.scope === "project");
+  const ready = canCreate(selected, scoped);
   const pending = create.isPending;
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     if (!ready || pending) return;
     setCreated(null);
-    create.mutate(createInviteBody(TOOL_ID, selected, expiry), {
+    create.mutate(createInviteBody(selected, expiry), {
       onSuccess: (invite) => {
         setCreated(invite);
-        setSelected([]);
+        setSelected({});
       },
       onError: (e) => {
-        if (e instanceof InviteCallError && e.code === "project_not_found") setSelected([]);
+        if (e instanceof InviteCallError && e.code === "project_not_found") setSelected({});
       },
     });
   };
 
-  const toggle = (id: string, on: boolean): void => setSelected((cur) => (on ? [...cur, id] : cur.filter((x) => x !== id)));
+  const toggle = (tool: string, id: string, on: boolean): void =>
+    setSelected((cur) => {
+      const list = cur[tool] ?? [];
+      return { ...cur, [tool]: on ? [...list, id] : list.filter((x) => x !== id) };
+    });
 
   const error = create.error;
   const errorText = error instanceof InviteCallError && error.code === "project_not_found" ? copy.createProjectGone : copy.createFailed;
@@ -56,27 +58,33 @@ export function CreateInviteForm() {
         </Notice>
       ) : (
         <form className={styles.form} data-testid="invite-form" onSubmit={submit}>
-          <fieldset className={styles.tool} data-testid="invite-tool" data-tool={TOOL_ID}>
-            <legend className="t-body-strong">{copy.toolName}</legend>
-            {projects.length === 0 ? (
-              <Notice testId="invite-no-projects" title={copy.noProjectsTitle} flush actions={<Link to="/" className="t-ui" data-testid="invite-no-projects-link">{copy.noProjectsLink}</Link>}>
-                <p>{copy.noProjectsBody}</p>
-              </Notice>
-            ) : (
-              <>
-                <p className={`${styles.meta} t-meta`}>{copy.projectsHint}</p>
-                <div className={styles.options}>
-                  {projects.map((p) => (
-                    <label key={p.id} className={styles.option} data-testid="invite-project-option" data-project-id={p.id}>
-                      <input type="checkbox" checked={selected.includes(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />
-                      <span className="t-body">{p.title ?? p.ref}</span>
-                      <span className={`${styles.ref} t-meta`}>{p.ref}</span>
-                    </label>
-                  ))}
-                </div>
-              </>
-            )}
-          </fieldset>
+          {scoped.map((t) => {
+            const name = toolDisplayName(registry, t.tool);
+            const projects = t.projects ?? [];
+            return (
+              <fieldset key={t.tool} className={styles.tool} data-testid="invite-tool" data-tool={t.tool}>
+                <legend className="t-body-strong">{name}</legend>
+                {projects.length === 0 ? (
+                  <Notice testId="invite-no-projects" title={copy.noProjectsTitle} flush actions={<Link to="/" className="t-ui" data-testid="invite-no-projects-link">{copy.noProjectsLink(name)}</Link>}>
+                    <p>{copy.noProjectsBody(name)}</p>
+                  </Notice>
+                ) : (
+                  <>
+                    <p className={`${styles.meta} t-meta`}>{copy.projectsHint}</p>
+                    <div className={styles.options}>
+                      {projects.map((p) => (
+                        <label key={p.id} className={styles.option} data-testid="invite-project-option" data-project-id={p.id}>
+                          <input type="checkbox" checked={(selected[t.tool] ?? []).includes(p.id)} onChange={(e) => toggle(t.tool, p.id, e.target.checked)} />
+                          <span className="t-body">{p.title ?? p.ref}</span>
+                          <span className={`${styles.ref} t-meta`}>{p.ref}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </fieldset>
+            );
+          })}
           <label className={styles.field}>
             <span className="t-label">{copy.expiryLabel}</span>
             <select className={styles.select} data-testid="invite-expiry" value={expiryValue(expiry)} onChange={(e) => setExpiry(parseExpiry(e.target.value))}>

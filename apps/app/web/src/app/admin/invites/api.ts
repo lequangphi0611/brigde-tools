@@ -17,7 +17,7 @@ export interface InviteDto {
   readonly url: string | null;
   readonly tools: ReadonlyArray<{ readonly tool: string; readonly projects?: readonly InviteProjectDto[] }>;
   readonly createdAt: string;
-  readonly createdBy: string;
+  readonly createdBy: string | null;
   readonly expiresAt: string | null;
   readonly stoppedAt: string | null;
 }
