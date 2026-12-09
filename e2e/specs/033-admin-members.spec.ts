@@ -120,7 +120,7 @@ test("AC-15 E2E: danh sách thành viên", async ({ page, harness, playwright, b
   await expect(l.getByTestId("member-last-login")).toContainText("Đăng nhập lần cuối");
 });
 
-test("AC-16 E2E: chỉ có mình admin", async ({ page }) => {
+test("AC-16 E2E: chỉ có mình admin", async ({ page, harness: _harness }) => {
   await page.goto("/admin/members");
   await expect(page.getByTestId("member-row")).toHaveCount(1, T10);
   await expect(row(page, "fake-user")).toBeVisible();
