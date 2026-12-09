@@ -1,5 +1,5 @@
-/** Copy chốt ở spec 058 (mục UI). Dòng nhắc LAN gom một chỗ: 032 (mở LAN) xoá hằng này và chỗ dùng. */
-export const LAN_HINT = "Người nhận chỉ mở được link khi app mở cho mạng nội bộ. Hiện app chỉ nhận kết nối từ chính máy này, nên chưa gửi link cho đồng nghiệp được.";
+/** Dòng nhắc khi app chỉ nhận kết nối từ máy này (032, mục UI); không hiện khi đã bật LAN. */
+export const LAN_HINT = "Link mời hiện là địa chỉ của máy này nên đồng nghiệp chưa mở được. Bật truy cập mạng nội bộ theo hướng dẫn vận hành (mục \"Mở truy cập LAN\") rồi gửi link.";
 
 export const copy = {
   title: "Link mời",

@@ -7,8 +7,15 @@ function unwrap<T>(r: { readonly kind: "ok"; readonly data: T } | { readonly kin
   return r.data;
 }
 
+const invitesQuery = { queryKey: invitesQueryKey, queryFn: async ({ signal }: { signal: AbortSignal }) => unwrap(await fetchInvites(signal)) } as const;
+
 export function useInvites() {
-  return useQuery({ queryKey: invitesQueryKey, queryFn: async ({ signal }) => unwrap(await fetchInvites(signal)) });
+  return useQuery({ ...invitesQuery, select: (d) => d.invites });
+}
+
+/** Chế độ mạng (032) từ cùng truy vấn danh sách; `undefined` khi chưa tải xong (chưa hiện dòng nhắc). */
+export function useInviteNetwork() {
+  return useQuery({ ...invitesQuery, select: (d) => d.network }).data;
 }
 
 export function useGrantableTools() {

@@ -33,8 +33,18 @@ export interface GrantableToolDto {
 export const invitesQueryKey = ["admin", "invites"] as const;
 export const grantableToolsQueryKey = ["admin", "grantable-tools"] as const;
 
-export const fetchInvites = (signal?: AbortSignal): Promise<FetchResult<readonly InviteDto[]>> =>
-  getJson("/api/admin/invites", signal, (j) => (j as { invites: InviteDto[] }).invites);
+/** Chế độ mạng của server (032): `loopback` thì link mời chưa gửi được cho đồng nghiệp. */
+export type InviteNetwork = "loopback" | "lan";
+export interface InvitesPayload {
+  readonly invites: readonly InviteDto[];
+  readonly network: InviteNetwork;
+}
+
+export const fetchInvites = (signal?: AbortSignal): Promise<FetchResult<InvitesPayload>> =>
+  getJson("/api/admin/invites", signal, (j) => {
+    const { invites, network } = j as { invites: InviteDto[]; network?: InviteNetwork };
+    return { invites, network: network === "lan" ? "lan" : "loopback" };
+  });
 
 export const fetchGrantableTools = (signal?: AbortSignal): Promise<FetchResult<readonly GrantableToolDto[]>> =>
   getJson("/api/admin/grantable-tools", signal, (j) => (j as { tools: GrantableToolDto[] }).tools);

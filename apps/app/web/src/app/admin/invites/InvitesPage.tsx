@@ -4,17 +4,20 @@ import { Notice } from "../../../shared/ui/Notice.tsx";
 import { CreateInviteForm } from "./CreateInviteForm.tsx";
 import { InviteRow } from "./InviteRow.tsx";
 import { copy, LAN_HINT } from "./invite-copy.ts";
-import { useInvites } from "./use-invites.ts";
+import { useInviteNetwork, useInvites } from "./use-invites.ts";
 import styles from "./InvitesPage.module.css";
 
 /** `/admin/invites`: tạo link mời, xem danh sách theo trạng thái, dừng mời (058). */
 export function InvitesPage() {
+  const network = useInviteNetwork();
   return (
     <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="admin-invites-page">
       <div className={styles.body}>
-        <Notice testId="invite-lan-hint" role="note" flush>
-          <p>{LAN_HINT}</p>
-        </Notice>
+        {network === "loopback" ? (
+          <Notice testId="invite-lan-hint" role="note" flush>
+            <p>{LAN_HINT}</p>
+          </Notice>
+        ) : null}
         <CreateInviteForm />
         <InviteList />
       </div>
