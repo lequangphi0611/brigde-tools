@@ -101,6 +101,32 @@ async function observe(page: Page, ms: number) {
 }
 
 /**
+ * Chờ trang không còn request `/api/*` nào đang bay trong `quietMs` liên tục (thay `networkidle`:
+ * request tải script SharedWorker không bao giờ "finish" trong Playwright headless nên `networkidle` treo).
+ */
+async function waitApiQuiet(page: Page, quietMs = 1_500, timeoutMs = 10_000) {
+  const inflight = new Set<unknown>();
+  let last = Date.now();
+  const isApi = (url: string) => /\/api\//.test(url) && !/\/api\/events(\?|$)/.test(url);
+  const onStart = (r: { url(): string }) => { if (isApi(r.url())) { inflight.add(r); last = Date.now(); } };
+  const onEnd = (r: { url(): string }) => { if (inflight.delete(r)) last = Date.now(); };
+  page.on("request", onStart);
+  page.on("requestfinished", onEnd);
+  page.on("requestfailed", onEnd);
+  try {
+    const deadline = Date.now() + timeoutMs;
+    while (inflight.size > 0 || Date.now() - last < quietMs) {
+      if (Date.now() > deadline) throw new Error("waitApiQuiet: /api/* chưa yên sau " + timeoutMs + " ms");
+      await page.waitForTimeout(100);
+    }
+  } finally {
+    page.off("request", onStart);
+    page.off("requestfinished", onEnd);
+    page.off("requestfailed", onEnd);
+  }
+}
+
+/**
  * Mở một luồng `/api/events` bằng EventSource trong trang (cùng cookie phiên) và ghi lại mọi message `change`.
  * Trang nên ở cùng origin nhưng không phải trang app (vd `/api/health`) để không lẫn với SharedWorker.
  */
@@ -167,7 +193,7 @@ test("AC-1 Không còn poll 3 giây, thay đổi nền vẫn hiện ngay", async
   await expect(inboxRow(page, "I_A")).toBeVisible(T10);
   await expect(bellCount(page)).toHaveText("1", T10);
   await expect.poll(async () => (await harness.pushConnections()).length, T10).toBe(1);
-  await page.waitForLoadState("networkidle");
+  await waitApiQuiet(page);
 
   const polled: string[] = [];
   page.on("request", (r) => {
@@ -295,7 +321,7 @@ test("AC-6 Member không gọi API chỉ admin khi có tín hiệu", async ({ br
     await m.goto("/");
     await expect(inboxRow(m, "I_A")).toBeVisible(T10);
     await expect.poll(() => hasConnection(harness, MEMBER), T10).toBe(true);
-    await m.waitForLoadState("networkidle");
+    await waitApiQuiet(m);
 
     const forbidden: string[] = [];
     const issues: string[] = [];

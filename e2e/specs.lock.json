@@ -21,7 +21,7 @@
   "e2e/specs/048-single-viewing-project.spec.ts": "8eb62d6f96e15e76990b56148ff6bfb9de591b2b16bf0fa61c3bd1b875c4ed0e",
   "e2e/specs/049-sticky-shell-sidebar.spec.ts": "0b7cc134eda1d229ddcc72791992a6c2cd7591b50afe06852a90521136760623",
   "e2e/specs/051-markdown-table-word-wrap.spec.ts": "c32a64f2a73ff733fce6a1d4f059847394f6a87ade98973161e3127ea7d568ed",
-  "e2e/specs/052-sse-push-updates.spec.ts": "60008f2ac75123813393e8eb985aa1d4d34fbc1cb3ff91c06451044157ba32d6",
+  "e2e/specs/052-sse-push-updates.spec.ts": "842d87f7068baf8ec4f0e19da7b59f44ca409eb7c67a02d193aac3dd222d03ae",
   "e2e/specs/058-admin-area-invite-links.spec.ts": "54e0f123eff9b4449fa8958d38c64fd7d529d94ffd76ba68816d7af4c3813304",
   "e2e/specs/059-invite-signup.spec.ts": "87c96c34eabb7e75cbffed01aad019a8392141d9fb7df2d24c6e974344571b98",
   "e2e/specs/060-cli-password-recovery.spec.ts": "b42608de05a3943573a89fd98a1e2794cca40e95eaca7eb845eae1e4b69c85e1",
