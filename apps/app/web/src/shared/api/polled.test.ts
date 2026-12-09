@@ -79,3 +79,12 @@ describe("toPolled", () => {
     expect(toPolled({ kind: "not_found" }, true)).toEqual({ state: "error" });
   });
 });
+
+describe("chu kỳ poll dự phòng (052)", () => {
+  it("không còn poll 3 giây: 60 giây khi luồng open, 30 giây khi không", async () => {
+    const { pollIntervalMs } = await import("./change-feed/schedule.ts");
+    expect(pollIntervalMs("open")).toBe(60_000);
+    expect(pollIntervalMs("closed")).toBe(30_000);
+    expect(await import("./polled.ts")).not.toHaveProperty("REFRESH_INTERVAL_MS");
+  });
+});
