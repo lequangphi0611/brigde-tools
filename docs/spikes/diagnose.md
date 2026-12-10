@@ -572,3 +572,7 @@ Chạy trên máy Windows công ty, bản cài đã có 060 (migration 0016) đa
 | U5 | `bridge-tools.cmd stop`; `user reset-password <username> --yes`; `bridge-tools.cmd start` | Reset chạy được khi app tắt; mật khẩu tạm mới đăng nhập được sau `start` |
 | U6 | Mở `logs\app.log` | Có `[auth] LOGIN user=<id> must_change=1` và `PASSWORD_CHANGED … forced=1`; **không** có mật khẩu tạm |
 | U7 | `user reset-password khong-co`; chạy với `APP_DATA_DIR` trỏ thư mục trống; `echo y \| bridge-tools.cmd user reset-password <username>` | `FAIL user_not_found` (exit 2, không hỏi); `FAIL db_missing`, không tạo `app.db`; pipe `y` hoạt động (EOF = không) |
+
+## Kiểm Messages API ↔ LiteLLM (`litellm-check`)
+
+Lệnh riêng (`pnpm -s litellm-check`, cần `pnpm install`) gọi LiteLLM bằng virtual key qua `@anthropic-ai/sdk` và in mã + số đếm. Hướng dẫn chạy, bảng điền và phán quyết: `docs/spikes/litellm-messages-api.md`.

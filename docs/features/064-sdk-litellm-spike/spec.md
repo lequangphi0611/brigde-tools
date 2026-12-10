@@ -354,3 +354,4 @@ Mỗi câu có mặc định; orchestrator duyệt theo quyền uỷ của campa
 | GATE 1 | 2026-12-10 | Orchestrator duyệt (campaign sdk-admin-verify, quyền uỷ toàn bộ): chấp nhận 8 mặc định. Đã sửa câu G2' trong epic (SDK 1.19.0 gửi Bearer cho cả hai tuỳ chọn) |
 | 2 Design | 2026-12-10 | Bỏ qua: Cần UI: không |
 | 3 e2e | 2026-12-10 | Bỏ qua: lệnh CLI, không đổi hành vi người dùng trên web |
+| 4 Implement | 2026-12-10 | Implementer: 6 commit (dependency + entry phụ, bộ lọc + lỗi mạng, client SDK, probe models/messages, đầu vào CLI, phán quyết + dòng, điều phối + luật import + main) và docs. AC-1..AC-16 khoá bằng unit/process/kiến trúc; AC-17 thủ công. `pnpm verify` xem báo cáo |
