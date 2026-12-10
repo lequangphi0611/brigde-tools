@@ -9,7 +9,7 @@ export interface VerdictInput {
   models: { bearer: ModelsProbeResult; xApiKey: ModelsProbeResult };
   call: { bearer: Step<MessagesProbeResult>; xApiKey: Step<MessagesProbeResult> };
   structured: { outputConfig: Step<MessagesProbeResult>; prompt: Step<MessagesProbeResult> };
-  fakeToken: MessagesProbeResult;
+  fakeToken: Step<MessagesProbeResult>;
 }
 
 export type Grade = "pass" | "fail" | "unknown";

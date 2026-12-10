@@ -141,6 +141,19 @@ describe("luật CLI khôi phục (060)", () => {
   });
 });
 
+describe("luật CLI litellm-check (064, AC-16)", () => {
+  it("file không phải test trong cli/litellm-check/ chỉ import node built-in, @app/ai-core/anthropic-api và file cùng thư mục", () => {
+    const files = codeFiles.filter((f) => inDir(rel(f), "cli/litellm-check") && !isTest(rel(f)));
+    expect(files.length).toBeGreaterThan(3);
+    const bad = files.flatMap((f) =>
+      extractSpecifiers(readFileSync(f, "utf8"))
+        .filter((s) => !(s.startsWith("node:") || s === "@app/ai-core/anthropic-api" || /^\.\/[^/]+\.ts$/.test(s)))
+        .map((s) => `${rel(f)} → ${s}`),
+    );
+    expect(bad).toEqual([]);
+  });
+});
+
 describe("luật DDD trong context và read model (L7-L10)", () => {
   it("L7 domain/ không import application/, infrastructure/, domain context khác, shared/infrastructure, queries/, http/, test-harness/", () => {
     expect(

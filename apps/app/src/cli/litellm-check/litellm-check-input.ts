@@ -92,7 +92,7 @@ export function basePathOf(url: string): BasePath {
 export interface TtyInput {
   isTTY?: boolean;
   setRawMode?(mode: boolean): unknown;
-  setEncoding?(enc: string): unknown;
+  setEncoding?(enc: BufferEncoding): unknown;
   resume(): unknown;
   pause(): unknown;
   on(event: "data", cb: (chunk: string | Buffer) => void): unknown;

@@ -90,7 +90,7 @@ export function modelsLine(auth: AuthKind, r: ModelsProbeResult): string {
 }
 
 export function callLine(auth: AuthKind, r: Step<MessagesProbeResult>): string {
-  if (r.outcome === "skip") return line("call", "SKIP", [["reason", r.reason]]);
+  if (r.outcome === "skip") return line("call", "SKIP", [["auth", auth], ["reason", r.reason]]);
   if (r.outcome === "sdk_missing") return failLine("sdk_not_installed");
   if (r.outcome !== "ok") return line("call", "FAIL", [["auth", auth], ...failureFields(r)]);
   return line("call", "OK", [
