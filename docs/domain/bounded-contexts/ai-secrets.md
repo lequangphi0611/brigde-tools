@@ -1,0 +1,43 @@
+# Bounded Context: Kho bí mật AI (067)
+
+Vị trí (dự kiến): `contexts/ai-secrets/{domain,application,infrastructure}` dưới `apps/app/src` (context **nền tảng**, ADR-0028). HTTP: `server/ai/ai-settings-api.ts`. Quyết định: ADR-0040 (Proposed). Spec: `docs/features/067-ai-secret-store/spec.md` (draft). Epic: `docs/product/epics/claude-sdk-migration.md`.
+
+Mục đích: giữ bí mật cần để gọi model qua LiteLLM (virtual key, base URL của app) cùng model và kiểu header của từng key; mã hoá khi lưu, chỉ trả dạng che ra ngoài, giao bản rõ cho composition root dựng provider theo từng lần gọi. AI core (`@app/ai-core`) không lưu gì; kho này là phía app.
+
+Phụ thuộc: không import `tools/`, không import Identity & Access (chủ key là ID `user:<id>`), không import `@app/ai-core`.
+
+## Model
+- `StoredAiKey` (aggregate, bảng `ai_key`, một hàng mỗi chủ key): `{ owner: AiKeyOwner, sealedToken: SealedSecret, tokenHint, model, authHeader: AiAuthHeader, createdAt, updatedAt, updatedBy }`.
+  - `AiKeyOwner`: `"app"` (key của app, admin quản lý, 067) | `"user:<id>"` (key member, 073).
+  - `model`: chuỗi mờ (`parseAiKeyModel`), có thể là alias, không cần `claude-*`.
+  - `authHeader`: `bearer` (mặc định) | `x-api-key`.
+  - `tokenHint`: dạng che của token (`maskAiToken`), lưu rõ.
+- `AiBaseUrl` (VO, `parseAiBaseUrl`): https, URL tuyệt đối, không user:pass, không query/fragment, không kết thúc bằng `/v1`; chuẩn hoá bỏ `/` cuối. Một giá trị của app (bảng `ai_base_url`, một hàng), niêm phong.
+- `SecretState`: `not_set` | `set` | `needs_reentry`.
+- `ResolvedAiCredential`: `{ token, baseUrl, model, authHeader }` (bản rõ, chỉ trong bộ nhớ của một lần gọi).
+
+## Invariant
+- Không cột nào chứa token hay base URL dạng rõ; giá trị niêm phong `v1:<keyId>:<iv>:<ct>:<tag>` (AES-256-GCM, AAD gắn trường + chủ).
+- Khoá chủ không bao giờ nằm trong `app.db` hay `backups\`; không bao giờ bị ghi đè; file hỏng được dời đi, không xoá.
+- Không mở được (mất/khác/hỏng khoá chủ) → `needs_reentry`, không lỗi app; chỉ nhập lại mới về `set`.
+- Không API nào trả token hay base URL dạng rõ: chỉ dạng che + dấu vân; bản rõ chỉ ra qua `AiCredentialSource`.
+- Token, base URL, host, dấu vân, đuôi che, model không vào log, `/api/status`, thông báo lỗi, `Error.message`.
+- Ghi chỉ admin (route `write` của tool `admin`).
+
+## Event
+Không (067).
+
+## Use case
+- `GetAiSettings.read()` → dạng che của base URL và key của app.
+- `SaveAiBaseUrl.save(raw, by)` → ok | `invalid_base_url(reason)` | `secret_store_unavailable`.
+- `SaveAppAiKey.save({ token?, model, authHeader? }, by)` → ok | `invalid_token` | `invalid_model` | `token_required` | `secret_store_unavailable`.
+- `DeleteAppAiKey.delete(by)` (idempotent).
+- `ResolveAiCredential` (cài `AiCredentialSource.resolve(owner)`) → `{ ok: true, credential }` | `{ ok: false, reason: key_not_set | key_needs_reentry | base_url_not_set | base_url_needs_reentry }`.
+- `ReadAiSecretsState` → trạng thái cho dòng `[ai-secrets] STATE` lúc khởi động.
+
+## Ports
+- `MasterKeyStore` (adapter `FileMasterKeyStore(<dataDir>/secrets)`, fake `InMemoryMasterKeyStore`).
+- `SecretCipher` (adapter `AesGcmSecretCipher`, dùng cả nhánh thật lẫn fake).
+- `AiSecretRepository` (SQLite, bảng `ai_key`, `ai_base_url`, migration `0019`).
+- `AiCredentialSource` (port đọc cho composition root: 068 kiểm thử, 069/071 dựng provider, 073 key member).
+- `Clock` (`shared/ports`).
