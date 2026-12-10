@@ -513,7 +513,7 @@ describe("009 AC-23 /api/status*", () => {
     expect(view.environment).toMatchObject({ state: "never", claudeCliConfigPath: "/khong/co/claude.json" });
     expect(view.poll.intervalMin).toBe(7);
     expect(view.logFile).toBe("/data/logs/app.log");
-    expect(lines).toEqual(["[projects] SYNC active=1 added=1 updated=0 removed=0"]); // chỉ dòng đồng bộ lúc dựng, GET không in gì thêm
+    expect(lines).toEqual(["[projects] SYNC active=1 added=1 updated=0 removed=0", "[ai-secrets] STATE baseUrl=not_set appKey=not_set"]); // chỉ dòng đồng bộ và STATE lúc dựng, GET không in gì thêm
     const res = await realApp.request("/api/status/checks", { method: "POST", headers: json, body: "{}" });
     expect(await res.json()).toMatchObject({ state: "done", github: { status: "fail", reason: "gh_not_found" }, claudeCli: { status: "config_problem", code: "config_missing" } });
     expect(lines.slice(1)).toEqual(["[check] gh=FAIL:gh_not_found claude=FAIL:config_missing"]);
