@@ -1,6 +1,6 @@
 # Vision — Worklog Assistant (tool trong Bridge Tools)
 
-- Trạng thái: draft (sau GATE 1, chờ chế độ `options`)
+- Trạng thái: draft (GATE 1 duyệt; phương án chờ GATE 2)
 - Ngày: 2026-12-10
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017: tool registry, `tools/<tool>/features`; ADR-0028: `<tool>` = `worklog-assistant` ở mọi nơi)
 - Phụ thuộc định hướng: AI core (034) + key theo người mã hoá (035) + đăng nhập/member (029–033, 058–063) + mở LAN (032) của epic `docs/product/epics/platform.md`. Giả định của user: 034/035 đã xong và ổn.
@@ -12,6 +12,7 @@
 |---|---|---|
 | 2026-12-10 | Bước 0 (phỏng vấn BA): (1) **AI bot hỗ trợ log work**, tool tự đọc/ghi Jira bằng **Jira PAT cá nhân** (mỗi người tự tạo, bắt buộc để dùng), mã hoá như virtual key (cơ chế 035). (2) Jira **Server/DC nội bộ**, server Bridge Tools cùng mạng gọi được; PAT chỉ có từ Jira DC 8.14+ → kiểm bằng lệnh kiểu `github-check`/dòng `diagnose` **trước** tính năng. (3) Đầu vào MVP: **gõ/dán mô tả công việc trong ô chat**; gom dấu vết tự động để sau. (4) AI chỉ **soạn nháp** (chọn ticket + description theo format); **AI không tự ghi**; người dùng review, sửa, bấm "Log" → log hàng loạt; cộng giờ / kiểm 7h do **code**; mọi mã ticket phải kiểm tồn tại + quyền trên Jira trước khi cho log. (5) Hai kiểu dự án **[mẫu tham chiếu thay ở GATE 1]**: **A** log trên chính ticket Jira đang làm; **B** làm ở issue GHES, log vào ticket Jira "chỉ để log work" cố định của dự án (có thể theo loại việc: dev, họp…); có task chung (họp). Mỗi dòng nháp có hai trường tách biệt **ticket log** và **tham chiếu làm việc** (Jira key hoặc `repo#số` GHES); tham chiếu làm việc **bắt buộc** có trong description theo format, thiếu → chặn log. (6) **Bộ rule** = bảng ánh xạ có cấu trúc (dự án, kiểu A/B, ticket log mặc định, ticket theo loại việc, dấu hiệu nhận diện: tiền tố Jira, tên repo, từ khoá) + instruction văn xuôi (format comment, ngoại lệ); AI chỉ chọn ticket **trong bảng hoặc mã user gõ**; một người nhiều bộ rule; share tuỳ chọn cho **mọi member**, người nhận chỉ **copy** (bản chụp, không theo dõi gốc); không share ví dụ sửa và token. (7) **Học từ lần sửa** (cặp nháp AI → bản user sửa làm few-shot, riêng tư) **trong MVP**, xếp cuối MVP (user chốt dù được đề xuất để sau). (8) **Share rule trong MVP**. (9) Giờ: tối thiểu 7h/ngày, không trần; tổng ngày = worklog đã có trên Jira (kể cả log tay) + nháp; cảnh báo log trùng; cho log bù ngày quá khứ bất kỳ, không cho tương lai; lịch tuần/tháng đánh dấu ngày <7h; ngày theo **giờ VN**; T7/CN không tính thiếu; ngày nghỉ user tự đánh dấu; Jira khoá kỳ cũ → hiện lỗi Jira trả về theo dòng (không đoán). (10) Nhắc: **badge trên sidebar** đếm số ngày thiếu + **Web Notification** theo giờ mỗi người tự đặt (vd 17:30, 09:00 hôm sau), chỉ khi còn tab app mở; email/Teams sau MVP **[thay ở GATE 1]**. (11) Thước đo: 4 tuần liên tục không còn ngày làm việc <7h; log một ngày <3 phút; tỷ lệ dòng nháp giữ nguyên ticket tăng dần. (12) Sau MVP: gom dấu vết tự động, kênh nhắc ngoài, lịch nghỉ tự động, theo dõi bản gốc rule | user |
 | 2026-12-10 | GATE 1 (trả lời 5 câu mở): (1) **Bỏ HTTPS khỏi lộ trình này.** Thay quyết định 10: nhắc MVP = **badge** số ngày thiếu + **tiêu đề tab nhấp nháy** (vd "(2) Thiếu log") + **banner trong trang** tới giờ đã đặt; Web Notification chỉ tự bật khi origin an toàn (admin qua `localhost`). (2) Công ty log bằng **Jira lõi** (nút Log work mặc định), không Tempo/plugin; khoá kỳ (nếu có) chỉ hiển thị lỗi Jira trả về. (3) PAT: LAN công ty, không có quy định riêng → **được phép** (user xác nhận). Biện pháp MVP: khuyến nghị PAT hạn ngắn trên form; mã hoá khi lưu; token không xuất hiện trong log/response/lỗi; nút Thay/Xoá; server chỉ gọi danh sách endpoint Jira cố định; token hết hạn/bị thu hồi → báo nhập lại, không retry vô hạn. Câu chữ trên form: "Token được mã hoá khi lưu. Admin server cam kết không truy cập token của bạn." — **không** ghi câu hàm ý admin không thể đọc (khoá chủ ở cùng server). **Mới — chặn log work cho người khác:** lần đầu lưu token, server gọi Jira `myself` và **gắn Jira username cố định** vào tài khoản app; thay bằng token của người Jira khác → từ chối (đổi phải nhờ admin gỡ liên kết); request trình duyệt không mang token/username Jira, không có trường chọn người log; **kiểm lại trước mỗi lần log hàng loạt**. Cần kiểm chứng ở spike M0: API worklog Jira lõi ghi tác giả = chủ token, bỏ qua author gửi kèm. **Rủi ro đã chấp nhận:** trộm cookie phiên qua HTTP trong LAN (đi kèm quyết định bỏ HTTPS). (4) Tham chiếu làm việc **không** dùng quy ước cố định `repo#số`: mỗi dòng ánh xạ dự án trong bộ rule cấu hình **mẫu tham chiếu** (vd URL issue GHES, `ABC-123`, `org/repo#123`) dạng mẫu có chỗ trống thân thiện, không bắt viết regex; tool chỉ kiểm khớp mẫu của dự án; không kiểm tồn tại trên GHES, không token GHES; mẫu đi theo khi copy bộ rule. (5) Sửa/xoá worklog **không** trong MVP: mỗi dòng đã log có link tới worklog/issue trên Jira (deep link tới đúng worklog nếu Jira DC hỗ trợ — cần kiểm chứng, không thì link issue); **lưu worklog id đã tạo ngay từ MVP** cho sửa/xoá trong tool sau MVP (log nhiều ngày khó tìm record trên Jira). **Mới:** mọi hành động ghi Jira (log; sau này sửa/xoá) luôn có **bước xác nhận** trước khi thực hiện (hộp tóm tắt: số dòng, tổng giờ theo ngày, ticket) | user |
+| 2026-12-10 | GATE 1 duyệt, kèm hai mặc định: (1) **một định danh Jira chỉ gắn một tài khoản app**; (2) **một dự án có nhiều mẫu tham chiếu, khớp một là đủ**. Chuyển sang chế độ `options` (mục 10) | user |
 
 ---
 
@@ -173,10 +174,129 @@ Bounded context đề xuất (tên tạm): **Worklog** (nháp, kiểm, log, ngà
 
 ## 9. Câu hỏi mở
 
-Năm câu của discovery đã trả lời ở GATE 1 (Nhật ký quyết định). Còn lại, không chặn `options`:
+Năm câu của discovery đã trả lời ở GATE 1; hai câu còn lại (một định danh Jira một tài khoản; nhiều mẫu tham chiếu, khớp một là đủ) đã chốt khi duyệt GATE 1 (Nhật ký quyết định). Câu hỏi của phương án: cuối mục 10.
 
-1. **Một định danh Jira chỉ gắn với một tài khoản app?** Khuyến nghị: có (duy nhất) — tránh hai tài khoản app cùng log dưới một người Jira, và giữ "ai log" truy được về một tài khoản.
-2. **Một dự án nhiều mẫu tham chiếu?** (vd vừa URL issue GHES vừa `org/repo#123`). Khuyến nghị: cho nhiều mẫu, khớp một là đủ; description chuẩn hoá về mẫu đầu tiên hay giữ nguyên — để analyst hỏi khi làm story bộ rule.
+## 10. Phương án (chế độ `options`, sau GATE 1)
+
+### 10.1 Điểm chung của mọi hướng (không phải lựa chọn)
+
+- **M0 spike chẩn đoán Jira, bắt buộc, trước mọi story UI.** Là một lệnh chạy được (kiểu `github-check`), đi qua port `JiraGateway` + fake, bằng PAT của người chạy. Lệnh in mã HTTP và số đếm, không in token hay nội dung. Đầu ra cụ thể:
+  - GZ1: phiên bản Jira và trạng thái PAT.
+  - GZ11: các trường `myself` trả về.
+  - GZ3: số request và thời gian để đọc worklog của mình cho 1 ngày và cho 1 tháng, gồm cả ticket kiểu B có nhiều worklog.
+  - GZ4: worklog ghi lúc 23:30 giờ VN rơi vào ngày nào khi đọc qua `started` và khi đọc qua JQL.
+  - GZ10: ghi worklog có gửi kèm author khác, rồi đọc lại xem tác giả là ai.
+  - Có deep link tới đúng worklog hay không.
+  - Lỗi trả về khi ticket đóng hoặc không có quyền.
+
+  Nếu M0 fail ở GZ1, GZ3 hoặc GZ10 thì dừng và replan.
+- **Trong MVP ở mọi hướng:** share rule (quyết định 8) và học từ lần sửa (quyết định 7, xếp cuối). Các hướng chỉ khác nhau ở **thứ tự**.
+- **Lưu cặp nháp/sửa từ story AI đầu tiên:** rẻ, không có UI. Story "học từ lần sửa" ở cuối MVP chỉ thêm phần dùng làm few-shot. Có dữ liệu thì đo được G3 ngay từ tuần đầu có AI.
+- **Bảo vệ PAT và chặn log cho người khác:** liên kết định danh Jira (một định danh chỉ gắn một tài khoản app), xác nhận trước khi ghi, lưu worklog id. Các mục này nằm trong story kết nối và story log đầu tiên, không cắt.
+- Cần mã hoá bí mật dùng chung (mục 10.4) trước story kết nối Jira.
+
+### 10.2 (a) Cắt lát: ba hướng
+
+**Hướng A — Walking skeleton không AI, rồi lắp AI.**
+
+Thứ tự: M0
+→ kết nối Jira (PAT, liên kết định danh)
+→ tổng ngày + lịch tháng đánh dấu ngày thiếu + ngày nghỉ (chỉ đọc)
+→ bộ rule tối thiểu (bảng ánh xạ + nhiều mẫu tham chiếu) + bảng dòng **nhập tay** + kiểm + xác nhận + log hàng loạt + link worklog
+→ **cổng dùng thật 1** (người dùng tự log cả tuần qua tool)
+→ AI nháp từ ô chat, đổ dòng vào cùng bảng (lưu cặp nháp/sửa từ đây)
+→ instruction văn xuôi + cảnh báo trùng
+→ nhắc (badge, tiêu đề tab, banner)
+→ share/copy bộ rule
+→ học từ lần sửa
+→ cổng dùng thật 2 (G1–G3).
+
+Hai ghi chú:
+- Badge chỉ là một con số lấy từ lịch nên có thể kéo lên ngay sau story lịch. Đây là bản rẻ của Hướng C bên trong Hướng A.
+- Khi AI chưa có, bảng nhập tay là lối dùng duy nhất. Sau đó bảng vẫn ở lại làm chỗ review và sửa nháp AI, nên không bị vứt đi.
+
+**Hướng B — AI nháp ngay từ đầu.**
+
+Thứ tự: M0
+→ kết nối Jira
+→ bộ rule (bảng ánh xạ, mẫu, instruction)
+→ chat → nháp AI → bảng review → kiểm + xác nhận + log
+→ tổng ngày + lịch
+→ **cổng dùng thật 1**
+→ nhắc
+→ share
+→ học từ lần sửa.
+
+Trải nghiệm đúng hình dung ngay từ lần dùng đầu. Đổi lại, lần dùng thật đầu tiên đến muộn hơn. Lỗi đọc/ghi Jira và lỗi chất lượng AI xuất hiện cùng lúc, khó tách nguyên nhân. Bộ rule phải đầy đủ trước khi dùng được gì.
+
+**Hướng C — Chỉ đọc trước (lịch + nhắc), ghi sau.**
+
+Thứ tự: M0
+→ kết nối Jira (chỉ đọc)
+→ tổng ngày + lịch + badge + nhắc
+→ **cổng dùng thật 1** (người dùng vẫn log tay trên Jira, tool chỉ báo ngày thiếu)
+→ bảng nhập tay + log
+→ AI
+→ share
+→ học.
+
+Đường ra giá trị nhanh nhất cho P1/P3, và chưa có rủi ro ghi Jira. Nhưng P2/P4 (nhiều thao tác, quên rule), tức lý do chính user muốn "AI bot", chưa được chạm. Nếu dừng ở cổng 1 thì tool chỉ là một lời nhắc.
+
+### 10.3 So sánh
+
+| | A — skeleton không AI | B — AI ngay | C — chỉ đọc trước |
+|---|---|---|---|
+| Giá trị tới sớm nhất | Sau ~5 story (M0, kết nối, lịch, bảng + log): log nhiều ticket một lần, thấy tổng 7h, ngày thiếu. Giải P1, P3, một nửa P2, P4 phần ticket/mẫu | Sau ~6–7 story: đủ trải nghiệm "kể lại → nháp → log" | Sau ~3–4 story: biết ngày thiếu, được nhắc; vẫn log tay trên Jira |
+| Rủi ro | AI tới muộn hơn B khoảng 1–2 story; bảng nhập tay có thể bị cảm nhận là "lại một form Jira" (cổng 1 sẽ trả lời) | Hai rủi ro lớn (đọc worklog R3, chất lượng AI GZ6) rơi vào cùng một cổng; nháp AI cần bộ rule đầy đủ mới đúng → nhiều story trước khi dùng được | Ghi Jira (GZ10, xác nhận, lỗi theo dòng) được kiểm muộn nhất; giá trị cốt lõi (AI) tới muộn nhất |
+| Chi phí tương đối (cả MVP) | Trung bình. Tổng gần như B; bảng nhập tay vốn cần cho review nên không thừa | Trung bình, nhưng làm lại nhiều hơn nếu M0 hoặc cổng 1 lộ vấn đề đọc worklog | Trung bình–cao. Thêm một vòng dùng thật chỉ đọc; nhắc làm trước khi biết thói quen log qua tool |
+| Khó đảo ngược | Thấp. Thứ tự đổi được ở mỗi mốc | Trung bình. Hình dạng bộ rule chốt sớm theo nhu cầu prompt, trước khi có dữ liệu dùng thật | Thấp |
+| Học từ lần sửa / share (trong MVP) | Cuối MVP; có dữ liệu cặp nháp/sửa từ story AI đầu tiên | Cuối MVP; có dữ liệu sớm nhất | Cuối MVP; dữ liệu ít nhất lúc tới lượt |
+
+### 10.4 (c) Mã hoá bí mật thành thành phần dùng chung của platform
+
+**Hiện trạng (dữ kiện):** 034/035 chưa có spec trong `docs/features/` (danh sách hiện có nhảy từ 033 sang 048). Trong `apps/app/src` chưa có code mã hoá nào (không có `createCipheriv`). Giả định "034/035 đã xong" của user là giả định lập kế hoạch, **chưa đúng ở repo hôm nay**. Hệ quả tốt: đặt chỗ cho mã hoá **lúc làm 035** gần như không tốn gì; tách ra sau mới tốn.
+
+**Đề xuất (để orchestrator/user đưa vào epic platform, không tự sửa roadmap):**
+
+1. **Sửa phạm vi 035 (khuyến nghị).** Phần "mã hoá khi lưu + khoá chủ ngoài `app.db` và ngoài `backups\` + mất khoá chủ thì cần nhập lại" làm thành **kho bí mật theo người** trong kernel nền tảng. Gợi ý: port trong `shared/ports` và adapter AES-GCM `node:crypto` trong `shared/infrastructure`; tên đề xuất `SecretVault`, analyst chốt. Kho này không biết bí mật là virtual key hay Jira PAT, chỉ lưu theo cặp (tài khoản, loại bí mật). Kho cũng lo luôn phần che (`sk-…abcd`), cấm trả bí mật về client và cấm đưa vào log. 035 là bên dùng đầu tiên; worklog-assistant là bên dùng thứ hai. Đúng luật chỗ đặt của ADR-0028: ≥ 2 bên dùng thì đưa xuống `shared/`.
+2. **Phương án dự phòng.** Nếu 035 đã làm xong với mã hoá nằm trong context AI thì thêm một **story platform S**: "tách mã hoá bí mật xuống kernel, không đổi hành vi". Story này đặt trước story kết nối Jira; số cấp khi viết roadmap, từ 064.
+3. **ADR cần viết.** Mục 5 "ADR cần viết" của platform (lưu virtual key) nên được mở rộng thành **"lưu bí mật theo người"**, gồm: phạm vi loại bí mật, mất hoặc xoay khoá chủ áp cho mọi loại, sao lưu không mang khoá chủ.
+4. **Điểm chạm platform khác** (ghi để roadmap tính):
+   - **Admin gỡ liên kết định danh Jira.** Cần một thao tác chỉ admin làm. Context Identity & Access không được import tool, nên khuyến nghị đặt thao tác này trong tool: route `adminOnly` của worklog-assistant, có một mục quản trị nhỏ trong tool hoặc một lệnh CLI của tool. Không thêm vào màn Thành viên (033/063) trừ khi registry có cơ chế cho tool góp mục vào menu.
+   - **Ô nhập Jira PAT đặt ở trang của tool**, không ở "Tài khoản của tôi" của platform. Lý do: trang Tài khoản thuộc nền tảng, nếu đặt ở đó thì nền tảng phải biết đến Jira.
+   - **Khi khoá tài khoản (033):** liên kết và PAT vẫn giữ; app chặn mọi request của người bị khoá nên không có lần ghi Jira nào xảy ra.
+
+### 10.5 (b) Ranh giới context
+
+| | B1 — một context `worklog` | B2 — tách `logging-rules` + `worklog` |
+|---|---|---|
+| Nội dung | Bộ rule, share/copy, nháp, kiểm, log, worklog đã tạo, ngày nghỉ, ví dụ sửa, liên kết Jira | **Logging Rules:** bộ rule, bảng ánh xạ, mẫu tham chiếu, instruction, share/copy, phiên bản rule. **Worklog:** liên kết Jira, nháp, kiểm, log, worklog đã tạo, ngày nghỉ, ví dụ sửa (gắn ID + phiên bản rule) |
+| Ưu | Ít port và ít đường nối; story đầu nhanh hơn | Vòng đời khác nhau được tách rõ. Rule có chủ, có share, có bản chụp khi copy, có phiên bản. Worklog chỉ cần một **bản chụp rule theo ID + phiên bản** lúc soạn và lúc kiểm, đọc qua port (đúng luật "context không import domain của nhau"). Phiên bản rule là thứ R5 (loại ví dụ cũ) và G3 (đứt chuỗi khi đổi rule) đều cần |
+| Nhược | Share/copy và phiên bản rule dễ trộn vào logic log; tách sau phải dời code + đổi chủ bảng | Thêm một port đọc (vd `RuleSetReader`) + adapter ở composition root; story bộ rule và story log phải thống nhất hình dạng bản chụp |
+| Khó đảo ngược | Trung bình. Bảng không đổi tên được (migration đã merge không sửa, ADR-0008), nên khi tách thì context mới vẫn giữ bảng cũ, tên lệch | Thấp. Gộp lại sau chỉ là dời code |
+
+Khuyến nghị: **B2**. Ví dụ sửa nằm ở Worklog vì nó sinh ra từ việc log. Port `JiraGateway` đặt ở `tools/<tool>/shared/` (ADR-0028), vì cả việc kiểm ticket khi lưu bảng ánh xạ lẫn việc log đều dùng. Quyết định cuối do analyst của story bộ rule đầu tiên chốt, có thể ghi ADR nếu đổi luật.
+
+### 10.6 Khuyến nghị
+
+**Hướng A + B2 + sửa phạm vi 035 (10.4 mục 1).** Lý do:
+
+1. **Rủi ro lớn nhất là đọc worklog (R3), không phải AI.** Hướng A kiểm R3 bằng dùng thật sớm nhất mà vẫn ghi được Jira (tức kiểm luôn GZ10 và xác nhận). Hướng C kiểm R3 sớm hơn chút nhưng để việc ghi tới muộn.
+2. **Bảng dòng không bị bỏ.** Đây là màn review nháp AI về sau. Vì vậy skeleton không AI gần như không tốn thêm so với B, mà tách được hai nguồn lỗi (Jira và AI) ra hai cổng.
+3. **Ràng buộc MVP vẫn giữ.** Share rule và học từ lần sửa vẫn trong MVP, xếp sau AI nháp. Dữ liệu cặp nháp/sửa được thu từ story AI đầu tiên, nên khi tới lượt "học" đã có dữ liệu thật.
+4. **Kéo badge lên ngay sau lịch** (nó rẻ) để lấy phần giá trị của Hướng C mà không phải trả chi phí của C.
+
+**Cái khó đảo ngược cần chốt sớm:**
+- chỗ đặt kho bí mật (10.4);
+- hình dạng liên kết định danh Jira (một định danh, một tài khoản);
+- bản chụp rule theo phiên bản (B2).
+
+Thứ tự story trong Hướng A thì đảo được.
+
+### 10.7 Câu hỏi cho user (GATE 2)
+
+1. Chọn hướng cắt lát: **A** (khuyến nghị), B hay C?
+2. Đồng ý đề xuất cho epic platform: **sửa phạm vi 035** để mã hoá thành kho bí mật theo người trong kernel (khuyến nghị), hay giữ 035 như cũ và thêm story tách sau?
 
 ## Nguồn
 
