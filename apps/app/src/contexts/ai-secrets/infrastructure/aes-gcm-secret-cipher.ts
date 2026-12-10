@@ -33,7 +33,7 @@ export class AesGcmSecretCipher implements SecretCipher {
     const ct = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
     const tag = cipher.getAuthTag();
     const sealed = [VERSION, ensured.key.keyId, iv.toString("base64url"), ct.toString("base64url"), tag.toString("base64url")].join(":");
-    return { sealed, masterKey: ensured };
+    return { sealed, masterKey: { keyId: ensured.key.keyId, created: ensured.created, setAside: ensured.setAside } };
   }
 
   open(sealed: string, context: SealContext): OpenResult {

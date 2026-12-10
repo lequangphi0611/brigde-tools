@@ -61,7 +61,7 @@ export class FileMasterKeyStore implements MasterKeyStore {
     if (first.kind === "error") throw new MasterKeyStoreError(first.code);
     let setAside = false;
     try {
-      mkdirSync(this.secretsDir, { recursive: true });
+      mkdirSync(this.secretsDir, { recursive: true, mode: 0o700 });
       if (first.kind === "invalid") {
         renameSync(this.file, this.freeSetAsidePath());
         setAside = true;

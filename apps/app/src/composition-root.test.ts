@@ -207,15 +207,17 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
     if (!started.ok) throw new Error(started.lines.join("\n"));
     const fake = setupFakeGh(fixture, mode, {}, { ...GH_ENV, ...env });
     const lines: string[] = [];
+    const aiLines: string[] = [];
     const delays: number[] = [];
     const deps = buildDeps("real", {
       config: started.config,
       storage: started.storage,
-      log: (l) => void (l.startsWith("[projects] ") ? undefined : lines.push(l)), // dòng đồng bộ project kiểm riêng (013a AC-5)
+      dataDir: started.dataDir,
+      log: (l) => void (l.startsWith("[projects] ") ? undefined : l.startsWith("[ai-secrets] ") ? aiLines.push(l) : lines.push(l)), // dòng đồng bộ project kiểm riêng (013a AC-5); dòng [ai-secrets] kiểm riêng (067)
       gh: fake.config,
       schedule: (_fn, ms) => (delays.push(ms), () => {}),
     });
-    return { deps, lines, delays, fake };
+    return { deps, lines, aiLines, delays, fake };
   }
   const cycle = async (deps: Deps, lines: string[]) => {
     const { formatPollLine } = await import("./tools/translator/contexts/tracking/application/poll-line.ts");
@@ -306,12 +308,14 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
   const fixturePath = fake.config.env!["FAKE_GH_FIXTURE"]!;
   const lines: string[] = [];
   const syncLines: string[] = [];
+  const aiLines: string[] = [];
   let pollTimer: (() => void) | undefined;
   const workerTimers: number[] = [];
   const deps = buildDeps("real", {
     config: started.config,
     storage: started.storage,
-    log: (l) => void (l.startsWith("[projects] ") ? syncLines.push(l) : lines.push(l)),
+    dataDir: started.dataDir,
+    log: (l) => void (l.startsWith("[projects] ") ? syncLines.push(l) : l.startsWith("[ai-secrets] ") ? aiLines.push(l) : lines.push(l)), // dòng [ai-secrets] kiểm riêng (067)
     gh: fake.config,
     schedule: (fn) => ((pollTimer = fn), () => {}),
     translationSchedule: (_fn, ms) => (workerTimers.push(ms), () => {}),
@@ -329,6 +333,7 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
     exits,
     lines,
     syncLines,
+    aiLines,
     marker,
     workerTimers,
     addIssue: () => writeFileSync(fixturePath, JSON.stringify(fixture(true))),
@@ -717,6 +722,7 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     const deps = buildDeps("real", {
       config: started.config,
       storage: started.storage,
+      dataDir: started.dataDir,
       log: (l) => lines.push(l), // giữ nguyên thứ tự, gồm dòng `[projects] SYNC` (013a AC-5)
       gh: fake.config,
       schedule: (fn, ms) => (timers.push(ms), wakes.push(fn), () => {}),
@@ -780,7 +786,8 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     await waitLine(a.lines, /^\[check\]/);
     expect(a.lines.filter((l) => l.startsWith("[poll]"))).toEqual(["[poll] IDLE no_project"]);
     expect(a.lines[0]).toBe("[projects] SYNC active=0 added=0 updated=0 removed=0");
-    expect(a.lines[1]).toBe("[queue] START recovered=0 queued=0 failed=0");
+    expect(a.lines[1]).toBe("[ai-secrets] STATE baseUrl=not_set appKey=not_set"); // 067: nhánh thật luôn in trạng thái kho bí mật AI
+    expect(a.lines[2]).toBe("[queue] START recovered=0 queued=0 failed=0");
     expect(scan).not.toHaveBeenCalled();
     expect(details).not.toHaveBeenCalled();
     expect(a.timers).toEqual([]);
@@ -793,7 +800,7 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
 
   it("013a AC-5: hai project: một dòng SYNC trước dòng [poll] đầu, vòng đầu hai dòng BASELINE project=1 rồi project=2", async () => {
     const a = bootNoProject({ projects: [{ owner: "o", number: 1 }, { owner: "o", number: 2 }] });
-    expect(a.lines).toEqual(["[projects] SYNC active=2 added=2 updated=0 removed=0"]);
+    expect(a.lines).toEqual(["[projects] SYNC active=2 added=2 updated=0 removed=0", "[ai-secrets] STATE baseUrl=not_set appKey=not_set"]);
     a.deps.scheduler!.start();
     await waitLine(a.lines, /^\[poll\] BASELINE project=2 /);
     const polls = a.lines.filter((l) => l.startsWith("[poll]"));
@@ -811,7 +818,7 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     expect(first.lines[0]).toBe("[projects] SYNC active=1 added=1 updated=0 removed=0");
     first.deps.storage.close();
     const second = bootNoProject();
-    expect(second.lines).toEqual(["[projects] SYNC active=0 added=0 updated=0 removed=1"]);
+    expect(second.lines).toEqual(["[projects] SYNC active=0 added=0 updated=0 removed=1", "[ai-secrets] STATE baseUrl=not_set appKey=not_set"]);
     expect(second.deps.pollCycle).toBeDefined(); // 013b: luôn dựng; nằm im do scheduler
     expect(second.deps.queries.onboarding.get().hasProject).toBe(false);
     second.deps.storage.close();
@@ -1004,10 +1011,42 @@ describe("052 nguồn tín hiệu thay đổi (AC-13, AC-5 phần người nhậ
     writeFileSync(path.join(dir, "config.json"), JSON.stringify({ project: { owner: "fake", number: 1 }, pollIntervalMin: 7, claudeCliConfig: path.join(dir, "no-such.json") }));
     const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
     if (!started.ok) throw new Error(started.lines.join("\n"));
-    const deps = build("real", { config: started.config, storage: started.storage, log: () => {}, schedule: () => () => {} });
+    const deps = build("real", { config: started.config, storage: started.storage, dataDir: started.dataDir, log: () => {}, schedule: () => () => {} });
     const spy = vi.spyOn(deps.pushHub, "signal");
     await deps.checkEnvironment();
     expect(spy).toHaveBeenCalledWith(["translator.status"]);
     started.storage.close();
+  });
+});
+
+describe("067 nhánh thật: Kho bí mật AI với dataDir tạm", () => {
+  it("in dòng STATE lúc dựng; lưu key tạo <dataDir>/secrets/ai-master.key đúng chỗ, không ở app.db; thiếu dataDir và masterKeys thì ném", () => {
+    writeFileSync(path.join(dir, "config.json"), JSON.stringify({ project: { owner: "fake", number: 1 }, pollIntervalMin: 7, claudeCliConfig: path.join(dir, "no-such.json") }));
+    const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
+    if (!started.ok) throw new Error(started.lines.join("\n"));
+    const lines: string[] = [];
+    const deps = buildDeps("real", { config: started.config, storage: started.storage, dataDir: started.dataDir, log: (l) => void lines.push(l), schedule: () => () => {} });
+    expect(lines.filter((l) => l.startsWith("[ai-secrets]"))).toEqual(["[ai-secrets] STATE baseUrl=not_set appKey=not_set"]);
+    const keyFile = path.join(started.dataDir, "secrets", "ai-master.key");
+    expect(readdirSync(started.dataDir)).not.toContain("secrets");
+
+    expect(deps.aiSettings.saveBaseUrl.save("https://litellm.corp-test.local", 1)).toEqual({ ok: true });
+    expect(deps.aiSettings.saveAppKey.save({ token: "sk-test-0123456789abcdefWXYZ", model: "m" }, 1)).toEqual({ ok: true });
+    expect(readFileSync(keyFile, "utf8")).toMatch(/^bt-master-v1:[A-Za-z0-9+/]{43}=\n$/);
+    expect(readdirSync(path.join(started.dataDir, "secrets"))).toEqual(["ai-master.key"]);
+    expect(deps.aiCredentials.resolve("app")).toMatchObject({ ok: true, credential: { baseUrl: "https://litellm.corp-test.local", model: "m" } });
+    expect(lines.filter((l) => l.startsWith("[ai-secrets] MASTER_KEY_CREATED"))).toHaveLength(1);
+    expect(readFileSync(path.join(started.dataDir, "app.db")).includes(Buffer.from("litellm.corp-test.local"))).toBe(false);
+    started.storage.close();
+
+    // Dựng lại (như khởi động lại app): file khoá còn, STATE = set/set.
+    const again = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: noLock });
+    if (!again.ok) throw new Error(again.lines.join("\n"));
+    const lines2: string[] = [];
+    buildDeps("real", { config: again.config, storage: again.storage, dataDir: again.dataDir, log: (l) => void lines2.push(l), schedule: () => () => {} });
+    expect(lines2.filter((l) => l.startsWith("[ai-secrets]"))).toEqual(["[ai-secrets] STATE baseUrl=set appKey=set"]);
+    expect(lines2.join("\n")).not.toMatch(/WXYZ|litellm|master/);
+    expect(() => buildDeps("real", { config: again.config, storage: again.storage, log: () => {} })).toThrow(/dataDir/);
+    again.storage.close();
   });
 });

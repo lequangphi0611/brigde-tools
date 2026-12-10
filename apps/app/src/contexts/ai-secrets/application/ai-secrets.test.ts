@@ -41,7 +41,7 @@ class FakeCipher implements SecretCipher {
     if (this.failOnSeal) throw new MasterKeyStoreError(this.failOnSeal);
     const created = this.keyId === null;
     if (created) this.keyId = `K${++this.n}`;
-    return { sealed: `v1:${this.keyId}:${ctx.field}:${ctx.owner}:${plain}`, masterKey: { key: { keyId: this.keyId as string, bytes: new Uint8Array(32) }, created, setAside: false } };
+    return { sealed: `v1:${this.keyId}:${ctx.field}:${ctx.owner}:${plain}`, masterKey: { keyId: this.keyId as string, created, setAside: false } };
   }
   open(sealed: SealedSecret, ctx: SealContext): OpenResult {
     const [, id, field, owner, ...rest] = sealed.split(":");

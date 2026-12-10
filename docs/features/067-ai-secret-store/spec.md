@@ -19,7 +19,7 @@ Là admin, tôi muốn lưu virtual key LiteLLM của app cùng model của key 
 - Route `/api/admin/*` dùng tool hệ thống `admin` (`SYSTEM_TOOLS`), mẫu `server/identity/invite-api.ts`, `member-api.ts` (`c.req.json().catch(() => undefined)` + zod `safeParse`). Route ghi 2xx của tool `admin` tự phát `admin.members`, `admin.invites` + kiểm lại kết nối (`server/push/route-signals.ts`), vô hại cho route mới.
 - Hono không có `onError` riêng: exception không bắt sẽ đi `console.error(err)` (tee vào `app.log`). V8 đưa một đoạn input vào thông báo lỗi của `JSON.parse` → body chứa key mà parse lỗi rồi không bắt thì key vào log.
 - `architecture.test.ts` L12: `contexts/` gốc chỉ chứa context nền tảng đã khai báo (`PLATFORM_CONTEXTS = ["identity-access"]`) → phải thêm `ai-secrets`.
-- ADR lớn nhất: 0039 → ADR mới **0040** (nháp đã viết, Proposed).
+- ADR lớn nhất: 0039 → ADR mới **0040** (Accepted).
 
 ## Phản biện story (analyst)
 1. **Không mâu thuẫn vision, không trùng.** 067 hiện thực phần lõi 035 (đã chuyển sang epic ở GATE 4); 073 dùng lại đúng kho này (key member, chủ `user:<id>`), không dựng kho thứ hai (epic 7.6). Base URL là **của app** (quyết định (i), GATE 1 lần 2), 073 không thêm URL theo người.
@@ -103,7 +103,8 @@ type AiSettingsView = {
 - Body không phải JSON / sai kiểu / `authHeader` lạ / trường thừa → `400 { error: "invalid_input" }` (JSON lỗi bắt bằng `.catch`, không bao giờ tới `console.error`). Không response nào lặp lại giá trị đã gửi.
 - `token` vắng khi key đang `not_set` hoặc `needs_reentry` → `token_required`; khi `set` → giữ token, đổi `model`/`authHeader`.
 - Lỗi ghi khoá chủ (đĩa, quyền) → `500 { error: "secret_store_unavailable" }`, không ghi DB.
-- Mọi response của 4 route có `Cache-Control: no-store`.
+- Thứ tự kiểm khi lưu key: `invalid_input` (zod) → `invalid_token` → `invalid_model` → `token_required`.
+- Mọi response do handler của 4 route trả có `Cache-Control: no-store`. Ngoại lệ: response do guard trả trước handler (401 chưa đăng nhập, 403 không phải admin, 415 sai content-type) không có header này; body của chúng không chứa bí mật.
 - Không thêm chủ đề đẩy mới (068 thêm `admin.aiSettings` nếu màn cần).
 
 ### D-7. Log `[ai-secrets]` (hàm dựng ở `ai-secrets-line.ts`)
@@ -262,7 +263,7 @@ Scenario: AC-20 Bảng kiểm Windows (tay, máy công ty)
 | AC-14 | integration (SQLite file thật + cipher thật + file khoá thật) | `apps/app/src/contexts/ai-secrets/infrastructure/ai-secrets-at-rest.test.ts` |
 | AC-15 | unit (cipher thật) | `apps/app/src/contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.test.ts` |
 | AC-16 | unit | `ai-secrets.test.ts` |
-| AC-17 | unit (dòng log) + integration HTTP (log recorder + `console.error` bị chặn) | `apps/app/src/contexts/ai-secrets/application/ai-secrets-line.test.ts`; `apps/app/src/server/ai/ai-settings-api.test.ts` |
+| AC-17 | unit (dòng log) + integration HTTP (log recorder + `console.error` bị chặn) | `apps/app/src/contexts/ai-secrets/application/ai-secrets.test.ts` (dòng log của use case, không có file `ai-secrets-line.test.ts` riêng); `apps/app/src/server/ai/ai-settings-api.test.ts` |
 | AC-18 | e2e (HTTP) | e2e ở trên |
 | AC-19 | unit (vectơ thử chung) | `apps/app/src/contexts/ai-secrets/infrastructure/base-url-fingerprint.test.ts` + bảng tương ứng trong `apps/app/src/cli/litellm-check/litellm-check-input.test.ts` |
 | AC-20 | bảng kiểm tay | `docs/spikes/diagnose.md` (mục mới "Kiểm kho bí mật AI (067)") |
@@ -272,7 +273,7 @@ Scenario: AC-20 Bảng kiểm Windows (tay, máy công ty)
 - Aggregate / invariant / event: aggregate `StoredAiKey` (một hàng mỗi chủ key), giá trị đơn `AiBaseUrl` của app; invariant ở `docs/domain/bounded-contexts/ai-secrets.md` (mới). Không event.
 - Port mới: `MasterKeyStore`, `SecretCipher`, `AiSecretRepository`, `AiCredentialSource` (cho 068/069/071/073). Không đổi `AiProvider`.
 - Context map: thêm dòng "Kho bí mật AI" (đã sửa `docs/domain/context-map.md`).
-- ADR cần viết: **ADR-0040** (nháp, Proposed): `docs/architecture/adr/0040-ai-secret-store-master-key.md`.
+- ADR cần viết: **ADR-0040** (Accepted): `docs/architecture/adr/0040-ai-secret-store-master-key.md`.
 
 ## UI (nếu có)
 Không. Màn Cài đặt AI là 068 (dùng `AiSettingsView` của D-6).

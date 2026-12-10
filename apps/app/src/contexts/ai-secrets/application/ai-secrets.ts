@@ -48,7 +48,7 @@ function seal(deps: AiSecretsDeps, plain: string, context: SealContext): SealOut
   try {
     const outcome = deps.cipher.seal(plain, context);
     if (outcome.masterKey.setAside) deps.log(aiSecretsLine.masterKeySetAside());
-    if (outcome.masterKey.created) deps.log(aiSecretsLine.masterKeyCreated(outcome.masterKey.key.keyId));
+    if (outcome.masterKey.created) deps.log(aiSecretsLine.masterKeyCreated(outcome.masterKey.keyId));
     return outcome;
   } catch (e) {
     deps.log(aiSecretsLine.fail(e instanceof MasterKeyStoreError ? e.code : "unknown"));

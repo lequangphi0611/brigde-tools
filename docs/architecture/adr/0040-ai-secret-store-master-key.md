@@ -1,6 +1,6 @@
 # ADR-0040: Kho bí mật AI phía app: AES-256-GCM, khoá chủ là file trong `<dataDir>\secrets\`, base URL cũng niêm phong, API chỉ trả dạng che
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-10
 - Liên quan: story 067 (`docs/features/067-ai-secret-store/spec.md`), epic `docs/product/epics/claude-sdk-migration.md` (11.3, 11.10 mục 3, mục 5 "Dữ liệu"), platform 035 (`docs/product/epics/platform.md` dòng 14, 15, 300, 352), ADR-0027 (sao lưu `VACUUM INTO` vào `backups\`, rollback), ADR-0030 (tài khoản, `userId`), ADR-0039 (AI core không lưu trữ, `AiCredential` theo lần gọi), ADR-0008 (migration chỉ tiến)
 
@@ -49,3 +49,4 @@
 - Đúng quyết định 1–7: file khoá chủ `<dataDir>/secrets/ai-master.key` (`bt-master-v1:<base64>`), AES-256-GCM với AAD `bt-ai:v1:<field>:<owner>`, niêm phong cả token lẫn base URL, API chỉ trả dạng che.
 - Bổ sung: `base64url` của IV/ciphertext/tag được kiểm dạng chuẩn (mã hoá lại phải bằng chuỗi gốc) để đổi bit thừa ở ký tự cuối cũng bị coi là hỏng; tên file dời tránh ghi đè bằng hậu tố `-<n>`; khoá chủ được tạo bằng `wx` + fsync trước khi ghi DB.
 - Chưa kiểm trên Windows thật: ACL của file khoá và việc sống qua deploy/rollback/khởi động lại (bảng kiểm AC-20 ở `docs/spikes/diagnose.md`).
+- Thư mục `secrets/` tạo với mode 0700 (POSIX; trên Windows ACL thừa hưởng). Nhánh thật luôn cần `dataDir` (hoặc khoá chủ tiêm vào trong test) và luôn in `[ai-secrets] STATE` lúc dựng.

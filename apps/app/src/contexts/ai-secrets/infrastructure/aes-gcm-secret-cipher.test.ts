@@ -25,7 +25,7 @@ describe("067 AC-15 AesGcmSecretCipher", () => {
     const a = cipher.seal("sk-secret-value-12345", TOKEN_CTX);
     const b = cipher.seal("sk-secret-value-12345", TOKEN_CTX);
     expect(a.sealed).toMatch(/^v1:[0-9a-f]{8}:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]+:[A-Za-z0-9_-]{22}$/);
-    expect(a.sealed.split(":")[1]).toBe(a.masterKey.key.keyId);
+    expect(a.sealed.split(":")[1]).toBe(a.masterKey.keyId);
     expect(a.sealed).not.toContain("secret-value");
     expect(a.sealed).not.toBe(b.sealed);
   });

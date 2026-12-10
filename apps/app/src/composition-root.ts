@@ -420,8 +420,10 @@ export interface RealWiring {
   config: AppConfig;
   /** Đã mở bằng `openAppStorage(<dataDir>/app.db)`; `Deps.storage` giữ đúng handle này. */
   storage: Database;
-  /** Thư mục dữ liệu (đã resolve): chỗ của `secrets/ai-master.key` (067). Bỏ trống (test) → khoá chủ trong bộ nhớ. */
+  /** Thư mục dữ liệu (đã resolve): chỗ của `secrets/ai-master.key` (067). Bắt buộc, trừ khi test tiêm `masterKeys`. */
   dataDir?: string;
+  /** Khoá chủ tiêm vào (chỉ test); có thì `dataDir` không cần cho Kho bí mật AI. */
+  masterKeys?: MasterKeyStore;
   /** Mặc định `console.log`. */
   log?: (line: string) => void;
   /** Đường dẫn file log hiển thị ở trang tình trạng (009 Phần B); bỏ trống thì `null`. */
@@ -784,12 +786,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), port, log,
     trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode,
   });
-  // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/). Không có dataDir (test) → khoá chủ trong bộ nhớ.
-  const aiSecrets = wireAiSecrets({
-    storage, clock, log,
-    masterKeys: real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : new InMemoryMasterKeyStore(),
-  });
-  if (real.dataDir) aiSecrets.readState.run(); // dòng STATE chỉ ở chạy thật (có dataDir), để test dựng nhánh thật không mang thêm dòng
+  // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
+  const masterKeys = real.masterKeys ?? (real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : undefined);
+  if (!masterKeys) throw new Error("Nhánh adapter thật cần RealWiring.dataDir (hoặc masterKeys) cho Kho bí mật AI.");
+  const aiSecrets = wireAiSecrets({ storage, clock, log, masterKeys });
+  aiSecrets.readState.run();
   const scheduler = new PollScheduler({
     // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
     runRound: async () => {

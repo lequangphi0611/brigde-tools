@@ -1,5 +1,4 @@
 import type { AiKeyOwner, SealedSecret } from "../domain/ai-key.ts";
-import type { MasterKeyEnsured } from "./master-key-store.port.ts";
 
 /** Ngữ cảnh gắn vào AAD: hoán đổi ciphertext giữa trường hoặc giữa chủ thì không mở được. Base URL có `owner = "app"`. */
 export interface SealContext {
@@ -14,7 +13,7 @@ export type OpenResult = { readonly ok: true; readonly plain: string } | { reado
 export interface SealOutcome {
   readonly sealed: SealedSecret;
   /** Trạng thái khoá chủ lúc niêm phong (để application ghi log tạo mới/dời file). */
-  readonly masterKey: MasterKeyEnsured;
+  readonly masterKey: { readonly keyId: string; readonly created: boolean; readonly setAside: boolean };
 }
 
 /** Port niêm phong. `open` không ném cho ca dự kiến; `seal` ném `MasterKeyStoreError` khi không có khoá chủ ghi được. Lỗi không chứa bản rõ. */
