@@ -44,7 +44,7 @@ export function envLine(i: EnvLineInput): string {
     .sort();
   return line("env", "INFO", [
     ["node", /^v\d+\.\d+\.\d+$/.test(i.nodeVersion) ? i.nodeVersion : "other"],
-    ["sdk", /^(\d+\.\d+\.\d+.{0,24}|missing|unknown)$/.test(i.sdkVersion) ? i.sdkVersion : "unknown"],
+    ["sdk", /^(\d+\.\d+\.\d+[A-Za-z0-9.+-]{0,24}|missing|unknown)$/.test(i.sdkVersion) ? i.sdkVersion : "unknown"],
     ["platform", /^[a-z0-9]{3,10}$/.test(i.platform) ? i.platform : "other"],
     ["base", "https"],
     ["hash", baseUrlHash(i.baseUrl)],

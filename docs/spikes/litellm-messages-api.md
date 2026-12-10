@@ -33,11 +33,12 @@ Exit: 0 chỉ khi `decision=continue`; 1 các phán quyết khác; 2 đầu vào
 |---|---|---|
 | `env` | Node, phiên bản SDK, `hash` base URL (so khớp với cấu hình 067 sau này), `basePath`, biến TLS/proxy đang đặt, `systemCa`, `anthropicEnv` (chỉ tên biến) | `sdk=missing`: chạy `pnpm install` |
 | `models auth=bearer` / `auth=x-api-key` | G18 (Node tới được LiteLLM), G4 (có model Claude), header nào được chấp nhận ở route rẻ, `litellm=` phiên bản | `network=<kind>`: xem bảng hint. `status=401`: kiểu header đó bị từ chối |
-| `call auth=...` | G2' (header nào chạy), `/v1/messages` có tồn tại | 404/405 không `type`: LiteLLM không có `/v1/messages`. 404 có `type` hoặc 400: model sai, chạy lại với model khác |
+| `call auth=...` | G2' (header nào chạy), `/v1/messages` có tồn tại | `status=200 code=bad_output`: 200 nhưng body không phải Message (vd. trang SSO/proxy), coi như chưa có `/v1/messages` hợp lệ. 404/405 không `type`: LiteLLM không có `/v1/messages`. 404 có `type` hoặc 400: model sai, chạy lại với model khác |
 | `structured mode=output_config` | G17: structured output của SDK có qua LiteLLM không | `FAIL status=400`: ghi `type`/`code` |
 | `structured mode=prompt` | Dự phòng G17: ép JSON qua prompt | |
 | `cheap kind=fake_token` | LiteLLM có kiểm key không (401 = có) | `WARN status=200`: LiteLLM không kiểm key, báo bên vận hành |
 | `cheap kind=bad_url` | URL sai ra `network=` gì (dự kiến `dns`) | |
+| `summary WARN` | Cảnh báo trước RESULT: `g17=fail` (cả hai cách ép JSON đều không đạt) và/hoặc `authEnforced=no` (LiteLLM không kiểm key) | Báo bên vận hành |
 | `hint code=<kind>` | Gợi ý cấu hình (mỗi kind một lần) | |
 | `RESULT` | Phán quyết | xem bảng cuối |
 

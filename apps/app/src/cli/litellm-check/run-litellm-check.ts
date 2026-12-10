@@ -126,7 +126,9 @@ export async function runLiteLlmCheck(deps: RunLiteLlmCheckDeps): Promise<number
         }
       }
       out(structuredLine("output_config", authUsed, structured.outputConfig));
+      hint(structured.outputConfig as { outcome: string; kind?: NetworkFailureKind });
       out(structuredLine("prompt", authUsed, structured.prompt));
+      hint(structured.prompt as { outcome: string; kind?: NetworkFailureKind });
 
       // 8-9: lỗi rẻ
       const cheapModel = model ?? LITELLM_CHECK_FALLBACK_MODEL;
@@ -138,6 +140,8 @@ export async function runLiteLlmCheck(deps: RunLiteLlmCheckDeps): Promise<number
     }
 
     const verdict = decideLiteLlmCheck({ models: { bearer: modelsBearer, xApiKey: modelsX }, call, structured, fakeToken });
+    const warn = [...(verdict.g17 === "fail" ? ["g17=fail"] : []), ...(verdict.authEnforced === "no" ? ["authEnforced=no"] : [])];
+    if (warn.length > 0) out(`litellm-check summary WARN ${warn.join(" ")}`);
     out(resultLine(verdict));
     return exitCodeFor(verdict.decision);
   } catch (error) {

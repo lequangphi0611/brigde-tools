@@ -283,6 +283,33 @@ describe("AC-8: structured", () => {
   });
 });
 
+describe("200 không phải Message (trang SSO) không cho continue giả", () => {
+  it("call trả HTML 200 -> FAIL code=bad_output, decision không phải continue", async () => {
+    const { deps, lines } = rig((r) => (r.isModels ? modelsList(["claude-a"]) : new Response("<html>sso</html>", { status: 200 })));
+    const code = await runLiteLlmCheckSafely(deps);
+    expect(lines()).toContainEqual(expect.stringMatching(/^litellm-check call FAIL auth=bearer status=200 code=bad_output/));
+    expect(code).toBe(1);
+    expect(lines().at(-1)).not.toContain("decision=continue");
+  });
+});
+
+describe("WARN và hint structured", () => {
+  it("g17=fail và authEnforced=no in dòng summary WARN trước RESULT", async () => {
+    const r1: Responder = (r) => (r.token === "litellm-check-invalid-token" && r.host === HOST ? message("x") : r.mode === "output_config" || r.mode === "prompt" ? message("no") : bearerOnly(r));
+    const { deps, lines } = rig(r1);
+    await runLiteLlmCheckSafely(deps);
+    const l = lines();
+    expect(l.at(-2)).toBe("litellm-check summary WARN g17=fail authEnforced=no");
+    expect(l.at(-1)).toContain("RESULT");
+  });
+  it("lỗi mạng ở bước structured cũng in hint một lần", async () => {
+    const r1: Responder = (r) => (r.mode === "output_config" || r.mode === "prompt" ? netError("ECONNRESET") : bearerOnly(r));
+    const { deps, lines } = rig(r1);
+    await runLiteLlmCheckSafely(deps);
+    expect(lines().filter((x) => x.startsWith("litellm-check hint code=reset "))).toHaveLength(1);
+  });
+});
+
 describe("AC-9: lỗi rẻ", () => {
   it("token giả nhận 200 -> WARN, authEnforced=no, decision không đổi", async () => {
     const r1: Responder = (r) => (r.token === "litellm-check-invalid-token" && r.host === HOST ? message("x") : bearerOnly(r));

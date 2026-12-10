@@ -1,6 +1,6 @@
 # 064 — Spike Messages API ↔ LiteLLM: lệnh `litellm-check`
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (hạ tầng AI, spike M0 của epic claude-sdk-migration)
 - Context: **AI core** (`@app/ai-core`: entry phụ mới `@app/ai-core/anthropic-api` chứa phép thử gọi LiteLLM bằng `@anthropic-ai/sdk`, chưa phải provider) + **CLI nền tảng** phía app (`apps/app/src/cli/litellm-check/`, cùng hàng `cli/service`, `cli/user`). Không đụng context nào của translator, không bảng, không migration, không event
 - Cần UI: **không**
@@ -355,3 +355,6 @@ Mỗi câu có mặc định; orchestrator duyệt theo quyền uỷ của campa
 | 2 Design | 2026-12-10 | Bỏ qua: Cần UI: không |
 | 3 e2e | 2026-12-10 | Bỏ qua: lệnh CLI, không đổi hành vi người dùng trên web |
 | 4 Implement | 2026-12-10 | Implementer: 6 commit (dependency + entry phụ, bộ lọc + lỗi mạng, client SDK, probe models/messages, đầu vào CLI, phán quyết + dòng, điều phối + luật import + main) và docs. AC-1..AC-16 khoá bằng unit/process/kiến trúc; AC-17 thủ công. `pnpm verify` xem báo cáo |
+| 5 Verify | 2026-12-10 | Orchestrator: `pnpm verify` xanh (285 file/2830 test, e2e lock OK, 282 e2e) |
+| 6 Review | 2026-12-10 | APPROVE; đã sửa should-fix (200 không phải Message -> `status=200 code=bad_output`, phán quyết coi là không có `/v1/messages` hợp lệ: `messages=unknown`, không `continue`) và 4 nit (body null/content:[null], hint ở bước structured, dòng `summary WARN` trước RESULT khi `g17=fail`/`authEnforced=no`, siết regex sdk) |
+| 7 Đóng | 2026-12-10 | Gộp PR cuối campaign; AC-17 chờ user chạy tay |
