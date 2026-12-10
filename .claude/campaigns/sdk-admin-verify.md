@@ -19,7 +19,7 @@
 | 8 | 071 radio SDK/CLI | /feature | chờ | |
 
 ## Hẹn kế
-(chưa có)
+2026-12-10 00:41 UTC (07:41 giờ VN) · trig_01VgrnDaNwpBx6YoPesZS3Mo · `/campaign resume sdk-admin-verify`
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: ADR-0039 chuyển Accepted (orchestrator duyệt theo quyền uỷ); nit "038/platform.md:72 vẫn ghi runClaudeCli" để story 038.
