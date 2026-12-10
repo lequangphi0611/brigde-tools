@@ -1,6 +1,6 @@
 # Bounded Context: Kho bí mật AI (067)
 
-Vị trí (dự kiến): `contexts/ai-secrets/{domain,application,infrastructure}` dưới `apps/app/src` (context **nền tảng**, ADR-0028). HTTP: `server/ai/ai-settings-api.ts`. Quyết định: ADR-0040 (Proposed). Spec: `docs/features/067-ai-secret-store/spec.md` (draft). Epic: `docs/product/epics/claude-sdk-migration.md`.
+Vị trí: `contexts/ai-secrets/{domain,application,infrastructure}` dưới `apps/app/src` (context **nền tảng**, ADR-0028). HTTP: `server/ai/ai-settings-api.ts`. Quyết định: ADR-0040 (Proposed). Spec: `docs/features/067-ai-secret-store/spec.md`. Epic: `docs/product/epics/claude-sdk-migration.md`.
 
 Mục đích: giữ bí mật cần để gọi model qua LiteLLM (virtual key, base URL của app) cùng model và kiểu header của từng key; mã hoá khi lưu, chỉ trả dạng che ra ngoài, giao bản rõ cho composition root dựng provider theo từng lần gọi. AI core (`@app/ai-core`) không lưu gì; kho này là phía app.
 
@@ -41,3 +41,11 @@ Không (067).
 - `AiSecretRepository` (SQLite, bảng `ai_key`, `ai_base_url`, migration `0019`).
 - `AiCredentialSource` (port đọc cho composition root: 068 kiểm thử, 069/071 dựng provider, 073 key member).
 - `Clock` (`shared/ports`).
+
+## Ghi nhận khi triển khai (067)
+- `SecretCipher.seal` trả `{ sealed, masterKey: { key, created, setAside } }` để use case ghi `MASTER_KEY_CREATED` / `MASTER_KEY_SET_ASIDE`; lỗi ghi khoá chủ là `MasterKeyStoreError(code)` (chỉ mã errno).
+- `GetAiSettings` nhận hàm dấu vân từ composition root (`baseUrlFingerprint`), vì application không import `node:crypto`.
+- Use case nhận `log` trong `AiSecretsDeps` và tự ghi dòng `[ai-secrets]` (chỉ mã, `by=<userId>`); HTTP không log thêm.
+- Dòng `STATE` chỉ in khi `RealWiring.dataDir` có (chạy thật); test dựng nhánh thật không truyền `dataDir` thì khoá chủ là `InMemoryMasterKeyStore` và không in.
+- Định dạng file khoá chủ: `bt-master-v1:<base64 của 32 byte>`, mode 0600 (POSIX); file dời đi: `ai-master.key.invalid-<YYYYMMDDTHHmmssZ>` (trùng giây thêm `-2`, `-3`…).
+- Migration `0019-ai-secrets.sql`: `owner` CHECK `'app'` hoặc `'user:<số nguyên dương>'`.

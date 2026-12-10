@@ -44,3 +44,8 @@
 - Xoay khoá chủ (rotate) và niêm phong lại.
 - DPAPI hoặc khoá chủ ngoài `dataDir` nếu chính sách công ty yêu cầu.
 - Kiểm chứng trên Windows: ACL của file tạo trong `%LOCALAPPDATA%` (icacls), đọc được dưới Task Scheduler, sống qua deploy/rollback (bảng kiểm AC-20 của 067).
+
+## Ghi nhận khi triển khai (067)
+- Đúng quyết định 1–7: file khoá chủ `<dataDir>/secrets/ai-master.key` (`bt-master-v1:<base64>`), AES-256-GCM với AAD `bt-ai:v1:<field>:<owner>`, niêm phong cả token lẫn base URL, API chỉ trả dạng che.
+- Bổ sung: `base64url` của IV/ciphertext/tag được kiểm dạng chuẩn (mã hoá lại phải bằng chuỗi gốc) để đổi bit thừa ở ký tự cuối cũng bị coi là hỏng; tên file dời tránh ghi đè bằng hậu tố `-<n>`; khoá chủ được tạo bằng `wx` + fsync trước khi ghi DB.
+- Chưa kiểm trên Windows thật: ACL của file khoá và việc sống qua deploy/rollback/khởi động lại (bảng kiểm AC-20 ở `docs/spikes/diagnose.md`).

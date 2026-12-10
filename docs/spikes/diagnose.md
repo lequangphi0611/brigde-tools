@@ -573,6 +573,17 @@ Chạy trên máy Windows công ty, bản cài đã có 060 (migration 0016) đa
 | U6 | Mở `logs\app.log` | Có `[auth] LOGIN user=<id> must_change=1` và `PASSWORD_CHANGED … forced=1`; **không** có mật khẩu tạm |
 | U7 | `user reset-password khong-co`; chạy với `APP_DATA_DIR` trỏ thư mục trống; `echo y \| bridge-tools.cmd user reset-password <username>` | `FAIL user_not_found` (exit 2, không hỏi); `FAIL db_missing`, không tạo `app.db`; pipe `y` hoạt động (EOF = không) |
 
+## Kiểm kho bí mật AI (067, AC-20)
+
+Bảng kiểm tay trên máy Windows thật (bản có 067 đã deploy, chạy nền bằng Task Scheduler). Không dán key thật vào chat hay ticket.
+
+1. Đăng nhập admin, lưu base URL rồi key qua API (hoặc màn Cài đặt AI của 068 nếu đã có), ví dụ PowerShell với phiên đã đăng nhập: `PUT /api/admin/ai-settings/base-url` rồi `PUT /api/admin/ai-settings/app-key`.
+2. File khoá chủ tồn tại: `Test-Path "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"` trả `True`.
+3. Quyền file: `icacls "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"` chỉ liệt kê user hiện tại, `SYSTEM`, `Administrators`. Thừa ai khác thì ghi lại (ACL thừa hưởng từ `%LOCALAPPDATA%`).
+4. `findstr /s /i /c:"<một đoạn giữa của key>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\app.db" "$env:LOCALAPPDATA\gh-issue-translator\backups\*.db" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` không thấy gì.
+5. Deploy bản kế (`pnpm -s service deploy`), rollback (`pnpm -s service rollback`), rồi khởi động lại máy. Sau mỗi lần, `logs\app.log` có `[ai-secrets] STATE baseUrl=set appKey=set` và `GET /api/admin/ai-settings` vẫn `state: "set"` cho cả hai.
+6. (Tuỳ chọn) Đổi tên `ai-master.key` rồi khởi động lại: log có `STATE … needs_reentry` và `NEEDS_REENTRY … reason=master_key_missing`; app vẫn chạy. Đổi tên lại: `GET` trả `set` mà không cần khởi động lại.
+
 ## Kiểm Messages API ↔ LiteLLM (`litellm-check`)
 
 Lệnh riêng (`pnpm -s litellm-check`, cần `pnpm install`) gọi LiteLLM bằng virtual key qua `@anthropic-ai/sdk` và in mã + số đếm. Hướng dẫn chạy, bảng điền và phán quyết: `docs/spikes/litellm-messages-api.md`.

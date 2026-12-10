@@ -109,6 +109,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[rollback]` | CLI `rollback` | Kết quả quay về bản trước | Kiểm deploy (020b) |
 | `[user]` | CLI khôi phục `service user …` (ngoài process app, chỉ in ra stdout, không ghi `app.log`) | `db=<đường dẫn>`, `OK list accounts=<n>`, `OK reset-password user=<id> username=<tên> revoked=<n>`, `TEMP_PASSWORD <…>` (chỉ ở cửa sổ lệnh), `INFO`, `CANCEL`, `FAIL <mã>` | Kiểm khôi phục mật khẩu (060) |
 | `[auth]` | Identity & Access (`server/identity/auth-line.ts`) | `STATE setup_required` (kèm gợi ý mở `http://localhost:<port>/setup` trên máy này) hoặc `STATE ready accounts=<n>` lúc khởi động; `SETUP user=<id>`, `LOGIN user=<id>` (thêm ` must_change=1` khi tài khoản đang bị buộc đổi mật khẩu), `LOGIN_FAIL reason=invalid_credentials\|too_many_attempts\|account_locked from=<địa chỉ>`, `LOGOUT user=<id>`, `PASSWORD_CHANGED user=<id> revoked=<n>` (thêm ` forced=1` khi đổi lúc bị buộc đổi), `PASSWORD_FAIL user=<id> reason=…`; màn Thành viên (033, chỉ id): `MEMBER_ACCESS_SET user=<id> by=<id> tools=<ids\|-> projects=<số>`, `ACCOUNT_LOCKED user=<id> by=<id> revoked=<n>`, `ACCOUNT_UNLOCKED user=<id> by=<id>`, `PASSWORD_RESET user=<id> by=<id> revoked=<n>`, `USERNAME_CHANGED user=<id> by=<id>`. Không bao giờ có mật khẩu, token, cookie, hash hay username đã gõ khi thất bại | Kiểm đăng nhập (029) |
+| `[ai-secrets]` | Kho bí mật AI (`contexts/ai-secrets/application/ai-secrets-line.ts`) | `STATE baseUrl=<not_set\|set\|needs_reentry> appKey=<…>` lúc khởi động (kèm `NEEDS_REENTRY field=<token\|base_url> owner=app reason=<master_key_missing\|master_key_mismatch\|unreadable>`); `BASE_URL_SAVED by=<id>`, `KEY_SAVED owner=app by=<id> token=replaced\|kept`, `KEY_DELETED owner=app by=<id>`, `MASTER_KEY_CREATED keyId=<8 hex>`, `MASTER_KEY_SET_ASIDE reason=invalid`, `FAIL reason=secret_store_unavailable code=<errno>`. Không bao giờ có token, đuôi che, base URL, host, dấu vân, model, đường dẫn file | Kiểm kho bí mật AI (067) |
 
 ## Tài khoản và đăng nhập (029)
 
@@ -196,6 +197,17 @@ Từ thư mục nguồn: `pnpm -s service user list` / `pnpm -s service user res
 | `FAIL schema_too_new db=<n> code=<m>` (2) | CLI cũ hơn DB | Chạy CLI của bản đang cài (`bridge-tools.cmd`) |
 | `FAIL db_busy` (1) | App giữ giao dịch ghi quá 5 giây | Chạy lại; không đổi gì |
 | `[user] CANCEL` (1) | Trả lời không ở câu xác nhận | Chạy lại và trả lời `y` |
+
+## Kho bí mật AI (067, ADR-0040)
+
+Virtual key LiteLLM của app, model của key và base URL https của LiteLLM do admin nhập qua API `GET/PUT/DELETE /api/admin/ai-settings*` (màn hình là story 068). Hai giá trị nhạy cảm (key, base URL) được mã hoá AES-256-GCM trước khi vào `app.db`; API chỉ trả dạng che (`sk-…abcd`, `https://li…al`) cùng dấu vân 8 hex của base URL (bằng dòng `env hash=` của `pnpm -s litellm-check`).
+
+- **Khoá chủ** nằm ở `<dataDir>\secrets\ai-master.key` (Windows: `%LOCALAPPDATA%\gh-issue-translator\secrets\ai-master.key`), **ngoài `app.db` và `backups\`**. Tạo lười ở lần lưu key/base URL đầu tiên; không bao giờ bị ghi đè. Deploy, rollback, gỡ cài đặt không đụng tới thư mục này.
+- **Sao lưu khoá chủ riêng.** Bản sao lưu `backups\app-*.db` không có khoá chủ. Khôi phục DB trên cùng máy (cùng file khoá) vẫn mở được key; mất file khoá hoặc chuyển sang máy khác thì key và base URL hiện "cần nhập lại" (app vẫn chạy bình thường, `[ai-secrets] STATE … needs_reentry`). Muốn giữ được, chép riêng file `ai-master.key` vào nơi an toàn.
+- **Không gửi kèm thư mục `secrets\`** khi chia sẻ `dataDir` hoặc log để nhờ hỗ trợ.
+- **Mất hoặc hỏng khoá chủ:** admin nhập lại key và base URL qua API. File khoá sai định dạng được dời sang `ai-master.key.invalid-<YYYYMMDDTHHmmssZ>` (không xoá); khôi phục file khoá đúng từ bản sao riêng có hiệu lực ngay, không cần khởi động lại.
+- **Giới hạn (không hứa quá):** server phải giải mã được key để gọi LiteLLM, nên người kiểm soát máy chạy app (admin máy, process cùng user Windows) về kỹ thuật vẫn lấy được key. "Không lộ" nghĩa là không qua UI/API, `app.db`, bản sao lưu, log. Mã hoá khi lưu không bảo vệ lúc truyền qua HTTP trong LAN (rủi ro HTTP đã chấp nhận).
+- Kiểm trên máy Windows thật: `docs/spikes/diagnose.md`, mục "Kiểm kho bí mật AI (067)".
 
 ## Xử lý sự cố
 
