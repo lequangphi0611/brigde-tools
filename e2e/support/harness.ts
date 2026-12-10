@@ -184,6 +184,15 @@ export class Harness {
     const res = await this.api.post("/__test__/network", { data: { lanHosts } });
     pushOk(res, "POST /__test__/network");
   }
+  /**
+   * 067: mô phỏng khoá chủ của Kho bí mật AI. `lost` = khoá chủ biến mất; `corrupt` = file khoá sai định dạng.
+   * Cả hai làm giá trị đã niêm phong thành "cần nhập lại" (lần lưu kế tiếp tạo khoá mới). `reset` về khoá fake rỗng.
+   * Route chưa có hoặc state lạ → throw (không nhầm với thành công).
+   */
+  async setAiMasterKey(state: "lost" | "corrupt") {
+    const res = await this.api.post("/__test__/ai-secrets/master-key", { data: { state } });
+    pushOk(res, "POST /__test__/ai-secrets/master-key");
+  }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }

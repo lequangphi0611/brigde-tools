@@ -29,5 +29,6 @@
   "e2e/specs/061-translator-ops-admin-only.spec.ts": "784a6301f495ce3f1337421f6576327a0d03c6a945da8deb733e198bd5b98a5a",
   "e2e/specs/062-multi-admin.spec.ts": "a360f4420d7e26b935d65f2e88b9e872ba7fbb19e13c92a8edeb98c5fac24b42",
   "e2e/specs/063-members-compact-table.spec.ts": "ce2a16205747a15cf75e616423e0a35da86f09a1d1cc3c62cea3932872ac4b30",
+  "e2e/specs/067-ai-secret-store.spec.ts": "0521ee85fc964294b7f2afab2bf8fa561bec4168c16b4404cf7e89f53a39d694",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
