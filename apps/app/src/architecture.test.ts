@@ -202,7 +202,7 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
   });
 
   // 029: `contexts/` gốc là chỗ của context nền tảng (identity-access); chỉ context nền tảng đã khai báo mới được nằm ở đây.
-  const PLATFORM_CONTEXTS = ["identity-access"];
+  const PLATFORM_CONTEXTS = ["identity-access", "ai-secrets"];
   it("L12 không còn file nào ở queries/ gốc; contexts/ gốc chỉ chứa context nền tảng đã khai báo", () => {
     expect(codeFiles.map(rel).filter((p) => inDir(p, "queries") || (inDir(p, "contexts") && !PLATFORM_CONTEXTS.some((c) => inDir(p, `contexts/${c}`))))).toEqual([]);
   });
