@@ -39,7 +39,7 @@ describe("core-translate đi qua AI core (ADR-0039)", () => {
     const bad = files.flatMap((f) =>
       specifiers(f)
         .filter((s) => /ai-core/.test(s))
-        .filter((s) => !(s === "@app/ai-core" || (s === "@app/ai-core/testing" && (isTest(f) || f.endsWith("/testing.ts")))))
+        .filter((s) => !(s === "@app/ai-core" || (s === "@app/ai-core/testing" && (isTest(f) || rel(f) === "testing.ts"))))
         .map((s) => `${rel(f)} → ${s}`),
     );
     expect(bad).toEqual([]);

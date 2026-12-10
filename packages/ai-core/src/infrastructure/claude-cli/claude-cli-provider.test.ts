@@ -81,7 +81,8 @@ describe("ClaudeCliProvider", () => {
   });
 
   it("AC-13 từ chối credential trước khi spawn, không lộ bí mật", async () => {
-    const { provider, calls } = setup("ok");
+    const runner = vi.fn(async (_input: RunClaudeCliInput) => ({ body: {}, model: null }));
+    const provider = new ClaudeCliProvider({ command: process.execPath, args: [], timeoutSeconds: 30 }, runner);
     const e = await provider
       .call({ systemPrompt: "s", content: "c", outputSchema: schema, credential: { token: "sk-test-SECRET", baseUrl: "https://llm.internal.test" } })
       .catch((x: unknown) => x);
@@ -91,6 +92,6 @@ describe("ClaudeCliProvider", () => {
       expect(s).not.toContain("sk-test-SECRET");
       expect(s).not.toContain("llm.internal.test");
     }
-    expect(calls()).toEqual([]);
+    expect(runner).not.toHaveBeenCalled();
   });
 });
