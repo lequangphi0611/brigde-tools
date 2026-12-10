@@ -11,7 +11,7 @@
 | 1 | 066 tách `packages/ai-core` + provider `claude-cli` | /feature | ✅ | dd21acc |
 | 2 | 064' lệnh `litellm-check` (Messages API ↔ LiteLLM; spec viết lại) | /feature | ✅ | f0f250a |
 | ⏸ | user chạy `litellm-check` trên máy công ty, báo kết quả | tay | ✅ (7823e1c) | |
-| 2b | bugfix `litellm-check`: G4 đạt khi gọi thành công bằng model admin nhập (alias) | /bugfix | chờ | |
+| 2b | bugfix `litellm-check`: G4 đạt khi gọi thành công bằng model admin nhập (alias) | /bugfix 082 | ✅ | (commit fix 082) |
 | 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | chờ | |
 | 4 | 068 trang Cài đặt AI | /feature | chờ | |
 | 5 | 069' provider `anthropic-api` | /feature | chờ (cần G17 từ 064') | |

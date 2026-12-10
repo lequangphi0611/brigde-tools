@@ -1,6 +1,6 @@
 # 082 — litellm-check báo dừng nhầm khi model là alias (bugfix)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (CLI chẩn đoán AI)
 - Context: AI core / CLI `litellm-check`
 - Cần UI: không
@@ -44,3 +44,7 @@ Không. Ngữ nghĩa G4 đổi từ "có model Claude" thành "gateway có model
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 0–1 Chẩn đoán + spec | 2026-12-10 | Orchestrator; GATE A tự duyệt (campaign sdk-admin-verify, quyền uỷ toàn bộ) |
+| 2 Test tái hiện | 2026-12-10 | Unit: AC-1, AC-2, AC-4 đỏ đúng lý do; AC-3, AC-5 xanh (chặn hồi quy). GATE B tự duyệt (campaign) |
+| 3 Sửa | 2026-12-10 | Orchestrator sửa `decideLiteLlmCheck` (G2 chỉ 401; G4 theo call OK / `total`); 91/91 test litellm-check xanh |
+| 4 Verify + review | 2026-12-10 | `pnpm verify` xanh. Bỏ review: diff ~6 dòng logic thuần của CLI chẩn đoán, không đụng bảo mật/Claude CLI/SQLite/hàng đợi/toast; output vẫn chỉ in mã + số đếm |
+| 5 PR | — | Gộp vào PR cuối campaign sdk-admin-verify |

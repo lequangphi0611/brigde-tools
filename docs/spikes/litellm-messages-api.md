@@ -32,7 +32,7 @@ Exit: 0 chỉ khi `decision=continue`; 1 các phán quyết khác; 2 đầu vào
 | Dòng | Trả lời | Nếu không OK |
 |---|---|---|
 | `env` | Node, phiên bản SDK, `hash` base URL (so khớp với cấu hình 067 sau này), `basePath`, biến TLS/proxy đang đặt, `systemCa`, `anthropicEnv` (chỉ tên biến) | `sdk=missing`: chạy `pnpm install` |
-| `models auth=bearer` / `auth=x-api-key` | G18 (Node tới được LiteLLM), G4 (có model Claude), header nào được chấp nhận ở route rẻ, `litellm=` phiên bản | `network=<kind>`: xem bảng hint. `status=401`: kiểu header đó bị từ chối |
+| `models auth=bearer` / `auth=x-api-key` | G18 (Node tới được LiteLLM), G4 (gateway có model dùng được), header nào được chấp nhận ở route rẻ, `litellm=` phiên bản | `network=<kind>`: xem bảng hint. `status=401`: kiểu header đó bị từ chối |
 | `call auth=...` | G2' (header nào chạy), `/v1/messages` có tồn tại | `status=200 code=bad_output`: 200 nhưng body không phải Message (vd. trang SSO/proxy), coi như chưa có `/v1/messages` hợp lệ. 404/405 không `type`: LiteLLM không có `/v1/messages`. 404 có `type` hoặc 400: model sai, chạy lại với model khác |
 | `structured mode=output_config` | G17: structured output của SDK có qua LiteLLM không | `FAIL status=400`: ghi `type`/`code` |
 | `structured mode=prompt` | Dự phòng G17: ép JSON qua prompt | |
@@ -80,7 +80,7 @@ Cần kiểm chứng khi chạy thật: có `has_more` ở `/v1/models` không; 
 | `decision` | Nghĩa | Hành động |
 |---|---|---|
 | `continue` | G18, G2', `/v1/messages`, G4 đều pass (G17 pass/fallback/fail) | Đi tiếp epic. `g17=fail`: 069 xử lý JSON qua prompt + zod |
-| `stop` | G4 fail (không có model Claude) hoặc `/v1/messages` không tồn tại | Điểm dừng epic (11.2): dừng, ghi Nhật ký epic |
+| `stop` | G4 fail (`/v1/models` trả `total=0` và không lần gọi nào OK) hoặc `/v1/messages` không tồn tại | Điểm dừng epic (11.2): dừng, ghi Nhật ký epic |
 | `fix_network` | Node không tới được LiteLLM | Đặt biến CA/proxy theo `hint`, chạy lại |
 | `ask_litellm_ops` | Key admin bị từ chối theo cả hai kiểu header | Hỏi vận hành LiteLLM |
 | `incomplete` | Thiếu model, hoặc một kết quả `unknown` | Chạy lại với `--model <id từ dòng models>` hoặc model khác |
@@ -89,7 +89,7 @@ Phán quyết chỉ là gợi ý. `authEnforced=no` chỉ là cảnh báo (báo 
 
 **Kết quả chạy thật (laptop công ty, 2026-12-10, user):** ba lần chạy — có model hợp lệ (bảng trên), không chỉ định model (`decision=stop` vì `g4=fail`: `claude=0`), model sai (`call` 403 cả hai kiểu header, `decision=stop`).
 
-- **G4 — phán quyết của lệnh bị âm tính giả:** virtual key chỉ thấy **một model, tên là alias không theo mẫu `claude-*`** (`total=1 claude=0 other=1`), nên lệnh không công nhận là model Claude. Lần gọi bằng chính alias đó chạy thật (`messages=pass`, `g17=pass`). Model sau alias là Claude hay không: chờ user xác nhận. Lỗi của `litellm-check`: G4 phải coi là pass khi lần gọi bằng model admin nhập thành công (alias), không chỉ dựa vào tên.
+- **G4 — phán quyết của lệnh bị âm tính giả:** virtual key chỉ thấy **một model, tên là alias không theo mẫu `claude-*`** (`total=1 claude=0 other=1`), nên lệnh không công nhận là model Claude. Lần gọi bằng chính alias đó chạy thật (`messages=pass`, `g17=pass`). Model sau alias là Claude hay không: chờ user xác nhận. Lỗi của `litellm-check`, đã sửa ở bugfix 082: G4 nay là "gateway có model dùng được" (pass khi một lần gọi OK hoặc `/v1/models` có `total>=1`), không dựa vào tên `claude-*`; 403 không còn bị tính là key sai (G2 fail chỉ khi 401). Chạy lại với model hợp lệ sẽ ra `g4=pass decision=continue`.
 - **Model không được phép với key → 403** (không phải 400/404); `type=other`. Phân biệt với key sai: key sai → 401.
 - `/v1/models` không có model thứ hai để biết `has_more`; header phiên bản LiteLLM không đọc được (`litellm=unknown`).
 

@@ -62,16 +62,18 @@ export function decideLiteLlmCheck(input: VerdictInput): Verdict {
 
   const bearerOk = isOk200(call.bearer);
   const xOk = isOk200(call.xApiKey);
-  const callRejected = isAuthReject(call.bearer) && isAuthReject(call.xApiKey);
+  // 082: chỉ 401 là key bị từ chối; LiteLLM trả 403 khi model không được phép với key (key vẫn hợp lệ).
+  const is401 = (r: Result) => statusOf(r) === 401;
+  const callRejected = is401(call.bearer) && is401(call.xApiKey);
   const g2: Grade = bearerOk || xOk ? "pass" : callRejected && isAuthReject(fakeToken) ? "fail" : "unknown";
 
   const is404or405 = (r: Result) => r.outcome === "http" && (r.status === 404 || r.status === 405) && r.type === null;
   const messages: Grade = bearerOk || xOk ? "pass" : g18 === "pass" && is404or405(call.bearer) && is404or405(call.xApiKey) ? "fail" : "unknown";
 
   const modelsOk = [models.bearer, models.xApiKey].filter((m): m is Extract<ModelsProbeResult, { outcome: "ok" }> => m.outcome === "ok");
-  const callClaude = [call.bearer, call.xApiKey].some((c) => c.outcome === "ok" && c.model !== "custom");
+  // 082: G4 = "gateway có model dùng được", không dựa vào tên `claude-*` (model theo key có thể là alias hoặc không phải Claude).
   const anyCallOk = bearerOk || xOk;
-  const g4: Grade = callClaude || modelsOk.some((m) => m.claudeCount >= 1) ? "pass" : modelsOk.some((m) => m.claudeCount === 0) && !anyCallOk ? "fail" : "unknown";
+  const g4: Grade = anyCallOk || modelsOk.some((m) => m.total >= 1) ? "pass" : modelsOk.length > 0 && modelsOk.every((m) => m.total === 0) ? "fail" : "unknown";
 
   let g17: Verdict["g17"];
   let structuredBy: Verdict["structured"] = "none";

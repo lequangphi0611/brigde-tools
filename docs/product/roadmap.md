@@ -184,7 +184,7 @@ AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `anthropic-api`
 
 | # | Story | Mốc | Cỡ | Phụ thuộc |
 |---|---|---|---|---|
-| 064 ✅ | (replan 2026-12-10) (code xong; kết quả chạy thật chờ user) Spike Messages API ↔ LiteLLM https bằng key admin, lệnh `litellm-check`: header (`x-api-key`/Bearer), `/v1/messages`, structured output qua LiteLLM, `/v1/models`, TLS/CA/proxy của Node, lỗi 401/URL sai — **điểm dừng** nếu không có model Claude hoặc không có `/v1/messages` | M0 | M | – |
+| 064 ✅ | (replan 2026-12-10) (đã chạy thật 2026-12-10: proceed; G4 sửa ở 082) Spike Messages API ↔ LiteLLM https bằng key admin, lệnh `litellm-check`: header (`x-api-key`/Bearer), `/v1/messages`, structured output qua LiteLLM, `/v1/models`, TLS/CA/proxy của Node, lỗi 401/URL sai — **điểm dừng** nếu không có model Claude hoặc không có `/v1/messages` | M0 | M | – |
 | ~~065~~ | **bỏ (replan 2026-12-10)**: hết đối tượng khi không còn process Claude Code; lỗi rẻ → 064, huỷ/timeout/429 → 069, Task Scheduler (TLS/proxy) → 072 | – | – | – |
 | 066 ✅ | Tách `packages/ai-core` + provider `claude-cli`, không đổi hành vi; đổi luật `runClaudeCli` | M1 | M | – (song song M0) |
 | 067 | Kho bí mật AI mã hoá: virtual key + base URL https của app + model theo key (replan 2026-12-10) | M1 | M | 064 |
@@ -202,7 +202,7 @@ AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `anthropic-api`
 | 079 | Member đã góp key được Dịch; xem job đã tiêu key của mình | M2a | M | 078 |
 | 080 | Slot mỗi key do admin chỉnh | M2b | S | 077 |
 | 081 | Dự phòng key admin theo project | M2b | S | 078 |
-| 082 | (Bugfix, user báo 2026-12-10) `litellm-check` báo dừng nhầm khi model của key là alias không theo `claude-*`; 403 (model không được phép) bị tính là key sai. Spec: `docs/features/082-litellm-check-alias-model/spec.md` | M0 | S | 064 |
+| 082 ✅ | (Bugfix, user báo 2026-12-10) `litellm-check` báo dừng nhầm khi model của key là alias không theo `claude-*`; 403 (model không được phép) bị tính là key sai. Spec: `docs/features/082-litellm-check-alias-model/spec.md` | M0 | S | 064 |
 
 ## Xem sub-issue và pin issue song song — sau platform M2 (approved 2026-12-08)
 

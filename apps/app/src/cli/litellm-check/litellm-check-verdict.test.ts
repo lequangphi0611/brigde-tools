@@ -2,7 +2,7 @@ import type { MessagesProbeResult, ModelsProbeResult } from "@app/ai-core/anthro
 import { describe, expect, it } from "vitest";
 import { decideLiteLlmCheck, exitCodeFor, type Step, type VerdictInput } from "./litellm-check-verdict.ts";
 
-const modelsOk = (claudeCount = 3): ModelsProbeResult => ({ outcome: "ok", status: 200, ms: 1, total: 9, claudeIds: [], claudeCount, otherCount: 9 - claudeCount, litellmVersion: "1.77.3" });
+const modelsOk = (claudeCount = 3, total = 9): ModelsProbeResult => ({ outcome: "ok", status: 200, ms: 1, total, claudeIds: [], claudeCount, otherCount: total - claudeCount, litellmVersion: "1.77.3" });
 const http = (status: number, type: string | null = null): MessagesProbeResult & ModelsProbeResult => ({ outcome: "http", status, type, errorCode: null, ms: 1 });
 const net = (kind: "dns" | "tls_untrusted" = "tls_untrusted"): MessagesProbeResult & ModelsProbeResult => ({ outcome: "network", kind, cause: "X", ms: 1 });
 type OkMsg = Extract<MessagesProbeResult, { outcome: "ok" }>;
@@ -58,9 +58,36 @@ describe("decideLiteLlmCheck (AC-13, AC-8)", () => {
     expect(b.messages).toBe("unknown");
   });
 
-  it("g4 fail: models OK claude=0 và không call OK -> stop", () => {
-    const v = decideLiteLlmCheck(input({ models: { bearer: modelsOk(0), xApiKey: http(401) as ModelsProbeResult }, call: { bearer: skip("model_unset"), xApiKey: skip("model_unset") } }));
+  it("082 AC-3: g4 fail khi models OK nhưng total=0 và không call OK -> stop", () => {
+    const v = decideLiteLlmCheck(input({ models: { bearer: modelsOk(0, 0), xApiKey: http(401) as ModelsProbeResult }, call: { bearer: skip("model_unset"), xApiKey: skip("model_unset") } }));
     expect(v).toMatchObject({ g4: "fail", decision: "stop" });
+  });
+
+  it("082 AC-1: model alias (claude=0) mà call OK -> g4 pass, continue", () => {
+    const v = decideLiteLlmCheck(input({ models: { bearer: modelsOk(0, 1), xApiKey: modelsOk(0, 1) }, call: { bearer: callOk("custom"), xApiKey: callOk("custom") } }));
+    expect(v).toMatchObject({ g4: "pass", decision: "continue" });
+  });
+
+  it("082 AC-2: không nhập model, models total>=1 dù claude=0 -> g4 pass, incomplete (không stop)", () => {
+    const v = decideLiteLlmCheck(
+      input({
+        models: { bearer: modelsOk(0, 1), xApiKey: modelsOk(0, 1) },
+        call: { bearer: skip("model_unset"), xApiKey: skip("model_unset") },
+        structured: { outputConfig: skip("model_unset"), prompt: skip("model_unset") },
+      }),
+    );
+    expect(v).toMatchObject({ g4: "pass", decision: "incomplete" });
+  });
+
+  it("082 AC-4: call 403 cả hai (model không được phép), token giả 401 -> g2 unknown, incomplete", () => {
+    const v = decideLiteLlmCheck(
+      input({
+        models: { bearer: modelsOk(0, 1), xApiKey: modelsOk(0, 1) },
+        call: { bearer: http(403), xApiKey: http(403) },
+        structured: { outputConfig: skip("no_working_auth"), prompt: skip("no_working_auth") },
+      }),
+    );
+    expect(v).toMatchObject({ g2: "unknown", g4: "pass", decision: "incomplete" });
   });
 
   it("g4 pass nhờ models claude>=1 dù model call là custom", () => {
@@ -79,8 +106,8 @@ describe("decideLiteLlmCheck (AC-13, AC-8)", () => {
     expect(exitCodeFor(v.decision)).toBe(1);
   });
 
-  it("g2 fail: call 401/403 cả hai và token giả cũng 401 -> ask_litellm_ops", () => {
-    const v = decideLiteLlmCheck(input({ call: { bearer: http(401), xApiKey: http(403) }, structured: { outputConfig: skip("no_working_auth"), prompt: skip("no_working_auth") } }));
+  it("082 AC-5: g2 fail: call 401 cả hai và token giả cũng 401 -> ask_litellm_ops", () => {
+    const v = decideLiteLlmCheck(input({ call: { bearer: http(401), xApiKey: http(401) }, structured: { outputConfig: skip("no_working_auth"), prompt: skip("no_working_auth") } }));
     expect(v).toMatchObject({ g2: "fail", decision: "ask_litellm_ops" });
   });
 
@@ -102,7 +129,7 @@ describe("decideLiteLlmCheck (AC-13, AC-8)", () => {
   });
 
   it("stop ưu tiên hơn fix_network và ask_litellm_ops", () => {
-    const v = decideLiteLlmCheck(input({ models: { bearer: modelsOk(0), xApiKey: http(401) as ModelsProbeResult }, call: { bearer: http(401), xApiKey: http(401) } }));
+    const v = decideLiteLlmCheck(input({ models: { bearer: modelsOk(0, 0), xApiKey: http(401) as ModelsProbeResult }, call: { bearer: http(401), xApiKey: http(401) } }));
     expect(v.decision).toBe("stop");
   });
 });
