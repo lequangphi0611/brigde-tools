@@ -20,7 +20,7 @@
 | 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | chờ | |
 
 ## Hẹn kế
-- 068 lúc 2026-12-10T07:05Z (chờ 30 phút sau 067 cỡ M), scheduled task trig_01B8jVCB4n9kAkd9af8oAzv3
+(không có) — **TẠM DỪNG 2026-12-10** theo user (hết budget tuần); đã huỷ lịch 068. Tiếp tục bằng `/campaign resume sdk-admin-verify`, bắt đầu từ 068 (bước 0).
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
