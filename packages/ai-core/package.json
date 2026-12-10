@@ -6,7 +6,8 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./anthropic-api": "./src/anthropic-api.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -14,5 +15,16 @@
   },
   "dependencies": {
     "zod": "^4.1.0"
+  },
+  "peerDependencies": {
+    "@anthropic-ai/sdk": "^1.19.0"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/sdk": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.19.0"
   }
 }

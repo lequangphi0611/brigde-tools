@@ -48,3 +48,36 @@ describe("chỉ provider claude-cli được spawn process", () => {
     expect(spawners.filter((f) => !f.startsWith("infrastructure/claude-cli/"))).toEqual([]);
   });
 });
+
+describe("SDK @anthropic-ai/sdk chỉ nằm trong infrastructure/anthropic-api/ (064)", () => {
+  const sdkImporters = files.filter((f) => specifiers(f).some((s) => s === "@anthropic-ai/sdk" || s.startsWith("@anthropic-ai/sdk/")));
+
+  it("chỉ file trong infrastructure/anthropic-api/ import SDK", () => {
+    expect(sdkImporters.map(rel).filter((f) => !f.startsWith("infrastructure/anthropic-api/"))).toEqual([]);
+  });
+
+  it("đồ thị import tĩnh từ index.ts không chạm infrastructure/anthropic-api/", () => {
+    const seen = new Set<string>();
+    const queue = [path.join(SRC, "index.ts")];
+    while (queue.length > 0) {
+      const f = queue.pop() as string;
+      if (seen.has(f)) continue;
+      seen.add(f);
+      for (const s of specifiers(f).filter((x) => x.startsWith("."))) {
+        const target = path.resolve(path.dirname(f), s);
+        const resolved = [target, target.replace(/\.js$/, ".ts"), `${target}.ts`, path.join(target, "index.ts")].find((c) => c.endsWith(".ts") && files.includes(c));
+        if (resolved) queue.push(resolved);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(3);
+    expect([...seen].map(rel).filter((f) => f.startsWith("infrastructure/anthropic-api/") || f === "anthropic-api.ts")).toEqual([]);
+  });
+
+  it("package.json: SDK ở peerDependencies (optional) + devDependencies, không ở dependencies", () => {
+    const pkg = JSON.parse(readFileSync(path.join(SRC, "..", "package.json"), "utf8")) as Record<string, Record<string, unknown> | undefined>;
+    expect(pkg.dependencies?.["@anthropic-ai/sdk"]).toBeUndefined();
+    expect(pkg.peerDependencies?.["@anthropic-ai/sdk"]).toBeDefined();
+    expect(pkg.peerDependenciesMeta?.["@anthropic-ai/sdk"]).toEqual({ optional: true });
+    expect(pkg.devDependencies?.["@anthropic-ai/sdk"]).toBeDefined();
+  });
+});

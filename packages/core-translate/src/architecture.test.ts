@@ -55,3 +55,16 @@ describe("core-translate đi qua AI core (ADR-0039)", () => {
     expect(mentions).toEqual(["index.ts"]);
   });
 });
+
+describe("core-translate không dùng SDK Messages API (064)", () => {
+  it("không import @anthropic-ai/sdk hay @app/ai-core/anthropic-api, package.json không phụ thuộc SDK", () => {
+    const bad = files.flatMap((f) =>
+      specifiers(f)
+        .filter((s) => s.startsWith("@anthropic-ai/") || s.startsWith("@app/ai-core/anthropic-api"))
+        .map((s) => `${rel(f)} → ${s}`),
+    );
+    expect(bad).toEqual([]);
+    const pkg = readFileSync(path.join(SRC, "..", "package.json"), "utf8");
+    expect(pkg).not.toMatch(/@anthropic-ai/);
+  });
+});
