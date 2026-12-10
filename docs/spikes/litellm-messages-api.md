@@ -48,17 +48,17 @@ Mẫu output: xem spec `docs/features/064-sdk-litellm-spike/spec.md` mục D-5. 
 
 | Dòng | Kết quả gõ lại |
 |---|---|
-| env | |
-| models auth=bearer | |
-| models auth=x-api-key | |
-| call auth=bearer | |
-| call auth=x-api-key | |
-| structured mode=output_config | |
-| structured mode=prompt | |
-| cheap kind=fake_token | |
-| cheap kind=bad_url | |
-| hint (nếu có) | |
-| RESULT | |
+| env | node=v24.9.0 sdk=1.19.0 platform=win32 base=https basePath=none tlsEnv=none proxyEnv=none systemCa=no anthropicEnv=none |
+| models auth=bearer | OK status=200 total=1 claude=0 other=1 litellm=unknown |
+| models auth=x-api-key | OK status=200 total=1 claude=0 other=1 litellm=unknown |
+| call auth=bearer | OK status=200 model=custom stop=end_turn in=37 out=3 blocks=1 |
+| call auth=x-api-key | OK status=200 model=custom stop=end_turn in=37 out=15 blocks=1 |
+| structured mode=output_config | OK auth=bearer json=strict schema=ok |
+| structured mode=prompt | OK auth=bearer json=strict schema=ok |
+| cheap kind=fake_token | OK status=401 (authEnforced=yes) |
+| cheap kind=bad_url | OK network=dns cause=ENOTFOUND |
+| hint (nếu có) | không có |
+| RESULT | g18=pass g2=pass auth=bearer,x-api-key messages=pass g4=unknown g17=pass structured=output_config authEnforced=yes decision=incomplete (xem ghi chú G4 bên dưới) |
 
 Cần kiểm chứng khi chạy thật: có `has_more` ở `/v1/models` không; tên header phiên bản (`x-litellm-version`); LiteLLM báo model không tồn tại bằng 400 hay 404 (chạy thêm `--model claude-khong-co` và ghi lại); `cause=` mà proxy (407, chặn CONNECT) tạo ra; Node trên máy có `--use-system-ca` / `NODE_USE_ENV_PROXY` không (`node --help`).
 
@@ -87,13 +87,19 @@ Cần kiểm chứng khi chạy thật: có `has_more` ở `/v1/models` không; 
 
 Phán quyết chỉ là gợi ý. `authEnforced=no` chỉ là cảnh báo (báo bên vận hành), không đổi decision.
 
+**Kết quả chạy thật (laptop công ty, 2026-12-10, user):** ba lần chạy — có model hợp lệ (bảng trên), không chỉ định model (`decision=stop` vì `g4=fail`: `claude=0`), model sai (`call` 403 cả hai kiểu header, `decision=stop`).
+
+- **G4 — phán quyết của lệnh bị âm tính giả:** virtual key chỉ thấy **một model, tên là alias không theo mẫu `claude-*`** (`total=1 claude=0 other=1`), nên lệnh không công nhận là model Claude. Lần gọi bằng chính alias đó chạy thật (`messages=pass`, `g17=pass`). Model sau alias là Claude hay không: chờ user xác nhận. Lỗi của `litellm-check`: G4 phải coi là pass khi lần gọi bằng model admin nhập thành công (alias), không chỉ dựa vào tên.
+- **Model không được phép với key → 403** (không phải 400/404); `type=other`. Phân biệt với key sai: key sai → 401.
+- `/v1/models` không có model thứ hai để biết `has_more`; header phiên bản LiteLLM không đọc được (`litellm=unknown`).
+
 ## Quyết định
 
-Đi tiếp / dừng / hỏi vận hành LiteLLM / sửa mạng. Ngày, người: ______
+**Đi tiếp** (với điều kiện user xác nhận model sau alias là Claude). 2026-12-10, user chạy; orchestrator ghi.
 
 ## Hệ quả cho 067 / 068 / 069 / 072
 
-- 067 (kho key): kiểu header xác thực (`bearer` hay `x-api-key`; nếu chỉ `x-api-key` thì provider đặt header tường minh và xoá `authorization`): ______
-- 069 (provider): structured output (`output_config`) hay JSON qua prompt: ______
-- 068 (Cài đặt AI): danh sách model `claude-*` trên LiteLLM: ______
-- 072 (vận hành): biến CA/proxy cần đặt cho Task Scheduler: ______
+- 067 (kho key): kiểu header xác thực (`bearer` hay `x-api-key`; nếu chỉ `x-api-key` thì provider đặt header tường minh và xoá `authorization`): **cả hai đều chạy → dùng mặc định của SDK (Bearer), không cần header tường minh**
+- 069 (provider): structured output (`output_config`) hay JSON qua prompt: **`output_config.format` chạy (json=strict, schema=ok) → dùng làm cách chính**; JSON qua prompt cũng chạy, giữ làm dự phòng. Map lỗi: 401 = key sai, **403 = model không được phép với key**
+- 068 (Cài đặt AI): danh sách model `claude-*` trên LiteLLM: **key thấy 1 model dạng alias (không theo `claude-*`)** → ô model nhận tên tuỳ ý, gợi ý lấy **toàn bộ** id từ `/v1/models` (không lọc `claude-*` trong UI admin); nút kiểm thử phân biệt 401/403
+- 072 (vận hành): biến CA/proxy cần đặt cho Task Scheduler: **ở terminal không cần gì** (`tlsEnv=none proxyEnv=none`, g18=pass); dưới Task Scheduler vẫn phải kiểm ở 072
