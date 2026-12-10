@@ -126,6 +126,16 @@ describe("băm và basePath (AC-11)", () => {
     expect(baseUrlHash("https://litellm.noibo.example/")).toBe(baseUrlHash("https://LITELLM.noibo.example"));
     expect(baseUrlHash("https://a.example")).not.toBe(baseUrlHash("https://b.example"));
   });
+  // 067 AC-19: bảng vectơ GIỐNG HỆT contexts/ai-secrets/infrastructure/base-url-fingerprint.test.ts (hai bên khoá cùng một dấu vân).
+  it.each([
+    ["https://litellm.corp-test.local", "5afb497f"],
+    ["https://litellm.corp-test.local/", "5afb497f"],
+    ["https://LiteLLM.Corp-Test.local", "5afb497f"],
+    ["https://litellm.corp-test.local/litellm", "fc9b99f2"],
+    ["https://litellm.corp-test.local:8443/litellm/", "7d460090"],
+  ])("vectơ dấu vân chung với 067: %s → %s", (input, hash) => {
+    expect(baseUrlHash(input)).toBe(hash);
+  });
   it("basePath", () => {
     expect(basePathOf("https://x.example")).toBe("none");
     expect(basePathOf("https://x.example/")).toBe("none");
