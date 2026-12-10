@@ -1,6 +1,6 @@
 # 067 — Kho bí mật AI: virtual key + base URL https của app + model theo key (admin)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (hạ tầng dùng chung gọi model; người dùng đầu tiên: translator qua 069/071, sau đó prompt-coach)
 - Context: **Kho bí mật AI** (mới, context nền tảng `contexts/ai-secrets/` dưới `apps/app/src`); HTTP nền tảng `server/ai/`. Không đổi `packages/ai-core`, `packages/core-translate`, Identity & Access (chỉ dùng `userId` của người dùng hiện tại để ghi `by=`)
 - Cần UI: **không** (màn Cài đặt AI là 068; 067 dừng ở API admin, port đọc credential, migration, harness)
@@ -314,3 +314,6 @@ Mỗi câu kèm đề xuất mặc định của analyst (orchestrator có uỷ 
 | GATE 1 | 2026-12-10 | Orchestrator tự duyệt (campaign sdk-admin-verify, uỷ quyền toàn bộ): chọn mặc định cả 9 câu hỏi mở (4 route admin ở 067; khoá chủ file `<dataDir>\\secrets\\ai-master.key` sau port, DPAPI để sau; URL dạng che + dấu vân; từ chối `/v1`; không chặn nhập từ máy khác; e2e qua HTTP; key thuộc app; không tách 067a/b trừ khi vượt cỡ; lưu đuôi 4 ký tự khi key ≥ 16). Cần UI: không → bỏ bước 2 |
 | 3 Khoá hành vi | 2026-12-10 | e2e-writer: `e2e/specs/067-ai-secret-store.spec.ts` 14 test (AC 1–12, 12-corrupt, 18), đỏ đúng lý do (404/thiếu no-store); harness client `setAiMasterKey(lost\|corrupt)` → server `POST /__test__/ai-secrets/master-key` (implementer làm), `/__test__/reset` phải xoá kho. GATE 3 tự duyệt (campaign), `pnpm e2e:lock` |
 | 4 Implement | 2026-12-10 | implementer 2 lượt: bước 1–3 (3aaf2a6, 7fe037a, 14b133b), bước 4–6 (composition root/harness, API 9c696d3, docs). e2e 067 11/14: AC-5/6/8 đỏ do spec e2e thiếu fixture `harness` (không reset giữa test). Relock: orchestrator thêm `harness` vào 8 test (AC-1,5,6,7,8,9,11,18) để cô lập, không đổi hành vi → 14/14 xanh (tự duyệt theo uỷ quyền campaign) |
+| 5 Verify | 2026-12-10 | Orchestrator: `pnpm verify` xanh (2954 unit, 296 e2e) |
+| 6 Review | 2026-12-10 | reviewer APPROVE, không must-fix; 4 should-fix + nit → sửa ở lượt 3 (be3898e, 2bab949, 1e2631d, 6206c2a: bỏ fallback in-memory ở nhánh thật, test tích hợp wiring thật, SealOutcome không mang byte khoá, secrets 0700, docs, ADR-0040 Accepted); relock khoảng trắng 7805e91. Verify lại xanh (2955 unit, 296 e2e) |
+| 7 PR | — | Gộp vào PR cuối campaign sdk-admin-verify (nêu rõ 2 lần relock e2e 067). Còn kiểm tay AC-20 trên Windows |

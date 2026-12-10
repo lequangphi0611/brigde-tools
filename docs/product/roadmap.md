@@ -187,7 +187,7 @@ AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `anthropic-api`
 | 064 ✅ | (replan 2026-12-10) (đã chạy thật 2026-12-10: proceed; G4 sửa ở 082) Spike Messages API ↔ LiteLLM https bằng key admin, lệnh `litellm-check`: header (`x-api-key`/Bearer), `/v1/messages`, structured output qua LiteLLM, `/v1/models`, TLS/CA/proxy của Node, lỗi 401/URL sai — **điểm dừng** nếu không có model Claude hoặc không có `/v1/messages` | M0 | M | – |
 | ~~065~~ | **bỏ (replan 2026-12-10)**: hết đối tượng khi không còn process Claude Code; lỗi rẻ → 064, huỷ/timeout/429 → 069, Task Scheduler (TLS/proxy) → 072 | – | – | – |
 | 066 ✅ | Tách `packages/ai-core` + provider `claude-cli`, không đổi hành vi; đổi luật `runClaudeCli` | M1 | M | – (song song M0) |
-| 067 | Kho bí mật AI mã hoá: virtual key + base URL https của app + model theo key (replan 2026-12-10) | M1 | M | 064 |
+| 067 ✅ | Kho bí mật AI mã hoá: virtual key + base URL https của app + model theo key (replan 2026-12-10) | M1 | M | 064 |
 | 068 | Trang Cài đặt AI (admin): key, base URL, model (gợi ý từ `/v1/models`), kiểm thử bằng `/v1/models` (replan 2026-12-10) | M1 | S | 067 |
 | 069 | (replan 2026-12-10) Provider `anthropic-api` (`@anthropic-ai/sdk`, entry phụ `@app/ai-core/anthropic-api`, peer optional): key + model theo lần gọi, JSON qua prompt + zod hoặc structured output, lỗi có kiểu, huỷ/timeout | M1 | S–M | 064, 066, 067 |
 | 070 | Lệnh so sánh parity hai provider trên bộ mẫu | M1 | S–M | 069 |

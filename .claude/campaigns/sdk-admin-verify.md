@@ -12,7 +12,7 @@
 | 2 | 064' lệnh `litellm-check` (Messages API ↔ LiteLLM; spec viết lại) | /feature | ✅ | f0f250a |
 | ⏸ | user chạy `litellm-check` trên máy công ty, báo kết quả | tay | ✅ (7823e1c) | |
 | 2b | bugfix `litellm-check`: G4 đạt khi gọi thành công bằng model admin nhập (alias) | /bugfix 082 | ✅ | c6db7aa |
-| 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | đang làm (bước 1 analyst) | |
+| 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | ✅ | 6206c2a |
 | 4 | 068 trang Cài đặt AI | /feature | chờ | |
 | 5 | 069' provider `anthropic-api` | /feature | chờ (cần G17 từ 064') | |
 | 6 | 070 lệnh parity trên bộ mẫu | /feature | chờ | |
@@ -20,7 +20,7 @@
 | 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | chờ | |
 
 ## Hẹn kế
-(không có)
+- 068 lúc 2026-12-10T07:05Z (chờ 30 phút sau 067 cỡ M), scheduled task trig_01B8jVCB4n9kAkd9af8oAzv3
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
@@ -28,8 +28,11 @@
 - 064: HTTP 200 không phải Message → `bad_output` (sửa theo review, lỗ hổng của spec); dòng `summary WARN` đặt trước RESULT.
 - Thêm bugfix 2b (G4 âm tính giả với alias); model có thể không phải Claude → 069 tự lùi JSON qua prompt khi `output_config` bị từ chối.
 - Replan (user uỷ): áp dụng R1–R7; tên lệnh `litellm-check`; G17 fail → JSON qua prompt + zod; trần đồng thời mặc định thấp; provider ở entry phụ + peer optional.
+- 067: chọn mặc định cả 9 câu hỏi mở (khoá chủ file `<dataDir>\secrets\ai-master.key`, DPAPI để sau; 4 route admin; URL dạng che + dấu vân; từ chối `/v1`; key thuộc app). ADR-0040 Accepted.
+- 067: e2e relock 2 lần ngoài commit lock (thêm fixture `harness` để cô lập test; sửa khoảng trắng), không đổi assertion.
 
 ## Việc user phải làm tay
 - 066 AC-17: `diagnose` + dịch thật một issue trên Windows sau deploy.
 - Chạy `litellm-check` trên laptop công ty (064').
 - Chạy 070 trên bộ issue mẫu thật; `diagnose --scheduler` (072); bảng kiểm Windows của từng story.
+- 067 AC-20: icacls file `ai-master.key`; file sống qua deploy/rollback/khởi động lại; `findstr` không thấy key/URL trong `app.db`, log. Không gửi kèm thư mục `secrets\` khi nhờ hỗ trợ.
