@@ -202,6 +202,7 @@ AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `anthropic-api`
 | 079 | Member đã góp key được Dịch; xem job đã tiêu key của mình | M2a | M | 078 |
 | 080 | Slot mỗi key do admin chỉnh | M2b | S | 077 |
 | 081 | Dự phòng key admin theo project | M2b | S | 078 |
+| 082 | (Bugfix, user báo 2026-12-10) `litellm-check` báo dừng nhầm khi model của key là alias không theo `claude-*`; 403 (model không được phép) bị tính là key sai. Spec: `docs/features/082-litellm-check-alias-model/spec.md` | M0 | S | 064 |
 
 ## Xem sub-issue và pin issue song song — sau platform M2 (approved 2026-12-08)
 
