@@ -1,7 +1,8 @@
-# Epic: AI core dùng chung trên Claude Agent SDK qua LiteLLM, chạy song song `claude -p`, rồi key theo member (claude-sdk-migration)
+# Epic: AI core dùng chung trên Messages API (`@anthropic-ai/sdk`) qua LiteLLM, chạy song song `claude -p`, rồi key theo member (claude-sdk-migration)
 
-Trạng thái: approved (GATE 3, 2026-12-09)
-Ngày: 2026-12-09
+Trạng thái: approved (GATE 3, 2026-12-09; replan 2026-12-10)
+Ngày: 2026-12-09 (replan 2026-12-10)
+Slug giữ `claude-sdk-migration` để khỏi đổi link; từ replan 2026-12-10 "SDK" nghĩa là `@anthropic-ai/sdk` (provider `anthropic-api`), không còn là Claude Agent SDK. Các mục 1–10 giữ lời gốc làm lịch sử, chỗ đã hết hiệu lực có ghi chú "(replan 2026-12-10)".
 Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Chạm `packages/core-translate` (dùng chung với tool dịch chat), tool translator (hàng đợi job, Dịch ngay), Identity & Access (key theo tài khoản), khu Quản trị (hướng dẫn lấy key). Trùng một phần platform 034/035 và mục "Translator sang AI core, ai dùng key nấy" dưới đường cắt của platform.
 
 ## Nhật ký quyết định
@@ -24,6 +25,7 @@ Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Ch
 | 2026-12-10 | Bổ sung (user, trong campaign): khi thêm key thì **nhập cả tên model** đi kèm. Áp cho 067/068 (key admin + base URL + model) và 073 (key member). Chưa chốt: model theo từng key hay một model chung cấp app (ảnh hưởng khoá cache G16 và độ đồng đều bản dịch trong pool) | user |
 | 2026-12-10 | User chốt: **mỗi key chọn model riêng** (key admin ở 067/068, key member ở 073). Hệ quả cho analyst: khoá cache bản dịch phải gồm model (G16); trong pool, model thay đổi theo key được chọn → bản dịch nên ghi model đã dùng; ô model nên gợi ý từ danh sách `claude-*` của gateway (064) + cho gõ tay | user |
 | 2026-12-10 | **User chốt đổi provider: `@anthropic-ai/sdk` (Messages API thuần qua LiteLLM, `baseURL` + virtual key) thay Claude Agent SDK** — đảo GATE 1 "SDK = Claude Agent SDK". Lý do: dịch là một lần gọi JSON theo schema, không tool; không spawn process, không settings máy đè, không gói native, có structured output + lỗi có kiểu. 066 giữ nguyên; 064/065/069 → `/roadmap replan` | user |
+| 2026-12-10 | **replan 2026-12-10 — áp dụng R1–R7 + 6 câu trả lời**: (R1) 064 đổi phạm vi thành spike Messages API ↔ LiteLLM (G2', `/v1/messages`, G17 structured output, G4 `/v1/models`, G18 TLS/CA/proxy, lỗi rẻ 401/URL sai), bỏ G3; (R2) revert 5 commit WIP Agent SDK + khung (commit `fd1e837`), lockfile sạch agent-sdk; (R3) **bỏ 065**, phần còn giá trị chia vào 064/069/072; (R4) 069 = provider `anthropic-api`; (R5) kéo 072 vào campaign, trước cổng dùng thật M1; (R6) 067 lưu model theo key, 068 kiểm bằng `/v1/models`, 071 nhãn "API (LiteLLM)" / "Claude CLI"; (R7) 077 trần toàn máy = số lần gọi đồng thời tối đa do admin đặt. Trả lời: tên lệnh `litellm-check`; CA/proxy chưa biết → 064 tự kiểm và in gợi ý; G17 fail → JSON qua prompt + zod là cách chính, vẫn báo bên vận hành LiteLLM; rpm/tpm chưa biết → trần mặc định thấp, admin chỉnh; provider ở entry phụ `@app/ai-core/anthropic-api` + peer optional | orchestrator (theo uỷ quyền user) |
 
 ## 1. Vấn đề
 
@@ -36,6 +38,8 @@ Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Ch
 | V5 | Member không biết lấy virtual key LiteLLM ở đâu, thế nào; admin phải giải thích từng người | Admin + member | (Giả định) nhắn tay |
 
 Vẫn còn sau khi thêm Agent SDK (7.1): process con trên Windows, PATH/biến môi trường dưới Task Scheduler, EPERM ở cwd tạm, độ trễ gateway (8–154 giây mỗi lần gọi, `docs/spikes/claude-cli-windows.md`).
+
+(replan 2026-12-10) Với provider `anthropic-api` (Messages API qua LiteLLM) mất process con, PATH, EPERM, settings máy; còn lại: độ trễ gateway, và TLS/CA/proxy khi Node gọi https tới host nội bộ (G18, trước nay GitHub đi qua `gh` nên chưa ai kiểm).
 
 ## 2. Người dùng
 
@@ -57,10 +61,10 @@ Ngưỡng để trống `[…]` cho user điền; không có số nào ở đây
 | T1 | Parity bản dịch | Trên bộ issue mẫu giữ ở máy local, provider SDK qua cùng kiểm tra chặt của adapter như CLI (đủ tập id đoạn, chỗ giữ `⟦N⟧` khôi phục nguyên văn, không sót chữ Nhật); admin đọc so sánh cạnh nhau | Số issue mẫu: […]; tỉ lệ qua kiểm tra: […]; số issue chấm "kém hơn" tối đa: […] |
 | T2 | Tỉ lệ lỗi | Job lỗi theo mã (hiện có + mã mới cho key/proxy) trong bảng job / log `[translate]`, so với CLI cùng kỳ | Tối đa: […] |
 | T3 | Độ trễ | `ms=` trong log mỗi lần gọi; trung vị và xấu nhất so với CLI | Không chậm hơn: […] |
-| T4 | Chạy nền | Dịch thật dưới Task Scheduler (ADR-0026) qua nhiều lần khởi động; `pnpm diagnose --scheduler` có mục provider SDK + LiteLLM và qua | Số ngày / lần khởi động không có mã lỗi mới: […] |
-| T5 | An toàn không lùi | Với cấu hình SDK của app: phiên chỉ có công cụ trả structured output, không MCP, không ghi file phiên, không nạp `CLAUDE.md`/skill/hook; kiểm bằng test tự động trên message khởi tạo phiên | Bắt buộc |
+| T4 | Chạy nền | Dịch thật dưới Task Scheduler (ADR-0026) qua nhiều lần khởi động; `pnpm diagnose --scheduler` có mục provider `anthropic-api` + LiteLLM (gồm TLS/CA/proxy, G18) và qua (072, replan 2026-12-10) | Số ngày / lần khởi động không có mã lỗi mới: […] |
+| T5 | An toàn không lùi | (replan 2026-12-10) Request của provider `anthropic-api` không có `tools`, không `tool_choice`; key và base URL không vào log, thông báo lỗi, `diagnostic`; kiểm bằng test tự động trên request body dựng ra. (Bản cũ theo Agent SDK: phiên chỉ có công cụ structured output, không MCP/file phiên/`CLAUDE.md`/hook — hết hiệu lực) | Bắt buộc |
 | T6 | Không gọi AI thật trong test | `pnpm test`/`pnpm e2e` xanh không mạng, không key | Bắt buộc |
-| T7 | Chọn provider bằng cấu hình | Admin đổi provider (`claude-cli` / `agent-sdk`) không cần deploy; log ghi provider đã chạy | Bắt buộc |
+| T7 | Chọn provider bằng cấu hình | Admin đổi provider (`claude-cli` / `anthropic-api`, nhãn "Claude CLI" / "API (LiteLLM)", replan 2026-12-10) không cần deploy; log ghi provider đã chạy | Bắt buộc |
 | T8 | Tool dịch chat không vỡ | Tool dịch chat chạy với phiên bản `core-translate` mới không phải sửa code | Bắt buộc |
 
 ### 3.2 AI core dùng chung
@@ -164,11 +168,24 @@ Port: một hàm "chạy một lần gọi có cấu trúc" (system prompt, user
 | D13 | LiteLLM phục vụ định dạng Anthropic `/v1/messages`; virtual key cần PostgreSQL; tài liệu LiteLLM không thống nhất cách truyền key | `docs/product/epics/platform.md` D9, D10 |
 | D14 | Đã chốt ở platform: virtual key theo tài khoản, mã hoá, chỉ hiện dạng che, admin máy chủ về kỹ thuật vẫn lấy được key (dòng 14); mô hình hai lớp + dịch song song theo số key dưới đường cắt, còn câu hỏi job poll dùng key ai (dòng 19, 310–313); khuyến nghị sơ bộ AI core dùng SDK gọi API thuần, không Agent SDK (dòng 126) | `docs/product/epics/platform.md` |
 | D15 | Renderer markdown dùng chung đã có, sanitize theo schema GitHub, e2e khoá chống XSS | ADR-0014, story 008 |
+| D16 | (replan 2026-12-10) LiteLLM ghi hỗ trợ `/v1/messages` (passthrough) cho Anthropic; tài liệu structured output của LiteLLM mô tả đường cũ `output_format` + beta header `structured-outputs-2025-11-13`, không nói rõ `output_config.format` có được chuyển nguyên không | [LiteLLM Anthropic](https://docs.litellm.ai/docs/providers/anthropic), [LiteLLM structured output /v1/messages](https://docs.litellm.ai/docs/anthropic_unified/structured_output) |
+| D17 | (replan 2026-12-10) Có báo lỗi 400 "Unknown parameter: 'output_config'" khi LiteLLM proxy chuyển tiếp tới backend không phải Anthropic (v1.81.14); đóng 2026-03-18 kèm PR sửa, không ghi bản phát hành | [BerriAI/litellm#22963](https://github.com/BerriAI/litellm/issues/22963) |
+| D18 | (replan 2026-12-10) `@anthropic-ai/sdk` là gói JS thuần (không binary, không process con), đã có trong lockfile trước replan dưới dạng peer của Agent SDK (1.19.0); trên model mới, forced `tool_choice` (any/tool) trả 400 → dùng structured output hoặc JSON qua prompt | `pnpm-lock.yaml` trước `fd1e837`; lời orchestrator (2026-12-10) |
+
+D1–D12 mô tả Claude Agent SDK: giữ làm lịch sử của quyết định ban đầu; từ replan 2026-12-10 không còn là ràng buộc của lộ trình.
 
 ### 6.2 Giả định
 
+(replan 2026-12-10) Trạng thái sau khi đổi sang `@anthropic-ai/sdk`:
+- **Hết hiệu lực:** G1 (tuỳ chọn khoá phiên), G3 (settings máy đè `env`), G5 dạng cũ (PATH, process con dưới Task Scheduler; phần còn lại là G18), G6 (gói native), G7 (key lộ qua hook/MCP/`env` của process con; rủi ro log/lỗi còn lại phủ bằng test T5 ở 069), G10 dạng cũ (nay tiêm `fetch` vào client, không mạng), G11 (cây process trên Windows; huỷ = `AbortSignal`, unit test ở 069).
+- **Đổi:** G2 → **G2'** (bên dưới); G8 hạ rủi ro nhờ lỗi có kiểu (401 thật thấy ở 064, 429/hết budget unit test ở 069); G9 còn nhưng nhẹ (gói JS); G15: app tự gửi request nên chặn được ở tầng socket, nhưng (i) đã chốt nên không đổi gì; G16 quan trọng hơn vì model theo key.
+- **Giữ:** G4, G12 (đã gỡ), G13, G14. **Mới:** G17, G18.
+
 | # | Giả định | Rủi ro | Cách kiểm |
 |---|---|---|---|
+| G2' | (replan 2026-12-10) LiteLLM công ty có endpoint Anthropic `/v1/messages` và nhận virtual key qua `x-api-key` (SDK `apiKey`) hoặc `Authorization: Bearer` (SDK `authToken`) | **Cao** (chặn) | 064: một lần gọi ngắn với mỗi kiểu header, ghi kiểu dùng được |
+| G17 | (replan 2026-12-10) LiteLLM chuyển `output_config.format` (structured output) tới model; nếu không → JSON qua prompt + zod là cách chính (đã chốt), vẫn báo bên vận hành LiteLLM | **Cao**, không chặn (có dự phòng) | 064: một lần gọi với `output_config.format`, rồi một lần JSON qua prompt; ghi kết quả từng cách. Phụ thuộc phiên bản LiteLLM và backend phía sau (D16, D17) |
+| G18 | (replan 2026-12-10) Node gọi được https tới LiteLLM nội bộ ở terminal **và** dưới Task Scheduler: CA nội bộ (Node mặc định không dùng kho chứng chỉ Windows), proxy công ty (`HTTPS_PROXY`) | **Cao** | 064: kiểm ở terminal, phân loại lỗi TLS/proxy và in gợi ý cấu hình (`NODE_EXTRA_CA_CERTS`, cờ dùng kho chứng chỉ hệ thống của Node — Cần kiểm chứng trên v24.9); 072: kiểm dưới `diagnose --scheduler` |
 | G1 | Tổ hợp tuỳ chọn SDK (`tools: []` hoặc tương đương, `settingSources: []`, `strictMcpConfig: true`, `persistSession: false`, `maxTurns` nhỏ, cwd tạm rỗng, tắt auto memory) khoá bằng hoặc hơn cờ ADR-0003 mục 4. Ngữ nghĩa `tools: []` chưa thấy câu khẳng định | **Cao** | Spike: đọc message khởi tạo phiên; test tự động (T5) |
 | G2 | LiteLLM công ty nhận request của Agent SDK (định dạng, header, beta field) và virtual key qua `ANTHROPIC_AUTH_TOKEN` hoặc `ANTHROPIC_API_KEY` | **Cao** (chặn) | Spike bằng virtual key admin: một lần gọi qua SDK, ghi phiên bản LiteLLM, biến dùng được; trùng bước chẩn đoán đầu của platform 034 |
 | G3 | Cấu hình sẵn trên máy không đè base URL/key của app: settings user có `env` gateway thắng `env` của app (D9) → cần `settingSources: []`; managed settings ghim đích hoặc ép kiểu đăng nhập (D10) thì không tắt được từ SDK | **Cao** (chặn) | Hỏi user/IT (Câu hỏi 1); spike trên máy công ty |
@@ -188,13 +205,17 @@ Port: một hàm "chạy một lần gọi có cấu trúc" (system prompt, user
 
 ### 6.3 Cần kiểm chứng
 
-- SDK ghi file ngoài cwd khi `persistSession: false` không; D11 có đủ tắt telemetry không.
-- Hook `UserPromptSubmit` công ty ở settings user hay managed (managed: luôn nạp, nhận cả key member qua `env`).
-- `StructuredOutput` còn được thêm khi `tools: []` không.
-- Chi phí khởi động mỗi lần gọi SDK so với `claude -p`.
+- ~~SDK ghi file ngoài cwd khi `persistSession: false` không; D11 có đủ tắt telemetry không.~~ (hết hiệu lực, replan 2026-12-10)
+- ~~Hook `UserPromptSubmit` công ty ở settings user hay managed.~~ (hết hiệu lực, replan 2026-12-10)
+- ~~`StructuredOutput` còn được thêm khi `tools: []` không.~~ (hết hiệu lực, replan 2026-12-10)
+- ~~Chi phí khởi động mỗi lần gọi SDK so với `claude -p`.~~ (hết hiệu lực, replan 2026-12-10)
 - LiteLLM có API trả chi tiêu/hạn mức còn lại của một virtual key không (để hiện "sắp hết hạn mức").
+- (replan 2026-12-10) LiteLLM có trả header `retry-after` khi 429/hết budget không (đầu vào cho 078; thiếu thì dùng mặc định admin đặt).
+- (replan 2026-12-10) Giới hạn rpm/tpm của virtual key trên LiteLLM (đầu vào cho trần toàn máy ở 077; chưa biết → mặc định thấp, admin chỉnh).
 
 ## 7. Phản biện
+
+> (replan 2026-12-10) Mục 7.1 và 7.2 đã thành quyết định: provider đổi sang `anthropic-api` trên cùng port 066 (ADR-0039), không đụng tool. 7.3 hết đối tượng (không còn mặc định mở của Agent SDK; T5 kiểm request body). 7.4–7.9 vẫn đúng. Rủi ro mới thay chỗ: G17 (structured output qua LiteLLM, dự phòng JSON qua prompt sẽ làm tỉ lệ `bad_output` là thứ phải đo ở 070) và G18 (TLS/CA/proxy của Node, chặn T4 nếu không ai kiểm).
 
 1. **Agent SDK vẫn chạy Claude Code bên dưới (D1).** Không bỏ được process con, PATH, settings/hook công ty, gateway chậm, EPERM. Thứ mất đi là ghép cờ + parse stdout (V1). Đổi lại: dependency ~381 MB trên Windows, phát hành hằng ngày (D6), và phải spike lại những thứ S0.1 đã trả giá (G1, G5, G6).
 2. **Agent SDK làm "AI core dùng chung" là lựa chọn hẹp.** Nó khoá vào model Claude (D8), trong khi LiteLLM được chọn vì nhiều nhà cung cấp (platform GATE 0). Các tool dự kiến (dịch, review prompt) đều là "một lần gọi, JSON theo schema, không tool" — đúng thứ SDK gọi API thuần (`@anthropic-ai/sdk`, `baseURL` = LiteLLM) làm nhẹ hơn, không binary, không settings máy, fake dễ (platform đã khuyến nghị, D14). Port có provider (5.1) làm việc này **đảo ngược được**: thêm provider `anthropic-api` sau mà không đổi tool. Vì vậy port nên thiết kế theo nhu cầu tool, **không** theo hình dạng API của Agent SDK.
@@ -238,7 +259,7 @@ Trả lời: (1) duyệt; (2) (i) URL chung do admin cấu hình, https; (3) pro
 ### 9.1 Đề xuất (nguyên ý orchestrator)
 
 - Member **góp** key vào project, đồng ý rõ ràng rằng key của mình trả tiền cho bản dịch dùng chung của cả project.
-- Mỗi key đóng góp số slot (mặc định 1, admin chỉnh); concurrency của project = tổng slot của các key khoẻ; có **trần toàn máy** vì mỗi lần gọi SDK spawn một process Claude Code (RAM/CPU trên Windows); trần này thắng.
+- Mỗi key đóng góp số slot (mặc định 1, admin chỉnh); concurrency của project = tổng slot của các key khoẻ; có **trần toàn máy** vì mỗi lần gọi SDK spawn một process Claude Code (RAM/CPU trên Windows); trần này thắng. (replan 2026-12-10: provider `anthropic-api` không spawn process; trần toàn máy = **số lần gọi đồng thời tối đa** do admin đặt, mặc định thấp, cân theo rpm/tpm của LiteLLM; không còn đo RAM/CPU.)
 - Job (poll hoặc Dịch tay) lấy key rảnh trong pool theo lượt (least-recently-used / round-robin); bản dịch vẫn dùng chung, một job mỗi issue.
 - Key lỗi 401/403 → đánh dấu hỏng, báo chủ key; 429/hết budget → tạm nghỉ có thời hạn, job thử key khác; hết key khoẻ → job chờ, có báo. Không tự rơi sang key admin trừ khi admin bật cho project.
 - Member rời project hoặc xoá key → slot biến mất, job đang chạy chạy nốt.
@@ -247,7 +268,7 @@ Trả lời: (1) duyệt; (2) (i) URL chung do admin cấu hình, https; (3) pro
 
 **Đồng ý về hướng.** Mô hình này khớp mô hình hai lớp đã ghi ở platform (bản dịch chung theo board, job gắn chủ key; `platform.md:311`) và mục "dịch song song theo số key" (`platform.md:313`). Hạn mức chi tiêu nằm sẵn ở LiteLLM (budget theo virtual key), nên app không phải tự tính tiền. Phản biện và chỗ cần bổ sung:
 
-1. **Trần toàn máy phải chia giữa các project.** Nếu chỉ có "trần thắng", project có nhiều key sẽ chiếm hết suất và project ít key bị đói. Cần một quy tắc xếp lượt **giữa các project** (vd. lần lượt từng project có job chờ), không chỉ giữa các key trong một project. Giá trị trần chưa có số đo: RAM/CPU của một process Claude Code trên laptop chưa ai đo (S0.1 chỉ đo thời gian) → cần đo ở M1 trước khi chốt.
+1. **Trần toàn máy phải chia giữa các project.** Nếu chỉ có "trần thắng", project có nhiều key sẽ chiếm hết suất và project ít key bị đói. Cần một quy tắc xếp lượt **giữa các project** (vd. lần lượt từng project có job chờ), không chỉ giữa các key trong một project. Giá trị trần chưa có số đo: RAM/CPU của một process Claude Code trên laptop chưa ai đo (S0.1 chỉ đo thời gian) → cần đo ở M1 trước khi chốt. (replan 2026-12-10: không còn process mỗi lần gọi; trần = số lần gọi đồng thời, mặc định thấp do admin chỉnh, không cần đo RAM.)
 2. **Issue nhiều project** (ADR-0021): một job, một bản dịch, nhưng nhiều pool có thể trả tiền. Chưa có quy tắc thì cùng một issue có thể bị tính vào pool khác nhau tuỳ thời điểm, khó giải thích với người góp key (Câu hỏi 3).
 3. **Lỗi do key không được đốt lượt thử của job.** Hàng đợi hôm nay có `maxAttempts` và retry có backoff (`translationQueue`, 006c). Nếu 401/429 tính như lỗi job thì một key hỏng làm job lỗi vĩnh viễn trong khi pool còn key khác. Cần tách "lỗi của key" (đổi key, không tính lượt) khỏi "lỗi của job" (`bad_output`, `input_too_large`, tính lượt).
 4. **Một job dùng một key cho mọi lần gọi con.** Job dài bị chia lô (`chunking.ts`, spec 001) thành nhiều lần gọi tuần tự; đổi key giữa chừng làm chi phí của một bản dịch rải ra nhiều người. Đề xuất: giữ key cho cả job, chỉ đổi key khi lần gọi con lỗi do key.
@@ -265,7 +286,7 @@ Trả lời: (1) duyệt; (2) (i) URL chung do admin cấu hình, https; (3) pro
 | P1 | Project có N key khoẻ chạy được tối đa min(N × slot, phần trần chia cho project) job cùng lúc; thêm/bớt một key thì suất đổi ở job kế tiếp, không cần khởi động lại | Bắt buộc |
 | P2 | Một key 401 hoặc 429 không làm job lỗi khi pool còn key khoẻ; job không mất lượt thử vì lỗi key | Bắt buộc |
 | P3 | Hai project cùng có job chờ thì cả hai đều được chạy trong […] phút, dù một project có nhiều key hơn | […] |
-| P4 | Trần toàn máy giữ RAM/CPU laptop dưới […] khi chạy đủ trần (đo ở M1) | […] |
+| P4 | (replan 2026-12-10) Chạy đủ trần toàn máy (số lần gọi đồng thời tối đa) không gây 429 hàng loạt trên LiteLLM. (Bản cũ: giữ RAM/CPU laptop dưới ngưỡng — hết hiệu lực) | […] |
 | P5 | Người góp key xem được danh sách job đã tiêu key của mình; rút key → không job mới nào dùng key đó | Bắt buộc |
 
 ## 10. Phương án (options, trình GATE 2)
@@ -284,6 +305,8 @@ Phạm vi: cách đi qua **M1** (admin verify provider SDK song song `claude -p`
 | Phiên khoá đủ chặt (tool, MCP, file phiên, `CLAUDE.md`, hook) | G1, G7 | Kết quả đọc message khởi tạo phiên; có hook nào chạy không |
 | Dưới Task Scheduler; `pnpm install` gói native; huỷ giữa chừng; phân loại lỗi 401/429/URL sai | G5, G6, G10, G11, G8 | Mục mới trong `diagnose`, ghi vào một file spike trong `docs/spikes/` |
 | RAM/CPU của một process Claude Code khi dịch | P4 | Số đo trên laptop, đầu vào cho trần toàn máy |
+
+> (replan 2026-12-10) Bảng trên là M0 theo Agent SDK, giữ làm lịch sử. M0 mới chỉ còn 064 (spike Messages API ↔ LiteLLM, lệnh `litellm-check`): G2', `/v1/messages`, G17, G4, G18, lỗi rẻ 401/URL sai. G1/G3/G5/G6/G7/G11 và đo RAM/CPU hết đối tượng; 065 bỏ. Đường lùi mới ở 11.2 ("Điểm dừng sau 064").
 
 **Đường lùi nếu M0 fail:** G3 fail (managed settings ghim đích hoặc ép đăng nhập) hoặc G4 fail (không có model Claude) → Agent SDK không dùng được trên máy này; dừng epic, trình user hai lựa chọn: provider gọi API thuần (`@anthropic-ai/sdk` → LiteLLM) trên cùng port, hoặc giữ `claude -p` và chỉ làm M2 bằng `env` theo lần gọi. Phương án nào có port tách sẵn thì lùi rẻ hơn (lý do chính của khuyến nghị).
 
@@ -347,6 +370,8 @@ Nối M2: "nguồn key của project" ở M1 là key admin; M2 thay bằng pool 
 
 Theo Phương án A + radio SDK/CLI (GATE 2). Không ghi ngày. Tốc độ quan sát được: chưa tính, vì chưa có story nào của epic này có Workflow log; không dùng số của epic khác.
 
+**(replan 2026-12-10)** Provider mới là `anthropic-api` (`@anthropic-ai/sdk`, Messages API qua LiteLLM); radio có hai lựa chọn "API (LiteLLM)" / "Claude CLI". 065 bỏ; 064, 069, 072, 077 đổi phạm vi; 067, 068, 071 bổ sung model theo key. Tiến độ: 066 ✅; 064 bản WIP theo Agent SDK đã revert (`fd1e837`), analyst viết lại spec.
+
 Nguyên tắc sắp xếp:
 1. **Rủi ro trước:** M0 spike trên máy công ty; **điểm dừng** sau 064 nếu G3/G4 fail.
 2. **Giá trị sớm:** cổng dùng thật của M1 là lần đầu admin bật radio SDK cho dịch thật, sau khi bộ mẫu qua parity.
@@ -357,29 +382,33 @@ Số story: tiếp nối số lớn nhất đang dùng trong repo là 063 (`docs
 
 ### 11.1 Đường găng
 
+(replan 2026-12-10)
+
 ```
-M0:  064 (SDK ↔ LiteLLM, cấu hình máy) ──[ĐIỂM DỪNG: G3/G4 fail → dừng, trình user]──▶ 065 (khoá phiên, vận hành Windows)
-                                    │                                                        │
-M1:                                 ├─▶ 066 (tách ai-core + provider claude-cli) ───────────┼─▶ 069 (provider agent-sdk) ─▶ 070 (lệnh parity bộ mẫu) ─▶ 071 (radio SDK/CLI) ═▶ [cổng dùng thật M1]
-                                    └─▶ 067 (kho bí mật AI: key + base URL) ─▶ 068 (trang Cài đặt AI) ──────────────────┘                      └─▶ 072 (kiểm môi trường)
-                                                                                                                         ══▶ [M1 xong]
-M2a: [cổng duyệt M2a] ─▶ 073 (key member) ─▶ 075 (pool, góp key) ─▶ 076 (chủ key trên job) ─▶ 077 (suất chạy, trần) ─▶ 078 (lỗi key, toast) ─▶ [M2a xong]
+M0:  064 (Messages API ↔ LiteLLM: header, /v1/messages, structured output, /v1/models, TLS) ──[ĐIỂM DỪNG: G4 fail hoặc không có /v1/messages]
+M1:  066 ✅ ─┬─▶ 069 (provider anthropic-api) ─▶ 070 (parity bộ mẫu) ─▶ 071 (radio API/CLI) ─▶ 072 (diagnose --scheduler, TLS) ═▶ [cổng dùng thật M1] ══▶ [M1 xong]
+     064 ────┴─▶ 067 (kho bí mật AI: key + base URL + model theo key) ─▶ 068 (trang Cài đặt AI) ──▲ (vào 071)
+M2a: [cổng duyệt M2a] ─▶ 073 (key member) ─▶ 075 (pool, góp key) ─▶ 076 (chủ key trên job) ─▶ 077 (suất chạy, trần = số lần gọi đồng thời) ─▶ 078 (lỗi key, toast) ─▶ [M2a xong]
                               └─▶ 074 (hướng dẫn Markdown)            └─▶ 079 (member góp key được Dịch, xem job của key mình)
 M2b: [cổng duyệt M2b] ─▶ 080 (slot chỉnh được) · 081 (dự phòng key admin theo project)
 ```
 
-Đường găng: **064 → 065 → 069 → 070 → 071** (M1); **073 → 075 → 076 → 077 → 078** (M2a). 066 không phụ thuộc kết quả spike, chạy **song song M0** (GATE 3); nếu M0 fail, port vẫn dùng cho đường gọi API thuần. 067/068 chạy song song với 065 sau điểm dừng của 064.
+Đường găng: **064 → 069 → 070 → 071 → 072** (M1); **073 → 075 → 076 → 077 → 078** (M2a). 066 ✅. 067 → 068 chạy song song với 069 sau điểm dừng của 064; 069 chỉ cần kết quả G17 của 064. 072 kéo lên trước cổng dùng thật M1 vì nhận phần kiểm Task Scheduler (G18) của 065 đã bỏ. Bản cũ (theo Agent SDK): 064 → 065 → 069 → 070 → 071.
 
 ### 11.2 M0 — Spike trên máy công ty
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 064 | Spike SDK ↔ LiteLLM + cấu hình máy: lệnh chẩn đoán (kiểu `github-check`) gọi LiteLLM https bằng virtual key admin qua Agent SDK; biến nào dùng được (`ANTHROPIC_AUTH_TOKEN`/`ANTHROPIC_API_KEY`); settings user/managed có đè hoặc chặn `env` không, `settingSources: []` còn chạy không (G2, G3); danh sách model Claude (G4). In mã + số đếm, không in key, URL đầy đủ hay nội dung. Kết quả ghi vào một file mới trong `docs/spikes/` | AI (spike) | – | M | – |
-| 065 | Spike khoá phiên + vận hành Windows: message khởi tạo phiên với bộ tuỳ chọn khoá (tool, MCP, file phiên, `CLAUDE.md`, hook có chạy không; G1, G7); chạy dưới Task Scheduler (G5); `pnpm install --frozen-lockfile` với gói native hoặc `pathToClaudeCodeExecutable` (G6); huỷ giữa chừng (G10); lỗi 401/429/URL sai trông thế nào (G8); RAM/CPU một process khi dịch (P4) | AI (spike) | – | M | 064 |
+| 064 | (replan 2026-12-10) Spike Messages API ↔ LiteLLM: lệnh chẩn đoán `litellm-check` (kiểu `github-check`) gọi LiteLLM https bằng virtual key admin, không qua Agent SDK: header nào dùng được (`x-api-key` hay `Authorization: Bearer`; G2'); có `/v1/messages` không, một lần gọi ngắn với model admin nhập; structured output `output_config.format` có qua LiteLLM không, rồi thử JSON qua prompt (G17); danh sách model `GET /v1/models`, không tốn token (G4); TLS/CA/proxy của Node, lỗi phân loại kèm gợi ý cấu hình (G18); lỗi rẻ: token giả → 401, URL sai → không tới được. Bỏ G3 và phép thử mồi. In mã + số đếm, không in key, URL đầy đủ hay nội dung. Kết quả ghi vào một file mới trong `docs/spikes/` (tên trung tính, vd. `litellm-messages-api.md`). Dùng lại được từ bản WIP đã revert (`fd1e837`): đầu vào argv/hỏi ẩn/kiểm base URL, băm URL, dòng kết quả, model của gateway, khung phán quyết | AI (spike) | – | M | – |
+| ~~065~~ | **bỏ (replan 2026-12-10).** Khoá phiên (G1, G7), gói native (G6), cây process (G11), RAM/CPU (P4) hết đối tượng khi không còn process Claude Code. Phần còn giá trị: lỗi 401/URL sai → 064; 429/hết budget, huỷ, timeout, retry → 069 (unit test); chạy dưới Task Scheduler (thu về TLS/proxy, G18) → 072 | – | – | – | – |
 
-**Điểm dừng sau 064:** G3 fail (managed settings ghim đích hoặc ép kiểu đăng nhập) hoặc G4 fail (không có model Claude) → dừng epic, trình user hai lựa chọn ở 10.1 (provider API thuần trên cùng port, hoặc giữ `claude -p` và làm M2 bằng `env` theo lần gọi). G2 fail do cấu hình LiteLLM → nhờ bên vận hành LiteLLM, chưa dừng.
+**Điểm dừng sau 064 (replan 2026-12-10):**
+- **Dừng epic** khi G4 fail (không có model Claude) hoặc LiteLLM không có `/v1/messages` → trình user: provider khác trên cùng port (endpoint OpenAI-compatible của LiteLLM) hoặc giữ `claude -p`.
+- **Chưa dừng** khi G2' fail do cấu hình LiteLLM → nhờ bên vận hành LiteLLM.
+- **Chưa dừng** khi G17 fail → JSON qua prompt + zod là cách chính của 069 (đã chốt), vẫn báo bên vận hành.
+- **Chưa dừng** khi G18 fail → sửa cấu hình CA/proxy theo gợi ý của lệnh, ghi vào hướng dẫn vận hành.
 
-**Xong khi:** file spike ghi đủ kết quả G1–G8 + số đo RAM/CPU; mục kiểm SDK trong `diagnose` chạy được ở terminal và `--scheduler` trên máy công ty; có danh sách bộ tuỳ chọn SDK bắt buộc (đầu vào cho 069 và ADR).
+**Xong khi (replan 2026-12-10):** file spike ghi đủ kết quả G2', `/v1/messages`, G17, G4, G18 + hai lỗi rẻ; lệnh chạy được ở terminal trên máy công ty; quyết định đi tiếp/dừng ghi vào Nhật ký; có đầu vào cho 067 (kiểu header), 069 (structured output hay JSON qua prompt) và 068 (danh sách model).
 
 **Cổng dùng thật:** không có (spike). Đầu ra là quyết định đi tiếp hay dừng.
 
@@ -388,14 +417,14 @@ M2b: [cổng duyệt M2b] ─▶ 080 (slot chỉnh được) · 081 (dự phòng
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
 | 066 | Tách `packages/ai-core`: port "một lần gọi có cấu trúc" (system prompt, nội dung, JSON schema, timeout, huỷ, credential tuỳ chọn) + provider `claude-cli` (dời runner, cấu hình CLI, fake); `core-translate` re-export API cũ, `ClaudeCliTranslator` đi qua port; bộ test hợp đồng chạy với fake; **không đổi hành vi**; sửa luật "luôn qua `runClaudeCli`" trong `CLAUDE.md` thành "qua AI core" | AI core (mới) / Translation | – | M | – (song song M0, GATE 3) |
-| 067 | Kho bí mật AI phía app: lưu virtual key + base URL **của app** (admin), mã hoá khi lưu, khoá chủ ngoài `app.db` và `backups\`, mất khoá chủ → "cần nhập lại"; base URL kiểm hợp lệ (https, URL tuyệt đối, không user:pass, không query/fragment); API chỉ trả dạng che; key/URL không vào log, `/status`, thông báo lỗi. Hiện thực phần lõi của platform 035 cho admin | Identity & Access / AI (phía app) | – | M | 064 |
-| 068 | Trang **Cài đặt AI** trong khu Quản trị (chỉ admin): nhập/thay/xoá key, đặt base URL, nút kiểm thử (gọi qua provider, chỉ trả mã phân loại), hiện dạng che | Quản trị (UI) | có | S | 067 |
-| 069 | Provider `agent-sdk` trong `ai-core` (subpath hoặc dependency tuỳ chọn để tool dịch chat không bị kéo theo): bộ tuỳ chọn khoá bắt buộc từ 065, credential + base URL theo từng lần gọi qua `env`, structured output, timeout/huỷ, lỗi phân loại (key sai, hết hạn mức, proxy không tới, output sai); test bằng `query` tiêm vào; qua bộ test hợp đồng; test tự động khẳng định phiên chỉ có công cụ structured output (T5) | AI core | – | M | 066, 065 |
+| 067 | Kho bí mật AI phía app: lưu virtual key + base URL **của app** (admin) + (replan 2026-12-10) **model theo key** và kiểu header theo kết quả G2' của 064, mã hoá khi lưu, khoá chủ ngoài `app.db` và `backups\`, mất khoá chủ → "cần nhập lại"; base URL kiểm hợp lệ (https, URL tuyệt đối, không user:pass, không query/fragment); API chỉ trả dạng che; key/URL không vào log, `/status`, thông báo lỗi. Hiện thực phần lõi của platform 035 cho admin | Identity & Access / AI (phía app) | – | M | 064 |
+| 068 | Trang **Cài đặt AI** trong khu Quản trị (chỉ admin): nhập/thay/xoá key, đặt base URL, nút kiểm thử (gọi qua provider, chỉ trả mã phân loại), hiện dạng che; (replan 2026-12-10) ô model gợi ý từ `GET /v1/models` + cho gõ tay, kiểm thử bằng `/v1/models` (không tốn token), một lần gọi ngắn là tuỳ chọn | Quản trị (UI) | có | S | 067 |
+| 069 | (replan 2026-12-10) Provider **`anthropic-api`** trong `ai-core`, entry phụ `@app/ai-core/anthropic-api`, `@anthropic-ai/sdk` là peer optional (tool dịch chat không bị kéo theo): `baseURL` + key + model theo từng lần gọi (port nới thêm `model`, cộng thêm không phá, ADR-0039 mục 4); JSON qua prompt + zod là cách chính nếu G17 fail, structured output `output_config.format` nếu G17 qua; **không** dùng forced `tool_choice`; timeout/`maxRetries` tường minh; `AbortSignal` → `aborted`; lỗi có kiểu → lý do mới của `AiCallFailure` (key sai, hết hạn mức/429, không tới được, output sai); test bằng `fetch` tiêm vào client, không mạng; qua bộ test hợp đồng; T5 = test request body không có `tools`/`tool_choice`, key/URL không vào log/lỗi. (Bản cũ: provider `agent-sdk` với bộ tuỳ chọn khoá từ 065) | AI core | – | S–M | 066, 064 |
 | 070 | Lệnh so sánh parity trên bộ mẫu (kiểu `translate-issue`): chạy cả hai provider trên thư mục issue mẫu ở máy local, cùng kiểm tra chặt của adapter, xuất báo cáo cạnh nhau cho admin chấm (T1) + số lỗi/độ trễ (T2, T3); dữ liệu không ra khỏi máy ngoài lần gọi LiteLLM | Translation (CLI) | – | M | 069, 067 |
-| 071 | **Radio SDK/CLI** trên trang Cài đặt AI (setting cấp app, chỉ admin): composition root chọn provider dịch theo setting **cho mỗi job mới**, job đang chạy chạy nốt; mặc định CLI; chọn SDK khi kho chưa có key hợp lệ → từ chối kèm lý do; log `[translate]` ghi provider; quyết định khoá cache (`EngineVersion`) theo provider; cập nhật hướng dẫn tool translator + vận hành | Translation (phía app) / Quản trị (UI) | có | M | 069, 068 |
-| 072 | Kiểm môi trường biết provider: `diagnose` (kể cả `--scheduler`), trang Tình trạng (009) và bước kiểm của wizard (013b) hiện provider đang chọn và kiểm provider đó (SDK: gọi thử LiteLLM; CLI: như cũ), không in key/URL đầy đủ | Operations | có | M | 071 |
+| 071 | **Radio SDK/CLI** (replan 2026-12-10: nhãn "API (LiteLLM)" / "Claude CLI", giá trị `anthropic-api` / `claude-cli`; khoá cache gồm provider **và model**, G16) trên trang Cài đặt AI (setting cấp app, chỉ admin): composition root chọn provider dịch theo setting **cho mỗi job mới**, job đang chạy chạy nốt; mặc định CLI; chọn SDK khi kho chưa có key hợp lệ → từ chối kèm lý do; log `[translate]` ghi provider; quyết định khoá cache (`EngineVersion`) theo provider; cập nhật hướng dẫn tool translator + vận hành | Translation (phía app) / Quản trị (UI) | có | M | 069, 068 |
+| 072 | Kiểm môi trường biết provider: `diagnose` (kể cả `--scheduler`), trang Tình trạng (009) và bước kiểm của wizard (013b) hiện provider đang chọn và kiểm provider đó (SDK: gọi thử LiteLLM; CLI: như cũ), không in key/URL đầy đủ. (replan 2026-12-10) **Kéo lên trước cổng dùng thật M1**; nhận phần Task Scheduler của 065: mục `anthropic-api` gọi HTTPS tới LiteLLM trong ngữ cảnh Task Scheduler, phân loại TLS/CA/proxy (G18, T4); phần wizard vẫn cắt được | Operations | có | M | 071 |
 
-**Cổng dùng thật (M1):** 070 chạy trên bộ mẫu và đạt ngưỡng T1 → admin bật radio SDK cho dịch thật; quay về CLI bằng radio nếu thấy lạ.
+**Cổng dùng thật (M1):** 070 chạy trên bộ mẫu và đạt ngưỡng T1, (replan 2026-12-10) `diagnose --scheduler` qua với provider `anthropic-api` (072) → admin bật radio "API (LiteLLM)" cho dịch thật; quay về "Claude CLI" bằng radio nếu thấy lạ.
 
 **Xong khi:** T1–T8 đạt ngưỡng user điền; radio đổi hai chiều không cần khởi động lại, job đang chạy không bị cắt; tool dịch chat chạy với `core-translate` mới không sửa code; `pnpm verify` xanh không gọi AI thật; key và base URL không tìm thấy dạng rõ trong `app.db`, bản sao lưu, log, `/status`, thông báo lỗi, response API.
 
@@ -409,7 +438,7 @@ M2b: [cổng duyệt M2b] ─▶ 080 (slot chỉnh được) · 081 (dự phòng
 | 074 | Hướng dẫn lấy key bằng Markdown: admin gõ tay trong khu Quản trị hoặc import file `.md` (chỉ `.md`, UTF-8, giới hạn […] KB, kiểm ở server); member đọc ngay trên trang Tài khoản qua renderer dùng chung (ADR-0014); chỉ người đã đăng nhập xem được | Quản trị + Identity & Access (UI) | có | M | 073 |
 | 075 | Pool key theo project: member góp key vào project được cấp với **đồng ý rõ ràng** (key trả tiền cho bản dịch dùng chung của project), ghi ai/lúc nào; rút lại được; mất quyền project hoặc xoá key → rút khỏi pool, job đang chạy chạy nốt | AI / Identity & Access | có | M | 073 |
 | 076 | Chủ key trên job (migration mới): job dịch (poll hoặc Dịch tay) chọn key khoẻ trong pool theo lượt; issue thuộc nhiều project lấy key từ project đầu tiên có key khoẻ theo thứ tự cố định; một key cho mọi lần gọi con của job; trúng cache không tiêu key | Translation (phía app) | – | M | 075 |
-| 077 | Suất chạy: mỗi key 1 slot; concurrency của project = số key khoẻ; trần toàn máy (theo số đo 065) thắng; xếp lượt giữa các project để project ít key không bị đói | Translation (phía app) | – | M | 076 |
+| 077 | Suất chạy: mỗi key 1 slot; concurrency của project = số key khoẻ; trần toàn máy thắng — (replan 2026-12-10) trần = **số lần gọi đồng thời tối đa** do admin đặt, mặc định thấp (rpm/tpm của LiteLLM chưa biết), không còn theo số đo RAM/CPU của 065; xếp lượt giữa các project để project ít key không bị đói | Translation (phía app) | – | M | 076 |
 | 078 | Lỗi key tách khỏi lỗi job: 401/403 → key hỏng + báo chủ key; 429/hết budget → tạm nghỉ có thời hạn (mặc định admin đặt), job đổi key, **không** tính lượt thử; hết key khoẻ → job chờ + toast "issue mới, chưa dịch được" + trạng thái "pool không còn key khoẻ" cho admin và người góp key | Translation + Notification | có | M | 077 |
 | 079 | Member đã góp key vào pool của project được bấm **Dịch** ở project đó (đảo 031 có chủ ý; member chưa góp key vẫn như 031); người góp key xem được danh sách job đã tiêu key của mình (không xem `/queue`, giữ 061) | Tracking / Translation (UI) | có | M | 076 |
 
@@ -437,23 +466,23 @@ M2b: [cổng duyệt M2b] ─▶ 080 (slot chỉnh được) · 081 (dự phòng
 
 | Cắt được nếu cần ra sớm | Khi cắt thì |
 |---|---|
-| 072 phần wizard (013b) | Kiểm provider chỉ ở `diagnose` + Tình trạng |
+| 072 phần wizard (013b) | Kiểm provider chỉ ở `diagnose` + Tình trạng (phần `diagnose --scheduler` không cắt được, replan 2026-12-10) |
 | 074 hướng dẫn Markdown | Admin hướng dẫn member bằng tay; user đã yêu cầu tính năng này, chỉ cắt khi user đồng ý |
 | 080, 081 (cả M2b) | Mỗi key 1 slot; hết key thì chờ |
 | Chạy bóng theo mẫu (không đánh số) | Parity chỉ dựa vào bộ mẫu (070) + giai đoạn bật radio |
 | Báo cáo cạnh nhau đẹp trong 070 | Báo cáo dạng text/JSON thô |
 
-**Không nên cắt:** 064/065 (điểm dừng, bộ tuỳ chọn khoá); 067 (mã hoá key, GATE 1 mục 4); 070 (parity trước khi bật SDK, GATE 2); 071 (radio = cơ chế rollback, GATE 2); test T5 trong 069; đồng ý góp key trong 075; tách lỗi key khỏi lỗi job + toast trong 078 (GATE 1 lần 2 mục 5); xếp lượt giữa project trong 077.
+**Không nên cắt:** (replan 2026-12-10) 064 (điểm dừng; G17, G18); 067 (mã hoá key, GATE 1 mục 4); 070 (parity trước khi bật SDK, GATE 2; đo `bad_output` nếu dùng JSON qua prompt); 071 (radio = cơ chế rollback, GATE 2); test T5 (request body) trong 069; phần `diagnose --scheduler` của 072 (T4, G18); đồng ý góp key trong 075; tách lỗi key khỏi lỗi job + toast trong 078 (GATE 1 lần 2 mục 5); xếp lượt giữa project trong 077.
 
 ### 11.8 Checklist nghiệm thu epic
 
-- [ ] M0: file spike đủ G1–G8 + RAM/CPU; quyết định đi tiếp được ghi vào Nhật ký
-- [ ] `packages/ai-core` không import `apps/` hay `core-translate`; `core-translate` không import `apps/`; tool dịch chat không sửa code
-- [ ] Phiên SDK chỉ có công cụ structured output, không MCP, không file phiên, không `CLAUDE.md`/hook (test tự động)
+- [ ] M0 (replan 2026-12-10): file spike đủ G2', `/v1/messages`, G17, G4, G18 + lỗi 401/URL sai; quyết định đi tiếp được ghi vào Nhật ký
+- [ ] `packages/ai-core` không import `apps/` hay `core-translate`; `core-translate` không import `apps/`; tool dịch chat không sửa code và không bị kéo `@anthropic-ai/sdk` (entry phụ + peer optional)
+- [ ] (replan 2026-12-10) Request của provider `anthropic-api` không có `tools`/`tool_choice`; key/base URL không trong log, lỗi, `diagnostic` (test tự động)
 - [ ] Bộ mẫu qua parity (T1) trước lần đầu bật radio SDK
 - [ ] Radio SDK/CLI đổi tức thì, áp cho job mới, job đang chạy chạy nốt
 - [ ] Key và base URL: mã hoá khi lưu, dạng che trên UI/API, không trong log/`/status`/lỗi/bản sao lưu; mất khoá chủ → "cần nhập lại"
-- [ ] `pnpm verify` xanh không gọi AI thật; `diagnose --scheduler` qua với provider SDK
+- [ ] `pnpm verify` xanh không gọi AI thật; `diagnose --scheduler` qua với provider `anthropic-api` (gồm TLS/CA/proxy) trước cổng dùng thật M1
 - [ ] M2a: member góp key có đồng ý, rút được; job ghi chủ key; một key cho cả job; lỗi key không đốt lượt thử; toast "chưa dịch được"
 - [ ] M2a: issue nhiều project lấy key đúng thứ tự cố định; project ít key không bị đói
 - [ ] Hướng dẫn Markdown: chỉ `.md`, giới hạn kích thước, sanitize, chỉ người đăng nhập xem
@@ -479,10 +508,10 @@ Strategist **không** sửa các file này; đây chỉ là đề xuất.
 ### 11.10 ADR cần viết (khi làm story tương ứng)
 
 1. **AI core** (066): `packages/ai-core`, port và provider, `core-translate` re-export, quan hệ với tool dịch chat, luật thay ADR-0003.
-2. **Provider `agent-sdk`** (069): bộ tuỳ chọn khoá bắt buộc, credential theo lần gọi qua `env`, dependency tuỳ chọn, cách test không gọi AI thật.
+2. ~~**Provider `agent-sdk`** (069)~~ → (replan 2026-12-10) **Provider `anthropic-api`** (069): `@anthropic-ai/sdk` qua LiteLLM; credential + model theo lần gọi (nới port, bổ sung ADR-0039, không thay); structured output hay JSON qua prompt + zod; cấm forced `tool_choice`; timeout/retry tường minh; ánh xạ lỗi có kiểu → `AiCallFailure`; entry phụ `@app/ai-core/anthropic-api` + peer optional; TLS/CA/proxy; cách test không gọi AI thật (tiêm `fetch`). ADR-0039 chỉ nhắc `agent-sdk` như ví dụ → ghi chú, không superseded.
 3. **Kho bí mật AI + base URL** (067): mã hoá, khoá chủ, dạng che, quan hệ với sao lưu/rollback (ADR-0027), quan hệ với 035.
 4. **Chọn provider cấp app** (071): radio, áp cho job mới, khoá cache theo provider.
-5. **Pool key theo project** (trước 075/076): đồng ý góp key, chủ key trên job, quy tắc issue nhiều project, suất chạy + trần toàn máy, tách lỗi key khỏi lỗi job, hành vi khi radio = CLI.
+5. **Pool key theo project** (trước 075/076): đồng ý góp key, chủ key trên job, quy tắc issue nhiều project, suất chạy + trần toàn máy (replan 2026-12-10: số lần gọi đồng thời tối đa), tách lỗi key khỏi lỗi job, hành vi khi radio = CLI.
 
 ### 11.11 Câu hỏi cho GATE 3
 

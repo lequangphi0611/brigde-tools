@@ -173,31 +173,31 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 | 033 ✅ | (replan 2026-12-08) Màn Thành viên trong khu Quản trị: sửa tool/project từng member, khoá, đặt lại mật khẩu, sửa username GitHub, nhiều admin (không còn cắt được, làm trước 032); (replan 2026-12-09) lắp `ResetPassword`/`ListAccounts` (060) vào nhánh adapter thật | Identity & Access | có | M | 058, 060 |
 | 063 ✅ | (thêm 2026-12-09, user xem ảnh 033: UI chưa tối ưu) Màn Thành viên dạng bảng gọn: mỗi người một dòng (Username · Trạng thái · Quyền · Vào qua · Đăng nhập cuối · ⋯), thao tác qua menu ⋯, sửa quyền/khoá/đặt lại/sửa username mở trong panel hoặc hộp thoại, 720px chuyển thẻ; chừa chỗ cho nút nâng/hạ admin của 062; relock e2e 033 | Identity & Access | có | M | 033 |
 | 062 ✅ | (tách từ 033, 2026-12-09) Nhiều admin trên màn Thành viên: nâng/hạ admin, khoá và đặt lại mật khẩu cho admin khác, không hạ/khoá admin cuối chưa khoá, không tự hạ/khoá mình, log `ROLE_CHANGED`; làm trước 032 | Identity & Access | có | S–M | 033, 063 |
-| ~~034~~ | (replan 2026-12-09, GATE 4 claude-sdk-migration) **Thay bằng 064 + 066 + 069** của [epic claude-sdk-migration](epics/claude-sdk-migration.md): AI core trên Claude Agent SDK qua LiteLLM | AI | – | – | – |
+| ~~034~~ | (replan 2026-12-09, GATE 4 claude-sdk-migration) **Thay bằng 064 + 066 + 069** của [epic claude-sdk-migration](epics/claude-sdk-migration.md): AI core trên Messages API (`@anthropic-ai/sdk`) qua LiteLLM (replan 2026-12-10; trước đó: Claude Agent SDK) | AI | – | – | – |
 | ~~035~~ | (replan 2026-12-09, GATE 4 claude-sdk-migration) **Tách sang** 067/068 (kho key mã hoá + base URL https của app, admin) và 073 (key member) của [epic claude-sdk-migration](epics/claude-sdk-migration.md); bỏ "URL riêng của người dùng" | AI + Identity & Access | – | – | – |
 | 036–047 | Prompt-coach, xem roadmap của tool (member dùng cần thêm 059 và 032) | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, (replan 2026-12-09) 066, 069, 067 (member dùng: thêm 073) |
 
 
-## Epic claude-sdk-migration — AI core trên Claude Agent SDK (approved 2026-12-09)
+## Epic claude-sdk-migration — AI core trên Messages API (`@anthropic-ai/sdk`) qua LiteLLM (approved 2026-12-09, replan 2026-12-10)
 
-AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `agent-sdk` qua LiteLLM https), radio SDK/CLI cấp app, rồi key member + pool key theo project. Chi tiết, đường cắt, ADR: [epics/claude-sdk-migration.md](epics/claude-sdk-migration.md). Thay 034/035 của platform. Đường găng: 064 → 065 → 069 → 070 → 071 (M1); 073 → 075 → 076 → 077 → 078 (M2a); 066 song song M0.
+AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `anthropic-api` qua LiteLLM https), radio "API (LiteLLM)" / "Claude CLI" cấp app, rồi key member + pool key theo project. Chi tiết, đường cắt, ADR: [epics/claude-sdk-migration.md](epics/claude-sdk-migration.md). Thay 034/035 của platform. (replan 2026-12-10) Đổi provider từ Claude Agent SDK sang `@anthropic-ai/sdk`; 065 bỏ. Đường găng: 064 → 069 → 070 → 071 → 072 (M1); 073 → 075 → 076 → 077 → 078 (M2a); 067 → 068 song song 069.
 
 | # | Story | Mốc | Cỡ | Phụ thuộc |
 |---|---|---|---|---|
-| 064 | Spike SDK ↔ LiteLLM https bằng key admin; settings/managed settings có đè `env` không; model Claude có sẵn — **điểm dừng** nếu fail | M0 | M | – |
-| 065 | Spike khoá phiên, Task Scheduler, gói native, huỷ, phân loại lỗi, đo RAM/CPU (trần toàn máy) | M0 | M | 064 |
+| 064 | (replan 2026-12-10) Spike Messages API ↔ LiteLLM https bằng key admin, lệnh `litellm-check`: header (`x-api-key`/Bearer), `/v1/messages`, structured output qua LiteLLM, `/v1/models`, TLS/CA/proxy của Node, lỗi 401/URL sai — **điểm dừng** nếu không có model Claude hoặc không có `/v1/messages` | M0 | M | – |
+| ~~065~~ | **bỏ (replan 2026-12-10)**: hết đối tượng khi không còn process Claude Code; lỗi rẻ → 064, huỷ/timeout/429 → 069, Task Scheduler (TLS/proxy) → 072 | – | – | – |
 | 066 ✅ | Tách `packages/ai-core` + provider `claude-cli`, không đổi hành vi; đổi luật `runClaudeCli` | M1 | M | – (song song M0) |
-| 067 | Kho bí mật AI mã hoá: virtual key + base URL https của app | M1 | M | 064 |
-| 068 | Trang Cài đặt AI (admin): key, base URL, kiểm thử | M1 | S | 067 |
-| 069 | Provider `agent-sdk` với bộ tuỳ chọn khoá | M1 | M | 065, 066, 067 |
+| 067 | Kho bí mật AI mã hoá: virtual key + base URL https của app + model theo key (replan 2026-12-10) | M1 | M | 064 |
+| 068 | Trang Cài đặt AI (admin): key, base URL, model (gợi ý từ `/v1/models`), kiểm thử bằng `/v1/models` (replan 2026-12-10) | M1 | S | 067 |
+| 069 | (replan 2026-12-10) Provider `anthropic-api` (`@anthropic-ai/sdk`, entry phụ `@app/ai-core/anthropic-api`, peer optional): key + model theo lần gọi, JSON qua prompt + zod hoặc structured output, lỗi có kiểu, huỷ/timeout | M1 | S–M | 064, 066, 067 |
 | 070 | Lệnh so sánh parity hai provider trên bộ mẫu | M1 | S–M | 069 |
-| 071 | Radio SDK/CLI cấp app (admin), áp cho job mới — cơ chế rollback | M1 | S–M | 070, 068 |
-| 072 | `diagnose`, Tình trạng, wizard biết provider đang chọn | M1 | S | 071 |
+| 071 | Radio "API (LiteLLM)" / "Claude CLI" cấp app (admin), áp cho job mới — cơ chế rollback; khoá cache gồm provider + model (replan 2026-12-10) | M1 | S–M | 070, 068 |
+| 072 | `diagnose`, Tình trạng, wizard biết provider đang chọn; (replan 2026-12-10) kéo lên trước cổng dùng thật M1, `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | M1 | S–M | 071 |
 | 073 | Key member trên trang Tài khoản | M2a | M | 067, M1 |
 | 074 | Hướng dẫn lấy key bằng Markdown (gõ tay / import `.md`) | M2a | S–M | 073 |
 | 075 | Góp key vào pool project, đồng ý rõ ràng, rút lại được | M2a | M | 073 |
 | 076 | Chủ key trên job; issue nhiều project theo thứ tự cố định | M2a | M | 075 |
-| 077 | Mỗi key 1 slot, trần toàn máy, xếp lượt giữa project | M2a | M | 076, 065 |
+| 077 | Mỗi key 1 slot, trần toàn máy = số lần gọi đồng thời tối đa do admin đặt (replan 2026-12-10), xếp lượt giữa project | M2a | M | 076 |
 | 078 | Lỗi key tách khỏi lỗi job; toast "issue mới, chưa dịch được" | M2a | M | 077 |
 | 079 | Member đã góp key được Dịch; xem job đã tiêu key của mình | M2a | M | 078 |
 | 080 | Slot mỗi key do admin chỉnh | M2b | S | 077 |
