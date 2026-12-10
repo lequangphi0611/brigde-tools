@@ -1,4 +1,8 @@
+import type { Context } from "hono";
+import { z } from "zod";
 import type { DeleteAppAiKey, GetAiSettings, SaveAiBaseUrl, SaveAppAiKey } from "../../contexts/ai-secrets/application/ai-secrets.ts";
+import type { ApiRouter } from "../api-route.ts";
+import { currentUserOf } from "../identity/current-user.ts";
 
 /** Phần của `Deps` mà route Cài đặt AI dùng (067, D-6). */
 export interface AiSettingsApiDeps {
@@ -6,4 +10,60 @@ export interface AiSettingsApiDeps {
   readonly saveBaseUrl: SaveAiBaseUrl;
   readonly saveAppKey: SaveAppAiKey;
   readonly deleteAppKey: DeleteAppAiKey;
+}
+
+const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
+const appKeySchema = z.object({ token: z.string().optional(), model: z.string(), authHeader: z.enum(["bearer", "x-api-key"]).optional() }).strict();
+
+/**
+ * Route Cài đặt AI của khu Quản trị (067). Tool hệ thống `admin`. Chỉ trả dạng che; không response nào lặp lại giá trị đã gửi;
+ * JSON lỗi được bắt bằng `.catch` (không bao giờ tới `console.error`); mọi response có `Cache-Control: no-store`.
+ * Không log ở đây: use case ghi dòng `[ai-secrets]` (chỉ mã, `by=<userId>`).
+ */
+export function registerAiSettingsApi(api: ApiRouter, deps: AiSettingsApiDeps): void {
+  const base = "/api/admin/ai-settings";
+  const noStore = (c: Context): void => c.header("Cache-Control", "no-store");
+  const settings = (c: Context) => c.json(deps.getSettings.read());
+
+  api.route("GET", base, { tool: "admin", access: "read" }, (c: Context) => {
+    noStore(c);
+    return settings(c);
+  });
+
+  api.route("PUT", `${base}/base-url`, { tool: "admin", access: "write" }, async (c: Context) => {
+    noStore(c);
+    const user = currentUserOf(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    const parsed = baseUrlSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.saveBaseUrl.save(parsed.data.baseUrl, user.userId);
+    if (!result.ok) {
+      if (result.error === "invalid_base_url") return c.json({ error: "invalid_base_url", reason: result.reason }, 400);
+      return c.json({ error: "secret_store_unavailable" }, 500);
+    }
+    return settings(c);
+  });
+
+  api.route("PUT", `${base}/app-key`, { tool: "admin", access: "write" }, async (c: Context) => {
+    noStore(c);
+    const user = currentUserOf(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    const parsed = appKeySchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    const { token, model, authHeader } = parsed.data;
+    const result = deps.saveAppKey.save({ model, ...(token !== undefined ? { token } : {}), ...(authHeader !== undefined ? { authHeader } : {}) }, user.userId);
+    if (!result.ok) {
+      if (result.error === "secret_store_unavailable") return c.json({ error: "secret_store_unavailable" }, 500);
+      return c.json({ error: result.error }, 400);
+    }
+    return settings(c);
+  });
+
+  api.route("DELETE", `${base}/app-key`, { tool: "admin", access: "write" }, (c: Context) => {
+    noStore(c);
+    const user = currentUserOf(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    deps.deleteAppKey.delete(user.userId);
+    return settings(c);
+  });
 }
