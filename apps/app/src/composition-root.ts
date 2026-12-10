@@ -91,6 +91,16 @@ import type { IdentityApiDeps } from "./server/identity/identity-deps.ts";
 import { PushHub, SESSION_TOPIC } from "./server/push/push-hub.ts";
 import { pushHarness, type PushHarness } from "./test-harness/push.ts";
 import { HarnessNetwork } from "./test-harness/network.ts";
+import { aiSecretsHarness, type AiSecretsHarness } from "./test-harness/ai-secrets.ts";
+import type { AiCredentialSource } from "./contexts/ai-secrets/application/ai-credential-source.port.ts";
+import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
+import type { MasterKeyStore } from "./contexts/ai-secrets/application/master-key-store.port.ts";
+import { AesGcmSecretCipher } from "./contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.ts";
+import { baseUrlFingerprint } from "./contexts/ai-secrets/infrastructure/base-url-fingerprint.ts";
+import { FileMasterKeyStore } from "./contexts/ai-secrets/infrastructure/file-master-key-store.ts";
+import { InMemoryMasterKeyStore } from "./contexts/ai-secrets/infrastructure/in-memory-master-key-store.ts";
+import { SqliteAiSecretRepository } from "./contexts/ai-secrets/infrastructure/sqlite-ai-secret-repository.ts";
+import type { AiSettingsApiDeps } from "./server/ai/ai-settings-api.ts";
 import type { ChangeSignals } from "./shared/ports/change-signals.port.ts";
 import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/change-topics.ts";
 import { createPushResolver } from "./server/push/push-subject.ts";
@@ -177,6 +187,10 @@ export interface Deps extends TranslatorApiDeps {
   inviteSignup: InviteSignupApiDeps;
   /** Màn Thành viên của khu Quản trị (033). */
   members: MemberApiDeps;
+  /** Cài đặt AI của khu Quản trị (067): API admin của Kho bí mật AI. */
+  aiSettings: AiSettingsApiDeps;
+  /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
+  aiCredentials: AiCredentialSource;
   /** Trạm đẩy tín hiệu thay đổi (052): `GET /api/events`, nguồn tín hiệu đăng ký ở composition root. Lifecycle đóng mọi luồng khi tắt. */
   pushHub: PushHub;
   /** Số đo request `/api/*` (052, D-10). */
@@ -227,6 +241,8 @@ export interface Deps extends TranslatorApiDeps {
     identity: IdentityHarness;
     /** Luồng đẩy (052, D-9): `/__test__/push/*`, cờ từ chối, tự phát của route harness. */
     push: PushHarness;
+    /** Khoá chủ giả của Kho bí mật AI (067). */
+    aiSecrets: AiSecretsHarness;
     /** Chế độ mạng giả (032, D-7): đổi allowlist + địa chỉ chia sẻ, không đổi bind. */
     network: HarnessNetwork;
   };
@@ -368,6 +384,22 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
   return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
 }
 
+/** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác `MasterKeyStore` (file thật hay trong bộ nhớ). */
+function wireAiSecrets(w: { storage: Database; clock: Clock; masterKeys: MasterKeyStore; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState } {
+  const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: new AesGcmSecretCipher(w.masterKeys), clock: w.clock, log: w.log };
+  const credentials = new ResolveAiCredential(deps);
+  return {
+    api: {
+      getSettings: new GetAiSettings(deps, baseUrlFingerprint),
+      saveBaseUrl: new SaveAiBaseUrl(deps),
+      saveAppKey: new SaveAppAiKey(deps),
+      deleteAppKey: new DeleteAppAiKey(deps),
+    },
+    credentials,
+    readState: new ReadAiSecretsState(deps),
+  };
+}
+
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
 export const FAKE_GH_HOST = "ghes.example";
 
@@ -388,6 +420,8 @@ export interface RealWiring {
   config: AppConfig;
   /** Đã mở bằng `openAppStorage(<dataDir>/app.db)`; `Deps.storage` giữ đúng handle này. */
   storage: Database;
+  /** Thư mục dữ liệu (đã resolve): chỗ của `secrets/ai-master.key` (067). Bỏ trống (test) → khoá chủ trong bộ nhớ. */
+  dataDir?: string;
   /** Mặc định `console.log`. */
   log?: (line: string) => void;
   /** Đường dẫn file log hiển thị ở trang tình trạng (009 Phần B); bỏ trống thì `null`. */
@@ -644,6 +678,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
+    const aiMasterKeys = new InMemoryMasterKeyStore();
+    const aiSecrets = wireAiSecrets({ storage, clock, masterKeys: aiMasterKeys, log: () => {} });
     const push = buildPush(pushHub, wiredIdentity.api);
     return {
       identity: wiredIdentity.api,
@@ -653,6 +689,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       invites: wiredIdentity.invites,
       inviteSignup: wiredIdentity.inviteSignup,
       members: wiredIdentity.members,
+      aiSettings: aiSecrets.api,
+      aiCredentials: aiSecrets.credentials,
       buildInfo: () => harnessBuildInfo.get(),
       translator,
       github,
@@ -674,7 +712,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), network: harnessNetwork },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys), network: harnessNetwork },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -746,6 +784,12 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), port, log,
     trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode,
   });
+  // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/). Không có dataDir (test) → khoá chủ trong bộ nhớ.
+  const aiSecrets = wireAiSecrets({
+    storage, clock, log,
+    masterKeys: real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : new InMemoryMasterKeyStore(),
+  });
+  if (real.dataDir) aiSecrets.readState.run(); // dòng STATE chỉ ở chạy thật (có dataDir), để test dựng nhánh thật không mang thêm dòng
   const scheduler = new PollScheduler({
     // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
     runRound: async () => {
@@ -772,6 +816,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     invites: wiredIdentity.invites,
     inviteSignup: wiredIdentity.inviteSignup,
     members: wiredIdentity.members,
+    aiSettings: aiSecrets.api,
+    aiCredentials: aiSecrets.credentials,
     buildInfo: () => buildInfo,
     translator,
     github,
