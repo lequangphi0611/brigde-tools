@@ -46,7 +46,7 @@ async function requestAs(playwright: Playwright, harness: Harness, baseURL: stri
   return playwright.request.newContext({ baseURL, extraHTTPHeaders: { cookie: `${s.cookieName}=${s.token}`, origin: baseURL } });
 }
 
-test("AC-1 Chưa cấu hình gì", async ({ context }) => {
+test("AC-1 Chưa cấu hình gì", async ({ context , harness }) => {
   const { res, json } = await view(context.request);
   expect(json).toEqual({ baseUrl: { state: "not_set" }, appKey: { state: "not_set" } });
   expect(res.headers()["cache-control"]).toContain("no-store");
@@ -107,7 +107,7 @@ test("AC-4 Lưu key của app lần đầu với model tên tuỳ ý", async ({ 
   expectNoSecrets((await view(context.request)).text);
 });
 
-test("AC-5 Token sai dạng bị từ chối, không lưu", async ({ context }) => {
+test("AC-5 Token sai dạng bị từ chối, không lưu", async ({ context , harness }) => {
   const api = context.request;
   const bad = ["short", "sk-abc def0123456789", "sk-abc\r\nX-Evil: 1", "sk-ｋｅｙ0123456789", `sk-${"a".repeat(510)}`];
   for (const token of bad) {
@@ -120,7 +120,7 @@ test("AC-5 Token sai dạng bị từ chối, không lưu", async ({ context }) 
   expect((await view(api)).json.appKey).toEqual({ state: "not_set" });
 });
 
-test("AC-6 Model sai dạng bị từ chối", async ({ context }) => {
+test("AC-6 Model sai dạng bị từ chối", async ({ context , harness }) => {
   const api = context.request;
   for (const model of ["", "   ", "m".repeat(201), "a\u0000b"]) {
     const res = await putKey(api, { token: TOKEN, model });
@@ -132,7 +132,7 @@ test("AC-6 Model sai dạng bị từ chối", async ({ context }) => {
   expect((await view(api)).json.appKey).toEqual({ state: "not_set" });
 });
 
-test("AC-7 Thay key, đổi model và kiểu header", async ({ context }) => {
+test("AC-7 Thay key, đổi model và kiểu header", async ({ context , harness }) => {
   const api = context.request;
   expect((await putKey(api, { token: TOKEN, model: "m1" })).status()).toBe(200);
 
@@ -148,7 +148,7 @@ test("AC-7 Thay key, đổi model và kiểu header", async ({ context }) => {
   expect((await view(api)).json.appKey).toMatchObject({ masked: "sk-…QRST", authHeader: "x-api-key" });
 });
 
-test("AC-8 Cần token khi chưa có key dùng được", async ({ context }) => {
+test("AC-8 Cần token khi chưa có key dùng được", async ({ context , harness }) => {
   const api = context.request;
   const res = await putKey(api, { model: "m1" });
   expect(res.status()).toBe(400);
@@ -156,7 +156,7 @@ test("AC-8 Cần token khi chưa có key dùng được", async ({ context }) =>
   expect((await view(api)).json.appKey).toEqual({ state: "not_set" });
 });
 
-test("AC-9 Xoá key", async ({ context }) => {
+test("AC-9 Xoá key", async ({ context , harness }) => {
   const api = context.request;
   const urlView = (await (await putBaseUrl(api, URL_)).json()).baseUrl;
   expect((await putKey(api, { token: TOKEN, model: "m1" })).status()).toBe(200);
@@ -201,7 +201,7 @@ test("AC-10 Chỉ admin", async ({ context, harness, playwright, baseURL }) => {
   await anon.dispose();
 });
 
-test("AC-11 Body hỏng không lộ, không 500", async ({ context }) => {
+test("AC-11 Body hỏng không lộ, không 500", async ({ context , harness }) => {
   const api = context.request;
   const responses = [
     await sendRaw(api, "/app-key", `{"token":"${TOKEN}"`),
@@ -260,7 +260,7 @@ test("AC-12 (khoá chủ hỏng) cũng cần nhập lại", async ({ context, ha
   expect(json.appKey.state).toBe("needs_reentry");
 });
 
-test("AC-18 Không lộ qua các response khác", async ({ context }) => {
+test("AC-18 Không lộ qua các response khác", async ({ context , harness }) => {
   const api = context.request;
   expect((await putBaseUrl(api, URL_)).status()).toBe(200);
   expect((await putKey(api, { token: TOKEN, model: MODEL })).status()).toBe(200);
