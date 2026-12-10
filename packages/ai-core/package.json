@@ -6,8 +6,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing.ts",
-    "./agent-sdk": "./src/agent-sdk.ts"
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -15,16 +14,5 @@
   },
   "dependencies": {
     "zod": "^4.1.0"
-  },
-  "peerDependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.337"
-  },
-  "peerDependenciesMeta": {
-    "@anthropic-ai/claude-agent-sdk": {
-      "optional": true
-    }
-  },
-  "devDependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.337"
   }
 }
