@@ -1,6 +1,6 @@
 # Lộ trình — Worklog Assistant
 
-- Trạng thái: draft (chờ GATE 3)
+- Trạng thái: approved (GATE 3, 2026-12-10)
 - Ngày: 2026-12-10
 - Vision, phạm vi, phương án: [vision.md](vision.md) (GATE 2: Hướng C điều chỉnh, context B2, kho bí mật xuống kernel)
 
@@ -10,6 +10,7 @@
 |---|---|---|
 | 2026-12-10 | GATE 2: thứ tự **đọc trước → ghi bằng AI ngay**, không có bước bảng nhập tay thuần riêng; sau đó Cải thiện bằng AI, học từ lần sửa, share/copy (đều trong MVP); bộ rule có phiên bản trước AI nháp; context `logging-rules` + `worklog`; story platform S dời kho bí mật 067 xuống kernel trước story kết nối Jira; mọi ghi Jira có hộp xác nhận; M0 spike Jira bắt buộc đầu tiên, output chỉ mã/số đếm | user |
 | 2026-12-10 | Số story từ **083** (064–082 đã dùng ở epic claude-sdk-migration, branch `origin/claude/jolly-gates-8ges7d`) | user |
+| 2026-12-10 | GATE 3 duyệt: (1) badge đếm ngày thiếu từ ngày người dùng kết nối Jira, không lùi quá tháng trước (tháng hiện tại + tháng trước); lịch vẫn xem được mọi tháng. (2) **Không** bắt đầu M0/M1 sớm: cả roadmap (kể cả M0) bắt đầu **sau khi 069 + 073 xong** (cổng bắt đầu chung) | user |
 
 ## Nguyên tắc sắp xếp
 
@@ -29,7 +30,7 @@ Không ghi ngày. Tool này chưa có Workflow log nên chưa có số liệu t�
 | claude-sdk-migration **069** (provider `anthropic-api`) + **073** (key member theo tài khoản) | Gọi AI bằng key của người đang dùng, JSON theo schema | 093 |
 | Platform 052 (SSE tín hiệu thay đổi) | Badge cập nhật không cần tải lại (không bắt buộc: thiếu thì poll chậm) | 090 |
 
-Giả định của user: AI core (069 + 073) đã ổn khi roadmap này bắt đầu. M0 và M1 **không cần AI**, chỉ M2 trở đi cần (xem Câu hỏi cho GATE 3, câu 2).
+**Cổng bắt đầu (GATE 3):** cả roadmap, kể cả M0, bắt đầu **sau khi 069 + 073 xong** (user chốt, dù M0/M1 không cần AI). Giả định của user: AI core đã ổn lúc đó.
 
 ## Đường găng
 
@@ -81,7 +82,7 @@ M3:  096 (Cải thiện bằng AI) ─▶ 097 (học từ lần sửa) ─▶ 09
 | 087 | **Kết nối Jira bằng PAT:** ô nhập kiểu password; khuyến nghị PAT hạn ngắn; câu chữ đã chốt ("Token được mã hoá khi lưu. Admin server cam kết không truy cập token của bạn."); kiểm thử; lưu qua kho kernel (085); sau khi lưu chỉ hiện dạng che, có Thay/Xoá. Lần lưu đầu gọi `myself` → **liên kết định danh Jira** cố định với tài khoản app; **một định danh chỉ một tài khoản**; token của người Jira khác bị từ chối. Admin gỡ liên kết trên màn quản trị của tool. Token hết hạn hoặc bị thu hồi (401) → trạng thái "cần nhập lại", không retry vô hạn. Mất khoá chủ cũng → cần nhập lại, liên kết giữ nguyên. Log `[jira]` chỉ mã, không token. Trình duyệt không bao giờ gửi token hay username Jira | `worklog` | có | M | 085, 086 |
 | 088 | **Worklog của tôi theo ngày:** đọc mọi worklog của người đang dùng (gồm log tay) cho một ngày / một khoảng, theo cách M0 đo được là chạy nổi (GZ3); ngày theo **giờ VN** (cách xử lý ranh giới theo kết quả GZ4); trang "Hôm nay" (và chọn ngày) hiện tổng giờ + danh sách worklog (ticket, giờ, link Jira); làm mới khi mở trang. Có cache hay không do analyst chốt theo số đo, và **Jira luôn là nguồn sự thật** | `worklog` | có | M | 087 |
 | 089 | **Lịch tuần/tháng:** mỗi ngày một tổng; **ngày thiếu** = ngày làm việc (T2–T6, không tương lai, không phải ngày nghỉ) có tổng < 7h; người dùng tự đánh dấu / bỏ đánh dấu **ngày nghỉ**; bấm một ngày → trang ngày của 088 | `worklog` | có | M | 088 |
-| 090 | **Nhắc:** badge trên mục sidebar của tool đếm số ngày thiếu (khoảng tính theo GATE 3, câu 1); khi có ngày thiếu, **tiêu đề tab nhấp nháy** (vd "(2) Thiếu log"); **banner trong trang** tới giờ mỗi người tự đặt (nhiều mốc, vd 17:30 và 09:00); Web Notification chỉ tự bật khi origin an toàn (admin qua `localhost`), không xin quyền trên HTTP. Cập nhật qua SSE (052) nếu có, không thì poll chậm | `worklog` + shell (badge) | có | M | 089 |
+| 090 | **Nhắc:** badge trên mục sidebar của tool đếm số ngày thiếu (từ ngày kết nối Jira, không lùi quá tháng trước — GATE 3); khi có ngày thiếu, **tiêu đề tab nhấp nháy** (vd "(2) Thiếu log"); **banner trong trang** tới giờ mỗi người tự đặt (nhiều mốc, vd 17:30 và 09:00); Web Notification chỉ tự bật khi origin an toàn (admin qua `localhost`), không xin quyền trên HTTP. Cập nhật qua SSE (052) nếu có, không thì poll chậm | `worklog` + shell (badge) | có | M | 089 |
 
 **Xong khi:**
 - Một member thật kết nối PAT; token của người khác bị từ chối; token không xuất hiện trong `app.db` dạng rõ, log, response, lỗi.
@@ -203,7 +204,7 @@ M3:  096 (Cải thiện bằng AI) ─▶ 097 (học từ lần sửa) ─▶ 09
 - 097: số ví dụ tối đa; chọn ví dụ gần nhất hay giống nhất.
 - 098: chủ bộ rule xoá bộ đã share thì bản copy của người khác vẫn giữ (khuyến nghị: giữ).
 
-## Câu hỏi cho GATE 3
+## Quyết định GATE 3
 
-1. **Badge đếm ngày thiếu trong khoảng nào?** Log bù được mọi ngày quá khứ, nên không giới hạn thì mọi ngày trước khi dùng tool đều "thiếu". Khuyến nghị: từ ngày người dùng kết nối Jira, nhưng không quá tháng hiện tại + tháng trước; lịch vẫn xem được mọi tháng.
-2. **Cho M0 và M1 bắt đầu trước khi 069 + 073 xong không?** Hai mốc này không cần AI; chỉ 085 cần 067 merge. Khuyến nghị: có. M0 là spike trên máy công ty, kết quả sớm giúp quyết M1. M2 vẫn chờ 069 + 073.
+1. Badge đếm ngày thiếu từ ngày người dùng kết nối Jira, không lùi quá tháng trước (tháng hiện tại + tháng trước); lịch vẫn xem được mọi tháng.
+2. Cả roadmap bắt đầu sau khi 069 + 073 xong; không chạy M0/M1 trước.
