@@ -5,11 +5,13 @@
 - Nhánh: claude/jolly-gates-8ges7d · PR: gộp một PR cuối chiến dịch.
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi đã khoá ngoài quyền uỷ; spike 064/065 fail (G3/G4); tới mục user làm tay.
 
+**TẠM DỪNG 2026-12-10 (user):** user đang cân nhắc đổi provider sang `@anthropic-ai/sdk` (gọi API thuần). Nếu đổi → `/roadmap replan` sửa 064/065/069 trước khi resume; nếu giữ Agent SDK → `/feature resume 064`.
+
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 066 tách `packages/ai-core` + provider `claude-cli` | /feature | ✅ | dd21acc |
-| 2 | 064 lệnh chẩn đoán SDK ↔ LiteLLM (code + fake) | /feature | đang làm (implement) | |
+| 2 | 064 lệnh chẩn đoán SDK ↔ LiteLLM (code + fake) | /feature | **tạm dừng** (implement dở, 5 commit WIP, test xanh) | |
 | 3 | 065 spike khoá phiên / Task Scheduler / RAM-CPU (code) | /feature | chờ | |
 | ⏸ | user chạy 064 + 065 trên máy công ty, báo kết quả | tay | chờ | |
 | 4 | 067 kho key mã hoá + base URL https | /feature | chờ (cần kết quả 064) | |
