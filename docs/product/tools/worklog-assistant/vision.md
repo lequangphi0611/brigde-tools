@@ -1,10 +1,10 @@
 # Vision — Worklog Assistant (tool trong Bridge Tools)
 
-- Trạng thái: draft (GATE 1 duyệt; phương án chờ GATE 2)
+- Trạng thái: approved (GATE 2), roadmap chờ GATE 3 — lộ trình ở [roadmap.md](roadmap.md)
 - Ngày: 2026-12-10
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017: tool registry, `tools/<tool>/features`; ADR-0028: `<tool>` = `worklog-assistant` ở mọi nơi)
-- Phụ thuộc định hướng: AI core (034) + key theo người mã hoá (035) + đăng nhập/member (029–033, 058–063) + mở LAN (032) của epic `docs/product/epics/platform.md`. Giả định của user: 034/035 đã xong và ổn.
-- Số story: dự kiến bắt đầu từ **064** (số lớn nhất hiện có: 063, `docs/features/063-members-compact-table`).
+- Phụ thuộc định hướng: đăng nhập/member (029–033, 058–063) + mở LAN (032) của epic `docs/product/epics/platform.md`; AI core đã chuyển sang epic claude-sdk-migration (`epics/claude-sdk-migration.md`, trên branch `origin/claude/jolly-gates-8ges7d`, chưa merge): kho bí mật AI **067**, provider `anthropic-api` **069**, key member theo tài khoản **073** (thay cho 034/035 của platform). Giả định của user: 034/035 đã xong và ổn.
+- Số story: bắt đầu từ **083** (064–082 đã dùng ở epic claude-sdk-migration; số lớn nhất là 082 trên branch nói trên).
 
 ## Nhật ký quyết định
 
@@ -13,6 +13,7 @@
 | 2026-12-10 | Bước 0 (phỏng vấn BA): (1) **AI bot hỗ trợ log work**, tool tự đọc/ghi Jira bằng **Jira PAT cá nhân** (mỗi người tự tạo, bắt buộc để dùng), mã hoá như virtual key (cơ chế 035). (2) Jira **Server/DC nội bộ**, server Bridge Tools cùng mạng gọi được; PAT chỉ có từ Jira DC 8.14+ → kiểm bằng lệnh kiểu `github-check`/dòng `diagnose` **trước** tính năng. (3) Đầu vào MVP: **gõ/dán mô tả công việc trong ô chat**; gom dấu vết tự động để sau. (4) AI chỉ **soạn nháp** (chọn ticket + description theo format); **AI không tự ghi**; người dùng review, sửa, bấm "Log" → log hàng loạt; cộng giờ / kiểm 7h do **code**; mọi mã ticket phải kiểm tồn tại + quyền trên Jira trước khi cho log. (5) Hai kiểu dự án **[mẫu tham chiếu thay ở GATE 1]**: **A** log trên chính ticket Jira đang làm; **B** làm ở issue GHES, log vào ticket Jira "chỉ để log work" cố định của dự án (có thể theo loại việc: dev, họp…); có task chung (họp). Mỗi dòng nháp có hai trường tách biệt **ticket log** và **tham chiếu làm việc** (Jira key hoặc `repo#số` GHES); tham chiếu làm việc **bắt buộc** có trong description theo format, thiếu → chặn log. (6) **Bộ rule** = bảng ánh xạ có cấu trúc (dự án, kiểu A/B, ticket log mặc định, ticket theo loại việc, dấu hiệu nhận diện: tiền tố Jira, tên repo, từ khoá) + instruction văn xuôi (format comment, ngoại lệ); AI chỉ chọn ticket **trong bảng hoặc mã user gõ**; một người nhiều bộ rule; share tuỳ chọn cho **mọi member**, người nhận chỉ **copy** (bản chụp, không theo dõi gốc); không share ví dụ sửa và token. (7) **Học từ lần sửa** (cặp nháp AI → bản user sửa làm few-shot, riêng tư) **trong MVP**, xếp cuối MVP (user chốt dù được đề xuất để sau). (8) **Share rule trong MVP**. (9) Giờ: tối thiểu 7h/ngày, không trần; tổng ngày = worklog đã có trên Jira (kể cả log tay) + nháp; cảnh báo log trùng; cho log bù ngày quá khứ bất kỳ, không cho tương lai; lịch tuần/tháng đánh dấu ngày <7h; ngày theo **giờ VN**; T7/CN không tính thiếu; ngày nghỉ user tự đánh dấu; Jira khoá kỳ cũ → hiện lỗi Jira trả về theo dòng (không đoán). (10) Nhắc: **badge trên sidebar** đếm số ngày thiếu + **Web Notification** theo giờ mỗi người tự đặt (vd 17:30, 09:00 hôm sau), chỉ khi còn tab app mở; email/Teams sau MVP **[thay ở GATE 1]**. (11) Thước đo: 4 tuần liên tục không còn ngày làm việc <7h; log một ngày <3 phút; tỷ lệ dòng nháp giữ nguyên ticket tăng dần. (12) Sau MVP: gom dấu vết tự động, kênh nhắc ngoài, lịch nghỉ tự động, theo dõi bản gốc rule | user |
 | 2026-12-10 | GATE 1 (trả lời 5 câu mở): (1) **Bỏ HTTPS khỏi lộ trình này.** Thay quyết định 10: nhắc MVP = **badge** số ngày thiếu + **tiêu đề tab nhấp nháy** (vd "(2) Thiếu log") + **banner trong trang** tới giờ đã đặt; Web Notification chỉ tự bật khi origin an toàn (admin qua `localhost`). (2) Công ty log bằng **Jira lõi** (nút Log work mặc định), không Tempo/plugin; khoá kỳ (nếu có) chỉ hiển thị lỗi Jira trả về. (3) PAT: LAN công ty, không có quy định riêng → **được phép** (user xác nhận). Biện pháp MVP: khuyến nghị PAT hạn ngắn trên form; mã hoá khi lưu; token không xuất hiện trong log/response/lỗi; nút Thay/Xoá; server chỉ gọi danh sách endpoint Jira cố định; token hết hạn/bị thu hồi → báo nhập lại, không retry vô hạn. Câu chữ trên form: "Token được mã hoá khi lưu. Admin server cam kết không truy cập token của bạn." — **không** ghi câu hàm ý admin không thể đọc (khoá chủ ở cùng server). **Mới — chặn log work cho người khác:** lần đầu lưu token, server gọi Jira `myself` và **gắn Jira username cố định** vào tài khoản app; thay bằng token của người Jira khác → từ chối (đổi phải nhờ admin gỡ liên kết); request trình duyệt không mang token/username Jira, không có trường chọn người log; **kiểm lại trước mỗi lần log hàng loạt**. Cần kiểm chứng ở spike M0: API worklog Jira lõi ghi tác giả = chủ token, bỏ qua author gửi kèm. **Rủi ro đã chấp nhận:** trộm cookie phiên qua HTTP trong LAN (đi kèm quyết định bỏ HTTPS). (4) Tham chiếu làm việc **không** dùng quy ước cố định `repo#số`: mỗi dòng ánh xạ dự án trong bộ rule cấu hình **mẫu tham chiếu** (vd URL issue GHES, `ABC-123`, `org/repo#123`) dạng mẫu có chỗ trống thân thiện, không bắt viết regex; tool chỉ kiểm khớp mẫu của dự án; không kiểm tồn tại trên GHES, không token GHES; mẫu đi theo khi copy bộ rule. (5) Sửa/xoá worklog **không** trong MVP: mỗi dòng đã log có link tới worklog/issue trên Jira (deep link tới đúng worklog nếu Jira DC hỗ trợ — cần kiểm chứng, không thì link issue); **lưu worklog id đã tạo ngay từ MVP** cho sửa/xoá trong tool sau MVP (log nhiều ngày khó tìm record trên Jira). **Mới:** mọi hành động ghi Jira (log; sau này sửa/xoá) luôn có **bước xác nhận** trước khi thực hiện (hộp tóm tắt: số dòng, tổng giờ theo ngày, ticket) | user |
 | 2026-12-10 | GATE 1 duyệt, kèm hai mặc định: (1) **một định danh Jira chỉ gắn một tài khoản app**; (2) **một dự án có nhiều mẫu tham chiếu, khớp một là đủ**. Chuyển sang chế độ `options` (mục 10) | user |
+| 2026-12-10 | GATE 2: (1) **Hướng C, điều chỉnh:** ĐỌC trước (kết nối PAT + liên kết định danh Jira, lịch ngày, tổng giờ gồm worklog tay, badge + tiêu đề tab + banner) → rồi GHI bằng **AI ngay** (chat → AI nháp theo bộ rule → bảng review/sửa tay → hộp xác nhận → log hàng loạt, link Jira, lưu worklog id); **không** có bước bảng nhập tay thuần riêng; AI không xếp cuối vì AI core có trước khi roadmap bắt đầu. Sau đó: nút **Cải thiện bằng AI**, học từ lần sửa, share/copy rule (đều trong MVP). Bộ rule (bảng ánh xạ + mẫu tham chiếu + instruction, có phiên bản) có trước story AI nháp. (2) Context **B2**: `logging-rules` + `worklog` (ADR-0028). (3) Mã hoá: **story platform S trước story kết nối Jira**, dời `SecretCipher` + `MasterKeyStore` + AES-GCM của 067 xuống kernel `shared/` với ngữ cảnh tổng quát (loại bí mật + chủ thể), **một** file khoá chủ, `ai-secrets` và worklog cùng dùng; AAD tương thích dữ liệu đã niêm phong của 067 (067 đã chạy thật chưa: cần kiểm chứng; story có kiểm key cũ vẫn mở được); phụ thuộc 067 merge. (4) **Tính năng mới trong MVP (S, sau story AI nháp đầu tiên):** nút icon "Cải thiện bằng AI" cạnh ô instruction: AI sắp xếp lại, tìm lỗ hổng (thiếu/mâu thuẫn/mơ hồ, đối chiếu bảng ánh xạ: vd dự án thiếu ticket cho loại việc họp, mẫu tham chiếu không được nhắc trong format), đề xuất bản tốt hơn; chỉ đề xuất (danh sách vấn đề + so sánh cũ/mới, user Dùng/sửa/bỏ, không tự lưu); AI chỉ sửa instruction văn xuôi, thay đổi bảng có cấu trúc chỉ là gợi ý; nhận bản viết lại = phiên bản rule mới. (5) Mọi ghi Jira có hộp xác nhận; M0 spike chẩn đoán Jira bắt buộc đầu tiên (GZ1, GZ3/GZ4, GZ10/GZ11, deep link worklog), output chỉ mã/số đếm. Dữ kiện mới: AI core ở epic claude-sdk-migration (067 kho bí mật đã implement, 069 provider, 073 key member); số 064–082 đã dùng → story tool này từ **083** | user |
 
 ---
 
@@ -31,7 +32,7 @@
 
 ## 2. Người dùng
 
-- **Member** (gồm admin): đồng nghiệp trong công ty, đã có tài khoản Bridge Tools (platform), tự có Jira PAT trên Jira DC nội bộ và virtual key LiteLLM (035). Mỗi người chỉ thấy và thao tác dữ liệu của chính mình (bộ rule, nháp, ví dụ sửa, token).
+- **Member** (gồm admin): đồng nghiệp trong công ty, đã có tài khoản Bridge Tools (platform), tự có Jira PAT trên Jira DC nội bộ và virtual key LiteLLM (073). Mỗi người chỉ thấy và thao tác dữ liệu của chính mình (bộ rule, nháp, ví dụ sửa, token).
 - **Người share bộ rule**: một member bất kỳ bật share cho bộ rule của mình; mọi member khác thấy và copy được.
 - Số người dự kiến, số dự án Jira/GHES mỗi người, tỷ lệ dự án kiểu A/B: **chưa có dữ liệu** (không chặn discovery; ảnh hưởng ưu tiên share rule).
 
@@ -55,17 +56,18 @@ Tín hiệu phụ đề xuất (không phải mục tiêu): số lần dòng b�
 
 | Hạng mục | MVP | Sau MVP | Ngoài phạm vi |
 |---|---|---|---|
-| Kết nối Jira | Mỗi người nhập **Jira PAT** (kiểu password, chỉ hiện dạng che, mã hoá theo cơ chế 035, khuyến nghị hạn ngắn trên form, nút Thay/Xoá), nút kiểm thử; lần đầu lưu → gọi `myself`, **gắn Jira username cố định** vào tài khoản app; token của người Jira khác → từ chối (đổi: admin gỡ liên kết); token hết hạn/bị thu hồi → báo nhập lại, không retry vô hạn; URL Jira do admin đặt; **lệnh chẩn đoán kiểu `github-check` trước tính năng** (phiên bản Jira, PAT, đọc worklog, quyền log, tác giả worklog = chủ token) (GATE 1) | Hiện hạn PAT và nhắc trước khi hết hạn (nếu đọc được, cần kiểm chứng) | Jira Cloud; OAuth/SSO Jira; nhiều Jira host |
+| Kết nối Jira | Mỗi người nhập **Jira PAT** (kiểu password, chỉ hiện dạng che, mã hoá bằng kho bí mật dùng chung (tách từ 067, xem 10.4), khuyến nghị hạn ngắn trên form, nút Thay/Xoá), nút kiểm thử; lần đầu lưu → gọi `myself`, **gắn Jira username cố định** vào tài khoản app; token của người Jira khác → từ chối (đổi: admin gỡ liên kết); token hết hạn/bị thu hồi → báo nhập lại, không retry vô hạn; URL Jira do admin đặt; **lệnh chẩn đoán kiểu `github-check` trước tính năng** (phiên bản Jira, PAT, đọc worklog, quyền log, tác giả worklog = chủ token) (GATE 1) | Hiện hạn PAT và nhắc trước khi hết hạn (nếu đọc được, cần kiểm chứng) | Jira Cloud; OAuth/SSO Jira; nhiều Jira host |
 | Đầu vào | Gõ/dán mô tả công việc trong ô chat (một ngày hoặc chọn ngày) | Gom dấu vết tự động: Jira transitions/comment, GHES commit/PR, lịch họp | Theo dõi thời gian thực (timer) |
 | Soạn nháp | AI trả danh sách dòng: ticket log, tham chiếu làm việc, thời lượng, ngày, description theo format; người dùng sửa từng ô, thêm/xoá dòng | Nhiều phương án cho một dòng | **AI tự ghi Jira**; AI tự chọn ticket ngoài bảng ánh xạ / mã user gõ |
 | Kiểm trước khi log (code) | Ticket tồn tại + người dùng có quyền log; tham chiếu làm việc có trong description và **khớp mẫu tham chiếu của dự án** (thiếu/không khớp → chặn); tổng giờ ngày = Jira + nháp; cảnh báo log trùng; chặn ngày tương lai; **token vẫn thuộc đúng Jira username đã gắn** (kiểm lại trước mỗi lần log hàng loạt) | | Kiểm tham chiếu có tồn tại trên GHES; token GHES (GATE 1) |
 | Log | **Hộp xác nhận** trước khi ghi (số dòng, tổng giờ theo ngày, ticket) → **log hàng loạt**, kết quả theo dòng (thành công / lỗi Jira trả về nguyên văn đã làm sạch); dòng lỗi giữ lại để sửa và log lại; dòng đã log có **link tới worklog** (deep link nếu Jira DC hỗ trợ, không thì link issue); **lưu worklog id** đã tạo (GATE 1) | Sửa/xoá worklog đã log ngay trong tool (cũng qua hộp xác nhận) | Tự log theo lịch không cần người bấm; log thay người khác (không có trường chọn người log) |
+| Cải thiện instruction | Nút icon "Cải thiện bằng AI" cạnh ô instruction: danh sách vấn đề + so sánh cũ/mới, Dùng/sửa/bỏ, không tự lưu; chỉ sửa văn xuôi, thay đổi bảng chỉ là gợi ý; nhận = phiên bản rule mới (GATE 2) | | AI tự sửa bảng ánh xạ |
 | Bộ rule | Bảng ánh xạ có cấu trúc (gồm **mẫu tham chiếu** theo dự án, dạng mẫu có chỗ trống, không regex; đi theo khi copy) + instruction văn xuôi; nhiều bộ rule mỗi người | Theo dõi bản gốc rule (đồng bộ khi chủ sửa) | Rule do admin áp xuống bắt buộc |
 | Share rule | Bật/tắt share cho **mọi member**; người khác **copy** (bản chụp) | Theo dõi gốc; share theo nhóm | Share ví dụ sửa, token |
 | Học từ lần sửa | Lưu cặp (nháp AI → bản đã sửa) **riêng tư**, đưa làm few-shot cho lần sau; **cuối MVP** | Xem/xoá ví dụ; chọn ví dụ theo độ giống | Fine-tune model; gom ví dụ của nhiều người |
 | Giờ và lịch | Tổng ngày live; lịch tuần/tháng đánh dấu ngày < 7h; giờ VN; T7/CN không tính thiếu; ngày nghỉ tự đánh dấu; log bù mọi ngày quá khứ | Lịch nghỉ tự động (lễ, nghỉ phép từ hệ thống HR) | Trần giờ/ngày; tính lương/OT |
 | Nhắc | Badge sidebar đếm số ngày thiếu; **tiêu đề tab nhấp nháy** (vd "(2) Thiếu log") + **banner trong trang** tới giờ mỗi người đặt, khi còn tab mở; Web Notification chỉ tự bật khi origin an toàn (admin qua `localhost`) (GATE 1) | Email/Teams | HTTPS trong LAN (bỏ khỏi lộ trình này, GATE 1); nhắc khi không có tab nào mở (push server) |
-| AI | Qua AI core dùng chung (034), key của người đang dùng (035), kết quả JSON theo schema | | Gọi `claude -p` hay API riêng trong tool |
+| AI | Qua AI core dùng chung (provider `anthropic-api`, 069), key của người đang dùng (073), kết quả JSON theo schema | | Gọi `claude -p` hay API riêng trong tool |
 | Báo cáo | | Tổng giờ theo dự án/tuần cho chính mình | Báo cáo quản lý/xếp hạng giữa người |
 
 ## 5. Ràng buộc
@@ -73,8 +75,8 @@ Tín hiệu phụ đề xuất (không phải mục tiêu): số lần dòng b�
 **Kỹ thuật**
 - Server là laptop Windows của admin, chạy nền khi admin đăng nhập (ADR-0026, `docs/product/epics/platform.md` "Rủi ro đã chấp nhận"); member chỉ dùng được khi máy bật. Nhắc qua tab trình duyệt nên cũng phụ thuộc server sống.
 - Truy cập LAN **chỉ HTTP** (rủi ro đã chấp nhận ở GATE 2 platform, `docs/product/epics/platform.md` dòng 13, 246): mật khẩu, cookie, virtual key **và từ nay Jira PAT** đi dạng rõ trong LAN. GATE 1: bỏ HTTPS khỏi lộ trình này; **rủi ro đã chấp nhận** thêm: trộm cookie phiên qua HTTP trong LAN → kẻ trộm log work được dưới tên nạn nhân (không lấy được token, không chọn được người log khác).
-- Gọi AI chỉ qua AI core (port 034); không gọi AI thật trong test; Jira là **hệ ngoài mới** → port (ACL, đề xuất tên `JiraGateway`) + fake trong `apps/app/src/tools/<tool>/test-harness/` (ở đây `<tool>` = `worklog-assistant`, chưa tạo) trước, adapter thật sau (`CLAUDE.md`).
-- Cơ chế mã hoá key của 035 nằm trong AI/Identity; Jira PAT dùng lại nó → phần mã hoá + khoá chủ phải là **thứ dùng chung của nền tảng** (`shared/` hoặc `contexts/` gốc, ADR-0028 mục 2: ≥ 2 tool/ngữ cảnh dùng → đưa xuống). Nếu 035 đặt nó bên trong context AI thì cần một bước tách (chạm platform).
+- Gọi AI chỉ qua AI core (port của package `ai-core` — 066, trên branch chưa merge — provider 069); không gọi AI thật trong test; Jira là **hệ ngoài mới** → port (ACL, đề xuất tên `JiraGateway`) + fake trong `apps/app/src/tools/<tool>/test-harness/` (ở đây `<tool>` = `worklog-assistant`, chưa tạo) trước, adapter thật sau (`CLAUDE.md`).
+- Cơ chế mã hoá của 067 (context `ai-secrets`, ADR-0040, trên branch chưa merge) gắn chặt AI; Jira PAT dùng lại nó → phần mã hoá + khoá chủ phải là **thứ dùng chung của nền tảng** (GATE 2: story platform S, mục 10.4) (`shared/` hoặc `contexts/` gốc, ADR-0028 mục 2: ≥ 2 tool/ngữ cảnh dùng → đưa xuống). Nếu 035 đặt nó bên trong context AI thì cần một bước tách (chạm platform).
 - Badge sidebar: shell đã hỗ trợ `useBadge` cho mục nav (`apps/app/web/src/app/shell/Sidebar.tsx:16-20`) → dùng lại.
 - Giờ VN cố định (UTC+7, không DST); lưu thời gian ISO UTC qua `Clock` (ADR-0008); "ngày làm việc" là ngày lịch theo giờ VN.
 - Migration: một chuỗi toàn app, chỉ thêm file mới (ADR-0008).
@@ -85,7 +87,7 @@ Tín hiệu phụ đề xuất (không phải mục tiêu): số lần dòng b�
 - Bộ rule share cho mọi member chứa mã ticket, tên repo, từ khoá dự án — nội bộ công ty, nhưng member không thuộc dự án cũng thấy (chấp nhận theo quyết định 6; nêu ở phản biện R6).
 
 **Quan hệ với cái đã có**
-- Dùng lại: shell + registry + quyền `{ tool, access }` (ADR-0017), `viewerOf` (Identity & Access), trang "Tài khoản của tôi" + cơ chế key của 035, AI core 034, SSE tín hiệu thay đổi (052) để badge cập nhật, SQLite + migration, markdown an toàn (ADR-0014) nếu hiển thị lỗi/nội dung Jira.
+- Dùng lại: shell + registry + quyền `{ tool, access }` (ADR-0017), `viewerOf` (Identity & Access), kho bí mật (067, tách xuống kernel), key member (073), AI core (069), SSE tín hiệu thay đổi (052) để badge cập nhật, SQLite + migration, markdown an toàn (ADR-0014) nếu hiển thị lỗi/nội dung Jira.
 - Không phụ thuộc context của translator (Tracking, Translation, Notification); không import `tools/translator` (ADR-0028).
 - `gh` của admin trên server và GHES nói chung: **không** dùng (GATE 1: tham chiếu chỉ kiểm khớp mẫu, không kiểm tồn tại).
 
@@ -100,7 +102,8 @@ Tín hiệu phụ đề xuất (không phải mục tiêu): số lần dòng b�
 | D3 | App mở LAN chỉ HTTP (rủi ro đã chấp nhận) | `docs/product/epics/platform.md` dòng 13, 246; story 032 |
 | D4 | (Không áp dụng: GATE 1 xác nhận công ty dùng Jira lõi, không Tempo. Giữ làm bối cảnh.) Khi có plugin Tempo Timesheets, kỳ (period) đã đóng chặn log/sửa worklog; lỗi API dạng "Time sheet must be open for period"; Tempo có REST riêng (`/rest/tempo-timesheets/4/worklogs`) | [Tempo DC: mở/đóng kỳ](https://help.tempo.io/timesheets-dc/latest/manually-opening-and-closing-timesheet-periods-tem), [Tempo KB: tạo worklog cho một khoảng thời gian](https://help.tempo.io/kb/latest/creating-worklogs-for-a-period-of-time-using-the-t), [Atlassian Community: lỗi period](https://community.atlassian.com/t5/Jira-questions/error-message-quot-quot-Time-sheet-must-be-open-for-period-quot/qaq-p/2842719) |
 | D5 | Shell đã có badge trên mục nav | `apps/app/web/src/app/shell/Sidebar.tsx:16-20` |
-| D6 | Số story lớn nhất hiện có: 063 | `docs/features/063-members-compact-table` |
+| D6 | Số story lớn nhất đang dùng: 082 (064–082 thuộc epic claude-sdk-migration) | branch `origin/claude/jolly-gates-8ges7d`: `features/082-litellm-check-alias-model` |
+| D8 | 067 đã implement: `SecretCipher` (`SealContext` field `token`\|`base_url`, owner `AiKeyOwner`), `MasterKeyStore` (file `<dataDir>/secrets/ai-master.key`), AES-256-GCM với AAD `bt-ai:v1:<field>:<owner>`; chưa kiểm trên Windows thật (AC-20) | branch trên: `contexts/ai-secrets/`, ADR-0040 (mục "Ghi nhận khi triển khai") |
 | D7 | Server chỉ sống khi admin đăng nhập laptop | ADR-0026; `docs/product/epics/platform.md` dòng 248 |
 
 ### 6.2 Giả định (mức rủi ro, cách kiểm)
@@ -254,13 +257,13 @@ Thứ tự: M0
 
 ### 10.4 (c) Mã hoá bí mật thành thành phần dùng chung của platform
 
-**Hiện trạng (dữ kiện):** 034/035 chưa có spec trong `docs/features/` (danh sách hiện có nhảy từ 033 sang 048). Trong `apps/app/src` chưa có code mã hoá nào (không có `createCipheriv`). Giả định "034/035 đã xong" của user là giả định lập kế hoạch, **chưa đúng ở repo hôm nay**. Hệ quả tốt: đặt chỗ cho mã hoá **lúc làm 035** gần như không tốn gì; tách ra sau mới tốn.
+**Hiện trạng (cập nhật GATE 2, dữ kiện D8):** AI core chuyển sang epic claude-sdk-migration; kho bí mật AI là **067**, đã implement trên branch chưa merge (`contexts/ai-secrets/`, ADR-0040), gắn chặt AI (`SealContext` chỉ có `token`/`base_url`, chủ thể `AiKeyOwner`). Giả định "034/035 đã xong" ở Bước 0 nay đọc là: **069 + 073 xong** trước story AI nháp.
 
-**Đề xuất (để orchestrator/user đưa vào epic platform, không tự sửa roadmap):**
+**Quyết định GATE 2 (user):**
 
-1. **Sửa phạm vi 035 (khuyến nghị).** Phần "mã hoá khi lưu + khoá chủ ngoài `app.db` và ngoài `backups\` + mất khoá chủ thì cần nhập lại" làm thành **kho bí mật theo người** trong kernel nền tảng. Gợi ý: port trong `shared/ports` và adapter AES-GCM `node:crypto` trong `shared/infrastructure`; tên đề xuất `SecretVault`, analyst chốt. Kho này không biết bí mật là virtual key hay Jira PAT, chỉ lưu theo cặp (tài khoản, loại bí mật). Kho cũng lo luôn phần che (`sk-…abcd`), cấm trả bí mật về client và cấm đưa vào log. 035 là bên dùng đầu tiên; worklog-assistant là bên dùng thứ hai. Đúng luật chỗ đặt của ADR-0028: ≥ 2 bên dùng thì đưa xuống `shared/`.
-2. **Phương án dự phòng.** Nếu 035 đã làm xong với mã hoá nằm trong context AI thì thêm một **story platform S**: "tách mã hoá bí mật xuống kernel, không đổi hành vi". Story này đặt trước story kết nối Jira; số cấp khi viết roadmap, từ 064.
-3. **ADR cần viết.** Mục 5 "ADR cần viết" của platform (lưu virtual key) nên được mở rộng thành **"lưu bí mật theo người"**, gồm: phạm vi loại bí mật, mất hoặc xoay khoá chủ áp cho mọi loại, sao lưu không mang khoá chủ.
+1. **Story platform cỡ S, đặt trước story kết nối Jira:** dời `SecretCipher` + `MasterKeyStore` + adapter AES-GCM xuống kernel `shared/` với ngữ cảnh tổng quát (loại bí mật + chủ thể); dùng chung **một** file khoá chủ; `ai-secrets` và worklog cùng dùng. Phụ thuộc 067 merge.
+2. **Điều kiện:** định dạng AAD tương thích dữ liệu đã niêm phong của 067. **Cần kiểm chứng:** 067 đã chạy thật/lưu key trên máy công ty chưa; story phải có kiểm "giá trị đã niêm phong theo định dạng 067 vẫn mở được".
+3. **ADR:** bổ sung hoặc thay ADR-0040 cho kho bí mật dùng chung (phạm vi loại bí mật, AAD, một khoá chủ, mất khoá chủ áp mọi loại).
 4. **Điểm chạm platform khác** (ghi để roadmap tính):
    - **Admin gỡ liên kết định danh Jira.** Cần một thao tác chỉ admin làm. Context Identity & Access không được import tool, nên khuyến nghị đặt thao tác này trong tool: route `adminOnly` của worklog-assistant, có một mục quản trị nhỏ trong tool hoặc một lệnh CLI của tool. Không thêm vào màn Thành viên (033/063) trừ khi registry có cơ chế cho tool góp mục vào menu.
    - **Ô nhập Jira PAT đặt ở trang của tool**, không ở "Tài khoản của tôi" của platform. Lý do: trang Tài khoản thuộc nền tảng, nếu đặt ở đó thì nền tảng phải biết đến Jira.
@@ -279,7 +282,7 @@ Khuyến nghị: **B2**. Ví dụ sửa nằm ở Worklog vì nó sinh ra từ v
 
 ### 10.6 Khuyến nghị
 
-**Hướng A + B2 + sửa phạm vi 035 (10.4 mục 1).** Lý do:
+**Hướng A + B2 + đưa mã hoá xuống kernel (10.4).** Lý do (khuyến nghị lúc trình GATE 2; user chọn Hướng C điều chỉnh, xem Nhật ký):
 
 1. **Rủi ro lớn nhất là đọc worklog (R3), không phải AI.** Hướng A kiểm R3 bằng dùng thật sớm nhất mà vẫn ghi được Jira (tức kiểm luôn GZ10 và xác nhận). Hướng C kiểm R3 sớm hơn chút nhưng để việc ghi tới muộn.
 2. **Bảng dòng không bị bỏ.** Đây là màn review nháp AI về sau. Vì vậy skeleton không AI gần như không tốn thêm so với B, mà tách được hai nguồn lỗi (Jira và AI) ra hai cổng.
@@ -296,7 +299,7 @@ Thứ tự story trong Hướng A thì đảo được.
 ### 10.7 Câu hỏi cho user (GATE 2)
 
 1. Chọn hướng cắt lát: **A** (khuyến nghị), B hay C?
-2. Đồng ý đề xuất cho epic platform: **sửa phạm vi 035** để mã hoá thành kho bí mật theo người trong kernel (khuyến nghị), hay giữ 035 như cũ và thêm story tách sau?
+2. Mã hoá dùng chung: sửa phạm vi 035 hay story tách sau? (Đã trả lời GATE 2: 035 thay bằng 067 đã làm → story platform S tách xuống kernel.)
 
 ## Nguồn
 

@@ -1,0 +1,209 @@
+# Lộ trình — Worklog Assistant
+
+- Trạng thái: draft (chờ GATE 3)
+- Ngày: 2026-12-10
+- Vision, phạm vi, phương án: [vision.md](vision.md) (GATE 2: Hướng C điều chỉnh, context B2, kho bí mật xuống kernel)
+
+## Nhật ký quyết định
+
+| Ngày | Quyết định | Ai chốt |
+|---|---|---|
+| 2026-12-10 | GATE 2: thứ tự **đọc trước → ghi bằng AI ngay**, không có bước bảng nhập tay thuần riêng; sau đó Cải thiện bằng AI, học từ lần sửa, share/copy (đều trong MVP); bộ rule có phiên bản trước AI nháp; context `logging-rules` + `worklog`; story platform S dời kho bí mật 067 xuống kernel trước story kết nối Jira; mọi ghi Jira có hộp xác nhận; M0 spike Jira bắt buộc đầu tiên, output chỉ mã/số đếm | user |
+| 2026-12-10 | Số story từ **083** (064–082 đã dùng ở epic claude-sdk-migration, branch `origin/claude/jolly-gates-8ges7d`) | user |
+
+## Nguyên tắc sắp xếp
+
+1. **Rủi ro trước.** Rủi ro lớn nhất là đọc/ghi worklog Jira (R3, GZ1, GZ3, GZ4, GZ10, GZ11 trong vision). M0 chạy trên máy công ty, **trước mọi story UI**; có **điểm dừng**.
+2. **Giá trị sớm.** M1 chỉ đọc: người dùng biết ngày nào thiếu giờ mà chưa có rủi ro ghi Jira (cổng dùng thật 1). M2 là walking skeleton của giá trị chính: kể lại → AI nháp → review → xác nhận → log (cổng dùng thật 2).
+3. **Story vừa một lượt `/feature`.** Cỡ S (≈ nửa ngày) hoặc M (≈ một ngày). Không có L.
+4. **Ràng buộc MVP của user:** Cải thiện bằng AI (096), học từ lần sửa (097), share/copy (098) **nằm trong MVP**; chỉ được xếp thứ tự, không cắt khi user chưa đồng ý.
+
+Không ghi ngày. Tool này chưa có Workflow log nên chưa có số liệu tốc độ riêng; không mượn số của epic khác. Sau M1, dùng số story xong mỗi tuần để ước lượng phần còn lại.
+
+## Phụ thuộc ngoài tool
+
+| Bên ngoài | Tool cần gì | Cần trước story |
+|---|---|---|
+| Platform: đăng nhập, quyền theo tool, link mời, màn Thành viên (029–033, 058–063), mở LAN (032) | Người xem của mọi request (`viewerOf`); cấp quyền tool `worklog-assistant` cho member qua cơ chế có sẵn; member truy cập qua LAN | 086 |
+| claude-sdk-migration **067** (kho bí mật AI, ADR-0040) **merge** | Mã nguồn để dời xuống kernel | 085 |
+| claude-sdk-migration **069** (provider `anthropic-api`) + **073** (key member theo tài khoản) | Gọi AI bằng key của người đang dùng, JSON theo schema | 093 |
+| Platform 052 (SSE tín hiệu thay đổi) | Badge cập nhật không cần tải lại (không bắt buộc: thiếu thì poll chậm) | 090 |
+
+Giả định của user: AI core (069 + 073) đã ổn khi roadmap này bắt đầu. M0 và M1 **không cần AI**, chỉ M2 trở đi cần (xem Câu hỏi cho GATE 3, câu 2).
+
+## Đường găng
+
+```
+M0:  083 (jira-check: đọc) ─▶ 084 (jira-check: ghi thử) ──[ĐIỂM DỪNG: GZ1, GZ3 hoặc GZ10 fail → replan]
+plat: 067 merge ─▶ 085 (kho bí mật xuống kernel) ──────────────┐
+M1:  084 ─▶ 086 (tool + URL Jira + JiraGateway thật) ─▶ 087 (PAT + liên kết định danh) ─▶ 088 (worklog của tôi, tổng ngày) ─▶ 089 (lịch, ngày nghỉ) ─▶ 090 (badge, tiêu đề tab, banner) ═▶ [cổng dùng thật 1]
+                    └─▶ 091 (bộ rule: ánh xạ, mẫu, phiên bản) ─▶ 092 (instruction, nhiều bộ rule) ─┐
+M2:  069 + 073 (AI core) ─────────────────────────────────────────────────────────────────────▶ 093 (chat → AI nháp → bảng review) ─▶ 094 (kiểm, xác nhận, log hàng loạt) ─▶ 095 (cảnh báo trùng) ═▶ [cổng dùng thật 2]
+M3:  096 (Cải thiện bằng AI) ─▶ 097 (học từ lần sửa) ─▶ 098 (share/copy bộ rule) ═▶ [MVP xong]
+```
+
+- **Đường găng:** 083 → 084 → 086 → 087 → 088 → 093 → 094 → 097. Phụ thuộc ngoài: 085 (cần 067 merge) vào 087; 069 + 073 vào 093.
+- 091 → 092 chạy song song với 088 → 090 (đều sau 086), và phải xong trước 093.
+- 085 chạy song song với M0.
+- 096 và 098 không phụ thuộc nhau; thứ tự 096 → 097 → 098 theo GATE 2, đổi được khi replan.
+
+---
+
+## M0 — Spike chẩn đoán Jira trên máy công ty
+
+**Mục tiêu:** trả lời bằng số đo các giả định rủi ro cao trước khi viết UI. Mọi output chỉ là mã HTTP, tên trường có/không, số đếm, thời gian; không in token, nội dung issue, tên người, host (dữ liệu không rời máy công ty).
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 083 | Lệnh chẩn đoán `jira-check` (kiểu `github-check`), **phần đọc**. Port `JiraGateway` (ACL, ở `shared/` của tool theo ADR-0028) + fake trong test-harness của tool; PAT nhập lúc chạy (không lưu, không vào lịch sử shell, không in). In ra: phiên bản Jira (GZ1), PAT dùng được hay không, các trường `myself` **có hay không** (GZ11, không in giá trị), JQL `worklogAuthor`/`worklogDate` chạy được hay không, số request + thời gian để đọc worklog của mình cho 1 ngày và 1 tháng (GZ3), số worklog trên ticket nhiều worklog nhất đã gặp, có bị rate limit hay không | `worklog` (ACL) + CLI tool | – | M | – |
+| 084 | `jira-check` **phần ghi thử** trên ticket thử do người chạy chỉ định, có cờ xác nhận rõ: ghi một worklog lúc 23:30 giờ VN rồi đọc lại ngày qua `started` và qua JQL (GZ4); ghi có gửi kèm author khác rồi đọc lại tác giả (GZ10); thử deep link tới đúng worklog (in URL để người chạy tự mở trên máy, không gửi đi đâu); lỗi trả về khi ticket đóng hoặc không có quyền (mã + loại); dọn worklog thử nếu quyền cho phép, nếu không thì in hướng dẫn tự xoá. Cập nhật `diagnose` / tài liệu spike | `worklog` (ACL) + CLI tool | – | S | 083 |
+
+**Xong khi:** đã chạy cả hai lệnh trên máy công ty bằng PAT thật, kết quả ghi vào spec 083/084 (chỉ mã/số đếm). Mỗi giả định GZ1, GZ3, GZ4, GZ10, GZ11 và deep link được đánh **xác nhận / bác bỏ / một phần**.
+**Điểm dừng:**
+- GZ1 fail (không có PAT) hoặc GZ10 fail (ghi được tác giả khác): dừng, `/roadmap replan`.
+- GZ3 quá chậm (đọc một tháng không chấp nhận được): replan 088–090, vd thêm cache cục bộ hoặc thu hẹp cửa sổ lịch.
+
+## Platform — kho bí mật dùng chung (song song M0)
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 085 | Dời `SecretCipher` + `MasterKeyStore` + adapter AES-256-GCM của 067 xuống kernel `shared/` (port + adapter), ngữ cảnh niêm phong tổng quát (**loại bí mật + chủ thể**); `ai-secrets` dùng qua kernel, không đổi hành vi. **Một** file khoá chủ dùng chung (không đổi tên/vị trí file nếu không có bước chuyển an toàn). AAD của dữ liệu AI **giữ nguyên byte** (`bt-ai:v1:<field>:<owner>`); loại bí mật mới dùng tiền tố riêng. **Kiểm bắt buộc:** giá trị đã niêm phong theo định dạng 067 vẫn mở được (fixture + test). **Cần kiểm chứng:** 067 đã chạy thật/lưu key trên máy công ty chưa. Nếu đã chạy, bảng kiểm Windows có bước "key cũ vẫn mở được sau deploy". Bổ sung/thay ADR-0040 | kernel `shared/` + `ai-secrets` | – | S | 067 merge |
+
+**Xong khi:** `ai-secrets` chạy qua kernel, test AI cũ xanh, có test mở được fixture niêm phong theo định dạng 067, luật import (tool không import `ai-secrets`) được kiểm bằng test kiến trúc.
+
+## M1 — Đọc: biết ngày nào thiếu giờ
+
+**Mục tiêu:** member kết nối Jira bằng PAT và thấy ngay tổng giờ từng ngày (gồm cả log tay), lịch tháng đánh dấu ngày thiếu, được nhắc khi mở app. Chưa ghi Jira.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 086 | Khung tool `worklog-assistant`: đăng ký trong registry (web + backend, route `{ tool: "worklog-assistant", access }`), cấp quyền tool cho member qua link mời / màn Thành viên có sẵn; màn quản trị nhỏ của tool (`adminOnly`): đặt **URL Jira**; adapter thật `JiraGateway` (dùng kết quả 083/084) + fake trong harness; trang tool trống có lời dẫn "Kết nối Jira". Cập nhật hướng dẫn tool + `docs/domain/context-map.md` (cột Tool) | `worklog` + shell | ít | M | 084 |
+| 087 | **Kết nối Jira bằng PAT:** ô nhập kiểu password; khuyến nghị PAT hạn ngắn; câu chữ đã chốt ("Token được mã hoá khi lưu. Admin server cam kết không truy cập token của bạn."); kiểm thử; lưu qua kho kernel (085); sau khi lưu chỉ hiện dạng che, có Thay/Xoá. Lần lưu đầu gọi `myself` → **liên kết định danh Jira** cố định với tài khoản app; **một định danh chỉ một tài khoản**; token của người Jira khác bị từ chối. Admin gỡ liên kết trên màn quản trị của tool. Token hết hạn hoặc bị thu hồi (401) → trạng thái "cần nhập lại", không retry vô hạn. Mất khoá chủ cũng → cần nhập lại, liên kết giữ nguyên. Log `[jira]` chỉ mã, không token. Trình duyệt không bao giờ gửi token hay username Jira | `worklog` | có | M | 085, 086 |
+| 088 | **Worklog của tôi theo ngày:** đọc mọi worklog của người đang dùng (gồm log tay) cho một ngày / một khoảng, theo cách M0 đo được là chạy nổi (GZ3); ngày theo **giờ VN** (cách xử lý ranh giới theo kết quả GZ4); trang "Hôm nay" (và chọn ngày) hiện tổng giờ + danh sách worklog (ticket, giờ, link Jira); làm mới khi mở trang. Có cache hay không do analyst chốt theo số đo, và **Jira luôn là nguồn sự thật** | `worklog` | có | M | 087 |
+| 089 | **Lịch tuần/tháng:** mỗi ngày một tổng; **ngày thiếu** = ngày làm việc (T2–T6, không tương lai, không phải ngày nghỉ) có tổng < 7h; người dùng tự đánh dấu / bỏ đánh dấu **ngày nghỉ**; bấm một ngày → trang ngày của 088 | `worklog` | có | M | 088 |
+| 090 | **Nhắc:** badge trên mục sidebar của tool đếm số ngày thiếu (khoảng tính theo GATE 3, câu 1); khi có ngày thiếu, **tiêu đề tab nhấp nháy** (vd "(2) Thiếu log"); **banner trong trang** tới giờ mỗi người tự đặt (nhiều mốc, vd 17:30 và 09:00); Web Notification chỉ tự bật khi origin an toàn (admin qua `localhost`), không xin quyền trên HTTP. Cập nhật qua SSE (052) nếu có, không thì poll chậm | `worklog` + shell (badge) | có | M | 089 |
+
+**Xong khi:**
+- Một member thật kết nối PAT; token của người khác bị từ chối; token không xuất hiện trong `app.db` dạng rõ, log, response, lỗi.
+- Tổng giờ của 5 ngày bất kỳ trong tool **khớp** đối chiếu tay trên Jira, gồm ngày có worklog log tay và một ngày sát nửa đêm.
+- Lịch đánh dấu đúng ngày thiếu; ngày nghỉ và T7/CN không bị tính; badge, tiêu đề tab và banner hiện đúng.
+
+**Cổng dùng thật 1:** user và ít nhất một đồng nghiệp dùng lịch + nhắc trong một tuần làm việc, **vẫn log tay trên Jira**. Ghi lại:
+- số lần tổng trong tool lệch Jira (nếu > 0 thì dừng trước M2);
+- số ngày thiếu được phát hiện và log bù;
+- người dùng có mở tab đủ để thấy nhắc không (R9).
+
+## M2 — Ghi bằng AI (walking skeleton giá trị chính)
+
+**Mục tiêu:** kể lại ngày làm việc trong ô chat, AI soạn nháp theo bộ rule, người dùng review/sửa, xác nhận, log hàng loạt. AI không bao giờ tự ghi.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 091 | **Bộ rule — bảng ánh xạ:** context mới `logging-rules`. Mỗi dòng gồm: dự án, kiểu A/B, ticket log mặc định, ticket theo loại việc (dev, họp…), dấu hiệu nhận diện (tiền tố Jira, tên repo, từ khoá), **nhiều mẫu tham chiếu** (mẫu có chỗ trống thân thiện, không regex, khớp một là đủ). Mỗi lần lưu là một **phiên bản**. Port đọc **bản chụp theo ID + phiên bản** cho `worklog`. Khi lưu, kiểm mã ticket qua Jira: không tồn tại / không có quyền thì cảnh báo | `logging-rules` (mới) | có | M | 086, 087 |
+| 092 | **Bộ rule — instruction và nhiều bộ:** ô instruction văn xuôi (format comment, cách chọn ticket, giờ, ngoại lệ) thuộc phiên bản rule; một người nhiều bộ rule, chọn bộ đang dùng; xoá bộ rule (nháp và ví dụ cũ vẫn giữ tham chiếu phiên bản) | `logging-rules` | có | S | 091 |
+| 093 | **Chat → AI nháp → bảng review:** ô chat mô tả công việc (một hoặc nhiều ngày); gọi AI core (069) bằng key của người dùng (073), chưa có key thì dẫn tới trang Tài khoản; prompt gồm bản chụp bộ rule đang dùng. Kết quả JSON: các dòng gồm ticket log, tham chiếu làm việc, ngày, thời lượng, description. **Code đánh dấu** ticket không nằm trong bảng ánh xạ và không phải mã user gõ (không tự sửa). Bảng review sửa từng ô, thêm/xoá dòng; tổng giờ mỗi ngày **live** = Jira (088) + nháp; nháp được lưu. **Lưu bản nháp gốc của AI** (kèm phiên bản rule, model) cho 097 và đo G3. Log `[worklog-ai]` không chứa nội dung | `worklog` | có | M | 088, 092, 069, 073 |
+| 094 | **Kiểm, xác nhận, log hàng loạt:** kiểm bằng code: ticket tồn tại + có quyền; tham chiếu có trong description và khớp một mẫu của dự án (không khớp → chặn dòng); không cho ngày tương lai; **liên kết định danh còn đúng** (gọi lại `myself` trước mỗi lô). **Hộp xác nhận** tóm tắt số dòng, tổng giờ theo ngày, ticket. Ghi từng dòng; kết quả theo dòng (thành công / lỗi Jira nguyên văn đã làm sạch); dòng lỗi giữ lại để sửa và log lại. Dòng đã log có link (deep link worklog nếu 084 xác nhận, không thì link issue); **lưu worklog id**. Lưu cặp (nháp AI → bản đã log) riêng tư; đo thời gian từ lần gửi chat đầu tới lô thành công (G2) và tỷ lệ giữ nguyên ticket (G3), không chứa nội dung | `worklog` | có | M | 093 |
+| 095 | **Cảnh báo log trùng:** trước hộp xác nhận, dòng nháp gần giống worklog đã có trên Jira (cùng ticket + cùng ngày, thời lượng/description gần giống; luật do analyst chốt) được đánh dấu cảnh báo, không chặn | `worklog` | có | S | 094 |
+
+**Xong khi:**
+- Từ một đoạn mô tả, người dùng log được nhiều dòng trên nhiều ticket (kiểu A và B) qua một hộp xác nhận.
+- Dòng thiếu hoặc sai mẫu tham chiếu bị chặn; ticket ngoài bảng bị đánh dấu.
+- Không có đường nào log dưới tên người Jira khác.
+- Mỗi dòng đã log có link và worklog id; tổng ngày cập nhật đúng sau khi log.
+- Lỗi Jira (kỳ khoá, quyền) hiện đúng dòng.
+
+**Cổng dùng thật 2:** user log mọi ngày làm việc của ít nhất một tuần qua tool. Ghi lại:
+- thời gian log một ngày, mục tiêu < 3 phút (G2);
+- tỷ lệ dòng giữ nguyên ticket, lấy làm baseline G3;
+- số dòng bị chặn vì mẫu tham chiếu;
+- số lỗi Jira theo loại.
+
+## M3 — Hoàn thiện MVP
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 096 | **Cải thiện bằng AI:** nút icon nhỏ cạnh ô instruction. AI sắp xếp lại nội dung và tìm lỗ hổng: thiếu, mâu thuẫn, mơ hồ, có đối chiếu bảng ánh xạ (vd dự án thiếu ticket cho loại việc họp; mẫu tham chiếu không được nhắc trong format). AI đề xuất bản viết lại. **Chỉ đề xuất:** hiện danh sách vấn đề + so sánh cũ/mới; người dùng Dùng / sửa / bỏ; không tự lưu. AI chỉ viết lại instruction văn xuôi; thay đổi bảng có cấu trúc chỉ là gợi ý để người dùng tự sửa. Nhận bản viết lại = phiên bản rule mới | `logging-rules` | có | S | 092, 093 |
+| 097 | **Học từ lần sửa:** dùng các cặp (nháp AI → bản đã log) của chính người đó làm few-shot cho lần nháp sau. Chỉ lấy ví dụ cùng bộ rule; ví dụ của phiên bản có ticket/mẫu đã đổi bị loại; số ví dụ có giới hạn; riêng tư, không share | `worklog` | ít | M | 094 |
+| 098 | **Share/copy bộ rule:** bật/tắt share cho **mọi member**, có xem trước nội dung sẽ share; danh sách bộ rule được share; **copy** = bản chụp gồm bảng ánh xạ, mẫu tham chiếu, instruction, không mang ví dụ sửa hay token, không theo dõi gốc; tắt share không thu hồi bản đã copy (nói rõ trên UI) | `logging-rules` | có | M | 092 |
+
+**Xong khi:**
+- Cải thiện bằng AI không bao giờ tự lưu, và chỉ đổi instruction.
+- Few-shot chỉ dùng ví dụ của chính người đó, đúng bộ rule và phiên bản còn hợp lệ.
+- Member B copy được bộ rule share của member A; sửa bản copy không ảnh hưởng bản của A; ví dụ sửa và token của A không đi theo.
+
+**Cổng dùng thật (MVP):** theo dõi G1–G3 của vision:
+- 4 tuần liên tục không còn ngày làm việc < 7h, so với baseline tính từ worklog các tháng trước;
+- log một ngày < 3 phút;
+- tỷ lệ giữ nguyên ticket tăng so với baseline của cổng 2.
+
+---
+
+## Sau MVP (dưới đường cắt, chưa đánh số)
+
+| Việc | Ghi chú |
+|---|---|
+| Sửa/xoá worklog trong tool | Dùng worklog id đã lưu từ 094; luôn qua hộp xác nhận (GATE 1) |
+| Gom dấu vết tự động (Jira transitions/comment, GHES commit/PR, lịch họp) | Quyết định 3, 12 |
+| Kênh nhắc ngoài (email/Teams) | Kéo lên nếu cổng dùng thật 1 cho thấy nhắc trong tab không đủ (R9) |
+| Lịch nghỉ tự động (lễ, nghỉ phép) | Quyết định 12 |
+| Theo dõi bản gốc rule (đồng bộ khi chủ sửa) | Quyết định 6, 12 |
+| Xem/xoá ví dụ sửa; chọn ví dụ theo độ giống | Mở rộng 097 |
+| Nhắc trước khi PAT hết hạn | Chỉ khi M0 cho thấy đọc được hạn PAT |
+| Tổng giờ theo dự án/tuần cho chính mình | Báo cáo cá nhân |
+
+## Checklist nghiệm thu MVP
+
+- [ ] M0 đã chạy trên máy công ty; mỗi GZ có kết luận ghi trong spec 083/084; output không chứa token/nội dung.
+- [ ] Giá trị AI đã niêm phong theo định dạng 067 vẫn mở được sau 085; một file khoá chủ cho mọi loại bí mật.
+- [ ] Jira PAT không xuất hiện dạng rõ trong `app.db`, bản sao lưu, log, response API, thông báo lỗi; UI chỉ hiện dạng che.
+- [ ] Một định danh Jira một tài khoản app; token của người khác bị từ chối; kiểm lại định danh trước mỗi lô; không có trường chọn người log.
+- [ ] Tổng ngày gồm worklog log tay, khớp Jira, đúng ngày giờ VN ở ranh giới nửa đêm.
+- [ ] Ngày thiếu: T2–T6, < 7h, không tương lai, không phải ngày nghỉ; badge, tiêu đề tab, banner hoạt động trên HTTP LAN; Web Notification chỉ khi origin an toàn.
+- [ ] AI không tự ghi; mọi lần ghi Jira qua hộp xác nhận; ticket ngoài bảng/mã user gõ bị đánh dấu; tham chiếu không khớp mẫu bị chặn.
+- [ ] Mỗi dòng đã log có link và worklog id; lỗi Jira hiện theo dòng.
+- [ ] Cải thiện bằng AI chỉ đề xuất; nhận = phiên bản rule mới.
+- [ ] Few-shot riêng tư, theo bộ rule + phiên bản; share = bản chụp, không mang ví dụ sửa/token.
+- [ ] Không gọi AI thật hay Jira thật trong test (fake `JiraGateway`, fake AI core).
+- [ ] Hướng dẫn tool `worklog-assistant` (README) và context-map cập nhật theo màn hình, context, lệnh, ADR.
+
+## Đường cắt nếu cần ra sớm hơn
+
+| Cắt | Thay bằng |
+|---|---|
+| 095 cảnh báo trùng | Bảng review hiện sẵn worklog đã có của ngày (từ 088/093) để người dùng tự thấy |
+| Banner theo giờ + Web Notification trong 090 | Chỉ badge + tiêu đề tab (vẫn thấy khi mở app) |
+| Deep link tới đúng worklog (094) | Link issue |
+| Kiểm mã ticket khi lưu bảng ánh xạ (091) | Chỉ kiểm lúc log (094 vẫn chặn) |
+| Nhiều bộ rule (092) | Một bộ mỗi người; 098 copy thì ghi đè sau xác nhận (đổi hành vi, cần user đồng ý) |
+
+**Chỉ cắt khi user đồng ý (user đã chốt trong MVP):** 096 Cải thiện bằng AI, 097 học từ lần sửa, 098 share/copy.
+
+**Không nên cắt:**
+- 083/084 (M0, có điểm dừng) và 085 (một kho bí mật, một khoá chủ).
+- Liên kết định danh + kiểm lại trước mỗi lô (087, 094): biện pháp chống log thay người khác.
+- Hộp xác nhận và lưu worklog id (094): GATE 1; worklog id là tiền đề sửa/xoá sau MVP, thiếu thì dữ liệu cũ không có id.
+- Phiên bản rule (091): 096, 097 và G3 đều dựa vào.
+- Lưu bản nháp gốc của AI từ 093: thiếu thì 097 không có dữ liệu.
+- Kiểm khớp mẫu tham chiếu và đánh dấu ticket ngoài bảng (093/094).
+
+## ADR cần viết (không viết ở đây)
+
+1. **Kho bí mật dùng chung ở kernel** (085): ngữ cảnh loại bí mật + chủ thể, AAD tương thích 067, một khoá chủ, mất khoá chủ áp mọi loại; bổ sung hoặc thay ADR-0040.
+2. **Jira gateway và PAT theo người** (086/087): tập endpoint cố định, liên kết định danh một-một, kiểm lại trước khi ghi, 401 → cần nhập lại không retry, log không token.
+3. **Đọc worklog và ranh giới ngày** (088): Jira là nguồn sự thật, cách đọc/làm mới/cache theo số đo M0, ngày theo giờ VN.
+4. **Ranh giới `logging-rules` / `worklog` và bản chụp rule theo phiên bản** (091), gồm chỗ đặt `JiraGateway` (dùng chung trong tool).
+5. **AI nháp có ràng buộc** (093/097): dữ liệu nào vào prompt, code lọc ticket ngoài bảng, few-shot riêng tư theo phiên bản rule.
+
+## Câu hỏi mở theo story (cho analyst, không chặn GATE 3)
+
+- 083: cách nhập PAT cho lệnh mà không vào lịch sử shell / biến môi trường lưu lâu.
+- 086: URL Jira đặt trong màn quản trị của tool hay `config.json` (như `GH_HOST`).
+- 088: có cache cục bộ không, làm mới khi nào (theo số đo GZ3).
+- 093: một lượt chat cho nhiều ngày được không; nháp chưa log giữ bao lâu.
+- 097: số ví dụ tối đa; chọn ví dụ gần nhất hay giống nhất.
+- 098: chủ bộ rule xoá bộ đã share thì bản copy của người khác vẫn giữ (khuyến nghị: giữ).
+
+## Câu hỏi cho GATE 3
+
+1. **Badge đếm ngày thiếu trong khoảng nào?** Log bù được mọi ngày quá khứ, nên không giới hạn thì mọi ngày trước khi dùng tool đều "thiếu". Khuyến nghị: từ ngày người dùng kết nối Jira, nhưng không quá tháng hiện tại + tháng trước; lịch vẫn xem được mọi tháng.
+2. **Cho M0 và M1 bắt đầu trước khi 069 + 073 xong không?** Hai mốc này không cần AI; chỉ 085 cần 067 merge. Khuyến nghị: có. M0 là spike trên máy công ty, kết quả sớm giúp quyết M1. M2 vẫn chờ 069 + 073.
