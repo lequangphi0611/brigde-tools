@@ -9,8 +9,8 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 066 tách `packages/ai-core` + provider `claude-cli` | /feature | ✅ | dd21acc |
-| 2 | 064' lệnh `litellm-check` (Messages API ↔ LiteLLM; spec viết lại) | /feature | đang làm (implement; spec 39de934) | |
-| ⏸ | user chạy `litellm-check` trên máy công ty, báo kết quả | tay | chờ | |
+| 2 | 064' lệnh `litellm-check` (Messages API ↔ LiteLLM; spec viết lại) | /feature | ✅ | f0f250a |
+| ⏸ | user chạy `litellm-check` trên máy công ty, báo kết quả | tay | **đang chờ user** (dừng chiến dịch) | |
 | 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | chờ | |
 | 4 | 068 trang Cài đặt AI | /feature | chờ | |
 | 5 | 069' provider `anthropic-api` | /feature | chờ (cần G17 từ 064') | |
@@ -24,6 +24,7 @@
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
 - 066: ADR-0039 chuyển Accepted (orchestrator duyệt theo quyền uỷ); nit "038/platform.md:72 vẫn ghi runClaudeCli" để story 038.
+- 064: HTTP 200 không phải Message → `bad_output` (sửa theo review, lỗ hổng của spec); dòng `summary WARN` đặt trước RESULT.
 - Replan (user uỷ): áp dụng R1–R7; tên lệnh `litellm-check`; G17 fail → JSON qua prompt + zod; trần đồng thời mặc định thấp; provider ở entry phụ + peer optional.
 
 ## Việc user phải làm tay
