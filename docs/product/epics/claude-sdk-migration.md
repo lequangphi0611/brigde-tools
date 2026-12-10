@@ -21,6 +21,7 @@ Loại: epic hạ tầng dùng chung (gọi model), không phải tool mới. Ch
 | 2026-12-09 | roadmap — trình GATE 3: mục 11 (M0, M1, M2a, M2b; story 064–081); thay đổi đề xuất với story/mốc đã có ở 11.9 để trình GATE 4 | strategist (đề xuất) |
 | 2026-12-09 | GATE 3 — **duyệt lộ trình** 064–081 kèm: (1) 066 chạy song song M0 (không phụ thuộc 064); (2) radio = CLI → nút Dịch của member ẩn hoặc vô hiệu kèm lý do (analyst chốt chi tiết); (3) các ngưỡng T1–T7, 3.4, số ngày chạy SDK trước M2a, giới hạn `.md` để analyst chốt ở spec từng story, trần toàn máy chờ số đo 065 | user |
 | 2026-12-09 | GATE 4 — user xác nhận 7 thay đổi ở 11.9; đã sửa `roadmap.md` (mục epic mới, 034/035 gạch + trỏ sang đây, phụ thuộc 036–047), `platform.md` (M4, dòng 126, ba mục "Để sau" chuyển vào M2a, bỏ URL riêng của người dùng), roadmap prompt-coach. **Sửa mục 6 (031):** "member chỉ xem" là ràng buộc **tạm thời khi chưa có AI core**; có AI core thì **mở cho member** — phạm vi mở (chỉ Dịch hay mọi thao tác ghi; mọi member hay chỉ người góp key) chốt ở spec 079. `CLAUDE.md`, ADR-0003, context map đổi ở 066 | user |
+| 2026-12-10 | Bổ sung (user, trong campaign): khi thêm key thì **nhập cả tên model** đi kèm. Áp cho 067/068 (key admin + base URL + model) và 073 (key member). Chưa chốt: model theo từng key hay một model chung cấp app (ảnh hưởng khoá cache G16 và độ đồng đều bản dịch trong pool) | user |
 
 ## 1. Vấn đề
 
