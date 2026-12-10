@@ -1,6 +1,6 @@
 # ADR-0039: AI core: package `ai-core`, port `AiProvider`, provider `claude-cli`
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-09
 - Thay một phần: ADR-0003 (chỗ đặt runner và luật "luôn qua `runClaudeCli`"; các bảo đảm an toàn mục 1-8 của ADR-0003 giữ nguyên)
 

@@ -186,7 +186,7 @@ AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `agent-sdk` qua
 |---|---|---|---|---|
 | 064 | Spike SDK ↔ LiteLLM https bằng key admin; settings/managed settings có đè `env` không; model Claude có sẵn — **điểm dừng** nếu fail | M0 | M | – |
 | 065 | Spike khoá phiên, Task Scheduler, gói native, huỷ, phân loại lỗi, đo RAM/CPU (trần toàn máy) | M0 | M | 064 |
-| 066 | Tách `packages/ai-core` + provider `claude-cli`, không đổi hành vi; đổi luật `runClaudeCli` | M1 | M | – (song song M0) |
+| 066 ✅ | Tách `packages/ai-core` + provider `claude-cli`, không đổi hành vi; đổi luật `runClaudeCli` | M1 | M | – (song song M0) |
 | 067 | Kho bí mật AI mã hoá: virtual key + base URL https của app | M1 | M | 064 |
 | 068 | Trang Cài đặt AI (admin): key, base URL, kiểm thử | M1 | S | 067 |
 | 069 | Provider `agent-sdk` với bộ tuỳ chọn khoá | M1 | M | 065, 066, 067 |

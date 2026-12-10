@@ -29,7 +29,7 @@ Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-tr
 
 ## Ports
 - `GitHubGateway.checkAccess()` (`tools/translator/shared/ports`, port dùng chung với Tracking; adapter `GhCliGateway`, fake `FakeGitHub`).
-- `ClaudeCliProbe.check(): Promise<ClaudeCliCheck>` (port của Operations) → adapter `ClaudeCliConfigProbe(configPath)` (đọc lại file cấu hình mỗi lần, `probeClaudeCliVersion` của core-translate); fake `ScriptedClaudeCliProbe` trong `test-harness/`.
+- `ClaudeCliProbe.check(): Promise<ClaudeCliCheck>` (port của Operations) → adapter `ClaudeCliConfigProbe(configPath)` (đọc lại file cấu hình mỗi lần, `probeClaudeCliVersion` của AI core, re-export ở core-translate); fake `ScriptedClaudeCliProbe` trong `test-harness/`.
 - `Clock`.
 
 ## 020a (draft, ADR-0026 Proposed): phiên bản trên `/status` và CLI vận hành

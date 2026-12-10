@@ -1,6 +1,6 @@
 # 066 — Tách `ai-core`: port "một lần gọi AI" + provider `claude-cli`, không đổi hành vi
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (hạ tầng dùng chung gọi model): translator dùng qua `core-translate`; tool dịch chat dùng `core-translate` (không sửa code); prompt-coach và provider `agent-sdk` (069) dùng sau
 - Context: **AI core** (mới, package `@app/ai-core`, generic) + **Translation** (`packages/core-translate`: adapter `ClaudeCliTranslator` đổi sang đi qua port, API công khai giữ nguyên). Phía app: chỉ đổi đường dẫn tới script giả trong test
 - Cần UI: **không** (không đổi màn hình, route, migration hay định dạng cấu hình)
@@ -280,3 +280,6 @@ Không có.
 | 2 Design | 2026-12-09 | Bỏ qua: Cần UI: không |
 | 3 e2e | 2026-12-09 | Bỏ qua: không đổi hành vi người dùng; e2e đã khoá phải xanh không sửa (`pnpm e2e:lock:check`) |
 | 4 Implement | 2026-12-09 | Implementer: 6 commit (ADR-0039 Proposed; khung package + test kiến trúc; port/fake/contract; dời runner; ClaudeCliProvider + `--fake-output` + tool mẫu; ClaudeCliTranslator qua port + docs). Lệch nhỏ: `cli-config.test.ts` có test `claudeCliEngineVersion` (thuộc dịch) nên tách sang `core-translate/.../claude-cli-engine-version.test.ts`, assertion giữ nguyên. ADR-0039 còn Proposed (chờ review). AC-17 (Windows thật) chưa chạy |
+| 5 Verify | 2026-12-10 | Orchestrator chạy `pnpm verify` xanh: 276 file / 2702 test, e2e lock OK, 282 e2e |
+| 6 Review | 2026-12-10 | APPROVE, 0 must-fix; đã sửa should-fix và nit 1-6; nit `docs/product/tools/prompt-coach/roadmap.md:72` (038 còn nhắc `runClaudeCli`) để story 038 |
+| 7 Đóng | 2026-12-10 | Gộp vào PR cuối chiến dịch |
