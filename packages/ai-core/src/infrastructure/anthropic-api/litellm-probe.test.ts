@@ -166,6 +166,25 @@ describe("probeLiteLlmMessages", () => {
   });
 });
 
+describe("200 nhưng body không phải Message -> bad_output", () => {
+  const bodies: [string, Response][] = [
+    ["HTML", new Response("<html>SSO login</html>", { status: 200, headers: { "content-type": "text/html" } })],
+    ["JSON null", new Response("null", { status: 200, headers: { "content-type": "application/json" } })],
+    ["thiếu content", json(200, { type: "message", model: "claude-a" })],
+    ["không type message", json(200, { content: [] })],
+  ];
+  for (const mode of ["plain", "output_config", "prompt"] as const) {
+    it.each(bodies)(`${mode}: %s`, async (_n, res) => {
+      const r = await probeLiteLlmMessages({ ...target(async () => res.clone()), model: "claude-a", mode });
+      expect(r).toMatchObject({ outcome: "http", status: 200, type: null, errorCode: "bad_output" });
+    });
+  }
+  it("content:[null] không ném, coi như 0 block", async () => {
+    const r = await probeLiteLlmMessages({ ...target(async () => message("x", { content: [null] })), model: "claude-a", mode: "plain" });
+    expect(r).toMatchObject({ outcome: "ok", textBlocks: 0 });
+  });
+});
+
 describe("loader SDK (AC-3)", () => {
   it("nạp SDK thất bại -> sdk_missing, không lộ lỗi gốc; phiên bản = missing", async () => {
     const loadSdk = () => Promise.reject(new Error("Cannot find package /secret/path"));

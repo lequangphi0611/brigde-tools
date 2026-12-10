@@ -186,8 +186,11 @@ export async function probeLiteLlmMessages(target: ProbeTarget & { model: string
               messages: [{ role: "user", content: PROBE_PROMPTS.structured.user }],
             });
     const ms = Math.round(now() - start);
-    const blocks = Array.isArray(message.content) ? message.content : [];
-    const texts = blocks.filter((b): b is Extract<typeof b, { type: "text" }> => b.type === "text");
+    const m = message as unknown as { type?: unknown; content?: unknown } | null;
+    if (m === null || typeof m !== "object" || m.type !== "message" || !Array.isArray(m.content)) {
+      return { outcome: "http", status: 200, type: null, errorCode: "bad_output", ms };
+    }
+    const texts = (m.content as unknown[]).filter((b): b is { type: "text"; text: string } => typeof b === "object" && b !== null && (b as { type?: unknown }).type === "text" && typeof (b as { text?: unknown }).text === "string");
     const base = {
       outcome: "ok" as const,
       status: 200 as const,
