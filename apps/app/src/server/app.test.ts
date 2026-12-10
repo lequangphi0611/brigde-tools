@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, type Deps } from "../composition-root.ts";
 import { createApp } from "./app.ts";
 import { DEFAULT_SESSION_TOKEN, withSessionCookie } from "../test-harness/identity.ts";
+import { InMemoryMasterKeyStore } from "../contexts/ai-secrets/infrastructure/in-memory-master-key-store.ts";
 
 const snap = (nodeId: string, over: Record<string, unknown> = {}) => ({
   nodeId, repo: "acme/web", number: 12, url: "https://ghes.example/acme/web/issues/12", title: "題名", body: "本文", assignees: [], updatedAt: "2026-11-20T10:00:00Z", ...over,
@@ -499,6 +500,7 @@ describe("009 AC-23 /api/status*", () => {
     const real = build(undefined, {
       config: { pollIntervalMin: 7, claudeCliConfig: "/khong/co/claude.json", projects: [{ owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }], translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 600 } } as never,
       storage,
+      masterKeys: new InMemoryMasterKeyStore(), // 067: khoá chủ tiêm vào (không có dataDir thật)
       log: (l) => lines.push(l),
       logFile: "/data/logs/app.log",
       ghHost: "ghes.example",
