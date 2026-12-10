@@ -55,3 +55,17 @@ describe("core-translate đi qua AI core (ADR-0039)", () => {
     expect(mentions).toEqual(["index.ts"]);
   });
 });
+
+describe("core-translate không kéo Agent SDK (064, AC-15)", () => {
+  it("package.json không có SDK và không file nào import SDK hay @app/ai-core/agent-sdk", () => {
+    const pkg = JSON.parse(readFileSync(path.join(SRC, "..", "package.json"), "utf8"));
+    const all = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies };
+    expect(Object.keys(all).filter((k) => k.includes("claude-agent-sdk"))).toEqual([]);
+    const bad = files.flatMap((f) =>
+      specifiers(f)
+        .filter((s) => s.includes("claude-agent-sdk") || s.includes("agent-sdk"))
+        .map((s) => `${rel(f)} → ${s}`),
+    );
+    expect(bad).toEqual([]);
+  });
+});
