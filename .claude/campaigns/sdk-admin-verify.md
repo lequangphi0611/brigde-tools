@@ -9,7 +9,7 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 066 tách `packages/ai-core` + provider `claude-cli` | /feature | ✅ | dd21acc |
-| 2 | 064' lệnh `litellm-check` (Messages API ↔ LiteLLM; spec viết lại) | /feature | chờ (WIP Agent SDK đã revert fd1e837) | |
+| 2 | 064' lệnh `litellm-check` (Messages API ↔ LiteLLM; spec viết lại) | /feature | đang làm (implement; spec 39de934) | |
 | ⏸ | user chạy `litellm-check` trên máy công ty, báo kết quả | tay | chờ | |
 | 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | chờ | |
 | 4 | 068 trang Cài đặt AI | /feature | chờ | |
