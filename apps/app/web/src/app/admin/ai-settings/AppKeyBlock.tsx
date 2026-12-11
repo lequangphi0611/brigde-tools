@@ -110,7 +110,7 @@ export function AppKeyBlock({ appKey }: AppKeyBlockProps) {
             spellCheck={false}
             className={`${styles.input} ${styles.mono} ${error === "invalid_token" || error === "token_required" ? styles.inputInvalid : ""}`}
             value={token}
-            onChange={(e) => setToken(e.target.value)}
+            onChange={(e) => { setToken(e.target.value); setModels(null); }}
             aria-invalid={error === "invalid_token" || error === "token_required" ? "true" : undefined}
             aria-describedby={error !== null ? `${tokenHintId} ${errorId}` : tokenHintId}
             data-testid="ai-key-token-input"
@@ -173,7 +173,7 @@ export function AppKeyBlock({ appKey }: AppKeyBlockProps) {
           <legend id={legendId} className="t-label">{copy.key.authHeaderLegend}</legend>
           {AUTH_HEADERS.map((h) => (
             <label key={h} className={`${styles.radio} t-body`}>
-              <input type="radio" name={radioName} value={h} checked={authHeader === h} onChange={() => setAuthHeader(h)} data-testid={`ai-key-auth-header-${h}`} />
+              <input type="radio" name={radioName} value={h} checked={authHeader === h} onChange={() => { setAuthHeader(h); setModels(null); }} data-testid={`ai-key-auth-header-${h}`} />
               {copy.key.authHeaderOptions[h]}
             </label>
           ))}
