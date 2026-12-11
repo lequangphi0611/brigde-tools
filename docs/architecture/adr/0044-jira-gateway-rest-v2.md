@@ -1,8 +1,8 @@
 # ADR-0044: Cổng Jira Server/DC cho worklog-assistant: ACL qua REST v2, tập endpoint cố định, khoá origin
 
-- Trạng thái: Accepted (2026-12-11, implement 088; phần PAT + liên kết định danh do 089 bổ sung)
+- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" **Proposed** (spec 089, chờ duyệt và implement)
 - Ngày: 2026-12-11
-- Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089/090 (bổ sung endpoint), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
+- Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (bổ sung endpoint), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
 
 ## Bối cảnh
 - Jira công ty là **Server/Data Center** nội bộ, có Personal Access Tokens (user tự xác nhận, nhật ký roadmap 2026-12-11). Spike đo GZ1/GZ3/GZ4/GZ10/GZ11 (085/086) đã bỏ/dời: hành vi chưa đo phải ghi "Cần kiểm chứng" ở story dùng nó.
@@ -22,8 +22,8 @@ Chọn **1**.
 - **Tập endpoint cố định** (thêm endpoint = sửa ADR này trong story đó):
   | Endpoint | Xác thực | Story | Dùng cho |
   |---|---|---|---|
-  | `GET /rest/api/2/serverInfo` | không (088); Bearer PAT (089, khi ẩn danh bị chặn) | 088 | kiểm địa chỉ là Jira, phiên bản (PAT từ 8.14) |
-  | `GET /rest/api/2/myself` | Bearer PAT | 089 (dự kiến) | định danh Jira của chủ token |
+  | `GET /rest/api/2/serverInfo` | không (088); 089 **không** gọi bằng PAT (xem "Bổ sung 089") | 088 | kiểm địa chỉ là Jira, phiên bản (PAT từ 8.14) |
+  | `GET /rest/api/2/myself` | Bearer PAT | 089 (`whoAmI`, Proposed) | định danh Jira của chủ token |
   | đọc worklog (JQL/`issue/{key}/worklog`) | Bearer PAT | 090 (dự kiến, theo số đo GZ3) | tổng giờ ngày |
 - **Kết quả là union có mã**, không ném cho ca dự kiến; không mang URL, host, thân response hay `message` lỗi. Lỗi mạng phân loại bằng bộ phân loại riêng của tool (`timeout`, `dns`, `refused`, `tls`, `network`).
 - **Địa chỉ Jira**: một giá trị của app, admin đặt trên trang cài đặt của tool, lưu rõ ở `SettingStore` khoá `worklog.jiraBaseUrl` (không phải bí mật; không vào log). Nhận `https:` và `http:` (http có cảnh báo trên UI). Một Jira host cho mọi member (GZ8).
@@ -31,7 +31,7 @@ Chọn **1**.
 
 ## Hệ quả
 - Không thêm dependency. Proxy HTTP không được hỗ trợ (Node `fetch` không tự đọc `HTTPS_PROXY`); CA nội bộ qua `NODE_EXTRA_CA_CERTS` như các lời gọi khác.
-- `serverInfo` ẩn danh có thể bị admin Jira chặn (403) hoặc không trả phiên bản ở bản mới: `auth_required` là kết quả dự kiến, 089 kiểm lại bằng PAT. **Cần kiểm chứng** trên Jira công ty (spec 088, Câu hỏi 9).
+- `serverInfo` ẩn danh có thể bị admin Jira chặn (403) hoặc không trả phiên bản ở bản mới: `auth_required` là kết quả dự kiến; 089 không kiểm lại phiên bản bằng PAT mà dựa vào `myself` thành công (mục "Bổ sung 089"). **Cần kiểm chứng** trên Jira công ty (spec 088, Câu hỏi 9).
 - **Chấp nhận rủi ro SSRF có giới hạn:** admin đặt được địa chỉ bất kỳ (kể cả loopback, link-local, host LAN), nên nút Kiểm tra dò được mạng nhìn từ máy chạy app (refused/timeout/dns/mã HTTP). Coi admin là người vận hành; giới hạn: chỉ admin, route `write` bắt JSON (chặn CSRF), đường dẫn cố định `…/rest/api/2/serverInfo`, chỉ GET, không theo chuyển hướng, kết quả chỉ là mã. Từ 089 khi gửi PAT, PAT chỉ đi tới đúng địa chỉ đã lưu, không theo chuyển hướng.
 - Mỗi story thêm endpoint phải thêm phương thức port + ca fake + ca contract cùng lúc, và cập nhật bảng trên.
 
@@ -46,5 +46,24 @@ Chọn **1**.
 - Web: tool `scope: "none"` được chọn trong `Selection` của khu Quản trị bằng giá trị `true` (thân `{ tool }` không `projects`); người chỉ thấy tool này mở `/` được chuyển tới `/worklog-assistant` (`landingGuard` trong guard gốc).
 - Chưa kiểm trên Jira công ty: `serverInfo` ẩn danh có bị chặn hay không (`auth_required`), CA nội bộ qua `NODE_EXTRA_CA_CERTS`.
 
-## Để mở (089 bổ sung)
-- Gửi PAT (Bearer), 401 → "cần nhập lại" không retry, liên kết định danh một-một (trường `myself` nào ổn định: GZ11, cần kiểm chứng), kiểm lại trước mỗi lô ghi (096), đổi địa chỉ Jira khi đã có PAT.
+## Bổ sung 089 (Proposed)
+Nguồn: spec 089 (D-2, D-3, D-5, D-7, D-8). Thay mục "Để mở (089 bổ sung)" cũ.
+
+**Bối cảnh thêm.** Từ 089, lời gọi mang PAT (toàn quyền Jira của chủ token). Spike 085 đã bỏ nên các trường `myself` (GZ11) và mã trả cho PAT hết hạn chưa đo. 088 cho admin đổi địa chỉ Jira bất kỳ lúc nào: nếu PAT đã lưu đi theo địa chỉ mới, PAT có thể tới một máy khác.
+
+**Quyết định.**
+1. **`whoAmI`**: `GET <địa chỉ>/rest/api/2/myself` với `Authorization: Bearer <PAT>`, cùng rào của `checkServer` (`redirect: "manual"`, `credentials: "omit"`, không cookie, không retry, timeout 10 giây, thân ≤ 64 KiB). Kết quả union có mã: `ok { identity: { key, name, displayName \| null } }` / `unauthorized` (401) / `forbidden` (403) / `redirect` / `http` / `not_jira` / `unreachable`. Kết quả và lỗi không chứa token, URL, host, thân, `message`. Contract kiểm: chuyển hướng sang origin khác không làm Authorization rời origin.
+2. **Không gọi `serverInfo` bằng PAT.** `myself` thành công đủ chứng minh PAT dùng được; bỏ dòng dự kiến của 088.
+3. **PAT gắn với địa chỉ lúc lưu.** PAT chỉ được gửi tới địa chỉ đã lưu cùng PAT, và chỉ khi địa chỉ đó bằng địa chỉ hiện tại (chuỗi đã chuẩn hoá). Admin đổi địa chỉ → mọi PAT "cần nhập lại" (`url_changed`), không tự gửi tới địa chỉ mới.
+4. **401 → cần nhập lại, không retry.** 401 khi dùng PAT đánh dấu PAT `jira_rejected`; PAT đã đánh dấu không được gửi lại tới Jira cho tới lần lưu kế tiếp. Lỗi khác (403, 3xx, 5xx, mạng) không đổi trạng thái và không tự thử lại. Mọi lời gọi bằng PAT lấy PAT qua dịch vụ `JiraCredentials` của context Worklog (lối duy nhất), báo 401 qua `reportUnauthorized`.
+5. **Liên kết định danh một-một theo `key`.** Lần lưu đầu (sau `myself` thành công) gắn tài khoản app với `key` Jira; `UNIQUE` cả hai chiều; token có `key` khác liên kết → từ chối (`identity_mismatch`); `key` đã thuộc tài khoản app khác → từ chối (`identity_linked_elsewhere`). Xoá PAT và mất khoá chủ giữ liên kết; chỉ admin gỡ liên kết (gỡ xoá luôn PAT). `myself` bằng PAT đã lưu trả `key` khác → PAT "cần nhập lại" (`identity_changed`). 096 kiểm lại `myself` trước mỗi lô ghi.
+6. **Lưu PAT** qua kernel `SecretCipher` (ADR-0043), loại `jira` / `pat`, chủ thể `user:<id>` (AAD `bt-jira:v1:pat:user:<id>`), bảng riêng của Worklog (migration `0020`). Không lưu PAT nào chưa được `myself` xác nhận (Jira không trả lời được → không lưu).
+7. **Trình duyệt:** chỉ gửi PAT một lần trong thân request lưu; không response nào trả token, `key`, `name` hay địa chỉ Jira cho người dùng thường; chỉ `displayName` được hiện cho chính chủ và admin. Log `[jira]` chỉ mã (`PAT_SAVED`, `PAT_SAVE_REFUSED`, `PAT_DELETED`, `PAT_CHECK`, `PAT_NEEDS_REENTRY`, `LINK_REMOVED`).
+
+**Hệ quả.**
+- Đổi địa chỉ Jira (kể cả http → https cùng máy) bắt mọi người nhập lại token: chấp nhận, đổi lấy việc PAT không bao giờ rời tới máy chưa được người dùng xác nhận.
+- Lần lưu đầu là lúc một người có thể gắn nhầm danh tính bằng token của người khác; giảm nhẹ bằng hiện `displayName` sau khi kết nối, thông báo "đã liên kết với tài khoản app khác" cho người thật, và danh sách gỡ liên kết của admin.
+- **Cần kiểm chứng** trên Jira công ty: `myself` bằng PAT có `key`/`name`/`displayName`; `key` không đổi khi đổi username; PAT hết hạn/thu hồi trả 401 (không phải 403); PAT sai có làm tăng đếm đăng nhập sai/CAPTCHA không.
+
+## Để mở
+- 090: endpoint đọc worklog (theo số đo GZ3), thêm vào bảng endpoint.

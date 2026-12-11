@@ -4,7 +4,7 @@ Vị trí: `apps/app/src/tools/worklog-assistant/contexts/worklog/{domain,applic
 
 Mục đích (cả lộ trình): liên kết Jira theo người, đọc worklog và tổng giờ ngày, nháp, kiểm, log hàng loạt, worklog đã tạo, ngày nghỉ, ví dụ sửa (vision 10.5, B2). Bộ rule thuộc context `logging-rules` (093).
 
-Phụ thuộc: không import `tools/translator`, `contexts/` gốc (Identity & Access, Kho bí mật AI), `@app/ai-core`. Người xem qua `viewerOf`; bí mật (089) qua `SecretCipher` của kernel (ADR-0043).
+Phụ thuộc: không import `tools/translator`, `contexts/` gốc (Identity & Access, Kho bí mật AI), `@app/ai-core`. Người xem qua `viewerOf`; bí mật (089) qua `SecretCipher` của kernel (ADR-0043), loại `jira`/`pat`.
 
 ## Model (088)
 - `JiraBaseUrl` (VO, `parseJiraBaseUrl`): URL tuyệt đối `http:`/`https:`, không user:pass, không query/fragment, đường dẫn không chứa `/rest/`; chuẩn hoá bỏ `/` cuối, giữ đường dẫn ngữ cảnh (vd `/jira`). `insecure` = scheme `http:`. Một giá trị của app, lưu `SettingStore` khoá `worklog.jiraBaseUrl` (rõ, không phải bí mật).
@@ -21,6 +21,20 @@ Phụ thuộc: không import `tools/translator`, `contexts/` gốc (Identity & A
 ## Event
 Không có (088).
 
+## Model (089, spec `docs/features/089-jira-pat-identity-link/spec.md`, chờ implement)
+- `JiraPat` (VO, `parseJiraPat`): 8–512 ký tự ASCII nhìn thấy sau trim; dạng che `maskJiraPat` = `…` + 4 ký tự cuối (≥ 16 ký tự). Niêm phong qua `SecretCipher` của kernel, ngữ cảnh `{ kind: { namespace: "jira", field: "pat" }, subject: "user:<id>" }`.
+- `JiraIdentity` (từ `JiraGateway.whoAmI`, `GET /rest/api/2/myself` Bearer PAT): `{ key, name, displayName | null }`.
+- `JiraIdentityLink`: `{ userId, jiraKey, jiraName, displayName, linkedAt, refreshedAt }`; tạo ở lần lưu PAT đầu thành công (`decideIdentityLink`: `create` / `keep` / `mismatch` / `linked_elsewhere`).
+- `JiraConnection` (theo người, tính khi đọc, `connectionStateOf`): `not_connected` / `connected` / `needs_reentry` với lý do `url_changed` → `secret_unreadable` → `jira_rejected` → `identity_changed`. PAT lưu kèm địa chỉ Jira lúc lưu.
+- Use case: `GetJiraConnection`, `SaveJiraToken` (route `self`), `DeleteJiraToken` (`self`), `CheckJiraConnection` (`self`), `ListJiraLinks` (admin, `read` + `adminOnly`), `RemoveJiraLink` (admin, `write`). Dịch vụ `JiraCredentials` (`forUser`, `reportUnauthorized`, `reportIdentity`) cho mọi lời gọi Jira bằng PAT (090, 096).
+- Port: `JiraConnectionRepository` (bảng `worklog_jira_link`, `worklog_jira_pat`, migration 0020), `AppAccountNames` (tên tài khoản app cho danh sách liên kết; composition root cài bằng `ListAccounts` của Identity). Bí mật qua `SecretCipher` nhận ở constructor.
+
+## Invariant (089)
+- Một tài khoản app ↔ một `jiraKey` (duy nhất cả hai chiều). Có PAT ⇒ có liên kết và PAT đã được `myself` xác nhận cùng `key`; không lưu PAT khi Jira không xác nhận được.
+- PAT chỉ gửi tới địa chỉ Jira đã lưu cùng PAT và chỉ khi bằng địa chỉ hiện tại; không theo chuyển hướng.
+- 401 khi dùng PAT → `jira_rejected`; PAT đã đánh dấu không được gửi lại cho tới lần lưu kế tiếp (không retry). Mọi lời gọi bằng PAT đi qua `JiraCredentials`.
+- Xoá PAT giữ liên kết; mất khoá chủ giữ liên kết; chỉ admin gỡ liên kết, gỡ xoá luôn PAT. Khoá tài khoản app giữ cả hai.
+- Token, `jiraKey`, `jiraName`, địa chỉ Jira không ra trình duyệt của người dùng thường; chỉ `displayName` hiện cho chính chủ và admin. Log `[jira]` chỉ mã và `userId`.
+
 ## Sẽ thêm (story sau)
-- 089: Jira PAT theo người (loại bí mật `jira`/`pat`, chủ thể `user:<id>`), `JiraIdentityLink` (một định danh Jira ↔ một tài khoản app), `JiraGateway.whoAmI`.
-- 090+: đọc worklog, tổng ngày, lịch, ngày nghỉ, nháp, log.
+- 090+: đọc worklog, tổng ngày, lịch, ngày nghỉ, nháp, log (lấy PAT qua `JiraCredentials`; 096 gọi lại `whoAmI` trước mỗi lô ghi).

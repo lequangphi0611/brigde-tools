@@ -28,7 +28,7 @@
 |---|---|---|---|---|
 | `ai` | `token` | `app`, `user:<id>` | Kho bí mật AI | 067, 073 |
 | `ai` | `base_url` | `app` | Kho bí mật AI | 067 |
-| (dự kiến) `jira` | (dự kiến) `pat` | `user:<id>` | worklog-assistant `worklog` | 089 chốt |
+| `jira` | `pat` | `user:<id>` | worklog-assistant `worklog` (bảng `worklog_jira_pat`) | 089 (chốt ở spec, chờ implement) |
 
 ## Ghi nhận khi triển khai (087)
 - Hàm thuần dựng/kiểm AAD đặt thành file kernel `apps/app/src/shared/seal-aad.ts` (`sealAad`, `assertSealContext`, `InvalidSealContextError` với `part: namespace | field | subject`, thông điệp `invalid_seal_context:<part>` không chứa giá trị); kiểu `SealedSecret`, `SecretKind`, `SealContext`, `OpenFailure`, `OpenResult`, `SealOutcome`, `SecretCipher` ở `apps/app/src/shared/ports/secret-cipher.port.ts`; `MasterKeyStore` nguyên nội dung 067 ở `apps/app/src/shared/ports/master-key-store.port.ts`.
