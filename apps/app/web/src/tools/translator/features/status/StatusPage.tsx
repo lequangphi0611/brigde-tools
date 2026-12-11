@@ -1,19 +1,26 @@
+import { Link } from "@tanstack/react-router";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
+import { AiApiBlock } from "./AiApiBlock.tsx";
 import { ClaudeBlock } from "./ClaudeBlock.tsx";
 import { GithubBlock } from "./GithubBlock.tsx";
 import { PollBlock } from "./PollBlock.tsx";
 import { PushBlock } from "./PushBlock.tsx";
 import { QueueBlock } from "./QueueBlock.tsx";
 import { buildLabel } from "./build-label.ts";
-import type { StatusDto } from "./api.ts";
+import type { EnvironmentDto, StatusDto } from "./api.ts";
+import { AI_PROVIDER_LINE_LABEL, AI_SETTINGS_LINK, aiProviderName, showAiApi } from "./status-labels.ts";
 import { useRecheck } from "./use-recheck.ts";
 import { useStatus } from "./use-status.ts";
 import styles from "./StatusPage.module.css";
 
-/** Trang `/status` (009): kiểm môi trường, poll, hàng đợi dịch. Tự làm mới 3s; "Kiểm lại" chạy kiểm `gh` + Claude CLI. */
+/**
+ * Trang `/status` (009): kiểm môi trường, poll, hàng đợi dịch. Tự làm mới 3s; "Kiểm lại" chạy kiểm `gh` + Claude CLI (+ gọi thử
+ * LiteLLM khi đang dịch qua API, 072). Đang dùng API: lưới [GitHub | API], [Poll | Hàng đợi], [Claude CLI | Cập nhật đẩy];
+ * đang dùng Claude CLI: giữ DOM của 009.
+ */
 export function StatusPage() {
   const { value, retry } = useStatus();
   const recheck = useRecheck();
@@ -59,15 +66,17 @@ export function StatusPage() {
               </StatusBadge>
             </p>
           ) : null}
+          <ProviderLine environment={data.environment} />
           <div className={styles.grid}>
             <GithubBlock environment={data.environment} now={now} />
-            <ClaudeBlock environment={data.environment} now={now} />
+            {showAiApi(data.environment) ? <AiApiBlock environment={data.environment} now={now} /> : <ClaudeBlock environment={data.environment} now={now} />}
           </div>
           <div className={styles.grid}>
             <PollBlock poll={data.poll} environment={data.environment} now={now} />
             <QueueBlock queue={data.queue} lastEngineRun={data.lastEngineRun} now={now} />
           </div>
           <div className={styles.grid}>
+            {showAiApi(data.environment) ? <ClaudeBlock environment={data.environment} now={now} /> : null}
             <PushBlock push={data.push} />
           </div>
           {data.logFile !== null ? (
@@ -79,6 +88,21 @@ export function StatusPage() {
         </div>
       ) : null}
     </PageLayout>
+  );
+}
+
+/** Chỉ báo cách gọi model đang chọn (072, `status-ai-provider`), luôn hiện, link tới trang Cài đặt AI. */
+function ProviderLine({ environment }: { readonly environment: EnvironmentDto }) {
+  return (
+    <p className={`${styles.providerLine} t-meta`} data-testid="status-ai-provider" data-value={environment.aiProvider}>
+      <span className={styles.providerLabel}>{AI_PROVIDER_LINE_LABEL}</span> <span className="t-body-strong">{aiProviderName(environment.aiProvider)}</span>{" "}
+      <span className={styles.sep} aria-hidden="true">
+        ·
+      </span>{" "}
+      <Link to="/admin/ai-settings" data-testid="status-ai-provider-link">
+        {AI_SETTINGS_LINK}
+      </Link>
+    </p>
   );
 }
 

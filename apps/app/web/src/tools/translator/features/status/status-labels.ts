@@ -1,4 +1,4 @@
-import type { ClaudeCliCheckDto, EnvironmentDto, GitHubCheckDto, PollProjectDto, PollStatusDto, StatusDto } from "./api.ts";
+import type { AiApiCheckDto, AiProviderDto, ClaudeCliCheckDto, EnvironmentDto, GitHubCheckDto, PollProjectDto, PollStatusDto, StatusDto } from "./api.ts";
 
 /** Nhãn, câu lỗi và gợi ý của trang tình trạng (copy chốt ở GATE 2, spec 009 mục UI). Chuỗi có thể chứa `mã` giữa hai dấu backtick. */
 
@@ -10,9 +10,14 @@ export interface BlockBadge {
   readonly label: string;
 }
 
-/** Gợi ý: một câu (tuỳ chọn) và một lệnh để chép (tuỳ chọn). */
+/**
+ * Gợi ý: một câu (tuỳ chọn), một dòng link "Mở Cài đặt AI" (tuỳ chọn, 072), một câu dẫn lệnh (tuỳ chọn, 072) và một lệnh để
+ * chép (tuỳ chọn). Thứ tự hiển thị đúng thứ tự trường.
+ */
 export interface Hint {
   readonly text: string | null;
+  readonly settingsLink?: boolean;
+  readonly commandLead?: string;
   readonly command: string | null;
 }
 
@@ -152,14 +157,192 @@ export function claudeState(env: EnvironmentDto): BlockState {
   return env.claudeCli === null ? "unknown" : env.claudeCli.status === "ok" ? "ok" : "fail";
 }
 
+/**
+ * Đang dịch qua API (072, GATE 2 mục 3): `claude` không chạy được chỉ là cảnh báo vàng "Không chạy được" (không là vấn đề);
+ * cấu hình hỏng vẫn "Lỗi" (job API vẫn đọc file cấu hình).
+ */
 export function claudeBadge(env: EnvironmentDto): BlockBadge {
   const check = env.claudeCli;
   if (check === null) return { tone: "neutral", label: env.state === "checking" ? "Đang kiểm…" : "Chưa kiểm" };
-  return check.status === "ok" ? { tone: "ok", label: "Chạy được" } : { tone: "failed", label: "Lỗi" };
+  if (check.status === "ok") return { tone: "ok", label: "Chạy được" };
+  if (check.status === "not_runnable" && claudeUnused(env)) return { tone: "warning", label: "Không chạy được" };
+  return { tone: "failed", label: "Lỗi" };
 }
 
+/** Tông hộp lỗi của khối Claude CLI: vàng khi đang dịch qua API mà chỉ `not_runnable`. */
+export function claudeProblemTone(env: EnvironmentDto): "failed" | "warning" {
+  return env.claudeCli?.status === "not_runnable" && claudeUnused(env) ? "warning" : "failed";
+}
+
+/** Khối Claude CLI chỉ còn là phụ (ghi chú `status-claude-unused`) khi provider hiện tại là API. */
+export const claudeUnused = (env: EnvironmentDto): boolean => env.aiProvider === "anthropic-api";
+
 export const CLAUDE_UNKNOWN_HINT = "Bấm “Kiểm lại” để kiểm file cấu hình và chạy thử `--version` (không gọi model, không tốn lượt dùng).";
-export const CLAUDE_OK_NOTE = "Chỉ kiểm cấu hình và `--version`. Claude hết đăng nhập sẽ hiện ở “Lần gọi Claude cuối”.";
+export const CLAUDE_OK_NOTE = "Chỉ kiểm cấu hình và `--version`. Claude hết đăng nhập sẽ hiện ở “Lần gọi model cuối”.";
+export const CLAUDE_UNUSED_NOTE =
+  "Không dùng để dịch lúc này: app đang dịch qua API (LiteLLM). Job API vẫn đọc `maxInputChars`, `timeoutSeconds`, `concurrency` trong file cấu hình này, nên chỉ lỗi file cấu hình mới ảnh hưởng việc dịch.";
+
+// ── Cách gọi model + API (LiteLLM) (072) ─────────────────────────────────────
+
+export const AI_PROVIDER_LINE_LABEL = "Cách gọi model khi dịch:";
+const AI_PROVIDER_NAME: Readonly<Record<AiProviderDto, string>> = { "claude-cli": "Claude CLI", "anthropic-api": "API (LiteLLM)" };
+export const aiProviderName = (p: AiProviderDto): string => AI_PROVIDER_NAME[p];
+export const AI_SETTINGS_LINK = "Mở Cài đặt AI";
+export const AI_API_TITLE = "API (LiteLLM)";
+
+/** Có khối "API (LiteLLM)" khi provider hiện tại là API; lưới xếp lại theo đó (GATE 2 mục 2). */
+export const showAiApi = (env: EnvironmentDto): boolean => env.aiProvider === "anthropic-api";
+
+export type AiApiState = "never" | "checking" | "ok" | "fail";
+
+/**
+ * State khối API: có kết quả API của lần kiểm cuối (lần đó kiểm `anthropic-api`) thì theo kết quả, kể cả khi đang kiểm lại
+ * (GATE 2 mục 4); chưa có kết quả mà đang kiểm → `checking`; còn lại `never`.
+ */
+export function aiApiState(env: EnvironmentDto): AiApiState {
+  const api = aiApiResult(env);
+  if (api !== null) return api.status === "ok" ? "ok" : "fail";
+  return env.state === "checking" ? "checking" : "never";
+}
+
+/** Kết quả API dùng được cho provider hiện tại (null nếu lần kiểm cuối không kiểm API). */
+export function aiApiResult(env: EnvironmentDto): AiApiCheckDto | null {
+  return env.aiProvider === "anthropic-api" && env.aiCheckedProvider === "anthropic-api" ? env.aiApi : null;
+}
+
+export function aiApiBadge(state: AiApiState): BlockBadge {
+  switch (state) {
+    case "never":
+      return { tone: "neutral", label: "Chưa kiểm" };
+    case "checking":
+      return { tone: "neutral", label: "Đang kiểm…" };
+    case "ok":
+      return { tone: "ok", label: "Kết nối được" };
+    default:
+      return { tone: "failed", label: "Lỗi" };
+  }
+}
+
+/** Thuộc tính `data-*` của `section` khối API: `data-state` luôn có; các mã chỉ khi `fail` (spec 072, mục UI). */
+export function aiApiData(env: EnvironmentDto): Readonly<Record<`data-${string}`, string>> {
+  const state = aiApiState(env);
+  const api = aiApiResult(env);
+  if (state !== "fail" || api === null || api.status === "ok") return { "data-state": state };
+  if (api.status === "not_configured") return { "data-state": state, "data-result": "not_configured", "data-reason": api.reason };
+  if (api.result === "bad_response") return { "data-state": state, "data-result": api.result };
+  if (api.result === "unreachable") return { "data-state": state, "data-result": api.result, "data-network": api.network };
+  return { "data-state": state, "data-result": api.result, "data-http-status": String(api.httpStatus) };
+}
+
+export const AI_API_NEVER =
+  "Chưa kiểm cho cách gọi này. Bấm “Kiểm lại” để gọi thử LiteLLM bằng base URL và key đã lưu (lấy danh sách model, không tốn token).";
+export const AI_API_CHECKING = "Đang gọi thử LiteLLM bằng base URL và key đã lưu…";
+export const AI_API_OK = "Lấy được danh sách model của LiteLLM bằng base URL và key đã lưu (không tốn token).";
+
+export const AI_MODEL_WARNING: ProblemText = {
+  sentence: "Model của key không có trong danh sách LiteLLM trả về",
+  hint: {
+    text: "Lần gọi model có thể bị từ chối (403). Kiểm tra tên model ở trang Cài đặt AI hoặc hỏi người quản lý LiteLLM về quyền của key. Alias có thể không có trong danh sách: nếu dịch vẫn chạy, “Lần gọi model cuối” sẽ báo Thành công.",
+    settingsLink: true,
+    command: null,
+  },
+};
+
+const NOT_CONFIGURED_SENTENCE: Readonly<Record<string, string>> = {
+  base_url_not_set: "Base URL của LiteLLM chưa được đặt",
+  base_url_needs_reentry: "Base URL đã lưu không giải mã được, cần nhập lại",
+  key_not_set: "Key của app chưa được lưu",
+  key_needs_reentry: "Key đã lưu không giải mã được, cần nhập lại",
+};
+
+const NETWORK_FIRST: Readonly<Record<string, { readonly text: string; readonly env: boolean; readonly link: boolean }>> = {
+  tls_untrusted: {
+    text: "Chứng chỉ TLS không được tin cậy, thường do CA nội bộ của công ty. Đặt `NODE_EXTRA_CA_CERTS` trỏ tới file .pem của CA công ty, hoặc bật kho chứng chỉ hệ thống bằng `NODE_USE_SYSTEM_CA=1`.",
+    env: true,
+    link: false,
+  },
+  tls_hostname: { text: "Tên máy trong chứng chỉ TLS không khớp với base URL. Kiểm tra lại base URL ở trang Cài đặt AI.", env: false, link: true },
+  tls_expired: { text: "Chứng chỉ TLS của LiteLLM đã hết hạn hoặc chưa có hiệu lực. Kiểm tra đồng hồ của máy, rồi báo người quản lý LiteLLM.", env: false, link: false },
+  dns: { text: "Không tìm thấy tên máy trong base URL. Kiểm tra VPN và base URL.", env: false, link: false },
+  refused: { text: "Máy chủ từ chối kết nối. Kiểm tra VPN, cổng trong base URL và LiteLLM còn chạy.", env: false, link: false },
+  reset: { text: "Kết nối bị ngắt giữa chừng, thường do proxy hoặc tường lửa của công ty. Đặt `HTTPS_PROXY` và `NODE_USE_ENV_PROXY=1`.", env: true, link: false },
+  timeout: {
+    text: "LiteLLM không phản hồi kịp, thường do cần đi qua proxy. Đặt `HTTPS_PROXY` và `NODE_USE_ENV_PROXY=1`, hoặc thêm tên máy LiteLLM vào `NO_PROXY` nếu không cần proxy; kiểm tra cả VPN.",
+    env: true,
+    link: false,
+  },
+  network: {
+    text: "Lỗi mạng không rõ loại. Kiểm tra VPN và các biến `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY`, `NO_PROXY`.",
+    env: true,
+    link: false,
+  },
+};
+const SETX = "Đặt biến ở mức user (`setx`), đăng xuất rồi đăng nhập lại, rồi khởi động lại app.";
+const DIAGNOSE_LEAD =
+  "Xem chi tiết, cả trong ngữ cảnh Task Scheduler mà app chạy nền: chạy lệnh dưới trong thư mục bản cài (dòng `ai-check` và `[sched] ai-check`).";
+export const DIAGNOSE_SCHEDULER_COMMAND = "pnpm diagnose --scheduler --skip-claude";
+
+/** Câu lỗi + gợi ý của khối API khi `fail` (copy chính xác, spec 072 mục UI). */
+export function aiApiProblem(api: Exclude<AiApiCheckDto, { status: "ok" }>): ProblemText {
+  if (api.status === "not_configured") {
+    return {
+      sentence: NOT_CONFIGURED_SENTENCE[api.reason] ?? "API (LiteLLM) chưa dùng được",
+      hint: { text: "Job dịch đang chờ, không tính vào số lần thử. Sửa ở trang Cài đặt AI, hoặc chọn Claude CLI ở đó.", settingsLink: true, command: null },
+    };
+  }
+  switch (api.result) {
+    case "key_rejected":
+      return {
+        sentence: "Key bị từ chối (401)",
+        hint: { text: "LiteLLM không nhận key này. Kiểm tra key còn hạn và đúng, rồi lưu lại ở trang Cài đặt AI.", settingsLink: true, command: null },
+      };
+    case "access_denied":
+      return {
+        sentence: "Không có quyền (403)",
+        hint: {
+          text: "LiteLLM nhận key nhưng không cho xem danh sách model. Hỏi người quản lý LiteLLM về quyền của key; key và model xem ở trang Cài đặt AI.",
+          settingsLink: true,
+          command: null,
+        },
+      };
+    case "not_found":
+      return {
+        sentence: `Không tìm thấy API của LiteLLM (${api.httpStatus})`,
+        hint: { text: "Base URL có thể sai đường dẫn hoặc không phải LiteLLM. Kiểm tra lại base URL ở trang Cài đặt AI.", settingsLink: true, command: null },
+      };
+    case "rate_limited":
+      return {
+        sentence: `LiteLLM đang giới hạn tần suất (${api.httpStatus})`,
+        hint: { text: "Đợi một lúc rồi bấm “Kiểm lại”. Job dịch tự thử lại theo lịch.", command: null },
+      };
+    case "gateway_error":
+      return {
+        sentence: `LiteLLM trả lỗi (HTTP ${api.httpStatus})`,
+        hint: { text: "Lỗi phía LiteLLM hoặc proxy. Bấm “Kiểm lại” sau ít phút; nếu vẫn lỗi, báo người quản lý LiteLLM.", command: null },
+      };
+    case "bad_response":
+      return {
+        sentence: "Địa chỉ không trả về danh sách model của LiteLLM",
+        hint: {
+          text: "Có phản hồi nhưng sai dạng, có thể bị chuyển hướng sang trang đăng nhập hoặc proxy. Kiểm tra lại base URL ở trang Cài đặt AI.",
+          settingsLink: true,
+          command: null,
+        },
+      };
+    default: {
+      const first = NETWORK_FIRST[api.network] ?? NETWORK_FIRST.network!;
+      return {
+        sentence: "Không kết nối được tới LiteLLM",
+        hint: {
+          text: first.env ? `${first.text} ${SETX}` : first.text,
+          settingsLink: first.link,
+          commandLead: DIAGNOSE_LEAD,
+          command: DIAGNOSE_SCHEDULER_COMMAND,
+        },
+      };
+    }
+  }
+}
 
 // ── Poll ─────────────────────────────────────────────────────────────────────
 
@@ -225,7 +408,7 @@ export const projectSeqLabel = (seq: number): string => `#${seq}`;
 export const PROJECT_NEVER_POLLED = "Chưa poll";
 export const POLL_PROJECTS_LABEL = "Project";
 
-// ── Hàng đợi + lần gọi Claude cuối ───────────────────────────────────────────
+// ── Hàng đợi + lần gọi model cuối ────────────────────────────────────────────
 
 interface ReasonText {
   readonly label: string;
@@ -262,7 +445,7 @@ export const QUEUE_FAILED_FOOTER = "Mở từng issue và bấm “Dịch lại�
 
 export type EngineState = "unknown" | "ok" | "fail";
 
-/** `input_too_large` là lỗi của một issue, Claude CLI vẫn chạy: `ok` (huy hiệu trung tính). */
+/** `input_too_large` là lỗi của một issue, engine vẫn chạy: `ok` (huy hiệu trung tính). */
 export function engineState(run: StatusDto["lastEngineRun"]): EngineState {
   if (run === null) return "unknown";
   return run.outcome === "ok" || run.outcome === "input_too_large" ? "ok" : "fail";
@@ -284,4 +467,33 @@ export function engineLead(outcome: string): string {
 export function engineNote(outcome: string): string {
   if (outcome === "input_too_large") return "Lỗi của một issue, Claude CLI vẫn chạy bình thường.";
   return `Job tự thử lại theo lịch. ${queueReasonHint(outcome)}`.trim();
+}
+
+export const ENGINE_TITLE = "Lần gọi model cuối";
+
+/** "qua Claude CLI" / "qua API (LiteLLM)" ở cuối dòng `status-engine-outcome` (072); bản ghi cũ (provider null) không có. */
+export const engineProviderLabel = (provider: AiProviderDto): string => `qua ${aiProviderName(provider)}`;
+
+const API_ENGINE_LABELS: Readonly<Record<string, string>> = {
+  process_failed: "LiteLLM trả lỗi",
+  not_configured: "API (LiteLLM) chưa dùng được",
+};
+const API_ENGINE_NOTES: Readonly<Record<string, string>> = {
+  process_failed:
+    "Job tự thử lại theo lịch. Key bị từ chối, không có quyền với model, hết hạn mức hoặc lỗi mạng: bấm “Kiểm lại” để xem khối API (LiteLLM); mã chi tiết ở dòng `[translate]` trong file log.",
+  not_configured:
+    "Job dịch chờ rồi tự thử lại. Base URL hoặc key cần đặt hoặc nhập lại ở trang Cài đặt AI, hoặc file cấu hình Claude CLI hỏng (xem khối Claude CLI).",
+  timeout: "Job tự thử lại theo lịch. Tăng `timeoutSeconds` trong file cấu hình Claude CLI (job API dùng chung) nếu lặp lại.",
+  input_too_large: "Lỗi của một issue, API (LiteLLM) vẫn chạy bình thường.",
+};
+
+/** Câu mô tả lần gọi cuối theo provider của bản ghi (bản ghi cũ dùng bản Claude CLI của 009). */
+export function engineLeadFor(provider: AiProviderDto | null, outcome: string): string {
+  if (provider === "anthropic-api" && Object.hasOwn(API_ENGINE_LABELS, outcome)) return `${API_ENGINE_LABELS[outcome]} · mã \`${outcome}\``;
+  return engineLead(outcome);
+}
+
+export function engineNoteFor(provider: AiProviderDto | null, outcome: string): string {
+  if (provider === "anthropic-api" && Object.hasOwn(API_ENGINE_NOTES, outcome)) return API_ENGINE_NOTES[outcome]!;
+  return engineNote(outcome);
 }
