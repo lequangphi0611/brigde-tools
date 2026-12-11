@@ -1,6 +1,6 @@
 # 090 — Worklog của tôi theo ngày, tổng giờ ngày
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: ngày theo giờ VN, đọc worklog của chính mình, tổng giờ ngày; không migration) + port ACL `JiraGateway` (thêm `listWorklogs`) ở `tools/worklog-assistant/shared/ports/` + shell web (một mục nav mới của tool). Không đổi Identity & Access, kernel bí mật, translator, `packages/*`
 - Cần UI: **có**: trang mới "Worklog theo ngày" `/worklog-assistant/day` (mọi người dùng được cấp tool, kể cả admin) + một mục sidebar. Mục UI để trống chờ designer (yêu cầu ở D-11)
@@ -384,3 +384,4 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 19 AC (13 e2e + 6 unit/contract/harness), cần UI (trang Worklog theo ngày + mục nav, chờ designer), 16 câu hỏi mở kèm mặc định (câu 1 là re-lock 088 AC-1); sửa ADR-0044 (mục "Bổ sung 090", Proposed); thêm thuật ngữ vào ubiquitous language; cập nhật `bounded-contexts/worklog.md`, `context-map.md` |
+| GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 16 câu hỏi mở (một story, đường cắt 090b = ô chọn ngày + Làm mới). Câu 1: thêm `nav-worklog-day` đầu nhóm và khoá lại danh sách nav ở 088 AC-1 tại GATE 3 (ghi mục cần user xác nhận). Câu 5: nhận link Jira lộ địa chỉ Jira cho người đã kết nối. Câu 16 đối chiếu sau deploy. |

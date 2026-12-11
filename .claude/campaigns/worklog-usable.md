@@ -29,6 +29,7 @@
 - 088: chọn mặc định 10 câu hỏi mở (một story, không cắt 088b; địa chỉ Jira admin đặt trong tool, lưu `SettingStore`); ADR-0044 Accepted, ghi chấp nhận rủi ro SSRF có giới hạn (admin dò được mạng qua nút Kiểm tra). Review APPROVE, sửa 2 should-fix.
 - 089: chọn mặc định 16 câu hỏi mở (liên kết theo `key`; token gắn với địa chỉ Jira lúc lưu, đổi địa chỉ → nhập lại; gỡ liên kết xoá luôn token; 403 không lưu). Khoá lại câu `READY_BODY` trong e2e 088 đã khoá.
 - 089 (review): nếu admin đặt địa chỉ Jira `http:`, PAT đi không mã hoá qua mạng; member không thấy cảnh báo. Spec 089 không có AC cho việc này. Cần user chọn: chặn lưu/kiểm PAT khi `http:`, hay chỉ cảnh báo trên form token (story nhỏ sau). Rủi ro chấp nhận như 068: ô token có kiểm soát nên khi đang gõ, token nằm trong thuộc tính `value` của DOM.
+- 090: chọn mặc định 16 câu hỏi mở (JQL `worklogAuthor = currentUser()` cửa sổ ±1 ngày + đọc worklog từng ticket, lọc bằng code; ngày theo giờ VN cố định; không cache; không tổng một phần). Thêm mục sidebar "Worklog theo ngày" nên khoá lại danh sách nav ở 088 AC-1. Link ticket làm lộ địa chỉ Jira cho người đã kết nối (đổi quyết định 088/089).
 - 073: làm 073 trước khi mở "cổng duyệt M2a" của epic (radio API chạy thật […] ngày) theo lời user 2026-12-11 "đưa các story tiền đề vào chiến dịch".
 
 ## Việc user phải làm tay
