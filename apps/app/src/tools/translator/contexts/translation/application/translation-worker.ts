@@ -270,10 +270,10 @@ export class TranslationWorker {
     this.safeLog(formatTranslateLine(outcome));
   }
 
-  /** Ghi `EngineRunRecord`; lỗi ghi không bao giờ đổi kết quả job. */
-  private recordEngineRun(outcome: EngineRunRecord["outcome"]): void {
+  /** Ghi `EngineRunRecord` kèm provider của engine đã chọn (072, D-5); lỗi ghi không bao giờ đổi kết quả job. */
+  private recordEngineRun(outcome: EngineRunRecord["outcome"], provider: TranslationProviderId): void {
     try {
-      this.deps.engineRuns?.record({ at: this.deps.clock.now().toISOString(), outcome });
+      this.deps.engineRuns?.record({ at: this.deps.clock.now().toISOString(), outcome, provider });
     } catch {
       // nuốt
     }
@@ -373,7 +373,7 @@ export class TranslationWorker {
     if (failure || !result) {
       const e = failure?.error;
       const code: JobErrorCode = e instanceof TranslationFailure ? e.reason : "internal";
-      this.recordEngineRun(code);
+      this.recordEngineRun(code, provider);
       return this.settleFailure(job, code, ms(), provider);
     }
 
@@ -392,7 +392,7 @@ export class TranslationWorker {
       repository.complete(job.id, translations);
       publisher.publish([{ type: "TranslationReady", projectId: job.projectId, issueId: job.issueId, contents: items, occurredAt: translatedAt }]);
     });
-    if (result.model !== null) this.recordEngineRun("ok"); // trúng cache hết (engine=skipped) thì không gọi engine
+    if (result.model !== null) this.recordEngineRun("ok", provider); // trúng cache hết (engine=skipped) thì không gọi engine
     return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms(), provider };
   }
 }

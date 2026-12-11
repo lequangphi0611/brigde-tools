@@ -999,7 +999,7 @@ describe("EngineRunRecord (009 AC-21)", () => {
     setIssueA();
     env.enqueue("A", ["title:A"], "new_issue");
     await env.worker.drain();
-    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "ok" });
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "ok", provider: "claude-cli" });
   });
 
   it("RETRY và FAIL ghi outcome = mã lỗi", async () => {
@@ -1008,14 +1008,14 @@ describe("EngineRunRecord (009 AC-21)", () => {
     env.probe.failures.push(new TranslationFailure("timeout"));
     await env.worker.drain();
     expect(env.repo.counts().queued).toBe(1);
-    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "timeout" });
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "timeout", provider: "claude-cli" });
 
     env.enqueue("B", ["title:B"], "new_issue");
     env.reader.set("B", [["title:B", "title", "題名B"]]);
     env.probe.failures.push(new TranslationFailure("input_too_large"));
     await env.worker.drain();
     expect(env.repo.counts().failed).toBe(1);
-    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "input_too_large" });
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "input_too_large", provider: "claude-cli" });
   });
 
   it("WAIT not_configured ghi outcome not_configured", async () => {
@@ -1059,6 +1059,30 @@ describe("EngineRunRecord (009 AC-21)", () => {
     env.enqueue("A", ["title:A"], "new_issue");
     env.engineRuns.fail = true;
     expect(await env.worker.drain()).toMatchObject({ ok: 1, remaining: 0 });
+  });
+});
+
+describe("072 AC-14 EngineRunRecord ghi provider của engine đã chọn", () => {
+  it("ok, lỗi (retry), not_configured do credential API mất: provider của lần chạy đó", async () => {
+    setIssueA();
+    env.provider = "anthropic-api";
+    env.enqueue("A", ["title:A"], "new_issue");
+    await env.worker.drain();
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "ok", provider: "anthropic-api" });
+
+    env.provider = "claude-cli";
+    env.enqueue("B", ["title:B"], "new_issue");
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.probe.failures.push(new TranslationFailure("process_failed"));
+    await env.worker.drain();
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "process_failed", provider: "claude-cli" });
+
+    env.enqueue("C", ["title:C"], "new_issue");
+    env.reader.set("C", [["title:C", "title", "題名C"]]);
+    const broken: Translator = { translate: () => Promise.reject(new TranslationFailure("not_configured", "x", "key_needs_reentry")) };
+    env.selectOverride = () => ({ provider: "anthropic-api", translator: broken });
+    await env.worker.drain();
+    expect(env.engineRuns.writes.at(-1)).toEqual({ at: iso("10:00"), outcome: "not_configured", provider: "anthropic-api" });
   });
 });
 
