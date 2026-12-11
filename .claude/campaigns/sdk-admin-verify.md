@@ -2,7 +2,7 @@
 - Mục tiêu: admin bật radio "API (LiteLLM)" trên trang Cài đặt AI, bản dịch thật chạy qua `@anthropic-ai/sdk` + LiteLLM công ty, đọc được trên web, chuyển về "Claude CLI" được (M1 epic claude-sdk-migration).
 - Quyền uỷ: toàn bộ — orchestrator tự duyệt mọi GATE của /feature (spec, design, e2e kể cả `pnpm e2e:lock`, review); quyết định đáng biết ghi xuống dưới.
 - Khoảng chờ giữa story: 0 phút sau story S, 30 phút sau story M.
-- Nhánh: claude/jolly-gates-8ges7d · PR: gộp một PR cuối chiến dịch.
+- Nhánh: claude/jolly-gates-8ges7d · PR: #36 (nháp, mở sớm 2026-12-11 theo user để CI chạy e2e; gộp cuối chiến dịch).
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi đã khoá ngoài quyền uỷ; 064' fail (G4 / không có `/v1/messages`); tới mục user làm tay.
 
 ## Thứ tự (replan 2026-12-10: đổi sang `@anthropic-ai/sdk`, bỏ 065, thêm 072)
@@ -13,14 +13,14 @@
 | ⏸ | user chạy `litellm-check` trên máy công ty, báo kết quả | tay | ✅ (7823e1c) | |
 | 2b | bugfix `litellm-check`: G4 đạt khi gọi thành công bằng model admin nhập (alias) | /bugfix 082 | ✅ | c6db7aa |
 | 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | ✅ | 6206c2a |
-| 4 | 068 trang Cài đặt AI | /feature | đang làm | |
+| 4 | 068 trang Cài đặt AI | /feature | ✅ | b3e2635 |
 | 5 | 069' provider `anthropic-api` | /feature | chờ (cần G17 từ 064') | |
 | 6 | 070 lệnh parity trên bộ mẫu | /feature | chờ | |
 | 7 | 071 radio "API (LiteLLM)" / "Claude CLI" | /feature | chờ | |
 | 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | chờ | |
 
 ## Hẹn kế
-(không có) — tiếp tục 2026-12-11 theo user, đang làm 068.
+(không có) — 068 xong 2026-12-11; mục kế: 069.
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
@@ -31,9 +31,11 @@
 - 067: chọn mặc định cả 9 câu hỏi mở (khoá chủ file `<dataDir>\secrets\ai-master.key`, DPAPI để sau; 4 route admin; URL dạng che + dấu vân; từ chối `/v1`; key thuộc app). ADR-0040 Accepted.
 - 067: e2e relock 2 lần ngoài commit lock (thêm fixture `harness` để cô lập test; sửa khoảng trắng), không đổi assertion.
 - 068: chọn mặc định 12 câu hỏi mở; nới luật: `contexts/ai-secrets/infrastructure/` được import entry phụ `@app/ai-core/anthropic-api` (hàm mới `listLiteLlmModels`); không gọi `/v1/messages`, model không có trong danh sách chỉ là cảnh báo.
+- 068: không chụp được màn thật (phiên cloud không có trình duyệt Playwright), e2e 20/20 xanh trên CI thay. 4 nit review để lại. CI đỏ sẵn ở 063 AC-4 (hàng bảng thành viên 71px > 64, đỏ cả trên `main`): cần bugfix riêng, chưa làm.
 
 ## Việc user phải làm tay
 - 066 AC-17: `diagnose` + dịch thật một issue trên Windows sau deploy.
 - Chạy `litellm-check` trên laptop công ty (064').
 - Chạy 070 trên bộ issue mẫu thật; `diagnose --scheduler` (072); bảng kiểm Windows của từng story.
+- 068 AC-20: bảng kiểm A1–A7 trong `docs/spikes/diagnose.md` với LiteLLM thật.
 - 067 AC-20: icacls file `ai-master.key`; file sống qua deploy/rollback/khởi động lại; `findstr` không thấy key/URL trong `app.db`, log. Không gửi kèm thư mục `secrets\` khi nhờ hỗ trợ.

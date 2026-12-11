@@ -1,6 +1,6 @@
 # 068 — Trang Cài đặt AI (admin): key, base URL, model gợi ý từ `/v1/models`, kiểm thử kết nối
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (hạ tầng dùng chung gọi model; màn mới của khu Quản trị, tool hệ thống `admin`)
 - Context: **Kho bí mật AI** (`contexts/ai-secrets/`: use case kiểm thử kết nối + port mới tới gateway LiteLLM); HTTP nền tảng `server/ai/`; web `apps/app/web/src/app/admin/`; thêm một hàm ở entry phụ `@app/ai-core/anthropic-api`. Không đổi Identity & Access, translator, `packages/core-translate`, migration
 - Cần UI: **có** (màn mới `/admin/ai-settings` + mục sidebar; mục UI để trống chờ bước design, xem "Yêu cầu cho designer")
@@ -431,3 +431,6 @@ Mỗi câu kèm **đề xuất mặc định** (orchestrator có uỷ quyền ch
 | 2 Design + GATE 2 | 2026-12-11 | designer: canvas https://claude.ai/artifact/G7YfjZwQKHSEmJZTZwNnKi (19 artboard); orchestrator duyệt theo uỷ quyền, bỏ spinner; ghi mục UI |
 | 3 Khoá hành vi + GATE 3 | 2026-12-11 | e2e-writer: `e2e/specs/068-ai-settings-page.spec.ts` 20 test (AC-1…AC-16), harness client `setAiGateway`/`aiGatewayCalls` (server `/__test__/ai-secrets/gateway` do implementer làm). Máy cloud không có Chromium → chưa chạy tại chỗ; typecheck + unit xanh. Orchestrator tự duyệt (campaign), `pnpm e2e:lock`; user đồng ý mở PR nháp để CI chạy e2e |
 | 4 Implement | 2026-12-11 | implementer 2 lượt: bước 1–5 (9b71abc, 8f7f6f5, ac8462c, 9f22d1b, b897dd7), bước 6–8 (bd81133, 6470341, 1dfa12c). Typecheck + 3091 unit + lock check + build xanh tại chỗ; e2e chạy trên CI PR #36. Tự chọn: `data-result="app_error"` khi app không phản hồi; lỗi xoá key mượn câu "Không lưu được key, hãy thử lại." |
+| 5 Verify | 2026-12-11 | CI PR #36 (361c65f): typecheck + 3091 unit + lock check xanh; e2e 315/316, 20/20 test 068 xanh. Test đỏ duy nhất: 063 AC-4 (hàng bảng thành viên cao 71px > 64) — đỏ y hệt trên `main` (run 48424509052, 045ddce), không thuộc 068 |
+| 6 Review | 2026-12-11 | reviewer APPROVE, không must-fix; should-fix "gợi ý model cũ còn hiện khi đổi token/kiểu header" đã sửa (b3e2635); 4 nit để lại (id không phải chuỗi → bad_response cả lô; `postCheck` không huỷ khi rời trang; log `unreachable network` khi client huỷ; `savedSignature` lặp `keySignature`) |
+| 7 Đóng | 2026-12-11 | Trạng thái done, roadmap ✅. Không chụp được màn thật (phiên cloud không có trình duyệt); e2e 20/20 xanh trên CI thay cho kiểm hình. Gộp vào PR #36 cuối campaign. Còn bảng kiểm tay AC-20 trên Windows |
