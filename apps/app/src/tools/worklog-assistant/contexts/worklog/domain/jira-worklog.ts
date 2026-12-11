@@ -1,0 +1,31 @@
+import type { JiraWorklog } from "../../../shared/ports/jira-gateway.port.ts";
+import { parseJiraDateTime } from "./jira-datetime.ts";
+import { isJiraTextField } from "./jira-identity.ts";
+
+const WORKLOG_ID = /^[0-9]{1,20}$/;
+const STARTED_MAX_LENGTH = 64;
+
+/** Summary của ticket (090 D-3): 1–255 ký tự không ký tự điều khiển; sai/vắng/rỗng → `null`. Thuần. */
+export function jiraIssueSummaryOf(raw: unknown): string | null {
+  return isJiraTextField(raw, 1) ? raw : null;
+}
+
+const authorFieldOf = (v: unknown): string | null => (isJiraTextField(v, 1) ? v : null);
+
+/**
+ * Một worklog từ JSON của Jira (`issue/{key}/worklog`, 090 D-3/D-4), dùng chung cho adapter và fake: `id` chuỗi chữ số (hoặc số
+ * nguyên ≥ 0 → chuỗi), `started` qua `parseJiraDateTime`, `timeSpentSeconds` số nguyên ≥ 0; sai → `null` (adapter: `not_jira`).
+ * `author` tuỳ chọn: `key`, `name` 1–255 ký tự không ký tự điều khiển, sai/vắng → `null`. Mọi trường khác bị bỏ. Thuần.
+ */
+export function jiraWorklogOf(raw: unknown, issueKey: string, issueSummary: string | null): JiraWorklog | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { id, started, timeSpentSeconds, author } = raw as Record<string, unknown>;
+  const idText = typeof id === "number" && Number.isSafeInteger(id) && id >= 0 ? String(id) : id;
+  if (typeof idText !== "string" || !WORKLOG_ID.test(idText)) return null;
+  if (typeof started !== "string" || started.length > STARTED_MAX_LENGTH) return null;
+  const startedAt = parseJiraDateTime(started);
+  if (startedAt === null) return null;
+  if (typeof timeSpentSeconds !== "number" || !Number.isSafeInteger(timeSpentSeconds) || timeSpentSeconds < 0) return null;
+  const a = author !== null && typeof author === "object" && !Array.isArray(author) ? (author as Record<string, unknown>) : {};
+  return { id: idText, issueKey, issueSummary, author: { key: authorFieldOf(a["key"]), name: authorFieldOf(a["name"]) }, startedAt, timeSpentSeconds };
+}

@@ -4,7 +4,8 @@ const FIELD_MAX_LENGTH = 255;
 /** Ký tự điều khiển (C0/C1) và ký tự định dạng Unicode (Cf: đảo chiều, zero-width) — chặn tên giả. */
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\p{Cf}]/u;
 
-const isField = (v: unknown, min: number): v is string => {
+/** Chuỗi `min`–255 ký tự (theo code point), không ký tự điều khiển/định dạng. Dùng chung cho trường văn bản Jira (089, 090). */
+export const isJiraTextField = (v: unknown, min: number): v is string => {
   if (typeof v !== "string") return false;
   const length = [...v].length;
   return length >= min && length <= FIELD_MAX_LENGTH && !CONTROL.test(v);
@@ -16,8 +17,8 @@ const isField = (v: unknown, min: number): v is string => {
  * đổi hoa thường): `key` được so chính xác. Thuần.
  */
 export function jiraIdentityOf(raw: { readonly key?: unknown; readonly name?: unknown; readonly displayName?: unknown }): JiraIdentity | null {
-  if (!isField(raw.key, 1) || !isField(raw.name, 1)) return null;
-  return { key: raw.key, name: raw.name, displayName: isField(raw.displayName, 1) ? raw.displayName : null };
+  if (!isJiraTextField(raw.key, 1) || !isJiraTextField(raw.name, 1)) return null;
+  return { key: raw.key, name: raw.name, displayName: isJiraTextField(raw.displayName, 1) ? raw.displayName : null };
 }
 
 /** Quyết định liên kết định danh khi Lưu token (089 D-1). */

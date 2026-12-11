@@ -74,3 +74,32 @@ export interface JiraGateway {
    */
   whoAmI(baseUrl: JiraBaseUrl, token: JiraPat, opts: JiraCallOptions): Promise<JiraWhoAmI>;
 }
+
+// ---- 090: đọc worklog (D-3) ----
+
+/** Ngày lịch thuần `YYYY-MM-DD` dùng trong JQL (không múi giờ). Dựng bằng `jqlWindowOf` (Worklog domain). */
+export type JqlDate = string & { readonly __brand: "JqlDate" };
+
+/** Cửa sổ ngày của JQL `worklogDate >= from AND worklogDate <= to` (090 D-2): đã nới ±1 ngày quanh khoảng ngày VN được hỏi. */
+export interface JqlWindow {
+  readonly from: JqlDate;
+  readonly to: JqlDate;
+}
+
+/**
+ * Một worklog Jira (mọi tác giả) đã kiểm dạng bằng `jiraWorklogOf` (Worklog domain, 090 D-3). Chỉ giữ các trường này: không comment,
+ * email, avatar, `updateAuthor`, `self`. `author.key`/`author.name` không bao giờ rời server.
+ */
+export interface JiraWorklog {
+  /** Chuỗi chữ số. */
+  readonly id: string;
+  /** Qua `isJiraIssueKey`. */
+  readonly issueKey: string;
+  /** 1–255 ký tự, không ký tự điều khiển; sai/vắng/rỗng → `null`. */
+  readonly issueSummary: string | null;
+  readonly author: { readonly key: string | null; readonly name: string | null };
+  /** ISO UTC (`…Z`), từ `parseJiraDateTime`. */
+  readonly startedAt: string;
+  /** Số nguyên ≥ 0. */
+  readonly timeSpentSeconds: number;
+}
