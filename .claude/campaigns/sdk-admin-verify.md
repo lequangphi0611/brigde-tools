@@ -15,13 +15,13 @@
 | 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | ✅ | 6206c2a |
 | 4 | 068 trang Cài đặt AI | /feature | ✅ | b3e2635 |
 | 5 | 069' provider `anthropic-api` | /feature | ✅ | 9e1a675 |
-| 6 | 070 lệnh parity trên bộ mẫu | /feature | chờ | |
+| 6 | 070 lệnh parity trên bộ mẫu | /feature | đang làm | |
 | 7 | 071 radio "API (LiteLLM)" / "Claude CLI" | /feature | chờ | |
 | 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | chờ | |
 | 9 | bugfix CSS 063 AC-4 (hàng bảng thành viên ≤ 64px; user đồng ý thêm 2026-12-11) | /bugfix | chờ | |
 
 ## Hẹn kế
-(không có) — 069 xong 2026-12-11 (cỡ S–M → chờ 30 phút theo luật campaign; phiên thread không tự hẹn giờ được nên dừng, chờ user nhắn `/campaign resume`); mục kế: 070.
+(không có) — 070 đang làm từ 2026-12-11 (user nhắn làm tiếp lúc 08:39Z).
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
