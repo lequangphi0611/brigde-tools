@@ -49,6 +49,7 @@ platform: 028a/b ─▶ Xem chung (auth) ─▶ UI quản trị ─▶ AI core �
 ```
 
 - Đường găng: **AI core** của platform → 039 → 040 → 042 → 043 → 044.
+- (replan 2026-12-09) Mốc **AI core** của platform (034/035) đã chuyển sang M1 của [epic claude-sdk-migration](../../epics/claude-sdk-migration.md): 066 (`packages/ai-core`), 069 (provider `agent-sdk`), 067 (kho key); member dùng cần thêm 073. 038 gọi qua AI core (re-export `runClaudeCli` vẫn chạy nếu làm trước 066).
 - M0 phải xong trước 039, vì 039 nạp rubric v1 và bộ hiệu chuẩn từ M0. M0 chạy song song platform nên thường không nằm trên đường găng.
 - 041 chạy song song với 042.
 

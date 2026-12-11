@@ -1,6 +1,6 @@
 import { TranslationFailure } from "../../application/translation-failure.ts";
 import type { EngineVersion } from "../../domain/translation-cache-key.ts";
-import { extractConfiguredModel, loadCliConfig } from "./cli-config.ts";
+import { extractConfiguredModel, loadCliConfig } from "@app/ai-core";
 import { CLAUDE_CLI_PROMPT_VERSION } from "./translation-prompt.ts";
 
 /** Phiên bản engine theo cấu hình hiện tại (đọc lại mỗi lần gọi, như `ClaudeCliTranslator`). Cấu hình thiếu/sai → `not_configured`. */

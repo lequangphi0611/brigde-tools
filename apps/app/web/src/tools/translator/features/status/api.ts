@@ -8,6 +8,17 @@ export type ClaudeCliCheckDto =
   | { readonly status: "config_problem"; readonly code: string; readonly field?: string }
   | { readonly status: "not_runnable"; readonly reason: string };
 
+/** Cách gọi model khi dịch (071, 072). */
+export type AiProviderDto = "claude-cli" | "anthropic-api";
+
+/** Kết quả gọi thử LiteLLM (`GET /v1/models`) của lần kiểm cuối (072, D-1). Chỉ mã: không model, URL, dấu vân, token. */
+export type AiApiCheckDto =
+  | { readonly status: "ok"; readonly modelListed: boolean }
+  | { readonly status: "not_configured"; readonly reason: string }
+  | { readonly status: "fail"; readonly result: "key_rejected" | "access_denied" | "not_found" | "rate_limited" | "gateway_error"; readonly httpStatus: number }
+  | { readonly status: "fail"; readonly result: "bad_response" }
+  | { readonly status: "fail"; readonly result: "unreachable"; readonly network: string };
+
 export interface EnvironmentDto {
   readonly state: "never" | "checking" | "done";
   readonly checkedAt: string | null;
@@ -15,6 +26,12 @@ export interface EnvironmentDto {
   readonly github: GitHubCheckDto | null;
   readonly claudeCli: ClaudeCliCheckDto | null;
   readonly claudeCliConfigPath: string;
+  /** (072) Provider hiện tại (đọc mỗi request). */
+  readonly aiProvider: AiProviderDto;
+  /** (072) Kết quả API của lần kiểm cuối nếu lần đó kiểm `anthropic-api`, ngược lại null. */
+  readonly aiApi: AiApiCheckDto | null;
+  /** (072) Provider của lần kiểm cuối; null = chưa kiểm. */
+  readonly aiCheckedProvider: AiProviderDto | null;
 }
 
 export type PollStatusDto = "BASELINE" | "OK" | "PARTIAL" | "FAIL";
@@ -47,7 +64,8 @@ export interface StatusDto {
     readonly failed: number;
     readonly failedByReason: Readonly<Record<string, number>>;
   };
-  readonly lastEngineRun: { readonly at: string; readonly outcome: string } | null;
+  /** "Lần gọi model cuối"; `provider` null với bản ghi trước 072. */
+  readonly lastEngineRun: { readonly at: string; readonly outcome: string; readonly provider: AiProviderDto | null } | null;
   readonly problems: readonly string[];
   readonly logFile: string | null;
   /** Phiên bản đã cài (020a): `dev` = chạy từ mã nguồn, `unknown` = thông tin hỏng. */

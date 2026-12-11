@@ -94,6 +94,7 @@ Không spec nào khác cần relock. `061` AC-7/AC-9 (member không gọi API v�
   | `translator.status` | chỉ admin | `["translator","status"]`, `["translator","status-summary"]` |
   | `admin.members` | chỉ admin | `["admin","members"]` |
   | `admin.invites` | chỉ admin | `["admin","invites"]`, `["admin","grantable-tools"]` |
+  | `admin.aiSettings` (068) | chỉ admin | `["admin","ai-settings"]` |
   | `app.session` | chỉ kết nối được nhắm | `["app","session"]` rồi mọi query đang mở |
 
 - **D-3 Nguồn tín hiệu** (port `ChangeSignals.signal(topics, audience?)` ở `apps/app/src/shared/ports/`, chỉ ghi vào bộ nhớ, an toàn khi gọi trong transaction):
@@ -107,7 +108,7 @@ Không spec nào khác cần relock. `061` AC-7/AC-9 (member không gọi API v�
   | Kiểm môi trường xong lúc khởi động (nhánh thật) | `translator.status` |
   | Route `write` 2xx của tool T | mọi chủ đề của T (lọc theo người nhận) |
   | Route `self` 2xx của tool T | mọi chủ đề của T, **chỉ** các kết nối của chính người gọi |
-  | Route ghi 2xx của tool `app` hoặc `admin` | `admin.members`, `admin.invites` + kiểm lại mọi kết nối (D-6) |
+  | Route ghi 2xx của tool `app` hoặc `admin` | `admin.members`, `admin.invites`, `admin.aiSettings` (068) + kiểm lại mọi kết nối (D-6) |
   | GET, response 4xx/5xx | không phát |
 
 - **D-4 Gộp và phát sau transaction.** Tín hiệu gom trong 200 ms rồi phát một message mỗi kết nối, chủ đề không trùng, thứ tự cố định. Phát luôn chạy ở tick sau (không ghi socket trong handler của bus, giữ luật ADR-0011). Transaction rollback sau khi đã ghi nhận tín hiệu → tải lại thừa một lần, vô hại.

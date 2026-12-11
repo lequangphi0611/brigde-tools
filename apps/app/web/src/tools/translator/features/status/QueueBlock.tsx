@@ -11,7 +11,7 @@ interface QueueBlockProps {
   readonly now: Date;
 }
 
-/** Khối Hàng đợi dịch: 3 ô số, job lỗi theo nguyên nhân, và "Lần gọi Claude cuối" ở cuối khối. */
+/** Khối Hàng đợi dịch: 3 ô số, job lỗi theo nguyên nhân, và "Lần gọi model cuối" ở cuối khối. */
 export function QueueBlock({ queue, lastEngineRun, now }: QueueBlockProps) {
   const rows = queueReasonRows(queue.failedByReason);
   return (

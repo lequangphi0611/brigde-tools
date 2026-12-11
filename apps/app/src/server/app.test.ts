@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, type Deps } from "../composition-root.ts";
 import { createApp } from "./app.ts";
 import { DEFAULT_SESSION_TOKEN, withSessionCookie } from "../test-harness/identity.ts";
+import { InMemoryMasterKeyStore } from "../contexts/ai-secrets/infrastructure/in-memory-master-key-store.ts";
 
 const snap = (nodeId: string, over: Record<string, unknown> = {}) => ({
   nodeId, repo: "acme/web", number: 12, url: "https://ghes.example/acme/web/issues/12", title: "題名", body: "本文", assignees: [], updatedAt: "2026-11-20T10:00:00Z", ...over,
@@ -400,7 +401,17 @@ describe("009 AC-23 /api/status*", () => {
     const res = await app.request("/api/status");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      environment: { state: "never", checkedAt: null, ghHost: "ghes.example", github: null, claudeCli: null, claudeCliConfigPath: "/fake/config/claude-cli.local.json" },
+      environment: {
+        state: "never",
+        checkedAt: null,
+        ghHost: "ghes.example",
+        github: null,
+        claudeCli: null,
+        claudeCliConfigPath: "/fake/config/claude-cli.local.json",
+        aiProvider: "claude-cli", // 072
+        aiApi: null,
+        aiCheckedProvider: null,
+      },
       poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, last: null }] },
       queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
       lastEngineRun: null,
@@ -456,6 +467,9 @@ describe("009 AC-23 /api/status*", () => {
       github: { status: "ok", login: "fake-user" },
       claudeCli: { status: "ok", version: "0.0.0-fake" },
       claudeCliConfigPath: "/fake/config/claude-cli.local.json",
+      aiProvider: "claude-cli", // 072: provider mặc định, kiểm không gọi LiteLLM
+      aiApi: null,
+      aiCheckedProvider: "claude-cli",
     });
     expect(claudeFake().calls).toBe(1);
     expect(((await (await app.request("/api/status")).json()) as { environment: { state: string } }).environment.state).toBe("done");
@@ -499,6 +513,7 @@ describe("009 AC-23 /api/status*", () => {
     const real = build(undefined, {
       config: { pollIntervalMin: 7, claudeCliConfig: "/khong/co/claude.json", projects: [{ owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }], translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 600 } } as never,
       storage,
+      masterKeys: new InMemoryMasterKeyStore(), // 067: khoá chủ tiêm vào (không có dataDir thật)
       log: (l) => lines.push(l),
       logFile: "/data/logs/app.log",
       ghHost: "ghes.example",
@@ -511,10 +526,10 @@ describe("009 AC-23 /api/status*", () => {
     expect(view.environment).toMatchObject({ state: "never", claudeCliConfigPath: "/khong/co/claude.json" });
     expect(view.poll.intervalMin).toBe(7);
     expect(view.logFile).toBe("/data/logs/app.log");
-    expect(lines).toEqual(["[projects] SYNC active=1 added=1 updated=0 removed=0"]); // chỉ dòng đồng bộ lúc dựng, GET không in gì thêm
+    expect(lines).toEqual(["[projects] SYNC active=1 added=1 updated=0 removed=0", "[ai-secrets] STATE baseUrl=not_set appKey=not_set"]); // chỉ dòng đồng bộ và STATE lúc dựng, GET không in gì thêm
     const res = await realApp.request("/api/status/checks", { method: "POST", headers: json, body: "{}" });
     expect(await res.json()).toMatchObject({ state: "done", github: { status: "fail", reason: "gh_not_found" }, claudeCli: { status: "config_problem", code: "config_missing" } });
-    expect(lines.slice(1)).toEqual(["[check] gh=FAIL:gh_not_found claude=FAIL:config_missing"]);
+    expect(lines.slice(2)).toEqual(["[check] gh=FAIL:gh_not_found claude=FAIL:config_missing provider=claude-cli"]);
     storage.close();
   });
 });

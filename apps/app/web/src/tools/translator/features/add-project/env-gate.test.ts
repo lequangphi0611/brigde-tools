@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EnvironmentDto } from "../status/index.ts";
 import { envGate, shouldAutoCheck } from "./env-gate.ts";
 
-const base: EnvironmentDto = { state: "done", checkedAt: "2026-12-01T03:00:00Z", ghHost: "ghes.example", github: { status: "ok", login: "u" }, claudeCli: { status: "ok", version: "1" }, claudeCliConfigPath: "/c" };
+const base: EnvironmentDto = { state: "done", checkedAt: "2026-12-01T03:00:00Z", ghHost: "ghes.example", github: { status: "ok", login: "u" }, claudeCli: { status: "ok", version: "1" }, claudeCliConfigPath: "/c", aiProvider: "claude-cli", aiApi: null, aiCheckedProvider: null };
 
 describe("envGate", () => {
   it("cả hai OK: đi tiếp, không cảnh báo", () => {

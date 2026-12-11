@@ -10,6 +10,7 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(queryKeysForTopics(["translator.status"])).toEqual([["translator", "status"], ["translator", "status-summary"]]);
     expect(queryKeysForTopics(["admin.members"])).toEqual([["admin", "members"]]);
     expect(queryKeysForTopics(["admin.invites"])).toEqual([["admin", "invites"], ["admin", "grantable-tools"]]);
+    expect(queryKeysForTopics(["admin.aiSettings"])).toEqual([["admin", "ai-settings"]]);
     expect(queryKeysForTopics(["app.session"])).toEqual([["app", "session"]]);
   });
 

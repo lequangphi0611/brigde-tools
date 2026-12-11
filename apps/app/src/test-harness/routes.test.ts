@@ -401,3 +401,99 @@ describe("032 AC-16 POST /__test__/network", () => {
     expect(deps.addresses.local()).toBe("http://localhost:4317");
   });
 });
+
+describe("071 D-9 nhánh fake: engine theo provider + GET /__test__/translator/engine-calls", () => {
+  const TOKEN = "sk-test-0123456789abcdefWXYZ";
+  const URL_ = "https://litellm.corp-test.local";
+  const T0 = "2026-12-01T03:00:00Z";
+  const AFTER = "2026-12-02T04:00:00Z";
+
+  function setup() {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const post = async (path: string, body?: unknown) =>
+      app.request(`/__test__${path}`, { method: "POST", ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    const calls = async () => {
+      const res = await app.request("/__test__/translator/engine-calls");
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("application/json");
+      return ((await res.json()) as { calls: unknown[] }).calls;
+    };
+    let board: unknown[] = [];
+    const translate = async (...issues: unknown[]) => {
+      board = [...board, ...issues];
+      await post("/github/issues", board);
+      await post("/poll");
+      return (await post("/translate")).json();
+    };
+    const fullConfig = (model = "team-default") => {
+      deps.aiSettings.saveBaseUrl.save(URL_, 1);
+      deps.aiSettings.saveAppKey.save({ token: TOKEN, model }, 1);
+    };
+    return { deps, post, calls, translate, fullConfig, baseline: async () => { await post("/clock", { now: T0 }); await translate(); } };
+  }
+  const issue = (nodeId: string, title = "t", body = "b") => ({ ...snap(nodeId, T0), title, body });
+  const CLI = { provider: "claude-cli", model: null };
+  const api = (model: string) => ({ provider: "anthropic-api", model });
+
+  it("mặc định claude-cli; chọn API dùng model của key; cache tách theo provider và model; quay về CLI trúng cache cũ", async () => {
+    const { deps, calls, translate, fullConfig, baseline } = setup();
+    expect(await calls()).toEqual([]);
+    await baseline();
+    fullConfig();
+    await translate(issue("A"));
+    expect(await calls()).toEqual([CLI]);
+
+    expect(deps.aiSettings.selectProvider.select("anthropic-api", 1).ok).toBe(true);
+    await translate(issue("B"));
+    expect(await calls()).toEqual([CLI, api("team-default")]);
+    await translate(issue("B2")); // cùng text, cùng provider + model: trúng cache, không ghi
+    expect(await calls()).toEqual([CLI, api("team-default")]);
+
+    deps.aiSettings.saveAppKey.save({ model: "team-other" }, 1);
+    expect(deps.aiCredentials.resolve("app")).toMatchObject({ ok: true, credential: { model: "team-other" } });
+    await translate(issue("C"));
+    expect(await calls()).toEqual([CLI, api("team-default"), api("team-other")]);
+
+    deps.aiSettings.selectProvider.select("claude-cli", 1);
+    const report = await translate(issue("D"));
+    expect(report).toMatchObject({ ok: 1 });
+    expect(await calls()).toEqual([CLI, api("team-default"), api("team-other")]);
+  });
+
+  it("lỗi nạp và hold của harness áp cho engine API; lần bị làm lỗi vẫn được ghi", async () => {
+    const { deps, post, calls, translate, fullConfig, baseline } = setup();
+    await baseline();
+    fullConfig();
+    deps.aiSettings.selectProvider.select("anthropic-api", 1);
+    await post("/translator/failures", { count: 1, reason: "process_failed" });
+    expect(await translate(issue("A"))).toMatchObject({ ok: 0, retried: 1 });
+    expect(await calls()).toEqual([api("team-default")]);
+    deps.aiSettings.selectProvider.select("claude-cli", 1);
+    await post("/clock", { now: AFTER });
+    expect(await (await post("/translate")).json()).toMatchObject({ ok: 1 });
+    expect(await calls()).toEqual([api("team-default"), CLI]);
+  });
+
+  it("API đang chọn mà credential mất: not_configured, không gọi engine nào, không rơi sang CLI", async () => {
+    const { deps, post, calls, translate, fullConfig, baseline } = setup();
+    await baseline();
+    fullConfig();
+    deps.aiSettings.selectProvider.select("anthropic-api", 1);
+    await post("/ai-secrets/master-key", { state: "lost" });
+    expect(await translate(issue("A"))).toMatchObject({ ok: 0, failed: 0 });
+    expect(await calls()).toEqual([]);
+    const job = deps.storage.raw.prepare("SELECT status, last_error, next_attempt_at, attempts FROM job").get() as Record<string, unknown>;
+    expect(job).toMatchObject({ status: "queued", last_error: "not_configured", attempts: 0 });
+    expect(job["next_attempt_at"]).not.toBeNull();
+  });
+
+  it("/reset xoá sổ lần gọi engine", async () => {
+    const { post, calls, translate, baseline } = setup();
+    await baseline();
+    await translate(issue("A"));
+    expect(await calls()).toHaveLength(1);
+    await post("/reset");
+    expect(await calls()).toEqual([]);
+  });
+});

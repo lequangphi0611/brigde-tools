@@ -47,12 +47,15 @@ export function transactionOn(raw: DatabaseSync, fn: () => unknown): unknown {
 /**
  * Mở DB (file hoặc ":memory:") với pragma chuẩn và kiểm hỏng. Không xoá/đổi tên/ghi đè file.
  * node:sqlite mở file rác không lỗi ngay; lỗi chỉ xuất hiện ở câu lệnh đầu tiên nên mọi bước nằm trong try.
+ * `readOnly`: mở chỉ đọc (070), không bật WAL; file phải có sẵn.
  */
-export function openDatabase(path: string, opts: { wal?: boolean } = {}): Database {
-  const wal = opts.wal ?? true;
+export function openDatabase(path: string, opts: { wal?: boolean; readOnly?: boolean } = {}): Database {
+  const readOnly = opts.readOnly ?? false;
+  // Chỉ đọc: SQLite từ chối mọi câu lệnh ghi (kể cả đổi journal_mode), nên không bật WAL.
+  const wal = !readOnly && (opts.wal ?? true);
   let raw: DatabaseSync | undefined;
   try {
-    raw = new Sqlite(path);
+    raw = readOnly ? new Sqlite(path, { readOnly: true }) : new Sqlite(path);
     raw.exec("PRAGMA foreign_keys = ON");
     raw.exec("PRAGMA busy_timeout = 5000");
     const check = raw.prepare("PRAGMA quick_check").all() as Array<Record<string, unknown>>;

@@ -206,6 +206,7 @@ describe("lifecycle: kiểm môi trường khi khởi động (009 AC-22)", () =
     checkedAt: "2026-12-01T03:00:00.000Z",
     github: { status: "fail", reason: "not_authenticated" },
     claudeCli: { status: "ok", version: "secret-version" },
+    ai: { provider: "claude-cli" },
   };
 
   it("gọi run() đúng một lần sau scheduler.start(), không chờ, và không tự in [check] (checkEnvironment lo)", async () => {

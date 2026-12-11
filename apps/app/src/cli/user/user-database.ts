@@ -1,7 +1,5 @@
-import { existsSync } from "node:fs";
-import { loadMigrations } from "../../shared/infrastructure/sqlite/migrations.ts";
-import { openDatabase, type Database } from "../../shared/infrastructure/sqlite/open-database.ts";
-import { StorageError } from "../../shared/infrastructure/sqlite/storage-error.ts";
+import type { Database } from "../../shared/infrastructure/sqlite/open-database.ts";
+import { ExistingDatabaseError, openExistingDatabase } from "../../shared/infrastructure/sqlite/open-existing-database.ts";
 
 /** Migration thấp nhất mà CLI khôi phục hiểu (cột `must_change_password`, 0016). */
 export const MIN_SCHEMA_VERSION = 16;
@@ -21,29 +19,13 @@ export class UserDatabaseError extends Error {
 
 /**
  * Mở `app.db` có sẵn cho CLI khôi phục (060, D-6): không tạo file, không chạy migration, từ chối schema cũ hơn 0016 hoặc
- * mới hơn code. Mở bằng `openDatabase` (quick_check, `busy_timeout = 5000`); DB đã ở WAL từ app nên không ghi pragma ở đây.
+ * mới hơn code. Phần dùng chung nằm ở `openExistingDatabase` (070 dời xuống `shared/`); hành vi không đổi.
  */
 export function openUserDatabase(dbFile: string, opts: { latestMigration?: number } = {}): Database {
-  if (!existsSync(dbFile)) throw new UserDatabaseError("db_missing");
-  let db: Database;
   try {
-    db = openDatabase(dbFile, { wal: false });
+    return openExistingDatabase(dbFile, { minSchemaVersion: MIN_SCHEMA_VERSION, ...(opts.latestMigration !== undefined ? { latestMigration: opts.latestMigration } : {}) });
   } catch (e) {
-    if (e instanceof StorageError && e.reason === "corrupt") throw new UserDatabaseError("db_corrupt");
-    throw e;
-  }
-  try {
-    const version = db.schemaVersion();
-    const latest = opts.latestMigration ?? loadMigrations().length;
-    if (version < MIN_SCHEMA_VERSION) throw new UserDatabaseError("schema_outdated", [`db=${version}`, `need=${MIN_SCHEMA_VERSION}`]);
-    if (version > latest) throw new UserDatabaseError("schema_too_new", [`db=${version}`, `code=${latest}`]);
-    return db;
-  } catch (e) {
-    try {
-      db.close();
-    } catch {
-      // bỏ qua: đang báo lỗi gốc
-    }
+    if (e instanceof ExistingDatabaseError) throw new UserDatabaseError(e.code, e.detail);
     throw e;
   }
 }

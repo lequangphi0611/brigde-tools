@@ -154,8 +154,8 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 
 ## Sau MVP — epic platform và tool prompt-coach (approved 2026-12-05)
 
-- **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member vào qua link mời và xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035, 058–061**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng (replan 2026-12-08, GATE 4): 028b → 029 → 030 → 058 → 059 (hoặc 033) → 032; 032 cần thêm 031, 033, 052, 059, 060, 061 và bảng kiểm Windows gom của 029, 030, 058, 059, 060 (replan 2026-12-09); còn lại (2026-12-09): 061 → 033 → 031 → 052 → 032; 034 song song sau 028b; 035 sau 034 + 029.
-- **Tool prompt-coach** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) làm song song được ngay; M1 trở đi cần AI core (034, 035) và đăng nhập (029–031).
+- **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member vào qua link mời và xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035, 058–061**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng (replan 2026-12-08, GATE 4): 028b → 029 → 030 → 058 → 059 (hoặc 033) → 032; 032 cần thêm 031, 033, 052, 059, 060, 061 và bảng kiểm Windows gom của 029, 030, 058, 059, 060 (replan 2026-12-09); còn lại (2026-12-09): 061 → 033 → 031 → 052 → 032; 034 song song sau 028b; 035 sau 034 + 029. (replan 2026-12-09) 034/035 chuyển sang [epic claude-sdk-migration](epics/claude-sdk-migration.md).
+- **Tool prompt-coach** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) làm song song được ngay; M1 trở đi cần AI core (replan 2026-12-09: M1 của epic claude-sdk-migration — 066, 069, 067) và đăng nhập (029–031).
 - **Tool worklog-assistant** (log work Jira hằng ngày với AI nháp, approved 2026-12-10): story **083–099**, ở [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md). Bắt đầu sau khi 069 + 073 (epic claude-sdk-migration) xong; 085 cần 067 merge.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
@@ -165,7 +165,7 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 | 029 ✅ | (replan 2026-12-08) Tài khoản, đăng nhập, phiên phía server; **username = username GitHub**; onboarding admin lần đầu chỉ từ máy server (điền sẵn `login` của `gh`); tự đổi mật khẩu (đặt lại + buộc đổi chuyển sang 060); **bắt buộc:** project đang xem (048) chuyển từ người xem cố định sang người dùng đăng nhập Spec: `docs/features/029-accounts-login-sessions/spec.md` (done; bảng kiểm Windows AC-30 chờ user; ADR-0030 Accepted) | Identity & Access | có | M | 028b |
 | 030 ✅ | (replan 2026-12-08) Quyền theo tool + project, authz `{ tool, access }` + vai trò, `access: "self"` (nợ ADR-0029), API "tôi là ai, được gì", sidebar lọc theo quyền; bỏ CLI quản trị Spec: `docs/features/030-tool-project-permissions/spec.md` (done; bảng kiểm Windows AC-22 chờ user; ADR-0031 Accepted) | Identity & Access | ít | M | 029 |
 | 061 ✅ | (replan 2026-12-09) Vận hành translator chỉ admin: `GET /api/queue`, `/api/status`, `/api/status/summary` gắn `adminOnly` (giữ ngoại lệ probe loopback của CLI `service` khi không có phiên), mục sidebar Hàng đợi/Tình trạng và huy hiệu chỉ hiện với admin; không đụng `/api/onboarding` | Identity & Access + UI translator | ít | S | 030 |
-| 031 ✅ | (replan 2026-12-09) Translator chỉ xem cho member (lọc board ở server, ẩn thao tác ghi, không đổi trạng thái đọc của admin); Hàng đợi/Tình trạng đã khoá ở 061, không lọc hàng đợi theo board | Tracking + Identity & Access | có | M | 030, 048, 061 |
+| 031 ✅ | (replan 2026-12-09) Translator chỉ xem cho member (lọc board ở server, ẩn thao tác ghi, không đổi trạng thái đọc của admin); Hàng đợi/Tình trạng đã khoá ở 061, không lọc hàng đợi theo board. (replan 2026-12-09, GATE 4 claude-sdk-migration) **Chỉ xem là ràng buộc tạm thời khi chưa có AI core**; có AI core thì mở cho member (079, phạm vi chốt ở spec) | Tracking + Identity & Access | có | M | 030, 048, 061 |
 | 058 ✅ | (replan 2026-12-08) Khu Quản trị trên sidebar (chỉ admin, ngang translator) + link mời: tạo (tool, project, hạn tuỳ chọn mặc định 7 ngày), danh sách, dừng mời; dùng nhiều lần, không sửa được, không cấp admin Spec: `docs/features/058-admin-area-invite-links/spec.md` (done; bảng kiểm Windows AC-24 chờ user; ADR-0032 Accepted) | Identity & Access | có | M | 030 |
 | 059 ✅ | (replan 2026-12-08) Tạo tài khoản qua link mời: username GitHub + mật khẩu tự đặt (cảnh báo không dùng mật khẩu công ty), quyền chép từ link lúc tạo, link dừng/hết hạn bị từ chối Spec: `docs/features/059-invite-signup/spec.md` (done; bảng kiểm Windows AC-23 chờ user; ADR-0034 Accepted) | Identity & Access | có | M | 058 |
 | 060 ✅ | (replan 2026-12-08) CLI khôi phục: `user list`, `user reset-password` (mật khẩu tạm, buộc đổi, thu hồi phiên) Spec: `docs/features/060-cli-password-recovery/spec.md` (done; bảng kiểm Windows AC-23 chờ user; ADR-0033 Accepted) | Identity & Access | – | S | 029 |
@@ -174,10 +174,38 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 | 033 ✅ | (replan 2026-12-08) Màn Thành viên trong khu Quản trị: sửa tool/project từng member, khoá, đặt lại mật khẩu, sửa username GitHub, nhiều admin (không còn cắt được, làm trước 032); (replan 2026-12-09) lắp `ResetPassword`/`ListAccounts` (060) vào nhánh adapter thật | Identity & Access | có | M | 058, 060 |
 | 063 ✅ | (thêm 2026-12-09, user xem ảnh 033: UI chưa tối ưu) Màn Thành viên dạng bảng gọn: mỗi người một dòng (Username · Trạng thái · Quyền · Vào qua · Đăng nhập cuối · ⋯), thao tác qua menu ⋯, sửa quyền/khoá/đặt lại/sửa username mở trong panel hoặc hộp thoại, 720px chuyển thẻ; chừa chỗ cho nút nâng/hạ admin của 062; relock e2e 033 | Identity & Access | có | M | 033 |
 | 062 ✅ | (tách từ 033, 2026-12-09) Nhiều admin trên màn Thành viên: nâng/hạ admin, khoá và đặt lại mật khẩu cho admin khác, không hạ/khoá admin cuối chưa khoá, không tự hạ/khoá mình, log `ROLE_CHANGED`; làm trước 032 | Identity & Access | có | S–M | 033, 063 |
-| 034 | AI core: chẩn đoán LiteLLM công ty, port LLM dùng chung, adapter, fake | AI | – | M | 028b |
-| 035 | Virtual key theo tài khoản: che như mật khẩu, mã hoá khi lưu, mất khoá chủ → nhập lại; URL proxy mặc định do admin đặt; (replan 2026-12-09) trạng thái key của member ở trang Tài khoản, `/status` chỉ admin | AI + Identity & Access | có | M | 034, 029 |
-| 036–047 | Prompt-coach, xem roadmap của tool (member dùng cần thêm 059 và 032) | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, 034, 035 |
+| ~~034~~ | (replan 2026-12-09, GATE 4 claude-sdk-migration) **Thay bằng 064 + 066 + 069** của [epic claude-sdk-migration](epics/claude-sdk-migration.md): AI core trên Messages API (`@anthropic-ai/sdk`) qua LiteLLM (replan 2026-12-10; trước đó: Claude Agent SDK) | AI | – | – | – |
+| ~~035~~ | (replan 2026-12-09, GATE 4 claude-sdk-migration) **Tách sang** 067/068 (kho key mã hoá + base URL https của app, admin) và 073 (key member) của [epic claude-sdk-migration](epics/claude-sdk-migration.md); bỏ "URL riêng của người dùng" | AI + Identity & Access | – | – | – |
+| 036–047 | Prompt-coach, xem roadmap của tool (member dùng cần thêm 059 và 032) | Coaching | có | – | M0 không phụ thuộc; M1+ cần 029–031, (replan 2026-12-09) 066, 069, 067 (member dùng: thêm 073) |
 
+
+## Epic claude-sdk-migration — AI core trên Messages API (`@anthropic-ai/sdk`) qua LiteLLM (approved 2026-12-09, replan 2026-12-10)
+
+AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `anthropic-api` qua LiteLLM https), radio "API (LiteLLM)" / "Claude CLI" cấp app, rồi key member + pool key theo project. Chi tiết, đường cắt, ADR: [epics/claude-sdk-migration.md](epics/claude-sdk-migration.md). Thay 034/035 của platform. (replan 2026-12-10) Đổi provider từ Claude Agent SDK sang `@anthropic-ai/sdk`; 065 bỏ. Đường găng: 064 → 069 → 070 → 071 → 072 (M1); 073 → 075 → 076 → 077 → 078 (M2a); 067 → 068 song song 069.
+
+| # | Story | Mốc | Cỡ | Phụ thuộc |
+|---|---|---|---|---|
+| 064 ✅ | (replan 2026-12-10) (đã chạy thật 2026-12-10: proceed; G4 sửa ở 082) Spike Messages API ↔ LiteLLM https bằng key admin, lệnh `litellm-check`: header (`x-api-key`/Bearer), `/v1/messages`, structured output qua LiteLLM, `/v1/models`, TLS/CA/proxy của Node, lỗi 401/URL sai — **điểm dừng** nếu không có model Claude hoặc không có `/v1/messages` | M0 | M | – |
+| ~~065~~ | **bỏ (replan 2026-12-10)**: hết đối tượng khi không còn process Claude Code; lỗi rẻ → 064, huỷ/timeout/429 → 069, Task Scheduler (TLS/proxy) → 072 | – | – | – |
+| 066 ✅ | Tách `packages/ai-core` + provider `claude-cli`, không đổi hành vi; đổi luật `runClaudeCli` | M1 | M | – (song song M0) |
+| 067 ✅ | Kho bí mật AI mã hoá: virtual key + base URL https của app + model theo key (replan 2026-12-10) | M1 | M | 064 |
+| 068 ✅ | Trang Cài đặt AI (admin): key, base URL, model (gợi ý từ `/v1/models`), kiểm thử bằng `/v1/models` (replan 2026-12-10) | M1 | S | 067 |
+| 069 ✅ | (replan 2026-12-10) Provider `anthropic-api` (`@anthropic-ai/sdk`, entry phụ `@app/ai-core/anthropic-api`, peer optional): key + model theo lần gọi, JSON qua prompt + zod hoặc structured output, lỗi có kiểu, huỷ/timeout | M1 | S–M | 064, 066, 067 |
+| 070 ✅ | Lệnh so sánh parity hai provider trên bộ mẫu | M1 | M | 069, 067 |
+| 071 ✅ | Radio "API (LiteLLM)" / "Claude CLI" cấp app (admin), áp cho job mới — cơ chế rollback; khoá cache gồm provider + model (replan 2026-12-10) | M1 | M | 069, 070, 068 |
+| 072 ✅ | `diagnose`, Tình trạng, wizard biết provider đang chọn; (replan 2026-12-10) kéo lên trước cổng dùng thật M1, `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM; phần wizard cắt (GATE 1 072) | M1 | M | 071 |
+| 083 ✅ | (Bugfix, user đồng ý 2026-12-11) Hàng bảng Thành viên cao 71px > 64 khi font không phải Segoe (063 AC-4 đỏ trên CI): ô "Vào qua" cắt dòng bằng "…" ở dạng bảng. Spec: `docs/features/083-members-row-height/spec.md` | M1 | S | 063 |
+| 084 ✅ | (Bugfix, user báo 2026-12-11) Bấm chuông thì khung thông báo nằm sau nội dung trang: sidebar `overflow-y: auto` (049) cắt khung 360px; khung dùng `position: fixed` ở cửa sổ rộng. Spec: `docs/features/084-bell-panel-clipped/spec.md` | M1 | S | 006b, 049 |
+| 073 | Key member trên trang Tài khoản | M2a | M | 067, M1 |
+| 074 | Hướng dẫn lấy key bằng Markdown (gõ tay / import `.md`) | M2a | S–M | 073 |
+| 075 | Góp key vào pool project, đồng ý rõ ràng, rút lại được | M2a | M | 073 |
+| 076 | Chủ key trên job; issue nhiều project theo thứ tự cố định | M2a | M | 075 |
+| 077 | Mỗi key 1 slot, trần toàn máy = số lần gọi đồng thời tối đa do admin đặt (replan 2026-12-10), xếp lượt giữa project | M2a | M | 076 |
+| 078 | Lỗi key tách khỏi lỗi job; toast "issue mới, chưa dịch được" | M2a | M | 077 |
+| 079 | Member đã góp key được Dịch; xem job đã tiêu key của mình | M2a | M | 078 |
+| 080 | Slot mỗi key do admin chỉnh | M2b | S | 077 |
+| 081 | Dự phòng key admin theo project | M2b | S | 078 |
+| 082 ✅ | (Bugfix, user báo 2026-12-10) `litellm-check` báo dừng nhầm khi model của key là alias không theo `claude-*`; 403 (model không được phép) bị tính là key sai. Spec: `docs/features/082-litellm-check-alias-model/spec.md` | M0 | S | 064 |
 
 ## Xem sub-issue và pin issue song song — sau platform M2 (approved 2026-12-08)
 

@@ -19,3 +19,8 @@
 @media (max-width: 899px) {
   .panel { left: auto; right: 0; width: min(360px, calc(100vw - 32px)); }
 }
+
+/* Cửa sổ rộng: sidebar là hộp cuộn (049) nên khung absolute bị cắt ở mép sidebar; khung fixed theo nút chuông (084). */
+@media (min-width: 900px) {
+  .panel { position: fixed; top: calc(var(--bell-panel-top, 48px) + var(--space-1)); left: var(--bell-panel-left, 0px); }
+}

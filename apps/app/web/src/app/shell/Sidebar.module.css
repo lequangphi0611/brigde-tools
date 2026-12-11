@@ -36,5 +36,6 @@
 
 /* Cửa sổ rộng: sidebar ghim theo khung nhìn, cửa sổ vẫn là phần tử cuộn (049; giữ window.scrollY mà e2e 027 dựa vào) */
 @media (min-width: 900px) {
-  .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  /* z-index 1: stacking context của sidebar nằm trên nội dung định vị của trang, để khung chuông (fixed) không bị đè (084) */
+  .sidebar { position: sticky; top: 0; z-index: 1; height: 100vh; overflow-y: auto; }
 }

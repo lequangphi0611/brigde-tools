@@ -7,6 +7,9 @@
 //
 //   set GH_HOST=github.example.co.jp            (PowerShell: $env:GH_HOST = "github.example.co.jp")
 //   node scripts/diagnose/index.mjs --owner <org> --number <n> [--owner-type user] [--scheduler] [--toast] [--raw]
+//
+// (072) Mục `ai-check`: gọi thử LiteLLM bằng base URL + key đã lưu của app qua lệnh tsx `pnpm -s ai-check` (cần `pnpm install`;
+// thiếu thì SKIP). Chạy ở terminal và trong task tạm của `--scheduler`; `--skip-ai` bỏ qua.
 
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -18,8 +21,9 @@ import { parseArgs } from "node:util";
 import {
   CLAUDE_SCHEMA, CLAUDE_SYSTEM_PROMPT, claudeFixedArgs, findForbiddenFlag, findConfigRangeProblem, classifyClaudeFailure, classifyGhError, compareNodes,
   evaluateCounts, evaluateTranslation, hasProjectScope, isoDay, isoSecond, parseClaudeEnvelope, sampleStdin,
-  analyzeFilter, chooseClaude, chunk, summarizeItemScan, statusFieldState, summarizeComments, mutateNodeId, classifyPartial, diagnoseDataDir, describeStepFailure, localAppDataState, countAfter, pickTimeProbe, describeTaskResult, schedulerDeadlineMs, SCHED_DONE,
+  analyzeFilter, chooseClaude, chunk, summarizeItemScan, statusFieldState, summarizeComments, mutateNodeId, classifyPartial, diagnoseDataDir, describeStepFailure, localAppDataState, countAfter, pickTimeProbe, describeTaskResult, schedulerDeadlineMs, schedulerArgLine, SCHED_DONE,
 } from "./checks.mjs";
+import { runAiCheckChild } from "./ai-check-child.mjs";
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const REPO = resolve(dirname(SCRIPT), "../..");
@@ -38,6 +42,7 @@ const { values: opt } = parseArgs({
     toast: { type: "boolean", default: false },
     raw: { type: "boolean", default: false },
     "skip-claude": { type: "boolean", default: false },
+    "skip-ai": { type: "boolean", default: false },
     "write-config": { type: "boolean", default: false },
     "only-claude": { type: "boolean", default: false }, // nội bộ: lượt chạy từ Task Scheduler
     out: { type: "string" },
@@ -575,6 +580,13 @@ async function checkClaude() {
   say("claude out", "INFO", env.translation.replace(/\s+/g, " ").slice(0, 200)); // đoạn mẫu, không phải dữ liệu công ty
 }
 
+// ---------- 072: gọi thử LiteLLM bằng credential đã lưu (lệnh tsx ai-check) ----------
+function checkAi() {
+  const r = runAiCheckChild({ repo: REPO });
+  raw(r.stderr);
+  for (const l of r.lines) say("ai-check", l.level, l.detail);
+}
+
 // ---------- Task Scheduler (Windows) ----------
 function configTimeoutSeconds() {
   try {
@@ -594,7 +606,15 @@ async function checkScheduler() {
   if (!WIN) return say("scheduler", "SKIP", "chỉ chạy trên Windows");
   const name = "gh-issue-translator-m0-check";
   const out = join(tmpdir(), `m0-sched-${Date.now()}.txt`);
-  const argLine = `"${SCRIPT}" --only-claude --out "${out}"` + (opt.claude ? ` --claude "${opt.claude}"` : "") + ` --config "${opt.config}"` + (opt.toast ? " --toast" : "");
+  const argLine = schedulerArgLine({
+    script: SCRIPT,
+    out,
+    claude: opt.claude,
+    config: opt.config,
+    toast: opt.toast,
+    skipClaude: opt["skip-claude"],
+    skipAi: opt["skip-ai"],
+  });
   const reg = powershell(`
 $ErrorActionPreference = 'Stop'
 $a = New-ScheduledTaskAction -Execute ${psq(process.execPath)} -Argument ${psq(argLine)} -WorkingDirectory ${psq(REPO)}
@@ -605,8 +625,8 @@ Start-ScheduledTask -TaskName ${psq(name)}`);
     raw(reg.err);
     return say("scheduler", "FAIL", "không tạo/chạy được task (GPO chặn?)");
   }
-  const waitMs = schedulerDeadlineMs(configTimeoutSeconds());
-  say("scheduler", "INFO", `đã tạo task tạm, đang chờ lượt chạy claude (tối đa ~${Math.round(waitMs / 60_000)} phút)…`);
+  const waitMs = schedulerDeadlineMs(configTimeoutSeconds(), { claude: !opt["skip-claude"], ai: !opt["skip-ai"] });
+  say("scheduler", "INFO", `đã tạo task tạm, đang chờ lượt chạy trong task (tối đa ~${Math.max(1, Math.round(waitMs / 60_000))} phút)…`);
   const deadline = Date.now() + waitMs;
   const done = () => existsSync(out) && readFileSync(out, "utf8").includes(SCHED_DONE);
   while (!done() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 2000));
@@ -678,13 +698,15 @@ async function main() {
     const p = runSync(WIN ? "where.exe" : "which", ["claude"]);
     say("LOCALAPPDATA", "INFO", localAppDataState(process.env));
     say("PATH claude", "INFO", firstLine(p.out) ? "có" : "không (dùng đường dẫn tuyệt đối trong config)");
-    await checkClaude();
+    if (!opt["skip-claude"]) await checkClaude();
+    if (!opt["skip-ai"]) checkAi();
     if (opt.toast) await checkToast("[M0] Toast từ Task Scheduler");
   } else {
     console.log(`gh-issue-translator diagnose — ${new Date().toISOString().slice(0, 10)}\n`);
     checkSqliteFile();
     if (checkEnv() && checkGitHub() && checkProject()) checkGateway();
     if (!opt["skip-claude"]) await checkClaude();
+    if (!opt["skip-ai"]) checkAi();
     if (opt.scheduler) await checkScheduler();
     if (opt.toast) await checkToast();
     console.log(`\n${failures === 0 ? "Không có FAIL." : `${failures} FAIL.`} Các dòng trên không chứa hostname/owner/nội dung → gõ lại được.`);

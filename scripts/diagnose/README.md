@@ -1,6 +1,6 @@
 # diagnose
 
-Kiểm tra M0 trên máy Windows thật: GHES qua `GH_HOST`, Projects v2, `claude -p`, Task Scheduler và toast. Node thuần, **không cần `pnpm install`**: giải nén zip là chạy được ngay.
+Kiểm tra M0 trên máy Windows thật: GHES qua `GH_HOST`, Projects v2, `claude -p`, Task Scheduler và toast. Node thuần, **không cần `pnpm install`**: giải nén zip là chạy được ngay. Riêng mục `ai-check` (072: gọi thử LiteLLM bằng base URL + key đã lưu của app, `GET /v1/models`) chạy lệnh tsx `apps/app/src/cli/ai-check/main.ts` nên **cần `pnpm install`** (hoặc chạy ở thư mục bản cài); thiếu thì in `ai-check SKIP needs_pnpm_install`, phần còn lại vẫn chạy.
 
 Output chỉ gồm trạng thái, phiên bản, số đếm và mã lỗi, không có hostname, owner hay nội dung issue, nên có thể gõ lại để gửi đi. `--raw` in lỗi gốc, chỉ dùng để tự đọc trên máy, **không gửi đi**.
 
@@ -32,10 +32,11 @@ Nếu đã `pnpm install` thì có thể dùng `pnpm diagnose --owner <org> --nu
 | `--config <file>` | File cấu hình Claude CLI khác (mặc định `config/claude-cli.local.json`) |
 | `--claude <path>` | Đường dẫn tuyệt đối tới `claude.exe` (khi không dùng config) |
 | `--model <name>` | Model khi không dùng config (mặc định `sonnet`) |
-| `--scheduler` | Tạo task tạm, chạy lại phần Claude trong Task Scheduler, rồi tự xoá task |
+| `--scheduler` | Tạo task tạm, chạy lại phần Claude và `ai-check` trong Task Scheduler (dòng `[sched] …`), rồi tự xoá task. `--skip-claude`/`--skip-ai` cũng áp cho lượt trong task |
 | `--toast` | Hiện toast thử và hỏi y/n. Đi kèm `--scheduler` thì gửi thêm một toast từ Task Scheduler |
 | `--write-config` | Ghi `config/claude-cli.local.json` từ claude tìm được (không ghi đè file đã có) |
 | `--skip-claude` | Bỏ qua phần Claude |
+| `--skip-ai` | Bỏ qua mục `ai-check` (LiteLLM) |
 | `--raw` | In lỗi gốc (chỉ tự đọc) |
 | `--out <file>` | Ghi kết quả ra file |
 
@@ -54,5 +55,9 @@ Lệnh chạy claude từ một thư mục tạm rỗng và **không đọc alia
 - `command` phải là `claude.exe`. Nếu cài qua npm thì đặt `command` là `node.exe` và phần tử đầu của `args` là đường dẫn tới `...\\node_modules\\@anthropic-ai\\claude-code\\cli.js`. Không dùng `.cmd`/`.ps1`. Chạy `--write-config` để lệnh tự dò đường dẫn.
 - `--settings <file>` dùng cho file settings riêng, `env` cho biến môi trường (proxy, CA, endpoint…). File này đã nằm trong `.gitignore`.
 - Dòng `claude cfg` chỉ in **tên** biến trong `env`, không in giá trị.
+
+## Mục `ai-check` (072)
+
+Lệnh con: `node --import tsx apps/app/src/cli/ai-check/main.ts` (cwd `apps/app`, hạn 60 s, env của process). Dòng `ai-check …` in lại nguyên văn (chỉ mã, số, tên biến CA/proxy, dấu vân 8 hex; không key, URL, host, model). Mở `app.db` chỉ đọc, không tạo khoá chủ. Mở `app.db` chỉ đọc khi service không chạy vẫn có thể để lại `app.db-wal`/`app.db-shm` cạnh `app.db` (SQLite không xoá được khi chỉ đọc); `app.db` không đổi, hai file này vô hại. Mã riêng của lệnh: `FAIL bad_args`, `FAIL data_dir_invalid data=<nguồn>` (exit 2), `FAIL internal` (exit 1); phía `diagnose`: `ai-check FAIL no_output exit=<n>` khi lệnh con không in dòng trạng thái. Chạy riêng: `pnpm -s ai-check [--data-dir <đường dẫn tuyệt đối>]`. `pnpm diagnose --scheduler --skip-claude` = chỉ kiểm LiteLLM dưới Task Scheduler (không tốn lượt Claude).
 
 Cách đọc từng dòng kết quả: [`docs/spikes/diagnose.md`](../../docs/spikes/diagnose.md).

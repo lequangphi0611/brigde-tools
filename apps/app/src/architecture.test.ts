@@ -141,6 +141,96 @@ describe("luật CLI khôi phục (060)", () => {
   });
 });
 
+describe("luật CLI litellm-check (064, AC-16)", () => {
+  it("file không phải test trong cli/litellm-check/ chỉ import node built-in, @app/ai-core/anthropic-api và file cùng thư mục", () => {
+    const files = codeFiles.filter((f) => inDir(rel(f), "cli/litellm-check") && !isTest(rel(f)));
+    expect(files.length).toBeGreaterThan(3);
+    const bad = files.flatMap((f) =>
+      extractSpecifiers(readFileSync(f, "utf8"))
+        .filter((s) => !(s.startsWith("node:") || s === "@app/ai-core/anthropic-api" || /^\.\/[^/]+\.ts$/.test(s)))
+        .map((s) => `${rel(f)} → ${s}`),
+    );
+    expect(bad).toEqual([]);
+  });
+});
+
+describe("luật lệnh ai-check (072, AC-17; L15)", () => {
+  const DIR = "cli/ai-check";
+  const files = codeFiles.filter((f) => inDir(rel(f), DIR) && !isTest(rel(f)));
+  const allowed = (from: string, spec: string): boolean => {
+    if (spec.startsWith("node:") || spec === "@app/ai-core/anthropic-api") return true;
+    if (!spec.startsWith(".")) return false;
+    const to = rel(path.resolve(path.dirname(path.join(SRC, from)), spec));
+    return inDir(to, "contexts/ai-secrets") || inDir(to, "shared") || path.posix.dirname(to) === path.posix.dirname(from);
+  };
+
+  it("file không phải test dưới cli/ai-check/ chỉ import node built-in, contexts/ai-secrets/, shared/, @app/ai-core/anthropic-api, file cùng thư mục", () => {
+    expect(files.length).toBeGreaterThan(3);
+    const bad = files.flatMap((f) =>
+      extractSpecifiers(readFileSync(f, "utf8"))
+        .filter((s) => !allowed(rel(f), s))
+        .map((s) => `${rel(f)} → ${s}`),
+    );
+    expect(bad).toEqual([]);
+  });
+
+  it("không pass rỗng: runner import Kho bí mật AI và entry phụ của AI core", () => {
+    const runner = extractSpecifiers(readFileSync(path.join(SRC, DIR, "run-ai-check.ts"), "utf8"));
+    expect(runner).toContain("@app/ai-core/anthropic-api");
+    expect(runner.some((s) => s.includes("contexts/ai-secrets/"))).toBe(true);
+  });
+});
+
+describe("luật lệnh translate-parity (070, AC-17)", () => {
+  const DIR = "tools/translator/cli/translate-parity";
+  const files = codeFiles.filter((f) => inDir(rel(f), DIR));
+  const specs = files.flatMap((f) => extractSpecifiers(readFileSync(f, "utf8")).map((s) => ({ from: rel(f), spec: s, to: s.startsWith(".") ? rel(path.resolve(path.dirname(f), s)) : s })));
+
+  it("không file nào (kể cả test) import contexts/ai-secrets, @anthropic-ai/sdk hay @app/ai-core/anthropic-api trực tiếp", () => {
+    expect(files.length).toBeGreaterThan(8);
+    const bad = specs.filter((x) => inDir(x.to, "contexts") || /^@anthropic-ai\/sdk(\/|$)/.test(x.to) || x.to === "@app/ai-core/anthropic-api");
+    expect(bad.map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+  });
+
+  it("chỉ main.ts (không phải runner hay file thuần) import composition-root.ts; adapter chỉ lắp ở composition root", () => {
+    const importers = specs.filter((x) => x.to === "composition-root.ts" && !isTest(x.from)).map((x) => x.from);
+    expect(importers).toEqual([`${DIR}/main.ts`]);
+  });
+});
+
+describe("luật import của Kho bí mật AI (068, D-1)", () => {
+  const AI_CORE = /^(@app\/ai-core|@anthropic-ai\/sdk)(\/|$)/;
+  const imports = codeFiles
+    .filter((f) => inDir(rel(f), "contexts/ai-secrets"))
+    .flatMap((f) => extractSpecifiers(readFileSync(f, "utf8")).filter((s) => AI_CORE.test(s)).map((s) => ({ from: rel(f), to: s })));
+  const allowed = (from: string, to: string): boolean => to === "@app/ai-core/anthropic-api" && inDir(from, "contexts/ai-secrets/infrastructure") && !isTest(from);
+
+  it("L13 chỉ file không phải test dưới contexts/ai-secrets/infrastructure/ được import @app/ai-core/anthropic-api; không file nào import @app/ai-core (entry chính, đường dẫn con khác) hay @anthropic-ai/sdk", () => {
+    expect(imports.filter((i) => !allowed(i.from, i.to)).map((i) => `${i.from} → ${i.to}`)).toEqual([]);
+  });
+
+  it("L13 không pass rỗng: adapter AiGatewayModels import entry phụ", () => {
+    expect(imports.filter((i) => allowed(i.from, i.to)).map((i) => i.from)).toContain("contexts/ai-secrets/infrastructure/anthropic-api-gateway-models.ts");
+  });
+});
+
+describe("luật bộ chọn engine của job dịch (071)", () => {
+  const DIR = "tools/translator/contexts/translation";
+  const files = codeFiles.filter((f) => inDir(rel(f), DIR) && !isTest(rel(f)));
+  const specs = files.flatMap((f) => extractSpecifiers(readFileSync(f, "utf8")).map((s) => ({ from: rel(f), spec: s, to: s.startsWith(".") ? rel(path.resolve(path.dirname(f), s)) : s })));
+
+  it("L14 Translation phía app (không phải test) không import Kho bí mật AI, provider phía API (@app/ai-core/anthropic-api, @anthropic-ai/sdk); provider chỉ dựng ở composition root", () => {
+    expect(files.length).toBeGreaterThan(10);
+    const bad = specs.filter((x) => inDir(x.to, "contexts/ai-secrets") || /^@anthropic-ai\/sdk(\/|$)/.test(x.to) || x.to === "@app/ai-core/anthropic-api" || x.to === "composition-root.ts");
+    expect(bad.map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+  });
+
+  it("L14 không pass rỗng: worker dùng port bộ chọn engine; apiEngineVersion nằm ở domain của Translation", () => {
+    expect(specs.filter((x) => x.to === `${DIR}/application/translation-engine-selector.port.ts`).map((x) => x.from)).toContain(`${DIR}/application/translation-worker.ts`);
+    expect(existsSync(path.join(SRC, DIR, "domain/engine-version.ts"))).toBe(true);
+  });
+});
+
 describe("luật DDD trong context và read model (L7-L10)", () => {
   it("L7 domain/ không import application/, infrastructure/, domain context khác, shared/infrastructure, queries/, http/, test-harness/", () => {
     expect(
@@ -189,7 +279,7 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
   });
 
   // 029: `contexts/` gốc là chỗ của context nền tảng (identity-access); chỉ context nền tảng đã khai báo mới được nằm ở đây.
-  const PLATFORM_CONTEXTS = ["identity-access"];
+  const PLATFORM_CONTEXTS = ["identity-access", "ai-secrets"];
   it("L12 không còn file nào ở queries/ gốc; contexts/ gốc chỉ chứa context nền tảng đã khai báo", () => {
     expect(codeFiles.map(rel).filter((p) => inDir(p, "queries") || (inDir(p, "contexts") && !PLATFORM_CONTEXTS.some((c) => inDir(p, `contexts/${c}`))))).toEqual([]);
   });
@@ -200,7 +290,7 @@ describe("script package.json gốc (AC-7)", () => {
 
   it("mọi script dạng `tsx <đường dẫn>` trỏ tới file tồn tại", () => {
     const tsxScripts = Object.entries(pkg.scripts).filter(([, cmd]) => /^tsx\s+\S+/.test(cmd));
-    expect(tsxScripts.map(([name]) => name)).toEqual(expect.arrayContaining(["translate-issue", "github-check", "toast-check", "service"]));
+    expect(tsxScripts.map(([name]) => name)).toEqual(expect.arrayContaining(["translate-issue", "translate-parity", "github-check", "toast-check", "service"]));
     const missing = tsxScripts.filter(([, cmd]) => !existsSync(path.join(REPO_ROOT, /^tsx\s+(\S+)/.exec(cmd)?.[1] ?? ""))).map(([name]) => name);
     expect(missing).toEqual([]);
   });
