@@ -1,5 +1,8 @@
 import path from "node:path";
+import { ClaudeCliProvider, type AiProvider } from "@app/ai-core";
+import { AnthropicApiProvider, DEFAULT_MAX_OUTPUT_TOKENS } from "@app/ai-core/anthropic-api";
 import {
+  AiTranslator,
   CachingTranslator,
   ClaudeCliTranslator,
   FakeTranslator,
@@ -104,6 +107,11 @@ import { baseUrlFingerprint } from "./contexts/ai-secrets/infrastructure/base-ur
 import { FileMasterKeyStore } from "./contexts/ai-secrets/infrastructure/file-master-key-store.ts";
 import { InMemoryMasterKeyStore } from "./contexts/ai-secrets/infrastructure/in-memory-master-key-store.ts";
 import { SqliteAiSecretRepository } from "./contexts/ai-secrets/infrastructure/sqlite-ai-secret-repository.ts";
+import { MasterKeyStoreError } from "./contexts/ai-secrets/application/master-key-store.port.ts";
+import { APP_OWNER } from "./contexts/ai-secrets/domain/ai-key.ts";
+import { ExistingDatabaseError, openExistingDatabase } from "./shared/infrastructure/sqlite/open-existing-database.ts";
+import { StorageError } from "./shared/infrastructure/sqlite/storage-error.ts";
+import type { ParityOpenResult, ParityRuntimeFactory, ParityTranslators, ParityTranslatorsInput } from "./tools/translator/cli/translate-parity/parity-runtime.ts";
 import type { AiSettingsApiDeps } from "./server/ai/ai-settings-api.ts";
 import type { ChangeSignals } from "./shared/ports/change-signals.port.ts";
 import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/change-topics.ts";
@@ -960,4 +968,81 @@ export function openRealTranslationRuntime(options: RealTranslationRuntimeOption
     storage.close();
     throw e;
   }
+}
+
+/** `translate-parity` cần bảng Kho bí mật AI (migration 0019). */
+export const PARITY_MIN_SCHEMA_VERSION = 19;
+
+export interface TranslateParityRuntimeOptions {
+  /** Chỉ cho test: thay `FileMasterKeyStore(<dataDir>/secrets)`. Luôn được bọc chỉ đọc. */
+  masterKeys?: MasterKeyStore;
+  /** Chỉ cho test: số migration của code. */
+  latestMigration?: number;
+}
+
+/** Khoá chủ chỉ đọc: `translate-parity` không bao giờ tạo hay dời khoá (070 D-4, AC-13). */
+function readOnlyMasterKeys(inner: MasterKeyStore): MasterKeyStore {
+  return {
+    read: () => inner.read(),
+    ensure: () => {
+      throw new MasterKeyStoreError("read_only");
+    },
+  };
+}
+
+/**
+ * Runtime của `translate-parity` (070, D-4): mở `<dataDir>/app.db` có sẵn **chỉ đọc**, không migrate, schema ≥ 19; đọc
+ * credential chủ key `app` qua `ResolveAiCredential` (mỗi lần gọi, không cache, không log); khoá chủ chỉ đọc. Không ghi gì vào DB.
+ */
+export function openTranslateParityRuntime(dataDir: string, options: TranslateParityRuntimeOptions = {}): ParityOpenResult {
+  let storage: Database;
+  try {
+    storage = openExistingDatabase(path.join(dataDir, "app.db"), {
+      minSchemaVersion: PARITY_MIN_SCHEMA_VERSION,
+      readOnly: true,
+      ...(options.latestMigration !== undefined ? { latestMigration: options.latestMigration } : {}),
+    });
+  } catch (e) {
+    if (e instanceof ExistingDatabaseError) return { ok: false, reason: e.code };
+    if (e instanceof StorageError) return { ok: false, reason: "open_failed", ...(e.sqliteCode !== undefined ? { sqliteCode: e.sqliteCode } : {}) };
+    throw e;
+  }
+  const masterKeys = readOnlyMasterKeys(options.masterKeys ?? new FileMasterKeyStore(path.join(dataDir, "secrets"), systemClock));
+  const credentials = new ResolveAiCredential({ repository: new SqliteAiSecretRepository(storage), cipher: new AesGcmSecretCipher(masterKeys), clock: systemClock, log: () => {} });
+  return {
+    ok: true,
+    runtime: {
+      resolveAppCredential: () => credentials.resolve(APP_OWNER),
+      close: () => storage.close(),
+    },
+  };
+}
+
+/** Tuỳ chọn của provider phía API: timeout như phía CLI, `fetch` đếm của lệnh, `--max-tokens` (070 D-5, AC-7). */
+export function parityApiProviderOptions(input: Pick<ParityTranslatorsInput, "config" | "fetch" | "maxOutputTokens">): { fetch: ParityTranslatorsInput["fetch"]; defaultTimeoutMs: number; maxOutputTokens: number } {
+  return { fetch: input.fetch, defaultTimeoutMs: input.config.timeoutSeconds * 1000, maxOutputTokens: input.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS };
+}
+
+/**
+ * Hai translator của `translate-parity` (070, D-1, D-5): cùng `AiTranslator` (prompt, chia lô theo `maxInputChars`, kiểm tra chặt),
+ * **không** `CachingTranslator`. Phía CLI: `ClaudeCliProvider(config)` (cấu hình đã đọc một lần, không credential); phía API:
+ * `AnthropicApiProvider` với credential của kho. Mỗi provider được bọc bởi lớp đo của lệnh.
+ */
+export function buildParityTranslators(input: ParityTranslatorsInput): ParityTranslators {
+  const { config, credential, measure } = input;
+  const api = parityApiProviderOptions(input);
+  const cliProvider: AiProvider = measure("claude-cli", new ClaudeCliProvider(config));
+  const apiProvider: AiProvider = measure("anthropic-api", new AnthropicApiProvider(api));
+  return {
+    translators: {
+      "claude-cli": new AiTranslator({ provider: cliProvider, maxInputChars: config.maxInputChars }),
+      "anthropic-api": new AiTranslator({ provider: apiProvider, maxInputChars: config.maxInputChars, credential }),
+    },
+    apiMaxOutputTokens: api.maxOutputTokens,
+  };
+}
+
+/** Chỗ lắp thật cho `main.ts` của `translate-parity`. */
+export function translateParityRuntime(options: TranslateParityRuntimeOptions = {}): ParityRuntimeFactory {
+  return { open: (dataDir) => openTranslateParityRuntime(dataDir, options), buildTranslators: buildParityTranslators };
 }

@@ -16,6 +16,7 @@
     "e2e:lock": "node scripts/e2e-lock.mjs write",
     "e2e:lock:check": "node scripts/e2e-lock.mjs check",
     "translate-issue": "tsx apps/app/src/tools/translator/cli/translate-issue/main.ts",
+    "translate-parity": "tsx apps/app/src/tools/translator/cli/translate-parity/main.ts",
     "github-check": "tsx apps/app/src/tools/translator/cli/github-check/main.ts",
     "toast-check": "tsx apps/app/src/tools/translator/cli/toast-check/main.ts",
     "service": "tsx apps/app/src/cli/service/main.ts",

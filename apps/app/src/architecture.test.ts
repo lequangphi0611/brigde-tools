@@ -154,6 +154,23 @@ describe("luật CLI litellm-check (064, AC-16)", () => {
   });
 });
 
+describe("luật lệnh translate-parity (070, AC-17)", () => {
+  const DIR = "tools/translator/cli/translate-parity";
+  const files = codeFiles.filter((f) => inDir(rel(f), DIR));
+  const specs = files.flatMap((f) => extractSpecifiers(readFileSync(f, "utf8")).map((s) => ({ from: rel(f), spec: s, to: s.startsWith(".") ? rel(path.resolve(path.dirname(f), s)) : s })));
+
+  it("không file nào (kể cả test) import contexts/ai-secrets, @anthropic-ai/sdk hay @app/ai-core/anthropic-api trực tiếp", () => {
+    expect(files.length).toBeGreaterThan(8);
+    const bad = specs.filter((x) => inDir(x.to, "contexts") || /^@anthropic-ai\/sdk(\/|$)/.test(x.to) || x.to === "@app/ai-core/anthropic-api");
+    expect(bad.map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+  });
+
+  it("chỉ main.ts (không phải runner hay file thuần) import composition-root.ts; adapter chỉ lắp ở composition root", () => {
+    const importers = specs.filter((x) => x.to === "composition-root.ts" && !isTest(x.from)).map((x) => x.from);
+    expect(importers).toEqual([`${DIR}/main.ts`]);
+  });
+});
+
 describe("luật import của Kho bí mật AI (068, D-1)", () => {
   const AI_CORE = /^(@app\/ai-core|@anthropic-ai\/sdk)(\/|$)/;
   const imports = codeFiles
@@ -229,7 +246,7 @@ describe("script package.json gốc (AC-7)", () => {
 
   it("mọi script dạng `tsx <đường dẫn>` trỏ tới file tồn tại", () => {
     const tsxScripts = Object.entries(pkg.scripts).filter(([, cmd]) => /^tsx\s+\S+/.test(cmd));
-    expect(tsxScripts.map(([name]) => name)).toEqual(expect.arrayContaining(["translate-issue", "github-check", "toast-check", "service"]));
+    expect(tsxScripts.map(([name]) => name)).toEqual(expect.arrayContaining(["translate-issue", "translate-parity", "github-check", "toast-check", "service"]));
     const missing = tsxScripts.filter(([, cmd]) => !existsSync(path.join(REPO_ROOT, /^tsx\s+(\S+)/.exec(cmd)?.[1] ?? ""))).map(([name]) => name);
     expect(missing).toEqual([]);
   });
