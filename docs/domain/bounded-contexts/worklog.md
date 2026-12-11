@@ -37,14 +37,14 @@ Không có (088).
 - Xoá PAT giữ liên kết; mất khoá chủ giữ liên kết; chỉ admin gỡ liên kết, gỡ xoá luôn PAT. Khoá tài khoản app giữ cả hai.
 - Token, `jiraKey`, `jiraName`, địa chỉ Jira không ra trình duyệt của người dùng thường; chỉ `displayName` hiện cho chính chủ và admin. Log `[jira]` chỉ mã và `userId`.
 
-## Model (090, đề xuất, spec `docs/features/090-my-worklogs-by-day/spec.md`)
-- `VnDate` (VO, `parseVnDate`): ngày lịch `YYYY-MM-DD` từ 2000-01-01, theo giờ VN cố định UTC+7 (`VN_UTC_OFFSET_MINUTES`); `vnDateOf(instant)`, `vnDayBounds(date)`, `addVnDays`, `vnTimeOf`. "Hôm nay" = `vnDateOf(Clock.now())` ở server.
-- `parseJiraDateTime` (thời điểm Jira dạng `…T09:00:00.000+0700`, offset bắt buộc), `isJiraIssueKey`, `jiraBrowseUrlOf(baseUrl, key)`.
-- `JiraWorklog` (từ `JiraGateway.listWorklogs`): `{ id, issueKey, issueSummary, author { key, name }, startedAt, timeSpentSeconds }`, mọi tác giả của các ticket ứng viên.
-- `jqlWindowOf(from, to)`: cửa sổ JQL nới ±1 ngày. `myWorklogsOf(worklogs, link, range)`: lọc theo tác giả (`jiraKey`, dự phòng `jiraName`) và `started` trong ngày VN. `dayTotalsOf`: mỗi ngày → `totalSeconds` + danh sách đã sắp xếp.
-- Use case `ReadMyWorklogs` (`day`, `range` 1–31 ngày): kiểm ngày → `JiraCredentials.forUser` → `listWorklogs` (hạn tổng 30 giây) → lọc, gom; 401 → `reportUnauthorized`. Không lưu, không cache. Dòng `[jira] WORKLOG_READ` chỉ số đếm.
+## Model (090, spec `docs/features/090-my-worklogs-by-day/spec.md`)
+- `VnDate` (VO, `parseVnDate`, `domain/vn-date.ts`): ngày lịch `YYYY-MM-DD` từ 2000-01-01 (`VN_DATE_MIN`), theo giờ VN cố định UTC+7 (`VN_UTC_OFFSET_MINUTES`); `vnDateOf(instant)`, `vnDayBounds(date)`, `addVnDays`, `vnTimeOf`, `jqlWindowOf`; khoảng ngày `vnDateRangeOf(from, to, today)` (from ≤ to ≤ hôm nay, tối đa `MAX_VN_RANGE_DAYS` = 31), `vnDatesOf`, `vnDaysBetween`. "Hôm nay" = `vnDateOf(Clock.now())` ở server.
+- `parseJiraDateTime` (`domain/jira-datetime.ts`; thời điểm Jira dạng `…T09:00:00.000+0700`, offset bắt buộc), `isJiraIssueKey` + `jiraBrowseUrlOf(baseUrl, key)` (`domain/jira-issue-key.ts`).
+- `JiraWorklog` (từ `JiraGateway.listWorklogs`): `{ id, issueKey, issueSummary, author { key, name }, startedAt, timeSpentSeconds }`, mọi tác giả của các ticket ứng viên; phân tích một worklog thô của Jira bằng `jiraWorklogOf`, summary bằng `jiraIssueSummaryOf` (`domain/jira-worklog.ts`, adapter và fake dùng chung).
+- `jqlWindowOf(from, to)`: cửa sổ JQL nới ±1 ngày. `myWorklogsOf(worklogs, link, range)`: lọc theo tác giả (`jiraKey`, dự phòng `jiraName`) và `started` trong ngày VN. `dayTotalsOf`: mỗi ngày → `totalSeconds` + danh sách đã sắp xếp (`domain/my-worklogs.ts`).
+- Use case `ReadMyWorklogs` (`application/read-my-worklogs.ts`; `day`, `range` 1–31 ngày): kiểm ngày → `JiraCredentials.forUser` → `listWorklogs` (hạn tổng 30 giây) → lọc, gom; 401 → `reportUnauthorized`. Không lưu, không cache. Dòng `[jira] WORKLOG_READ` chỉ số đếm (`application/jira-line.ts`). Route `GET /api/worklog-assistant/worklogs` chỉ mở một ngày.
 
-## Invariant (090, đề xuất)
+## Invariant (090)
 - Ngày của worklog = ngày VN của `started` (cả thời lượng thuộc ngày bắt đầu); không phụ thuộc múi giờ tiến trình, trình duyệt hay hồ sơ Jira.
 - Tổng giờ ngày chỉ có khi mọi request của lần đọc thành công; không kết quả một phần.
 - Chỉ worklog của chính người dùng rời server; không trả tác giả, `jiraKey`, `jiraName`, token. Địa chỉ Jira chỉ ra trình duyệt trong link `…/browse/<KEY>` của response đọc worklog của chính người đã kết nối.
