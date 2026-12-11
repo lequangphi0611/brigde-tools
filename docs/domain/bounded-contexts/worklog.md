@@ -37,5 +37,18 @@ Không có (088).
 - Xoá PAT giữ liên kết; mất khoá chủ giữ liên kết; chỉ admin gỡ liên kết, gỡ xoá luôn PAT. Khoá tài khoản app giữ cả hai.
 - Token, `jiraKey`, `jiraName`, địa chỉ Jira không ra trình duyệt của người dùng thường; chỉ `displayName` hiện cho chính chủ và admin. Log `[jira]` chỉ mã và `userId`.
 
+## Model (090, đề xuất, spec `docs/features/090-my-worklogs-by-day/spec.md`)
+- `VnDate` (VO, `parseVnDate`): ngày lịch `YYYY-MM-DD` từ 2000-01-01, theo giờ VN cố định UTC+7 (`VN_UTC_OFFSET_MINUTES`); `vnDateOf(instant)`, `vnDayBounds(date)`, `addVnDays`, `vnTimeOf`. "Hôm nay" = `vnDateOf(Clock.now())` ở server.
+- `parseJiraDateTime` (thời điểm Jira dạng `…T09:00:00.000+0700`, offset bắt buộc), `isJiraIssueKey`, `jiraBrowseUrlOf(baseUrl, key)`.
+- `JiraWorklog` (từ `JiraGateway.listWorklogs`): `{ id, issueKey, issueSummary, author { key, name }, startedAt, timeSpentSeconds }`, mọi tác giả của các ticket ứng viên.
+- `jqlWindowOf(from, to)`: cửa sổ JQL nới ±1 ngày. `myWorklogsOf(worklogs, link, range)`: lọc theo tác giả (`jiraKey`, dự phòng `jiraName`) và `started` trong ngày VN. `dayTotalsOf`: mỗi ngày → `totalSeconds` + danh sách đã sắp xếp.
+- Use case `ReadMyWorklogs` (`day`, `range` 1–31 ngày): kiểm ngày → `JiraCredentials.forUser` → `listWorklogs` (hạn tổng 30 giây) → lọc, gom; 401 → `reportUnauthorized`. Không lưu, không cache. Dòng `[jira] WORKLOG_READ` chỉ số đếm.
+
+## Invariant (090, đề xuất)
+- Ngày của worklog = ngày VN của `started` (cả thời lượng thuộc ngày bắt đầu); không phụ thuộc múi giờ tiến trình, trình duyệt hay hồ sơ Jira.
+- Tổng giờ ngày chỉ có khi mọi request của lần đọc thành công; không kết quả một phần.
+- Chỉ worklog của chính người dùng rời server; không trả tác giả, `jiraKey`, `jiraName`, token. Địa chỉ Jira chỉ ra trình duyệt trong link `…/browse/<KEY>` của response đọc worklog của chính người đã kết nối.
+- Mỗi lần đọc có trần: ≤ 50 ticket ứng viên, ≤ 5 trang worklog mỗi ticket, request tuần tự, hạn tổng 30 giây; vượt → lỗi có mã.
+
 ## Sẽ thêm (story sau)
-- 090+: đọc worklog, tổng ngày, lịch, ngày nghỉ, nháp, log (lấy PAT qua `JiraCredentials`; 096 gọi lại `whoAmI` trước mỗi lô ghi).
+- 091+: lịch, ngày thiếu, ngày nghỉ (dùng `ReadMyWorklogs.range`), nháp, log (lấy PAT qua `JiraCredentials`; 096 gọi lại `whoAmI` trước mỗi lô ghi).

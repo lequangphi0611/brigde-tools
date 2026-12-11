@@ -1,8 +1,8 @@
 # ADR-0044: Cổng Jira Server/DC cho worklog-assistant: ACL qua REST v2, tập endpoint cố định, khoá origin
 
-- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089)
+- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Proposed (2026-12-11, spec 090)
 - Ngày: 2026-12-11
-- Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (bổ sung endpoint), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
+- Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
 
 ## Bối cảnh
 - Jira công ty là **Server/Data Center** nội bộ, có Personal Access Tokens (user tự xác nhận, nhật ký roadmap 2026-12-11). Spike đo GZ1/GZ3/GZ4/GZ10/GZ11 (085/086) đã bỏ/dời: hành vi chưa đo phải ghi "Cần kiểm chứng" ở story dùng nó.
@@ -24,7 +24,7 @@ Chọn **1**.
   |---|---|---|---|
   | `GET /rest/api/2/serverInfo` | không (088); 089 **không** gọi bằng PAT (xem "Bổ sung 089") | 088 | kiểm địa chỉ là Jira, phiên bản (PAT từ 8.14) |
   | `GET /rest/api/2/myself` | Bearer PAT | 089 (`whoAmI`) | định danh Jira của chủ token |
-  | đọc worklog (JQL/`issue/{key}/worklog`) | Bearer PAT | 090 (dự kiến, theo số đo GZ3) | tổng giờ ngày |
+  | `GET /rest/api/2/search` (JQL cố định do adapter dựng, `fields=summary`) và `GET /rest/api/2/issue/{key}/worklog` | Bearer PAT | 090 (`listWorklogs`, Proposed, xem "Bổ sung 090") | worklog của chính mình, tổng giờ ngày |
 - **Kết quả là union có mã**, không ném cho ca dự kiến; không mang URL, host, thân response hay `message` lỗi. Lỗi mạng phân loại bằng bộ phân loại riêng của tool (`timeout`, `dns`, `refused`, `tls`, `network`).
 - **Địa chỉ Jira**: một giá trị của app, admin đặt trên trang cài đặt của tool, lưu rõ ở `SettingStore` khoá `worklog.jiraBaseUrl` (không phải bí mật; không vào log). Nhận `https:` và `http:` (http có cảnh báo trên UI). Một Jira host cho mọi member (GZ8).
 - **Log** tiền tố `[jira]`, chỉ mã/kết quả, không host, đường dẫn, phiên bản, token.
@@ -78,5 +78,31 @@ Nguồn: spec 089 (D-2, D-3, D-5, D-7, D-8). Thay mục "Để mở (089 bổ su
 - Web: token chỉ nằm trong state của ô nhập và thân `PUT`, không vào URL, query key, biến mutation (hook đọc qua ref lúc gửi), log hay `localStorage`; ô `type="password"`, `autocomplete="off"`, `spellcheck="false"`, xoá sau khi lưu thành công, giữ giá trị khi lưu thất bại.
 - Chưa kiểm trên Jira công ty: các mục "Cần kiểm chứng" của "Bổ sung 089".
 
+## Bổ sung 090 (Proposed)
+Nguồn: spec 090 (`docs/features/090-my-worklogs-by-day/spec.md`, D-1 … D-10). Thay cho ADR riêng "Đọc worklog và ranh giới ngày" (roadmap, "ADR cần viết" mục 3).
+
+**Bối cảnh thêm.** Spike 085 đã bỏ: GZ3 (cách và chi phí đọc worklog của mình theo ngày) và GZ4 (ngày của worklog theo múi giờ nào) chưa đo; user sẽ đối chiếu tổng ngày với Jira vài ngày sau deploy. Ticket "chỉ để log work" (kiểu B) có thể chứa hàng nghìn worklog của cả team, mỗi worklog ~1–2 KB JSON: giới hạn thân 64 KiB của `checkServer`/`whoAmI` không đủ. Tổng giờ sai là rủi ro lớn nhất của tool (R3).
+
+**Các lựa chọn.**
+1. **JQL `worklogAuthor = currentUser()` + `worklogDate` trong cửa sổ nới ±1 ngày → worklog từng ticket → lọc bằng code** theo tác giả và thời điểm `started`. Đúng với mọi múi giờ hồ sơ Jira và với cả khi hai điều kiện JQL khớp hai worklog khác nhau; số request tăng theo số ticket.
+2. JQL đúng khoảng ngày rồi tin JQL. Ít request hơn nhưng phụ thuộc hành vi chưa đo (múi giờ của `worklogDate`, hai điều kiện có áp trên cùng worklog không): sai lặng lẽ ở ranh giới nửa đêm.
+3. `GET /rest/api/2/worklog/updated` + `worklog/list`. Lọc theo thời điểm sửa, không theo `started`: log bù ngày cũ không chặn được khoảng; phải quét rộng.
+4. Cache cục bộ worklog. Chưa có số đo để biện minh; lệch ngay khi người dùng log tay trên Jira.
+
+**Quyết định (đề xuất).** Chọn **1**, không cache.
+1. **`listWorklogs(baseUrl, token, window, opts)`**: (a) đúng một `GET /rest/api/2/search?jql=…&fields=summary&startAt=0&maxResults=50`; `total > 50` → `too_many_issues`; (b) tuần tự cho từng ticket ứng viên `GET /rest/api/2/issue/{key}/worklog?startAt=<s>&maxResults=1000`, kiểm `startAt` trả về bằng `startAt` gửi đi, tối đa 5 trang mỗi ticket; Jira trả hết một lần thì một trang là đủ. Cùng rào của mục Quyết định (Bearer, `redirect: "manual"`, `credentials: "omit"`, không cookie, không retry, khoá origin, URL từ địa chỉ đã kiểm + đường dẫn cố định; khoá ticket qua `isJiraIssueKey` trước khi vào đường dẫn).
+2. **Giới hạn theo endpoint:** thân search ≤ 1 MiB, trang worklog ≤ 8 MiB (vượt → `too_large`); `serverInfo`/`myself` giữ 64 KiB. Mỗi request ≤ 10 giây; cả lần đọc ≤ 30 giây (`opts.timeoutMs` là hạn tổng của `listWorklogs`). Chỉ giữ `id`, khoá + summary ticket, `author.key`/`name`, `started`, `timeSpentSeconds`; bỏ comment, email, avatar, `self`.
+3. **Không kết quả một phần:** bất kỳ request nào lỗi, vượt giới hạn hoặc phân trang không như mong đợi (`incomplete`) → cả lần đọc lỗi có mã; 401 ở bất kỳ request nào → `unauthorized` → `JiraCredentials.reportUnauthorized` (luật "Bổ sung 089" mục 4).
+4. **Ranh giới ngày:** giờ VN cố định UTC+7; worklog thuộc ngày VN của `started` (thời điểm có offset, phân tích bằng `parseJiraDateTime`), cả thời lượng thuộc ngày bắt đầu; "hôm nay" là ngày VN của đồng hồ server. Không dùng múi giờ tiến trình, trình duyệt hay hồ sơ Jira.
+5. **Tác giả:** so `author.key` với `jiraKey` của liên kết (dự phòng `author.name` = `jiraName` khi Jira không trả `key`); worklog của người khác không rời server. Không gọi `myself` khi đọc.
+6. **Link Jira:** response đọc worklog (chỉ của chính người đã kết nối) có `issueUrl = <địa chỉ>/browse/<KEY>`. Sửa một phần "Bổ sung 089" mục 7: địa chỉ Jira nay tới trình duyệt của người dùng thường **chỉ** qua link này; các API khác giữ nguyên.
+7. **Log:** `[jira] WORKLOG_READ by=<id> days=<n> result=<kind>[ status][ cause] requests=<n> ms=<n>[ issues worklogs mine]`, chỉ số đếm (thay số đo GZ3 sau deploy).
+
+**Hệ quả.**
+- Một ngày thường tốn 1 + số ticket ứng viên request (cửa sổ 3 ngày làm tăng nhẹ số ticket). Trường hợp xấu nhất 251 request, bị hạn 30 giây chặn. Ticket có > 5000 worklog hoặc trang > 8 MiB không đọc được (lỗi rõ, không tổng sai).
+- Mọi số giới hạn là ước lượng, chỉnh khi có dòng `WORKLOG_READ` thật.
+- **Cần kiểm chứng** trên Jira công ty: JQL `worklogAuthor = currentUser()` + `worklogDate` chạy với PAT; múi giờ của `worklogDate`; `issue/{key}/worklog` có tôn trọng `startAt`/`maxResults`; worklog có `author.key`; độ trễ chỉ mục sau khi log tay; mẫu khoá dự án; Jira có bật giới hạn tốc độ (429).
+- Mục mở về PAT qua địa chỉ `http:` (review 089) không đổi: lời đọc gửi PAT tới đúng địa chỉ đã gắn như `whoAmI`.
+
 ## Để mở
-- 090: endpoint đọc worklog (theo số đo GZ3), thêm vào bảng endpoint.
+- Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").
