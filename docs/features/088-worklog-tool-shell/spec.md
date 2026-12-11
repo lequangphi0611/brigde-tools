@@ -1,6 +1,6 @@
 # 088 — Khung tool Worklog Assistant: đăng ký, quyền, địa chỉ Jira và cổng Jira
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`, mới: địa chỉ Jira, kiểm tra máy chủ Jira) + port ACL `JiraGateway` ở `tools/worklog-assistant/shared/ports/` + shell (registry web, danh mục tool backend, khu Quản trị: cấp tool không theo project). Không đổi Identity & Access domain/DB, translator, `packages/*`. Không migration (địa chỉ Jira ở `SettingStore`)
 - Cần UI: **có (ít)**: trang tool `/worklog-assistant`, trang cài đặt Jira chỉ admin, ô chọn tool không theo project ở Link mời và Thành viên. Mục UI chờ designer (yêu cầu cho designer ở mục UI)
@@ -391,3 +391,6 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 | GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 10 câu hỏi mở (giữ một story, cắt 088b nếu vượt ~1 ngày). Câu 9 kiểm sau merge trên máy công ty. |
 | 2 Design | 2026-12-11 | canvas https://claude.ai/artifact/MxRefBNZTyxK2tRrVNeX9C (21 artboard), GATE 2 orchestrator duyệt theo quyền uỷ, nhận 5 phần thêm ngoài AC; mục UI điền đủ (bố cục, copy, testid); AC-1/8/10/11/13/14 ghi thêm chỗ làm rõ "(GATE 2)", không đổi hành vi đã duyệt |
 | 3 Khoá hành vi | 2026-12-11 | e2e-writer: 20 test `e2e/specs/088-worklog-tool-shell.spec.ts` + harness `setJiraServer`/`jiraCalls`; rà tĩnh đỏ vì thiếu tính năng (phiên cloud không có trình duyệt, xác nhận đỏ trên CI). GATE 3 orchestrator duyệt theo quyền uỷ, `pnpm e2e:lock`. |
+| 4 Implement | 2026-12-11 | implementer 2 lượt: bước 1–5 server (6ef7011…031cf8a), bước 6–8 web + docs (057204b, 7e358aa, a8db000); thêm luật L17, `currentUserId` ở `server/viewer.ts` |
+| 5 Verify | 2026-12-11 | local: typecheck, 340 file / 3831 unit test, lock OK; CI a8db000: 368 e2e xanh (gồm 088, 049, 030, 058/033/063/059) |
+| 6 Review | 2026-12-11 | reviewer APPROVE, không must-fix; sửa 2 should-fix (chặn Lưu quyền khi danh mục tool lỗi, bỏ câu trạng thái trong CLAUDE.md gốc) + nit so địa chỉ như server, ghi rủi ro SSRF vào ADR-0044 (1313c2b) |
