@@ -1,8 +1,8 @@
 # ADR-0044: Cổng Jira Server/DC cho worklog-assistant: ACL qua REST v2, tập endpoint cố định, khoá origin
 
-- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090)
+- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Proposed (2026-12-11, spec 091)
 - Ngày: 2026-12-11
-- Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
+- Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, đọc theo kỳ lịch), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
 
 ## Bối cảnh
 - Jira công ty là **Server/Data Center** nội bộ, có Personal Access Tokens (user tự xác nhận, nhật ký roadmap 2026-12-11). Spike đo GZ1/GZ3/GZ4/GZ10/GZ11 (085/086) đã bỏ/dời: hành vi chưa đo phải ghi "Cần kiểm chứng" ở story dùng nó.
@@ -115,6 +115,22 @@ Nguồn: spec 090 (`docs/features/090-my-worklogs-by-day/spec.md`, D-1 … D-10)
 - Web: không dùng đồng hồ hay múi giờ của trình duyệt (nhãn ngày, ngày trước/sau tính bằng số học UTC trên chuỗi `YYYY-MM-DD` của server). Đọc đúng một lần mỗi lần mở trang, đổi ngày, Làm mới, Thử lại: query của trang **tắt** (`enabled: false`, `gcTime: 0`) và đọc bằng `refetch`, vì luồng đẩy 052 tải lại mọi query đang bật khi mở hoặc nối lại luồng (mỗi lần tải lại là một lần gọi Jira); không đọc khi focus/reconnect. Mục nav "Worklog theo ngày" đứng đầu nhóm nhưng trang mặc định của `/` vẫn là Kết nối Jira (`ToolDefinition.landing`).
 - Review 090: mỗi ticket adapter giữ tập id worklog; id trùng (trong hay giữa các trang: Jira bỏ qua `startAt` mà không trả `startAt`), `total` đổi giữa các trang, hay các trang cộng lại vượt `total` → `incomplete`; một trang có nhiều worklog hơn chính `total` của nó (kể cả `total` 0) → `not_jira`, như search `issues` > `total`. `author.key` có mặt mà sai dạng → không rơi về so `name` (không phải của mình).
 - Chưa kiểm trên Jira công ty: các mục "Cần kiểm chứng" của "Bổ sung 090" (đối chiếu tổng ít nhất 5 ngày, câu hỏi 16 của spec 090).
+
+## Bổ sung 091 (Proposed)
+Nguồn: spec 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, D-2, D-4, D-8). Không đổi port `JiraGateway`, endpoint hay giới hạn của "Bổ sung 090".
+
+**Bối cảnh thêm.** Lịch tháng đọc cửa sổ JQL tới 33 ngày (31 ngày ± 1): người log trên nhiều ticket có thể vượt 50 ticket ứng viên hoặc sát hạn 30 giây. GZ3 vẫn chưa đo.
+
+**Quyết định (đề xuất).**
+1. **Một kỳ hiển thị = một lần đọc:** mỗi lần mở, đổi kỳ (tháng hoặc tuần), Làm mới, Thử lại gọi đúng một `ReadMyWorklogs.range(from, min(to, hôm nay))`, tức một `listWorklogs`. Kỳ toàn tương lai không gọi Jira (chỉ kiểm trạng thái kết nối qua `JiraCredentials.forUser`).
+2. **Không** đọc tháng thành nhiều tuần ở server, **không** phân trang search, **không** cache, **không** nâng trần 50 ticket; không kết quả một phần (như 090).
+3. **Tháng quá lớn:** `too_many_issues` hoặc `unreachable timeout` ở chế độ tháng → lỗi có mã như 090, web thêm đường thoát **"Xem theo tuần"** (cửa sổ tuần tối đa 9 ngày).
+4. **Ngày nghỉ** là dữ liệu cục bộ theo người (bảng `worklog_day_off`), không đọc hay ghi Jira.
+5. **Log:** không dòng mới; `[jira] WORKLOG_READ … days=<n>` của 090 phân biệt tháng (28–31) và tuần (≤ 7).
+
+**Hệ quả.**
+- Đọc tháng tốn tối đa như một lần đọc 090 (251 request, 30 giây); người log nhiều ticket có thể chỉ xem được theo tuần.
+- **Cần kiểm chứng** sau deploy (spec 091, Câu hỏi 15): `result`, `requests`, `ms`, `issues` của `WORKLOG_READ days=28..31` và `days=7`. `too_many_issues` hay `ms` > ~10 000 thường xuyên ở chế độ tháng → story riêng (cache tổng ngày hoặc đọc theo tuần), `/roadmap replan` trước 092.
 
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").

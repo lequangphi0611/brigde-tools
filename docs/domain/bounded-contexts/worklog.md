@@ -50,5 +50,20 @@ Không có (088).
 - Chỉ worklog của chính người dùng rời server; không trả tác giả, `jiraKey`, `jiraName`, token. Địa chỉ Jira chỉ ra trình duyệt trong link `…/browse/<KEY>` của response đọc worklog của chính người đã kết nối.
 - Mỗi lần đọc có trần: ≤ 50 ticket ứng viên, ≤ 5 trang worklog mỗi ticket, request tuần tự, hạn tổng 30 giây; vượt → lỗi có mã.
 
+## Model (091, đề xuất, spec `docs/features/091-worklog-calendar-days-off/spec.md`)
+- Domain `worklog-calendar.ts`: `vnWeekdayOf` (1 = Thứ Hai … 7 = Chủ Nhật), `isWorkday` (T2–T6); kỳ lịch `CalendarPeriod { view: "month" | "week", from, to }` (`parseCalendarMonth`, `monthPeriodOf`, `weekPeriodOf` Thứ Hai → Chủ Nhật, `calendarPeriodOf(query, today)`; hợp lệ khi `from` trong `[2000-01-01, hôm nay + CALENDAR_MAX_AHEAD_DAYS (366)]`); `readableRangeOf(period, today)` = `[from, min(to, hôm nay)]` hoặc `null` khi toàn tương lai; `SHORT_DAY_THRESHOLD_SECONDS` = 25200 (7h); `baseStatusOf` (`weekend` → `future` → `today` → `short` → `ok`), `dayStatusOf` (`day_off` thắng mọi trạng thái trừ `weekend`); `calendarOf(period, today, dayTotals, daysOff)` → ngày, tuần (cắt theo kỳ), tổng kỳ.
+- Domain `day-off.ts`: `DayOff` theo người, `dayOffDecisionOf(date, today)` → được / `not_a_workday` / `invalid_date`.
+- Use case `ReadWorklogCalendar` (`application/read-worklog-calendar.ts`): kỳ từ query (`month` | `week` | vắng = tháng này; sai → `invalid_period`) → một `ReadMyWorklogs.range` trên phần đọc (lỗi map nguyên 090) hoặc, khi kỳ toàn tương lai, chỉ `JiraCredentials.forUser` để lấy trạng thái → `DayOffRepository.listBetween` → `calendarOf`. Không lưu, không cache, không log riêng.
+- Use case `SetDayOff` (`application/day-off.ts`, `mark`/`unmark`): chỉ cho chính `currentUserId`; idempotent; không gọi Jira, không cần kết nối Jira.
+- Port `DayOffRepository` (`listBetween`, `mark`, `unmark`), cài bởi `SqliteDayOffRepository`; bảng `worklog_day_off (user_id, day, created_at)`, khoá `(user_id, day)`, migration kế tiếp sau `0020` (dự kiến `0021-worklog-day-off.sql`), không khoá ngoại sang `user_account`, không lưu lý do.
+- Route: `GET /api/worklog-assistant/calendar` (`read`), `PUT`/`DELETE /api/worklog-assistant/days-off/:date` (`self`). `JiraGateway` không đổi.
+
+## Invariant (091, đề xuất)
+- Ngày thiếu = ngày làm việc (T2–T6), trước hôm nay, không phải ngày nghỉ, Tổng giờ ngày < 7h. T7/CN, hôm nay, ngày tương lai, ngày nghỉ không bao giờ thiếu.
+- Ngày nghỉ chỉ T2–T6, trong `[2000-01-01, hôm nay + 366]`, của từng người, chỉ chính chủ đánh dấu/bỏ (admin cũng chỉ sửa của mình). Gỡ liên kết Jira, xoá PAT, khoá tài khoản app không xoá ngày nghỉ.
+- Mỗi kỳ hiển thị là đúng một lần đọc Jira (không lần nào nếu toàn tương lai); không đọc ngày sau hôm nay; lỗi đọc → không tổng nào (không kết quả một phần). Đánh dấu nghỉ không đọc lại Jira.
+- Response lịch chỉ có tổng theo ngày/tuần/kỳ, trạng thái, ngày nghỉ; không worklog từng dòng, không link hay địa chỉ Jira.
+- Không event (092 đọc lại theo nhu cầu).
+
 ## Sẽ thêm (story sau)
-- 091+: lịch, ngày thiếu, ngày nghỉ (dùng `ReadMyWorklogs.range`), nháp, log (lấy PAT qua `JiraCredentials`; 096 gọi lại `whoAmI` trước mỗi lô ghi).
+- 092+: nhắc (badge, tiêu đề tab, banner) dùng luật ngày thiếu và cách đọc theo kỳ của 091; nháp, log (lấy PAT qua `JiraCredentials`; 096 gọi lại `whoAmI` trước mỗi lô ghi).
