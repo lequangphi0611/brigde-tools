@@ -600,6 +600,22 @@ Bản có 068 đã deploy, chạy nền (Task Scheduler), LiteLLM thật, mạng
 | A6 | Xem `/v1/models` có `has_more`/phân trang không (`litellm-check` hoặc trình duyệt với key) | Ghi lại; nếu có, gợi ý chỉ là trang đầu (admin vẫn gõ tay được) |
 | A7 | `findstr /s /i /c:"<một đoạn giữa của key>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì; mỗi lần kiểm thử có đúng một dòng `[ai-secrets] CHECK`, không có model hay id |
 
+## Kiểm kho bí mật dùng chung (087)
+
+Kiểm tay trên Windows công ty (087 AC-10). Không chặn merge 087 nhưng **phải chạy trước khi deploy 089** (từ 089 khoá chủ giữ thêm Jira PAT của đồng nghiệp). Spec: `docs/features/087-kernel-secret-cipher/spec.md`. Không dán key, URL, host; chỉ ghi dòng log, hash, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| K0 | Bản **trước 087** đang chạy nền. Ghi lại: `Test-Path "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"` và dòng `[ai-secrets] STATE` gần nhất trong `logs\app.log` | Ghi "067 đã lưu key thật trên máy này: có/không" |
+| K1 | Nếu K0 là "không": lưu base URL + key (thật hoặc thử) ở trang Cài đặt AI trên bản trước 087 | `[ai-secrets] STATE baseUrl=set appKey=set` sau khi `bridge-tools.cmd restart` |
+| K2 | `Get-FileHash "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"`; `Get-ChildItem "$env:LOCALAPPDATA\gh-issue-translator\secrets"`; `pnpm -s ai-check` (hoặc "Kiểm thử" trên trang Cài đặt AI) | Ghi hash, danh sách file (chỉ `ai-master.key`), kết quả kiểm thử |
+| K3 | Deploy bản có 087 (`pnpm -s service deploy`) | `logs\app.log`: `[ai-secrets] STATE baseUrl=set appKey=set`; **không** có `MASTER_KEY_CREATED`, `MASTER_KEY_SET_ASIDE`, `NEEDS_REENTRY` |
+| K4 | Lặp lệnh K2 | Hash **bằng** K2; `secrets\` vẫn chỉ có `ai-master.key`; `ai-check`/"Kiểm thử" cho kết quả như K2 |
+| K5 | Trên bản 087: thay key ở trang Cài đặt AI (lưu lại cùng key hoặc key thử), rồi `pnpm -s service rollback` về bản trước 087 | Sau rollback: `STATE baseUrl=set appKey=set` (bản cũ mở được giá trị do kernel niêm phong); hash file khoá không đổi |
+| K6 | Deploy lại bản 087 | `STATE baseUrl=set appKey=set`; hash không đổi; không có `MASTER_KEY_*` |
+
+Kết quả: (chưa chạy)
+
 ## Kiểm provider dưới Task Scheduler (072)
 
 Kiểm tay trên Windows công ty sau khi deploy bản 072 (AC-18, không chặn merge). Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Không gõ lại key, URL, host, model; chỉ gõ lại các dòng `ai-check …`, `[sched] ai-check …`, `[check] …`.

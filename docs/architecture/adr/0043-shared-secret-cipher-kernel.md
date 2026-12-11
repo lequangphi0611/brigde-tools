@@ -1,6 +1,6 @@
 # ADR-0043: Kho bí mật dùng chung ở kernel: niêm phong theo loại bí mật + chủ thể, một khoá chủ
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-11, implement 087)
 - Ngày: 2026-12-11
 - Liên quan: story 087 (`docs/features/087-kernel-secret-cipher/spec.md`), **bổ sung** ADR-0040 (kho bí mật AI, khoá chủ, AES-256-GCM), ADR-0028 (≥ 2 người dùng → đưa xuống `shared/`; tool chỉ dùng năng lực nền tảng qua `shared/ports`), vision worklog-assistant GATE 2 mục (3) và 10.4 (`docs/product/tools/worklog-assistant/vision.md`)
 
@@ -16,7 +16,7 @@
 
 **Khoá chủ:** giữ file `ai-master.key` · đổi tên (vd `master.key`) kèm bước chuyển.
 
-## Quyết định (đề xuất)
+## Quyết định
 1. **(a) Kernel.** Port `SecretCipher`, `MasterKeyStore` (kèm `MasterKeyStoreError`) ở `shared/ports/`; adapter `AesGcmSecretCipher`, `FileMasterKeyStore`, `InMemoryMasterKeyStore`, `masterKeyIdOf` ở `shared/infrastructure/secrets/`. Kernel không chứa tên tool/context hay loại bí mật cụ thể. Không repository chung: mỗi context giữ bảng và cột niêm phong của mình.
 2. **(ii) Ngữ cảnh tổng quát.** Loại bí mật `SecretKind = { namespace, field }` (`namespace` `^[a-z][a-z0-9-]{0,31}$`, `field` `^[a-z][a-z0-9_]{0,31}$`), chủ thể `subject` (1–128 ký tự 0x21–0x7E). AAD = `bt-<namespace>:v1:<field>:<subject>`. Ngữ cảnh sai dạng là lỗi lập trình (ném, không niêm phong). Hai ngữ cảnh khác nhau luôn cho AAD khác nhau (namespace/field không có `:`, subject đứng cuối).
 3. **Tương thích 067 giữ nguyên byte.** AI dùng `namespace = "ai"`, `field = token | base_url`, `subject = AiKeyOwner` → AAD đúng `bt-ai:v1:<field>:<owner>`; chuỗi lưu vẫn `v1:<keyId>:<iv>:<ct>:<tag>`. Khoá bằng fixture sinh từ code 067 trước khi dời và kiểm niêm phong lại với IV cố định ra đúng chuỗi fixture (an toàn cả khi rollback).
@@ -29,6 +29,15 @@
 | `ai` | `token` | `app`, `user:<id>` | Kho bí mật AI | 067, 073 |
 | `ai` | `base_url` | `app` | Kho bí mật AI | 067 |
 | (dự kiến) `jira` | (dự kiến) `pat` | `user:<id>` | worklog-assistant `worklog` | 089 chốt |
+
+## Ghi nhận khi triển khai (087)
+- Hàm thuần dựng/kiểm AAD đặt thành file kernel `apps/app/src/shared/seal-aad.ts` (`sealAad`, `assertSealContext`, `InvalidSealContextError` với `part: namespace | field | subject`, thông điệp `invalid_seal_context:<part>` không chứa giá trị); kiểu `SealedSecret`, `SecretKind`, `SealContext`, `OpenFailure`, `OpenResult`, `SealOutcome`, `SecretCipher` ở `apps/app/src/shared/ports/secret-cipher.port.ts`; `MasterKeyStore` nguyên nội dung 067 ở `apps/app/src/shared/ports/master-key-store.port.ts`.
+- `AesGcmSecretCipher` dựng AAD **trước** mọi việc khác: ngữ cảnh sai dạng ném ở `seal` trước khi gọi `MasterKeyStore.ensure` (không tạo khoá chủ) và ở `open` trước khi đọc chuỗi niêm phong. Ngoài AAD, mã adapter giữ nguyên 067 (dời file, không viết lại).
+- Kho bí mật AI: `BASE_URL_CONTEXT` và `tokenContext(owner)` (nay được export, 073 dùng lại) trả `{ kind: { namespace: "ai", field }, subject: owner }`; `SealedSecret` của domain AI là bí danh kiểu kernel; `FakeCipher` (đồ giả application) so AAD qua `sealAad` nên cũng ném khi ngữ cảnh sai dạng.
+- Fixture tương thích 067 `apps/app/src/contexts/ai-secrets/infrastructure/testing/sealed-067.fixture.ts` sinh bằng code 067 trong commit **trước** khi dời; `sealed-067-compat.test.ts` (AC-1, AC-2, thêm ca chéo loại AI/`test-a` và một khoá chủ cho AI + `test-a`) chỉ đổi đường import sau khi dời, fixture không đổi.
+- Composition root: `SecretKernel { masterKeys, cipher }` dựng một lần mỗi nhánh (`secretKernelOf`), `Deps.secrets` mở cho người dùng sau (089); `wireAiSecrets` nhận `cipher`, không tự dựng. `openTranslateParityRuntime` vẫn dựng cipher riêng trên khoá chủ bọc chỉ đọc (process riêng, như 070), `ai-check` cũng vậy (072).
+- Luật kiến trúc L16 (`apps/app/src/architecture.test.ts`): `SecretCipher`/`MasterKeyStore` chỉ khai báo ở `shared/ports/`; lớp cài (không phải test, trừ `FakeCipher`) chỉ ở `shared/infrastructure/secrets/`; Kho bí mật AI import port kernel, không còn port/adapter niêm phong trong context nào; không file nào dưới `shared/` chứa `bt-ai`, file kernel bí mật không nhắc tên context/tool.
+- Tên/vị trí file khoá chủ giữ nguyên; bảng kiểm tay AC-10 (key cũ vẫn mở được sau deploy, rollback hai chiều) ở `docs/spikes/diagnose.md` mục "Kiểm kho bí mật dùng chung (087)", phải chạy trước khi deploy 089.
 
 ## Hệ quả
 - Tool dùng niêm phong qua `shared/ports` (đúng ADR-0028), không import `ai-secrets`; luật L1/L3 sẵn có giữ ranh giới, thêm luật kiểm port/adapter chỉ ở kernel.
