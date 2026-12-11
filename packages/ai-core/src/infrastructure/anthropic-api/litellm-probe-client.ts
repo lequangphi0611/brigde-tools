@@ -1,11 +1,13 @@
 import type { Anthropic } from "@anthropic-ai/sdk";
+import type { AiAuthHeader } from "../../application/ai-provider.port.ts";
 
 /**
  * Client SDK cho phép thử LiteLLM (064, D-3). Luật: đúng một credential tường minh, base URL tường minh,
  * không đọc credential/base URL/header từ env hay file của máy, không retry, không theo redirect, SDK không ghi log.
  */
 
-export type AuthHeaderKind = "bearer" | "x-api-key";
+/** Cùng kiểu với `AiAuthHeader` của port (069). */
+export type AuthHeaderKind = AiAuthHeader;
 export type SdkModule = typeof import("@anthropic-ai/sdk");
 export type SdkLoader = () => Promise<SdkModule>;
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;

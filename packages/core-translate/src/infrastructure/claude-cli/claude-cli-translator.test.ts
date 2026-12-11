@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { runTranslatorContract } from "../../application/translator.contract.ts";
 import { TranslationFailure } from "../../application/translation-failure.ts";
 import type { TranslationRequest } from "../../application/translator.port.ts";
-import { fixedArgs } from "@app/ai-core";
-import { ClaudeCliTranslator } from "./claude-cli-translator.ts";
+import { AiCallFailure, fixedArgs } from "@app/ai-core";
+import { ClaudeCliTranslator, translationErrorOf } from "./claude-cli-translator.ts";
 import { TRANSLATION_OUTPUT_JSON_SCHEMA, translationSystemPrompt } from "./translation-prompt.ts";
 
 const FAKE = FAKE_CLAUDE_CLI_PATH;
@@ -432,3 +432,22 @@ describe("ClaudeCliTranslator glossary (002)", () => {
   });
 });
 
+
+describe("ánh xạ lý do AiCallFailure → TranslationFailure (069, AC-16)", () => {
+  const reasons = ["key_rejected", "access_denied", "rate_limited", "unreachable", "credential_unsupported"] as const;
+
+  it.each(reasons)("lý do %s → process_failed, giữ diagnostic, message mặc định của CLI", (reason) => {
+    const f = translationErrorOf(new AiCallFailure(reason, undefined, "status=401")) as TranslationFailure;
+    expect(f).toBeInstanceOf(TranslationFailure);
+    expect(f.reason).toBe("process_failed");
+    expect(f.message).toBe("Claude CLI chạy thất bại");
+    expect(f.stderrTail).toBe("status=401");
+  });
+
+  it("lý do cũ giữ nguyên nghĩa", () => {
+    expect(translationErrorOf(new AiCallFailure("timeout"))).toMatchObject({ reason: "timeout" });
+    expect(translationErrorOf(new AiCallFailure("bad_output"))).toMatchObject({ reason: "bad_output" });
+    expect(translationErrorOf(new AiCallFailure("process_failed", "Riêng"))).toMatchObject({ reason: "process_failed", message: "Riêng" });
+    expect(translationErrorOf(new AiCallFailure("aborted"))).toMatchObject({ name: "AbortError" });
+  });
+});

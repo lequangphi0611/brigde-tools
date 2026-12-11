@@ -1,7 +1,17 @@
-/** Credential theo lần gọi (đặt trước cho 067/069). Provider không hỗ trợ thì từ chối `credential_unsupported`, không bỏ qua im lặng. */
+/** Kiểu header xác thực khi gọi gateway (069): `bearer` (`Authorization: Bearer`, mặc định) hoặc `x-api-key`. */
+export type AiAuthHeader = "bearer" | "x-api-key";
+
+/**
+ * Credential theo lần gọi (066; 069 nới `model?`, `authHeader?`). Provider không hỗ trợ thì từ chối `credential_unsupported`,
+ * không bỏ qua im lặng. Trùng tên trường với `ResolvedAiCredential` của kho bí mật AI (067): ánh xạ là gán thẳng.
+ */
 export interface AiCredential {
   token: string;
   baseUrl?: string;
+  /** Model của key (067). */
+  model?: string;
+  /** Vắng → `bearer`. */
+  authHeader?: AiAuthHeader;
 }
 
 export interface AiCallRequest {

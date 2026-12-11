@@ -12,14 +12,39 @@ import {
   translationSystemPrompt,
 } from "./translation-prompt.ts";
 
+function abortError(): Error {
+  return Object.assign(new Error("aborted"), { name: "AbortError" });
+}
+
+type MappedReason = "timeout" | "process_failed" | "bad_output";
+
 const FAILURE_MESSAGE = {
   timeout: "Claude CLI chạy quá thời gian cho phép",
   process_failed: "Claude CLI chạy thất bại",
   bad_output: "Claude CLI trả kết quả không hợp lệ",
-} as const satisfies Record<Exclude<AiCallFailure["reason"], "aborted" | "credential_unsupported">, string>;
+} as const satisfies Record<MappedReason, string>;
 
-function abortError(): Error {
-  return Object.assign(new Error("aborted"), { name: "AbortError" });
+/**
+ * `AiCallFailureReason` → lý do `TranslationFailure` (tập lý do dịch không đổi). `credential_unsupported` và các lý do của
+ * provider gọi gateway (069) không xảy ra với CLI (không truyền credential); vẫn map an toàn thành `process_failed`.
+ */
+const TRANSLATION_REASON = {
+  timeout: "timeout",
+  bad_output: "bad_output",
+  process_failed: "process_failed",
+  credential_unsupported: "process_failed",
+  key_rejected: "process_failed",
+  access_denied: "process_failed",
+  rate_limited: "process_failed",
+  unreachable: "process_failed",
+} as const satisfies Record<Exclude<AiCallFailure["reason"], "aborted">, MappedReason>;
+
+/** Lỗi của một lần gọi AI → `AbortError` (khi `aborted`) hoặc `TranslationFailure`. Chỉ export cho test, không ở API công khai. */
+export function translationErrorOf(e: AiCallFailure): Error {
+  if (e.reason === "aborted") return abortError();
+  const reason = TRANSLATION_REASON[e.reason];
+  const message = e.hasCustomMessage ? e.message : FAILURE_MESSAGE[reason];
+  return new TranslationFailure(reason, message, undefined, e.diagnostic || undefined);
 }
 
 function throwIfAborted(signal: AbortSignal | undefined): void {
@@ -90,11 +115,7 @@ export class ClaudeCliTranslator implements Translator {
       );
     } catch (e) {
       if (e instanceof AiCallFailure) {
-        if (e.reason === "aborted") throw abortError();
-        // credential_unsupported không xảy ra vì không truyền credential; vẫn map an toàn thành process_failed.
-        const reason = e.reason === "credential_unsupported" ? "process_failed" : e.reason;
-        const message = e.hasCustomMessage ? e.message : FAILURE_MESSAGE[reason];
-        throw new TranslationFailure(reason, message, undefined, e.diagnostic || undefined);
+        throw translationErrorOf(e);
       }
       throw e;
     }

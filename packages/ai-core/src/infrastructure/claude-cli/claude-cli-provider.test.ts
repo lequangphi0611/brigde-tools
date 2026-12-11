@@ -94,4 +94,18 @@ describe("ClaudeCliProvider", () => {
     }
     expect(runner).not.toHaveBeenCalled();
   });
+
+  it("069 AC-16 vẫn từ chối credential có model và authHeader trước khi spawn", async () => {
+    const runner = vi.fn(async (_input: RunClaudeCliInput) => ({ body: {}, model: null }));
+    const provider = new ClaudeCliProvider({ command: process.execPath, args: [], timeoutSeconds: 30 }, runner);
+    const credential = { token: "sk-test-SECRET", baseUrl: "https://llm.internal.test", model: "corp/Fast-Alias@2", authHeader: "x-api-key" as const };
+    const e = await provider.call({ systemPrompt: "s", content: "c", outputSchema: schema, credential }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AiCallFailure);
+    expect((e as AiCallFailure).reason).toBe("credential_unsupported");
+    for (const s of [(e as Error).message, (e as AiCallFailure).diagnostic, String(e)]) {
+      expect(s).not.toContain("sk-test-SECRET");
+      expect(s).not.toContain("corp/Fast-Alias@2");
+    }
+    expect(runner).not.toHaveBeenCalled();
+  });
 });
