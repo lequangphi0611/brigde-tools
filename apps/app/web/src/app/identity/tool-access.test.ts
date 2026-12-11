@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
 import type { SessionDto } from "./api.ts";
+import { tools as registry } from "../tool-registry.ts";
 import { adminRouteTarget, defaultLanding, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
 
 const Icon = () => null;
@@ -133,5 +134,16 @@ describe("088 AC-7 defaultLanding (D-6)", () => {
   it("tool hiển thị đầu tiên không có mục nav nào cho người xem → giữ /", () => {
     const empty: ToolDefinition = { ...worklog, nav: [worklog.nav[0]!] };
     expect(defaultLanding([translatorNav, empty], m([{ tool: "worklog-assistant" }]))).toBeNull();
+  });
+  it("090: `landing` thắng mục nav đầu tiên khi người xem thấy mục đó; không thấy thì về mục nav hiển thị đầu tiên", () => {
+    const day = { label: "Worklog theo ngày", icon: Icon, to: "/worklog-assistant/day", testId: "nav-worklog-day", activeOn: ["/worklog-assistant/day"] } as const;
+    const noLanding: ToolDefinition = { ...worklog, nav: [day, ...worklog.nav] };
+    const withDay: ToolDefinition = { ...noLanding, landing: "/worklog-assistant" };
+    expect(defaultLanding([translatorNav, withDay], m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant");
+    expect(defaultLanding([translatorNav, noLanding], m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant/day");
+    expect(defaultLanding([translatorNav, { ...withDay, landing: "/worklog-assistant/admin" }], m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant/day");
+  });
+  it("090: công cụ thật trong registry giữ trang mặc định /worklog-assistant cho member chỉ có Worklog Assistant", () => {
+    expect(defaultLanding(registry, m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant");
   });
 });

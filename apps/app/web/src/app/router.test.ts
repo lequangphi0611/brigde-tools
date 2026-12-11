@@ -223,8 +223,30 @@ describe("088 route của Worklog Assistant và trang mặc định của / (D-6
     }
   });
 
+  it("090 URL: /worklog-assistant/day, `?date=` giữ nguyên văn dạng chuỗi (server quyết đúng/sai), link mã hoá như cũ", async () => {
+    try {
+      as("member", [{ tool: "worklog-assistant" }]);
+      const today = await load("/worklog-assistant/day");
+      expect(today.routeId).toBe("/worklog-assistant/day");
+      expect(today.router.state.matches.at(-1)?.search).toEqual({});
+      for (const date of ["2026-12-10", "hom-nay", "2026-02-30", ""]) {
+        as("member", [{ tool: "worklog-assistant" }]);
+        const r = await load(`/worklog-assistant/day?date=${encodeURIComponent(date)}`);
+        expect(r.routeId, date).toBe("/worklog-assistant/day");
+        expect(r.router.state.matches.at(-1)?.search, date).toEqual({ date });
+      }
+      as("member", [{ tool: "worklog-assistant" }]);
+      const digits = await load("/worklog-assistant/day?date=20261210");
+      expect(digits.router.state.matches.at(-1)?.search).toEqual({ date: 20261210 });
+      expect(today.router.buildLocation({ to: "/worklog-assistant/day", search: { date: "2026-12-10" } }).href).toBe("/worklog-assistant/day?date=2026-12-10");
+      expect(today.router.buildLocation({ to: "/worklog-assistant/day", search: {} }).href).toBe("/worklog-assistant/day");
+    } finally {
+      queryClient.clear();
+    }
+  });
+
   it("AC-3 member không được cấp tool → ToolAccessDenied ở mọi route của tool, URL giữ nguyên, không gọi API", async () => {
-    for (const path of ["/worklog-assistant", "/worklog-assistant/admin"]) {
+    for (const path of ["/worklog-assistant", "/worklog-assistant/day", "/worklog-assistant/admin"]) {
       as("member", [{ tool: "translator", projects: ["org:fake/1"] }]);
       const fetchSpy = vi.spyOn(globalThis, "fetch");
       try {

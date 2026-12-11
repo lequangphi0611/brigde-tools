@@ -73,4 +73,9 @@ export interface ToolDefinition {
   readonly bell?: ToolBell;
   /** Tuỳ chọn: phần đầu sidebar, dưới dòng thương hiệu và trên nhóm "Công cụ" (vd. ô project đang xem, 048). Component tự lo dữ liệu và tự trả `null` khi không có gì để hiện. Chỉ tool đầu tiên có trường này được vẽ. */
   readonly sidebarHeader?: ComponentType;
+  /**
+   * Tuỳ chọn: trang mặc định của `/` cho người không thấy translator (088 D-6) khi khác mục nav đầu tiên (090: "Worklog theo ngày" đứng đầu
+   * nhóm nhưng trang mặc định vẫn là Kết nối Jira). Phải là `to` của một mục nav người xem thấy; không thì dùng mục nav hiển thị đầu tiên.
+   */
+  readonly landing?: NonNullable<LinkProps["to"]>;
 }

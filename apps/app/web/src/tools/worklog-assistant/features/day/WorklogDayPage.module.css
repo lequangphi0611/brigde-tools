@@ -1,0 +1,34 @@
+/* Trang "Worklog theo ngày" (090 UI-1/UI-2): cột thanh ngày + khối tổng, thẻ viền như khối 088/089. Chỉ token. */
+.body { display: flex; flex-direction: column; gap: var(--space-6); max-width: var(--content-max); min-width: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.link { color: var(--ai); }
+
+/* Thanh ngày */
+.bar { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.label { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.todayMark { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--ai-soft); color: var(--ai); font-size: 12px; line-height: 16px; font-weight: 600; }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.pickerField { display: inline-flex; align-items: center; gap: var(--space-2); }
+.picker { height: var(--control-h); padding: 0 var(--space-2); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 13px; line-height: 20px; }
+.picker:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; }
+
+/* Khối tổng */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+.totalRow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.total { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.readAt { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+
+/* Bảng worklog: cuộn ngang trong hộp khi quá hẹp. */
+.tableScroll { overflow-x: auto; min-width: 0; }
+.table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.cStart { width: 88px; }
+.cDuration { width: 112px; }
+.thead tr { border-bottom: 1px solid var(--border); }
+.thead th { text-align: left; padding: var(--space-2) var(--space-3); color: var(--ink-muted); font-size: 13px; line-height: 20px; font-weight: 500; }
+.row { border-bottom: 1px solid var(--border-subtle); }
+.cell { padding: var(--space-2) var(--space-3); vertical-align: baseline; min-width: 0; }
+.thead th.right, .right { text-align: right; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ticket { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.issue { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--ai); font-family: var(--font-mono); font-size: 14px; line-height: 24px; font-weight: 500; }
+.summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

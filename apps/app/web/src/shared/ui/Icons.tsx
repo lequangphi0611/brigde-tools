@@ -219,3 +219,22 @@ export const IconSliders = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <circle cx="5.25" cy="11" r="1.75" />
   </svg>
 );
+
+export const IconCalendar = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
+    <path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" />
+  </svg>
+);
+
+export const IconChevronLeft = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M8.5 3.5L5 7l3.5 3.5" />
+  </svg>
+);
+
+export const IconChevronRight = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M5.5 3.5L9 7l-3.5 3.5" />
+  </svg>
+);
