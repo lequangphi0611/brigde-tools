@@ -70,6 +70,13 @@ import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/ht
 import type { WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
 import type { JiraGateway } from "./tools/worklog-assistant/shared/ports/jira-gateway.port.ts";
 import { GetJiraSetup, SetJiraBaseUrl } from "./tools/worklog-assistant/contexts/worklog/application/jira-setup.ts";
+import { ListAccounts } from "./contexts/identity-access/application/list-accounts.ts";
+import type { AppAccountNames } from "./tools/worklog-assistant/contexts/worklog/application/app-account-names.port.ts";
+import { CheckJiraConnection } from "./tools/worklog-assistant/contexts/worklog/application/check-jira-connection.ts";
+import { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "./tools/worklog-assistant/contexts/worklog/application/jira-connection.ts";
+import { JiraCredentials, type JiraConnectionDeps } from "./tools/worklog-assistant/contexts/worklog/application/jira-credentials.ts";
+import { ListJiraLinks, RemoveJiraLink } from "./tools/worklog-assistant/contexts/worklog/application/jira-links.ts";
+import { SqliteJiraConnectionRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts";
 import { CheckJiraServer } from "./tools/worklog-assistant/contexts/worklog/application/check-jira-server.ts";
 import { HttpJiraGateway } from "./tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts";
 import { FakeJiraGateway } from "./tools/worklog-assistant/test-harness/fake-jira-gateway.ts";
@@ -438,12 +445,49 @@ function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
   return { masterKeys, cipher: new AesGcmSecretCipher(masterKeys) };
 }
 
-/** Worklog Assistant (088): dùng chung hai nhánh; chỉ khác cổng Jira (`HttpJiraGateway` thật hay `FakeJiraGateway`). */
-function wireWorklogAssistant(w: { settings: SettingStore; jira: JiraGateway; log: (line: string) => void }): WorklogAssistantApiDeps {
+/**
+ * Worklog Assistant (088, 089): dùng chung hai nhánh; chỉ khác cổng Jira (`HttpJiraGateway` thật hay `FakeJiraGateway`) và kernel bí mật
+ * (089: PAT niêm phong bằng cùng `SecretCipher` của process, D-3). Tên tài khoản app cho danh sách liên kết lấy qua `ListAccounts` của
+ * Identity, nối ở đây (Worklog không import Identity, AC-23).
+ */
+function wireWorklogAssistant(w: {
+  settings: SettingStore;
+  jira: JiraGateway;
+  log: (line: string) => void;
+  storage: Database;
+  unitOfWork: UnitOfWork;
+  clock: Clock;
+  cipher: SecretCipher;
+  accounts: UserAccountRepository;
+  sessions: SessionRepository;
+}): WorklogAssistantApiDeps {
+  const listAccounts = new ListAccounts({ accounts: w.accounts, sessions: w.sessions, clock: w.clock });
+  const accountNames: AppAccountNames = {
+    usernamesOf: (ids) => {
+      const wanted = new Set(ids);
+      return new Map(listAccounts.list().filter((a) => wanted.has(a.id)).map((a) => [a.id, a.username]));
+    },
+  };
+  const deps: JiraConnectionDeps = {
+    repository: new SqliteJiraConnectionRepository(w.storage),
+    cipher: w.cipher,
+    settings: w.settings,
+    unitOfWork: w.unitOfWork,
+    clock: w.clock,
+    log: w.log,
+  };
+  const getJiraConnection = new GetJiraConnection(deps);
+  const listJiraLinks = new ListJiraLinks({ ...deps, accountNames });
   return {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
     setJiraBaseUrl: new SetJiraBaseUrl({ settings: w.settings, log: w.log }),
     checkJiraServer: new CheckJiraServer({ settings: w.settings, gateway: w.jira, log: w.log }),
+    getJiraConnection,
+    saveJiraToken: new SaveJiraToken({ ...deps, gateway: w.jira }),
+    deleteJiraToken: new DeleteJiraToken(deps),
+    checkJiraConnection: new CheckJiraConnection({ credentials: new JiraCredentials(deps), gateway: w.jira, connection: getJiraConnection, log: w.log }),
+    listJiraLinks,
+    removeJiraLink: new RemoveJiraLink({ ...deps, list: listJiraLinks }),
   };
 }
 
@@ -815,7 +859,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       inviteSignup: wiredIdentity.inviteSignup,
       members: wiredIdentity.members,
       aiSettings: aiSecrets.api,
-      worklogAssistant: wireWorklogAssistant({ settings, jira: fakeJira, log: () => {} }),
+      worklogAssistant: wireWorklogAssistant({
+        settings, jira: fakeJira, log: () => {}, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
+      }),
       aiCredentials: aiSecrets.credentials,
       secrets,
       buildInfo: () => harnessBuildInfo.get(),
@@ -951,7 +997,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     members: wiredIdentity.members,
     aiSettings: aiSecrets.api,
     // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
-    worklogAssistant: wireWorklogAssistant({ settings, jira: new HttpJiraGateway(), log }),
+    worklogAssistant: wireWorklogAssistant({
+      settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
+    }),
     aiCredentials: aiSecrets.credentials,
     secrets,
     buildInfo: () => buildInfo,

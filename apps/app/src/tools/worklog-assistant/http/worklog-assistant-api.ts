@@ -1,24 +1,48 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { ApiRouter } from "../../../server/api-route.ts";
+import type { CheckJiraConnection } from "../contexts/worklog/application/check-jira-connection.ts";
 import type { CheckJiraServer } from "../contexts/worklog/application/check-jira-server.ts";
+import type { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "../contexts/worklog/application/jira-connection.ts";
+import type { ListJiraLinks, RemoveJiraLink } from "../contexts/worklog/application/jira-links.ts";
 import type { GetJiraSetup, SetJiraBaseUrl } from "../contexts/worklog/application/jira-setup.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
 
-/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2). */
+/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6). */
 export interface WorklogAssistantApiDeps {
   readonly getJiraSetup: GetJiraSetup;
   readonly setJiraBaseUrl: SetJiraBaseUrl;
   readonly checkJiraServer: CheckJiraServer;
+  readonly getJiraConnection: GetJiraConnection;
+  readonly saveJiraToken: SaveJiraToken;
+  readonly deleteJiraToken: DeleteJiraToken;
+  readonly checkJiraConnection: CheckJiraConnection;
+  readonly listJiraLinks: ListJiraLinks;
+  readonly removeJiraLink: RemoveJiraLink;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
 const checkSchema = z.object({ baseUrl: z.string().optional() }).strict();
+/** 089 D-6: người dùng chỉ gửi token; không `userId`, khoá/tên Jira hay địa chỉ (trường thừa → 400). */
+const tokenSchema = z.object({ token: z.string() }).strict();
+const emptySchema = z.object({}).strict();
+/** `:userId` của route admin: số nguyên dương thập phân, không số 0 đầu. */
+const USER_ID = /^[1-9][0-9]{0,14}$/;
+
+/** Status HTTP của lỗi Lưu token (089 D-6). */
+const SAVE_ERROR_STATUS = {
+  invalid_token: 400,
+  jira_url_not_set: 409,
+  identity_mismatch: 409,
+  identity_linked_elsewhere: 409,
+  secret_store_unavailable: 500,
+} as const;
 
 /**
- * Route của Worklog Assistant (088 D-2). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn), cho dòng `[jira] URL_SET`.
+ * Route của Worklog Assistant (088 D-2, 089 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
+ * và là người duy nhất mà route kết nối thao tác (không route nào nhận userId của người khác trong thân).
  * Kết quả Kiểm tra (kể cả lỗi Jira) luôn `200 { result }`; 400 chỉ cho body sai / địa chỉ sai; 409 khi chưa lưu địa chỉ mà body không có.
  * Không log ở đây: use case ghi dòng `[jira]` (chỉ mã).
  */
@@ -48,5 +72,55 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     if (outcome.ok) return c.json({ result: outcome.result });
     if (outcome.error === "jira_url_not_set") return c.json({ error: outcome.error }, 409);
     return c.json({ error: outcome.error, reason: outcome.reason }, 400);
+  });
+
+  // ---- 089 D-6: Kết nối Jira của chính người gọi (currentUserId) + liên kết của thành viên (admin). Mọi response `no-store`. ----
+  const parseBody = async <T>(c: Context, schema: z.ZodType<T>): Promise<T | undefined> => {
+    const parsed = schema.safeParse(await c.req.json().catch(() => undefined));
+    return parsed.success ? parsed.data : undefined;
+  };
+
+  api.route("GET", `${base}/connection`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const outcome = deps.getJiraConnection.read(actorOf(c));
+    return outcome.ok ? c.json(outcome.view) : c.json({ error: outcome.error }, 409);
+  });
+
+  // `self`: mọi người có tool tự lưu token của mình. Token chỉ đi tới Jira (địa chỉ hiện tại) và vào kernel niêm phong, không vào response/log.
+  api.route("PUT", `${base}/connection`, { tool, access: "self" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await parseBody(c, tokenSchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.saveJiraToken.save(actorOf(c), body.token, { signal: c.req.raw.signal });
+    if (outcome.ok) return c.json(outcome.view);
+    if (outcome.error === "jira_check_failed") return c.json({ error: outcome.error, check: outcome.check }, 422);
+    return c.json({ error: outcome.error }, SAVE_ERROR_STATUS[outcome.error]);
+  });
+
+  api.route("DELETE", `${base}/connection`, { tool, access: "self" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if ((await parseBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.deleteJiraToken.delete(actorOf(c));
+    return outcome.ok ? c.json(outcome.view) : c.json({ error: outcome.error }, 409);
+  });
+
+  api.route("POST", `${base}/connection/check`, { tool, access: "self" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if ((await parseBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.checkJiraConnection.check(actorOf(c), { signal: c.req.raw.signal });
+    return outcome.ok ? c.json({ result: outcome.result, connection: outcome.view }) : c.json({ error: outcome.error }, 409);
+  });
+
+  api.route("GET", `${base}/admin/links`, { tool, access: "read", adminOnly: true }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    return c.json({ links: deps.listJiraLinks.list() });
+  });
+
+  api.route("DELETE", `${base}/admin/links/:userId`, { tool, access: "write" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const raw = c.req.param("userId") ?? "";
+    if (!USER_ID.test(raw) || (await parseBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.removeJiraLink.remove(Number(raw), actorOf(c));
+    return outcome.ok ? c.json({ links: outcome.links }) : c.json({ error: outcome.error }, 404);
   });
 }

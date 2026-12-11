@@ -116,7 +116,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
-  it("030 AC-8 / 061 AC-6 / 088 AC-17 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031) + địa chỉ Jira (088)", () => {
+  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031) + địa chỉ Jira (088) + liên kết Jira (089)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
     expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
@@ -126,6 +126,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "GET /api/status/summary translator",
       "GET /api/unread translator",
       "GET /api/worklog-assistant/admin/jira worklog-assistant",
+      "GET /api/worklog-assistant/admin/links worklog-assistant",
     ]);
   });
 
@@ -200,6 +201,12 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/worklog-assistant/admin/jira", "worklog-assistant", "read", ""],
       ["PUT", "/api/worklog-assistant/admin/jira", "worklog-assistant", "write", ""],
       ["POST", "/api/worklog-assistant/admin/jira/check", "worklog-assistant", "write", ""],
+      ["GET", "/api/worklog-assistant/connection", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/connection", "worklog-assistant", "self", ""],
+      ["DELETE", "/api/worklog-assistant/connection", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/connection/check", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/admin/links", "worklog-assistant", "read", ""],
+      ["DELETE", "/api/worklog-assistant/admin/links/:userId", "worklog-assistant", "write", ""],
     ]);
   });
 });

@@ -43,4 +43,31 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0 });
     expect(await jira.whoAmI("https://jira.example.test" as never, token as never, { timeoutMs: 1000 })).toEqual({ kind: "unauthorized" });
   });
+
+  it("089 nối hai nhánh: kết nối qua app fake dùng kernel bí mật chung (harness master-key áp cả PAT), tên tài khoản qua Identity; /reset xoá hai bảng mới", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const cookie = `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+    const api = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { ...(method === "GET" ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const token = "e2e-pat-mai-0123456789abcdefWXYZ";
+    const harness = (path: string, body: unknown) => app.request(`/__test__${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    const count = (table: string) => (deps.storage.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+    expect((await api("PUT", "/api/worklog-assistant/admin/jira", { baseUrl: "https://jira.example.test" })).status).toBe(200);
+    expect((await harness("/worklog-assistant/jira/myself", { token, user: { key: "JIRAUSER10101", name: "mai.jira", displayName: "Mai (Jira)" } })).status).toBe(200);
+    const put = await api("PUT", "/api/worklog-assistant/connection", { token });
+    expect(put.status).toBe(200);
+    expect(put.headers.get("cache-control")).toBe("no-store");
+    expect(await put.json()).toMatchObject({ state: "connected", masked: "…WXYZ", link: { displayName: "Mai (Jira)" } });
+    const links = (await (await api("GET", "/api/worklog-assistant/admin/links")).json()) as { links: Array<{ username: string; token: string }> };
+    expect(links.links).toEqual([expect.objectContaining({ username: "fake-user", token: "connected" })]);
+    expect([count("worklog_jira_link"), count("worklog_jira_pat")]).toEqual([1, 1]);
+
+    expect((await harness("/ai-secrets/master-key", { state: "lost" })).status).toBe(200);
+    expect(await (await api("GET", "/api/worklog-assistant/connection")).json()).toMatchObject({ state: "needs_reentry", reason: "secret_unreadable" });
+
+    expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
+    expect([count("worklog_jira_link"), count("worklog_jira_pat")]).toEqual([0, 0]);
+  });
 });

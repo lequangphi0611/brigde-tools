@@ -1,7 +1,6 @@
 import { openAppStorage } from "../../../../../../shared/infrastructure/sqlite/app-storage.ts";
 import type { Database } from "../../../../../../shared/infrastructure/sqlite/open-database.ts";
 import { SqliteUnitOfWork } from "../../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import type { InMemoryMasterKeyStore } from "../../../../../../shared/infrastructure/secrets/in-memory-master-key-store.ts";
 import type { SecretCipher } from "../../../../../../shared/ports/secret-cipher.port.ts";
 import { ControllableClock } from "../../../../../../shared/testing/controllable-clock.ts";
 import { MemorySettingStore } from "../../../../../../shared/testing/memory-setting-store.ts";
@@ -13,10 +12,11 @@ import { SqliteJiraConnectionRepository } from "../sqlite-jira-connection-reposi
  * Đồ dựng cho test application/HTTP của Kết nối Jira (089): SQLite `:memory:` thật, kernel bí mật do test truyền vào (L16: chỉ file test
  * dựng adapter kernel bằng `new`), `SettingStore` trong bộ nhớ, đồng hồ điều khiển được, log ghi vào mảng. Chỉ test dùng.
  */
-export interface JiraConnectionFixture {
+export interface JiraConnectionFixture<K> {
   readonly db: Database;
   readonly repository: SqliteJiraConnectionRepository;
-  readonly masterKeys: InMemoryMasterKeyStore;
+  /** Kho khoá chủ do test truyền vào (thường `InMemoryMasterKeyStore`, để `lose()`, `replaceWithOtherKey()`). */
+  readonly masterKeys: K;
   readonly settings: MemorySettingStore;
   readonly clock: ControllableClock;
   readonly lines: string[];
@@ -25,7 +25,7 @@ export interface JiraConnectionFixture {
   setJiraUrl(url: string): void;
 }
 
-export function jiraConnectionFixture(kernel: { readonly masterKeys: InMemoryMasterKeyStore; readonly cipher: SecretCipher }): JiraConnectionFixture {
+export function jiraConnectionFixture<K>(kernel: { readonly masterKeys: K; readonly cipher: SecretCipher }): JiraConnectionFixture<K> {
   const db = openAppStorage({ path: ":memory:" });
   const repository = new SqliteJiraConnectionRepository(db);
   const { masterKeys } = kernel;

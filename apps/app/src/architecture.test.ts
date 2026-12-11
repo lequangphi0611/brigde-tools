@@ -286,6 +286,36 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+HttpJiraGateway\s*\(/.test(read(p)));
     expect(builders).toEqual(["composition-root.ts"]);
   });
+  const nonTest = files.filter((p) => !isTest(p));
+  const APP = `${TOOL}/contexts/worklog/application`;
+
+  it("L17 (089 AC-23) tools/worklog-assistant/ (không phải test) không import shared/infrastructure/secrets: chỉ nhận SecretCipher qua constructor", () => {
+    expect(nonTest.length).toBeGreaterThan(10);
+    const bad = edges.filter((e) => nonTest.includes(e.from) && inDir(e.to, "shared/infrastructure/secrets"));
+    expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+    expect(edges.filter((e) => e.from === `${APP}/jira-credentials.ts`).map((e) => e.to)).toContain("shared/ports/secret-cipher.port.ts");
+  });
+
+  it("L17 (089 AC-23) JiraConnectionRepository, AppAccountNames chỉ khai báo ở application của Worklog; JiraConnectionRepository chỉ cài ở infrastructure của Worklog", () => {
+    const declared = (name: string) => codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
+    expect(declared("JiraConnectionRepository")).toEqual([`${APP}/jira-connection-repository.port.ts`]);
+    expect(declared("AppAccountNames")).toEqual([`${APP}/app-account-names.port.ts`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bJiraConnectionRepository\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts: SqliteJiraConnectionRepository`]);
+  });
+
+  it("L17 (089 AC-23, D-7) bản rõ PAT chỉ mở trong JiraCredentials; whoAmI bằng PAT đã lưu đi qua JiraCredentials", () => {
+    const opens = nonTest.filter((p) => /\.open\s*\(/.test(read(p)) && /cipher/.test(read(p)));
+    expect(opens).toEqual([`${APP}/jira-credentials.ts`]);
+    const callers = nonTest.filter((p) => inDir(p, APP) && /\.whoAmI\s*\(/.test(read(p))).sort();
+    // Lưu token gọi whoAmI bằng token vừa dán (chưa lưu); Kiểm tra kết nối dùng PAT đã lưu, lấy qua JiraCredentials.forUser.
+    expect(callers).toEqual([`${APP}/check-jira-connection.ts`, `${APP}/jira-connection.ts`]);
+    expect(read(`${APP}/check-jira-connection.ts`)).toMatch(/credentials\.forUser\(/);
+    expect(read(`${APP}/jira-connection.ts`)).not.toMatch(/cipher\.open|patOf\(/);
+  });
 });
 
 describe("luật bộ chọn engine của job dịch (071)", () => {
