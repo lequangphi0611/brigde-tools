@@ -35,7 +35,7 @@ describe("EnvironmentChecks (AC-18)", () => {
     expect(checks.current()).toEqual({ state: "checking", last: null });
     gh.resolve({ login: "u" });
     const report = await p;
-    expect(report).toEqual({ checkedAt: "2026-12-01T03:00:00.000Z", github: { status: "ok", login: "u" }, claudeCli: { status: "ok", version: "1" } });
+    expect(report).toEqual({ checkedAt: "2026-12-01T03:00:00.000Z", github: { status: "ok", login: "u" }, claudeCli: { status: "ok", version: "1" }, ai: { provider: "claude-cli" } });
     expect(checks.current()).toEqual({ state: "done", last: report });
 
   });

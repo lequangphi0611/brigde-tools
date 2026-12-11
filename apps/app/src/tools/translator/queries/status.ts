@@ -163,6 +163,7 @@ export class StatusQuery {
     pollOverdue: boolean,
     lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
   ): StatusProblem[] {
-    return statusProblems({ environment, lastPoll, pollOverdue, pollConfigured: this.configured(), lastEngineRun });
+    // Provider hiện tại (072) nối vào ở bước read model: tạm thời `claude-cli` (như 009).
+    return statusProblems({ environment, aiProvider: "claude-cli", lastPoll, pollOverdue, pollConfigured: this.configured(), lastEngineRun });
   }
 }

@@ -87,6 +87,7 @@ export class EnvironmentChecks {
         (timedOut) => ({ status: "not_runnable", reason: timedOut ? "timeout" : "process_failed" }),
       ),
     ]);
-    return { checkedAt: clock.now().toISOString(), github: gh, claudeCli: cli };
+    // Mục AI (072) thêm ở bước application: tạm thời luôn `claude-cli`.
+    return { checkedAt: clock.now().toISOString(), github: gh, claudeCli: cli, ai: { provider: "claude-cli" } };
   }
 }

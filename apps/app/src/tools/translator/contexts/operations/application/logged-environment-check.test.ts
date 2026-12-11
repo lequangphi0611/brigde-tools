@@ -6,6 +6,7 @@ const report: EnvironmentReport = {
   checkedAt: "2026-12-01T00:00:00.000Z",
   github: { status: "ok", login: "u" },
   claudeCli: { status: "ok", version: "1" },
+  ai: { provider: "claude-cli" },
 };
 
 describe("createLoggedEnvironmentCheck", () => {
@@ -17,7 +18,7 @@ describe("createLoggedEnvironmentCheck", () => {
     expect(a).toBe(report);
     expect(b).toBe(report);
     expect(runs).toBe(1);
-    expect(lines).toEqual(["[check] gh=OK claude=OK"]);
+    expect(lines).toEqual(["[check] gh=OK claude=OK provider=claude-cli"]);
   });
 
   it("lần kiểm sau (không chồng) in dòng mới", async () => {
