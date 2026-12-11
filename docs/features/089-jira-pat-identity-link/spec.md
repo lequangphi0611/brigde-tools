@@ -356,7 +356,129 @@ Scenario: AC-24 Harness
 - `docs/domain/bounded-contexts/worklog.md`: thêm mục Model/Invariant (089). `docs/domain/context-map.md`: cập nhật dòng Worklog.
 
 ## UI (nếu có)
-_(Chờ bước design. Yêu cầu cho designer ở D-10.)_
+_(Chờ GATE 2. Designer đề xuất 2026-12-11; orchestrator quyết các chỗ làm rõ và phần thêm ngoài AC ở mục "Đề xuất của designer chờ GATE 2" khi duyệt.)_
+
+- **Canvas:** https://claude.ai/artifact/JuqJ9X6L64PDjZgxKpTCyE (design system "GH Issue Translator"; artboard `<url>#artboard-<tên>`). Canvas 088 giữ nguyên, không sửa.
+- **Artboard (21):** Main (UI-1 mai · chưa kết nối (form)); HomeConnected (UI-1 mai · đã kết nối · Kiểm tra thành công); HomeJustSaved (UI-1 vừa lưu lần đầu · ô trống · Đã kết nối Jira.); HomeAdminConnected (UI-1 admin · đã kết nối · tên Jira null); HomeReentry (UI-1 cần nhập lại · Jira từ chối (401)); ReentryReasons (UI-1 Notice cần nhập lại · 4 lý do); HomeLinkedNoToken (UI-1 chưa kết nối nhưng còn liên kết (sau Xoá token)); HomeReentryUrl (UI-1 cần nhập lại · địa chỉ Jira đã đổi · lỗi identity_mismatch); HomeSaving (UI-1 đang lưu (gọi Jira, tối đa 10 giây)); HomeChecking (UI-1 đang kiểm tra kết nối); BlockLoadStates (UI-1 khối đang tải / lỗi tải); DeleteDialog (UI-1 Xoá token · hộp xác nhận); SaveErrors (UI-1 câu lỗi khi Lưu (17)); CheckResults (UI-1 kết quả Kiểm tra (401 và identity_changed → cần nhập lại)); AdminLinks (UI-2 Cài đặt Jira · câu đổi địa chỉ · Liên kết Jira của thành viên); AdminLinksStates (UI-2 khối Liên kết · trống / đang tải / lỗi tải); RemoveDialog (UI-2 Gỡ liên kết · hộp xác nhận); Narrow720 (UI-3 cửa sổ 720px · mai · đã kết nối); Narrow720Admin (UI-3 cửa sổ 720px · admin · Liên kết); HomeDark (UI-3 theme tối · cần nhập lại (mất khoá chủ)); AdminLinksDark (UI-3 theme tối · Liên kết · đã kết nối).
+
+### Bố cục
+- **Trang tool `/worklog-assistant` (UI-1), chỉ ở `data-state="ready"`:** giữ nguyên lời dẫn và Notice `worklog-jira-ready` (variant `success`, `data-role`, tiêu đề "Đã có địa chỉ Jira", link "Mở Cài đặt Jira" cho admin), chỉ đổi thân (READY_BODY mới). Ngay dưới Notice là khối mới `section.block` "Kết nối Jira của bạn" (`aria-labelledby` trỏ h2), dáng thẻ viền như khối 068/088 (`border` 1px `--border`, `--radius-lg`, padding `--space-4`, `gap` `--space-3`). Trạng thái `unset`/`loading`/`error` của trang (088) không có khối, không có ô token (AC-14). Admin thấy khối này cho chính mình, giống member. Không thêm mục sidebar (049 AC-2 giữ).
+- **Khối, thứ tự từ trên xuống:**
+  1. Hàng đầu `.head`: h2 `t-title-section` + StatusBadge trạng thái (`neutral` "Chưa kết nối" / `ok` "Đã kết nối" / `warning` "Cần nhập lại"); nút secondary "Xoá token" đẩy về phải (`margin-left: auto`, như "Xoá key" của 068), chỉ khi có token (đã kết nối, cần nhập lại).
+  2. Cần nhập lại: Notice `warning` `role="note"` nêu lý do (bảng dưới), ngay dưới hàng đầu.
+  3. Chưa kết nối và chưa từng liên kết: câu mô tả `t-meta` muted.
+  4. Có liên kết (đã kết nối, cần nhập lại, chưa kết nối nhưng còn liên kết): `dl.facts` `t-body` hai cột (dt `t-meta` muted): "Tài khoản Jira" (displayName; `null` thì câu muted thay tên), "Token" (dạng che, `--font-mono`; cần nhập lại thì thêm "· không dùng được nữa" màu `--status-warning`), "Lưu lúc" (lần lưu PAT gần nhất, `formatTime`), "Liên kết từ" (`formatTime(linkedAt)`). Không có PAT thì không có hai dòng Token và Lưu lúc.
+  5. Câu liên kết `t-meta` muted (hai biến thể: chưa liên kết / đã liên kết).
+  6. Đã kết nối: hàng nút "Kiểm tra kết nối" (secondary) + câu mô tả Kiểm tra `t-meta` muted; Notice kết quả ngay dưới.
+  7. Chưa kết nối / cần nhập lại: hướng dẫn tạo token (`worklog-jira-token-guide`): câu khuyến nghị hạn ngắn `t-meta` muted + `details` (mở sẵn chỉ khi chưa từng liên kết), `summary` `t-ui` màu `--ai`, `ol` `t-meta` bốn bước. Chưa từng liên kết: hướng dẫn đứng trước câu liên kết; chưa kết nối nhưng còn liên kết: sau câu liên kết, trước form; cần nhập lại: sau form.
+  8. Form token (rộng tối đa 560px, `gap` `--space-4`), có ở mọi trạng thái đã tải; đã kết nối thì có tiêu đề nhỏ h3 `t-label` "Thay token" (form thay token luôn hiện, không có nút "Thay token" riêng). Trong `.field`: label `t-label` (theo chế độ), ô token, hint `t-meta` muted, câu cam kết `t-meta` muted, câu lỗi `t-meta` `--status-failed` `role="alert"`. Hàng nút: primary "Kiểm tra và lưu" / "Kiểm tra và thay token"; đang chạy "Đang kiểm tra với Jira…" + `t-meta` "Tối đa 10 giây.". Sau hàng nút một vùng `role="status"` chứa dòng "đã lưu" màu `--status-ok`.
+- **Ô token:** `input type="password" autocomplete="off" spellcheck="false"`, `--font-mono`, cao 36px, không điền sẵn, không placeholder, không nút hiện token. `aria-describedby` = hint + câu cam kết (+ câu lỗi khi có); `aria-invalid="true"` chỉ với `invalid_token`. Nút lưu vô hiệu khi ô trống sau trim, khi đang lưu và khi đang kiểm tra. Lưu thành công: ô về `""`, câu lỗi xoá, hiện dòng "đã lưu". Lưu thất bại: ô giữ giá trị để sửa (như 068), câu lỗi giữ tới lần Lưu kế tiếp.
+- **Đang lưu / đang kiểm tra:** nút đang chạy `aria-busy="true"` + chữ đang chạy + "Tối đa 10 giây."; các nút khác của khối (Lưu, Kiểm tra, Xoá token) vô hiệu tới khi xong.
+- **Kiểm tra kết nối:** chỉ khi đã kết nối. `ok` → Notice `success` `role="status"`; `forbidden` / `redirect` / `http` / `not_jira` / `unreachable` / app không phản hồi → Notice `error` `role="alert"`, khối giữ "Đã kết nối". Mọi kết quả có tiêu đề chữ + dòng cuối "Kiểm tra lúc HH:mm."; kết quả lỗi thêm "Token đã lưu vẫn giữ nguyên." trước dòng giờ. `unauthorized` và `identity_changed`: không hiện Notice kết quả; khối tải lại, chuyển "Cần nhập lại" với Notice lý do. API trả 409 `not_connected` / `needs_reentry` (đua): tải lại khối, không hiện kết quả. Kết quả mất khi Kiểm tra lại, Lưu hoặc Xoá token.
+- **Xoá token:** `Dialog` (mẫu `DeleteKeyConfirm` 068), focus ban đầu ở "Huỷ", Escape = Huỷ. Xoá xong: đóng hộp, tải lại khối (chưa kết nối, còn liên kết), focus về ô token. Lỗi: câu `role="alert"` trong hộp.
+- **Đang tải / lỗi tải khối:** khối vẫn có h2; đang tải `p.t-meta` muted `role="status" aria-busy="true"`; lỗi tải Notice `error` `role="alert"` + nút secondary "Thử lại". `GET /connection` trả 409 `jira_url_not_set` (đua với admin): tải lại `GET /setup` để trang về trạng thái chưa đặt của 088.
+- **Cài đặt Jira `/worklog-assistant/admin` (UI-2):** khối "Địa chỉ Jira" của 088 giữ nguyên, thêm câu gợi ý tĩnh `t-meta` muted ngay dưới hint của ô địa chỉ (luôn hiện; `aria-describedby` của ô thêm id câu này). Dưới khối là khối mới `section.block` "Liên kết Jira của thành viên": h2, câu mô tả `t-meta` muted (rộng tối đa `--measure`), rồi theo trạng thái: bảng / câu trống `t-body` muted / đang tải / Notice lỗi + "Thử lại".
+- **Bảng liên kết:** `table` `table-layout: fixed` trong hộp `overflow-x: auto` (bảng tối thiểu 560px), `aria-labelledby` trỏ h2. Cột: Tài khoản app 20%, Tài khoản Jira 30%, Liên kết từ 16% (`t-meta`, `formatTime`), Token 16% (StatusBadge), cột cuối 18% (tiêu đề "Thao tác" chỉ cho trình đọc màn hình), căn phải, nút secondary "Gỡ liên kết" với `aria-label="Gỡ liên kết của <username>"`. `th` như bảng Thành viên (500, `--ink-muted`, kẻ dưới `--border`), `td` padding `--space-2` × `--space-3`, kẻ dưới `--border-subtle`. Hàng xếp theo username a→z; username trống thì in `#<id>` (D-4). displayName `null` → chữ muted.
+- **Gỡ liên kết:** `Dialog` như Xoá token, focus ban đầu ở "Huỷ". Thành công: đóng, tải lại danh sách, focus về h2 của khối. 404 `link_not_found`: câu trong hộp, danh sách tải lại.
+- **720px (UI-3):** sidebar ngang của 088 (dưới 900px). Trang padding `--space-4`; khối và form co theo cột; hàng nút `flex-wrap`; dưới 599px `dl.facts` một cột (như 068/088). Bảng liên kết ở 720px vừa, không cuộn; hẹp hơn thì cuộn ngang trong hộp.
+- **Theme tối:** chỉ token; badge và Notice cảnh báo dùng `--status-warning` / `--status-warning-bg`.
+
+### Copy chính xác
+**Notice đã đặt (`worklog-jira-ready`):** tiêu đề "Đã có địa chỉ Jira" (giữ); thân mới "Mỗi người kết nối Jira bằng Personal Access Token của chính mình ở khối bên dưới." (thay câu 088; hằng `READY_BODY` của e2e 088 khoá lại bằng câu này).
+
+**Khối "Kết nối Jira của bạn":**
+- Badge: "Chưa kết nối" · "Đã kết nối" · "Cần nhập lại".
+- Mô tả (chưa từng liên kết): "Worklog Assistant gọi Jira bằng Personal Access Token (PAT) của chính bạn, nên chỉ làm được những gì tài khoản Jira của bạn được phép."
+- Câu liên kết, chưa liên kết: "Lần lưu đầu tiên gắn tài khoản app của bạn với tài khoản Jira của token. Sau đó app chỉ nhận token của đúng tài khoản Jira đó; muốn đổi sang tài khoản Jira khác, nhờ admin gỡ liên kết."
+- Câu liên kết, đã liên kết: "Tài khoản app của bạn đã liên kết với tài khoản Jira trên. App chỉ nhận token của đúng tài khoản Jira đó; muốn đổi sang tài khoản Jira khác, nhờ admin gỡ liên kết."
+- Khuyến nghị hạn ngắn: "Nên tạo token riêng cho Worklog Assistant, có hạn ngắn (vd. 90 ngày). Khi token hết hạn, tạo token mới rồi dán lại ở đây."
+- Hướng dẫn: summary "Cách tạo token trên Jira"; các bước (1) "Mở Jira trên trình duyệt, bấm ảnh đại diện ở góc trên bên phải, chọn Profile." (2) "Chọn mục Personal Access Tokens, bấm Create token." (3) "Đặt tên (vd. Worklog Assistant), chọn ngày hết hạn, bấm Create." (4) "Chép token ngay và dán vào ô bên dưới.". Tên mục Profile / Personal Access Tokens / Create token **cần kiểm chứng** trên Jira công ty (Câu hỏi 16).
+- Câu cam kết (nguyên văn, mọi form): "Token được mã hoá khi lưu. Admin server cam kết không truy cập token của bạn."
+- Facts: "Tài khoản Jira" · displayName null: "Đã liên kết (Jira không trả tên hiển thị)" · "Token" · cần nhập lại thêm "· không dùng được nữa" · "Lưu lúc" · "Liên kết từ".
+- Label: chưa kết nối "Personal Access Token"; đã kết nối "Token mới" (dưới tiêu đề "Thay token"); cần nhập lại "Nhập lại Personal Access Token".
+- Hint: chưa kết nối "Khi lưu, app gọi Jira một lần để kiểm token và lấy tên tài khoản Jira của token. Sau khi lưu, ô được xoá trống."; đã kết nối "Dán token mới của cùng tài khoản Jira khi token cũ sắp hết hạn. Token đang lưu giữ nguyên nếu token mới không qua kiểm tra."; cần nhập lại "Khi lưu, app gọi Jira một lần để kiểm token. Sau khi lưu, ô được xoá trống."
+- Nút lưu: "Kiểm tra và lưu" (chưa kết nối, cần nhập lại) · "Kiểm tra và thay token" (đã kết nối) · đang chạy "Đang kiểm tra với Jira…" + "Tối đa 10 giây."
+- Dòng đã lưu: lần đầu và sau cần nhập lại "Đã kết nối Jira."; thay token khi đã kết nối "Đã lưu token mới."
+- Kiểm tra: nút "Kiểm tra kết nối" / "Đang kiểm tra…" + "Tối đa 10 giây."; mô tả "Kiểm tra gọi Jira bằng token đã lưu để xác nhận token còn dùng được và vẫn thuộc tài khoản Jira đã liên kết. Không lưu kết quả."
+- Nút xoá: "Xoá token"
+- Đang tải: "Đang tải kết nối Jira của bạn…"; lỗi tải: tiêu đề "Không tải được kết nối Jira của bạn", thân "Kiểm tra app còn chạy rồi thử lại.", nút "Thử lại".
+
+**Cần nhập lại** (`worklog-jira-token-reentry`, `data-reason`):
+
+| reason | Tiêu đề | Thân |
+|---|---|---|
+| `jira_rejected` | Jira từ chối token đã lưu | Token có thể đã hết hạn hoặc bị thu hồi trên Jira. App ngừng dùng token này cho tới khi bạn lưu token mới: tạo token mới trên Jira rồi dán ở ô bên dưới. |
+| `secret_unreadable` | App không mở được token đã lưu | Dữ liệu mã hoá của app trên máy chủ bị mất hoặc không khớp, nên token đã lưu không dùng được nữa. Dán lại token ở ô bên dưới; nếu không còn giữ token cũ, tạo token mới trên Jira. |
+| `url_changed` | Địa chỉ Jira đã đổi | Admin đã đổi địa chỉ Jira sau khi bạn lưu token. Để token không bị gửi tới địa chỉ mới, app ngừng dùng token đã lưu. Dán lại token ở ô bên dưới để kết nối với địa chỉ mới. |
+| `identity_changed` | Token đã lưu thuộc tài khoản Jira khác | Lần kiểm tra gần nhất, Jira cho biết token đã lưu không thuộc tài khoản Jira đã liên kết. App ngừng dùng token này. Dán token của đúng tài khoản Jira đã liên kết; muốn đổi tài khoản, nhờ admin gỡ liên kết. |
+
+**Lỗi khi Lưu** (`worklog-jira-token-error`): câu = phần chính + câu đóng. Câu đóng: khối chưa kết nối hoặc cần nhập lại "Chưa lưu token."; khối đã kết nối "Chưa lưu token mới, token đang lưu vẫn giữ nguyên."
+
+| `data-error` | Phần chính |
+|---|---|
+| `invalid_token` | Token không hợp lệ: cần 8–512 ký tự ASCII in được, không có khoảng trắng. |
+| `identity_mismatch` | Token này thuộc tài khoản Jira khác với tài khoản đã liên kết. Dán token của đúng tài khoản Jira đã liên kết; muốn đổi tài khoản, nhờ admin gỡ liên kết. |
+| `identity_linked_elsewhere` | Tài khoản Jira này đã liên kết với một tài khoản app khác. Nhờ admin kiểm tra. |
+| `jira_url_not_set` | Địa chỉ Jira chưa được đặt. Tải lại trang để xem trạng thái mới. |
+| `secret_store_unavailable` | App không ghi được token vào kho bí mật trên máy chủ. Thử lại sau; nếu vẫn lỗi, báo admin. |
+| `jira_check_failed` | "<tiêu đề>. <thân>" theo bảng kết quả Jira dưới (vd. "Jira từ chối token (401). Token sai, đã hết hạn hoặc đã bị thu hồi. Kiểm tra lại token hoặc tạo token mới trên Jira. Chưa lưu token.") |
+| `app_error` (lỗi mạng, phản hồi không đúng dạng, `invalid_input`) | "App không phản hồi. Kiểm tra app còn chạy rồi thử lại." |
+
+**Bảng kết quả Jira** (dùng chung cho lỗi Lưu `jira_check_failed` và Notice kết quả Kiểm tra):
+
+| `kind` | Tiêu đề | Thân |
+|---|---|---|
+| `unauthorized` (chỉ khi Lưu) | Jira từ chối token (401) | Token sai, đã hết hạn hoặc đã bị thu hồi. Kiểm tra lại token hoặc tạo token mới trên Jira. |
+| `forbidden` | Jira từ chối quyền truy cập (403) | Token có thể vẫn đúng. Đăng nhập Jira trên trình duyệt để xem tài khoản có bị khoá hoặc đang yêu cầu CAPTCHA không; nếu vẫn lỗi, báo admin. |
+| `redirect` | Jira chuyển hướng sang trang khác | Địa chỉ Jira của app có thể chưa đúng. Báo admin kiểm tra ở Cài đặt Jira. |
+| `http` 404 | Không tìm thấy API của Jira (404) | Địa chỉ Jira của app có thể chưa đúng. Báo admin kiểm tra ở Cài đặt Jira. |
+| `http` khác | Jira trả lỗi (HTTP {status}) | Thử lại sau; nếu vẫn lỗi, báo admin. |
+| `not_jira` | Phản hồi không phải của Jira | Có phản hồi nhưng không đúng dạng của Jira, có thể là proxy hoặc một trang khác. Báo admin kiểm tra địa chỉ Jira. |
+| `unreachable` | Không kết nối được tới Jira | theo `reason` bên dưới |
+| app không phản hồi (`app_error`, chỉ Kiểm tra) | App không phản hồi | Kiểm tra app còn chạy rồi thử lại. |
+
+`unreachable` theo `reason`: `timeout` "Quá 10 giây không có phản hồi. Thử lại sau; nếu vẫn lỗi, báo admin."; `dns` "Máy chạy app không tìm thấy tên máy của Jira. Báo admin."; `refused` "Máy chủ Jira từ chối kết nối. Báo admin."; `tls` "Chứng chỉ TLS của Jira không được tin cậy hoặc không khớp tên máy. Báo admin."; `network` "Lỗi mạng không rõ loại. Thử lại sau; nếu vẫn lỗi, báo admin."
+
+Kiểm tra thành công: tiêu đề "Jira nhận token đã lưu"; thân "Token còn dùng được và vẫn thuộc tài khoản {displayName}." (displayName null: "Token còn dùng được và vẫn thuộc tài khoản Jira đã liên kết."). Kết quả lỗi thêm "Token đã lưu vẫn giữ nguyên.". Dòng cuối mọi kết quả: "Kiểm tra lúc {HH:mm}."
+
+**Hộp Xoá token:** tiêu đề "Xoá token Jira đã lưu?"; thân "App sẽ không gọi Jira bằng token này nữa cho tới khi bạn lưu token mới. Liên kết với tài khoản Jira vẫn giữ: sau này app chỉ nhận token của đúng tài khoản đó. Token trên Jira không bị thu hồi; muốn thu hồi, vào Personal Access Tokens trên Jira."; nút "Xoá token" (primary) / "Huỷ"; lỗi "Không xoá được token, hãy thử lại."
+
+**Cài đặt Jira (admin):**
+- Câu gợi ý dưới ô địa chỉ: "Đổi địa chỉ thì mọi người phải nhập lại token Jira: app không gửi token đã lưu tới địa chỉ mới."
+- Khối: tiêu đề "Liên kết Jira của thành viên"; mô tả "Mỗi tài khoản app gắn với một tài khoản Jira ở lần kết nối đầu. Gỡ liên kết khi ai đó lỡ kết nối bằng token của người khác; người đó phải kết nối lại."
+- Cột: "Tài khoản app" · "Tài khoản Jira" · "Liên kết từ" · "Token" · "Thao tác" (chỉ trình đọc màn hình). displayName null: "Không có tên hiển thị".
+- Trạng thái token: "Đã kết nối" (`ok`) · "Cần nhập lại" (`warning`) · "Chưa có token" (`neutral`).
+- Nút "Gỡ liên kết"; trống "Chưa ai kết nối Jira."; đang tải "Đang tải liên kết Jira…"; lỗi tải "Không tải được liên kết Jira" / "Kiểm tra app còn chạy rồi thử lại." / "Thử lại".
+- Hộp gỡ: tiêu đề "Gỡ liên kết Jira của {username}?"; thân "Tài khoản app {username} sẽ không còn gắn với tài khoản Jira {displayName}, và token đã lưu của người này cũng bị xoá. Người này phải kết nối Jira lại; lần lưu kế tiếp gắn với tài khoản Jira của token mới. Không hoàn tác được." (displayName null: "{displayName}" thay bằng "đã liên kết"); nút "Gỡ liên kết" (primary) / "Huỷ"; lỗi "Không gỡ được liên kết, hãy thử lại."; 404 `link_not_found` "Liên kết này đã được gỡ trước đó. Danh sách đã tải lại."
+
+### data-testid
+- **Trang tool (giữ của 088):** `worklog-home` (`data-state`), `worklog-jira-ready` (`data-role`), `worklog-jira-settings-link`.
+- **Khối người dùng:** `worklog-jira-connection` (`section`; `data-state` = loading / error / not_connected / connected / needs_reentry; `data-reason` chỉ khi needs_reentry), `worklog-jira-connection-state` (badge, `data-state`), `worklog-jira-connection-loading`, `worklog-jira-connection-error`, `worklog-jira-connection-retry`, `worklog-jira-token-reentry` (`data-reason`), `worklog-jira-linked-name` (`data-empty="true"` khi displayName null), `worklog-jira-linked-at`, `worklog-jira-token-masked`, `worklog-jira-token-updated`, `worklog-jira-link-note`, `worklog-jira-token-guide`, `worklog-jira-token-form` (`data-mode` = new / replace / reentry), `worklog-jira-token-input`, `worklog-jira-token-commitment`, `worklog-jira-token-save`, `worklog-jira-token-error` (`data-error` = invalid_token / identity_mismatch / identity_linked_elsewhere / jira_check_failed / jira_url_not_set / secret_store_unavailable / app_error; khi jira_check_failed thêm `data-kind`, `data-status` cho http, `data-reason` cho unreachable), `worklog-jira-token-saved-note`, `worklog-jira-token-check`, `worklog-jira-token-check-result` (`data-kind` = ok / forbidden / redirect / http / not_jira / unreachable / app_error; `data-status`, `data-reason`), `worklog-jira-token-delete`, `worklog-jira-token-delete-dialog`, `worklog-jira-token-delete-confirm`, `worklog-jira-token-delete-cancel`, `worklog-jira-token-delete-error`.
+- **Cài đặt Jira:** `worklog-jira-url-change-hint`, `worklog-jira-links` (`data-state` = loading / error / empty / list), `worklog-jira-links-loading`, `worklog-jira-links-error`, `worklog-jira-links-retry`, `worklog-jira-links-empty`, `worklog-jira-link-row` (`data-user-id`), `worklog-jira-link-name`, `worklog-jira-link-token` (`data-state` = connected / needs_reentry / not_connected), `worklog-jira-link-remove`, `worklog-jira-link-remove-dialog`, `worklog-jira-link-remove-confirm`, `worklog-jira-link-remove-cancel`, `worklog-jira-link-remove-error` (`data-error` = failed / link_not_found). Testid 088 của khối "Địa chỉ Jira" giữ nguyên.
+- **a11y:** khối là `section` có `aria-labelledby`; trạng thái luôn có chữ (badge, tiêu đề Notice); lỗi `role="alert"`, kết quả ok và dòng đã lưu `role="status"`, đang tải `aria-busy`; nút đang chạy `aria-busy="true"`; hộp thoại `Dialog` (`labelledBy` + `describedBy`); bảng `th scope="col"`.
+
+### Đề xuất của designer chờ GATE 2
+**Làm rõ so với AC:**
+1. Không có nút "Thay token" riêng: khi đã kết nối, form "Thay token" (ô "Token mới") luôn hiện, để ô token luôn có trong DOM (AC-2, AC-17 đọc ô trống sau khi lưu).
+2. Notice `worklog-jira-ready` giữ riêng (không gộp vào khối), chỉ đổi thân; câu mới đúng ở mọi trạng thái kết nối.
+3. Kiểm tra trả 401 / `identity_changed`: không có Notice kết quả, Notice "Cần nhập lại" thay chỗ (AC-10). Lỗi Kiểm tra khác giữ "Đã kết nối" và có "Token đã lưu vẫn giữ nguyên." (AC-11).
+4. Tiêu đề 403 cũng bắt đầu bằng "Jira từ chối"; e2e phân biệt bằng `data-kind`, không bằng chữ.
+5. Lưu thất bại giữ giá trị trong ô (như 068); chỉ lưu thành công mới xoá ô.
+6. `GET /connection` 409 `jira_url_not_set` → tải lại `/setup`; Kiểm tra 409 `not_connected` / `needs_reentry` → tải lại khối.
+7. Câu gợi ý đổi địa chỉ luôn hiện (cả khi chưa đặt địa chỉ).
+
+**Phần thêm ngoài AC:**
+1. Hướng dẫn "Cách tạo token trên Jira" (`details`, bốn bước bằng chữ, không link; tên mục cần kiểm chứng).
+2. StatusBadge trạng thái ở hàng đầu khối (`worklog-jira-connection-state`).
+3. Dòng "Liên kết từ" (`worklog-jira-linked-at`) ở khối của người dùng.
+4. Dòng đã lưu "Đã kết nối Jira." / "Đã lưu token mới." (`worklog-jira-token-saved-note`).
+5. Câu đóng "Chưa lưu token mới, token đang lưu vẫn giữ nguyên." khi đã kết nối.
+6. Câu trong hộp Xoá token: xoá trong app không thu hồi token trên Jira.
+7. Câu riêng cho `http` 404, và câu 403 gợi ý kiểm tài khoản bị khoá / CAPTCHA (chỉ gợi ý, Câu hỏi 6).
+8. Câu mô tả khối Liên kết; `aria-label` nút gỡ; câu `link_not_found` trong hộp gỡ.
+9. Testid mới ngoài D-10: `worklog-jira-connection-state`, `-connection-loading`, `-connection-error`, `-connection-retry`, `worklog-jira-linked-at`, `worklog-jira-link-note`, `worklog-jira-token-guide`, `worklog-jira-token-form`, `worklog-jira-token-saved-note`, `worklog-jira-token-delete-cancel`, `worklog-jira-token-delete-error`, `worklog-jira-links-loading`, `-links-error`, `-links-retry`, `-links-empty`, `worklog-jira-link-name`, `worklog-jira-link-remove-cancel`, `worklog-jira-link-remove-error`.
+
+**Không tự kiểm được:** hình render thật (canvas chỉ rà bằng đọc nguồn); số dòng câu dài ở 720px; tên mục tạo PAT trên Jira công ty.
 
 ## Ngoài phạm vi
 - Đọc worklog, tổng giờ (090); kiểm lại định danh trước mỗi lô ghi (096 dùng `JiraCredentials` + `whoAmI`).
