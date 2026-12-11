@@ -1,4 +1,4 @@
-import type { JiraBaseUrl, JiraCallOptions, JiraGateway, JiraPat, JiraServerProbe, JiraUnreachableReason, JiraWhoAmI } from "../../../../shared/ports/jira-gateway.port.ts";
+import type { JiraBaseUrl, JiraCallOptions, JiraGateway, JiraPat, JiraServerProbe, JiraUnreachableReason, JiraWhoAmI, JiraWorklogRead, JqlWindow } from "../../../../shared/ports/jira-gateway.port.ts";
 import { jiraIdentityOf } from "../../domain/jira-identity.ts";
 import { isJiraVersion, versionNumbersOf } from "../../domain/jira-server-check.ts";
 import { classifyJiraNetworkError } from "./jira-network-error.ts";
@@ -110,6 +110,11 @@ export class HttpJiraGateway implements JiraGateway {
               : { kind: "http", status },
       unreachable: (reason) => ({ kind: "unreachable", reason }),
     });
+  }
+
+  /** 090: bước 3 của kế hoạch thay bằng search + worklog từng ticket. Tạm thời không gửi request nào. */
+  async listWorklogs(_baseUrl: JiraBaseUrl, _token: JiraPat, _window: JqlWindow, _opts: JiraCallOptions): Promise<JiraWorklogRead> {
+    return { kind: "unreachable", reason: "network", requests: 0 };
   }
 
   /** Đúng một `GET <baseUrl><path>` (khung chung của mọi endpoint, ADR-0044). Header thêm chỉ là `authorization` của `whoAmI`. */

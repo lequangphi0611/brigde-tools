@@ -106,7 +106,7 @@ describe("CheckJiraConnection (089 D-4, AC-21)", () => {
 
   it("truyền timeout 10 giây và signal; cổng ném → unreachable/network, không đổi trạng thái", async () => {
     let seen: JiraCallOptions | null = null;
-    const gateway: JiraGateway = { checkServer: async () => ({ kind: "not_jira" }), whoAmI: async (_u, _t, o) => ((seen = o), Promise.reject(new Error(`boom ${URL_A} ${T_MAI}`))) };
+    const gateway: JiraGateway = { listWorklogs: async () => ({ kind: "not_jira", requests: 0 }), checkServer: async () => ({ kind: "not_jira" }), whoAmI: async (_u, _t, o) => ((seen = o), Promise.reject(new Error(`boom ${URL_A} ${T_MAI}`))) };
     const s = setup(gateway);
     await s.save.save(MAI, T_MAI);
     const ac = new AbortController();

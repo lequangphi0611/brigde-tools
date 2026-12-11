@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { JIRA_UNREACHABLE_REASONS } from "../shared/ports/jira-gateway.port.ts";
+import { JIRA_UNREACHABLE_REASONS, JIRA_WORKLOG_LIMITS } from "../shared/ports/jira-gateway.port.ts";
 import type { FakeJiraGateway } from "./fake-jira-gateway.ts";
 
 /** Đồ giả của Worklog Assistant mà harness điều khiển (088). */
@@ -12,7 +12,8 @@ export interface WorklogAssistantHarness {
   /** Mount ở `/__test__/worklog-assistant`. */
   readonly routes: Hono;
   /**
-   * Phần của `/__test__/reset`: kịch bản về mặc định, `calls = 0`, bảng `myself` rỗng, `myselfCalls = 0` (089). Địa chỉ Jira đã lưu,
+   * Phần của `/__test__/reset`: kịch bản về mặc định, `calls = 0`, bảng `myself` rỗng, `myselfCalls = 0` (089), dữ liệu worklog của mọi
+   * token rỗng, `worklogReads = 0` (090). Địa chỉ Jira đã lưu,
    * liên kết và PAT (`worklog_jira_link`, `worklog_jira_pat`) bị xoá cùng mọi bảng (`clearAllTables`).
    */
   reset(): void;
@@ -45,13 +46,35 @@ const myselfSchema = z.union([
   z.object({ token: TOKEN, unreachable: z.enum(JIRA_UNREACHABLE_REASONS) }).strict(),
 ]);
 
+/** Dữ liệu/kịch bản `listWorklogs` của một token (090 D-10): strict, đúng một dạng. */
+const worklogSeedSchema = z
+  .object({
+    id: z.string().regex(/^[0-9]{1,20}$/).optional(),
+    author: z.object({ key: z.string().min(1).max(255).optional(), name: z.string().min(1).max(255).optional() }).strict(),
+    started: z.string().min(1).max(64),
+    timeSpentSeconds: z.number().int().min(0).max(604_800),
+  })
+  .strict();
+const issueSeedSchema = z.object({ key: z.string().min(1).max(255), summary: z.string().max(255).optional(), worklogs: z.array(worklogSeedSchema).max(3000) }).strict();
+const worklogsSchema = z.union([
+  z.object({ token: TOKEN, issues: z.array(issueSeedSchema).max(100), jqlOffsetMinutes: z.number().int().min(-720).max(840).optional() }).strict(),
+  z.object({ token: TOKEN, status: z.number().int().min(400).max(599) }).strict(),
+  z.object({ token: TOKEN, redirect: z.number().int().min(300).max(399) }).strict(),
+  z.object({ token: TOKEN, notJira: z.literal(true) }).strict(),
+  z.object({ token: TOKEN, unreachable: z.enum(JIRA_UNREACHABLE_REASONS) }).strict(),
+  z.object({ token: TOKEN, limit: z.enum(JIRA_WORKLOG_LIMITS) }).strict(),
+]);
+
 /**
  * Route `/__test__` của Worklog Assistant (088 D-4; hợp đồng ở `docs/architecture/testing-harness.md`). Chỉ lắp ở nhánh fake.
  * - `POST /jira`: đặt kịch bản `FakeJiraGateway` (strict; sai → `400 { error: "invalid_body" }`, kịch bản cũ giữ). Không xoá bộ đếm,
  *   không phát tín hiệu đẩy.
- * - `GET /jira`: `{ calls, myselfCalls }` (không URL, không token); `calls` chỉ đếm `checkServer`.
+ * - `GET /jira`: `{ calls, myselfCalls, worklogReads }` (không URL, không token); `calls` chỉ đếm `checkServer`; `worklogReads` đếm mọi
+ *   lần `listWorklogs` (090).
  * - (089 D-9) `POST /jira/myself`: đặt (thay) phản hồi `myself` cho một token (strict; sai → `400 { error: "invalid_body" }`, bảng giữ
  *   nguyên). Token chưa có trong bảng → `unauthorized`. Không xoá bộ đếm, không phát tín hiệu đẩy.
+ * - (090 D-10) `POST /jira/worklogs`: đặt (thay) dữ liệu/kịch bản worklog của một token (strict; sai → `400 { error: "invalid_body" }`,
+ *   dữ liệu giữ nguyên). Không xoá bộ đếm, không phát tín hiệu đẩy.
  */
 export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): WorklogAssistantHarness {
   const routes = new Hono();
@@ -73,6 +96,25 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
       const { key, name, displayName } = script.user;
       deps.jira.setMyself(token, { user: { key, name, ...(displayName !== undefined ? { displayName } : {}) } });
     } else deps.jira.setMyself(token, script);
+    return c.json({ ok: true });
+  });
+  routes.post("/jira/worklogs", async (c) => {
+    const body = worklogsSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_body" }, 400);
+    const { token, ...script } = body.data;
+    if ("issues" in script) {
+      const issues = script.issues.map(({ key, summary, worklogs }) => ({
+        key,
+        ...(summary !== undefined ? { summary } : {}),
+        worklogs: worklogs.map(({ id, author, started, timeSpentSeconds }) => ({
+          ...(id !== undefined ? { id } : {}),
+          author: { ...(author.key !== undefined ? { key: author.key } : {}), ...(author.name !== undefined ? { name: author.name } : {}) },
+          started,
+          timeSpentSeconds,
+        })),
+      }));
+      deps.jira.setWorklogs(token, { issues, ...(script.jqlOffsetMinutes !== undefined ? { jqlOffsetMinutes: script.jqlOffsetMinutes } : {}) });
+    } else deps.jira.setWorklogs(token, script);
     return c.json({ ok: true });
   });
   routes.get("/jira", (c) => c.json(deps.jira.stats()));

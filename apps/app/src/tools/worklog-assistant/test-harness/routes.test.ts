@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { JiraBaseUrl, JiraPat } from "../shared/ports/jira-gateway.port.ts";
+import type { JiraBaseUrl, JiraPat, JqlDate } from "../shared/ports/jira-gateway.port.ts";
 import { FakeJiraGateway } from "./fake-jira-gateway.ts";
 import { worklogAssistantHarness } from "./routes.ts";
 
@@ -65,9 +65,9 @@ describe("harness Worklog Assistant (088, hợp đồng testing-harness.md)", ()
     await s.post({ notJira: true });
     const res = await s.h.routes.request("/jira");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ calls: 1, myselfCalls: 0 });
+    expect(await res.json()).toEqual({ calls: 1, myselfCalls: 0, worklogReads: 0 });
     s.h.reset();
-    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0 });
+    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
     expect(await s.jira.checkServer(BASE, opts)).toEqual({ kind: "ok", version: "9.12.0", versionNumbers: [9, 12, 0], deploymentType: "Server" });
   });
 });
@@ -151,10 +151,133 @@ describe("harness myself (089 D-9, AC-24)", () => {
     await postMyself(s, { token: T, status: 401 });
     const res = await s.h.routes.request("/jira");
     const text = await res.text();
-    expect(JSON.parse(text)).toEqual({ calls: 1, myselfCalls: 2 });
+    expect(JSON.parse(text)).toEqual({ calls: 1, myselfCalls: 2, worklogReads: 0 });
     expect(text).not.toContain(T);
     s.h.reset();
-    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0 });
+    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
     expect(await who(s)).toEqual({ kind: "unauthorized" });
+  });
+});
+
+describe("harness /jira/worklogs (090 D-10, AC-19)", () => {
+  const T = "e2e-pat-mai-0123456789abcdefWXYZ";
+  const ME = { key: "JIRAUSER10101", name: "mai.jira-zq" };
+  const DAY11 = { from: "2026-12-10" as JqlDate, to: "2026-12-12" as JqlDate };
+  const DATA = {
+    token: T,
+    issues: [
+      {
+        key: "ABC-1",
+        summary: "Sửa lỗi đăng nhập",
+        worklogs: [
+          { id: "10001", author: ME, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 7200 },
+          { author: { key: "JIRAUSER10102" }, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 10800 },
+        ],
+      },
+    ],
+  };
+  const post = (s: ReturnType<typeof setup>, body: unknown) =>
+    s.h.routes.request("/jira/worklogs", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const read = (s: ReturnType<typeof setup>, token = T) => s.jira.listWorklogs(BASE, token as JiraPat, DAY11, opts);
+  function ready() {
+    const s = setup();
+    s.jira.setMyself(T, { user: ME });
+    return s;
+  }
+
+  it("issues (+ jqlOffsetMinutes) → 200 { ok: true }; fake trả mọi worklog của ứng viên, id vắng được đánh số", async () => {
+    const s = ready();
+    const res = await post(s, { ...DATA, jqlOffsetMinutes: 540 });
+    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    const r = await read(s);
+    expect(r).toMatchObject({ kind: "ok", issues: 1, requests: 2 });
+    expect(r.kind === "ok" ? r.worklogs.map((w) => [w.id, w.author.key, w.issueSummary, w.startedAt]) : null).toEqual([
+      ["10001", ME.key, "Sửa lỗi đăng nhập", "2026-12-11T02:00:00.000Z"],
+      ["1", "JIRAUSER10102", "Sửa lỗi đăng nhập", "2026-12-11T02:00:00.000Z"],
+    ]);
+  });
+
+  it.each([
+    [{ status: 401 }, { kind: "unauthorized" }],
+    [{ status: 403 }, { kind: "forbidden" }],
+    [{ status: 429 }, { kind: "http", status: 429 }],
+    [{ status: 599 }, { kind: "http", status: 599 }],
+    [{ redirect: 302 }, { kind: "redirect", status: 302 }],
+    [{ notJira: true }, { kind: "not_jira" }],
+    [{ unreachable: "timeout" }, { kind: "unreachable", reason: "timeout" }],
+    [{ limit: "too_large" }, { kind: "too_large" }],
+    [{ limit: "too_many_issues" }, { kind: "too_many_issues" }],
+    [{ limit: "too_many_worklogs" }, { kind: "too_many_worklogs" }],
+    [{ limit: "incomplete" }, { kind: "incomplete" }],
+    [{ issues: [] }, { kind: "ok", issues: 0, worklogs: [] }],
+  ])("POST %j → 200, fake trả %j", async (script, expected) => {
+    const s = ready();
+    const res = await post(s, { token: T, ...script });
+    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    expect(await read(s)).toMatchObject(expected);
+  });
+
+  const worklog = { author: ME, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 60 };
+  it.each([
+    ["{oops"],
+    [{}],
+    [{ token: T }],
+    [{ token: "", issues: [] }],
+    [{ token: "t".repeat(513), issues: [] }],
+    [{ issues: [] }],
+    [{ token: T, issues: [], extra: 1 }],
+    [{ token: T, issues: [], status: 500 }],
+    [{ token: T, issues: [], jqlOffsetMinutes: 841 }],
+    [{ token: T, issues: [], jqlOffsetMinutes: -721 }],
+    [{ token: T, issues: [], jqlOffsetMinutes: 1.5 }],
+    [{ token: T, issues: [{ key: "", worklogs: [] }] }],
+    [{ token: T, issues: [{ key: "K".repeat(256), worklogs: [] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", summary: "s".repeat(256), worklogs: [] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [], extra: 1 }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, id: "a1" }] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, started: "" }] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, started: "x".repeat(65) }] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, timeSpentSeconds: 604_801 }] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, timeSpentSeconds: -1 }] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, author: { key: "k", email: "x" } }] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, comment: "c" }] }] }],
+    [{ token: T, issues: Array.from({ length: 101 }, (_, i) => ({ key: `ABC-${i + 1}`, worklogs: [] })) }],
+    [{ token: T, status: 399 }],
+    [{ token: T, status: 600 }],
+    [{ token: T, redirect: 400 }],
+    [{ token: T, notJira: false }],
+    [{ token: T, unreachable: "proxy" }],
+    [{ token: T, limit: "partial" }],
+  ])("body sai %j → 400 invalid_body, dữ liệu cũ giữ", async (body) => {
+    const s = ready();
+    await post(s, { token: T, status: 503 });
+    const res = await post(s, body);
+    expect([res.status, await res.json()]).toEqual([400, { error: "invalid_body" }]);
+    expect(await read(s)).toEqual({ kind: "http", status: 503, requests: 1 });
+  });
+
+  it("3000 worklog mỗi ticket, 100 ticket là giới hạn nhận", async () => {
+    const s = ready();
+    const many = { token: T, issues: [{ key: "ABC-1", worklogs: Array.from({ length: 3000 }, () => worklog) }, ...Array.from({ length: 99 }, (_, i) => ({ key: `X-${i + 1}`, worklogs: [] }))] };
+    expect((await post(s, many)).status).toBe(200);
+    const tooMany = { token: T, issues: [{ key: "ABC-1", worklogs: Array.from({ length: 3001 }, () => worklog) }] };
+    expect((await post(s, tooMany)).status).toBe(400);
+  });
+
+  it("đặt theo token; GET /jira có worklogReads (mọi token, mọi kết quả); đặt dữ liệu không xoá bộ đếm; reset() về rỗng, 0", async () => {
+    const s = ready();
+    await post(s, DATA);
+    await read(s);
+    await read(s, "other-0123456789");
+    await post(s, { token: "other-0123456789", status: 500 });
+    const res = await s.h.routes.request("/jira");
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 2 });
+    expect(text).not.toContain(T);
+    expect(await read(s)).toMatchObject({ kind: "ok", issues: 1 });
+    s.h.reset();
+    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    s.jira.setMyself(T, { user: ME });
+    expect(await read(s)).toEqual({ kind: "ok", issues: 0, worklogs: [], requests: 1 });
   });
 });

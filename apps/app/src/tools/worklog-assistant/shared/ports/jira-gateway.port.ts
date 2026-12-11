@@ -73,6 +73,14 @@ export interface JiraGateway {
    * token lúc lưu (D-5): PAT đã lưu lấy qua `JiraCredentials` của Worklog.
    */
   whoAmI(baseUrl: JiraBaseUrl, token: JiraPat, opts: JiraCallOptions): Promise<JiraWhoAmI>;
+  /**
+   * Worklog (mọi tác giả) của các ticket khớp JQL `worklogAuthor = currentUser() AND worklogDate >= "<from>" AND worklogDate <= "<to>"`
+   * (adapter dựng JQL; không nhận chuỗi JQL từ ngoài), 090 D-3/D-4: đúng một `GET …/rest/api/2/search` rồi tuần tự
+   * `GET …/rest/api/2/issue/<key>/worklog` có phân trang. `Authorization: Bearer <token>`; không đi theo chuyển hướng, không thử lại;
+   * lỗi ở bất kỳ request nào → cả lần đọc lỗi (không kết quả một phần). `opts.timeoutMs` là **hạn tổng** của cả lần đọc (mỗi request
+   * còn bị giới hạn 10 giây). Người gọi chỉ truyền PAT lấy qua `JiraCredentials.forUser` cùng địa chỉ đã gắn. Ngoài transaction.
+   */
+  listWorklogs(baseUrl: JiraBaseUrl, token: JiraPat, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead>;
 }
 
 // ---- 090: đọc worklog (D-3) ----
@@ -103,3 +111,34 @@ export interface JiraWorklog {
   /** Số nguyên ≥ 0. */
   readonly timeSpentSeconds: number;
 }
+
+/** Trần số ticket ứng viên (một trang search, 090 D-3/D-4): search `total` > 50 → `too_many_issues`. */
+export const JIRA_WORKLOG_MAX_ISSUES = 50;
+/** `maxResults` của mỗi trang `issue/{key}/worklog`. */
+export const JIRA_WORKLOG_PAGE_SIZE = 1000;
+/** Số trang worklog tối đa mỗi ticket; cần trang thứ 6 → `too_many_worklogs`. */
+export const JIRA_WORKLOG_MAX_PAGES = 5;
+
+/** Kết quả giới hạn của `listWorklogs` (090 D-3): không bao giờ là tổng một phần. */
+export const JIRA_WORKLOG_LIMITS = ["too_large", "too_many_issues", "too_many_worklogs", "incomplete"] as const;
+export type JiraWorklogLimit = (typeof JIRA_WORKLOG_LIMITS)[number];
+
+/**
+ * Kết quả `listWorklogs` (090 D-3). Không mang token, URL, host, JQL, thân response hay `message`. `requests` = số request HTTP đã gửi
+ * (chỉ cho log `WORKLOG_READ`).
+ * - `ok`: `issues` = số ticket ứng viên; `worklogs` = mọi worklog (mọi tác giả) của các ticket đó, đã kiểm dạng.
+ * - `unauthorized` (401 ở bất kỳ request nào), `forbidden` (403), `redirect` (3xx, không đi theo), `http` (4xx/5xx khác),
+ *   `not_jira` (2xx sai dạng), `too_large` (thân vượt giới hạn của endpoint), `too_many_issues` (search `total` > 50),
+ *   `too_many_worklogs` (một ticket cần > 5 trang), `incomplete` (Jira không phân trang như mong đợi), `unreachable` (gồm hết hạn tổng
+ *   hoặc huỷ → `timeout`).
+ */
+export type JiraWorklogRead = (
+  | { readonly kind: "ok"; readonly issues: number; readonly worklogs: readonly JiraWorklog[] }
+  | { readonly kind: "unauthorized" }
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "redirect"; readonly status: number }
+  | { readonly kind: "http"; readonly status: number }
+  | { readonly kind: "not_jira" }
+  | { readonly kind: JiraWorklogLimit }
+  | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason }
+) & { readonly requests: number };
