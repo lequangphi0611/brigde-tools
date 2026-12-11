@@ -23,6 +23,7 @@ function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: {
   const environmentChecks = new EnvironmentChecks({
     github: { checkAccess: async () => (probed++, opts.githubFails ? Promise.reject(new GitHubFailure("network")) : { login: "fake-user" }) },
     claude: { check: async () => (probed++, { status: "ok", version: "1.0" } as const) },
+    ai: { selected: () => "claude-cli", check: async () => (probed++, { provider: "claude-cli" } as const) },
     clock,
   });
   const query = new StatusQuery({

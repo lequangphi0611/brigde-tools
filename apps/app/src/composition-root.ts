@@ -71,6 +71,7 @@ import { readBuildInfo, type BuildInfo } from "./shared/infrastructure/build-inf
 import { HarnessBuildInfo } from "./test-harness/harness-build-info.ts";
 import { OnboardingQuery } from "./tools/translator/queries/onboarding.ts";
 import { EnvironmentChecks } from "./tools/translator/contexts/operations/application/environment-checks.ts";
+import type { AiProviderProbe } from "./tools/translator/contexts/operations/application/ai-provider-probe.port.ts";
 import { createLoggedEnvironmentCheck } from "./tools/translator/contexts/operations/application/logged-environment-check.ts";
 import { ClaudeCliConfigProbe } from "./tools/translator/contexts/operations/infrastructure/claude-cli-config-probe.ts";
 import { ScriptedClaudeCliProbe } from "./tools/translator/test-harness/scripted-claude-cli-probe.ts";
@@ -429,6 +430,9 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
   };
 }
 
+/** Mục AI của kiểm môi trường trước khi nối adapter `AiProviderProbe` (072): luôn `claude-cli`, không gọi mạng. */
+const CLAUDE_CLI_ONLY_PROBE: AiProviderProbe = { selected: () => "claude-cli", check: async () => ({ provider: "claude-cli" }) };
+
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
 export const FAKE_GH_HOST = "ghes.example";
 
@@ -658,7 +662,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     };
     const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
     const claudeCliProbe = new ScriptedClaudeCliProbe();
-    const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, clock });
+    const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, ai: CLAUDE_CLI_ONLY_PROBE, clock });
     // Kho bí mật AI dựng trước worker: bộ chọn engine fake đọc provider + credential thật (071, D-9).
     const aiMasterKeys = new InMemoryMasterKeyStore();
     const aiGateway = new FakeAiGateway();
@@ -770,7 +774,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   log(formatProjectsSyncLine(new SyncConfiguredProjects({ repository: trackingRepository, unitOfWork, clock }).run(config.projects.map(toPollProjectConfig))));
   const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
-  const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), clock });
+  const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), ai: CLAUDE_CLI_ONLY_PROBE, clock });
   // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
   const masterKeys = real.masterKeys ?? (real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : undefined);
   if (!masterKeys) throw new Error("Nhánh adapter thật cần RealWiring.dataDir (hoặc masterKeys) cho Kho bí mật AI.");
