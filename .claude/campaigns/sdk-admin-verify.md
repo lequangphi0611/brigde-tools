@@ -13,14 +13,14 @@
 | ⏸ | user chạy `litellm-check` trên máy công ty, báo kết quả | tay | ✅ (7823e1c) | |
 | 2b | bugfix `litellm-check`: G4 đạt khi gọi thành công bằng model admin nhập (alias) | /bugfix 082 | ✅ | c6db7aa |
 | 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | ✅ | 6206c2a |
-| 4 | 068 trang Cài đặt AI | /feature | chờ | |
+| 4 | 068 trang Cài đặt AI | /feature | đang làm | |
 | 5 | 069' provider `anthropic-api` | /feature | chờ (cần G17 từ 064') | |
 | 6 | 070 lệnh parity trên bộ mẫu | /feature | chờ | |
 | 7 | 071 radio "API (LiteLLM)" / "Claude CLI" | /feature | chờ | |
 | 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | chờ | |
 
 ## Hẹn kế
-(không có) — **TẠM DỪNG 2026-12-10** theo user (hết budget tuần); đã huỷ lịch 068. Tiếp tục bằng `/campaign resume sdk-admin-verify`, bắt đầu từ 068 (bước 0).
+(không có) — tiếp tục 2026-12-11 theo user, đang làm 068.
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
@@ -30,6 +30,7 @@
 - Replan (user uỷ): áp dụng R1–R7; tên lệnh `litellm-check`; G17 fail → JSON qua prompt + zod; trần đồng thời mặc định thấp; provider ở entry phụ + peer optional.
 - 067: chọn mặc định cả 9 câu hỏi mở (khoá chủ file `<dataDir>\secrets\ai-master.key`, DPAPI để sau; 4 route admin; URL dạng che + dấu vân; từ chối `/v1`; key thuộc app). ADR-0040 Accepted.
 - 067: e2e relock 2 lần ngoài commit lock (thêm fixture `harness` để cô lập test; sửa khoảng trắng), không đổi assertion.
+- 068: chọn mặc định 12 câu hỏi mở; nới luật: `contexts/ai-secrets/infrastructure/` được import entry phụ `@app/ai-core/anthropic-api` (hàm mới `listLiteLlmModels`); không gọi `/v1/messages`, model không có trong danh sách chỉ là cảnh báo.
 
 ## Việc user phải làm tay
 - 066 AC-17: `diagnose` + dịch thật một issue trên Windows sau deploy.

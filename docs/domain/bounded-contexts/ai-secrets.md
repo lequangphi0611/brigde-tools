@@ -4,7 +4,7 @@ Vị trí: `contexts/ai-secrets/{domain,application,infrastructure}` dưới `ap
 
 Mục đích: giữ bí mật cần để gọi model qua LiteLLM (virtual key, base URL của app) cùng model và kiểu header của từng key; mã hoá khi lưu, chỉ trả dạng che ra ngoài, giao bản rõ cho composition root dựng provider theo từng lần gọi. AI core (`@app/ai-core`) không lưu gì; kho này là phía app.
 
-Phụ thuộc: không import `tools/`, không import Identity & Access (chủ key là ID `user:<id>`), không import `@app/ai-core`.
+Phụ thuộc: không import `tools/`, không import Identity & Access (chủ key là ID `user:<id>`), không import `@app/ai-core`. (068, draft, chờ duyệt) Ngoại lệ hẹp: chỉ file của `infrastructure/` được import **entry phụ** `@app/ai-core/anthropic-api` (adapter của port `AiGatewayModels`, dùng client có rào của 064); không file nào import entry chính `@app/ai-core` hay `@anthropic-ai/sdk`.
 
 ## Model
 - `StoredAiKey` (aggregate, bảng `ai_key`, một hàng mỗi chủ key): `{ owner: AiKeyOwner, sealedToken: SealedSecret, tokenHint, model, authHeader: AiAuthHeader, createdAt, updatedAt, updatedBy }`.
@@ -23,6 +23,7 @@ Phụ thuộc: không import `tools/`, không import Identity & Access (chủ ke
 - Không API nào trả token hay base URL dạng rõ: chỉ dạng che + dấu vân; bản rõ chỉ ra qua `AiCredentialSource`.
 - Token, base URL, host, dấu vân, đuôi che, model không vào log, `/api/status`, thông báo lỗi, `Error.message`.
 - Ghi chỉ admin (route `write` của tool `admin`).
+- (068, draft) Key (đã lưu hoặc token đang gõ) chỉ được gửi tới **base URL đã lưu** (đã qua `parseAiBaseUrl`); không theo chuyển hướng. Kiểm thử kết nối không lưu gì, không đổi trạng thái bí mật. Danh sách model của gateway không vào log.
 
 ## Event
 Không (067).
@@ -34,12 +35,14 @@ Không (067).
 - `DeleteAppAiKey.delete(by)` (idempotent).
 - `ResolveAiCredential` (cài `AiCredentialSource.resolve(owner)`) → `{ ok: true, credential }` | `{ ok: false, reason: key_not_set | key_needs_reentry | base_url_not_set | base_url_needs_reentry }`.
 - `ReadAiSecretsState` → trạng thái cho dòng `[ai-secrets] STATE` lúc khởi động.
+- (068, draft) `CheckAiConnection` → `AiConnectionCheck`: tiền kiểm base URL rồi nguồn key (`saved` qua `AiCredentialSource`, hoặc `form` = token chưa lưu), gọi `AiGatewayModels.list` (timeout 15 giây), phân loại bằng `aiConnectionResultOf`, gợi ý bằng `gatewayModelSuggestions`, `modelListed` khi `saved`; ghi một dòng `[ai-secrets] CHECK`.
 
 ## Ports
 - `MasterKeyStore` (adapter `FileMasterKeyStore(<dataDir>/secrets)`, fake `InMemoryMasterKeyStore`).
 - `SecretCipher` (adapter `AesGcmSecretCipher`, dùng cả nhánh thật lẫn fake).
 - `AiSecretRepository` (SQLite, bảng `ai_key`, `ai_base_url`, migration `0019`).
 - `AiCredentialSource` (port đọc cho composition root: 068 kiểm thử, 069/071 dựng provider, 073 key member).
+- (068, draft) `AiGatewayModels` (hệ ngoài: LiteLLM `GET /v1/models`; adapter thật qua `@app/ai-core/anthropic-api`, fake `FakeAiGateway` điều khiển bằng harness).
 - `Clock` (`shared/ports`).
 
 ## Ghi nhận khi triển khai (067)
