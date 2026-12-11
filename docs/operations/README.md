@@ -85,7 +85,7 @@ In `[service] OK uninstall`, dòng `[service] dir=<thư mục cài>` và `[servi
 |---|---|
 | `<installRoot>\logs\service.log` | Dòng `[launcher] …` và stderr của app khi chạy bằng task (lỗi khởi động `[startup] FAIL …`, crash). Quay vòng khi > 1 MiB (giữ `service.log.1`) |
 | `<dataDir>\logs\app.log` | Mọi dòng trạng thái của app đang chạy (bảng bên dưới), tiền tố giờ UTC; xoay vòng khi > 1 MiB, giữ 5 file. Instance thứ hai trên cùng `dataDir` dừng ở `[startup] FAIL already_running` và không đụng file log |
-| `http://localhost:4317/status` | Tình trạng `gh`, Claude CLI, poll, hàng đợi và **Phiên bản** đang chạy |
+| `http://localhost:4317/status` | Tình trạng `gh`, Claude CLI, API (LiteLLM) khi đang dùng (072), poll, hàng đợi, lần gọi model cuối và **Phiên bản** đang chạy |
 
 ### Dòng trạng thái trong log
 
@@ -100,13 +100,14 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[queue]` | Translation | `START` (kèm `paused=0\|1`), `PAUSE`, `RESUME`, `FAIL` của hàng đợi dịch | Kiểm hàng đợi dịch (006/006c), dừng và tạm dừng (006b) |
 | `[translate]` | Translation | `OK`, `RETRY`, `FAIL`, `WAIT`, `SKIP`, `CANCEL` cho mỗi job dịch; (071) `OK`/`RETRY`/`FAIL`/`WAIT`/`CANCEL` kết thúc bằng ` provider=<claude-cli\|anthropic-api>` (provider của engine đã chọn cho lần chạy đó; vắng khi lỗi trước khi chọn engine); không model, base URL, key | Kiểm hàng đợi dịch (006/006c), dừng và tạm dừng (006b) |
 | `[toast]` | Notification | `OK`, `FAIL` khi gửi toast issue mới | Kiểm toast (007/007a) |
-| `[check]` | Operations | Kết quả kiểm `gh` và Claude CLI (lúc khởi động và nút "Kiểm lại") | Kiểm trang tình trạng (009) |
+| `[check]` | Operations | Kết quả kiểm `gh` và Claude CLI (lúc khởi động và nút "Kiểm lại"); (072) nối ` provider=<claude-cli\|anthropic-api>` và, khi đang dùng API, ` api=<OK\|OK:model_unlisted\|FAIL:not_configured:<lý do>\|FAIL:<mã>[:<status HTTP\|loại lỗi mạng>]>` (kèm đúng một dòng `[ai-secrets] CHECK by=system …`). Không model, URL, host, dấu vân | Kiểm trang tình trạng (009), kiểm provider dưới Task Scheduler (072) |
 | `[open-issue]` | Tracking | Mở issue bằng URL: `OK`, `NOT_FOUND`, `NOT_ON_BOARD`, `FAIL` | Kiểm Dịch ngay và mở issue bằng URL (011) |
 | `[load-issue]` | Tracking | "Tải nội dung" ở Backlog: `OK events=<n>`, `NOT_FOUND`, `UNAVAILABLE`, `FAIL reason=<…>` | Kiểm backlog (023) |
 | `[service]` | CLI `service` (ngoài app) | `OK`, `FAIL`, `WARN`, `STATUS` của `install`/`start`/`stop`/`restart`/`status`/`uninstall` | Kiểm chạy nền (020a) |
 | `[launcher]` | `scripts/service/launcher.mjs` | Dòng của launcher trong `service.log` | Kiểm chạy nền (020a) |
 | `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |
 | `[rollback]` | CLI `rollback` | Kết quả quay về bản trước | Kiểm deploy (020b) |
+| `ai-check` | Lệnh `pnpm -s ai-check` và mục `ai-check` của `pnpm diagnose` (072, ngoài process app, chỉ stdout) | `OK\|WARN\|SKIP\|FAIL provider=<id> api=<mã> … ms=<n> hash=<8 hex> tlsEnv=<tên biến\|none> proxyEnv=<…> systemCa=<yes\|no> data=<nguồn>`; `FAIL storage:<mã>`; `hint <tên biến>` khi `unreachable`. Không key, URL, host, model, đường dẫn | Kiểm provider dưới Task Scheduler (072) |
 | `[user]` | CLI khôi phục `service user …` (ngoài process app, chỉ in ra stdout, không ghi `app.log`) | `db=<đường dẫn>`, `OK list accounts=<n>`, `OK reset-password user=<id> username=<tên> revoked=<n>`, `TEMP_PASSWORD <…>` (chỉ ở cửa sổ lệnh), `INFO`, `CANCEL`, `FAIL <mã>` | Kiểm khôi phục mật khẩu (060) |
 | `[auth]` | Identity & Access (`server/identity/auth-line.ts`) | `STATE setup_required` (kèm gợi ý mở `http://localhost:<port>/setup` trên máy này) hoặc `STATE ready accounts=<n>` lúc khởi động; `SETUP user=<id>`, `LOGIN user=<id>` (thêm ` must_change=1` khi tài khoản đang bị buộc đổi mật khẩu), `LOGIN_FAIL reason=invalid_credentials\|too_many_attempts\|account_locked from=<địa chỉ>`, `LOGOUT user=<id>`, `PASSWORD_CHANGED user=<id> revoked=<n>` (thêm ` forced=1` khi đổi lúc bị buộc đổi), `PASSWORD_FAIL user=<id> reason=…`; màn Thành viên (033, chỉ id): `MEMBER_ACCESS_SET user=<id> by=<id> tools=<ids\|-> projects=<số>`, `ACCOUNT_LOCKED user=<id> by=<id> revoked=<n>`, `ACCOUNT_UNLOCKED user=<id> by=<id>`, `PASSWORD_RESET user=<id> by=<id> revoked=<n>`, `USERNAME_CHANGED user=<id> by=<id>`. Không bao giờ có mật khẩu, token, cookie, hash hay username đã gõ khi thất bại | Kiểm đăng nhập (029) |
 | `[ai-secrets]` | Kho bí mật AI (`contexts/ai-secrets/application/ai-secrets-line.ts`) | `STATE baseUrl=<not_set\|set\|needs_reentry> appKey=<…>` lúc khởi động (kèm `NEEDS_REENTRY field=<token\|base_url> owner=app reason=<master_key_missing\|master_key_mismatch\|unreadable>`); `BASE_URL_SAVED by=<id>`, `KEY_SAVED owner=app by=<id> token=replaced\|kept`, `KEY_DELETED owner=app by=<id>`, `MASTER_KEY_CREATED keyId=<8 hex>`, `MASTER_KEY_SET_ASIDE reason=invalid`, `FAIL reason=secret_store_unavailable code=<errno>`; (068) `CHECK by=<id> source=<saved\|form> result=<mã>[ status=<n>][ reason=<kind>] models=<số id hợp lệ> listed=<yes\|no\|-> ms=<n>` mỗi lần kiểm thử kết nối / lấy danh sách model (kể cả tiền kiểm không đạt; body sai thì không in); (071) `PROVIDER_SET by=<id> provider=<claude-cli\|anthropic-api>`, `PROVIDER_REJECTED by=<id> reason=<base_url_not_set\|base_url_needs_reentry\|key_not_set\|key_needs_reentry>`, `KEY_DELETE_REJECTED owner=app by=<id> reason=provider_in_use`. Không bao giờ có token, đuôi che, base URL, host, dấu vân, model, id trong danh sách model, đường dẫn file | Kiểm kho bí mật AI (067, 068), đổi cách gọi model (071) |
@@ -213,7 +214,19 @@ Virtual key LiteLLM của app, model của key và base URL https của LiteLLM 
 - **Đang dùng API mà credential không dùng được** (mất khoá chủ, key/base URL cần nhập lại): app **không** tự chuyển sang Claude CLI; job dịch chờ `not_configured` (thử lại sau `retryMaxDelaySec`, không tính vào số lần thử, `[translate] WAIT … reason=not_configured provider=anthropic-api`), trang Cài đặt AI hiện cảnh báo. Nhập lại ở khối bên dưới hoặc chọn "Claude CLI".
 - **Không xoá được key khi đang dùng API** (nút "Xoá key" vô hiệu, API trả `409 provider_in_use`): chọn "Claude CLI" trước rồi xoá.
 - **Rollback deploy về bản trước 071:** bản cũ không biết `ai.provider` nên luôn chạy Claude CLI và không đọc dòng cache của API; deploy lại bản 071 thì lựa chọn đã lưu có hiệu lực lại. Bản cũ không chặn xoá key: nếu trong lúc chạy bản cũ admin xoá key khi `ai.provider=anthropic-api`, thì khi deploy lại bản 071 mọi job dịch chờ `not_configured` (`[translate] WAIT … reason=not_configured provider=anthropic-api`) cho tới khi admin chọn lại "Claude CLI" (hoặc lưu lại key).
-- Kiểm trên máy Windows thật: `docs/spikes/diagnose.md`, mục "Kiểm kho bí mật AI (067, AC-20)" (gồm phần 068); 071: spec `docs/features/071-ai-provider-switch/spec.md` mục "Cần kiểm chứng".
+- Kiểm trên máy Windows thật: `docs/spikes/diagnose.md`, mục "Kiểm kho bí mật AI (067, AC-20)" (gồm phần 068); 071: spec `docs/features/071-ai-provider-switch/spec.md` mục "Cần kiểm chứng"; 072: mục "Kiểm provider dưới Task Scheduler (072)".
+
+### Kiểm provider và biến CA/proxy cho service (072)
+
+- **Trang Tình trạng biết provider:** dòng "Cách gọi model" (link Cài đặt AI); khi đang dùng "API (LiteLLM)" có khối **API (LiteLLM)** (kết quả `GET /v1/models` bằng credential đã lưu, lúc service khởi động và khi bấm "Kiểm lại"; lỗi lên huy hiệu sidebar), khối Claude CLI chỉ báo lỗi cấu hình (job API vẫn đọc file cấu hình CLI). "Lần gọi model cuối" ghi provider ("qua Claude CLI" / "qua API (LiteLLM)").
+- **Ngoài app:** `pnpm -s ai-check` (cần `pnpm install`; ở thư mục bản cài đã có) mở `app.db` chỉ đọc và gọi `GET /v1/models` bằng credential đã lưu, dù provider đang chọn là gì; `pnpm diagnose --scheduler --skip-claude` chạy cùng lệnh đó trong một task tạm của Task Scheduler (dòng `[sched] ai-check …`), không tốn lượt Claude.
+- **`ai-check` ở terminal OK mà `[sched] ai-check` FAIL `unreachable`:** biến CA/proxy chỉ có ở phiên PowerShell, task (và service) không thấy. Đặt ở **mức user** theo dòng `hint`: `setx NODE_EXTRA_CA_CERTS "<đường dẫn file CA .pem>"` (CA nội bộ, `tls_untrusted`), hoặc `setx HTTPS_PROXY "<proxy>"` cùng `setx NODE_USE_ENV_PROXY 1` (proxy), hoặc `setx NO_PROXY "<host LiteLLM>"` (không đi qua proxy). Đăng xuất rồi đăng nhập lại Windows (task đọc env của user lúc chạy), chạy lại `pnpm diagnose --scheduler --skip-claude` đến khi `[sched] ai-check OK`, rồi `bridge-tools.cmd restart`. **Không** đặt các biến này trong `service.json` `env`: task tạm của `diagnose` không thấy, nên không kiểm được trước. Tên biến và cờ Node theo bảng gợi ý của 064 (cần kiểm chứng trên Node của máy).
+- **Thứ tự cổng dùng thật M1** (bật API cho cả nhóm):
+  1. Trang Cài đặt AI: "Kiểm thử" OK trên service.
+  2. `pnpm diagnose --scheduler --skip-claude` → `ai-check OK …` và `[sched] ai-check OK …`.
+  3. `pnpm -s translate-parity` đạt T1 (070).
+  4. Chọn "API (LiteLLM)" ở trang Cài đặt AI.
+  5. `bridge-tools.cmd restart` → `logs\app.log` có `[check] … provider=anthropic-api api=OK`; `/status` khối API (LiteLLM) "Kết nối được".
 
 ## Xử lý sự cố
 
