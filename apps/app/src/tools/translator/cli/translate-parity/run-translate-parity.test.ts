@@ -258,6 +258,12 @@ describe("AC-6 lỗi đầu lệnh: không gọi engine nào, không tạo thư 
     expect(fake.state.opened).toEqual([dataDir]);
   });
 
+  it("storage:open_failed (exit 1) kèm code=<mã SQLite>", async () => {
+    const fake = fakeRuntime({ open: { ok: false, reason: "open_failed", sqliteCode: 14 } });
+    const r = await expectEarlyFail([samplesDir, "--config", configPath], "storage:open_failed", 1, fake);
+    expect(r.last).toContain("code=14"); // SQLITE_CANTOPEN
+  });
+
   it.each(["key_not_set", "key_needs_reentry", "base_url_not_set", "base_url_needs_reentry"])("credential:%s, DB được đóng", async (reason) => {
     const fake = fakeRuntime({ credential: { ok: false, reason } });
     await expectEarlyFail([samplesDir, "--config", configPath], `credential:${reason}`, 2, fake);
@@ -598,6 +604,24 @@ describe("AC-15 Ctrl+C", () => {
     const a = sampleOf(readReport(), "a.json");
     expect(a["anthropic-api"]).toMatchObject({ outcome: "fail", code: "aborted", calls: [], ms: 0 });
     expect(r.fake.state.world.events.filter((e) => e.side === "anthropic-api")).toHaveLength(0);
+  });
+
+  it("claude con nhận SIGINT và thoát trước listener huỷ (process_failed sau khi huỷ): ghi aborted, không vào T1/T2/T3", async () => {
+    const ac = new AbortController();
+    const fake = fakeRuntime({
+      cli: () => {
+        ac.abort();
+        return new AiCallFailure("process_failed");
+      },
+    });
+    const r = await run([samplesDir, "--config", configPath], fake, { signal: ac.signal });
+    expect(r.code).toBe(130);
+    expect(r.last).toContain("FAIL interrupted samples=1");
+    expect(r.last).toContain("cliOk=0 cliFail=0");
+    const report = readReport();
+    expect(sampleOf(report, "a.json")["claude-cli"]).toMatchObject({ outcome: "fail", code: "aborted", calls: [{ result: "aborted" }] });
+    expect(sampleOf(report, "a.json")["claude-cli"]["detail"]).toBeUndefined();
+    expect(report["summary"]["claude-cli"]).toMatchObject({ translated: 0, ok: 0, fail: 0, aborted: 1, errors: {}, msPerSample: null, msPerCall: null });
   });
 
   it("đã huỷ trước khi bắt đầu mẫu đầu: báo cáo rỗng, interrupted", async () => {

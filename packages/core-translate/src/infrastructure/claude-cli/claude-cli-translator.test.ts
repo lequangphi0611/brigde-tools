@@ -436,10 +436,11 @@ describe("ClaudeCliTranslator glossary (002)", () => {
 describe("ánh xạ lý do AiCallFailure → TranslationFailure (069, AC-16)", () => {
   const reasons = ["key_rejected", "access_denied", "rate_limited", "unreachable", "credential_unsupported"] as const;
 
-  it.each(reasons)("lý do %s → process_failed, giữ diagnostic, message mặc định của CLI", (reason) => {
+  it.each(reasons)("lý do %s → process_failed, detail = lý do, giữ diagnostic, message mặc định của CLI", (reason) => {
     const f = translationErrorOf(new AiCallFailure(reason, undefined, "status=401")) as TranslationFailure;
     expect(f).toBeInstanceOf(TranslationFailure);
     expect(f.reason).toBe("process_failed");
+    expect(f.detail).toBe(reason);
     expect(f.message).toBe("Claude CLI chạy thất bại");
     expect(f.stderrTail).toBe("status=401");
   });

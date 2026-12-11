@@ -16,6 +16,7 @@ import {
   sideResultOk,
   SIDES,
   summarize,
+  type CallRecord,
   type ParityRun,
   type SampleResult,
   type Side,
@@ -62,6 +63,13 @@ function safeCode(e: unknown): string | undefined {
 
 function abortError(): Error {
   return Object.assign(new Error("aborted"), { name: "AbortError" });
+}
+
+/** Lần gọi đang chạy lúc huỷ (lần cuối, nếu không `ok`) ghi `aborted` để không vào T3; các lần trước giữ nguyên. */
+function markLastCallAborted(calls: readonly CallRecord[]): CallRecord[] {
+  const last = calls.at(-1);
+  if (last === undefined || last.result === "ok") return [...calls];
+  return [...calls.slice(0, -1), { ...last, result: "aborted" }];
 }
 
 type OutputDir = { ok: true; dir: string } | { ok: false; exit: number; code: "output_exists" | "output_write"; errno?: string };
@@ -211,7 +219,10 @@ export async function runTranslateParity(options: RunTranslateParityOptions): Pr
           const result = await built.translators[side].translate(request, signal ? { signal } : {});
           sides[side] = sideResultOk(result, ms(), meter.take());
         } catch (e) {
-          sides[side] = sideResultFail(side, e, ms(), meter.take());
+          const calls = meter.take();
+          // Ctrl+C: tiến trình `claude` con cũng nhận SIGINT và có thể thoát trước listener huỷ của runner → provider ném
+          // `process_failed` thay vì `aborted`. Đã huỷ thì ghi `aborted` (lần gọi đang chạy cũng `aborted`), không vào T1/T2/T3.
+          sides[side] = signal?.aborted ? sideResultFail(side, abortError(), ms(), markLastCallAborted(calls)) : sideResultFail(side, e, ms(), calls);
         }
       }
       samples.push({ file, ...sampleStats(request), source: request.segments.map((s) => ({ id: s.id, text: s.text })), sides });
