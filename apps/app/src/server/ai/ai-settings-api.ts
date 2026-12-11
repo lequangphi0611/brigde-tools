@@ -11,12 +11,13 @@ export interface AiSettingsApiDeps {
   readonly saveBaseUrl: SaveAiBaseUrl;
   readonly saveAppKey: SaveAppAiKey;
   readonly deleteAppKey: DeleteAppAiKey;
-  /** (068) Kiểm thử kết nối / gợi ý model; route `POST …/check` thêm ở bước HTTP. */
+  /** (068) Kiểm thử kết nối / gợi ý model: `POST …/check`. */
   readonly checkConnection: CheckAiConnection;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
 const appKeySchema = z.object({ token: z.string().optional(), model: z.string(), authHeader: z.enum(["bearer", "x-api-key"]).optional() }).strict();
+const checkSchema = z.object({ token: z.string().optional(), authHeader: z.enum(["bearer", "x-api-key"]).optional() }).strict();
 
 /**
  * Route Cài đặt AI của khu Quản trị (067). Tool hệ thống `admin`. Chỉ trả dạng che; không response nào lặp lại giá trị đã gửi;
@@ -60,6 +61,24 @@ export function registerAiSettingsApi(api: ApiRouter, deps: AiSettingsApiDeps): 
       return c.json({ error: result.error }, 400);
     }
     return settings(c);
+  });
+
+  // (068, D-2) Kiểm thử kết nối / gợi ý model. `write` vì gọi hệ ngoài và nhận token trong body; không lưu gì.
+  // Base URL luôn là base URL đã lưu. Kết quả kiểm thử (kể cả lỗi gateway) là 200 + `result`; 400 chỉ cho body sai.
+  api.route("POST", `${base}/check`, { tool: "admin", access: "write" }, async (c: Context) => {
+    noStore(c);
+    const user = currentUserOf(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    const parsed = checkSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    const { token, authHeader } = parsed.data;
+    const result = await deps.checkConnection.check(
+      { ...(token !== undefined ? { token } : {}), ...(authHeader !== undefined ? { authHeader } : {}) },
+      user.userId,
+      { signal: c.req.raw.signal },
+    );
+    if (!result.ok) return c.json({ error: result.error }, 400);
+    return c.json(result.check);
   });
 
   api.route("DELETE", `${base}/app-key`, { tool: "admin", access: "write" }, (c: Context) => {

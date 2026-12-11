@@ -974,10 +974,10 @@ describe("052 nguồn tín hiệu thay đổi (AC-13, AC-5 phần người nhậ
     expect(spy).toHaveBeenCalledWith(["translator.issues", "translator.projects", "translator.queue", "translator.status"]);
   });
 
-  it("khai báo chủ đề: 5 chủ đề translator, 2 chủ đề admin, app.session", () => {
+  it("khai báo chủ đề: 5 chủ đề translator, 3 chủ đề admin, app.session", () => {
     const deps = buildDeps("fake");
     expect(deps.pushHub.topicsOf("translator")).toEqual(["translator.issues", "translator.projects", "translator.unread", "translator.queue", "translator.status"]);
-    expect(deps.pushHub.topicsOf("admin")).toEqual(["admin.members", "admin.invites"]);
+    expect(deps.pushHub.topicsOf("admin")).toEqual(["admin.members", "admin.invites", "admin.aiSettings"]);
     expect(deps.pushHub.topicsOf("app")).toEqual(["app.session"]);
   });
 
@@ -997,7 +997,7 @@ describe("052 nguồn tín hiệu thay đổi (AC-13, AC-5 phần người nhậ
       hub.signal([...hub.topicsOf("translator"), ...hub.topicsOf("admin"), "app.session"]);
       vi.advanceTimersByTime(300);
       const topicsOf = (w: string[]) => w.filter((c) => c.startsWith("event: change")).map((c) => (JSON.parse(c.split("data: ")[1]!) as { topics: string[] }).topics);
-      expect(topicsOf(admin)).toEqual([["translator.issues", "translator.projects", "translator.unread", "translator.queue", "translator.status", "admin.members", "admin.invites"]]);
+      expect(topicsOf(admin)).toEqual([["translator.issues", "translator.projects", "translator.unread", "translator.queue", "translator.status", "admin.members", "admin.invites", "admin.aiSettings"]]);
       expect(topicsOf(member)).toEqual([["translator.issues", "translator.projects"]]);
       expect(topicsOf(none)).toEqual([]);
       hub.closeAll();

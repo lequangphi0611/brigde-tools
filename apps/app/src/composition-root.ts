@@ -267,6 +267,7 @@ function createPushHub(): PushHub {
     { topic: TRANSLATOR_TOPICS.status, audience: { kind: "admin" } },
     { topic: "admin.members", audience: { kind: "admin" } },
     { topic: "admin.invites", audience: { kind: "admin" } },
+    { topic: "admin.aiSettings", audience: { kind: "admin" } },
     { topic: SESSION_TOPIC, audience: { kind: "target" } },
   ]);
   return hub;
