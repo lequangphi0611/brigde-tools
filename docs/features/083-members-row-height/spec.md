@@ -1,6 +1,6 @@
 # 083 — Hàng bảng Thành viên cao quá 64px khi font không phải Segoe (bugfix)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (cấu trúc repo, dùng chung)
 - Context: Identity & Access (màn Thành viên, 033/063)
 - Cần UI: không
@@ -58,3 +58,5 @@ Không. Không ADR.
 | 3 Sửa | 2026-12-11 | orchestrator: `MemberRow.module.css` (`.oneLine`, huỷ ở ≤ 1199px), `MemberRow.tsx` (class + `title` cho hai dòng ô Vào qua) |
 | 4 Verify + review | 2026-12-11 | Bỏ review: diff CSS 3 dòng + 2 thuộc tính, không đụng bảo mật, SQLite, hàng đợi, Claude CLI. Orchestrator tự rà diff; typecheck exit 0, unit members xanh; e2e chờ CI |
 | 5 Verify (vòng 2) | 2026-12-11 | CI 8378847: hàng `link-user` hết lỗi, hàng `Khoa-K` 77px vì "Khoá lúc …" xuống dòng. Áp `.oneLine` thêm cho `member-locked-at`, `member-last-login`, `member-sessions` (Đăng nhập cuối 116px cũng sát) |
+| 5 Verify (vòng 2, xanh) | 2026-12-11 | CI PR #36 ở 526f603: toàn bộ xanh (unit, lock, e2e gồm 063 AC-4 và 083 AC-1/AC-2) |
+| 5 PR | 2026-12-11 | Gộp vào PR nháp #36 của campaign sdk-admin-verify; roadmap 083 ✅ (orchestrator duyệt theo quyền uỷ campaign) |

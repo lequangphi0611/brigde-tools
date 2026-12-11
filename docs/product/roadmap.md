@@ -193,7 +193,7 @@ AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `anthropic-api`
 | 070 ✅ | Lệnh so sánh parity hai provider trên bộ mẫu | M1 | M | 069, 067 |
 | 071 ✅ | Radio "API (LiteLLM)" / "Claude CLI" cấp app (admin), áp cho job mới — cơ chế rollback; khoá cache gồm provider + model (replan 2026-12-10) | M1 | M | 069, 070, 068 |
 | 072 ✅ | `diagnose`, Tình trạng, wizard biết provider đang chọn; (replan 2026-12-10) kéo lên trước cổng dùng thật M1, `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM; phần wizard cắt (GATE 1 072) | M1 | M | 071 |
-| 083 | (Bugfix, user đồng ý 2026-12-11) Hàng bảng Thành viên cao 71px > 64 khi font không phải Segoe (063 AC-4 đỏ trên CI): ô "Vào qua" cắt dòng bằng "…" ở dạng bảng. Spec: `docs/features/083-members-row-height/spec.md` | M1 | S | 063 |
+| 083 ✅ | (Bugfix, user đồng ý 2026-12-11) Hàng bảng Thành viên cao 71px > 64 khi font không phải Segoe (063 AC-4 đỏ trên CI): ô "Vào qua" cắt dòng bằng "…" ở dạng bảng. Spec: `docs/features/083-members-row-height/spec.md` | M1 | S | 063 |
 | 073 | Key member trên trang Tài khoản | M2a | M | 067, M1 |
 | 074 | Hướng dẫn lấy key bằng Markdown (gõ tay / import `.md`) | M2a | S–M | 073 |
 | 075 | Góp key vào pool project, đồng ý rõ ràng, rút lại được | M2a | M | 073 |
