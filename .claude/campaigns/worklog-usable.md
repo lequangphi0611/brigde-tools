@@ -1,7 +1,7 @@
 # Campaign worklog-usable
 - Mục tiêu: dùng được tool worklog-assistant sớm nhất (đọc: kết nối Jira, worklog theo ngày, lịch, nhắc), rồi bộ rule + 073. Dừng trước cổng dùng thật 1.
 - Quyền uỷ: toàn bộ (orchestrator tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock`), như chiến dịch sdk-admin-verify (user không đổi, 2026-12-11).
-- Khoảng chờ giữa story: 30 phút (thread tự chờ, không cần hẹn giờ từ main chat).
+- Khoảng chờ giữa story: 0 (user 2026-12-11 15:29Z: "Lần này không cần khoảng chờ").
 - Nhánh: claude/code-run-oxqlbq · PR: một PR nháp gộp cả chiến dịch (cần cho CI e2e; phiên cloud không có trình duyệt Playwright).
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi ngoài quyền uỷ; tới mục user làm tay.
 
@@ -21,7 +21,7 @@
 | – | 086 `jira-check` phần ghi thử | – | dời tới trước 096 (ngoài chiến dịch) | |
 
 ## Hẹn kế
-Nghỉ 30 phút sau 087 (S) từ 2026-12-11 15:22Z (22:22 giờ VN), thread tự chờ; rồi 088.
+(không, chạy liền)
 
 ## Cần user xác nhận cuối chiến dịch
 - 087: chọn mặc định 8 câu hỏi mở (giữ tên file `ai-master.key`; AAD `bt-<namespace>:v1:<field>:<subject>`; ADR-0043 Accepted). AC-8 thu hẹp: luật tên context/tool chỉ áp file kernel bí mật. Review APPROVE, sửa 2 should-fix, để lại 2 nit.
