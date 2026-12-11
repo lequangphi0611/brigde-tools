@@ -30,5 +30,6 @@
   "e2e/specs/062-multi-admin.spec.ts": "a360f4420d7e26b935d65f2e88b9e872ba7fbb19e13c92a8edeb98c5fac24b42",
   "e2e/specs/063-members-compact-table.spec.ts": "ce2a16205747a15cf75e616423e0a35da86f09a1d1cc3c62cea3932872ac4b30",
   "e2e/specs/067-ai-secret-store.spec.ts": "a0891b208970139d6f193fbf852b7f8448c69560ae2519c6f6bb792b23b6504a",
+  "e2e/specs/068-ai-settings-page.spec.ts": "50fbb59b6a2774e47db204e9fba2f350d7a03a8cabf546ef0cf541a05755bd5f",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

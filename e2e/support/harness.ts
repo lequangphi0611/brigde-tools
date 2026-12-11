@@ -44,6 +44,15 @@ export type ClaudeCliProbeResult =
   | { status: "config_problem"; code: string; field?: string }
   | { status: "not_runnable"; reason: "not_found" | "timeout" | "process_failed" };
 
+/** Loại lỗi mạng của gateway giả (068 D-6), cùng giá trị `NetworkFailureKind` của `@app/ai-core/anthropic-api`. */
+export type AiGatewayUnreachable = "tls_untrusted" | "tls_hostname" | "tls_expired" | "dns" | "refused" | "reset" | "timeout" | "network";
+/** Kịch bản của `FakeAiGateway` (068 D-6). */
+export type AiGatewayScript =
+  | { models: string[]; acceptToken?: string }
+  | { status: number }
+  | { unreachable: AiGatewayUnreachable }
+  | { badResponse: true };
+
 /** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
 function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
   if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
@@ -192,6 +201,26 @@ export class Harness {
   async setAiMasterKey(state: "lost" | "corrupt") {
     const res = await this.api.post("/__test__/ai-secrets/master-key", { data: { state } });
     pushOk(res, "POST /__test__/ai-secrets/master-key");
+  }
+  /**
+   * 068 (D-6): đặt kịch bản cho `FakeAiGateway` (thay cho LiteLLM `GET /v1/models`) cho mọi lần gọi kế tiếp
+   * tới khi đặt lại hoặc `reset` (mặc định `{ models: [] }`, không `acceptToken`).
+   * - `{ models, acceptToken? }`: trả danh sách id nguyên văn; có `acceptToken` thì token khác → HTTP 401.
+   * - `{ status }` (300–599): trả HTTP lỗi đó. `{ unreachable: kind }`: không có HTTP response. `{ badResponse: true }`: 2xx sai dạng.
+   * Đặt kịch bản không xoá bộ đếm lần gọi (chỉ `reset` xoá). Route chưa có hoặc body sai → throw.
+   */
+  async setAiGateway(script: AiGatewayScript) {
+    const res = await this.api.post("/__test__/ai-secrets/gateway", { data: script });
+    pushOk(res, "POST /__test__/ai-secrets/gateway");
+  }
+  /**
+   * 068 (D-6): số lần app đã gọi gateway giả từ lần `reset` gần nhất (mọi kịch bản, kể cả lần bị 401 vì
+   * `acceptToken`) và kiểu header xác thực của lần gọi cuối (`null` khi chưa gọi). Không trả token hay URL.
+   */
+  async aiGatewayCalls(): Promise<{ calls: number; lastAuthHeader: "bearer" | "x-api-key" | null }> {
+    const res = await this.api.get("/__test__/ai-secrets/gateway");
+    pushOk(res, "GET /__test__/ai-secrets/gateway");
+    return res.json();
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
