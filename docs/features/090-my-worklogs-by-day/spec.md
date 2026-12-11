@@ -339,7 +339,104 @@ Scenario: AC-19 Harness
 - `docs/domain/bounded-contexts/worklog.md`: thêm Model/Invariant (090). `docs/domain/context-map.md`: cập nhật dòng Worklog.
 
 ## UI (nếu có)
-_(Chờ bước design. Yêu cầu ở D-11.)_
+_(GATE 2 pending: chờ orchestrator duyệt canvas và quyết từng mục ở "Đề xuất của designer chờ GATE 2".)_
+
+- **Canvas:** https://claude.ai/artifact/Ph1H1Xey3Q3jaE8eRC6Ajy (design system "GH Issue Translator"; artboard `<url>#artboard-<tên>`). Canvas 088, 089 giữ nguyên, không sửa.
+- **Artboard (12):** Main (UI-1 mai · hôm nay · có worklog (6h 30m)); DayPastRefreshing (UI-1 ngày trước (10/12) · đang làm mới); DayEmpty (UI-1 ngày không có worklog (01/12) · 0h); DayLoading (UI-1 đang đọc (lần đầu, không có date) · tới 30 giây); DayError (UI-1 lỗi Jira (429) · ?date=2026-12-10 · không có tổng); DayInvalid (UI-1 ngày không hợp lệ / tương lai); DayReentry (UI-1 cần nhập lại (sau 401 khi đọc)); ConnectionNotices (UI-1 ba Notice không gọi Jira); ErrorKinds (UI-1 câu lỗi theo kind (17)); Narrow720Admin (UI-2 cửa sổ 720px · admin · sidebar đủ 3 tool (049)); Narrow720Error (UI-2 cửa sổ 720px · member · lỗi timeout); DayDark (UI-2 theme tối · admin · summary dài / null).
+
+### Bố cục
+- **Sidebar:** nhóm `li[data-tool="worklog-assistant"]` có ba mục theo thứ tự: "Worklog theo ngày" (`nav-worklog-day`, to `/worklog-assistant/day`, activeOn `["/worklog-assistant/day"]`, icon mới `IconCalendar`), "Kết nối Jira" (`nav-worklog-home`, giữ), "Cài đặt Jira" (`nav-worklog-jira-settings`, adminOnly, giữ). `activeOptions exact` của Sidebar giữ nên ở `/worklog-assistant` chỉ `nav-worklog-home` sáng (AC-13). Icon mới (nét 1.5px, viewBox 16, `aria-hidden`) vào `Icons.tsx`: `IconCalendar` = `<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>`. Hai icon nút ngày (viewBox 14, nét 1.75): `IconChevronLeft` `<path d="M8.5 3.5L5 7l3.5 3.5"/>`, `IconChevronRight` `<path d="M5.5 3.5L9 7l-3.5 3.5"/>`.
+- **Trang `/worklog-assistant/day`:** `PageLayout data-testid="worklog-day" data-state="loading|ready|empty|unset|not_connected|needs_reentry|error|invalid_date"`, `data-date` = `date` của response (ready/empty), không có thì `?date=` của URL, không biết thì bỏ thuộc tính. `TopbarTitle` (h1) "Worklog của tôi". Thân trang là cột `gap` `--space-6` (như `.page` 088/089, rộng tối đa `--content-max`), từ trên xuống: thanh ngày, khối tổng. Ba trạng thái kết nối và `invalid_date` chỉ có một Notice, không có thanh ngày, không có khối tổng.
+- **Thanh ngày (`worklog-day-bar`, `div` cột `gap` `--space-2`):**
+  1. h2 `t-title-section` `id` cho bảng (`worklog-day-label`): "<Thứ>, DD/MM/YYYY" + khi ngày đang xem = `today` của server một nhãn nhỏ "Hôm nay" (`worklog-day-today-mark`, `span` nền `--ai-soft`, chữ `--ai`, 600 12/16, padding 0 `--space-2`, `--radius-sm`, cao 20px). Chưa biết ngày (đang tải hoặc lỗi khi URL không có `date`): h2 chỉ là "Hôm nay", không nhãn.
+  2. Hàng điều khiển `role="group" aria-label="Chọn ngày xem worklog"`, flex `gap` `--space-2`, `flex-wrap`: Button secondary "Ngày trước" (`IconChevronLeft` trước chữ), Button secondary "Ngày sau" (`IconChevronRight` sau chữ), Button secondary "Hôm nay", rồi `label` `t-label` "Chọn ngày" + `input type="date"` (cao `--control-h`, viền `--border-strong`, nền `--bg`, chữ 13/20, padding 0 `--space-2`; `min="2000-01-01"`, `max` = `today` khi biết, `value` = ngày đang xem khi biết). Disabled: input nền `--surface-2`, chữ `--ink-muted`, viền trong suốt (như `Button:disabled`).
+  3. `p.t-meta` muted (`worklog-day-tz-note`): "Ngày tính theo giờ Việt Nam (UTC+7)."
+- **Luật thanh ngày (hàm thuần `day-bar-logic.ts`):** đầu vào `urlDate`, kết quả đọc thành công `{ date, today } | null`, `reading` (đang đọc lần đầu hoặc Làm mới).
+  - Đang đọc: mọi nút ngày và ô chọn ngày `disabled`.
+  - Có kết quả (ready/empty): "Ngày trước" bật trừ khi `date = 2000-01-01`; "Ngày sau" và "Hôm nay" vô hiệu khi `date = today`; ô chọn ngày có `max = today`.
+  - Lỗi (422 không có `today`) hoặc `app_error`: có `?date=` thì "Ngày trước", "Ngày sau", "Hôm nay" bật (tính từ `date` của URL), ô chọn ngày không có `max`; không có `date` thì chỉ ô chọn ngày bật.
+  - Điều hướng: "Ngày trước"/"Ngày sau"/ô chọn ngày (sự kiện `change` có giá trị đủ `YYYY-MM-DD`) luôn đặt `?date=<ngày>` (kể cả khi trùng hôm nay); "Hôm nay" và "Về hôm nay" bỏ `date` (URL `/worklog-assistant/day`). Ngày trước/sau tính bằng số học UTC trên chuỗi (D-7).
+  - `aria-label` của nút bật: "Ngày trước: <Thứ>, DD/MM/YYYY" và "Ngày sau: <Thứ>, DD/MM/YYYY" (chữ hiện ra là phần đầu của tên, đúng WCAG 2.5.3); nút vô hiệu không có `aria-label`.
+- **Khối tổng (`worklog-day-summary`, `section.block` như 088/089, `aria-labelledby` trỏ dòng tổng):**
+  1. Hàng đầu flex `flex-wrap`, `gap` `--space-2` `--space-4`: `p` tổng (`worklog-day-total`, `data-seconds`) 600 24/32 (cỡ `t-title-page`), `font-variant-numeric: tabular-nums`, nội dung đúng "Tổng: 6h 30m"; bên phải (`margin-left: auto`) `p.t-meta` muted "Cập nhật lúc HH:mm" (`worklog-day-read-at`, `readTime` của server) + Button secondary `IconRetry` "Làm mới" (`worklog-day-refresh`). Không màu đủ/thiếu, không ngưỡng 7h.
+  2. Có worklog: `table` (`worklog-day-list`, `aria-labelledby` = h2 nhãn ngày, `table-layout: fixed`, rộng 100%, trong hộp `overflow-x: auto`). Cột: "Bắt đầu" 88px, "Ticket" (còn lại), "Thời lượng" 112px căn phải; `th scope="col"` như bảng 089 (500 13/20, `--ink-muted`, kẻ dưới `--border`); `td` padding `--space-2` × `--space-3`, kẻ dưới `--border-subtle`, `t-body`, `vertical-align: baseline`. Ô giờ và thời lượng `tabular-nums`, `nowrap`. Ô Ticket là hàng flex `gap` `--space-2`: link khoá (`worklog-day-row-issue`, `href` = `issueUrl`, `target="_blank" rel="noopener noreferrer"`, `aria-describedby` trỏ `span` ẩn "Mở Jira trong tab mới", chữ link chỉ là khoá, `--font-mono` 500 14/24, màu `--ai`, `IconExternal` 12px sau khoá) rồi summary (`worklog-day-row-summary`, một dòng, `text-overflow: ellipsis`, `title` = summary đầy đủ); summary `null` thì không có phần tử này.
+  3. Ngày không có worklog: thay bảng bằng `p.t-body` muted (`worklog-day-empty`); dòng tổng vẫn "Tổng: 0h".
+  4. Đang Làm mới: tổng, giờ cập nhật và bảng cũ giữ nguyên; nút thành "Đang làm mới…" `disabled aria-busy="true"`; thanh ngày vô hiệu. Xong: thay bằng kết quả mới. Lỗi: chuyển sang trạng thái `error` (không giữ tổng cũ).
+- **Đang đọc (`loading`):** thanh ngày (vô hiệu) + khối chứa `p.t-meta` muted `role="status" aria-busy="true"` (`worklog-day-loading`). Không có tổng.
+- **Lỗi (`error`):** thanh ngày theo luật trên + `Notice variant="error" role="alert" flush` (`worklog-day-error`, `data-kind`, `data-status` cho `http`, `data-reason` cho `unreachable`) thay chỗ khối tổng: tiêu đề + thân theo bảng dưới + dòng `t-meta` cố định nói chưa có tổng; `actions` = Button secondary "Thử lại" (`worklog-day-retry`, đọc lại cùng ngày). Không có tổng, không có dòng worklog. `unauthorized` không bao giờ hiện ở đây: trang chuyển sang `needs_reentry` (AC-9). Lỗi mạng, phản hồi không đúng dạng hoặc mã HTTP ngoài D-6 → `data-kind="app_error"`.
+- **Chưa đặt / chưa kết nối / cần nhập lại** (`unset`, `not_connected`, `needs_reentry`, từ 409 hoặc từ 422 `unauthorized`): một `Notice role="note" flush` (`worklog-day-notice`, `data-reason` = đúng giá trị `data-state`); `unset`, `not_connected` variant `default`, `needs_reentry` variant `warning`; `actions` = Link `t-ui` màu `--ai` tới `/worklog-assistant` (`worklog-day-connect-link`), admin cũng tới đây (trang đó có link Cài đặt Jira). Không có thanh ngày.
+- **Ngày không hợp lệ (`invalid_date`, 400):** `Notice variant="warning" role="note" flush` (`worklog-day-invalid`) + Link "Về hôm nay" (`worklog-day-back-today`) tới `/worklog-assistant/day` không `date`. Không có thanh ngày. Trình duyệt không tự kiểm `date` (server quyết, D-7).
+- **720px:** sidebar ngang của 088 (dưới 900px). Trang padding `--space-4`; hàng điều khiển ngày vừa một dòng ở 720px (≈ 500px) và tự xuống dòng khi hẹp hơn; hàng tổng xuống dòng khi hẹp (nhóm "Cập nhật lúc" + Làm mới sang dòng dưới); bảng ở 720px còn ~456px cho cột Ticket, summary cắt một dòng.
+- **049 AC-2 (sidebar admin 720px < 450px):** thêm mục làm nhóm Worklog rộng ~380px. Ước: Issue Translator ~357px + Worklog ~380px > 688px nên Worklog xuống dòng; Worklog + Quản trị ~694px sát 688px nên nav 2–3 dòng. Cao ≈ 8 + 32 (thương hiệu + ô project) + 8 + nav (2 dòng 72px / 3 dòng 112px) + 8 + 32 (chuông + khối người dùng) + 8 ≈ **168–208px**; trường hợp xấu (4 dòng nav) ~248px. Không đổi CSS sidebar. Implementer vẫn phải để CI chạy 049.
+- **Theme tối:** chỉ token; nhãn "Hôm nay" `--ai`/`--ai-soft`, ô ngày theo `color-scheme: light dark` có sẵn trong `tokens.css`.
+
+### Copy chính xác
+- Mục sidebar: "Worklog theo ngày". Tiêu đề trang (h1): "Worklog của tôi".
+- Nhãn ngày: "<Thứ>, DD/MM/YYYY" với Thứ ∈ "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật" (vd. "Thứ Sáu, 11/12/2026"); nhãn hôm nay "Hôm nay"; chưa biết ngày: "Hôm nay".
+- Nút: "Ngày trước" · "Ngày sau" · "Hôm nay" · nhãn ô "Chọn ngày" · `aria-label` nhóm "Chọn ngày xem worklog" · `aria-label` nút "Ngày trước: <nhãn ngày>" / "Ngày sau: <nhãn ngày>".
+- Câu múi giờ: "Ngày tính theo giờ Việt Nam (UTC+7)."
+- Tổng: "Tổng: <thời lượng>" (`formatWorklogDuration`: "0h", "45m", "2h", "1h 30m") · "Cập nhật lúc HH:mm" · "Làm mới" / "Đang làm mới…".
+- Cột: "Bắt đầu" · "Ticket" · "Thời lượng". Ghi chú ẩn cho link: "Mở Jira trong tab mới".
+- Trống: "Chưa có worklog nào trong ngày này trên Jira."
+- Đang đọc: "Đang đọc worklog từ Jira… Có thể mất tới 30 giây."
+
+**Notice trạng thái kết nối** (link chung "Mở trang Kết nối Jira"):
+
+| `data-reason` | Tiêu đề | Thân |
+|---|---|---|
+| `unset` | Chưa đặt địa chỉ Jira | Admin cần đặt địa chỉ Jira của công ty trước khi app đọc được worklog của bạn. |
+| `not_connected` | Chưa kết nối Jira | Kết nối Jira bằng Personal Access Token của chính bạn để xem worklog theo ngày. |
+| `needs_reentry` | Cần nhập lại token Jira | Token Jira đã lưu của bạn không dùng được nữa: có thể đã hết hạn, bị thu hồi, hoặc địa chỉ Jira đã đổi. Nhập lại token ở trang Kết nối Jira để xem worklog. |
+
+**Ngày không hợp lệ:** tiêu đề "Ngày không hợp lệ"; thân "Ngày trên địa chỉ trang sai dạng, không có thật hoặc ở sau hôm nay. Chỉ xem được từ 01/01/2000 tới hôm nay."; link "Về hôm nay".
+
+**Lỗi khi đọc** (`worklog-day-error`): tiêu đề · thân, rồi luôn thêm dòng `t-meta` "Chưa có tổng giờ của ngày này: app chỉ tính tổng khi đọc đủ worklog từ Jira."; nút "Thử lại".
+
+| `kind` (+ status / reason) | Tiêu đề | Thân |
+|---|---|---|
+| `forbidden` | Jira từ chối quyền truy cập (403) | Token có thể vẫn đúng. Đăng nhập Jira trên trình duyệt để xem tài khoản có bị khoá hoặc đang yêu cầu CAPTCHA không; nếu vẫn lỗi, báo admin. |
+| `redirect` | Jira chuyển hướng sang trang khác | Địa chỉ Jira của app có thể chưa đúng. Báo admin kiểm tra ở Cài đặt Jira. |
+| `http` 404 | Không tìm thấy API của Jira (404) | Địa chỉ Jira của app có thể chưa đúng. Báo admin kiểm tra ở Cài đặt Jira. |
+| `http` 400 | Jira không chạy được truy vấn worklog (400) | Jira này có thể không nhận cách app tìm worklog. Báo admin. |
+| `http` 429 | Jira đang giới hạn số yêu cầu (429) | Đợi ít phút rồi thử lại. |
+| `http` khác | Jira trả lỗi (HTTP {status}) | Thử lại sau; nếu vẫn lỗi, báo admin. |
+| `not_jira` | Phản hồi không phải của Jira | Có phản hồi nhưng không đúng dạng của Jira, có thể là proxy hoặc một trang khác. Báo admin kiểm tra địa chỉ Jira. |
+| `too_large` | Dữ liệu worklog quá lớn để đọc | Một ticket có quá nhiều worklog (thường là ticket log work chung của cả team), vượt giới hạn app đọc một lần. Báo admin. |
+| `too_many_worklogs` | Một ticket có quá nhiều worklog | Một ticket có hơn 5000 worklog, vượt giới hạn app đọc một lần. Báo admin. |
+| `too_many_issues` | Quá nhiều ticket để đọc | Bạn có worklog trên hơn 50 ticket trong 3 ngày quanh ngày này, vượt giới hạn app đọc một lần. Báo admin. |
+| `incomplete` | Jira trả thiếu dữ liệu | Jira không trả đủ worklog theo từng trang như app cần. Thử lại; nếu vẫn lỗi, báo admin. |
+| `unreachable` | Không kết nối được tới Jira | theo `reason` bên dưới |
+| `app_error` | App không phản hồi | Kiểm tra app còn chạy rồi thử lại. |
+
+`unreachable` theo `reason`: `timeout` "Jira phản hồi quá chậm, chưa đọc xong worklog trong 30 giây. Thử lại sau; nếu vẫn lỗi, báo admin."; `dns`, `refused`, `tls`, `network` dùng nguyên câu 089 ("Máy chạy app không tìm thấy tên máy của Jira. Báo admin." · "Máy chủ Jira từ chối kết nối. Báo admin." · "Chứng chỉ TLS của Jira không được tin cậy hoặc không khớp tên máy. Báo admin." · "Lỗi mạng không rõ loại. Thử lại sau; nếu vẫn lỗi, báo admin.").
+
+### data-testid
+- **Sidebar:** `nav-worklog-day` (mới, đầu nhóm); `nav-worklog-home`, `nav-worklog-jira-settings` giữ.
+- **Trang:** `worklog-day` (main; `data-state`, `data-date`), `worklog-day-bar`, `worklog-day-label` (h2), `worklog-day-today-mark`, `worklog-day-prev`, `worklog-day-next`, `worklog-day-today`, `worklog-day-picker`, `worklog-day-tz-note`, `worklog-day-summary` (section), `worklog-day-total` (`data-seconds`), `worklog-day-read-at`, `worklog-day-refresh`, `worklog-day-list` (table), `worklog-day-row` (`data-worklog-id`), `worklog-day-row-start`, `worklog-day-row-issue` (link), `worklog-day-row-summary`, `worklog-day-row-duration` (`data-seconds`), `worklog-day-empty`, `worklog-day-loading`, `worklog-day-notice` (`data-reason`), `worklog-day-connect-link`, `worklog-day-error` (`data-kind`, `data-status`, `data-reason`), `worklog-day-retry`, `worklog-day-invalid`, `worklog-day-back-today`.
+- **a11y:** một h1 (TopbarTitle), nhãn ngày là h2 và đặt tên bảng (`aria-labelledby`); khối tổng `section aria-labelledby` dòng tổng; nhóm nút ngày `role="group"` + `aria-label`; `label for` cho ô ngày; nút vô hiệu dùng `disabled`; đang đọc `role="status" aria-busy="true"`, nút Làm mới đang chạy `aria-busy="true"`; lỗi `role="alert"`, Notice kết nối/ngày sai `role="note"`; bảng `th scope="col"`; link Jira tab mới có `aria-describedby` tới ghi chú ẩn; trạng thái luôn có chữ (nhãn "Hôm nay", tiêu đề Notice).
+
+### Đề xuất của designer chờ GATE 2
+**Làm rõ so với AC:**
+1. Đang đọc (lần đầu hoặc Làm mới) thì mọi nút ngày và ô chọn ngày vô hiệu, để mỗi lần đổi ngày gọi Jira đúng một lần (AC-4, AC-6).
+2. "Ngày trước"/"Ngày sau"/ô chọn ngày luôn đặt `?date=` (kể cả khi tới hôm nay); "Hôm nay" và "Về hôm nay" bỏ `date`. Disabled theo `date = today` của server, không theo URL.
+3. 422 không mang `today`: ở trạng thái lỗi thanh ngày tính từ `?date=` (có thì ba nút bật, ô chọn ngày không có `max`; "Ngày sau" có thể dẫn tới `invalid_date`), không có `date` thì chỉ ô chọn ngày bật. Không đổi API.
+4. 401 khi đọc hiện cùng Notice `needs_reentry` với 409 (một câu chung nêu ba lý do), không phân biệt lý do.
+5. Đang Làm mới giữ tổng/bảng cũ cùng "Cập nhật lúc" cũ; lỗi thì thay bằng Notice lỗi, không giữ tổng cũ (AC-10).
+6. Nội dung `worklog-day-total` là "Tổng: 6h 30m"; e2e so cả chuỗi hoặc `toContainText("6h 30m")`.
+7. Câu đang đọc thêm "Có thể mất tới 30 giây."; câu `unreachable timeout` nói 30 giây (khác 089 nói 10 giây) vì hạn tổng 30 giây.
+8. Link Notice kết nối luôn tới `/worklog-assistant`, cả với admin khi chưa đặt địa chỉ (trang đó có link Cài đặt Jira).
+9. Link ticket có tên truy cập là khoá ("ABC-1"); "mở tab mới" qua `aria-describedby`, không thêm chữ vào link.
+10. "Ngày trước" vô hiệu ở 01/01/2000.
+
+**Phần thêm ngoài AC:**
+1. Ba icon mới trong `Icons.tsx`: `IconCalendar` (mục nav), `IconChevronLeft`, `IconChevronRight` (nút ngày).
+2. Nhãn "Hôm nay" dạng chip `--ai-soft`/`--ai` cạnh nhãn ngày (`worklog-day-today-mark`).
+3. Dòng cố định "Chưa có tổng giờ của ngày này…" trong mọi Notice lỗi.
+4. Câu riêng cho `http` 400, 429, `too_large`, `too_many_worklogs`, `too_many_issues`, `incomplete`; con số "5000 worklog", "50 ticket", "3 ngày" lấy từ D-2/D-3.
+5. `title` chứa summary đầy đủ trên ô summary bị cắt.
+6. Testid ngoài D-11: `worklog-day-bar`, `worklog-day-tz-note`, `worklog-day-today-mark`, `worklog-day-summary`.
+
+**Không tự kiểm được:** hình render thật (canvas chỉ rà bằng đọc nguồn); giao diện `input type="date"` của trình duyệt (định dạng hiển thị theo locale máy, không theo copy); chiều cao sidebar 049 thật (chỉ ước).
 
 ## Ngoài phạm vi
 - Ngưỡng 7h, ngày thiếu, lịch tuần/tháng, ngày nghỉ (091); badge, tiêu đề tab, banner (092). HTTP đọc nhiều ngày (091 dùng `ReadMyWorklogs.range`).
@@ -385,3 +482,4 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 19 AC (13 e2e + 6 unit/contract/harness), cần UI (trang Worklog theo ngày + mục nav, chờ designer), 16 câu hỏi mở kèm mặc định (câu 1 là re-lock 088 AC-1); sửa ADR-0044 (mục "Bổ sung 090", Proposed); thêm thuật ngữ vào ubiquitous language; cập nhật `bounded-contexts/worklog.md`, `context-map.md` |
 | GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 16 câu hỏi mở (một story, đường cắt 090b = ô chọn ngày + Làm mới). Câu 1: thêm `nav-worklog-day` đầu nhóm và khoá lại danh sách nav ở 088 AC-1 tại GATE 3 (ghi mục cần user xác nhận). Câu 5: nhận link Jira lộ địa chỉ Jira cho người đã kết nối. Câu 16 đối chiếu sau deploy. |
+| 2 Design | 2026-12-11 | designer: canvas https://claude.ai/artifact/Ph1H1Xey3Q3jaE8eRC6Ajy (12 artboard), mục UI điền đủ (bố cục, copy, testid, a11y), 10 chỗ làm rõ + 6 phần thêm ngoài AC; ước 049 sidebar admin 720px ≈ 168–208px. GATE 2 pending |
