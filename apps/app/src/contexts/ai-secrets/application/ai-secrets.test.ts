@@ -1,56 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
-import type { AiKeyOwner, SealedSecret, StoredAiKey } from "../domain/ai-key.ts";
-import type { AiSecretRepository, StoredAiBaseUrl } from "./ai-secret-repository.port.ts";
 import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
-import { MasterKeyStoreError } from "./master-key-store.port.ts";
-import type { OpenResult, SealContext, SealOutcome, SecretCipher } from "./secret-cipher.port.ts";
+import { FakeCipher, FakeRepo } from "./testing/fake-secret-store.ts";
 
 const TOKEN = "sk-test-0123456789abcdefWXYZ";
 const URL_ = "https://litellm.corp-test.local";
-
-class FakeRepo implements AiSecretRepository {
-  base: StoredAiBaseUrl | null = null;
-  keys = new Map<string, StoredAiKey>();
-  baseUrl() {
-    return this.base;
-  }
-  saveBaseUrl(sealedUrl: SealedSecret, at: string, by: number | null) {
-    this.base = { sealedUrl, updatedAt: at, updatedBy: by };
-  }
-  keyOf(owner: AiKeyOwner) {
-    return this.keys.get(owner) ?? null;
-  }
-  saveKey(r: StoredAiKey) {
-    this.keys.set(r.owner, r);
-  }
-  deleteKey(owner: AiKeyOwner) {
-    return this.keys.delete(owner);
-  }
-}
-
-/** Cipher giả: "niêm phong" = gắn keyId + ngữ cảnh; khoá chủ điều khiển được. */
-class FakeCipher implements SecretCipher {
-  keyId: string | null = "K1";
-  failOnSeal: string | null = null;
-  private n = 1;
-  lose() {
-    this.keyId = null;
-  }
-  seal(plain: string, ctx: SealContext): SealOutcome {
-    if (this.failOnSeal) throw new MasterKeyStoreError(this.failOnSeal);
-    const created = this.keyId === null;
-    if (created) this.keyId = `K${++this.n}`;
-    return { sealed: `v1:${this.keyId}:${ctx.field}:${ctx.owner}:${plain}`, masterKey: { keyId: this.keyId as string, created, setAside: false } };
-  }
-  open(sealed: SealedSecret, ctx: SealContext): OpenResult {
-    const [, id, field, owner, ...rest] = sealed.split(":");
-    if (this.keyId === null) return { ok: false, reason: "master_key_missing" };
-    if (id !== this.keyId) return { ok: false, reason: "master_key_mismatch" };
-    if (field !== ctx.field || owner !== ctx.owner) return { ok: false, reason: "unreadable" };
-    return { ok: true, plain: rest.join(":") };
-  }
-}
 
 describe("067 ai-secrets use cases", () => {
   let repo: FakeRepo;

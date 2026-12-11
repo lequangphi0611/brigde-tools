@@ -16,10 +16,10 @@ export interface AiSecretsDeps {
   readonly log: (line: string) => void;
 }
 
-const BASE_URL_CONTEXT: SealContext = { field: "base_url", owner: APP_OWNER };
+export const BASE_URL_CONTEXT: SealContext = { field: "base_url", owner: APP_OWNER };
 const tokenContext = (owner: AiKeyOwner): SealContext => ({ field: "token", owner });
 
-type BaseUrlRead =
+export type BaseUrlRead =
   | { readonly state: "not_set" }
   | { readonly state: "set"; readonly url: string; readonly updatedAt: string }
   | { readonly state: "needs_reentry"; readonly reason: OpenFailure; readonly updatedAt: string };
@@ -29,7 +29,8 @@ type KeyRead =
   | { readonly state: "set"; readonly record: StoredAiKey; readonly token: string }
   | { readonly state: "needs_reentry"; readonly record: StoredAiKey; readonly reason: OpenFailure };
 
-function readBaseUrl({ repository, cipher }: AiSecretsDeps): BaseUrlRead {
+/** Đọc + mở base URL đã lưu (dùng chung với `CheckAiConnection`, 068). */
+export function readBaseUrl({ repository, cipher }: AiSecretsDeps): BaseUrlRead {
   const stored = repository.baseUrl();
   if (stored === null) return { state: "not_set" };
   const opened = cipher.open(stored.sealedUrl, BASE_URL_CONTEXT);
