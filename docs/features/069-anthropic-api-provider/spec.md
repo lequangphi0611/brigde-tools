@@ -45,7 +45,7 @@ Là admin (và sau này member) của Bridge Tools, tôi muốn AI core có prov
 
 ### D-3. Một lần gọi
 1. `signal` đã huỷ → `aborted`, không nạp SDK, không fetch.
-2. Kiểm credential trước mọi I/O mạng: phải có `credential` với `token` khác rỗng, `baseUrl` là URL tuyệt đối `https:` không user/pass, `model` khác rỗng. Sai → `AiCallFailure("credential_unsupported", <thông báo cố định>)` (Câu hỏi 7). `authHeader` vắng → `bearer` (064: cả hai chạy).
+2. Kiểm credential trước mọi I/O mạng: phải có `credential` với `token` khác rỗng, `baseUrl` là URL tuyệt đối `https:` không user/pass, không query/hash, `model` khác rỗng. Sai → `AiCallFailure("credential_unsupported", <thông báo cố định>)` (Câu hỏi 7). `authHeader` vắng → `bearer` (064: cả hai chạy).
 3. Không nạp được SDK → `process_failed`, `diagnostic` = `sdk_missing`.
 4. Lần gọi structured: `POST <baseUrl>/v1/messages`, body **đúng** các khoá `model` (= `credential.model`), `max_tokens` (= `maxOutputTokens`), `system` (= `systemPrompt`), `messages` (= `[{ role: "user", content }]`), `output_config` (= `{ format: { type: "json_schema", schema: outputSchema } }`). Tuỳ chọn request: `timeout` tường minh, `signal` gộp (huỷ của bên gọi + hạn toàn lần gọi), `maxRetries: 0`.
 5. 400 ở bước 4 (trừ dấu hiệu hết hạn mức) → lần gọi JSON qua prompt (D-4), đúng một lần.
@@ -62,7 +62,7 @@ Là admin (và sau này member) của Bridge Tools, tôi muốn AI core có prov
 | Tình huống | `reason` | `diagnostic` (chỉ giá trị đã lọc, D-6) |
 |---|---|---|
 | `signal` huỷ (trước hoặc giữa chừng, kể cả trong lần lùi) | `aborted` | rỗng |
-| Hết hạn toàn lần gọi / `APIConnectionTimeoutError` | `timeout` | `ms=<n>` |
+| Hết hạn toàn lần gọi / `APIConnectionTimeoutError` | `timeout` | `ms=<n>`; khi đồng hồ hạn của provider chưa nổ mà runtime báo timeout kết nối (undici `UND_ERR_CONNECT_TIMEOUT`): `network=timeout cause=<code>` (`classifyNetworkError`) |
 | `APIConnectionError` khác (không có status) | `unreachable` | `network=<kind> cause=<code>` (`classifyNetworkError`) |
 | 401 | `key_rejected` | `status=401 type=… code=…` |
 | 403 | `access_denied` | như trên |
@@ -250,23 +250,23 @@ Scenario: AC-17 Model trả về
 Không e2e: không có hành vi người dùng mới; không đổi `e2e/specs/**`.
 
 ### Bảng AC → test (sau implement)
-`P` = `packages/ai-core/src/infrastructure/anthropic-api/anthropic-api-provider.test.ts` (92 test, `fetch` giả tiêm vào SDK thật 1.19.0, không mạng).
+`P` = `packages/ai-core/src/infrastructure/anthropic-api/anthropic-api-provider.test.ts` (101 test, `fetch` giả tiêm vào SDK thật 1.19.0, không mạng).
 
 | AC | Test |
 |---|---|
 | AC-1 | `P` › "lần gọi structured (AC-1)" (URL, body đúng, `max_tokens` mặc định 16 384, `id`) |
 | AC-2 | `P` › "credential theo lần gọi (AC-2)" (env `ANTHROPIC_*` đặt bằng `vi.stubEnv`) |
-| AC-3 | `P` › "credential thiếu hoặc sai (AC-3)" (9 trường hợp, fetch 0 lần, SDK không nạp) |
+| AC-3 | `P` › "credential thiếu hoặc sai (AC-3)" (11 trường hợp, kể cả base URL có query/hash; fetch 0 lần, SDK không nạp) |
 | AC-4 | `P` › "lùi sang JSON qua prompt (AC-4)" (kể cả không nhớ đã lùi, lỗi/output hỏng ở lần lùi `mode=prompt`) |
 | AC-5 | `P` › "lần lùi thất bại, hết budget không lùi (AC-5)" |
 | AC-6 | `P` › "output của model (AC-6)" |
 | AC-7 | `P` › "lỗi HTTP có kiểu (AC-7)" (401/403/429/402/404/500/302, `type` lạ → `other`, `budget_exceeded` ở 400) |
 | AC-8 | `P` › "không tới được LiteLLM (AC-8)" |
-| AC-9 | `P` › "hết thời gian (AC-9)" (timeoutMs, defaultTimeoutMs, body treo, `timeout` tường minh + `maxRetries: 0` qua client SDK bọc spy, `maxOutputTokens` 64 000 không đòi streaming); "huỷ và hạn trong lúc lùi" |
-| AC-10 | `P` › "huỷ (AC-10)"; "huỷ và hạn trong lúc lùi" |
+| AC-9 | `P` › "hết thời gian (AC-9)" (timeoutMs, defaultTimeoutMs, body treo, timeout kết nối undici `UND_ERR_CONNECT_TIMEOUT` → `network=timeout cause=…`, `timeout` tường minh + `maxRetries: 0` qua client SDK bọc spy ở cả hai request khi lùi, `maxOutputTokens` 64 000 không đòi streaming); "huỷ và hạn trong lúc lùi" |
+| AC-10 | `P` › "huỷ (AC-10)" (kể cả huỷ trong lúc đang nạp SDK); "huỷ và hạn trong lúc lùi"; "nạp SDK" (loader ném đồng bộ → `process_failed sdk_missing`) |
 | AC-11 | `P` › "không retry trong provider (AC-11)" |
 | AC-12 | `P` › "T5 request body và header (AC-12)" (cả `bearer` và `x-api-key`; danh sách cho phép = `ALLOWED_HEADERS` của client 064) |
-| AC-13 | `P` › "T5 bí mật và nội dung không lộ (AC-13)" (25 kịch bản lỗi; spy `console.*`; `cause` undefined) |
+| AC-13 | `P` › "T5 bí mật và nội dung không lộ (AC-13)" (28 kịch bản lỗi; spy `console.*`; `cause` undefined) |
 | AC-14 | `P` › `runAiProviderContract("AnthropicApiProvider + fetch giả")`; `fake-ai-provider.test.ts`, `claude-cli-provider.test.ts` không đổi lời gọi |
 | AC-15 | `packages/ai-core/src/architecture.test.ts` › "069 AC-15: AnthropicApiProvider export từ entry phụ…" + test SDK/đồ thị import/package.json hiện có; `packages/core-translate/src/architecture.test.ts` › "core-translate không dùng SDK Messages API (064)" (hiện có) |
 | AC-16 | `claude-cli-provider.test.ts` › "069 AC-16 vẫn từ chối credential có model và authHeader…"; `claude-cli-translator.test.ts` › "ánh xạ lý do AiCallFailure → TranslationFailure (069, AC-16)"; `pnpm typecheck` |
@@ -319,3 +319,4 @@ Không.
 | 1 Phân tích | 2026-12-11 | Analyst viết spec draft: provider `anthropic-api` ở entry phụ, tái dùng client có rào 064, structured output là cách chính, mọi 400 ở lần structured → lùi một lần sang JSON qua prompt, 4 lý do mới (`key_rejected`, `access_denied`, `rate_limited`, `unreachable`), model + kiểu header trong `AiCredential` (khớp `ResolvedAiCredential` của 067), bộ hợp đồng nới cộng thêm. 17 AC (unit/test kiến trúc), không e2e, Cần UI: không. 11 câu hỏi mở đều có mặc định. Sửa `ubiquitous-language.md`, `bounded-contexts/ai-core.md`, ghi chú ADR-0039; ADR-0041 nháp (Proposed) |
 | GATE 1 | 2026-12-11 | Orchestrator tự duyệt theo quyền uỷ campaign: nhận cả 11 đề xuất mặc định. Không e2e (provider thư viện, không HTTP/UI): khoá hành vi bằng unit + test hợp đồng + test kiến trúc như spec ghi; bỏ bước 2 và 3 |
 | 4 Implement | 2026-12-11 | Implementer làm đủ 7 bước kế hoạch, 6 commit code + 1 commit docs. `AnthropicApiProvider` ở entry phụ, tái dùng client có rào 064 (không đổi tên); hạn toàn lần gọi bằng controller gộp + đua, đọc response thô rồi tự parse; dấu hiệu hết hạn mức thắng mọi status; `ClaudeCliTranslator` dùng bảng lý do `satisfies` đủ lý do. Không nối composition root/job dịch (071). typecheck, test (301 file, 3191 test), build, e2e:lock:check xanh; không chạy e2e (không đổi hành vi người dùng). ADR-0041 vẫn Proposed (thêm mục ghi nhận triển khai), chuyển Accepted ở bước PR nếu user đồng ý |
+| 6 Review | 2026-12-11 | APPROVE, sửa 1 should-fix + 4 nit (timeout kết nối của undici khi hạn provider chưa nổ → `timeout` với `network=timeout cause=<code>` thay `ms=<n>`; loader SDK ném đồng bộ vẫn ra `AiCallFailure`, huỷ trong lúc nạp SDK → `aborted`; base URL có query/hash → `credential_unsupported`; đổi tên biến che `stopped`; test `timeout` tường minh ở cả hai request khi lùi) |

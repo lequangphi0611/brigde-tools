@@ -47,7 +47,7 @@ function checkCredential(credential: AiCredential | undefined): CheckedCredentia
   } catch {
     return null;
   }
-  if (url.protocol !== "https:" || url.username !== "" || url.password !== "") return null;
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") return null;
   return { token, baseUrl, model, authHeader: credential.authHeader === "x-api-key" ? "x-api-key" : "bearer" };
 }
 
@@ -90,8 +90,11 @@ function safeClassName(e: unknown): string {
   return typeof name === "string" && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(name) ? name : "other";
 }
 
-/** Lỗi của SDK ở một lần gửi → `AiCallFailure`. Chỉ đọc status (số), `type`/`errorCode` đã lọc, `code` mạng đã lọc; không đọc `message`. */
-function failureOf(e: unknown, sdk: SdkModule, mode: Mode, timeoutMs: number): AiCallFailure {
+/**
+ * Lỗi của SDK ở một lần gửi → `AiCallFailure`. Chỉ đọc status (số), `type`/`errorCode` đã lọc, `code` mạng đã lọc; không đọc `message`.
+ * `transportError`: lỗi `fetch` ném ra mà không do signal bị huỷ (SDK 1.19 không gắn nó vào `APIConnectionTimeoutError`).
+ */
+function failureOf(e: unknown, sdk: SdkModule, mode: Mode, timeoutMs: number, transportError: unknown): AiCallFailure {
   if (e instanceof AiCallFailure) return e;
   if (e instanceof sdk.APIError) {
     const status: unknown = e.status;
@@ -104,7 +107,11 @@ function failureOf(e: unknown, sdk: SdkModule, mode: Mode, timeoutMs: number): A
       const reason = quota || status === 429 || status === 402 ? "rate_limited" : status === 401 ? "key_rejected" : status === 403 ? "access_denied" : "process_failed";
       return new AiCallFailure(reason, undefined, diagnostic);
     }
-    if (e instanceof sdk.APIConnectionTimeoutError) return new AiCallFailure("timeout", undefined, `ms=${timeoutMs}`);
+    if (e instanceof sdk.APIConnectionTimeoutError) {
+      // Đồng hồ hạn của provider chưa nổ (đã kiểm trước) mà runtime báo timeout kết nối (undici UND_ERR_CONNECT_TIMEOUT ~10 s, hay gặp qua proxy).
+      if (transportError !== undefined) return new AiCallFailure("timeout", undefined, `network=timeout cause=${classifyNetworkError(transportError).cause ?? "none"}`);
+      return new AiCallFailure("timeout", undefined, `ms=${timeoutMs}`);
+    }
     if (e instanceof sdk.APIUserAbortError) return new AiCallFailure("aborted");
     const net = classifyNetworkError(e);
     return new AiCallFailure("unreachable", undefined, `network=${net.kind} cause=${net.cause ?? "none"}`);
@@ -128,7 +135,7 @@ export class AnthropicApiProvider implements AiProvider {
     if (callerSignal?.aborted) throw new AiCallFailure("aborted");
     const credential = checkCredential(request.credential);
     if (credential === null) throw new AiCallFailure("credential_unsupported", ANTHROPIC_API_CREDENTIAL_MESSAGE);
-    const sdk = await this.loadSdk();
+    const sdk = await this.loadSdkUnless(callerSignal);
     if (callerSignal?.aborted) throw new AiCallFailure("aborted");
 
     // Hạn toàn lần gọi (gồm đọc body, parse): một controller gộp huỷ của bên gọi và đồng hồ hạn.
@@ -149,10 +156,23 @@ export class AnthropicApiProvider implements AiProvider {
     });
     stopped.catch(() => {});
 
+    // Lỗi `fetch` không do signal bị huỷ, của lần gửi hiện tại: để phân biệt timeout kết nối của runtime với hạn của provider.
+    let transportError: unknown;
+    const inner: FetchLike = this.options.fetch ?? ((input, init) => globalThis.fetch(input, init));
+    const fetch: FetchLike = async (input, init) => {
+      try {
+        return await inner(input, init);
+      } catch (e) {
+        if (init?.signal?.aborted !== true) transportError = e;
+        throw e;
+      }
+    };
+
     try {
-      const client = await createLiteLlmProbeClient({ ...credential, timeoutMs, ...(this.options.fetch ? { fetch: this.options.fetch } : {}), loadSdk: () => Promise.resolve(sdk) });
+      const client = await createLiteLlmProbeClient({ ...credential, timeoutMs, fetch, loadSdk: () => Promise.resolve(sdk) });
       const send = async (mode: Mode): Promise<AiCallResult> => {
         let raw: string;
+        transportError = undefined;
         try {
           const res = await client.messages
             .create(this.bodyFor(mode, request, credential), {
@@ -163,11 +183,11 @@ export class AnthropicApiProvider implements AiProvider {
             .asResponse();
           raw = await res.text();
         } catch (e) {
-          const stopped = stopFailure();
-          if (stopped) throw stopped;
+          const stopErr = stopFailure();
+          if (stopErr) throw stopErr;
           // Lùi đúng một lần sang JSON qua prompt khi lần structured bị 400 (trừ dấu hiệu hết hạn mức), D-4.
           if (mode === "output_config" && shouldFallBack(e, sdk)) return send("prompt");
-          throw failureOf(e, sdk, mode, timeoutMs);
+          throw failureOf(e, sdk, mode, timeoutMs, transportError);
         }
         return this.readMessage(raw, credential, mode);
       };
@@ -194,9 +214,22 @@ export class AnthropicApiProvider implements AiProvider {
       : { ...base, system: `${request.systemPrompt}\n\n${PROMPT_JSON_INSTRUCTION}\n${JSON.stringify(request.outputSchema)}` };
   }
 
+  /** Nạp SDK (dùng chung giữa các lần gọi), đua với huỷ của bên gọi. */
+  private loadSdkUnless(signal: AbortSignal | undefined): Promise<SdkModule> {
+    const load = this.loadSdk();
+    if (!signal) return load;
+    return new Promise<SdkModule>((resolve, reject) => {
+      const onAbort = () => reject(new AiCallFailure("aborted"));
+      signal.addEventListener("abort", onAbort, { once: true });
+      load.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+    });
+  }
+
   private async loadSdk(): Promise<SdkModule> {
     if (this.sdk === null) {
-      const p = (this.options.loadSdk ?? defaultSdkLoader)();
+      // Bọc để loader tiêm vào ném đồng bộ vẫn thành promise bị từ chối.
+      const loader = this.options.loadSdk ?? defaultSdkLoader;
+      const p = Promise.resolve().then(() => loader());
       this.sdk = p;
       p.catch(() => {
         if (this.sdk === p) this.sdk = null;

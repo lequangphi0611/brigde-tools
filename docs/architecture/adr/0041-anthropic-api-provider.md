@@ -32,5 +32,5 @@
 - Hạn toàn lần gọi: một `AbortController` gộp huỷ của bên gọi và đồng hồ hạn, truyền làm `signal` của SDK; lần gửi (kể cả đọc body, parse, lần lùi) đua với controller đó; SDK nhận `timeout` tường minh bằng thời gian còn lại, `maxRetries: 0`.
 - Provider đọc response thô (`.asResponse()`) rồi tự parse: body 200 không phải JSON Message → `bad_output`, không phải lỗi SDK.
 - `error.type` `billing_error`/`budget_exceeded` thắng mọi status (kể cả 400, 401, 403) → `rate_limited`, không lùi.
-- `diagnostic`: lỗi HTTP `status=<n> [type=<đã lọc>] [code=<đã lọc>] mode=output_config|prompt`; output hỏng `stop=<đã lọc|none> json=ok|not_json|no_text mode=…` hoặc `body=not_message mode=…`; mạng `network=<kind> cause=<code|none>`; hết hạn `ms=<n>`; SDK thiếu `sdk_missing`; lỗi khác: tên lớp lỗi đã lọc.
+- `diagnostic`: lỗi HTTP `status=<n> [type=<đã lọc>] [code=<đã lọc>] mode=output_config|prompt`; output hỏng `stop=<đã lọc|none> json=ok|not_json|no_text mode=…` hoặc `body=not_message mode=…`; mạng `network=<kind> cause=<code|none>`; hết hạn `ms=<n>` (timeout kết nối của runtime khi hạn provider chưa nổ: `network=timeout cause=<code>`); SDK thiếu `sdk_missing`; lỗi khác: tên lớp lỗi đã lọc.
 - `ClaudeCliTranslator`: bảng `AiCallFailureReason` → lý do dịch (`satisfies` đủ mọi lý do trừ `aborted`) nên lý do mới sau này lại vỡ typecheck ở đây, có chủ ý.

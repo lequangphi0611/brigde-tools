@@ -121,6 +121,8 @@ describe("AnthropicApiProvider: credential thiếu hoặc sai (AC-3)", () => {
     ["baseUrl không phải URL tuyệt đối", { ...CRED, baseUrl: "litellm.corp-test.local/gw" }],
     ["không có model", { token: CRED.token, baseUrl: CRED.baseUrl }],
     ["model rỗng", { ...CRED, model: "" }],
+    ["baseUrl có query", { ...CRED, baseUrl: "https://litellm.corp-test.local/gw?key=x" }],
+    ["baseUrl có hash", { ...CRED, baseUrl: "https://litellm.corp-test.local/gw#frag" }],
   ];
 
   it.each(cases)("%s → credential_unsupported, fetch 0 lần, SDK không nạp", async (_name, credential) => {
@@ -210,6 +212,10 @@ function hangingFetch() {
   };
   return { fetch, signals, calls: () => calls };
 }
+
+/** Lỗi như undici ném khi kết nối quá ~10 s (hay gặp qua proxy); message có host. */
+const connectTimeoutError = (extra = "") =>
+  Object.assign(new Error(`Connect Timeout Error (attempted address: litellm.corp-test.local:443, timeout: 10000ms) ${extra}`), { name: "ConnectTimeoutError", code: "UND_ERR_CONNECT_TIMEOUT" });
 
 const errorBody = (type: string, extra = "") =>
   ({ type: "error", error: { type, message: `key ${CRED.token} at ${CRED.baseUrl} host litellm.corp-test.local model ${CRED.model} ${extra}` } }) as const;
@@ -301,6 +307,47 @@ describe("AnthropicApiProvider: hết thời gian (AC-9)", () => {
     expect(Date.now() - t0).toBeLessThan(1300);
   });
 
+  it("timeout kết nối của undici (UND_ERR_CONNECT_TIMEOUT) khi hạn của provider chưa nổ → timeout network=timeout cause=<code>", async () => {
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls++;
+      throw new TypeError("fetch failed", { cause: connectTimeoutError() });
+    };
+    const f = await failureOf(provider(fetch).call(request({ timeoutMs: 60_000 })));
+    expect(f.reason).toBe("timeout");
+    expect(f.diagnostic).toBe("network=timeout cause=UND_ERR_CONNECT_TIMEOUT");
+    expect(calls).toBe(1);
+  });
+
+  const spySdk = (seen: Array<{ timeout?: unknown; maxRetries?: unknown } | undefined>) => async () => {
+    const sdk = await import("@anthropic-ai/sdk");
+    class SpyClient extends sdk.Anthropic {
+      constructor(...args: ConstructorParameters<typeof sdk.Anthropic>) {
+        super(...args);
+        const create = this.messages.create.bind(this.messages) as (b: unknown, o?: unknown) => unknown;
+        (this.messages as unknown as { create: (b: unknown, o?: { timeout?: unknown; maxRetries?: unknown }) => unknown }).create = (b, o) => {
+          seen.push(o);
+          return create(b, o);
+        };
+      }
+    }
+    return { ...sdk, Anthropic: SpyClient } as typeof sdk;
+  };
+
+  it("cả hai request khi lùi sang JSON qua prompt đều mang timeout tường minh và maxRetries 0", async () => {
+    const seen: Array<{ timeout?: unknown; maxRetries?: unknown } | undefined> = [];
+    const r = recorder((_n, s) => ("output_config" in s.body ? json(400, errorBody("invalid_request_error")) : text('{"a":1}')));
+    await provider(r.fetch, { loadSdk: spySdk(seen), defaultTimeoutMs: 5_000 }).call(request());
+    expect(r.sent).toHaveLength(2);
+    expect(seen).toHaveLength(2);
+    for (const o of seen) {
+      expect(typeof o?.timeout).toBe("number");
+      expect(o?.timeout as number).toBeGreaterThan(0);
+      expect(o?.timeout as number).toBeLessThanOrEqual(5_000);
+      expect(o?.maxRetries).toBe(0);
+    }
+  });
+
   it("mọi request mang timeout tường minh (max_tokens lớn không làm SDK đòi streaming)", async () => {
     const seen: Array<{ timeout?: unknown; maxRetries?: unknown } | undefined> = [];
     const loadSdk = async () => {
@@ -340,6 +387,26 @@ describe("AnthropicApiProvider: huỷ (AC-10)", () => {
     expect(loadSdk).not.toHaveBeenCalled();
   });
 
+  it("huỷ trong lúc đang nạp SDK → aborted ngay, fetch 0 lần", async () => {
+    const r = recorder(() => text('{"a":1}'));
+    let loading = false;
+    const loadSdk = () => {
+      loading = true;
+      return new Promise<never>(() => {});
+    };
+    const ac = new AbortController();
+    const pending = failureOf(provider(r.fetch, { loadSdk }).call(request(), { signal: ac.signal }));
+    for (let i = 0; i < 100 && !loading; i++) await new Promise((res) => setTimeout(res, 10));
+    expect(loading).toBe(true);
+    const t0 = Date.now();
+    ac.abort();
+    const f = await pending;
+    expect(f.reason).toBe("aborted");
+    expect(f.diagnostic).toBe("");
+    expect(Date.now() - t0).toBeLessThan(500);
+    expect(r.sent).toHaveLength(0);
+  });
+
   it("huỷ sau khi fetch bắt đầu → aborted trong 2 giây, signal của fetch đã huỷ", async () => {
     const h = hangingFetch();
     const ac = new AbortController();
@@ -360,6 +427,25 @@ describe("AnthropicApiProvider: huỷ (AC-10)", () => {
     const pending = failureOf(provider(fetch).call(request(), { signal: ac.signal }));
     setTimeout(() => ac.abort(), 50);
     expect((await pending).reason).toBe("aborted");
+  });
+});
+
+describe("AnthropicApiProvider: nạp SDK", () => {
+  it("loader ném đồng bộ → AiCallFailure process_failed sdk_missing; lần sau nạp lại", async () => {
+    const r = recorder(() => text('{"a":1}'));
+    let n = 0;
+    const loadSdk = (): Promise<typeof import("@anthropic-ai/sdk")> => {
+      n++;
+      if (n === 1) throw new Error("cannot find module");
+      return import("@anthropic-ai/sdk");
+    };
+    const p = provider(r.fetch, { loadSdk });
+    const f = await failureOf(p.call(request()));
+    expect(f.reason).toBe("process_failed");
+    expect(f.diagnostic).toBe("sdk_missing");
+    expect(r.sent).toHaveLength(0);
+    expect((await p.call(request())).output).toEqual({ a: 1 });
+    expect(n).toBe(2);
   });
 });
 
@@ -527,6 +613,7 @@ describe("AnthropicApiProvider: T5 bí mật và nội dung không lộ (AC-13)"
     ["credential http", () => call(recorder(() => text("{}")).fetch, { credential: { ...CRED, baseUrl: CRED.baseUrl.replace("https", "http") } })],
     ["credential thiếu model", () => call(recorder(() => text("{}")).fetch, { credential: { token: CRED.token, baseUrl: CRED.baseUrl } })],
     ["credential baseUrl có user/pass", () => call(recorder(() => text("{}")).fetch, { credential: { ...CRED, baseUrl: `https://${CRED.token}:p@litellm.corp-test.local/gw` } })],
+    ["credential baseUrl có query", () => call(recorder(() => text("{}")).fetch, { credential: { ...CRED, baseUrl: `${CRED.baseUrl}?key=${CRED.token}` } })],
     ["400 hai lần", () => call(recorder(() => leakyError(400, "invalid_request_error")).fetch)],
     ["400 budget", () => call(recorder(() => leakyError(400, "budget_exceeded")).fetch)],
     ...[401, 402, 403, 404, 429, 500, 529].map((st): Scenario => [`${st}`, () => call(recorder(() => leakyError(st)).fetch)]),
@@ -538,6 +625,13 @@ describe("AnthropicApiProvider: T5 bí mật và nội dung không lộ (AC-13)"
     ...["ENOTFOUND", "SELF_SIGNED_CERT_IN_CHAIN", "ECONNREFUSED", "ECONNRESET", `X${CRED.token}`].map((c): Scenario => [`mạng ${c.slice(0, 12)}`, () => call(netError(c))]),
     ["timeout", () => call(hangingFetch().fetch, { timeoutMs: 100 })],
     [
+      "timeout kết nối undici",
+      () =>
+        call(async () => {
+          throw new TypeError(`fetch failed ${leaky}`, { cause: connectTimeoutError(leaky) });
+        }),
+    ],
+    [
       "aborted",
       () => {
         const ac = new AbortController();
@@ -546,6 +640,15 @@ describe("AnthropicApiProvider: T5 bí mật và nội dung không lộ (AC-13)"
       },
     ],
     ["sdk thiếu", () => call(recorder(() => text("{}")).fetch, {}, { loadSdk: () => Promise.reject(new Error(`cannot find ${leaky}`)) })],
+    [
+      "sdk ném đồng bộ",
+      () =>
+        call(recorder(() => text("{}")).fetch, {}, {
+          loadSdk: () => {
+            throw new Error(`cannot find ${leaky}`);
+          },
+        }),
+    ],
   ];
 
   it.each(scenarios)("%s: AiCallFailure không chứa bí mật, không cause, không console", async (_name, run) => {
