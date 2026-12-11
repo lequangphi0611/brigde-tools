@@ -110,6 +110,7 @@ import { GetAiProvider, SelectAiProvider } from "./contexts/ai-secrets/applicati
 import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
 import { CheckAiConnection, type AiConnectionCheck } from "./contexts/ai-secrets/application/check-ai-connection.ts";
 import type { MasterKeyStore } from "./shared/ports/master-key-store.port.ts";
+import type { SecretCipher } from "./shared/ports/secret-cipher.port.ts";
 import { AesGcmSecretCipher } from "./shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { AnthropicApiGatewayModels } from "./contexts/ai-secrets/infrastructure/anthropic-api-gateway-models.ts";
 import { FakeAiGateway } from "./contexts/ai-secrets/infrastructure/fake-ai-gateway.ts";
@@ -215,6 +216,8 @@ export interface Deps extends TranslatorApiDeps {
   aiSettings: AiSettingsApiDeps;
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
   aiCredentials: AiCredentialSource;
+  /** Kernel bí mật của process (087, ADR-0043): một khoá chủ + một cipher; Kho bí mật AI (và 089) nhận đúng instance này. */
+  secrets: SecretKernel;
   /** Trạm đẩy tín hiệu thay đổi (052): `GET /api/events`, nguồn tín hiệu đăng ký ở composition root. Lifecycle đóng mọi luồng khi tắt. */
   pushHub: PushHub;
   /** Số đo request `/api/*` (052, D-10). */
@@ -412,9 +415,22 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
   return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
 }
 
-/** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác `MasterKeyStore` (file thật hay trong bộ nhớ) và gateway LiteLLM (068: adapter thật hay `FakeAiGateway`). */
-function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Clock; masterKeys: MasterKeyStore; gateway: AiGatewayModels; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState; provider: AiProviderSetting; probe: AiProviderProbe } {
-  const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: new AesGcmSecretCipher(w.masterKeys), clock: w.clock, log: w.log };
+/**
+ * Kernel bí mật của process (087, ADR-0043, D-3): MỘT `MasterKeyStore` và MỘT `SecretCipher` mỗi nhánh, đưa cùng instance cho
+ * mọi người dùng (Kho bí mật AI nay, worklog 089 sau): mất khoá chủ áp mọi loại bí mật. `ai-check`/`translate-parity` dựng riêng bản chỉ đọc.
+ */
+export interface SecretKernel {
+  readonly masterKeys: MasterKeyStore;
+  readonly cipher: SecretCipher;
+}
+
+function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
+  return { masterKeys, cipher: new AesGcmSecretCipher(masterKeys) };
+}
+
+/** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác kernel bí mật (khoá chủ file thật hay trong bộ nhớ, 087) và gateway LiteLLM (068: adapter thật hay `FakeAiGateway`). */
+function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Clock; cipher: SecretCipher; gateway: AiGatewayModels; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState; provider: AiProviderSetting; probe: AiProviderProbe } {
+  const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: w.cipher, clock: w.clock, log: w.log };
   const credentials = new ResolveAiCredential(deps);
   const provider = new AiProviderSetting(w.settings);
   const checkConnection = new CheckAiConnection({ ...deps, credentials, gateway: w.gateway });
@@ -711,9 +727,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
     const claudeCliProbe = new ScriptedClaudeCliProbe();
     // Kho bí mật AI dựng trước worker: bộ chọn engine fake đọc provider + credential thật (071, D-9).
+    // 087: một khoá chủ giả + một cipher cho cả process; harness master-key tác động đúng instance này (mọi loại bí mật).
     const aiMasterKeys = new InMemoryMasterKeyStore();
+    const secrets = secretKernelOf(aiMasterKeys);
     const aiGateway = new FakeAiGateway();
-    const aiSecrets = wireAiSecrets({ storage, settings, clock, masterKeys: aiMasterKeys, gateway: aiGateway, log: () => {} });
+    const aiSecrets = wireAiSecrets({ storage, settings, clock, cipher: secrets.cipher, gateway: aiGateway, log: () => {} });
     // (072) Mục AI của kiểm môi trường: cùng adapter như nhánh thật, trên `FakeAiGateway` (harness đếm lần gọi).
     const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, ai: aiSecrets.probe, clock });
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
@@ -778,6 +796,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       members: wiredIdentity.members,
       aiSettings: aiSecrets.api,
       aiCredentials: aiSecrets.credentials,
+      secrets,
       buildInfo: () => harnessBuildInfo.get(),
       translationEngines,
       github,
@@ -824,9 +843,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
+  // 087: một khoá chủ + một cipher cho cả process (kernel), mọi loại bí mật dùng chung; tên/vị trí file không đổi.
   const masterKeys = real.masterKeys ?? (real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : undefined);
   if (!masterKeys) throw new Error("Nhánh adapter thật cần RealWiring.dataDir (hoặc masterKeys) cho Kho bí mật AI.");
-  const aiSecrets = wireAiSecrets({ storage, settings, clock, log, masterKeys, gateway: new AnthropicApiGatewayModels(real.aiGatewayFetch ? { fetch: real.aiGatewayFetch } : {}) });
+  const secrets = secretKernelOf(masterKeys);
+  const aiSecrets = wireAiSecrets({ storage, settings, clock, log, cipher: secrets.cipher, gateway: new AnthropicApiGatewayModels(real.aiGatewayFetch ? { fetch: real.aiGatewayFetch } : {}) });
   // (072) Kiểm môi trường gồm provider AI: đang dùng API thì mỗi lần kiểm (cả lúc khởi động) gọi `GET /v1/models` một lần.
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), ai: aiSecrets.probe, clock });
   // 071 (D-2): engine của job dịch chọn theo provider AI của app mỗi lần chạy job.
@@ -909,6 +930,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     members: wiredIdentity.members,
     aiSettings: aiSecrets.api,
     aiCredentials: aiSecrets.credentials,
+    secrets,
     buildInfo: () => buildInfo,
     translationEngines,
     github,

@@ -214,6 +214,41 @@ describe("luật import của Kho bí mật AI (068, D-1)", () => {
   });
 });
 
+describe("luật kernel bí mật (087, AC-8; L16)", () => {
+  const PORTS = ["shared/ports/secret-cipher.port.ts", "shared/ports/master-key-store.port.ts"];
+  const ADAPTER_DIR = "shared/infrastructure/secrets";
+  /** File của kernel bí mật: hai port, hàm AAD, adapter (kể cả test). */
+  const kernelFiles = codeFiles.map(rel).filter((p) => PORTS.includes(p) || /^shared\/seal-aad(\.test)?\.ts$/.test(p) || inDir(p, ADAPTER_DIR));
+  const read = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+  const nonTest = codeFiles.map(rel).filter((p) => !isTest(p));
+
+  it("L16 SecretCipher, MasterKeyStore chỉ khai báo ở shared/ports/; lớp cài chúng (không phải test, trừ FakeCipher) chỉ ở shared/infrastructure/secrets/", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+(SecretCipher|MasterKeyStore)\b|type\s+(SecretCipher|MasterKeyStore)\s*(<[^>]*>)?\s*=|class\s+(SecretCipher|MasterKeyStore)\b)/.test(read(p)));
+    expect(declared.sort()).toEqual([...PORTS].sort());
+    const impls = nonTest.flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\b(SecretCipher|MasterKeyStore)\b/g)].map((m) => ({ p, name: m[1] ?? "" })));
+    expect(impls.filter((i) => i.name !== "FakeCipher" && !inDir(i.p, ADAPTER_DIR)).map((i) => `${i.p}: ${i.name}`)).toEqual([]);
+    expect(impls.filter((i) => inDir(i.p, ADAPTER_DIR)).map((i) => i.name).sort()).toEqual(["AesGcmSecretCipher", "FileMasterKeyStore", "InMemoryMasterKeyStore"]);
+  });
+
+  it("L16 contexts/ai-secrets/ (không phải test) dùng port kernel; không còn port/adapter niêm phong riêng trong context nào", () => {
+    const importers = edges.filter((e) => inDir(e.from, "contexts/ai-secrets") && !isTest(e.from) && e.to === "shared/ports/secret-cipher.port.ts").map((e) => e.from);
+    expect(importers).toContain("contexts/ai-secrets/application/ai-secrets.ts");
+    const OLD = ["secret-cipher.port.ts", "master-key-store.port.ts", "aes-gcm-secret-cipher.ts", "file-master-key-store.ts", "in-memory-master-key-store.ts", "master-key-id.ts"];
+    expect(codeFiles.map(rel).filter((p) => !inDir(p, "shared") && OLD.includes(path.posix.basename(p)))).toEqual([]);
+  });
+
+  it("L16 kernel không biết loại bí mật nào: không file nào dưới shared/ chứa \"bt-ai\"; file kernel bí mật không nhắc tên context/tool", () => {
+    expect(kernelFiles.length).toBeGreaterThanOrEqual(9);
+    expect(walk(path.join(SRC, "shared")).map(rel).filter((p) => readFileSync(path.join(SRC, p), "utf8").includes("bt-ai"))).toEqual([]);
+    const names = [
+      ...readdirSync(path.join(SRC, "contexts")),
+      ...readdirSync(path.join(SRC, "tools")).flatMap((t) => [t, ...(existsSync(path.join(SRC, "tools", t, "contexts")) ? readdirSync(path.join(SRC, "tools", t, "contexts")) : [])]),
+    ];
+    expect(names).toEqual(expect.arrayContaining(["ai-secrets", "identity-access", "translator"]));
+    expect(kernelFiles.flatMap((p) => names.filter((n) => read(p).includes(n)).map((n) => `${p}: ${n}`))).toEqual([]);
+  });
+});
+
 describe("luật bộ chọn engine của job dịch (071)", () => {
   const DIR = "tools/translator/contexts/translation";
   const files = codeFiles.filter((f) => inDir(rel(f), DIR) && !isTest(rel(f)));
