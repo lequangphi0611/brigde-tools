@@ -3,7 +3,7 @@ import { Button } from "../../../shared/ui/Button.tsx";
 import { formatTime } from "../../../shared/lib/format-time.ts";
 import { InviteCallError, type InviteDto } from "./api.ts";
 import { copy } from "./invite-copy.ts";
-import { joinedLabel, projectLabel, rowActions, statusLabel, toolDisplayName } from "./invite-logic.ts";
+import { grantLine, joinedLabel, rowActions, statusLabel, toolDisplayName } from "./invite-logic.ts";
 import { tools as registry } from "../../tool-registry.ts";
 import { useCopy } from "./use-copy.ts";
 import { useStopInvite } from "./use-invites.ts";
@@ -48,7 +48,7 @@ export function InviteRow({ invite }: { readonly invite: InviteDto }) {
     });
   };
 
-  const summary = invite.tools.map((t) => `${toolDisplayName(registry, t.tool)} · ${(t.projects ?? []).map(projectLabel).join(", ")}`);
+  const summary = invite.tools.map((t) => grantLine(t, (id) => toolDisplayName(registry, id)));
   return (
     <li ref={rootRef} className={styles.row} data-testid="invite-row" data-status={invite.status} data-invite-id={String(invite.id)}>
       <span className={`${styles.badge} ${invite.status === "active" ? styles.active : styles.inactive} t-meta`}>{statusLabel(invite.status)}</span>

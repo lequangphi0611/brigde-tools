@@ -31,3 +31,25 @@ export function GrantPicker({ projects, selected, onToggle, testIdPrefix, disabl
     </div>
   );
 }
+
+export interface ToolGrantOptionProps {
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onToggle: (on: boolean) => void;
+  /** Tiền tố `data-testid`: `<tiền tố>-tool-option` (Link mời: `invite`, Thành viên: `member-access`). */
+  readonly testIdPrefix: string;
+  readonly tool: string;
+  readonly disabled?: boolean;
+}
+
+/** Ô chọn cấp cả một tool không chia theo project (`scope: "none"`, 088), cùng dáng lựa chọn của bộ chọn project. */
+export function ToolGrantOption({ label, checked, onToggle, testIdPrefix, tool, disabled = false }: ToolGrantOptionProps) {
+  return (
+    <div className={styles.options}>
+      <label className={styles.option} data-testid={`${testIdPrefix}-tool-option`} data-tool={tool}>
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onToggle(e.target.checked)} />
+        <span className="t-body">{label}</span>
+      </label>
+    </div>
+  );
+}
