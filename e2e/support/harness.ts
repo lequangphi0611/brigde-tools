@@ -102,6 +102,45 @@ export type JiraMyselfScript =
   | { token: string; notJira: true }
   | { token: string; unreachable: JiraUnreachable };
 
+/**
+ * Một worklog giả trên Jira (090 D-10). `started` là chuỗi dạng Jira (vd. `2026-12-11T09:00:00.000+0700`), 1–64 ký tự;
+ * `id` là chuỗi chữ số (vắng thì fake tự đánh số tăng dần); `timeSpentSeconds` nguyên 0–604800. `author` so với người
+ * đang dùng token (bảng `myself` của 089) theo `key`, thiếu `key` thì theo `name`.
+ */
+export interface JiraWorklogSeed {
+  id?: string;
+  author: { key?: string; name?: string };
+  started: string;
+  timeSpentSeconds: number;
+}
+/** Một ticket giả và mọi worklog (mọi tác giả) trên đó (090 D-10). `key` 1–255; `summary` ≤ 255 (vắng = Jira không trả summary). */
+export interface JiraIssueSeed {
+  key: string;
+  summary?: string;
+  worklogs: JiraWorklogSeed[];
+}
+/** Kết quả giới hạn của `listWorklogs` mà fake trả thẳng (090 D-10), cùng giá trị `kind` của `JiraWorklogRead`. */
+export type JiraWorklogLimit = "too_large" | "too_many_issues" | "too_many_worklogs" | "incomplete";
+/**
+ * Dữ liệu/kịch bản của `FakeJiraGateway.listWorklogs` cho **một token** (090 D-10), thay cho JQL search + `issue/{key}/worklog`
+ * của Jira thật. Đặt lại cùng token thì thay dữ liệu cũ của token đó; token khác giữ nguyên; mặc định (sau `reset`) rỗng.
+ * Token không có phản hồi `myself` dạng `user` → `unauthorized`.
+ * - `{ token, issues, jqlOffsetMinutes? }`: ticket ứng viên = có worklog của người đang dùng **và** có worklog (bất kỳ tác giả)
+ *   mà "ngày Jira" (ngày lịch của `started` theo `jqlOffsetMinutes`, mặc định 420, khoảng −720…840) nằm trong cửa sổ JQL;
+ *   fake trả mọi worklog (mọi tác giả) của ứng viên. Tối đa 100 ticket, 3000 worklog mỗi ticket.
+ * - `{ token, status }` (400–599): 401 → `unauthorized`, 403 → `forbidden`, còn lại → `http` với mã đó.
+ * - `{ token, redirect }` (300–399) → `redirect`. `{ token, notJira: true }` → `not_jira`.
+ * - `{ token, unreachable }` → `unreachable` với lý do đó. `{ token, limit }` → kết quả giới hạn đó.
+ * Token trong e2e luôn là chuỗi giả, không bao giờ là PAT thật.
+ */
+export type JiraWorklogsScript =
+  | { token: string; issues: JiraIssueSeed[]; jqlOffsetMinutes?: number }
+  | { token: string; status: number }
+  | { token: string; redirect: number }
+  | { token: string; notJira: true }
+  | { token: string; unreachable: JiraUnreachable }
+  | { token: string; limit: JiraWorklogLimit };
+
 /** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
 function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
   if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
@@ -322,6 +361,29 @@ export class Harness {
       throw new Error("GET /__test__/worklog-assistant/jira chưa có trường myselfCalls (harness 089 chưa có?)");
     }
     return myselfCalls;
+  }
+  /**
+   * 090 (D-10): đặt (thay) dữ liệu worklog hoặc kịch bản lỗi của `FakeJiraGateway.listWorklogs` cho một token; token khác giữ
+   * nguyên. Không xoá bộ đếm, không phát tín hiệu đẩy. `reset` làm dữ liệu của mọi token rỗng.
+   * Route chưa có hoặc body sai → throw (không nhầm với thành công).
+   */
+  async setJiraWorklogs(script: JiraWorklogsScript) {
+    const res = await this.api.post("/__test__/worklog-assistant/jira/worklogs", { data: script });
+    pushOk(res, "POST /__test__/worklog-assistant/jira/worklogs");
+  }
+  /**
+   * 090 (D-10): số lần app gọi `FakeJiraGateway.listWorklogs` (mọi token, mọi kết quả) từ lần `reset` gần nhất, đọc trường
+   * `worklogReads` của `GET /__test__/worklog-assistant/jira`. Không trả token, URL hay cửa sổ JQL. Route chưa có hoặc chưa có
+   * trường → throw.
+   */
+  async jiraWorklogReads(): Promise<number> {
+    const res = await this.api.get("/__test__/worklog-assistant/jira");
+    pushOk(res, "GET /__test__/worklog-assistant/jira");
+    const { worklogReads } = (await res.json()) as { worklogReads?: unknown };
+    if (typeof worklogReads !== "number") {
+      throw new Error("GET /__test__/worklog-assistant/jira chưa có trường worklogReads (harness 090 chưa có?)");
+    }
+    return worklogReads;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

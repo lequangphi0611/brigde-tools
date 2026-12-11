@@ -35,7 +35,8 @@
   "e2e/specs/072-provider-aware-diagnose.spec.ts": "51b2493876de99fdd6048ff42885d34755879208ef686a939c0c0ff9b516956a",
   "e2e/specs/083-members-row-height.spec.ts": "5d780804ed7f0a3305726f80a43b7b5cf0537bdede859e389abc0cd407c28f1d",
   "e2e/specs/084-bell-panel-clipped.spec.ts": "04fd0920b1e01140c2d480bd1a96c088a884a6ff433f6e955c2beb92e5787d05",
-  "e2e/specs/088-worklog-tool-shell.spec.ts": "25a486eccb7fd1da15f93638e0e934a8154c11fe57df6cae28d77dc8abb94bb0",
+  "e2e/specs/088-worklog-tool-shell.spec.ts": "6ef4a213c8c40a1a69f2d808da66fdcc93388997413b45dfe5a06900c0479526",
   "e2e/specs/089-jira-pat-identity-link.spec.ts": "1f4b2ab69200c6d830c7fb0313ee0e668753fcba8bf5c2977713e2d1b95eeb65",
+  "e2e/specs/090-my-worklogs-by-day.spec.ts": "0f8089f71af737e122cf1b11a3fa3e44a44a6a830a494b6170e3061c839d961e",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
