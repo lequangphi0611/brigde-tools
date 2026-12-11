@@ -18,7 +18,7 @@
 | 6 | 070 lệnh parity trên bộ mẫu | /feature | ✅ | 0dda176 |
 | 7 | 071 radio "API (LiteLLM)" / "Claude CLI" | /feature | ✅ | 8136cdf |
 | 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | ✅ | 293945d |
-| 9 | bugfix CSS 063 AC-4 (hàng bảng thành viên ≤ 64px; user đồng ý thêm 2026-12-11) | /bugfix | chờ | |
+| 9 | bugfix CSS 063 AC-4 (hàng bảng thành viên ≤ 64px; user đồng ý thêm 2026-12-11) → 083 | /bugfix | đang làm | |
 
 ## Hẹn kế
 Nghỉ 30 phút sau 072 (M) từ 2026-12-11 13:05Z, rồi làm mục 9 (bugfix CSS 063). Thread tự chờ bằng sleep trong shell (main chat không gửi được tin vào thread). Từ 2026-12-11 09:56Z user cho phép: lúc nghỉ 30 phút giữa story, main chat tự hẹn giờ nhắn thread "làm tiếp", không cần hỏi user.
