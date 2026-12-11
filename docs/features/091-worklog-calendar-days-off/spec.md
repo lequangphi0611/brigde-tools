@@ -80,7 +80,7 @@ Là một người dùng được cấp Worklog Assistant đã kết nối Jira 
 ### D-6. HTTP (`/api/worklog-assistant/*`, qua `createApiRouter`, `Cache-Control: no-store`)
 | Method + path | Metadata | Vào | Ra |
 |---|---|---|---|
-| `GET /calendar` | `read` | query strict: không khoá nào, hoặc đúng một trong `month=YYYY-MM` / `week=YYYY-MM-DD`, một lần | `200 WorklogCalendarDto` · `400 { error: "invalid_input" }` (khoá lạ, lặp, có cả `month` và `week`) · `400 { error: "invalid_period", today, maxDate }` · `409 { error: "jira_url_not_set" \| "not_connected" \| "needs_reentry" }` · `422 { error: "jira_read_failed", read: JiraReadFailureDto }` (DTO của 090) |
+| `GET /calendar` | `read` | query strict: không khoá nào, hoặc đúng một trong `month=YYYY-MM` / `week=YYYY-MM-DD`, một lần | `200 WorklogCalendarDto` · `400 { error: "invalid_input" }` (khoá lạ, lặp, có cả `month` và `week`) · `400 { error: "invalid_period", today, maxDate }` · `409 { error: "jira_url_not_set" \| "not_connected" \| "needs_reentry" }` · `422 { error: "jira_read_failed", read: JiraReadFailureDto, today, maxDate }` (DTO của 090; `today`, `maxDate` thêm ở GATE 2 để web dựng thanh kỳ và link "Xem theo tuần") |
 | `PUT /days-off/:date` | `self` | thân rỗng hoặc `{}` (khác → `400 invalid_input`) | `200 { date, dayOff: true }` · `400 { error: "invalid_date", today, maxDate }` · `400 { error: "not_a_workday" }` |
 | `DELETE /days-off/:date` | `self` | không thân | `200 { date, dayOff: false }` · `400` như trên |
 
@@ -469,3 +469,5 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 20 AC (14 e2e + 6 unit/harness), cần UI (trang Lịch worklog + link trên trang ngày, chờ designer), 15 câu hỏi mở kèm mặc định; **không re-lock** e2e đã khoá (Câu hỏi 1: không thêm mục nav); sửa ADR-0044 (mục "Bổ sung 091", Proposed); thêm thuật ngữ vào ubiquitous language; cập nhật `bounded-contexts/worklog.md`, `context-map.md` |
 | GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 15 câu hỏi mở (một story, đường cắt 091b = chế độ Tuần). Câu 1: không thêm mục nav, không re-lock e2e đã khoá. Câu 4: hôm nay không tính thiếu. Câu 15 đối chiếu sau deploy. Sửa AC-7 cho khớp bảng dữ liệu (tuần 07–13/12 có 1 ngày thiếu, tuần 30/11–06/12 có 4). |
+| 2 Design | 2026-12-11 | designer: canvas https://claude.ai/artifact/1Y4iSRqg4e4Hwd52y3Wss2 (15 artboard), mục UI trong spec; 12 điểm làm rõ, 7 phần thêm ngoài AC |
+| GATE 2 | 2026-12-11 | orchestrator duyệt theo quyền uỷ: nhận cả 12 điểm làm rõ và 7 phần thêm. Điểm 1 đổi API: 422 của `GET /calendar` mang thêm `today`, `maxDate` (đã ghi vào D-6). |
