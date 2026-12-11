@@ -92,7 +92,7 @@ export function AccessEditor({ member, onClose, onError }: AccessEditorProps) {
       <p className={`${styles.muted} t-meta`}>{copy.accessNoLogout}</p>
       {failed ? <p className={`${styles.error} t-meta`} role="alert" data-testid="member-access-error">{copy.accessFailed}</p> : null}
       <div className={styles.actions}>
-        <Button variant="primary" data-testid="member-access-save" disabled={save.isPending || catalog.isPending} aria-busy={save.isPending ? "true" : undefined} onClick={submit}>{copy.accessSave}</Button>
+        <Button variant="primary" data-testid="member-access-save" disabled={save.isPending || catalog.isPending || catalog.isError} aria-busy={save.isPending ? "true" : undefined} onClick={submit}>{copy.accessSave}</Button>
         <Button variant="secondary" data-testid="member-access-cancel" onClick={onClose}>{copy.cancel}</Button>
       </div>
     </Dialog>

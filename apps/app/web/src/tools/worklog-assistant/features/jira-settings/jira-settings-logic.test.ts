@@ -25,6 +25,7 @@ describe("088 AC-14 nút Kiểm tra", () => {
     expect(isUnsaved("  https://a.test  ", "https://a.test")).toBe(false);
     expect(isUnsaved("https://b.test", "https://a.test")).toBe(true);
     expect(isUnsaved("https://a.test", null)).toBe(true);
+    expect(isUnsaved("https://A.TEST:443/jira", "https://a.test/jira")).toBe(false);
   });
 });
 

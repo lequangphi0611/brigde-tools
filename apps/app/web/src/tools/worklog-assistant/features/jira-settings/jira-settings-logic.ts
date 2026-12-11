@@ -14,9 +14,16 @@ export function urlError(code: string, reason: string | undefined): { readonly r
 /** Nút Kiểm tra dùng địa chỉ trong ô: vô hiệu khi ô trống sau trim (UI không đi nhánh 409). */
 export const canCheck = (input: string): boolean => input.trim() !== "";
 
-const comparable = (url: string): string => url.trim().replace(/\/+$/, "");
+const comparable = (url: string): string => {
+  const t = url.trim();
+  try {
+    return new URL(t).href.replace(/\/+$/, "");
+  } catch {
+    return t.replace(/\/+$/, "");
+  }
+};
 
-/** Địa chỉ vừa kiểm tra khác địa chỉ đang lưu (so như server chuẩn hoá: trim, bỏ `/` cuối). */
+/** Địa chỉ vừa kiểm tra khác địa chỉ đang lưu (so như server chuẩn hoá: `URL.href` — host chữ thường, bỏ cổng mặc định — rồi bỏ `/` cuối). */
 export const isUnsaved = (checked: string, saved: string | null): boolean => saved === null || comparable(checked) !== comparable(saved);
 
 /** Kết quả hiện được: DTO của server, hoặc app không phản hồi. */
