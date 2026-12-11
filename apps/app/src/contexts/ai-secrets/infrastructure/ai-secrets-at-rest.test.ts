@@ -8,9 +8,9 @@ import { ControllableClock } from "../../../shared/testing/controllable-clock.ts
 import { DeleteAppAiKey, GetAiSettings, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "../application/ai-secrets.ts";
 import { SqliteSettingStore } from "../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import { AiProviderSetting } from "../application/ai-provider-setting.ts";
-import { AesGcmSecretCipher } from "./aes-gcm-secret-cipher.ts";
+import { AesGcmSecretCipher } from "../../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { baseUrlFingerprint } from "./base-url-fingerprint.ts";
-import { FileMasterKeyStore, MASTER_KEY_FILE_NAME } from "./file-master-key-store.ts";
+import { FileMasterKeyStore, MASTER_KEY_FILE_NAME } from "../../../shared/infrastructure/secrets/file-master-key-store.ts";
 import { SqliteAiSecretRepository } from "./sqlite-ai-secret-repository.ts";
 
 const TOKEN = "sk-test-0123456789abcdefWXYZ";

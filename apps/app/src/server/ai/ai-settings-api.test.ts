@@ -4,11 +4,11 @@ import { DeleteAppAiKey, GetAiSettings, ResolveAiCredential, SaveAiBaseUrl, Save
 import { GetAiProvider, SelectAiProvider } from "../../contexts/ai-secrets/application/ai-provider.ts";
 import { AiProviderSetting } from "../../contexts/ai-secrets/application/ai-provider-setting.ts";
 import { CheckAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
-import { MasterKeyStoreError, type MasterKeyStore } from "../../contexts/ai-secrets/application/master-key-store.port.ts";
-import { AesGcmSecretCipher } from "../../contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.ts";
+import { MasterKeyStoreError, type MasterKeyStore } from "../../shared/ports/master-key-store.port.ts";
+import { AesGcmSecretCipher } from "../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { baseUrlFingerprint } from "../../contexts/ai-secrets/infrastructure/base-url-fingerprint.ts";
 import { FakeAiGateway } from "../../contexts/ai-secrets/infrastructure/fake-ai-gateway.ts";
-import { InMemoryMasterKeyStore } from "../../contexts/ai-secrets/infrastructure/in-memory-master-key-store.ts";
+import { InMemoryMasterKeyStore } from "../../shared/infrastructure/secrets/in-memory-master-key-store.ts";
 import { SqliteAiSecretRepository } from "../../contexts/ai-secrets/infrastructure/sqlite-ai-secret-repository.ts";
 import { DEFAULT_SESSION_TOKEN } from "../../test-harness/identity.ts";
 import { createApp } from "../app.ts";

@@ -1,4 +1,4 @@
-import type { OpenFailure } from "./secret-cipher.port.ts";
+import type { OpenFailure } from "../../../shared/ports/secret-cipher.port.ts";
 import type { AiProviderId } from "../domain/ai-provider.ts";
 import type { CredentialUnavailable, SecretState } from "../domain/secret-state.ts";
 

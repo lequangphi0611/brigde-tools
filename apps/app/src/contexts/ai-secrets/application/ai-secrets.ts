@@ -6,8 +6,8 @@ import type { AiCredentialSource, ResolveCredentialResult } from "./ai-credentia
 import type { AiProviderSetting } from "./ai-provider-setting.ts";
 import type { AiSecretRepository } from "./ai-secret-repository.port.ts";
 import { aiSecretsLine } from "./ai-secrets-line.ts";
-import { MasterKeyStoreError } from "./master-key-store.port.ts";
-import type { OpenFailure, SealContext, SealOutcome, SecretCipher } from "./secret-cipher.port.ts";
+import { MasterKeyStoreError } from "../../../shared/ports/master-key-store.port.ts";
+import type { OpenFailure, SealContext, SealOutcome, SecretCipher, SecretKind } from "../../../shared/ports/secret-cipher.port.ts";
 
 export interface AiSecretsDeps {
   readonly repository: AiSecretRepository;
@@ -17,9 +17,16 @@ export interface AiSecretsDeps {
   readonly log: (line: string) => void;
 }
 
-export const BASE_URL_CONTEXT: SealContext = { field: "base_url", owner: APP_OWNER };
+/**
+ * Loại bí mật của Kho bí mật AI trong kernel (087, ADR-0043): không gian tên `ai`, AAD `bt-ai:v1:<field>:<owner>`
+ * giữ đúng byte 067 (khoá bằng fixture `infrastructure/testing/sealed-067.fixture.ts`).
+ */
+const AI_TOKEN: SecretKind = { namespace: "ai", field: "token" };
+const AI_BASE_URL: SecretKind = { namespace: "ai", field: "base_url" };
+
+export const BASE_URL_CONTEXT: SealContext = { kind: AI_BASE_URL, subject: APP_OWNER };
 /** Ngữ cảnh niêm phong token của một chủ (073 dùng lại). */
-export const tokenContext = (owner: AiKeyOwner): SealContext => ({ field: "token", owner });
+export const tokenContext = (owner: AiKeyOwner): SealContext => ({ kind: AI_TOKEN, subject: owner });
 
 export type BaseUrlRead =
   | { readonly state: "not_set" }

@@ -1,3 +1,5 @@
+import type { SealedSecret as KernelSealedSecret } from "../../../shared/ports/secret-cipher.port.ts";
+
 /** Key AI đã lưu (067, D-3/D-4): token (virtual key LiteLLM), model của key, kiểu header. Hàm thuần, không I/O. */
 
 /** `app` (key của app, 067) | `user:<id>` (key member, 073). */
@@ -11,8 +13,8 @@ export const DEFAULT_AI_AUTH_HEADER: AiAuthHeader = "bearer";
 
 export const isAiAuthHeader = (v: unknown): v is AiAuthHeader => v === "bearer" || v === "x-api-key";
 
-/** Chuỗi đã niêm phong `v1:<keyId>:<iv>:<ct>:<tag>`. */
-export type SealedSecret = string;
+/** Chuỗi đã niêm phong `v1:<keyId>:<iv>:<ct>:<tag>` (bí danh kiểu của kernel, 087). */
+export type SealedSecret = KernelSealedSecret;
 
 export interface StoredAiKey {
   readonly owner: AiKeyOwner;

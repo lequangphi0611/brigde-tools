@@ -3,10 +3,11 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SealContext } from "../../../shared/ports/secret-cipher.port.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { BASE_URL_CONTEXT, tokenContext } from "../application/ai-secrets.ts";
-import { AesGcmSecretCipher } from "./aes-gcm-secret-cipher.ts";
-import { FileMasterKeyStore, MASTER_KEY_FILE_NAME } from "./file-master-key-store.ts";
+import { AesGcmSecretCipher } from "../../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
+import { FileMasterKeyStore, MASTER_KEY_FILE_NAME } from "../../../shared/infrastructure/secrets/file-master-key-store.ts";
 import { SEALED_067_ENTRIES, SEALED_067_KEY_ID, SEALED_067_MASTER_KEY_FILE, type Sealed067Entry } from "./testing/sealed-067.fixture.ts";
 
 /** Ngữ cảnh AI của một mục fixture, dựng bằng đúng hàm mà Kho bí mật AI dùng. */
@@ -60,5 +61,30 @@ describe("087 tương thích dữ liệu niêm phong 067 (fixture sinh trước 
       d.setAuthTag(Buffer.from(tag, "base64url"));
       expect(Buffer.concat([d.update(Buffer.from(ct, "base64url")), d.final()]).toString("utf8"), e.name).toBe(e.plain);
     }
+  });
+
+  const TEST_A_USER7: SealContext = { kind: { namespace: "test-a", field: "secret" }, subject: "user:7" };
+
+  it("087 AC-3 chéo loại với AI: token AI chủ user:7 mở bằng loại test-a, và ngược lại, đều unreadable", () => {
+    const cipher = new AesGcmSecretCipher(store);
+    const aiUser7 = SEALED_067_ENTRIES.find((e) => e.name === "token user:7") as Sealed067Entry;
+    expect(cipher.open(aiUser7.sealed, TEST_A_USER7)).toEqual({ ok: false, reason: "unreadable" });
+    const other = cipher.seal(aiUser7.plain, TEST_A_USER7).sealed;
+    expect(cipher.open(other, tokenContext("user:7"))).toEqual({ ok: false, reason: "unreadable" });
+    expect(cipher.open(other, TEST_A_USER7)).toEqual({ ok: true, plain: aiUser7.plain });
+  });
+
+  it("087 AC-5 giá trị AI và loại test-a dùng chung một khoá chủ; mất khoá → cả hai missing; khoá mới → AI cũ mismatch", () => {
+    const cipher = new AesGcmSecretCipher(store);
+    const other = cipher.seal("pat-of-kind-a", TEST_A_USER7);
+    expect(other.masterKey).toEqual({ keyId: SEALED_067_KEY_ID, created: false, setAside: false });
+    expect(readdirSync(dir)).toEqual([MASTER_KEY_FILE_NAME]);
+    rmSync(path.join(dir, MASTER_KEY_FILE_NAME));
+    const ai = SEALED_067_ENTRIES[0] as Sealed067Entry;
+    expect(cipher.open(ai.sealed, contextOf(ai))).toEqual({ ok: false, reason: "master_key_missing" });
+    expect(cipher.open(other.sealed, TEST_A_USER7)).toEqual({ ok: false, reason: "master_key_missing" });
+    expect(cipher.seal("pat-of-kind-a-2", TEST_A_USER7).masterKey.created).toBe(true);
+    for (const e of SEALED_067_ENTRIES) expect(cipher.open(e.sealed, contextOf(e)), e.name).toEqual({ ok: false, reason: "master_key_mismatch" });
+    expect(readdirSync(dir)).toEqual([MASTER_KEY_FILE_NAME]);
   });
 });
