@@ -33,5 +33,6 @@
   "e2e/specs/068-ai-settings-page.spec.ts": "50fbb59b6a2774e47db204e9fba2f350d7a03a8cabf546ef0cf541a05755bd5f",
   "e2e/specs/071-ai-provider-switch.spec.ts": "9a3ad0660b209f9fd0fa084c6425c1b5420709f85c0b36012099737f55497c25",
   "e2e/specs/072-provider-aware-diagnose.spec.ts": "51b2493876de99fdd6048ff42885d34755879208ef686a939c0c0ff9b516956a",
+  "e2e/specs/083-members-row-height.spec.ts": "5d780804ed7f0a3305726f80a43b7b5cf0537bdede859e389abc0cd407c28f1d",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
