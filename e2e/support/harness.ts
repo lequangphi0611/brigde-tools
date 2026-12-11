@@ -53,6 +53,15 @@ export type AiGatewayScript =
   | { unreachable: AiGatewayUnreachable }
   | { badResponse: true };
 
+/** Provider của một lần gọi engine dịch (071 D-9), cùng giá trị `AiProviderId`. */
+export type TranslationProviderId = "claude-cli" | "anthropic-api";
+/** Một lần gọi engine dịch (lần trượt cache) ghi bởi `RecordingEngine` của nhánh fake (071 D-9). */
+export interface EngineCall {
+  provider: TranslationProviderId;
+  /** Model của key app với `anthropic-api`; `null` với `claude-cli`. */
+  model: string | null;
+}
+
 /** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
 function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
   if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
@@ -221,6 +230,17 @@ export class Harness {
     const res = await this.api.get("/__test__/ai-secrets/gateway");
     pushOk(res, "GET /__test__/ai-secrets/gateway");
     return res.json();
+  }
+  /**
+   * 071 (D-9): các lần gọi engine dịch từ lần `reset` gần nhất, theo thứ tự. Ghi khi engine được gọi (lần trượt
+   * cache; lần trúng cache không ghi), trước `hold` và trước lỗi nạp bằng `failTranslations` (lần gọi bị làm lỗi vẫn
+   * ghi). Credential không dùng được (`not_configured` trước khi gọi engine) không ghi. Không trả token hay URL.
+   * Route chưa có → throw (không nhầm với thành công).
+   */
+  async translatorEngineCalls(): Promise<EngineCall[]> {
+    const res = await this.api.get("/__test__/translator/engine-calls");
+    pushOk(res, "GET /__test__/translator/engine-calls");
+    return ((await res.json()) as { calls: EngineCall[] }).calls;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
