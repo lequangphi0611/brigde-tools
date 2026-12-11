@@ -1,6 +1,6 @@
 # ADR-0042: Provider dịch cấp app chọn theo từng lần chạy job; khoá cache theo provider + model
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-11
 - Liên quan: story 071 (`docs/features/071-ai-provider-switch/spec.md`), epic `docs/product/epics/claude-sdk-migration.md` (GATE 2: radio cấp app là cơ chế rollback; 11.6; G16), ADR-0009 (cache theo đoạn, `EngineVersion`), ADR-0012 (hàng đợi job, `not_configured` chờ không tốn lượt), ADR-0039 (port `AiProvider`), ADR-0040 (Kho bí mật AI, `AiCredentialSource`), ADR-0041 (provider `anthropic-api`)
 

@@ -16,12 +16,12 @@
 | 4 | 068 trang Cài đặt AI | /feature | ✅ | b3e2635 |
 | 5 | 069' provider `anthropic-api` | /feature | ✅ | 9e1a675 |
 | 6 | 070 lệnh parity trên bộ mẫu | /feature | ✅ | 0dda176 |
-| 7 | 071 radio "API (LiteLLM)" / "Claude CLI" | /feature | đang làm | |
+| 7 | 071 radio "API (LiteLLM)" / "Claude CLI" | /feature | ✅ | 8136cdf |
 | 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | chờ | |
 | 9 | bugfix CSS 063 AC-4 (hàng bảng thành viên ≤ 64px; user đồng ý thêm 2026-12-11) | /bugfix | chờ | |
 
 ## Hẹn kế
-(không có) — 071 đang làm từ 2026-12-11 (user nhắn làm tiếp lúc 09:40Z). Từ 2026-12-11 09:56Z user cho phép: lúc nghỉ 30 phút giữa story, main chat tự hẹn giờ nhắn thread "làm tiếp", không cần hỏi user.
+(không có) — 071 xong 2026-12-11 (cỡ M → nghỉ 30 phút; main chat tự hẹn giờ nhắn "làm tiếp"); mục kế: 072. Từ 2026-12-11 09:56Z user cho phép: lúc nghỉ 30 phút giữa story, main chat tự hẹn giờ nhắn thread "làm tiếp", không cần hỏi user.
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
@@ -37,6 +37,8 @@
 - 069: tự duyệt 11 câu hỏi mở theo mặc định (model trong `AiCredential`, lùi JSON qua prompt khi mọi 400 trừ hết hạn mức, `maxRetries` 0, `max_tokens` 16 384, timeout 300 s, 4 lý do lỗi mới `key_rejected`/`access_denied`/`rate_limited`/`unreachable`, ADR-0041 Accepted). Cần kiểm chứng trên LiteLLM thật ở 070/072: mã trả về khi hết budget, `max_tokens` 16 384 với model thật. Review APPROVE, đã sửa 1 should-fix + 4 nit.
 
 - 070: tự duyệt 12 câu hỏi mở theo mặc định (lệnh `translate-parity`, lớp `AiTranslator` dùng lại ở 071; credential chỉ từ kho key, không cờ/biến môi trường; báo cáo ở `<dataDir>/parity/<UTC>/`; chữ Nhật sót chỉ đếm; tối đa 100 mẫu; exit 0 khi chạy hết; không phán T1–T3; mở `app.db` chỉ đọc). Roadmap 070 sửa theo epic: cỡ M, phụ thuộc 069 + 067. Thêm một dòng điều hướng `translate-parity` trong `CLAUDE.md`. Review APPROVE, đã sửa 1 should-fix + 3 nit; Ctrl+C trên process thật chưa có test.
+
+- 071: tự duyệt 12 câu hỏi mở theo mặc định (setting `ai.provider` ở Kho bí mật AI; engine chọn theo từng lần chạy job kể cả thử lại; credential mất → job chờ `not_configured`, không tự về CLI; chặn xoá key khi đang dùng API; khoá cache API `anthropic-api:<model>`, CLI giữ nguyên, không migration; không dịch lại khi đổi provider; chọn radio là gửi ngay). GATE 2: canvas https://claude.ai/artifact/RJrXwjpZgFDgkNCWizVGXR, nhận 6 quyết định design. GATE 3: e2e 12 test khoá, CI đỏ trước rồi xanh 12/12. ADR-0042 Accepted. Không chụp được màn thật (không có trình duyệt). Review APPROVE, sửa 4 nit. Để lại cho 072: khối "Lần gọi gần nhất" (009) ghi cả lần chạy API mà chưa ghi provider.
 
 ## Việc user phải làm tay
 - 066 AC-17: `diagnose` + dịch thật một issue trên Windows sau deploy.
