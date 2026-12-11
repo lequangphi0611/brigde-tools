@@ -47,7 +47,7 @@ Cấu trúc backend theo tool (ADR-0028, từ story 028b); luật import đượ
 - Read model: `apps/app/src/tools/translator/queries/`.
 - Route `/api/*`: `apps/app/src/tools/translator/http/translator-api.ts` (`registerTranslatorApi`, `TranslatorApiDeps`), nối từ `apps/app/src/server/app.ts`; helper `apps/app/src/server/api-route.ts`.
 - Port và event của translator: `apps/app/src/tools/translator/shared/ports/{github-gateway,notifier}.port.ts`, `apps/app/src/tools/translator/shared/events/{tracking,translation}-events.ts`.
-- CLI riêng: `apps/app/src/tools/translator/cli/{github-check,translate-issue,toast-check}`.
+- CLI riêng: `apps/app/src/tools/translator/cli/{github-check,translate-issue,translate-parity,toast-check}`.
 - Migration: một chuỗi toàn app ở `apps/app/src/shared/infrastructure/sqlite/migrations/` (ADR-0008).
 
 ## Hệ ngoài và adapter
@@ -58,6 +58,7 @@ Mọi hệ ngoài đi qua port, domain không thấy JSON của GitHub hay stdou
 |---|---|---|---|
 | GitHub (GHES, `GH_HOST`) | `GitHubGateway` (`scanProject`, `fetchIssueDetails`, `describeProject`, `checkAccess`) | `GhCliGateway` ở `apps/app/src/tools/translator/contexts/tracking/infrastructure/gh-cli/` | 0010 |
 | Claude CLI | `Translator` (core-translate), `ClaudeCliProbe` | Provider `claude-cli` ở `packages/ai-core/src/infrastructure/claude-cli/` (`core-translate` re-export API cũ); không tự `spawn` claude chỗ khác | 0003, 0039 |
+| LiteLLM (Messages API) | `AiProvider` (AI core) | Provider `anthropic-api` ở `packages/ai-core/src/infrastructure/anthropic-api/`, lắp ở `composition-root.ts`; hiện chỉ lệnh `translate-parity` dùng (070), job dịch ở 071; credential từ Kho bí mật AI | 0039, 0041 |
 | Windows toast | `Notifier` | PowerShell WinRT ở `apps/app/src/tools/translator/contexts/notification/infrastructure/powershell-toast/` | 0005, 0016 |
 
 ## E2E và harness
@@ -68,6 +69,7 @@ Mọi hệ ngoài đi qua port, domain không thấy JSON của GitHub hay stdou
 ## Lệnh riêng
 
 - `pnpm -s translate-issue <file.json> [--config <path>] [--out <file>]`: dịch title+body của một issue (JSON xuất bằng `gh`) bằng `claude -p` thật, cache vào `app.db`, in dòng trạng thái cuối.
+- `pnpm -s translate-parity <thư mục mẫu> [--config <path>] [--out <thư mục>] [--model <tên>] [--max-tokens <1024-64000>]` (070): so parity hai provider trước khi bật radio "API (LiteLLM)" (071). Dịch từng file `*.json` ngay trong thư mục (tối đa 100, sắp theo tên; file khác bỏ qua) bằng cả `claude-cli` lẫn `anthropic-api`, tuần tự, mỗi mẫu CLI trước rồi API, cùng `AiTranslator` (cùng prompt, chia lô theo `maxInputChars`, kiểm tra chặt) và cùng `timeoutSeconds` của cấu hình CLI. Mỗi file mẫu xuất bằng `gh issue view <số> --repo <owner/repo> --json title,body,comments > <số>.json` (hoặc chỉ `title,body`); đoạn dịch `title`, `body`, `comment-1`…; trường khác bỏ qua. Key, base URL, model chỉ lấy từ Kho bí mật AI (chủ key `app`, đã nhập ở trang Cài đặt AI); không có cờ hay biến môi trường cho key/URL; `--model` thay model của key cho lần chạy này. Mở `<dataDir>/app.db` có sẵn **chỉ đọc** (không migrate, schema ≥ 19, chạy được khi service đang chạy; `APP_DATA_DIR` phải trỏ đúng `dataDir` của service), không tra/ghi cache, không tạo khoá chủ. Báo cáo: `report.json` (số liệu T1/T2/T3, lùi JSON qua prompt, `stop=max_tokens`, model báo về) + `side-by-side.txt` (BOM, nguồn và hai bản dịch cạnh nhau, dòng "Chấm" để điền tay) ở `<dataDir>/parity/<giờ UTC>/` hoặc `--out` (thư mục chưa có hoặc rỗng). **Báo cáo chứa nội dung issue: nhạy cảm như bộ mẫu, không commit, không gửi đi.** stdout chỉ có `Báo cáo: <thư mục>` và dòng `translate-parity OK|FAIL [<mã>] samples=… cliOk=… apiOk=… cliMsMed=… apiMsMed=… fallback=…`; exit 0 khi chạy hết (kể cả có mẫu lỗi), 2/1 cho lỗi đầu lệnh, Ctrl+C → báo cáo dở + `FAIL interrupted`, exit 130. Lệnh không phán đạt/không đạt (ngưỡng T1–T3 do admin chấm). Kiểm trên máy công ty: spec 070 mục "Cần kiểm chứng".
 - `pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên>] [--days <1-30>] [--max-details <1-200>] [--raw]`: cần `GH_HOST`; quét board Projects v2 + lấy chi tiết issue gần đây bằng `gh` thật, in một dòng số đếm (không ghi DB, không gọi Claude).
 - `pnpm -s toast-check [--port <n>]`: gửi một toast thử qua PowerShell thật (Windows), in `OK`/`FAIL`.
 - `pnpm start` (nhánh adapter thật): cần `GH_HOST` và `<dataDir>/config.json`. Khoá `project`/`projects` trong file là tuỳ chọn: thiếu thì poller nằm im (`[poll] IDLE no_project`) và `/` chuyển sang `/onboarding`. `config.json` đồng bộ vào bảng `tracked_project` mỗi lần khởi động (`SyncConfiguredProjects`, ADR-0021); project thêm từ UI ghi `source = app`. Kiểm: `docs/spikes/diagnose.md` mục "Kiểm poller".

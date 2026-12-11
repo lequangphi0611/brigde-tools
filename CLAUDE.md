@@ -44,7 +44,7 @@ pnpm diagnose                       # kiểm các điểm rủi ro trên máy Wi
 pnpm -s service <install|start|stop|restart|status|uninstall|deploy|rollback|user list|user reset-password>  # chạy nền (Windows): docs/operations/README.md
 ```
 
-Lệnh riêng của translator (`translate-issue`, `github-check`, `toast-check`): hướng dẫn tool translator. Chẩn đoán LiteLLM: `pnpm -s litellm-check` (`docs/spikes/litellm-messages-api.md`).
+Lệnh riêng của translator (`translate-issue`, `translate-parity`, `github-check`, `toast-check`): hướng dẫn tool translator. Chẩn đoán LiteLLM: `pnpm -s litellm-check` (`docs/spikes/litellm-messages-api.md`).
 
 ## Kiến trúc tổng và luật bắt buộc
 
