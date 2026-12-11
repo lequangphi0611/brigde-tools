@@ -1,6 +1,6 @@
 # 084 — Khung thông báo của chuông bị sidebar cắt, trông như nằm sau nội dung trang (bugfix)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (khung app, dùng chung)
 - Context: khung app (shell: sidebar + chuông 006b)
 - Cần UI: không
@@ -65,3 +65,5 @@ Không. Không ADR.
 | 2 Test tái hiện | 2026-12-11 | CI a118870: AC-1, AC-2 đỏ đúng lý do (khung x=199, sidebar phải 240; điểm giữa và phần ngoài sidebar trúng nội dung trang `form[open-issue-url]`, `content-vi`), AC-3, AC-4 xanh. Xác nhận chẩn đoán |
 | 3 Sửa | 2026-12-11 | orchestrator: `Bell.tsx` (đo nút chuông khi mở, biến CSS, nghe resize/scroll), `Bell.module.css` (≥ 900px `position: fixed`), `Sidebar.module.css` (≥ 900px `z-index: 1`) |
 | 4 Verify | 2026-12-11 | typecheck exit 0; unit 323 file / 3555 test xanh; build exit 0. Bỏ review: diff ~30 dòng CSS/JSX ở khung app, không đụng bảo mật, SQLite, hàng đợi, Claude CLI, toast. E2E chờ CI |
+| 4 Verify (CI) | 2026-12-11 | CI 1081d99 xanh toàn bộ, gồm e2e 084 AC-1…AC-4, 006b AC-A14, 049 |
+| 5 PR | 2026-12-11 | Gộp vào PR #36 theo lựa chọn của user ("Giữ 1 pr") |
