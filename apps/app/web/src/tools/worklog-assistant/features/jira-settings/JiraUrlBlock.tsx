@@ -34,6 +34,7 @@ export function JiraUrlBlock({ saved }: JiraUrlBlockProps) {
   const headingId = useId();
   const inputId = useId();
   const hintId = useId();
+  const changeHintId = useId();
   const errorId = useId();
   const busy = save.isPending || check.isPending;
   const state = saved.baseUrl === null ? "not_set" : "set";
@@ -105,10 +106,11 @@ export function JiraUrlBlock({ saved }: JiraUrlBlockProps) {
             autoComplete="off"
             spellCheck={false}
             aria-invalid={error !== null ? "true" : undefined}
-            aria-describedby={error !== null ? `${hintId} ${errorId}` : hintId}
+            aria-describedby={error !== null ? `${hintId} ${changeHintId} ${errorId}` : `${hintId} ${changeHintId}`}
             data-testid="worklog-jira-url-input"
           />
           <p id={hintId} className={`${styles.muted} t-meta`}>{copy.hint}</p>
+          <p id={changeHintId} className={`${styles.muted} t-meta`} data-testid="worklog-jira-url-change-hint">{copy.urlChangeHint}</p>
           {error !== null ? (
             <p id={errorId} className={`${styles.error} t-meta`} role="alert" data-testid="worklog-jira-url-error" data-reason={error.reason}>
               {error.message}

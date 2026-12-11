@@ -1,4 +1,4 @@
-import type { JiraServerCheck } from "./api.ts";
+import type { JiraLinkRow, JiraLinkTokenState, JiraServerCheck, RemoveLinkOutcome } from "./api.ts";
 import { copy } from "./jira-settings-copy.ts";
 
 /** Quyết định thuần của trang Cài đặt Jira (088): câu lỗi theo lý do, nút Kiểm tra, kết quả Kiểm tra. Component chỉ render. */
@@ -75,4 +75,42 @@ export function checkResultView(outcome: CheckOutcome, at: Date, unsaved: boolea
   if (outcome.kind === "http") attrs["data-status"] = String(outcome.status);
   if (outcome.kind === "unreachable") attrs["data-reason"] = outcome.reason;
   return { ...head, body: [text, ...(unsaved ? [copy.result.unsaved] : []), copy.result.at(hm(at))], attrs };
+}
+
+// ---- Liên kết Jira của thành viên (089 UI-2) ----
+
+export type LinksState = "loading" | "error" | "empty" | "list";
+
+/** `data-state` của khối Liên kết: chưa có dữ liệu → loading/error; có dữ liệu (kể cả khi tải lại nền lỗi) → empty/list. */
+export function linksState(rows: readonly JiraLinkRow[] | undefined, isError: boolean): LinksState {
+  if (rows === undefined) return isError ? "error" : "loading";
+  return rows.length === 0 ? "empty" : "list";
+}
+
+/** Hàng xếp theo username a→z (cùng tên thì theo id). Server xếp theo thời điểm liên kết. */
+export function sortLinks(rows: readonly JiraLinkRow[]): readonly JiraLinkRow[] {
+  return [...rows].sort((a, b) => (a.username < b.username ? -1 : a.username > b.username ? 1 : a.userId - b.userId));
+}
+
+/** Nhãn trạng thái token của một hàng: chữ + tone (trạng thái luôn có chữ). */
+export function linkTokenBadge(token: JiraLinkTokenState): { readonly tone: "ok" | "warning" | "neutral"; readonly text: string } {
+  const tone = token === "connected" ? "ok" : token === "needs_reentry" ? "warning" : "neutral";
+  return { tone, text: copy.links.tokenStates[token] };
+}
+
+/** Ô "Tài khoản Jira": displayName, hoặc chữ muted khi Jira không trả tên. */
+export function linkNameView(displayName: string | null): { readonly text: string; readonly empty: boolean } {
+  return displayName === null ? { text: copy.links.noDisplayName, empty: true } : { text: displayName, empty: false };
+}
+
+/** Tiêu đề + thân hộp Gỡ liên kết (displayName null → "đã liên kết"). */
+export function removeDialogText(row: Pick<JiraLinkRow, "username" | "displayName">): { readonly title: string; readonly body: string } {
+  const d = copy.links.removeDialog;
+  return { title: d.title(row.username), body: d.body(row.username, row.displayName ?? d.noDisplayName) };
+}
+
+/** Câu lỗi trong hộp gỡ (`data-error`): `link_not_found` có câu riêng, còn lại `failed`. Gỡ xong thì không có câu. */
+export function removeErrorView(outcome: RemoveLinkOutcome): { readonly error: "failed" | "link_not_found"; readonly message: string } | null {
+  if (outcome === "removed") return null;
+  return { error: outcome, message: copy.links.removeDialog.errors[outcome] };
 }

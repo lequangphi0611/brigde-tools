@@ -2,11 +2,15 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { copy } from "./jira-settings-copy.ts";
+import { JiraLinksBlock } from "./JiraLinksBlock.tsx";
 import { JiraUrlBlock } from "./JiraUrlBlock.tsx";
 import { useJiraSettings } from "./use-jira-settings.ts";
 import styles from "./JiraSettings.module.css";
 
-/** `/worklog-assistant/admin` (088 UI-2, chỉ admin): đặt, thay và kiểm tra địa chỉ Jira Server/DC. Mở trang không gọi Jira. */
+/**
+ * `/worklog-assistant/admin` (088 UI-2, chỉ admin): đặt, thay và kiểm tra địa chỉ Jira Server/DC; dưới đó khối "Liên kết Jira của
+ * thành viên" (089). Mở trang không gọi Jira.
+ */
 export function JiraSettingsPage() {
   const settings = useJiraSettings();
   const view = settings.data;
@@ -30,6 +34,7 @@ export function JiraSettingsPage() {
         ) : (
           <p className="t-meta" role="status" aria-busy="true" data-testid="worklog-jira-settings-loading">{copy.loading}</p>
         )}
+        <JiraLinksBlock />
       </div>
     </PageLayout>
   );

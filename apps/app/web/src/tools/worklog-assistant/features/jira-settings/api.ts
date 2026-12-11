@@ -58,3 +58,59 @@ async function send<T>(method: "PUT" | "POST", url: string, body: unknown): Prom
 
 export const putJiraBaseUrl = (baseUrl: string): Promise<JiraSettingsDto> => send("PUT", BASE, { baseUrl });
 export const postJiraCheck = (baseUrl: string): Promise<{ readonly result: JiraServerCheck }> => send("POST", `${BASE}/check`, { baseUrl });
+
+// ---- Liên kết Jira của thành viên (089 D-6, chỉ admin) ----
+
+export type JiraLinkTokenState = "connected" | "needs_reentry" | "not_connected";
+
+/** Một hàng của `GET …/admin/links` (khai báo lại từ server). Không `key`, không `name` Jira, không dạng che. */
+export interface JiraLinkRow {
+  readonly userId: number;
+  readonly username: string;
+  readonly displayName: string | null;
+  readonly linkedAt: string;
+  readonly token: JiraLinkTokenState;
+}
+
+export const jiraLinksQueryKey = ["worklog-assistant", "admin", "links"] as const;
+
+const LINKS = "/api/worklog-assistant/admin/links";
+const TOKEN_STATES: readonly string[] = ["connected", "needs_reentry", "not_connected"];
+
+/** JSON thô → danh sách hàng; hàng sai dạng bị bỏ, thân sai dạng → `null`. */
+export function parseJiraLinks(json: unknown): readonly JiraLinkRow[] | null {
+  const links = typeof json === "object" && json !== null ? (json as { links?: unknown }).links : undefined;
+  if (!Array.isArray(links)) return null;
+  return links.flatMap((raw: unknown): JiraLinkRow[] => {
+    if (typeof raw !== "object" || raw === null) return [];
+    const o = raw as Record<string, unknown>;
+    if (typeof o.userId !== "number" || typeof o.username !== "string" || typeof o.linkedAt !== "string") return [];
+    if (typeof o.token !== "string" || !TOKEN_STATES.includes(o.token)) return [];
+    return [{ userId: o.userId, username: o.username, displayName: typeof o.displayName === "string" ? o.displayName : null, linkedAt: o.linkedAt, token: o.token as JiraLinkTokenState }];
+  });
+}
+
+export const fetchJiraLinks = (signal?: AbortSignal): Promise<FetchResult<readonly JiraLinkRow[] | null>> => getJson(LINKS, signal, parseJiraLinks);
+
+export type RemoveLinkOutcome = "removed" | "link_not_found" | "failed";
+
+/** Ánh xạ phản hồi của `DELETE …/admin/links/:userId` (thuần): 200 → removed, 404 `link_not_found`, còn lại failed. */
+export function removeLinkOutcomeOf(status: number | null, json: unknown): RemoveLinkOutcome {
+  if (status === 200) return "removed";
+  const code = typeof json === "object" && json !== null ? (json as { error?: unknown }).error : undefined;
+  return status === 404 && code === "link_not_found" ? "link_not_found" : "failed";
+}
+
+/** `DELETE …/admin/links/:userId` (thân `{}`, JSON bắt buộc). Không ném. */
+export async function deleteJiraLink(userId: number): Promise<RemoveLinkOutcome> {
+  try {
+    const res = await fetch(`${LINKS}/${encodeURIComponent(String(userId))}`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: "{}",
+    });
+    return removeLinkOutcomeOf(res.status, await res.json().catch(() => null));
+  } catch {
+    return "failed";
+  }
+}

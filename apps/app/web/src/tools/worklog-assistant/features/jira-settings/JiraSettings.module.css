@@ -26,3 +26,17 @@
   .actions { flex-wrap: wrap; }
   .facts { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Khối "Liên kết Jira của thành viên" (089 UI-2): bảng gọn như bảng Thành viên, cuộn ngang trong hộp khi hẹp hơn 560px. */
+.tableScroll { overflow-x: auto; min-width: 0; }
+.table { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: collapse; }
+.cAccount { width: 20%; }
+.cJira { width: 30%; }
+.cLinkedAt { width: 16%; }
+.cToken { width: 16%; }
+.cActions { width: 18%; }
+.thead tr { border-bottom: 1px solid var(--border); }
+.thead th { text-align: left; padding: var(--space-2) var(--space-3); color: var(--ink-muted); font-weight: 500; }
+.row { border-bottom: 1px solid var(--border-subtle); }
+.cell { padding: var(--space-2) var(--space-3); vertical-align: middle; min-width: 0; overflow-wrap: anywhere; }
+.cellActions { text-align: right; }

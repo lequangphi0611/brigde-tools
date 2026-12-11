@@ -1,5 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchJiraSettings, jiraSettingsQueryKey, JiraSettingsCallError, postJiraCheck, putJiraBaseUrl, type JiraSettingsDto } from "./api.ts";
+import {
+  deleteJiraLink,
+  fetchJiraLinks,
+  fetchJiraSettings,
+  jiraLinksQueryKey,
+  jiraSettingsQueryKey,
+  JiraSettingsCallError,
+  postJiraCheck,
+  putJiraBaseUrl,
+  type JiraLinkRow,
+  type JiraSettingsDto,
+  type RemoveLinkOutcome,
+} from "./api.ts";
 import type { CheckOutcome } from "./jira-settings-logic.ts";
 
 /** Địa chỉ Jira đang lưu (`GET …/admin/jira`, chỉ admin); tải lại khi quay lại cửa sổ (mặc định của app). Mở trang không gọi Jira. */
@@ -39,6 +51,30 @@ export function useJiraCheck() {
         if (e instanceof JiraSettingsCallError && e.code === "invalid_jira_url") return { urlError: { code: e.code, reason: e.reason } };
         return { outcome: { kind: "app_error" } };
       }
+    },
+  });
+}
+
+/** Liên kết Jira của thành viên (`GET …/admin/links`, chỉ admin; trang này chỉ admin mở). Tải lại khi quay lại cửa sổ. */
+export function useJiraLinks() {
+  return useQuery({
+    queryKey: jiraLinksQueryKey,
+    queryFn: async ({ signal }): Promise<readonly JiraLinkRow[]> => {
+      const r = await fetchJiraLinks(signal);
+      if (r.kind !== "ok" || r.data === null) throw new Error("load failed");
+      return r.data;
+    },
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** Gỡ liên kết (`DELETE …/admin/links/:userId`, xoá luôn token của người đó). Không ném; xong thì tải lại query của tool (danh sách, kết nối). */
+export function useRemoveJiraLink() {
+  const client = useQueryClient();
+  return useMutation<RemoveLinkOutcome, never, number>({
+    mutationFn: (userId) => deleteJiraLink(userId),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: [jiraLinksQueryKey[0]] });
     },
   });
 }

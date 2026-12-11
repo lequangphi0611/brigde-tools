@@ -1,4 +1,4 @@
-/** Copy trang Cài đặt Jira (spec 088, mục UI, nguyên văn). */
+/** Copy trang Cài đặt Jira (spec 088, mục UI, nguyên văn; câu gợi ý đổi địa chỉ và khối Liên kết theo spec 089). */
 export const copy = {
   title: "Cài đặt Jira",
   intro: "Địa chỉ Jira Server/Data Center của công ty. Mọi thành viên dùng chung địa chỉ này khi kết nối Jira bằng token cá nhân. Chỉ admin thấy trang này.",
@@ -8,6 +8,8 @@ export const copy = {
   inputLabel: "Địa chỉ Jira",
   placeholder: "https://jira.congty.vn",
   hint: "Địa chỉ gốc của Jira, giữ đường dẫn ngữ cảnh nếu có (vd. https://jira.congty.vn/jira). Không thêm /rest/… vì app tự thêm.",
+  /** 089 D-5: câu gợi ý tĩnh dưới ô địa chỉ, luôn hiện. */
+  urlChangeHint: "Đổi địa chỉ thì mọi người phải nhập lại token Jira: app không gửi token đã lưu tới địa chỉ mới.",
   save: "Lưu địa chỉ",
   saving: "Đang lưu…",
   check: "Kiểm tra",
@@ -61,5 +63,29 @@ export const copy = {
     appErrorBody: "App không phản hồi. Kiểm tra app còn chạy rồi thử lại.",
     unsaved: "Địa chỉ vừa kiểm tra chưa được lưu.",
     at: (hm: string) => `Kiểm tra lúc ${hm}.`,
+  },
+  /** Khối "Liên kết Jira của thành viên" (089 UI-2). Không có token, dạng che, khoá hay username Jira. */
+  links: {
+    title: "Liên kết Jira của thành viên",
+    description: "Mỗi tài khoản app gắn với một tài khoản Jira ở lần kết nối đầu. Gỡ liên kết khi ai đó lỡ kết nối bằng token của người khác; người đó phải kết nối lại.",
+    columns: { account: "Tài khoản app", jira: "Tài khoản Jira", linkedAt: "Liên kết từ", token: "Token", actions: "Thao tác" },
+    noDisplayName: "Không có tên hiển thị",
+    tokenStates: { connected: "Đã kết nối", needs_reentry: "Cần nhập lại", not_connected: "Chưa có token" },
+    remove: "Gỡ liên kết",
+    removeLabel: (username: string) => `Gỡ liên kết của ${username}`,
+    empty: "Chưa ai kết nối Jira.",
+    loading: "Đang tải liên kết Jira…",
+    errorTitle: "Không tải được liên kết Jira",
+    errorBody: "Kiểm tra app còn chạy rồi thử lại.",
+    retry: "Thử lại",
+    removeDialog: {
+      title: (username: string) => `Gỡ liên kết Jira của ${username}?`,
+      body: (username: string, jira: string) =>
+        `Tài khoản app ${username} sẽ không còn gắn với tài khoản Jira ${jira}, và token đã lưu của người này cũng bị xoá. Người này phải kết nối Jira lại; lần lưu kế tiếp gắn với tài khoản Jira của token mới. Không hoàn tác được.`,
+      noDisplayName: "đã liên kết",
+      confirm: "Gỡ liên kết",
+      cancel: "Huỷ",
+      errors: { failed: "Không gỡ được liên kết, hãy thử lại.", link_not_found: "Liên kết này đã được gỡ trước đó. Danh sách đã tải lại." },
+    },
   },
 } as const;
