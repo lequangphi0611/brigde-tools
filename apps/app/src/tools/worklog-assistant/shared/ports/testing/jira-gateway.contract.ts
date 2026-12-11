@@ -330,7 +330,8 @@ export function runJiraWorklogsContract(name: string, options: JiraWorklogsContr
 
     it.each([
       ["khoá ticket sai dạng", { key: "abc-1", worklogs: [wl("1", CONTRACT_WORKLOG_ME, "2026-12-11T09:00:00.000+0700")] }],
-      ["started sai dạng", { key: "ABC-1", worklogs: [wl("1", CONTRACT_WORKLOG_ME, "2026-12-11T09:00:00.000")] }],
+      // Ticket vẫn là ứng viên nhờ worklog đúng; worklog sai dạng nằm trong danh sách worklog của ticket.
+      ["started sai dạng", { key: "ABC-1", worklogs: [wl("1", CONTRACT_WORKLOG_ME, "2026-12-11T09:00:00.000+0700"), wl("2", CONTRACT_OTHER, "2026-12-11T09:00:00.000")] }],
     ])("%s → not_jira", async (_name, issue) => {
       const { result } = await read({ issues: [issue] });
       expect(result.kind).toBe("not_jira");

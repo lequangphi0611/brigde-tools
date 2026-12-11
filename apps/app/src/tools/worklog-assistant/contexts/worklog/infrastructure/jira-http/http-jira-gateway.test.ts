@@ -1,10 +1,18 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import type { JiraBaseUrl, JiraPat, JiraServerProbe } from "../../../../shared/ports/jira-gateway.port.ts";
-import { runJiraGatewayContract, runJiraWhoAmIContract, type JiraContractScenario, type JiraMyselfContractScenario } from "../../../../shared/ports/testing/jira-gateway.contract.ts";
+import type { JiraBaseUrl, JiraPat, JiraServerProbe, JqlDate, JqlWindow } from "../../../../shared/ports/jira-gateway.port.ts";
+import {
+  CONTRACT_WORKLOG_ME,
+  runJiraGatewayContract,
+  runJiraWhoAmIContract,
+  runJiraWorklogsContract,
+  type ContractIssue,
+  type JiraContractScenario,
+  type JiraMyselfContractScenario,
+} from "../../../../shared/ports/testing/jira-gateway.contract.ts";
 import { parseJiraBaseUrl } from "../../domain/jira-base-url.ts";
-import { HttpJiraGateway, JIRA_MAX_BODY_BYTES } from "./http-jira-gateway.ts";
+import { HttpJiraGateway, JIRA_MAX_BODY_BYTES, JIRA_SEARCH_MAX_BODY_BYTES, JIRA_WORKLOG_MAX_BODY_BYTES } from "./http-jira-gateway.ts";
 
 interface Seen {
   readonly method: string;
@@ -418,5 +426,365 @@ describe("HttpJiraGateway.whoAmI (089 D-2, AC-19, ADR-0044 bổ sung 089)", () =
       ["/rest/api/2/myself", `Bearer ${PAT}`],
       ["/rest/api/2/serverInfo", null],
     ]);
+  });
+});
+
+// ---- 090: listWorklogs (GET /rest/api/2/search + /rest/api/2/issue/{key}/worklog, Bearer PAT) ----
+
+interface SimOptions {
+  /** Token hợp lệ và người dùng Jira của nó (`currentUser()`). */
+  readonly token: string;
+  readonly me: { readonly key: string; readonly name: string };
+  readonly issues: readonly ContractIssue[];
+  /** Múi giờ hồ sơ Jira của `worklogDate` (phút); mặc định 420. */
+  readonly jqlOffsetMinutes?: number;
+  /** Số worklog Jira trả mỗi trang (Jira có thể giới hạn `maxResults`); mặc định theo `maxResults` của request. */
+  readonly pageSize?: number;
+  /** Jira bỏ qua `startAt`/`maxResults`: luôn trả mọi worklog từ 0 (có `startAt: 0`). */
+  readonly ignorePaging?: boolean;
+  /** Ghi đè trả lời cho một request (trả `true` khi đã trả lời). */
+  readonly override?: (req: http.IncomingMessage, res: http.ServerResponse, n: number) => boolean;
+  readonly delayMs?: number;
+}
+
+const JQL_RE = /^worklogAuthor = currentUser\(\) AND worklogDate >= "(\d{4}-\d{2}-\d{2})" AND worklogDate <= "(\d{4}-\d{2}-\d{2})"$/;
+const dayAt = (started: string, offset: number) => {
+  const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?)(Z|[+-]\d{2}:?\d{2})$/.exec(started);
+  if (!m) return "invalid";
+  const iso = `${m[1]}${m[2] === "Z" ? "Z" : `${m[2]!.slice(0, 3)}:${m[2]!.slice(-2)}`}`;
+  return new Date(Date.parse(iso) + offset * 60_000).toISOString().slice(0, 10);
+};
+const authored = (a: ContractIssue["worklogs"][number]["author"], me: SimOptions["me"]) => (a.key !== undefined ? a.key === me.key : a.name === me.name);
+
+/** Jira giả bằng `node:http`: JQL cố định của adapter, `currentUser()` theo Bearer, phân trang worklog; thân có trường thừa như Jira thật. */
+function jiraSimulator(o: SimOptions): (req: http.IncomingMessage, res: http.ServerResponse) => void {
+  let n = 0;
+  const respond = (req: http.IncomingMessage, res: http.ServerResponse) => {
+    n++;
+    if (o.override?.(req, res, n)) return;
+    if (req.headers.authorization !== `Bearer ${o.token}`) return json(res, 401, { message: "Client must be authenticated" });
+    const url = new URL(req.url ?? "/", "http://x");
+    if (url.pathname.endsWith("/rest/api/2/search")) {
+      const m = JQL_RE.exec(url.searchParams.get("jql") ?? "");
+      if (!m) return json(res, 400, { errorMessages: ["bad jql"] });
+      const [from, to] = [m[1]!, m[2]!];
+      const offset = o.jqlOffsetMinutes ?? 420;
+      const hits = o.issues.filter((i) => i.worklogs.some((w) => authored(w.author, o.me)) && i.worklogs.some((w) => dayAt(w.started, offset) >= from && dayAt(w.started, offset) <= to));
+      const max = Number(url.searchParams.get("maxResults"));
+      return json(res, 200, {
+        expand: "names,schema",
+        startAt: 0,
+        maxResults: max,
+        total: hits.length,
+        issues: hits.slice(0, max).map((i, idx) => ({ id: String(10000 + idx), self: `http://jira.internal/rest/api/2/issue/${i.key}`, key: i.key, fields: i.summary !== undefined ? { summary: i.summary } : {} })),
+      });
+    }
+    const wm = /\/rest\/api\/2\/issue\/([^/]+)\/worklog$/.exec(url.pathname);
+    const issue = wm ? o.issues.find((i) => i.key === wm[1]) : undefined;
+    if (!issue) return json(res, 404, { errorMessages: ["Issue Does Not Exist"] });
+    const all = issue.worklogs.map((w) => ({
+      self: `http://jira.internal/rest/api/2/issue/${issue.key}/worklog/${w.id}`,
+      author: { self: "http://jira.internal/u", ...w.author, displayName: "Someone", emailAddress: "someone@corp-test.local", avatarUrls: { "48x48": "http://jira.internal/a.png" } },
+      updateAuthor: { key: "JIRAUSER1", name: "admin" },
+      comment: "secret worklog comment",
+      created: w.started,
+      updated: w.started,
+      started: w.started,
+      timeSpent: "1h",
+      timeSpentSeconds: w.timeSpentSeconds,
+      id: w.id,
+      issueId: "10000",
+    }));
+    if (o.ignorePaging) return json(res, 200, { startAt: 0, maxResults: all.length, total: all.length, worklogs: all });
+    const startAt = Number(url.searchParams.get("startAt"));
+    const size = Math.min(o.pageSize ?? Number.MAX_SAFE_INTEGER, Number(url.searchParams.get("maxResults")));
+    return json(res, 200, { startAt, maxResults: size, total: all.length, worklogs: all.slice(startAt, startAt + size) });
+  };
+  return (req, res) => {
+    if (o.delayMs) setTimeout(() => respond(req, res), o.delayMs);
+    else respond(req, res);
+  };
+}
+
+const WINDOW11: JqlWindow = { from: "2026-12-10" as JqlDate, to: "2026-12-12" as JqlDate };
+const ME = CONTRACT_WORKLOG_ME;
+const wlog = (id: string, started = "2026-12-11T09:00:00.000+0700", author: { key?: string; name?: string } = ME, timeSpentSeconds = 60) => ({ id, author, started, timeSpentSeconds });
+
+runJiraWorklogsContract("HttpJiraGateway (server node:http cục bộ)", {
+  unreachable: ["refused", "dns", "timeout"],
+  timeoutMs: 1_500,
+  create: async (scenario) => {
+    const gateway = new HttpJiraGateway();
+    if ("unreachable" in scenario) {
+      if (scenario.unreachable === "refused") return { gateway, baseUrl: base(`http://127.0.0.1:${await closedPort()}/jira`), token: PAT, calls: () => 0 };
+      if (scenario.unreachable === "dns") return { gateway, baseUrl: base("http://jira.nonexistent.invalid/jira"), token: PAT, calls: () => 0 };
+      const hang = await listen(() => {});
+      return { gateway, baseUrl: base(`http://127.0.0.1:${hang.port}/jira`), token: PAT, calls: () => hang.seen.length };
+    }
+    let url = "";
+    const handler = "issues" in scenario ? jiraSimulator({ token: PAT, me: ME, issues: scenario.issues }) : handlerFor(scenario as JiraContractScenario, () => url);
+    const s = await listen(handler);
+    url = `http://127.0.0.1:${s.port}/jira`;
+    return { gateway, baseUrl: base(url), token: PAT, calls: () => s.seen.length };
+  },
+});
+
+describe("HttpJiraGateway.listWorklogs (090 D-4, AC-16, ADR-0044 bổ sung 090)", () => {
+  const opts = { timeoutMs: 30_000 };
+  async function sim(o: Omit<SimOptions, "token" | "me">) {
+    const s = await listen(jiraSimulator({ token: PAT, me: ME, ...o }));
+    return { s, baseUrl: base(`http://127.0.0.1:${s.port}/jira`) };
+  }
+
+  it("search đúng JQL (cửa sổ ±1 ngày), fields=summary, startAt=0, maxResults=50; worklog từng ticket startAt/maxResults=1000; Bearer, không Cookie", async () => {
+    const { s, baseUrl } = await sim({ issues: [{ key: "ABC-1", summary: "S", worklogs: [wlog("1")] }, { key: "OPS-7", worklogs: [wlog("2")] }] });
+    const r = await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts);
+    expect(r).toMatchObject({ kind: "ok", issues: 2, requests: 3 });
+    expect(s.seen.map((x) => x.method)).toEqual(["GET", "GET", "GET"]);
+    const search = new URL(s.seen[0]!.url, "http://x");
+    expect(search.pathname).toBe("/jira/rest/api/2/search");
+    expect([...search.searchParams.keys()]).toEqual(["jql", "fields", "startAt", "maxResults"]);
+    expect(search.searchParams.get("jql")).toBe('worklogAuthor = currentUser() AND worklogDate >= "2026-12-10" AND worklogDate <= "2026-12-12"');
+    expect([search.searchParams.get("fields"), search.searchParams.get("startAt"), search.searchParams.get("maxResults")]).toEqual(["summary", "0", "50"]);
+    expect(s.seen.slice(1).map((x) => x.url)).toEqual(["/jira/rest/api/2/issue/ABC-1/worklog?startAt=0&maxResults=1000", "/jira/rest/api/2/issue/OPS-7/worklog?startAt=0&maxResults=1000"]);
+    for (const req of s.seen) {
+      expect(req.headers["authorization"]).toBe(`Bearer ${PAT}`);
+      expect(req.headers["accept"]).toBe("application/json");
+      expect(req.headers["cookie"]).toBeUndefined();
+    }
+  });
+
+  it("tuần tự: không bao giờ hai request cùng lúc", async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const inner = jiraSimulator({ token: PAT, me: ME, issues: Array.from({ length: 5 }, (_, i) => ({ key: `ABC-${i + 1}`, worklogs: [wlog(String(i + 1))] })) });
+    const s = await listen((req, res) => {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      res.on("finish", () => inFlight--);
+      setTimeout(() => inner(req, res), 20);
+    });
+    expect(await new HttpJiraGateway().listWorklogs(base(`http://127.0.0.1:${s.port}`), PAT, WINDOW11, opts)).toMatchObject({ kind: "ok", issues: 5, requests: 6 });
+    expect(maxInFlight).toBe(1);
+  });
+
+  it("Jira trả hết một lần (bỏ qua maxResults) → một request mỗi ticket; trường thừa (comment, email, avatar, self) không đi ra", async () => {
+    const many = Array.from({ length: 1500 }, (_, i) => wlog(String(i + 1), "2026-12-11T09:00:00.000+0700", i % 2 ? { key: "JIRAUSER10102", name: "an" } : ME));
+    const { s, baseUrl } = await sim({ issues: [{ key: "OPS-7", worklogs: many }], ignorePaging: true });
+    const r = await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts);
+    expect(r).toMatchObject({ kind: "ok", issues: 1, requests: 2 });
+    expect(r.kind === "ok" ? r.worklogs.length : 0).toBe(1500);
+    expect(s.seen).toHaveLength(2);
+    expect(JSON.stringify(r)).not.toMatch(/secret worklog comment|corp-test|jira\.internal|avatar|updateAuthor|displayName/);
+  });
+
+  it("Jira phân trang (trang 2 worklog) → đọc đủ mọi trang với startAt tăng dần", async () => {
+    const { s, baseUrl } = await sim({ issues: [{ key: "ABC-1", worklogs: [wlog("1"), wlog("2"), wlog("3"), wlog("4"), wlog("5")] }], pageSize: 2 });
+    const r = await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts);
+    expect(r).toMatchObject({ kind: "ok", issues: 1, requests: 4 });
+    expect(r.kind === "ok" ? r.worklogs.map((w) => w.id) : []).toEqual(["1", "2", "3", "4", "5"]);
+    expect(s.seen.slice(1).map((x) => new URL(x.url, "http://x").searchParams.get("startAt"))).toEqual(["0", "2", "4"]);
+  });
+
+  it("cần trang thứ 6 → too_many_worklogs (5 trang đã đọc)", async () => {
+    const { s, baseUrl } = await sim({ issues: [{ key: "ABC-1", worklogs: Array.from({ length: 6 }, (_, i) => wlog(String(i + 1))) }], pageSize: 1 });
+    expect(await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "too_many_worklogs", requests: 6 });
+    expect(s.seen).toHaveLength(6);
+    const five = await sim({ issues: [{ key: "ABC-1", worklogs: Array.from({ length: 5 }, (_, i) => wlog(String(i + 1))) }], pageSize: 1 });
+    expect(await new HttpJiraGateway().listWorklogs(five.baseUrl, PAT, WINDOW11, opts)).toMatchObject({ kind: "ok", requests: 6 });
+  });
+
+  it("startAt trả về khác startAt gửi (Jira bỏ qua phân trang) → incomplete", async () => {
+    const { baseUrl } = await sim({
+      issues: [{ key: "ABC-1", worklogs: [wlog("1"), wlog("2"), wlog("3")] }],
+      override: (req, res, n) => {
+        if (n === 1 || !req.url?.includes("startAt=2")) return false;
+        json(res, 200, { startAt: 0, maxResults: 2, total: 3, worklogs: [wlog("1"), wlog("2")] });
+        return true;
+      },
+      pageSize: 2,
+    });
+    expect(await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 3 });
+  });
+
+  it("trang rỗng trước khi đủ total → incomplete", async () => {
+    const { baseUrl } = await sim({
+      issues: [{ key: "ABC-1", worklogs: [wlog("1")] }],
+      override: (req, res) => {
+        if (!req.url?.includes("/worklog")) return false;
+        json(res, 200, { startAt: Number(new URL(req.url, "http://x").searchParams.get("startAt")), maxResults: 1000, total: 3, worklogs: req.url.includes("startAt=0") ? [wlog("1")] : [] });
+        return true;
+      },
+    });
+    expect(await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 3 });
+  });
+
+  it("search total 51 → too_many_issues, không request worklog nào; issues ít hơn total → incomplete; total 0 → ok rỗng, 1 request", async () => {
+    const issues = Array.from({ length: 51 }, (_, i) => ({ key: `ABC-${i + 1}`, worklogs: [wlog(String(i + 1))] }));
+    const big = await sim({ issues });
+    expect(await new HttpJiraGateway().listWorklogs(big.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "too_many_issues", requests: 1 });
+    expect(big.s.seen).toHaveLength(1);
+    const short = await listen((_req, res) => json(res, 200, { startAt: 0, maxResults: 50, total: 3, issues: [{ key: "ABC-1" }, { key: "ABC-2" }] }));
+    expect(await new HttpJiraGateway().listWorklogs(base(`http://127.0.0.1:${short.port}`), PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 1 });
+    const none = await sim({ issues: [] });
+    expect(await new HttpJiraGateway().listWorklogs(none.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "ok", issues: 0, worklogs: [], requests: 1 });
+  });
+
+  it(`thân search > ${JIRA_SEARCH_MAX_BODY_BYTES} byte hoặc trang worklog > ${JIRA_WORKLOG_MAX_BODY_BYTES} byte → too_large`, async () => {
+    const searchBig = await listen((_req, res) => json(res, 200, { total: 0, issues: [], pad: "x".repeat(JIRA_SEARCH_MAX_BODY_BYTES) }));
+    expect(await new HttpJiraGateway().listWorklogs(base(`http://127.0.0.1:${searchBig.port}`), PAT, WINDOW11, opts)).toEqual({ kind: "too_large", requests: 1 });
+    const { baseUrl } = await sim({
+      issues: [{ key: "ABC-1", worklogs: [wlog("1")] }],
+      override: (req, res) => {
+        if (!req.url?.includes("/worklog")) return false;
+        res.writeHead(200, { "content-type": "application/json" });
+        res.write('{"startAt":0,"total":1,"pad":"');
+        res.end(`${"x".repeat(JIRA_WORKLOG_MAX_BODY_BYTES)}","worklogs":[]}`);
+        return true;
+      },
+    });
+    expect(await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "too_large", requests: 2 });
+  });
+
+  it("thân search 2 MiB > 64 KiB nhưng vừa 1 MiB → ok (giới hạn theo endpoint)", async () => {
+    const s = await listen((_req, res) => json(res, 200, { total: 0, issues: [], pad: "x".repeat(200 * 1024) }));
+    expect(await new HttpJiraGateway().listWorklogs(base(`http://127.0.0.1:${s.port}`), PAT, WINDOW11, opts)).toEqual({ kind: "ok", issues: 0, worklogs: [], requests: 1 });
+  });
+
+  it.each([
+    ["search không phải JSON", (res: http.ServerResponse) => (res.writeHead(200, { "content-type": "text/html" }), res.end("<html>login</html>"))],
+    ["search thiếu total", (res: http.ServerResponse) => json(res, 200, { issues: [] })],
+    ["search total âm", (res: http.ServerResponse) => json(res, 200, { total: -1, issues: [] })],
+    ["search issues không phải mảng", (res: http.ServerResponse) => json(res, 200, { total: 0, issues: {} })],
+    ["search issues nhiều hơn total", (res: http.ServerResponse) => json(res, 200, { total: 0, issues: [{ key: "ABC-1" }] })],
+    ["search key sai dạng", (res: http.ServerResponse) => json(res, 200, { total: 1, issues: [{ key: "../x-1" }] })],
+    ["search thiếu key", (res: http.ServerResponse) => json(res, 200, { total: 1, issues: [{ id: "1" }] })],
+    ["search key trùng", (res: http.ServerResponse) => json(res, 200, { total: 2, issues: [{ key: "ABC-1" }, { key: "ABC-1" }] })],
+  ])("%s → not_jira, không request worklog nào", async (_name, respond) => {
+    const s = await listen((_req, res) => respond(res));
+    expect(await new HttpJiraGateway().listWorklogs(base(`http://127.0.0.1:${s.port}`), PAT, WINDOW11, opts)).toEqual({ kind: "not_jira", requests: 1 });
+    expect(s.seen).toHaveLength(1);
+  });
+
+  it.each([
+    ["started sai dạng", { ...wlog("1"), started: "2026-12-11 09:00" }],
+    ["started thiếu offset", { ...wlog("1"), started: "2026-12-11T09:00:00.000" }],
+    ["timeSpentSeconds chuỗi", { ...wlog("1"), timeSpentSeconds: "60" }],
+    ["id chữ", { ...wlog("1"), id: "x" }],
+  ])("worklog %s → not_jira", async (_name, bad) => {
+    const s = await listen((req, res) =>
+      req.url?.includes("/search") ? json(res, 200, { total: 1, issues: [{ key: "ABC-1" }] }) : json(res, 200, { startAt: 0, total: 2, worklogs: [wlog("2"), bad] }),
+    );
+    expect(await new HttpJiraGateway().listWorklogs(base(`http://127.0.0.1:${s.port}`), PAT, WINDOW11, opts)).toEqual({ kind: "not_jira", requests: 2 });
+  });
+
+  it("worklog không có startAt (Jira cũ) → chấp nhận; startAt không phải số → not_jira", async () => {
+    const ok = await listen((req, res) => (req.url?.includes("/search") ? json(res, 200, { total: 1, issues: [{ key: "ABC-1" }] }) : json(res, 200, { total: 1, worklogs: [wlog("1")] })));
+    expect(await new HttpJiraGateway().listWorklogs(base(`http://127.0.0.1:${ok.port}`), PAT, WINDOW11, opts)).toMatchObject({ kind: "ok", issues: 1, requests: 2 });
+    const bad = await listen((req, res) => (req.url?.includes("/search") ? json(res, 200, { total: 1, issues: [{ key: "ABC-1" }] }) : json(res, 200, { startAt: "0", total: 1, worklogs: [wlog("1")] })));
+    expect(await new HttpJiraGateway().listWorklogs(base(`http://127.0.0.1:${bad.port}`), PAT, WINDOW11, opts)).toEqual({ kind: "not_jira", requests: 2 });
+  });
+
+  it("401 ở search hoặc ở worklog → unauthorized và dừng ngay; 403 → forbidden", async () => {
+    const issues = [{ key: "ABC-1", worklogs: [wlog("1")] }, { key: "ABC-2", worklogs: [wlog("2")] }];
+    const atSearch = await sim({ issues, override: (_req, res, n) => (n === 1 ? (json(res, 401, {}), true) : false) });
+    expect(await new HttpJiraGateway().listWorklogs(atSearch.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "unauthorized", requests: 1 });
+    expect(atSearch.s.seen).toHaveLength(1);
+    const atWorklog = await sim({ issues, override: (_req, res, n) => (n === 2 ? (json(res, 401, {}), true) : false) });
+    expect(await new HttpJiraGateway().listWorklogs(atWorklog.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "unauthorized", requests: 2 });
+    expect(atWorklog.s.seen).toHaveLength(2);
+    const forbidden = await sim({ issues, override: (_req, res, n) => (n === 3 ? (json(res, 403, {}), true) : false) });
+    expect(await new HttpJiraGateway().listWorklogs(forbidden.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "forbidden", requests: 3 });
+    const notFound = await sim({ issues, override: (_req, res, n) => (n === 2 ? (json(res, 404, {}), true) : false) });
+    expect(await new HttpJiraGateway().listWorklogs(notFound.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "http", status: 404, requests: 2 });
+  });
+
+  it("302 sang origin khác (ở search hoặc ở worklog) → redirect; origin kia không nhận request nào", async () => {
+    const other = await listen((_req, res) => json(res, 200, { total: 0, issues: [] }));
+    const redirectAt = (at: number) =>
+      sim({
+        issues: [{ key: "ABC-1", worklogs: [wlog("1")] }],
+        override: (_req, res, n) => {
+          if (n !== at) return false;
+          res.writeHead(302, { location: `http://127.0.0.1:${other.port}/rest/api/2/search` });
+          res.end();
+          return true;
+        },
+      });
+    for (const at of [1, 2]) {
+      const { baseUrl } = await redirectAt(at);
+      expect(await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "redirect", status: 302, requests: at });
+    }
+    expect(other.seen).toHaveLength(0);
+  });
+
+  it("vượt hạn tổng (timeoutMs) → unreachable timeout; không gửi thêm request sau hạn; requests đếm đúng", async () => {
+    const issues = Array.from({ length: 5 }, (_, i) => ({ key: `ABC-${i + 1}`, worklogs: [wlog(String(i + 1))] }));
+    const { s, baseUrl } = await sim({ issues, delayMs: 150 });
+    const started = Date.now();
+    const r = await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, { timeoutMs: 400 });
+    expect(r).toMatchObject({ kind: "unreachable", reason: "timeout" });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(r.requests).toBe(3);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(s.seen).toHaveLength(3);
+  });
+
+  it("một request quá giới hạn mỗi request (10 giây) → unreachable timeout dù hạn tổng còn", async () => {
+    const { baseUrl } = await sim({ issues: [{ key: "ABC-1", worklogs: [wlog("1")] }], override: (req) => req.url?.includes("/worklog") === true }); // worklog treo
+    const r = await new HttpJiraGateway({ worklogRequestTimeoutMs: 200 }).listWorklogs(baseUrl, PAT, WINDOW11, { timeoutMs: 30_000 });
+    expect(r).toEqual({ kind: "unreachable", reason: "timeout", requests: 2 });
+  });
+
+  it("signal của người gọi bị huỷ → unreachable timeout ngay", async () => {
+    const { baseUrl } = await sim({ issues: [], override: () => true }); // không bao giờ trả lời
+    const ac = new AbortController();
+    const p = new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, { timeoutMs: 30_000, signal: ac.signal });
+    setTimeout(() => ac.abort(), 50);
+    const started = Date.now();
+    expect(await p).toEqual({ kind: "unreachable", reason: "timeout", requests: 1 });
+    expect(Date.now() - started).toBeLessThan(3_000);
+  });
+
+  it("fetch tiêm: đúng URL, GET, redirect: manual, credentials: omit, chỉ header Accept + Authorization; lỗi mạng mang token/host → chỉ mã", async () => {
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const fetch = async (input: string | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init });
+      return String(input).includes("/search")
+        ? new Response(JSON.stringify({ total: 1, issues: [{ key: "ABC-1", fields: { summary: "S" } }] }), { status: 200 })
+        : new Response(JSON.stringify({ startAt: 0, total: 1, worklogs: [wlog("1")] }), { status: 200 });
+    };
+    const url = base("https://jira.corp-test.local/jira");
+    expect(await new HttpJiraGateway({ fetch }).listWorklogs(url, PAT, WINDOW11, opts)).toMatchObject({ kind: "ok", issues: 1, requests: 2 });
+    expect(calls.map((c) => c.url)).toEqual([
+      "https://jira.corp-test.local/jira/rest/api/2/search?jql=worklogAuthor%20%3D%20currentUser()%20AND%20worklogDate%20%3E%3D%20%222026-12-10%22%20AND%20worklogDate%20%3C%3D%20%222026-12-12%22&fields=summary&startAt=0&maxResults=50",
+      "https://jira.corp-test.local/jira/rest/api/2/issue/ABC-1/worklog?startAt=0&maxResults=1000",
+    ]);
+    for (const c of calls) {
+      expect([c.init?.method, c.init?.redirect, c.init?.credentials]).toEqual(["GET", "manual", "omit"]);
+      const headers = new Headers(c.init?.headers);
+      expect([...headers.keys()].sort()).toEqual(["accept", "authorization"]);
+      expect(headers.get("authorization")).toBe(`Bearer ${PAT}`);
+    }
+    const throwing = (code: string) => async () => {
+      throw new TypeError(`fetch failed jira.corp-test.local ${PAT}`, { cause: Object.assign(new Error(`${code} jira.corp-test.local Bearer ${PAT}`), { code }) });
+    };
+    for (const [code, reason] of [["SELF_SIGNED_CERT_IN_CHAIN", "tls"], ["ECONNRESET", "network"], ["ENOTFOUND", "dns"], ["ECONNREFUSED", "refused"]] as const) {
+      const r = await new HttpJiraGateway({ fetch: throwing(code) }).listWorklogs(url, PAT, WINDOW11, opts);
+      expect(r).toEqual({ kind: "unreachable", reason, requests: 1 });
+      expect(JSON.stringify(r)).not.toMatch(/corp-test|fetch failed|0123456789abcdef/);
+    }
+  });
+
+  it("cửa sổ sai dạng (không dựng bằng jqlWindowOf) → ném, không gửi request", async () => {
+    const s = await listen((_req, res) => json(res, 200, { total: 0, issues: [] }));
+    const bad = { from: '2026-12-10" OR 1=1 OR "', to: "2026-12-12" } as unknown as JqlWindow;
+    await expect(new HttpJiraGateway().listWorklogs(base(`http://127.0.0.1:${s.port}`), PAT, bad, opts)).rejects.toThrow();
+    expect(s.seen).toHaveLength(0);
+  });
+
+  it("checkServer/whoAmI vẫn giữ 64 KiB sau khi thêm listWorklogs", async () => {
+    const s = await listen((_req, res) => json(res, 200, { key: "k", name: "n", pad: "x".repeat(JIRA_MAX_BODY_BYTES) }));
+    expect(await new HttpJiraGateway().whoAmI(base(`http://127.0.0.1:${s.port}`), PAT, opts)).toEqual({ kind: "not_jira" });
   });
 });

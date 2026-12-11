@@ -1,12 +1,36 @@
-import type { JiraBaseUrl, JiraCallOptions, JiraGateway, JiraPat, JiraServerProbe, JiraUnreachableReason, JiraWhoAmI, JiraWorklogRead, JqlWindow } from "../../../../shared/ports/jira-gateway.port.ts";
+import {
+  JIRA_WORKLOG_MAX_ISSUES,
+  JIRA_WORKLOG_MAX_PAGES,
+  JIRA_WORKLOG_PAGE_SIZE,
+  type JiraBaseUrl,
+  type JiraCallOptions,
+  type JiraGateway,
+  type JiraPat,
+  type JiraServerProbe,
+  type JiraUnreachableReason,
+  type JiraWhoAmI,
+  type JiraWorklog,
+  type JiraWorklogRead,
+  type JqlWindow,
+} from "../../../../shared/ports/jira-gateway.port.ts";
 import { jiraIdentityOf } from "../../domain/jira-identity.ts";
+import { isJiraIssueKey } from "../../domain/jira-issue-key.ts";
 import { isJiraVersion, versionNumbersOf } from "../../domain/jira-server-check.ts";
+import { jiraIssueSummaryOf, jiraWorklogOf } from "../../domain/jira-worklog.ts";
 import { classifyJiraNetworkError } from "./jira-network-error.ts";
 
-/** Đọc tối đa 64 KiB thân response (088 D-4); dài hơn → `not_jira`. */
+/** Đọc tối đa 64 KiB thân response của `serverInfo`/`myself` (088 D-4); dài hơn → `not_jira`. */
 export const JIRA_MAX_BODY_BYTES = 64 * 1024;
+/** Thân của `search` (090 D-4, `fields=summary`, ≤ 50 ticket); dài hơn → `too_large`. */
+export const JIRA_SEARCH_MAX_BODY_BYTES = 1024 * 1024;
+/** Thân của một trang `issue/{key}/worklog` (090 D-4; ticket kiểu B có thể có hàng nghìn worklog ~1–2 KB); dài hơn → `too_large`. */
+export const JIRA_WORKLOG_MAX_BODY_BYTES = 8 * 1024 * 1024;
+/** Giới hạn mỗi request của `listWorklogs` (090 D-3); `opts.timeoutMs` là hạn tổng của cả lần đọc. */
+export const JIRA_WORKLOG_REQUEST_TIMEOUT_MS = 10_000;
 const SERVER_INFO_PATH = "/rest/api/2/serverInfo";
 const MYSELF_PATH = "/rest/api/2/myself";
+const SEARCH_PATH = "/rest/api/2/search";
+const JQL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DEPLOYMENT_TYPE_MAX_LENGTH = 20;
 
 export type JiraFetch = (input: string, init: RequestInit) => Promise<Response>;
@@ -14,6 +38,8 @@ export type JiraFetch = (input: string, init: RequestInit) => Promise<Response>;
 export interface HttpJiraGatewayOptions {
   /** Chỉ test tiêm; mặc định `globalThis.fetch`. */
   readonly fetch?: JiraFetch;
+  /** Chỉ test tiêm; mặc định `JIRA_WORKLOG_REQUEST_TIMEOUT_MS`. */
+  readonly worklogRequestTimeoutMs?: number;
 }
 
 /** Thân response tối đa `max` byte; dài hơn → `null` (huỷ đọc). Lỗi đọc (timeout, mất kết nối) ném ra. */
@@ -77,12 +103,94 @@ function myselfOf(text: string): JiraWhoAmI {
 /** Cách một endpoint diễn giải response: thân 2xx (≤ 64 KiB), thân quá lớn, mã khác 2xx (thân bị bỏ, không đọc), lỗi mạng. */
 type Classify<T> = { readonly ok: (text: string) => T; readonly status: (status: number) => T; readonly unreachable: (reason: JiraUnreachableReason) => T; readonly tooBig: T };
 
+/** Kết quả của một request: thân 2xx (đã giới hạn), thân quá lớn, mã khác 2xx (thân bị bỏ, không đọc), không có response. */
+type Sent =
+  | { readonly kind: "body"; readonly text: string }
+  | { readonly kind: "too_big" }
+  | { readonly kind: "status"; readonly status: number }
+  | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };
+
+/** Lỗi đọc worklog không mang `requests` (được thêm ở cuối). */
+type WorklogFailure = Exclude<JiraWorklogRead, { readonly kind: "ok" }> extends infer F ? (F extends unknown ? Omit<F, "requests"> : never) : never;
+
+const parseJson = (text: string): Record<string, unknown> | null => {
+  try {
+    const body: unknown = JSON.parse(text);
+    return body !== null && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+};
+const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+
+/** Response không phải thân 2xx của request mang PAT (090 D-4): 3xx → redirect, 401 → unauthorized, 403 → forbidden. */
+function worklogFailureOf(sent: Exclude<Sent, { readonly kind: "body" }>): WorklogFailure {
+  if (sent.kind === "too_big") return { kind: "too_large" };
+  if (sent.kind === "unreachable") return { kind: "unreachable", reason: sent.reason };
+  const { status } = sent;
+  if (status >= 300 && status < 400) return { kind: "redirect", status };
+  if (status === 401) return { kind: "unauthorized" };
+  if (status === 403) return { kind: "forbidden" };
+  return { kind: "http", status };
+}
+
+interface CandidateIssue {
+  readonly key: string;
+  readonly summary: string | null;
+}
+
+/**
+ * Thân 2xx của `search` (090 D-4): object có `total` (số nguyên ≥ 0) và `issues` (mảng). `total` > 50 → `too_many_issues`; ít ticket
+ * hơn `total` → `incomplete`; ticket thiếu/sai `key` (qua `isJiraIssueKey`), trùng `key` hay nhiều hơn `total` → `not_jira`.
+ */
+function searchOf(text: string): { readonly kind: "ok"; readonly issues: readonly CandidateIssue[] } | WorklogFailure {
+  const body = parseJson(text);
+  if (body === null || !isCount(body["total"]) || !Array.isArray(body["issues"])) return { kind: "not_jira" };
+  const total = body["total"];
+  const raw: unknown[] = body["issues"];
+  if (total > JIRA_WORKLOG_MAX_ISSUES) return { kind: "too_many_issues" };
+  if (raw.length < total) return { kind: "incomplete" };
+  if (raw.length > total) return { kind: "not_jira" };
+  const issues: CandidateIssue[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) return { kind: "not_jira" };
+    const { key, fields } = item as Record<string, unknown>;
+    if (!isJiraIssueKey(key) || seen.has(key)) return { kind: "not_jira" };
+    seen.add(key);
+    const summary = fields !== null && typeof fields === "object" && !Array.isArray(fields) ? (fields as Record<string, unknown>)["summary"] : undefined;
+    issues.push({ key, summary: jiraIssueSummaryOf(summary) });
+  }
+  return { kind: "ok", issues };
+}
+
+/**
+ * Thân 2xx của một trang `issue/{key}/worklog` (090 D-4): object có `total` (số nguyên ≥ 0), `worklogs` (mảng, mỗi phần tử qua
+ * `jiraWorklogOf`); `startAt` nếu có phải bằng `startAt` đã gửi (khác → `incomplete`: Jira bỏ qua phân trang).
+ */
+function worklogPageOf(text: string, startAt: number, issue: CandidateIssue): { readonly kind: "ok"; readonly total: number; readonly worklogs: readonly JiraWorklog[] } | WorklogFailure {
+  const body = parseJson(text);
+  if (body === null || !isCount(body["total"]) || !Array.isArray(body["worklogs"])) return { kind: "not_jira" };
+  if (body["startAt"] !== undefined) {
+    if (!isCount(body["startAt"])) return { kind: "not_jira" };
+    if (body["startAt"] !== startAt) return { kind: "incomplete" };
+  }
+  const worklogs: JiraWorklog[] = [];
+  for (const raw of body["worklogs"] as unknown[]) {
+    const w = jiraWorklogOf(raw, issue.key, issue.summary);
+    if (w === null) return { kind: "not_jira" };
+    worklogs.push(w);
+  }
+  return { kind: "ok", total: body["total"], worklogs };
+}
+
 /**
  * Adapter thật của `JiraGateway` (088 D-4, 089 D-2, ADR-0044): `fetch` của Node, `Accept: application/json`, `redirect: "manual"` (3xx là
  * kết quả, không đi theo: `Authorization` không bao giờ rời origin), `credentials: "omit"`, không cookie, không retry, timeout
- * (`AbortSignal.timeout` + signal của người gọi) cho cả kết nối lẫn đọc thân, thân tối đa 64 KiB. URL = địa chỉ đã kiểm + đường dẫn cố
- * định (khoá origin). `checkServer` không xác thực; `whoAmI` thêm `Authorization: Bearer <PAT>`. Không ném; kết quả không mang token, URL,
- * host, thân response hay `message` lỗi. Chỉ `composition-root.ts` dựng.
+ * (`AbortSignal.timeout` + signal của người gọi) cho cả kết nối lẫn đọc thân, thân có giới hạn theo endpoint (64 KiB `serverInfo`/`myself`;
+ * 090: 1 MiB `search`, 8 MiB mỗi trang worklog). URL = địa chỉ đã kiểm + đường dẫn cố định (khoá origin; khoá ticket qua `isJiraIssueKey`
+ * trước khi vào đường dẫn). `checkServer` không xác thực; `whoAmI`, `listWorklogs` thêm `Authorization: Bearer <PAT>`. Không ném cho ca dự
+ * kiến; kết quả không mang token, URL, host, JQL, thân response hay `message` lỗi. Chỉ `composition-root.ts` dựng.
  */
 export class HttpJiraGateway implements JiraGateway {
   constructor(private readonly options: HttpJiraGatewayOptions = {}) {}
@@ -112,30 +220,79 @@ export class HttpJiraGateway implements JiraGateway {
     });
   }
 
-  /** 090: bước 3 của kế hoạch thay bằng search + worklog từng ticket. Tạm thời không gửi request nào. */
-  async listWorklogs(_baseUrl: JiraBaseUrl, _token: JiraPat, _window: JqlWindow, _opts: JiraCallOptions): Promise<JiraWorklogRead> {
-    return { kind: "unreachable", reason: "network", requests: 0 };
+  /**
+   * 090 D-3/D-4: đúng một `search` (JQL cố định, cửa sổ đã nới) rồi tuần tự `issue/<key>/worklog` từng ticket ứng viên, phân trang theo
+   * `startAt`/`maxResults` (một request đang chạy tại một thời điểm). Mỗi request ≤ 10 giây; cả lần đọc ≤ `opts.timeoutMs`. Lỗi ở bất kỳ
+   * request nào → dừng ngay, cả lần đọc lỗi (không kết quả một phần); không thử lại. Đếm mọi request đã gửi.
+   */
+  async listWorklogs(baseUrl: JiraBaseUrl, token: JiraPat, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead> {
+    if (!JQL_DATE.test(window.from) || !JQL_DATE.test(window.to)) throw new TypeError("cửa sổ JQL sai dạng"); // chỉ dựng bằng jqlWindowOf
+    const deadline = AbortSignal.timeout(opts.timeoutMs);
+    const overall = opts.signal ? AbortSignal.any([deadline, opts.signal]) : deadline;
+    const perRequest = this.options.worklogRequestTimeoutMs ?? JIRA_WORKLOG_REQUEST_TIMEOUT_MS;
+    const authorization = `Bearer ${token}`;
+    let requests = 0;
+    const call = async (path: string, maxBytes: number): Promise<Sent> => {
+      if (overall.aborted) return { kind: "unreachable", reason: "timeout" }; // hết hạn tổng giữa hai request: không gửi thêm
+      requests++;
+      return this.send(baseUrl, path, { authorization }, AbortSignal.any([overall, AbortSignal.timeout(perRequest)]), maxBytes);
+    };
+    const done = (r: WorklogFailure | { readonly kind: "ok"; readonly issues: number; readonly worklogs: readonly JiraWorklog[] }): JiraWorklogRead => ({ ...r, requests });
+
+    const jql = `worklogAuthor = currentUser() AND worklogDate >= "${window.from}" AND worklogDate <= "${window.to}"`;
+    const sent = await call(`${SEARCH_PATH}?jql=${encodeURIComponent(jql)}&fields=summary&startAt=0&maxResults=${JIRA_WORKLOG_MAX_ISSUES}`, JIRA_SEARCH_MAX_BODY_BYTES);
+    if (sent.kind !== "body") return done(worklogFailureOf(sent));
+    const search = searchOf(sent.text);
+    if (search.kind !== "ok") return done(search);
+
+    const worklogs: JiraWorklog[] = [];
+    for (const issue of search.issues) {
+      let received = 0;
+      for (let page = 0; ; page++) {
+        if (page === JIRA_WORKLOG_MAX_PAGES) return done({ kind: "too_many_worklogs" });
+        const r = await call(`/rest/api/2/issue/${issue.key}/worklog?startAt=${received}&maxResults=${JIRA_WORKLOG_PAGE_SIZE}`, JIRA_WORKLOG_MAX_BODY_BYTES);
+        if (r.kind !== "body") return done(worklogFailureOf(r));
+        const p = worklogPageOf(r.text, received, issue);
+        if (p.kind !== "ok") return done(p);
+        worklogs.push(...p.worklogs);
+        received += p.worklogs.length;
+        if (received >= p.total) break;
+        if (p.worklogs.length === 0) return done({ kind: "incomplete" }); // trang rỗng trước khi đủ total
+      }
+    }
+    return done({ kind: "ok", issues: search.issues.length, worklogs });
   }
 
-  /** Đúng một `GET <baseUrl><path>` (khung chung của mọi endpoint, ADR-0044). Header thêm chỉ là `authorization` của `whoAmI`. */
+  /** Đúng một `GET <baseUrl><path>` cho `serverInfo`/`myself` (khung chung, ADR-0044), thân ≤ 64 KiB. */
   private async get<T>(baseUrl: JiraBaseUrl, path: string, extra: { readonly authorization?: string }, opts: JiraCallOptions, classify: Classify<T>): Promise<T> {
-    const url = new URL(`${baseUrl}${path}`);
-    if (url.origin !== new URL(baseUrl).origin) return classify.unreachable("network"); // không thể xảy ra với địa chỉ đã kiểm
     const timeout = AbortSignal.timeout(opts.timeoutMs);
-    const signal = opts.signal ? AbortSignal.any([timeout, opts.signal]) : timeout;
+    const sent = await this.send(baseUrl, path, extra, opts.signal ? AbortSignal.any([timeout, opts.signal]) : timeout, JIRA_MAX_BODY_BYTES);
+    if (sent.kind === "body") return classify.ok(sent.text);
+    if (sent.kind === "too_big") return classify.tooBig;
+    if (sent.kind === "status") return classify.status(sent.status);
+    return classify.unreachable(sent.reason);
+  }
+
+  /**
+   * Đúng một `GET <baseUrl><path>` (khung chung của mọi endpoint, ADR-0044): `Accept: application/json`, header thêm chỉ là
+   * `authorization`; `redirect: "manual"`, `credentials: "omit"`; khoá origin; `signal` huỷ cả kết nối lẫn đọc thân. Không ném.
+   */
+  private async send(baseUrl: JiraBaseUrl, path: string, extra: { readonly authorization?: string }, signal: AbortSignal, maxBytes: number): Promise<Sent> {
+    const url = new URL(`${baseUrl}${path}`);
+    if (url.origin !== new URL(baseUrl).origin) return { kind: "unreachable", reason: "network" }; // không thể xảy ra với địa chỉ đã kiểm
     const fetchImpl: JiraFetch = this.options.fetch ?? ((input, init) => globalThis.fetch(input, init));
     try {
       const headers: Record<string, string> = { accept: "application/json", ...extra };
       const res = await fetchImpl(url.href, { method: "GET", headers, redirect: "manual", credentials: "omit", signal });
       const status = res.status;
       if (status >= 200 && status < 300) {
-        const text = await readLimited(res, JIRA_MAX_BODY_BYTES);
-        return text === null ? classify.tooBig : classify.ok(text);
+        const text = await readLimited(res, maxBytes);
+        return text === null ? { kind: "too_big" } : { kind: "body", text };
       }
       await res.body?.cancel().catch(() => {});
-      return classify.status(status);
+      return { kind: "status", status };
     } catch (error) {
-      return classify.unreachable(classifyJiraNetworkError(error));
+      return { kind: "unreachable", reason: classifyJiraNetworkError(error) };
     }
   }
 }
