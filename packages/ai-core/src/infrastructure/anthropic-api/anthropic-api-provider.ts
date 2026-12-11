@@ -75,6 +75,16 @@ function parseJsonText(text: string): { ok: true; value: unknown } | { ok: false
 /** Dấu hiệu "hết hạn mức" trong `error.type` (ở mọi status). Cần kiểm chứng mã thật của LiteLLM (spec 069, Phản biện 9). */
 const QUOTA_TYPES = new Set(["billing_error", "budget_exceeded"]);
 
+/** Chỉ dẫn cố định khi lùi sang JSON qua prompt (D-4); JSON Schema nối ngay sau. */
+export const PROMPT_JSON_INSTRUCTION =
+  "Respond with exactly one JSON object that conforms to the following JSON Schema. Output only the JSON object: no prose, no explanation, no code fence.";
+
+function shouldFallBack(e: unknown, sdk: SdkModule): boolean {
+  if (!(e instanceof sdk.APIError) || e.status !== 400) return false;
+  const type: unknown = e.type;
+  return !(typeof type === "string" && QUOTA_TYPES.has(type));
+}
+
 function safeClassName(e: unknown): string {
   const name = typeof e === "object" && e !== null ? (e as { constructor?: { name?: unknown } }).constructor?.name : undefined;
   return typeof name === "string" && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(name) ? name : "other";
@@ -153,7 +163,11 @@ export class AnthropicApiProvider implements AiProvider {
             .asResponse();
           raw = await res.text();
         } catch (e) {
-          throw stopFailure() ?? failureOf(e, sdk, mode, timeoutMs);
+          const stopped = stopFailure();
+          if (stopped) throw stopped;
+          // Lùi đúng một lần sang JSON qua prompt khi lần structured bị 400 (trừ dấu hiệu hết hạn mức), D-4.
+          if (mode === "output_config" && shouldFallBack(e, sdk)) return send("prompt");
+          throw failureOf(e, sdk, mode, timeoutMs);
         }
         return this.readMessage(raw, credential, mode);
       };
@@ -168,14 +182,16 @@ export class AnthropicApiProvider implements AiProvider {
     }
   }
 
+  /** Body có đúng các khoá của D-3/D-4: không tools, tool_choice, stream, thinking, metadata, mcp_servers. Nội dung không bao giờ vào `system`. */
   private bodyFor(mode: Mode, request: AiCallRequest, credential: CheckedCredential) {
-    return {
+    const base = {
       model: credential.model,
       max_tokens: this.maxOutputTokens,
-      system: request.systemPrompt,
       messages: [{ role: "user" as const, content: request.content }],
-      output_config: { format: { type: "json_schema" as const, schema: request.outputSchema as Record<string, unknown> } },
     };
+    return mode === "output_config"
+      ? { ...base, system: request.systemPrompt, output_config: { format: { type: "json_schema" as const, schema: request.outputSchema as Record<string, unknown> } } }
+      : { ...base, system: `${request.systemPrompt}\n\n${PROMPT_JSON_INSTRUCTION}\n${JSON.stringify(request.outputSchema)}` };
   }
 
   private async loadSdk(): Promise<SdkModule> {

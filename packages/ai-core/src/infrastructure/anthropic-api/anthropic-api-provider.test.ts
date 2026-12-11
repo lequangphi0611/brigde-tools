@@ -380,3 +380,115 @@ describe("AnthropicApiProvider: không retry trong provider (AC-11)", () => {
     expect(calls).toBe(1);
   });
 });
+
+const structured = (s: Sent) => "output_config" in s.body;
+
+describe("AnthropicApiProvider: lùi sang JSON qua prompt (AC-4)", () => {
+  it("400 ở lần structured → đúng một lần gọi không output_config, schema trong system", async () => {
+    const r = recorder((_n, s) =>
+      structured(s) ? json(400, { type: "error", error: { type: "invalid_request_error", message: "Unknown parameter: 'output_config'" } }) : text('```json\n{"segments":[]}\n```'),
+    );
+    const result = await provider(r.fetch).call(request());
+    expect(r.sent).toHaveLength(2);
+    const [one, two] = r.sent as [Sent, Sent];
+    expect(structured(one)).toBe(true);
+    expect(structured(two)).toBe(false);
+    expect(Object.keys(two.body).sort()).toEqual(["max_tokens", "messages", "model", "system"]);
+    const system = two.body["system"] as string;
+    expect(system.startsWith(SYSTEM)).toBe(true);
+    expect(system).toContain(JSON.stringify(SCHEMA));
+    expect(system).not.toContain(CONTENT);
+    expect(two.body["messages"]).toEqual(one.body["messages"]);
+    expect(two.body["model"]).toBe(one.body["model"]);
+    expect(two.body["max_tokens"]).toBe(one.body["max_tokens"]);
+    expect(two.url).toBe(one.url);
+    expect(result).toEqual({ output: { segments: [] }, model: "corp/Fast-Alias@2" });
+  });
+
+  it("không nhớ đã lùi: lần gọi sau vẫn thử structured trước", async () => {
+    const r = recorder((_n, s) => (structured(s) ? json(400, errorBody("invalid_request_error")) : text('{"a":1}')));
+    const p = provider(r.fetch);
+    await p.call(request());
+    await p.call(request());
+    expect(r.sent.map(structured)).toEqual([true, false, true, false]);
+  });
+
+  it("lỗi ở lần lùi ánh xạ như thường, mode=prompt", async () => {
+    const r = recorder((_n, s) => (structured(s) ? json(400, errorBody("invalid_request_error")) : json(401, errorBody("authentication_error"))));
+    const f = await failureOf(provider(r.fetch).call(request()));
+    expect(f.reason).toBe("key_rejected");
+    expect(f.diagnostic).toContain("mode=prompt");
+    expect(r.sent).toHaveLength(2);
+  });
+
+  it("output hỏng ở lần lùi → bad_output mode=prompt", async () => {
+    const r = recorder((_n, s) => (structured(s) ? json(400, errorBody("invalid_request_error")) : text("Xin chào")));
+    const f = await failureOf(provider(r.fetch).call(request()));
+    expect(f.reason).toBe("bad_output");
+    expect(f.diagnostic).toContain("mode=prompt");
+  });
+});
+
+describe("AnthropicApiProvider: lần lùi thất bại, hết budget không lùi (AC-5)", () => {
+  it("400 cả hai lần → process_failed status=400 mode=prompt, đúng 2 request", async () => {
+    const r = recorder(() => json(400, errorBody("invalid_request_error")));
+    const f = await failureOf(provider(r.fetch).call(request()));
+    expect(f.reason).toBe("process_failed");
+    expect(f.diagnostic).toContain("status=400");
+    expect(f.diagnostic).toContain("mode=prompt");
+    expect(r.sent).toHaveLength(2);
+  });
+
+  it("400 budget_exceeded ở lần structured → rate_limited, đúng 1 request", async () => {
+    const r = recorder(() => json(400, errorBody("budget_exceeded")));
+    const f = await failureOf(provider(r.fetch).call(request()));
+    expect(f.reason).toBe("rate_limited");
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it("400 billing_error ở lần structured → rate_limited, đúng 1 request", async () => {
+    const r = recorder(() => json(400, errorBody("billing_error")));
+    expect((await failureOf(provider(r.fetch).call(request()))).reason).toBe("rate_limited");
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it("lỗi khác 400 ở lần structured không lùi", async () => {
+    for (const status of [401, 403, 404, 422, 500]) {
+      const r = recorder(() => json(status, errorBody("api_error")));
+      await failureOf(provider(r.fetch).call(request()));
+      expect(r.sent).toHaveLength(1);
+    }
+  });
+});
+
+describe("AnthropicApiProvider: huỷ và hạn trong lúc lùi (AC-9, AC-10)", () => {
+  function fallbackHang() {
+    const h = hangingFetch();
+    let n = 0;
+    const fetch: FetchLike = async (input, init) => {
+      n++;
+      if (n === 1) return json(400, errorBody("invalid_request_error"));
+      return h.fetch(input, init);
+    };
+    return { fetch, count: () => n };
+  }
+
+  it("huỷ trong lúc lùi → aborted", async () => {
+    const f = fallbackHang();
+    const ac = new AbortController();
+    const pending = failureOf(provider(f.fetch).call(request(), { signal: ac.signal }));
+    for (let i = 0; i < 100 && f.count() < 2; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(f.count()).toBe(2);
+    ac.abort();
+    expect((await pending).reason).toBe("aborted");
+  });
+
+  it("lần lùi dùng chung hạn toàn lần gọi → timeout", async () => {
+    const f = fallbackHang();
+    const t0 = Date.now();
+    const failure = await failureOf(provider(f.fetch).call(request({ timeoutMs: 300 })));
+    expect(failure.reason).toBe("timeout");
+    expect(Date.now() - t0).toBeLessThan(1300);
+    expect(f.count()).toBe(2);
+  });
+});
