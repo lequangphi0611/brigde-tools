@@ -255,7 +255,74 @@ Ghi chú cho e2e-writer: không cần route harness mới (`setAiGateway`, `aiGa
 - ADR cần viết: **không**. Đổi "phần AI của `diagnose` cần `pnpm install`" ghi ở `scripts/diagnose/README.md`, `docs/spikes/diagnose.md` và `operations.md` (draft 072); ADR-0019 không đổi quyết định (Operations vẫn không gọi model, chỉ thêm một port kiểm).
 
 ## UI (nếu có)
-(Chờ bước design.)
+- **Canvas:** https://claude.ai/artifact/BYa6T3EVppAEctksyyn3sv ("072 Tình trạng biết provider AI", 19 artboard; artboard `<url>#artboard-<tên>`). Stylesheet `project/app.css` = shell của 071 + lớp của các module trang Tình trạng 009 (`StatusSection`, `Facts`, `ProblemBox`, `QueueBlock`, `EngineLast`) + một lớp mới `.providerLine`. Chỉ dùng token có sẵn; không token mới, không spinner mới.
+- **Artboard:** trang đầy đủ 1280: `Main` (CLI mặc định, AC-1), `ApiOk` (AC-2), `ApiKeyRejected` (401 + huy hiệu sidebar, "Lần gọi model cuối" lỗi qua API, AC-3), `ApiNever` (vừa đổi sang API, AC-6), `ApiCliNotRunnable` (AC-7), `Dark` (tối, `tls_untrusted`), `Narrow720` (720px, `timeout`); khối API (480px như ô lưới): `ApiChecking`, `ApiModelUnlisted` (AC-5), `FailAccessDenied`, `FailTlsUntrusted`, `FailDns`, `FailBadResponse`, `FailBaseUrlReentry` (AC-4), `FailGatewayError`; "Lần gọi model cuối" và Claude CLI: `EngineApiFailed`, `EngineApiNotConfigured`, `EngineLegacy` (bản ghi cũ không provider), `ClaudeConfigProblemApi` (đang dùng API, cấu hình CLI hỏng: vẫn là vấn đề).
+- **Vị trí:** trang `/status` hiện có (009), chỉ admin. Chỉ báo provider là dòng đầu thân trang, sau các Notice lỗi Kiểm lại / badge làm mới nền, trước lưới khối.
+- **Bố cục:**
+  - Dòng provider: `p.providerLine` (`t-meta`, nền `--surface-1`, bo `--radius-md`, padding `--space-2 --space-3`, rộng tối đa như thân trang 1040px): nhãn `--ink-muted` "Cách gọi model khi dịch:" + tên provider `t-body-strong` + dấu `·` (`aria-hidden`) + link `--ai` "Mở Cài đặt AI" tới `/admin/ai-settings`. Luôn hiện (cả hai provider).
+  - Lưới khi **Claude CLI** (như 009, không đổi DOM): [GitHub | Claude CLI], [Poll board | Hàng đợi dịch], [Cập nhật đẩy]. Không có khối API.
+  - Lưới khi **API (LiteLLM)**: [GitHub | API (LiteLLM)], [Poll board | Hàng đợi dịch], [Claude CLI | Cập nhật đẩy]. Khối API đứng chỗ khối "cách gọi model" của hàng đầu; Claude CLI xuống hàng cuối vì chỉ còn là phụ (ghi chú). Dưới 900px một cột theo đúng thứ tự DOM đó.
+  - Khối "API (LiteLLM)": `StatusSection` (h3 "API (LiteLLM)", `StatusBadge` ở đầu khối) với `data-*` của spec trên `section`. Nội dung theo state (bảng dưới); lỗi dùng `ProblemBox` (`failed`), cảnh báo model dùng `ProblemBox` (`warning`) bọc trong `div` `status-ai-api-model-warning` (mẫu `status-poll-overdue`). Hint có thể gồm: các câu (mã trong backtick → `<code>`), một dòng link "Mở Cài đặt AI" (`<a href="/admin/ai-settings">`), một lệnh chép được (`pre.command`, như hint GitHub 009). `Facts` "Kiểm lúc" (`status-ai-api-checked-at`, `<time>`) khi `ok`/`fail`.
+  - Khối Claude CLI khi đang dùng API: như 009, thêm `p` `status-claude-unused` (`t-meta`, `--ink`) ngay dưới đầu khối, trước hộp lỗi / ghi chú OK. `not_runnable`: badge `warning` "Không chạy được" + `ProblemBox` tông `warning` (copy câu lỗi/gợi ý 009 giữ nguyên); `config_problem`: như 009 (badge `failed` "Lỗi", hộp `failed`). `data-state` giữ nguyên quy tắc 009 (`fail` cho cả hai).
+  - "Lần gọi model cuối" (`EngineLast`, cuối khối Hàng đợi): đổi tiêu đề h4; dòng `status-engine-outcome` nối ` · <span status-engine-provider>qua …</span>` ở cuối (vd. "Lúc 10:02 · qua API (LiteLLM)", "LiteLLM trả lỗi · mã `process_failed` · lúc 10:02 · qua API (LiteLLM)"); `data-provider` trên `status-engine-last`. Bản ghi cũ (provider vắng) và "Chưa gọi lần nào": không span, không `data-provider`. Nhãn và gợi ý theo mã chọn theo provider của bản ghi (bản ghi cũ dùng bản Claude CLI của 009).
+- **State khối API** (`data-state`):
+  - `never`: lần kiểm cuối không phải `anthropic-api` (`aiCheckedProvider ≠ anthropic-api` hoặc chưa kiểm) và không đang kiểm. Badge `neutral` "Chưa kiểm" + câu chưa kiểm. Không giờ kiểm.
+  - `checking`: `environment.state = checking` **và** chưa có kết quả API cho provider hiện tại. Badge `neutral` "Đang kiểm…" + câu đang gọi. Có kết quả cũ thì giữ kết quả cũ trong lúc kiểm (như GitHub/Claude CLI 009), chữ "Đang kiểm…" ở thanh trên.
+  - `ok`: badge `ok` "Kết nối được" + câu mô tả (`--ink-muted`) + giờ kiểm; `modelListed = false` → thêm cảnh báo model (badge vẫn "Kết nối được", không huy hiệu sidebar).
+  - `fail`: badge `failed` "Lỗi" + hộp lỗi (`status-ai-api-message` + `status-ai-api-hint`) + giờ kiểm. `data-result` luôn có; `data-reason` chỉ với `not_configured`; `data-http-status` với `key_rejected|access_denied|not_found|rate_limited|gateway_error`; `data-network` với `unreachable`.
+  - Dark, Narrow720: chỉ đổi theme và độ rộng (một cột, sidebar thành thanh ngang, huy hiệu cạnh "Tình trạng").
+
+#### Copy chính xác
+Chữ trong backtick render là `<code>`. Không chuỗi nào chứa URL, host, model, dấu vân hay đuôi key.
+
+| Chỗ | Copy |
+|---|---|
+| Dòng provider | "Cách gọi model khi dịch:" + "Claude CLI" / "API (LiteLLM)" + link "Mở Cài đặt AI" |
+| Khối API, tiêu đề | API (LiteLLM) |
+| Badge khối API | `never` "Chưa kiểm" · `checking` "Đang kiểm…" · `ok` "Kết nối được" · `fail` "Lỗi" |
+| `never` | Chưa kiểm cho cách gọi này. Bấm “Kiểm lại” để gọi thử LiteLLM bằng base URL và key đã lưu (lấy danh sách model, không tốn token). |
+| `checking` | Đang gọi thử LiteLLM bằng base URL và key đã lưu… |
+| `ok` | Lấy được danh sách model của LiteLLM bằng base URL và key đã lưu (không tốn token). |
+| Giờ kiểm | Nhãn "Kiểm lúc", giá trị `formatTime` |
+| Cảnh báo model, câu | Model của key không có trong danh sách LiteLLM trả về |
+| Cảnh báo model, gợi ý | Lần gọi model có thể bị từ chối (403). Kiểm tra tên model ở trang Cài đặt AI hoặc hỏi người quản lý LiteLLM về quyền của key. Alias có thể không có trong danh sách: nếu dịch vẫn chạy, “Lần gọi model cuối” sẽ báo Thành công. + link "Mở Cài đặt AI" |
+| `not_configured`, câu | `base_url_not_set` "Base URL của LiteLLM chưa được đặt" · `base_url_needs_reentry` "Base URL đã lưu không giải mã được, cần nhập lại" · `key_not_set` "Key của app chưa được lưu" · `key_needs_reentry` "Key đã lưu không giải mã được, cần nhập lại" |
+| `not_configured`, gợi ý | Job dịch đang chờ, không tính vào số lần thử. Sửa ở trang Cài đặt AI, hoặc chọn Claude CLI ở đó. + link "Mở Cài đặt AI" |
+| `key_rejected` | Câu "Key bị từ chối (401)"; gợi ý "LiteLLM không nhận key này. Kiểm tra key còn hạn và đúng, rồi lưu lại ở trang Cài đặt AI." + link |
+| `access_denied` | Câu "Không có quyền (403)"; gợi ý "LiteLLM nhận key nhưng không cho xem danh sách model. Hỏi người quản lý LiteLLM về quyền của key; key và model xem ở trang Cài đặt AI." + link |
+| `not_found` | Câu "Không tìm thấy API của LiteLLM ({httpStatus})"; gợi ý "Base URL có thể sai đường dẫn hoặc không phải LiteLLM. Kiểm tra lại base URL ở trang Cài đặt AI." + link |
+| `rate_limited` | Câu "LiteLLM đang giới hạn tần suất ({httpStatus})"; gợi ý "Đợi một lúc rồi bấm “Kiểm lại”. Job dịch tự thử lại theo lịch." |
+| `gateway_error` | Câu "LiteLLM trả lỗi (HTTP {httpStatus})"; gợi ý "Lỗi phía LiteLLM hoặc proxy. Bấm “Kiểm lại” sau ít phút; nếu vẫn lỗi, báo người quản lý LiteLLM." |
+| `bad_response` | Câu "Địa chỉ không trả về danh sách model của LiteLLM"; gợi ý "Có phản hồi nhưng sai dạng, có thể bị chuyển hướng sang trang đăng nhập hoặc proxy. Kiểm tra lại base URL ở trang Cài đặt AI." + link |
+| `unreachable`, câu | Không kết nối được tới LiteLLM |
+| `unreachable`, câu đầu gợi ý theo `network` | `tls_untrusted` "Chứng chỉ TLS không được tin cậy, thường do CA nội bộ của công ty. Đặt `NODE_EXTRA_CA_CERTS` trỏ tới file .pem của CA công ty, hoặc bật kho chứng chỉ hệ thống bằng `NODE_USE_SYSTEM_CA=1`." · `tls_hostname` "Tên máy trong chứng chỉ TLS không khớp với base URL. Kiểm tra lại base URL ở trang Cài đặt AI." (+ link) · `tls_expired` "Chứng chỉ TLS của LiteLLM đã hết hạn hoặc chưa có hiệu lực. Kiểm tra đồng hồ của máy, rồi báo người quản lý LiteLLM." · `dns` "Không tìm thấy tên máy trong base URL. Kiểm tra VPN và base URL." · `refused` "Máy chủ từ chối kết nối. Kiểm tra VPN, cổng trong base URL và LiteLLM còn chạy." · `reset` "Kết nối bị ngắt giữa chừng, thường do proxy hoặc tường lửa của công ty. Đặt `HTTPS_PROXY` và `NODE_USE_ENV_PROXY=1`." · `timeout` "LiteLLM không phản hồi kịp, thường do cần đi qua proxy. Đặt `HTTPS_PROXY` và `NODE_USE_ENV_PROXY=1`, hoặc thêm tên máy LiteLLM vào `NO_PROXY` nếu không cần proxy; kiểm tra cả VPN." · `network` "Lỗi mạng không rõ loại. Kiểm tra VPN và các biến `NODE_EXTRA_CA_CERTS`, `NODE_USE_SYSTEM_CA`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY`, `NO_PROXY`." |
+| `unreachable`, câu biến môi trường (chỉ `tls_untrusted`, `reset`, `timeout`, `network`) | Đặt biến ở mức user (`setx`), đăng xuất rồi đăng nhập lại, rồi khởi động lại app. |
+| `unreachable`, câu cuối + lệnh (mọi `network`) | "Xem chi tiết, cả trong ngữ cảnh Task Scheduler mà app chạy nền: chạy lệnh dưới trong thư mục bản cài (dòng `ai-check` và `[sched] ai-check`)." + lệnh chép được `pnpm diagnose --scheduler --skip-claude` |
+| Ghi chú `status-claude-unused` | Không dùng để dịch lúc này: app đang dịch qua API (LiteLLM). Job API vẫn đọc `maxInputChars`, `timeoutSeconds`, `concurrency` trong file cấu hình này, nên chỉ lỗi file cấu hình mới ảnh hưởng việc dịch. |
+| Badge Claude CLI `not_runnable` khi đang dùng API | Không chạy được (tông `warning`; khi đang dùng Claude CLI giữ "Lỗi" như 009) |
+| `CLAUDE_OK_NOTE` (009, đổi một chữ) | Chỉ kiểm cấu hình và `--version`. Claude hết đăng nhập sẽ hiện ở “Lần gọi model cuối”. |
+| Tiêu đề EngineLast | Lần gọi model cuối (thay "Lần gọi Claude cuối"; "Chưa gọi lần nào", badge "Chưa gọi"/"Thành công"/"Lỗi"/"Nội dung quá dài" giữ nguyên) |
+| `status-engine-provider` | qua Claude CLI / qua API (LiteLLM) (nối sau " · " ở cuối dòng `status-engine-outcome`) |
+| Nhãn theo mã khi provider = API | `process_failed` "LiteLLM trả lỗi" · `not_configured` "API (LiteLLM) chưa dùng được" · `timeout`, `bad_output`, `internal`, `input_too_large` giữ nhãn 009 |
+| Gợi ý theo mã khi provider = API | `process_failed` "Job tự thử lại theo lịch. Key bị từ chối, không có quyền với model, hết hạn mức hoặc lỗi mạng: bấm “Kiểm lại” để xem khối API (LiteLLM); mã chi tiết ở dòng `[translate]` trong file log." · `not_configured` "Job dịch chờ rồi tự thử lại. Base URL hoặc key cần đặt hoặc nhập lại ở trang Cài đặt AI, hoặc file cấu hình Claude CLI hỏng (xem khối Claude CLI)." · `timeout` "Job tự thử lại theo lịch. Tăng `timeoutSeconds` trong file cấu hình Claude CLI (job API dùng chung) nếu lặp lại." · `input_too_large` "Lỗi của một issue, API (LiteLLM) vẫn chạy bình thường." · `bad_output`, `internal` như 009 |
+
+Ghi chú copy: nghĩa từng mã lấy từ kết quả "Kiểm thử" 068 (`ai-settings-copy.ts`), viết lại cho trang Tình trạng (câu ngắn không dấu chấm như hộp lỗi 009, "ở trang Cài đặt AI" thay "ở khối …", có số HTTP thật thay số cứng, gợi ý CA/proxy theo `NETWORK_HINTS` + D-8). Vì câu khác 068, **khai lại** copy ở `tools/translator/features/status/status-labels.ts` (hàm thuần `aiApiProblem(api)`, `aiApiBadge`, `aiApiState`, `engineLeadFor(provider, outcome)`, `engineNoteFor(…)`), không tách `shared/` (Q4). Nhãn hàng "Job lỗi theo nguyên nhân" của khối Hàng đợi không đổi trong 072.
+
+#### `data-testid`
+- Mới, như spec: `status-ai-provider` (`p`, `data-value` = provider hiện tại), `status-ai-provider-link` (`a` trong `status-ai-provider`), `status-ai-api` (`section`; `data-state`, `data-result`, `data-reason`, `data-http-status`, `data-network`), `status-ai-api-message` (`p` câu lỗi), `status-ai-api-hint` (`div` gợi ý; link Cài đặt AI và lệnh nằm trong đây), `status-ai-api-checked-at` (`dd`, chứa `<time>`), `status-ai-api-model-warning` (`div` bọc hộp cảnh báo), `status-claude-unused` (`p`), `status-engine-provider` (`span` trong `status-engine-outcome`), `data-provider` trên `status-engine-last`.
+- **Mới thêm (do `ProblemBox` cần testid cho câu và gợi ý, mẫu `status-poll-overdue-title`/`-hint`):** `status-ai-api-model-warning-title`, `status-ai-api-model-warning-hint`.
+- Không đổi, không xoá testid nào của 009 (`status-claude*`, `status-engine-last`, `status-engine-outcome`, `nav-status-alert`…). DOM khi provider = Claude CLI giữ thứ tự 009.
+
+#### Quyết định cần GATE 2 (mỗi mục kèm đề xuất mặc định)
+1. **Chỗ chỉ báo provider:** dòng riêng đầu thân trang, trước lưới, cả hai provider (thay vì dòng trong khối). Mặc định: **có**. Lý do: quyết định khối nào bên dưới có nghĩa; một chỗ, link Cài đặt AI ở ngay đó.
+2. **Sắp lưới khi đang dùng API:** [GitHub | API (LiteLLM)], [Poll | Hàng đợi], [Claude CLI | Cập nhật đẩy]. Mặc định: **có**. Phương án khác: giữ Claude CLI hàng đầu, khối API chèn hàng cuối (ít đổi DOM, nhưng khối quan trọng nằm cuối).
+3. **Claude CLI `not_runnable` khi đang dùng API dịu tông:** badge `warning` "Không chạy được" + hộp `warning` (sidebar không báo nên khối không đỏ). `config_problem` vẫn đỏ "Lỗi". Mặc định: **có**.
+4. **`checking` chỉ khi chưa có kết quả API cho provider hiện tại;** có kết quả cũ thì giữ kết quả cũ, "Đang kiểm…" ở thanh trên (như 009). Mặc định: **có**.
+5. **Hint `unreachable` có lệnh chép được `pnpm diagnose --scheduler --skip-claude`** và câu đặt biến mức user (D-8). Mặc định: **có**.
+6. **Provider trong "Lần gọi model cuối" nối cuối dòng `status-engine-outcome`** (" · qua …"), không dòng riêng. Mặc định: **có** (gọn, cùng dòng với giờ).
+7. **Copy kết quả kiểm khai lại ở `features/status/status-labels.ts`**, không tách `shared/` từ `ai-settings-copy.ts` (câu khác nhau, quy tắc hai lần không thoả). Mặc định: **có**.
+8. **Thêm hai testid con của cảnh báo model** (`status-ai-api-model-warning-title`, `-hint`). Mặc định: **có**.
+9. **Đổi một chữ trong `CLAUDE_OK_NOTE`** ("Lần gọi Claude cuối" → "Lần gọi model cuối") cho khớp tiêu đề mới; e2e 009 không kiểm câu này. Mặc định: **có**.
 
 ### Yêu cầu cho designer (không phải thiết kế)
 Trang `/status` (chỉ admin). Ràng buộc: **không** hiện URL (kể cả dạng che), dấu vân, model, đuôi key (067 AC-18 đã khoá); chi tiết đó ở `/admin/ai-settings`. Không spinner mới; trạng thái đang kiểm dùng cơ chế "Đang kiểm…" có sẵn. Màu/trạng thái theo `docs/architecture/design-tokens.md` (có token `--ai`/`--ai-soft` từ 071).
@@ -328,3 +395,5 @@ Không gõ lại key, URL, host, model. Chỉ gõ lại các dòng `ai-check …
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst viết spec (draft): 18 AC (AC-1…AC-9 e2e, AC-10…AC-17 unit/process, AC-18 tay Windows), Cần UI: có (trang `/status`), wizard đề xuất cắt, đề xuất cỡ M, 15 câu hỏi mở kèm mặc định; cập nhật draft `ubiquitous-language.md`, `bounded-contexts/operations.md`; không ADR |
 | GATE 1 | 2026-12-11 | Orchestrator tự duyệt theo quyền uỷ campaign: nhận cả 15 đề xuất mặc định (cắt phần wizard 013b; `/status` chỉ kiểm provider đang chọn; gọi thử bằng `GET /v1/models`; phần AI của `diagnose` qua lệnh tsx `pnpm -s ai-check`, thiếu tsx thì SKIP; `--scheduler` truyền `--skip-claude`/`--skip-ai`; biến CA/proxy mức user; thêm `cause` không lên UI; kiểm lúc khởi động gồm API; đổi provider không tự kiểm). Roadmap 072 sửa: cỡ M, phần wizard cắt |
+| 2 Design | 2026-12-11 | designer: canvas https://claude.ai/artifact/BYa6T3EVppAEctksyyn3sv (19 artboard: 7 trang đầy đủ gồm Dark và Narrow720, 8 state khối API, 4 state "Lần gọi model cuối"/Claude CLI); ghi mục UI: dòng provider đầu trang, lưới đổi khi dùng API, bảng copy theo mã/`network`, testid như spec + `status-ai-api-model-warning-title`/`-hint`; 9 quyết định chờ GATE 2 |
+| GATE 2 | 2026-12-11 | Orchestrator duyệt theo uỷ quyền campaign: nhận cả 9 quyết định mặc định của designer (dòng chỉ báo provider đầu trang; lưới xếp lại khi dùng API, giữ nguyên 009 khi dùng CLI; CLI `not_runnable` khi dùng API là cảnh báo vàng; giữ kết quả cũ khi đang kiểm; gợi ý `unreachable` có lệnh `diagnose --scheduler --skip-claude` và `setx`; provider nối cuối `status-engine-outcome`; copy khai lại ở `status-labels.ts`; thêm testid `status-ai-api-model-warning-title`/`-hint`; đổi thành "Lần gọi model cuối") |
