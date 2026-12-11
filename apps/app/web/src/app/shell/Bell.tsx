@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { bellCountLabel, bellDescription } from "../../shared/lib/bell-count-label.ts";
 import { formatTime } from "../../shared/lib/format-time.ts";
 import type { BellData, BellEntry, ToolBell } from "../../shared/router/tool-definition.ts";
@@ -110,6 +110,26 @@ export function Bell({ bell }: BellProps) {
     focusButton();
   };
 
+  // Cửa sổ rộng: khung là `position: fixed` (sidebar cuộn được sẽ cắt khung absolute, 084), toạ độ theo nút chuông.
+  const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = (): void => {
+      const r = buttonRef.current?.getBoundingClientRect();
+      if (r) setAnchor((a) => (a && a.top === r.bottom && a.left === r.left ? a : { top: r.bottom, left: r.left }));
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+  const panelStyle = anchor
+    ? ({ "--bell-panel-top": `${anchor.top}px`, "--bell-panel-left": `${anchor.left}px` } as CSSProperties)
+    : undefined;
+
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -151,7 +171,7 @@ export function Bell({ bell }: BellProps) {
         ) : null}
       </button>
       {count !== null ? <span id="bell-desc" className="sr-only">{bellDescription(count)}</span> : null}
-      <div id="bell-panel" className={styles.panel} data-testid="bell-panel" role="region" aria-labelledby="bell-title" hidden={!open}>
+      <div id="bell-panel" className={styles.panel} style={panelStyle} data-testid="bell-panel" role="region" aria-labelledby="bell-title" hidden={!open}>
         {open ? (
           value.state === "loading" ? (
             <>
