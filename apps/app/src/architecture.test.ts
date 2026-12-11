@@ -316,6 +316,18 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(read(`${APP}/check-jira-connection.ts`)).toMatch(/credentials\.forUser\(/);
     expect(read(`${APP}/jira-connection.ts`)).not.toMatch(/cipher\.open|patOf\(/);
   });
+
+  it("L17 (090 AC-18) listWorklogs trong application chỉ ở read-my-worklogs.ts, với PAT lấy qua JiraCredentials.forUser; không đọc PAT/cipher trực tiếp", () => {
+    const callers = nonTest.filter((p) => inDir(p, APP) && /\.listWorklogs\s*\(/.test(read(p)));
+    expect(callers).toEqual([`${APP}/read-my-worklogs.ts`]);
+    const src = read(`${APP}/read-my-worklogs.ts`);
+    expect(src).toMatch(/credentials\.forUser\(/);
+    expect(src).toMatch(/listWorklogs\(credential\.baseUrl, credential\.token,/);
+    expect(src).not.toMatch(/cipher|patOf\(|settings\./);
+    // Ngoài application, chỉ adapter/fake/contract (và test) gọi listWorklogs: không route HTTP hay composition root gọi thẳng cổng.
+    const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && /\.listWorklogs\s*\(/.test(read(p)));
+    expect(outside.filter((p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`))).toEqual([]);
+  });
 });
 
 describe("luật bộ chọn engine của job dịch (071)", () => {

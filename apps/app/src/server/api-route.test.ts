@@ -207,6 +207,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/worklog-assistant/connection/check", "worklog-assistant", "self", ""],
       ["GET", "/api/worklog-assistant/admin/links", "worklog-assistant", "read", ""],
       ["DELETE", "/api/worklog-assistant/admin/links/:userId", "worklog-assistant", "write", ""],
+      ["GET", "/api/worklog-assistant/worklogs", "worklog-assistant", "read", ""],
     ]);
   });
 });

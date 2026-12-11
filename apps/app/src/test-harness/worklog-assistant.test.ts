@@ -91,4 +91,38 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect((await post("/jira/myself", { token, user: { key: "JIRAUSER10101", name: "mai" } })).status).toBe(200);
     expect(await jira.listWorklogs("https://jira.example.test" as never, token as never, window, { timeoutMs: 1000 })).toEqual({ kind: "ok", issues: 0, worklogs: [], requests: 1 });
   });
+
+  it("090 nối hai nhánh: GET /api/worklog-assistant/worklogs qua app fake dùng FakeJiraGateway của harness và đồng hồ /__test__/clock", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const cookie = `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+    const api = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { ...(method === "GET" ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const harness = (path: string, body: unknown) => app.request(`/__test__${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    const token = "e2e-pat-mai-0123456789abcdefWXYZ";
+    const me = { key: "JIRAUSER10101", name: "mai.jira" };
+
+    expect((await api("PUT", "/api/worklog-assistant/admin/jira", { baseUrl: "https://jira.e2e.test" })).status).toBe(200);
+    expect((await harness("/worklog-assistant/jira/myself", { token, user: me })).status).toBe(200);
+    expect((await api("PUT", "/api/worklog-assistant/connection", { token })).status).toBe(200);
+    expect((await harness("/clock", { now: "2026-12-10T17:30:00Z" })).status).toBe(200);
+    const issues = [{ key: "ABC-1", worklogs: [{ id: "10001", author: me, started: "2026-12-11T00:15:00.000+0700", timeSpentSeconds: 2700 }, { author: { key: "JIRAUSER10102" }, started: "2026-12-11T01:00:00.000+0700", timeSpentSeconds: 60 }] }];
+    expect((await harness("/worklog-assistant/jira/worklogs", { token, issues })).status).toBe(200);
+
+    const res = await api("GET", "/api/worklog-assistant/worklogs");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect([res.status, await res.json()]).toEqual([
+      200,
+      {
+        date: "2026-12-11",
+        today: "2026-12-11",
+        readAt: "2026-12-10T17:30:00.000Z",
+        readTime: "00:30",
+        totalSeconds: 2700,
+        worklogs: [{ id: "10001", issueKey: "ABC-1", issueSummary: null, issueUrl: "https://jira.e2e.test/browse/ABC-1", startTime: "00:15", startedAt: "2026-12-10T17:15:00.000Z", timeSpentSeconds: 2700 }],
+      },
+    ]);
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 1 });
+    expect(await (await api("GET", "/api/worklog-assistant/worklogs?date=2026-12-12")).json()).toEqual({ error: "invalid_date", today: "2026-12-11" });
+  });
 });

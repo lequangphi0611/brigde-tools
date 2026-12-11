@@ -11,6 +11,7 @@ import { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "../contexts/w
 import { JiraCredentials } from "../contexts/worklog/application/jira-credentials.ts";
 import { ListJiraLinks, RemoveJiraLink } from "../contexts/worklog/application/jira-links.ts";
 import { GetJiraSetup, SetJiraBaseUrl } from "../contexts/worklog/application/jira-setup.ts";
+import { ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
 import { jiraConnectionFixture, type JiraConnectionFixture } from "../contexts/worklog/infrastructure/testing/jira-connection-fixture.ts";
 import { FakeJiraGateway } from "../test-harness/fake-jira-gateway.ts";
 import { registerWorklogAssistantApi } from "./worklog-assistant-api.ts";
@@ -53,6 +54,7 @@ function build(cipher?: SecretCipher) {
       checkJiraConnection: new CheckJiraConnection({ credentials, gateway: jira, connection: getJiraConnection, log }),
       listJiraLinks,
       removeJiraLink: new RemoveJiraLink({ ...deps, list: listJiraLinks }),
+      readMyWorklogs: new ReadMyWorklogs({ credentials, gateway: jira, clock: fx.clock, log, elapsedMs: () => 0 }),
     },
     () => actor,
   );
@@ -66,7 +68,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("mười route: bốn của 088 D-2 + sáu của 089 D-6, metadata đúng", () => {
+  it("mười một route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6, metadata đúng", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -78,6 +80,7 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "POST", path: "/api/worklog-assistant/connection/check", tool: "worklog-assistant", access: "self" },
       { method: "GET", path: "/api/worklog-assistant/admin/links", tool: "worklog-assistant", access: "read", adminOnly: true },
       { method: "DELETE", path: "/api/worklog-assistant/admin/links/:userId", tool: "worklog-assistant", access: "write" },
+      { method: "GET", path: "/api/worklog-assistant/worklogs", tool: "worklog-assistant", access: "read" },
     ]);
   });
 
@@ -342,5 +345,119 @@ describe("089 D-6 liên kết của thành viên (admin)", () => {
       expect(await send("DELETE", `/admin/links/${id}`, {}), id).toEqual([400, { error: "invalid_input" }]);
     }
     expect(await send("DELETE", "/admin/links/7", { userId: 8 })).toEqual([400, { error: "invalid_input" }]);
+  });
+});
+
+describe("090 D-6 GET /worklogs: worklog của chính người gọi theo ngày VN", () => {
+  const MAI_AUTHOR = { key: J_MAI.key, name: J_MAI.name };
+  const AN_AUTHOR = { key: J_AN.key, name: J_AN.name };
+  /** Chuỗi không bao giờ được tới trình duyệt từ /worklogs (địa chỉ Jira chỉ được có trong issueUrl). */
+  const SECRET = [T_MAI, T_AN, "0123456789abcdef", J_MAI.key, J_MAI.name, J_MAI.displayName, J_AN.key, J_AN.name, "\"author"];
+  const get = async (query = "") => {
+    const res = await call("GET", `/worklogs${query}`);
+    const text = await res.text();
+    for (const s of SECRET) expect(text, `/worklogs${query} chứa ${s}`).not.toContain(s);
+    expect(res.headers.get("cache-control"), "no-store").toBe("no-store");
+    return [res.status, JSON.parse(text)] as const;
+  };
+  const connectMai = async () => {
+    seed();
+    as(7);
+    expect((await send("PUT", "/connection", { token: T_MAI }))[0]).toBe(200);
+    fx.clock.set("2026-12-11T03:00:00Z");
+    lines.length = 0;
+  };
+  const DATA = [
+    {
+      key: "ABC-1",
+      summary: "Sửa lỗi đăng nhập",
+      worklogs: [
+        { id: "10001", author: MAI_AUTHOR, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 7200 },
+        { id: "10003", author: AN_AUTHOR, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 10800 },
+      ],
+    },
+    { key: "OPS-7", worklogs: [{ id: "10004", author: MAI_AUTHOR, started: "2026-12-11T15:00:00.000+0700", timeSpentSeconds: 1800 }] },
+  ];
+
+  it("không date → hôm nay theo giờ VN của server: 200 DTO đúng khoá, chỉ worklog của mình, issueUrl; một dòng WORKLOG_READ", async () => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, { issues: DATA });
+    const [status, body] = await get();
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      date: "2026-12-11",
+      today: "2026-12-11",
+      readAt: "2026-12-11T03:00:00.000Z",
+      readTime: "10:00",
+      totalSeconds: 9000,
+      worklogs: [
+        { id: "10001", issueKey: "ABC-1", issueSummary: "Sửa lỗi đăng nhập", issueUrl: `${URL_A}/browse/ABC-1`, startTime: "09:00", startedAt: "2026-12-11T02:00:00.000Z", timeSpentSeconds: 7200 },
+        { id: "10004", issueKey: "OPS-7", issueSummary: null, issueUrl: `${URL_A}/browse/OPS-7`, startTime: "15:00", startedAt: "2026-12-11T08:00:00.000Z", timeSpentSeconds: 1800 },
+      ],
+    });
+    expect(Object.keys(body.worklogs[0]).sort()).toEqual(["id", "issueKey", "issueSummary", "issueUrl", "startTime", "startedAt", "timeSpentSeconds"]);
+    expect(jira.lastWorklogWindow()).toEqual({ baseUrl: URL_A, token: T_MAI, window: { from: "2026-12-10", to: "2026-12-12" } });
+    expect(jira.stats()).toMatchObject({ worklogReads: 1, myselfCalls: 1 });
+    expect(lines).toEqual(["[jira] WORKLOG_READ by=7 days=1 result=ok requests=3 ms=0 issues=2 worklogs=3 mine=2"]);
+  });
+
+  it("?date= hợp lệ → ngày đó; người khác (chưa kết nối) không thấy gì của Mai", async () => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, { issues: DATA });
+    expect(await get("?date=2026-12-10")).toMatchObject([200, { date: "2026-12-10", today: "2026-12-11", totalSeconds: 0, worklogs: [] }]);
+    as(8);
+    expect(await get()).toEqual([409, { error: "not_connected" }]);
+  });
+
+  it.each(["?date=2026-12-12", "?date=2026-02-30", "?date=hom-nay", "?date=1999-12-31", "?date=", "?date"])("%s → 400 invalid_date + today, không gọi Jira", async (q) => {
+    await connectMai();
+    expect(await get(q)).toEqual([400, { error: "invalid_date", today: "2026-12-11" }]);
+    expect(jira.stats().worklogReads).toBe(0);
+    expect(lines).toEqual([]);
+  });
+
+  it.each(["?date=2026-12-10&userId=8", "?userId=8", "?date=2026-12-10&date=2026-12-09", "?from=2026-12-10", "?date=2026-12-10&jiraKey=x"])("%s → 400 invalid_input, không gọi Jira", async (q) => {
+    await connectMai();
+    expect(await get(q)).toEqual([400, { error: "invalid_input" }]);
+    expect(jira.stats().worklogReads).toBe(0);
+  });
+
+  it("409 jira_url_not_set / not_connected / needs_reentry, không gọi Jira", async () => {
+    expect(await get()).toEqual([409, { error: "jira_url_not_set" }]);
+    seed();
+    as(7);
+    expect(await get()).toEqual([409, { error: "not_connected" }]);
+    await send("PUT", "/connection", { token: T_MAI });
+    fx.masterKeys.lose();
+    expect(await get()).toEqual([409, { error: "needs_reentry" }]);
+    expect(jira.stats().worklogReads).toBe(0);
+  });
+
+  it("401 → 422 unauthorized, kết nối jira_rejected; lần sau 409 needs_reentry không đọc", async () => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, { status: 401 });
+    expect(await get()).toEqual([422, { error: "jira_read_failed", read: { kind: "unauthorized" } }]);
+    expect(await send("GET", "/connection")).toMatchObject([200, { state: "needs_reentry", reason: "jira_rejected" }]);
+    expect(await get()).toEqual([409, { error: "needs_reentry" }]);
+    expect(jira.stats().worklogReads).toBe(1);
+  });
+
+  it.each([
+    [{ status: 403 }, { kind: "forbidden" }],
+    [{ status: 500 }, { kind: "http", status: 500 }],
+    [{ redirect: 301 }, { kind: "redirect" }],
+    [{ notJira: true as const }, { kind: "not_jira" }],
+    [{ unreachable: "tls" as const }, { kind: "unreachable", reason: "tls" }],
+    [{ limit: "too_large" as const }, { kind: "too_large" }],
+    [{ limit: "too_many_issues" as const }, { kind: "too_many_issues" }],
+    [{ limit: "too_many_worklogs" as const }, { kind: "too_many_worklogs" }],
+    [{ limit: "incomplete" as const }, { kind: "incomplete" }],
+  ])("%j → 422 jira_read_failed %j, không tổng, kết nối giữ", async (script, read) => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, script);
+    const [status, body] = await get();
+    expect([status, body]).toEqual([422, { error: "jira_read_failed", read }]);
+    expect(JSON.stringify(body)).not.toMatch(/totalSeconds|requests|jira\.example/);
+    expect(await send("GET", "/connection")).toMatchObject([200, { state: "connected" }]);
   });
 });

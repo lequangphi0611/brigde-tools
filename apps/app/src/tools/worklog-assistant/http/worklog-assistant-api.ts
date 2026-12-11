@@ -6,11 +6,12 @@ import type { CheckJiraServer } from "../contexts/worklog/application/check-jira
 import type { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "../contexts/worklog/application/jira-connection.ts";
 import type { ListJiraLinks, RemoveJiraLink } from "../contexts/worklog/application/jira-links.ts";
 import type { GetJiraSetup, SetJiraBaseUrl } from "../contexts/worklog/application/jira-setup.ts";
+import type { ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
 
-/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6). */
+/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6, 090 D-6). */
 export interface WorklogAssistantApiDeps {
   readonly getJiraSetup: GetJiraSetup;
   readonly setJiraBaseUrl: SetJiraBaseUrl;
@@ -21,6 +22,7 @@ export interface WorklogAssistantApiDeps {
   readonly checkJiraConnection: CheckJiraConnection;
   readonly listJiraLinks: ListJiraLinks;
   readonly removeJiraLink: RemoveJiraLink;
+  readonly readMyWorklogs: ReadMyWorklogs;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
@@ -28,6 +30,8 @@ const checkSchema = z.object({ baseUrl: z.string().optional() }).strict();
 /** 089 D-6: người dùng chỉ gửi token; không `userId`, khoá/tên Jira hay địa chỉ (trường thừa → 400). */
 const tokenSchema = z.object({ token: z.string() }).strict();
 const emptySchema = z.object({}).strict();
+/** Tham số query duy nhất của `GET /worklogs` (090 D-6). */
+const WORKLOG_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
 /** `:userId` của route admin: số nguyên dương thập phân, không số 0 đầu. */
 const USER_ID = /^[1-9][0-9]{0,14}$/;
 
@@ -41,7 +45,7 @@ const SAVE_ERROR_STATUS = {
 } as const;
 
 /**
- * Route của Worklog Assistant (088 D-2, 089 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
+ * Route của Worklog Assistant (088 D-2, 089 D-6, 090 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
  * và là người duy nhất mà route kết nối thao tác (không route nào nhận userId của người khác trong thân).
  * Kết quả Kiểm tra (kể cả lỗi Jira) luôn `200 { result }`; 400 chỉ cho body sai / địa chỉ sai; 409 khi chưa lưu địa chỉ mà body không có.
  * Không log ở đây: use case ghi dòng `[jira]` (chỉ mã).
@@ -122,5 +126,23 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     if (!USER_ID.test(raw) || (await parseBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);
     const outcome = deps.removeJiraLink.remove(Number(raw), actorOf(c));
     return outcome.ok ? c.json({ links: outcome.links }) : c.json({ error: outcome.error }, 404);
+  });
+
+  // ---- 090 D-6: worklog của chính người gọi theo ngày VN. Không nhận userId/định danh Jira; query strict: chỉ `date`, tối đa một lần. ----
+  api.route("GET", `${base}/worklogs`, { tool, access: "read" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const query = c.req.queries();
+    const keys = Object.keys(query);
+    if (keys.some((k) => !WORKLOG_DAY_QUERY_KEYS.has(k)) || keys.some((k) => (query[k]?.length ?? 0) !== 1)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.readMyWorklogs.day(actorOf(c), query["date"]?.[0], { signal: c.req.raw.signal });
+    if (outcome.ok) return c.json(outcome.day);
+    switch (outcome.error) {
+      case "invalid_date":
+        return c.json({ error: outcome.error, today: outcome.today }, 400);
+      case "jira_read_failed":
+        return c.json({ error: outcome.error, read: outcome.read }, 422);
+      default:
+        return c.json({ error: outcome.error }, 409);
+    }
   });
 }

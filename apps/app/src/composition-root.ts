@@ -76,6 +76,7 @@ import { CheckJiraConnection } from "./tools/worklog-assistant/contexts/worklog/
 import { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "./tools/worklog-assistant/contexts/worklog/application/jira-connection.ts";
 import { JiraCredentials, type JiraConnectionDeps } from "./tools/worklog-assistant/contexts/worklog/application/jira-credentials.ts";
 import { ListJiraLinks, RemoveJiraLink } from "./tools/worklog-assistant/contexts/worklog/application/jira-links.ts";
+import { ReadMyWorklogs } from "./tools/worklog-assistant/contexts/worklog/application/read-my-worklogs.ts";
 import { SqliteJiraConnectionRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts";
 import { CheckJiraServer } from "./tools/worklog-assistant/contexts/worklog/application/check-jira-server.ts";
 import { HttpJiraGateway } from "./tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts";
@@ -446,7 +447,7 @@ function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
 }
 
 /**
- * Worklog Assistant (088, 089): dùng chung hai nhánh; chỉ khác cổng Jira (`HttpJiraGateway` thật hay `FakeJiraGateway`) và kernel bí mật
+ * Worklog Assistant (088, 089, 090): dùng chung hai nhánh; chỉ khác cổng Jira (`HttpJiraGateway` thật hay `FakeJiraGateway`) và kernel bí mật
  * (089: PAT niêm phong bằng cùng `SecretCipher` của process, D-3). Tên tài khoản app cho danh sách liên kết lấy qua `ListAccounts` của
  * Identity, nối ở đây (Worklog không import Identity, AC-23).
  */
@@ -477,6 +478,7 @@ function wireWorklogAssistant(w: {
     log: w.log,
   };
   const getJiraConnection = new GetJiraConnection(deps);
+  const credentials = new JiraCredentials(deps);
   const listJiraLinks = new ListJiraLinks({ ...deps, accountNames });
   return {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
@@ -485,9 +487,10 @@ function wireWorklogAssistant(w: {
     getJiraConnection,
     saveJiraToken: new SaveJiraToken({ ...deps, gateway: w.jira }),
     deleteJiraToken: new DeleteJiraToken(deps),
-    checkJiraConnection: new CheckJiraConnection({ credentials: new JiraCredentials(deps), gateway: w.jira, connection: getJiraConnection, log: w.log }),
+    checkJiraConnection: new CheckJiraConnection({ credentials, gateway: w.jira, connection: getJiraConnection, log: w.log }),
     listJiraLinks,
     removeJiraLink: new RemoveJiraLink({ ...deps, list: listJiraLinks }),
+    readMyWorklogs: new ReadMyWorklogs({ credentials, gateway: w.jira, clock: w.clock, log: w.log }),
   };
 }
 
