@@ -98,6 +98,7 @@ import { aiSecretsHarness, type AiSecretsHarness } from "./test-harness/ai-secre
 import type { AiCredentialSource } from "./contexts/ai-secrets/application/ai-credential-source.port.ts";
 import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gateway-models.port.ts";
 import { AiProviderSetting } from "./contexts/ai-secrets/application/ai-provider-setting.ts";
+import { GetAiProvider, SelectAiProvider } from "./contexts/ai-secrets/application/ai-provider.ts";
 import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
 import { CheckAiConnection } from "./contexts/ai-secrets/application/check-ai-connection.ts";
 import type { MasterKeyStore } from "./contexts/ai-secrets/application/master-key-store.port.ts";
@@ -410,6 +411,8 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
       saveAppKey: new SaveAppAiKey(deps),
       deleteAppKey: new DeleteAppAiKey(deps, provider),
       checkConnection: new CheckAiConnection({ ...deps, credentials, gateway: w.gateway }),
+      getProvider: new GetAiProvider(deps, provider),
+      selectProvider: new SelectAiProvider(deps, provider),
     },
     credentials,
     readState: new ReadAiSecretsState(deps),

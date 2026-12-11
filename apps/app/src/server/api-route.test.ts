@@ -163,6 +163,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/admin/ai-settings/app-key", "admin", "write", ""],
       ["POST", "/api/admin/ai-settings/check", "admin", "write", ""],
       ["DELETE", "/api/admin/ai-settings/app-key", "admin", "write", ""],
+      ["GET", "/api/admin/ai-settings/provider", "admin", "read", ""],
+      ["PUT", "/api/admin/ai-settings/provider", "admin", "write", ""],
       ["GET", "/api/invites/:token", "app", "read", "public"],
       ["POST", "/api/invites/:token/signup", "app", "write", "public"],
       ["GET", "/api/issues", "translator", "read", ""],

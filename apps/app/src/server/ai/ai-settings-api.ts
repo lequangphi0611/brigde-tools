@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { DeleteAppAiKey, GetAiSettings, SaveAiBaseUrl, SaveAppAiKey } from "../../contexts/ai-secrets/application/ai-secrets.ts";
+import type { GetAiProvider, SelectAiProvider } from "../../contexts/ai-secrets/application/ai-provider.ts";
 import type { CheckAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
 import type { ApiRouter } from "../api-route.ts";
 import { currentUserOf } from "../identity/current-user.ts";
@@ -13,14 +14,18 @@ export interface AiSettingsApiDeps {
   readonly deleteAppKey: DeleteAppAiKey;
   /** (068) Kiểm thử kết nối / gợi ý model: `POST …/check`. */
   readonly checkConnection: CheckAiConnection;
+  /** (071) Provider AI của app: `GET|PUT …/provider`. */
+  readonly getProvider: GetAiProvider;
+  readonly selectProvider: SelectAiProvider;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
 const appKeySchema = z.object({ token: z.string().optional(), model: z.string(), authHeader: z.enum(["bearer", "x-api-key"]).optional() }).strict();
+const providerSchema = z.object({ provider: z.enum(["claude-cli", "anthropic-api"]) }).strict();
 const checkSchema = z.object({ token: z.string().optional(), authHeader: z.enum(["bearer", "x-api-key"]).optional() }).strict();
 
 /**
- * Route Cài đặt AI của khu Quản trị (067). Tool hệ thống `admin`. Chỉ trả dạng che; không response nào lặp lại giá trị đã gửi;
+ * Route Cài đặt AI của khu Quản trị (067; 071: provider AI của app). Tool hệ thống `admin`. Chỉ trả dạng che; không response nào lặp lại giá trị đã gửi;
  * JSON lỗi được bắt bằng `.catch` (không bao giờ tới `console.error`); mọi response có `Cache-Control: no-store`.
  * Không log ở đây: use case ghi dòng `[ai-secrets]` (chỉ mã, `by=<userId>`).
  */
@@ -85,7 +90,26 @@ export function registerAiSettingsApi(api: ApiRouter, deps: AiSettingsApiDeps): 
     noStore(c);
     const user = currentUserOf(c);
     if (!user) return c.json({ error: "unauthenticated" }, 401);
-    deps.deleteAppKey.delete(user.userId);
+    // (071, D-5) Đang dùng `anthropic-api` thì không xoá: chuyển về Claude CLI trước.
+    if (!deps.deleteAppKey.delete(user.userId).ok) return c.json({ error: "provider_in_use" }, 409);
     return settings(c);
+  });
+
+  // (071, D-3) Provider AI của app: route riêng (dạng `GET /api/admin/ai-settings` giữ nguyên, e2e 067). PUT 2xx phát
+  // `admin.aiSettings` qua `afterWrite` như mọi route ghi của tool `admin`.
+  api.route("GET", `${base}/provider`, { tool: "admin", access: "read" }, (c: Context) => {
+    noStore(c);
+    return c.json(deps.getProvider.read());
+  });
+
+  api.route("PUT", `${base}/provider`, { tool: "admin", access: "write" }, async (c: Context) => {
+    noStore(c);
+    const user = currentUserOf(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    const parsed = providerSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.selectProvider.select(parsed.data.provider, user.userId);
+    if (!result.ok) return c.json({ error: result.error, reason: result.reason }, 409);
+    return c.json(result.view);
   });
 }

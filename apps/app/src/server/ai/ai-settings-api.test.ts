@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { buildDeps, type Deps } from "../../composition-root.ts";
 import { DeleteAppAiKey, GetAiSettings, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "../../contexts/ai-secrets/application/ai-secrets.ts";
+import { GetAiProvider, SelectAiProvider } from "../../contexts/ai-secrets/application/ai-provider.ts";
 import { AiProviderSetting } from "../../contexts/ai-secrets/application/ai-provider-setting.ts";
 import { CheckAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
 import { MasterKeyStoreError, type MasterKeyStore } from "../../contexts/ai-secrets/application/master-key-store.port.ts";
@@ -29,13 +30,16 @@ function wire(keys: MasterKeyStore): void {
   masterKeys = keys;
   gateway = new FakeAiGateway();
   const sealDeps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(deps.storage), cipher: new AesGcmSecretCipher(keys), clock: deps.clock, log: (l) => lines.push(l) };
+  const provider = new AiProviderSetting(deps.settings);
   app = createApp({
     ...deps,
     aiSettings: {
       getSettings: new GetAiSettings(sealDeps, baseUrlFingerprint),
       saveBaseUrl: new SaveAiBaseUrl(sealDeps),
       saveAppKey: new SaveAppAiKey(sealDeps),
-      deleteAppKey: new DeleteAppAiKey(sealDeps, new AiProviderSetting(deps.settings)),
+      deleteAppKey: new DeleteAppAiKey(sealDeps, provider),
+      getProvider: new GetAiProvider(sealDeps, provider),
+      selectProvider: new SelectAiProvider(sealDeps, provider),
       checkConnection: new CheckAiConnection({ ...sealDeps, credentials: new ResolveAiCredential(sealDeps), gateway }),
     },
   });
@@ -237,5 +241,106 @@ describe("068 AC-19 không lộ qua log (HTTP)", () => {
     const all = lines.join("\n");
     for (const s of [...SECRETS, "QRST", "id-trong-danh-sach"]) expect(all).not.toContain(s);
     expect(errors).toEqual([]);
+  });
+});
+
+describe("071 GET|PUT /api/admin/ai-settings/provider, 409 khi xoá key", () => {
+  const fullConfig = async () => {
+    expect((await call("PUT", "/base-url", { baseUrl: URL_ })).status).toBe(200);
+    expect((await call("PUT", "/app-key", { token: TOKEN, model: "corp-model-x" })).status).toBe(200);
+    lines.length = 0;
+  };
+  const readProvider = async () => (await (await call("GET", "/provider")).json()) as { provider: string; api: unknown };
+  async function memberCookie(username: string): Promise<string> {
+    const post = (path: string, body: unknown) => app.request(`/__test__/identity${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    await post("/accounts", { username, password: "mat-khau-dong-nghiep", role: "member" });
+    const { token } = (await (await post("/sessions", { username })).json()) as { token: string };
+    return `${deps.identity.cookieName}=${token}`;
+  }
+
+  it("AC-14 GET: setting vắng / lạ → claude-cli; api available theo kho; GET /api/admin/ai-settings giữ nguyên dạng { baseUrl, appKey }", async () => {
+    let res = await call("GET", "/provider");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await res.json()).toEqual({ provider: "claude-cli", api: { available: false, reason: "base_url_not_set" } });
+    deps.settings.set("ai.provider", "agent-sdk");
+    expect(await readProvider()).toEqual({ provider: "claude-cli", api: { available: false, reason: "base_url_not_set" } });
+    await fullConfig();
+    expect(await readProvider()).toEqual({ provider: "claude-cli", api: { available: true } });
+    res = await call("GET", "");
+    expect(Object.keys((await res.json()) as object).sort()).toEqual(["appKey", "baseUrl"]);
+  });
+
+  it("AC-4 PUT anthropic-api bị từ chối theo thứ tự base URL rồi key; provider giữ claude-cli; log PROVIDER_REJECTED không lộ", async () => {
+    const expectRejected = async (reason: string) => {
+      const res = await call("PUT", "/provider", { provider: "anthropic-api" });
+      expect(res.status).toBe(409);
+      expect(res.headers.get("cache-control")).toContain("no-store");
+      expect(await res.json()).toEqual({ error: "provider_unavailable", reason });
+      expect((await readProvider()).provider).toBe("claude-cli");
+    };
+    await expectRejected("base_url_not_set");
+    await call("PUT", "/base-url", { baseUrl: URL_ });
+    await expectRejected("key_not_set");
+    await call("PUT", "/app-key", { token: TOKEN, model: "corp-model-x" });
+    (masterKeys as InMemoryMasterKeyStore).lose();
+    lines.length = 0;
+    await expectRejected("base_url_needs_reentry");
+    expect(lines).toEqual(["[ai-secrets] PROVIDER_REJECTED by=1 reason=base_url_needs_reentry"]);
+    for (const s of SECRETS) expect(lines.join("\n")).not.toContain(s);
+  });
+
+  it("AC-4 PUT claude-cli luôn 200 kể cả kho trống; chọn API khi đủ cấu hình → 200 view; chọn lại → 200; log PROVIDER_SET", async () => {
+    let res = await call("PUT", "/provider", { provider: "claude-cli" });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await res.json()).toEqual({ provider: "claude-cli", api: { available: false, reason: "base_url_not_set" } });
+    await fullConfig();
+    res = await call("PUT", "/provider", { provider: "anthropic-api" });
+    expect([res.status, await res.json()]).toEqual([200, { provider: "anthropic-api", api: { available: true } }]);
+    res = await call("PUT", "/provider", { provider: "anthropic-api" });
+    expect(res.status).toBe(200);
+    expect(await readProvider()).toEqual({ provider: "anthropic-api", api: { available: true } });
+    expect(lines).toEqual(["[ai-secrets] PROVIDER_SET by=1 provider=anthropic-api", "[ai-secrets] PROVIDER_SET by=1 provider=anthropic-api"]);
+    const text = JSON.stringify(await readProvider());
+    for (const s of SECRETS) expect(text).not.toContain(s);
+  });
+
+  it("AC-4 body sai (thiếu provider, giá trị lạ, trường thừa, không JSON) → 400 invalid_input, không ghi, không console.error", async () => {
+    for (const body of [{}, { provider: "agent-sdk" }, { provider: "claude-cli", extra: 1 }, "{not json", "null", "[]", { provider: 1 }]) {
+      const res = await call("PUT", "/provider", body);
+      expect([res.status, await res.json()]).toEqual([400, { error: "invalid_input" }]);
+      expect(res.headers.get("cache-control")).toContain("no-store");
+    }
+    expect(deps.settings.get("ai.provider")).toBeNull();
+    expect(lines).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it("AC-4 member gọi GET/PUT → 403; không phiên → 401; thiếu Content-Type → 415", async () => {
+    const member = await memberCookie("m1");
+    for (const method of ["GET", "PUT"]) {
+      const res = await app.request(`${BASE}/provider`, { method, headers: { ...(method === "PUT" ? JSON_HEADERS : {}), cookie: member }, ...(method === "PUT" ? { body: JSON.stringify({ provider: "claude-cli" }) } : {}) });
+      expect([res.status, await res.json()]).toEqual([403, { error: "forbidden" }]);
+    }
+    expect((await app.request(`${BASE}/provider`)).status).toBe(401);
+    expect((await app.request(`${BASE}/provider`, { method: "PUT", headers: { cookie: cookie() }, body: JSON.stringify({ provider: "claude-cli" }) })).status).toBe(415);
+    expect(deps.settings.get("ai.provider")).toBeNull();
+  });
+
+  it("AC-10 DELETE …/app-key khi provider anthropic-api → 409 provider_in_use, no-store, key giữ nguyên, log; về claude-cli thì xoá được", async () => {
+    await fullConfig();
+    await call("PUT", "/provider", { provider: "anthropic-api" });
+    lines.length = 0;
+    let res = await call("DELETE", "/app-key", {});
+    expect(res.status).toBe(409);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await res.json()).toEqual({ error: "provider_in_use" });
+    expect(((await (await call("GET", "")).json()) as { appKey: { state: string } }).appKey.state).toBe("set");
+    expect(lines).toEqual(["[ai-secrets] KEY_DELETE_REJECTED owner=app by=1 reason=provider_in_use"]);
+    await call("PUT", "/provider", { provider: "claude-cli" });
+    res = await call("DELETE", "/app-key", {});
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { appKey: { state: string } }).appKey.state).toBe("not_set");
   });
 });
