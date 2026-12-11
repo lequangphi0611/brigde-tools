@@ -1,6 +1,6 @@
 # 089 — Kết nối Jira bằng PAT + liên kết định danh
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: Jira PAT theo người, liên kết định danh Jira, trạng thái kết nối; migration mới) + port ACL `JiraGateway` (thêm `whoAmI`) ở `tools/worklog-assistant/shared/ports/` + kernel bí mật (dùng `SecretCipher` của 087, loại bí mật mới `jira`/`pat`). Không đổi Identity & Access, Kho bí mật AI, translator, `packages/*`
 - Cần UI: **có**: khối "Kết nối Jira của bạn" trên trang tool `/worklog-assistant` (mọi người dùng được cấp tool, kể cả admin), khối "Liên kết Jira của thành viên" trên `/worklog-assistant/admin` (chỉ admin). Mục UI để trống chờ designer (yêu cầu ở D-10)
@@ -404,3 +404,4 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 24 AC (17 e2e + 7 unit/contract), cần UI (khối người dùng + khối admin, chờ designer), 16 câu hỏi mở kèm mặc định (câu 1 là re-lock 088); sửa ADR-0044 (mục bổ sung 089, Proposed), ADR-0043 (chốt `jira`/`pat`); thêm thuật ngữ vào ubiquitous language; cập nhật `bounded-contexts/worklog.md`, `context-map.md` |
+| GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 16 câu hỏi mở (giữ một story, cắt 089b = danh sách liên kết admin nếu vượt ~1 ngày). Câu 1: khoá lại hằng `READY_BODY` của e2e 088 ở GATE 3 (đổi hành vi đã khoá, ghi vào mục cần user xác nhận). Câu 16 kiểm sau merge trên máy công ty. |
