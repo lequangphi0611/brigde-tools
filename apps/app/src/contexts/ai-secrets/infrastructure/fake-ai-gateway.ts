@@ -42,14 +42,14 @@ export class FakeAiGateway implements AiGatewayModels {
   async list(target: GatewayTarget, opts: GatewayListOptions): Promise<GatewayModelsOutcome> {
     this.calls++;
     this.last = { authHeader: target.authHeader, baseUrl: target.baseUrl };
-    if (opts.signal?.aborted) return { kind: "unreachable", reason: "network" };
+    if (opts.signal?.aborted) return { kind: "unreachable", reason: "network", cause: null };
     const s = this.script;
     if ("models" in s) {
       if (s.acceptToken !== undefined && s.acceptToken !== target.token) return { kind: "http", status: 401 };
       return { kind: "ok", ids: [...s.models] };
     }
     if ("status" in s) return { kind: "http", status: s.status };
-    if ("unreachable" in s) return { kind: "unreachable", reason: s.unreachable };
+    if ("unreachable" in s) return { kind: "unreachable", reason: s.unreachable, cause: null }; // (072) fake không có mã Node
     return { kind: "bad_response" };
   }
 }

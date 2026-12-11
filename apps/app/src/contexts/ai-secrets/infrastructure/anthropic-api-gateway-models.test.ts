@@ -80,7 +80,7 @@ describe("068 AC-17 AnthropicApiGatewayModels", () => {
     expect(await new AnthropicApiGatewayModels({ fetch: s302.fetch }).list(target("bearer"), opts)).toEqual({ kind: "http", status: 302 });
     expect(s302.sent).toHaveLength(1);
     expect(await new AnthropicApiGatewayModels({ fetch: async () => json(200, { object: "list" }) }).list(target("bearer"), opts)).toEqual({ kind: "bad_response" });
-    expect(await new AnthropicApiGatewayModels({ fetch: recording(responder({ unreachable: "dns" })).fetch }).list(target("bearer"), opts)).toEqual({ kind: "unreachable", reason: "dns" });
+    expect(await new AnthropicApiGatewayModels({ fetch: recording(responder({ unreachable: "dns" })).fetch }).list(target("bearer"), opts)).toEqual({ kind: "unreachable", reason: "dns", cause: "ENOTFOUND" });
   });
 
   it("không đọc ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_BASE_URL của process", async () => {
@@ -107,7 +107,18 @@ describe("068 AC-17 AnthropicApiGatewayModels", () => {
 
   it("SDK không nạp được → unreachable/network", async () => {
     const g = new AnthropicApiGatewayModels({ fetch: async () => json(200, { data: [] }), loadSdk: () => Promise.reject(new Error("Cannot find package")) });
-    expect(await g.list(target("bearer"), opts)).toEqual({ kind: "unreachable", reason: "network" });
+    expect(await g.list(target("bearer"), opts)).toEqual({ kind: "unreachable", reason: "network", cause: null });
+  });
+
+  it("072 D-7: unreachable mang cause = mã Node an toàn (không message, không host)", async () => {
+    const tls = await new AnthropicApiGatewayModels({ fetch: recording(responder({ unreachable: "tls_untrusted" })).fetch }).list(target("bearer"), opts);
+    expect(tls).toEqual({ kind: "unreachable", reason: "tls_untrusted", cause: "SELF_SIGNED_CERT_IN_CHAIN" });
+    const odd = await new AnthropicApiGatewayModels({
+      fetch: async () => {
+        throw new TypeError("fetch failed", { cause: Object.assign(new Error("x litellm.corp-test.local"), { code: "weird code litellm.corp-test.local" }) });
+      },
+    }).list(target("bearer"), opts);
+    expect(odd).toEqual({ kind: "unreachable", reason: "network", cause: "other" });
   });
 
   it("signal huỷ → không treo, unreachable", async () => {

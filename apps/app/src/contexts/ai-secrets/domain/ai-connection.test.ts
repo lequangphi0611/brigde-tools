@@ -37,7 +37,7 @@ describe("068 AC-18 aiConnectionResultOf (bảng D-3)", () => {
   it("mọi NetworkFailureKind → unreachable + reason", () => {
     expect(GATEWAY_UNREACHABLE).toEqual(["tls_untrusted", "tls_hostname", "tls_expired", "dns", "refused", "reset", "timeout", "network"]);
     for (const reason of GATEWAY_UNREACHABLE) {
-      expect(aiConnectionResultOf({ kind: "unreachable", reason } satisfies GatewayModelsOutcome)).toEqual({ result: "unreachable", reason });
+      expect(aiConnectionResultOf({ kind: "unreachable", reason, cause: "ECONNRESET" } satisfies GatewayModelsOutcome)).toEqual({ result: "unreachable", reason });
     }
   });
 });

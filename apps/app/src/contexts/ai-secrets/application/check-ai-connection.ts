@@ -26,7 +26,16 @@ export interface CheckAiConnectionInput {
   readonly authHeader?: AiAuthHeader;
 }
 
-export type CheckAiConnectionResult = { readonly ok: true; readonly check: AiConnectionCheck } | { readonly ok: false; readonly error: "invalid_token" };
+/**
+ * `cause` (072, D-7) chỉ có khi `check.result = unreachable`: mã Node an toàn (`classifyNetworkError`), `other` hoặc `null`.
+ * Chỉ cho người gọi nội bộ (lệnh chẩn đoán); HTTP 068 chỉ trả `check`.
+ */
+export type CheckAiConnectionResult =
+  | { readonly ok: true; readonly check: AiConnectionCheck; readonly cause?: string | null }
+  | { readonly ok: false; readonly error: "invalid_token" };
+
+/** Ai gọi kiểm thử: userId của admin (nút "Kiểm thử" 068) hoặc `system` (kiểm môi trường của app, 072). */
+export type AiCheckRequester = number | "system";
 
 export interface CheckAiConnectionDeps extends AiSecretsDeps {
   readonly credentials: AiCredentialSource;
@@ -47,7 +56,7 @@ export class CheckAiConnection {
     this.monotonic = deps.monotonicMs ?? (() => performance.now());
   }
 
-  async check(input: CheckAiConnectionInput, by: number, opts: { readonly signal?: AbortSignal } = {}): Promise<CheckAiConnectionResult> {
+  async check(input: CheckAiConnectionInput, by: AiCheckRequester, opts: { readonly signal?: AbortSignal } = {}): Promise<CheckAiConnectionResult> {
     const parsedToken = input.token === undefined ? undefined : parseAiToken(input.token);
     if (parsedToken !== undefined && !parsedToken.ok) return { ok: false, error: "invalid_token" };
     const source: AiConnectionSource = parsedToken === undefined ? "saved" : "form";
@@ -58,7 +67,7 @@ export class CheckAiConnection {
 
     const outcome = await this.call(prepared.target, opts.signal);
     const classified = aiConnectionResultOf(outcome);
-    if (classified.result !== "ok") return this.finish(by, source, start, classified, 0);
+    if (classified.result !== "ok") return this.finish(by, source, start, classified, 0, outcome.kind === "unreachable" ? outcome.cause : undefined);
     const suggestions = gatewayModelSuggestions(classified.ids);
     const check: AiConnectionCheck = {
       result: "ok",
@@ -93,11 +102,18 @@ export class CheckAiConnection {
     try {
       return await this.deps.gateway.list(target, { timeoutMs: AI_CHECK_TIMEOUT_MS, ...(signal ? { signal } : {}) });
     } catch {
-      return { kind: "unreachable", reason: "network" }; // port không ném cho ca dự kiến; không để lỗi (có thể chứa URL) đi tiếp
+      return { kind: "unreachable", reason: "network", cause: null }; // port không ném cho ca dự kiến; không để lỗi (có thể chứa URL) đi tiếp
     }
   }
 
-  private finish(by: number, source: AiConnectionSource, start: number, check: AiConnectionCheck, models: number): CheckAiConnectionResult {
+  private finish(
+    by: AiCheckRequester,
+    source: AiConnectionSource,
+    start: number,
+    check: AiConnectionCheck,
+    models: number,
+    cause?: string | null,
+  ): CheckAiConnectionResult {
     this.deps.log(
       aiSecretsLine.check({
         by,
@@ -108,8 +124,9 @@ export class CheckAiConnection {
         models,
         listed: check.result === "ok" && check.modelListed !== undefined ? (check.modelListed ? "yes" : "no") : "-",
         ms: Math.max(0, Math.round(this.monotonic() - start)),
+        ...(check.result === "unreachable" ? { cause: cause ?? null } : {}),
       }),
     );
-    return { ok: true, check };
+    return check.result === "unreachable" ? { ok: true, check, cause: cause ?? null } : { ok: true, check };
   }
 }

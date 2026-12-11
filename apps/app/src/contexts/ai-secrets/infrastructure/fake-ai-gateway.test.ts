@@ -41,7 +41,7 @@ describe("068 D-6 FakeAiGateway", () => {
     await g.list(target(), opts);
     g.setScript({ unreachable: "timeout" });
     expect(g.stats().calls).toBe(1);
-    expect(await g.list(target(), opts)).toEqual({ kind: "unreachable", reason: "timeout" });
+    expect(await g.list(target(), opts)).toEqual({ kind: "unreachable", reason: "timeout", cause: null });
     expect(g.stats().calls).toBe(2);
   });
 

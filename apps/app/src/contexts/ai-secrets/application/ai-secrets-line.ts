@@ -4,7 +4,8 @@ import type { CredentialUnavailable, SecretState } from "../domain/secret-state.
 
 /** Trường của dòng `CHECK` (068, D-5): chỉ mã, số đếm, thời gian. */
 export interface CheckLineFields {
-  readonly by: number;
+  /** userId của admin bấm "Kiểm thử" (068), hoặc `system` khi kiểm môi trường của app gọi (072, D-4). */
+  readonly by: number | "system";
   readonly source: "saved" | "form";
   readonly result: string;
   readonly status?: number;
@@ -13,6 +14,8 @@ export interface CheckLineFields {
   readonly models: number;
   readonly listed: "yes" | "no" | "-";
   readonly ms: number;
+  /** (072, D-7) Chỉ khi `unreachable`: mã Node an toàn hoặc `other`; `null` → `none`. Nối cuối dòng. */
+  readonly cause?: string | null;
 }
 
 /**
@@ -31,5 +34,5 @@ export const aiSecretsLine = {
   needsReentry: (field: "token" | "base_url", reason: OpenFailure): string => `[ai-secrets] NEEDS_REENTRY field=${field} owner=app reason=${reason}`,
   fail: (code: string): string => `[ai-secrets] FAIL reason=secret_store_unavailable code=${code}`,
   check: (f: CheckLineFields): string =>
-    `[ai-secrets] CHECK by=${f.by} source=${f.source} result=${f.result}${f.status !== undefined ? ` status=${f.status}` : ""}${f.reason !== undefined ? ` reason=${f.reason}` : ""} models=${f.models} listed=${f.listed} ms=${f.ms}`,
+    `[ai-secrets] CHECK by=${f.by} source=${f.source} result=${f.result}${f.status !== undefined ? ` status=${f.status}` : ""}${f.reason !== undefined ? ` reason=${f.reason}` : ""} models=${f.models} listed=${f.listed} ms=${f.ms}${f.cause !== undefined ? ` cause=${f.cause ?? "none"}` : ""}`,
 };

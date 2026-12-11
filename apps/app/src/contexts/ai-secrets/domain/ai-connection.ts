@@ -17,7 +17,15 @@ export type GatewayModelsOutcome =
   | { readonly kind: "ok"; readonly ids: readonly string[] }
   | { readonly kind: "http"; readonly status: number }
   | { readonly kind: "bad_response" }
-  | { readonly kind: "unreachable"; readonly reason: GatewayUnreachable };
+  | {
+      readonly kind: "unreachable";
+      readonly reason: GatewayUnreachable;
+      /**
+       * (072, D-7) Mã Node an toàn (`ENOTFOUND`, `SELF_SIGNED_CERT_IN_CHAIN`…) từ `classifyNetworkError`, `other`, hoặc `null`
+       * (không có mã: fake, timeout theo lớp lỗi, SDK không nạp được). Chỉ cho dòng log/lệnh chẩn đoán, không lên UI/HTTP.
+       */
+      readonly cause: string | null;
+    };
 
 export type AiConnectionHttpFailure = "key_rejected" | "access_denied" | "not_found" | "rate_limited" | "gateway_error";
 

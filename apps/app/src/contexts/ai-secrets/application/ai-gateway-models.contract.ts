@@ -55,9 +55,12 @@ export function runAiGatewayModelsContract(name: string, options: { create: (sce
       expect(await options.create({ badResponse: true }).gateway.list(target(), opts)).toEqual({ kind: "bad_response" });
     });
 
-    it.each(["dns", "tls_untrusted"] as const)("không có HTTP response (%s) → unreachable, không ném", async (reason) => {
+    it.each(["dns", "tls_untrusted"] as const)("không có HTTP response (%s) → unreachable + cause (mã an toàn hoặc null), không ném", async (reason) => {
       const r = await options.create({ unreachable: reason }).gateway.list(target(), opts);
-      expect(r).toEqual({ kind: "unreachable", reason });
+      expect(r).toMatchObject({ kind: "unreachable", reason });
+      expect(Object.keys(r).sort()).toEqual(["cause", "kind", "reason"]);
+      const cause = (r as { cause: unknown }).cause;
+      expect(cause === null || (typeof cause === "string" && /^(other|[A-Z][A-Z0-9_]{1,40})$/.test(cause))).toBe(true);
       noSecret(r);
     });
   });

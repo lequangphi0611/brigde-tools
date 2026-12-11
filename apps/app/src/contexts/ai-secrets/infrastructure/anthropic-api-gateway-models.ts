@@ -15,16 +15,16 @@ function outcomeOf(r: ModelsListResult): GatewayModelsOutcome {
     case "http":
       return r.errorCode === "bad_output" ? { kind: "bad_response" } : { kind: "http", status: r.status };
     case "network":
-      return { kind: "unreachable", reason: r.kind };
+      return { kind: "unreachable", reason: r.kind, cause: r.cause };
     case "sdk_missing":
-      return { kind: "unreachable", reason: "network" };
+      return { kind: "unreachable", reason: "network", cause: null };
   }
 }
 
 /**
  * Adapter thật của `AiGatewayModels` (068, D-1): `listLiteLlmModels` của entry phụ `@app/ai-core/anthropic-api` (client có rào
  * của 064: khoá origin của base URL, lọc header, không redirect, không retry, không đọc credential/base URL từ env).
- * Không ném; không mang `message` lỗi.
+ * Không ném; không mang `message` lỗi. (072) `unreachable` mang `cause` = mã Node an toàn của `classifyNetworkError` (hoặc `null`).
  */
 export class AnthropicApiGatewayModels implements AiGatewayModels {
   constructor(private readonly options: AnthropicApiGatewayModelsOptions = {}) {}
@@ -42,7 +42,7 @@ export class AnthropicApiGatewayModels implements AiGatewayModels {
       });
       return outcomeOf(r);
     } catch {
-      return { kind: "unreachable", reason: "network" };
+      return { kind: "unreachable", reason: "network", cause: null };
     }
   }
 }

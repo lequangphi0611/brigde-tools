@@ -121,15 +121,21 @@ describe("068 CheckAiConnection", () => {
       [{ kind: "http", status: 502 }, { result: "gateway_error", status: 502 }],
       [{ kind: "http", status: 302 }, { result: "bad_response" }],
       [{ kind: "bad_response" }, { result: "bad_response" }],
-      [{ kind: "unreachable", reason: "tls_untrusted" }, { result: "unreachable", reason: "tls_untrusted" }],
     ])("thất bại %j → %j", async (outcome, expected) => {
       gateway.outcome = outcome;
       expect(await run()).toEqual({ ok: true, check: expected });
     });
 
+    it("072 D-7: unreachable → check không đổi (không cause), cause trả riêng cho người gọi nội bộ", async () => {
+      gateway.outcome = { kind: "unreachable", reason: "tls_untrusted", cause: "SELF_SIGNED_CERT_IN_CHAIN" };
+      expect(await run()).toEqual({ ok: true, check: { result: "unreachable", reason: "tls_untrusted" }, cause: "SELF_SIGNED_CERT_IN_CHAIN" });
+      gateway.outcome = { kind: "unreachable", reason: "timeout", cause: null };
+      expect(await run()).toEqual({ ok: true, check: { result: "unreachable", reason: "timeout" }, cause: null });
+    });
+
     it("gateway ném bất ngờ → unreachable/network, không lộ lỗi", async () => {
       gateway.throwOnCall = true;
-      expect(await run()).toEqual({ ok: true, check: { result: "unreachable", reason: "network" } });
+      expect(await run()).toEqual({ ok: true, check: { result: "unreachable", reason: "network" }, cause: null });
       expect(lines.join("\n")).not.toMatch(/0123456789abcdef|corp-test|boom/);
     });
 
@@ -198,16 +204,32 @@ describe("068 CheckAiConnection", () => {
       gateway.outcome = { kind: "http", status: 401 };
       await run({ token: TOKEN2 });
       expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=form result=key_rejected status=401 models=0 listed=- ms=0"]);
-      gateway.outcome = { kind: "unreachable", reason: "tls_untrusted" };
+      gateway.outcome = { kind: "unreachable", reason: "tls_untrusted", cause: "SELF_SIGNED_CERT_IN_CHAIN" };
       await run();
-      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=unreachable reason=tls_untrusted models=0 listed=- ms=0"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=unreachable reason=tls_untrusted models=0 listed=- ms=0 cause=SELF_SIGNED_CERT_IN_CHAIN"]);
+      gateway.outcome = { kind: "unreachable", reason: "timeout", cause: null };
+      await run();
+      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=unreachable reason=timeout models=0 listed=- ms=0 cause=none"]);
+    });
+
+    it("072 D-4: by=system (kiểm môi trường của app), một dòng mỗi lần", async () => {
+      saveUrl();
+      saveKey();
+      gateway.outcome = { kind: "ok", ids: [MODEL] };
+      lines.length = 0;
+      await check.check({}, "system");
+      expect(lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=ok models=1 listed=yes ms=0"]);
+      gateway.outcome = { kind: "unreachable", reason: "dns", cause: "ENOTFOUND" };
+      lines.length = 0;
+      await check.check({}, "system");
+      expect(lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=unreachable reason=dns models=0 listed=- ms=0 cause=ENOTFOUND"]);
     });
 
     it("không dòng nào chứa bí mật, đuôi che, dấu vân, model hay id", async () => {
       const all: string[] = [];
       saveUrl();
       saveKey();
-      for (const o of [{ kind: "ok", ids: [MODEL, "gpt-4o", "claude-sonnet-x"] }, { kind: "http", status: 401 }, { kind: "unreachable", reason: "tls_untrusted" }] as GatewayModelsOutcome[]) {
+      for (const o of [{ kind: "ok", ids: [MODEL, "gpt-4o", "claude-sonnet-x"] }, { kind: "http", status: 401 }, { kind: "unreachable", reason: "tls_untrusted", cause: "SELF_SIGNED_CERT_IN_CHAIN" }] as GatewayModelsOutcome[]) {
         gateway.outcome = o;
         await run();
         all.push(...lines);

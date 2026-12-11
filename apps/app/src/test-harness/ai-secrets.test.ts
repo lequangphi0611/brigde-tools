@@ -91,7 +91,7 @@ describe("068 harness /__test__/ai-secrets/gateway (D-6)", () => {
     await setScript({ status: 302 });
     expect(await check({ token: TOKEN })).toEqual({ ok: true, check: { result: "bad_response" } });
     await setScript({ unreachable: "tls_untrusted" });
-    expect(await check({ token: TOKEN })).toEqual({ ok: true, check: { result: "unreachable", reason: "tls_untrusted" } });
+    expect(await check({ token: TOKEN })).toEqual({ ok: true, check: { result: "unreachable", reason: "tls_untrusted" }, cause: null }); // 072 D-7: fake không có mã Node
     await setScript({ badResponse: true });
     expect(await check({ token: TOKEN })).toEqual({ ok: true, check: { result: "bad_response" } });
     expect((await stats()).calls).toBe(4);
