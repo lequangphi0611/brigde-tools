@@ -577,12 +577,26 @@ Chạy trên máy Windows công ty, bản cài đã có 060 (migration 0016) đa
 
 Bảng kiểm tay trên máy Windows thật (bản có 067 đã deploy, chạy nền bằng Task Scheduler). Không dán key thật vào chat hay ticket.
 
-1. Đăng nhập admin, lưu base URL rồi key qua API (hoặc màn Cài đặt AI của 068 nếu đã có), ví dụ PowerShell với phiên đã đăng nhập: `PUT /api/admin/ai-settings/base-url` rồi `PUT /api/admin/ai-settings/app-key`.
+1. Đăng nhập admin, lưu base URL rồi key ở trang Cài đặt AI (`/admin/ai-settings`, 068) hoặc qua API (PowerShell với phiên đã đăng nhập: `PUT /api/admin/ai-settings/base-url` rồi `PUT /api/admin/ai-settings/app-key`).
 2. File khoá chủ tồn tại: `Test-Path "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"` trả `True`.
 3. Quyền file: `icacls "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"` chỉ liệt kê user hiện tại, `SYSTEM`, `Administrators`. Thừa ai khác thì ghi lại (ACL thừa hưởng từ `%LOCALAPPDATA%`).
 4. `findstr /s /i /c:"<một đoạn giữa của key>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\app.db" "$env:LOCALAPPDATA\gh-issue-translator\backups\*.db" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` không thấy gì.
 5. Deploy bản kế (`pnpm -s service deploy`), rollback (`pnpm -s service rollback`), rồi khởi động lại máy. Sau mỗi lần, `logs\app.log` có `[ai-secrets] STATE baseUrl=set appKey=set` và `GET /api/admin/ai-settings` vẫn `state: "set"` cho cả hai.
 6. (Tuỳ chọn) Đổi tên `ai-master.key` rồi khởi động lại: log có `STATE … needs_reentry` và `NEEDS_REENTRY … reason=master_key_missing`; app vẫn chạy. Đổi tên lại: `GET` trả `set` mà không cần khởi động lại.
+
+### Phần 068: trang Cài đặt AI, kiểm thử kết nối (AC-20)
+
+Bản có 068 đã deploy, chạy nền (Task Scheduler), LiteLLM thật, mạng công ty. Ghi lại kết quả từng dòng (không dán key, host).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| A1 | Trên trang Cài đặt AI: đặt base URL + key thật, bấm "Lấy danh sách model" (ô key còn trống: dùng key đã lưu) | Gợi ý có model alias mà `pnpm -s litellm-check` thấy (dòng `models total=`) |
+| A2 | Bấm "Kiểm thử" | "Kết nối được", có model của key trong danh sách |
+| A3 | So dấu vân trên trang với `env hash=` của `pnpm -s litellm-check` cho cùng URL | Bằng nhau |
+| A4 | Gõ vào ô key một token sai một ký tự, bấm "Lấy danh sách model" | "Không lấy được danh sách model: key bị từ chối (401)." (`key_rejected`); trạng thái key không đổi |
+| A5 | Tắt VPN, bấm "Kiểm thử" | `unreachable`; ghi lại `reason` thực tế (dòng `[ai-secrets] CHECK … reason=` trong `logs\app.log`) |
+| A6 | Xem `/v1/models` có `has_more`/phân trang không (`litellm-check` hoặc trình duyệt với key) | Ghi lại; nếu có, gợi ý chỉ là trang đầu (admin vẫn gõ tay được) |
+| A7 | `findstr /s /i /c:"<một đoạn giữa của key>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì; mỗi lần kiểm thử có đúng một dòng `[ai-secrets] CHECK`, không có model hay id |
 
 ## Kiểm Messages API ↔ LiteLLM (`litellm-check`)
 
