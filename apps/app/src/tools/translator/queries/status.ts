@@ -2,7 +2,7 @@ import type { BuildInfo } from "../../../shared/infrastructure/build-info.ts";
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import type { EnvironmentChecks } from "../contexts/operations/application/environment-checks.ts";
-import type { ClaudeCliCheck, EnvironmentState, GitHubCheck } from "../contexts/operations/domain/environment-report.ts";
+import type { AiApiCheck, AiProviderName, ClaudeCliCheck, EnvironmentState, GitHubCheck } from "../contexts/operations/domain/environment-report.ts";
 import { statusProblems, type StatusProblem } from "../contexts/operations/domain/status-problems.ts";
 import type { ConfiguredProjects } from "../contexts/tracking/application/configured-projects.port.ts";
 import type { PollRecordStore } from "../contexts/tracking/application/poll-record-store.port.ts";
@@ -12,6 +12,8 @@ import type { PollRecordStatus, ProjectPollRecord } from "../contexts/tracking/d
 import type { EngineRunRecordStore } from "../contexts/translation/application/engine-run-record-store.port.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { JobErrorCode } from "../contexts/translation/domain/translation-job.ts";
+import type { EngineRunRecord } from "../contexts/translation/domain/engine-run-record.ts";
+import type { TranslationProviderId } from "../contexts/translation/domain/translation-provider.ts";
 
 /** Khối `environment` của `GET /api/status` và `POST /api/status/checks` (009). Không có stderr, `env`, hay nội dung issue. */
 export interface EnvironmentView {
@@ -21,6 +23,19 @@ export interface EnvironmentView {
   readonly github: GitHubCheck | null;
   readonly claudeCli: ClaudeCliCheck | null;
   readonly claudeCliConfigPath: string;
+  /** (072) Provider AI **hiện tại** (đọc mỗi request, không gọi mạng). */
+  readonly aiProvider: AiProviderName;
+  /** (072) Kết quả gọi thử LiteLLM của lần kiểm cuối nếu lần đó kiểm `anthropic-api`, ngược lại null. Chỉ mã (067 AC-18). */
+  readonly aiApi: AiApiCheck | null;
+  /** (072) Provider của lần kiểm cuối (null: chưa kiểm), để UI biết "chưa kiểm cho cách đang chọn". */
+  readonly aiCheckedProvider: AiProviderName | null;
+}
+
+/** "Lần gọi model cuối" (009; 072: thêm provider, null với bản ghi trước 072). */
+export interface EngineRunView {
+  readonly at: string;
+  readonly outcome: "ok" | JobErrorCode;
+  readonly provider: TranslationProviderId | null;
 }
 
 /** Một project đang theo dõi trên `/status` (013a): số hiệu để tra `[poll] … project=<seq>` trong log. */
@@ -53,7 +68,7 @@ export interface StatusView {
     readonly failed: number;
     readonly failedByReason: Partial<Record<JobErrorCode, number>>;
   };
-  readonly lastEngineRun: { readonly at: string; readonly outcome: "ok" | JobErrorCode } | null;
+  readonly lastEngineRun: EngineRunView | null;
   readonly problems: readonly StatusProblem[];
   /** Đường dẫn file log (nhánh thật); null ở fake. */
   readonly logFile: string | null;
@@ -91,7 +106,11 @@ export interface StatusQueryDeps {
   readonly buildInfo: () => BuildInfo;
   /** Số đo luồng đẩy (052); hàm để đọc mới mỗi request. */
   readonly pushMetrics: () => PushMetrics;
+  /** (072) Provider AI hiện tại, do composition root cấp (setting `ai.provider`); đọc mỗi request, không gọi mạng. */
+  readonly aiProvider: () => AiProviderName;
 }
+
+const engineRunView = (r: EngineRunRecord): EngineRunView => ({ at: r.at, outcome: r.outcome, provider: r.provider ?? null });
 
 /**
  * Read model (ADR-0013) của trang tình trạng và huy hiệu sidebar (009). Chỉ đọc: không bao giờ kích hoạt kiểm môi trường
@@ -100,8 +119,9 @@ export interface StatusQueryDeps {
 export class StatusQuery {
   constructor(private readonly deps: StatusQueryDeps) {}
 
-  private environmentView(env: EnvironmentState): EnvironmentView {
+  private environmentView(env: EnvironmentState, aiProvider: AiProviderName): EnvironmentView {
     const { state, last } = env;
+    const ai = last?.ai ?? null;
     return {
       state,
       checkedAt: last?.checkedAt ?? null,
@@ -109,28 +129,32 @@ export class StatusQuery {
       github: last?.github ?? null,
       claudeCli: last?.claudeCli ?? null,
       claudeCliConfigPath: this.deps.claudeCliConfigPath,
+      aiProvider,
+      aiApi: ai?.provider === "anthropic-api" ? ai.api : null,
+      aiCheckedProvider: ai?.provider ?? null,
     };
   }
 
   environment(): EnvironmentView {
-    return this.environmentView(this.deps.environmentChecks.current());
+    return this.environmentView(this.deps.environmentChecks.current(), this.deps.aiProvider());
   }
 
   summary(): StatusSummaryView {
     const lastPoll = this.deps.pollRecords.last();
-    return { problems: this.problems(this.deps.environmentChecks.current(), lastPoll, this.overdue(lastPoll), this.deps.engineRuns.last()) };
+    return { problems: this.problems(this.deps.environmentChecks.current(), this.deps.aiProvider(), lastPoll, this.overdue(lastPoll), this.deps.engineRuns.last()) };
   }
 
   get(): StatusView {
     const { deps } = this;
     // Mỗi nguồn đọc đúng một lần để `problems` và các phần khác của view nhất quán với nhau.
     const env = deps.environmentChecks.current();
+    const aiProvider = deps.aiProvider();
     const lastPoll = deps.pollRecords.last();
     const engine = deps.engineRuns.last();
     const overdue = this.overdue(lastPoll);
     const { counts, failedByReason } = deps.unitOfWork.run(() => ({ counts: deps.jobs.counts(), failedByReason: deps.jobs.failedCountsByReason() }));
     return {
-      environment: this.environmentView(env),
+      environment: this.environmentView(env, aiProvider),
       poll: {
         intervalMin: deps.pollIntervalMin,
         last: lastPoll,
@@ -140,8 +164,8 @@ export class StatusQuery {
         projects: deps.tracking.listProjects().map((p) => ({ seq: p.seq, title: p.title, owner: p.owner, ownerType: p.ownerType, number: p.number, last: p.lastPoll })),
       },
       queue: { queued: counts.queued, running: counts.running, failed: counts.failed, failedByReason },
-      lastEngineRun: engine,
-      problems: this.problems(env, lastPoll, overdue, engine),
+      lastEngineRun: engine ? engineRunView(engine) : null,
+      problems: this.problems(env, aiProvider, lastPoll, overdue, engine),
       logFile: deps.logFile,
       build: deps.buildInfo(),
       push: deps.pushMetrics(),
@@ -159,11 +183,11 @@ export class StatusQuery {
 
   private problems(
     environment: EnvironmentState,
+    aiProvider: AiProviderName,
     lastPoll: ReturnType<StatusQueryDeps["pollRecords"]["last"]>,
     pollOverdue: boolean,
     lastEngineRun: ReturnType<StatusQueryDeps["engineRuns"]["last"]>,
   ): StatusProblem[] {
-    // Provider hiện tại (072) nối vào ở bước read model: tạm thời `claude-cli` (như 009).
-    return statusProblems({ environment, aiProvider: "claude-cli", lastPoll, pollOverdue, pollConfigured: this.configured(), lastEngineRun });
+    return statusProblems({ environment, aiProvider, lastPoll, pollOverdue, pollConfigured: this.configured(), lastEngineRun });
   }
 }

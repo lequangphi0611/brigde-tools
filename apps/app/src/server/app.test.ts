@@ -401,7 +401,17 @@ describe("009 AC-23 /api/status*", () => {
     const res = await app.request("/api/status");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      environment: { state: "never", checkedAt: null, ghHost: "ghes.example", github: null, claudeCli: null, claudeCliConfigPath: "/fake/config/claude-cli.local.json" },
+      environment: {
+        state: "never",
+        checkedAt: null,
+        ghHost: "ghes.example",
+        github: null,
+        claudeCli: null,
+        claudeCliConfigPath: "/fake/config/claude-cli.local.json",
+        aiProvider: "claude-cli", // 072
+        aiApi: null,
+        aiCheckedProvider: null,
+      },
       poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, last: null }] },
       queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
       lastEngineRun: null,
@@ -457,6 +467,9 @@ describe("009 AC-23 /api/status*", () => {
       github: { status: "ok", login: "fake-user" },
       claudeCli: { status: "ok", version: "0.0.0-fake" },
       claudeCliConfigPath: "/fake/config/claude-cli.local.json",
+      aiProvider: "claude-cli", // 072: provider mặc định, kiểm không gọi LiteLLM
+      aiApi: null,
+      aiCheckedProvider: "claude-cli",
     });
     expect(claudeFake().calls).toBe(1);
     expect(((await (await app.request("/api/status")).json()) as { environment: { state: string } }).environment.state).toBe("done");

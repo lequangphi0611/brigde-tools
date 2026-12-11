@@ -9,6 +9,7 @@ import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-u
 import { GitHubFailure } from "../shared/ports/github-gateway.port.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import type { TrackedProject } from "../contexts/tracking/domain/issue.ts";
+import type { AiProviderCheck, AiProviderName } from "../contexts/operations/domain/environment-report.ts";
 import { StatusQuery } from "./status.ts";
 
 function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: { version: string; commit: string | null }; configured?: boolean; tracked?: TrackedProject[]; push?: { connections: number; requestsPerSecond: number } } = {}) {
@@ -20,24 +21,36 @@ function setup(opts: { githubFails?: boolean; logFile?: string | null; build?: {
   const engineRuns = new SettingEngineRunRecordStore(settings);
   const jobs = new SqliteTranslationJobRepository(db);
   let probed = 0;
+  const ai = { current: "claude-cli" as AiProviderName, check: { provider: "claude-cli" } as AiProviderCheck, reads: 0 };
   const environmentChecks = new EnvironmentChecks({
     github: { checkAccess: async () => (probed++, opts.githubFails ? Promise.reject(new GitHubFailure("network")) : { login: "fake-user" }) },
     claude: { check: async () => (probed++, { status: "ok", version: "1.0" } as const) },
-    ai: { selected: () => "claude-cli", check: async () => (probed++, { provider: "claude-cli" } as const) },
+    ai: { selected: () => ai.current, check: async () => (probed++, ai.check) },
     clock,
   });
   const query = new StatusQuery({
     environmentChecks, pollRecords, engineRuns, jobs, tracking: { listProjects: () => opts.tracked ?? [] }, configuredProjects: { list: () => (opts.configured === false ? [] : [{ id: "org:o/1", seq: 1, owner: "o", ownerType: "org" as const, number: 1, statusField: "Status", closedStatuses: [] }]) }, unitOfWork: new SqliteUnitOfWork(db), clock,
     pollIntervalMin: 5, ghHost: "ghes.example", claudeCliConfigPath: "/fake/config/claude-cli.local.json", logFile: opts.logFile ?? null, buildInfo: () => opts.build ?? { version: "dev", commit: null }, pushMetrics: () => opts.push ?? { connections: 0, requestsPerSecond: 0 },
+    aiProvider: () => (ai.reads++, ai.current),
   });
-  return { query, pollRecords, engineRuns, environmentChecks, clock, probed: () => probed, jobs };
+  return { query, pollRecords, engineRuns, environmentChecks, clock, probed: () => probed, jobs, ai };
 }
 
 describe("StatusQuery (009)", () => {
   it("trạng thái ban đầu: chưa kiểm, chưa poll, hàng đợi trống, không vấn đề", () => {
     const { query } = setup();
     expect(query.get()).toEqual({
-      environment: { state: "never", checkedAt: null, ghHost: "ghes.example", github: null, claudeCli: null, claudeCliConfigPath: "/fake/config/claude-cli.local.json" },
+      environment: {
+        state: "never",
+        checkedAt: null,
+        ghHost: "ghes.example",
+        github: null,
+        claudeCli: null,
+        claudeCliConfigPath: "/fake/config/claude-cli.local.json",
+        aiProvider: "claude-cli",
+        aiApi: null,
+        aiCheckedProvider: null,
+      },
       poll: { intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [] },
       queue: { queued: 0, running: 0, failed: 0, failedByReason: {} },
       lastEngineRun: null,
@@ -78,7 +91,7 @@ describe("StatusQuery (009)", () => {
     const view = s.query.get();
     expect(view.environment).toMatchObject({ state: "done", checkedAt: "2026-12-01T03:00:00.000Z", github: { status: "fail", reason: "network" }, claudeCli: { status: "ok" } });
     expect(view.poll).toMatchObject({ last: { status: "OK" }, lastSuccessAt: "2026-12-01T02:00:00.000Z", overdue: true });
-    expect(view.lastEngineRun).toEqual({ at: "2026-12-01T02:59:00.000Z", outcome: "timeout" });
+    expect(view.lastEngineRun).toEqual({ at: "2026-12-01T02:59:00.000Z", outcome: "timeout", provider: null });
     expect(view.problems).toEqual(["github", "poll_overdue", "engine_failed"]);
     expect(s.query.summary().problems).toEqual(view.problems);
     expect(view.logFile).toBe("/x/app.log");
@@ -123,5 +136,60 @@ describe("StatusQuery chưa có project (022 AC-6)", () => {
       { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, last: { finishedAt: "2026-12-01T03:00:00.000Z", status: "OK" } },
       { seq: 2, title: null, owner: "fake", ownerType: "org", number: 2, last: null },
     ]);
+  });
+});
+
+describe("072 StatusQuery biết provider AI", () => {
+  const TOKEN = "sk-test-0123456789abcdefWXYZ";
+  const SECRET = /0123456789abcdef|WXYZ|litellm|corp-test|corp\/Fast|https:/;
+
+  it("aiProvider đọc mỗi request (không gọi mạng, không kiểm); aiApi/aiCheckedProvider theo lần kiểm cuối", async () => {
+    const s = setup();
+    expect(s.query.get().environment).toMatchObject({ aiProvider: "claude-cli", aiApi: null, aiCheckedProvider: null });
+    s.ai.current = "anthropic-api";
+    expect(s.query.get().environment).toMatchObject({ aiProvider: "anthropic-api", aiApi: null, aiCheckedProvider: null });
+    expect(s.query.environment()).toMatchObject({ aiProvider: "anthropic-api" });
+    expect(s.probed()).toBe(0);
+
+    s.ai.check = { provider: "anthropic-api", api: { status: "fail", result: "key_rejected", httpStatus: 401 } };
+    await s.environmentChecks.run();
+    const view = s.query.get();
+    expect(view.environment).toMatchObject({ aiProvider: "anthropic-api", aiApi: { status: "fail", result: "key_rejected", httpStatus: 401 }, aiCheckedProvider: "anthropic-api" });
+    expect(view.problems).toEqual(["ai_api"]);
+    expect(s.query.summary()).toEqual({ problems: ["ai_api"] });
+
+    // đổi provider sau lần kiểm: theo provider hiện tại, không ai_api, kết quả API cũ vẫn kèm aiCheckedProvider
+    s.ai.current = "claude-cli";
+    expect(s.query.get().environment).toMatchObject({ aiProvider: "claude-cli", aiCheckedProvider: "anthropic-api" });
+    expect(s.query.summary()).toEqual({ problems: [] });
+
+    s.ai.check = { provider: "claude-cli" };
+    await s.environmentChecks.run();
+    expect(s.query.get().environment).toMatchObject({ aiProvider: "claude-cli", aiApi: null, aiCheckedProvider: "claude-cli" });
+  });
+
+  it("get() đọc provider đúng một lần (view và problems nhất quán)", () => {
+    const s = setup();
+    s.ai.reads = 0;
+    s.query.get();
+    expect(s.ai.reads).toBe(1);
+  });
+
+  it("AC-14: lastEngineRun.provider từ bản ghi; bản ghi cũ → null", () => {
+    const s = setup();
+    s.engineRuns.record({ at: "2026-12-01T02:59:00.000Z", outcome: "ok", provider: "anthropic-api" });
+    expect(s.query.get().lastEngineRun).toEqual({ at: "2026-12-01T02:59:00.000Z", outcome: "ok", provider: "anthropic-api" });
+    s.engineRuns.record({ at: "2026-12-01T02:59:00.000Z", outcome: "timeout" });
+    expect(s.query.get().lastEngineRun).toEqual({ at: "2026-12-01T02:59:00.000Z", outcome: "timeout", provider: null });
+  });
+
+  it("AC-9: view và summary chỉ mang mã (không token, URL, host, model)", async () => {
+    const s = setup();
+    s.ai.current = "anthropic-api";
+    s.ai.check = { provider: "anthropic-api", api: { status: "fail", result: "unreachable", network: "tls_untrusted" } };
+    await s.environmentChecks.run();
+    const json = JSON.stringify([s.query.get(), s.query.summary(), s.query.environment()]);
+    expect(json).not.toMatch(SECRET);
+    expect(json).not.toContain(TOKEN);
   });
 });

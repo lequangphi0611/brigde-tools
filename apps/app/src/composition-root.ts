@@ -72,6 +72,7 @@ import { HarnessBuildInfo } from "./test-harness/harness-build-info.ts";
 import { OnboardingQuery } from "./tools/translator/queries/onboarding.ts";
 import { EnvironmentChecks } from "./tools/translator/contexts/operations/application/environment-checks.ts";
 import type { AiProviderProbe } from "./tools/translator/contexts/operations/application/ai-provider-probe.port.ts";
+import type { AiApiCheck } from "./tools/translator/contexts/operations/domain/environment-report.ts";
 import { createLoggedEnvironmentCheck } from "./tools/translator/contexts/operations/application/logged-environment-check.ts";
 import { ClaudeCliConfigProbe } from "./tools/translator/contexts/operations/infrastructure/claude-cli-config-probe.ts";
 import { ScriptedClaudeCliProbe } from "./tools/translator/test-harness/scripted-claude-cli-probe.ts";
@@ -107,7 +108,7 @@ import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gatew
 import { AiProviderSetting } from "./contexts/ai-secrets/application/ai-provider-setting.ts";
 import { GetAiProvider, SelectAiProvider } from "./contexts/ai-secrets/application/ai-provider.ts";
 import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
-import { CheckAiConnection } from "./contexts/ai-secrets/application/check-ai-connection.ts";
+import { CheckAiConnection, type AiConnectionCheck } from "./contexts/ai-secrets/application/check-ai-connection.ts";
 import type { MasterKeyStore } from "./contexts/ai-secrets/application/master-key-store.port.ts";
 import { AesGcmSecretCipher } from "./contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.ts";
 import { AnthropicApiGatewayModels } from "./contexts/ai-secrets/infrastructure/anthropic-api-gateway-models.ts";
@@ -193,6 +194,8 @@ interface QueriesWiring {
   buildInfo: () => BuildInfo;
   /** Số đo luồng đẩy cho `/status` (052). */
   pushMetrics: () => { connections: number; requestsPerSecond: number };
+  /** Provider AI hiện tại cho `/status` (072): setting `ai.provider`, đọc mỗi request, không gọi mạng. */
+  aiProvider: () => "claude-cli" | "anthropic-api";
 }
 
 function buildQueries(w: QueriesWiring): Queries {
@@ -410,28 +413,71 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
 }
 
 /** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác `MasterKeyStore` (file thật hay trong bộ nhớ) và gateway LiteLLM (068: adapter thật hay `FakeAiGateway`). */
-function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Clock; masterKeys: MasterKeyStore; gateway: AiGatewayModels; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState; provider: AiProviderSetting } {
+function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Clock; masterKeys: MasterKeyStore; gateway: AiGatewayModels; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState; provider: AiProviderSetting; probe: AiProviderProbe } {
   const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: new AesGcmSecretCipher(w.masterKeys), clock: w.clock, log: w.log };
   const credentials = new ResolveAiCredential(deps);
   const provider = new AiProviderSetting(w.settings);
+  const checkConnection = new CheckAiConnection({ ...deps, credentials, gateway: w.gateway });
   return {
     api: {
       getSettings: new GetAiSettings(deps, baseUrlFingerprint),
       saveBaseUrl: new SaveAiBaseUrl(deps),
       saveAppKey: new SaveAppAiKey(deps),
       deleteAppKey: new DeleteAppAiKey(deps, provider),
-      checkConnection: new CheckAiConnection({ ...deps, credentials, gateway: w.gateway }),
+      checkConnection,
       getProvider: new GetAiProvider(deps, provider),
       selectProvider: new SelectAiProvider(deps, provider),
     },
     credentials,
     readState: new ReadAiSecretsState(deps),
     provider,
+    // (072) Kiểm môi trường dùng chung `CheckAiConnection` với nút "Kiểm thử" 068 (một dòng `CHECK` mỗi lần, `by=system`).
+    probe: buildAiProviderProbe({ provider, checkConnection }),
   };
 }
 
-/** Mục AI của kiểm môi trường trước khi nối adapter `AiProviderProbe` (072): luôn `claude-cli`, không gọi mạng. */
-const CLAUDE_CLI_ONLY_PROBE: AiProviderProbe = { selected: () => "claude-cli", check: async () => ({ provider: "claude-cli" }) };
+/**
+ * Ánh xạ kết quả kiểm thử kết nối 068 sang mã của Operations (072, D-1): bỏ `models`, `truncated`, `source`; `modelListed` vắng
+ * (không xảy ra với `saved`) coi là `true`. Không mang model, URL, token, dấu vân, `cause`.
+ */
+export function aiApiCheckOf(check: AiConnectionCheck): AiApiCheck {
+  switch (check.result) {
+    case "ok":
+      return { status: "ok", modelListed: check.modelListed ?? true };
+    case "base_url_not_set":
+    case "base_url_needs_reentry":
+    case "key_not_set":
+    case "key_needs_reentry":
+      return { status: "not_configured", reason: check.result };
+    case "key_rejected":
+    case "access_denied":
+    case "not_found":
+    case "rate_limited":
+    case "gateway_error":
+      return { status: "fail", result: check.result, httpStatus: check.status };
+    case "bad_response":
+      return { status: "fail", result: "bad_response" };
+    case "unreachable":
+      return { status: "fail", result: "unreachable", network: check.reason };
+  }
+}
+
+/**
+ * Adapter `AiProviderProbe` (072, D-1), dùng cho cả hai nhánh (fake: `CheckAiConnection` trên `FakeAiGateway`). Provider đọc từ
+ * setting `ai.provider` (cùng giá trị `GetAiProvider.read().provider`, không cần giải mã credential): `claude-cli` → trả ngay,
+ * không gọi gateway; `anthropic-api` → `CheckAiConnection` bằng credential đã lưu (`GET /v1/models`, 15 s, dòng `CHECK by=system`).
+ */
+export function buildAiProviderProbe(w: { provider: Pick<AiProviderSetting, "read">; checkConnection: Pick<CheckAiConnection, "check"> }): AiProviderProbe {
+  return {
+    selected: () => w.provider.read(),
+    check: async () => {
+      if (w.provider.read() !== "anthropic-api") return { provider: "claude-cli" };
+      const r = await w.checkConnection.check({}, "system");
+      // `invalid_token` chỉ có với token đang gõ (`form`); kiểm bằng key đã lưu không bao giờ gặp.
+      return { provider: "anthropic-api", api: r.ok ? aiApiCheckOf(r.check) : { status: "fail", result: "unreachable", network: "network" } };
+    },
+  };
+}
 
 /** `GH_HOST` của chế độ fake: khớp URL trong fixture e2e (008). */
 export const FAKE_GH_HOST = "ghes.example";
@@ -481,6 +527,8 @@ export interface RealWiring {
   notifier?: Notifier;
   /** (071) Dựng provider phía API của job dịch từ tuỳ chọn (chỉ test: `fetch` giả, ghi tuỳ chọn); mặc định `AnthropicApiProvider`. */
   createApiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
+  /** (072) `fetch` của adapter `GET /v1/models` (chỉ test: kiểm thử kết nối 068 và mục AI của kiểm môi trường); mặc định `globalThis.fetch`. */
+  aiGatewayFetch?: FetchLike;
 }
 
 /** Ánh xạ cấu hình app sang tham số thuần của `PollCycle` (005b). */
@@ -662,11 +710,12 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     };
     const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
     const claudeCliProbe = new ScriptedClaudeCliProbe();
-    const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, ai: CLAUDE_CLI_ONLY_PROBE, clock });
     // Kho bí mật AI dựng trước worker: bộ chọn engine fake đọc provider + credential thật (071, D-9).
     const aiMasterKeys = new InMemoryMasterKeyStore();
     const aiGateway = new FakeAiGateway();
     const aiSecrets = wireAiSecrets({ storage, settings, clock, masterKeys: aiMasterKeys, gateway: aiGateway, log: () => {} });
+    // (072) Mục AI của kiểm môi trường: cùng adapter như nhánh thật, trên `FakeAiGateway` (harness đếm lần gọi).
+    const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, ai: aiSecrets.probe, clock });
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
     const engineCalls = new EngineCallLog();
     const translationEngines = buildFakeTranslationEngines({
@@ -738,7 +787,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       storage,
       queries: buildQueries({
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProjects,
-        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(), pushMetrics: () => pushMetricsOf(push),
+        pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(), pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
       }),
       readState,
       queue,
@@ -774,11 +823,12 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   log(formatProjectsSyncLine(new SyncConfiguredProjects({ repository: trackingRepository, unitOfWork, clock }).run(config.projects.map(toPollProjectConfig))));
   const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
-  const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), ai: CLAUDE_CLI_ONLY_PROBE, clock });
   // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
   const masterKeys = real.masterKeys ?? (real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : undefined);
   if (!masterKeys) throw new Error("Nhánh adapter thật cần RealWiring.dataDir (hoặc masterKeys) cho Kho bí mật AI.");
-  const aiSecrets = wireAiSecrets({ storage, settings, clock, log, masterKeys, gateway: new AnthropicApiGatewayModels() });
+  const aiSecrets = wireAiSecrets({ storage, settings, clock, log, masterKeys, gateway: new AnthropicApiGatewayModels(real.aiGatewayFetch ? { fetch: real.aiGatewayFetch } : {}) });
+  // (072) Kiểm môi trường gồm provider AI: đang dùng API thì mỗi lần kiểm (cả lúc khởi động) gọi `GET /v1/models` một lần.
+  const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), ai: aiSecrets.probe, clock });
   // 071 (D-2): engine của job dịch chọn theo provider AI của app mỗi lần chạy job.
   const translationEngines = buildRealTranslationEngines({
     configPath: config.claudeCliConfig, storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials,
@@ -869,7 +919,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     queries: buildQueries({
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
       configuredProjects,
-      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo, pushMetrics: () => pushMetricsOf(push),
+      pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo, pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
     }),
     readState,
     queue,
