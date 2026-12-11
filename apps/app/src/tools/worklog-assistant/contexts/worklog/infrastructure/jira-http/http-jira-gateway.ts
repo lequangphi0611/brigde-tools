@@ -166,11 +166,14 @@ function searchOf(text: string): { readonly kind: "ok"; readonly issues: readonl
 
 /**
  * Thân 2xx của một trang `issue/{key}/worklog` (090 D-4): object có `total` (số nguyên ≥ 0), `worklogs` (mảng, mỗi phần tử qua
- * `jiraWorklogOf`); `startAt` nếu có phải bằng `startAt` đã gửi (khác → `incomplete`: Jira bỏ qua phân trang).
+ * `jiraWorklogOf`); `startAt` nếu có phải bằng `startAt` đã gửi (khác → `incomplete`: Jira bỏ qua phân trang). Một trang có nhiều
+ * worklog hơn chính `total` của nó (kể cả `total` 0 với mảng không rỗng) → `not_jira`, như `searchOf` với `issues` > `total`. Kiểm
+ * chéo giữa các trang (id trùng, `total` đổi, cộng dồn vượt `total`) nằm ở `listWorklogs`.
  */
 function worklogPageOf(text: string, startAt: number, issue: CandidateIssue): { readonly kind: "ok"; readonly total: number; readonly worklogs: readonly JiraWorklog[] } | WorklogFailure {
   const body = parseJson(text);
   if (body === null || !isCount(body["total"]) || !Array.isArray(body["worklogs"])) return { kind: "not_jira" };
+  if (body["worklogs"].length > body["total"]) return { kind: "not_jira" };
   if (body["startAt"] !== undefined) {
     if (!isCount(body["startAt"])) return { kind: "not_jira" };
     if (body["startAt"] !== startAt) return { kind: "incomplete" };
@@ -223,7 +226,8 @@ export class HttpJiraGateway implements JiraGateway {
   /**
    * 090 D-3/D-4: đúng một `search` (JQL cố định, cửa sổ đã nới) rồi tuần tự `issue/<key>/worklog` từng ticket ứng viên, phân trang theo
    * `startAt`/`maxResults` (một request đang chạy tại một thời điểm). Mỗi request ≤ 10 giây; cả lần đọc ≤ `opts.timeoutMs`. Lỗi ở bất kỳ
-   * request nào → dừng ngay, cả lần đọc lỗi (không kết quả một phần); không thử lại. Đếm mọi request đã gửi.
+   * request nào → dừng ngay, cả lần đọc lỗi (không kết quả một phần); không thử lại. Đếm mọi request đã gửi. Mỗi ticket: id worklog trùng
+   * (trong hay giữa các trang), `total` đổi giữa các trang, hay cộng dồn vượt `total` → `incomplete`.
    */
   async listWorklogs(baseUrl: JiraBaseUrl, token: JiraPat, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead> {
     if (!JQL_DATE.test(window.from) || !JQL_DATE.test(window.to)) throw new TypeError("cửa sổ JQL sai dạng"); // chỉ dựng bằng jqlWindowOf
@@ -247,16 +251,24 @@ export class HttpJiraGateway implements JiraGateway {
 
     const worklogs: JiraWorklog[] = [];
     for (const issue of search.issues) {
-      let received = 0;
+      // Không bao giờ sai tổng (D-4): Jira bỏ qua `startAt` mà không trả `startAt`, hay worklog thêm/xoá giữa hai trang → `incomplete`.
+      const ids = new Set<string>();
+      let total: number | null = null;
       for (let page = 0; ; page++) {
         if (page === JIRA_WORKLOG_MAX_PAGES) return done({ kind: "too_many_worklogs" });
-        const r = await call(`/rest/api/2/issue/${issue.key}/worklog?startAt=${received}&maxResults=${JIRA_WORKLOG_PAGE_SIZE}`, JIRA_WORKLOG_MAX_BODY_BYTES);
+        const r = await call(`/rest/api/2/issue/${issue.key}/worklog?startAt=${ids.size}&maxResults=${JIRA_WORKLOG_PAGE_SIZE}`, JIRA_WORKLOG_MAX_BODY_BYTES);
         if (r.kind !== "body") return done(worklogFailureOf(r));
-        const p = worklogPageOf(r.text, received, issue);
+        const p = worklogPageOf(r.text, ids.size, issue);
         if (p.kind !== "ok") return done(p);
-        worklogs.push(...p.worklogs);
-        received += p.worklogs.length;
-        if (received >= p.total) break;
+        if (total !== null && p.total !== total) return done({ kind: "incomplete" }); // total đổi giữa các trang
+        total = p.total;
+        for (const w of p.worklogs) {
+          if (ids.has(w.id)) return done({ kind: "incomplete" }); // trang lặp lại hoặc worklog dời chỗ
+          ids.add(w.id);
+          worklogs.push(w);
+        }
+        if (ids.size > total) return done({ kind: "incomplete" }); // các trang cộng lại vượt total
+        if (ids.size === total) break;
         if (p.worklogs.length === 0) return done({ kind: "incomplete" }); // trang rỗng trước khi đủ total
       }
     }

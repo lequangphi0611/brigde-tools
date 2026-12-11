@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JiraWorklog } from "../../../shared/ports/jira-gateway.port.ts";
+import { jiraWorklogOf } from "./jira-worklog.ts";
 import { dayTotalsOf, myWorklogsOf } from "./my-worklogs.ts";
 import { parseVnDate, type VnDate } from "./vn-date.ts";
 
@@ -27,6 +28,16 @@ describe("myWorklogsOf (090 D-2, AC-15)", () => {
       w("4", "ABC-1", "2026-12-11T02:00:00.000Z", 60, { key: null, name: "an.jira" }),
     ];
     expect(myWorklogsOf(all, LINK, DAY).map((x) => x.id)).toEqual(["1"]);
+  });
+
+  it("author.key có mặt nhưng sai dạng, name trùng của mình → không phải của mình", () => {
+    const raw = { id: "1", started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 60 };
+    const all = [
+      jiraWorklogOf({ ...raw, author: { key: "", name: "mai.jira" } }, "ABC-1", null)!,
+      jiraWorklogOf({ ...raw, id: "2", author: { key: 10101, name: "mai.jira" } }, "ABC-1", null)!,
+      jiraWorklogOf({ ...raw, id: "3", author: { name: "mai.jira" } }, "ABC-1", null)!,
+    ];
+    expect(myWorklogsOf(all, LINK, DAY).map((x) => x.id)).toEqual(["3"]);
   });
 
   it("giữ cận dưới, bỏ cận trên của khoảng ngày VN", () => {

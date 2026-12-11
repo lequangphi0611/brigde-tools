@@ -13,7 +13,7 @@ export interface MyWorklogDto {
   readonly issueKey: string;
   /** `null` khi Jira không trả summary hợp lệ: dòng không có ô summary. */
   readonly issueSummary: string | null;
-  /** ISO có offset như Jira trả; web không dùng để hiển thị (dùng `startTime`). */
+  /** ISO UTC (`…Z`) do server chuẩn hoá từ `started` của Jira; web không dùng để hiển thị (dùng `startTime`). */
   readonly startedAt: string;
   /** "HH:mm" giờ VN do server tính. */
   readonly startTime: string;

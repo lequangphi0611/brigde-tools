@@ -34,6 +34,12 @@ describe("jiraWorklogOf (090 D-3, D-4)", () => {
     expect(jiraWorklogOf({ ...RAW, timeSpentSeconds: 0 }, "ABC-1", null)?.timeSpentSeconds).toBe(0);
   });
 
+  it("author.key có mặt nhưng sai dạng → bỏ cả name (không rơi về so name)", () => {
+    for (const key of ["", "a\u0000b", 123, null, {}, "x".repeat(256)]) {
+      expect(jiraWorklogOf({ ...RAW, author: { key, name: "mai.jira" } }, "ABC-1", null)?.author).toEqual({ key: null, name: null });
+    }
+  });
+
   it.each([
     ["không phải object", "x"],
     ["mảng", [RAW]],

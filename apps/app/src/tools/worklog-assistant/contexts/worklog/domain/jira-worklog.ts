@@ -15,7 +15,8 @@ const authorFieldOf = (v: unknown): string | null => (isJiraTextField(v, 1) ? v 
 /**
  * Một worklog từ JSON của Jira (`issue/{key}/worklog`, 090 D-3/D-4), dùng chung cho adapter và fake: `id` chuỗi chữ số (hoặc số
  * nguyên ≥ 0 → chuỗi), `started` qua `parseJiraDateTime`, `timeSpentSeconds` số nguyên ≥ 0; sai → `null` (adapter: `not_jira`).
- * `author` tuỳ chọn: `key`, `name` 1–255 ký tự không ký tự điều khiển, sai/vắng → `null`. Mọi trường khác bị bỏ. Thuần.
+ * `author` tuỳ chọn: `key`, `name` 1–255 ký tự không ký tự điều khiển, sai/vắng → `null`; `key` có mặt mà sai dạng → cả `name` cũng
+ * `null` (không ai khớp). Mọi trường khác bị bỏ. Thuần.
  */
 export function jiraWorklogOf(raw: unknown, issueKey: string, issueSummary: string | null): JiraWorklog | null {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -27,5 +28,8 @@ export function jiraWorklogOf(raw: unknown, issueKey: string, issueSummary: stri
   if (startedAt === null) return null;
   if (typeof timeSpentSeconds !== "number" || !Number.isSafeInteger(timeSpentSeconds) || timeSpentSeconds < 0) return null;
   const a = author !== null && typeof author === "object" && !Array.isArray(author) ? (author as Record<string, unknown>) : {};
-  return { id: idText, issueKey, issueSummary, author: { key: authorFieldOf(a["key"]), name: authorFieldOf(a["name"]) }, startedAt, timeSpentSeconds };
+  const key = authorFieldOf(a["key"]);
+  // `key` có mặt (kể cả `null`) nhưng sai dạng → không giữ `name`: không rơi về so `name` (D-2), worklog không là của ai.
+  const name = key === null && a["key"] !== undefined ? null : authorFieldOf(a["name"]);
+  return { id: idText, issueKey, issueSummary, author: { key, name }, startedAt, timeSpentSeconds };
 }

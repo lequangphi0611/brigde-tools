@@ -619,6 +619,46 @@ describe("HttpJiraGateway.listWorklogs (090 D-4, AC-16, ADR-0044 bổ sung 090)"
     expect(await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 3 });
   });
 
+  /** Search trả một ticket ABC-1; mỗi trang worklog do `page(startAt)` dựng (không qua bộ giả lập). */
+  async function pages(page: (startAt: number) => Record<string, unknown>) {
+    const s = await listen((req, res) =>
+      req.url?.includes("/search") ? json(res, 200, { total: 1, issues: [{ key: "ABC-1" }] }) : json(res, 200, page(Number(new URL(req.url ?? "/", "http://x").searchParams.get("startAt")))),
+    );
+    return { s, baseUrl: base(`http://127.0.0.1:${s.port}`) };
+  }
+
+  it("trang không có startAt lặp lại trang 1 (Jira bỏ qua startAt) → incomplete, không cộng trùng", async () => {
+    const { s, baseUrl } = await pages(() => ({ maxResults: 2, total: 3, worklogs: [wlog("1"), wlog("2")] }));
+    expect(await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 3 });
+    expect(s.seen).toHaveLength(3);
+  });
+
+  it("id worklog trùng giữa hai trang (startAt đúng) hoặc trong cùng một trang → incomplete", async () => {
+    const across = await pages((startAt) => ({ startAt, total: 4, worklogs: startAt === 0 ? [wlog("1"), wlog("2")] : [wlog("2"), wlog("3")] }));
+    expect(await new HttpJiraGateway().listWorklogs(across.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 3 });
+    const within = await pages((startAt) => ({ startAt, total: 2, worklogs: [wlog("1"), wlog("1")] }));
+    expect(await new HttpJiraGateway().listWorklogs(within.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 2 });
+  });
+
+  it("total đổi giữa hai trang của một ticket (worklog thêm/xoá lúc đang đọc) → incomplete", async () => {
+    const grew = await pages((startAt) => ({ startAt, total: startAt === 0 ? 3 : 4, worklogs: startAt === 0 ? [wlog("1"), wlog("2")] : [wlog("3"), wlog("4")] }));
+    expect(await new HttpJiraGateway().listWorklogs(grew.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 3 });
+    const shrank = await pages((startAt) => ({ startAt, total: startAt === 0 ? 4 : 3, worklogs: startAt === 0 ? [wlog("1"), wlog("2")] : [wlog("3")] }));
+    expect(await new HttpJiraGateway().listWorklogs(shrank.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 3 });
+  });
+
+  it("các trang cộng lại nhiều worklog hơn total → incomplete", async () => {
+    const { baseUrl } = await pages((startAt) => ({ startAt, total: 3, worklogs: startAt === 0 ? [wlog("1"), wlog("2")] : [wlog("3"), wlog("4")] }));
+    expect(await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "incomplete", requests: 3 });
+  });
+
+  it("một trang nhiều worklog hơn chính total của nó (kể cả total 0, mảng không rỗng) → not_jira, như search issues > total", async () => {
+    const over = await pages((startAt) => ({ startAt, total: 1, worklogs: [wlog("1"), wlog("2")] }));
+    expect(await new HttpJiraGateway().listWorklogs(over.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "not_jira", requests: 2 });
+    const zero = await pages((startAt) => ({ startAt, total: 0, worklogs: [wlog("1")] }));
+    expect(await new HttpJiraGateway().listWorklogs(zero.baseUrl, PAT, WINDOW11, opts)).toEqual({ kind: "not_jira", requests: 2 });
+  });
+
   it("search total 51 → too_many_issues, không request worklog nào; issues ít hơn total → incomplete; total 0 → ok rỗng, 1 request", async () => {
     const issues = Array.from({ length: 51 }, (_, i) => ({ key: `ABC-${i + 1}`, worklogs: [wlog(String(i + 1))] }));
     const big = await sim({ issues });
