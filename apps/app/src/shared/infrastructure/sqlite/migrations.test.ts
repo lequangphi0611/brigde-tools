@@ -398,3 +398,27 @@ describe("067 migration 0019 ai-secrets", () => {
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM user_account").get()).toEqual({ n: 1 });
   });
 });
+
+describe("089 migration 0020 worklog-jira-connection", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0020-worklog-jira-connection", () => {
+    expect(all.find((m) => m.number === 20)?.name).toBe("0020-worklog-jira-connection");
+  });
+
+  it("nâng cấp từ 19: tạo worklog_jira_link và worklog_jira_pat rỗng, user_version = 20, dữ liệu 0019 và bảng cũ giữ nguyên", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(19));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO ai_key (owner, sealed_token, token_hint, model, auth_header, created_at, updated_at) VALUES ('user:1', 'v1:a:b:c:d', 'sk-…WXYZ', 'm', 'bearer', 't', 't')").run();
+    db.raw.prepare("INSERT INTO ai_base_url (id, sealed_url, updated_at) VALUES (1, 'v1:e:f:g:h', 't')").run();
+    db.raw.prepare("INSERT INTO setting (key, value) VALUES ('worklog.jiraBaseUrl', 'https://jira.example.test')").run();
+    const before = ["user_account", "ai_key", "ai_base_url", "setting"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(20))).toEqual([20]);
+    expect(db.schemaVersion()).toBe(20);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_jira_link").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_jira_pat").get()).toEqual({ n: 0 });
+    expect(["user_account", "ai_key", "ai_base_url", "setting"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+  });
+});
