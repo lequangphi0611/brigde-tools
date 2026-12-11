@@ -38,12 +38,13 @@ import { SettingPollRecordStore } from "./tools/translator/contexts/tracking/inf
 import { EnqueueOnContentChanged } from "./tools/translator/contexts/translation/application/enqueue-on-content-changed.ts";
 import { TranslationWorker } from "./tools/translator/contexts/translation/application/translation-worker.ts";
 import type { TranslationEngineSelector } from "./tools/translator/contexts/translation/application/translation-engine-selector.port.ts";
-import { apiEngineVersion } from "./tools/translator/contexts/translation/domain/engine-version.ts";
+import { API_CONFIGURED_MODEL_PREFIX, apiEngineVersion } from "./tools/translator/contexts/translation/domain/engine-version.ts";
 import { DEFAULT_RETRY_POLICY } from "./tools/translator/contexts/translation/domain/retry-decision.ts";
 import { cliConcurrency } from "./tools/translator/contexts/translation/infrastructure/cli-concurrency.ts";
 import { SqliteTranslationJobRepository } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { TrackingIssueContentReader } from "./tools/translator/contexts/translation/infrastructure/tracking-issue-content-reader.ts";
 import { ScriptedTranslator } from "./tools/translator/test-harness/scripted-translator.ts";
+import { EngineCallLog, RecordingEngine } from "./tools/translator/test-harness/recording-engine.ts";
 import { LoadIssueOnDemand, type LoadIssueResult, type OpenIssueResult } from "./tools/translator/contexts/tracking/application/load-issue-on-demand.ts";
 import { formatLoadIssueLine } from "./tools/translator/contexts/tracking/application/load-issue-line.ts";
 import { formatOpenIssueLine } from "./tools/translator/contexts/tracking/application/open-issue-line.ts";
@@ -253,6 +254,8 @@ export interface Deps extends TranslatorApiDeps {
     /** Worker hàng đợi dịch (006): không tự chạy, test gọi `drain()`. */
     translationWorker: TranslationWorker;
     scriptedTranslator: ScriptedTranslator;
+    /** Sổ lần gọi engine theo provider (071, D-9): `GET /__test__/translator/engine-calls`; `/reset` xoá. */
+    engineCalls: EngineCallLog;
     /** Bộ gửi toast (007): không tự chạy, test gọi `drain()`. */
     toastDispatcher: ToastDispatcher;
     /** BuildInfo giả (020a): đặt qua `POST /__test__/build-info`; `reset` về `dev`. */
@@ -656,13 +659,15 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
     const claudeCliProbe = new ScriptedClaudeCliProbe();
     const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, clock });
+    // Kho bí mật AI dựng trước worker: bộ chọn engine fake đọc provider + credential thật (071, D-9).
+    const aiMasterKeys = new InMemoryMasterKeyStore();
+    const aiGateway = new FakeAiGateway();
+    const aiSecrets = wireAiSecrets({ storage, settings, clock, masterKeys: aiMasterKeys, gateway: aiGateway, log: () => {} });
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
-    const translator = new CachingTranslator({
-      inner: scriptedTranslator,
-      cache: new SqliteTranslationCache(storage, clock),
-      engineVersion: () => ({ promptVersion: "fake/1", configuredModel: "" }),
+    const engineCalls = new EngineCallLog();
+    const translationEngines = buildFakeTranslationEngines({
+      storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials, inner: scriptedTranslator, calls: engineCalls,
     });
-    const translationEngines: TranslationEngineSelector = { select: () => ({ provider: "claude-cli", translator }) };
     // Worker không tự chạy và không recover tự động: e2e gọi `POST /__test__/translate` (drain) cho tất định.
     const pauseStore = new SettingQueuePauseStore(settings);
     const translationWorker = new TranslationWorker({
@@ -709,9 +714,6 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
-    const aiMasterKeys = new InMemoryMasterKeyStore();
-    const aiGateway = new FakeAiGateway();
-    const aiSecrets = wireAiSecrets({ storage, settings, clock, masterKeys: aiMasterKeys, gateway: aiGateway, log: () => {} });
     const push = buildPush(pushHub, wiredIdentity.api);
     return {
       identity: wiredIdentity.api,
@@ -744,7 +746,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -994,17 +996,7 @@ export function buildRealTranslationEngines(options: RealTranslationEnginesOptio
     select: () => {
       if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli };
       const resolved = credentials.resolve(APP_OWNER);
-      if (!resolved.ok) {
-        const reason = resolved.reason;
-        return {
-          provider: "anthropic-api",
-          translator: {
-            translate: async () => {
-              throw new TranslationFailure("not_configured", API_CREDENTIAL_UNAVAILABLE_MESSAGE, reason);
-            },
-          },
-        };
-      }
+      if (!resolved.ok) return { provider: "anthropic-api", translator: credentialUnavailableTranslator(resolved.reason) };
       const credential = resolved.credential;
       return {
         provider: "anthropic-api",
@@ -1016,6 +1008,64 @@ export function buildRealTranslationEngines(options: RealTranslationEnginesOptio
           },
         },
       };
+    },
+  };
+}
+
+export interface FakeTranslationEnginesOptions {
+  storage: Database;
+  clock: Clock;
+  /** Provider AI của app (setting `ai.provider` thật trên SQLite trong bộ nhớ), đọc mỗi lần `select()`. */
+  provider: { read(): AiProviderId };
+  /** `ResolveAiCredential` thật (khoá chủ giả), giải mỗi lần `select()` khi provider là `anthropic-api`. */
+  credentials: AiCredentialSource;
+  /** Engine giả dùng chung cho cả hai provider (thường `ScriptedTranslator(FakeTranslator)`): lỗi nạp/hold/outputs của harness áp cho cả hai. */
+  inner: Translator;
+  /** Sổ lần gọi engine (`GET /__test__/translator/engine-calls`). */
+  calls: EngineCallLog;
+}
+
+/** Phiên bản prompt của engine giả (003 AC-16): khoá cache của chế độ fake. */
+const FAKE_PROMPT_VERSION = "fake/1";
+
+/**
+ * Bộ chọn engine của job dịch, nhánh fake (071, D-9): cùng luật với `buildRealTranslationEngines`, engine là `RecordingEngine`.
+ * - `claude-cli` → `CachingTranslator(RecordingEngine("claude-cli", null))`, `EngineVersion` `{ "fake/1", "" }` (như trước 071).
+ * - `anthropic-api`, credential không giải được → luôn `not_configured` (`detail` = lý do), không cache, không gọi engine, không ghi.
+ * - `anthropic-api`, credential ok → `CachingTranslator(RecordingEngine("anthropic-api", model của key))`, `EngineVersion`
+ *   `{ "fake/1", "anthropic-api:" + model }` (D-6). Một bảng cache cho cả hai: tách nhau nhờ khoá.
+ */
+export function buildFakeTranslationEngines(options: FakeTranslationEnginesOptions): TranslationEngineSelector {
+  const { storage, clock, provider, credentials, inner, calls } = options;
+  const cache = new SqliteTranslationCache(storage, clock);
+  const cli = new CachingTranslator({
+    inner: new RecordingEngine("claude-cli", null, inner, calls),
+    cache,
+    engineVersion: () => ({ promptVersion: FAKE_PROMPT_VERSION, configuredModel: "" }),
+  });
+  return {
+    select: () => {
+      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli };
+      const resolved = credentials.resolve(APP_OWNER);
+      if (!resolved.ok) return { provider: "anthropic-api", translator: credentialUnavailableTranslator(resolved.reason) };
+      const model = resolved.credential.model;
+      return {
+        provider: "anthropic-api",
+        translator: new CachingTranslator({
+          inner: new RecordingEngine("anthropic-api", model, inner, calls),
+          cache,
+          engineVersion: () => ({ promptVersion: FAKE_PROMPT_VERSION, configuredModel: `${API_CONFIGURED_MODEL_PREFIX}${model}` }),
+        }),
+      };
+    },
+  };
+}
+
+/** Translator của `anthropic-api` khi credential của app không giải được (071, D-4): luôn `not_configured`, `detail` = lý do. */
+function credentialUnavailableTranslator(reason: string): Translator {
+  return {
+    translate: async () => {
+      throw new TranslationFailure("not_configured", API_CREDENTIAL_UNAVAILABLE_MESSAGE, reason);
     },
   };
 }
