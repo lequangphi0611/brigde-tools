@@ -154,6 +154,33 @@ describe("luật CLI litellm-check (064, AC-16)", () => {
   });
 });
 
+describe("luật lệnh ai-check (072, AC-17; L15)", () => {
+  const DIR = "cli/ai-check";
+  const files = codeFiles.filter((f) => inDir(rel(f), DIR) && !isTest(rel(f)));
+  const allowed = (from: string, spec: string): boolean => {
+    if (spec.startsWith("node:") || spec === "@app/ai-core/anthropic-api") return true;
+    if (!spec.startsWith(".")) return false;
+    const to = rel(path.resolve(path.dirname(path.join(SRC, from)), spec));
+    return inDir(to, "contexts/ai-secrets") || inDir(to, "shared") || path.posix.dirname(to) === path.posix.dirname(from);
+  };
+
+  it("file không phải test dưới cli/ai-check/ chỉ import node built-in, contexts/ai-secrets/, shared/, @app/ai-core/anthropic-api, file cùng thư mục", () => {
+    expect(files.length).toBeGreaterThan(3);
+    const bad = files.flatMap((f) =>
+      extractSpecifiers(readFileSync(f, "utf8"))
+        .filter((s) => !allowed(rel(f), s))
+        .map((s) => `${rel(f)} → ${s}`),
+    );
+    expect(bad).toEqual([]);
+  });
+
+  it("không pass rỗng: runner import Kho bí mật AI và entry phụ của AI core", () => {
+    const runner = extractSpecifiers(readFileSync(path.join(SRC, DIR, "run-ai-check.ts"), "utf8"));
+    expect(runner).toContain("@app/ai-core/anthropic-api");
+    expect(runner.some((s) => s.includes("contexts/ai-secrets/"))).toBe(true);
+  });
+});
+
 describe("luật lệnh translate-parity (070, AC-17)", () => {
   const DIR = "tools/translator/cli/translate-parity";
   const files = codeFiles.filter((f) => inDir(rel(f), DIR));
