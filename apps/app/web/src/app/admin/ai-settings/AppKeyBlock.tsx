@@ -12,12 +12,14 @@ import styles from "./AiSettingsBlock.module.css";
 interface AppKeyBlockProps {
   /** Cha đặt `key` theo chữ ký key đã lưu: lưu/xoá xong thì form dựng lại (token trống, model và kiểu header theo giá trị mới). */
   readonly appKey: AiAppKeyView;
+  /** 071 D-5: đang dùng API (LiteLLM) để dịch → "Xoá key" vô hiệu kèm câu giải thích (`ai-key-delete-blocked`). */
+  readonly deleteBlocked: boolean;
 }
 
 const AUTH_HEADERS: readonly AiAuthHeader[] = ["bearer", "x-api-key"];
 
 /** Khối "Key của app": trạng thái (dạng che, model, kiểu header), form lưu/thay (token, model + gợi ý từ gateway, kiểu header), xoá có xác nhận. */
-export function AppKeyBlock({ appKey }: AppKeyBlockProps) {
+export function AppKeyBlock({ appKey, deleteBlocked }: AppKeyBlockProps) {
   const defaults = keyFormDefaults(appKey);
   const [token, setToken] = useState("");
   const [model, setModel] = useState(defaults.model);
@@ -38,6 +40,7 @@ export function AppKeyBlock({ appKey }: AppKeyBlockProps) {
   const errorId = useId();
   const radioName = useId();
   const legendId = useId();
+  const deleteBlockedId = useId();
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();
@@ -76,13 +79,22 @@ export function AppKeyBlock({ appKey }: AppKeyBlockProps) {
         </StatusBadge>
         {appKey.state !== "not_set" ? (
           <span ref={deleteSlot} className={styles.headAction}>
-            <Button variant="secondary" onClick={() => setConfirmDelete(true)} data-testid="ai-key-delete">
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmDelete(true)}
+              disabled={deleteBlocked}
+              aria-describedby={deleteBlocked ? deleteBlockedId : undefined}
+              data-testid="ai-key-delete"
+            >
               {copy.key.delete}
             </Button>
           </span>
         ) : null}
       </div>
       <p className={`${styles.muted} t-meta`}>{copy.key.description}</p>
+      {deleteBlocked && appKey.state !== "not_set" ? (
+        <p id={deleteBlockedId} className={`${styles.muted} t-meta`} data-testid="ai-key-delete-blocked">{copy.key.deleteBlocked}</p>
+      ) : null}
       {appKey.state !== "not_set" ? (
         <dl className={styles.facts}>
           <dt className="t-meta">{copy.key.key}</dt>

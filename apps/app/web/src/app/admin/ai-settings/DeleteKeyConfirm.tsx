@@ -23,7 +23,7 @@ export function DeleteKeyConfirm({ onClose }: DeleteKeyConfirmProps) {
       <h2 id={headingId} className={`${styles.heading} t-title-section`}>{copy.deleteDialog.title}</h2>
       <p id={bodyId} className="t-body">{copy.deleteDialog.body}</p>
       {error !== null ? (
-        <p className={`${styles.error} t-meta`} role="alert">{keyErrorMessage(error, "set")}</p>
+        <p className={`${styles.error} t-meta`} role="alert" data-testid="ai-key-delete-error" data-error={error}>{keyErrorMessage(error, "set")}</p>
       ) : null}
       <div className={styles.actions}>
         <Button

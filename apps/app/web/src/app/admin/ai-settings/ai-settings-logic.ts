@@ -39,6 +39,8 @@ export function keyErrorMessage(code: string, keyState: SecretState): string {
       return keyState === "needs_reentry" ? copy.key.errors.token_required_reentry : copy.key.errors.token_required_new;
     case "secret_store_unavailable":
       return copy.secretStoreUnavailable;
+    case "provider_in_use":
+      return copy.key.errors.provider_in_use;
     default:
       return copy.key.failed;
   }

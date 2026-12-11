@@ -75,7 +75,9 @@ export const copy = {
       invalid_model: "Nhập model (1–200 ký tự, không có ký tự điều khiển).",
       token_required_new: "Nhập key để lưu.",
       token_required_reentry: "Key cần nhập lại: dán key rồi lưu.",
+      provider_in_use: "Không xoá được: app đang dùng API (LiteLLM) để dịch. Chọn Claude CLI ở khối “Cách gọi model khi dịch” trước, rồi xoá.",
     },
+    deleteBlocked: "Không xoá được key khi đang dùng API (LiteLLM) để dịch. Chọn Claude CLI ở khối “Cách gọi model khi dịch” trước, rồi xoá.",
     failed: "Không lưu được key, hãy thử lại.",
   },
 
@@ -91,6 +93,43 @@ export const copy = {
     },
     failedPrefix: (title: string) => `Không lấy được danh sách model: ${title}.`,
     appError: "Không lấy được danh sách model: app không phản hồi. Thử lại.",
+  },
+
+  provider: {
+    title: "Cách gọi model khi dịch",
+    badges: { "claude-cli": "Đang dùng Claude CLI", "anthropic-api": "Đang dùng API (LiteLLM)" },
+    lead: "Áp cho job bắt đầu chạy sau khi đổi, kể cả lần thử lại; job đang chạy chạy nốt bằng cách cũ. Không cần khởi động lại app, bản dịch đã có giữ nguyên.",
+    names: { "claude-cli": "Claude CLI", "anthropic-api": "API (LiteLLM)" },
+    /** Mô tả: phần trước, phần chữ đơn cách (lệnh), phần sau; nối lại đúng nguyên văn mục UI. */
+    descriptions: {
+      "claude-cli": { before: "Dịch bằng ", code: "claude -p", after: " trên máy chạy app. Mặc định." },
+      "anthropic-api": { before: "Dịch qua LiteLLM bằng base URL và key của app ở các khối bên dưới. Tính tiền theo token vào key đó.", code: "", after: "" },
+    },
+    parityHint: { before: "Trước khi chọn API: bấm Kiểm thử ở cuối trang và chạy ", code: "pnpm -s translate-parity", after: " trên máy chạy app để so bản dịch của hai cách." },
+    unavailable: {
+      base_url_not_set: "Chưa chọn được: cần đặt base URL ở khối “Base URL của LiteLLM” bên dưới.",
+      base_url_needs_reentry: "Chưa chọn được: base URL cần nhập lại ở khối “Base URL của LiteLLM” bên dưới.",
+      key_not_set: "Chưa chọn được: cần lưu key ở khối “Key của app” bên dưới.",
+      key_needs_reentry: "Chưa chọn được: key cần nhập lại ở khối “Key của app” bên dưới.",
+    },
+    warningTitle: "Job dịch đang chờ: API (LiteLLM) chưa dùng được",
+    warningFirst: {
+      base_url_not_set: "Base URL của LiteLLM chưa được đặt.",
+      base_url_needs_reentry: "Base URL đã lưu không giải mã được, cần nhập lại.",
+      key_not_set: "Key của app chưa được lưu.",
+      key_needs_reentry: "Key đã lưu không giải mã được, cần nhập lại.",
+    },
+    warningCommon:
+      "App không tự chuyển sang Claude CLI: job dịch chờ rồi tự thử lại sau, không tính vào số lần thử. Sửa ở khối bên dưới, hoặc chọn Claude CLI để lần chạy kế tiếp của job dùng Claude CLI.",
+    pending: "Đang đổi cách gọi model…",
+    errorUnavailablePrefix: "Không chọn được API (LiteLLM): ",
+    errorUnavailable: {
+      base_url_not_set: "base URL chưa được đặt.",
+      base_url_needs_reentry: "base URL cần nhập lại.",
+      key_not_set: "key của app chưa được lưu.",
+      key_needs_reentry: "key cần nhập lại.",
+    },
+    errorGeneric: "Không đổi được cách gọi model, hãy thử lại.",
   },
 
   deleteDialog: {

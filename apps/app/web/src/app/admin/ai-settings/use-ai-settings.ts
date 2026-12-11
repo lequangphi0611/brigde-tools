@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { aiSettingsQueryKey, AiSettingsCallError, deleteAppKey, fetchAiSettings, postCheck, putAppKey, putBaseUrl, type AiConnectionCheck, type AiSettingsView, type AppKeyBody, type CheckBody } from "./api.ts";
+import {
+  aiProviderQueryKey, aiSettingsQueryKey, AiSettingsCallError, deleteAppKey, fetchAiProvider, fetchAiSettings, postCheck, putAppKey, putBaseUrl, putProvider,
+  type AiConnectionCheck, type AiProviderId, type AiProviderView, type AiSettingsView, type AppKeyBody, type CheckBody,
+} from "./api.ts";
 import type { AppCallFailure } from "./ai-settings-logic.ts";
 
 /** Cài đặt AI dạng che (`GET /api/admin/ai-settings`); tải lại khi quay lại cửa sổ/tab (mẫu `use-members.ts`) và khi có chủ đề `admin.aiSettings`. */
@@ -25,6 +28,33 @@ export function useAiSettings() {
       return r.data;
     },
     refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * Provider AI của app (071): query con của `["admin", "ai-settings"]`, nên tải lại cùng lúc với cài đặt (focus/tab của `useAiSettings`,
+ * chủ đề `admin.aiSettings`, mọi lần ghi của trang).
+ */
+export function useAiProvider() {
+  return useQuery({
+    queryKey: aiProviderQueryKey,
+    queryFn: async ({ signal }): Promise<AiProviderView> => {
+      const r = await fetchAiProvider(signal);
+      if (r.kind !== "ok") throw new Error("load failed");
+      return r.data;
+    },
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** Chọn provider (`PUT …/provider`): xong (thành công hay lỗi) tải lại cả trang (tiền tố `["admin", "ai-settings"]`) trước khi hết "đang gửi". */
+export function useSelectProvider() {
+  const client = useQueryClient();
+  return useMutation<AiProviderView, Error, AiProviderId>({
+    mutationFn: (provider) => putProvider(provider),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: aiSettingsQueryKey });
+    },
   });
 }
 

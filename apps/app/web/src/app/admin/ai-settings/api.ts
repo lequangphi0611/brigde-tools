@@ -42,9 +42,21 @@ export interface CheckBody {
 
 export const aiSettingsQueryKey = ["admin", "ai-settings"] as const;
 
+/** Provider AI của app (071 D-1, D-3): `GET|PUT /api/admin/ai-settings/provider`. */
+export type AiProviderId = "claude-cli" | "anthropic-api";
+
+export interface AiProviderView {
+  readonly provider: AiProviderId;
+  readonly api: { readonly available: true } | { readonly available: false; readonly reason: CredentialUnavailable };
+}
+
+/** Query con của `["admin", "ai-settings"]`: chủ đề `admin.aiSettings` và mọi lần ghi của trang invalidate theo tiền tố (071 D-3). */
+export const aiProviderQueryKey = [...aiSettingsQueryKey, "provider"] as const;
+
 const BASE = "/api/admin/ai-settings";
 
 export const fetchAiSettings = (signal?: AbortSignal): Promise<FetchResult<AiSettingsView>> => getJson(BASE, signal, (j) => j as AiSettingsView);
+export const fetchAiProvider = (signal?: AbortSignal): Promise<FetchResult<AiProviderView>> => getJson(`${BASE}/provider`, signal, (j) => j as AiProviderView);
 
 /** Lỗi của lời gọi ghi: `code` là mã `error` của server (`reason` cho `invalid_base_url`); `"network"` khi mạng/5xx lạ/JSON hỏng. */
 export class AiSettingsCallError extends Error {
@@ -81,3 +93,4 @@ export const putBaseUrl = (baseUrl: string): Promise<AiSettingsView> => send("PU
 export const putAppKey = (body: AppKeyBody): Promise<AiSettingsView> => send("PUT", `${BASE}/app-key`, body);
 export const deleteAppKey = (): Promise<AiSettingsView> => send("DELETE", `${BASE}/app-key`, {});
 export const postCheck = (body: CheckBody): Promise<AiConnectionCheck> => send("POST", `${BASE}/check`, body);
+export const putProvider = (provider: AiProviderId): Promise<AiProviderView> => send("PUT", `${BASE}/provider`, { provider });
