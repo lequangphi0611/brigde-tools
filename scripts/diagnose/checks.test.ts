@@ -284,9 +284,9 @@ describe("diagnose ai-check (072)", () => {
   });
 
   it("đọc stdout ai-check thành dòng say: mức, hint → INFO, bỏ dòng lạ, không có trạng thái → FAIL no_output", () => {
-    const ok = "ai-check OK provider=claude-cli api=ok listed=yes models=3 ms=12 hash=0123abcd tlsEnv=- proxyEnv=- systemCa=no data=LOCALAPPDATA\n";
+    const ok = "ai-check OK provider=claude-cli api=ok listed=yes models=3 ms=12 hash=0123abcd tlsEnv=none proxyEnv=none systemCa=no data=LOCALAPPDATA\n";
     expect(c.aiCheckSayLines(ok, 0)).toEqual([
-      { level: "OK", detail: "provider=claude-cli api=ok listed=yes models=3 ms=12 hash=0123abcd tlsEnv=- proxyEnv=- systemCa=no data=LOCALAPPDATA" },
+      { level: "OK", detail: "provider=claude-cli api=ok listed=yes models=3 ms=12 hash=0123abcd tlsEnv=none proxyEnv=none systemCa=no data=LOCALAPPDATA" },
     ]);
     expect(c.aiCheckSayLines("ai-check WARN provider=anthropic-api api=ok listed=no\r\n", 0)[0]).toMatchObject({ level: "WARN" });
     expect(c.aiCheckSayLines("ai-check SKIP provider=claude-cli api=not_configured reason=base_url_not_set\n", 0)[0]).toMatchObject({ level: "SKIP" });
@@ -357,6 +357,7 @@ describe("diagnose ai-check (072)", () => {
   });
 
   describe("process: lượt --only-claude (như trong task Scheduler)", () => {
+    mkdirSync(join2(REPO, "node_modules", ".cache"), { recursive: true }); // CI: node_modules/.cache chưa có
     const tmp = mkdtempSync(join2(REPO, "node_modules", ".cache", "diag-072-"));
     const dataDir = join2(tmp, "data");
     mkdirSync(dataDir);

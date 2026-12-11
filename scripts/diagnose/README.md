@@ -58,6 +58,6 @@ Lệnh chạy claude từ một thư mục tạm rỗng và **không đọc alia
 
 ## Mục `ai-check` (072)
 
-Lệnh con: `node --import tsx apps/app/src/cli/ai-check/main.ts` (cwd `apps/app`, hạn 60 s, env của process). Dòng `ai-check …` in lại nguyên văn (chỉ mã, số, tên biến CA/proxy, dấu vân 8 hex; không key, URL, host, model). Mở `app.db` chỉ đọc, không tạo khoá chủ. Chạy riêng: `pnpm -s ai-check [--data-dir <đường dẫn tuyệt đối>]`. `pnpm diagnose --scheduler --skip-claude` = chỉ kiểm LiteLLM dưới Task Scheduler (không tốn lượt Claude).
+Lệnh con: `node --import tsx apps/app/src/cli/ai-check/main.ts` (cwd `apps/app`, hạn 60 s, env của process). Dòng `ai-check …` in lại nguyên văn (chỉ mã, số, tên biến CA/proxy, dấu vân 8 hex; không key, URL, host, model). Mở `app.db` chỉ đọc, không tạo khoá chủ. Mở `app.db` chỉ đọc khi service không chạy vẫn có thể để lại `app.db-wal`/`app.db-shm` cạnh `app.db` (SQLite không xoá được khi chỉ đọc); `app.db` không đổi, hai file này vô hại. Mã riêng của lệnh: `FAIL bad_args`, `FAIL data_dir_invalid data=<nguồn>` (exit 2), `FAIL internal` (exit 1); phía `diagnose`: `ai-check FAIL no_output exit=<n>` khi lệnh con không in dòng trạng thái. Chạy riêng: `pnpm -s ai-check [--data-dir <đường dẫn tuyệt đối>]`. `pnpm diagnose --scheduler --skip-claude` = chỉ kiểm LiteLLM dưới Task Scheduler (không tốn lượt Claude).
 
 Cách đọc từng dòng kết quả: [`docs/spikes/diagnose.md`](../../docs/spikes/diagnose.md).

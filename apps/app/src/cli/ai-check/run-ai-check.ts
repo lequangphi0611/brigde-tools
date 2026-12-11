@@ -91,7 +91,7 @@ function apiOf(check: AiConnectionCheck, total: number, cause: string | null): A
 }
 
 /**
- * `pnpm -s ai-check` (072, D-6): mở `<dataDir>/app.db` chỉ đọc (không migrate, không tạo file), đọc provider đang chọn
+ * `pnpm -s ai-check` (072, D-6): mở `<dataDir>/app.db` chỉ đọc (không migrate, không ghi DB; SQLite có thể để lại `-wal`/`-shm` khi service không chạy, vô hại), đọc provider đang chọn
  * (`ai.provider`) và gọi thử LiteLLM `GET /v1/models` bằng base URL + key đã lưu **dù provider là gì** (bỏ qua khi chưa cấu hình).
  * In một dòng trạng thái + tối đa một dòng `hint`. Không ghi DB, không ghi log file, không in token/URL/host/model/đường dẫn.
  * Exit 0 = OK/WARN/SKIP, 1 = FAIL, 2 = tham số sai.
