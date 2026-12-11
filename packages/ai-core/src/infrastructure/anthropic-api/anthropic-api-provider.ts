@@ -1,7 +1,8 @@
 import { AiCallFailure } from "../../application/ai-call-failure.ts";
 import type { AiCallOptions, AiCallRequest, AiCallResult, AiCredential, AiProvider } from "../../application/ai-provider.port.ts";
 import { createLiteLlmProbeClient, defaultSdkLoader, type AuthHeaderKind, type FetchLike, type SdkLoader, type SdkModule } from "./litellm-probe-client.ts";
-import { safeStopReason } from "./safe-values.ts";
+import { classifyNetworkError } from "./network-error.ts";
+import { safeErrorCode, safeErrorType, safeStopReason } from "./safe-values.ts";
 
 /**
  * Provider `anthropic-api` (069, ADR-0041): một lần gọi Messages API qua LiteLLM bằng `@anthropic-ai/sdk`.
@@ -71,6 +72,36 @@ function parseJsonText(text: string): { ok: true; value: unknown } | { ok: false
   }
 }
 
+/** Dấu hiệu "hết hạn mức" trong `error.type` (ở mọi status). Cần kiểm chứng mã thật của LiteLLM (spec 069, Phản biện 9). */
+const QUOTA_TYPES = new Set(["billing_error", "budget_exceeded"]);
+
+function safeClassName(e: unknown): string {
+  const name = typeof e === "object" && e !== null ? (e as { constructor?: { name?: unknown } }).constructor?.name : undefined;
+  return typeof name === "string" && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(name) ? name : "other";
+}
+
+/** Lỗi của SDK ở một lần gửi → `AiCallFailure`. Chỉ đọc status (số), `type`/`errorCode` đã lọc, `code` mạng đã lọc; không đọc `message`. */
+function failureOf(e: unknown, sdk: SdkModule, mode: Mode, timeoutMs: number): AiCallFailure {
+  if (e instanceof AiCallFailure) return e;
+  if (e instanceof sdk.APIError) {
+    const status: unknown = e.status;
+    if (typeof status === "number") {
+      const rawType: unknown = e.type;
+      const quota = typeof rawType === "string" && QUOTA_TYPES.has(rawType);
+      const type = quota ? (rawType as string) : safeErrorType(rawType);
+      const code = safeErrorCode(e.errorCode);
+      const diagnostic = [`status=${status}`, ...(type !== null ? [`type=${type}`] : []), ...(code !== null ? [`code=${code}`] : []), `mode=${mode}`].join(" ");
+      const reason = quota || status === 429 || status === 402 ? "rate_limited" : status === 401 ? "key_rejected" : status === 403 ? "access_denied" : "process_failed";
+      return new AiCallFailure(reason, undefined, diagnostic);
+    }
+    if (e instanceof sdk.APIConnectionTimeoutError) return new AiCallFailure("timeout", undefined, `ms=${timeoutMs}`);
+    if (e instanceof sdk.APIUserAbortError) return new AiCallFailure("aborted");
+    const net = classifyNetworkError(e);
+    return new AiCallFailure("unreachable", undefined, `network=${net.kind} cause=${net.cause ?? "none"}`);
+  }
+  return new AiCallFailure("process_failed", undefined, safeClassName(e));
+}
+
 export class AnthropicApiProvider implements AiProvider {
   readonly id = "anthropic-api";
   private readonly defaultTimeoutMs: number;
@@ -83,26 +114,68 @@ export class AnthropicApiProvider implements AiProvider {
   }
 
   async call(request: AiCallRequest, options: AiCallOptions = {}): Promise<AiCallResult> {
-    if (options.signal?.aborted) throw new AiCallFailure("aborted");
+    const callerSignal = options.signal;
+    if (callerSignal?.aborted) throw new AiCallFailure("aborted");
     const credential = checkCredential(request.credential);
     if (credential === null) throw new AiCallFailure("credential_unsupported", ANTHROPIC_API_CREDENTIAL_MESSAGE);
     const sdk = await this.loadSdk();
+    if (callerSignal?.aborted) throw new AiCallFailure("aborted");
+
+    // Hạn toàn lần gọi (gồm đọc body, parse): một controller gộp huỷ của bên gọi và đồng hồ hạn.
     const timeoutMs = request.timeoutMs ?? this.defaultTimeoutMs;
-    const client = await createLiteLlmProbeClient({ ...credential, timeoutMs, ...(this.options.fetch ? { fetch: this.options.fetch } : {}), loadSdk: () => Promise.resolve(sdk) });
-    const mode: Mode = "output_config";
-    const res = await client.messages
-      .create(
-        {
-          model: credential.model,
-          max_tokens: this.maxOutputTokens,
-          system: request.systemPrompt,
-          messages: [{ role: "user", content: request.content }],
-          output_config: { format: { type: "json_schema", schema: request.outputSchema as Record<string, unknown> } },
-        },
-        { timeout: timeoutMs, maxRetries: 0, ...(options.signal ? { signal: options.signal } : {}) },
-      )
-      .asResponse();
-    return this.readMessage(await res.text(), credential, mode);
+    const deadlineAt = Date.now() + timeoutMs;
+    const stop = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop.abort();
+    }, timeoutMs);
+    const onCallerAbort = () => stop.abort();
+    callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+    const stopFailure = (): AiCallFailure | null =>
+      callerSignal?.aborted ? new AiCallFailure("aborted") : timedOut ? new AiCallFailure("timeout", undefined, `ms=${timeoutMs}`) : null;
+    const stopped = new Promise<never>((_, reject) => {
+      stop.signal.addEventListener("abort", () => reject(stopFailure() ?? new AiCallFailure("aborted")), { once: true });
+    });
+    stopped.catch(() => {});
+
+    try {
+      const client = await createLiteLlmProbeClient({ ...credential, timeoutMs, ...(this.options.fetch ? { fetch: this.options.fetch } : {}), loadSdk: () => Promise.resolve(sdk) });
+      const send = async (mode: Mode): Promise<AiCallResult> => {
+        let raw: string;
+        try {
+          const res = await client.messages
+            .create(this.bodyFor(mode, request, credential), {
+              timeout: Math.max(1, deadlineAt - Date.now()),
+              maxRetries: 0,
+              signal: stop.signal,
+            })
+            .asResponse();
+          raw = await res.text();
+        } catch (e) {
+          throw stopFailure() ?? failureOf(e, sdk, mode, timeoutMs);
+        }
+        return this.readMessage(raw, credential, mode);
+      };
+      const work = send("output_config");
+      work.catch(() => {});
+      return await Promise.race([work, stopped]);
+    } catch (e) {
+      throw e instanceof AiCallFailure ? e : (stopFailure() ?? new AiCallFailure("process_failed", undefined, safeClassName(e)));
+    } finally {
+      clearTimeout(timer);
+      callerSignal?.removeEventListener("abort", onCallerAbort);
+    }
+  }
+
+  private bodyFor(mode: Mode, request: AiCallRequest, credential: CheckedCredential) {
+    return {
+      model: credential.model,
+      max_tokens: this.maxOutputTokens,
+      system: request.systemPrompt,
+      messages: [{ role: "user" as const, content: request.content }],
+      output_config: { format: { type: "json_schema" as const, schema: request.outputSchema as Record<string, unknown> } },
+    };
   }
 
   private async loadSdk(): Promise<SdkModule> {

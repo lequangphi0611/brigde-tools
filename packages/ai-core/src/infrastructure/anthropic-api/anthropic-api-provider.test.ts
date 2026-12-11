@@ -192,3 +192,191 @@ describe("AnthropicApiProvider: model trả về (AC-17)", () => {
     expect(r.model).toBe("claude-sonnet-4-5");
   });
 });
+
+/** fetch giả treo tới khi signal của nó bị huỷ, rồi ném lỗi abort như `fetch` thật. */
+function hangingFetch() {
+  const signals: AbortSignal[] = [];
+  let calls = 0;
+  const fetch: FetchLike = (_input, init) => {
+    calls++;
+    return new Promise<Response>((_resolve, reject) => {
+      const s = init?.signal;
+      if (s) signals.push(s);
+      const onAbort = () => reject(s?.reason instanceof Error ? s.reason : new DOMException("This operation was aborted", "AbortError"));
+      if (s?.aborted) onAbort();
+      else s?.addEventListener("abort", onAbort, { once: true });
+    });
+  };
+  return { fetch, signals, calls: () => calls };
+}
+
+const errorBody = (type: string, extra = "") =>
+  ({ type: "error", error: { type, message: `key ${CRED.token} at ${CRED.baseUrl} host litellm.corp-test.local model ${CRED.model} ${extra}` } }) as const;
+
+describe("AnthropicApiProvider: lỗi HTTP có kiểu (AC-7)", () => {
+  const cases: Array<[number, string, string]> = [
+    [401, "authentication_error", "key_rejected"],
+    [403, "permission_error", "access_denied"],
+    [429, "rate_limit_error", "rate_limited"],
+    [402, "billing_error", "rate_limited"],
+    [404, "not_found_error", "process_failed"],
+    [500, "api_error", "process_failed"],
+  ];
+
+  it.each(cases)("%i → %s/%s, đúng 1 request", async (status, type, reason) => {
+    const r = recorder(() => json(status, errorBody(type)));
+    const f = await failureOf(provider(r.fetch).call(request()));
+    expect(f.reason).toBe(reason);
+    expect(f.diagnostic).toContain(`status=${status}`);
+    expect(f.diagnostic).toContain(`type=${type}`);
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it("302 (không theo redirect) → process_failed, đúng 1 request", async () => {
+    const r = recorder(() => new Response(null, { status: 302, headers: { location: "https://elsewhere.corp-test.local/login" } }));
+    const f = await failureOf(provider(r.fetch).call(request()));
+    expect(f.reason).toBe("process_failed");
+    expect(f.diagnostic).toContain("status=302");
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it("type lạ được lọc thành other; code đã lọc", async () => {
+    const r = recorder(() => json(500, { type: "error", error: { type: `weird ${CRED.token}`, message: "x", details: { error_code: "upstream_down" } } }));
+    const f = await failureOf(provider(r.fetch).call(request()));
+    expect(f.diagnostic).toContain("type=other");
+    expect(f.diagnostic).toContain("code=upstream_down");
+  });
+
+  it("dấu hiệu hết hạn mức ở status bất kỳ → rate_limited", async () => {
+    const r = recorder(() => json(400, errorBody("budget_exceeded")));
+    const f = await failureOf(provider(r.fetch).call(request()));
+    expect(f.reason).toBe("rate_limited");
+    expect(f.diagnostic).toContain("type=budget_exceeded");
+  });
+});
+
+describe("AnthropicApiProvider: không tới được LiteLLM (AC-8)", () => {
+  it.each([
+    ["ENOTFOUND", "dns"],
+    ["SELF_SIGNED_CERT_IN_CHAIN", "tls_untrusted"],
+    ["ECONNREFUSED", "refused"],
+  ])("cause.code %s → unreachable network=%s", async (code, kind) => {
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls++;
+      throw new TypeError(`fetch failed ${CRED.baseUrl}`, { cause: Object.assign(new Error(`connect ${CRED.baseUrl}`), { code }) });
+    };
+    const f = await failureOf(provider(fetch).call(request()));
+    expect(f.reason).toBe("unreachable");
+    expect(f.diagnostic).toContain(`network=${kind}`);
+    expect(f.diagnostic).toContain(`cause=${code}`);
+    expect(calls).toBe(1);
+  });
+});
+
+describe("AnthropicApiProvider: hết thời gian (AC-9)", () => {
+  it("timeoutMs của request", async () => {
+    const h = hangingFetch();
+    const t0 = Date.now();
+    const f = await failureOf(provider(h.fetch).call(request({ timeoutMs: 300 })));
+    expect(f.reason).toBe("timeout");
+    expect(f.diagnostic).toBe("ms=300");
+    expect(Date.now() - t0).toBeLessThan(1300);
+  });
+
+  it("defaultTimeoutMs của constructor khi request không có timeoutMs", async () => {
+    const h = hangingFetch();
+    const t0 = Date.now();
+    const f = await failureOf(provider(h.fetch, { defaultTimeoutMs: 300 }).call(request()));
+    expect(f.reason).toBe("timeout");
+    expect(Date.now() - t0).toBeLessThan(1300);
+  });
+
+  it("header về ngay nhưng body treo → vẫn timeout (hạn toàn lần gọi)", async () => {
+    const fetch: FetchLike = async () => new Response(new ReadableStream({ start() {} }), { status: 200, headers: { "content-type": "application/json" } });
+    const t0 = Date.now();
+    const f = await failureOf(provider(fetch).call(request({ timeoutMs: 300 })));
+    expect(f.reason).toBe("timeout");
+    expect(Date.now() - t0).toBeLessThan(1300);
+  });
+
+  it("mọi request mang timeout tường minh (max_tokens lớn không làm SDK đòi streaming)", async () => {
+    const seen: Array<{ timeout?: unknown; maxRetries?: unknown } | undefined> = [];
+    const loadSdk = async () => {
+      const sdk = await import("@anthropic-ai/sdk");
+      class SpyClient extends sdk.Anthropic {
+        constructor(...args: ConstructorParameters<typeof sdk.Anthropic>) {
+          super(...args);
+          const create = this.messages.create.bind(this.messages) as (b: unknown, o?: unknown) => unknown;
+          (this.messages as unknown as { create: (b: unknown, o?: { timeout?: unknown; maxRetries?: unknown }) => unknown }).create = (b, o) => {
+            seen.push(o);
+            return create(b, o);
+          };
+        }
+      }
+      return { ...sdk, Anthropic: SpyClient } as typeof sdk;
+    };
+    const r = recorder(() => text('{"a":1}'));
+    await provider(r.fetch, { loadSdk, maxOutputTokens: 64_000, defaultTimeoutMs: 5_000 }).call(request());
+    expect(seen).toHaveLength(1);
+    expect(typeof seen[0]?.timeout).toBe("number");
+    expect(seen[0]?.timeout as number).toBeGreaterThan(0);
+    expect(seen[0]?.timeout as number).toBeLessThanOrEqual(5_000);
+    expect(seen[0]?.maxRetries).toBe(0);
+  });
+});
+
+describe("AnthropicApiProvider: huỷ (AC-10)", () => {
+  it("signal đã huỷ trước khi gọi → aborted, fetch 0 lần, SDK không nạp", async () => {
+    const r = recorder(() => text('{"a":1}'));
+    const loadSdk = vi.fn(() => import("@anthropic-ai/sdk"));
+    const ac = new AbortController();
+    ac.abort();
+    const f = await failureOf(provider(r.fetch, { loadSdk }).call(request(), { signal: ac.signal }));
+    expect(f.reason).toBe("aborted");
+    expect(f.diagnostic).toBe("");
+    expect(r.sent).toHaveLength(0);
+    expect(loadSdk).not.toHaveBeenCalled();
+  });
+
+  it("huỷ sau khi fetch bắt đầu → aborted trong 2 giây, signal của fetch đã huỷ", async () => {
+    const h = hangingFetch();
+    const ac = new AbortController();
+    const pending = failureOf(provider(h.fetch).call(request(), { signal: ac.signal }));
+    for (let i = 0; i < 100 && h.calls() === 0; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(h.calls()).toBe(1);
+    const t0 = Date.now();
+    ac.abort();
+    const f = await pending;
+    expect(f.reason).toBe("aborted");
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(h.signals[0]?.aborted).toBe(true);
+  });
+
+  it("huỷ khi body đang treo → aborted", async () => {
+    const fetch: FetchLike = async () => new Response(new ReadableStream({ start() {} }), { status: 200, headers: { "content-type": "application/json" } });
+    const ac = new AbortController();
+    const pending = failureOf(provider(fetch).call(request(), { signal: ac.signal }));
+    setTimeout(() => ac.abort(), 50);
+    expect((await pending).reason).toBe("aborted");
+  });
+});
+
+describe("AnthropicApiProvider: không retry trong provider (AC-11)", () => {
+  it.each([429, 500, 529])("%i → đúng 1 request", async (status) => {
+    const r = recorder(() => json(status, errorBody(status === 429 ? "rate_limit_error" : status === 529 ? "overloaded_error" : "api_error")));
+    await failureOf(provider(r.fetch).call(request()));
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it("ECONNRESET → đúng 1 request", async () => {
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls++;
+      throw new TypeError("fetch failed", { cause: Object.assign(new Error("socket"), { code: "ECONNRESET" }) });
+    };
+    const f = await failureOf(provider(fetch).call(request()));
+    expect(f.reason).toBe("unreachable");
+    expect(calls).toBe(1);
+  });
+});
