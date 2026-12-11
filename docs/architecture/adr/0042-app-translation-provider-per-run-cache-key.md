@@ -37,3 +37,10 @@ Chọn b + d + f.
 - Dòng `translation` mang tiền tố provider là dữ liệu đã ghi: đổi sang cột riêng sau này cần migration chuyển dữ liệu (hoặc chấp nhận trượt cache một lần).
 - Bản trước 071 (rollback deploy) bỏ qua `ai.provider` và dòng cache có tiền tố → chạy CLI như cũ.
 - Thêm provider thứ ba: thêm một nhánh trong selector + một tiền tố; không đổi worker, cache hay `core-translate`.
+
+## Ghi nhận khi triển khai (071)
+- Đúng quyết định b + d + f. Setting `ai.provider` đọc/ghi qua `AiProviderSetting` (`contexts/ai-secrets/application/`), vắng hoặc lạ → `claude-cli` (`aiProviderOf`); lý do không chọn được theo thứ tự base URL trước, key sau (`apiUnavailableReason`, khớp nút Kiểm thử của 068), khác thứ tự của `resolve` (key trước).
+- Port `TranslationEngineSelector` (`tools/translator/contexts/translation/application/`), `TranslationProviderId` khai lại ở domain của Translation phía app; worker gọi `select()` sau bước bỏ job `SKIP`, ngay trước `translate`. Luật L14 ở `architecture.test.ts` giữ context không import Kho bí mật AI hay AI core.
+- Nhánh thật `buildRealTranslationEngines` (`composition-root.ts`): phía CLI là `buildRealTranslator` dựng một lần (như trước 071); phía API đọc cấu hình CLI mỗi lần dịch, dựng `AnthropicApiProvider` bằng `apiProviderOptions` dùng chung với `translate-parity` (070); một `SqliteTranslationCache` cho cả hai, tách nhờ khoá. `apiEngineVersion` ở `domain/engine-version.ts` (tiền tố `API_CONFIGURED_MODEL_PREFIX`).
+- Nhánh fake `buildFakeTranslationEngines`: cùng luật, engine là `RecordingEngine(provider, model)` bọc chung `ScriptedTranslator`; `EngineVersion` fake `{ "fake/1", "" }` và `{ "fake/1", "anthropic-api:" + model }`; harness `GET /__test__/translator/engine-calls`.
+- Web: khối "Cách gọi model khi dịch" đầu trang Cài đặt AI, query con `["admin", "ai-settings", "provider"]` (chủ đề `admin.aiSettings` sẵn có invalidate theo tiền tố, không thêm chủ đề); "Xoá key" vô hiệu khi provider đã lưu là `anthropic-api`.

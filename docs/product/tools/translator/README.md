@@ -58,13 +58,13 @@ Mọi hệ ngoài đi qua port, domain không thấy JSON của GitHub hay stdou
 |---|---|---|---|
 | GitHub (GHES, `GH_HOST`) | `GitHubGateway` (`scanProject`, `fetchIssueDetails`, `describeProject`, `checkAccess`) | `GhCliGateway` ở `apps/app/src/tools/translator/contexts/tracking/infrastructure/gh-cli/` | 0010 |
 | Claude CLI | `Translator` (core-translate), `ClaudeCliProbe` | Provider `claude-cli` ở `packages/ai-core/src/infrastructure/claude-cli/` (`core-translate` re-export API cũ); không tự `spawn` claude chỗ khác | 0003, 0039 |
-| LiteLLM (Messages API) | `AiProvider` (AI core) | Provider `anthropic-api` ở `packages/ai-core/src/infrastructure/anthropic-api/`, lắp ở `composition-root.ts`; hiện chỉ lệnh `translate-parity` dùng (070), job dịch ở 071; credential từ Kho bí mật AI | 0039, 0041 |
+| LiteLLM (Messages API) | `AiProvider` (AI core) | Provider `anthropic-api` ở `packages/ai-core/src/infrastructure/anthropic-api/`, lắp ở `composition-root.ts`; dùng bởi lệnh `translate-parity` (070) và job dịch khi admin chọn "API (LiteLLM)" ở trang Cài đặt AI (071: worker hỏi port `TranslationEngineSelector` mỗi lần chạy job, `buildRealTranslationEngines` dựng `CachingTranslator(AiTranslator(AnthropicApiProvider))`, khoá cache `anthropic-api:<model của key>`; credential không dùng được → `not_configured`, không rơi sang CLI); credential từ Kho bí mật AI | 0039, 0041, 0042 |
 | Windows toast | `Notifier` | PowerShell WinRT ở `apps/app/src/tools/translator/contexts/notification/infrastructure/powershell-toast/` | 0005, 0016 |
 
 ## E2E và harness
 
 - Mọi spec trong `e2e/specs/*.spec.ts` hiện đều là của translator; spec khoá hành vi, không sửa khi implement, không chạy `pnpm e2e:lock` (xem `CLAUDE.md`).
-- Harness fake (`APP_ADAPTERS=fake`): `FakeGitHub`, `FakeTranslator`, `RecordingNotifier`, `ControllableClock`, route `/__test__/*` (kể cả `POST /__test__/translator/outputs` nạp bản dịch cố định). Chi tiết: `docs/architecture/testing-harness.md`. Code: `apps/app/src/tools/translator/test-harness/` (route và fake của translator), khung chung `apps/app/src/test-harness/`, đồ giả kỹ thuật `apps/app/src/shared/testing/`. E2E chỉ đi qua fixture `harness` ở `e2e/support/harness.ts`.
+- Harness fake (`APP_ADAPTERS=fake`): `FakeGitHub`, `FakeTranslator`, `RecordingNotifier`, `ControllableClock`, route `/__test__/*` (kể cả `POST /__test__/translator/outputs` nạp bản dịch cố định; `GET /__test__/translator/engine-calls` (071) liệt kê lần gọi engine theo provider: nhánh fake chọn engine theo setting `ai.provider` + credential thật như nhánh thật, `RecordingEngine` bọc cùng `ScriptedTranslator`). Chi tiết: `docs/architecture/testing-harness.md`. Code: `apps/app/src/tools/translator/test-harness/` (route và fake của translator), khung chung `apps/app/src/test-harness/`, đồ giả kỹ thuật `apps/app/src/shared/testing/`. E2E chỉ đi qua fixture `harness` ở `e2e/support/harness.ts`.
 
 ## Lệnh riêng
 
@@ -87,11 +87,11 @@ Kiểm trên máy Windows thật theo `docs/spikes/diagnose.md`, theo mục: ki�
 
 ## Dòng log
 
-Tiền tố `[poll]`, `[queue]`, `[translate]`, `[toast]`, `[check]`, `[projects]`, `[load-issue]`, `[open-issue]`, `[storage]`, `[startup]`: bảng đầy đủ (ai in, ý nghĩa, mục kiểm) ở `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng nằm cạnh use case, tên `*-line.ts`.
+Tiền tố `[poll]`, `[queue]`, `[translate]`, `[toast]`, `[check]`, `[projects]`, `[load-issue]`, `[open-issue]`, `[storage]`, `[startup]`: bảng đầy đủ (ai in, ý nghĩa, mục kiểm) ở `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng nằm cạnh use case, tên `*-line.ts`. Từ 071 dòng `[translate]` (trừ `SKIP`) kết thúc bằng ` provider=<claude-cli|anthropic-api>`.
 
 ## ADR liên quan
 
-0003 Claude CLI runner, 0005 toast PowerShell, 0008 lưu trữ, 0009 cache dịch, 0010 gateway `gh`, 0011 event đồng bộ, 0012 hàng đợi dịch, 0013 read model cho UI, 0014 markdown không tin cậy, 0015 khoá một instance, 0016 toast ghi rồi gửi, 0017 shell nhiều tool, 0018 tải issue theo yêu cầu, 0019 kiểm môi trường, 0020 huỷ và tạm dừng hàng đợi, 0021 nhiều project, 0022 thẻ issue từ board, 0023 thêm project từ UI, 0024 lọc và tìm, 0025 panel issue, 0026 chạy nền, 0027 deploy, 0029 project đang xem theo người xem, 0030 tài khoản, phiên, thiết lập admin lần đầu. Thư mục: `docs/architecture/adr/`. Cấu trúc theo tool: ADR-0028.
+0003 Claude CLI runner, 0005 toast PowerShell, 0008 lưu trữ, 0009 cache dịch, 0010 gateway `gh`, 0011 event đồng bộ, 0012 hàng đợi dịch, 0013 read model cho UI, 0014 markdown không tin cậy, 0015 khoá một instance, 0016 toast ghi rồi gửi, 0017 shell nhiều tool, 0018 tải issue theo yêu cầu, 0019 kiểm môi trường, 0020 huỷ và tạm dừng hàng đợi, 0021 nhiều project, 0022 thẻ issue từ board, 0023 thêm project từ UI, 0024 lọc và tìm, 0025 panel issue, 0026 chạy nền, 0027 deploy, 0029 project đang xem theo người xem, 0030 tài khoản, phiên, thiết lập admin lần đầu, 0039 port `AiProvider` (AI core), 0041 provider `anthropic-api`, 0042 provider dịch cấp app chọn theo từng lần chạy job, khoá cache theo provider + model. Thư mục: `docs/architecture/adr/`. Cấu trúc theo tool: ADR-0028.
 
 ## Bẫy đã biết
 

@@ -75,11 +75,11 @@ Vị trí: `apps/app/src/tools/translator/contexts/translation/{domain,applicati
 - `TranslationJobRepository.failedCountsByReason()` (chỉ đọc): số job `failed` theo `lastError`.
 - Read model `StatusQuery` đọc `counts()`, `failedCountsByReason()`, `EngineRunRecord`.
 
-### Engine theo lần chạy job (071, draft, ADR-0042 Proposed)
+### Engine theo lần chạy job (071, ADR-0042 Proposed)
 - Worker hỏi port `TranslationEngineSelector.select()` ngay trước mỗi lần chạy job (kể cả lần thử lại) → `{ provider: TranslationProviderId (claude-cli | anthropic-api), translator }`, giữ tới hết lần chạy. **Invariant:** một lần chạy job dùng đúng một engine (mọi lần gọi con cùng provider); đổi radio không cắt lần chạy đang dở; lần chạy sau đọc provider mới.
 - Composition root cài selector theo provider AI của app (Kho bí mật AI): `claude-cli` → `CachingTranslator(ClaudeCliTranslator)` như cũ; `anthropic-api` → giải credential của app mỗi lần chạy, `CachingTranslator(AiTranslator(AnthropicApiProvider))` với `maxInputChars`/`timeoutSeconds` của cấu hình CLI. Credential không dùng được → `TranslationFailure("not_configured", …, detail = lý do)`: job chờ (ADR-0012), không gọi engine, **không** rơi sang provider khác.
 - Khoá cache: `EngineVersion` của CLI không đổi; provider khác có `configuredModel` = `<provider id>:<model của key>` (vd. `anthropic-api:team-default`), cùng `promptVersion`. Đổi provider không dịch lại, không xoá cache.
-- Khoá cache API dựng bằng hàm thuần `apiEngineVersion(model)` (`domain/engine-version.ts`); selector thật là `buildRealTranslationEngines` ở `composition-root.ts` (đọc cấu hình CLI mỗi lần dịch phía API: lỗi → `not_configured` như CLI).
+- Khoá cache API dựng bằng hàm thuần `apiEngineVersion(model)` (`domain/engine-version.ts`); selector thật là `buildRealTranslationEngines` ở `composition-root.ts` (đọc cấu hình CLI mỗi lần dịch phía API: lỗi → `not_configured` như CLI). Nhánh fake: `buildFakeTranslationEngines` cùng luật (setting và credential thật, engine là `RecordingEngine` bọc chung `ScriptedTranslator`, harness `GET /__test__/translator/engine-calls`).
 - Dòng `[translate]` ok/retry/fail/wait/cancel nối cuối ` provider=<id>` (không model); retry/fail/wait không có provider chỉ khi lỗi `internal` xảy ra trước khi chọn engine (đọc nội dung, chính `select()` lỗi).
 
 ### Ports
