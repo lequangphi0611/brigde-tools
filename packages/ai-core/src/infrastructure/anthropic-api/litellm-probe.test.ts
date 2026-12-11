@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FetchLike } from "./litellm-probe-client.ts";
-import { PROBE_PROMPTS, PROBE_SCHEMA, probeLiteLlmMessages, probeLiteLlmModels, probeSdkVersion } from "./litellm-probe.ts";
+import { PROBE_PROMPTS, PROBE_SCHEMA, listLiteLlmModels, probeLiteLlmMessages, probeLiteLlmModels, probeSdkVersion } from "./litellm-probe.ts";
 
 const BASE = "https://litellm.noibo.example";
 const KEY = "sk-admin-SECRET-123";
@@ -194,5 +194,136 @@ describe("loader SDK (AC-3)", () => {
   });
   it("phiên bản SDK thật là 1.19.0", async () => {
     expect(await probeSdkVersion()).toBe("1.19.0");
+  });
+});
+
+describe("listLiteLlmModels (068, AC-17 phần ai-core)", () => {
+  const TOKEN = "sk-test-0123456789abcdefWXYZ";
+  const URL_ = "https://litellm.corp-test.local";
+  const list = (ids: unknown[]) => json(200, { data: ids.map((id) => ({ id, type: "model" })) });
+  function recorder(respond: (n: number) => Response | Promise<Response>) {
+    const sent: { url: string; method: string; headers: Headers; redirect: RequestRedirect | undefined }[] = [];
+    const fetch: FetchLike = async (input, init) => {
+      sent.push({ url: String(input), method: init?.method ?? "GET", headers: new Headers(init?.headers), redirect: init?.redirect });
+      return respond(sent.length);
+    };
+    return { sent, fetch };
+  }
+  const t = (fetch: FetchLike, authHeader: "bearer" | "x-api-key" = "bearer") => ({ baseUrl: URL_, token: TOKEN, authHeader, timeoutMs: 15_000, fetch });
+
+  it("trả mọi id theo thứ tự gateway, không lọc claude-*, không gộp trùng", async () => {
+    const r = await listLiteLlmModels(t(async () => list(["corp/Fast-Alias@2", "claude-sonnet-x", "gpt-4o", "corp/Fast-Alias@2"])));
+    expect(r).toMatchObject({ outcome: "ok", status: 200, ids: ["corp/Fast-Alias@2", "claude-sonnet-x", "gpt-4o", "corp/Fast-Alias@2"] });
+  });
+
+  it("đúng một GET tới <base>/v1/models, redirect manual, chỉ header được phép", async () => {
+    const { sent, fetch } = recorder(() => list(["a"]));
+    await listLiteLlmModels(t(fetch));
+    expect(sent).toHaveLength(1);
+    const req = sent[0]!;
+    expect(new URL(req.url).origin + new URL(req.url).pathname).toBe(`${URL_}/v1/models`);
+    expect(req.method).toBe("GET");
+    expect(req.redirect).toBe("manual");
+    const allowed = /^(content-type|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|content-length|x-stainless-[a-z0-9-]+|authorization|x-api-key)$/;
+    expect([...req.headers.keys()].filter((h) => !allowed.test(h))).toEqual([]);
+  });
+
+  it("bearer → Authorization: Bearer, không x-api-key; x-api-key → x-api-key, không Authorization", async () => {
+    const b = recorder(() => list([]));
+    await listLiteLlmModels(t(b.fetch, "bearer"));
+    expect(b.sent[0]!.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(b.sent[0]!.headers.has("x-api-key")).toBe(false);
+    const x = recorder(() => list([]));
+    await listLiteLlmModels(t(x.fetch, "x-api-key"));
+    expect(x.sent[0]!.headers.get("x-api-key")).toBe(TOKEN);
+    expect(x.sent[0]!.headers.has("authorization")).toBe(false);
+  });
+
+  it("không retry: 503 → đúng 1 request, http 503", async () => {
+    const { sent, fetch } = recorder(() => json(503, { error: { type: "api_error", message: `down ${URL_}` } }));
+    const r = await listLiteLlmModels(t(fetch));
+    expect(sent).toHaveLength(1);
+    expect(r).toMatchObject({ outcome: "http", status: 503 });
+    expect(JSON.stringify(r)).not.toMatch(/corp-test/);
+  });
+
+  it("302 → http 302, không theo redirect", async () => {
+    const { sent, fetch } = recorder(() => new Response(null, { status: 302, headers: { location: "https://evil.example/login" } }));
+    const r = await listLiteLlmModels(t(fetch));
+    expect(r).toMatchObject({ outcome: "http", status: 302 });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("401 → http 401, không lộ body", async () => {
+    const r = await listLiteLlmModels(t(async () => json(401, { error: { type: "authentication_error", message: `bad ${TOKEN}` } })));
+    expect(r).toMatchObject({ outcome: "http", status: 401 });
+    expect(JSON.stringify(r)).not.toContain("0123456789abcdef");
+  });
+
+  it("2xx body sai dạng → http bad_output", async () => {
+    const bodies: Response[] = [
+      json(200, { foo: 1 }),
+      json(200, { data: "x" }),
+      json(200, { data: [{ id: 5 }] }),
+      json(200, { data: [{}] }),
+      json(200, { data: [null] }),
+      new Response("<html>SSO</html>", { status: 200, headers: { "content-type": "text/html" } }),
+    ];
+    for (const res of bodies) {
+      expect(await listLiteLlmModels(t(async () => res.clone()))).toMatchObject({ outcome: "http", status: 200, errorCode: "bad_output" });
+    }
+  });
+
+  it("cắt 2000 id đầu", async () => {
+    const ids = Array.from({ length: 2005 }, (_, i) => `m-${i}`);
+    const r = await listLiteLlmModels(t(async () => list(ids)));
+    expect(r.outcome).toBe("ok");
+    if (r.outcome === "ok") {
+      expect(r.ids).toHaveLength(2000);
+      expect(r.ids[0]).toBe("m-0");
+      expect(r.ids[1999]).toBe("m-1999");
+    }
+  });
+
+  it("ENOTFOUND → network dns, không message", async () => {
+    const r = await listLiteLlmModels(
+      t(async () => {
+        throw new TypeError("fetch failed litellm.corp-test.local", { cause: Object.assign(new Error("getaddrinfo ENOTFOUND litellm.corp-test.local"), { code: "ENOTFOUND" }) });
+      }),
+    );
+    expect(r).toMatchObject({ outcome: "network", kind: "dns" });
+    expect(JSON.stringify(r)).not.toMatch(/corp-test/);
+  });
+
+  it("signal huỷ → network, không treo", async () => {
+    const ac = new AbortController();
+    const p = listLiteLlmModels({
+      ...t((_i, init) => new Promise((_res, rej) => init?.signal?.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError"))))),
+      signal: ac.signal,
+    });
+    ac.abort();
+    expect((await p).outcome).toBe("network");
+  });
+
+  it("không đọc ANTHROPIC_API_KEY/AUTH_TOKEN/BASE_URL của process", async () => {
+    const saved = { k: process.env["ANTHROPIC_API_KEY"], a: process.env["ANTHROPIC_AUTH_TOKEN"], b: process.env["ANTHROPIC_BASE_URL"] };
+    process.env["ANTHROPIC_API_KEY"] = "env-api-key-LEAK";
+    process.env["ANTHROPIC_AUTH_TOKEN"] = "env-auth-token-LEAK";
+    process.env["ANTHROPIC_BASE_URL"] = "https://env-base.example";
+    try {
+      const { sent, fetch } = recorder(() => list([]));
+      await listLiteLlmModels(t(fetch, "x-api-key"));
+      expect(new URL(sent[0]!.url).origin).toBe(URL_);
+      expect(JSON.stringify([...sent[0]!.headers.entries()])).not.toMatch(/LEAK/);
+    } finally {
+      for (const [name, v] of [["ANTHROPIC_API_KEY", saved.k], ["ANTHROPIC_AUTH_TOKEN", saved.a], ["ANTHROPIC_BASE_URL", saved.b]] as const) {
+        if (v === undefined) delete process.env[name];
+        else process.env[name] = v;
+      }
+    }
+  });
+
+  it("nạp SDK thất bại → sdk_missing", async () => {
+    expect(await listLiteLlmModels({ ...t(async () => list([])), loadSdk: () => Promise.reject(new Error("x")) })).toEqual({ outcome: "sdk_missing" });
   });
 });

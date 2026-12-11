@@ -46,6 +46,12 @@ export type ModelsProbeResult =
   | { outcome: "ok"; status: number; ms: number; total: number; claudeIds: string[]; claudeCount: number; otherCount: number; litellmVersion: string }
   | ProbeFailure;
 
+/** Kết quả `listLiteLlmModels` (068): mọi `data[].id` theo thứ tự gateway (tối đa `MODELS_LIST_MAX`), không lọc, không gộp trùng. */
+export type ModelsListResult = { outcome: "ok"; status: number; ms: number; ids: string[] } | ProbeFailure;
+
+/** Số id tối đa `listLiteLlmModels` giữ (phần đầu theo thứ tự gateway). */
+export const MODELS_LIST_MAX = 2000;
+
 export type MessagesProbeResult =
   | {
       outcome: "ok";
@@ -108,32 +114,43 @@ function failureOf(error: unknown, sdk: SdkModule, ms: number): ProbeFailure {
   throw error;
 }
 
-export async function probeLiteLlmModels(target: ProbeTarget): Promise<ModelsProbeResult> {
-  // Đọc body thô từ bản sao Response: trang của SDK chuẩn hoá `data`, không phân biệt được body sai dạng.
+/** Bắt bản sao `Response` thô: trang của SDK chuẩn hoá `data`, không phân biệt được body sai dạng. */
+function capturingFetch(target: ProbeTarget): { fetch: FetchLike; raw: () => Response | null } {
   let raw: Response | null = null;
   const inner: FetchLike = target.fetch ?? ((input, init) => globalThis.fetch(input, init));
-  const capture: FetchLike = async (input, init) => {
-    const res = await inner(input, init);
-    raw = res.clone();
-    return res;
+  return {
+    fetch: async (input, init) => {
+      const res = await inner(input, init);
+      raw = res.clone();
+      return res;
+    },
+    raw: () => raw,
   };
-  return withClient<ModelsProbeResult>({ ...target, fetch: capture }, async (client, _sdk, start) => {
+}
+
+/** Đọc `data[].id` từ body thô; `null` khi body không phải mảng `data` gồm id chuỗi. */
+async function idsOf(res: Response | null): Promise<string[] | null> {
+  let body: unknown = null;
+  try {
+    body = await res?.json();
+  } catch {
+    body = null;
+  }
+  const items = (body as { data?: unknown } | null)?.data;
+  const ids = Array.isArray(items) ? items.map((d) => (d as { id?: unknown } | null)?.id) : null;
+  return ids === null || ids.some((i) => typeof i !== "string") ? null : (ids as string[]);
+}
+
+export async function probeLiteLlmModels(target: ProbeTarget): Promise<ModelsProbeResult> {
+  const cap = capturingFetch(target);
+  return withClient<ModelsProbeResult>({ ...target, fetch: cap.fetch }, async (client, _sdk, start) => {
     await client.models.list();
     const ms = Math.round(now() - start);
-    const res = raw as Response | null;
-    let body: unknown = null;
-    try {
-      body = await res?.json();
-    } catch {
-      body = null;
-    }
+    const res = cap.raw();
     const status = res?.status ?? 200;
-    const items = (body as { data?: unknown } | null)?.data;
-    const ids = Array.isArray(items) ? items.map((d) => (d as { id?: unknown } | null)?.id) : null;
-    if (ids === null || ids.some((i) => typeof i !== "string")) {
-      return { outcome: "http", status, type: null, errorCode: "bad_output", ms };
-    }
-    const claude = (ids as string[]).filter(isClaudeId);
+    const ids = await idsOf(res);
+    if (ids === null) return { outcome: "http", status, type: null, errorCode: "bad_output", ms };
+    const claude = ids.filter(isClaudeId);
     return {
       outcome: "ok",
       status,
@@ -144,6 +161,24 @@ export async function probeLiteLlmModels(target: ProbeTarget): Promise<ModelsPro
       otherCount: ids.length - claude.length,
       litellmVersion: safeLiteLlmVersion(res?.headers.get("x-litellm-version")),
     };
+  });
+}
+
+/**
+ * `GET /v1/models` một trang (068): trả mọi id (không lọc `claude-*`) theo thứ tự gateway, tối đa `MODELS_LIST_MAX`.
+ * Cùng client có rào của 064 (khoá origin, lọc header, không redirect, không retry, không đọc env). 3xx → `http` với status đó.
+ * Không theo `has_more`. Không bao giờ trả `message` của lỗi.
+ */
+export async function listLiteLlmModels(target: ProbeTarget & { signal?: AbortSignal }): Promise<ModelsListResult> {
+  const cap = capturingFetch(target);
+  return withClient<ModelsListResult>({ ...target, fetch: cap.fetch }, async (client, _sdk, start) => {
+    await client.models.list({}, target.signal ? { signal: target.signal } : undefined);
+    const ms = Math.round(now() - start);
+    const res = cap.raw();
+    const status = res?.status ?? 200;
+    const ids = await idsOf(res);
+    if (ids === null) return { outcome: "http", status, type: null, errorCode: "bad_output", ms };
+    return { outcome: "ok", status, ms, ids: ids.slice(0, MODELS_LIST_MAX) };
   });
 }
 
