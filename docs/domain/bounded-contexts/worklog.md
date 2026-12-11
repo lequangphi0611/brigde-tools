@@ -1,6 +1,6 @@
 # Bounded Context: Worklog (worklog-assistant)
 
-Vị trí: `apps/app/src/tools/worklog-assistant/contexts/worklog/{domain,application,infrastructure}` (tool `worklog-assistant`, ADR-0028). HTTP: `tools/worklog-assistant/http/worklog-assistant-api.ts`. Port ACL dùng chung trong tool: `JiraGateway` ở `tools/worklog-assistant/shared/ports/` (ADR-0044, Proposed). Vision và lộ trình: `docs/product/tools/worklog-assistant/`. Tạo ở 088 (draft).
+Vị trí: `apps/app/src/tools/worklog-assistant/contexts/worklog/{domain,application,infrastructure}` (tool `worklog-assistant`, ADR-0028). HTTP: `tools/worklog-assistant/http/worklog-assistant-api.ts`. Port ACL dùng chung trong tool: `JiraGateway` ở `tools/worklog-assistant/shared/ports/` (ADR-0044, Accepted; các kiểu kết quả `JiraBaseUrl`, `JiraServerProbe` khai trong chính file port). Vision và lộ trình: `docs/product/tools/worklog-assistant/`. Tạo ở 088.
 
 Mục đích (cả lộ trình): liên kết Jira theo người, đọc worklog và tổng giờ ngày, nháp, kiểm, log hàng loạt, worklog đã tạo, ngày nghỉ, ví dụ sửa (vision 10.5, B2). Bộ rule thuộc context `logging-rules` (093).
 

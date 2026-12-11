@@ -111,6 +111,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[user]` | CLI khôi phục `service user …` (ngoài process app, chỉ in ra stdout, không ghi `app.log`) | `db=<đường dẫn>`, `OK list accounts=<n>`, `OK reset-password user=<id> username=<tên> revoked=<n>`, `TEMP_PASSWORD <…>` (chỉ ở cửa sổ lệnh), `INFO`, `CANCEL`, `FAIL <mã>` | Kiểm khôi phục mật khẩu (060) |
 | `[auth]` | Identity & Access (`server/identity/auth-line.ts`) | `STATE setup_required` (kèm gợi ý mở `http://localhost:<port>/setup` trên máy này) hoặc `STATE ready accounts=<n>` lúc khởi động; `SETUP user=<id>`, `LOGIN user=<id>` (thêm ` must_change=1` khi tài khoản đang bị buộc đổi mật khẩu), `LOGIN_FAIL reason=invalid_credentials\|too_many_attempts\|account_locked from=<địa chỉ>`, `LOGOUT user=<id>`, `PASSWORD_CHANGED user=<id> revoked=<n>` (thêm ` forced=1` khi đổi lúc bị buộc đổi), `PASSWORD_FAIL user=<id> reason=…`; màn Thành viên (033, chỉ id): `MEMBER_ACCESS_SET user=<id> by=<id> tools=<ids\|-> projects=<số>`, `ACCOUNT_LOCKED user=<id> by=<id> revoked=<n>`, `ACCOUNT_UNLOCKED user=<id> by=<id>`, `PASSWORD_RESET user=<id> by=<id> revoked=<n>`, `USERNAME_CHANGED user=<id> by=<id>`. Không bao giờ có mật khẩu, token, cookie, hash hay username đã gõ khi thất bại | Kiểm đăng nhập (029) |
 | `[ai-secrets]` | Kho bí mật AI (`contexts/ai-secrets/application/ai-secrets-line.ts`) | `STATE baseUrl=<not_set\|set\|needs_reentry> appKey=<…>` lúc khởi động (kèm `NEEDS_REENTRY field=<token\|base_url> owner=app reason=<master_key_missing\|master_key_mismatch\|unreadable>`); `BASE_URL_SAVED by=<id>`, `KEY_SAVED owner=app by=<id> token=replaced\|kept`, `KEY_DELETED owner=app by=<id>`, `MASTER_KEY_CREATED keyId=<8 hex>`, `MASTER_KEY_SET_ASIDE reason=invalid`, `FAIL reason=secret_store_unavailable code=<errno>`; (068) `CHECK by=<id> source=<saved\|form> result=<mã>[ status=<n>][ reason=<kind>] models=<số id hợp lệ> listed=<yes\|no\|-> ms=<n>` mỗi lần kiểm thử kết nối / lấy danh sách model (kể cả tiền kiểm không đạt; body sai thì không in); (071) `PROVIDER_SET by=<id> provider=<claude-cli\|anthropic-api>`, `PROVIDER_REJECTED by=<id> reason=<base_url_not_set\|base_url_needs_reentry\|key_not_set\|key_needs_reentry>`, `KEY_DELETE_REJECTED owner=app by=<id> reason=provider_in_use`. Không bao giờ có token, đuôi che, base URL, host, dấu vân, model, id trong danh sách model, đường dẫn file | Kiểm kho bí mật AI (067, 068), đổi cách gọi model (071) |
+| `[jira]` | Worklog Assistant (`tools/worklog-assistant/contexts/worklog/application/jira-line.ts`, 088) | `URL_SET by=<id> scheme=<http\|https>` khi admin lưu địa chỉ Jira; `SERVER_CHECK result=<ok\|auth_required\|redirect\|http\|not_jira\|unreachable>[ status=<n>][ reason=<timeout\|dns\|refused\|tls\|network>][ pat=<supported\|unsupported\|cloud>]` mỗi lần bấm Kiểm tra ở trang Cài đặt Jira (địa chỉ sai dạng thì không gọi Jira, không in). Không bao giờ có địa chỉ Jira, host, đường dẫn, phiên bản, thân response hay token | Mục "Worklog Assistant: địa chỉ Jira (088)" bên dưới |
 
 ## Tài khoản và đăng nhập (029)
 
@@ -228,6 +229,17 @@ Virtual key LiteLLM của app, model của key và base URL https của LiteLLM 
   3. `pnpm -s translate-parity` đạt T1 (070).
   4. Chọn "API (LiteLLM)" ở trang Cài đặt AI.
   5. `bridge-tools.cmd restart` → `logs\app.log` có `[check] … provider=anthropic-api api=OK`; `/status` khối API (LiteLLM) "Kết nối được".
+
+## Worklog Assistant: địa chỉ Jira (088, ADR-0044)
+
+Hướng dẫn tool: `docs/product/tools/worklog-assistant/README.md`.
+
+- **Cấp tool cho đồng nghiệp:** ở Link mời hoặc Thành viên, tick "Cho dùng Worklog Assistant" (tool này không chia theo project). Người chỉ có tool này mở `/` sẽ vào thẳng trang "Kết nối Jira".
+- **Đặt địa chỉ Jira:** admin mở Worklog Assistant → **Cài đặt Jira**, nhập URL gốc của Jira công ty (`https://…`, có thể kèm đường dẫn ngữ cảnh như `/jira`; không kèm `/rest/…`, query hay user:password) rồi **Lưu**. `http:` lưu được nhưng có cảnh báo. Log: `[jira] URL_SET by=<id> scheme=<…>`.
+- **Kiểm tra:** nút **Kiểm tra** gọi `GET /rest/api/2/serverInfo` (không xác thực, không theo chuyển hướng, tối đa 10 giây) với địa chỉ đang trong ô, không lưu gì. Thay cho lệnh `jira-check` (085 đã bỏ). Log: `[jira] SERVER_CHECK result=<…>`.
+- **`result=unreachable reason=tls`:** Node không tin CA nội bộ của Jira. Đặt `NODE_EXTRA_CA_CERTS` ở mức user như mục "Kiểm provider và biến CA/proxy cho service (072)" ở trên, đăng xuất/đăng nhập lại Windows, `bridge-tools.cmd restart`, bấm Kiểm tra lại. Proxy HTTP **không** được hỗ trợ cho Jira (app gọi thẳng).
+- **`result=auth_required`:** Jira chặn `serverInfo` khi chưa đăng nhập; địa chỉ có thể vẫn đúng. Từ 089 app kiểm lại bằng PAT. **Cần kiểm chứng** trên Jira công ty (spec `docs/features/088-worklog-tool-shell/spec.md`).
+- **`result=redirect`:** địa chỉ chuyển hướng (thường do thiếu đường dẫn ngữ cảnh hoặc nhầm `http`/`https`); nhập đúng địa chỉ cuối cùng mở được trên trình duyệt.
 
 ## Xử lý sự cố
 
