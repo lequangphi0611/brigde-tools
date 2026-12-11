@@ -339,7 +339,7 @@ Scenario: AC-19 Harness
 - `docs/domain/bounded-contexts/worklog.md`: thêm Model/Invariant (090). `docs/domain/context-map.md`: cập nhật dòng Worklog.
 
 ## UI (nếu có)
-_(GATE 2 pending: chờ orchestrator duyệt canvas và quyết từng mục ở "Đề xuất của designer chờ GATE 2".)_
+_(GATE 2 duyệt 2026-12-11 bởi orchestrator theo uỷ quyền campaign worklog-usable; nhận cả 10 chỗ làm rõ và 6 phần thêm ngoài AC.)_
 
 - **Canvas:** https://claude.ai/artifact/Ph1H1Xey3Q3jaE8eRC6Ajy (design system "GH Issue Translator"; artboard `<url>#artboard-<tên>`). Canvas 088, 089 giữ nguyên, không sửa.
 - **Artboard (12):** Main (UI-1 mai · hôm nay · có worklog (6h 30m)); DayPastRefreshing (UI-1 ngày trước (10/12) · đang làm mới); DayEmpty (UI-1 ngày không có worklog (01/12) · 0h); DayLoading (UI-1 đang đọc (lần đầu, không có date) · tới 30 giây); DayError (UI-1 lỗi Jira (429) · ?date=2026-12-10 · không có tổng); DayInvalid (UI-1 ngày không hợp lệ / tương lai); DayReentry (UI-1 cần nhập lại (sau 401 khi đọc)); ConnectionNotices (UI-1 ba Notice không gọi Jira); ErrorKinds (UI-1 câu lỗi theo kind (17)); Narrow720Admin (UI-2 cửa sổ 720px · admin · sidebar đủ 3 tool (049)); Narrow720Error (UI-2 cửa sổ 720px · member · lỗi timeout); DayDark (UI-2 theme tối · admin · summary dài / null).
@@ -482,4 +482,4 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 19 AC (13 e2e + 6 unit/contract/harness), cần UI (trang Worklog theo ngày + mục nav, chờ designer), 16 câu hỏi mở kèm mặc định (câu 1 là re-lock 088 AC-1); sửa ADR-0044 (mục "Bổ sung 090", Proposed); thêm thuật ngữ vào ubiquitous language; cập nhật `bounded-contexts/worklog.md`, `context-map.md` |
 | GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 16 câu hỏi mở (một story, đường cắt 090b = ô chọn ngày + Làm mới). Câu 1: thêm `nav-worklog-day` đầu nhóm và khoá lại danh sách nav ở 088 AC-1 tại GATE 3 (ghi mục cần user xác nhận). Câu 5: nhận link Jira lộ địa chỉ Jira cho người đã kết nối. Câu 16 đối chiếu sau deploy. |
-| 2 Design | 2026-12-11 | designer: canvas https://claude.ai/artifact/Ph1H1Xey3Q3jaE8eRC6Ajy (12 artboard), mục UI điền đủ (bố cục, copy, testid, a11y), 10 chỗ làm rõ + 6 phần thêm ngoài AC; ước 049 sidebar admin 720px ≈ 168–208px. GATE 2 pending |
+| 2 Design | 2026-12-11 | designer: canvas https://claude.ai/artifact/Ph1H1Xey3Q3jaE8eRC6Ajy (12 artboard), mục UI điền đủ (bố cục, copy, testid, a11y), 10 chỗ làm rõ + 6 phần thêm ngoài AC; ước 049 sidebar admin 720px ≈ 168–208px. GATE 2 pending GATE 2 orchestrator duyệt theo quyền uỷ, nhận cả 10 chỗ làm rõ + 6 phần thêm. |
