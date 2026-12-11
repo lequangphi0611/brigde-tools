@@ -85,7 +85,7 @@ type JiraServerProbe =
 - Tiền tố `[jira]` (thêm vào bảng "Dòng trạng thái trong log" ở `docs/operations/README.md`): `[jira] URL_SET by=<userId> scheme=<http|https>` và `[jira] SERVER_CHECK result=<kind>[ status=<n>][ reason=<r>][ pat=<supported|unsupported|cloud>]`. Không URL, host, đường dẫn, phiên bản, thân response.
 
 ## Acceptance criteria
-Dữ liệu Jira trong e2e luôn từ `FakeJiraGateway` qua harness. Testid trong AC là đề xuất; designer chốt ở mục UI, e2e-writer theo mục UI.
+Dữ liệu Jira trong e2e luôn từ `FakeJiraGateway` qua harness (`/__test__/worklog-assistant/jira`, hợp đồng ở `docs/architecture/testing-harness.md`). Testid chốt ở mục UI (GATE 2); các dòng ghi "(GATE 2)" là chỗ làm rõ hoặc phần thêm ngoài AC đã được nhận.
 
 ```gherkin
 Scenario: AC-1 Admin thấy tool trong sidebar và mở trang tool khi chưa đặt địa chỉ Jira
@@ -93,7 +93,9 @@ Scenario: AC-1 Admin thấy tool trong sidebar và mở trang tool khi chưa đ�
   Then sidebar có nhóm tool "Worklog Assistant" (li[data-tool="worklog-assistant"]) với mục trang tool và mục cài đặt Jira
   When admin bấm mục trang tool
   Then URL là /worklog-assistant, trang có tiêu đề và lời dẫn "Kết nối Jira" (worklog-home)
-  And trang hiện trạng thái chưa đặt địa chỉ Jira cho admin (worklog-jira-unset) kèm link tới trang cài đặt Jira
+  And trang hiện trạng thái chưa đặt địa chỉ Jira cho admin (worklog-jira-unset, data-role="admin") kèm link "Mở Cài đặt Jira" (worklog-jira-settings-link) tới /worklog-assistant/admin
+  When admin đặt địa chỉ Jira hợp lệ và mở lại trang tool
+  Then trang hiện trạng thái đã đặt cho admin (worklog-jira-ready, data-role="admin") và vẫn có link "Mở Cài đặt Jira" (GATE 2)
 
 Scenario: AC-2 Member được cấp tool thấy trang tool, không thấy mục cài đặt
   Given member "mai" được cấp Worklog Assistant (không project), không được cấp translator
@@ -144,8 +146,8 @@ Scenario: AC-7 Trang mặc định cho người không thấy translator
 Scenario: AC-8 Admin đặt địa chỉ Jira
   Given admin ở /worklog-assistant/admin, chưa đặt địa chỉ
   When admin nhập "  https://jira.example.test/jira/  " và bấm Lưu
-  Then trang hiện địa chỉ đã lưu "https://jira.example.test/jira" và thông báo đã lưu
-  And tải lại trang vẫn hiện địa chỉ đó; FakeJiraGateway không nhận lần gọi nào
+  Then trang hiện địa chỉ đã lưu "https://jira.example.test/jira" (worklog-jira-saved-url, badge "Đã đặt"), ô nhập hiện giá trị đã chuẩn hoá và dòng "Đã lưu địa chỉ Jira." (worklog-jira-saved-note, GATE 2)
+  And tải lại trang vẫn hiện địa chỉ đó (ô nhập điền sẵn địa chỉ đang lưu); FakeJiraGateway không nhận lần gọi nào
   When admin lưu địa chỉ khác hợp lệ
   Then địa chỉ mới thay địa chỉ cũ
 
@@ -158,6 +160,7 @@ Scenario: AC-9 Địa chỉ Jira không hợp lệ bị từ chối, không lưu
 Scenario: AC-10 Địa chỉ http được nhận kèm cảnh báo
   When admin lưu "http://jira.example.test"
   Then địa chỉ được lưu và trang hiện cảnh báo địa chỉ không mã hoá (worklog-jira-insecure)
+  And cảnh báo đi theo địa chỉ đã lưu, không theo ô đang gõ (GATE 2)
   When admin lưu lại địa chỉ https
   Then cảnh báo biến mất
 
@@ -165,7 +168,8 @@ Scenario: AC-11 Kiểm tra máy chủ Jira thành công
   Given FakeJiraGateway trả serverInfo phiên bản "9.12.0" (versionNumbers [9,12,0], deploymentType "Server")
   When admin bấm Kiểm tra với địa chỉ trong ô nhập
   Then trang hiện kết quả thành công kèm phiên bản "9.12.0" và câu "hỗ trợ Personal Access Token"
-  And FakeJiraGateway nhận đúng 1 lần gọi với địa chỉ đã chuẩn hoá; địa chỉ đã lưu không đổi (kiểm tra không lưu)
+  And khi địa chỉ trong ô khác địa chỉ đã lưu, kết quả có dòng "Địa chỉ vừa kiểm tra chưa được lưu." trước dòng "Kiểm tra lúc HH:mm." (GATE 2)
+  And FakeJiraGateway nhận đúng 1 lần gọi với địa chỉ đã chuẩn hoá (e2e đếm lần gọi; địa chỉ truyền vào fake khoá ở unit); địa chỉ đã lưu không đổi (kiểm tra không lưu)
 
 Scenario: AC-12 Phiên bản không hỗ trợ PAT, Jira Cloud
   Given FakeJiraGateway trả phiên bản "8.13.5" ([8,13,5])
@@ -177,14 +181,14 @@ Scenario: AC-12 Phiên bản không hỗ trợ PAT, Jira Cloud
 
 Scenario: AC-13 Kiểm tra thất bại được phân loại
   When FakeJiraGateway lần lượt trả 403, chuyển hướng 302, 404, thân không phải Jira, không tới được (timeout), không tới được (tls)
-  Then trang hiện câu riêng cho từng loại (auth_required là trạng thái trung tính "cần đăng nhập, sẽ kiểm lại khi có token"; còn lại là lỗi có gợi ý)
+  Then trang hiện câu riêng cho từng loại (auth_required là trạng thái trung tính "cần đăng nhập, sẽ kiểm lại khi có token", role="status"; còn lại là lỗi có gợi ý, role="alert"; copy ở mục UI)
   And không câu nào chứa địa chỉ Jira, thân response hay thông điệp lỗi gốc
 
 Scenario: AC-14 Nút Kiểm tra dùng ô nhập, không cần lưu trước
   Given chưa lưu địa chỉ và ô nhập trống
-  Then nút Kiểm tra vô hiệu
+  Then nút Kiểm tra vô hiệu (cả khi ô chỉ có khoảng trắng, GATE 2)
   When admin gõ địa chỉ không hợp lệ và bấm Kiểm tra
-  Then trang hiện lỗi định dạng như AC-9, FakeJiraGateway không nhận lần gọi nào
+  Then trang hiện lỗi định dạng như AC-9 ở cùng worklog-jira-url-error (GATE 2), FakeJiraGateway không nhận lần gọi nào
   And POST /api/worklog-assistant/admin/jira/check với thân {} khi chưa lưu địa chỉ trả 409 { error: "jira_url_not_set" }
 
 Scenario: AC-15 Adapter thật gọi đúng một endpoint, không mang xác thực, không đi theo chuyển hướng
@@ -232,13 +236,109 @@ Scenario: AC-18 Harness reset
 - ADR: **ADR-0044 nháp (Proposed)** — Cổng Jira Server/DC qua REST v2 (`fetch`, tập endpoint cố định, khoá origin, không redirect/retry, phân loại lỗi, URL ở `SettingStore`, http có cảnh báo). Phần PAT + liên kết định danh do 089 bổ sung vào ADR này.
 
 ## UI (nếu có)
-*Chờ designer.* Yêu cầu cho designer:
-- **UI-1 Trang tool `/worklog-assistant`** (feature `home`, `PageLayout`): một `h1`, lời dẫn "Kết nối Jira" (Jira PAT sẽ nhập ở 089 — không vẽ ô nhập, không nút giả). Ba trạng thái: đang tải / lỗi (Notice + Thử lại) / chưa đặt địa chỉ (bản admin có link tới trang cài đặt; bản member nhờ admin) / đã đặt (lời dẫn: bước tiếp theo là kết nối bằng token cá nhân). Testid đề xuất: `worklog-home`, `worklog-jira-unset`, `worklog-jira-ready`, `worklog-jira-settings-link`.
-- **UI-2 Trang cài đặt Jira `/worklog-assistant/admin`** (feature `jira-settings`, theo khuôn trang Cài đặt AI 068): ô "Địa chỉ Jira" (gợi ý dạng `https://jira.congty.vn` hoặc có đường dẫn `/jira`), nút Lưu (primary), nút Kiểm tra (secondary, vô hiệu khi ô trống), địa chỉ đang lưu, câu lỗi theo 8 lý do của `parseJiraBaseUrl`, cảnh báo http, vùng kết quả kiểm tra theo 9 trường hợp (ok-supported, ok-unsupported, ok-cloud, auth_required trung tính, redirect, http, not_jira, unreachable × 5 lý do gộp được thành câu). Kết quả hiện chữ (không chỉ màu), `role="status"`/`role="alert"` đúng loại. Testid đề xuất: `worklog-jira-url-input`, `worklog-jira-save`, `worklog-jira-check`, `worklog-jira-saved-url`, `worklog-jira-url-error`, `worklog-jira-insecure`, `worklog-jira-check-result` (`data-kind`, `data-pat`).
-- **UI-3 Sidebar:** tên nhóm "Worklog Assistant", icon mới (thêm vào `shared/ui/Icons.tsx` nếu cần), hai mục: trang tool (testid đề xuất `nav-worklog-home`) và cài đặt Jira `adminOnly` (`nav-worklog-jira-settings`). Nhãn mục do designer chọn.
-- **UI-4 Khu Quản trị:** ô chọn tool không theo project trong form Link mời và hộp Sửa quyền (testid đề xuất `invite-tool-option` / `member-access-tool-option` có `data-tool`); giữ nguyên `invite-project-option`, `member-access-project-option` và mọi testid đã khoá của 058/033/063. Dòng quyền hiện tên tool.
-- **UI-5 Ràng buộc đã khoá:** ở 720px sidebar xếp ngang của admin (3 nhóm: translator, Worklog Assistant, Quản trị) phải cao < 450px (049 AC-2). Menu ⋯ và hộp thoại Thành viên không đổi bố cục (063).
-- Copy tiếng Việt chốt ở mục này; implementer lấy nguyên văn.
+_(GATE 2 duyệt 2026-12-11 bởi orchestrator theo uỷ quyền campaign worklog-usable; nhận mọi chỗ làm rõ và 5 phần thêm ngoài AC.)_
+
+- **Canvas:** https://claude.ai/artifact/MxRefBNZTyxK2tRrVNeX9C (design system "GH Issue Translator"; artboard `<url>#artboard-<tên>`).
+- **Artboard (21):** UI-1 Main (admin, chưa đặt), HomeMemberUnset, HomeMemberReady, HomeAdminReady, HomeLoading, HomeError; UI-2 JiraSettings (đã đặt + kiểm tra ok), JiraSettingsEmpty, JiraSettingsInsecure, JiraSettingsUrlError (`has_rest_path`), JiraSettingsChecking, JiraSettingsLoadStates, JiraCheckResults (15 ô), JiraUrlErrors (9 câu), JiraSettingsDark; UI-5 Narrow720, Narrow720Member; UI-4 AdminInvite, AdminAccessEditor; AC-3/AC-4 NoAccessTool, NoAccessAdmin.
+
+### Bố cục
+- **Sidebar (UI-3):** nhóm `li[data-tool="worklog-assistant"]` "Worklog Assistant", sau translator, trước Quản trị. Hai mục: "Kết nối Jira" (`nav-worklog-home`, `to: "/worklog-assistant"`, `activeOn: ["/worklog-assistant"]`) và "Cài đặt Jira" (`nav-worklog-jira-settings`, `adminOnly`, `activeOn: ["/worklog-assistant/admin"]`). Ba icon nét 1.5px/16px thêm vào `shared/ui/Icons.tsx`:
+  - `IconClock` (icon tool): `<circle cx="8" cy="8" r="5.75"/><path d="M8 4.75V8l2.25 1.5"/>`
+  - `IconPlug` (mục Kết nối Jira): path `M6 2v3M10 2v3M4.25 5h7.5v2.25a3.75 3.75 0 0 1-7.5 0zM8 11v3`
+  - `IconSliders` (mục Cài đặt Jira): path `M2.5 5h6.5M12.5 5h1M2.5 11h1M7 11h6.5` + circle (10.75, 5) r=1.75 và (5.25, 11) r=1.75
+- **Trang tool `/worklog-assistant` (UI-1):** `PageLayout data-testid="worklog-home" data-state="loading|error|unset|ready"`, `TopbarTitle` "Kết nối Jira" (h1). Lời dẫn `t-body`, rộng tối đa `--measure`, hiện ở mọi trạng thái. Mỗi trạng thái một `Notice` `flush`:
+  - chưa đặt: variant `default`, `role="note"`;
+  - đã đặt: variant `success`;
+  - lỗi tải: variant `error`, `role="alert"`, nút secondary "Thử lại";
+  - đang tải: `p.t-meta role="status" aria-busy="true"`.
+  - Link "Mở Cài đặt Jira" (chỉ admin, ở cả chưa đặt và đã đặt) là `Link` `t-ui` màu `--ai`, đặt trong `actions` của Notice.
+- **Trang Cài đặt Jira `/worklog-assistant/admin` (UI-2):** theo khuôn 068 (`AiSettingsBlock.module.css`). `TopbarTitle` "Cài đặt Jira", intro `t-meta` màu muted, một khối `.block` "Địa chỉ Jira" (h2 `t-title-section`) gồm theo thứ tự:
+  - StatusBadge tone `neutral` ("Chưa đặt") / `ok` ("Đã đặt");
+  - `dl.facts` "Địa chỉ đang lưu" (giá trị `--font-mono`), chỉ khi đã đặt;
+  - Notice `warning` cảnh báo http ngay dưới facts (theo địa chỉ **đã lưu**: `insecure` của GET/PUT, không theo ô đang gõ);
+  - form rộng tối đa 560px: label `t-label`, ô `.input` mono cao 36px, hint, câu lỗi `t-meta` màu `--status-failed` `role="alert"`; hàng nút "Lưu địa chỉ" (primary) + "Kiểm tra" (secondary); dòng "đã lưu" `role="status"` màu `--status-ok`; dòng mô tả Kiểm tra `t-meta` muted;
+  - Notice kết quả Kiểm tra ở cuối khối.
+  - Dưới 599px hàng nút `flex-wrap`.
+- **Ô nhập:** điền sẵn địa chỉ đang lưu; sau Lưu hiện giá trị đã chuẩn hoá. `aria-invalid` + `aria-describedby` (hint + câu lỗi) như 068. Câu lỗi giữ tới lần Lưu/Kiểm tra kế tiếp. Lỗi định dạng khi bấm Kiểm tra hiện ở cùng `worklog-jira-url-error`.
+- **Kiểm tra:** luôn gửi `{ baseUrl }` lấy từ ô; ô trống sau trim thì nút vô hiệu (UI không đi nhánh 409, chỉ API test chạm tới). Khi chạy: nút `aria-busy="true"`, chữ "Đang kiểm tra…" + "Tối đa 10 giây.".
+- **Kết quả Kiểm tra:** ok/supported → `success`; ok/unsupported và ok/cloud → `warning`; `auth_required` → `default`; lỗi còn lại → `error`. `role="status"` cho ok, cảnh báo và `auth_required`; `role="alert"` cho lỗi. Mọi kết quả có tiêu đề bằng chữ (không chỉ màu) + dòng cuối "Kiểm tra lúc HH:mm.". Kết quả `redirect` không in mã (DTO không có status). Không câu nào chứa URL, host hay thân response.
+- **Khu Quản trị (UI-4):**
+  - Link mời: thêm một `fieldset` cho mỗi tool `scope: "none"`, sau fieldset translator: `data-testid="invite-tool" data-tool="worklog-assistant"`, legend `t-body-strong` tên tool, dòng `t-meta` muted, một ô chọn `label.option` (dáng `GrantPicker.option`) `data-testid="invite-tool-option" data-tool`.
+  - Sửa quyền (hộp `member-access-editor`): fieldset tương tự, legend `t-label`, đặt sau translator, trước dòng `accessNoLogout`; ô chọn `data-testid="member-access-tool-option" data-tool`.
+  - `InviteRow` (`invite-row-tool`) và `accessLines` (`member-access`) in đúng "Worklog Assistant" (không " · ").
+- **Trang chưa được cấp quyền:** dùng nguyên `NoAccessPage` (030/061), tên tool lấy từ registry.
+- **UI-5 / 049 AC-2:** designer ước sidebar ngang của admin ở 720px cao ~170–210px (< 450px). Implementer phải để CI chạy 049 trước khi xin duyệt.
+
+### Copy chính xác
+**Tên:** tool "Worklog Assistant"; mục/trang tool "Kết nối Jira"; mục/trang admin "Cài đặt Jira".
+
+**Trang tool:**
+- Lời dẫn (mọi trạng thái): "Worklog Assistant giúp bạn log work lên Jira của công ty. Để bắt đầu, app cần địa chỉ Jira do admin đặt, sau đó mỗi người kết nối Jira bằng token cá nhân của mình."
+- Chưa đặt (admin): tiêu đề "Chưa đặt địa chỉ Jira"; thân "Đặt địa chỉ Jira Server/Data Center của công ty để mọi người bắt đầu kết nối."; link "Mở Cài đặt Jira".
+- Chưa đặt (member): tiêu đề "Chưa đặt địa chỉ Jira"; thân "Admin cần đặt địa chỉ Jira của công ty trước khi bạn kết nối được. Hãy nhờ admin đặt, rồi tải lại trang này."
+- Đã đặt: tiêu đề "Đã có địa chỉ Jira"; thân "Bước tiếp theo là kết nối Jira bằng Personal Access Token của chính bạn. Bước này sẽ có trong bản cập nhật tới." (admin thêm link "Mở Cài đặt Jira").
+- Đang tải: "Đang tải trạng thái Jira…"
+- Lỗi: tiêu đề "Không tải được trạng thái Jira"; thân "Kiểm tra app còn chạy rồi thử lại."; nút "Thử lại".
+
+**Cài đặt Jira:**
+- Intro: "Địa chỉ Jira Server/Data Center của công ty. Mọi thành viên dùng chung địa chỉ này khi kết nối Jira bằng token cá nhân. Chỉ admin thấy trang này."
+- Khối: tiêu đề "Địa chỉ Jira"; badge "Chưa đặt" / "Đã đặt"; dt "Địa chỉ đang lưu".
+- Ô nhập: label "Địa chỉ Jira"; placeholder "https://jira.congty.vn"; hint "Địa chỉ gốc của Jira, giữ đường dẫn ngữ cảnh nếu có (vd. https://jira.congty.vn/jira). Không thêm /rest/… vì app tự thêm."
+- Nút: "Lưu địa chỉ" / "Đang lưu…"; "Kiểm tra" / "Đang kiểm tra…" + "Tối đa 10 giây."
+- Đã lưu: "Đã lưu địa chỉ Jira."
+- Mô tả Kiểm tra: "Kiểm tra gọi /rest/api/2/serverInfo của Jira với địa chỉ trong ô, không kèm đăng nhập. Kiểm tra không lưu địa chỉ."
+- Cảnh báo http: tiêu đề "Địa chỉ dùng http, không mã hoá"; thân "Khi mọi người kết nối Jira bằng token cá nhân, token sẽ đi qua mạng dạng rõ giữa máy chạy app và Jira. Dùng https nếu Jira của công ty có."
+- Tải/lỗi tải: "Đang tải cài đặt Jira…"; "Không tải được cài đặt Jira" / "Kiểm tra app còn chạy rồi thử lại." / nút "Thử lại".
+
+**Câu lỗi địa chỉ** (`worklog-jira-url-error`, `data-reason`):
+
+| reason | Câu |
+|---|---|
+| `empty` | Nhập địa chỉ Jira. |
+| `too_long` | Địa chỉ Jira dài quá 2048 ký tự. |
+| `has_query` | Địa chỉ Jira không được có phần ?… (query). |
+| `has_fragment` | Địa chỉ Jira không được có phần #… |
+| `not_absolute` | Địa chỉ Jira phải là địa chỉ đầy đủ, vd. https://jira.congty.vn. |
+| `bad_scheme` | Địa chỉ Jira phải bắt đầu bằng https:// hoặc http://. |
+| `has_credentials` | Địa chỉ Jira không được chứa tên đăng nhập hay mật khẩu (dạng https://user:pass@…). |
+| `has_rest_path` | Bỏ phần /rest/…: nhập địa chỉ gốc của Jira, app tự thêm đường dẫn API. |
+| `failed` (lỗi mạng khi lưu) | Không lưu được địa chỉ Jira, hãy thử lại. |
+
+**Kết quả Kiểm tra** (`worklog-jira-check-result`):
+
+| Kết quả | Tiêu đề | Thân |
+|---|---|---|
+| ok/supported | Kết nối được Jira {version} | Phiên bản này hỗ trợ Personal Access Token: mọi người kết nối Jira bằng token cá nhân được. |
+| ok/unsupported | Jira {version} chưa có Personal Access Token | Worklog Assistant đăng nhập Jira bằng Personal Access Token, cần Jira 8.14 trở lên. Hỏi người quản trị Jira về việc nâng cấp. |
+| ok/cloud | Đây là Jira Cloud, không thuộc phạm vi tool | Worklog Assistant chỉ hỗ trợ Jira Server/Data Center nội bộ của công ty. Kiểm tra lại địa chỉ. |
+| `auth_required` | Máy chủ trả lời nhưng cần đăng nhập | Jira này không cho xem phiên bản khi chưa đăng nhập. Đây không phải lỗi: phiên bản sẽ được kiểm lại khi có token cá nhân. |
+| `redirect` | Địa chỉ chuyển hướng sang trang khác | Thường do thiếu đường dẫn ngữ cảnh (vd. /jira), nhầm http với https, hoặc bị chuyển sang trang đăng nhập. Mở Jira trong trình duyệt rồi chép lại địa chỉ gốc. |
+| `http` 404 | Không tìm thấy API của Jira (404) | Địa chỉ có thể thiếu hoặc thừa đường dẫn ngữ cảnh (vd. /jira). Mở Jira trong trình duyệt, chép phần địa chỉ đứng trước /secure/ hoặc /browse/. |
+| `http` khác | Máy chủ trả lỗi (HTTP {status}) | Thử lại sau; nếu vẫn lỗi, báo người quản trị Jira. |
+| `not_jira` | Địa chỉ này không phải Jira | Có phản hồi nhưng không đúng dạng của Jira Server/Data Center, có thể là proxy hoặc một trang khác. Kiểm tra lại địa chỉ. |
+| `unreachable` | Không kết nối được tới Jira | theo `reason` bên dưới |
+| app không phản hồi (`app_error`) | Không kiểm tra được | App không phản hồi. Kiểm tra app còn chạy rồi thử lại. |
+
+`unreachable` theo `reason`: `timeout` "Quá 10 giây không có phản hồi. Kiểm tra máy chạy app vào được mạng nội bộ (VPN) rồi thử lại."; `dns` "Không tìm thấy tên máy trong địa chỉ. Kiểm tra VPN và chính tả địa chỉ."; `refused` "Máy chủ từ chối kết nối. Kiểm tra cổng trong địa chỉ và http hay https."; `tls` "Chứng chỉ TLS không được tin cậy (thường do CA nội bộ của công ty) hoặc không khớp tên máy. Cấu hình CA cho app bằng NODE_EXTRA_CA_CERTS, khởi động lại app rồi thử lại."; `network` "Lỗi mạng không rõ loại. Kiểm tra VPN rồi thử lại."
+
+Dòng cuối mọi kết quả: "Kiểm tra lúc {HH:mm}." Nếu địa chỉ vừa kiểm tra khác địa chỉ đang lưu thì thêm ngay trước nó: "Địa chỉ vừa kiểm tra chưa được lưu."
+
+**Khu Quản trị:**
+- Link mời, fieldset Worklog: legend "Worklog Assistant"; dòng phụ "Tool này không chia theo project."; ô chọn "Cho dùng Worklog Assistant".
+- `createDisabled` đổi thành: "Chọn ít nhất một tool hoặc project để tạo link."
+- Sửa quyền: legend "Worklog Assistant"; ô chọn "Cho dùng Worklog Assistant"; `accessHint` đổi thành: "Chọn project người này được xem ở Issue Translator và tool người này được dùng. Bỏ chọn hết ở một tool thì người này không còn dùng tool đó."
+- Dòng quyền ở `InviteRow` và `member-access`: "Worklog Assistant".
+
+### data-testid
+- **Sidebar:** `nav-worklog-home`, `nav-worklog-jira-settings`, `li[data-tool="worklog-assistant"]`.
+- **Trang tool:** `worklog-home` (`main`, `data-state` = loading / error / unset / ready), `worklog-jira-unset` và `worklog-jira-ready` (cả hai `data-role` = admin / member), `worklog-jira-settings-link`, `worklog-home-loading`, `worklog-home-error`, `worklog-home-retry`.
+- **Cài đặt Jira:** `worklog-jira-settings-page`, `worklog-jira-settings-loading`, `worklog-jira-settings-error`, `worklog-jira-settings-retry`, `worklog-jira-block`, `worklog-jira-form`, `worklog-jira-state` (`data-state` = not_set / set), `worklog-jira-saved-note`, `worklog-jira-url-input`, `worklog-jira-save`, `worklog-jira-check`, `worklog-jira-saved-url`, `worklog-jira-url-error` (`data-reason`), `worklog-jira-insecure`, `worklog-jira-check-result` (`data-kind` = ok / auth_required / redirect / http / not_jira / unreachable / app_error; `data-pat` = supported / unsupported / cloud chỉ khi ok; `data-status` cho http; `data-reason` cho unreachable).
+- **Quản trị:** `invite-tool-option`, `member-access-tool-option` (cả hai `data-tool`); fieldset Worklog dùng lại `invite-tool` + `data-tool` như translator. Testid đã khoá của 058/033/063 giữ nguyên (`invite-project-option`, `member-access-project-option`, `invite-row-tool`, `member-access`…).
+- **a11y:** ô nhập `aria-invalid` + `aria-describedby` (hint + câu lỗi); nút Kiểm tra `aria-busy` khi chạy.
+
+### Quyết định GATE 2 (orchestrator, theo uỷ quyền)
+- **Làm rõ so với AC (nhận cả):** (1) ô điền sẵn địa chỉ đang lưu, sau Lưu hiện giá trị chuẩn hoá; Kiểm tra luôn gửi `{ baseUrl }` từ ô, ô trống sau trim thì nút vô hiệu, UI không đi nhánh 409; (2) câu lỗi giữ tới lần Lưu/Kiểm tra kế tiếp, lỗi định dạng của Kiểm tra (AC-14) hiện ở `worklog-jira-url-error`; (3) cảnh báo http (AC-10) theo địa chỉ đã lưu; (4) tiêu đề `redirect` không in mã; (5) copy AC-11/12/13 chứa "9.12.0", "hỗ trợ Personal Access Token", "cần Jira 8.14 trở lên", "Jira Cloud, không thuộc phạm vi", không câu nào chứa URL/host/thân response; (6) 049 AC-2 phải chạy trong CI.
+- **Phần thêm ngoài AC (nhận cả 5):** link "Mở Cài đặt Jira" cả khi admin ở trạng thái đã đặt; dòng "Địa chỉ vừa kiểm tra chưa được lưu."; dòng "Đã lưu địa chỉ Jira." (`worklog-jira-saved-note`); `data-role`, `data-state` cho e2e; đổi copy `createDisabled` và `accessHint` (không e2e đã khoá nào khoá hai câu này).
 
 ## Ngoài phạm vi
 - Nhập/lưu Jira PAT, `myself`, liên kết định danh, gỡ liên kết, loại bí mật `jira` (089). Đọc worklog, cache (090). Mọi phương thức `JiraGateway` khác `checkServer`.
@@ -278,3 +378,4 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 18 AC (14 e2e + unit/contract), cần UI (ít, chờ designer), 10 câu hỏi mở kèm mặc định; ADR-0044 nháp (Proposed); thêm thuật ngữ vào ubiquitous language; tạo `bounded-contexts/worklog.md`; thêm dòng Worklog vào `context-map.md` |
 | GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 10 câu hỏi mở (giữ một story, cắt 088b nếu vượt ~1 ngày). Câu 9 kiểm sau merge trên máy công ty. |
+| 2 Design | 2026-12-11 | canvas https://claude.ai/artifact/MxRefBNZTyxK2tRrVNeX9C (21 artboard), GATE 2 orchestrator duyệt theo quyền uỷ, nhận 5 phần thêm ngoài AC; mục UI điền đủ (bố cục, copy, testid); AC-1/8/10/11/13/14 ghi thêm chỗ làm rõ "(GATE 2)", không đổi hành vi đã duyệt |
