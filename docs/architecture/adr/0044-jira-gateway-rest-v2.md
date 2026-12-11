@@ -30,6 +30,7 @@ Chọn **1**.
 - **Log** tiền tố `[jira]`, chỉ mã/kết quả, không host, đường dẫn, phiên bản, token.
 
 ## Hệ quả
+- **Mở (review 089):** địa chỉ `http:` vẫn được nhận (088), nên từ 089 PAT có thể đi không mã hoá; member chưa được cảnh báo. Chờ quyết định: chặn PAT khi `http:` hay cảnh báo trên form token.
 - Không thêm dependency. Proxy HTTP không được hỗ trợ (Node `fetch` không tự đọc `HTTPS_PROXY`); CA nội bộ qua `NODE_EXTRA_CA_CERTS` như các lời gọi khác.
 - `serverInfo` ẩn danh có thể bị admin Jira chặn (403) hoặc không trả phiên bản ở bản mới: `auth_required` là kết quả dự kiến; 089 không kiểm lại phiên bản bằng PAT mà dựa vào `myself` thành công (mục "Bổ sung 089"). **Cần kiểm chứng** trên Jira công ty (spec 088, Câu hỏi 9).
 - **Chấp nhận rủi ro SSRF có giới hạn:** admin đặt được địa chỉ bất kỳ (kể cả loopback, link-local, host LAN), nên nút Kiểm tra dò được mạng nhìn từ máy chạy app (refused/timeout/dns/mã HTTP). Coi admin là người vận hành; giới hạn: chỉ admin, route `write` bắt JSON (chặn CSRF), đường dẫn cố định `…/rest/api/2/serverInfo`, chỉ GET, không theo chuyển hướng, kết quả chỉ là mã. Từ 089 khi gửi PAT, PAT chỉ đi tới đúng địa chỉ đã lưu, không theo chuyển hướng.

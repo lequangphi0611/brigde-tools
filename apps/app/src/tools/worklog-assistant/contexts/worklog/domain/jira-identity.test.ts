@@ -28,6 +28,8 @@ describe("jiraIdentityOf (089 D-1, AC-18)", () => {
     ["rỗng", ""],
     ["> 255", "d".repeat(256)],
     ["có ký tự điều khiển", "Mai\u0007"],
+    ["có ký tự đảo chiều", "Mai\u202e"],
+    ["có zero-width", "Ma\u200bi"],
   ])("displayName %s → null", (_name, displayName) => {
     expect(jiraIdentityOf({ key: "k", name: "n", displayName })).toEqual({ key: "k", name: "n", displayName: null });
   });

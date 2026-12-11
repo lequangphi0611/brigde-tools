@@ -1,7 +1,8 @@
 import type { JiraIdentity } from "../../../shared/ports/jira-gateway.port.ts";
 
 const FIELD_MAX_LENGTH = 255;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+/** Ký tự điều khiển (C0/C1) và ký tự định dạng Unicode (Cf: đảo chiều, zero-width) — chặn tên giả. */
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\p{Cf}]/u;
 
 const isField = (v: unknown, min: number): v is string => {
   if (typeof v !== "string") return false;

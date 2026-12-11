@@ -75,7 +75,7 @@ export function JiraConnectionBlock({ onUrlNotSet }: JiraConnectionBlockProps) {
       onSuccess: (outcome) => {
         if (outcome.ok) {
           setToken("");
-          setSavedNote(savedNoteOf(stateAtSave));
+          if (outcome.view.state === "connected") setSavedNote(savedNoteOf(stateAtSave));
         } else {
           setError({ error: outcome.error, stateAtSave, ...(outcome.check !== undefined ? { check: outcome.check } : {}) });
         }
