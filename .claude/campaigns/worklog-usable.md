@@ -8,8 +8,8 @@
 ## Thứ tự (đổi 2026-12-11 14:47Z: user muốn dùng sớm, xác nhận Jira có PAT)
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 087 kho bí mật xuống kernel | /feature | đang làm | |
-| 2 | 088 khung tool + URL Jira + JiraGateway thật | /feature | chờ | |
+| 1 | 087 kho bí mật xuống kernel | /feature | ✅ | 5643e44 |
+| 2 | 088 khung tool + URL Jira + JiraGateway thật | /feature | đang làm | |
 | 3 | 089 kết nối Jira bằng PAT + liên kết định danh | /feature | chờ | |
 | 4 | 090 worklog của tôi theo ngày | /feature | chờ | |
 | 5 | 091 lịch tuần/tháng, ngày nghỉ | /feature | chờ | |
@@ -21,11 +21,13 @@
 | – | 086 `jira-check` phần ghi thử | – | dời tới trước 096 (ngoài chiến dịch) | |
 
 ## Hẹn kế
-(không)
+Nghỉ 30 phút sau 087 (S) từ 2026-12-11 15:22Z (22:22 giờ VN), thread tự chờ; rồi 088.
 
 ## Cần user xác nhận cuối chiến dịch
+- 087: chọn mặc định 8 câu hỏi mở (giữ tên file `ai-master.key`; AAD `bt-<namespace>:v1:<field>:<subject>`; ADR-0043 Accepted). AC-8 thu hẹp: luật tên context/tool chỉ áp file kernel bí mật. Review APPROVE, sửa 2 should-fix, để lại 2 nit.
 - Bỏ 085, dời 086 (user 2026-12-11: muốn dùng ngay; GZ1 user tự xác nhận có PAT). GZ3/GZ4/GZ11 chưa đo: 088–090 dùng giả định, ghi "Cần kiểm chứng" trong spec. Cần cập nhật roadmap tool cho khớp.
 - 073: làm 073 trước khi mở "cổng duyệt M2a" của epic (radio API chạy thật […] ngày) theo lời user 2026-12-11 "đưa các story tiền đề vào chiến dịch".
 
 ## Việc user phải làm tay
+- 087 AC-10: bảng kiểm Windows "Kiểm kho bí mật dùng chung (087)" trong `docs/spikes/diagnose.md` (key cũ vẫn mở được sau deploy), trước khi deploy 089.
 - Kết nối PAT thật (089) và đối chiếu tổng giờ vài ngày với Jira (090), thay cho spike 085.
