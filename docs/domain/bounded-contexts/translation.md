@@ -75,6 +75,12 @@ Vị trí: `apps/app/src/tools/translator/contexts/translation/{domain,applicati
 - `TranslationJobRepository.failedCountsByReason()` (chỉ đọc): số job `failed` theo `lastError`.
 - Read model `StatusQuery` đọc `counts()`, `failedCountsByReason()`, `EngineRunRecord`.
 
+### Engine theo lần chạy job (071, draft, ADR-0042 Proposed)
+- Worker hỏi port `TranslationEngineSelector.select()` ngay trước mỗi lần chạy job (kể cả lần thử lại) → `{ provider: TranslationProviderId (claude-cli | anthropic-api), translator }`, giữ tới hết lần chạy. **Invariant:** một lần chạy job dùng đúng một engine (mọi lần gọi con cùng provider); đổi radio không cắt lần chạy đang dở; lần chạy sau đọc provider mới.
+- Composition root cài selector theo provider AI của app (Kho bí mật AI): `claude-cli` → `CachingTranslator(ClaudeCliTranslator)` như cũ; `anthropic-api` → giải credential của app mỗi lần chạy, `CachingTranslator(AiTranslator(AnthropicApiProvider))` với `maxInputChars`/`timeoutSeconds` của cấu hình CLI. Credential không dùng được → `TranslationFailure("not_configured", …, detail = lý do)`: job chờ (ADR-0012), không gọi engine, **không** rơi sang provider khác.
+- Khoá cache: `EngineVersion` của CLI không đổi; provider khác có `configuredModel` = `<provider id>:<model của key>` (vd. `anthropic-api:team-default`), cùng `promptVersion`. Đổi provider không dịch lại, không xoá cache.
+- Dòng `[translate]` ok/retry/fail/wait/cancel nối cuối ` provider=<id>` (không model).
+
 ### Ports
 - `TranslationJobRepository` (đồng bộ) → `SqliteTranslationJobRepository` (migration `0004-translation-job.sql`); 006c thêm `earliestNextAttemptAt(now)` cho timer của vòng lặp; (008) thêm đọc `listTranslationsForIssue(issueId)`, `listJobsForIssue(issueId)` (+ `listTranslations(contentIds)` nếu có danh sách ở `/`) cho read model (ADR-0013).
 - `IssueContentReader` (đồng bộ) → `TrackingIssueContentReader` (bọc `TrackingRepository`, ACL). (011) thêm `readAll(issueId)` trả `IssueContentSnapshot` (`projectId`, `closed`, mọi nội dung); `undefined` khi issue không có; issue chỉ có mốc → `contents: []`.

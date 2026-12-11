@@ -2,7 +2,7 @@
 
 Vị trí: `contexts/ai-secrets/{domain,application,infrastructure}` dưới `apps/app/src` (context **nền tảng**, ADR-0028). HTTP: `server/ai/ai-settings-api.ts`. Quyết định: ADR-0040 (Accepted). Spec: `docs/features/067-ai-secret-store/spec.md`. Epic: `docs/product/epics/claude-sdk-migration.md`.
 
-Mục đích: giữ bí mật cần để gọi model qua LiteLLM (virtual key, base URL của app) cùng model và kiểu header của từng key; mã hoá khi lưu, chỉ trả dạng che ra ngoài, giao bản rõ cho composition root dựng provider theo từng lần gọi. AI core (`@app/ai-core`) không lưu gì; kho này là phía app.
+Mục đích: giữ bí mật cần để gọi model qua LiteLLM (virtual key, base URL của app) cùng model và kiểu header của từng key; mã hoá khi lưu, chỉ trả dạng che ra ngoài, giao bản rõ cho composition root dựng provider theo từng lần gọi. AI core (`@app/ai-core`) không lưu gì; kho này là phía app. (071, draft, ADR-0042 Proposed) Giữ thêm **provider AI của app** (setting không bí mật, radio "Claude CLI" / "API (LiteLLM)" của trang Cài đặt AI).
 
 Phụ thuộc: không import `tools/`, không import Identity & Access (chủ key là ID `user:<id>`), không import `@app/ai-core`. (068) Ngoại lệ hẹp (luật L13 ở `apps/app/src/architecture.test.ts`): chỉ file của `infrastructure/` được import **entry phụ** `@app/ai-core/anthropic-api` (adapter của port `AiGatewayModels`, dùng client có rào của 064); không file nào import entry chính `@app/ai-core` hay `@anthropic-ai/sdk`.
 
@@ -15,6 +15,7 @@ Phụ thuộc: không import `tools/`, không import Identity & Access (chủ ke
 - `AiBaseUrl` (VO, `parseAiBaseUrl`): https, URL tuyệt đối, không user:pass, không query/fragment, không kết thúc bằng `/v1`; chuẩn hoá bỏ `/` cuối. Một giá trị của app (bảng `ai_base_url`, một hàng), niêm phong.
 - `SecretState`: `not_set` | `set` | `needs_reentry`.
 - `ResolvedAiCredential`: `{ token, baseUrl, model, authHeader }` (bản rõ, chỉ trong bộ nhớ của một lần gọi).
+- (071, draft) `AiProviderId` = `claude-cli` (mặc định) | `anthropic-api`: provider AI của app, lưu ở `SettingStore` khoá `ai.provider`; vắng hoặc giá trị lạ đọc thành `claude-cli`. `AiProviderView` = `{ provider, api: { available: true } | { available: false, reason } }` (`reason` như `resolve`).
 
 ## Invariant
 - Không cột nào chứa token hay base URL dạng rõ; giá trị niêm phong `v1:<keyId>:<iv>:<ct>:<tag>` (AES-256-GCM, AAD gắn trường + chủ).
@@ -23,6 +24,7 @@ Phụ thuộc: không import `tools/`, không import Identity & Access (chủ ke
 - Không API nào trả token hay base URL dạng rõ: chỉ dạng che + dấu vân; bản rõ chỉ ra qua `AiCredentialSource`.
 - Token, base URL, host, dấu vân, đuôi che, model không vào log, `/api/status`, thông báo lỗi, `Error.message`.
 - Ghi chỉ admin (route `write` của tool `admin`).
+- (071, draft) Chỉ chọn được `anthropic-api` khi `resolve("app")` ok; chọn `claude-cli` luôn được. Không xoá được key của app khi provider = `anthropic-api` (`provider_in_use`). Kiểm và ghi đồng bộ trong một lượt (chọn provider và xoá key không đan xen). Không dòng log nào chứa model.
 - (068) Key (đã lưu hoặc token đang gõ) chỉ được gửi tới **base URL đã lưu** (đã qua `parseAiBaseUrl`); không theo chuyển hướng. Kiểm thử kết nối không lưu gì, không đổi trạng thái bí mật. Danh sách model của gateway không vào log.
 
 ## Event
@@ -32,7 +34,8 @@ Không (067).
 - `GetAiSettings.read()` → dạng che của base URL và key của app.
 - `SaveAiBaseUrl.save(raw, by)` → ok | `invalid_base_url(reason)` | `secret_store_unavailable`.
 - `SaveAppAiKey.save({ token?, model, authHeader? }, by)` → ok | `invalid_token` | `invalid_model` | `token_required` | `secret_store_unavailable`.
-- `DeleteAppAiKey.delete(by)` (idempotent).
+- `DeleteAppAiKey.delete(by)` (idempotent). (071, draft) → `provider_in_use` khi provider = `anthropic-api`, key giữ nguyên, dòng `KEY_DELETE_REJECTED`.
+- (071, draft) `GetAiProvider.read()` → `AiProviderView`. `SelectAiProvider.select(provider, by)` → ok | `provider_unavailable(reason)`; dòng `[ai-secrets] PROVIDER_SET by=… provider=…` / `PROVIDER_REJECTED by=… reason=…`. HTTP `GET|PUT /api/admin/ai-settings/provider` (route riêng: `GET /api/admin/ai-settings` giữ nguyên dạng).
 - `ResolveAiCredential` (cài `AiCredentialSource.resolve(owner)`) → `{ ok: true, credential }` | `{ ok: false, reason: key_not_set | key_needs_reentry | base_url_not_set | base_url_needs_reentry }`.
 - `ReadAiSecretsState` → trạng thái cho dòng `[ai-secrets] STATE` lúc khởi động.
 - (068) `CheckAiConnection` → `AiConnectionCheck`: tiền kiểm base URL rồi nguồn key (`saved` qua `AiCredentialSource`, hoặc `form` = token chưa lưu), gọi `AiGatewayModels.list` (timeout 15 giây), phân loại bằng `aiConnectionResultOf`, gợi ý bằng `gatewayModelSuggestions`, `modelListed` khi `saved`; ghi một dòng `[ai-secrets] CHECK`.
@@ -44,6 +47,8 @@ Không (067).
 - `AiCredentialSource` (port đọc cho composition root: 068 kiểm thử, 069/071 dựng provider, 073 key member).
 - (068) `AiGatewayModels` (hệ ngoài: LiteLLM `GET /v1/models`; adapter thật qua `@app/ai-core/anthropic-api`, fake `FakeAiGateway` điều khiển bằng harness).
 - `Clock` (`shared/ports`).
+- (071, draft) `SettingStore` (`shared/ports`, khoá `ai.provider`).
+- Người đọc provider: composition root (bộ chọn engine của job dịch, 071); 072 (`diagnose`, Tình trạng).
 
 ## Ghi nhận khi triển khai (067)
 - `SecretCipher.seal` trả `{ sealed, masterKey: { keyId, created, setAside } }` (không đưa byte khoá chủ lên application) để use case ghi `MASTER_KEY_CREATED` / `MASTER_KEY_SET_ASIDE`; lỗi ghi khoá chủ là `MasterKeyStoreError(code)` (chỉ mã errno).
