@@ -1,4 +1,12 @@
 export {
+  ANTHROPIC_API_CREDENTIAL_MESSAGE,
+  AnthropicApiProvider,
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  DEFAULT_TIMEOUT_MS,
+  PROMPT_JSON_INSTRUCTION,
+} from "./anthropic-api-provider.ts";
+export type { AnthropicApiProviderOptions } from "./anthropic-api-provider.ts";
+export {
   LITELLM_CHECK_BAD_URL,
   LITELLM_CHECK_FAKE_TOKEN,
   LITELLM_CHECK_FALLBACK_MODEL,

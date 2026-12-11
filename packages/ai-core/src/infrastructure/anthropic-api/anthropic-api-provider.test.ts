@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiCallFailure } from "../../application/ai-call-failure.ts";
+import { runAiProviderContract, type AiContractScenario, type AiContractSubject } from "../../application/ai-provider.contract.ts";
 import type { AiCallRequest, AiCredential } from "../../application/ai-provider.port.ts";
 import { AnthropicApiProvider, type AnthropicApiProviderOptions } from "./anthropic-api-provider.ts";
-import type { FetchLike } from "./litellm-probe-client.ts";
+import { ALLOWED_HEADERS, type FetchLike } from "./litellm-probe-client.ts";
 
 const CRED = { token: "sk-test-TOKEN-069", baseUrl: "https://litellm.corp-test.local/gw", model: "corp/Fast-Alias@2" } satisfies AiCredential;
 const CRED2 = { token: "sk-test-OTHER-0692", baseUrl: "https://gw2.corp-test.local", model: "corp/Other-Alias", authHeader: "x-api-key" } satisfies AiCredential;
@@ -491,4 +492,91 @@ describe("AnthropicApiProvider: huỷ và hạn trong lúc lùi (AC-9, AC-10)", 
     expect(Date.now() - t0).toBeLessThan(1300);
     expect(f.count()).toBe(2);
   });
+});
+
+describe("AnthropicApiProvider: T5 request body và header (AC-12)", () => {
+  const FORBIDDEN = ["tools", "tool_choice", "stream", "thinking", "metadata", "mcp_servers"];
+
+  it.each([["bearer"], ["x-api-key"]] as const)("structured và lùi, header %s: đúng tập khoá, header trong danh sách cho phép + đúng một header xác thực", async (authHeader) => {
+    const r = recorder((_n, s) => (structured(s) ? json(400, errorBody("invalid_request_error")) : text('{"a":1}')));
+    await provider(r.fetch).call(request({ credential: { ...CRED, authHeader } }));
+    const [one, two] = r.sent as [Sent, Sent];
+    expect(Object.keys(one.body).sort()).toEqual(["max_tokens", "messages", "model", "output_config", "system"]);
+    expect(Object.keys(two.body).sort()).toEqual(["max_tokens", "messages", "model", "system"]);
+    for (const s of r.sent) {
+      for (const k of FORBIDDEN) expect(s.body).not.toHaveProperty(k);
+      const names = [...s.headers.keys()];
+      const auth = names.filter((n) => n === "authorization" || n === "x-api-key");
+      expect(auth).toEqual([authHeader === "bearer" ? "authorization" : "x-api-key"]);
+      expect(names.filter((n) => n !== auth[0] && !ALLOWED_HEADERS.test(n))).toEqual([]);
+    }
+  });
+});
+
+describe("AnthropicApiProvider: T5 bí mật và nội dung không lộ (AC-13)", () => {
+  const SECRETS = [CRED.token, CRED.baseUrl, "litellm.corp-test.local", "/gw", CRED.model, CONTENT, SYSTEM, "バグ"];
+  const leaky = `${CRED.token} ${CRED.baseUrl} ${CRED.model} ${CONTENT} ${SYSTEM}`;
+  const leakyError = (status: number, type = "api_error") => json(status, { type: "error", error: { type, message: leaky, details: { error_code: leaky } } });
+  const netError = (code: string): FetchLike => async () => {
+    throw new TypeError(`fetch failed ${leaky}`, { cause: Object.assign(new Error(`connect ${leaky}`), { code }) });
+  };
+
+  type Scenario = [string, () => Promise<unknown>];
+  const call = (fetch: FetchLike, extra: Partial<AiCallRequest> = {}, opts: AnthropicApiProviderOptions = {}) => provider(fetch, opts).call(request(extra));
+  const scenarios: Scenario[] = [
+    ["credential http", () => call(recorder(() => text("{}")).fetch, { credential: { ...CRED, baseUrl: CRED.baseUrl.replace("https", "http") } })],
+    ["credential thiếu model", () => call(recorder(() => text("{}")).fetch, { credential: { token: CRED.token, baseUrl: CRED.baseUrl } })],
+    ["credential baseUrl có user/pass", () => call(recorder(() => text("{}")).fetch, { credential: { ...CRED, baseUrl: `https://${CRED.token}:p@litellm.corp-test.local/gw` } })],
+    ["400 hai lần", () => call(recorder(() => leakyError(400, "invalid_request_error")).fetch)],
+    ["400 budget", () => call(recorder(() => leakyError(400, "budget_exceeded")).fetch)],
+    ...[401, 402, 403, 404, 429, 500, 529].map((st): Scenario => [`${st}`, () => call(recorder(() => leakyError(st)).fetch)]),
+    ["302", () => call(recorder(() => new Response(leaky, { status: 302, headers: { location: `${CRED.baseUrl}/login` } })).fetch)],
+    ["200 văn xuôi", () => call(recorder(() => text(leaky)).fetch)],
+    ["200 cắt max_tokens", () => call(recorder(() => text(`{"x":"${CRED.token}"}`, { stop_reason: "max_tokens", model: CRED.model })).fetch)],
+    ["200 không phải Message", () => call(recorder(() => new Response(`<html>${leaky}</html>`, { status: 200, headers: { "content-type": "text/html" } })).fetch)],
+    ["200 stop_reason lạ chứa bí mật", () => call(recorder(() => text(leaky, { stop_reason: leaky })).fetch)],
+    ...["ENOTFOUND", "SELF_SIGNED_CERT_IN_CHAIN", "ECONNREFUSED", "ECONNRESET", `X${CRED.token}`].map((c): Scenario => [`mạng ${c.slice(0, 12)}`, () => call(netError(c))]),
+    ["timeout", () => call(hangingFetch().fetch, { timeoutMs: 100 })],
+    [
+      "aborted",
+      () => {
+        const ac = new AbortController();
+        setTimeout(() => ac.abort(new Error(leaky)), 30);
+        return provider(hangingFetch().fetch).call(request(), { signal: ac.signal });
+      },
+    ],
+    ["sdk thiếu", () => call(recorder(() => text("{}")).fetch, {}, { loadSdk: () => Promise.reject(new Error(`cannot find ${leaky}`)) })],
+  ];
+
+  it.each(scenarios)("%s: AiCallFailure không chứa bí mật, không cause, không console", async (_name, run) => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
+    let caught: unknown;
+    try {
+      await run();
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(AiCallFailure);
+    const e = caught as AiCallFailure;
+    for (const field of [e.message, e.diagnostic, String(e), JSON.stringify(e), e.stack ?? ""]) {
+      for (const secret of SECRETS) expect(field).not.toContain(secret);
+    }
+    expect((e as Error & { cause?: unknown }).cause).toBeUndefined();
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+runAiProviderContract("AnthropicApiProvider + fetch giả", {
+  create: (scenario: AiContractScenario): AiContractSubject => {
+    let calls = 0;
+    const hang = hangingFetch();
+    const fetch: FetchLike = async (input, init) => {
+      calls++;
+      if (scenario === "ok") return text('{"translation":"ok"}');
+      if (scenario === "garbage") return text("không phải JSON");
+      if (scenario === "fail") return json(500, { type: "error", error: { type: "api_error", message: "upstream down" } });
+      return hang.fetch(input, init);
+    };
+    return { provider: new AnthropicApiProvider({ fetch }), engineCalls: () => calls, credential: CRED, failDiagnostic: "status=500" };
+  },
 });

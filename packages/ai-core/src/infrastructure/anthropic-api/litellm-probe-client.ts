@@ -25,7 +25,7 @@ export interface LiteLlmProbeClientOptions {
 }
 
 /** Header SDK được phép gửi; mọi header khác (kể cả từ `ANTHROPIC_CUSTOM_HEADERS`) bị bỏ ở lớp `fetch`. */
-const ALLOWED_HEADERS = /^(content-type|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|content-length|x-stainless-[a-z0-9-]+)$/;
+export const ALLOWED_HEADERS = /^(content-type|accept|accept-encoding|anthropic-version|anthropic-beta|user-agent|content-length|x-stainless-[a-z0-9-]+)$/;
 
 function customHeaderNames(): Set<string> {
   const names = new Set<string>();

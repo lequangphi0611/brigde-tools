@@ -73,6 +73,14 @@ describe("SDK @anthropic-ai/sdk chỉ nằm trong infrastructure/anthropic-api/ 
     expect([...seen].map(rel).filter((f) => f.startsWith("infrastructure/anthropic-api/") || f === "anthropic-api.ts")).toEqual([]);
   });
 
+  it("069 AC-15: AnthropicApiProvider export từ entry phụ, không từ entry chính", async () => {
+    const main = (await import("./index.ts")) as Record<string, unknown>;
+    const sub = (await import("./anthropic-api.ts")) as Record<string, unknown>;
+    expect(typeof sub["AnthropicApiProvider"]).toBe("function");
+    expect(main["AnthropicApiProvider"]).toBeUndefined();
+    expect(Object.keys(main).filter((k) => /anthropic/i.test(k))).toEqual([]);
+  });
+
   it("package.json: SDK ở peerDependencies (optional) + devDependencies, không ở dependencies", () => {
     const pkg = JSON.parse(readFileSync(path.join(SRC, "..", "package.json"), "utf8")) as Record<string, Record<string, unknown> | undefined>;
     expect(pkg.dependencies?.["@anthropic-ai/sdk"]).toBeUndefined();
