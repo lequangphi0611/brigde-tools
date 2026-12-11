@@ -1,9 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join as join2, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, describe, expect, it } from "vitest";
 import { fixedArgs } from "../../packages/ai-core/src/infrastructure/claude-cli/claude-cli-runner.ts";
 import { checkCliConfig, FORBIDDEN_CLI_FLAGS } from "../../packages/ai-core/src/infrastructure/claude-cli/cli-config.ts";
 import { resolveDataDir } from "../../apps/app/src/shared/infrastructure/data-dir.ts";
 // @ts-expect-error — module .mjs không có khai báo kiểu
 import * as c from "./checks.mjs";
+// @ts-expect-error — module .mjs không có khai báo kiểu
+import { runAiCheckChild } from "./ai-check-child.mjs";
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 describe("diagnose checks", () => {
   it("dùng đúng cờ của runner thật (giữ đồng bộ với ADR-0003)", () => {
@@ -253,5 +261,133 @@ describe("diagnose: chọn claude và phân tích filter", () => {
       expect(c.classifyPartial({ code: 1, stdout: JSON.stringify({ errors: [{}] }) })).toMatchObject({ stdoutJson: false, hasErrors: true });
       expect(c.classifyPartial({ code: 1, stdout: "not json" }).stdoutJson).toBe(false);
     });
+  });
+});
+
+// ---------- 072: mục ai-check của diagnose (AC-16) ----------
+describe("diagnose ai-check (072)", () => {
+  const join = (...p: string[]) => p.join("/");
+
+  it("tìm tsx: apps/app/node_modules trước, rồi node_modules gốc; không có → undefined", () => {
+    expect(c.tsxCandidates("/r", join)).toEqual(["/r/apps/app/node_modules/tsx", "/r/node_modules/tsx"]);
+    expect(c.findTsx("/r", (p: string) => p === "/r/node_modules/tsx", join)).toBe("/r/node_modules/tsx");
+    expect(c.findTsx("/r", () => true, join)).toBe("/r/apps/app/node_modules/tsx");
+    expect(c.findTsx("/r", () => false, join)).toBeUndefined();
+  });
+
+  it("lệnh con: node --import tsx main.ts của ai-check, cwd apps/app", () => {
+    expect(c.aiCheckCommand("/bin/node", "/r", join)).toEqual({
+      cmd: "/bin/node",
+      args: ["--disable-warning=ExperimentalWarning", "--import", "tsx", "/r/apps/app/src/cli/ai-check/main.ts"],
+      cwd: "/r/apps/app",
+    });
+  });
+
+  it("đọc stdout ai-check thành dòng say: mức, hint → INFO, bỏ dòng lạ, không có trạng thái → FAIL no_output", () => {
+    const ok = "ai-check OK provider=claude-cli api=ok listed=yes models=3 ms=12 hash=0123abcd tlsEnv=- proxyEnv=- systemCa=no data=LOCALAPPDATA\n";
+    expect(c.aiCheckSayLines(ok, 0)).toEqual([
+      { level: "OK", detail: "provider=claude-cli api=ok listed=yes models=3 ms=12 hash=0123abcd tlsEnv=- proxyEnv=- systemCa=no data=LOCALAPPDATA" },
+    ]);
+    expect(c.aiCheckSayLines("ai-check WARN provider=anthropic-api api=ok listed=no\r\n", 0)[0]).toMatchObject({ level: "WARN" });
+    expect(c.aiCheckSayLines("ai-check SKIP provider=claude-cli api=not_configured reason=base_url_not_set\n", 0)[0]).toMatchObject({ level: "SKIP" });
+    const fail = c.aiCheckSayLines("rác\nai-check FAIL provider=claude-cli api=unreachable network=tls_untrusted cause=SELF_SIGNED_CERT_IN_CHAIN\nai-check hint NODE_EXTRA_CA_CERTS\n", 1);
+    expect(fail).toEqual([
+      { level: "FAIL", detail: "provider=claude-cli api=unreachable network=tls_untrusted cause=SELF_SIGNED_CERT_IN_CHAIN" },
+      { level: "INFO", detail: "hint NODE_EXTRA_CA_CERTS" },
+    ]);
+    expect(c.aiCheckSayLines("", 1)).toEqual([{ level: "FAIL", detail: "no_output exit=1" }]);
+    expect(c.aiCheckSayLines(undefined, null)).toEqual([{ level: "FAIL", detail: "no_output exit=none" }]);
+    expect(c.aiCheckSayLines("ai-check hint x\n", 1)[0]).toEqual({ level: "FAIL", detail: "no_output exit=1" });
+  });
+
+  it("lỗi spawn thành mã ngắn, không message", () => {
+    expect(c.aiCheckSpawnFailure({ code: "ETIMEDOUT", message: "/home/x" })).toBe("spawn:timeout");
+    expect(c.aiCheckSpawnFailure({ code: "ENOENT" })).toBe("spawn:ENOENT");
+    expect(c.aiCheckSpawnFailure({ code: "lạ /path" })).toBe("spawn:error");
+    expect(c.aiCheckSpawnFailure(undefined)).toBe("spawn:error");
+  });
+
+  it("arg line --scheduler truyền --skip-claude/--skip-ai; hạn chờ theo phần chạy", () => {
+    const base = { script: "C:\\r\\index.mjs", out: "C:\\t\\o.txt", config: "C:\\c.json" };
+    expect(c.schedulerArgLine(base)).toBe('"C:\\r\\index.mjs" --only-claude --out "C:\\t\\o.txt" --config "C:\\c.json"');
+    expect(c.schedulerArgLine({ ...base, claude: "C:\\claude.exe", toast: true, skipClaude: true, skipAi: true })).toBe(
+      '"C:\\r\\index.mjs" --only-claude --out "C:\\t\\o.txt" --claude "C:\\claude.exe" --config "C:\\c.json" --toast --skip-claude --skip-ai',
+    );
+    expect(c.schedulerArgLine({ ...base, skipAi: true })).toMatch(/--skip-ai$/);
+    expect(c.schedulerArgLine({ ...base, skipAi: true })).not.toContain("--skip-claude");
+    expect(c.schedulerDeadlineMs(300, { claude: true, ai: true })).toBe(540_000);
+    expect(c.schedulerDeadlineMs(300, { claude: false, ai: true })).toBe(180_000);
+    expect(c.schedulerDeadlineMs(300, { claude: false, ai: false })).toBe(120_000);
+  });
+
+  it("runAiCheckChild: không có tsx → SKIP needs_pnpm_install, không spawn", () => {
+    let spawned = 0;
+    const r = runAiCheckChild({ repo: "/r", exists: () => false, spawn: () => (spawned++, { status: 0, stdout: "" }) });
+    expect(r.lines).toEqual([{ level: "SKIP", detail: "needs_pnpm_install" }]);
+    expect(spawned).toBe(0);
+  });
+
+  it("runAiCheckChild: spawn shell:false, env của process, đọc stdout; lỗi spawn → FAIL spawn:<mã>", () => {
+    const calls: Array<{ cmd: string; args: string[]; opts: Record<string, unknown> }> = [];
+    const env = { APP_DATA_DIR: "/d" };
+    const r = runAiCheckChild({
+      repo: "/r",
+      execPath: "/bin/node",
+      env,
+      exists: () => true,
+      spawn: (cmd: string, args: string[], opts: Record<string, unknown>) => {
+        calls.push({ cmd, args, opts });
+        return { status: 1, stdout: "ai-check FAIL storage:db_missing data=APP_DATA_DIR\n", stderr: "e" };
+      },
+    });
+    expect(r).toEqual({ lines: [{ level: "FAIL", detail: "storage:db_missing data=APP_DATA_DIR" }], stderr: "e" });
+    expect(calls[0]?.cmd).toBe("/bin/node");
+    expect(calls[0]?.opts).toMatchObject({ shell: false, env, timeout: 60_000 });
+    const failed = runAiCheckChild({ repo: "/r", exists: () => true, spawn: () => ({ error: Object.assign(new Error("/secret/path"), { code: "ENOENT" }) }) });
+    expect(failed.lines).toEqual([{ level: "FAIL", detail: "spawn:ENOENT" }]);
+  });
+
+  it("runAiCheckChild: lệnh con treo → bị giết khi quá hạn, FAIL spawn:timeout", () => {
+    const r = runAiCheckChild({
+      repo: REPO,
+      timeoutMs: 500,
+      command: { cmd: process.execPath, args: ["-e", "setTimeout(()=>{},1e6)"], cwd: REPO },
+    });
+    expect(r.lines).toEqual([{ level: "FAIL", detail: "spawn:timeout" }]);
+  });
+
+  describe("process: lượt --only-claude (như trong task Scheduler)", () => {
+    const tmp = mkdtempSync(join2(REPO, "node_modules", ".cache", "diag-072-"));
+    const dataDir = join2(tmp, "data");
+    mkdirSync(dataDir);
+    afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+    function runOnly(extra: string[]) {
+      const out = join2(tmp, `out-${extra.length}.txt`);
+      const env: NodeJS.ProcessEnv = { ...process.env, APP_DATA_DIR: dataDir };
+      for (const k of ["HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "NO_PROXY", "no_proxy"]) delete env[k];
+      const r = spawnSync(process.execPath, [join2(REPO, "scripts", "diagnose", "index.mjs"), "--only-claude", "--skip-claude", "--out", out, ...extra], {
+        cwd: tmp,
+        env,
+        encoding: "utf8",
+        timeout: 60_000,
+      });
+      return { status: r.status, file: existsSync(out) ? readFileSync(out, "utf8") : "" };
+    }
+
+    it("ghi dòng ai-check trước SCHED_DONE, FAIL → exit 1; --skip-ai bỏ dòng ai-check", () => {
+      const r = runOnly([]);
+      const lines = r.file.split("\n").filter(Boolean);
+      expect(lines).toContain("ai-check         FAIL  storage:db_missing data=APP_DATA_DIR");
+      expect(lines.at(-1)).toBe(c.SCHED_DONE);
+      expect(lines.indexOf("ai-check         FAIL  storage:db_missing data=APP_DATA_DIR")).toBeLessThan(lines.length - 1);
+      expect(r.file).not.toContain(dataDir);
+      expect(r.status).toBe(1);
+
+      const skipped = runOnly(["--skip-ai"]);
+      expect(skipped.file).not.toContain("ai-check");
+      expect(skipped.file.split("\n").filter(Boolean).at(-1)).toBe(c.SCHED_DONE);
+      expect(skipped.status).toBe(0);
+    }, 90_000);
   });
 });

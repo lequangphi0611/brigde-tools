@@ -247,10 +247,74 @@ export function describeTaskResult(code) {
   return `${hex}: ${known[n >>> 0] ?? known[n] ?? "mã lạ"}`;
 }
 
-/** Tổng thời gian chờ task con: --version (60s) + claude -p (timeoutSeconds) + khởi động/toast. */
-export function schedulerDeadlineMs(timeoutSeconds) {
+/**
+ * Tổng thời gian chờ task con: phần Claude (--version 60s + claude -p timeoutSeconds) nếu chạy, phần `ai-check` (072: tối đa
+ * 60s) nếu chạy, + 120s khởi động/toast. Mặc định (không truyền `parts`) như trước 072: chỉ phần Claude.
+ */
+export function schedulerDeadlineMs(timeoutSeconds, parts = { claude: true, ai: false }) {
   const t = Number.isFinite(timeoutSeconds) && timeoutSeconds > 0 ? timeoutSeconds : 300;
-  return (60 + t + 120) * 1000;
+  return ((parts.claude ? 60 + t : 0) + (parts.ai ? AI_CHECK_TIMEOUT_MS / 1000 : 0) + 120) * 1000;
+}
+
+/**
+ * Tham số của `node <index.mjs>` trong task tạm (`--scheduler`): lượt `--only-claude` ghi từng dòng vào `out`; truyền tiếp
+ * `--skip-claude`/`--skip-ai` (072, D-6) để `--scheduler --skip-claude` chỉ kiểm LiteLLM trong task (không tốn quota Claude).
+ */
+export function schedulerArgLine({ script, out, claude, config, toast = false, skipClaude = false, skipAi = false }) {
+  return (
+    `"${script}" --only-claude --out "${out}"` +
+    (claude ? ` --claude "${claude}"` : "") +
+    ` --config "${config}"` +
+    (toast ? " --toast" : "") +
+    (skipClaude ? " --skip-claude" : "") +
+    (skipAi ? " --skip-ai" : "")
+  );
+}
+
+// ---------- 072: mục ai-check (gọi thử LiteLLM bằng credential đã lưu, qua lệnh tsx của app) ----------
+/** Hạn chờ lệnh con `ai-check` (lệnh tự có timeout 15s cho `GET /v1/models`). */
+export const AI_CHECK_TIMEOUT_MS = 60_000;
+
+/** Chỗ tìm `tsx` của repo (đã `pnpm install`): gói của app trước, gốc repo sau. `join` truyền vào để test được cả hai nền tảng. */
+export function tsxCandidates(repo, join) {
+  return [join(repo, "apps", "app", "node_modules", "tsx"), join(repo, "node_modules", "tsx")];
+}
+
+/** `tsx` đầu tiên có mặt, hoặc undefined (→ `ai-check SKIP needs_pnpm_install`). */
+export function findTsx(repo, exists, join) {
+  return tsxCandidates(repo, join).find((p) => exists(p));
+}
+
+/** Lệnh con: `node --disable-warning=ExperimentalWarning --import tsx <repo>/apps/app/src/cli/ai-check/main.ts`, cwd `apps/app` (như launcher). */
+export function aiCheckCommand(execPath, repo, join) {
+  return {
+    cmd: execPath,
+    args: ["--disable-warning=ExperimentalWarning", "--import", "tsx", join(repo, "apps", "app", "src", "cli", "ai-check", "main.ts")],
+    cwd: join(repo, "apps", "app"),
+  };
+}
+
+/**
+ * Đọc stdout của `ai-check` thành dòng cho `say` (khoá `ai-check`): mức = chữ thứ hai (OK/WARN/SKIP/FAIL), dòng `hint` → INFO
+ * (giữ chữ `hint` ở đầu chi tiết). Chỉ nhận dòng bắt đầu bằng `ai-check ` (đã an toàn: chỉ mã). Không có dòng trạng thái nào →
+ * một dòng FAIL `no_output exit=<mã>`.
+ */
+export function aiCheckSayLines(stdout, exitCode) {
+  const out = [];
+  for (const l of String(stdout ?? "").split(/\r?\n/)) {
+    const m = /^ai-check (OK|WARN|SKIP|FAIL|hint)(?: (.*))?$/.exec(l.trim());
+    if (!m) continue;
+    if (m[1] === "hint") out.push({ level: "INFO", detail: `hint ${m[2] ?? ""}`.trimEnd() });
+    else out.push({ level: m[1], detail: m[2] ?? "" });
+  }
+  if (!out.some((x) => x.level !== "INFO")) out.unshift({ level: "FAIL", detail: `no_output exit=${exitCode ?? "none"}` });
+  return out;
+}
+
+/** Lỗi spawn/quá hạn của lệnh con thành mã ngắn (không message: có thể chứa đường dẫn). */
+export function aiCheckSpawnFailure(error) {
+  const code = error?.code;
+  return `spawn:${code === "ETIMEDOUT" ? "timeout" : typeof code === "string" && /^[A-Z0-9_]{1,40}$/.test(code) ? code : "error"}`;
 }
 
 export const SCHED_DONE = "done             INFO  hết lượt chạy";
