@@ -1,6 +1,6 @@
 # 069 — Provider `anthropic-api` (Messages API qua LiteLLM)
 
-- Trạng thái: draft
+- Trạng thái: done
 - Tool: platform (hạ tầng dùng chung gọi model; người dùng đầu tiên: translator qua 070/071, sau đó prompt-coach)
 - Context: AI core (`packages/ai-core`)
 - Cần UI: **không** (provider thuần, chưa nối vào job dịch; nối vào composition root và radio là 071)
@@ -320,3 +320,5 @@ Không.
 | GATE 1 | 2026-12-11 | Orchestrator tự duyệt theo quyền uỷ campaign: nhận cả 11 đề xuất mặc định. Không e2e (provider thư viện, không HTTP/UI): khoá hành vi bằng unit + test hợp đồng + test kiến trúc như spec ghi; bỏ bước 2 và 3 |
 | 4 Implement | 2026-12-11 | Implementer làm đủ 7 bước kế hoạch, 6 commit code + 1 commit docs. `AnthropicApiProvider` ở entry phụ, tái dùng client có rào 064 (không đổi tên); hạn toàn lần gọi bằng controller gộp + đua, đọc response thô rồi tự parse; dấu hiệu hết hạn mức thắng mọi status; `ClaudeCliTranslator` dùng bảng lý do `satisfies` đủ lý do. Không nối composition root/job dịch (071). typecheck, test (301 file, 3191 test), build, e2e:lock:check xanh; không chạy e2e (không đổi hành vi người dùng). ADR-0041 vẫn Proposed (thêm mục ghi nhận triển khai), chuyển Accepted ở bước PR nếu user đồng ý |
 | 6 Review | 2026-12-11 | APPROVE, sửa 1 should-fix + 4 nit (timeout kết nối của undici khi hạn provider chưa nổ → `timeout` với `network=timeout cause=<code>` thay `ms=<n>`; loader SDK ném đồng bộ vẫn ra `AiCallFailure`, huỷ trong lúc nạp SDK → `aborted`; base URL có query/hash → `credential_unsupported`; đổi tên biến che `stopped`; test `timeout` tường minh ở cả hai request khi lùi) |
+| 5 Verify (sau review) | 2026-12-11 | Orchestrator tự chạy ở 9e1a675: typecheck exit 0, `pnpm test` 301 file / 3200 test pass, build xanh, `e2e:lock:check` OK (33 file). Không chạy `pnpm e2e` cục bộ (phiên cloud thiếu trình duyệt Playwright; story không có e2e); CI của PR #36 chạy bộ e2e |
+| 7 PR | 2026-12-11 | Gộp vào PR nháp #36 của campaign sdk-admin-verify. ADR-0041 → Accepted, roadmap 069 ✅ (orchestrator duyệt theo quyền uỷ campaign) |

@@ -1,6 +1,6 @@
 # ADR-0041: Provider `anthropic-api`: `@anthropic-ai/sdk` qua LiteLLM, credential + model theo lần gọi, structured output có đường lùi
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted
 - Ngày: 2026-12-11
 - Liên quan: story 069 (`docs/features/069-anthropic-api-provider/spec.md`), epic `docs/product/epics/claude-sdk-migration.md` (11.3, 11.10 mục 2, T5), ADR-0039 (port `AiProvider`, credential theo lần gọi, bổ sung không thay), ADR-0040 (kho bí mật AI, `AiCredentialSource`), ADR-0012 (hàng đợi job retry có backoff), spike `docs/spikes/litellm-messages-api.md` (064)
 

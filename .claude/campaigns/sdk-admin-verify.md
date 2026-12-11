@@ -14,14 +14,14 @@
 | 2b | bugfix `litellm-check`: G4 đạt khi gọi thành công bằng model admin nhập (alias) | /bugfix 082 | ✅ | c6db7aa |
 | 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | ✅ | 6206c2a |
 | 4 | 068 trang Cài đặt AI | /feature | ✅ | b3e2635 |
-| 5 | 069' provider `anthropic-api` | /feature | đang làm (G17 pass ở 064') | |
+| 5 | 069' provider `anthropic-api` | /feature | ✅ | 9e1a675 |
 | 6 | 070 lệnh parity trên bộ mẫu | /feature | chờ | |
 | 7 | 071 radio "API (LiteLLM)" / "Claude CLI" | /feature | chờ | |
 | 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | chờ | |
 | 9 | bugfix CSS 063 AC-4 (hàng bảng thành viên ≤ 64px; user đồng ý thêm 2026-12-11) | /bugfix | chờ | |
 
 ## Hẹn kế
-(không có) — 069 đang làm từ 2026-12-11.
+(không có) — 069 xong 2026-12-11 (cỡ S–M → chờ 30 phút theo luật campaign; phiên thread không tự hẹn giờ được nên dừng, chờ user nhắn `/campaign resume`); mục kế: 070.
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
@@ -33,6 +33,8 @@
 - 067: e2e relock 2 lần ngoài commit lock (thêm fixture `harness` để cô lập test; sửa khoảng trắng), không đổi assertion.
 - 068: chọn mặc định 12 câu hỏi mở; nới luật: `contexts/ai-secrets/infrastructure/` được import entry phụ `@app/ai-core/anthropic-api` (hàm mới `listLiteLlmModels`); không gọi `/v1/messages`, model không có trong danh sách chỉ là cảnh báo.
 - 068: không chụp được màn thật (phiên cloud không có trình duyệt Playwright), e2e 20/20 xanh trên CI thay. 4 nit review để lại. CI đỏ sẵn ở 063 AC-4 (hàng bảng thành viên 71px > 64, đỏ cả trên `main`): user đồng ý thêm bugfix CSS vào cuối chiến dịch (mục 9).
+
+- 069: tự duyệt 11 câu hỏi mở theo mặc định (model trong `AiCredential`, lùi JSON qua prompt khi mọi 400 trừ hết hạn mức, `maxRetries` 0, `max_tokens` 16 384, timeout 300 s, 4 lý do lỗi mới `key_rejected`/`access_denied`/`rate_limited`/`unreachable`, ADR-0041 Accepted). Cần kiểm chứng trên LiteLLM thật ở 070/072: mã trả về khi hết budget, `max_tokens` 16 384 với model thật. Review APPROVE, đã sửa 1 should-fix + 4 nit.
 
 ## Việc user phải làm tay
 - 066 AC-17: `diagnose` + dịch thật một issue trên Windows sau deploy.
