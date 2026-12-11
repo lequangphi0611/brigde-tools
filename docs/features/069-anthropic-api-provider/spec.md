@@ -266,7 +266,7 @@ Không e2e: không có hành vi người dùng mới; không đổi `e2e/specs/*
 | AC-10 | `P` › "huỷ (AC-10)"; "huỷ và hạn trong lúc lùi" |
 | AC-11 | `P` › "không retry trong provider (AC-11)" |
 | AC-12 | `P` › "T5 request body và header (AC-12)" (cả `bearer` và `x-api-key`; danh sách cho phép = `ALLOWED_HEADERS` của client 064) |
-| AC-13 | `P` › "T5 bí mật và nội dung không lộ (AC-13)" (26 kịch bản lỗi; spy `console.*`; `cause` undefined) |
+| AC-13 | `P` › "T5 bí mật và nội dung không lộ (AC-13)" (25 kịch bản lỗi; spy `console.*`; `cause` undefined) |
 | AC-14 | `P` › `runAiProviderContract("AnthropicApiProvider + fetch giả")`; `fake-ai-provider.test.ts`, `claude-cli-provider.test.ts` không đổi lời gọi |
 | AC-15 | `packages/ai-core/src/architecture.test.ts` › "069 AC-15: AnthropicApiProvider export từ entry phụ…" + test SDK/đồ thị import/package.json hiện có; `packages/core-translate/src/architecture.test.ts` › "core-translate không dùng SDK Messages API (064)" (hiện có) |
 | AC-16 | `claude-cli-provider.test.ts` › "069 AC-16 vẫn từ chối credential có model và authHeader…"; `claude-cli-translator.test.ts` › "ánh xạ lý do AiCallFailure → TranslationFailure (069, AC-16)"; `pnpm typecheck` |
