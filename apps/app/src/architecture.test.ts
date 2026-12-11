@@ -230,6 +230,13 @@ describe("luật kernel bí mật (087, AC-8; L16)", () => {
     expect(impls.filter((i) => inDir(i.p, ADAPTER_DIR)).map((i) => i.name).sort()).toEqual(["AesGcmSecretCipher", "FileMasterKeyStore", "InMemoryMasterKeyStore"]);
   });
 
+  it("L16 adapter niêm phong/khoá chủ (không phải test) chỉ được dựng bằng new ở composition root, cli/ và chính shared/infrastructure/secrets/", () => {
+    const ALLOWED = (p: string) => p === "composition-root.ts" || inDir(p, "cli") || inDir(p, ADAPTER_DIR);
+    const builders = nonTest.filter((p) => /new\s+(AesGcmSecretCipher|FileMasterKeyStore|InMemoryMasterKeyStore)\s*\(/.test(read(p)));
+    expect(builders).toContain("composition-root.ts");
+    expect(builders.filter((p) => !ALLOWED(p))).toEqual([]);
+  });
+
   it("L16 contexts/ai-secrets/ (không phải test) dùng port kernel; không còn port/adapter niêm phong riêng trong context nào", () => {
     const importers = edges.filter((e) => inDir(e.from, "contexts/ai-secrets") && !isTest(e.from) && e.to === "shared/ports/secret-cipher.port.ts").map((e) => e.from);
     expect(importers).toContain("contexts/ai-secrets/application/ai-secrets.ts");

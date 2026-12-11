@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, type Deps } from "./composition-root.ts";
 import { startup } from "./startup.ts";
@@ -19,20 +18,6 @@ const TEST_A: SealContext = { kind: { namespace: "test-a", field: "secret" }, su
 const TOKEN = "sk-test-0123456789abcdefWXYZ";
 const URL_ = "https://litellm.corp-test.local";
 const entry = (name: string) => SEALED_067_ENTRIES.find((e) => e.name === name) as Sealed067Entry;
-
-describe("087 AC-9 cấu trúc: mỗi nhánh đúng một kho khoá chủ và một cipher", () => {
-  const source = readFileSync(fileURLToPath(new URL("./composition-root.ts", import.meta.url)), "utf8");
-  const count = (needle: string) => source.split(needle).length - 1;
-
-  it("cipher chỉ dựng ở secretKernelOf (dùng cho cả hai nhánh) và ở runtime chỉ đọc của translate-parity; wireAiSecrets nhận cipher, không tự dựng", () => {
-    expect(count("new AesGcmSecretCipher(")).toBe(2);
-    expect(source).toMatch(/function secretKernelOf\(masterKeys: MasterKeyStore\): SecretKernel \{\n\s+return \{ masterKeys, cipher: new AesGcmSecretCipher\(masterKeys\) \};/);
-    expect(count("secretKernelOf(")).toBe(3); // khai báo + nhánh fake + nhánh thật
-    expect(count("new InMemoryMasterKeyStore(")).toBe(1);
-    expect(count("new FileMasterKeyStore(")).toBe(2); // nhánh thật + translate-parity (bọc chỉ đọc)
-    expect(source).toMatch(/wireAiSecrets\(\{[^}]*cipher: secrets\.cipher/);
-  });
-});
 
 describe("087 AC-9 nhánh fake: Kho bí mật AI và harness master-key dùng đúng instance kernel", () => {
   let deps: Deps;

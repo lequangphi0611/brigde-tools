@@ -1,6 +1,6 @@
 # 087 — Kho bí mật dùng chung ở kernel: niêm phong + khoá chủ theo loại bí mật và chủ thể
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (kernel `shared/` dùng chung; người dùng: Kho bí mật AI ngay, worklog-assistant từ 089)
 - Context: kernel kỹ thuật `shared/` (port + adapter mới) + **Kho bí mật AI** (`contexts/ai-secrets/`: chuyển sang dùng kernel, không đổi hành vi). Không đổi `packages/ai-core`, `packages/core-translate`, Identity & Access, translator. Không migration, không route, không harness mới
 - Cần UI: **không** (roadmap ghi UI "–"; story chỉ dời code và thêm kiểm tương thích; không màn hình, không route, không đổi API)
@@ -110,12 +110,12 @@ Scenario: AC-7 Kho bí mật AI không đổi hành vi
 Scenario: AC-8 Ranh giới kernel được kiểm bằng test kiến trúc
   Then SecretCipher, MasterKeyStore chỉ được khai báo ở shared/ports/; lớp cài SecretCipher hoặc MasterKeyStore (không phải test, không phải FakeCipher) chỉ nằm ở shared/infrastructure/secrets/
   And contexts/ai-secrets/ (không phải test) import port kernel (luật không pass rỗng) và không còn file secret-cipher.port.ts, master-key-store.port.ts, aes-gcm-secret-cipher.ts, file-master-key-store.ts
-  And không file nào dưới shared/ chứa chuỗi "bt-ai" hay tên context/tool (kernel không biết loại AI)
+  And không file nào dưới shared/ chứa chuỗi "bt-ai"; các file kernel bí mật (port, seal-aad, shared/infrastructure/secrets/) không chứa tên context/tool (kernel không biết loại AI)
   And L1 (shared/ không import contexts/, tools/) và L3 (tools/ không import contexts/ gốc, nên không import ai-secrets) vẫn xanh
 
 Scenario: AC-9 Composition root dựng một khoá chủ, một cipher mỗi process
   Given nhánh fake và nhánh thật (dataDir tạm)
-  Then mỗi nhánh dựng đúng một MasterKeyStore và một SecretCipher, Kho bí mật AI nhận cipher đó (wiring test)
+  Then mỗi nhánh dựng đúng một MasterKeyStore và một SecretCipher, Kho bí mật AI nhận cipher đó (wiring test, kiểm hành vi); adapter chỉ được dựng ở composition root, cli/ và kernel (luật L16)
   And ở nhánh fake, harness master-key tác động đúng instance mà cipher dùng
 
 Scenario: AC-10 Bảng kiểm Windows: key cũ vẫn mở được sau deploy (tay, máy công ty)
@@ -184,3 +184,5 @@ Chiến dịch `worklog-usable` uỷ quyền toàn bộ cho orchestrator; mỗi 
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 10 AC (không UI, không e2e mới), 8 câu hỏi mở kèm mặc định; ADR-0043 nháp (Proposed); thêm Loại bí mật / Chủ thể bí mật / Ngữ cảnh niêm phong vào ubiquitous language; cập nhật `bounded-contexts/ai-secrets.md`, `context-map.md` |
 | GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 8 câu hỏi mở. Không UI, không e2e mới (bỏ bước 2, 3). |
 | 4 Implement | 2026-12-11 | implementer, 6 bước 6 commit: (1) fixture 067 + `sealed-067-compat.test.ts` xanh trên code 067 **trước** khi dời (6e9acce); (2) port kernel + `shared/seal-aad.ts` (4d4b20c); (3) adapter `shared/infrastructure/secrets/` + test AC-3/4/5 (1bcdb0c); (4) Kho bí mật AI chuyển sang kernel, xoá port/adapter cũ, không re-export, fixture không đổi (4a84e5a); (5) `SecretKernel`/`Deps.secrets`, wiring test AC-6/AC-9, luật L16 (c2fdefe); (6) docs: ADR-0043 Accepted + ghi nhận, ADR-0040, CLAUDE.md backend, domain, vận hành, bảng kiểm AC-10 ở `docs/spikes/diagnose.md`. `pnpm typecheck && pnpm test && pnpm e2e:lock:check` xanh; `pnpm e2e` không chạy được trong phiên cloud (không có trình duyệt Playwright), chạy ở CI của PR. AC-10 (kiểm tay Windows) chưa chạy: bắt buộc trước khi deploy 089 |
+| 5 Verify | 2026-12-11 | orchestrator: typecheck, 3592 unit test, e2e lock check xanh; e2e trên CI PR #37 |
+| 6 Review | 2026-12-11 | reviewer APPROVE, 0 must-fix. Sửa 2 should-fix: bỏ kiểm đếm chuỗi `new …(` trong wiring test, thay bằng luật L16 "adapter chỉ dựng ở composition root, cli/, kernel"; AC-8 sửa câu cho khớp (luật tên context/tool chỉ áp cho file kernel bí mật, vì file shared/ có sẵn đã nhắc translator…). Để lại 2 nit: `Deps.secrets` route với tới được; `seal` của use case nuốt `InvalidSealContextError` |
