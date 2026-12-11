@@ -223,7 +223,41 @@ Scenario: AC-14 Setting vắng hoặc lạ coi là Claude CLI; route đọc
 - ADR cần viết: **ADR-0042** (nháp, Proposed) — provider dịch cấp app chọn theo từng lần chạy job, không rơi sang provider khác, khoá cache theo provider + model mã hoá trong `configuredModel`. Bổ sung, không thay ADR-0009.
 
 ## UI (nếu có)
-_Chờ bước design. Yêu cầu cho designer bên dưới; designer làm tiếp trên canvas 068 (https://claude.ai/artifact/G7YfjZwQKHSEmJZTZwNnKi)._
+- **Canvas:** https://claude.ai/artifact/RJrXwjpZgFDgkNCWizVGXR ("071 Chọn provider AI", 15 artboard; artboard `<url>#artboard-<tên>`). Canvas 068 không đổi. Stylesheet là `app.css` của 068 cộng các lớp `.choice*`.
+- **Artboard:** `Main`, `ApiSelected`, `Unconfigured`, `ApiCredentialLost`, `Dark`, `Narrow720` (trang đầy đủ); `UnavailableKeyNotSet`, `UnavailableBaseUrlReentry`, `UnavailableKeyReentry`, `Pending`, `ErrorUnavailable`, `ErrorGeneric`, `WarningKeyReentry` (khối provider); `KeyDeleteBlocked`, `DeleteInUse`.
+- **Vị trí:** khối thẻ (`.card`) mới đặt sau các Notice của 068 (Notice "Cần nhập lại" nếu có, Notice "Giới hạn"), trước khối Base URL.
+- **Bố cục khối:** `section` `ai-provider-block` (`aria-labelledby` → h2 `t-title-section`) + StatusBadge `ai-provider-state` (`data-value` = giá trị server đã lưu, không đổi khi đang gửi; tông `neutral`, `warning` khi đang dùng API mà credential không dùng được). Thứ tự: Notice cảnh báo (chỉ state 4) → câu hiệu lực (`lead t-meta`) → `fieldset.choices` (tối đa 560px, `legend` chỉ cho trình đọc màn hình, `aria-describedby` → câu hiệu lực và câu lỗi) → dòng đang gửi hoặc câu lỗi → gợi ý parity (chỉ khi đang dùng CLI và không gửi).
+- **Lựa chọn:** mỗi lựa chọn là `label.choice` (viền `--border`, bo `--radius-md`, padding `--space-3`) gồm `input type="radio" name="ai-provider"` (`value` = id), tên `t-body-strong`, mô tả `t-meta` `--ink-muted`, câu lý do vô hiệu nếu có. Đang chọn: `data-selected="true"`, viền `--ai`, nền `--ai-soft`. Vô hiệu: `data-disabled="true"`, tên `--ink-muted`. Style theo `data-*`, không dùng `:has`.
+- **State:** (1) CLI, API chọn được: có gợi ý parity. (2) CLI, API vô hiệu: radio API `disabled` + `aria-describedby` → `ai-provider-unavailable` trong hàng API. (3) Đang dùng API: không gợi ý parity; khối Key: nút `ai-key-delete` `disabled` + `aria-describedby` → dòng `ai-key-delete-blocked` (`lead t-meta`) dưới mô tả khối Key. (4) API, credential không dùng được: Notice `warning` `ai-provider-warning` (`role="status"`) đầu khối; API vẫn được chọn, CLI bấm được; không hiện thêm `ai-provider-unavailable`. (5) Đang gửi: `aria-busy="true"`, hai radio `disabled`, radio mới chọn tạm, dòng "Đang đổi cách gọi model…" (`role="status"`), không spinner. (6) Lỗi: câu `ai-provider-error` (`--status-failed`, `role="alert"`) dưới nhóm radio, radio về lựa chọn cũ; AC-5: sau khi đọc lại, hàng API vô hiệu kèm lý do, câu lỗi vẫn hiện. (7) Hộp xoá gặp 409: câu lỗi `ai-key-delete-error` trên hàng nút. (8) Dark, Narrow720: chỉ đổi theme và độ rộng.
+
+#### Copy chính xác
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề | Cách gọi model khi dịch |
+| Badge | Đang dùng Claude CLI / Đang dùng API (LiteLLM) |
+| Câu hiệu lực | Áp cho job bắt đầu chạy sau khi đổi, kể cả lần thử lại; job đang chạy chạy nốt bằng cách cũ. Không cần khởi động lại app, bản dịch đã có giữ nguyên. |
+| Lựa chọn CLI | Tên "Claude CLI"; mô tả "Dịch bằng `claude -p` trên máy chạy app. Mặc định." |
+| Lựa chọn API | Tên "API (LiteLLM)"; mô tả "Dịch qua LiteLLM bằng base URL và key của app ở các khối bên dưới. Tính tiền theo token vào key đó." |
+| Gợi ý parity | Trước khi chọn API: bấm Kiểm thử ở cuối trang và chạy `pnpm -s translate-parity` trên máy chạy app để so bản dịch của hai cách. |
+| Vô hiệu `base_url_not_set` | Chưa chọn được: cần đặt base URL ở khối “Base URL của LiteLLM” bên dưới. |
+| Vô hiệu `base_url_needs_reentry` | Chưa chọn được: base URL cần nhập lại ở khối “Base URL của LiteLLM” bên dưới. |
+| Vô hiệu `key_not_set` | Chưa chọn được: cần lưu key ở khối “Key của app” bên dưới. |
+| Vô hiệu `key_needs_reentry` | Chưa chọn được: key cần nhập lại ở khối “Key của app” bên dưới. |
+| Cảnh báo, tiêu đề | Job dịch đang chờ: API (LiteLLM) chưa dùng được |
+| Cảnh báo, câu đầu | `base_url_not_set` "Base URL của LiteLLM chưa được đặt." · `base_url_needs_reentry` "Base URL đã lưu không giải mã được, cần nhập lại." · `key_not_set` "Key của app chưa được lưu." · `key_needs_reentry` "Key đã lưu không giải mã được, cần nhập lại." |
+| Cảnh báo, câu chung | App không tự chuyển sang Claude CLI: job dịch chờ rồi tự thử lại sau, không tính vào số lần thử. Sửa ở khối bên dưới, hoặc chọn Claude CLI để lần chạy kế tiếp của job dùng Claude CLI. |
+| Đang gửi | Đang đổi cách gọi model… |
+| Lỗi `provider_unavailable` | "Không chọn được API (LiteLLM): " + một trong "base URL chưa được đặt." / "base URL cần nhập lại." / "key của app chưa được lưu." / "key cần nhập lại." |
+| Lỗi khác (kể cả mạng) | Không đổi được cách gọi model, hãy thử lại. |
+| `ai-key-delete-blocked` | Không xoá được key khi đang dùng API (LiteLLM) để dịch. Chọn Claude CLI ở khối “Cách gọi model khi dịch” trước, rồi xoá. |
+| Hộp xoá gặp `provider_in_use` | Không xoá được: app đang dùng API (LiteLLM) để dịch. Chọn Claude CLI ở khối “Cách gọi model khi dịch” trước, rồi xoá. |
+
+#### `data-testid`
+`ai-provider-block` (section); `ai-provider-state` (badge, `data-value`); `ai-provider-option-claude-cli`, `ai-provider-option-anthropic-api` (input radio, `disabled` khi không chọn được hoặc đang gửi); `ai-provider-unavailable` (span trong hàng API, `data-reason`, chỉ khi API chưa được chọn); `ai-provider-warning` (Notice, `data-reason`); `ai-provider-error` (`p`, `data-error` = `provider_unavailable` / mã khác / `network`, `data-reason` chỉ với `provider_unavailable`); `ai-key-delete-blocked` (`p`); **mới:** `ai-key-delete-error` (câu lỗi trong hộp xoá, `data-error="provider_in_use"`). Mọi testid và copy của 067/068 giữ nguyên.
+
+#### Quyết định GATE 2 (orchestrator duyệt theo quyền uỷ campaign, 2026-12-11)
+Nhận cả 6 quyết định của designer (khối ở đầu trang; lựa chọn là hàng có viền + mô tả; badge giữ giá trị server; state 4 chỉ hiện cảnh báo; lỗi là câu tại chỗ; dòng chặn xoá dưới mô tả khối Key) và các phần thêm: vế "bản dịch đã có giữ nguyên", gợi ý parity, dòng "Đang đổi cách gọi model…", testid `ai-key-delete-error`. Câu cảnh báo không ghi "30 phút" (`retryMaxDelaySec` cấu hình được). Dòng giới thiệu trang 068 giữ nguyên. Implementer: `keyErrorMessage` xử lý thêm `provider_in_use`.
+
 
 ### Yêu cầu cho designer (không phải thiết kế)
 - **Chỗ:** một khối mới trên `/admin/ai-settings`, cùng kiểu thẻ với ba khối 068. Đề xuất đặt **đầu trang** (sau các Notice, trước Base URL) vì là trạng thái chạy hiện tại và chỗ quay về khi có sự cố; designer quyết, ghi lý do.
@@ -278,3 +312,4 @@ _Chờ bước design. Yêu cầu cho designer bên dưới; designer làm tiế
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | Analyst viết spec draft: setting `ai.provider` thuộc Kho bí mật AI (`SettingStore`, không migration), route riêng `GET\|PUT /api/admin/ai-settings/provider` (không đổi dạng `GET /api/admin/ai-settings` vì e2e 067 khoá), chọn API cần `resolve("app")` ok (409 `provider_unavailable`), chặn xoá key khi đang dùng API (409 `provider_in_use`); worker chọn engine qua port `TranslationEngineSelector` **mỗi lần chạy job** (kể cả thử lại), lần chạy dở chạy nốt; credential mất → `not_configured` (chờ, không rơi sang CLI); khoá cache: CLI giữ nguyên, API `configuredModel = anthropic-api:<model>` (ADR-0042 nháp); không dịch lại khi đổi provider; `[translate] … provider=<id>`; harness `GET /__test__/translator/engine-calls`. 14 AC (9 e2e, còn lại unit/wiring), Cần UI: có (khối provider trên trang 068). 12 câu hỏi mở đều có mặc định. Sửa `ubiquitous-language.md`, `bounded-contexts/ai-secrets.md`, `bounded-contexts/translation.md`; ADR-0042 nháp |
 | GATE 1 | 2026-12-11 | Orchestrator tự duyệt theo quyền uỷ campaign: nhận cả 12 đề xuất mặc định (setting `ai.provider` ở Kho bí mật AI; engine chọn theo từng lần chạy job; credential mất → `not_configured`, không tự về CLI; chặn xoá key khi đang dùng API; khoá cache API `anthropic-api:<model>`, CLI giữ nguyên, không migration; không dịch lại; chọn là gửi). Roadmap 071 sửa: cỡ M, phụ thuộc 069, 070, 068 |
+| 2 Design + GATE 2 | 2026-12-11 | designer: canvas mới https://claude.ai/artifact/RJrXwjpZgFDgkNCWizVGXR (15 artboard); orchestrator duyệt theo uỷ quyền, nhận 6 quyết định + testid `ai-key-delete-error`; ghi mục UI |

@@ -21,7 +21,7 @@
 | 9 | bugfix CSS 063 AC-4 (hàng bảng thành viên ≤ 64px; user đồng ý thêm 2026-12-11) | /bugfix | chờ | |
 
 ## Hẹn kế
-(không có) — 071 đang làm từ 2026-12-11 (user nhắn làm tiếp lúc 09:40Z).
+(không có) — 071 đang làm từ 2026-12-11 (user nhắn làm tiếp lúc 09:40Z). Từ 2026-12-11 09:56Z user cho phép: lúc nghỉ 30 phút giữa story, main chat tự hẹn giờ nhắn thread "làm tiếp", không cần hỏi user.
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
