@@ -11,8 +11,8 @@
 | 1 | 087 kho bí mật xuống kernel | /feature | ✅ | 5643e44 |
 | 2 | 088 khung tool + URL Jira + JiraGateway thật | /feature | ✅ | 1313c2b |
 | 3 | 089 kết nối Jira bằng PAT + liên kết định danh | /feature | ✅ | b48086d |
-| 4 | 090 worklog của tôi theo ngày | /feature | đang làm | |
-| 5 | 091 lịch tuần/tháng, ngày nghỉ | /feature | chờ | |
+| 4 | 090 worklog của tôi theo ngày | /feature | ✅ | eb608d4 |
+| 5 | 091 lịch tuần/tháng, ngày nghỉ | /feature | đang làm | |
 | 6 | 092 nhắc: badge, tiêu đề tab, banner | /feature | chờ | |
 | 7 | 093 bộ rule: bảng ánh xạ, mẫu, phiên bản | /feature | chờ | |
 | 8 | 094 bộ rule: instruction, nhiều bộ | /feature | chờ | |
