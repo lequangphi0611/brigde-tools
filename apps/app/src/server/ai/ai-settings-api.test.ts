@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { buildDeps, type Deps } from "../../composition-root.ts";
 import { DeleteAppAiKey, GetAiSettings, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "../../contexts/ai-secrets/application/ai-secrets.ts";
+import { AiProviderSetting } from "../../contexts/ai-secrets/application/ai-provider-setting.ts";
 import { CheckAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
 import { MasterKeyStoreError, type MasterKeyStore } from "../../contexts/ai-secrets/application/master-key-store.port.ts";
 import { AesGcmSecretCipher } from "../../contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.ts";
@@ -34,7 +35,7 @@ function wire(keys: MasterKeyStore): void {
       getSettings: new GetAiSettings(sealDeps, baseUrlFingerprint),
       saveBaseUrl: new SaveAiBaseUrl(sealDeps),
       saveAppKey: new SaveAppAiKey(sealDeps),
-      deleteAppKey: new DeleteAppAiKey(sealDeps),
+      deleteAppKey: new DeleteAppAiKey(sealDeps, new AiProviderSetting(deps.settings)),
       checkConnection: new CheckAiConnection({ ...sealDeps, credentials: new ResolveAiCredential(sealDeps), gateway }),
     },
   });

@@ -97,6 +97,7 @@ import { HarnessNetwork } from "./test-harness/network.ts";
 import { aiSecretsHarness, type AiSecretsHarness } from "./test-harness/ai-secrets.ts";
 import type { AiCredentialSource } from "./contexts/ai-secrets/application/ai-credential-source.port.ts";
 import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gateway-models.port.ts";
+import { AiProviderSetting } from "./contexts/ai-secrets/application/ai-provider-setting.ts";
 import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
 import { CheckAiConnection } from "./contexts/ai-secrets/application/check-ai-connection.ts";
 import type { MasterKeyStore } from "./contexts/ai-secrets/application/master-key-store.port.ts";
@@ -398,19 +399,21 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
 }
 
 /** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác `MasterKeyStore` (file thật hay trong bộ nhớ) và gateway LiteLLM (068: adapter thật hay `FakeAiGateway`). */
-function wireAiSecrets(w: { storage: Database; clock: Clock; masterKeys: MasterKeyStore; gateway: AiGatewayModels; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState } {
+function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Clock; masterKeys: MasterKeyStore; gateway: AiGatewayModels; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState; provider: AiProviderSetting } {
   const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: new AesGcmSecretCipher(w.masterKeys), clock: w.clock, log: w.log };
   const credentials = new ResolveAiCredential(deps);
+  const provider = new AiProviderSetting(w.settings);
   return {
     api: {
       getSettings: new GetAiSettings(deps, baseUrlFingerprint),
       saveBaseUrl: new SaveAiBaseUrl(deps),
       saveAppKey: new SaveAppAiKey(deps),
-      deleteAppKey: new DeleteAppAiKey(deps),
+      deleteAppKey: new DeleteAppAiKey(deps, provider),
       checkConnection: new CheckAiConnection({ ...deps, credentials, gateway: w.gateway }),
     },
     credentials,
     readState: new ReadAiSecretsState(deps),
+    provider,
   };
 }
 
@@ -696,7 +699,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     identityHarnessDeps.ensureDefault();
     const aiMasterKeys = new InMemoryMasterKeyStore();
     const aiGateway = new FakeAiGateway();
-    const aiSecrets = wireAiSecrets({ storage, clock, masterKeys: aiMasterKeys, gateway: aiGateway, log: () => {} });
+    const aiSecrets = wireAiSecrets({ storage, settings, clock, masterKeys: aiMasterKeys, gateway: aiGateway, log: () => {} });
     const push = buildPush(pushHub, wiredIdentity.api);
     return {
       identity: wiredIdentity.api,
@@ -804,7 +807,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
   const masterKeys = real.masterKeys ?? (real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : undefined);
   if (!masterKeys) throw new Error("Nhánh adapter thật cần RealWiring.dataDir (hoặc masterKeys) cho Kho bí mật AI.");
-  const aiSecrets = wireAiSecrets({ storage, clock, log, masterKeys, gateway: new AnthropicApiGatewayModels() });
+  const aiSecrets = wireAiSecrets({ storage, settings, clock, log, masterKeys, gateway: new AnthropicApiGatewayModels() });
   aiSecrets.readState.run();
   const scheduler = new PollScheduler({
     // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).

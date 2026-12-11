@@ -47,3 +47,17 @@ export class FakeCipher implements SecretCipher {
     return { ok: true, plain: rest.join(":") };
   }
 }
+
+/** `SettingStore` trong bộ nhớ (071: setting `ai.provider`). */
+export class FakeSettings {
+  values = new Map<string, string>();
+  get(key: string) {
+    return this.values.get(key) ?? null;
+  }
+  set(key: string, value: string) {
+    this.values.set(key, value);
+  }
+  delete(key: string) {
+    this.values.delete(key);
+  }
+}

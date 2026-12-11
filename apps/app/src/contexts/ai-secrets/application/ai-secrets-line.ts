@@ -1,5 +1,6 @@
 import type { OpenFailure } from "./secret-cipher.port.ts";
-import type { SecretState } from "../domain/secret-state.ts";
+import type { AiProviderId } from "../domain/ai-provider.ts";
+import type { CredentialUnavailable, SecretState } from "../domain/secret-state.ts";
 
 /** Trường của dòng `CHECK` (068, D-5): chỉ mã, số đếm, thời gian. */
 export interface CheckLineFields {
@@ -15,13 +16,16 @@ export interface CheckLineFields {
 }
 
 /**
- * Dòng log `[ai-secrets]` (067, D-7; 068, D-5). KHÔNG bao giờ chứa token, đuôi che, base URL, host, dấu vân, model, id trong danh sách model, đường dẫn file.
+ * Dòng log `[ai-secrets]` (067, D-7; 068, D-5; 071, D-1). KHÔNG bao giờ chứa token, đuôi che, base URL, host, dấu vân, model, id trong danh sách model, đường dẫn file.
  */
 export const aiSecretsLine = {
   state: (baseUrl: SecretState, appKey: SecretState): string => `[ai-secrets] STATE baseUrl=${baseUrl} appKey=${appKey}`,
   baseUrlSaved: (by: number): string => `[ai-secrets] BASE_URL_SAVED by=${by}`,
   keySaved: (by: number, token: "replaced" | "kept"): string => `[ai-secrets] KEY_SAVED owner=app by=${by} token=${token}`,
   keyDeleted: (by: number): string => `[ai-secrets] KEY_DELETED owner=app by=${by}`,
+  keyDeleteRejected: (by: number): string => `[ai-secrets] KEY_DELETE_REJECTED owner=app by=${by} reason=provider_in_use`,
+  providerSet: (by: number, provider: AiProviderId): string => `[ai-secrets] PROVIDER_SET by=${by} provider=${provider}`,
+  providerRejected: (by: number, reason: CredentialUnavailable): string => `[ai-secrets] PROVIDER_REJECTED by=${by} reason=${reason}`,
   masterKeyCreated: (keyId: string): string => `[ai-secrets] MASTER_KEY_CREATED keyId=${keyId}`,
   masterKeySetAside: (): string => `[ai-secrets] MASTER_KEY_SET_ASIDE reason=invalid`,
   needsReentry: (field: "token" | "base_url", reason: OpenFailure): string => `[ai-secrets] NEEDS_REENTRY field=${field} owner=app reason=${reason}`,

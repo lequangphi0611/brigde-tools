@@ -6,6 +6,8 @@ import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storag
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { DeleteAppAiKey, GetAiSettings, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "../application/ai-secrets.ts";
+import { SqliteSettingStore } from "../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
+import { AiProviderSetting } from "../application/ai-provider-setting.ts";
 import { AesGcmSecretCipher } from "./aes-gcm-secret-cipher.ts";
 import { baseUrlFingerprint } from "./base-url-fingerprint.ts";
 import { FileMasterKeyStore, MASTER_KEY_FILE_NAME } from "./file-master-key-store.ts";
@@ -91,7 +93,7 @@ describe("067 AC-14 mã hoá khi lưu: DB và bản sao lưu không có bản r�
     db = openAppStorage({ path: path.join(dataDir, "app.db") });
     const reopened: AiSecretsDeps = { ...deps, repository: new SqliteAiSecretRepository(db) };
     expect(new ResolveAiCredential(reopened).resolve("app")).toEqual({ ok: true, credential: { token: TOKEN, baseUrl: URL_, model: "m1", authHeader: "x-api-key" } });
-    expect(new DeleteAppAiKey(reopened).delete(4)).toEqual({ deleted: true });
+    expect(new DeleteAppAiKey(reopened, new AiProviderSetting(new SqliteSettingStore(db))).delete(4)).toEqual({ ok: true, deleted: true });
     expect(new ResolveAiCredential(reopened).resolve("app")).toEqual({ ok: false, reason: "key_not_set" });
     const all = lines.join("\n");
     for (const s of [TOKEN, MIDDLE, "WXYZ", HOST]) expect(all).not.toContain(s);

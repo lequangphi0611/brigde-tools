@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
-import { FakeCipher, FakeRepo } from "./testing/fake-secret-store.ts";
+import { AiProviderSetting } from "./ai-provider-setting.ts";
+import { FakeCipher, FakeRepo, FakeSettings } from "./testing/fake-secret-store.ts";
 
 const TOKEN = "sk-test-0123456789abcdefWXYZ";
 const URL_ = "https://litellm.corp-test.local";
@@ -27,7 +28,7 @@ describe("067 ai-secrets use cases", () => {
     get = new GetAiSettings(deps, () => "deadbeef");
     saveUrl = new SaveAiBaseUrl(deps);
     saveKey = new SaveAppAiKey(deps);
-    del = new DeleteAppAiKey(deps);
+    del = new DeleteAppAiKey(deps, new AiProviderSetting(new FakeSettings()));
     resolver = new ResolveAiCredential(deps);
   });
 
@@ -92,8 +93,8 @@ describe("067 ai-secrets use cases", () => {
     saveUrl.save(URL_, 1);
     saveKey.save({ token: TOKEN, model: "m1" }, 1);
     lines.length = 0;
-    expect(del.delete(5)).toEqual({ deleted: true });
-    expect(del.delete(5)).toEqual({ deleted: false });
+    expect(del.delete(5)).toEqual({ ok: true, deleted: true });
+    expect(del.delete(5)).toEqual({ ok: true, deleted: false });
     expect(get.read()).toMatchObject({ appKey: { state: "not_set" }, baseUrl: { state: "set" } });
     expect(lines).toEqual(["[ai-secrets] KEY_DELETED owner=app by=5"]);
   });

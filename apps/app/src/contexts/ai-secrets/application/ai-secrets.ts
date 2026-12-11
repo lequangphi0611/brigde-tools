@@ -3,6 +3,7 @@ import { parseAiBaseUrl, maskAiBaseUrl, type AiBaseUrlRejection } from "../domai
 import { APP_OWNER, DEFAULT_AI_AUTH_HEADER, maskAiToken, parseAiKeyModel, parseAiToken, type AiAuthHeader, type AiKeyOwner, type StoredAiKey } from "../domain/ai-key.ts";
 import { credentialDecision, type SecretState } from "../domain/secret-state.ts";
 import type { AiCredentialSource, ResolveCredentialResult } from "./ai-credential-source.port.ts";
+import type { AiProviderSetting } from "./ai-provider-setting.ts";
 import type { AiSecretRepository } from "./ai-secret-repository.port.ts";
 import { aiSecretsLine } from "./ai-secrets-line.ts";
 import { MasterKeyStoreError } from "./master-key-store.port.ts";
@@ -42,6 +43,11 @@ function readKey({ repository, cipher }: AiSecretsDeps, owner: AiKeyOwner): KeyR
   if (record === null) return { state: "not_set" };
   const opened = cipher.open(record.sealedToken, tokenContext(owner));
   return opened.ok ? { state: "set", record, token: opened.plain } : { state: "needs_reentry", record, reason: opened.reason };
+}
+
+/** Trạng thái hai bí mật của app (071: chọn được `anthropic-api` không). Không log. */
+export function readCredentialStates(deps: AiSecretsDeps): { readonly baseUrl: SecretState; readonly key: SecretState } {
+  return { baseUrl: readBaseUrl(deps).state, key: readKey(deps, APP_OWNER).state };
 }
 
 /** Niêm phong; ghi log tạo/dời khoá chủ; lỗi ghi khoá chủ → `null` (đã ghi dòng FAIL). */
@@ -157,14 +163,24 @@ export class SaveAppAiKey {
   }
 }
 
-export class DeleteAppAiKey {
-  constructor(private readonly deps: AiSecretsDeps) {}
+export type DeleteAppAiKeyResult = { readonly ok: true; readonly deleted: boolean } | { readonly ok: false; readonly error: "provider_in_use" };
 
-  /** Idempotent; chỉ ghi log khi có hàng bị xoá. */
-  delete(by: number): { readonly deleted: boolean } {
+export class DeleteAppAiKey {
+  constructor(
+    private readonly deps: AiSecretsDeps,
+    /** (071, D-5) Provider AI của app: đang `anthropic-api` thì không xoá. */
+    private readonly provider: AiProviderSetting,
+  ) {}
+
+  /** Idempotent; chỉ ghi log khi có hàng bị xoá. (071) Provider = `anthropic-api` → `provider_in_use`, key giữ nguyên; kiểm và xoá đồng bộ. */
+  delete(by: number): DeleteAppAiKeyResult {
+    if (this.provider.read() === "anthropic-api") {
+      this.deps.log(aiSecretsLine.keyDeleteRejected(by));
+      return { ok: false, error: "provider_in_use" };
+    }
     const deleted = this.deps.repository.deleteKey(APP_OWNER);
     if (deleted) this.deps.log(aiSecretsLine.keyDeleted(by));
-    return { deleted };
+    return { ok: true, deleted };
   }
 }
 

@@ -15,7 +15,7 @@ Phụ thuộc: không import `tools/`, không import Identity & Access (chủ ke
 - `AiBaseUrl` (VO, `parseAiBaseUrl`): https, URL tuyệt đối, không user:pass, không query/fragment, không kết thúc bằng `/v1`; chuẩn hoá bỏ `/` cuối. Một giá trị của app (bảng `ai_base_url`, một hàng), niêm phong.
 - `SecretState`: `not_set` | `set` | `needs_reentry`.
 - `ResolvedAiCredential`: `{ token, baseUrl, model, authHeader }` (bản rõ, chỉ trong bộ nhớ của một lần gọi).
-- (071, draft) `AiProviderId` = `claude-cli` (mặc định) | `anthropic-api`: provider AI của app, lưu ở `SettingStore` khoá `ai.provider`; vắng hoặc giá trị lạ đọc thành `claude-cli`. `AiProviderView` = `{ provider, api: { available: true } | { available: false, reason } }` (`reason` như `resolve`).
+- (071, draft) `AiProviderId` = `claude-cli` (mặc định) | `anthropic-api`: provider AI của app, lưu ở `SettingStore` khoá `ai.provider`; vắng hoặc giá trị lạ đọc thành `claude-cli`. `AiProviderView` = `{ provider, api: { available: true } | { available: false, reason } }` (`reason` cùng tập lý do với `resolve` nhưng theo thứ tự base URL trước, key sau, như kiểm thử 068: `apiUnavailableReason`).
 
 ## Invariant
 - Không cột nào chứa token hay base URL dạng rõ; giá trị niêm phong `v1:<keyId>:<iv>:<ct>:<tag>` (AES-256-GCM, AAD gắn trường + chủ).
