@@ -154,6 +154,22 @@ describe("luật CLI litellm-check (064, AC-16)", () => {
   });
 });
 
+describe("luật import của Kho bí mật AI (068, D-1)", () => {
+  const AI_CORE = /^(@app\/ai-core|@anthropic-ai\/sdk)(\/|$)/;
+  const imports = codeFiles
+    .filter((f) => inDir(rel(f), "contexts/ai-secrets"))
+    .flatMap((f) => extractSpecifiers(readFileSync(f, "utf8")).filter((s) => AI_CORE.test(s)).map((s) => ({ from: rel(f), to: s })));
+  const allowed = (from: string, to: string): boolean => to === "@app/ai-core/anthropic-api" && inDir(from, "contexts/ai-secrets/infrastructure") && !isTest(from);
+
+  it("L13 chỉ file không phải test dưới contexts/ai-secrets/infrastructure/ được import @app/ai-core/anthropic-api; không file nào import @app/ai-core (entry chính, đường dẫn con khác) hay @anthropic-ai/sdk", () => {
+    expect(imports.filter((i) => !allowed(i.from, i.to)).map((i) => `${i.from} → ${i.to}`)).toEqual([]);
+  });
+
+  it("L13 không pass rỗng: adapter AiGatewayModels import entry phụ", () => {
+    expect(imports.filter((i) => allowed(i.from, i.to)).map((i) => i.from)).toContain("contexts/ai-secrets/infrastructure/anthropic-api-gateway-models.ts");
+  });
+});
+
 describe("luật DDD trong context và read model (L7-L10)", () => {
   it("L7 domain/ không import application/, infrastructure/, domain context khác, shared/infrastructure, queries/, http/, test-harness/", () => {
     expect(
