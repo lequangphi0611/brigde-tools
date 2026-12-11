@@ -145,8 +145,8 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
       <td className={styles.cell}>
         {label(copy.columns.source)}
         <div>
-          <div className="t-meta" data-testid="member-source">{source.main}</div>
-          {source.detail !== null ? <div className={`${styles.meta} t-meta`} data-testid="member-source-detail">{source.detail}</div> : null}
+          <div className={`${styles.oneLine} t-meta`} title={source.main} data-testid="member-source">{source.main}</div>
+          {source.detail !== null ? <div className={`${styles.meta} ${styles.oneLine} t-meta`} title={source.detail} data-testid="member-source-detail">{source.detail}</div> : null}
         </div>
       </td>
       <td className={styles.cell}>
