@@ -43,7 +43,7 @@ cli/litellm-check/    # CLI chẩn đoán (064): `pnpm -s litellm-check`, gọi 
 cli/user/             # CLI khôi phục (060, ADR-0033): `service user list|reset-password <username> [--yes]`; run-user.ts thuần theo deps, user-database.ts (mở app.db có sẵn, không migrate), user-recovery.ts, main-user.ts (nạp động từ cli/service/main.ts chỉ khi lệnh là `user`). Chỉ import contexts/identity-access/, shared/, cli/service/ (luật L11 ở architecture.test.ts: không tools/, server/, test-harness/, file gốc)
 test-harness/         # khung /__test__ (/reset, /clock, /build-info), mount route của tool; chỉ APP_ADAPTERS=fake
   network.ts          # (032) HarnessNetwork + POST /__test__/network: đổi allowlist Host + địa chỉ chia sẻ trong bộ nhớ, KHÔNG đổi bind (app fake luôn 127.0.0.1)
-  ai-secrets.ts       # (067) POST /__test__/ai-secrets/master-key { state: lost|corrupt } điều khiển `InMemoryMasterKeyStore`; `/reset` về khoá rỗng
+  ai-secrets.ts       # (067) POST /__test__/ai-secrets/master-key { state: lost|corrupt } điều khiển `InMemoryMasterKeyStore`; (068) POST|GET /__test__/ai-secrets/gateway điều khiển/đọc `FakeAiGateway`; `/reset` về khoá rỗng, gateway `{ models: [] }`, bộ đếm 0
   identity.ts         # /__test__/identity/* (admin mặc định fake-user + phiên token cố định, xoá/tạo tài khoản và phiên, ghi đè địa chỉ client; 029)
 ```
 

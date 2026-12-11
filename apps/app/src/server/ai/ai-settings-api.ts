@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { DeleteAppAiKey, GetAiSettings, SaveAiBaseUrl, SaveAppAiKey } from "../../contexts/ai-secrets/application/ai-secrets.ts";
+import type { CheckAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
 import type { ApiRouter } from "../api-route.ts";
 import { currentUserOf } from "../identity/current-user.ts";
 
@@ -10,6 +11,8 @@ export interface AiSettingsApiDeps {
   readonly saveBaseUrl: SaveAiBaseUrl;
   readonly saveAppKey: SaveAppAiKey;
   readonly deleteAppKey: DeleteAppAiKey;
+  /** (068) Kiểm thử kết nối / gợi ý model; route `POST …/check` thêm ở bước HTTP. */
+  readonly checkConnection: CheckAiConnection;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();

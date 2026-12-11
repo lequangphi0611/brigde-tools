@@ -1,9 +1,11 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { buildDeps, type Deps } from "../../composition-root.ts";
-import { DeleteAppAiKey, GetAiSettings, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "../../contexts/ai-secrets/application/ai-secrets.ts";
+import { DeleteAppAiKey, GetAiSettings, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "../../contexts/ai-secrets/application/ai-secrets.ts";
+import { CheckAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
 import { MasterKeyStoreError, type MasterKeyStore } from "../../contexts/ai-secrets/application/master-key-store.port.ts";
 import { AesGcmSecretCipher } from "../../contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.ts";
 import { baseUrlFingerprint } from "../../contexts/ai-secrets/infrastructure/base-url-fingerprint.ts";
+import { FakeAiGateway } from "../../contexts/ai-secrets/infrastructure/fake-ai-gateway.ts";
 import { InMemoryMasterKeyStore } from "../../contexts/ai-secrets/infrastructure/in-memory-master-key-store.ts";
 import { SqliteAiSecretRepository } from "../../contexts/ai-secrets/infrastructure/sqlite-ai-secret-repository.ts";
 import { DEFAULT_SESSION_TOKEN } from "../../test-harness/identity.ts";
@@ -20,13 +22,21 @@ let lines: string[];
 let app: ReturnType<typeof createApp>;
 let masterKeys: MasterKeyStore;
 let errors: unknown[][];
+let gateway: FakeAiGateway;
 
 function wire(keys: MasterKeyStore): void {
   masterKeys = keys;
+  gateway = new FakeAiGateway();
   const sealDeps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(deps.storage), cipher: new AesGcmSecretCipher(keys), clock: deps.clock, log: (l) => lines.push(l) };
   app = createApp({
     ...deps,
-    aiSettings: { getSettings: new GetAiSettings(sealDeps, baseUrlFingerprint), saveBaseUrl: new SaveAiBaseUrl(sealDeps), saveAppKey: new SaveAppAiKey(sealDeps), deleteAppKey: new DeleteAppAiKey(sealDeps) },
+    aiSettings: {
+      getSettings: new GetAiSettings(sealDeps, baseUrlFingerprint),
+      saveBaseUrl: new SaveAiBaseUrl(sealDeps),
+      saveAppKey: new SaveAppAiKey(sealDeps),
+      deleteAppKey: new DeleteAppAiKey(sealDeps),
+      checkConnection: new CheckAiConnection({ ...sealDeps, credentials: new ResolveAiCredential(sealDeps), gateway }),
+    },
   });
 }
 const cookie = () => `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;

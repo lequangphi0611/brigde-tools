@@ -93,9 +93,13 @@ import { pushHarness, type PushHarness } from "./test-harness/push.ts";
 import { HarnessNetwork } from "./test-harness/network.ts";
 import { aiSecretsHarness, type AiSecretsHarness } from "./test-harness/ai-secrets.ts";
 import type { AiCredentialSource } from "./contexts/ai-secrets/application/ai-credential-source.port.ts";
+import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gateway-models.port.ts";
 import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
+import { CheckAiConnection } from "./contexts/ai-secrets/application/check-ai-connection.ts";
 import type { MasterKeyStore } from "./contexts/ai-secrets/application/master-key-store.port.ts";
 import { AesGcmSecretCipher } from "./contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.ts";
+import { AnthropicApiGatewayModels } from "./contexts/ai-secrets/infrastructure/anthropic-api-gateway-models.ts";
+import { FakeAiGateway } from "./contexts/ai-secrets/infrastructure/fake-ai-gateway.ts";
 import { baseUrlFingerprint } from "./contexts/ai-secrets/infrastructure/base-url-fingerprint.ts";
 import { FileMasterKeyStore } from "./contexts/ai-secrets/infrastructure/file-master-key-store.ts";
 import { InMemoryMasterKeyStore } from "./contexts/ai-secrets/infrastructure/in-memory-master-key-store.ts";
@@ -241,7 +245,7 @@ export interface Deps extends TranslatorApiDeps {
     identity: IdentityHarness;
     /** Luồng đẩy (052, D-9): `/__test__/push/*`, cờ từ chối, tự phát của route harness. */
     push: PushHarness;
-    /** Khoá chủ giả của Kho bí mật AI (067). */
+    /** Khoá chủ giả (067) và gateway LiteLLM giả (068) của Kho bí mật AI. */
     aiSecrets: AiSecretsHarness;
     /** Chế độ mạng giả (032, D-7): đổi allowlist + địa chỉ chia sẻ, không đổi bind. */
     network: HarnessNetwork;
@@ -384,8 +388,8 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
   return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
 }
 
-/** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác `MasterKeyStore` (file thật hay trong bộ nhớ). */
-function wireAiSecrets(w: { storage: Database; clock: Clock; masterKeys: MasterKeyStore; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState } {
+/** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác `MasterKeyStore` (file thật hay trong bộ nhớ) và gateway LiteLLM (068: adapter thật hay `FakeAiGateway`). */
+function wireAiSecrets(w: { storage: Database; clock: Clock; masterKeys: MasterKeyStore; gateway: AiGatewayModels; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState } {
   const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: new AesGcmSecretCipher(w.masterKeys), clock: w.clock, log: w.log };
   const credentials = new ResolveAiCredential(deps);
   return {
@@ -394,6 +398,7 @@ function wireAiSecrets(w: { storage: Database; clock: Clock; masterKeys: MasterK
       saveBaseUrl: new SaveAiBaseUrl(deps),
       saveAppKey: new SaveAppAiKey(deps),
       deleteAppKey: new DeleteAppAiKey(deps),
+      checkConnection: new CheckAiConnection({ ...deps, credentials, gateway: w.gateway }),
     },
     credentials,
     readState: new ReadAiSecretsState(deps),
@@ -681,7 +686,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     });
     identityHarnessDeps.ensureDefault();
     const aiMasterKeys = new InMemoryMasterKeyStore();
-    const aiSecrets = wireAiSecrets({ storage, clock, masterKeys: aiMasterKeys, log: () => {} });
+    const aiGateway = new FakeAiGateway();
+    const aiSecrets = wireAiSecrets({ storage, clock, masterKeys: aiMasterKeys, gateway: aiGateway, log: () => {} });
     const push = buildPush(pushHub, wiredIdentity.api);
     return {
       identity: wiredIdentity.api,
@@ -714,7 +720,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys), network: harnessNetwork },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -789,7 +795,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
   const masterKeys = real.masterKeys ?? (real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : undefined);
   if (!masterKeys) throw new Error("Nhánh adapter thật cần RealWiring.dataDir (hoặc masterKeys) cho Kho bí mật AI.");
-  const aiSecrets = wireAiSecrets({ storage, clock, log, masterKeys });
+  const aiSecrets = wireAiSecrets({ storage, clock, log, masterKeys, gateway: new AnthropicApiGatewayModels() });
   aiSecrets.readState.run();
   const scheduler = new PollScheduler({
     // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
