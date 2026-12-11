@@ -1,13 +1,15 @@
 import path from "node:path";
-import { ClaudeCliProvider, type AiProvider } from "@app/ai-core";
-import { AnthropicApiProvider, DEFAULT_MAX_OUTPUT_TOKENS } from "@app/ai-core/anthropic-api";
+import { ClaudeCliProvider, loadCliConfig, type AiProvider, type CliConfig } from "@app/ai-core";
+import { AnthropicApiProvider, DEFAULT_MAX_OUTPUT_TOKENS, type AnthropicApiProviderOptions, type FetchLike } from "@app/ai-core/anthropic-api";
 import {
   AiTranslator,
   CachingTranslator,
   ClaudeCliTranslator,
   FakeTranslator,
+  TranslationFailure,
   claudeCliEngineVersion,
   type CachingObserver,
+  type TranslationCache,
   type Translator,
 } from "@app/core-translate";
 import { systemClock, type Clock } from "./shared/ports/clock.port.ts";
@@ -36,6 +38,7 @@ import { SettingPollRecordStore } from "./tools/translator/contexts/tracking/inf
 import { EnqueueOnContentChanged } from "./tools/translator/contexts/translation/application/enqueue-on-content-changed.ts";
 import { TranslationWorker } from "./tools/translator/contexts/translation/application/translation-worker.ts";
 import type { TranslationEngineSelector } from "./tools/translator/contexts/translation/application/translation-engine-selector.port.ts";
+import { apiEngineVersion } from "./tools/translator/contexts/translation/domain/engine-version.ts";
 import { DEFAULT_RETRY_POLICY } from "./tools/translator/contexts/translation/domain/retry-decision.ts";
 import { cliConcurrency } from "./tools/translator/contexts/translation/infrastructure/cli-concurrency.ts";
 import { SqliteTranslationJobRepository } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
@@ -96,7 +99,8 @@ import { PushHub, SESSION_TOPIC } from "./server/push/push-hub.ts";
 import { pushHarness, type PushHarness } from "./test-harness/push.ts";
 import { HarnessNetwork } from "./test-harness/network.ts";
 import { aiSecretsHarness, type AiSecretsHarness } from "./test-harness/ai-secrets.ts";
-import type { AiCredentialSource } from "./contexts/ai-secrets/application/ai-credential-source.port.ts";
+import type { AiCredentialSource, ResolvedAiCredential } from "./contexts/ai-secrets/application/ai-credential-source.port.ts";
+import type { AiProviderId } from "./contexts/ai-secrets/domain/ai-provider.ts";
 import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gateway-models.port.ts";
 import { AiProviderSetting } from "./contexts/ai-secrets/application/ai-provider-setting.ts";
 import { GetAiProvider, SelectAiProvider } from "./contexts/ai-secrets/application/ai-provider.ts";
@@ -468,6 +472,8 @@ export interface RealWiring {
   platform?: NodeJS.Platform;
   /** Tiêm notifier (test); bỏ qua thì `PowerShellToastNotifier` trên win32, ngược lại `UnsupportedPlatformNotifier`. */
   notifier?: Notifier;
+  /** (071) Dựng provider phía API của job dịch từ tuỳ chọn (chỉ test: `fetch` giả, ghi tuỳ chọn); mặc định `AnthropicApiProvider`. */
+  createApiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
 }
 
 /** Ánh xạ cấu hình app sang tham số thuần của `PollCycle` (005b). */
@@ -763,8 +769,15 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), clock });
-  const cliTranslator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
-  const translationEngines: TranslationEngineSelector = { select: () => ({ provider: "claude-cli", translator: cliTranslator }) };
+  // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
+  const masterKeys = real.masterKeys ?? (real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : undefined);
+  if (!masterKeys) throw new Error("Nhánh adapter thật cần RealWiring.dataDir (hoặc masterKeys) cho Kho bí mật AI.");
+  const aiSecrets = wireAiSecrets({ storage, settings, clock, log, masterKeys, gateway: new AnthropicApiGatewayModels() });
+  // 071 (D-2): engine của job dịch chọn theo provider AI của app mỗi lần chạy job.
+  const translationEngines = buildRealTranslationEngines({
+    configPath: config.claudeCliConfig, storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials,
+    ...(real.createApiProvider ? { createApiProvider: real.createApiProvider } : {}),
+  });
   const pauseStore = new SettingQueuePauseStore(settings);
   const translationWorker = new TranslationWorker({
     repository: jobs,
@@ -811,10 +824,6 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), port, log,
     trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode,
   });
-  // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
-  const masterKeys = real.masterKeys ?? (real.dataDir ? new FileMasterKeyStore(path.join(real.dataDir, "secrets"), clock) : undefined);
-  if (!masterKeys) throw new Error("Nhánh adapter thật cần RealWiring.dataDir (hoặc masterKeys) cho Kho bí mật AI.");
-  const aiSecrets = wireAiSecrets({ storage, settings, clock, log, masterKeys, gateway: new AnthropicApiGatewayModels() });
   aiSecrets.readState.run();
   const scheduler = new PollScheduler({
     // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
@@ -951,6 +960,81 @@ export function buildRealTranslator(options: RealTranslatorOptions): Translator 
   });
 }
 
+/** Câu cố định của `not_configured` khi đang chọn `anthropic-api` mà credential của app không giải được (071, D-4); `detail` = lý do. */
+export const API_CREDENTIAL_UNAVAILABLE_MESSAGE = "API (LiteLLM) chưa dùng được: credential của app chưa đặt hoặc cần nhập lại";
+
+export interface RealTranslationEnginesOptions {
+  /** File cấu hình Claude CLI: phía CLI như hôm nay; phía API lấy `maxInputChars`, `timeoutSeconds` (070 D-5, 071 D-2). */
+  configPath: string;
+  storage: Database;
+  clock: Clock;
+  /** Provider AI của app (setting `ai.provider`), đọc mỗi lần `select()`. */
+  provider: { read(): AiProviderId };
+  /** Credential của app, giải mỗi lần `select()` khi provider là `anthropic-api` (không cache). */
+  credentials: AiCredentialSource;
+  /** Chỉ test; mặc định `new AnthropicApiProvider(options)`. */
+  createApiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
+}
+
+/**
+ * Bộ chọn engine của job dịch, nhánh thật (071, D-2). Mỗi `select()` đọc provider (và credential nếu là API), không cache gì giữa
+ * hai lần chạy: đổi radio, key, model hay base URL có hiệu lực ở lần chạy kế tiếp mà không restart.
+ * - `claude-cli` → `buildRealTranslator` (như trước 071).
+ * - `anthropic-api`, credential không giải được → translator luôn ném `not_configured` (`detail` = lý do), không cache, không dựng
+ *   provider, không rơi sang CLI (D-4).
+ * - `anthropic-api`, credential ok → mỗi lần dịch đọc cấu hình CLI (lỗi → `not_configured` như CLI) rồi
+ *   `CachingTranslator(AiTranslator(AnthropicApiProvider), apiEngineVersion(model của key))`; credential gán thẳng (069 D-8).
+ */
+export function buildRealTranslationEngines(options: RealTranslationEnginesOptions): TranslationEngineSelector {
+  const { configPath, storage, clock, provider, credentials } = options;
+  const cli = buildRealTranslator({ configPath, storage, clock });
+  const cache = new SqliteTranslationCache(storage, clock);
+  const createApiProvider = options.createApiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o));
+  return {
+    select: () => {
+      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli };
+      const resolved = credentials.resolve(APP_OWNER);
+      if (!resolved.ok) {
+        const reason = resolved.reason;
+        return {
+          provider: "anthropic-api",
+          translator: {
+            translate: async () => {
+              throw new TranslationFailure("not_configured", API_CREDENTIAL_UNAVAILABLE_MESSAGE, reason);
+            },
+          },
+        };
+      }
+      const credential = resolved.credential;
+      return {
+        provider: "anthropic-api",
+        translator: {
+          translate: async (request, translateOptions) => {
+            const loaded = await loadCliConfig(configPath);
+            if (!loaded.ok) throw new TranslationFailure("not_configured", loaded.problem, loaded.code, undefined, loaded.field);
+            return apiJobTranslator({ config: loaded.config, credential, cache, createApiProvider }).translate(request, translateOptions);
+          },
+        },
+      };
+    },
+  };
+}
+
+/** Phía API của job dịch với cấu hình CLI đã đọc: cùng `AiTranslator` và tuỳ chọn provider với `translate-parity` (070). */
+function apiJobTranslator(w: {
+  config: CliConfig;
+  credential: ResolvedAiCredential;
+  cache: TranslationCache;
+  createApiProvider: (options: AnthropicApiProviderOptions) => AiProvider;
+}): Translator {
+  const provider = w.createApiProvider(apiProviderOptions({ config: w.config }));
+  return new CachingTranslator({
+    inner: new AiTranslator({ provider, maxInputChars: w.config.maxInputChars, credential: w.credential }),
+    cache: w.cache,
+    engineVersion: () => apiEngineVersion(w.credential.model),
+  });
+}
+
 export interface RealTranslationRuntimeOptions {
   /** Thư mục dữ liệu app (đã resolve); DB nằm ở `<dataDir>/app.db`. */
   dataDir: string;
@@ -1028,9 +1112,17 @@ export function openTranslateParityRuntime(dataDir: string, options: TranslatePa
   };
 }
 
+/**
+ * Tuỳ chọn của `AnthropicApiProvider` dùng chung cho `translate-parity` (070 D-5) và job dịch (071 D-2): timeout = `timeoutSeconds`
+ * của cấu hình CLI, `max_tokens` = tham số hoặc mặc định của provider (16 384); `fetch` chỉ khi được truyền.
+ */
+export function apiProviderOptions(input: { config: CliConfig; fetch?: FetchLike; maxOutputTokens?: number }): AnthropicApiProviderOptions & { defaultTimeoutMs: number; maxOutputTokens: number } {
+  return { ...(input.fetch ? { fetch: input.fetch } : {}), defaultTimeoutMs: input.config.timeoutSeconds * 1000, maxOutputTokens: input.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS };
+}
+
 /** Tuỳ chọn của provider phía API: timeout như phía CLI, `fetch` đếm của lệnh, `--max-tokens` (070 D-5, AC-7). */
 export function parityApiProviderOptions(input: Pick<ParityTranslatorsInput, "config" | "fetch" | "maxOutputTokens">): { fetch: ParityTranslatorsInput["fetch"]; defaultTimeoutMs: number; maxOutputTokens: number } {
-  return { fetch: input.fetch, defaultTimeoutMs: input.config.timeoutSeconds * 1000, maxOutputTokens: input.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS };
+  return { ...apiProviderOptions(input), fetch: input.fetch };
 }
 
 /**

@@ -187,6 +187,23 @@ describe("luật import của Kho bí mật AI (068, D-1)", () => {
   });
 });
 
+describe("luật bộ chọn engine của job dịch (071)", () => {
+  const DIR = "tools/translator/contexts/translation";
+  const files = codeFiles.filter((f) => inDir(rel(f), DIR) && !isTest(rel(f)));
+  const specs = files.flatMap((f) => extractSpecifiers(readFileSync(f, "utf8")).map((s) => ({ from: rel(f), spec: s, to: s.startsWith(".") ? rel(path.resolve(path.dirname(f), s)) : s })));
+
+  it("L14 Translation phía app (không phải test) không import Kho bí mật AI, provider phía API (@app/ai-core/anthropic-api, @anthropic-ai/sdk); provider chỉ dựng ở composition root", () => {
+    expect(files.length).toBeGreaterThan(10);
+    const bad = specs.filter((x) => inDir(x.to, "contexts/ai-secrets") || /^@anthropic-ai\/sdk(\/|$)/.test(x.to) || x.to === "@app/ai-core/anthropic-api" || x.to === "composition-root.ts");
+    expect(bad.map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+  });
+
+  it("L14 không pass rỗng: worker dùng port bộ chọn engine; apiEngineVersion nằm ở domain của Translation", () => {
+    expect(specs.filter((x) => x.to === `${DIR}/application/translation-engine-selector.port.ts`).map((x) => x.from)).toContain(`${DIR}/application/translation-worker.ts`);
+    expect(existsSync(path.join(SRC, DIR, "domain/engine-version.ts"))).toBe(true);
+  });
+});
+
 describe("luật DDD trong context và read model (L7-L10)", () => {
   it("L7 domain/ không import application/, infrastructure/, domain context khác, shared/infrastructure, queries/, http/, test-harness/", () => {
     expect(
