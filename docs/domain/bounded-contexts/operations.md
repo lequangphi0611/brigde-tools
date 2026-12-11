@@ -1,16 +1,16 @@
-# Bounded Context: Operations (vận hành) — draft 009
+# Bounded Context: Operations (vận hành) — draft 009, 072
 
 Vị trí: `apps/app/src/tools/translator/contexts/operations/{domain,application,infrastructure}`. Supporting. Quyết định: ADR-0019 (Accepted).
 
 Mục đích: trả lời "môi trường chạy của app có dùng được không" (`gh`, Claude CLI) cho trang tình trạng (009), wizard onboarding (013, bước kiểm `gh`/`claude`) và trang tình trạng đầy đủ (021). Không theo dõi issue, không dịch.
 
 ## Model
-- `EnvironmentReport` (VO): `{ checkedAt, github: GitHubCheck, claudeCli: ClaudeCliCheck }`.
+- `EnvironmentReport` (VO): `{ checkedAt, github: GitHubCheck, claudeCli: ClaudeCliCheck, ai: AiProviderCheck }` (`ai` từ 072, xem mục 072).
   - `GitHubCheck` = `{ status: "ok", login }` | `{ status: "fail", reason: GitHubFailureReason }`.
   - `ClaudeCliCheck` = `{ status: "ok", version | null }` | `{ status: "config_problem", code: CliConfigProblemCode, field? }` | `{ status: "not_runnable", reason: "not_found" | "timeout" | "process_failed" }`.
 - Không aggregate, không bảng, không event. Kết quả cuối giữ trong bộ nhớ của process (mất khi restart; nhánh thật kiểm lại khi khởi động).
 
-- `StatusProblem` = `github` | `claude_cli` | `poll_failed` | `poll_overdue` | `engine_failed`; hàm thuần `statusProblems(input)` (input là kiểu khai báo lại trong Operations domain: kết quả kiểm môi trường, `PollRecord`, cờ trễ, `EngineRunRecord`; read model ánh xạ từ Tracking/Translation). Nguồn của huy hiệu cảnh báo trên sidebar và trường `problems` của trang tình trạng. (022, draft) Input thêm `pollConfigured`: `false` (chưa có project) → không bao giờ trả `poll_failed`/`poll_overdue`, kể cả khi `PollRecord` cũ của project trước là FAIL hoặc đã trễ; read model đặt `poll.overdue = false`.
+- `StatusProblem` = `github` | `claude_cli` | `ai_api` (072) | `poll_failed` | `poll_overdue` | `engine_failed`; hàm thuần `statusProblems(input)` (input là kiểu khai báo lại trong Operations domain: kết quả kiểm môi trường, `PollRecord`, cờ trễ, `EngineRunRecord`; read model ánh xạ từ Tracking/Translation). Nguồn của huy hiệu cảnh báo trên sidebar và trường `problems` của trang tình trạng. (022, draft) Input thêm `pollConfigured`: `false` (chưa có project) → không bao giờ trả `poll_failed`/`poll_overdue`, kể cả khi `PollRecord` cũ của project trước là FAIL hoặc đã trễ; read model đặt `poll.overdue = false`.
 
 Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-translate` và `tools/translator/shared/ports` (kiểu thuần, không I/O), theo tiền lệ `tools/translator/contexts/notification/domain`.
 
@@ -46,14 +46,16 @@ Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-tr
   - Không bao giờ xoá release hiện hành hay bản trước; `deploy.json` hợp lệ chỉ khi `release` = `current.txt`.
   - Deploy không ghi `bridge-tools.cmd` (cmd.exe đọc `.bat` đang chạy theo vị trí byte).
 
-## 072 (draft): kiểm môi trường biết provider AI
-Spec: `docs/features/072-provider-aware-diagnose/spec.md`.
+## 072: kiểm môi trường biết provider AI
+Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Phần trong process app đã có code (lượt 1: domain, application, adapter, read model); lệnh `ai-check`, `diagnose` và trang `/status` theo spec (lượt 2).
 - **Model:** `EnvironmentReport` thêm `ai: AiProviderCheck` (provider **lúc kiểm**). `AiProviderCheck` = `{ provider: "claude-cli" }` | `{ provider: "anthropic-api", api: AiApiCheck }`; `AiApiCheck` = `{ status: "ok", modelListed }` | `{ status: "not_configured", reason }` | `{ status: "fail", result, httpStatus? | network? }` (kiểu khai lại trong Operations, không import Kho bí mật AI). `StatusProblem` thêm `ai_api`.
-- **Port mới:** `AiProviderProbe.check(): Promise<AiProviderCheck>` (Operations). Adapter ở composition root: đọc provider đang chọn (`GetAiProvider`, setting `ai.provider`), `claude-cli` → không gọi mạng; `anthropic-api` → `CheckAiConnection` (`GET /v1/models`, credential đã lưu, `by=system`) rồi ánh xạ sang mã. Fake: cùng adapter trên `FakeAiGateway`.
+- **Port mới:** `AiProviderProbe` (Operations, `application/ai-provider-probe.port.ts`): `selected(): AiProviderName` (đồng bộ, không gọi mạng; `EnvironmentChecks` dùng khi mục AI quá giờ hay ném) và `check(): Promise<AiProviderCheck>`. Adapter `buildAiProviderProbe` ở `composition-root.ts` (dựng trong `wireAiSecrets`, chung `CheckAiConnection` với nút "Kiểm thử" 068): đọc setting `ai.provider` (`AiProviderSetting.read()`, cùng giá trị `GetAiProvider.read().provider` mà không giải mã credential), `claude-cli` → không gọi gateway; `anthropic-api` → `CheckAiConnection.check({}, "system")` (`GET /v1/models`, credential đã lưu, timeout 15 s) rồi `aiApiCheckOf` ánh xạ sang mã (bỏ `models`, `truncated`, `source`; `modelListed` vắng coi là `true`). Fake: cùng adapter trên `FakeAiGateway` (harness `setAiGateway`/`aiGatewayCalls` đếm được). Nhánh thật: `RealWiring.aiGatewayFetch` cho test tiêm `fetch`.
 - **Invariant thêm:**
   - Kiểm AI không tốn token (`GET /v1/models`, không `/v1/messages`) và chỉ gọi gateway khi provider đang chọn là `anthropic-api`.
   - `AiApiCheck`, `[check]` và `/api/status` không chứa model, id model, URL (kể cả dạng che), dấu vân, token, `cause` (067 AC-18).
-  - `EnvironmentChecks` chạy ba mục song song, mỗi mục một lưới timeout (AI 25 s), không bao giờ reject; lỗi một mục không ảnh hưởng mục khác.
+  - `EnvironmentChecks` chạy ba mục song song, mỗi mục một lưới timeout (AI 25 s), không bao giờ reject; lỗi một mục không ảnh hưởng mục khác. Mục AI quá giờ → đọc lại provider (`selected()`): `anthropic-api` → `fail unreachable timeout`; ném bất ngờ → `fail unreachable network`; provider `claude-cli` (hoặc đọc provider lỗi) → `{ provider: "claude-cli" }`.
   - `statusProblems`: `ai_api` chỉ khi provider **hiện tại** và provider **của lần kiểm cuối** đều `anthropic-api` và `api` không ok (`modelListed=false` không tính). Provider hiện tại là `anthropic-api` thì `claude_cli` chỉ tính `config_problem` (job API vẫn đọc file cấu hình Claude CLI, 071).
   - Đổi provider không kích hoạt kiểm; read model đọc provider hiện tại mỗi request (không gọi mạng).
+- **Read model** (`StatusQuery`, `GET /api/status`, `POST /api/status/checks`): `environment` thêm `aiProvider` (hiện tại, hàm `aiProvider()` do composition root cấp), `aiApi` (`AiApiCheck` của lần kiểm cuối nếu lần đó là `anthropic-api`, ngược lại `null`), `aiCheckedProvider` (provider của lần kiểm cuối, `null` khi chưa kiểm); `lastEngineRun` thêm `provider` (`null` với bản ghi trước 072). `GET /api/status/summary` giữ dạng `{ problems }` (có thể chứa `ai_api`).
+- **Dòng `[check]`:** `[check] gh=<…> claude=<…> provider=<claude-cli|anthropic-api>[ api=<OK|OK:model_unlisted|FAIL:not_configured:<reason>|FAIL:<result>:<httpStatus>|FAIL:bad_response|FAIL:unreachable:<network>>]` (`formatCheckLine`). Khi đang dùng API, mỗi lần kiểm (cả lúc service khởi động) có thêm đúng một dòng `[ai-secrets] CHECK by=system source=saved …`.
 - **Ngoài process app:** lệnh nền tảng `pnpm -s ai-check` (thư mục dự kiến apps/app/src/cli/ai-check, không thuộc Operations) mở `app.db` chỉ đọc, gọi `GET /v1/models` bằng credential đã lưu dù provider đang chọn là gì, in một dòng trạng thái (mã, số, tên biến CA/proxy, dấu vân). `scripts/diagnose` (Node thuần) chạy lệnh này bằng `node --import tsx` ở terminal và trong task tạm của `--scheduler`; phần AI vì vậy cần `pnpm install` (thiếu → `SKIP needs_pnpm_install`), phần còn lại của `diagnose` vẫn không cần cài.
