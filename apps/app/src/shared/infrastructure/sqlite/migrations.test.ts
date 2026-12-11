@@ -422,3 +422,31 @@ describe("089 migration 0020 worklog-jira-connection", () => {
     expect(["user_account", "ai_key", "ai_base_url", "setting"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
   });
 });
+
+describe("091 migration 0021 worklog-day-off (AC-17)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0021-worklog-day-off", () => {
+    expect(all.find((m) => m.number === 21)?.name).toBe("0021-worklog-day-off");
+  });
+
+  it("nâng cấp từ 20: tạo worklog_day_off rỗng, user_version = 21, dữ liệu 0020 giữ nguyên; khoá (user_id, day), user_id > 0", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(20));
+    db.raw.prepare("INSERT INTO worklog_jira_link (user_id, jira_key, jira_name, display_name, linked_at, refreshed_at) VALUES (7, 'JIRAUSER1', 'n', NULL, 't', 't')").run();
+    db.raw.prepare("INSERT INTO worklog_jira_pat (user_id, sealed_token, token_hint, jira_base_url, created_at, updated_at) VALUES (7, 'v1:a:b:c:d', '…WXYZ', 'https://jira.example.test', 't', 't')").run();
+    const before = ["worklog_jira_link", "worklog_jira_pat"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(21))).toEqual([21]);
+    expect(db.schemaVersion()).toBe(21);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_day_off").get()).toEqual({ n: 0 });
+    expect(["worklog_jira_link", "worklog_jira_pat"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+    const insert = db.raw.prepare("INSERT INTO worklog_day_off (user_id, day, created_at) VALUES (?, ?, 't')");
+    insert.run(7, "2026-12-03");
+    expect(() => insert.run(7, "2026-12-03")).toThrow();
+    expect(() => insert.run(0, "2026-12-04")).toThrow();
+    insert.run(8, "2026-12-03");
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_day_off").get()).toEqual({ n: 2 });
+    db.close();
+  });
+});

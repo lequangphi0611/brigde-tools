@@ -307,6 +307,18 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts: SqliteJiraConnectionRepository`]);
   });
 
+  it("L17 (091 AC-17, AC-18) DayOffRepository chỉ khai báo ở application của Worklog; chỉ cài bởi SqliteDayOffRepository ở infrastructure của Worklog", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+DayOffRepository\b|type\s+DayOffRepository\s*=|class\s+DayOffRepository\b)/.test(read(p)));
+    expect(declared).toEqual([`${APP}/day-off-repository.port.ts`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bDayOffRepository\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/sqlite-day-off-repository.ts: SqliteDayOffRepository`]);
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+SqliteDayOffRepository\s*\(/.test(read(p)));
+    expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
+  });
+
   it("L17 (089 AC-23, D-7) bản rõ PAT chỉ mở trong JiraCredentials; whoAmI bằng PAT đã lưu đi qua JiraCredentials", () => {
     const opens = nonTest.filter((p) => /\.open\s*\(/.test(read(p)) && /cipher/.test(read(p)));
     expect(opens).toEqual([`${APP}/jira-credentials.ts`]);
