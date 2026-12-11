@@ -25,3 +25,6 @@ Runner `claude -p` nằm trong `packages/core-translate`, nên mọi tool gọi 
 ## Hệ quả
 - Thêm provider mới (`agent-sdk`) không phải sửa tool; tool mới gọi model không kéo gói dịch.
 - Phía app vẫn import qua `core-translate`, đổi sang `@app/ai-core` ở story sau.
+
+## Ghi chú
+- (2026-12-11, 069) Provider thứ hai là `anthropic-api` (`@anthropic-ai/sdk` qua LiteLLM), không phải `agent-sdk`: xem ADR-0041 (`docs/architecture/adr/0041-anthropic-api-provider.md`). ADR-0041 bổ sung mục 3 (lý do mới) và mục 4 (`AiCredential` thêm `model?`, `authHeader?`), không thay ADR này.

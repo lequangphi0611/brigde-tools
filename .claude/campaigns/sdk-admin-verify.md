@@ -14,13 +14,14 @@
 | 2b | bugfix `litellm-check`: G4 đạt khi gọi thành công bằng model admin nhập (alias) | /bugfix 082 | ✅ | c6db7aa |
 | 3 | 067 kho key mã hoá + base URL https + model theo key | /feature | ✅ | 6206c2a |
 | 4 | 068 trang Cài đặt AI | /feature | ✅ | b3e2635 |
-| 5 | 069' provider `anthropic-api` | /feature | chờ (cần G17 từ 064') | |
+| 5 | 069' provider `anthropic-api` | /feature | đang làm (G17 pass ở 064') | |
 | 6 | 070 lệnh parity trên bộ mẫu | /feature | chờ | |
 | 7 | 071 radio "API (LiteLLM)" / "Claude CLI" | /feature | chờ | |
 | 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | chờ | |
+| 9 | bugfix CSS 063 AC-4 (hàng bảng thành viên ≤ 64px; user đồng ý thêm 2026-12-11) | /bugfix | chờ | |
 
 ## Hẹn kế
-(không có) — 068 xong 2026-12-11; mục kế: 069.
+(không có) — 069 đang làm từ 2026-12-11.
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.
@@ -31,7 +32,7 @@
 - 067: chọn mặc định cả 9 câu hỏi mở (khoá chủ file `<dataDir>\secrets\ai-master.key`, DPAPI để sau; 4 route admin; URL dạng che + dấu vân; từ chối `/v1`; key thuộc app). ADR-0040 Accepted.
 - 067: e2e relock 2 lần ngoài commit lock (thêm fixture `harness` để cô lập test; sửa khoảng trắng), không đổi assertion.
 - 068: chọn mặc định 12 câu hỏi mở; nới luật: `contexts/ai-secrets/infrastructure/` được import entry phụ `@app/ai-core/anthropic-api` (hàm mới `listLiteLlmModels`); không gọi `/v1/messages`, model không có trong danh sách chỉ là cảnh báo.
-- 068: không chụp được màn thật (phiên cloud không có trình duyệt Playwright), e2e 20/20 xanh trên CI thay. 4 nit review để lại. CI đỏ sẵn ở 063 AC-4 (hàng bảng thành viên 71px > 64, đỏ cả trên `main`): cần bugfix riêng, chưa làm.
+- 068: không chụp được màn thật (phiên cloud không có trình duyệt Playwright), e2e 20/20 xanh trên CI thay. 4 nit review để lại. CI đỏ sẵn ở 063 AC-4 (hàng bảng thành viên 71px > 64, đỏ cả trên `main`): user đồng ý thêm bugfix CSS vào cuối chiến dịch (mục 9).
 
 ## Việc user phải làm tay
 - 066 AC-17: `diagnose` + dịch thật một issue trên Windows sau deploy.
