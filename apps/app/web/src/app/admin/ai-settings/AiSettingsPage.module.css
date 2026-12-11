@@ -1,0 +1,2 @@
+.body { max-width: 880px; display: flex; flex-direction: column; gap: var(--space-6); }
+.muted { margin: 0; color: var(--ink-muted); max-width: var(--measure); }

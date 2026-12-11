@@ -191,3 +191,10 @@ export const IconMore = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <circle cx="12.5" cy="8" r="0.9" fill="currentColor" />
   </svg>
 );
+
+export const IconKey = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <circle cx="5.25" cy="10.75" r="2.75" />
+    <path d="M7.2 8.8l5.55-5.55M10.75 5.25l1.5 1.5M12.25 3.75l1.25 1.25" />
+  </svg>
+);
