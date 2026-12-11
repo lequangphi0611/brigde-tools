@@ -24,6 +24,20 @@ export type JiraServerProbe =
   | { readonly kind: "not_jira" }
   | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };
 
+/** Jira Personal Access Token đã qua `parseJiraPat` (089 D-1, Worklog domain): 8–512 ký tự ASCII nhìn thấy (0x21–0x7E). Bí mật: không log, không trả trình duyệt. */
+export type JiraPat = string & { readonly __brand: "JiraPat" };
+
+/**
+ * Định danh Jira của chủ token (089 D-1, D-2; `GET /rest/api/2/myself`). `key` (khoá người dùng, không đổi khi đổi username) và `name`
+ * (username) 1–255 ký tự không ký tự điều khiển; `displayName` ≤ 255 ký tự hoặc `null`. Kiểm bằng `jiraIdentityOf` (Worklog domain).
+ * `key`, `name` không bao giờ tới trình duyệt hay log.
+ */
+export interface JiraIdentity {
+  readonly key: string;
+  readonly name: string;
+  readonly displayName: string | null;
+}
+
 export interface JiraCallOptions {
   /** Thời gian chờ tối đa của cả lời gọi (kết nối + đọc thân). */
   readonly timeoutMs: number;
