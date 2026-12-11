@@ -228,6 +228,17 @@ Scenario: AC-18 Harness reset
 | AC-18 | e2e + unit | `e2e/specs/088-worklog-tool-shell.spec.ts` (qua fixture), `…/test-harness/routes.test.ts` nếu có |
 | 049 AC-2, 030, 058, 033, 063 | e2e đã khoá | không sửa, phải xanh |
 
+### Hợp đồng harness e2e (e2e-writer, 2026-12-11)
+Phía e2e đã khai trong `e2e/support/harness.ts` (`JiraServerScript`, `setJiraServer`, `jiraCalls`); phía server do implementer cài ở bước 5 (`tools/worklog-assistant/test-harness/routes.ts`, mount ở `test-harness/routes.ts`). Chi tiết đầy đủ ở bảng endpoint của `docs/architecture/testing-harness.md`.
+
+| Endpoint | Hợp đồng |
+|---|---|
+| `POST /__test__/worklog-assistant/jira` | Body strict, một trong: `{ serverInfo: { version, versionNumbers?, deploymentType? } }` → `ok` · `{ status: 400–599 }` → 401/403 `auth_required`, còn lại `http` · `{ redirect: 300–399 }` → `redirect` · `{ notJira: true }` → `not_jira` · `{ unreachable: "timeout" \| "dns" \| "refused" \| "tls" \| "network" }`. Đúng → `200 { ok: true }`; sai → `400 { error: "invalid_body" }`, kịch bản cũ giữ. Không xoá bộ đếm, không phát tín hiệu đẩy |
+| `GET /__test__/worklog-assistant/jira` | `200 { calls: number }` (mọi lần `checkServer` từ `/reset`); không trả URL |
+| `POST /__test__/reset` | Thêm: kịch bản fake về mặc định (serverInfo `9.12.0`, `[9, 12, 0]`, `"Server"`), `calls = 0`; `worklog.jiraBaseUrl` bị xoá qua `clearAllTables` (AC-18) |
+
+Route harness trả JSON (`content-type: application/json`); route chưa có thì app trả HTML của SPA và `Harness` throw "endpoint harness chưa có?".
+
 ## Tác động domain
 - Thuật ngữ mới (→ `ubiquitous-language.md`, đã thêm): Worklog Assistant (tool), Địa chỉ Jira (`JiraBaseUrl`), Cổng Jira (`JiraGateway`), Kiểm tra máy chủ Jira (`CheckJiraServer` / `JiraServerProbe`), Hỗ trợ PAT (`patSupportOf`), Tool không theo project trên UI Quản trị.
 - Context mới: **Worklog** (`docs/domain/bounded-contexts/worklog.md`, đã tạo, phần của 088). `context-map.md`: thêm dòng (cột Tool = `worklog-assistant`).
@@ -379,3 +390,4 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 18 AC (14 e2e + unit/contract), cần UI (ít, chờ designer), 10 câu hỏi mở kèm mặc định; ADR-0044 nháp (Proposed); thêm thuật ngữ vào ubiquitous language; tạo `bounded-contexts/worklog.md`; thêm dòng Worklog vào `context-map.md` |
 | GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 10 câu hỏi mở (giữ một story, cắt 088b nếu vượt ~1 ngày). Câu 9 kiểm sau merge trên máy công ty. |
 | 2 Design | 2026-12-11 | canvas https://claude.ai/artifact/MxRefBNZTyxK2tRrVNeX9C (21 artboard), GATE 2 orchestrator duyệt theo quyền uỷ, nhận 5 phần thêm ngoài AC; mục UI điền đủ (bố cục, copy, testid); AC-1/8/10/11/13/14 ghi thêm chỗ làm rõ "(GATE 2)", không đổi hành vi đã duyệt |
+| 3 Khoá hành vi | 2026-12-11 | e2e-writer: 20 test `e2e/specs/088-worklog-tool-shell.spec.ts` + harness `setJiraServer`/`jiraCalls`; rà tĩnh đỏ vì thiếu tính năng (phiên cloud không có trình duyệt, xác nhận đỏ trên CI). GATE 3 orchestrator duyệt theo quyền uỷ, `pnpm e2e:lock`. |

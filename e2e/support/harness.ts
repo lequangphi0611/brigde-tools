@@ -62,6 +62,23 @@ export interface EngineCall {
   model: string | null;
 }
 
+/** Lý do không tới được Jira của `FakeJiraGateway` (088 D-4), cùng giá trị `reason` của `JiraServerProbe` kind `unreachable`. */
+export type JiraUnreachable = "timeout" | "dns" | "refused" | "tls" | "network";
+/**
+ * Kịch bản của `FakeJiraGateway.checkServer` (088 D-4), thay cho `GET <baseUrl>/rest/api/2/serverInfo` của Jira thật.
+ * - `{ serverInfo }`: 2xx đúng dạng Jira → `ok` (fake trả nguyên `version`; `versionNumbers` vắng thì tách từ `version`;
+ *   `deploymentType` vắng = `null`).
+ * - `{ status }` (400–599): 401/403 → `auth_required`, còn lại → `http` với mã đó.
+ * - `{ redirect }` (300–399): → `redirect`. `{ notJira: true }`: 2xx không phải Jira → `not_jira`.
+ * - `{ unreachable }`: không có HTTP response → `unreachable` với lý do đó.
+ */
+export type JiraServerScript =
+  | { serverInfo: { version: string; versionNumbers?: number[]; deploymentType?: string } }
+  | { status: number }
+  | { redirect: number }
+  | { notJira: true }
+  | { unreachable: JiraUnreachable };
+
 /** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
 function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
   if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
@@ -241,6 +258,24 @@ export class Harness {
     const res = await this.api.get("/__test__/translator/engine-calls");
     pushOk(res, "GET /__test__/translator/engine-calls");
     return ((await res.json()) as { calls: EngineCall[] }).calls;
+  }
+  /**
+   * 088 (D-4): đặt kịch bản cho `FakeJiraGateway` cho mọi lần `checkServer` kế tiếp tới khi đặt lại hoặc `reset`
+   * (mặc định `{ serverInfo: { version: "9.12.0", versionNumbers: [9, 12, 0], deploymentType: "Server" } }`).
+   * Đặt kịch bản không xoá bộ đếm lần gọi (chỉ `reset` xoá). Route chưa có hoặc body sai → throw.
+   */
+  async setJiraServer(script: JiraServerScript) {
+    const res = await this.api.post("/__test__/worklog-assistant/jira", { data: script });
+    pushOk(res, "POST /__test__/worklog-assistant/jira");
+  }
+  /**
+   * 088 (D-4): số lần app gọi `FakeJiraGateway.checkServer` từ lần `reset` gần nhất (mọi kịch bản). Không trả URL
+   * (địa chỉ truyền vào fake chỉ unit đọc). Route chưa có → throw (không nhầm với thành công).
+   */
+  async jiraCalls(): Promise<number> {
+    const res = await this.api.get("/__test__/worklog-assistant/jira");
+    pushOk(res, "GET /__test__/worklog-assistant/jira");
+    return ((await res.json()) as { calls: number }).calls;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
