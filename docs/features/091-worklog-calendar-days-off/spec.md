@@ -1,6 +1,6 @@
 # 091 — Lịch worklog tuần/tháng, ngày thiếu, ngày nghỉ
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: ngày làm việc, ngày thiếu giờ, ngày nghỉ theo người, lịch tuần/tháng; **một migration mới** cho ngày nghỉ). Dùng lại `ReadMyWorklogs.range` và `JiraGateway.listWorklogs` của 090 **không đổi**. Web: trang mới của tool, một link trên trang "Worklog theo ngày". Không đổi Identity & Access, kernel bí mật, translator, `packages/*`, port `JiraGateway`
 - Cần UI: **có**: trang mới "Lịch worklog" `/worklog-assistant/calendar` (mọi người dùng được cấp tool, kể cả admin), **không thêm mục sidebar** (Câu hỏi 1); một link "Xem lịch" trên trang ngày của 090. Mục UI để trống chờ designer (yêu cầu ở D-11)
@@ -372,3 +372,4 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 20 AC (14 e2e + 6 unit/harness), cần UI (trang Lịch worklog + link trên trang ngày, chờ designer), 15 câu hỏi mở kèm mặc định; **không re-lock** e2e đã khoá (Câu hỏi 1: không thêm mục nav); sửa ADR-0044 (mục "Bổ sung 091", Proposed); thêm thuật ngữ vào ubiquitous language; cập nhật `bounded-contexts/worklog.md`, `context-map.md` |
+| GATE 1 | 2026-12-11 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 15 câu hỏi mở (một story, đường cắt 091b = chế độ Tuần). Câu 1: không thêm mục nav, không re-lock e2e đã khoá. Câu 4: hôm nay không tính thiếu. Câu 15 đối chiếu sau deploy. Sửa AC-7 cho khớp bảng dữ liệu (tuần 07–13/12 có 1 ngày thiếu, tuần 30/11–06/12 có 4). |
