@@ -79,6 +79,29 @@ export type JiraServerScript =
   | { notJira: true }
   | { unreachable: JiraUnreachable };
 
+/** Người Jira giả mà `myself` trả cho một token (089 D-9). `displayName` vắng = Jira không trả tên hiển thị. */
+export interface JiraMyselfUser {
+  key: string;
+  name: string;
+  displayName?: string;
+}
+/**
+ * Phản hồi của `FakeJiraGateway.whoAmI` cho **một token** (089 D-9), thay cho `GET <baseUrl>/rest/api/2/myself`
+ * với `Authorization: Bearer <token>` của Jira thật. Đặt lại cùng token thì thay phản hồi cũ của token đó;
+ * token chưa đặt → `unauthorized` (như Jira trả 401).
+ * - `{ token, user }`: 2xx đúng dạng → `ok` với người Jira đó.
+ * - `{ token, status }` (400–599): 401 → `unauthorized`, 403 → `forbidden`, còn lại → `http` với mã đó.
+ * - `{ token, redirect }` (300–399): → `redirect`. `{ token, notJira: true }`: 2xx không phải Jira → `not_jira`.
+ * - `{ token, unreachable }`: không có HTTP response → `unreachable` với lý do đó.
+ * Token trong e2e luôn là chuỗi giả, không bao giờ là PAT thật.
+ */
+export type JiraMyselfScript =
+  | { token: string; user: JiraMyselfUser }
+  | { token: string; status: number }
+  | { token: string; redirect: number }
+  | { token: string; notJira: true }
+  | { token: string; unreachable: JiraUnreachable };
+
 /** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
 function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
   if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
@@ -276,6 +299,29 @@ export class Harness {
     const res = await this.api.get("/__test__/worklog-assistant/jira");
     pushOk(res, "GET /__test__/worklog-assistant/jira");
     return ((await res.json()) as { calls: number }).calls;
+  }
+  /**
+   * 089 (D-9): đặt phản hồi `myself` của `FakeJiraGateway.whoAmI` cho một token (thay phản hồi cũ của token đó;
+   * token khác giữ nguyên). Không xoá bộ đếm, không phát tín hiệu đẩy. `reset` làm bảng token rỗng.
+   * Route chưa có hoặc body sai → throw (không nhầm với thành công).
+   */
+  async setJiraMyself(script: JiraMyselfScript) {
+    const res = await this.api.post("/__test__/worklog-assistant/jira/myself", { data: script });
+    pushOk(res, "POST /__test__/worklog-assistant/jira/myself");
+  }
+  /**
+   * 089 (D-9): số lần app gọi `FakeJiraGateway.whoAmI` (mọi token, mọi phản hồi) từ lần `reset` gần nhất, đọc trường
+   * `myselfCalls` của `GET /__test__/worklog-assistant/jira` (trường `calls` của 088 vẫn chỉ đếm `checkServer`).
+   * Không trả token hay URL. Route chưa có hoặc chưa có trường → throw.
+   */
+  async jiraMyselfCalls(): Promise<number> {
+    const res = await this.api.get("/__test__/worklog-assistant/jira");
+    pushOk(res, "GET /__test__/worklog-assistant/jira");
+    const { myselfCalls } = (await res.json()) as { myselfCalls?: unknown };
+    if (typeof myselfCalls !== "number") {
+      throw new Error("GET /__test__/worklog-assistant/jira chưa có trường myselfCalls (harness 089 chưa có?)");
+    }
+    return myselfCalls;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
