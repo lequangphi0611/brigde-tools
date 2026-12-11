@@ -67,6 +67,12 @@ import { IssuePageQuery } from "./tools/translator/queries/issue-page.ts";
 import { QueueQuery } from "./tools/translator/queries/queue.ts";
 import { StatusQuery } from "./tools/translator/queries/status.ts";
 import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/http/translator-api.ts";
+import type { WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
+import type { JiraGateway } from "./tools/worklog-assistant/shared/ports/jira-gateway.port.ts";
+import { GetJiraSetup, SetJiraBaseUrl } from "./tools/worklog-assistant/contexts/worklog/application/jira-setup.ts";
+import { CheckJiraServer } from "./tools/worklog-assistant/contexts/worklog/application/check-jira-server.ts";
+import { HttpJiraGateway } from "./tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts";
+import { FakeJiraGateway } from "./tools/worklog-assistant/test-harness/fake-jira-gateway.ts";
 import { readBuildInfo, type BuildInfo } from "./shared/infrastructure/build-info.ts";
 import { HarnessBuildInfo } from "./test-harness/harness-build-info.ts";
 import { OnboardingQuery } from "./tools/translator/queries/onboarding.ts";
@@ -214,6 +220,8 @@ export interface Deps extends TranslatorApiDeps {
   members: MemberApiDeps;
   /** Cài đặt AI của khu Quản trị (067): API admin của Kho bí mật AI. */
   aiSettings: AiSettingsApiDeps;
+  /** Worklog Assistant (088): địa chỉ Jira và Kiểm tra máy chủ Jira (`/api/worklog-assistant/*`). */
+  worklogAssistant: WorklogAssistantApiDeps;
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
   aiCredentials: AiCredentialSource;
   /** Kernel bí mật của process (087, ADR-0043): một khoá chủ + một cipher; Kho bí mật AI (và 089) nhận đúng instance này. */
@@ -275,6 +283,8 @@ export interface Deps extends TranslatorApiDeps {
     aiSecrets: AiSecretsHarness;
     /** Chế độ mạng giả (032, D-7): đổi allowlist + địa chỉ chia sẻ, không đổi bind. */
     network: HarnessNetwork;
+    /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`. */
+    worklogAssistant: { jira: FakeJiraGateway };
   };
 }
 
@@ -426,6 +436,15 @@ export interface SecretKernel {
 
 function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
   return { masterKeys, cipher: new AesGcmSecretCipher(masterKeys) };
+}
+
+/** Worklog Assistant (088): dùng chung hai nhánh; chỉ khác cổng Jira (`HttpJiraGateway` thật hay `FakeJiraGateway`). */
+function wireWorklogAssistant(w: { settings: SettingStore; jira: JiraGateway; log: (line: string) => void }): WorklogAssistantApiDeps {
+  return {
+    getJiraSetup: new GetJiraSetup({ settings: w.settings }),
+    setJiraBaseUrl: new SetJiraBaseUrl({ settings: w.settings, log: w.log }),
+    checkJiraServer: new CheckJiraServer({ settings: w.settings, gateway: w.jira, log: w.log }),
+  };
 }
 
 /** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác kernel bí mật (khoá chủ file thật hay trong bộ nhớ, 087) và gateway LiteLLM (068: adapter thật hay `FakeAiGateway`). */
@@ -732,6 +751,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const secrets = secretKernelOf(aiMasterKeys);
     const aiGateway = new FakeAiGateway();
     const aiSecrets = wireAiSecrets({ storage, settings, clock, cipher: secrets.cipher, gateway: aiGateway, log: () => {} });
+    const fakeJira = new FakeJiraGateway();
     // (072) Mục AI của kiểm môi trường: cùng adapter như nhánh thật, trên `FakeAiGateway` (harness đếm lần gọi).
     const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, ai: aiSecrets.probe, clock });
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
@@ -795,6 +815,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       inviteSignup: wiredIdentity.inviteSignup,
       members: wiredIdentity.members,
       aiSettings: aiSecrets.api,
+      worklogAssistant: wireWorklogAssistant({ settings, jira: fakeJira, log: () => {} }),
       aiCredentials: aiSecrets.credentials,
       secrets,
       buildInfo: () => harnessBuildInfo.get(),
@@ -818,7 +839,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira } },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -929,6 +950,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     inviteSignup: wiredIdentity.inviteSignup,
     members: wiredIdentity.members,
     aiSettings: aiSecrets.api,
+    // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
+    worklogAssistant: wireWorklogAssistant({ settings, jira: new HttpJiraGateway(), log }),
     aiCredentials: aiSecrets.credentials,
     secrets,
     buildInfo: () => buildInfo,

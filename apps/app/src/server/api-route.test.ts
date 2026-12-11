@@ -116,7 +116,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
-  it("030 AC-8 / 061 AC-6 mọi route có tool thuộc danh mục nền tảng, đúng năm route translator adminOnly (031)", () => {
+  it("030 AC-8 / 061 AC-6 / 088 AC-17 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031) + địa chỉ Jira (088)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
     expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
@@ -125,13 +125,18 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "GET /api/status translator",
       "GET /api/status/summary translator",
       "GET /api/unread translator",
+      "GET /api/worklog-assistant/admin/jira worklog-assistant",
     ]);
   });
 
   it("058 AC-7 SYSTEM_TOOLS và không route sửa/xoá link mời", () => {
     expect(SYSTEM_TOOLS).toEqual(["admin"]);
     expect(KNOWN_TOOLS).toContain("admin");
-    expect(GRANTABLE_TOOLS.map((t) => t.id)).toEqual(["translator"]);
+    expect(GRANTABLE_TOOLS).toEqual([
+      { id: "translator", scope: "project" },
+      { id: "worklog-assistant", scope: "none" },
+    ]);
+    expect(KNOWN_TOOLS).toContain("worklog-assistant");
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.path.startsWith("/api/admin/invites") && ["PUT", "PATCH", "DELETE"].includes(r.method))).toEqual([]);
   });
@@ -191,6 +196,10 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/projects", "translator", "write", ""],
       ["GET", "/api/viewing-project", "translator", "read", ""],
       ["PUT", "/api/viewing-project", "translator", "self", ""],
+      ["GET", "/api/worklog-assistant/setup", "worklog-assistant", "read", ""],
+      ["GET", "/api/worklog-assistant/admin/jira", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/admin/jira", "worklog-assistant", "write", ""],
+      ["POST", "/api/worklog-assistant/admin/jira/check", "worklog-assistant", "write", ""],
     ]);
   });
 });

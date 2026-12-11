@@ -256,6 +256,38 @@ describe("luật kernel bí mật (087, AC-8; L16)", () => {
   });
 });
 
+describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
+  const TOOL = "tools/worklog-assistant";
+  const PORT = `${TOOL}/shared/ports/jira-gateway.port.ts`;
+  const files = codeFiles.map(rel).filter((p) => inDir(p, TOOL));
+  const read = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+
+  it("L17 tools/worklog-assistant/ (kể cả test) không import tools/translator, contexts/ gốc, test-harness/ gốc, @app/ai-core hay @anthropic-ai/sdk", () => {
+    expect(files.length).toBeGreaterThan(5);
+    const relBad = edges.filter((e) => inDir(e.from, TOOL) && (inDir(e.to, "tools/translator") || inDir(e.to, "contexts") || inDir(e.to, "test-harness")));
+    const pkgBad = files.flatMap((p) => extractSpecifiers(read(p)).filter((x) => /^(@app\/ai-core|@anthropic-ai\/sdk)(\/|$)/.test(x)).map((x) => ({ from: p, to: x })));
+    expect([...relBad, ...pkgBad].map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L17 JiraGateway chỉ khai báo ở tools/worklog-assistant/shared/ports/; lớp cài nó (không phải test) chỉ là FakeJiraGateway và HttpJiraGateway", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+JiraGateway\b|type\s+JiraGateway\s*=|class\s+JiraGateway\b)/.test(read(p)));
+    expect(declared).toEqual([PORT]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bJiraGateway\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls.sort()).toEqual([
+      `${TOOL}/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts: HttpJiraGateway`,
+      `${TOOL}/test-harness/fake-jira-gateway.ts: FakeJiraGateway`,
+    ]);
+  });
+
+  it("L17 HttpJiraGateway (không phải test) chỉ được dựng bằng new ở composition-root.ts", () => {
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+HttpJiraGateway\s*\(/.test(read(p)));
+    expect(builders).toEqual(["composition-root.ts"]);
+  });
+});
+
 describe("luật bộ chọn engine của job dịch (071)", () => {
   const DIR = "tools/translator/contexts/translation";
   const files = codeFiles.filter((f) => inDir(rel(f), DIR) && !isTest(rel(f)));

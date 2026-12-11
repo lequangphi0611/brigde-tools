@@ -140,7 +140,7 @@ describe("058 AC-9 phân quyền khu Quản trị", () => {
     expect((await call("POST", "/api/admin/invites", { cookie: null, body: goodBody })).status).toBe(401);
     expect((await app.request("/api/admin/invites", { method: "POST", headers: { cookie: adminCookie() }, body: "{}" })).status).toBe(415);
     const session = (await (await call("GET", "/api/session")).json()) as { access: { tools: Array<{ tool: string }> } };
-    expect(session.access.tools.map((t) => t.tool)).toEqual(["translator"]);
+    expect(session.access.tools.map((t) => t.tool)).toEqual(["translator", "worklog-assistant"]);
   });
 });
 
@@ -153,7 +153,10 @@ describe("058 AC-10 danh mục tool cấp được", () => {
     const res = await call("GET", "/api/admin/grantable-tools");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      tools: [{ tool: "translator", scope: "project", projects: [{ id: "org:fake/1", title: null, ref: "fake/1" }, { id: "org:fake/2", title: null, ref: "fake/2" }] }],
+      tools: [
+        { tool: "translator", scope: "project", projects: [{ id: "org:fake/1", title: null, ref: "fake/1" }, { id: "org:fake/2", title: null, ref: "fake/2" }] },
+        { tool: "worklog-assistant", scope: "none", projects: [] },
+      ],
     });
     // Tên project có sau khi poll lấy được (007).
     deps.harness!.github.seedBoard({ owner: "fake", ownerType: "org", number: 1 }, { title: "Fake Project", issues: [] });
