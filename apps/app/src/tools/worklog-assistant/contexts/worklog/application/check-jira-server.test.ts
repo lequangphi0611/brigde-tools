@@ -76,6 +76,7 @@ describe("CheckJiraServer (088 D-2, D-5, AC-11…AC-14, AC-16)", () => {
     let seen: JiraCallOptions | null = null;
     const gateway: JiraGateway = {
       checkServer: async (_u: JiraBaseUrl, opts: JiraCallOptions): Promise<JiraServerProbe> => ((seen = opts), { kind: "not_jira" }),
+      whoAmI: async () => ({ kind: "not_jira" }),
     };
     const ac = new AbortController();
     await setup(gateway).check.check({ baseUrl: "https://jira.example.test" }, { signal: ac.signal });
@@ -83,7 +84,7 @@ describe("CheckJiraServer (088 D-2, D-5, AC-11…AC-14, AC-16)", () => {
   });
 
   it("cổng ném (lỗi lắp ráp) → unreachable/network, không để message đi tiếp", async () => {
-    const gateway: JiraGateway = { checkServer: async () => Promise.reject(new Error("boom https://jira.example.test")) };
+    const gateway: JiraGateway = { checkServer: async () => Promise.reject(new Error("boom https://jira.example.test")), whoAmI: async () => ({ kind: "not_jira" }) };
     const s = setup(gateway);
     expect(await s.check.check({ baseUrl: "https://jira.example.test" })).toEqual({ ok: true, result: { kind: "unreachable", reason: "network" } });
     expect(s.lines).toEqual(["[jira] SERVER_CHECK result=unreachable reason=network"]);

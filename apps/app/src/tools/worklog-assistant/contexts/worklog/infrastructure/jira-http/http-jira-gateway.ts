@@ -1,4 +1,4 @@
-import type { JiraBaseUrl, JiraCallOptions, JiraGateway, JiraServerProbe } from "../../../../shared/ports/jira-gateway.port.ts";
+import type { JiraBaseUrl, JiraCallOptions, JiraGateway, JiraPat, JiraServerProbe, JiraWhoAmI } from "../../../../shared/ports/jira-gateway.port.ts";
 import { isJiraVersion, versionNumbersOf } from "../../domain/jira-server-check.ts";
 import { classifyJiraNetworkError } from "./jira-network-error.ts";
 
@@ -88,5 +88,10 @@ export class HttpJiraGateway implements JiraGateway {
     } catch (error) {
       return { kind: "unreachable", reason: classifyJiraNetworkError(error) };
     }
+  }
+
+  /** Tạm (089 bước 2): chưa gửi request nào, token không rời process. Bước 3 cài `GET /rest/api/2/myself`. */
+  async whoAmI(_baseUrl: JiraBaseUrl, _token: JiraPat, _opts: JiraCallOptions): Promise<JiraWhoAmI> {
+    return { kind: "unreachable", reason: "network" };
   }
 }

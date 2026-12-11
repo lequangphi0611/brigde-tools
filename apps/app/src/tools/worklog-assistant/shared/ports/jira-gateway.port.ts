@@ -38,6 +38,21 @@ export interface JiraIdentity {
   readonly displayName: string | null;
 }
 
+/**
+ * Kết quả `GET <baseUrl>/rest/api/2/myself` với `Authorization: Bearer <PAT>` (089 D-2). Không mang token, URL, host, thân response hay
+ * `message` lỗi.
+ * - `ok`: 2xx, JSON có `key` và `name` đúng dạng (`jiraIdentityOf`). `unauthorized`: 401. `forbidden`: 403.
+ * - `redirect`: 3xx (không đi theo). `http`: mã 4xx/5xx khác. `not_jira`: 2xx sai dạng hoặc thân > 64 KiB. `unreachable`: không có response.
+ */
+export type JiraWhoAmI =
+  | { readonly kind: "ok"; readonly identity: JiraIdentity }
+  | { readonly kind: "unauthorized" }
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "redirect"; readonly status: number }
+  | { readonly kind: "http"; readonly status: number }
+  | { readonly kind: "not_jira" }
+  | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };
+
 export interface JiraCallOptions {
   /** Thời gian chờ tối đa của cả lời gọi (kết nối + đọc thân). */
   readonly timeoutMs: number;
@@ -52,4 +67,10 @@ export interface JiraCallOptions {
 export interface JiraGateway {
   /** `GET <baseUrl>/rest/api/2/serverInfo`, không xác thực (088). Mỗi lần gọi đúng một request. */
   checkServer(baseUrl: JiraBaseUrl, opts: JiraCallOptions): Promise<JiraServerProbe>;
+  /**
+   * `GET <baseUrl>/rest/api/2/myself`, `Authorization: Bearer <token>`, `Accept: application/json` (089 D-2). Đúng một request; không đi
+   * theo chuyển hướng (token không bao giờ rời origin của `baseUrl`), không thử lại (kể cả 401). Người gọi chỉ truyền địa chỉ đã gắn với
+   * token lúc lưu (D-5): PAT đã lưu lấy qua `JiraCredentials` của Worklog.
+   */
+  whoAmI(baseUrl: JiraBaseUrl, token: JiraPat, opts: JiraCallOptions): Promise<JiraWhoAmI>;
 }
