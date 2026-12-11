@@ -28,7 +28,7 @@
 |---|---|---|---|---|
 | `ai` | `token` | `app`, `user:<id>` | Kho bí mật AI | 067, 073 |
 | `ai` | `base_url` | `app` | Kho bí mật AI | 067 |
-| `jira` | `pat` | `user:<id>` | worklog-assistant `worklog` (bảng `worklog_jira_pat`) | 089 (chốt ở spec, chờ implement) |
+| `jira` | `pat` | `user:<id>` | worklog-assistant `worklog` (bảng `worklog_jira_pat`) | 089 |
 
 ## Ghi nhận khi triển khai (087)
 - Hàm thuần dựng/kiểm AAD đặt thành file kernel `apps/app/src/shared/seal-aad.ts` (`sealAad`, `assertSealContext`, `InvalidSealContextError` với `part: namespace | field | subject`, thông điệp `invalid_seal_context:<part>` không chứa giá trị); kiểu `SealedSecret`, `SecretKind`, `SealContext`, `OpenFailure`, `OpenResult`, `SealOutcome`, `SecretCipher` ở `apps/app/src/shared/ports/secret-cipher.port.ts`; `MasterKeyStore` nguyên nội dung 067 ở `apps/app/src/shared/ports/master-key-store.port.ts`.
@@ -38,6 +38,11 @@
 - Composition root: `SecretKernel { masterKeys, cipher }` dựng một lần mỗi nhánh (`secretKernelOf`), `Deps.secrets` mở cho người dùng sau (089); `wireAiSecrets` nhận `cipher`, không tự dựng. `openTranslateParityRuntime` vẫn dựng cipher riêng trên khoá chủ bọc chỉ đọc (process riêng, như 070), `ai-check` cũng vậy (072).
 - Luật kiến trúc L16 (`apps/app/src/architecture.test.ts`): `SecretCipher`/`MasterKeyStore` chỉ khai báo ở `shared/ports/`; lớp cài (không phải test, trừ `FakeCipher`) chỉ ở `shared/infrastructure/secrets/`; Kho bí mật AI import port kernel, không còn port/adapter niêm phong trong context nào; không file nào dưới `shared/` chứa `bt-ai`, file kernel bí mật không nhắc tên context/tool.
 - Tên/vị trí file khoá chủ giữ nguyên; bảng kiểm tay AC-10 (key cũ vẫn mở được sau deploy, rollback hai chiều) ở `docs/spikes/diagnose.md` mục "Kiểm kho bí mật dùng chung (087)", phải chạy trước khi deploy 089.
+
+## Ghi nhận khi triển khai (089)
+- Người dùng thứ hai của kernel: context `worklog` của worklog-assistant niêm phong Jira PAT bằng ngữ cảnh `{ kind: { namespace: "jira", field: "pat" }, subject: "user:<id>" }` (AAD `bt-jira:v1:pat:user:<id>`), khai ở `apps/app/src/tools/worklog-assistant/contexts/worklog/application/jira-pat-seal.ts`. Hoán đổi `sealed_token` giữa hai người hay đọc bằng namespace `ai` không mở được.
+- Nhận `SecretCipher` qua constructor từ `Deps.secrets.cipher` (cùng khoá chủ với Kho bí mật AI); code không phải test của tool không import `shared/infrastructure/secrets` (L17); chỉ `JiraCredentials` (`jira-credentials.ts`) gọi `open`. Fixture test của tool nhận kernel từ test (L16 cấm dựng adapter kernel ngoài test).
+- Mất/hỏng khoá chủ làm PAT "cần nhập lại" (`secret_unreadable`, tính khi đọc bằng cách thử `open` như 067), liên kết định danh giữ. Từ chối sớm (token sai dạng, liên kết không khớp) không tạo khoá chủ.
 
 ## Hệ quả
 - Tool dùng niêm phong qua `shared/ports` (đúng ADR-0028), không import `ai-secrets`; luật L1/L3 sẵn có giữ ranh giới, thêm luật kiểm port/adapter chỉ ở kernel.

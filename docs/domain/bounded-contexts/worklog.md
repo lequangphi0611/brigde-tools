@@ -21,13 +21,14 @@ Phụ thuộc: không import `tools/translator`, `contexts/` gốc (Identity & A
 ## Event
 Không có (088).
 
-## Model (089, spec `docs/features/089-jira-pat-identity-link/spec.md`, chờ implement)
+## Model (089, spec `docs/features/089-jira-pat-identity-link/spec.md`)
 - `JiraPat` (VO, `parseJiraPat`): 8–512 ký tự ASCII nhìn thấy sau trim; dạng che `maskJiraPat` = `…` + 4 ký tự cuối (≥ 16 ký tự). Niêm phong qua `SecretCipher` của kernel, ngữ cảnh `{ kind: { namespace: "jira", field: "pat" }, subject: "user:<id>" }`.
 - `JiraIdentity` (từ `JiraGateway.whoAmI`, `GET /rest/api/2/myself` Bearer PAT): `{ key, name, displayName | null }`.
 - `JiraIdentityLink`: `{ userId, jiraKey, jiraName, displayName, linkedAt, refreshedAt }`; tạo ở lần lưu PAT đầu thành công (`decideIdentityLink`: `create` / `keep` / `mismatch` / `linked_elsewhere`).
 - `JiraConnection` (theo người, tính khi đọc, `connectionStateOf`): `not_connected` / `connected` / `needs_reentry` với lý do `url_changed` → `secret_unreadable` → `jira_rejected` → `identity_changed`. PAT lưu kèm địa chỉ Jira lúc lưu.
-- Use case: `GetJiraConnection`, `SaveJiraToken` (route `self`), `DeleteJiraToken` (`self`), `CheckJiraConnection` (`self`), `ListJiraLinks` (admin, `read` + `adminOnly`), `RemoveJiraLink` (admin, `write`). Dịch vụ `JiraCredentials` (`forUser`, `reportUnauthorized`, `reportIdentity`) cho mọi lời gọi Jira bằng PAT (090, 096).
-- Port: `JiraConnectionRepository` (bảng `worklog_jira_link`, `worklog_jira_pat`, migration 0020), `AppAccountNames` (tên tài khoản app cho danh sách liên kết; composition root cài bằng `ListAccounts` của Identity). Bí mật qua `SecretCipher` nhận ở constructor.
+- Use case: `GetJiraConnection`, `SaveJiraToken` (route `self`), `DeleteJiraToken` (`self`), `CheckJiraConnection` (`self`), `ListJiraLinks` (admin, `read` + `adminOnly`), `RemoveJiraLink` (admin, `write`). Dịch vụ `JiraCredentials` cho mọi lời gọi Jira bằng PAT (090, 096): `forUser(userId)` trả `{ userId, baseUrl, token, link, patRef }` hoặc lý do không dùng được; `reportUnauthorized(credential)` / `reportIdentity(credential, identity)` nhận chính credential đã đọc và chỉ đánh dấu khi PAT trong kho vẫn là `patRef` (không đánh dấu nhầm PAT vừa được thay trong lúc gọi Jira).
+- Port: `JiraConnectionRepository` (bảng `worklog_jira_link`, `worklog_jira_pat`, migration `0020-worklog-jira-connection.sql`), `AppAccountNames` (tên tài khoản app cho danh sách liên kết; composition root cài bằng `ListAccounts` của Identity). Bí mật qua `SecretCipher` nhận ở constructor; ngữ cảnh niêm phong dựng ở `jira-pat-seal.ts`.
+- File: domain `jira-pat.ts`, `jira-identity.ts`, `jira-connection.ts`; application `jira-connection.ts`, `check-jira-connection.ts`, `jira-credentials.ts`, `jira-links.ts`, `jira-pat-seal.ts`, `jira-connection-view.ts`, `jira-connection-repository.port.ts`, `app-account-names.port.ts`; infrastructure `sqlite-jira-connection-repository.ts`, `testing/jira-connection-fixture.ts` (dữ liệu mẫu cho harness e2e). `whoAmI` của `JiraGateway` cài ở `infrastructure/jira-http/http-jira-gateway.ts`.
 
 ## Invariant (089)
 - Một tài khoản app ↔ một `jiraKey` (duy nhất cả hai chiều). Có PAT ⇒ có liên kết và PAT đã được `myself` xác nhận cùng `key`; không lưu PAT khi Jira không xác nhận được.

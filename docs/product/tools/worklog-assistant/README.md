@@ -4,7 +4,7 @@
 
 > Quy ước: file này mô tả **hiện trạng theo màn hình, context, thư mục, lệnh, ADR**. Cập nhật khi thêm hoặc đổi màn hình, context, lệnh, ADR; không ghi theo story, không ghi nhật ký. Lộ trình và story: `docs/product/tools/worklog-assistant/roadmap.md`.
 
-Trạng thái: **có khung tool** (shell, quyền, địa chỉ Jira, cổng Jira kiểm máy chủ). Chưa có PAT, đọc worklog, nháp hay log (các story sau trong lộ trình).
+Trạng thái: **có khung tool và kết nối Jira bằng PAT** (shell, quyền, địa chỉ Jira, cổng Jira kiểm máy chủ, PAT của từng người niêm phong qua kho bí mật dùng chung, liên kết định danh Jira một-một, admin gỡ liên kết). Chưa có đọc worklog, nháp hay log (các story sau trong lộ trình).
 
 ## Tool làm gì
 
@@ -17,14 +17,15 @@ Giúp mỗi người log work hằng ngày lên Jira (Server/DC nội bộ) bằ
 - Đăng nhập, quyền theo tool, member qua LAN: `docs/product/epics/platform.md`.
 - Shell nhiều tool, đăng ký tool, quyền route: ADR-0017 (`docs/architecture/adr/0017-web-multi-tool-shell-router-feature-structure.md`).
 - Cấu trúc thư mục và luật import: ADR-0028 (`docs/architecture/adr/0028-per-tool-structure-backend-and-docs.md`).
-- Cổng Jira (REST v2, tập endpoint cố định, khoá origin): ADR-0044 (`docs/architecture/adr/0044-jira-gateway-rest-v2.md`).
+- Cổng Jira (REST v2, tập endpoint cố định, khoá origin; `myself` bằng PAT, gắn PAT với địa chỉ): ADR-0044 (`docs/architecture/adr/0044-jira-gateway-rest-v2.md`).
+- Kernel bí mật dùng chung (niêm phong PAT, một khoá chủ): ADR-0043 (`docs/architecture/adr/0043-shared-secret-cipher-kernel.md`).
 
 ## Quyền
 
 - Tool cấp **không theo project**: danh mục backend `GRANTABLE_TOOLS` có `{ id: "worklog-assistant", scope: "none" }` (`apps/app/src/server/tool-catalog.ts`). Phiên (`GET /api/session`) liệt kê `{ tool: "worklog-assistant" }` không có `projects`.
 - Admin cấp qua **Link mời** và **Thành viên** ở khu Quản trị: mỗi tool `scope: "none"` có một ô chọn "Cho dùng <tên tool>" (`invite-tool-option`, `member-access-tool-option`); lựa chọn là `true` trong `Selection`, thân gửi `{ tool }` không `projects` (`apps/app/web/src/app/admin/invites/invite-logic.ts`, `apps/app/web/src/app/admin/members/member-logic.ts`). Dòng quyền in đúng tên tool.
 - Trang mặc định: người không thấy Issue Translator nhưng thấy tool này mở `/` (kể cả ngay sau đăng nhập hoặc nhận lời mời) được chuyển tới `/worklog-assistant` (`defaultLanding` ở `apps/app/web/src/app/identity/tool-access.ts`, guard ở `apps/app/web/src/app/identity/root-guard.ts`).
-- Mọi thao tác ghi ở tool hiện là `write` (chỉ admin). Thao tác ghi của member sau này phải là `self` (ADR-0031).
+- Thao tác ghi trên kết nối Jira của chính mình (lưu, xoá, kiểm tra token) là `self`: member được cấp tool làm được, chỉ trên tài khoản của chính mình (người dùng hiện tại lấy từ phiên, thân request không nhận `userId`). Thao tác của admin (địa chỉ Jira, gỡ liên kết) là `write`; đọc danh sách liên kết là `read` + `adminOnly` (ADR-0031).
 
 ## Màn hình
 
@@ -33,7 +34,11 @@ Route web khai báo ở `apps/app/web/src/tools/worklog-assistant/routes.ts`; ba
 | Route | Feature web | API | Use case | Spec | E2E |
 |---|---|---|---|---|---|
 | `/worklog-assistant` "Kết nối Jira": lời dẫn + trạng thái địa chỉ Jira (chưa đặt / đã có), admin có link tới Cài đặt Jira; tải lại khi quay lại cửa sổ | `features/home` | `GET /api/worklog-assistant/setup` (`read`, chỉ `{ jira: { configured } }`, không trả địa chỉ) | `GetJiraSetup` | `docs/features/088-worklog-tool-shell/spec.md` | `e2e/specs/088-worklog-tool-shell.spec.ts` |
-| `/worklog-assistant/admin` "Cài đặt Jira", **chỉ admin** (`requireAdminPage`, mục nav `adminOnly`): lưu/thay địa chỉ Jira, cảnh báo http, nút Kiểm tra (gọi `serverInfo` với địa chỉ trong ô, không lưu gì) | `features/jira-settings` | `GET /api/worklog-assistant/admin/jira` (`read`, `adminOnly`), `PUT /api/worklog-assistant/admin/jira` (`write`), `POST /api/worklog-assistant/admin/jira/check` (`write`; kết quả luôn 200 + `result`; `400 invalid_jira_url`, `409 jira_url_not_set`) | `GetJiraSetup`, `SetJiraBaseUrl`, `CheckJiraServer` | `docs/features/088-worklog-tool-shell/spec.md` | `e2e/specs/088-worklog-tool-shell.spec.ts` |
+| `/worklog-assistant`, đã đặt địa chỉ: khối "Kết nối Jira của bạn" (`worklog-jira-connection`) cho mọi người dùng được cấp tool, kể cả admin: chưa kết nối / đã kết nối (dạng che, tên Jira, lưu lúc, liên kết từ) / cần nhập lại (Notice theo lý do); form token `type="password"` (không điền sẵn, xoá sau khi lưu thành công), Kiểm tra kết nối, Xoá token có hộp xác nhận. Mở trang không gọi Jira | `features/jira-connection` (gắn vào `features/home`) | `GET /api/worklog-assistant/connection` (`read`; `409 jira_url_not_set`), `PUT …/connection` (`self`, `{ token }`; 400/409/422/500 theo mã), `DELETE …/connection` (`self`, giữ liên kết), `POST …/connection/check` (`self`; 200 `{ result, connection }`, `409 not_connected`/`needs_reentry`/`jira_url_not_set` không gọi Jira) | `GetJiraConnection`, `SaveJiraToken`, `DeleteJiraToken`, `CheckJiraConnection` | `docs/features/089-jira-pat-identity-link/spec.md` | `e2e/specs/089-jira-pat-identity-link.spec.ts` |
+| `/worklog-assistant/admin` "Cài đặt Jira", **chỉ admin** (`requireAdminPage`, mục nav `adminOnly`): lưu/thay địa chỉ Jira, cảnh báo http, câu gợi ý tĩnh "đổi địa chỉ thì mọi người phải nhập lại token", nút Kiểm tra (gọi `serverInfo` với địa chỉ trong ô, không lưu gì) | `features/jira-settings` | `GET /api/worklog-assistant/admin/jira` (`read`, `adminOnly`), `PUT /api/worklog-assistant/admin/jira` (`write`), `POST /api/worklog-assistant/admin/jira/check` (`write`; kết quả luôn 200 + `result`; `400 invalid_jira_url`, `409 jira_url_not_set`) | `GetJiraSetup`, `SetJiraBaseUrl`, `CheckJiraServer` | `docs/features/088-worklog-tool-shell/spec.md` | `e2e/specs/088-worklog-tool-shell.spec.ts` |
+| `/worklog-assistant/admin`, khối "Liên kết Jira của thành viên" (`worklog-jira-links`): bảng tài khoản app, tên Jira, liên kết từ, trạng thái token (Đã kết nối / Cần nhập lại / Chưa có token), nút Gỡ liên kết + hộp xác nhận (xoá luôn token của người đó) | `features/jira-settings` | `GET /api/worklog-assistant/admin/links` (`read`, `adminOnly`), `DELETE …/admin/links/:userId` (`write`; 200 `{ links }`, `404 link_not_found`) | `ListJiraLinks`, `RemoveJiraLink` | `docs/features/089-jira-pat-identity-link/spec.md` | `e2e/specs/089-jira-pat-identity-link.spec.ts` |
+
+Mọi route kết nối và liên kết trả `Cache-Control: no-store`, thân zod strict (trường thừa → `400 invalid_input`). Không response, lỗi, log hay trang nào chứa token, khoá/username Jira hay địa chỉ Jira (trang Cài đặt Jira của admin vẫn hiện địa chỉ như 088). Token phía web chỉ nằm trong state của ô nhập và thân `PUT`: không vào URL, query key, biến mutation, log hay `localStorage`.
 
 Copy UI ghi trong spec đã duyệt: đổi copy là đổi hành vi đã duyệt. Không có chủ đề đẩy (SSE) cho tool ở hiện tại.
 
@@ -41,30 +46,33 @@ Copy UI ghi trong spec đã duyệt: đổi copy là đổi hành vi đã duyệ
 
 | Context | Doc | Code | Ghi chú |
 |---|---|---|---|
-| Worklog | `docs/domain/bounded-contexts/worklog.md` | `apps/app/src/tools/worklog-assistant/contexts/worklog` | Địa chỉ Jira (`parseJiraBaseUrl`, `SettingStore` khoá `worklog.jiraBaseUrl`), kiểm máy chủ Jira (`patSupportOf`, `jiraServerCheckOf`), dòng `[jira]` |
+| Worklog | `docs/domain/bounded-contexts/worklog.md` | `apps/app/src/tools/worklog-assistant/contexts/worklog` | Địa chỉ Jira (`parseJiraBaseUrl`, `SettingStore` khoá `worklog.jiraBaseUrl`), kiểm máy chủ Jira (`patSupportOf`, `jiraServerCheckOf`); Jira PAT theo người (`parseJiraPat`, `maskJiraPat`, niêm phong `jira`/`pat`/`user:<id>`), liên kết định danh Jira một-một theo `key` (`decideIdentityLink`), trạng thái kết nối (`connectionStateOf`), `JiraCredentials` (lối duy nhất lấy PAT cho story sau); migration `0020-worklog-jira-connection.sql` (bảng `worklog_jira_link`, `worklog_jira_pat`); dòng `[jira]` |
 
 ## Thư mục code
 
-- Web: `apps/app/web/src/tools/worklog-assistant/{tool.ts,routes.ts,features/home,features/jira-settings}`; một dòng ở `apps/app/web/src/app/tool-registry.ts`, nối route ở `apps/app/web/src/app/router.tsx`. Icon `IconClock`, `IconPlug`, `IconSliders` ở `apps/app/web/src/shared/ui/Icons.tsx`.
-- Backend: `apps/app/src/tools/worklog-assistant/contexts/worklog/{domain,application,infrastructure}`, `http/worklog-assistant-api.ts`, `shared/ports/jira-gateway.port.ts` (port + kiểu kết quả dùng chung trong tool), `shared/ports/testing/jira-gateway.contract.ts`, `test-harness/{fake-jira-gateway.ts,routes.ts}`.
-- Luật import (L17 ở `apps/app/src/architecture.test.ts`): không import `tools/translator`, `contexts/` gốc, `test-harness/` gốc, `@app/ai-core`, `@anthropic-ai/sdk`; `JiraGateway` chỉ khai ở `shared/ports/`; `HttpJiraGateway` chỉ dựng ở `composition-root.ts`. Web: không import `tools/translator` hay `app/`.
+- Web: `apps/app/web/src/tools/worklog-assistant/{tool.ts,routes.ts,features/home,features/jira-connection,features/jira-settings}`; một dòng ở `apps/app/web/src/app/tool-registry.ts`, nối route ở `apps/app/web/src/app/router.tsx`. Icon `IconClock`, `IconPlug`, `IconSliders` ở `apps/app/web/src/shared/ui/Icons.tsx`.
+- Backend: `apps/app/src/tools/worklog-assistant/contexts/worklog/{domain,application,infrastructure}`, `http/worklog-assistant-api.ts`, `shared/ports/jira-gateway.port.ts` (port + kiểu kết quả dùng chung trong tool), `shared/ports/testing/jira-gateway.contract.ts`, `test-harness/{fake-jira-gateway.ts,routes.ts}`. Kết nối Jira: `contexts/worklog/application/{jira-connection.ts,check-jira-connection.ts,jira-credentials.ts,jira-links.ts,jira-pat-seal.ts,jira-connection-view.ts,jira-connection-repository.port.ts,app-account-names.port.ts}`, `contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts`, fixture test `contexts/worklog/infrastructure/testing/jira-connection-fixture.ts`. `AppAccountNames` (tên tài khoản app cho danh sách liên kết) cài ở `apps/app/src/composition-root.ts` bằng `ListAccounts` của Identity; `SecretCipher` là `Deps.secrets.cipher` dùng chung.
+- Luật import (L17 ở `apps/app/src/architecture.test.ts`): không import `tools/translator`, `contexts/` gốc, `test-harness/` gốc, `@app/ai-core`, `@anthropic-ai/sdk`; code không phải test không import `shared/infrastructure/secrets`; `JiraGateway` chỉ khai ở `shared/ports/`; `HttpJiraGateway` chỉ dựng ở `composition-root.ts`; `JiraConnectionRepository`/`AppAccountNames` chỉ khai ở application Worklog, repository chỉ cài bởi `SqliteJiraConnectionRepository`; chỉ `jira-credentials.ts` gọi `cipher.open`; `.whoAmI(` trong application chỉ ở `jira-connection.ts` (token vừa dán) và `check-jira-connection.ts` (PAT đã lưu, qua `JiraCredentials.forUser`). Web: không import `tools/translator` hay `app/`.
 
 ## Hệ ngoài và adapter
 
 | Hệ ngoài | Port | Adapter thật | ADR |
 |---|---|---|---|
-| Jira Server/DC (địa chỉ do admin đặt) | `JiraGateway.checkServer` (`GET /rest/api/2/serverInfo`, không xác thực) | `HttpJiraGateway` ở `apps/app/src/tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/` (`fetch`, `redirect: "manual"`, không retry, timeout 10 giây, thân tối đa 64 KiB, không cookie/`Authorization`; bộ phân loại lỗi mạng riêng của tool) | 0044 |
+| Jira Server/DC (địa chỉ do admin đặt) | `JiraGateway.checkServer` (`GET /rest/api/2/serverInfo`, không xác thực); `JiraGateway.whoAmI` (`GET /rest/api/2/myself`, `Authorization: Bearer <PAT>`) | `HttpJiraGateway` ở `apps/app/src/tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/` (`fetch`, `redirect: "manual"`, không retry, timeout 10 giây, thân tối đa 64 KiB, không cookie; chỉ `whoAmI` gửi `Authorization`; bộ phân loại lỗi mạng riêng của tool) | 0044 |
+| Kho bí mật dùng chung (khoá chủ của app) | `SecretCipher` (`shared/ports/secret-cipher.port.ts`), ngữ cảnh `{ kind: { namespace: "jira", field: "pat" }, subject: "user:<id>" }` | `AesGcmSecretCipher` (`Deps.secrets`, dựng một lần ở composition root) | 0043 |
+
+PAT chỉ được gửi tới địa chỉ Jira đã gắn lúc lưu và chỉ khi địa chỉ đó bằng địa chỉ hiện tại; đổi địa chỉ, mất khoá chủ, Jira trả 401 hay `myself` trả tài khoản khác đều chuyển PAT sang "cần nhập lại" và không gửi lại tới khi người dùng lưu token mới.
 
 CA nội bộ qua `NODE_EXTRA_CA_CERTS` (như mọi lời gọi khác của app); proxy HTTP không được hỗ trợ.
 
 ## E2E và harness
 
-- Harness fake (`APP_ADAPTERS=fake`): `FakeJiraGateway`; `POST /__test__/worklog-assistant/jira` đặt kịch bản (`serverInfo` / `status` / `redirect` / `notJira` / `unreachable`), `GET /__test__/worklog-assistant/jira` đọc `{ calls }`; `POST /__test__/reset` xoá địa chỉ Jira, kịch bản về mặc định (`9.12.0`, Server), bộ đếm 0. Hợp đồng: `docs/architecture/testing-harness.md`. Fixture: `setJiraServer`, `jiraCalls` ở `e2e/support/harness.ts`.
-- Spec e2e đã khoá: `e2e/specs/088-worklog-tool-shell.spec.ts`; liên quan khu Quản trị và shell: 030, 049 (sidebar admin ở cửa sổ 720px), 058/059/033/063.
+- Harness fake (`APP_ADAPTERS=fake`): `FakeJiraGateway`; `POST /__test__/worklog-assistant/jira` đặt kịch bản `serverInfo` (`serverInfo` / `status` / `redirect` / `notJira` / `unreachable`); `POST /__test__/worklog-assistant/jira/myself` đặt phản hồi `myself` cho một token (`user` / `status` / `redirect` / `notJira` / `unreachable`; token lạ → 401); `GET /__test__/worklog-assistant/jira` đọc `{ calls, myselfCalls }`; khoá chủ dùng chung qua `POST /__test__/ai-secrets/master-key` (mất khoá → mọi PAT "cần nhập lại"); `POST /__test__/reset` xoá địa chỉ Jira và hai bảng kết nối, kịch bản về mặc định (`9.12.0`, Server), bảng token rỗng, bộ đếm 0. Hợp đồng: `docs/architecture/testing-harness.md`. Fixture: `setJiraServer`, `jiraCalls`, `setJiraMyself`, `jiraMyselfCalls`, `setAiMasterKey` ở `e2e/support/harness.ts`. Token trong e2e luôn là chuỗi giả.
+- Spec e2e đã khoá: `e2e/specs/088-worklog-tool-shell.spec.ts`, `e2e/specs/089-jira-pat-identity-link.spec.ts`; liên quan khu Quản trị và shell: 030, 049 (sidebar admin ở cửa sổ 720px, không thêm mục sidebar), 058/059/033/063.
 
 ## Lệnh riêng
 
-Chưa có. Kiểm Jira trên máy công ty bằng nút **Kiểm tra** ở trang Cài đặt Jira; log `[jira]` (`docs/operations/README.md`, mục "Dòng trạng thái trong log").
+Chưa có. Kiểm Jira trên máy công ty bằng nút **Kiểm tra** ở trang Cài đặt Jira (máy chủ) và **Kiểm tra kết nối** ở trang tool (PAT của chính mình); log `[jira]` (`docs/operations/README.md`, mục "Dòng trạng thái trong log").
 
 ## Luật riêng của tool (đã chốt ở vision)
 
