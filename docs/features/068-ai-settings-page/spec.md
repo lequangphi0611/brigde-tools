@@ -114,7 +114,7 @@ type AiConnectionCheck =
 - Ba khối: **Base URL** (trạng thái: Chưa đặt / dạng che + dấu vân 8 hex + "cập nhật lúc" / Cần nhập lại; ô nhập để đặt hoặc thay, không bao giờ điền sẵn URL), **Key của app** (Chưa có / dạng che + model + kiểu header + "cập nhật lúc" / Cần nhập lại; ô token kiểu password, `autocomplete="off"`, xoá trống sau khi lưu; ô model gõ tự do + gợi ý từ gateway; kiểu header Bearer/`x-api-key`, mặc định Bearer; Thay; Xoá có hộp xác nhận dùng primitive 063), **Kiểm thử kết nối** (nút + kết quả theo mã D-3; `modelListed=false` là cảnh báo, không phải lỗi).
 - Nút "Lấy danh sách model" trong khối Key: dùng token đang gõ nếu có, không thì key đã lưu; cần base URL đã lưu (chưa có → hướng dẫn đặt base URL trước, không gọi).
 - Câu giới hạn bảo mật hiện thường trực trên trang (không ẩn sau tooltip).
-- Thông báo cho mỗi lý do của `invalid_base_url` (9 lý do 067 D-3), `invalid_token`, `invalid_model`, `token_required`, `secret_store_unavailable`, và mỗi `result` của D-3 (`unreachable` theo `reason`: gợi ý ngắn cho TLS/CA nội bộ, DNS/VPN, proxy/timeout; không in giá trị biến môi trường).
+- Thông báo cho mỗi lý do của `invalid_base_url` (8 lý do của `parseAiBaseUrl`), `invalid_token`, `invalid_model`, `token_required`, `secret_store_unavailable`, và mỗi `result` của D-3 (`unreachable` theo `reason`: gợi ý ngắn cho TLS/CA nội bộ, DNS/VPN, proxy/timeout; không in giá trị biến môi trường).
 - Trạng thái tải, lỗi tải trang, nút bận khi đang kiểm thử (tối đa 15 giây), 720px.
 - `data-testid` đề xuất (chốt ở design): `nav-admin-ai-settings`, `ai-base-url-state`, `ai-base-url-masked`, `ai-base-url-fingerprint`, `ai-base-url-input`, `ai-base-url-save`, `ai-base-url-error`, `ai-key-state`, `ai-key-masked`, `ai-key-model`, `ai-key-auth-header`, `ai-key-token-input`, `ai-key-model-input`, `ai-key-model-suggestions`, `ai-key-fetch-models`, `ai-key-models-message`, `ai-key-save`, `ai-key-error`, `ai-key-delete`, `ai-key-delete-confirm`, `ai-check-run`, `ai-check-result`, `ai-settings-limitation`, `ai-settings-reentry`.
 
@@ -140,7 +140,7 @@ Scenario: AC-3 Base URL không hợp lệ bị từ chối kèm lý do, giá tr�
   When admin lưu lần lượt "http://litellm.corp-test.local", "https://litellm.corp-test.local/v1", "https://u:p@litellm.corp-test.local"
   Then mỗi lần hiện thông báo lỗi riêng cho lý do not_https, v1_suffix, has_credentials (ba thông báo khác nhau)
   And khối base URL vẫn hiện "https://li…al"
-  # đủ 9 lý do của 067 D-3 → unit (bảng copy)
+  # đủ 8 lý do của 067 D-3 → unit (bảng copy)
 
 Scenario: AC-4 Lưu key lần đầu với model gõ tay tên tuỳ ý
   Given base URL đã đặt
@@ -285,7 +285,7 @@ Scenario: AC-20 Bảng kiểm Windows (tay, máy công ty, LiteLLM thật)
 |---|---|---|
 | AC-1 | e2e | `e2e/specs/068-ai-settings-page.spec.ts` |
 | AC-2 | e2e | e2e ở trên |
-| AC-3 | e2e (3 lý do) + unit (bảng copy đủ 9 lý do) | e2e ở trên; `apps/app/web/src/app/admin/ai-settings/ai-settings-logic.test.ts` |
+| AC-3 | e2e (3 lý do) + unit (bảng copy đủ 8 lý do) | e2e ở trên; `apps/app/web/src/app/admin/ai-settings/ai-settings-logic.test.ts` |
 | AC-4 | e2e | e2e ở trên |
 | AC-5 | e2e + unit (copy) | e2e ở trên; `ai-settings-logic.test.ts` |
 | AC-6 | e2e + unit (`gatewayModelSuggestions`) | e2e ở trên; `apps/app/src/contexts/ai-secrets/domain/ai-connection.test.ts` |
@@ -314,7 +314,78 @@ Chủ đề đẩy `admin.aiSettings` (D-7): khoá bằng unit `apps/app/src/ser
 - ADR cần viết: **không** (nới luật hẹp, đảo lại dễ: một adapter; ghi lý do ở bounded context). Nếu orchestrator muốn ghi chính thức thì bổ sung mục "Ghi nhận" vào ADR-0040.
 
 ## UI (nếu có)
-_(Để trống, chờ bước design. Đầu vào cho designer: D-8.)_
+_(GATE 2 duyệt 2026-12-11 bởi orchestrator theo uỷ quyền campaign.)_
+
+- **Canvas:** https://claude.ai/artifact/G7YfjZwQKHSEmJZTZwNnKi ("068 Cài đặt AI", 19 artboard; artboard `<url>#artboard-<tên>`). Dữ liệu mẫu trung tính (`https://litellm.example`, `sk-…WXYZ`, `team-default`).
+- **Artboard:** Main, Unconfigured (AC-1), Reentry (AC-14), Dark, Narrow720; BaseUrlError, KeyError, ModelsFetching, ModelSuggestions (AC-6), ModelSuggestionsFailed, ModelSuggestionsNoBaseUrl (AC-7), DeleteConfirm (AC-13); CheckRunning, CheckOk (AC-8), CheckModelWarning (AC-9), CheckFailed401, CheckFailedTls (AC-10), Loading, LoadError.
+
+### Bố cục
+- Shell như các trang Quản trị: sidebar, `PageLayout`, `TopbarTitle` "Cài đặt AI". Mục sidebar thứ ba "Cài đặt AI" (icon nét mới `IconKey`), `aria-current="page"`. Route `/admin/ai-settings`; `/admin` vẫn mở Link mời.
+- Thân trang `max-width: 880px`, cột dọc, khoảng cách `--space-6`. Thứ tự: dòng giới thiệu (`t-meta`, `--ink-muted`) → Notice "Cần nhập lại" (chỉ khi có) → Notice giới hạn (luôn hiện) → khối Base URL → khối Key → khối Kiểm thử.
+- Mỗi khối là thẻ viền 1px `--border`, `--radius-lg`, padding `--space-4` (như StatusSection). Đầu khối: `h2` `.t-title-section` + StatusBadge có chữ: `ok` (Đã đặt / Đã lưu), `neutral` (Chưa đặt / Chưa có), `warning` (Cần nhập lại). Thông tin đã lưu: `dl` lưới hai cột, giá trị che `--font-mono`.
+- Form `max-width: 560px`; ô nhập 36px, viền `--border-strong`; lỗi: `aria-invalid`, viền `--status-failed`, câu lỗi `t-meta` màu `--status-failed`, `role="alert"`.
+- Base URL: ô `type="url"`, không bao giờ điền sẵn; nút primary "Lưu base URL". Khi `needs_reentry` không có dạng che (API 067 không trả).
+- Key: nút secondary "Xoá key" ở đầu khối, chỉ khi `set`/`needs_reentry` (`Button` không có biến thể danger). Ô token `type="password"`, `autocomplete="off"`, luôn trống. Ô model điền sẵn model đang lưu (giữ token khi chỉ đổi model, AC-12); nút secondary "Lấy danh sách model" cùng hàng. Gợi ý là danh sách nút luôn mở dưới ô model (không dùng `datalist`, không lọc theo chữ đang gõ), khung `--border`, cao tối đa 196px cuộn; mỗi mục `button` `--font-mono` 28px, `aria-pressed` khi khớp nguyên văn; mục chọn nền `--ai-soft`, chữ `--ai`, dấu ✓. Kiểu header: `fieldset` radio nhỏ luôn hiện cuối form, mặc định Bearer, khi có key chọn sẵn giá trị đang lưu. Model trống không chặn nút Lưu: server trả `invalid_model`.
+- Kiểm thử: mô tả + nút primary "Kiểm thử". Kết quả là Notice: `success` (✓) cho ok, `warning` cho model không có trong danh sách, `error` cho thất bại, `default` cho chưa đủ cấu hình. Chưa đủ cấu hình (AC-11, AC-14): nút bị vô hiệu, một lý do hiện ngay trong `ai-check-result` (base URL trước, key sau), `aria-describedby` trỏ tới. Bận: `disabled` + `aria-busy`, chữ "Đang kiểm thử…" + "Tối đa 15 giây." (không thêm spinner mới).
+- Hộp xác nhận xoá: primitive `Dialog` 480px, nền `--scrim`, focus ban đầu ở "Huỷ" (mẫu LockConfirm).
+- Dưới 900px: sidebar thành thanh ngang như hiện tại, padding `--space-4`. Dưới 600px: hàng ô model + nút xuống dòng, `dl` một cột.
+- Không có thông báo "Đã lưu" riêng: badge và thông tin đã lưu tự cập nhật. Theme theo `prefers-color-scheme`.
+
+### Copy chính xác
+**Trang:** tiêu đề "Cài đặt AI"; giới thiệu "Base URL và key của app dùng để gọi model qua LiteLLM."; giới hạn: tiêu đề "Giới hạn của việc mã hoá", nội dung "Key và base URL được mã hoá khi lưu và chỉ hiện lại ở dạng che. Nhưng server phải giải mã được key để gọi LiteLLM, nên người kiểm soát máy chủ (admin máy chủ, tiến trình chạy cùng user Windows) vẫn lấy được key. Mã hoá khi lưu cũng không bảo vệ key lúc gửi qua HTTP trong mạng LAN."; cần nhập lại: tiêu đề "Cần nhập lại base URL và key" (hoặc "Cần nhập lại base URL" / "Cần nhập lại key"), nội dung "App không giải mã được giá trị đã lưu vì khoá chủ đã mất hoặc không khớp. Nhập lại ở các khối bên dưới; kiểm thử và gọi model chỉ chạy lại sau khi nhập lại."; đang tải "Đang tải cài đặt AI…"; lỗi tải "Không tải được cài đặt AI" / "Kiểm tra app còn chạy rồi thử lại." / nút "Thử lại".
+
+**Khối Base URL:** tiêu đề "Base URL của LiteLLM"; trạng thái "Chưa đặt" / "Đã đặt" / "Cần nhập lại"; nhãn "Địa chỉ", "Dấu vân" (kèm " · so với dòng env hash= của litellm-check"), "Cập nhật"; khi cần nhập lại Địa chỉ ghi "Không đọc được, cần nhập lại". Nhãn ô "Base URL" / "Base URL mới" / "Nhập lại base URL"; placeholder "https://litellm.example"; gợi ý "Địa chỉ gốc https của LiteLLM, không có /v1 ở cuối (app tự thêm). Vì bảo mật, ô không điền sẵn địa chỉ đã lưu."; nút "Lưu base URL" / "Đang lưu…". Lỗi theo `reason` (8 lý do của `parseAiBaseUrl`):
+
+| reason | Câu |
+|---|---|
+| `empty` | Nhập base URL. |
+| `too_long` | Base URL dài quá 2048 ký tự. |
+| `has_query` | Base URL không được có phần ?… (query). |
+| `has_fragment` | Base URL không được có phần #… |
+| `not_absolute` | Base URL phải là địa chỉ đầy đủ, vd. https://litellm.example. |
+| `not_https` | Base URL phải dùng https://. |
+| `has_credentials` | Base URL không được chứa tên đăng nhập hay mật khẩu (dạng https://user:pass@…). |
+| `v1_suffix` | Bỏ /v1 ở cuối: app tự thêm /v1/… khi gọi LiteLLM. |
+| `secret_store_unavailable` | Không ghi được kho bí mật (đĩa hoặc quyền thư mục). Xem log [ai-secrets] rồi thử lại. |
+| khác | Không lưu được base URL, hãy thử lại. |
+
+**Khối Key:** tiêu đề "Key của app"; trạng thái "Chưa có" / "Đã lưu" / "Cần nhập lại"; mô tả "Virtual key LiteLLM mà app dùng khi gọi model, kèm model của key."; nhãn "Key", "Model", "Kiểu header" (giá trị "Bearer" / "x-api-key"), "Cập nhật"; khi cần nhập lại sau Key thêm " · không giải mã được, cần nhập lại". Nhãn ô token "Key" / "Key mới" / "Nhập lại key"; gợi ý: chưa có "Dán virtual key LiteLLM (thường bắt đầu bằng sk-). Sau khi lưu, ô được xoá trống."; đã lưu "Để trống để giữ key đang lưu, chỉ đổi model hoặc kiểu header."; cần nhập lại "Key đã lưu không giải mã được nữa, cần dán lại key.". Ô model: nhãn "Model", placeholder "vd. claude-sonnet-4-5", gợi ý "Gõ tên model hoặc alias của key. “Lấy danh sách model” dùng key đang nhập ở trên, nếu trống thì dùng key đã lưu.". Nút "Lấy danh sách model" / "Đang lấy…"; tên truy cập danh sách "Model LiteLLM trả về". Kiểu header: legend "Kiểu header xác thực", lựa chọn "Bearer (Authorization)" / "x-api-key", gợi ý "Mặc định Bearer. Chỉ đổi khi LiteLLM của bạn yêu cầu x-api-key.". Nút "Lưu key" / "Đang lưu…".
+
+Lỗi lưu: `invalid_token` "Key không hợp lệ: cần 8–512 ký tự ASCII in được, không có khoảng trắng."; `invalid_model` "Nhập model (1–200 ký tự, không có ký tự điều khiển)."; `token_required` "Nhập key để lưu." (chưa có) / "Key cần nhập lại: dán key rồi lưu." (cần nhập lại); `secret_store_unavailable` như khối Base URL; khác "Không lưu được key, hãy thử lại.".
+
+Thông báo gợi ý model (`ai-key-models-message`): ok có model "LiteLLM trả về {n} model. Chọn một model hoặc gõ tên khác."; ok bị cắt "LiteLLM trả về hơn 500 model; chỉ hiện 500 model đầu theo thứ tự chữ. Gõ tên nếu không thấy model cần dùng."; ok 0 model "LiteLLM không trả model nào cho key này. Gõ tên model rồi lưu."; `base_url_not_set` "Cần đặt base URL trước khi lấy danh sách model."; `base_url_needs_reentry` "Base URL cần nhập lại trước khi lấy danh sách model."; `key_not_set` "Nhập key ở ô trên để lấy danh sách model."; `key_needs_reentry` "Key đã lưu cần nhập lại: dán key ở ô trên để lấy danh sách model."; thất bại: chữ đậm "Không lấy được danh sách model: {tiêu đề kết quả, viết thường đầu câu}." rồi nội dung kết quả (vd. "**Không lấy được danh sách model: key bị từ chối (401).** LiteLLM không nhận key này. Kiểm tra key còn hạn và đúng."); `invalid_token` dùng câu lỗi `invalid_token`; app không phản hồi "Không lấy được danh sách model: app không phản hồi. Thử lại.".
+
+**Hộp xác nhận xoá:** tiêu đề "Xoá key của app?"; nội dung "Sau khi xoá, app không gọi được LiteLLM bằng key này nữa cho tới khi lưu key mới. Base URL vẫn giữ. Không hoàn tác được: muốn dùng lại phải dán lại key."; nút "Xoá key" / "Huỷ".
+
+**Khối Kiểm thử:** tiêu đề "Kiểm thử kết nối"; mô tả "Gọi danh sách model của LiteLLM (GET /v1/models) bằng base URL và key đã lưu. Không tốn token, không lưu kết quả."; nút "Kiểm thử" / "Đang kiểm thử…" + "Tối đa 15 giây."; mọi kết quả từ gateway kết thúc bằng "Kiểm thử lúc HH:mm.".
+
+| Kết quả | Tiêu đề | Nội dung |
+|---|---|---|
+| ok, có model của key | Kết nối được | LiteLLM trả về {n} model, có model của key ({model}). (bị cắt: "hơn 500 model") |
+| ok, không có model của key | Kết nối được, nhưng model của key không có trong danh sách | LiteLLM trả về {n} model, không có {model}. Lần gọi model có thể bị từ chối (403): kiểm tra tên model ở khối Key của app. (n = 0: "LiteLLM không trả về model nào cho key này. Lần gọi model có thể bị từ chối (403): kiểm tra quyền của key với người quản lý LiteLLM.") |
+| `key_rejected` | Key bị từ chối (401) | LiteLLM không nhận key này. Kiểm tra key còn hạn và đúng, rồi lưu lại ở khối Key của app. |
+| `access_denied` | Không có quyền (403) | LiteLLM nhận key nhưng không cho xem danh sách model. Hỏi người quản lý LiteLLM về quyền của key. |
+| `not_found` | Không tìm thấy API của LiteLLM ({status}) | Base URL có thể sai đường dẫn hoặc không phải LiteLLM. Kiểm tra lại địa chỉ gốc. |
+| `rate_limited` | LiteLLM đang giới hạn tần suất (429) | Đợi một lúc rồi kiểm thử lại. |
+| `gateway_error` | LiteLLM trả lỗi (HTTP {status}) | Lỗi phía LiteLLM hoặc proxy. Thử lại sau; nếu vẫn lỗi, báo người quản lý LiteLLM. |
+| `bad_response` | Địa chỉ không trả về danh sách model của LiteLLM | Có phản hồi nhưng sai dạng, có thể bị chuyển hướng sang trang đăng nhập hoặc proxy. Kiểm tra lại base URL. |
+| `unreachable` | Không kết nối được tới LiteLLM | theo `reason` bên dưới, rồi dòng "Chi tiết: chạy pnpm -s litellm-check trên máy chạy app." |
+| app không phản hồi | Không kiểm thử được | App không phản hồi. Kiểm tra app còn chạy rồi thử lại. |
+
+`unreachable` theo `reason`: `tls_untrusted` "Chứng chỉ TLS không được tin cậy (thường do CA nội bộ của công ty). Cấu hình CA cho app bằng NODE_EXTRA_CA_CERTS hoặc kho chứng chỉ hệ thống, khởi động lại app rồi thử lại."; `tls_hostname` "Tên máy trong chứng chỉ TLS không khớp với base URL. Kiểm tra lại base URL."; `tls_expired` "Chứng chỉ TLS của LiteLLM đã hết hạn hoặc chưa có hiệu lực. Báo người quản lý LiteLLM."; `dns` "Không tìm thấy tên máy trong base URL. Kiểm tra VPN và base URL."; `refused` "Máy chủ từ chối kết nối. Kiểm tra cổng trong base URL và LiteLLM còn chạy."; `reset` "Kết nối bị ngắt giữa chừng, thường do proxy hoặc tường lửa. Kiểm tra cấu hình proxy (HTTPS_PROXY) rồi thử lại."; `timeout` "Quá 15 giây không có phản hồi. Kiểm tra VPN và proxy (HTTPS_PROXY, NO_PROXY) rồi thử lại."; `network` "Lỗi mạng không rõ loại. Kiểm tra VPN và proxy rồi thử lại.".
+
+Chưa đủ cấu hình: `base_url_not_set` "Cần đặt base URL trước khi kiểm thử."; `base_url_needs_reentry` "Base URL cần nhập lại trước khi kiểm thử."; `key_not_set` "Cần lưu key của app trước khi kiểm thử."; `key_needs_reentry` "Key cần nhập lại trước khi kiểm thử.".
+
+### data-testid
+- Trang: `admin-ai-settings-page` (`main`), `nav-admin-ai-settings`, `ai-settings-loading`, `ai-settings-error`, `ai-settings-retry`, `ai-settings-limitation`, `ai-settings-reentry`.
+- Base URL: `ai-base-url-block`, `ai-base-url-state` (`data-state` = not_set / set / needs_reentry), `ai-base-url-masked`, `ai-base-url-fingerprint`, `ai-base-url-form`, `ai-base-url-input`, `ai-base-url-save`, `ai-base-url-error` (`data-reason`).
+- Key: `ai-key-block`, `ai-key-state` (`data-state`), `ai-key-masked`, `ai-key-model`, `ai-key-auth-header` (`data-value` = bearer / x-api-key), `ai-key-form`, `ai-key-token-input`, `ai-key-model-input`, `ai-key-auth-header-bearer`, `ai-key-auth-header-x-api-key`, `ai-key-save`, `ai-key-fetch-models`, `ai-key-model-suggestions` (`ul`; mục `button` có `data-model`, `aria-pressed`), `ai-key-models-message` (`role="status"`, `data-result`, `data-tone` = error / warning), `ai-key-error` (`data-error`), `ai-key-delete`, `ai-key-delete-dialog`, `ai-key-delete-confirm`, `ai-key-delete-cancel`.
+- Kiểm thử: `ai-check-block`, `ai-check-run`, `ai-check-result` (`data-result`; `data-status` cho kết quả HTTP; `data-reason` cho unreachable; `data-model-listed` = true / false cho ok).
+
+### Quyết định GATE 2 (orchestrator)
+- Nhận mọi chỗ làm rõ của designer (8 lý do base URL thay vì 9 như D-8 ghi; nút Kiểm thử vô hiệu khi chưa đủ cấu hình; danh sách gợi ý luôn mở, không `datalist`; radio kiểu header luôn hiện).
+- Nhận phần thêm ngoài AC: dòng "Kiểm thử lúc HH:mm", dòng gợi ý `pnpm -s litellm-check`, gợi ý so dấu vân, dòng giới thiệu, `IconKey`, trạng thái tải/lỗi tải trang. **Bỏ spinner** (phần tử mới chưa có trong `shared/ui`).
+- Token: không thiếu.
 
 ## Ngoài phạm vi
 - Một lần gọi ngắn `/v1/messages` để khẳng định model được phép (403) (Câu hỏi 3; đề xuất xét ở 069/072 hoặc story sau).
@@ -357,3 +428,4 @@ Mỗi câu kèm **đề xuất mặc định** (orchestrator có uỷ quyền ch
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst viết spec: 20 AC, 12 câu hỏi mở kèm mặc định, Cần UI: có; thêm thuật ngữ (draft) vào ubiquitous language, ghi port/invariant/luật import (draft) vào `bounded-contexts/ai-secrets.md` và context map; không ADR |
 | GATE 1 | 2026-12-11 | orchestrator duyệt theo uỷ quyền campaign: chọn mặc định cả 12 câu hỏi mở; spec approved |
+| 2 Design + GATE 2 | 2026-12-11 | designer: canvas https://claude.ai/artifact/G7YfjZwQKHSEmJZTZwNnKi (19 artboard); orchestrator duyệt theo uỷ quyền, bỏ spinner; ghi mục UI |
