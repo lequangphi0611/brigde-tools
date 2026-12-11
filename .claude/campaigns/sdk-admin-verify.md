@@ -17,11 +17,11 @@
 | 5 | 069' provider `anthropic-api` | /feature | ✅ | 9e1a675 |
 | 6 | 070 lệnh parity trên bộ mẫu | /feature | ✅ | 0dda176 |
 | 7 | 071 radio "API (LiteLLM)" / "Claude CLI" | /feature | ✅ | 8136cdf |
-| 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | chờ | |
+| 8 | 072 `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM | /feature | đang làm | |
 | 9 | bugfix CSS 063 AC-4 (hàng bảng thành viên ≤ 64px; user đồng ý thêm 2026-12-11) | /bugfix | chờ | |
 
 ## Hẹn kế
-(không có) — 071 xong 2026-12-11 (cỡ M → nghỉ 30 phút; main chat tự hẹn giờ nhắn "làm tiếp"); mục kế: 072. Từ 2026-12-11 09:56Z user cho phép: lúc nghỉ 30 phút giữa story, main chat tự hẹn giờ nhắn thread "làm tiếp", không cần hỏi user.
+(không có) — 072 đang làm từ 2026-12-11 11:27Z (sau nghỉ 30 phút). Từ 2026-12-11 09:56Z user cho phép: lúc nghỉ 30 phút giữa story, main chat tự hẹn giờ nhắn thread "làm tiếp", không cần hỏi user.
 
 ## Cần user xác nhận cuối chiến dịch
 - 066: tool dịch chat nếu dùng `core-translate` ngoài repo thì phải lấy kèm `ai-core`.

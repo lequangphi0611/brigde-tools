@@ -45,3 +45,15 @@ Ghi chú phụ thuộc: domain Operations chỉ `import type` từ `@app/core-tr
   - Ngoại lệ có chủ đích của "không dò trạng thái bằng `instance.lock`": deploy/rollback giữ `instance.lock` của `dataDir` **sau khi đã dừng app**, chỉ trong lúc sao lưu/khôi phục, nhả trước khi chạy task.
   - Không bao giờ xoá release hiện hành hay bản trước; `deploy.json` hợp lệ chỉ khi `release` = `current.txt`.
   - Deploy không ghi `bridge-tools.cmd` (cmd.exe đọc `.bat` đang chạy theo vị trí byte).
+
+## 072 (draft): kiểm môi trường biết provider AI
+Spec: `docs/features/072-provider-aware-diagnose/spec.md`.
+- **Model:** `EnvironmentReport` thêm `ai: AiProviderCheck` (provider **lúc kiểm**). `AiProviderCheck` = `{ provider: "claude-cli" }` | `{ provider: "anthropic-api", api: AiApiCheck }`; `AiApiCheck` = `{ status: "ok", modelListed }` | `{ status: "not_configured", reason }` | `{ status: "fail", result, httpStatus? | network? }` (kiểu khai lại trong Operations, không import Kho bí mật AI). `StatusProblem` thêm `ai_api`.
+- **Port mới:** `AiProviderProbe.check(): Promise<AiProviderCheck>` (Operations). Adapter ở composition root: đọc provider đang chọn (`GetAiProvider`, setting `ai.provider`), `claude-cli` → không gọi mạng; `anthropic-api` → `CheckAiConnection` (`GET /v1/models`, credential đã lưu, `by=system`) rồi ánh xạ sang mã. Fake: cùng adapter trên `FakeAiGateway`.
+- **Invariant thêm:**
+  - Kiểm AI không tốn token (`GET /v1/models`, không `/v1/messages`) và chỉ gọi gateway khi provider đang chọn là `anthropic-api`.
+  - `AiApiCheck`, `[check]` và `/api/status` không chứa model, id model, URL (kể cả dạng che), dấu vân, token, `cause` (067 AC-18).
+  - `EnvironmentChecks` chạy ba mục song song, mỗi mục một lưới timeout (AI 25 s), không bao giờ reject; lỗi một mục không ảnh hưởng mục khác.
+  - `statusProblems`: `ai_api` chỉ khi provider **hiện tại** và provider **của lần kiểm cuối** đều `anthropic-api` và `api` không ok (`modelListed=false` không tính). Provider hiện tại là `anthropic-api` thì `claude_cli` chỉ tính `config_problem` (job API vẫn đọc file cấu hình Claude CLI, 071).
+  - Đổi provider không kích hoạt kiểm; read model đọc provider hiện tại mỗi request (không gọi mạng).
+- **Ngoài process app:** lệnh nền tảng `pnpm -s ai-check` (thư mục dự kiến apps/app/src/cli/ai-check, không thuộc Operations) mở `app.db` chỉ đọc, gọi `GET /v1/models` bằng credential đã lưu dù provider đang chọn là gì, in một dòng trạng thái (mã, số, tên biến CA/proxy, dấu vân). `scripts/diagnose` (Node thuần) chạy lệnh này bằng `node --import tsx` ở terminal và trong task tạm của `--scheduler`; phần AI vì vậy cần `pnpm install` (thiếu → `SKIP needs_pnpm_install`), phần còn lại của `diagnose` vẫn không cần cài.
