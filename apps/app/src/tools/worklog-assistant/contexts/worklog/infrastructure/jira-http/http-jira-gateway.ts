@@ -1,10 +1,12 @@
-import type { JiraBaseUrl, JiraCallOptions, JiraGateway, JiraPat, JiraServerProbe, JiraWhoAmI } from "../../../../shared/ports/jira-gateway.port.ts";
+import type { JiraBaseUrl, JiraCallOptions, JiraGateway, JiraPat, JiraServerProbe, JiraUnreachableReason, JiraWhoAmI } from "../../../../shared/ports/jira-gateway.port.ts";
+import { jiraIdentityOf } from "../../domain/jira-identity.ts";
 import { isJiraVersion, versionNumbersOf } from "../../domain/jira-server-check.ts";
 import { classifyJiraNetworkError } from "./jira-network-error.ts";
 
 /** Đọc tối đa 64 KiB thân response (088 D-4); dài hơn → `not_jira`. */
 export const JIRA_MAX_BODY_BYTES = 64 * 1024;
 const SERVER_INFO_PATH = "/rest/api/2/serverInfo";
+const MYSELF_PATH = "/rest/api/2/myself";
 const DEPLOYMENT_TYPE_MAX_LENGTH = 20;
 
 export type JiraFetch = (input: string, init: RequestInit) => Promise<Response>;
@@ -59,39 +61,76 @@ function serverInfoOf(text: string): JiraServerProbe {
   };
 }
 
+/** 2xx của `myself`: JSON object có `key`, `name` đúng dạng → `ok`; còn lại `not_jira`. Chỉ giữ `key`, `name`, `displayName`. */
+function myselfOf(text: string): JiraWhoAmI {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return { kind: "not_jira" };
+  }
+  if (body === null || typeof body !== "object" || Array.isArray(body)) return { kind: "not_jira" };
+  const identity = jiraIdentityOf(body as Record<string, unknown>);
+  return identity ? { kind: "ok", identity } : { kind: "not_jira" };
+}
+
+/** Cách một endpoint diễn giải response: thân 2xx (≤ 64 KiB), thân quá lớn, mã khác 2xx (thân bị bỏ, không đọc), lỗi mạng. */
+type Classify<T> = { readonly ok: (text: string) => T; readonly status: (status: number) => T; readonly unreachable: (reason: JiraUnreachableReason) => T; readonly tooBig: T };
+
 /**
- * Adapter thật của `JiraGateway` (088 D-4, ADR-0044): `fetch` của Node, `Accept: application/json`, không `Authorization`/cookie,
- * `redirect: "manual"` (3xx là kết quả, không đi theo), không retry, timeout (`AbortSignal.timeout` + signal của người gọi) cho cả
- * kết nối lẫn đọc thân, thân tối đa 64 KiB. URL = địa chỉ đã kiểm + đường dẫn cố định (khoá origin). Không ném; kết quả không mang
- * URL, host, thân response hay `message` lỗi. Chỉ `composition-root.ts` dựng.
+ * Adapter thật của `JiraGateway` (088 D-4, 089 D-2, ADR-0044): `fetch` của Node, `Accept: application/json`, `redirect: "manual"` (3xx là
+ * kết quả, không đi theo: `Authorization` không bao giờ rời origin), `credentials: "omit"`, không cookie, không retry, timeout
+ * (`AbortSignal.timeout` + signal của người gọi) cho cả kết nối lẫn đọc thân, thân tối đa 64 KiB. URL = địa chỉ đã kiểm + đường dẫn cố
+ * định (khoá origin). `checkServer` không xác thực; `whoAmI` thêm `Authorization: Bearer <PAT>`. Không ném; kết quả không mang token, URL,
+ * host, thân response hay `message` lỗi. Chỉ `composition-root.ts` dựng.
  */
 export class HttpJiraGateway implements JiraGateway {
   constructor(private readonly options: HttpJiraGatewayOptions = {}) {}
 
-  async checkServer(baseUrl: JiraBaseUrl, opts: JiraCallOptions): Promise<JiraServerProbe> {
-    const url = new URL(`${baseUrl}${SERVER_INFO_PATH}`);
-    if (url.origin !== new URL(baseUrl).origin) return { kind: "unreachable", reason: "network" }; // không thể xảy ra với địa chỉ đã kiểm
+  checkServer(baseUrl: JiraBaseUrl, opts: JiraCallOptions): Promise<JiraServerProbe> {
+    return this.get<JiraServerProbe>(baseUrl, SERVER_INFO_PATH, {}, opts, {
+      ok: serverInfoOf,
+      tooBig: { kind: "not_jira" },
+      status: (status) => (status >= 300 && status < 400 ? { kind: "redirect", status } : status === 401 || status === 403 ? { kind: "auth_required", status } : { kind: "http", status }),
+      unreachable: (reason) => ({ kind: "unreachable", reason }),
+    });
+  }
+
+  whoAmI(baseUrl: JiraBaseUrl, token: JiraPat, opts: JiraCallOptions): Promise<JiraWhoAmI> {
+    return this.get<JiraWhoAmI>(baseUrl, MYSELF_PATH, { authorization: `Bearer ${token}` }, opts, {
+      ok: myselfOf,
+      tooBig: { kind: "not_jira" },
+      status: (status) =>
+        status >= 300 && status < 400
+          ? { kind: "redirect", status }
+          : status === 401
+            ? { kind: "unauthorized" }
+            : status === 403
+              ? { kind: "forbidden" }
+              : { kind: "http", status },
+      unreachable: (reason) => ({ kind: "unreachable", reason }),
+    });
+  }
+
+  /** Đúng một `GET <baseUrl><path>` (khung chung của mọi endpoint, ADR-0044). Header thêm chỉ là `authorization` của `whoAmI`. */
+  private async get<T>(baseUrl: JiraBaseUrl, path: string, extra: { readonly authorization?: string }, opts: JiraCallOptions, classify: Classify<T>): Promise<T> {
+    const url = new URL(`${baseUrl}${path}`);
+    if (url.origin !== new URL(baseUrl).origin) return classify.unreachable("network"); // không thể xảy ra với địa chỉ đã kiểm
     const timeout = AbortSignal.timeout(opts.timeoutMs);
     const signal = opts.signal ? AbortSignal.any([timeout, opts.signal]) : timeout;
     const fetchImpl: JiraFetch = this.options.fetch ?? ((input, init) => globalThis.fetch(input, init));
     try {
-      const res = await fetchImpl(url.href, { method: "GET", headers: { accept: "application/json" }, redirect: "manual", credentials: "omit", signal });
+      const headers: Record<string, string> = { accept: "application/json", ...extra };
+      const res = await fetchImpl(url.href, { method: "GET", headers, redirect: "manual", credentials: "omit", signal });
       const status = res.status;
       if (status >= 200 && status < 300) {
         const text = await readLimited(res, JIRA_MAX_BODY_BYTES);
-        return text === null ? { kind: "not_jira" } : serverInfoOf(text);
+        return text === null ? classify.tooBig : classify.ok(text);
       }
       await res.body?.cancel().catch(() => {});
-      if (status >= 300 && status < 400) return { kind: "redirect", status };
-      if (status === 401 || status === 403) return { kind: "auth_required", status };
-      return { kind: "http", status };
+      return classify.status(status);
     } catch (error) {
-      return { kind: "unreachable", reason: classifyJiraNetworkError(error) };
+      return classify.unreachable(classifyJiraNetworkError(error));
     }
-  }
-
-  /** Tạm (089 bước 2): chưa gửi request nào, token không rời process. Bước 3 cài `GET /rest/api/2/myself`. */
-  async whoAmI(_baseUrl: JiraBaseUrl, _token: JiraPat, _opts: JiraCallOptions): Promise<JiraWhoAmI> {
-    return { kind: "unreachable", reason: "network" };
   }
 }
