@@ -21,6 +21,7 @@ export {
 } from "./domain/glossary.ts";
 export { FakeTranslator } from "./infrastructure/fake-translator.ts";
 export { ClaudeCliTranslator } from "./infrastructure/claude-cli/claude-cli-translator.ts";
+export { AiTranslator, type AiTranslatorOptions } from "./infrastructure/ai-translator.ts";
 export { claudeCliEngineVersion } from "./infrastructure/claude-cli/claude-cli-engine-version.ts";
 export { CLAUDE_CLI_PROMPT_VERSION } from "./infrastructure/claude-cli/translation-prompt.ts";
 export { translationCacheKey, cacheKeyString, type TranslationCacheKey, type EngineVersion } from "./domain/translation-cache-key.ts";
