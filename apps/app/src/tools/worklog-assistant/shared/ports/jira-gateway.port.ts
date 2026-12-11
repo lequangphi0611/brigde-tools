@@ -23,3 +23,19 @@ export type JiraServerProbe =
   | { readonly kind: "http"; readonly status: number }
   | { readonly kind: "not_jira" }
   | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };
+
+export interface JiraCallOptions {
+  /** Thời gian chờ tối đa của cả lời gọi (kết nối + đọc thân). */
+  readonly timeoutMs: number;
+  /** Huỷ từ phía người gọi (vd request HTTP của admin bị đóng) → `unreachable` `timeout`. */
+  readonly signal?: AbortSignal;
+}
+
+/**
+ * Cổng Jira (088 D-4, ADR-0044). Mọi lời gọi chỉ tới `baseUrl` đã kiểm + đường dẫn cố định; không đi theo chuyển hướng,
+ * không thử lại. Không ném cho ca dự kiến (mọi lỗi mạng → `unreachable`). Ngoài transaction.
+ */
+export interface JiraGateway {
+  /** `GET <baseUrl>/rest/api/2/serverInfo`, không xác thực (088). Mỗi lần gọi đúng một request. */
+  checkServer(baseUrl: JiraBaseUrl, opts: JiraCallOptions): Promise<JiraServerProbe>;
+}
