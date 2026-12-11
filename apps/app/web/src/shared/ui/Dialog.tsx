@@ -17,7 +17,8 @@ interface DialogProps {
 /**
  * Hộp thoại modal bằng `<dialog>` + `showModal()` (top layer, phần còn lại của trang inert). Có mặt trong DOM = đang mở; cha quyết định
  * mở/đóng bằng cách render hoặc bỏ. Khác `IssuePanel` (portal + `#root` inert): hộp nằm ngay tại chỗ cha đặt nên locator theo hàng vẫn dùng được.
- * Bấm nền không đóng. Cha tự trả focus khi đóng.
+ * Bấm nền không đóng. Cha tự trả focus khi đóng. `role="dialog"` ghi rõ trên thẻ (vai trò ngầm của `<dialog>` không thành thuộc tính;
+ * e2e 089 đọc thuộc tính này).
  */
 export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dismissible = true, onDismiss, wide = false, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -63,7 +64,7 @@ export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dis
   }, []);
 
   return (
-    <dialog ref={ref} className={`${styles.dialog} ${wide ? styles.wide : ""}`} aria-labelledby={labelledBy} aria-describedby={describedBy} data-testid={testId}>
+    <dialog ref={ref} role="dialog" className={`${styles.dialog} ${wide ? styles.wide : ""}`} aria-labelledby={labelledBy} aria-describedby={describedBy} data-testid={testId}>
       {children}
     </dialog>
   );

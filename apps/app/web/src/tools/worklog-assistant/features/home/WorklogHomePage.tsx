@@ -3,6 +3,7 @@ import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { JiraConnectionBlock } from "../jira-connection/index.ts";
 import { copy } from "./home-copy.ts";
 import { homeState } from "./home-logic.ts";
 import { useWorklogSetup } from "./use-worklog-setup.ts";
@@ -10,7 +11,8 @@ import styles from "./WorklogHomePage.module.css";
 
 /**
  * `/worklog-assistant` (088 UI-1): lời dẫn + trạng thái địa chỉ Jira (chưa đặt / đã có). Admin có link tới Cài đặt Jira;
- * member không thấy link và trang không gọi API chỉ admin.
+ * member không thấy link và trang không gọi API chỉ admin. Đã có địa chỉ: thêm khối "Kết nối Jira của bạn" (089) cho mọi người dùng,
+ * kể cả admin; chưa đặt / đang tải / lỗi thì không có khối, không có ô token.
  */
 export function WorklogHomePage() {
   const setup = useWorklogSetup();
@@ -43,9 +45,12 @@ export function WorklogHomePage() {
             <p>{isAdmin ? copy.unsetAdmin : copy.unsetMember}</p>
           </Notice>
         ) : (
-          <Notice variant="success" flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
-            <p>{copy.readyBody}</p>
-          </Notice>
+          <>
+            <Notice variant="success" flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
+              <p>{copy.readyBody}</p>
+            </Notice>
+            <JiraConnectionBlock onUrlNotSet={() => void setup.refetch()} />
+          </>
         )}
       </div>
     </PageLayout>
