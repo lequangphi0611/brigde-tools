@@ -249,6 +249,29 @@ Scenario: AC-17 Model trả về
 
 Không e2e: không có hành vi người dùng mới; không đổi `e2e/specs/**`.
 
+### Bảng AC → test (sau implement)
+`P` = `packages/ai-core/src/infrastructure/anthropic-api/anthropic-api-provider.test.ts` (92 test, `fetch` giả tiêm vào SDK thật 1.19.0, không mạng).
+
+| AC | Test |
+|---|---|
+| AC-1 | `P` › "lần gọi structured (AC-1)" (URL, body đúng, `max_tokens` mặc định 16 384, `id`) |
+| AC-2 | `P` › "credential theo lần gọi (AC-2)" (env `ANTHROPIC_*` đặt bằng `vi.stubEnv`) |
+| AC-3 | `P` › "credential thiếu hoặc sai (AC-3)" (9 trường hợp, fetch 0 lần, SDK không nạp) |
+| AC-4 | `P` › "lùi sang JSON qua prompt (AC-4)" (kể cả không nhớ đã lùi, lỗi/output hỏng ở lần lùi `mode=prompt`) |
+| AC-5 | `P` › "lần lùi thất bại, hết budget không lùi (AC-5)" |
+| AC-6 | `P` › "output của model (AC-6)" |
+| AC-7 | `P` › "lỗi HTTP có kiểu (AC-7)" (401/403/429/402/404/500/302, `type` lạ → `other`, `budget_exceeded` ở 400) |
+| AC-8 | `P` › "không tới được LiteLLM (AC-8)" |
+| AC-9 | `P` › "hết thời gian (AC-9)" (timeoutMs, defaultTimeoutMs, body treo, `timeout` tường minh + `maxRetries: 0` qua client SDK bọc spy, `maxOutputTokens` 64 000 không đòi streaming); "huỷ và hạn trong lúc lùi" |
+| AC-10 | `P` › "huỷ (AC-10)"; "huỷ và hạn trong lúc lùi" |
+| AC-11 | `P` › "không retry trong provider (AC-11)" |
+| AC-12 | `P` › "T5 request body và header (AC-12)" (cả `bearer` và `x-api-key`; danh sách cho phép = `ALLOWED_HEADERS` của client 064) |
+| AC-13 | `P` › "T5 bí mật và nội dung không lộ (AC-13)" (26 kịch bản lỗi; spy `console.*`; `cause` undefined) |
+| AC-14 | `P` › `runAiProviderContract("AnthropicApiProvider + fetch giả")`; `fake-ai-provider.test.ts`, `claude-cli-provider.test.ts` không đổi lời gọi |
+| AC-15 | `packages/ai-core/src/architecture.test.ts` › "069 AC-15: AnthropicApiProvider export từ entry phụ…" + test SDK/đồ thị import/package.json hiện có; `packages/core-translate/src/architecture.test.ts` › "core-translate không dùng SDK Messages API (064)" (hiện có) |
+| AC-16 | `claude-cli-provider.test.ts` › "069 AC-16 vẫn từ chối credential có model và authHeader…"; `claude-cli-translator.test.ts` › "ánh xạ lý do AiCallFailure → TranslationFailure (069, AC-16)"; `pnpm typecheck` |
+| AC-17 | `P` › "model trả về (AC-17)" |
+
 ## Tác động domain
 - Thuật ngữ mới/đổi (→ `ubiquitous-language.md`, đã sửa, đánh dấu draft 069): Provider `anthropic-api` (`AnthropicApiProvider`); Lùi sang JSON qua prompt; `AiCredential` thêm `model`, `authHeader`; `AiCallFailureReason` thêm `key_rejected`, `access_denied`, `rate_limited`, `unreachable`; Cách ép JSON (cập nhật: `output_config` là cách chính theo 064).
 - Aggregate / invariant / event: không aggregate, không event. Invariant mới của AI core (→ `bounded-contexts/ai-core.md`, đã sửa): client SDK dựng mới mỗi lần gọi theo credential của lần đó; tối đa 2 request mỗi lần gọi (chỉ khi lùi); `AiCallFailure` không gắn `cause`; credential thiếu → từ chối trước mọi I/O mạng.
@@ -295,3 +318,4 @@ Không.
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | Analyst viết spec draft: provider `anthropic-api` ở entry phụ, tái dùng client có rào 064, structured output là cách chính, mọi 400 ở lần structured → lùi một lần sang JSON qua prompt, 4 lý do mới (`key_rejected`, `access_denied`, `rate_limited`, `unreachable`), model + kiểu header trong `AiCredential` (khớp `ResolvedAiCredential` của 067), bộ hợp đồng nới cộng thêm. 17 AC (unit/test kiến trúc), không e2e, Cần UI: không. 11 câu hỏi mở đều có mặc định. Sửa `ubiquitous-language.md`, `bounded-contexts/ai-core.md`, ghi chú ADR-0039; ADR-0041 nháp (Proposed) |
 | GATE 1 | 2026-12-11 | Orchestrator tự duyệt theo quyền uỷ campaign: nhận cả 11 đề xuất mặc định. Không e2e (provider thư viện, không HTTP/UI): khoá hành vi bằng unit + test hợp đồng + test kiến trúc như spec ghi; bỏ bước 2 và 3 |
+| 4 Implement | 2026-12-11 | Implementer làm đủ 7 bước kế hoạch, 6 commit code + 1 commit docs. `AnthropicApiProvider` ở entry phụ, tái dùng client có rào 064 (không đổi tên); hạn toàn lần gọi bằng controller gộp + đua, đọc response thô rồi tự parse; dấu hiệu hết hạn mức thắng mọi status; `ClaudeCliTranslator` dùng bảng lý do `satisfies` đủ lý do. Không nối composition root/job dịch (071). typecheck, test (301 file, 3191 test), build, e2e:lock:check xanh; không chạy e2e (không đổi hành vi người dùng). ADR-0041 vẫn Proposed (thêm mục ghi nhận triển khai), chuyển Accepted ở bước PR nếu user đồng ý |

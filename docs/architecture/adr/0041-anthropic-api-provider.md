@@ -26,3 +26,11 @@
 - `core-translate` sửa một chỗ: lý do mới → `process_failed` (CLI không phát ra); API công khai không đổi.
 - 070 phải cho translator chạy trên `AiProvider` bất kỳ để so parity.
 - Cần kiểm chứng: mã LiteLLM trả khi hết budget; `max_tokens` phù hợp với model thật (070).
+
+## Ghi nhận khi triển khai (069)
+- Đúng quyết định 1–8. Client có rào của 064 dùng lại nguyên tên (`createLiteLlmProbeClient`, `guardedFetch`); `AuthHeaderKind` của entry phụ là bí danh của `AiAuthHeader` khai ở port.
+- Hạn toàn lần gọi: một `AbortController` gộp huỷ của bên gọi và đồng hồ hạn, truyền làm `signal` của SDK; lần gửi (kể cả đọc body, parse, lần lùi) đua với controller đó; SDK nhận `timeout` tường minh bằng thời gian còn lại, `maxRetries: 0`.
+- Provider đọc response thô (`.asResponse()`) rồi tự parse: body 200 không phải JSON Message → `bad_output`, không phải lỗi SDK.
+- `error.type` `billing_error`/`budget_exceeded` thắng mọi status (kể cả 400, 401, 403) → `rate_limited`, không lùi.
+- `diagnostic`: lỗi HTTP `status=<n> [type=<đã lọc>] [code=<đã lọc>] mode=output_config|prompt`; output hỏng `stop=<đã lọc|none> json=ok|not_json|no_text mode=…` hoặc `body=not_message mode=…`; mạng `network=<kind> cause=<code|none>`; hết hạn `ms=<n>`; SDK thiếu `sdk_missing`; lỗi khác: tên lớp lỗi đã lọc.
+- `ClaudeCliTranslator`: bảng `AiCallFailureReason` → lý do dịch (`satisfies` đủ mọi lý do trừ `aborted`) nên lý do mới sau này lại vỡ typecheck ở đây, có chủ ý.

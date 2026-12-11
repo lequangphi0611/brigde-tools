@@ -5,7 +5,7 @@ Một process Node nền (Task Scheduler khi đăng nhập) chứa: Poller, Tran
 ## Cấu trúc thư mục
 
 ```
-packages/ai-core/src/{application,infrastructure}                # AI core (port AiProvider, provider claude-cli)
+packages/ai-core/src/{application,infrastructure}                # AI core (port AiProvider, provider claude-cli; provider anthropic-api ở entry phụ @app/ai-core/anthropic-api)
 packages/core-translate/src/{domain,application,infrastructure}   # Translation context
 apps/app/src/                    # theo tool (ADR-0028); luật import khoá bằng apps/app/src/architecture.test.ts
   tools/<tool>/                  # code của một tool (hiện có: translator)
