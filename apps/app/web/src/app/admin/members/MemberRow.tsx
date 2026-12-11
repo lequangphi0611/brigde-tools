@@ -131,7 +131,7 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
             {member.status === "locked" ? <IconLock size={12} /> : null}
             {memberStatusLabel(member.status)}
           </span>
-          {member.lockedAt !== null ? <div className={`${styles.meta} t-meta`} data-testid="member-locked-at">{lockedAtLabel(member.lockedAt)}</div> : null}
+          {member.lockedAt !== null ? <div className={`${styles.meta} ${styles.oneLine} t-meta`} title={lockedAtLabel(member.lockedAt)} data-testid="member-locked-at">{lockedAtLabel(member.lockedAt)}</div> : null}
         </div>
       </td>
       <td className={styles.cell}>
@@ -152,8 +152,8 @@ export function MemberRow({ member, temporaryPassword, onTemporaryPassword, onTe
       <td className={styles.cell}>
         {label(copy.columns.lastLogin)}
         <div>
-          <div className="t-meta" data-testid="member-last-login">{lastLoginCell(member.lastLoginAt)}</div>
-          {sessions !== null ? <div className={`${styles.meta} t-meta`} data-testid="member-sessions">{sessions}</div> : null}
+          <div className={`${styles.oneLine} t-meta`} title={lastLoginCell(member.lastLoginAt)} data-testid="member-last-login">{lastLoginCell(member.lastLoginAt)}</div>
+          {sessions !== null ? <div className={`${styles.meta} ${styles.oneLine} t-meta`} title={sessions} data-testid="member-sessions">{sessions}</div> : null}
         </div>
       </td>
       <td className={styles.actions}>

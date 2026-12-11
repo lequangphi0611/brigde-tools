@@ -12,7 +12,7 @@
 .chip { padding: 0 var(--space-2); border-radius: var(--radius-pill); color: var(--ai); background: var(--ai-soft); }
 .meta { color: var(--ink-muted); }
 .access { margin: 0; }
-/* (083) Ô "Vào qua" ở dạng bảng: mỗi dòng một hàng chữ, dài quá thì cắt bằng "…" (chữ đủ ở `title`), để font hẹp/rộng khác Segoe không làm hàng vượt 64px (063 AC-4). Dạng thẻ (≤ 1199px) vẫn xuống dòng. */
+/* (083) Các dòng meta ở ô Trạng thái, Vào qua, Đăng nhập cuối (dạng bảng): mỗi dòng một hàng chữ, dài quá thì cắt bằng "…" (chữ đủ ở `title`), để font hẹp/rộng khác Segoe không làm hàng vượt 64px (063 AC-4). Dạng thẻ (≤ 1199px) vẫn xuống dòng. */
 .oneLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .error { display: flex; align-items: flex-start; gap: var(--space-1); margin: var(--space-1) 0 0; color: var(--status-failed); }
 
