@@ -59,5 +59,15 @@ export function providerErrorView(code: string, reason: string | undefined): Pro
   return { error: code, text: copy.provider.errorGeneric };
 }
 
+/**
+ * Câu lỗi dưới nhóm radio có còn giữ khi dữ liệu provider đọc lại từ server đổi từ `prev` sang `next` (review 071):
+ * xoá khi provider đã lưu đổi, hoặc khi API từ vô hiệu đổi sang chọn được (admin đã nhập lại base URL/key).
+ * Giữ trong mọi trường hợp khác, kể cả AC-5 (sau lỗi, trang đọc lại thấy API vô hiệu kèm lý do).
+ */
+export function keepProviderError(prev: AiProviderView, next: AiProviderView): boolean {
+  if (prev.provider !== next.provider) return false;
+  return !(!prev.api.available && next.api.available);
+}
+
 /** "Xoá key" bị chặn khi provider đã lưu là `anthropic-api` (071 D-5, AC-10); chưa tải được provider thì không chặn (server vẫn chặn). */
 export const deleteKeyBlocked = (view: AiProviderView | undefined): boolean => view?.provider === "anthropic-api";

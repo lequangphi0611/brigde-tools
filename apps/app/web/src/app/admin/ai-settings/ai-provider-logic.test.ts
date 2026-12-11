@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deleteKeyBlocked, providerBlockView, providerErrorView } from "./ai-provider-logic.ts";
+import { deleteKeyBlocked, keepProviderError, providerBlockView, providerErrorView } from "./ai-provider-logic.ts";
 import { keyErrorMessage } from "./ai-settings-logic.ts";
 import type { AiProviderView } from "./api.ts";
 
@@ -95,6 +95,29 @@ describe("071 câu lỗi khi đổi provider (state 6)", () => {
     expect(providerErrorView("invalid_input", undefined)).toEqual({ error: "invalid_input", text: generic });
     expect(providerErrorView("provider_unavailable", "bogus")).toEqual({ error: "provider_unavailable", text: generic });
     expect(providerErrorView("provider_unavailable", undefined)).toEqual({ error: "provider_unavailable", text: generic });
+  });
+});
+
+describe("071 câu lỗi provider: khi nào xoá theo dữ liệu server (review)", () => {
+  it("AC-5: trang đọc lại thấy API vô hiệu kèm lý do → giữ câu lỗi", () => {
+    expect(keepProviderError(CLI_OK, cliBlocked("base_url_needs_reentry"))).toBe(true);
+  });
+
+  it("dữ liệu đọc lại không đổi, hoặc API vẫn vô hiệu (đổi lý do) → giữ câu lỗi", () => {
+    expect(keepProviderError(CLI_OK, CLI_OK)).toBe(true);
+    expect(keepProviderError(cliBlocked("base_url_needs_reentry"), cliBlocked("base_url_needs_reentry"))).toBe(true);
+    expect(keepProviderError(cliBlocked("base_url_needs_reentry"), cliBlocked("key_not_set"))).toBe(true);
+  });
+
+  it("API từ vô hiệu đổi sang chọn được (admin nhập lại base URL/key) → xoá câu lỗi", () => {
+    expect(keepProviderError(cliBlocked("base_url_needs_reentry"), CLI_OK)).toBe(false);
+    expect(keepProviderError(cliBlocked("key_needs_reentry"), CLI_OK)).toBe(false);
+  });
+
+  it("provider đã lưu đổi (vd. tab khác chọn) → xoá câu lỗi", () => {
+    expect(keepProviderError(CLI_OK, API_OK)).toBe(false);
+    expect(keepProviderError(API_OK, CLI_OK)).toBe(false);
+    expect(keepProviderError(API_LOST, cliBlocked("key_needs_reentry"))).toBe(false);
   });
 });
 

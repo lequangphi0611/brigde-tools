@@ -162,6 +162,20 @@ describe("071 AC-12 composition root nhánh thật chọn engine cho mỗi lần
     a.close();
   });
 
+  it("AC-14: setting ai.provider lạ (agent-sdk) hoặc vắng → bộ chọn trả claude-cli, kể cả khi credential API dùng được", async () => {
+    const a = boot();
+    a.seedCredential();
+    expect(a.deps.translationEngines.select().provider).toBe("claude-cli"); // vắng
+    a.deps.settings.set("ai.provider", "agent-sdk");
+    const selected = a.deps.translationEngines.select();
+    expect(selected.provider).toBe("claude-cli");
+    const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
+    await selected.translator.translate(req);
+    expect(a.cliSpawns()).toBe(1);
+    expect(a.api.sent).toHaveLength(0);
+    a.close();
+  });
+
   it("cache tách theo provider + model; quay về claude-cli trúng cache CLI cũ (không spawn)", async () => {
     const a = boot();
     a.seedCredential();

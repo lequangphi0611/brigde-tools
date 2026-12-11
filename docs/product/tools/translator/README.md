@@ -87,7 +87,7 @@ Kiểm trên máy Windows thật theo `docs/spikes/diagnose.md`, theo mục: ki�
 
 ## Dòng log
 
-Tiền tố `[poll]`, `[queue]`, `[translate]`, `[toast]`, `[check]`, `[projects]`, `[load-issue]`, `[open-issue]`, `[storage]`, `[startup]`: bảng đầy đủ (ai in, ý nghĩa, mục kiểm) ở `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng nằm cạnh use case, tên `*-line.ts`. Từ 071 dòng `[translate]` (trừ `SKIP`) kết thúc bằng ` provider=<claude-cli|anthropic-api>`.
+Tiền tố `[poll]`, `[queue]`, `[translate]`, `[toast]`, `[check]`, `[projects]`, `[load-issue]`, `[open-issue]`, `[storage]`, `[startup]`: bảng đầy đủ (ai in, ý nghĩa, mục kiểm) ở `docs/operations/README.md` mục "Dòng trạng thái trong log". Hàm dựng dòng nằm cạnh use case, tên `*-line.ts`. Từ 071 dòng `[translate]` `OK`, `RETRY`, `FAIL job=…`, `WAIT`, `CANCEL` kết thúc bằng ` provider=<claude-cli|anthropic-api>` (provider của engine đã chọn cho lần chạy đó), vắng khi lỗi xảy ra trước khi chọn engine; `SKIP`, `FAIL storage`, `FAIL internal` không có provider. Bảng đầy đủ: `docs/operations/README.md`.
 
 ## ADR liên quan
 

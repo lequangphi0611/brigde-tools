@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
 import { copy } from "./ai-settings-copy.ts";
-import { PROVIDER_IDS, providerBlockView, providerErrorView, type ProviderErrorView } from "./ai-provider-logic.ts";
+import { keepProviderError, PROVIDER_IDS, providerBlockView, providerErrorView, type ProviderErrorView } from "./ai-provider-logic.ts";
 import { AiSettingsCallError, type AiProviderId, type AiProviderView } from "./api.ts";
 import { useSelectProvider } from "./use-ai-settings.ts";
 import blockStyles from "./AiSettingsBlock.module.css";
@@ -25,11 +25,17 @@ function WithCode({ text }: { readonly text: { readonly before: string; readonly
 
 /**
  * Khối "Cách gọi model khi dịch" (071): chọn radio là gửi ngay một `PUT …/provider` (không xác nhận); badge giữ giá trị server đã lưu;
- * lỗi → về lựa chọn cũ + câu lỗi tại chỗ (giữ tới lần chọn kế tiếp).
+ * lỗi → về lựa chọn cũ + câu lỗi tại chỗ (giữ tới lần chọn kế tiếp, hoặc tới khi dữ liệu server làm câu lỗi cũ: `keepProviderError`).
  */
 export function ProviderBlock({ view }: ProviderBlockProps) {
   const select = useSelectProvider();
   const [error, setError] = useState<ProviderErrorView | null>(null);
+  // Dữ liệu server lần render trước: đổi theo `keepProviderError` thì xoá câu lỗi ngay trong render (không `useEffect`).
+  const [seenView, setSeenView] = useState(view);
+  if (seenView !== view) {
+    setSeenView(view);
+    if (error !== null && !keepProviderError(seenView, view)) setError(null);
+  }
   const headingId = useId();
   const leadId = useId();
   const errorId = useId();
