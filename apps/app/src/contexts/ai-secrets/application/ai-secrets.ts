@@ -18,7 +18,8 @@ export interface AiSecretsDeps {
 }
 
 export const BASE_URL_CONTEXT: SealContext = { field: "base_url", owner: APP_OWNER };
-const tokenContext = (owner: AiKeyOwner): SealContext => ({ field: "token", owner });
+/** Ngữ cảnh niêm phong token của một chủ (073 dùng lại). */
+export const tokenContext = (owner: AiKeyOwner): SealContext => ({ field: "token", owner });
 
 export type BaseUrlRead =
   | { readonly state: "not_set" }
