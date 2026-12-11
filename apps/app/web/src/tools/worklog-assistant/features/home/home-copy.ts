@@ -1,0 +1,15 @@
+/** Copy trang tool Worklog Assistant (spec 088, mục UI, nguyên văn). */
+export const copy = {
+  title: "Kết nối Jira",
+  lead: "Worklog Assistant giúp bạn log work lên Jira của công ty. Để bắt đầu, app cần địa chỉ Jira do admin đặt, sau đó mỗi người kết nối Jira bằng token cá nhân của mình.",
+  unsetTitle: "Chưa đặt địa chỉ Jira",
+  unsetAdmin: "Đặt địa chỉ Jira Server/Data Center của công ty để mọi người bắt đầu kết nối.",
+  unsetMember: "Admin cần đặt địa chỉ Jira của công ty trước khi bạn kết nối được. Hãy nhờ admin đặt, rồi tải lại trang này.",
+  readyTitle: "Đã có địa chỉ Jira",
+  readyBody: "Bước tiếp theo là kết nối Jira bằng Personal Access Token của chính bạn. Bước này sẽ có trong bản cập nhật tới.",
+  settingsLink: "Mở Cài đặt Jira",
+  loading: "Đang tải trạng thái Jira…",
+  errorTitle: "Không tải được trạng thái Jira",
+  errorBody: "Kiểm tra app còn chạy rồi thử lại.",
+  retry: "Thử lại",
+} as const;

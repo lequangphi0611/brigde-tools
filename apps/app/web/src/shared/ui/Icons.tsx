@@ -198,3 +198,24 @@ export const IconKey = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M7.2 8.8l5.55-5.55M10.75 5.25l1.5 1.5M12.25 3.75l1.25 1.25" />
   </svg>
 );
+
+export const IconClock = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <circle cx="8" cy="8" r="5.75" />
+    <path d="M8 4.75V8l2.25 1.5" />
+  </svg>
+);
+
+export const IconPlug = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M6 2v3M10 2v3M4.25 5h7.5v2.25a3.75 3.75 0 0 1-7.5 0zM8 11v3" />
+  </svg>
+);
+
+export const IconSliders = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.5 5h6.5M12.5 5h1M2.5 11h1M7 11h6.5" />
+    <circle cx="10.75" cy="5" r="1.75" />
+    <circle cx="5.25" cy="11" r="1.75" />
+  </svg>
+);

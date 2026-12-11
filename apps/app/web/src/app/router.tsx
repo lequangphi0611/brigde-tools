@@ -3,10 +3,11 @@ import { rootRoute, setRootGuard } from "../shared/router/root-route.ts";
 import { AdminOnlyDenied, setAdminGuard, setToolGuard, ToolAccessDenied } from "../shared/router/tool-guard.ts";
 import { readSession } from "./identity/session-guard.ts";
 import { adminRouteTarget, toolAccessTarget } from "./identity/tool-access.ts";
-import { sessionGuard } from "./identity/root-guard.ts";
+import { landingGuard, sessionGuard } from "./identity/root-guard.ts";
 import { adminRoutes } from "./admin/routes.ts";
 import { identityRoutes } from "./identity/routes.ts";
 import { translatorRoutes } from "../tools/translator/routes.ts";
+import { worklogAssistantRoutes } from "../tools/worklog-assistant/routes.ts";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import { NoAccessPage } from "./NoAccessPage.tsx";
 import { queryClient } from "./query-client.ts";
@@ -15,7 +16,11 @@ import { tools } from "./tool-registry.ts";
 
 rootRoute.update({ component: AppShell, notFoundComponent: NotFoundPage });
 // Guard phiên (029) chạy trước mọi guard của tool (vd. onboarding 022); lỗi mạng thì cho qua (API vẫn chặn).
-setRootGuard(({ context, location }) => sessionGuard(context.queryClient, location));
+// Sau đó trang mặc định của `/` (088 D-6): người không thấy translator được chuyển tới tool hiển thị đầu tiên.
+setRootGuard(async ({ context, location }) => {
+  await sessionGuard(context.queryClient, location);
+  await landingGuard(context.queryClient, location.pathname, tools);
+});
 
 // Guard theo tool (030): route của tool mà người dùng không thấy → trang "chưa được cấp quyền" (lỗi riêng + errorComponent: URL giữ nguyên).
 setToolGuard(async (toolId, context) => {
@@ -31,7 +36,7 @@ function RouteError(props: ErrorComponentProps) {
   return <ErrorComponent {...props} />;
 }
 
-export const routeTree = rootRoute.addChildren([...identityRoutes, ...adminRoutes, ...translatorRoutes]);
+export const routeTree = rootRoute.addChildren([...identityRoutes, ...adminRoutes, ...translatorRoutes, ...worklogAssistantRoutes]);
 
 export const router = createRouter({
   routeTree,

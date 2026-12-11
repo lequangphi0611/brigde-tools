@@ -61,3 +61,19 @@ export function noAccessCopy(reason: "no-tools" | "tool" | "admin", toolName: st
     ? { title: "Chưa có tool nào", message: "Tài khoản của bạn chưa được cấp tool nào. Liên hệ admin để được cấp quyền.", hint, link }
     : { title: "Không có quyền truy cập", message: `Bạn chưa được cấp quyền dùng ${toolName}. Liên hệ admin nếu bạn cần dùng.`, hint, link };
 }
+
+/** Tool sở hữu `/` (Inbox của Issue Translator): người thấy nó thì `/` giữ nguyên. */
+const ROOT_TOOL = "translator";
+
+/**
+ * Trang mặc định của `/` (088 D-6, AC-7): người dùng không thấy tool sở hữu `/` nhưng thấy tool khác → `to` của mục nav hiển thị đầu tiên
+ * (đã lọc `visibleNavItems`) của tool hiển thị đầu tiên. `null` (ở lại `/`) khi: chưa biết phiên, admin, thấy translator, không thấy tool nào
+ * (giữ trang "Chưa có tool nào" của 030), hoặc tool đầu không có mục nav nào cho người xem.
+ */
+export function defaultLanding(tools: readonly ToolDefinition[], session: SessionDto | null | undefined): ToolNavItem["to"] | null {
+  if (session?.state !== "authenticated" || session.user.role === "admin") return null;
+  const visible = visibleTools(tools, session);
+  if (visible.length === 0 || visible.some((t) => t.id === ROOT_TOOL)) return null;
+  const first = visible[0];
+  return first === undefined ? null : (visibleNavItems(first, session)[0]?.to ?? null);
+}

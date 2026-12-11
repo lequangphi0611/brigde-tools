@@ -1,4 +1,4 @@
-import { createMemoryHistory, createRouter } from "@tanstack/react-router";
+import { createMemoryHistory, createRouter, isRedirect } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 import { issuePanelNav } from "../tools/translator/features/issue-reader/index.ts";
 import { AdminOnlyDenied, ToolAccessDenied } from "../shared/router/tool-guard.ts";
@@ -6,6 +6,8 @@ import { sessionQueryKey } from "./identity/api.ts";
 import { queryClient } from "./query-client.ts";
 import { translatorRoutes } from "../tools/translator/routes.ts";
 import { routeTree } from "./router.tsx";
+import { landingGuard } from "./identity/root-guard.ts";
+import { tools } from "./tool-registry.ts";
 
 async function load(path: string) {
   const router = createRouter({ routeTree, context: { queryClient }, history: createMemoryHistory({ initialEntries: [path] }) });
@@ -200,6 +202,99 @@ describe("guard theo tool (030)", () => {
       const { router, routeId } = await load("/account");
       expect(routeId).toBe("/account");
       expect(router.state.matches.some((m) => m.status === "error")).toBe(false);
+    } finally {
+      queryClient.clear();
+    }
+  });
+});
+
+describe("088 route của Worklog Assistant và trang mặc định của / (D-6)", () => {
+  const as = (role: "admin" | "member", tools: Array<{ tool: string; projects?: string[] }>) =>
+    queryClient.setQueryData(sessionQueryKey, { state: "authenticated", user: { username: "u", role, mustChangePassword: false }, access: { tools } });
+  const errorOf = (router: Awaited<ReturnType<typeof load>>["router"]) => router.state.matches.find((m) => m.status === "error")?.error;
+
+  it("URL: /worklog-assistant (trang tool) và /worklog-assistant/admin (Cài đặt Jira)", async () => {
+    try {
+      as("admin", []);
+      expect((await load("/worklog-assistant")).routeId).toBe("/worklog-assistant");
+      expect((await load("/worklog-assistant/admin")).routeId).toBe("/worklog-assistant/admin");
+    } finally {
+      queryClient.clear();
+    }
+  });
+
+  it("AC-3 member không được cấp tool → ToolAccessDenied ở mọi route của tool, URL giữ nguyên, không gọi API", async () => {
+    for (const path of ["/worklog-assistant", "/worklog-assistant/admin"]) {
+      as("member", [{ tool: "translator", projects: ["org:fake/1"] }]);
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      try {
+        const { router } = await load(path);
+        expect(errorOf(router), path).toBeInstanceOf(ToolAccessDenied);
+        expect(router.state.location.pathname).toBe(path);
+        expect(fetchSpy).not.toHaveBeenCalled();
+      } finally {
+        fetchSpy.mockRestore();
+        queryClient.clear();
+      }
+    }
+  });
+
+  it("AC-4 member được cấp tool mở /worklog-assistant/admin → AdminOnlyDenied; /worklog-assistant qua", async () => {
+    try {
+      as("member", [{ tool: "worklog-assistant" }]);
+      const admin = await load("/worklog-assistant/admin");
+      expect(errorOf(admin.router)).toBeInstanceOf(AdminOnlyDenied);
+      as("member", [{ tool: "worklog-assistant" }]);
+      const home = await load("/worklog-assistant");
+      expect(errorOf(home.router)).toBeUndefined();
+      expect(home.routeId).toBe("/worklog-assistant");
+    } finally {
+      queryClient.clear();
+    }
+  });
+
+  it("AC-7 guard của /: member chỉ có Worklog Assistant → redirect (thay URL) tới /worklog-assistant, không gọi API", async () => {
+    // router.load() không có RouterProvider không đi theo redirect, nên gọi thẳng guard đã đăng ký cho route gốc.
+    as("member", [{ tool: "worklog-assistant" }]);
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      const thrown = await landingGuard(queryClient, "/", tools).then(() => null, (e: unknown) => e);
+      expect(isRedirect(thrown)).toBe(true);
+      expect((thrown as { options: { to?: string; replace?: boolean } }).options).toMatchObject({ to: "/worklog-assistant", replace: true });
+      await expect(landingGuard(queryClient, "/backlog", tools)).resolves.toBeUndefined();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      queryClient.clear();
+    }
+  });
+
+  it("AC-7 guard của /: giữ / cho admin, member có translator, member không tool", async () => {
+    try {
+      const cases: Array<["admin" | "member", Array<{ tool: string; projects?: string[] }>]> = [
+        ["admin", []],
+        ["member", [{ tool: "translator", projects: ["org:fake/1"] }, { tool: "worklog-assistant" }]],
+        ["member", []],
+      ];
+      for (const [role, granted] of cases) {
+        as(role, granted);
+        await expect(landingGuard(queryClient, "/", tools)).resolves.toBeUndefined();
+        queryClient.clear();
+      }
+    } finally {
+      queryClient.clear();
+    }
+  });
+
+  it("AC-7 / giữ nguyên: member có translator ở Inbox; member không tool thấy trang chưa có tool (030)", async () => {
+    try {
+      as("member", [{ tool: "translator", projects: ["org:fake/1"] }, { tool: "worklog-assistant" }]);
+      expect((await load("/")).routeId).toBe("/");
+      queryClient.clear();
+      as("member", []);
+      const { router } = await load("/");
+      expect(router.state.location.pathname).toBe("/");
+      expect(errorOf(router)).toBeInstanceOf(ToolAccessDenied);
     } finally {
       queryClient.clear();
     }
