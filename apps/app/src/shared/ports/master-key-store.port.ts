@@ -1,6 +1,6 @@
 /**
  * Khoá chủ (067, ADR-0040; dời xuống kernel ở 087, ADR-0043): 32 byte ngẫu nhiên, nằm ngoài `app.db` và `backups\`.
- * MỘT khoá chủ cho mọi loại bí mật của app (AI, sau này Jira PAT); mất khoá chủ thì mọi loại cần nhập lại.
+ * MỘT khoá chủ cho mọi loại bí mật của app; mất khoá chủ thì mọi loại cần nhập lại.
  */
 export interface MasterKey {
   /** 8 hex đầu sha256 của khoá (không lộ khoá); ghi trong mỗi giá trị niêm phong. */

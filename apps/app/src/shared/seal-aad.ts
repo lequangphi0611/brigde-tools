@@ -27,7 +27,7 @@ export function assertSealContext(context: SealContext): void {
 /**
  * AAD của ngữ cảnh niêm phong (087, D-1): `bt-<namespace>:v1:<field>:<subject>` (UTF-8 ở adapter).
  * `namespace`, `field` không có `:` và `subject` đứng cuối, nên hai ngữ cảnh khác nhau luôn cho AAD khác nhau.
- * Loại `{ namespace: "ai", field }` cho đúng byte AAD của 067 (`bt-ai:v1:<field>:<owner>`).
+ * Đổi chuỗi này là đổi định dạng lưu: mọi giá trị đã niêm phong thành không mở được (fixture tương thích nằm ở context chủ).
  */
 export function sealAad(context: SealContext): string {
   assertSealContext(context);
