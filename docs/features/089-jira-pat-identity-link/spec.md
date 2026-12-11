@@ -1,6 +1,6 @@
 # 089 — Kết nối Jira bằng PAT + liên kết định danh
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: Jira PAT theo người, liên kết định danh Jira, trạng thái kết nối; migration mới) + port ACL `JiraGateway` (thêm `whoAmI`) ở `tools/worklog-assistant/shared/ports/` + kernel bí mật (dùng `SecretCipher` của 087, loại bí mật mới `jira`/`pat`). Không đổi Identity & Access, Kho bí mật AI, translator, `packages/*`
 - Cần UI: **có**: khối "Kết nối Jira của bạn" trên trang tool `/worklog-assistant` (mọi người dùng được cấp tool, kể cả admin), khối "Liên kết Jira của thành viên" trên `/worklog-assistant/admin` (chỉ admin). Mục UI để trống chờ designer (yêu cầu ở D-10)
@@ -530,5 +530,5 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 | 2 Design | 2026-12-11 | canvas https://claude.ai/artifact/JuqJ9X6L64PDjZgxKpTCyE (21 artboard), GATE 2 orchestrator duyệt theo quyền uỷ, nhận 7 chỗ làm rõ + 9 phần thêm; `READY_BODY` mới: "Mỗi người kết nối Jira bằng Personal Access Token của chính mình ở khối bên dưới." |
 | 3 Khoá hành vi | 2026-12-11 | e2e-writer: 17 test `e2e/specs/089-jira-pat-identity-link.spec.ts` (một test mỗi AC-1…AC-17; token giả, không PAT thật); harness `setJiraMyself(script)` (`POST /__test__/worklog-assistant/jira/myself`), `jiraMyselfCalls()` (trường `myselfCalls` của `GET /__test__/worklog-assistant/jira`, thiếu trường → throw), kiểu `JiraMyselfScript`/`JiraMyselfUser`; `jiraCalls()` giữ nguyên; thêm dòng harness vào `docs/architecture/testing-harness.md`. Re-lock 088 (GATE 1 câu 1): `e2e/specs/088-worklog-tool-shell.spec.ts` chỉ đổi hằng `READY_BODY` → "Mỗi người kết nối Jira bằng Personal Access Token của chính mình ở khối bên dưới.". Rà tĩnh bằng tsconfig tạm (đã xoá): không lỗi mới; phiên cloud không có trình duyệt nên chưa chạy, đỏ vì thiếu tính năng (route harness myself, API `/connection`, khối UI). Chưa `pnpm e2e:lock`. GATE 3 orchestrator duyệt theo quyền uỷ (gồm khoá lại `READY_BODY` của 088), `pnpm e2e:lock`. |
 | 4 Implement | 2026-12-11 | implementer 2 lượt: bước 1–6 server (4204aa6…d271d44, migration 0020), bước 7–9 web + docs (c18cd5e, a7d8b41, b2537c7); `Dialog` dùng chung thêm `role="dialog"` tường minh |
-| 5 Verify | 2026-12-11 | local: typecheck, 349 file / 4091 unit test, lock OK, build web OK; e2e chạy trên CI PR #37 |
+| 5 Verify | 2026-12-11 | local: typecheck, 349 file / 4091 unit test, lock OK, build web OK; CI b2537c7: 385 e2e xanh (gồm 089, 088 khoá lại, 049) |
 | 6 Review | 2026-12-11 | reviewer APPROVE, không must-fix; sửa nit (chỉ hiện dòng đã lưu khi đã kết nối, chặn ký tự định dạng Unicode trong displayName, sửa câu docs fixture, ghi lệch DELETE 409 vào D-6). Should-fix PAT qua `http:` để user quyết (ghi ADR-0044, campaign) |
