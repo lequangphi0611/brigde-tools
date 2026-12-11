@@ -96,7 +96,7 @@ describe("AC-8 cùng transaction với worker dịch", () => {
     clock.set("2026-11-20T10:00:00.000Z");
     jobs = new SqliteTranslationJobRepository(db);
     worker = new TranslationWorker({
-      repository: jobs, reader, translator, unitOfWork: uow, publisher: bus, clock, concurrency: () => 1,
+      repository: jobs, reader, engines: { select: () => ({ provider: "claude-cli", translator }) }, unitOfWork: uow, publisher: bus, clock, concurrency: () => 1,
       policy: { ...DEFAULT_RETRY_POLICY, maxAttempts: 1 }, log: () => {}, classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
     });
   });

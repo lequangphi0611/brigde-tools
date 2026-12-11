@@ -66,10 +66,10 @@ describe("composition root fake: cache bản dịch (003 AC-16)", () => {
   it("translator có cache SQLite: dịch hai lần cùng kết quả, bảng translation có 1 hàng", async () => {
     const deps = buildDeps("fake");
     const request = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
-    const first = await deps.translator.translate(request);
+    const first = await deps.translationEngines.select().translator.translate(request);
     expect(first.segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
     expect(first.model).toBe("fake");
-    const second = await deps.translator.translate(request);
+    const second = await deps.translationEngines.select().translator.translate(request);
     expect(second.segments).toEqual(first.segments);
     expect(second.model).toBeNull();
     expect((deps.storage.raw.prepare("SELECT count(*) n FROM translation").get() as { n: number }).n).toBe(1);
@@ -264,11 +264,11 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
   it("claudeCliConfig của config được truyền vào translator: file không tồn tại thì dịch lỗi not_configured", async () => {
     const a = boot("ok");
     const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
-    await expect(a.deps.translator.translate(req)).rejects.toMatchObject({ reason: "not_configured" });
+    await expect(a.deps.translationEngines.select().translator.translate(req)).rejects.toMatchObject({ reason: "not_configured" });
     // Tạo file đúng tại đường dẫn của config (đọc lại mỗi lần dịch): dịch thành công chứng tỏ đường dẫn đó được dùng.
     const fakeCli = fileURLToPath(new URL("../../../packages/ai-core/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
     writeFileSync(path.join(dir, "no-such.json"), JSON.stringify({ command: process.execPath, args: [fakeCli], timeoutSeconds: 30 }));
-    expect((await a.deps.translator.translate(req)).segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
+    expect((await a.deps.translationEngines.select().translator.translate(req)).segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
     a.deps.storage.close();
   });
 
@@ -355,7 +355,7 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     await waitLine(a.lines, /^\[poll\] BASELINE/);
     a.addIssue();
     a.firePoll();
-    await waitLine(a.lines, /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+$/);
+    await waitLine(a.lines, /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli$/);
     expect(a.lines.find((l) => l.startsWith("[poll] OK"))).toContain("new=1");
     expect(a.workerTimers.every((ms) => ms <= 60_000)).toBe(true);
     worker.stop();
@@ -486,12 +486,12 @@ describe("006c nhánh thật dùng translationQueue của config.json (AC-12)", 
   }
   it("maxAttempts 1: FAIL attempt=1/1, job failed", async () => {
     const r = await failOnce({ maxAttempts: 1, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
-    expect(r.lines.some((l) => /^\[translate\] FAIL job=\d+ reason=process_failed attempt=1\/1 ms=\d+$/.test(l))).toBe(true);
+    expect(r.lines.some((l) => /^\[translate\] FAIL job=\d+ reason=process_failed attempt=1\/1 ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
     expect(r.jobs).toEqual([{ status: "failed", attempts: 1 }]);
   });
   it("maxAttempts 2: RETRY attempt=1/2 next=10s", async () => {
     const r = await failOnce({ maxAttempts: 2, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
-    expect(r.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/2 next=10s ms=\d+$/.test(l))).toBe(true);
+    expect(r.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/2 next=10s ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
     expect(r.jobs).toEqual([{ status: "queued", attempts: 1 }]);
   });
 });
@@ -554,7 +554,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
     expect(a.lines[0]).toBe("[queue] START recovered=0 queued=0 failed=0");
     expect(at(/^\[queue\] START/)).toBeLessThan(at(/^\[poll\] BASELINE/));
     expect(at(/^\[poll\] OK .*new=1/)).toBeLessThan(at(/^\[translate\] OK/));
-    expect(a.lines.some((l) => /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
     const rows = a.deps.storage.raw.prepare("SELECT content_id, text FROM content_translation ORDER BY content_id").all() as Array<{ content_id: string; text: string }>;
     expect(rows.map((r) => r.text)).toEqual(["[vi] BODY-SECRET", "[vi] TITLE-SECRET"]);
     expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM job").get()).toEqual({ n: 0 });
@@ -565,7 +565,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
   it("AC-10 mode fail: RETRY reason=process_failed attempt=1/3 next=60s, job queued attempts 1", async () => {
     const a = bootQueue({ cli: { mode: "fail" } });
     await oneIssue(a, /^\[translate\] RETRY /);
-    expect(a.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/3 next=60s ms=\d+$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/3 next=60s ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
     expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 1 }]);
     for (const line of a.lines) for (const secret of SECRETS) expect(line).not.toContain(secret);
     stop(a);
@@ -574,7 +574,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
   it("AC-10 cấu hình Claude CLI không tồn tại: WAIT not_configured next=1800s, job queued attempts 0", async () => {
     const a = bootQueue({ cli: "missing" });
     await oneIssue(a, /^\[translate\] WAIT /);
-    expect(a.lines.some((l) => /^\[translate\] WAIT job=\d+ reason=not_configured next=1800s$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=claude-cli$/.test(l))).toBe(true);
     expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 0 }]);
     stop(a);
   });

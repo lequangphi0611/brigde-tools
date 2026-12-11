@@ -35,6 +35,7 @@ import { PollRecorder } from "./tools/translator/contexts/tracking/application/p
 import { SettingPollRecordStore } from "./tools/translator/contexts/tracking/infrastructure/setting-poll-record-store.ts";
 import { EnqueueOnContentChanged } from "./tools/translator/contexts/translation/application/enqueue-on-content-changed.ts";
 import { TranslationWorker } from "./tools/translator/contexts/translation/application/translation-worker.ts";
+import type { TranslationEngineSelector } from "./tools/translator/contexts/translation/application/translation-engine-selector.port.ts";
 import { DEFAULT_RETRY_POLICY } from "./tools/translator/contexts/translation/domain/retry-decision.ts";
 import { cliConcurrency } from "./tools/translator/contexts/translation/infrastructure/cli-concurrency.ts";
 import { SqliteTranslationJobRepository } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
@@ -215,7 +216,8 @@ export interface Deps extends TranslatorApiDeps {
   addresses: AppAddresses;
   /** Thông tin bản dựng hiện ở `GET /api/health` (029, D-11); fake đọc từ holder của harness mỗi lần. */
   buildInfo: () => BuildInfo;
-  translator: Translator;
+  /** (071, D-2) Bộ chọn engine của job dịch: worker hỏi mỗi lần chạy job. */
+  translationEngines: TranslationEngineSelector;
   github: GitHubGateway;
   notifier: Notifier;
   clock: Clock;
@@ -654,12 +656,13 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       cache: new SqliteTranslationCache(storage, clock),
       engineVersion: () => ({ promptVersion: "fake/1", configuredModel: "" }),
     });
+    const translationEngines: TranslationEngineSelector = { select: () => ({ provider: "claude-cli", translator }) };
     // Worker không tự chạy và không recover tự động: e2e gọi `POST /__test__/translate` (drain) cho tất định.
     const pauseStore = new SettingQueuePauseStore(settings);
     const translationWorker = new TranslationWorker({
       repository: jobs,
       reader: new TrackingIssueContentReader(trackingRepository),
-      translator,
+      engines: translationEngines,
       unitOfWork,
       publisher: bus,
       clock,
@@ -715,7 +718,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       aiSettings: aiSecrets.api,
       aiCredentials: aiSecrets.credentials,
       buildInfo: () => harnessBuildInfo.get(),
-      translator,
+      translationEngines,
       github,
       notifier,
       clock,
@@ -760,12 +763,13 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), clock });
-  const translator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
+  const cliTranslator = buildRealTranslator({ configPath: config.claudeCliConfig, storage, clock });
+  const translationEngines: TranslationEngineSelector = { select: () => ({ provider: "claude-cli", translator: cliTranslator }) };
   const pauseStore = new SettingQueuePauseStore(settings);
   const translationWorker = new TranslationWorker({
     repository: jobs,
     reader: new TrackingIssueContentReader(trackingRepository),
-    translator,
+    engines: translationEngines,
     unitOfWork,
     publisher: bus,
     clock,
@@ -841,7 +845,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     aiSettings: aiSecrets.api,
     aiCredentials: aiSecrets.credentials,
     buildInfo: () => buildInfo,
-    translator,
+    translationEngines,
     github,
     notifier,
     clock,
