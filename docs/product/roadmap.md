@@ -194,6 +194,7 @@ AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `anthropic-api`
 | 071 ✅ | Radio "API (LiteLLM)" / "Claude CLI" cấp app (admin), áp cho job mới — cơ chế rollback; khoá cache gồm provider + model (replan 2026-12-10) | M1 | M | 069, 070, 068 |
 | 072 ✅ | `diagnose`, Tình trạng, wizard biết provider đang chọn; (replan 2026-12-10) kéo lên trước cổng dùng thật M1, `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM; phần wizard cắt (GATE 1 072) | M1 | M | 071 |
 | 083 ✅ | (Bugfix, user đồng ý 2026-12-11) Hàng bảng Thành viên cao 71px > 64 khi font không phải Segoe (063 AC-4 đỏ trên CI): ô "Vào qua" cắt dòng bằng "…" ở dạng bảng. Spec: `docs/features/083-members-row-height/spec.md` | M1 | S | 063 |
+| 084 | (Bugfix, user báo 2026-12-11) Bấm chuông thì khung thông báo nằm sau nội dung trang: sidebar `overflow-y: auto` (049) cắt khung 360px; khung dùng `position: fixed` ở cửa sổ rộng. Spec: `docs/features/084-bell-panel-clipped/spec.md` | M1 | S | 006b, 049 |
 | 073 | Key member trên trang Tài khoản | M2a | M | 067, M1 |
 | 074 | Hướng dẫn lấy key bằng Markdown (gõ tay / import `.md`) | M2a | S–M | 073 |
 | 075 | Góp key vào pool project, đồng ý rõ ràng, rút lại được | M2a | M | 073 |
