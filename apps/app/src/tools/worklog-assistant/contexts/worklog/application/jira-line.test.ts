@@ -42,3 +42,32 @@ describe("dòng [jira] của kết nối PAT (089 D-8, AC-22)", () => {
     expect(jiraLine.patCheck(7, "unreachable", { cause: "dns" })).toBe("[jira] PAT_CHECK by=7 result=unreachable cause=dns");
   });
 });
+
+describe("dòng [jira] WORKLOG_READ (090 D-9, AC-17)", () => {
+  const W = { id: "1", issueKey: "ABC-1", issueSummary: "Sửa lỗi", author: { key: "JIRAUSER10101", name: "mai.jira" }, startedAt: "2026-12-11T02:00:00.000Z", timeSpentSeconds: 60 };
+  it("ok: số ticket, số worklog Jira trả, số worklog của mình", () => {
+    expect(jiraLine.worklogRead(7, 1, { kind: "ok", issues: 2, worklogs: [W, W, W], requests: 3 }, 412.6, 2)).toBe(
+      "[jira] WORKLOG_READ by=7 days=1 result=ok requests=3 ms=413 issues=2 worklogs=3 mine=2",
+    );
+  });
+
+  it.each([
+    [{ kind: "unauthorized", requests: 2 }, "result=unauthorized requests=2"],
+    [{ kind: "forbidden", requests: 1 }, "result=forbidden requests=1"],
+    [{ kind: "redirect", status: 302, requests: 1 }, "result=redirect status=302 requests=1"],
+    [{ kind: "http", status: 429, requests: 4 }, "result=http status=429 requests=4"],
+    [{ kind: "not_jira", requests: 1 }, "result=not_jira requests=1"],
+    [{ kind: "too_large", requests: 2 }, "result=too_large requests=2"],
+    [{ kind: "too_many_issues", requests: 1 }, "result=too_many_issues requests=1"],
+    [{ kind: "too_many_worklogs", requests: 6 }, "result=too_many_worklogs requests=6"],
+    [{ kind: "incomplete", requests: 3 }, "result=incomplete requests=3"],
+    [{ kind: "unreachable", reason: "timeout", requests: 9 }, "result=unreachable cause=timeout requests=9"],
+  ] as const)("%j → %s", (read, part) => {
+    expect(jiraLine.worklogRead(3, 31, read, 0, 0)).toBe(`[jira] WORKLOG_READ by=3 days=31 ${part} ms=0`);
+  });
+
+  it("không chứa ngày, khoá ticket, summary, tác giả", () => {
+    const line = jiraLine.worklogRead(7, 1, { kind: "ok", issues: 1, worklogs: [W], requests: 2 }, 5, 1);
+    expect(line).not.toMatch(/ABC-1|Sửa lỗi|JIRAUSER|mai\.jira|2026/);
+  });
+});

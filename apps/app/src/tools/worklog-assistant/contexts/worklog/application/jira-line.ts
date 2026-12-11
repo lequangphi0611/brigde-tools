@@ -1,4 +1,4 @@
-import type { JiraUnreachableReason } from "../../../shared/ports/jira-gateway.port.ts";
+import type { JiraUnreachableReason, JiraWorklogRead } from "../../../shared/ports/jira-gateway.port.ts";
 import type { PatRejection } from "../domain/jira-connection.ts";
 import type { JiraServerCheck } from "../domain/jira-server-check.ts";
 
@@ -38,4 +38,13 @@ export const jiraLine = {
   patCheck: (by: number, result: string, d: JiraLineDetail = {}): string => `[jira] PAT_CHECK by=${by} result=${result}${detail(d)}`,
   patNeedsReentry: (user: number, cause: PatRejection): string => `[jira] PAT_NEEDS_REENTRY user=${user} cause=${cause}`,
   linkRemoved: (user: number, by: number, pat: "deleted" | "none"): string => `[jira] LINK_REMOVED user=${user} by=${by} pat=${pat}`,
+  /**
+   * Một lần đọc worklog có gọi Jira (090 D-9): chỉ số đếm và mã. `mine` = số worklog của chính người đọc trong khoảng (chỉ khi `ok`).
+   * Không bao giờ có ngày được hỏi, khoá ticket, summary, tác giả, JQL, địa chỉ hay token.
+   */
+  worklogRead: (by: number, days: number, read: JiraWorklogRead, ms: number, mine: number): string => {
+    const d: JiraLineDetail = { ...("status" in read ? { status: read.status } : {}), ...("reason" in read ? { cause: read.reason } : {}) };
+    const counts = read.kind === "ok" ? ` issues=${read.issues} worklogs=${read.worklogs.length} mine=${mine}` : "";
+    return `[jira] WORKLOG_READ by=${by} days=${days} result=${read.kind}${detail(d)} requests=${read.requests} ms=${Math.max(0, Math.round(ms))}${counts}`;
+  },
 };
