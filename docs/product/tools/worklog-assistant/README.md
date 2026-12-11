@@ -1,6 +1,6 @@
 # Hướng dẫn tool: worklog-assistant (Worklog Assistant)
 
-Trạng thái: **chưa có code** (lộ trình đã duyệt 2026-12-10, story 083–099). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md` (nghiệp vụ, màn hình, context, thư mục code, e2e, lệnh, bẫy đã biết). Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
+Trạng thái: **chưa có code** (lộ trình đã duyệt 2026-12-10, story 085–101). File này ngắn có chủ ý; khi tool có màn hình và context thật, mở rộng theo mẫu `docs/product/tools/translator/README.md` (nghiệp vụ, màn hình, context, thư mục code, e2e, lệnh, bẫy đã biết). Quy ước: cập nhật theo màn hình, context, lệnh, ADR; không ghi theo story.
 
 ## Tool làm gì
 
@@ -9,7 +9,7 @@ Giúp mỗi người log work hằng ngày lên Jira (Server/DC nội bộ) bằ
 ## Đọc gì
 
 - Vision, phạm vi, ràng buộc, phương án: `docs/product/tools/worklog-assistant/vision.md`.
-- Lộ trình và story (083–099): `docs/product/tools/worklog-assistant/roadmap.md`. Cổng bắt đầu: 069 + 073 của epic claude-sdk-migration xong; 085 cần 067 merge.
+- Lộ trình và story (085–101): `docs/product/tools/worklog-assistant/roadmap.md`. Cổng bắt đầu: 069 + 073 của epic claude-sdk-migration xong; 087 cần 067 merge.
 - Đăng nhập, quyền theo tool, member qua LAN: `docs/product/epics/platform.md`.
 - Shell nhiều tool, đăng ký tool, quyền route: ADR-0017 (`docs/architecture/adr/0017-web-multi-tool-shell-router-feature-structure.md`).
 - Cấu trúc thư mục đích và luật import: ADR-0028 (`docs/architecture/adr/0028-per-tool-structure-backend-and-docs.md`).
@@ -17,7 +17,7 @@ Giúp mỗi người log work hằng ngày lên Jira (Server/DC nội bộ) bằ
 ## Luật riêng của tool (đã chốt ở vision)
 
 - AI chỉ soạn nháp; mọi ghi Jira có hộp xác nhận; không có đường ghi Jira không qua người dùng.
-- PAT mã hoá qua kho bí mật dùng chung (085); không xuất hiện trong log, response, lỗi; request trình duyệt không mang token hay định danh Jira; một định danh Jira gắn một tài khoản app.
+- PAT mã hoá qua kho bí mật dùng chung (087); không xuất hiện trong log, response, lỗi; request trình duyệt không mang token hay định danh Jira; một định danh Jira gắn một tài khoản app.
 - Không gọi Jira thật hay AI thật trong test: port `JiraGateway` có fake trong `test-harness/` trước adapter thật.
 - Lệnh chẩn đoán `jira-check` (M0) chỉ in mã và số đếm, không in dữ liệu công ty.
 
@@ -30,4 +30,4 @@ Giúp mỗi người log work hằng ngày lên Jira (Server/DC nội bộ) bằ
 
 ## Tìm spec của tool
 
-Số story 083–099 trong `docs/product/tools/worklog-assistant/roadmap.md`; spec ở `docs/features/NNN-slug/spec.md` có dòng `Tool: worklog-assistant`.
+Số story 085–101 trong `docs/product/tools/worklog-assistant/roadmap.md`; spec ở `docs/features/NNN-slug/spec.md` có dòng `Tool: worklog-assistant`.

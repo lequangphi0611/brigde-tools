@@ -156,7 +156,7 @@ Vấn đề gặp khi dùng thật, làm trước 028. Thứ tự đề xuất: 
 
 - **Epic platform** (cấu trúc theo tool, đăng nhập + quyền theo tool/board, member vào qua link mời và xem translator qua LAN, AI core LiteLLM + virtual key): story **028a, 028b, 029–035, 058–061**, chi tiết và đường găng ở [epics/platform.md](epics/platform.md). Đường găng (replan 2026-12-08, GATE 4): 028b → 029 → 030 → 058 → 059 (hoặc 033) → 032; 032 cần thêm 031, 033, 052, 059, 060, 061 và bảng kiểm Windows gom của 029, 030, 058, 059, 060 (replan 2026-12-09); còn lại (2026-12-09): 061 → 033 → 031 → 052 → 032; 034 song song sau 028b; 035 sau 034 + 029. (replan 2026-12-09) 034/035 chuyển sang [epic claude-sdk-migration](epics/claude-sdk-migration.md).
 - **Tool prompt-coach** (review prompt Claude Code, học sau khi sai): story **036–047**, ở [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md). M0 (036–038, spike skill `/coach`) làm song song được ngay; M1 trở đi cần AI core (replan 2026-12-09: M1 của epic claude-sdk-migration — 066, 069, 067) và đăng nhập (029–031).
-- **Tool worklog-assistant** (log work Jira hằng ngày với AI nháp, approved 2026-12-10): story **083–099**, ở [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md). Bắt đầu sau khi 069 + 073 (epic claude-sdk-migration) xong; 085 cần 067 merge.
+- **Tool worklog-assistant** (log work Jira hằng ngày với AI nháp, approved 2026-12-10): story **085–101**, ở [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md). Bắt đầu sau khi 069 + 073 (epic claude-sdk-migration) xong; 087 cần 067 merge.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
