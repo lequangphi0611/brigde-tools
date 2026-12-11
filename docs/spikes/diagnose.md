@@ -4,7 +4,7 @@ Máy công ty không push ngược lại được và không được mang dữ 
 
 ## Chuẩn bị
 
-1. Tải zip của repo, giải nén. Không cần `pnpm install`, chỉ cần Node ≥ 22 và `gh`.
+1. Tải zip của repo, giải nén. Không cần `pnpm install`, chỉ cần Node ≥ 22 và `gh`. Riêng mục `ai-check` (gọi thử LiteLLM bằng base URL + key đã lưu của app, 072) cần `pnpm install` (hoặc chạy ở thư mục bản cài); thiếu thì dòng `ai-check SKIP needs_pnpm_install`, phần còn lại vẫn chạy.
 2. `gh auth login --hostname <host GHES>`. Token phải có scope `read:project`: `gh auth refresh -s read:project --hostname <host>`.
 3. (Tuỳ chọn) chép `config/claude-cli.example.json` → `config/claude-cli.local.json`, sửa `command` thành đường dẫn tuyệt đối tới `claude.exe`. Không có file này thì `diagnose` tìm `claude` trong PATH.
 
@@ -19,7 +19,7 @@ node scripts/diagnose/index.mjs --owner <org> --number <n> --scheduler --toast  
 - Project của user thay vì org: thêm `--owner-type user`. Số project nằm trong URL `.../orgs/<org>/projects/<n>`.
 - `--scheduler` tạo một task tạm, chạy lại phần Claude trong ngữ cảnh Task Scheduler, rồi tự xoá task. Có thể có cửa sổ console bật lên.
 - `--toast` hiện một toast thử và hỏi y/n.
-- `--skip-claude` để bỏ qua phần Claude, `--raw` để xem lỗi gốc (chỉ tự đọc).
+- `--skip-claude` để bỏ qua phần Claude, `--skip-ai` để bỏ qua mục `ai-check`, `--raw` để xem lỗi gốc (chỉ tự đọc). Với `--scheduler`, hai cờ này cũng áp cho lượt chạy trong task: `--scheduler --skip-claude` chỉ kiểm LiteLLM trong task, không tốn lượt Claude.
 
 ## Đọc kết quả
 
@@ -40,8 +40,10 @@ node scripts/diagnose/index.mjs --owner <org> --number <n> --scheduler --toast  
 | `claude path FAIL` | `command` đang trỏ tới `.cmd`/`.ps1`. Cần trỏ tới `claude.exe`, hoặc `node` + `cli.js` |
 | `claude -p FAIL UNKNOWN_FLAG --x` | Bản Claude CLI đang cài không có cờ đó, ADR-0003 cần chỉnh |
 | `claude cfg FAIL … chứa cờ --x` | Config có cờ mà app tự đặt hoặc cấm (cấp tool, bỏ quyền…). Xoá cờ đó khỏi `args` |
-| `scheduler FAIL task không chạy xong …` | Task con không xong trong hạn chờ (60s + `timeoutSeconds` + 120s). Các dòng `[sched]` phía trên cho biết nó dừng ở bước nào. `0x41301` = vẫn đang chạy (chậm), `0x41303` = chưa từng chạy (GPO/quyền logon), `0x80070002` = không thấy node/script, `1` = crash hoặc có FAIL |
+| `scheduler FAIL task không chạy xong …` | Task con không xong trong hạn chờ (60s + `timeoutSeconds` nếu chạy phần Claude, + 60s nếu chạy `ai-check`, + 120s). Các dòng `[sched]` phía trên cho biết nó dừng ở bước nào. `0x41301` = vẫn đang chạy (chậm), `0x41303` = chưa từng chạy (GPO/quyền logon), `0x80070002` = không thấy node/script, `1` = crash hoặc có FAIL |
 | `[sched] …` | Kết quả của cùng phép thử khi chạy qua Task Scheduler (khác PATH, khác môi trường) |
+| `ai-check OK\|WARN\|SKIP\|FAIL …` | (072) Dòng của lệnh `pnpm -s ai-check`, in lại nguyên văn: provider đang chọn, kết quả `GET /v1/models` bằng credential đã lưu (`api=ok listed=yes\|no`, `not_configured reason=…`, `key_rejected status=401`, `unreachable network=<kind> cause=<mã>`…), `ms`, dấu vân base URL `hash` (8 hex, so với trang Cài đặt AI), tên biến CA/proxy có mặt (`tlsEnv`, `proxyEnv`, `systemCa`), nguồn `data`. `WARN listed=no` = model đã lưu không có trong danh sách. `SKIP needs_pnpm_install` = chưa `pnpm install`. `FAIL storage:<mã>` = không mở được `app.db` (chỉ đọc). `FAIL spawn:<timeout\|mã>` = lệnh con không chạy được/quá 60 s. `FAIL no_output exit=<n>` = lệnh con thoát mà không in dòng trạng thái. `FAIL bad_args`/`FAIL data_dir_invalid` = tham số sai (exit 2), `FAIL internal` = lỗi lạ. Mở `app.db` chỉ đọc khi service không chạy vẫn có thể để lại `app.db-wal`/`app.db-shm` cạnh `app.db` (SQLite không xoá được khi chỉ đọc); `app.db` không đổi, hai file này vô hại. Dòng `ai-check INFO hint …` kèm `unreachable`: tên biến cần đặt |
+| `[sched] ai-check …` | (072) Cùng phép thử LiteLLM trong task tạm. Terminal OK mà `[sched]` FAIL `unreachable` → biến CA/proxy chỉ có ở phiên PowerShell, chưa ở mức user: xem `docs/operations/README.md` (biến CA/proxy cho service) |
 | `node:sqlite file FAIL bước "…": <mã>` | Không tạo/ghi/bật WAL trong thư mục dữ liệu (`dataDir`). Mã như `EPERM`, `SQLITE_CANTOPEN`, `JOURNAL_DELETE` (ổ không hỗ trợ WAL, vd chia sẻ mạng). Dòng chỉ ghi nguồn đường dẫn (`APP_DATA_DIR`/`LOCALAPPDATA`/`fallback`), không ghi đường dẫn. Dùng `APP_DATA_DIR` để đổi chỗ. Không mở `app.db` thật |
 | `node:sqlite file WARN bước "dọn file tạm"` | Ghi/đọc được nhưng xoá `diagnose-*.db` (và `-wal`/`-shm`) không được: nghi antivirus/khoá file. Ghi lại mã lỗi để quyết định story thử lại khi khởi động |
 | `[sched] LOCALAPPDATA INFO unset` | Task Scheduler chạy không có `LOCALAPPDATA`; app dùng fallback `<homedir>\AppData\Local` (vẫn đúng chỗ) |
@@ -466,10 +468,10 @@ Chạy trên máy Windows thật với `pnpm start` (`GH_HOST`, `config.json` v�
 | 5 | Đổi tên `config/claude-cli.local.json` rồi "Kiểm lại"; sửa `timeoutSeconds` thành `5`; trả lại | `claude=FAIL:config_missing`, rồi `claude=FAIL:config_invalid:timeoutSeconds`; khối Claude CLI nêu đường dẫn file và cách sửa; trả lại → `claude=OK` |
 | 6 | Với `config/claude-cli.local.json` thật (có `--model`/`--settings` trong `args` nếu bạn dùng), bấm "Kiểm lại" | `claude=OK` với phiên bản; không tốn lượt dùng. Lỗi `process_failed` mà chạy tay `command` + `args` + `--version` vẫn thoát 0 thì ghi lại (có thể phải lọc `--model`). Xem thư mục tạm rỗng của lần chạy có bị xoá không, `--version` có tự cập nhật gì không. (Cần kiểm chứng #2, #4) |
 | 7 | Sửa `command` thành đường dẫn sai, "Kiểm lại" | `claude=FAIL:not_found`; khối hiện "Không chạy được lệnh trong cấu hình" |
-| 8 | Dịch một issue bằng Claude đã đăng xuất / cấu hình sai khiến job lỗi | Khối "Lần gọi Claude cuối" hiện lỗi ngay (trước khi job hết số lần thử); sidebar huy hiệu; job lỗi theo mã hiện ở khối Hàng đợi |
+| 8 | Dịch một issue bằng Claude đã đăng xuất / cấu hình sai khiến job lỗi | Khối "Lần gọi model cuối" (trước 072: "Lần gọi Claude cuối") hiện lỗi ngay (trước khi job hết số lần thử); sidebar huy hiệu; job lỗi theo mã hiện ở khối Hàng đợi |
 | 9 | Rà output | Dòng `[check]` chỉ có mã (`gh=…`, `claude=…`); không login, host, đường dẫn, phiên bản |
 
-Dòng `[check]`: `[check] gh=<OK|FAIL:<mã GitHub>> claude=<OK|FAIL:<mã cấu hình>[:<field>]|FAIL:<not_found|timeout|process_failed>>`, in một lần khi khởi động và sau mỗi lần "Kiểm lại" ở nhánh thật.
+Dòng `[check]`: `[check] gh=<OK|FAIL:<mã GitHub>> claude=<OK|FAIL:<mã cấu hình>[:<field>]|FAIL:<not_found|timeout|process_failed>>`, in một lần khi khởi động và sau mỗi lần "Kiểm lại" ở nhánh thật. Từ 072 dòng nối thêm ` provider=<claude-cli|anthropic-api>` và, khi đang dùng API, ` api=<OK|OK:model_unlisted|FAIL:…>` (xem mục "Kiểm provider dưới Task Scheduler (072)").
 
 
 ### Kiểm log ra file (009 Phần B, AC-31)
@@ -572,3 +574,51 @@ Chạy trên máy Windows công ty, bản cài đã có 060 (migration 0016) đa
 | U5 | `bridge-tools.cmd stop`; `user reset-password <username> --yes`; `bridge-tools.cmd start` | Reset chạy được khi app tắt; mật khẩu tạm mới đăng nhập được sau `start` |
 | U6 | Mở `logs\app.log` | Có `[auth] LOGIN user=<id> must_change=1` và `PASSWORD_CHANGED … forced=1`; **không** có mật khẩu tạm |
 | U7 | `user reset-password khong-co`; chạy với `APP_DATA_DIR` trỏ thư mục trống; `echo y \| bridge-tools.cmd user reset-password <username>` | `FAIL user_not_found` (exit 2, không hỏi); `FAIL db_missing`, không tạo `app.db`; pipe `y` hoạt động (EOF = không) |
+
+## Kiểm kho bí mật AI (067, AC-20)
+
+Bảng kiểm tay trên máy Windows thật (bản có 067 đã deploy, chạy nền bằng Task Scheduler). Không dán key thật vào chat hay ticket.
+
+1. Đăng nhập admin, lưu base URL rồi key ở trang Cài đặt AI (`/admin/ai-settings`, 068) hoặc qua API (PowerShell với phiên đã đăng nhập: `PUT /api/admin/ai-settings/base-url` rồi `PUT /api/admin/ai-settings/app-key`).
+2. File khoá chủ tồn tại: `Test-Path "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"` trả `True`.
+3. Quyền file: `icacls "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"` chỉ liệt kê user hiện tại, `SYSTEM`, `Administrators`. Thừa ai khác thì ghi lại (ACL thừa hưởng từ `%LOCALAPPDATA%`).
+4. `findstr /s /i /c:"<một đoạn giữa của key>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\app.db" "$env:LOCALAPPDATA\gh-issue-translator\backups\*.db" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` không thấy gì.
+5. Deploy bản kế (`pnpm -s service deploy`), rollback (`pnpm -s service rollback`), rồi khởi động lại máy. Sau mỗi lần, `logs\app.log` có `[ai-secrets] STATE baseUrl=set appKey=set` và `GET /api/admin/ai-settings` vẫn `state: "set"` cho cả hai.
+6. (Tuỳ chọn) Đổi tên `ai-master.key` rồi khởi động lại: log có `STATE … needs_reentry` và `NEEDS_REENTRY … reason=master_key_missing`; app vẫn chạy. Đổi tên lại: `GET` trả `set` mà không cần khởi động lại.
+
+### Phần 068: trang Cài đặt AI, kiểm thử kết nối (AC-20)
+
+Bản có 068 đã deploy, chạy nền (Task Scheduler), LiteLLM thật, mạng công ty. Ghi lại kết quả từng dòng (không dán key, host).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| A1 | Trên trang Cài đặt AI: đặt base URL + key thật, bấm "Lấy danh sách model" (ô key còn trống: dùng key đã lưu) | Gợi ý có model alias mà `pnpm -s litellm-check` thấy (dòng `models total=`) |
+| A2 | Bấm "Kiểm thử" | "Kết nối được", có model của key trong danh sách |
+| A3 | So dấu vân trên trang với `env hash=` của `pnpm -s litellm-check` cho cùng URL | Bằng nhau |
+| A4 | Gõ vào ô key một token sai một ký tự, bấm "Lấy danh sách model" | "Không lấy được danh sách model: key bị từ chối (401)." (`key_rejected`); trạng thái key không đổi |
+| A5 | Tắt VPN, bấm "Kiểm thử" | `unreachable`; ghi lại `reason` thực tế (dòng `[ai-secrets] CHECK … reason=` trong `logs\app.log`) |
+| A6 | Xem `/v1/models` có `has_more`/phân trang không (`litellm-check` hoặc trình duyệt với key) | Ghi lại; nếu có, gợi ý chỉ là trang đầu (admin vẫn gõ tay được) |
+| A7 | `findstr /s /i /c:"<một đoạn giữa của key>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì; mỗi lần kiểm thử có đúng một dòng `[ai-secrets] CHECK`, không có model hay id |
+
+## Kiểm provider dưới Task Scheduler (072)
+
+Kiểm tay trên Windows công ty sau khi deploy bản 072 (AC-18, không chặn merge). Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Không gõ lại key, URL, host, model; chỉ gõ lại các dòng `ai-check …`, `[sched] ai-check …`, `[check] …`.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| S1 | Ở thư mục bản cài (hoặc nguồn đã `pnpm install`), provider đang là Claude CLI: `pnpm diagnose --skip-claude` | `ai-check OK provider=claude-cli api=ok listed=yes …` (hoặc `WARN listed=no`); ghi `tlsEnv`, `proxyEnv`, `systemCa`, `hash` (so với dấu vân trên trang Cài đặt AI: bằng nhau) |
+| S2 | `pnpm diagnose --scheduler --skip-claude` | `[sched] ai-check OK …`; ghi `tlsEnv`/`proxyEnv`/`data` của dòng `[sched]` so với S1 (G18 dưới Task Scheduler) |
+| S3 | Nếu S1 OK mà S2 FAIL `unreachable`: đặt biến theo dòng `hint` bằng `setx`, đăng xuất/đăng nhập, chạy lại S2 | `[sched] ai-check OK`; ghi biến đã đặt (tên, không giá trị) vào hướng dẫn vận hành |
+| S4 | Service đã deploy bản 072: Cài đặt AI → "Kiểm thử" OK; chọn "API (LiteLLM)"; `bridge-tools.cmd restart`; mở `logs\app.log` và `/status` | `[check] gh=OK claude=… provider=anthropic-api api=OK`; `/status` khối API "Kết nối được", chỉ báo "API (LiteLLM)" |
+| S5 | Khởi động lại máy hai lần (hoặc qua hai ngày), mỗi lần xem `app.log`; dịch một issue | Mỗi lần có `[check] … api=OK`; `[translate] OK … provider=anthropic-api`; "Lần gọi model cuối" ghi "qua API (LiteLLM)" (T4) |
+| S6 | Tắt VPN, bấm "Kiểm lại" trên `/status`; chạy `pnpm diagnose --skip-claude` | Khối API lỗi `unreachable` + gợi ý, huy hiệu sidebar; `ai-check FAIL … network=<kind> cause=<mã>` + `hint`; ghi `kind`/`cause` thực tế (bổ sung bảng `kind` của 064) |
+| S7 | `findstr /s /i /c:"<một đoạn giữa của key>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"`; rà output `diagnose` | Không thấy gì; dòng `[ai-secrets] CHECK by=system …` có mặt |
+| S8 | Chọn lại "Claude CLI", "Kiểm lại" | Chỉ báo "Claude CLI", không còn khối API, không có dòng `CHECK` mới |
+
+Cần kiểm chứng thêm: (1) biến mức user có trong env của task tạm và của service, biến `$env:` của phiên thì không; (2) `node --import tsx` chạy được từ task tạm với cwd `apps\app`; (3) `ai-check` mở `app.db` chỉ đọc khi service đang chạy (WAL) không lỗi và không chặn service; (4) `cause` thật khi proxy chặn (407/CONNECT); (5) `GET /v1/models` vẫn 200 khi model của key bị cấm (403 chỉ ở `/v1/messages`).
+
+Kết quả: (chưa chạy)
+
+## Kiểm Messages API ↔ LiteLLM (`litellm-check`)
+
+Lệnh riêng (`pnpm -s litellm-check`, cần `pnpm install`) gọi LiteLLM bằng virtual key qua `@anthropic-ai/sdk` và in mã + số đếm. Hướng dẫn chạy, bảng điền và phán quyết: `docs/spikes/litellm-messages-api.md`.

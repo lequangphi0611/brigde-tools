@@ -1,6 +1,7 @@
 import { createRoute, redirect } from "@tanstack/react-router";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
 import { requireTool } from "../../shared/router/tool-guard.ts";
+import { AiSettingsPage } from "./ai-settings/AiSettingsPage.tsx";
 import { InvitesPage } from "./invites/InvitesPage.tsx";
 import { MembersPage } from "./members/MembersPage.tsx";
 
@@ -29,4 +30,11 @@ export const adminMembersRoute = createRoute({
   component: MembersPage,
 });
 
-export const adminRoutes = [adminRoute, adminInvitesRoute, adminMembersRoute];
+export const adminAiSettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/ai-settings",
+  beforeLoad: requireAdmin,
+  component: AiSettingsPage,
+});
+
+export const adminRoutes = [adminRoute, adminInvitesRoute, adminMembersRoute, adminAiSettingsRoute];

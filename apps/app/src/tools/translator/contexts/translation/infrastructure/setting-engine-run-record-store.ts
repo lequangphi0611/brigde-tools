@@ -1,11 +1,13 @@
 import type { SettingStore } from "../../../../../shared/ports/setting-store.port.ts";
 import type { EngineRunRecordStore } from "../application/engine-run-record-store.port.ts";
 import type { EngineRunRecord } from "../domain/engine-run-record.ts";
+import type { TranslationProviderId } from "../domain/translation-provider.ts";
 
 const KEY = "translation.lastEngineRun";
 const OUTCOMES: ReadonlySet<string> = new Set(["ok", "not_configured", "input_too_large", "timeout", "process_failed", "bad_output", "internal"]);
+const PROVIDERS: ReadonlySet<string> = new Set<TranslationProviderId>(["claude-cli", "anthropic-api"]);
 
-/** Adapter `EngineRunRecordStore` trên `SettingStore` (khoá `translation.lastEngineRun`, JSON). */
+/** Adapter `EngineRunRecordStore` trên `SettingStore` (khoá `translation.lastEngineRun`, JSON `{ at, outcome, provider? }`). */
 export class SettingEngineRunRecordStore implements EngineRunRecordStore {
   constructor(private readonly settings: SettingStore) {}
 
@@ -15,7 +17,9 @@ export class SettingEngineRunRecordStore implements EngineRunRecordStore {
     try {
       const v = JSON.parse(raw) as Record<string, unknown>;
       if (typeof v.at !== "string" || typeof v.outcome !== "string" || !OUTCOMES.has(v.outcome)) return null;
-      return { at: v.at, outcome: v.outcome as EngineRunRecord["outcome"] };
+      // (072) Bản ghi cũ không có `provider`, hoặc giá trị lạ → vắng (không lỗi).
+      const provider = typeof v.provider === "string" && PROVIDERS.has(v.provider) ? (v.provider as TranslationProviderId) : undefined;
+      return { at: v.at, outcome: v.outcome as EngineRunRecord["outcome"], ...(provider !== undefined ? { provider } : {}) };
     } catch {
       return null;
     }

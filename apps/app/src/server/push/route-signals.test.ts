@@ -37,16 +37,16 @@ describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
     expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"], target: { userId: 7 } }]);
   });
 
-  it("route ghi 2xx của app và admin phát admin.members, admin.invites rồi kiểm lại kết nối", async () => {
+  it("route ghi 2xx của app và admin phát admin.members, admin.invites, admin.aiSettings rồi kiểm lại kết nối", async () => {
     const { calls, api, send } = setup();
     api.route("POST", "/api/a", { tool: "admin", access: "write" }, (c) => c.json({ ok: true }));
     api.route("PUT", "/api/b", { tool: "app", access: "self" }, (c) => c.json({ ok: true }));
     await send("POST", "/api/a");
     await send("PUT", "/api/b");
     expect(calls).toEqual([
-      { kind: "signal", topics: ["admin.members", "admin.invites"] },
+      { kind: "signal", topics: ["admin.members", "admin.invites", "admin.aiSettings"] },
       { kind: "revalidate" },
-      { kind: "signal", topics: ["admin.members", "admin.invites"] },
+      { kind: "signal", topics: ["admin.members", "admin.invites", "admin.aiSettings"] },
       { kind: "revalidate" },
     ]);
   });

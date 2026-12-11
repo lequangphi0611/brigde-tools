@@ -10,6 +10,7 @@ import type { FakeGitHub, RecordingNotifier } from "./fakes.ts";
 import type { HarnessProjects } from "./harness-projects.ts";
 import type { ScriptedClaudeCliProbe } from "./scripted-claude-cli-probe.ts";
 import type { ScriptedTranslator } from "./scripted-translator.ts";
+import type { EngineCallLog } from "./recording-engine.ts";
 
 /**
  * Route `/__test__` riêng của tool translator (GitHub giả, poll, dịch, toast, project, probe Claude CLI). URL tương đối;
@@ -73,6 +74,8 @@ export interface TranslatorHarnessDeps {
   environmentChecks: EnvironmentChecks;
   translationWorker: TranslationWorker;
   scriptedTranslator: ScriptedTranslator;
+  /** Sổ lần gọi engine theo provider (071, D-9). */
+  engineCalls: EngineCallLog;
   toastDispatcher: ToastDispatcher;
 }
 
@@ -163,6 +166,11 @@ export function translatorHarness(deps: TranslatorHarnessDeps): TranslatorHarnes
     deps.scriptedTranslator.release();
     return c.json({ ok: true });
   });
+  /**
+   * Lần gọi engine theo thứ tự (071, D-9): `{ calls: [{ provider, model }] }`, ghi khi engine được gọi (lần trượt cache), trước lỗi
+   * nạp và `hold`; `model` = model của key với `anthropic-api`, `null` với `claude-cli`. Không token, không URL. `/reset` xoá.
+   */
+  r.get("/translator/engine-calls", (c) => c.json({ calls: deps.engineCalls.list() }));
   /** Bắt đầu dịch (bơm worker) mà không chờ xong. */
   r.post("/translate/start", (c) => {
     deps.translationWorker.pump();
@@ -178,6 +186,7 @@ export function translatorHarness(deps: TranslatorHarnessDeps): TranslatorHarnes
       // Lần dịch đang treo vừa được thả: chờ job cũ chạy xong (027). Không chờ thì `finally → pump()` của nó có thể
       // nhận job của test sau trước khi test đó kịp `hold`.
       await deps.translationWorker.settle();
+      deps.engineCalls.reset(); // sau `settle`: lần gọi của job cũ vừa được thả không lọt sang test sau
       deps.claudeCliProbe.reset();
       deps.environmentChecks.reset();
     },

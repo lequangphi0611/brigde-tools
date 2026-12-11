@@ -1,4 +1,4 @@
-import { TranslationFailure, type TranslationRequest, type Translator } from "@app/core-translate";
+import { TranslationFailure, type TranslationRequest } from "@app/core-translate";
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import { noChangeSignals, type ChangeSignals } from "../../../../../shared/ports/change-signals.port.ts";
 import { SIGNAL_JOB_CHANGED } from "../../../shared/change-topics.ts";
@@ -7,17 +7,24 @@ import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.t
 import { retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
 import type { EngineRunRecord } from "../domain/engine-run-record.ts";
 import type { ContentTranslation, JobErrorCode, JobItem, TranslationJob } from "../domain/translation-job.ts";
+import type { TranslationProviderId } from "../domain/translation-provider.ts";
 import type { EngineRunRecordStore } from "./engine-run-record-store.port.ts";
 import type { IssueContentReader } from "./issue-content-reader.port.ts";
 import { formatQueueStartLine, formatTranslateLine, type TranslateOutcome, type TranslationReport } from "./translate-line.ts";
 import type { QueuePauseStore } from "./queue-pause-store.port.ts";
 import type { TranslationJobRepository } from "./translation-job-repository.port.ts";
+import type { TranslationEngineSelector } from "./translation-engine-selector.port.ts";
+
+/** Trạng thái của một lần chạy job mà `run` cần khi `process` ném (071: provider đã chọn, nếu có). */
+interface RunState {
+  provider?: TranslationProviderId;
+}
 
 export interface TranslationWorkerDeps {
   readonly repository: TranslationJobRepository;
   readonly reader: IssueContentReader;
-  /** Đã bọc `CachingTranslator` (003). */
-  readonly translator: Translator;
+  /** (071, D-2) Chọn engine (đã bọc `CachingTranslator`, 003) cho mỗi lần chạy job, ngay trước `translate`. */
+  readonly engines: TranslationEngineSelector;
   readonly unitOfWork: UnitOfWork;
   readonly publisher: DomainEventPublisher;
   readonly clock: Clock;
@@ -38,6 +45,8 @@ export interface TranslationWorkerDeps {
   /** Báo cho UI khi job đổi trạng thái (052): nhận chạy, xong, lỗi, hẹn thử lại, huỷ, bỏ. Chỉ ghi nhận trong bộ nhớ. */
   readonly signals?: ChangeSignals;
 }
+
+const withProvider = (provider: TranslationProviderId | undefined): { provider?: TranslationProviderId } => (provider !== undefined ? { provider } : {});
 
 const MIN_ARM_MS = 1_000;
 /** Nhịp an toàn và trần của timer: bù lần bơm bị lỡ (lỗi lưu trữ, đồng hồ nhảy, máy ngủ). */
@@ -234,15 +243,16 @@ export class TranslationWorker {
     const timer = this.deps.elapsedClock ?? (() => performance.now());
     const started = timer();
     const ms = () => Math.round(timer() - started);
+    const state: RunState = {};
     let outcome: TranslateOutcome;
     try {
-      outcome = await this.process(job, ms);
+      outcome = await this.process(job, ms, state);
     } catch (e) {
       this.logError(e);
-      // Lỗi ngoài lần dịch (đọc nội dung, lưu kết quả, event handler): không để job đứng `running` — đưa về như một lần thử lỗi `internal`.
+      // Lỗi ngoài lần dịch (đọc nội dung, chọn engine, lưu kết quả, event handler): không để job đứng `running` — đưa về như một lần thử lỗi `internal`.
       try {
         if (this.deps.repository.get(job.id)?.status !== "running") return;
-        this.record(this.settleFailure(job, "internal", ms()));
+        this.record(this.settleFailure(job, "internal", ms(), state.provider));
       } catch (e2) {
         this.logError(e2); // chính lệnh này lỗi: job đứng running tới lần recover sau
       }
@@ -260,10 +270,10 @@ export class TranslationWorker {
     this.safeLog(formatTranslateLine(outcome));
   }
 
-  /** Ghi `EngineRunRecord`; lỗi ghi không bao giờ đổi kết quả job. */
-  private recordEngineRun(outcome: EngineRunRecord["outcome"]): void {
+  /** Ghi `EngineRunRecord` kèm provider của engine đã chọn (072, D-5); lỗi ghi không bao giờ đổi kết quả job. */
+  private recordEngineRun(outcome: EngineRunRecord["outcome"], provider: TranslationProviderId): void {
     try {
-      this.deps.engineRuns?.record({ at: this.deps.clock.now().toISOString(), outcome });
+      this.deps.engineRuns?.record({ at: this.deps.clock.now().toISOString(), outcome, provider });
     } catch {
       // nuốt
     }
@@ -287,23 +297,23 @@ export class TranslationWorker {
   }
 
   /** Quyết định thử lại / failed / chờ cho một lần lỗi, ghi trong UoW riêng. */
-  private settleFailure(job: TranslationJob, code: JobErrorCode, ms: number): TranslateOutcome {
+  private settleFailure(job: TranslationJob, code: JobErrorCode, ms: number, provider: TranslationProviderId | undefined): TranslateOutcome {
     const { repository, unitOfWork, clock, policy } = this.deps;
     const decision = retryDecision(code, job.attempts, policy, clock.now());
     const at = clock.now().toISOString();
     if (decision.action === "fail") {
       unitOfWork.run(() => repository.fail(job.id, decision.lastError, at));
-      return { kind: "fail", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, ms };
+      return { kind: "fail", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, ms, ...withProvider(provider) };
     }
     unitOfWork.run(() =>
       repository.reschedule(job.id, { attempts: decision.attempts, nextAttemptAt: decision.nextAttemptAt, lastError: decision.lastError }, at),
     );
-    if (decision.action === "wait") return { kind: "wait", jobId: job.id, reason: code, nextSec: decision.delaySec };
-    return { kind: "retry", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, nextSec: decision.delaySec, ms };
+    if (decision.action === "wait") return { kind: "wait", jobId: job.id, reason: code, nextSec: decision.delaySec, ...withProvider(provider) };
+    return { kind: "retry", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, nextSec: decision.delaySec, ms, ...withProvider(provider) };
   }
 
-  private async process(job: TranslationJob, ms: () => number): Promise<TranslateOutcome> {
-    const { repository, reader, translator, unitOfWork, publisher, clock } = this.deps;
+  private async process(job: TranslationJob, ms: () => number, state: RunState): Promise<TranslateOutcome> {
+    const { repository, reader, engines, unitOfWork, publisher, clock } = this.deps;
     const now = () => clock.now().toISOString();
 
     // Đọc nội dung lúc chạy (text mới nhất), ngoài transaction.
@@ -332,6 +342,10 @@ export class TranslationWorker {
     };
     const chars = contents.reduce((n, c) => n + c.text.length, 0);
 
+    // (071, D-2) Chọn engine cho trọn lần chạy này, ngay trước khi dịch; đổi provider sau đó không chạm lần chạy đang dở.
+    const { provider, translator } = engines.select();
+    state.provider = provider;
+
     const controller = new AbortController();
     this.controllers.set(job.id, controller);
     let result;
@@ -354,13 +368,13 @@ export class TranslationWorker {
       repository.drop(job.id);
       return true;
     });
-    if (cancelled) return { kind: "cancel", jobId: job.id, ms: ms() };
+    if (cancelled) return { kind: "cancel", jobId: job.id, ms: ms(), provider };
 
     if (failure || !result) {
       const e = failure?.error;
       const code: JobErrorCode = e instanceof TranslationFailure ? e.reason : "internal";
-      this.recordEngineRun(code);
-      return this.settleFailure(job, code, ms());
+      this.recordEngineRun(code, provider);
+      return this.settleFailure(job, code, ms(), provider);
     }
 
     const translatedAt = now();
@@ -378,7 +392,7 @@ export class TranslationWorker {
       repository.complete(job.id, translations);
       publisher.publish([{ type: "TranslationReady", projectId: job.projectId, issueId: job.issueId, contents: items, occurredAt: translatedAt }]);
     });
-    if (result.model !== null) this.recordEngineRun("ok"); // trúng cache hết (engine=skipped) thì không gọi engine
-    return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms() };
+    if (result.model !== null) this.recordEngineRun("ok", provider); // trúng cache hết (engine=skipped) thì không gọi engine
+    return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms(), provider };
   }
 }

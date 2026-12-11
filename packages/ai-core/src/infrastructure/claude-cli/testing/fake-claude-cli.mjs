@@ -8,6 +8,7 @@
 //   · batch-result-text (JSON nằm trong `result`, không có structured_output).
 // Cờ: --fake-fail-on <n> (lần gọi thứ n theo số dòng record thì thoát lỗi như mode fail)
 //     --fake-version <text> (009: khi argv có `--version` in <text> thay vì phiên bản mặc định; mode fail/hang vẫn áp dụng)
+//     --fake-output <json> (chỉ cộng: structured_output là JSON này, bất kể stdin; dùng cho tool mẫu ngoài dịch)
 //     --fake-lock <file> (tạo độc quyền lúc bắt đầu, xoá khi kết thúc; đã có → thoát lỗi, phát hiện gọi song song).
 // Record: mỗi lần gọi một dòng JSON, có startedAt/endedAt (ms epoch; endedAt được ghi khi trả lời xong, hang/fail thì không có).
 import { spawn } from "node:child_process";
@@ -80,6 +81,9 @@ process.stdin.on("end", async () => {
   };
   const base = { type: "result", subtype: "success", is_error: false, modelUsage: { "fake-model": {} } };
   if (mode === "wrapped") process.stdout.write("wrapper: starting claude\n");
+
+  const fakeOutput = opt("--fake-output");
+  if (fakeOutput !== undefined) return done(JSON.stringify({ ...base, result: "", structured_output: JSON.parse(fakeOutput) }));
 
   if (stdin.includes("<segment")) {
     let segments = [...stdin.matchAll(/<segment id="([^"]*)">([\s\S]*?)<\/segment>/g)].map((m) => ({ id: m[1], translation: `[vi] ${m[2]}` }));

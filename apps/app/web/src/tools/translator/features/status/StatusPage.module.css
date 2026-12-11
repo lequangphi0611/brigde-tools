@@ -1,6 +1,9 @@
 .body { display: flex; flex-direction: column; gap: var(--space-4); max-width: 1040px; }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .body p { margin: 0; }
+.providerLine { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); color: var(--ink); }
+.providerLabel { color: var(--ink-muted); }
+.sep { color: var(--ink-muted); }
 .checking { color: var(--ink-muted); }
 .loading { display: flex; flex-direction: column; gap: var(--space-3); max-width: 1040px; }
 .loading p { margin: 0; }

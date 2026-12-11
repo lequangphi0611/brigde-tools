@@ -29,6 +29,9 @@ const env = (over: Partial<EnvironmentDto> = {}): EnvironmentDto => ({
   github: null,
   claudeCli: null,
   claudeCliConfigPath: "/c.json",
+  aiProvider: "claude-cli",
+  aiApi: null,
+  aiCheckedProvider: null,
   ...over,
 });
 const poll = (over: Partial<StatusDto["poll"]> = {}): StatusDto["poll"] => ({ intervalMin: 5, last: null, lastSuccessAt: null, overdue: false, configured: true, projects: [], ...over });
@@ -140,8 +143,8 @@ describe("queueReasonRows", () => {
   });
 });
 
-describe("lần gọi Claude cuối", () => {
-  const run = (outcome: string) => ({ at: "2026-12-01T03:00:00.000Z", outcome });
+describe("lần gọi model cuối (Claude CLI, 009)", () => {
+  const run = (outcome: string) => ({ at: "2026-12-01T03:00:00.000Z", outcome, provider: null });
   it("trạng thái: chưa gọi, ok, input_too_large là ok, lỗi khác là fail", () => {
     expect(engineState(null)).toBe("unknown");
     expect(engineState(run("ok"))).toBe("ok");

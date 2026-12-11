@@ -4,6 +4,7 @@ import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
 import { registerTranslatorApi } from "../tools/translator/http/translator-api.ts";
 import { createApiRouter, type ApiRouteEntry } from "./api-route.ts";
+import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
 import { registerMemberApi } from "./identity/member-api.ts";
 import { registerInviteApi } from "./identity/invite-api.ts";
 import { registerInviteSignupApi } from "./identity/invite-signup-api.ts";
@@ -63,6 +64,8 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   registerInviteApi(api, deps.invites);
   // 033: màn Thành viên (tool hệ thống `admin`).
   registerMemberApi(api, deps.members);
+  // 067: Cài đặt AI (tool hệ thống `admin`): chỉ dạng che.
+  registerAiSettingsApi(api, deps.aiSettings);
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
   registerTranslatorApi(api, deps, currentViewer, projectScopeOf("translator"));

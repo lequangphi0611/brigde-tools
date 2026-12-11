@@ -24,3 +24,22 @@ describe("SettingEngineRunRecordStore (AC-21)", () => {
     expect(store.last()).toBeNull();
   });
 });
+
+describe("072 AC-14 provider", () => {
+  it("ghi rồi đọc lại provider", () => {
+    const { store } = mk();
+    store.record({ at: "2026-12-01T03:00:00.000Z", outcome: "process_failed", provider: "anthropic-api" });
+    expect(store.last()).toEqual({ at: "2026-12-01T03:00:00.000Z", outcome: "process_failed", provider: "anthropic-api" });
+    store.record({ at: "2026-12-01T03:05:00.000Z", outcome: "ok", provider: "claude-cli" });
+    expect(store.last()).toEqual({ at: "2026-12-01T03:05:00.000Z", outcome: "ok", provider: "claude-cli" });
+  });
+  it("bản ghi cũ { at, outcome } → provider vắng, không lỗi; provider lạ → vắng", () => {
+    const { settings, store } = mk();
+    settings.set("translation.lastEngineRun", JSON.stringify({ at: "2026-12-01T03:00:00.000Z", outcome: "timeout" }));
+    const old = store.last();
+    expect(old).toEqual({ at: "2026-12-01T03:00:00.000Z", outcome: "timeout" });
+    expect(old && "provider" in old).toBe(false);
+    settings.set("translation.lastEngineRun", JSON.stringify({ at: "2026-12-01T03:00:00.000Z", outcome: "ok", provider: "agent-sdk" }));
+    expect(store.last()).toEqual({ at: "2026-12-01T03:00:00.000Z", outcome: "ok" });
+  });
+});

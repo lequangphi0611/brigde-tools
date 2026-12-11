@@ -11,6 +11,7 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
   "translator.status": [["translator", "status"], ["translator", "status-summary"]],
   "admin.members": [["admin", "members"]],
   "admin.invites": [["admin", "invites"], ["admin", "grantable-tools"]],
+  "admin.aiSettings": [["admin", "ai-settings"]],
   [SESSION_TOPIC]: [["app", "session"]],
 };
 
