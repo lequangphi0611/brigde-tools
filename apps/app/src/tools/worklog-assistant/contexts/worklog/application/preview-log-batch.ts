@@ -172,21 +172,29 @@ export class PreviewLogBatch {
     const ticketed = entries.filter((e) => e.logTicket !== null);
     if (ticketed.length === 0) return { kind: "checked", byEntry: new Map() };
     const dates = ticketed.map((e) => e.date).sort();
-    const from = dates[0] ?? ticketed[0]!.date;
-    const to = dates[dates.length - 1] ?? from;
+    const from = dates[0]!;
+    const to = dates[dates.length - 1]!;
+    // Chỉ bọc phần đọc (Jira, SQLite): lỗi đọc → `unavailable`, không làm hỏng hộp (message có thể chứa địa chỉ: không đi tiếp).
+    // Lỗi lập trình trong luật trùng (`duplicatesOf`) phải nổi lên, không âm thầm thành "không kiểm được".
+    let read: Awaited<ReturnType<typeof this.deps.myWorklogs.range>>;
     try {
-      const read = await this.deps.myWorklogs.range(userId, from, to, signal ? { signal } : {});
-      if (!read.ok) {
-        if (read.error === "jira_read_failed" && read.read.kind === "unauthorized") return { kind: "needs_reentry" };
-        return { kind: "unavailable", byEntry: new Map() };
-      }
-      const worklogs = read.days.flatMap((d) => d.worklogs);
-      const ids = worklogs.filter((w) => ticketed.some((e) => isSameTicketAndDay(e, w))).map((w) => w.id);
-      const comments = ids.length === 0 ? new Map<string, string>() : this.deps.logged.commentsOf(userId, ids);
-      return { kind: "checked", byEntry: new Map(ticketed.map((e) => [e.id, duplicatesOf(e, worklogs, comments)])) };
+      read = await this.deps.myWorklogs.range(userId, from, to, signal ? { signal } : {});
     } catch {
-      return { kind: "unavailable", byEntry: new Map() }; // không làm hỏng hộp; message có thể chứa địa chỉ: không đi tiếp
+      return { kind: "unavailable", byEntry: new Map() };
     }
+    if (!read.ok) {
+      if (read.error === "jira_read_failed" && read.read.kind === "unauthorized") return { kind: "needs_reentry" };
+      return { kind: "unavailable", byEntry: new Map() };
+    }
+    const worklogs = read.days.flatMap((d) => d.worklogs);
+    const ids = worklogs.filter((w) => ticketed.some((e) => isSameTicketAndDay(e, w))).map((w) => w.id);
+    let comments: ReadonlyMap<string, string>;
+    try {
+      comments = ids.length === 0 ? new Map<string, string>() : this.deps.logged.commentsOf(userId, ids);
+    } catch {
+      return { kind: "unavailable", byEntry: new Map() };
+    }
+    return { kind: "checked", byEntry: new Map(ticketed.map((e) => [e.id, duplicatesOf(e, worklogs, comments)])) };
   }
 
   /** Đọc tuần tự từng ticket (một request đang chạy tại một thời điểm); dừng ở lỗi đầu tiên không phải 404/403. */

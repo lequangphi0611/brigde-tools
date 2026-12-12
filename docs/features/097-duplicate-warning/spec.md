@@ -43,7 +43,7 @@ Một dòng nháp `L` có **khả năng trùng** worklog đã có `W` khi **cả
 ### D-2. Đọc worklog đã có trong `PreviewLogBatch`
 - Phụ thuộc mới: `myWorklogs: Pick<ReadMyWorklogs, "range">` và `logged: Pick<LoggedWorklogRepository, "commentsOf">`. Không gọi `JiraGateway.listWorklogs` trực tiếp (L17: preview đọc worklog chỉ qua `readMyWorklogs.range(`).
 - Thứ tự: sau bước đọc ticket **thành công** (bước 4 của 096 D-9). Đọc ticket lỗi / `too_many_tickets` / chưa kết nối → trả lỗi như 096, **không** đọc worklog.
-- Khoảng đọc = từ ngày nhỏ nhất tới ngày lớn nhất trong các dòng nháp **có `logTicket`** (mọi ngày của preview đều ≤ hôm nay và trong 31 ngày nên khoảng hợp lệ cho `range`). Không dòng nào có ticket → không đọc, `duplicateCheck = "checked"`.
+- Khoảng đọc = từ ngày nhỏ nhất tới ngày lớn nhất trong các dòng nháp **có `logTicket`** (mọi ngày của preview đều ≤ hôm nay; tối đa 31 ngày nháp nhưng hai ngày có thể cách nhau quá 31 ngày, khi đó `range` từ chối và kiểm trùng thành `unavailable`, xem Workflow log 4 Implement). Không dòng nào có ticket → không đọc, `duplicateCheck = "checked"`.
 - `range` trả:
   - `ok` → áp D-1 theo từng ngày; `commentsOf(userId, ids)` chỉ với id của các worklog cùng ticket + ngày với ít nhất một dòng; `duplicateCheck = "checked"`.
   - `jira_read_failed` với `kind = "unauthorized"` (đã `reportUnauthorized` bên trong) → preview `409 needs_reentry` (như mọi lần đọc Jira bằng PAT).
