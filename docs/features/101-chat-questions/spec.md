@@ -1,6 +1,6 @@
 # 101 — Hỏi đáp trong chat
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: mở rộng lượt chat của 095; **không migration**: câu trả lời nằm trong cột JSON `payload` có sẵn của `worklog_chat_message`). Đọc bộ rule đang dùng qua port `ActiveRuleSetReader` có sẵn (095), worklog qua `ReadMyWorklogs.range` (090/091), ngày nghỉ qua `DayOffRepository` (091). Không đổi `JiraGateway`, Logging Rules, Kho bí mật AI, `packages/*`. Không route HTTP mới. Web: chỉ khung chat của trang `/worklog-assistant/chat` (095)
 - Cần UI: **có (nhỏ)**: tin AI loại câu hỏi hiện câu trả lời của code + **bảng worklog đã log** (chỉ xem, dòng Tổng) + một link tuỳ trường hợp, trong khung chat sẵn có của 095. Không trang mới, không mục sidebar. Mục UI để trống chờ designer (yêu cầu ở D-9)
@@ -288,3 +288,4 @@ Mỗi câu có **mặc định đề xuất**.
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 11 AC (7 e2e + 4 unit), Cần UI có (nhỏ: biến thể tin AI trong khung chat 095), 8 câu hỏi mở có mặc định. Mở rộng schema 095 bằng khoá `question` (một lần gọi AI), code trả lời bằng mẫu câu; không migration, không route, không port, không harness mới; re-lock một hằng ở e2e 095 AC-4. ADR-0046 thêm "Bổ sung 101 (Proposed)"; UL, `worklog.md` |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 8 câu hỏi mở (một lần gọi AI với khoá `question`; năm loại câu hỏi; khoảng tối đa 31 ngày, không nói ngày thì hôm nay hoặc từ thứ Hai, câu trả lời nhắc lại khoảng đã hiểu; không tính nháp; bảng tối đa 50 dòng; lỗi Jira thành câu trả lời; ngày thiếu theo luật 091; instruction cắt 1000 ký tự). Nhận các đường cắt và việc khoá lại một hằng ở e2e 095 AC-4. |
