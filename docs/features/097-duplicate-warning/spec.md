@@ -183,7 +183,53 @@ Scenario: AC-7 Lưu trữ, kiến trúc, web (unit)
 - ADR cần viết: không (không đổi cổng Jira, không quyết định khó đảo ngược).
 
 ## UI (nếu có)
-(Chờ designer, yêu cầu ở D-7.)
+Canvas: https://claude.ai/artifact/Gj1oEKEpTWskBYdtSBpPyi ("097 Cảnh báo log trùng", design system GH Issue Translator, cùng `bt.css` với canvas 096 https://claude.ai/artifact/Gm4BcvbKq2svuf85DvrqaY + mục "097" ở cuối; 4 artboard: Main (AC-1) · Variants (AC-2, hai tiêu chí, Ngoài bộ rule + trùng, tối đa 3 mục, dòng bị chặn) · Unavailable (đang kiểm + AC-3) · Narrow720Dark). Chỉ thêm vào hộp 096 (`LogBatchDialog.tsx` + `LogBatchDialog.module.css`, copy ở `chat-copy.ts` mục `logBatch`, logic ở `log-batch-logic.ts`). Không primitive mới, không token mới: `StatusBadge warning`, `IconWarn`, `t-meta`. Giờ qua `formatWorklogDuration` (`timeSpentSeconds` → phút).
+
+### UI-1. Dòng nháp có cảnh báo trùng (`ready` và `logging`)
+- **Nhãn:** `possible_duplicate` là một `StatusBadge warning` (`worklog-log-warning`, `data-code="possible_duplicate"`) trong hàng nhãn 096 (`.codes`, thụt theo cột ticket), đứng **sau** mọi nhãn chặn và sau `outside_rules` / `ticket_from_ai_outside` (đúng thứ tự `warnings` server trả). Dòng chỉ có cảnh báo trùng vẫn có hàng nhãn (một nhãn); dòng sẽ log không cảnh báo vẫn không có hàng nhãn.
+- **Dòng chi tiết:** ngay dưới hàng nhãn, một `ul` (CSS `.dups`: `list-style: none`, `margin: 0`, `padding-left: calc(88px + var(--space-2))` như `.codes`, gap 2px dọc), mỗi mục `duplicates` một `li` `t-meta`, màu `--ink-muted`, `font-variant-numeric: tabular-nums`, `overflow-wrap: anywhere` (không ellipsis: câu ngắn, ở 720px vẫn vừa một dòng). Thứ tự = thứ tự server (`startedAt` rồi `id`), tối đa 3. Không link (preview không có địa chỉ Jira; link worklog ở khối "Đã log trên Jira" của bảng ngày).
+- **Dòng bị chặn** cũng có nhãn + chi tiết (Câu hỏi 5) nhưng không vào câu đếm của tóm tắt.
+- **720px:** `padding-left: calc(80px + var(--space-2))` như `.codes`. **Theme tối:** chỉ token.
+- `logging`: dòng giữ nguyên nhãn + chi tiết như `ready` (hộp 096 vẫn render dòng ở `logging`). `done`: không có cảnh báo trùng (`LogLineResultDto` không đổi).
+
+### UI-2. Tóm tắt (`worklog-log-summary`)
+- Thêm tối đa **một** dòng phụ thứ hai trong khối tóm tắt (sau dòng "bị chặn / không có dòng bị chặn"), cùng dáng dòng phụ 096 (`t-meta`, flex, `IconWarn` 14px + chữ, màu `--status-warning`):
+  - `k > 0` (dòng **sẽ log** của **ngày đang chọn** mang `possible_duplicate`): `worklog-log-duplicate-summary`, `data-count = k`. Tính lại ở web khi bỏ/chọn ngày. `k = 0` → không render.
+  - `duplicateCheck = "unavailable"`: `worklog-log-duplicate-unavailable`. Không phụ thuộc ngày đang chọn; hiện cả khi N = 0. Hai dòng này không bao giờ cùng có (unavailable → không có cảnh báo trùng).
+- Đặt **trong** khối tóm tắt (không phải dưới khối) để `aria-describedby` của hộp (trỏ khối tóm tắt) đọc kèm; e2e 096 so tóm tắt bằng `toContainText` nên không vỡ. Không `role="alert"`/`status` (hộp vẫn `ready`, không phải lỗi).
+- Câu chính "Sẽ log N dòng · {giờ}" và nút "Log N dòng lên Jira" **không đổi** (N gồm cả dòng có cảnh báo trùng).
+
+### UI-3. Đang kiểm (`checking`)
+- Chỉ đổi chữ của `worklog-log-checking` (dáng, icon, `role="status"`, `aria-busy` giữ như 096).
+
+### UI-4. Copy (nguyên văn)
+| Chỗ | Copy |
+|---|---|
+| Nhãn `possible_duplicate` | Có thể trùng worklog đã có |
+| Dòng chi tiết | `Đã có trên Jira: {HH:mm} · {giờ} · {nguồn}` + ` · cùng description` khi `match` có `description`; nguồn `tool` "tool đã log", `jira` "log ngoài tool"; `{HH:mm}` = `startTime` nguyên văn; `{giờ}` = `formatWorklogDuration(timeSpentSeconds / 60)` ("1h 30m", "30m", "2h") |
+| Câu đếm (`k > 0`) | {k} dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log. |
+| Không kiểm được | Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log. |
+| Đang kiểm (thay câu 096) | Đang kiểm nháp, ticket và worklog đã có trên Jira… Có thể mất tới 1 phút. |
+
+Ví dụ (canvas): "Đã có trên Jira: 09:00 · 1h 30m · log ngoài tool" · "Đã có trên Jira: 09:00 · 1h 30m · tool đã log · cùng description" · "Đã có trên Jira: 09:00 · 2h · tool đã log · cùng description" (`match` đủ hai) · "2 dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log."
+
+### UI-5. `data-testid` và thuộc tính
+- `worklog-log-warning` `data-code="possible_duplicate"` (testid 096, mã mới).
+- `worklog-log-duplicate` (trên `li`, bên trong `worklog-log-line`): `data-worklog-id`, `data-source` (`tool` | `jira`), `data-match` = các tiêu chí nối bằng một dấu cách theo thứ tự server (`"duration"`, `"description"`, `"duration description"`).
+- `worklog-log-duplicate-summary` (`data-count`), `worklog-log-duplicate-unavailable`: bên trong `worklog-log-summary`.
+- `worklog-log-checking`: giữ testid, đổi chữ. Mọi testid 095/096/101 giữ.
+- a11y: trạng thái luôn có chữ (nhãn + câu), không chỉ màu; dòng chi tiết là danh sách thật (`ul`/`li`) trong `li` của dòng nháp, đọc sau nhãn; câu đếm / không kiểm được nằm trong vùng `aria-describedby` của hộp; icon `aria-hidden`. Tương phản (WCAG, giá trị token): `--status-warning` trên `--status-warning-bg` sáng 6.3 / tối 7.9 (nhãn); `--status-warning` trên `--surface-1` sáng 6.6 / tối 10.0 (dòng phụ); `--ink-muted` trên `--bg` sáng 6.6 / tối 7.8 (dòng chi tiết).
+
+### UI-6. Làm rõ so với AC (designer đề xuất, chờ GATE 2)
+1. Câu đếm và câu "không kiểm được" đặt **trong** khối tóm tắt (dòng phụ thứ hai) thay vì "ngay dưới tóm tắt" (D-7 gợi ý), để `aria-describedby` đọc kèm. Không đổi API.
+2. Câu "không kiểm được" màu `--status-warning` + `IconWarn` (không phải Notice, không `role`), vì người dùng cần tự kiểm tay. Không đổi API.
+3. `data-match` là chuỗi tiêu chí nối bằng dấu cách theo thứ tự `duration`, `description` (AC-1 "duration", AC-2 "description"; đủ hai = "duration description"). Không đổi API.
+4. Dòng chi tiết dùng `startTime` server trả nguyên văn, không tự tính từ `startedAt` (preview không trả `startedAt`). Không đổi API.
+5. Câu "không kiểm được" hiện theo `duplicateCheck`, không theo ngày đang chọn (kể cả N = 0); câu đếm theo dòng sẽ log của ngày đang chọn (D-5). Không đổi API.
+6. `logging` giữ nhãn + chi tiết trên dòng; `done` (kết quả) không hiện cảnh báo trùng. Không đổi API.
+7. Copy "không kiểm được" giữ ngoặc kép thẳng quanh "Đã log trên Jira" như D-6 (câu 096 khác viết không ngoặc). Không đổi API.
+
+Thêm ngoài AC: không. Token thiếu: không. Không tự kiểm được: hình render thật (chỉ rà nguồn, chiều cao ước).
 
 ## Câu hỏi mở
 Mỗi câu có **mặc định đề xuất**.
@@ -207,3 +253,4 @@ Mỗi câu có **mặc định đề xuất**.
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 7 AC (4 e2e + 3 unit), Cần UI có (nhỏ, ghép component hộp 096), 6 câu hỏi mở có mặc định. Không đổi `JiraGateway`, không migration, không harness mới; preview đọc worklog qua `ReadMyWorklogs.range`, so description chỉ với worklog tool đã log. Đã đọc e2e 096/095: không xung đột khoá. UL, `worklog.md` |
 | GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 6 câu hỏi mở (lệch thời lượng tới 15 phút hoặc cùng description chuẩn hoá; không so comment của log tay; lỗi đọc Jira không chặn, hiện thông báo, 401 thì nhập lại PAT; câu chờ đổi sang "1 phút"; kiểm cả dòng bị chặn; không thêm trường log). Nhận các đường cắt. |
+| 2 Design | 2026-12-12 | Designer: canvas https://claude.ai/artifact/Gj1oEKEpTWskBYdtSBpPyi (4 artboard: Main · Variants · Unavailable · Narrow720Dark), mục UI điền (nhãn + dòng chi tiết thụt theo cột ticket, câu đếm và câu không kiểm được trong khối tóm tắt, câu chờ 1 phút; testid theo D-5, `data-match` nối bằng dấu cách). 7 điểm làm rõ, không thêm ngoài AC, không token/primitive mới. Không đổi API |
