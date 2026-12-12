@@ -336,8 +336,10 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(opens).toEqual([`${APP}/jira-credentials.ts`]);
     const callers = nonTest.filter((p) => inDir(p, APP) && /\.whoAmI\s*\(/.test(read(p))).sort();
     // Lưu token gọi whoAmI bằng token vừa dán (chưa lưu); Kiểm tra kết nối dùng PAT đã lưu, lấy qua JiraCredentials.forUser.
-    expect(callers).toEqual([`${APP}/check-jira-connection.ts`, `${APP}/jira-connection.ts`]);
+    // 096: lô log kiểm danh tính một lần trước lần ghi đầu, cũng bằng PAT lấy qua JiraCredentials.forUser.
+    expect(callers).toEqual([`${APP}/check-jira-connection.ts`, `${APP}/jira-connection.ts`, `${APP}/log-draft-batch.ts`]);
     expect(read(`${APP}/check-jira-connection.ts`)).toMatch(/credentials\.forUser\(/);
+    expect(read(`${APP}/log-draft-batch.ts`)).toMatch(/credentials\.forUser\(/);
     expect(read(`${APP}/jira-connection.ts`)).not.toMatch(/cipher\.open|patOf\(/);
   });
 
@@ -351,6 +353,33 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     // Ngoài application, chỉ adapter/fake/contract (và test) gọi listWorklogs: không route HTTP hay composition root gọi thẳng cổng.
     const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && /\.listWorklogs\s*\(/.test(read(p)));
     expect(outside.filter((p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`))).toEqual([]);
+  });
+
+  it.each([
+    ["addWorklog", "log-draft-batch.ts"],
+    ["readIssue", "preview-log-batch.ts"],
+  ])("L17 (096 AC-14) %s trong application chỉ ở %s, với PAT lấy qua JiraCredentials.forUser; ngoài application chỉ adapter/fake/contract", (method, file) => {
+    const call = new RegExp(`\\.${method}\\s*\\(`);
+    expect(nonTest.filter((p) => inDir(p, APP) && call.test(read(p)))).toEqual([`${APP}/${file}`]);
+    const src = read(`${APP}/${file}`);
+    expect(src).toMatch(/credentials\.forUser\(/);
+    expect(src).toMatch(new RegExp(`${method}\\(credential\\.baseUrl, credential\\.token,`));
+    expect(src).not.toMatch(/cipher|patOf\(|settings\./);
+    const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && call.test(read(p)));
+    expect(
+      outside.filter(
+        (p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`) && p !== `${TOOL}/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("L17 (096 D-11, AC-14) dòng [worklog] LOG_BATCH chỉ ghi ở log-draft-batch.ts và chỉ mang số đếm, mã, thời gian", () => {
+    const writers = files.filter((p) => !isTest(p) && /`\[worklog\] [A-Z_]+ /.test(read(p)));
+    expect(writers).toEqual([`${APP}/log-draft-batch.ts`]);
+    const templates = [...read(`${APP}/log-draft-batch.ts`).matchAll(/`\[worklog\] [A-Z_]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
+    expect(templates).toEqual([
+      "`[worklog] LOG_BATCH user=<v> lines=<v> logged=<v> failed=<v> uncertain=<v> skipped=<v> stopped=<v> verify=<v> aiLines=<v> keptTicket=<v> g2s=<v> ms=<v>`",
+    ]);
   });
 
   it("L17 (091 AC-18) ReadWorklogCalendar đọc Jira chỉ qua ReadMyWorklogs.range: không import cổng Jira, không dùng token hay cipher", () => {
@@ -404,7 +433,8 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
   it.each([
     ["DraftRepository", "draft-repository.port.ts", "sqlite-draft-repository.ts", "SqliteDraftRepository"],
     ["ChatRepository", "chat-repository.port.ts", "sqlite-chat-repository.ts", "SqliteChatRepository"],
-  ])("L17 (095 AC-14) %s chỉ khai báo ở application của Worklog; chỉ cài ở infrastructure của Worklog; chỉ composition root dựng", (name, port, implFile, implClass) => {
+    ["LoggedWorklogRepository", "logged-worklog-repository.port.ts", "sqlite-logged-worklog-repository.ts", "SqliteLoggedWorklogRepository"],
+  ])("L17 (095 AC-14, 096 AC-14) %s chỉ khai báo ở application của Worklog; chỉ cài ở infrastructure của Worklog; chỉ composition root dựng", (name, port, implFile, implClass) => {
     const declared = codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
     expect(declared).toEqual([`${APP}/${port}`]);
     const impls = codeFiles

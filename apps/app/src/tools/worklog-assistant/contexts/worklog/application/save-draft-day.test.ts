@@ -6,6 +6,7 @@ import { ControllableClock } from "../../../../../shared/testing/controllable-cl
 import type { VnDate } from "../domain/vn-date.ts";
 import type { AiOrigin, DraftRuleSet } from "../domain/worklog-draft.ts";
 import { SqliteDraftRepository } from "../infrastructure/sqlite-draft-repository.ts";
+import { LogBatchGate } from "./log-batch-gate.ts";
 import { GetDraftDay, SaveDraftDay } from "./save-draft-day.ts";
 
 const MAI = 7;
@@ -65,5 +66,22 @@ describe("095 GetDraftDay / SaveDraftDay (D-2, D-11, AC-13)", () => {
     const r = save.save(MAI, "2026-12-11", { baseVersion: 1, entries: [input({ id: id1, durationMinutes: 90 })] });
     expect(r).toMatchObject({ ok: true, changed: true, version: 2, entries: [{ id: id1, durationMinutes: 90, fromAi: true }] });
     expect(drafts.entriesOfDates(MAI, [TODAY])[0]?.aiOrigin).toEqual(ORIGIN);
+  });
+});
+
+describe("096 SaveDraftDay khi lô log đang chạy (D-8, AC-12)", () => {
+  it("lô của người này đang chạy → batch_in_progress, không ghi; người khác vẫn lưu; nhả cổng → lưu được", () => {
+    const db = openAppStorage({ path: ":memory:" });
+    const clock = new ControllableClock();
+    clock.set("2026-12-11T03:00:00Z");
+    const drafts = new SqliteDraftRepository(db);
+    const gate = new LogBatchGate();
+    const save = new SaveDraftDay({ drafts, rules: { current: () => RULES }, unitOfWork: new SqliteUnitOfWork(db), clock, batchGate: gate });
+    gate.tryEnter(MAI);
+    expect(save.save(MAI, "2026-12-11", { baseVersion: 0, entries: [input()] })).toEqual({ ok: false, error: "batch_in_progress" });
+    expect(drafts.versionsOf(MAI, [TODAY]).get(TODAY)).toBe(0);
+    expect(save.save(AN, "2026-12-11", { baseVersion: 0, entries: [input()] })).toMatchObject({ ok: true, version: 1 });
+    gate.leave(MAI);
+    expect(save.save(MAI, "2026-12-11", { baseVersion: 0, entries: [input()] })).toMatchObject({ ok: true, version: 1 });
   });
 });

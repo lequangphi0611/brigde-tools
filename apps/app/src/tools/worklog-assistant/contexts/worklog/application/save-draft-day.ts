@@ -5,12 +5,15 @@ import { draftDateOf, replaceDraftDay, ruleTicketsOf, type ManualDraftEntryInput
 import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
 import { draftEntryViewOf, type DraftDayView } from "./draft-views.ts";
+import type { LogBatchGate } from "./log-batch-gate.ts";
 
 export interface DraftDayDeps {
   readonly drafts: DraftRepository;
   readonly rules: ActiveRuleSetReader;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
+  /** 096 D-8: lô log của người này đang chạy → `SaveDraftDay` trả `batch_in_progress`, không ghi. Composition root luôn nối. */
+  readonly batchGate?: Pick<LogBatchGate, "isRunning">;
 }
 
 export type GetDraftDayResult = ({ readonly ok: true } & DraftDayView) | { readonly ok: false; readonly error: "invalid_date" };
@@ -40,12 +43,14 @@ export type SaveDraftDayResult =
   | ({ readonly ok: true; readonly changed: boolean } & DraftDayView)
   | { readonly ok: false; readonly error: "invalid_date" }
   | { readonly ok: false; readonly error: "invalid_draft"; readonly issues: readonly ManualDraftIssue[] }
-  | { readonly ok: false; readonly error: "version_conflict"; readonly current: { readonly version: number } };
+  | { readonly ok: false; readonly error: "version_conflict"; readonly current: { readonly version: number } }
+  | { readonly ok: false; readonly error: "batch_in_progress" };
 
 /**
  * Sửa tay cả nháp một ngày (095 D-11 `PUT /drafts/:date`), trong một `UnitOfWork.run`: `baseVersion` khác phiên bản hiện tại →
  * `version_conflict`; kiểm + chuẩn hoá (`replaceDraftDay`, nguồn ticket theo bộ rule đang dùng) → `invalid_draft`; giống hệt → `changed:
- * false`, không tăng phiên bản; khác → ghi, phiên bản + 1. `aiOrigin` không đổi. Không log, không gọi Jira.
+ * false`, không tăng phiên bản; khác → ghi, phiên bản + 1. `aiOrigin` không đổi. Không log, không gọi Jira. (096 D-8) Lô log của người
+ * này đang chạy → `batch_in_progress`, không ghi.
  */
 export class SaveDraftDay {
   constructor(private readonly deps: DraftDayDeps) {}
@@ -57,6 +62,7 @@ export class SaveDraftDay {
     if (date === null) return { ok: false, error: "invalid_date" };
     const ruleTickets = ruleTicketsOf(this.deps.rules.current(userId));
     return this.deps.unitOfWork.run((): SaveDraftDayResult => {
+      if (this.deps.batchGate?.isRunning(userId) === true) return { ok: false, error: "batch_in_progress" };
       const version = this.deps.drafts.versionsOf(userId, [date]).get(date) ?? 0;
       if (command.baseVersion !== version) return { ok: false, error: "version_conflict", current: { version } };
       const current = this.deps.drafts.entriesOfDates(userId, [date]);

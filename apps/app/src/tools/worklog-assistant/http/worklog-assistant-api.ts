@@ -496,6 +496,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
         return c.json({ error: outcome.error, reason: outcome.reason }, 409);
       case "turn_in_progress":
       case "draft_changed":
+      case "batch_in_progress":
         return c.json({ error: outcome.error }, 409);
       case "future_date":
         return c.json({ error: outcome.error, dates: outcome.dates }, 422);
@@ -534,6 +535,8 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
         return c.json({ error: outcome.error }, 400);
       case "invalid_draft":
         return c.json({ error: outcome.error, issues: outcome.issues }, 400);
+      case "batch_in_progress":
+        return c.json({ error: outcome.error }, 409);
       default:
         return c.json({ error: outcome.error, current: outcome.current }, 409);
     }

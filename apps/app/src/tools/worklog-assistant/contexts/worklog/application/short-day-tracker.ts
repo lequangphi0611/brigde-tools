@@ -52,6 +52,8 @@ type ShortDayCount = {
   readonly patRef: string;
   readonly window: ShortDayWindow | null;
   readonly readAtMs: number;
+  /** 096 D-9: đã có worklog mới ghi lên Jira sau lần đọc này → không còn tươi (vẫn hiện kèm `refreshing` tới khi làm mới xong). */
+  readonly stale?: true;
 } & ({ readonly totals: Map<VnDate, number> } | { readonly failure: JiraReadFailureKind });
 
 /** Kết quả một lần làm mới; `abandoned`: kết nối đổi hoặc đồng hồ lùi giữa chừng → không ghi bản đếm, không tín hiệu. */
@@ -114,6 +116,16 @@ export class ShortDayTracker {
     if (changed) this.deps.signals.signal([WORKLOG_REMINDER_TOPIC], { userId: credential.userId });
   }
 
+  /**
+   * 096 D-9: người này vừa log lên Jira → bản đếm thành cũ (lần hỏi sau làm mới) và bỏ kết quả của lần làm mới đang chạy (có thể đọc trước
+   * lần ghi). Không gọi Jira, không phát tín hiệu.
+   */
+  invalidate(userId: number): void {
+    const count = this.counts.get(userId);
+    if (count !== undefined) this.counts.set(userId, { ...count, stale: true });
+    this.running.delete(userId);
+  }
+
   /** Xoá mọi bản đếm và bỏ kết quả của mọi lần làm mới đang chạy (harness `/__test__/reset`, 092 D-11). */
   forgetAll(): void {
     this.counts.clear();
@@ -123,7 +135,7 @@ export class ShortDayTracker {
   /** Còn tươi: cùng hôm nay, cùng PAT, cùng đầu cửa sổ (liên kết không đổi), tuổi trong `[0, 30 phút)` (đồng hồ lùi → cũ). */
   private isFresh(count: ShortDayCount, credential: JiraCredential, today: VnDate, window: ShortDayWindow | null, nowMs: number): boolean {
     const age = nowMs - count.readAtMs;
-    return count.today === today && count.patRef === credential.patRef && (count.window?.from ?? null) === (window?.from ?? null) && age >= 0 && age < SHORT_DAY_COUNT_TTL_MS;
+    return count.stale !== true && count.today === today && count.patRef === credential.patRef && (count.window?.from ?? null) === (window?.from ?? null) && age >= 0 && age < SHORT_DAY_COUNT_TTL_MS;
   }
 
   private statusFrom(userId: number, count: ShortDayCount, today: VnDate, refreshing: boolean): ShortDayStatus {

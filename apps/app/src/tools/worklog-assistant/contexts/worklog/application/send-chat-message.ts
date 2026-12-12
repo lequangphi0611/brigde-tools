@@ -13,6 +13,7 @@ import type { ChatRepository } from "./chat-repository.port.ts";
 import { purgeExpiredChat } from "./chat-thread.ts";
 import type { AiCredentialReason, DraftAiFailureReason, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
+import type { LogBatchGate } from "./log-batch-gate.ts";
 import { chatMessageViewOf, type ChatMessageView } from "./draft-views.ts";
 import type { ReadMyWorklogs } from "./read-my-worklogs.ts";
 
@@ -30,6 +31,8 @@ export interface SendChatMessageDeps {
   readonly log: (line: string) => void;
   /** Đồng hồ đo thời lượng lượt cho dòng log (mặc định `performance.now`); test cài để dòng log ổn định. */
   readonly elapsedMs?: () => number;
+  /** 096 D-8: lô log của người này đang chạy → bước áp thao tác trả `batch_in_progress`, không lưu gì. Composition root luôn nối. */
+  readonly batchGate?: Pick<LogBatchGate, "isRunning">;
 }
 
 export interface SendChatMessageCommand {
@@ -51,6 +54,7 @@ export type SendChatMessageFailure =
   | { readonly ok: false; readonly error: "turn_in_progress" }
   | { readonly ok: false; readonly error: "ai_unavailable"; readonly reason: AiCredentialReason }
   | { readonly ok: false; readonly error: "draft_changed" }
+  | { readonly ok: false; readonly error: "batch_in_progress" }
   | { readonly ok: false; readonly error: "future_date"; readonly dates: readonly VnDate[] }
   | { readonly ok: false; readonly error: "too_many_entries"; readonly date: VnDate; readonly max: number }
   | { readonly ok: false; readonly error: "ai_failed"; readonly reason: Exclude<DraftAiFailureReason, AiCredentialReason> };
@@ -228,6 +232,7 @@ export class SendChatMessage {
       readonly boardLoggedSeconds: number | null;
     },
   ): AppliedTurn {
+    if (this.deps.batchGate?.isRunning(userId) === true) return { ok: false, error: "batch_in_progress" }; // 096 D-8: như draft_changed
     const candidates = candidateDatesOf(output.operations, ctx.visible, ctx.today);
     const currentVersions = this.deps.drafts.versionsOf(userId, candidates);
     for (const d of candidates) {

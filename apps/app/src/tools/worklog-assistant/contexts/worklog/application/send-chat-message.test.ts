@@ -11,6 +11,7 @@ import { SqliteDraftRepository } from "../infrastructure/sqlite-draft-repository
 import type { DraftAiCall, DraftAiRequest, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
 import { AnswerQuestion } from "./answer-question.ts";
 import type { ReadMyWorklogDayResult, ReadMyWorklogsResult } from "./read-my-worklogs.ts";
+import { LogBatchGate } from "./log-batch-gate.ts";
 import { SendChatMessage } from "./send-chat-message.ts";
 
 const MAI = 7;
@@ -57,6 +58,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
   let rangeCalls: Array<{ userId: number; from: string; to: string }>;
   let range: (signal?: AbortSignal) => Promise<ReadMyWorklogsResult>;
   let useCase: SendChatMessage;
+  let gate: LogBatchGate;
 
   beforeEach(() => {
     db = openAppStorage({ path: ":memory:" });
@@ -87,7 +89,9 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       ],
     });
     const rulesReader = { current: () => rules };
+    gate = new LogBatchGate();
     useCase = new SendChatMessage({
+      batchGate: gate,
       answerQuestion: new AnswerQuestion({
         rules: rulesReader,
         worklogs: {
@@ -345,6 +349,20 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "draft_changed" });
     expect(drafts.entriesOfDates(MAI, [TODAY])).toEqual([]);
     expect(messageCount()).toBe(0);
+  });
+
+  it("096 D-8: lô log của người này bắt đầu trong lúc AI chạy → batch_in_progress ở bước áp, không ghi nháp, không lưu tin; nhả cổng → lượt sau áp được", async () => {
+    ai.steps.push(async () => {
+      gate.tryEnter(MAI);
+      return ops([{ op: "add", entryId: null, entry: entry("2026-12-11") }]);
+    });
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "batch_in_progress" });
+    expect(drafts.entriesOfDates(MAI, [TODAY])).toEqual([]);
+    expect(messageCount()).toBe(0);
+    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 failed=batch_in_progress ms=0");
+    ai.steps.push(ops([{ op: "add", entryId: null, entry: entry("2026-12-11") }]));
+    gate.leave(MAI);
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toMatchObject({ ok: true });
   });
 
   it("nháp quá trần prompt: bỏ ngày cũ nhất, AI không sửa được dòng đã bỏ; chỉ ngày của bảng mà vẫn quá → ai_failed failed, không gọi AI", async () => {

@@ -1,4 +1,4 @@
-import type { JiraUnreachableReason, JiraWorklogRead } from "../../../shared/ports/jira-gateway.port.ts";
+import type { JiraUnreachableReason, JiraWorklogRead, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
 import type { PatRejection } from "../domain/jira-connection.ts";
 import type { JiraServerCheck } from "../domain/jira-server-check.ts";
 
@@ -53,4 +53,15 @@ export const jiraLine = {
    */
   reminderCount: (by: number, result: "empty" | JiraWorklogRead["kind"], reads: number, ms: number, days?: number): string =>
     `[jira] REMINDER_COUNT by=${by} result=${result} reads=${reads} ms=${Math.max(0, Math.round(ms))}${days !== undefined ? ` days=${days}` : ""}`,
+  /**
+   * Một lần kiểm ticket lúc xem trước lô log (096 D-11): số ticket đã đọc và kết quả chung (`ok`, hay `kind` lỗi làm dừng việc kiểm).
+   * Không bao giờ có khoá ticket, summary, ngày, địa chỉ hay token.
+   */
+  issueCheck: (by: number, tickets: number, result: string, ms: number): string => `[jira] ISSUE_CHECK by=${by} tickets=${tickets} result=${result} ms=${Math.max(0, Math.round(ms))}`,
+  /**
+   * Một lần ghi worklog lên Jira (096 D-11): chỉ `kind` và mã. Không bao giờ có ngày, khoá ticket, description, câu lỗi Jira, worklog id,
+   * địa chỉ hay token.
+   */
+  worklogWrite: (by: number, write: JiraWorklogWrite, ms: number): string =>
+    `[jira] WORKLOG_WRITE by=${by} result=${write.kind}${"status" in write ? ` status=${write.status}` : ""}${"reason" in write ? ` reason=${write.reason}` : ""} ms=${Math.max(0, Math.round(ms))}`,
 };

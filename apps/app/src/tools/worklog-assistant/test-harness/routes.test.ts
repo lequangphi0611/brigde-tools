@@ -70,9 +70,9 @@ describe("harness Worklog Assistant (088, hợp đồng testing-harness.md)", ()
     await s.post({ notJira: true });
     const res = await s.h.routes.request("/jira");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ calls: 1, myselfCalls: 0, worklogReads: 0 });
+    expect(await res.json()).toEqual({ calls: 1, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     s.h.reset();
-    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(await s.jira.checkServer(BASE, opts)).toEqual({ kind: "ok", version: "9.12.0", versionNumbers: [9, 12, 0], deploymentType: "Server" });
   });
 });
@@ -156,10 +156,10 @@ describe("harness myself (089 D-9, AC-24)", () => {
     await postMyself(s, { token: T, status: 401 });
     const res = await s.h.routes.request("/jira");
     const text = await res.text();
-    expect(JSON.parse(text)).toEqual({ calls: 1, myselfCalls: 2, worklogReads: 0 });
+    expect(JSON.parse(text)).toEqual({ calls: 1, myselfCalls: 2, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(text).not.toContain(T);
     s.h.reset();
-    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(await who(s)).toEqual({ kind: "unauthorized" });
   });
 });
@@ -277,11 +277,11 @@ describe("harness /jira/worklogs (090 D-10, AC-19)", () => {
     await post(s, { token: "other-0123456789", status: 500 });
     const res = await s.h.routes.request("/jira");
     const text = await res.text();
-    expect(JSON.parse(text)).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 2 });
+    expect(JSON.parse(text)).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 2, issueReads: 0, worklogWrites: 0 });
     expect(text).not.toContain(T);
     expect(await read(s)).toMatchObject({ kind: "ok", issues: 1 });
     s.h.reset();
-    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     s.jira.setMyself(T, { user: ME });
     expect(await read(s)).toEqual({ kind: "ok", issues: 0, worklogs: [], requests: 1 });
   });
@@ -322,7 +322,7 @@ describe("harness /reminder (092 D-11, AC-18)", () => {
     s.h.reset();
     expect(s.reminder.state()).toEqual({ autoRefresh: false, refreshes: 0 });
     expect(s.forgets()).toBe(1);
-    expect(s.jira.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(s.jira.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
   });
 });
 

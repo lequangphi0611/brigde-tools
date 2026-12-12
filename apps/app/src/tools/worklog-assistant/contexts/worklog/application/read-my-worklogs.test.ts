@@ -155,7 +155,7 @@ describe("ReadMyWorklogs.day (090 D-5, AC-17)", () => {
     expect(await s.reader.day(MAI, undefined)).toEqual({ ok: false, error: "needs_reentry" });
     s.settings.values.clear();
     expect(await s.reader.day(MAI, undefined)).toEqual({ ok: false, error: "jira_url_not_set" });
-    expect(s.jira.stats()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 0 });
+    expect(s.jira.stats()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(s.lines).toEqual([]);
   });
 

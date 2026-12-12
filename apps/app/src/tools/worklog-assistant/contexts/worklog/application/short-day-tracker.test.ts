@@ -453,3 +453,38 @@ describe("ShortDayTracker.forgetAll (092 D-11, AC-18)", () => {
     expect(s.tracker.statusOf(MAI)).toEqual({ state: "counting" });
   });
 });
+
+describe("ShortDayTracker.invalidate (096 D-9, AC-12)", () => {
+  it("bản đếm thành cũ: lần hỏi sau làm mới (bản cũ hiện kèm refreshing), không tự gọi Jira, không tín hiệu", async () => {
+    const s = setup();
+    await s.connect();
+    s.tracker.statusOf(MAI);
+    await settle();
+    expect(s.reads()).toBe(2);
+    s.signals.length = 0;
+    s.tracker.invalidate(MAI);
+    await settle();
+    expect(s.reads()).toBe(2);
+    expect(s.signals).toEqual([]);
+    s.gateway.hold = true;
+    expect(s.tracker.statusOf(MAI)).toEqual({ ...OK_25, refreshing: true });
+    await s.gateway.release();
+    expect(s.reads()).toBe(4);
+    expect(s.tracker.statusOf(MAI)).toEqual(OK_25);
+  });
+
+  it("bỏ kết quả của lần làm mới đang chạy (đọc trước lần ghi); người khác không bị ảnh hưởng; chưa có bản đếm → không lỗi", async () => {
+    const s = setup();
+    await s.connect();
+    s.tracker.invalidate(99);
+    s.gateway.hold = true;
+    s.tracker.statusOf(MAI);
+    await settle();
+    s.tracker.invalidate(MAI);
+    await s.gateway.release();
+    expect(s.refreshes()).toBe(0);
+    expect(s.jiraLines()).toEqual([]);
+    s.setAuto(false);
+    expect(s.tracker.statusOf(MAI)).toEqual({ state: "counting" });
+  });
+});

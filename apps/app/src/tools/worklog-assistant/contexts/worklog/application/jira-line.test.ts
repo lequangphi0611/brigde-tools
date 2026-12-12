@@ -82,3 +82,23 @@ describe("jiraLine.reminderCount (092 D-9, AC-14)", () => {
     expect(jiraLine.reminderCount(7, result, reads, ms, days)).toBe(want);
   });
 });
+
+describe("jiraLine.issueCheck, worklogWrite (096 D-11, AC-12)", () => {
+  it("ISSUE_CHECK: số ticket, kết quả, ms làm tròn", () => {
+    expect(jiraLine.issueCheck(7, 4, "ok", 12.6)).toBe("[jira] ISSUE_CHECK by=7 tickets=4 result=ok ms=13");
+    expect(jiraLine.issueCheck(7, 1, "unreachable", -1)).toBe("[jira] ISSUE_CHECK by=7 tickets=1 result=unreachable ms=0");
+  });
+
+  it.each([
+    [{ kind: "created", worklog: { id: "700001", startedAt: "2026-12-11T02:00:00.000Z", author: { key: "mai.k", name: "mai.jira" }, timeSpentSeconds: 60 } }, "[jira] WORKLOG_WRITE by=7 result=created ms=5"],
+    [{ kind: "rejected", status: 400, messages: ["Ticket SM-1 đang ở kỳ đã khoá"] }, "[jira] WORKLOG_WRITE by=7 result=rejected status=400 ms=5"],
+    [{ kind: "forbidden", messages: ["x"] }, "[jira] WORKLOG_WRITE by=7 result=forbidden ms=5"],
+    [{ kind: "http", status: 502, messages: [] }, "[jira] WORKLOG_WRITE by=7 result=http status=502 ms=5"],
+    [{ kind: "redirect", status: 302 }, "[jira] WORKLOG_WRITE by=7 result=redirect status=302 ms=5"],
+    [{ kind: "unreachable", reason: "timeout" }, "[jira] WORKLOG_WRITE by=7 result=unreachable reason=timeout ms=5"],
+  ] as const)("WORKLOG_WRITE %j: chỉ kind và mã, không worklog id, tác giả, câu lỗi", (write, want) => {
+    const line = jiraLine.worklogWrite(7, write, 5);
+    expect(line).toBe(want);
+    expect(line).not.toMatch(/700001|mai\.|SM-1|khoá/);
+  });
+});
