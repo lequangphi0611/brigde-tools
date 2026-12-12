@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDraftLine, projectsOfLine, type IssueCheck } from "./log-check.ts";
+import { checkDraftLine, LOG_WARNINGS, projectsOfLine, type IssueCheck } from "./log-check.ts";
 import type { VnDate } from "./vn-date.ts";
 import type { DraftRuleRow, DraftRuleSet, TicketSource } from "./worklog-draft.ts";
 
@@ -98,6 +98,11 @@ describe("checkDraftLine (096 D-4, AC-11)", () => {
 
   it("ticketSource outside thêm cảnh báo ticket_from_ai_outside (sau outside_rules)", () => {
     expect(check(line("QQ-5", 45, "Việc", { ticketSource: "outside" })).warnings).toEqual(["outside_rules", "ticket_from_ai_outside"]);
+  });
+
+  it("097: LOG_WARNINGS theo thứ tự outside_rules, ticket_from_ai_outside, possible_duplicate; checkDraftLine không tự thêm possible_duplicate", () => {
+    expect(LOG_WARNINGS).toEqual(["outside_rules", "ticket_from_ai_outside", "possible_duplicate"]);
+    expect(check(line("QQ-5", 45, "Việc", { ticketSource: "outside" })).warnings).not.toContain("possible_duplicate");
   });
 
   it("dòng không ticket không có cảnh báo outside_rules (đã bị chặn ticket_missing)", () => {

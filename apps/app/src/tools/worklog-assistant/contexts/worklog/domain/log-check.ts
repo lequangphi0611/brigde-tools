@@ -14,8 +14,8 @@ export const MAX_PREVIEW_TICKETS = 30;
 /** Mã chặn theo thứ tự cố định (096 D-4): dòng có ít nhất một mã không được log, ở lại nháp. */
 export const LOG_BLOCKS = ["future_date", "ticket_missing", "duration_missing", "description_missing", "reference_missing", "ticket_not_found", "ticket_forbidden"] as const;
 export type LogBlock = (typeof LOG_BLOCKS)[number];
-/** Cảnh báo (không chặn), theo thứ tự cố định. */
-export const LOG_WARNINGS = ["outside_rules", "ticket_from_ai_outside"] as const;
+/** Cảnh báo (không chặn), theo thứ tự cố định. `possible_duplicate` (097) chỉ thêm lúc xem trước, bởi `withDuplicateWarning`, không bởi `checkDraftLine`. */
+export const LOG_WARNINGS = ["outside_rules", "ticket_from_ai_outside", "possible_duplicate"] as const;
 export type LogWarning = (typeof LOG_WARNINGS)[number];
 
 /** Một dự án ứng viên của dòng (096 D-3): `via` cho biết ticket khớp theo cách nào. */
