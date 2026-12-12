@@ -1,6 +1,6 @@
 # 095 — Chat → thao tác trên nháp theo ngày
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: nháp theo ngày, luồng chat, lượt chat gọi AI; **một migration mới**). Đọc bộ rule đang dùng của **Logging Rules** qua port của Worklog (adapter bọc `ReadRuleSetSnapshot.current` ở composition root, ADR-0045). Gọi AI bằng key cá nhân (073) qua port của Worklog, composition root cài bằng `UserAiCredentialSource.resolveForUser` + provider `anthropic-api` (069). Không ghi Jira (096 ghi). Không đổi `packages/*`, `JiraGateway`, Logging Rules, Kho bí mật AI. Web: trang mới `/worklog-assistant/chat`
 - Cần UI: **có**: trang mới "Soạn log bằng chat" (khung chat + bảng ngày gồm Đã log và Nháp), link vào từ trang "Worklog theo ngày". Không thêm mục sidebar (Câu hỏi 1). Mục UI để trống chờ designer (yêu cầu ở D-11)
@@ -332,3 +332,4 @@ Mỗi câu có **mặc định đề xuất**.
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 15 AC (10 e2e + 5 unit), Cần UI có, 7 câu hỏi mở có mặc định; migration mới `0025`; ADR-0046 mới (Proposed); UL, `worklog.md`, `logging-rules.md`, `ai-secrets.md`, context map. Cắt về bản nhỏ nhất dùng được thứ Hai 2026-12-14 (mục "Đường cắt": xem luồng cũ, gộp dòng, "Log đi" → 096, đã log ngày khác, SSE giữa tab, mục sidebar, nút Dừng, markdown). Harness thêm `/__test__/worklog-assistant/ai` (kịch bản AI giả) |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 7 câu hỏi mở (trang chat mới, link từ trang ngày, không mục sidebar; không màn xem luồng cũ, tin quá 7 ngày bị xoá; chỉ đưa worklog đã log của ngày đang xem; timeout 60 giây, không thử lại; giới hạn 2000 ký tự / 6 tin / 30 thao tác / 30 dòng; một thao tác sai thì bỏ cả lượt; nháp giữ tới khi xoá). Nhận các đường cắt. |
