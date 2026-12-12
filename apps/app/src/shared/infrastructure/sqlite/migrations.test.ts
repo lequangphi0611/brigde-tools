@@ -618,3 +618,49 @@ describe("095 migration 0025 worklog-draft-chat (AC-14)", () => {
     db.close();
   });
 });
+
+describe("096 migration 0026 worklog-log-batch (AC-12)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0026-worklog-log-batch; 0025 không đổi", () => {
+    expect(all.find((m) => m.number === 26)?.name).toBe("0026-worklog-log-batch");
+    expect(all.find((m) => m.number === 25)?.sql).toContain("CREATE TABLE worklog_draft_entry");
+  });
+
+  it("nâng cấp từ 25: hai bảng mới rỗng, user_version = 26, nháp cũ giữ nguyên", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(25));
+    db.raw.prepare("INSERT INTO worklog_draft_day (owner_user_id, date, version, updated_at) VALUES (7, '2026-12-11', 3, 't')").run();
+    const before = db.raw.prepare("SELECT * FROM worklog_draft_day").all();
+    expect(runMigrations(db, upTo(26))).toEqual([26]);
+    expect(db.schemaVersion()).toBe(26);
+    for (const t of ["worklog_log_batch", "worklog_logged_entry"]) {
+      expect(tableExists(db, t)).toBe(true);
+      expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+    }
+    expect(db.raw.prepare("SELECT * FROM worklog_draft_day").all()).toEqual(before);
+    db.close();
+  });
+
+  it("khoá ngoại batch_id; CHECK stopped, verify, ticket_source, thời lượng; id không dùng lại", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(26));
+    const batch = db.raw.prepare("INSERT INTO worklog_log_batch (owner_user_id, started_at, stopped) VALUES (7, 't', ?)");
+    const b = Number(batch.run(null).lastInsertRowid);
+    batch.run("deadline");
+    expect(() => batch.run("khác")).toThrow();
+    const entry = db.raw.prepare(
+      "INSERT INTO worklog_logged_entry (owner_user_id, batch_id, draft_entry_id, date, issue_key, jira_worklog_id, started, time_spent_seconds, comment, work_ref, ticket_source, rule_set_id, rule_version, ai_origin, verify, logged_at) VALUES (7, ?, 1, '2026-12-11', 'SM-1', '700001', 's', ?, 'c', NULL, ?, NULL, NULL, NULL, ?, 't')",
+    );
+    const e = Number(entry.run(b, 60, "rules", null).lastInsertRowid);
+    entry.run(b, 60, null, "day,author");
+    expect(() => entry.run(b + 100, 60, null, null)).toThrow();
+    expect(() => entry.run(b, 0, null, null)).toThrow();
+    expect(() => entry.run(b, 60, "ai", null)).toThrow();
+    expect(() => entry.run(b, 60, null, "author,day")).toThrow();
+    db.raw.prepare("DELETE FROM worklog_logged_entry WHERE id = ?").run(e + 1);
+    expect(Number(entry.run(b, 60, null, null).lastInsertRowid)).toBe(e + 2);
+    db.close();
+  });
+});

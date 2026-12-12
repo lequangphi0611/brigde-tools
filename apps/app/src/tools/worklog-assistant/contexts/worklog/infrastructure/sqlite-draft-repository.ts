@@ -27,21 +27,22 @@ const aiOriginSchema = z
   })
   .strict();
 
-function aiOriginOf(raw: string | null): AiOrigin | null {
+/** Đọc cột `ai_origin` (dùng chung với `worklog_logged_entry`, 096 D-10). `column` chỉ để báo lỗi. */
+export function aiOriginOf(raw: string | null, column = "worklog_draft_entry.ai_origin"): AiOrigin | null {
   if (raw === null) return null;
   let json: unknown;
   try {
     json = JSON.parse(raw);
   } catch {
-    throw new StorageError("corrupt", "worklog_draft_entry.ai_origin không phải JSON");
+    throw new StorageError("corrupt", `${column} không phải JSON`);
   }
   const shaped = aiOriginSchema.safeParse(json);
-  if (!shaped.success) throw new StorageError("corrupt", "worklog_draft_entry.ai_origin sai cấu trúc");
+  if (!shaped.success) throw new StorageError("corrupt", `${column} sai cấu trúc`);
   return shaped.data as AiOrigin;
 }
 
 /** JSON lưu của `aiOrigin`: đúng thứ tự khoá của schema. */
-function aiOriginJson(origin: AiOrigin | null): string | null {
+export function aiOriginJson(origin: AiOrigin | null): string | null {
   if (origin === null) return null;
   const { date, logTicket, workRef, durationMinutes, description } = origin.aiEntry;
   return JSON.stringify({
@@ -137,5 +138,17 @@ export class SqliteDraftRepository implements DraftRepository {
       upsertVersion.run(ownerUserId, day.date, day.version, at);
     });
     return ids;
+  }
+
+  deleteEntry(ownerUserId: number, entryId: number, version: number, at: string): boolean {
+    const row = this.db.raw.prepare("SELECT date FROM worklog_draft_entry WHERE id = ? AND owner_user_id = ?").get(entryId, ownerUserId) as { date: string } | undefined;
+    if (row === undefined) return false;
+    this.db.raw.prepare("DELETE FROM worklog_draft_entry WHERE id = ? AND owner_user_id = ?").run(entryId, ownerUserId);
+    this.db.raw
+      .prepare(
+        "INSERT INTO worklog_draft_day (owner_user_id, date, version, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (owner_user_id, date) DO UPDATE SET version = excluded.version, updated_at = excluded.updated_at",
+      )
+      .run(ownerUserId, row.date, version, at);
+    return true;
   }
 }

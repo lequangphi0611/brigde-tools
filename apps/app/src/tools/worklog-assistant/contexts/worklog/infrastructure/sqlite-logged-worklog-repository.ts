@@ -1,0 +1,131 @@
+import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
+import type { LogBatchCounts, LogBatchRow, LoggedWorklogRecord, LoggedWorklogRepository } from "../application/logged-worklog-repository.port.ts";
+import type { LogBatchStop } from "../domain/log-batch.ts";
+import type { VnDate } from "../domain/vn-date.ts";
+import type { TicketSource } from "../domain/worklog-draft.ts";
+import { aiOriginJson, aiOriginOf } from "./sqlite-draft-repository.ts";
+
+type EntryRow = {
+  owner_user_id: number;
+  batch_id: number;
+  draft_entry_id: number;
+  date: string;
+  issue_key: string;
+  jira_worklog_id: string;
+  started: string;
+  time_spent_seconds: number;
+  comment: string;
+  work_ref: string | null;
+  ticket_source: string | null;
+  rule_set_id: number | null;
+  rule_version: number | null;
+  ai_origin: string | null;
+  verify: string | null;
+  logged_at: string;
+};
+
+type BatchRow = {
+  id: number;
+  owner_user_id: number;
+  started_at: string;
+  finished_at: string | null;
+  lines: number;
+  logged: number;
+  failed: number;
+  uncertain: number;
+  not_attempted: number;
+  stopped: string | null;
+  verify_warnings: number;
+  ai_lines: number;
+  kept_ticket: number;
+  g2_seconds: number | null;
+};
+
+/** Bảng `worklog_log_batch`, `worklog_logged_entry` (migration 0026, 096 D-10). Chỉ composition root dựng. */
+export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
+  constructor(private readonly db: Database) {}
+
+  startBatch(ownerUserId: number, startedAt: string): number {
+    return Number(this.db.raw.prepare("INSERT INTO worklog_log_batch (owner_user_id, started_at) VALUES (?, ?)").run(ownerUserId, startedAt).lastInsertRowid);
+  }
+
+  recordLogged(r: LoggedWorklogRecord): void {
+    this.db.raw
+      .prepare(
+        "INSERT INTO worklog_logged_entry (owner_user_id, batch_id, draft_entry_id, date, issue_key, jira_worklog_id, started, time_spent_seconds, comment, work_ref, ticket_source, rule_set_id, rule_version, ai_origin, verify, logged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(
+        r.ownerUserId,
+        r.batchId,
+        r.draftEntryId,
+        r.date,
+        r.issueKey,
+        r.jiraWorklogId,
+        r.started,
+        r.timeSpentSeconds,
+        r.comment,
+        r.workRef,
+        r.ticketSource,
+        r.ruleSetId,
+        r.ruleVersion,
+        aiOriginJson(r.aiOrigin),
+        r.verify.length === 0 ? null : r.verify.join(","),
+        r.loggedAt,
+      );
+  }
+
+  finishBatch(batchId: number, c: LogBatchCounts): void {
+    this.db.raw
+      .prepare(
+        "UPDATE worklog_log_batch SET finished_at = ?, lines = ?, logged = ?, failed = ?, uncertain = ?, not_attempted = ?, stopped = ?, verify_warnings = ?, ai_lines = ?, kept_ticket = ?, g2_seconds = ? WHERE id = ?",
+      )
+      .run(c.finishedAt, c.lines, c.logged, c.failed, c.uncertain, c.notAttempted, c.stopped, c.verifyWarnings, c.aiLines, c.keptTicket, c.g2Seconds, batchId);
+  }
+
+  loggedEntriesOf(ownerUserId: number): LoggedWorklogRecord[] {
+    const rows = this.db.raw.prepare("SELECT * FROM worklog_logged_entry WHERE owner_user_id = ? ORDER BY id").all(ownerUserId) as unknown as EntryRow[];
+    return rows.map((row) => ({
+      ownerUserId: row.owner_user_id,
+      batchId: row.batch_id,
+      draftEntryId: row.draft_entry_id,
+      date: row.date as VnDate,
+      issueKey: row.issue_key,
+      jiraWorklogId: row.jira_worklog_id,
+      started: row.started,
+      timeSpentSeconds: row.time_spent_seconds,
+      comment: row.comment,
+      workRef: row.work_ref,
+      ticketSource: row.ticket_source as TicketSource | null, // CHECK của bảng giữ miền giá trị
+      ruleSetId: row.rule_set_id,
+      ruleVersion: row.rule_version,
+      aiOrigin: aiOriginOf(row.ai_origin, "worklog_logged_entry.ai_origin"),
+      verify: row.verify === null ? [] : (row.verify.split(",") as ("day" | "author")[]),
+      loggedAt: row.logged_at,
+    }));
+  }
+
+  batchesOf(ownerUserId: number): LogBatchRow[] {
+    const rows = this.db.raw.prepare("SELECT * FROM worklog_log_batch WHERE owner_user_id = ? ORDER BY id").all(ownerUserId) as unknown as BatchRow[];
+    return rows.map((row) => ({
+      id: row.id,
+      ownerUserId: row.owner_user_id,
+      startedAt: row.started_at,
+      counts:
+        row.finished_at === null
+          ? null
+          : {
+              finishedAt: row.finished_at,
+              lines: row.lines,
+              logged: row.logged,
+              failed: row.failed,
+              uncertain: row.uncertain,
+              notAttempted: row.not_attempted,
+              stopped: row.stopped as LogBatchStop | null,
+              verifyWarnings: row.verify_warnings,
+              aiLines: row.ai_lines,
+              keptTicket: row.kept_ticket,
+              g2Seconds: row.g2_seconds,
+            },
+    }));
+  }
+}

@@ -109,3 +109,28 @@ describe("095 SqliteDraftRepository (D-9, AC-14)", () => {
     expect(repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0)] }], T0)).toEqual([[1]]);
   });
 });
+
+describe("096 SqliteDraftRepository.deleteEntry (D-9, AC-12)", () => {
+  let db: Database;
+  let repo: SqliteDraftRepository;
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteDraftRepository(db);
+    repo.writeDays(7, [{ date: TODAY, version: 3, entries: [w(null, TODAY, 0), w(null, TODAY, 1), w(null, TODAY, 2)] }], T0);
+  });
+
+  it("xoá dòng và đặt phiên bản ngày (gọi nhiều lần cùng phiên bản → tăng một lần); dòng còn lại giữ thứ tự", () => {
+    expect(repo.deleteEntry(7, 1, 4, T1)).toBe(true);
+    expect(repo.deleteEntry(7, 3, 4, T1)).toBe(true);
+    expect(repo.versionsOf(7, [TODAY])).toEqual(new Map([[TODAY, 4]]));
+    expect(repo.entriesOfDates(7, [TODAY]).map((e) => [e.id, e.position])).toEqual([[2, 1]]);
+  });
+
+  it("dòng không còn hay không thuộc người này → false, không đổi gì", () => {
+    expect(repo.deleteEntry(8, 1, 9, T1)).toBe(false);
+    expect(repo.deleteEntry(7, 99, 9, T1)).toBe(false);
+    expect(repo.versionsOf(7, [TODAY])).toEqual(new Map([[TODAY, 3]]));
+    expect(repo.versionsOf(8, [TODAY])).toEqual(new Map([[TODAY, 0]]));
+    expect(repo.entriesOfDates(7, [TODAY])).toHaveLength(3);
+  });
+});
