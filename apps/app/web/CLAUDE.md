@@ -70,7 +70,7 @@ src/
 - Cập nhật nền đi qua `shared/api/change-feed` (052, ADR-0037): server đẩy chủ đề, client invalidate query theo chủ đề; poll chỉ là dự phòng khi luồng mất (`pollIntervalMs`). Feature không viết poll/`setInterval`/`EventSource` riêng.
 - Query mà mỗi lần tải là một lần gọi hệ ngoài đắt (vd. đọc worklog từ Jira, 090) để **tắt** (`enabled: false`, `gcTime: 0`) và tải bằng `refetch` khi mở trang/đổi key/bấm nút: luồng đẩy tải lại mọi query đang bật khi mở hoặc nối lại luồng (`invalidateAll`), không tải lại query tắt.
 - Màn hình tự cập nhật dùng `usePolledQuery` (`shared/api`). Hook này trả `Polled<T>`: `loading` / `error` (có `retry`) / `not_found` / `ok` + `refreshError`. Đừng tự dựng lại logic đó.
-- Ghi: `useMutation` trong hook của feature. Xong thì `invalidateQueries` đúng key bị ảnh hưởng, không tự sửa cache hay state cho khớp.
+- Ghi: `useMutation` trong hook của feature. Xong thì `invalidateQueries` đúng key bị ảnh hưởng, không tự sửa cache hay state cho khớp. Ngoại lệ có tên: query tắt vì đắt (đoạn trên) mà tải lại chỉ để phản ánh một ghi cục bộ thì vá bằng `setQueryData` từ response của ghi (091: bấm Nghỉ/Bỏ nghỉ trên lịch worklog, `features/calendar/use-worklog-calendar.ts`; tải lại sẽ là một lần đọc tháng từ Jira).
 - Không chép dữ liệu server vào `useState`. Không thêm thư viện state toàn cục (Redux, Zustand…) khi chưa có ADR.
 - `localStorage` chỉ cho tuỳ chọn hiển thị (mẫu `view-mode.ts`), luôn có giá trị mặc định khi đọc lỗi.
 

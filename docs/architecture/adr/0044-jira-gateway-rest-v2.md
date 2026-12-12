@@ -1,6 +1,6 @@
 # ADR-0044: Cổng Jira Server/DC cho worklog-assistant: ACL qua REST v2, tập endpoint cố định, khoá origin
 
-- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Proposed (2026-12-11, spec 091)
+- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091)
 - Ngày: 2026-12-11
 - Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, đọc theo kỳ lịch), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
 
@@ -116,12 +116,12 @@ Nguồn: spec 090 (`docs/features/090-my-worklogs-by-day/spec.md`, D-1 … D-10)
 - Review 090: mỗi ticket adapter giữ tập id worklog; id trùng (trong hay giữa các trang: Jira bỏ qua `startAt` mà không trả `startAt`), `total` đổi giữa các trang, hay các trang cộng lại vượt `total` → `incomplete`; một trang có nhiều worklog hơn chính `total` của nó (kể cả `total` 0) → `not_jira`, như search `issues` > `total`. `author.key` có mặt mà sai dạng → không rơi về so `name` (không phải của mình).
 - Chưa kiểm trên Jira công ty: các mục "Cần kiểm chứng" của "Bổ sung 090" (đối chiếu tổng ít nhất 5 ngày, câu hỏi 16 của spec 090).
 
-## Bổ sung 091 (Proposed)
+## Bổ sung 091 (Accepted)
 Nguồn: spec 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, D-2, D-4, D-8). Không đổi port `JiraGateway`, endpoint hay giới hạn của "Bổ sung 090".
 
 **Bối cảnh thêm.** Lịch tháng đọc cửa sổ JQL tới 33 ngày (31 ngày ± 1): người log trên nhiều ticket có thể vượt 50 ticket ứng viên hoặc sát hạn 30 giây. GZ3 vẫn chưa đo.
 
-**Quyết định (đề xuất).**
+**Quyết định.**
 1. **Một kỳ hiển thị = một lần đọc:** mỗi lần mở, đổi kỳ (tháng hoặc tuần), Làm mới, Thử lại gọi đúng một `ReadMyWorklogs.range(from, min(to, hôm nay))`, tức một `listWorklogs`. Kỳ toàn tương lai không gọi Jira (chỉ kiểm trạng thái kết nối qua `JiraCredentials.forUser`).
 2. **Không** đọc tháng thành nhiều tuần ở server, **không** phân trang search, **không** cache, **không** nâng trần 50 ticket; không kết quả một phần (như 090).
 3. **Tháng quá lớn:** `too_many_issues` hoặc `unreachable timeout` ở chế độ tháng → lỗi có mã như 090, web thêm đường thoát **"Xem theo tuần"** (cửa sổ tuần tối đa 9 ngày).
@@ -131,6 +131,15 @@ Nguồn: spec 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, D-2, D
 **Hệ quả.**
 - Đọc tháng tốn tối đa như một lần đọc 090 (251 request, 30 giây); người log nhiều ticket có thể chỉ xem được theo tuần.
 - **Cần kiểm chứng** sau deploy (spec 091, Câu hỏi 15): `result`, `requests`, `ms`, `issues` của `WORKLOG_READ days=28..31` và `days=7`. `too_many_issues` hay `ms` > ~10 000 thường xuyên ở chế độ tháng → story riêng (cache tổng ngày hoặc đọc theo tuần), `/roadmap replan` trước 092.
+
+## Ghi nhận khi triển khai (091)
+- Đúng quyết định: `ReadWorklogCalendar` (`tools/worklog-assistant/contexts/worklog/application/read-worklog-calendar.ts`) gọi đúng một `ReadMyWorklogs.range(from, min(to, hôm nay))` mỗi kỳ; kỳ toàn tương lai chỉ gọi `JiraCredentials.forUser` (cùng ba lỗi 409, không request Jira, không dòng log). Port `JiraGateway`, endpoint và giới hạn của "Bổ sung 090" không đổi. L17 thêm: `ReadWorklogCalendar` không import cổng Jira, không đụng token/cipher, chỉ đọc qua `readMyWorklogs.range(`; `DayOffRepository` chỉ khai ở application của Worklog, chỉ `SqliteDayOffRepository` cài, chỉ composition root dựng.
+- Domain (`domain/worklog-calendar.ts`, `domain/day-off.ts`) thêm ngoài D-1: `calendarMaxDateOf(today)` (hôm nay + `CALENDAR_MAX_AHEAD_DAYS` = 366), `monthOf`, `parseCalendarMonth`, `readableRangeOf` (phần đọc được của kỳ, `null` khi toàn tương lai), `dayOffDecisionOf` (ngày hợp lệ, ≤ maxDate, T2–T6). Ngưỡng ngày thiếu `SHORT_DAY_THRESHOLD_SECONDS` = 25 200.
+- HTTP: `invalid_date` từ `range` (chỉ khi đồng hồ lùi giữa hai lần lấy "hôm nay") trả `400 invalid_period` kèm `today`/`maxDate` mới; `422 jira_read_failed` của lịch mang thêm `today`/`maxDate` (khác 090) để thanh kỳ ở web dựng được kỳ "Tháng này/Tuần này" khi URL không có tham số và để đường thoát "Xem theo tuần" trỏ tới tuần `min(cuối kỳ, hôm nay)`.
+- `bodyOptional` (`server/api-route.ts`): `PUT`/`DELETE /api/worklog-assistant/days-off/:date` không cần thân, nên route khai `bodyOptional: true`; request **không thân** qua mà không cần `Content-Type`, request **có thân** vẫn phải `application/json` (415 nếu không). Chỉ cho phép trên PUT/DELETE (khai trên method khác ném lúc dựng app). Vẫn an toàn CSRF: form HTML chỉ gửi được GET/POST, còn `fetch` cross-origin với PUT/DELETE luôn qua preflight CORS mà server không trả header CORS cho (cùng cookie `SameSite=Lax`, 029); kiểm tra phiên và `self` của guard không đổi. Web vẫn gửi thân `{}` kèm `Content-Type: application/json`.
+- Log: không dòng mới. `days=` của `WORKLOG_READ` là số ngày đã đọc (`[from, min(to, hôm nay)]`), nên tháng đã qua là 28–31 nhưng tháng hiện tại là số ngày từ mùng 1 tới hôm nay (đầu tháng cũng có thể ≤ 7, trùng với tuần); cách đọc ghi ở `docs/operations/README.md`. Ghi/xoá ngày nghỉ không in log.
+- Web: như 090, query lịch **tắt** (`enabled: false`, `gcTime: 0`) và đọc bằng `refetch` mỗi khi đổi kỳ, nên luồng đẩy 052 và focus/reconnect không gây thêm lần đọc Jira. Sau khi bấm Nghỉ/Bỏ nghỉ, web **vá cache** bằng `setQueryData` (áp lại luật "nghỉ thắng mọi trạng thái trừ T7/CN" trên `baseStatus` server trả) thay vì `invalidateQueries`, vì làm mới sẽ là một lần đọc tháng từ Jira (D-3). Không thêm mục nav: mục "Worklog theo ngày" sáng cả ở `/worklog-assistant/calendar` (`activeOn`); trang ngày có link "Xem lịch".
+- Chưa kiểm trên Jira công ty: các mục "Cần kiểm chứng" của "Bổ sung 091" (spec 091, câu hỏi 15).
 
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").
