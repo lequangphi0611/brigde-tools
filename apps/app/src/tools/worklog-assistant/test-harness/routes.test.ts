@@ -3,6 +3,7 @@ import type { JiraBaseUrl, JiraPat, JqlDate } from "../shared/ports/jira-gateway
 import { FakeJiraGateway } from "./fake-jira-gateway.ts";
 import { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
 import { worklogAssistantHarness } from "./routes.ts";
+import { WorklogAiScript } from "./worklog-ai-script.ts";
 
 const BASE = "https://jira.example.test" as JiraBaseUrl;
 const opts = { timeoutMs: 10_000 };
@@ -11,9 +12,10 @@ function setup() {
   const jira = new FakeJiraGateway();
   const reminder = new ReminderAutoRefreshSwitch();
   let forgets = 0;
-  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) } });
+  const ai = new WorklogAiScript();
+  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai });
   const post = (body: unknown) => h.routes.request("/jira", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
-  return { jira, h, post, reminder, forgets: () => forgets };
+  return { jira, h, post, reminder, ai, forgets: () => forgets };
 }
 
 describe("harness Worklog Assistant (088, hợp đồng testing-harness.md)", () => {
@@ -321,5 +323,48 @@ describe("harness /reminder (092 D-11, AC-18)", () => {
     expect(s.reminder.state()).toEqual({ autoRefresh: false, refreshes: 0 });
     expect(s.forgets()).toBe(1);
     expect(s.jira.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+  });
+});
+
+describe("harness /ai (095 D-10)", () => {
+  const postAi = (h: ReturnType<typeof setup>["h"], body: unknown) =>
+    h.routes.request("/ai", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+
+  it("POST thay cả hàng đợi, không xoá bộ đếm; next() đếm lần gọi + model; hết hàng → null; GET trả { calls, lastModel }", async () => {
+    const { h, ai } = setup();
+    expect(await (await h.routes.request("/ai")).json()).toEqual({ calls: 0, lastModel: null });
+    const res = await postAi(h, { steps: [{ output: { kind: "clarify" } }, { fail: "timeout" }, { output: null }] });
+    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    expect(ai.next("claude-mai")).toEqual({ output: { kind: "clarify" } });
+    await postAi(h, { steps: [{ fail: "rate_limited" }, { output: null }] });
+    expect(ai.next("claude-mai")).toEqual({ fail: "rate_limited" });
+    expect(ai.next(null)).toEqual({ output: null });
+    expect(ai.next("claude-an")).toBeNull();
+    expect(await (await h.routes.request("/ai")).json()).toEqual({ calls: 4, lastModel: "claude-an" });
+  });
+
+  it.each([
+    ["{}", {}],
+    ["steps không phải mảng", { steps: 1 }],
+    ["bước rỗng", { steps: [{}] }],
+    ["hai khoá", { steps: [{ output: 1, fail: "timeout" }] }],
+    ["fail lạ", { steps: [{ fail: "aborted" }] }],
+    ["khoá lạ", { steps: [], extra: 1 }],
+    ["JSON hỏng", "{"],
+  ])("thân sai (%s) → 400 invalid_body, hàng đợi giữ", async (_n, body) => {
+    const { h, ai } = setup();
+    await postAi(h, { steps: [{ output: 7 }] });
+    const res = await postAi(h, body);
+    expect([res.status, await res.json()]).toEqual([400, { error: "invalid_body" }]);
+    expect(ai.next(null)).toEqual({ output: 7 });
+  });
+
+  it("reset: hàng đợi rỗng, calls 0, lastModel null", async () => {
+    const { h, ai } = setup();
+    await postAi(h, { steps: [{ output: 1 }] });
+    ai.next("m");
+    h.reset();
+    expect(ai.stats()).toEqual({ calls: 0, lastModel: null });
+    expect(ai.next(null)).toBeNull();
   });
 });

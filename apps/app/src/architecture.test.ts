@@ -401,6 +401,40 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
   });
 
+  it.each([
+    ["DraftRepository", "draft-repository.port.ts", "sqlite-draft-repository.ts", "SqliteDraftRepository"],
+    ["ChatRepository", "chat-repository.port.ts", "sqlite-chat-repository.ts", "SqliteChatRepository"],
+  ])("L17 (095 AC-14) %s chỉ khai báo ở application của Worklog; chỉ cài ở infrastructure của Worklog; chỉ composition root dựng", (name, port, implFile, implClass) => {
+    const declared = codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
+    expect(declared).toEqual([`${APP}/${port}`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(new RegExp(`class\\s+(\\w+)\\s+implements\\s+[^{]*\\b${name}\\b`, "g"))].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/${implFile}: ${implClass}`]);
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && new RegExp(`new\\s+${implClass}\\s*\\(`).test(read(p)));
+    expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
+  });
+
+  it("L17 (095 AC-15, ADR-0046) DraftAssistantAi, ActiveRuleSetReader chỉ khai báo ở application của Worklog; không lớp nào trong tool cài chúng (adapter ở composition root); Worklog không import Logging Rules hay Kho bí mật AI", () => {
+    for (const [name, port] of [["DraftAssistantAi", "draft-assistant-ai.port.ts"], ["ActiveRuleSetReader", "active-rule-set-reader.port.ts"]] as const) {
+      const declared = codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
+      expect(declared).toEqual([`${APP}/${port}`]);
+      const impls = files.filter((p) => !isTest(p) && new RegExp(`implements\\s+[^{]*\\b${name}\\b`).test(read(p)));
+      expect(impls).toEqual([]);
+    }
+    const draftFiles = ["send-chat-message.ts", "save-draft-day.ts", "chat-thread.ts", "draft-views.ts"].map((f) => `${APP}/${f}`);
+    const bad = edges.filter((e) => draftFiles.includes(e.from) && (inDir(e.to, RULES) || inDir(e.to, "contexts/ai-secrets") || e.to.endsWith("jira-gateway.port.ts")));
+    expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L17 (095 D-8) dòng [worklog-ai] chỉ ghi ở send-chat-message.ts và chỉ mang mã (user, kind, ops, failed, ms)", () => {
+    const writers = files.filter((p) => !isTest(p) && read(p).includes("[worklog-ai]"));
+    expect(writers).toEqual([`${APP}/send-chat-message.ts`]);
+    const templates = [...read(`${APP}/send-chat-message.ts`).matchAll(/`\[worklog-ai\] TURN user=[^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
+    expect(templates.sort()).toEqual(["`[worklog-ai] TURN user=<v> failed=<v> ms=<v>`", "`[worklog-ai] TURN user=<v> failed=error ms=<v>`", "`[worklog-ai] TURN user=<v> kind=<v> ops=<v> ms=<v>`"].sort());
+  });
+
   it("L17 (094 AC-9, AC-11) logging-rules (code không phải test, kể cả file mới của 094) không ghi log, không phát event: nội dung, instruction, tên bộ là dữ liệu công ty", () => {
     const rulesCode = files.filter((p) => inDir(p, RULES) && !isTest(p));
     expect(rulesCode.length).toBeGreaterThan(10);

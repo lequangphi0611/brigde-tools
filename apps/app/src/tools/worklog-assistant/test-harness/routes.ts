@@ -3,6 +3,7 @@ import { z } from "zod";
 import { JIRA_UNREACHABLE_REASONS, JIRA_WORKLOG_LIMITS } from "../shared/ports/jira-gateway.port.ts";
 import type { FakeJiraGateway } from "./fake-jira-gateway.ts";
 import type { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
+import { WORKLOG_AI_FAIL_REASONS, type WorklogAiScript, type WorklogAiStep } from "./worklog-ai-script.ts";
 
 /** Đồ giả của Worklog Assistant mà harness điều khiển (088; 092: công tắc tự đếm + bản đếm ngày thiếu trong bộ nhớ). */
 export interface WorklogAssistantHarnessDeps {
@@ -10,6 +11,8 @@ export interface WorklogAssistantHarnessDeps {
   readonly reminder: ReminderAutoRefreshSwitch;
   /** `ShortDayTracker` của app fake: `/reset` xoá mọi bản đếm và bỏ kết quả lần làm mới đang chạy dở. */
   readonly shortDays: { forgetAll(): void };
+  /** (095) Kịch bản AI soạn nháp của `FakeAiProvider` + số lần gọi + model của lần gọi cuối. */
+  readonly ai: WorklogAiScript;
 }
 
 export interface WorklogAssistantHarness {
@@ -20,7 +23,8 @@ export interface WorklogAssistantHarness {
    * token rỗng, `worklogReads = 0` (090). Địa chỉ Jira đã lưu,
    * liên kết và PAT (`worklog_jira_link`, `worklog_jira_pat`), ngày nghỉ (`worklog_day_off`, 091) và giờ nhắc (`worklog_reminder_time`,
    * 092) bị xoá cùng mọi bảng (`clearAllTables`). (092) Tự đếm tắt, `refreshes = 0`, mọi bản đếm ngày thiếu trong bộ nhớ bị xoá, kết quả
-   * của lần làm mới đang chạy dở bị bỏ (không ghi, không tăng `refreshes`).
+   * của lần làm mới đang chạy dở bị bỏ (không ghi, không tăng `refreshes`). (095) Kịch bản AI rỗng, `calls = 0`, `lastModel = null`;
+   * nháp và chat (`worklog_draft_*`, `worklog_chat_*`) bị xoá cùng mọi bảng.
    */
   reset(): void;
 }
@@ -71,6 +75,25 @@ const worklogsSchema = z.union([
   z.object({ token: TOKEN, limit: z.enum(JIRA_WORKLOG_LIMITS) }).strict(),
 ]);
 
+/** Một bước kịch bản AI (095 D-10): đúng một khoá, `output` bất kỳ (kể cả `null`) hoặc `fail` trong danh sách. */
+const aiStepSchema = z.union([z.object({ output: z.unknown() }).strict(), z.object({ fail: z.enum(WORKLOG_AI_FAIL_REASONS) }).strict()]);
+const aiScriptSchema = z.object({ steps: z.array(aiStepSchema).max(100) }).strict();
+
+/** Kiểm thân `POST /ai`: zod coi `{}` khớp `{ output: unknown }` nên đòi khoá `output` có mặt. */
+function aiStepsOf(raw: unknown): WorklogAiStep[] | null {
+  const parsed = aiScriptSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const rawSteps = (raw as { steps: unknown[] }).steps;
+  const steps: WorklogAiStep[] = [];
+  for (const [i, step] of parsed.data.steps.entries()) {
+    const original = rawSteps[i];
+    if ("fail" in step && step.fail !== undefined) steps.push({ fail: step.fail });
+    else if (typeof original === "object" && original !== null && Object.prototype.hasOwnProperty.call(original, "output")) steps.push({ output: (original as { output: unknown }).output });
+    else return null;
+  }
+  return steps;
+}
+
 /** Công tắc tự đếm ngày thiếu (092 D-11): strict. */
 const reminderSchema = z.object({ autoRefresh: z.boolean() }).strict();
 
@@ -86,6 +109,9 @@ const reminderSchema = z.object({ autoRefresh: z.boolean() }).strict();
  *   dữ liệu giữ nguyên). Không xoá bộ đếm, không phát tín hiệu đẩy.
  * - (092 D-11) `POST /reminder { autoRefresh: boolean }` (strict; sai → `400 { error: "invalid_body" }`): bật/tắt tự đếm ngày thiếu.
  *   Không phát tín hiệu đẩy, không xoá bản đếm. `GET /reminder` → `{ autoRefresh, refreshes }` (không số đếm, ngày hay token).
+ * - (095 D-10) `POST /ai { steps: [{ output } | { fail }] }` (strict, mỗi bước đúng một khoá; sai → `400 { error: "invalid_body" }`, hàng
+ *   đợi giữ): thay cả hàng đợi, không xoá bộ đếm. Mỗi lần provider được gọi: `calls + 1`, `lastModel` = model của key; `{ output }` → trả
+ *   `{ output, model }`, `{ fail }` → `AiCallFailure(fail)`, hết hàng đợi → `AiCallFailure("process_failed")`. `GET /ai` → `{ calls, lastModel }`.
  */
 export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): WorklogAssistantHarness {
   const routes = new Hono();
@@ -136,12 +162,20 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
     return c.json({ ok: true });
   });
   routes.get("/reminder", (c) => c.json(deps.reminder.state()));
+  routes.post("/ai", async (c) => {
+    const steps = aiStepsOf(await c.req.json().catch(() => undefined));
+    if (steps === null) return c.json({ error: "invalid_body" }, 400);
+    deps.ai.set(steps);
+    return c.json({ ok: true });
+  });
+  routes.get("/ai", (c) => c.json(deps.ai.stats()));
   return {
     routes,
     reset: () => {
       deps.jira.reset();
       deps.reminder.reset();
       deps.shortDays.forgetAll();
+      deps.ai.reset();
     },
   };
 }

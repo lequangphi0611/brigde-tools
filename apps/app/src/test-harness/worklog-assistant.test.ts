@@ -299,4 +299,45 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect(await again.json()).toEqual({ ruleSet: { id: 1, name: "Mới", active: true, version: null, savedAt: null } });
     expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
   });
+  it("095 AC-11, AC-15 nối nhánh fake: /chat, /drafts qua app fake; FakeAiProvider theo kịch bản /__test__/worklog-assistant/ai qua adapter key cá nhân; /reset xoá nháp, chat, kịch bản và bộ đếm", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const cookie = `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+    const api = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { ...(method === "GET" ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const harness = (path: string, body: unknown) => app.request(`/__test__${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    const aiStats = async () => (await app.request("/__test__/worklog-assistant/ai")).json();
+    const count = (table: string) => (deps.storage.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    expect((await harness("/clock", { now: "2026-12-11T03:00:00Z" })).status).toBe(200);
+
+    // Chưa có key cá nhân: ai_unavailable, provider không được gọi.
+    expect(await (await api("GET", "/api/worklog-assistant/chat")).json()).toEqual({ ai: "key_not_set", ruleSet: null, messages: [] });
+    const blocked = await api("POST", "/api/worklog-assistant/chat/messages", { text: "x", boardDate: "2026-12-11" });
+    expect([blocked.status, await blocked.json()]).toEqual([409, { error: "ai_unavailable", reason: "key_not_set" }]);
+    expect(await aiStats()).toEqual({ calls: 0, lastModel: null });
+
+    expect(deps.aiSettings.saveBaseUrl.save("https://litellm.e2e.test", 1)).toEqual({ ok: true });
+    expect((await api("PUT", "/api/account/ai-key", { token: "sk-mai-0123456789abcdefWXYZ", model: "claude-mai-e2e" })).status).toBe(200);
+    expect(await (await api("GET", "/api/worklog-assistant/chat")).json()).toMatchObject({ ai: "ready" });
+
+    const op = { op: "add", entryId: null, entry: { date: "2026-12-11", logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form" } };
+    expect((await harness("/worklog-assistant/ai", { steps: [{ output: { kind: "operations", message: "Đã ghi.", operations: [op] } }, { fail: "rate_limited" }] })).status).toBe(200);
+    const ok = await api("POST", "/api/worklog-assistant/chat/messages", { text: "sửa form SM-1 1h30", boardDate: "2026-12-11" });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ focusDate: "2026-12-11", changedDates: ["2026-12-11"] });
+    expect(await aiStats()).toEqual({ calls: 1, lastModel: "claude-mai-e2e" });
+    const failed = await api("POST", "/api/worklog-assistant/chat/messages", { text: "y", boardDate: "2026-12-11" });
+    expect([failed.status, await failed.json()]).toEqual([502, { error: "ai_failed", reason: "rate_limited" }]);
+    const empty = await api("POST", "/api/worklog-assistant/chat/messages", { text: "z", boardDate: "2026-12-11" });
+    expect([empty.status, await empty.json()]).toEqual([502, { error: "ai_failed", reason: "failed" }]);
+    expect(await aiStats()).toEqual({ calls: 3, lastModel: "claude-mai-e2e" });
+    expect(await (await api("GET", "/api/worklog-assistant/drafts?date=2026-12-11")).json()).toMatchObject({ version: 1, entries: [{ logTicket: "SM-1", fromAi: true }] });
+    const put = await api("PUT", "/api/worklog-assistant/drafts/2026-12-11", { baseVersion: 1, entries: [] });
+    expect([put.status, await put.json()]).toEqual([200, { changed: true, date: "2026-12-11", today: "2026-12-11", version: 2, entries: [] }]);
+    expect((await api("POST", "/api/worklog-assistant/chat/new", {})).status).toBe(200);
+
+    expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
+    expect(await aiStats()).toEqual({ calls: 0, lastModel: null });
+    expect([count("worklog_draft_day"), count("worklog_draft_entry"), count("worklog_chat_thread"), count("worklog_chat_message")]).toEqual([0, 0, 0, 0]);
+  });
 });

@@ -18,6 +18,9 @@ import type { RuleSetDetail, RuleSetSnapshot, RuleSetSummary } from "../contexts
 import { MAX_INSTRUCTION_LENGTH } from "../contexts/logging-rules/domain/instruction.ts";
 import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "../contexts/logging-rules/domain/project-mapping.ts";
 import { MAX_REFERENCE_PATTERN_LENGTH } from "../contexts/logging-rules/domain/reference-pattern.ts";
+import type { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
+import type { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
+import type { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
@@ -46,6 +49,12 @@ export interface WorklogAssistantApiDeps {
   readonly renameRuleSet: RenameRuleSet;
   readonly activateRuleSet: ActivateRuleSet;
   readonly deleteRuleSet: DeleteRuleSet;
+  /** 095: nháp theo ngày + chat soạn nháp của chính người gọi. */
+  readonly getDraftDay: GetDraftDay;
+  readonly saveDraftDay: SaveDraftDay;
+  readonly getChat: GetChat;
+  readonly startNewChat: StartNewChat;
+  readonly sendChatMessage: SendChatMessage;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
@@ -129,6 +138,36 @@ export function maxValidRuleSetBodyBytes(): number {
  * nên bộ hợp lệ gửi bình thường luôn lọt (chỉ độn dòng trống/khoảng trắng vô lý mới chạm trần); quá trần → `400 invalid_input` trước khi parse JSON.
  */
 export const MAX_RULES_BODY_BYTES = 2 * maxValidRuleSetBodyBytes();
+
+/**
+ * Trần độ dài chuỗi thô của 095 (đơn vị UTF-16, trước trim/NFC): gấp nhiều lần giới hạn hợp lệ (tin 2000, ticket ≤ ~255, tham chiếu 300,
+ * description 1000 code point), nên chuỗi hợp lệ hay chỉ hơi quá vẫn tới domain và nhận đúng mã lỗi; chỉ chuỗi vô lý mới bị chặn (`invalid_input`).
+ */
+export const MAX_RAW_CHAT_TEXT = 8000;
+export const MAX_RAW_DRAFT_TICKET = 300;
+export const MAX_RAW_DRAFT_WORK_REF = 2000;
+export const MAX_RAW_DRAFT_DESCRIPTION = 5000;
+/** Số dòng thô tối đa trong thân `PUT /drafts/:date`: hơn 30 dòng tới domain (`too_many_entries`), quá mức này → `invalid_input`. */
+export const MAX_RAW_DRAFT_ENTRIES = 100;
+const chatMessageBodySchema = z.object({ text: z.string().max(MAX_RAW_CHAT_TEXT), boardDate: z.string().max(100) }).strict();
+const draftEntryBodySchema = z
+  .object({
+    id: z.number().int().positive().nullable(),
+    logTicket: z.string().max(MAX_RAW_DRAFT_TICKET).nullable(),
+    workRef: z.string().max(MAX_RAW_DRAFT_WORK_REF).nullable(),
+    durationMinutes: z.number().nullable(),
+    description: z.string().max(MAX_RAW_DRAFT_DESCRIPTION),
+  })
+  .strict();
+const draftDayBodySchema = z.object({ baseVersion: z.number().int().nonnegative(), entries: z.array(draftEntryBodySchema).max(MAX_RAW_DRAFT_ENTRIES) }).strict();
+/** Trần byte thân `POST /chat/messages`: tin thô tối đa, mỗi đơn vị escape ≤ 6 byte (`\uXXXX`), cộng khoá + ngày. */
+export const MAX_CHAT_MESSAGE_BODY_BYTES = MAX_RAW_CHAT_TEXT * 6 + 1024;
+/** Trần byte thân `POST /chat/new` (`{}`). */
+export const MAX_EMPTY_BODY_BYTES = 1024;
+/** Trần byte thân `PUT /drafts/:date`: số dòng thô tối đa × dòng thô dài nhất đã escape (6 byte/đơn vị) + khoá. */
+export const MAX_DRAFT_DAY_BODY_BYTES = 1024 + MAX_RAW_DRAFT_ENTRIES * (200 + 6 * (MAX_RAW_DRAFT_TICKET + MAX_RAW_DRAFT_WORK_REF + MAX_RAW_DRAFT_DESCRIPTION));
+/** Tham số query duy nhất của `GET /drafts` (095 D-11): `date`, đúng một lần. */
+const DRAFT_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
 
 /** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). Hình dạng đóng băng bởi e2e 093: không instruction, không tên (094 D-6). */
 function ruleSetDtoOf(snapshot: RuleSetSnapshot) {
@@ -431,5 +470,72 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     if (body === undefined) return c.json({ error: "invalid_input" }, 400);
     const outcome = deps.activateRuleSet.activate(actorOf(c), body.ruleSetId);
     return outcome.ok ? c.json({ ruleSets: outcome.ruleSets.map(ruleSetSummaryDtoOf) }) : c.json({ error: outcome.error }, 404);
+  });
+  // ---- 095 D-11: nháp theo ngày + chat soạn nháp của chính người gọi. Không nhận userId; aiOrigin, token, key không bao giờ vào response. ----
+  api.route("GET", `${base}/chat`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if (hasQuery(c)) return c.json({ error: "invalid_input" }, 400);
+    return c.json(deps.getChat.read(actorOf(c)));
+  });
+
+  // `self`: gọi AI bằng key cá nhân; signal của request huỷ lời gọi AI khi trình duyệt đóng kết nối.
+  api.route("POST", `${base}/chat/messages`, { tool, access: "self", maxBodyBytes: MAX_CHAT_MESSAGE_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, chatMessageBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.sendChatMessage.send(actorOf(c), { text: body.text, boardDate: body.boardDate }, { signal: c.req.raw.signal });
+    if (outcome.ok) return c.json({ messages: outcome.messages, focusDate: outcome.focusDate, changedDates: outcome.changedDates });
+    switch (outcome.error) {
+      case "empty_message":
+        return c.json({ error: "invalid_input" }, 400);
+      case "message_too_long":
+        return c.json({ error: outcome.error, max: outcome.max }, 400);
+      case "invalid_date":
+        return c.json({ error: outcome.error }, 400);
+      case "ai_unavailable":
+        return c.json({ error: outcome.error, reason: outcome.reason }, 409);
+      case "turn_in_progress":
+      case "draft_changed":
+        return c.json({ error: outcome.error }, 409);
+      case "future_date":
+        return c.json({ error: outcome.error, dates: outcome.dates }, 422);
+      case "too_many_entries":
+        return c.json({ error: outcome.error, date: outcome.date, max: outcome.max }, 422);
+      default:
+        return c.json({ error: outcome.error, reason: outcome.reason }, 502);
+    }
+  });
+
+  api.route("POST", `${base}/chat/new`, { tool, access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if ((await readOpBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);
+    return c.json(deps.startNewChat.start(actorOf(c)));
+  });
+
+  api.route("GET", `${base}/drafts`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const query = c.req.queries();
+    const keys = Object.keys(query);
+    const date = query["date"]?.[0];
+    if (date === undefined || keys.some((k) => !DRAFT_DAY_QUERY_KEYS.has(k) || (query[k]?.length ?? 0) !== 1)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.getDraftDay.read(actorOf(c), date);
+    if (!outcome.ok) return c.json({ error: outcome.error }, 400);
+    return c.json({ date: outcome.date, today: outcome.today, version: outcome.version, entries: outcome.entries });
+  });
+
+  api.route("PUT", `${base}/drafts/:date`, { tool, access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, draftDayBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.saveDraftDay.save(actorOf(c), c.req.param("date") ?? "", { baseVersion: body.baseVersion, entries: body.entries });
+    if (outcome.ok) return c.json({ changed: outcome.changed, date: outcome.date, today: outcome.today, version: outcome.version, entries: outcome.entries });
+    switch (outcome.error) {
+      case "invalid_date":
+        return c.json({ error: outcome.error }, 400);
+      case "invalid_draft":
+        return c.json({ error: outcome.error, issues: outcome.issues }, 400);
+      default:
+        return c.json({ error: outcome.error, current: outcome.current }, 409);
+    }
   });
 }

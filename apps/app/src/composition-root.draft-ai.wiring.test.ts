@@ -1,0 +1,114 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { AiCallFailure, FakeAiProvider, type AiProvider } from "@app/ai-core";
+import { AnthropicApiProvider, type AnthropicApiProviderOptions } from "@app/ai-core/anthropic-api";
+import { buildDeps, DRAFT_AI_PROVIDER_OPTIONS, DRAFT_AI_TIMEOUT_MS, draftAssistantAiOf } from "./composition-root.ts";
+import { startup } from "./startup.ts";
+import type { UserAiCredentialSource } from "./contexts/ai-secrets/application/user-ai-credential-source.port.ts";
+import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
+import { fakeMessagesFetch, messageResponse } from "./tools/translator/test-harness/fake-messages-fetch.ts";
+
+// 095 D-7, AC-15: adapter `DraftAssistantAi` ở composition root (công thức 073) và provider của nhánh thật. Không mạng, không AI thật.
+
+const TOKEN = "sk-mai-0123456789abcdefWXYZ";
+const URL_ = "https://litellm.corp-test.local";
+const CRED = { token: TOKEN, baseUrl: URL_, model: "claude-mai", authHeader: "x-api-key" as const };
+const REQUEST = { systemPrompt: "sys", content: "{\"message\":\"x\"}", outputSchema: { type: "object" } };
+const ready: UserAiCredentialSource = { resolveForUser: () => ({ ok: true, credential: CRED }) };
+
+describe("095 draftAssistantAiOf", () => {
+  it("status theo resolveForUser; thiếu key → lý do, không gọi provider", async () => {
+    const provider = new FakeAiProvider({ acceptsCredential: true, script: [] });
+    const missing: UserAiCredentialSource = { resolveForUser: () => ({ ok: false, reason: "base_url_needs_reentry" }) };
+    expect(draftAssistantAiOf({ credentials: ready, provider }).status(7)).toBe("ready");
+    const ai = draftAssistantAiOf({ credentials: missing, provider });
+    expect(ai.status(7)).toBe("base_url_needs_reentry");
+    expect(await ai.draft(7, REQUEST, {})).toEqual({ ok: false, reason: "base_url_needs_reentry" });
+    expect(provider.requests).toHaveLength(0);
+  });
+
+  it("một lần gọi với credential cá nhân, hạn 60 giây; trả output + model", async () => {
+    const provider = new FakeAiProvider({ acceptsCredential: true, script: [{ output: { kind: "clarify" }, model: "claude-mai" }] });
+    expect(await draftAssistantAiOf({ credentials: ready, provider }).draft(7, REQUEST, {})).toEqual({ ok: true, output: { kind: "clarify" }, model: "claude-mai" });
+    expect(provider.requests).toEqual([{ ...REQUEST, timeoutMs: DRAFT_AI_TIMEOUT_MS, credential: CRED }]);
+  });
+
+  it.each([
+    [new AiCallFailure("timeout"), "timeout"],
+    [new AiCallFailure("key_rejected"), "key_rejected"],
+    [new AiCallFailure("access_denied"), "access_denied"],
+    [new AiCallFailure("rate_limited"), "rate_limited"],
+    [new AiCallFailure("unreachable"), "unreachable"],
+    [new AiCallFailure("bad_output"), "bad_output"],
+    [new AiCallFailure("aborted"), "aborted"],
+    [new AiCallFailure("process_failed"), "failed"],
+    [new AiCallFailure("credential_unsupported"), "failed"],
+    [new Error("boom"), "failed"],
+  ])("lỗi %s → %s (không ném)", async (error, reason) => {
+    const provider: AiProvider = { id: "x", call: async () => Promise.reject(error) };
+    expect(await draftAssistantAiOf({ credentials: ready, provider }).draft(7, REQUEST, {})).toEqual({ ok: false, reason });
+  });
+
+  it("signal đã huỷ → aborted", async () => {
+    const provider = new FakeAiProvider({ acceptsCredential: true, script: [{ output: {} }] });
+    const ctl = new AbortController();
+    ctl.abort();
+    expect(await draftAssistantAiOf({ credentials: ready, provider }).draft(7, REQUEST, { signal: ctl.signal })).toEqual({ ok: false, reason: "aborted" });
+  });
+});
+
+describe("095 nhánh thật: một AnthropicApiProvider { 60 giây, 4096 token } gọi bằng key cá nhân của người gửi", () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "ghit-095-"));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("lượt chat → POST <baseUrl>/v1/messages với token + model của key cá nhân; không log token hay nội dung", async () => {
+    writeFileSync(path.join(dir, "config.json"), JSON.stringify({ project: { owner: "o", number: 1 }, pollIntervalMin: 5, claudeCliConfig: path.join(dir, "missing-cli.json") }));
+    const started = startup({ env: { GH_HOST: "ghes.example.test", APP_DATA_DIR: dir }, platform: process.platform, homedir: "/unused", acquireLock: () => ({ ok: true as const, release: () => {} }) });
+    if (!started.ok) throw new Error(started.lines.join("\n"));
+    const fake = setupFakeGh({ project: { owner: "o", ownerType: "org", number: 1, title: "P" }, statusField: { name: "Status", kind: "single_select", options: [] }, items: [] }, "ok", {}, { GH_HOST: "ghes.example.test" });
+    const output = { kind: "clarify", message: "Bạn làm bao lâu?", operations: [] };
+    const api = fakeMessagesFetch(() => messageResponse(JSON.stringify(output), { model: "claude-mai" }));
+    const options: AnthropicApiProviderOptions[] = [];
+    const lines: string[] = [];
+    const deps = buildDeps("real", {
+      config: started.config,
+      storage: started.storage,
+      dataDir: started.dataDir,
+      log: (l) => void lines.push(l),
+      gh: fake.config,
+      schedule: () => () => {},
+      translationSchedule: () => () => {},
+      port: 4317,
+      ghHost: "ghes.example.test",
+      createDraftAiProvider: (o) => {
+        options.push(o);
+        return new AnthropicApiProvider({ ...o, fetch: api.fetch });
+      },
+    });
+    try {
+      expect(options).toEqual([DRAFT_AI_PROVIDER_OPTIONS]);
+      expect(DRAFT_AI_PROVIDER_OPTIONS).toEqual({ defaultTimeoutMs: 60_000, maxOutputTokens: 4096 });
+      expect(await deps.worklogAssistant.sendChatMessage.send(7, { text: "sửa form", boardDate: "2026-12-11" })).toMatchObject({ ok: false, error: "ai_unavailable" });
+      expect(api.sent).toHaveLength(0);
+      expect(deps.aiSettings.saveBaseUrl.save(URL_, 1)).toEqual({ ok: true });
+      expect(deps.accountAiKey.saveKey.save(7, { token: TOKEN, model: "claude-mai", authHeader: "x-api-key" })).toEqual({ ok: true });
+      const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+      const r = await deps.worklogAssistant.sendChatMessage.send(7, { text: "sửa form", boardDate: today });
+      expect(r).toMatchObject({ ok: true, focusDate: null, changedDates: [] });
+      expect(api.sent).toHaveLength(1);
+      expect(api.sent[0]?.url).toBe(`${URL_}/v1/messages`);
+      expect(api.sent[0]?.headers.get("x-api-key")).toBe(TOKEN);
+      expect(api.sent[0]?.body.model).toBe("claude-mai");
+      const aiLines = lines.filter((l) => l.startsWith("[worklog-ai] "));
+      expect(aiLines).toEqual([expect.stringMatching(/^\[worklog-ai\] TURN user=7 failed=key_not_set ms=\d+$/), expect.stringMatching(/^\[worklog-ai\] TURN user=7 kind=clarify ops=0 ms=\d+$/)]);
+      expect(lines.join("\n")).not.toMatch(/sk-mai|0123456789abcdef|sửa form|claude-mai/);
+    } finally {
+      deps.storage.close();
+    }
+  });
+});

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { ClaudeCliProvider, loadCliConfig, type AiProvider, type CliConfig } from "@app/ai-core";
+import { AiCallFailure, ClaudeCliProvider, FakeAiProvider, loadCliConfig, type AiProvider, type CliConfig } from "@app/ai-core";
 import { AnthropicApiProvider, DEFAULT_MAX_OUTPUT_TOKENS, type AnthropicApiProviderOptions, type FetchLike } from "@app/ai-core/anthropic-api";
 import {
   AiTranslator,
@@ -88,6 +88,15 @@ import { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "./
 import { SaveRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/save-rule-set.ts";
 import { SqliteRuleSetRepository } from "./tools/worklog-assistant/contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { ReminderAutoRefreshSwitch } from "./tools/worklog-assistant/test-harness/reminder-auto-refresh.ts";
+import { ReadRuleSetSnapshot } from "./tools/worklog-assistant/contexts/logging-rules/application/read-rule-set-snapshot.ts";
+import type { ActiveRuleSetReader } from "./tools/worklog-assistant/contexts/worklog/application/active-rule-set-reader.port.ts";
+import type { DraftAiFailureReason, DraftAssistantAi } from "./tools/worklog-assistant/contexts/worklog/application/draft-assistant-ai.port.ts";
+import { GetChat, StartNewChat } from "./tools/worklog-assistant/contexts/worklog/application/chat-thread.ts";
+import { GetDraftDay, SaveDraftDay } from "./tools/worklog-assistant/contexts/worklog/application/save-draft-day.ts";
+import { SendChatMessage } from "./tools/worklog-assistant/contexts/worklog/application/send-chat-message.ts";
+import { SqliteChatRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-chat-repository.ts";
+import { SqliteDraftRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-draft-repository.ts";
+import { WorklogAiScript } from "./tools/worklog-assistant/test-harness/worklog-ai-script.ts";
 import { SqliteDayOffRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-day-off-repository.ts";
 import { SqliteJiraConnectionRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts";
 import { CheckJiraServer } from "./tools/worklog-assistant/contexts/worklog/application/check-jira-server.ts";
@@ -313,7 +322,7 @@ export interface Deps extends TranslatorApiDeps {
     /** Chế độ mạng giả (032, D-7): đổi allowlist + địa chỉ chia sẻ, không đổi bind. */
     network: HarnessNetwork;
     /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`; (092) công tắc tự đếm + bản đếm ngày thiếu: `/__test__/worklog-assistant/reminder`. */
-    worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker };
+    worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript };
   };
 }
 
@@ -491,6 +500,8 @@ function wireWorklogAssistant(w: {
   autoRefresh: () => boolean;
   /** Fake: harness đếm lần làm mới đã xong (092 D-11). */
   onRefreshed?: () => void;
+  /** (095) Gọi AI soạn nháp bằng key cá nhân: `draftAssistantAiOf` với provider thật hay `FakeAiProvider` theo kịch bản harness. */
+  draftAi: DraftAssistantAi;
 }): { api: WorklogAssistantApiDeps; shortDays: ShortDayTracker } {
   const listAccounts = new ListAccounts({ accounts: w.accounts, sessions: w.sessions, clock: w.clock });
   const accountNames: AppAccountNames = {
@@ -524,8 +535,11 @@ function wireWorklogAssistant(w: {
   const reminderTimes = new SqliteReminderTimeRepository(w.storage);
   // 093 (context Logging Rules, ADR-0045): bộ rule theo người (bảng logging_rule_set + logging_rule_set_version); không gọi Jira.
   // 094: nhiều bộ mỗi người, bộ đang dùng, xoá mềm (migration 0024); cùng một repository cho mọi use case.
-  // ReadRuleSetSnapshot chưa nối: port phía Worklog + adapter bọc nó làm ở story đọc đầu tiên (095).
   const ruleSets = new SqliteRuleSetRepository(w.storage);
+  // 095 (ADR-0045, ADR-0046): Worklog đọc bộ rule đang dùng qua port của mình; adapter bọc `ReadRuleSetSnapshot` của Logging Rules ở đây.
+  const activeRuleSet = activeRuleSetReaderOf(new ReadRuleSetSnapshot({ repository: ruleSets }));
+  const drafts = new SqliteDraftRepository(w.storage);
+  const chats = new SqliteChatRepository(w.storage);
   const api: WorklogAssistantApiDeps = {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
     setJiraBaseUrl: new SetJiraBaseUrl({ settings: w.settings, log: w.log }),
@@ -548,8 +562,98 @@ function wireWorklogAssistant(w: {
     renameRuleSet: new RenameRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
+    getDraftDay: new GetDraftDay({ drafts, unitOfWork: w.unitOfWork, clock: w.clock }),
+    saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock }),
+    getChat: new GetChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock, ai: w.draftAi, rules: activeRuleSet }),
+    startNewChat: new StartNewChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock }),
+    sendChatMessage: new SendChatMessage({ drafts, chats, rules: activeRuleSet, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log }),
   };
   return { api, shortDays: tracker };
+}
+
+/** Adapter `ActiveRuleSetReader` (095 D-7): bản chụp phiên bản hiện hành của bộ đang dùng → hình dạng của Worklog (chỉ trường prompt cần). */
+function activeRuleSetReaderOf(read: ReadRuleSetSnapshot): ActiveRuleSetReader {
+  return {
+    current: (userId) => {
+      const s = read.current(userId);
+      if (s === null) return null;
+      return {
+        ruleSetId: s.ruleSetId,
+        version: s.version,
+        instruction: s.instruction,
+        rows: s.rows.map((r) => ({
+          project: r.project,
+          kind: r.kind,
+          defaultLogTicket: r.defaultLogTicket,
+          workTypeTickets: r.workTypeTickets.map((t) => ({ workType: t.workType, ticket: t.ticket })),
+          signals: { jiraPrefixes: [...r.signals.jiraPrefixes], repos: [...r.signals.repos], keywords: [...r.signals.keywords] },
+          referencePatterns: [...r.referencePatterns],
+        })),
+      };
+    },
+  };
+}
+
+/** Hạn một lần gọi AI soạn nháp (095 D-7). */
+export const DRAFT_AI_TIMEOUT_MS = 60_000;
+/** Tuỳ chọn provider `anthropic-api` của AI soạn nháp (095 D-7): một instance cho cả process. */
+export const DRAFT_AI_PROVIDER_OPTIONS: AnthropicApiProviderOptions = { defaultTimeoutMs: DRAFT_AI_TIMEOUT_MS, maxOutputTokens: 4096 };
+
+/**
+ * Adapter `DraftAssistantAi` (095 D-7, công thức 073): `resolveForUser` → lý do key, hoặc một lần `provider.call` với credential cá nhân,
+ * hạn 60 giây, signal của request. `AiCallFailure` → lý do (`process_failed`, `credential_unsupported` → `failed`); lỗi khác → `failed`.
+ * Không cache, không retry, không log: token chỉ đi vào provider.
+ */
+export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): DraftAssistantAi {
+  return {
+    status: (userId) => {
+      const r = w.credentials.resolveForUser(userId);
+      return r.ok ? "ready" : r.reason;
+    },
+    draft: async (userId, request, options) => {
+      const r = w.credentials.resolveForUser(userId);
+      if (!r.ok) return { ok: false, reason: r.reason };
+      const { token, baseUrl, model, authHeader } = r.credential;
+      try {
+        const result = await w.provider.call(
+          { systemPrompt: request.systemPrompt, content: request.content, outputSchema: request.outputSchema, timeoutMs: DRAFT_AI_TIMEOUT_MS, credential: { token, baseUrl, model, authHeader } },
+          options.signal ? { signal: options.signal } : {},
+        );
+        return { ok: true, output: result.output, model: result.model };
+      } catch (error) {
+        return { ok: false, reason: draftAiReasonOf(error) };
+      }
+    },
+  };
+}
+
+function draftAiReasonOf(error: unknown): DraftAiFailureReason {
+  if (!(error instanceof AiCallFailure)) return "failed";
+  switch (error.reason) {
+    case "process_failed":
+    case "credential_unsupported":
+      return "failed";
+    default:
+      return error.reason;
+  }
+}
+
+/**
+ * Provider AI soạn nháp của app fake (095 D-10): `FakeAiProvider` đọc bước tiếp theo của kịch bản harness. Mỗi lần gọi: `calls + 1`,
+ * `lastModel` = model của key; `{ fail }` → `AiCallFailure(fail)`, hết hàng đợi → `AiCallFailure("process_failed")`.
+ */
+function fakeDraftAiProvider(script: WorklogAiScript): AiProvider {
+  return new FakeAiProvider({
+    id: "worklog-ai-fake",
+    acceptsCredential: true,
+    script: (request) => {
+      const model = request.credential?.model ?? null;
+      const step = script.next(model);
+      if (step === null) return new AiCallFailure("process_failed");
+      if ("fail" in step) return new AiCallFailure(step.fail);
+      return { output: step.output, model };
+    },
+  });
 }
 
 /** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác kernel bí mật (khoá chủ file thật hay trong bộ nhớ, 087) và gateway LiteLLM (068: adapter thật hay `FakeAiGateway`). */
@@ -683,6 +787,8 @@ export interface RealWiring {
   notifier?: Notifier;
   /** (071) Dựng provider phía API của job dịch từ tuỳ chọn (chỉ test: `fetch` giả, ghi tuỳ chọn); mặc định `AnthropicApiProvider`. */
   createApiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
+  /** (095) Dựng provider của AI soạn nháp từ tuỳ chọn (chỉ test: `fetch` giả, ghi tuỳ chọn); mặc định `AnthropicApiProvider`. */
+  createDraftAiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
   /** (072) `fetch` của adapter `GET /v1/models` (chỉ test: kiểm thử kết nối 068 và mục AI của kiểm môi trường); mặc định `globalThis.fetch`. */
   aiGatewayFetch?: FetchLike;
 }
@@ -929,9 +1035,12 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     identityHarnessDeps.ensureDefault();
     const push = buildPush(pushHub, wiredIdentity.api);
     // 092 (D-3, D-11): tự đếm ngày thiếu theo công tắc harness (mặc định tắt, để số lần đọc Jira của 090/091 không đổi).
+    // 095 (D-10): AI soạn nháp là `FakeAiProvider` theo kịch bản harness, qua cùng adapter key cá nhân với nhánh thật.
+    const worklogAi = new WorklogAiScript();
     const worklog = wireWorklogAssistant({
       settings, jira: fakeJira, log: () => {}, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       signals: pushHub, autoRefresh: () => reminderSwitch.autoRefresh(), onRefreshed: () => reminderSwitch.recordRefresh(),
+      draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: fakeDraftAiProvider(worklogAi) }),
     });
     return {
       identity: wiredIdentity.api,
@@ -968,7 +1077,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays } },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi } },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -1085,6 +1194,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       // 092 (D-3): tự đếm luôn bật; chỉ đọc Jira khi có tab hỏi mà bản đếm đã cũ.
       signals: pushHub, autoRefresh: () => true,
+      // 095 (D-7): một `AnthropicApiProvider` cho mọi lượt chat; key cá nhân giải mỗi lần gọi.
+      draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: (real.createDraftAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(DRAFT_AI_PROVIDER_OPTIONS) }),
     }).api,
     aiCredentials: aiSecrets.credentials,
     userAiCredentials: aiSecrets.userCredentials,

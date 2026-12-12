@@ -26,7 +26,25 @@ import { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "..
 import { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set.ts";
 import { SqliteRuleSetRepository } from "../contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import { MAX_RAW_INSTRUCTION, MAX_RAW_RULE_SET_NAME, MAX_RAW_RULE_STRING, MAX_RULE_SET_OP_BODY_BYTES, MAX_RULES_BODY_BYTES, maxValidRuleSetBodyBytes, registerWorklogAssistantApi } from "./worklog-assistant-api.ts";
+import { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
+import type { DraftAiCall, DraftAssistantAi } from "../contexts/worklog/application/draft-assistant-ai.port.ts";
+import { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
+import { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
+import { SqliteChatRepository } from "../contexts/worklog/infrastructure/sqlite-chat-repository.ts";
+import { SqliteDraftRepository } from "../contexts/worklog/infrastructure/sqlite-draft-repository.ts";
+import {
+  MAX_CHAT_MESSAGE_BODY_BYTES,
+  MAX_DRAFT_DAY_BODY_BYTES,
+  MAX_EMPTY_BODY_BYTES,
+  MAX_RAW_CHAT_TEXT,
+  MAX_RAW_INSTRUCTION,
+  MAX_RAW_RULE_SET_NAME,
+  MAX_RAW_RULE_STRING,
+  MAX_RULE_SET_OP_BODY_BYTES,
+  MAX_RULES_BODY_BYTES,
+  maxValidRuleSetBodyBytes,
+  registerWorklogAssistantApi,
+} from "./worklog-assistant-api.ts";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const API = "/api/worklog-assistant";
@@ -40,6 +58,8 @@ let table: ReturnType<typeof createApiRouter>["table"];
 let fx: JiraConnectionFixture<InMemoryMasterKeyStore>;
 let actor: number;
 let signals: Array<{ topics: readonly string[]; userId?: number }>;
+/** (095) AI soạn nháp giả: trạng thái key + hàng đợi kết quả; đếm số lần gọi. */
+const draftAi = { status: "ready" as ReturnType<DraftAssistantAi["status"]>, steps: [] as DraftAiCall[], calls: 0 };
 
 function build(cipher?: SecretCipher) {
   app = new Hono();
@@ -66,6 +86,19 @@ function build(cipher?: SecretCipher) {
   const reminderTimes = new SqliteReminderTimeRepository(fx.db);
   const ruleSets = new SqliteRuleSetRepository(fx.db);
   const unitOfWork = new SqliteUnitOfWork(fx.db);
+  const drafts = new SqliteDraftRepository(fx.db);
+  const chats = new SqliteChatRepository(fx.db);
+  const noRules = { current: () => null };
+  draftAi.status = "ready";
+  draftAi.steps = [];
+  draftAi.calls = 0;
+  const ai: DraftAssistantAi = {
+    status: () => draftAi.status,
+    draft: async () => {
+      draftAi.calls += 1;
+      return draftAi.steps.shift() ?? { ok: false, reason: "failed" };
+    },
+  };
   const api = createApiRouter(app);
   registerWorklogAssistantApi(
     api,
@@ -91,6 +124,11 @@ function build(cipher?: SecretCipher) {
       renameRuleSet: new RenameRuleSet({ repository: ruleSets, unitOfWork }),
       activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork }),
       deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
+      getDraftDay: new GetDraftDay({ drafts, unitOfWork, clock: fx.clock }),
+      saveDraftDay: new SaveDraftDay({ drafts, rules: noRules, unitOfWork, clock: fx.clock }),
+      getChat: new GetChat({ chats, unitOfWork, clock: fx.clock, ai, rules: noRules }),
+      startNewChat: new StartNewChat({ chats, unitOfWork, clock: fx.clock }),
+      sendChatMessage: new SendChatMessage({ drafts, chats, rules: noRules, ai, worklogs: readMyWorklogs, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
     },
     () => actor,
   );
@@ -104,7 +142,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("hai mươi bốn route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6, metadata đúng", () => {
+  it("hai mươi chín route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11, metadata đúng", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -130,6 +168,11 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "PATCH", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
       { method: "DELETE", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self", bodyOptional: true },
       { method: "PUT", path: "/api/worklog-assistant/active-rule-set", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
+      { method: "GET", path: "/api/worklog-assistant/chat", tool: "worklog-assistant", access: "read" },
+      { method: "POST", path: "/api/worklog-assistant/chat/messages", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_CHAT_MESSAGE_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/chat/new", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
+      { method: "GET", path: "/api/worklog-assistant/drafts", tool: "worklog-assistant", access: "read" },
+      { method: "PUT", path: "/api/worklog-assistant/drafts/:date", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES },
     ]);
   });
 
@@ -1170,5 +1213,112 @@ describe("094 D-6 /rule-sets, /active-rule-set, PUT /rules mở rộng (AC-11)",
     const json = JSON.stringify({ ruleSetId: Number.MAX_SAFE_INTEGER, baseVersion: Number.MAX_SAFE_INTEGER, rows, instruction: fill(4000) });
     expect(new TextEncoder().encode(json).byteLength).toBeLessThanOrEqual(maxValidRuleSetBodyBytes());
     expect(MAX_RULES_BODY_BYTES).toBe(2 * maxValidRuleSetBodyBytes());
+  });
+});
+
+describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
+  // Đồng hồ của fixture: hôm nay theo giờ VN.
+  const today = () => {
+    const d = new Date(fx.clock.now().getTime() + 7 * 3_600_000);
+    return d.toISOString().slice(0, 10);
+  };
+  const entry = (over: Record<string, unknown> = {}) => ({ id: null, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Sửa form", ...over });
+
+  it("GET /chat: ai + ruleSet + messages; query lạ → invalid_input; no-store; không gọi AI, không đọc Jira", async () => {
+    const res = await call("GET", "/chat");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ ai: "ready", ruleSet: null, messages: [] });
+    draftAi.status = "key_not_set";
+    expect(await reply(await call("GET", "/chat"))).toEqual([200, { ai: "key_not_set", ruleSet: null, messages: [] }]);
+    expect(await reply(await call("GET", "/chat?x=1"))).toEqual([400, { error: "invalid_input" }]);
+    expect(draftAi.calls).toBe(0);
+    expect(jira.stats().worklogReads).toBe(0);
+  });
+
+  it("POST /chat/messages: lượt operations → 200 { messages, focusDate, changedDates }; GET /drafts thấy dòng (fromAi, không aiOrigin); GET /chat thấy hai tin", async () => {
+    const d = today();
+    draftAi.steps.push({ ok: true, model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: d, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form" } }] } });
+    const res = await call("POST", "/chat/messages", { text: "sửa form SM-1 1h30", boardDate: d });
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({ focusDate: d, changedDates: [d], messages: [{ role: "user" }, { role: "assistant", kind: "operations", focusDate: d, table: { rows: [{ change: "added" }] } }] });
+    const [status, day] = await reply(await call("GET", `/drafts?date=${d}`));
+    expect(status).toBe(200);
+    expect(day).toMatchObject({ date: d, today: d, version: 1, entries: [{ logTicket: "SM-1", durationMinutes: 90, ticketSource: "user", fromAi: true }] });
+    expect(JSON.stringify(day)).not.toContain("aiOrigin");
+    expect(Object.keys((day as { entries: object[] }).entries[0] ?? {}).sort()).toEqual(["date", "description", "durationMinutes", "fromAi", "id", "logTicket", "ticketSource", "workRef"]);
+    expect(((await (await call("GET", "/chat")).json()) as { messages: unknown[] }).messages).toHaveLength(2);
+    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual(["[worklog-ai] TURN user=42 kind=operations ops=1 ms=0"]);
+  });
+
+  it("POST /chat/messages: mã lỗi và status (invalid_input, message_too_long, invalid_date, ai_unavailable, ai_failed, future_date, too_many_entries)", async () => {
+    const d = today();
+    expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d, userId: 1 }))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("POST", "/chat/messages", { text: 1, boardDate: d }))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("POST", "/chat/messages", { text: "  ", boardDate: d }))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("POST", "/chat/messages", { text: "x".repeat(MAX_RAW_CHAT_TEXT + 1), boardDate: d }))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("POST", "/chat/messages", { text: "x".repeat(2001), boardDate: d }))).toEqual([400, { error: "message_too_long", max: 2000 }]);
+    expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: "2099-01-01" }))).toEqual([400, { error: "invalid_date" }]);
+    expect(draftAi.calls).toBe(0);
+    draftAi.status = "base_url_not_set";
+    expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([409, { error: "ai_unavailable", reason: "base_url_not_set" }]);
+    expect(draftAi.calls).toBe(0);
+    draftAi.status = "ready";
+    draftAi.steps.push({ ok: false, reason: "key_rejected" }, { ok: true, model: "m", output: { nope: 1 } });
+    expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([502, { error: "ai_failed", reason: "key_rejected" }]);
+    expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([502, { error: "ai_failed", reason: "bad_output" }]);
+    draftAi.steps.push({ ok: true, model: "m", output: { kind: "operations", message: "", operations: [{ op: "add", entryId: null, entry: { date: "2099-01-01", logTicket: null, workRef: null, durationMinutes: 60, description: "a" } }] } });
+    expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([422, { error: "future_date", dates: ["2099-01-01"] }]);
+    await call("PUT", `/drafts/${d}`, { baseVersion: 0, entries: Array.from({ length: 30 }, () => entry()) });
+    draftAi.steps.push({ ok: true, model: "m", output: { kind: "operations", message: "", operations: [{ op: "add", entryId: null, entry: { date: d, logTicket: null, workRef: null, durationMinutes: 60, description: "a" } }] } });
+    expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([422, { error: "too_many_entries", date: d, max: 30 }]);
+  });
+
+  it("POST /chat/messages và /chat/new: thân quá trần byte → 400 invalid_input; không Content-Type JSON → 415", async () => {
+    expect(await reply(await call("POST", "/chat/messages", JSON.stringify({ text: "x", boardDate: today(), pad: "y".repeat(MAX_CHAT_MESSAGE_BODY_BYTES) })))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("POST", "/chat/new", JSON.stringify({ pad: "y".repeat(MAX_EMPTY_BODY_BYTES) })))).toEqual([400, { error: "invalid_input" }]);
+    expect((await app.request(`${API}/chat/messages`, { method: "POST", body: JSON.stringify({ text: "x", boardDate: today() }) })).status).toBe(415);
+    expect(draftAi.calls).toBe(0);
+  });
+
+  it("POST /chat/new: {} → { messages: [] }, luồng cũ đóng; thân khác → invalid_input", async () => {
+    draftAi.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+    await call("POST", "/chat/messages", { text: "x", boardDate: today() });
+    expect(await reply(await call("POST", "/chat/new", { a: 1 }))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("POST", "/chat/new", {}))).toEqual([200, { messages: [] }]);
+    expect(((await (await call("GET", "/chat")).json()) as { messages: unknown[] }).messages).toEqual([]);
+  });
+
+  it("GET /drafts: thiếu date, khoá lạ, lặp → invalid_input; ngày sai/tương lai → invalid_date", async () => {
+    expect(await reply(await call("GET", "/drafts"))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("GET", `/drafts?date=${today()}&x=1`))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("GET", `/drafts?date=${today()}&date=${today()}`))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("GET", "/drafts?date=2099-01-01"))).toEqual([400, { error: "invalid_date" }]);
+    expect(await reply(await call("GET", `/drafts?date=${today()}`))).toEqual([200, { date: today(), today: today(), version: 0, entries: [] }]);
+  });
+
+  it("PUT /drafts/:date: 200 { changed, date, today, version, entries }; version_conflict; invalid_draft; invalid_date; thân sai → invalid_input", async () => {
+    const d = today();
+    const [s1, b1] = await reply(await call("PUT", `/drafts/${d}`, { baseVersion: 0, entries: [entry({ logTicket: "sm-1" })] }));
+    expect(s1).toBe(200);
+    expect(b1).toMatchObject({ changed: true, date: d, today: d, version: 1, entries: [{ logTicket: "SM-1", ticketSource: "user", fromAi: false }] });
+    expect(await reply(await call("PUT", `/drafts/${d}`, { baseVersion: 0, entries: [] }))).toEqual([409, { error: "version_conflict", current: { version: 1 } }]);
+    expect(await reply(await call("PUT", `/drafts/${d}`, { baseVersion: 1, entries: [entry({ durationMinutes: 1441 })] }))).toEqual([400, { error: "invalid_draft", issues: [{ path: "entries.0.durationMinutes", code: "invalid_duration" }] }]);
+    expect(await reply(await call("PUT", "/drafts/2099-01-01", { baseVersion: 0, entries: [] }))).toEqual([400, { error: "invalid_date" }]);
+    for (const bad of [{ baseVersion: 1 }, { baseVersion: -1, entries: [] }, { baseVersion: 1, entries: [], userId: 1 }, { baseVersion: 1, entries: [{ ...entry(), aiOrigin: {} }] }, { baseVersion: 1, entries: [entry({ id: 0 })] }, { baseVersion: 1, entries: [entry({ description: null })] }]) {
+      expect(await reply(await call("PUT", `/drafts/${d}`, bad))).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await reply(await call("PUT", `/drafts/${d}`, JSON.stringify({ baseVersion: 1, entries: [], pad: "y".repeat(MAX_DRAFT_DAY_BODY_BYTES) })))).toEqual([400, { error: "invalid_input" }]);
+  });
+
+  it("nháp và chat theo người: người khác không thấy nháp/tin của 42", async () => {
+    const d = today();
+    await call("PUT", `/drafts/${d}`, { baseVersion: 0, entries: [entry()] });
+    draftAi.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+    await call("POST", "/chat/messages", { text: "x", boardDate: d });
+    actor = 43;
+    expect(await reply(await call("GET", `/drafts?date=${d}`))).toEqual([200, { date: d, today: d, version: 0, entries: [] }]);
+    expect(((await (await call("GET", "/chat")).json()) as { messages: unknown[] }).messages).toEqual([]);
   });
 });

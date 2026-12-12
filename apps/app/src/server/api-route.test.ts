@@ -312,6 +312,11 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PATCH", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "self", ""],
       ["DELETE", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "self", ""],
       ["PUT", "/api/worklog-assistant/active-rule-set", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/chat", "worklog-assistant", "read", ""],
+      ["POST", "/api/worklog-assistant/chat/messages", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/chat/new", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/drafts", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/drafts/:date", "worklog-assistant", "self", ""],
     ]);
   });
 
