@@ -32,6 +32,39 @@ export interface ChatTableDto {
   readonly totals: readonly ChatTableTotalDto[];
 }
 
+/** Câu trả lời câu hỏi trong chat (101 D-7): chữ nằm ở `text` của tin; đây chỉ là mã, khoảng và bảng worklog đã log. */
+export type QuestionType = "worklogs" | "short_days" | "rule" | "other_person" | "unsupported";
+export type QuestionStatus = "answered" | "range_invalid" | "range_future" | "range_too_long" | "ticket_invalid" | "project_not_found" | "no_rule_set" | "jira_unavailable";
+export type JiraUnavailableReason = "jira_url_not_set" | "not_connected" | "needs_reentry" | "jira_read_failed";
+export type AnswerLink = "rules" | "jira_connection" | "calendar";
+
+export interface LoggedRowDto {
+  readonly date: string;
+  /** `HH:mm` giờ VN do server tính. */
+  readonly startTime: string;
+  readonly issueKey: string;
+  readonly issueSummary: string | null;
+  readonly seconds: number;
+  readonly issueUrl: string;
+}
+
+export interface LoggedTableDto {
+  readonly snapshotAt: string;
+  readonly rows: readonly LoggedRowDto[];
+  readonly totalSeconds: number;
+  readonly count: number;
+  readonly shown: number;
+}
+
+export interface QuestionAnswerDto {
+  readonly type: QuestionType;
+  readonly status: QuestionStatus;
+  readonly reason?: JiraUnavailableReason;
+  readonly link: AnswerLink | null;
+  readonly range: { readonly from: string; readonly to: string } | null;
+  readonly logged: LoggedTableDto | null;
+}
+
 export interface ChatMessageDto {
   readonly id: number;
   readonly role: "user" | "assistant";
@@ -42,6 +75,7 @@ export interface ChatMessageDto {
   readonly kind?: DraftAiKind;
   readonly focusDate?: string | null;
   readonly table?: ChatTableDto;
+  readonly answer?: QuestionAnswerDto;
 }
 
 export interface ChatDto {
@@ -119,6 +153,10 @@ const KINDS: readonly string[] = ["operations", "clarify", "off_topic", "questio
 const SOURCES: readonly string[] = ["rules", "user", "outside"];
 const CHANGES: readonly string[] = ["added", "updated", "deleted"];
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const QUESTION_TYPES: readonly string[] = ["worklogs", "short_days", "rule", "other_person", "unsupported"];
+const QUESTION_STATUSES: readonly string[] = ["answered", "range_invalid", "range_future", "range_too_long", "ticket_invalid", "project_not_found", "no_rule_set", "jira_unavailable"];
+const JIRA_REASONS: readonly string[] = ["jira_url_not_set", "not_connected", "needs_reentry", "jira_read_failed"];
+const ANSWER_LINKS: readonly string[] = ["rules", "jira_connection", "calendar"];
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const isInt = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x);
@@ -160,9 +198,43 @@ function parseTable(x: unknown): ChatTableDto | null {
   return rows === null || totals === null ? null : { snapshotAt: x.snapshotAt, rows, totals };
 }
 
+function parseLoggedRow(x: unknown): LoggedRowDto | null {
+  if (!isObject(x)) return null;
+  const { date, startTime, issueKey, issueSummary, seconds, issueUrl } = x;
+  if (!isDay(date) || typeof startTime !== "string" || !/^\d{2}:\d{2}$/.test(startTime) || typeof issueKey !== "string" || !isStrOrNull(issueSummary)) return null;
+  // Link ticket mở tab mới: chỉ nhận http(s) (server dựng `<địa chỉ Jira>/browse/<KEY>`).
+  if (!isInt(seconds) || typeof issueUrl !== "string" || !/^https?:\/\//.test(issueUrl)) return null;
+  return { date, startTime, issueKey, issueSummary, seconds, issueUrl };
+}
+
+function parseLogged(x: unknown): LoggedTableDto | null {
+  if (!isObject(x) || typeof x.snapshotAt !== "string" || !isInt(x.totalSeconds) || !isInt(x.count) || !isInt(x.shown)) return null;
+  const rows = parseList(x.rows, parseLoggedRow);
+  return rows === null ? null : { snapshotAt: x.snapshotAt, rows, totalSeconds: x.totalSeconds, count: x.count, shown: x.shown };
+}
+
+function parseAnswer(x: unknown): QuestionAnswerDto | null {
+  if (!isObject(x)) return null;
+  const { type, status, reason, link, range, logged } = x;
+  if (typeof type !== "string" || !QUESTION_TYPES.includes(type) || typeof status !== "string" || !QUESTION_STATUSES.includes(status)) return null;
+  if (reason !== undefined && (typeof reason !== "string" || !JIRA_REASONS.includes(reason))) return null;
+  if (link !== null && (typeof link !== "string" || !ANSWER_LINKS.includes(link))) return null;
+  if (range !== null && (!isObject(range) || !isDay(range.from) || !isDay(range.to))) return null;
+  const parsedLogged = logged === null ? null : parseLogged(logged);
+  if (logged !== null && parsedLogged === null) return null;
+  return {
+    type: type as QuestionType,
+    status: status as QuestionStatus,
+    ...(reason !== undefined ? { reason: reason as JiraUnavailableReason } : {}),
+    link: link as AnswerLink | null,
+    range: range === null ? null : { from: range.from as string, to: range.to as string },
+    logged: parsedLogged,
+  };
+}
+
 export function parseChatMessage(x: unknown): ChatMessageDto | null {
   if (!isObject(x)) return null;
-  const { id, role, text, createdAt, createdTime, kind, focusDate, table } = x;
+  const { id, role, text, createdAt, createdTime, kind, focusDate, table, answer } = x;
   if (!isInt(id) || (role !== "user" && role !== "assistant") || typeof text !== "string" || typeof createdAt !== "string") return null;
   if (typeof createdTime !== "string" || !/^\d{2}:\d{2}$/.test(createdTime)) return null;
   const base = { id, role, text, createdAt, createdTime } as const;
@@ -171,11 +243,14 @@ export function parseChatMessage(x: unknown): ChatMessageDto | null {
   if (focusDate !== undefined && focusDate !== null && !isDay(focusDate)) return null;
   const parsedTable = table === undefined ? undefined : parseTable(table);
   if (parsedTable === null) return null;
+  const parsedAnswer = answer === undefined ? undefined : parseAnswer(answer);
+  if (parsedAnswer === null) return null;
   return {
     ...base,
     ...(kind !== undefined ? { kind: kind as DraftAiKind } : {}),
     ...(focusDate !== undefined ? { focusDate } : {}),
     ...(parsedTable !== undefined ? { table: parsedTable } : {}),
+    ...(parsedAnswer !== undefined ? { answer: parsedAnswer } : {}),
   };
 }
 

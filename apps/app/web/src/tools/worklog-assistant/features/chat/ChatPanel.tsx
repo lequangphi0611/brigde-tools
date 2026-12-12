@@ -7,6 +7,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import type { ChatDto, ChatMessageDto } from "./api.ts";
 import { copy } from "./chat-copy.ts";
 import { messageMeta, type AiNoticeView, type CountView, type TurnErrorView } from "./chat-logic.ts";
+import { ChatAnswer } from "./ChatAnswer.tsx";
 import styles from "./ChatPanel.module.css";
 import { ChatTable } from "./ChatTable.tsx";
 
@@ -251,6 +252,14 @@ function ChatIntro() {
           </li>
         ))}
       </ul>
+      <p className={`${styles.muted} t-meta`}>{copy.chat.questionsLabel}</p>
+      <ul className={styles.examples}>
+        {copy.chat.questions.map((x) => (
+          <li key={x} className="t-body">
+            {x}
+          </li>
+        ))}
+      </ul>
       <p className={`${styles.muted} t-meta`}>{copy.chat.retention}</p>
     </div>
   );
@@ -267,7 +276,11 @@ function ChatMessageItem({ message, boardDirty }: { readonly message: ChatMessag
       {...(!user && message.kind !== undefined ? { "data-kind": message.kind } : {})}
     >
       <p className={`${styles.meta} t-meta`}>{messageMeta(message)}</p>
-      <p className={`${user ? styles.bubble : styles.text} t-body`}>{message.text}</p>
+      {!user && message.answer !== undefined ? (
+        <ChatAnswer message={message} answer={message.answer} linkLocked={boardDirty} />
+      ) : (
+        <p className={`${user ? styles.bubble : styles.text} t-body`}>{message.text}</p>
+      )}
       {!user && message.table !== undefined ? <ChatTable message={message} table={message.table} linkLocked={boardDirty} /> : null}
     </div>
   );

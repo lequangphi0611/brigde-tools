@@ -1,5 +1,6 @@
 /**
- * Copy trang "Soạn log bằng chat" (spec 095, mục UI-3, nguyên văn). Không câu nào chứa token, base URL AI, định danh hay địa chỉ Jira.
+ * Copy trang "Soạn log bằng chat" (spec 095, mục UI-3, nguyên văn; 101 UI-3: bảng worklog đã log, link câu trả lời, ví dụ câu hỏi).
+ * Chữ câu trả lời câu hỏi do server dựng (101 D-4): web không tự viết câu trả lời. Không câu nào chứa token, base URL AI, định danh hay địa chỉ Jira.
  * Câu của khối Đã log (chưa kết nối, lỗi đọc) dùng lại copy của trang ngày 090 (`dayCopy`).
  */
 export const copy = {
@@ -24,6 +25,9 @@ export const copy = {
       "hôm qua họp khách hàng 1h",
       "review PR mất 30 phút, bỏ dòng sửa form",
     ] as readonly string[],
+    // 101 UI-6: chữ khác mọi câu gửi trong e2e 095/101 (getByText không bắt nhầm).
+    questionsLabel: "Hỏi cũng được (số liệu đọc từ Jira và bộ rule)",
+    questions: ["hôm qua tôi log những gì?", "tháng này tôi thiếu ngày nào?", "dự án nào log vào ticket nào?"] as readonly string[],
     retention: "Tin chat tự xoá sau 7 ngày. Nháp vẫn giữ tới khi bạn xoá.",
     metaUser: (hm: string) => `Bạn · ${hm}`,
     metaAi: (hm: string) => `Trợ lý AI · ${hm}`,
@@ -46,6 +50,23 @@ export const copy = {
     totalNoLogged: (ddmm: string, draft: string) => `Tổng ${ddmm}: nháp ${draft}, chưa gồm giờ đã log`,
     snapshot: (hm: string) => `Chụp lúc ${hm}, không tự cập nhật.`,
     openDraft: "Xem nháp hiện tại",
+  },
+  /** Bảng worklog đã log trong tin câu hỏi (101 D-5, UI-1, UI-3). */
+  logged: {
+    columns: { date: "Ngày", start: "Bắt đầu", ticket: "Ticket log", duration: "Giờ", summary: "Tiêu đề ticket", status: "Trạng thái" },
+    label: (hm: string) => `Worklog đã log trên Jira, chụp lúc ${hm}`,
+    status: "Đã log",
+    empty: "—",
+    total: (duration: string, count: number) => `Tổng: ${duration} (${count} worklog)`,
+    truncated: (shown: number, count: number) => `Bảng hiện ${shown} trên ${count} worklog.`,
+    snapshot: (hm: string) => `Chụp lúc ${hm}, không tự cập nhật.`,
+    newTab: "Mở Jira trong tab mới",
+  },
+  /** Link kèm câu trả lời (101 UI-3). */
+  answerLink: {
+    rules: "Mở Bộ rule log work",
+    jira_connection: "Mở trang Kết nối Jira",
+    calendar: "Mở Lịch worklog",
   },
   composer: {
     label: "Kể việc bạn đã làm",

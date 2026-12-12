@@ -1,5 +1,5 @@
 import { formatWorklogDuration } from "../day/index.ts";
-import type { AiFailReason, ChatDto, ChatMessageDto, ChatTableRowDto, ChatTableTotalDto, CredentialReason, TurnError } from "./api.ts";
+import type { AiFailReason, AnswerLink, ChatDto, ChatMessageDto, ChatTableRowDto, ChatTableTotalDto, CredentialReason, LoggedRowDto, LoggedTableDto, TurnError } from "./api.ts";
 import { copy } from "./chat-copy.ts";
 
 /** Logic thuần của khung chat (095 D-12, UI-3, UI-5). */
@@ -102,7 +102,10 @@ export function turnErrorView(f: TurnError): TurnErrorView {
   }
 }
 
-/** Chữ hiện của tin AI: server đã thay chữ AI bằng câu cố định cho `off_topic`/`question`/`log_request`; web hiện nguyên văn (chữ thuần). */
+/**
+ * Chữ hiện của tin AI: server đã thay chữ AI bằng câu cố định cho `off_topic`/`log_request` và bằng câu trả lời của code cho `question`
+ * (101); web hiện nguyên văn (chữ thuần).
+ */
 export function messageMeta(m: ChatMessageDto): string {
   return m.role === "user" ? copy.chat.metaUser(m.createdTime) : copy.chat.metaAi(m.createdTime);
 }
@@ -144,4 +147,50 @@ export function tableTotalText(total: ChatTableTotalDto): string {
 /** Ngày mà "Xem nháp hiện tại" mở: `focusDate` của tin, không có thì ngày của dòng Tổng đầu tiên. */
 export function openDraftDate(m: ChatMessageDto): string | null {
   return m.focusDate ?? m.table?.totals[0]?.date ?? null;
+}
+
+// ---- 101: câu trả lời câu hỏi ----
+
+/** Đích của link câu trả lời (101 UI-3): trang nội bộ, cùng tab. `jira_connection` = đích của `worklog-board-connect-link`. */
+export type AnswerLinkTo = "/worklog-assistant/rules" | "/worklog-assistant" | "/worklog-assistant/calendar";
+
+const ANSWER_LINK_TO: Readonly<Record<AnswerLink, AnswerLinkTo>> = {
+  rules: "/worklog-assistant/rules",
+  jira_connection: "/worklog-assistant",
+  calendar: "/worklog-assistant/calendar",
+};
+
+export interface AnswerLinkView {
+  readonly link: AnswerLink;
+  readonly label: string;
+  readonly to: AnswerLinkTo;
+}
+
+/** Link → nhãn + đích; `null` → không có link. */
+export function answerLinkView(link: AnswerLink | null): AnswerLinkView | null {
+  return link === null ? null : { link, label: copy.answerLink[link], to: ANSWER_LINK_TO[link] };
+}
+
+export interface LoggedRowView {
+  readonly date: string;
+  readonly start: string;
+  readonly ticket: string;
+  readonly duration: string;
+  readonly summary: string;
+  readonly status: string;
+}
+
+export function loggedRowView(row: LoggedRowDto): LoggedRowView {
+  const t = copy.logged;
+  return { date: ddmm(row.date), start: row.startTime, ticket: row.issueKey, duration: formatWorklogDuration(row.seconds), summary: row.issueSummary ?? t.empty, status: t.status };
+}
+
+/** Dòng Tổng của bảng worklog đã log: tổng (mọi worklog sau lọc, server tính) qua `formatWorklogDuration`. */
+export function loggedTotalText(table: LoggedTableDto): string {
+  return copy.logged.total(formatWorklogDuration(table.totalSeconds), table.count);
+}
+
+/** Ghi chú bảng cắt ở chân bảng: chỉ khi `shown < count`. */
+export function loggedTruncatedText(table: LoggedTableDto): string | null {
+  return table.shown < table.count ? copy.logged.truncated(table.shown, table.count) : null;
 }

@@ -40,6 +40,14 @@
 .tableFoot .link { margin-left: auto; }
 .tableFoot .link[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; }
 
+/* Câu trả lời câu hỏi (101 UI-1): chữ + bảng worklog đã log + một link */
+.answer { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.cStart { width: 52px; }
+.cLoggedTicket { width: 88px; }
+.cLoggedStatus { width: 72px; }
+.answerLink { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
+.answerLink[aria-disabled="true"] { color: var(--ink-muted); cursor: not-allowed; }
+
 /* Ô soạn */
 .composer { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
 .input { width: 100%; min-width: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 24px; resize: vertical; box-sizing: border-box; }

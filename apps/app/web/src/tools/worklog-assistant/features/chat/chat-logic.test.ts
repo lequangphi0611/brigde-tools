@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { draftDayReadOf, parseChat, saveDraftOutcomeOf, turnOutcomeOf, type ChatMessageDto } from "./api.ts";
-import { aiNoticeView, canSend, countView, ddmm, openDraftDate, tableRowView, tableTotalText, turnErrorView } from "./chat-logic.ts";
+import { formatWorklogDuration } from "../day/index.ts";
+import { aiNoticeView, answerLinkView, canSend, countView, ddmm, loggedRowView, loggedTotalText, loggedTruncatedText, openDraftDate, tableRowView, tableTotalText, turnErrorView } from "./chat-logic.ts";
 
 const ready = { ai: "ready" as const, pending: false, boardDirty: false, hasBoardDate: true, text: "sửa form 1h" };
 
@@ -115,5 +116,45 @@ describe("ánh xạ phản hồi API", () => {
       issues: [{ path: "entries.0.logTicket", code: "invalid_ticket" }],
     });
     expect(saveDraftOutcomeOf({ status: 409, json: { error: "version_conflict", current: { version: 2 } } })).toEqual({ kind: "version_conflict", version: 2 });
+  });
+});
+
+describe("101 câu trả lời câu hỏi (AC-11 web)", () => {
+  const row = { date: "2026-12-09", startTime: "08:15", issueKey: "HA-3", issueSummary: null, seconds: 5_400, issueUrl: "https://jira.test/browse/HA-3" };
+  const table = { snapshotAt: "2026-12-11T03:00:00.000Z", rows: [row], totalSeconds: 48_600, count: 4, shown: 4 };
+  const answer = { type: "worklogs", status: "answered", link: null, range: { from: "2026-12-07", to: "2026-12-11" }, logged: table };
+  const msg = (extra: Record<string, unknown>) => ({ id: 2, role: "assistant", text: "Từ 07/12…", createdAt: "2026-12-11T03:00:00.000Z", createdTime: "10:00", kind: "question", focusDate: null, ...extra });
+
+  it("link → nhãn + đích (rules, jira_connection, calendar, null)", () => {
+    expect(answerLinkView("rules")).toEqual({ link: "rules", label: "Mở Bộ rule log work", to: "/worklog-assistant/rules" });
+    expect(answerLinkView("jira_connection")).toEqual({ link: "jira_connection", label: "Mở trang Kết nối Jira", to: "/worklog-assistant" });
+    expect(answerLinkView("calendar")).toEqual({ link: "calendar", label: "Mở Lịch worklog", to: "/worklog-assistant/calendar" });
+    expect(answerLinkView(null)).toBeNull();
+  });
+
+  it("tổng bảng qua formatWorklogDuration; ghi chú cắt chỉ khi shown < count; dòng: dd/MM, HH:mm, giờ, tiêu đề null → —, Đã log", () => {
+    expect(loggedTotalText(table)).toBe(`Tổng: ${formatWorklogDuration(48_600)} (4 worklog)`);
+    expect(loggedTotalText(table)).toBe("Tổng: 13h 30m (4 worklog)");
+    expect(loggedTruncatedText(table)).toBeNull();
+    expect(loggedTruncatedText({ ...table, count: 73, shown: 50 })).toBe("Bảng hiện 50 trên 73 worklog.");
+    expect(loggedRowView(row)).toEqual({ date: "09/12", start: "08:15", ticket: "HA-3", duration: "1h 30m", summary: "—", status: "Đã log" });
+    expect(loggedRowView({ ...row, issueSummary: "Bảo trì" }).summary).toBe("Bảo trì");
+  });
+
+  it("parseChat: tin câu hỏi có answer (reason tuỳ chọn, logged null hoặc bảng); answer sai dạng → null", () => {
+    const chat = parseChat({ ai: "ready", ruleSet: null, messages: [msg({ answer }), msg({ id: 3, answer: { ...answer, status: "jira_unavailable", reason: "not_connected", link: "jira_connection", logged: null } })] });
+    expect(chat?.messages[0]?.answer).toEqual(answer);
+    expect(chat?.messages[1]?.answer).toMatchObject({ reason: "not_connected", link: "jira_connection", logged: null });
+    for (const bad of [
+      { ...answer, type: "boss" },
+      { ...answer, status: "ok" },
+      { ...answer, reason: "x" },
+      { ...answer, link: "home" },
+      { ...answer, range: { from: "07/12", to: "2026-12-11" } },
+      { ...answer, logged: { ...table, rows: [{ ...row, issueUrl: "javascript:alert(1)" }] } },
+      { ...answer, logged: { ...table, totalSeconds: "1" } },
+    ]) {
+      expect(parseChat({ ai: "ready", ruleSet: null, messages: [msg({ answer: bad })] }), JSON.stringify(bad)).toBeNull();
+    }
   });
 });
