@@ -1,15 +1,23 @@
 import type { ProjectMapping } from "./project-mapping.ts";
 
-/** Bộ rule (`RuleSet`, 093 D-4): gốc của các phiên bản. 093: mỗi người tối đa một bộ, tạo ngầm ở lần lưu đầu, không tên. */
+/**
+ * Bộ rule (`RuleSet`, 093 D-4, 094 D-4): gốc của các phiên bản. Một người có nhiều bộ (tối đa `MAX_RULE_SETS` còn sống); `name` không thuộc
+ * phiên bản; `active` = bộ đang dùng (người có ≥ 1 bộ còn sống ⇔ đúng một bộ còn sống `active`); `deletedAt` khác `null` = đã xoá mềm (không
+ * bao giờ `active`, phiên bản vẫn đọc được). Bộ có thể chưa có phiên bản nào.
+ */
 export interface RuleSet {
   readonly id: number;
   readonly ownerUserId: number;
+  readonly name: string;
+  readonly active: boolean;
   readonly createdAt: string;
+  readonly deletedAt: string | null;
 }
 
-/** Nội dung một phiên bản (đã chuẩn hoá). 094 thêm `instruction` theo kiểu chỉ thêm. */
+/** Nội dung một phiên bản (đã chuẩn hoá). 094: thêm `instruction` (đã chuẩn hoá, `""` = không có). */
 export interface RuleSetContent {
   readonly rows: readonly ProjectMapping[];
+  readonly instruction: string;
 }
 
 /** Phiên bản bộ rule (`RuleSetVersion`, 093 D-4): bất biến, `version` 1, 2, 3… theo từng bộ. */
@@ -35,20 +43,39 @@ export interface RuleSetSnapshot {
   readonly version: number;
   readonly savedAt: string;
   readonly rows: readonly ProjectMapping[];
+  /** 094: instruction của phiên bản (`""` khi không có, kể cả mọi phiên bản 093). */
+  readonly instruction: string;
 }
 
-/** Dạng JSON chuẩn của nội dung: khoá theo thứ tự cố định, nên hai nội dung bằng nhau ⇔ hai chuỗi bằng nhau. Thuần. */
+/** Tóm tắt một bộ còn sống cho danh sách bộ (094 D-4): phiên bản hiện hành, hoặc `null` khi bộ chưa có phiên bản. */
+export interface RuleSetSummary {
+  readonly id: number;
+  readonly name: string;
+  readonly active: boolean;
+  readonly version: number | null;
+  readonly savedAt: string | null;
+}
+
+/** Chi tiết một bộ còn sống (094 D-4): tóm tắt + nội dung phiên bản hiện hành (chưa có phiên bản → `rows: []`, `instruction: ""`). */
+export interface RuleSetDetail extends RuleSetSummary {
+  readonly rows: readonly ProjectMapping[];
+  readonly instruction: string;
+}
+
+/**
+ * Dạng JSON chuẩn của nội dung: khoá theo thứ tự cố định, nên hai nội dung bằng nhau ⇔ hai chuỗi bằng nhau. 094: khoá `instruction` chỉ có
+ * khi khác rỗng, nên mọi phiên bản 093 (`{"rows":[...]}`) đã ở dạng chuẩn (đọc ra `instruction: ""`). Thuần.
+ */
 export function ruleSetContentJson(content: RuleSetContent): string {
-  return JSON.stringify({
-    rows: content.rows.map((r) => ({
-      project: r.project,
-      kind: r.kind,
-      defaultLogTicket: r.defaultLogTicket,
-      workTypeTickets: r.workTypeTickets.map((w) => ({ workType: w.workType, ticket: w.ticket })),
-      signals: { jiraPrefixes: [...r.signals.jiraPrefixes], repos: [...r.signals.repos], keywords: [...r.signals.keywords] },
-      referencePatterns: [...r.referencePatterns],
-    })),
-  });
+  const rows = content.rows.map((r) => ({
+    project: r.project,
+    kind: r.kind,
+    defaultLogTicket: r.defaultLogTicket,
+    workTypeTickets: r.workTypeTickets.map((w) => ({ workType: w.workType, ticket: w.ticket })),
+    signals: { jiraPrefixes: [...r.signals.jiraPrefixes], repos: [...r.signals.repos], keywords: [...r.signals.keywords] },
+    referencePatterns: [...r.referencePatterns],
+  }));
+  return JSON.stringify(content.instruction === "" ? { rows } : { rows, instruction: content.instruction });
 }
 
 /** Hai nội dung đã chuẩn hoá bằng hệt (kể cả thứ tự dòng và phần tử). */
@@ -57,7 +84,7 @@ export function sameRuleSetContent(a: RuleSetContent, b: RuleSetContent): boolea
 }
 
 export function snapshotOf(version: RuleSetVersion): RuleSetSnapshot {
-  return { ruleSetId: version.ruleSetId, version: version.version, savedAt: version.savedAt, rows: version.content.rows };
+  return { ruleSetId: version.ruleSetId, version: version.version, savedAt: version.savedAt, rows: version.content.rows, instruction: version.content.instruction };
 }
 
 export type RuleSetSaveDecision =

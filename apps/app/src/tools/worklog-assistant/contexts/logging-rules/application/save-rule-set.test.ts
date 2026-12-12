@@ -6,6 +6,7 @@ import { ControllableClock } from "../../../../../shared/testing/controllable-cl
 import type { ProjectMappingInput } from "../domain/project-mapping.ts";
 import { SqliteRuleSetRepository } from "../infrastructure/sqlite-rule-set-repository.ts";
 import { GetRuleSet } from "./get-rule-set.ts";
+import { ActivateRuleSet, CreateRuleSet, DeleteRuleSet } from "./manage-rule-sets.ts";
 import { SaveRuleSet } from "./save-rule-set.ts";
 
 const T0 = "2026-12-11T03:00:00.000Z";
@@ -50,13 +51,13 @@ describe("093 SaveRuleSet, GetRuleSet (D-4, AC-11)", () => {
     clock.set(T0);
     const repository = new SqliteRuleSetRepository(db);
     save = new SaveRuleSet({ repository, unitOfWork: new SqliteUnitOfWork(db), clock });
-    get = new GetRuleSet({ repository });
+    get = new GetRuleSet({ repository, unitOfWork: new SqliteUnitOfWork(db) });
   });
 
   it("chưa có bộ: GetRuleSet → null; lưu với baseVersion null → tạo bộ + phiên bản 1 đã chuẩn hoá, savedAt từ Clock", () => {
     expect(get.forUser(MAI)).toBeNull();
     const r = save.save(MAI, { baseVersion: null, rows: RULES_INPUT });
-    expect(r).toEqual({ ok: true, changed: true, ruleSet: { ruleSetId: expect.any(Number), version: 1, savedAt: T0, rows: RULES_V1 } });
+    expect(r).toEqual({ ok: true, changed: true, ruleSet: { ruleSetId: expect.any(Number), version: 1, savedAt: T0, rows: RULES_V1, instruction: "" } });
     expect(get.forUser(MAI)).toEqual(r.ok ? r.ruleSet : null);
     expect([count("logging_rule_set"), count("logging_rule_set_version")]).toEqual([1, 1]);
   });
@@ -74,7 +75,7 @@ describe("093 SaveRuleSet, GetRuleSet (D-4, AC-11)", () => {
     clock.set("2026-12-11T05:00:00.000Z");
     const v1rows = v2.ok ? v2.ruleSet.rows : [];
     const again = save.save(MAI, { baseVersion: 2, rows: withOps(RULES_INPUT) });
-    expect(again).toEqual({ ok: true, changed: false, ruleSet: { ruleSetId: expect.any(Number), version: 2, savedAt: T1, rows: v1rows } });
+    expect(again).toEqual({ ok: true, changed: false, ruleSet: { ruleSetId: expect.any(Number), version: 2, savedAt: T1, rows: v1rows, instruction: "" } });
     const normalized = save.save(MAI, { baseVersion: 2, rows: v1rows as unknown as ProjectMappingInput[] });
     expect(normalized).toMatchObject({ ok: true, changed: false, ruleSet: { version: 2 } });
     expect(count("logging_rule_set_version")).toBe(2);
@@ -119,5 +120,105 @@ describe("093 SaveRuleSet, GetRuleSet (D-4, AC-11)", () => {
 
   it("không log, không event: use case chỉ nhận repository, unitOfWork, clock", () => {
     expect(Object.keys((save as unknown as { deps: object }).deps).sort()).toEqual(["clock", "repository", "unitOfWork"]);
+  });
+});
+
+describe("094 SaveRuleSet: bộ đích, instruction (D-4, AC-9)", () => {
+  const INSTR_INPUT = "  Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút  \n";
+  const INSTR_V = "Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút";
+  let db: Database;
+  let clock: ControllableClock;
+  let save: SaveRuleSet;
+  let get: GetRuleSet;
+  let create: CreateRuleSet;
+  let activate: ActivateRuleSet;
+  let remove: DeleteRuleSet;
+  const count = (table: string) => (db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    clock = new ControllableClock();
+    clock.set(T0);
+    const repository = new SqliteRuleSetRepository(db);
+    const unitOfWork = new SqliteUnitOfWork(db);
+    save = new SaveRuleSet({ repository, unitOfWork, clock });
+    get = new GetRuleSet({ repository, unitOfWork });
+    create = new CreateRuleSet({ repository, unitOfWork, clock });
+    activate = new ActivateRuleSet({ repository, unitOfWork });
+    remove = new DeleteRuleSet({ repository, unitOfWork, clock });
+  });
+
+  it("chưa có bộ + baseVersion null (không ruleSetId) → tạo ngầm \"Bộ rule 1\" đang dùng + phiên bản 1", () => {
+    const r = save.save(MAI, { baseVersion: null, rows: RULES_INPUT });
+    const id = r.ok ? r.ruleSet.ruleSetId : -1;
+    expect(db.raw.prepare("SELECT id, owner_user_id, name, active, deleted_at FROM logging_rule_set").all()).toEqual([{ id, owner_user_id: MAI, name: "Bộ rule 1", active: 1, deleted_at: null }]);
+  });
+
+  it("chỉ đổi instruction → phiên bản mới; instruction chuẩn hoá; gửi lại khác dạng gõ → changed false; instruction vắng → giữ instruction hiện hành", () => {
+    save.save(MAI, { baseVersion: null, rows: RULES_INPUT });
+    clock.set(T1);
+    const v2 = save.save(MAI, { baseVersion: 1, rows: RULES_INPUT, instruction: INSTR_INPUT });
+    expect(v2).toMatchObject({ ok: true, changed: true, ruleSet: { version: 2, savedAt: T1, rows: RULES_V1, instruction: INSTR_V } });
+    expect(save.save(MAI, { baseVersion: 2, rows: RULES_INPUT, instruction: `${INSTR_V}\r\n` })).toMatchObject({ ok: true, changed: false, ruleSet: { version: 2 } });
+    expect(save.save(MAI, { baseVersion: 2, rows: RULES_INPUT })).toMatchObject({ ok: true, changed: false, ruleSet: { version: 2, instruction: INSTR_V } });
+    const v3 = save.save(MAI, { baseVersion: 2, rows: withOps(RULES_INPUT) });
+    expect(v3).toMatchObject({ ok: true, changed: true, ruleSet: { version: 3, instruction: INSTR_V } });
+    expect(save.save(MAI, { baseVersion: 3, rows: withOps(RULES_INPUT), instruction: "" })).toMatchObject({ ok: true, changed: true, ruleSet: { version: 4, instruction: "" } });
+    expect(get.forUser(MAI)).toMatchObject({ version: 4, instruction: "" });
+  });
+
+  it("lỗi rows và lỗi instruction trả chung một danh sách (instruction trước), không ghi; instruction invalid_text / too_long", () => {
+    const bad = [{ ...RULES_INPUT[0]!, defaultLogTicket: "" }];
+    expect(save.save(MAI, { baseVersion: null, rows: bad, instruction: "x".repeat(4001) })).toEqual({
+      ok: false,
+      error: "invalid_rule_set",
+      issues: [{ path: "instruction", code: "too_long" }, { path: "rows.0.defaultLogTicket", code: "log_ticket_required" }],
+    });
+    expect(save.save(MAI, { baseVersion: null, rows: [], instruction: "a\u0000b" })).toEqual({ ok: false, error: "invalid_rule_set", issues: [{ path: "instruction", code: "invalid_text" }] });
+    expect(save.save(MAI, { baseVersion: null, rows: [], instruction: "x".repeat(4000) })).toMatchObject({ ok: true, changed: true });
+    expect(count("logging_rule_set_version")).toBe(1);
+  });
+
+  it("không ruleSetId → bộ đang dùng (đổi bộ đang dùng thì đích đổi); có ruleSetId → bộ đó, phiên bản đếm riêng theo bộ", () => {
+    const v1 = save.save(MAI, { baseVersion: null, rows: RULES_INPUT });
+    const id1 = v1.ok ? v1.ruleSet.ruleSetId : -1;
+    const made = create.create(MAI, { name: "Dự án ngoài giờ" });
+    const id2 = made.ok ? made.ruleSet.id : -1;
+    expect(save.save(MAI, { ruleSetId: id2, baseVersion: null, rows: [] })).toMatchObject({ ok: true, changed: true, ruleSet: { ruleSetId: id2, version: 1 } });
+    expect(save.save(MAI, { ruleSetId: id2, baseVersion: null, rows: [] })).toEqual({ ok: false, error: "version_conflict", current: { version: 1, savedAt: T0 } });
+    expect(save.save(MAI, { baseVersion: 1, rows: withOps(RULES_INPUT) })).toMatchObject({ ok: true, ruleSet: { ruleSetId: id1, version: 2 } });
+    activate.activate(MAI, id2);
+    expect(save.save(MAI, { baseVersion: 1, rows: RULES_INPUT })).toMatchObject({ ok: true, ruleSet: { ruleSetId: id2, version: 2 } });
+    expect(get.forUser(MAI)).toMatchObject({ ruleSetId: id2, version: 2 });
+    expect(db.raw.prepare("SELECT rule_set_id, MAX(version) AS v FROM logging_rule_set_version GROUP BY rule_set_id ORDER BY rule_set_id").all()).toEqual([
+      { rule_set_id: id1, v: 2 },
+      { rule_set_id: id2, v: 2 },
+    ]);
+  });
+
+  it("ruleSetId của người khác / đã xoá / không có → rule_set_not_found, sau kiểm nội dung, trước so phiên bản", () => {
+    const an = save.save(AN, { baseVersion: null, rows: [] });
+    const anId = an.ok ? an.ruleSet.ruleSetId : -1;
+    save.save(MAI, { baseVersion: null, rows: [] });
+    const made = create.create(MAI, { name: "Xoá" });
+    const gone = made.ok ? made.ruleSet.id : -1;
+    remove.delete(MAI, gone);
+    for (const ruleSetId of [anId, gone, 999]) {
+      expect(save.save(MAI, { ruleSetId, baseVersion: 7, rows: [] })).toEqual({ ok: false, error: "rule_set_not_found" });
+      expect(save.save(MAI, { ruleSetId, baseVersion: 7, rows: [], instruction: "x".repeat(4001) })).toMatchObject({ ok: false, error: "invalid_rule_set" });
+    }
+    expect(count("logging_rule_set_version")).toBe(2);
+  });
+
+  it("xoá bộ duy nhất rồi lưu không ruleSetId → bộ mới \"Bộ rule 1\" đang dùng, id mới", () => {
+    const v1 = save.save(MAI, { baseVersion: null, rows: [] });
+    const id1 = v1.ok ? v1.ruleSet.ruleSetId : -1;
+    remove.delete(MAI, id1);
+    expect(get.forUser(MAI)).toBeNull();
+    expect(save.save(MAI, { baseVersion: 1, rows: [] })).toEqual({ ok: false, error: "version_conflict", current: null });
+    const again = save.save(MAI, { baseVersion: null, rows: [] });
+    expect(again).toMatchObject({ ok: true, changed: true, ruleSet: { version: 1 } });
+    expect(again.ok && again.ruleSet.ruleSetId).toBeGreaterThan(id1);
+    expect(db.raw.prepare("SELECT name, active FROM logging_rule_set WHERE deleted_at IS NULL").all()).toEqual([{ name: "Bộ rule 1", active: 1 }]);
   });
 });

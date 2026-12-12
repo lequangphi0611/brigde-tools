@@ -81,7 +81,7 @@ function build(cipher?: SecretCipher) {
       setDayOff: new SetDayOff({ dayOffs, clock: fx.clock }),
       readWorklogReminder: new ReadWorklogReminder({ clock: fx.clock, times: reminderTimes, shortDays: tracker }),
       setReminderTimes: new SetReminderTimes({ clock: fx.clock, times: reminderTimes }),
-      getRuleSet: new GetRuleSet({ repository: ruleSets }),
+      getRuleSet: new GetRuleSet({ repository: ruleSets, unitOfWork: new SqliteUnitOfWork(fx.db) }),
       saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork: new SqliteUnitOfWork(fx.db), clock: fx.clock }),
     },
     () => actor,

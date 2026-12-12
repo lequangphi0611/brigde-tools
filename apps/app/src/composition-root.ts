@@ -529,7 +529,7 @@ function wireWorklogAssistant(w: {
     setDayOff: new SetDayOff({ dayOffs, clock: w.clock }),
     readWorklogReminder: new ReadWorklogReminder({ clock: w.clock, times: reminderTimes, shortDays: tracker }),
     setReminderTimes: new SetReminderTimes({ clock: w.clock, times: reminderTimes }),
-    getRuleSet: new GetRuleSet({ repository: ruleSets }),
+    getRuleSet: new GetRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
   };
   return { api, shortDays: tracker };

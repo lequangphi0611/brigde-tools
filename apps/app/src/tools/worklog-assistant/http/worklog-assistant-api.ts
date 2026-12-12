@@ -348,7 +348,13 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     const outcome = deps.saveRuleSet.save(actorOf(c), parsed.data);
     if (outcome.ok) return c.json({ changed: outcome.changed, ruleSet: ruleSetDtoOf(outcome.ruleSet) });
-    if (outcome.error === "invalid_rule_set") return c.json({ error: outcome.error, issues: outcome.issues }, 400);
-    return c.json({ error: outcome.error, current: outcome.current }, 409);
+    switch (outcome.error) {
+      case "invalid_rule_set":
+        return c.json({ error: outcome.error, issues: outcome.issues }, 400);
+      case "rule_set_not_found":
+        return c.json({ error: outcome.error }, 404);
+      default:
+        return c.json({ error: outcome.error, current: outcome.current }, 409);
+    }
   });
 }

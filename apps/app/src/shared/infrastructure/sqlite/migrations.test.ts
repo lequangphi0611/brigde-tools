@@ -514,3 +514,51 @@ describe("093 migration 0023 logging-rule-set (AC-12)", () => {
     db.close();
   });
 });
+
+describe("094 migration 0024 logging-rule-sets-multi (AC-10)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+  const content093 = '{"rows":[{"project":"Core API","kind":"A","defaultLogTicket":null,"workTypeTickets":[],"signals":{"jiraPrefixes":["CORE"],"repos":[],"keywords":[]},"referencePatterns":["CORE-{số}"]}]}';
+
+  it("tên file 0024-logging-rule-sets-multi; 0023 không đổi", () => {
+    expect(all.find((m) => m.number === 24)?.name).toBe("0024-logging-rule-sets-multi");
+    expect(all.find((m) => m.number === 23)?.sql).toContain("CREATE UNIQUE INDEX logging_rule_set_one_per_owner");
+  });
+
+  it("nâng cấp từ 23 có dữ liệu 093: bộ cũ name 'Bộ rule 1', active 1, deleted_at NULL; phiên bản giữ nguyên; user_version = 24", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(23));
+    const insertSet = db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, created_at) VALUES (?, 't')");
+    const mai = Number(insertSet.run(7).lastInsertRowid);
+    const an = Number(insertSet.run(8).lastInsertRowid);
+    db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, 1, ?, 't1')").run(mai, content093);
+    const versionsBefore = db.raw.prepare("SELECT * FROM logging_rule_set_version").all();
+    expect(runMigrations(db, upTo(24))).toEqual([24]);
+    expect(db.schemaVersion()).toBe(24);
+    expect(db.raw.prepare("SELECT id, owner_user_id, name, active, deleted_at FROM logging_rule_set ORDER BY id").all()).toEqual([
+      { id: mai, owner_user_id: 7, name: "Bộ rule 1", active: 1, deleted_at: null },
+      { id: an, owner_user_id: 8, name: "Bộ rule 1", active: 1, deleted_at: null },
+    ]);
+    expect(db.raw.prepare("SELECT * FROM logging_rule_set_version").all()).toEqual(versionsBefore);
+    db.close();
+  });
+
+  it("index một-bộ-mỗi-người đã bỏ; index bộ-đang-dùng chặn hai bộ active của cùng người; bộ đã xoá không active; ID không dùng lại", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(24));
+    const indexes = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'logging_rule_set' AND sql IS NOT NULL ORDER BY name").all();
+    expect(indexes).toEqual([{ name: "logging_rule_set_one_active" }]);
+    const insert = db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, name, active, created_at, deleted_at) VALUES (?, ?, ?, 't', ?)");
+    const a = Number(insert.run(7, "A", 1, null).lastInsertRowid);
+    insert.run(7, "B", 0, null);
+    insert.run(8, "A", 1, null);
+    expect(() => insert.run(7, "C", 1, null)).toThrow();
+    expect(() => insert.run(7, "D", 0, "t")).not.toThrow();
+    expect(() => insert.run(7, "E", 1, "t")).toThrow();
+    expect(() => insert.run(7, "F", 2, null)).toThrow();
+    db.raw.prepare("DELETE FROM logging_rule_set WHERE id > ?").run(a);
+    const next = Number(insert.run(9, "X", 0, null).lastInsertRowid);
+    expect(next).toBeGreaterThan(a + 3);
+    db.close();
+  });
+});

@@ -2,9 +2,9 @@ import { z } from "zod";
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import { StorageError } from "../../../../../shared/infrastructure/sqlite/storage-error.ts";
 import type { RuleSetRepository } from "../application/rule-set-repository.port.ts";
-import { ruleSetContentJson, type RuleSet, type RuleSetContent, type RuleSetVersion } from "../domain/rule-set.ts";
+import { ruleSetContentJson, type RuleSet, type RuleSetContent, type RuleSetVersion, type RuleSetVersionStamp } from "../domain/rule-set.ts";
 
-/** Schema strict của cột `content` (093 D-5). 094 thêm khoá `instruction` thì mở rộng ở đây (phiên bản cũ đọc ra ""). */
+/** Schema strict của cột `content` (093 D-5). 094: khoá `instruction` tuỳ chọn (vắng = "", mọi phiên bản 093). */
 const strings = z.array(z.string());
 const contentSchema = z
   .object({
@@ -20,10 +20,11 @@ const contentSchema = z
         })
         .strict(),
     ),
+    instruction: z.string().optional(),
   })
   .strict();
 
-type SetRow = { id: number; owner_user_id: number; created_at: string };
+type SetRow = { id: number; owner_user_id: number; name: string; active: number; created_at: string; deleted_at: string | null };
 type VersionRow = { rule_set_id: number; version: number; content: string; saved_at: string };
 
 /**
@@ -41,21 +42,44 @@ function contentOf(raw: string): RuleSetContent {
   }
   const shaped = contentSchema.safeParse(json);
   if (!shaped.success) throw new StorageError("corrupt", "logging_rule_set_version.content sai schema");
-  // Giá trị đã qua kiểm khi lưu (bất biến): mang brand `LogTicket` / `ReferencePattern` mà không kiểm lại.
-  const content = shaped.data as unknown as RuleSetContent;
+  // Giá trị đã qua kiểm khi lưu (bất biến): mang brand `LogTicket` / `ReferencePattern` mà không kiểm lại; instruction không kiểm lại luật
+  // (độ dài, ký tự) mà chỉ hình dạng. `"instruction":""` không phải dạng chuẩn → corrupt ở bước dưới.
+  const content = { rows: shaped.data.rows, instruction: shaped.data.instruction ?? "" } as unknown as RuleSetContent;
   if (ruleSetContentJson(content) !== raw) throw new StorageError("corrupt", "logging_rule_set_version.content không ở dạng chuẩn");
   return content;
 }
 
 const versionOf = (row: VersionRow): RuleSetVersion => ({ ruleSetId: row.rule_set_id, version: row.version, savedAt: row.saved_at, content: contentOf(row.content) });
 
-/** Bảng `logging_rule_set`, `logging_rule_set_version` (migration 0023, 093 D-5). */
+const SET_COLUMNS = "id, owner_user_id, name, active, created_at, deleted_at";
+const setOf = (row: SetRow): RuleSet => ({ id: row.id, ownerUserId: row.owner_user_id, name: row.name, active: row.active === 1, createdAt: row.created_at, deletedAt: row.deleted_at });
+
+/** Bảng `logging_rule_set`, `logging_rule_set_version` (migration 0023, 0024; 093 D-5, 094 D-5). */
 export class SqliteRuleSetRepository implements RuleSetRepository {
   constructor(private readonly db: Database) {}
 
-  findByOwner(ownerUserId: number): RuleSet | null {
-    const row = this.db.raw.prepare("SELECT id, owner_user_id, created_at FROM logging_rule_set WHERE owner_user_id = ?").get(ownerUserId) as SetRow | undefined;
-    return row === undefined ? null : { id: row.id, ownerUserId: row.owner_user_id, createdAt: row.created_at };
+  listLiveByOwner(ownerUserId: number): RuleSet[] {
+    const rows = this.db.raw
+      .prepare(`SELECT ${SET_COLUMNS} FROM logging_rule_set WHERE owner_user_id = ? AND deleted_at IS NULL ORDER BY created_at, id`)
+      .all(ownerUserId) as SetRow[];
+    return rows.map(setOf);
+  }
+
+  findById(ruleSetId: number): RuleSet | null {
+    const row = this.db.raw.prepare(`SELECT ${SET_COLUMNS} FROM logging_rule_set WHERE id = ?`).get(ruleSetId) as SetRow | undefined;
+    return row === undefined ? null : setOf(row);
+  }
+
+  findActive(ownerUserId: number): RuleSet | null {
+    const row = this.db.raw.prepare(`SELECT ${SET_COLUMNS} FROM logging_rule_set WHERE owner_user_id = ? AND active = 1`).get(ownerUserId) as SetRow | undefined;
+    return row === undefined ? null : setOf(row);
+  }
+
+  currentStamp(ruleSetId: number): RuleSetVersionStamp | null {
+    const row = this.db.raw
+      .prepare("SELECT version, saved_at FROM logging_rule_set_version WHERE rule_set_id = ? ORDER BY version DESC LIMIT 1")
+      .get(ruleSetId) as { version: number; saved_at: string } | undefined;
+    return row === undefined ? null : { version: row.version, savedAt: row.saved_at };
   }
 
   currentVersion(ruleSetId: number): RuleSetVersion | null {
@@ -72,9 +96,24 @@ export class SqliteRuleSetRepository implements RuleSetRepository {
     return row === undefined ? null : versionOf(row);
   }
 
-  create(ownerUserId: number, at: string): RuleSet {
-    const result = this.db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, created_at) VALUES (?, ?)").run(ownerUserId, at);
-    return { id: Number(result.lastInsertRowid), ownerUserId, createdAt: at };
+  create(ownerUserId: number, name: string, active: boolean, at: string): RuleSet {
+    const result = this.db.raw
+      .prepare("INSERT INTO logging_rule_set (owner_user_id, name, active, created_at) VALUES (?, ?, ?, ?)")
+      .run(ownerUserId, name, active ? 1 : 0, at);
+    return { id: Number(result.lastInsertRowid), ownerUserId, name, active, createdAt: at, deletedAt: null };
+  }
+
+  rename(ruleSetId: number, name: string): void {
+    this.db.raw.prepare("UPDATE logging_rule_set SET name = ? WHERE id = ?").run(name, ruleSetId);
+  }
+
+  setActive(ownerUserId: number, ruleSetId: number): void {
+    this.db.raw.prepare("UPDATE logging_rule_set SET active = 0 WHERE owner_user_id = ? AND active = 1 AND id <> ?").run(ownerUserId, ruleSetId);
+    this.db.raw.prepare("UPDATE logging_rule_set SET active = 1 WHERE id = ? AND owner_user_id = ? AND deleted_at IS NULL").run(ruleSetId, ownerUserId);
+  }
+
+  markDeleted(ruleSetId: number, at: string): void {
+    this.db.raw.prepare("UPDATE logging_rule_set SET deleted_at = ?, active = 0 WHERE id = ?").run(at, ruleSetId);
   }
 
   appendVersion(ruleSetId: number, version: number, content: RuleSetContent, at: string): void {
