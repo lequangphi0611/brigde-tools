@@ -1,6 +1,6 @@
 # 091 — Lịch worklog tuần/tháng, ngày thiếu, ngày nghỉ
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: ngày làm việc, ngày thiếu giờ, ngày nghỉ theo người, lịch tuần/tháng; **một migration mới** cho ngày nghỉ). Dùng lại `ReadMyWorklogs.range` và `JiraGateway.listWorklogs` của 090 **không đổi**. Web: trang mới của tool, một link trên trang "Worklog theo ngày". Không đổi Identity & Access, kernel bí mật, translator, `packages/*`, port `JiraGateway`
 - Cần UI: **có**: trang mới "Lịch worklog" `/worklog-assistant/calendar` (mọi người dùng được cấp tool, kể cả admin), **không thêm mục sidebar** (Câu hỏi 1); một link "Xem lịch" trên trang ngày của 090. Mục UI để trống chờ designer (yêu cầu ở D-11)
@@ -473,3 +473,5 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 | GATE 2 | 2026-12-11 | orchestrator duyệt theo quyền uỷ: nhận cả 12 điểm làm rõ và 7 phần thêm. Điểm 1 đổi API: 422 của `GET /calendar` mang thêm `today`, `maxDate` (đã ghi vào D-6). |
 | 3 Khoá hành vi | 2026-12-11 | e2e-writer: `e2e/specs/091-worklog-calendar-days-off.spec.ts`, 14 test (AC-1…AC-14; AC-15…AC-20 là unit). Không re-lock file đã khoá. Orchestrator chạy `pnpm e2e:lock` (GATE 3, quyền uỷ campaign). |
 | 4 Implement | 2026-12-12 | implementer 2 lượt: server 0b79eae..1d08920 (migration 0021, `bodyOptional` cho PUT/DELETE không thân), web + docs ed049b3, 7175cf2. typecheck, 363 file / 4613 unit, lock 41 file, build xanh. |
+| 5 Verify | 2026-12-12 | local: typecheck, 363 file / 4614 unit, lock 41 file, build OK; CI cb74171 (verify gồm e2e) xanh |
+| 6 Review | 2026-12-12 | reviewer APPROVE, không must-fix; sửa should-fix nút Nghỉ chỉ hiện tới `maxDate` và nit DELETE không gửi thân (7e0b632). Để lại nit: `bodyOptional` đọc cả thân không phải JSON để biết rỗng (chỉ sau khi qua kiểm phiên và quyền tool). |

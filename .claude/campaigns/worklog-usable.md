@@ -12,8 +12,8 @@
 | 2 | 088 khung tool + URL Jira + JiraGateway thật | /feature | ✅ | 1313c2b |
 | 3 | 089 kết nối Jira bằng PAT + liên kết định danh | /feature | ✅ | b48086d |
 | 4 | 090 worklog của tôi theo ngày | /feature | ✅ | eb608d4 |
-| 5 | 091 lịch tuần/tháng, ngày nghỉ | /feature | đang làm | |
-| 6 | 092 nhắc: badge, tiêu đề tab, banner | /feature | chờ | |
+| 5 | 091 lịch tuần/tháng, ngày nghỉ | /feature | ✅ | 7e0b632 |
+| 6 | 092 nhắc: badge, tiêu đề tab, banner | /feature | đang làm | |
 | 7 | 093 bộ rule: bảng ánh xạ, mẫu, phiên bản | /feature | chờ | |
 | 8 | 094 bộ rule: instruction, nhiều bộ | /feature | chờ | |
 | 9 | 073 key member trên trang Tài khoản (spec draft f0eafab) | /feature resume | chờ | |
