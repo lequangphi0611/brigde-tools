@@ -63,3 +63,15 @@ Chọn **1**.
 - Payload tin AI trong SQLite thêm `answer` (zod strict, `nullable().optional()`); tin lưu trước 101 đọc ra `answer: null`, DTO bỏ khoá `answer`. Không migration.
 - Dòng log thành công của câu hỏi: `[worklog-ai] TURN user=<id> kind=question q=<type> status=<status> ms=<n>`; L17 khoá thêm mẫu này và độ thuần của `chat-question.ts`.
 - e2e 101 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
+
+## Bổ sung 098 (Accepted, 2026-12-12, implement 098; spec `docs/features/098-instruction-ai-improve/spec.md`)
+- **Mẫu AI có ràng buộc dùng cho context thứ hai (Logging Rules):** "Cải thiện instruction bằng AI" gọi AI một lần bằng **key cá nhân của người dùng** (073), không bao giờ key của app, không retry; AI chỉ trả JSON theo `INSTRUCTION_REVIEW_OUTPUT_SCHEMA` (`{ findings[{ kind, text, project }], rewrite }`), code kiểm lại mọi thứ (`parseInstructionReviewOutput`) trước khi trả web.
+- **Chỉ đề xuất, không thao tác:** khác 095 (AI trả thao tác nháp để code áp), đầu ra 098 không có thao tác nào; use case không đọc/ghi bộ rule. Đưa bản viết lại vào form là việc của người dùng ("Dùng bản này"), tạo phiên bản là "Lưu" của 094. Đầu ra AI không có đường nào đổi bảng ánh xạ (vấn đề `table_gap` chỉ là chữ gợi ý).
+- **Port riêng của context, adapter ở composition root:** `InstructionReviewAi` khai ở application Logging Rules (context không import `@app/ai-core` hay `ai-secrets`); adapter dùng chung hàm gọi bằng key cá nhân với `draftAssistantAiOf` của 095 nhưng **provider riêng** (`INSTRUCTION_REVIEW_PROVIDER_OPTIONS`: hạn 90 giây, `maxOutputTokens` 8192) vì instruction viết lại dài tới 4000 ký tự.
+- Nhánh fake dùng chung một `FakeAiProvider` (hàng đợi `/__test__/worklog-assistant/ai`) với 095: không thêm route harness.
+
+### Ghi nhận khi implement 098
+- Code: domain `contexts/logging-rules/domain/instruction-review.ts`, use case `application/review-instruction.ts` (`ReviewInstruction`), port `application/instruction-review-ai.port.ts`; composition root `instructionReviewAiOf` + hook `RealWiring.createInstructionReviewAiProvider`; hàm chung `callWithPersonalKey` (rút từ adapter 095, hành vi 095 không đổi); route `POST /api/worklog-assistant/rules/instruction-review` (`self`, `maxBodyBytes` = trần của `PUT /rules`, `no-store`).
+- Thứ tự kiểm: `instruction_empty` → `invalid_rule_set` (luật lưu, instruction trước bảng) → gọi AI. Lý do key/base URL → `409 ai_unavailable`; còn lại (gồm `key_rejected`, `access_denied`) → `502 ai_failed`.
+- L17 (`architecture.test.ts`) khoá: `instruction-review.ts` chỉ import domain Logging Rules; `review-instruction.ts` chỉ import domain + port; context không import `ai-secrets`; `InstructionReviewAi` chỉ khai ở port, không lớp nào trong tool cài nó; dòng `[worklog-ai] REVIEW` chỉ ở `review-instruction.ts`.
+- e2e 098 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
