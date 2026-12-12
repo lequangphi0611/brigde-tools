@@ -1,6 +1,6 @@
 # 095 — Chat → thao tác trên nháp theo ngày
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: nháp theo ngày, luồng chat, lượt chat gọi AI; **một migration mới**). Đọc bộ rule đang dùng của **Logging Rules** qua port của Worklog (adapter bọc `ReadRuleSetSnapshot.current` ở composition root, ADR-0045). Gọi AI bằng key cá nhân (073) qua port của Worklog, composition root cài bằng `UserAiCredentialSource.resolveForUser` + provider `anthropic-api` (069). Không ghi Jira (096 ghi). Không đổi `packages/*`, `JiraGateway`, Logging Rules, Kho bí mật AI. Web: trang mới `/worklog-assistant/chat`
 - Cần UI: **có**: trang mới "Soạn log bằng chat" (khung chat + bảng ngày gồm Đã log và Nháp), link vào từ trang "Worklog theo ngày". Không thêm mục sidebar (Câu hỏi 1). Mục UI để trống chờ designer (yêu cầu ở D-11)
@@ -457,3 +457,5 @@ Mỗi câu có **mặc định đề xuất**.
 | GATE 2 | 2026-12-12 | orchestrator duyệt theo quyền uỷ: nhận cả 15 điểm làm rõ và các phần thêm ngoài AC. |
 | 3 Khoá hành vi | 2026-12-12 | e2e-writer: `e2e/specs/095-chat-draft-by-day.spec.ts`, 10 test (AC-1…AC-10; còn lại là unit); harness thêm `setWorklogAi`, `worklogAiCalls` (route `/__test__/worklog-assistant/ai`, ghi ở `testing-harness.md`); spec đã khoá không đổi. Orchestrator chạy `pnpm e2e:lock` (GATE 3, quyền uỷ campaign). |
 | 4 Implement | 2026-12-12 | implementer, hai lượt: server (domain, migration `0025`, use case, route, harness `/ai`, L17) + web (`features/chat`, link trên trang ngày) + docs (ADR-0046 Accepted + ghi nhận khi triển khai, hướng dẫn tool, worklog/UL/context map/logging-rules/ai-secrets, operations, diagnose, CLAUDE.md server/web). `pnpm typecheck`, `pnpm test`, `pnpm e2e:lock:check`, build web xanh; e2e 095 chưa chạy (không có trình duyệt). Lệch: ví dụ đầu câu giới thiệu dùng ";" thay "," (tránh trùng chữ AC-1 trong `getByText` của AC-10); bảng trong chat dùng `totals` |
+| 5 Verify | 2026-12-12 | Local: typecheck, 5245 unit test, `e2e:lock:check` (46 file), build đều qua. CI ddd8c88 và 90d64a8 (job verify, gồm e2e) xanh, 472 e2e passed |
+| 6 Review | 2026-12-12 | reviewer: APPROVE, không must-fix; nhận hai chỗ lệch. Đã sửa ở 90d64a8: trần nội dung nháp trong prompt 100k ký tự (bỏ ngày cũ trước, luôn giữ ngày đang xem); AI sửa dòng mà giữ ticket thì giữ nguồn ticket; siết trần thô `PUT /drafts/:date` (40 dòng, description 2000); `add` có `entryId` khác null → `bad_output`; UI-3 đổi ví dụ sang ";" |
