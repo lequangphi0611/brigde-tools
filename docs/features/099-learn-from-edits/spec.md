@@ -1,6 +1,6 @@
 # 099 — Học từ lần sửa (few-shot từ ví dụ sửa của chính người dùng)
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: ví dụ sửa, chọn ví dụ cho prompt, ghi ví dụ khi log; **một migration mới**). Logging Rules chỉ thêm **một hàm đọc** trên API công bố `ReadRuleSetSnapshot` (phiên bản mới nhất của một bộ). Web: thêm một khối trên trang `/worklog-assistant/rules` (094). Không đổi `packages/*`, Kho bí mật AI, `JiraGateway`, hợp đồng HTTP sẵn có
 - Cần UI: **có**: khối "Ví dụ học từ lần sửa" trên trang bộ rule (danh sách, so sánh AI soạn / đã log, Xoá). Mục UI để trống chờ designer (yêu cầu ở D-9)
@@ -221,3 +221,4 @@ Chờ bước design (yêu cầu ở D-9).
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | analyst: spec draft, 11 AC (6 e2e, 5 unit), cỡ M, 7 câu hỏi mở có mặc định; harness: thêm `lastExamples` vào `GET /__test__/worklog-assistant/ai` (hiện chỉ `{ calls, lastModel }`, không lộ prompt) + route gieo ví dụ |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 7 câu hỏi mở (50 ví dụ mỗi người; 10 ví dụ mỗi lượt, ngân sách 20 000 ký tự riêng; chỉ lưu dòng AI soạn có sửa; "phiên bản đã đổi" = ánh xạ ticket hoặc mẫu tham chiếu; khối trên trang bộ rule, xoá không hỏi lại; xoá ví dụ không xoá bản ghi đã log; ví dụ của bộ đã xoá giữ tới khi trôi ra). Nhận trường `firstProposal` giữ câu chat gốc và nháp AI đầu tiên, và các đường cắt. |
