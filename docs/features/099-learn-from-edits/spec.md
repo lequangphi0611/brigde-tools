@@ -179,7 +179,86 @@ Scenario: AC-11 HTTP, quyền, harness, kiến trúc (unit)
 - **ADR:** bổ sung ADR-0046 mục "Bổ sung 099 (Proposed)" (few-shot riêng tư theo phiên bản rule, đề xuất đầu tiên trong `aiOrigin`, ngân sách prompt). Không ADR mới.
 
 ## UI (nếu có)
-Chờ bước design (yêu cầu ở D-9).
+_(Chờ GATE 2. Designer 2026-12-12.)_
+
+- **Canvas:** https://claude.ai/artifact/R8vDbGXoxKrwW5AC4QpFX1 (mới, "099 Ví dụ học từ lần sửa"; design system "GH Issue Translator", đã cài `ds/gh-issue-translator/tokens.json`; `bt.css` = canvas 098 + một khối "099"; artboard `<url>#artboard-<tên>`). Canvas 094/098 giữ nguyên, không sửa; mọi thứ không nói ở đây = như mục UI của spec 093/094/098.
+- **Artboard (6):** Main (khối ở `ready`: 3 ví dụ mới → cũ, ô đã đổi, một ví dụ "Không dùng"; AC-1/AC-2/AC-5); States (`loading` · `empty` · `error` + Thử lại; AC-3/AC-6); Limit (biên 50 ví dụ); Delete (đang xoá · sau khi xoá · lỗi xoá; AC-4); Narrow720 (bảng so sánh hẹp); Dark (ready, lỗi xoá, lỗi tải ở theme tối).
+
+### Bố cục
+- **Giữ nguyên 093/094/098:** mọi phần tử, copy, testid của trang rule. Không mục nav, không token mới, không primitive mới.
+- **Vị trí:** một `section` mới trong `.body` của `RulesEditor`, **ngay sau `</form>`** (ngoài `fieldset`, trước các hộp thoại). Đang lưu không khoá nút Xoá; thanh lưu dính đáy (sticky trong fieldset) dừng ở cuối form nên không che khối. Chỉ vẽ khi `state.setId !== null` (trang chưa có bộ nào: không có khối). Theo **bộ đang xem** (`state.setId`, tức `?set=` hoặc bộ đang dùng đã ghim), kể cả khi form bẩn; không đọc hay đổi state form.
+- **Section** (`aria-labelledby` = h2, `aria-describedby` = phần giới thiệu; `data-testid="worklog-examples"`, `data-state` = `loading` | `ready` | `empty` | `error`, `data-count` khi `ready`): kẻ trên 1px `--border-subtle`, `padding-top` `--space-6`, cột `gap` `--space-4`. Thứ tự:
+  1. Hàng đầu: h2 `t-title-section` "Ví dụ học từ lần sửa" (`tabindex="-1"`, đích focus khi xoá hết) + (chỉ `ready`) `p.t-meta` muted `tabular-nums` "N ví dụ của bộ này" (`worklog-examples-count`, `data-count`).
+  2. Giới thiệu `div.t-meta` muted, `max-width: var(--measure)`, hai đoạn (copy dưới). Có ở mọi trạng thái.
+  3. Vùng `div role="status"` (`worklog-examples-status`): rỗng, trừ câu sau khi xoá.
+  4. Thân theo trạng thái:
+     - **`loading`:** `p.t-meta` muted "Đang tải ví dụ…" (`worklog-examples-loading`); section `aria-busy="true"`.
+     - **`empty`** (`examples` rỗng): hộp nền `--surface-1`, `--radius-lg`, padding `--space-6` (dáng `.empty` của 093) > `p.t-body` (`worklog-examples-empty`). Không số đếm, không danh sách.
+     - **`error`:** `Notice` error `role="alert"` (`worklog-examples-error`) tiêu đề + thân, `actions` = `Button secondary` "Thử lại" (`worklog-examples-retry`, chỉ refetch query của khối).
+     - **`ready`:** (khi `examples.length >= max`) `p.t-meta` muted (không icon) "Đã đủ 50 ví dụ…" (`worklog-examples-full`); rồi `ul` không chấm (`aria-label` "Ví dụ học từ lần sửa"), `gap` `--space-3`, mỗi ví dụ một thẻ theo **thứ tự response** (mới → cũ, web không sắp lại). Không phân trang (tối đa 50 thẻ).
+- **Thẻ ví dụ** (`li`, `aria-labelledby` = h3 của thẻ; `data-testid="worklog-example"`, `data-example-id`, `data-usable`): viền 1px `--border`, `--radius-lg`, padding `--space-4`, cột `gap` `--space-3`; `usable: false` thì nền `--surface-1`.
+  1. Hàng đầu (flex wrap, cao tối thiểu `--control-h`): h3 `t-body-strong` muted `tabular-nums` "Log lúc <createdTime>" (`worklog-example-time`) · `span.t-meta` muted "Worklog ngày <DD/MM/YYYY>" (`worklog-example-date`, đổi từ `date`) · (chỉ `usable: false`) badge `b-neutral` "Không dùng: bộ rule đã đổi ticket hoặc mẫu tham chiếu" (`worklog-example-unusable`) · nút `Button secondary` "Xoá" đẩy về phải (`margin-left: auto`; `worklog-example-delete`, `aria-label` "Xoá ví dụ log lúc <createdTime>").
+  2. (Khi xoá lỗi) `p.t-meta` `--status-failed` + `IconWarn` `role="alert"` (`worklog-example-delete-error`), là `aria-describedby` của nút Xoá.
+  3. "Bạn viết": `p.t-label` + `p.t-body` (`worklog-example-message`, `aria-labelledby` = nhãn) nền `--surface-1` (thẻ "Không dùng": `--surface-2`), `--radius-md`, padding `--space-2` `--space-3`, **chữ thuần** `white-space: pre-wrap` (giữ xuống dòng), `overflow-wrap: anywhere`. Không Markdown, không link.
+  4. Bảng so sánh: `div` cuộn ngang (`overflow-x: auto`) > `table` (`table-layout: fixed`, `min-width: 560px`, `t-body`) có `caption` ẩn (`.sr`) "So sánh bản AI soạn và bản đã log, ví dụ log lúc <createdTime>". `thead`: ô góc trống + 4 `th scope="col"` (t-ui muted, kẻ dưới `--border`) "Ticket log" · "Tham chiếu" · "Giờ" · "Description". `tbody` hai `tr`: `worklog-example-ai` (`th scope="row"` "AI soạn") và `worklog-example-logged` ("Đã log"); mỗi ô `td data-field` (`logTicket` | `workRef` | `durationMinutes` | `description`) `data-changed` (`"true"` khi `field ∈ changed`, **cùng giá trị ở cả hai hàng**). Cột: nhãn hàng 88px, Ticket log 128px, Tham chiếu 28%, Giờ 72px, Description còn lại (720px: 72 / 104 / 28% / 60). Ticket và tham chiếu chữ mono 14/24; Giờ `tabular-nums` theo `durationText` của bảng nháp ("2h", "1h 30m"); `null` → "—" muted (`aria-hidden`) + chữ ẩn "trống". **Ô đã đổi:** nền `--ai-soft` ở cả hai hàng, chữ đậm 600 ở hàng "Đã log", thêm chữ ẩn " (đã sửa)" (không chỉ bằng màu).
+  5. `p.t-meta` muted "Đã sửa: <nhãn cột theo `changed`, nối ", ">" (`worklog-example-changed`). `changed` rỗng (không xảy ra theo D-3): không vẽ dòng này.
+- **Xoá** (không hộp xác nhận, D-9/Câu hỏi 5): bấm → nút `disabled`, chữ "Đang xoá…", `data-pending="true"`; các thẻ khác vẫn bấm được (mỗi thẻ một mutation). `200` → bỏ thẻ khỏi cache ngay, rồi invalidate query; vùng status "Đã xoá ví dụ log lúc <createdTime>." (`worklog-examples-deleted` trong `worklog-examples-status`, `IconCheck` `--status-ok`); focus → nút Xoá của thẻ kế tiếp (dưới), hết thì thẻ trên, hết thẻ thì h2 (khối sang `empty`). `404 not_found` → coi như đã xoá: như `200` nhưng câu status "Ví dụ này đã không còn." Lỗi mạng / 5xx / phản hồi sai dạng → thẻ giữ nguyên, nút về "Xoá" (bấm lại = thử lại), câu lỗi tại thẻ; câu lỗi mất khi bấm lại.
+- **Dữ liệu:** `GET /api/worklog-assistant/edit-examples?ruleSetId=<state.setId>`, query `["worklog-assistant","edit-examples",ruleSetId]` (kế hoạch bước 8), luôn tải khi khối dựng (`no-store`, không dùng cache cũ). Invalidate khi: lưu bộ rule thành công (`saved`, kể cả "không thay đổi"), "Dùng bộ này" thành công, xoá ví dụ xong. Không poll. Đổi bộ đang xem (form dựng lại theo `key`) → query theo bộ mới. **`404 not_found`** (bộ vừa bị xoá ở nơi khác, trang ở `gone`) → không vẽ khối. `400`/`403`/mạng/5xx/sai dạng → `error`.
+- **720px:** sidebar thành thanh trên như 093; hàng đầu thẻ xuống dòng, nút Xoá về cuối hàng; bảng giữ 2 hàng, cột hẹp hơn, Description xuống dòng; dưới ~600px bảng cuộn ngang trong thẻ.
+- **Theme tối:** chỉ token (artboard Dark). Cặp màu mới so với 094/098 (sáng / tối, tính theo công thức WCAG từ giá trị token): `--ink` trên `--ai-soft` (ô đã đổi) 14.9:1 / 12.3:1; `--ink-muted` trên `--surface-1` (thẻ "Không dùng") 6.2:1 / 7.1:1; badge `--status-paused` trên `--surface-2` 5.7:1 / 6.2:1; `--ink` trên `--surface-2` ("Bạn viết" trong thẻ "Không dùng") 15.2:1 / 12.2:1; `--status-ok` trên `--bg` (câu đã xoá) 6.6:1 / 10.3:1; `--status-failed` trên `--surface-1` (lỗi xoá trong thẻ "Không dùng") 7.0:1 / 8.4:1.
+
+### Copy chính xác
+
+| Chỗ | Copy |
+|---|---|
+| Tiêu đề khối | "Ví dụ học từ lần sửa" |
+| Số đếm | "N ví dụ của bộ này" |
+| Giới thiệu, đoạn 1 | "Mỗi lần bạn sửa nháp của AI (bằng chat hoặc trên bảng) rồi log lên Jira, tool lưu một ví dụ: câu bạn viết, bản AI soạn và bản đã log. Khi bộ này đang được dùng, AI xem tối đa 10 ví dụ gần nhất còn dùng được của bộ để chọn ticket, viết tham chiếu và description theo cách bạn đã sửa." |
+| Giới thiệu, đoạn 2 | "Chỉ bạn thấy các ví dụ này; chúng không được share hay copy theo bộ rule. Tool giữ 50 ví dụ gần nhất của bạn (tính mọi bộ), ví dụ cũ hơn tự xoá. Xoá một ví dụ chỉ xoá nó khỏi ví dụ học, không đụng worklog trên Jira." |
+| Đang tải | "Đang tải ví dụ…" |
+| Trống | "Chưa có ví dụ nào cho bộ này. Ví dụ xuất hiện sau khi bạn sửa nháp của AI (bằng chat hoặc trên bảng) rồi log lên Jira." |
+| Lỗi tải | tiêu đề "Không tải được ví dụ" · thân "Kiểm tra app còn chạy rồi thử lại." · nút "Thử lại" |
+| Đủ 50 | "Đã đủ 50 ví dụ. Mỗi ví dụ mới sẽ thay ví dụ cũ nhất của bạn." (số 50 = `max` của response) |
+| Thẻ: đầu | "Log lúc <createdTime>" · "Worklog ngày <DD/MM/YYYY>" · "Không dùng: bộ rule đã đổi ticket hoặc mẫu tham chiếu" |
+| Thẻ: câu chat | nhãn "Bạn viết" |
+| Thẻ: bảng | caption ẩn "So sánh bản AI soạn và bản đã log, ví dụ log lúc <createdTime>" · cột "Ticket log", "Tham chiếu", "Giờ", "Description" · hàng "AI soạn", "Đã log" · trống "—" (đọc "trống") · ô đổi thêm chữ ẩn " (đã sửa)" |
+| Thẻ: đã sửa | "Đã sửa: <nhãn cột>, <nhãn cột>" (nhãn như tiêu đề cột) |
+| Xoá | nút "Xoá" · `aria-label` "Xoá ví dụ log lúc <createdTime>" · đang xoá "Đang xoá…" · xong "Đã xoá ví dụ log lúc <createdTime>." · `404` "Ví dụ này đã không còn." · lỗi "Không xoá được ví dụ. Kiểm tra app còn chạy rồi thử lại." |
+
+### data-testid
+- **Giữ nguyên toàn bộ testid 093/094/098.**
+- **Theo D-9 (tên giữ nguyên):** `worklog-examples` (`section`, `data-state`, `data-count` khi `ready`), `worklog-example` (`li`, `data-example-id`, `data-usable`), `worklog-example-message`, `worklog-example-ai` (`tr`), `worklog-example-logged` (`tr`), ô `td[data-field][data-changed]` trong hai hàng đó, `worklog-example-delete` (`button`, `aria-label`, `data-pending="true"` khi đang xoá), `worklog-examples-empty`, `worklog-examples-error`.
+- **Mới ngoài D-9:** `worklog-examples-count` (`data-count`), `worklog-examples-loading`, `worklog-examples-retry`, `worklog-examples-full`, `worklog-examples-status`, `worklog-examples-deleted`, `worklog-example-time`, `worklog-example-date`, `worklog-example-unusable` (badge chứa chữ "Không dùng"), `worklog-example-changed`, `worklog-example-delete-error`.
+- **a11y:** khối là `section` có h2 (`aria-labelledby`) và mô tả (`aria-describedby`); danh sách `ul`/`li`, mỗi `li` có tên từ h3 "Log lúc …"; trạng thái "Không dùng" là chữ (badge một màu); so sánh là `table` thật có `caption`, `th scope="col"`/`th scope="row"`; ô đã đổi có chữ ẩn "(đã sửa)" + dòng "Đã sửa: …" nhìn thấy (không chỉ màu); câu chat là chữ thuần; nút Xoá là `button` có `aria-label` nêu ví dụ, lỗi xoá `role="alert"` + `aria-describedby`; kết quả xoá trong `role="status"`; tải `aria-busy`; luật focus sau xoá ở trên. Vùng cuộn ngang của bảng không có `tabindex` (chỉ cuộn khi cửa sổ < ~600px; tránh 50 điểm dừng Tab).
+- **Ghi chú cho implementer:** dùng lại `Button` (secondary), `Notice` (error), `IconWarn`, `IconCheck`, `durationText` (`features/chat/board-logic.ts`, hoặc `formatWorklogDuration` của `features/day`), lớp `.sr`/`.empty` sẵn có; component khối + CSS module + logic thuần (trạng thái khối theo query, nhãn "Đã sửa", định dạng ngày, đích focus sau xoá) trong `features/rules`, có test. Copy thêm vào `rules-copy.ts` (khoá mới, không đổi khoá cũ).
+
+### Đề xuất của designer chờ GATE 2
+**Làm rõ so với AC / D-7 / D-9** (không mục nào đổi API, không đổi AC):
+1. **Tiêu đề cột dùng chữ của bảng nháp 095** ("Ticket log", "Tham chiếu", "Giờ", "Description") thay cho "Ticket · Tham chiếu · Giờ · Mô tả" của D-9, để người dùng nhận ra đúng các ô đã sửa trên bảng.
+2. **`data-changed` có ở cả ô "AI soạn" và ô "Đã log"** của cùng trường, cùng giá trị (AC-1/AC-2 không nói hàng nào; e2e có thể kiểm hàng nào cũng được).
+3. **Không có khối** khi trang chưa có bộ nào (`setId = null`) và khi `GET` trả `404` (bộ vừa bị xoá ở nơi khác, trang ở `gone`). D-9 không nêu hai ca này.
+4. **Khối nằm ngoài `<form>`/`fieldset`**: đang lưu không khoá Xoá; khối không ảnh hưởng dirty, Lưu, Huỷ thay đổi.
+5. **Invalidate danh sách ví dụ sau Lưu thành công và sau "Dùng bộ này"** để `data-usable` theo phiên bản mới nhất ngay trên trang (AC-5 đúng cả khi e2e ở lại trang, không chỉ khi tải lại).
+6. **Xoá: bỏ thẻ khi `200`** (không optimistic trước khi server trả lời), `404` coi như đã xoá; lỗi khác hiện tại thẻ, bấm lại để thử lại (không nút Thử lại riêng).
+7. **Luật focus sau xoá** (thẻ kế tiếp → thẻ trên → h2) và câu status "Đã xoá ví dụ log lúc …".
+8. **`createdTime` chỉ tới phút**: hai ví dụ cùng phút (vd một câu chat ra nhiều dòng) có tên truy cập nút Xoá giống nhau; chấp nhận (thứ tự trong danh sách phân biệt), không thêm số thứ tự.
+9. **Ngày worklog** hiện `DD/MM/YYYY` (web đổi từ `date` `YYYY-MM-DD`); giờ theo `durationText` của bảng nháp.
+10. **Câu "Đã đủ 50 ví dụ"** chỉ hiện khi danh sách của bộ đang xem có `>= max` phần tử (web không biết tổng mọi bộ).
+11. **Không phân trang, không thu gọn**: tối đa 50 thẻ.
+
+**Phần thêm ngoài AC:**
+1. Số đếm "N ví dụ của bộ này" và câu "Đã đủ 50 ví dụ…".
+2. Dòng "Đã sửa: …" và chữ ẩn "(đã sửa)", chữ đậm ở ô đã log đã đổi.
+3. Nền `--surface-1` cho thẻ "Không dùng".
+4. Trạng thái "Đang xoá…", câu "Đã xoá…", câu `404`, câu lỗi xoá tại thẻ.
+5. Đoạn giới thiệu 1 (cách ví dụ được tạo) ngoài các ý D-9 yêu cầu.
+6. Testid / thuộc tính mới ngoài D-9 (liệt kê ở trên).
+
+**Không thiết kế:** xoá tất cả, sửa ví dụ, gom ví dụ trùng câu, đánh dấu 10 ví dụ đang gửi cho AI (đường cắt / ngoài phạm vi).
+
+**Token thiếu:** không.
+
+**Không tự kiểm được:** hình render thật (canvas chỉ rà bằng đọc nguồn, chiều cao artboard ước theo bề rộng chữ, font Linux khác Segoe UI).
 
 ## Ngoài phạm vi
 - Sửa nội dung ví dụ; thêm ví dụ tay; xem/xoá ví dụ ở trang khác trang rule.
@@ -222,3 +301,4 @@ Chờ bước design (yêu cầu ở D-9).
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | analyst: spec draft, 11 AC (6 e2e, 5 unit), cỡ M, 7 câu hỏi mở có mặc định; harness: thêm `lastExamples` vào `GET /__test__/worklog-assistant/ai` (hiện chỉ `{ calls, lastModel }`, không lộ prompt) + route gieo ví dụ |
 | GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 7 câu hỏi mở (50 ví dụ mỗi người; 10 ví dụ mỗi lượt, ngân sách 20 000 ký tự riêng; chỉ lưu dòng AI soạn có sửa; "phiên bản đã đổi" = ánh xạ ticket hoặc mẫu tham chiếu; khối trên trang bộ rule, xoá không hỏi lại; xoá ví dụ không xoá bản ghi đã log; ví dụ của bộ đã xoá giữ tới khi trôi ra). Nhận trường `firstProposal` giữ câu chat gốc và nháp AI đầu tiên, và các đường cắt. |
+| 2 Design | 2026-12-12 | Designer: canvas https://claude.ai/artifact/R8vDbGXoxKrwW5AC4QpFX1 (6 artboard: Main, States, Limit, Delete, Narrow720, Dark); mục UI: section sau `<form>` của trang rule theo bộ đang xem, trạng thái `loading`/`ready`/`empty`/`error`, thẻ ví dụ (Bạn viết + bảng AI soạn / Đã log, ô đổi đánh dấu bằng nền + chữ, badge "Không dùng"), xoá không hỏi lại; bảng copy, testid theo D-9 + 11 testid mới, a11y; 11 điểm làm rõ (cột theo chữ bảng nháp, `data-changed` ở cả hai hàng, không khối khi chưa có bộ / `404`, invalidate sau Lưu và "Dùng bộ này"), 6 phần thêm ngoài AC; không đổi AC, không đổi API, không token mới. |
