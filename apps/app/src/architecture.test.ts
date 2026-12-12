@@ -340,6 +340,16 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && /\.listWorklogs\s*\(/.test(read(p)));
     expect(outside.filter((p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`))).toEqual([]);
   });
+
+  it("L17 (091 AC-18) ReadWorklogCalendar đọc Jira chỉ qua ReadMyWorklogs.range: không import cổng Jira, không dùng token hay cipher", () => {
+    const file = `${APP}/read-worklog-calendar.ts`;
+    const imports = edges.filter((e) => e.from === file).map((e) => e.to);
+    expect(imports).not.toContain(PORT);
+    expect(imports.filter((t) => inDir(t, `${TOOL}/shared/ports`) || inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure"))).toEqual([]);
+    const src = read(file);
+    expect(src).toMatch(/readMyWorklogs\.range\(/);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(/);
+  });
 });
 
 describe("luật bộ chọn engine của job dịch (071)", () => {
