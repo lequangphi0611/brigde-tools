@@ -1,0 +1,60 @@
+/* Trang "Lịch worklog" (091 mục UI): cột thanh kỳ + khối lịch, thẻ viền như khối 088–090. Chỉ token. */
+.body { display: flex; flex-direction: column; gap: var(--space-6); max-width: var(--content-max); min-width: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.link { color: var(--ai); }
+
+/* Thanh kỳ */
+.bar { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.label { margin: 0; }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.periods { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
+.segBtn { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 30px; padding: 0 var(--space-3); border: 0; background: var(--bg); color: var(--ink-muted); font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; cursor: pointer; }
+.segBtn + .segBtn { border-left: 1px solid var(--border-strong); }
+.segBtn[aria-pressed="true"] { background: var(--ai-soft); color: var(--ai); font-weight: 600; }
+.segBtn:disabled { background: var(--surface-2); color: var(--ink-muted); cursor: default; }
+
+/* Khối lịch */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+.totalRow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.total { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.readAt { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.saveError { margin: 0; display: flex; align-items: flex-start; gap: var(--space-2); color: var(--status-failed); }
+.saveError > svg { flex: none; margin-top: 2px; }
+
+/* Lưới: cuộn ngang trong hộp khi quá hẹp. */
+.gridScroll { overflow-x: auto; min-width: 0; }
+.grid { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: collapse; }
+.grid th { text-align: left; padding: var(--space-1) var(--space-2); color: var(--ink-muted); font-size: 13px; line-height: 20px; font-weight: 500; border-bottom: 1px solid var(--border); }
+.grid th.weekCol, .grid td.weekCol { width: 112px; text-align: right; }
+.grid td { border: 1px solid var(--border-subtle); vertical-align: top; padding: 0; min-width: 0; }
+.grid td.weekCol { padding: var(--space-2); font-size: 15px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.out { background: var(--bg); }
+.day[data-status="weekend"], .day[data-status="day_off"] { background: var(--surface-1); }
+.day[data-status="today"] { outline: 2px solid var(--ai); outline-offset: -2px; }
+.dayIn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--space-2); min-height: 76px; color: var(--ink); text-decoration: none; }
+a.dayIn:hover { background: var(--surface-2); }
+a.dayIn:hover .dayNumber { text-decoration: underline; }
+.dayNumber { font-size: 13px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+.dayTotal { font-size: 15px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.day[data-status="short"] .dayTotal { color: var(--status-warning); }
+.day[data-status="weekend"] .dayTotal { font-weight: 400; color: var(--ink-muted); }
+.todayMark { display: inline-flex; align-items: center; min-height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--ai-soft); color: var(--ai); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.weekendLabel { color: var(--ink-muted); white-space: nowrap; }
+.dayAct { padding: 0 var(--space-2) var(--space-2); }
+.offBtn { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink-muted); font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.offBtn[data-on="true"] { background: var(--surface-2); color: var(--ink); }
+.offBtn:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; cursor: default; }
+
+/* Chú giải */
+.legend { display: flex; flex-direction: column; gap: var(--space-2); }
+.legendList { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.legendList li { display: flex; align-items: center; gap: var(--space-2); }
+
+/* 720px (UI-3): cột "Tổng tuần" hẹp, khối trong ô và nút Nghỉ padding nhỏ; vẫn đủ chữ, không rút nhãn thành biểu tượng. */
+@media (max-width: 899px) {
+  .grid th.weekCol, .grid td.weekCol { width: 72px; }
+  .grid td.weekCol { padding: var(--space-2) var(--space-1); font-size: 13px; line-height: 20px; }
+  .dayIn { padding: var(--space-1); }
+  .dayAct { padding: 0 var(--space-1) var(--space-1); }
+}

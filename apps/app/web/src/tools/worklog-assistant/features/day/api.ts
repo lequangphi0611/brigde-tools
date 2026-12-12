@@ -103,7 +103,7 @@ export function parseWorklogDay(json: unknown): MyWorklogDayDto | null {
 }
 
 /** `read` của `422 jira_read_failed` → kết quả; `unauthorized` → cần nhập lại (AC-9, GATE 2 làm rõ 4); lạ → `app_error`. */
-function readFailureOf(read: unknown): DayRead {
+export function readFailureOf(read: unknown): DayRead {
   if (!isObject(read) || typeof read.kind !== "string") return APP_ERROR;
   switch (read.kind) {
     case "unauthorized":

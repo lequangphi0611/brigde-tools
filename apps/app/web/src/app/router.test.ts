@@ -245,8 +245,29 @@ describe("088 route của Worklog Assistant và trang mặc định của / (D-6
     }
   });
 
+  it("091 URL: /worklog-assistant/calendar, `?month=`/`?week=` giữ nguyên văn (server quyết đúng/sai), link không viết lại", async () => {
+    try {
+      as("member", [{ tool: "worklog-assistant" }]);
+      const current = await load("/worklog-assistant/calendar");
+      expect(current.routeId).toBe("/worklog-assistant/calendar");
+      expect(current.router.state.matches.at(-1)?.search).toEqual({});
+      for (const [key, value] of [["month", "2026-12"], ["month", "2026-13"], ["week", "2026-02-30"], ["week", "2026-12-11"]] as const) {
+        as("member", [{ tool: "worklog-assistant" }]);
+        const r = await load(`/worklog-assistant/calendar?${key}=${value}`);
+        expect(r.routeId, value).toBe("/worklog-assistant/calendar");
+        expect(r.router.state.matches.at(-1)?.search, value).toEqual({ [key]: value });
+        expect(r.router.state.location.href, value).toBe(`/worklog-assistant/calendar?${key}=${value}`);
+      }
+      expect(current.router.buildLocation({ to: "/worklog-assistant/calendar", search: { month: "2026-12" } }).href).toBe("/worklog-assistant/calendar?month=2026-12");
+      expect(current.router.buildLocation({ to: "/worklog-assistant/calendar", search: { week: "2026-12-11" } }).href).toBe("/worklog-assistant/calendar?week=2026-12-11");
+      expect(current.router.buildLocation({ to: "/worklog-assistant/calendar", search: {} }).href).toBe("/worklog-assistant/calendar");
+    } finally {
+      queryClient.clear();
+    }
+  });
+
   it("AC-3 member không được cấp tool → ToolAccessDenied ở mọi route của tool, URL giữ nguyên, không gọi API", async () => {
-    for (const path of ["/worklog-assistant", "/worklog-assistant/day", "/worklog-assistant/admin"]) {
+    for (const path of ["/worklog-assistant", "/worklog-assistant/day", "/worklog-assistant/calendar", "/worklog-assistant/admin"]) {
       as("member", [{ tool: "translator", projects: ["org:fake/1"] }]);
       const fetchSpy = vi.spyOn(globalThis, "fetch");
       try {

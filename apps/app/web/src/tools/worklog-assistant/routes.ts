@@ -2,6 +2,7 @@ import { createRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
 import { requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
+import { WorklogCalendarPage } from "./features/calendar/index.ts";
 import { WorklogDayPage } from "./features/day/index.ts";
 import { WorklogHomePage } from "./features/home/index.ts";
 import { JiraSettingsPage } from "./features/jira-settings/index.ts";
@@ -46,4 +47,21 @@ export const worklogDayRoute = createRoute({
   component: WorklogDayPage,
 });
 
-export const worklogAssistantRoutes = [worklogHomeRoute, worklogDayRoute, worklogJiraSettingsRoute];
+/**
+ * `?month=` / `?week=` của trang Lịch worklog (091 D-7): tuỳ chọn, giữ nguyên văn như `?date=` của 090 (server quyết đúng/sai, URL không bị
+ * viết lại); trang đổi sang chuỗi khi gửi (`calendarQueryOf`).
+ */
+export const worklogCalendarSearch = z.object({
+  month: z.union([z.string(), z.number(), z.boolean()]).optional().catch(undefined),
+  week: z.union([z.string(), z.number(), z.boolean()]).optional().catch(undefined),
+});
+
+export const worklogCalendarRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/worklog-assistant/calendar",
+  validateSearch: worklogCalendarSearch,
+  beforeLoad: requireWorklog,
+  component: WorklogCalendarPage,
+});
+
+export const worklogAssistantRoutes = [worklogHomeRoute, worklogDayRoute, worklogCalendarRoute, worklogJiraSettingsRoute];

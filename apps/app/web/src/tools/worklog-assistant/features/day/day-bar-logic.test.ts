@@ -12,6 +12,7 @@ describe("AC-3, AC-4 thanh ngày khi biết kết quả (ready/empty)", () => {
       next: { enabled: false },
       today: { enabled: false },
       picker: { enabled: true, value: TODAY, max: TODAY },
+      calendarMonth: "2026-12",
     });
   });
   it("ngày trước hôm nay: ba nút bật, aria-label đầy đủ", () => {
@@ -22,6 +23,7 @@ describe("AC-3, AC-4 thanh ngày khi biết kết quả (ready/empty)", () => {
       next: { enabled: true, date: "2026-12-02", ariaLabel: "Ngày sau: Thứ Tư, 02/12/2026" },
       today: { enabled: true },
       picker: { enabled: true, value: "2026-12-01", max: TODAY },
+      calendarMonth: "2026-12",
     });
   });
   it("hôm nay theo server dù URL có ?date= trùng hôm nay; nửa đêm VN đổi today", () => {
@@ -62,6 +64,7 @@ describe("AC-10 thanh ngày khi chưa biết kết quả (đang đọc, lỗi 42
       next: { enabled: true, date: "2026-12-11", ariaLabel: "Ngày sau: Thứ Sáu, 11/12/2026" },
       today: { enabled: true },
       picker: { enabled: true, value: "2026-12-10" },
+      calendarMonth: "2026-12",
     });
   });
   it("đang đọc lần đầu: mọi điều khiển vô hiệu", () => {
@@ -79,6 +82,16 @@ describe("AC-10 thanh ngày khi chưa biết kết quả (đang đọc, lỗi 42
       today: { enabled: true },
       picker: { enabled: true, value: "" },
     });
+  });
+});
+
+describe("091 UI-2 link \"Xem lịch\": tháng của ngày đang xem", () => {
+  it("ngày của kết quả thắng ?date=; chỉ có ?date= hợp lệ thì dùng nó; không biết ngày thì vắng", () => {
+    expect(dayBar({ urlDate: undefined, known: { date: TODAY, today: TODAY }, reading: true }).calendarMonth).toBe("2026-12");
+    expect(dayBar({ urlDate: "2026-11-30", known: { date: "2026-11-30", today: TODAY }, reading: false }).calendarMonth).toBe("2026-11");
+    expect(dayBar({ urlDate: "2027-01-04", known: null, reading: true }).calendarMonth).toBe("2027-01");
+    expect(dayBar({ urlDate: undefined, known: null, reading: false }).calendarMonth).toBeUndefined();
+    expect(dayBar({ urlDate: "2026-02-30", known: null, reading: false }).calendarMonth).toBeUndefined();
   });
 });
 

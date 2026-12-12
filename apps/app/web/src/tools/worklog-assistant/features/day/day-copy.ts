@@ -10,6 +10,8 @@ export const copy = {
   picker: "Chọn ngày",
   barGroup: "Chọn ngày xem worklog",
   tzNote: "Ngày tính theo giờ Việt Nam (UTC+7).",
+  /** Link tới trang Lịch worklog (091 UI-2). */
+  calendarLink: "Xem lịch",
   total: (duration: string) => `Tổng: ${duration}`,
   readAt: (hm: string) => `Cập nhật lúc ${hm}`,
   refresh: "Làm mới",

@@ -1,6 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconChevronLeft, IconChevronRight } from "../../../../shared/ui/Icons.tsx";
+import { IconCalendar, IconChevronLeft, IconChevronRight } from "../../../../shared/ui/Icons.tsx";
 import { MIN_DAY } from "./day-logic.ts";
 import { pickedDay, type DayBarView } from "./day-bar-logic.ts";
 import { copy } from "./day-copy.ts";
@@ -14,23 +15,37 @@ interface DayBarProps {
   readonly onGo: (day: string | null) => void;
 }
 
-/** Thanh ngày (090 UI-1): nhãn ngày (h2) + "Hôm nay", nút ngày trước/sau/hôm nay, ô chọn ngày, câu múi giờ. Luật bật/tắt: `dayBar`. */
+/**
+ * Thanh ngày (090 UI-1): nhãn ngày (h2) + "Hôm nay", nút ngày trước/sau/hôm nay, ô chọn ngày, câu múi giờ. Luật bật/tắt: `dayBar`.
+ * 091 UI-2: link "Xem lịch" cùng hàng, ngoài h2 (luôn bật, kể cả lúc đang đọc), tới tháng của ngày đang xem.
+ */
 export function DayBar({ bar, labelId, onGo }: DayBarProps) {
   const pickerId = useId();
   const { prev, next } = bar;
   return (
     <div className={styles.bar} data-testid="worklog-day-bar">
-      <h2 className={`${styles.label} t-title-section`} id={labelId} data-testid="worklog-day-label">
-        <span>{bar.label}</span>
-        {bar.isToday ? (
-          <>
-            {" "}
-            <span className={styles.todayMark} data-testid="worklog-day-today-mark">
-              {copy.today}
-            </span>
-          </>
-        ) : null}
-      </h2>
+      <div className={styles.head}>
+        <h2 className={`${styles.label} t-title-section`} id={labelId} data-testid="worklog-day-label">
+          <span>{bar.label}</span>
+          {bar.isToday ? (
+            <>
+              {" "}
+              <span className={styles.todayMark} data-testid="worklog-day-today-mark">
+                {copy.today}
+              </span>
+            </>
+          ) : null}
+        </h2>
+        <Link
+          to="/worklog-assistant/calendar"
+          search={bar.calendarMonth === undefined ? {} : { month: bar.calendarMonth }}
+          className={`${styles.calendarLink} t-ui`}
+          data-testid="worklog-day-calendar-link"
+        >
+          <IconCalendar />
+          {copy.calendarLink}
+        </Link>
+      </div>
       <div className={styles.controls} role="group" aria-label={copy.barGroup}>
         <Button
           variant="secondary"
