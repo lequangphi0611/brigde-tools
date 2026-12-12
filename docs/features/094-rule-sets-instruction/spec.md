@@ -387,3 +387,5 @@ Mỗi câu có **mặc định đề xuất** (phương án đơn giản, an to�
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 12 AC (6 e2e + 6 unit), Cần UI có, 9 câu hỏi mở có mặc định; migration mới `0024`; ADR-0045 thêm "Bổ sung 094 (Proposed)", UL, `logging-rules.md`. Ràng buộc chính: hợp đồng `GET`/`PUT /rules` bị e2e 093 đóng băng → giữ nguyên hình dạng, nhắm bộ đang dùng, route mới `/rule-sets` |
 | GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 9 câu hỏi mở (một story; `/rules` giữ nguyên hình dạng, nhắm bộ đang dùng; instruction 0–4000 ký tự; xoá mềm, phiên bản vẫn đọc được; tối đa 10 bộ, tên không trùng; hỏi trước khi đổi bộ khi còn thay đổi chưa lưu; bộ mới trống, không tự thành bộ đang dùng). |
+| 2 Design | 2026-12-12 | designer: canvas https://claude.ai/artifact/RRmSK4SekgLkw1gy1bxzVH (11 artboard), mục UI trong spec; 13 điểm làm rõ, 7 phần thêm ngoài AC; không đổi API; giữ nguyên phần tử, copy, testid của 093 |
+| GATE 2 | 2026-12-12 | orchestrator duyệt theo quyền uỷ: nhận cả 13 điểm làm rõ và 7 phần thêm (thêm testid `worklog-rules-set-delete-hint`, `worklog-rules-sets-full`). |
