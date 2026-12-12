@@ -21,6 +21,8 @@ import { MAX_REFERENCE_PATTERN_LENGTH } from "../contexts/logging-rules/domain/r
 import type { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
 import type { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
 import type { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
+import type { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
+import type { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
@@ -55,6 +57,9 @@ export interface WorklogAssistantApiDeps {
   readonly getChat: GetChat;
   readonly startNewChat: StartNewChat;
   readonly sendChatMessage: SendChatMessage;
+  /** 096: kiểm trước và log hàng loạt nháp của chính người gọi lên Jira. */
+  readonly previewLogBatch: PreviewLogBatch;
+  readonly logDraftBatch: LogDraftBatch;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
@@ -168,6 +173,20 @@ export const MAX_EMPTY_BODY_BYTES = 1024;
 export const MAX_DRAFT_DAY_BODY_BYTES = 1024 + MAX_RAW_DRAFT_ENTRIES * (200 + 6 * (MAX_RAW_DRAFT_TICKET + MAX_RAW_DRAFT_WORK_REF + MAX_RAW_DRAFT_DESCRIPTION));
 /** Tham số query duy nhất của `GET /drafts` (095 D-11): `date`, đúng một lần. */
 const DRAFT_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
+/** Tham số query duy nhất của `GET /log-batch/preview` (096 D-12): `dates`, một lần, các ngày cách nhau dấu phẩy. */
+const LOG_BATCH_PREVIEW_QUERY_KEYS: ReadonlySet<string> = new Set(["dates"]);
+/** Trần thô ở HTTP (096 D-12): đủ rộng để use case trả mã nghiệp vụ (`invalid_date` khi > 31 ngày, `too_many_lines` khi > 30 dòng). */
+const MAX_RAW_LOG_BATCH_DAYS = 100;
+const MAX_RAW_LOG_BATCH_ENTRY_IDS = 1000;
+/** Thân `POST /log-batch` (096 D-12): strict ở mọi tầng; kiểm nghiệp vụ (ngày, phiên bản, id) ở `LogDraftBatch`. */
+const logBatchBodySchema = z
+  .object({
+    days: z.array(z.object({ date: z.string().max(100), version: z.number() }).strict()).max(MAX_RAW_LOG_BATCH_DAYS),
+    entryIds: z.array(z.number()).max(MAX_RAW_LOG_BATCH_ENTRY_IDS),
+  })
+  .strict();
+/** Trần byte của thân `POST /log-batch`: 100 ngày × ~150 byte + 1000 id × ~25 byte + dư. */
+export const MAX_LOG_BATCH_BODY_BYTES = 1024 + MAX_RAW_LOG_BATCH_DAYS * 150 + MAX_RAW_LOG_BATCH_ENTRY_IDS * 25;
 
 /** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). Hình dạng đóng băng bởi e2e 093: không instruction, không tên (094 D-6). */
 function ruleSetDtoOf(snapshot: RuleSetSnapshot) {
@@ -539,6 +558,58 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
         return c.json({ error: outcome.error }, 409);
       default:
         return c.json({ error: outcome.error, current: outcome.current }, 409);
+    }
+  });
+
+  // 096 D-12: xem trước một lô (kiểm dòng + đọc ticket trên Jira); không bị cổng một lô chặn. Signal huỷ các lần đọc còn lại.
+  api.route("GET", `${base}/log-batch/preview`, { tool, access: "read" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const query = c.req.queries();
+    const keys = Object.keys(query);
+    const raw = query["dates"]?.[0];
+    if (raw === undefined || keys.some((k) => !LOG_BATCH_PREVIEW_QUERY_KEYS.has(k) || (query[k]?.length ?? 0) !== 1)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.previewLogBatch.preview(actorOf(c), raw.split(","), { signal: c.req.raw.signal });
+    if (outcome.ok) return c.json(outcome.preview);
+    switch (outcome.error) {
+      case "invalid_date":
+        return c.json({ error: outcome.error }, 400);
+      case "jira_url_not_set":
+      case "not_connected":
+      case "needs_reentry":
+        return c.json({ error: outcome.error }, 409);
+      case "too_many_tickets":
+        return c.json({ error: outcome.error, max: outcome.max }, 422);
+      default:
+        return c.json({ error: outcome.error, check: outcome.check }, 422);
+    }
+  });
+
+  // 096 D-9, D-12: log lô lên Jira. `self`: ghi bằng PAT của chính người gọi. Không truyền signal: lô đã bắt đầu ghi thì chạy hết
+  // (trong hạn) để nháp và bản ghi đã log khớp Jira, kể cả khi trình duyệt đóng kết nối.
+  api.route("POST", `${base}/log-batch`, { tool, access: "self", maxBodyBytes: MAX_LOG_BATCH_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, logBatchBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.logDraftBatch.log(actorOf(c), body);
+    if (outcome.ok) return c.json(outcome.result);
+    switch (outcome.error) {
+      case "invalid_input":
+      case "invalid_date":
+        return c.json({ error: outcome.error }, 400);
+      case "batch_in_progress":
+      case "jira_url_not_set":
+      case "not_connected":
+        return c.json({ error: outcome.error }, 409);
+      case "needs_reentry":
+        return c.json({ error: outcome.error, ...(outcome.reason !== undefined ? { reason: outcome.reason } : {}) }, 409);
+      case "draft_changed":
+        return c.json({ error: outcome.error, dates: outcome.dates }, 409);
+      case "too_many_lines":
+        return c.json({ error: outcome.error, max: outcome.max }, 422);
+      case "lines_blocked":
+        return c.json({ error: outcome.error, entryIds: outcome.entryIds }, 422);
+      default:
+        return c.json({ error: outcome.error, check: outcome.check }, 422);
     }
   });
 }

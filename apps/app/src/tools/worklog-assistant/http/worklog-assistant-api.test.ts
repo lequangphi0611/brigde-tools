@@ -33,10 +33,15 @@ import { SendChatMessage } from "../contexts/worklog/application/send-chat-messa
 import { AnswerQuestion } from "../contexts/worklog/application/answer-question.ts";
 import { SqliteChatRepository } from "../contexts/worklog/infrastructure/sqlite-chat-repository.ts";
 import { SqliteDraftRepository } from "../contexts/worklog/infrastructure/sqlite-draft-repository.ts";
+import { LogBatchGate } from "../contexts/worklog/application/log-batch-gate.ts";
+import { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
+import { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
+import { SqliteLoggedWorklogRepository } from "../contexts/worklog/infrastructure/sqlite-logged-worklog-repository.ts";
 import {
   MAX_CHAT_MESSAGE_BODY_BYTES,
   MAX_DRAFT_DAY_BODY_BYTES,
   MAX_EMPTY_BODY_BYTES,
+  MAX_LOG_BATCH_BODY_BYTES,
   MAX_RAW_CHAT_TEXT,
   MAX_RAW_DRAFT_DESCRIPTION,
   MAX_RAW_DRAFT_ENTRIES,
@@ -65,6 +70,8 @@ let actor: number;
 let signals: Array<{ topics: readonly string[]; userId?: number }>;
 /** (095) AI soạn nháp giả: trạng thái key + hàng đợi kết quả; đếm số lần gọi. */
 const draftAi = { status: "ready" as ReturnType<DraftAssistantAi["status"]>, steps: [] as DraftAiCall[], calls: 0 };
+/** (096) Cổng một lô dùng chung cho lô log, lưu nháp và chat (như composition root). */
+let gate: LogBatchGate;
 
 function build(cipher?: SecretCipher) {
   app = new Hono();
@@ -104,6 +111,8 @@ function build(cipher?: SecretCipher) {
       return draftAi.steps.shift() ?? { ok: false, reason: "failed" };
     },
   };
+  gate = new LogBatchGate();
+  const logged = new SqliteLoggedWorklogRepository(fx.db);
   const api = createApiRouter(app);
   registerWorklogAssistantApi(
     api,
@@ -130,7 +139,7 @@ function build(cipher?: SecretCipher) {
       activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork }),
       deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
       getDraftDay: new GetDraftDay({ drafts, unitOfWork, clock: fx.clock }),
-      saveDraftDay: new SaveDraftDay({ drafts, rules: noRules, unitOfWork, clock: fx.clock }),
+      saveDraftDay: new SaveDraftDay({ drafts, rules: noRules, unitOfWork, clock: fx.clock, batchGate: gate }),
       getChat: new GetChat({ chats, unitOfWork, clock: fx.clock, ai, rules: noRules }),
       startNewChat: new StartNewChat({ chats, unitOfWork, clock: fx.clock }),
       sendChatMessage: new SendChatMessage({
@@ -144,7 +153,10 @@ function build(cipher?: SecretCipher) {
         clock: fx.clock,
         log,
         elapsedMs: () => 0,
+        batchGate: gate,
       }),
+      previewLogBatch: new PreviewLogBatch({ credentials, gateway: jira, drafts, rules: noRules, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, logged, rules: noRules, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
     },
     () => actor,
   );
@@ -158,7 +170,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("hai mươi chín route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11, metadata đúng", () => {
+  it("ba mươi mốt route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12, metadata đúng", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -189,6 +201,8 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "POST", path: "/api/worklog-assistant/chat/new", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/drafts", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/drafts/:date", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_DRAFT_DAY_BODY_BYTES },
+      { method: "GET", path: "/api/worklog-assistant/log-batch/preview", tool: "worklog-assistant", access: "read" },
+      { method: "POST", path: "/api/worklog-assistant/log-batch", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_LOG_BATCH_BODY_BYTES },
     ]);
   });
 
@@ -1396,5 +1410,121 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     actor = 43;
     expect(await reply(await call("GET", `/drafts?date=${d}`))).toEqual([200, { date: d, today: d, version: 0, entries: [] }]);
     expect(((await (await call("GET", "/chat")).json()) as { messages: unknown[] }).messages).toEqual([]);
+  });
+});
+
+describe("096 D-12 GET /log-batch/preview, POST /log-batch (AC-14)", () => {
+  const D = "2026-12-11";
+  const SECRET = [T_MAI, T_AN, "0123456789abcdef", J_MAI.key, J_MAI.name, J_MAI.displayName, "aiOrigin"];
+  const connectMai = async () => {
+    seed();
+    as(7);
+    expect((await send("PUT", "/connection", { token: T_MAI }))[0]).toBe(200);
+    fx.clock.set("2026-12-11T03:00:00Z");
+    jira.setWorklogs(T_MAI, { issues: [{ key: "SM-1", summary: "Sao Mai dev", worklogs: [] }, { key: "SM-2", summary: "Sao Mai họp", worklogs: [] }] });
+    lines.length = 0;
+  };
+  const entry = (over: Record<string, unknown> = {}) => ({ id: null, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form", ...over });
+  const putDraft = async (entries: unknown[]) => {
+    const [status, body] = await reply(await call("PUT", `/drafts/${D}`, { baseVersion: 0, entries }));
+    expect(status).toBe(200);
+    return (body as { entries: Array<{ id: number }> }).entries.map((e) => e.id);
+  };
+  const go = async (method: string, path: string, body?: unknown) => {
+    const res = await call(method, path, body);
+    const text = await res.text();
+    for (const x of SECRET) expect(text, `${method} ${path} chứa ${x}`).not.toContain(x);
+    expect(res.headers.get("cache-control"), `${method} ${path} no-store`).toBe("no-store");
+    return [res.status, JSON.parse(text)] as const;
+  };
+
+  it("preview: 200 DTO (không myself, không ghi); query thiếu/lạ/lặp → invalid_input; ngày tương lai → invalid_date; chưa kết nối → 409", async () => {
+    fx.clock.set("2026-12-11T03:00:00Z");
+    expect(await go("GET", `/log-batch/preview?dates=${D}`)).toEqual([409, { error: "jira_url_not_set" }]);
+    await connectMai();
+    const ids = await putDraft([entry(), entry({ logTicket: "SM-2", durationMinutes: 60, description: "Họp" })]);
+    const [status, body] = await go("GET", `/log-batch/preview?dates=${D}`);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ today: D, days: [{ date: D, version: 1 }], lines: [{ entryId: ids[0], blocks: [] }, { entryId: ids[1], blocks: [] }] });
+    expect(jira.stats()).toMatchObject({ myselfCalls: 1, issueReads: 2, worklogWrites: 0 });
+    for (const q of ["", "?dates=", "?x=1", `?dates=${D}&x=1`, `?dates=${D}&dates=${D}`]) {
+      expect(await go("GET", `/log-batch/preview${q}`), q).toEqual(q === "?dates=" ? [400, { error: "invalid_date" }] : [400, { error: "invalid_input" }]);
+    }
+    expect(await go("GET", "/log-batch/preview?dates=2026-12-12")).toEqual([400, { error: "invalid_date" }]);
+    expect(await go("GET", `/log-batch/preview?dates=${D},${D}`)).toEqual([400, { error: "invalid_date" }]);
+    as(8);
+    expect(await go("GET", `/log-batch/preview?dates=${D}`)).toEqual([409, { error: "not_connected" }]);
+    as(7);
+    jira.setIssueRead(T_MAI, { key: "SM-1", unreachable: "refused" });
+    expect(await go("GET", `/log-batch/preview?dates=${D}`)).toEqual([422, { error: "jira_check_failed", check: { kind: "unreachable", reason: "refused" } }]);
+  });
+
+  it("POST: 200 LogBatchResultDto; nháp trống, version tăng; gửi lại → 409 draft_changed; không Content-Type JSON → 415; thân sai/quá trần → invalid_input", async () => {
+    await connectMai();
+    const ids = await putDraft([entry(), entry({ logTicket: "SM-2", durationMinutes: 60, description: "Họp" })]);
+    const body = { days: [{ date: D, version: 1 }], entryIds: ids };
+    const [status, result] = await go("POST", "/log-batch", body);
+    expect(status).toBe(200);
+    expect(result).toEqual({
+      results: [
+        { entryId: ids[0], date: D, logTicket: "SM-1", status: "logged", worklogId: "700001", issueUrl: `${URL_A}/browse/SM-1` },
+        { entryId: ids[1], date: D, logTicket: "SM-2", status: "logged", worklogId: "700002", issueUrl: `${URL_A}/browse/SM-2` },
+      ],
+      stopped: null,
+      days: [{ date: D, version: 2 }],
+    });
+    expect(await reply(await call("GET", `/drafts?date=${D}`))).toEqual([200, { date: D, today: D, version: 2, entries: [] }]);
+    expect(await go("POST", "/log-batch", body)).toEqual([409, { error: "draft_changed", dates: [D] }]);
+    expect(jira.stats()).toMatchObject({ myselfCalls: 2, worklogWrites: 2, issueReads: 0 });
+    expect((await app.request(`${API}/log-batch`, { method: "POST", body: JSON.stringify(body) })).status).toBe(415);
+    for (const bad of [
+      "{",
+      {},
+      { days: [] },
+      { days: [{ date: D, version: 1 }], entryIds: [1], userId: 7 },
+      { days: [{ date: D, version: 1, x: 1 }], entryIds: [1] },
+      { days: [{ date: D, version: "1" }], entryIds: [1] },
+      { days: [{ date: D, version: 1 }], entryIds: ["1"] },
+      { days: [{ date: D, version: 1 }], entryIds: [] },
+      { days: [{ date: D, version: 1 }], entryIds: [1, 1] },
+      { days: [{ date: D, version: 1 }], entryIds: Array.from({ length: 1001 }, (_, i) => i + 1) },
+      { days: [{ date: D, version: 1 }], entryIds: [1], pad: "y".repeat(MAX_LOG_BATCH_BODY_BYTES) },
+    ]) {
+      expect(await reply(await call("POST", "/log-batch", bad))).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(jira.stats().worklogWrites).toBe(2);
+  });
+
+  it("POST: mã lỗi và status (invalid_date, too_many_lines, lines_blocked, draft_changed, not_connected, needs_reentry, identity_check_failed, batch_in_progress)", async () => {
+    fx.clock.set("2026-12-11T03:00:00Z");
+    expect(await go("POST", "/log-batch", { days: [{ date: D, version: 0 }], entryIds: [1] })).toEqual([409, { error: "jira_url_not_set" }]);
+    await connectMai();
+    const ids = await putDraft([entry(), entry({ logTicket: null })]);
+    const day = [{ date: D, version: 1 }];
+    expect(await go("POST", "/log-batch", { days: [{ date: "2026-12-12", version: 0 }], entryIds: [1] })).toEqual([400, { error: "invalid_date" }]);
+    expect(await go("POST", "/log-batch", { days: day, entryIds: Array.from({ length: 31 }, (_, i) => i + 1) })).toEqual([422, { error: "too_many_lines", max: 30 }]);
+    expect(await go("POST", "/log-batch", { days: day, entryIds: ids })).toEqual([422, { error: "lines_blocked", entryIds: [ids[1]] }]);
+    expect(await go("POST", "/log-batch", { days: [{ date: D, version: 0 }], entryIds: ids })).toEqual([409, { error: "draft_changed", dates: [D] }]);
+    as(8);
+    expect(await go("POST", "/log-batch", { days: [{ date: D, version: 0 }], entryIds: [ids[0]] })).toEqual([409, { error: "not_connected" }]);
+    as(7);
+    gate.tryEnter(7);
+    expect(await go("POST", "/log-batch", { days: day, entryIds: [ids[0]] })).toEqual([409, { error: "batch_in_progress" }]);
+    expect(await go("PUT", `/drafts/${D}`, { baseVersion: 1, entries: [] })).toEqual([409, { error: "batch_in_progress" }]);
+    gate.leave(7);
+    jira.setMyself(T_MAI, { unreachable: "refused" });
+    expect(await go("POST", "/log-batch", { days: day, entryIds: [ids[0]] })).toEqual([422, { error: "identity_check_failed", check: { kind: "unreachable", reason: "refused" } }]);
+    jira.setMyself(T_MAI, { user: { key: "khac.k", name: "khac" } });
+    expect(await go("POST", "/log-batch", { days: day, entryIds: [ids[0]] })).toEqual([409, { error: "needs_reentry", reason: "identity_changed" }]);
+    expect(await go("POST", "/log-batch", { days: day, entryIds: [ids[0]] })).toEqual([409, { error: "needs_reentry" }]);
+    expect(jira.stats().worklogWrites).toBe(0);
+  });
+
+  it("POST /chat/messages: lượt operations khi cổng chạy → 409 batch_in_progress, không lưu", async () => {
+    gate.tryEnter(42);
+    const today = new Date(fx.clock.now().getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+    draftAi.steps.push({ ok: true, model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: today, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "x" } }] } });
+    expect(await reply(await call("POST", "/chat/messages", { text: "sửa form", boardDate: today }))).toEqual([409, { error: "batch_in_progress" }]);
+    expect(await reply(await call("GET", `/drafts?date=${today}`))).toMatchObject([200, { version: 0, entries: [] }]);
   });
 });

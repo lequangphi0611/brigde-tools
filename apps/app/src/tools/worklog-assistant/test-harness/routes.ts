@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { JIRA_UNREACHABLE_REASONS, JIRA_WORKLOG_LIMITS } from "../shared/ports/jira-gateway.port.ts";
-import type { FakeJiraGateway } from "./fake-jira-gateway.ts";
+import type { FakeJiraGateway, FakeJiraWriteStep } from "./fake-jira-gateway.ts";
 import type { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
 import { WORKLOG_AI_FAIL_REASONS, type WorklogAiScript, type WorklogAiStep } from "./worklog-ai-script.ts";
 
@@ -13,6 +13,8 @@ export interface WorklogAssistantHarnessDeps {
   readonly shortDays: { forgetAll(): void };
   /** (095) Kịch bản AI soạn nháp của `FakeAiProvider` + số lần gọi + model của lần gọi cuối. */
   readonly ai: WorklogAiScript;
+  /** (096) `LogBatchGate` của app fake: `/reset` làm rỗng (không lô nào được coi là đang chạy). */
+  readonly logBatchGate: { clear(): void };
 }
 
 export interface WorklogAssistantHarness {
@@ -24,7 +26,9 @@ export interface WorklogAssistantHarness {
    * liên kết và PAT (`worklog_jira_link`, `worklog_jira_pat`), ngày nghỉ (`worklog_day_off`, 091) và giờ nhắc (`worklog_reminder_time`,
    * 092) bị xoá cùng mọi bảng (`clearAllTables`). (092) Tự đếm tắt, `refreshes = 0`, mọi bản đếm ngày thiếu trong bộ nhớ bị xoá, kết quả
    * của lần làm mới đang chạy dở bị bỏ (không ghi, không tăng `refreshes`). (095) Kịch bản AI rỗng, `calls = 0`, `lastModel = null`;
-   * nháp và chat (`worklog_draft_*`, `worklog_chat_*`) bị xoá cùng mọi bảng.
+   * nháp và chat (`worklog_draft_*`, `worklog_chat_*`) bị xoá cùng mọi bảng. (096) Tập ticket thêm, kịch bản đọc issue và ghi worklog,
+   * bản ghi lần ghi rỗng; `issueReads = 0`, `worklogWrites = 0`, id worklog tạo về `700001`; `LogBatchGate` rỗng; lô và worklog đã log
+   * (`worklog_log_batch`, `worklog_logged_entry`) bị xoá cùng mọi bảng.
    */
   reset(): void;
 }
@@ -75,6 +79,63 @@ const worklogsSchema = z.union([
   z.object({ token: TOKEN, limit: z.enum(JIRA_WORKLOG_LIMITS) }).strict(),
 ]);
 
+const ISSUE_KEY = z.string().min(1).max(255);
+/** Thân `POST /jira/issues` (096 Harness 1): thêm ticket vào tập của token, hoặc kịch bản `readIssue` cho một khoá. Strict, đúng một dạng. */
+const issuesSchema = z.union([
+  z.object({ token: TOKEN, issues: z.array(z.object({ key: ISSUE_KEY, summary: z.string().max(255).optional() }).strict()).max(100) }).strict(),
+  z
+    .object({
+      token: TOKEN,
+      script: z.union([
+        z.object({ key: ISSUE_KEY, status: z.number().int().min(400).max(599) }).strict(),
+        z.object({ key: ISSUE_KEY, redirect: z.number().int().min(300).max(399) }).strict(),
+        z.object({ key: ISSUE_KEY, notJira: z.literal(true) }).strict(),
+        z.object({ key: ISSUE_KEY, unreachable: z.enum(JIRA_UNREACHABLE_REASONS) }).strict(),
+      ]),
+    })
+    .strict(),
+]);
+/** Một bước ghi worklog (096 Harness 3): strict, đúng một dạng. */
+const writeStepSchema = z.union([
+  z
+    .object({
+      ok: z.literal(true),
+      startedOverride: z.string().min(1).max(64).optional(),
+      authorOverride: z.object({ key: z.string().min(1).max(255), name: z.string().min(1).max(255) }).strict().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      status: z.number().int().min(400).max(599),
+      errorMessages: z.array(z.string().max(2000)).max(20).optional(),
+      errors: z.record(z.string().max(255), z.string().max(2000)).optional(),
+    })
+    .strict(),
+  z.object({ unreachable: z.enum(JIRA_UNREACHABLE_REASONS) }).strict(),
+  z.object({ notJira: z.literal(true) }).strict(),
+  z.object({ redirect: z.number().int().min(300).max(399) }).strict(),
+]);
+const writesSchema = z.object({ token: TOKEN, steps: z.array(writeStepSchema).max(100), perIssue: z.record(ISSUE_KEY, writeStepSchema).optional() }).strict();
+
+/** Bỏ khoá `undefined` (exactOptionalPropertyTypes): bước như harness nhận, không thêm trường. */
+function writeStepOf(step: z.infer<typeof writeStepSchema>): FakeJiraWriteStep {
+  if ("ok" in step) {
+    return {
+      ok: true,
+      ...(step.startedOverride !== undefined ? { startedOverride: step.startedOverride } : {}),
+      ...(step.authorOverride !== undefined ? { authorOverride: step.authorOverride } : {}),
+    };
+  }
+  if ("status" in step) {
+    return {
+      status: step.status,
+      ...(step.errorMessages !== undefined ? { errorMessages: step.errorMessages } : {}),
+      ...(step.errors !== undefined ? { errors: step.errors } : {}),
+    };
+  }
+  return step;
+}
+
 /** Một bước kịch bản AI (095 D-10): đúng một khoá, `output` bất kỳ (kể cả `null`) hoặc `fail` trong danh sách. */
 const aiStepSchema = z.union([z.object({ output: z.unknown() }).strict(), z.object({ fail: z.enum(WORKLOG_AI_FAIL_REASONS) }).strict()]);
 const aiScriptSchema = z.object({ steps: z.array(aiStepSchema).max(100) }).strict();
@@ -101,8 +162,12 @@ const reminderSchema = z.object({ autoRefresh: z.boolean() }).strict();
  * Route `/__test__` của Worklog Assistant (088 D-4; hợp đồng ở `docs/architecture/testing-harness.md`). Chỉ lắp ở nhánh fake.
  * - `POST /jira`: đặt kịch bản `FakeJiraGateway` (strict; sai → `400 { error: "invalid_body" }`, kịch bản cũ giữ). Không xoá bộ đếm,
  *   không phát tín hiệu đẩy.
- * - `GET /jira`: `{ calls, myselfCalls, worklogReads }` (không URL, không token); `calls` chỉ đếm `checkServer`; `worklogReads` đếm mọi
- *   lần `listWorklogs` (090).
+ * - `GET /jira`: `{ calls, myselfCalls, worklogReads, issueReads, worklogWrites }` (không URL, không token); `calls` chỉ đếm
+ *   `checkServer`; `worklogReads` đếm mọi lần `listWorklogs` (090); `issueReads` / `worklogWrites` đếm mọi lần `readIssue` / `addWorklog` (096).
+ * - (096 Harness 1) `POST /jira/issues`: `{ token, issues }` thêm ticket vào tập của token (bỏ kịch bản đọc của khoá đó) hoặc
+ *   `{ token, script }` đặt kịch bản `readIssue` cho một khoá. Strict; sai → `400 { error: "invalid_body" }`.
+ * - (096 Harness 3) `POST /jira/writes { token, steps, perIssue? }`: thay toàn bộ kịch bản ghi của token. Strict; sai → `400`.
+ * - (096 Harness 4) `GET /jira/writes` → `{ writes: [{ issueKey, body, query, asKey }] }`, mọi lần `addWorklog` từ lần reset gần nhất.
  * - (089 D-9) `POST /jira/myself`: đặt (thay) phản hồi `myself` cho một token (strict; sai → `400 { error: "invalid_body" }`, bảng giữ
  *   nguyên). Token chưa có trong bảng → `unauthorized`. Không xoá bộ đếm, không phát tín hiệu đẩy.
  * - (090 D-10) `POST /jira/worklogs`: đặt (thay) dữ liệu/kịch bản worklog của một token (strict; sai → `400 { error: "invalid_body" }`,
@@ -155,6 +220,25 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
     return c.json({ ok: true });
   });
   routes.get("/jira", (c) => c.json(deps.jira.stats()));
+  routes.post("/jira/issues", async (c) => {
+    const body = issuesSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_body" }, 400);
+    const d = body.data;
+    if ("issues" in d) deps.jira.addIssues(d.token, d.issues.map(({ key, summary }) => ({ key, ...(summary !== undefined ? { summary } : {}) })));
+    else deps.jira.setIssueRead(d.token, d.script);
+    return c.json({ ok: true });
+  });
+  routes.post("/jira/writes", async (c) => {
+    const body = writesSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_body" }, 400);
+    const { token, steps, perIssue } = body.data;
+    deps.jira.setWrites(token, {
+      steps: steps.map(writeStepOf),
+      ...(perIssue !== undefined ? { perIssue: Object.fromEntries(Object.entries(perIssue).map(([k, v]) => [k, writeStepOf(v)])) } : {}),
+    });
+    return c.json({ ok: true });
+  });
+  routes.get("/jira/writes", (c) => c.json({ writes: deps.jira.writes() }));
   routes.post("/reminder", async (c) => {
     const body = reminderSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_body" }, 400);
@@ -176,6 +260,7 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
       deps.reminder.reset();
       deps.shortDays.forgetAll();
       deps.ai.reset();
+      deps.logBatchGate.clear();
     },
   };
 }

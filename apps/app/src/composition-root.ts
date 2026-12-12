@@ -95,6 +95,10 @@ import type { DraftAiFailureReason, DraftAssistantAi } from "./tools/worklog-ass
 import { GetChat, StartNewChat } from "./tools/worklog-assistant/contexts/worklog/application/chat-thread.ts";
 import { GetDraftDay, SaveDraftDay } from "./tools/worklog-assistant/contexts/worklog/application/save-draft-day.ts";
 import { SendChatMessage } from "./tools/worklog-assistant/contexts/worklog/application/send-chat-message.ts";
+import { LogBatchGate } from "./tools/worklog-assistant/contexts/worklog/application/log-batch-gate.ts";
+import { PreviewLogBatch } from "./tools/worklog-assistant/contexts/worklog/application/preview-log-batch.ts";
+import { LogDraftBatch } from "./tools/worklog-assistant/contexts/worklog/application/log-draft-batch.ts";
+import { SqliteLoggedWorklogRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-logged-worklog-repository.ts";
 import { SqliteChatRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-chat-repository.ts";
 import { SqliteDraftRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-draft-repository.ts";
 import { WorklogAiScript } from "./tools/worklog-assistant/test-harness/worklog-ai-script.ts";
@@ -323,7 +327,7 @@ export interface Deps extends TranslatorApiDeps {
     /** Chế độ mạng giả (032, D-7): đổi allowlist + địa chỉ chia sẻ, không đổi bind. */
     network: HarnessNetwork;
     /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`; (092) công tắc tự đếm + bản đếm ngày thiếu: `/__test__/worklog-assistant/reminder`. */
-    worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript };
+    worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate };
   };
 }
 
@@ -503,7 +507,7 @@ function wireWorklogAssistant(w: {
   onRefreshed?: () => void;
   /** (095) Gọi AI soạn nháp bằng key cá nhân: `draftAssistantAiOf` với provider thật hay `FakeAiProvider` theo kịch bản harness. */
   draftAi: DraftAssistantAi;
-}): { api: WorklogAssistantApiDeps; shortDays: ShortDayTracker } {
+}): { api: WorklogAssistantApiDeps; shortDays: ShortDayTracker; logBatchGate: LogBatchGate } {
   const listAccounts = new ListAccounts({ accounts: w.accounts, sessions: w.sessions, clock: w.clock });
   const accountNames: AppAccountNames = {
     usernamesOf: (ids) => {
@@ -541,6 +545,9 @@ function wireWorklogAssistant(w: {
   const activeRuleSet = activeRuleSetReaderOf(new ReadRuleSetSnapshot({ repository: ruleSets }));
   const drafts = new SqliteDraftRepository(w.storage);
   const chats = new SqliteChatRepository(w.storage);
+  // 096 (D-8): một cổng một lô mỗi người trong tiến trình, dùng chung cho lô log, lưu nháp và bước áp thao tác của chat.
+  const logBatchGate = new LogBatchGate();
+  const logged = new SqliteLoggedWorklogRepository(w.storage);
   const api: WorklogAssistantApiDeps = {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
     setJiraBaseUrl: new SetJiraBaseUrl({ settings: w.settings, log: w.log }),
@@ -564,16 +571,20 @@ function wireWorklogAssistant(w: {
     activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
     getDraftDay: new GetDraftDay({ drafts, unitOfWork: w.unitOfWork, clock: w.clock }),
-    saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock }),
+    saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     getChat: new GetChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock, ai: w.draftAi, rules: activeRuleSet }),
     startNewChat: new StartNewChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock }),
     sendChatMessage: new SendChatMessage({
-      drafts, chats, rules: activeRuleSet, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+      drafts, chats, rules: activeRuleSet, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, batchGate: logBatchGate,
       // 101: câu hỏi trong chat đọc Jira qua ReadMyWorklogs.range, ngày nghỉ và bộ rule đang dùng của chính người hỏi.
       answerQuestion: new AnswerQuestion({ rules: activeRuleSet, worklogs: readMyWorklogs, dayOffs, clock: w.clock }),
     }),
+    previewLogBatch: new PreviewLogBatch({ credentials, gateway: w.jira, drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log }),
+    logDraftBatch: new LogDraftBatch({
+      credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, gate: logBatchGate, shortDays: tracker, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+    }),
   };
-  return { api, shortDays: tracker };
+  return { api, shortDays: tracker, logBatchGate };
 }
 
 /** Adapter `ActiveRuleSetReader` (095 D-7): bản chụp phiên bản hiện hành của bộ đang dùng → hình dạng của Worklog (chỉ trường prompt cần). */
@@ -1082,7 +1093,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi } },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate } },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");

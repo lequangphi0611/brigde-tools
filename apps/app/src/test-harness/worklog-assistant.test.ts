@@ -17,10 +17,10 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     const set = await app.request("/__test__/worklog-assistant/jira", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ status: 500 }) });
     expect([set.status, await set.json()]).toEqual([200, { ok: true }]);
     expect(await (await api("POST", "/api/worklog-assistant/admin/jira/check", {})).json()).toEqual({ result: { kind: "http", status: 500 } });
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 1, myselfCalls: 0, worklogReads: 0 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 1, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
 
     expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(await (await api("GET", "/api/worklog-assistant/admin/jira")).json()).toEqual({ baseUrl: null, insecure: false });
     expect(await (await api("POST", "/api/worklog-assistant/admin/jira/check", { baseUrl: "https://jira.example.test" })).json()).toEqual({
       result: { kind: "ok", version: "9.12.0", pat: "supported" },
@@ -37,10 +37,10 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_body" }]);
     const jira = deps.harness!.worklogAssistant.jira;
     expect((await jira.whoAmI("https://jira.example.test" as never, token as never, { timeoutMs: 1000 })).kind).toBe("ok");
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 0 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
 
     expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(await jira.whoAmI("https://jira.example.test" as never, token as never, { timeoutMs: 1000 })).toEqual({ kind: "unauthorized" });
   });
 
@@ -84,10 +84,10 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     const jira = deps.harness!.worklogAssistant.jira;
     const window = { from: "2026-12-10", to: "2026-12-12" } as never;
     expect(await jira.listWorklogs("https://jira.example.test" as never, token as never, window, { timeoutMs: 1000 })).toMatchObject({ kind: "ok", issues: 1 });
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 1 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 1, issueReads: 0, worklogWrites: 0 });
 
     expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect((await post("/jira/myself", { token, user: { key: "JIRAUSER10101", name: "mai" } })).status).toBe(200);
     expect(await jira.listWorklogs("https://jira.example.test" as never, token as never, window, { timeoutMs: 1000 })).toEqual({ kind: "ok", issues: 0, worklogs: [], requests: 1 });
   });
@@ -122,7 +122,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
         worklogs: [{ id: "10001", issueKey: "ABC-1", issueSummary: null, issueUrl: "https://jira.e2e.test/browse/ABC-1", startTime: "00:15", startedAt: "2026-12-10T17:15:00.000Z", timeSpentSeconds: 2700 }],
       },
     ]);
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 1 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 1, issueReads: 0, worklogWrites: 0 });
     expect(await (await api("GET", "/api/worklog-assistant/worklogs?date=2026-12-12")).json()).toEqual({ error: "invalid_date", today: "2026-12-11" });
   });
 
@@ -157,7 +157,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect([res.status, body.totalSeconds, body.read]).toEqual([200, 25200, { readAt: "2026-12-11T03:00:00.000Z", readTime: "10:00" }]);
     expect(body.days.filter((d) => d.status === "day_off").map((d) => d.date)).toEqual(["2026-12-03"]);
     expect((await api("GET", "/api/worklog-assistant/calendar?month=2027-01")).status).toBe(200);
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 1 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 1, issueReads: 0, worklogWrites: 0 });
 
     expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
     expect(count()).toBe(0);
@@ -254,7 +254,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect(signal).toHaveBeenCalledWith(["worklog-assistant.reminder"], { userId: 1 });
     expect((await api("PUT", "/api/worklog-assistant/rules", { baseVersion: 1, rows: [] })).status).toBe(200);
     expect([count("logging_rule_set"), count("logging_rule_set_version")]).toEqual([1, 2]);
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
 
     expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
     expect([count("logging_rule_set"), count("logging_rule_set_version")]).toEqual([0, 0]);
@@ -297,7 +297,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect(await (await api("GET", "/api/worklog-assistant/rule-sets")).json()).toEqual({ ruleSets: [] });
     const again = await api("POST", "/api/worklog-assistant/rule-sets", { name: "Mới" });
     expect(await again.json()).toEqual({ ruleSet: { id: 1, name: "Mới", active: true, version: null, savedAt: null } });
-    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
   });
   it("095 AC-11, AC-15 nối nhánh fake: /chat, /drafts qua app fake; FakeAiProvider theo kịch bản /__test__/worklog-assistant/ai qua adapter key cá nhân; /reset xoá nháp, chat, kịch bản và bộ đếm", async () => {
     const deps = buildDeps("fake");

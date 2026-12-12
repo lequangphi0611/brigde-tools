@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { JiraBaseUrl, JiraPat, JqlDate } from "../shared/ports/jira-gateway.port.ts";
+import type { JiraBaseUrl, JiraPat, JiraWorklogStarted, JqlDate, WorklogWriteRequest } from "../shared/ports/jira-gateway.port.ts";
 import { FakeJiraGateway } from "./fake-jira-gateway.ts";
 import { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
 import { worklogAssistantHarness } from "./routes.ts";
+import { worklogWriteBodyOf } from "../contexts/worklog/domain/log-batch.ts";
 import { WorklogAiScript } from "./worklog-ai-script.ts";
 
 const BASE = "https://jira.example.test" as JiraBaseUrl;
@@ -12,10 +13,11 @@ function setup() {
   const jira = new FakeJiraGateway();
   const reminder = new ReminderAutoRefreshSwitch();
   let forgets = 0;
+  let gateClears = 0;
   const ai = new WorklogAiScript();
-  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai });
+  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai, logBatchGate: { clear: () => (gateClears += 1) } });
   const post = (body: unknown) => h.routes.request("/jira", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
-  return { jira, h, post, reminder, ai, forgets: () => forgets };
+  return { jira, h, post, reminder, ai, forgets: () => forgets, gateClears: () => gateClears };
 }
 
 describe("harness Worklog Assistant (088, hợp đồng testing-harness.md)", () => {
@@ -366,5 +368,87 @@ describe("harness /ai (095 D-10)", () => {
     h.reset();
     expect(ai.stats()).toEqual({ calls: 0, lastModel: null });
     expect(ai.next(null)).toBeNull();
+  });
+});
+
+describe("harness đọc issue, ghi worklog (096 Harness 1, 3, 4, 5)", () => {
+  const T = "e2e-pat-mai-0123456789abcdefWXYZ" as JiraPat;
+  const json = (s: ReturnType<typeof setup>, path: string, body: unknown) =>
+    s.h.routes.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const req: WorklogWriteRequest = { started: "2026-12-11T09:00:00.000+0700" as JiraWorklogStarted, timeSpentSeconds: 5400, comment: "Sửa form" };
+
+  it("POST /jira/issues: thêm ticket hoặc kịch bản đọc; body sai → 400 invalid_body, giữ nguyên", async () => {
+    const s = setup();
+    s.jira.setMyself(T, { user: { key: "mai.k", name: "mai" } });
+    let res = await json(s, "/jira/issues", { token: T, issues: [{ key: "QQ-5", summary: "Việc QQ" }, { key: "AB-1" }] });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toEqual({ ok: true });
+    expect(await s.jira.readIssue(BASE, T, "QQ-5", opts)).toEqual({ kind: "ok", key: "QQ-5", summary: "Việc QQ" });
+    expect(await s.jira.readIssue(BASE, T, "AB-1", opts)).toEqual({ kind: "ok", key: "AB-1", summary: null });
+    res = await json(s, "/jira/issues", { token: T, script: { key: "QQ-5", status: 403 } });
+    expect(res.status).toBe(200);
+    expect(await s.jira.readIssue(BASE, T, "QQ-5", opts)).toEqual({ kind: "forbidden" });
+    for (const bad of [
+      "{",
+      {},
+      { token: T },
+      { token: T, issues: [{ key: "" }] },
+      { token: T, issues: [{ key: "A-1", extra: 1 }] },
+      { token: T, script: { key: "A-1" } },
+      { token: T, script: { key: "A-1", status: 200 } },
+      { token: T, script: { key: "A-1", status: 404, redirect: 301 } },
+      { token: T, issues: [], script: { key: "A-1", notJira: true } },
+    ]) {
+      const r = await json(s, "/jira/issues", bad);
+      expect(r.status).toBe(400);
+      expect(await r.json()).toEqual({ error: "invalid_body" });
+    }
+    expect(await s.jira.readIssue(BASE, T, "QQ-5", opts)).toEqual({ kind: "forbidden" });
+    expect((await (await s.h.routes.request("/jira")).json()).issueReads).toBe(4);
+  });
+
+  it("POST /jira/writes + GET /jira/writes: kịch bản ghi theo hàng đợi/perIssue; bản ghi mọi lần; GET /jira đếm; reset về 700001", async () => {
+    const s = setup();
+    s.jira.setMyself(T, { user: { key: "mai.k", name: "mai" } });
+    expect((await json(s, "/jira/issues", { token: T, issues: [{ key: "SM-1" }, { key: "SM-2" }] })).status).toBe(200);
+    const res = await json(s, "/jira/writes", { token: T, steps: [{ status: 400, errorMessages: ["Ticket đang ở kỳ đã khoá"] }], perIssue: { "SM-2": { ok: true, startedOverride: "2026-12-10T09:00:00.000+0700" } } });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(await s.jira.addWorklog(BASE, T, "SM-2", req, opts)).toMatchObject({ kind: "created", worklog: { id: "700001", startedAt: "2026-12-10T02:00:00.000Z" } });
+    expect(await s.jira.addWorklog(BASE, T, "SM-1", req, opts)).toEqual({ kind: "rejected", status: 400, messages: ["Ticket đang ở kỳ đã khoá"] });
+    expect(await s.jira.addWorklog(BASE, T, "SM-1", req, opts)).toMatchObject({ kind: "created", worklog: { id: "700002" } });
+    const writes = await (await s.h.routes.request("/jira/writes")).json();
+    expect(writes).toEqual({
+      writes: [
+        { issueKey: "SM-2", body: JSON.parse(worklogWriteBodyOf(req)), query: "", asKey: "mai.k" },
+        { issueKey: "SM-1", body: JSON.parse(worklogWriteBodyOf(req)), query: "", asKey: "mai.k" },
+        { issueKey: "SM-1", body: JSON.parse(worklogWriteBodyOf(req)), query: "", asKey: "mai.k" },
+      ],
+    });
+    expect(JSON.stringify(writes)).not.toContain(T);
+    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 3 });
+    for (const bad of [
+      "{",
+      { token: T },
+      { token: T, steps: [{}] },
+      { token: T, steps: [{ ok: false }] },
+      { token: T, steps: [{ ok: true, extra: 1 }] },
+      { token: T, steps: [{ ok: true, authorOverride: { key: "k" } }] },
+      { token: T, steps: [{ status: 302 }] },
+      { token: T, steps: [], perIssue: { "SM-1": { redirect: 500 } } },
+      { token: T, steps: [{ unreachable: "nope" }] },
+    ]) {
+      const r = await json(s, "/jira/writes", bad);
+      expect(r.status).toBe(400);
+      expect(await r.json()).toEqual({ error: "invalid_body" });
+    }
+    s.h.reset();
+    expect(s.gateClears()).toBe(1);
+    expect(await (await s.h.routes.request("/jira/writes")).json()).toEqual({ writes: [] });
+    expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
+    s.jira.setMyself(T, { user: { key: "mai.k", name: "mai" } });
+    s.jira.addIssues(T, [{ key: "SM-1" }]);
+    expect(await s.jira.addWorklog(BASE, T, "SM-1", req, opts)).toMatchObject({ kind: "created", worklog: { id: "700001" } });
   });
 });
