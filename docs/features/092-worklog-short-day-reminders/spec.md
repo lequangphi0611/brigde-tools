@@ -326,7 +326,87 @@ Tổng: 18 AC (12 e2e + 6 unit/harness).
 - `docs/domain/bounded-contexts/worklog.md`: thêm Model/Invariant (092, đề xuất). `docs/domain/context-map.md`: dòng Worklog thêm nhắc + chủ đề 052.
 
 ## UI (nếu có)
-_(Chờ GATE 2: designer theo D-12.)_
+_(Chờ GATE 2. Designer 2026-12-12.)_
+
+- **Canvas:** https://claude.ai/artifact/UUtZ8qWJdfJEXGYLiFJewL (design system "GH Issue Translator", đã cài `ds/gh-issue-translator/tokens.json`; artboard `<url>#artboard-<tên>`; `bt.css` chép từ canvas 091 + một khối "092"). Canvas 088–091 giữ nguyên, không sửa.
+- **Artboard (9):** Main (banner 09:00 + badge 25 · trang ngày · mai, DATA_CAL); BannerInbox (banner 17:30 trên Inbox translator · admin · badge 3); BannerNotConnected (chưa kết nối Jira · banner không có câu số ngày · khối nhắc ở HTTP LAN `insecure`); Settings (trang Kết nối Jira · khối "Nhắc log work" 09:00, 17:30 · vừa lưu · quyền `default`); SettingsStates (trống / đang thêm / lỗi trùng / đủ 5 / app không phản hồi / đang xoá / đang tải / không tải được); NotifyStates (`insecure` / `unsupported` / `default` / đang chờ hộp hỏi / `granted` / `denied`); Narrow720Admin (720px · admin · badge trong sidebar ngang · banner xuống dòng); Dark (theme tối · banner · khối nhắc · `granted`); TitleNotify (chuỗi tiêu đề tab, nội dung thông báo, badge cận cảnh).
+
+### Bố cục
+- **Badge (`useBadge` trên `nav-worklog-day`, không thêm mục nav, không đổi Sidebar):** `NavBadge { count, description, testId: "worklog-short-days-badge" }`, **không** `tone` → dáng mặc định có sẵn của shell (pill 20px, `--status-failed-bg`/`--status-failed`, `IconWarn` 12px + số, `aria-hidden`), nằm trong link, `margin-left: auto` (cửa sổ rộng) / `0` (< 900px). Chữ mô tả do shell đặt: `span#worklog-short-days-badge-desc.sr-only` ngoài link, link có `aria-describedby`. Chỉ khi `shortDays.state = "ok"` và `count ≥ 1`. Badge cao 20px trong mục 32px: sidebar rộng không đổi chiều cao. 720px: mục rộng thêm ~36px; với admin (ba nhóm tool) có thể đẩy nhóm "Quản trị" xuống một hàng (+~40px, ước tổng ~250px < 450px); e2e 049 không có badge (tự đếm tắt sau reset) nên không đổi.
+- **Banner (`ToolDefinition.banner` của worklog-assistant, D-10):** một dải trong cột nội dung, **trên** thanh trên (`topbar`) của trang, rộng cả cột; không dính, cuộn theo trang, không che nội dung. `section` (`worklog-reminder-banner`, `data-time`, `aria-label="Nhắc log work"`): flex `wrap`, `align-items: center`, `gap` `--space-2` `--space-4`, padding `--space-2` `--space-6` (< 900px: `--space-2` `--space-4`), `min-height` `--topbar-h`, nền `--status-warning-bg`, kẻ dưới 1px `--border-subtle`, chữ `--ink`.
+  1. Khối chữ (flex `1 1 320px`, `gap` `--space-2`): `IconClock` 16px `--status-warning` `aria-hidden` + `p.t-body role="status"`: `strong` 600 "Đến giờ log work (HH:mm)." + (khi `shortDays` ok và `count ≥ 1`) `span` (`worklog-reminder-banner-short-days`, `data-count`) "Bạn còn N ngày thiếu giờ.".
+  2. Hàng hành động (flex `wrap`, `gap` `--space-2` `--space-4`): link `t-ui` `--ai` "Mở worklog hôm nay" (`/worklog-assistant/day`), link "Xem lịch" (`/worklog-assistant/calendar`), `Button secondary` `IconX` + "Đóng" (`aria-label` "Đóng nhắc log work HH:mm").
+  3. Đóng: ghi khoá `localStorage` (D-8), banner mất ở mọi tab; focus chuyển về `h1` của trang (`TopbarTitle` đã có `tabIndex=-1`) để focus không rơi về `body`.
+  4. **Gắn vào shell (gợi ý cho implementer, không thêm DOM khi không có banner):** `.shell` thêm `grid-template-rows: auto minmax(0, 1fr)`; sidebar `grid-row: 1 / -1`; phần tử banner `grid-column: 2; grid-row: 1`; `main` của trang `grid-column: 2; grid-row: 2`. < 900px: `grid-template-rows: auto auto 1fr` (sidebar hàng 1, banner hàng 2, `main` hàng 3). Không banner thì hàng banner cao 0, layout y như hiện nay. Tương phản trên `--status-warning-bg`: `--ink` 15.7:1 / 11.1:1, `--ai` 7.5:1 / 6.1:1, `--status-warning` 6.3:1 / 7.9:1 (sáng / tối).
+- **Tiêu đề tab:** không hình. Tiêu đề gốc đọc lúc mount (hiện là "GH Issue Translator").
+- **Khối "Nhắc log work" (trang `/worklog-assistant`):** chỉ ở `data-state="ready"` của trang (đã đặt địa chỉ Jira), **sau** khối "Kết nối Jira của bạn", trong `.body` (tối đa `--measure`), với mọi trạng thái kết nối. Không đổi gì của 088/089. `section.block` (`worklog-reminder-settings`, `data-state` = `loading` | `load_error` | `ready` | `saving` | `error`, `aria-labelledby` h2), cột `gap` `--space-3`, từ trên xuống:
+  1. h2 `t-title-section` "Nhắc log work".
+  2. `p.t-meta` muted mô tả.
+  3. h3 `t-label` "Giờ nhắc" (đặt tên danh sách) + `ul` flex `wrap` `gap` `--space-2`: mỗi giờ một chip `li` (`worklog-reminder-time`, `data-time`): viền 1px `--border`, `--radius-md`, nền `--bg`, padding trái `--space-3`; giờ 600 15/24 `tabular-nums`; `IconButton` `IconX` (`worklog-reminder-time-remove`, label "Xoá giờ nhắc HH:mm"). Tăng dần theo `times` của server. Danh sách rỗng: `p.t-meta` muted (`worklog-reminder-empty`).
+  4. `form` flex `align-items: flex-end` `wrap`: `label t-label` "Thêm giờ nhắc" + `input type="time" step="60"` (`worklog-reminder-time-input`, dáng ô chọn ngày 090: cao `--control-h`, viền `--border-strong`; `aria-describedby` câu múi giờ; `aria-invalid` khi lỗi `invalid_time`/`duplicate_time`) + `Button secondary type="submit"` `IconPlus` "Thêm giờ" (`worklog-reminder-time-add`).
+  5. `p.t-meta` muted (`worklog-reminder-tz-note`) "Giờ Việt Nam (UTC+7).".
+  6. Đủ 5 giờ: `p.t-meta` muted (`worklog-reminder-full`); ô và nút Thêm giờ `disabled`.
+  7. Lỗi lưu: `p.t-meta role="alert"` chữ `--status-failed`, `IconWarn` trước (`worklog-reminder-error`, `data-error` = `invalid_time` | `duplicate_time` | `too_many_times` | `app_error`). Mất khi lần lưu sau thành công hoặc khi đổi giá trị ô.
+  8. `div role="status"` (min-height 20px): sau khi lưu thành công `p.t-meta` `--status-ok` (`worklog-reminder-saved-note`).
+  9. Vạch 1px `--border-subtle`, rồi phần thông báo trình duyệt (`worklog-reminder-notify`, `data-permission`): h3 `t-label` "Thông báo trình duyệt" + nội dung theo bảng copy; `default`: `Button secondary` `IconBell` "Bật thông báo trình duyệt" (`worklog-reminder-notify-enable`); đang chờ hộp hỏi của trình duyệt: nút `disabled aria-busy="true"`, `data-permission` vẫn `default`; `granted`/`denied`: `StatusBadge` (`worklog-reminder-notify-state`) tone `ok` "Đang bật" / `neutral` "Đã chặn" + câu, không nút.
+- **Luật lưu:** không có nút Lưu riêng. Bấm "Thêm giờ" (hoặc Enter trong ô) → `PUT /reminder/times` với `[...times đã lưu, giờ mới]`; bấm X → `PUT` với danh sách bỏ giờ đó. Thành công: cập nhật query nhắc, xoá trống ô, hiện câu đã lưu. Nút Thêm giờ vô hiệu khi ô trống, đang lưu hoặc đủ 5. Đang lưu (`saving`): nút vừa bấm `aria-busy="true"`, mọi nút và ô trong phần giờ nhắc `disabled`. Trùng giờ không kiểm ở client: gửi `PUT`, hiện lỗi theo mã server. `400 invalid_input`, lỗi mạng, 5xx, phản hồi sai dạng → `app_error`.
+- **Đang tải / không tải được:** query nhắc chưa có dữ liệu → chỉ h2 + `p.t-meta role="status" aria-busy="true"` (`worklog-reminder-loading`); lỗi và chưa có dữ liệu → `Notice variant="error" role="alert" flush` (`worklog-reminder-load-error`) + `Button secondary` "Thử lại" (`worklog-reminder-retry`).
+- **720px:** banner xuống hai dòng (chữ, rồi hàng hành động); khối nhắc giữ nguyên (chip và form tự xuống dòng).
+- **Theme tối:** chỉ token; canvas dùng `.theme-dark`, code giữ `prefers-color-scheme`.
+
+### Copy chính xác
+| Chỗ | Copy |
+|---|---|
+| Badge (chữ mô tả) | "N ngày thiếu giờ, tính từ DD/MM/YYYY" (vd "25 ngày thiếu giờ, tính từ 01/11/2026"; ngày = `shortDays.from`) |
+| Badge (hiện) | số `N` |
+| Tiêu đề tab | tab hiện: "(N) " + tiêu đề gốc; tab ẩn luân phiên 1,5 giây: "(N) Thiếu log" ↔ "(N) " + tiêu đề gốc; còn lại: tiêu đề gốc |
+| Banner | "Đến giờ log work (HH:mm)." · "Bạn còn N ngày thiếu giờ." · "Mở worklog hôm nay" · "Xem lịch" · "Đóng" (`aria-label` "Đóng nhắc log work HH:mm") · vùng `aria-label` "Nhắc log work" |
+| Thông báo trình duyệt | tiêu đề "Worklog Assistant"; thân "Đến giờ log work (HH:mm)." + (khi có) " Bạn còn N ngày thiếu giờ." |
+| Khối: tiêu đề, mô tả | "Nhắc log work" · "Đến mỗi giờ đã đặt, mọi trang của app hiện banner nhắc bạn log work, kèm số ngày còn thiếu giờ. Đặt tối đa 5 giờ." |
+| Khối: danh sách | h3 "Giờ nhắc" · rỗng "Chưa có giờ nhắc nào, nên app chưa hiện banner nhắc." · nút xoá label "Xoá giờ nhắc HH:mm" |
+| Khối: thêm | nhãn "Thêm giờ nhắc" · nút "Thêm giờ" · "Giờ Việt Nam (UTC+7)." · đủ 5 "Đã đủ 5 giờ nhắc. Xoá một giờ để thêm giờ khác." · đã lưu "Đã lưu giờ nhắc." |
+| Lỗi `duplicate_time` | "Giờ HH:mm đã có trong danh sách." (giờ vừa thêm, client biết) |
+| Lỗi `too_many_times` | "Tối đa 5 giờ nhắc. Xoá một giờ để thêm giờ khác." |
+| Lỗi `invalid_time` | "Giờ không hợp lệ: nhập giờ và phút từ 00:00 đến 23:59." |
+| Lỗi `app_error` | "Không lưu được giờ nhắc. App không phản hồi: kiểm tra app còn chạy rồi thử lại." |
+| Đang tải / không tải được | "Đang tải giờ nhắc…" · tiêu đề "Không tải được giờ nhắc", thân "Kiểm tra app còn chạy rồi thử lại.", nút "Thử lại" |
+| Thông báo: h3 | "Thông báo trình duyệt" |
+| `insecure` | "Thông báo trình duyệt chỉ dùng được khi mở app bằng địa chỉ localhost trên máy chạy app. Banner và tiêu đề tab vẫn nhắc bạn." |
+| `unsupported` | "Trình duyệt này không hỗ trợ thông báo. Banner và tiêu đề tab vẫn nhắc bạn." |
+| `default` | "Trình duyệt hiện thông báo đúng giờ nhắc, kể cả khi tab của app đang ẩn. Bấm nút rồi chọn Cho phép trong hộp hỏi của trình duyệt." · nút "Bật thông báo trình duyệt" |
+| `granted` | nhãn "Đang bật" · "Trình duyệt hiện thông báo trong 5 phút sau mỗi giờ nhắc, khi có ít nhất một tab của app đang mở." |
+| `denied` | nhãn "Đã chặn" · "Trình duyệt đang chặn thông báo của trang này. Muốn bật: bấm biểu tượng bên trái thanh địa chỉ, cho phép Thông báo, rồi tải lại trang." |
+
+### data-testid
+- **Badge:** `worklog-short-days-badge` (span trong link `nav-worklog-day`), chữ mô tả `worklog-short-days-badge-desc` (shell tự đặt). Danh sách `[data-testid^="nav-worklog-"]` không đổi.
+- **Banner:** `worklog-reminder-banner` (`data-time`), `worklog-reminder-banner-short-days` (`data-count`), `worklog-reminder-banner-day-link`, `worklog-reminder-banner-calendar-link`, `worklog-reminder-banner-close`.
+- **Khối:** `worklog-reminder-settings` (`data-state`), `worklog-reminder-time` (`data-time`), `worklog-reminder-time-remove`, `worklog-reminder-time-input`, `worklog-reminder-time-add`, `worklog-reminder-error` (`data-error`), `worklog-reminder-notify` (`data-permission`), `worklog-reminder-notify-enable`; **mới ngoài D-12:** `worklog-reminder-empty`, `worklog-reminder-tz-note`, `worklog-reminder-full`, `worklog-reminder-saved-note`, `worklog-reminder-loading`, `worklog-reminder-load-error`, `worklog-reminder-retry`, `worklog-reminder-notify-state`. **Bỏ:** `worklog-reminder-save` (không tách nút Lưu).
+- **a11y:** badge `aria-hidden` + mô tả qua `aria-describedby`; banner là vùng có tên, chỉ câu nhắc là `role="status"` (link, nút ngoài vùng live), không cướp focus; nút Đóng có tên chứa chữ hiện ra; nút xoá chỉ có biểu tượng có `aria-label` + tooltip; ô giờ có `label`; lỗi `role="alert"`, câu đã lưu trong `role="status"`; trạng thái thông báo có chữ.
+- **Ghi chú cho implementer:** dùng lại `Button`, `IconButton`, `Notice`, `StatusBadge`, `IconClock`, `IconX`, `IconPlus`, `IconBell`, `IconWarn`; không primitive hay token mới. Banner + hiệu ứng tiêu đề + thông báo nằm trong một component `banner` của tool (D-10).
+
+### Đề xuất của designer chờ GATE 2
+**Làm rõ so với AC / D-8 / D-12** (không cái nào đổi API):
+1. Banner: `role="status"` đặt trên câu nhắc, không trên cả banner; banner là `section aria-label="Nhắc log work"` (để link và nút Đóng không nằm trong vùng live, người dùng trình đọc màn hình nhảy tới được).
+2. Vị trí banner: đầu cột nội dung, trên thanh trên của trang, không dính; shell đổi CSS lưới (hàng cho banner), không thêm DOM khi không có banner.
+3. Không có nút Lưu riêng: Thêm giờ và X lưu ngay cả danh sách. AC-8 "thêm … và lưu", "xoá … và lưu" = bấm Thêm giờ / X. Bỏ testid `worklog-reminder-save`.
+4. Trùng giờ không kiểm ở client (một đường lỗi theo mã server); câu lỗi chèn giờ vừa thêm. `400 invalid_input`, mạng, 5xx → `app_error`.
+5. `data-state` của khối thêm `loading`, `load_error` (D-12 chỉ có ready/saving/error); `error` giữ tới lần lưu thành công sau hoặc khi đổi ô.
+6. Lúc chờ hộp hỏi quyền: `data-permission` vẫn `default`, nút `disabled aria-busy`.
+7. Badge dùng dáng NavBadge mặc định (đỏ `--status-failed`), không thêm tone vàng (sẽ là đổi shell).
+8. Khối nhắc hiện với mọi trạng thái kết nối (chỉ cần đã đặt địa chỉ Jira), đặt sau khối 089.
+9. 720px: badge có thể làm sidebar admin thêm một hàng (~40px, vẫn < 450px); e2e 049 không đổi.
+
+**Phần thêm ngoài AC:**
+1. Focus về h1 của trang sau khi bấm Đóng.
+2. Biểu tượng: `IconClock` ở banner, `IconX` ở Đóng, `IconPlus` ở Thêm giờ, `IconBell` ở Bật thông báo.
+3. Câu mô tả khối, câu danh sách rỗng, câu đủ 5 giờ, câu "Đã lưu giờ nhắc.".
+4. Toàn bộ copy lỗi lưu và trạng thái tải (D-8 chưa có câu).
+5. Copy `unsupported`, `default`, `granted`, `denied` và nhãn "Đang bật"/"Đã chặn".
+6. 8 testid mới ở mục data-testid.
+
+**Token thiếu:** không.
+
+**Không tự kiểm được:** hình render thật (canvas chỉ rà bằng đọc nguồn); số hàng thật của sidebar admin ở 720px khi có badge (ước theo bề rộng chữ, font Linux khác Segoe UI); ô `input type="time"` hiện 12 hay 24 giờ tuỳ locale trình duyệt (giá trị luôn `HH:mm`); hình thông báo thật do hệ điều hành vẽ.
 
 ## Ngoài phạm vi
 - Kênh nhắc ngoài app (email, Teams, toast Windows); nhắc khi không mở tab nào (Sau MVP, R9).
