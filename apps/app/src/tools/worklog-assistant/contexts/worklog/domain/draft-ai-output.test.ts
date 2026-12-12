@@ -119,7 +119,7 @@ describe("displayTextOf", () => {
     expect(displayTextOf({ kind: "operations", message: "Đã thêm" })).toBe("Đã thêm");
     expect(displayTextOf({ kind: "clarify", message: "Mấy giờ?" })).toBe("Mấy giờ?");
     expect(displayTextOf({ kind: "off_topic", message: "x" })).toBe(FIXED_AI_REPLIES.off_topic);
-    expect(displayTextOf({ kind: "log_request", message: "z" })).toBe("Bước kiểm và log lên Jira chưa có ở bản này: nháp vẫn được giữ.");
+    expect(displayTextOf({ kind: "log_request", message: "z" })).toBe("Mình mở hộp xác nhận để bạn kiểm rồi log lên Jira.");
     expect(displayTextOf({ kind: "clarify", message: "" })).not.toBe("");
   });
 });

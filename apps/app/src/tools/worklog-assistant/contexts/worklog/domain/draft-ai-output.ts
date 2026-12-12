@@ -132,7 +132,7 @@ export function parseDraftAiOutput(output: unknown): DraftAiOutputParse {
 /** Câu cố định của code cho các kind không dùng chữ AI (095 D-4, UI-3). `question` không có câu cố định: code trả lời (101 D-4). */
 export const FIXED_AI_REPLIES = {
   off_topic: "Mình chỉ giúp soạn log work từ lời kể của bạn.",
-  log_request: "Bước kiểm và log lên Jira chưa có ở bản này: nháp vẫn được giữ.",
+  log_request: "Mình mở hộp xác nhận để bạn kiểm rồi log lên Jira.",
 } as const;
 
 /** Câu dự phòng khi AI để `message` rỗng (không để tin AI trống). */
