@@ -122,5 +122,10 @@ Không có (088).
 - Dòng đã log rời nháp cùng transaction với bản ghi đã log; dòng lỗi/không rõ/chưa tới lượt ở lại nháp.
 - Bản ghi đã log và `aiOrigin` không ra HTTP; log `[worklog] LOG_BATCH`, `[jira] WORKLOG_WRITE`, `[jira] ISSUE_CHECK` chỉ mã và số đếm. Không event.
 
+## Cảnh báo log trùng (097, đề xuất, spec `docs/features/097-duplicate-warning/spec.md`)
+- Domain thuần `domain/duplicate-check.ts` (`duplicatesOf`): cùng ticket + cùng ngày VN + worklog của chính mình, và giờ lệch ≤ 15 phút hoặc description bằng nhau sau chuẩn hoá với worklog do tool log (comment lấy từ bản ghi đã log theo worklog id). Cảnh báo `possible_duplicate` đứng sau các cảnh báo 096.
+- `PreviewLogBatch` đọc worklog đã có chỉ qua `ReadMyWorklogs.range` (khoảng ngày của dòng có ticket), sau khi đọc ticket thành công; 401 → `needs_reentry`, lỗi khác → `duplicateCheck: "unavailable"`, không chặn. `LoggedWorklogRepository.commentsOf` (chỉ của chính người đó). `JiraGateway` không đổi.
+- Invariant: cảnh báo trùng không chặn dòng, không đổi `POST /log-batch`; comment của bản ghi đã log không ra HTTP; preview vẫn không chứa địa chỉ Jira.
+
 ## Sẽ thêm (story sau)
 - 095b (đề xuất): màn xem luồng chat cũ (chỉ xem).
