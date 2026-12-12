@@ -109,6 +109,11 @@ Không có (088).
 - Câu trả lời câu hỏi do code dựng từ dữ liệu đọc bằng `userId` của phiên; `message` của AI không hiển thị cho `question`; schema không có trường người.
 - Câu hỏi không ghi nháp, không đổi phiên bản ngày, không ghi Jira; lỗi tham số không đọc Jira; lỗi Jira là một câu trả lời (lượt vẫn lưu).
 
+## Đề xuất (096, spec draft `docs/features/096-log-batch/spec.md`, chưa implement)
+- Domain thuần: khớp mẫu tham chiếu (`referenceMatches`, ngữ nghĩa 093 D-3), dự án của dòng (`projectsOfLine`), kiểm dòng (`checkDraftLine`: mã chặn + cảnh báo), tóm tắt hộp xác nhận, thân worklog gửi Jira (đúng `comment`, `started` có offset `+0700`, `timeSpentSeconds`; không bao giờ `author`), đọc lại response lần ghi (`verifyLogged`).
+- Application: `PreviewLogBatch` (đọc ticket qua `JiraGateway.readIssue`), `LogDraftBatch` (cổng một lô mỗi người `LogBatchGate`; phiên bản các ngày; `whoAmI` + `reportIdentity` trước lần ghi đầu; ghi tuần tự qua `JiraGateway.addWorklog`; mỗi dòng ghi xong rời nháp cùng transaction với bản ghi đã log). `SaveDraftDay` và bước áp của `SendChatMessage` trả `batch_in_progress` khi lô đang chạy. `ShortDayTracker.invalidate(userId)` sau lô có dòng đã log.
+- Port: `JiraGateway.readIssue`, `JiraGateway.addWorklog` (ADR-0044 "Bổ sung 096", Proposed); `LoggedWorklogRepository`. Bảng `worklog_log_batch`, `worklog_logged_entry` (migration 0026 dự kiến).
+- Invariant đề xuất: thân ghi không có `author`; lô chỉ ghi khi phiên bản ngày khớp và `myself` cùng `key` liên kết; lỗi mạng sau khi gửi dừng lô; bản ghi đã log và `aiOrigin` không ra HTTP; log `[worklog] LOG_BATCH`, `[jira] WORKLOG_WRITE` chỉ mã/số đếm.
+
 ## Sẽ thêm (story sau)
-- 096: kiểm + hộp xác nhận + log (lấy PAT qua `JiraCredentials`; gọi lại `whoAmI` trước mỗi lô ghi); khớp mẫu tham chiếu theo ngữ nghĩa spec 093 D-3; nối `log_request` của 095 vào hộp xác nhận.
 - 095b (đề xuất): màn xem luồng chat cũ (chỉ xem).
