@@ -1,6 +1,6 @@
 # 073 — Key AI cá nhân trên trang Tài khoản: nhập/thay/xoá virtual key kèm model, kiểm thử, trạng thái; port giải credential theo người dùng cho tool khác
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: platform (nền tảng dùng chung gọi model; người dùng đầu tiên: tool worklog-assistant 095/101, sau đó pool key của translator 075+)
 - Context: **Kho bí mật AI** (`contexts/ai-secrets/`: dùng lại bảng `ai_key` với chủ key `user:<id>`, tổng quát hoá use case lưu/xoá/kiểm thử theo chủ key, port mới `UserAiCredentialSource`); HTTP nền tảng `server/ai/` (route `/api/account/ai-key*`, tool `app`); web `apps/app/web/src/app/identity/` (khối mới trên `/account`). Không đổi `packages/ai-core`, `packages/core-translate`, Identity & Access (chỉ dùng `userId` của người dùng hiện tại), Translation. Không migration
 - Cần UI: **có** (khối mới trên trang `/account`; mục UI để trống chờ bước design, xem D-9)
@@ -321,3 +321,4 @@ Mỗi câu kèm **phương án mặc định đề xuất** (orchestrator có u�
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 18 AC, 11 câu hỏi mở kèm mặc định, Cần UI: có; thêm thuật ngữ (draft) vào ubiquitous language, ghi port/invariant/use case (draft 073) vào `bounded-contexts/ai-secrets.md` và context map; không ADR |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "cứ làm tới 073 luôn"): chọn mặc định cả 11 câu hỏi mở. Câu hỏi 9: làm 073 trước điều kiện "radio API chạy thật N ngày" của cổng M2a, vì 073 không chạm job dịch; cổng M2a vẫn áp trước 075/076. Không tách 073a/073b. |
