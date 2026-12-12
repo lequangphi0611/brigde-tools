@@ -38,4 +38,4 @@ Không có (093, 094).
 
 ## Sẽ thêm (story sau)
 - 093b: kiểm mã ticket qua Jira khi lưu (cảnh báo, không chặn), phương thức mới của `JiraGateway`.
-- 095: port phía Worklog đọc bản chụp; 096: code khớp mẫu tham chiếu; 098: Cải thiện bằng AI (nhận = phiên bản mới); 100: share/copy.
+- 095 (draft): người đọc đầu tiên: port `ActiveRuleSetReader` của Worklog, adapter bọc `ReadRuleSetSnapshot.current` ở composition root; dòng nháp do AI tạo lưu `(ruleSetId, version)` trong `aiOrigin`. 096: code khớp mẫu tham chiếu; 098: Cải thiện bằng AI (nhận = phiên bản mới); 100: share/copy.

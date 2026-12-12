@@ -83,6 +83,20 @@ Không có (088).
 - Web Notification chỉ trên origin an toàn; xin quyền chỉ khi người dùng bấm nút.
 - `GET /reminder` không chứa token, định danh Jira, địa chỉ Jira, khoá ticket hay danh sách ngày.
 
+## Model (095, draft, spec `docs/features/095-chat-draft-by-day/spec.md`, ADR-0046 Proposed)
+- `WorklogDraft` theo (người, ngày VN), `DraftDay { date, version }` (0 khi chưa có; tăng khi ghi có thay đổi). `DraftEntry { id, date, logTicket | null, workRef | null, durationMinutes | null, description, ticketSource, aiOrigin | null }` (`parseDraftEntry`; giới hạn D-2 của spec). `ticketSourceOf` → `rules` / `user` / `outside` / `null` (code đánh dấu). `AiOrigin { userText, aiEntry, ruleSetId, ruleVersion, model, at }` (cho 099/G3, không ra HTTP).
+- `DraftOperation` (`add` / `update` / `delete`), `applyDraftOperations` (tất cả hoặc không). `DRAFT_AI_OUTPUT_SCHEMA` + `parseDraftAiOutput` (`kind` = `operations` / `clarify` / `off_topic` / `question` / `log_request`). `draftPromptOf` (system prompt cố định + content JSON: giờ VN, bản chụp bộ rule, nháp 31 ngày, đã log của ngày đang xem, ≤ 6 tin gần nhất, tin mới).
+- `ChatThread` (một luồng mở mỗi người, "Chat mới" đóng), `ChatMessage` (payload tin AI: `kind`, bảng trong chat ảnh chụp, `focusDate`); tin > 7 ngày tự xoá (xoá lười).
+- Use case: `GetDraftDay`, `SaveDraftDay` (`baseVersion`), `GetChat`, `StartNewChat`, `SendChatMessage` (khoá một lượt mỗi người, hạn AI 60 giây, kiểm lại phiên bản trước khi áp, chỉ lượt thành công được lưu, một dòng `[worklog-ai] TURN`).
+- Port (application): `DraftAssistantAi` (`status`, `draft`; composition root cài bằng `UserAiCredentialSource.resolveForUser` + `AnthropicApiProvider`, fake `FakeAiProvider` theo kịch bản harness `/__test__/worklog-assistant/ai`), `ActiveRuleSetReader` (adapter bọc `ReadRuleSetSnapshot.current` của Logging Rules), `DraftRepository`, `ChatRepository` (bảng `worklog_draft_day`, `worklog_draft_entry`, `worklog_chat_thread`, `worklog_chat_message`, migration `0025-worklog-draft-chat.sql`). Đã log của ngày đang xem đọc qua `ReadMyWorklogs.day` (không đường đọc Jira mới).
+
+## Invariant (095)
+- Không ghi Jira. Ngày nháp ≤ hôm nay giờ VN; ≤ 30 dòng/ngày; thời lượng nguyên 1–1440 phút hoặc trống (thiếu giờ, không cộng tổng).
+- Thao tác của một lượt áp tất cả hoặc không; `entryId` phải thuộc nháp đã gửi AI; lệch phiên bản → không áp.
+- Chỉ lượt thành công được lưu; mọi số liệu (tổng, bảng trong chat, nguồn ticket) do code tính.
+- AI gọi bằng key của chính người gửi (không bao giờ key app); Worklog không thấy bản rõ, không import Kho bí mật AI, Logging Rules hay `@app/ai-core`.
+- Lời kể, ticket, instruction, model không vào log; `aiOrigin` không ra HTTP.
+
 ## Sẽ thêm (story sau)
-- 095+: nháp, log (lấy PAT qua `JiraCredentials`; 096 gọi lại `whoAmI` trước mỗi lô ghi).
-- 095: port đọc bản chụp bộ rule (`RuleSetSnapshot` của Logging Rules, ADR-0045); nháp/ví dụ sửa lưu `(ruleSetId, version)`. 096: khớp mẫu tham chiếu theo ngữ nghĩa spec 093 D-3.
+- 096: kiểm + hộp xác nhận + log (lấy PAT qua `JiraCredentials`; gọi lại `whoAmI` trước mỗi lô ghi); khớp mẫu tham chiếu theo ngữ nghĩa spec 093 D-3; nối `log_request` của 095 vào hộp xác nhận.
+- 095b (đề xuất): màn xem luồng chat cũ (chỉ xem).
