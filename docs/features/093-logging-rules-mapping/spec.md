@@ -285,7 +285,116 @@ Tổng: 15 AC (8 e2e + 7 unit/harness).
 - Doc mới `docs/domain/bounded-contexts/logging-rules.md`; `docs/domain/context-map.md` thêm dòng Logging Rules; `docs/domain/bounded-contexts/worklog.md` trỏ sang.
 
 ## UI (nếu có)
-_(Chờ bước 2 design.)_
+_(Chờ GATE 2. Designer 2026-12-12.)_
+
+- **Canvas:** https://claude.ai/artifact/UNjcAL8b3aXHhy2ww44an7 (design system "GH Issue Translator", đã cài `ds/gh-issue-translator/tokens.json`; artboard `<url>#artboard-<tên>`; `bt.css` chép từ canvas 092 + một khối "093"). Canvas 088–092 giữ nguyên, không sửa.
+- **Artboard (10):** Main (trang rule · phiên bản 1 vừa lưu · RULES_V1 · mai); Errors (AC-4: 4 lỗi dưới đúng ô, tóm tắt "Có 4 lỗi, chưa lưu."); Empty (AC-1: trống, "Chưa lưu lần nào"); States (`loading` / `load_error`); FieldErrors (lỗi theo dòng của ô mẫu theo AC-5, lỗi cả ô, lỗi dấu hiệu, lỗi ô một dòng, đủ 20 loại việc, đủ 50 dự án + lỗi `rows`); SaveBar (sạch / có thay đổi / đang lưu / đã lưu / không đổi / lỗi kiểm / xung đột / đang tải bản mới nhất / lỗi lưu); HomeLink (trang Kết nối Jira `ready` · khối link sau khối Nhắc log work); HomeLinkUnset (trang Kết nối Jira `unset` · member · khối link); Narrow720 (720px · sidebar ngang · đang sửa); Dark (theme tối · đang sửa · 1 lỗi).
+
+### Bố cục
+- **Khối link trên trang "Kết nối Jira" (`/worklog-assistant`):** chỉ ở `data-state` `unset` (sau Notice "Chưa đặt địa chỉ Jira") và `ready` (sau khối "Nhắc log work" của 092); không ở `loading`/`error`; không gọi API thêm; không đổi phần tử, copy hay testid nào đang có. `section.block` (`worklog-home-rules`, `aria-labelledby` h2): h2 `t-title-section` chứa `Link` (`worklog-home-rules-link`, chữ `--ai`, không gạch chân, gạch chân khi hover) "Bộ rule log work" + `IconChevronRight` 14px `aria-hidden`; dưới là `p.t-meta` `--ink-muted` mô tả. Tên truy cập của link đúng "Bộ rule log work".
+- **Trang `/worklog-assistant/rules`:** `PageLayout` (`main` mang `data-testid="worklog-rules"`, `data-state` = `loading` | `load_error` | `ready`, `data-version` = phiên bản form đang làm gốc (bỏ thuộc tính khi chưa có bộ), `data-dirty` = `"true"` | `"false"`), `TopbarTitle` "Bộ rule log work". Sidebar không đổi; `nav-worklog-home` có `aria-current="page"` (thêm `/worklog-assistant/rules` vào `activeOn`). Nội dung trong `.page` hiện có (padding `--space-6` `--space-8`, tối đa 880px), cột `gap` `--space-6`, từ trên xuống:
+  1. `p.t-meta` `--ink-muted` `tabular-nums` (`worklog-rules-version`): "Phiên bản N · Lưu lúc HH:mm DD/MM/YYYY (giờ VN)" hoặc "Chưa lưu lần nào". Cập nhật theo phiên bản form đang làm gốc (sau lưu 200, sau Tải bản mới nhất).
+  2. Giới thiệu (tối đa `--measure`, cột `gap` `--space-3`): `p.t-body` + `dl` lưới `max-content | 1fr` (`gap` `--space-2` `--space-4`, `t-meta`, `dt` 600): Kiểu A, Kiểu B, Mẫu tham chiếu (ví dụ mẫu chữ `--font-mono`, `overflow-wrap: anywhere`).
+  3. Danh sách dự án (cột `gap` `--space-4`): mỗi dự án một `section.block` (`worklog-rules-row`, `data-index` = vị trí trong form = chỉ số gửi lên), viền 1px `--border`, `--radius-lg`, padding `--space-4`, cột `gap` `--space-4`:
+     - Hàng đầu (`.head`): h2 `t-title-section` "Dự án k · <tên>" (chỉ "Dự án k" khi tên trống; k = `data-index` + 1) + bên phải `Button secondary` `IconX` "Xoá dự án" (`worklog-rules-remove-row`, `aria-label` "Xoá dự án k (<tên>)", chỉ đổi form).
+     - Các hàng trường: lưới `168px | minmax(0,1fr)`, `gap` `--space-1` `--space-4`, `align-items: start`; nhãn `t-label` bên trái (padding-top 10px để canh với ô 36px); < 900px: một cột, nhãn trên ô. Theo thứ tự:
+       a. "Tên dự án": `input` (`worklog-rules-project`) dáng `.input` của 089 (cao 36px, viền `--border-strong`, `--radius-md`) nhưng chữ `--font-sans`, tối đa 400px, `aria-required="true"`.
+       b. "Kiểu log": nhóm `role="radiogroup"` (`aria-labelledby` nhãn), hai `label.option` xếp dọc (min-height `--control-h`), `input type="radio"` 16px `accent-color: var(--ai)` (`worklog-rules-kind-a`, `worklog-rules-kind-b`), chữ `t-body` "**A** — log trên chính ticket đang làm" / "**B** — log vào ticket cố định của dự án". Dự án mới mặc định A.
+       c. "Ticket log mặc định": `input` mono (`worklog-rules-default-ticket`), tối đa 220px, `spellcheck=false`; dưới là `p.t-meta` `--ink-muted` gợi ý (cùng `aria-describedby`).
+       d. "Ticket theo loại việc": nhóm `role="group"` + `aria-describedby` gợi ý; `p.t-meta` gợi ý; khi có phần tử: hàng tiêu đề cột `t-label` `--ink-muted` `aria-hidden` ("Loại việc", "Ticket") + mỗi cặp một hàng (`worklog-rules-work-type-row`, `data-index`) lưới `1fr | 220px | --control-h`, `gap` `--space-2`: `input` sans (`worklog-rules-work-type`, `aria-label` "Loại việc j"), `input` mono (`worklog-rules-work-type-ticket`, `aria-label` "Ticket của loại việc j"), `IconButton` `IconX` (`worklog-rules-remove-work-type`, label "Xoá loại việc j"); lỗi nằm ngay dưới ô của nó. Không phần tử: `p.t-meta` muted "Chưa có loại việc nào.". Cuối: `Button secondary` `IconPlus` "Thêm loại việc" (`worklog-rules-add-work-type`); đủ 20: nút `disabled` + `p.t-meta` muted bên cạnh.
+       e. "Dấu hiệu nhận diện": nhóm `role="group"`; `p.t-meta` gợi ý; lưới `repeat(auto-fit, minmax(180px, 1fr))` `gap` `--space-3` gồm ba ô `textarea` có `label t-label` riêng: "Tiền tố Jira" (`worklog-rules-prefixes`, mono), "Repo" (`worklog-rules-repos`, mono), "Từ khoá" (`worklog-rules-keywords`, sans 15/24); cả ba `aria-describedby` câu gợi ý.
+       f. "Mẫu tham chiếu": `textarea` mono (`worklog-rules-patterns`) rộng cả cột + `p.t-meta` gợi ý.
+     - `textarea` (mới, trong feature, không vào `shared/ui`): padding `--space-2` `--space-3`, viền 1px `--border-strong`, `--radius-md`, nền `--bg`, chữ `--font-mono` 14/24 (Từ khoá: sans 15/24), `resize: vertical`, `spellcheck=false`, `autocapitalize=off`, `rows` = max(3, số dòng) lúc chạy. Mỗi dòng một mục; gửi nguyên các dòng (kể cả dòng trống).
+  4. Hàng "Thêm dự án": `Button secondary` `IconPlus` (`worklog-rules-add-row`); đủ 50: `disabled` + `p.t-meta` muted (`worklog-rules-rows-full`); lỗi đường dẫn `rows` (nếu server trả) hiện ngay sau.
+  5. **Trống** (không dự án trong form, kể cả bộ đã lưu với 0 dòng): thay mục 3–4 bằng hộp nền `--surface-1`, `--radius-lg`, padding `--space-6`: `p.t-body` (`worklog-rules-empty`) + nút "Thêm dự án" (`worklog-rules-add-row`).
+- **Thanh lưu** (`worklog-rules-savebar`): con cuối của `main`, ngoài `.page`; `position: sticky; bottom: 0`, nền `--bg`, kẻ trên 1px `--border`; bên trong tối đa 880px, padding `--space-3` `--space-8` (< 900px: `--space-3` `--space-4`), cột `gap` `--space-3`:
+  1. (Khi xung đột) `Notice variant="warning" role="alert"` (`worklog-rules-conflict`, `data-current-version`) + `actions`: `Button secondary` `IconRetry` "Tải bản mới nhất" (`worklog-rules-reload`; đang tải: `disabled aria-busy="true"`).
+  2. Hàng flex `wrap` `align-items: center` `gap` `--space-2` `--space-4`: (khi có thay đổi) nhãn `badge b-warning` "Có thay đổi chưa lưu" (`worklog-rules-dirty`, ngoài vùng live) · `div role="status"` (luôn có trong DOM): `p.t-meta` `IconCheck` (`worklog-rules-saved`, `data-version`, `data-changed`): có thay đổi chữ `--status-ok`, không đổi chữ `--ink-muted` · `div role="alert"` (luôn có trong DOM): tóm tắt `p.t-meta` `--status-failed` `IconWarn` (`worklog-rules-issues`, `data-count`) + `Button ghost` "Tới lỗi đầu tiên" (`worklog-rules-first-error`), hoặc dòng lỗi lưu (`worklog-rules-save-error`, `data-error`) · bên phải (`margin-left: auto`): `Button secondary` "Huỷ thay đổi" (`worklog-rules-discard`) và `Button primary` "Lưu" (`worklog-rules-save`).
+- **Luật trạng thái:**
+  - Form tách khỏi query (D-7). "Có thay đổi" = form khác form dựng từ phiên bản gốc.
+  - "Lưu" bấm được ở `ready` cả khi form sạch (ra "Không có thay đổi…"); vô hiệu khi đang lưu và khi đang có Notice xung đột. "Huỷ thay đổi" vô hiệu khi form sạch, đang lưu, đang tải bản mới nhất.
+  - Đang lưu: các trường và nút của form nằm trong `fieldset disabled` (không viền), "Lưu" đổi chữ "Đang lưu…" + `aria-busy="true"`.
+  - `200`: form = `ruleSet` trả về (dạng chuẩn), đầu trang cập nhật, hiện câu đã lưu; câu này mất khi form có thay đổi trở lại. Focus ở lại nút Lưu.
+  - `400 invalid_rule_set`: lỗi gắn vào ô theo `path` (bảng ánh xạ dưới), ô `aria-invalid="true"` (viền `--status-failed`) và `aria-describedby` = gợi ý + các câu lỗi; ô một dòng: câu lỗi ngay dưới ô; `textarea`: mỗi lỗi theo phần tử một câu "Dòng k: …" (k = chỉ số trong `path` + 1 = dòng thứ k của ô, vì client gửi nguyên dòng), lỗi cả danh sách không có "Dòng k". Câu lỗi `p.t-meta` `--status-failed` + `IconWarn` 14px (`worklog-rules-field-error`, `data-path` = path server trả, `data-code`). Lỗi gắn theo khoá dòng phía client (thêm/xoá dự án hay loại việc không làm lỗi nhảy chỗ); sửa ô nào thì lỗi của ô đó mất; xoá dự án mất lỗi của nó; "Có N lỗi, chưa lưu." đếm lỗi còn lại (lúc vừa nhận = số mục `issues`), ẩn khi N = 0; Huỷ thay đổi, Tải bản mới nhất, lưu thành công xoá mọi lỗi. "Tới lỗi đầu tiên" đưa focus vào ô `aria-invalid` đầu tiên theo thứ tự trang.
+  - `409`: Notice xung đột; form giữ nguyên và vẫn sửa được; "Tải bản mới nhất" → tải lại query, xong thì form = bản hiện hành, mất Notice, lỗi và chỉ báo thay đổi; tải lỗi → dòng lỗi `data-error="reload_failed"`, Notice còn.
+  - `400 invalid_input`, lỗi mạng, 5xx, phản hồi sai dạng: dòng lỗi `data-error="app_error"`, form giữ nguyên; mất ở lần lưu sau.
+  - Focus: "Thêm dự án" → ô "Tên dự án" của thẻ mới; "Xoá dự án" → h2 của thẻ thay chỗ (h2 `tabIndex=-1`), không còn thẻ nào → nút "Thêm dự án"; "Thêm loại việc" → ô "Loại việc" mới; xoá loại việc → ô "Loại việc" kế tiếp, hết thì nút "Thêm loại việc"; Huỷ thay đổi / Tải bản mới nhất xong → h1 (`TopbarTitle` đã `tabIndex=-1`).
+- **Ánh xạ path → ô:** `rows.i.project` → Tên dự án · `rows.i.defaultLogTicket` → Ticket log mặc định · `rows.i.workTypeTickets` → dưới danh sách loại việc · `rows.i.workTypeTickets.j.workType` / `.ticket` → ô tương ứng ở hàng j · `rows.i.signals.jiraPrefixes|repos|keywords[.k]` → `textarea` tương ứng · `rows.i.referencePatterns[.k]` → `textarea` mẫu · `rows` → dưới nút Thêm dự án · path khác (vd `rows.i.kind`) → chỉ tính trong N.
+- **Đang tải / không tải được:** chưa có dữ liệu → chỉ `p.t-meta role="status" aria-busy="true"` (`worklog-rules-loading`), không đầu trang, form, thanh lưu; lỗi và chưa có dữ liệu → `Notice variant="error" role="alert" flush` (`worklog-rules-load-error`) + `Button secondary` "Thử lại" (`worklog-rules-retry`). Tải lại nền lỗi khi đã có dữ liệu: không đổi gì.
+- **720px:** sidebar ngang của shell không đổi; hàng trường thành một cột (nhãn trên ô), cột Ticket của loại việc 160px, ba ô dấu hiệu vẫn ba cột (≥ 180px mỗi ô), thanh lưu xuống dòng khi chật.
+- **Theme tối:** chỉ token; canvas dùng `.theme-dark`, code giữ `prefers-color-scheme`. Tương phản (tính theo công thức WCAG từ giá trị token, sáng / tối): `--status-failed` trên `--bg` 7.5:1 / 9.2:1, `--status-warning` trên `--status-warning-bg` 6.3:1 / 7.9:1, `--ai` trên `--bg` 8.5:1 / 8.5:1, `--status-ok` trên `--bg` 6.6:1 / 10.3:1, `--ink-muted` trên `--bg` 6.6:1 / 7.8:1, trên `--surface-1` 6.2:1 / 7.1:1.
+
+### Copy chính xác
+| Chỗ | Copy |
+|---|---|
+| Kết nối Jira: khối link | link "Bộ rule log work" · mô tả "Khai báo một lần các dự án bạn làm: log kiểu A hay B, ticket log, dấu hiệu nhận diện và mẫu tham chiếu. Không cần kết nối Jira." |
+| Tiêu đề trang (topbar h1) | "Bộ rule log work" |
+| Đầu trang | "Phiên bản N · Lưu lúc HH:mm DD/MM/YYYY (giờ VN)" · "Chưa lưu lần nào" |
+| Giới thiệu | "Khai báo các dự án bạn làm để Worklog Assistant biết log work vào đâu. Mỗi lần lưu có thay đổi là một phiên bản mới của bộ rule." · "Kiểu A" "Log trên chính ticket Jira đang làm." · "Kiểu B" "Làm ở chỗ khác (vd issue GHES), log vào ticket Jira cố định của dự án." · "Mẫu tham chiếu" "Cách dự án ghi tham chiếu công việc, với chỗ trống {số} và {tên}. Vd ABC-{số}, sao-mai/{tên}#{số}, https://ghes.example/sao-mai/{tên}/issues/{số}. Không phải regex: dấu . ? * ( là ký tự thường. Khớp một mẫu là đủ." |
+| Thẻ dự án | tiêu đề "Dự án k · <tên>" / "Dự án k" · nút "Xoá dự án" (`aria-label` "Xoá dự án k (<tên>)" / "Xoá dự án k") |
+| Nhãn trường | "Tên dự án" · "Kiểu log" · "A — log trên chính ticket đang làm" · "B — log vào ticket cố định của dự án" · "Ticket log mặc định" · "Ticket theo loại việc" (cột "Loại việc", "Ticket"; `aria-label` "Loại việc j", "Ticket của loại việc j", "Xoá loại việc j") · "Dấu hiệu nhận diện" · "Tiền tố Jira" · "Repo" · "Từ khoá" · "Mẫu tham chiếu" |
+| Gợi ý | ticket mặc định "Bắt buộc với kiểu B, tuỳ chọn với kiểu A. Vd SMLOG-1." · loại việc "Loại việc (vd dev, họp) và ticket log riêng cho loại đó. Tối đa 20." · dấu hiệu "Giúp nhận ra công việc thuộc dự án này. Mỗi dòng một mục, tối đa 20 mục mỗi ô." · mẫu "Mỗi dòng một mẫu, ít nhất 1, tối đa 10. Chỗ trống: {số} là dãy chữ số, {tên} là tên gồm chữ, số, dấu . _ - (gõ {so}, {ten} cũng được)." |
+| Nút danh sách | "Thêm loại việc" · "Chưa có loại việc nào." · "Đã đủ 20 loại việc." · "Thêm dự án" · "Đã đủ 50 dự án." |
+| Trống | "Chưa có dự án nào. Thêm dự án đầu tiên để khai báo cách log work của bạn." |
+| Thanh lưu | "Có thay đổi chưa lưu" · "Huỷ thay đổi" · "Lưu" · "Đang lưu…" · "Đã lưu phiên bản N." · "Không có thay đổi, vẫn là phiên bản N." · "Có N lỗi, chưa lưu." · "Tới lỗi đầu tiên" |
+| Xung đột | tiêu đề "Bộ rule vừa được lưu ở nơi khác" · thân "Bản trên app là phiên bản N, lưu lúc HH:mm DD/MM/YYYY (giờ VN). Thay đổi ở trang này chưa được lưu. Tải bản mới nhất sẽ bỏ các thay đổi đó." · khi `current: null`: "Bộ rule trên app hiện chưa có phiên bản nào. Thay đổi ở trang này chưa được lưu. Tải bản mới nhất sẽ bỏ các thay đổi đó." · nút "Tải bản mới nhất" |
+| Lỗi lưu | `app_error` "Không lưu được bộ rule. App không phản hồi: kiểm tra app còn chạy rồi thử lại." · `reload_failed` "Không tải được bản mới nhất. Kiểm tra app còn chạy rồi thử lại." |
+| Đang tải / không tải được | "Đang tải bộ rule…" · tiêu đề "Không tải được bộ rule", thân "Kiểm tra app còn chạy rồi thử lại.", nút "Thử lại" |
+| `required` | Tên dự án "Nhập tên dự án." · Loại việc "Nhập loại việc." · Ticket của loại việc "Nhập ticket cho loại việc này." · ô khác "Không được để trống." |
+| `too_long` | "Dài quá N ký tự." (N: tên dự án, loại việc, từ khoá 100 · repo 200 · mẫu 300) |
+| `too_many` | `rows` "Tối đa 50 dự án." · loại việc "Tối đa 20 loại việc." · tiền tố, repo, từ khoá "Tối đa 20 dòng." · mẫu "Tối đa 10 mẫu." |
+| `invalid_text` | "Có ký tự điều khiển không hợp lệ: xoá rồi gõ lại." |
+| `invalid_ticket` | "Ticket không đúng dạng khoá Jira, vd ABC-123." |
+| `invalid_prefix` | "Tiền tố bắt đầu bằng chữ cái, chỉ gồm chữ, số và _, tối đa 50 ký tự, vd ABC." |
+| `has_whitespace` | "Repo không được có khoảng trắng." |
+| `duplicate_project` | "Trùng tên với một dự án phía trên." |
+| `duplicate_work_type` | "Trùng với một loại việc phía trên của dự án này." |
+| `log_ticket_required` | "Dự án kiểu B cần ticket log mặc định." |
+| `patterns_required` | "Cần ít nhất một mẫu tham chiếu." |
+| `pattern_whitespace` | "Mẫu không được có khoảng trắng." |
+| `pattern_unknown_placeholder` | "Chỉ dùng chỗ trống {số} hoặc {tên}, dấu { } phải đủ cặp." |
+| `pattern_no_placeholder` | "Mẫu cần ít nhất một chỗ trống {số} hoặc {tên}." |
+| `pattern_adjacent_placeholders` | "Hai chỗ trống không được đứng liền nhau." |
+| `pattern_no_literal` | "Mẫu cần có ký tự cố định ngoài chỗ trống, vd ABC-{số}." |
+| Mã lạ | "Giá trị không hợp lệ." |
+| Tiền tố dòng | lỗi theo phần tử của `textarea`: "Dòng k: " + câu của mã (vd "Dòng 1: Mẫu cần ít nhất một chỗ trống {số} hoặc {tên}.") |
+
+### data-testid
+- **Trang Kết nối Jira:** `worklog-home-rules-link`; **mới ngoài D-10:** `worklog-home-rules` (khối).
+- **Trang rule (theo D-10):** `worklog-rules` (`data-state`, `data-version`, `data-dirty`), `worklog-rules-version`, `worklog-rules-empty`, `worklog-rules-row` (`data-index`), `worklog-rules-project`, `worklog-rules-kind-a`, `worklog-rules-kind-b` (trên `input type="radio"`), `worklog-rules-default-ticket`, `worklog-rules-work-type-row` (`data-index`), `worklog-rules-work-type`, `worklog-rules-work-type-ticket`, `worklog-rules-add-work-type`, `worklog-rules-remove-work-type`, `worklog-rules-prefixes`, `worklog-rules-repos`, `worklog-rules-keywords`, `worklog-rules-patterns` (trên `textarea`), `worklog-rules-remove-row`, `worklog-rules-add-row`, `worklog-rules-save`, `worklog-rules-discard`, `worklog-rules-dirty`, `worklog-rules-saved` (`data-version`, `data-changed`), `worklog-rules-issues` (`data-count`), `worklog-rules-field-error` (`data-path`, `data-code`), `worklog-rules-conflict`, `worklog-rules-reload`, `worklog-rules-save-error`, `worklog-rules-load-error`, `worklog-rules-retry`.
+- **Mới ngoài D-10:** `worklog-rules-loading`, `worklog-rules-savebar`, `worklog-rules-first-error`, `worklog-rules-rows-full`; thuộc tính `data-current-version` trên `worklog-rules-conflict`, `data-error` (`app_error` | `reload_failed`) trên `worklog-rules-save-error`.
+- **a11y:** mỗi thẻ là `section` có tên (h2); nhóm radio `role="radiogroup"`, nhóm loại việc và dấu hiệu `role="group"` có tên; mọi ô có `label` hoặc `aria-label`; nút chỉ biểu tượng có `aria-label` + tooltip; lỗi `aria-invalid` + `aria-describedby`; tóm tắt lỗi và lỗi lưu trong `role="alert"`, câu đã lưu trong `role="status"` (hai vùng luôn có trong DOM); chỉ báo thay đổi có chữ, không chỉ màu.
+- **Ghi chú cho implementer:** dùng lại `PageLayout`, `TopbarTitle`, `Button` (primary/secondary/ghost), `IconButton`, `Notice`, `IconX`, `IconPlus`, `IconWarn`, `IconCheck`, `IconRetry`, `IconChevronRight`; `textarea`, `input`, hàng trường và thanh lưu viết trong `features/rules` (CSS module). Không primitive mới ở `shared/ui`, không token mới.
+
+### Đề xuất của designer chờ GATE 2
+**Làm rõ so với AC / D-7 / D-10** (không mục nào đổi API):
+1. Ô nhiều dòng là `textarea` (một ô mỗi danh sách); "Dòng k" = dòng thứ k trong ô kể cả dòng trống, khớp chỉ số `path` vì client gửi nguyên dòng.
+2. Đầu trang thêm đuôi "(giờ VN)" như D-10; AC-2 "Phiên bản 1 · Lưu lúc 10:00 11/12/2026" vẫn là chuỗi con (e2e dùng `toContainText`).
+3. Dự án mới mặc định kiểu A (API bắt buộc `kind`, AC không nói mặc định).
+4. "Lưu" bấm được cả khi form sạch (để có "Không có thay đổi…" của AC-3); vô hiệu khi đang lưu và khi có Notice xung đột (lưu lại chắc chắn 409).
+5. Đang lưu: cả form `disabled` (không chỉ nút), để chữ gõ trong lúc chờ không bị form trả về ghi đè.
+6. Notice xung đột và mọi phản hồi lưu nằm trong thanh lưu dính đáy (cạnh nút Lưu); form vẫn sửa được khi xung đột; có câu riêng cho `current: null`.
+7. Lỗi kiểm gắn theo khoá dòng phía client; sửa ô thì lỗi ô đó mất; "Có N lỗi" đếm lỗi còn lại và ẩn ở 0 (lúc nhận đúng số mục `issues`, AC-4 "Có 4 lỗi"); path không ứng ô nào chỉ tính vào N.
+8. Câu lỗi `required` / `too_long` / `too_many` đổi theo ô vì giới hạn mỗi ô khác nhau; có câu cho mã lạ.
+9. `400 invalid_input`, mạng, 5xx, phản hồi sai dạng → một dòng `app_error`, form giữ nguyên.
+10. Khối link: `section` có h2 chứa link "Bộ rule log work" + câu mô tả, sau khối Nhắc log work (`ready`) / sau Notice (`unset`).
+11. Không kiểm gì ở client (form `noValidate`, `aria-required` chỉ để đọc màn hình): một đường lỗi theo server.
+12. "Xoá dự án" không hỏi xác nhận (chỉ đổi form; "Huỷ thay đổi" lấy lại).
+
+**Phần thêm ngoài AC:**
+1. Nút "Tới lỗi đầu tiên" trong tóm tắt lỗi.
+2. Tiêu đề thẻ "Dự án k · <tên>"; `aria-label` của nút xoá có số và tên.
+3. Câu "Chưa có loại việc nào.", "Đã đủ 20 loại việc.", "Đã đủ 50 dự án.", các câu gợi ý, đoạn giới thiệu, khối mô tả trên trang Kết nối Jira.
+4. Luật focus sau Thêm/Xoá dự án, Thêm/Xoá loại việc, Huỷ thay đổi, Tải bản mới nhất.
+5. Dòng lỗi khi "Tải bản mới nhất" thất bại (`reload_failed`).
+6. Toàn bộ copy lỗi theo mã, lỗi lưu, đang tải / không tải được.
+7. Testid mới: `worklog-home-rules`, `worklog-rules-loading`, `worklog-rules-savebar`, `worklog-rules-first-error`, `worklog-rules-rows-full`; thuộc tính `data-current-version`, `data-error`.
+
+**Không thiết kế (để user quyết nếu muốn):** cảnh báo khi rời trang có thay đổi chưa lưu; thu gọn/mở thẻ dự án khi danh sách dài.
+
+**Token thiếu:** không.
+
+**Không tự kiểm được:** hình render thật (canvas chỉ rà bằng đọc nguồn, chiều cao artboard ước theo bề rộng chữ, font Linux khác Segoe UI); thanh lưu dính đáy chỉ vẽ ở cuối trang trên canvas (cần cha không có `overflow: hidden` để `sticky` chạy); `accent-color` của radio theo trình duyệt; tương phản chỉ tính từ giá trị token, chưa đo trên hình render.
 
 ## Ngoài phạm vi
 - Kiểm mã ticket qua Jira khi lưu (093b, Câu hỏi 2); kiểm quyền log.
