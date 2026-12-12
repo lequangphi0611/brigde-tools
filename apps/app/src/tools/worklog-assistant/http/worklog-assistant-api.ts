@@ -11,15 +11,18 @@ import type { ReadMyWorklogs } from "../contexts/worklog/application/read-my-wor
 import type { ReadWorklogCalendar, WorklogCalendarQuery } from "../contexts/worklog/application/read-worklog-calendar.ts";
 import type { ReadWorklogReminder, SetReminderTimes } from "../contexts/worklog/application/worklog-reminder.ts";
 import type { GetRuleSet } from "../contexts/logging-rules/application/get-rule-set.ts";
-import type { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set.ts";
-import type { RuleSetSnapshot } from "../contexts/logging-rules/domain/rule-set.ts";
+import type { ListRuleSets } from "../contexts/logging-rules/application/list-rule-sets.ts";
+import type { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "../contexts/logging-rules/application/manage-rule-sets.ts";
+import type { SaveRuleSet, SaveRuleSetCommand } from "../contexts/logging-rules/application/save-rule-set.ts";
+import type { RuleSetDetail, RuleSetSnapshot, RuleSetSummary } from "../contexts/logging-rules/domain/rule-set.ts";
+import { MAX_INSTRUCTION_LENGTH } from "../contexts/logging-rules/domain/instruction.ts";
 import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "../contexts/logging-rules/domain/project-mapping.ts";
 import { MAX_REFERENCE_PATTERN_LENGTH } from "../contexts/logging-rules/domain/reference-pattern.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
 
-/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6, 093 D-6). */
+/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6, 093 D-6, 094 D-6). */
 export interface WorklogAssistantApiDeps {
   readonly getJiraSetup: GetJiraSetup;
   readonly setJiraBaseUrl: SetJiraBaseUrl;
@@ -35,9 +38,14 @@ export interface WorklogAssistantApiDeps {
   readonly setDayOff: SetDayOff;
   readonly readWorklogReminder: ReadWorklogReminder;
   readonly setReminderTimes: SetReminderTimes;
-  /** 093 (context Logging Rules): bộ rule của chính người gọi. */
+  /** 093 (context Logging Rules): bộ rule của chính người gọi. 094: nhiều bộ, bộ đang dùng, xoá mềm. */
   readonly getRuleSet: GetRuleSet;
   readonly saveRuleSet: SaveRuleSet;
+  readonly listRuleSets: ListRuleSets;
+  readonly createRuleSet: CreateRuleSet;
+  readonly renameRuleSet: RenameRuleSet;
+  readonly activateRuleSet: ActivateRuleSet;
+  readonly deleteRuleSet: DeleteRuleSet;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
@@ -74,7 +82,29 @@ const projectMappingInputSchema = z
     referencePatterns: rawStrings,
   })
   .strict();
-const ruleSetBodySchema = z.object({ baseVersion: z.number().int().nullable(), rows: z.array(projectMappingInputSchema).max(MAX_BODY_ARRAY) }).strict();
+/**
+ * Trần độ dài instruction thô (094 D-6, đơn vị UTF-16, trước NFC/`\r\n`/trim): gấp nhiều lần instruction hợp lệ dài nhất (4000 code point ≤ 8000
+ * đơn vị kể cả ký tự ngoài BMP; dạng NFD tiếng Việt, `\r\n`, khoảng trắng hai đầu), nên instruction hợp lệ hay chỉ hơi quá 4000 vẫn tới domain
+ * và nhận đúng `too_long`; chỉ chuỗi vô lý mới bị chặn (`invalid_input`). Thay cho `MAX_RAW_RULE_STRING` (nhỏ hơn giới hạn instruction).
+ */
+export const MAX_RAW_INSTRUCTION = 20_000;
+/** ID bộ trong thân (094): số nguyên an toàn dương; 0, chuỗi "1", `null`, số thực → `invalid_input`. */
+const ruleSetIdSchema = z.number().int().positive();
+/** 094: thêm hai khoá tuỳ chọn `ruleSetId`, `instruction`; thân 093 `{ baseVersion, rows }` giữ nguyên nghĩa (bộ đang dùng, instruction giữ nguyên). */
+const ruleSetBodySchema = z
+  .object({
+    baseVersion: z.number().int().nullable(),
+    rows: z.array(projectMappingInputSchema).max(MAX_BODY_ARRAY),
+    ruleSetId: ruleSetIdSchema.optional(),
+    instruction: z.string().max(MAX_RAW_INSTRUCTION).optional(),
+  })
+  .strict();
+/** Trần tên bộ thô (094 D-6, đơn vị UTF-16): tên 101 ký tự (kể cả NFD, ngoài BMP) vẫn tới domain và nhận `too_long`. */
+export const MAX_RAW_RULE_SET_NAME = 1000;
+const ruleSetNameBodySchema = z.object({ name: z.string().max(MAX_RAW_RULE_SET_NAME) }).strict();
+const activeRuleSetBodySchema = z.object({ ruleSetId: ruleSetIdSchema }).strict();
+/** Trần byte của thân các route thao tác bộ (094: `POST /rule-sets`, `PATCH /rule-sets/:id`, `PUT /active-rule-set`): dư cho tên thô tối đa đã escape. */
+export const MAX_RULE_SET_OP_BODY_BYTES = 16 * 1024;
 
 /**
  * Số byte JSON (UTF-8, không escape) của bộ rule hợp lệ lớn nhất theo giới hạn của spec (093 D-2, D-3): đủ 50 dòng, mọi danh sách đủ số mục,
@@ -90,7 +120,9 @@ export function maxValidRuleSetBodyBytes(): number {
     L.workTypeTickets * (30 + str(L.workTypeLength) + str(MAX_LOG_TICKET_LENGTH)) +
     L.signalItems * (str(MAX_JIRA_PREFIX_LENGTH) + str(L.repoLength) + str(L.keywordLength)) +
     L.referencePatterns * str(MAX_REFERENCE_PATTERN_LENGTH);
-  return 100 + L.rows * row;
+  // 094: `ruleSetId` (số) + `instruction` hợp lệ dài nhất (`\n`/`\t` escape 2 byte, mọi ký tự khác ≤ 4 byte).
+  const extra094 = 40 + 20 + str(MAX_INSTRUCTION_LENGTH);
+  return 100 + L.rows * row + extra094;
 }
 /**
  * Trần byte của thân `PUT /rules` (~7,3 MB): gấp đôi bộ hợp lệ lớn nhất (8 byte/ký tự, hơn cả escape `\uXXXX` 6 byte của ký tự BMP),
@@ -144,9 +176,19 @@ async function readJsonWithin(c: Context, maxBytes: number): Promise<unknown> {
   }
 }
 
-/** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). */
+/** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). Hình dạng đóng băng bởi e2e 093: không instruction, không tên (094 D-6). */
 function ruleSetDtoOf(snapshot: RuleSetSnapshot) {
   return { id: snapshot.ruleSetId, version: snapshot.version, savedAt: snapshot.savedAt, rows: snapshot.rows };
+}
+
+/** `RuleSetSummaryDto` (094 D-6). */
+function ruleSetSummaryDtoOf(s: RuleSetSummary) {
+  return { id: s.id, name: s.name, active: s.active, version: s.version, savedAt: s.savedAt };
+}
+
+/** `RuleSetDetailDto` (094 D-6) = tóm tắt + `rows` + `instruction`. */
+function ruleSetDetailDtoOf(d: RuleSetDetail) {
+  return { ...ruleSetSummaryDtoOf(d), rows: d.rows, instruction: d.instruction };
 }
 
 /** `:userId` của route admin: số nguyên dương thập phân, không số 0 đầu. */
@@ -162,7 +204,7 @@ const SAVE_ERROR_STATUS = {
 } as const;
 
 /**
- * Route của Worklog Assistant (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6, 093 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
+ * Route của Worklog Assistant (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6, 093 D-6, 094 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
  * và là người duy nhất mà route kết nối thao tác (không route nào nhận userId của người khác trong thân).
  * Kết quả Kiểm tra (kể cả lỗi Jira) luôn `200 { result }`; 400 chỉ cho body sai / địa chỉ sai; 409 khi chưa lưu địa chỉ mà body không có.
  * Không log ở đây: use case ghi dòng `[jira]` (chỉ mã).
@@ -346,7 +388,9 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     c.header("Cache-Control", "no-store");
     const parsed = ruleSetBodySchema.safeParse(await readJsonWithin(c, MAX_RULES_BODY_BYTES));
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
-    const outcome = deps.saveRuleSet.save(actorOf(c), parsed.data);
+    const { baseVersion, rows, ruleSetId, instruction } = parsed.data;
+    const command: SaveRuleSetCommand = { baseVersion, rows, ...(ruleSetId !== undefined ? { ruleSetId } : {}), ...(instruction !== undefined ? { instruction } : {}) };
+    const outcome = deps.saveRuleSet.save(actorOf(c), command);
     if (outcome.ok) return c.json({ changed: outcome.changed, ruleSet: ruleSetDtoOf(outcome.ruleSet) });
     switch (outcome.error) {
       case "invalid_rule_set":
@@ -356,5 +400,82 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
       default:
         return c.json({ error: outcome.error, current: outcome.current }, 409);
     }
+  });
+
+  // ---- 094 D-6: danh sách, chi tiết và thao tác bộ rule của chính người gọi. Bộ không có / của người khác / đã xoá → `404 not_found`. ----
+  /** `:id` trên đường dẫn: số nguyên dương thập phân, không số 0 đầu; khác → `null` (400 invalid_input). */
+  const ruleSetIdParam = (c: Context): number | null => {
+    const raw = c.req.param("id") ?? "";
+    return USER_ID.test(raw) ? Number(raw) : null;
+  };
+  const hasQuery = (c: Context): boolean => Object.keys(c.req.queries()).length > 0;
+  const readOpBody = async <T>(c: Context, schema: z.ZodType<T>): Promise<T | undefined> => {
+    const parsed = schema.safeParse(await readJsonWithin(c, MAX_RULE_SET_OP_BODY_BYTES));
+    return parsed.success ? parsed.data : undefined;
+  };
+
+  api.route("GET", `${base}/rule-sets`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if (hasQuery(c)) return c.json({ error: "invalid_input" }, 400);
+    return c.json({ ruleSets: deps.listRuleSets.forUser(actorOf(c)).map(ruleSetSummaryDtoOf) });
+  });
+
+  api.route("GET", `${base}/rule-sets/:id`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = ruleSetIdParam(c);
+    if (id === null || hasQuery(c)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.getRuleSet.byId(actorOf(c), id);
+    return outcome.ok ? c.json({ ruleSet: ruleSetDetailDtoOf(outcome.ruleSet) }) : c.json({ error: outcome.error }, 404);
+  });
+
+  api.route("POST", `${base}/rule-sets`, { tool, access: "self" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, ruleSetNameBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.createRuleSet.create(actorOf(c), { name: body.name });
+    if (outcome.ok) return c.json({ ruleSet: ruleSetSummaryDtoOf(outcome.ruleSet) }, 201);
+    switch (outcome.error) {
+      case "invalid_name":
+        return c.json({ error: outcome.error, code: outcome.code }, 400);
+      case "too_many_rule_sets":
+        return c.json({ error: outcome.error, max: outcome.max }, 409);
+      default:
+        return c.json({ error: outcome.error }, 409);
+    }
+  });
+
+  api.route("PATCH", `${base}/rule-sets/:id`, { tool, access: "self" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = ruleSetIdParam(c);
+    const body = await readOpBody(c, ruleSetNameBodySchema);
+    if (id === null || body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.renameRuleSet.rename(actorOf(c), id, { name: body.name });
+    if (outcome.ok) return c.json({ ruleSet: ruleSetSummaryDtoOf(outcome.ruleSet) });
+    switch (outcome.error) {
+      case "invalid_name":
+        return c.json({ error: outcome.error, code: outcome.code }, 400);
+      case "not_found":
+        return c.json({ error: outcome.error }, 404);
+      default:
+        return c.json({ error: outcome.error }, 409);
+    }
+  });
+
+  // Không thân (hoặc `{}`): `bodyOptional` như PUT/DELETE ngày nghỉ (091).
+  api.route("DELETE", `${base}/rule-sets/:id`, { tool, access: "self", bodyOptional: true }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = ruleSetIdParam(c);
+    if (id === null || !(await emptyOrNoBody(c))) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.deleteRuleSet.delete(actorOf(c), id);
+    if (outcome.ok) return c.body(null, 204);
+    return outcome.error === "not_found" ? c.json({ error: outcome.error }, 404) : c.json({ error: outcome.error }, 409);
+  });
+
+  api.route("PUT", `${base}/active-rule-set`, { tool, access: "self" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await readOpBody(c, activeRuleSetBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.activateRuleSet.activate(actorOf(c), body.ruleSetId);
+    return outcome.ok ? c.json({ ruleSets: outcome.ruleSets.map(ruleSetSummaryDtoOf) }) : c.json({ error: outcome.error }, 404);
   });
 }

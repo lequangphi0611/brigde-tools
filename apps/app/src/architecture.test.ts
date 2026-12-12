@@ -400,6 +400,12 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+SqliteRuleSetRepository\s*\(/.test(read(p)));
     expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
   });
+
+  it("L17 (094 AC-9, AC-11) logging-rules (code không phải test, kể cả file mới của 094) không ghi log, không phát event: nội dung, instruction, tên bộ là dữ liệu công ty", () => {
+    const rulesCode = files.filter((p) => inDir(p, RULES) && !isTest(p));
+    expect(rulesCode.length).toBeGreaterThan(10);
+    expect(rulesCode.filter((p) => /\bconsole\.|\blog\(|\.log\b|\breadonly\s+log\s*:|DomainEventPublisher|\.publish\(/.test(read(p)))).toEqual([]);
+  });
 });
 
 describe("luật bộ chọn engine của job dịch (071)", () => {

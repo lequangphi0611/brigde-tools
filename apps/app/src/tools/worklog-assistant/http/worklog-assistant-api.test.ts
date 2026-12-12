@@ -21,10 +21,12 @@ import { SqliteDayOffRepository } from "../contexts/worklog/infrastructure/sqlit
 import { jiraConnectionFixture, type JiraConnectionFixture } from "../contexts/worklog/infrastructure/testing/jira-connection-fixture.ts";
 import { FakeJiraGateway } from "../test-harness/fake-jira-gateway.ts";
 import { GetRuleSet } from "../contexts/logging-rules/application/get-rule-set.ts";
+import { ListRuleSets } from "../contexts/logging-rules/application/list-rule-sets.ts";
+import { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "../contexts/logging-rules/application/manage-rule-sets.ts";
 import { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set.ts";
 import { SqliteRuleSetRepository } from "../contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import { MAX_RAW_RULE_STRING, MAX_RULES_BODY_BYTES, maxValidRuleSetBodyBytes, registerWorklogAssistantApi } from "./worklog-assistant-api.ts";
+import { MAX_RAW_INSTRUCTION, MAX_RAW_RULE_SET_NAME, MAX_RAW_RULE_STRING, MAX_RULE_SET_OP_BODY_BYTES, MAX_RULES_BODY_BYTES, maxValidRuleSetBodyBytes, registerWorklogAssistantApi } from "./worklog-assistant-api.ts";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const API = "/api/worklog-assistant";
@@ -63,6 +65,7 @@ function build(cipher?: SecretCipher) {
   holder.tracker = tracker;
   const reminderTimes = new SqliteReminderTimeRepository(fx.db);
   const ruleSets = new SqliteRuleSetRepository(fx.db);
+  const unitOfWork = new SqliteUnitOfWork(fx.db);
   const api = createApiRouter(app);
   registerWorklogAssistantApi(
     api,
@@ -81,8 +84,13 @@ function build(cipher?: SecretCipher) {
       setDayOff: new SetDayOff({ dayOffs, clock: fx.clock }),
       readWorklogReminder: new ReadWorklogReminder({ clock: fx.clock, times: reminderTimes, shortDays: tracker }),
       setReminderTimes: new SetReminderTimes({ clock: fx.clock, times: reminderTimes }),
-      getRuleSet: new GetRuleSet({ repository: ruleSets, unitOfWork: new SqliteUnitOfWork(fx.db) }),
-      saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork: new SqliteUnitOfWork(fx.db), clock: fx.clock }),
+      getRuleSet: new GetRuleSet({ repository: ruleSets, unitOfWork }),
+      saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
+      listRuleSets: new ListRuleSets({ repository: ruleSets, unitOfWork }),
+      createRuleSet: new CreateRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
+      renameRuleSet: new RenameRuleSet({ repository: ruleSets, unitOfWork }),
+      activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork }),
+      deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
     },
     () => actor,
   );
@@ -96,7 +104,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("mười tám route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6, metadata đúng", () => {
+  it("hai mươi bốn route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6, metadata đúng", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -116,6 +124,12 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "PUT", path: "/api/worklog-assistant/reminder/times", tool: "worklog-assistant", access: "self" },
       { method: "GET", path: "/api/worklog-assistant/rules", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/rules", tool: "worklog-assistant", access: "self" },
+      { method: "GET", path: "/api/worklog-assistant/rule-sets", tool: "worklog-assistant", access: "read" },
+      { method: "GET", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "read" },
+      { method: "POST", path: "/api/worklog-assistant/rule-sets", tool: "worklog-assistant", access: "self" },
+      { method: "PATCH", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self" },
+      { method: "DELETE", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self", bodyOptional: true },
+      { method: "PUT", path: "/api/worklog-assistant/active-rule-set", tool: "worklog-assistant", access: "self" },
     ]);
   });
 
@@ -959,5 +973,202 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
     expect(an.ruleSet.id).not.toBe(mai.ruleSet.id);
     actor = 2;
     expect(await req("GET", "/rules")).toEqual([200, { ruleSet: mai.ruleSet }]);
+  });
+});
+
+describe("094 D-6 /rule-sets, /active-rule-set, PUT /rules mở rộng (AC-11)", () => {
+  const T0 = "2026-12-11T03:00:00.000Z";
+  const T1 = "2026-12-11T04:30:00.000Z";
+  const ROW = { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] };
+  const OPS = { ...ROW, project: "Ops", signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["OPS-{số}"] };
+  const INSTR_INPUT = "  Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút  \n";
+  const INSTR_V = "Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút";
+  const req = async (method: string, path: string, body?: unknown): Promise<[number, any]> => {
+    const res = await call(method, path, body);
+    expect(res.headers.get("cache-control"), `${method} ${path}`).toContain("no-store");
+    const text = await res.text();
+    return [res.status, text === "" ? undefined : JSON.parse(text)];
+  };
+  /** Seed như e2e: bộ 1 qua PUT /rules (tạo ngầm), bộ 2 qua POST /rule-sets + PUT /rules có ruleSetId. */
+  const seedTwo = async (): Promise<{ id1: number; id2: number }> => {
+    const [, v1] = await req("PUT", "/rules", { baseVersion: null, rows: [ROW] });
+    await req("PUT", "/rules", { baseVersion: 1, rows: [ROW], instruction: INSTR_INPUT });
+    const [, made] = await req("POST", "/rule-sets", { name: "Dự án ngoài giờ" });
+    await req("PUT", "/rules", { ruleSetId: made.ruleSet.id, baseVersion: null, rows: [OPS] });
+    return { id1: v1.ruleSet.id, id2: made.ruleSet.id };
+  };
+  beforeEach(() => fx.clock.set(T0));
+
+  it("GET /rule-sets: chưa có → []; query → 400; tóm tắt đúng khoá, thứ tự tạo; GET /rule-sets/:id chi tiết đúng khoá", async () => {
+    expect(await req("GET", "/rule-sets")).toEqual([200, { ruleSets: [] }]);
+    expect(await req("GET", "/rule-sets?x=1")).toEqual([400, { error: "invalid_input" }]);
+    const { id1, id2 } = await seedTwo();
+    const [status, body] = await req("GET", "/rule-sets");
+    expect([status, body]).toEqual([
+      200,
+      { ruleSets: [{ id: id1, name: "Bộ rule 1", active: true, version: 2, savedAt: T0 }, { id: id2, name: "Dự án ngoài giờ", active: false, version: 1, savedAt: T0 }] },
+    ]);
+    expect(Object.keys(body.ruleSets[0])).toEqual(["id", "name", "active", "version", "savedAt"]);
+    const [, detail] = await req("GET", `/rule-sets/${id1}`);
+    expect(detail).toEqual({ ruleSet: { id: id1, name: "Bộ rule 1", active: true, version: 2, savedAt: T0, rows: [expect.objectContaining({ project: "Core API" })], instruction: INSTR_V } });
+    expect(Object.keys(detail.ruleSet)).toEqual(["id", "name", "active", "version", "savedAt", "rows", "instruction"]);
+    for (const bad of ["0", "abc", "01", "-1", "1.5", "1e3", "99999999999999999"]) expect(await req("GET", `/rule-sets/${bad}`), bad).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("GET", `/rule-sets/${id1}?x=1`)).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("GET", "/rule-sets/999")).toEqual([404, { error: "not_found" }]);
+  });
+
+  it("GET/PUT /rules giữ đúng các khoá 093 (không instruction, không tên) và nhắm bộ đang dùng; thân 093 không xoá instruction", async () => {
+    const { id1, id2 } = await seedTwo();
+    const [, got] = await req("GET", "/rules");
+    expect(Object.keys(got)).toEqual(["ruleSet"]);
+    expect(got.ruleSet).toEqual({ id: id1, version: 2, savedAt: T0, rows: [expect.objectContaining({ project: "Core API" })] });
+    expect(Object.keys(got.ruleSet)).toEqual(["id", "version", "savedAt", "rows"]);
+    const [status, put] = await req("PUT", "/rules", { baseVersion: 2, rows: [ROW] });
+    expect([status, put]).toEqual([200, { changed: false, ruleSet: got.ruleSet }]);
+    expect((await req("GET", `/rule-sets/${id1}`))[1].ruleSet.instruction).toBe(INSTR_V);
+    const [, other] = await req("PUT", "/rules", { ruleSetId: id2, baseVersion: 1, rows: [OPS], instruction: "x" });
+    expect(other).toEqual({ changed: true, ruleSet: { id: id2, version: 2, savedAt: T0, rows: [expect.objectContaining({ project: "Ops" })] } });
+    expect(Object.keys(other.ruleSet)).toEqual(["id", "version", "savedAt", "rows"]);
+    expect((await req("GET", "/rules"))[1].ruleSet.id).toBe(id1);
+  });
+
+  it("PUT /rules: ruleSetId 0 / \"1\" / null / 1.5 / -1, instruction không phải chuỗi hay vượt trần chuỗi thô, khoá lạ → invalid_input; instruction dài dưới trần → invalid_rule_set too_long", async () => {
+    const { id2 } = await seedTwo();
+    const bodies: unknown[] = [
+      { ruleSetId: 0, baseVersion: 1, rows: [OPS] },
+      { ruleSetId: String(id2), baseVersion: 1, rows: [OPS] },
+      { ruleSetId: null, baseVersion: 1, rows: [OPS] },
+      { ruleSetId: 1.5, baseVersion: 1, rows: [OPS] },
+      { ruleSetId: -1, baseVersion: 1, rows: [OPS] },
+      { ruleSetId: 2 ** 53, baseVersion: 1, rows: [OPS] },
+      { ruleSetId: id2, baseVersion: 1, rows: [OPS], instruction: null },
+      { ruleSetId: id2, baseVersion: 1, rows: [OPS], instruction: 5 },
+      { ruleSetId: id2, baseVersion: 1, rows: [OPS], instruction: "a".repeat(MAX_RAW_INSTRUCTION + 1) },
+      { ruleSetId: id2, baseVersion: 1, rows: [OPS], name: "x" },
+    ];
+    for (const body of bodies) expect(await req("PUT", "/rules", body), JSON.stringify(body).slice(0, 100)).toEqual([400, { error: "invalid_input" }]);
+    for (const instruction of ["x".repeat(4001), "a".repeat(MAX_RAW_INSTRUCTION)])
+      expect(await req("PUT", "/rules", { ruleSetId: id2, baseVersion: 1, rows: [OPS], instruction })).toEqual([400, { error: "invalid_rule_set", issues: [{ path: "instruction", code: "too_long" }] }]);
+    expect(await req("PUT", "/rules", { ruleSetId: id2, baseVersion: 1, rows: [{ ...OPS, defaultLogTicket: "bad ticket" }], instruction: "a\u0001" })).toEqual([
+      400,
+      { error: "invalid_rule_set", issues: [{ path: "instruction", code: "invalid_text" }, { path: "rows.0.defaultLogTicket", code: "invalid_ticket" }] },
+    ]);
+    const padded = `${" ".repeat(MAX_RAW_INSTRUCTION - 8000)}${"😀".repeat(4000)}`;
+    expect(padded.length).toBe(MAX_RAW_INSTRUCTION);
+    expect((await req("PUT", "/rules", { ruleSetId: id2, baseVersion: 1, rows: [OPS], instruction: padded }))[0]).toBe(200);
+  });
+
+  it("PUT /rules: ruleSetId không có / của người khác / đã xoá → 404 rule_set_not_found (sau 400 nội dung, trước 409 phiên bản); baseVersion null trên bộ đã có → 409", async () => {
+    const { id1, id2 } = await seedTwo();
+    expect(await req("PUT", "/rules", { ruleSetId: id2, baseVersion: null, rows: [OPS] })).toEqual([409, { error: "version_conflict", current: { version: 1, savedAt: T0 } }]);
+    expect(await req("DELETE", `/rule-sets/${id2}`)).toEqual([204, undefined]);
+    expect(await req("PUT", "/rules", { ruleSetId: id2, baseVersion: 9, rows: [OPS] })).toEqual([404, { error: "rule_set_not_found" }]);
+    expect(await req("PUT", "/rules", { ruleSetId: id2, baseVersion: 9, rows: [OPS], instruction: "x".repeat(4001) })).toMatchObject([400, { error: "invalid_rule_set" }]);
+    expect(await req("PUT", "/rules", { ruleSetId: 999, baseVersion: 1, rows: [OPS] })).toEqual([404, { error: "rule_set_not_found" }]);
+    actor = 77;
+    expect(await req("PUT", "/rules", { ruleSetId: id1, baseVersion: 2, rows: [OPS] })).toEqual([404, { error: "rule_set_not_found" }]);
+  });
+
+  it("POST /rule-sets: 201 tóm tắt (active false, chưa có phiên bản); invalid_name + code; duplicate_name; too_many_rule_sets max 10; thân sai → invalid_input", async () => {
+    expect(await req("POST", "/rule-sets", { name: " Bộ đầu " })).toEqual([201, { ruleSet: { id: expect.any(Number), name: "Bộ đầu", active: true, version: null, savedAt: null } }]);
+    const [status, made] = await req("POST", "/rule-sets", { name: "Dự án ngoài giờ" });
+    expect([status, made]).toEqual([201, { ruleSet: { id: expect.any(Number), name: "Dự án ngoài giờ", active: false, version: null, savedAt: null } }]);
+    expect(await req("POST", "/rule-sets", { name: "dự án NGOÀI giờ" })).toEqual([409, { error: "duplicate_name" }]);
+    for (const [name, code] of [["", "required"], ["a".repeat(101), "too_long"], ["Sao\u0007Mai", "invalid_text"], ["a".repeat(MAX_RAW_RULE_SET_NAME), "too_long"]] as const)
+      expect(await req("POST", "/rule-sets", { name }), code).toEqual([400, { error: "invalid_name", code }]);
+    for (const body of [{}, { name: 5 }, { name: null }, { name: "x", userId: 2 }, { name: "a".repeat(MAX_RAW_RULE_SET_NAME + 1) }, "{\"name\":", [], null])
+      expect(await req("POST", "/rule-sets", body), JSON.stringify(body).slice(0, 60)).toEqual([400, { error: "invalid_input" }]);
+    const big = `{"name":"x"${" ".repeat(MAX_RULE_SET_OP_BODY_BYTES)}}`;
+    expect(await req("POST", "/rule-sets", big)).toEqual([400, { error: "invalid_input" }]);
+    for (let i = 3; i <= 10; i++) expect((await req("POST", "/rule-sets", { name: `Bộ ${i}` }))[0]).toBe(201);
+    expect(await req("POST", "/rule-sets", { name: "Bộ 11" })).toEqual([409, { error: "too_many_rule_sets", max: 10 }]);
+    expect(await req("DELETE", `/rule-sets/${made.ruleSet.id}`)).toEqual([204, undefined]);
+    expect((await req("POST", "/rule-sets", { name: "Bộ 11" }))[0]).toBe(201);
+    expect((await req("GET", "/rule-sets"))[1].ruleSets).toHaveLength(10);
+  });
+
+  it("PATCH /rule-sets/:id: 200 tóm tắt, giữ version/savedAt; duplicate_name; invalid_name; 404; :id sai / thân sai → invalid_input; không Content-Type → 415", async () => {
+    const { id1, id2 } = await seedTwo();
+    fx.clock.set(T1);
+    expect(await req("PATCH", `/rule-sets/${id1}`, { name: "Dự án ngoài giờ" })).toEqual([409, { error: "duplicate_name" }]);
+    expect(await req("PATCH", `/rule-sets/${id1}`, { name: "Sao Mai + Core" })).toEqual([200, { ruleSet: { id: id1, name: "Sao Mai + Core", active: true, version: 2, savedAt: T0 } }]);
+    for (const [name, code] of [["", "required"], ["a".repeat(101), "too_long"], ["Sao\u0007Mai", "invalid_text"]] as const)
+      expect(await req("PATCH", `/rule-sets/${id1}`, { name })).toEqual([400, { error: "invalid_name", code }]);
+    expect(await req("PATCH", "/rule-sets/0", { name: "x" })).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("PATCH", `/rule-sets/${id2}`, { name: "x", extra: 1 })).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("PATCH", "/rule-sets/999", { name: "x" })).toEqual([404, { error: "not_found" }]);
+    const res = await app.request(`${API}/rule-sets/${id2}`, { method: "PATCH", body: JSON.stringify({ name: "x" }) });
+    expect(res.status).toBe(415);
+    expect((await req("GET", "/rule-sets"))[1].ruleSets.map((r: { name: string }) => r.name)).toEqual(["Sao Mai + Core", "Dự án ngoài giờ"]);
+  });
+
+  it("PUT /active-rule-set: 200 danh sách sau khi đổi, đúng một active, không tạo phiên bản; GET /rules theo bộ mới; 404; thân sai → invalid_input", async () => {
+    const { id1, id2 } = await seedTwo();
+    const [status, body] = await req("PUT", "/active-rule-set", { ruleSetId: id2 });
+    expect([status, body]).toEqual([
+      200,
+      { ruleSets: [{ id: id1, name: "Bộ rule 1", active: false, version: 2, savedAt: T0 }, { id: id2, name: "Dự án ngoài giờ", active: true, version: 1, savedAt: T0 }] },
+    ]);
+    expect((await req("GET", "/rules"))[1].ruleSet).toMatchObject({ id: id2, version: 1 });
+    expect(await req("PUT", "/active-rule-set", { ruleSetId: id2 })).toEqual([200, body]);
+    for (const b of [{}, { ruleSetId: 0 }, { ruleSetId: String(id2) }, { ruleSetId: null }, { ruleSetId: id2, x: 1 }])
+      expect(await req("PUT", "/active-rule-set", b), JSON.stringify(b)).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("PUT", "/active-rule-set", { ruleSetId: 999 })).toEqual([404, { error: "not_found" }]);
+    expect(await req("PUT", "/rules", { baseVersion: 1, rows: [OPS, { ...OPS, project: "Ops 2", referencePatterns: ["OPS2-{số}"] }] })).toMatchObject([200, { changed: true, ruleSet: { id: id2, version: 2 } }]);
+  });
+
+  it("DELETE /rule-sets/:id: 204 thân rỗng (không cần Content-Type) hoặc {}; bộ đang dùng còn bộ khác → 409 rule_set_active; 404; thân khác → invalid_input; xoá bộ duy nhất → GET /rules null, lưu lại tạo \"Bộ rule 1\" id mới", async () => {
+    const { id1, id2 } = await seedTwo();
+    expect(await req("DELETE", `/rule-sets/${id1}`)).toEqual([409, { error: "rule_set_active" }]);
+    expect(await req("DELETE", `/rule-sets/${id2}`, { x: 1 })).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("DELETE", "/rule-sets/abc")).toEqual([400, { error: "invalid_input" }]);
+    const bare = await app.request(`${API}/rule-sets/${id2}`, { method: "DELETE" });
+    expect([bare.status, await bare.text()]).toEqual([204, ""]);
+    for (const [method, path, body] of [["GET", `/rule-sets/${id2}`], ["PATCH", `/rule-sets/${id2}`, { name: "Hồi sinh" }], ["DELETE", `/rule-sets/${id2}`], ["PUT", "/active-rule-set", { ruleSetId: id2 }]] as const)
+      expect(await req(method, path, body), `${method} ${path}`).toEqual([404, { error: "not_found" }]);
+    expect(await req("DELETE", `/rule-sets/${id1}`, {})).toEqual([204, undefined]);
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
+    expect(await req("GET", "/rule-sets")).toEqual([200, { ruleSets: [] }]);
+    const [, again] = await req("PUT", "/rules", { baseVersion: null, rows: [ROW] });
+    expect(again.ruleSet.version).toBe(1);
+    expect(again.ruleSet.id).toBeGreaterThan(id2);
+    expect((await req("GET", "/rule-sets"))[1].ruleSets).toEqual([{ id: again.ruleSet.id, name: "Bộ rule 1", active: true, version: 1, savedAt: T0 }]);
+  });
+
+  it("bộ của từng người: người khác gọi mọi route với id bộ của mai → 404, danh sách chỉ có bộ của mình; bộ của mai không đổi; không gọi Jira", async () => {
+    actor = 2;
+    const { id1, id2 } = await seedTwo();
+    const before = (await req("GET", "/rule-sets"))[1];
+    actor = 3;
+    await req("PUT", "/rules", { baseVersion: null, rows: [] });
+    for (const id of [id1, id2]) {
+      expect(await req("GET", `/rule-sets/${id}`)).toEqual([404, { error: "not_found" }]);
+      expect(await req("PATCH", `/rule-sets/${id}`, { name: "Của An" })).toEqual([404, { error: "not_found" }]);
+      expect(await req("DELETE", `/rule-sets/${id}`)).toEqual([404, { error: "not_found" }]);
+      expect(await req("PUT", "/active-rule-set", { ruleSetId: id })).toEqual([404, { error: "not_found" }]);
+      expect(await req("PUT", "/rules", { ruleSetId: id, baseVersion: 1, rows: [] })).toEqual([404, { error: "rule_set_not_found" }]);
+    }
+    expect((await req("GET", "/rule-sets"))[1].ruleSets.map((r: { name: string }) => r.name)).toEqual(["Bộ rule 1"]);
+    actor = 2;
+    expect((await req("GET", "/rule-sets"))[1]).toEqual(before);
+    expect(jira.stats()).toMatchObject({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+  });
+
+  it("bộ hợp lệ lớn nhất + ruleSetId + instruction 4000 ký tự 4 byte vẫn dưới maxValidRuleSetBodyBytes (trần = gấp đôi)", () => {
+    const L = 50;
+    const W = "😀";
+    const fill = (chars: number) => W.repeat(chars);
+    const ticket = `A${"B".repeat(254)}-${"1".repeat(18)}`;
+    const rows = Array.from({ length: L }, () => ({
+      project: fill(100),
+      kind: "B",
+      defaultLogTicket: ticket,
+      workTypeTickets: Array.from({ length: 20 }, () => ({ workType: fill(100), ticket })),
+      signals: { jiraPrefixes: Array.from({ length: 20 }, () => `P${"X".repeat(49)}`), repos: Array.from({ length: 20 }, () => fill(200)), keywords: Array.from({ length: 20 }, () => fill(100)) },
+      referencePatterns: Array.from({ length: 10 }, () => fill(300)),
+    }));
+    const json = JSON.stringify({ ruleSetId: Number.MAX_SAFE_INTEGER, baseVersion: Number.MAX_SAFE_INTEGER, rows, instruction: fill(4000) });
+    expect(new TextEncoder().encode(json).byteLength).toBeLessThanOrEqual(maxValidRuleSetBodyBytes());
+    expect(MAX_RULES_BODY_BYTES).toBe(2 * maxValidRuleSetBodyBytes());
   });
 });

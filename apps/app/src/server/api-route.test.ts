@@ -239,11 +239,21 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/worklog-assistant/reminder/times", "worklog-assistant", "self", ""],
       ["GET", "/api/worklog-assistant/rules", "worklog-assistant", "read", ""],
       ["PUT", "/api/worklog-assistant/rules", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/rule-sets", "worklog-assistant", "read", ""],
+      ["GET", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "read", ""],
+      ["POST", "/api/worklog-assistant/rule-sets", "worklog-assistant", "self", ""],
+      ["PATCH", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "self", ""],
+      ["DELETE", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "self", ""],
+      ["PUT", "/api/worklog-assistant/active-rule-set", "worklog-assistant", "self", ""],
     ]);
   });
 
-  it("091 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date nhận request không thân thiếu Content-Type (bodyOptional)", () => {
+  it("091 D-6, 094 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date và DELETE /api/worklog-assistant/rule-sets/:id nhận request không thân thiếu Content-Type (bodyOptional)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
-    expect(apiTable.filter((r) => r.bodyOptional).map((r) => `${r.method} ${r.path}`)).toEqual(["PUT /api/worklog-assistant/days-off/:date", "DELETE /api/worklog-assistant/days-off/:date"]);
+    expect(apiTable.filter((r) => r.bodyOptional).map((r) => `${r.method} ${r.path}`)).toEqual([
+      "PUT /api/worklog-assistant/days-off/:date",
+      "DELETE /api/worklog-assistant/days-off/:date",
+      "DELETE /api/worklog-assistant/rule-sets/:id",
+    ]);
   });
 });

@@ -6,7 +6,8 @@ import type { Context, Hono } from "hono";
  * dữ liệu dùng chung, chỉ admin.
  */
 export type ApiAccess = "read" | "self" | "write";
-export type ApiMethod = "GET" | "POST" | "PUT" | "DELETE";
+/** 094: thêm `PATCH` (đổi tên bộ rule `PATCH /api/worklog-assistant/rule-sets/:id`); như `POST`/`PUT`, bắt buộc JSON (415). */
+export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** Metadata quyền của một route `/api/*`. Middleware authz (khi có auth) đọc bảng này, không suy từ URL. */
 export interface ApiRouteMeta {

@@ -263,4 +263,40 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect(((await again.json()) as { ruleSet: { id: number; version: number } }).ruleSet).toMatchObject({ id: 1, version: 1 });
     for (const path of ["/__test__/worklog-assistant/jira", "/__test__/worklog-assistant/reminder"]) expect((await app.request(path)).status).toBe(200);
   });
+
+  it("094 AC-10, AC-11 nối nhánh fake: /rule-sets, /active-rule-set qua app fake (cookie phiên, route self phát chủ đề tool, DELETE không thân); /reset làm rỗng cả bộ đã xoá và đặt lại ID", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const cookie = `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+    const api = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { ...(body === undefined ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const count = (table: string) => (deps.storage.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    const signal = vi.spyOn(deps.pushHub, "signal");
+    expect((await app.request("/__test__/clock", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ now: "2026-12-11T03:00:00Z" }) })).status).toBe(200);
+
+    expect((await api("PUT", "/api/worklog-assistant/rules", { baseVersion: null, rows: [], instruction: " Họp " })).status).toBe(200);
+    signal.mockClear();
+    const created = await api("POST", "/api/worklog-assistant/rule-sets", { name: "Dự án ngoài giờ" });
+    expect([created.status, await created.json()]).toEqual([201, { ruleSet: { id: 2, name: "Dự án ngoài giờ", active: false, version: null, savedAt: null } }]);
+    expect(signal).toHaveBeenCalledWith(["worklog-assistant.reminder"], { userId: 1 });
+    expect((await api("PATCH", "/api/worklog-assistant/rule-sets/2", { name: "Ngoài giờ" })).status).toBe(200);
+    expect((await api("PUT", "/api/worklog-assistant/active-rule-set", { ruleSetId: 2 })).status).toBe(200);
+    expect((await api("PUT", "/api/worklog-assistant/active-rule-set", { ruleSetId: 1 })).status).toBe(200);
+    const del = await api("DELETE", "/api/worklog-assistant/rule-sets/2");
+    expect(del.status).toBe(204);
+    const detail = await api("GET", "/api/worklog-assistant/rule-sets/1");
+    expect([detail.status, detail.headers.get("cache-control"), await detail.json()]).toEqual([
+      200,
+      "no-store",
+      { ruleSet: { id: 1, name: "Bộ rule 1", active: true, version: 1, savedAt: "2026-12-11T03:00:00.000Z", rows: [], instruction: "Họp" } },
+    ]);
+    expect([count("logging_rule_set"), count("logging_rule_set_version")]).toEqual([2, 1]);
+
+    expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
+    expect([count("logging_rule_set"), count("logging_rule_set_version")]).toEqual([0, 0]);
+    expect(await (await api("GET", "/api/worklog-assistant/rule-sets")).json()).toEqual({ ruleSets: [] });
+    const again = await api("POST", "/api/worklog-assistant/rule-sets", { name: "Mới" });
+    expect(await again.json()).toEqual({ ruleSet: { id: 1, name: "Mới", active: true, version: null, savedAt: null } });
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+  });
 });

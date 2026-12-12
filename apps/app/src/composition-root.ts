@@ -83,6 +83,8 @@ import { ShortDayTracker, WORKLOG_REMINDER_TOPIC } from "./tools/worklog-assista
 import { ReadWorklogReminder, SetReminderTimes } from "./tools/worklog-assistant/contexts/worklog/application/worklog-reminder.ts";
 import { SqliteReminderTimeRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-reminder-time-repository.ts";
 import { GetRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/get-rule-set.ts";
+import { ListRuleSets } from "./tools/worklog-assistant/contexts/logging-rules/application/list-rule-sets.ts";
+import { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/manage-rule-sets.ts";
 import { SaveRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/save-rule-set.ts";
 import { SqliteRuleSetRepository } from "./tools/worklog-assistant/contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { ReminderAutoRefreshSwitch } from "./tools/worklog-assistant/test-harness/reminder-auto-refresh.ts";
@@ -512,6 +514,7 @@ function wireWorklogAssistant(w: {
   shortDays = tracker;
   const reminderTimes = new SqliteReminderTimeRepository(w.storage);
   // 093 (context Logging Rules, ADR-0045): bộ rule theo người (bảng logging_rule_set + logging_rule_set_version); không gọi Jira.
+  // 094: nhiều bộ mỗi người, bộ đang dùng, xoá mềm (migration 0024); cùng một repository cho mọi use case.
   // ReadRuleSetSnapshot chưa nối: port phía Worklog + adapter bọc nó làm ở story đọc đầu tiên (095).
   const ruleSets = new SqliteRuleSetRepository(w.storage);
   const api: WorklogAssistantApiDeps = {
@@ -531,6 +534,11 @@ function wireWorklogAssistant(w: {
     setReminderTimes: new SetReminderTimes({ clock: w.clock, times: reminderTimes }),
     getRuleSet: new GetRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
+    listRuleSets: new ListRuleSets({ repository: ruleSets, unitOfWork: w.unitOfWork }),
+    createRuleSet: new CreateRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
+    renameRuleSet: new RenameRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
+    activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
+    deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
   };
   return { api, shortDays: tracker };
 }
