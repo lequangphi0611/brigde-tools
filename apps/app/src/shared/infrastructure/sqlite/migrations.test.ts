@@ -562,3 +562,59 @@ describe("094 migration 0024 logging-rule-sets-multi (AC-10)", () => {
     db.close();
   });
 });
+
+describe("095 migration 0025 worklog-draft-chat (AC-14)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0025-worklog-draft-chat; 0024 không đổi", () => {
+    expect(all.find((m) => m.number === 25)?.name).toBe("0025-worklog-draft-chat");
+    expect(all.find((m) => m.number === 24)?.sql).toContain("CREATE UNIQUE INDEX logging_rule_set_one_active");
+  });
+
+  it("nâng cấp từ 24: bốn bảng mới rỗng, user_version = 25, dữ liệu cũ giữ nguyên", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(24));
+    db.raw.prepare("INSERT INTO worklog_day_off (user_id, day, created_at) VALUES (7, '2026-12-03', 't')").run();
+    db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, name, active, created_at) VALUES (7, 'A', 1, 't')").run();
+    const before = ["worklog_day_off", "logging_rule_set"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(25))).toEqual([25]);
+    expect(db.schemaVersion()).toBe(25);
+    for (const t of ["worklog_draft_day", "worklog_draft_entry", "worklog_chat_thread", "worklog_chat_message"]) {
+      expect(tableExists(db, t)).toBe(true);
+      expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+    }
+    expect(["worklog_day_off", "logging_rule_set"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+    db.close();
+  });
+
+  it("một luồng mở mỗi người; xoá luồng xoá tin (cascade); CHECK vai trò, nguồn ticket, thời lượng, phiên bản", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(25));
+    const thread = db.raw.prepare("INSERT INTO worklog_chat_thread (owner_user_id, created_at, closed_at) VALUES (?, 't', ?)");
+    const open = Number(thread.run(7, null).lastInsertRowid);
+    expect(() => thread.run(7, null)).toThrow();
+    expect(() => thread.run(7, "t")).not.toThrow();
+    const message = db.raw.prepare("INSERT INTO worklog_chat_message (thread_id, role, text, payload, created_at) VALUES (?, ?, 'x', NULL, 't')");
+    message.run(open, "user");
+    message.run(open, "assistant");
+    expect(() => message.run(open, "system")).toThrow();
+    expect(() => message.run(open + 100, "user")).toThrow();
+    db.raw.prepare("DELETE FROM worklog_chat_thread WHERE id = ?").run(open);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_chat_message").get()).toEqual({ n: 0 });
+
+    const entry = db.raw.prepare(
+      "INSERT INTO worklog_draft_entry (owner_user_id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, created_at, updated_at) VALUES (7, '2026-12-11', 0, NULL, NULL, ?, 'd', ?, NULL, 't', 't')",
+    );
+    entry.run(null, null);
+    entry.run(1440, "outside");
+    expect(() => entry.run(0, null)).toThrow();
+    expect(() => entry.run(1441, null)).toThrow();
+    expect(() => entry.run(60, "ai")).toThrow();
+    const day = db.raw.prepare("INSERT INTO worklog_draft_day (owner_user_id, date, version, updated_at) VALUES (7, ?, ?, 't')");
+    day.run("2026-12-11", 1);
+    expect(() => day.run("2026-12-11", 2)).toThrow();
+    expect(() => day.run("2026-12-10", 0)).toThrow();
+    db.close();
+  });
+});

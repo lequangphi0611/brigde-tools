@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { openAppStorage } from "../../../../../shared/infrastructure/sqlite/app-storage.ts";
+import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
+import { StorageError } from "../../../../../shared/infrastructure/sqlite/storage-error.ts";
+import { clearAllTables } from "../../../../../shared/testing/clear-storage.ts";
+import type { VnDate } from "../domain/vn-date.ts";
+import type { AiOrigin, DraftEntryWrite } from "../domain/worklog-draft.ts";
+import { SqliteDraftRepository } from "./sqlite-draft-repository.ts";
+
+const T0 = "2026-12-11T03:00:00.000Z";
+const T1 = "2026-12-11T04:00:00.000Z";
+const D = (s: string) => s as VnDate;
+const TODAY = D("2026-12-11");
+const YESTERDAY = D("2026-12-10");
+const ORIGIN: AiOrigin = {
+  userText: "sáng sửa form",
+  aiEntry: { date: TODAY, logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 90, description: "Sửa form" },
+  ruleSetId: 1,
+  ruleVersion: 1,
+  model: "claude-mai-test",
+  at: T0,
+};
+const w = (id: number | null, date: VnDate, position: number, over: Partial<DraftEntryWrite> = {}): DraftEntryWrite => ({
+  id,
+  date,
+  position,
+  logTicket: "SM-1",
+  workRef: null,
+  durationMinutes: 60,
+  description: `d${position}`,
+  ticketSource: "rules",
+  aiOrigin: null,
+  ...over,
+});
+
+describe("095 SqliteDraftRepository (D-9, AC-14)", () => {
+  let db: Database;
+  let repo: SqliteDraftRepository;
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteDraftRepository(db);
+  });
+
+  it("ngày chưa có nháp: phiên bản 0, không dòng", () => {
+    expect(repo.versionsOf(7, [TODAY])).toEqual(new Map([[TODAY, 0]]));
+    expect(repo.entriesBetween(7, YESTERDAY, TODAY)).toEqual([]);
+  });
+
+  it("writeDays thêm dòng (id tăng từ 1), đặt phiên bản; đọc lại đủ trường kể cả aiOrigin; chỉ của chủ", () => {
+    const ids = repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0, { aiOrigin: ORIGIN, workRef: "sao-mai/web#12" }), w(null, TODAY, 1, { logTicket: null, ticketSource: null, durationMinutes: null })] }], T0);
+    expect(ids).toEqual([[1, 2]]);
+    expect(repo.versionsOf(7, [TODAY, YESTERDAY])).toEqual(new Map([[TODAY, 1], [YESTERDAY, 0]]));
+    expect(repo.versionsOf(8, [TODAY])).toEqual(new Map([[TODAY, 0]]));
+    expect(repo.entriesOfDates(7, [TODAY])).toEqual([
+      { id: 1, date: TODAY, position: 0, logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 60, description: "d0", ticketSource: "rules", aiOrigin: ORIGIN },
+      { id: 2, date: TODAY, position: 1, logTicket: null, workRef: null, durationMinutes: null, description: "d1", ticketSource: null, aiOrigin: null },
+    ]);
+    expect(repo.entriesBetween(8, YESTERDAY, TODAY)).toEqual([]);
+  });
+
+  it("sửa, xoá, đổi ngày trong một lần ghi; dòng của người khác không bị đụng", () => {
+    repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0), w(null, TODAY, 1), w(null, TODAY, 2)] }], T0);
+    repo.writeDays(8, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0)] }], T0);
+    // Dòng 1 chuyển sang hôm qua, dòng 2 sửa, dòng 3 xoá.
+    repo.writeDays(
+      7,
+      [
+        { date: YESTERDAY, version: 1, entries: [w(1, YESTERDAY, 0)] },
+        { date: TODAY, version: 2, entries: [w(2, TODAY, 0, { durationMinutes: 30 })] },
+      ],
+      T1,
+    );
+    expect(repo.entriesBetween(7, YESTERDAY, TODAY).map((e) => [e.id, e.date, e.position, e.durationMinutes])).toEqual([
+      [1, YESTERDAY, 0, 60],
+      [2, TODAY, 0, 30],
+    ]);
+    expect(repo.versionsOf(7, [YESTERDAY, TODAY])).toEqual(new Map([[YESTERDAY, 1], [TODAY, 2]]));
+    expect(repo.entriesOfDates(8, [TODAY]).map((e) => e.id)).toEqual([4]);
+    // Xoá hết một ngày.
+    repo.writeDays(7, [{ date: TODAY, version: 3, entries: [] }], T1);
+    expect(repo.entriesOfDates(7, [TODAY])).toEqual([]);
+  });
+
+  it("sửa dòng của người khác → ném (rollback ở bên gọi)", () => {
+    repo.writeDays(8, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0)] }], T0);
+    expect(() => db.transaction(() => repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(1, TODAY, 0, { description: "của mai" })] }], T1))).toThrow();
+    expect(repo.entriesOfDates(8, [TODAY])[0]!.description).toBe("d0");
+  });
+
+  it("aiOrigin JSON hỏng → StorageError corrupt", () => {
+    repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0, { aiOrigin: ORIGIN })] }], T0);
+    for (const bad of ["{", '{"userText":"x"}', JSON.stringify({ ...ORIGIN, extra: 1 })]) {
+      db.raw.prepare("UPDATE worklog_draft_entry SET ai_origin = ?").run(bad);
+      let err: unknown;
+      try {
+        repo.entriesOfDates(7, [TODAY]);
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(StorageError);
+      expect((err as StorageError).reason).toBe("corrupt");
+    }
+  });
+
+  it("clearAllTables làm rỗng bảng và đặt lại id", () => {
+    repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0)] }], T0);
+    clearAllTables(db);
+    expect(repo.versionsOf(7, [TODAY]).get(TODAY)).toBe(0);
+    expect(repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0)] }], T0)).toEqual([[1]]);
+  });
+});
