@@ -29,10 +29,30 @@ export interface RuleSetDto {
   readonly rows: readonly ProjectMappingDto[];
 }
 
-/** Thân `PUT /rules`: chuỗi thô, server chuẩn hoá (mọi khoá bắt buộc). */
+/**
+ * Thân `PUT /rules`: chuỗi thô, server chuẩn hoá. `ruleSetId` (094): bộ đang xem; vắng khi người dùng chưa có bộ nào (server nhắm bộ đang
+ * dùng hoặc tạo ngầm bộ đầu tiên). `instruction` (094): nguyên văn ô instruction; vắng thì server giữ instruction hiện hành (thân 093).
+ */
 export interface SaveRulesBody {
+  readonly ruleSetId?: number;
   readonly baseVersion: number | null;
   readonly rows: readonly ProjectMappingDto[];
+  readonly instruction?: string;
+}
+
+/** Một bộ rule còn sống trong danh sách (094 D-6, `GET /rule-sets`). `version`/`savedAt` `null`: bộ chưa có phiên bản. */
+export interface RuleSetSummaryDto {
+  readonly id: number;
+  readonly name: string;
+  readonly active: boolean;
+  readonly version: number | null;
+  readonly savedAt: string | null;
+}
+
+/** Chi tiết một bộ (`GET /rule-sets/:id`): phiên bản hiện hành (`rows: []`, `instruction: ""` khi chưa có phiên bản). */
+export interface RuleSetDetailDto extends RuleSetSummaryDto {
+  readonly rows: readonly ProjectMappingDto[];
+  readonly instruction: string;
 }
 
 export interface RuleSetIssue {
@@ -49,11 +69,19 @@ export type SaveRulesOutcome =
   | { readonly kind: "saved"; readonly changed: boolean; readonly ruleSet: RuleSetDto }
   | { readonly kind: "invalid"; readonly issues: readonly RuleSetIssue[] }
   | { readonly kind: "conflict"; readonly current: VersionStamp | null }
+  /** `404 rule_set_not_found` (094): bộ đang xem đã bị xoá ở nơi khác. */
+  | { readonly kind: "set_gone" }
   | { readonly kind: "app_error" };
 
+/** Query 093 (`GET /rules`); trang 094 không còn dùng, giữ cho khoá kiểu và test. */
 export const worklogRulesQueryKey = ["worklog-assistant", "rules"] as const;
+/** Danh sách bộ còn sống (094). Khoá chi tiết bắt đầu bằng khoá này: invalidate danh sách dùng `exact: true`. */
+export const ruleSetsQueryKey = ["worklog-assistant", "rule-sets"] as const;
+export const ruleSetQueryKey = (id: number) => ["worklog-assistant", "rule-sets", id] as const;
 
 const RULES_URL = "/api/worklog-assistant/rules";
+const SETS_URL = "/api/worklog-assistant/rule-sets";
+const ACTIVE_URL = "/api/worklog-assistant/active-rule-set";
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const isString = (x: unknown): x is string => typeof x === "string";
@@ -136,6 +164,7 @@ export function saveRulesOutcomeOf(r: { readonly status: number; readonly json: 
     const current = parseStamp(j.current);
     return current === undefined ? { kind: "app_error" } : { kind: "conflict", current };
   }
+  if (r.status === 404 && j.error === "rule_set_not_found") return { kind: "set_gone" };
   return { kind: "app_error" };
 }
 
@@ -151,4 +180,119 @@ export async function saveRules(body: SaveRulesBody): Promise<SaveRulesOutcome> 
   } catch {
     return saveRulesOutcomeOf(null);
   }
+}
+
+// ---- 094: nhiều bộ rule (`/rule-sets`, `/active-rule-set`) ----
+
+const isNullableVersion = (x: unknown): x is number | null => x === null || isPositiveInt(x);
+const isNullableIso = (x: unknown): x is string | null => x === null || isIso(x);
+
+/** JSON thô → `RuleSetSummaryDto`; sai dạng → `null`. */
+export function parseRuleSetSummary(json: unknown): RuleSetSummaryDto | null {
+  if (!isObject(json) || !isPositiveInt(json.id) || !isString(json.name) || typeof json.active !== "boolean") return null;
+  if (!isNullableVersion(json.version) || !isNullableIso(json.savedAt) || (json.version === null) !== (json.savedAt === null)) return null;
+  return { id: json.id, name: json.name, active: json.active, version: json.version, savedAt: json.savedAt };
+}
+
+/** Thân `{ ruleSets: [...] }` (`GET /rule-sets`, `PUT /active-rule-set`) → danh sách; sai dạng → `undefined`. */
+export function parseRuleSetsResponse(json: unknown): readonly RuleSetSummaryDto[] | undefined {
+  if (!isObject(json) || !Array.isArray(json.ruleSets)) return undefined;
+  const out: RuleSetSummaryDto[] = [];
+  for (const x of json.ruleSets) {
+    const s = parseRuleSetSummary(x);
+    if (s === null) return undefined;
+    out.push(s);
+  }
+  return out;
+}
+
+/** Thân `GET /rule-sets/:id` → chi tiết; sai dạng → `undefined`. */
+export function parseRuleSetDetailResponse(json: unknown): RuleSetDetailDto | undefined {
+  if (!isObject(json) || !isObject(json.ruleSet)) return undefined;
+  const d = json.ruleSet;
+  const summary = parseRuleSetSummary(d);
+  if (summary === null || !Array.isArray(d.rows) || !isString(d.instruction)) return undefined;
+  const rows: ProjectMappingDto[] = [];
+  for (const r of d.rows) {
+    const m = parseMapping(r);
+    if (m === null) return undefined;
+    rows.push(m);
+  }
+  return { ...summary, rows, instruction: d.instruction };
+}
+
+export function loadRuleSets(signal: AbortSignal): Promise<FetchResult<readonly RuleSetSummaryDto[] | undefined>> {
+  return getJson(SETS_URL, signal, parseRuleSetsResponse);
+}
+
+export function loadRuleSet(id: number, signal: AbortSignal): Promise<FetchResult<RuleSetDetailDto | undefined>> {
+  return getJson(`${SETS_URL}/${id}`, signal, parseRuleSetDetailResponse);
+}
+
+/** Mã lỗi tên trả về từ server (`400 invalid_name` `code`, hoặc `409 duplicate_name`). */
+export type NameErrorCode = "required" | "too_long" | "invalid_text" | "duplicate_name" | (string & {});
+
+/**
+ * Kết quả một thao tác bộ (tạo, đổi tên, xoá, đặt bộ đang dùng). `403`, `400 invalid_input`, `415`, 5xx, mạng, thân sai dạng, mã lạ →
+ * `app_error` (mục UI 094: một câu theo thao tác).
+ */
+export type RuleSetOpOutcome<T> =
+  | { readonly kind: "ok"; readonly value: T }
+  | { readonly kind: "name_error"; readonly code: NameErrorCode }
+  | { readonly kind: "too_many_rule_sets"; readonly max: number }
+  | { readonly kind: "not_found" }
+  | { readonly kind: "rule_set_active" }
+  | { readonly kind: "app_error" };
+
+/** Phản hồi thô → kết quả thao tác (thuần, có test). `okStatus` + `parseOk` quyết thành công; còn lại theo mã lỗi chung của `/rule-sets`. */
+export function ruleSetOpOutcomeOf<T>(
+  r: { readonly status: number; readonly json: unknown } | null,
+  okStatus: number,
+  parseOk: (json: unknown) => T | undefined,
+): RuleSetOpOutcome<T> {
+  if (r === null) return { kind: "app_error" };
+  if (r.status === okStatus) {
+    const value = parseOk(r.json);
+    return value === undefined ? { kind: "app_error" } : { kind: "ok", value };
+  }
+  if (!isObject(r.json)) return { kind: "app_error" };
+  const j = r.json;
+  if (r.status === 400 && j.error === "invalid_name" && isString(j.code)) return { kind: "name_error", code: j.code };
+  if (r.status === 409 && j.error === "duplicate_name") return { kind: "name_error", code: "duplicate_name" };
+  if (r.status === 409 && j.error === "too_many_rule_sets" && isPositiveInt(j.max)) return { kind: "too_many_rule_sets", max: j.max };
+  if (r.status === 409 && j.error === "rule_set_active") return { kind: "rule_set_active" };
+  if (r.status === 404 && j.error === "not_found") return { kind: "not_found" };
+  return { kind: "app_error" };
+}
+
+const summaryOf = (json: unknown): RuleSetSummaryDto | undefined => (isObject(json) ? (parseRuleSetSummary(json.ruleSet) ?? undefined) : undefined);
+
+/** Gửi một lời gọi ghi (luôn `Content-Type: application/json`); `null` khi lỗi mạng. Không bao giờ ném. */
+async function write(method: "POST" | "PATCH" | "PUT" | "DELETE", url: string, body: unknown): Promise<{ readonly status: number; readonly json: unknown } | null> {
+  try {
+    const res = await fetch(url, { method, headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+    return { status: res.status, json: res.status === 204 ? null : await res.json().catch(() => null) };
+  } catch {
+    return null;
+  }
+}
+
+/** `POST /rule-sets` thân đúng `{ name }` → `201 { ruleSet }`. */
+export async function createRuleSet(name: string): Promise<RuleSetOpOutcome<RuleSetSummaryDto>> {
+  return ruleSetOpOutcomeOf(await write("POST", SETS_URL, { name }), 201, summaryOf);
+}
+
+/** `PATCH /rule-sets/:id` thân đúng `{ name }` → `200 { ruleSet }` (phiên bản, giờ lưu không đổi). */
+export async function renameRuleSet(id: number, name: string): Promise<RuleSetOpOutcome<RuleSetSummaryDto>> {
+  return ruleSetOpOutcomeOf(await write("PATCH", `${SETS_URL}/${id}`, { name }), 200, summaryOf);
+}
+
+/** `DELETE /rule-sets/:id` (thân `{}`) → `204`. */
+export async function deleteRuleSet(id: number): Promise<RuleSetOpOutcome<true>> {
+  return ruleSetOpOutcomeOf(await write("DELETE", `${SETS_URL}/${id}`, {}), 204, () => true);
+}
+
+/** `PUT /active-rule-set` thân đúng `{ ruleSetId }` → `200 { ruleSets }` (danh sách sau khi đổi). */
+export async function activateRuleSet(id: number): Promise<RuleSetOpOutcome<readonly RuleSetSummaryDto[]>> {
+  return ruleSetOpOutcomeOf(await write("PUT", ACTIVE_URL, { ruleSetId: id }), 200, parseRuleSetsResponse);
 }

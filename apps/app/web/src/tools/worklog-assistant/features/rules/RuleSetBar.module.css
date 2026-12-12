@@ -1,0 +1,20 @@
+/* Thanh chọn bộ (094 UI): cột gap --space-2, kẻ dưới 1px --border-subtle; hàng flex wrap; ba nút dồn phải, < 900px xuống dòng canh trái. */
+.bar { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-4); border-bottom: 1px solid var(--border-subtle); min-width: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.select { height: 36px; width: 320px; max-width: 100%; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); box-sizing: border-box; }
+.select:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; }
+.status { display: inline-flex; align-items: center; gap: var(--space-2); }
+.badge { display: inline-flex; align-items: center; min-height: 20px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--status-ok-bg); color: var(--status-ok); }
+.actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.notes { display: flex; flex-direction: column; gap: 2px; }
+.muted { margin: 0; color: var(--ink-muted); }
+.error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.errorText { margin: 0; display: flex; align-items: flex-start; gap: var(--space-2); color: var(--status-failed); }
+.errorText svg { flex: none; margin-top: 2px; }
+
+@media (max-width: 899px) {
+  .pick { flex: 1 1 100%; }
+  .select { width: 100%; flex: 1 1 100%; }
+  .actions { margin-left: 0; }
+}

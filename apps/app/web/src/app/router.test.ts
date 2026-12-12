@@ -278,6 +278,26 @@ describe("088 route của Worklog Assistant và trang mặc định của / (D-6
     }
   });
 
+  it("094 URL: /worklog-assistant/rules?set= giữ nguyên văn (trang quyết đúng/sai), link tới bộ dùng id dạng số → ?set=<id>", async () => {
+    try {
+      for (const [raw, search] of [["5", { set: 5 }], ["abc", { set: "abc" }], ["", { set: "" }]] as const) {
+        as("member", [{ tool: "worklog-assistant" }]);
+        const r = await load(`/worklog-assistant/rules?set=${raw}`);
+        expect(r.routeId, raw).toBe("/worklog-assistant/rules");
+        expect(errorOf(r.router), raw).toBeUndefined();
+        expect(r.router.state.matches.at(-1)?.search, raw).toEqual(search);
+        expect(r.router.state.location.href, raw).toBe(`/worklog-assistant/rules?set=${raw}`);
+      }
+      as("member", [{ tool: "worklog-assistant" }]);
+      const r = await load("/worklog-assistant/rules");
+      expect(r.router.state.matches.at(-1)?.search).toEqual({});
+      expect(r.router.buildLocation({ to: "/worklog-assistant/rules", search: { set: 12 } }).href).toBe("/worklog-assistant/rules?set=12");
+      expect(r.router.buildLocation({ to: "/worklog-assistant/rules", search: {} }).href).toBe("/worklog-assistant/rules");
+    } finally {
+      queryClient.clear();
+    }
+  });
+
   it("AC-3 member không được cấp tool → ToolAccessDenied ở mọi route của tool, URL giữ nguyên, không gọi API", async () => {
     for (const path of ["/worklog-assistant", "/worklog-assistant/day", "/worklog-assistant/calendar", "/worklog-assistant/admin", "/worklog-assistant/rules"]) {
       as("member", [{ tool: "translator", projects: ["org:fake/1"] }]);

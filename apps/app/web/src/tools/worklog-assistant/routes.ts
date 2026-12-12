@@ -65,10 +65,20 @@ export const worklogCalendarRoute = createRoute({
   component: WorklogCalendarPage,
 });
 
-/** Bộ rule log work (093): không search param, không mục nav riêng (mục "Kết nối Jira" sáng ở trang này, vào bằng link trên trang đó). */
+/**
+ * `?set=` của trang bộ rule (094 D-7): tuỳ chọn, id bộ đang xem, giữ nguyên văn như `?date=` của 090 (bộ phân tích mặc định đọc `?set=5`
+ * thành số; trang quyết đúng/sai bằng `setParamOf`, sai thì "không tìm thấy bộ", URL không bị viết lại). Điều hướng truyền id dạng số để URL
+ * là `?set=5`.
+ */
+export const worklogRulesSearch = z.object({
+  set: z.union([z.string(), z.number(), z.boolean()]).optional().catch(undefined),
+});
+
+/** Bộ rule log work (093, 094): không mục nav riêng (mục "Kết nối Jira" sáng ở trang này, vào bằng link trên trang đó). */
 export const worklogRulesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/worklog-assistant/rules",
+  validateSearch: worklogRulesSearch,
   beforeLoad: requireWorklog,
   component: WorklogRulesPage,
 });

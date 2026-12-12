@@ -99,3 +99,77 @@ export const unknownCodeCopy = "Giá trị không hợp lệ.";
 export const requiredCopy = { project: "Nhập tên dự án.", workType: "Nhập loại việc.", ticket: "Nhập ticket cho loại việc này.", other: "Không được để trống." } as const;
 export const tooLongCopy = (n: number) => `Dài quá ${n} ký tự.`;
 export const tooManyCopy = { rows: "Tối đa 50 dự án.", workTypes: "Tối đa 20 loại việc.", signals: "Tối đa 20 dòng.", patterns: "Tối đa 10 mẫu." } as const;
+
+/** Copy 094 (spec 094, mục UI, "Copy chính xác", nguyên văn): thanh chọn bộ, instruction, hộp thoại bộ, không tìm thấy, bộ bị xoá khi lưu. */
+export const setCopy = {
+  bar: {
+    label: "Bộ rule",
+    optionActive: (name: string) => `${name} (đang dùng)`,
+    optionDeleted: (name: string) => `${name} (đã xoá)`,
+    activeBadge: "Đang dùng",
+    activate: "Dùng bộ này",
+    activating: "Đang đặt…",
+    newSet: "Bộ mới",
+    rename: "Đổi tên",
+    delete: "Xoá bộ",
+    viewingActive: "Bộ đang dùng là bộ Worklog Assistant dùng để soạn nháp log work.",
+    viewingOther: (active: string) => `Bộ này chưa được dùng. Bộ đang dùng: ${active}.`,
+    deleteHint: "Không xoá được bộ đang dùng khi còn bộ khác: dùng bộ khác trước rồi xoá.",
+    full: (max: number) => `Đã đủ ${max} bộ rule.`,
+  },
+  instruction: {
+    label: "Instruction",
+    hint: "Viết bằng lời những gì bảng dự án chưa nói hết: format comment, cách chọn ticket, cách tính giờ, các ngoại lệ. Instruction thuộc phiên bản bộ rule như bảng dự án. Tối đa 4000 ký tự.",
+  },
+  dialog: {
+    cancel: "Huỷ",
+    nameLabel: "Tên bộ rule",
+    nameHint: "Tối đa 100 ký tự, không trùng tên bộ khác.",
+    suggestedName: (n: number) => `Bộ rule ${n}`,
+    new: {
+      title: "Tạo bộ rule mới",
+      body: "Bộ mới trống: chưa có dự án, chưa có instruction. Bộ đang dùng không đổi.",
+      dirtyWarning: (viewing: string) => `Thay đổi chưa lưu ở bộ “${viewing}” sẽ mất khi mở bộ mới.`,
+      confirm: "Tạo",
+      pending: "Đang tạo…",
+    },
+    rename: { title: "Đổi tên bộ rule", body: "Đổi tên không tạo phiên bản mới.", confirm: "Lưu", pending: "Đang lưu…" },
+    delete: {
+      title: (name: string) => `Xoá bộ “${name}”?`,
+      body: "Bộ này sẽ biến mất khỏi danh sách và không khôi phục được trên app.",
+      onlySet: " Đây là bộ duy nhất: xoá xong trang về trạng thái chưa có bộ rule.",
+      dirtyWarning: "Thay đổi chưa lưu trên trang này cũng sẽ mất.",
+      confirm: "Xoá bộ",
+      pending: "Đang xoá…",
+    },
+    discard: {
+      title: "Bỏ thay đổi chưa lưu?",
+      body: (viewing: string, picked: string) => `Bộ “${viewing}” có thay đổi chưa lưu. Mở bộ “${picked}” sẽ bỏ các thay đổi đó.`,
+      confirm: "Bỏ thay đổi",
+    },
+  },
+  nameError: {
+    required: "Nhập tên bộ rule.",
+    too_long: "Dài quá 100 ký tự.",
+    invalid_text: "Có ký tự điều khiển không hợp lệ: xoá rồi gõ lại.",
+    duplicate_name: "Đã có bộ rule tên này (không phân biệt chữ hoa, chữ thường).",
+    unknown: "Tên không hợp lệ.",
+  },
+  opError: {
+    tooMany: (max: number) => `Đã đủ ${max} bộ rule. Xoá bớt một bộ rồi tạo lại.`,
+    ruleSetActive: "Bộ này vừa thành bộ đang dùng. Dùng bộ khác trước rồi xoá.",
+    notFound: "Bộ rule này không còn: có thể đã bị xoá ở nơi khác.",
+    appError: {
+      new: "Không tạo được bộ rule. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
+      rename: "Không đổi được tên bộ rule. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
+      delete: "Không xoá được bộ rule. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
+      activate: "Không đặt được bộ đang dùng. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
+    },
+  },
+  openActive: "Mở bộ đang dùng",
+  notFound: { title: "Không tìm thấy bộ rule", body: "Bộ rule này không có hoặc đã bị xoá." },
+  gone: {
+    title: "Bộ rule này đã bị xoá ở nơi khác",
+    body: "Thay đổi ở trang này chưa được lưu và vẫn còn đây để bạn chép lại. Mở bộ đang dùng sẽ bỏ các thay đổi đó.",
+  },
+} as const;

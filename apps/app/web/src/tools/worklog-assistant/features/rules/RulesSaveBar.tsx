@@ -2,7 +2,8 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconCheck, IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import type { VersionStamp } from "./api.ts";
-import { copy } from "./rules-copy.ts";
+import { OpenActiveLink } from "./OpenActiveLink.tsx";
+import { copy, setCopy } from "./rules-copy.ts";
 import { conflictBody, type SaveErrorKind } from "./rules-logic.ts";
 import styles from "./RulesSaveBar.module.css";
 
@@ -11,6 +12,8 @@ interface RulesSaveBarProps {
   readonly saving: boolean;
   readonly reloading: boolean;
   readonly conflict: { readonly current: VersionStamp | null } | null;
+  /** Lưu đã gặp `404 rule_set_not_found` (094): Notice set-gone ở chỗ của Notice xung đột, "Lưu" vô hiệu. */
+  readonly gone: boolean;
   /** Câu sau `200`, `null` khi không hiện (chưa lưu, đang lưu, form có thay đổi trở lại). */
   readonly saved: { readonly version: number; readonly changed: boolean } | null;
   /** Số lỗi kiểm còn lại (gồm path không ứng ô nào). */
@@ -21,16 +24,21 @@ interface RulesSaveBarProps {
   readonly onDiscard: () => void;
   readonly onReload: () => void;
   readonly onFirstError: () => void;
+  readonly onOpenActive: () => void;
 }
 
 /**
  * Thanh lưu dính đáy (093 UI): Notice xung đột + "Tải bản mới nhất"; chỉ báo "Có thay đổi chưa lưu" (chữ, ngoài vùng live); vùng `status`
  * (câu đã lưu) và vùng `alert` (tóm tắt lỗi kiểm / dòng lỗi lưu) luôn có trong DOM; "Huỷ thay đổi" và "Lưu" (`type="submit"` của form).
  */
-export function RulesSaveBar({ dirty, saving, reloading, conflict, saved, errorCount, saveError, saveId, onDiscard, onReload, onFirstError }: RulesSaveBarProps) {
+export function RulesSaveBar({ dirty, saving, reloading, conflict, gone, saved, errorCount, saveError, saveId, onDiscard, onReload, onFirstError, onOpenActive }: RulesSaveBarProps) {
   return (
     <div className={styles.bar} data-testid="worklog-rules-savebar">
-      {conflict !== null ? (
+      {gone ? (
+        <Notice variant="warning" role="alert" flush testId="worklog-rules-set-gone" title={setCopy.gone.title} actions={<OpenActiveLink variant="secondary" onClick={onOpenActive} />}>
+          <p>{setCopy.gone.body}</p>
+        </Notice>
+      ) : conflict !== null ? (
         <Notice
           variant="warning"
           role="alert"
@@ -90,7 +98,7 @@ export function RulesSaveBar({ dirty, saving, reloading, conflict, saved, errorC
           <Button variant="secondary" data-testid="worklog-rules-discard" disabled={!dirty || saving || reloading} onClick={onDiscard}>
             {copy.discard}
           </Button>
-          <Button variant="primary" type="submit" id={saveId} data-testid="worklog-rules-save" disabled={saving || conflict !== null} aria-busy={saving ? "true" : undefined}>
+          <Button variant="primary" type="submit" id={saveId} data-testid="worklog-rules-save" disabled={saving || conflict !== null || gone} aria-busy={saving ? "true" : undefined}>
             {saving ? copy.saving : copy.save}
           </Button>
         </div>

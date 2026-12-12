@@ -1,7 +1,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import styles from "./Dialog.module.css";
 
-interface DialogProps {
+type DataAttributes = { readonly [K in `data-${string}`]?: string };
+
+interface DialogProps extends DataAttributes {
   readonly testId: string;
   readonly labelledBy: string;
   readonly describedBy?: string;
@@ -18,9 +20,9 @@ interface DialogProps {
  * Hộp thoại modal bằng `<dialog>` + `showModal()` (top layer, phần còn lại của trang inert). Có mặt trong DOM = đang mở; cha quyết định
  * mở/đóng bằng cách render hoặc bỏ. Khác `IssuePanel` (portal + `#root` inert): hộp nằm ngay tại chỗ cha đặt nên locator theo hàng vẫn dùng được.
  * Bấm nền không đóng. Cha tự trả focus khi đóng. `role="dialog"` ghi rõ trên thẻ (vai trò ngầm của `<dialog>` không thành thuộc tính;
- * e2e 089 đọc thuộc tính này).
+ * e2e 089 đọc thuộc tính này). Thuộc tính `data-*` khác (vd `data-kind` của hộp bộ rule, 094) gắn trên cùng thẻ với `data-testid`.
  */
-export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dismissible = true, onDismiss, wide = false, children }: DialogProps) {
+export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dismissible = true, onDismiss, wide = false, children, ...data }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const live = useRef({ dismissible, onDismiss });
   live.current = { dismissible, onDismiss };
@@ -64,7 +66,7 @@ export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dis
   }, []);
 
   return (
-    <dialog ref={ref} role="dialog" className={`${styles.dialog} ${wide ? styles.wide : ""}`} aria-labelledby={labelledBy} aria-describedby={describedBy} data-testid={testId}>
+    <dialog ref={ref} role="dialog" className={`${styles.dialog} ${wide ? styles.wide : ""}`} aria-labelledby={labelledBy} aria-describedby={describedBy} data-testid={testId} {...data}>
       {children}
     </dialog>
   );

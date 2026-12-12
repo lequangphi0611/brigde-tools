@@ -1,4 +1,5 @@
-import type { ProjectKind, ProjectMappingDto, RuleSetDto, RuleSetIssue, SaveRulesBody, SaveRulesOutcome, VersionStamp } from "./api.ts";
+import type { ProjectKind, ProjectMappingDto, RuleSetDetailDto, RuleSetDto, RuleSetIssue, SaveRulesBody, SaveRulesOutcome, VersionStamp } from "./api.ts";
+import { MAX_INSTRUCTION_LENGTH, normalizeInstruction } from "./instruction.ts";
 import { codeCopy, copy, requiredCopy, tooLongCopy, tooManyCopy, unknownCodeCopy } from "./rules-copy.ts";
 
 /**
@@ -6,6 +7,9 @@ import { codeCopy, copy, requiredCopy, tooLongCopy, tooManyCopy, unknownCodeCopy
  * người dùng sửa, khi lưu thành công, khi "Huỷ thay đổi" và khi "Tải bản mới nhất"; dữ liệu tải lại nền không bao giờ đổi form (`rulesReducer`,
  * action `background`). Mọi danh sách chuỗi là một `textarea`, mỗi dòng một mục; client gửi nguyên các dòng (kể cả dòng trống), server chuẩn hoá,
  * nên chỉ số `k` trong `path` lỗi = dòng `k + 1` của ô.
+ *
+ * 094: form còn có ô instruction (`state.instruction`, gốc `base.instruction`) và biết bộ đang xem (`setId`; `null` khi người dùng chưa có bộ
+ * nào: lần lưu đầu tạo ngầm bộ, `setId` lấy từ response). Lưu gặp `404 rule_set_not_found` → `gone` (form giữ nguyên, Lưu vô hiệu).
  */
 
 export const MAX_ROWS = 50;
@@ -35,12 +39,30 @@ export type RulesForm = readonly RowForm[];
 export type RowTextField = "project" | "defaultLogTicket" | "prefixes" | "repos" | "keywords" | "patterns";
 export type WorkTypeField = "workType" | "ticket";
 
-/** Phiên bản form đang làm gốc: `version` gửi làm `baseVersion`; `form` để so "có thay đổi". */
+/** Phiên bản form đang làm gốc: `version` gửi làm `baseVersion`; `form`, `instruction` để so "có thay đổi". */
 export interface RulesBase {
   readonly version: number | null;
   readonly savedAt: string | null;
   readonly form: RulesForm;
+  /** Instruction của phiên bản gốc (dạng chuẩn). */
+  readonly instruction: string;
 }
+
+/** Nguồn khởi tạo / tải lại form (094): bộ đang xem (`null`: chưa có bộ nào), phiên bản hiện hành (`null`: chưa có), instruction. */
+export interface EditorSource {
+  readonly setId: number | null;
+  readonly ruleSet: RuleSetDto | null;
+  readonly instruction: string;
+}
+
+/** Chi tiết bộ (`GET /rule-sets/:id`) → nguồn form; bộ chưa có phiên bản → `ruleSet: null` (trang "Chưa lưu lần nào"). */
+export function sourceOfDetail(d: RuleSetDetailDto): EditorSource {
+  const ruleSet = d.version === null || d.savedAt === null ? null : { id: d.id, version: d.version, savedAt: d.savedAt, rows: d.rows };
+  return { setId: d.id, ruleSet, instruction: d.instruction };
+}
+
+/** Chưa có bộ nào (trang trống của 093). */
+export const NO_SET_SOURCE: EditorSource = { setId: null, ruleSet: null, instruction: "" };
 
 let seq = 0;
 /** Khoá mới cho một thẻ dự án hoặc một hàng loại việc. */
@@ -81,8 +103,10 @@ export function formOf(ruleSet: RuleSetDto | null): RulesForm {
   return ruleSet === null ? [] : ruleSet.rows.map(rowOf);
 }
 
-export function baseOf(ruleSet: RuleSetDto | null): RulesBase {
-  return ruleSet === null ? { version: null, savedAt: null, form: [] } : { version: ruleSet.version, savedAt: ruleSet.savedAt, form: formOf(ruleSet) };
+export function baseOf(ruleSet: RuleSetDto | null, instruction = ""): RulesBase {
+  return ruleSet === null
+    ? { version: null, savedAt: null, form: [], instruction }
+    : { version: ruleSet.version, savedAt: ruleSet.savedAt, form: formOf(ruleSet), instruction };
 }
 
 /** Một `textarea` → các dòng, giữ dòng trống (server bỏ). Ô trống hẳn → `[]`. */
@@ -90,9 +114,13 @@ export function linesOf(text: string): string[] {
   return text === "" ? [] : text.split(/\r?\n/);
 }
 
-/** Thân `PUT /rules`: chuỗi thô; ticket log mặc định trống → `null`. */
-export function payloadOf(baseVersion: number | null, form: RulesForm): SaveRulesBody {
+/**
+ * Thân `PUT /rules`: chuỗi thô; ticket log mặc định trống → `null`. `extra` (094): `ruleSetId` khi đang xem một bộ (không có khoá khi
+ * chưa có bộ nào), `instruction` nguyên văn ô (server chuẩn hoá).
+ */
+export function payloadOf(baseVersion: number | null, form: RulesForm, extra?: { readonly ruleSetId: number | null; readonly instruction: string }): SaveRulesBody {
   return {
+    ...(extra !== undefined && extra.ruleSetId !== null ? { ruleSetId: extra.ruleSetId } : {}),
     baseVersion,
     rows: form.map((r) => ({
       project: r.project,
@@ -102,6 +130,7 @@ export function payloadOf(baseVersion: number | null, form: RulesForm): SaveRule
       signals: { jiraPrefixes: linesOf(r.prefixes), repos: linesOf(r.repos), keywords: linesOf(r.keywords) },
       referencePatterns: linesOf(r.patterns),
     })),
+    ...(extra !== undefined ? { instruction: extra.instruction } : {}),
   };
 }
 
@@ -143,6 +172,8 @@ export type FieldId = string;
 export const rowFieldId = (rowKey: string, field: RowTextField | "workTypes"): FieldId => `${rowKey}/${field}`;
 export const workTypeFieldId = (rowKey: string, wtKey: string, field: WorkTypeField): FieldId => `${rowKey}/${wtKey}/${field}`;
 export const ROWS_FIELD: FieldId = "rows";
+/** Ô instruction (094): lỗi path `instruction`, đứng trước mọi lỗi `rows…`. */
+export const INSTRUCTION_FIELD: FieldId = "instruction";
 
 export interface FieldError {
   /** Khoá React, duy nhất trong danh sách. */
@@ -154,9 +185,9 @@ export interface FieldError {
   readonly text: string;
 }
 
-type CopyField = "rows" | "project" | "defaultLogTicket" | "workTypes" | "workType" | "ticket" | "prefixes" | "repos" | "keywords" | "patterns";
+type CopyField = "instruction" | "rows" | "project" | "defaultLogTicket" | "workTypes" | "workType" | "ticket" | "prefixes" | "repos" | "keywords" | "patterns";
 
-const TOO_LONG: Partial<Record<CopyField, number>> = { project: 100, workType: 100, keywords: 100, repos: 200, patterns: 300 };
+const TOO_LONG: Partial<Record<CopyField, number>> = { instruction: MAX_INSTRUCTION_LENGTH, project: 100, workType: 100, keywords: 100, repos: 200, patterns: 300 };
 
 /** Câu lỗi theo ô + mã (mục "Copy chính xác"); `line` = số dòng của ô nhiều dòng (lỗi theo phần tử). */
 export function errorText(field: CopyField | null, code: string, line: number | null): string {
@@ -188,6 +219,7 @@ const SIGNAL_FIELD: Readonly<Record<string, RowTextField>> = { jiraPrefixes: "pr
 /** `path` của server → ô (theo khoá client của form đã gửi) + câu lỗi. */
 function locate(path: string, code: string, form: RulesForm): { readonly field: FieldId | null; readonly text: string } {
   if (path === "rows") return { field: ROWS_FIELD, text: errorText("rows", code, null) };
+  if (path === "instruction") return { field: INSTRUCTION_FIELD, text: errorText("instruction", code, null) };
   const parts = path.split(".");
   const idx = (s: string | undefined): number | null => (s !== undefined && /^\d+$/.test(s) ? Number(s) : null);
   const i = parts[0] === "rows" ? idx(parts[1]) : null;
@@ -228,16 +260,23 @@ export const errorsFor = (errors: readonly FieldError[], field: FieldId): FieldE
 export type SaveErrorKind = "app_error" | "reload_failed";
 
 export interface RulesEditorState {
+  /** Bộ đang xem (094); `null` khi chưa có bộ nào, thành id bộ tạo ngầm sau lần lưu đầu. */
+  readonly setId: number | null;
   readonly base: RulesBase;
   readonly form: RulesForm;
+  /** Giá trị ô instruction (nguyên văn người dùng gõ). */
+  readonly instruction: string;
   readonly errors: readonly FieldError[];
   /** Câu sau `200` (ẩn khi form có thay đổi trở lại, `savedVisible`). */
   readonly saved: { readonly version: number; readonly changed: boolean } | null;
   readonly conflict: { readonly current: VersionStamp | null } | null;
   readonly saveError: SaveErrorKind | null;
+  /** Lưu đã gặp `404 rule_set_not_found` (094): Notice set-gone, Lưu vô hiệu, form giữ nguyên. */
+  readonly gone: boolean;
 }
 
 export type RulesAction =
+  | { readonly type: "set_instruction"; readonly value: string }
   | { readonly type: "set_row_field"; readonly rowKey: string; readonly field: RowTextField; readonly value: string }
   | { readonly type: "set_kind"; readonly rowKey: string; readonly kind: ProjectKind }
   | { readonly type: "set_work_type_field"; readonly rowKey: string; readonly wtKey: string; readonly field: WorkTypeField; readonly value: string }
@@ -246,16 +285,25 @@ export type RulesAction =
   | { readonly type: "add_work_type"; readonly rowKey: string; readonly workType: WorkTypeForm }
   | { readonly type: "remove_work_type"; readonly rowKey: string; readonly wtKey: string }
   | { readonly type: "save_start" }
-  | { readonly type: "save_result"; readonly outcome: SaveRulesOutcome; readonly sent: RulesForm }
+  /** `sentInstruction`: instruction đã gửi (094); sau `200` form lấy dạng chuẩn của nó. Vắng → giữ instruction gốc. */
+  | { readonly type: "save_result"; readonly outcome: SaveRulesOutcome; readonly sent: RulesForm; readonly sentInstruction?: string }
   | { readonly type: "discard" }
-  | { readonly type: "reloaded"; readonly ruleSet: RuleSetDto | null }
+  /** "Tải bản mới nhất". `instruction`/`setId` vắng → `""` / id của `ruleSet` (hoặc giữ bộ đang xem). */
+  | { readonly type: "reloaded"; readonly ruleSet: RuleSetDto | null; readonly instruction?: string; readonly setId?: number | null }
+  /** Tải bản mới nhất gặp 404: bộ đã bị xoá ở nơi khác. */
+  | { readonly type: "reload_gone" }
   | { readonly type: "reload_failed" }
   /** Dữ liệu query tải lại nền (focus, chủ đề đẩy, nối lại luồng): không bao giờ đổi form hay phiên bản gốc. */
   | { readonly type: "background"; readonly ruleSet: RuleSetDto | null };
 
+export function editorStateOf(source: EditorSource): RulesEditorState {
+  const base = baseOf(source.ruleSet, source.instruction);
+  return { setId: source.setId, base, form: base.form, instruction: base.instruction, errors: [], saved: null, conflict: null, saveError: null, gone: false };
+}
+
+/** Khởi tạo từ một `RuleSetDto` của 093 (instruction rỗng). */
 export function initialEditorState(ruleSet: RuleSetDto | null): RulesEditorState {
-  const base = baseOf(ruleSet);
-  return { base, form: base.form, errors: [], saved: null, conflict: null, saveError: null };
+  return editorStateOf({ setId: ruleSet?.id ?? null, ruleSet, instruction: "" });
 }
 
 const mapRow = (form: RulesForm, rowKey: string, f: (r: RowForm) => RowForm): RulesForm => form.map((r) => (r.key === rowKey ? f(r) : r));
@@ -267,6 +315,8 @@ const without = (errors: readonly FieldError[], drop: (field: FieldId) => boolea
 
 export function rulesReducer(state: RulesEditorState, action: RulesAction): RulesEditorState {
   switch (action.type) {
+    case "set_instruction":
+      return { ...state, instruction: action.value, errors: without(state.errors, (f) => f === INSTRUCTION_FIELD) };
     case "set_row_field": {
       const id = rowFieldId(action.rowKey, action.field);
       return {
@@ -328,24 +378,41 @@ export function rulesReducer(state: RulesEditorState, action: RulesAction): Rule
       const o = action.outcome;
       switch (o.kind) {
         case "saved": {
-          const base = baseOf(o.ruleSet);
-          return { base, form: base.form, errors: [], saved: { version: o.ruleSet.version, changed: o.changed }, conflict: null, saveError: null };
+          const instruction = action.sentInstruction === undefined ? state.base.instruction : normalizeInstruction(action.sentInstruction);
+          const base = baseOf(o.ruleSet, instruction);
+          return {
+            setId: o.ruleSet.id,
+            base,
+            form: base.form,
+            instruction,
+            errors: [],
+            saved: { version: o.ruleSet.version, changed: o.changed },
+            conflict: null,
+            saveError: null,
+            gone: false,
+          };
         }
         case "invalid":
           return { ...state, errors: fieldErrorsOf(o.issues, action.sent), saveError: null };
         case "conflict":
           return { ...state, errors: [], conflict: { current: o.current }, saveError: null };
+        case "set_gone":
+          return { ...state, errors: [], conflict: null, saveError: null, gone: true };
         case "app_error":
           return { ...state, saveError: "app_error" };
       }
       return state;
     }
     case "discard":
-      return { ...state, form: state.base.form, errors: [], saved: null, saveError: null };
+      return { ...state, form: state.base.form, instruction: state.base.instruction, errors: [], saved: null, saveError: null };
     case "reloaded": {
-      const base = baseOf(action.ruleSet);
-      return { base, form: base.form, errors: [], saved: null, conflict: null, saveError: null };
+      const instruction = action.instruction ?? "";
+      const base = baseOf(action.ruleSet, instruction);
+      const setId = action.setId !== undefined ? action.setId : (action.ruleSet?.id ?? state.setId);
+      return { setId, base, form: base.form, instruction, errors: [], saved: null, conflict: null, saveError: null, gone: false };
     }
+    case "reload_gone":
+      return { ...state, conflict: null, saveError: null, gone: true };
     case "reload_failed":
       return { ...state, saveError: "reload_failed" };
     case "background":
@@ -353,8 +420,8 @@ export function rulesReducer(state: RulesEditorState, action: RulesAction): Rule
   }
 }
 
-/** "Có thay đổi" = form khác form dựng từ phiên bản gốc. */
-export const isDirty = (s: RulesEditorState): boolean => !sameForm(s.form, s.base.form);
+/** "Có thay đổi" = form (bảng dự án hoặc ô instruction) khác phiên bản gốc. */
+export const isDirty = (s: RulesEditorState): boolean => s.instruction !== s.base.instruction || !sameForm(s.form, s.base.form);
 
 /** Câu đã lưu hiện tới khi form có thay đổi trở lại. */
 export const savedVisible = (s: RulesEditorState): boolean => s.saved !== null && !isDirty(s);
