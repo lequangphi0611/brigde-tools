@@ -319,6 +319,18 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
   });
 
+  it("L17 (092 AC-16) ReminderTimeRepository chỉ khai báo ở application của Worklog; chỉ cài bởi SqliteReminderTimeRepository ở infrastructure của Worklog; chỉ composition root dựng", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+ReminderTimeRepository\b|type\s+ReminderTimeRepository\s*=|class\s+ReminderTimeRepository\b)/.test(read(p)));
+    expect(declared).toEqual([`${APP}/reminder-time-repository.port.ts`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bReminderTimeRepository\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/sqlite-reminder-time-repository.ts: SqliteReminderTimeRepository`]);
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+SqliteReminderTimeRepository\s*\(/.test(read(p)));
+    expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
+  });
+
   it("L17 (089 AC-23, D-7) bản rõ PAT chỉ mở trong JiraCredentials; whoAmI bằng PAT đã lưu đi qua JiraCredentials", () => {
     const opens = nonTest.filter((p) => /\.open\s*\(/.test(read(p)) && /cipher/.test(read(p)));
     expect(opens).toEqual([`${APP}/jira-credentials.ts`]);

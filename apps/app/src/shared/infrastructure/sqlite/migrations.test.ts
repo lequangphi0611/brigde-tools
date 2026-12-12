@@ -450,3 +450,31 @@ describe("091 migration 0021 worklog-day-off (AC-17)", () => {
     db.close();
   });
 });
+
+describe("092 migration 0022 worklog-reminder-time (AC-15)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0022-worklog-reminder-time", () => {
+    expect(all.find((m) => m.number === 22)?.name).toBe("0022-worklog-reminder-time");
+  });
+
+  it("nâng cấp từ 21: tạo worklog_reminder_time rỗng, user_version = 22, dữ liệu 0020–0021 giữ nguyên; khoá (user_id, time), user_id > 0", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(21));
+    db.raw.prepare("INSERT INTO worklog_jira_link (user_id, jira_key, jira_name, display_name, linked_at, refreshed_at) VALUES (7, 'JIRAUSER1', 'n', NULL, 't', 't')").run();
+    db.raw.prepare("INSERT INTO worklog_day_off (user_id, day, created_at) VALUES (7, '2026-12-03', 't')").run();
+    const before = ["worklog_jira_link", "worklog_day_off"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(22))).toEqual([22]);
+    expect(db.schemaVersion()).toBe(22);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_reminder_time").get()).toEqual({ n: 0 });
+    expect(["worklog_jira_link", "worklog_day_off"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+    const insert = db.raw.prepare("INSERT INTO worklog_reminder_time (user_id, time, created_at) VALUES (?, ?, 't')");
+    insert.run(7, "09:00");
+    expect(() => insert.run(7, "09:00")).toThrow();
+    expect(() => insert.run(0, "10:00")).toThrow();
+    insert.run(8, "09:00");
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_reminder_time").get()).toEqual({ n: 2 });
+    db.close();
+  });
+});
