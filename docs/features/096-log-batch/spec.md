@@ -1,6 +1,6 @@
 # 096 — Kiểm, xác nhận, log hàng loạt
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: kiểm dòng nháp, lô log, ghi Jira, bản ghi đã log; **một migration mới**). Đọc bộ rule đang dùng qua port sẵn có `ActiveRuleSetReader` (095). Cổng Jira (`JiraGateway`, port dùng chung trong tool) thêm **hai** phương thức: đọc một ticket và ghi một worklog (ADR-0044 "Bổ sung 096", Proposed). Không đổi Logging Rules, Kho bí mật AI, `packages/*`
 - Cần UI: **có**: nút "Log lên Jira" trên bảng ngày của trang chat, **hộp xác nhận** (tóm tắt + dòng bị chặn), kết quả theo dòng; "Log đi" trong chat mở cùng hộp. Mục UI để trống chờ designer (yêu cầu ở D-13, D-14)
@@ -407,3 +407,4 @@ Mỗi câu có **mặc định đề xuất**.
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 15 AC (10 e2e + 5 unit), Cần UI có, 9 câu hỏi mở có mặc định; migration mới `0026`; ADR-0044 "Bổ sung 096" (Proposed); UL, `worklog.md`. 086 chưa làm: mọi giả định ghi ở "Cần kiểm chứng trên Jira thật" (K1–K11) + checklist thứ Hai (log một ngày nhỏ trước). Harness: tập ticket, ghi worklog, kịch bản ghi, bản ghi lần ghi |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 9 câu hỏi mở, gồm khoá lại một hằng ở e2e 095 AC-4 (câu "Log đi" mở hộp xác nhận). Ghi Jira theo API chuẩn, các giả định của 086 để "Cần kiểm chứng"; user thử một ngày ít dòng trước khi dùng thật. Nhận các đường cắt. |
