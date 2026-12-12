@@ -83,7 +83,7 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 
 /** Summary của ticket (chỉ để kiểm response nhắc không lộ chúng, AC-12). */
 const SUMMARY = { "CAL-1": "Lịch họp tuần với khách", "CAL-2": "Báo cáo tiến độ tháng", "CAL-3": "Chuẩn bị sprint mới", "OPS-7": "Log work chung" } as const;
-const ISSUE_KEYS = [...Object.keys(SUMMARY), "CAL-9", "CAL-0", "ADM-3"];
+const ISSUE_KEYS = [...Object.keys(SUMMARY), "CAL-9", "CAL-10", "ADM-3"];
 
 /** DATA_CAL của 091 (T_MAI), không đổi. */
 const DATA_CAL: JiraIssueSeed[] = [
@@ -116,7 +116,7 @@ const DATA_CAL: JiraIssueSeed[] = [
   },
 ];
 /** AC-1: thêm worklog tháng 10/2026 của mai (ngoài cửa sổ đếm): không làm đổi số. */
-const DATA_CAL_WITH_OCT: JiraIssueSeed[] = [...DATA_CAL, { key: "CAL-0", worklogs: [wl("50100", MAI_AUTHOR, "2026-10-15T09:00:00.000+0700", 28800)] }];
+const DATA_CAL_WITH_OCT: JiraIssueSeed[] = [...DATA_CAL, { key: "CAL-10", worklogs: [wl("50100", MAI_AUTHOR, "2026-10-15T09:00:00.000+0700", 28800)] }];
 /** AC-4: CAL-9 của mai ngày 09/12/2026 8h. */
 const CAL_9: JiraIssueSeed = { key: "CAL-9", worklogs: [wl("50200", MAI_AUTHOR, "2026-12-09T09:00:00.000+0700", 28800)] };
 /** AC-4: thêm 7h mỗi ngày 02–04/12 (trên CAL-9). */
