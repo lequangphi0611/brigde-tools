@@ -299,7 +299,127 @@ Tổng: 15 AC (10 e2e + 5 unit).
 - `docs/domain/bounded-contexts/worklog.md` thêm mục 095; `logging-rules.md` ghi người đọc đầu tiên; `ai-secrets.md` ghi tool đầu tiên dùng công thức; `context-map.md` cập nhật hàng Worklog và quan hệ.
 
 ## UI (nếu có)
-_(Chờ bước 2 Design. Yêu cầu ở D-12, D-13.)_
+Canvas: https://claude.ai/artifact/6G8KB9dUZ8kbdhdMsH2QBy ("095 Chat soạn nháp worklog", design system GH Issue Translator, 12 artboard: Main · Empty · Thinking · AiError · TurnErrors · NoKey · AiNotices · NoJira · BoardStates · Parts · Narrow720 · Dark). Không primitive mới, không token mới. Ghép từ `PageLayout`, `Notice`, `Button`, `Dialog`, `Icons` + CSS module của feature (dáng thanh ngày, bảng worklog của 090; ô lỗi, thanh lưu của 093).
+
+### UI-1. Bố cục `/worklog-assistant/chat?date=`
+- `PageLayout`, thanh trên "Soạn log bằng chat"; `main` mang `data-testid="worklog-chat"`, `data-state` (`loading` | `ready` | `error`), `data-date` (ngày của bảng). Sidebar không đổi; `nav-worklog-day` sáng (`activeOn`).
+- Viewport ≥ 1100px: lưới hai cột `minmax(0,6fr) minmax(0,5fr)`, gap `--space-6`, padding `--space-6` `--space-8`, rộng tối đa `--content-max`; trái **Chat**, phải **Bảng ngày**. Hẹp hơn (tới 720px): một cột, padding `--space-4`, **chat trước, bảng sau** (giữ thứ tự DOM, không dùng `order`).
+- Mỗi cột là một panel: viền `--border`, bo `--radius-lg`, padding `--space-4`, gap `--space-3`.
+- **Cột Chat** (`section` có h2 "Chat"): hàng đầu = h2 + nút "Chat mới" (secondary, bên phải) + dòng bộ rule (hàng riêng, `t-meta`); Notice "chưa có bộ rule" (nếu có); khung tin `role="log"` cuộn trong ô (cao tối đa `calc(100vh - 360px)`, tối thiểu 320px; ở < 1100px tối đa 420px; tin mới / lượt xong thì cuộn xuống đáy); Notice key AI (nếu có); ô soạn (cách khung tin bằng đường `--border-subtle`).
+  - Tin người dùng: căn phải, rộng ≤ 85%, nền `--surface-2`, bo `--radius-lg`, chữ `t-body`, giữ xuống dòng (`pre-wrap`); trên tin dòng `t-meta` muted "Bạn · HH:mm".
+  - Tin AI: căn trái, không nền, dòng meta "Trợ lý AI · HH:mm", chữ thuần `pre-wrap`; nếu có bảng thì bảng ngay dưới chữ.
+  - Bảng trong chat: hộp viền `--border`, bo `--radius-md`, cuộn ngang khi hẹp (`min-width` bảng 480px), chữ 13/20. Cột: Ngày (48px, "11/12") · Ticket log (96px, mono; kèm badge "Ngoài bộ rule" khi `outside`) · Tham chiếu (104px, mono, "—" khi trống) · Giờ (64px, phải; "Thiếu giờ" màu `--status-warning` khi `null`) · Description (còn lại) · Trạng thái (84px). Dòng `added`/`updated` nền `--ai-soft`; dòng `deleted` chữ `--ink-muted`. `tfoot`: một dòng Tổng mỗi ngày bị chạm, nền `--surface-1`, đậm. Dưới hộp: "Chụp lúc HH:mm, không tự cập nhật." + link "Xem nháp hiện tại" (bên phải).
+  - Ô soạn (`form`): label "Kể việc bạn đã làm", textarea sans 3 dòng; vùng `role="alert"` cho lỗi lượt; hàng cuối: gợi ý phím (muted) · bộ đếm "N / 2000" (quá: "N / 2000 · quá M", màu `--status-warning`) · nút "Gửi" (primary). Enter gửi (khi "Gửi" bật), Shift+Enter xuống dòng.
+- **Cột Bảng ngày** (`section` `worklog-board`): thanh ngày (h2 nhãn ngày như 090 + "Hôm nay"; nút "Ngày trước" / "Ngày sau" / "Hôm nay"; không ô chọn ngày); dòng Tổng (`total` 24/32 như 090 + dòng chi tiết `t-meta`); khối **Đã log trên Jira** (h3 + "Cập nhật lúc HH:mm"; bảng gọn Bắt đầu · Ticket (link Jira tab mới) · Thời lượng như 090); khối **Nháp** (h3 + "N dòng"; tiêu đề cột Ticket log · Tham chiếu · Giờ một lần ở trên, `aria-hidden`; mỗi dòng một nhóm `role="group"` tên "Dòng N": hàng trên "Dòng N" + badge "Từ AI" + nút xoá icon bên phải; hàng giữa lưới `120px | 1fr | 96px` gồm ô Ticket log (mono), ô Tham chiếu (mono), ô Giờ (sans); dưới ô Ticket badge "Ngoài bộ rule", dưới ô Giờ "Thiếu giờ" (icon + chữ, `--status-warning`); hàng dưới textarea Description 2 dòng; lỗi dưới đúng ô; dòng chia `--border-subtle`); nút "Thêm dòng"; thanh lưu không dính (badge "Có thay đổi chưa lưu", vùng status, vùng alert, "Huỷ thay đổi", "Lưu nháp").
+- Theme tối: chỉ token; tương phản kiểm bằng công thức WCAG từ giá trị token (chữ `--ink` trên `--ai-soft`: sáng 14.9, tối 12.3; `--ink-muted` trên `--ai-soft`: 5.6 / 6.3; `--status-warning` trên `--bg`: 7.1 / 11.0).
+
+### UI-2. Trạng thái (artboard)
+- **Main** (AC-1 sau khi gửi): 1 tin mai + 1 tin AI kèm bảng 2 dòng `added`, Tổng 11/12; bảng ngày: Đã log SM-7 2h, Nháp 2 dòng (dòng 2 "Thiếu giờ"), Tổng 3h 30m.
+- **Empty**: khung tin = khối giới thiệu (nền `--surface-1`) có ví dụ; "Chat mới" vô hiệu; Nháp trống.
+- **Thinking**: dòng chờ ở cuối khung tin (`worklog-chat-pending`, `role="status"`); ô soạn vô hiệu nhưng giữ chữ; nút "Đang gửi…" `aria-busy`; "Chat mới" vô hiệu. Không thêm tin của người dùng vào khung lúc chờ. Bảng ngày vẫn sửa được.
+- **AiError** / **TurnErrors**: lỗi dưới ô soạn (icon + chữ `--status-failed`), chữ giữ trong ô, khung tin không đổi; ô "Bảng nháp còn thay đổi" và "quá 2000 ký tự".
+- **NoKey** / **AiNotices**: Notice warning ngay trên ô soạn; `key_*` có nút "Mở trang Key AI"; `base_url_*` nói báo admin, không nút; ô soạn + "Gửi" vô hiệu khi `GET /chat` trả `ai ≠ ready`; `key_rejected` / `access_denied` (lỗi lượt 502) hiện cùng dạng Notice có nút, ô soạn vẫn dùng được.
+- **NoJira** (AC-10): Notice "Chưa có bộ rule" trên khung tin; khối Đã log = Notice chưa kết nối + "Mở trang Kết nối Jira"; dòng AB-1 "Ngoài bộ rule"; Tổng chỉ gồm nháp.
+- **BoardStates**: đang sửa có 2 lỗi (ô Giờ phía client, ticket từ 400 `invalid_draft`) + nút ngày bị khoá; 409 xung đột; vừa lưu; đang tải; Đã log lỗi đọc Jira (Thử lại).
+- **Parts**: thanh ngày 090 có link mới; hộp Chat mới; bảng AC-2 (ngày khác, ngoài bộ rule), AC-3 (sửa + xoá); bốn câu AC-4.
+- **Narrow720**, **Dark**.
+
+### UI-3. Copy (nguyên văn)
+| Chỗ | Copy |
+|---|---|
+| Thanh trên | Soạn log bằng chat |
+| Link trên trang ngày (trong `worklog-day-bar`, cùng hàng nhãn ngày, trước "Xem lịch", icon chat) | Soạn bằng chat |
+| h2 cột chat · nút | Chat · Chat mới |
+| Dòng bộ rule (`ruleSet` ≠ null) | Theo bộ rule đang dùng, phiên bản {version} · link "Xem bộ rule" (`/worklog-assistant/rules`) |
+| Chưa có bộ rule (Notice default) | Tiêu đề "Chưa có bộ rule log work" · "AI vẫn soạn được nháp nhưng chưa biết dự án nào log vào ticket nào, nên ticket bạn không gõ sẽ bị đánh dấu Ngoài bộ rule." · nút-link "Mở Bộ rule log work" |
+| Giới thiệu (chưa có tin) | "Kể những việc bạn đã làm, nhiều tin cũng được. AI chuyển thành các dòng nháp log work theo bộ rule đang dùng; bạn sửa tiếp ở bảng bên cạnh. Chưa có gì được ghi lên Jira." · nhãn "Ví dụ" · "sáng sửa form đăng nhập sao-mai/web#12 1h30, chiều review PR XY-9 30 phút" · "hôm qua họp khách hàng 1h" · "review PR mất 30 phút, bỏ dòng sửa form" · "Tin chat tự xoá sau 7 ngày. Nháp vẫn giữ tới khi bạn xoá." |
+| Meta tin | Bạn · {createdTime} · Trợ lý AI · {createdTime} |
+| `aria-label` khung tin | Tin chat |
+| Chờ AI | AI đang soạn nháp… Có thể mất tới 60 giây. (meta "Trợ lý AI · …") · nút "Đang gửi…" |
+| Lạc đề (`off_topic`) | Mình chỉ giúp soạn log work từ lời kể của bạn. |
+| Câu hỏi (`question`) | Hỏi đáp về worklog chưa có ở bản này. Bạn xem trang Worklog theo ngày hoặc Lịch. |
+| "Log đi" (`log_request`) | Bước kiểm và log lên Jira chưa có ở bản này: nháp vẫn được giữ. |
+| Bảng trong chat: cột | Ngày · Ticket log · Tham chiếu · Giờ · Description · Trạng thái |
+| Bảng trong chat: trạng thái | `added` "Nháp" + "· mới" · `updated` "Nháp" + "· đã sửa" · `deleted` "Đã xoá" (phần "· …" muted, ngoài `worklog-chat-table-status`) |
+| Bảng trong chat: ô | Giờ `null` "Thiếu giờ" · ô trống "—" · badge "Ngoài bộ rule" · Ngày "dd/MM" |
+| Bảng trong chat: Tổng | ngày có `loggedSeconds`: "Tổng {dd/MM}: {tổng} (đã log {đã log} + nháp {nháp})" · `null`: "Tổng {dd/MM}: nháp {nháp}, chưa gồm giờ đã log" |
+| Bảng trong chat: chân | Chụp lúc {createdTime của tin AI}, không tự cập nhật. · link "Xem nháp hiện tại" |
+| `aria-label` bảng trong chat | Thay đổi nháp lúc {createdTime} |
+| Ô soạn | label "Kể việc bạn đã làm" · gợi ý "Enter để gửi, Shift+Enter để xuống dòng." · đếm "{n} / 2000", quá: "{n} / 2000 · quá {n−2000}" · nút "Gửi" |
+| Gửi bị chặn do bảng bẩn | Lưu hoặc huỷ thay đổi nháp trước khi chat. |
+| Hộp Chat mới | Tiêu đề "Bắt đầu chat mới?" · "Tin hiện tại sẽ không hiện ở đây nữa và AI quên những gì đã kể trong đó. Nháp các ngày giữ nguyên." · "Chat mới" (primary) · "Huỷ" |
+| `key_not_set` | Tiêu đề "Chưa có key AI của bạn" · "Soạn log bằng chat gọi AI bằng key AI của chính bạn (không dùng key của app). Lưu key ở trang Key AI để bắt đầu." · nút "Mở trang Key AI" |
+| `key_needs_reentry` | "Cần nhập lại key AI" · "Key AI đã lưu của bạn không dùng được nữa. Nhập lại key ở trang Key AI để chat tiếp." · nút "Mở trang Key AI" |
+| `base_url_not_set` | "AI chưa được cài cho app" · "Admin chưa đặt địa chỉ LiteLLM của app nên chưa chat được. Báo admin." (không nút) |
+| `base_url_needs_reentry` | "Cài đặt AI của app cần làm lại" · "Admin cần nhập lại địa chỉ LiteLLM của app nên chưa chat được. Báo admin." (không nút) |
+| 502 `ai_failed key_rejected` | "AI từ chối key của bạn" · "Key AI của bạn bị từ chối, có thể đã hết hạn hoặc bị thu hồi. Kiểm tra hoặc thay key ở trang Key AI rồi gửi lại." · nút "Mở trang Key AI" |
+| 502 `ai_failed access_denied` | "Key AI của bạn không có quyền gọi model" · "LiteLLM nhận key nhưng không cho gọi model đã chọn. Kiểm tra model ở trang Key AI, hoặc hỏi người quản lý LiteLLM về quyền của key." · nút "Mở trang Key AI" |
+| 502 `ai_failed timeout` | AI chưa trả lời trong 60 giây nên chưa đổi gì. Gửi lại, hoặc kể ngắn hơn. |
+| 502 `ai_failed rate_limited` | AI đang giới hạn số yêu cầu của key bạn. Đợi ít phút rồi gửi lại. |
+| 502 `ai_failed unreachable` | Không kết nối được tới AI. Thử lại sau; nếu vẫn lỗi, báo admin. |
+| 502 `ai_failed bad_output` | AI trả kết quả không dùng được nên chưa đổi gì trong nháp. Gửi lại, hoặc nói rõ hơn. |
+| 502 `ai_failed failed` | Gọi AI không thành công. Gửi lại sau; nếu vẫn lỗi, báo admin. |
+| 502 `ai_failed aborted` | Lượt chat đã bị huỷ, chưa đổi gì. Gửi lại. |
+| 422 `future_date { dates }` | AI định ghi vào ngày chưa tới ({dd/MM, nối ", "}) nên chưa đổi gì. Nói rõ ngày rồi gửi lại. |
+| 422 `too_many_entries { date, max }` | Ngày {dd/MM} sẽ quá {max} dòng nháp nên chưa đổi gì. Gộp bớt dòng rồi gửi lại. |
+| 409 `draft_changed` | Nháp vừa được lưu ở nơi khác trong lúc AI soạn nên chưa đổi gì. Bảng ngày đã tải lại: gửi lại tin. |
+| 409 `turn_in_progress` | Một lượt chat khác của bạn chưa xong (có thể ở tab khác). Đợi xong rồi gửi lại. |
+| 409 `ai_unavailable { reason }` | Notice của `reason` (bốn dòng `key_*`/`base_url_*` ở trên), ô soạn vô hiệu |
+| 400 `message_too_long { max }` | Tin dài quá {max} ký tự. |
+| 400 `invalid_date` | Ngày của bảng không hợp lệ. Chọn lại ngày rồi gửi. |
+| `app_error` (mạng, 5xx, 400 `invalid_input`) | Không gửi được tin. App không phản hồi: kiểm tra app còn chạy rồi thử lại. |
+| `GET /chat` lỗi (trang `data-state="error"`, Notice error) | Tiêu đề "Không tải được chat" · "App không phản hồi: kiểm tra app còn chạy rồi thử lại." · nút "Thử lại" (không vẽ) |
+| Bảng ngày: thanh | nhãn ngày + "Hôm nay" như 090 · "Ngày trước" · "Ngày sau" · "Hôm nay" · `aria-label` nhóm "Chọn ngày của bảng" |
+| Bảng ngày bẩn, nút ngày khoá | Lưu hoặc huỷ thay đổi nháp trước khi đổi ngày. |
+| Tổng | "Tổng: {đã log + nháp}" · chi tiết "Đã log {x} · Nháp {y}" + (nếu có) " · {k} dòng thiếu giờ chưa tính" / " · ô Giờ sai chưa tính" · không đọc được đã log (lỗi, chưa kết nối, đang đọc): "Tổng: {nháp}" + "Chỉ gồm nháp, chưa gồm giờ đã log." |
+| Đã log | h3 "Đã log trên Jira" · "Cập nhật lúc {readTime}" · cột Bắt đầu · Ticket · Thời lượng · trống "Chưa có worklog nào trong ngày này trên Jira." · đang đọc "Đang đọc worklog từ Jira… Có thể mất tới 30 giây." · chưa kết nối / chưa đặt địa chỉ / cần nhập lại token / lỗi đọc: **đúng copy `day-copy.ts` của 090** (`connection.*`, `errors.*`) + link "Mở trang Kết nối Jira" hoặc nút "Thử lại" |
+| Nháp | h3 "Nháp" · "{n} dòng" · cột Ticket log · Tham chiếu · Giờ · "Dòng {i}" · badge "Từ AI" · badge "Ngoài bộ rule" · "Thiếu giờ" · placeholder "Description" · `aria-label` "Ticket log dòng {i}", "Tham chiếu dòng {i}", "Giờ dòng {i}", "Description dòng {i}", nút xoá "Xoá dòng {i}" |
+| Nháp trống | Chưa có dòng nháp nào cho ngày này. Kể việc ở khung chat, hoặc bấm Thêm dòng. |
+| Nút | "Thêm dòng" · đủ 30: "Đã đủ 30 dòng." · "Huỷ thay đổi" · "Lưu nháp" / "Đang lưu…" |
+| Thanh lưu | "Có thay đổi chưa lưu" · "Đã lưu nháp." · "Không có thay đổi." · "Có {n} lỗi, chưa lưu." · lỗi lưu "Không lưu được nháp. App không phản hồi: kiểm tra app còn chạy rồi thử lại." |
+| 409 `version_conflict` (Notice warning) | "Nháp ngày này vừa được lưu ở nơi khác" · "Bản trên app là phiên bản {current.version}. Thay đổi ở đây chưa được lưu. Tải bản mới nhất sẽ bỏ các thay đổi đó." · nút "Tải bản mới nhất" |
+| Lỗi ô (client, `parseDurationInput`) | Giờ không đúng dạng: gõ vd 1.5, 1h30 hoặc 45m (1 phút tới 24h). |
+| Lỗi ô (400 `invalid_draft`) | `invalid_ticket` "Ticket không đúng dạng khoá Jira, vd ABC-123." · `invalid_duration` "Giờ phải từ 1 phút tới 24h." · `too_long` Tham chiếu "Dài quá 300 ký tự.", Description "Dài quá 1000 ký tự." · `invalid_text` "Có ký tự điều khiển không hợp lệ: xoá rồi gõ lại." · `unknown_entry` "Dòng này không còn trong nháp. Tải lại trang để lấy bản mới nhất." · `too_many_entries` (cả form, ở thanh lưu) "Tối đa 30 dòng mỗi ngày." · mã lạ: "Giá trị không hợp lệ." |
+| `GET /drafts` lỗi (Notice error trong bảng, không vẽ) | "Không tải được nháp" · "App không phản hồi: kiểm tra app còn chạy rồi thử lại." · nút "Thử lại" |
+| `?date=` sai (400 `invalid_date` của `GET /drafts`, không vẽ) | Notice warning của 090: "Ngày không hợp lệ" · "Ngày trên địa chỉ trang sai dạng, không có thật hoặc ở sau hôm nay. Chỉ xem được từ 01/01/2000 tới hôm nay." · link "Về hôm nay" |
+| Đang tải | "Đang tải chat…" (khung tin) · "Đang tải nháp…" (bảng) |
+
+Giờ hiển thị luôn qua `formatWorklogDuration` có sẵn ("2h", "1h 30m", "45m", "0h").
+
+### UI-4. `data-testid` và thuộc tính
+- **Trang:** `worklog-chat` (`data-state`, `data-date`).
+- **Chat:** `worklog-chat-new` · `worklog-chat-rule-set` (`data-version`) · `worklog-chat-no-rules` · `worklog-chat-rules-link` · `worklog-chat-messages` (`role="log"`) · `worklog-chat-empty` · `worklog-chat-message` (`data-role` user/assistant, `data-kind` ở tin AI, `data-message-id`) · `worklog-chat-pending` · `worklog-chat-table` · `worklog-chat-table-row` (`data-change`, `data-entry-id`, `data-ticket-source` khi khác null) · `worklog-chat-table-status` · `worklog-chat-table-total` (`data-date`, `data-draft-minutes`, `data-logged-seconds` chỉ khi có) · `worklog-chat-table-open-draft` · `worklog-chat-ai-notice` (`data-reason`) · `worklog-chat-ai-key-link` · `worklog-chat-composer` · `worklog-chat-input` · `worklog-chat-blocked` (`data-reason="draft_dirty"`) · `worklog-chat-error` (`data-error`, `data-reason` khi có) · `worklog-chat-count` (`data-count`, `data-over`) · `worklog-chat-send` · `worklog-chat-new-dialog` · `worklog-chat-new-confirm` · `worklog-chat-new-cancel` · `worklog-chat-retry`.
+- **Bảng ngày:** `worklog-board` (`data-date`) · `worklog-board-label` · `worklog-board-today-mark` · `worklog-board-prev` · `worklog-board-next` · `worklog-board-today` · `worklog-board-nav-hint` · `worklog-board-total` (`data-logged-seconds` khi có, `data-draft-minutes`) · `worklog-board-total-detail` · `worklog-board-logged` · `worklog-board-logged-row` · `worklog-board-logged-notice` (`data-reason`, lỗi đọc thêm `data-error`) · `worklog-board-connect-link` · `worklog-board-logged-retry` · `worklog-board-logged-loading` · `worklog-board-draft` · `worklog-board-draft-count` · `worklog-board-draft-empty` · `worklog-board-entry` (`data-entry-id` = id, dòng chưa lưu `new`; `data-ticket-source` khi khác null; `data-from-ai`) · `worklog-board-entry-ticket` · `worklog-board-entry-ref` · `worklog-board-entry-duration` · `worklog-board-entry-description` · `worklog-board-entry-missing-duration` · `worklog-board-entry-outside` · `worklog-board-entry-delete` · `worklog-board-entry-error` (`data-path`, `data-code`) · `worklog-board-add` · `worklog-board-full` · `worklog-board-dirty` · `worklog-board-saved` (`data-changed`) · `worklog-board-issues` (`data-count`) · `worklog-board-save-error` · `worklog-board-save` · `worklog-board-discard` · `worklog-board-conflict` (`data-current-version`) · `worklog-board-reload` · `worklog-board-loading` · `worklog-board-error` · `worklog-board-retry` · `worklog-board-invalid` · `worklog-board-back-today`.
+- **Trang ngày 090:** `worklog-day-chat-link` (trong `worklog-day-bar`, cùng hàng nhãn ngày, trước `worklog-day-calendar-link`, tới `/worklog-assistant/chat?date=<ngày đang xem>`; chưa biết ngày thì không có `date`. Link này lấy `margin-left: auto` thay cho "Xem lịch" để hai link cùng nằm bên phải). Mọi phần tử, copy, testid cũ giữ nguyên.
+- a11y: lỗi ô qua `aria-invalid` + `aria-describedby`; khung tin `role="log"`; chờ `role="status"`; lỗi lượt, lỗi lưu, xung đột trong vùng `role="alert"` có sẵn từ đầu; trạng thái luôn có chữ.
+
+### UI-5. Làm rõ so với AC (designer đề xuất, chờ GATE 2)
+1. Giờ hiển thị theo `formatWorklogDuration` có sẵn là "1h 30m", không phải "1h30" như chữ trong AC-1/3/7/D-12 (e2e so "1h 30m", "3h 30m", "5h 45m"). Ô Giờ của bảng điền sẵn chuỗi đó, nên `parseDurationInput` phải nhận cả dạng có khoảng trắng ("1h 30m", "2h", "45m"). **Không đổi API** (chỉ logic web, AC-15 thêm ca này).
+2. Ô Trạng thái bảng trong chat: `worklog-chat-table-status` đúng "Nháp" / "Đã xoá"; chữ "· mới" / "· đã sửa" muted nằm ngoài testid để thêm/sửa không chỉ phân biệt bằng màu. Không đổi API.
+3. "Chụp lúc" lấy `createdTime` của tin AI (cùng transaction với `snapshotAt`). Không đổi API.
+4. "Xem nháp hiện tại" tới `?date=<focusDate của tin đó>`. Không đổi API.
+5. Lúc chờ AI không thêm tin của người dùng vào khung (chữ ở lại trong ô soạn khoá); khớp "chỉ lượt thành công được lưu". Không đổi API.
+6. `access_denied` (502) hiện cùng dạng Notice có nút "Mở trang Key AI" như `key_rejected` (D-10 "bị từ chối"); ô soạn vẫn dùng được. AC-6/AC-15 chỉ nêu `key_rejected`. Không đổi API.
+7. 409 `ai_unavailable` lúc gửi: hiện Notice của `reason`, đọc lại `GET /chat`, ô soạn vô hiệu. Không đổi API.
+8. 409 `draft_changed`: web đọc lại `GET /drafts` của ngày đang xem (trừ khi bảng đang bẩn, điều không xảy ra vì Gửi bị chặn). Không đổi API.
+9. Bảng bẩn: ngoài "Gửi", nút đổi ngày và link "Xem nháp hiện tại" cũng bị khoá (link `aria-disabled`, chặn bấm) kèm câu nhắc, để không mất thay đổi. Không đổi API.
+10. "Chat mới" vô hiệu khi luồng chưa có tin hoặc đang chờ AI; có tin thì mở hộp, xác nhận mới `POST /chat/new`. Không đổi API.
+11. Lỗi ô Giờ phía client hiện khi rời ô và khi bấm Lưu; Lưu khi còn lỗi client không gửi request, "Có N lỗi, chưa lưu." đếm cả lỗi client lẫn lỗi server còn lại. Ticket chỉ server kiểm (đúng AC-7). Không đổi API.
+12. Bảng ngày không có ô chọn ngày (chỉ trước/sau/hôm nay; "Ngày sau" vô hiệu ở hôm nay). Không đổi API.
+13. Khối Đã log không có nút "Làm mới": đọc Jira một lần mỗi lần mở bảng/đổi ngày (+ "Thử lại" khi lỗi), không đọc lại khi focus; nháp đọc lại khi tab được focus nếu bảng sạch. Không đổi API.
+14. Hẹp hơn 1100px xếp chat trên, bảng dưới. Không đổi API.
+15. `GET /drafts` lỗi/`?date=` sai có Notice riêng trong bảng (copy ở UI-3, không vẽ); chat vẫn dùng được, gửi khi ngày sai nhận lỗi `invalid_date`. Không đổi API.
+
+### UI-6. Thêm ngoài AC (để user quyết)
+1. Dòng bộ rule "Theo bộ rule đang dùng, phiên bản N · Xem bộ rule" (từ `ruleSet` của `GET /chat`).
+2. Khối giới thiệu có ví dụ câu kể + câu tự xoá 7 ngày.
+3. Gợi ý phím Enter / Shift+Enter; "· quá M" ở bộ đếm.
+4. "Thiếu giờ" và badge "Ngoài bộ rule" cả trong bảng trong chat; badge "Từ AI" trên dòng nháp; dòng chi tiết dưới Tổng.
+5. Câu khoá đổi ngày khi bảng bẩn.
+6. Toàn bộ copy lỗi lượt, lỗi lưu, lỗi tải ở UI-3.
+7. Testid ngoài D-13: `worklog-chat-rule-set`, `worklog-chat-rules-link`, `worklog-chat-empty`, `worklog-chat-composer`, `worklog-chat-blocked`, `worklog-chat-table-status`, `worklog-chat-new-cancel`, `worklog-chat-retry`, `worklog-board-label`, `worklog-board-today-mark`, `worklog-board-nav-hint`, `worklog-board-total-detail`, `worklog-board-connect-link`, `worklog-board-logged-retry`, `worklog-board-logged-loading`, `worklog-board-draft-count`, `worklog-board-draft-empty`, `worklog-board-full`, `worklog-board-dirty`, `worklog-board-saved`, `worklog-board-issues`, `worklog-board-save-error`, `worklog-board-loading`, `worklog-board-error`, `worklog-board-retry`, `worklog-board-invalid`, `worklog-board-back-today`; thuộc tính `data-message-id`, `data-count`, `data-over`, `data-current-version`, `data-changed`.
+
+Token thiếu: không. Không tự kiểm được: hình render thật (chỉ rà nguồn, chiều cao ước), dáng textarea/scroll theo trình duyệt.
 
 ## Ngoài phạm vi
 - Ghi Jira, kiểm ticket tồn tại/quyền, khớp mẫu tham chiếu, hộp xác nhận, kiểm lại định danh (096); cảnh báo trùng (097); hỏi đáp (101); few-shot từ ví dụ sửa (099; 095 chỉ lưu `aiOrigin`); Cải thiện instruction (098).
