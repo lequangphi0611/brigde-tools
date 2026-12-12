@@ -14,7 +14,7 @@ export interface WorklogAssistantHarness {
   /**
    * Phần của `/__test__/reset`: kịch bản về mặc định, `calls = 0`, bảng `myself` rỗng, `myselfCalls = 0` (089), dữ liệu worklog của mọi
    * token rỗng, `worklogReads = 0` (090). Địa chỉ Jira đã lưu,
-   * liên kết và PAT (`worklog_jira_link`, `worklog_jira_pat`) bị xoá cùng mọi bảng (`clearAllTables`).
+   * liên kết và PAT (`worklog_jira_link`, `worklog_jira_pat`) và ngày nghỉ (`worklog_day_off`, 091) bị xoá cùng mọi bảng (`clearAllTables`).
    */
   reset(): void;
 }

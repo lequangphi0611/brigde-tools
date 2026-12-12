@@ -16,6 +16,12 @@ export interface ApiRouteMeta {
   readonly public?: true;
   /** Route đọc chỉ admin (030, D-2). Chỉ hợp lệ với `read`: `write` vốn chỉ admin, `self` không nhận. */
   readonly adminOnly?: true;
+  /**
+   * (091 D-6) Route `PUT`/`DELETE` nhận request KHÔNG có thân mà không cần `Content-Type` (vd `PUT /api/worklog-assistant/days-off/:date`).
+   * Có thân thì vẫn phải `application/json` (415). Vẫn chặn CSRF: form HTML không gửi được `PUT`/`DELETE`, và `fetch` khác origin với hai
+   * phương thức này luôn preflight CORS (server không trả header CORS). Không đi với `POST`/`GET`.
+   */
+  readonly bodyOptional?: true;
 }
 
 export interface ApiRouteEntry extends ApiRouteMeta {
@@ -53,7 +59,8 @@ export interface ApiRouter {
 
 /**
  * Nơi duy nhất đăng ký route `/api/*` (ADR-0017). Bắt buộc khai báo `{ tool, access }`; `GET` luôn là `read`,
- * `read` luôn là `GET` (GET không bao giờ thay đổi dữ liệu). Route `write` và `self` bắt buộc `Content-Type: application/json` (415). Sai thì ném lúc dựng app, không đợi tới lúc chạy.
+ * `read` luôn là `GET` (GET không bao giờ thay đổi dữ liệu). Route `write` và `self` bắt buộc `Content-Type: application/json` (415), trừ
+ * request không thân tới route khai `bodyOptional` (091). Sai thì ném lúc dựng app, không đợi tới lúc chạy.
  */
 export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownTools?: readonly string[]; afterWrite?: ApiAfterWrite } = {}): ApiRouter {
   const { guard, knownTools, afterWrite } = options;
@@ -66,6 +73,7 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
       if (meta.public && meta.tool !== "app") throw new Error(`${method} ${path}: chỉ route tool "app" được khai public`);
       if (meta.public && meta.access === "self") throw new Error(`${method} ${path}: route self không thể public (không có người dùng)`);
       if (meta.adminOnly && meta.access !== "read") throw new Error(`${method} ${path}: adminOnly chỉ đi với read`);
+      if (meta.bodyOptional && method !== "PUT" && method !== "DELETE") throw new Error(`${method} ${path}: bodyOptional chỉ đi với PUT/DELETE`);
       if (knownTools && !knownTools.includes(meta.tool)) throw new Error(`${method} ${path}: tool "${meta.tool}" không có trong danh mục`);
       table.push({ method, path, ...meta });
       const guardRoute: ApiGuardRoute = { method, path, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true };
@@ -77,7 +85,8 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
         if (meta.access === "write" || meta.access === "self") {
           // Route ghi chỉ nhận JSON: form HTML không gửi được kiểu này mà không preflight CORS (chặn CSRF rẻ, 011; cùng cookie SameSite=Lax, 029).
           const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-          if (type !== "application/json") return c.json({ error: "unsupported_media_type" }, 415);
+          // bodyOptional: request không thân được qua (thân đã đọc được cache lại cho handler).
+          if (type !== "application/json" && !(meta.bodyOptional && (await c.req.text()) === "")) return c.json({ error: "unsupported_media_type" }, 415);
         }
         const res = await handler(c);
         if (afterWrite && meta.access !== "read" && res.status >= 200 && res.status < 300) {

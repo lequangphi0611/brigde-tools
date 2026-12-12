@@ -6,12 +6,14 @@ import type { CheckJiraServer } from "../contexts/worklog/application/check-jira
 import type { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "../contexts/worklog/application/jira-connection.ts";
 import type { ListJiraLinks, RemoveJiraLink } from "../contexts/worklog/application/jira-links.ts";
 import type { GetJiraSetup, SetJiraBaseUrl } from "../contexts/worklog/application/jira-setup.ts";
+import type { SetDayOff, SetDayOffResult } from "../contexts/worklog/application/day-off.ts";
 import type { ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
+import type { ReadWorklogCalendar, WorklogCalendarQuery } from "../contexts/worklog/application/read-worklog-calendar.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
 
-/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6, 090 D-6). */
+/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6, 090 D-6, 091 D-6). */
 export interface WorklogAssistantApiDeps {
   readonly getJiraSetup: GetJiraSetup;
   readonly setJiraBaseUrl: SetJiraBaseUrl;
@@ -23,6 +25,8 @@ export interface WorklogAssistantApiDeps {
   readonly listJiraLinks: ListJiraLinks;
   readonly removeJiraLink: RemoveJiraLink;
   readonly readMyWorklogs: ReadMyWorklogs;
+  readonly readWorklogCalendar: ReadWorklogCalendar;
+  readonly setDayOff: SetDayOff;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
@@ -32,6 +36,8 @@ const tokenSchema = z.object({ token: z.string() }).strict();
 const emptySchema = z.object({}).strict();
 /** Tham số query duy nhất của `GET /worklogs` (090 D-6). */
 const WORKLOG_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
+/** Tham số query của `GET /calendar` (091 D-6): không khoá nào, hoặc đúng một trong hai, một lần. */
+const CALENDAR_QUERY_KEYS: ReadonlySet<string> = new Set(["month", "week"]);
 /** `:userId` của route admin: số nguyên dương thập phân, không số 0 đầu. */
 const USER_ID = /^[1-9][0-9]{0,14}$/;
 
@@ -45,7 +51,7 @@ const SAVE_ERROR_STATUS = {
 } as const;
 
 /**
- * Route của Worklog Assistant (088 D-2, 089 D-6, 090 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
+ * Route của Worklog Assistant (088 D-2, 089 D-6, 090 D-6, 091 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
  * và là người duy nhất mà route kết nối thao tác (không route nào nhận userId của người khác trong thân).
  * Kết quả Kiểm tra (kể cả lỗi Jira) luôn `200 { result }`; 400 chỉ cho body sai / địa chỉ sai; 409 khi chưa lưu địa chỉ mà body không có.
  * Không log ở đây: use case ghi dòng `[jira]` (chỉ mã).
@@ -145,4 +151,50 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
         return c.json({ error: outcome.error }, 409);
     }
   });
+  // ---- 091 D-6: lịch worklog tháng/tuần và ngày nghỉ của chính người gọi. Không nhận userId/định danh nào ngoài ngày trên đường dẫn. ----
+  api.route("GET", `${base}/calendar`, { tool, access: "read" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const query = c.req.queries();
+    const keys = Object.keys(query);
+    if (keys.length > 1 || keys.some((k) => !CALENDAR_QUERY_KEYS.has(k) || (query[k]?.length ?? 0) !== 1)) return c.json({ error: "invalid_input" }, 400);
+    const [key] = keys;
+    const value = key === undefined ? undefined : query[key]?.[0];
+    const asked: WorklogCalendarQuery = key === "month" && value !== undefined ? { month: value } : key === "week" && value !== undefined ? { week: value } : {};
+    const outcome = await deps.readWorklogCalendar.read(actorOf(c), asked, { signal: c.req.raw.signal });
+    if (outcome.ok) return c.json(outcome.calendar);
+    switch (outcome.error) {
+      case "invalid_period":
+        return c.json({ error: outcome.error, today: outcome.today, maxDate: outcome.maxDate }, 400);
+      case "jira_read_failed":
+        return c.json({ error: outcome.error, read: outcome.read, today: outcome.today, maxDate: outcome.maxDate }, 422);
+      default:
+        return c.json({ error: outcome.error }, 409);
+    }
+  });
+
+  /** Thân của PUT/DELETE ngày nghỉ: rỗng hoặc `{}` (091 D-6); khác → `false` (400 invalid_input). */
+  const emptyOrNoBody = async (c: Context): Promise<boolean> => {
+    const text = await c.req.text().catch(() => undefined);
+    if (text === undefined) return false;
+    if (text === "") return true;
+    try {
+      return emptySchema.safeParse(JSON.parse(text)).success;
+    } catch {
+      return false;
+    }
+  };
+  const dayOffResponse = (c: Context, outcome: SetDayOffResult): Response => {
+    if (outcome.ok) return c.json({ date: outcome.date, dayOff: outcome.dayOff });
+    if (outcome.error === "invalid_date") return c.json({ error: outcome.error, today: outcome.today, maxDate: outcome.maxDate }, 400);
+    return c.json({ error: outcome.error }, 400);
+  };
+  for (const method of ["PUT", "DELETE"] as const) {
+    api.route(method, `${base}/days-off/:date`, { tool, access: "self", bodyOptional: true }, async (c: Context) => {
+      c.header("Cache-Control", "no-store");
+      if (!(await emptyOrNoBody(c))) return c.json({ error: "invalid_input" }, 400);
+      const date = c.req.param("date") ?? "";
+      const outcome = method === "PUT" ? deps.setDayOff.mark(actorOf(c), date) : deps.setDayOff.unmark(actorOf(c), date);
+      return dayOffResponse(c, outcome);
+    });
+  }
 }

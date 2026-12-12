@@ -76,7 +76,10 @@ import { CheckJiraConnection } from "./tools/worklog-assistant/contexts/worklog/
 import { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "./tools/worklog-assistant/contexts/worklog/application/jira-connection.ts";
 import { JiraCredentials, type JiraConnectionDeps } from "./tools/worklog-assistant/contexts/worklog/application/jira-credentials.ts";
 import { ListJiraLinks, RemoveJiraLink } from "./tools/worklog-assistant/contexts/worklog/application/jira-links.ts";
+import { SetDayOff } from "./tools/worklog-assistant/contexts/worklog/application/day-off.ts";
 import { ReadMyWorklogs } from "./tools/worklog-assistant/contexts/worklog/application/read-my-worklogs.ts";
+import { ReadWorklogCalendar } from "./tools/worklog-assistant/contexts/worklog/application/read-worklog-calendar.ts";
+import { SqliteDayOffRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-day-off-repository.ts";
 import { SqliteJiraConnectionRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts";
 import { CheckJiraServer } from "./tools/worklog-assistant/contexts/worklog/application/check-jira-server.ts";
 import { HttpJiraGateway } from "./tools/worklog-assistant/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts";
@@ -480,6 +483,9 @@ function wireWorklogAssistant(w: {
   const getJiraConnection = new GetJiraConnection(deps);
   const credentials = new JiraCredentials(deps);
   const listJiraLinks = new ListJiraLinks({ ...deps, accountNames });
+  const readMyWorklogs = new ReadMyWorklogs({ credentials, gateway: w.jira, clock: w.clock, log: w.log });
+  // 091: ngày nghỉ theo người (bảng worklog_day_off), cùng một repository cho đọc lịch và đánh dấu.
+  const dayOffs = new SqliteDayOffRepository(w.storage);
   return {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
     setJiraBaseUrl: new SetJiraBaseUrl({ settings: w.settings, log: w.log }),
@@ -490,7 +496,9 @@ function wireWorklogAssistant(w: {
     checkJiraConnection: new CheckJiraConnection({ credentials, gateway: w.jira, connection: getJiraConnection, log: w.log }),
     listJiraLinks,
     removeJiraLink: new RemoveJiraLink({ ...deps, list: listJiraLinks }),
-    readMyWorklogs: new ReadMyWorklogs({ credentials, gateway: w.jira, clock: w.clock, log: w.log }),
+    readMyWorklogs,
+    readWorklogCalendar: new ReadWorklogCalendar({ readMyWorklogs, dayOffs, credentials, clock: w.clock }),
+    setDayOff: new SetDayOff({ dayOffs, clock: w.clock }),
   };
 }
 

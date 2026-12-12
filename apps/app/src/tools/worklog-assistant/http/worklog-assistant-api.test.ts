@@ -11,7 +11,10 @@ import { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "../contexts/w
 import { JiraCredentials } from "../contexts/worklog/application/jira-credentials.ts";
 import { ListJiraLinks, RemoveJiraLink } from "../contexts/worklog/application/jira-links.ts";
 import { GetJiraSetup, SetJiraBaseUrl } from "../contexts/worklog/application/jira-setup.ts";
+import { SetDayOff } from "../contexts/worklog/application/day-off.ts";
 import { ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
+import { ReadWorklogCalendar } from "../contexts/worklog/application/read-worklog-calendar.ts";
+import { SqliteDayOffRepository } from "../contexts/worklog/infrastructure/sqlite-day-off-repository.ts";
 import { jiraConnectionFixture, type JiraConnectionFixture } from "../contexts/worklog/infrastructure/testing/jira-connection-fixture.ts";
 import { FakeJiraGateway } from "../test-harness/fake-jira-gateway.ts";
 import { registerWorklogAssistantApi } from "./worklog-assistant-api.ts";
@@ -41,6 +44,8 @@ function build(cipher?: SecretCipher) {
   const credentials = new JiraCredentials(deps);
   const getJiraConnection = new GetJiraConnection(deps);
   const listJiraLinks = new ListJiraLinks({ ...deps, accountNames: { usernamesOf: (ids) => new Map(ids.filter((id) => id !== 99).map((id) => [id, `user${id}`])) } });
+  const readMyWorklogs = new ReadMyWorklogs({ credentials, gateway: jira, clock: fx.clock, log, elapsedMs: () => 0 });
+  const dayOffs = new SqliteDayOffRepository(fx.db);
   const api = createApiRouter(app);
   registerWorklogAssistantApi(
     api,
@@ -54,7 +59,9 @@ function build(cipher?: SecretCipher) {
       checkJiraConnection: new CheckJiraConnection({ credentials, gateway: jira, connection: getJiraConnection, log }),
       listJiraLinks,
       removeJiraLink: new RemoveJiraLink({ ...deps, list: listJiraLinks }),
-      readMyWorklogs: new ReadMyWorklogs({ credentials, gateway: jira, clock: fx.clock, log, elapsedMs: () => 0 }),
+      readMyWorklogs,
+      readWorklogCalendar: new ReadWorklogCalendar({ readMyWorklogs, dayOffs, credentials, clock: fx.clock }),
+      setDayOff: new SetDayOff({ dayOffs, clock: fx.clock }),
     },
     () => actor,
   );
@@ -68,7 +75,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("mười một route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6, metadata đúng", () => {
+  it("mười bốn route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6, metadata đúng", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -81,6 +88,9 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "GET", path: "/api/worklog-assistant/admin/links", tool: "worklog-assistant", access: "read", adminOnly: true },
       { method: "DELETE", path: "/api/worklog-assistant/admin/links/:userId", tool: "worklog-assistant", access: "write" },
       { method: "GET", path: "/api/worklog-assistant/worklogs", tool: "worklog-assistant", access: "read" },
+      { method: "GET", path: "/api/worklog-assistant/calendar", tool: "worklog-assistant", access: "read" },
+      { method: "PUT", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
+      { method: "DELETE", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
     ]);
   });
 
@@ -459,5 +469,153 @@ describe("090 D-6 GET /worklogs: worklog của chính người gọi theo ngày 
     expect([status, body]).toEqual([422, { error: "jira_read_failed", read }]);
     expect(JSON.stringify(body)).not.toMatch(/totalSeconds|requests|jira\.example/);
     expect(await send("GET", "/connection")).toMatchObject([200, { state: "connected" }]);
+  });
+});
+
+describe("091 D-6 GET /calendar, PUT/DELETE /days-off/:date: lịch và ngày nghỉ của chính người gọi", () => {
+  const MAI_AUTHOR = { key: J_MAI.key, name: J_MAI.name };
+  const AN_AUTHOR = { key: J_AN.key, name: J_AN.name };
+  /** Response lịch không bao giờ có token, định danh Jira, địa chỉ Jira, khoá ticket hay summary (AC-14). */
+  const SECRET = [T_MAI, T_AN, "0123456789abcdef", "JIRAUSER101", J_MAI.name, J_MAI.displayName, J_AN.name, HOST, "CAL-1", "OPS-7", "Lịch họp", '"author'];
+  const req = async (method: string, path: string, init: { body?: string; json?: boolean } = {}) => {
+    const headers: Record<string, string> = init.json === false || method === "GET" ? {} : JSON_HEADERS;
+    const res = await app.request(`${API}${path}`, { method, headers, ...(init.body !== undefined ? { body: init.body } : {}) });
+    const text = await res.text();
+    for (const x of SECRET) expect(text, `${method} ${path} chứa ${x}`).not.toContain(x);
+    expect(res.headers.get("cache-control"), "no-store").toBe("no-store");
+    return [res.status, JSON.parse(text)] as const;
+  };
+  const cal = (query = "") => req("GET", `/calendar${query}`);
+  const connectMai = async () => {
+    seed();
+    as(7);
+    expect((await send("PUT", "/connection", { token: T_MAI }))[0]).toBe(200);
+    fx.clock.set("2026-12-11T03:00:00Z");
+    lines.length = 0;
+  };
+  const DATA = [
+    {
+      key: "CAL-1",
+      summary: "Lịch họp tuần với khách",
+      worklogs: [
+        { id: "50002", author: MAI_AUTHOR, started: "2026-12-01T09:00:00.000+0700", timeSpentSeconds: 25200 },
+        { id: "50011", author: MAI_AUTHOR, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 10800 },
+      ],
+    },
+    { key: "OPS-7", worklogs: [{ id: "50007", author: AN_AUTHOR, started: "2026-12-07T08:00:00.000+0700", timeSpentSeconds: 28800 }] },
+  ];
+
+  it("GET không query → 200 tháng của hôm nay, khoá DTO đúng, một lần đọc Jira, một dòng WORKLOG_READ", async () => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, { issues: DATA });
+    const [status, body] = await cal();
+    expect(status).toBe(200);
+    expect(Object.keys(body).sort()).toEqual(["days", "from", "maxDate", "read", "to", "today", "totalSeconds", "view", "weeks"]);
+    expect(body).toMatchObject({ view: "month", from: "2026-12-01", to: "2026-12-31", today: "2026-12-11", maxDate: "2027-12-12", read: { readAt: "2026-12-11T03:00:00.000Z", readTime: "10:00" }, totalSeconds: 36000 });
+    expect(body.days[0]).toEqual({ date: "2026-12-01", weekday: 2, totalSeconds: 25200, dayOff: false, baseStatus: "ok", status: "ok" });
+    expect(jira.lastWorklogWindow()?.window).toEqual({ from: "2026-11-30", to: "2026-12-12" });
+    expect(jira.stats().worklogReads).toBe(1);
+    expect(lines).toEqual(["[jira] WORKLOG_READ by=7 days=11 result=ok requests=2 ms=0 issues=1 worklogs=2 mine=2"]);
+  });
+
+  it("?month= và ?week= → kỳ tương ứng; kỳ toàn tương lai 200 read null, không gọi Jira", async () => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, { issues: DATA });
+    expect(await cal("?week=2026-12-31")).toMatchObject([200, { view: "week", from: "2026-12-28", to: "2027-01-03", read: null, totalSeconds: null }]);
+    expect(await cal("?month=2027-01")).toMatchObject([200, { view: "month", from: "2027-01-01", read: null, totalSeconds: null }]);
+    expect(jira.stats().worklogReads).toBe(0);
+    expect(await cal("?week=2026-12-09")).toMatchObject([200, { view: "week", from: "2026-12-07", to: "2026-12-13", totalSeconds: 10800 }]);
+    expect(await cal("?month=2026-11")).toMatchObject([200, { view: "month", from: "2026-11-01", to: "2026-11-30", totalSeconds: 0 }]);
+    expect(jira.stats().worklogReads).toBe(2);
+  });
+
+  it.each(["?month=2026-12&week=2026-12-07", "?month=2026-12&month=2026-11", "?userId=1", "?month=2026-12&userId=1", "?date=2026-12-11", "?week=2026-12-07&week=2026-12-14"])(
+    "%s → 400 invalid_input, không gọi Jira",
+    async (q) => {
+      await connectMai();
+      expect(await cal(q)).toEqual([400, { error: "invalid_input" }]);
+      expect(jira.stats().worklogReads).toBe(0);
+    },
+  );
+
+  it.each(["?month=2026-13", "?month=1999-12", "?month=2028-01", "?month=", "?month", "?week=2026-02-30", "?week=2000-01-01", "?week="])(
+    "%s → 400 invalid_period + today, maxDate; không gọi Jira, kể cả khi chưa kết nối",
+    async (q) => {
+      fx.clock.set("2026-12-11T03:00:00Z");
+      expect(await cal(q)).toEqual([400, { error: "invalid_period", today: "2026-12-11", maxDate: "2027-12-12" }]);
+      await connectMai();
+      expect(await cal(q)).toEqual([400, { error: "invalid_period", today: "2026-12-11", maxDate: "2027-12-12" }]);
+      expect(jira.stats().worklogReads).toBe(0);
+    },
+  );
+
+  it("409 jira_url_not_set / not_connected / needs_reentry, cả với kỳ toàn tương lai; không gọi Jira", async () => {
+    fx.clock.set("2026-12-11T03:00:00Z");
+    for (const q of ["", "?month=2027-01"]) expect(await cal(q)).toEqual([409, { error: "jira_url_not_set" }]);
+    seed();
+    as(7);
+    for (const q of ["", "?month=2027-01"]) expect(await cal(q)).toEqual([409, { error: "not_connected" }]);
+    await send("PUT", "/connection", { token: T_MAI });
+    fx.masterKeys.lose();
+    for (const q of ["", "?month=2027-01"]) expect(await cal(q)).toEqual([409, { error: "needs_reentry" }]);
+    expect(jira.stats().worklogReads).toBe(0);
+  });
+
+  it.each([
+    [{ limit: "too_many_issues" as const }, { kind: "too_many_issues" }],
+    [{ status: 429 }, { kind: "http", status: 429 }],
+    [{ unreachable: "timeout" as const }, { kind: "unreachable", reason: "timeout" }],
+    [{ status: 401 }, { kind: "unauthorized" }],
+  ])("%j → 422 jira_read_failed %j + today, maxDate; không tổng", async (script, read) => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, script);
+    const [status, body] = await cal("?month=2026-12");
+    expect([status, body]).toEqual([422, { error: "jira_read_failed", read, today: "2026-12-11", maxDate: "2027-12-12" }]);
+  });
+
+  it("PUT/DELETE không thân (không Content-Type) hoặc {} → 200; idempotent; GET thấy ngày nghỉ; không gọi Jira, không log", async () => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, { issues: DATA });
+    expect(await req("PUT", "/days-off/2026-12-03", { json: false })).toEqual([200, { date: "2026-12-03", dayOff: true }]);
+    expect(await req("PUT", "/days-off/2026-12-03", { body: "{}" })).toEqual([200, { date: "2026-12-03", dayOff: true }]);
+    expect(await req("PUT", "/days-off/2026-12-24", { body: "" })).toEqual([200, { date: "2026-12-24", dayOff: true }]);
+    expect(await req("DELETE", "/days-off/2026-12-09", { json: false })).toEqual([200, { date: "2026-12-09", dayOff: false }]);
+    expect(await req("DELETE", "/days-off/2026-12-24", { body: "{}" })).toEqual([200, { date: "2026-12-24", dayOff: false }]);
+    expect(jira.stats().worklogReads).toBe(0);
+    expect(lines).toEqual([]);
+    const [, body] = await cal();
+    expect(body.days.filter((d: { dayOff: boolean }) => d.dayOff)).toEqual([{ date: "2026-12-03", weekday: 4, totalSeconds: 0, dayOff: true, baseStatus: "short", status: "day_off" }]);
+  });
+
+  it("ngày nghỉ không cần kết nối Jira và là của từng người", async () => {
+    as(8);
+    expect(await req("PUT", "/days-off/2026-12-03", { json: false })).toEqual([200, { date: "2026-12-03", dayOff: true }]);
+    await connectMai();
+    jira.setWorklogs(T_MAI, { issues: [] });
+    const [, body] = await cal();
+    expect(body.days.some((d: { dayOff: boolean }) => d.dayOff)).toBe(false);
+  });
+
+  it("T7/CN → 400 not_a_workday; ngày sai/ngoài khoảng → 400 invalid_date + today, maxDate; thân khác {} → 400 invalid_input", async () => {
+    fx.clock.set("2026-12-11T03:00:00Z");
+    as(7);
+    expect(await req("PUT", "/days-off/2026-12-05", { json: false })).toEqual([400, { error: "not_a_workday" }]);
+    expect(await req("DELETE", "/days-off/2026-12-06", { json: false })).toEqual([400, { error: "not_a_workday" }]);
+    for (const date of ["2027-12-13", "1999-12-31", "2026-02-30", "x"]) {
+      for (const method of ["PUT", "DELETE"]) expect(await req(method, `/days-off/${date}`, { json: false })).toEqual([400, { error: "invalid_date", today: "2026-12-11", maxDate: "2027-12-12" }]);
+    }
+    expect(await req("PUT", "/days-off/2027-12-10", { json: false })).toEqual([200, { date: "2027-12-10", dayOff: true }]);
+    for (const body of [JSON.stringify({ userId: 8 }), JSON.stringify({ note: "phép" }), "[]", "null", "{", "\"x\""]) {
+      expect(await req("PUT", "/days-off/2026-12-03", { body })).toEqual([400, { error: "invalid_input" }]);
+      expect(await req("DELETE", "/days-off/2026-12-03", { body })).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(fx.db.raw.prepare("SELECT user_id, day FROM worklog_day_off").all()).toEqual([{ user_id: 7, day: "2027-12-10" }]);
+  });
+
+  it("có thân mà không Content-Type JSON → 415, handler không chạy", async () => {
+    as(7);
+    const res = await app.request(`${API}/days-off/2026-12-03`, { method: "PUT", headers: { "content-type": "text/plain" }, body: "{}" });
+    expect(res.status).toBe(415);
+    expect(fx.db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_day_off").get()).toEqual({ n: 0 });
   });
 });

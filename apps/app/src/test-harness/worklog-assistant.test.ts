@@ -125,4 +125,41 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 1 });
     expect(await (await api("GET", "/api/worklog-assistant/worklogs?date=2026-12-12")).json()).toEqual({ error: "invalid_date", today: "2026-12-11" });
   });
+
+  it("091 AC-18, AC-20 nối hai nhánh: /calendar và /days-off qua app fake (cổng phiên, PUT/DELETE không thân thiếu Content-Type); /reset xoá ngày nghỉ", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const cookie = `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+    const api = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { ...(method === "GET" ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const bare = (method: string, path: string) => app.request(path, { method, headers: { cookie } });
+    const harness = (path: string, body: unknown) => app.request(`/__test__${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    const count = () => (deps.storage.raw.prepare("SELECT COUNT(*) AS n FROM worklog_day_off").get() as { n: number }).n;
+    const token = "e2e-pat-mai-0123456789abcdefWXYZ";
+    const me = { key: "JIRAUSER10101", name: "mai.jira" };
+
+    expect((await harness("/clock", { now: "2026-12-11T03:00:00Z" })).status).toBe(200);
+    // Ngày nghỉ không cần địa chỉ Jira hay kết nối.
+    const put = await bare("PUT", "/api/worklog-assistant/days-off/2026-12-03");
+    expect(put.headers.get("cache-control")).toBe("no-store");
+    expect([put.status, await put.json()]).toEqual([200, { date: "2026-12-03", dayOff: true }]);
+    expect([(await bare("DELETE", "/api/worklog-assistant/days-off/2026-12-09")).status, count()]).toEqual([200, 1]);
+    expect(await (await api("GET", "/api/worklog-assistant/calendar")).json()).toEqual({ error: "jira_url_not_set" });
+
+    expect((await api("PUT", "/api/worklog-assistant/admin/jira", { baseUrl: "https://jira.e2e.test" })).status).toBe(200);
+    expect((await harness("/worklog-assistant/jira/myself", { token, user: me })).status).toBe(200);
+    expect((await api("PUT", "/api/worklog-assistant/connection", { token })).status).toBe(200);
+    const issues = [{ key: "ABC-1", worklogs: [{ id: "10001", author: me, started: "2026-12-01T09:00:00.000+0700", timeSpentSeconds: 25200 }] }];
+    expect((await harness("/worklog-assistant/jira/worklogs", { token, issues })).status).toBe(200);
+    const res = await api("GET", "/api/worklog-assistant/calendar?month=2026-12");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = (await res.json()) as { totalSeconds: number; read: unknown; days: Array<{ date: string; status: string }> };
+    expect([res.status, body.totalSeconds, body.read]).toEqual([200, 25200, { readAt: "2026-12-11T03:00:00.000Z", readTime: "10:00" }]);
+    expect(body.days.filter((d) => d.status === "day_off").map((d) => d.date)).toEqual(["2026-12-03"]);
+    expect((await api("GET", "/api/worklog-assistant/calendar?month=2027-01")).status).toBe(200);
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 1, worklogReads: 1 });
+
+    expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
+    expect(count()).toBe(0);
+  });
 });

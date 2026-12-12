@@ -69,6 +69,30 @@ describe("createApiRouter", () => {
     expect((await app.request("/api/x", { method: "PUT", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
   });
 
+  it("091 D-6 bodyOptional: PUT/DELETE không thân qua khi thiếu Content-Type; có thân vẫn phải JSON; chỉ đi với PUT/DELETE", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app);
+    const h = () => new Response();
+    expect(() => api.route("POST", "/api/a", { tool: "translator", access: "self", bodyOptional: true }, h)).toThrow(/bodyOptional/);
+    const seen: string[] = [];
+    for (const method of ["PUT", "DELETE"] as const) {
+      api.route(method, "/api/x", { tool: "translator", access: "self", bodyOptional: true }, async (c) => (seen.push(`${method}:${await c.req.text()}`), c.json({ ok: true })));
+    }
+    api.route("PUT", "/api/y", { tool: "translator", access: "self" }, (c) => c.json({ ok: true }));
+    for (const method of ["PUT", "DELETE"]) {
+      expect((await app.request("/api/x", { method })).status).toBe(200);
+      expect((await app.request("/api/x", { method, headers: { "content-type": "text/plain" } })).status).toBe(200);
+      for (const headers of [{}, { "content-type": "text/plain" }]) {
+        const res = await app.request("/api/x", { method, headers, body: "{}" });
+        expect(res.status).toBe(415);
+        expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+      }
+      expect((await app.request("/api/x", { method, headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
+    }
+    expect(seen).toEqual(["PUT:", "PUT:", "PUT:{}", "DELETE:", "DELETE:", "DELETE:{}"]);
+    expect((await app.request("/api/y", { method: "PUT" })).status).toBe(415);
+  });
+
   it("030 AC-7 adminOnly chỉ đi với read", () => {
     const api = createApiRouter(new Hono());
     const h = () => new Response();
@@ -208,6 +232,14 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/worklog-assistant/admin/links", "worklog-assistant", "read", ""],
       ["DELETE", "/api/worklog-assistant/admin/links/:userId", "worklog-assistant", "write", ""],
       ["GET", "/api/worklog-assistant/worklogs", "worklog-assistant", "read", ""],
+      ["GET", "/api/worklog-assistant/calendar", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/days-off/:date", "worklog-assistant", "self", ""],
+      ["DELETE", "/api/worklog-assistant/days-off/:date", "worklog-assistant", "self", ""],
     ]);
+  });
+
+  it("091 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date nhận request không thân thiếu Content-Type (bodyOptional)", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    expect(apiTable.filter((r) => r.bodyOptional).map((r) => `${r.method} ${r.path}`)).toEqual(["PUT /api/worklog-assistant/days-off/:date", "DELETE /api/worklog-assistant/days-off/:date"]);
   });
 });
