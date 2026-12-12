@@ -466,9 +466,17 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
   });
 
-  it("L17 (095 D-8, 101 D-6) dòng [worklog-ai] chỉ ghi ở send-chat-message.ts và chỉ mang mã (user, kind, ops, q, status, failed, ms)", () => {
+  it("L17 (095 D-8, 101 D-6, 098 D-5) dòng [worklog-ai] chỉ ghi ở send-chat-message.ts (TURN) và review-instruction.ts (REVIEW), chỉ mang mã và số đếm", () => {
     const writers = files.filter((p) => !isTest(p) && read(p).includes("[worklog-ai]"));
-    expect(writers).toEqual([`${APP}/send-chat-message.ts`]);
+    expect(writers.sort()).toEqual([`${RULES}/application/review-instruction.ts`, `${APP}/send-chat-message.ts`].sort());
+    const review = [...read(`${RULES}/application/review-instruction.ts`).matchAll(/`\[worklog-ai\] [A-Z]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
+    expect(review.sort()).toEqual(
+      [
+        "`[worklog-ai] REVIEW user=<v> failed=error ms=<v>`",
+        "`[worklog-ai] REVIEW user=<v> failed=<v> ms=<v>`",
+        "`[worklog-ai] REVIEW user=<v> findings=<v> rewrite=<v> ms=<v>`",
+      ].sort(),
+    );
     const templates = [...read(`${APP}/send-chat-message.ts`).matchAll(/`\[worklog-ai\] TURN user=[^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
     expect(templates.sort()).toEqual(
       [
@@ -496,10 +504,28 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
   });
 
-  it("L17 (094 AC-9, AC-11) logging-rules (code không phải test, kể cả file mới của 094) không ghi log, không phát event: nội dung, instruction, tên bộ là dữ liệu công ty", () => {
+  it("L17 (094 AC-9, AC-11; 098 D-5) logging-rules (code không phải test) không ghi log, không phát event: nội dung, instruction, tên bộ là dữ liệu công ty; ngoại lệ duy nhất là dòng [worklog-ai] REVIEW (chỉ mã/số) của review-instruction.ts", () => {
     const rulesCode = files.filter((p) => inDir(p, RULES) && !isTest(p));
     expect(rulesCode.length).toBeGreaterThan(10);
-    expect(rulesCode.filter((p) => /\bconsole\.|\blog\(|\.log\b|\breadonly\s+log\s*:|DomainEventPublisher|\.publish\(/.test(read(p)))).toEqual([]);
+    expect(rulesCode.filter((p) => /DomainEventPublisher|\.publish\(|\bconsole\./.test(read(p)))).toEqual([]);
+    expect(rulesCode.filter((p) => /\blog\(|\.log\b|\breadonly\s+log\s*:/.test(read(p)))).toEqual([`${RULES}/application/review-instruction.ts`]);
+    const calls = [...read(`${RULES}/application/review-instruction.ts`).matchAll(/\.log\(([^;]*)\);/g)].map((m) => m[1] ?? "");
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => c.startsWith("`[worklog-ai] REVIEW user="))).toBe(true);
+  });
+
+  it("L17 (098 AC-10) instruction-review.ts thuần (chỉ import domain của Logging Rules); review-instruction.ts chỉ dùng domain + port của Logging Rules; logging-rules (kể cả test) không import Kho bí mật AI", () => {
+    const domainFile = `${RULES}/domain/instruction-review.ts`;
+    const domainImports = edges.filter((e) => e.from === domainFile).map((e) => e.to);
+    expect(domainImports.length).toBeGreaterThan(0);
+    expect(domainImports.filter((t) => !inDir(t, `${RULES}/domain`))).toEqual([]);
+    const appFile = `${RULES}/application/review-instruction.ts`;
+    const appImports = edges.filter((e) => e.from === appFile).map((e) => e.to);
+    expect(appImports.filter((t) => !inDir(t, `${RULES}/domain`) && t !== `${RULES}/application/instruction-review-ai.port.ts`)).toEqual([]);
+    expect(edges.filter((e) => inDir(e.from, RULES) && inDir(e.to, "contexts/ai-secrets")).map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+InstructionReviewAi\b|type\s+InstructionReviewAi\s*=|class\s+InstructionReviewAi\b)/.test(read(p)));
+    expect(declared).toEqual([`${RULES}/application/instruction-review-ai.port.ts`]);
+    expect(files.filter((p) => !isTest(p) && /implements\s+[^{]*\bInstructionReviewAi\b/.test(read(p)))).toEqual([]);
   });
 });
 
