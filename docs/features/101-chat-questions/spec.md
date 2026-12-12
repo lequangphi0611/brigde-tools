@@ -3,7 +3,7 @@
 - Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: mở rộng lượt chat của 095; **không migration**: câu trả lời nằm trong cột JSON `payload` có sẵn của `worklog_chat_message`). Đọc bộ rule đang dùng qua port `ActiveRuleSetReader` có sẵn (095), worklog qua `ReadMyWorklogs.range` (090/091), ngày nghỉ qua `DayOffRepository` (091). Không đổi `JiraGateway`, Logging Rules, Kho bí mật AI, `packages/*`. Không route HTTP mới. Web: chỉ khung chat của trang `/worklog-assistant/chat` (095)
-- Cần UI: **có (nhỏ)**: tin AI loại câu hỏi hiện câu trả lời của code + **bảng worklog đã log** (chỉ xem, dòng Tổng) + một link tuỳ trường hợp, trong khung chat sẵn có của 095. Không trang mới, không mục sidebar. Mục UI để trống chờ designer (yêu cầu ở D-9)
+- Cần UI: **có (nhỏ)**: tin AI loại câu hỏi hiện câu trả lời của code + **bảng worklog đã log** (chỉ xem, dòng Tổng) + một link tuỳ trường hợp, trong khung chat sẵn có của 095. Không trang mới, không mục sidebar. Thiết kế ở mục UI (canvas https://claude.ai/artifact/1kmCSpiC4mh9Ax4Rn41tPh)
 
 > **Nguồn:** `docs/product/tools/worklog-assistant/roadmap.md` dòng 101 (M2, cỡ S–M, phụ thuộc 095, 090, 091), "Xong khi" của M2 (hỏi "hôm qua log gì, mấy giờ" / "tuần này thiếu ngày nào" / "dự án X log vào đâu" ra đúng số liệu của Jira và bộ rule), "Câu hỏi mở theo story" dòng 101 (danh sách loại câu hỏi, mẫu câu trả lời, câu hỏi ngoài danh sách), "ADR cần viết" mục 5. Dòng 095 (bảng trong chat chỉ xem, ảnh chụp, dòng Tổng; "câu hỏi chuyển cho 101"). Spec 095 (D-4 schema đầu ra, D-5 prompt, D-6 luồng chat, D-8 lượt chat, câu cố định `question` "chưa có ở bản này… (101 thay)"), ADR-0046 ("101 dùng lại cùng mẫu: AI chỉ phân loại + rút tham số, code trả lời"), spec 090 (đọc worklog, Jira là nguồn sự thật, gồm log tay), 091 (ngày thiếu < 7h, T2–T6, ngày nghỉ), 093/094 (bản chụp bộ rule đang dùng, instruction). Campaign `worklog-usable` (user dùng thật từ thứ Hai 2026-12-14, quyền uỷ: chọn mặc định).
 
@@ -260,6 +260,98 @@ Tổng: 11 AC (7 e2e + 4 unit).
 - **ADR:** không ADR mới; ADR-0046 thêm mục "Bổ sung 101 (Proposed)" ghi quyết định mở rộng schema thay vì lần gọi thứ hai, và hai bảo đảm cấu trúc (bỏ `message` AI, không trường người).
 - `docs/domain/bounded-contexts/worklog.md` thêm "Model (101)" + "Invariant (101)"; tool README cập nhật ở bước docs.
 
+## UI (nếu có)
+Canvas: https://claude.ai/artifact/1kmCSpiC4mh9Ax4Rn41tPh ("101 Hỏi đáp trong chat", design system GH Issue Translator, cùng `bt.css` với canvas 095 https://claude.ai/artifact/6G8KB9dUZ8kbdhdMsH2QBy; 10 artboard: Main · Worklogs · ShortDays · Rules · Refusals · JiraErrors · Truncated · Parts · Narrow720 · Dark). Không primitive mới, không token mới, không trang mới. Chỉ thêm một biến thể tin AI trong `ChatPanel` của 095 (component mới gợi ý `ChatAnswer.tsx` + `LoggedTable.tsx`, CSS trong `ChatPanel.module.css`, copy trong `chat-copy.ts`).
+
+### UI-1. Bố cục tin AI loại câu hỏi
+- Khung tin như 095: `worklog-chat-message` `data-role="assistant"` `data-kind="question"`, dòng meta "Trợ lý AI · HH:mm", căn trái, không nền. Bên dưới meta là **một** khối `worklog-chat-answer` (cột flex, gap `--space-2`) chứa theo thứ tự:
+  1. **Chữ** của server (`message.text` = `answerTextOf`), `t-body`, `white-space: pre-wrap`, `overflow-wrap: anywhere`, đúng lớp `.text` của tin AI 095. Chữ thuần: dòng "- …" hiện nguyên là chữ, không markdown, không link trong chữ.
+  2. **Bảng worklog đã log** (chỉ khi `answer.logged ≠ null`): cùng khung bảng trong chat 095 (`.tableBlock` / `.tableScroll` / `.table`: viền `--border`, bo `--radius-md`, chữ 13/20, `min-width` 480px, cuộn ngang trong hộp khi hẹp). Sáu cột, `table-layout: fixed`: **Ngày** (48px, "dd/MM", số bảng) · **Bắt đầu** (52px, "HH:mm" giờ VN của `startTime`) · **Ticket log** (88px, mono, link `issueUrl` tab mới, màu `--ai`) · **Giờ** (64px, phải, `formatWorklogDuration(seconds)`) · **Tiêu đề ticket** (còn lại, `issueSummary`, "—" khi `null`) · **Trạng thái** (72px, "Đã log"). Dòng **không** tô `--ai-soft` (không phải thay đổi). `tfoot` một dòng Tổng (ô gộp 6 cột, nền `--surface-1`, đậm). Dưới hộp một dòng `t-meta` muted: (khi `shown < count`) ghi chú cắt, rồi "Chụp lúc HH:mm, không tự cập nhật.". **Không** có link "Xem nháp hiện tại".
+  3. **Link** (chỉ khi `answer.link ≠ null`): `Link` của router, `t-ui`, màu `--ai`, icon mũi tên phải 14px `aria-hidden`, căn trái (`align-self: flex-start`), cùng tab (trang nội bộ).
+- Thứ tự sắp dòng bảng, cắt 50 dòng, tổng: theo server (D-4, D-5); web chỉ hiển thị, tổng hiển thị = `formatWorklogDuration(totalSeconds)`.
+- Câu trả lời là lỗi (Jira, khoảng ngày, ticket, dự án, từ chối, không hỗ trợ) **hiện như chữ thường** của tin AI: không Notice, không màu trạng thái, không icon, không dùng `worklog-chat-error` (lượt vẫn thành công, ô soạn trống như mọi lượt thành công).
+- Câu hỏi không đổi bảng ngày, không điều hướng ngày, không đọc lại nháp (D-8); khung tin cuộn xuống đáy khi lượt xong như 095.
+- 720px (`< 1100px`): như 095 (chat trên, bảng ngày dưới); bảng worklog đã log cuộn ngang trong hộp (480px tối thiểu), chữ và link xuống dòng tự nhiên.
+- Theme tối: chỉ token. Tương phản (WCAG từ giá trị token, như 095): link `--ai` trên `--bg` sáng 8.5 / tối 8.5; `--ink` trên `--surface-1` (dòng Tổng) sáng 16.4 / tối 14.0; `--ink-muted` trên `--bg` 6.6 / 7.8.
+
+### UI-2. Trạng thái (artboard)
+- **Main** (AC-1): trang đủ 1280px, tin nháp 095 cũ ở trên, câu hỏi "tuần này tôi log bao nhiêu giờ?" + câu trả lời có bảng 4 dòng, Tổng "13h 30m (4 worklog)".
+- **Worklogs** (AC-2): lọc ticket SM-7 (bảng 1 dòng); lọc dự án Sao Mai (bảng 2 dòng); không có worklog (chỉ chữ); `project_not_found` và `no_rule_set` (chữ + link "Mở Bộ rule log work").
+- **ShortDays** (AC-3): có 2 ngày thiếu (danh sách chữ) + link "Mở Lịch worklog"; không ngày thiếu.
+- **Rules** (AC-4): chi tiết Sao Mai (kèm instruction), danh sách 2 dự án, `no_rule_set` của an; cả ba có link Bộ rule.
+- **Refusals** (AC-5): `other_person`, `unsupported`, `range_too_long`, `range_future`, `ticket_invalid`, `range_invalid`: chỉ chữ, không bảng, không link.
+- **JiraErrors** (AC-6): `not_connected`, `needs_reentry` có link "Mở trang Kết nối Jira"; `jira_read_failed`, `jira_url_not_set` không link.
+- **Truncated**: 73 worklog, bảng 50 dòng (canvas lược dòng 4–49), Tổng "62h 15m (73 worklog)", ghi chú cắt ở chân bảng.
+- **Parts**: khối giới thiệu có nhóm ví dụ câu hỏi (UI-6); link câu trả lời bị khoá khi bảng nháp bẩn (UI-5 làm rõ 4).
+- **Narrow720**, **Dark**.
+
+### UI-3. Copy (nguyên văn)
+Mẫu câu do server dựng (D-4); web không tự viết câu trả lời. Copy dưới đây **chốt** cho e2e và unit (AC-9 so nguyên văn). `{Nhãn}` = `rangeLabelOf` ("Ngày dd/MM (Tn)" · "Từ dd/MM (Tn) tới dd/MM (Tn)", ngày hôm nay ghi "(Tn, hôm nay)"); giờ theo `formatDuration` ("0h", "2h", "45m", "1h 30m").
+
+| Chỗ | Copy |
+|---|---|
+| `worklogs` có worklog | {Nhãn}: bạn đã log {tổng} trên Jira, {n} worklog{bộ lọc}. |
+| Bộ lọc | "" · " trên ticket {KEY}" · " thuộc dự án {tên} (theo bộ rule: ticket {T1, T2}; tiền tố {P1, P2})" (nhóm rỗng bỏ cả nhóm; cả hai rỗng bỏ cả ngoặc) |
+| `worklogs` > 50 (dòng thêm cuối chữ) | Bảng chỉ hiện 50 worklog đầu trên {n}; tổng đã tính đủ. |
+| `worklogs` không có worklog | {Nhãn}: bạn chưa log worklog nào trên Jira{bộ lọc}. |
+| `worklogs` `no_rule_set` (lọc dự án) | Bạn chưa có bộ rule đang dùng nên chưa lọc theo dự án được. |
+| `short_days` có | "{Nhãn}: có {k} ngày thiếu giờ." · mỗi ngày "- dd/MM (Tn): đã log {x}, thiếu {7h − x}" · "Tính ngày T2–T6 dưới 7h, trừ ngày nghỉ bạn đã đánh dấu và hôm nay." |
+| `short_days` không | "{Nhãn}: không có ngày nào thiếu giờ." · cùng dòng "Tính ngày T2–T6…" |
+| `rule` `no_rule_set` | Bạn chưa có bộ rule log work đang dùng. |
+| `rule` danh sách | "Bộ rule đang dùng (phiên bản {v}) có {k} dự án:" · mỗi dự án "- {tên} (kiểu {A\|B}): log vào {ticket}" hoặc, khi chưa có ticket mặc định, "- {tên} (kiểu {A\|B}): chưa đặt ticket mặc định" · "Hỏi tên một dự án để xem chi tiết." · k = 0: "Bộ rule đang dùng (phiên bản {v}) chưa có dự án nào." |
+| `rule` chi tiết | "Dự án {tên} (kiểu {A\|B}), bộ rule phiên bản {v}:" · "- Ticket log mặc định: {T \| chưa đặt}" · "- Ticket theo loại việc: {loại} → {T}; …" · "- Mẫu tham chiếu: {m1}; {m2}" · "- Nhận diện: tiền tố {…}; repo {…}; từ khoá {…}" (bốn dòng luôn có; dòng rỗng ghi "không có", "Ticket log mặc định" rỗng ghi "chưa đặt"; trong dòng Nhận diện bỏ nhóm rỗng, cả ba rỗng thì "không có", như D-4) · instruction khác rỗng: "Instruction của bộ rule (áp cho mọi dự án):" + instruction (cắt 1000 code point + "…") |
+| `project_not_found` | Bộ rule đang dùng không có dự án khớp tên bạn hỏi. Các dự án: {A, B}. |
+| `other_person` | Mình chỉ trả lời về worklog và bộ rule của chính bạn, không xem được của người khác. |
+| `unsupported` (cũng là câu thay `FIXED.question` của e2e 095 AC-4) | Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào, mẫu tham chiếu và instruction của bộ rule. |
+| `range_invalid` | Mình chưa rõ khoảng ngày bạn hỏi. Nói rõ ngày, vd "tuần này" hoặc "từ 01/12 tới 05/12". |
+| `range_future` | Khoảng ngày bạn hỏi chưa tới nên chưa có worklog. |
+| `range_too_long` | Mỗi câu hỏi xem được tối đa 31 ngày. Hỏi theo tháng hoặc khoảng ngắn hơn. |
+| `ticket_invalid` | Mã ticket trong câu hỏi không đúng dạng khoá Jira (vd ABC-123). |
+| `jira_unavailable` `not_connected` | Bạn chưa kết nối Jira nên chưa đọc được worklog. |
+| `jira_unavailable` `needs_reentry` | Token Jira của bạn cần nhập lại nên chưa đọc được worklog. |
+| `jira_unavailable` `jira_url_not_set` | Admin chưa đặt địa chỉ Jira nên chưa đọc được worklog. Báo admin. |
+| `jira_unavailable` `jira_read_failed` | Không đọc được worklog từ Jira lúc này. Hỏi lại sau ít phút. |
+| Link `rules` · `jira_connection` · `calendar` | "Mở Bộ rule log work" → `/worklog-assistant/rules` · "Mở trang Kết nối Jira" → `/worklog-assistant` (đích của `worklog-board-connect-link`) · "Mở Lịch worklog" → `/worklog-assistant/calendar` |
+| Bảng: cột | Ngày · Bắt đầu · Ticket log · Giờ · Tiêu đề ticket · Trạng thái |
+| Bảng: ô | trạng thái "Đã log" · tiêu đề `null` "—" · Ngày "dd/MM" · Bắt đầu "HH:mm" |
+| Bảng: Tổng | Tổng: {formatWorklogDuration(totalSeconds)} ({count} worklog) |
+| Bảng: ghi chú cắt (web, chỉ khi `shown < count`) | Bảng hiện {shown} trên {count} worklog. |
+| Bảng: chân | Chụp lúc {createdTime của tin AI}, không tự cập nhật. |
+| Bảng: `aria-label` | Worklog đã log trên Jira, chụp lúc {createdTime} |
+| Link ticket: mô tả ẩn (`aria-describedby`, `sr-only`, như 090) | Mở Jira trong tab mới |
+| Giới thiệu khi chat trống (thêm, UI-6) | sau danh sách ví dụ 095: nhãn "Hỏi cũng được (số liệu đọc từ Jira và bộ rule)" · "hôm qua tôi log những gì?" · "tháng này tôi thiếu ngày nào?" · "dự án nào log vào ticket nào?" (đoạn `intro` và ba ví dụ cũ giữ nguyên) |
+
+Giữ nguyên mọi copy 095 khác (gồm label ô soạn "Kể việc bạn đã làm", câu chờ "AI đang soạn nháp… Có thể mất tới 60 giây.", câu cố định `off_topic`, `log_request`); câu cố định `question` của 095 bị bỏ (D-1).
+
+### UI-4. `data-testid` và thuộc tính
+- Giữ mọi testid 095. Tin câu hỏi: `worklog-chat-message` `data-role="assistant"` `data-kind="question"` (có sẵn).
+- `worklog-chat-answer` (con của tin AI; bọc chữ + bảng + link): `data-question-type` (5 type), `data-status` (8 status), `data-reason` chỉ khi `status = jira_unavailable`.
+- `worklog-chat-logged-table` (phần tử `table`, trong hộp cuộn).
+- `worklog-chat-logged-row`: `data-date` (YYYY-MM-DD), `data-issue-key`, `data-seconds`.
+- `worklog-chat-logged-status` (mới, ô Trạng thái, chữ đúng "Đã log"; như `worklog-chat-table-status` 095).
+- `worklog-chat-logged-total` (dòng `tfoot`): `data-total-seconds`, `data-count`.
+- `worklog-chat-logged-truncated` (chỉ khi `shown < count`): `data-shown`, `data-count`.
+- `worklog-chat-answer-link`: `data-link` (`rules` | `jira_connection` | `calendar`); `aria-disabled="true"` khi bảng nháp bẩn (UI-5 làm rõ 4).
+- Không có: `worklog-chat-table*` (bảng nháp 095) trong tin câu hỏi; `worklog-chat-error` cho câu trả lời lỗi.
+- a11y: tin nằm trong khung `role="log"` có sẵn (đọc khi lượt xong); bảng `th scope="col"` + `aria-label` có giờ chụp; link ticket tên truy cập là khoá, "mở tab mới" qua `aria-describedby`, `rel="noopener noreferrer"`; link câu trả lời là `<a href>` thật, nhãn đủ nghĩa không cần icon; khoá bằng `aria-disabled` + chặn bấm (như `worklog-chat-table-open-draft`), câu nhắc "Lưu hoặc huỷ thay đổi nháp trước khi chat." của 095 đã hiện ở ô soạn; trạng thái luôn có chữ (không chỉ màu).
+
+### UI-5. Làm rõ so với AC (designer đề xuất, chờ GATE 2)
+1. **Cột bảng khác gợi ý D-5:** bỏ cột Tham chiếu (luôn "—" vì 090 không đọc comment worklog), thêm cột **Bắt đầu** ("HH:mm", `startTime` đã có trong `LoggedTable`); cột tiêu đề tên "Tiêu đề ticket" thay "Description" vì nội dung là summary của ticket, không phải description worklog. AC-1 (thứ tự, "Đã log", link Jira, Tổng) giữ. Không đổi API.
+2. **Ghi chú bảng cắt xuất hiện hai nơi:** câu D-4 "Bảng chỉ hiện 50 worklog đầu trên {n}; tổng đã tính đủ." ở cuối chữ (server, AC-9) **và** dòng ngắn "Bảng hiện {shown} trên {count} worklog." ở chân bảng (`worklog-chat-logged-truncated`, web, D-8). Đề xuất giữ cả hai (khác chữ, cạnh bảng giúp đọc); nếu user muốn chỉ một chỗ thì bỏ dòng trong chữ server (đổi mẫu câu D-4, không đổi API). Cần chốt.
+3. **Mẫu câu danh sách rule khi chưa có ticket mặc định:** D-4 ghép thành "log vào chưa đặt ticket mặc định" (sai ngữ pháp). Chốt "- {tên} (kiểu {A|B}): chưa đặt ticket mặc định" (bỏ "log vào"); AC-4 ("dòng Hải Âu "chưa đặt ticket mặc định"") vẫn khớp. Không đổi API.
+4. **Link câu trả lời khoá khi bảng nháp bẩn** (`aria-disabled`, chặn bấm), như "Xem nháp hiện tại" (095 UI-5 làm rõ 9), để rời trang không mất thay đổi chưa lưu. AC không nêu. Không đổi API.
+5. **Câu trả lời lỗi hiện như chữ thường** (không Notice, không màu, không `worklog-chat-error`): lượt thành công (D-6), giống câu cố định `off_topic` của 095. Không đổi API.
+6. "Chụp lúc" lấy `createdTime` của tin AI (như 095 UI-5 làm rõ 3), không đọc `logged.snapshotAt`; hai giá trị cùng lượt. AC-7 "Chụp lúc 10:00" khớp. Không đổi API.
+7. Link `calendar` tới `/worklog-assistant/calendar` không kèm tháng của khoảng (D-8); câu hỏi tháng trước vẫn mở tháng hiện tại. Không đổi API.
+8. Giữ label ô soạn "Kể việc bạn đã làm" (e2e 095 khoá bằng `getByLabel`) và câu chờ "AI đang soạn nháp…" dù tin có thể là câu hỏi (code chưa biết loại trước khi AI trả lời); đổi chữ là việc story sau nếu cần. Không đổi API.
+
+### UI-6. Thêm ngoài AC (để user quyết)
+1. Nhóm ví dụ câu hỏi trong khối giới thiệu khi chat trống (copy ở UI-3; chữ khác mọi câu gửi trong AC 095/101 nên không bắt nhầm `getByText`; `worklog-chat-empty` vẫn `toContainText(INTRO)` của 095).
+2. Cột Bắt đầu; testid `worklog-chat-logged-status`.
+3. Dòng ghi chú cắt ngắn ở chân bảng (UI-5 làm rõ 2).
+
+Token thiếu: không. Không tự kiểm được: hình render thật (chỉ rà nguồn và ước chiều cao), độ rộng cột khi tiêu đề ticket dài.
+
 ## Ngoài phạm vi
 - Mọi mục ở "Đường cắt". Ghi Jira, hộp xác nhận, "Log đi" (096). Few-shot (099). Đổi `JiraGateway`, Logging Rules, Kho bí mật AI. Trang/route mới.
 
@@ -289,3 +381,4 @@ Mỗi câu có **mặc định đề xuất**.
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 11 AC (7 e2e + 4 unit), Cần UI có (nhỏ: biến thể tin AI trong khung chat 095), 8 câu hỏi mở có mặc định. Mở rộng schema 095 bằng khoá `question` (một lần gọi AI), code trả lời bằng mẫu câu; không migration, không route, không port, không harness mới; re-lock một hằng ở e2e 095 AC-4. ADR-0046 thêm "Bổ sung 101 (Proposed)"; UL, `worklog.md` |
 | GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 8 câu hỏi mở (một lần gọi AI với khoá `question`; năm loại câu hỏi; khoảng tối đa 31 ngày, không nói ngày thì hôm nay hoặc từ thứ Hai, câu trả lời nhắc lại khoảng đã hiểu; không tính nháp; bảng tối đa 50 dòng; lỗi Jira thành câu trả lời; ngày thiếu theo luật 091; instruction cắt 1000 ký tự). Nhận các đường cắt và việc khoá lại một hằng ở e2e 095 AC-4. |
+| 2 Design | 2026-12-12 | Designer: canvas "101 Hỏi đáp trong chat" (10 artboard), mục UI: biến thể tin AI `worklog-chat-answer` (chữ server + bảng worklog đã log 6 cột + dòng Tổng + ghi chú cắt + một link), copy chốt mọi mẫu câu D-4, testid D-9 + `worklog-chat-logged-status`; 8 điểm làm rõ, 3 thêm ngoài AC; không đổi AC, không đổi API, không token mới |
