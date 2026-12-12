@@ -20,8 +20,8 @@
 | – | 085 `jira-check` phần đọc | – | bỏ (tool tự làm phép thử ở 089/090) | |
 | 10 | 095 chat → thao tác trên nháp theo ngày | /feature | ✅ | 90d64a8 |
 | 11 | 101 hỏi đáp trong chat | /feature | ✅ | a76b532 |
-| 12 | 096 kiểm, xác nhận, log hàng loạt (ghi Jira "cần kiểm chứng", chưa có 086) | /feature | đang làm | |
-| 13 | 097 cảnh báo log trùng | /feature | chờ | |
+| 12 | 096 kiểm, xác nhận, log hàng loạt (ghi Jira "cần kiểm chứng", chưa có 086) | /feature | ✅ | b96965d |
+| 13 | 097 cảnh báo log trùng | /feature | đang làm | |
 | 14 | 098 cải thiện instruction bằng AI | /feature | chờ | |
 | 15 | 099 học từ lần sửa | /feature | chờ | |
 | 16 | 100 share/copy bộ rule | /feature | chờ | |
@@ -51,8 +51,11 @@
 - 073: chọn mặc định 11 câu hỏi mở; Key AI thành trang riêng `/account/ai-key` theo yêu cầu user. Form key của app (068) cũng để token đang gõ trong thuộc tính `value` của DOM (cùng lỗi đã sửa ở 073), chưa sửa vì ngoài phạm vi.
 - 095: chọn mặc định 7 câu hỏi mở (xem spec). Nhận hai chỗ lệch nhỏ (ví dụ câu giới thiệu dùng ";", trường `totals`).
 - 101: chọn mặc định 8 câu hỏi mở (một lần gọi AI; năm loại câu hỏi; tối đa 31 ngày; không tính nháp; bảng tối đa 50 dòng). Hỏi đáp chỉ đọc worklog đã log trên Jira, không tính nháp.
+- 096: chọn mặc định 9 câu hỏi mở (dòng log vào ticket theo loại việc không cần tham chiếu; không gửi `workRef`, `adjustEstimate`; `started` từ 09:00 cộng dồn, tối đa 16:00; ≤30 dòng/lô, lô ≤120 giây; bản ghi đã log giữ vô hạn). Ghi Jira theo API chuẩn, **chưa kiểm chứng trên Jira công ty**.
+- CI: e2e 089 AC-17 chập chờn một lần (`response.text: Test ended`, spec đã khoá, không liên quan story đang làm); chưa sửa.
 
 ## Việc user phải làm tay
+- 096 (thứ Hai, trước khi dùng thật): làm theo bảng kiểm "Lần đầu dùng với Jira thật" trong hướng dẫn tool: log **một dòng 15–30 phút**, xem trên Jira đúng ngày, giờ bắt đầu 09:00, đúng tác giả, tổng trong tool khớp. Sai thì xoá tay worklog đó trên Jira và báo lại.
 - 087 AC-10: bảng kiểm Windows "Kiểm kho bí mật dùng chung (087)" trong `docs/spikes/diagnose.md` (key cũ vẫn mở được sau deploy), trước khi deploy 089.
 - 088 Câu 9: trên máy công ty, đặt địa chỉ Jira và bấm Kiểm tra; xem `serverInfo` ẩn danh có bị chặn (`auth_required`) không.
 - Kết nối PAT thật (089) và đối chiếu tổng giờ vài ngày với Jira (090), thay cho spike 085.
