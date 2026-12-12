@@ -1,6 +1,6 @@
 # ADR-0045: Context Logging Rules: bộ rule có phiên bản bất biến, Worklog đọc bản chụp theo ID + phiên bản
 
-- Trạng thái: Proposed (2026-12-12, spec 093)
+- Trạng thái: Accepted (2026-12-12, implement 093)
 - Ngày: 2026-12-12
 - Liên quan: story 093 (`docs/features/093-logging-rules-mapping/spec.md`), 094 (instruction, nhiều bộ), 095/096/099 (người đọc bản chụp), roadmap worklog-assistant mục "ADR cần viết" dòng 4, vision worklog-assistant 10.5 (B2) và quyết định 6; ADR-0028 (context theo tool, luật import), ADR-0008 (một chuỗi migration, thời gian từ `Clock`), ADR-0011 (event chỉ chứa ID), ADR-0044 (cổng Jira dùng chung trong tool)
 
@@ -30,3 +30,14 @@ Chọn **1**.
 - Share/copy (100) là tạo bộ mới cho người nhận từ một bản chụp; không theo dõi gốc.
 - Ngữ nghĩa khớp mẫu tham chiếu chốt ở spec 093 (D-3) nhưng code khớp nằm ở story dùng đầu tiên (096); 096 chọn chỗ đặt (Logging Rules công bố hàm khớp qua bản chụp hay Worklog tự khớp theo ngữ nghĩa đã chốt) và ghi bổ sung vào ADR này.
 - Thêm luật vào L17 (`architecture.test.ts`): không import chéo hai context; `RuleSetRepository` chỉ khai ở application Logging Rules, chỉ `SqliteRuleSetRepository` cài, chỉ composition root dựng.
+
+## Ghi nhận khi triển khai (093)
+- Đúng quyết định. Code ở `apps/app/src/tools/worklog-assistant/contexts/logging-rules/`: domain `rule-text.ts` (NFC + trim, ký tự điều khiển, độ dài theo code point), `reference-pattern.ts` (`parseReferencePattern`, `{số}`/`{tên}`, bí danh `{so}`/`{ten}`), `project-mapping.ts` (`parseLogTicket`, `parseProjectMappings`, `RULE_SET_LIMITS`, `RuleSetIssue`), `rule-set.ts` (`ruleSetContentJson` dạng chuẩn, `sameRuleSetContent`, `snapshotOf`, `ruleSetSaveDecision`); application `rule-set-repository.port.ts`, `get-rule-set.ts` (`GetRuleSet`, uỷ cho `ReadRuleSetSnapshot.current`), `save-rule-set.ts` (`SaveRuleSet.save`, một `UnitOfWork.run`), `read-rule-set-snapshot.ts`; infrastructure `sqlite-rule-set-repository.ts`; migration `0023-logging-rule-set.sql` (`logging_rule_set` `AUTOINCREMENT` + index duy nhất `logging_rule_set_one_per_owner`; `logging_rule_set_version` khoá `(rule_set_id, version)`, `STRICT, WITHOUT ROWID`). Đọc `content` hỏng (schema strict, kiểm domain, không ở dạng chuẩn) → `StorageError("corrupt")`.
+- `ReadRuleSetSnapshot` có test nhưng **chưa nối** ở composition root: chưa có người đọc tới 095 (spec 093 Câu hỏi 12).
+- Thứ tự kiểm: thân sai hình dạng → `400 invalid_input`; nội dung sai → `400 invalid_rule_set` (tối đa 100 lỗi, theo thứ tự path); chỉ khi nội dung hợp lệ mới so `baseVersion` → `409 version_conflict`. Nên thân sai kèm `baseVersion` cũ nhận 400, không 409. `baseVersion` phải là số nguyên JSON hoặc `null` (`1.5`, `"1"` → `invalid_input`).
+- `invalid_text` (ký tự điều khiển còn lại sau trim) kiểm **trước** mọi mã khác của mọi chuỗi, kể cả ticket và mẫu (tab trong mẫu là `invalid_text`, không phải `pattern_whitespace`).
+- `too_many` của danh sách chuỗi đếm mục khác nhau, không rỗng (sau chuẩn hoá, gồm cả mục sai); chỉ số `k` trong path là vị trí trong mảng client gửi (trước khi bỏ mục rỗng, gộp trùng). Cặp loại việc không bao giờ bị bỏ: ticket trống trong cặp là `required` ở `.ticket`.
+- Test đối chiếu `parseLogTicket` với `isJiraIssueKey` của Worklog đặt ở `application/log-ticket-parity.test.ts` (L7 cấm file `domain/`, kể cả test, import domain của context khác). Test `/__test__/reset` làm rỗng hai bảng và đặt lại ID ở `apps/app/src/test-harness/worklog-assistant.test.ts` (reset là route cấp app); không thêm route harness.
+- L17 thêm ba luật: hai context Logging Rules và Worklog (code không phải test) không import nhau; `contexts/logging-rules` (kể cả test) không import `tools/worklog-assistant/shared/ports/**`, không nhắc `JiraGateway` (tới 093b); `RuleSetRepository` chỉ khai ở `application/rule-set-repository.port.ts`, chỉ `SqliteRuleSetRepository` cài, chỉ `composition-root.ts` dựng.
+- Web (`apps/app/web/src/tools/worklog-assistant/features/rules/`): query `["worklog-assistant","rules"]` bật, `gcTime: 0`; form khởi tạo một lần từ dữ liệu đầu, mọi chuyển trạng thái qua reducer thuần `rulesReducer` (tải lại nền là action không đổi gì); không thêm chủ đề đẩy (route `self` vẫn phát `worklog-assistant.reminder` như mọi route `self` của tool, vô hại).
+- Không dòng log, không domain event. e2e 093 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
