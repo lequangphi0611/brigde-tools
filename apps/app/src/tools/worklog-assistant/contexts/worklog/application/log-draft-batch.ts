@@ -15,7 +15,10 @@ import type { LoggedWorklogRepository } from "./logged-worklog-repository.port.t
 import { batchDatesOf, jiraCheckOf, type JiraCheckDto } from "./preview-log-batch.ts";
 import type { ShortDayTracker } from "./short-day-tracker.ts";
 
-/** Hạn tổng một lô (096 D-8): hết hạn thì dòng chưa ghi là `not_attempted`, `stopped: "deadline"`. */
+/**
+ * Hạn tổng một lô (096 D-8): không bắt đầu lần ghi mới khi còn ít hơn `LOG_BATCH_CALL_TIMEOUT_MS`; dòng chưa ghi là `not_attempted`,
+ * `stopped: "deadline"`.
+ */
 export const LOG_BATCH_DEADLINE_MS = 120_000;
 /** Thời gian chờ tối đa của `whoAmI` và của mỗi lần ghi (096 D-7). */
 export const LOG_BATCH_CALL_TIMEOUT_MS = 10_000;
@@ -172,28 +175,38 @@ export class LogDraftBatch {
         results.push({ ...base, status: "not_attempted" });
         continue;
       }
-      const left = LOG_BATCH_DEADLINE_MS - (elapsed() - started);
-      if (left <= 0) {
+      // Không gửi lần ghi nếu không còn đủ một timeout trọn vẹn: timeout rút ngắn sau khi Jira đã nhận sẽ biến dòng chắc thành
+      // `uncertain` (và có thể bị log lại thành trùng). Dừng sạch: dòng này và các dòng sau `not_attempted`.
+      if (LOG_BATCH_DEADLINE_MS - (elapsed() - started) < LOG_BATCH_CALL_TIMEOUT_MS) {
         stopped = "deadline";
         results.push({ ...base, status: "not_attempted" });
         continue;
       }
       const writeStarted = elapsed();
-      const write = await this.addWorklog(credential, entry.logTicket, request, Math.min(LOG_BATCH_CALL_TIMEOUT_MS, left));
-      this.deps.log(jiraLine.worklogWrite(userId, write, elapsed() - writeStarted));
+      const write = await this.addWorklog(credential, entry.logTicket, request, LOG_BATCH_CALL_TIMEOUT_MS);
       if (write.kind !== "created") {
+        this.safeLog(jiraLine.worklogWrite(userId, write, elapsed() - writeStarted));
         const failure = writeFailureOf(write);
         if (failure.stop === "unauthorized") this.deps.credentials.reportUnauthorized(credential);
         results.push({ ...base, status: failure.status, error: withoutEmptyMessages(failure.error) });
         stopped = failure.stop;
         continue;
       }
-      const warnings = verifyLogged(write.worklog, { date: entry.date, jiraKey: identity.key, jiraName: identity.name });
-      const version = (versions.get(entry.date) ?? 0) + 1; // tăng một lần mỗi ngày mỗi lô
+      // Jira đã tạo: mọi bước sau (log, đọc lại, phiên bản, UnitOfWork) lỗi thì dòng ở lại nháp, không rõ trạng thái với người dùng (D-9) →
+      // `uncertain` + `storage`, dừng lô; không để ngoại lệ thành 500.
+      let logged: LogLineResultDto;
+      let version: number;
+      let warnings: readonly LoggedCheck[];
       try {
+        this.deps.log(jiraLine.worklogWrite(userId, write, elapsed() - writeStarted));
+        const checks = verifyLogged(write.worklog, { date: entry.date, jiraKey: identity.key, jiraName: identity.name });
+        const next = (versions.get(entry.date) ?? 0) + 1; // tăng một lần mỗi ngày mỗi lô
+        warnings = checks;
+        version = next;
         const at = this.deps.clock.now().toISOString();
         this.deps.unitOfWork.run(() => {
-          this.deps.drafts.deleteEntry(userId, entry.id, version, at);
+          // Dòng đã biến mất giữa chừng (không thể khi cổng đang giữ): coi như lưu lỗi, rollback cả UnitOfWork.
+          if (!this.deps.drafts.deleteEntry(userId, entry.id, next, at)) throw new Error("draft entry missing");
           this.deps.logged.recordLogged({
             ownerUserId: userId,
             batchId,
@@ -209,12 +222,18 @@ export class LogDraftBatch {
             ruleSetId: ruleSet?.id ?? null,
             ruleVersion: ruleSet?.version ?? null,
             aiOrigin: entry.aiOrigin,
-            verify: warnings.map((w) => VERIFY_CODE[w]),
+            verify: checks.map((w) => VERIFY_CODE[w]),
             loggedAt: at,
           });
         });
+        logged = {
+          ...base,
+          status: "logged",
+          worklogId: write.worklog.id,
+          issueUrl: jiraBrowseUrlOf(credential.baseUrl, entry.logTicket),
+          ...(checks.length > 0 ? { warnings: checks } : {}),
+        };
       } catch {
-        // Jira đã tạo nhưng không lưu được: dòng ở lại nháp, không rõ trạng thái với người dùng (D-9) → dừng lô.
         results.push({ ...base, status: "uncertain", error: { kind: "storage" } });
         stopped = "storage";
         continue;
@@ -222,13 +241,7 @@ export class LogDraftBatch {
       newVersions.set(entry.date, version);
       loggedLines.push({ logTicket: entry.logTicket, aiOrigin: entry.aiOrigin });
       if (warnings.length > 0) verifyWarnings += 1;
-      results.push({
-        ...base,
-        status: "logged",
-        worklogId: write.worklog.id,
-        issueUrl: jiraBrowseUrlOf(credential.baseUrl, entry.logTicket),
-        ...(warnings.length > 0 ? { warnings } : {}),
-      });
+      results.push(logged);
     }
 
     const finishedAt = this.deps.clock.now().toISOString();
@@ -255,6 +268,15 @@ export class LogDraftBatch {
     );
     if (counts.logged > 0) this.deps.shortDays.invalidate(userId);
     return { results, stopped, days: dates.map((date) => ({ date, version: newVersions.get(date) ?? 0 })) };
+  }
+
+  /** Log phụ của lần ghi không tạo được: lỗi in log không được che kết quả dòng. */
+  private safeLog(line: string): void {
+    try {
+      this.deps.log(line);
+    } catch {
+      // bỏ qua
+    }
   }
 
   private async addWorklog(credential: JiraCredential, key: string, request: Parameters<JiraGateway["addWorklog"]>[3], timeoutMs: number): Promise<JiraWorklogWrite> {

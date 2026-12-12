@@ -92,7 +92,7 @@ Mỗi dòng nhận danh sách **lỗi chặn** (theo thứ tự cố định) v�
 ### D-8. Cổng một lô mỗi người (application `LogBatchGate`)
 - Đăng ký trong bộ nhớ tiến trình (như khoá lượt chat, đủ cho single-instance ADR-0015): `tryEnter(userId)` / `leave(userId)` / `isRunning(userId)`.
 - Trong lúc lô của một người chạy: lô thứ hai → `409 batch_in_progress`; `PUT /drafts/:date` (`SaveDraftDay`) → `409 batch_in_progress`, không ghi; lượt chat (`SendChatMessage`) vẫn gọi AI được nhưng ở bước áp thao tác (trong `UnitOfWork`) thấy cổng đang chạy → `409 batch_in_progress`, không lưu gì (giống `draft_changed`). Xem trước (`GET /log-batch/preview`) không bị chặn.
-- Hạn tổng một lô **120 giây** (`LOG_BATCH_DEADLINE_MS`): hết hạn thì dòng chưa ghi là `not_attempted`, `stopped: "deadline"`. Cổng luôn được nhả (kể cả ngoại lệ).
+- Hạn tổng một lô **120 giây** (`LOG_BATCH_DEADLINE_MS`): không bắt đầu lần ghi mới khi phần còn lại của hạn ít hơn một timeout ghi (10 giây, `LOG_BATCH_CALL_TIMEOUT_MS`), vì timeout rút ngắn sau khi Jira đã nhận sẽ biến dòng chắc thành `uncertain`; dòng đó và các dòng sau là `not_attempted`, `stopped: "deadline"`. Cổng luôn được nhả (kể cả ngoại lệ).
 
 ### D-9. Use case (application)
 **`PreviewLogBatch`** (`GET /log-batch/preview?dates=`):
@@ -109,7 +109,7 @@ Mỗi dòng nhận danh sách **lỗi chặn** (theo thứ tự cố định) v�
 4. Đọc nháp các ngày: phiên bản ngày nào khác `version` gửi lên → `409 draft_changed { dates }`; `entryId` không thuộc người dùng / không thuộc các ngày đó → `400 invalid_input` (không lộ dòng của người khác). Kiểm lại bằng code (D-4, không đọc Jira): dòng nào bị chặn → `422 lines_blocked { entryIds }`. Không ghi gì.
 5. **Kiểm định danh** (bắt buộc, trước mọi lần ghi): `whoAmI`. `ok` cùng `key` → `reportIdentity` (`same`, làm mới tên), tiếp; `ok` khác `key` → `reportIdentity` (`changed`) → `409 needs_reentry { reason: "identity_changed" }`; `unauthorized` → `reportUnauthorized` → `409 needs_reentry`; lỗi khác → `422 identity_check_failed { kind[, status][, reason] }`. Không ghi gì.
 6. Ghi **tuần tự** theo thứ tự (ngày tăng dần, thứ tự dòng trong nháp), `started` theo D-6. Mỗi dòng:
-   - `created` → trong **một** `UnitOfWork`: xoá dòng khỏi nháp, tăng phiên bản ngày **chỉ ở dòng đầu tiên của ngày đó trong lô** (mỗi lô tăng một lần mỗi ngày, e2e AC-1/AC-3 khoá), thêm bản ghi đã log (D-10); kết quả `logged` (+ cảnh báo đọc lại D-6). Ghi DB lỗi sau khi Jira đã tạo → kết quả `uncertain` và **dừng lô** (`stopped: "storage"`).
+   - `created` → trong **một** `UnitOfWork`: xoá dòng khỏi nháp, tăng phiên bản ngày **chỉ ở dòng đầu tiên của ngày đó trong lô** (mỗi lô tăng một lần mỗi ngày, e2e AC-1/AC-3 khoá), thêm bản ghi đã log (D-10); kết quả `logged` (+ cảnh báo đọc lại D-6). Ghi DB lỗi (hoặc bất kỳ bước nào sau `created` ném lỗi, kể cả dòng nháp không còn để xoá) sau khi Jira đã tạo → rollback, kết quả `uncertain` `{ kind: "storage" }` và **dừng lô** (`stopped: "storage"`).
    - `rejected` / `forbidden` / `not_found` / `http` 4xx → `failed { kind, status?, messages? }`, dòng ở lại nháp, **đi tiếp** dòng sau.
    - `unauthorized` → `failed`, `reportUnauthorized`, **dừng** (`stopped: "unauthorized"`).
    - `unreachable` `dns` / `refused` / `tls` → `failed`, **dừng** (`stopped: "unreachable"`) (request chưa tới Jira).
@@ -134,8 +134,8 @@ Mỗi dòng nhận danh sách **lỗi chặn** (theo thứ tự cố định) v�
 
 | Method + path | Metadata | Vào | Ra |
 |---|---|---|---|
-| `GET /log-batch/preview` | `read` | `?dates=YYYY-MM-DD[,YYYY-MM-DD…]` bắt buộc (khoá lạ/lặp → `400 invalid_input`) | `200 LogBatchPreviewDto` · `400 invalid_input` / `invalid_date` · `409 jira_url_not_set` / `not_connected` / `needs_reentry` · `422 too_many_tickets { max }` / `{ error: "jira_check_failed", check: { kind[, status][, reason] } }` |
-| `POST /log-batch` | `self` | strict `{ days: [{ date, version }], entryIds: number[] }` | `200 LogBatchResultDto` · `400 invalid_input` / `invalid_date` · `409 batch_in_progress` / `jira_url_not_set` / `not_connected` / `{ error: "needs_reentry"[, reason] }` / `{ error: "draft_changed", dates }` · `422 too_many_lines { max: 30 }` / `{ error: "lines_blocked", entryIds }` / `{ error: "identity_check_failed", check: { kind[, status][, reason] } }` |
+| `GET /log-batch/preview` | `read` | `?dates=YYYY-MM-DD[,YYYY-MM-DD…]` bắt buộc (khoá lạ/lặp → `400 invalid_input`) | `200 LogBatchPreviewDto` · `400 invalid_input` / `invalid_date` · `409 jira_url_not_set` / `not_connected` / `needs_reentry` · `422 too_many_tickets { max }` / `{ error: "jira_check_failed", check: JiraCheckDto }` |
+| `POST /log-batch` | `self` | strict `{ days: [{ date, version }], entryIds: number[] }` | `200 LogBatchResultDto` · `400 invalid_input` / `invalid_date` · `409 batch_in_progress` / `jira_url_not_set` / `not_connected` / `{ error: "needs_reentry"[, reason] }` / `{ error: "draft_changed", dates }` · `422 too_many_lines { max: 30 }` / `{ error: "lines_blocked", entryIds }` / `{ error: "identity_check_failed", check: JiraCheckDto }` |
 
 ```ts
 type LogLineCheckDto = { entryId: number; date: string; logTicket: string | null; workRef: string | null; durationMinutes: number | null;
@@ -150,6 +150,8 @@ type LogLineResultDto = { entryId: number; date: string; logTicket: string;
   worklogId?: string; issueUrl?: string;                 // chỉ khi logged: `<địa chỉ Jira>/browse/<KEY>`
   warnings?: Array<"check_day" | "check_author">;        // chỉ khi logged
   error?: { kind: "rejected" | "forbidden" | "not_found" | "unauthorized" | "unreachable" | "redirect" | "http" | "not_jira" | "storage"; status?: number; reason?: string; messages?: string[] } };
+// `check` của 422 `jira_check_failed` và `identity_check_failed` (403 của `readIssue`/`whoAmI` → `forbidden`).
+type JiraCheckDto = { kind: "redirect" | "not_jira" | "forbidden" } | { kind: "http"; status: number } | { kind: "unreachable"; reason: string };
 type LogBatchResultDto = { results: LogLineResultDto[]; stopped: null | "unauthorized" | "unreachable" | "uncertain" | "deadline" | "storage";
   days: Array<{ date: string; version: number }> };
 ```

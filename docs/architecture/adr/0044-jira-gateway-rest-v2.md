@@ -179,7 +179,7 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 ## Bổ sung 096 (Accepted, spec `docs/features/096-log-batch/spec.md`)
 **Bối cảnh thêm.** 096 là lời gọi **ghi** đầu tiên lên Jira. Spike 086 (ghi thử: GZ4 múi giờ của `started`, GZ10 tác giả gửi kèm, deep link, mã lỗi ticket đóng/không quyền) chưa chạy; tài liệu REST chính thức của Jira Server/DC không đọc được tự động lúc phân tích. Ghi worklog không idempotent và không hoàn tác được trong tool.
 
-**Quyết định đề xuất.**
+**Quyết định.**
 1. **Hai endpoint mới** (thêm vào bảng "Tập endpoint cố định"): `GET /rest/api/2/issue/{key}?fields=summary` (`readIssue`: ticket tồn tại/xem được, lấy summary cho hộp xác nhận) và `POST /rest/api/2/issue/{key}/worklog` (`addWorklog`). Cùng rào: Bearer PAT lấy qua `JiraCredentials.forUser`, `redirect: "manual"`, `credentials: "omit"`, không retry, timeout 10 giây mỗi request, thân response ≤ 64 KiB, khoá ticket qua `isJiraIssueKey` rồi mã hoá đường dẫn.
 2. **Thân ghi cố định:** đúng ba khoá `comment`, `started` (`YYYY-MM-DDTHH:mm:ss.SSS+0700`, offset tường minh), `timeSpentSeconds`; adapter dựng từ kiểu riêng, không nhận object tuỳ ý; **không bao giờ** gửi `author`, `updateAuthor`, `visibility`; không query param (`adjustEstimate` để mặc định Jira).
 3. **Kết quả ghi** là union có mã: `created` (worklog đã kiểm dạng bằng `jiraWorklogOf`), `rejected` (400, thông điệp Jira đã làm sạch: `errorMessages` + giá trị `errors`, bỏ ký tự điều khiển, ≤ 200 ký tự mỗi câu, ≤ 3 câu), `forbidden`, `not_found`, `unauthorized`, `redirect`, `http`, `not_jira` (2xx thân sai: Jira có thể đã tạo), `unreachable`. Thông điệp chỉ tới response của chính người dùng, không vào log hay DB.
@@ -187,7 +187,7 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 5. **Đọc lại không tốn request:** người gọi so ngày VN của `started` và tác giả trong response `created` với dự kiến; lệch → cảnh báo, không ghi lại.
 6. **Log:** `[jira] WORKLOG_WRITE by=<id> result=<kind>[ status][ reason] ms=<n>`, `[jira] ISSUE_CHECK by=<id> tickets=<n> result=<kind> ms=<n>`; không ticket, ngày, thông điệp, worklog id, token, host.
 
-**Hệ quả đề xuất.**
+**Hệ quả.**
 - Watcher của ticket có thể nhận email mỗi worklog (Jira Server chưa cho tắt thông báo khi ghi worklog qua REST, theo JRASERVER-63577 trên issue tracker công khai của Atlassian); không tắt được từ tool.
 - **Cần kiểm chứng** trên Jira công ty (spec 096, K1–K11): `started` có offset được tôn trọng; response 201 có `id`/`started`/`author`; mã trả cho ticket đóng/kỳ khoá/không quyền; `GET issue` trả 404 cho ticket không xem được; dạng deep link tới worklog; độ trễ ghi.
 

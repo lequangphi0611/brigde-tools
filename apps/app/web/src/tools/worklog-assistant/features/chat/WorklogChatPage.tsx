@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconRetry } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
@@ -47,6 +47,13 @@ export function WorklogChatPage() {
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
   const client = useQueryClient();
   const serverToday = board.read?.kind === "ok" ? board.read.day.today : (reminder.data?.today ?? null);
+  // "Log đi" tới khi chưa biết hôm nay của server: nhớ yêu cầu và mở hộp ngay khi biết (không bỏ qua lặng lẽ).
+  const [logRequested, setLogRequested] = useState(false);
+  useEffect(() => {
+    if (!logRequested || serverToday === null) return;
+    setLogRequested(false);
+    setLogDialog({ dates: lastDays(serverToday), from: "chat" });
+  }, [logRequested, serverToday]);
 
   const chat = chatQuery.data ?? null;
   const loadState = chat !== null ? "ready" : chatQuery.isError ? "error" : "loading";
@@ -69,7 +76,10 @@ export function WorklogChatPage() {
           if (outcome.ok) {
             setText("");
             if (outcome.focusDate !== null && outcome.focusDate !== boardDate) goTo(outcome.focusDate);
-            if (opensLogDialog(outcome.messages) && serverToday !== null) setLogDialog({ dates: lastDays(serverToday), from: "chat" });
+            if (opensLogDialog(outcome.messages)) {
+              if (serverToday !== null) setLogDialog({ dates: lastDays(serverToday), from: "chat" });
+              else setLogRequested(true);
+            }
             return;
           }
           const failure: TurnError = outcome.failure;
