@@ -273,6 +273,11 @@ export interface RulesEditorState {
   readonly saveError: SaveErrorKind | null;
   /** Lưu đã gặp `404 rule_set_not_found` (094): Notice set-gone, Lưu vô hiệu, form giữ nguyên. */
   readonly gone: boolean;
+  /**
+   * 098: `errors` đến từ lần xem lại instruction bị chặn (`400 invalid_rule_set`), không từ lần lưu: thanh lưu hiện câu "AI chưa xem được"
+   * (`worklog-rules-review-blocked`) thay cho câu "chưa lưu" của 093. Lần lưu sau (hay tải lại, huỷ thay đổi) đặt lại `false`.
+   */
+  readonly reviewBlocked: boolean;
 }
 
 export type RulesAction =
@@ -294,11 +299,17 @@ export type RulesAction =
   | { readonly type: "reload_gone" }
   | { readonly type: "reload_failed" }
   /** Dữ liệu query tải lại nền (focus, chủ đề đẩy, nối lại luồng): không bao giờ đổi form hay phiên bản gốc. */
-  | { readonly type: "background"; readonly ruleSet: RuleSetDto | null };
+  | { readonly type: "background"; readonly ruleSet: RuleSetDto | null }
+  /** 098 "Dùng bản này": ô Instruction = dạng chuẩn của đề xuất; không đổi bảng; không request. */
+  | { readonly type: "use_proposal"; readonly value: string }
+  /** 098: xem lại bị chặn vì bộ rule có lỗi (`400 invalid_rule_set`): lỗi theo ô như khi lưu, theo form đã gửi. */
+  | { readonly type: "review_invalid"; readonly issues: readonly RuleSetIssue[]; readonly sent: RulesForm }
+  /** 098: server đã kiểm bộ rule hợp lệ (có kết quả, Notice AI, hoặc lỗi gọi AI): câu "chưa xem được" và lỗi theo ô của lần chặn trước mất. */
+  | { readonly type: "review_passed" };
 
 export function editorStateOf(source: EditorSource): RulesEditorState {
   const base = baseOf(source.ruleSet, source.instruction);
-  return { setId: source.setId, base, form: base.form, instruction: base.instruction, errors: [], saved: null, conflict: null, saveError: null, gone: false };
+  return { setId: source.setId, base, form: base.form, instruction: base.instruction, errors: [], saved: null, conflict: null, saveError: null, gone: false, reviewBlocked: false };
 }
 
 /** Khởi tạo từ một `RuleSetDto` của 093 (instruction rỗng). */
@@ -390,10 +401,11 @@ export function rulesReducer(state: RulesEditorState, action: RulesAction): Rule
             conflict: null,
             saveError: null,
             gone: false,
+            reviewBlocked: false,
           };
         }
         case "invalid":
-          return { ...state, errors: fieldErrorsOf(o.issues, action.sent), saveError: null };
+          return { ...state, errors: fieldErrorsOf(o.issues, action.sent), saveError: null, reviewBlocked: false };
         case "conflict":
           return { ...state, errors: [], conflict: { current: o.current }, saveError: null };
         case "set_gone":
@@ -404,12 +416,12 @@ export function rulesReducer(state: RulesEditorState, action: RulesAction): Rule
       return state;
     }
     case "discard":
-      return { ...state, form: state.base.form, instruction: state.base.instruction, errors: [], saved: null, saveError: null };
+      return { ...state, form: state.base.form, instruction: state.base.instruction, errors: [], saved: null, saveError: null, reviewBlocked: false };
     case "reloaded": {
       const instruction = action.instruction ?? "";
       const base = baseOf(action.ruleSet, instruction);
       const setId = action.setId !== undefined ? action.setId : (action.ruleSet?.id ?? state.setId);
-      return { setId, base, form: base.form, instruction, errors: [], saved: null, conflict: null, saveError: null, gone: false };
+      return { setId, base, form: base.form, instruction, errors: [], saved: null, conflict: null, saveError: null, gone: false, reviewBlocked: false };
     }
     case "reload_gone":
       return { ...state, conflict: null, saveError: null, gone: true };
@@ -417,6 +429,12 @@ export function rulesReducer(state: RulesEditorState, action: RulesAction): Rule
       return { ...state, saveError: "reload_failed" };
     case "background":
       return state;
+    case "use_proposal":
+      return { ...state, instruction: normalizeInstruction(action.value), errors: without(state.errors, (f) => f === INSTRUCTION_FIELD) };
+    case "review_invalid":
+      return { ...state, errors: fieldErrorsOf(action.issues, action.sent), saved: null, saveError: null, reviewBlocked: true };
+    case "review_passed":
+      return state.reviewBlocked ? { ...state, errors: [], reviewBlocked: false } : state;
   }
 }
 

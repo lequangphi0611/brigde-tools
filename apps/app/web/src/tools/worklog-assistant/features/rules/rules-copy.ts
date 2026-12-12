@@ -173,3 +173,63 @@ export const setCopy = {
     body: "Thay đổi ở trang này chưa được lưu và vẫn còn đây để bạn chép lại. Mở bộ đang dùng sẽ bỏ các thay đổi đó.",
   },
 } as const;
+
+/** Copy 098 (spec 098, mục UI, "Copy chính xác", nguyên văn): nút cải thiện, hộp thoại xem lại, Notice key, thanh lưu khi bảng sai. */
+export const reviewCopy = {
+  button: "Cải thiện instruction bằng AI",
+  buttonHint: "Viết instruction trước rồi nhờ AI xem lại.",
+  title: "Cải thiện instruction bằng AI",
+  desc: {
+    loading: "AI đang xem instruction và bảng dự án đang có trên trang, kể cả phần chưa lưu.",
+    withProposal: "AI chỉ đề xuất, chưa có gì được lưu. “Dùng bản này” đưa đề xuất vào ô Instruction; bấm “Lưu” trên trang mới tạo phiên bản mới.",
+    short: "AI chỉ đề xuất, chưa có gì được lưu.",
+  },
+  waiting: "Đang chờ AI trả lời…",
+  waitingHint: "Tối đa 90 giây. Huỷ sẽ dừng lần này, không có gì thay đổi.",
+  findingsTitle: (n: number) => `Vấn đề AI thấy (${n})`,
+  kind: { missing: "Thiếu", contradiction: "Mâu thuẫn", vague: "Mơ hồ", table_gap: "Bảng ánh xạ" },
+  project: (name: string) => `Dự án: ${name}`,
+  tableHint: "Gợi ý về bảng ánh xạ để bạn tự sửa ở thẻ dự án trên trang; AI không đổi bảng.",
+  findingsEmpty: "AI không nêu vấn đề cụ thể nhưng có đề xuất bản viết lại.",
+  current: "Hiện tại",
+  currentHint: "Nội dung ô Instruction lúc bấm nút, kể cả phần chưa lưu.",
+  proposal: "Đề xuất",
+  proposalHint: "Sửa được trước khi dùng.",
+  noRewrite: "AI không đề xuất bản viết lại khác.",
+  noFindings: "AI không thấy vấn đề nào.",
+  use: "Dùng bản này",
+  discard: "Bỏ",
+  close: "Đóng",
+  retry: "Thử lại",
+  cancel: "Huỷ",
+  error: {
+    timeout: "AI chưa trả lời trong 90 giây nên chưa có đề xuất. Thử lại, hoặc rút gọn instruction.",
+    rate_limited: "AI đang giới hạn số yêu cầu của key bạn. Đợi ít phút rồi thử lại.",
+    unreachable: "Không kết nối được tới AI. Thử lại sau; nếu vẫn lỗi, báo admin.",
+    bad_output: "AI trả kết quả không dùng được (sai dạng, hoặc bản viết lại dài quá 4000 ký tự). Thử lại.",
+    failed: "Gọi AI không thành công. Thử lại sau; nếu vẫn lỗi, báo admin.",
+    aborted: "Lần xem lại bị huỷ giữa chừng, chưa có đề xuất. Thử lại.",
+    instruction_empty: "Instruction đang trống nên không có gì để AI xem lại.",
+    app_error: "Không gửi được yêu cầu xem lại. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
+  },
+  notice: {
+    key_not_set: {
+      title: "Chưa có key AI của bạn",
+      body: "Cải thiện instruction gọi AI bằng key AI của chính bạn (không dùng key của app). Lưu key ở trang Key AI rồi thử lại.",
+    },
+    key_needs_reentry: { title: "Cần nhập lại key AI", body: "Key AI đã lưu của bạn không dùng được nữa. Nhập lại key ở trang Key AI rồi thử lại." },
+    key_rejected: {
+      title: "AI từ chối key của bạn",
+      body: "Key AI của bạn bị từ chối, có thể đã hết hạn hoặc bị thu hồi. Kiểm tra hoặc thay key ở trang Key AI rồi thử lại.",
+    },
+    access_denied: {
+      title: "Key AI của bạn không có quyền gọi model",
+      body: "LiteLLM nhận key nhưng không cho gọi model đã chọn. Kiểm tra model ở trang Key AI, hoặc hỏi người quản lý LiteLLM về quyền của key.",
+    },
+    base_url_not_set: { title: "AI chưa được cài cho app", body: "Admin chưa đặt địa chỉ LiteLLM của app nên chưa dùng được AI. Báo admin." },
+    base_url_needs_reentry: { title: "Cài đặt AI của app cần làm lại", body: "Admin cần nhập lại địa chỉ LiteLLM của app nên chưa dùng được AI. Báo admin." },
+  },
+  keyLink: "Mở trang Key AI",
+  dirtyWarning: "Thay đổi chưa lưu trên trang sẽ mất khi mở trang Key AI.",
+  blocked: (n: number) => `Có ${n} lỗi trong bộ rule nên AI chưa xem được. Sửa rồi bấm lại nút cải thiện.`,
+} as const;

@@ -245,3 +245,11 @@ export const IconChat = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M3.5 3h9a1.5 1.5 0 011.5 1.5v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.5V11h-.5A1.5 1.5 0 012 9.5v-5A1.5 1.5 0 013.5 3z" />
   </svg>
 );
+
+/** Ngôi sao bốn cánh + dấu cộng nhỏ (098: nút "Cải thiện instruction bằng AI"). */
+export const IconSparkle = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>
+    <path d="M7 2.5c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4z" />
+    <path d="M12.5 10.5v3M11 12h3" />
+  </svg>
+);

@@ -13,6 +13,10 @@ interface DialogProps extends DataAttributes {
   readonly dismissible?: boolean;
   readonly onDismiss?: () => void;
   readonly wide?: boolean;
+  /** Cỡ lớn chỉ-thêm (098): `xl` = 960px (vd hộp so sánh hai khối); vắng → 480px, hoặc 560px khi `wide`. */
+  readonly size?: "xl";
+  /** `aria-busy="true"` khi hộp đang chờ (098 trạng thái `loading`). */
+  readonly busy?: boolean;
   readonly children: ReactNode;
 }
 
@@ -22,7 +26,7 @@ interface DialogProps extends DataAttributes {
  * Bấm nền không đóng. Cha tự trả focus khi đóng. `role="dialog"` ghi rõ trên thẻ (vai trò ngầm của `<dialog>` không thành thuộc tính;
  * e2e 089 đọc thuộc tính này). Thuộc tính `data-*` khác (vd `data-kind` của hộp bộ rule, 094) gắn trên cùng thẻ với `data-testid`.
  */
-export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dismissible = true, onDismiss, wide = false, children, ...data }: DialogProps) {
+export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dismissible = true, onDismiss, wide = false, size, busy = false, children, ...data }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const live = useRef({ dismissible, onDismiss });
   live.current = { dismissible, onDismiss };
@@ -66,7 +70,7 @@ export function Dialog({ testId, labelledBy, describedBy, initialFocus = [], dis
   }, []);
 
   return (
-    <dialog ref={ref} role="dialog" className={`${styles.dialog} ${wide ? styles.wide : ""}`} aria-labelledby={labelledBy} aria-describedby={describedBy} data-testid={testId} {...data}>
+    <dialog ref={ref} role="dialog" className={`${styles.dialog} ${wide ? styles.wide : ""} ${size === "xl" ? styles.xl : ""}`} aria-labelledby={labelledBy} aria-describedby={describedBy} aria-busy={busy ? "true" : undefined} data-testid={testId} {...data}>
       {children}
     </dialog>
   );

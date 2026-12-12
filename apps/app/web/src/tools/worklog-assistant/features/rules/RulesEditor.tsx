@@ -2,9 +2,11 @@ import { useEffect, useId, useReducer, useRef, useState, type FormEvent } from "
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
-import type { RuleSetSummaryDto } from "./api.ts";
+import { reviewInstruction, type InstructionReviewOutcome, type RuleSetSummaryDto } from "./api.ts";
 import { FieldErrors } from "./FieldErrors.tsx";
 import { InstructionBlock } from "./InstructionBlock.tsx";
+import { InstructionReviewDialog } from "./InstructionReviewDialog.tsx";
+import { reviewPassed, type ReviewPhase } from "./review-logic.ts";
 import { rowElementId, RuleRowCard } from "./RuleRowCard.tsx";
 import { setBarModel, setOpErrorOf, suggestedSetName, type SetOpError } from "./rule-sets-logic.ts";
 import { RuleSetBar, setBarIds } from "./RuleSetBar.tsx";
@@ -49,6 +51,9 @@ interface RulesEditorProps {
 
 type OpenDialog = { readonly kind: RuleSetDialogKind; readonly target: number | null; readonly opener: string };
 
+/** Hộp xem lại instruction (098) đang mở: pha + số thứ tự lần gửi (kết quả của lần đã huỷ/cũ bị bỏ). */
+type OpenReview = { readonly phase: ReviewPhase; readonly seq: number };
+
 const MAIN_SELECTOR = '[data-testid="worklog-rules"]';
 
 /**
@@ -71,6 +76,9 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
   const addRowId = `${idBase}-add-row`;
   const barIds = setBarIds(idBase);
   const focusNext = useRef<(() => HTMLElement | null) | null>(null);
+  const [review, setReview] = useState<OpenReview | null>(null);
+  const reviewSeq = useRef(0);
+  const reviewAbort = useRef<AbortController | null>(null);
   // Tên đã biết của bộ đang xem: cập nhật theo danh sách, giữ lại khi bộ biến mất khỏi danh sách (mục "(đã xoá)").
   const knownName = useRef<string | null>(sourceName);
   const viewedEntry = state.setId === null ? undefined : sets.find((x) => x.id === state.setId);
@@ -81,6 +89,9 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
     // Chỉ lúc dựng.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Rời trang khi đang chờ AI: huỷ request.
+  useEffect(() => () => reviewAbort.current?.abort(), []);
 
   useEffect(() => {
     const find = focusNext.current;
@@ -116,6 +127,50 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
       },
       onError: () => dispatch({ type: "save_result", outcome: { kind: "app_error" }, sent, sentInstruction }),
     });
+  };
+
+  // ---- Cải thiện instruction bằng AI (098): chỉ đề xuất, không lưu gì ----
+
+  const improveButton = () => document.querySelector<HTMLElement>(`${MAIN_SELECTOR} [data-testid="worklog-rules-instruction-improve"]`);
+
+  /** Gửi nội dung form hiện tại (instruction nguyên văn ô + bảng như `PUT /rules`); dùng cho nút cải thiện và "Thử lại". */
+  const startReview = (): void => {
+    if (saving) return;
+    reviewAbort.current?.abort();
+    const controller = new AbortController();
+    reviewAbort.current = controller;
+    const seq = ++reviewSeq.current;
+    const sent: RulesForm = form;
+    const body = { instruction: state.instruction, rows: payloadOf(base.version, sent).rows };
+    setReview({ phase: { phase: "loading" }, seq });
+    void reviewInstruction(body, controller.signal).then((outcome: InstructionReviewOutcome) => {
+      if (reviewSeq.current !== seq) return;
+      reviewAbort.current = null;
+      if (outcome.kind === "invalid") {
+        setReview(null);
+        focusNext.current = () => document.querySelector<HTMLElement>(`${MAIN_SELECTOR} [aria-invalid="true"]`);
+        dispatch({ type: "review_invalid", issues: outcome.issues, sent });
+        return;
+      }
+      if (reviewPassed(outcome)) dispatch({ type: "review_passed" });
+      setReview({ phase: { phase: "done", outcome }, seq });
+    });
+  };
+
+  /** "Huỷ" (lúc chờ), "Bỏ" / "Đóng", Escape: đóng hộp, huỷ request nếu còn, form không đổi, focus về nút cải thiện. */
+  const closeReview = (): void => {
+    reviewAbort.current?.abort();
+    reviewAbort.current = null;
+    reviewSeq.current += 1;
+    setReview(null);
+    focusNext.current = improveButton;
+  };
+
+  /** "Dùng bản này": đề xuất (chuẩn hoá) vào ô Instruction, form bẩn, chưa lưu; focus ô Instruction. */
+  const applyProposal = (proposal: string): void => {
+    setReview(null);
+    focusNext.current = byId(`${idBase}-instruction`);
+    dispatch({ type: "use_proposal", value: proposal });
   };
 
   // ---- Thanh chọn bộ + hộp thoại (094) ----
@@ -312,6 +367,7 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
               errors={errorsFor(errors, INSTRUCTION_FIELD)}
               idBase={idBase}
               onChange={(value) => dispatch({ type: "set_instruction", value })}
+              onImprove={startReview}
             />
             {form.length === 0 ? (
               <div className={styles.empty}>
@@ -361,6 +417,7 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
               gone={gone}
               saved={savedVisible(state) && !saving ? state.saved : null}
               errorCount={errors.length}
+              reviewBlocked={state.reviewBlocked}
               saveError={state.saveError}
               saveId={saveId}
               onDiscard={discard}
@@ -370,6 +427,18 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
             />
           </fieldset>
         </form>
+        {review !== null ? (
+          <InstructionReviewDialog
+            phase={review.phase}
+            seq={review.seq}
+            dirty={dirty}
+            idBase={idBase}
+            onCancel={closeReview}
+            onClose={closeReview}
+            onRetry={startReview}
+            onUse={applyProposal}
+          />
+        ) : null}
         {dialog !== null && bar !== null ? (
           <RuleSetDialog
             kind={dialog.kind}

@@ -3,7 +3,7 @@ import { IconCheck, IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx"
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import type { VersionStamp } from "./api.ts";
 import { OpenActiveLink } from "./OpenActiveLink.tsx";
-import { copy, setCopy } from "./rules-copy.ts";
+import { copy, reviewCopy, setCopy } from "./rules-copy.ts";
 import { conflictBody, type SaveErrorKind } from "./rules-logic.ts";
 import styles from "./RulesSaveBar.module.css";
 
@@ -18,6 +18,8 @@ interface RulesSaveBarProps {
   readonly saved: { readonly version: number; readonly changed: boolean } | null;
   /** Số lỗi kiểm còn lại (gồm path không ứng ô nào). */
   readonly errorCount: number;
+  /** 098: lỗi đến từ lần "Cải thiện instruction bằng AI" bị chặn: câu "AI chưa xem được" thay câu "chưa lưu". */
+  readonly reviewBlocked: boolean;
   readonly saveError: SaveErrorKind | null;
   /** `id` của nút Lưu (trang đưa focus về sau lưu 200). */
   readonly saveId: string;
@@ -31,7 +33,7 @@ interface RulesSaveBarProps {
  * Thanh lưu dính đáy (093 UI): Notice xung đột + "Tải bản mới nhất"; chỉ báo "Có thay đổi chưa lưu" (chữ, ngoài vùng live); vùng `status`
  * (câu đã lưu) và vùng `alert` (tóm tắt lỗi kiểm / dòng lỗi lưu) luôn có trong DOM; "Huỷ thay đổi" và "Lưu" (`type="submit"` của form).
  */
-export function RulesSaveBar({ dirty, saving, reloading, conflict, gone, saved, errorCount, saveError, saveId, onDiscard, onReload, onFirstError, onOpenActive }: RulesSaveBarProps) {
+export function RulesSaveBar({ dirty, saving, reloading, conflict, gone, saved, errorCount, reviewBlocked, saveError, saveId, onDiscard, onReload, onFirstError, onOpenActive }: RulesSaveBarProps) {
   return (
     <div className={styles.bar} data-testid="worklog-rules-savebar">
       {gone ? (
@@ -78,10 +80,17 @@ export function RulesSaveBar({ dirty, saving, reloading, conflict, gone, saved, 
         <div role="alert" className={styles.live}>
           {errorCount > 0 ? (
             <>
-              <p className={`${styles.note} ${styles.failed} t-meta`} data-testid="worklog-rules-issues" data-count={errorCount}>
-                <IconWarn />
-                <span>{copy.issues(errorCount)}</span>
-              </p>
+              {reviewBlocked ? (
+                <p className={`${styles.note} ${styles.failed} t-meta`} data-testid="worklog-rules-review-blocked" data-count={errorCount}>
+                  <IconWarn />
+                  <span>{reviewCopy.blocked(errorCount)}</span>
+                </p>
+              ) : (
+                <p className={`${styles.note} ${styles.failed} t-meta`} data-testid="worklog-rules-issues" data-count={errorCount}>
+                  <IconWarn />
+                  <span>{copy.issues(errorCount)}</span>
+                </p>
+              )}
               <Button variant="ghost" data-testid="worklog-rules-first-error" onClick={onFirstError}>
                 {copy.firstError}
               </Button>

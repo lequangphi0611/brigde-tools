@@ -296,3 +296,101 @@ export async function deleteRuleSet(id: number): Promise<RuleSetOpOutcome<true>>
 export async function activateRuleSet(id: number): Promise<RuleSetOpOutcome<readonly RuleSetSummaryDto[]>> {
   return ruleSetOpOutcomeOf(await write("PUT", ACTIVE_URL, { ruleSetId: id }), 200, parseRuleSetsResponse);
 }
+
+// ---- 098: xem lại instruction bằng AI (`POST /rules/instruction-review`, không trạng thái) ----
+
+const REVIEW_URL = "/api/worklog-assistant/rules/instruction-review";
+
+/** Thân `POST /rules/instruction-review`: đúng hai khoá, nội dung form hiện tại (instruction nguyên văn ô, bảng như `PUT /rules`). */
+export interface InstructionReviewBody {
+  readonly instruction: string;
+  readonly rows: readonly ProjectMappingDto[];
+}
+
+export const INSTRUCTION_FINDING_KINDS = ["missing", "contradiction", "vague", "table_gap"] as const;
+export type InstructionFindingKind = (typeof INSTRUCTION_FINDING_KINDS)[number];
+
+export interface InstructionFindingDto {
+  readonly kind: InstructionFindingKind;
+  readonly text: string;
+  /** Tên dự án đúng như trong bảng, hoặc `null`. */
+  readonly project: string | null;
+}
+
+/** Lý do Notice key (098 mục UI): `409 ai_unavailable` + `502 ai_failed` `key_rejected`/`access_denied` (Thử lại không chữa được). */
+export const REVIEW_NOTICE_REASONS = ["key_not_set", "key_needs_reentry", "key_rejected", "access_denied", "base_url_not_set", "base_url_needs_reentry"] as const;
+export type ReviewNoticeReason = (typeof REVIEW_NOTICE_REASONS)[number];
+
+/** Lý do lỗi có "Thử lại" (trừ `instruction_empty`); lý do lạ của `502 ai_failed` → `failed`; mạng/5xx/thân sai → `app_error`. */
+export const REVIEW_ERROR_REASONS = ["timeout", "rate_limited", "unreachable", "bad_output", "failed", "aborted", "instruction_empty", "app_error"] as const;
+export type ReviewErrorReason = (typeof REVIEW_ERROR_REASONS)[number];
+
+export type InstructionReviewOutcome =
+  | { readonly kind: "result"; readonly instruction: string; readonly findings: readonly InstructionFindingDto[]; readonly rewrite: string | null }
+  /** `400 invalid_rule_set`: hộp đóng, lỗi theo ô như khi lưu. */
+  | { readonly kind: "invalid"; readonly issues: readonly RuleSetIssue[] }
+  | { readonly kind: "ai_unavailable"; readonly reason: ReviewNoticeReason }
+  | { readonly kind: "error"; readonly reason: ReviewErrorReason };
+
+const isNoticeReason = (x: unknown): x is ReviewNoticeReason => isString(x) && (REVIEW_NOTICE_REASONS as readonly string[]).includes(x);
+const isErrorReason = (x: unknown): x is ReviewErrorReason => isString(x) && (REVIEW_ERROR_REASONS as readonly string[]).includes(x);
+
+function parseFinding(json: unknown): InstructionFindingDto | null {
+  if (!isObject(json) || !isString(json.text) || !(json.project === null || isString(json.project))) return null;
+  if (!isString(json.kind) || !(INSTRUCTION_FINDING_KINDS as readonly string[]).includes(json.kind)) return null;
+  return { kind: json.kind as InstructionFindingKind, text: json.text, project: json.project };
+}
+
+/**
+ * Phản hồi của `POST /rules/instruction-review` → kết quả (thuần, có test; 098 mục UI "Ánh xạ response → trạng thái"). `200` → `result`;
+ * `409 ai_unavailable` (lý do key/base URL) và `502 ai_failed` `key_rejected`/`access_denied` → `ai_unavailable`; `502 ai_failed` khác →
+ * `error` (lý do lạ → `failed`); `400 instruction_empty` → `error`; `400 invalid_rule_set` → `invalid`; còn lại (mạng, 5xx, `400
+ * invalid_input`, `403`, thân sai dạng) → `error app_error`.
+ */
+export function instructionReviewOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): InstructionReviewOutcome {
+  const appError = { kind: "error", reason: "app_error" } as const;
+  if (r === null || !isObject(r.json)) return appError;
+  const j = r.json;
+  if (r.status === 200) {
+    if (!isString(j.instruction) || !Array.isArray(j.findings) || !(j.rewrite === null || isString(j.rewrite))) return appError;
+    const findings: InstructionFindingDto[] = [];
+    for (const f of j.findings) {
+      const finding = parseFinding(f);
+      if (finding === null) return appError;
+      findings.push(finding);
+    }
+    return { kind: "result", instruction: j.instruction, findings, rewrite: j.rewrite };
+  }
+  if (r.status === 400 && j.error === "invalid_rule_set" && Array.isArray(j.issues)) {
+    const issues: RuleSetIssue[] = [];
+    for (const i of j.issues) {
+      if (!isObject(i) || !isString(i.path) || !isString(i.code)) return appError;
+      issues.push({ path: i.path, code: i.code });
+    }
+    return { kind: "invalid", issues };
+  }
+  if (r.status === 400 && j.error === "instruction_empty") return { kind: "error", reason: "instruction_empty" };
+  if (r.status === 409 && j.error === "ai_unavailable" && isNoticeReason(j.reason) && j.reason !== "key_rejected" && j.reason !== "access_denied") {
+    return { kind: "ai_unavailable", reason: j.reason };
+  }
+  if (r.status === 502 && j.error === "ai_failed") {
+    if (j.reason === "key_rejected" || j.reason === "access_denied") return { kind: "ai_unavailable", reason: j.reason };
+    return { kind: "error", reason: isErrorReason(j.reason) && j.reason !== "instruction_empty" && j.reason !== "app_error" ? j.reason : "failed" };
+  }
+  return appError;
+}
+
+/** `POST /rules/instruction-review`. Không bao giờ ném; huỷ (`signal`) → `error app_error` (bên gọi bỏ kết quả về muộn). */
+export async function reviewInstruction(body: InstructionReviewBody, signal: AbortSignal): Promise<InstructionReviewOutcome> {
+  try {
+    const res = await fetch(REVIEW_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ instruction: body.instruction, rows: body.rows }),
+      signal,
+    });
+    return instructionReviewOutcomeOf({ status: res.status, json: await res.json().catch(() => null) });
+  } catch {
+    return instructionReviewOutcomeOf(null);
+  }
+}
