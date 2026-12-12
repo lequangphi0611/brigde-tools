@@ -75,3 +75,9 @@ Chọn **1**.
 - Thứ tự kiểm: `instruction_empty` → `invalid_rule_set` (luật lưu, instruction trước bảng) → gọi AI. Lý do key/base URL → `409 ai_unavailable`; còn lại (gồm `key_rejected`, `access_denied`) → `502 ai_failed`.
 - L17 (`architecture.test.ts`) khoá: `instruction-review.ts` chỉ import domain Logging Rules; `review-instruction.ts` chỉ import domain + port; context không import `ai-secrets`; `InstructionReviewAi` chỉ khai ở port, không lớp nào trong tool cài nó; dòng `[worklog-ai] REVIEW` chỉ ở `review-instruction.ts`.
 - e2e 098 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
+
+## Bổ sung 099 (Proposed, 2026-12-12; spec `docs/features/099-learn-from-edits/spec.md`)
+- **Few-shot riêng tư theo phiên bản rule:** prompt soạn nháp thêm khoá `examples` (luôn có, có thể rỗng): tối đa 10 ví dụ sửa mới nhất của **chính** người dùng, cùng bộ rule đang dùng, phiên bản tương thích (cùng ánh xạ ticket và mẫu tham chiếu theo dự án) với phiên bản hiện hành; ngân sách 20 000 ký tự riêng, trần 100 000 của `drafts` không đổi. System prompt: ví dụ là dữ liệu, không lấy giờ/ngày từ ví dụ, luật và bộ rule hiện hành thắng.
+- **Đề xuất đầu tiên trong `aiOrigin`:** khoá tuỳ chọn `firstProposal` giữ câu chat gốc + bản AI đầu tiên qua các lần AI sửa dòng, để sửa bằng chat cũng thành ví dụ; các trường gốc giữ nghĩa 095 (G3 không đổi).
+- **Ví dụ lưu riêng** (bảng `worklog_edit_example`, tối đa 50 mỗi người), ghi cùng transaction với bản ghi đã log của 096; không theo hạn 7 ngày của chat; xoá được từng ví dụ.
+- Rủi ro: few-shot làm AI chép giờ (chỉ chặn bằng prompt; code chặn hậu quả như 095/096); độ dài prompt tăng, độ trễ chưa đo.

@@ -127,5 +127,10 @@ Không có (088).
 - `PreviewLogBatch` đọc worklog đã có chỉ qua `ReadMyWorklogs.range` (khoảng ngày của dòng có ticket), sau khi đọc ticket thành công; 401 → `needs_reentry`, lỗi khác → `duplicateCheck: "unavailable"`, không chặn. `LoggedWorklogRepository.commentsOf` (chỉ của chính người đó, tối đa 200 id mỗi lần), chỉ hỏi id của worklog cùng ticket + ngày với một dòng. Khoảng ngày mà `range` từ chối (vd quá 31 ngày) hay ngoại lệ cũng là `unavailable`. `JiraGateway` không đổi.
 - Invariant: cảnh báo trùng không chặn dòng, không đổi `POST /log-batch`; comment của bản ghi đã log không ra HTTP; preview vẫn không chứa địa chỉ Jira.
 
+## Ví dụ sửa và few-shot (099, draft, spec `docs/features/099-learn-from-edits/spec.md`)
+- `AiOrigin.firstProposal?` (đề xuất đầu tiên, giữ qua các lần AI `update`); domain thuần `domain/edit-example.ts` (`changedFieldsOf`, `ruleMappingsCompatible`, `editExampleOf`, `examplesForPrompt`; `MAX_EDIT_EXAMPLES` 50, `PROMPT_EXAMPLES` 10, `PROMPT_MAX_EXAMPLE_CHARS` 20 000).
+- Port `EditExampleRepository` (bảng `worklog_edit_example`, migration `0027`), `RuleSetVersionReader` (adapter bọc `ReadRuleSetSnapshot.of`/`.latest`). `LogDraftBatch` ghi ví dụ cùng `UnitOfWork` với bản ghi đã log; `SendChatMessage` thêm `examples` vào prompt. Route `GET /edit-examples?ruleSetId=` (`read`), `DELETE /edit-examples/:id` (`self`).
+- Invariant: ví dụ chỉ của chính chủ; chỉ cùng bộ đang dùng và ánh xạ tương thích mới vào prompt; tối đa 50 mỗi người; không theo hạn chat; không ra ngoài người đó (không share/copy). Không event.
+
 ## Sẽ thêm (story sau)
 - 095b (đề xuất): màn xem luồng chat cũ (chỉ xem).
