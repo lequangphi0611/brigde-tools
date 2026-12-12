@@ -3,6 +3,8 @@ import type {
   BatchFailure,
   BatchOutcome,
   ChatMessageDto,
+  DuplicateDto,
+  DuplicateSource,
   JiraCheckDto,
   LogBatchPayload,
   LogBatchPreviewDto,
@@ -76,6 +78,26 @@ export interface LogLineView {
   readonly blocked: boolean;
   readonly blocks: ReadonlyArray<CodeView<LogBlock>>;
   readonly warnings: ReadonlyArray<CodeView<LogWarning>>;
+  /** 097 UI-1: một dòng chi tiết mỗi worklog đã có mà dòng có thể trùng (≤ 3, thứ tự server). */
+  readonly duplicates: readonly DuplicateView[];
+}
+
+/** Dòng chi tiết worklog đã có (097 UI-1, UI-5): `match` nối bằng một dấu cách theo thứ tự server. */
+export interface DuplicateView {
+  readonly worklogId: string;
+  readonly source: DuplicateSource;
+  readonly match: string;
+  readonly text: string;
+}
+
+/** Câu chi tiết của một worklog đã có (097 UI-4): giờ qua `formatWorklogDuration`. */
+export function duplicateView(d: DuplicateDto): DuplicateView {
+  return {
+    worklogId: d.worklogId,
+    source: d.source,
+    match: d.match.join(" "),
+    text: t.duplicate.detail(d.startTime, formatWorklogDuration(d.timeSpentSeconds), d.source, d.match.includes("description")),
+  };
 }
 
 export interface LogDayView {
@@ -105,6 +127,10 @@ export interface LogGroupView {
 
 export interface SelectionView {
   readonly summary: { readonly loggable: number; readonly blocked: number; readonly text: string; readonly sub: string };
+  /** 097 UI-2: k = dòng sẽ log của ngày đang chọn mang `possible_duplicate`; `text` = `null` khi k = 0. */
+  readonly duplicates: { readonly count: number; readonly text: string | null };
+  /** 097 UI-2: không kiểm được log trùng (theo `duplicateCheck`, không theo ngày đang chọn). */
+  readonly duplicateUnavailable: string | null;
   readonly days: readonly LogDayView[];
   readonly tickets: readonly LogTicketView[];
   readonly groups: readonly LogGroupView[];
@@ -126,6 +152,7 @@ function lineView(line: LogBatchPreviewDto["lines"][number]): LogLineView {
     blocked: line.blocks.length > 0,
     blocks: line.blocks.map((code) => ({ code, label: t.block[code] })),
     warnings: line.warnings.map((code) => ({ code, label: t.warning[code] })),
+    duplicates: line.duplicates.map(duplicateView),
   };
 }
 
@@ -138,6 +165,7 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
   const blocked = lines.length - loggable.length;
   const minutes = loggable.reduce((sum, l) => sum + (l.durationMinutes ?? 0), 0);
   const loggableDays = chosen.filter((d) => loggable.some((l) => l.date === d.date));
+  const duplicateCount = loggable.filter((l) => l.warnings.includes("possible_duplicate")).length;
 
   const byTicket = new Map<string, { summary: string | null; lines: number; minutes: number }>();
   for (const l of loggable) {
@@ -160,6 +188,8 @@ export function selectionView(preview: LogBatchPreviewDto, selection: DaySelecti
       text: n === 0 ? t.summaryNone : t.summary(n, minutesText(minutes), loggableDays.length),
       sub: blocked > 0 ? t.summaryBlocked(blocked) : t.summaryNoBlocked,
     },
+    duplicates: { count: duplicateCount, text: duplicateCount > 0 ? t.duplicate.summary(duplicateCount) : null },
+    duplicateUnavailable: preview.duplicateCheck === "unavailable" ? t.duplicate.unavailable : null,
     days: preview.days.map((d) => ({
       date: d.date,
       label: dayLabel(d.date),

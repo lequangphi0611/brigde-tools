@@ -195,6 +195,18 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
           {blocked ? <IconWarn /> : null}
           <span>{view.summary.sub}</span>
         </p>
+        {view.duplicates.text !== null ? (
+          <p className={`${styles.summarySub} ${styles.warning} t-meta`} data-testid="worklog-log-duplicate-summary" data-count={String(view.duplicates.count)}>
+            <IconWarn />
+            <span>{view.duplicates.text}</span>
+          </p>
+        ) : null}
+        {view.duplicateUnavailable !== null ? (
+          <p className={`${styles.summarySub} ${styles.warning} t-meta`} data-testid="worklog-log-duplicate-unavailable">
+            <IconWarn />
+            <span>{view.duplicateUnavailable}</span>
+          </p>
+        ) : null}
       </div>
 
       <fieldset className={styles.days}>
@@ -298,6 +310,22 @@ function SelectionBody({ view, summaryId, disabled, onToggle }: SelectionBodyPro
                           </StatusBadge>
                         ))}
                       </div>
+                    ) : null}
+                    {l.duplicates.length > 0 ? (
+                      <ul className={styles.dups}>
+                        {l.duplicates.map((d) => (
+                          <li
+                            key={d.worklogId}
+                            className={`${styles.muted} t-meta`}
+                            data-testid="worklog-log-duplicate"
+                            data-worklog-id={d.worklogId}
+                            data-source={d.source}
+                            data-match={d.match}
+                          >
+                            {d.text}
+                          </li>
+                        ))}
+                      </ul>
                     ) : null}
                   </li>
                 ))}

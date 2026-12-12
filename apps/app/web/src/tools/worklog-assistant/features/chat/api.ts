@@ -401,7 +401,21 @@ export async function saveDraftDay(date: string, payload: DraftDayPayload): Prom
 // ---- 096: xem trước và log lô lên Jira (`GET /log-batch/preview`, `POST /log-batch`, D-12) ----
 
 export type LogBlock = "future_date" | "ticket_missing" | "duration_missing" | "description_missing" | "reference_missing" | "ticket_not_found" | "ticket_forbidden";
-export type LogWarning = "outside_rules" | "ticket_from_ai_outside";
+export type LogWarning = "outside_rules" | "ticket_from_ai_outside" | "possible_duplicate";
+/** 097 D-4: tiêu chí khớp và nguồn của worklog đã có mà dòng có thể trùng. */
+export type DuplicateMatch = "duration" | "description";
+export type DuplicateSource = "tool" | "jira";
+export type DuplicateCheck = "checked" | "unavailable";
+
+/** Worklog đã có mà dòng nháp có thể trùng (097 D-4): không địa chỉ Jira, không comment. */
+export interface DuplicateDto {
+  readonly worklogId: string;
+  /** `HH:mm` giờ VN (server tính). */
+  readonly startTime: string;
+  readonly timeSpentSeconds: number;
+  readonly source: DuplicateSource;
+  readonly match: readonly DuplicateMatch[];
+}
 export type LogLineStatus = "logged" | "failed" | "uncertain" | "not_attempted";
 export type LogVerifyWarning = "check_day" | "check_author";
 export type LogLineErrorKind = "rejected" | "forbidden" | "not_found" | "unauthorized" | "unreachable" | "redirect" | "http" | "not_jira" | "storage";
@@ -418,6 +432,8 @@ export interface LogLineCheckDto {
   readonly issueSummary: string | null;
   readonly blocks: readonly LogBlock[];
   readonly warnings: readonly LogWarning[];
+  /** 097: luôn có, tối đa 3 mục, thứ tự server. */
+  readonly duplicates: readonly DuplicateDto[];
 }
 
 export interface LogPreviewDayDto {
@@ -436,6 +452,8 @@ export interface LogBatchPreviewDto {
   readonly loggableLines: number;
   readonly blockedLines: number;
   readonly maxLines: number;
+  /** 097: `unavailable` = không đọc được worklog đã có (không chặn). */
+  readonly duplicateCheck: DuplicateCheck;
 }
 
 /** Lỗi kiểm Jira (`jira_check_failed`, `identity_check_failed`): chỉ mã, không câu Jira. */
@@ -496,13 +514,27 @@ export type BatchOutcome = { readonly ok: true; readonly result: LogBatchResultD
 export const logBatchPreviewQueryKey = (dates: readonly string[]) => ["worklog-assistant", "log-batch-preview", dates.join(",")] as const;
 
 const BLOCKS: readonly string[] = ["future_date", "ticket_missing", "duration_missing", "description_missing", "reference_missing", "ticket_not_found", "ticket_forbidden"];
-const WARNINGS: readonly string[] = ["outside_rules", "ticket_from_ai_outside"];
+const WARNINGS: readonly string[] = ["outside_rules", "ticket_from_ai_outside", "possible_duplicate"];
+const DUPLICATE_MATCHES: readonly string[] = ["duration", "description"];
+const DUPLICATE_SOURCES: readonly string[] = ["tool", "jira"];
+const DUPLICATE_CHECKS: readonly string[] = ["checked", "unavailable"];
+const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const LINE_STATUSES: readonly string[] = ["logged", "failed", "uncertain", "not_attempted"];
 const VERIFY_WARNINGS: readonly string[] = ["check_day", "check_author"];
 const ERROR_KINDS: readonly string[] = ["rejected", "forbidden", "not_found", "unauthorized", "unreachable", "redirect", "http", "not_jira", "storage"];
 const STOPPED: readonly string[] = ["unauthorized", "unreachable", "uncertain", "deadline", "storage"];
 const isCount = (x: unknown): x is number => isInt(x) && x >= 0;
 const codesOf = <T extends string>(x: unknown, allowed: readonly string[]): T[] | null => parseList(x, (c) => (typeof c === "string" && allowed.includes(c) ? (c as T) : null));
+
+function parseDuplicate(x: unknown): DuplicateDto | null {
+  if (!isObject(x)) return null;
+  const { worklogId, startTime, timeSpentSeconds, source } = x;
+  if (typeof worklogId !== "string" || worklogId === "" || typeof startTime !== "string" || !HH_MM.test(startTime) || !isCount(timeSpentSeconds)) return null;
+  if (typeof source !== "string" || !DUPLICATE_SOURCES.includes(source)) return null;
+  const match = codesOf<DuplicateMatch>(x.match, DUPLICATE_MATCHES);
+  if (match === null || match.length === 0 || new Set(match).size !== match.length) return null;
+  return { worklogId, startTime, timeSpentSeconds, source: source as DuplicateSource, match };
+}
 
 function parseCheckLine(x: unknown): LogLineCheckDto | null {
   if (!isObject(x)) return null;
@@ -511,8 +543,9 @@ function parseCheckLine(x: unknown): LogLineCheckDto | null {
   if (typeof description !== "string" || !isSource(ticketSource) || !isStrOrNull(issueSummary)) return null;
   const blocks = codesOf<LogBlock>(x.blocks, BLOCKS);
   const warnings = codesOf<LogWarning>(x.warnings, WARNINGS);
-  if (blocks === null || warnings === null) return null;
-  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, blocks, warnings };
+  const duplicates = parseList(x.duplicates, parseDuplicate);
+  if (blocks === null || warnings === null || duplicates === null) return null;
+  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, blocks, warnings, duplicates };
 }
 
 function parsePreviewDay(x: unknown): LogPreviewDayDto | null {
@@ -525,13 +558,24 @@ function parsePreviewDay(x: unknown): LogPreviewDayDto | null {
 /** JSON thô của `GET /log-batch/preview` 200 → DTO; sai dạng → `null`. */
 export function parseLogBatchPreview(json: unknown): LogBatchPreviewDto | null {
   if (!isObject(json) || !isDay(json.today) || !isCount(json.loggableLines) || !isCount(json.blockedLines) || !isCount(json.maxLines)) return null;
+  const duplicateCheck = json.duplicateCheck;
+  if (typeof duplicateCheck !== "string" || !DUPLICATE_CHECKS.includes(duplicateCheck)) return null;
   const days = parseList(json.days, parsePreviewDay);
   const lines = parseList(json.lines, parseCheckLine);
   const tickets = parseList(json.tickets, (t) =>
     isObject(t) && typeof t.ticket === "string" && isStrOrNull(t.summary) && isCount(t.lines) && isCount(t.minutes) ? { ticket: t.ticket, summary: t.summary, lines: t.lines, minutes: t.minutes } : null,
   );
   if (days === null || lines === null || tickets === null) return null;
-  return { today: json.today, days, lines, tickets, loggableLines: json.loggableLines, blockedLines: json.blockedLines, maxLines: json.maxLines };
+  return {
+    today: json.today,
+    days,
+    lines,
+    tickets,
+    loggableLines: json.loggableLines,
+    blockedLines: json.blockedLines,
+    maxLines: json.maxLines,
+    duplicateCheck: duplicateCheck as DuplicateCheck,
+  };
 }
 
 function parseCheck(x: unknown): JiraCheckDto | null {

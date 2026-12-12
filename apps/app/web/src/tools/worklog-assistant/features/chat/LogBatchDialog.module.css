@@ -55,6 +55,8 @@
 .row { display: grid; grid-template-columns: 88px 64px minmax(0, 1fr); gap: var(--space-2); font-size: 14px; line-height: 20px; min-width: 0; }
 .description { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .codes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding-left: calc(88px + var(--space-2)); }
+/* 097 UI-1: dòng chi tiết worklog đã có, thụt theo cột ticket như .codes. */
+.dups { list-style: none; margin: 0; padding-left: calc(88px + var(--space-2)); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .note { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); padding-left: calc(88px + var(--space-2)); }
 .note svg { flex: none; margin-top: 3px; }
 .body > .note { padding-left: 0; }
@@ -62,5 +64,5 @@
 
 @media (max-width: 720px) {
   .row { grid-template-columns: 80px 56px minmax(0, 1fr); }
-  .codes, .note, .message { padding-left: calc(80px + var(--space-2)); }
+  .codes, .dups, .note, .message { padding-left: calc(80px + var(--space-2)); }
 }

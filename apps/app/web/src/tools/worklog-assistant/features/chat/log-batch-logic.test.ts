@@ -24,6 +24,7 @@ import {
   previewNoticeView,
   resultView,
   selectionView,
+  duplicateView,
 } from "./log-batch-logic.ts";
 
 const line = (entryId: number, date: string, logTicket: string | null, minutes: number | null, description: string, patch: Partial<LogLineCheckDto> = {}): LogLineCheckDto => ({
@@ -37,6 +38,7 @@ const line = (entryId: number, date: string, logTicket: string | null, minutes: 
   issueSummary: null,
   blocks: [],
   warnings: [],
+  duplicates: [],
   ...patch,
 });
 
@@ -57,6 +59,7 @@ const PREVIEW: LogBatchPreviewDto = {
   loggableLines: 3,
   blockedLines: 1,
   maxLines: 30,
+  duplicateCheck: "checked",
 };
 
 describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)", () => {
@@ -317,5 +320,67 @@ describe("sau lô và trạng thái hộp (096 AC-15, UI-2)", () => {
     expect(dialogPhase({ sending: false, batch: null, fetching: false, read: undefined })).toBe("checking");
     expect(dialogPhase({ sending: false, batch: null, fetching: false, read: ok })).toBe("ready");
     expect(dialogPhase({ sending: false, batch: null, fetching: false, read: { ok: false, failure: { error: "not_connected" } } })).toBe("error");
+  });
+});
+
+describe("097 cảnh báo log trùng (AC-7, UI-1…UI-5)", () => {
+  const dupJira = { worklogId: "30001", startTime: "09:00", timeSpentSeconds: 5400, source: "jira" as const, match: ["duration" as const] };
+  const dupTool = { worklogId: "700001", startTime: "09:00", timeSpentSeconds: 5400, source: "tool" as const, match: ["description" as const] };
+  const DUP: LogBatchPreviewDto = {
+    ...PREVIEW,
+    lines: [
+      line(3, "2026-12-10", "SM-1", 30, "c sao-mai/web#3", { warnings: ["possible_duplicate"], duplicates: [dupJira] }),
+      line(1, "2026-12-11", "SM-1", 90, "a", { warnings: ["possible_duplicate"], duplicates: [dupJira, dupTool] }),
+      line(2, "2026-12-11", "SM-2", 60, "Họp daily", { warnings: ["outside_rules", "possible_duplicate"], duplicates: [dupJira] }),
+      line(4, "2026-12-11", "SM-1", 30, "Review", { blocks: ["reference_missing"], warnings: ["possible_duplicate"], duplicates: [dupJira] }),
+    ],
+  };
+
+  it("copy chi tiết theo source/match và formatWorklogDuration; data-match nối bằng dấu cách", () => {
+    expect(duplicateView(dupJira)).toEqual({ worklogId: "30001", source: "jira", match: "duration", text: "Đã có trên Jira: 09:00 · 1h 30m · log ngoài tool" });
+    expect(duplicateView(dupTool)).toEqual({ worklogId: "700001", source: "tool", match: "description", text: "Đã có trên Jira: 09:00 · 1h 30m · tool đã log · cùng description" });
+    expect(duplicateView({ ...dupTool, timeSpentSeconds: 7200, match: ["duration", "description"] })).toMatchObject({ match: "duration description", text: "Đã có trên Jira: 09:00 · 2h · tool đã log · cùng description" });
+    expect(duplicateView({ ...dupJira, startTime: "10:00", timeSpentSeconds: 1800 }).text).toBe("Đã có trên Jira: 10:00 · 30m · log ngoài tool");
+  });
+
+  it("nhãn possible_duplicate đứng sau cảnh báo 096; dòng bị chặn vẫn có nhãn + chi tiết", () => {
+    const v = selectionView(DUP, {});
+    const [l1, l2, l4] = v.groups[1]!.lines;
+    expect(l1!.duplicates.map((d) => d.worklogId)).toEqual(["30001", "700001"]);
+    expect(l2!.warnings).toEqual([
+      { code: "outside_rules", label: "Ngoài bộ rule" },
+      { code: "possible_duplicate", label: "Có thể trùng worklog đã có" },
+    ]);
+    expect(l4).toMatchObject({ blocked: true, warnings: [{ code: "possible_duplicate" }], duplicates: [{ worklogId: "30001" }] });
+  });
+
+  it("selectionView đếm k theo dòng sẽ log của ngày đang chọn; k = 0 → không câu; không đổi tóm tắt/nút 096", () => {
+    const all = selectionView(DUP, {});
+    expect(all.duplicates).toEqual({ count: 3, text: "3 dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log." });
+    expect(all.confirmLabel).toBe("Log 3 dòng lên Jira");
+    expect(all.duplicateUnavailable).toBeNull();
+    expect(selectionView(DUP, { "2026-12-11": false }).duplicates).toEqual({ count: 1, text: "1 dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log." });
+    expect(selectionView(DUP, { "2026-12-10": false, "2026-12-11": false }).duplicates).toEqual({ count: 0, text: null });
+    expect(selectionView(PREVIEW, {}).duplicates).toEqual({ count: 0, text: null });
+  });
+
+  it("duplicateCheck unavailable → câu không kiểm được, kể cả khi không chọn ngày nào", () => {
+    const text = 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.';
+    expect(selectionView({ ...PREVIEW, duplicateCheck: "unavailable" }, {}).duplicateUnavailable).toBe(text);
+    expect(selectionView({ ...PREVIEW, duplicateCheck: "unavailable" }, { "2026-12-10": false, "2026-12-11": false }).duplicateUnavailable).toBe(text);
+  });
+
+  it("parse: nhận duplicates/duplicateCheck; từ chối source, match, startTime, duplicateCheck lạ hay thiếu trường", () => {
+    expect(previewReadOf({ status: 200, json: DUP })).toEqual({ ok: true, preview: DUP });
+    const bad = (patch: Record<string, unknown>) => previewReadOf({ status: 200, json: { ...DUP, lines: [{ ...DUP.lines[0], duplicates: [{ ...dupJira, ...patch }] }] } });
+    for (const patch of [{ source: "lạ" }, { match: ["lạ"] }, { match: [] }, { match: ["duration", "duration"] }, { startTime: "9:00" }, { worklogId: 1 }, { timeSpentSeconds: -1 }]) {
+      expect(bad(patch), JSON.stringify(patch)).toEqual({ ok: false, failure: { error: "app_error" } });
+    }
+    const { duplicates: _d, ...noDuplicates } = DUP.lines[0]!;
+    expect(previewReadOf({ status: 200, json: { ...DUP, lines: [noDuplicates] } })).toEqual({ ok: false, failure: { error: "app_error" } });
+    expect(previewReadOf({ status: 200, json: { ...DUP, lines: [{ ...DUP.lines[0], warnings: ["lạ"] }] } })).toEqual({ ok: false, failure: { error: "app_error" } });
+    expect(previewReadOf({ status: 200, json: { ...DUP, duplicateCheck: "lạ" } })).toEqual({ ok: false, failure: { error: "app_error" } });
+    const { duplicateCheck: _c, ...noCheck } = DUP;
+    expect(previewReadOf({ status: 200, json: noCheck })).toEqual({ ok: false, failure: { error: "app_error" } });
   });
 });

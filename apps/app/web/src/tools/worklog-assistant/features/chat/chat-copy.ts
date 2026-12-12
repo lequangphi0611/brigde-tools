@@ -188,7 +188,7 @@ export const copy = {
   logBatch: {
     title: "Log lên Jira",
     titleDone: "Kết quả log lên Jira",
-    checking: "Đang kiểm nháp và ticket trên Jira… Có thể mất tới 30 giây.",
+    checking: "Đang kiểm nháp, ticket và worklog đã có trên Jira… Có thể mất tới 1 phút.",
     summary: (n: number, duration: string, days: number) => `Sẽ log ${n} dòng · ${duration}${days > 1 ? ` trong ${days} ngày` : ""}`,
     summaryNone: "Chưa có dòng nào để log",
     summaryBlocked: (k: number) => `${k} dòng bị chặn: ở lại nháp để sửa.`,
@@ -210,7 +210,14 @@ export const copy = {
       ticket_not_found: "Jira không thấy ticket",
       ticket_forbidden: "Không xem được ticket trên Jira",
     },
-    warning: { outside_rules: "Ngoài bộ rule", ticket_from_ai_outside: "Ticket do AI chọn" },
+    warning: { outside_rules: "Ngoài bộ rule", ticket_from_ai_outside: "Ticket do AI chọn", possible_duplicate: "Có thể trùng worklog đã có" },
+    /** 097 UI-4: cảnh báo log trùng. */
+    duplicate: {
+      detail: (startTime: string, duration: string, source: "tool" | "jira", sameDescription: boolean) =>
+        `Đã có trên Jira: ${startTime} · ${duration} · ${source === "tool" ? "tool đã log" : "log ngoài tool"}${sameDescription ? " · cùng description" : ""}`,
+      summary: (k: number) => `${k} dòng có thể trùng worklog đã có trên Jira: xem lại trước khi log.`,
+      unavailable: 'Không kiểm được log trùng lúc này: xem khối "Đã log trên Jira" của từng ngày trước khi log.',
+    },
     irreversible: "Ghi lên Jira không hoàn tác được trong tool. Jira có thể gửi email cho người theo dõi ticket.",
     confirm: (n: number) => `Log ${n} dòng lên Jira`,
     cancel: "Huỷ",
