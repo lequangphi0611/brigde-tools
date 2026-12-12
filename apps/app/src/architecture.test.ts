@@ -372,6 +372,34 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(src).toMatch(/readMyWorklogs\.range\(/);
     expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(/);
   });
+
+  // ---- 093 (ADR-0045): context Logging Rules ----
+  const RULES = `${TOOL}/contexts/logging-rules`;
+  const WORKLOG = `${TOOL}/contexts/worklog`;
+
+  it("L17 (093 AC-13) logging-rules và worklog (code không phải test) không import nhau", () => {
+    expect(files.filter((p) => inDir(p, RULES)).length).toBeGreaterThan(5);
+    const bad = edges.filter((e) => !isTest(e.from) && ((inDir(e.from, RULES) && inDir(e.to, WORKLOG)) || (inDir(e.from, WORKLOG) && inDir(e.to, RULES))));
+    expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L17 (093 AC-13) logging-rules (kể cả test) không import cổng Jira, không nhắc tới JiraGateway (093 không gọi Jira)", () => {
+    const rulesFiles = files.filter((p) => inDir(p, RULES));
+    expect(edges.filter((e) => inDir(e.from, RULES) && (e.to === PORT || inDir(e.to, `${TOOL}/shared/ports`))).map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+    expect(rulesFiles.filter((p) => /\bJiraGateway\b/.test(read(p)))).toEqual([]);
+  });
+
+  it("L17 (093 AC-13) RuleSetRepository chỉ khai báo ở application của Logging Rules; chỉ cài bởi SqliteRuleSetRepository ở infrastructure của Logging Rules; chỉ composition root dựng", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+RuleSetRepository\b|type\s+RuleSetRepository\s*=|class\s+RuleSetRepository\b)/.test(read(p)));
+    expect(declared).toEqual([`${RULES}/application/rule-set-repository.port.ts`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bRuleSetRepository\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${RULES}/infrastructure/sqlite-rule-set-repository.ts: SqliteRuleSetRepository`]);
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+SqliteRuleSetRepository\s*\(/.test(read(p)));
+    expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
+  });
 });
 
 describe("luật bộ chọn engine của job dịch (071)", () => {

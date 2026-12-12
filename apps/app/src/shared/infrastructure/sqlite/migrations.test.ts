@@ -478,3 +478,39 @@ describe("092 migration 0022 worklog-reminder-time (AC-15)", () => {
     db.close();
   });
 });
+
+describe("093 migration 0023 logging-rule-set (AC-12)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0023-logging-rule-set", () => {
+    expect(all.find((m) => m.number === 23)?.name).toBe("0023-logging-rule-set");
+  });
+
+  it("nâng cấp từ 22: tạo hai bảng rỗng, user_version = 23, dữ liệu 0020–0022 giữ nguyên; một bộ mỗi người, ID không dùng lại, phiên bản (bộ, số) duy nhất, số > 0, bộ phải tồn tại", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(22));
+    db.raw.prepare("INSERT INTO worklog_day_off (user_id, day, created_at) VALUES (7, '2026-12-03', 't')").run();
+    db.raw.prepare("INSERT INTO worklog_reminder_time (user_id, time, created_at) VALUES (7, '09:00', 't')").run();
+    const before = ["worklog_day_off", "worklog_reminder_time"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(23))).toEqual([23]);
+    expect(db.schemaVersion()).toBe(23);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM logging_rule_set").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM logging_rule_set_version").get()).toEqual({ n: 0 });
+    expect(["worklog_day_off", "worklog_reminder_time"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+
+    const insertSet = db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, created_at) VALUES (?, 't')");
+    const first = Number(insertSet.run(7).lastInsertRowid);
+    expect(() => insertSet.run(7)).toThrow();
+    expect(() => insertSet.run(0)).toThrow();
+    const insertVersion = db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, ?, '{\"rows\":[]}', 't')");
+    insertVersion.run(first, 1);
+    expect(() => insertVersion.run(first, 1)).toThrow();
+    expect(() => insertVersion.run(first, 0)).toThrow();
+    expect(() => insertVersion.run(first + 100, 1)).toThrow();
+    db.raw.prepare("DELETE FROM logging_rule_set_version").run();
+    db.raw.prepare("DELETE FROM logging_rule_set").run();
+    expect(Number(insertSet.run(7).lastInsertRowid)).toBe(first + 1);
+    db.close();
+  });
+});
