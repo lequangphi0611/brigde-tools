@@ -1,6 +1,6 @@
 # 098 — Cải thiện instruction bằng AI (chỉ đề xuất)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Logging Rules** (`tools/worklog-assistant/contexts/logging-rules`: hàm thuần cho prompt và đầu ra AI, use case xem lại instruction, port gọi AI mới của Logging Rules). Gọi AI bằng key cá nhân (073) qua adapter ở composition root, theo mẫu của 095 (ADR-0046). **Không migration, không đổi** `SaveRuleSet`, hợp đồng `/rules` và `/rule-sets*` của 093/094, Worklog, `packages/*`, Kho bí mật AI. Web: mở rộng ô Instruction trên trang `/worklog-assistant/rules` (094)
 - Cần UI: **có**: nút icon cạnh ô Instruction + hộp thoại kết quả (danh sách vấn đề, so sánh cũ/mới, Dùng / sửa / Bỏ). Mục UI để trống chờ designer (yêu cầu ở D-9)
@@ -328,3 +328,5 @@ _(Chờ GATE 2. Designer 2026-12-12.)_
 | GATE 2 | 2026-12-12 | orchestrator duyệt theo quyền uỷ: nhận cả 13 điểm làm rõ (gồm cỡ Dialog 960px, Tooltip bên phải, IconSparkle). |
 | 3 Khoá hành vi | 2026-12-12 | e2e-writer: `e2e/specs/098-instruction-ai-improve.spec.ts`, 6 test (AC-1…AC-6; còn lại là unit); dùng chung hàng đợi AI giả, không đổi harness. Orchestrator chạy `pnpm e2e:lock` (GATE 3, quyền uỷ campaign). |
 | 4 Implement | 2026-12-12 | implementer: server (domain `instruction-review.ts`, `ReviewInstruction`, port `InstructionReviewAi`, adapter + provider riêng 90 s ở composition root với hàm chung `callWithPersonalKey`, route `POST /rules/instruction-review`), web (nút trong `InstructionBlock`, `InstructionReviewDialog`, `review-logic.ts`, `use_proposal`/`review_invalid`/`review_passed` trong `rulesReducer`; `Dialog` `size="xl"`/`busy`, `Tooltip` `side="right"`, `IconSparkle` chỉ-thêm), docs (hướng dẫn tool, testing-harness, operations, UL, `logging-rules.md`, ADR-0045/0046 "Bổ sung 098"). Unit AC-7…AC-11 xanh; e2e chưa chạy ở môi trường implement (không có trình duyệt). |
+| 5 Verify | 2026-12-12 | Local: typecheck, 5660 unit test, `e2e:lock:check` (50 file), build đều qua. CI 51e1ddb: 3 e2e đỏ (AC-1, AC-2, AC-5: ô đề xuất trống vì thân hộp mount lúc đang chờ và giữ giá trị đầu); sửa ở 3ee06ca (khoá thân theo lần gửi + trạng thái); CI 3ee06ca xanh, 499 e2e passed |
+| 6 Review | 2026-12-12 | reviewer: APPROVE, không must-fix; nhận các thay đổi thêm (`callWithPersonalKey` dùng chung, luật L17 cho dòng REVIEW, `Dialog busy`/`size="xl"`, `review_passed`). Đã sửa ở 3ee06ca: CLAUDE.md server (dòng log REVIEW của Logging Rules) và web (`Dialog`, `Tooltip`, `IconButton`). Để lại (nit): dạng log `failed=error` khi port ném lỗi chưa ghi ở ADR-0045 |

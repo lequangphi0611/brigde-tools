@@ -22,8 +22,8 @@
 | 11 | 101 hỏi đáp trong chat | /feature | ✅ | a76b532 |
 | 12 | 096 kiểm, xác nhận, log hàng loạt (ghi Jira "cần kiểm chứng", chưa có 086) | /feature | ✅ | b96965d |
 | 13 | 097 cảnh báo log trùng | /feature | ✅ | c5e15d4 |
-| 14 | 098 cải thiện instruction bằng AI | /feature | đang làm | |
-| 15 | 099 học từ lần sửa | /feature | chờ | |
+| 14 | 098 cải thiện instruction bằng AI | /feature | ✅ | 3ee06ca |
+| 15 | 099 học từ lần sửa | /feature | đang làm | |
 | 16 | 100 share/copy bộ rule | /feature | chờ | |
 | 17 | 093b kiểm ticket qua Jira khi lưu | /feature | chờ | |
 | – | 086 `jira-check` phần ghi thử | – | user tự đo trên Jira công ty (danh sách kiểm trong báo cáo cuối); 096 làm trước theo API chuẩn | |
@@ -54,6 +54,7 @@
 - 096: chọn mặc định 9 câu hỏi mở (dòng log vào ticket theo loại việc không cần tham chiếu; không gửi `workRef`, `adjustEstimate`; `started` từ 09:00 cộng dồn, tối đa 16:00; ≤30 dòng/lô, lô ≤120 giây; bản ghi đã log giữ vô hạn). Ghi Jira theo API chuẩn, **chưa kiểm chứng trên Jira công ty**.
 - CI: e2e 089 AC-17 chập chờn một lần (`response.text: Test ended`, spec đã khoá, không liên quan story đang làm); chưa sửa.
 - 097: chọn mặc định 6 câu hỏi mở (lệch tới 15 phút hoặc cùng description, chỉ so description với worklog tool đã log; không chặn; lỗi đọc Jira chỉ báo).
+- 098: chọn mặc định 7 câu hỏi mở (AI xem nội dung form chưa lưu; "Dùng" chỉ đưa vào ô, "Lưu" mới tạo phiên bản; instruction trống thì nút tắt; 90 giây, không thử lại).
 
 ## Việc user phải làm tay
 - 096 (thứ Hai, trước khi dùng thật): làm theo bảng kiểm "Lần đầu dùng với Jira thật" trong hướng dẫn tool: log **một dòng 15–30 phút**, xem trên Jira đúng ngày, giờ bắt đầu 09:00, đúng tác giả, tổng trong tool khớp. Sai thì xoá tay worklog đó trên Jira và báo lại.
