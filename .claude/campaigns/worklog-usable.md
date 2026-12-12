@@ -13,8 +13,8 @@
 | 3 | 089 kết nối Jira bằng PAT + liên kết định danh | /feature | ✅ | b48086d |
 | 4 | 090 worklog của tôi theo ngày | /feature | ✅ | eb608d4 |
 | 5 | 091 lịch tuần/tháng, ngày nghỉ | /feature | ✅ | 7e0b632 |
-| 6 | 092 nhắc: badge, tiêu đề tab, banner | /feature | đang làm | |
-| 7 | 093 bộ rule: bảng ánh xạ, mẫu, phiên bản | /feature | chờ | |
+| 6 | 092 nhắc: badge, tiêu đề tab, banner | /feature | ✅ | 4d03234 |
+| 7 | 093 bộ rule: bảng ánh xạ, mẫu, phiên bản | /feature | đang làm | |
 | 8 | 094 bộ rule: instruction, nhiều bộ | /feature | chờ | |
 | 9 | 073 key member trên trang Tài khoản (spec draft f0eafab) | /feature resume | chờ | |
 | – | 085 `jira-check` phần đọc | – | bỏ (tool tự làm phép thử ở 089/090) | |
@@ -32,6 +32,7 @@
 - 090: chọn mặc định 16 câu hỏi mở (JQL `worklogAuthor = currentUser()` cửa sổ ±1 ngày + đọc worklog từng ticket, lọc bằng code; ngày theo giờ VN cố định; không cache; không tổng một phần). Thêm mục sidebar "Worklog theo ngày" nên khoá lại danh sách nav ở 088 AC-1. Link ticket làm lộ địa chỉ Jira cho người đã kết nối (đổi quyết định 088/089).
 - 091: chọn mặc định 15 câu hỏi mở (ngày nghỉ mỗi người tự đánh dấu, kể cả ngày lễ, không có danh sách lễ chung; hôm nay không tính thiếu; ngưỡng 7h cố định; một lần đọc Jira mỗi kỳ, tháng quá lớn → gợi ý xem theo tuần). Lối vào lịch là link "Xem lịch" trên trang ngày, không thêm mục sidebar. GATE 2: canvas https://claude.ai/artifact/1Y4iSRqg4e4Hwd52y3Wss2; 422 của lịch mang thêm `today`, `maxDate`.
 - 092: chọn mặc định 15 câu hỏi mở (server đếm ngày thiếu theo người, giữ trong bộ nhớ, đọc Jira chạy nền tối đa 2 lần mỗi người mỗi 30 phút; đếm từ ngày kết nối Jira nhưng không trước ngày 1 tháng trước, tới hôm qua; đọc lỗi thì không hiện badge; không có giờ nhắc mặc định, mỗi người tự đặt tối đa 5 mốc; Web Notification chỉ khi origin an toàn và người dùng bấm xin quyền).
+- 092 (review, để lại): khoá localStorage của "đã đóng banner" và "đã báo" là theo trình duyệt, không theo người; hai người dùng chung một trình duyệt thì người sau có thể không thấy banner người trước đã đóng.
 - 073: làm 073 trước khi mở "cổng duyệt M2a" của epic (radio API chạy thật […] ngày) theo lời user 2026-12-11 "đưa các story tiền đề vào chiến dịch".
 
 ## Việc user phải làm tay
