@@ -99,10 +99,10 @@ src/
 | `Notice` | hộp thông báo trong trang (`default` / `error` / `warning` / `success`), có `title`, `actions` |
 | `Button` | nút `primary` / `secondary` / `ghost`, mặc định `type="button"` |
 | `IconLink` | như `IconButton` nhưng là `<a href>` (điều hướng), vd. "Mở trang đầy đủ" của panel. Ngoại lệ quy tắc hai lần: mới một nơi dùng, giữ ở `shared/ui` vì cùng họ `IconButton` (designer yêu cầu) |
-| `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy` |
+| `IconButton` | nút vuông chỉ có icon, `label` làm tên truy cập + tooltip, `busy` → `disabled` + `aria-busy`; `tooltipSide` (mặc định như cũ) đặt phía tooltip |
 | `MenuButton` (+ `MenuItem`, `MenuSeparator`, `menuItemClass`, logic phím thuần `menu-keys.ts`) | nút ⋯ + menu WAI-ARIA (`role="menu"`, mục `menuitem`), nằm ngay cạnh nút trong DOM, mở bên trái nút (không che nút hàng dưới) và lật lên khi thiếu chỗ; Escape trả focus nút, bấm ra ngoài đóng; trạng thái mở do cha giữ (mỗi lúc một menu). Dùng ở màn Thành viên (063) |
-| `Dialog` | hộp thoại modal bằng `<dialog>` + `showModal()`: có mặt trong DOM = đang mở, bấm nền không đóng, Escape gọi `onDismiss` (hoặc `dismissible={false}`: không đóng, tự mở lại nếu Chrome vẫn đóng ở Escape lần hai). **Khác `IssuePanel`** (portal + `#root` `inert`): hộp nằm tại chỗ cha đặt (vd. trong `member-row`) để locator theo hàng hoạt động và không cần quản `inert` thủ công; top layer lo hiện trên cùng và chặn phần còn lại. Cha tự trả focus khi đóng. Nền phủ `--scrim`. Mang `role="dialog"` tường minh (089). Nhận thuộc tính `data-*` và đặt lên chính `<dialog>` cạnh `data-testid` (vd. `data-kind`) |
-| `Tooltip` | chú thích hiện khi hover và focus, bọc một phần tử tương tác |
+| `Dialog` | hộp thoại modal bằng `<dialog>` + `showModal()`: có mặt trong DOM = đang mở, bấm nền không đóng, Escape gọi `onDismiss` (hoặc `dismissible={false}`: không đóng, tự mở lại nếu Chrome vẫn đóng ở Escape lần hai). **Khác `IssuePanel`** (portal + `#root` `inert`): hộp nằm tại chỗ cha đặt (vd. trong `member-row`) để locator theo hàng hoạt động và không cần quản `inert` thủ công; top layer lo hiện trên cùng và chặn phần còn lại. Cha tự trả focus khi đóng. Nền phủ `--scrim`. Mang `role="dialog"` tường minh (089). Nhận thuộc tính `data-*` và đặt lên chính `<dialog>` cạnh `data-testid` (vd. `data-kind`); `size="xl"` (960px, 098) và `busy` (`aria-busy`) là tuỳ chọn thêm, mặc định như cũ |
+| `Tooltip` | chú thích hiện khi hover và focus, bọc một phần tử tương tác; `side` chọn phía (mặc định như cũ) |
 | `StatusBadge` | nhãn trạng thái `translating` / `failed` / `neutral`, luôn có chữ |
 | `JaTag` | nhãn "JA" cho bản gốc tiếng Nhật |
 | `Markdown` | **cách duy nhất** render markdown không tin cậy (sanitize, ADR-0014) |

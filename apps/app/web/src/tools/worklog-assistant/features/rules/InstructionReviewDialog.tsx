@@ -73,7 +73,8 @@ export function InstructionReviewDialog(p: InstructionReviewDialogProps) {
         <p id={descId} className={`${styles.muted} t-body`}>
           {view.description}
         </p>
-        <ReviewBody key={p.seq} view={view} dirty={p.dirty} idBase={id} onCancel={p.onCancel} onClose={p.onClose} onRetry={p.onRetry} onUse={p.onUse} />
+        {/* Khoá theo lần gửi + trạng thái: thân "result" phải mount mới để ô đề xuất lấy bản viết lại (useState chỉ đọc giá trị đầu). */}
+        <ReviewBody key={`${p.seq}-${view.state}`} view={view} dirty={p.dirty} idBase={id} onCancel={p.onCancel} onClose={p.onClose} onRetry={p.onRetry} onUse={p.onUse} />
       </div>
     </Dialog>
   );
