@@ -1,6 +1,6 @@
 # ADR-0044: Cổng Jira Server/DC cho worklog-assistant: ACL qua REST v2, tập endpoint cố định, khoá origin
 
-- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091); mục "Bổ sung 092" Proposed (2026-12-12, chờ GATE 1 của 092)
+- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091); mục "Bổ sung 092" Accepted (2026-12-12, implement 092)
 - Ngày: 2026-12-11
 - Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, đọc theo kỳ lịch), 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, đếm ngày thiếu cho lời nhắc), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
 
@@ -141,7 +141,7 @@ Nguồn: spec 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, D-2, D
 - Web: như 090, query lịch **tắt** (`enabled: false`, `gcTime: 0`) và đọc bằng `refetch` mỗi khi đổi kỳ, nên luồng đẩy 052 và focus/reconnect không gây thêm lần đọc Jira. Sau khi bấm Nghỉ/Bỏ nghỉ, web **vá cache** bằng `setQueryData` (áp lại luật "nghỉ thắng mọi trạng thái trừ T7/CN" trên `baseStatus` server trả) thay vì `invalidateQueries`, vì làm mới sẽ là một lần đọc tháng từ Jira (D-3). Không thêm mục nav: mục "Worklog theo ngày" sáng cả ở `/worklog-assistant/calendar` (`activeOn`); trang ngày có link "Xem lịch".
 - Chưa kiểm trên Jira công ty: các mục "Cần kiểm chứng" của "Bổ sung 091" (spec 091, câu hỏi 15).
 
-## Bổ sung 092 (Proposed)
+## Bổ sung 092 (Accepted)
 Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1, D-3, D-4, D-9, D-11). Không đổi port `JiraGateway`, endpoint hay giới hạn của "Bổ sung 090"; trang ngày và lịch vẫn đọc Jira mỗi lần (không cache).
 
 **Bối cảnh thêm.** Badge nhắc nằm trên mọi trang, mọi tab, và đếm ngày thiếu trong `[max(ngày liên kết, ngày 1 tháng trước), hôm qua]` (roadmap GATE 3): tới ~61 ngày lịch, tức **hai** `ReadMyWorklogs.range` (mỗi lần tới 251 request, 30 giây). Luồng 052 tải lại mọi query đang bật mỗi lần nối lại, poll dự phòng 30–60 giây. GZ3 chưa đo.
@@ -166,6 +166,15 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 - Người vượt 50 ticket ứng viên trong một tháng không có badge (không đường thoát theo tuần như lịch).
 - Trạng thái trong bộ nhớ chỉ đúng với một tiến trình app (đúng với khoá một phiên bản chạy hiện có).
 - **Cần kiểm chứng** sau deploy (spec 092, Câu hỏi 15): `result`, `reads`, `ms`, `days` của `REMINDER_COUNT`; badge khớp số "ngày thiếu" của lịch hai tháng. `too_many_issues` hay `ms` > ~20 000 thường xuyên → `/roadmap replan`.
+
+## Ghi nhận khi triển khai (092)
+- Đúng quyết định: `ShortDayTracker` (`tools/worklog-assistant/contexts/worklog/application/short-day-tracker.ts`) đọc Jira chỉ qua `readMyWorklogs.range(` (L17), tuần tự tối đa hai khoảng; `ReadWorklogReminder`/`SetReminderTimes` (`application/worklog-reminder.ts`) không bao giờ chờ Jira. Port `JiraGateway` không đổi. `ReadMyWorklogs` thêm phụ thuộc tuỳ chọn `onDayTotals(credential, today, days)` (gọi sau lần đọc `day`/`range` thành công, không bao giờ làm hỏng lần đọc); `JiraCredentials.forUser` trả thêm `link.linkedAt`. Bảng `worklog_reminder_time` (migration `0022-worklog-reminder-time.sql`), port `ReminderTimeRepository` (L17: chỉ khai ở application của Worklog, chỉ `SqliteReminderTimeRepository` cài, chỉ composition root dựng).
+- Cửa sổ rỗng (liên kết hôm nay) vẫn tính **một lần làm mới đã xong** không gọi Jira, ghi `REMINDER_COUNT result=empty reads=0` và tăng `refreshes` của harness (sửa D-3 ở GATE 3 cho khớp AC-2 và D-9); lần `GET` đầu đã trả `ok` với 0.
+- Lần làm mới bị bỏ (credential đổi, hoặc đồng hồ lùi trong lúc chạy): không ghi bản đếm, không dòng `REMINDER_COUNT`; vẫn tính vào `refreshes` và vẫn phát tín hiệu để tab đọc lại. Lỗi bất ngờ trong lần làm mới → `error` với `kind: "unreachable"`, không ném ra ngoài.
+- `PUT /reminder/times`: phần tử không phải chuỗi trả `400 invalid_time` kèm vị trí (D-6 gõ `times` là `string[]`, AC-13 liệt kê lỗi theo phần tử); chỉ hình dạng ngoài sai (khoá lạ, `times` không phải mảng, JSON hỏng) mới là `invalid_input`. Thứ tự kiểm: sai dạng → trùng → quá 5. Lưu lỗi thì danh sách giữ nguyên.
+- Chủ đề `worklog-assistant.reminder` đăng ký ở `createPushHub`; mọi route `self`/`write` 2xx của tool phát chủ đề này tới người gọi, gồm cả `PUT /connection` và `PUT`/`DELETE /days-off/:date` của 091 (badge mọi tab của người đó cập nhật; query lịch vẫn tắt nên không đọc lại Jira). Web (`features/reminder/`): query nhắc bật, tải lại theo chủ đề, focus, nối lại luồng và poll 60 giây kể cả khi tab ẩn; endpoint chỉ đọc bộ nhớ nên các lần tải lại đó không làm server đọc thêm Jira. Lịch 091 invalidate query nhắc sau khi lưu Nghỉ/Bỏ nghỉ.
+- Harness (nhánh fake): `POST`/`GET /__test__/worklog-assistant/reminder` (`autoRefresh`, `refreshes`); `/reset` tắt tự đếm, gọi `forgetAll()` (lần đang chạy dở bỏ kết quả) và làm rỗng `worklog_reminder_time`. Test app-level "reset trong lúc đang làm mới" bỏ vì fake trong tiến trình xong quá nhanh để xen vào; unit `ShortDayTracker.forgetAll` khoá hành vi đó.
+- e2e 092 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI. Chưa kiểm trên Jira công ty: các mục "Cần kiểm chứng" ở trên (spec 092, Câu hỏi 15).
 
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").

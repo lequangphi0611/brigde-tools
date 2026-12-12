@@ -1,6 +1,6 @@
 # ADR-0017: Shell nhiều tool cho web: tool registry, TanStack Router + Query, cấu trúc `tools/*/features`, quyền read/write theo route
 
-- Trạng thái: Accepted (2026-12-02, user duyệt; triển khai trong cùng PR, trước 011); mục "Bổ sung 092" Proposed (2026-12-12, chờ GATE 1 của 092)
+- Trạng thái: Accepted (2026-12-02, user duyệt; triển khai trong cùng PR, trước 011); mục "Bổ sung 092" Accepted (2026-12-12, implement 092)
 - Ngày: 2026-12-02
 - Liên quan: ADR-0013 (read model `queries/`), ADR-0014 (markdown không tin cậy, CSP, kiểm Host, định hướng auth), ADR-0005 (toast mở `/issues/<id>`), story 008 (app shell "Bridge Tools"), 011, 009, 022, 013, 010, 006b
 - Quy ước viết code đi kèm: `apps/app/web/CLAUDE.md` (web), `apps/app/src/CLAUDE.md` (backend)
@@ -98,7 +98,7 @@ apps/app/web/src/
 - Chuông chưa đọc (006b): `ToolDefinition.bell?: ToolBell` (`shared/router/tool-definition.ts`), với `useBell()` (trả `Polled<BellData>`, `BellData` = số + mục đã dựng sẵn link/nhãn + `asOf`) và `useMarkAllRead()`. Shell (`app/shell/Bell.tsx`) chỉ vẽ: huy hiệu, dropdown nổi dạng disclosure (Esc / bấm ngoài / đổi route thì đóng), không import tool. Hook dữ liệu ở `tools/translator/features/unread`; Inbox và trang issue dùng các mutation đánh dấu qua `features/unread/index.ts`. Số chưa đọc chỉ ở chuông, không dùng `ToolNavItem.useBadge` (huy hiệu đó là cảnh báo). Sau mọi lệnh đánh dấu: `invalidateQueries` chuông, Inbox, trang issue.
 - Primitive mới ở `shared/ui` (006b): `Tooltip` (hiện khi hover và focus, vẽ từ `data-tooltip`, không dùng `title`), `IconButton` (nút vuông chỉ có icon, `aria-label` = tooltip), `Button variant="ghost"`, `IconBell`, `IconUnreadDot`; `shared/lib/bell-count-label.ts` (`bellCountLabel`).
 
-## Bổ sung 092 (Proposed)
+## Bổ sung 092 (Accepted)
 Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-8, D-10). Worklog Assistant cần nhắc ở **mọi trang** của app (không chỉ trang của tool): banner tới giờ, tiêu đề tab, Web Notification. Shell chưa có chỗ cho tool vẽ trong vùng nội dung hay chạy hiệu ứng toàn trang; `sidebarHeader` và `bell` chỉ vẽ cho tool đầu tiên có trường đó.
 
 **Quyết định.**
@@ -107,6 +107,12 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-8,
 3. Shell không biết nội dung banner hay luật nhắc; tool không import `app/`. Badge ngày thiếu dùng `ToolNavItem.useBadge` có sẵn (không đổi `NavBadge`).
 
 **Hệ quả.** Tool khác có thể dùng cùng điểm mở rộng cho thông báo toàn app; nhiều tool cùng vẽ banner thì xếp theo thứ tự registry. Hiệu ứng tiêu đề tab của nhiều tool có thể giẫm nhau: hôm nay chỉ worklog-assistant dùng (ghi chú khi có tool thứ hai).
+
+## Ghi nhận khi triển khai (092)
+- `ToolDefinition.banner?: ComponentType` (`shared/router/tool-definition.ts`). `AppShell` vẽ `<ToolBanners />` giữa `Sidebar` và `Outlet`; danh sách do `bannerTools(tools, session)` (`app/identity/tool-access.ts`, có test): tool hiển thị có `banner`, **chỉ khi phiên đã biết** (khác `visibleTools` vốn fail open), để người không thấy tool không gửi request nào tới API của tool đó (e2e 092 AC-10).
+- Quyết định 2 ("không đổi grid") làm theo đề xuất của designer đã duyệt ở GATE 2: DOM không đổi khi banner trả `null`, nhưng `.shell` (`app/shell/AppShell.module.css`) nay có hai hàng `auto 1fr` (< 900px: `auto auto 1fr`), con đầu (sidebar) chiếm cả hai hàng (< 900px: hàng 1), con khác `main` (banner) ở hàng đầu của cột nội dung, `main` của trang ở hàng cuối. Không banner thì hàng banner cao 0 và layout như trước (049 không đổi). Banner nằm trên thanh trên của trang, không dính.
+- Worklog Assistant: `WorklogReminderBanner` (`tools/worklog-assistant/features/reminder/`) là chỗ duy nhất poll query nhắc (60 giây, kể cả khi tab ẩn, bằng `refetchInterval` của TanStack Query); nó cũng chạy hiệu ứng tiêu đề tab (đọc tiêu đề gốc trong hiệu ứng lúc mount, trả lại khi unmount) và Web Notification. Nhịp 1,5 giây của tiêu đề khi tab ẩn là `setInterval` của hiệu ứng UI, không phải poll dữ liệu.
+- Đóng banner nhớ ở `localStorage` (`worklog-reminder-dismissed`), đồng bộ các tab bằng sự kiện `storage` (`useSyncExternalStore`); đây là trạng thái hiển thị, đúng luật "`localStorage` chỉ cho tuỳ chọn hiển thị". Khoá chống trùng thông báo `worklog-reminder-notified` cũng vậy.
 
 ## Để mở (quyết định khi làm auth, không chặn ADR này)
 - Mở ra LAN nghĩa là bind ngoài `127.0.0.1`: cần đối chiếu chính sách dữ liệu công ty (ADR-0014). Cũng cần chọn có HTTPS trên LAN hay không (cookie phiên qua HTTP trong LAN có thể bị nghe lén), mở rộng allowlist `Host` **cùng lúc** với auth, và chống CSRF cho route `write`.
