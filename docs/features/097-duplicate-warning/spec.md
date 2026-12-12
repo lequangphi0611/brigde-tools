@@ -1,6 +1,6 @@
 # 097 — Cảnh báo log trùng
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: thêm một luật thuần trong domain, `PreviewLogBatch` đọc thêm worklog đã có qua `ReadMyWorklogs.range`, `LoggedWorklogRepository` thêm một phương thức đọc). **Không** đổi `JiraGateway`, không migration, không đổi `POST /log-batch`, không đổi Logging Rules
 - Cần UI: **có** (nhỏ): nhãn cảnh báo mới trên dòng của hộp xác nhận 096, một dòng chi tiết worklog đã có, một câu đếm trong tóm tắt, một câu "không kiểm được". Ghép từ component sẵn có của hộp 096 (`StatusBadge warning`, `t-meta`). Mục UI để trống chờ designer (yêu cầu ở D-7)
@@ -206,3 +206,4 @@ Mỗi câu có **mặc định đề xuất**.
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 7 AC (4 e2e + 3 unit), Cần UI có (nhỏ, ghép component hộp 096), 6 câu hỏi mở có mặc định. Không đổi `JiraGateway`, không migration, không harness mới; preview đọc worklog qua `ReadMyWorklogs.range`, so description chỉ với worklog tool đã log. Đã đọc e2e 096/095: không xung đột khoá. UL, `worklog.md` |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 6 câu hỏi mở (lệch thời lượng tới 15 phút hoặc cùng description chuẩn hoá; không so comment của log tay; lỗi đọc Jira không chặn, hiện thông báo, 401 thì nhập lại PAT; câu chờ đổi sang "1 phút"; kiểm cả dòng bị chặn; không thêm trường log). Nhận các đường cắt. |
