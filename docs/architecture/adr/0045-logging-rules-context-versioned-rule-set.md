@@ -1,6 +1,6 @@
 # ADR-0045: Context Logging Rules: bộ rule có phiên bản bất biến, Worklog đọc bản chụp theo ID + phiên bản
 
-- Trạng thái: Accepted (2026-12-12, implement 093)
+- Trạng thái: Accepted (2026-12-12, implement 093; mục "Bổ sung 094" Accepted, implement 094)
 - Ngày: 2026-12-12
 - Liên quan: story 093 (`docs/features/093-logging-rules-mapping/spec.md`), 094 (instruction, nhiều bộ), 095/096/099 (người đọc bản chụp), roadmap worklog-assistant mục "ADR cần viết" dòng 4, vision worklog-assistant 10.5 (B2) và quyết định 6; ADR-0028 (context theo tool, luật import), ADR-0008 (một chuỗi migration, thời gian từ `Clock`), ADR-0011 (event chỉ chứa ID), ADR-0044 (cổng Jira dùng chung trong tool)
 
@@ -44,11 +44,18 @@ Chọn **1**.
 - Web (`apps/app/web/src/tools/worklog-assistant/features/rules/`): query `["worklog-assistant","rules"]` bật, `gcTime: 0`; form khởi tạo một lần từ dữ liệu đầu, mọi chuyển trạng thái qua reducer thuần `rulesReducer` (tải lại nền là action không đổi gì); không thêm chủ đề đẩy (route `self` vẫn phát `worklog-assistant.reminder` như mọi route `self` của tool, vô hại).
 - Không dòng log, không domain event. e2e 093 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
 
-## Bổ sung 094 (Proposed, 2026-12-12)
-Spec `docs/features/094-rule-sets-instruction/spec.md` (D-2…D-6). Chờ GATE 1; chuyển Accepted khi 094 xong.
+## Bổ sung 094 (Accepted, 2026-12-12, implement 094)
+Spec `docs/features/094-rule-sets-instruction/spec.md` (D-2…D-7).
 - **Instruction thuộc nội dung phiên bản:** `content = { rows, instruction }`; đổi chỉ instruction cũng tạo phiên bản mới. JSON dạng chuẩn **bỏ khoá `instruction` khi rỗng**, nên mọi phiên bản 093 (`{"rows":[...]}`) đã ở dạng chuẩn của 094, đọc ra `instruction: ""`, không chuyển dữ liệu, không `corrupt`. `RuleSetSnapshot` thêm `instruction` (chỉ thêm).
 - **Nhiều bộ, tên, bộ đang dùng:** `RuleSet` thêm `name` (không thuộc phiên bản; đổi tên không tạo phiên bản; duy nhất không phân biệt hoa thường trong bộ còn sống, kiểm ở application), `active` (index duy nhất từng phần `WHERE active = 1` theo owner), `deletedAt`. Invariant: người có ≥ 1 bộ còn sống ⇔ đúng một bộ đang dùng. Bỏ index một-bộ-mỗi-người của 0023. Bộ có thể chưa có phiên bản (tạo bằng "Bộ mới").
 - **Xoá bộ = xoá mềm** (`deleted_at`): bộ không còn trong danh sách, không sửa/chọn được, không khôi phục trên app; **phiên bản không bao giờ bị xoá**: `ReadRuleSetSnapshot.of(owner, ruleSetId, version)` đọc được cả bộ đã xoá, nên `(ruleSetId, version)` mà nháp (095), ví dụ (099), số đo G3 giữ luôn đọc được. Không xoá được bộ đang dùng khi còn bộ khác. ID vẫn `AUTOINCREMENT`, không dùng lại.
 - **`ReadRuleSetSnapshot.current(owner)` = phiên bản hiện hành của bộ đang dùng.** Người đọc (095) lưu `(ruleSetId, version)` của bản chụp đã dùng, không lưu "bộ đang dùng".
 - **Hợp đồng HTTP 093 giữ nguyên:** `GET`/`PUT /rules` nhắm bộ đang dùng khi không chỉ định bộ, response giữ đúng hình dạng 093 (`{ id, version, savedAt, rows }`, e2e 093 khoá); `PUT /rules` chỉ thêm khoá tuỳ chọn `ruleSetId`, `instruction` (vắng `instruction` = giữ instruction hiện hành). Danh sách, chi tiết (tên, instruction), tạo, đổi tên, xoá, đặt bộ đang dùng ở route mới `/rule-sets`, `/active-rule-set`.
 - Migration mới `0024-logging-rule-sets-multi.sql`; không event, không dòng log (như 093).
+
+### Ghi nhận khi triển khai (094)
+- Đúng quyết định, không lệch hành vi. Code: domain `instruction.ts` (`normalizeInstruction`, `parseInstruction`, `MAX_INSTRUCTION_LENGTH` 4000), `rule-set-name.ts` (`parseRuleSetName`, `ruleSetNameKey`, `ruleSetNameTaken`, `MAX_RULE_SET_NAME_LENGTH` 100, `MAX_RULE_SETS` 10, `DEFAULT_RULE_SET_NAME`), `rule-set.ts` (`RuleSet` + `name`/`active`/`deletedAt`, `RuleSetSummary`, `RuleSetDetail`); application `list-rule-sets.ts`, `get-rule-set.ts` (`forUser` = bộ đang dùng, `byId`), `manage-rule-sets.ts` (`CreateRuleSet`, `RenameRuleSet`, `ActivateRuleSet`, `DeleteRuleSet`), `save-rule-set.ts` (`ruleSetId`, `instruction`), `read-rule-set-snapshot.ts`, `rule-set-views.ts`; port `RuleSetRepository` thay `findByOwner` bằng `listLiveByOwner`, `findById` (gồm bộ đã xoá), `findActive`, `rename`, `setActive`, `markDeleted`. `ReadRuleSetSnapshot` vẫn chưa nối ở composition root (095).
+- Migration `0024-logging-rule-sets-multi.sql`: `ALTER TABLE … ADD COLUMN` (có `NOT NULL DEFAULT` và `CHECK`) chạy được trên bảng `STRICT` với SQLite của dự án, không cần dựng lại bảng; thêm `CHECK (deleted_at IS NULL OR active = 0)` (bộ đã xoá không bao giờ đang dùng) ngoài index duy nhất từng phần `logging_rule_set_one_active`.
+- Chỗ spec để ngỏ: query trên `GET /rule-sets/:id` → `400 invalid_input`; `POST /rule-sets` kiểm `invalid_name` → `too_many_rule_sets` → `duplicate_name`; đổi tên chỉ khác hoa thường của chính bộ đó là hợp lệ; instruction thô quá 20000 đơn vị UTF-16 → `invalid_input` (dưới trần, quá 4000 code point → `invalid_rule_set too_long`); thân các route thao tác bộ trần 16 KiB; `DELETE /rule-sets/:id` nhận không thân hoặc `{}`. `ApiMethod` thêm `PATCH`.
+- Web: không dùng `GET /rules` nữa; đọc `["worklog-assistant","rule-sets"]` và `["worklog-assistant","rule-sets",id]` (bật, `gcTime: 0`). Response `PUT /rules` giữ hình dạng 093 nên sau `200` web tự chuẩn hoá instruction đã gửi bằng bản chép `normalizeInstruction` (`features/rules/instruction.ts`), khoá bằng cùng bảng ca với domain (`instruction.test.ts` hai phía). Không `?set` thì trang ghim bộ đang dùng theo danh sách tải sau khi mở (không theo cache cũ).
+- e2e 094 (và 093 chạy lại trên trang mới) chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
