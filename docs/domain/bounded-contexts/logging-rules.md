@@ -28,7 +28,15 @@ Phụ thuộc: không import context Worklog, `tools/translator`, `contexts/` g�
 ## Event
 Không có (093).
 
+## 094 (đề xuất, spec `docs/features/094-rule-sets-instruction/spec.md`, ADR-0045 "Bổ sung 094")
+- **Instruction** (`domain/instruction.ts`): `RuleSetContent = { rows, instruction }`; 0–4000 code point, chuẩn hoá NFC + `\r\n`→`\n` + trim, ký tự điều khiển ngoài `\n` `\t` → `invalid_text`; lỗi ở path `instruction` trong `invalid_rule_set`. JSON dạng chuẩn bỏ khoá `instruction` khi rỗng (phiên bản 093 đã ở dạng chuẩn, đọc ra `""`). Đổi chỉ instruction tạo phiên bản mới.
+- **`RuleSet`** thêm `name` (`domain/rule-set-name.ts`: 1–100, duy nhất không phân biệt hoa thường trong bộ còn sống, không thuộc phiên bản), `active`, `deletedAt`. Tối đa 10 bộ còn sống. Bộ có thể chưa có phiên bản. Bộ tạo ngầm (lưu lần đầu khi chưa có bộ) và bộ cũ của 093 tên "Bộ rule 1".
+- **Use case mới:** `ListRuleSets`, `GetRuleSet.byId`, `CreateRuleSet`, `RenameRuleSet`, `ActivateRuleSet`, `DeleteRuleSet` (xoá mềm). `SaveRuleSet` nhận `ruleSetId?` (vắng = bộ đang dùng) và `instruction?` (vắng = giữ instruction hiện hành); bộ không tồn tại / đã xoá / của người khác → `rule_set_not_found`. `ReadRuleSetSnapshot.current` = bộ đang dùng; `.of` đọc được cả bộ đã xoá; bản chụp thêm `instruction`.
+- **Lưu trữ:** migration `0024-logging-rule-sets-multi.sql` (bỏ `logging_rule_set_one_per_owner`; thêm `name`, `active`, `deleted_at`; index duy nhất từng phần `logging_rule_set_one_active ... WHERE active = 1`); `logging_rule_set_version` không đổi.
+- **Route:** `GET`/`PUT /rules` giữ hình dạng 093 (nhắm bộ đang dùng; `PUT` thêm khoá tuỳ chọn `ruleSetId`, `instruction`, thêm `404 rule_set_not_found`); mới `GET /rule-sets`, `GET /rule-sets/:id`, `POST /rule-sets`, `PATCH /rule-sets/:id`, `DELETE /rule-sets/:id`, `PUT /active-rule-set`. Web: trang rule có thanh chọn bộ, ô instruction, `?set=<id>`.
+- **Invariant thêm:** người có ≥ 1 bộ còn sống ⇔ đúng một bộ đang dùng; không xoá được bộ đang dùng khi còn bộ khác; xoá mềm không đụng phiên bản; đổi tên / đặt bộ đang dùng / xoá không tạo phiên bản.
+
 ## Sẽ thêm (story sau)
 - 093b: kiểm mã ticket qua Jira khi lưu (cảnh báo, không chặn), phương thức mới của `JiraGateway`.
-- 094: instruction trong phiên bản, nhiều bộ có tên, bộ đang dùng, xoá bộ (tham chiếu phiên bản cũ vẫn đọc được).
+- 094: xem mục "094 (đề xuất)" ở trên.
 - 095: port phía Worklog đọc bản chụp; 096: code khớp mẫu tham chiếu; 098: Cải thiện bằng AI (nhận = phiên bản mới); 100: share/copy.
