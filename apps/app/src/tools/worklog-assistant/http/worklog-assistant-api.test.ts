@@ -186,7 +186,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("ba mươi mốt route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12, metadata đúng", () => {
+  it("ba mươi mốt route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6, metadata đúng", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -206,6 +206,7 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "PUT", path: "/api/worklog-assistant/reminder/times", tool: "worklog-assistant", access: "self" },
       { method: "GET", path: "/api/worklog-assistant/rules", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/rules", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULES_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/rules/instruction-review", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULES_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/rule-sets", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "read" },
       { method: "POST", path: "/api/worklog-assistant/rule-sets", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
@@ -1259,6 +1260,117 @@ describe("094 D-6 /rule-sets, /active-rule-set, PUT /rules mở rộng (AC-11)",
     const json = JSON.stringify({ ruleSetId: Number.MAX_SAFE_INTEGER, baseVersion: Number.MAX_SAFE_INTEGER, rows, instruction: fill(4000) });
     expect(new TextEncoder().encode(json).byteLength).toBeLessThanOrEqual(maxValidRuleSetBodyBytes());
     expect(MAX_RULES_BODY_BYTES).toBe(2 * maxValidRuleSetBodyBytes());
+  });
+});
+
+describe("098 D-6 POST /rules/instruction-review (AC-10): không trạng thái, chặn trước khi gọi AI, ánh xạ lỗi", () => {
+  const T0 = "2026-12-11T03:00:00.000Z";
+  const RULES_INPUT = [
+    {
+      project: "  Sao Mai  ",
+      kind: "B",
+      defaultLogTicket: "smlog-1",
+      workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
+      signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
+      referencePatterns: ["https://ghes.e2e.test/sao-mai/{ten}/issues/{so}", "sao-mai/{tên}#{số}"],
+    },
+    { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+  ];
+  const INSTR_INPUT = "  Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút  \n";
+  const INSTR_V = "Comment: [{ticket}] mô tả ngắn\n\nHọp: log vào ticket họp, làm tròn 15 phút";
+  const REVIEW_OK = {
+    findings: [
+      { kind: "vague", text: "Chưa rõ làm tròn lên hay xuống.", project: null },
+      { kind: "table_gap", text: "Dự án này chưa có ticket họp.", project: "core api" },
+    ],
+    rewrite: "  Họp: log vào ticket họp; làm tròn lên.\n",
+  };
+  const req = async (method: string, path: string, body?: unknown) => {
+    const res = await call(method, path, body);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    return [res.status, await res.json()];
+  };
+  const PATH = "/rules/instruction-review";
+  beforeEach(() => fx.clock.set(T0));
+
+  it("200: { instruction (chuẩn hoá), findings (dự án theo tên trong bảng), rewrite }; một lần gọi AI với signal của request; không đọc/ghi bộ rule", async () => {
+    reviewAi.steps = [{ ok: true, output: REVIEW_OK, model: "claude-mai" }];
+    expect(await req("POST", PATH, { instruction: INSTR_INPUT, rows: RULES_INPUT })).toEqual([
+      200,
+      {
+        instruction: INSTR_V,
+        findings: [
+          { kind: "vague", text: "Chưa rõ làm tròn lên hay xuống.", project: null },
+          { kind: "table_gap", text: "Dự án này chưa có ticket họp.", project: "Core API" },
+        ],
+        rewrite: "Họp: log vào ticket họp; làm tròn lên.",
+      },
+    ]);
+    expect(reviewAi.calls).toHaveLength(1);
+    expect(reviewAi.calls[0]!.userId).toBe(actor);
+    expect(reviewAi.calls[0]!.signal).toBeInstanceOf(AbortSignal);
+    expect(JSON.parse(reviewAi.calls[0]!.request.content)).toMatchObject({ instruction: INSTR_V });
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
+    expect(await req("GET", "/rule-sets")).toEqual([200, { ruleSets: [] }]);
+    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual([`[worklog-ai] REVIEW user=${actor} findings=2 rewrite=1 ms=0`]);
+  });
+
+  it("chặn trước khi gọi AI: instruction trống, bảng / instruction sai, thân sai (thiếu khoá, khoá lạ, sai kiểu, JSON hỏng, chuỗi thô quá trần)", async () => {
+    expect(await req("POST", PATH, { instruction: "  ", rows: [] })).toEqual([400, { error: "instruction_empty" }]);
+    expect(await req("POST", PATH, { instruction: "x".repeat(4001), rows: [] })).toEqual([400, { error: "invalid_rule_set", issues: [{ path: "instruction", code: "too_long" }] }]);
+    expect(await req("POST", PATH, { instruction: "Họp", rows: [{ ...RULES_INPUT[0], project: "" }] })).toEqual([
+      400,
+      { error: "invalid_rule_set", issues: [{ path: "rows.0.project", code: "required" }] },
+    ]);
+    for (const body of [
+      { instruction: "Họp" },
+      { rows: [] },
+      { instruction: "Họp", rows: [], ruleSetId: 1 },
+      { instruction: "Họp", rows: [], baseVersion: null },
+      { instruction: 1, rows: [] },
+      { instruction: "Họp", rows: [{ ...RULES_INPUT[1], kind: "C" }] },
+      { instruction: "x".repeat(MAX_RAW_INSTRUCTION + 1), rows: [] },
+      "{ hỏng",
+      [],
+    ]) {
+      expect(await req("POST", PATH, body), JSON.stringify(body).slice(0, 80)).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(reviewAi.calls).toHaveLength(0);
+    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual([]);
+  });
+
+  it("thân quá MAX_RULES_BODY_BYTES → 400 invalid_input trước khi parse; không gọi AI", async () => {
+    const head = '{"instruction":"Họp","rows":[]';
+    const sized = (total: number) => `${head}${" ".repeat(total - Buffer.byteLength(head) - 1)}}`;
+    expect(await req("POST", PATH, sized(MAX_RULES_BODY_BYTES + 1))).toEqual([400, { error: "invalid_input" }]);
+    expect(reviewAi.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["key_not_set", 409, "ai_unavailable"],
+    ["key_needs_reentry", 409, "ai_unavailable"],
+    ["base_url_not_set", 409, "ai_unavailable"],
+    ["base_url_needs_reentry", 409, "ai_unavailable"],
+    ["key_rejected", 502, "ai_failed"],
+    ["access_denied", 502, "ai_failed"],
+    ["timeout", 502, "ai_failed"],
+    ["rate_limited", 502, "ai_failed"],
+    ["unreachable", 502, "ai_failed"],
+    ["bad_output", 502, "ai_failed"],
+    ["failed", 502, "ai_failed"],
+    ["aborted", 502, "ai_failed"],
+  ] as const)("AI trả %s → %i %s", async (reason, status, error) => {
+    reviewAi.steps = [{ ok: false, reason }];
+    expect(await req("POST", PATH, { instruction: "Họp", rows: [] })).toEqual([status, { error, reason }]);
+  });
+
+  it("đầu ra AI sai hình dạng hoặc bản viết lại > 4000 ký tự → 502 ai_failed bad_output", async () => {
+    reviewAi.steps = [
+      { ok: true, output: { findings: "x" }, model: null },
+      { ok: true, output: { findings: [], rewrite: "x".repeat(4001) }, model: null },
+    ];
+    expect(await req("POST", PATH, { instruction: "Họp", rows: [] })).toEqual([502, { error: "ai_failed", reason: "bad_output" }]);
+    expect(await req("POST", PATH, { instruction: "Họp", rows: [] })).toEqual([502, { error: "ai_failed", reason: "bad_output" }]);
   });
 });
 

@@ -306,6 +306,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/worklog-assistant/reminder/times", "worklog-assistant", "self", ""],
       ["GET", "/api/worklog-assistant/rules", "worklog-assistant", "read", ""],
       ["PUT", "/api/worklog-assistant/rules", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/rules/instruction-review", "worklog-assistant", "self", ""],
       ["GET", "/api/worklog-assistant/rule-sets", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "read", ""],
       ["POST", "/api/worklog-assistant/rule-sets", "worklog-assistant", "self", ""],

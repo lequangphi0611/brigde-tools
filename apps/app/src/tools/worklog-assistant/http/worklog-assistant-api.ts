@@ -116,6 +116,16 @@ const ruleSetBodySchema = z
     instruction: z.string().max(MAX_RAW_INSTRUCTION).optional(),
   })
   .strict();
+/**
+ * Thân `POST /rules/instruction-review` (098 D-6): strict, đúng hai khoá; cùng schema dòng và trần chuỗi thô với `PUT /rules`. Không nhận
+ * `ruleSetId`/`baseVersion` (route không đọc, không ghi bộ rule): khoá lạ → `invalid_input`.
+ */
+const instructionReviewBodySchema = z
+  .object({
+    instruction: z.string().max(MAX_RAW_INSTRUCTION),
+    rows: z.array(projectMappingInputSchema).max(MAX_BODY_ARRAY),
+  })
+  .strict();
 /** Trần tên bộ thô (094 D-6, đơn vị UTF-16): tên 101 ký tự (kể cả NFD, ngoài BMP) vẫn tới domain và nhận `too_long`. */
 export const MAX_RAW_RULE_SET_NAME = 1000;
 const ruleSetNameBodySchema = z.object({ name: z.string().max(MAX_RAW_RULE_SET_NAME) }).strict();
@@ -414,6 +424,26 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
         return c.json({ error: outcome.error }, 404);
       default:
         return c.json({ error: outcome.error, current: outcome.current }, 409);
+    }
+  });
+
+  // 098 D-6: xem lại instruction bằng AI, không trạng thái (không đọc/ghi bộ rule, không tạo phiên bản). `self`: tiêu key AI của chính người
+  // gọi (như `POST /chat/messages`); trần thân như `PUT /rules`; signal của request huỷ lời gọi AI khi đóng hộp thoại / trang.
+  api.route("POST", `${base}/rules/instruction-review`, { tool, access: "self", maxBodyBytes: MAX_RULES_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const parsed = instructionReviewBodySchema.safeParse(await jsonBodyOf(c));
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.reviewInstruction.review(actorOf(c), { instruction: parsed.data.instruction, rows: parsed.data.rows }, { signal: c.req.raw.signal });
+    if (outcome.ok) return c.json({ instruction: outcome.instruction, findings: outcome.findings, rewrite: outcome.rewrite });
+    switch (outcome.error) {
+      case "instruction_empty":
+        return c.json({ error: outcome.error }, 400);
+      case "invalid_rule_set":
+        return c.json({ error: outcome.error, issues: outcome.issues }, 400);
+      case "ai_unavailable":
+        return c.json({ error: outcome.error, reason: outcome.reason }, 409);
+      default:
+        return c.json({ error: outcome.error, reason: outcome.reason }, 502);
     }
   });
 
