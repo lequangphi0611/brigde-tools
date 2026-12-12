@@ -373,7 +373,102 @@ Mỗi mục có **mặc định an toàn** đã nằm trong thiết kế; nếu 
 - **ADR:** ADR-0044 thêm "Bổ sung 096" (**Proposed**): hai endpoint mới, luật thân ghi (không `author`, ba khoá), không retry ghi, phân loại lỗi mạng chắc/không chắc. ADR-0046 không đổi (`log_request` chỉ đổi câu cố định và web mở hộp).
 
 ## UI (nếu có)
-Để trống chờ designer (yêu cầu ở D-13, D-14).
+Canvas: https://claude.ai/artifact/Gm4BcvbKq2svuf85DvrqaY ("096 Log hàng loạt lên Jira", design system GH Issue Translator, cùng `bt.css` với canvas 095/101 + mục "096"; 10 artboard: Main · Checks · Results · Stopped · Progress · Entry · MultiDay · Errors · Narrow720 · Dark). Không primitive mới, không token mới. Ghép từ `Dialog` (`wide`), `Notice`, `Button`, `StatusBadge` (`ok` / `failed` / `warning` / `neutral`), `Icons` + CSS module của feature (gợi ý `LogBatchDialog.tsx` + `LogBatchDialog.module.css`, copy trong `chat-copy.ts` mục `logBatch`, logic thuần trong `log-batch-logic.ts`). Giờ luôn qua `formatWorklogDuration` (phút × 60): "2h", "1h 30m", "45m".
+
+### UI-1. Điểm vào
+- **Bảng ngày, khối Nháp:** nút **"Log ngày này lên Jira"** (`Button` secondary, `worklog-board-log`) ở hàng tiêu đề khối Nháp, sau "N dòng", đẩy sang phải (`margin-left: auto`). Vô hiệu khi: nháp ngày đang xem không có dòng đã lưu (không câu nhắc), bảng bẩn, đang chờ lượt chat. Hai trường hợp sau có câu nhắc `t-meta` muted ngay dưới hàng tiêu đề (`worklog-board-log-hint`, `data-reason` = `draft_dirty` | `chat_pending`, nút trỏ `aria-describedby` tới câu). Bấm → mở hộp với `dates = [ngày đang xem]`, focus trả lại nút khi đóng.
+- **Chat "Log đi":** tin AI `kind = log_request` hiện câu cố định mới (UI-3) như mọi tin AI 095 (không bảng). Ngay khi response `POST /chat/messages` chứa tin đó, web mở hộp với 31 ngày tới hôm nay của server; preview chỉ trả ngày có nháp. Tải lại trang không mở hộp. Focus trả về ô soạn khi đóng.
+- 409 `batch_in_progress` ở `PUT /drafts/:date`: câu ở vùng alert của thanh lưu (`worklog-board-save-error`, thêm `data-error="batch_in_progress"`); ở `POST /chat/messages`: lỗi lượt `worklog-chat-error` `data-error="batch_in_progress"` (chữ giữ trong ô soạn như mọi lỗi lượt).
+
+### UI-2. Hộp (`Dialog` `wide` 560px, `worklog-log-dialog`, `data-state` = `checking` | `ready` | `logging` | `done` | `error`)
+- Ba vùng dọc: **đầu** (h2 `t-title-section` "Log lên Jira", ở `done` là "Kết quả log lên Jira"; `worklog-log-title`, `tabindex="-1"`), **thân** cuộn (`overflow-y: auto`, `min-height: 0`, gap `--space-4`), **chân** đứng yên (đường `--border-subtle` phía trên, hàng nút trái sang phải: nút chính rồi nút phụ, như hộp "Chat mới" 095). Hộp không vượt `100vh − 32px`; canvas vẽ mở hết chiều cao. Bấm nền không đóng (primitive).
+- **Focus đầu:** tiêu đề (`initialFocus: ['[data-testid="worklog-log-title"]']`), không phải nút log, để Enter không ghi Jira. Khi có kết quả, focus chuyển tới khối tóm tắt kết quả (`tabindex="-1"`). Hộp `aria-describedby` khối tóm tắt.
+- **Thân ở `ready`**, theo thứ tự (R10: tóm tắt trước, chi tiết sau):
+  1. Vùng `role="alert"` (rỗng hoặc Notice lỗi lô, UI-2 lỗi).
+  2. **Tóm tắt** (`worklog-log-summary`, `data-loggable`, `data-blocked`): hộp nền `--surface-1`, bo `--radius-lg`, padding `--space-3` `--space-4`; dòng chính 17/24 đậm "Sẽ log N dòng · {giờ}" (+ " trong D ngày" khi D > 1 ngày đang chọn có dòng sẽ log); dòng phụ `t-meta`: có dòng bị chặn → icon cảnh báo + chữ màu `--status-warning`; không có → muted. Số đếm theo **ngày đang chọn**.
+  3. **Ngày** (`fieldset`, legend `t-label` "Ngày sẽ log"): mỗi ngày một `label` lưới `20px | 1fr | auto` (viền `--border`, bo `--radius-md`, cao ≥ 40px): ô chọn thật (`accent-color: --ai`), nhãn ngày `t-body-strong` (nhãn 090 "Thứ Sáu, 11/12/2026"), bên phải `t-meta` muted "{n} dòng · {giờ loggable}" (+ " · {k} bị chặn"). Bỏ chọn → nhãn muted, tóm tắt/ticket/dòng/nút tính lại ở web. Luôn hiện cả khi chỉ một ngày.
+  4. **Ticket** (h3 15/24 đậm): bảng `.ctbl` của 095 trong hộp cuộn ngang (viền `--border`, bo `--radius-md`, 13/20, `min-width` 480): Ticket (88px, mono) · Tiêu đề ticket (còn lại, "—" khi `null`, muted) · Dòng (52px, phải) · Giờ (72px, phải). Chỉ dòng sẽ log của ngày đang chọn; sắp như server. Không link (preview không có `issueUrl`). Ẩn khi không có dòng sẽ log.
+  5. **Các dòng nháp** (h3): mỗi ngày đang chọn một nhóm (nhãn ngày `t-label` muted), mỗi dòng một `li` (đường `--border-subtle` trên): hàng lưới `88px | 64px | 1fr`, 14/20: ticket (mono, "—" khi thiếu) · giờ (phải, "—") · description một dòng (ellipsis, `title` đủ). Dòng có mã chặn/cảnh báo thêm hàng nhãn thụt theo cột ticket: chữ "Bị chặn:" (`t-label`, `--status-failed`) + mỗi mã chặn một `StatusBadge failed`, mỗi cảnh báo một `StatusBadge warning`. Không ẩn hay gộp dòng nào; dòng sẽ log không có nhãn.
+  6. Câu không hoàn tác (`worklog-log-irreversible`, icon cảnh báo, `t-meta`, `--status-warning`).
+- **Chân ở `ready`:** câu (nếu có) rồi hàng nút: "Log N dòng lên Jira" (primary, `worklog-log-confirm`) · "Huỷ" (secondary, `worklog-log-cancel`). Nút chính vô hiệu khi N = 0 (kèm `worklog-log-empty` `data-reason`) hoặc N > 30 (kèm `worklog-log-over-limit`, icon + `--status-warning`).
+- **`checking`:** thân chỉ có vùng alert + dòng chờ (`worklog-log-checking`, `role="status"`, `aria-busy`, icon đồng hồ `--ai`); chân chỉ "Huỷ" (đóng hộp, bỏ kết quả preview đang chờ).
+- **`logging`:** bấm nút chính → **ngay lập tức** chuyển `logging` trước khi gửi request (chống bấm hai lần): nút chính "Đang log lên Jira…" vô hiệu + `aria-busy`, "Huỷ" vô hiệu, ô ngày vô hiệu, Escape không đóng (`dismissible={false}`); đầu thân thêm dòng `worklog-log-progress` (`role="status"`). Không có tiến độ từng dòng (một request).
+- **`done`:** thân = tóm tắt kết quả (`worklog-log-result-summary`, `data-logged`, `data-total`, "Đã log X/N dòng."; có dòng lỗi/không rõ/chưa log thêm dòng phụ muted) · Notice dừng lô (`worklog-log-stopped`, warning, `role="note"`) khi `stopped ≠ null` · h3 "Kết quả theo dòng" + nhóm theo ngày, mỗi dòng (`worklog-log-result`) cùng hàng lưới ticket · giờ · description (lấy từ preview theo `entryId`) + hàng dưới: nhãn trạng thái (`worklog-log-result-status`: `StatusBadge` ok "Đã log" / failed "Lỗi" / warning "Không rõ đã ghi chưa" / neutral "Chưa log"), rồi với `logged`: link "Mở trên Jira" (`issueUrl`, tab mới, icon ngoài, `aria-describedby` câu ẩn "Mở Jira trong tab mới") + "Worklog #{worklogId}" (mono muted) + mỗi cảnh báo đọc lại một dòng (icon + `--status-warning`); với `failed`/`uncertain`: câu lỗi theo `kind` (`failed` màu `--status-failed`, `uncertain` màu `--status-warning`) + mỗi `messages[i]` một dòng chữ thuần "Jira báo: …" (`--ink`, `overflow-wrap: anywhere`); `not_attempted`: câu muted. Chân: "Đóng" (primary, `worklog-log-close`) + (UI-6) "Kiểm lại dòng còn lại" (secondary, `worklog-log-recheck`) khi có dòng `failed`/`not_attempted` và `stopped` ∉ {`uncertain`, `storage`}. Escape đóng.
+- **`error`:** thân = Notice (`worklog-log-notice`, `data-error`), không tóm tắt, không nút xác nhận; chân "Đóng". Notice có link "Mở trang Kết nối Jira" (`worklog-log-connect-link`, `/worklog-assistant`, cùng tab, đóng hộp) hoặc nút "Thử lại" (`worklog-log-retry`, gọi lại preview, về `checking`).
+- **Lỗi lô có thể làm lại** (409 `draft_changed`, 422 `lines_blocked`: tự gọi lại preview rồi về `ready`; 409 `batch_in_progress`, 422 `identity_check_failed`, `too_many_lines`: giữ `ready`): Notice trong vùng alert đầu thân, giữ tới lần bấm log sau hoặc đóng hộp. Kiểm lại giữ lựa chọn ngày cũ cho ngày còn trong preview; ngày mới mặc định chọn.
+- **Sau response 200** (và `draft_changed`, `lines_blocked`, không response): làm mới nháp các ngày, refetch khối Đã log của ngày đang xem một lần, invalidate query nhắc, ngay khi có response (bảng phía sau hộp đã đúng khi đóng).
+- **720px** (`Narrow720`): hộp `max-width: calc(100vw − 32px)` = 688px; lưới dòng `80px | 56px | 1fr`; bảng ticket vẫn trong hộp cuộn ngang. **Theme tối**: chỉ token. Tương phản (WCAG từ giá trị token): `--status-failed` trên `--status-failed-bg` sáng 6.4 / tối 7.9; `--status-warning` trên `--status-warning-bg` sáng 6.3 / tối 7.9; `--status-ok` trên `--status-ok-bg` sáng 5.7 / tối 7.8; `--ink-muted` trên `--surface-1` sáng 6.2 / tối 7.1.
+
+### UI-3. Copy (nguyên văn)
+| Chỗ | Copy |
+|---|---|
+| Nút bảng ngày | Log ngày này lên Jira |
+| Câu nhắc nút vô hiệu | `draft_dirty` "Lưu hoặc huỷ thay đổi nháp trước khi log." · `chat_pending` "Đợi AI soạn xong rồi log." · nháp trống: không câu |
+| `log_request` (thay `FIXED.log_request`, Câu hỏi 6) | Mình mở hộp xác nhận để bạn kiểm rồi log lên Jira. |
+| Tiêu đề hộp | "Log lên Jira" · `done`: "Kết quả log lên Jira" |
+| Đang kiểm | Đang kiểm nháp và ticket trên Jira… Có thể mất tới 30 giây. |
+| Tóm tắt | chính: "Sẽ log {N} dòng · {giờ}" (+ " trong {D} ngày" khi D > 1) · N = 0: "Chưa có dòng nào để log" · phụ: "{k} dòng bị chặn: ở lại nháp để sửa." / "Không có dòng bị chặn." |
+| Ngày | legend "Ngày sẽ log" · nhãn ngày 090 · "{n} dòng · {giờ}" (+ " · {k} bị chặn") |
+| Ticket | h3 "Ticket" · cột "Ticket" · "Tiêu đề ticket" · "Dòng" · "Giờ" · summary `null` "—" |
+| Các dòng | h3 "Các dòng nháp" · nhóm = nhãn ngày · ô thiếu "—" · `aria-label` danh sách "Dòng nháp {nhãn ngày}" · "Bị chặn:" |
+| Mã chặn (nhãn) | `future_date` "Ngày chưa tới" · `ticket_missing` "Thiếu ticket log" · `duration_missing` "Thiếu giờ" · `description_missing` "Thiếu description" · `reference_missing` "Thiếu tham chiếu đúng mẫu" · `ticket_not_found` "Jira không thấy ticket" · `ticket_forbidden` "Không xem được ticket trên Jira" |
+| Cảnh báo (nhãn) | `outside_rules` "Ngoài bộ rule" · `ticket_from_ai_outside` "Ticket do AI chọn" |
+| Không hoàn tác | Ghi lên Jira không hoàn tác được trong tool. Jira có thể gửi email cho người theo dõi ticket. |
+| Nút | "Log {N} dòng lên Jira" · "Huỷ" · đang log "Đang log lên Jira…" · "Đóng" · "Thử lại" · "Kiểm lại dòng còn lại" |
+| Quá 30 | Tối đa 30 dòng mỗi lần: bỏ chọn bớt ngày. |
+| N = 0 (`worklog-log-empty`) | `no_draft` "Không có dòng nháp nào trong 31 ngày tới hôm nay. Kể việc ở khung chat để AI soạn nháp trước." · `all_blocked` "Mọi dòng đều bị chặn: sửa ở bảng nháp rồi log lại." · `none_selected` "Chọn ít nhất một ngày để log." |
+| Đang log | Đang ghi {N} dòng lên Jira, từng dòng một. Có thể mất tới 2 phút: đừng đóng trang. |
+| Tóm tắt kết quả | "Đã log {X}/{N} dòng." · phụ (khi có dòng không `logged`) "Dòng lỗi vẫn ở nháp: sửa rồi log lại." |
+| Trạng thái dòng | `logged` "Đã log" · `failed` "Lỗi" · `uncertain` "Không rõ đã ghi chưa" · `not_attempted` "Chưa log" |
+| Dòng đã log | link "Mở trên Jira" (ẩn: "Mở Jira trong tab mới") · "Worklog #{worklogId}" · `check_day` "Kiểm tra lại trên Jira: ngày khác dự kiến." · `check_author` "Kiểm tra lại trên Jira: tác giả khác dự kiến." |
+| Lỗi dòng `failed` | `rejected` "Jira từ chối ghi dòng này." · `forbidden` "Bạn không có quyền log vào ticket này trên Jira." · `not_found` "Jira không thấy ticket này nữa." · `unauthorized` "Jira từ chối token của bạn." · `unreachable` (dns/refused/tls) "Không kết nối được tới Jira; dòng này chưa được gửi." · `http` "Jira trả lỗi {status}." · mỗi message "Jira báo: {message}" |
+| Lỗi dòng `uncertain` (+ " Xem khối Đã log trên Jira trước khi log lại dòng này.") | `unreachable` timeout "Jira không trả lời trong 10 giây." · network "Mất kết nối khi đang gửi." · `not_jira` "Jira trả về dữ liệu không đọc được." · `redirect` "Jira chuyển hướng yêu cầu." · `http` (5xx) "Jira lỗi {status}." · `storage` "Jira đã nhận nhưng app không lưu được kết quả." |
+| `not_attempted` | Lô dừng trước dòng này; dòng vẫn ở nháp. |
+| Dừng lô (tiêu đề "Lô đã dừng") | `uncertain` "Không rõ Jira đã ghi dòng vừa gửi hay chưa nên app không ghi tiếp. Xem khối Đã log trên Jira trước khi log lại các dòng còn lại." · `unauthorized` "Jira từ chối token của bạn. Nhập lại token ở trang Kết nối Jira rồi log lại các dòng còn lại." + link · `unreachable` "Không kết nối được tới Jira nên app không ghi tiếp. Các dòng chưa log vẫn ở nháp: thử lại sau." · `deadline` "Lô chạy quá 2 phút nên app dừng. Các dòng chưa log vẫn ở nháp: mở lại hộp để log tiếp." · `storage` "Jira đã ghi một dòng nhưng app không lưu được kết quả nên app không ghi tiếp. Xem khối Đã log trên Jira trước khi log lại." |
+| 409 `not_connected` (preview hoặc lô) | "Chưa kết nối Jira" · "Kết nối Jira bằng Personal Access Token của chính bạn để log work. Nháp vẫn giữ nguyên." · link "Mở trang Kết nối Jira" |
+| 409 `needs_reentry` | "Cần nhập lại token Jira" · "Token Jira đã lưu của bạn không dùng được nữa. Nhập lại token ở trang Kết nối Jira rồi log lại. Chưa có gì được ghi lên Jira." · `reason: identity_changed`: "Token Jira hiện thuộc một tài khoản Jira khác tài khoản đã liên kết. Nhập lại token ở trang Kết nối Jira rồi log lại. Chưa có gì được ghi lên Jira." · link |
+| 409 `jira_url_not_set` | "Chưa đặt địa chỉ Jira" · "Admin cần đặt địa chỉ Jira của công ty trước khi log được. Báo admin." (không link) |
+| 422 `jira_check_failed { kind }` | "Chưa kiểm được ticket trên Jira" · `unreachable` "Không kết nối được tới Jira." · `http` "Jira trả lỗi {status}." · `redirect` "Jira chuyển hướng yêu cầu: kiểm tra địa chỉ Jira với admin." · `not_jira` "Địa chỉ Jira không trả về dữ liệu của Jira." + " Chưa có gì được ghi lên Jira." · nút "Thử lại" |
+| 422 `too_many_tickets { max }` | "Quá {max} ticket khác nhau" · "Các ngày có nháp dùng hơn {max} ticket khác nhau nên chưa kiểm được. Log từng ngày bằng nút Log ngày này lên Jira ở bảng ngày." |
+| 400 `invalid_date` (preview) | "Ngày không hợp lệ" · "Ngày cần log sai dạng hoặc ở sau hôm nay." |
+| 409 `draft_changed` | "Nháp vừa đổi ở nơi khác: kiểm lại" · "Chưa có gì được ghi lên Jira. Hộp đã kiểm lại theo nháp mới nhất." |
+| 422 `lines_blocked` | "Có dòng vừa bị chặn" · "Nháp vừa đổi khiến một số dòng không hợp lệ. Hộp đã kiểm lại; chưa có gì được ghi lên Jira." |
+| 409 `batch_in_progress` | trong hộp: tiêu đề "Một lô log khác của bạn đang chạy (có thể ở tab khác)." · "Đợi lô đó xong rồi bấm log lại." · bảng nháp và chat: "Một lô log khác của bạn đang chạy (có thể ở tab khác)." |
+| 422 `identity_check_failed { kind }` | "Chưa kiểm được tài khoản Jira" · câu theo `kind` như `jira_check_failed` + " Chưa có gì được ghi lên Jira. Bấm log lại để thử lại." |
+| 422 `too_many_lines` | Tối đa 30 dòng mỗi lần: bỏ chọn bớt ngày. |
+| Preview lỗi khác (mạng, 5xx, 400 `invalid_input`) | "Không kiểm được nháp" · "App không phản hồi: kiểm tra app còn chạy rồi thử lại." · nút "Thử lại" |
+| Lô không có response (mạng, 5xx, 400 `invalid_input`/`invalid_date`) | "Không nhận được kết quả từ app" · "Lô có thể đã chạy một phần. Xem bảng nháp và khối Đã log trên Jira trước khi log lại." |
+
+### UI-4. `data-testid` và thuộc tính
+- **Bảng ngày:** `worklog-board-log` · `worklog-board-log-hint` (`data-reason` `draft_dirty` | `chat_pending`) · `worklog-board-save-error` thêm `data-error` khi có mã (`batch_in_progress`). Chat: `worklog-chat-error` `data-error="batch_in_progress"` (có sẵn). Mọi testid 095/101 giữ.
+- **Hộp:** `worklog-log-dialog` (`role="dialog"`, `aria-modal`, `data-state`) · `worklog-log-title` · `worklog-log-checking` · `worklog-log-progress` · `worklog-log-summary` (`data-loggable`, `data-blocked`: theo ngày đang chọn) · `worklog-log-day` (`data-date`, `data-selected`, `data-lines`, `data-minutes` loggable của ngày; ô chọn là `input[type=checkbox]` bên trong, tên truy cập = nhãn ngày) · `worklog-log-ticket` (`data-ticket`, `data-lines`, `data-minutes`) · `worklog-log-line` (`data-entry-id`, `data-blocked`) · `worklog-log-block` (`data-code`) · `worklog-log-warning` (`data-code`) · `worklog-log-irreversible` · `worklog-log-empty` (`data-reason`) · `worklog-log-over-limit` · `worklog-log-confirm` · `worklog-log-cancel` · `worklog-log-notice` (`data-error`; `data-reason` khi có, vd `identity_changed`; `data-kind` cho `jira_check_failed`/`identity_check_failed`) · `worklog-log-connect-link` · `worklog-log-retry` · `worklog-log-result-summary` (`data-logged`, `data-total`) · `worklog-log-stopped` (`data-reason`) · `worklog-log-result` (`data-entry-id`, `data-status`) · `worklog-log-result-status` · `worklog-log-result-link` · `worklog-log-result-id` · `worklog-log-result-warning` (`data-code`) · `worklog-log-result-error` (`data-kind`) · `worklog-log-result-message` · `worklog-log-close` · `worklog-log-recheck`.
+- `worklog-log-line` chỉ có ở `ready`/`logging`; `worklog-log-result` chỉ ở `done`. Dòng của ngày bỏ chọn không render.
+- a11y: `Dialog` `labelledBy` tiêu đề, `describedBy` tóm tắt; ô ngày là `fieldset` + `legend`, mỗi ô chọn `aria-describedby` dòng số liệu của ngày; bảng ticket `th scope="col"` + `aria-labelledby` h3; danh sách dòng `ul` có `aria-label`; trạng thái/mã luôn có chữ (không chỉ màu); vùng `role="alert"` có sẵn từ đầu thân; chờ/đang log `role="status"`; nút đang log `aria-busy`; link Jira `rel="noopener noreferrer"` + mô tả ẩn tab mới; nút "Log ngày này lên Jira" vô hiệu có `aria-describedby` câu nhắc.
+
+### UI-5. Làm rõ so với AC (designer đề xuất, chờ GATE 2)
+1. Nút trên bảng là "Log ngày này lên Jira" (AC-1/AC-9, D-13); brief nói "Log lên Jira" là tiêu đề hộp. Không đổi API.
+2. `data-state` của hộp chỉ năm giá trị (`checking`, `ready`, `logging`, `done`, `error`); "không có gì để log" và "quá 30 dòng" là `ready` + `worklog-log-empty`/`worklog-log-over-limit`; `draft_changed`, `batch_in_progress`, `identity_check_failed` là `ready` + Notice; `needs_reentry`/`not_connected`/`jira_url_not_set`/preview lỗi/lô không response là `error` (không nút xác nhận, AC-5/AC-9). Không đổi API.
+3. Tóm tắt, ticket, dòng tính theo **ngày đang chọn**; `data-loggable`/`data-blocked` đổi khi bỏ chọn (AC-7 "1 dòng, 30m"). Dòng của ngày bỏ chọn không render. Không đổi API.
+4. Ô chọn ngày hiện cả khi chỉ một ngày (lối vào từ bảng): một kiểu hộp, bỏ chọn → N = 0 + "Chọn ít nhất một ngày để log." Không đổi API.
+5. Nhãn mã chặn ngắn (UI-3) thay câu dài để hộp đọc lướt; `reference_missing` không nêu tên dự án/mẫu vì preview không trả (chỉ "Thiếu tham chiếu đúng mẫu"). Không đổi API.
+6. Bảng ticket không có link Jira (preview không có `issueUrl`); link chỉ ở kết quả. Không đổi API.
+7. Focus đầu là tiêu đề, không phải nút log; Escape/Huỷ khoá khi `logging`; kết quả hiện trong cùng hộp, focus tới tóm tắt kết quả. Không đổi API.
+8. Kết quả dùng ticket/giờ/description của preview theo `entryId` (`LogLineResultDto` không có giờ/description). Không đổi API.
+9. Mã `uncertain` có câu theo `kind` + câu nhắc chung; `failed` theo `kind`. `messages` hiện mỗi câu một dòng "Jira báo: …" (AC-3 "chữ thuần"). Không đổi API.
+10. Lô không nhận được response (mạng/5xx): `error` + câu "Lô có thể đã chạy một phần…" và vẫn làm mới nháp + Đã log (không giả định chưa ghi). Không đổi API.
+11. `draft_changed` và `lines_blocked` tự gọi lại preview, giữ lựa chọn ngày cũ (AC-6 "hộp kiểm lại"). Không đổi API.
+12. Làm mới nháp/Đã log/nhắc ngay khi có response, không đợi đóng hộp (AC-1 kiểm sau khi đóng vẫn khớp). Không đổi API.
+13. "Huỷ" ở `checking` đóng hộp và bỏ preview đang chờ (không huỷ được request server, chỉ đọc). Không đổi API.
+14. Câu nhắc nút vô hiệu chỉ cho bảng bẩn và chờ lượt chat; nháp trống không câu (khối Nháp đã ghi "0 dòng" + câu trống của 095). Không đổi API.
+
+### UI-6. Thêm ngoài AC (để user quyết)
+1. Nút "Kiểm lại dòng còn lại" ở kết quả (gọi lại preview cùng `dates`) khi có dòng lỗi/chưa log và lô không dừng vì "không rõ"; AC-3 vẫn chạy được bằng đóng rồi mở lại.
+2. Bảng ticket có cột "Tiêu đề ticket" (summary từ preview), số dòng và giờ mỗi ticket (D-13 có, nêu để chốt cột).
+3. Câu `worklog-board-log-hint`, `worklog-log-progress`, dòng phụ tóm tắt, mọi copy lỗi ở UI-3 ngoài các câu D-13.
+4. Notice dừng lô (`worklog-log-stopped`) với câu theo `stopped`.
+5. Testid ngoài D-14: `worklog-board-log-hint`, `worklog-log-title`, `worklog-log-checking`, `worklog-log-progress`, `worklog-log-irreversible`, `worklog-log-empty`, `worklog-log-over-limit`, `worklog-log-connect-link`, `worklog-log-retry`, `worklog-log-result-summary`, `worklog-log-result-status`, `worklog-log-result-message`, `worklog-log-stopped`, `worklog-log-close`, `worklog-log-recheck`; thuộc tính `data-lines`, `data-minutes`, `data-ticket`, `data-reason`/`data-kind` trên notice, `data-error` trên `worklog-board-save-error`.
+
+Token thiếu: không. Không tự kiểm được: hình render thật (chỉ rà nguồn, chiều cao ước), dáng ô chọn và cuộn thân hộp theo trình duyệt.
 
 ## Ngoài phạm vi
 - Cảnh báo trùng với worklog đã có (097); few-shot từ cặp đã log (099); sửa/xoá worklog trong tool (sau MVP); mọi mục "Đường cắt".
@@ -408,3 +503,4 @@ Mỗi câu có **mặc định đề xuất**.
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 15 AC (10 e2e + 5 unit), Cần UI có, 9 câu hỏi mở có mặc định; migration mới `0026`; ADR-0044 "Bổ sung 096" (Proposed); UL, `worklog.md`. 086 chưa làm: mọi giả định ghi ở "Cần kiểm chứng trên Jira thật" (K1–K11) + checklist thứ Hai (log một ngày nhỏ trước). Harness: tập ticket, ghi worklog, kịch bản ghi, bản ghi lần ghi |
 | GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 9 câu hỏi mở, gồm khoá lại một hằng ở e2e 095 AC-4 (câu "Log đi" mở hộp xác nhận). Ghi Jira theo API chuẩn, các giả định của 086 để "Cần kiểm chứng"; user thử một ngày ít dòng trước khi dùng thật. Nhận các đường cắt. |
+| 2 Design | 2026-12-12 | Designer: canvas https://claude.ai/artifact/Gm4BcvbKq2svuf85DvrqaY (10 artboard), mục UI điền (bố cục, trạng thái hộp `checking/ready/logging/done/error`, bảng copy, testid + a11y); 14 điểm làm rõ, 5 mục thêm ngoài AC; không đổi AC, API, không token/primitive mới |
