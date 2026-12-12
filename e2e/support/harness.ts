@@ -141,6 +141,16 @@ export type JiraWorklogsScript =
   | { token: string; unreachable: JiraUnreachable }
   | { token: string; limit: JiraWorklogLimit };
 
+/** Lý do lỗi một bước của AI giả soạn nháp (095 D-10), cùng giá trị `AiCallFailure.reason` mà fake ném. */
+export type WorklogAiFailReason = "timeout" | "key_rejected" | "access_denied" | "rate_limited" | "unreachable" | "bad_output" | "process_failed";
+/**
+ * Một bước kịch bản của AI giả soạn nháp (095 D-10), dùng cho đúng một lần app gọi model:
+ * - `{ output }`: provider trả `output` nguyên văn (đã "parse", chưa kiểm schema: app tự kiểm theo D-4).
+ * - `{ fail }`: provider ném `AiCallFailure(fail)`.
+ * Hàng đợi rỗng mà app vẫn gọi → `AiCallFailure("process_failed")` (port ánh xạ thành `failed`).
+ */
+export type WorklogAiStep = { output: unknown } | { fail: WorklogAiFailReason };
+
 /** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
 function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
   if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
@@ -410,6 +420,28 @@ export class Harness {
   /** 092 (D-11): số lần làm mới bản đếm ngày thiếu đã xong từ lần `reset` gần nhất (trường `refreshes` của `reminderState`). */
   async reminderRefreshes(): Promise<number> {
     return (await this.reminderState()).refreshes;
+  }
+  /**
+   * 095 (D-10): thay hàng đợi kịch bản của AI giả soạn nháp (`FakeAiProvider` nhánh fake của port `DraftAssistantAi`); mỗi lần app
+   * gọi model lấy một bước đầu hàng đợi. Không xoá bộ đếm. `reset` làm hàng đợi rỗng. Route chưa có hoặc body sai → throw.
+   */
+  async setWorklogAi(steps: WorklogAiStep[]) {
+    const res = await this.api.post("/__test__/worklog-assistant/ai", { data: { steps } });
+    pushOk(res, "POST /__test__/worklog-assistant/ai");
+  }
+  /**
+   * 095 (D-10): `{ calls, lastModel }` của AI giả soạn nháp từ lần `reset` gần nhất: `calls` = số lần app gọi model (mọi bước, kể cả
+   * bước lỗi và lần gọi khi hàng đợi rỗng); `lastModel` = `credential.model` của lần gọi cuối (`null` khi chưa gọi). Không trả
+   * token hay URL. Route chưa có hoặc sai dạng → throw.
+   */
+  async worklogAiCalls(): Promise<{ calls: number; lastModel: string | null }> {
+    const res = await this.api.get("/__test__/worklog-assistant/ai");
+    pushOk(res, "GET /__test__/worklog-assistant/ai");
+    const body = (await res.json()) as { calls?: unknown; lastModel?: unknown };
+    if (typeof body.calls !== "number" || !(body.lastModel === null || typeof body.lastModel === "string")) {
+      throw new Error("GET /__test__/worklog-assistant/ai sai dạng (harness 095 chưa có?)");
+    }
+    return { calls: body.calls, lastModel: body.lastModel };
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
