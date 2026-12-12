@@ -11,6 +11,7 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(queryKeysForTopics(["admin.members"])).toEqual([["admin", "members"]]);
     expect(queryKeysForTopics(["admin.invites"])).toEqual([["admin", "invites"], ["admin", "grantable-tools"]]);
     expect(queryKeysForTopics(["admin.aiSettings"])).toEqual([["admin", "ai-settings"]]);
+    expect(queryKeysForTopics(["worklog-assistant.reminder"])).toEqual([["worklog-assistant", "reminder"]]);
     expect(queryKeysForTopics(["app.session"])).toEqual([["app", "session"]]);
   });
 

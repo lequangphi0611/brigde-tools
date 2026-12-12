@@ -12,6 +12,8 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
   "admin.members": [["admin", "members"]],
   "admin.invites": [["admin", "invites"], ["admin", "grantable-tools"]],
   "admin.aiSettings": [["admin", "ai-settings"]],
+  // 092: chỉ query nhắc (đọc bộ nhớ server). Query trang ngày/lịch (đọc Jira) để tắt nên không bao giờ nằm ở đây.
+  "worklog-assistant.reminder": [["worklog-assistant", "reminder"]],
   [SESSION_TOPIC]: [["app", "session"]],
 };
 

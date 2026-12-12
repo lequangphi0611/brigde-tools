@@ -1,7 +1,17 @@
 .app { min-height: 100vh; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 24px; }
-.shell { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); min-height: 100vh; }
+/*
+ * Lưới hai hàng (092 D-10): hàng 1 cho banner của tool (không có banner thì hàng cao 0, layout như trước), hàng 2 cho `main` của trang.
+ * Con đầu là sidebar (chiếm cả hai hàng); con khác `main` (banner) nằm ở hàng 1 của cột nội dung.
+ */
+.shell { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
+.shell > :first-child { grid-column: 1; grid-row: 1 / -1; }
+.shell > :not(:first-child):not(main) { grid-column: 2; grid-row: 1; }
+.shell > main { grid-column: 2; grid-row: 2; }
 
-/* Cửa sổ hẹp (< 900px): sidebar thành thanh ngang trên cùng; nội dung xếp chồng */
+/* Cửa sổ hẹp (< 900px): sidebar thành thanh ngang trên cùng, rồi banner, rồi nội dung */
 @media (max-width: 899px) {
-  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+  .shell > :first-child { grid-column: 1; grid-row: 1; }
+  .shell > :not(:first-child):not(main) { grid-column: 1; grid-row: 2; }
+  .shell > main { grid-column: 1; grid-row: 3; }
 }

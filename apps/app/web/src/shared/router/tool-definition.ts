@@ -78,4 +78,11 @@ export interface ToolDefinition {
    * nhóm nhưng trang mặc định vẫn là Kết nối Jira). Phải là `to` của một mục nav người xem thấy; không thì dùng mục nav hiển thị đầu tiên.
    */
   readonly landing?: NonNullable<LinkProps["to"]>;
+  /**
+   * Tuỳ chọn (092, ADR-0017 "Bổ sung 092"): banner trong trang của tool. Shell mount component này **một lần** cho **mỗi** tool hiển thị với
+   * người xem (đã đăng nhập) có trường này, theo thứ tự registry, ở hàng trên vùng nội dung của mọi trang có sidebar. Component tự lo dữ liệu,
+   * tự trả `null` khi không có gì (khi mọi banner trả `null`, DOM và layout của shell không đổi), và được chạy hiệu ứng toàn trang của tool
+   * (tiêu đề tab, thông báo trình duyệt).
+   */
+  readonly banner?: ComponentType;
 }

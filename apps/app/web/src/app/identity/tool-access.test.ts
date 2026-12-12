@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
 import type { SessionDto } from "./api.ts";
 import { tools as registry } from "../tool-registry.ts";
-import { adminRouteTarget, defaultLanding, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
+import { adminRouteTarget, bannerTools, defaultLanding, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
 
 const Icon = () => null;
 const translator: ToolDefinition = { id: "translator", name: "Issue Translator", icon: Icon, nav: [] };
@@ -145,5 +145,28 @@ describe("088 AC-7 defaultLanding (D-6)", () => {
   });
   it("090: công cụ thật trong registry giữ trang mặc định /worklog-assistant cho member chỉ có Worklog Assistant", () => {
     expect(defaultLanding(registry, m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant");
+  });
+});
+
+describe("092 D-10 bannerTools", () => {
+  const Banner = () => null;
+  const worklog: ToolDefinition = { id: "worklog-assistant", name: "Worklog Assistant", icon: Icon, nav: [], banner: Banner };
+  const withBanner = [translator, worklog, sys];
+  const worklogMember: SessionDto = { state: "authenticated", user: { username: "w", role: "member", mustChangePassword: false }, access: { tools: [{ tool: "worklog-assistant" }] } };
+  it("chỉ tool hiển thị có banner, theo thứ tự registry", () => {
+    expect(bannerTools(withBanner, admin)).toEqual([worklog]);
+    expect(bannerTools(withBanner, worklogMember)).toEqual([worklog]);
+  });
+  it("member không thấy tool có banner → không banner nào (không request API của tool đó)", () => {
+    expect(bannerTools(withBanner, member)).toEqual([]);
+    expect(bannerTools(withBanner, bare)).toEqual([]);
+  });
+  it("chưa biết phiên: không mount (không fail open)", () => {
+    expect(bannerTools(withBanner, null)).toEqual([]);
+    expect(bannerTools(withBanner, undefined)).toEqual([]);
+    expect(bannerTools(withBanner, { state: "anonymous" })).toEqual([]);
+  });
+  it("registry thật: chỉ Worklog Assistant có banner", () => {
+    expect(registry.filter((t) => t.banner !== undefined).map((t) => t.id)).toEqual(["worklog-assistant"]);
   });
 });

@@ -12,6 +12,12 @@ export function visibleTools(tools: readonly ToolDefinition[], session: SessionD
   return tools.filter((t) => t.system !== true && granted.has(t.id));
 }
 
+/** Tool có banner được mount (092 D-10): tool hiển thị có `banner`, chỉ khi đã đăng nhập (không fail open: không request API của tool người xem không có). */
+export function bannerTools(tools: readonly ToolDefinition[], session: SessionDto | null | undefined): readonly ToolDefinition[] {
+  if (session?.state !== "authenticated") return [];
+  return visibleTools(tools, session).filter((t) => t.banner !== undefined);
+}
+
 /** Mục sidebar của tool hiển thị với người xem (061): member không thấy mục `adminOnly`; chưa biết phiên → giữ hết (fail open). */
 export function visibleNavItems(tool: ToolDefinition, session: SessionDto | null | undefined): readonly ToolNavItem[] {
   if (session?.state !== "authenticated" || session.user.role === "admin") return tool.nav;

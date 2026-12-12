@@ -1,6 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { fetchWorklogCalendar, saveDayOff, worklogCalendarQueryKey, type CalendarQuery, type CalendarRead, type DayOffSaved } from "./api.ts";
+import { worklogReminderQueryKey } from "../reminder/index.ts";
 import { withDayOff } from "./calendar-logic.ts";
 
 /**
@@ -53,7 +54,7 @@ interface DayOffVars {
 
 /**
  * Đánh dấu / bỏ ngày nghỉ (D-7). Thành công → sửa ngày đó **trong dữ liệu đang hiện** (`dayOff`, `status` theo `dayStatusOf`); **không**
- * invalidate, không đọc lại lịch (mỗi lần đọc là một lần gọi Jira; lệch luật chung "invalidateQueries" có chủ đích, mục UI "Ghi chú cho
+ * invalidate lịch (092: chỉ invalidate query nhắc, rẻ), không đọc lại lịch (mỗi lần đọc là một lần gọi Jira; lệch luật chung "invalidateQueries" có chủ đích, mục UI "Ghi chú cho
  * implementer"). Lỗi → một câu lỗi chung, ô giữ nguyên; câu mất khi lần lưu sau thành công hoặc khi đọc lại kỳ. Nhiều ngày lưu song song
  * được: `saving` là các ngày đang lưu (chỉ nút của ngày đó vô hiệu).
  */
@@ -68,6 +69,8 @@ export function useDayOffToggle(queryKey: readonly unknown[], keyId: string) {
         old?.kind === "ok" ? { kind: "ok", calendar: withDayOff(old.calendar, saved.date, saved.dayOff) } : old,
       );
       setError(null);
+      // 092 D-8: số ngày thiếu (badge, banner, tiêu đề) đổi theo ngày nghỉ; query nhắc chỉ đọc bộ nhớ server, tải lại không đọc Jira.
+      void client.invalidateQueries({ queryKey: worklogReminderQueryKey, exact: true });
     },
     onError: (_e, vars) => setError({ date: vars.date, dayOff: vars.dayOff, keyId: vars.keyId }),
   });
