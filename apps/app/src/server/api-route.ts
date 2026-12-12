@@ -1,4 +1,5 @@
 import type { Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 
 /**
  * Mức truy cập route (ADR-0017, 030 D-2). `read`: chỉ đọc, luôn `GET`. `self`: thiết lập riêng của chính người gọi
@@ -58,6 +59,9 @@ export interface ApiRouter {
   readonly table: readonly ApiRouteEntry[];
 }
 
+/** Trần thân của route `bodyOptional` (thân hợp lệ chỉ là rỗng hoặc `{}`). */
+export const BODY_OPTIONAL_MAX_BYTES = 1024;
+
 /**
  * Nơi duy nhất đăng ký route `/api/*` (ADR-0017). Bắt buộc khai báo `{ tool, access }`; `GET` luôn là `read`,
  * `read` luôn là `GET` (GET không bao giờ thay đổi dữ liệu). Route `write` và `self` bắt buộc `Content-Type: application/json` (415), trừ
@@ -78,7 +82,7 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
       if (knownTools && !knownTools.includes(meta.tool)) throw new Error(`${method} ${path}: tool "${meta.tool}" không có trong danh mục`);
       table.push({ method, path, ...meta });
       const guardRoute: ApiGuardRoute = { method, path, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true };
-      app.on(method, path, async (c) => {
+      const run = async (c: Context): Promise<Response> => {
         if (guard) {
           const denied = await guard(c, guardRoute);
           if (denied) return denied;
@@ -98,6 +102,16 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
           }
         }
         return res;
+      };
+      // bodyOptional: thân hợp lệ chỉ là rỗng hoặc `{}`, nên đọc có trần nhỏ (bodyLimit bọc cả luồng chunked; quá trần → 400 invalid_input).
+      const limited = meta.bodyOptional ? bodyLimit({ maxSize: BODY_OPTIONAL_MAX_BYTES, onError: (c) => c.json({ error: "invalid_input" }, 400) }) : undefined;
+      app.on(method, path, async (c) => {
+        if (!limited) return run(c);
+        let out: Response | undefined;
+        const early = await limited(c, async () => {
+          out = await run(c);
+        });
+        return early ?? out ?? c.res;
       });
     },
   };

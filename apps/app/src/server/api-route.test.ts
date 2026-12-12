@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { buildDeps } from "../composition-root.ts";
-import { createApiRouter } from "./api-route.ts";
+import { BODY_OPTIONAL_MAX_BYTES, createApiRouter } from "./api-route.ts";
 import { createAppWithApiTable } from "./app.ts";
 import { GRANTABLE_TOOLS, KNOWN_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
 
@@ -91,6 +91,30 @@ describe("createApiRouter", () => {
     }
     expect(seen).toEqual(["PUT:", "PUT:", "PUT:{}", "DELETE:", "DELETE:", "DELETE:{}"]);
     expect((await app.request("/api/y", { method: "PUT" })).status).toBe(415);
+  });
+
+  it("094 review: route bodyOptional đọc thân có trần BODY_OPTIONAL_MAX_BYTES, kể cả luồng không khai Content-Length (quá trần → 400 invalid_input, handler không chạy)", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app);
+    let calls = 0;
+    api.route("DELETE", "/api/z", { tool: "translator", access: "self", bodyOptional: true }, (c) => (calls++, c.json({ ok: true })));
+    const big = " ".repeat(BODY_OPTIONAL_MAX_BYTES + 1);
+    for (const headers of [{}, { "content-type": "application/json" }]) {
+      const res = await app.request("/api/z", { method: "DELETE", headers, body: big });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_input" });
+    }
+    const stream = new ReadableStream<Uint8Array>({
+      start(ctl) {
+        ctl.enqueue(new TextEncoder().encode(big));
+        ctl.close();
+      },
+    });
+    const streamed = await app.request("/api/z", { method: "DELETE", headers: { "content-type": "application/json" }, body: stream, duplex: "half" } as RequestInit);
+    expect(streamed.status).toBe(400);
+    expect(calls).toBe(0);
+    expect((await app.request("/api/z", { method: "DELETE", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
+    expect(calls).toBe(1);
   });
 
   it("030 AC-7 adminOnly chỉ đi với read", () => {
