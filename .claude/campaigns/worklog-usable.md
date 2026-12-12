@@ -16,7 +16,7 @@
 | 6 | 092 nhắc: badge, tiêu đề tab, banner | /feature | ✅ | 4d03234 |
 | 7 | 093 bộ rule: bảng ánh xạ, mẫu, phiên bản | /feature | ✅ | 8e08d6e |
 | 8 | 094 bộ rule: instruction, nhiều bộ | /feature | ✅ | 895e260 |
-| 9 | 073 key member trên trang Tài khoản (spec draft f0eafab) | /feature resume | đang làm | |
+| 9 | 073 key member trên trang Tài khoản (spec draft f0eafab) | /feature resume | ✅ | be3cb38 |
 | – | 085 `jira-check` phần đọc | – | bỏ (tool tự làm phép thử ở 089/090) | |
 | – | 086 `jira-check` phần ghi thử | – | dời tới trước 096 (ngoài chiến dịch) | |
 
@@ -38,6 +38,7 @@
 
 - 2026-12-12 user: "chia nhỏ mỗi trang chỉ làm 1 nhiệm vụ như setting AI, setting Jira"; tool cần key thì khi thiếu phải chỉ chỗ cài đặt / có nút điều hướng. Áp ở 073: Key AI là trang riêng `/account/ai-key` + thanh chuyển trong khu Tài khoản; quy ước D-10 (thiếu key → thông báo + nút tới trang cài đặt, 095 theo). User chọn **giữ trang Kết nối Jira ở tool**. Để sau chiến dịch (story nhỏ, cần user duyệt): mục "Kết nối Jira" trong khu Tài khoản trỏ tới trang của tool, và tách đổi mật khẩu khỏi `/account` (phải sửa + khoá lại e2e 029/030).
 - 2026-12-12 user: bước chụp màn hình CI để kiểm bố cục → "Verify sau" (chưa làm).
+- 073: chọn mặc định 11 câu hỏi mở; Key AI thành trang riêng `/account/ai-key` theo yêu cầu user. Form key của app (068) cũng để token đang gõ trong thuộc tính `value` của DOM (cùng lỗi đã sửa ở 073), chưa sửa vì ngoài phạm vi.
 
 ## Việc user phải làm tay
 - 087 AC-10: bảng kiểm Windows "Kiểm kho bí mật dùng chung (087)" trong `docs/spikes/diagnose.md` (key cũ vẫn mở được sau deploy), trước khi deploy 089.

@@ -436,7 +436,7 @@ M2b: [cổng duyệt M2b] ─▶ 080 (slot chỉnh được) · 081 (dự phòng
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 073 | Key member theo tài khoản: trang Tài khoản nhập/thay/xoá virtual key (kho 067), kiểm thử, trạng thái (đã lưu / cần nhập lại / hỏng / tạm nghỉ); base URL là URL chung của app (quyết định (i)), member không đặt được | Identity & Access / AI | có | M | 071 |
+| 073 ✅ | Key member theo tài khoản: trang Tài khoản nhập/thay/xoá virtual key (kho 067), kiểm thử, trạng thái (đã lưu / cần nhập lại / hỏng / tạm nghỉ); base URL là URL chung của app (quyết định (i)), member không đặt được | Identity & Access / AI | có | M | 071 |
 | 074 | Hướng dẫn lấy key bằng Markdown: admin gõ tay trong khu Quản trị hoặc import file `.md` (chỉ `.md`, UTF-8, giới hạn […] KB, kiểm ở server); member đọc ngay trên trang Tài khoản qua renderer dùng chung (ADR-0014); chỉ người đã đăng nhập xem được | Quản trị + Identity & Access (UI) | có | M | 073 |
 | 075 | Pool key theo project: member góp key vào project được cấp với **đồng ý rõ ràng** (key trả tiền cho bản dịch dùng chung của project), ghi ai/lúc nào; rút lại được; mất quyền project hoặc xoá key → rút khỏi pool, job đang chạy chạy nốt | AI / Identity & Access | có | M | 073 |
 | 076 | Chủ key trên job (migration mới): job dịch (poll hoặc Dịch tay) chọn key khoẻ trong pool theo lượt; issue thuộc nhiều project lấy key từ project đầu tiên có key khoẻ theo thứ tự cố định; một key cho mọi lần gọi con của job; trúng cache không tiêu key | Translation (phía app) | – | M | 075 |
