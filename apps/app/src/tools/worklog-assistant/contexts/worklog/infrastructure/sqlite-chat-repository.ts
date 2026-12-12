@@ -3,9 +3,35 @@ import type { Database } from "../../../../../shared/infrastructure/sqlite/open-
 import { StorageError } from "../../../../../shared/infrastructure/sqlite/storage-error.ts";
 import type { ChatRepository } from "../application/chat-repository.port.ts";
 import type { AssistantPayload, ChatMessage, ChatRole, ChatThread } from "../domain/chat-thread.ts";
+import { ANSWER_LINKS, JIRA_UNAVAILABLE_REASONS, QUESTION_STATUSES, QUESTION_TYPES } from "../domain/chat-question.ts";
 import { DRAFT_AI_KINDS } from "../domain/draft-ai-output.ts";
 
-/** Hình dạng cột `payload` của tin AI (095 D-6, D-8): chỉ kiểm cấu trúc, sai → `StorageError("corrupt")`. */
+/** Câu trả lời câu hỏi trong payload (101 D-6). */
+const answerSchema = z
+  .object({
+    type: z.enum(QUESTION_TYPES),
+    status: z.enum(QUESTION_STATUSES),
+    reason: z.enum(JIRA_UNAVAILABLE_REASONS).optional(),
+    link: z.enum(ANSWER_LINKS).nullable(),
+    range: z.object({ from: z.string(), to: z.string() }).strict().nullable(),
+    logged: z
+      .object({
+        snapshotAt: z.string(),
+        rows: z.array(
+          z
+            .object({ date: z.string(), startTime: z.string(), issueKey: z.string(), issueSummary: z.string().nullable(), seconds: z.number(), issueUrl: z.string() })
+            .strict(),
+        ),
+        totalSeconds: z.number(),
+        count: z.number(),
+        shown: z.number(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+
+/** Hình dạng cột `payload` của tin AI (095 D-6, D-8; 101 D-6 thêm `answer`, vắng → `null`): chỉ kiểm cấu trúc, sai → `StorageError("corrupt")`. */
 const payloadSchema = z
   .object({
     kind: z.enum(DRAFT_AI_KINDS),
@@ -31,6 +57,7 @@ const payloadSchema = z
       })
       .strict()
       .nullable(),
+    answer: answerSchema.nullable().optional(),
   })
   .strict();
 
@@ -44,7 +71,7 @@ function payloadOf(raw: string | null): AssistantPayload | null {
   }
   const shaped = payloadSchema.safeParse(json);
   if (!shaped.success) throw new StorageError("corrupt", "worklog_chat_message.payload sai cấu trúc");
-  return shaped.data as AssistantPayload;
+  return { ...shaped.data, answer: shaped.data.answer ?? null } as AssistantPayload;
 }
 
 type ThreadRow = { id: number; owner_user_id: number; created_at: string; closed_at: string | null };

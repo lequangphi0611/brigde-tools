@@ -116,4 +116,25 @@ describe("DRAFT_SYSTEM_PROMPT (095 AC-12, chụp chuỗi)", () => {
       expect(DRAFT_SYSTEM_PROMPT).toContain(phrase);
     }
   });
+
+  it("101 AC-8: điền question khi kind question, năm type, other_person, ngày theo now, message rỗng và không tự viết số, question null cho kind khác", () => {
+    for (const phrase of [
+      "{ kind, message, operations, question }",
+      "Fill `question`",
+      "{ type, from, to, ticket, project }",
+      "Set `message` to \"\" and never write numbers, totals, dates or an answer yourself.",
+      "`worklogs` (",
+      "`short_days` (",
+      "`rule` (",
+      "`other_person` (any question about the worklogs, hours or rules of ANOTHER person)",
+      "`unsupported` (",
+      "relative to `now`",
+      "\"tuần này\" (this week) is Monday to Sunday of the week containing `now.date`",
+      "\"tháng này\" (this month) is the 1st to the last day of the month",
+      "Never guess either.",
+      "For every other kind, `question` is null.",
+    ]) {
+      expect(DRAFT_SYSTEM_PROMPT).toContain(phrase);
+    }
+  });
 });

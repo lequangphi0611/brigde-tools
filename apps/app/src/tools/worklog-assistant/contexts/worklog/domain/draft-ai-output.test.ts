@@ -3,7 +3,17 @@ import { DRAFT_AI_OUTPUT_SCHEMA, FIXED_AI_REPLIES, cleanAiMessage, displayTextOf
 
 type Schema = { type?: unknown; required?: readonly string[]; additionalProperties?: boolean; properties?: Record<string, Schema>; items?: Schema };
 
-describe("DRAFT_AI_OUTPUT_SCHEMA (095 AC-12)", () => {
+describe("DRAFT_AI_OUTPUT_SCHEMA (095 AC-12, 101 AC-8)", () => {
+  it("khoá bắt buộc question: object | null, type đủ 5 giá trị, from/to/ticket/project string | null", () => {
+    const s = DRAFT_AI_OUTPUT_SCHEMA as unknown as Schema & { properties: Record<string, Schema & { properties: Record<string, { type: unknown; enum?: unknown }> }> };
+    expect(s.required).toContain("question");
+    const q = s.properties.question;
+    expect(q?.type).toEqual(["object", "null"]);
+    expect(q?.additionalProperties).toBe(false);
+    expect(q?.properties.type).toEqual({ type: "string", enum: ["worklogs", "short_days", "rule", "other_person", "unsupported"] });
+    for (const k of ["from", "to", "ticket", "project"]) expect(q?.properties[k]).toEqual({ type: ["string", "null"] });
+  });
+
   it("mọi object: mọi khoá bắt buộc, additionalProperties false", () => {
     const objects: Schema[] = [];
     const walk = (s: Schema | undefined) => {
@@ -14,7 +24,7 @@ describe("DRAFT_AI_OUTPUT_SCHEMA (095 AC-12)", () => {
       walk(s.items);
     };
     walk(DRAFT_AI_OUTPUT_SCHEMA as unknown as Schema);
-    expect(objects).toHaveLength(3);
+    expect(objects).toHaveLength(4);
     for (const o of objects) {
       expect(o.additionalProperties).toBe(false);
       expect([...(o.required ?? [])].sort()).toEqual(Object.keys(o.properties ?? {}).sort());
@@ -41,6 +51,7 @@ describe("parseDraftAiOutput (095 AC-12)", () => {
         kind: "operations",
         message: "Mình đã thêm.",
         operations: [{ op: "add", entry }, { op: "update", entryId: 2, entry }, { op: "delete", entryId: 1 }],
+        question: null,
       },
     });
   });
@@ -67,9 +78,31 @@ describe("parseDraftAiOutput (095 AC-12)", () => {
   });
 
   it("kind khác operations bỏ qua operations; operations rỗng → clarify", () => {
-    expect(parseDraftAiOutput({ kind: "off_topic", message: "x", operations: [{ op: "add", entryId: null, entry }] })).toEqual({ ok: true, output: { kind: "off_topic", message: "x", operations: [] } });
-    expect(parseDraftAiOutput({ kind: "question", message: "y", operations: "rác" })).toEqual({ ok: true, output: { kind: "question", message: "y", operations: [] } });
-    expect(parseDraftAiOutput({ kind: "operations", message: "Mấy giờ?", operations: [] })).toEqual({ ok: true, output: { kind: "clarify", message: "Mấy giờ?", operations: [] } });
+    expect(parseDraftAiOutput({ kind: "off_topic", message: "x", operations: [{ op: "add", entryId: null, entry }] })).toEqual({ ok: true, output: { kind: "off_topic", message: "x", operations: [], question: null } });
+    expect(parseDraftAiOutput({ kind: "operations", message: "Mấy giờ?", operations: [] })).toEqual({ ok: true, output: { kind: "clarify", message: "Mấy giờ?", operations: [], question: null } });
+  });
+
+  it("101: kind question + question hợp lệ → tham số đã trim (rỗng/quá 100 → null)", () => {
+    const r = parseDraftAiOutput({ kind: "question", message: "Bạn đã log 99h", operations: [], question: { type: "worklogs", from: "2026-12-07 ", to: "2026-12-13", ticket: " sm-7 ", project: "" } });
+    expect(r).toEqual({ ok: true, output: { kind: "question", message: "Bạn đã log 99h", operations: [], question: { type: "worklogs", from: "2026-12-07", to: "2026-12-13", ticket: "sm-7", project: null } } });
+    const long = parseDraftAiOutput({ kind: "question", message: "", operations: [], question: { type: "rule", from: null, to: null, ticket: null, project: "a".repeat(101) } });
+    expect(long.ok && long.output.question?.project).toBeNull();
+  });
+
+  it("101: kind question + question vắng, null, sai hình dạng, type lạ → unsupported, không bad_output; operations bị bỏ qua", () => {
+    const unsupported = { type: "unsupported", from: null, to: null, ticket: null, project: null };
+    for (const question of [undefined, null, "x", { type: "boss" }, { type: "lương", from: null, to: null, ticket: null, project: null }, { type: "worklogs", from: 5, to: null, ticket: null, project: null }]) {
+      const r = parseDraftAiOutput({ kind: "question", message: "y", operations: "rác", ...(question === undefined ? {} : { question }) });
+      expect(r, JSON.stringify(question)).toEqual({ ok: true, output: { kind: "question", message: "y", operations: [], question: unsupported } });
+    }
+  });
+
+  it("101: kind khác question bỏ qua question kể cả khi vắng hay sai (đầu ra kiểu 095 vẫn hợp lệ)", () => {
+    expect(parseDraftAiOutput({ kind: "clarify", message: "Mấy giờ?", operations: [], question: { type: "worklogs", from: null, to: null, ticket: null, project: null } })).toEqual({
+      ok: true,
+      output: { kind: "clarify", message: "Mấy giờ?", operations: [], question: null },
+    });
+    expect(parseDraftAiOutput({ kind: "off_topic", message: "x", operations: [], question: "rác" })).toEqual({ ok: true, output: { kind: "off_topic", message: "x", operations: [], question: null } });
   });
 
   it("message > 1000 cắt + '…' (tổng 1000), ký tự điều khiển bị bỏ (giữ \\n)", () => {
@@ -81,12 +114,12 @@ describe("parseDraftAiOutput (095 AC-12)", () => {
 });
 
 describe("displayTextOf", () => {
-  it("operations/clarify dùng lời AI; ba kind kia dùng câu cố định của code", () => {
-    expect(displayTextOf({ kind: "operations", message: "Đã thêm", operations: [] })).toBe("Đã thêm");
-    expect(displayTextOf({ kind: "clarify", message: "Mấy giờ?", operations: [] })).toBe("Mấy giờ?");
-    expect(displayTextOf({ kind: "off_topic", message: "x", operations: [] })).toBe(FIXED_AI_REPLIES.off_topic);
-    expect(displayTextOf({ kind: "question", message: "y", operations: [] })).toBe("Hỏi đáp về worklog chưa có ở bản này. Bạn xem trang Worklog theo ngày hoặc Lịch.");
-    expect(displayTextOf({ kind: "log_request", message: "z", operations: [] })).toBe("Bước kiểm và log lên Jira chưa có ở bản này: nháp vẫn được giữ.");
-    expect(displayTextOf({ kind: "clarify", message: "", operations: [] })).not.toBe("");
+  it("operations/clarify dùng lời AI; off_topic/log_request dùng câu cố định của code; question không còn câu cố định (101)", () => {
+    expect(Object.keys(FIXED_AI_REPLIES).sort()).toEqual(["log_request", "off_topic"]);
+    expect(displayTextOf({ kind: "operations", message: "Đã thêm" })).toBe("Đã thêm");
+    expect(displayTextOf({ kind: "clarify", message: "Mấy giờ?" })).toBe("Mấy giờ?");
+    expect(displayTextOf({ kind: "off_topic", message: "x" })).toBe(FIXED_AI_REPLIES.off_topic);
+    expect(displayTextOf({ kind: "log_request", message: "z" })).toBe("Bước kiểm và log lên Jira chưa có ở bản này: nháp vẫn được giữ.");
+    expect(displayTextOf({ kind: "clarify", message: "" })).not.toBe("");
   });
 });

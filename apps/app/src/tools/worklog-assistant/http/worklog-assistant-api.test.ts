@@ -30,6 +30,7 @@ import { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thre
 import type { DraftAiCall, DraftAssistantAi } from "../contexts/worklog/application/draft-assistant-ai.port.ts";
 import { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/save-draft-day.ts";
 import { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
+import { AnswerQuestion } from "../contexts/worklog/application/answer-question.ts";
 import { SqliteChatRepository } from "../contexts/worklog/infrastructure/sqlite-chat-repository.ts";
 import { SqliteDraftRepository } from "../contexts/worklog/infrastructure/sqlite-draft-repository.ts";
 import {
@@ -132,7 +133,18 @@ function build(cipher?: SecretCipher) {
       saveDraftDay: new SaveDraftDay({ drafts, rules: noRules, unitOfWork, clock: fx.clock }),
       getChat: new GetChat({ chats, unitOfWork, clock: fx.clock, ai, rules: noRules }),
       startNewChat: new StartNewChat({ chats, unitOfWork, clock: fx.clock }),
-      sendChatMessage: new SendChatMessage({ drafts, chats, rules: noRules, ai, worklogs: readMyWorklogs, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      sendChatMessage: new SendChatMessage({
+        drafts,
+        chats,
+        rules: noRules,
+        ai,
+        worklogs: readMyWorklogs,
+        answerQuestion: new AnswerQuestion({ rules: noRules, worklogs: readMyWorklogs, dayOffs, clock: fx.clock }),
+        unitOfWork,
+        clock: fx.clock,
+        log,
+        elapsedMs: () => 0,
+      }),
     },
     () => actor,
   );
@@ -1254,6 +1266,42 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(Object.keys((day as { entries: object[] }).entries[0] ?? {}).sort()).toEqual(["date", "description", "durationMinutes", "fromAi", "id", "logTicket", "ticketSource", "workRef"]);
     expect(((await (await call("GET", "/chat")).json()) as { messages: unknown[] }).messages).toHaveLength(2);
     expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual(["[worklog-ai] TURN user=42 kind=operations ops=1 ms=0"]);
+  });
+
+  it("101 AC-11: tin câu hỏi có answer (type, status, reason, link, range, logged), chữ của code, không chữ AI; tin kiểu 095 không có answer", async () => {
+    const d = today();
+    const q = (type: string, extra: Record<string, unknown> = {}) => ({
+      ok: true as const,
+      model: "m",
+      output: { kind: "question", message: "Bạn đã log 99h", operations: [], question: { type, from: d, to: d, ticket: null, project: null, ...extra } },
+    });
+    draftAi.steps.push(q("worklogs"), q("rule", { project: "Sao Mai" }), { ok: true, model: "m", output: { kind: "off_topic", message: "x", operations: [] } });
+    const [s1, b1] = await reply(await call("POST", "/chat/messages", { text: "hôm nay tôi log bao nhiêu?", boardDate: d }));
+    expect(s1).toBe(200);
+    expect(b1).toMatchObject({ focusDate: null, changedDates: [] });
+    const ai1 = (b1 as { messages: Array<Record<string, unknown>> }).messages[1];
+    expect(ai1).toMatchObject({
+      role: "assistant",
+      kind: "question",
+      focusDate: null,
+      text: "Admin chưa đặt địa chỉ Jira nên chưa đọc được worklog. Báo admin.",
+      answer: { type: "worklogs", status: "jira_unavailable", reason: "jira_url_not_set", link: null, range: { from: d, to: d }, logged: null },
+    });
+    expect(Object.keys(ai1 ?? {}).sort()).toEqual(["answer", "createdAt", "createdTime", "focusDate", "id", "kind", "role", "text"]);
+    const [, b2] = await reply(await call("POST", "/chat/messages", { text: "Sao Mai log vào đâu?", boardDate: d }));
+    expect((b2 as { messages: unknown[] }).messages[1]).toMatchObject({ text: "Bạn chưa có bộ rule log work đang dùng.", answer: { type: "rule", status: "no_rule_set", link: "rules", range: null, logged: null } });
+    const [, b3] = await reply(await call("POST", "/chat/messages", { text: "thời tiết?", boardDate: d }));
+    expect(Object.keys((b3 as { messages: object[] }).messages[1] ?? {})).not.toContain("answer");
+    const chat = await (await call("GET", "/chat")).text();
+    expect(chat).not.toContain("99h");
+    expect(chat).not.toContain("aiOrigin");
+    expect(JSON.parse(chat).messages[1]).toEqual(ai1);
+    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual([
+      "[worklog-ai] TURN user=42 kind=question q=worklogs status=jira_unavailable ms=0",
+      "[worklog-ai] TURN user=42 kind=question q=rule status=no_rule_set ms=0",
+      "[worklog-ai] TURN user=42 kind=off_topic ops=0 ms=0",
+    ]);
+    expect(jira.stats().worklogReads).toBe(0);
   });
 
   it("POST /chat/messages: mã lỗi và status (invalid_input, message_too_long, invalid_date, ai_unavailable, ai_failed, future_date, too_many_entries)", async () => {

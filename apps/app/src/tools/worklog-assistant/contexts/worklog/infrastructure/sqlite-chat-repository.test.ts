@@ -18,6 +18,25 @@ const PAYLOAD: AssistantPayload = {
     rows: [{ entryId: 1, date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form", change: "added", ticketSource: "rules" }],
     totals: [{ date: TODAY, draftMinutes: 90, loggedSeconds: 7200 }],
   },
+  answer: null,
+};
+const QUESTION: AssistantPayload = {
+  kind: "question",
+  focusDate: null,
+  table: null,
+  answer: {
+    type: "worklogs",
+    status: "answered",
+    link: null,
+    range: { from: "2026-12-07" as VnDate, to: TODAY },
+    logged: {
+      snapshotAt: T0,
+      rows: [{ date: TODAY, startTime: "09:00", issueKey: "SM-7", issueSummary: null, seconds: 7200, issueUrl: "https://jira.test/browse/SM-7" }],
+      totalSeconds: 7200,
+      count: 1,
+      shown: 1,
+    },
+  },
 };
 
 describe("095 SqliteChatRepository (D-9, AC-14)", () => {
@@ -44,7 +63,7 @@ describe("095 SqliteChatRepository (D-9, AC-14)", () => {
     const t = repo.createThread(7, T0);
     const u = repo.appendMessage(t.id, { role: "user", text: "sáng sửa form", payload: null }, T0);
     const a = repo.appendMessage(t.id, { role: "assistant", text: "Đã thêm", payload: PAYLOAD }, T0);
-    for (let i = 0; i < 6; i++) repo.appendMessage(t.id, { role: i % 2 === 0 ? "user" : "assistant", text: `t${i}`, payload: i % 2 === 0 ? null : { kind: "clarify", focusDate: null, table: null } }, T0);
+    for (let i = 0; i < 6; i++) repo.appendMessage(t.id, { role: i % 2 === 0 ? "user" : "assistant", text: `t${i}`, payload: i % 2 === 0 ? null : { kind: "clarify", focusDate: null, table: null, answer: null } }, T0);
     const all = repo.messagesOf(t.id);
     expect(all).toHaveLength(8);
     expect(all[0]).toEqual({ id: u.id, threadId: t.id, role: "user", text: "sáng sửa form", createdAt: T0, payload: null });
@@ -85,6 +104,27 @@ describe("095 SqliteChatRepository (D-9, AC-14)", () => {
         err = e;
       }
       expect((err as StorageError).reason).toBe("corrupt");
+    }
+  });
+
+  it("101 AC-11: payload có answer lưu và đọc lại nguyên vẹn (kể cả reason); payload cũ không có answer → answer null", () => {
+    const t = repo.createThread(7, T0);
+    repo.appendMessage(t.id, { role: "assistant", text: "Từ 07/12…", payload: QUESTION }, T0);
+    const jira: AssistantPayload = { ...QUESTION, answer: { type: "short_days", status: "jira_unavailable", reason: "not_connected", link: "jira_connection", range: { from: TODAY, to: TODAY }, logged: null } };
+    repo.appendMessage(t.id, { role: "assistant", text: "Bạn chưa kết nối Jira…", payload: jira }, T0);
+    const old = repo.appendMessage(t.id, { role: "assistant", text: "cũ", payload: PAYLOAD }, T0);
+    const { answer: _drop, ...legacy } = PAYLOAD;
+    db.raw.prepare("UPDATE worklog_chat_message SET payload = ? WHERE id = ?").run(JSON.stringify(legacy), old.id);
+    expect(repo.messagesOf(t.id).map((m) => m.payload)).toEqual([QUESTION, jira, PAYLOAD]);
+  });
+
+  it("101 AC-11: answer sai hình dạng → StorageError corrupt", () => {
+    const t = repo.createThread(7, T0);
+    repo.appendMessage(t.id, { role: "assistant", text: "x", payload: QUESTION }, T0);
+    const a = QUESTION.answer!;
+    for (const answer of [{ ...a, status: "boss" }, { ...a, link: "home" }, { ...a, reason: "x" }, { ...a, logged: { ...a.logged, rows: [{ date: TODAY }] } }, { ...a, extra: 1 }, "x"]) {
+      db.raw.prepare("UPDATE worklog_chat_message SET payload = ?").run(JSON.stringify({ ...QUESTION, answer }));
+      expect(() => repo.messagesOf(t.id), JSON.stringify(answer)).toThrow(StorageError);
     }
   });
 

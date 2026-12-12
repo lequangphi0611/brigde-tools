@@ -40,7 +40,7 @@ describe("095 GetChat / StartNewChat (D-6, D-11)", () => {
   it("đọc tin của luồng hiện hành với createdTime giờ VN; tin AI có kind/focusDate, table chỉ khi có", () => {
     const t = chats.createThread(MAI, "2026-12-11T02:00:00.000Z");
     chats.appendMessage(t.id, { role: "user", text: "hi", payload: null }, "2026-12-11T02:00:00.000Z");
-    chats.appendMessage(t.id, { role: "assistant", text: "?", payload: { kind: "clarify", focusDate: null, table: null } }, "2026-12-11T02:00:00.000Z");
+    chats.appendMessage(t.id, { role: "assistant", text: "?", payload: { kind: "clarify", focusDate: null, table: null, answer: null } }, "2026-12-11T02:00:00.000Z");
     const view = getChat.read(MAI);
     expect(view.messages).toEqual([
       { id: expect.any(Number), role: "user", text: "hi", createdAt: "2026-12-11T02:00:00.000Z", createdTime: "09:00" },

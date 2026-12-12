@@ -1,3 +1,4 @@
+import type { QuestionAnswer } from "./chat-question.ts";
 import type { DraftAiKind } from "./draft-ai-output.ts";
 import type { DraftChange, TouchedEntry } from "./draft-operation.ts";
 import type { VnDate } from "./vn-date.ts";
@@ -47,11 +48,12 @@ export interface ChatTable {
   readonly totals: readonly ChatTableTotal[];
 }
 
-/** Payload của tin AI. */
+/** Payload của tin AI. `answer` chỉ có ở tin câu hỏi (101 D-6); payload cũ (095) không có khoá này đọc thành `null`. */
 export interface AssistantPayload {
   readonly kind: DraftAiKind;
   readonly focusDate: VnDate | null;
   readonly table: ChatTable | null;
+  readonly answer: QuestionAnswer | null;
 }
 
 export interface ChatMessage {

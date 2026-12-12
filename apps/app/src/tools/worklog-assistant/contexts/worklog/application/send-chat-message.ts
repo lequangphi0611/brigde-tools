@@ -1,5 +1,6 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import { UNSUPPORTED_QUESTION } from "../domain/chat-question.ts";
 import { chatTableOf, parseChatText, MAX_CHAT_MESSAGE_LENGTH, type AssistantPayload } from "../domain/chat-thread.ts";
 import { DRAFT_AI_OUTPUT_SCHEMA, displayTextOf, parseDraftAiOutput, type DraftAiOutput } from "../domain/draft-ai-output.ts";
 import { applyDraftOperations, type ApplyDraftSuccess, type DraftOperation } from "../domain/draft-operation.ts";
@@ -7,6 +8,7 @@ import { draftPromptOf, promptUserTexts, promptWindowStart, type PromptLogged } 
 import { addVnDays, parseVnDate, vnDateOf, vnDaysBetween, type VnDate } from "../domain/vn-date.ts";
 import { DRAFT_LIMITS, ruleTicketsOf, type DraftEntry } from "../domain/worklog-draft.ts";
 import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
+import type { AnswerQuestion } from "./answer-question.ts";
 import type { ChatRepository } from "./chat-repository.port.ts";
 import { purgeExpiredChat } from "./chat-thread.ts";
 import type { AiCredentialReason, DraftAiFailureReason, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
@@ -21,6 +23,8 @@ export interface SendChatMessageDeps {
   readonly ai: DraftAssistantAi;
   /** Đã log của `boardDate` (090): lỗi nào cũng thành `logged unavailable`, lượt vẫn chạy. */
   readonly worklogs: Pick<ReadMyWorklogs, "day">;
+  /** Trả lời câu hỏi (101 D-6): chỉ dùng khi AI phân loại `question`. */
+  readonly answerQuestion: Pick<AnswerQuestion, "answer">;
   readonly unitOfWork: UnitOfWork;
   readonly clock: Clock;
   readonly log: (line: string) => void;
@@ -83,12 +87,21 @@ function windowDatesOf(today: VnDate): VnDate[] {
 
 type AppliedTurn = { readonly ok: true; readonly payload: AssistantPayload; readonly changedDates: readonly VnDate[] } | SendChatMessageFailure;
 
+/** Bộ đếm cho dòng log của lượt: chỉ mã (101 D-6 thêm loại và trạng thái câu hỏi). */
+interface TurnCounter {
+  ops: number;
+  logCode?: string;
+  question?: { readonly type: string; readonly status: string };
+}
+
 /**
  * Một lượt chat (095 D-8): (1) xoá tin quá hạn, kiểm chữ + `boardDate`; (2) khoá một lượt mỗi người (trong bộ nhớ tiến trình); (3) key AI
  * chưa dùng được → `ai_unavailable` (không gọi AI, không đọc Jira); (4) đọc bộ rule, nháp 31 ngày + phiên bản, đã log của `boardDate`, 6 tin
  * gần nhất, dựng prompt; (5) một lần gọi AI có cấu trúc; (6) `operations` → trong một `UnitOfWork.run`: kiểm phiên bản các ngày bị chạm,
  * áp tất cả hoặc không, ghi nháp, dựng bảng trong chat, lưu hai tin; kind khác → lưu hai tin. Lỗi bất kỳ sau bước 2 → không ghi gì.
  * (8) Một dòng `[worklog-ai] TURN` mỗi lượt sau khi khoá: chỉ mã, không nội dung, không ticket, không model, không token.
+ * 101 D-6: `kind = question` → `AnswerQuestion` (kiểm tham số, đọc Jira/bộ rule/ngày nghỉ của chính người hỏi, câu trả lời của code; bỏ
+ * `message` của AI) rồi lưu hai tin trong một `UnitOfWork.run`; không đụng nháp, không đổi phiên bản ngày. Dòng log thêm `q=`, `status=`.
  */
 export class SendChatMessage {
   private readonly busy = new Set<number>();
@@ -107,7 +120,7 @@ export class SendChatMessage {
     this.busy.add(userId);
     const elapsed = this.deps.elapsedMs ?? (() => performance.now());
     const started = elapsed();
-    const counter: { ops: number; logCode?: string } = { ops: 0 };
+    const counter: TurnCounter = { ops: 0 };
     let result: SendChatMessageResult;
     try {
       result = await this.turn(userId, parsed.text, boardDate, options.signal, counter);
@@ -118,7 +131,9 @@ export class SendChatMessage {
       this.busy.delete(userId);
     }
     const ms = Math.round(elapsed() - started);
-    if (result.ok) {
+    if (result.ok && counter.question !== undefined) {
+      this.deps.log(`[worklog-ai] TURN user=${userId} kind=question q=${counter.question.type} status=${counter.question.status} ms=${ms}`);
+    } else if (result.ok) {
       const kind = result.messages[1].kind ?? "operations";
       this.deps.log(`[worklog-ai] TURN user=${userId} kind=${kind} ops=${counter.ops} ms=${ms}`);
     } else {
@@ -128,7 +143,7 @@ export class SendChatMessage {
     return result;
   }
 
-  private async turn(userId: number, text: string, boardDate: VnDate, signal: AbortSignal | undefined, counter: { ops: number; logCode?: string }): Promise<SendChatMessageResult> {
+  private async turn(userId: number, text: string, boardDate: VnDate, signal: AbortSignal | undefined, counter: TurnCounter): Promise<SendChatMessageResult> {
     const status = this.deps.ai.status(userId);
     if (status !== "ready") return { ok: false, error: "ai_unavailable", reason: status };
 
@@ -164,18 +179,30 @@ export class SendChatMessage {
     if (!output.ok) return { ok: false, error: "ai_failed", reason: "bad_output" };
     counter.ops = output.output.operations.length;
 
+    // 101 D-6: câu hỏi → code trả lời (đọc Jira một lần nếu cần) trước khi lưu; chữ AI bị bỏ.
+    let answered: { readonly payload: AssistantPayload; readonly text: string } | null = null;
+    if (output.output.kind === "question") {
+      const reply = await this.deps.answerQuestion.answer(userId, output.output.question ?? UNSUPPORTED_QUESTION, signal === undefined ? {} : { signal });
+      if (!reply.ok) return { ok: false, error: "ai_failed", reason: "aborted" };
+      counter.question = { type: reply.answer.type, status: reply.answer.status };
+      answered = { payload: { kind: "question", focusDate: null, table: null, answer: reply.answer }, text: reply.text };
+    }
+
     const at = this.deps.clock.now();
     const atIso = at.toISOString();
     const visible = new Map(prompt.sentDrafts.map((e) => [e.id, e] as const));
     const userTexts = promptUserTexts({ recentMessages, message: text });
     const applied = this.deps.unitOfWork.run((): (AppliedTurn & { readonly views?: readonly [ChatMessageView, ChatMessageView] }) => {
-      const turn = output.output.kind === "operations"
-        ? this.applyOperations(userId, output.output, { today: vnDateOf(at), visible, versions, windowStart: windowDates[0] ?? today, userTexts, ruleSet, text, model: call.model, atIso, boardDate, boardLoggedSeconds })
-        : ({ ok: true, payload: { kind: output.output.kind, focusDate: null, table: null }, changedDates: [] } as const);
+      const kind = output.output.kind;
+      const turn: AppliedTurn =
+        kind === "operations"
+          ? this.applyOperations(userId, output.output, { today: vnDateOf(at), visible, versions, windowStart: windowDates[0] ?? today, userTexts, ruleSet, text, model: call.model, atIso, boardDate, boardLoggedSeconds })
+          : { ok: true, payload: answered?.payload ?? { kind, focusDate: null, table: null, answer: null }, changedDates: [] };
       if (!turn.ok) return turn;
+      const aiText = kind === "question" ? (answered?.text ?? "") : displayTextOf({ kind, message: output.output.message });
       const thread = this.deps.chats.openThread(userId) ?? this.deps.chats.createThread(userId, atIso);
       const userMessage = this.deps.chats.appendMessage(thread.id, { role: "user", text, payload: null }, atIso);
-      const aiMessage = this.deps.chats.appendMessage(thread.id, { role: "assistant", text: displayTextOf(output.output), payload: turn.payload }, atIso);
+      const aiMessage = this.deps.chats.appendMessage(thread.id, { role: "assistant", text: aiText, payload: turn.payload }, atIso);
       return { ...turn, views: [chatMessageViewOf(userMessage), chatMessageViewOf(aiMessage)] };
     });
     if (!applied.ok) return applied;
@@ -231,7 +258,7 @@ export class SendChatMessage {
     );
     const withRealIds = realIdsOf(result, ids);
     const table = chatTableOf({ snapshotAt: ctx.atIso, touched: withRealIds.touched, days: withRealIds.days, boardDate: ctx.boardDate, boardLoggedSeconds: ctx.boardLoggedSeconds });
-    return { ok: true, payload: { kind: "operations", focusDate: result.focusDate, table }, changedDates: result.touchedDates };
+    return { ok: true, payload: { kind: "operations", focusDate: result.focusDate, table, answer: null }, changedDates: result.touchedDates };
   }
 }
 

@@ -428,11 +428,34 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
   });
 
-  it("L17 (095 D-8) dòng [worklog-ai] chỉ ghi ở send-chat-message.ts và chỉ mang mã (user, kind, ops, failed, ms)", () => {
+  it("L17 (095 D-8, 101 D-6) dòng [worklog-ai] chỉ ghi ở send-chat-message.ts và chỉ mang mã (user, kind, ops, q, status, failed, ms)", () => {
     const writers = files.filter((p) => !isTest(p) && read(p).includes("[worklog-ai]"));
     expect(writers).toEqual([`${APP}/send-chat-message.ts`]);
     const templates = [...read(`${APP}/send-chat-message.ts`).matchAll(/`\[worklog-ai\] TURN user=[^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
-    expect(templates.sort()).toEqual(["`[worklog-ai] TURN user=<v> failed=<v> ms=<v>`", "`[worklog-ai] TURN user=<v> failed=error ms=<v>`", "`[worklog-ai] TURN user=<v> kind=<v> ops=<v> ms=<v>`"].sort());
+    expect(templates.sort()).toEqual(
+      [
+        "`[worklog-ai] TURN user=<v> failed=<v> ms=<v>`",
+        "`[worklog-ai] TURN user=<v> failed=error ms=<v>`",
+        "`[worklog-ai] TURN user=<v> kind=<v> ops=<v> ms=<v>`",
+        "`[worklog-ai] TURN user=<v> kind=question q=<v> status=<v> ms=<v>`",
+      ].sort(),
+    );
+  });
+
+  it("L17 (101 AC-11) chat-question.ts thuần (chỉ import domain của Worklog); answer-question.ts chỉ dùng domain + port của Worklog, đọc Jira chỉ qua ReadMyWorklogs.range", () => {
+    const domainFile = `${WORKLOG}/domain/chat-question.ts`;
+    const domainImports = edges.filter((e) => e.from === domainFile).map((e) => e.to);
+    expect(domainImports.length).toBeGreaterThan(0);
+    expect(domainImports.filter((t) => !inDir(t, `${WORKLOG}/domain`))).toEqual([]);
+    const appFile = `${APP}/answer-question.ts`;
+    const appImports = edges.filter((e) => e.from === appFile).map((e) => e.to);
+    expect(appImports.filter((t) => !inDir(t, `${WORKLOG}/domain`) && !inDir(t, APP) && t !== "shared/ports/clock.port.ts")).toEqual([]);
+    expect(appImports.filter((t) => inDir(t, APP)).every((t) => t.endsWith(".port.ts") || t === `${APP}/read-my-worklogs.ts`)).toBe(true);
+    const src = read(appFile);
+    expect(src).toMatch(/worklogs\.range\(/);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(|\.log\(/);
+    const bad = edges.filter((e) => (e.from === domainFile || e.from === appFile) && (inDir(e.to, RULES) || inDir(e.to, "contexts/ai-secrets") || e.to.startsWith("@app/ai-core")));
+    expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
   });
 
   it("L17 (094 AC-9, AC-11) logging-rules (code không phải test, kể cả file mới của 094) không ghi log, không phát event: nội dung, instruction, tên bộ là dữ liệu công ty", () => {

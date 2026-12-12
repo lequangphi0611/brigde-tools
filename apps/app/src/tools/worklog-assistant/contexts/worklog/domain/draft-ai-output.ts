@@ -1,3 +1,4 @@
+import { parseQuestionRequest, QUESTION_TYPES, type QuestionRequest } from "./chat-question.ts";
 import type { DraftEntryInput, DraftOperation } from "./draft-operation.ts";
 
 /** Loại câu trả lời của AI soạn nháp (095 D-4). */
@@ -10,13 +11,13 @@ export const MAX_AI_MESSAGE_LENGTH = 1000;
 const nullable = (type: string) => ({ type: [type, "null"] });
 
 /**
- * JSON Schema cố định của đầu ra AI (095 D-4, ADR-0046): mọi khoá bắt buộc, giá trị có thể `null`, không khoá thừa (hợp `output_config`
- * của gateway). Provider không kiểm theo schema: `parseDraftAiOutput` kiểm lại.
+ * JSON Schema cố định của đầu ra AI (095 D-4, ADR-0046; 101 D-1 thêm khoá `question`): mọi khoá bắt buộc, giá trị có thể `null`, không
+ * khoá thừa (hợp `output_config` của gateway). Provider không kiểm theo schema: `parseDraftAiOutput` kiểm lại.
  */
 export const DRAFT_AI_OUTPUT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "message", "operations"],
+  required: ["kind", "message", "operations", "question"],
   properties: {
     kind: { type: "string", enum: [...DRAFT_AI_KINDS] },
     message: { type: "string" },
@@ -44,14 +45,27 @@ export const DRAFT_AI_OUTPUT_SCHEMA = {
         },
       },
     },
+    question: {
+      type: ["object", "null"],
+      additionalProperties: false,
+      required: ["type", "from", "to", "ticket", "project"],
+      properties: {
+        type: { type: "string", enum: [...QUESTION_TYPES] },
+        from: nullable("string"),
+        to: nullable("string"),
+        ticket: nullable("string"),
+        project: nullable("string"),
+      },
+    },
   },
 } as const;
 
-/** Đầu ra AI đã kiểm. `operations` rỗng khi `kind ≠ operations`. */
+/** Đầu ra AI đã kiểm. `operations` rỗng khi `kind ≠ operations`; `question` chỉ khác `null` khi `kind = question` (101 D-1). */
 export interface DraftAiOutput {
   readonly kind: DraftAiKind;
   readonly message: string;
   readonly operations: readonly DraftOperation[];
+  readonly question: QuestionRequest | null;
 }
 
 export type DraftAiOutputParse = { readonly ok: true; readonly output: DraftAiOutput } | { readonly ok: false; readonly error: "bad_output" };
@@ -94,14 +108,16 @@ export function cleanAiMessage(raw: string): string {
 /**
  * Kiểm đầu ra AI bằng code (095 D-4): khoá bắt buộc thiếu hoặc sai kiểu → `bad_output` (khoá thừa bị bỏ qua). `kind ≠ operations` → bỏ qua
  * `operations` (không kiểm). `kind = operations` mà rỗng → coi như `clarify`. Giá trị của dòng (ticket, thời lượng, ngày) do
- * `applyDraftOperations` kiểm. Thuần.
+ * `applyDraftOperations` kiểm. Khoá `question` (101 D-1): chỉ đọc khi `kind = question` (vắng/sai → `unsupported`, không `bad_output`);
+ * kind khác bỏ qua kể cả khi vắng (đầu ra kiểu 095 vẫn hợp lệ). Thuần.
  */
 export function parseDraftAiOutput(output: unknown): DraftAiOutputParse {
   if (!isRecord(output)) return { ok: false, error: "bad_output" };
-  const { kind, message, operations } = output;
+  const { kind, message, operations, question } = output;
   if (typeof kind !== "string" || !(DRAFT_AI_KINDS as readonly string[]).includes(kind) || typeof message !== "string") return { ok: false, error: "bad_output" };
   const cleaned = cleanAiMessage(message);
-  if (kind !== "operations") return { ok: true, output: { kind: kind as DraftAiKind, message: cleaned, operations: [] } };
+  if (kind === "question") return { ok: true, output: { kind, message: cleaned, operations: [], question: parseQuestionRequest(question) } };
+  if (kind !== "operations") return { ok: true, output: { kind: kind as DraftAiKind, message: cleaned, operations: [], question: null } };
   if (!Array.isArray(operations)) return { ok: false, error: "bad_output" };
   const ops: DraftOperation[] = [];
   for (const raw of operations) {
@@ -109,14 +125,13 @@ export function parseDraftAiOutput(output: unknown): DraftAiOutputParse {
     if (op === null) return { ok: false, error: "bad_output" };
     ops.push(op);
   }
-  if (ops.length === 0) return { ok: true, output: { kind: "clarify", message: cleaned, operations: [] } };
-  return { ok: true, output: { kind: "operations", message: cleaned, operations: ops } };
+  if (ops.length === 0) return { ok: true, output: { kind: "clarify", message: cleaned, operations: [], question: null } };
+  return { ok: true, output: { kind: "operations", message: cleaned, operations: ops, question: null } };
 }
 
-/** Câu cố định của code cho các kind không dùng chữ AI (095 D-4, UI-3). */
+/** Câu cố định của code cho các kind không dùng chữ AI (095 D-4, UI-3). `question` không có câu cố định: code trả lời (101 D-4). */
 export const FIXED_AI_REPLIES = {
   off_topic: "Mình chỉ giúp soạn log work từ lời kể của bạn.",
-  question: "Hỏi đáp về worklog chưa có ở bản này. Bạn xem trang Worklog theo ngày hoặc Lịch.",
   log_request: "Bước kiểm và log lên Jira chưa có ở bản này: nháp vẫn được giữ.",
 } as const;
 
@@ -126,8 +141,11 @@ export const EMPTY_AI_MESSAGE_FALLBACK = {
   clarify: "Bạn kể rõ hơn giúp mình nhé.",
 } as const;
 
-/** Chữ hiển thị của tin AI (095 D-4): `operations`, `clarify` → lời AI (rỗng → câu dự phòng); ba kind còn lại → câu cố định. */
-export function displayTextOf(output: DraftAiOutput): string {
+/**
+ * Chữ hiển thị của tin AI (095 D-4): `operations`, `clarify` → lời AI (rỗng → câu dự phòng); `off_topic`, `log_request` → câu cố định.
+ * Không dùng cho `question`: chữ là câu trả lời của code (`answerTextOf`, 101 D-4), `message` của AI bị bỏ.
+ */
+export function displayTextOf(output: { readonly kind: Exclude<DraftAiKind, "question">; readonly message: string }): string {
   switch (output.kind) {
     case "operations":
     case "clarify":

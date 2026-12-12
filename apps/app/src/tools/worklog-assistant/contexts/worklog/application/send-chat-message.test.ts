@@ -9,7 +9,8 @@ import type { DraftEntryWrite, DraftRuleSet } from "../domain/worklog-draft.ts";
 import { SqliteChatRepository } from "../infrastructure/sqlite-chat-repository.ts";
 import { SqliteDraftRepository } from "../infrastructure/sqlite-draft-repository.ts";
 import type { DraftAiCall, DraftAiRequest, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
-import type { ReadMyWorklogDayResult } from "./read-my-worklogs.ts";
+import { AnswerQuestion } from "./answer-question.ts";
+import type { ReadMyWorklogDayResult, ReadMyWorklogsResult } from "./read-my-worklogs.ts";
 import { SendChatMessage } from "./send-chat-message.ts";
 
 const MAI = 7;
@@ -53,6 +54,8 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
   let jira: (date: string) => ReadMyWorklogDayResult;
   let rules: DraftRuleSet | null;
   let logs: string[];
+  let rangeCalls: Array<{ userId: number; from: string; to: string }>;
+  let range: (signal?: AbortSignal) => Promise<ReadMyWorklogsResult>;
   let useCase: SendChatMessage;
 
   beforeEach(() => {
@@ -69,10 +72,36 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     } as unknown as ReadMyWorklogDayResult);
     rules = RULES;
     logs = [];
+    rangeCalls = [];
+    range = async () => ({
+      ok: true,
+      today: TODAY,
+      readAt: "2026-12-11T03:00:00.000Z",
+      readTime: "10:00",
+      days: [
+        { date: D("2026-12-07"), totalSeconds: 25_200, worklogs: [{ id: "1", issueKey: "SM-1", issueSummary: "Log", startedAt: "2026-12-07T02:00:00.000Z", startTime: "09:00", timeSpentSeconds: 25_200, issueUrl: "https://j.test/browse/SM-1" }] },
+        { date: D("2026-12-08"), totalSeconds: 10_800, worklogs: [{ id: "2", issueKey: "XY-9", issueSummary: null, startedAt: "2026-12-08T06:30:00.000Z", startTime: "13:30", timeSpentSeconds: 10_800, issueUrl: "https://j.test/browse/XY-9" }] },
+        { date: D("2026-12-09"), totalSeconds: 0, worklogs: [] },
+        { date: D("2026-12-10"), totalSeconds: 0, worklogs: [] },
+        { date: TODAY, totalSeconds: 0, worklogs: [] },
+      ],
+    });
+    const rulesReader = { current: () => rules };
     useCase = new SendChatMessage({
+      answerQuestion: new AnswerQuestion({
+        rules: rulesReader,
+        worklogs: {
+          range: async (userId, from, to, opts) => {
+            rangeCalls.push({ userId, from, to });
+            return range(opts?.signal);
+          },
+        },
+        dayOffs: { listBetween: () => [D("2026-12-09")] },
+        clock,
+      }),
       drafts,
       chats,
-      rules: { current: () => rules },
+      rules: rulesReader,
       ai,
       worklogs: {
         day: async (_u, date) => {
@@ -162,6 +191,89 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(r.messages[1].table).toBeUndefined();
     expect(r).toMatchObject({ focusDate: null, changedDates: [] });
     expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=off_topic ops=0 ms=0"]);
+  });
+
+  const question = (type: string, over: Record<string, unknown> = {}, message = "Bạn đã log 99h") => ({
+    ok: true as const,
+    model: "m",
+    output: { kind: "question", message, operations: [], question: { type, from: "2026-12-07", to: "2026-12-13", ticket: null, project: null, ...over } },
+  });
+
+  it("101 AC-10: câu worklogs hợp lệ → một range với userId của phiên + khoảng đã phân giải; hai tin, payload question; không đụng nháp; dòng log q/status", async () => {
+    seed(TODAY, [{ description: "giữ" }]);
+    ai.steps.push(question("worklogs"));
+    const r = await useCase.send(MAI, { text: "tuần này tôi log bao nhiêu?", boardDate: "2026-12-11" });
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    expect(rangeCalls).toEqual([{ userId: MAI, from: "2026-12-07", to: "2026-12-11" }]);
+    expect(r).toMatchObject({ focusDate: null, changedDates: [] });
+    const [, assistant] = r.messages;
+    expect(assistant.text).toBe("Từ 07/12 (T2) tới 11/12 (T6, hôm nay): bạn đã log 10h trên Jira, 2 worklog.");
+    expect(assistant).toMatchObject({ kind: "question", focusDate: null, answer: { type: "worklogs", status: "answered", link: null, range: { from: "2026-12-07", to: TODAY }, logged: { count: 2, totalSeconds: 36_000, shown: 2 } } });
+    expect(assistant.table).toBeUndefined();
+    expect(JSON.stringify(r)).not.toContain("99h");
+    expect(drafts.versionsOf(MAI, [TODAY]).get(TODAY)).toBe(1);
+    expect(drafts.entriesOfDates(MAI, [TODAY]).map((e) => e.description)).toEqual(["giữ"]);
+    const stored = chats.messagesOf(chats.openThread(MAI)?.id ?? 0);
+    expect(stored.map((m) => m.payload)).toEqual([null, { kind: "question", focusDate: null, table: null, answer: assistant.answer }]);
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=question q=worklogs status=answered ms=0"]);
+    expect(logs.join()).not.toMatch(/2026|SM-|Sao Mai|99h|tuần/);
+  });
+
+  it("101 AC-10: short_days đọc ngày nghỉ của chính người đó; rule/other_person/unsupported và lỗi tham số không gọi range", async () => {
+    ai.steps.push(question("short_days"));
+    const sd = await useCase.send(MAI, { text: "tuần này thiếu ngày nào?", boardDate: "2026-12-11" });
+    if (!sd.ok) throw new Error(JSON.stringify(sd));
+    expect(sd.messages[1].text).toBe(["Từ 07/12 (T2) tới 11/12 (T6, hôm nay): có 2 ngày thiếu giờ.", "- 08/12 (T3): đã log 3h, thiếu 4h", "- 10/12 (T5): đã log 0h, thiếu 7h", "Tính ngày T2–T6 dưới 7h, trừ ngày nghỉ bạn đã đánh dấu và hôm nay."].join("\n"));
+    expect(rangeCalls).toHaveLength(1);
+    const noRange = [
+      question("rule", { project: "Sao Mai" }),
+      question("other_person"),
+      question("unsupported"),
+      { ok: true as const, model: "m", output: { kind: "question", message: "y", operations: [] } },
+      question("worklogs", { from: "2026-10-01" }),
+      question("worklogs", { from: "2026-12-14", to: "2026-12-18" }),
+      question("worklogs", { ticket: "SM 7" }),
+      question("worklogs", { project: "Biển Xanh" }),
+    ];
+    ai.steps.push(...noRange);
+    const statuses: string[] = [];
+    for (let i = 0; i < noRange.length; i++) {
+      const r = await useCase.send(MAI, { text: `câu ${i}`, boardDate: "2026-12-11" });
+      if (!r.ok) throw new Error(JSON.stringify(r));
+      statuses.push(`${r.messages[1].answer?.type}:${r.messages[1].answer?.status}`);
+    }
+    expect(statuses).toEqual(["rule:answered", "other_person:answered", "unsupported:answered", "unsupported:answered", "worklogs:range_too_long", "worklogs:range_future", "worklogs:ticket_invalid", "worklogs:project_not_found"]);
+    expect(rangeCalls).toHaveLength(1);
+    expect(messageCount()).toBe(18);
+  });
+
+  it("101 AC-10: Jira lỗi (từng reason) → lượt thành công với jira_unavailable + reason + link", async () => {
+    const want = [
+      ["not_connected", "jira_connection"],
+      ["needs_reentry", "jira_connection"],
+      ["jira_url_not_set", null],
+      ["jira_read_failed", null],
+    ] as const;
+    for (const [reason, link] of want) {
+      range = async () => (reason === "jira_read_failed" ? { ok: false, error: reason, read: { kind: "http", status: 500 } } : { ok: false, error: reason });
+      ai.steps.push(question("worklogs"));
+      const r = await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" });
+      if (!r.ok) throw new Error(JSON.stringify(r));
+      expect(r.messages[1].answer).toEqual({ type: "worklogs", status: "jira_unavailable", reason, link, range: { from: "2026-12-07", to: TODAY }, logged: null });
+    }
+    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 kind=question q=worklogs status=jira_unavailable ms=0");
+  });
+
+  it("101 AC-10: signal huỷ khi đang đọc Jira cho câu trả lời → ai_failed aborted, không lưu gì", async () => {
+    const controller = new AbortController();
+    range = async () => {
+      controller.abort();
+      return { ok: false, error: "jira_read_failed", read: { kind: "unreachable", reason: "network" } };
+    };
+    ai.steps.push(question("worklogs"));
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" }, { signal: controller.signal })).toEqual({ ok: false, error: "ai_failed", reason: "aborted" });
+    expect(messageCount()).toBe(0);
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 failed=aborted ms=0"]);
   });
 
   it("chữ rỗng, quá 2000, boardDate sai hoặc tương lai: không gọi AI, không đọc Jira, không log", async () => {

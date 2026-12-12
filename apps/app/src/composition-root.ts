@@ -76,6 +76,7 @@ import { CheckJiraConnection } from "./tools/worklog-assistant/contexts/worklog/
 import { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "./tools/worklog-assistant/contexts/worklog/application/jira-connection.ts";
 import { JiraCredentials, type JiraConnectionDeps } from "./tools/worklog-assistant/contexts/worklog/application/jira-credentials.ts";
 import { ListJiraLinks, RemoveJiraLink } from "./tools/worklog-assistant/contexts/worklog/application/jira-links.ts";
+import { AnswerQuestion } from "./tools/worklog-assistant/contexts/worklog/application/answer-question.ts";
 import { SetDayOff } from "./tools/worklog-assistant/contexts/worklog/application/day-off.ts";
 import { ReadMyWorklogs } from "./tools/worklog-assistant/contexts/worklog/application/read-my-worklogs.ts";
 import { ReadWorklogCalendar } from "./tools/worklog-assistant/contexts/worklog/application/read-worklog-calendar.ts";
@@ -566,7 +567,11 @@ function wireWorklogAssistant(w: {
     saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock }),
     getChat: new GetChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock, ai: w.draftAi, rules: activeRuleSet }),
     startNewChat: new StartNewChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock }),
-    sendChatMessage: new SendChatMessage({ drafts, chats, rules: activeRuleSet, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log }),
+    sendChatMessage: new SendChatMessage({
+      drafts, chats, rules: activeRuleSet, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+      // 101: câu hỏi trong chat đọc Jira qua ReadMyWorklogs.range, ngày nghỉ và bộ rule đang dùng của chính người hỏi.
+      answerQuestion: new AnswerQuestion({ rules: activeRuleSet, worklogs: readMyWorklogs, dayOffs, clock: w.clock }),
+    }),
   };
   return { api, shortDays: tracker };
 }
