@@ -50,8 +50,11 @@ export interface LogBatchRow {
   readonly counts: LogBatchCounts | null;
 }
 
+/** Tối đa số worklog id mỗi lần `commentsOf` (097 D-3). */
+export const MAX_COMMENTS_LOOKUP = 200;
+
 /**
- * Lô log và dòng đã log (096 D-10). Đồng bộ (SQLite). `recordLogged` gọi trong cùng `UnitOfWork` với xoá dòng nháp. Không route nào đọc;
+ * Lô log và dòng đã log (096 D-10). Đồng bộ (SQLite). `recordLogged` gọi trong cùng `UnitOfWork` với xoá dòng nháp. Không route nào đọc (097: `commentsOf` chỉ để so trùng lúc xem trước);
  * `loggedEntriesOf`/`batchesOf` chỉ cho test. `aiOrigin` đọc ra hỏng → `StorageError("corrupt")`.
  */
 export interface LoggedWorklogRepository {
@@ -59,6 +62,11 @@ export interface LoggedWorklogRepository {
   startBatch(ownerUserId: number, startedAt: string): number;
   recordLogged(record: LoggedWorklogRecord): void;
   finishBatch(batchId: number, counts: LogBatchCounts): void;
+  /**
+   * (097 D-3) Comment đã gửi của các worklog id thuộc **chính** người này (id của người khác hoặc không có → không có mục). Tối đa
+   * `MAX_COMMENTS_LOOKUP` id mỗi lần (vượt → chỉ xét các id đầu). Comment chỉ dùng để so trùng, không ra HTTP.
+   */
+  commentsOf(ownerUserId: number, jiraWorklogIds: readonly string[]): Map<string, string>;
   /** Chỉ test: dòng đã log của người này theo id. */
   loggedEntriesOf(ownerUserId: number): LoggedWorklogRecord[];
   /** Chỉ test: lô của người này theo id. */

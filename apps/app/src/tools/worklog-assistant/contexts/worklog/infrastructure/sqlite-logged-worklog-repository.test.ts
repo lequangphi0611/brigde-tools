@@ -81,3 +81,35 @@ describe("096 SqliteLoggedWorklogRepository (D-10, AC-12)", () => {
     expect(repo.startBatch(7, T0)).toBe(1);
   });
 });
+
+describe("097 SqliteLoggedWorklogRepository.commentsOf (D-3, AC-7)", () => {
+  let repo: SqliteLoggedWorklogRepository;
+  beforeEach(() => {
+    repo = new SqliteLoggedWorklogRepository(openAppStorage({ path: ":memory:" }));
+  });
+
+  it("chỉ trả comment của id thuộc chính người đó; id không có → không có mục; danh sách rỗng → rỗng", () => {
+    const b7 = repo.startBatch(7, T0);
+    repo.recordLogged(record(b7));
+    repo.recordLogged(record(b7, { draftEntryId: 2, jiraWorklogId: "700002", comment: "Review sao-mai/web#13" }));
+    const b8 = repo.startBatch(8, T0);
+    repo.recordLogged(record(b8, { ownerUserId: 8, jiraWorklogId: "700003", comment: "của an" }));
+    expect(repo.commentsOf(7, ["700001", "700002", "700003", "999"])).toEqual(
+      new Map([
+        ["700001", "Sửa form sao-mai/web#12"],
+        ["700002", "Review sao-mai/web#13"],
+      ]),
+    );
+    expect(repo.commentsOf(8, ["700001", "700003"])).toEqual(new Map([["700003", "của an"]]));
+    expect(repo.commentsOf(7, [])).toEqual(new Map());
+  });
+
+  it("tối đa 200 id mỗi lần: vượt → chỉ 200 id đầu (id trùng gộp lại)", () => {
+    const b = repo.startBatch(7, T0);
+    repo.recordLogged(record(b, { jiraWorklogId: "last" }));
+    const many = Array.from({ length: 200 }, (_, i) => `x${i}`);
+    expect(repo.commentsOf(7, [...many, "last"]).size).toBe(0);
+    expect(repo.commentsOf(7, ["last", ...many]).get("last")).toBe("Sửa form sao-mai/web#12");
+    expect(repo.commentsOf(7, [...Array.from({ length: 150 }, () => "x"), "last"]).get("last")).toBe("Sửa form sao-mai/web#12");
+  });
+});

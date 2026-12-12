@@ -1,5 +1,5 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
-import type { LogBatchCounts, LogBatchRow, LoggedWorklogRecord, LoggedWorklogRepository } from "../application/logged-worklog-repository.port.ts";
+import { MAX_COMMENTS_LOOKUP, type LogBatchCounts, type LogBatchRow, type LoggedWorklogRecord, type LoggedWorklogRepository } from "../application/logged-worklog-repository.port.ts";
 import type { LogBatchStop } from "../domain/log-batch.ts";
 import type { VnDate } from "../domain/vn-date.ts";
 import type { TicketSource } from "../domain/worklog-draft.ts";
@@ -80,6 +80,17 @@ export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
         "UPDATE worklog_log_batch SET finished_at = ?, lines = ?, logged = ?, failed = ?, uncertain = ?, not_attempted = ?, stopped = ?, verify_warnings = ?, ai_lines = ?, kept_ticket = ?, g2_seconds = ? WHERE id = ?",
       )
       .run(c.finishedAt, c.lines, c.logged, c.failed, c.uncertain, c.notAttempted, c.stopped, c.verifyWarnings, c.aiLines, c.keptTicket, c.g2Seconds, batchId);
+  }
+
+  commentsOf(ownerUserId: number, jiraWorklogIds: readonly string[]): Map<string, string> {
+    const ids = [...new Set(jiraWorklogIds)].slice(0, MAX_COMMENTS_LOOKUP);
+    const comments = new Map<string, string>();
+    if (ids.length === 0) return comments;
+    const rows = this.db.raw
+      .prepare(`SELECT jira_worklog_id, comment FROM worklog_logged_entry WHERE owner_user_id = ? AND jira_worklog_id IN (${ids.map(() => "?").join(", ")}) ORDER BY id`)
+      .all(ownerUserId, ...ids) as unknown as Array<Pick<EntryRow, "jira_worklog_id" | "comment">>;
+    for (const row of rows) comments.set(row.jira_worklog_id, row.comment);
+    return comments;
   }
 
   loggedEntriesOf(ownerUserId: number): LoggedWorklogRecord[] {
