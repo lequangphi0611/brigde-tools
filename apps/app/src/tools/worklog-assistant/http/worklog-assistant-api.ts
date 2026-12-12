@@ -10,11 +10,14 @@ import type { SetDayOff, SetDayOffResult } from "../contexts/worklog/application
 import type { ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
 import type { ReadWorklogCalendar, WorklogCalendarQuery } from "../contexts/worklog/application/read-worklog-calendar.ts";
 import type { ReadWorklogReminder, SetReminderTimes } from "../contexts/worklog/application/worklog-reminder.ts";
+import type { GetRuleSet } from "../contexts/logging-rules/application/get-rule-set.ts";
+import type { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set.ts";
+import type { RuleSetSnapshot } from "../contexts/logging-rules/domain/rule-set.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
 
-/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6). */
+/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6, 093 D-6). */
 export interface WorklogAssistantApiDeps {
   readonly getJiraSetup: GetJiraSetup;
   readonly setJiraBaseUrl: SetJiraBaseUrl;
@@ -30,6 +33,9 @@ export interface WorklogAssistantApiDeps {
   readonly setDayOff: SetDayOff;
   readonly readWorklogReminder: ReadWorklogReminder;
   readonly setReminderTimes: SetReminderTimes;
+  /** 093 (context Logging Rules): bộ rule của chính người gọi. */
+  readonly getRuleSet: GetRuleSet;
+  readonly saveRuleSet: SaveRuleSet;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
@@ -43,6 +49,29 @@ const WORKLOG_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
 const CALENDAR_QUERY_KEYS: ReadonlySet<string> = new Set(["month", "week"]);
 /** Thân của `PUT /reminder/times` (092 D-6): strict (khoá lạ, `userId`… → 400); phần tử sai dạng do domain trả `invalid_time` kèm vị trí. */
 const reminderTimesSchema = z.object({ times: z.array(z.unknown()) }).strict();
+/**
+ * Thân của `PUT /rules` (093 D-6): strict ở mọi tầng, mọi khoá bắt buộc; chuỗi chưa chuẩn hoá (domain chuẩn hoá + kiểm, trả `invalid_rule_set`).
+ * Khoá lạ (`userId`…), sai kiểu, `kind` ngoài A/B, mảng > 1000 phần tử → `invalid_input`.
+ */
+const MAX_BODY_ARRAY = 1000;
+const rawStrings = z.array(z.string()).max(MAX_BODY_ARRAY);
+const projectMappingInputSchema = z
+  .object({
+    project: z.string(),
+    kind: z.enum(["A", "B"]),
+    defaultLogTicket: z.string().nullable(),
+    workTypeTickets: z.array(z.object({ workType: z.string(), ticket: z.string() }).strict()).max(MAX_BODY_ARRAY),
+    signals: z.object({ jiraPrefixes: rawStrings, repos: rawStrings, keywords: rawStrings }).strict(),
+    referencePatterns: rawStrings,
+  })
+  .strict();
+const ruleSetBodySchema = z.object({ baseVersion: z.number().int().nullable(), rows: z.array(projectMappingInputSchema).max(MAX_BODY_ARRAY) }).strict();
+
+/** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). */
+function ruleSetDtoOf(snapshot: RuleSetSnapshot) {
+  return { id: snapshot.ruleSetId, version: snapshot.version, savedAt: snapshot.savedAt, rows: snapshot.rows };
+}
+
 /** `:userId` của route admin: số nguyên dương thập phân, không số 0 đầu. */
 const USER_ID = /^[1-9][0-9]{0,14}$/;
 
@@ -56,7 +85,7 @@ const SAVE_ERROR_STATUS = {
 } as const;
 
 /**
- * Route của Worklog Assistant (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
+ * Route của Worklog Assistant (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6, 093 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
  * và là người duy nhất mà route kết nối thao tác (không route nào nhận userId của người khác trong thân).
  * Kết quả Kiểm tra (kể cả lỗi Jira) luôn `200 { result }`; 400 chỉ cho body sai / địa chỉ sai; 409 khi chưa lưu địa chỉ mà body không có.
  * Không log ở đây: use case ghi dòng `[jira]` (chỉ mã).
@@ -225,5 +254,24 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
       default:
         return c.json({ error: outcome.error }, 400);
     }
+  });
+
+  // ---- 093 D-6: bộ rule (context Logging Rules) của chính người gọi. Không gọi Jira, không cần địa chỉ Jira hay kết nối PAT; không log. ----
+  api.route("GET", `${base}/rules`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if (Object.keys(c.req.queries()).length > 0) return c.json({ error: "invalid_input" }, 400);
+    const snapshot = deps.getRuleSet.forUser(actorOf(c));
+    return c.json({ ruleSet: snapshot === null ? null : ruleSetDtoOf(snapshot) });
+  });
+
+  // `self`: mỗi người chỉ sửa bộ của mình (admin cũng vậy); 2xx phát chủ đề của tool tới các tab của chính người gọi (052, 092).
+  api.route("PUT", `${base}/rules`, { tool, access: "self" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await parseBody(c, ruleSetBodySchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.saveRuleSet.save(actorOf(c), body);
+    if (outcome.ok) return c.json({ changed: outcome.changed, ruleSet: ruleSetDtoOf(outcome.ruleSet) });
+    if (outcome.error === "invalid_rule_set") return c.json({ error: outcome.error, issues: outcome.issues }, 400);
+    return c.json({ error: outcome.error, current: outcome.current }, 409);
   });
 }

@@ -20,6 +20,10 @@ import { SqliteReminderTimeRepository } from "../contexts/worklog/infrastructure
 import { SqliteDayOffRepository } from "../contexts/worklog/infrastructure/sqlite-day-off-repository.ts";
 import { jiraConnectionFixture, type JiraConnectionFixture } from "../contexts/worklog/infrastructure/testing/jira-connection-fixture.ts";
 import { FakeJiraGateway } from "../test-harness/fake-jira-gateway.ts";
+import { GetRuleSet } from "../contexts/logging-rules/application/get-rule-set.ts";
+import { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set.ts";
+import { SqliteRuleSetRepository } from "../contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
+import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { registerWorklogAssistantApi } from "./worklog-assistant-api.ts";
 
 const JSON_HEADERS = { "content-type": "application/json" };
@@ -58,6 +62,7 @@ function build(cipher?: SecretCipher) {
   });
   holder.tracker = tracker;
   const reminderTimes = new SqliteReminderTimeRepository(fx.db);
+  const ruleSets = new SqliteRuleSetRepository(fx.db);
   const api = createApiRouter(app);
   registerWorklogAssistantApi(
     api,
@@ -76,6 +81,8 @@ function build(cipher?: SecretCipher) {
       setDayOff: new SetDayOff({ dayOffs, clock: fx.clock }),
       readWorklogReminder: new ReadWorklogReminder({ clock: fx.clock, times: reminderTimes, shortDays: tracker }),
       setReminderTimes: new SetReminderTimes({ clock: fx.clock, times: reminderTimes }),
+      getRuleSet: new GetRuleSet({ repository: ruleSets }),
+      saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork: new SqliteUnitOfWork(fx.db), clock: fx.clock }),
     },
     () => actor,
   );
@@ -89,7 +96,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("mười sáu route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6, metadata đúng", () => {
+  it("mười tám route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6, metadata đúng", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -107,6 +114,8 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "DELETE", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
       { method: "GET", path: "/api/worklog-assistant/reminder", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/reminder/times", tool: "worklog-assistant", access: "self" },
+      { method: "GET", path: "/api/worklog-assistant/rules", tool: "worklog-assistant", access: "read" },
+      { method: "PUT", path: "/api/worklog-assistant/rules", tool: "worklog-assistant", access: "self" },
     ]);
   });
 
@@ -752,5 +761,123 @@ describe("092 D-6 GET /reminder, PUT /reminder/times: nhắc log work của chí
     expect((await req("PUT", "/days-off/2026-12-04"))[0]).toBe(200);
     expect((await req("GET", "/reminder"))[1].shortDays).toMatchObject({ count: 26 });
     expect(jira.stats().worklogReads).toBe(3);
+  });
+});
+
+describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)", () => {
+  const T0 = "2026-12-11T03:00:00.000Z";
+  const RULES_INPUT = [
+    {
+      project: "  Sao Mai  ",
+      kind: "B",
+      defaultLogTicket: "smlog-1",
+      workTypeTickets: [{ workType: "họp", ticket: "smlog-2" }],
+      signals: { jiraPrefixes: ["sm"], repos: ["sao-mai/web"], keywords: ["sao mai", "", "sao mai"] },
+      referencePatterns: ["https://ghes.e2e.test/sao-mai/{ten}/issues/{so}", "sao-mai/{tên}#{số}"],
+    },
+    { project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+  ];
+  const RULES_V1 = [
+    {
+      project: "Sao Mai",
+      kind: "B",
+      defaultLogTicket: "SMLOG-1",
+      workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }],
+      signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: ["sao mai"] },
+      referencePatterns: ["https://ghes.e2e.test/sao-mai/{tên}/issues/{số}", "sao-mai/{tên}#{số}"],
+    },
+    { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+  ];
+  const req = async (method: string, path: string, body?: unknown) => {
+    const res = await call(method, path, body);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    return [res.status, await res.json()];
+  };
+  beforeEach(() => fx.clock.set(T0));
+
+  it("chưa có bộ → 200 { ruleSet: null } (không cần địa chỉ Jira); có query → 400 invalid_input", async () => {
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
+    expect(await req("GET", "/rules?x=1")).toEqual([400, { error: "invalid_input" }]);
+  });
+
+  it("PUT lần đầu → 200 changed true phiên bản 1 dạng chuẩn; GET trả đúng; gửi lại (khác dạng gõ) → changed false giữ phiên bản và savedAt", async () => {
+    const [status, body] = await req("PUT", "/rules", { baseVersion: null, rows: RULES_INPUT });
+    expect([status, body]).toEqual([200, { changed: true, ruleSet: { id: expect.any(Number), version: 1, savedAt: T0, rows: RULES_V1 } }]);
+    expect(Object.keys(body.ruleSet)).toEqual(["id", "version", "savedAt", "rows"]);
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: body.ruleSet }]);
+    fx.clock.set("2026-12-11T04:30:00.000Z");
+    expect(await req("PUT", "/rules", { baseVersion: 1, rows: RULES_INPUT })).toEqual([200, { changed: false, ruleSet: body.ruleSet }]);
+    expect(jira.stats()).toMatchObject({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+  });
+
+  it("lỗi kiểm → 400 invalid_rule_set + issues theo thứ tự đường dẫn; không ghi gì", async () => {
+    const rows = [
+      { ...RULES_INPUT[0]!, defaultLogTicket: "", workTypeTickets: [{ workType: "họp", ticket: "SM 2" }, { workType: "Họp", ticket: "SMLOG-3" }] },
+      RULES_INPUT[1]!,
+      { ...RULES_INPUT[1]!, project: "sao mai", referencePatterns: ["X-{số}"] },
+    ];
+    expect(await req("PUT", "/rules", { baseVersion: null, rows })).toEqual([
+      400,
+      {
+        error: "invalid_rule_set",
+        issues: [
+          { path: "rows.0.defaultLogTicket", code: "log_ticket_required" },
+          { path: "rows.0.workTypeTickets.0.ticket", code: "invalid_ticket" },
+          { path: "rows.0.workTypeTickets.1.workType", code: "duplicate_work_type" },
+          { path: "rows.2.project", code: "duplicate_project" },
+        ],
+      },
+    ]);
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
+  });
+
+  it("baseVersion lệch → 409 version_conflict kèm current ({ version, savedAt } hoặc null)", async () => {
+    expect(await req("PUT", "/rules", { baseVersion: 1, rows: [] })).toEqual([409, { error: "version_conflict", current: null }]);
+    await req("PUT", "/rules", { baseVersion: null, rows: RULES_INPUT });
+    await req("PUT", "/rules", { baseVersion: 1, rows: [] });
+    for (const baseVersion of [null, 1, 3]) expect(await req("PUT", "/rules", { baseVersion, rows: RULES_INPUT })).toEqual([409, { error: "version_conflict", current: { version: 2, savedAt: T0 } }]);
+  });
+
+  it("thân sai dạng → 400 invalid_input (thiếu baseVersion, khoá lạ ở mọi tầng, kind C, rows không phải mảng, kiểu sai, mảng > 1000, JSON hỏng); không ghi gì", async () => {
+    const valid = { project: "Core", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["X-{số}"] };
+    const bodies: unknown[] = [
+      { rows: [valid] },
+      { baseVersion: null },
+      { baseVersion: null, rows: [valid], userId: 2 },
+      { baseVersion: null, rows: [{ ...valid, kind: "C" }] },
+      { baseVersion: null, rows: {} },
+      { baseVersion: "1", rows: [valid] },
+      { baseVersion: 1.5, rows: [valid] },
+      { baseVersion: null, rows: [{ ...valid, extra: 1 }] },
+      { baseVersion: null, rows: [{ ...valid, signals: { jiraPrefixes: [], repos: [] } }] },
+      { baseVersion: null, rows: [{ ...valid, signals: { ...valid.signals, x: [] } }] },
+      { baseVersion: null, rows: [{ ...valid, workTypeTickets: [{ workType: "dev", ticket: "A-1", x: 1 }] }] },
+      { baseVersion: null, rows: [{ ...valid, defaultLogTicket: 5 }] },
+      { baseVersion: null, rows: [{ ...valid, referencePatterns: [1] }] },
+      { baseVersion: null, rows: [{ ...valid, referencePatterns: Array.from({ length: 1001 }, (_, k) => `R${k}-{số}`) }] },
+      { baseVersion: null, rows: Array.from({ length: 1001 }, () => valid) },
+      '{"baseVersion": null, "rows": [',
+      [],
+      null,
+    ];
+    for (const body of bodies) expect(await req("PUT", "/rules", body), JSON.stringify(body).slice(0, 120)).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
+  });
+
+  it("PUT /rules không có Content-Type JSON → 415 (createApiRouter)", async () => {
+    const res = await app.request(`${API}/rules`, { method: "PUT", body: JSON.stringify({ baseVersion: null, rows: [] }) });
+    expect(res.status).toBe(415);
+  });
+
+  it("mỗi người một bộ: người gọi khác thấy null, phiên bản bắt đầu từ 1 với id khác; bộ của người trước không đổi", async () => {
+    actor = 2;
+    const [, mai] = await req("PUT", "/rules", { baseVersion: null, rows: RULES_INPUT });
+    actor = 3;
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
+    const [, an] = await req("PUT", "/rules", { baseVersion: null, rows: [] });
+    expect(an.ruleSet).toMatchObject({ version: 1, rows: [] });
+    expect(an.ruleSet.id).not.toBe(mai.ruleSet.id);
+    actor = 2;
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: mai.ruleSet }]);
   });
 });

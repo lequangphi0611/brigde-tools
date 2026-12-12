@@ -228,4 +228,39 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     // Bản đếm đã bị xoá: không còn trả bản cũ (chưa kết nối sau reset).
     expect(deps.harness!.worklogAssistant.shortDays.statusOf(1)).toEqual({ state: "unset" });
   });
+
+  it("093 AC-13, AC-15 nối nhánh fake: GET/PUT /rules qua app fake (savedAt từ đồng hồ harness, không gọi Jira), PUT phát chủ đề của tool tới chính người gọi; /reset làm rỗng hai bảng và đặt lại ID; route harness /worklog-assistant/* giữ nguyên", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const cookie = `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+    const api = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { ...(method === "GET" ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const count = (table: string) => (deps.storage.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    const rows = [{ project: "Core API", kind: "A", defaultLogTicket: "", workTypeTickets: [], signals: { jiraPrefixes: ["core"], repos: [], keywords: [] }, referencePatterns: ["CORE-{so}"] }];
+    const signal = vi.spyOn(deps.pushHub, "signal");
+
+    expect((await app.request("/__test__/clock", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ now: "2026-12-11T03:00:00Z" }) })).status).toBe(200);
+    const empty = await api("GET", "/api/worklog-assistant/rules");
+    expect([empty.status, empty.headers.get("cache-control"), await empty.json()]).toEqual([200, "no-store", { ruleSet: null }]);
+    signal.mockClear();
+    const put = await api("PUT", "/api/worklog-assistant/rules", { baseVersion: null, rows });
+    expect([put.status, await put.json()]).toEqual([
+      200,
+      {
+        changed: true,
+        ruleSet: { id: 1, version: 1, savedAt: "2026-12-11T03:00:00.000Z", rows: [{ project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] }] },
+      },
+    ]);
+    expect(signal).toHaveBeenCalledWith(["worklog-assistant.reminder"], { userId: 1 });
+    expect((await api("PUT", "/api/worklog-assistant/rules", { baseVersion: 1, rows: [] })).status).toBe(200);
+    expect([count("logging_rule_set"), count("logging_rule_set_version")]).toEqual([1, 2]);
+    expect(await (await app.request("/__test__/worklog-assistant/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+
+    expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
+    expect([count("logging_rule_set"), count("logging_rule_set_version")]).toEqual([0, 0]);
+    expect(await (await api("GET", "/api/worklog-assistant/rules")).json()).toEqual({ ruleSet: null });
+    const again = await api("PUT", "/api/worklog-assistant/rules", { baseVersion: null, rows: [] });
+    expect(((await again.json()) as { ruleSet: { id: number; version: number } }).ruleSet).toMatchObject({ id: 1, version: 1 });
+    for (const path of ["/__test__/worklog-assistant/jira", "/__test__/worklog-assistant/reminder"]) expect((await app.request(path)).status).toBe(200);
+  });
 });

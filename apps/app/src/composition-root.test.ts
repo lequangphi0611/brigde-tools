@@ -762,6 +762,23 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     a.deps.storage.close();
   });
 
+  it("093 AC-13 nhánh thật nối bộ rule (Logging Rules): GET/PUT /api/worklog-assistant/rules với phiên admin → 200, lưu vào app.db", async () => {
+    const a = bootNoProject();
+    const setup = await a.deps.identity.setUp.setUp("octo-cat", "mat-khau-admin-1");
+    if (!setup.ok) throw new Error("setup");
+    const app = createApp(a.deps);
+    const headers = { cookie: `${a.deps.identity.cookieName}=${setup.sessionToken}` };
+    const socket = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+    const get = await app.request("/api/worklog-assistant/rules", { headers }, socket);
+    expect([get.status, await get.json()]).toEqual([200, { ruleSet: null }]);
+    const rows = [{ project: "Core", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] }];
+    const put = await app.request("/api/worklog-assistant/rules", { method: "PUT", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ baseVersion: null, rows }) }, socket);
+    expect(put.status).toBe(200);
+    expect(((await put.json()) as { changed: boolean; ruleSet: { version: number } })).toMatchObject({ changed: true, ruleSet: { version: 1 } });
+    expect(a.deps.storage.raw.prepare("SELECT COUNT(*) AS n FROM logging_rule_set_version").get()).toEqual({ n: 1 });
+    a.deps.storage.close();
+  });
+
   it("062 AC-11 nhánh thật: MemberApiDeps.changeRole; PUT /api/admin/members/:id/role với phiên admin → 200", async () => {
     const a = bootNoProject();
     expect(a.deps.members.changeRole).toBeDefined();

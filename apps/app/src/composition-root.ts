@@ -82,6 +82,9 @@ import { ReadWorklogCalendar } from "./tools/worklog-assistant/contexts/worklog/
 import { ShortDayTracker, WORKLOG_REMINDER_TOPIC } from "./tools/worklog-assistant/contexts/worklog/application/short-day-tracker.ts";
 import { ReadWorklogReminder, SetReminderTimes } from "./tools/worklog-assistant/contexts/worklog/application/worklog-reminder.ts";
 import { SqliteReminderTimeRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-reminder-time-repository.ts";
+import { GetRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/get-rule-set.ts";
+import { SaveRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/save-rule-set.ts";
+import { SqliteRuleSetRepository } from "./tools/worklog-assistant/contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { ReminderAutoRefreshSwitch } from "./tools/worklog-assistant/test-harness/reminder-auto-refresh.ts";
 import { SqliteDayOffRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-day-off-repository.ts";
 import { SqliteJiraConnectionRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts";
@@ -456,7 +459,7 @@ function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
 }
 
 /**
- * Worklog Assistant (088, 089, 090): dùng chung hai nhánh; chỉ khác cổng Jira (`HttpJiraGateway` thật hay `FakeJiraGateway`) và kernel bí mật
+ * Worklog Assistant (088, 089, 090; 093 bộ rule của context Logging Rules): dùng chung hai nhánh; chỉ khác cổng Jira (`HttpJiraGateway` thật hay `FakeJiraGateway`) và kernel bí mật
  * (089: PAT niêm phong bằng cùng `SecretCipher` của process, D-3). Tên tài khoản app cho danh sách liên kết lấy qua `ListAccounts` của
  * Identity, nối ở đây (Worklog không import Identity, AC-23). (092) Bản đếm ngày thiếu: nhánh thật tự đếm luôn bật, nhánh fake theo công
  * tắc harness (mặc định tắt); trả kèm `shortDays` để harness xoá bản đếm khi `/reset`.
@@ -508,6 +511,9 @@ function wireWorklogAssistant(w: {
   });
   shortDays = tracker;
   const reminderTimes = new SqliteReminderTimeRepository(w.storage);
+  // 093 (context Logging Rules, ADR-0045): bộ rule theo người (bảng logging_rule_set + logging_rule_set_version); không gọi Jira.
+  // ReadRuleSetSnapshot chưa nối: port phía Worklog + adapter bọc nó làm ở story đọc đầu tiên (095).
+  const ruleSets = new SqliteRuleSetRepository(w.storage);
   const api: WorklogAssistantApiDeps = {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
     setJiraBaseUrl: new SetJiraBaseUrl({ settings: w.settings, log: w.log }),
@@ -523,6 +529,8 @@ function wireWorklogAssistant(w: {
     setDayOff: new SetDayOff({ dayOffs, clock: w.clock }),
     readWorklogReminder: new ReadWorklogReminder({ clock: w.clock, times: reminderTimes, shortDays: tracker }),
     setReminderTimes: new SetReminderTimes({ clock: w.clock, times: reminderTimes }),
+    getRuleSet: new GetRuleSet({ repository: ruleSets }),
+    saveRuleSet: new SaveRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
   };
   return { api, shortDays: tracker };
 }
