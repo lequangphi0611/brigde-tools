@@ -65,6 +65,12 @@ export type ReadMyWorklogsResult =
 
 export type ReadMyWorklogDayResult = { readonly ok: true; readonly day: MyWorklogDayDto } | ReadMyWorklogsFailure;
 
+/** Tổng giây của một ngày VN từ một lần đọc thành công (092 D-4). */
+export interface DayTotal {
+  readonly date: VnDate;
+  readonly totalSeconds: number;
+}
+
 export interface ReadMyWorklogsDeps {
   readonly credentials: JiraCredentials;
   readonly gateway: JiraGateway;
@@ -72,6 +78,12 @@ export interface ReadMyWorklogsDeps {
   readonly log: (line: string) => void;
   /** Đồng hồ đơn điệu (ms) cho trường `ms` của dòng log; mặc định `performance.now`. */
   readonly elapsedMs?: () => number;
+  /**
+   * (092 D-4) Gọi đồng bộ sau mỗi lần đọc THÀNH CÔNG (cả `day` lẫn `range`), trước khi trả kết quả: credential đã dùng, hôm nay của lần
+   * đọc và tổng giây của mọi ngày trong khoảng. Không gọi khi lỗi. Composition root nối vào `ShortDayTracker.record` (vá bản đếm ngày
+   * thiếu, không gọi Jira). Lỗi của hàm này không làm hỏng lần đọc.
+   */
+  readonly onDayTotals?: (credential: JiraCredential, today: VnDate, days: readonly DayTotal[]) => void;
 }
 
 function failureDtoOf(read: Exclude<JiraWorklogRead, { readonly kind: "ok" }>): JiraReadFailureDto {
@@ -131,6 +143,7 @@ export class ReadMyWorklogs {
     if (read.kind === "unauthorized") this.deps.credentials.reportUnauthorized(credential); // trước dòng log và trước khi trả về
     this.deps.log(jiraLine.worklogRead(userId, days.length, read, ms, mine));
     if (read.kind !== "ok") return { ok: false, error: "jira_read_failed", read: failureDtoOf(read) };
+    this.reportDayTotals(credential, today, days);
 
     const readAt = this.deps.clock.now();
     return {
@@ -152,6 +165,15 @@ export class ReadMyWorklogs {
         })),
       })),
     };
+  }
+
+  private reportDayTotals(credential: JiraCredential, today: VnDate, days: readonly { readonly date: VnDate; readonly totalSeconds: number }[]): void {
+    if (this.deps.onDayTotals === undefined) return;
+    try {
+      this.deps.onDayTotals(credential, today, days.map((d) => ({ date: d.date, totalSeconds: d.totalSeconds })));
+    } catch {
+      // Vá bản đếm nhắc chỉ là phụ (092 D-4): không bao giờ làm hỏng lần đọc của trang.
+    }
   }
 
   private async listWorklogs(credential: JiraCredential, window: JqlWindow, signal: AbortSignal | undefined): Promise<JiraWorklogRead> {

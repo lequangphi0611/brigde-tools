@@ -47,4 +47,10 @@ export const jiraLine = {
     const counts = read.kind === "ok" ? ` issues=${read.issues} worklogs=${read.worklogs.length} mine=${mine}` : "";
     return `[jira] WORKLOG_READ by=${by} days=${days} result=${read.kind}${detail(d)} requests=${read.requests} ms=${Math.max(0, Math.round(ms))}${counts}`;
   },
+  /**
+   * Một lần làm mới bản đếm ngày thiếu ở nền (092 D-9): `result` = `ok`, `empty` (cửa sổ rỗng, không gọi Jira) hoặc `kind` lỗi đọc;
+   * `reads` = số lần đọc Jira (0–2); `days` = số ngày của cửa sổ, chỉ khi `ok`. Không bao giờ có số ngày thiếu, ngày, khoá ticket, token, host.
+   */
+  reminderCount: (by: number, result: "empty" | JiraWorklogRead["kind"], reads: number, ms: number, days?: number): string =>
+    `[jira] REMINDER_COUNT by=${by} result=${result} reads=${reads} ms=${Math.max(0, Math.round(ms))}${days !== undefined ? ` days=${days}` : ""}`,
 };

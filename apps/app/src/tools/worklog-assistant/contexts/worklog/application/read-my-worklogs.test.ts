@@ -44,7 +44,7 @@ afterEach(() => {
   else process.env["TZ"] = originalTz;
 });
 
-function setup(opts: { gateway?: JiraGateway } = {}) {
+function setup(opts: { gateway?: JiraGateway; onDayTotals?: ConstructorParameters<typeof ReadMyWorklogs>[0]["onDayTotals"] } = {}) {
   const masterKeys = new InMemoryMasterKeyStore();
   const f = jiraConnectionFixture({ masterKeys, cipher: new AesGcmSecretCipher(masterKeys) });
   const jira = new FakeJiraGateway();
@@ -53,7 +53,7 @@ function setup(opts: { gateway?: JiraGateway } = {}) {
   f.clock.set(NOW);
   const credentials = new JiraCredentials(f.deps);
   let tick = 0;
-  const reader = new ReadMyWorklogs({ credentials, gateway: opts.gateway ?? jira, clock: f.clock, log: f.deps.log, elapsedMs: () => (tick += 125) });
+  const reader = new ReadMyWorklogs({ credentials, gateway: opts.gateway ?? jira, clock: f.clock, log: f.deps.log, elapsedMs: () => (tick += 125), ...(opts.onDayTotals ? { onDayTotals: opts.onDayTotals } : {}) });
   const connect = async () => {
     expect(await new SaveJiraToken({ ...f.deps, gateway: jira }).save(MAI, T_MAI)).toMatchObject({ ok: true });
     f.lines.length = 0;
@@ -239,5 +239,53 @@ describe("ReadMyWorklogs.range (090 D-5, 091 dùng lại)", () => {
     await s.connect();
     expect(await s.reader.range(MAI, from, to)).toEqual({ ok: false, error: "invalid_date", today: "2026-12-11" });
     expect(s.jira.stats().worklogReads).toBe(0);
+  });
+});
+
+describe("ReadMyWorklogs onDayTotals (092 D-4, AC-15)", () => {
+  type Call = { userId: number; patRef: string; today: string; days: Array<{ date: string; totalSeconds: number }> };
+  const recording = () => {
+    const calls: Call[] = [];
+    return { calls, onDayTotals: (c: { userId: number; patRef: string }, today: string, days: readonly { date: string; totalSeconds: number }[]) => calls.push({ userId: c.userId, patRef: c.patRef, today, days: [...days] }) };
+  };
+
+  it("gọi sau mỗi lần đọc thành công (day và range) với credential, hôm nay và tổng mọi ngày của khoảng", async () => {
+    const rec = recording();
+    const s = setup({ onDayTotals: rec.onDayTotals });
+    await s.connect();
+    s.jira.setWorklogs(T_MAI, { issues: DATA_MAI });
+    await s.reader.day(MAI, "2026-12-10");
+    await s.reader.range(MAI, "2026-12-09", "2026-12-11");
+    const cred = s.credentials.forUser(MAI);
+    if (!cred.ok) throw new Error("connected");
+    expect(rec.calls).toEqual([
+      { userId: MAI, patRef: cred.patRef, today: "2026-12-11", days: [{ date: "2026-12-10", totalSeconds: 7200 }] },
+      {
+        userId: MAI,
+        patRef: cred.patRef,
+        today: "2026-12-11",
+        days: [
+          { date: "2026-12-09", totalSeconds: 0 },
+          { date: "2026-12-10", totalSeconds: 7200 },
+          { date: "2026-12-11", totalSeconds: 23400 },
+        ],
+      },
+    ]);
+  });
+
+  it("không gọi khi lỗi (Jira lỗi, invalid_date, chưa kết nối); lỗi của onDayTotals không làm hỏng lần đọc", async () => {
+    const rec = recording();
+    const s = setup({ onDayTotals: rec.onDayTotals });
+    expect((await s.reader.day(MAI, undefined)).ok).toBe(false);
+    await s.connect();
+    expect((await s.reader.range(MAI, "2026-12-11", "2026-12-10")).ok).toBe(false);
+    s.jira.setWorklogs(T_MAI, { status: 500 });
+    expect((await s.reader.day(MAI, undefined)).ok).toBe(false);
+    expect(rec.calls).toEqual([]);
+
+    const t = setup({ onDayTotals: () => { throw new Error("boom"); } });
+    await t.connect();
+    t.jira.setWorklogs(T_MAI, { issues: DATA_MAI });
+    expect(await t.reader.day(MAI, undefined)).toMatchObject({ ok: true, day: { totalSeconds: 23400 } });
   });
 });

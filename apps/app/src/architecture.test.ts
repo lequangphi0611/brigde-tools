@@ -362,6 +362,16 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(src).toMatch(/readMyWorklogs\.range\(/);
     expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(/);
   });
+
+  it("L17 (092 AC-16) ShortDayTracker đọc Jira chỉ qua ReadMyWorklogs.range: không import cổng Jira, không dùng token hay cipher", () => {
+    const file = `${APP}/short-day-tracker.ts`;
+    const imports = edges.filter((e) => e.from === file).map((e) => e.to);
+    expect(imports).not.toContain(PORT);
+    expect(imports.filter((t) => inDir(t, `${TOOL}/shared/ports`) || inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure"))).toEqual([]);
+    const src = read(file);
+    expect(src).toMatch(/readMyWorklogs\.range\(/);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(/);
+  });
 });
 
 describe("luật bộ chọn engine của job dịch (071)", () => {

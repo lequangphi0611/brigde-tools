@@ -71,3 +71,14 @@ describe("dòng [jira] WORKLOG_READ (090 D-9, AC-17)", () => {
     expect(line).not.toMatch(/ABC-1|Sửa lỗi|JIRAUSER|mai\.jira|2026/);
   });
 });
+
+describe("jiraLine.reminderCount (092 D-9, AC-14)", () => {
+  it.each([
+    [["ok", 2, 412.6, 40] as const, "[jira] REMINDER_COUNT by=7 result=ok reads=2 ms=413 days=40"],
+    [["empty", 0, 0, undefined] as const, "[jira] REMINDER_COUNT by=7 result=empty reads=0 ms=0"],
+    [["too_many_issues", 1, 1200, undefined] as const, "[jira] REMINDER_COUNT by=7 result=too_many_issues reads=1 ms=1200"],
+    [["unreachable", 2, -3, undefined] as const, "[jira] REMINDER_COUNT by=7 result=unreachable reads=2 ms=0"],
+  ])("%j → %s", ([result, reads, ms, days], want) => {
+    expect(jiraLine.reminderCount(7, result, reads, ms, days)).toBe(want);
+  });
+});

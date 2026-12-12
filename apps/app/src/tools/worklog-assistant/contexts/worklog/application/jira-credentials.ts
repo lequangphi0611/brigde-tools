@@ -78,7 +78,8 @@ export interface JiraCredential {
   /** Địa chỉ PAT gắn lúc lưu (= địa chỉ hiện tại). Chỉ gửi token tới đây. */
   readonly baseUrl: JiraBaseUrl;
   readonly token: JiraPat;
-  readonly link: { readonly jiraKey: string; readonly jiraName: string };
+  /** `linkedAt` (092): ISO UTC của lần liên kết định danh đầu (giữ khi thay PAT); mốc đầu cửa sổ đếm ngày thiếu. */
+  readonly link: { readonly jiraKey: string; readonly jiraName: string; readonly linkedAt: string };
   /** Dạng niêm phong của PAT đã đọc: chặn đánh dấu nhầm PAT đã được thay trong lúc gọi Jira. */
   readonly patRef: SealedSecret;
 }
@@ -98,7 +99,7 @@ export class JiraCredentials {
     const { state, link, pat, token } = read(this.deps, userId, current.url);
     if (state.state === "not_connected") return { ok: false, reason: "not_connected" };
     if (state.state === "needs_reentry" || link === null || pat === null || token === null) return { ok: false, reason: "needs_reentry" };
-    return { ok: true, userId, baseUrl: current.url, token, link: { jiraKey: link.jiraKey, jiraName: link.jiraName }, patRef: pat.sealedToken };
+    return { ok: true, userId, baseUrl: current.url, token, link: { jiraKey: link.jiraKey, jiraName: link.jiraName, linkedAt: link.linkedAt }, patRef: pat.sealedToken };
   }
 
   /** Jira trả 401 cho token này: đánh dấu `jira_rejected` (tới lần Lưu kế tiếp). Không thử lại. */

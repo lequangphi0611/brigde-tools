@@ -46,6 +46,20 @@ describe("JiraCredentials (089 D-7, AC-21)", () => {
     expect(s.lines).toEqual([]);
   });
 
+  it("092 (D-5, AC-15) link.linkedAt = lần liên kết đầu (Clock lúc lưu); thay PAT giữ linkedAt, đổi patRef", async () => {
+    const s = await setup();
+    s.clock.set("2026-09-15T03:00:00Z");
+    await s.save.save(MAI, T_MAI);
+    const first = s.credentials.forUser(MAI);
+    expect(first).toMatchObject({ ok: true, link: { linkedAt: "2026-09-15T03:00:00.000Z" } });
+    s.clock.set("2026-12-10T03:00:00Z");
+    await s.save.save(MAI, T_MAI2);
+    const second = s.credentials.forUser(MAI);
+    expect(second).toMatchObject({ ok: true, token: T_MAI2, link: { linkedAt: "2026-09-15T03:00:00.000Z" } });
+    if (!first.ok || !second.ok) throw new Error("connected");
+    expect(second.patRef).not.toBe(first.patRef);
+  });
+
   it("không cache: thay PAT có hiệu lực ngay; xoá PAT → not_connected", async () => {
     const s = await setup();
     await s.save.save(MAI, T_MAI);
