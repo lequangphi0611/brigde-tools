@@ -1,6 +1,6 @@
 # ADR-0046: AI soạn nháp có ràng buộc: thao tác có cấu trúc, code thực thi; gọi AI theo key người dùng qua port của tool
 
-- Trạng thái: Proposed (2026-12-12, spec 095)
+- Trạng thái: Accepted (2026-12-12, implement 095)
 - Ngày: 2026-12-12
 - Liên quan: story 095 (`docs/features/095-chat-draft-by-day/spec.md`), 096/099/101 (người dùng tiếp theo của các quyết định này), roadmap worklog-assistant mục "ADR cần viết" dòng 5, vision worklog-assistant mục 4 (Soạn nháp, AI), 5 (Dữ liệu), Nhật ký 2026-12-11 (chat tự do, bảng trong chat); ADR-0039 (AI core, port `AiProvider`), ADR-0041 (provider `anthropic-api`), ADR-0045 (bản chụp bộ rule), spec 073 D-5 (port giải credential theo người, công thức cho tool), D-10 (thiếu key → Notice + nút)
 
@@ -36,4 +36,15 @@ Chọn **1**.
 - Độ trễ một lượt chưa đo (064/070 không có số cho chat); dòng log có `ms` để đo.
 
 ## Ghi nhận khi triển khai (095)
-_(Điền ở bước implement.)_
+- Đúng quyết định. Code ở `apps/app/src/tools/worklog-assistant/contexts/worklog/`: domain `worklog-draft.ts`, `draft-operation.ts`, `draft-ai-output.ts`, `draft-prompt.ts`, `chat-thread.ts`; application `save-draft-day.ts` (`GetDraftDay`, `SaveDraftDay`), `chat-thread.ts` (`GetChat`, `StartNewChat`), `send-chat-message.ts` (`SendChatMessage`), `draft-views.ts`; port `draft-assistant-ai.port.ts`, `active-rule-set-reader.port.ts`, `draft-repository.port.ts`, `chat-repository.port.ts`; infrastructure `sqlite-draft-repository.ts`, `sqlite-chat-repository.ts`; migration `0025-worklog-draft-chat.sql`. Web `apps/app/web/src/tools/worklog-assistant/features/chat/`.
+- **AI để trống `message`**: server dùng câu dự phòng `EMPTY_AI_MESSAGE_FALLBACK` (`operations` → "Mình đã cập nhật nháp.", `clarify` → "Bạn kể rõ hơn giúp mình nhé."); các kind còn lại luôn dùng câu cố định `FIXED_AI_REPLIES`, bỏ `message` của AI.
+- **`parseDraftAiOutput` chịu khoá thừa** dù schema gửi AI là strict (khoá bắt buộc và kiểu vẫn kiểm chặt); `kind ≠ operations` thì bỏ qua hẳn `operations`; `operations: []` coi như `clarify`.
+- Chữ rỗng sau trim → `400 invalid_input` (spec không có mã riêng).
+- **Kiểm phiên bản trước khi áp**: các ngày trong cửa sổ 31 ngày đã gửi AI (kể cả ngày nguồn của `update`/`delete`) so với phiên bản đọc trước lần gọi AI, lệch → `draft_changed`. `add` vào ngày ngoài cửa sổ được phép: ngày đó đọc mới trong cùng `UnitOfWork`, dòng thêm vào cuối, không so phiên bản (AI chưa từng thấy ngày đó).
+- Khoá một lượt mỗi người nằm trong bộ nhớ, phạm vi một instance `SendChatMessage` (một tiến trình app, đủ cho single-instance ADR-0015).
+- **Dòng log**: thành công `[worklog-ai] TURN user=<id> kind=<kind> ops=<số thao tác> ms=<n>`; lỗi `[worklog-ai] TURN user=<id> failed=<mã> ms=<n>`, mã = `reason` với `ai_failed`/`ai_unavailable`, còn lại là mã `error`; ngoại lệ bất ngờ → `failed=error`. Lỗi kiểm đầu vào (chữ rỗng, quá dài, `invalid_date`) và `turn_in_progress` xảy ra trước khoá, không ghi dòng. L17 khoá: dòng chỉ ghi ở `send-chat-message.ts`, chỉ mang mã và số.
+- Provider thật dựng qua hook test riêng `RealWiring.createDraftAiProvider` (tách khỏi `createApiProvider` của 071 để test của bản dịch không đổi), `DRAFT_AI_PROVIDER_OPTIONS = { defaultTimeoutMs: 60_000, maxOutputTokens: 4096 }`; adapter `draftAssistantAiOf` export từ composition root. `AiCallFailure` `process_failed`, `credential_unsupported` → `failed`; hàng đợi kịch bản rỗng ở harness → `502 ai_failed failed`.
+- Adapter `ActiveRuleSetReader` (composition root) bọc `ReadRuleSetSnapshot.current`: người đọc đầu tiên của ADR-0045 như đã định.
+- Bảng trong chat: trường tổng theo ngày tên `totals` (spec ghi `days`), mỗi ngày bị chạm một dòng, tăng dần theo ngày; `rows` theo thứ tự dòng được chạm lần đầu, dòng `deleted` mang bản trước khi xoá.
+- **Web**: ngày của bảng khi URL không có `?date=` lấy `today` của query nhắc `["worklog-assistant","reminder"]` (server, cùng query banner của shell dùng), không dùng đồng hồ trình duyệt. Phần "Đã log trên Jira" là query tắt + `refetch` theo ngày (một lần đọc Jira mỗi lần mở / đổi ngày, không đọc lại sau lượt chat). Form nháp chỉ dựng lại từ server khi sạch, hoặc khi lưu / huỷ / tải lại / đổi ngày; lưu gửi `baseVersion` của bản form làm gốc. Ô Giờ nhận thêm `1h 30m` (dạng hiển thị của chính form, để sửa không phải gõ lại); lỗi Giờ phía web mang mã `invalid_format` (server không thấy giá trị sai). Ví dụ đầu của câu giới thiệu khi chat trống dùng dấu chấm phẩy ("…sao-mai/web#12 1h30; chiều review PR XY-9 30 phút") thay dấu phẩy của UI-3, vì bản có dấu phẩy chứa nguyên văn lời kể của e2e AC-1 và làm `getByText` của AC-10 bắt nhầm.
+- e2e 095 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI. Độ trễ một lượt thật chưa đo: bảng kiểm Windows ở `docs/spikes/diagnose.md` ghi `ms` của dòng `[worklog-ai]`.

@@ -32,7 +32,7 @@
 ## Quan hệ & quy tắc
 
 - (093, ADR-0045) **Logging Rules → Worklog** (cùng tool worklog-assistant): Worklog đọc bộ rule chỉ qua bản chụp theo `(ruleSetId, version)` (phiên bản bất biến), qua port đọc của Worklog + adapter ở composition root; không import domain/repository của nhau.
-- (095, draft, ADR-0046) **Kho bí mật AI → Worklog** chỉ qua composition root: Worklog khai port `DraftAssistantAi`, composition root đọc `UserAiCredentialSource.resolveForUser` và gọi AI core; Worklog không import Kho bí mật AI hay `@app/ai-core`.
+- (095, ADR-0046) **Kho bí mật AI → Worklog** chỉ qua composition root: Worklog khai port `DraftAssistantAi`, composition root đọc `UserAiCredentialSource.resolveForUser` và gọi AI core; Worklog không import Kho bí mật AI hay `@app/ai-core`.
 - **Anti-Corruption Layer** cho mọi hệ ngoài: GitHub (`GitHubGateway`), Claude (`Translator`), Windows (`Notifier`), Jira Server/DC (`JiraGateway`, 088, worklog-assistant). Domain không thấy JSON của GitHub hay stdout của CLI.
 - Context giao tiếp qua **domain event** trong process (in-memory bus), không gọi chéo repository của nhau. Bus đồng bộ, handler chạy trong transaction SQLite của bên phát, không outbox (ADR-0011, Accepted, story 005b); kiểu event ở `apps/app/src/tools/translator/shared/events/`, chỉ chứa ID.
 - (008, ADR-0013 Proposed) **Ngoại lệ chỉ đọc cho UI:** read model ở `apps/app/src/tools/translator/queries/` (không thuộc context nào) được gọi phương thức đọc của port nhiều context và ghép theo ID cho một màn hình (trang issue 008, sau này 010/006b; 009: `StatusQuery` ghép Operations + Tracking + Translation phía app). Context vẫn không import nhau; query không ghi, không phát event.

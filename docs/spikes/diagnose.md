@@ -629,6 +629,22 @@ Kiểm tay trên Windows công ty (087 AC-10). Không chặn merge 087 nhưng **
 
 Kết quả: (chưa chạy)
 
+## Kiểm soạn nháp bằng chat (095)
+
+Kiểm tay trên Windows công ty sau khi deploy bản có 095 (chạy nền, LiteLLM thật, admin đã đặt base URL). Cần một người đã lưu **key AI cá nhân** (Phần 073 ở trên) và được cấp Worklog Assistant; nên có kết nối Jira (089) và bộ rule đang dùng (093/094). Spec: `docs/features/095-chat-draft-by-day/spec.md`. Không dán key, host, lời kể hay mã ticket thật vào kết quả; chỉ ghi dòng log, số, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| C1 | Trang **Worklog theo ngày** → link "Soạn bằng chat" | URL `/worklog-assistant/chat?date=<ngày đang xem>`; cột Chat có dòng "Theo bộ rule đang dùng, phiên bản N" (hoặc Notice chưa có bộ rule); bảng ngày có "Đã log trên Jira" đọc được |
+| C2 | Gửi một tin thật ngắn kể 1–2 việc của hôm nay, có thời lượng | Trong ≤ 60 giây: tin AI kèm bảng "Thay đổi nháp lúc HH:mm"; bảng ngày hiện các dòng mới, tổng = đã log + nháp |
+| C3 | Xem `logs\app.log` | Đúng một dòng `[worklog-ai] TURN user=<id> kind=operations ops=<n> ms=<n>` cho lượt đó và một `[jira] WORKLOG_READ`; dòng không chứa lời kể, ticket, model. **Ghi `kind`, `ops`, `ms`** |
+| C4 | Sửa tay một ô Giờ trên bảng ngày, Lưu; tải lại trang | "Đã lưu."; sau tải lại giá trị vẫn đúng |
+| C5 | Gửi tin "trời đẹp quá" | Câu cố định "Mình chỉ giúp soạn log work từ lời kể của bạn." (không bảng); log `kind=off_topic ops=0` |
+| C6 | Tạm xoá key cá nhân ở `/account/ai-key`, quay lại trang chat | Notice thiếu key + nút tới `/account/ai-key`, ô soạn vô hiệu; không có dòng `[worklog-ai]` mới. Lưu lại key |
+| C7 | `findstr /s /i /c:"<một đoạn giữa của key>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì |
+
+Kết quả: (chưa chạy)
+
 ## Kiểm provider dưới Task Scheduler (072)
 
 Kiểm tay trên Windows công ty sau khi deploy bản 072 (AC-18, không chặn merge). Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Không gõ lại key, URL, host, model; chỉ gõ lại các dòng `ai-check …`, `[sched] ai-check …`, `[check] …`.
