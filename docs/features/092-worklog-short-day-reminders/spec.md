@@ -1,6 +1,6 @@
 # 092 — Nhắc log work: badge ngày thiếu, tiêu đề tab, banner theo giờ, Web Notification
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: cửa sổ đếm ngày thiếu, bản đếm ngày thiếu theo người trong bộ nhớ server, giờ nhắc theo người, mốc nhắc đã tới; **một migration mới** cho giờ nhắc). Dùng lại `ReadMyWorklogs.range`, `baseStatusOf`/`dayStatusOf`, `DayOffRepository` của 090–091 **không đổi hành vi**. Kernel: dùng port `ChangeSignals` có sẵn (052), thêm một chủ đề của tool. Web: badge trên mục sidebar có sẵn, một điểm mở rộng mới của shell (`ToolDefinition.banner`, ADR-0017 "Bổ sung 092"), một khối "Nhắc log work" trên trang Kết nối Jira. Không đổi Identity & Access, kernel bí mật, translator, `packages/*`, port `JiraGateway`
 - Cần UI: **có**: badge trên mục "Worklog theo ngày" (`nav-worklog-day`, **không thêm mục nav**), banner trong trang ở mọi trang của app, tiêu đề tab, khối "Nhắc log work" (giờ nhắc + bật thông báo trình duyệt) trên `/worklog-assistant`. Mục UI để trống chờ designer (yêu cầu ở D-12)
@@ -369,3 +369,4 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | analyst: spec draft, 18 AC (12 e2e + 6 unit/harness), cần UI (badge trên mục nav có sẵn, banner mọi trang, tiêu đề tab, khối Nhắc log work trên trang Kết nối Jira; chờ designer), 15 câu hỏi mở kèm mặc định; **không re-lock** e2e đã khoá (Câu hỏi 6, 12); sửa ADR-0044 (mục "Bổ sung 092", Proposed) và ADR-0017 (mục "Bổ sung 092", Proposed); thêm thuật ngữ vào ubiquitous language; cập nhật `bounded-contexts/worklog.md`, `context-map.md` |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 15 câu hỏi mở (server giữ bản đếm theo người trong bộ nhớ, đọc Jira nền khi bản đếm cũ quá 30 phút, tối đa 2 lần đọc mỗi người mỗi 30 phút; đếm từ max(ngày kết nối, ngày 1 tháng trước) tới hôm qua; badge trên `nav-worklog-day`, không thêm mục nav, không re-lock; không giờ nhắc mặc định; đường cắt 092b). Câu 15 đối chiếu sau deploy. |
