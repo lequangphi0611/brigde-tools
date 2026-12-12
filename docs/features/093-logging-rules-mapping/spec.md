@@ -1,6 +1,6 @@
 # 093 — Bộ rule: bảng ánh xạ dự án, mẫu tham chiếu, phiên bản
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Logging Rules** (mới, `tools/worklog-assistant/contexts/logging-rules`: bộ rule của từng người, dòng ánh xạ dự án, mẫu tham chiếu, phiên bản bất biến, đọc bản chụp theo ID + phiên bản; **một migration mới**). Không đổi context Worklog, port `JiraGateway`, Identity & Access, kernel bí mật, translator, `packages/*`. Web: trang mới của tool + một link trên trang "Kết nối Jira"
 - Cần UI: **có**: trang mới "Bộ rule log work" `/worklog-assistant/rules` (mọi người dùng được cấp tool, kể cả admin, mỗi người bộ của mình), **không thêm mục sidebar** (Câu hỏi 1); một link trên trang "Kết nối Jira" `/worklog-assistant`. Mục UI để trống chờ designer (yêu cầu ở D-10)
@@ -441,3 +441,5 @@ Orchestrator duyệt GATE theo uỷ quyền; mỗi câu có **mặc định đ�
 | GATE 2 | 2026-12-12 | orchestrator duyệt theo quyền uỷ: nhận cả 12 điểm làm rõ và 7 phần thêm. Xoá dự án không hỏi xác nhận vì chưa lưu tới khi bấm Lưu, và bản cũ vẫn còn trong phiên bản trước. |
 | 3 Khoá hành vi | 2026-12-12 | e2e-writer: `e2e/specs/093-logging-rules-mapping.spec.ts`, 8 test (AC-1…AC-8; AC-9…AC-15 là unit); `docs/architecture/testing-harness.md` ghi `/reset` xoá hai bảng mới. Không re-lock file đã khoá. Orchestrator chạy `pnpm e2e:lock` (GATE 3, quyền uỷ campaign). |
 | 4 Implement | 2026-12-12 | implementer, hai lượt. Lượt 1 (server, bước 1–4): domain, migration `0023-logging-rule-set.sql`, repository, `GetRuleSet`/`SaveRuleSet`/`ReadRuleSetSnapshot`, route `GET`/`PUT /rules`, ba luật L17. Lượt 2 (bước 5–6): web `features/rules` (form tách khỏi query qua `rulesReducer`, lỗi theo ô, xung đột phiên bản), khối link trên trang Kết nối Jira, `activeOn` của `nav-worklog-home`; docs (hướng dẫn tool, ADR-0045 Accepted + "Ghi nhận khi triển khai (093)", `logging-rules.md`, CLAUDE.md server/web). Lệch có ghi: test đối chiếu `parseLogTicket` ở `application/` (L7), test reset ở `apps/app/src/test-harness/worklog-assistant.test.ts`. e2e chưa chạy (không có trình duyệt), lần đầu ở CI |
+| 5 Verify | 2026-12-12 | Local: typecheck, 4888 unit test, `e2e:lock:check` (43 file), build đều qua. CI (job verify, gồm e2e) xanh ở 6e741f4 và ở 8e08d6e sau khi sửa review (438 e2e passed) |
+| 6 Review | 2026-12-12 | reviewer: APPROVE, không must-fix. Đã sửa ở 8e08d6e: trần thân `PUT /rules` (7.255.400 byte, chuỗi thô ≤ 2000) trả 400 `invalid_input`; đọc phiên bản đã lưu chỉ kiểm hình dạng, không kiểm giới hạn hiện hành (ghi ở ADR-0045); `set_kind` B→A xoá lỗi `log_ticket_required`; dòng AC-15 đúng file test. Để lại (nit): thanh Lưu nằm trong `.body`; vi phạm UNIQUE/PK trả 500 thay vì 409 (an toàn vì chỉ một tiến trình) |

@@ -14,8 +14,8 @@
 | 4 | 090 worklog của tôi theo ngày | /feature | ✅ | eb608d4 |
 | 5 | 091 lịch tuần/tháng, ngày nghỉ | /feature | ✅ | 7e0b632 |
 | 6 | 092 nhắc: badge, tiêu đề tab, banner | /feature | ✅ | 4d03234 |
-| 7 | 093 bộ rule: bảng ánh xạ, mẫu, phiên bản | /feature | đang làm | |
-| 8 | 094 bộ rule: instruction, nhiều bộ | /feature | chờ | |
+| 7 | 093 bộ rule: bảng ánh xạ, mẫu, phiên bản | /feature | ✅ | 8e08d6e |
+| 8 | 094 bộ rule: instruction, nhiều bộ | /feature | đang làm | |
 | 9 | 073 key member trên trang Tài khoản (spec draft f0eafab) | /feature resume | chờ | |
 | – | 085 `jira-check` phần đọc | – | bỏ (tool tự làm phép thử ở 089/090) | |
 | – | 086 `jira-check` phần ghi thử | – | dời tới trước 096 (ngoài chiến dịch) | |
