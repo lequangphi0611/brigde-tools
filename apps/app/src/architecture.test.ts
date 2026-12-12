@@ -214,6 +214,321 @@ describe("luật import của Kho bí mật AI (068, D-1)", () => {
   });
 });
 
+describe("luật kernel bí mật (087, AC-8; L16)", () => {
+  const PORTS = ["shared/ports/secret-cipher.port.ts", "shared/ports/master-key-store.port.ts"];
+  const ADAPTER_DIR = "shared/infrastructure/secrets";
+  /** File của kernel bí mật: hai port, hàm AAD, adapter (kể cả test). */
+  const kernelFiles = codeFiles.map(rel).filter((p) => PORTS.includes(p) || /^shared\/seal-aad(\.test)?\.ts$/.test(p) || inDir(p, ADAPTER_DIR));
+  const read = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+  const nonTest = codeFiles.map(rel).filter((p) => !isTest(p));
+
+  it("L16 SecretCipher, MasterKeyStore chỉ khai báo ở shared/ports/; lớp cài chúng (không phải test, trừ FakeCipher) chỉ ở shared/infrastructure/secrets/", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+(SecretCipher|MasterKeyStore)\b|type\s+(SecretCipher|MasterKeyStore)\s*(<[^>]*>)?\s*=|class\s+(SecretCipher|MasterKeyStore)\b)/.test(read(p)));
+    expect(declared.sort()).toEqual([...PORTS].sort());
+    const impls = nonTest.flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\b(SecretCipher|MasterKeyStore)\b/g)].map((m) => ({ p, name: m[1] ?? "" })));
+    expect(impls.filter((i) => i.name !== "FakeCipher" && !inDir(i.p, ADAPTER_DIR)).map((i) => `${i.p}: ${i.name}`)).toEqual([]);
+    expect(impls.filter((i) => inDir(i.p, ADAPTER_DIR)).map((i) => i.name).sort()).toEqual(["AesGcmSecretCipher", "FileMasterKeyStore", "InMemoryMasterKeyStore"]);
+  });
+
+  it("L16 adapter niêm phong/khoá chủ (không phải test) chỉ được dựng bằng new ở composition root, cli/ và chính shared/infrastructure/secrets/", () => {
+    const ALLOWED = (p: string) => p === "composition-root.ts" || inDir(p, "cli") || inDir(p, ADAPTER_DIR);
+    const builders = nonTest.filter((p) => /new\s+(AesGcmSecretCipher|FileMasterKeyStore|InMemoryMasterKeyStore)\s*\(/.test(read(p)));
+    expect(builders).toContain("composition-root.ts");
+    expect(builders.filter((p) => !ALLOWED(p))).toEqual([]);
+  });
+
+  it("L16 contexts/ai-secrets/ (không phải test) dùng port kernel; không còn port/adapter niêm phong riêng trong context nào", () => {
+    const importers = edges.filter((e) => inDir(e.from, "contexts/ai-secrets") && !isTest(e.from) && e.to === "shared/ports/secret-cipher.port.ts").map((e) => e.from);
+    expect(importers).toContain("contexts/ai-secrets/application/ai-secrets.ts");
+    const OLD = ["secret-cipher.port.ts", "master-key-store.port.ts", "aes-gcm-secret-cipher.ts", "file-master-key-store.ts", "in-memory-master-key-store.ts", "master-key-id.ts"];
+    expect(codeFiles.map(rel).filter((p) => !inDir(p, "shared") && OLD.includes(path.posix.basename(p)))).toEqual([]);
+  });
+
+  it("L16 kernel không biết loại bí mật nào: không file nào dưới shared/ chứa \"bt-ai\"; file kernel bí mật không nhắc tên context/tool", () => {
+    expect(kernelFiles.length).toBeGreaterThanOrEqual(9);
+    expect(walk(path.join(SRC, "shared")).map(rel).filter((p) => readFileSync(path.join(SRC, p), "utf8").includes("bt-ai"))).toEqual([]);
+    const names = [
+      ...readdirSync(path.join(SRC, "contexts")),
+      ...readdirSync(path.join(SRC, "tools")).flatMap((t) => [t, ...(existsSync(path.join(SRC, "tools", t, "contexts")) ? readdirSync(path.join(SRC, "tools", t, "contexts")) : [])]),
+    ];
+    expect(names).toEqual(expect.arrayContaining(["ai-secrets", "identity-access", "translator"]));
+    expect(kernelFiles.flatMap((p) => names.filter((n) => read(p).includes(n)).map((n) => `${p}: ${n}`))).toEqual([]);
+  });
+});
+
+describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
+  const TOOL = "tools/worklog-assistant";
+  const PORT = `${TOOL}/shared/ports/jira-gateway.port.ts`;
+  const files = codeFiles.map(rel).filter((p) => inDir(p, TOOL));
+  const read = (p: string): string => readFileSync(path.join(SRC, p), "utf8");
+
+  it("L17 tools/worklog-assistant/ (kể cả test) không import tools/translator, contexts/ gốc, test-harness/ gốc, @app/ai-core hay @anthropic-ai/sdk", () => {
+    expect(files.length).toBeGreaterThan(5);
+    const relBad = edges.filter((e) => inDir(e.from, TOOL) && (inDir(e.to, "tools/translator") || inDir(e.to, "contexts") || inDir(e.to, "test-harness")));
+    const pkgBad = files.flatMap((p) => extractSpecifiers(read(p)).filter((x) => /^(@app\/ai-core|@anthropic-ai\/sdk)(\/|$)/.test(x)).map((x) => ({ from: p, to: x })));
+    expect([...relBad, ...pkgBad].map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L17 JiraGateway chỉ khai báo ở tools/worklog-assistant/shared/ports/; lớp cài nó (không phải test) chỉ là FakeJiraGateway và HttpJiraGateway", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+JiraGateway\b|type\s+JiraGateway\s*=|class\s+JiraGateway\b)/.test(read(p)));
+    expect(declared).toEqual([PORT]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bJiraGateway\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls.sort()).toEqual([
+      `${TOOL}/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts: HttpJiraGateway`,
+      `${TOOL}/test-harness/fake-jira-gateway.ts: FakeJiraGateway`,
+    ]);
+  });
+
+  it("L17 HttpJiraGateway (không phải test) chỉ được dựng bằng new ở composition-root.ts", () => {
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+HttpJiraGateway\s*\(/.test(read(p)));
+    expect(builders).toEqual(["composition-root.ts"]);
+  });
+  const nonTest = files.filter((p) => !isTest(p));
+  const APP = `${TOOL}/contexts/worklog/application`;
+
+  it("L17 (089 AC-23) tools/worklog-assistant/ (không phải test) không import shared/infrastructure/secrets: chỉ nhận SecretCipher qua constructor", () => {
+    expect(nonTest.length).toBeGreaterThan(10);
+    const bad = edges.filter((e) => nonTest.includes(e.from) && inDir(e.to, "shared/infrastructure/secrets"));
+    expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+    expect(edges.filter((e) => e.from === `${APP}/jira-credentials.ts`).map((e) => e.to)).toContain("shared/ports/secret-cipher.port.ts");
+  });
+
+  it("L17 (089 AC-23) JiraConnectionRepository, AppAccountNames chỉ khai báo ở application của Worklog; JiraConnectionRepository chỉ cài ở infrastructure của Worklog", () => {
+    const declared = (name: string) => codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
+    expect(declared("JiraConnectionRepository")).toEqual([`${APP}/jira-connection-repository.port.ts`]);
+    expect(declared("AppAccountNames")).toEqual([`${APP}/app-account-names.port.ts`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bJiraConnectionRepository\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts: SqliteJiraConnectionRepository`]);
+  });
+
+  it("L17 (091 AC-17, AC-18) DayOffRepository chỉ khai báo ở application của Worklog; chỉ cài bởi SqliteDayOffRepository ở infrastructure của Worklog", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+DayOffRepository\b|type\s+DayOffRepository\s*=|class\s+DayOffRepository\b)/.test(read(p)));
+    expect(declared).toEqual([`${APP}/day-off-repository.port.ts`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bDayOffRepository\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/sqlite-day-off-repository.ts: SqliteDayOffRepository`]);
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+SqliteDayOffRepository\s*\(/.test(read(p)));
+    expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
+  });
+
+  it("L17 (092 AC-16) ReminderTimeRepository chỉ khai báo ở application của Worklog; chỉ cài bởi SqliteReminderTimeRepository ở infrastructure của Worklog; chỉ composition root dựng", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+ReminderTimeRepository\b|type\s+ReminderTimeRepository\s*=|class\s+ReminderTimeRepository\b)/.test(read(p)));
+    expect(declared).toEqual([`${APP}/reminder-time-repository.port.ts`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bReminderTimeRepository\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/sqlite-reminder-time-repository.ts: SqliteReminderTimeRepository`]);
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+SqliteReminderTimeRepository\s*\(/.test(read(p)));
+    expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
+  });
+
+  it("L17 (089 AC-23, D-7) bản rõ PAT chỉ mở trong JiraCredentials; whoAmI bằng PAT đã lưu đi qua JiraCredentials", () => {
+    const opens = nonTest.filter((p) => /\.open\s*\(/.test(read(p)) && /cipher/.test(read(p)));
+    expect(opens).toEqual([`${APP}/jira-credentials.ts`]);
+    const callers = nonTest.filter((p) => inDir(p, APP) && /\.whoAmI\s*\(/.test(read(p))).sort();
+    // Lưu token gọi whoAmI bằng token vừa dán (chưa lưu); Kiểm tra kết nối dùng PAT đã lưu, lấy qua JiraCredentials.forUser.
+    // 096: lô log kiểm danh tính một lần trước lần ghi đầu, cũng bằng PAT lấy qua JiraCredentials.forUser.
+    expect(callers).toEqual([`${APP}/check-jira-connection.ts`, `${APP}/jira-connection.ts`, `${APP}/log-draft-batch.ts`]);
+    expect(read(`${APP}/check-jira-connection.ts`)).toMatch(/credentials\.forUser\(/);
+    expect(read(`${APP}/log-draft-batch.ts`)).toMatch(/credentials\.forUser\(/);
+    expect(read(`${APP}/jira-connection.ts`)).not.toMatch(/cipher\.open|patOf\(/);
+  });
+
+  it("L17 (090 AC-18) listWorklogs trong application chỉ ở read-my-worklogs.ts, với PAT lấy qua JiraCredentials.forUser; không đọc PAT/cipher trực tiếp", () => {
+    const callers = nonTest.filter((p) => inDir(p, APP) && /\.listWorklogs\s*\(/.test(read(p)));
+    expect(callers).toEqual([`${APP}/read-my-worklogs.ts`]);
+    const src = read(`${APP}/read-my-worklogs.ts`);
+    expect(src).toMatch(/credentials\.forUser\(/);
+    expect(src).toMatch(/listWorklogs\(credential\.baseUrl, credential\.token,/);
+    expect(src).not.toMatch(/cipher|patOf\(|settings\./);
+    // Ngoài application, chỉ adapter/fake/contract (và test) gọi listWorklogs: không route HTTP hay composition root gọi thẳng cổng.
+    const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && /\.listWorklogs\s*\(/.test(read(p)));
+    expect(outside.filter((p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`))).toEqual([]);
+  });
+
+  it.each([
+    ["addWorklog", "log-draft-batch.ts"],
+    ["readIssue", "preview-log-batch.ts"],
+  ])("L17 (096 AC-14) %s trong application chỉ ở %s, với PAT lấy qua JiraCredentials.forUser; ngoài application chỉ adapter/fake/contract", (method, file) => {
+    const call = new RegExp(`\\.${method}\\s*\\(`);
+    expect(nonTest.filter((p) => inDir(p, APP) && call.test(read(p)))).toEqual([`${APP}/${file}`]);
+    const src = read(`${APP}/${file}`);
+    expect(src).toMatch(/credentials\.forUser\(/);
+    expect(src).toMatch(new RegExp(`${method}\\(credential\\.baseUrl, credential\\.token,`));
+    expect(src).not.toMatch(/cipher|patOf\(|settings\./);
+    const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && call.test(read(p)));
+    expect(
+      outside.filter(
+        (p) => !p.startsWith(`${TOOL}/shared/ports/testing/`) && !p.startsWith(`${TOOL}/test-harness/`) && p !== `${TOOL}/contexts/worklog/infrastructure/jira-http/http-jira-gateway.ts`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("L17 (096 D-11, AC-14) dòng [worklog] LOG_BATCH chỉ ghi ở log-draft-batch.ts và chỉ mang số đếm, mã, thời gian", () => {
+    const writers = files.filter((p) => !isTest(p) && /`\[worklog\] [A-Z_]+ /.test(read(p)));
+    expect(writers).toEqual([`${APP}/log-draft-batch.ts`]);
+    const templates = [...read(`${APP}/log-draft-batch.ts`).matchAll(/`\[worklog\] [A-Z_]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
+    expect(templates).toEqual([
+      "`[worklog] LOG_BATCH user=<v> lines=<v> logged=<v> failed=<v> uncertain=<v> skipped=<v> stopped=<v> verify=<v> aiLines=<v> keptTicket=<v> g2s=<v> ms=<v>`",
+    ]);
+  });
+
+  it("L17 (091 AC-18) ReadWorklogCalendar đọc Jira chỉ qua ReadMyWorklogs.range: không import cổng Jira, không dùng token hay cipher", () => {
+    const file = `${APP}/read-worklog-calendar.ts`;
+    const imports = edges.filter((e) => e.from === file).map((e) => e.to);
+    expect(imports).not.toContain(PORT);
+    expect(imports.filter((t) => inDir(t, `${TOOL}/shared/ports`) || inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure"))).toEqual([]);
+    const src = read(file);
+    expect(src).toMatch(/readMyWorklogs\.range\(/);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(/);
+  });
+
+  it("L17 (092 AC-16) ShortDayTracker đọc Jira chỉ qua ReadMyWorklogs.range: không import cổng Jira, không dùng token hay cipher", () => {
+    const file = `${APP}/short-day-tracker.ts`;
+    const imports = edges.filter((e) => e.from === file).map((e) => e.to);
+    expect(imports).not.toContain(PORT);
+    expect(imports.filter((t) => inDir(t, `${TOOL}/shared/ports`) || inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure"))).toEqual([]);
+    const src = read(file);
+    expect(src).toMatch(/readMyWorklogs\.range\(/);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(/);
+  });
+
+  it("L17 (097 AC-7) PreviewLogBatch đọc worklog đã có chỉ qua ReadMyWorklogs.range: không gọi listWorklogs, không dùng cipher", () => {
+    const src = read(`${APP}/preview-log-batch.ts`);
+    expect(src).toMatch(/myWorklogs\.range\(/);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|cipher|patOf\(/);
+    const imports = edges.filter((e) => e.from === `${APP}/preview-log-batch.ts`).map((e) => e.to);
+    expect(imports.filter((t) => inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure"))).toEqual([]);
+  });
+
+  // ---- 093 (ADR-0045): context Logging Rules ----
+  const RULES = `${TOOL}/contexts/logging-rules`;
+  const WORKLOG = `${TOOL}/contexts/worklog`;
+
+  it("L17 (093 AC-13) logging-rules và worklog (code không phải test) không import nhau", () => {
+    expect(files.filter((p) => inDir(p, RULES)).length).toBeGreaterThan(5);
+    const bad = edges.filter((e) => !isTest(e.from) && ((inDir(e.from, RULES) && inDir(e.to, WORKLOG)) || (inDir(e.from, WORKLOG) && inDir(e.to, RULES))));
+    expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L17 (093 AC-13) logging-rules (kể cả test) không import cổng Jira, không nhắc tới JiraGateway (093 không gọi Jira)", () => {
+    const rulesFiles = files.filter((p) => inDir(p, RULES));
+    expect(edges.filter((e) => inDir(e.from, RULES) && (e.to === PORT || inDir(e.to, `${TOOL}/shared/ports`))).map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+    expect(rulesFiles.filter((p) => /\bJiraGateway\b/.test(read(p)))).toEqual([]);
+  });
+
+  it("L17 (093 AC-13) RuleSetRepository chỉ khai báo ở application của Logging Rules; chỉ cài bởi SqliteRuleSetRepository ở infrastructure của Logging Rules; chỉ composition root dựng", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+RuleSetRepository\b|type\s+RuleSetRepository\s*=|class\s+RuleSetRepository\b)/.test(read(p)));
+    expect(declared).toEqual([`${RULES}/application/rule-set-repository.port.ts`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(/class\s+(\w+)\s+implements\s+[^{]*\bRuleSetRepository\b/g)].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${RULES}/infrastructure/sqlite-rule-set-repository.ts: SqliteRuleSetRepository`]);
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && /new\s+SqliteRuleSetRepository\s*\(/.test(read(p)));
+    expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
+  });
+
+  it.each([
+    ["DraftRepository", "draft-repository.port.ts", "sqlite-draft-repository.ts", "SqliteDraftRepository"],
+    ["ChatRepository", "chat-repository.port.ts", "sqlite-chat-repository.ts", "SqliteChatRepository"],
+    ["LoggedWorklogRepository", "logged-worklog-repository.port.ts", "sqlite-logged-worklog-repository.ts", "SqliteLoggedWorklogRepository"],
+  ])("L17 (095 AC-14, 096 AC-14) %s chỉ khai báo ở application của Worklog; chỉ cài ở infrastructure của Worklog; chỉ composition root dựng", (name, port, implFile, implClass) => {
+    const declared = codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
+    expect(declared).toEqual([`${APP}/${port}`]);
+    const impls = codeFiles
+      .map(rel)
+      .filter((p) => !isTest(p))
+      .flatMap((p) => [...read(p).matchAll(new RegExp(`class\\s+(\\w+)\\s+implements\\s+[^{]*\\b${name}\\b`, "g"))].map((m) => `${p}: ${m[1] ?? ""}`));
+    expect(impls).toEqual([`${TOOL}/contexts/worklog/infrastructure/${implFile}: ${implClass}`]);
+    const builders = codeFiles.map(rel).filter((p) => !isTest(p) && new RegExp(`new\\s+${implClass}\\s*\\(`).test(read(p)));
+    expect(builders.filter((p) => p !== "composition-root.ts")).toEqual([]);
+  });
+
+  it("L17 (095 AC-15, ADR-0046) DraftAssistantAi, ActiveRuleSetReader chỉ khai báo ở application của Worklog; không lớp nào trong tool cài chúng (adapter ở composition root); Worklog không import Logging Rules hay Kho bí mật AI", () => {
+    for (const [name, port] of [["DraftAssistantAi", "draft-assistant-ai.port.ts"], ["ActiveRuleSetReader", "active-rule-set-reader.port.ts"]] as const) {
+      const declared = codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
+      expect(declared).toEqual([`${APP}/${port}`]);
+      const impls = files.filter((p) => !isTest(p) && new RegExp(`implements\\s+[^{]*\\b${name}\\b`).test(read(p)));
+      expect(impls).toEqual([]);
+    }
+    const draftFiles = ["send-chat-message.ts", "save-draft-day.ts", "chat-thread.ts", "draft-views.ts"].map((f) => `${APP}/${f}`);
+    const bad = edges.filter((e) => draftFiles.includes(e.from) && (inDir(e.to, RULES) || inDir(e.to, "contexts/ai-secrets") || e.to.endsWith("jira-gateway.port.ts")));
+    expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L17 (095 D-8, 101 D-6, 098 D-5) dòng [worklog-ai] chỉ ghi ở send-chat-message.ts (TURN) và review-instruction.ts (REVIEW), chỉ mang mã và số đếm", () => {
+    const writers = files.filter((p) => !isTest(p) && read(p).includes("[worklog-ai]"));
+    expect(writers.sort()).toEqual([`${RULES}/application/review-instruction.ts`, `${APP}/send-chat-message.ts`].sort());
+    const review = [...read(`${RULES}/application/review-instruction.ts`).matchAll(/`\[worklog-ai\] [A-Z]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
+    expect(review.sort()).toEqual(
+      [
+        "`[worklog-ai] REVIEW user=<v> failed=error ms=<v>`",
+        "`[worklog-ai] REVIEW user=<v> failed=<v> ms=<v>`",
+        "`[worklog-ai] REVIEW user=<v> findings=<v> rewrite=<v> ms=<v>`",
+      ].sort(),
+    );
+    const templates = [...read(`${APP}/send-chat-message.ts`).matchAll(/`\[worklog-ai\] TURN user=[^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
+    expect(templates.sort()).toEqual(
+      [
+        "`[worklog-ai] TURN user=<v> failed=<v> ms=<v>`",
+        "`[worklog-ai] TURN user=<v> failed=error ms=<v>`",
+        "`[worklog-ai] TURN user=<v> kind=<v> ops=<v> ms=<v>`",
+        "`[worklog-ai] TURN user=<v> kind=question q=<v> status=<v> ms=<v>`",
+      ].sort(),
+    );
+  });
+
+  it("L17 (101 AC-11) chat-question.ts thuần (chỉ import domain của Worklog); answer-question.ts chỉ dùng domain + port của Worklog, đọc Jira chỉ qua ReadMyWorklogs.range", () => {
+    const domainFile = `${WORKLOG}/domain/chat-question.ts`;
+    const domainImports = edges.filter((e) => e.from === domainFile).map((e) => e.to);
+    expect(domainImports.length).toBeGreaterThan(0);
+    expect(domainImports.filter((t) => !inDir(t, `${WORKLOG}/domain`))).toEqual([]);
+    const appFile = `${APP}/answer-question.ts`;
+    const appImports = edges.filter((e) => e.from === appFile).map((e) => e.to);
+    expect(appImports.filter((t) => !inDir(t, `${WORKLOG}/domain`) && !inDir(t, APP) && t !== "shared/ports/clock.port.ts")).toEqual([]);
+    expect(appImports.filter((t) => inDir(t, APP)).every((t) => t.endsWith(".port.ts") || t === `${APP}/read-my-worklogs.ts`)).toBe(true);
+    const src = read(appFile);
+    expect(src).toMatch(/worklogs\.range\(/);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(|\.log\(/);
+    const bad = edges.filter((e) => (e.from === domainFile || e.from === appFile) && (inDir(e.to, RULES) || inDir(e.to, "contexts/ai-secrets") || e.to.startsWith("@app/ai-core")));
+    expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("L17 (094 AC-9, AC-11; 098 D-5) logging-rules (code không phải test) không ghi log, không phát event: nội dung, instruction, tên bộ là dữ liệu công ty; ngoại lệ duy nhất là dòng [worklog-ai] REVIEW (chỉ mã/số) của review-instruction.ts", () => {
+    const rulesCode = files.filter((p) => inDir(p, RULES) && !isTest(p));
+    expect(rulesCode.length).toBeGreaterThan(10);
+    expect(rulesCode.filter((p) => /DomainEventPublisher|\.publish\(|\bconsole\./.test(read(p)))).toEqual([]);
+    expect(rulesCode.filter((p) => /\blog\(|\.log\b|\breadonly\s+log\s*:/.test(read(p)))).toEqual([`${RULES}/application/review-instruction.ts`]);
+    const calls = [...read(`${RULES}/application/review-instruction.ts`).matchAll(/\.log\(([^;]*)\);/g)].map((m) => m[1] ?? "");
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => c.startsWith("`[worklog-ai] REVIEW user="))).toBe(true);
+  });
+
+  it("L17 (098 AC-10) instruction-review.ts thuần (chỉ import domain của Logging Rules); review-instruction.ts chỉ dùng domain + port của Logging Rules; logging-rules (kể cả test) không import Kho bí mật AI", () => {
+    const domainFile = `${RULES}/domain/instruction-review.ts`;
+    const domainImports = edges.filter((e) => e.from === domainFile).map((e) => e.to);
+    expect(domainImports.length).toBeGreaterThan(0);
+    expect(domainImports.filter((t) => !inDir(t, `${RULES}/domain`))).toEqual([]);
+    const appFile = `${RULES}/application/review-instruction.ts`;
+    const appImports = edges.filter((e) => e.from === appFile).map((e) => e.to);
+    expect(appImports.filter((t) => !inDir(t, `${RULES}/domain`) && t !== `${RULES}/application/instruction-review-ai.port.ts`)).toEqual([]);
+    expect(edges.filter((e) => inDir(e.from, RULES) && inDir(e.to, "contexts/ai-secrets")).map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+InstructionReviewAi\b|type\s+InstructionReviewAi\s*=|class\s+InstructionReviewAi\b)/.test(read(p)));
+    expect(declared).toEqual([`${RULES}/application/instruction-review-ai.port.ts`]);
+    expect(files.filter((p) => !isTest(p) && /implements\s+[^{]*\bInstructionReviewAi\b/.test(read(p)))).toEqual([]);
+  });
+});
+
 describe("luật bộ chọn engine của job dịch (071)", () => {
   const DIR = "tools/translator/contexts/translation";
   const files = codeFiles.filter((f) => inDir(rel(f), DIR) && !isTest(rel(f)));

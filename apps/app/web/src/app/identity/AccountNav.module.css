@@ -1,0 +1,6 @@
+/* Thanh con của khu Tài khoản (073): dáng mục sidebar nằm ngang; focus dùng :focus-visible chung của base.css. */
+.nav { max-width: var(--measure); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.item { display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); color: var(--ink-muted); text-decoration: none; }
+.item:hover { background: var(--surface-2); color: var(--ink); }
+.item[aria-current="page"] { background: var(--surface-2); color: var(--ink); font-weight: 600; }

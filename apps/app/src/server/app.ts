@@ -3,8 +3,10 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
 import { registerTranslatorApi } from "../tools/translator/http/translator-api.ts";
+import { registerWorklogAssistantApi } from "../tools/worklog-assistant/http/worklog-assistant-api.ts";
 import { createApiRouter, type ApiRouteEntry } from "./api-route.ts";
 import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
+import { registerAccountAiKeyApi } from "./ai/account-ai-key-api.ts";
 import { registerMemberApi } from "./identity/member-api.ts";
 import { registerInviteApi } from "./identity/invite-api.ts";
 import { registerInviteSignupApi } from "./identity/invite-signup-api.ts";
@@ -13,7 +15,7 @@ import { createAccessGate } from "./identity/access-gate.ts";
 import { projectScopeOf } from "./access.ts";
 import { createSessionGate } from "./identity/session-gate.ts";
 import { KNOWN_TOOLS } from "./tool-catalog.ts";
-import { currentViewer } from "./viewer.ts";
+import { currentUserId, currentViewer } from "./viewer.ts";
 import { createRouteSignals } from "./push/route-signals.ts";
 import { registerPushApi } from "./push/push-api.ts";
 import { isAllowedHost } from "../shared/infrastructure/network-mode.ts";
@@ -66,9 +68,13 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   registerMemberApi(api, deps.members);
   // 067: Cài đặt AI (tool hệ thống `admin`): chỉ dạng che.
   registerAiSettingsApi(api, deps.aiSettings);
+  // 073: Key AI cá nhân của người dùng hiện tại (tool nền tảng `app`): chỉ dạng che.
+  registerAccountAiKeyApi(api, deps.accountAiKey);
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
   registerTranslatorApi(api, deps, currentViewer, projectScopeOf("translator"));
+  // 088: Worklog Assistant (địa chỉ Jira, Kiểm tra máy chủ Jira).
+  registerWorklogAssistantApi(api, deps.worklogAssistant, currentUserId);
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.
   // Cũng qua cổng: chưa đăng nhập thì 401 chứ không lộ route nào có hay không.
   app.all("/api/*", async (c) => sessionGate(c, { method: c.req.method, public: false }) ?? c.json({ error: "not_found" }, 404));

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
 import type { SessionDto } from "./api.ts";
-import { adminRouteTarget, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
+import { tools as registry } from "../tool-registry.ts";
+import { adminRouteTarget, bannerTools, defaultLanding, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
 
 const Icon = () => null;
 const translator: ToolDefinition = { id: "translator", name: "Issue Translator", icon: Icon, nav: [] };
@@ -97,5 +98,75 @@ describe("031 AC-8 visibleBell", () => {
   it("chuông không adminOnly vẫn hiện với member", () => {
     const open = { useBell: bell.useBell, useMarkAllRead: bell.useMarkAllRead };
     expect(visibleBell([{ ...translator, bell: open }], member)).toBe(open);
+  });
+});
+
+describe("088 AC-7 defaultLanding (D-6)", () => {
+  const worklog: ToolDefinition = {
+    id: "worklog-assistant",
+    name: "Worklog Assistant",
+    icon: Icon,
+    nav: [
+      { label: "Cài đặt Jira", icon: Icon, to: "/worklog-assistant/admin", testId: "nav-worklog-jira-settings", activeOn: ["/worklog-assistant/admin"], adminOnly: true },
+      { label: "Kết nối Jira", icon: Icon, to: "/worklog-assistant", testId: "nav-worklog-home", activeOn: ["/worklog-assistant"] },
+    ],
+  };
+  const translatorNav: ToolDefinition = { ...translator, nav: [{ label: "Inbox", icon: Icon, to: "/", testId: "nav-inbox", activeOn: ["/"] }] };
+  const all = [translatorNav, worklog, sys];
+  const m = (granted: Array<{ tool: string; projects?: string[] }>): SessionDto => ({
+    state: "authenticated",
+    user: { username: "m", role: "member", mustChangePassword: false },
+    access: { tools: granted },
+  });
+
+  it("member chỉ thấy tool khác translator → mục nav hiển thị đầu tiên của tool hiển thị đầu tiên (bỏ mục adminOnly)", () => {
+    expect(defaultLanding(all, m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant");
+  });
+  it("giữ / khi: thấy translator, admin, không thấy tool nào, chưa biết phiên", () => {
+    expect(defaultLanding(all, m([{ tool: "translator", projects: ["org:fake/1"] }, { tool: "worklog-assistant" }]))).toBeNull();
+    expect(defaultLanding(all, m([{ tool: "translator", projects: [] }]))).toBeNull();
+    expect(defaultLanding(all, admin)).toBeNull();
+    expect(defaultLanding(all, bare)).toBeNull();
+    expect(defaultLanding(all, null)).toBeNull();
+    expect(defaultLanding(all, { state: "anonymous" })).toBeNull();
+    expect(defaultLanding(all, { state: "setup_required", setupAllowedHere: true })).toBeNull();
+  });
+  it("tool hiển thị đầu tiên không có mục nav nào cho người xem → giữ /", () => {
+    const empty: ToolDefinition = { ...worklog, nav: [worklog.nav[0]!] };
+    expect(defaultLanding([translatorNav, empty], m([{ tool: "worklog-assistant" }]))).toBeNull();
+  });
+  it("090: `landing` thắng mục nav đầu tiên khi người xem thấy mục đó; không thấy thì về mục nav hiển thị đầu tiên", () => {
+    const day = { label: "Worklog theo ngày", icon: Icon, to: "/worklog-assistant/day", testId: "nav-worklog-day", activeOn: ["/worklog-assistant/day"] } as const;
+    const noLanding: ToolDefinition = { ...worklog, nav: [day, ...worklog.nav] };
+    const withDay: ToolDefinition = { ...noLanding, landing: "/worklog-assistant" };
+    expect(defaultLanding([translatorNav, withDay], m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant");
+    expect(defaultLanding([translatorNav, noLanding], m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant/day");
+    expect(defaultLanding([translatorNav, { ...withDay, landing: "/worklog-assistant/admin" }], m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant/day");
+  });
+  it("090: công cụ thật trong registry giữ trang mặc định /worklog-assistant cho member chỉ có Worklog Assistant", () => {
+    expect(defaultLanding(registry, m([{ tool: "worklog-assistant" }]))).toBe("/worklog-assistant");
+  });
+});
+
+describe("092 D-10 bannerTools", () => {
+  const Banner = () => null;
+  const worklog: ToolDefinition = { id: "worklog-assistant", name: "Worklog Assistant", icon: Icon, nav: [], banner: Banner };
+  const withBanner = [translator, worklog, sys];
+  const worklogMember: SessionDto = { state: "authenticated", user: { username: "w", role: "member", mustChangePassword: false }, access: { tools: [{ tool: "worklog-assistant" }] } };
+  it("chỉ tool hiển thị có banner, theo thứ tự registry", () => {
+    expect(bannerTools(withBanner, admin)).toEqual([worklog]);
+    expect(bannerTools(withBanner, worklogMember)).toEqual([worklog]);
+  });
+  it("member không thấy tool có banner → không banner nào (không request API của tool đó)", () => {
+    expect(bannerTools(withBanner, member)).toEqual([]);
+    expect(bannerTools(withBanner, bare)).toEqual([]);
+  });
+  it("chưa biết phiên: không mount (không fail open)", () => {
+    expect(bannerTools(withBanner, null)).toEqual([]);
+    expect(bannerTools(withBanner, undefined)).toEqual([]);
+    expect(bannerTools(withBanner, { state: "anonymous" })).toEqual([]);
+  });
+  it("registry thật: chỉ Worklog Assistant có banner", () => {
+    expect(registry.filter((t) => t.banner !== undefined).map((t) => t.id)).toEqual(["worklog-assistant"]);
   });
 });

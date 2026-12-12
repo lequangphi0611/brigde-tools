@@ -41,6 +41,27 @@ describe("033/063 logic thuần màn Thành viên", () => {
     expect(accessLines(granted, name)).toEqual(["Issue Translator · Fake Project, old/9 (đã thôi theo dõi)"]);
   });
 
+  it("088 AC-6 dòng quyền: tool không project in đúng tên tool, không \" · \"", () => {
+    const name = (id: string) => (id === "translator" ? "Issue Translator" : id === "worklog-assistant" ? "Worklog Assistant" : id);
+    const both: MemberAccessDto = { kind: "granted", tools: [...(granted.kind === "granted" ? granted.tools : []), { tool: "worklog-assistant", projects: [] }] };
+    expect(accessLines(both, name)).toEqual(["Issue Translator · Fake Project, old/9 (đã thôi theo dõi)", "Worklog Assistant"]);
+  });
+
+  it("088 AC-6 access ↔ lựa chọn với tool không theo project", () => {
+    const catalog: GrantableToolDto[] = [
+      { tool: "translator", scope: "project", projects: [{ id: "org:fake/1", title: "Fake Project", ref: "fake/1" }] },
+      { tool: "worklog-assistant", scope: "none", projects: [] },
+    ];
+    const both: MemberAccessDto = { kind: "granted", tools: [{ tool: "translator", projects: [] }, { tool: "worklog-assistant", projects: [] }] };
+    expect(accessToSelection(both, catalog)).toEqual({ translator: [], "worklog-assistant": true });
+    expect(accessToSelection(granted, catalog)).toEqual({ translator: ["org:fake/1", "org:old/9"] });
+    expect(accessToSelection({ kind: "full" }, catalog)).toEqual({});
+    expect(accessBody({ translator: ["org:fake/1"], "worklog-assistant": true })).toEqual({
+      tools: [{ tool: "translator", projects: ["org:fake/1"] }, { tool: "worklog-assistant" }],
+    });
+    expect(accessBody({ "worklog-assistant": true, translator: [] })).toEqual({ tools: [{ tool: "worklog-assistant" }] });
+  });
+
   it("063 AC-1 + 062 AC-12 mục menu theo hàng", () => {
     const common = [["edit-access", "edit-username"], ["promote"], ["reset-password", "lock"]];
     expect(memberMenu(member())).toEqual(common);
@@ -59,8 +80,8 @@ describe("033/063 logic thuần màn Thành viên", () => {
   });
 
   it("access ↔ lựa chọn; project đã thôi theo dõi giữ được; bỏ hết → tools []", () => {
-    expect(accessToSelection(granted)).toEqual({ translator: ["org:fake/1", "org:old/9"] });
-    expect(accessToSelection({ kind: "full" })).toEqual({});
+    expect(accessToSelection(granted, [])).toEqual({ translator: ["org:fake/1", "org:old/9"] });
+    expect(accessToSelection({ kind: "full" }, [])).toEqual({});
     expect(accessBody({ translator: ["org:fake/2"] })).toEqual({ tools: [{ tool: "translator", projects: ["org:fake/2"] }] });
     expect(accessBody({ translator: [] })).toEqual({ tools: [] });
     expect(accessBody({})).toEqual({ tools: [] });

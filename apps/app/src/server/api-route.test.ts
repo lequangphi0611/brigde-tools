@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { buildDeps } from "../composition-root.ts";
-import { createApiRouter } from "./api-route.ts";
+import { BODY_OPTIONAL_MAX_BYTES, createApiRouter, jsonBodyOf } from "./api-route.ts";
 import { createAppWithApiTable } from "./app.ts";
 import { GRANTABLE_TOOLS, KNOWN_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
 
@@ -69,6 +69,93 @@ describe("createApiRouter", () => {
     expect((await app.request("/api/x", { method: "PUT", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
   });
 
+  it("091 D-6 bodyOptional: PUT/DELETE không thân qua khi thiếu Content-Type; có thân vẫn phải JSON; chỉ đi với PUT/DELETE", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app);
+    const h = () => new Response();
+    expect(() => api.route("POST", "/api/a", { tool: "translator", access: "self", bodyOptional: true }, h)).toThrow(/bodyOptional/);
+    const seen: string[] = [];
+    for (const method of ["PUT", "DELETE"] as const) {
+      api.route(method, "/api/x", { tool: "translator", access: "self", bodyOptional: true }, async (c) => (seen.push(`${method}:${await c.req.text()}`), c.json({ ok: true })));
+    }
+    api.route("PUT", "/api/y", { tool: "translator", access: "self" }, (c) => c.json({ ok: true }));
+    for (const method of ["PUT", "DELETE"]) {
+      expect((await app.request("/api/x", { method })).status).toBe(200);
+      expect((await app.request("/api/x", { method, headers: { "content-type": "text/plain" } })).status).toBe(200);
+      for (const headers of [{}, { "content-type": "text/plain" }]) {
+        const res = await app.request("/api/x", { method, headers, body: "{}" });
+        expect(res.status).toBe(415);
+        expect(await res.json()).toEqual({ error: "unsupported_media_type" });
+      }
+      expect((await app.request("/api/x", { method, headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
+    }
+    expect(seen).toEqual(["PUT:", "PUT:", "PUT:{}", "DELETE:", "DELETE:", "DELETE:{}"]);
+    expect((await app.request("/api/y", { method: "PUT" })).status).toBe(415);
+  });
+
+  it("094 review: route bodyOptional đọc thân có trần BODY_OPTIONAL_MAX_BYTES, kể cả luồng không khai Content-Length (quá trần → 400 invalid_input, handler không chạy)", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app);
+    let calls = 0;
+    api.route("DELETE", "/api/z", { tool: "translator", access: "self", bodyOptional: true }, (c) => (calls++, c.json({ ok: true })));
+    const big = " ".repeat(BODY_OPTIONAL_MAX_BYTES + 1);
+    for (const headers of [{}, { "content-type": "application/json" }]) {
+      const res = await app.request("/api/z", { method: "DELETE", headers, body: big });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "invalid_input" });
+    }
+    const stream = new ReadableStream<Uint8Array>({
+      start(ctl) {
+        ctl.enqueue(new TextEncoder().encode(big));
+        ctl.close();
+      },
+    });
+    const streamed = await app.request("/api/z", { method: "DELETE", headers: { "content-type": "application/json" }, body: stream, duplex: "half" } as RequestInit);
+    expect(streamed.status).toBe(400);
+    expect(calls).toBe(0);
+    expect((await app.request("/api/z", { method: "DELETE", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
+    expect(calls).toBe(1);
+  });
+
+  it("073 review maxBodyBytes: router đọc thân có trần trước handler (khai Content-Length, hay luồng chunked bị huỷ khi vượt) → 400 invalid_input + no-store; đúng trần qua, handler đọc bằng jsonBodyOf", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app);
+    const h = () => new Response();
+    expect(() => api.route("PUT", "/api/a", { tool: "translator", access: "self", maxBodyBytes: 10, bodyOptional: true }, h)).toThrow(/bodyOptional/);
+    expect(() => api.route("GET", "/api/b", { tool: "translator", access: "read", maxBodyBytes: 10 }, h)).toThrow(/maxBodyBytes/);
+    expect(() => api.route("PUT", "/api/c", { tool: "translator", access: "self", maxBodyBytes: 0 }, h)).toThrow(/maxBodyBytes/);
+    const seen: unknown[] = [];
+    const MAX = 64;
+    api.route("POST", "/api/x", { tool: "translator", access: "self", maxBodyBytes: MAX }, async (c) => (seen.push(await jsonBodyOf(c)), c.json({ ok: true })));
+    const JSON_HEADERS = { "content-type": "application/json" };
+    const atCap = `{"a":1${" ".repeat(MAX - 7)}}`;
+    expect(new TextEncoder().encode(atCap).byteLength).toBe(MAX);
+    expect((await app.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: atCap })).status).toBe(200);
+    expect((await app.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: "{bad" })).status).toBe(200);
+    expect(seen).toEqual([{ a: 1 }, undefined]);
+    const rejected = async (res: Response) => [res.status, res.headers.get("cache-control"), await res.json()];
+    const over = [400, "no-store", { error: "invalid_input" }];
+    expect(await rejected(await app.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: `${atCap} ` }))).toEqual(over);
+    expect(await rejected(await app.request("/api/x", { method: "POST", headers: { ...JSON_HEADERS, "content-length": String(MAX + 1) }, body: "{}" }))).toEqual(over);
+    let pulled = 0;
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(ctl) {
+        pulled++;
+        if (pulled > 100) ctl.close();
+        else ctl.enqueue(new TextEncoder().encode(" ".repeat(MAX / 2)));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    expect(await rejected(await app.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: stream, duplex: "half" } as RequestInit))).toEqual(over);
+    expect([cancelled, pulled < 10]).toEqual([true, true]);
+    // Content-Type sai vẫn 415 trước trần.
+    expect((await app.request("/api/x", { method: "POST", headers: { "content-type": "text/plain" }, body: `${atCap} ` })).status).toBe(415);
+    expect(seen).toHaveLength(2);
+  });
+
   it("030 AC-7 adminOnly chỉ đi với read", () => {
     const api = createApiRouter(new Hono());
     const h = () => new Response();
@@ -116,7 +203,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
-  it("030 AC-8 / 061 AC-6 mọi route có tool thuộc danh mục nền tảng, đúng năm route translator adminOnly (031)", () => {
+  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031) + địa chỉ Jira (088) + liên kết Jira (089)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
     expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
@@ -125,13 +212,19 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "GET /api/status translator",
       "GET /api/status/summary translator",
       "GET /api/unread translator",
+      "GET /api/worklog-assistant/admin/jira worklog-assistant",
+      "GET /api/worklog-assistant/admin/links worklog-assistant",
     ]);
   });
 
   it("058 AC-7 SYSTEM_TOOLS và không route sửa/xoá link mời", () => {
     expect(SYSTEM_TOOLS).toEqual(["admin"]);
     expect(KNOWN_TOOLS).toContain("admin");
-    expect(GRANTABLE_TOOLS.map((t) => t.id)).toEqual(["translator"]);
+    expect(GRANTABLE_TOOLS).toEqual([
+      { id: "translator", scope: "project" },
+      { id: "worklog-assistant", scope: "none" },
+    ]);
+    expect(KNOWN_TOOLS).toContain("worklog-assistant");
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.path.startsWith("/api/admin/invites") && ["PUT", "PATCH", "DELETE"].includes(r.method))).toEqual([]);
   });
@@ -165,6 +258,10 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["DELETE", "/api/admin/ai-settings/app-key", "admin", "write", ""],
       ["GET", "/api/admin/ai-settings/provider", "admin", "read", ""],
       ["PUT", "/api/admin/ai-settings/provider", "admin", "write", ""],
+      ["GET", "/api/account/ai-key", "app", "read", ""],
+      ["PUT", "/api/account/ai-key", "app", "self", ""],
+      ["DELETE", "/api/account/ai-key", "app", "self", ""],
+      ["POST", "/api/account/ai-key/check", "app", "self", ""],
       ["GET", "/api/invites/:token", "app", "read", "public"],
       ["POST", "/api/invites/:token/signup", "app", "write", "public"],
       ["GET", "/api/issues", "translator", "read", ""],
@@ -191,6 +288,47 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/projects", "translator", "write", ""],
       ["GET", "/api/viewing-project", "translator", "read", ""],
       ["PUT", "/api/viewing-project", "translator", "self", ""],
+      ["GET", "/api/worklog-assistant/setup", "worklog-assistant", "read", ""],
+      ["GET", "/api/worklog-assistant/admin/jira", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/admin/jira", "worklog-assistant", "write", ""],
+      ["POST", "/api/worklog-assistant/admin/jira/check", "worklog-assistant", "write", ""],
+      ["GET", "/api/worklog-assistant/connection", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/connection", "worklog-assistant", "self", ""],
+      ["DELETE", "/api/worklog-assistant/connection", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/connection/check", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/admin/links", "worklog-assistant", "read", ""],
+      ["DELETE", "/api/worklog-assistant/admin/links/:userId", "worklog-assistant", "write", ""],
+      ["GET", "/api/worklog-assistant/worklogs", "worklog-assistant", "read", ""],
+      ["GET", "/api/worklog-assistant/calendar", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/days-off/:date", "worklog-assistant", "self", ""],
+      ["DELETE", "/api/worklog-assistant/days-off/:date", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/reminder", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/reminder/times", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/rules", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/rules", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/rules/instruction-review", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/rule-sets", "worklog-assistant", "read", ""],
+      ["GET", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "read", ""],
+      ["POST", "/api/worklog-assistant/rule-sets", "worklog-assistant", "self", ""],
+      ["PATCH", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "self", ""],
+      ["DELETE", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "self", ""],
+      ["PUT", "/api/worklog-assistant/active-rule-set", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/chat", "worklog-assistant", "read", ""],
+      ["POST", "/api/worklog-assistant/chat/messages", "worklog-assistant", "self", ""],
+      ["POST", "/api/worklog-assistant/chat/new", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/drafts", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/drafts/:date", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/log-batch/preview", "worklog-assistant", "read", ""],
+      ["POST", "/api/worklog-assistant/log-batch", "worklog-assistant", "self", ""],
+    ]);
+  });
+
+  it("091 D-6, 094 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date và DELETE /api/worklog-assistant/rule-sets/:id nhận request không thân thiếu Content-Type (bodyOptional)", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    expect(apiTable.filter((r) => r.bodyOptional).map((r) => `${r.method} ${r.path}`)).toEqual([
+      "PUT /api/worklog-assistant/days-off/:date",
+      "DELETE /api/worklog-assistant/days-off/:date",
+      "DELETE /api/worklog-assistant/rule-sets/:id",
     ]);
   });
 });

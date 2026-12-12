@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
-import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
+import { DeleteAppAiKey, DeleteUserAiKey, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
+import type { UserAiCredentialSource } from "./user-ai-credential-source.port.ts";
 import { AiProviderSetting } from "./ai-provider-setting.ts";
 import { FakeCipher, FakeRepo, FakeSettings } from "./testing/fake-secret-store.ts";
 
@@ -144,5 +145,160 @@ describe("067 ai-secrets use cases", () => {
     expect(lines.slice(-3)).toEqual(["[ai-secrets] STATE baseUrl=needs_reentry appKey=needs_reentry", "[ai-secrets] NEEDS_REENTRY field=base_url owner=app reason=master_key_missing", "[ai-secrets] NEEDS_REENTRY field=token owner=app reason=master_key_missing"]);
     const all = lines.join("\n");
     for (const secret of [TOKEN, "0123456789abcdef", "WXYZ", URL_, "litellm", "model-bí-mật", "deadbeef"]) expect(all).not.toContain(secret);
+  });
+});
+
+describe("073 key AI cá nhân theo chủ user:<id>", () => {
+  const TOKEN1 = "sk-user1-0123456789abcdefWXYZ";
+  const TOKEN2 = "sk-user2-0123456789abcdefQRST";
+  const APPTOKEN = "sk-app-0123456789abcdefAAAA";
+  let repo: FakeRepo;
+  let cipher: FakeCipher;
+  let clock: ControllableClock;
+  let lines: string[];
+  let deps: AiSecretsDeps;
+  let getUser: GetUserAiKey;
+  let saveUser: SaveUserAiKey;
+  let delUser: DeleteUserAiKey;
+  let saveApp: SaveAppAiKey;
+  let saveUrl: SaveAiBaseUrl;
+  let users: UserAiCredentialSource;
+  let settings: FakeSettings;
+
+  beforeEach(() => {
+    repo = new FakeRepo();
+    cipher = new FakeCipher();
+    clock = new ControllableClock();
+    lines = [];
+    deps = { repository: repo, cipher, clock, log: (l) => lines.push(l) };
+    getUser = new GetUserAiKey(deps);
+    saveUser = new SaveUserAiKey(deps);
+    delUser = new DeleteUserAiKey(deps);
+    saveApp = new SaveAppAiKey(deps);
+    saveUrl = new SaveAiBaseUrl(deps);
+    users = new ResolveUserAiCredential(new ResolveAiCredential(deps));
+    settings = new FakeSettings();
+  });
+
+  it("AC-1 chưa có gì: key not_set, appBaseUrl chỉ trạng thái", () => {
+    expect(getUser.read(7)).toEqual({ key: { state: "not_set" }, appBaseUrl: "not_set" });
+    saveUrl.save(URL_, 1);
+    expect(getUser.read(7)).toEqual({ key: { state: "not_set" }, appBaseUrl: "set" });
+    expect(JSON.stringify(getUser.read(7))).not.toMatch(/litellm|corp-test|deadbeef/);
+  });
+
+  it("AC-2 lưu lần đầu (không cần base URL): bản ghi user:7, by=7, key của app không đổi", () => {
+    expect(saveUser.save(7, { token: TOKEN1, model: "corp/Fast-Alias@2" })).toEqual({ ok: true });
+    expect(getUser.read(7)).toEqual({
+      key: { state: "set", masked: "sk-…WXYZ", model: "corp/Fast-Alias@2", authHeader: "bearer", updatedAt: "2026-12-01T03:00:00.000Z" },
+      appBaseUrl: "not_set",
+    });
+    expect(repo.keys.get("user:7")).toMatchObject({ owner: "user:7", updatedBy: 7 });
+    expect(repo.keys.has("app")).toBe(false);
+    expect(new GetAiSettings(deps, () => "x").read().appKey).toEqual({ state: "not_set" });
+    expect(lines).toEqual(["[ai-secrets] KEY_SAVED owner=user:7 by=7 token=replaced"]);
+  });
+
+  it("AC-3/AC-4 cùng thứ tự kiểm như key của app: invalid_token → invalid_model → token_required", () => {
+    expect(saveUser.save(7, { token: "sk-abc\r\nX-Evil: 1", model: "   " })).toEqual({ ok: false, error: "invalid_token" });
+    expect(saveUser.save(7, { token: TOKEN1, model: "   " })).toEqual({ ok: false, error: "invalid_model" });
+    expect(saveUser.save(7, { model: "m1" })).toEqual({ ok: false, error: "token_required" });
+    expect(repo.keys.size).toBe(0);
+    expect(lines).toEqual([]);
+  });
+
+  it("AC-4 đổi model + header giữ token; thay token giữ header; header lấy từ key của CHÍNH chủ đó", () => {
+    saveApp.save({ token: APPTOKEN, model: "app-m", authHeader: "x-api-key" }, 1);
+    expect(saveUser.save(7, { token: TOKEN1, model: "m1" })).toEqual({ ok: true });
+    expect(getUser.read(7).key).toMatchObject({ authHeader: "bearer" }); // không lấy x-api-key của app
+    clock.set("2026-12-02T00:00:00Z");
+    expect(saveUser.save(7, { model: "m2", authHeader: "x-api-key" })).toEqual({ ok: true });
+    expect(getUser.read(7).key).toMatchObject({ state: "set", masked: "sk-…WXYZ", model: "m2", authHeader: "x-api-key" });
+    expect(saveUser.save(7, { token: TOKEN2, model: "m2" })).toEqual({ ok: true });
+    expect(getUser.read(7).key).toMatchObject({ masked: "sk-…QRST", authHeader: "x-api-key", updatedAt: "2026-12-02T00:00:00.000Z" });
+    expect(repo.keys.get("user:7")?.createdAt).toBe("2026-12-01T03:00:00.000Z");
+    expect(lines.slice(-3)).toEqual([
+      "[ai-secrets] KEY_SAVED owner=user:7 by=7 token=replaced",
+      "[ai-secrets] KEY_SAVED owner=user:7 by=7 token=kept",
+      "[ai-secrets] KEY_SAVED owner=user:7 by=7 token=replaced",
+    ]);
+  });
+
+  it("AC-5/AC-11 xoá idempotent, không chặn provider_in_use, key của app và người khác giữ nguyên", () => {
+    saveUrl.save(URL_, 1);
+    saveApp.save({ token: APPTOKEN, model: "app-m" }, 1);
+    settings.set("ai.provider", "anthropic-api");
+    saveUser.save(7, { token: TOKEN1, model: "m1" });
+    saveUser.save(8, { token: TOKEN2, model: "m2" });
+    lines.length = 0;
+    expect(delUser.delete(7)).toEqual({ deleted: true });
+    expect(delUser.delete(7)).toEqual({ deleted: false });
+    expect(getUser.read(7)).toEqual({ key: { state: "not_set" }, appBaseUrl: "set" });
+    expect(getUser.read(8).key).toMatchObject({ masked: "sk-…QRST" });
+    expect(new GetAiSettings(deps, () => "x").read().appKey).toMatchObject({ state: "set", masked: "sk-…AAAA" });
+    expect(lines).toEqual(["[ai-secrets] KEY_DELETED owner=user:7 by=7"]);
+  });
+
+  it("AC-10 cô lập: mỗi người chỉ thấy key của mình", () => {
+    saveApp.save({ token: APPTOKEN, model: "app-m" }, 1);
+    saveUser.save(8, { token: TOKEN2, model: "m2" });
+    expect(getUser.read(7).key).toEqual({ state: "not_set" });
+    saveUser.save(7, { token: TOKEN1, model: "m1" });
+    expect(getUser.read(7).key).toMatchObject({ masked: "sk-…WXYZ" });
+    expect(getUser.read(8).key).toMatchObject({ masked: "sk-…QRST" });
+  });
+
+  it("AC-12 mất khoá chủ: cần nhập lại (giữ dạng che, model, header); nhập lại token → set, header giữ", () => {
+    saveUser.save(7, { token: TOKEN1, model: "m1", authHeader: "x-api-key" });
+    cipher.lose();
+    expect(getUser.read(7)).toEqual({
+      key: { state: "needs_reentry", masked: "sk-…WXYZ", model: "m1", authHeader: "x-api-key", updatedAt: "2026-12-01T03:00:00.000Z" },
+      appBaseUrl: "not_set",
+    });
+    expect(saveUser.save(7, { model: "m1" })).toEqual({ ok: false, error: "token_required" });
+    expect(saveUser.save(7, { token: TOKEN1, model: "m1" })).toEqual({ ok: true });
+    expect(getUser.read(7).key).toMatchObject({ state: "set", authHeader: "x-api-key" });
+  });
+
+  it("lỗi ghi khoá chủ → secret_store_unavailable, không ghi DB", () => {
+    cipher.failOnSeal = "EACCES";
+    expect(saveUser.save(7, { token: TOKEN1, model: "m1" })).toEqual({ ok: false, error: "secret_store_unavailable" });
+    expect(repo.keys.size).toBe(0);
+    expect(lines).toEqual(["[ai-secrets] FAIL reason=secret_store_unavailable code=EACCES"]);
+  });
+
+  it("AC-14 resolveForUser: key của đúng user + base URL của app; không bao giờ key của app", () => {
+    saveUrl.save(URL_, 1);
+    saveApp.save({ token: APPTOKEN, model: "app-m" }, 1);
+    saveUser.save(7, { token: TOKEN1, model: "m1", authHeader: "x-api-key" });
+    expect(users.resolveForUser(7)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" } });
+    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+    // thay/xoá có hiệu lực ở lần gọi kế tiếp (không cache)
+    saveUser.save(7, { token: TOKEN2, model: "m9" });
+    expect(users.resolveForUser(7)).toMatchObject({ ok: true, credential: { token: TOKEN2, model: "m9" } });
+    delUser.delete(7);
+    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(() => users.resolveForUser(0)).toThrow();
+  });
+
+  it("AC-14 resolveForUser: chưa có base URL → base_url_not_set; khoá chủ mất → key_needs_reentry; không log", () => {
+    saveUser.save(7, { token: TOKEN1, model: "m1" });
+    lines.length = 0;
+    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "base_url_not_set" });
+    saveUrl.save(URL_, 1);
+    cipher.lose();
+    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "key_needs_reentry" });
+    expect(lines).toEqual(["[ai-secrets] BASE_URL_SAVED by=1"]);
+  });
+
+  it("AC-16 không dòng nào chứa bí mật, đuôi che hay model", () => {
+    saveUrl.save(URL_, 1);
+    saveUser.save(7, { token: TOKEN1, model: "model-bí-mật" });
+    saveUser.save(7, { model: "model-bí-mật-2" });
+    saveUser.save(7, { token: TOKEN2, model: "model-bí-mật-2" });
+    saveUser.save(7, { token: "bad", model: "m" });
+    delUser.delete(7);
+    const all = lines.join("\n");
+    for (const secret of [TOKEN1, TOKEN2, "0123456789abcdef", "WXYZ", "QRST", URL_, "litellm", "model-bí-mật"]) expect(all).not.toContain(secret);
   });
 });

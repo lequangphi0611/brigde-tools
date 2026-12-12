@@ -9,7 +9,7 @@ import { startup } from "./startup.ts";
 import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
 import type { GitHubFixture } from "./tools/translator/test-harness/github-fixture.ts";
 import { fakeMessagesFetch } from "./tools/translator/test-harness/fake-messages-fetch.ts";
-import { MASTER_KEY_FILE_NAME } from "./contexts/ai-secrets/infrastructure/file-master-key-store.ts";
+import { MASTER_KEY_FILE_NAME } from "./shared/infrastructure/secrets/file-master-key-store.ts";
 
 // 071 AC-12: composition root nhánh thật chọn engine cho MỖI lần chạy job (không dựng lại deps). Không mạng, không AI thật:
 // fake-claude-cli.mjs (đếm lần spawn qua --fake-record) và fetch giả cho AnthropicApiProvider.

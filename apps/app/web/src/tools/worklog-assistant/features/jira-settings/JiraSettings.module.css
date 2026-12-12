@@ -1,0 +1,42 @@
+/* Trang Cài đặt Jira (088 UI-2): theo khuôn 068 (AiSettingsBlock.module.css): thẻ viền, form tối đa 560px. */
+.body { max-width: 880px; display: flex; flex-direction: column; gap: var(--space-6); }
+.intro { margin: 0; color: var(--ink-muted); max-width: var(--measure); }
+
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+.head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.heading { margin: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.error { margin: 0; color: var(--status-failed); }
+.ok { margin: 0; color: var(--status-ok); }
+.mono { font-family: var(--font-mono); }
+
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
+.facts dt { color: var(--ink-muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+.form { display: flex; flex-direction: column; gap: var(--space-3); max-width: 560px; }
+.field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.field p { margin: 0; }
+.input { height: 36px; min-width: 0; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-mono); box-sizing: border-box; width: 100%; }
+.inputInvalid { border-color: var(--status-failed); }
+.actions { display: flex; gap: var(--space-2); align-items: center; }
+.feedback { min-height: 20px; }
+
+@media (max-width: 599px) {
+  .actions { flex-wrap: wrap; }
+  .facts { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Khối "Liên kết Jira của thành viên" (089 UI-2): bảng gọn như bảng Thành viên, cuộn ngang trong hộp khi hẹp hơn 560px. */
+.tableScroll { overflow-x: auto; min-width: 0; }
+.table { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: collapse; }
+.cAccount { width: 20%; }
+.cJira { width: 30%; }
+.cLinkedAt { width: 16%; }
+.cToken { width: 16%; }
+.cActions { width: 18%; }
+.thead tr { border-bottom: 1px solid var(--border); }
+.thead th { text-align: left; padding: var(--space-2) var(--space-3); color: var(--ink-muted); font-weight: 500; }
+.row { border-bottom: 1px solid var(--border-subtle); }
+.cell { padding: var(--space-2) var(--space-3); vertical-align: middle; min-width: 0; overflow-wrap: anywhere; }
+.cellActions { text-align: right; }

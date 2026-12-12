@@ -1,0 +1,123 @@
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { Button } from "../../../../shared/ui/Button.tsx";
+import { Notice } from "../../../../shared/ui/Notice.tsx";
+import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { dayBar, dayParamOf } from "./day-bar-logic.ts";
+import { copy } from "./day-copy.ts";
+import { dayPageDate, dayView, errorCopyOf, errorDataOf } from "./day-logic.ts";
+import { DayBar } from "./DayBar.tsx";
+import { DaySummary } from "./DaySummary.tsx";
+import { useWorklogDay } from "./use-worklog-day.ts";
+import styles from "./WorklogDayPage.module.css";
+
+const route = getRouteApi("/worklog-assistant/day");
+
+/** `id` của h2 nhãn ngày (đặt tên bảng). Mỗi trang chỉ có một thanh ngày. */
+const LABEL_ID = "worklog-day-label";
+
+/**
+ * `/worklog-assistant/day` (090 UI-1): thanh ngày + tổng giờ + danh sách worklog của chính người dùng cho một ngày VN. Ngày, giờ và
+ * "hôm nay" do server quyết; trang không dùng đồng hồ hay múi giờ của trình duyệt. Mỗi lần mở trang, đổi ngày, Làm mới, Thử lại đọc Jira
+ * đúng một lần (`useWorklogDay`).
+ */
+export function WorklogDayPage() {
+  const date = dayParamOf(route.useSearch().date);
+  const navigate = useNavigate();
+  const { read, fetching, reread } = useWorklogDay(date);
+  const view = dayView(read, fetching);
+  const pageDate = dayPageDate(view, date);
+
+  const goTo = (day: string | null) =>
+    void navigate({ to: "/worklog-assistant/day", search: day === null ? {} : { date: day } });
+
+  let body;
+  if (view.state === "unset" || view.state === "not_connected" || view.state === "needs_reentry") {
+    const notice = copy.connection[view.state];
+    body = (
+      <Notice
+        variant={view.state === "needs_reentry" ? "warning" : "default"}
+        role="note"
+        flush
+        testId="worklog-day-notice"
+        data-reason={view.state}
+        title={notice.title}
+        actions={
+          <Link to="/worklog-assistant" className={`${styles.link} t-ui`} data-testid="worklog-day-connect-link">
+            {copy.connectLink}
+          </Link>
+        }
+      >
+        <p>{notice.body}</p>
+      </Notice>
+    );
+  } else if (view.state === "invalid_date") {
+    body = (
+      <Notice
+        variant="warning"
+        role="note"
+        flush
+        testId="worklog-day-invalid"
+        title={copy.invalid.title}
+        actions={
+          <Link to="/worklog-assistant/day" search={{}} className={`${styles.link} t-ui`} data-testid="worklog-day-back-today">
+            {copy.invalid.backToday}
+          </Link>
+        }
+      >
+        <p>{copy.invalid.body}</p>
+      </Notice>
+    );
+  } else {
+    const known = view.day === null ? null : { date: view.day.date, today: view.day.today };
+    const bar = dayBar({ urlDate: date, known, reading: fetching || view.state === "loading" });
+    let content;
+    if (view.state === "error" && view.failure !== null) {
+      const text = errorCopyOf(view.failure);
+      content = (
+        <Notice
+          variant="error"
+          role="alert"
+          flush
+          testId="worklog-day-error"
+          {...errorDataOf(view.failure)}
+          title={text.title}
+          actions={
+            <Button variant="secondary" data-testid="worklog-day-retry" onClick={reread}>
+              {copy.retry}
+            </Button>
+          }
+        >
+          <p>{text.body}</p>
+          <p className={`${styles.muted} t-meta`}>{copy.noTotal}</p>
+        </Notice>
+      );
+    } else if (view.day !== null) {
+      content = <DaySummary day={view.day} labelId={LABEL_ID} refreshing={view.refreshing} onRefresh={reread} />;
+    } else {
+      content = (
+        <div className={styles.block}>
+          <p className={`${styles.muted} t-meta`} role="status" aria-busy="true" data-testid="worklog-day-loading">
+            {copy.loading}
+          </p>
+        </div>
+      );
+    }
+    body = (
+      <>
+        <DayBar bar={bar} labelId={LABEL_ID} onGo={goTo} />
+        {content}
+      </>
+    );
+  }
+
+  return (
+    <PageLayout
+      topbar={<TopbarTitle>{copy.title}</TopbarTitle>}
+      data-testid="worklog-day"
+      data-state={view.state}
+      {...(pageDate === undefined ? {} : { "data-date": pageDate })}
+    >
+      <div className={styles.body}>{body}</div>
+    </PageLayout>
+  );
+}

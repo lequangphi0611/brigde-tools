@@ -1,0 +1,18 @@
+/* Trang rule (093 UI): cột gap --space-6 trong `.page` có sẵn. */
+.body { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.version { margin: 0; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.muted { margin: 0; color: var(--ink-muted); }
+
+.intro { display: flex; flex-direction: column; gap: var(--space-3); max-width: var(--measure); }
+.intro p { margin: 0; }
+.terms { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
+.terms dt { font-weight: 600; }
+.terms dd { margin: 0; min-width: 0; }
+.mono { font-family: var(--font-mono); overflow-wrap: anywhere; }
+
+.form { display: block; min-width: 0; }
+.fieldset { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; margin: 0; padding: 0; border: 0; }
+.rows { display: flex; flex-direction: column; gap: var(--space-4); }
+.addLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.empty { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); border-radius: var(--radius-lg); background: var(--surface-1); }
+.empty p { margin: 0; }

@@ -398,3 +398,269 @@ describe("067 migration 0019 ai-secrets", () => {
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM user_account").get()).toEqual({ n: 1 });
   });
 });
+
+describe("089 migration 0020 worklog-jira-connection", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0020-worklog-jira-connection", () => {
+    expect(all.find((m) => m.number === 20)?.name).toBe("0020-worklog-jira-connection");
+  });
+
+  it("nâng cấp từ 19: tạo worklog_jira_link và worklog_jira_pat rỗng, user_version = 20, dữ liệu 0019 và bảng cũ giữ nguyên", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(19));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('Octo', 'octo', 'admin', 'h', 't', 't')").run();
+    db.raw.prepare("INSERT INTO ai_key (owner, sealed_token, token_hint, model, auth_header, created_at, updated_at) VALUES ('user:1', 'v1:a:b:c:d', 'sk-…WXYZ', 'm', 'bearer', 't', 't')").run();
+    db.raw.prepare("INSERT INTO ai_base_url (id, sealed_url, updated_at) VALUES (1, 'v1:e:f:g:h', 't')").run();
+    db.raw.prepare("INSERT INTO setting (key, value) VALUES ('worklog.jiraBaseUrl', 'https://jira.example.test')").run();
+    const before = ["user_account", "ai_key", "ai_base_url", "setting"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(20))).toEqual([20]);
+    expect(db.schemaVersion()).toBe(20);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_jira_link").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_jira_pat").get()).toEqual({ n: 0 });
+    expect(["user_account", "ai_key", "ai_base_url", "setting"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+  });
+});
+
+describe("091 migration 0021 worklog-day-off (AC-17)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0021-worklog-day-off", () => {
+    expect(all.find((m) => m.number === 21)?.name).toBe("0021-worklog-day-off");
+  });
+
+  it("nâng cấp từ 20: tạo worklog_day_off rỗng, user_version = 21, dữ liệu 0020 giữ nguyên; khoá (user_id, day), user_id > 0", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(20));
+    db.raw.prepare("INSERT INTO worklog_jira_link (user_id, jira_key, jira_name, display_name, linked_at, refreshed_at) VALUES (7, 'JIRAUSER1', 'n', NULL, 't', 't')").run();
+    db.raw.prepare("INSERT INTO worklog_jira_pat (user_id, sealed_token, token_hint, jira_base_url, created_at, updated_at) VALUES (7, 'v1:a:b:c:d', '…WXYZ', 'https://jira.example.test', 't', 't')").run();
+    const before = ["worklog_jira_link", "worklog_jira_pat"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(21))).toEqual([21]);
+    expect(db.schemaVersion()).toBe(21);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_day_off").get()).toEqual({ n: 0 });
+    expect(["worklog_jira_link", "worklog_jira_pat"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+    const insert = db.raw.prepare("INSERT INTO worklog_day_off (user_id, day, created_at) VALUES (?, ?, 't')");
+    insert.run(7, "2026-12-03");
+    expect(() => insert.run(7, "2026-12-03")).toThrow();
+    expect(() => insert.run(0, "2026-12-04")).toThrow();
+    insert.run(8, "2026-12-03");
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_day_off").get()).toEqual({ n: 2 });
+    db.close();
+  });
+});
+
+describe("092 migration 0022 worklog-reminder-time (AC-15)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0022-worklog-reminder-time", () => {
+    expect(all.find((m) => m.number === 22)?.name).toBe("0022-worklog-reminder-time");
+  });
+
+  it("nâng cấp từ 21: tạo worklog_reminder_time rỗng, user_version = 22, dữ liệu 0020–0021 giữ nguyên; khoá (user_id, time), user_id > 0", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(21));
+    db.raw.prepare("INSERT INTO worklog_jira_link (user_id, jira_key, jira_name, display_name, linked_at, refreshed_at) VALUES (7, 'JIRAUSER1', 'n', NULL, 't', 't')").run();
+    db.raw.prepare("INSERT INTO worklog_day_off (user_id, day, created_at) VALUES (7, '2026-12-03', 't')").run();
+    const before = ["worklog_jira_link", "worklog_day_off"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(22))).toEqual([22]);
+    expect(db.schemaVersion()).toBe(22);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_reminder_time").get()).toEqual({ n: 0 });
+    expect(["worklog_jira_link", "worklog_day_off"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+    const insert = db.raw.prepare("INSERT INTO worklog_reminder_time (user_id, time, created_at) VALUES (?, ?, 't')");
+    insert.run(7, "09:00");
+    expect(() => insert.run(7, "09:00")).toThrow();
+    expect(() => insert.run(0, "10:00")).toThrow();
+    insert.run(8, "09:00");
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_reminder_time").get()).toEqual({ n: 2 });
+    db.close();
+  });
+});
+
+describe("093 migration 0023 logging-rule-set (AC-12)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0023-logging-rule-set", () => {
+    expect(all.find((m) => m.number === 23)?.name).toBe("0023-logging-rule-set");
+  });
+
+  it("nâng cấp từ 22: tạo hai bảng rỗng, user_version = 23, dữ liệu 0020–0022 giữ nguyên; một bộ mỗi người, ID không dùng lại, phiên bản (bộ, số) duy nhất, số > 0, bộ phải tồn tại", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(22));
+    db.raw.prepare("INSERT INTO worklog_day_off (user_id, day, created_at) VALUES (7, '2026-12-03', 't')").run();
+    db.raw.prepare("INSERT INTO worklog_reminder_time (user_id, time, created_at) VALUES (7, '09:00', 't')").run();
+    const before = ["worklog_day_off", "worklog_reminder_time"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(23))).toEqual([23]);
+    expect(db.schemaVersion()).toBe(23);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM logging_rule_set").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM logging_rule_set_version").get()).toEqual({ n: 0 });
+    expect(["worklog_day_off", "worklog_reminder_time"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+
+    const insertSet = db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, created_at) VALUES (?, 't')");
+    const first = Number(insertSet.run(7).lastInsertRowid);
+    expect(() => insertSet.run(7)).toThrow();
+    expect(() => insertSet.run(0)).toThrow();
+    const insertVersion = db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, ?, '{\"rows\":[]}', 't')");
+    insertVersion.run(first, 1);
+    expect(() => insertVersion.run(first, 1)).toThrow();
+    expect(() => insertVersion.run(first, 0)).toThrow();
+    expect(() => insertVersion.run(first + 100, 1)).toThrow();
+    db.raw.prepare("DELETE FROM logging_rule_set_version").run();
+    db.raw.prepare("DELETE FROM logging_rule_set").run();
+    expect(Number(insertSet.run(7).lastInsertRowid)).toBe(first + 1);
+    db.close();
+  });
+});
+
+describe("094 migration 0024 logging-rule-sets-multi (AC-10)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+  const content093 = '{"rows":[{"project":"Core API","kind":"A","defaultLogTicket":null,"workTypeTickets":[],"signals":{"jiraPrefixes":["CORE"],"repos":[],"keywords":[]},"referencePatterns":["CORE-{số}"]}]}';
+
+  it("tên file 0024-logging-rule-sets-multi; 0023 không đổi", () => {
+    expect(all.find((m) => m.number === 24)?.name).toBe("0024-logging-rule-sets-multi");
+    expect(all.find((m) => m.number === 23)?.sql).toContain("CREATE UNIQUE INDEX logging_rule_set_one_per_owner");
+  });
+
+  it("nâng cấp từ 23 có dữ liệu 093: bộ cũ name 'Bộ rule 1', active 1, deleted_at NULL; phiên bản giữ nguyên; user_version = 24", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(23));
+    const insertSet = db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, created_at) VALUES (?, 't')");
+    const mai = Number(insertSet.run(7).lastInsertRowid);
+    const an = Number(insertSet.run(8).lastInsertRowid);
+    db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, 1, ?, 't1')").run(mai, content093);
+    const versionsBefore = db.raw.prepare("SELECT * FROM logging_rule_set_version").all();
+    expect(runMigrations(db, upTo(24))).toEqual([24]);
+    expect(db.schemaVersion()).toBe(24);
+    expect(db.raw.prepare("SELECT id, owner_user_id, name, active, deleted_at FROM logging_rule_set ORDER BY id").all()).toEqual([
+      { id: mai, owner_user_id: 7, name: "Bộ rule 1", active: 1, deleted_at: null },
+      { id: an, owner_user_id: 8, name: "Bộ rule 1", active: 1, deleted_at: null },
+    ]);
+    expect(db.raw.prepare("SELECT * FROM logging_rule_set_version").all()).toEqual(versionsBefore);
+    db.close();
+  });
+
+  it("index một-bộ-mỗi-người đã bỏ; index bộ-đang-dùng chặn hai bộ active của cùng người; bộ đã xoá không active; ID không dùng lại", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(24));
+    const indexes = db.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'logging_rule_set' AND sql IS NOT NULL ORDER BY name").all();
+    expect(indexes).toEqual([{ name: "logging_rule_set_one_active" }]);
+    const insert = db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, name, active, created_at, deleted_at) VALUES (?, ?, ?, 't', ?)");
+    const a = Number(insert.run(7, "A", 1, null).lastInsertRowid);
+    insert.run(7, "B", 0, null);
+    insert.run(8, "A", 1, null);
+    expect(() => insert.run(7, "C", 1, null)).toThrow();
+    expect(() => insert.run(7, "D", 0, "t")).not.toThrow();
+    expect(() => insert.run(7, "E", 1, "t")).toThrow();
+    expect(() => insert.run(7, "F", 2, null)).toThrow();
+    db.raw.prepare("DELETE FROM logging_rule_set WHERE id > ?").run(a);
+    const next = Number(insert.run(9, "X", 0, null).lastInsertRowid);
+    expect(next).toBeGreaterThan(a + 3);
+    db.close();
+  });
+});
+
+describe("095 migration 0025 worklog-draft-chat (AC-14)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0025-worklog-draft-chat; 0024 không đổi", () => {
+    expect(all.find((m) => m.number === 25)?.name).toBe("0025-worklog-draft-chat");
+    expect(all.find((m) => m.number === 24)?.sql).toContain("CREATE UNIQUE INDEX logging_rule_set_one_active");
+  });
+
+  it("nâng cấp từ 24: bốn bảng mới rỗng, user_version = 25, dữ liệu cũ giữ nguyên", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(24));
+    db.raw.prepare("INSERT INTO worklog_day_off (user_id, day, created_at) VALUES (7, '2026-12-03', 't')").run();
+    db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, name, active, created_at) VALUES (7, 'A', 1, 't')").run();
+    const before = ["worklog_day_off", "logging_rule_set"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all());
+    expect(runMigrations(db, upTo(25))).toEqual([25]);
+    expect(db.schemaVersion()).toBe(25);
+    for (const t of ["worklog_draft_day", "worklog_draft_entry", "worklog_chat_thread", "worklog_chat_message"]) {
+      expect(tableExists(db, t)).toBe(true);
+      expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+    }
+    expect(["worklog_day_off", "logging_rule_set"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all())).toEqual(before);
+    db.close();
+  });
+
+  it("một luồng mở mỗi người; xoá luồng xoá tin (cascade); CHECK vai trò, nguồn ticket, thời lượng, phiên bản", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(25));
+    const thread = db.raw.prepare("INSERT INTO worklog_chat_thread (owner_user_id, created_at, closed_at) VALUES (?, 't', ?)");
+    const open = Number(thread.run(7, null).lastInsertRowid);
+    expect(() => thread.run(7, null)).toThrow();
+    expect(() => thread.run(7, "t")).not.toThrow();
+    const message = db.raw.prepare("INSERT INTO worklog_chat_message (thread_id, role, text, payload, created_at) VALUES (?, ?, 'x', NULL, 't')");
+    message.run(open, "user");
+    message.run(open, "assistant");
+    expect(() => message.run(open, "system")).toThrow();
+    expect(() => message.run(open + 100, "user")).toThrow();
+    db.raw.prepare("DELETE FROM worklog_chat_thread WHERE id = ?").run(open);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_chat_message").get()).toEqual({ n: 0 });
+
+    const entry = db.raw.prepare(
+      "INSERT INTO worklog_draft_entry (owner_user_id, date, position, log_ticket, work_ref, duration_minutes, description, ticket_source, ai_origin, created_at, updated_at) VALUES (7, '2026-12-11', 0, NULL, NULL, ?, 'd', ?, NULL, 't', 't')",
+    );
+    entry.run(null, null);
+    entry.run(1440, "outside");
+    expect(() => entry.run(0, null)).toThrow();
+    expect(() => entry.run(1441, null)).toThrow();
+    expect(() => entry.run(60, "ai")).toThrow();
+    const day = db.raw.prepare("INSERT INTO worklog_draft_day (owner_user_id, date, version, updated_at) VALUES (7, ?, ?, 't')");
+    day.run("2026-12-11", 1);
+    expect(() => day.run("2026-12-11", 2)).toThrow();
+    expect(() => day.run("2026-12-10", 0)).toThrow();
+    db.close();
+  });
+});
+
+describe("096 migration 0026 worklog-log-batch (AC-12)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0026-worklog-log-batch; 0025 không đổi", () => {
+    expect(all.find((m) => m.number === 26)?.name).toBe("0026-worklog-log-batch");
+    expect(all.find((m) => m.number === 25)?.sql).toContain("CREATE TABLE worklog_draft_entry");
+  });
+
+  it("nâng cấp từ 25: hai bảng mới rỗng, user_version = 26, nháp cũ giữ nguyên", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(25));
+    db.raw.prepare("INSERT INTO worklog_draft_day (owner_user_id, date, version, updated_at) VALUES (7, '2026-12-11', 3, 't')").run();
+    const before = db.raw.prepare("SELECT * FROM worklog_draft_day").all();
+    expect(runMigrations(db, upTo(26))).toEqual([26]);
+    expect(db.schemaVersion()).toBe(26);
+    for (const t of ["worklog_log_batch", "worklog_logged_entry"]) {
+      expect(tableExists(db, t)).toBe(true);
+      expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+    }
+    expect(db.raw.prepare("SELECT * FROM worklog_draft_day").all()).toEqual(before);
+    db.close();
+  });
+
+  it("khoá ngoại batch_id; CHECK stopped, verify, ticket_source, thời lượng; id không dùng lại", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(26));
+    const batch = db.raw.prepare("INSERT INTO worklog_log_batch (owner_user_id, started_at, stopped) VALUES (7, 't', ?)");
+    const b = Number(batch.run(null).lastInsertRowid);
+    batch.run("deadline");
+    expect(() => batch.run("khác")).toThrow();
+    const entry = db.raw.prepare(
+      "INSERT INTO worklog_logged_entry (owner_user_id, batch_id, draft_entry_id, date, issue_key, jira_worklog_id, started, time_spent_seconds, comment, work_ref, ticket_source, rule_set_id, rule_version, ai_origin, verify, logged_at) VALUES (7, ?, 1, '2026-12-11', 'SM-1', '700001', 's', ?, 'c', NULL, ?, NULL, NULL, NULL, ?, 't')",
+    );
+    const e = Number(entry.run(b, 60, "rules", null).lastInsertRowid);
+    entry.run(b, 60, null, "day,author");
+    expect(() => entry.run(b + 100, 60, null, null)).toThrow();
+    expect(() => entry.run(b, 0, null, null)).toThrow();
+    expect(() => entry.run(b, 60, "ai", null)).toThrow();
+    expect(() => entry.run(b, 60, null, "author,day")).toThrow();
+    db.raw.prepare("DELETE FROM worklog_logged_entry WHERE id = ?").run(e + 1);
+    expect(Number(entry.run(b, 60, null, null).lastInsertRowid)).toBe(e + 2);
+    db.close();
+  });
+});

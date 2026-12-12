@@ -18,7 +18,8 @@ export function UserBlock({ pushRight = false }: { readonly pushRight?: boolean 
   const session = useSession();
   if (session?.state !== "authenticated") return null;
   const username = session.user.username;
-  const onAccount = matchRoute({ to: "/account" }) !== false;
+  // Sáng ở mọi trang của khu Tài khoản (`/account`, `/account/ai-key`, 073).
+  const onAccount = matchRoute({ to: "/account", fuzzy: true }) !== false;
 
   const logout = async (): Promise<void> => {
     if (busy) return;

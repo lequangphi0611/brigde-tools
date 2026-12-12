@@ -1,0 +1,66 @@
+import { Link } from "@tanstack/react-router";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
+import { Button } from "../../../../shared/ui/Button.tsx";
+import { Notice } from "../../../../shared/ui/Notice.tsx";
+import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { JiraConnectionBlock } from "../jira-connection/index.ts";
+import { ReminderSettingsBlock } from "../reminder/index.ts";
+import { RulesHomeLink } from "../rules/index.ts";
+import { copy } from "./home-copy.ts";
+import { homeState } from "./home-logic.ts";
+import { useWorklogSetup } from "./use-worklog-setup.ts";
+import styles from "./WorklogHomePage.module.css";
+
+/**
+ * `/worklog-assistant` (088 UI-1): lời dẫn + trạng thái địa chỉ Jira (chưa đặt / đã có). Admin có link tới Cài đặt Jira;
+ * member không thấy link và trang không gọi API chỉ admin. Đã có địa chỉ: thêm khối "Kết nối Jira của bạn" (089) cho mọi người dùng,
+ * kể cả admin; chưa đặt / đang tải / lỗi thì không có khối, không có ô token. Sau khối đó là khối "Nhắc log work" (092), cùng điều kiện.
+ * Khối link "Bộ rule log work" (093) ở `unset` (sau Notice) và `ready` (sau khối Nhắc log work), không ở `loading`/`error`.
+ */
+export function WorklogHomePage() {
+  const setup = useWorklogSetup();
+  const isAdmin = useIsAdmin();
+  const state = homeState(setup.data, setup.isError);
+  const role = isAdmin ? "admin" : "member";
+  const settingsLink = isAdmin
+    ? { actions: <Link to="/worklog-assistant/admin" className={`${styles.link} t-ui`} data-testid="worklog-jira-settings-link">{copy.settingsLink}</Link> }
+    : {};
+
+  return (
+    <PageLayout topbar={<TopbarTitle>{copy.title}</TopbarTitle>} data-testid="worklog-home" data-state={state}>
+      <div className={styles.body}>
+        <p className={`${styles.lead} t-body`}>{copy.lead}</p>
+        {state === "loading" ? (
+          <p className="t-meta" role="status" aria-busy="true" data-testid="worklog-home-loading">{copy.loading}</p>
+        ) : state === "error" ? (
+          <Notice
+            variant="error"
+            role="alert"
+            flush
+            testId="worklog-home-error"
+            title={copy.errorTitle}
+            actions={<Button variant="secondary" data-testid="worklog-home-retry" onClick={() => void setup.refetch()}>{copy.retry}</Button>}
+          >
+            <p>{copy.errorBody}</p>
+          </Notice>
+        ) : state === "unset" ? (
+          <>
+            <Notice role="note" flush testId="worklog-jira-unset" data-role={role} title={copy.unsetTitle} {...settingsLink}>
+              <p>{isAdmin ? copy.unsetAdmin : copy.unsetMember}</p>
+            </Notice>
+            <RulesHomeLink />
+          </>
+        ) : (
+          <>
+            <Notice variant="success" flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
+              <p>{copy.readyBody}</p>
+            </Notice>
+            <JiraConnectionBlock onUrlNotSet={() => void setup.refetch()} />
+            <ReminderSettingsBlock />
+            <RulesHomeLink />
+          </>
+        )}
+      </div>
+    </PageLayout>
+  );
+}

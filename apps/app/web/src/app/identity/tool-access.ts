@@ -12,6 +12,12 @@ export function visibleTools(tools: readonly ToolDefinition[], session: SessionD
   return tools.filter((t) => t.system !== true && granted.has(t.id));
 }
 
+/** Tool có banner được mount (092 D-10): tool hiển thị có `banner`, chỉ khi đã đăng nhập (không fail open: không request API của tool người xem không có). */
+export function bannerTools(tools: readonly ToolDefinition[], session: SessionDto | null | undefined): readonly ToolDefinition[] {
+  if (session?.state !== "authenticated") return [];
+  return visibleTools(tools, session).filter((t) => t.banner !== undefined);
+}
+
 /** Mục sidebar của tool hiển thị với người xem (061): member không thấy mục `adminOnly`; chưa biết phiên → giữ hết (fail open). */
 export function visibleNavItems(tool: ToolDefinition, session: SessionDto | null | undefined): readonly ToolNavItem[] {
   if (session?.state !== "authenticated" || session.user.role === "admin") return tool.nav;
@@ -60,4 +66,23 @@ export function noAccessCopy(reason: "no-tools" | "tool" | "admin", toolName: st
   return reason === "no-tools"
     ? { title: "Chưa có tool nào", message: "Tài khoản của bạn chưa được cấp tool nào. Liên hệ admin để được cấp quyền.", hint, link }
     : { title: "Không có quyền truy cập", message: `Bạn chưa được cấp quyền dùng ${toolName}. Liên hệ admin nếu bạn cần dùng.`, hint, link };
+}
+
+/** Tool sở hữu `/` (Inbox của Issue Translator): người thấy nó thì `/` giữ nguyên. */
+const ROOT_TOOL = "translator";
+
+/**
+ * Trang mặc định của `/` (088 D-6, AC-7): người dùng không thấy tool sở hữu `/` nhưng thấy tool khác → `landing` của tool hiển thị đầu tiên
+ * nếu là mục nav người xem thấy (090), không thì `to` của mục nav hiển thị đầu tiên (đã lọc `visibleNavItems`) của tool đó. `null` (ở lại `/`) khi: chưa biết phiên, admin, thấy translator, không thấy tool nào
+ * (giữ trang "Chưa có tool nào" của 030), hoặc tool đầu không có mục nav nào cho người xem.
+ */
+export function defaultLanding(tools: readonly ToolDefinition[], session: SessionDto | null | undefined): ToolNavItem["to"] | null {
+  if (session?.state !== "authenticated" || session.user.role === "admin") return null;
+  const visible = visibleTools(tools, session);
+  if (visible.length === 0 || visible.some((t) => t.id === ROOT_TOOL)) return null;
+  const first = visible[0];
+  if (first === undefined) return null;
+  const items = visibleNavItems(first, session);
+  if (first.landing !== undefined && items.some((item) => item.to === first.landing)) return first.landing;
+  return items[0]?.to ?? null;
 }

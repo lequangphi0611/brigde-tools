@@ -1,0 +1,22 @@
+/* Khối "Nhắc log work" (092 UI): thẻ viền như khối "Kết nối Jira của bạn" (089) ngay trên nó. */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+.heading { margin: 0; }
+.subheading { margin: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.error { margin: 0; display: flex; align-items: center; gap: var(--space-1); color: var(--status-failed); }
+.error svg { flex: none; }
+.ok { margin: 0; color: var(--status-ok); }
+.feedback { min-height: 20px; }
+
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip { display: inline-flex; align-items: center; gap: var(--space-1); padding-left: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); }
+.chipTime { font-weight: 600; font-size: 15px; line-height: 24px; font-variant-numeric: tabular-nums; }
+
+.form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.input { height: var(--control-h); padding: 0 var(--space-2); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; box-sizing: border-box; }
+.input:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; }
+.input[aria-invalid="true"] { border-color: var(--status-failed); }
+
+.notify { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.notifyState { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

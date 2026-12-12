@@ -1,0 +1,67 @@
+import type { JiraUnreachableReason, JiraWorklogRead, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
+import type { PatRejection } from "../domain/jira-connection.ts";
+import type { JiraServerCheck } from "../domain/jira-server-check.ts";
+
+/** Lý do từ chối Lưu token (089 D-8): mã lỗi của use case hoặc `kind` của `whoAmI` khác `ok`. */
+export type PatSaveRefusal =
+  | "invalid_token"
+  | "jira_url_not_set"
+  | "identity_mismatch"
+  | "identity_linked_elsewhere"
+  | "secret_store_unavailable"
+  | "unauthorized"
+  | "forbidden"
+  | "redirect"
+  | "http"
+  | "not_jira"
+  | "unreachable";
+
+/** Trường phụ chỉ mã (089 D-8). */
+export interface JiraLineDetail {
+  readonly status?: number;
+  readonly cause?: JiraUnreachableReason;
+}
+
+const detail = (d: JiraLineDetail): string => `${d.status !== undefined ? ` status=${d.status}` : ""}${d.cause !== undefined ? ` cause=${d.cause}` : ""}`;
+
+/**
+ * Dòng log `[jira]` (088 D-7, 089 D-8). Chỉ mã và userId: KHÔNG bao giờ chứa địa chỉ Jira, host, đường dẫn, phiên bản, thân response,
+ * token, dạng che, `key`, `name` hay `displayName` Jira.
+ */
+export const jiraLine = {
+  urlSet: (by: number, scheme: "http" | "https"): string => `[jira] URL_SET by=${by} scheme=${scheme}`,
+  serverCheck: (check: JiraServerCheck): string =>
+    `[jira] SERVER_CHECK result=${check.kind}${"status" in check ? ` status=${check.status}` : ""}${"reason" in check ? ` reason=${check.reason}` : ""}${"pat" in check ? ` pat=${check.pat}` : ""}`,
+  patSaved: (by: number, link: "created" | "kept"): string => `[jira] PAT_SAVED by=${by} link=${link}`,
+  patSaveRefused: (by: number, reason: PatSaveRefusal, d: JiraLineDetail = {}): string => `[jira] PAT_SAVE_REFUSED by=${by} reason=${reason}${detail(d)}`,
+  patDeleted: (by: number): string => `[jira] PAT_DELETED by=${by}`,
+  patCheck: (by: number, result: string, d: JiraLineDetail = {}): string => `[jira] PAT_CHECK by=${by} result=${result}${detail(d)}`,
+  patNeedsReentry: (user: number, cause: PatRejection): string => `[jira] PAT_NEEDS_REENTRY user=${user} cause=${cause}`,
+  linkRemoved: (user: number, by: number, pat: "deleted" | "none"): string => `[jira] LINK_REMOVED user=${user} by=${by} pat=${pat}`,
+  /**
+   * Một lần đọc worklog có gọi Jira (090 D-9): chỉ số đếm và mã. `mine` = số worklog của chính người đọc trong khoảng (chỉ khi `ok`).
+   * Không bao giờ có ngày được hỏi, khoá ticket, summary, tác giả, JQL, địa chỉ hay token.
+   */
+  worklogRead: (by: number, days: number, read: JiraWorklogRead, ms: number, mine: number): string => {
+    const d: JiraLineDetail = { ...("status" in read ? { status: read.status } : {}), ...("reason" in read ? { cause: read.reason } : {}) };
+    const counts = read.kind === "ok" ? ` issues=${read.issues} worklogs=${read.worklogs.length} mine=${mine}` : "";
+    return `[jira] WORKLOG_READ by=${by} days=${days} result=${read.kind}${detail(d)} requests=${read.requests} ms=${Math.max(0, Math.round(ms))}${counts}`;
+  },
+  /**
+   * Một lần làm mới bản đếm ngày thiếu ở nền (092 D-9): `result` = `ok`, `empty` (cửa sổ rỗng, không gọi Jira) hoặc `kind` lỗi đọc;
+   * `reads` = số lần đọc Jira (0–2); `days` = số ngày của cửa sổ, chỉ khi `ok`. Không bao giờ có số ngày thiếu, ngày, khoá ticket, token, host.
+   */
+  reminderCount: (by: number, result: "empty" | JiraWorklogRead["kind"], reads: number, ms: number, days?: number): string =>
+    `[jira] REMINDER_COUNT by=${by} result=${result} reads=${reads} ms=${Math.max(0, Math.round(ms))}${days !== undefined ? ` days=${days}` : ""}`,
+  /**
+   * Một lần kiểm ticket lúc xem trước lô log (096 D-11): số ticket đã đọc và kết quả chung (`ok`, hay `kind` lỗi làm dừng việc kiểm).
+   * Không bao giờ có khoá ticket, summary, ngày, địa chỉ hay token.
+   */
+  issueCheck: (by: number, tickets: number, result: string, ms: number): string => `[jira] ISSUE_CHECK by=${by} tickets=${tickets} result=${result} ms=${Math.max(0, Math.round(ms))}`,
+  /**
+   * Một lần ghi worklog lên Jira (096 D-11): chỉ `kind` và mã. Không bao giờ có ngày, khoá ticket, description, câu lỗi Jira, worklog id,
+   * địa chỉ hay token.
+   */
+  worklogWrite: (by: number, write: JiraWorklogWrite, ms: number): string =>
+    `[jira] WORKLOG_WRITE by=${by} result=${write.kind}${"status" in write ? ` status=${write.status}` : ""}${"reason" in write ? ` reason=${write.reason}` : ""} ms=${Math.max(0, Math.round(ms))}`,
+};

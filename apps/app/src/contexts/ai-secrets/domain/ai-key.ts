@@ -1,3 +1,5 @@
+import type { SealedSecret as KernelSealedSecret } from "../../../shared/ports/secret-cipher.port.ts";
+
 /** Key AI đã lưu (067, D-3/D-4): token (virtual key LiteLLM), model của key, kiểu header. Hàm thuần, không I/O. */
 
 /** `app` (key của app, 067) | `user:<id>` (key member, 073). */
@@ -5,14 +7,33 @@ export type AiKeyOwner = "app" | `user:${number}`;
 
 export const APP_OWNER: AiKeyOwner = "app";
 
+/**
+ * (073, D-1) Chủ key AI cá nhân của người dùng `userId`: `user:<userId>`. Chỉ nhận số nguyên dương (lỗi lập trình nếu sai,
+ * không phải ca nghiệp vụ): không có cách nào dựng ra chủ `app` từ đây.
+ */
+export function userAiKeyOwner(userId: number): AiKeyOwner {
+  if (!Number.isSafeInteger(userId) || userId < 1) throw new Error("userAiKeyOwner: userId phải là số nguyên dương");
+  return `user:${userId}`;
+}
+
+/**
+ * (073, D-1) userId từ `ViewerId` của tool (`user:<id>`, 029) cho composition root khi cài port của tool. Chỉ nhận đúng mẫu
+ * `^user:[1-9][0-9]*$` (không khoảng trắng, không số 0 đầu); `local`, `app` hay mọi chuỗi khác → `null`.
+ */
+export function userIdOfViewer(viewer: string): number | null {
+  if (!/^user:[1-9][0-9]*$/.test(viewer)) return null;
+  const id = Number(viewer.slice("user:".length));
+  return Number.isSafeInteger(id) ? id : null;
+}
+
 export type AiAuthHeader = "bearer" | "x-api-key";
 
 export const DEFAULT_AI_AUTH_HEADER: AiAuthHeader = "bearer";
 
 export const isAiAuthHeader = (v: unknown): v is AiAuthHeader => v === "bearer" || v === "x-api-key";
 
-/** Chuỗi đã niêm phong `v1:<keyId>:<iv>:<ct>:<tag>`. */
-export type SealedSecret = string;
+/** Chuỗi đã niêm phong `v1:<keyId>:<iv>:<ct>:<tag>` (bí danh kiểu của kernel, 087). */
+export type SealedSecret = KernelSealedSecret;
 
 export interface StoredAiKey {
   readonly owner: AiKeyOwner;

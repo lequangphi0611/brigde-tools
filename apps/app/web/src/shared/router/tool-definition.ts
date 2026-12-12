@@ -73,4 +73,16 @@ export interface ToolDefinition {
   readonly bell?: ToolBell;
   /** Tuỳ chọn: phần đầu sidebar, dưới dòng thương hiệu và trên nhóm "Công cụ" (vd. ô project đang xem, 048). Component tự lo dữ liệu và tự trả `null` khi không có gì để hiện. Chỉ tool đầu tiên có trường này được vẽ. */
   readonly sidebarHeader?: ComponentType;
+  /**
+   * Tuỳ chọn: trang mặc định của `/` cho người không thấy translator (088 D-6) khi khác mục nav đầu tiên (090: "Worklog theo ngày" đứng đầu
+   * nhóm nhưng trang mặc định vẫn là Kết nối Jira). Phải là `to` của một mục nav người xem thấy; không thì dùng mục nav hiển thị đầu tiên.
+   */
+  readonly landing?: NonNullable<LinkProps["to"]>;
+  /**
+   * Tuỳ chọn (092, ADR-0017 "Bổ sung 092"): banner trong trang của tool. Shell mount component này **một lần** cho **mỗi** tool hiển thị với
+   * người xem (đã đăng nhập) có trường này, theo thứ tự registry, ở hàng trên vùng nội dung của mọi trang có sidebar. Component tự lo dữ liệu,
+   * tự trả `null` khi không có gì (khi mọi banner trả `null`, DOM và layout của shell không đổi), và được chạy hiệu ứng toàn trang của tool
+   * (tiêu đề tab, thông báo trình duyệt).
+   */
+  readonly banner?: ComponentType;
 }

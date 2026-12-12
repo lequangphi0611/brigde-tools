@@ -259,9 +259,9 @@ Scenario: AC-20 Bảng kiểm Windows (tay, máy công ty)
 | AC-10 | e2e (HTTP) + bảng route | e2e ở trên; `apps/app/src/server/api-route.test.ts` |
 | AC-11 | e2e (HTTP) | e2e ở trên |
 | AC-12 | e2e (HTTP, harness mất khoá chủ) + unit (port) | e2e ở trên; `ai-secrets.test.ts` |
-| AC-13 | integration (adapter file thật, thư mục tạm) | `apps/app/src/contexts/ai-secrets/infrastructure/file-master-key-store.test.ts` |
+| AC-13 | integration (adapter file thật, thư mục tạm) | `apps/app/src/shared/infrastructure/secrets/file-master-key-store.test.ts` (087 dời xuống kernel; trước 087 ở `contexts/ai-secrets/infrastructure/`) |
 | AC-14 | integration (SQLite file thật + cipher thật + file khoá thật) | `apps/app/src/contexts/ai-secrets/infrastructure/ai-secrets-at-rest.test.ts` |
-| AC-15 | unit (cipher thật) | `apps/app/src/contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.test.ts` |
+| AC-15 | unit (cipher thật) | `apps/app/src/shared/infrastructure/secrets/aes-gcm-secret-cipher.test.ts` (087 dời xuống kernel; trước 087 ở `contexts/ai-secrets/infrastructure/`) |
 | AC-16 | unit | `ai-secrets.test.ts` |
 | AC-17 | unit (dòng log) + integration HTTP (log recorder + `console.error` bị chặn) | `apps/app/src/contexts/ai-secrets/application/ai-secrets.test.ts` (dòng log của use case, không có file `ai-secrets-line.test.ts` riêng); `apps/app/src/server/ai/ai-settings-api.test.ts` |
 | AC-18 | e2e (HTTP) | e2e ở trên |

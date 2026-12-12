@@ -7,9 +7,10 @@ import { fetchSession, putPassword, sessionQueryKey } from "./api.ts";
 import { FormErrorNotice } from "./FormError.tsx";
 import { passwordChangeServerError, validatePasswordChange, type FormError } from "./identity-copy.ts";
 import { TextField } from "./TextField.tsx";
+import { AccountArea } from "./AccountArea.tsx";
 import styles from "./AccountPage.module.css";
 
-/** `/account`: thông tin tài khoản + tự đổi mật khẩu (D-8). */
+/** `/account`: thông tin tài khoản + tự đổi mật khẩu (029 D-8); mục "Thông tin" của khu Tài khoản (thanh con 073). */
 export function AccountPage() {
   const session = useQuery({
     queryKey: sessionQueryKey,
@@ -23,22 +24,24 @@ export function AccountPage() {
   const user = session.data?.state === "authenticated" ? session.data.user : null;
   return (
     <PageLayout topbar={<TopbarTitle>Tài khoản</TopbarTitle>} data-testid="account-page">
-      <div className={styles.body}>
-        <section aria-labelledby="account-info-h" className={styles.section}>
-          <h2 id="account-info-h" className="t-title-section">Thông tin</h2>
-          <dl className={styles.facts}>
-            <dt className="t-label">Username GitHub</dt>
-            <dd data-testid="account-username">{user?.username ?? ""}</dd>
-            <dt className="t-label">Vai trò</dt>
-            <dd data-testid="account-role">{user === null ? "" : user.role === "admin" ? "Admin" : "Thành viên"}</dd>
-          </dl>
-        </section>
-        <section aria-labelledby="account-password-h" className={styles.section}>
-          <h2 id="account-password-h" className="t-title-section">Đổi mật khẩu</h2>
-          <p className={`${styles.meta} t-meta`}>Đổi xong, mọi phiên đăng nhập khác (máy khác, trình duyệt khác) bị đăng xuất. Trình duyệt này vẫn đăng nhập.</p>
-          <PasswordForm username={user?.username ?? ""} />
-        </section>
-      </div>
+      <AccountArea>
+        <div className={styles.body}>
+          <section aria-labelledby="account-info-h" className={styles.section}>
+            <h2 id="account-info-h" className="t-title-section">Thông tin</h2>
+            <dl className={styles.facts}>
+              <dt className="t-label">Username GitHub</dt>
+              <dd data-testid="account-username">{user?.username ?? ""}</dd>
+              <dt className="t-label">Vai trò</dt>
+              <dd data-testid="account-role">{user === null ? "" : user.role === "admin" ? "Admin" : "Thành viên"}</dd>
+            </dl>
+          </section>
+          <section aria-labelledby="account-password-h" className={styles.section}>
+            <h2 id="account-password-h" className="t-title-section">Đổi mật khẩu</h2>
+            <p className={`${styles.meta} t-meta`}>Đổi xong, mọi phiên đăng nhập khác (máy khác, trình duyệt khác) bị đăng xuất. Trình duyệt này vẫn đăng nhập.</p>
+            <PasswordForm username={user?.username ?? ""} />
+          </section>
+        </div>
+      </AccountArea>
     </PageLayout>
   );
 }
