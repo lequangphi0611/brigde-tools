@@ -260,7 +260,97 @@ Tổng: 12 AC (6 e2e + 6 unit).
 - `docs/domain/bounded-contexts/logging-rules.md` thêm mục 094 (đề xuất).
 
 ## UI (nếu có)
-_(Chờ GATE 2: designer theo D-9.)_
+_(Chờ GATE 2. Designer 2026-12-12.)_
+
+- **Canvas:** https://claude.ai/artifact/RRmSK4SekgLkw1gy1bxzVH (mới, "094 Nhiều bộ rule, instruction"; design system "GH Issue Translator", đã cài `ds/gh-issue-translator/tokens.json`; artboard `<url>#artboard-<tên>`; `bt.css` = canvas 093 + một khối "094"). Canvas 093 (https://claude.ai/artifact/UNjcAL8b3aXHhy2ww44an7) giữ nguyên, không sửa; mọi thứ không nói ở đây = như mục UI của spec 093.
+- **Artboard (11):** Main (Bộ rule 1 · đang dùng · phiên bản 2 vừa lưu, RULES_V1 + INSTR_V, AC-1); NewSet (bộ "Dự án ngoài giờ" vừa tạo · chưa lưu lần nào · không đang dùng, AC-2/AC-3); NoSet (chưa có bộ nào: như 093 Empty + ô instruction, không thanh chọn bộ); Instruction (trống / có nội dung / quá 4000 trước khi lưu / `too_long` / `invalid_text` / đang lưu); SetBar (xem bộ đang dùng · xem bộ khác · đang đặt · lỗi mạng · 404 · chỉ một bộ · đủ 10 bộ · bộ đã xoá khi lưu · vô hiệu); Dialogs (Bộ mới · `duplicate_name` · Bộ mới khi form bẩn · `too_many_rule_sets` · Đổi tên `duplicate_name` · đang lưu · 404 · Xoá bộ · Xoá bộ duy nhất khi form bẩn · `rule_set_active` · Bỏ thay đổi); NotFound (AC-6); SetGone (lưu gặp `404 rule_set_not_found`, AC-6 tab B); Narrow720; Dark (trang, instruction `too_long`); DarkParts (thanh chọn bộ, hộp thoại, không tìm thấy ở theme tối).
+
+### Bố cục
+- **Giữ nguyên 093:** topbar h1 "Bộ rule log work", `worklog-rules-version`, giới thiệu, thẻ dự án, "Thêm dự án", trạng thái trống, thanh lưu, Notice xung đột, loading / load_error, khối link trên trang Kết nối Jira, sidebar (không mục nav mới). Không đổi phần tử, copy, testid nào của 093.
+- **`main` (`worklog-rules`):** thêm `data-state="not_found"`; thêm `data-set-id` = id bộ đang xem và `data-active` = `"true"` | `"false"` (bộ đang xem có phải bộ đang dùng); bỏ hai thuộc tính khi chưa có bộ nào, ở `loading`, `load_error`, `not_found`. `data-version`, `data-dirty` như 093 (theo bộ đang xem).
+- **Thứ tự trong `.page` (cột `gap` `--space-6`):** 1. thanh chọn bộ (chỉ khi người dùng có ≥ 1 bộ còn sống) · 2. `worklog-rules-version` · 3. giới thiệu · 4. khối Instruction · 5. danh sách dự án hoặc trạng thái trống · 6. "Thêm dự án". Khối Instruction và danh sách dự án cùng nằm trong `form noValidate` > `fieldset` của 093 (đang lưu: cả hai `disabled`).
+- **Thanh chọn bộ** (`div role="group"` `aria-labelledby` nhãn, `worklog-rules-sets`; cột `gap` `--space-2`, kẻ dưới 1px `--border-subtle`, padding-bottom `--space-4`):
+  1. Hàng flex `wrap` `align-items: center` `gap` `--space-2` `--space-3`: `label.t-label` "Bộ rule" + `select` gốc (`worklog-rules-set-select`, dáng `.select` của 088, chữ sans 15/24, rộng 320px, < 900px rộng cả hàng): mỗi bộ còn sống một `option` theo thứ tự tạo, `value` = id, chữ = tên, bộ đang dùng thêm đuôi " (đang dùng)"; `value` = bộ đang xem. Cạnh đó `span role="status"`: badge `b-ok` "Đang dùng" (`worklog-rules-set-active-badge`) chỉ khi bộ đang xem là bộ đang dùng. Không phải bộ đang dùng: `Button secondary` "Dùng bộ này" (`worklog-rules-set-activate`; đang chạy: "Đang đặt…" `disabled aria-busy="true"`), nằm ngoài vùng `status`. Bên phải (`margin-left: auto`; < 900px xuống dòng, canh trái): `Button secondary` `IconPlus` "Bộ mới" (`worklog-rules-set-new`), "Đổi tên" (`worklog-rules-set-rename`), "Xoá bộ" (`worklog-rules-set-delete`).
+  2. Câu `p.t-meta` `--ink-muted`: xem bộ đang dùng: "Bộ đang dùng là bộ Worklog Assistant dùng để soạn nháp log work."; xem bộ khác: "Bộ này chưa được dùng. Bộ đang dùng: <tên>.". Xoá bộ vô hiệu vì đang dùng và còn bộ khác: thêm câu `worklog-rules-set-delete-hint` (là `aria-describedby` của nút). Đủ 10 bộ: "Bộ mới" `disabled` + câu `worklog-rules-sets-full` (`aria-describedby`).
+  3. `div role="alert"` (luôn có trong DOM): dòng lỗi thao tác "Dùng bộ này" (`worklog-rules-set-error`, `data-error`), với 404 thêm link `ghost` "Mở bộ đang dùng" (`worklog-rules-open-active`).
+  - Bật/tắt: "Xoá bộ" vô hiệu khi bộ đang xem là bộ đang dùng và còn bộ khác (server vẫn chặn `409`); bật khi bộ đang xem không đang dùng, hoặc là bộ duy nhất. Đang lưu form hoặc đang chạy một thao tác bộ: cả thanh (ô chọn + nút) `disabled`.
+- **Khối Instruction** (`div.block`, tối đa `--measure`, cột `gap` `--space-2`): `label.t-title-section` "Instruction" (gắn `textarea`) · `p.t-meta` muted gợi ý · `textarea` (`worklog-rules-instruction`) dáng `textarea` của 093 nhưng chữ sans 15/24, `rows` = max(6, số dòng + 1) tối đa 20, cao tối thiểu 168px, `resize: vertical`, `aria-describedby` = gợi ý + bộ đếm + câu lỗi, gửi nguyên văn (server chuẩn hoá) · hàng dưới: bên trái để trống cho nút "Cải thiện bằng AI" (098, chưa vẽ), bên phải bộ đếm `p.t-meta` muted `tabular-nums` (`worklog-rules-instruction-count`, `data-count`, `data-over`): "N / 4000 ký tự", N = số code point của `normalizeInstruction(giá trị ô)`; N > 4000: chữ `--status-warning` + đuôi " · quá M" (không chặn Lưu, không phải lỗi) · câu lỗi `worklog-rules-field-error` `data-path="instruction"` dưới cùng, ô `aria-invalid="true"`, như ô khác của 093.
+- **Hộp thoại** (`shared/ui/Dialog`, 480px, `testId="worklog-rules-set-dialog"`, `data-kind` = `new` | `rename` | `delete` | `discard`; h2 `t-title-section`; `p.t-body` mô tả là `describedBy`; nút canh trái: `Button primary` xác nhận (`worklog-rules-set-dialog-confirm`) rồi `Button secondary` "Huỷ" (`worklog-rules-set-dialog-cancel`); mỗi lúc một hộp):
+  - **Bộ mới** (`new`): ô "Tên bộ rule" (`worklog-rules-set-name-input`, `input` sans của 093) gợi ý sẵn "Bộ rule N" (N = số bộ còn sống + 1, tăng tới khi không trùng tên nào), chữ được chọn sẵn; gợi ý `p.t-meta` muted; form bẩn: thêm câu cảnh báo `t-meta` `--status-warning` + `IconWarn` trước ô. "Tạo" → `POST /rule-sets`; `201` → đóng hộp, mở `?set=<id mới>` (không hỏi Bỏ thay đổi nữa: câu cảnh báo đã nói).
+  - **Đổi tên** (`rename`): ô tên gợi ý sẵn tên hiện tại; "Lưu" → `PATCH /rule-sets/:id`; `200` → đóng hộp, ô chọn hiện tên mới; phiên bản, giờ lưu, form không đổi.
+  - **Xoá bộ** (`delete`): không ô; tiêu đề có tên bộ; câu thêm khi là bộ duy nhất; câu cảnh báo khi form bẩn. "Xoá bộ" → `DELETE /rule-sets/:id`; `204` (và `404`) → đóng hộp, mở `/worklog-assistant/rules` (bộ đang dùng; hết bộ thì trạng thái trống 093).
+  - **Bỏ thay đổi** (`discard`): khi chọn bộ khác trong ô chọn mà form bẩn (ô chọn giữ bộ cũ tới khi xác nhận). "Bỏ thay đổi" → mở `?set=<id>`; "Huỷ"/Escape → ở lại, form giữ nguyên.
+  - Lỗi tên: `p.t-meta` `--status-failed` `IconWarn` dưới gợi ý, trong `div role="alert"` (`worklog-rules-set-name-error`, `data-code`), ô `aria-invalid="true"`; gõ lại thì lỗi mất. Lỗi khác của thao tác: dòng `worklog-rules-set-error` (`data-error`) trên hàng nút, 404 kèm link "Mở bộ đang dùng". Đang chạy: nút xác nhận đổi chữ ("Đang tạo…", "Đang lưu…", "Đang xoá…") `disabled aria-busy`, ô và "Huỷ" `disabled`, Escape không đóng (`dismissible={false}` trong lúc chạy).
+- **Không tìm thấy bộ** (`data-state="not_found"`: `?set` không phải số nguyên dương, hoặc `GET /rule-sets/:id` 404 ở lần tải đầu): chỉ `Notice` mặc định (`worklog-rules-not-found`) tiêu đề + thân + `actions`: link dáng `Button secondary` "Mở bộ đang dùng" (`worklog-rules-open-active`) tới `/worklog-assistant/rules`. Không thanh chọn bộ, đầu trang, form, thanh lưu.
+- **Bộ bị xoá khi lưu** (`PUT /rules` → `404 rule_set_not_found`): trong thanh lưu, chỗ của Notice xung đột: `Notice warning role="alert"` (`worklog-rules-set-gone`) + link `secondary` "Mở bộ đang dùng" (`worklog-rules-open-active`); form giữ nguyên, vẫn sửa/chép được; "Có thay đổi chưa lưu" còn; "Lưu" vô hiệu. Danh sách bộ tải lại; ô chọn giữ một mục `"<tên> (đã xoá)"` `disabled` đang chọn; "Dùng bộ này" ẩn, "Đổi tên", "Xoá bộ" vô hiệu; chọn bộ khác → hộp Bỏ thay đổi.
+- **"Mở bộ đang dùng"** luôn là link (điều hướng) tới `/worklog-assistant/rules` không `set`, không hỏi xác nhận; nếu đang ở đúng URL đó thì tải lại cả hai query.
+- **Luật trạng thái thêm:**
+  - Instruction tính vào "Có thay đổi chưa lưu", "Huỷ thay đổi", Tải bản mới nhất, xung đột như mọi ô 093. Sau `200`: ô = `normalizeInstruction(instruction đã gửi)`.
+  - Ánh xạ path: `instruction` → dưới ô Instruction (đứng trước mọi lỗi `rows…` khi đếm "Tới lỗi đầu tiên", đúng thứ tự trang).
+  - Tải lại nền `GET /rule-sets/:id` gặp 404 hay lỗi khi đã có dữ liệu: không đổi gì (lần Lưu sau mới báo `set-gone`). `load_error` khi lần tải đầu của danh sách hoặc chi tiết lỗi (copy 093).
+  - Focus: mở Bộ mới / Đổi tên → ô tên (chữ chọn sẵn); mở Xoá bộ / Bỏ thay đổi → "Huỷ"; Huỷ / Escape → trả về nút hoặc ô chọn đã mở hộp; tạo xong, xoá xong, Bỏ thay đổi xong, "Mở bộ đang dùng" → h1; đổi tên xong → nút "Đổi tên"; "Dùng bộ này" xong (nút mất) → ô chọn.
+- **720px:** thanh chọn bộ xuống dòng: nhãn, ô chọn rộng cả hàng, badge/"Dùng bộ này", rồi ba nút canh trái; hộp thoại `max-width: calc(100vw - 32px)` (sẵn trong `Dialog`). Phần còn lại như 093.
+- **Theme tối:** chỉ token (artboard Dark, DarkParts). Tương phản (sáng / tối, tính theo công thức WCAG từ giá trị token): `--status-ok` trên `--status-ok-bg` 5.7:1 / 7.8:1, `--status-warning` trên `--bg` 7.1:1 / 11.0:1, `--ink-muted` trên `--bg` 6.6:1 / 7.8:1, `--status-failed` trên `--bg` 7.5:1 / 9.2:1.
+
+### Copy chính xác
+(Mọi copy 093 giữ nguyên, không lặp lại ở đây trừ chỗ dùng lại.)
+
+| Chỗ | Copy |
+|---|---|
+| Thanh chọn bộ | nhãn "Bộ rule" · mục ô chọn "<tên>" / "<tên> (đang dùng)" / "<tên> (đã xoá)" · badge "Đang dùng" · "Dùng bộ này" · "Đang đặt…" · "Bộ mới" · "Đổi tên" · "Xoá bộ" |
+| Câu dưới thanh | "Bộ đang dùng là bộ Worklog Assistant dùng để soạn nháp log work." · "Bộ này chưa được dùng. Bộ đang dùng: <tên>." · "Không xoá được bộ đang dùng khi còn bộ khác: dùng bộ khác trước rồi xoá." · "Đã đủ 10 bộ rule." |
+| Khối Instruction | nhãn "Instruction" · gợi ý "Viết bằng lời những gì bảng dự án chưa nói hết: format comment, cách chọn ticket, cách tính giờ, các ngoại lệ. Instruction thuộc phiên bản bộ rule như bảng dự án. Tối đa 4000 ký tự." · bộ đếm "N / 4000 ký tự" / "N / 4000 ký tự · quá M" |
+| Lỗi instruction (`invalid_rule_set`, path `instruction`) | `too_long` "Dài quá 4000 ký tự." · `invalid_text` "Có ký tự điều khiển không hợp lệ: xoá rồi gõ lại." · mã lạ "Giá trị không hợp lệ." · tóm tắt đếm chung "Có N lỗi, chưa lưu." (093) |
+| Hộp Bộ mới | tiêu đề "Tạo bộ rule mới" · thân "Bộ mới trống: chưa có dự án, chưa có instruction. Bộ đang dùng không đổi." · cảnh báo (form bẩn) "Thay đổi chưa lưu ở bộ “<tên bộ đang xem>” sẽ mất khi mở bộ mới." · nhãn "Tên bộ rule" · gợi ý sẵn "Bộ rule N" · gợi ý "Tối đa 100 ký tự, không trùng tên bộ khác." · nút "Tạo" / "Đang tạo…" · "Huỷ" |
+| Hộp Đổi tên | tiêu đề "Đổi tên bộ rule" · thân "Đổi tên không tạo phiên bản mới." · nhãn, gợi ý như Bộ mới · nút "Lưu" / "Đang lưu…" · "Huỷ" |
+| Hộp Xoá bộ | tiêu đề "Xoá bộ “<tên>”?" · thân "Bộ này sẽ biến mất khỏi danh sách và không khôi phục được trên app." · thêm khi là bộ duy nhất " Đây là bộ duy nhất: xoá xong trang về trạng thái chưa có bộ rule." · cảnh báo (form bẩn) "Thay đổi chưa lưu trên trang này cũng sẽ mất." · nút "Xoá bộ" / "Đang xoá…" · "Huỷ" |
+| Hộp Bỏ thay đổi | tiêu đề "Bỏ thay đổi chưa lưu?" · thân "Bộ “<tên bộ đang xem>” có thay đổi chưa lưu. Mở bộ “<tên bộ chọn>” sẽ bỏ các thay đổi đó." · nút "Bỏ thay đổi" · "Huỷ" |
+| Lỗi tên (`invalid_name` `code`, `duplicate_name`) | `required` "Nhập tên bộ rule." · `too_long` "Dài quá 100 ký tự." · `invalid_text` "Có ký tự điều khiển không hợp lệ: xoá rồi gõ lại." · `duplicate_name` "Đã có bộ rule tên này (không phân biệt chữ hoa, chữ thường)." · mã lạ "Tên không hợp lệ." |
+| `409 too_many_rule_sets` (hộp Bộ mới) | "Đã đủ {max} bộ rule. Xoá bớt một bộ rồi tạo lại." (`max` từ response, hiện là 10) |
+| `409 rule_set_active` (hộp Xoá bộ) | "Bộ này vừa thành bộ đang dùng. Dùng bộ khác trước rồi xoá." |
+| `404 not_found` (Đổi tên, Dùng bộ này) | "Bộ rule này không còn: có thể đã bị xoá ở nơi khác." + link "Mở bộ đang dùng" |
+| `app_error` (mạng, 5xx, `400 invalid_input`, `403`, phản hồi sai dạng) | Bộ mới "Không tạo được bộ rule. App không phản hồi: kiểm tra app còn chạy rồi thử lại." · Đổi tên "Không đổi được tên bộ rule. App không phản hồi: kiểm tra app còn chạy rồi thử lại." · Xoá bộ "Không xoá được bộ rule. App không phản hồi: kiểm tra app còn chạy rồi thử lại." · Dùng bộ này "Không đặt được bộ đang dùng. App không phản hồi: kiểm tra app còn chạy rồi thử lại." · Lưu: câu `app_error` của 093 |
+| Không tìm thấy bộ | tiêu đề "Không tìm thấy bộ rule" · thân "Bộ rule này không có hoặc đã bị xoá." · link "Mở bộ đang dùng" |
+| Lưu gặp `404 rule_set_not_found` | tiêu đề "Bộ rule này đã bị xoá ở nơi khác" · thân "Thay đổi ở trang này chưa được lưu và vẫn còn đây để bạn chép lại. Mở bộ đang dùng sẽ bỏ các thay đổi đó." · link "Mở bộ đang dùng" |
+| `409 version_conflict` khi lưu | copy 093 nguyên văn ("Bộ rule vừa được lưu ở nơi khác"…), áp cho bộ đang xem |
+
+### data-testid
+- **Giữ nguyên toàn bộ testid 093.** `worklog-rules-field-error` dùng thêm cho `data-path="instruction"`.
+- **Theo D-9:** `worklog-rules-sets`, `worklog-rules-set-select` (trên `select`; `option` `value` = id), `worklog-rules-set-active-badge`, `worklog-rules-set-activate`, `worklog-rules-set-new`, `worklog-rules-set-rename`, `worklog-rules-set-delete`, `worklog-rules-set-dialog` (`data-kind` = `new` | `rename` | `delete` | `discard`), `worklog-rules-set-name-input`, `worklog-rules-set-dialog-confirm`, `worklog-rules-set-dialog-cancel`, `worklog-rules-set-name-error` (`data-code`), `worklog-rules-set-error` (`data-error` = `app_error` | `not_found` | `rule_set_active` | `too_many_rule_sets`; ở thanh chọn bộ hoặc trong hộp đang mở), `worklog-rules-instruction`, `worklog-rules-instruction-count`, `worklog-rules-not-found`, `worklog-rules-open-active` (link; trong not_found, set-gone, hoặc cạnh dòng lỗi 404; mỗi lúc tối đa một), `worklog-rules-set-gone`; trên `worklog-rules`: `data-set-id`, `data-active`, `data-state="not_found"`.
+- **Mới ngoài D-9:** `worklog-rules-set-delete-hint`, `worklog-rules-sets-full`; `data-count`, `data-over` (`"true"` | `"false"`) trên `worklog-rules-instruction-count`; `data-error` trên `worklog-rules-set-error`.
+- **a11y:** thanh chọn bộ `role="group"` có tên; badge trong `role="status"`; lỗi trong `role="alert"`; nút vô hiệu có lý do qua `aria-describedby` + câu nhìn thấy; hộp thoại `role="dialog"` có `aria-labelledby`/`aria-describedby`; "Mở bộ đang dùng" là `a`; trạng thái luôn có chữ.
+- **Ghi chú cho implementer:** dùng lại `PageLayout`, `Button` (primary/secondary/ghost), `Notice`, `Dialog`, `IconPlus`, `IconWarn`; `select`, khối Instruction, thanh chọn bộ viết trong `features/rules` (CSS module). Không primitive mới ở `shared/ui`, không token mới.
+
+### Đề xuất của designer chờ GATE 2
+**Làm rõ so với AC / D-7 / D-9** (không mục nào đổi API):
+1. Chưa có bộ nào: không có thanh chọn bộ (trang như 093 + ô instruction); "Bộ mới" chỉ có từ khi có bộ đầu tiên (lưu lần đầu tạo ngầm "Bộ rule 1"). Không đổi API.
+2. Ô chọn bộ là `select` gốc, `value` = id, bộ đang dùng có đuôi " (đang dùng)" trong chữ mục; e2e nên chọn theo `value`. Không đổi API.
+3. D-7 nói "sau Bộ mới" khi form bẩn thì hỏi Bỏ thay đổi: thiết kế đặt câu cảnh báo ngay trong hộp Bộ mới (một hộp, "Tạo" là đồng ý bỏ), tương tự trong hộp Xoá bộ; hộp Bỏ thay đổi riêng chỉ cho đổi bộ bằng ô chọn. Không đổi API.
+4. Tên gợi ý "Bộ rule N": N = số bộ + 1 (D-7), tăng tiếp tới khi không trùng (tránh gợi ý sẵn một tên lỗi `duplicate_name`). Không đổi API.
+5. Bộ đếm instruction đếm code point sau `normalizeInstruction`; quá 4000 chỉ đổi màu + "quá M", không chặn Lưu (như 093: không kiểm ở client; lỗi `too_long` của AC-1 đến từ server). Không đổi API.
+6. `DELETE` trả 404 (bộ đã bị xoá ở nơi khác) được coi như xoá xong: đóng hộp, mở bộ đang dùng, không báo lỗi. Không đổi API.
+7. "Mở bộ đang dùng" là link tới `/worklog-assistant/rules` không `set`, không hỏi xác nhận kể cả khi form bẩn (Notice set-gone đã nói trước); ở đúng URL đó thì tải lại query. Không đổi API.
+8. Khi `set-gone`: "Lưu" vô hiệu; ô chọn giữ mục "<tên> (đã xoá)" vô hiệu; "Dùng bộ này" ẩn, "Đổi tên", "Xoá bộ" vô hiệu; "Huỷ thay đổi" vẫn bấm được. Không đổi API.
+9. Tải lại nền chi tiết bộ gặp 404 không đổi trang; trạng thái `not_found` chỉ ở lần tải đầu. Không đổi API.
+10. Đang lưu form hoặc đang chạy một thao tác bộ: cả thanh chọn bộ vô hiệu; hộp thoại không đóng bằng Escape khi đang chạy. Không đổi API.
+11. `too_many_rule_sets` hiện ở `worklog-rules-set-error` (không phải `worklog-rules-set-name-error`) vì không phải lỗi của tên; câu dùng `max` của response. Không đổi API.
+12. "Dùng bộ này" bấm được cả với bộ chưa có phiên bản (AC không cấm; `GET /rules` khi đó trả `null` đúng D-6). Không đổi API.
+13. `403`, `400 invalid_input`, mạng, 5xx của các route `/rule-sets` gộp vào một câu `app_error` theo thao tác. Không đổi API.
+
+**Phần thêm ngoài AC:**
+1. Câu dưới thanh chọn bộ (bộ đang dùng nghĩa là gì / bộ đang dùng là bộ nào).
+2. Lý do nút "Xoá bộ" vô hiệu (`worklog-rules-set-delete-hint`) và "Đã đủ 10 bộ rule." (`worklog-rules-sets-full`).
+3. Câu mô tả trong hộp Bộ mới, Đổi tên, câu "bộ duy nhất" và cảnh báo form bẩn trong hộp Xoá bộ / Bộ mới.
+4. Đuôi "quá M" và màu cảnh báo của bộ đếm.
+5. Luật focus cho hộp thoại và thao tác bộ.
+6. Toàn bộ copy lỗi thao tác bộ, không tìm thấy, set-gone.
+7. Testid / thuộc tính mới ngoài D-9: `worklog-rules-set-delete-hint`, `worklog-rules-sets-full`, `data-count`, `data-over`, `data-error` trên `worklog-rules-set-error`.
+
+**Không thiết kế (để user quyết nếu muốn):** cảnh báo rời trang khi chưa lưu (như 093); chọn bộ đang dùng từ trang khác (D-8); nút "Cải thiện bằng AI" (098, chỉ để chỗ).
+
+**Token thiếu:** không.
+
+**Không tự kiểm được:** hình render thật (canvas chỉ rà bằng đọc nguồn, chiều cao artboard ước theo bề rộng chữ, font Linux khác Segoe UI); dáng `select` gốc theo trình duyệt/OS.
 
 ## Ngoài phạm vi
 - Nhân bản bộ / tạo bộ từ bộ khác (100: copy); khôi phục bộ đã xoá; xoá cứng phiên bản.
