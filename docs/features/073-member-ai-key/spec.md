@@ -432,3 +432,5 @@ Mỗi câu kèm **phương án mặc định đề xuất** (orchestrator có u�
 |---|---|---|
 | 1 Phân tích | 2026-12-11 | analyst: spec draft, 18 AC, 11 câu hỏi mở kèm mặc định, Cần UI: có; thêm thuật ngữ (draft) vào ubiquitous language, ghi port/invariant/use case (draft 073) vào `bounded-contexts/ai-secrets.md` và context map; không ADR |
 | GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "cứ làm tới 073 luôn"): chọn mặc định cả 11 câu hỏi mở. Câu hỏi 9: làm 073 trước điều kiện "radio API chạy thật N ngày" của cổng M2a, vì 073 không chạm job dịch; cổng M2a vẫn áp trước 075/076. Không tách 073a/073b. |
+| 2 Design | 2026-12-12 | designer: canvas https://claude.ai/artifact/FTKvaUb8vqTzmhzJov8Jxb (10 artboard), mục UI trong spec; 11 điểm làm rõ, không đổi API; copy và testid của 068 giữ nguyên, logic kết quả kiểm thử 068 nhận bộ copy theo nơi dùng |
+| GATE 2 | 2026-12-12 | orchestrator duyệt theo quyền uỷ: nhận cả 11 điểm làm rõ và các phần thêm ngoài AC. |
