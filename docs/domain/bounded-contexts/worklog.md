@@ -100,9 +100,9 @@ Không có (088).
 - AI gọi bằng key của chính người gửi (không bao giờ key app); Worklog không thấy bản rõ, không import Kho bí mật AI, Logging Rules hay `@app/ai-core`.
 - Lời kể, ticket, instruction, model không vào log; `aiOrigin` không ra HTTP.
 
-## Model (101, spec `docs/features/101-chat-questions/spec.md`, draft; ADR-0046 "Bổ sung 101")
+## Model (101, spec `docs/features/101-chat-questions/spec.md`, ADR-0046 "Bổ sung 101")
 - Đầu ra AI của lượt chat thêm khoá `question` (`QuestionRequest { type: worklogs | short_days | rule | other_person | unsupported, from, to, ticket, project }`, `null` khi kind khác). Vẫn một lần gọi AI mỗi lượt.
-- `domain/chat-question.ts` (thuần): `questionRangeOf` (≤ 31 ngày, cắt theo hôm nay), `matchProject`, `belongsToProject`, `QuestionAnswer { type, status, reason?, link, range, logged }`, `LoggedTable` (worklog đã log, ≤ 50 dòng, tổng tính đủ), `answerTextOf` (mẫu câu cố định của code).
+- `domain/chat-question.ts` (thuần): `questionRangeOf` (≤ 31 ngày, cắt theo hôm nay), `matchProject`, `belongsToProject`, `QuestionAnswer { type, status, reason?, link, range, logged }`, `LoggedTable` (worklog đã log, ≤ 50 dòng, tổng tính đủ), `answerTextOf` (mẫu câu cố định của code, cắt ở 4000 ký tự), các hàm dựng câu trả lời `fixedReplyOf`, `paramErrorReplyOf`, `jiraUnavailableReplyOf`, `projectErrorReplyOf`, `worklogsReplyOf`, `shortDaysReplyOf`, `ruleReplyOf`. Payload tin AI cũ (trước 101, không có `answer`) đọc ra `answer: null`.
 - `application/answer-question.ts` (`AnswerQuestion`): kiểm tham số trước, rồi tối đa một `ReadMyWorklogs.range` (+ `DayOffRepository` cho ngày thiếu) hoặc `ActiveRuleSetReader` cho câu về bộ rule. `SendChatMessage` gọi khi `kind = question`; payload tin AI thêm `answer`. Không port, migration, route mới.
 
 ## Invariant (101)

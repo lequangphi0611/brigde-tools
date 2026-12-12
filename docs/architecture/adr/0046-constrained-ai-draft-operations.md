@@ -49,8 +49,17 @@ Chọn **1**.
 - **Web**: ngày của bảng khi URL không có `?date=` lấy `today` của query nhắc `["worklog-assistant","reminder"]` (server, cùng query banner của shell dùng), không dùng đồng hồ trình duyệt. Phần "Đã log trên Jira" là query tắt + `refetch` theo ngày (một lần đọc Jira mỗi lần mở / đổi ngày, không đọc lại sau lượt chat). Form nháp chỉ dựng lại từ server khi sạch, hoặc khi lưu / huỷ / tải lại / đổi ngày; lưu gửi `baseVersion` của bản form làm gốc. Ô Giờ nhận thêm `1h 30m` (dạng hiển thị của chính form, để sửa không phải gõ lại); lỗi Giờ phía web mang mã `invalid_format` (server không thấy giá trị sai). Ví dụ đầu của câu giới thiệu khi chat trống dùng dấu chấm phẩy ("…sao-mai/web#12 1h30; chiều review PR XY-9 30 phút") (UI-3 đã sửa theo, ban đầu ghi dấu phẩy), vì bản có dấu phẩy chứa nguyên văn lời kể của e2e AC-1 và làm `getByText` của AC-10 bắt nhầm.
 - e2e 095 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI. Độ trễ một lượt thật chưa đo: bảng kiểm Windows ở `docs/spikes/diagnose.md` ghi `ms` của dòng `[worklog-ai]`.
 
-## Bổ sung 101 (Proposed, 2026-12-12, spec `docs/features/101-chat-questions/spec.md`)
+## Bổ sung 101 (Accepted, 2026-12-12, implement 101; spec `docs/features/101-chat-questions/spec.md`)
 - **Câu hỏi đi cùng lần gọi AI của lượt chat**, không có lần gọi thứ hai: `DRAFT_AI_OUTPUT_SCHEMA` thêm khoá bắt buộc `question` (`{ type: worklogs | short_days | rule | other_person | unsupported, from, to, ticket, project }` hoặc `null`). Lý do: AI đã phân loại `question` ở 095; lần gọi thứ hai gấp đôi độ trễ (chưa đo) và chi phí key người dùng. Giá: prompt của câu hỏi vẫn mang nháp + đã log của ngày đang xem.
 - **Code trả lời**: với `kind = question`, `message` của AI bị bỏ; mọi chữ và số do code dựng từ mẫu câu cố định sau khi tự đọc Jira (`ReadMyWorklogs.range`, ≤ 31 ngày), ngày nghỉ, bộ rule đang dùng. Câu trả lời nhắc lại khoảng ngày đã hiểu (AI vẫn hiểu ngày tự nhiên như với nháp).
 - **Chỉ dữ liệu của người hỏi bằng cấu trúc**: schema không có trường người; code luôn đọc bằng `userId` của phiên. Câu về người khác → `other_person` (từ chối); phân loại nhầm chỉ ra số của chính người hỏi, không lộ dữ liệu.
 - `parseDraftAiOutput` chịu `question` vắng khi `kind ≠ question` (đầu ra kiểu 095 vẫn hợp lệ); `kind = question` mà `question` hỏng → `unsupported`, không `bad_output`.
+
+### Ghi nhận khi implement 101
+- Domain thuần `domain/chat-question.ts` (`parseQuestionRequest`, `questionRangeOf`, `matchProject`, `answerTextOf`, các hàm dựng câu trả lời); use case `application/answer-question.ts` (`AnswerQuestion`, deps `ActiveRuleSetReader`, `ReadMyWorklogs.range`, `DayOffRepository.listBetween`, đồng hồ). `SendChatMessage` nhận thêm dep `answerQuestion`; composition root nối bằng các đối tượng sẵn có.
+- `FIXED_AI_REPLIES` chỉ còn `off_topic`, `log_request`. Chữ câu trả lời cắt cứng ở 4000 ký tự ("…").
+- `matchProject`: khớp đúng tên dự án (NFC, không phân biệt hoa thường) trước; không có thì nhận dự án có tên chứa chuỗi hỏi nếu đúng một dự án như vậy; còn lại `project_not_found` (bộ rule không có dự án nào thì câu trả lời không kèm danh sách).
+- Lỗi đọc Jira ngoài bốn lý do đã định (ví dụ `invalid_date` của `ReadMyWorklogs`) quy về `jira_read_failed`. Huỷ lượt (đóng trang) giữa lúc đọc → `ai_failed aborted` như 095.
+- Payload tin AI trong SQLite thêm `answer` (zod strict, `nullable().optional()`); tin lưu trước 101 đọc ra `answer: null`, DTO bỏ khoá `answer`. Không migration.
+- Dòng log thành công của câu hỏi: `[worklog-ai] TURN user=<id> kind=question q=<type> status=<status> ms=<n>`; L17 khoá thêm mẫu này và độ thuần của `chat-question.ts`.
+- e2e 101 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
