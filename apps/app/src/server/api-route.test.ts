@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { buildDeps } from "../composition-root.ts";
-import { BODY_OPTIONAL_MAX_BYTES, createApiRouter } from "./api-route.ts";
+import { BODY_OPTIONAL_MAX_BYTES, createApiRouter, jsonBodyOf } from "./api-route.ts";
 import { createAppWithApiTable } from "./app.ts";
 import { GRANTABLE_TOOLS, KNOWN_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
 
@@ -115,6 +115,45 @@ describe("createApiRouter", () => {
     expect(calls).toBe(0);
     expect((await app.request("/api/z", { method: "DELETE", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
     expect(calls).toBe(1);
+  });
+
+  it("073 review maxBodyBytes: router đọc thân có trần trước handler (khai Content-Length, hay luồng chunked bị huỷ khi vượt) → 400 invalid_input + no-store; đúng trần qua, handler đọc bằng jsonBodyOf", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app);
+    const h = () => new Response();
+    expect(() => api.route("PUT", "/api/a", { tool: "translator", access: "self", maxBodyBytes: 10, bodyOptional: true }, h)).toThrow(/bodyOptional/);
+    expect(() => api.route("GET", "/api/b", { tool: "translator", access: "read", maxBodyBytes: 10 }, h)).toThrow(/maxBodyBytes/);
+    expect(() => api.route("PUT", "/api/c", { tool: "translator", access: "self", maxBodyBytes: 0 }, h)).toThrow(/maxBodyBytes/);
+    const seen: unknown[] = [];
+    const MAX = 64;
+    api.route("POST", "/api/x", { tool: "translator", access: "self", maxBodyBytes: MAX }, async (c) => (seen.push(await jsonBodyOf(c)), c.json({ ok: true })));
+    const JSON_HEADERS = { "content-type": "application/json" };
+    const atCap = `{"a":1${" ".repeat(MAX - 7)}}`;
+    expect(new TextEncoder().encode(atCap).byteLength).toBe(MAX);
+    expect((await app.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: atCap })).status).toBe(200);
+    expect((await app.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: "{bad" })).status).toBe(200);
+    expect(seen).toEqual([{ a: 1 }, undefined]);
+    const rejected = async (res: Response) => [res.status, res.headers.get("cache-control"), await res.json()];
+    const over = [400, "no-store", { error: "invalid_input" }];
+    expect(await rejected(await app.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: `${atCap} ` }))).toEqual(over);
+    expect(await rejected(await app.request("/api/x", { method: "POST", headers: { ...JSON_HEADERS, "content-length": String(MAX + 1) }, body: "{}" }))).toEqual(over);
+    let pulled = 0;
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(ctl) {
+        pulled++;
+        if (pulled > 100) ctl.close();
+        else ctl.enqueue(new TextEncoder().encode(" ".repeat(MAX / 2)));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    expect(await rejected(await app.request("/api/x", { method: "POST", headers: JSON_HEADERS, body: stream, duplex: "half" } as RequestInit))).toEqual(over);
+    expect([cancelled, pulled < 10]).toEqual([true, true]);
+    // Content-Type sai vẫn 415 trước trần.
+    expect((await app.request("/api/x", { method: "POST", headers: { "content-type": "text/plain" }, body: `${atCap} ` })).status).toBe(415);
+    expect(seen).toHaveLength(2);
   });
 
   it("030 AC-7 adminOnly chỉ đi với read", () => {

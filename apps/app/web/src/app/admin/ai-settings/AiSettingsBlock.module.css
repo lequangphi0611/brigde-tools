@@ -1,43 +1,27 @@
-/* Khối của trang Cài đặt AI (068): thẻ viền như StatusSection, form tối đa 560px. */
+/* Khối của trang Cài đặt AI (068): thẻ viền như StatusSection, form tối đa 560px. Dáng form key dùng chung với 073 ở ai-connection/AiKeyForm.module.css. */
 .block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
-.head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
-.heading { margin: 0; }
-.headAction { margin-left: auto; }
-.muted { margin: 0; color: var(--ink-muted); }
-.warn { color: var(--status-warning); }
-.warnText { margin: 0; color: var(--status-warning); }
-.error { margin: 0; color: var(--status-failed); }
-.mono { font-family: var(--font-mono); }
-
-.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
-.facts dt { color: var(--ink-muted); }
-.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-
-.form { display: flex; flex-direction: column; gap: var(--space-4); max-width: 560px; }
-.field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.field p { margin: 0; }
-.row { display: flex; gap: var(--space-2); align-items: center; }
-.row .input { flex: 1; }
-.input { height: 36px; min-width: 0; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); box-sizing: border-box; width: 100%; }
-.input.mono { font-family: var(--font-mono); }
-.inputInvalid { border-color: var(--status-failed); }
-.actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
-
-.suggestions { list-style: none; margin: 0; padding: var(--space-1); max-height: 196px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
-.suggestion { display: flex; align-items: center; gap: var(--space-2); width: 100%; height: 28px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font-family: var(--font-mono); text-align: left; cursor: pointer; }
-.suggestion:hover { background: var(--surface-1); }
-.suggestion[aria-pressed="true"] { background: var(--ai-soft); color: var(--ai); }
-.check { flex: none; width: 1em; }
-.suggestionText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.radios { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.radios p { margin: 0; }
-.radio { display: flex; align-items: center; gap: var(--space-2); }
+.head { composes: head from "../../ai-connection/AiKeyForm.module.css"; }
+.heading { composes: heading from "../../ai-connection/AiKeyForm.module.css"; }
+.headAction { composes: headAction from "../../ai-connection/AiKeyForm.module.css"; }
+.muted { composes: muted from "../../ai-connection/AiKeyForm.module.css"; }
+.warn { composes: warn from "../../ai-connection/AiKeyForm.module.css"; }
+.warnText { composes: warnText from "../../ai-connection/AiKeyForm.module.css"; }
+.error { composes: error from "../../ai-connection/AiKeyForm.module.css"; }
+.mono { composes: mono from "../../ai-connection/AiKeyForm.module.css"; }
+.form { composes: form from "../../ai-connection/AiKeyForm.module.css"; }
+.field { composes: field from "../../ai-connection/AiKeyForm.module.css"; }
+.row { composes: row from "../../ai-connection/AiKeyForm.module.css"; }
+.input { composes: input from "../../ai-connection/AiKeyForm.module.css"; }
+.inputInvalid { composes: inputInvalid from "../../ai-connection/AiKeyForm.module.css"; }
+.actions { composes: actions from "../../ai-connection/AiKeyForm.module.css"; }
+.suggestions { composes: suggestions from "../../ai-connection/AiKeyForm.module.css"; }
+.suggestion { composes: suggestion from "../../ai-connection/AiKeyForm.module.css"; }
+.check { composes: check from "../../ai-connection/AiKeyForm.module.css"; }
+.suggestionText { composes: suggestionText from "../../ai-connection/AiKeyForm.module.css"; }
+.radios { composes: radios from "../../ai-connection/AiKeyForm.module.css"; }
+.radio { composes: radio from "../../ai-connection/AiKeyForm.module.css"; }
+.facts { composes: facts from "../../ai-connection/AiKeyForm.module.css"; gap: var(--space-1) var(--space-4); }
 
 @media (max-width: 899px) {
   .block { padding: var(--space-4); }
-}
-@media (max-width: 599px) {
-  .row { flex-direction: column; align-items: stretch; }
-  .facts { grid-template-columns: minmax(0, 1fr); }
 }

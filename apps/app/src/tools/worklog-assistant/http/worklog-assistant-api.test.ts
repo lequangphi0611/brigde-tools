@@ -123,13 +123,13 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "GET", path: "/api/worklog-assistant/reminder", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/reminder/times", tool: "worklog-assistant", access: "self" },
       { method: "GET", path: "/api/worklog-assistant/rules", tool: "worklog-assistant", access: "read" },
-      { method: "PUT", path: "/api/worklog-assistant/rules", tool: "worklog-assistant", access: "self" },
+      { method: "PUT", path: "/api/worklog-assistant/rules", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULES_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/rule-sets", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "read" },
-      { method: "POST", path: "/api/worklog-assistant/rule-sets", tool: "worklog-assistant", access: "self" },
-      { method: "PATCH", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self" },
+      { method: "POST", path: "/api/worklog-assistant/rule-sets", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
+      { method: "PATCH", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
       { method: "DELETE", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self", bodyOptional: true },
-      { method: "PUT", path: "/api/worklog-assistant/active-rule-set", tool: "worklog-assistant", access: "self" },
+      { method: "PUT", path: "/api/worklog-assistant/active-rule-set", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
     ]);
   });
 

@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { z } from "zod";
-import type { ApiRouter } from "../../../server/api-route.ts";
+import { jsonBodyOf, type ApiRouter } from "../../../server/api-route.ts";
 import type { CheckJiraConnection } from "../contexts/worklog/application/check-jira-connection.ts";
 import type { CheckJiraServer } from "../contexts/worklog/application/check-jira-server.ts";
 import type { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "../contexts/worklog/application/jira-connection.ts";
@@ -129,52 +129,6 @@ export function maxValidRuleSetBodyBytes(): number {
  * nên bộ hợp lệ gửi bình thường luôn lọt (chỉ độn dòng trống/khoảng trắng vô lý mới chạm trần); quá trần → `400 invalid_input` trước khi parse JSON.
  */
 export const MAX_RULES_BODY_BYTES = 2 * maxValidRuleSetBodyBytes();
-
-/**
- * Đọc thân JSON với trần byte: `Content-Length` khai quá trần → từ chối ngay; không khai (chunked) thì đọc dần và dừng khi vượt trần.
- * Quá trần, không đọc được hay JSON hỏng → `undefined`.
- */
-async function readJsonWithin(c: Context, maxBytes: number): Promise<unknown> {
-  const declared = Number(c.req.header("content-length"));
-  if (Number.isFinite(declared) && declared > maxBytes) return undefined;
-  const raw = c.req.raw;
-  let text: string;
-  if (raw.body === null || raw.bodyUsed) {
-    const cached = await c.req.text().catch(() => undefined);
-    if (cached === undefined || new TextEncoder().encode(cached).byteLength > maxBytes) return undefined;
-    text = cached;
-  } else {
-    const reader = raw.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > maxBytes) {
-          await reader.cancel().catch(() => undefined);
-          return undefined;
-        }
-        chunks.push(value);
-      }
-    } catch {
-      return undefined;
-    }
-    const bytes = new Uint8Array(size);
-    let at = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, at);
-      at += chunk.byteLength;
-    }
-    text = new TextDecoder().decode(bytes);
-  }
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
-}
 
 /** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). Hình dạng đóng băng bởi e2e 093: không instruction, không tên (094 D-6). */
 function ruleSetDtoOf(snapshot: RuleSetSnapshot) {
@@ -384,9 +338,9 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
   });
 
   // `self`: mỗi người chỉ sửa bộ của mình (admin cũng vậy); 2xx phát chủ đề của tool tới các tab của chính người gọi (052, 092).
-  api.route("PUT", `${base}/rules`, { tool, access: "self" }, async (c: Context) => {
+  api.route("PUT", `${base}/rules`, { tool, access: "self", maxBodyBytes: MAX_RULES_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
-    const parsed = ruleSetBodySchema.safeParse(await readJsonWithin(c, MAX_RULES_BODY_BYTES));
+    const parsed = ruleSetBodySchema.safeParse(await jsonBodyOf(c));
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     const { baseVersion, rows, ruleSetId, instruction } = parsed.data;
     const command: SaveRuleSetCommand = { baseVersion, rows, ...(ruleSetId !== undefined ? { ruleSetId } : {}), ...(instruction !== undefined ? { instruction } : {}) };
@@ -410,7 +364,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
   };
   const hasQuery = (c: Context): boolean => Object.keys(c.req.queries()).length > 0;
   const readOpBody = async <T>(c: Context, schema: z.ZodType<T>): Promise<T | undefined> => {
-    const parsed = schema.safeParse(await readJsonWithin(c, MAX_RULE_SET_OP_BODY_BYTES));
+    const parsed = schema.safeParse(await jsonBodyOf(c));
     return parsed.success ? parsed.data : undefined;
   };
 
@@ -428,7 +382,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     return outcome.ok ? c.json({ ruleSet: ruleSetDetailDtoOf(outcome.ruleSet) }) : c.json({ error: outcome.error }, 404);
   });
 
-  api.route("POST", `${base}/rule-sets`, { tool, access: "self" }, async (c: Context) => {
+  api.route("POST", `${base}/rule-sets`, { tool, access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     const body = await readOpBody(c, ruleSetNameBodySchema);
     if (body === undefined) return c.json({ error: "invalid_input" }, 400);
@@ -444,7 +398,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     }
   });
 
-  api.route("PATCH", `${base}/rule-sets/:id`, { tool, access: "self" }, async (c: Context) => {
+  api.route("PATCH", `${base}/rule-sets/:id`, { tool, access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     const id = ruleSetIdParam(c);
     const body = await readOpBody(c, ruleSetNameBodySchema);
@@ -471,7 +425,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     return outcome.error === "not_found" ? c.json({ error: outcome.error }, 404) : c.json({ error: outcome.error }, 409);
   });
 
-  api.route("PUT", `${base}/active-rule-set`, { tool, access: "self" }, async (c: Context) => {
+  api.route("PUT", `${base}/active-rule-set`, { tool, access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     const body = await readOpBody(c, activeRuleSetBodySchema);
     if (body === undefined) return c.json({ error: "invalid_input" }, 400);

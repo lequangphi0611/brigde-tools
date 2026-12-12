@@ -1,5 +1,4 @@
 import type { Context, Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 
 /**
  * Mức truy cập route (ADR-0017, 030 D-2). `read`: chỉ đọc, luôn `GET`. `self`: thiết lập riêng của chính người gọi
@@ -24,6 +23,13 @@ export interface ApiRouteMeta {
    * phương thức này luôn preflight CORS (server không trả header CORS). Không đi với `POST`/`GET`.
    */
   readonly bodyOptional?: true;
+  /**
+   * (073 review) Trần byte của thân request route `write`/`self`: router đọc thân có trần TRƯỚC handler (`Content-Length` khai quá trần →
+   * từ chối không đọc; không khai, vd chunked → đọc dần và huỷ luồng khi vượt trần). Quá trần → `400 { error: "invalid_input" }` +
+   * `Cache-Control: no-store`, handler không chạy. Handler đọc thân đã đệm bằng `jsonBodyOf`. Route `bodyOptional` luôn có trần
+   * `BODY_OPTIONAL_MAX_BYTES`, không khai thêm.
+   */
+  readonly maxBodyBytes?: number;
 }
 
 export interface ApiRouteEntry extends ApiRouteMeta {
@@ -63,6 +69,58 @@ export interface ApiRouter {
 export const BODY_OPTIONAL_MAX_BYTES = 1024;
 
 /**
+ * Thân JSON của request (đã được router đọc có trần nếu route khai `maxBodyBytes`/`bodyOptional`). Không đọc được hay JSON hỏng →
+ * `undefined` (route trả `400 invalid_input`). Không ném, không log: thân có thể chứa bí mật.
+ */
+export async function jsonBodyOf(c: Context): Promise<unknown> {
+  try {
+    return (await c.req.json()) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Đọc thân request với trần byte rồi đệm lại cho handler (`c.req.raw` thay bằng request mang thân đã đọc). `Content-Length` khai quá
+ * trần → `false` ngay, không đọc; không khai (chunked) thì đọc dần và huỷ luồng khi vượt trần. Không có thân → `true`.
+ */
+async function bufferBodyWithin(c: Context, maxBytes: number): Promise<boolean> {
+  const raw = c.req.raw;
+  const declared = raw.headers.get("content-length");
+  if (declared !== null && Number(declared) > maxBytes) return false;
+  if (raw.body === null) return true;
+  if (raw.bodyUsed) {
+    const cached = await c.req.text().catch(() => undefined);
+    return cached !== undefined && new TextEncoder().encode(cached).byteLength <= maxBytes;
+  }
+  const reader = raw.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return false;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return false;
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  c.req.raw = new Request(raw, { body: bytes });
+  return true;
+}
+
+/**
  * Nơi duy nhất đăng ký route `/api/*` (ADR-0017). Bắt buộc khai báo `{ tool, access }`; `GET` luôn là `read`,
  * `read` luôn là `GET` (GET không bao giờ thay đổi dữ liệu). Route `write` và `self` bắt buộc `Content-Type: application/json` (415), trừ
  * request không thân tới route khai `bodyOptional` (091). Sai thì ném lúc dựng app, không đợi tới lúc chạy.
@@ -79,20 +137,32 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
       if (meta.public && meta.access === "self") throw new Error(`${method} ${path}: route self không thể public (không có người dùng)`);
       if (meta.adminOnly && meta.access !== "read") throw new Error(`${method} ${path}: adminOnly chỉ đi với read`);
       if (meta.bodyOptional && method !== "PUT" && method !== "DELETE") throw new Error(`${method} ${path}: bodyOptional chỉ đi với PUT/DELETE`);
+      if (meta.maxBodyBytes !== undefined) {
+        if (meta.access === "read") throw new Error(`${method} ${path}: maxBodyBytes chỉ đi với write/self`);
+        if (meta.bodyOptional) throw new Error(`${method} ${path}: route bodyOptional đã có trần BODY_OPTIONAL_MAX_BYTES, không khai maxBodyBytes`);
+        if (!Number.isSafeInteger(meta.maxBodyBytes) || meta.maxBodyBytes <= 0) throw new Error(`${method} ${path}: maxBodyBytes phải là số nguyên dương`);
+      }
       if (knownTools && !knownTools.includes(meta.tool)) throw new Error(`${method} ${path}: tool "${meta.tool}" không có trong danh mục`);
       table.push({ method, path, ...meta });
       const guardRoute: ApiGuardRoute = { method, path, public: meta.public === true, tool: meta.tool, access: meta.access, adminOnly: meta.adminOnly === true };
-      const run = async (c: Context): Promise<Response> => {
+      // bodyOptional: thân hợp lệ chỉ là rỗng hoặc `{}`, nên luôn đọc có trần nhỏ.
+      const maxBytes = meta.bodyOptional ? BODY_OPTIONAL_MAX_BYTES : meta.maxBodyBytes;
+      app.on(method, path, async (c: Context): Promise<Response> => {
         if (guard) {
           const denied = await guard(c, guardRoute);
           if (denied) return denied;
         }
-        if (meta.access === "write" || meta.access === "self") {
-          // Route ghi chỉ nhận JSON: form HTML không gửi được kiểu này mà không preflight CORS (chặn CSRF rẻ, 011; cùng cookie SameSite=Lax, 029).
-          const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-          // bodyOptional: request không thân được qua (thân đã đọc được cache lại cho handler).
-          if (type !== "application/json" && !(meta.bodyOptional && (await c.req.text()) === "")) return c.json({ error: "unsupported_media_type" }, 415);
+        // Route ghi chỉ nhận JSON: form HTML không gửi được kiểu này mà không preflight CORS (chặn CSRF rẻ, 011; cùng cookie SameSite=Lax, 029).
+        const writes = meta.access === "write" || meta.access === "self";
+        const json = writes && (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase() === "application/json";
+        if (writes && !json && !meta.bodyOptional) return c.json({ error: "unsupported_media_type" }, 415);
+        // Thân đọc có trần trước handler (bọc cả luồng chunked); quá trần → 400 invalid_input, handler không chạy.
+        if (maxBytes !== undefined && !(await bufferBodyWithin(c, maxBytes))) {
+          c.header("Cache-Control", "no-store");
+          return c.json({ error: "invalid_input" }, 400);
         }
+        // bodyOptional: request không thân được qua dù thiếu Content-Type (thân đã đệm được cache lại cho handler).
+        if (writes && !json && (await c.req.text()) !== "") return c.json({ error: "unsupported_media_type" }, 415);
         const res = await handler(c);
         if (afterWrite && meta.access !== "read" && res.status >= 200 && res.status < 300) {
           try {
@@ -102,16 +172,6 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
           }
         }
         return res;
-      };
-      // bodyOptional: thân hợp lệ chỉ là rỗng hoặc `{}`, nên đọc có trần nhỏ (bodyLimit bọc cả luồng chunked; quá trần → 400 invalid_input).
-      const limited = meta.bodyOptional ? bodyLimit({ maxSize: BODY_OPTIONAL_MAX_BYTES, onError: (c) => c.json({ error: "invalid_input" }, 400) }) : undefined;
-      app.on(method, path, async (c) => {
-        if (!limited) return run(c);
-        let out: Response | undefined;
-        const early = await limited(c, async () => {
-          out = await run(c);
-        });
-        return early ?? out ?? c.res;
       });
     },
   };

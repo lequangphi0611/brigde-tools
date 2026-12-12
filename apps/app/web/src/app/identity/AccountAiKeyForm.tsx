@@ -84,7 +84,7 @@ export function AccountAiKeyForm({ aiKey, fetchBlocked, noteId }: AccountAiKeyFo
           value={token}
           onChange={(e) => { setToken(e.target.value); setModels(null); }}
           aria-invalid={invalid === "token" ? "true" : undefined}
-          aria-describedby={error !== null ? `${tokenHintId} ${errorId}` : tokenHintId}
+          aria-describedby={invalid === "token" ? `${tokenHintId} ${errorId}` : tokenHintId}
           data-testid="account-ai-key-token-input"
         />
         <p id={tokenHintId} className={`${styles.muted} t-meta`}>{k.tokenHints[aiKey.state]}</p>
