@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadWithTimeout } from "../../../../shared/api/polled.ts";
 import type { NavBadge } from "../../../../shared/router/tool-definition.ts";
-import { loadWorklogReminder, worklogReminderQueryKey, type WorklogReminder } from "./api.ts";
+import { loadWorklogReminder, saveReminderTimes, worklogReminderQueryKey, type SaveTimesOutcome, type WorklogReminder } from "./api.ts";
 import { REMINDER_POLL_MS, shortDaysBadge } from "./reminder-logic.ts";
 
 /**
@@ -28,4 +28,24 @@ export function useWorklogReminder(options: { readonly poll?: boolean } = {}) {
 /** Hook huy hiệu của mục "Worklog theo ngày" (`ToolNavItem.useBadge`). */
 export function useShortDaysBadge(): NavBadge | null {
   return shortDaysBadge(useWorklogReminder().data);
+}
+
+/**
+ * Lưu cả danh sách giờ nhắc (`PUT /reminder/times`). Thành công: ghi `times` server trả vào query nhắc **trước khi** hết trạng thái đang lưu
+ * (lần Thêm/Xoá kế tiếp dựng danh sách từ đó, không đợi lần tải lại), rồi tải lại query (mốc nhắc `due` đổi theo giờ). Route `self` cũng phát
+ * chủ đề `worklog-assistant.reminder` tới các tab khác của chính người dùng.
+ */
+export function useSaveReminderTimes(onDone: (outcome: SaveTimesOutcome) => void) {
+  const client = useQueryClient();
+  return useMutation<SaveTimesOutcome, Error, readonly string[]>({
+    mutationFn: (times) => saveReminderTimes(times),
+    onSuccess: (outcome) => {
+      if (outcome.ok) {
+        client.setQueryData<WorklogReminder>(worklogReminderQueryKey, (old) => (old === undefined ? old : { ...old, times: outcome.times }));
+        void client.invalidateQueries({ queryKey: worklogReminderQueryKey, exact: true });
+      }
+      onDone(outcome);
+    },
+    onError: () => onDone({ ok: false, error: "app_error" }),
+  });
 }

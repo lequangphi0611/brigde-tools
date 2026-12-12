@@ -7,9 +7,10 @@ import { TITLE_BLINK_MS, tabTitleOf } from "./reminder-logic.ts";
  */
 export function useTabTitle(count: number): void {
   const original = useRef<string | null>(null);
-  if (original.current === null) original.current = document.title;
   useEffect(() => {
-    const base = original.current ?? document.title;
+    // Đọc trong hiệu ứng (sau khi hiệu ứng dọn của lần mount trước đã trả tiêu đề gốc), một lần cho mỗi lần mount.
+    if (original.current === null) original.current = document.title;
+    const base = original.current;
     let alternate = false;
     let timer: ReturnType<typeof setInterval> | undefined;
     const apply = (): void => {
