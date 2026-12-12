@@ -18,7 +18,17 @@
 | 8 | 094 bộ rule: instruction, nhiều bộ | /feature | ✅ | 895e260 |
 | 9 | 073 key member trên trang Tài khoản (spec draft f0eafab) | /feature resume | ✅ | be3cb38 |
 | – | 085 `jira-check` phần đọc | – | bỏ (tool tự làm phép thử ở 089/090) | |
-| – | 086 `jira-check` phần ghi thử | – | dời tới trước 096 (ngoài chiến dịch) | |
+| 10 | 095 chat → thao tác trên nháp theo ngày | /feature | đang làm | |
+| 11 | 101 hỏi đáp trong chat | /feature | chờ | |
+| 12 | 096 kiểm, xác nhận, log hàng loạt (ghi Jira "cần kiểm chứng", chưa có 086) | /feature | chờ | |
+| 13 | 097 cảnh báo log trùng | /feature | chờ | |
+| 14 | 098 cải thiện instruction bằng AI | /feature | chờ | |
+| 15 | 099 học từ lần sửa | /feature | chờ | |
+| 16 | 100 share/copy bộ rule | /feature | chờ | |
+| 17 | 093b kiểm ticket qua Jira khi lưu | /feature | chờ | |
+| – | 086 `jira-check` phần ghi thử | – | user tự đo trên Jira công ty (danh sách kiểm trong báo cáo cuối); 096 làm trước theo API chuẩn | |
+
+> 2026-12-12 06:43Z user: "Tôi nghĩ là có. Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau" → thêm 095, 101, 096, 097, 098, 099, 100, 093b; vượt cổng dùng thật 1/2 theo ý user.
 
 ## Hẹn kế
 (không, chạy liền)
