@@ -36,6 +36,9 @@
 - 093: chọn mặc định 15 câu hỏi mở (mỗi người một bộ rule, mỗi lần lưu có thay đổi là một phiên bản bất biến, hai tab lệch phiên bản → 409 + "Tải bản mới nhất"; mẫu tham chiếu dùng chỗ trống `{số}`, `{tên}`; lối vào là link trên trang Kết nối Jira). **Tách phần kiểm mã ticket qua Jira khi lưu thành 093b** (roadmap có dòng mới), không làm trong chiến dịch này: cần user chọn có làm 093b ngay sau chiến dịch không.
 - 073: làm 073 trước khi mở "cổng duyệt M2a" của epic (radio API chạy thật […] ngày) theo lời user 2026-12-11 "đưa các story tiền đề vào chiến dịch".
 
+- 2026-12-12 user: "chia nhỏ mỗi trang chỉ làm 1 nhiệm vụ như setting AI, setting Jira"; tool cần key thì khi thiếu phải chỉ chỗ cài đặt / có nút điều hướng. Áp ở 073: Key AI là trang riêng `/account/ai-key` + thanh chuyển trong khu Tài khoản; quy ước D-10 (thiếu key → thông báo + nút tới trang cài đặt, 095 theo). User chọn **giữ trang Kết nối Jira ở tool**. Để sau chiến dịch (story nhỏ, cần user duyệt): mục "Kết nối Jira" trong khu Tài khoản trỏ tới trang của tool, và tách đổi mật khẩu khỏi `/account` (phải sửa + khoá lại e2e 029/030).
+- 2026-12-12 user: bước chụp màn hình CI để kiểm bố cục → "Verify sau" (chưa làm).
+
 ## Việc user phải làm tay
 - 087 AC-10: bảng kiểm Windows "Kiểm kho bí mật dùng chung (087)" trong `docs/spikes/diagnose.md` (key cũ vẫn mở được sau deploy), trước khi deploy 089.
 - 088 Câu 9: trên máy công ty, đặt địa chỉ Jira và bấm Kiểm tra; xem `serverInfo` ẩn danh có bị chặn (`auth_required`) không.
