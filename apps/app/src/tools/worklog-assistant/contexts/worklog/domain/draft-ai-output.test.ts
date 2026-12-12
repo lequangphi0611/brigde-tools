@@ -57,6 +57,7 @@ describe("parseDraftAiOutput (095 AC-12)", () => {
       { kind: "operations", message: "m", operations: [{ op: "add", entryId: null }] },
       { kind: "operations", message: "m", operations: [{ op: "add", entryId: null, entry: { ...entry, date: 1 } }] },
       { kind: "operations", message: "m", operations: [{ op: "add", entryId: null, entry: { ...entry, durationMinutes: "90" } }] },
+      { kind: "operations", message: "m", operations: [{ op: "add", entryId: 3, entry }] },
       { kind: "operations", message: "m", operations: [{ op: "update", entryId: null, entry }] },
       { kind: "operations", message: "m", operations: [{ op: "update", entryId: 1.5, entry }] },
       { kind: "operations", message: "m", operations: [{ op: "delete", entryId: "1", entry: null }] },

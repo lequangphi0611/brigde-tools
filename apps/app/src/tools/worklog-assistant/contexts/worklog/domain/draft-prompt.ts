@@ -6,6 +6,12 @@ export const PROMPT_RECENT_MESSAGES = 6;
 /** Số ngày nháp gửi kèm, tính cả hôm nay (095 D-5). */
 export const PROMPT_DRAFT_DAYS = 31;
 
+/**
+ * Trần độ dài phần `drafts` của prompt (đơn vị UTF-16 của `JSON.stringify`). 31 ngày × 30 dòng có thể tới ~1,3 triệu ký tự; vượt trần thì
+ * bỏ dần ngày cũ nhất, luôn giữ ngày của bảng (review 095).
+ */
+export const PROMPT_MAX_DRAFT_CHARS = 100_000;
+
 /** Ngày đầu của cửa sổ nháp gửi cho AI: hôm nay − 30. */
 export function promptWindowStart(today: VnDate): VnDate {
   return addVnDays(today, -(PROMPT_DRAFT_DAYS - 1));
@@ -75,9 +81,20 @@ export interface DraftPromptInput {
 }
 
 export interface DraftPrompt {
+  readonly ok: true;
   readonly systemPrompt: string;
   readonly content: string;
+  /** Các dòng nháp thật sự có trong prompt (sau trần độ dài): chỉ các dòng này được AI sửa/xoá. */
+  readonly sentDrafts: readonly DraftEntry[];
 }
+
+/** Riêng nháp của ngày của bảng đã vượt `PROMPT_MAX_DRAFT_CHARS`: không gọi AI. */
+export interface DraftPromptTooLarge {
+  readonly ok: false;
+  readonly error: "drafts_too_large";
+}
+
+export type DraftPromptResult = DraftPrompt | DraftPromptTooLarge;
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
@@ -94,23 +111,49 @@ export function promptUserTexts(input: Pick<DraftPromptInput, "recentMessages" |
 /**
  * Prompt của một lượt (095 D-5): system prompt cố định + `content` là một JSON dữ liệu: `now` (ngày, giờ VN, thứ), `boardDate`, `ruleSet`
  * (`rows` + `instruction`, hoặc `null`), `drafts` (mọi dòng trong 31 ngày tới hôm nay, theo ngày rồi thứ tự), `logged` (đã log của
- * `boardDate` hoặc `unavailable`), `recentMessages` (≤ 6 tin gần nhất của luồng hiện hành), `message`. Thuần.
+ * `boardDate` hoặc `unavailable`), `recentMessages` (≤ 6 tin gần nhất của luồng hiện hành), `message`. `drafts` dài quá
+ * `PROMPT_MAX_DRAFT_CHARS` → bỏ cả ngày, cũ nhất trước, không bao giờ bỏ `boardDate`; chỉ còn `boardDate` mà vẫn quá → `drafts_too_large`. Thuần.
  */
-export function draftPromptOf(input: DraftPromptInput): DraftPrompt {
+export function draftPromptOf(input: DraftPromptInput): DraftPromptResult {
   const today = vnDateOf(input.now);
   const from = promptWindowStart(today);
-  const drafts = input.drafts
-    .filter((e) => e.date >= from && e.date <= today)
-    .sort(compareEntries)
-    .map((e) => ({ entryId: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description }));
+  const inWindow = input.drafts.filter((e) => e.date >= from && e.date <= today).sort(compareEntries);
+  const capped = capDrafts(inWindow, input.boardDate);
+  if (capped === null) return { ok: false, error: "drafts_too_large" };
   const content = {
     now: { date: today, time: vnTimeOf(input.now), weekday: weekdayOf(today) },
     boardDate: input.boardDate,
     ruleSet: input.ruleSet === null ? null : { rows: input.ruleSet.rows, instruction: input.ruleSet.instruction === "" ? null : input.ruleSet.instruction },
-    drafts,
+    drafts: capped.map(promptDraftOf),
     logged: input.logged,
     recentMessages: input.recentMessages.slice(-PROMPT_RECENT_MESSAGES).map((m) => ({ role: m.role, text: m.text })),
     message: input.message,
   };
-  return { systemPrompt: DRAFT_SYSTEM_PROMPT, content: JSON.stringify(content) };
+  return { ok: true, systemPrompt: DRAFT_SYSTEM_PROMPT, content: JSON.stringify(content), sentDrafts: capped };
+}
+
+function promptDraftOf(e: DraftEntry) {
+  return { entryId: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description };
+}
+
+/** Bỏ dần ngày cũ nhất (trừ `boardDate`) tới khi `JSON.stringify(drafts)` ≤ trần; vẫn quá → `null`. `entries` đã sắp theo ngày. */
+function capDrafts(entries: readonly DraftEntry[], boardDate: VnDate): readonly DraftEntry[] | null {
+  const lengths = entries.map((e) => JSON.stringify(promptDraftOf(e)).length);
+  const sizeOf = (count: number, sum: number) => 2 + sum + Math.max(0, count - 1); // "[" + "]" + các dấu phẩy
+  let count = entries.length;
+  let sum = lengths.reduce((a, b) => a + b, 0);
+  const dropped = new Set<VnDate>();
+  for (const date of new Set(entries.map((e) => e.date))) {
+    if (sizeOf(count, sum) <= PROMPT_MAX_DRAFT_CHARS) break;
+    if (date === boardDate) continue;
+    dropped.add(date);
+    entries.forEach((e, i) => {
+      if (e.date === date) {
+        count -= 1;
+        sum -= lengths[i]!;
+      }
+    });
+  }
+  if (sizeOf(count, sum) > PROMPT_MAX_DRAFT_CHARS) return null;
+  return dropped.size === 0 ? entries : entries.filter((e) => !dropped.has(e.date));
 }

@@ -107,7 +107,7 @@ export class SendChatMessage {
     this.busy.add(userId);
     const elapsed = this.deps.elapsedMs ?? (() => performance.now());
     const started = elapsed();
-    const counter = { ops: 0 };
+    const counter: { ops: number; logCode?: string } = { ops: 0 };
     let result: SendChatMessageResult;
     try {
       result = await this.turn(userId, parsed.text, boardDate, options.signal, counter);
@@ -122,13 +122,13 @@ export class SendChatMessage {
       const kind = result.messages[1].kind ?? "operations";
       this.deps.log(`[worklog-ai] TURN user=${userId} kind=${kind} ops=${counter.ops} ms=${ms}`);
     } else {
-      const code = result.error === "ai_failed" || result.error === "ai_unavailable" ? result.reason : result.error;
+      const code = counter.logCode ?? (result.error === "ai_failed" || result.error === "ai_unavailable" ? result.reason : result.error);
       this.deps.log(`[worklog-ai] TURN user=${userId} failed=${code} ms=${ms}`);
     }
     return result;
   }
 
-  private async turn(userId: number, text: string, boardDate: VnDate, signal: AbortSignal | undefined, counter: { ops: number }): Promise<SendChatMessageResult> {
+  private async turn(userId: number, text: string, boardDate: VnDate, signal: AbortSignal | undefined, counter: { ops: number; logCode?: string }): Promise<SendChatMessageResult> {
     const status = this.deps.ai.status(userId);
     if (status !== "ready") return { ok: false, error: "ai_unavailable", reason: status };
 
@@ -151,6 +151,11 @@ export class SendChatMessage {
     const boardLoggedSeconds = loggedRead.ok ? loggedRead.day.totalSeconds : null;
     const recentMessages = recent.map((m) => ({ role: m.role, text: m.text }));
     const prompt = draftPromptOf({ now: readAt, boardDate, ruleSet, drafts, logged, recentMessages, message: text });
+    if (!prompt.ok) {
+      // Riêng nháp ngày của bảng đã quá trần prompt: không gọi AI; người dùng thấy lỗi `ai_failed failed` có sẵn, dòng log ghi mã riêng.
+      counter.logCode = prompt.error;
+      return { ok: false, error: "ai_failed", reason: "failed" };
+    }
 
     const call = await this.deps.ai.draft(userId, { systemPrompt: prompt.systemPrompt, content: prompt.content, outputSchema: DRAFT_AI_OUTPUT_SCHEMA }, signal === undefined ? {} : { signal });
     if (!call.ok) return isCredentialReason(call.reason) ? { ok: false, error: "ai_unavailable", reason: call.reason } : { ok: false, error: "ai_failed", reason: call.reason };
@@ -161,7 +166,7 @@ export class SendChatMessage {
 
     const at = this.deps.clock.now();
     const atIso = at.toISOString();
-    const visible = new Map(drafts.map((e) => [e.id, e] as const));
+    const visible = new Map(prompt.sentDrafts.map((e) => [e.id, e] as const));
     const userTexts = promptUserTexts({ recentMessages, message: text });
     const applied = this.deps.unitOfWork.run((): (AppliedTurn & { readonly views?: readonly [ChatMessageView, ChatMessageView] }) => {
       const turn = output.output.kind === "operations"

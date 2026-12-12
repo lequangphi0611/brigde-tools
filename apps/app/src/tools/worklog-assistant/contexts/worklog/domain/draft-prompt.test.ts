@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRAFT_SYSTEM_PROMPT, draftPromptOf, promptUserTexts, weekdayOf, type DraftPromptInput } from "./draft-prompt.ts";
+import { DRAFT_SYSTEM_PROMPT, PROMPT_MAX_DRAFT_CHARS, draftPromptOf, promptUserTexts, weekdayOf, type DraftPrompt, type DraftPromptInput } from "./draft-prompt.ts";
 import type { VnDate } from "./vn-date.ts";
 import type { DraftEntry, DraftRuleSet } from "./worklog-draft.ts";
 
@@ -12,6 +12,12 @@ const RULES: DraftRuleSet = {
   rows: [{ project: "Sao Mai", kind: "B", defaultLogTicket: "SM-1", workTypeTickets: [{ workType: "họp", ticket: "SM-2" }], signals: { jiraPrefixes: ["SM"], repos: ["sao-mai/web"], keywords: [] }, referencePatterns: ["sao-mai/{tên}#{số}"] }],
 };
 const e = (id: number, date: string, position = 0): DraftEntry => ({ id, date: D(date), position, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: `d${id}`, ticketSource: "rules", aiOrigin: null });
+
+const okPrompt = (i: DraftPromptInput): DraftPrompt => {
+  const p = draftPromptOf(i);
+  if (!p.ok) throw new Error(p.error);
+  return p;
+};
 
 const input = (over: Partial<DraftPromptInput> = {}): DraftPromptInput => ({
   now: NOW,
@@ -26,7 +32,7 @@ const input = (over: Partial<DraftPromptInput> = {}): DraftPromptInput => ({
 
 describe("draftPromptOf (095 AC-12)", () => {
   it("content là JSON: now (ngày, giờ VN, thứ), boardDate, ruleSet (rows + instruction), drafts, logged, recentMessages, message", () => {
-    const p = draftPromptOf(input());
+    const p = okPrompt(input());
     expect(p.systemPrompt).toBe(DRAFT_SYSTEM_PROMPT);
     expect(JSON.parse(p.content)).toEqual({
       now: { date: "2026-12-11", time: "10:00", weekday: "Friday" },
@@ -40,15 +46,15 @@ describe("draftPromptOf (095 AC-12)", () => {
   });
 
   it("chưa có bộ rule → ruleSet null; instruction rỗng → null; đọc Jira lỗi → logged unavailable", () => {
-    const c1 = JSON.parse(draftPromptOf(input({ ruleSet: null, logged: { date: D("2026-12-11"), unavailable: true } })).content);
+    const c1 = JSON.parse(okPrompt(input({ ruleSet: null, logged: { date: D("2026-12-11"), unavailable: true } })).content);
     expect(c1.ruleSet).toBeNull();
     expect(c1.logged).toEqual({ date: "2026-12-11", unavailable: true });
-    expect(JSON.parse(draftPromptOf(input({ ruleSet: { ...RULES, instruction: "" } })).content).ruleSet.instruction).toBeNull();
+    expect(JSON.parse(okPrompt(input({ ruleSet: { ...RULES, instruction: "" } })).content).ruleSet.instruction).toBeNull();
   });
 
   it("drafts: chỉ 31 ngày tới hôm nay (không quá, không tương lai), theo ngày rồi thứ tự; không có aiOrigin/nguồn ticket", () => {
     const drafts = [e(5, "2026-12-12"), e(4, "2026-11-10"), e(3, "2026-11-11"), e(2, "2026-12-11", 1), e(1, "2026-12-11", 0)];
-    const c = JSON.parse(draftPromptOf(input({ drafts })).content);
+    const c = JSON.parse(okPrompt(input({ drafts })).content);
     expect(c.drafts).toEqual([
       { entryId: 3, date: "2026-11-11", logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "d3" },
       { entryId: 1, date: "2026-12-11", logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "d1" },
@@ -56,15 +62,34 @@ describe("draftPromptOf (095 AC-12)", () => {
     ]);
   });
 
+  it("drafts dài quá trần: bỏ cả ngày, cũ nhất trước, giữ ngày của bảng; sentDrafts = các dòng đã gửi; chỉ ngày của bảng mà vẫn quá → drafts_too_large", () => {
+    const long = "x".repeat(990);
+    const day = (date: string, from: number) => Array.from({ length: 30 }, (_, i) => ({ ...e(from + i, date, i), description: long }));
+    // mỗi ngày ~ 30 × 1100 ≈ 33 000 ký tự: 5 ngày ≈ 165 000 > trần 100 000
+    const drafts = [...day("2026-11-20", 100), ...day("2026-11-25", 200), ...day("2026-12-01", 300), ...day("2026-12-05", 400), ...day("2026-12-11", 500)];
+    const board = D("2026-11-20");
+    const p = okPrompt(input({ drafts, boardDate: board }));
+    const sentDates = [...new Set(p.sentDrafts.map((d) => d.date))];
+    expect(sentDates).toEqual(["2026-11-20", "2026-12-05", "2026-12-11"]);
+    const c = JSON.parse(p.content);
+    expect(JSON.stringify(c.drafts).length).toBeLessThanOrEqual(PROMPT_MAX_DRAFT_CHARS);
+    expect(c.drafts.map((d: { entryId: number }) => d.entryId)).toEqual(p.sentDrafts.map((d) => d.id));
+    // dưới trần: giữ đủ
+    expect(okPrompt(input({ drafts: day("2026-12-11", 1) })).sentDrafts).toHaveLength(30);
+    // chỉ còn ngày của bảng mà vẫn quá trần
+    const huge = Array.from({ length: 30 }, (_, i) => ({ ...e(i + 1, "2026-12-10", i), description: "y".repeat(4000) }));
+    expect(draftPromptOf(input({ drafts: [...huge, ...day("2026-12-11", 100)], boardDate: D("2026-12-10") }))).toEqual({ ok: false, error: "drafts_too_large" });
+  });
+
   it("tối đa 6 tin gần nhất của luồng hiện hành; chữ người dùng của prompt gồm tin mới", () => {
     const recent = Array.from({ length: 8 }, (_, i) => ({ role: (i % 2 === 0 ? "user" : "assistant") as "user" | "assistant", text: `t${i}` }));
-    const c = JSON.parse(draftPromptOf(input({ recentMessages: recent })).content);
+    const c = JSON.parse(okPrompt(input({ recentMessages: recent })).content);
     expect(c.recentMessages.map((m: { text: string }) => m.text)).toEqual(["t2", "t3", "t4", "t5", "t6", "t7"]);
     expect(promptUserTexts({ recentMessages: recent, message: "mới" })).toEqual(["t2", "t4", "t6", "mới"]);
   });
 
   it("giờ VN trước 04:00 hiện đúng (prompt dùng để hỏi lại ngày)", () => {
-    const c = JSON.parse(draftPromptOf(input({ now: new Date("2026-12-10T20:30:00Z") })).content);
+    const c = JSON.parse(okPrompt(input({ now: new Date("2026-12-10T20:30:00Z") })).content);
     expect(c.now).toEqual({ date: "2026-12-11", time: "03:30", weekday: "Friday" });
     expect(weekdayOf(D("2026-12-14"))).toBe("Monday");
   });

@@ -145,10 +145,10 @@ export const MAX_RULES_BODY_BYTES = 2 * maxValidRuleSetBodyBytes();
  */
 export const MAX_RAW_CHAT_TEXT = 8000;
 export const MAX_RAW_DRAFT_TICKET = 300;
-export const MAX_RAW_DRAFT_WORK_REF = 2000;
-export const MAX_RAW_DRAFT_DESCRIPTION = 5000;
-/** Số dòng thô tối đa trong thân `PUT /drafts/:date`: hơn 30 dòng tới domain (`too_many_entries`), quá mức này → `invalid_input`. */
-export const MAX_RAW_DRAFT_ENTRIES = 100;
+export const MAX_RAW_DRAFT_WORK_REF = 1000;
+export const MAX_RAW_DRAFT_DESCRIPTION = 2000;
+/** Số dòng thô tối đa trong thân `PUT /drafts/:date`: 31–40 dòng tới domain (`too_many_entries`), quá mức này → `invalid_input`. */
+export const MAX_RAW_DRAFT_ENTRIES = 40;
 const chatMessageBodySchema = z.object({ text: z.string().max(MAX_RAW_CHAT_TEXT), boardDate: z.string().max(100) }).strict();
 const draftEntryBodySchema = z
   .object({
@@ -164,7 +164,7 @@ const draftDayBodySchema = z.object({ baseVersion: z.number().int().nonnegative(
 export const MAX_CHAT_MESSAGE_BODY_BYTES = MAX_RAW_CHAT_TEXT * 6 + 1024;
 /** Trần byte thân `POST /chat/new` (`{}`). */
 export const MAX_EMPTY_BODY_BYTES = 1024;
-/** Trần byte thân `PUT /drafts/:date`: số dòng thô tối đa × dòng thô dài nhất đã escape (6 byte/đơn vị) + khoá. */
+/** Trần byte thân `PUT /drafts/:date` (~0,8 MB): số dòng thô tối đa × dòng thô dài nhất đã escape (6 byte/đơn vị) + khoá. */
 export const MAX_DRAFT_DAY_BODY_BYTES = 1024 + MAX_RAW_DRAFT_ENTRIES * (200 + 6 * (MAX_RAW_DRAFT_TICKET + MAX_RAW_DRAFT_WORK_REF + MAX_RAW_DRAFT_DESCRIPTION));
 /** Tham số query duy nhất của `GET /drafts` (095 D-11): `date`, đúng một lần. */
 const DRAFT_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);

@@ -37,6 +37,10 @@ import {
   MAX_DRAFT_DAY_BODY_BYTES,
   MAX_EMPTY_BODY_BYTES,
   MAX_RAW_CHAT_TEXT,
+  MAX_RAW_DRAFT_DESCRIPTION,
+  MAX_RAW_DRAFT_ENTRIES,
+  MAX_RAW_DRAFT_TICKET,
+  MAX_RAW_DRAFT_WORK_REF,
   MAX_RAW_INSTRUCTION,
   MAX_RAW_RULE_SET_NAME,
   MAX_RAW_RULE_STRING,
@@ -1310,6 +1314,30 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
       expect(await reply(await call("PUT", `/drafts/${d}`, bad))).toEqual([400, { error: "invalid_input" }]);
     }
     expect(await reply(await call("PUT", `/drafts/${d}`, JSON.stringify({ baseVersion: 1, entries: [], pad: "y".repeat(MAX_DRAFT_DAY_BODY_BYTES) })))).toEqual([400, { error: "invalid_input" }]);
+  });
+
+  it("PUT /drafts/:date trần thô: hơi quá giới hạn vẫn tới domain (too_many_entries, too_long); quá trần thô → invalid_input; thân thô lớn nhất lọt trần byte", async () => {
+    const d = today();
+    const put = async (entries: unknown[]) => reply(await call("PUT", `/drafts/${d}`, { baseVersion: 0, entries }));
+    expect(MAX_RAW_DRAFT_ENTRIES).toBe(40);
+    expect(MAX_RAW_DRAFT_DESCRIPTION).toBe(2000);
+    expect(MAX_DRAFT_DAY_BODY_BYTES).toBeLessThan(1_000_000);
+    expect(await put(Array.from({ length: 31 }, () => entry()))).toEqual([400, { error: "invalid_draft", issues: [{ path: "entries", code: "too_many_entries" }] }]);
+    expect(await put(Array.from({ length: MAX_RAW_DRAFT_ENTRIES }, () => entry()))).toEqual([400, { error: "invalid_draft", issues: [{ path: "entries", code: "too_many_entries" }] }]);
+    expect(await put(Array.from({ length: MAX_RAW_DRAFT_ENTRIES + 1 }, () => entry()))).toEqual([400, { error: "invalid_input" }]);
+    for (const description of ["a".repeat(1001), "a".repeat(MAX_RAW_DRAFT_DESCRIPTION)]) {
+      expect(await put([entry({ description })])).toEqual([400, { error: "invalid_draft", issues: [{ path: "entries.0.description", code: "too_long" }] }]);
+    }
+    expect(await put([entry({ description: "a".repeat(MAX_RAW_DRAFT_DESCRIPTION + 1) })])).toEqual([400, { error: "invalid_input" }]);
+    expect(await put([entry({ workRef: "r".repeat(MAX_RAW_DRAFT_WORK_REF + 1) })])).toEqual([400, { error: "invalid_input" }]);
+    // Thân thô lớn nhất (mọi chuỗi đủ trần, ký tự điều khiển escape 6 byte) vẫn lọt trần byte và tới domain.
+    const C = "\u0001";
+    const worst = Array.from({ length: MAX_RAW_DRAFT_ENTRIES }, () => entry({ id: Number.MAX_SAFE_INTEGER, logTicket: C.repeat(MAX_RAW_DRAFT_TICKET), workRef: C.repeat(MAX_RAW_DRAFT_WORK_REF), durationMinutes: -1.2345678901234567e-300, description: C.repeat(MAX_RAW_DRAFT_DESCRIPTION) }));
+    const body = JSON.stringify({ baseVersion: Number.MAX_SAFE_INTEGER, entries: worst });
+    expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(MAX_DRAFT_DAY_BODY_BYTES);
+    const [status, res] = await reply(await call("PUT", `/drafts/${d}`, body));
+    expect(status).not.toBe(413);
+    expect(res).not.toEqual({ error: "invalid_input" });
   });
 
   it("nháp và chat theo người: người khác không thấy nháp/tin của 42", async () => {

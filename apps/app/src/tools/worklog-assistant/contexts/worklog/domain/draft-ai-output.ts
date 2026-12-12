@@ -71,7 +71,7 @@ function operationOf(v: unknown): DraftOperation | null {
   if (!isRecord(v) || !("entryId" in v) || !("entry" in v)) return null;
   const { op, entryId } = v;
   if (op === "add") {
-    if (entryId !== null && typeof entryId !== "number") return null;
+    if (entryId !== null) return null; // `add` luôn `entryId: null` (schema); có id → AI nhầm thao tác, bỏ cả lượt
     const entry = entryOf(v.entry);
     return entry === null ? null : { op, entry };
   }

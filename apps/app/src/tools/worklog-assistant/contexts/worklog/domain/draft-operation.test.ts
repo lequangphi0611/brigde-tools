@@ -100,6 +100,20 @@ describe("applyDraftOperations (095 AC-11)", () => {
     expect(applyDraftOperations([], new Set(), [...ops30, add(input(YESTERDAY, null, 1, "x"))], ctx)).toEqual({ ok: false, error: "too_many_operations", max: 30 });
   });
 
+  it("update giữ ticket → giữ nguồn cũ (ticket người dùng gõ đã trôi khỏi 6 tin gần nhất không thành outside); outside thì tính lại; đổi ticket thì tính lại", () => {
+    const noMention: ApplyDraftContext = { ...ctx, userTexts: ["sửa lại giờ dòng đó thành 45 phút"] };
+    const typed = entry(1, TODAY, 0, { logTicket: "QQ-5", ticketSource: "user" });
+    const kept = applyDraftOperations([typed], new Set([1]), [update(1, input(TODAY, "qq-5", 45, "Dòng 1"))], noMention);
+    expect(kept.ok && kept.touched[0]!.entry.ticketSource).toBe("user");
+    const wasOutside = entry(1, TODAY, 0, { logTicket: "XY-9", ticketSource: "outside" });
+    const upgraded = applyDraftOperations([wasOutside], new Set([1]), [update(1, input(TODAY, "XY-9", 45, "Dòng 1"))], ctx);
+    expect(upgraded.ok && upgraded.touched[0]!.entry.ticketSource).toBe("user");
+    const changed = applyDraftOperations([typed], new Set([1]), [update(1, input(TODAY, "ZZ-1", 45, "Dòng 1"))], noMention);
+    expect(changed.ok && changed.touched[0]!.entry.ticketSource).toBe("outside");
+    const cleared = applyDraftOperations([typed], new Set([1]), [update(1, input(TODAY, null, 45, "Dòng 1"))], noMention);
+    expect(cleared.ok && cleared.touched[0]!.entry.ticketSource).toBeNull();
+  });
+
   it("sửa bằng AI lần sau ghi đè aiOrigin bằng bản AI mới", () => {
     const old = entry(1, TODAY, 0, { aiOrigin: { ...ORIGIN, userText: "cũ", aiEntry: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Dòng 1" } } });
     const r = applyDraftOperations([old], new Set([1]), [update(1, input(TODAY, "SM-1", 45, "Dòng 1"))], ctx);

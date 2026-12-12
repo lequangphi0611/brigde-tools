@@ -8,6 +8,7 @@ import {
   type DraftEntry,
   type DraftEntryFields,
   type DraftEntryIssueCode,
+  type TicketSource,
 } from "./worklog-draft.ts";
 
 /** Số thao tác tối đa của một lượt (095 D-3, Câu hỏi 5). */
@@ -112,13 +113,14 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
     if (!parsed.ok) return { ok: false, error: "invalid_entry", index, code: parsed.issues[0]!.code };
     const value = parsed.value;
     const aiOrigin: AiOrigin = { ...ctx.origin, aiEntry: { date, ...value } };
-    const ticketSource = ticketSourceOf(value.logTicket, ctx);
+    const fresh = ticketSourceOf(value.logTicket, ctx);
     if (op.op === "add") {
       tempId -= 1;
-      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource, aiOrigin });
+      state.set(tempId, { id: tempId, date, position: nextPosition(date), ...value, ticketSource: fresh, aiOrigin });
       touch(tempId, date);
     } else {
       const before = state.get(op.entryId)!;
+      const ticketSource = aiUpdateTicketSourceOf(value.logTicket, before, fresh);
       const position = before.date === date ? before.position : nextPosition(date);
       state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin });
       touch(op.entryId, before.date);
@@ -140,4 +142,14 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
   // Mọi lượt thành công có ≥ 1 thao tác (lượt rỗng được application coi như `clarify`), nên `focusDate` luôn có.
   if (focusDate === null) throw new Error("applyDraftOperations cần ít nhất một thao tác");
   return { ok: true, touchedDates: dates, touched, days, focusDate };
+}
+
+/**
+ * Nguồn ticket của dòng AI `update` (095 D-2): ticket không đổi → giữ nguồn cũ (như `manualTicketSourceOf`), để ticket người dùng gõ từ
+ * tin đã trôi khỏi 6 tin gần nhất (hoặc tự gõ trên bảng) không bị đổi thành `outside`; riêng nguồn cũ `outside` thì lấy nguồn tính lại
+ * (người dùng vừa gõ khoá đó, hoặc bộ rule mới có nó). Ticket đổi → nguồn tính lại. Thuần.
+ */
+function aiUpdateTicketSourceOf(ticket: string | null, before: DraftEntry, fresh: TicketSource | null): TicketSource | null {
+  if (ticket === null || before.logTicket !== ticket || before.ticketSource === null || before.ticketSource === "outside") return fresh;
+  return before.ticketSource;
 }

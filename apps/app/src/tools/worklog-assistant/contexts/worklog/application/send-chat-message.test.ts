@@ -235,6 +235,23 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(messageCount()).toBe(0);
   });
 
+  it("nháp quá trần prompt: bỏ ngày cũ nhất, AI không sửa được dòng đã bỏ; chỉ ngày của bảng mà vẫn quá → ai_failed failed, không gọi AI", async () => {
+    const long = "x".repeat(990);
+    const [oldId] = seed(D("2026-12-01"), Array.from({ length: 30 }, () => ({ description: long })));
+    for (const d of ["2026-12-05", "2026-12-08", "2026-12-11"]) seed(D(d), Array.from({ length: 30 }, () => ({ description: long })));
+    ai.steps.push(ops([{ op: "delete", entryId: oldId, entry: null }]));
+    expect(await useCase.send(MAI, { text: "bỏ dòng 1/12", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "ai_failed", reason: "bad_output" });
+    const sent = JSON.parse(ai.requests.at(-1)!.content) as { drafts: { date: string }[] };
+    expect([...new Set(sent.drafts.map((d) => d.date))]).toEqual(["2026-12-05", "2026-12-08", "2026-12-11"]);
+
+    seed(D("2026-12-10"), Array.from({ length: 30 }, () => ({ description: "y".repeat(4000) })));
+    const calls = ai.requests.length;
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-10" })).toEqual({ ok: false, error: "ai_failed", reason: "failed" });
+    expect(ai.requests).toHaveLength(calls);
+    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 failed=drafts_too_large ms=0");
+    expect(messageCount()).toBe(0);
+  });
+
   it("thêm vào ngày ngoài cửa sổ 31 ngày: đọc mới ngày đó, thêm cuối ngày", async () => {
     seed(D("2026-11-01"), [{ description: "cũ" }], 4);
     ai.steps.push(ops([{ op: "add", entryId: null, entry: entry("2026-11-01") }]));
