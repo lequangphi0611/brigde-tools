@@ -17,6 +17,25 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
   [SESSION_TOPIC]: [["app", "session"]],
 };
 
+/**
+ * Query mà tín hiệu tới lúc nó **đang tải** không được gộp vào lần tải đó (092): lần tải đang chạy có thể đã được server trả lời
+ * trước thay đổi (vd `GET /reminder` trả `counting` rồi lần đếm nền xong ngay sau, hoặc tín hiệu ghi nhận trước khi luồng mở), mà
+ * TanStack gộp `invalidateQueries` vào lần tải đang chạy (kể cả `cancelRefetch: true` khi query chưa có dữ liệu) và lần tải đó xoá
+ * cờ "cũ" khi xong → mất tín hiệu tới lần poll sau. Với các query này, controller tải lại **thêm một lần sau khi** lần đang chạy xong.
+ * Chỉ dành cho query rẻ (đọc bộ nhớ server); query đọc hệ ngoài không vào đây.
+ */
+const REREAD_AFTER_IN_FLIGHT: readonly QueryKey[] = [["worklog-assistant", "reminder"]];
+
+/** `queryKey` thuộc nhóm "tải lại thêm một lần sau lần đang chạy" (so tiền tố như `invalidateQueries`). */
+export function rereadsAfterInFlight(queryKey: readonly unknown[]): boolean {
+  return REREAD_AFTER_IN_FLIGHT.some((k) => k.every((part, i) => queryKey[i] === part));
+}
+
+/** Các query key của nhóm "tải lại thêm một lần sau lần đang chạy". */
+export function rereadAfterInFlightKeys(): readonly QueryKey[] {
+  return REREAD_AFTER_IN_FLIGHT;
+}
+
 /** Hợp (không trùng, giữ thứ tự gặp đầu tiên) các query key của một tập chủ đề. */
 export function queryKeysForTopics(topics: readonly string[]): QueryKey[] {
   const seen = new Set<string>();
