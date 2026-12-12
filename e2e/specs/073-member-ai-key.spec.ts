@@ -8,7 +8,8 @@ type Playwright = PlaywrightWorkerArgs["playwright"];
 const T10 = { timeout: 10_000 };
 const ACCOUNT = "/api/account/ai-key";
 const ADMIN_AI = "/api/admin/ai-settings";
-const ACCOUNT_URL = "/account";
+const ACCOUNT_URL = "/account/ai-key";
+const ACCOUNT_INFO_URL = "/account";
 const ADMIN = "fake-user";
 const MEM1 = "mem1";
 const MEM2 = "mem2";
@@ -30,6 +31,9 @@ const PAGE_SECRETS = [...SECRETS, URL_MASKED, FINGERPRINT];
 
 // ---- Copy chính xác (spec 073, mục UI) ----
 const BLOCK_TITLE = "Key AI của bạn";
+const NAV_LABEL = "Mục tài khoản";
+const NAV_INFO = "Thông tin";
+const NAV_AI_KEY = "Key AI";
 const INTRO_OWN = "Đây là key của riêng bạn; LiteLLM tính chi tiêu vào key này. Không phải key của app.";
 const INTRO_USE = "Các tool AI của app dùng key này khi bạn gọi AI. Bản dịch của Issue Translator vẫn dùng key của app.";
 const LIMITATION_TITLE = "Giới hạn của việc mã hoá";
@@ -112,10 +116,30 @@ async function actAs(harness: Harness, context: BrowserContext, baseURL: string,
 const block = (page: Page) => page.getByTestId("account-ai-key-block");
 const tid = (page: Page, id: string) => page.getByTestId(`account-ai-key-${id}`);
 
+/** Mở trang riêng `/account/ai-key` (khu Tài khoản, mục "Key AI"). */
 async function openAccount(page: Page) {
   await page.goto(ACCOUNT_URL);
-  await expect(page.getByTestId("account-page")).toBeVisible(T10);
+  await expect(page.getByTestId("account-ai-key-page")).toBeVisible(T10);
   await expect(block(page)).toBeVisible(T10);
+}
+
+/** Thanh con của khu Tài khoản: hai mục theo thứ tự, đúng một mục mang `aria-current="page"`. */
+async function expectAccountNav(page: Page, current: "info" | "ai-key") {
+  const nav = page.getByTestId("account-nav");
+  await expect(nav).toBeVisible(T10);
+  // Đúng một landmark tên này (không trùng sidebar "Điều hướng").
+  await expect(page.getByRole("navigation", { name: NAV_LABEL, exact: true })).toHaveCount(1);
+  await expect(nav).toHaveAttribute("aria-label", NAV_LABEL);
+  const info = page.getByTestId("account-nav-info");
+  const aiKey = page.getByTestId("account-nav-ai-key");
+  await expect(info).toHaveText(NAV_INFO);
+  await expect(aiKey).toHaveText(NAV_AI_KEY);
+  await expect(nav.getByRole("link", { name: NAV_INFO, exact: true })).toHaveCount(1);
+  await expect(nav.getByRole("link", { name: NAV_AI_KEY, exact: true })).toHaveCount(1);
+  expect(await nav.getByRole("link").allInnerTexts(), "thứ tự mục thanh con").toEqual([NAV_INFO, NAV_AI_KEY]);
+  const [on, off] = current === "info" ? [info, aiKey] : [aiKey, info];
+  await expect(on).toHaveAttribute("aria-current", "page");
+  await expect(off).not.toHaveAttribute("aria-current", "page");
 }
 async function saveKey(page: Page, opts: { token?: string; model?: string; authHeader?: "bearer" | "x-api-key" }) {
   if (opts.token !== undefined) await tid(page, "token-input").fill(opts.token);
@@ -163,12 +187,6 @@ async function expectDescribedBy(el: Locator, target: Locator) {
   await expect(el).toHaveAttribute("aria-describedby", new RegExp(`(^|\\s)${escaped}(\\s|$)`));
 }
 
-/** `a` đứng trước `b` trong DOM. */
-async function expectBefore(a: Locator, b: Locator, label: string) {
-  const handle = await b.elementHandle();
-  expect(await a.evaluate((x, y) => !!(x.compareDocumentPosition(y as Node) & Node.DOCUMENT_POSITION_FOLLOWING), handle), label).toBe(true);
-}
-
 const waitForAccount = (page: Page, method: "PUT" | "DELETE") =>
   page.waitForResponse((r) => new URL(r.url()).pathname === ACCOUNT && r.request().method() === method);
 
@@ -194,10 +212,10 @@ test("AC-1 Người dùng chưa có key", async ({ page, context, baseURL, harne
   await expect(tid(page, "masked")).toHaveCount(0);
   await expect(tid(page, "delete")).toHaveCount(0);
 
-  // Khối nằm giữa "Thông tin" và "Đổi mật khẩu"; hai khối cũ vẫn còn.
-  await expect(page.getByTestId("account-username")).toHaveText(MEM1);
-  await expectBefore(page.getByTestId("account-username"), block(page), "khối key sau Thông tin");
-  await expectBefore(block(page), page.getByTestId("account-current-password"), "khối key trước Đổi mật khẩu");
+  // Trang riêng trong khu Tài khoản: khối nằm trong account-ai-key-page; thanh con "Key AI" là mục hiện tại.
+  await expect(page).toHaveURL(/\/account\/ai-key$/);
+  await expect(page.getByTestId("account-ai-key-page").getByTestId("account-ai-key-block")).toBeVisible();
+  await expectAccountNav(page, "ai-key");
 
   const tokenInput = tid(page, "token-input");
   await expect(tokenInput).toHaveAttribute("type", "password");
@@ -585,7 +603,7 @@ test("AC-11 Key cá nhân và key của app độc lập, kể cả với admin"
   expect(provider.status(), "radio provider = anthropic-api").toBe(200);
   const appKeyBefore = (await adminAiSettings(page.request)).appKey;
 
-  // Admin lưu key cá nhân trên /account của mình.
+  // Admin lưu key cá nhân trên /account/ai-key của mình.
   await openAccount(page);
   await expectState(page, "not_set");
   await expect(tid(page, "intro")).toContainText(INTRO_OWN);
@@ -771,3 +789,56 @@ async function memberId(adminApi: APIRequestContext, username: string): Promise<
   expect(found, `member ${username}`).toBeTruthy();
   return found!.id;
 }
+
+test("AC-19 Khu Tài khoản: mỗi trang một việc, đi lại bằng thanh con", async ({ page, context, baseURL, harness }) => {
+  await createMember(harness, MEM1);
+  await actAs(harness, context, baseURL!, MEM1);
+  const sidebarAccount = page.getByTestId("sidebar-account");
+  const passwordForm = page.getByTestId("account-current-password");
+
+  // Sidebar "Tài khoản" → /account: nội dung 029, không có khối key.
+  await page.goto("/");
+  await expect(sidebarAccount).toBeVisible(T10);
+  await sidebarAccount.click();
+  await expect(page).toHaveURL(/\/account$/, T10);
+  await expect(page.getByTestId("account-page")).toBeVisible(T10);
+  await expect(page.getByTestId("account-username")).toHaveText(MEM1, T10);
+  await expect(passwordForm).toBeVisible();
+  await expect(block(page)).toHaveCount(0);
+  await expect(page.getByTestId("account-ai-key-page")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: BLOCK_TITLE, exact: true })).toHaveCount(0);
+  await expectAccountNav(page, "info");
+  await expect(sidebarAccount).toHaveAttribute("aria-current", "page");
+
+  // Thanh con "Key AI" → /account/ai-key: chỉ khối key, không có form đổi mật khẩu.
+  await page.getByTestId("account-nav-ai-key").click();
+  await expect(page).toHaveURL(/\/account\/ai-key$/, T10);
+  await expect(page.getByTestId("account-ai-key-page")).toBeVisible(T10);
+  await expect(block(page)).toBeVisible(T10);
+  await expect(page.getByRole("heading", { level: 2, name: BLOCK_TITLE, exact: true })).toBeVisible();
+  await expect(passwordForm).toHaveCount(0);
+  await expect(page.getByTestId("account-page")).toHaveCount(0);
+  await expect(page.getByTestId("account-username")).toHaveCount(0);
+  await expectAccountNav(page, "ai-key");
+  await expect(sidebarAccount).toHaveAttribute("aria-current", "page");
+
+  // Thanh con "Thông tin" → về /account.
+  await page.getByTestId("account-nav-info").click();
+  await expect(page).toHaveURL(/\/account$/, T10);
+  expect(new URL(page.url()).pathname).toBe(ACCOUNT_INFO_URL);
+  await expect(page.getByTestId("account-page")).toBeVisible(T10);
+  await expect(passwordForm).toBeVisible(T10);
+  await expect(block(page)).toHaveCount(0);
+  await expectAccountNav(page, "info");
+
+  // Deep link: tải thẳng /account/ai-key rồi tải lại, không bị chuyển hướng.
+  await page.goto(ACCOUNT_URL);
+  await expect(page.getByTestId("account-ai-key-page")).toBeVisible(T10);
+  await page.reload();
+  await expect(page).toHaveURL(/\/account\/ai-key$/, T10);
+  await expect(page.getByTestId("account-ai-key-page")).toBeVisible(T10);
+  await expect(block(page)).toBeVisible(T10);
+  await expectAccountNav(page, "ai-key");
+  await expect(sidebarAccount).toHaveAttribute("aria-current", "page");
+  expect(new URL(page.url()).pathname).toBe(ACCOUNT_URL);
+});
