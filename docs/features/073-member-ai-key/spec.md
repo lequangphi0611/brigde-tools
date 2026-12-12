@@ -280,7 +280,117 @@ Scenario: AC-18 Bảng kiểm Windows (tay, máy công ty, LiteLLM thật)
 - ADR cần viết: **không** (lưu trữ, niêm phong, khoá chủ đã ở ADR-0040; 073 không thêm quyết định khó đảo ngược). Quy tắc dùng key cá nhân trong pool (đồng ý góp key, chủ key trên job) thuộc ADR của 075/076 (epic 11.10 mục 5).
 
 ## UI (nếu có)
-_(Chờ bước design. Yêu cầu ở D-9.)_
+_(Chờ GATE 2. Designer 2026-12-12.)_
+
+- **Canvas:** https://claude.ai/artifact/FTKvaUb8vqTzmhzJov8Jxb (mới, "073 Key AI cá nhân"; design system "GH Issue Translator", đã cài `ds/gh-issue-translator/tokens.json`; artboard `<url>#artboard-<tên>`; `bt.css` = canvas 094 + một khối "073" mô phỏng `AccountPage.module.css`, `UserBlock.module.css`, `AiSettingsBlock.module.css`).
+- **Artboard (10):** Main (đã lưu, kiểm thử ok, AC-2/AC-7) · NoKey (chưa có key, AC-1) · Reentry (cần nhập lại, AC-12) · BaseUrlUnset (admin chưa đặt base URL, AC-9) · CheckResults (mọi kết quả Kiểm thử: đang chạy, ok, model không có, 5 mã HTTP, bad_response, 8 lý do unreachable, app_error, 4 mã chặn) · FormStates (lỗi lưu, đang lưu, Lấy danh sách model: gợi ý, hơn 500, rỗng, chặn, thất bại) · OtherStates (hộp xác nhận xoá, lỗi xoá, đang tải, lỗi tải, base URL cần nhập lại) · Narrow720 · Dark · DarkParts.
+- **Đọc code ngày 2026-12-12:** `/account` vẫn đúng như mục Hiện trạng (029: hai section, chưa đổi từ 087–094); copy/logic 068 ở `admin/ai-settings/ai-settings-copy.ts`, `ai-settings-logic.ts`, `AppKeyBlock.tsx`, `ConnectionCheckBlock.tsx`, `DeleteKeyConfirm.tsx`. Copy và testid của 068 không đổi.
+
+### Bố cục
+- **Vị trí (Câu hỏi 10 mặc định):** `section` thứ hai của `.body` trang `/account`, giữa "Thông tin" và "Đổi mật khẩu". Cùng kiểu với hai section kia: `section aria-labelledby` + `h2.t-title-section`, cột `gap` `--space-3`, **không** viền thẻ (khác 068 dùng `.block` có viền). `.body` giữ `max-width: var(--measure)`, `gap` `--space-8`. Không thêm mục sidebar; `sidebar-account` sáng như cũ.
+- **Thứ tự trong khối** (`account-ai-key-block`, `data-state` = trạng thái key khi đã tải):
+  1. Hàng đầu (`.head`: flex, `gap` `--space-2`, `wrap`): h2 "Key AI của bạn" · `StatusBadge` (`account-ai-key-state`, `data-state`; tone `neutral`/`ok`/`warning` như `stateTone` của 068) · khi có key: `Button secondary` "Xoá key" (`account-ai-key-delete`) đẩy phải (`margin-left: auto`). Không có điều kiện vô hiệu (không `provider_in_use`).
+  2. Câu phân biệt + câu dùng vào đâu (`account-ai-key-intro`: hai `p.t-meta` `--ink-muted`). Chỗ cho link hướng dẫn lấy key của 074 nằm ngay sau, chưa vẽ.
+  3. Khi `needs_reentry`: `Notice warning role="note"` (`account-ai-key-reentry`).
+  4. Khi `appBaseUrl` ≠ `set`: `Notice warning role="note"` (`account-ai-key-base-url-note`, `data-state` = `not_set` | `needs_reentry`, có `id`). Đây là lý do chung: nút "Lấy danh sách model" và "Kiểm thử" `disabled` + `aria-describedby` trỏ vào nó. Không bao giờ có URL, host, dấu vân.
+  5. Khi có key: `dl` dạng `facts` của trang Tài khoản (`dt.t-label` muted, `gap` `--space-2` `--space-6`): Key (dạng che `mono`, `account-ai-key-masked`; `needs_reentry` nối " · không giải mã được, cần nhập lại" màu `--status-warning`) · Model (`mono`, `account-ai-key-model`) · Kiểu header (`account-ai-key-auth-header`, `data-value`) · Cập nhật (`formatTime(updatedAt)`).
+  6. `Notice` mặc định `role="note"` (`account-ai-key-limitation`): giới hạn bảo mật, luôn hiện (khi đã tải).
+  7. Form (`account-ai-key-form`, `noValidate`, tối đa 560px, cột `gap` `--space-4`): giống hệt form của `AppKeyBlock` 068 (cùng CSS `AiSettingsBlock.module.css`: `.field`, `.row`, `.input.mono`, `.suggestions`, `.radios`): ô token `type="password"` `autocomplete="off"` `spellCheck=false`, luôn trống, xoá sau khi lưu (`account-ai-key-token-input`) + gợi ý theo trạng thái · ô model + `Button secondary` "Lấy danh sách model" cùng hàng (`account-ai-key-model-input`, `account-ai-key-fetch-models`) + gợi ý + dòng kết quả (`account-ai-key-models-message`, `data-result`, `data-tone`) + danh sách gợi ý (`account-ai-key-model-suggestions`, mỗi mục `button` `data-model`, `aria-pressed`, dấu ✓) · `fieldset` radio kiểu header (`account-ai-key-auth-header-bearer` / `-x-api-key`) + gợi ý · dòng lỗi `p.t-meta` `--status-failed` `role="alert"` (`account-ai-key-error`, `data-error`) · `Button primary` "Lưu key" (`account-ai-key-save`).
+  8. Phần Kiểm thử (`div role="group"` `aria-labelledby` h3; kẻ trên 1px `--border-subtle`, padding-top `--space-4`): h3 `t-body-strong` "Kiểm thử key" · mô tả `t-meta` muted · `Button secondary` "Kiểm thử" (`account-ai-key-check-run`; khác 068 dùng primary, vì khối đã có nút chính "Lưu key") + "Tối đa 15 giây." khi chạy · `Notice role="status"` kết quả (`account-ai-key-check-result`, `data-result`, `data-status`, `data-reason`, `data-model-listed`), tone theo `checkResultView` của 068.
+- **Luật trạng thái:**
+  - Query riêng `GET /api/account/ai-key` (khoá query riêng, `refetchOnWindowFocus` như 068); query phiên không đổi. Đang tải: chỉ hàng đầu không badge + câu phân biệt + `account-ai-key-loading`. Lỗi tải: `Notice error role="alert"` (`account-ai-key-load-error`) + "Thử lại" (`account-ai-key-retry`). Section "Thông tin" và "Đổi mật khẩu" không bị ảnh hưởng.
+  - Form dựng lại theo chữ ký key (như `keySignature` của 068): lưu/xoá xong → token trống, model + kiểu header theo giá trị mới, lỗi và gợi ý cũ bỏ. Kết quả Kiểm thử bỏ khi chữ ký key hoặc `appBaseUrl` đổi. Mặc định form: model + kiểu header đang lưu (`needs_reentry` cũng giữ), chưa có key thì trống + Bearer. Thân PUT: ô token trống → bỏ trường `token` (`appKeyBody`).
+  - "Lấy danh sách model": ô token có chữ → `POST …/check { token, authHeader }`, trống → `{}` (key đã lưu). Vô hiệu chỉ khi đang lấy hoặc `appBaseUrl` ≠ `set`; chưa có key + ô trống vẫn bấm được, server trả `key_not_set` → dòng cảnh báo. Gõ token hay đổi kiểu header thì bỏ gợi ý cũ (như 068).
+  - "Kiểm thử": luôn `POST …/check {}` (key đã lưu). Vô hiệu khi: `appBaseUrl` ≠ `set` (lý do là Notice ở mục 4, không hiện kết quả), hoặc key `not_set` / `needs_reentry` (hiện sẵn kết quả chặn `key_not_set` / `key_needs_reentry` dưới nút, như 068), hoặc đang chạy. Server vẫn trả mã chặn (cấu hình đổi giữa chừng) thì hiện kết quả chặn tương ứng.
+  - Xoá: hộp `Dialog` (`account-ai-key-delete-dialog`, mẫu `DeleteKeyConfirm`): focus đầu ở "Huỷ", Escape/Huỷ đóng và trả focus về "Xoá key"; xác nhận → `DELETE {}`; 200 → đóng, khối về "Chưa có", focus về h2 của khối (nút Xoá đã mất). Lỗi → dòng `account-ai-key-delete-error` trong hộp.
+  - Lưu: đang lưu thì nút "Đang lưu…" `disabled aria-busy`; lỗi → focus ô liên quan (`invalid_token`/`token_required` → ô token, `invalid_model` → ô model), ô `aria-invalid`, `aria-describedby` thêm id dòng lỗi.
+  - Admin: `/account` của admin có cùng khối, cùng copy (câu "Không phải key của app" là đủ phân biệt với `/admin/ai-settings`).
+- **720px** (Narrow720): sidebar hẹp sẵn có (029/049); khối không đổi bố cục (hàng ô model + nút chỉ xếp dọc dưới 600px theo CSS 068; `facts` một cột dưới 600px).
+- **Theme tối:** chỉ token (Dark, DarkParts). Cặp màu dùng lại 068/089 (`--status-warning` trên `--status-warning-bg`, `--ai` trên `--ai-soft` ở gợi ý đang chọn), đều ≥ 4.5:1 theo giá trị token (ước, chưa đo bằng công cụ).
+
+### Copy chính xác
+Cột "Nguồn": **chung 068** = chuỗi đã có trong `ai-settings-copy.ts`, tách sang file copy dùng chung và cả hai nơi đọc cùng một hằng (068 không đổi chữ nào); **riêng 073** = chuỗi mới, đặt trong copy của `identity/`.
+
+| Chỗ | Copy | Nguồn |
+|---|---|---|
+| Tiêu đề khối | "Key AI của bạn" | riêng 073 |
+| Badge trạng thái | "Chưa có" · "Đã lưu" · "Cần nhập lại" | chung 068 (`key.states`) |
+| Câu phân biệt (`account-ai-key-intro`, câu 1) | "Đây là key của riêng bạn; LiteLLM tính chi tiêu vào key này. Không phải key của app." | riêng 073 (D-9) |
+| Câu dùng vào đâu (câu 2) | "Các tool AI của app dùng key này khi bạn gọi AI. Bản dịch của Issue Translator vẫn dùng key của app." | riêng 073 (D-9) |
+| Notice cần nhập lại | tiêu đề "Cần nhập lại key" · thân "App không giải mã được key đã lưu vì khoá chủ đã mất hoặc không khớp. Dán lại key ở ô bên dưới rồi lưu; model và kiểu header giữ nguyên. Kiểm thử chỉ chạy lại sau khi nhập lại." | riêng 073 (tiêu đề trùng chữ `reentryTitleKey` 068) |
+| Notice base URL `not_set` | "Admin chưa đặt địa chỉ LiteLLM của app; liên hệ admin. Bạn vẫn lưu được key, nhưng chưa kiểm thử hay lấy danh sách model được." | riêng 073 |
+| Notice base URL `needs_reentry` | "Admin cần nhập lại địa chỉ LiteLLM của app; liên hệ admin. Bạn vẫn lưu được key, nhưng chưa kiểm thử hay lấy danh sách model được." | riêng 073 |
+| Notice giới hạn | tiêu đề "Giới hạn của việc mã hoá" · thân "Key được mã hoá khi lưu và chỉ hiện lại ở dạng che. Nhưng server phải giải mã được key để gọi LiteLLM, nên người kiểm soát máy chủ của app vẫn lấy được key. Mã hoá khi lưu cũng không bảo vệ key lúc gửi qua HTTP trong mạng LAN." | riêng 073 (tiêu đề trùng chữ 068) |
+| Nhãn facts | "Key" · "Model" · "Kiểu header" · "Cập nhật" · đuôi " · không giải mã được, cần nhập lại" · giá trị "Bearer" / "x-api-key" | chung 068 |
+| Nhãn ô token | "Key" / "Key mới" / "Nhập lại key" (chưa có / đã lưu / cần nhập lại) | chung 068 |
+| Gợi ý ô token | "Dán virtual key LiteLLM (thường bắt đầu bằng sk-). Sau khi lưu, ô được xoá trống." / "Để trống để giữ key đang lưu, chỉ đổi model hoặc kiểu header." / "Key đã lưu không giải mã được nữa, cần dán lại key." | chung 068 |
+| Ô model | nhãn "Model" · placeholder "vd. claude-sonnet-4-5" · gợi ý "Gõ tên model hoặc alias của key. “Lấy danh sách model” dùng key đang nhập ở trên, nếu trống thì dùng key đã lưu." · nút "Lấy danh sách model" / "Đang lấy…" · nhãn danh sách "Model LiteLLM trả về" | chung 068 |
+| Kiểu header | legend "Kiểu header xác thực" · "Bearer (Authorization)" · "x-api-key" · gợi ý "Mặc định Bearer. Chỉ đổi khi LiteLLM của bạn yêu cầu x-api-key." | chung 068 |
+| Nút | "Lưu key" / "Đang lưu…" · "Xoá key" | chung 068 |
+| Đang tải / lỗi tải | "Đang tải key AI…" · tiêu đề "Không tải được key AI" · thân "Kiểm tra app còn chạy rồi thử lại." · nút "Thử lại" | riêng 073 (thân + nút trùng chữ 068) |
+| Lỗi lưu `invalid_token` | "Key không hợp lệ: cần 8–512 ký tự ASCII in được, không có khoảng trắng." | chung 068 |
+| Lỗi lưu `invalid_model` | "Nhập model (1–200 ký tự, không có ký tự điều khiển)." | chung 068 |
+| Lỗi lưu `token_required` | chưa có key: "Nhập key để lưu." · cần nhập lại: "Key cần nhập lại: dán key rồi lưu." | chung 068 |
+| Lỗi lưu `secret_store_unavailable` | "Không ghi được kho bí mật của app (đĩa hoặc quyền thư mục). Thử lại; nếu vẫn lỗi, báo admin." | riêng 073 (068 bảo xem log, người dùng không xem được) |
+| Lỗi lưu khác (`invalid_input`, mạng, 5xx lạ; `data-error` = mã hoặc `network`) | "Không lưu được key, hãy thử lại." | chung 068 |
+| Hộp xoá | tiêu đề "Xoá key của bạn?" · thân "Sau khi xoá, các tool AI của app không gọi được LiteLLM bằng key của bạn nữa cho tới khi bạn lưu key mới. Key của app không bị ảnh hưởng. Không hoàn tác được: muốn dùng lại phải dán lại key." · "Xoá key" · "Huỷ" · lỗi "Không xoá được key, hãy thử lại." | riêng 073 (hai nút trùng chữ 068) |
+| Phần Kiểm thử | h3 "Kiểm thử key" · mô tả "Gọi danh sách model của LiteLLM (GET /v1/models) bằng key đã lưu của bạn. Không tốn token, không lưu kết quả." · "Kiểm thử" / "Đang kiểm thử…" · "Tối đa 15 giây." | riêng 073: h3, mô tả · chung 068: nút, đang chạy, ghi chú |
+| Kết quả `ok` | tiêu đề "Kết nối được" · "LiteLLM trả về {count} model, có model của key ({model})." hoặc "LiteLLM trả về {count} model." · dòng cuối "Kiểm thử lúc HH:mm." · count > 500: "hơn 500" | chung 068 |
+| Kết quả `ok`, `modelListed=false` (tone warning) | tiêu đề "Kết nối được, nhưng model của key không có trong danh sách" · "LiteLLM trả về {count} model, không có {model}. Lần gọi model có thể bị từ chối (403): kiểm tra tên model ở ô Model bên trên." · 0 model: "LiteLLM không trả về model nào cho key này. Lần gọi model có thể bị từ chối (403): kiểm tra quyền của key với người quản lý LiteLLM." | tiêu đề, câu 0 model: chung 068 · câu có {model}: riêng 073 |
+| `key_rejected` | tiêu đề "Key bị từ chối (401)" · "LiteLLM không nhận key này. Kiểm tra key còn hạn và đúng, rồi dán lại key và lưu." | tiêu đề chung 068 · thân riêng 073 |
+| `access_denied` | tiêu đề "Không có quyền (403)" · "LiteLLM nhận key nhưng không cho xem danh sách model. Hỏi người quản lý LiteLLM về quyền của key." | chung 068 |
+| `not_found` | tiêu đề "Không tìm thấy API của LiteLLM ({status})" · "Địa chỉ LiteLLM của app có thể sai đường dẫn. Báo admin." | tiêu đề chung 068 · thân riêng 073 |
+| `rate_limited` | tiêu đề "LiteLLM đang giới hạn tần suất (429)" · "Đợi một lúc rồi kiểm thử lại." | chung 068 |
+| `gateway_error` | tiêu đề "LiteLLM trả lỗi (HTTP {status})" · "Lỗi phía LiteLLM hoặc proxy. Thử lại sau; nếu vẫn lỗi, báo người quản lý LiteLLM." | chung 068 |
+| `bad_response` | tiêu đề "Địa chỉ không trả về danh sách model của LiteLLM" · "Có phản hồi nhưng sai dạng, có thể bị chuyển hướng sang trang đăng nhập hoặc proxy. Báo admin kiểm tra địa chỉ LiteLLM của app." | tiêu đề chung 068 · thân riêng 073 |
+| `unreachable` · `tls_untrusted` | tiêu đề "Không kết nối được tới LiteLLM" · "Máy chạy app không tin chứng chỉ TLS của LiteLLM (thường do CA nội bộ của công ty). Báo admin." | tiêu đề chung 068 · thân riêng 073 (không có dòng "Chi tiết: pnpm -s litellm-check") |
+| `unreachable` · `tls_hostname` | tiêu đề "Không kết nối được tới LiteLLM" · "Tên máy trong chứng chỉ TLS không khớp với địa chỉ LiteLLM của app. Báo admin." | tiêu đề chung 068 · thân riêng 073 (không có dòng "Chi tiết: pnpm -s litellm-check") |
+| `unreachable` · `tls_expired` | tiêu đề "Không kết nối được tới LiteLLM" · "Chứng chỉ TLS của LiteLLM đã hết hạn hoặc chưa có hiệu lực. Báo admin." | tiêu đề chung 068 · thân riêng 073 (không có dòng "Chi tiết: pnpm -s litellm-check") |
+| `unreachable` · `dns` | tiêu đề "Không kết nối được tới LiteLLM" · "Máy chạy app không tìm thấy tên máy của LiteLLM. Báo admin." | tiêu đề chung 068 · thân riêng 073 (không có dòng "Chi tiết: pnpm -s litellm-check") |
+| `unreachable` · `refused` | tiêu đề "Không kết nối được tới LiteLLM" · "LiteLLM từ chối kết nối từ máy chạy app. Báo admin." | tiêu đề chung 068 · thân riêng 073 (không có dòng "Chi tiết: pnpm -s litellm-check") |
+| `unreachable` · `reset` | tiêu đề "Không kết nối được tới LiteLLM" · "Kết nối từ máy chạy app bị ngắt giữa chừng, thường do proxy hoặc tường lửa. Báo admin." | tiêu đề chung 068 · thân riêng 073 (không có dòng "Chi tiết: pnpm -s litellm-check") |
+| `unreachable` · `timeout` | tiêu đề "Không kết nối được tới LiteLLM" · "Quá 15 giây không có phản hồi từ LiteLLM. Thử lại; nếu vẫn lỗi, báo admin." | tiêu đề chung 068 · thân riêng 073 (không có dòng "Chi tiết: pnpm -s litellm-check") |
+| `unreachable` · `network` | tiêu đề "Không kết nối được tới LiteLLM" · "Lỗi mạng không rõ loại giữa máy chạy app và LiteLLM. Báo admin." | tiêu đề chung 068 · thân riêng 073 (không có dòng "Chi tiết: pnpm -s litellm-check") |
+| `app_error` (mạng, 5xx lạ, `invalid_input`, `invalid_token` của nút Kiểm thử) | tiêu đề "Không kiểm thử được" · "App không phản hồi. Kiểm tra app còn chạy rồi thử lại." | chung 068 |
+| Kiểm thử chặn `base_url_not_set` | "Admin chưa đặt địa chỉ LiteLLM của app; liên hệ admin." | riêng 073 |
+| Kiểm thử chặn `base_url_needs_reentry` | "Admin cần nhập lại địa chỉ LiteLLM của app; liên hệ admin." | riêng 073 |
+| Kiểm thử chặn `key_not_set` | "Lưu key của bạn trước khi kiểm thử." | riêng 073 |
+| Kiểm thử chặn `key_needs_reentry` | "Key cần nhập lại trước khi kiểm thử." | riêng 073 |
+| Danh sách model ok | "LiteLLM trả về {n} model. Chọn một model hoặc gõ tên khác." · hơn 500: "LiteLLM trả về hơn 500 model; chỉ hiện 500 model đầu theo thứ tự chữ. Gõ tên nếu không thấy model cần dùng." · 0 model (warning): "LiteLLM không trả model nào cho key này. Gõ tên model rồi lưu." | chung 068 |
+| Danh sách model chặn `base_url_not_set` (warning) | "Admin chưa đặt địa chỉ LiteLLM của app; chưa lấy được danh sách model." | riêng 073 |
+| Danh sách model chặn `base_url_needs_reentry` (warning) | "Admin cần nhập lại địa chỉ LiteLLM của app; chưa lấy được danh sách model." | riêng 073 |
+| Danh sách model chặn `key_not_set` (warning) | "Nhập key ở ô trên để lấy danh sách model." | chung 068 |
+| Danh sách model chặn `key_needs_reentry` (warning) | "Key đã lưu cần nhập lại: dán key ở ô trên để lấy danh sách model." | chung 068 |
+| Danh sách model thất bại từ gateway | đậm "Không lấy được danh sách model: {tiêu đề kết quả, viết thường đầu câu}." + thân của kết quả đó ở bảng trên (bản 073) · `invalid_token`: câu lỗi `invalid_token` · app không phản hồi: "Không lấy được danh sách model: app không phản hồi. Thử lại." | khung chung 068 |
+
+### data-testid
+- **Theo D-9 (giữ nguyên tên):** `account-ai-key-block`, `account-ai-key-state` (`data-state`), `account-ai-key-masked`, `account-ai-key-model`, `account-ai-key-auth-header` (`data-value`), `account-ai-key-token-input`, `account-ai-key-model-input`, `account-ai-key-auth-header-bearer`, `account-ai-key-auth-header-x-api-key`, `account-ai-key-save`, `account-ai-key-error` (`data-error`), `account-ai-key-fetch-models`, `account-ai-key-model-suggestions`, `account-ai-key-models-message` (`data-result`), `account-ai-key-delete`, `account-ai-key-delete-dialog`, `account-ai-key-delete-confirm`, `account-ai-key-delete-cancel`, `account-ai-key-check-run`, `account-ai-key-check-result` (`data-result`, `data-status`, `data-reason`, `data-model-listed`), `account-ai-key-base-url-note` (`data-state`), `account-ai-key-reentry`, `account-ai-key-limitation`.
+- **Mới (đề xuất):** `account-ai-key-intro` (câu phân biệt, cho AC-1), `account-ai-key-form`, `account-ai-key-loading`, `account-ai-key-load-error`, `account-ai-key-retry`, `account-ai-key-delete-error` (`data-error`); thuộc tính thêm: `data-state` trên `account-ai-key-block`, `data-tone` trên `account-ai-key-models-message`, `data-model` + `aria-pressed` trên mỗi nút gợi ý (như 068).
+- **Giữ nguyên:** `account-page`, `account-username`, `account-role`, `account-password-*`, `account-current-password`, `account-new-password*`, `sidebar-account` (029/030); mọi `ai-*` của 068.
+
+### Làm rõ so với AC / spec (designer)
+1. Vị trí khối: giữa "Thông tin" và "Đổi mật khẩu" (Câu hỏi 10); khối là section không viền như trang, phần bên trong theo dáng 068. Facts dùng kiểu `dt.t-label` của trang Tài khoản, không kiểu `t-meta` của 068. — không đổi API.
+2. "Kiểm thử" luôn gửi `{}` (key đã lưu); token đang gõ chỉ dùng cho "Lấy danh sách model". Đúng D-9 ("Kiểm thử key đã lưu"), AC-7/AC-8 dùng key đã lưu. — không đổi API.
+3. `appBaseUrl` ≠ `set`: một Notice làm lý do chung cho hai nút (AC-9 "kèm lý do 'admin chưa đặt'": chuỗi "Admin chưa đặt địa chỉ LiteLLM của app; liên hệ admin."), không lặp kết quả chặn dưới nút Kiểm thử. Key `not_set`/`needs_reentry` thì hiện kết quả chặn dưới nút như 068 (AC-12 "nút Kiểm thử báo cần nhập lại"). — không đổi API.
+4. "Lấy danh sách model" không vô hiệu khi chưa có key (người dùng gõ token rồi bấm, AC-6); ô trống thì server trả `key_not_set` → dòng cảnh báo, gateway không bị gọi. — không đổi API.
+5. Nút "Kiểm thử" dùng `secondary` (068: `primary`) vì cùng khối với "Lưu key". — không đổi API.
+6. Tách copy dùng chung: `checkResultView`, `modelsMessageView`, `gatewayFailureCopy`, `blockedCheckView`, `keyErrorMessage` trong `ai-settings-logic.ts` đang đọc thẳng `copy` của 068; cần nhận bộ copy theo nơi dùng (chung + phần ghi đè của 073 cho `key_rejected`, `not_found`, `bad_response`, `unreachable/*`, câu model không có, mã chặn, `secret_store_unavailable`). 068 phải ra đúng chuỗi cũ (test 068 giữ xanh). — không đổi API.
+7. Copy riêng 073 bỏ mọi chỗ bảo người dùng sửa base URL, cấu hình CA/proxy, khởi động lại app hay xem log (người dùng không làm được), thay bằng "Báo admin". Bỏ dòng "Chi tiết: chạy pnpm -s litellm-check…". `gateway_error`, `access_denied`, `rate_limited` giữ câu 068 (lỗi phía LiteLLM, không phải cấu hình app). — không đổi API.
+8. Câu giới hạn bảo mật viết cho key cá nhân (không nhắc base URL), cùng ý 068 (D-9). — không đổi API.
+9. Xoá thành công: focus về h2 của khối (nút "Xoá key" đã mất); 068 trả focus về nút vì nút còn. — không đổi API.
+10. Lỗi tải khối là query riêng; không chặn hay ẩn section "Đổi mật khẩu" (D-9). — không đổi API.
+11. Hiện trạng spec khớp code hiện tại: `AccountPage.tsx` vẫn hai section (029), 087–094 không đổi `/account` hay copy/testid 068. Không có điểm lệch cần sửa spec. — không đổi API.
+
+### Thêm ngoài AC (đề xuất, chờ GATE 2)
+1. Câu thứ hai trong Notice base URL: "Bạn vẫn lưu được key, nhưng chưa kiểm thử hay lấy danh sách model được." (nói rõ Câu hỏi 8).
+2. Notice cần nhập lại có thân riêng (model và kiểu header giữ nguyên).
+3. Dòng "Cập nhật" trong facts (như 068).
+4. h3 "Kiểm thử key" + câu mô tả.
+5. Câu thân hộp xoá có "Key của app không bị ảnh hưởng."; dòng lỗi xoá `account-ai-key-delete-error`.
+6. Trạng thái đang tải / lỗi tải + nút Thử lại của khối.
+7. Testid mới ở mục data-testid; chỗ trống cho link 074 sau câu phân biệt.
+
+Token thiếu: không. Primitive mới: không (`Notice`, `StatusBadge`, `Button`, `Dialog` sẵn có; CSS form dùng lại `AiSettingsBlock.module.css` hoặc tách sang chỗ chung).
 
 ## Ngoài phạm vi
 - Trạng thái "hỏng" (401/403 khi job dùng key) và "tạm nghỉ" (429/hết budget, có thời hạn) → 078 (D-7, Câu hỏi 1).
