@@ -24,6 +24,8 @@ import { GetRuleSet } from "../contexts/logging-rules/application/get-rule-set.t
 import { ListRuleSets } from "../contexts/logging-rules/application/list-rule-sets.ts";
 import { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "../contexts/logging-rules/application/manage-rule-sets.ts";
 import { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set.ts";
+import { ReviewInstruction } from "../contexts/logging-rules/application/review-instruction.ts";
+import type { InstructionReviewAiCall, InstructionReviewAiRequest } from "../contexts/logging-rules/application/instruction-review-ai.port.ts";
 import { SqliteRuleSetRepository } from "../contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
@@ -70,6 +72,8 @@ let actor: number;
 let signals: Array<{ topics: readonly string[]; userId?: number }>;
 /** (095) AI soạn nháp giả: trạng thái key + hàng đợi kết quả; đếm số lần gọi. */
 const draftAi = { status: "ready" as ReturnType<DraftAssistantAi["status"]>, steps: [] as DraftAiCall[], calls: 0 };
+/** (098) AI xem lại instruction giả: hàng đợi kết quả; ghi lại yêu cầu và signal. */
+const reviewAi = { steps: [] as InstructionReviewAiCall[], calls: [] as Array<{ userId: number; request: InstructionReviewAiRequest; signal: AbortSignal | undefined }> };
 /** (096) Cổng một lô dùng chung cho lô log, lưu nháp và chat (như composition root). */
 let gate: LogBatchGate;
 
@@ -111,6 +115,8 @@ function build(cipher?: SecretCipher) {
       return draftAi.steps.shift() ?? { ok: false, reason: "failed" };
     },
   };
+  reviewAi.steps = [];
+  reviewAi.calls = [];
   gate = new LogBatchGate();
   const logged = new SqliteLoggedWorklogRepository(fx.db);
   const api = createApiRouter(app);
@@ -138,6 +144,16 @@ function build(cipher?: SecretCipher) {
       renameRuleSet: new RenameRuleSet({ repository: ruleSets, unitOfWork }),
       activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork }),
       deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
+      reviewInstruction: new ReviewInstruction({
+        ai: {
+          review: async (userId, request, options) => {
+            reviewAi.calls.push({ userId, request, signal: options.signal });
+            return reviewAi.steps.shift() ?? { ok: false, reason: "failed" };
+          },
+        },
+        log,
+        elapsedMs: () => 0,
+      }),
       getDraftDay: new GetDraftDay({ drafts, unitOfWork, clock: fx.clock }),
       saveDraftDay: new SaveDraftDay({ drafts, rules: noRules, unitOfWork, clock: fx.clock, batchGate: gate }),
       getChat: new GetChat({ chats, unitOfWork, clock: fx.clock, ai, rules: noRules }),

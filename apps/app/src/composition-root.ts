@@ -87,6 +87,8 @@ import { GetRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/app
 import { ListRuleSets } from "./tools/worklog-assistant/contexts/logging-rules/application/list-rule-sets.ts";
 import { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/manage-rule-sets.ts";
 import { SaveRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/save-rule-set.ts";
+import { ReviewInstruction } from "./tools/worklog-assistant/contexts/logging-rules/application/review-instruction.ts";
+import type { InstructionReviewAi } from "./tools/worklog-assistant/contexts/logging-rules/application/instruction-review-ai.port.ts";
 import { SqliteRuleSetRepository } from "./tools/worklog-assistant/contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { ReminderAutoRefreshSwitch } from "./tools/worklog-assistant/test-harness/reminder-auto-refresh.ts";
 import { ReadRuleSetSnapshot } from "./tools/worklog-assistant/contexts/logging-rules/application/read-rule-set-snapshot.ts";
@@ -507,6 +509,8 @@ function wireWorklogAssistant(w: {
   onRefreshed?: () => void;
   /** (095) Gọi AI soạn nháp bằng key cá nhân: `draftAssistantAiOf` với provider thật hay `FakeAiProvider` theo kịch bản harness. */
   draftAi: DraftAssistantAi;
+  /** (098) Gọi AI xem lại instruction bằng key cá nhân: `instructionReviewAiOf` với provider thật riêng hay cùng `FakeAiProvider` của 095. */
+  instructionReviewAi: InstructionReviewAi;
 }): { api: WorklogAssistantApiDeps; shortDays: ShortDayTracker; logBatchGate: LogBatchGate } {
   const listAccounts = new ListAccounts({ accounts: w.accounts, sessions: w.sessions, clock: w.clock });
   const accountNames: AppAccountNames = {
@@ -570,6 +574,8 @@ function wireWorklogAssistant(w: {
     renameRuleSet: new RenameRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
+    // 098: xem lại instruction bằng AI, không trạng thái (không đọc/ghi bộ rule); dòng log `[worklog-ai] REVIEW` chỉ mã/số.
+    reviewInstruction: new ReviewInstruction({ ai: w.instructionReviewAi, log: w.log }),
     getDraftDay: new GetDraftDay({ drafts, unitOfWork: w.unitOfWork, clock: w.clock }),
     saveDraftDay: new SaveDraftDay({ drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, batchGate: logBatchGate }),
     getChat: new GetChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock, ai: w.draftAi, rules: activeRuleSet }),
@@ -618,10 +624,46 @@ export const DRAFT_AI_TIMEOUT_MS = 60_000;
 /** Tuỳ chọn provider `anthropic-api` của AI soạn nháp (095 D-7): một instance cho cả process. */
 export const DRAFT_AI_PROVIDER_OPTIONS: AnthropicApiProviderOptions = { defaultTimeoutMs: DRAFT_AI_TIMEOUT_MS, maxOutputTokens: 4096 };
 
+/** Hạn một lần gọi AI xem lại instruction (098 D-4, Câu hỏi 4). */
+export const INSTRUCTION_REVIEW_TIMEOUT_MS = 90_000;
+/**
+ * Tuỳ chọn provider `anthropic-api` của lần xem lại instruction (098 D-4, Câu hỏi 4): một instance riêng cho cả process, trần đầu ra lớn hơn
+ * AI soạn nháp (bản viết lại tối đa 4000 ký tự + tối đa 20 vấn đề × 500 ký tự).
+ */
+export const INSTRUCTION_REVIEW_PROVIDER_OPTIONS: AnthropicApiProviderOptions = { defaultTimeoutMs: INSTRUCTION_REVIEW_TIMEOUT_MS, maxOutputTokens: 8192 };
+
+type PersonalAiRequest = { readonly systemPrompt: string; readonly content: string; readonly outputSchema: object };
+type PersonalAiCall = { readonly ok: true; readonly output: unknown; readonly model: string | null } | { readonly ok: false; readonly reason: DraftAiFailureReason };
+
+/**
+ * Một lần gọi AI có cấu trúc bằng key AI cá nhân (công thức 073, dùng chung 095 và 098): `resolveForUser` → lý do key, hoặc một lần
+ * `provider.call` với credential cá nhân, hạn `timeoutMs`, signal của request. `AiCallFailure` → lý do (`process_failed`,
+ * `credential_unsupported` → `failed`); lỗi khác → `failed`. Không cache, không retry, không log: token chỉ đi vào provider.
+ */
+async function callWithPersonalKey(
+  w: { credentials: UserAiCredentialSource; provider: AiProvider },
+  userId: number,
+  request: PersonalAiRequest,
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+): Promise<PersonalAiCall> {
+  const r = w.credentials.resolveForUser(userId);
+  if (!r.ok) return { ok: false, reason: r.reason };
+  const { token, baseUrl, model, authHeader } = r.credential;
+  try {
+    const result = await w.provider.call(
+      { systemPrompt: request.systemPrompt, content: request.content, outputSchema: request.outputSchema, timeoutMs, credential: { token, baseUrl, model, authHeader } },
+      signal ? { signal } : {},
+    );
+    return { ok: true, output: result.output, model: result.model };
+  } catch (error) {
+    return { ok: false, reason: draftAiReasonOf(error) };
+  }
+}
+
 /**
  * Adapter `DraftAssistantAi` (095 D-7, công thức 073): `resolveForUser` → lý do key, hoặc một lần `provider.call` với credential cá nhân,
- * hạn 60 giây, signal của request. `AiCallFailure` → lý do (`process_failed`, `credential_unsupported` → `failed`); lỗi khác → `failed`.
- * Không cache, không retry, không log: token chỉ đi vào provider.
+ * hạn 60 giây, signal của request (`callWithPersonalKey`).
  */
 export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): DraftAssistantAi {
   return {
@@ -629,21 +671,16 @@ export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; pro
       const r = w.credentials.resolveForUser(userId);
       return r.ok ? "ready" : r.reason;
     },
-    draft: async (userId, request, options) => {
-      const r = w.credentials.resolveForUser(userId);
-      if (!r.ok) return { ok: false, reason: r.reason };
-      const { token, baseUrl, model, authHeader } = r.credential;
-      try {
-        const result = await w.provider.call(
-          { systemPrompt: request.systemPrompt, content: request.content, outputSchema: request.outputSchema, timeoutMs: DRAFT_AI_TIMEOUT_MS, credential: { token, baseUrl, model, authHeader } },
-          options.signal ? { signal: options.signal } : {},
-        );
-        return { ok: true, output: result.output, model: result.model };
-      } catch (error) {
-        return { ok: false, reason: draftAiReasonOf(error) };
-      }
-    },
+    draft: (userId, request, options) => callWithPersonalKey(w, userId, request, DRAFT_AI_TIMEOUT_MS, options.signal),
   };
+}
+
+/**
+ * Adapter `InstructionReviewAi` (098 D-4): cùng công thức với `draftAssistantAiOf` (`callWithPersonalKey`), hạn
+ * `INSTRUCTION_REVIEW_TIMEOUT_MS`. Không kiểm key trước (không có `status`).
+ */
+export function instructionReviewAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): InstructionReviewAi {
+  return { review: (userId, request, options) => callWithPersonalKey(w, userId, request, INSTRUCTION_REVIEW_TIMEOUT_MS, options.signal) };
 }
 
 function draftAiReasonOf(error: unknown): DraftAiFailureReason {
@@ -808,6 +845,8 @@ export interface RealWiring {
   createApiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
   /** (095) Dựng provider của AI soạn nháp từ tuỳ chọn (chỉ test: `fetch` giả, ghi tuỳ chọn); mặc định `AnthropicApiProvider`. */
   createDraftAiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
+  /** (098) Dựng provider của lần xem lại instruction từ tuỳ chọn (chỉ test: `fetch` giả, ghi tuỳ chọn); mặc định `AnthropicApiProvider`. */
+  createInstructionReviewAiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
   /** (072) `fetch` của adapter `GET /v1/models` (chỉ test: kiểm thử kết nối 068 và mục AI của kiểm môi trường); mặc định `globalThis.fetch`. */
   aiGatewayFetch?: FetchLike;
 }
@@ -1055,11 +1094,14 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const push = buildPush(pushHub, wiredIdentity.api);
     // 092 (D-3, D-11): tự đếm ngày thiếu theo công tắc harness (mặc định tắt, để số lần đọc Jira của 090/091 không đổi).
     // 095 (D-10): AI soạn nháp là `FakeAiProvider` theo kịch bản harness, qua cùng adapter key cá nhân với nhánh thật.
+    // 098 (D-8): lần xem lại instruction dùng CHUNG instance đó (cùng hàng đợi, cùng `calls`/`lastModel` của `/__test__/worklog-assistant/ai`).
     const worklogAi = new WorklogAiScript();
+    const worklogAiProvider = fakeDraftAiProvider(worklogAi);
     const worklog = wireWorklogAssistant({
       settings, jira: fakeJira, log: () => {}, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
       signals: pushHub, autoRefresh: () => reminderSwitch.autoRefresh(), onRefreshed: () => reminderSwitch.recordRefresh(),
-      draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: fakeDraftAiProvider(worklogAi) }),
+      draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
+      instructionReviewAi: instructionReviewAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
     });
     return {
       identity: wiredIdentity.api,
@@ -1215,6 +1257,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       signals: pushHub, autoRefresh: () => true,
       // 095 (D-7): một `AnthropicApiProvider` cho mọi lượt chat; key cá nhân giải mỗi lần gọi.
       draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: (real.createDraftAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(DRAFT_AI_PROVIDER_OPTIONS) }),
+      // 098 (D-4): một `AnthropicApiProvider` riêng (90 giây, 8192 token) cho mọi lần xem lại instruction; key cá nhân giải mỗi lần gọi.
+      instructionReviewAi: instructionReviewAiOf({
+        credentials: aiSecrets.userCredentials,
+        provider: (real.createInstructionReviewAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(INSTRUCTION_REVIEW_PROVIDER_OPTIONS),
+      }),
     }).api,
     aiCredentials: aiSecrets.credentials,
     userAiCredentials: aiSecrets.userCredentials,

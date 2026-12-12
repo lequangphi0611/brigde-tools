@@ -14,6 +14,7 @@ import type { GetRuleSet } from "../contexts/logging-rules/application/get-rule-
 import type { ListRuleSets } from "../contexts/logging-rules/application/list-rule-sets.ts";
 import type { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "../contexts/logging-rules/application/manage-rule-sets.ts";
 import type { SaveRuleSet, SaveRuleSetCommand } from "../contexts/logging-rules/application/save-rule-set.ts";
+import type { ReviewInstruction } from "../contexts/logging-rules/application/review-instruction.ts";
 import type { RuleSetDetail, RuleSetSnapshot, RuleSetSummary } from "../contexts/logging-rules/domain/rule-set.ts";
 import { MAX_INSTRUCTION_LENGTH } from "../contexts/logging-rules/domain/instruction.ts";
 import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "../contexts/logging-rules/domain/project-mapping.ts";
@@ -51,6 +52,8 @@ export interface WorklogAssistantApiDeps {
   readonly renameRuleSet: RenameRuleSet;
   readonly activateRuleSet: ActivateRuleSet;
   readonly deleteRuleSet: DeleteRuleSet;
+  /** 098: xem lại instruction bằng AI (không đọc/ghi bộ rule). */
+  readonly reviewInstruction: ReviewInstruction;
   /** 095: nháp theo ngày + chat soạn nháp của chính người gọi. */
   readonly getDraftDay: GetDraftDay;
   readonly saveDraftDay: SaveDraftDay;
