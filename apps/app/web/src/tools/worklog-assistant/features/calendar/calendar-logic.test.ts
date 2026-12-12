@@ -284,6 +284,12 @@ describe("AC-19 lưới (calendarRows)", () => {
     expect(off.get("2026-12-04")).toMatchObject({ statusLabel: "Nghỉ", link: { ariaLabel: "Thứ Sáu, 04/12/2026, 0h, Nghỉ" }, toggle: { text: "Bỏ nghỉ", ariaLabel: "Bỏ nghỉ: Thứ Sáu, 04/12/2026" } });
     expect(off.get("2026-12-14")).toMatchObject({ statusLabel: "Nghỉ", link: null, totalText: null });
   });
+  it("nút Nghỉ chỉ tới maxDate (sau đó server trả 400)", () => {
+    const cells = new Map(calendarRows({ ...dec(), maxDate: "2026-12-15" }).flatMap((r) => r.cells).map((c) => [c.date, c]));
+    expect(cells.get("2026-12-15")).toMatchObject({ toggle: { text: "Nghỉ" } });
+    expect(cells.get("2026-12-16")).toMatchObject({ status: "future", toggle: null });
+    expect(cells.get("2026-12-31")).toMatchObject({ toggle: null });
+  });
   it("tuần: một hàng 7 ô, ô đầu hàng DD/MM", () => {
     const json = decJson();
     const days = (json.days as Array<Record<string, unknown>>).slice(6, 13);

@@ -188,8 +188,8 @@ export async function saveDayOff(date: string, dayOff: boolean): Promise<DayOffS
   try {
     const res = await fetch(`${DAYS_OFF_PATH}/${encodeURIComponent(date)}`, {
       method: dayOff ? "PUT" : "DELETE",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: "{}",
+      // Không thân (D-6): route bật bodyOptional.
+      headers: { accept: "application/json" },
     });
     saved = dayOffSavedOf({ status: res.status, json: await res.json().catch(() => null) });
   } catch {

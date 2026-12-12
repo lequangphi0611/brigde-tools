@@ -298,7 +298,7 @@ export function calendarRows(calendar: WorklogCalendarDto): CalendarRow[] {
         totalText,
         statusLabel,
         link: seconds === null ? null : { date, ariaLabel: `${label}, ${totalText}, ${statusLabel}` },
-        toggle: day.weekday <= 5 ? { text: toggleText, ariaLabel: `${toggleText}: ${label}` } : null,
+        toggle: day.weekday <= 5 && date <= calendar.maxDate ? { text: toggleText, ariaLabel: `${toggleText}: ${label}` } : null,
       };
     });
     return { from: w.from, totalSeconds: w.totalSeconds, totalText: w.totalSeconds === null ? null : formatWorklogDuration(w.totalSeconds), cells };
