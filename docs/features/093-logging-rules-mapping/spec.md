@@ -437,3 +437,5 @@ Orchestrator duyệt GATE theo uỷ quyền; mỗi câu có **mặc định đ�
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 15 AC (8 e2e + 7 unit), Cần UI có, 15 câu hỏi mở có mặc định; ADR-0045 Proposed, UL, bounded context `logging-rules.md`, context-map, worklog.md |
 | GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 15 câu hỏi mở (lối vào bằng link trên trang Kết nối Jira, không mục nav, không re-lock; tách kiểm ticket qua Jira thành 093b, đã thêm dòng 093b vào roadmap, ngoài chiến dịch; mỗi người một bộ rule, phiên bản bất biến, `baseVersion` chống ghi đè giữa tab). |
+| 2 Design | 2026-12-12 | designer: canvas https://claude.ai/artifact/UNjcAL8b3aXHhy2ww44an7 (10 artboard), mục UI trong spec; 12 điểm làm rõ, 7 phần thêm ngoài AC; không đổi API |
+| GATE 2 | 2026-12-12 | orchestrator duyệt theo quyền uỷ: nhận cả 12 điểm làm rõ và 7 phần thêm. Xoá dự án không hỏi xác nhận vì chưa lưu tới khi bấm Lưu, và bản cũ vẫn còn trong phiên bản trước. |
