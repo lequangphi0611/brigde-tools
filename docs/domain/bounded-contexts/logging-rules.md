@@ -36,6 +36,9 @@ Không có (093, 094).
 - **Route:** `GET`/`PUT /rules` giữ hình dạng 093 (nhắm bộ đang dùng; `PUT` thêm khoá tuỳ chọn `ruleSetId`, `instruction`, thêm `404 rule_set_not_found`); mới `GET /rule-sets`, `GET /rule-sets/:id` (`read`), `POST /rule-sets`, `PATCH /rule-sets/:id`, `DELETE /rule-sets/:id`, `PUT /active-rule-set` (`self`). Bộ không có / của người khác / đã xoá không phân biệt được: `404 not_found` ở `/rule-sets*`, `404 rule_set_not_found` ở `PUT /rules`. Web: trang rule có thanh chọn bộ, ô instruction, `?set=<id>`; sau lưu web tự chuẩn hoá instruction đã gửi bằng bản chép `normalizeInstruction` (`web/.../features/rules/instruction.ts`, cùng bảng ca test với domain).
 - **Invariant thêm:** người có ≥ 1 bộ còn sống ⇔ đúng một bộ đang dùng; không xoá được bộ đang dùng khi còn bộ khác; xoá mềm không đụng phiên bản; đổi tên / đặt bộ đang dùng / xoá không tạo phiên bản.
 
+## 098 (draft, chờ GATE 1; spec `docs/features/098-instruction-ai-improve/spec.md`)
+- **Xem lại instruction bằng AI** (`ReviewInstruction`): đầu vào là instruction + bảng của form (kiểm bằng đúng luật lưu, sai thì không gọi AI); port mới `InstructionReviewAi` (application Logging Rules), adapter key cá nhân ở composition root theo mẫu 095 (ADR-0046); đầu ra `{ findings, rewrite }` kiểm lại bằng code. Không đọc/ghi bộ rule, không tạo phiên bản, không migration, không event. Dòng log `[worklog-ai] REVIEW` chỉ mã/số (dòng log đầu tiên của context).
+
 ## Sẽ thêm (story sau)
 - 093b: kiểm mã ticket qua Jira khi lưu (cảnh báo, không chặn), phương thức mới của `JiraGateway`.
 - 095: người đọc đầu tiên: port `ActiveRuleSetReader` của Worklog, adapter bọc `ReadRuleSetSnapshot.current` ở composition root; dòng nháp do AI tạo lưu `(ruleSetId, version)` trong `aiOrigin`. 096: code khớp mẫu tham chiếu; 098: Cải thiện bằng AI (nhận = phiên bản mới); 100: share/copy.
