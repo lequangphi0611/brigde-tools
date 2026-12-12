@@ -2,7 +2,7 @@
 
 Vị trí: `apps/app/src/tools/worklog-assistant/contexts/worklog/{domain,application,infrastructure}` (tool `worklog-assistant`, ADR-0028). HTTP: `tools/worklog-assistant/http/worklog-assistant-api.ts`. Port ACL dùng chung trong tool: `JiraGateway` ở `tools/worklog-assistant/shared/ports/` (ADR-0044, Accepted; các kiểu kết quả `JiraBaseUrl`, `JiraServerProbe` khai trong chính file port). Vision và lộ trình: `docs/product/tools/worklog-assistant/`. Tạo ở 088.
 
-Mục đích (cả lộ trình): liên kết Jira theo người, đọc worklog và tổng giờ ngày, nháp, kiểm, log hàng loạt, worklog đã tạo, ngày nghỉ, ví dụ sửa (vision 10.5, B2). Bộ rule thuộc context `logging-rules` (093).
+Mục đích (cả lộ trình): liên kết Jira theo người, đọc worklog và tổng giờ ngày, nháp, kiểm, log hàng loạt, worklog đã tạo, ngày nghỉ, ví dụ sửa (vision 10.5, B2). Bộ rule thuộc context Logging Rules (093, `docs/domain/bounded-contexts/logging-rules.md`, ADR-0045): Worklog chỉ giữ `(ruleSetId, version)` và đọc bản chụp qua port đọc của mình (adapter ở composition root, từ 095).
 
 Phụ thuộc: không import `tools/translator`, `contexts/` gốc (Identity & Access, Kho bí mật AI), `@app/ai-core`. Người xem qua `viewerOf`; bí mật (089) qua `SecretCipher` của kernel (ADR-0043), loại `jira`/`pat`.
 
@@ -85,3 +85,4 @@ Không có (088).
 
 ## Sẽ thêm (story sau)
 - 095+: nháp, log (lấy PAT qua `JiraCredentials`; 096 gọi lại `whoAmI` trước mỗi lô ghi).
+- 095: port đọc bản chụp bộ rule (`RuleSetSnapshot` của Logging Rules, ADR-0045); nháp/ví dụ sửa lưu `(ruleSetId, version)`. 096: khớp mẫu tham chiếu theo ngữ nghĩa spec 093 D-3.
