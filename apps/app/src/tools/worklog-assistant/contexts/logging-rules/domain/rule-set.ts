@@ -62,7 +62,7 @@ export function snapshotOf(version: RuleSetVersion): RuleSetSnapshot {
 
 export type RuleSetSaveDecision =
   | { readonly kind: "conflict"; readonly current: RuleSetVersionStamp | null }
-  | { readonly kind: "unchanged" }
+  | { readonly kind: "unchanged"; readonly current: RuleSetVersion }
   | { readonly kind: "append"; readonly version: number };
 
 /**
@@ -72,6 +72,6 @@ export type RuleSetSaveDecision =
 export function ruleSetSaveDecision(current: RuleSetVersion | null, baseVersion: number | null, content: RuleSetContent): RuleSetSaveDecision {
   const expected = current?.version ?? null;
   if (baseVersion !== expected) return { kind: "conflict", current: current === null ? null : { version: current.version, savedAt: current.savedAt } };
-  if (current !== null && sameRuleSetContent(current.content, content)) return { kind: "unchanged" };
+  if (current !== null && sameRuleSetContent(current.content, content)) return { kind: "unchanged", current };
   return { kind: "append", version: (current?.version ?? 0) + 1 };
 }

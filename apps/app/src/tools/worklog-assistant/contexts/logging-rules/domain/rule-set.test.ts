@@ -23,7 +23,7 @@ describe("093 rule-set (D-4)", () => {
   it("chưa có phiên bản + baseVersion null → phiên bản 1; có + đúng gốc → kế tiếp; nội dung giống hệt → unchanged", () => {
     expect(ruleSetSaveDecision(null, null, { rows: [] })).toEqual({ kind: "append", version: 1 });
     expect(ruleSetSaveDecision(V1, 1, { rows: rows(["X-{số}"]) })).toEqual({ kind: "append", version: 2 });
-    expect(ruleSetSaveDecision(V1, 1, { rows: rows(["CORE-{số}"]) })).toEqual({ kind: "unchanged" });
+    expect(ruleSetSaveDecision(V1, 1, { rows: rows(["CORE-{số}"]) })).toEqual({ kind: "unchanged", current: V1 });
   });
 
   it("gốc lệch (lớn hơn, nhỏ hơn, null khi đã có, số khi chưa có) → conflict kèm phiên bản hiện hành", () => {
