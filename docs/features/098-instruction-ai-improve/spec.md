@@ -1,6 +1,6 @@
 # 098 — Cải thiện instruction bằng AI (chỉ đề xuất)
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Logging Rules** (`tools/worklog-assistant/contexts/logging-rules`: hàm thuần cho prompt và đầu ra AI, use case xem lại instruction, port gọi AI mới của Logging Rules). Gọi AI bằng key cá nhân (073) qua adapter ở composition root, theo mẫu của 095 (ADR-0046). **Không migration, không đổi** `SaveRuleSet`, hợp đồng `/rules` và `/rule-sets*` của 093/094, Worklog, `packages/*`, Kho bí mật AI. Web: mở rộng ô Instruction trên trang `/worklog-assistant/rules` (094)
 - Cần UI: **có**: nút icon cạnh ô Instruction + hộp thoại kết quả (danh sách vấn đề, so sánh cũ/mới, Dùng / sửa / Bỏ). Mục UI để trống chờ designer (yêu cầu ở D-9)
@@ -245,3 +245,4 @@ Mỗi câu có **mặc định đề xuất**.
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 11 AC (6 e2e + 5 unit), Cần UI có, 7 câu hỏi mở có mặc định; không migration, không ADR mới; một route mới `POST /rules/instruction-review`; harness dùng lại `/__test__/worklog-assistant/ai` (không cần phân biệt với lượt chat); UL + `logging-rules.md` thêm mục 098 (draft) |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 7 câu hỏi mở (AI xem nội dung form hiện tại, kiểm bằng luật lưu; "Dùng" chỉ đưa vào ô, "Lưu" mới tạo phiên bản; instruction trống thì nút vô hiệu; provider riêng 90 giây / 8192 token, không thử lại; ≤ 20 vấn đề; bốn loại vấn đề; dùng chung hàng đợi AI giả). Nhận các đường cắt. |
