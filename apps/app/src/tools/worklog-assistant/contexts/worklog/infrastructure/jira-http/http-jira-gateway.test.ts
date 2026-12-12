@@ -1,14 +1,17 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import type { JiraBaseUrl, JiraPat, JiraServerProbe, JqlDate, JqlWindow } from "../../../../shared/ports/jira-gateway.port.ts";
+import type { JiraBaseUrl, JiraPat, JiraServerProbe, JiraWorklogStarted, JqlDate, JqlWindow } from "../../../../shared/ports/jira-gateway.port.ts";
 import {
   CONTRACT_WORKLOG_ME,
   runJiraGatewayContract,
+  runJiraLogContract,
   runJiraWhoAmIContract,
   runJiraWorklogsContract,
   type ContractIssue,
+  type ContractReceivedWrite,
   type JiraContractScenario,
+  type JiraLogContractScenario,
   type JiraMyselfContractScenario,
 } from "../../../../shared/ports/testing/jira-gateway.contract.ts";
 import { parseJiraBaseUrl } from "../../domain/jira-base-url.ts";
@@ -826,5 +829,182 @@ describe("HttpJiraGateway.listWorklogs (090 D-4, AC-16, ADR-0044 bổ sung 090)"
   it("checkServer/whoAmI vẫn giữ 64 KiB sau khi thêm listWorklogs", async () => {
     const s = await listen((_req, res) => json(res, 200, { key: "k", name: "n", pad: "x".repeat(JIRA_MAX_BODY_BYTES) }));
     expect(await new HttpJiraGateway().whoAmI(base(`http://127.0.0.1:${s.port}`), PAT, opts)).toEqual({ kind: "not_jira" });
+  });
+});
+
+// ---- 096: readIssue, addWorklog ----
+
+/** Jira giả lập cho `readIssue`/`addWorklog` (096): Bearer đúng token, khoá trong đường dẫn, ghi lại mọi thân POST. */
+function logSimulator(scenario: JiraLogContractScenario, token: JiraPat, received: ContractReceivedWrite[], self: () => string): (req: http.IncomingMessage, res: http.ServerResponse) => void {
+  return (req, res) => {
+    const url = new URL(req.url ?? "/", "http://x");
+    const m = /\/rest\/api\/2\/issue\/([^/]+)(\/worklog)?$/.exec(url.pathname);
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      const key = decodeURIComponent(m?.[1] ?? "");
+      let body: unknown = null;
+      if (req.method === "POST") {
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        } catch {
+          body = "<không phải JSON>";
+        }
+        received.push({ issueKey: key, query: url.search.replace(/^\?/, ""), body });
+      }
+      if ("status" in scenario) return json(res, scenario.status, { errorMessages: scenario.errorMessages ?? [], errors: scenario.errors ?? {} });
+      if ("redirect" in scenario) {
+        res.writeHead(scenario.redirect, { location: "http://127.0.0.1:9/login?os_destination=x" });
+        return res.end();
+      }
+      if ("notJira" in scenario) {
+        res.writeHead(200, { "content-type": "text/html" });
+        return res.end(`<html><body>proxy ${self()}</body></html>`);
+      }
+      if (!("issue" in scenario)) return json(res, 500, {});
+      if (req.headers.authorization !== `Bearer ${token}`) return json(res, 401, { message: `Client must be authenticated at ${self()}` });
+      if (key !== scenario.issue.key) return json(res, 404, { errorMessages: ["Issue Does Not Exist"], errors: {} });
+      if (req.method === "GET") {
+        return json(res, 200, { id: "10001", key, self: `${self()}/rest/api/2/issue/10001`, fields: scenario.issue.summary === undefined ? {} : { summary: scenario.issue.summary } });
+      }
+      const sent = body as { started: string; timeSpentSeconds: number; comment: string };
+      return json(res, 201, {
+        self: `${self()}/rest/api/2/issue/10001/worklog/700001`,
+        author: { self: `${self()}/rest/api/2/user?username=${CONTRACT_WORKLOG_ME.name}`, ...CONTRACT_WORKLOG_ME, displayName: "Mai" },
+        updateAuthor: { ...CONTRACT_WORKLOG_ME },
+        comment: sent.comment,
+        created: "2026-12-11T10:00:00.000+0700",
+        updated: "2026-12-11T10:00:00.000+0700",
+        started: sent.started,
+        timeSpent: "1h 30m",
+        timeSpentSeconds: sent.timeSpentSeconds,
+        id: "700001",
+        issueId: "10001",
+      });
+    });
+  };
+}
+
+runJiraLogContract("HttpJiraGateway (server node:http cục bộ)", {
+  unreachable: ["refused", "dns", "timeout"],
+  timeoutMs: 1_500,
+  create: async (scenario) => {
+    const gateway = new HttpJiraGateway();
+    const received: ContractReceivedWrite[] = [];
+    if ("unreachable" in scenario) {
+      if (scenario.unreachable === "refused") return { gateway, baseUrl: base(`http://127.0.0.1:${await closedPort()}/jira`), token: PAT, calls: () => 0, received: () => received };
+      if (scenario.unreachable === "dns") return { gateway, baseUrl: base("http://jira.nonexistent.invalid/jira"), token: PAT, calls: () => 0, received: () => received };
+      const hang = await listen(() => {});
+      return { gateway, baseUrl: base(`http://127.0.0.1:${hang.port}/jira`), token: PAT, calls: () => hang.seen.length, received: () => received };
+    }
+    let url = "";
+    const s = await listen(logSimulator(scenario, PAT, received, () => url));
+    url = `http://127.0.0.1:${s.port}/jira`;
+    return { gateway, baseUrl: base(url), token: PAT, calls: () => s.seen.length, received: () => received };
+  },
+});
+
+describe("HttpJiraGateway.readIssue, addWorklog (096 D-7, AC-13, ADR-0044 bổ sung 096)", () => {
+  const opts = { timeoutMs: 5_000 };
+  const REQ = { comment: "Họp \"daily\"\nsao-mai/web#1", started: "2026-12-11T09:00:00.000+0700" as JiraWorklogStarted, timeSpentSeconds: 1800 };
+  const created = { id: "700001", started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 1800, author: { key: "mai.k", name: "mai.jira" } };
+
+  it("readIssue: đúng một GET <base>/rest/api/2/issue/<KEY>?fields=summary, Bearer, Accept JSON, không content-type, không Cookie", async () => {
+    const s = await listen((_req, res) => json(res, 200, { key: "SM-1", fields: { summary: "Sao Mai dev" } }));
+    expect(await new HttpJiraGateway().readIssue(base(`http://127.0.0.1:${s.port}/jira`), PAT, "SM-1", opts)).toEqual({ kind: "ok", key: "SM-1", summary: "Sao Mai dev" });
+    expect(s.seen).toHaveLength(1);
+    const req = s.seen[0]!;
+    expect([req.method, req.url]).toEqual(["GET", "/jira/rest/api/2/issue/SM-1?fields=summary"]);
+    expect(req.headers["authorization"]).toBe(`Bearer ${PAT}`);
+    expect(req.headers["accept"]).toBe("application/json");
+    expect(req.headers["content-type"]).toBeUndefined();
+    expect(req.headers["cookie"]).toBeUndefined();
+  });
+
+  it("readIssue: key trong thân sai dạng → not_jira; summary sai → null; thân > 64 KiB → not_jira", async () => {
+    const g = new HttpJiraGateway();
+    const at = async (body: unknown) => {
+      const s = await listen((_req, res) => json(res, 200, body));
+      return g.readIssue(base(`http://127.0.0.1:${s.port}`), PAT, "SM-1", opts);
+    };
+    expect(await at({ key: "sm-1" })).toEqual({ kind: "not_jira" });
+    expect(await at([])).toEqual({ kind: "not_jira" });
+    expect(await at({ key: "SM-1", fields: { summary: 5 } })).toEqual({ kind: "ok", key: "SM-1", summary: null });
+    expect(await at({ key: "SM-1", fields: { summary: "x".repeat(JIRA_MAX_BODY_BYTES) } })).toEqual({ kind: "not_jira" });
+  });
+
+  it("addWorklog: đúng một POST <base>/rest/api/2/issue/<KEY>/worklog, content-type JSON, Bearer; thân đúng chuỗi ba khoá", async () => {
+    let raw = "";
+    const s = await listen((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        raw = Buffer.concat(chunks).toString("utf8");
+        json(res, 201, created);
+      });
+    });
+    const r = await new HttpJiraGateway().addWorklog(base(`http://127.0.0.1:${s.port}/jira`), PAT, "SM-1", REQ, opts);
+    expect(r).toEqual({ kind: "created", worklog: { id: "700001", startedAt: "2026-12-11T02:00:00.000Z", author: { key: "mai.k", name: "mai.jira" }, timeSpentSeconds: 1800 } });
+    expect(s.seen).toHaveLength(1);
+    const req = s.seen[0]!;
+    expect([req.method, req.url]).toEqual(["POST", "/jira/rest/api/2/issue/SM-1/worklog"]);
+    expect(req.headers["content-type"]).toBe("application/json");
+    expect(req.headers["authorization"]).toBe(`Bearer ${PAT}`);
+    expect(req.headers["accept"]).toBe("application/json");
+    expect(req.headers["cookie"]).toBeUndefined();
+    expect(raw).toBe(JSON.stringify({ comment: REQ.comment, started: REQ.started, timeSpentSeconds: 1800 }));
+    expect(raw).not.toContain("author");
+  });
+
+  it.each([301, 302, 307, 308])("addWorklog: %i sang origin khác → redirect; origin kia không nhận gì (Authorization và thân không rời origin)", async (status) => {
+    const other = await listen((_req, res) => json(res, 201, created));
+    const s = await listen((_req, res) => {
+      res.writeHead(status, { location: `http://127.0.0.1:${other.port}/rest/api/2/issue/SM-1/worklog` });
+      res.end();
+    });
+    expect(await new HttpJiraGateway().addWorklog(base(`http://127.0.0.1:${s.port}`), PAT, "SM-1", REQ, opts)).toEqual({ kind: "redirect", status });
+    expect(s.seen).toHaveLength(1);
+    expect(other.seen).toHaveLength(0);
+  });
+
+  it("addWorklog: 2xx thân > 64 KiB hay sai dạng → not_jira; không tác giả → author null", async () => {
+    const g = new HttpJiraGateway();
+    const at = async (status: number, body: unknown) => {
+      const s = await listen((_req, res) => json(res, status, body));
+      return g.addWorklog(base(`http://127.0.0.1:${s.port}`), PAT, "SM-1", REQ, opts);
+    };
+    expect(await at(201, { ...created, comment: "x".repeat(JIRA_MAX_BODY_BYTES) })).toEqual({ kind: "not_jira" });
+    expect(await at(201, { ...created, id: "abc" })).toEqual({ kind: "not_jira" });
+    expect(await at(200, { ...created, author: undefined })).toMatchObject({ kind: "created", worklog: { author: { key: null, name: null } } });
+  });
+
+  it("addWorklog: thân lỗi HTML, quá 64 KiB hay chứa địa chỉ/khoá lạ → chỉ thông điệp chuỗi đã làm sạch", async () => {
+    const g = new HttpJiraGateway();
+    const at = async (handler: (res: http.ServerResponse) => void) => {
+      const s = await listen((_req, res) => handler(res));
+      return g.addWorklog(base(`http://127.0.0.1:${s.port}`), PAT, "SM-1", REQ, opts);
+    };
+    expect(
+      await at((res) => {
+        res.writeHead(400, { "content-type": "text/html" });
+        res.end("<html>Bad</html>");
+      }),
+    ).toEqual({ kind: "rejected", status: 400, messages: [] });
+    expect(await at((res) => json(res, 400, { errorMessages: ["x".repeat(JIRA_MAX_BODY_BYTES)] }))).toEqual({ kind: "rejected", status: 400, messages: [] });
+    expect(await at((res) => json(res, 403, { errorMessages: [1, "Không có quyền"], errors: { a: { nested: "x" } }, message: "bỏ" }))).toEqual({ kind: "forbidden", messages: ["Không có quyền"] });
+  });
+
+  it("addWorklog: hết thời gian chờ → unreachable timeout, không thử lại", async () => {
+    const hang = await listen(() => {});
+    expect(await new HttpJiraGateway().addWorklog(base(`http://127.0.0.1:${hang.port}`), PAT, "SM-1", REQ, { timeoutMs: 300 })).toEqual({ kind: "unreachable", reason: "timeout" });
+    expect(hang.seen).toHaveLength(1);
+  });
+
+  it("khoá ticket sai dạng → ném (lỗi lập trình), không gửi request", async () => {
+    const s = await listen((_req, res) => json(res, 200, {}));
+    const g = new HttpJiraGateway();
+    expect(() => g.readIssue(base(`http://127.0.0.1:${s.port}`), PAT, "../myself", opts)).toThrow(TypeError);
+    await expect(g.addWorklog(base(`http://127.0.0.1:${s.port}`), PAT, "SM-1/../x", REQ, opts)).rejects.toThrow(TypeError);
+    expect(s.seen).toHaveLength(0);
   });
 });

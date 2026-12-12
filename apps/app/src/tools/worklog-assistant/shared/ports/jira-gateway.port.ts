@@ -81,6 +81,19 @@ export interface JiraGateway {
    * còn bị giới hạn 10 giây). Người gọi chỉ truyền PAT lấy qua `JiraCredentials.forUser` cùng địa chỉ đã gắn. Ngoài transaction.
    */
   listWorklogs(baseUrl: JiraBaseUrl, token: JiraPat, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead>;
+  /**
+   * (096 D-7) `GET <baseUrl>/rest/api/2/issue/<key>?fields=summary`, `Authorization: Bearer <token>`: ticket tồn tại/xem được + summary cho
+   * hộp xác nhận. `key` phải qua `isJiraIssueKey` (khoá sai là lỗi lập trình → ném). Đúng một request; không đi theo chuyển hướng, không
+   * thử lại; thân ≤ 64 KiB. Người gọi chỉ truyền PAT lấy qua `JiraCredentials.forUser` cùng địa chỉ đã gắn. Ngoài transaction.
+   */
+  readIssue(baseUrl: JiraBaseUrl, token: JiraPat, key: string, opts: JiraCallOptions): Promise<JiraIssueRead>;
+  /**
+   * (096 D-7) `POST <baseUrl>/rest/api/2/issue/<key>/worklog`, `Content-Type: application/json`, thân **đúng ba khoá** dựng từ
+   * `request` (`comment`, `started`, `timeSpentSeconds`; không bao giờ `author`, `updateAuthor`, `visibility`, `id`), không query param.
+   * Đúng một request; không đi theo chuyển hướng, **không thử lại trong mọi trường hợp** (POST không idempotent); thân response ≤ 64 KiB.
+   * Người gọi chỉ truyền PAT lấy qua `JiraCredentials.forUser`. Ngoài transaction.
+   */
+  addWorklog(baseUrl: JiraBaseUrl, token: JiraPat, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite>;
 }
 
 // ---- 090: đọc worklog (D-3) ----
@@ -142,3 +155,62 @@ export type JiraWorklogRead = (
   | { readonly kind: JiraWorklogLimit }
   | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason }
 ) & { readonly requests: number };
+
+// ---- 096: đọc một ticket, ghi một worklog (D-7, ADR-0044 "Bổ sung 096") ----
+
+/**
+ * Kết quả `readIssue` (096 D-7). Không mang token, URL, host, thân response hay `message`.
+ * - `ok`: 2xx, JSON có `key` đúng dạng; `summary` qua `jiraIssueSummaryOf` (sai/vắng → `null`). `not_found`: 404 (không tồn tại hoặc không
+ *   xem được: Jira không phân biệt). `forbidden`: 403. `unauthorized`: 401. `redirect`: 3xx. `http`: mã khác. `not_jira`: 2xx sai dạng hoặc
+ *   thân > 64 KiB. `unreachable`: không có response.
+ */
+export type JiraIssueRead =
+  | { readonly kind: "ok"; readonly key: string; readonly summary: string | null }
+  | { readonly kind: "not_found" }
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "unauthorized" }
+  | { readonly kind: "redirect"; readonly status: number }
+  | { readonly kind: "http"; readonly status: number }
+  | { readonly kind: "not_jira" }
+  | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };
+
+/** `started` gửi lên Jira (096 D-6): `YYYY-MM-DDTHH:mm:ss.SSS+0700` (offset tường minh, không `:`). Dựng bằng `worklogRequestsOf` (Worklog domain). */
+export type JiraWorklogStarted = string & { readonly __brand: "JiraWorklogStarted" };
+
+/** Một worklog cần ghi (096 D-6): adapter chỉ dựng thân từ đúng ba trường này (`worklogWriteBodyOf`), không nhận object tuỳ ý. */
+export interface WorklogWriteRequest {
+  /** Description của dòng nháp (nguyên văn sau chuẩn hoá của 095). */
+  readonly comment: string;
+  readonly started: JiraWorklogStarted;
+  /** `durationMinutes × 60`. */
+  readonly timeSpentSeconds: number;
+}
+
+/** Worklog Jira vừa tạo (096 D-7), đã kiểm dạng bằng `jiraWorklogOf`: không comment, `updateAuthor`, `self`. `author` không bao giờ rời server. */
+export interface JiraCreatedWorklog {
+  /** Chuỗi chữ số. */
+  readonly id: string;
+  /** ISO UTC, từ `parseJiraDateTime`. */
+  readonly startedAt: string;
+  readonly author: { readonly key: string | null; readonly name: string | null };
+  readonly timeSpentSeconds: number;
+}
+
+/**
+ * Kết quả `addWorklog` (096 D-7). Không mang token, URL, host hay thân thô; `messages` = thông điệp Jira đã làm sạch (`jiraMessagesOf`:
+ * `errorMessages[]` + giá trị chuỗi của `errors{}`, bỏ ký tự điều khiển, ≤ 200 ký tự mỗi câu, ≤ 3 câu), chỉ tới response của chính người
+ * dùng, không vào log hay DB.
+ * - `created`: 2xx thân hợp lệ. `rejected`: 400. `forbidden`: 403. `not_found`: 404. `unauthorized`: 401. `redirect`: 3xx (không theo).
+ *   `http`: mã 4xx/5xx khác. `not_jira`: 2xx thân sai dạng hoặc quá 64 KiB (**Jira có thể đã tạo**). `unreachable`: không có response
+ *   (`timeout`/`network` có thể sau khi Jira đã nhận).
+ */
+export type JiraWorklogWrite =
+  | { readonly kind: "created"; readonly worklog: JiraCreatedWorklog }
+  | { readonly kind: "rejected"; readonly status: 400; readonly messages: readonly string[] }
+  | { readonly kind: "forbidden"; readonly messages: readonly string[] }
+  | { readonly kind: "not_found" }
+  | { readonly kind: "unauthorized" }
+  | { readonly kind: "redirect"; readonly status: number }
+  | { readonly kind: "http"; readonly status: number; readonly messages: readonly string[] }
+  | { readonly kind: "not_jira" }
+  | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };

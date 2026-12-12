@@ -88,7 +88,7 @@ describe("ReadMyWorklogs.day (090 D-5, AC-17)", () => {
 
   it("gửi listWorklogs tới địa chỉ đã gắn với token của JiraCredentials.forUser, cửa sổ ±1 ngày, hạn tổng 30 giây, signal của request", async () => {
     let seen: { baseUrl: JiraBaseUrl; token: JiraPat; window: JqlWindow; opts: JiraCallOptions } | null = null;
-    const gateway: JiraGateway = {
+    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), 
       checkServer: async () => ({ kind: "not_jira" }),
       whoAmI: async () => ({ kind: "not_jira" }),
       listWorklogs: async (baseUrl, token, window, opts) => ((seen = { baseUrl, token, window, opts }), { kind: "ok", issues: 0, worklogs: [], requests: 1 }),
@@ -190,7 +190,7 @@ describe("ReadMyWorklogs.day (090 D-5, AC-17)", () => {
   });
 
   it("cổng ném (lỗi lắp ráp) → unreachable/network, message không đi tiếp", async () => {
-    const gateway: JiraGateway = {
+    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), 
       checkServer: async () => ({ kind: "not_jira" }),
       whoAmI: async () => ({ kind: "not_jira" }),
       listWorklogs: async (): Promise<JiraWorklogRead> => Promise.reject(new Error(`boom ${URL_A} ${T_MAI}`)),

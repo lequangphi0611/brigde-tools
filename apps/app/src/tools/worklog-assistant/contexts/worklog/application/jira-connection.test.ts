@@ -130,7 +130,7 @@ describe("SaveJiraToken (089 D-4, AC-21)", () => {
   });
 
   it("cổng ném (lỗi lắp ráp) → jira_check_failed unreachable/network, message không đi tiếp", async () => {
-    const gateway: JiraGateway = { listWorklogs: async () => ({ kind: "not_jira", requests: 0 }), checkServer: async () => ({ kind: "not_jira" }), whoAmI: async () => Promise.reject(new Error(`boom ${URL_A} ${T_MAI}`)) };
+    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), listWorklogs: async () => ({ kind: "not_jira", requests: 0 }), checkServer: async () => ({ kind: "not_jira" }), whoAmI: async () => Promise.reject(new Error(`boom ${URL_A} ${T_MAI}`)) };
     const s = setup({ gateway });
     const r = await s.save.save(MAI, T_MAI);
     expect(r).toEqual({ ok: false, error: "jira_check_failed", check: { kind: "unreachable", reason: "network" } });
@@ -161,7 +161,7 @@ describe("SaveJiraToken (089 D-4, AC-21)", () => {
     const jira = new FakeJiraGateway();
     jira.setMyself(T_MAI, { user: J_MAI });
     jira.setMyself(T_MAI2, { user: J_MAI });
-    const gateway: JiraGateway = { listWorklogs: async () => ({ kind: "not_jira", requests: 0 }),
+    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), listWorklogs: async () => ({ kind: "not_jira", requests: 0 }),
       checkServer: (u, o) => jira.checkServer(u, o),
       whoAmI: (u: JiraBaseUrl, t: JiraPat, o: JiraCallOptions) => new Promise<JiraWhoAmI>((resolve) => pending.push(() => void jira.whoAmI(u, t, o).then(resolve))),
     };
@@ -216,7 +216,7 @@ describe("SaveJiraToken (089 D-4, AC-21)", () => {
 
   it("truyền timeout 10 giây và signal của người gọi cho cổng", async () => {
     let seen: JiraCallOptions | null = null;
-    const gateway: JiraGateway = { listWorklogs: async () => ({ kind: "not_jira", requests: 0 }), checkServer: async () => ({ kind: "not_jira" }), whoAmI: async (_u, _t, o) => ((seen = o), { kind: "not_jira" }) };
+    const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), listWorklogs: async () => ({ kind: "not_jira", requests: 0 }), checkServer: async () => ({ kind: "not_jira" }), whoAmI: async (_u, _t, o) => ((seen = o), { kind: "not_jira" }) };
     const s = setup({ gateway });
     const ac = new AbortController();
     await s.save.save(MAI, T_MAI, { signal: ac.signal });

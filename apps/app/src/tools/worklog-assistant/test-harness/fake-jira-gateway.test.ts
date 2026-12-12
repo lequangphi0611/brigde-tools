@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { JIRA_UNREACHABLE_REASONS, type JiraBaseUrl, type JiraGateway, type JiraPat, type JqlDate, type JqlWindow } from "../shared/ports/jira-gateway.port.ts";
-import { CONTRACT_WORKLOG_ME, runJiraGatewayContract, runJiraWhoAmIContract, runJiraWorklogsContract } from "../shared/ports/testing/jira-gateway.contract.ts";
+import { JIRA_UNREACHABLE_REASONS, type JiraBaseUrl, type JiraGateway, type JiraPat, type JiraWorklogStarted, type JqlDate, type JqlWindow } from "../shared/ports/jira-gateway.port.ts";
+import { CONTRACT_LOG_KEY, CONTRACT_WORKLOG_ME, runJiraGatewayContract, runJiraLogContract, runJiraWhoAmIContract, runJiraWorklogsContract } from "../shared/ports/testing/jira-gateway.contract.ts";
 import { DEFAULT_FAKE_JIRA_SCRIPT, FakeJiraGateway } from "./fake-jira-gateway.ts";
 
 const BASE = "https://jira.contract-test.example/jira" as JiraBaseUrl;
@@ -23,17 +23,17 @@ describe("FakeJiraGateway (088 D-4, AC-18)", () => {
 
   it("đếm mọi lần gọi; đặt kịch bản không xoá bộ đếm; ghi URL lần cuối (chỉ unit); reset về mặc định", async () => {
     const g = new FakeJiraGateway();
-    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(g.lastBaseUrl()).toBeNull();
     await g.checkServer(BASE, opts);
     g.setScript({ status: 500 });
-    expect(g.stats()).toEqual({ calls: 1, myselfCalls: 0, worklogReads: 0 });
+    expect(g.stats()).toEqual({ calls: 1, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     const other = "http://127.0.0.1:9/x" as JiraBaseUrl;
     expect(await g.checkServer(other, opts)).toEqual({ kind: "http", status: 500 });
-    expect(g.stats()).toEqual({ calls: 2, myselfCalls: 0, worklogReads: 0 });
+    expect(g.stats()).toEqual({ calls: 2, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(g.lastBaseUrl()).toBe(other);
     g.reset();
-    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(g.lastBaseUrl()).toBeNull();
     expect((await g.checkServer(BASE, opts)).kind).toBe("ok");
   });
@@ -86,7 +86,7 @@ describe("FakeJiraGateway.whoAmI (089 D-2, D-9, AC-19, AC-24)", () => {
     g.setMyself(TOKEN, { user: J_MAI });
     await g.whoAmI(BASE, "x-0123456789" as JiraPat, opts);
     await g.checkServer(BASE, opts);
-    expect(g.stats()).toEqual({ calls: 1, myselfCalls: 2, worklogReads: 0 });
+    expect(g.stats()).toEqual({ calls: 1, myselfCalls: 2, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
   });
 
   it("ghi địa chỉ + token của lần whoAmI cuối (chỉ unit đọc); checkServer không ghi đè", async () => {
@@ -120,7 +120,7 @@ describe("FakeJiraGateway.whoAmI (089 D-2, D-9, AC-19, AC-24)", () => {
     g.setMyself(TOKEN, { user: J_MAI });
     await g.whoAmI(BASE, TOKEN, opts);
     g.reset();
-    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(g.lastWhoAmI()).toBeNull();
     expect(await g.whoAmI(BASE, TOKEN, opts)).toEqual({ kind: "unauthorized" });
   });
@@ -139,6 +139,8 @@ runJiraWorklogsContract("FakeJiraGateway", {
     const gateway: JiraGateway = {
       checkServer: (u, o) => fake.checkServer(u, o),
       whoAmI: (u, t, o) => fake.whoAmI(u, t, o),
+      readIssue: (u, t, k, o) => fake.readIssue(u, t, k, o),
+      addWorklog: (u, t, k, r, o) => fake.addWorklog(u, t, k, r, o),
       listWorklogs: async (u, t, w, o) => {
         const r = await fake.listWorklogs(u, t, w, o);
         requests += r.requests;
@@ -167,7 +169,7 @@ describe("FakeJiraGateway.listWorklogs (090 D-10, AC-16, AC-19)", () => {
     expect(await g.listWorklogs(BASE, TOKEN, DAY11, opts)).toEqual({ kind: "unauthorized", requests: 1 });
     g.setMyself(TOKEN, { status: 503 });
     expect(await g.listWorklogs(BASE, TOKEN, DAY11, opts)).toEqual({ kind: "unauthorized", requests: 1 });
-    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 2 });
+    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 2, issueReads: 0, worklogWrites: 0 });
   });
 
   it("mặc định rỗng; jqlOffsetMinutes giả hồ sơ Jira giờ Nhật: ngày Jira lệch ngày VN gần nửa đêm", async () => {
@@ -233,12 +235,136 @@ describe("FakeJiraGateway.listWorklogs (090 D-10, AC-16, AC-19)", () => {
     const ac = new AbortController();
     ac.abort();
     expect(await g.listWorklogs(BASE, TOKEN, DAY11, { ...opts, signal: ac.signal })).toEqual({ kind: "unreachable", reason: "timeout", requests: 0 });
-    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 3 });
+    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 3, issueReads: 0, worklogWrites: 0 });
     expect(g.lastWorklogWindow()).toEqual({ baseUrl: BASE, token: TOKEN, window: DAY11 });
     g.reset();
-    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
+    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
     expect(g.lastWorklogWindow()).toBeNull();
     g.setMyself(TOKEN, { user: ME });
     expect(await g.listWorklogs(BASE, TOKEN, DAY11, opts)).toEqual({ kind: "ok", issues: 0, worklogs: [], requests: 1 });
+  });
+});
+
+runJiraLogContract("FakeJiraGateway", {
+  unreachable: JIRA_UNREACHABLE_REASONS,
+  create: (scenario) => {
+    const fake = new FakeJiraGateway();
+    fake.setMyself(TOKEN, { user: CONTRACT_WORKLOG_ME });
+    if ("issue" in scenario) fake.addIssues(TOKEN, [scenario.issue]);
+    else {
+      fake.addIssues(TOKEN, [{ key: CONTRACT_LOG_KEY }]);
+      fake.setIssueRead(TOKEN, { key: CONTRACT_LOG_KEY, ...("status" in scenario ? { status: scenario.status } : scenario) });
+      fake.setWrites(TOKEN, { steps: [], perIssue: { [CONTRACT_LOG_KEY]: scenario } });
+    }
+    const counts = () => fake.stats().issueReads + fake.stats().worklogWrites;
+    return { gateway: fake, baseUrl: BASE, token: TOKEN, calls: counts, received: () => fake.writes().map(({ issueKey, query, body }) => ({ issueKey, query, body })) };
+  },
+});
+
+describe("FakeJiraGateway.readIssue, addWorklog (096 Harness, AC-13)", () => {
+  const ME = { key: "mai.k", name: "mai.jira-zq" };
+  const OTHER = "fake-pat-other-0123456789abcdef" as JiraPat;
+  const req = (started: string, minutes = 60, comment = "c") => ({ comment, started: started as JiraWorklogStarted, timeSpentSeconds: minutes * 60 });
+  const DAY = { from: "2026-12-11" as JqlDate, to: "2026-12-11" as JqlDate };
+  function fake() {
+    const g = new FakeJiraGateway();
+    g.setMyself(TOKEN, { user: ME });
+    return g;
+  }
+
+  it("ticket tồn tại = tập thêm hoặc dữ liệu worklog (kể cả worklogs rỗng); /jira/worklogs sau không xoá tập thêm", async () => {
+    const g = fake();
+    g.setWorklogs(TOKEN, { issues: [{ key: "SM-1", summary: "Sao Mai dev", worklogs: [] }] });
+    g.addIssues(TOKEN, [{ key: "QQ-5", summary: "Khác" }]);
+    expect(await g.readIssue(BASE, TOKEN, "SM-1", opts)).toEqual({ kind: "ok", key: "SM-1", summary: "Sao Mai dev" });
+    expect(await g.readIssue(BASE, TOKEN, "QQ-5", opts)).toEqual({ kind: "ok", key: "QQ-5", summary: "Khác" });
+    g.setWorklogs(TOKEN, { issues: [] });
+    expect(await g.readIssue(BASE, TOKEN, "QQ-5", opts)).toEqual({ kind: "ok", key: "QQ-5", summary: "Khác" });
+    expect(await g.readIssue(BASE, TOKEN, "SM-1", opts)).toEqual({ kind: "not_found" });
+    expect(await g.readIssue(BASE, OTHER, "QQ-5", opts)).toEqual({ kind: "unauthorized" });
+    expect(g.stats().issueReads).toBe(5);
+  });
+
+  it("kịch bản đọc thay kết quả mặc định; addIssues cùng khoá bỏ kịch bản và thay summary", async () => {
+    const g = fake();
+    g.addIssues(TOKEN, [{ key: "SM-1" }]);
+    g.setIssueRead(TOKEN, { key: "SM-1", status: 403 });
+    expect(await g.readIssue(BASE, TOKEN, "SM-1", opts)).toEqual({ kind: "forbidden" });
+    g.setIssueRead(TOKEN, { key: "SM-1", unreachable: "refused" });
+    expect(await g.readIssue(BASE, TOKEN, "SM-1", opts)).toEqual({ kind: "unreachable", reason: "refused" });
+    g.addIssues(TOKEN, [{ key: "SM-1", summary: "Mới" }]);
+    expect(await g.readIssue(BASE, TOKEN, "SM-1", opts)).toEqual({ kind: "ok", key: "SM-1", summary: "Mới" });
+  });
+
+  it("ghi thành công: id tự tăng chung mọi token từ 700001; tác giả = myself; worklog xuất hiện trong listWorklogs", async () => {
+    const g = fake();
+    g.setMyself(OTHER, { user: { key: "an.k", name: "an.jira" } });
+    g.setWorklogs(TOKEN, { issues: [{ key: "SM-1", summary: "Sao Mai dev", worklogs: [] }] });
+    g.addIssues(OTHER, [{ key: "AB-1" }]);
+    const a = await g.addWorklog(BASE, TOKEN, "SM-1", req("2026-12-11T09:00:00.000+0700", 90), opts);
+    const b = await g.addWorklog(BASE, OTHER, "AB-1", req("2026-12-11T09:00:00.000+0700"), opts);
+    expect(a).toEqual({ kind: "created", worklog: { id: "700001", startedAt: "2026-12-11T02:00:00.000Z", author: ME, timeSpentSeconds: 5400 } });
+    expect(b).toMatchObject({ kind: "created", worklog: { id: "700002", author: { key: "an.k" } } });
+    const listed = await g.listWorklogs(BASE, TOKEN, DAY, opts);
+    expect(listed).toMatchObject({ kind: "ok", issues: 1, worklogs: [{ id: "700001", issueKey: "SM-1", issueSummary: "Sao Mai dev", timeSpentSeconds: 5400 }] });
+    expect(await g.listWorklogs(BASE, OTHER, DAY, opts)).toMatchObject({ kind: "ok", issues: 1, worklogs: [{ id: "700002", issueKey: "AB-1" }] });
+    g.reset();
+    g.setMyself(TOKEN, { user: ME });
+    g.addIssues(TOKEN, [{ key: "SM-1" }]);
+    expect(await g.addWorklog(BASE, TOKEN, "SM-1", req("2026-12-11T09:00:00.000+0700"), opts)).toMatchObject({ worklog: { id: "700001" } });
+  });
+
+  it("perIssue không lấy bước hàng đợi; hàng đợi theo thứ tự rồi thành công; 401/404 mặc định không lấy bước; bước lỗi không tạo worklog", async () => {
+    const g = fake();
+    g.addIssues(TOKEN, [{ key: "SM-1" }, { key: "SM-2" }]);
+    g.setWrites(TOKEN, { steps: [{ status: 400, errorMessages: ["Ticket đang ở kỳ đã khoá"] }, { unreachable: "timeout" }], perIssue: { "SM-2": { status: 403 } } });
+    const r = (key: string, token: JiraPat = TOKEN) => g.addWorklog(BASE, token, key, req("2026-12-11T09:00:00.000+0700"), opts);
+    expect(await r("SM-404")).toEqual({ kind: "not_found" });
+    expect(await r("SM-1", OTHER)).toEqual({ kind: "unauthorized" });
+    expect(await r("SM-2")).toEqual({ kind: "forbidden", messages: [] });
+    expect(await r("SM-1")).toEqual({ kind: "rejected", status: 400, messages: ["Ticket đang ở kỳ đã khoá"] });
+    expect(await r("SM-1")).toEqual({ kind: "unreachable", reason: "timeout" });
+    expect(await r("SM-1")).toMatchObject({ kind: "created", worklog: { id: "700001" } });
+    expect(await r("SM-2")).toEqual({ kind: "forbidden", messages: [] });
+    expect(g.stats().worklogWrites).toBe(7);
+    expect(await g.listWorklogs(BASE, TOKEN, DAY, opts)).toMatchObject({ kind: "ok", worklogs: [{ id: "700001" }] });
+  });
+
+  it("override chỉ đổi response (và worklog lưu); started override sai dạng → not_jira, không tạo", async () => {
+    const g = fake();
+    g.addIssues(TOKEN, [{ key: "SM-1" }]);
+    g.setWrites(TOKEN, { steps: [{ ok: true, startedOverride: "2026-12-10T09:00:00.000+0700", authorOverride: { key: "khac.k", name: "khac" } }, { ok: true, startedOverride: "hỏng" }] });
+    expect(await g.addWorklog(BASE, TOKEN, "SM-1", req("2026-12-11T09:00:00.000+0700"), opts)).toEqual({
+      kind: "created",
+      worklog: { id: "700001", startedAt: "2026-12-10T02:00:00.000Z", author: { key: "khac.k", name: "khac" }, timeSpentSeconds: 3600 },
+    });
+    expect(await g.addWorklog(BASE, TOKEN, "SM-1", req("2026-12-11T09:00:00.000+0700"), opts)).toEqual({ kind: "not_jira" });
+  });
+
+  it("ghi lại mọi lần gọi (thân như adapter, query rỗng, asKey của token hay null); reset xoá tất cả", async () => {
+    const g = fake();
+    g.addIssues(TOKEN, [{ key: "SM-1" }]);
+    await g.addWorklog(BASE, TOKEN, "SM-1", req("2026-12-11T09:00:00.000+0700", 30, "Họp"), opts);
+    await g.addWorklog(BASE, OTHER, "SM-1", req("2026-12-11T09:30:00.000+0700", 30), opts);
+    expect(g.writes()).toEqual([
+      { issueKey: "SM-1", body: { comment: "Họp", started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 1800 }, query: "", asKey: "mai.k" },
+      { issueKey: "SM-1", body: { comment: "c", started: "2026-12-11T09:30:00.000+0700", timeSpentSeconds: 1800 }, query: "", asKey: null },
+    ]);
+    expect(JSON.stringify(g.writes())).not.toContain(TOKEN);
+    g.reset();
+    expect(g.writes()).toEqual([]);
+    expect(g.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0, issueReads: 0, worklogWrites: 0 });
+    g.setMyself(TOKEN, { user: ME });
+    expect(await g.readIssue(BASE, TOKEN, "SM-1", opts)).toEqual({ kind: "not_found" });
+  });
+
+  it("signal đã huỷ → unreachable/timeout, vẫn đếm", async () => {
+    const g = fake();
+    g.addIssues(TOKEN, [{ key: "SM-1" }]);
+    const ac = new AbortController();
+    ac.abort();
+    expect(await g.readIssue(BASE, TOKEN, "SM-1", { timeoutMs: 1, signal: ac.signal })).toEqual({ kind: "unreachable", reason: "timeout" });
+    expect(await g.addWorklog(BASE, TOKEN, "SM-1", req("2026-12-11T09:00:00.000+0700"), { timeoutMs: 1, signal: ac.signal })).toEqual({ kind: "unreachable", reason: "timeout" });
+    expect(g.stats()).toMatchObject({ issueReads: 1, worklogWrites: 1 });
   });
 });

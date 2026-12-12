@@ -59,6 +59,8 @@ class GatedGateway implements JiraGateway {
   constructor(private readonly inner: FakeJiraGateway) {}
   checkServer: JiraGateway["checkServer"] = (b, o) => this.inner.checkServer(b, o);
   whoAmI: JiraGateway["whoAmI"] = (b, t, o) => this.inner.whoAmI(b, t, o);
+  readIssue: JiraGateway["readIssue"] = (b, t, k, o) => this.inner.readIssue(b, t, k, o);
+  addWorklog: JiraGateway["addWorklog"] = (b, t, k, r, o) => this.inner.addWorklog(b, t, k, r, o);
   async listWorklogs(baseUrl: JiraBaseUrl, token: JiraPat, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead> {
     this.windows.push(window);
     this.inFlight += 1;
