@@ -1,6 +1,6 @@
 # 094 — Bộ rule: instruction văn xuôi, nhiều bộ, bộ đang dùng, xoá bộ
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Logging Rules** (`tools/worklog-assistant/contexts/logging-rules`, mở rộng 093: instruction trong nội dung phiên bản, tên bộ, bộ đang dùng, xoá mềm bộ; **một migration mới**). Không đổi context Worklog, `JiraGateway`, Identity & Access, `packages/*`. Web: mở rộng trang `/worklog-assistant/rules` của 093
 - Cần UI: **có**: trang "Bộ rule log work" thêm ô instruction, thanh chọn bộ (chọn bộ đang xem, đánh dấu / đặt bộ đang dùng, tạo bộ, đổi tên, xoá bộ), trạng thái "không tìm thấy bộ". Không thêm mục sidebar, không đổi trang "Kết nối Jira". Mục UI để trống chờ designer (yêu cầu ở D-9)
@@ -296,3 +296,4 @@ Mỗi câu có **mặc định đề xuất** (phương án đơn giản, an to�
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 12 AC (6 e2e + 6 unit), Cần UI có, 9 câu hỏi mở có mặc định; migration mới `0024`; ADR-0045 thêm "Bổ sung 094 (Proposed)", UL, `logging-rules.md`. Ràng buộc chính: hợp đồng `GET`/`PUT /rules` bị e2e 093 đóng băng → giữ nguyên hình dạng, nhắm bộ đang dùng, route mới `/rule-sets` |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 9 câu hỏi mở (một story; `/rules` giữ nguyên hình dạng, nhắm bộ đang dùng; instruction 0–4000 ký tự; xoá mềm, phiên bản vẫn đọc được; tối đa 10 bộ, tên không trùng; hỏi trước khi đổi bộ khi còn thay đổi chưa lưu; bộ mới trống, không tự thành bộ đang dùng). |
