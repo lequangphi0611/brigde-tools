@@ -1,6 +1,6 @@
 # 101 — Hỏi đáp trong chat
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: mở rộng lượt chat của 095; **không migration**: câu trả lời nằm trong cột JSON `payload` có sẵn của `worklog_chat_message`). Đọc bộ rule đang dùng qua port `ActiveRuleSetReader` có sẵn (095), worklog qua `ReadMyWorklogs.range` (090/091), ngày nghỉ qua `DayOffRepository` (091). Không đổi `JiraGateway`, Logging Rules, Kho bí mật AI, `packages/*`. Không route HTTP mới. Web: chỉ khung chat của trang `/worklog-assistant/chat` (095)
 - Cần UI: **có (nhỏ)**: tin AI loại câu hỏi hiện câu trả lời của code + **bảng worklog đã log** (chỉ xem, dòng Tổng) + một link tuỳ trường hợp, trong khung chat sẵn có của 095. Không trang mới, không mục sidebar. Thiết kế ở mục UI (canvas https://claude.ai/artifact/1kmCSpiC4mh9Ax4Rn41tPh)
@@ -385,3 +385,5 @@ Mỗi câu có **mặc định đề xuất**.
 | GATE 2 | 2026-12-12 | orchestrator duyệt theo quyền uỷ: nhận cả 8 điểm làm rõ và 3 phần thêm ngoài AC. |
 | 3 Khoá hành vi | 2026-12-12 | e2e-writer: `e2e/specs/101-chat-questions.spec.ts`, 7 test (AC-1…AC-7; còn lại là unit); e2e 095 AC-4 đổi hằng `FIXED.question` sang câu `unsupported` của 101; không đổi harness. Orchestrator chạy `pnpm e2e:lock` (GATE 3, quyền uỷ campaign). |
 | 4 Implement | 2026-12-12 | implementer: domain `chat-question.ts` (+27 test), schema/prompt khoá `question`, `AnswerQuestion`, nhánh question trong `SendChatMessage` (log `q=`/`status=`), payload `answer` (tin cũ → null), DTO, L17; web `ChatAnswer`/`LoggedTable` (Tổng, ghi chú cắt, link); docs tool guide, operations, ADR-0046 ghi nhận. Typecheck, unit, build, e2e:lock:check xanh; e2e chưa chạy (không trình duyệt) |
+| 5 Verify | 2026-12-12 | Local: typecheck, 5293 unit test, `e2e:lock:check` (47 file), build đều qua. CI 36d1a5d (job verify, gồm e2e) xanh, 479 e2e passed |
+| 6 Review | 2026-12-12 | reviewer: APPROVE, không must-fix/should-fix; nhận bốn chỗ lệch đã khai. Đã sửa nit ở a76b532: prompt yêu cầu tên dự án trần (không kèm chữ "dự án"). Để lại (nit): tin AI loại câu hỏi dài tới 4000 ký tự làm prompt các lượt sau lớn hơn (theo dõi `ms` ở `[worklog-ai]`); "hôm nay" của câu trả lời đọc đồng hồ riêng, chỉ lệch khi lượt chạy qua nửa đêm |

@@ -19,8 +19,8 @@
 | 9 | 073 key member trên trang Tài khoản (spec draft f0eafab) | /feature resume | ✅ | be3cb38 |
 | – | 085 `jira-check` phần đọc | – | bỏ (tool tự làm phép thử ở 089/090) | |
 | 10 | 095 chat → thao tác trên nháp theo ngày | /feature | ✅ | 90d64a8 |
-| 11 | 101 hỏi đáp trong chat | /feature | đang làm | |
-| 12 | 096 kiểm, xác nhận, log hàng loạt (ghi Jira "cần kiểm chứng", chưa có 086) | /feature | chờ | |
+| 11 | 101 hỏi đáp trong chat | /feature | ✅ | a76b532 |
+| 12 | 096 kiểm, xác nhận, log hàng loạt (ghi Jira "cần kiểm chứng", chưa có 086) | /feature | đang làm | |
 | 13 | 097 cảnh báo log trùng | /feature | chờ | |
 | 14 | 098 cải thiện instruction bằng AI | /feature | chờ | |
 | 15 | 099 học từ lần sửa | /feature | chờ | |
@@ -50,6 +50,7 @@
 - 2026-12-12 user: bước chụp màn hình CI để kiểm bố cục → "Verify sau" (chưa làm).
 - 073: chọn mặc định 11 câu hỏi mở; Key AI thành trang riêng `/account/ai-key` theo yêu cầu user. Form key của app (068) cũng để token đang gõ trong thuộc tính `value` của DOM (cùng lỗi đã sửa ở 073), chưa sửa vì ngoài phạm vi.
 - 095: chọn mặc định 7 câu hỏi mở (xem spec). Nhận hai chỗ lệch nhỏ (ví dụ câu giới thiệu dùng ";", trường `totals`).
+- 101: chọn mặc định 8 câu hỏi mở (một lần gọi AI; năm loại câu hỏi; tối đa 31 ngày; không tính nháp; bảng tối đa 50 dòng). Hỏi đáp chỉ đọc worklog đã log trên Jira, không tính nháp.
 
 ## Việc user phải làm tay
 - 087 AC-10: bảng kiểm Windows "Kiểm kho bí mật dùng chung (087)" trong `docs/spikes/diagnose.md` (key cũ vẫn mở được sau deploy), trước khi deploy 089.
