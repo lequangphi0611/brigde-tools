@@ -467,4 +467,21 @@ describe("096 LogDraftBatch: ghi (D-9, D-10, D-11, AC-12)", () => {
     expect(r).toMatchObject({ ok: true, result: { results: [{ status: "logged" }] } });
     expect(s.logged.loggedEntriesOf(LB.MAI)[0]).toMatchObject({ ruleSetId: null, ruleVersion: null, ticketSource: "outside" });
   });
+
+  it("097 AC-6: dòng trùng worklog đã có vẫn được log; lô không đọc worklog (cảnh báo trùng chỉ thuộc bước xem)", async () => {
+    const s = setup();
+    await s.connect();
+    s.fake.setWorklogs(LB.T_MAI, {
+      issues: [
+        { key: "SM-1", summary: "Sao Mai dev", worklogs: [{ id: "30001", author: { key: LB.J_MAI.key, name: LB.J_MAI.name }, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 5400 }] },
+        { key: "SM-2", summary: "Sao Mai họp", worklogs: [] },
+      ],
+    });
+    const reads0 = s.stats().worklogReads;
+    const ids = s.seed(LB.TODAY, [{ logTicket: "SM-1", durationMinutes: 90, description: "Sửa form sao-mai/web#12" }]);
+    const r = await s.useCase.log(LB.MAI, { days: [{ date: "2026-12-11", version: 1 }], entryIds: ids });
+    expect(r).toMatchObject({ ok: true, result: { results: [{ status: "logged" }], stopped: null } });
+    expect(s.stats().worklogReads).toBe(reads0);
+    expect(s.fake.writes()).toHaveLength(1);
+  });
 });

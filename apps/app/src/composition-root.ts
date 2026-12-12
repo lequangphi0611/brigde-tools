@@ -579,7 +579,10 @@ function wireWorklogAssistant(w: {
       // 101: câu hỏi trong chat đọc Jira qua ReadMyWorklogs.range, ngày nghỉ và bộ rule đang dùng của chính người hỏi.
       answerQuestion: new AnswerQuestion({ rules: activeRuleSet, worklogs: readMyWorklogs, dayOffs, clock: w.clock }),
     }),
-    previewLogBatch: new PreviewLogBatch({ credentials, gateway: w.jira, drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log }),
+    // 097: xem trước đọc thêm worklog đã có qua ReadMyWorklogs.range và comment tool đã gửi để cảnh báo log trùng.
+    previewLogBatch: new PreviewLogBatch({
+      credentials, gateway: w.jira, myWorklogs: readMyWorklogs, logged, drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+    }),
     logDraftBatch: new LogDraftBatch({
       credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, gate: logBatchGate, shortDays: tracker, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     }),

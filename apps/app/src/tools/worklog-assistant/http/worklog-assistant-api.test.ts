@@ -155,7 +155,7 @@ function build(cipher?: SecretCipher) {
         elapsedMs: () => 0,
         batchGate: gate,
       }),
-      previewLogBatch: new PreviewLogBatch({ credentials, gateway: jira, drafts, rules: noRules, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      previewLogBatch: new PreviewLogBatch({ credentials, gateway: jira, myWorklogs: readMyWorklogs, logged, drafts, rules: noRules, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
       logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, logged, rules: noRules, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
     },
     () => actor,
@@ -1457,6 +1457,36 @@ describe("096 D-12 GET /log-batch/preview, POST /log-batch (AC-14)", () => {
     as(7);
     jira.setIssueRead(T_MAI, { key: "SM-1", unreachable: "refused" });
     expect(await go("GET", `/log-batch/preview?dates=${D}`)).toEqual([422, { error: "jira_check_failed", check: { kind: "unreachable", reason: "refused" } }]);
+  });
+
+  it("097 D-4 preview: duplicates (luôn có) + duplicateCheck; trùng theo giờ; không địa chỉ Jira, tác giả, comment; listWorklogs 500 → unavailable, 401 → 409 needs_reentry", async () => {
+    await connectMai();
+    const mine = { key: J_MAI.key, name: J_MAI.name };
+    jira.setWorklogs(T_MAI, {
+      issues: [
+        { key: "SM-1", summary: "Sao Mai dev", worklogs: [{ id: "30001", author: mine, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 5400 }] },
+        { key: "SM-2", summary: "Sao Mai họp", worklogs: [] },
+      ],
+    });
+    const ids = await putDraft([entry(), entry({ logTicket: "SM-2", durationMinutes: 60, description: "Họp" })]);
+    const reads0 = jira.stats().worklogReads;
+    const [status, body] = await go("GET", `/log-batch/preview?dates=${D}`);
+    expect(status).toBe(200);
+    expect(jira.stats().worklogReads).toBe(reads0 + 1);
+    expect(body).toMatchObject({
+      duplicateCheck: "checked",
+      lines: [
+        { entryId: ids[0], warnings: ["outside_rules", "possible_duplicate"], duplicates: [{ worklogId: "30001", startTime: "09:00", timeSpentSeconds: 5400, source: "jira", match: ["duration"] }] },
+        { entryId: ids[1], warnings: ["outside_rules"], duplicates: [] },
+      ],
+    });
+    const text = JSON.stringify(body);
+    for (const x of [URL_A, "jira.test", "issueUrl", "author", "comment"]) expect(text).not.toContain(x);
+    jira.addIssues(T_MAI, [{ key: "SM-1", summary: "Sao Mai dev" }, { key: "SM-2", summary: "Sao Mai họp" }]);
+    jira.setWorklogs(T_MAI, { status: 500 });
+    expect(await go("GET", `/log-batch/preview?dates=${D}`)).toMatchObject([200, { duplicateCheck: "unavailable", lines: [{ warnings: ["outside_rules"], duplicates: [] }, { warnings: ["outside_rules"], duplicates: [] }] }]);
+    jira.setWorklogs(T_MAI, { status: 401 });
+    expect(await go("GET", `/log-batch/preview?dates=${D}`)).toEqual([409, { error: "needs_reentry" }]);
   });
 
   it("POST: 200 LogBatchResultDto; nháp trống, version tăng; gửi lại → 409 draft_changed; không Content-Type JSON → 415; thân sai/quá trần → invalid_input", async () => {

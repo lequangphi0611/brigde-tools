@@ -402,6 +402,14 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(/);
   });
 
+  it("L17 (097 AC-7) PreviewLogBatch đọc worklog đã có chỉ qua ReadMyWorklogs.range: không gọi listWorklogs, không dùng cipher", () => {
+    const src = read(`${APP}/preview-log-batch.ts`);
+    expect(src).toMatch(/myWorklogs\.range\(/);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|cipher|patOf\(/);
+    const imports = edges.filter((e) => e.from === `${APP}/preview-log-batch.ts`).map((e) => e.to);
+    expect(imports.filter((t) => inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure"))).toEqual([]);
+  });
+
   // ---- 093 (ADR-0045): context Logging Rules ----
   const RULES = `${TOOL}/contexts/logging-rules`;
   const WORKLOG = `${TOOL}/contexts/worklog`;
