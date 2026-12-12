@@ -1,6 +1,6 @@
 # 093 — Bộ rule: bảng ánh xạ dự án, mẫu tham chiếu, phiên bản
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Logging Rules** (mới, `tools/worklog-assistant/contexts/logging-rules`: bộ rule của từng người, dòng ánh xạ dự án, mẫu tham chiếu, phiên bản bất biến, đọc bản chụp theo ID + phiên bản; **một migration mới**). Không đổi context Worklog, port `JiraGateway`, Identity & Access, kernel bí mật, translator, `packages/*`. Web: trang mới của tool + một link trên trang "Kết nối Jira"
 - Cần UI: **có**: trang mới "Bộ rule log work" `/worklog-assistant/rules` (mọi người dùng được cấp tool, kể cả admin, mỗi người bộ của mình), **không thêm mục sidebar** (Câu hỏi 1); một link trên trang "Kết nối Jira" `/worklog-assistant`. Mục UI để trống chờ designer (yêu cầu ở D-10)
@@ -327,3 +327,4 @@ Orchestrator duyệt GATE theo uỷ quyền; mỗi câu có **mặc định đ�
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-12 | Analyst: spec draft, 15 AC (8 e2e + 7 unit), Cần UI có, 15 câu hỏi mở có mặc định; ADR-0045 Proposed, UL, bounded context `logging-rules.md`, context-map, worklog.md |
+| GATE 1 | 2026-12-12 | orchestrator duyệt theo quyền uỷ campaign worklog-usable: chọn mặc định cả 15 câu hỏi mở (lối vào bằng link trên trang Kết nối Jira, không mục nav, không re-lock; tách kiểm ticket qua Jira thành 093b, đã thêm dòng 093b vào roadmap, ngoài chiến dịch; mỗi người một bộ rule, phiên bản bất biến, `baseVersion` chống ghi đè giữa tab). |
