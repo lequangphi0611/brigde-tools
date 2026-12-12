@@ -1,6 +1,6 @@
 # ADR-0017: Shell nhiều tool cho web: tool registry, TanStack Router + Query, cấu trúc `tools/*/features`, quyền read/write theo route
 
-- Trạng thái: Accepted (2026-12-02, user duyệt; triển khai trong cùng PR, trước 011)
+- Trạng thái: Accepted (2026-12-02, user duyệt; triển khai trong cùng PR, trước 011); mục "Bổ sung 092" Proposed (2026-12-12, chờ GATE 1 của 092)
 - Ngày: 2026-12-02
 - Liên quan: ADR-0013 (read model `queries/`), ADR-0014 (markdown không tin cậy, CSP, kiểm Host, định hướng auth), ADR-0005 (toast mở `/issues/<id>`), story 008 (app shell "Bridge Tools"), 011, 009, 022, 013, 010, 006b
 - Quy ước viết code đi kèm: `apps/app/web/CLAUDE.md` (web), `apps/app/src/CLAUDE.md` (backend)
@@ -97,6 +97,16 @@ apps/app/web/src/
 - Phần đầu sidebar (048): `ToolDefinition.sidebarHeader?: ComponentType`, vẽ dưới dòng thương hiệu và trên nhóm "Công cụ"; component tự lo dữ liệu và tự trả `null` khi không có gì hiện (translator: ô "Project đang xem"). Chỉ tool đầu tiên có trường này được vẽ, như `bell`.
 - Chuông chưa đọc (006b): `ToolDefinition.bell?: ToolBell` (`shared/router/tool-definition.ts`), với `useBell()` (trả `Polled<BellData>`, `BellData` = số + mục đã dựng sẵn link/nhãn + `asOf`) và `useMarkAllRead()`. Shell (`app/shell/Bell.tsx`) chỉ vẽ: huy hiệu, dropdown nổi dạng disclosure (Esc / bấm ngoài / đổi route thì đóng), không import tool. Hook dữ liệu ở `tools/translator/features/unread`; Inbox và trang issue dùng các mutation đánh dấu qua `features/unread/index.ts`. Số chưa đọc chỉ ở chuông, không dùng `ToolNavItem.useBadge` (huy hiệu đó là cảnh báo). Sau mọi lệnh đánh dấu: `invalidateQueries` chuông, Inbox, trang issue.
 - Primitive mới ở `shared/ui` (006b): `Tooltip` (hiện khi hover và focus, vẽ từ `data-tooltip`, không dùng `title`), `IconButton` (nút vuông chỉ có icon, `aria-label` = tooltip), `Button variant="ghost"`, `IconBell`, `IconUnreadDot`; `shared/lib/bell-count-label.ts` (`bellCountLabel`).
+
+## Bổ sung 092 (Proposed)
+Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-8, D-10). Worklog Assistant cần nhắc ở **mọi trang** của app (không chỉ trang của tool): banner tới giờ, tiêu đề tab, Web Notification. Shell chưa có chỗ cho tool vẽ trong vùng nội dung hay chạy hiệu ứng toàn trang; `sidebarHeader` và `bell` chỉ vẽ cho tool đầu tiên có trường đó.
+
+**Quyết định.**
+1. Thêm `ToolDefinition.banner?: ComponentType`. `AppShell` (chỉ layout có sidebar) mount component này **một lần cho mỗi** tool hiển thị với người xem (`visibleTools`) có trường này, theo thứ tự registry, ở vùng nội dung. Component tự lo dữ liệu, tự trả `null` khi không có gì, và được phép chạy hiệu ứng toàn trang của tool (đổi `document.title`, Web Notification) với điều kiện trả lại trạng thái cũ khi unmount.
+2. Khi mọi banner trả `null`, DOM và layout của shell **không đổi** (không thêm phần tử bao, không đổi grid): giữ e2e đã khoá về layout (049) và các trang hiện có.
+3. Shell không biết nội dung banner hay luật nhắc; tool không import `app/`. Badge ngày thiếu dùng `ToolNavItem.useBadge` có sẵn (không đổi `NavBadge`).
+
+**Hệ quả.** Tool khác có thể dùng cùng điểm mở rộng cho thông báo toàn app; nhiều tool cùng vẽ banner thì xếp theo thứ tự registry. Hiệu ứng tiêu đề tab của nhiều tool có thể giẫm nhau: hôm nay chỉ worklog-assistant dùng (ghi chú khi có tool thứ hai).
 
 ## Để mở (quyết định khi làm auth, không chặn ADR này)
 - Mở ra LAN nghĩa là bind ngoài `127.0.0.1`: cần đối chiếu chính sách dữ liệu công ty (ADR-0014). Cũng cần chọn có HTTPS trên LAN hay không (cookie phiên qua HTTP trong LAN có thể bị nghe lén), mở rộng allowlist `Host` **cùng lúc** với auth, và chống CSRF cho route `write`.

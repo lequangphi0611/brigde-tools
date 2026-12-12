@@ -66,5 +66,22 @@ Không có (088).
 - Response lịch chỉ có tổng theo ngày/tuần/kỳ, trạng thái, ngày nghỉ; không worklog từng dòng, không link hay địa chỉ Jira.
 - Không event (092 đọc lại theo nhu cầu).
 
+## Model (092, đề xuất, spec `docs/features/092-worklog-short-day-reminders/spec.md`)
+- Domain `domain/short-day-reminder.ts`: `shortDayWindowOf(linkedDate, today)` = `[max(ngày VN của linkedAt, ngày 1 tháng trước), hôm qua]` hoặc `null`; `windowChunksOf` (≤ 2 khoảng theo tháng, mỗi khoảng ≤ 31 ngày); `shortDayCountOf(window, today, dayTotals, daysOff)` dùng `baseStatusOf`/`dayStatusOf` của 091.
+- Domain `domain/reminder-time.ts`: `ReminderTime` (`HH:mm` giờ VN), `parseReminderTime`, `reminderTimesOf` (không trùng, ≤ `MAX_REMINDER_TIMES` = 5, sắp tăng dần), `dueReminderOf(times, now)` → `{ time, at } | null`.
+- Application `ShortDayTracker` (`application/short-day-tracker.ts`): bản đếm theo người trong bộ nhớ (tổng giây theo ngày của cửa sổ, hoặc lỗi), còn tươi khi cùng ngày VN, `patRef`, ngày đầu cửa sổ và tuổi < `SHORT_DAY_COUNT_TTL_MS` (30 phút); làm mới lười, một lần chạy mỗi người, tuần tự từng khoảng qua `ReadMyWorklogs.range`, không đếm một phần; xong → `ChangeSignals` chủ đề `worklog-assistant.reminder` có đích người đó + dòng `[jira] REMINDER_COUNT`; `record` vá từ lần đọc thành công của `ReadMyWorklogs` (phụ thuộc tuỳ chọn `onDayTotals`); công tắc `autoRefresh` (thật: bật; fake: harness, tắt sau `/reset`).
+- Use case `ReadWorklogReminder` (`application/worklog-reminder.ts`): giờ nhắc + mốc nhắc đã tới + trạng thái bản đếm; không bao giờ chờ Jira. `SetReminderTimes`: thay toàn bộ danh sách của chính người gọi.
+- Port `ReminderTimeRepository` (`listOf`, `replace`), cài bởi `SqliteReminderTimeRepository`; bảng `worklog_reminder_time (user_id, time, created_at)`, khoá `(user_id, time)`, migration kế tiếp sau `0021-worklog-day-off.sql`. `JiraCredentials.forUser` trả thêm `link.linkedAt`.
+- Route: `GET /api/worklog-assistant/reminder` (`read`), `PUT /api/worklog-assistant/reminder/times` (`self`). Chủ đề 052 `worklog-assistant.reminder` (người nhận: tool `worklog-assistant`).
+- Web: `features/reminder/` (query poll 60 giây kể cả khi tab ẩn; badge `useBadge` trên mục `nav-worklog-day`; banner + tiêu đề tab + Web Notification qua `ToolDefinition.banner`, ADR-0017 "Bổ sung 092"; khối "Nhắc log work" trên trang Kết nối Jira).
+
+## Invariant (092, đề xuất)
+- Badge chỉ đếm Ngày thiếu giờ trong Cửa sổ đếm ngày thiếu; một khoảng đọc lỗi → không có số (không đếm một phần).
+- Mỗi người tối đa một lần làm mới đang chạy và tối đa một lần làm mới mỗi 30 phút trong cùng ngày VN, cùng PAT; chỉ làm mới khi có tab hỏi; số tab không làm tăng số lần đọc Jira.
+- Bản đếm chỉ phục vụ lời nhắc; trang ngày và lịch luôn đọc Jira (không cache); ngày nghỉ luôn đọc mới.
+- Mốc nhắc theo giờ VN của server; giờ nhắc của từng người, chỉ chính chủ sửa, tối đa 5; không có giờ mặc định.
+- Web Notification chỉ trên origin an toàn; xin quyền chỉ khi người dùng bấm nút.
+- `GET /reminder` không chứa token, định danh Jira, địa chỉ Jira, khoá ticket hay danh sách ngày.
+
 ## Sẽ thêm (story sau)
-- 092+: nhắc (badge, tiêu đề tab, banner) dùng luật ngày thiếu và cách đọc theo kỳ của 091; nháp, log (lấy PAT qua `JiraCredentials`; 096 gọi lại `whoAmI` trước mỗi lô ghi).
+- 095+: nháp, log (lấy PAT qua `JiraCredentials`; 096 gọi lại `whoAmI` trước mỗi lô ghi).

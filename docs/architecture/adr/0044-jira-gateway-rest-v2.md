@@ -1,8 +1,8 @@
 # ADR-0044: Cổng Jira Server/DC cho worklog-assistant: ACL qua REST v2, tập endpoint cố định, khoá origin
 
-- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091)
+- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091); mục "Bổ sung 092" Proposed (2026-12-12, chờ GATE 1 của 092)
 - Ngày: 2026-12-11
-- Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, đọc theo kỳ lịch), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
+- Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, đọc theo kỳ lịch), 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, đếm ngày thiếu cho lời nhắc), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
 
 ## Bối cảnh
 - Jira công ty là **Server/Data Center** nội bộ, có Personal Access Tokens (user tự xác nhận, nhật ký roadmap 2026-12-11). Spike đo GZ1/GZ3/GZ4/GZ10/GZ11 (085/086) đã bỏ/dời: hành vi chưa đo phải ghi "Cần kiểm chứng" ở story dùng nó.
@@ -140,6 +140,32 @@ Nguồn: spec 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, D-2, D
 - Log: không dòng mới. `days=` của `WORKLOG_READ` là số ngày đã đọc (`[from, min(to, hôm nay)]`), nên tháng đã qua là 28–31 nhưng tháng hiện tại là số ngày từ mùng 1 tới hôm nay (đầu tháng cũng có thể ≤ 7, trùng với tuần); cách đọc ghi ở `docs/operations/README.md`. Ghi/xoá ngày nghỉ không in log.
 - Web: như 090, query lịch **tắt** (`enabled: false`, `gcTime: 0`) và đọc bằng `refetch` mỗi khi đổi kỳ, nên luồng đẩy 052 và focus/reconnect không gây thêm lần đọc Jira. Sau khi bấm Nghỉ/Bỏ nghỉ, web **vá cache** bằng `setQueryData` (áp lại luật "nghỉ thắng mọi trạng thái trừ T7/CN" trên `baseStatus` server trả) thay vì `invalidateQueries`, vì làm mới sẽ là một lần đọc tháng từ Jira (D-3). Không thêm mục nav: mục "Worklog theo ngày" sáng cả ở `/worklog-assistant/calendar` (`activeOn`); trang ngày có link "Xem lịch".
 - Chưa kiểm trên Jira công ty: các mục "Cần kiểm chứng" của "Bổ sung 091" (spec 091, câu hỏi 15).
+
+## Bổ sung 092 (Proposed)
+Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1, D-3, D-4, D-9, D-11). Không đổi port `JiraGateway`, endpoint hay giới hạn của "Bổ sung 090"; trang ngày và lịch vẫn đọc Jira mỗi lần (không cache).
+
+**Bối cảnh thêm.** Badge nhắc nằm trên mọi trang, mọi tab, và đếm ngày thiếu trong `[max(ngày liên kết, ngày 1 tháng trước), hôm qua]` (roadmap GATE 3): tới ~61 ngày lịch, tức **hai** `ReadMyWorklogs.range` (mỗi lần tới 251 request, 30 giây). Luồng 052 tải lại mọi query đang bật mỗi lần nối lại, poll dự phòng 30–60 giây. GZ3 chưa đo.
+
+**Các lựa chọn.**
+1. **Mỗi tab tự đọc Jira** qua một `GET` đọc thẳng Jira (query tắt + đọc khi mở trang, hoặc poll chậm). Không trạng thái ở server, nhưng chi phí nhân theo số tab × số lần tải × số lần nối lại; người hay mở nhiều tab dội Jira công ty.
+2. **Server giữ bản đếm theo người trong bộ nhớ**, làm mới lười khi có tab hỏi mà bản đếm cũ, một lần chạy chung cho mọi tab, chạy nền, báo xong qua 052; tab chỉ đọc bộ nhớ. Trần chi phí theo người, không theo tab; độ trễ tối đa bằng hạn.
+3. Server đọc Jira theo lịch nền cho mọi người đã kết nối. Đọc cả khi không ai mở app; tốn nhất.
+4. Lưu tổng ngày bền vững (bảng) làm cache cho cả lịch và trang ngày. Trái 090/091 (Jira là nguồn sự thật mỗi lần xem); lệch khi log tay.
+
+**Quyết định.** Chọn **2**.
+1. **Bản đếm** (`ShortDayTracker`, application Worklog) chỉ giữ tổng giây theo ngày của cửa sổ (không worklog, khoá ticket, summary), trong bộ nhớ tiến trình; mất khi khởi động lại. Còn tươi khi cùng ngày VN, cùng `patRef`, cùng ngày đầu cửa sổ và tuổi < **30 phút** (`SHORT_DAY_COUNT_TTL_MS`); lỗi đọc cũng giữ 30 phút.
+2. **Làm mới:** chỉ khi một request `GET /api/worklog-assistant/reminder` thấy bản đếm cũ; tối đa một lần chạy mỗi người; đọc tuần tự tối đa hai khoảng theo tháng bằng `ReadMyWorklogs.range` (giới hạn và hạn 30 giây của 090 mỗi khoảng; không gắn `signal` của request); khoảng nào lỗi thì không đếm (không kết quả một phần); 401 qua `reportUnauthorized` như 090. Xong → `ChangeSignals.signal(["worklog-assistant.reminder"], { userId })`. `GET /reminder` không bao giờ chờ Jira.
+3. **Vá:** mỗi lần `ReadMyWorklogs` đọc thành công (trang ngày, lịch) ghi đè tổng các ngày đó vào bản đếm cùng ngày VN và cùng `patRef` (không gọi thêm Jira, không kéo dài hạn). Ngày nghỉ đọc mới từ DB mỗi lần hỏi.
+4. **Bản đếm không bao giờ là nguồn** cho trang ngày, lịch hay bất kỳ tổng giờ nào hiển thị ngoài số ngày thiếu của lời nhắc.
+5. **Công tắc tự đếm** nhận ở constructor: nhánh thật luôn bật; nhánh fake do harness điều khiển, tắt sau mỗi `/reset` (e2e đã khoá của 090/091 đếm chính xác số lần đọc Jira).
+6. **Log:** dòng mới `[jira] REMINDER_COUNT by=<id> result=<ok|empty|kind> reads=<0..2> ms=<n>[ days=<n>]` mỗi lần làm mới; không số ngày thiếu, ngày, khoá ticket, token, host. Các lần đọc bên trong vẫn sinh `WORKLOG_READ`.
+
+**Hệ quả.**
+- Trần: tối đa 2 lần đọc Jira (≤ 502 request) mỗi người mỗi 30 phút trong cùng ngày VN, chỉ khi người đó có ít nhất một tab mở; không phụ thuộc số tab; không đọc khi không ai mở app. Thêm một lần làm mới khi sang ngày VN mới hoặc thay PAT.
+- Badge có thể trễ tới 30 phút sau khi log tay trên Jira nếu người dùng không mở trang ngày/lịch; trong lúc làm mới vẫn hiện số cũ.
+- Người vượt 50 ticket ứng viên trong một tháng không có badge (không đường thoát theo tuần như lịch).
+- Trạng thái trong bộ nhớ chỉ đúng với một tiến trình app (đúng với khoá một phiên bản chạy hiện có).
+- **Cần kiểm chứng** sau deploy (spec 092, Câu hỏi 15): `result`, `reads`, `ms`, `days` của `REMINDER_COUNT`; badge khớp số "ngày thiếu" của lịch hai tháng. `too_many_issues` hay `ms` > ~20 000 thường xuyên → `/roadmap replan`.
 
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").
