@@ -39,5 +39,6 @@
   "e2e/specs/089-jira-pat-identity-link.spec.ts": "1f4b2ab69200c6d830c7fb0313ee0e668753fcba8bf5c2977713e2d1b95eeb65",
   "e2e/specs/090-my-worklogs-by-day.spec.ts": "0f8089f71af737e122cf1b11a3fa3e44a44a6a830a494b6170e3061c839d961e",
   "e2e/specs/091-worklog-calendar-days-off.spec.ts": "36350e49b6fa6ee01956c5da97365efee9d4222299a783b4dab0908c7ecdc0b3",
+  "e2e/specs/092-worklog-short-day-reminders.spec.ts": "17aab92c6bb77166a153e5d9a9b7df0757306c2eca643a8c8d55cc77e31c6eca",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

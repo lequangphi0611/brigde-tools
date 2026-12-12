@@ -385,6 +385,32 @@ export class Harness {
     }
     return worklogReads;
   }
+  /**
+   * 092 (D-11): bật/tắt tự đếm ngày thiếu của nhánh fake (`ShortDayTracker.autoRefresh`). Tắt: không bao giờ tự đọc Jira để
+   * đếm (`GET /api/worklog-assistant/reminder` trả bản đếm còn tươi nếu có, không thì `counting`). Mặc định (sau `reset`) tắt,
+   * để số lần đọc Jira của 090/091 giữ nguyên. Không phát tín hiệu đẩy. Route chưa có hoặc body sai → throw.
+   */
+  async setReminderAutoRefresh(on: boolean) {
+    const res = await this.api.post("/__test__/worklog-assistant/reminder", { data: { autoRefresh: on } });
+    pushOk(res, "POST /__test__/worklog-assistant/reminder");
+  }
+  /**
+   * 092 (D-11): `{ autoRefresh, refreshes }` của bản đếm ngày thiếu: `refreshes` = số lần làm mới ở nền đã **xong** (thành công,
+   * lỗi hay cửa sổ rỗng) từ lần `reset` gần nhất. Không trả số đếm, ngày, token. Route chưa có hoặc sai dạng → throw.
+   */
+  async reminderState(): Promise<{ autoRefresh: boolean; refreshes: number }> {
+    const res = await this.api.get("/__test__/worklog-assistant/reminder");
+    pushOk(res, "GET /__test__/worklog-assistant/reminder");
+    const body = (await res.json()) as { autoRefresh?: unknown; refreshes?: unknown };
+    if (typeof body.autoRefresh !== "boolean" || typeof body.refreshes !== "number") {
+      throw new Error("GET /__test__/worklog-assistant/reminder sai dạng (harness 092 chưa có?)");
+    }
+    return { autoRefresh: body.autoRefresh, refreshes: body.refreshes };
+  }
+  /** 092 (D-11): số lần làm mới bản đếm ngày thiếu đã xong từ lần `reset` gần nhất (trường `refreshes` của `reminderState`). */
+  async reminderRefreshes(): Promise<number> {
+    return (await this.reminderState()).refreshes;
+  }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
   }
