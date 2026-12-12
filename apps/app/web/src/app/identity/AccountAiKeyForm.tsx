@@ -47,6 +47,7 @@ export function AccountAiKeyForm({ aiKey, fetchBlocked, noteId }: AccountAiKeyFo
     save.mutate(keyBody({ token, model, authHeader }), {
       onSuccess: () => {
         setToken("");
+        if (tokenRef.current) tokenRef.current.value = "";
         setError(null);
       },
       onError: (err) => {
@@ -81,7 +82,7 @@ export function AccountAiKeyForm({ aiKey, fetchBlocked, noteId }: AccountAiKeyFo
           autoComplete="off"
           spellCheck={false}
           className={`${styles.input} ${styles.mono} ${invalid === "token" ? styles.inputInvalid : ""}`}
-          value={token}
+          // Không điều khiển (không `value`): React đồng bộ thuộc tính `value` của ô điều khiển vào HTML, token chưa lưu sẽ lộ trong DOM (AC-6).
           onChange={(e) => { setToken(e.target.value); setModels(null); }}
           aria-invalid={invalid === "token" ? "true" : undefined}
           aria-describedby={invalid === "token" ? `${tokenHintId} ${errorId}` : tokenHintId}
