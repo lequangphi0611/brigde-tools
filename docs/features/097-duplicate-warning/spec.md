@@ -1,6 +1,6 @@
 # 097 — Cảnh báo log trùng
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: thêm một luật thuần trong domain, `PreviewLogBatch` đọc thêm worklog đã có qua `ReadMyWorklogs.range`, `LoggedWorklogRepository` thêm một phương thức đọc). **Không** đổi `JiraGateway`, không migration, không đổi `POST /log-batch`, không đổi Logging Rules
 - Cần UI: **có** (nhỏ): nhãn cảnh báo mới trên dòng của hộp xác nhận 096, một dòng chi tiết worklog đã có, một câu đếm trong tóm tắt, một câu "không kiểm được". Ghép từ component sẵn có của hộp 096 (`StatusBadge warning`, `t-meta`). Mục UI để trống chờ designer (yêu cầu ở D-7)
@@ -257,3 +257,5 @@ Mỗi câu có **mặc định đề xuất**.
 | GATE 2 | 2026-12-12 | orchestrator duyệt theo quyền uỷ: nhận cả 7 điểm làm rõ. |
 | 3 Khoá hành vi | 2026-12-12 | e2e-writer: `e2e/specs/097-duplicate-warning.spec.ts`, 4 test (AC-1…AC-4; còn lại là unit); không đổi harness, không đổi spec đã khoá. Orchestrator chạy `pnpm e2e:lock` (GATE 3, quyền uỷ campaign). |
 | 4 Implement | 2026-12-12 | implementer, một lượt: server (domain `duplicate-check.ts` `duplicatesOf`/`normalizeDescription`/`withDuplicateWarning`, `LOG_WARNINGS` thêm `possible_duplicate`; `LoggedWorklogRepository.commentsOf` + SQLite; `PreviewLogBatch` phụ thuộc `myWorklogs` (`ReadMyWorklogs.range`) + `logged`, DTO `duplicates`/`duplicateCheck`, composition root; L17) + web (`api.ts` parse, `log-batch-logic.ts` `duplicateView`/`selectionView.duplicates`/`duplicateUnavailable`, `LogBatchDialog` nhãn + `ul.dups` + hai dòng phụ trong tóm tắt, copy UI-4, câu chờ 1 phút) + docs (hướng dẫn tool, vận hành, worklog.md, UL). `pnpm typecheck`, `pnpm test` (5560), `pnpm e2e:lock:check`, build web xanh; e2e 097 chưa chạy (không có trình duyệt). Lệch nhỏ: `range` từ chối khoảng (ngày rời nhau quá 31 ngày; `batchDatesOf` chỉ giới hạn số ngày) → `unavailable` như mọi lỗi khác; `commentsOf` ném lỗi cũng → `unavailable`; ADR-0044 không đổi (spec: không ADR) |
+| 5 Verify | 2026-12-12 | Local: typecheck, 5560 unit test, `e2e:lock:check` (49 file), build đều qua. CI cb9d3d8 (job verify, gồm e2e) xanh, 493 e2e passed |
+| 6 Review | 2026-12-12 | reviewer: APPROVE, nhận hai chỗ lệch (khoảng ngày bị từ chối hoặc `commentsOf` lỗi → `unavailable`). Đã sửa ở c5e15d4: chỉ phần đọc (Jira, SQLite) rơi về `unavailable`, lỗi trong luật trùng nổi lên; D-2 sửa nhận xét về khoảng ngày |
