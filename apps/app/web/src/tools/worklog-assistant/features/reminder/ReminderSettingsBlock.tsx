@@ -37,7 +37,6 @@ export function ReminderSettingsBlock() {
   const [permission, setPermission] = useState<NotifyPermission>(currentNotifyPermission);
   const [requesting, setRequesting] = useState(false);
 
-  const headingId = useId();
   const listId = useId();
   const inputId = useId();
   const tzId = useId();
@@ -86,8 +85,9 @@ export function ReminderSettingsBlock() {
   const invalid = error?.code === "invalid_time" || error?.code === "duplicate_time";
 
   return (
-    <section className={styles.block} aria-labelledby={headingId} data-testid="worklog-reminder-settings" data-state={state}>
-      <h2 id={headingId} className={`${styles.heading} t-title-section`}>{copy.title}</h2>
+    // `div`, không `section` có tên: banner đã là vùng (region) "Nhắc log work"; hai vùng trùng tên làm trình đọc màn hình và e2e lẫn.
+    <div className={styles.block} data-testid="worklog-reminder-settings" data-state={state}>
+      <h2 className={`${styles.heading} t-title-section`}>{copy.title}</h2>
       {state === "loading" ? (
         <p className={`${styles.muted} t-meta`} role="status" aria-busy="true" data-testid="worklog-reminder-loading">{copy.loading}</p>
       ) : state === "load_error" ? (
@@ -197,6 +197,6 @@ export function ReminderSettingsBlock() {
           </div>
         </>
       )}
-    </section>
+    </div>
   );
 }
