@@ -202,7 +202,8 @@ interface Body {
   json: unknown;
 }
 async function bodyOf(res: Pick<APIResponse, "status" | "text"> | Response): Promise<Body> {
-  const text = await res.text();
+  // 204 không có thân; Chromium có lúc không trả được thân của response 204 quan sát qua trang ("No data found for resource").
+  const text = res.status() === 204 ? "" : await res.text();
   let json: unknown = undefined;
   try {
     json = JSON.parse(text);
