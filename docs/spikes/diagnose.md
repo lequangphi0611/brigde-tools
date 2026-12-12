@@ -600,6 +600,19 @@ Bản có 068 đã deploy, chạy nền (Task Scheduler), LiteLLM thật, mạng
 | A6 | Xem `/v1/models` có `has_more`/phân trang không (`litellm-check` hoặc trình duyệt với key) | Ghi lại; nếu có, gợi ý chỉ là trang đầu (admin vẫn gõ tay được) |
 | A7 | `findstr /s /i /c:"<một đoạn giữa của key>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì; mỗi lần kiểm thử có đúng một dòng `[ai-secrets] CHECK`, không có model hay id |
 
+### Phần 073: key AI cá nhân trên trang Key AI (AC-18)
+
+Bản có 073 đã deploy, chạy nền (Task Scheduler), LiteLLM thật, admin đã đặt base URL. Cần một member có virtual key LiteLLM **riêng** (không dùng key của app). Ghi lại kết quả từng dòng (không dán key, host).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| U1 | Từ **một máy khác trong LAN**, member đăng nhập, bấm "Tài khoản" ở sidebar rồi "Key AI" ở thanh con | URL `/account/ai-key`, khối "Key AI của bạn" trạng thái "Chưa có"; trang không có địa chỉ LiteLLM |
+| U2 | Dán key riêng vào ô Key, bấm "Lấy danh sách model" | Gợi ý giống danh sách model khi dùng key của admin ở 064/068 (**cần kiểm chứng**: `/v1/models` với virtual key của member); ghi lại nếu khác |
+| U3 | Chọn model, bấm "Lưu key", rồi "Kiểm thử" | "Đã lưu", dạng che `sk-…<4 ký tự cuối>`; "Kết nối được", có model của key |
+| U4 | Trang Cài đặt AI (admin) | Key của app không đổi (dạng che, model như trước) |
+| U5 | `findstr /s /i /c:"<một đoạn giữa của key member>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\app.db" "$env:LOCALAPPDATA\gh-issue-translator\backups\*.db" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì; `logs\app.log` có `[ai-secrets] KEY_SAVED owner=user:<id> by=<id> token=replaced` và `CHECK by=<id> … key=user` |
+| U6 | Deploy bản kế (`pnpm -s service deploy`), rollback (`pnpm -s service rollback`), khởi động lại máy | Sau mỗi lần, trang Key AI của member vẫn "Đã lưu" (cùng dạng che, model) |
+
 ## Kiểm kho bí mật dùng chung (087)
 
 Kiểm tay trên Windows công ty (087 AC-10). Không chặn merge 087 nhưng **phải chạy trước khi deploy 089** (từ 089 khoá chủ giữ thêm Jira PAT của đồng nghiệp). Spec: `docs/features/087-kernel-secret-cipher/spec.md`. Không dán key, URL, host; chỉ ghi dòng log, hash, có/không.
