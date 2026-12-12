@@ -7,6 +7,25 @@ export type AiKeyOwner = "app" | `user:${number}`;
 
 export const APP_OWNER: AiKeyOwner = "app";
 
+/**
+ * (073, D-1) Chủ key AI cá nhân của người dùng `userId`: `user:<userId>`. Chỉ nhận số nguyên dương (lỗi lập trình nếu sai,
+ * không phải ca nghiệp vụ): không có cách nào dựng ra chủ `app` từ đây.
+ */
+export function userAiKeyOwner(userId: number): AiKeyOwner {
+  if (!Number.isSafeInteger(userId) || userId < 1) throw new Error("userAiKeyOwner: userId phải là số nguyên dương");
+  return `user:${userId}`;
+}
+
+/**
+ * (073, D-1) userId từ `ViewerId` của tool (`user:<id>`, 029) cho composition root khi cài port của tool. Chỉ nhận đúng mẫu
+ * `^user:[1-9][0-9]*$` (không khoảng trắng, không số 0 đầu); `local`, `app` hay mọi chuỗi khác → `null`.
+ */
+export function userIdOfViewer(viewer: string): number | null {
+  if (!/^user:[1-9][0-9]*$/.test(viewer)) return null;
+  const id = Number(viewer.slice("user:".length));
+  return Number.isSafeInteger(id) ? id : null;
+}
+
 export type AiAuthHeader = "bearer" | "x-api-key";
 
 export const DEFAULT_AI_AUTH_HEADER: AiAuthHeader = "bearer";

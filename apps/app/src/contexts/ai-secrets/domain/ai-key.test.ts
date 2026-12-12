@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskAiToken, parseAiKeyModel, parseAiToken } from "./ai-key.ts";
+import { maskAiToken, parseAiKeyModel, parseAiToken, userAiKeyOwner, userIdOfViewer } from "./ai-key.ts";
 import { credentialDecision } from "./secret-state.ts";
 
 describe("067 AC-4/AC-5 token", () => {
@@ -59,5 +59,22 @@ describe("067 D-5 credentialDecision", () => {
     expect(credentialDecision("not_set", "set")).toBe("base_url_not_set");
     expect(credentialDecision("needs_reentry", "set")).toBe("base_url_needs_reentry");
     expect(credentialDecision("set", "set")).toBeNull();
+  });
+});
+
+describe("073 AC-14 chủ key của người dùng", () => {
+  it("userAiKeyOwner(7) = user:7", () => {
+    expect(userAiKeyOwner(7)).toBe("user:7");
+    expect(userAiKeyOwner(12345)).toBe("user:12345");
+  });
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])("userAiKeyOwner(%s) ném (lỗi lập trình)", (id) => {
+    expect(() => userAiKeyOwner(id)).toThrow();
+  });
+  it("userIdOfViewer nhận đúng user:<id>", () => {
+    expect(userIdOfViewer("user:7")).toBe(7);
+    expect(userIdOfViewer("user:120")).toBe(120);
+  });
+  it.each(["app", "local", "user:0", "user:07", " user:7", "user:7 ", "user:7x", "user:", "user:-7", "User:7", "user:9007199254740993", ""])("userIdOfViewer(%j) = null", (v) => {
+    expect(userIdOfViewer(v)).toBeNull();
   });
 });
