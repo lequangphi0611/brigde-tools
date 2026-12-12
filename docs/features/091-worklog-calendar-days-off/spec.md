@@ -472,3 +472,4 @@ Chiến dịch uỷ quyền orchestrator duyệt GATE; mỗi câu có **mặc đ
 | 2 Design | 2026-12-11 | designer: canvas https://claude.ai/artifact/1Y4iSRqg4e4Hwd52y3Wss2 (15 artboard), mục UI trong spec; 12 điểm làm rõ, 7 phần thêm ngoài AC |
 | GATE 2 | 2026-12-11 | orchestrator duyệt theo quyền uỷ: nhận cả 12 điểm làm rõ và 7 phần thêm. Điểm 1 đổi API: 422 của `GET /calendar` mang thêm `today`, `maxDate` (đã ghi vào D-6). |
 | 3 Khoá hành vi | 2026-12-11 | e2e-writer: `e2e/specs/091-worklog-calendar-days-off.spec.ts`, 14 test (AC-1…AC-14; AC-15…AC-20 là unit). Không re-lock file đã khoá. Orchestrator chạy `pnpm e2e:lock` (GATE 3, quyền uỷ campaign). |
+| 4 Implement | 2026-12-12 | implementer 2 lượt: server 0b79eae..1d08920 (migration 0021, `bodyOptional` cho PUT/DELETE không thân), web + docs ed049b3, 7175cf2. typecheck, 363 file / 4613 unit, lock 41 file, build xanh. |
