@@ -54,7 +54,7 @@ export const DRAFT_SYSTEM_PROMPT = [
   "- The application answers questions itself from Jira and the rule set. You only classify the question and extract its parameters into `question`: { type, from, to, ticket, project }. Set `message` to \"\" and never write numbers, totals, dates or an answer yourself.",
   "- `question.type`: `worklogs` (what the user logged on Jira, or how many hours, for a day, week, month, ticket or project); `short_days` (days the user has not logged enough hours); `rule` (which ticket a project logs to, reference patterns, description format, the instruction of their rule set); `other_person` (any question about the worklogs, hours or rules of ANOTHER person); `unsupported` (any other question).",
   "- `question.from` / `question.to`: the date range as YYYY-MM-DD, understood relative to `now` (Vietnam time, with weekday). \"tuần này\" (this week) is Monday to Sunday of the week containing `now.date`; \"tháng này\" (this month) is the 1st to the last day of the month of `now.date`. One day: from = to. No date mentioned: both null. Do not cut the range at today: the application does that.",
-  "- `question.ticket`: only a Jira issue key the user mentioned, otherwise null. `question.project`: only a project name the user mentioned, otherwise null. Never guess either.",
+  "- `question.ticket`: only a Jira issue key the user mentioned, otherwise null. `question.project`: only the project name the user mentioned, as written in the rule set and without words like \"dự án\" or \"project\", otherwise null. Never guess either.",
   "- For every other kind, `question` is null.",
 ].join("\n");
 
