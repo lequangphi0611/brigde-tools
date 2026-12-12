@@ -1,6 +1,6 @@
 # ADR-0044: Cổng Jira Server/DC cho worklog-assistant: ACL qua REST v2, tập endpoint cố định, khoá origin
 
-- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091); mục "Bổ sung 092" Accepted (2026-12-12, implement 092)
+- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091); mục "Bổ sung 092" Accepted (2026-12-12, implement 092); mục "Bổ sung 096" Accepted (2026-12-12, implement 096)
 - Ngày: 2026-12-11
 - Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, đọc theo kỳ lịch), 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, đếm ngày thiếu cho lời nhắc), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
 
@@ -176,7 +176,7 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 - Harness (nhánh fake): `POST`/`GET /__test__/worklog-assistant/reminder` (`autoRefresh`, `refreshes`); `/reset` tắt tự đếm, gọi `forgetAll()` (lần đang chạy dở bỏ kết quả) và làm rỗng `worklog_reminder_time`. Test app-level "reset trong lúc đang làm mới" bỏ vì fake trong tiến trình xong quá nhanh để xen vào; unit `ShortDayTracker.forgetAll` khoá hành vi đó.
 - e2e 092 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI. Chưa kiểm trên Jira công ty: các mục "Cần kiểm chứng" ở trên (spec 092, Câu hỏi 15).
 
-## Bổ sung 096 (Proposed, spec draft `docs/features/096-log-batch/spec.md`)
+## Bổ sung 096 (Accepted, spec `docs/features/096-log-batch/spec.md`)
 **Bối cảnh thêm.** 096 là lời gọi **ghi** đầu tiên lên Jira. Spike 086 (ghi thử: GZ4 múi giờ của `started`, GZ10 tác giả gửi kèm, deep link, mã lỗi ticket đóng/không quyền) chưa chạy; tài liệu REST chính thức của Jira Server/DC không đọc được tự động lúc phân tích. Ghi worklog không idempotent và không hoàn tác được trong tool.
 
 **Quyết định đề xuất.**
@@ -190,6 +190,16 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 **Hệ quả đề xuất.**
 - Watcher của ticket có thể nhận email mỗi worklog (Jira Server chưa cho tắt thông báo khi ghi worklog qua REST, theo JRASERVER-63577 trên issue tracker công khai của Atlassian); không tắt được từ tool.
 - **Cần kiểm chứng** trên Jira công ty (spec 096, K1–K11): `started` có offset được tôn trọng; response 201 có `id`/`started`/`author`; mã trả cho ticket đóng/kỳ khoá/không quyền; `GET issue` trả 404 cho ticket không xem được; dạng deep link tới worklog; độ trễ ghi.
+
+## Ghi nhận khi triển khai (096)
+- Đúng quyết định: `readIssue`/`addWorklog` ở port `tools/worklog-assistant/shared/ports/jira-gateway.port.ts`, adapter `HttpJiraGateway` (`infrastructure/jira-http/`), `FakeJiraGateway` (tập ticket, kịch bản ghi theo thứ tự, bản ghi lần ghi; worklog tạo ra xuất hiện ở `listWorklogs`) và contract chung cho cả hai. L17: `.addWorklog(` trong application chỉ ở `log-draft-batch.ts`, `.readIssue(` chỉ ở `preview-log-batch.ts`, cả hai với PAT qua `JiraCredentials.forUser`. Use case `PreviewLogBatch`, `LogDraftBatch`, cổng một lô `LogBatchGate`; bảng `worklog_log_batch`, `worklog_logged_entry` (migration `0026-worklog-log-batch.sql`, port `LoggedWorklogRepository`).
+- `ISSUE_CHECK` chỉ in khi lần mở hộp có đọc ít nhất một ticket; 404/403 chỉ chặn dòng (`result=ok`), lỗi khác dừng đọc ở ticket đó và trả `422 jira_check_failed` (redirect không kèm mã, như 088–090). Đọc ticket có hạn tổng 30 giây.
+- Lô bị từ chối trước khi ghi (409/422: `draft_changed`, `lines_blocked`, `identity_check_failed`, `batch_in_progress`…) không in `[worklog] LOG_BATCH`; chỉ lô đã tới bước ghi mới có. `verify` của lô = số dòng đã log có ít nhất một cảnh báo.
+- Signal của request không truyền vào `whoAmI` hay lần ghi: lô đã bắt đầu ghi chạy tới cùng (trong hạn 120 giây) dù trình duyệt đóng kết nối, để không bỏ dở giữa lần ghi không idempotent.
+- `rule_set_id`/`rule_version` của bản ghi đã log = bộ rule đang dùng lúc log (không phải lúc soạn). `ShortDayTracker.invalidate` chỉ đánh dấu bản đếm cũ, không phát tín hiệu đẩy; web tự tải lại lời nhắc sau lô.
+- Cổng một lô ở bước áp lượt chat chỉ chặn lượt có `operations`; lượt câu hỏi, clarify, off_topic trong lúc lô chạy vẫn 200.
+- Web (`features/chat`): hộp xác nhận chỉ gọi preview khi mở (query tắt, không cache, kết quả chỉ tin khi tải sau lúc mở hộp); nút xác nhận chặn bấm hai lần đồng bộ; check `forbidden` của `jira_check_failed` hiện như HTTP 403. Sau lô: tải lại nháp các ngày đã gửi, "Đã log trên Jira" và lời nhắc.
+- e2e 096 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI. Chưa kiểm trên Jira công ty: K1–K11 của spec 096 (checklist thứ Hai; hướng dẫn tool mục "Lần đầu dùng với Jira thật", `docs/spikes/diagnose.md` mục "Kiểm log hàng loạt lên Jira (096)").
 
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").

@@ -645,6 +645,23 @@ Kiểm tay trên Windows công ty sau khi deploy bản có 095 (chạy nền, Li
 
 Kết quả: (chưa chạy)
 
+## Kiểm log hàng loạt lên Jira (096)
+
+Kiểm tay trên Windows công ty sau khi deploy bản có 096, bằng PAT thật của chính bạn (đã kết nối Jira, 089), có bộ rule đang dùng. Đây là lần ghi Jira thật đầu tiên (spike 086 chưa chạy): log **một ngày nhỏ, một dòng** trước. Spec: `docs/features/096-log-batch/spec.md` (mục "Cần kiểm chứng trên Jira thật", K1–K11). Không dán token, host, ticket, comment hay worklog id thật vào kết quả; chỉ ghi mã, số, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| L1 | Chọn một ngày chưa đủ giờ (vd hôm qua); trên trang chat ngày đó nháp **một dòng** 15–30 phút trên ticket chắc chắn được log, description có tham chiếu đúng mẫu; Lưu | Bảng ngày có 1 dòng, không còn thay đổi chưa lưu; nút "Log ngày này lên Jira" bật |
+| L2 | Bấm "Log ngày này lên Jira", đọc hộp | 1 dòng, giờ đúng, ticket kèm tiêu đề đúng từ Jira, không dòng bị chặn; log có một `[jira] ISSUE_CHECK … tickets=1 result=ok` |
+| L3 | Bấm "Log 1 dòng lên Jira" | Kết quả "Đã log", có "Worklog #<số>", **không** có cảnh báo "Kiểm tra lại trên Jira" (K1–K4) |
+| L4 | Bấm "Mở trên Jira" | Worklog có trên ticket, tác giả là bạn, đúng ngày, bắt đầu 09:00, thời lượng và comment đúng (K1, K2). **Ghi** Remaining Estimate trước/sau (K5) |
+| L5 | Đóng hộp; xem bảng ngày và trang Worklog theo ngày | Dòng nháp đã rời bảng; "Đã log trên Jira" và trang ngày có dòng mới, tổng ngày đúng |
+| L6 | Xem `logs\app.log` | Một `[jira] WORKLOG_WRITE by=<id> result=created ms=<n>` và một `[worklog] LOG_BATCH user=<id> lines=1 logged=1 … verify=0 …`; dòng không chứa ticket, ngày, comment, worklog id. **Ghi `ms=`** của cả hai (K11) |
+| L7 | Tuỳ chọn: tự ghép deep link với id vừa có (K9); hỏi một watcher có nhận email không (K6); nháp một ticket không tồn tại rồi mở hộp (K8: dòng bị chặn "Jira không thấy ticket"); thử ticket đã đóng / không có quyền nếu có sẵn (K7: ghi `status=` của `WORKLOG_WRITE`) | Ghi lại mã/số, có/không |
+| L8 | Có gì sai | Xoá worklog đó bằng tay trên Jira, ghi lại mã/cảnh báo vào Workflow log của spec; chưa log tiếp các ngày khác |
+
+Kết quả: (chưa chạy)
+
 ## Kiểm provider dưới Task Scheduler (072)
 
 Kiểm tay trên Windows công ty sau khi deploy bản 072 (AC-18, không chặn merge). Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Không gõ lại key, URL, host, model; chỉ gõ lại các dòng `ai-check …`, `[sched] ai-check …`, `[check] …`.

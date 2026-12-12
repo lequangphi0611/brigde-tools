@@ -109,11 +109,18 @@ Không có (088).
 - Câu trả lời câu hỏi do code dựng từ dữ liệu đọc bằng `userId` của phiên; `message` của AI không hiển thị cho `question`; schema không có trường người.
 - Câu hỏi không ghi nháp, không đổi phiên bản ngày, không ghi Jira; lỗi tham số không đọc Jira; lỗi Jira là một câu trả lời (lượt vẫn lưu).
 
-## Đề xuất (096, spec draft `docs/features/096-log-batch/spec.md`, chưa implement)
-- Domain thuần: khớp mẫu tham chiếu (`referenceMatches`, ngữ nghĩa 093 D-3), dự án của dòng (`projectsOfLine`), kiểm dòng (`checkDraftLine`: mã chặn + cảnh báo), tóm tắt hộp xác nhận, thân worklog gửi Jira (đúng `comment`, `started` có offset `+0700`, `timeSpentSeconds`; không bao giờ `author`), đọc lại response lần ghi (`verifyLogged`).
-- Application: `PreviewLogBatch` (đọc ticket qua `JiraGateway.readIssue`), `LogDraftBatch` (cổng một lô mỗi người `LogBatchGate`; phiên bản các ngày; `whoAmI` + `reportIdentity` trước lần ghi đầu; ghi tuần tự qua `JiraGateway.addWorklog`; mỗi dòng ghi xong rời nháp cùng transaction với bản ghi đã log). `SaveDraftDay` và bước áp của `SendChatMessage` trả `batch_in_progress` khi lô đang chạy. `ShortDayTracker.invalidate(userId)` sau lô có dòng đã log.
-- Port: `JiraGateway.readIssue`, `JiraGateway.addWorklog` (ADR-0044 "Bổ sung 096", Proposed); `LoggedWorklogRepository`. Bảng `worklog_log_batch`, `worklog_logged_entry` (migration 0026 dự kiến).
-- Invariant đề xuất: thân ghi không có `author`; lô chỉ ghi khi phiên bản ngày khớp và `myself` cùng `key` liên kết; lỗi mạng sau khi gửi dừng lô; bản ghi đã log và `aiOrigin` không ra HTTP; log `[worklog] LOG_BATCH`, `[jira] WORKLOG_WRITE` chỉ mã/số đếm.
+## Model (096, spec `docs/features/096-log-batch/spec.md`, ADR-0044 "Bổ sung 096")
+- Domain thuần: `domain/reference-match.ts` (`referenceMatches`, ngữ nghĩa 093 D-3: không phân biệt hoa thường, chỗ trống ăn trọn lớp, chặn đầu chữ/số; không dựng regex từ chuỗi người dùng); `domain/log-check.ts` (`projectsOfLine`: theo ticket của bộ rule, rồi tiền tố Jira của dự án kiểu A; `checkDraftLine`: mã chặn `future_date` | `ticket_missing` | `duration_missing` | `description_missing` | `reference_missing` | `ticket_not_found` | `ticket_forbidden`, cảnh báo `outside_rules` | `ticket_from_ai_outside`; `MAX_BATCH_LINES` = 30, `MAX_PREVIEW_TICKETS` = 30); `domain/log-batch.ts` (tóm tắt hộp, `worklogRequestOf`: `comment`, `started` 09:00 VN cộng dồn theo ngày, offset `+0700`, `timeSpentSeconds`, không `author`; `verifyLogged` → `check_day` | `check_author`; làm sạch thông điệp Jira; số đo G2/G3 `batchMetricsOf`).
+- Application: `PreviewLogBatch` (`application/preview-log-batch.ts`: kiểm dòng, đọc ticket tuần tự qua `JiraGateway.readIssue`, hạn tổng 30 giây, không ghi gì, không bị cổng chặn); `LogDraftBatch` (`application/log-draft-batch.ts`: cổng một lô mỗi người `LogBatchGate` (`application/log-batch-gate.ts`, bộ nhớ); phiên bản các ngày khớp bản người dùng đã xem; kiểm lại chặn bằng code; `whoAmI` + so `key` liên kết một lần trước lần ghi đầu; ghi tuần tự qua `JiraGateway.addWorklog`, 10 giây mỗi lần, hạn lô 120 giây; mỗi dòng ghi xong: xoá dòng nháp + tăng phiên bản ngày (một lần mỗi ngày mỗi lô) + bản ghi đã log trong một `UnitOfWork`; dòng log `[worklog] LOG_BATCH`; `ShortDayTracker.invalidate(userId)` khi có dòng đã log, chỉ đánh dấu cũ). `SaveDraftDay` và bước áp `operations` của `SendChatMessage` trả `batch_in_progress` khi lô của người đó đang chạy (lượt câu hỏi/clarify/off_topic vẫn chạy).
+- Port: `JiraGateway.readIssue`, `JiraGateway.addWorklog` (port dùng chung trong tool); `LoggedWorklogRepository` (`SqliteLoggedWorklogRepository`); `DraftRepository` thêm xoá một dòng. Bảng `worklog_log_batch` (số đếm, mã dừng, số đo), `worklog_logged_entry` (worklog id Jira, giá trị đã gửi, bộ rule và phiên bản đang dùng lúc log, `aiOrigin`, cảnh báo kiểm), migration `0026-worklog-log-batch.sql`.
+- HTTP: `GET /log-batch/preview?dates=` (`read`), `POST /log-batch` (`self`), mã lỗi ở hướng dẫn tool.
+
+## Invariant (096)
+- Thân ghi không bao giờ có `author`; chỉ `POST /log-batch` ghi Jira, sau hộp xác nhận, bằng PAT lấy qua `JiraCredentials.forUser`.
+- Mỗi người tối đa một lô chạy; lô chỉ ghi khi phiên bản các ngày khớp và `myself` cùng `key` liên kết; dòng bị chặn không bao giờ được ghi.
+- Lỗi mạng hay thân lạ sau khi đã gửi → `uncertain`, dừng lô, dòng ở lại nháp; không retry.
+- Dòng đã log rời nháp cùng transaction với bản ghi đã log; dòng lỗi/không rõ/chưa tới lượt ở lại nháp.
+- Bản ghi đã log và `aiOrigin` không ra HTTP; log `[worklog] LOG_BATCH`, `[jira] WORKLOG_WRITE`, `[jira] ISSUE_CHECK` chỉ mã và số đếm. Không event.
 
 ## Sẽ thêm (story sau)
 - 095b (đề xuất): màn xem luồng chat cũ (chỉ xem).
