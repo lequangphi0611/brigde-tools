@@ -1,0 +1,45 @@
+/* Khối "Key AI của bạn" (073): section không viền như trang Tài khoản; bên trong theo dáng form key của 068 (AiSettingsBlock.module.css). */
+.block { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.heading { margin: 0; }
+.headAction { margin-left: auto; }
+.intro { display: flex; flex-direction: column; gap: var(--space-1); }
+.muted { margin: 0; color: var(--ink-muted); }
+.warn { color: var(--status-warning); }
+.warnText { margin: 0; color: var(--status-warning); }
+.error { margin: 0; color: var(--status-failed); }
+.mono { font-family: var(--font-mono); }
+
+.facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-6); }
+.facts dt { color: var(--ink-muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+.form { display: flex; flex-direction: column; gap: var(--space-4); max-width: 560px; }
+.field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.field p { margin: 0; }
+.row { display: flex; gap: var(--space-2); align-items: center; }
+.row .input { flex: 1; }
+.input { height: 36px; min-width: 0; padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-sans); box-sizing: border-box; width: 100%; }
+.input.mono { font-family: var(--font-mono); }
+.inputInvalid { border-color: var(--status-failed); }
+.actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+
+.suggestions { list-style: none; margin: 0; padding: var(--space-1); max-height: 196px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.suggestion { display: flex; align-items: center; gap: var(--space-2); width: 100%; height: 28px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font-family: var(--font-mono); text-align: left; cursor: pointer; }
+.suggestion:hover { background: var(--surface-1); }
+.suggestion[aria-pressed="true"] { background: var(--ai-soft); color: var(--ai); }
+.check { flex: none; width: 1em; }
+.suggestionText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.radios { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.radios p { margin: 0; }
+.radio { display: flex; align-items: center; gap: var(--space-2); }
+
+/* Phần "Kiểm thử key": kẻ trên, padding (không margin) để không gộp với khối trước. */
+.checkPart { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.subheading { margin: 0; }
+
+@media (max-width: 599px) {
+  .row { flex-direction: column; align-items: stretch; }
+  .facts { grid-template-columns: minmax(0, 1fr); }
+}

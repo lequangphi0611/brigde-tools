@@ -2,9 +2,9 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   aiProviderQueryKey, aiSettingsQueryKey, AiSettingsCallError, deleteAppKey, fetchAiProvider, fetchAiSettings, postCheck, putAppKey, putBaseUrl, putProvider,
-  type AiConnectionCheck, type AiProviderId, type AiProviderView, type AiSettingsView, type AppKeyBody, type CheckBody,
+  type AiProviderId, type AiProviderView, type AiSettingsView, type AppKeyBody, type CheckBody,
 } from "./api.ts";
-import type { AppCallFailure } from "./ai-settings-logic.ts";
+import type { CheckOutcome } from "../../ai-connection/ai-connection-types.ts";
 
 /** Cài đặt AI dạng che (`GET /api/admin/ai-settings`); tải lại khi quay lại cửa sổ/tab (mẫu `use-members.ts`) và khi có chủ đề `admin.aiSettings`. */
 export function useAiSettings() {
@@ -73,7 +73,7 @@ export const useSaveBaseUrl = () => useSettingsMutation((baseUrl: string) => put
 export const useSaveAppKey = () => useSettingsMutation((body: AppKeyBody) => putAppKey(body));
 export const useDeleteAppKey = () => useSettingsMutation((_: void) => deleteAppKey());
 
-export type CheckOutcome = AiConnectionCheck | AppCallFailure | { readonly result: "invalid_token" };
+export type { CheckOutcome } from "../../ai-connection/ai-connection-types.ts";
 
 /** `POST …/check` (068 D-2): không ném; 400 `invalid_token` và lỗi gọi app thành kết quả để trang hiện. Không lưu gì nên không tải lại. */
 export function useConnectionCheck() {

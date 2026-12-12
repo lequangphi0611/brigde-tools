@@ -1,18 +1,23 @@
-/** Copy của trang Cài đặt AI (068, mục UI của spec): nguyên văn, không sửa ở component. */
+import { checkSharedCopy, commonCopy, keyErrorsCopy, keyFieldsCopy, modelsSharedCopy } from "../../ai-connection/ai-connection-copy.ts";
+
+/**
+ * Copy của trang Cài đặt AI (068, mục UI của spec): nguyên văn, không sửa ở component. Chuỗi dùng chung với Key AI của bạn (073)
+ * đọc từ `ai-connection/ai-connection-copy.ts` (một hằng cho cả hai nơi).
+ */
 export const copy = {
   title: "Cài đặt AI",
   intro: "Base URL và key của app dùng để gọi model qua LiteLLM.",
-  limitationTitle: "Giới hạn của việc mã hoá",
+  limitationTitle: commonCopy.limitationTitle,
   limitationBody:
     "Key và base URL được mã hoá khi lưu và chỉ hiện lại ở dạng che. Nhưng server phải giải mã được key để gọi LiteLLM, nên người kiểm soát máy chủ (admin máy chủ, tiến trình chạy cùng user Windows) vẫn lấy được key. Mã hoá khi lưu cũng không bảo vệ key lúc gửi qua HTTP trong mạng LAN.",
   reentryTitleBoth: "Cần nhập lại base URL và key",
   reentryTitleBaseUrl: "Cần nhập lại base URL",
-  reentryTitleKey: "Cần nhập lại key",
+  reentryTitleKey: commonCopy.reentryTitleKey,
   reentryBody: "App không giải mã được giá trị đã lưu vì khoá chủ đã mất hoặc không khớp. Nhập lại ở các khối bên dưới; kiểm thử và gọi model chỉ chạy lại sau khi nhập lại.",
   loading: "Đang tải cài đặt AI…",
   errorTitle: "Không tải được cài đặt AI",
-  errorBody: "Kiểm tra app còn chạy rồi thử lại.",
-  retry: "Thử lại",
+  errorBody: commonCopy.loadErrorBody,
+  retry: commonCopy.retry,
 
   baseUrl: {
     title: "Base URL của LiteLLM",
@@ -43,56 +48,33 @@ export const copy = {
   secretStoreUnavailable: "Không ghi được kho bí mật (đĩa hoặc quyền thư mục). Xem log [ai-secrets] rồi thử lại.",
 
   key: {
+    ...keyFieldsCopy,
     title: "Key của app",
-    states: { not_set: "Chưa có", set: "Đã lưu", needs_reentry: "Cần nhập lại" },
     description: "Virtual key LiteLLM mà app dùng khi gọi model, kèm model của key.",
-    key: "Key",
-    keyUnreadable: " · không giải mã được, cần nhập lại",
-    model: "Model",
-    authHeader: "Kiểu header",
-    authHeaderValues: { bearer: "Bearer", "x-api-key": "x-api-key" },
-    updated: "Cập nhật",
-    tokenLabels: { not_set: "Key", set: "Key mới", needs_reentry: "Nhập lại key" },
-    tokenHints: {
-      not_set: "Dán virtual key LiteLLM (thường bắt đầu bằng sk-). Sau khi lưu, ô được xoá trống.",
-      set: "Để trống để giữ key đang lưu, chỉ đổi model hoặc kiểu header.",
-      needs_reentry: "Key đã lưu không giải mã được nữa, cần dán lại key.",
-    },
-    modelLabel: "Model",
-    modelPlaceholder: "vd. claude-sonnet-4-5",
-    modelHint: "Gõ tên model hoặc alias của key. “Lấy danh sách model” dùng key đang nhập ở trên, nếu trống thì dùng key đã lưu.",
-    fetchModels: "Lấy danh sách model",
-    fetchingModels: "Đang lấy…",
-    suggestionsLabel: "Model LiteLLM trả về",
-    authHeaderLegend: "Kiểu header xác thực",
-    authHeaderOptions: { bearer: "Bearer (Authorization)", "x-api-key": "x-api-key" },
-    authHeaderHint: "Mặc định Bearer. Chỉ đổi khi LiteLLM của bạn yêu cầu x-api-key.",
-    save: "Lưu key",
-    saving: "Đang lưu…",
-    delete: "Xoá key",
     errors: {
-      invalid_token: "Key không hợp lệ: cần 8–512 ký tự ASCII in được, không có khoảng trắng.",
-      invalid_model: "Nhập model (1–200 ký tự, không có ký tự điều khiển).",
-      token_required_new: "Nhập key để lưu.",
-      token_required_reentry: "Key cần nhập lại: dán key rồi lưu.",
+      invalid_token: keyErrorsCopy.invalid_token,
+      invalid_model: keyErrorsCopy.invalid_model,
+      token_required_new: keyErrorsCopy.token_required_new,
+      token_required_reentry: keyErrorsCopy.token_required_reentry,
       provider_in_use: "Không xoá được: app đang dùng API (LiteLLM) để dịch. Chọn Claude CLI ở khối “Cách gọi model khi dịch” trước, rồi xoá.",
     },
     deleteBlocked: "Không xoá được key khi đang dùng API (LiteLLM) để dịch. Chọn Claude CLI ở khối “Cách gọi model khi dịch” trước, rồi xoá.",
-    failed: "Không lưu được key, hãy thử lại.",
+    failed: keyErrorsCopy.failed,
   },
 
   models: {
-    ok: (n: number) => `LiteLLM trả về ${n} model. Chọn một model hoặc gõ tên khác.`,
-    truncated: "LiteLLM trả về hơn 500 model; chỉ hiện 500 model đầu theo thứ tự chữ. Gõ tên nếu không thấy model cần dùng.",
-    empty: "LiteLLM không trả model nào cho key này. Gõ tên model rồi lưu.",
+    ok: modelsSharedCopy.ok,
+    truncated: modelsSharedCopy.truncated,
+    empty: modelsSharedCopy.empty,
     blocked: {
       base_url_not_set: "Cần đặt base URL trước khi lấy danh sách model.",
       base_url_needs_reentry: "Base URL cần nhập lại trước khi lấy danh sách model.",
-      key_not_set: "Nhập key ở ô trên để lấy danh sách model.",
-      key_needs_reentry: "Key đã lưu cần nhập lại: dán key ở ô trên để lấy danh sách model.",
+      key_not_set: modelsSharedCopy.key_not_set,
+      key_needs_reentry: modelsSharedCopy.key_needs_reentry,
     },
-    failedPrefix: (title: string) => `Không lấy được danh sách model: ${title}.`,
-    appError: "Không lấy được danh sách model: app không phản hồi. Thử lại.",
+    failedPrefix: modelsSharedCopy.failedPrefix,
+    appError: modelsSharedCopy.appError,
+    invalidToken: keyErrorsCopy.invalid_token,
   },
 
   provider: {
@@ -135,35 +117,24 @@ export const copy = {
   deleteDialog: {
     title: "Xoá key của app?",
     body: "Sau khi xoá, app không gọi được LiteLLM bằng key này nữa cho tới khi lưu key mới. Base URL vẫn giữ. Không hoàn tác được: muốn dùng lại phải dán lại key.",
-    confirm: "Xoá key",
-    cancel: "Huỷ",
+    confirm: commonCopy.deleteConfirm,
+    cancel: commonCopy.deleteCancel,
   },
 
   check: {
+    ...checkSharedCopy,
     title: "Kiểm thử kết nối",
     description: "Gọi danh sách model của LiteLLM (GET /v1/models) bằng base URL và key đã lưu. Không tốn token, không lưu kết quả.",
-    run: "Kiểm thử",
-    running: "Đang kiểm thử…",
-    runningNote: "Tối đa 15 giây.",
-    at: (hm: string) => `Kiểm thử lúc ${hm}.`,
-    okTitle: "Kết nối được",
-    okListed: (count: string, model: string) => `LiteLLM trả về ${count} model, có model của key (${model}).`,
-    okCount: (count: string) => `LiteLLM trả về ${count} model.`,
-    notListedTitle: "Kết nối được, nhưng model của key không có trong danh sách",
     notListed: (count: string, model: string) =>
       `LiteLLM trả về ${count} model, không có ${model}. Lần gọi model có thể bị từ chối (403): kiểm tra tên model ở khối Key của app.`,
-    notListedEmpty: "LiteLLM không trả về model nào cho key này. Lần gọi model có thể bị từ chối (403): kiểm tra quyền của key với người quản lý LiteLLM.",
-    moreThan500: "hơn 500",
     failures: {
-      key_rejected: { title: () => "Key bị từ chối (401)", body: "LiteLLM không nhận key này. Kiểm tra key còn hạn và đúng, rồi lưu lại ở khối Key của app." },
-      access_denied: { title: () => "Không có quyền (403)", body: "LiteLLM nhận key nhưng không cho xem danh sách model. Hỏi người quản lý LiteLLM về quyền của key." },
-      not_found: { title: (status: number) => `Không tìm thấy API của LiteLLM (${status})`, body: "Base URL có thể sai đường dẫn hoặc không phải LiteLLM. Kiểm tra lại địa chỉ gốc." },
-      rate_limited: { title: () => "LiteLLM đang giới hạn tần suất (429)", body: "Đợi một lúc rồi kiểm thử lại." },
-      gateway_error: { title: (status: number) => `LiteLLM trả lỗi (HTTP ${status})`, body: "Lỗi phía LiteLLM hoặc proxy. Thử lại sau; nếu vẫn lỗi, báo người quản lý LiteLLM." },
+      key_rejected: { title: checkSharedCopy.failureTitles.key_rejected, body: "LiteLLM không nhận key này. Kiểm tra key còn hạn và đúng, rồi lưu lại ở khối Key của app." },
+      access_denied: { title: checkSharedCopy.failureTitles.access_denied, body: checkSharedCopy.accessDeniedBody },
+      not_found: { title: checkSharedCopy.failureTitles.not_found, body: "Base URL có thể sai đường dẫn hoặc không phải LiteLLM. Kiểm tra lại địa chỉ gốc." },
+      rate_limited: { title: checkSharedCopy.failureTitles.rate_limited, body: checkSharedCopy.rateLimitedBody },
+      gateway_error: { title: checkSharedCopy.failureTitles.gateway_error, body: checkSharedCopy.gatewayErrorBody },
     },
-    badResponseTitle: "Địa chỉ không trả về danh sách model của LiteLLM",
     badResponseBody: "Có phản hồi nhưng sai dạng, có thể bị chuyển hướng sang trang đăng nhập hoặc proxy. Kiểm tra lại base URL.",
-    unreachableTitle: "Không kết nối được tới LiteLLM",
     unreachable: {
       tls_untrusted:
         "Chứng chỉ TLS không được tin cậy (thường do CA nội bộ của công ty). Cấu hình CA cho app bằng NODE_EXTRA_CA_CERTS hoặc kho chứng chỉ hệ thống, khởi động lại app rồi thử lại.",
@@ -176,8 +147,6 @@ export const copy = {
       network: "Lỗi mạng không rõ loại. Kiểm tra VPN và proxy rồi thử lại.",
     },
     unreachableDetail: "Chi tiết: chạy pnpm -s litellm-check trên máy chạy app.",
-    appErrorTitle: "Không kiểm thử được",
-    appErrorBody: "App không phản hồi. Kiểm tra app còn chạy rồi thử lại.",
     blocked: {
       base_url_not_set: "Cần đặt base URL trước khi kiểm thử.",
       base_url_needs_reentry: "Base URL cần nhập lại trước khi kiểm thử.",

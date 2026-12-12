@@ -18,6 +18,14 @@ async function load(path: string) {
   return { router, routeId: fullMatch?.routeId, params: fullMatch?.params as Record<string, string> | undefined };
 }
 
+describe("khu Tài khoản (029, 073)", () => {
+  it("/account là Thông tin, /account/ai-key là trang Key AI (route cùng cấp, deep link được)", async () => {
+    expect((await load("/account")).routeId).toBe("/account");
+    expect((await load("/account/ai-key")).routeId).toBe("/account/ai-key");
+    expect((await load("/account/ai-key/x")).routeId).toBeUndefined();
+  });
+});
+
 describe("route của Issue Translator (URL đã khoá bởi toast ADR-0005 và e2e 008)", () => {
   it("/ là Inbox", async () => {
     expect((await load("/")).routeId).toBe("/");
