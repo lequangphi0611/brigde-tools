@@ -2,10 +2,14 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { JIRA_UNREACHABLE_REASONS, JIRA_WORKLOG_LIMITS } from "../shared/ports/jira-gateway.port.ts";
 import type { FakeJiraGateway } from "./fake-jira-gateway.ts";
+import type { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
 
-/** Đồ giả của Worklog Assistant mà harness điều khiển (088). */
+/** Đồ giả của Worklog Assistant mà harness điều khiển (088; 092: công tắc tự đếm + bản đếm ngày thiếu trong bộ nhớ). */
 export interface WorklogAssistantHarnessDeps {
   readonly jira: FakeJiraGateway;
+  readonly reminder: ReminderAutoRefreshSwitch;
+  /** `ShortDayTracker` của app fake: `/reset` xoá mọi bản đếm và bỏ kết quả lần làm mới đang chạy dở. */
+  readonly shortDays: { forgetAll(): void };
 }
 
 export interface WorklogAssistantHarness {
@@ -14,7 +18,9 @@ export interface WorklogAssistantHarness {
   /**
    * Phần của `/__test__/reset`: kịch bản về mặc định, `calls = 0`, bảng `myself` rỗng, `myselfCalls = 0` (089), dữ liệu worklog của mọi
    * token rỗng, `worklogReads = 0` (090). Địa chỉ Jira đã lưu,
-   * liên kết và PAT (`worklog_jira_link`, `worklog_jira_pat`) và ngày nghỉ (`worklog_day_off`, 091) bị xoá cùng mọi bảng (`clearAllTables`).
+   * liên kết và PAT (`worklog_jira_link`, `worklog_jira_pat`), ngày nghỉ (`worklog_day_off`, 091) và giờ nhắc (`worklog_reminder_time`,
+   * 092) bị xoá cùng mọi bảng (`clearAllTables`). (092) Tự đếm tắt, `refreshes = 0`, mọi bản đếm ngày thiếu trong bộ nhớ bị xoá, kết quả
+   * của lần làm mới đang chạy dở bị bỏ (không ghi, không tăng `refreshes`).
    */
   reset(): void;
 }
@@ -65,6 +71,9 @@ const worklogsSchema = z.union([
   z.object({ token: TOKEN, limit: z.enum(JIRA_WORKLOG_LIMITS) }).strict(),
 ]);
 
+/** Công tắc tự đếm ngày thiếu (092 D-11): strict. */
+const reminderSchema = z.object({ autoRefresh: z.boolean() }).strict();
+
 /**
  * Route `/__test__` của Worklog Assistant (088 D-4; hợp đồng ở `docs/architecture/testing-harness.md`). Chỉ lắp ở nhánh fake.
  * - `POST /jira`: đặt kịch bản `FakeJiraGateway` (strict; sai → `400 { error: "invalid_body" }`, kịch bản cũ giữ). Không xoá bộ đếm,
@@ -75,6 +84,8 @@ const worklogsSchema = z.union([
  *   nguyên). Token chưa có trong bảng → `unauthorized`. Không xoá bộ đếm, không phát tín hiệu đẩy.
  * - (090 D-10) `POST /jira/worklogs`: đặt (thay) dữ liệu/kịch bản worklog của một token (strict; sai → `400 { error: "invalid_body" }`,
  *   dữ liệu giữ nguyên). Không xoá bộ đếm, không phát tín hiệu đẩy.
+ * - (092 D-11) `POST /reminder { autoRefresh: boolean }` (strict; sai → `400 { error: "invalid_body" }`): bật/tắt tự đếm ngày thiếu.
+ *   Không phát tín hiệu đẩy, không xoá bản đếm. `GET /reminder` → `{ autoRefresh, refreshes }` (không số đếm, ngày hay token).
  */
 export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): WorklogAssistantHarness {
   const routes = new Hono();
@@ -118,5 +129,19 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
     return c.json({ ok: true });
   });
   routes.get("/jira", (c) => c.json(deps.jira.stats()));
-  return { routes, reset: () => deps.jira.reset() };
+  routes.post("/reminder", async (c) => {
+    const body = reminderSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_body" }, 400);
+    deps.reminder.set(body.data.autoRefresh);
+    return c.json({ ok: true });
+  });
+  routes.get("/reminder", (c) => c.json(deps.reminder.state()));
+  return {
+    routes,
+    reset: () => {
+      deps.jira.reset();
+      deps.reminder.reset();
+      deps.shortDays.forgetAll();
+    },
+  };
 }

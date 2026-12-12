@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildDeps } from "../composition-root.ts";
 import { createApp } from "../server/app.ts";
 import { DEFAULT_SESSION_TOKEN } from "./identity.ts";
@@ -161,5 +161,71 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
 
     expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
     expect(count()).toBe(0);
+  });
+
+  it("092 AC-16, AC-18 nối hai nhánh: /reminder qua app fake; tự đếm tắt mặc định, bật bằng harness; route self phát chủ đề tới chính người gọi; /reset xoá bản đếm và giờ nhắc", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const cookie = `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+    const api = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { ...(method === "GET" ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const harness = (path: string, body: unknown) => app.request(`/__test__${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    const state = async () => (await app.request("/__test__/worklog-assistant/reminder")).json();
+    const reads = async () => ((await (await app.request("/__test__/worklog-assistant/jira")).json()) as { worklogReads: number }).worklogReads;
+    const settle = async () => {
+      for (let i = 0; i < 20; i += 1) await new Promise<void>((resolve) => setImmediate(resolve));
+    };
+    const token = "e2e-pat-mai-0123456789abcdefWXYZ";
+    const me = { key: "JIRAUSER10101", name: "mai.jira" };
+    const signal = vi.spyOn(deps.pushHub, "signal");
+
+    expect(await state()).toEqual({ autoRefresh: false, refreshes: 0 });
+    expect((await api("PUT", "/api/worklog-assistant/admin/jira", { baseUrl: "https://jira.e2e.test" })).status).toBe(200);
+    expect((await harness("/worklog-assistant/jira/myself", { token, user: me })).status).toBe(200);
+    expect((await harness("/clock", { now: "2026-09-15T03:00:00Z" })).status).toBe(200);
+    expect((await api("PUT", "/api/worklog-assistant/connection", { token })).status).toBe(200);
+    expect((await harness("/clock", { now: "2026-12-11T03:00:00Z" })).status).toBe(200);
+    const issues = [{ key: "ABC-1", worklogs: [{ id: "10001", author: me, started: "2026-12-01T09:00:00.000+0700", timeSpentSeconds: 25200 }] }];
+    expect((await harness("/worklog-assistant/jira/worklogs", { token, issues })).status).toBe(200);
+
+    // Tự đếm tắt: không đọc Jira, counting.
+    const off = await api("GET", "/api/worklog-assistant/reminder");
+    expect(off.headers.get("cache-control")).toBe("no-store");
+    expect(((await off.json()) as { shortDays: unknown }).shortDays).toEqual({ state: "counting" });
+    await settle();
+    expect([await reads(), (await state()) as unknown]).toEqual([0, { autoRefresh: false, refreshes: 0 }]);
+
+    expect([(await harness("/worklog-assistant/reminder", { autoRefresh: true })).status]).toEqual([200]);
+    signal.mockClear();
+    await api("GET", "/api/worklog-assistant/reminder");
+    await settle();
+    expect(await state()).toEqual({ autoRefresh: true, refreshes: 1 });
+    expect(await reads()).toBe(2);
+    expect(signal).toHaveBeenCalledWith(["worklog-assistant.reminder"], { userId: 1 });
+    expect(((await (await api("GET", "/api/worklog-assistant/reminder")).json()) as { shortDays: unknown }).shortDays).toEqual({
+      state: "ok", count: 28, from: "2026-11-01", to: "2026-12-10", readAt: "2026-12-11T03:00:00.000Z", refreshing: false,
+    });
+
+    // Route self của tool (PUT giờ nhắc, PUT ngày nghỉ) phát chủ đề của tool tới chính người gọi.
+    signal.mockClear();
+    const put = await api("PUT", "/api/worklog-assistant/reminder/times", { times: ["17:30", "09:00"] });
+    expect([put.status, await put.json()]).toEqual([200, { times: ["09:00", "17:30"] }]);
+    expect(signal).toHaveBeenCalledWith(["worklog-assistant.reminder"], { userId: 1 });
+    expect((await api("PUT", "/api/worklog-assistant/days-off/2026-12-04")).status).toBe(200);
+    expect(((await (await api("GET", "/api/worklog-assistant/reminder")).json()) as { shortDays: { count: number } }).shortDays.count).toBe(27);
+
+    // Route harness /reminder không phát tín hiệu đẩy; /clock phát mọi chủ đề (gồm reminder).
+    signal.mockClear();
+    await harness("/worklog-assistant/reminder", { autoRefresh: true });
+    expect(signal).not.toHaveBeenCalled();
+    await harness("/clock", { now: "2026-12-11T03:05:00Z" });
+    expect(signal.mock.calls.some(([topics]) => topics.includes("worklog-assistant.reminder"))).toBe(true);
+
+    expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
+    expect(await state()).toEqual({ autoRefresh: false, refreshes: 0 });
+    expect((deps.storage.raw.prepare("SELECT COUNT(*) AS n FROM worklog_reminder_time").get() as { n: number }).n).toBe(0);
+    deps.harness!.worklogAssistant.reminder.set(true);
+    // Bản đếm đã bị xoá: không còn trả bản cũ (chưa kết nối sau reset).
+    expect(deps.harness!.worklogAssistant.shortDays.statusOf(1)).toEqual({ state: "unset" });
   });
 });

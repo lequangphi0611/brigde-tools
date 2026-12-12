@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { JiraBaseUrl, JiraPat, JqlDate } from "../shared/ports/jira-gateway.port.ts";
 import { FakeJiraGateway } from "./fake-jira-gateway.ts";
+import { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
 import { worklogAssistantHarness } from "./routes.ts";
 
 const BASE = "https://jira.example.test" as JiraBaseUrl;
@@ -8,9 +9,11 @@ const opts = { timeoutMs: 10_000 };
 
 function setup() {
   const jira = new FakeJiraGateway();
-  const h = worklogAssistantHarness({ jira });
+  const reminder = new ReminderAutoRefreshSwitch();
+  let forgets = 0;
+  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) } });
   const post = (body: unknown) => h.routes.request("/jira", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
-  return { jira, h, post };
+  return { jira, h, post, reminder, forgets: () => forgets };
 }
 
 describe("harness Worklog Assistant (088, hợp đồng testing-harness.md)", () => {
@@ -279,5 +282,44 @@ describe("harness /jira/worklogs (090 D-10, AC-19)", () => {
     expect(await (await s.h.routes.request("/jira")).json()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
     s.jira.setMyself(T, { user: ME });
     expect(await read(s)).toEqual({ kind: "ok", issues: 0, worklogs: [], requests: 1 });
+  });
+});
+
+describe("harness /reminder (092 D-11, AC-18)", () => {
+  const postReminder = (s: ReturnType<typeof setup>, body: unknown) =>
+    s.h.routes.request("/reminder", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+
+  it("mặc định tắt, refreshes 0; POST bật/tắt → 200 { ok: true } JSON; GET → { autoRefresh, refreshes }", async () => {
+    const s = setup();
+    expect(await (await s.h.routes.request("/reminder")).json()).toEqual({ autoRefresh: false, refreshes: 0 });
+    const res = await postReminder(s, { autoRefresh: true });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toEqual({ ok: true });
+    expect(s.reminder.autoRefresh()).toBe(true);
+    s.reminder.recordRefresh();
+    s.reminder.recordRefresh();
+    expect(await (await s.h.routes.request("/reminder")).json()).toEqual({ autoRefresh: true, refreshes: 2 });
+    await postReminder(s, { autoRefresh: false });
+    expect(await (await s.h.routes.request("/reminder")).json()).toEqual({ autoRefresh: false, refreshes: 2 });
+  });
+
+  it.each([["{oops"], [{}], [{ autoRefresh: "true" }], [{ autoRefresh: true, extra: 1 }], [null]])("POST %j → 400 invalid_body, công tắc giữ", async (body) => {
+    const s = setup();
+    await postReminder(s, { autoRefresh: true });
+    const res = await postReminder(s, body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_body" });
+    expect(s.reminder.autoRefresh()).toBe(true);
+  });
+
+  it("reset(): tự đếm tắt, refreshes 0, xoá bản đếm trong bộ nhớ (forgetAll); fake Jira về mặc định", async () => {
+    const s = setup();
+    await postReminder(s, { autoRefresh: true });
+    s.reminder.recordRefresh();
+    s.h.reset();
+    expect(s.reminder.state()).toEqual({ autoRefresh: false, refreshes: 0 });
+    expect(s.forgets()).toBe(1);
+    expect(s.jira.stats()).toEqual({ calls: 0, myselfCalls: 0, worklogReads: 0 });
   });
 });

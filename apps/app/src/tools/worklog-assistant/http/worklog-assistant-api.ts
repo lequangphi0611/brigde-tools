@@ -9,11 +9,12 @@ import type { GetJiraSetup, SetJiraBaseUrl } from "../contexts/worklog/applicati
 import type { SetDayOff, SetDayOffResult } from "../contexts/worklog/application/day-off.ts";
 import type { ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
 import type { ReadWorklogCalendar, WorklogCalendarQuery } from "../contexts/worklog/application/read-worklog-calendar.ts";
+import type { ReadWorklogReminder, SetReminderTimes } from "../contexts/worklog/application/worklog-reminder.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
 
-/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6, 090 D-6, 091 D-6). */
+/** Phần của `Deps` mà route `/api/worklog-assistant/*` dùng (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6). */
 export interface WorklogAssistantApiDeps {
   readonly getJiraSetup: GetJiraSetup;
   readonly setJiraBaseUrl: SetJiraBaseUrl;
@@ -27,6 +28,8 @@ export interface WorklogAssistantApiDeps {
   readonly readMyWorklogs: ReadMyWorklogs;
   readonly readWorklogCalendar: ReadWorklogCalendar;
   readonly setDayOff: SetDayOff;
+  readonly readWorklogReminder: ReadWorklogReminder;
+  readonly setReminderTimes: SetReminderTimes;
 }
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
@@ -38,6 +41,8 @@ const emptySchema = z.object({}).strict();
 const WORKLOG_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
 /** Tham số query của `GET /calendar` (091 D-6): không khoá nào, hoặc đúng một trong hai, một lần. */
 const CALENDAR_QUERY_KEYS: ReadonlySet<string> = new Set(["month", "week"]);
+/** Thân của `PUT /reminder/times` (092 D-6): strict (khoá lạ, `userId`… → 400); phần tử sai dạng do domain trả `invalid_time` kèm vị trí. */
+const reminderTimesSchema = z.object({ times: z.array(z.unknown()) }).strict();
 /** `:userId` của route admin: số nguyên dương thập phân, không số 0 đầu. */
 const USER_ID = /^[1-9][0-9]{0,14}$/;
 
@@ -51,7 +56,7 @@ const SAVE_ERROR_STATUS = {
 } as const;
 
 /**
- * Route của Worklog Assistant (088 D-2, 089 D-6, 090 D-6, 091 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
+ * Route của Worklog Assistant (088 D-2, 089 D-6, 090 D-6, 091 D-6, 092 D-6). `actorOf(c)`: userId của người dùng hiện tại (cổng phiên đã gắn): dòng `[jira]`,
  * và là người duy nhất mà route kết nối thao tác (không route nào nhận userId của người khác trong thân).
  * Kết quả Kiểm tra (kể cả lỗi Jira) luôn `200 { result }`; 400 chỉ cho body sai / địa chỉ sai; 409 khi chưa lưu địa chỉ mà body không có.
  * Không log ở đây: use case ghi dòng `[jira]` (chỉ mã).
@@ -197,4 +202,28 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
       return dayOffResponse(c, outcome);
     });
   }
+
+  // ---- 092 D-6: nhắc log work của chính người gọi. GET chỉ đọc bộ nhớ + DB, không bao giờ chờ Jira; không nhận query nào. ----
+  api.route("GET", `${base}/reminder`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if (Object.keys(c.req.queries()).length > 0) return c.json({ error: "invalid_input" }, 400);
+    return c.json(deps.readWorklogReminder.read(actorOf(c)));
+  });
+
+  // `self`: route 2xx của tool phát chủ đề `worklog-assistant.reminder` tới các tab của chính người gọi (052).
+  api.route("PUT", `${base}/reminder/times`, { tool, access: "self" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const body = await parseBody(c, reminderTimesSchema);
+    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.setReminderTimes.set(actorOf(c), body.times);
+    if (outcome.ok) return c.json({ times: outcome.times });
+    switch (outcome.error) {
+      case "invalid_time":
+        return c.json({ error: outcome.error, index: outcome.index }, 400);
+      case "too_many_times":
+        return c.json({ error: outcome.error, max: outcome.max }, 400);
+      default:
+        return c.json({ error: outcome.error }, 400);
+    }
+  });
 }

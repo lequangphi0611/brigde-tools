@@ -14,6 +14,9 @@ import { GetJiraSetup, SetJiraBaseUrl } from "../contexts/worklog/application/ji
 import { SetDayOff } from "../contexts/worklog/application/day-off.ts";
 import { ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
 import { ReadWorklogCalendar } from "../contexts/worklog/application/read-worklog-calendar.ts";
+import { ShortDayTracker } from "../contexts/worklog/application/short-day-tracker.ts";
+import { ReadWorklogReminder, SetReminderTimes } from "../contexts/worklog/application/worklog-reminder.ts";
+import { SqliteReminderTimeRepository } from "../contexts/worklog/infrastructure/sqlite-reminder-time-repository.ts";
 import { SqliteDayOffRepository } from "../contexts/worklog/infrastructure/sqlite-day-off-repository.ts";
 import { jiraConnectionFixture, type JiraConnectionFixture } from "../contexts/worklog/infrastructure/testing/jira-connection-fixture.ts";
 import { FakeJiraGateway } from "../test-harness/fake-jira-gateway.ts";
@@ -30,6 +33,7 @@ let lines: string[];
 let table: ReturnType<typeof createApiRouter>["table"];
 let fx: JiraConnectionFixture<InMemoryMasterKeyStore>;
 let actor: number;
+let signals: Array<{ topics: readonly string[]; userId?: number }>;
 
 function build(cipher?: SecretCipher) {
   app = new Hono();
@@ -44,8 +48,16 @@ function build(cipher?: SecretCipher) {
   const credentials = new JiraCredentials(deps);
   const getJiraConnection = new GetJiraConnection(deps);
   const listJiraLinks = new ListJiraLinks({ ...deps, accountNames: { usernamesOf: (ids) => new Map(ids.filter((id) => id !== 99).map((id) => [id, `user${id}`])) } });
-  const readMyWorklogs = new ReadMyWorklogs({ credentials, gateway: jira, clock: fx.clock, log, elapsedMs: () => 0 });
+  const holder: { tracker?: ShortDayTracker } = {};
+  const readMyWorklogs = new ReadMyWorklogs({ credentials, gateway: jira, clock: fx.clock, log, elapsedMs: () => 0, onDayTotals: (c, today, days) => holder.tracker?.record(c, today, days) });
   const dayOffs = new SqliteDayOffRepository(fx.db);
+  signals = [];
+  const tracker = new ShortDayTracker({
+    credentials, readMyWorklogs, dayOffs, clock: fx.clock, log, autoRefresh: () => true, elapsedMs: () => 0,
+    signals: { signal: (topics, target) => signals.push({ topics: [...topics], ...(target ? { userId: target.userId } : {}) }) },
+  });
+  holder.tracker = tracker;
+  const reminderTimes = new SqliteReminderTimeRepository(fx.db);
   const api = createApiRouter(app);
   registerWorklogAssistantApi(
     api,
@@ -62,6 +74,8 @@ function build(cipher?: SecretCipher) {
       readMyWorklogs,
       readWorklogCalendar: new ReadWorklogCalendar({ readMyWorklogs, dayOffs, credentials, clock: fx.clock }),
       setDayOff: new SetDayOff({ dayOffs, clock: fx.clock }),
+      readWorklogReminder: new ReadWorklogReminder({ clock: fx.clock, times: reminderTimes, shortDays: tracker }),
+      setReminderTimes: new SetReminderTimes({ clock: fx.clock, times: reminderTimes }),
     },
     () => actor,
   );
@@ -75,7 +89,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("mười bốn route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6, metadata đúng", () => {
+  it("mười sáu route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6, metadata đúng", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -91,6 +105,8 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "GET", path: "/api/worklog-assistant/calendar", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
       { method: "DELETE", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
+      { method: "GET", path: "/api/worklog-assistant/reminder", tool: "worklog-assistant", access: "read" },
+      { method: "PUT", path: "/api/worklog-assistant/reminder/times", tool: "worklog-assistant", access: "self" },
     ]);
   });
 
@@ -617,5 +633,124 @@ describe("091 D-6 GET /calendar, PUT/DELETE /days-off/:date: lịch và ngày ng
     const res = await app.request(`${API}/days-off/2026-12-03`, { method: "PUT", headers: { "content-type": "text/plain" }, body: "{}" });
     expect(res.status).toBe(415);
     expect(fx.db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_day_off").get()).toEqual({ n: 0 });
+  });
+});
+
+describe("092 D-6 GET /reminder, PUT /reminder/times: nhắc log work của chính người gọi", () => {
+  const MAI_AUTHOR = { key: J_MAI.key, name: J_MAI.name };
+  /** Response nhắc không bao giờ có token, định danh Jira, địa chỉ Jira, khoá ticket, summary hay tác giả (AC-12). */
+  const SECRET = [T_MAI, T_AN, "0123456789abcdef", "JIRAUSER101", J_MAI.name, J_MAI.displayName, J_AN.name, J_AN.displayName, HOST, "CAL-1", "Lịch họp", "author"];
+  const req = async (method: string, path: string, body?: unknown) => {
+    const res = await call(method, path, body);
+    const text = await res.text();
+    for (const x of SECRET) expect(text, `${method} ${path} chứa ${x}`).not.toContain(x);
+    expect(res.headers.get("cache-control"), "no-store").toBe("no-store");
+    return [res.status, JSON.parse(text)] as const;
+  };
+  const settle = async () => {
+    for (let i = 0; i < 20; i += 1) await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+  const connectMai = async () => {
+    seed();
+    as(7);
+    fx.clock.set("2026-09-15T03:00:00Z");
+    expect((await send("PUT", "/connection", { token: T_MAI }))[0]).toBe(200);
+    fx.clock.set("2026-12-11T03:00:00Z");
+    lines.length = 0;
+  };
+  const DATA = [
+    { key: "CAL-1", summary: "Lịch họp tuần với khách", worklogs: [{ id: "50002", author: MAI_AUTHOR, started: "2026-12-01T09:00:00.000+0700", timeSpentSeconds: 25200 }] },
+  ];
+
+  it("GET /reminder: counting rồi (sau làm mới ở nền) ok với cửa sổ; đúng khoá DTO; không chờ Jira; hai lần đọc Jira", async () => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, { issues: DATA });
+    const [status, first] = await req("GET", "/reminder");
+    expect(status).toBe(200);
+    expect(Object.keys(first).sort()).toEqual(["due", "now", "shortDays", "times", "today"]);
+    expect(first).toEqual({ today: "2026-12-11", now: "2026-12-11T03:00:00.000Z", times: [], due: null, shortDays: { state: "counting" } });
+    await settle();
+    const [, second] = await req("GET", "/reminder");
+    expect(second.shortDays).toEqual({ state: "ok", count: 28, from: "2026-11-01", to: "2026-12-10", readAt: "2026-12-11T03:00:00.000Z", refreshing: false });
+    expect(Object.keys(second.shortDays).sort()).toEqual(["count", "from", "readAt", "refreshing", "state", "to"]);
+    expect(jira.stats().worklogReads).toBe(2);
+    expect(signals).toEqual([{ topics: ["worklog-assistant.reminder"], userId: 7 }]);
+    expect(lines.filter((l) => l.includes("REMINDER_COUNT"))).toEqual(["[jira] REMINDER_COUNT by=7 result=ok reads=2 ms=0 days=40"]);
+  });
+
+  it("GET /reminder: lỗi đọc → error chỉ có kind/refreshing/state; chưa đặt địa chỉ / chưa kết nối → state, không đọc Jira", async () => {
+    expect((await req("GET", "/reminder"))[1].shortDays).toEqual({ state: "unset" });
+    seed();
+    as(7);
+    expect((await req("GET", "/reminder"))[1].shortDays).toEqual({ state: "not_connected" });
+    expect(jira.stats().worklogReads).toBe(0);
+    await connectMai();
+    jira.setWorklogs(T_MAI, { status: 429 });
+    await req("GET", "/reminder");
+    await settle();
+    expect((await req("GET", "/reminder"))[1].shortDays).toEqual({ state: "error", kind: "http", refreshing: false });
+    expect(jira.stats().worklogReads).toBe(1);
+  });
+
+  it("GET /reminder với query bất kỳ → 400 invalid_input (không đọc gì)", async () => {
+    await connectMai();
+    for (const q of ["?userId=2", "?x=1", "?", "?userId"]) {
+      const [status, body] = await req("GET", `/reminder${q}`);
+      if (q === "?") expect(status).toBe(200);
+      else expect([status, body]).toEqual([400, { error: "invalid_input" }]);
+    }
+  });
+
+  it("PUT /reminder/times: 200 danh sách tăng dần; mỗi người riêng; GET trả times và due theo giờ VN; không đọc Jira", async () => {
+    as(7);
+    expect(await req("PUT", "/reminder/times", { times: ["17:30"] })).toEqual([200, { times: ["17:30"] }]);
+    expect(await req("PUT", "/reminder/times", { times: ["17:30", "09:00"] })).toEqual([200, { times: ["09:00", "17:30"] }]);
+    as(8);
+    expect(await req("PUT", "/reminder/times", { times: ["07:45"] })).toEqual([200, { times: ["07:45"] }]);
+    as(7);
+    fx.clock.set("2026-12-11T02:05:00Z");
+    expect(await req("GET", "/reminder")).toEqual([
+      200,
+      { today: "2026-12-11", now: "2026-12-11T02:05:00.000Z", times: ["09:00", "17:30"], due: { time: "09:00", at: "2026-12-11T02:00:00.000Z" }, shortDays: { state: "unset" } },
+    ]);
+    expect(await req("PUT", "/reminder/times", { times: [] })).toEqual([200, { times: [] }]);
+    as(8);
+    expect((await req("GET", "/reminder"))[1].times).toEqual(["07:45"]);
+    expect(jira.stats().worklogReads).toBe(0);
+    expect(lines).toEqual([]);
+  });
+
+  it("PUT /reminder/times lỗi có mã; danh sách giữ nguyên; thân lạ → 400 invalid_input", async () => {
+    as(7);
+    await req("PUT", "/reminder/times", { times: ["09:00"] });
+    expect(await req("PUT", "/reminder/times", { times: ["09:00", "09:00"] })).toEqual([400, { error: "duplicate_time" }]);
+    expect(await req("PUT", "/reminder/times", { times: ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00"] })).toEqual([400, { error: "too_many_times", max: 5 }]);
+    expect(await req("PUT", "/reminder/times", { times: ["25:00"] })).toEqual([400, { error: "invalid_time", index: 0 }]);
+    expect(await req("PUT", "/reminder/times", { times: ["9:00"] })).toEqual([400, { error: "invalid_time", index: 0 }]);
+    expect(await req("PUT", "/reminder/times", { times: ["08:00", "09:60"] })).toEqual([400, { error: "invalid_time", index: 1 }]);
+    expect(await req("PUT", "/reminder/times", { times: ["08:00", 900] })).toEqual([400, { error: "invalid_time", index: 1 }]);
+    for (const body of [{ times: [], userId: 2 }, {}, { times: "09:00" }, [], "nope", null]) {
+      expect(await req("PUT", "/reminder/times", body)).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect((await req("GET", "/reminder"))[1].times).toEqual(["09:00"]);
+  });
+
+  it("PUT /reminder/times không có Content-Type JSON → 415 (createApiRouter)", async () => {
+    const res = await app.request(`${API}/reminder/times`, { method: "PUT", body: JSON.stringify({ times: [] }) });
+    expect(res.status).toBe(415);
+  });
+
+  it("lần đọc thành công của trang ngày vá bản đếm (không đọc thêm); ngày nghỉ cập nhật số ngay", async () => {
+    await connectMai();
+    jira.setWorklogs(T_MAI, { issues: DATA });
+    await req("GET", "/reminder");
+    await settle();
+    expect((await req("GET", "/reminder"))[1].shortDays).toMatchObject({ count: 28 });
+    jira.setWorklogs(T_MAI, { issues: [...DATA, { key: "CAL-9", worklogs: [{ id: "50200", author: MAI_AUTHOR, started: "2026-12-09T09:00:00.000+0700", timeSpentSeconds: 28800 }] }] });
+    expect((await call("GET", "/worklogs?date=2026-12-09")).status).toBe(200);
+    expect((await req("GET", "/reminder"))[1].shortDays).toMatchObject({ count: 27 });
+    expect((await req("PUT", "/days-off/2026-12-04"))[0]).toBe(200);
+    expect((await req("GET", "/reminder"))[1].shortDays).toMatchObject({ count: 26 });
+    expect(jira.stats().worklogReads).toBe(3);
   });
 });

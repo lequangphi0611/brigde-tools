@@ -974,11 +974,39 @@ describe("052 nguồn tín hiệu thay đổi (AC-13, AC-5 phần người nhậ
     expect(spy).toHaveBeenCalledWith(["translator.issues", "translator.projects", "translator.queue", "translator.status"]);
   });
 
-  it("khai báo chủ đề: 5 chủ đề translator, 3 chủ đề admin, app.session", () => {
+  it("khai báo chủ đề: 5 chủ đề translator, 3 chủ đề admin, app.session, worklog-assistant.reminder (092)", () => {
     const deps = buildDeps("fake");
     expect(deps.pushHub.topicsOf("translator")).toEqual(["translator.issues", "translator.projects", "translator.unread", "translator.queue", "translator.status"]);
     expect(deps.pushHub.topicsOf("admin")).toEqual(["admin.members", "admin.invites", "admin.aiSettings"]);
     expect(deps.pushHub.topicsOf("app")).toEqual(["app.session"]);
+    expect(deps.pushHub.topicsOf("worklog-assistant")).toEqual(["worklog-assistant.reminder"]);
+  });
+
+  it("092 (D-7, AC-16) worklog-assistant.reminder: người có tool worklog-assistant (và admin) nhận; tín hiệu có đích chỉ tới người đó", () => {
+    vi.useFakeTimers();
+    try {
+      const deps = buildDeps("fake");
+      const hub = deps.pushHub;
+      const writes = (access: import("./contexts/identity-access/domain/tool-access.ts").UserAccess, userId: number) => {
+        const out: string[] = [];
+        hub.open({ userId, username: `u${userId}`, role: access.kind === "full" ? "admin" : "member", access, sessionTokenHash: `h${userId}` }, { write: (c) => void out.push(c), close: () => {} });
+        return out;
+      };
+      const topicsOf = (w: string[]) => w.filter((c) => c.startsWith("event: change")).map((c) => (JSON.parse(c.split("data: ")[1]!) as { topics: string[] }).topics);
+      const admin = writes({ kind: "full" }, 1);
+      const mai = writes({ kind: "granted", tools: [{ tool: "worklog-assistant", projects: null }] }, 2);
+      const an = writes({ kind: "granted", tools: [{ tool: "worklog-assistant", projects: null }] }, 3);
+      const khach = writes({ kind: "granted", tools: [{ tool: "translator", projects: null }] }, 4);
+      hub.signal(["worklog-assistant.reminder"]);
+      vi.advanceTimersByTime(300);
+      expect([admin, mai, an, khach].map(topicsOf)).toEqual([[["worklog-assistant.reminder"]], [["worklog-assistant.reminder"]], [["worklog-assistant.reminder"]], []]);
+      hub.signal(["worklog-assistant.reminder"], { userId: 2 });
+      vi.advanceTimersByTime(300);
+      expect([admin, mai, an, khach].map((w) => topicsOf(w).length)).toEqual([1, 2, 1, 0]);
+      hub.closeAll();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("người nhận theo D-2: admin đủ, member có translator chỉ issues + projects, member không tool không nhận", () => {

@@ -79,6 +79,10 @@ import { ListJiraLinks, RemoveJiraLink } from "./tools/worklog-assistant/context
 import { SetDayOff } from "./tools/worklog-assistant/contexts/worklog/application/day-off.ts";
 import { ReadMyWorklogs } from "./tools/worklog-assistant/contexts/worklog/application/read-my-worklogs.ts";
 import { ReadWorklogCalendar } from "./tools/worklog-assistant/contexts/worklog/application/read-worklog-calendar.ts";
+import { ShortDayTracker, WORKLOG_REMINDER_TOPIC } from "./tools/worklog-assistant/contexts/worklog/application/short-day-tracker.ts";
+import { ReadWorklogReminder, SetReminderTimes } from "./tools/worklog-assistant/contexts/worklog/application/worklog-reminder.ts";
+import { SqliteReminderTimeRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-reminder-time-repository.ts";
+import { ReminderAutoRefreshSwitch } from "./tools/worklog-assistant/test-harness/reminder-auto-refresh.ts";
 import { SqliteDayOffRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-day-off-repository.ts";
 import { SqliteJiraConnectionRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts";
 import { CheckJiraServer } from "./tools/worklog-assistant/contexts/worklog/application/check-jira-server.ts";
@@ -294,8 +298,8 @@ export interface Deps extends TranslatorApiDeps {
     aiSecrets: AiSecretsHarness;
     /** Chế độ mạng giả (032, D-7): đổi allowlist + địa chỉ chia sẻ, không đổi bind. */
     network: HarnessNetwork;
-    /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`. */
-    worklogAssistant: { jira: FakeJiraGateway };
+    /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`; (092) công tắc tự đếm + bản đếm ngày thiếu: `/__test__/worklog-assistant/reminder`. */
+    worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker };
   };
 }
 
@@ -316,6 +320,8 @@ function createPushHub(): PushHub {
     { topic: "admin.invites", audience: { kind: "admin" } },
     { topic: "admin.aiSettings", audience: { kind: "admin" } },
     { topic: SESSION_TOPIC, audience: { kind: "target" } },
+    // 092 (D-7): nhắc log work (badge, banner, giờ nhắc); bản đếm ngày thiếu phát có đích theo người, route `self` của tool tự phát.
+    { topic: WORKLOG_REMINDER_TOPIC, audience: { kind: "tool", tool: "worklog-assistant" } },
   ]);
   return hub;
 }
@@ -452,7 +458,8 @@ function secretKernelOf(masterKeys: MasterKeyStore): SecretKernel {
 /**
  * Worklog Assistant (088, 089, 090): dùng chung hai nhánh; chỉ khác cổng Jira (`HttpJiraGateway` thật hay `FakeJiraGateway`) và kernel bí mật
  * (089: PAT niêm phong bằng cùng `SecretCipher` của process, D-3). Tên tài khoản app cho danh sách liên kết lấy qua `ListAccounts` của
- * Identity, nối ở đây (Worklog không import Identity, AC-23).
+ * Identity, nối ở đây (Worklog không import Identity, AC-23). (092) Bản đếm ngày thiếu: nhánh thật tự đếm luôn bật, nhánh fake theo công
+ * tắc harness (mặc định tắt); trả kèm `shortDays` để harness xoá bản đếm khi `/reset`.
  */
 function wireWorklogAssistant(w: {
   settings: SettingStore;
@@ -464,7 +471,13 @@ function wireWorklogAssistant(w: {
   cipher: SecretCipher;
   accounts: UserAccountRepository;
   sessions: SessionRepository;
-}): WorklogAssistantApiDeps {
+  /** Trạm đẩy (052): tín hiệu `worklog-assistant.reminder` có đích theo người (092 D-7). */
+  signals: ChangeSignals;
+  /** Công tắc tự đếm ngày thiếu (092 D-3): thật luôn `true`; fake do harness. */
+  autoRefresh: () => boolean;
+  /** Fake: harness đếm lần làm mới đã xong (092 D-11). */
+  onRefreshed?: () => void;
+}): { api: WorklogAssistantApiDeps; shortDays: ShortDayTracker } {
   const listAccounts = new ListAccounts({ accounts: w.accounts, sessions: w.sessions, clock: w.clock });
   const accountNames: AppAccountNames = {
     usernamesOf: (ids) => {
@@ -483,10 +496,19 @@ function wireWorklogAssistant(w: {
   const getJiraConnection = new GetJiraConnection(deps);
   const credentials = new JiraCredentials(deps);
   const listJiraLinks = new ListJiraLinks({ ...deps, accountNames });
-  const readMyWorklogs = new ReadMyWorklogs({ credentials, gateway: w.jira, clock: w.clock, log: w.log });
+  // 092 (D-4): mỗi lần đọc thành công (trang ngày, lịch, chính bản đếm) vá bản đếm ngày thiếu; tracker dựng sau nên nối qua biến.
+  let shortDays: ShortDayTracker | undefined;
+  const readMyWorklogs = new ReadMyWorklogs({ credentials, gateway: w.jira, clock: w.clock, log: w.log, onDayTotals: (credential, today, days) => shortDays?.record(credential, today, days) });
   // 091: ngày nghỉ theo người (bảng worklog_day_off), cùng một repository cho đọc lịch và đánh dấu.
   const dayOffs = new SqliteDayOffRepository(w.storage);
-  return {
+  // 092: bản đếm ngày thiếu theo người trong bộ nhớ tiến trình + giờ nhắc (bảng worklog_reminder_time).
+  const tracker = new ShortDayTracker({
+    credentials, readMyWorklogs, dayOffs, clock: w.clock, signals: w.signals, log: w.log, autoRefresh: w.autoRefresh,
+    ...(w.onRefreshed ? { onRefreshed: w.onRefreshed } : {}),
+  });
+  shortDays = tracker;
+  const reminderTimes = new SqliteReminderTimeRepository(w.storage);
+  const api: WorklogAssistantApiDeps = {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
     setJiraBaseUrl: new SetJiraBaseUrl({ settings: w.settings, log: w.log }),
     checkJiraServer: new CheckJiraServer({ settings: w.settings, gateway: w.jira, log: w.log }),
@@ -499,7 +521,10 @@ function wireWorklogAssistant(w: {
     readMyWorklogs,
     readWorklogCalendar: new ReadWorklogCalendar({ readMyWorklogs, dayOffs, credentials, clock: w.clock }),
     setDayOff: new SetDayOff({ dayOffs, clock: w.clock }),
+    readWorklogReminder: new ReadWorklogReminder({ clock: w.clock, times: reminderTimes, shortDays: tracker }),
+    setReminderTimes: new SetReminderTimes({ clock: w.clock, times: reminderTimes }),
   };
+  return { api, shortDays: tracker };
 }
 
 /** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác kernel bí mật (khoá chủ file thật hay trong bộ nhớ, 087) và gateway LiteLLM (068: adapter thật hay `FakeAiGateway`). */
@@ -807,6 +832,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const aiGateway = new FakeAiGateway();
     const aiSecrets = wireAiSecrets({ storage, settings, clock, cipher: secrets.cipher, gateway: aiGateway, log: () => {} });
     const fakeJira = new FakeJiraGateway();
+    const reminderSwitch = new ReminderAutoRefreshSwitch();
     // (072) Mục AI của kiểm môi trường: cùng adapter như nhánh thật, trên `FakeAiGateway` (harness đếm lần gọi).
     const environmentChecks = new EnvironmentChecks({ github, claude: claudeCliProbe, ai: aiSecrets.probe, clock });
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
@@ -861,6 +887,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     });
     identityHarnessDeps.ensureDefault();
     const push = buildPush(pushHub, wiredIdentity.api);
+    // 092 (D-3, D-11): tự đếm ngày thiếu theo công tắc harness (mặc định tắt, để số lần đọc Jira của 090/091 không đổi).
+    const worklog = wireWorklogAssistant({
+      settings, jira: fakeJira, log: () => {}, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
+      signals: pushHub, autoRefresh: () => reminderSwitch.autoRefresh(), onRefreshed: () => reminderSwitch.recordRefresh(),
+    });
     return {
       identity: wiredIdentity.api,
       ...push,
@@ -870,9 +901,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       inviteSignup: wiredIdentity.inviteSignup,
       members: wiredIdentity.members,
       aiSettings: aiSecrets.api,
-      worklogAssistant: wireWorklogAssistant({
-        settings, jira: fakeJira, log: () => {}, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
-      }),
+      worklogAssistant: worklog.api,
       aiCredentials: aiSecrets.credentials,
       secrets,
       buildInfo: () => harnessBuildInfo.get(),
@@ -896,7 +925,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira } },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays } },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -1010,7 +1039,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
     worklogAssistant: wireWorklogAssistant({
       settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
-    }),
+      // 092 (D-3): tự đếm luôn bật; chỉ đọc Jira khi có tab hỏi mà bản đếm đã cũ.
+      signals: pushHub, autoRefresh: () => true,
+    }).api,
     aiCredentials: aiSecrets.credentials,
     secrets,
     buildInfo: () => buildInfo,

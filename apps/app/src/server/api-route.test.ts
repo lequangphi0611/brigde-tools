@@ -235,6 +235,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/worklog-assistant/calendar", "worklog-assistant", "read", ""],
       ["PUT", "/api/worklog-assistant/days-off/:date", "worklog-assistant", "self", ""],
       ["DELETE", "/api/worklog-assistant/days-off/:date", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/reminder", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/reminder/times", "worklog-assistant", "self", ""],
     ]);
   });
 
