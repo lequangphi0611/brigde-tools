@@ -141,6 +141,61 @@ export type JiraWorklogsScript =
   | { token: string; unreachable: JiraUnreachable }
   | { token: string; limit: JiraWorklogLimit };
 
+/** Một ticket "tồn tại" trên Jira giả với một token (096 Harness 1). `key` 1–255; `summary` ≤ 255 (vắng = Jira không trả summary). */
+export interface JiraIssueRef {
+  key: string;
+  summary?: string;
+}
+/**
+ * Kịch bản `FakeJiraGateway.readIssue` cho một ticket của một token (096 Harness 1), thay cho kết quả mặc định
+ * (`ok` khi ticket tồn tại, `not_found` khi không, `unauthorized` khi token lạ):
+ * - `{ key, status }` (400–599): 404 → `not_found`, 403 → `forbidden`, 401 → `unauthorized`, còn lại → `http` với mã đó.
+ * - `{ key, redirect }` (300–399) → `redirect`. `{ key, notJira: true }` → `not_jira`. `{ key, unreachable }` → `unreachable`.
+ */
+export type JiraIssueReadScript =
+  | { key: string; status: number }
+  | { key: string; redirect: number }
+  | { key: string; notJira: true }
+  | { key: string; unreachable: JiraUnreachable };
+/**
+ * Thân `POST /__test__/worklog-assistant/jira/issues` (096 Harness 1), một trong:
+ * - `{ token, issues }`: thêm ticket (hoặc thay summary) vào tập ticket của token; không xoá ticket/worklog nào, bỏ kịch bản đọc
+ *   của các khoá đó. Tập này cộng với các ticket trong dữ liệu `setJiraWorklogs` của token.
+ * - `{ token, script }`: đặt (thay) kịch bản `readIssue` cho một khoá của token.
+ */
+export type JiraIssuesScript = { token: string; issues: JiraIssueRef[] } | { token: string; script: JiraIssueReadScript };
+/**
+ * Một bước kịch bản `FakeJiraGateway.addWorklog` (096 Harness 3):
+ * - `{ ok: true }`: tạo worklog (id tự tăng từ `"700001"`, tác giả = `myself` của token, `started` = chuỗi đã gửi), thêm vào dữ liệu
+ *   worklog của token; `startedOverride` / `authorOverride` chỉ đổi **response** (và worklog lưu theo response đó).
+ * - `{ status }` (400–599, kèm `errorMessages`/`errors` cho thân lỗi kiểu Jira): 400 → `rejected`, 401 → `unauthorized`,
+ *   403 → `forbidden`, 404 → `not_found`, còn lại → `http`. `{ unreachable }` → `unreachable`. `{ notJira: true }` → 2xx thân hỏng.
+ *   `{ redirect }` (300–399) → `redirect`. Không bước lỗi nào tạo worklog.
+ */
+export type JiraWriteStep =
+  | { ok: true; startedOverride?: string; authorOverride?: { key: string; name: string } }
+  | { status: number; errorMessages?: string[]; errors?: Record<string, string> }
+  | { unreachable: JiraUnreachable }
+  | { notJira: true }
+  | { redirect: number };
+/**
+ * Thân `POST /__test__/worklog-assistant/jira/writes` (096 Harness 3): thay **toàn bộ** kịch bản ghi của token. `steps` là hàng
+ * đợi theo thứ tự lần ghi của token (hết → mặc định thành công); `perIssue` áp cho mọi lần ghi vào ticket đó, ưu tiên hơn hàng đợi
+ * và **không** lấy bước của hàng đợi. `{ token, steps: [] }` = mọi lần ghi thành công.
+ */
+export interface JiraWritesScript {
+  token: string;
+  steps: JiraWriteStep[];
+  perIssue?: Record<string, JiraWriteStep>;
+}
+/** Một lần app gọi `addWorklog` (096 Harness 4): thân JSON nguyên văn, chuỗi query ("" khi không có), key `myself` của token. */
+export interface JiraWriteRecord {
+  issueKey: string;
+  body: unknown;
+  query: string;
+  asKey: string | null;
+}
+
 /** Lý do lỗi một bước của AI giả soạn nháp (095 D-10), cùng giá trị `AiCallFailure.reason` mà fake ném. */
 export type WorklogAiFailReason = "timeout" | "key_rejected" | "access_denied" | "rate_limited" | "unreachable" | "bad_output" | "process_failed";
 /**
@@ -442,6 +497,57 @@ export class Harness {
       throw new Error("GET /__test__/worklog-assistant/ai sai dạng (harness 095 chưa có?)");
     }
     return { calls: body.calls, lastModel: body.lastModel };
+  }
+  /**
+   * 096 (Harness 1): thêm ticket vào tập ticket của một token (`{ token, issues }`) hoặc đặt kịch bản `readIssue` cho một khoá
+   * (`{ token, script }`). Không xoá bộ đếm, không phát tín hiệu đẩy. `reset` xoá tập ticket thêm và kịch bản.
+   * Route chưa có hoặc body sai → throw (không nhầm với thành công).
+   */
+  async setJiraIssues(script: JiraIssuesScript) {
+    const res = await this.api.post("/__test__/worklog-assistant/jira/issues", { data: script });
+    pushOk(res, "POST /__test__/worklog-assistant/jira/issues");
+  }
+  /**
+   * 096 (Harness 3): thay kịch bản ghi worklog của một token (hàng đợi `steps` + `perIssue`). Không xoá bộ đếm hay bản ghi lần ghi.
+   * `reset` xoá mọi kịch bản. Route chưa có hoặc body sai → throw.
+   */
+  async setJiraWrites(script: JiraWritesScript) {
+    const res = await this.api.post("/__test__/worklog-assistant/jira/writes", { data: script });
+    pushOk(res, "POST /__test__/worklog-assistant/jira/writes");
+  }
+  /**
+   * 096 (Harness 4): mọi lần app gọi `FakeJiraGateway.addWorklog` (mọi token, mọi kết quả, kể cả lần bị kịch bản làm lỗi) từ lần
+   * `reset` gần nhất, theo thứ tự. Không trả token hay URL. Route chưa có hoặc sai dạng → throw.
+   */
+  async jiraWrites(): Promise<JiraWriteRecord[]> {
+    const res = await this.api.get("/__test__/worklog-assistant/jira/writes");
+    pushOk(res, "GET /__test__/worklog-assistant/jira/writes");
+    const { writes } = (await res.json()) as { writes?: unknown };
+    if (!Array.isArray(writes)) throw new Error("GET /__test__/worklog-assistant/jira/writes sai dạng (harness 096 chưa có?)");
+    return writes as JiraWriteRecord[];
+  }
+  /**
+   * 096 (Harness 5): số lần app gọi `FakeJiraGateway.readIssue` (mọi token, mọi kết quả) từ lần `reset` gần nhất, đọc trường
+   * `issueReads` của `GET /__test__/worklog-assistant/jira`. Route chưa có hoặc chưa có trường → throw.
+   */
+  async jiraIssueReads(): Promise<number> {
+    return this.jiraCounter("issueReads");
+  }
+  /**
+   * 096 (Harness 5): số lần app gọi `FakeJiraGateway.addWorklog` (mọi token, mọi kết quả) từ lần `reset` gần nhất, đọc trường
+   * `worklogWrites` của `GET /__test__/worklog-assistant/jira`. Route chưa có hoặc chưa có trường → throw.
+   */
+  async jiraWorklogWrites(): Promise<number> {
+    return this.jiraCounter("worklogWrites");
+  }
+  private async jiraCounter(field: "issueReads" | "worklogWrites"): Promise<number> {
+    const res = await this.api.get("/__test__/worklog-assistant/jira");
+    pushOk(res, "GET /__test__/worklog-assistant/jira");
+    const value = ((await res.json()) as Record<string, unknown>)[field];
+    if (typeof value !== "number") {
+      throw new Error(`GET /__test__/worklog-assistant/jira chưa có trường ${field} (harness 096 chưa có?)`);
+    }
+    return value;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();

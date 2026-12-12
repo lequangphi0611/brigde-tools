@@ -138,7 +138,7 @@ const META_AI = (hm: string) => `Trợ lý AI · ${hm}`;
 const FIXED = {
   off_topic: "Mình chỉ giúp soạn log work từ lời kể của bạn.",
   question: "Mình chưa trả lời được câu này. Mình trả lời được: worklog bạn đã log trên Jira theo ngày, tuần, tháng, ticket hoặc dự án (kèm tổng giờ); ngày thiếu giờ; dự án nào log vào ticket nào, mẫu tham chiếu và instruction của bộ rule.",
-  log_request: "Bước kiểm và log lên Jira chưa có ở bản này: nháp vẫn được giữ.",
+  log_request: "Mình mở hộp xác nhận để bạn kiểm rồi log lên Jira.",
 } as const;
 const TABLE_COLUMNS = ["Ngày", "Ticket log", "Tham chiếu", "Giờ", "Description", "Trạng thái"];
 const STATUS_DRAFT = "Nháp";
