@@ -133,8 +133,9 @@ import type { AiProviderId } from "./contexts/ai-secrets/domain/ai-provider.ts";
 import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gateway-models.port.ts";
 import { AiProviderSetting } from "./contexts/ai-secrets/application/ai-provider-setting.ts";
 import { GetAiProvider, SelectAiProvider } from "./contexts/ai-secrets/application/ai-provider.ts";
-import { DeleteAppAiKey, GetAiSettings, ReadAiSecretsState, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
-import { CheckAiConnection, type AiConnectionCheck } from "./contexts/ai-secrets/application/check-ai-connection.ts";
+import { DeleteAppAiKey, DeleteUserAiKey, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
+import { CheckAiConnection, CheckUserAiConnection, type AiConnectionCheck } from "./contexts/ai-secrets/application/check-ai-connection.ts";
+import type { UserAiCredentialSource } from "./contexts/ai-secrets/application/user-ai-credential-source.port.ts";
 import type { MasterKeyStore } from "./shared/ports/master-key-store.port.ts";
 import type { SecretCipher } from "./shared/ports/secret-cipher.port.ts";
 import { AesGcmSecretCipher } from "./shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
@@ -150,6 +151,7 @@ import { ExistingDatabaseError, openExistingDatabase } from "./shared/infrastruc
 import { StorageError } from "./shared/infrastructure/sqlite/storage-error.ts";
 import type { ParityOpenResult, ParityRuntimeFactory, ParityTranslators, ParityTranslatorsInput } from "./tools/translator/cli/translate-parity/parity-runtime.ts";
 import type { AiSettingsApiDeps } from "./server/ai/ai-settings-api.ts";
+import type { AccountAiKeyApiDeps } from "./server/ai/account-ai-key-api.ts";
 import type { ChangeSignals } from "./shared/ports/change-signals.port.ts";
 import { SIGNAL_ENVIRONMENT_CHECKED, SIGNAL_ISSUE_AND_QUEUE, SIGNAL_POLL_ROUND, SIGNAL_TRANSLATION_READY, TRANSLATOR_TOPICS } from "./tools/translator/shared/change-topics.ts";
 import { createPushResolver } from "./server/push/push-subject.ts";
@@ -240,10 +242,17 @@ export interface Deps extends TranslatorApiDeps {
   members: MemberApiDeps;
   /** Cài đặt AI của khu Quản trị (067): API admin của Kho bí mật AI. */
   aiSettings: AiSettingsApiDeps;
+  /** Key AI cá nhân của người dùng hiện tại (073): `/api/account/ai-key*`, tool `app`. */
+  accountAiKey: AccountAiKeyApiDeps;
   /** Worklog Assistant (088): địa chỉ Jira và Kiểm tra máy chủ Jira (`/api/worklog-assistant/*`). */
   worklogAssistant: WorklogAssistantApiDeps;
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
   aiCredentials: AiCredentialSource;
+  /**
+   * (073, D-5) Port giải credential AI theo người dùng (bản rõ): composition root cài port riêng của tool khác (095/101) bằng
+   * `userIdOfViewer` + `resolveForUser` + provider `anthropic-api`. Không bao giờ ra HTTP; không chọn được chủ `app`.
+   */
+  userAiCredentials: UserAiCredentialSource;
   /** Kernel bí mật của process (087, ADR-0043): một khoá chủ + một cipher; Kho bí mật AI (và 089) nhận đúng instance này. */
   secrets: SecretKernel;
   /** Trạm đẩy tín hiệu thay đổi (052): `GET /api/events`, nguồn tín hiệu đăng ký ở composition root. Lifecycle đóng mọi luồng khi tắt. */
@@ -544,7 +553,15 @@ function wireWorklogAssistant(w: {
 }
 
 /** Kho bí mật AI (067): dùng chung hai nhánh; chỉ khác kernel bí mật (khoá chủ file thật hay trong bộ nhớ, 087) và gateway LiteLLM (068: adapter thật hay `FakeAiGateway`). */
-function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Clock; cipher: SecretCipher; gateway: AiGatewayModels; log: (line: string) => void }): { api: AiSettingsApiDeps; credentials: AiCredentialSource; readState: ReadAiSecretsState; provider: AiProviderSetting; probe: AiProviderProbe } {
+function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Clock; cipher: SecretCipher; gateway: AiGatewayModels; log: (line: string) => void }): {
+  api: AiSettingsApiDeps;
+  account: AccountAiKeyApiDeps;
+  credentials: AiCredentialSource;
+  userCredentials: UserAiCredentialSource;
+  readState: ReadAiSecretsState;
+  provider: AiProviderSetting;
+  probe: AiProviderProbe;
+} {
   const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: w.cipher, clock: w.clock, log: w.log };
   const credentials = new ResolveAiCredential(deps);
   const provider = new AiProviderSetting(w.settings);
@@ -559,7 +576,15 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
       getProvider: new GetAiProvider(deps, provider),
       selectProvider: new SelectAiProvider(deps, provider),
     },
+    // (073) Key AI cá nhân: cùng kho, cùng `CheckAiConnection` (chủ key `user:<id>` dựng từ userId của phiên).
+    account: {
+      getKey: new GetUserAiKey(deps),
+      saveKey: new SaveUserAiKey(deps),
+      deleteKey: new DeleteUserAiKey(deps),
+      checkKey: new CheckUserAiConnection(checkConnection),
+    },
     credentials,
+    userCredentials: new ResolveUserAiCredential(credentials),
     readState: new ReadAiSecretsState(deps),
     provider,
     // (072) Kiểm môi trường dùng chung `CheckAiConnection` với nút "Kiểm thử" 068 (một dòng `CHECK` mỗi lần, `by=system`).
@@ -917,8 +942,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       inviteSignup: wiredIdentity.inviteSignup,
       members: wiredIdentity.members,
       aiSettings: aiSecrets.api,
+      accountAiKey: aiSecrets.account,
       worklogAssistant: worklog.api,
       aiCredentials: aiSecrets.credentials,
+      userAiCredentials: aiSecrets.userCredentials,
       secrets,
       buildInfo: () => harnessBuildInfo.get(),
       translationEngines,
@@ -1052,6 +1079,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     inviteSignup: wiredIdentity.inviteSignup,
     members: wiredIdentity.members,
     aiSettings: aiSecrets.api,
+    accountAiKey: aiSecrets.account,
     // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
     worklogAssistant: wireWorklogAssistant({
       settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
@@ -1059,6 +1087,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       signals: pushHub, autoRefresh: () => true,
     }).api,
     aiCredentials: aiSecrets.credentials,
+    userAiCredentials: aiSecrets.userCredentials,
     secrets,
     buildInfo: () => buildInfo,
     translationEngines,

@@ -6,6 +6,7 @@ import { registerTranslatorApi } from "../tools/translator/http/translator-api.t
 import { registerWorklogAssistantApi } from "../tools/worklog-assistant/http/worklog-assistant-api.ts";
 import { createApiRouter, type ApiRouteEntry } from "./api-route.ts";
 import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
+import { registerAccountAiKeyApi } from "./ai/account-ai-key-api.ts";
 import { registerMemberApi } from "./identity/member-api.ts";
 import { registerInviteApi } from "./identity/invite-api.ts";
 import { registerInviteSignupApi } from "./identity/invite-signup-api.ts";
@@ -67,6 +68,8 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   registerMemberApi(api, deps.members);
   // 067: Cài đặt AI (tool hệ thống `admin`): chỉ dạng che.
   registerAiSettingsApi(api, deps.aiSettings);
+  // 073: Key AI cá nhân của người dùng hiện tại (tool nền tảng `app`): chỉ dạng che.
+  registerAccountAiKeyApi(api, deps.accountAiKey);
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
   registerTranslatorApi(api, deps, currentViewer, projectScopeOf("translator"));
