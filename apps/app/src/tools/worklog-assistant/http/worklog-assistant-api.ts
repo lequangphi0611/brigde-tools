@@ -13,6 +13,8 @@ import type { ReadWorklogReminder, SetReminderTimes } from "../contexts/worklog/
 import type { GetRuleSet } from "../contexts/logging-rules/application/get-rule-set.ts";
 import type { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set.ts";
 import type { RuleSetSnapshot } from "../contexts/logging-rules/domain/rule-set.ts";
+import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "../contexts/logging-rules/domain/project-mapping.ts";
+import { MAX_REFERENCE_PATTERN_LENGTH } from "../contexts/logging-rules/domain/reference-pattern.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
@@ -51,21 +53,96 @@ const CALENDAR_QUERY_KEYS: ReadonlySet<string> = new Set(["month", "week"]);
 const reminderTimesSchema = z.object({ times: z.array(z.unknown()) }).strict();
 /**
  * Thân của `PUT /rules` (093 D-6): strict ở mọi tầng, mọi khoá bắt buộc; chuỗi chưa chuẩn hoá (domain chuẩn hoá + kiểm, trả `invalid_rule_set`).
- * Khoá lạ (`userId`…), sai kiểu, `kind` ngoài A/B, mảng > 1000 phần tử → `invalid_input`.
+ * Khoá lạ (`userId`…), sai kiểu, `kind` ngoài A/B, mảng > 1000 phần tử, chuỗi thô > `MAX_RAW_RULE_STRING` → `invalid_input`.
  */
 const MAX_BODY_ARRAY = 1000;
-const rawStrings = z.array(z.string()).max(MAX_BODY_ARRAY);
+/**
+ * Trần độ dài một chuỗi thô (đơn vị UTF-16, trước trim/NFC). Gấp nhiều lần chuỗi hợp lệ dài nhất (mẫu 300 code point ≤ 600 đơn vị kể cả
+ * ký tự ngoài BMP; dạng NFD tiếng Việt ≤ 3 code point/ký tự = 900), nên chuỗi hợp lệ hay chỉ hơi quá giới hạn vẫn tới domain và nhận đúng
+ * `too_long`; chỉ chuỗi vô lý mới bị chặn ở đây.
+ */
+export const MAX_RAW_RULE_STRING = 2000;
+const rawString = z.string().max(MAX_RAW_RULE_STRING);
+const rawStrings = z.array(rawString).max(MAX_BODY_ARRAY);
 const projectMappingInputSchema = z
   .object({
-    project: z.string(),
+    project: rawString,
     kind: z.enum(["A", "B"]),
-    defaultLogTicket: z.string().nullable(),
-    workTypeTickets: z.array(z.object({ workType: z.string(), ticket: z.string() }).strict()).max(MAX_BODY_ARRAY),
+    defaultLogTicket: rawString.nullable(),
+    workTypeTickets: z.array(z.object({ workType: rawString, ticket: rawString }).strict()).max(MAX_BODY_ARRAY),
     signals: z.object({ jiraPrefixes: rawStrings, repos: rawStrings, keywords: rawStrings }).strict(),
     referencePatterns: rawStrings,
   })
   .strict();
 const ruleSetBodySchema = z.object({ baseVersion: z.number().int().nullable(), rows: z.array(projectMappingInputSchema).max(MAX_BODY_ARRAY) }).strict();
+
+/**
+ * Số byte JSON (UTF-8, không escape) của bộ rule hợp lệ lớn nhất theo giới hạn của spec (093 D-2, D-3): đủ 50 dòng, mọi danh sách đủ số mục,
+ * mọi chuỗi đủ độ dài tối đa và mỗi ký tự 4 byte; cộng dư cho khoá, ngoặc, dấu phẩy.
+ */
+export function maxValidRuleSetBodyBytes(): number {
+  const L = RULE_SET_LIMITS;
+  const str = (chars: number): number => chars * 4 + 3; // nội dung + 2 nháy + dấu phẩy
+  const row =
+    200 + // khoá của dòng, `kind`, ngoặc
+    str(L.projectLength) +
+    str(MAX_LOG_TICKET_LENGTH) +
+    L.workTypeTickets * (30 + str(L.workTypeLength) + str(MAX_LOG_TICKET_LENGTH)) +
+    L.signalItems * (str(MAX_JIRA_PREFIX_LENGTH) + str(L.repoLength) + str(L.keywordLength)) +
+    L.referencePatterns * str(MAX_REFERENCE_PATTERN_LENGTH);
+  return 100 + L.rows * row;
+}
+/**
+ * Trần byte của thân `PUT /rules` (~7,3 MB): gấp đôi bộ hợp lệ lớn nhất (8 byte/ký tự, hơn cả escape `\uXXXX` 6 byte của ký tự BMP),
+ * nên bộ hợp lệ gửi bình thường luôn lọt (chỉ độn dòng trống/khoảng trắng vô lý mới chạm trần); quá trần → `400 invalid_input` trước khi parse JSON.
+ */
+export const MAX_RULES_BODY_BYTES = 2 * maxValidRuleSetBodyBytes();
+
+/**
+ * Đọc thân JSON với trần byte: `Content-Length` khai quá trần → từ chối ngay; không khai (chunked) thì đọc dần và dừng khi vượt trần.
+ * Quá trần, không đọc được hay JSON hỏng → `undefined`.
+ */
+async function readJsonWithin(c: Context, maxBytes: number): Promise<unknown> {
+  const declared = Number(c.req.header("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) return undefined;
+  const raw = c.req.raw;
+  let text: string;
+  if (raw.body === null || raw.bodyUsed) {
+    const cached = await c.req.text().catch(() => undefined);
+    if (cached === undefined || new TextEncoder().encode(cached).byteLength > maxBytes) return undefined;
+    text = cached;
+  } else {
+    const reader = raw.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          return undefined;
+        }
+        chunks.push(value);
+      }
+    } catch {
+      return undefined;
+    }
+    const bytes = new Uint8Array(size);
+    let at = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, at);
+      at += chunk.byteLength;
+    }
+    text = new TextDecoder().decode(bytes);
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
 
 /** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). */
 function ruleSetDtoOf(snapshot: RuleSetSnapshot) {
@@ -267,9 +344,9 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
   // `self`: mỗi người chỉ sửa bộ của mình (admin cũng vậy); 2xx phát chủ đề của tool tới các tab của chính người gọi (052, 092).
   api.route("PUT", `${base}/rules`, { tool, access: "self" }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
-    const body = await parseBody(c, ruleSetBodySchema);
-    if (body === undefined) return c.json({ error: "invalid_input" }, 400);
-    const outcome = deps.saveRuleSet.save(actorOf(c), body);
+    const parsed = ruleSetBodySchema.safeParse(await readJsonWithin(c, MAX_RULES_BODY_BYTES));
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.saveRuleSet.save(actorOf(c), parsed.data);
     if (outcome.ok) return c.json({ changed: outcome.changed, ruleSet: ruleSetDtoOf(outcome.ruleSet) });
     if (outcome.error === "invalid_rule_set") return c.json({ error: outcome.error, issues: outcome.issues }, 400);
     return c.json({ error: outcome.error, current: outcome.current }, 409);

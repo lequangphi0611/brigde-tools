@@ -242,6 +242,32 @@ describe("093 AC-14 có thay đổi, lưu, xung đột, tải nền", () => {
     expect(rulesReducer(s4, { type: "discard" }).errors).toEqual([]);
   });
 
+  it("đổi B → A: lỗi log_ticket_required của ô ticket mặc định dòng đó mất (đếm lỗi theo sau); lỗi khác giữ; A → B không đổi lỗi", () => {
+    const s0 = initialEditorState(V1);
+    const s1 = edit(edit(s0, 0, "defaultLogTicket", ""), 1, "defaultLogTicket", "x y");
+    const s1b = rulesReducer(s1, { type: "set_kind", rowKey: s1.form[1]!.key, kind: "B" });
+    const s2 = rulesReducer(s1b, {
+      type: "save_result",
+      sent: s1b.form,
+      outcome: {
+        kind: "invalid",
+        issues: [
+          { path: "rows.0.defaultLogTicket", code: "log_ticket_required" },
+          { path: "rows.1.defaultLogTicket", code: "invalid_ticket" },
+          { path: "rows.1.referencePatterns.0", code: "pattern_no_placeholder" },
+        ],
+      },
+    });
+    expect(s2.errors).toHaveLength(3);
+    const s3 = rulesReducer(s2, { type: "set_kind", rowKey: s2.form[0]!.key, kind: "A" });
+    expect(s3.form[0]!.kind).toBe("A");
+    expect(s3.errors.map((e) => e.path)).toEqual(["rows.1.defaultLogTicket", "rows.1.referencePatterns.0"]);
+    expect(errorsFor(s3.errors, rowFieldId(s3.form[0]!.key, "defaultLogTicket"))).toEqual([]);
+    const s4 = rulesReducer(s3, { type: "set_kind", rowKey: s3.form[1]!.key, kind: "A" });
+    expect(s4.errors.map((e) => e.path), "invalid_ticket không phải lỗi bắt buộc nên giữ").toEqual(["rows.1.defaultLogTicket", "rows.1.referencePatterns.0"]);
+    expect(rulesReducer(s4, { type: "set_kind", rowKey: s4.form[0]!.key, kind: "B" }).errors).toBe(s4.errors);
+  });
+
   it("409: Notice xung đột, form giữ; tải bản mới nhất → form = bản hiện hành; tải lỗi → reload_failed, Notice còn", () => {
     const s1 = edit(initialEditorState(V1), 1, "project", "Core");
     const s2 = rulesReducer(s1, { type: "save_result", sent: s1.form, outcome: { kind: "conflict", current: { version: 2, savedAt: V2.savedAt } } });

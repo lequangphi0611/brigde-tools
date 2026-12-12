@@ -275,8 +275,16 @@ export function rulesReducer(state: RulesEditorState, action: RulesAction): Rule
         errors: without(state.errors, (f) => f === id),
       };
     }
-    case "set_kind":
-      return { ...state, form: mapRow(state.form, action.rowKey, (r) => ({ ...r, kind: action.kind })) };
+    case "set_kind": {
+      // Sang kiểu A thì ticket mặc định hết bắt buộc: lỗi `log_ticket_required` cũ của ô đó mất (số lỗi theo sau); lỗi khác của ô giữ nguyên.
+      const ticketId = rowFieldId(action.rowKey, "defaultLogTicket");
+      const errors = action.kind === "A" ? state.errors.filter((e) => !(e.field === ticketId && e.code === "log_ticket_required")) : state.errors;
+      return {
+        ...state,
+        form: mapRow(state.form, action.rowKey, (r) => ({ ...r, kind: action.kind })),
+        errors: errors.length === state.errors.length ? state.errors : errors,
+      };
+    }
     case "set_work_type_field": {
       const id = workTypeFieldId(action.rowKey, action.wtKey, action.field);
       return {

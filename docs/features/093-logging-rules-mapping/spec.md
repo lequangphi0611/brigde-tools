@@ -269,7 +269,7 @@ Scenario: AC-15 Harness
 | AC-12 | unit | `sqlite-rule-set-repository.test.ts` dưới `apps/app/src/tools/worklog-assistant/contexts/logging-rules/infrastructure/`; test migration có sẵn |
 | AC-13 | unit | `apps/app/src/server/api-route.test.ts`, `apps/app/src/architecture.test.ts` (L17), `apps/app/src/tools/worklog-assistant/http/worklog-assistant-api.test.ts` |
 | AC-14 | unit | `features/rules/*-logic.test.ts` dưới `apps/app/web/src/tools/worklog-assistant/` |
-| AC-15 | unit | `apps/app/src/tools/worklog-assistant/test-harness/routes.test.ts` |
+| AC-15 | unit | `apps/app/src/test-harness/worklog-assistant.test.ts` |
 | 088, 089, 090, 091, 092, 049 | e2e đã khoá | phải xanh, **không re-lock** |
 
 Tổng: 15 AC (8 e2e + 7 unit/harness).

@@ -2,7 +2,6 @@ import { z } from "zod";
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import { StorageError } from "../../../../../shared/infrastructure/sqlite/storage-error.ts";
 import type { RuleSetRepository } from "../application/rule-set-repository.port.ts";
-import { parseProjectMappings } from "../domain/project-mapping.ts";
 import { ruleSetContentJson, type RuleSet, type RuleSetContent, type RuleSetVersion } from "../domain/rule-set.ts";
 
 /** Schema strict của cột `content` (093 D-5). 094 thêm khoá `instruction` thì mở rộng ở đây (phiên bản cũ đọc ra ""). */
@@ -28,8 +27,10 @@ type SetRow = { id: number; owner_user_id: number; created_at: string };
 type VersionRow = { rule_set_id: number; version: number; content: string; saved_at: string };
 
 /**
- * Nội dung đã lưu → `RuleSetContent`. Phải đúng schema, qua lại kiểm của domain và đã ở dạng chuẩn (chuẩn hoá lại ra đúng chuỗi đã lưu);
- * không thì `StorageError("corrupt")` (không đoán, message không chứa dữ liệu).
+ * Nội dung đã lưu → `RuleSetContent`. Chỉ kiểm hình dạng: đúng schema strict và đúng chuỗi JSON chuẩn mà `appendVersion` ghi
+ * (`ruleSetContentJson`); không thì `StorageError("corrupt")` (không đoán, message không chứa dữ liệu).
+ * KHÔNG chạy lại kiểm nghiệp vụ hiện hành (`parseProjectMappings`: giới hạn số mục/độ dài, B bắt buộc ticket, cú pháp mẫu…): phiên bản là bất
+ * biến, đã qua kiểm của lúc lưu; siết luật về sau không được làm phiên bản cũ đọc ra lỗi (ADR-0045, ghi nhận 093).
  */
 function contentOf(raw: string): RuleSetContent {
   let json: unknown;
@@ -40,9 +41,8 @@ function contentOf(raw: string): RuleSetContent {
   }
   const shaped = contentSchema.safeParse(json);
   if (!shaped.success) throw new StorageError("corrupt", "logging_rule_set_version.content sai schema");
-  const parsed = parseProjectMappings(shaped.data.rows);
-  if (!parsed.ok) throw new StorageError("corrupt", "logging_rule_set_version.content không qua kiểm bộ rule");
-  const content: RuleSetContent = { rows: parsed.rows };
+  // Giá trị đã qua kiểm khi lưu (bất biến): mang brand `LogTicket` / `ReferencePattern` mà không kiểm lại.
+  const content = shaped.data as unknown as RuleSetContent;
   if (ruleSetContentJson(content) !== raw) throw new StorageError("corrupt", "logging_rule_set_version.content không ở dạng chuẩn");
   return content;
 }

@@ -24,7 +24,7 @@ import { GetRuleSet } from "../contexts/logging-rules/application/get-rule-set.t
 import { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set.ts";
 import { SqliteRuleSetRepository } from "../contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
-import { registerWorklogAssistantApi } from "./worklog-assistant-api.ts";
+import { MAX_RAW_RULE_STRING, MAX_RULES_BODY_BYTES, maxValidRuleSetBodyBytes, registerWorklogAssistantApi } from "./worklog-assistant-api.ts";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 const API = "/api/worklog-assistant";
@@ -862,6 +862,86 @@ describe("093 D-6 GET/PUT /rules (bộ rule của chính người gọi, AC-13)"
     ];
     for (const body of bodies) expect(await req("PUT", "/rules", body), JSON.stringify(body).slice(0, 120)).toEqual([400, { error: "invalid_input" }]);
     expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
+  });
+
+  it("trần chuỗi thô: chuỗi ≤ MAX_RAW_RULE_STRING vẫn tới domain (too_long, hay hợp lệ sau trim); dài hơn → invalid_input", async () => {
+    const row = (project: string, extra: Record<string, unknown> = {}) => ({
+      project,
+      kind: "A",
+      defaultLogTicket: null,
+      workTypeTickets: [],
+      signals: { jiraPrefixes: [], repos: [], keywords: [] },
+      referencePatterns: ["X-{số}"],
+      ...extra,
+    });
+    const long = "a".repeat(MAX_RAW_RULE_STRING);
+    expect(await req("PUT", "/rules", { baseVersion: null, rows: [row(long)] })).toEqual([400, { error: "invalid_rule_set", issues: [{ path: "rows.0.project", code: "too_long" }] }]);
+    expect(await req("PUT", "/rules", { baseVersion: null, rows: [row("Core", { referencePatterns: [`X-{số}${"x".repeat(MAX_RAW_RULE_STRING - 6)}`] })] })).toEqual([
+      400,
+      { error: "invalid_rule_set", issues: [{ path: "rows.0.referencePatterns.0", code: "too_long" }] },
+    ]);
+    for (const bad of [
+      row(`${long}a`),
+      row("Core", { defaultLogTicket: `${long}a` }),
+      row("Core", { workTypeTickets: [{ workType: "dev", ticket: `${long}a` }] }),
+      row("Core", { signals: { jiraPrefixes: [], repos: [], keywords: [`${long}a`] } }),
+      row("Core", { referencePatterns: [`${long}a`] }),
+    ])
+      expect(await req("PUT", "/rules", { baseVersion: null, rows: [bad] })).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
+    const padded = `${" ".repeat(MAX_RAW_RULE_STRING - 4)}Core`;
+    const [status, body] = await req("PUT", "/rules", { baseVersion: null, rows: [row(padded)] });
+    expect([status, body.ruleSet.rows[0].project]).toEqual([200, "Core"]);
+  });
+
+  it("bộ hợp lệ lớn nhất (đủ mọi giới hạn, mọi chuỗi đủ độ dài, ký tự 4 byte) dưới nửa trần byte và lưu được", async () => {
+    const W = "😀"; // 1 code point, 4 byte UTF-8, 2 đơn vị UTF-16
+    const fill = (chars: number, tag: string) => `${W.repeat(chars - [...tag].length)}${tag}`;
+    const ticket = (k: number) => `A${"B".repeat(254)}-${String(k + 1).padEnd(18, "0")}`;
+    const range = <T>(n: number, f: (k: number) => T): T[] => Array.from({ length: n }, (_, k) => f(k));
+    const rows = range(50, (i) => ({
+      project: fill(100, String(i).padStart(2, "0")),
+      kind: "B",
+      defaultLogTicket: ticket(i),
+      workTypeTickets: range(20, (k) => ({ workType: fill(100, String(k).padStart(2, "0")), ticket: ticket(k) })),
+      signals: {
+        jiraPrefixes: range(20, (k) => `P${"X".repeat(47)}${String(k).padStart(2, "0")}`),
+        repos: range(20, (k) => fill(200, String(k).padStart(2, "0"))),
+        keywords: range(20, (k) => fill(100, String(k).padStart(2, "0"))),
+      },
+      referencePatterns: range(10, (k) => fill(300, `${k}{số}`)),
+    }));
+    const json = JSON.stringify({ baseVersion: null, rows });
+    const bytes = new TextEncoder().encode(json).byteLength;
+    expect(bytes).toBeLessThanOrEqual(maxValidRuleSetBodyBytes());
+    expect(bytes * 2).toBeLessThanOrEqual(MAX_RULES_BODY_BYTES);
+    const [status, body] = await req("PUT", "/rules", json);
+    expect(status).toBe(200);
+    expect(body.ruleSet.rows).toHaveLength(50);
+    expect(body.ruleSet.rows[49].referencePatterns[9]).toBe(rows[49]!.referencePatterns[9]);
+  });
+
+  it("thân quá MAX_RULES_BODY_BYTES → 400 invalid_input trước khi parse (có Content-Length, hay đọc dần không khai); đúng trần vẫn qua", async () => {
+    const head = '{"baseVersion":null,"rows":[]';
+    const sized = (total: number) => `${head}${" ".repeat(total - head.length - 1)}}`;
+    expect(await req("PUT", "/rules", sized(MAX_RULES_BODY_BYTES + 1))).toEqual([400, { error: "invalid_input" }]);
+    const declared = await app.request(`${API}/rules`, { method: "PUT", headers: { ...JSON_HEADERS, "content-length": String(MAX_RULES_BODY_BYTES + 1) }, body: "{}" });
+    expect([declared.status, await declared.json()]).toEqual([400, { error: "invalid_input" }]);
+    const chunk = new TextEncoder().encode(" ".repeat(1024 * 1024));
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent === 0) controller.enqueue(new TextEncoder().encode(head));
+        if (sent > MAX_RULES_BODY_BYTES + chunk.byteLength) controller.close();
+        else controller.enqueue(chunk);
+        sent += chunk.byteLength;
+      },
+    });
+    const streamed = await app.request(`${API}/rules`, { method: "PUT", headers: JSON_HEADERS, body: stream, duplex: "half" } as RequestInit);
+    expect([streamed.status, await streamed.json()]).toEqual([400, { error: "invalid_input" }]);
+    expect(sent, "dừng đọc ngay khi vượt trần").toBeLessThan(MAX_RULES_BODY_BYTES + 3 * chunk.byteLength);
+    expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
+    expect(await req("PUT", "/rules", sized(MAX_RULES_BODY_BYTES))).toEqual([200, { changed: true, ruleSet: { id: expect.any(Number), version: 1, savedAt: T0, rows: [] } }]);
   });
 
   it("PUT /rules không có Content-Type JSON → 415 (createApiRouter)", async () => {

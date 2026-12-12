@@ -87,8 +87,9 @@ describe("093 SqliteRuleSetRepository (D-5, AC-12)", () => {
     ["sai schema: thiếu rows", "{}"],
     ["sai schema: khoá lạ", "{\"rows\":[],\"x\":1}"],
     ["sai schema: kind C", JSON.stringify({ rows: [{ project: "P", kind: "C", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["X-{số}"] }] })],
-    ["không qua kiểm: B thiếu ticket", JSON.stringify({ rows: [{ project: "P", kind: "B", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["X-{số}"] }] })],
-    ["không ở dạng chuẩn: ticket chữ thường", JSON.stringify({ rows: [{ project: "P", kind: "A", defaultLogTicket: "abc-1", workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["X-{số}"] }] })],
+    ["sai schema: ticket không phải chuỗi", JSON.stringify({ rows: [{ project: "abc-1", kind: "A", defaultLogTicket: 1, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["X-{số}"] }] })],
+    ["không ở dạng chuẩn: thứ tự khoá khác", JSON.stringify({ rows: [{ kind: "A", project: "abc-1", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["X-{số}"] }] })],
+    ["không ở dạng chuẩn: có khoảng trắng", '{ "rows": [] }'],
   ])("content hỏng (%s) → StorageError corrupt, không đoán", (_label, raw) => {
     const set = repo.create(7, T0);
     db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, 1, ?, ?)").run(set.id, raw, T0);
@@ -101,6 +102,24 @@ describe("093 SqliteRuleSetRepository (D-5, AC-12)", () => {
       expect((e as Error).message).not.toContain("abc-1");
     }
     expect(() => repo.version(set.id, 1)).toThrow(StorageError);
+  });
+
+  it("đọc chỉ kiểm hình dạng: phiên bản cũ vi phạm giới hạn/luật hiện hành nhưng đúng schema vẫn đọc ra nguyên văn (không 500 khi siết luật)", () => {
+    const row = (i: number) => ({
+      project: `${"p".repeat(150)}${i}`,
+      kind: "B" as const,
+      defaultLogTicket: null,
+      workTypeTickets: [],
+      signals: { jiraPrefixes: ["1AB"], repos: ["có khoảng trắng"], keywords: [] },
+      referencePatterns: ["không-chỗ-trống"],
+    });
+    const stored = { rows: Array.from({ length: 51 }, (_, i) => row(i)) };
+    expect(parseProjectMappings(stored.rows).ok, "vi phạm luật hiện hành").toBe(false);
+    const set = repo.create(7, T0);
+    const raw = JSON.stringify(stored);
+    db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, 1, ?, ?)").run(set.id, raw, T0);
+    expect(repo.currentVersion(set.id)).toEqual({ ruleSetId: set.id, version: 1, savedAt: T0, content: stored });
+    expect(repo.version(set.id, 1)?.content).toEqual(stored);
   });
 
   it("clearAllTables (POST /__test__/reset) làm rỗng hai bảng và đặt lại ID (AC-15)", () => {

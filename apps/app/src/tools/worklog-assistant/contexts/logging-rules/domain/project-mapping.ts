@@ -76,6 +76,9 @@ export type ProjectMappingsParse = { readonly ok: true; readonly rows: readonly 
 /** Luật khoá ticket của Worklog (`isJiraIssueKey`, 090 D-3); Logging Rules giữ bản riêng (không import Worklog, 093 D-1), test đối chiếu. */
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]{0,254}-[1-9][0-9]{0,17}$/;
 const JIRA_PREFIX = /^[A-Z][A-Z0-9_]{0,49}$/;
+/** Độ dài tối đa (ký tự) của khoá ticket / tiền tố hợp lệ, suy từ hai regex trên (dùng để tính trần thân request ở HTTP). */
+export const MAX_LOG_TICKET_LENGTH = 1 + 254 + 1 + 18;
+export const MAX_JIRA_PREFIX_LENGTH = 50;
 
 /** Khoá ticket log (093 D-1): trim, chữ hoa, rồi đúng luật `isJiraIssueKey`. Sai → `null`. Thuần. */
 export function parseLogTicket(raw: string): LogTicket | null {
