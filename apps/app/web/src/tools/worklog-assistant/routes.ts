@@ -6,6 +6,7 @@ import { WorklogCalendarPage } from "./features/calendar/index.ts";
 import { WorklogDayPage } from "./features/day/index.ts";
 import { WorklogHomePage } from "./features/home/index.ts";
 import { JiraSettingsPage } from "./features/jira-settings/index.ts";
+import { WorklogRulesPage } from "./features/rules/index.ts";
 
 /** Mọi route của tool gọi `requireTool` đầu `beforeLoad` (030): chưa được cấp quyền thì trang "chưa được cấp quyền", URL giữ nguyên. */
 const requireWorklog = ({ context }: { readonly context: RouterContext }) => requireTool("worklog-assistant", context);
@@ -64,4 +65,12 @@ export const worklogCalendarRoute = createRoute({
   component: WorklogCalendarPage,
 });
 
-export const worklogAssistantRoutes = [worklogHomeRoute, worklogDayRoute, worklogCalendarRoute, worklogJiraSettingsRoute];
+/** Bộ rule log work (093): không search param, không mục nav riêng (mục "Kết nối Jira" sáng ở trang này, vào bằng link trên trang đó). */
+export const worklogRulesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/worklog-assistant/rules",
+  beforeLoad: requireWorklog,
+  component: WorklogRulesPage,
+});
+
+export const worklogAssistantRoutes = [worklogHomeRoute, worklogDayRoute, worklogCalendarRoute, worklogJiraSettingsRoute, worklogRulesRoute];

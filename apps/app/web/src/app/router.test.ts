@@ -266,8 +266,20 @@ describe("088 route của Worklog Assistant và trang mặc định của / (D-6
     }
   });
 
+  it("093 URL: /worklog-assistant/rules (member được cấp tool, không search param)", async () => {
+    try {
+      as("member", [{ tool: "worklog-assistant" }]);
+      const r = await load("/worklog-assistant/rules");
+      expect(r.routeId).toBe("/worklog-assistant/rules");
+      expect(errorOf(r.router)).toBeUndefined();
+      expect(r.router.buildLocation({ to: "/worklog-assistant/rules" }).href).toBe("/worklog-assistant/rules");
+    } finally {
+      queryClient.clear();
+    }
+  });
+
   it("AC-3 member không được cấp tool → ToolAccessDenied ở mọi route của tool, URL giữ nguyên, không gọi API", async () => {
-    for (const path of ["/worklog-assistant", "/worklog-assistant/day", "/worklog-assistant/calendar", "/worklog-assistant/admin"]) {
+    for (const path of ["/worklog-assistant", "/worklog-assistant/day", "/worklog-assistant/calendar", "/worklog-assistant/admin", "/worklog-assistant/rules"]) {
       as("member", [{ tool: "translator", projects: ["org:fake/1"] }]);
       const fetchSpy = vi.spyOn(globalThis, "fetch");
       try {

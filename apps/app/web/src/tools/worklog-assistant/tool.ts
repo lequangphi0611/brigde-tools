@@ -6,6 +6,7 @@ import { useShortDaysBadge, WorklogReminderBanner } from "./features/reminder/in
  * Tool Worklog Assistant trong shell (088, ADR-0017): tool cấp không theo project (`scope: "none"` ở danh mục backend).
  * "Worklog theo ngày" (090) đứng đầu nhóm vì là trang dùng hằng ngày; trang mặc định của `/` vẫn là Kết nối Jira (`landing`, 088 D-6).
  * Lịch worklog (091) không có mục riêng: vào từ link "Xem lịch" của trang ngày, và mục "Worklog theo ngày" sáng khi ở lịch.
+ * Bộ rule log work (093) không có mục riêng: vào từ link trên trang Kết nối Jira, và mục "Kết nối Jira" sáng khi ở trang rule.
  * Nhắc log work (092): badge số ngày thiếu trên mục "Worklog theo ngày" (không thêm mục nav), `banner` của shell (banner + tiêu đề tab + thông báo).
  */
 export const worklogAssistantTool: ToolDefinition = {
@@ -16,7 +17,7 @@ export const worklogAssistantTool: ToolDefinition = {
   banner: WorklogReminderBanner,
   nav: [
     { label: "Worklog theo ngày", icon: IconCalendar, to: "/worklog-assistant/day", testId: "nav-worklog-day", activeOn: ["/worklog-assistant/day", "/worklog-assistant/calendar"], useBadge: useShortDaysBadge },
-    { label: "Kết nối Jira", icon: IconPlug, to: "/worklog-assistant", testId: "nav-worklog-home", activeOn: ["/worklog-assistant"] },
+    { label: "Kết nối Jira", icon: IconPlug, to: "/worklog-assistant", testId: "nav-worklog-home", activeOn: ["/worklog-assistant", "/worklog-assistant/rules"] },
     { label: "Cài đặt Jira", icon: IconSliders, to: "/worklog-assistant/admin", testId: "nav-worklog-jira-settings", activeOn: ["/worklog-assistant/admin"], adminOnly: true },
   ],
 };

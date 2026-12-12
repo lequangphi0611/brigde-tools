@@ -5,6 +5,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { JiraConnectionBlock } from "../jira-connection/index.ts";
 import { ReminderSettingsBlock } from "../reminder/index.ts";
+import { RulesHomeLink } from "../rules/index.ts";
 import { copy } from "./home-copy.ts";
 import { homeState } from "./home-logic.ts";
 import { useWorklogSetup } from "./use-worklog-setup.ts";
@@ -14,6 +15,7 @@ import styles from "./WorklogHomePage.module.css";
  * `/worklog-assistant` (088 UI-1): lời dẫn + trạng thái địa chỉ Jira (chưa đặt / đã có). Admin có link tới Cài đặt Jira;
  * member không thấy link và trang không gọi API chỉ admin. Đã có địa chỉ: thêm khối "Kết nối Jira của bạn" (089) cho mọi người dùng,
  * kể cả admin; chưa đặt / đang tải / lỗi thì không có khối, không có ô token. Sau khối đó là khối "Nhắc log work" (092), cùng điều kiện.
+ * Khối link "Bộ rule log work" (093) ở `unset` (sau Notice) và `ready` (sau khối Nhắc log work), không ở `loading`/`error`.
  */
 export function WorklogHomePage() {
   const setup = useWorklogSetup();
@@ -42,9 +44,12 @@ export function WorklogHomePage() {
             <p>{copy.errorBody}</p>
           </Notice>
         ) : state === "unset" ? (
-          <Notice role="note" flush testId="worklog-jira-unset" data-role={role} title={copy.unsetTitle} {...settingsLink}>
-            <p>{isAdmin ? copy.unsetAdmin : copy.unsetMember}</p>
-          </Notice>
+          <>
+            <Notice role="note" flush testId="worklog-jira-unset" data-role={role} title={copy.unsetTitle} {...settingsLink}>
+              <p>{isAdmin ? copy.unsetAdmin : copy.unsetMember}</p>
+            </Notice>
+            <RulesHomeLink />
+          </>
         ) : (
           <>
             <Notice variant="success" flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
@@ -52,6 +57,7 @@ export function WorklogHomePage() {
             </Notice>
             <JiraConnectionBlock onUrlNotSet={() => void setup.refetch()} />
             <ReminderSettingsBlock />
+            <RulesHomeLink />
           </>
         )}
       </div>
