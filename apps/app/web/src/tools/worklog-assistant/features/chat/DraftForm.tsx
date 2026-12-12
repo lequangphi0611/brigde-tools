@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type RefObject } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconCheck, IconPlus, IconRetry, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
@@ -17,6 +17,7 @@ import {
 } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
 import styles from "./DraftBoard.module.css";
+import type { BoardLogView } from "./log-batch-logic.ts";
 
 interface DraftFormProps {
   readonly state: BoardState;
@@ -30,6 +31,11 @@ interface DraftFormProps {
   readonly onSave: () => void;
   readonly onDiscard: () => void;
   readonly onReload: () => void;
+  /** 096 UI-1: nút "Log ngày này lên Jira" ở hàng tiêu đề khối Nháp. */
+  readonly log: BoardLogView;
+  /** Ô bọc nút log: trang trả focus về nút khi đóng hộp (`Button` không nhận ref). */
+  readonly logButtonRef: RefObject<HTMLSpanElement>;
+  readonly onLog: () => void;
 }
 
 /**
@@ -37,8 +43,9 @@ interface DraftFormProps {
  * "Thiếu giờ"; Description), lỗi dưới đúng ô (`aria-invalid` + `aria-describedby`), "Thêm dòng", thanh lưu kiểu 093 (badge chưa lưu, vùng
  * `status`, vùng `alert`, xung đột 409 + "Tải bản mới nhất", "Huỷ thay đổi", "Lưu nháp").
  */
-export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onReload }: DraftFormProps) {
+export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDuration, onAdd, onRemove, onSave, onDiscard, onReload, log, logButtonRef, onLog }: DraftFormProps) {
   const headingId = useId();
+  const logHintId = useId();
   const d = copy.board.draft;
   const formIssues = state.issues.filter((i) => i.field === "form");
   const count = issueCount(state);
@@ -61,7 +68,25 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
         <span className={`${styles.muted} t-meta`} data-testid="worklog-board-draft-count">
           {d.count(state.rows.length)}
         </span>
+        <span className={styles.logAction} ref={logButtonRef}>
+          <Button
+            variant="secondary"
+            data-testid="worklog-board-log"
+            disabled={!log.enabled}
+            {...(log.hint !== null ? { "aria-describedby": logHintId } : {})}
+            onClick={() => {
+              if (log.enabled) onLog();
+            }}
+          >
+            {copy.board.log}
+          </Button>
+        </span>
       </div>
+      {log.hint !== null ? (
+        <p id={logHintId} className={`${styles.muted} t-meta`} data-testid="worklog-board-log-hint" data-reason={log.hint}>
+          {copy.board.logHint[log.hint]}
+        </p>
+      ) : null}
       {state.rows.length === 0 ? (
         <p className={`${styles.muted} t-body`} data-testid="worklog-board-draft-empty">
           {d.empty}
@@ -146,10 +171,14 @@ export function DraftForm({ state, dirty, saving, reloading, onEdit, onBlurDurat
                 <span>{issueText(issue)}</span>
               </p>
             ))}
-            {state.saveError ? (
-              <p className={`${styles.note} ${styles.failed} t-meta`} data-testid="worklog-board-save-error">
+            {state.saveError !== null ? (
+              <p
+                className={`${styles.note} ${styles.failed} t-meta`}
+                data-testid="worklog-board-save-error"
+                {...(state.saveError === "batch_in_progress" ? { "data-error": "batch_in_progress" } : {})}
+              >
                 <IconWarn />
-                <span>{copy.board.saveError}</span>
+                <span>{state.saveError === "batch_in_progress" ? copy.board.batchInProgress : copy.board.saveError}</span>
               </p>
             ) : null}
           </div>

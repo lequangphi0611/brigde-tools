@@ -93,6 +93,8 @@ export function turnErrorView(f: TurnError): TurnErrorView {
       return { kind: "error", error: f.error, text: t.draftChanged };
     case "turn_in_progress":
       return { kind: "error", error: f.error, text: t.turnInProgress };
+    case "batch_in_progress":
+      return { kind: "error", error: f.error, text: t.batchInProgress };
     case "message_too_long":
       return { kind: "error", error: f.error, text: t.messageTooLong(f.max) };
     case "invalid_date":

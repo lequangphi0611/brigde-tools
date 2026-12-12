@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useRef, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type RefObject } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Dialog } from "../../../../shared/ui/Dialog.tsx";
 import { IconPlus, IconRetry, IconWarn } from "../../../../shared/ui/Icons.tsx";
@@ -33,6 +33,8 @@ interface ChatPanelProps {
   readonly onOpenNew: () => void;
   readonly onCancelNew: () => void;
   readonly onConfirmNew: () => void;
+  /** Ô soạn: trang trả focus về đây khi đóng hộp log mở từ "Log đi" (096 UI-1). */
+  readonly inputRef: RefObject<HTMLTextAreaElement>;
 }
 
 /**
@@ -170,6 +172,7 @@ export function ChatPanel(p: ChatPanelProps) {
           {copy.composer.label}
         </label>
         <textarea
+          ref={p.inputRef}
           id={inputId}
           className={styles.input}
           rows={3}

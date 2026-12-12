@@ -126,6 +126,8 @@ export type SaveDraftOutcome =
   | { readonly kind: "invalid_draft"; readonly issues: readonly DraftIssue[] }
   | { readonly kind: "version_conflict"; readonly version: number | null }
   | { readonly kind: "invalid_date" }
+  /** 096 D-8: một lô log của người này đang chạy (có thể ở tab khác); không ghi gì. */
+  | { readonly kind: "batch_in_progress" }
   | { readonly kind: "app_error" };
 
 export type TurnError =
@@ -133,6 +135,7 @@ export type TurnError =
   | { readonly error: "invalid_date" }
   | { readonly error: "turn_in_progress" }
   | { readonly error: "draft_changed" }
+  | { readonly error: "batch_in_progress" }
   | { readonly error: "ai_unavailable"; readonly reason: CredentialReason }
   | { readonly error: "future_date"; readonly dates: readonly string[] }
   | { readonly error: "too_many_entries"; readonly date: string; readonly max: number }
@@ -315,6 +318,7 @@ export function saveDraftOutcomeOf(r: { readonly status: number; readonly json: 
     const current = r.json.current;
     return { kind: "version_conflict", version: isObject(current) && isInt(current.version) ? current.version : null };
   }
+  if (r.status === 409 && error === "batch_in_progress") return { kind: "batch_in_progress" };
   return { kind: "app_error" };
 }
 
@@ -338,6 +342,7 @@ export function turnOutcomeOf(r: { readonly status: number; readonly json: unkno
       return r.status === 400 ? fail({ error: "invalid_date" }) : APP_ERROR;
     case "turn_in_progress":
     case "draft_changed":
+    case "batch_in_progress":
       return r.status === 409 ? fail({ error: j.error }) : APP_ERROR;
     case "ai_unavailable":
       return r.status === 409 && typeof j.reason === "string" && CREDENTIAL_REASONS.includes(j.reason) ? fail({ error: "ai_unavailable", reason: j.reason as CredentialReason }) : APP_ERROR;
@@ -391,4 +396,273 @@ export async function fetchDraftDay(date: string, signal?: AbortSignal): Promise
 
 export async function saveDraftDay(date: string, payload: DraftDayPayload): Promise<SaveDraftOutcome> {
   return saveDraftOutcomeOf(await call(`${BASE}/drafts/${encodeURIComponent(date)}`, { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify(payload) }));
+}
+
+// ---- 096: xem trước và log lô lên Jira (`GET /log-batch/preview`, `POST /log-batch`, D-12) ----
+
+export type LogBlock = "future_date" | "ticket_missing" | "duration_missing" | "description_missing" | "reference_missing" | "ticket_not_found" | "ticket_forbidden";
+export type LogWarning = "outside_rules" | "ticket_from_ai_outside";
+export type LogLineStatus = "logged" | "failed" | "uncertain" | "not_attempted";
+export type LogVerifyWarning = "check_day" | "check_author";
+export type LogLineErrorKind = "rejected" | "forbidden" | "not_found" | "unauthorized" | "unreachable" | "redirect" | "http" | "not_jira" | "storage";
+export type LogBatchStopped = "unauthorized" | "unreachable" | "uncertain" | "deadline" | "storage";
+
+export interface LogLineCheckDto {
+  readonly entryId: number;
+  readonly date: string;
+  readonly logTicket: string | null;
+  readonly workRef: string | null;
+  readonly durationMinutes: number | null;
+  readonly description: string;
+  readonly ticketSource: TicketSource | null;
+  readonly issueSummary: string | null;
+  readonly blocks: readonly LogBlock[];
+  readonly warnings: readonly LogWarning[];
+}
+
+export interface LogPreviewDayDto {
+  readonly date: string;
+  readonly version: number;
+  readonly loggableMinutes: number;
+  readonly loggableLines: number;
+  readonly blockedLines: number;
+}
+
+export interface LogBatchPreviewDto {
+  readonly today: string;
+  readonly days: readonly LogPreviewDayDto[];
+  readonly lines: readonly LogLineCheckDto[];
+  readonly tickets: ReadonlyArray<{ readonly ticket: string; readonly summary: string | null; readonly lines: number; readonly minutes: number }>;
+  readonly loggableLines: number;
+  readonly blockedLines: number;
+  readonly maxLines: number;
+}
+
+/** Lỗi kiểm Jira (`jira_check_failed`, `identity_check_failed`): chỉ mã, không câu Jira. */
+export interface JiraCheckDto {
+  readonly kind: string;
+  readonly status?: number;
+  readonly reason?: string;
+}
+
+export interface LogLineErrorDto {
+  readonly kind: LogLineErrorKind;
+  readonly status?: number;
+  readonly reason?: string;
+  /** Câu Jira đã làm sạch (server): hiện chữ thuần. */
+  readonly messages?: readonly string[];
+}
+
+export interface LogLineResultDto {
+  readonly entryId: number;
+  readonly date: string;
+  readonly logTicket: string;
+  readonly status: LogLineStatus;
+  readonly worklogId?: string;
+  readonly issueUrl?: string;
+  readonly warnings?: readonly LogVerifyWarning[];
+  readonly error?: LogLineErrorDto;
+}
+
+export interface LogBatchResultDto {
+  readonly results: readonly LogLineResultDto[];
+  readonly stopped: LogBatchStopped | null;
+  readonly days: ReadonlyArray<{ readonly date: string; readonly version: number }>;
+}
+
+/** Thân `POST /log-batch`. */
+export interface LogBatchPayload {
+  readonly days: ReadonlyArray<{ readonly date: string; readonly version: number }>;
+  readonly entryIds: readonly number[];
+}
+
+export type PreviewFailure =
+  | { readonly error: "invalid_date" | "jira_url_not_set" | "not_connected" | "needs_reentry" | "app_error" }
+  | { readonly error: "too_many_tickets"; readonly max: number }
+  | { readonly error: "jira_check_failed"; readonly check: JiraCheckDto };
+
+export type PreviewRead = { readonly ok: true; readonly preview: LogBatchPreviewDto } | { readonly ok: false; readonly failure: PreviewFailure };
+
+export type BatchFailure =
+  | { readonly error: "batch_in_progress" | "jira_url_not_set" | "not_connected" | "app_error" }
+  | { readonly error: "needs_reentry"; readonly reason?: "identity_changed" }
+  | { readonly error: "draft_changed"; readonly dates: readonly string[] }
+  | { readonly error: "too_many_lines"; readonly max: number }
+  | { readonly error: "lines_blocked"; readonly entryIds: readonly number[] }
+  | { readonly error: "identity_check_failed"; readonly check: JiraCheckDto };
+
+export type BatchOutcome = { readonly ok: true; readonly result: LogBatchResultDto } | { readonly ok: false; readonly failure: BatchFailure };
+
+export const logBatchPreviewQueryKey = (dates: readonly string[]) => ["worklog-assistant", "log-batch-preview", dates.join(",")] as const;
+
+const BLOCKS: readonly string[] = ["future_date", "ticket_missing", "duration_missing", "description_missing", "reference_missing", "ticket_not_found", "ticket_forbidden"];
+const WARNINGS: readonly string[] = ["outside_rules", "ticket_from_ai_outside"];
+const LINE_STATUSES: readonly string[] = ["logged", "failed", "uncertain", "not_attempted"];
+const VERIFY_WARNINGS: readonly string[] = ["check_day", "check_author"];
+const ERROR_KINDS: readonly string[] = ["rejected", "forbidden", "not_found", "unauthorized", "unreachable", "redirect", "http", "not_jira", "storage"];
+const STOPPED: readonly string[] = ["unauthorized", "unreachable", "uncertain", "deadline", "storage"];
+const isCount = (x: unknown): x is number => isInt(x) && x >= 0;
+const codesOf = <T extends string>(x: unknown, allowed: readonly string[]): T[] | null => parseList(x, (c) => (typeof c === "string" && allowed.includes(c) ? (c as T) : null));
+
+function parseCheckLine(x: unknown): LogLineCheckDto | null {
+  if (!isObject(x)) return null;
+  const { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary } = x;
+  if (!isInt(entryId) || !isDay(date) || !isStrOrNull(logTicket) || !isStrOrNull(workRef) || !isIntOrNull(durationMinutes)) return null;
+  if (typeof description !== "string" || !isSource(ticketSource) || !isStrOrNull(issueSummary)) return null;
+  const blocks = codesOf<LogBlock>(x.blocks, BLOCKS);
+  const warnings = codesOf<LogWarning>(x.warnings, WARNINGS);
+  if (blocks === null || warnings === null) return null;
+  return { entryId, date, logTicket, workRef, durationMinutes, description, ticketSource, issueSummary, blocks, warnings };
+}
+
+function parsePreviewDay(x: unknown): LogPreviewDayDto | null {
+  if (!isObject(x)) return null;
+  const { date, version, loggableMinutes, loggableLines, blockedLines } = x;
+  if (!isDay(date) || !isCount(version) || !isCount(loggableMinutes) || !isCount(loggableLines) || !isCount(blockedLines)) return null;
+  return { date, version, loggableMinutes, loggableLines, blockedLines };
+}
+
+/** JSON thô của `GET /log-batch/preview` 200 → DTO; sai dạng → `null`. */
+export function parseLogBatchPreview(json: unknown): LogBatchPreviewDto | null {
+  if (!isObject(json) || !isDay(json.today) || !isCount(json.loggableLines) || !isCount(json.blockedLines) || !isCount(json.maxLines)) return null;
+  const days = parseList(json.days, parsePreviewDay);
+  const lines = parseList(json.lines, parseCheckLine);
+  const tickets = parseList(json.tickets, (t) =>
+    isObject(t) && typeof t.ticket === "string" && isStrOrNull(t.summary) && isCount(t.lines) && isCount(t.minutes) ? { ticket: t.ticket, summary: t.summary, lines: t.lines, minutes: t.minutes } : null,
+  );
+  if (days === null || lines === null || tickets === null) return null;
+  return { today: json.today, days, lines, tickets, loggableLines: json.loggableLines, blockedLines: json.blockedLines, maxLines: json.maxLines };
+}
+
+function parseCheck(x: unknown): JiraCheckDto | null {
+  if (!isObject(x) || typeof x.kind !== "string") return null;
+  if (x.status !== undefined && !isInt(x.status)) return null;
+  if (x.reason !== undefined && typeof x.reason !== "string") return null;
+  return { kind: x.kind, ...(x.status !== undefined ? { status: x.status as number } : {}), ...(x.reason !== undefined ? { reason: x.reason as string } : {}) };
+}
+
+function parseLineError(x: unknown): LogLineErrorDto | null {
+  if (!isObject(x) || typeof x.kind !== "string" || !ERROR_KINDS.includes(x.kind)) return null;
+  if (x.status !== undefined && !isInt(x.status)) return null;
+  if (x.reason !== undefined && typeof x.reason !== "string") return null;
+  const messages = x.messages === undefined ? undefined : parseList(x.messages, (m) => (typeof m === "string" ? m : null));
+  if (messages === null) return null;
+  return {
+    kind: x.kind as LogLineErrorKind,
+    ...(x.status !== undefined ? { status: x.status as number } : {}),
+    ...(x.reason !== undefined ? { reason: x.reason as string } : {}),
+    ...(messages !== undefined ? { messages } : {}),
+  };
+}
+
+function parseLineResult(x: unknown): LogLineResultDto | null {
+  if (!isObject(x)) return null;
+  const { entryId, date, logTicket, status, worklogId, issueUrl } = x;
+  if (!isInt(entryId) || !isDay(date) || typeof logTicket !== "string" || typeof status !== "string" || !LINE_STATUSES.includes(status)) return null;
+  if (worklogId !== undefined && typeof worklogId !== "string") return null;
+  // Link issue mở tab mới: chỉ nhận http(s) (server dựng `<địa chỉ Jira>/browse/<KEY>`).
+  if (issueUrl !== undefined && (typeof issueUrl !== "string" || !/^https?:\/\//.test(issueUrl))) return null;
+  const warnings = x.warnings === undefined ? undefined : codesOf<LogVerifyWarning>(x.warnings, VERIFY_WARNINGS);
+  if (warnings === null) return null;
+  const error = x.error === undefined ? undefined : parseLineError(x.error);
+  if (error === null) return null;
+  return {
+    entryId,
+    date,
+    logTicket,
+    status: status as LogLineStatus,
+    ...(worklogId !== undefined ? { worklogId } : {}),
+    ...(issueUrl !== undefined ? { issueUrl } : {}),
+    ...(warnings !== undefined ? { warnings } : {}),
+    ...(error !== undefined ? { error } : {}),
+  };
+}
+
+/** JSON thô của `POST /log-batch` 200 → DTO; sai dạng → `null`. */
+export function parseLogBatchResult(json: unknown): LogBatchResultDto | null {
+  if (!isObject(json)) return null;
+  const stopped = json.stopped;
+  if (stopped !== null && (typeof stopped !== "string" || !STOPPED.includes(stopped))) return null;
+  const results = parseList(json.results, parseLineResult);
+  const days = parseList(json.days, (d) => (isObject(d) && isDay(d.date) && isCount(d.version) ? { date: d.date, version: d.version } : null));
+  if (results === null || days === null) return null;
+  return { results, stopped: stopped as LogBatchStopped | null, days };
+}
+
+const PREVIEW_APP_ERROR: PreviewRead = { ok: false, failure: { error: "app_error" } };
+
+/** Phản hồi `GET /log-batch/preview` → kết quả (thuần, có test). Mã lạ, `invalid_input`, lỗi mạng, thân hỏng → `app_error`. */
+export function previewReadOf(r: { readonly status: number; readonly json: unknown } | null): PreviewRead {
+  if (r === null) return PREVIEW_APP_ERROR;
+  if (r.status === 200) {
+    const preview = parseLogBatchPreview(r.json);
+    return preview === null ? PREVIEW_APP_ERROR : { ok: true, preview };
+  }
+  if (!isObject(r.json)) return PREVIEW_APP_ERROR;
+  const j = r.json;
+  const fail = (failure: PreviewFailure): PreviewRead => ({ ok: false, failure });
+  switch (j.error) {
+    case "invalid_date":
+      return r.status === 400 ? fail({ error: "invalid_date" }) : PREVIEW_APP_ERROR;
+    case "jira_url_not_set":
+    case "not_connected":
+    case "needs_reentry":
+      return r.status === 409 ? fail({ error: j.error }) : PREVIEW_APP_ERROR;
+    case "too_many_tickets":
+      return r.status === 422 && isInt(j.max) ? fail({ error: "too_many_tickets", max: j.max }) : PREVIEW_APP_ERROR;
+    case "jira_check_failed": {
+      const check = parseCheck(j.check);
+      return r.status === 422 && check !== null ? fail({ error: "jira_check_failed", check }) : PREVIEW_APP_ERROR;
+    }
+    default:
+      return PREVIEW_APP_ERROR;
+  }
+}
+
+const BATCH_APP_ERROR: BatchOutcome = { ok: false, failure: { error: "app_error" } };
+
+/** Phản hồi `POST /log-batch` → kết quả (thuần, có test). `invalid_input`/`invalid_date`, mã lạ, lỗi mạng, thân hỏng → `app_error`. */
+export function batchOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): BatchOutcome {
+  if (r === null) return BATCH_APP_ERROR;
+  if (r.status === 200) {
+    const result = parseLogBatchResult(r.json);
+    return result === null ? BATCH_APP_ERROR : { ok: true, result };
+  }
+  if (!isObject(r.json)) return BATCH_APP_ERROR;
+  const j = r.json;
+  const fail = (failure: BatchFailure): BatchOutcome => ({ ok: false, failure });
+  switch (j.error) {
+    case "batch_in_progress":
+    case "jira_url_not_set":
+    case "not_connected":
+      return r.status === 409 ? fail({ error: j.error }) : BATCH_APP_ERROR;
+    case "needs_reentry":
+      return r.status === 409 ? fail(j.reason === "identity_changed" ? { error: "needs_reentry", reason: "identity_changed" } : { error: "needs_reentry" }) : BATCH_APP_ERROR;
+    case "draft_changed": {
+      const dates = parseList(j.dates, (x) => (isDay(x) ? x : null));
+      return r.status === 409 && dates !== null ? fail({ error: "draft_changed", dates }) : BATCH_APP_ERROR;
+    }
+    case "too_many_lines":
+      return r.status === 422 && isInt(j.max) ? fail({ error: "too_many_lines", max: j.max }) : BATCH_APP_ERROR;
+    case "lines_blocked": {
+      const entryIds = parseList(j.entryIds, (x) => (isInt(x) ? x : null));
+      return r.status === 422 && entryIds !== null ? fail({ error: "lines_blocked", entryIds }) : BATCH_APP_ERROR;
+    }
+    case "identity_check_failed": {
+      const check = parseCheck(j.check);
+      return r.status === 422 && check !== null ? fail({ error: "identity_check_failed", check }) : BATCH_APP_ERROR;
+    }
+    default:
+      return BATCH_APP_ERROR;
+  }
+}
+
+/** `GET /log-batch/preview?dates=` (một tham số, ngày cách nhau dấu phẩy). Không ném (trừ khi bị huỷ). */
+export async function fetchLogBatchPreview(dates: readonly string[], signal?: AbortSignal): Promise<PreviewRead> {
+  return previewReadOf(await call(`${BASE}/log-batch/preview?dates=${dates.map(encodeURIComponent).join(",")}`, { headers: { accept: "application/json" } }, signal));
+}
+
+/** `POST /log-batch`: không truyền signal (lô đã gửi thì server chạy hết). Không ném. */
+export async function postLogBatch(payload: LogBatchPayload): Promise<BatchOutcome> {
+  return batchOutcomeOf(await call(`${BASE}/log-batch`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(payload) }));
 }

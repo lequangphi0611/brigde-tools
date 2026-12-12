@@ -1,0 +1,66 @@
+/* Hộp log lên Jira (096 UI-2): đầu, thân cuộn, chân đứng yên; tóm tắt nền surface-1, ô ngày lưới 20px | 1fr | auto, bảng ticket kiểu 095, dòng 88px | 64px | 1fr. Chỉ token. */
+.head { flex: none; }
+.title { margin: 0; }
+.title:focus { outline: none; }
+.title:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+
+.body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.alert { display: flex; flex-direction: column; gap: var(--space-2); }
+
+.foot { flex: none; display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.footNote { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); }
+.footNote svg { flex: none; margin-top: 3px; }
+.buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.muted { color: var(--ink-muted); }
+.warning { color: var(--status-warning); }
+.failed { color: var(--status-failed); }
+.link { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
+
+.waiting { margin: 0; display: flex; align-items: center; gap: var(--space-2); color: var(--ink-muted); }
+.waiting svg { flex: none; color: var(--ai); }
+
+.summary { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-1); }
+.summary:focus { outline: none; }
+.summary:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+.summaryMain { margin: 0; font-size: 17px; line-height: 24px; font-weight: 600; }
+.summarySub { margin: 0; display: flex; align-items: center; gap: var(--space-1); }
+.summarySub svg { flex: none; }
+
+.days { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.legend { padding: 0; margin-bottom: var(--space-2); }
+.day { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); min-height: 40px; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; }
+.dayOff { color: var(--ink-muted); }
+.check { margin: 0; width: 16px; height: 16px; accent-color: var(--ai); }
+
+.section { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.h3 { margin: 0; font-size: 15px; line-height: 24px; font-weight: 600; }
+
+.tableScroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
+.table { width: 100%; min-width: 480px; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 20px; }
+.table th { text-align: left; padding: var(--space-2); color: var(--ink-muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+.table td { padding: var(--space-2); vertical-align: baseline; border-bottom: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+.table tr:last-child td { border-bottom: 0; }
+.table th.right, .right { text-align: right; }
+.cTicket { width: 88px; }
+.cLines { width: 52px; }
+.cDuration { width: 72px; }
+.mono { font-family: var(--font-mono); }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.group { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.group > p { margin: 0; }
+.list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.item { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); min-width: 0; }
+.row { display: grid; grid-template-columns: 88px 64px minmax(0, 1fr); gap: var(--space-2); font-size: 14px; line-height: 20px; min-width: 0; }
+.description { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.codes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding-left: calc(88px + var(--space-2)); }
+.note { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); padding-left: calc(88px + var(--space-2)); }
+.note svg { flex: none; margin-top: 3px; }
+.body > .note { padding-left: 0; }
+.message { margin: 0; padding-left: calc(88px + var(--space-2)); color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+
+@media (max-width: 720px) {
+  .row { grid-template-columns: 80px 56px minmax(0, 1fr); }
+  .codes, .note, .message { padding-left: calc(80px + var(--space-2)); }
+}

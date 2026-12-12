@@ -1,0 +1,321 @@
+import { describe, expect, it } from "vitest";
+import {
+  batchOutcomeOf,
+  previewReadOf,
+  saveDraftOutcomeOf,
+  turnOutcomeOf,
+  type ChatMessageDto,
+  type LogBatchPreviewDto,
+  type LogBatchResultDto,
+  type LogLineCheckDto,
+  type LogLineResultDto,
+} from "./api.ts";
+import { boardReducer, initialBoard } from "./board-logic.ts";
+import { turnErrorView } from "./chat-logic.ts";
+import {
+  batchFailureView,
+  boardLogView,
+  checkSentence,
+  datesToRefresh,
+  dialogPhase,
+  lastDays,
+  lineErrorText,
+  opensLogDialog,
+  previewNoticeView,
+  resultView,
+  selectionView,
+} from "./log-batch-logic.ts";
+
+const line = (entryId: number, date: string, logTicket: string | null, minutes: number | null, description: string, patch: Partial<LogLineCheckDto> = {}): LogLineCheckDto => ({
+  entryId,
+  date,
+  logTicket,
+  workRef: null,
+  durationMinutes: minutes,
+  description,
+  ticketSource: "rules",
+  issueSummary: null,
+  blocks: [],
+  warnings: [],
+  ...patch,
+});
+
+/** Như e2e AC-7: 10/12 một dòng SM-1 30m; 11/12 SM-1 90m + SM-2 60m; thêm một dòng bị chặn ngày 11/12. */
+const PREVIEW: LogBatchPreviewDto = {
+  today: "2026-12-11",
+  days: [
+    { date: "2026-12-10", version: 1, loggableMinutes: 30, loggableLines: 1, blockedLines: 0 },
+    { date: "2026-12-11", version: 3, loggableMinutes: 150, loggableLines: 2, blockedLines: 1 },
+  ],
+  lines: [
+    line(3, "2026-12-10", "SM-1", 30, "c sao-mai/web#3", { issueSummary: "Sao Mai dev" }),
+    line(1, "2026-12-11", "SM-1", 90, "Sửa form đăng nhập sao-mai/web#12", { issueSummary: "Sao Mai dev" }),
+    line(2, "2026-12-11", "SM-2", 60, "Họp daily", { issueSummary: "Sao Mai họp", warnings: ["ticket_from_ai_outside"] }),
+    line(4, "2026-12-11", null, 30, "Review", { ticketSource: null, blocks: ["ticket_missing"], warnings: ["outside_rules"] }),
+  ],
+  tickets: [],
+  loggableLines: 3,
+  blockedLines: 1,
+  maxLines: 30,
+};
+
+describe("tóm tắt hộp theo ngày đang chọn (096 AC-15, UI-5 làm rõ 3)", () => {
+  it("mọi ngày chọn: số dòng, giờ, số ngày, ticket sắp theo phút rồi khoá, thân POST", () => {
+    const v = selectionView(PREVIEW, {});
+    expect(v.summary).toEqual({ loggable: 3, blocked: 1, text: "Sẽ log 3 dòng · 3h trong 2 ngày", sub: "1 dòng bị chặn: ở lại nháp để sửa." });
+    expect(v.tickets).toEqual([
+      { ticket: "SM-1", summary: "Sao Mai dev", lines: 2, minutes: 120, duration: "2h" },
+      { ticket: "SM-2", summary: "Sao Mai họp", lines: 1, minutes: 60, duration: "1h" },
+    ]);
+    expect(v.days.map((d) => [d.date, d.selected, d.label, d.stats])).toEqual([
+      ["2026-12-10", true, "Thứ Năm, 10/12/2026", "1 dòng · 30m"],
+      ["2026-12-11", true, "Thứ Sáu, 11/12/2026", "3 dòng · 2h 30m · 1 bị chặn"],
+    ]);
+    expect(v.groups.map((g) => [g.listLabel, g.lines.map((l) => l.entryId)])).toEqual([
+      ["Dòng nháp Thứ Năm, 10/12/2026", [3]],
+      ["Dòng nháp Thứ Sáu, 11/12/2026", [1, 2, 4]],
+    ]);
+    expect(v.confirmLabel).toBe("Log 3 dòng lên Jira");
+    expect(v.canConfirm).toBe(true);
+    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }, { date: "2026-12-11", version: 3 }], entryIds: [3, 1, 2] });
+  });
+
+  it("bỏ chọn 11/12: 1 dòng, 30m, chỉ ticket và dòng của 10/12; chọn lại thì về như cũ", () => {
+    const v = selectionView(PREVIEW, { "2026-12-11": false });
+    expect(v.summary).toEqual({ loggable: 1, blocked: 0, text: "Sẽ log 1 dòng · 30m", sub: "Không có dòng bị chặn." });
+    expect(v.tickets).toEqual([{ ticket: "SM-1", summary: "Sao Mai dev", lines: 1, minutes: 30, duration: "30m" }]);
+    expect(v.groups.map((g) => g.date)).toEqual(["2026-12-10"]);
+    expect(v.days[1]!.selected).toBe(false);
+    expect(v.payload).toEqual({ days: [{ date: "2026-12-10", version: 1 }], entryIds: [3] });
+    expect(selectionView(PREVIEW, { "2026-12-11": true }).summary.loggable).toBe(3);
+  });
+
+  it("nhãn mã chặn và cảnh báo theo copy UI-3", () => {
+    const v = selectionView(PREVIEW, {});
+    const l4 = v.groups[1]!.lines[2]!;
+    expect(l4).toMatchObject({ ticket: "—", duration: "30m", blocked: true, blocks: [{ code: "ticket_missing", label: "Thiếu ticket log" }], warnings: [{ code: "outside_rules", label: "Ngoài bộ rule" }] });
+    expect(v.groups[1]!.lines[1]!.warnings).toEqual([{ code: "ticket_from_ai_outside", label: "Ticket do AI chọn" }]);
+    const all = selectionView(
+      {
+        ...PREVIEW,
+        lines: [
+          line(9, "2026-12-11", "SM-9", null, "", {
+            blocks: ["future_date", "ticket_missing", "duration_missing", "description_missing", "reference_missing", "ticket_not_found", "ticket_forbidden"],
+          }),
+        ],
+      },
+      {},
+    );
+    expect(all.groups[0]!.lines[0]!.blocks.map((b) => b.label)).toEqual([
+      "Ngày chưa tới",
+      "Thiếu ticket log",
+      "Thiếu giờ",
+      "Thiếu description",
+      "Thiếu tham chiếu đúng mẫu",
+      "Jira không thấy ticket",
+      "Không xem được ticket trên Jira",
+    ]);
+    expect(all.groups[0]!.lines[0]!.duration).toBe("—");
+  });
+
+  it("nút xác nhận vô hiệu khi 0 dòng (kèm lý do) hoặc > 30", () => {
+    const noDraft = selectionView({ ...PREVIEW, days: [], lines: [] }, {});
+    expect([noDraft.canConfirm, noDraft.empty, noDraft.payload, noDraft.summary.text]).toEqual([false, "no_draft", null, "Chưa có dòng nào để log"]);
+    const none = selectionView(PREVIEW, { "2026-12-10": false, "2026-12-11": false });
+    expect([none.canConfirm, none.empty, none.groups.length]).toEqual([false, "none_selected", 0]);
+    const blocked = selectionView({ ...PREVIEW, lines: [PREVIEW.lines[3]!] }, {});
+    expect([blocked.canConfirm, blocked.empty, blocked.confirmLabel]).toEqual([false, "all_blocked", "Log 0 dòng lên Jira"]);
+    const many = Array.from({ length: 31 }, (_, i) => line(100 + i, "2026-12-11", "SM-1", 10, `d${i} sao-mai/web#${i}`));
+    const over = selectionView({ ...PREVIEW, lines: many }, {});
+    expect([over.canConfirm, over.overLimit, over.empty, over.payload]).toEqual([false, true, null, null]);
+    const thirty = selectionView({ ...PREVIEW, lines: many.slice(0, 30) }, {});
+    expect([thirty.canConfirm, thirty.overLimit]).toEqual([true, false]);
+  });
+});
+
+describe("điểm vào (096 AC-15, UI-1)", () => {
+  it("'Log ngày này lên Jira' vô hiệu khi nháp trống (không câu), bảng bẩn, đang chờ lượt chat", () => {
+    expect(boardLogView({ savedEntries: 2, dirty: false, chatPending: false })).toEqual({ enabled: true, hint: null });
+    expect(boardLogView({ savedEntries: 0, dirty: true, chatPending: true })).toEqual({ enabled: false, hint: null });
+    expect(boardLogView({ savedEntries: 2, dirty: true, chatPending: true })).toEqual({ enabled: false, hint: "draft_dirty" });
+    expect(boardLogView({ savedEntries: 2, dirty: false, chatPending: true })).toEqual({ enabled: false, hint: "chat_pending" });
+  });
+
+  it("tin log_request vừa nhận mở hộp; tin khác thì không; 31 ngày tới hôm nay", () => {
+    const ai = (kind: ChatMessageDto["kind"]): ChatMessageDto => ({ id: 2, role: "assistant", text: "x", createdAt: "", createdTime: "10:00", ...(kind ? { kind } : {}) });
+    const user: ChatMessageDto = { id: 1, role: "user", text: "log đi", createdAt: "", createdTime: "10:00" };
+    expect(opensLogDialog([user, ai("log_request")])).toBe(true);
+    expect(opensLogDialog([user, ai("question")])).toBe(false);
+    expect(opensLogDialog([])).toBe(false);
+    const days = lastDays("2026-12-11");
+    expect(days).toHaveLength(31);
+    expect([days[0], days[30]]).toEqual(["2026-11-11", "2026-12-11"]);
+  });
+});
+
+describe("đọc response (096 D-12)", () => {
+  it("preview: 200 hợp lệ, lỗi theo mã, thân hỏng / mã lạ / mạng → app_error", () => {
+    expect(previewReadOf({ status: 200, json: PREVIEW })).toEqual({ ok: true, preview: PREVIEW });
+    expect(previewReadOf({ status: 200, json: { ...PREVIEW, lines: [{ ...PREVIEW.lines[0], blocks: ["lạ"] }] } })).toEqual({ ok: false, failure: { error: "app_error" } });
+    expect(previewReadOf({ status: 409, json: { error: "not_connected" } })).toEqual({ ok: false, failure: { error: "not_connected" } });
+    expect(previewReadOf({ status: 422, json: { error: "too_many_tickets", max: 30 } })).toEqual({ ok: false, failure: { error: "too_many_tickets", max: 30 } });
+    expect(previewReadOf({ status: 422, json: { error: "jira_check_failed", check: { kind: "http", status: 502 } } })).toEqual({
+      ok: false,
+      failure: { error: "jira_check_failed", check: { kind: "http", status: 502 } },
+    });
+    expect(previewReadOf({ status: 400, json: { error: "invalid_date" } })).toEqual({ ok: false, failure: { error: "invalid_date" } });
+    expect(previewReadOf({ status: 400, json: { error: "invalid_input" } })).toEqual({ ok: false, failure: { error: "app_error" } });
+    expect(previewReadOf(null)).toEqual({ ok: false, failure: { error: "app_error" } });
+  });
+
+  it("lô: 200, các mã lỗi; issueUrl không phải http(s) bị từ chối", () => {
+    const result = { results: [{ entryId: 1, date: "2026-12-11", logTicket: "SM-1", status: "logged", worklogId: "700001", issueUrl: "https://jira.example/browse/SM-1" }], stopped: null, days: [{ date: "2026-12-11", version: 2 }] };
+    expect(batchOutcomeOf({ status: 200, json: result })).toEqual({ ok: true, result });
+    expect(batchOutcomeOf({ status: 200, json: { ...result, results: [{ ...result.results[0], issueUrl: "javascript:alert(1)" }] } })).toEqual({ ok: false, failure: { error: "app_error" } });
+    expect(batchOutcomeOf({ status: 409, json: { error: "needs_reentry", reason: "identity_changed" } })).toEqual({ ok: false, failure: { error: "needs_reentry", reason: "identity_changed" } });
+    expect(batchOutcomeOf({ status: 409, json: { error: "needs_reentry" } })).toEqual({ ok: false, failure: { error: "needs_reentry" } });
+    expect(batchOutcomeOf({ status: 409, json: { error: "draft_changed", dates: ["2026-12-11"] } })).toEqual({ ok: false, failure: { error: "draft_changed", dates: ["2026-12-11"] } });
+    expect(batchOutcomeOf({ status: 422, json: { error: "lines_blocked", entryIds: [2] } })).toEqual({ ok: false, failure: { error: "lines_blocked", entryIds: [2] } });
+    expect(batchOutcomeOf({ status: 422, json: { error: "identity_check_failed", check: { kind: "unreachable", reason: "refused" } } })).toEqual({
+      ok: false,
+      failure: { error: "identity_check_failed", check: { kind: "unreachable", reason: "refused" } },
+    });
+    expect(batchOutcomeOf({ status: 409, json: { error: "batch_in_progress" } })).toEqual({ ok: false, failure: { error: "batch_in_progress" } });
+    expect(batchOutcomeOf({ status: 400, json: { error: "invalid_date" } })).toEqual({ ok: false, failure: { error: "app_error" } });
+    expect(batchOutcomeOf({ status: 500, json: null })).toEqual({ ok: false, failure: { error: "app_error" } });
+  });
+
+  it("batch_in_progress ở lưu nháp và lượt chat (D-8): câu UI-3, data-error", () => {
+    expect(saveDraftOutcomeOf({ status: 409, json: { error: "batch_in_progress" } })).toEqual({ kind: "batch_in_progress" });
+    const s = boardReducer(initialBoard, { type: "save_error", code: "batch_in_progress" });
+    expect(s.saveError).toBe("batch_in_progress");
+    expect(boardReducer(s, { type: "attempt" }).saveError).toBeNull();
+    const turn = turnOutcomeOf({ status: 409, json: { error: "batch_in_progress" } });
+    expect(turn).toEqual({ ok: false, failure: { error: "batch_in_progress" } });
+    expect(turnErrorView({ error: "batch_in_progress" })).toEqual({ kind: "error", error: "batch_in_progress", text: "Một lô log khác của bạn đang chạy (có thể ở tab khác)." });
+  });
+});
+
+describe("Notice lỗi preview và lỗi lô (096 AC-15, UI-3)", () => {
+  it("preview: chưa kết nối / cần nhập lại có link, chưa đặt địa chỉ không link, kiểm Jira lỗi có Thử lại", () => {
+    expect(previewNoticeView({ error: "not_connected" })).toMatchObject({ title: "Chưa kết nối Jira", connectLink: true, retry: false });
+    expect(previewNoticeView({ error: "needs_reentry" })).toMatchObject({ title: "Cần nhập lại token Jira", connectLink: true });
+    expect(previewNoticeView({ error: "jira_url_not_set" })).toMatchObject({ body: "Admin cần đặt địa chỉ Jira của công ty trước khi log được. Báo admin.", connectLink: false, retry: false });
+    expect(previewNoticeView({ error: "jira_check_failed", check: { kind: "unreachable", reason: "dns" } })).toMatchObject({
+      kind: "unreachable",
+      title: "Chưa kiểm được ticket trên Jira",
+      body: "Không kết nối được tới Jira. Chưa có gì được ghi lên Jira.",
+      retry: true,
+    });
+    expect(previewNoticeView({ error: "too_many_tickets", max: 30 })).toMatchObject({ title: "Quá 30 ticket khác nhau", retry: false });
+    expect(previewNoticeView({ error: "invalid_date" })).toMatchObject({ title: "Ngày không hợp lệ" });
+    expect(previewNoticeView({ error: "app_error" })).toMatchObject({ title: "Không kiểm được nháp", retry: true });
+    expect([checkSentence({ kind: "http", status: 503 }), checkSentence({ kind: "redirect" }), checkSentence({ kind: "not_jira" })]).toEqual([
+      "Jira trả lỗi 503.",
+      "Jira chuyển hướng yêu cầu: kiểm tra địa chỉ Jira với admin.",
+      "Địa chỉ Jira không trả về dữ liệu của Jira.",
+    ]);
+  });
+
+  it("lô: draft_changed/lines_blocked tự kiểm lại ở ready; batch_in_progress/identity/too_many ở ready; định danh/kết nối/không response ở error", () => {
+    expect(batchFailureView({ error: "draft_changed", dates: ["2026-12-11"] })).toMatchObject({ place: "ready", recheck: true, notice: { title: "Nháp vừa đổi ở nơi khác: kiểm lại", connectLink: false } });
+    expect(batchFailureView({ error: "lines_blocked", entryIds: [2] })).toMatchObject({ place: "ready", recheck: true, notice: { title: "Có dòng vừa bị chặn" } });
+    expect(batchFailureView({ error: "batch_in_progress" })).toMatchObject({ place: "ready", recheck: false, notice: { title: "Một lô log khác của bạn đang chạy (có thể ở tab khác).", body: "Đợi lô đó xong rồi bấm log lại." } });
+    expect(batchFailureView({ error: "identity_check_failed", check: { kind: "unreachable", reason: "refused" } })).toMatchObject({
+      place: "ready",
+      notice: { kind: "unreachable", body: "Không kết nối được tới Jira. Chưa có gì được ghi lên Jira. Bấm log lại để thử lại." },
+    });
+    expect(batchFailureView({ error: "too_many_lines", max: 30 })).toMatchObject({ place: "ready", notice: { title: null, body: "Tối đa 30 dòng mỗi lần: bỏ chọn bớt ngày." } });
+    expect(batchFailureView({ error: "needs_reentry", reason: "identity_changed" })).toMatchObject({
+      place: "error",
+      notice: { error: "needs_reentry", reason: "identity_changed", connectLink: true, body: expect.stringContaining("thuộc một tài khoản Jira khác") },
+    });
+    expect(batchFailureView({ error: "not_connected" })).toMatchObject({ place: "error", notice: { connectLink: true } });
+    expect(batchFailureView({ error: "app_error" })).toMatchObject({ place: "error", notice: { title: "Không nhận được kết quả từ app", retry: false } });
+  });
+});
+
+const res = (entryId: number, status: LogLineResultDto["status"], patch: Partial<LogLineResultDto> = {}): LogLineResultDto => ({ entryId, date: "2026-12-11", logTicket: "SM-1", status, ...patch });
+
+describe("kết quả theo dòng (096 AC-15, UI-3)", () => {
+  it("đã log: link, Worklog #id, cảnh báo đọc lại; lỗi: câu theo kind + messages chữ thuần; dừng; Kiểm lại", () => {
+    const result: LogBatchResultDto = {
+      results: [
+        res(1, "logged", { worklogId: "700001", issueUrl: "https://j/browse/SM-1", warnings: ["check_day"] }),
+        res(2, "failed", { error: { kind: "rejected", status: 400, messages: ["Ticket <b>đang</b> ở kỳ đã khoá"] } }),
+        res(3, "failed", { logTicket: "SM-2", error: { kind: "forbidden" } }),
+      ],
+      stopped: null,
+      days: [{ date: "2026-12-11", version: 4 }],
+    };
+    const v = resultView(result, PREVIEW);
+    expect([v.logged, v.total, v.summary, v.sub, v.stopped, v.recheck]).toEqual([1, 3, "Đã log 1/3 dòng.", "Dòng lỗi vẫn ở nháp: sửa rồi log lại.", null, true]);
+    const [r1, r2, r3] = v.groups[0]!.rows;
+    expect(r1).toMatchObject({ statusLabel: "Đã log", tone: "ok", issueUrl: "https://j/browse/SM-1", worklogId: "Worklog #700001", duration: "1h 30m", error: null });
+    expect(r1!.warnings).toEqual([{ code: "check_day", label: "Kiểm tra lại trên Jira: ngày khác dự kiến." }]);
+    expect(r2).toMatchObject({ statusLabel: "Lỗi", tone: "failed", issueUrl: null, worklogId: null, error: { kind: "rejected", text: "Jira từ chối ghi dòng này.", tone: "failed" } });
+    expect(r2!.messages).toEqual(["Jira báo: Ticket <b>đang</b> ở kỳ đã khoá"]);
+    expect(r3!.error?.text).toBe("Bạn không có quyền log vào ticket này trên Jira.");
+  });
+
+  it("dừng vì không rõ: câu nhắc ở dòng, Notice dừng, không Kiểm lại; not_attempted có câu", () => {
+    const v = resultView(
+      { results: [res(1, "logged", { worklogId: "1", issueUrl: "https://j/browse/SM-1" }), res(2, "uncertain", { error: { kind: "unreachable", reason: "timeout" } }), res(3, "not_attempted")], stopped: "uncertain", days: [] },
+      PREVIEW,
+    );
+    const [, r2, r3] = v.groups[0]!.rows;
+    expect(r2!.error).toEqual({ kind: "unreachable", text: "Jira không trả lời trong 10 giây. Xem khối Đã log trên Jira trước khi log lại dòng này.", tone: "warning" });
+    expect(r2!.statusLabel).toBe("Không rõ đã ghi chưa");
+    expect(r3).toMatchObject({ statusLabel: "Chưa log", tone: "neutral", notAttempted: "Lô dừng trước dòng này; dòng vẫn ở nháp.", error: null });
+    expect(v.stopped).toEqual({ reason: "uncertain", text: expect.stringContaining("Không rõ Jira đã ghi"), connectLink: false });
+    expect(v.recheck).toBe(false);
+    expect(resultView({ results: [res(1, "failed", { error: { kind: "unauthorized" } }), res(2, "not_attempted")], stopped: "unauthorized", days: [] }, PREVIEW)).toMatchObject({
+      stopped: { reason: "unauthorized", connectLink: true },
+      recheck: true,
+    });
+    expect(resultView({ results: [res(1, "logged")], stopped: null, days: [] }, PREVIEW)).toMatchObject({ sub: null, recheck: false });
+  });
+
+  it("câu lỗi mọi kind", () => {
+    const f = (kind: string, extra: object = {}) => lineErrorText(res(1, "failed", { error: { kind: kind as never, ...extra } }));
+    const u = (kind: string, extra: object = {}) => lineErrorText(res(1, "uncertain", { error: { kind: kind as never, ...extra } }));
+    expect([f("not_found"), f("unauthorized"), f("unreachable", { reason: "dns" }), f("http", { status: 409 })]).toEqual([
+      "Jira không thấy ticket này nữa.",
+      "Jira từ chối token của bạn.",
+      "Không kết nối được tới Jira; dòng này chưa được gửi.",
+      "Jira trả lỗi 409.",
+    ]);
+    const hint = " Xem khối Đã log trên Jira trước khi log lại dòng này.";
+    expect([u("unreachable", { reason: "network" }), u("not_jira"), u("redirect"), u("http", { status: 502 }), u("storage")]).toEqual([
+      "Mất kết nối khi đang gửi." + hint,
+      "Jira trả về dữ liệu không đọc được." + hint,
+      "Jira chuyển hướng yêu cầu." + hint,
+      "Jira lỗi 502." + hint,
+      "Jira đã nhận nhưng app không lưu được kết quả." + hint,
+    ]);
+    expect(lineErrorText(res(1, "logged"))).toBeNull();
+  });
+});
+
+describe("sau lô và trạng thái hộp (096 AC-15, UI-2)", () => {
+  const sent = { days: [{ date: "2026-12-10", version: 1 }], entryIds: [3] };
+  it("làm mới nháp các ngày sau 200, draft_changed, lines_blocked, không response; không làm mới khi lô bị từ chối trước khi ghi", () => {
+    expect(datesToRefresh({ ok: true, result: { results: [], stopped: null, days: [{ date: "2026-12-10", version: 2 }] } }, sent)).toEqual(["2026-12-10"]);
+    expect(datesToRefresh({ ok: false, failure: { error: "draft_changed", dates: ["2026-12-11"] } }, sent)).toEqual(["2026-12-11", "2026-12-10"]);
+    expect(datesToRefresh({ ok: false, failure: { error: "lines_blocked", entryIds: [3] } }, sent)).toEqual(["2026-12-10"]);
+    expect(datesToRefresh({ ok: false, failure: { error: "app_error" } }, sent)).toEqual(["2026-12-10"]);
+    expect(datesToRefresh({ ok: false, failure: { error: "batch_in_progress" } }, sent)).toBeNull();
+    expect(datesToRefresh({ ok: false, failure: { error: "needs_reentry", reason: "identity_changed" } }, sent)).toBeNull();
+  });
+
+  it("data-state: đang gửi thắng mọi thứ; kết quả; lỗi; đang kiểm", () => {
+    const ok = { ok: true as const, preview: PREVIEW };
+    expect(dialogPhase({ sending: true, batch: null, fetching: false, read: ok })).toBe("logging");
+    expect(dialogPhase({ sending: false, batch: { kind: "done", result: { results: [], stopped: null, days: [] } }, fetching: false, read: ok })).toBe("done");
+    expect(dialogPhase({ sending: false, batch: { kind: "error", notice: previewNoticeView({ error: "app_error" }) }, fetching: false, read: ok })).toBe("error");
+    expect(dialogPhase({ sending: false, batch: null, fetching: true, read: ok })).toBe("checking");
+    expect(dialogPhase({ sending: false, batch: null, fetching: false, read: undefined })).toBe("checking");
+    expect(dialogPhase({ sending: false, batch: null, fetching: false, read: ok })).toBe("ready");
+    expect(dialogPhase({ sending: false, batch: null, fetching: false, read: { ok: false, failure: { error: "not_connected" } } })).toBe("error");
+  });
+});

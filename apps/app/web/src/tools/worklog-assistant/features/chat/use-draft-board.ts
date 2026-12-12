@@ -46,11 +46,14 @@ export function useDraftBoard(date: string | null) {
         case "version_conflict":
           dispatch({ type: "conflict", version: outcome.version });
           break;
+        case "batch_in_progress":
+          dispatch({ type: "save_error", code: "batch_in_progress" });
+          break;
         default:
-          dispatch({ type: "save_error" });
+          dispatch({ type: "save_error", code: "app_error" });
       }
     },
-    onError: () => dispatch({ type: "save_error" }),
+    onError: () => dispatch({ type: "save_error", code: "app_error" }),
   });
 
   return {

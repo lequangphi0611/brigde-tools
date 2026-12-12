@@ -49,8 +49,11 @@ export interface BoardState {
   readonly issues: readonly BoardIssue[];
   readonly conflict: { readonly version: number | null } | null;
   readonly saved: { readonly changed: boolean } | null;
-  readonly saveError: boolean;
+  /** Lỗi lưu không gắn ô: app không phản hồi, hoặc 096 một lô log đang chạy (`batch_in_progress`). */
+  readonly saveError: SaveErrorCode | null;
 }
+
+export type SaveErrorCode = "app_error" | "batch_in_progress";
 
 export type BoardAction =
   | { readonly type: "reset"; readonly day: DraftDayDto }
@@ -62,9 +65,9 @@ export type BoardAction =
   | { readonly type: "saved"; readonly changed: boolean; readonly day: DraftDayDto }
   | { readonly type: "invalid"; readonly issues: readonly DraftIssue[] }
   | { readonly type: "conflict"; readonly version: number | null }
-  | { readonly type: "save_error" };
+  | { readonly type: "save_error"; readonly code: SaveErrorCode };
 
-export const initialBoard: BoardState = { date: null, base: null, rows: [], nextKey: 1, attempted: false, issues: [], conflict: null, saved: null, saveError: false };
+export const initialBoard: BoardState = { date: null, base: null, rows: [], nextKey: 1, attempted: false, issues: [], conflict: null, saved: null, saveError: null };
 
 /** Phút → chữ của ô Giờ (cùng dạng hiển thị "1h 30m"); `null` → ô trống. */
 export function durationText(minutes: number | null): string {
@@ -110,25 +113,25 @@ export function boardReducer(state: BoardState, action: BoardAction): BoardState
         rows: state.rows.map((r) => (r.key === action.key ? { ...r, [action.field]: action.value } : r)),
         issues: state.issues.filter((i) => !(i.rowKey === action.key && i.field === action.field)),
         saved: null,
-        saveError: false,
+        saveError: null,
       };
     case "blur":
       return { ...state, rows: state.rows.map((r) => (r.key === action.key ? { ...r, durationTouched: true } : r)) };
     case "add": {
       if (state.rows.length >= MAX_ENTRIES_PER_DAY) return state;
       const row: BoardRow = { key: `n${state.nextKey}`, id: null, ticket: "", ref: "", duration: "", description: "", savedTicket: null, ticketSource: null, fromAi: false, durationTouched: false };
-      return { ...state, rows: [...state.rows, row], nextKey: state.nextKey + 1, saved: null, saveError: false };
+      return { ...state, rows: [...state.rows, row], nextKey: state.nextKey + 1, saved: null, saveError: null };
     }
     case "remove":
-      return { ...state, rows: state.rows.filter((r) => r.key !== action.key), issues: state.issues.filter((i) => i.rowKey !== action.key), saved: null, saveError: false };
+      return { ...state, rows: state.rows.filter((r) => r.key !== action.key), issues: state.issues.filter((i) => i.rowKey !== action.key), saved: null, saveError: null };
     case "attempt":
-      return { ...state, attempted: true, saved: null, saveError: false };
+      return { ...state, attempted: true, saved: null, saveError: null };
     case "invalid":
-      return { ...state, issues: issuesOf(state.rows, action.issues), saved: null, saveError: false };
+      return { ...state, issues: issuesOf(state.rows, action.issues), saved: null, saveError: null };
     case "conflict":
-      return { ...state, conflict: { version: action.version }, saved: null, saveError: false };
+      return { ...state, conflict: { version: action.version }, saved: null, saveError: null };
     case "save_error":
-      return { ...state, saveError: true, saved: null };
+      return { ...state, saveError: action.code, saved: null };
   }
 }
 
