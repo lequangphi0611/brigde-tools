@@ -212,6 +212,30 @@ describe("ShortDayTracker (092 D-3, AC-14)", () => {
     expect(s.reads()).toBe(6);
   });
 
+  it("lần làm mới bị bỏ (đồng hồ lùi giữa chừng): không ghi, giữ bản cũ, tính refreshes, KHÔNG tín hiệu (không thể thành vòng lặp đọc lại → làm mới → bỏ)", async () => {
+    const s = setup();
+    await s.connect();
+    s.tracker.statusOf(MAI);
+    await settle();
+    s.signals.length = 0;
+    s.clock.set("2026-12-11T03:31:00Z"); // hết hạn → làm mới
+    s.gateway.hold = true;
+    expect(s.tracker.statusOf(MAI)).toEqual({ ...OK_25, refreshing: true });
+    await settle();
+    s.clock.set("2026-12-09T03:00:00Z"); // lùi 2 ngày: khoảng [01/12..10/12] giờ ở sau "hôm nay" → range invalid_date
+    await s.gateway.release();
+    expect(s.refreshes()).toBe(2);
+    expect(s.signals).toEqual([]);
+    expect(s.jiraLines()).toHaveLength(1); // chỉ dòng của lần đầu
+    s.clock.set("2026-12-11T03:31:00Z"); // đồng hồ về lại: bản cũ vẫn còn (hết hạn) → lần hỏi sau khởi động một lần làm mới mới
+    s.gateway.hold = true;
+    expect(s.tracker.statusOf(MAI)).toEqual({ ...OK_25, refreshing: true });
+    await s.gateway.release();
+    expect(s.tracker.statusOf(MAI)).toEqual({ ...OK_25, readAt: "2026-12-11T03:31:00.000Z" });
+    expect(s.refreshes()).toBe(3);
+    expect(s.signals).toEqual([{ topics: [WORKLOG_REMINDER_TOPIC], target: { userId: MAI } }]);
+  });
+
   it("thay PAT → bản đếm của PAT cũ không dùng lại (counting, làm mới mới); linkedAt giữ nên cửa sổ vẫn từ 01/11", async () => {
     const s = setup();
     await s.connect();

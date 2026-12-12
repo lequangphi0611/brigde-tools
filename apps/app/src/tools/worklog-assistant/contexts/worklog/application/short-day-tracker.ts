@@ -54,7 +54,7 @@ type ShortDayCount = {
   readonly readAtMs: number;
 } & ({ readonly totals: Map<VnDate, number> } | { readonly failure: JiraReadFailureKind });
 
-/** Kết quả một lần làm mới; `abandoned`: kết nối đổi hoặc đồng hồ lùi giữa chừng → không ghi bản đếm. */
+/** Kết quả một lần làm mới; `abandoned`: kết nối đổi hoặc đồng hồ lùi giữa chừng → không ghi bản đếm, không tín hiệu. */
 type RefreshOutcome =
   | { readonly kind: "ok"; readonly totals: Map<VnDate, number> }
   | { readonly kind: "failure"; readonly failure: JiraReadFailureKind }
@@ -173,14 +173,18 @@ export class ShortDayTracker {
     }
     if (this.running.get(userId) !== run) return; // đã bị `forgetAll` bỏ
     this.running.delete(userId);
-    const readAtMs = this.deps.clock.now().getTime();
-    if (outcome.kind === "abandoned") this.counts.delete(userId);
-    else {
-      const base = { today, patRef: credential.patRef, window, readAtMs };
-      this.counts.set(userId, outcome.kind === "ok" ? { ...base, totals: outcome.totals } : { ...base, failure: outcome.failure });
-      const result = outcome.kind === "failure" ? outcome.failure : window === null ? "empty" : "ok";
-      this.deps.log(jiraLine.reminderCount(userId, result, reads, elapsed() - started, outcome.kind === "ok" && window !== null ? outcome.totals.size : undefined));
+    if (outcome.kind === "abandoned") {
+      // Không ghi, không xoá bản đếm cũ (`statusOf` tự lọc theo today/PAT/cửa sổ), và KHÔNG phát tín hiệu: tín hiệu làm mọi tab đọc lại
+      // ngay, lần đọc đó lại khởi động một lần làm mới → nếu nó cũng bị bỏ thì thành vòng lặp. Thứ làm lần làm mới bị bỏ (đổi kết nối,
+      // đổi đồng hồ) tự phát tín hiệu của nó; còn lại tab đọc lại ở lần poll kế (tối đa một lần làm mới mỗi lần hỏi).
+      this.deps.onRefreshed?.();
+      return;
     }
+    const readAtMs = this.deps.clock.now().getTime();
+    const base = { today, patRef: credential.patRef, window, readAtMs };
+    this.counts.set(userId, outcome.kind === "ok" ? { ...base, totals: outcome.totals } : { ...base, failure: outcome.failure });
+    const result = outcome.kind === "failure" ? outcome.failure : window === null ? "empty" : "ok";
+    this.deps.log(jiraLine.reminderCount(userId, result, reads, elapsed() - started, outcome.kind === "ok" && window !== null ? outcome.totals.size : undefined));
     this.deps.onRefreshed?.();
     this.deps.signals.signal([WORKLOG_REMINDER_TOPIC], { userId });
   }
