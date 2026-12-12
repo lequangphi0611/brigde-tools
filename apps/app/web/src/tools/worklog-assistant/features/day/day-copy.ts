@@ -12,6 +12,8 @@ export const copy = {
   tzNote: "Ngày tính theo giờ Việt Nam (UTC+7).",
   /** Link tới trang Lịch worklog (091 UI-2). */
   calendarLink: "Xem lịch",
+  /** Link tới trang Soạn log bằng chat (095 UI-3). */
+  chatLink: "Soạn bằng chat",
   total: (duration: string) => `Tổng: ${duration}`,
   readAt: (hm: string) => `Cập nhật lúc ${hm}`,
   refresh: "Làm mới",

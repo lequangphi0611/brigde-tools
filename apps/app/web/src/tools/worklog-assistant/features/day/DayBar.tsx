@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconCalendar, IconChevronLeft, IconChevronRight } from "../../../../shared/ui/Icons.tsx";
+import { IconCalendar, IconChat, IconChevronLeft, IconChevronRight } from "../../../../shared/ui/Icons.tsx";
 import { MIN_DAY } from "./day-logic.ts";
 import { pickedDay, type DayBarView } from "./day-bar-logic.ts";
 import { copy } from "./day-copy.ts";
@@ -18,6 +18,7 @@ interface DayBarProps {
 /**
  * Thanh ngày (090 UI-1): nhãn ngày (h2) + "Hôm nay", nút ngày trước/sau/hôm nay, ô chọn ngày, câu múi giờ. Luật bật/tắt: `dayBar`.
  * 091 UI-2: link "Xem lịch" cùng hàng, ngoài h2 (luôn bật, kể cả lúc đang đọc), tới tháng của ngày đang xem.
+ * 095 UI-4: link "Soạn bằng chat" trước "Xem lịch", tới trang chat của ngày đang xem; hai link cùng nằm bên phải.
  */
 export function DayBar({ bar, labelId, onGo }: DayBarProps) {
   const pickerId = useId();
@@ -36,6 +37,15 @@ export function DayBar({ bar, labelId, onGo }: DayBarProps) {
             </>
           ) : null}
         </h2>
+        <Link
+          to="/worklog-assistant/chat"
+          search={bar.chatDate === undefined ? {} : { date: bar.chatDate }}
+          className={`${styles.chatLink} t-ui`}
+          data-testid="worklog-day-chat-link"
+        >
+          <IconChat />
+          {copy.chatLink}
+        </Link>
         <Link
           to="/worklog-assistant/calendar"
           search={bar.calendarMonth === undefined ? {} : { month: bar.calendarMonth }}

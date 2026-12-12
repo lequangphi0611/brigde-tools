@@ -16,6 +16,8 @@ export interface DayBarView {
   readonly picker: { readonly enabled: boolean; readonly value: string; readonly max?: string };
   /** `YYYY-MM` của ngày đang xem cho link "Xem lịch" (091): ngày của kết quả, không có thì `?date=` hợp lệ; không biết ngày → vắng. */
   readonly calendarMonth?: string;
+  /** Ngày đang xem cho link "Soạn bằng chat" (095): như `calendarMonth` nhưng cả ngày; không biết ngày → vắng (link không có `date`). */
+  readonly chatDate?: string;
 }
 
 export interface DayBarInput {
@@ -49,6 +51,7 @@ export function dayBar({ urlDate, known, reading }: DayBarInput): DayBarView {
       today: { enabled: !reading && date !== today },
       picker: { enabled: !reading, value: date, max: today },
       calendarMonth: date.slice(0, 7),
+      chatDate: date,
     };
   }
   if (urlDate !== undefined && isCalendarDay(urlDate)) {
@@ -60,6 +63,7 @@ export function dayBar({ urlDate, known, reading }: DayBarInput): DayBarView {
       today: { enabled: !reading },
       picker: { enabled: !reading, value: urlDate },
       calendarMonth: urlDate.slice(0, 7),
+      chatDate: urlDate,
     };
   }
   return {

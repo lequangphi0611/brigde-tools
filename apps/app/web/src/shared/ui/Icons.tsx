@@ -238,3 +238,10 @@ export const IconChevronRight = ({ size = 14, strokeWidth = 1.75 }: IconProps) =
     <path d="M5.5 3.5L9 7l-3.5 3.5" />
   </svg>
 );
+
+/** Bong bóng chat (095: link "Soạn bằng chat" của trang ngày). */
+export const IconChat = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.5 3h9a1.5 1.5 0 011.5 1.5v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.5V11h-.5A1.5 1.5 0 012 9.5v-5A1.5 1.5 0 013.5 3z" />
+  </svg>
+);

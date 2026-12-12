@@ -13,6 +13,7 @@ describe("AC-3, AC-4 thanh ngày khi biết kết quả (ready/empty)", () => {
       today: { enabled: false },
       picker: { enabled: true, value: TODAY, max: TODAY },
       calendarMonth: "2026-12",
+      chatDate: TODAY,
     });
   });
   it("ngày trước hôm nay: ba nút bật, aria-label đầy đủ", () => {
@@ -24,6 +25,7 @@ describe("AC-3, AC-4 thanh ngày khi biết kết quả (ready/empty)", () => {
       today: { enabled: true },
       picker: { enabled: true, value: "2026-12-01", max: TODAY },
       calendarMonth: "2026-12",
+      chatDate: "2026-12-01",
     });
   });
   it("hôm nay theo server dù URL có ?date= trùng hôm nay; nửa đêm VN đổi today", () => {
@@ -65,6 +67,7 @@ describe("AC-10 thanh ngày khi chưa biết kết quả (đang đọc, lỗi 42
       today: { enabled: true },
       picker: { enabled: true, value: "2026-12-10" },
       calendarMonth: "2026-12",
+      chatDate: "2026-12-10",
     });
   });
   it("đang đọc lần đầu: mọi điều khiển vô hiệu", () => {
@@ -92,6 +95,15 @@ describe("091 UI-2 link \"Xem lịch\": tháng của ngày đang xem", () => {
     expect(dayBar({ urlDate: "2027-01-04", known: null, reading: true }).calendarMonth).toBe("2027-01");
     expect(dayBar({ urlDate: undefined, known: null, reading: false }).calendarMonth).toBeUndefined();
     expect(dayBar({ urlDate: "2026-02-30", known: null, reading: false }).calendarMonth).toBeUndefined();
+  });
+});
+
+describe("095 UI-4 link \"Soạn bằng chat\": ngày đang xem", () => {
+  it("ngày của kết quả thắng ?date=; chỉ có ?date= hợp lệ thì dùng nó; không biết ngày thì vắng", () => {
+    expect(dayBar({ urlDate: undefined, known: { date: TODAY, today: TODAY }, reading: true }).chatDate).toBe(TODAY);
+    expect(dayBar({ urlDate: "2027-01-04", known: null, reading: true }).chatDate).toBe("2027-01-04");
+    expect(dayBar({ urlDate: undefined, known: null, reading: false }).chatDate).toBeUndefined();
+    expect(dayBar({ urlDate: "2026-02-30", known: null, reading: false }).chatDate).toBeUndefined();
   });
 });
 

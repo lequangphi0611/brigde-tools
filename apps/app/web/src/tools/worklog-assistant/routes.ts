@@ -3,6 +3,7 @@ import { z } from "zod";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
 import { requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
 import { WorklogCalendarPage } from "./features/calendar/index.ts";
+import { WorklogChatPage } from "./features/chat/index.ts";
 import { WorklogDayPage } from "./features/day/index.ts";
 import { WorklogHomePage } from "./features/home/index.ts";
 import { JiraSettingsPage } from "./features/jira-settings/index.ts";
@@ -83,4 +84,16 @@ export const worklogRulesRoute = createRoute({
   component: WorklogRulesPage,
 });
 
-export const worklogAssistantRoutes = [worklogHomeRoute, worklogDayRoute, worklogCalendarRoute, worklogJiraSettingsRoute, worklogRulesRoute];
+/**
+ * Soạn log bằng chat (095 D-12): `?date=` của bảng ngày giữ nguyên văn như 090 (server quyết đúng/sai), vắng = hôm nay của server. Không mục
+ * nav riêng: vào từ link "Soạn bằng chat" trên trang ngày, mục "Worklog theo ngày" sáng ở trang này.
+ */
+export const worklogChatRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/worklog-assistant/chat",
+  validateSearch: worklogDaySearch,
+  beforeLoad: requireWorklog,
+  component: WorklogChatPage,
+});
+
+export const worklogAssistantRoutes = [worklogHomeRoute, worklogDayRoute, worklogCalendarRoute, worklogJiraSettingsRoute, worklogRulesRoute, worklogChatRoute];
