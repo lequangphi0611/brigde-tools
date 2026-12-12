@@ -1,5 +1,5 @@
 import { aiConnectionResultOf, gatewayModelSuggestions, isModelListed, type AiConnectionHttpFailure, type GatewayModelsOutcome, type GatewayUnreachable } from "../domain/ai-connection.ts";
-import { APP_OWNER, DEFAULT_AI_AUTH_HEADER, parseAiToken, type AiAuthHeader } from "../domain/ai-key.ts";
+import { APP_OWNER, DEFAULT_AI_AUTH_HEADER, parseAiToken, userAiKeyOwner, type AiAuthHeader, type AiKeyOwner } from "../domain/ai-key.ts";
 import type { CredentialUnavailable } from "../domain/secret-state.ts";
 import type { AiCredentialSource } from "./ai-credential-source.port.ts";
 import type { AiGatewayModels, GatewayTarget } from "./ai-gateway-models.port.ts";
@@ -20,10 +20,19 @@ export type AiConnectionCheck =
   | { readonly result: "unreachable"; readonly reason: GatewayUnreachable };
 
 export interface CheckAiConnectionInput {
-  /** Token đang gõ (chưa lưu). Vắng → dùng key của app đã lưu. */
+  /** Token đang gõ (chưa lưu). Vắng → dùng key đã lưu của chủ key được kiểm. */
   readonly token?: string;
-  /** Chỉ dùng với `token`; vắng → kiểu header của key đã lưu (kể cả khi cần nhập lại) → `bearer`. */
+  /** Chỉ dùng với `token`; vắng → kiểu header của key đã lưu của chủ key được kiểm (kể cả khi cần nhập lại) → `bearer`. */
   readonly authHeader?: AiAuthHeader;
+}
+
+export interface CheckAiConnectionOptions {
+  readonly signal?: AbortSignal;
+  /**
+   * (073, D-3) Key của ai được kiểm: `app` (mặc định: nút 068, kiểm môi trường 072) hoặc `user:<id>` (chỉ qua
+   * `CheckUserAiConnection`, chủ key dựng từ userId của phiên). Base URL luôn là base URL đã lưu của app.
+   */
+  readonly keyOwner?: AiKeyOwner;
 }
 
 /**
@@ -56,18 +65,20 @@ export class CheckAiConnection {
     this.monotonic = deps.monotonicMs ?? (() => performance.now());
   }
 
-  async check(input: CheckAiConnectionInput, by: AiCheckRequester, opts: { readonly signal?: AbortSignal } = {}): Promise<CheckAiConnectionResult> {
+  async check(input: CheckAiConnectionInput, by: AiCheckRequester, opts: CheckAiConnectionOptions = {}): Promise<CheckAiConnectionResult> {
     const parsedToken = input.token === undefined ? undefined : parseAiToken(input.token);
     if (parsedToken !== undefined && !parsedToken.ok) return { ok: false, error: "invalid_token" };
     const source: AiConnectionSource = parsedToken === undefined ? "saved" : "form";
+    const keyOwner = opts.keyOwner ?? APP_OWNER;
+    const line = { by, source, key: keyOwner === APP_OWNER ? "app" : "user" } as const;
     const start = this.monotonic();
 
-    const prepared = this.prepare(source, parsedToken?.token, input.authHeader);
-    if (!prepared.ok) return this.finish(by, source, start, { result: prepared.reason }, 0);
+    const prepared = this.prepare(keyOwner, source, parsedToken?.token, input.authHeader);
+    if (!prepared.ok) return this.finish(line, start, { result: prepared.reason }, 0);
 
     const outcome = await this.call(prepared.target, opts.signal);
     const classified = aiConnectionResultOf(outcome);
-    if (classified.result !== "ok") return this.finish(by, source, start, classified, 0, outcome.kind === "unreachable" ? outcome.cause : undefined);
+    if (classified.result !== "ok") return this.finish(line, start, classified, 0, outcome.kind === "unreachable" ? outcome.cause : undefined);
     const suggestions = gatewayModelSuggestions(classified.ids);
     const check: AiConnectionCheck = {
       result: "ok",
@@ -76,11 +87,12 @@ export class CheckAiConnection {
       truncated: suggestions.truncated,
       ...(prepared.model !== undefined ? { modelListed: isModelListed(prepared.model, classified.ids) } : {}),
     };
-    return this.finish(by, source, start, check, suggestions.total);
+    return this.finish(line, start, check, suggestions.total);
   }
 
-  /** Tiền kiểm: base URL trước, rồi nguồn key. */
+  /** Tiền kiểm: base URL trước, rồi nguồn key (của `keyOwner`; người dùng chưa có key → `key_not_set`, không đọc key của app). */
   private prepare(
+    keyOwner: AiKeyOwner,
     source: AiConnectionSource,
     formToken: string | undefined,
     formAuthHeader: AiAuthHeader | undefined,
@@ -89,10 +101,10 @@ export class CheckAiConnection {
     if (base.state === "not_set") return { ok: false, reason: "base_url_not_set" };
     if (base.state === "needs_reentry") return { ok: false, reason: "base_url_needs_reentry" };
     if (source === "form" && formToken !== undefined) {
-      const authHeader = formAuthHeader ?? this.deps.repository.keyOf(APP_OWNER)?.authHeader ?? DEFAULT_AI_AUTH_HEADER;
+      const authHeader = formAuthHeader ?? this.deps.repository.keyOf(keyOwner)?.authHeader ?? DEFAULT_AI_AUTH_HEADER;
       return { ok: true, target: { baseUrl: base.url, token: formToken, authHeader } };
     }
-    const resolved = this.deps.credentials.resolve(APP_OWNER);
+    const resolved = this.deps.credentials.resolve(keyOwner);
     if (!resolved.ok) return { ok: false, reason: resolved.reason };
     const { token, baseUrl, authHeader, model } = resolved.credential;
     return { ok: true, target: { baseUrl, token, authHeader }, model };
@@ -107,8 +119,7 @@ export class CheckAiConnection {
   }
 
   private finish(
-    by: AiCheckRequester,
-    source: AiConnectionSource,
+    line: { readonly by: AiCheckRequester; readonly source: AiConnectionSource; readonly key: "app" | "user" },
     start: number,
     check: AiConnectionCheck,
     models: number,
@@ -116,8 +127,8 @@ export class CheckAiConnection {
   ): CheckAiConnectionResult {
     this.deps.log(
       aiSecretsLine.check({
-        by,
-        source,
+        by: line.by,
+        source: line.source,
         result: check.result,
         ...("status" in check ? { status: check.status } : {}),
         ...("reason" in check ? { reason: check.reason } : {}),
@@ -125,8 +136,21 @@ export class CheckAiConnection {
         listed: check.result === "ok" && check.modelListed !== undefined ? (check.modelListed ? "yes" : "no") : "-",
         ms: Math.max(0, Math.round(this.monotonic() - start)),
         ...(check.result === "unreachable" ? { cause: cause ?? null } : {}),
+        key: line.key,
       }),
     );
     return check.result === "unreachable" ? { ok: true, check, cause: cause ?? null } : { ok: true, check };
+  }
+}
+
+/**
+ * (073, D-3) Kiểm thử key AI cá nhân của người gọi: luôn chủ `user:<userId>` (userId từ phiên), `by=<userId>`, dòng `CHECK … key=user`.
+ * Không có tham số chọn chủ key: chưa có key + `saved` → `key_not_set`, không gọi gateway, không bao giờ dùng key của app.
+ */
+export class CheckUserAiConnection {
+  constructor(private readonly connection: Pick<CheckAiConnection, "check">) {}
+
+  check(userId: number, input: CheckAiConnectionInput, opts: { readonly signal?: AbortSignal } = {}): Promise<CheckAiConnectionResult> {
+    return this.connection.check(input, userId, { ...(opts.signal ? { signal: opts.signal } : {}), keyOwner: userAiKeyOwner(userId) });
   }
 }

@@ -233,10 +233,10 @@ describe("068 AC-19 không lộ qua log (HTTP)", () => {
     await call("POST", "/check", { token: "bad" });
     expect(lines).toHaveLength(4);
     expect(lines.map((l) => l.replace(/ ms=\d+/, ""))).toEqual([
-      "[ai-secrets] CHECK by=1 source=saved result=ok models=2 listed=yes",
-      "[ai-secrets] CHECK by=1 source=form result=ok models=2 listed=-",
-      "[ai-secrets] CHECK by=1 source=form result=key_rejected status=401 models=0 listed=-",
-      "[ai-secrets] CHECK by=1 source=saved result=unreachable reason=tls_untrusted models=0 listed=- cause=none", // 072 D-7: cause nối cuối (fake: none)
+      "[ai-secrets] CHECK by=1 source=saved result=ok models=2 listed=yes key=app",
+      "[ai-secrets] CHECK by=1 source=form result=ok models=2 listed=- key=app",
+      "[ai-secrets] CHECK by=1 source=form result=key_rejected status=401 models=0 listed=- key=app",
+      "[ai-secrets] CHECK by=1 source=saved result=unreachable reason=tls_untrusted models=0 listed=- cause=none key=app", // 072 D-7: cause nối cuối (fake: none); 073: key=app sau cùng
     ]);
     const all = lines.join("\n");
     for (const s of [...SECRETS, "QRST", "id-trong-danh-sach"]) expect(all).not.toContain(s);

@@ -85,7 +85,7 @@ describe("072 buildAiProviderProbe (CheckAiConnection thật trên FakeAiGateway
     s.gateway.setScript({ models: [MODEL, "other"], acceptToken: TOKEN });
     expect(await s.probe.check()).toEqual({ provider: "anthropic-api", api: { status: "ok", modelListed: true } });
     expect(s.gateway.lastBaseUrl()).toBe(URL_);
-    expect(s.lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=ok models=2 listed=yes ms=0"]);
+    expect(s.lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=ok models=2 listed=yes ms=0 key=app"]);
 
     const cases: Array<[Parameters<FakeAiGateway["setScript"]>[0], AiProviderCheck, string]> = [
       [{ models: ["other"] }, { provider: "anthropic-api", api: { status: "ok", modelListed: false } }, "result=ok models=1 listed=no ms=0"],
@@ -99,7 +99,7 @@ describe("072 buildAiProviderProbe (CheckAiConnection thật trên FakeAiGateway
       const r = await s.probe.check();
       expect(r).toEqual(expected);
       expect(JSON.stringify(r)).not.toMatch(SECRET);
-      expect(s.lines).toEqual([`[ai-secrets] CHECK by=system source=saved ${tail}`]);
+      expect(s.lines).toEqual([`[ai-secrets] CHECK by=system source=saved ${tail} key=app`]);
     }
   });
 
@@ -111,7 +111,7 @@ describe("072 buildAiProviderProbe (CheckAiConnection thật trên FakeAiGateway
     const calls = s.gateway.stats().calls;
     expect(await s.probe.check()).toEqual({ provider: "anthropic-api", api: { status: "not_configured", reason: "base_url_needs_reentry" } });
     expect(s.gateway.stats().calls).toBe(calls);
-    expect(s.lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=base_url_needs_reentry models=0 listed=- ms=0"]);
+    expect(s.lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=base_url_needs_reentry models=0 listed=- ms=0 key=app"]);
   });
 });
 
@@ -218,7 +218,7 @@ describe("072 AC-13 nhánh thật: kiểm lúc khởi động có API in [check]
       expect(a.deps.aiSettings.selectProvider.select("anthropic-api", 1).ok).toBe(true);
       await a.check();
       expect(a.sent).toEqual([{ url: `${URL_}/v1/models`, method: "GET" }]);
-      expect(a.lines.filter((l) => l.startsWith("[ai-secrets] CHECK"))).toEqual([expect.stringMatching(/^\[ai-secrets\] CHECK by=system source=saved result=ok models=2 listed=yes ms=\d+$/)]);
+      expect(a.lines.filter((l) => l.startsWith("[ai-secrets] CHECK"))).toEqual([expect.stringMatching(/^\[ai-secrets\] CHECK by=system source=saved result=ok models=2 listed=yes ms=\d+ key=app$/)]);
       expect(a.lines.filter((l) => l.startsWith("[check] "))).toEqual(["[check] gh=OK claude=FAIL:config_missing provider=anthropic-api api=OK"]);
 
       a.setRespond(() => {
@@ -226,7 +226,7 @@ describe("072 AC-13 nhánh thật: kiểm lúc khởi động có API in [check]
       });
       await a.check();
       expect(a.sent).toHaveLength(2);
-      expect(a.lines.filter((l) => l.startsWith("[ai-secrets] CHECK"))).toEqual([expect.stringMatching(/^\[ai-secrets\] CHECK by=system source=saved result=unreachable reason=dns models=0 listed=- ms=\d+ cause=ENOTFOUND$/)]);
+      expect(a.lines.filter((l) => l.startsWith("[ai-secrets] CHECK"))).toEqual([expect.stringMatching(/^\[ai-secrets\] CHECK by=system source=saved result=unreachable reason=dns models=0 listed=- ms=\d+ cause=ENOTFOUND key=app$/)]);
       expect(a.lines.filter((l) => l.startsWith("[check] "))).toEqual(["[check] gh=OK claude=FAIL:config_missing provider=anthropic-api api=FAIL:unreachable:dns"]);
 
       // AC-9: /api/status và summary không lộ token, URL, host, model, dấu vân, cause

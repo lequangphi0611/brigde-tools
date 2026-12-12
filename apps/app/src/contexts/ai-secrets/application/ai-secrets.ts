@@ -1,10 +1,11 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import { parseAiBaseUrl, maskAiBaseUrl, type AiBaseUrlRejection } from "../domain/ai-base-url.ts";
-import { APP_OWNER, DEFAULT_AI_AUTH_HEADER, maskAiToken, parseAiKeyModel, parseAiToken, type AiAuthHeader, type AiKeyOwner, type StoredAiKey } from "../domain/ai-key.ts";
+import { APP_OWNER, DEFAULT_AI_AUTH_HEADER, maskAiToken, parseAiKeyModel, parseAiToken, userAiKeyOwner, type AiAuthHeader, type AiKeyOwner, type StoredAiKey } from "../domain/ai-key.ts";
 import { credentialDecision, type SecretState } from "../domain/secret-state.ts";
 import type { AiCredentialSource, ResolveCredentialResult } from "./ai-credential-source.port.ts";
 import type { AiProviderSetting } from "./ai-provider-setting.ts";
 import type { AiSecretRepository } from "./ai-secret-repository.port.ts";
+import type { UserAiCredentialSource } from "./user-ai-credential-source.port.ts";
 import { aiSecretsLine } from "./ai-secrets-line.ts";
 import { MasterKeyStoreError } from "../../../shared/ports/master-key-store.port.ts";
 import type { OpenFailure, SealContext, SealOutcome, SecretCipher, SecretKind } from "../../../shared/ports/secret-cipher.port.ts";
@@ -71,14 +72,23 @@ function seal(deps: AiSecretsDeps, plain: string, context: SealContext): SealOut
   }
 }
 
+/** Dạng che của một key đã lưu (067 `appKey`, 073 `AccountAiKeyView.key`): không token, chỉ đuôi che. */
+export type AiKeyView =
+  | { readonly state: "not_set" }
+  | { readonly state: "set" | "needs_reentry"; readonly masked: string; readonly model: string; readonly authHeader: AiAuthHeader; readonly updatedAt: string };
+
+function keyViewOf(key: KeyRead): AiKeyView {
+  return key.state === "not_set"
+    ? { state: "not_set" }
+    : { state: key.state, masked: key.record.tokenHint, model: key.record.model, authHeader: key.record.authHeader, updatedAt: key.record.updatedAt };
+}
+
 export type AiSettings = {
   readonly baseUrl:
     | { readonly state: "not_set" }
     | { readonly state: "set"; readonly masked: string; readonly fingerprint: string; readonly updatedAt: string }
     | { readonly state: "needs_reentry"; readonly updatedAt: string };
-  readonly appKey:
-    | { readonly state: "not_set" }
-    | { readonly state: "set" | "needs_reentry"; readonly masked: string; readonly model: string; readonly authHeader: AiAuthHeader; readonly updatedAt: string };
+  readonly appKey: AiKeyView;
 };
 
 /** Cài đặt AI ở dạng che (không bản rõ). */
@@ -99,10 +109,7 @@ export class GetAiSettings {
           : base.state === "set"
             ? { state: "set", masked: maskAiBaseUrl(base.url), fingerprint: this.fingerprintOf(base.url), updatedAt: base.updatedAt }
             : { state: "needs_reentry", updatedAt: base.updatedAt },
-      appKey:
-        key.state === "not_set"
-          ? { state: "not_set" }
-          : { state: key.state, masked: key.record.tokenHint, model: key.record.model, authHeader: key.record.authHeader, updatedAt: key.record.updatedAt },
+      appKey: keyViewOf(key),
     };
   }
 }
@@ -123,51 +130,62 @@ export class SaveAiBaseUrl {
   }
 }
 
-export interface SaveAppAiKeyInput {
+export interface SaveAiKeyInput {
   readonly token?: string;
   readonly model: string;
   readonly authHeader?: AiAuthHeader;
 }
+export type SaveAppAiKeyInput = SaveAiKeyInput;
 
-export type SaveAppAiKeyResult =
+export type SaveAiKeyResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly error: "invalid_token" | "invalid_model" | "token_required" | "secret_store_unavailable" };
+export type SaveAppAiKeyResult = SaveAiKeyResult;
+
+/**
+ * Lõi lưu key theo chủ key (067 D-3; 073 D-2), dùng chung cho key của app và key cá nhân. Thứ tự kiểm: `invalid_token` →
+ * `invalid_model` → `token_required` (vắng token khi chưa có key hoặc cần nhập lại) → `secret_store_unavailable`.
+ * Kiểu header: body ?? giá trị đang lưu của CHÍNH chủ key đó ?? `bearer`. Niêm phong với AAD gắn chủ key.
+ */
+function saveKeyFor(deps: AiSecretsDeps, owner: AiKeyOwner, input: SaveAiKeyInput, by: number): SaveAiKeyResult {
+  const { repository, clock, log } = deps;
+  const token = input.token === undefined ? undefined : parseAiToken(input.token);
+  if (token !== undefined && !token.ok) return { ok: false, error: "invalid_token" };
+  const model = parseAiKeyModel(input.model);
+  if (!model.ok) return { ok: false, error: "invalid_model" };
+
+  const current = readKey(deps, owner);
+  const now = clock.now().toISOString();
+  const existing = current.state === "not_set" ? null : current.record;
+  const authHeader = input.authHeader ?? existing?.authHeader ?? DEFAULT_AI_AUTH_HEADER;
+
+  if (token === undefined) {
+    if (current.state !== "set") return { ok: false, error: "token_required" };
+    repository.saveKey({ ...current.record, model: model.model, authHeader, updatedAt: now, updatedBy: by });
+    log(aiSecretsLine.keySaved(by, "kept", owner));
+    return { ok: true };
+  }
+  const sealed = seal(deps, token.token, tokenContext(owner));
+  if (sealed === null) return { ok: false, error: "secret_store_unavailable" };
+  repository.saveKey({
+    owner,
+    sealedToken: sealed.sealed,
+    tokenHint: maskAiToken(token.token),
+    model: model.model,
+    authHeader,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+    updatedBy: by,
+  });
+  log(aiSecretsLine.keySaved(by, "replaced", owner));
+  return { ok: true };
+}
 
 export class SaveAppAiKey {
   constructor(private readonly deps: AiSecretsDeps) {}
 
   save(input: SaveAppAiKeyInput, by: number): SaveAppAiKeyResult {
-    const { repository, clock, log } = this.deps;
-    const token = input.token === undefined ? undefined : parseAiToken(input.token);
-    if (token !== undefined && !token.ok) return { ok: false, error: "invalid_token" };
-    const model = parseAiKeyModel(input.model);
-    if (!model.ok) return { ok: false, error: "invalid_model" };
-
-    const current = readKey(this.deps, APP_OWNER);
-    const now = clock.now().toISOString();
-    const existing = current.state === "not_set" ? null : current.record;
-    const authHeader = input.authHeader ?? existing?.authHeader ?? DEFAULT_AI_AUTH_HEADER;
-
-    if (token === undefined) {
-      if (current.state !== "set") return { ok: false, error: "token_required" };
-      repository.saveKey({ ...current.record, model: model.model, authHeader, updatedAt: now, updatedBy: by });
-      log(aiSecretsLine.keySaved(by, "kept"));
-      return { ok: true };
-    }
-    const sealed = seal(this.deps, token.token, tokenContext(APP_OWNER));
-    if (sealed === null) return { ok: false, error: "secret_store_unavailable" };
-    repository.saveKey({
-      owner: APP_OWNER,
-      sealedToken: sealed.sealed,
-      tokenHint: maskAiToken(token.token),
-      model: model.model,
-      authHeader,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-      updatedBy: by,
-    });
-    log(aiSecretsLine.keySaved(by, "replaced"));
-    return { ok: true };
+    return saveKeyFor(this.deps, APP_OWNER, input, by);
   }
 }
 
@@ -187,7 +205,7 @@ export class DeleteAppAiKey {
       return { ok: false, error: "provider_in_use" };
     }
     const deleted = this.deps.repository.deleteKey(APP_OWNER);
-    if (deleted) this.deps.log(aiSecretsLine.keyDeleted(by));
+    if (deleted) this.deps.log(aiSecretsLine.keyDeleted(by, APP_OWNER));
     return { ok: true, deleted };
   }
 }
@@ -203,6 +221,60 @@ export class ResolveAiCredential implements AiCredentialSource {
     if (reason !== null) return { ok: false, reason };
     if (base.state !== "set" || key.state !== "set") return { ok: false, reason: "key_not_set" }; // không xảy ra: credentialDecision đã loại
     return { ok: true, credential: { token: key.token, baseUrl: base.url, model: key.record.model, authHeader: key.record.authHeader } };
+  }
+}
+
+/**
+ * (073, D-5) Cài `UserAiCredentialSource` bằng `AiCredentialSource` (`ResolveAiCredential`): `resolve(user:<userId>)`. Chỉ có
+ * `resolveForUser`, nên người giữ port không chọn được chủ `app`.
+ */
+export class ResolveUserAiCredential implements UserAiCredentialSource {
+  constructor(private readonly credentials: AiCredentialSource) {}
+
+  resolveForUser(userId: number): ResolveCredentialResult {
+    return this.credentials.resolve(userAiKeyOwner(userId));
+  }
+}
+
+/**
+ * Body của `GET|PUT|DELETE /api/account/ai-key` (073, D-4): key cá nhân ở dạng che + chỉ TRẠNG THÁI base URL của app
+ * (không dạng che, không dấu vân, không host: host nội bộ).
+ */
+export type AccountAiKeyView = {
+  readonly key: AiKeyView;
+  readonly appBaseUrl: SecretState;
+};
+
+/**
+ * Key AI cá nhân của người dùng (073, D-2). Mọi use case dưới đây chỉ nhận `userId` của người gọi (HTTP lấy từ phiên) và tự dựng
+ * chủ `user:<userId>`: không có tham số chủ key từ bên ngoài, không bao giờ đọc/ghi key của app.
+ */
+export class GetUserAiKey {
+  constructor(private readonly deps: AiSecretsDeps) {}
+
+  read(userId: number): AccountAiKeyView {
+    return { key: keyViewOf(readKey(this.deps, userAiKeyOwner(userId))), appBaseUrl: readBaseUrl(this.deps).state };
+  }
+}
+
+export class SaveUserAiKey {
+  constructor(private readonly deps: AiSecretsDeps) {}
+
+  /** Cùng quy tắc với key của app (`saveKeyFor`); `by` = chính `userId`. Lưu được cả khi admin chưa đặt base URL. */
+  save(userId: number, input: SaveAiKeyInput): SaveAiKeyResult {
+    return saveKeyFor(this.deps, userAiKeyOwner(userId), input, userId);
+  }
+}
+
+export class DeleteUserAiKey {
+  constructor(private readonly deps: AiSecretsDeps) {}
+
+  /** Idempotent; chỉ ghi log khi có hàng bị xoá. Không kiểm `provider_in_use` (chỉ key của app, 071). */
+  delete(userId: number): { readonly deleted: boolean } {
+    const owner = userAiKeyOwner(userId);
+    const deleted = this.deps.repository.deleteKey(owner);
+    if (deleted) this.deps.log(aiSecretsLine.keyDeleted(userId, owner));
+    return { deleted };
   }
 }
 
