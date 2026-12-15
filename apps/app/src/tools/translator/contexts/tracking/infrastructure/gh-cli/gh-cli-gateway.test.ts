@@ -334,3 +334,100 @@ describe("GhCliGateway.checkAccess (009 AC-19)", () => {
     await expect(new GhCliGateway({ command: "/definitely/not/gh" }).checkAccess()).rejects.toMatchObject({ reason: "gh_not_found" });
   });
 });
+
+// Chuỗi query ScanProject chụp trước khi có 110 (đường của poller phải giữ nguyên từng byte).
+const SCAN_QUERY_BEFORE_110 = `query ScanProject($owner: String!, $number: Int!, $cursor: String, $statusField: String!, $withStatus: Boolean!) {
+  organization(login: $owner) {
+    projectV2(number: $number) {
+      title
+      field(name: $statusField) @include(if: $withStatus) { __typename }
+      items(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          content { __typename ... on Issue { id updatedAt state number url title repository { nameWithOwner } } }
+          fieldValueByName(name: $statusField) @include(if: $withStatus) {
+            __typename
+            ... on ProjectV2ItemFieldSingleSelectValue { name optionId }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+describe("GhCliGateway: assignees ở pha quét (110, ngoài port)", () => {
+  it("AC-1: scanProject gửi query đúng từng byte như trước 110 (org và user), không có assignees, kết quả không có trường assignees", async () => {
+    const { gw, calls } = gateway(contractFixture());
+    const org = await gw.scanProject(CONTRACT_PROJECT, N);
+    await gw.scanProject({ ...CONTRACT_PROJECT, ownerType: "user" }, { statusField: "Status" });
+    const [q1, q2] = calls().map((c) => JSON.parse(c.stdin).query as string);
+    expect(q1).toBe(SCAN_QUERY_BEFORE_110);
+    expect(q2).toBe(SCAN_QUERY_BEFORE_110.replace("organization(login: $owner)", "user(login: $owner)"));
+    expect(q1).not.toContain("assignees");
+    expect(Object.keys(org).sort()).toEqual(["issues", "pages", "skipped", "statusField", "title"]);
+  });
+
+  it("scanProjectWithAssignees: cùng operationName và biến, query thêm assignees(first: 20) { totalCount nodes { login } }; bảng nodeId -> { logins, total }", async () => {
+    const many = Array.from({ length: 25 }, (_, i) => `u${i}`);
+    const fixture: GitHubFixture = {
+      ...contractFixture(),
+      items: [
+        { kind: "issue", issue: issue("I_a", { assignees: ["a", "B"] }) },
+        { kind: "issue", issue: issue("I_b", { assignees: [] }), state: "CLOSED" },
+        { kind: "issue", issue: issue("I_c", { assignees: many }) },
+        { kind: "pullRequest" },
+      ],
+    };
+    const { gw, calls } = gateway(fixture);
+    const scan = await gw.scanProjectWithAssignees(CONTRACT_PROJECT, { statusField: "Status" });
+    expect(scan.issues.map((i) => i.nodeId)).toEqual(["I_a", "I_b", "I_c"]);
+    expect(scan.skipped.pullRequest).toBe(1);
+    expect(scan.assignees.get("I_a")).toEqual({ logins: ["a", "B"], total: 2 });
+    expect(scan.assignees.get("I_b")).toEqual({ logins: [], total: 0 });
+    expect(scan.assignees.get("I_c")!.total).toBe(25);
+    expect(scan.assignees.get("I_c")!.logins).toHaveLength(20);
+    const body = JSON.parse(calls()[0]!.stdin);
+    expect(body.operationName).toBe("ScanProject");
+    expect(body.query).toBe(SCAN_QUERY_BEFORE_110.replace("repository { nameWithOwner } } }", "repository { nameWithOwner } assignees(first: 20) { totalCount nodes { login } } } }"));
+    expect(body.variables).toEqual({ owner: "acme", number: 3, cursor: null, statusField: "Status", withStatus: true });
+  });
+
+  it("scanProjectWithAssignees: GHES không có field assignees -> process_failed; scanProject vẫn chạy", async () => {
+    const { gw } = gateway(contractFixture(), "assignees-unsupported");
+    await expect(gw.scanProjectWithAssignees(CONTRACT_PROJECT, N)).rejects.toMatchObject({ reason: "process_failed" });
+    await expect(gw.scanProject(CONTRACT_PROJECT, N)).resolves.toMatchObject({ pages: 1 });
+  });
+});
+
+describe("GhCliGateway.lookupUser (110, ngoài port)", () => {
+  it("AC-4: login chỉ ở biến GraphQL trên stdin, không ở argv hay chuỗi query; ok trả login của GitHub", async () => {
+    const { gw, calls } = gateway({ ...contractFixture(), users: ["Sato-K"] });
+    expect(await gw.lookupUser("SATO-k")).toEqual({ kind: "ok", login: "Sato-K" });
+    expect(await gw.lookupUser("FAKE-USER")).toEqual({ kind: "ok", login: "fake-user" });
+    const [call] = calls();
+    expect(call!.operationName).toBe("UserLookup");
+    expect(call!.argv).toEqual(["api", "graphql", "--input", "-"]);
+    const body = JSON.parse(call!.stdin) as { query: string; variables: Record<string, unknown> };
+    expect(body.variables).toEqual({ login: "SATO-k" });
+    expect(body.query).not.toMatch(/sato/i);
+    expect(body.query).toMatch(/user\(login: \$login\)/);
+  });
+
+  it("AC-5: user null + NOT_FOUND 'Could not resolve to a User' -> not_found (không phải err:project_not_found)", async () => {
+    const { gw } = gateway(contractFixture());
+    expect(await gw.lookupUser("bridge-tools-no-such-user-7f3a9c")).toEqual({ kind: "not_found" });
+    expect(await gw.lookupUser("acme")).toEqual({ kind: "not_found" }); // owner org không phải user
+  });
+
+  it.each<[string, unknown]>([
+    ["error-partial", { kind: "err", reason: "process_failed" }],
+    ["user-null", { kind: "null" }],
+    ["auth", { kind: "err", reason: "not_authenticated" }],
+    ["network", { kind: "err", reason: "network" }],
+    ["garbage", { kind: "err", reason: "bad_output" }],
+    ["bad-shape", { kind: "err", reason: "bad_output" }],
+  ])("AC-5 chế độ %s -> %o", async (mode, expected) => {
+    const { gw } = gateway(contractFixture(), mode);
+    expect(await gw.lookupUser("fake-user")).toEqual(expected);
+  });
+});
