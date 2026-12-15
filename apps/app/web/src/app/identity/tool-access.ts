@@ -29,6 +29,15 @@ export function visibleBell(tools: readonly ToolDefinition[], session: SessionDt
   return visibleTools(tools, session).find((t) => t.bell !== undefined)?.bell ?? null;
 }
 
+/**
+ * Mục "GitHub login" trên `/account` (104, Câu hỏi 6): chỉ người thấy Issue Translator (admin luôn; member có quyền translator).
+ * Chưa biết phiên → không hiện (mục không phải lối vào tool; API vẫn mở cho mọi người đã đăng nhập).
+ */
+export function showsGitHubLogin(session: SessionDto | null | undefined): boolean {
+  if (session?.state !== "authenticated") return false;
+  return session.user.role === "admin" || session.access.tools.some((t) => t.tool === "translator");
+}
+
 /** Route chỉ admin: member → `"admin_only"`; admin hoặc chưa biết phiên → null (server vẫn chặn). */
 export function adminRouteTarget(session: SessionDto | null | undefined): "admin_only" | null {
   return session?.state === "authenticated" && session.user.role !== "admin" ? "admin_only" : null;

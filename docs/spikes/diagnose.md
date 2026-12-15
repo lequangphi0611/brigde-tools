@@ -719,6 +719,23 @@ Kiểm tay trên Windows công ty sau khi deploy bản có 096, bằng PAT thậ
 
 Kết quả: (chưa chạy)
 
+## Kiểm GitHub login (104)
+
+Thủ công, không chặn merge (AC-17). Máy Windows thật chạy bản 104, `gh` đăng nhập `GH_HOST` như mọi lần, có admin và ít nhất một member có quyền translator vào qua LAN. Spec: `docs/features/104-my-github-login/spec.md`. Không dán login, host hay tên người thật vào kết quả; chỉ ghi có/không, mã và số.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| G1 | `bridge-tools.cmd deploy` bản 104 | Deploy OK; log `[storage]` có migration lên 31 |
+| G2 | Mỗi người (admin, member) mở **Tài khoản** (`/account`) | Có mục "GitHub login"; login đang dùng = username "(theo username)"; trạng thái hiện sau tối đa vài giây |
+| G3 | Người có username trùng login GHES | "Đã khớp", câu nêu login GHES (đúng hoa thường GHES trả về) |
+| G4 | Người có username khác login GHES: gõ login thật vào "Sửa GitHub login", Lưu | "(tự đặt)", "Đã khớp"; gõ sai cú pháp (vd có dấu cách) → lỗi dưới ô, không lưu |
+| G5 | Mỗi người mở chuông | Dòng trạng thái đúng ("Đã khớp GitHub: …" hoặc "Chưa khớp GitHub, đang hiện tất cả"); số chuông và danh sách như trước 104 |
+| G6 | Ghi lại: lần mở `/account` đầu tiên mất bao lâu tới khi có trạng thái; có `unchecked` không, `reason=` gì | Số giây, mã (đối chiếu kết quả spike 110 nếu đã có) |
+| G7 | Tìm trong `logs\app.log` theo login của từng người | Không có dòng nào chứa login; chỉ có `[auth] GITHUB_LOGIN_SET user=<id> source=…` và `[auth] GITHUB_LOGIN_CHECK user=<id> result=…` |
+| G8 | `pnpm diagnose`, `bridge-tools.cmd user list` | Không in login GitHub |
+
+Kết quả: (chưa chạy)
+
 ## Kiểm provider dưới Task Scheduler (072)
 
 Kiểm tay trên Windows công ty sau khi deploy bản 072 (AC-18, không chặn merge). Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Không gõ lại key, URL, host, model; chỉ gõ lại các dòng `ai-check …`, `[sched] ai-check …`, `[check] …`.

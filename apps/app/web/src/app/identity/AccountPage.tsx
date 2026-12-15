@@ -8,9 +8,11 @@ import { FormErrorNotice } from "./FormError.tsx";
 import { passwordChangeServerError, validatePasswordChange, type FormError } from "./identity-copy.ts";
 import { TextField } from "./TextField.tsx";
 import { AccountArea } from "./AccountArea.tsx";
+import { AccountGitHubLogin } from "./AccountGitHubLogin.tsx";
+import { showsGitHubLogin } from "./tool-access.ts";
 import styles from "./AccountPage.module.css";
 
-/** `/account`: thông tin tài khoản + tự đổi mật khẩu (029 D-8); mục "Thông tin" của khu Tài khoản (thanh con 073). */
+/** `/account`: thông tin tài khoản + GitHub login (104, chỉ người có translator) + tự đổi mật khẩu (029 D-8); mục "Thông tin" của khu Tài khoản (thanh con 073). */
 export function AccountPage() {
   const session = useQuery({
     queryKey: sessionQueryKey,
@@ -29,12 +31,13 @@ export function AccountPage() {
           <section aria-labelledby="account-info-h" className={styles.section}>
             <h2 id="account-info-h" className="t-title-section">Thông tin</h2>
             <dl className={styles.facts}>
-              <dt className="t-label">Username GitHub</dt>
+              <dt className="t-label">Tên đăng nhập</dt>
               <dd data-testid="account-username">{user?.username ?? ""}</dd>
               <dt className="t-label">Vai trò</dt>
               <dd data-testid="account-role">{user === null ? "" : user.role === "admin" ? "Admin" : "Thành viên"}</dd>
             </dl>
           </section>
+          {showsGitHubLogin(session.data) ? <AccountGitHubLogin /> : null}
           <section aria-labelledby="account-password-h" className={styles.section}>
             <h2 id="account-password-h" className="t-title-section">Đổi mật khẩu</h2>
             <p className={`${styles.meta} t-meta`}>Đổi xong, mọi phiên đăng nhập khác (máy khác, trình duyệt khác) bị đăng xuất. Trình duyệt này vẫn đăng nhập.</p>

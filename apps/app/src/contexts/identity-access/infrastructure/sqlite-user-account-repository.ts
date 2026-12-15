@@ -13,6 +13,7 @@ interface Row {
   last_login_at: string | null;
   must_change_password: number;
   locked_at: string | null;
+  github_login?: string | null;
 }
 
 const toAccount = (r: Row): UserAccount => ({
@@ -27,6 +28,8 @@ const toAccount = (r: Row): UserAccount => ({
   mustChangePassword: r.must_change_password === 1,
   // DB cũ (CLI chấp nhận user_version 16-17) chưa có cột `locked_at` → undefined.
   lockedAt: r.locked_at ?? null,
+  // DB cũ (CLI chấp nhận user_version trước 31) chưa có cột `github_login` → undefined.
+  githubLogin: r.github_login ?? null,
 });
 
 export class SqliteUserAccountRepository implements UserAccountRepository {
@@ -51,6 +54,7 @@ export class SqliteUserAccountRepository implements UserAccountRepository {
       lastLoginAt: null,
       mustChangePassword: false,
       lockedAt: null,
+      githubLogin: null,
     };
   }
 
@@ -86,6 +90,10 @@ export class SqliteUserAccountRepository implements UserAccountRepository {
 
   changeUsername(id: UserId, username: string, usernameKey: string): void {
     this.db.raw.prepare("UPDATE user_account SET username = ?, username_key = ? WHERE id = ?").run(username, usernameKey, id);
+  }
+
+  setGitHubLogin(id: UserId, githubLogin: string | null): void {
+    this.db.raw.prepare("UPDATE user_account SET github_login = ? WHERE id = ?").run(githubLogin, id);
   }
 
   changeRole(id: UserId, role: Role): void {

@@ -12,10 +12,15 @@ export interface UnreadItemDto {
   readonly at: string;
 }
 
+/** GitHub identity của người gọi (104): `matched` kèm login GitHub trả về; chưa khớp hay chưa kiểm được đều là `unmatched`. */
+export type UnreadGitHubDto = { readonly state: "matched"; readonly login: string } | { readonly state: "unmatched" };
+
 export interface UnreadDto {
   readonly count: number;
   readonly items: readonly UnreadItemDto[];
   readonly asOf: string;
+  /** 104: vắng (server cũ) thì chuông không vẽ dòng trạng thái. */
+  readonly github?: UnreadGitHubDto;
 }
 
 export const unreadQueryKey = ["translator", "unread"] as const;

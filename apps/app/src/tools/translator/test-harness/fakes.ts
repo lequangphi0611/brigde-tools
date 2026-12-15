@@ -41,6 +41,12 @@ export class FakeGitHub implements GitHubGateway {
   /** 013a: board riêng của các project khác (`seedBoard`); project `fake/N` chưa nạp là board rỗng. */
   private readonly boards = new Map<string, GitHubFixture>();
   private failures: { remaining: number; reason: GitHubFailureReason } | null = null;
+  /** 104 (D-4): login do harness nạp (`setUsers`); mặc định rỗng: không biết login nào, kể cả `fake-user`. */
+  private users: readonly string[] = [];
+  /** 104 (D-4): công tắc lỗi riêng của `findUser` (không dùng chung `failNext`). */
+  private userLookupFailures: { remaining: number; reason: GitHubFailureReason } | null = null;
+  /** 104 (D-4): số lần gọi `findUser` (mọi login, mọi kết quả, kể cả lần bị làm lỗi) từ lần `reset` gần nhất. */
+  userLookups = 0;
 
   /** Harness (011): `count` lần gọi kế tiếp (bất kỳ method) ném `GitHubFailure(reason)`; `count = 0` huỷ. */
   failNext(count: number, reason: GitHubFailureReason): void {
@@ -52,6 +58,16 @@ export class FakeGitHub implements GitHubGateway {
     const { reason } = this.failures;
     if (--this.failures.remaining <= 0) this.failures = null;
     throw new GitHubFailure(reason);
+  }
+
+  /** Harness (104): thay toàn bộ tập login mà `findUser` biết (cộng với `fixture.users` nếu fixture có). */
+  setUsers(logins: readonly string[]): void {
+    this.users = [...logins];
+  }
+
+  /** Harness (104): `count` lần gọi `findUser` kế tiếp ném `GitHubFailure(reason)`; `count = 0` huỷ. Không đụng `failNext`. */
+  failNextUserLookup(count: number, reason: GitHubFailureReason): void {
+    this.userLookupFailures = count > 0 ? { remaining: count, reason } : null;
   }
 
   load(fixture: GitHubFixture): void {
@@ -94,6 +110,25 @@ export class FakeGitHub implements GitHubGateway {
     this.fixture = emptyFixture();
     this.boards.clear();
     this.failures = null;
+    this.users = [];
+    this.userLookupFailures = null;
+    this.userLookups = 0;
+  }
+
+  /**
+   * 104 (D-4): login trong `fixture.users` hoặc tập do harness nạp; so không phân biệt hoa thường, trả login như đã nạp.
+   * KHÔNG chịu `failNext` (lần tra lười của chuông không được tiêu lỗi cài cho poller); có công tắc riêng `failNextUserLookup`.
+   */
+  async findUser(login: string): Promise<{ login: string } | null> {
+    this.userLookups++;
+    if (this.userLookupFailures) {
+      const { reason } = this.userLookupFailures;
+      if (--this.userLookupFailures.remaining <= 0) this.userLookupFailures = null;
+      throw new GitHubFailure(reason);
+    }
+    const key = login.toLowerCase();
+    const found = [...(this.fixture.users ?? []), ...this.users].find((u) => u.toLowerCase() === key);
+    return found === undefined ? null : { login: found };
   }
 
   /** 009: tài khoản `fake-user`; chịu `failNext` như các method khác. */

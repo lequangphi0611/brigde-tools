@@ -141,6 +141,11 @@ export interface GitHubGateway {
    * `GitHubFailure("project_not_found")` (ưu tiên `scope_missing`/`not_authenticated`); sai hình → `bad_output`. Không có kết quả `null`.
    */
   describeProject(project: ProjectRef): Promise<ProjectDescription>;
+  /**
+   * Tra một người dùng GitHub theo login (104, ADR-0049 quyết định 5). Trả login như GitHub trả về (hoa thường của GitHub);
+   * `null` = không có người dùng đó (gồm `user` null không kèm lỗi). Lỗi hệ thống ném `GitHubFailure`. Không ghi DB, không phát event.
+   */
+  findUser(login: string): Promise<{ readonly login: string } | null>;
 }
 
 export interface IssueRef {

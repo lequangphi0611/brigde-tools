@@ -29,13 +29,15 @@ describe("030 AC-12 harness cấp quyền", () => {
     expect([admin.status, await admin.json()]).toEqual([400, { error: "admin_has_full_access" }]);
     expect(count(deps, "user_tool_grant")).toBe(1);
 
+    deps.storage.raw.prepare("INSERT INTO github_login_check (user_id, login_key, result, checked_at) VALUES (1, 'fake-user', 'not_found', 't')").run();
     await post(app, "/clear");
-    expect([count(deps, "user_tool_grant"), count(deps, "user_project_grant")]).toEqual([0, 0]);
+    expect([count(deps, "user_tool_grant"), count(deps, "user_project_grant"), count(deps, "github_login_check")]).toEqual([0, 0, 0]);
 
     await post(app, "/accounts", { username: "dong-nghiep", password: "mat-khau-dong-nghiep", role: "member" });
     await put(app, "/access", { username: "dong-nghiep", tools: [{ tool: "translator", projects: ["org:fake/1"] }] });
+    deps.storage.raw.prepare("INSERT INTO github_login_check (user_id, login_key, result, checked_at) VALUES (1, 'dong-nghiep', 'matched', 't')").run();
     await app.request("/__test__/reset", { method: "POST" });
-    expect([count(deps, "user_tool_grant"), count(deps, "user_project_grant")]).toEqual([0, 0]);
+    expect([count(deps, "user_tool_grant"), count(deps, "user_project_grant"), count(deps, "github_login_check")]).toEqual([0, 0, 0]);
   });
 });
 

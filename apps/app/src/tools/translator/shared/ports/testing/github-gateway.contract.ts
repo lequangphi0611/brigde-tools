@@ -243,6 +243,15 @@ export function runGitHubGatewayContract(name: string, options: { create: (fixtu
       });
     });
 
+    describe("findUser (104 AC-5)", () => {
+      it("login có trong users (khác hoa thường) → login như trong users; không có → null", async () => {
+        const gateway = await make({ users: ["ZZ-User"] });
+        expect(await gateway.findUser("zz-user")).toEqual({ login: "ZZ-User" });
+        expect(await gateway.findUser("ZZ-USER")).toEqual({ login: "ZZ-User" });
+        expect(await gateway.findUser("khong-co")).toBeNull();
+      });
+    });
+
     it("id lặp chỉ trả một lần", async () => {
       const details = await (await make()).fetchIssueDetails(["I_open", "I_open"]);
       expect(details.issues.map((i) => i.nodeId)).toEqual(["I_open"]);

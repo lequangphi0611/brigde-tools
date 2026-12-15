@@ -187,6 +187,10 @@ import { RequestRateMeter } from "./server/push/request-rate-meter.ts";
 import { clientAddressOf } from "./server/identity/client-address.ts";
 import { sessionCookieName } from "./server/identity/session-cookie.ts";
 import { createServerGitHubLogin } from "./server/identity/server-github-login.ts";
+import { createGitHubUserDirectory } from "./server/identity/github-user-directory.ts";
+import { GetGitHubLogin, GitHubLoginLookups, SetGitHubLogin } from "./contexts/identity-access/application/github-login.ts";
+import type { GitHubUserDirectory } from "./contexts/identity-access/application/github-user-directory.port.ts";
+import { SqliteGitHubLoginCheckRepository } from "./contexts/identity-access/infrastructure/sqlite-github-login-check-repository.ts";
 import { AuthState } from "./contexts/identity-access/application/auth-state.ts";
 import { ChangePassword } from "./contexts/identity-access/application/change-password.ts";
 import { LogIn } from "./contexts/identity-access/application/log-in.ts";
@@ -391,6 +395,8 @@ interface IdentityWiring {
   clock: Clock;
   hasher: PasswordHasher;
   serverLogin: ServerGitHubLogin;
+  /** Tra người dùng GitHub theo login (104): bọc `GitHubGateway.findUser` của translator theo cấu trúc. */
+  githubUsers: GitHubUserDirectory;
   port: number;
   log: (line: string) => void;
   clientAddress?: (c: Context) => string;
@@ -428,6 +434,9 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
   const signupThrottle = new SignupThrottle(w.clock);
   const userAccess = new SqliteUserAccessRepository(w.storage);
   const base = { accounts, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, clock: w.clock };
+  // 104 (ADR-0049): GitHub login của tài khoản, tra lười qua `GitHubUserDirectory`, kết quả lưu ở `github_login_check`.
+  const githubLoginDeps = { accounts, checks: new SqliteGitHubLoginCheckRepository(w.storage), directory: w.githubUsers, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log };
+  const githubLookups = new GitHubLoginLookups(githubLoginDeps);
   const api: IdentityApiDeps = {
     authState: new AuthState(accounts),
     setUp: new SetUpFirstAdmin({ ...base, events: w.bus }),
@@ -437,6 +446,8 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     resolveSession: new ResolveSession({ sessions, accounts, tokens, clock: w.clock }),
     readAccess: new ReadUserAccess({ access: userAccess, catalog: GRANTABLE_TOOLS }),
     serverLogin: w.serverLogin,
+    getGitHubLogin: new GetGitHubLogin(githubLookups),
+    setGitHubLogin: new SetGitHubLogin(githubLoginDeps, githubLookups),
     cookieName: sessionCookieName(w.port),
     clientAddress: w.clientAddress ?? clientAddressOf,
     log: w.log,
@@ -1159,7 +1170,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     });
     const addressOverride = new ClientAddressOverride();
     const wiredIdentity = wireIdentity({
-      storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS), serverLogin: createServerGitHubLogin(github), port: fakePort, log: () => {},
+      storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS), serverLogin: createServerGitHubLogin(github), githubUsers: createGitHubUserDirectory(github), port: fakePort, log: () => {},
       trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode: harnessNetwork.get,
       clientAddress: (c) => addressOverride.resolve(c, clientAddressOf),
     });
@@ -1297,7 +1308,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     log,
   });
   const wiredIdentity = wireIdentity({
-    storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), port, log,
+    storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), githubUsers: createGitHubUserDirectory(github), port, log,
     trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode,
   });
   aiSecrets.readState.run();

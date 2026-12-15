@@ -187,6 +187,28 @@ describe("011 /__test__/github", () => {
     expect((await post("/github/failures", { count: 1, reason: "lạ" })).status).toBe(400);
     expect((await post("/github/failures", { count: -1, reason: "network" })).status).toBe(400);
   });
+
+  it("104 D-4: /github/users, /github/user-lookup-failures, /github/user-lookups; /reset xoá cả ba; failGitHub không làm findUser lỗi", async () => {
+    const { deps, post } = setup();
+    const app = createApp(deps);
+    const lookups = async () => ((await (await app.request("/__test__/github/user-lookups")).json()) as { lookups: number }).lookups;
+    expect(await lookups()).toBe(0);
+    expect(await deps.harness!.github.findUser("fake-user")).toBeNull();
+    expect((await post("/github/users", { logins: ["Fake-User"] })).status).toBe(200);
+    expect(await deps.harness!.github.findUser("fake-user")).toEqual({ login: "Fake-User" });
+    await post("/github/failures", { count: 1, reason: "network" });
+    expect(await deps.harness!.github.findUser("fake-user")).toEqual({ login: "Fake-User" });
+    await expect(deps.harness!.github.checkAccess()).rejects.toMatchObject({ reason: "network" });
+    expect((await post("/github/user-lookup-failures", { count: 1, reason: "network" })).status).toBe(200);
+    await expect(deps.harness!.github.findUser("fake-user")).rejects.toMatchObject({ reason: "network" });
+    expect(await lookups()).toBe(4);
+    for (const bad of [{ logins: "x" }, { logins: [""] }, {}, { logins: [], extra: 1 }]) expect((await post("/github/users", bad)).status, JSON.stringify(bad)).toBe(400);
+    for (const bad of [{ count: 1, reason: "lạ" }, { count: -1, reason: "network" }, {}]) expect((await post("/github/user-lookup-failures", bad)).status, JSON.stringify(bad)).toBe(400);
+    await post("/github/user-lookup-failures", { count: 2, reason: "timeout" });
+    await post("/reset");
+    expect(await lookups()).toBe(0);
+    expect(await deps.harness!.github.findUser("fake-user")).toBeNull();
+  });
 });
 
 describe("009 harness: kiểm Claude CLI", () => {

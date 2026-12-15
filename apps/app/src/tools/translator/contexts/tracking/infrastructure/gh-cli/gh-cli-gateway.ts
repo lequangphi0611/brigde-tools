@@ -231,6 +231,23 @@ export class GhCliGateway implements GitHubGateway {
     }
   }
 
+  /**
+   * 104 (ADR-0049 quyết định 5): port `findUser` bọc `lookupUser` của 110. `ok` → login GitHub trả về; `not_found` và `null`
+   * (user null không kèm lỗi) → `null`; `err` → ném `GitHubFailure(reason)`. Đổi theo kết quả 110 trên GHES chỉ ở đây.
+   */
+  async findUser(login: string): Promise<{ login: string } | null> {
+    const result = await this.lookupUser(login);
+    switch (result.kind) {
+      case "ok":
+        return { login: result.login };
+      case "not_found":
+      case "null":
+        return null;
+      case "err":
+        throw new GitHubFailure(result.reason);
+    }
+  }
+
   private async scan(project: ProjectRef, options: ScanOptions, withAssignees: boolean): Promise<ProjectScanWithAssignees> {
     const ownerField = project.ownerType === "org" ? "organization" : "user";
     const query = scanQuery(ownerField, { withAssignees });

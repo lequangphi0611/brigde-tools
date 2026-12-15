@@ -171,3 +171,43 @@ describe("FakeGitHub.describeProject (013b AC-3)", () => {
     await expect(fake.describeProject(P(1))).resolves.toMatchObject({ itemCount: 0 });
   });
 });
+
+describe("FakeGitHub.findUser (104 AC-5, D-4)", () => {
+  const P = { owner: "fake", ownerType: "org" as const, number: 1 };
+
+  it("sau reset không biết login nào, kể cả fake-user; setUsers thay toàn bộ tập, so không phân biệt hoa thường", async () => {
+    const fake = new FakeGitHub();
+    fake.setUsers(["Fake-User"]);
+    fake.reset();
+    expect(await fake.findUser("fake-user")).toBeNull();
+    fake.setUsers(["Fake-User", "dn-github"]);
+    expect(await fake.findUser("FAKE-USER")).toEqual({ login: "Fake-User" });
+    fake.setUsers(["dn-github"]);
+    expect(await fake.findUser("fake-user")).toBeNull();
+    expect(await fake.findUser("DN-GITHUB")).toEqual({ login: "dn-github" });
+  });
+
+  it("không chịu failNext: lỗi cài cho poller vẫn còn cho scanProject", async () => {
+    const fake = new FakeGitHub();
+    fake.failNext(1, "network");
+    await expect(fake.findUser("x")).resolves.toBeNull();
+    await expect(fake.scanProject(P, { statusField: null })).rejects.toMatchObject({ name: "GitHubFailure", reason: "network" });
+    await expect(fake.scanProject(P, { statusField: null })).resolves.toMatchObject({ issues: [] });
+  });
+
+  it("failNextUserLookup: ném đúng số lần rồi trở lại; không làm method khác lỗi; userLookups đếm mọi lần gọi", async () => {
+    const fake = new FakeGitHub();
+    fake.setUsers(["a"]);
+    fake.failNextUserLookup(1, "timeout");
+    await expect(fake.scanProject(P, { statusField: null })).resolves.toMatchObject({ issues: [] });
+    const err = await fake.findUser("a").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GitHubFailure);
+    expect(err).toMatchObject({ reason: "timeout" });
+    expect(await fake.findUser("a")).toEqual({ login: "a" });
+    expect(fake.userLookups).toBe(2);
+    fake.failNextUserLookup(3, "network");
+    fake.reset();
+    expect(fake.userLookups).toBe(0);
+    expect(await fake.findUser("a")).toBeNull();
+  });
+});

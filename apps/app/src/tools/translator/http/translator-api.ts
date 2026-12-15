@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { ApiRouter } from "../../../server/api-route.ts";
+import type { GitHubIdentity } from "../../../shared/github-identity.ts";
 import type { ProjectScope } from "../../../shared/project-scope.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
 import type { BacklogQuery } from "../queries/backlog.ts";
@@ -108,7 +109,17 @@ const addProjectBody = z.object({
 });
 
 /** Đăng ký 27 route `/api/*` của translator (103: thêm ba PUT đọc/chưa đọc mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
-export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, viewerOf: (c: Context) => ViewerId, projectScopeOf: (c: Context) => ProjectScope): void {
+/**
+ * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
+ * Identity), chỉ để `GET /api/unread` trả dòng trạng thái chuông; 104 chưa lọc gì theo nó.
+ */
+export function registerTranslatorApi(
+  api: ApiRouter,
+  deps: TranslatorApiDeps,
+  viewerOf: (c: Context) => ViewerId,
+  projectScopeOf: (c: Context) => ProjectScope,
+  githubIdentityOf: (c: Context) => Promise<GitHubIdentity>,
+): void {
   api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => {
     const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q") });
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
@@ -134,7 +145,10 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
   });
   // Đã đọc / chưa đọc + chuông (006b), theo người xem (103, D-4). GET không đổi dữ liệu. Lệnh đọc mức `self` là PUT (web dùng);
   // POST cùng đường dẫn giữ mức `write` (chỉ admin, 030 AC-19) và chạy cùng use case trên read state của chính người gọi.
-  api.route("GET", "/api/unread", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.unread.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));
+  api.route("GET", "/api/unread", { tool: "translator", access: "read" }, async (c) => {
+    const github = await githubIdentityOf(c);
+    return c.json({ ...deps.queries.unread.get({ viewer: viewerOf(c), scope: projectScopeOf(c) }), github });
+  });
   const markRead = async (c: Context) => {
     const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);

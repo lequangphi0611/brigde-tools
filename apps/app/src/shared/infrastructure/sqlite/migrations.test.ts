@@ -863,3 +863,44 @@ describe("103 AC-3 migration 0030 per-viewer-read-state", () => {
     db.close();
   });
 });
+
+describe("104 AC-6 migration 0031 account-github-login", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed30() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(30));
+    const acc = db.raw.prepare(
+      "INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES (?, ?, ?, 'h', 't', 't')",
+    );
+    acc.run("A", "a", "admin");
+    acc.run("M", "m", "member");
+    return db;
+  }
+
+  it("tên file 0031-account-github-login; cột github_login NULL cho tài khoản có sẵn; bảng github_login_check rỗng", () => {
+    expect(all.find((m) => m.number === 31)?.name).toBe("0031-account-github-login");
+    const db = seed30();
+    expect(runMigrations(db, upTo(31))).toEqual([31]);
+    expect(db.schemaVersion()).toBe(31);
+    expect(db.raw.prepare("SELECT id, github_login FROM user_account ORDER BY id").all()).toEqual([
+      { id: 1, github_login: null },
+      { id: 2, github_login: null },
+    ]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM github_login_check").get()).toEqual({ n: 0 });
+    db.close();
+  });
+
+  it("một hàng mỗi tài khoản; result chỉ matched/not_found/unchecked; cần tài khoản có thật", () => {
+    const db = seed30();
+    runMigrations(db, upTo(31));
+    const ins = db.raw.prepare("INSERT INTO github_login_check (user_id, login_key, result, github_login, reason, checked_at) VALUES (?, ?, ?, NULL, NULL, 't')");
+    ins.run(1, "a", "matched");
+    expect(() => ins.run(1, "a", "not_found")).toThrow();
+    expect(() => ins.run(2, "m", "khac")).toThrow();
+    expect(() => ins.run(99, "x", "matched")).toThrow();
+    expect(() => db.raw.prepare("INSERT INTO github_login_check (user_id, login_key, result, checked_at) VALUES (2, 'm', 'matched', NULL)").run()).toThrow();
+    db.close();
+  });
+});

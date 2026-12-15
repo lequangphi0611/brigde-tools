@@ -42,12 +42,27 @@ export interface BellEntry {
   readonly at: string;
 }
 
+/**
+ * Dòng trạng thái trong panel chuông (104, D-7): tool dựng câu, login và lối đi; shell chỉ vẽ, ngay sau hàng đầu (sau
+ * "Đánh dấu tất cả đã đọc" theo DOM). `data-testid` là hợp đồng e2e: `bell-github-status` (`data-state`), `bell-github-login`, `bell-github-link`.
+ */
+export interface BellStatusLine {
+  readonly state: "matched" | "unmatched";
+  /** Câu đứng trước login (vd. "Đã khớp GitHub: ") hoặc cả câu khi không có login. */
+  readonly text: string;
+  /** Login hiện kèm câu; `null` = không hiện. */
+  readonly login: string | null;
+  readonly link: { readonly to: NonNullable<LinkProps["to"]>; readonly label: string };
+}
+
 export interface BellData {
   /** Tổng số chưa đọc (có thể lớn hơn `entries.length`). */
   readonly count: number;
   readonly entries: readonly BellEntry[];
   /** Mốc server lúc đọc danh sách; dùng làm `upTo` cho "Đánh dấu tất cả đã đọc". */
   readonly asOf: string;
+  /** Tuỳ chọn (104): dòng trạng thái; vắng thì shell không vẽ gì thêm. */
+  readonly status?: BellStatusLine;
 }
 
 /**

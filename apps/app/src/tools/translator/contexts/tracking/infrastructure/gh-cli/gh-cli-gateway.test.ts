@@ -431,3 +431,26 @@ describe("GhCliGateway.lookupUser (110, ngoài port)", () => {
     expect(await gw.lookupUser("fake-user")).toEqual(expected);
   });
 });
+
+describe("GhCliGateway.findUser (104 AC-5)", () => {
+  it("bọc lookupUser: ok → login của GitHub; not_found/null → null; login chỉ ở biến GraphQL trên stdin", async () => {
+    const { gw, calls } = gateway({ ...contractFixture(), users: ["Sato-K"] });
+    expect(await gw.findUser("sato-k")).toEqual({ login: "Sato-K" });
+    expect(await gw.findUser("bridge-tools-no-such-user-7f3a9c")).toBeNull();
+    const body = JSON.parse(calls()[0]!.stdin) as { query: string; variables: Record<string, unknown> };
+    expect(body.variables).toEqual({ login: "sato-k" });
+    expect(body.query).not.toMatch(/sato/i);
+    expect(await gateway(contractFixture(), "user-null").gw.findUser("fake-user")).toBeNull();
+  });
+
+  it.each<[string, GitHubFailureReason]>([
+    ["network", "network"],
+    ["auth", "not_authenticated"],
+    ["error-partial", "process_failed"],
+    ["garbage", "bad_output"],
+  ])("chế độ %s → ném GitHubFailure(%s)", async (mode, reason) => {
+    const err = await gateway(contractFixture(), mode).gw.findUser("fake-user").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GitHubFailure);
+    expect(err).toMatchObject({ reason });
+  });
+});

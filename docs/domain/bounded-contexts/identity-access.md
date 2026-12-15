@@ -214,7 +214,7 @@ Spec: `docs/features/062-multi-admin/spec.md`. Đã implement (done 2026-12-09);
 - `PUT /api/admin/members/:id/role` (`{ tool: "admin", access: "write" }`), thân `{ role: "admin" | "member" }` strict, idempotent. `actor_not_admin` → `403 forbidden`; `last_admin` → `409`.
 - Log `[auth] ROLE_CHANGED user=<id> by=<id> from=<role> to=<role>` chỉ khi đổi.
 
-## GitHub login của tài khoản (104, draft, ADR-0049 Proposed)
+## GitHub login của tài khoản (104, ADR-0049)
 Spec: `docs/features/104-my-github-login/spec.md`. Epic `docs/product/epics/relevant-inbox.md` (quyết định (2), Phản biện 6, 8).
 
 ### Model
@@ -232,13 +232,14 @@ Spec: `docs/features/104-my-github-login/spec.md`. Epic `docs/product/epics/rele
 ### Use case
 - `GetGitHubLogin.get(userId)` → `GitHubLoginView` (login hiệu lực, nguồn `username` | `custom`, trạng thái); tra lười khi `checkDue` (chờ tối đa 5 giây).
 - `SetGitHubLogin.set(userId, input)` → `GitHubLoginView` | `invalid_github_login`; lưu rồi luôn tra lại.
-- `githubIdentityOf(userId)` → kernel `GitHubIdentity` (`matched` + login GHES trả về | `unmatched`), truyền cho translator qua tham số của `registerTranslatorApi`.
+- `GetGitHubLogin.identityOf(userId)` → kernel `GitHubIdentity` (`matched` + login GHES trả về | `unmatched`), truyền cho translator qua tham số `githubIdentityOf` của `registerTranslatorApi`.
+- Hai use case dùng chung `GitHubLoginLookups` (`application/github-login.ts`): đọc trong unit of work, tra khi `checkDue` (hoặc buộc khi lưu), gộp lần tra đang chạy theo (tài khoản, khoá), tự giới hạn 5 giây, ghi theo khoá đã tra.
 
 ### Ports
 - `GitHubUserDirectory.find(login)` → `found(login)` | `not_found` | `unavailable(reason)`, không ném; adapter ở `server/identity/` bọc `findUser` của `GitHubGateway` (translator) theo cấu trúc, giới hạn 5 giây, cài ở composition root (như `ServerGitHubLogin`).
 - `UserAccountRepository` đọc/ghi `githubLogin`; repository kết quả tra (`github_login_check`).
 
-### HTTP (tool `app`, mức `self`)
-- `GET /api/account/github-login`, `PUT /api/account/github-login` (thân `{ login: string | null }`). `400 invalid_github_login` | `invalid_input`.
+### HTTP (tool `app`)
+- `GET /api/account/github-login` (mức `read`: `createApiRouter` không cho `self` trên GET; route chỉ trả dữ liệu của chính người gọi), `PUT /api/account/github-login` (mức `self`, thân `{ login: string | null }`, tối đa 1 KB). `400 invalid_github_login` | `invalid_input`.
 - Log `[auth] GITHUB_LOGIN_SET user=<id> source=<username|custom>`, `[auth] GITHUB_LOGIN_CHECK user=<id> result=<…>[ reason=<mã>]` (chỉ khi kết quả đổi).
 - Web: mục "GitHub login" trong trang `/account` (không thêm mục thanh con), chỉ hiện với người có translator.

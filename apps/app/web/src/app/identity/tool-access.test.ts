@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
 import type { SessionDto } from "./api.ts";
 import { tools as registry } from "../tool-registry.ts";
-import { adminRouteTarget, bannerTools, defaultLanding, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
+import { adminRouteTarget, bannerTools, showsGitHubLogin, defaultLanding, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
 
 const Icon = () => null;
 const translator: ToolDefinition = { id: "translator", name: "Issue Translator", icon: Icon, nav: [] };
@@ -171,5 +171,16 @@ describe("092 D-10 bannerTools", () => {
   });
   it("registry thật: chỉ Worklog Assistant có banner", () => {
     expect(registry.filter((t) => t.banner !== undefined).map((t) => t.id)).toEqual(["worklog-assistant"]);
+  });
+});
+
+describe("104 AC-9 showsGitHubLogin", () => {
+  it("admin và member có translator thấy; member chỉ có tool khác hoặc chưa biết phiên không thấy", () => {
+    expect(showsGitHubLogin(admin)).toBe(true);
+    expect(showsGitHubLogin(member)).toBe(true);
+    expect(showsGitHubLogin(bare)).toBe(false);
+    expect(showsGitHubLogin({ ...bare, access: { tools: [{ tool: "worklog-assistant" }] } })).toBe(false);
+    expect(showsGitHubLogin(null)).toBe(false);
+    expect(showsGitHubLogin({ state: "anonymous" })).toBe(false);
   });
 });

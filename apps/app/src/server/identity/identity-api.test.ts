@@ -211,3 +211,62 @@ describe("029 AC-17 log [auth]", () => {
     for (const secret of [PASSWORD, "mat-khau-moi-12", "sai-mat-khau-1", "go-nham-ten", tokenOf(setup), tokenOf(login), tokenOf(change), "scrypt$"]) expect(all).not.toContain(secret);
   });
 });
+
+describe("104 AC-8 HTTP /api/account/github-login + github của /api/unread", () => {
+  const harness = (method: string, path: string, body?: unknown) =>
+    app.request(`/__test__${path}`, { method, headers: JSON_HEADERS, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+
+  async function setup() {
+    deps = buildDeps("fake");
+    app = createApp(deps);
+    const { DEFAULT_SESSION_TOKEN } = await import("../../test-harness/identity.ts");
+    await harness("POST", "/identity/accounts", { username: "dong-nghiep", password: "mat-khau-dong-nghiep-1", role: "member" });
+    await harness("PUT", "/identity/access", { username: "dong-nghiep", tools: [{ tool: "translator", projects: ["org:fake/1"] }] });
+    const { token } = (await (await harness("POST", "/identity/sessions", { username: "dong-nghiep" })).json()) as { token: string };
+    deps.harness!.github.setUsers(["dn-github"]);
+    return { admin: DEFAULT_SESSION_TOKEN, member: token };
+  }
+
+  it("GET trả của chính người gọi; PUT lưu + tra; /api/unread có github, các trường cũ không đổi", async () => {
+    const { admin, member } = await setup();
+    const unreadBefore = (await (await call("GET", "/api/unread", { cookie: member })).json()) as Record<string, unknown>;
+    expect(unreadBefore).toMatchObject({ count: 0, items: [], github: { state: "unmatched" } });
+    expect(Object.keys(unreadBefore).sort()).toEqual(["asOf", "count", "github", "items"]);
+
+    const get = await call("GET", "/api/account/github-login", { cookie: member });
+    expect(get.status).toBe(200);
+    expect(await get.json()).toMatchObject({ login: "dong-nghiep", source: "username", status: { state: "not_found" } });
+
+    const put = await call("PUT", "/api/account/github-login", { cookie: member, body: { login: "dn-github" } });
+    expect(put.status).toBe(200);
+    expect(await put.json()).toMatchObject({ login: "dn-github", source: "custom", status: { state: "matched", githubLogin: "dn-github" } });
+
+    expect(await (await call("GET", "/api/account/github-login", { cookie: admin })).json()).toMatchObject({ login: "fake-user", source: "username", status: { state: "not_found" } });
+    expect(await (await call("GET", "/api/unread", { cookie: member })).json()).toMatchObject({ count: 0, github: { state: "matched", login: "dn-github" } });
+    expect(await (await call("GET", "/api/unread", { cookie: admin })).json()).toMatchObject({ github: { state: "unmatched" } });
+
+    const back = await call("PUT", "/api/account/github-login", { cookie: member, body: { login: "" } });
+    expect(await back.json()).toMatchObject({ login: "dong-nghiep", source: "username" });
+    expect(await (await call("PUT", "/api/account/github-login", { cookie: member, body: { login: null } })).json()).toMatchObject({ source: "username" });
+  });
+
+  it("lỗi: cú pháp 400 invalid_github_login; thân sai 400 invalid_input; thiếu JSON 415; không cookie 401; buộc đổi mật khẩu 403", async () => {
+    const { member } = await setup();
+    await call("PUT", "/api/account/github-login", { cookie: member, body: { login: "dn-github" } });
+    const bad = await call("PUT", "/api/account/github-login", { cookie: member, body: { login: "a b" } });
+    expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_github_login" }]);
+    for (const body of [{}, { login: 5 }, { login: "x", userId: 1 }, "{"]) {
+      const res = await call("PUT", "/api/account/github-login", { cookie: member, body });
+      expect([res.status, await res.json()], JSON.stringify(body)).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await (await call("GET", "/api/account/github-login", { cookie: member })).json()).toMatchObject({ login: "dn-github", source: "custom" });
+    const noJson = await app.request("/api/account/github-login", { method: "PUT", headers: { cookie: `${COOKIE()}=${member}` }, body: JSON.stringify({ login: null }) });
+    expect(noJson.status).toBe(415);
+    expect((await call("GET", "/api/account/github-login")).status).toBe(401);
+    expect((await call("PUT", "/api/account/github-login", { body: { login: null } })).status).toBe(401);
+    await harness("POST", "/identity/reset-password", { username: "dong-nghiep", temporaryPassword: "mat-khau-tam-thoi-1" });
+    const { token } = (await (await harness("POST", "/identity/sessions", { username: "dong-nghiep" })).json()) as { token: string };
+    const forced = await call("GET", "/api/account/github-login", { cookie: token });
+    expect([forced.status, await forced.json()]).toEqual([403, { error: "password_change_required" }]);
+  });
+});

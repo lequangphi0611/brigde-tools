@@ -65,6 +65,9 @@ const claudeCliCheckSchema = z.union([
 ]);
 
 
+/** 104: tập login của GitHub giả (mỗi login 1–100 ký tự, tối đa 100 login). */
+const githubUsersSchema = z.object({ logins: z.array(z.string().min(1).max(100)).max(100) }).strict();
+
 export interface TranslatorHarnessDeps {
   github: FakeGitHub;
   notifier: RecordingNotifier;
@@ -100,6 +103,22 @@ export function translatorHarness(deps: TranslatorHarnessDeps): TranslatorHarnes
     deps.github.failNext(count, reason);
     return c.json({ ok: true });
   });
+  /** 104 (D-4): thay toàn bộ tập login mà `FakeGitHub.findUser` biết; body `{ logins: string[] }`, sai dạng → 400; `/reset` xoá. */
+  r.post("/github/users", async (c) => {
+    const body = githubUsersSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "bad_request" }, 400);
+    deps.github.setUsers(body.data.logins);
+    return c.json({ ok: true });
+  });
+  /** 104 (D-4): `count` lần gọi `findUser` kế tiếp ném `GitHubFailure(reason)`; công tắc riêng, không chung với `/github/failures`. */
+  r.post("/github/user-lookup-failures", async (c) => {
+    const body = await c.req.json<{ count: number; reason: GitHubFailureReason }>().catch(() => null);
+    if (!body || !Number.isInteger(body.count) || body.count < 0 || !GITHUB_FAILURE_REASONS.includes(body.reason)) return c.json({ error: "bad_request" }, 400);
+    deps.github.failNextUserLookup(body.count, body.reason);
+    return c.json({ ok: true });
+  });
+  /** 104 (D-4): số lần app gọi `findUser` từ lần `/reset` gần nhất (không trả login). */
+  r.get("/github/user-lookups", (c) => c.json({ lookups: deps.github.userLookups }));
   /** Đặt kết quả cho mọi lần kiểm Claude CLI kế tiếp (009); body là một `ClaudeCliCheck`, sai dạng → 400; `/reset` xoá. */
   r.post("/claude-cli/probe", async (c) => {
     const body = claudeCliCheckSchema.safeParse(await c.req.json().catch(() => undefined));

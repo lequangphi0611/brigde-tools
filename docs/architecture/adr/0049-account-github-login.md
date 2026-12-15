@@ -1,6 +1,6 @@
 # ADR-0049: GitHub login của tài khoản ở Identity & Access, tra GHES lười qua port, cache theo login hiệu lực
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-15, story 104)
 - Ngày: 2026-12-15
 - Liên quan: story 104 (spec `docs/features/104-my-github-login/spec.md`), epic `docs/product/epics/relevant-inbox.md` (Nhật ký quyết định 2026-12-15 (2), GATE 3 (7); Phản biện 6, 8; "ADR cần viết" 2), spike 110 (`docs/features/110-ghes-assignee-spike/spec.md`, kết quả ở `docs/spikes/ghes-assignee-login.md`, chưa có), ADR-0008 (migration chỉ thêm), ADR-0010 (port `GitHubGateway`, contract test, fake gh), ADR-0028 (context nền tảng không import tool), ADR-0030 (tài khoản), ADR-0035 (sửa username 033), ADR-0048 (read state theo người, chuông của mọi người có translator)
 
@@ -18,7 +18,7 @@
 - **Lưu kết quả tra:** (a) bảng SQLite; (b) bộ nhớ server (như bản đếm nhắc log work 092).
 - **Port GitHub:** (a) thêm `findUser` vào `GitHubGateway` (contract test chạy cả `FakeGitHub` và `GhCliGateway` + fake gh); (b) dùng thẳng `GhCliGateway.lookupUser` của 110 ngoài port.
 
-## Quyết định (đề xuất)
+## Quyết định
 1. **Chỗ đặt (a), Identity & Access.** Login là thuộc tính của tài khoản (lời user), sửa trên trang Tài khoản của nền tảng, mặc định suy từ `Username` (cùng context), nên sửa username (033) kéo theo mà không cần event. (b) buộc translator đọc username qua port mới, buộc trang Tài khoản nhúng UI của tool (thanh con khu Tài khoản đã khoá hai mục ở 073), và trùng lặp khi tool GitHub khác xuất hiện.
 2. **Lưu:** cột `user_account.github_login TEXT NULL` (migration `0031`); `NULL` = "dùng username". Login hiệu lực = `github_login ?? username`. Người dùng gõ đúng username (không phân biệt hoa thường) hoặc để trống → lưu `NULL`. Cú pháp như `Username` (1–39 ký tự `A–Z a–z 0–9 - _`, không bắt đầu/kết thúc bằng `-`/`_`, không `--`), bỏ khoảng trắng hai đầu và một `@` đầu. Không dùng để phân quyền, không duy nhất (hai tài khoản cùng login được: không chặn, chỉ là tự khai).
 3. **Kết quả tra (a) bảng** `github_login_check (user_id PK, login_key, result, github_login, reason, checked_at)`: `result` ∈ `matched` | `not_found` | `unchecked`; `login_key` = login hiệu lực chữ thường lúc tra; `github_login` = login GHES trả về (chỉ `matched`); `reason` = mã lỗi (chỉ `unchecked`). Kết quả chỉ có hiệu lực khi `login_key` = login hiệu lực hiện tại, nên đổi login hay đổi username tự làm kết quả cũ hết hiệu lực. Lưu bền để sau khởi động lại chuông có trạng thái ngay và 105 đọc được trạng thái của mọi tài khoản lúc poll mà không gọi `gh`.
@@ -36,3 +36,4 @@
 - Login của org có thể bị tra là "khớp" nếu GHES coi nó là user (110 đo `ownerAsUser`); chấp nhận vì chỉ ảnh hưởng chuông của chính người tự khai.
 - Hoa thường: hiển thị login GHES trả về; 105 so login không phân biệt hoa thường. Nếu 110 cho thấy GHES phân biệt hoa thường khi tra (`selfUpper=NOT_FOUND`), người dùng phải gõ đúng; mô hình không đổi.
 - 105 cần thêm port liệt kê login hiệu lực + trạng thái của mọi tài khoản (cho phát hiện "vừa được assign" lúc poll); đọc từ bảng của quyết định 3.
+- Hệ quả đã thực hiện (104): migration `0031` (cột `user_account.github_login`, bảng `github_login_check`, `/__test__/identity/clear` xoá bảng mới trước `user_account`); domain `contexts/identity-access/domain/github-login.ts`; use case `GetGitHubLogin`, `SetGitHubLogin` dùng chung `GitHubLoginLookups` (gộp lần tra, giới hạn 5 giây của chính use case cộng giới hạn của adapter); adapter `server/identity/github-user-directory.ts` nhận `GitHubFailure` theo cấu trúc (`name` + mã), lỗi khác → `process_failed`; `GitHubGateway.findUser` + `FakeGitHub` (tập login, công tắc lỗi và bộ đếm riêng) + `GhCliGateway.findUser`; kernel `shared/github-identity.ts`; `GET /api/unread` thêm `github`. HTTP: `GET /api/account/github-login` mức `read` (vì `createApiRouter` không cho `self` trên GET; route chỉ trả dữ liệu của chính người gọi), `PUT` mức `self`. Web: dòng trạng thái trong `Bell` (`BellData.status`), mục "GitHub login" trên `/account` cho người có translator. ADR-0010 có mục bổ sung về `findUser`.

@@ -221,6 +221,10 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     const find = (method: string, path: string) => apiTable.find((r) => r.method === method && r.path === path);
     expect(find("GET", "/api/unread")).toMatchObject({ tool: "translator", access: "read" });
     expect(find("GET", "/api/unread")?.adminOnly ?? false).toBe(false);
+    // 104 (AC-7): GitHub login của chính người gọi; GET là `read` (route `self` không đi với GET), PUT là `self`.
+    expect(find("GET", "/api/account/github-login")).toMatchObject({ tool: "app", access: "read" });
+    expect(find("GET", "/api/account/github-login")?.adminOnly ?? false).toBe(false);
+    expect(find("PUT", "/api/account/github-login")).toMatchObject({ tool: "app", access: "self" });
     for (const path of ["/api/issues/:id/read", "/api/issues/:id/unread", "/api/unread/mark-all-read"]) {
       expect([path, find("PUT", path)?.tool, find("PUT", path)?.access]).toEqual([path, "translator", "self"]);
       expect([path, find("POST", path)?.tool, find("POST", path)?.access]).toEqual([path, "translator", "write"]);
@@ -248,6 +252,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["DELETE", "/api/session", "app", "self", ""],
       ["GET", "/api/setup", "app", "read", "public"],
       ["POST", "/api/setup", "app", "write", "public"],
+      ["GET", "/api/account/github-login", "app", "read", ""],
+      ["PUT", "/api/account/github-login", "app", "self", ""],
       ["PUT", "/api/account/password", "app", "self", ""],
       ["GET", "/api/events", "app", "read", ""],
       ["GET", "/api/admin/grantable-tools", "admin", "read", ""],
