@@ -664,3 +664,46 @@ describe("096 migration 0026 worklog-log-batch (AC-12)", () => {
     db.close();
   });
 });
+
+describe("102 migration 0027 worklog-jira-flavor (AC-12)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+  const columnsOf = (db: ReturnType<typeof openDatabase>, table: string) => (db.raw.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+
+  it("tên file 0027-worklog-jira-flavor; 0020, 0026 không đổi", () => {
+    expect(all.find((m) => m.number === 27)?.name).toBe("0027-worklog-jira-flavor");
+    expect(all.find((m) => m.number === 26)?.name).toBe("0026-worklog-log-batch");
+    expect(all.find((m) => m.number === 20)?.sql).toContain("CREATE TABLE worklog_jira_pat");
+    expect(all.find((m) => m.number === 20)?.sql).not.toContain("flavor");
+  });
+
+  it("nâng cấp từ 26: hai cột flavor, hàng có sẵn = server, mọi cột cũ giữ nguyên giá trị; user_version = 27", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(26));
+    db.raw.prepare("INSERT INTO worklog_jira_link (user_id, jira_key, jira_name, display_name, linked_at, refreshed_at) VALUES (7, 'mai.k', 'mai', 'Mai', 't0', 't1')").run();
+    db.raw.prepare("INSERT INTO worklog_jira_pat (user_id, sealed_token, token_hint, jira_base_url, rejected_reason, created_at, updated_at) VALUES (7, 'v1:x', '…WXYZ', 'https://jira.example.test', 'jira_rejected', 't0', 't1')").run();
+    const before = { link: db.raw.prepare("SELECT * FROM worklog_jira_link").all(), pat: db.raw.prepare("SELECT * FROM worklog_jira_pat").all() };
+    expect(runMigrations(db, upTo(27))).toEqual([27]);
+    expect(db.schemaVersion()).toBe(27);
+    expect(columnsOf(db, "worklog_jira_link")).toEqual(["user_id", "jira_key", "jira_name", "display_name", "linked_at", "refreshed_at", "flavor"]);
+    expect(columnsOf(db, "worklog_jira_pat")).toEqual(["user_id", "sealed_token", "token_hint", "jira_base_url", "rejected_reason", "created_at", "updated_at", "flavor"]);
+    expect(db.raw.prepare("SELECT * FROM worklog_jira_link").all()).toEqual(before.link.map((r) => ({ ...(r as object), flavor: "server" })));
+    expect(db.raw.prepare("SELECT * FROM worklog_jira_pat").all()).toEqual(before.pat.map((r) => ({ ...(r as object), flavor: "server" })));
+    db.close();
+  });
+
+  it("CHECK flavor ∈ {server, cloud}, NOT NULL; mặc định server", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(27));
+    const link = db.raw.prepare("INSERT INTO worklog_jira_link (user_id, jira_key, jira_name, linked_at, refreshed_at, flavor) VALUES (?, ?, 'n', 't', 't', ?)");
+    link.run(1, "k1", "server");
+    link.run(2, "k2", "cloud");
+    for (const bad of ["dc", "Cloud", "", null]) expect(() => link.run(3, "k3", bad)).toThrow();
+    const pat = db.raw.prepare("INSERT INTO worklog_jira_pat (user_id, sealed_token, token_hint, jira_base_url, created_at, updated_at, flavor) VALUES (?, 's', 'h', 'u', 't', 't', ?)");
+    pat.run(1, "cloud");
+    for (const bad of ["SERVER", "x", null]) expect(() => pat.run(2, bad)).toThrow();
+    db.raw.prepare("INSERT INTO worklog_jira_pat (user_id, sealed_token, token_hint, jira_base_url, created_at, updated_at) VALUES (5, 's', 'h', 'u', 't', 't')").run();
+    expect(db.raw.prepare("SELECT flavor FROM worklog_jira_pat WHERE user_id = 5").get()).toEqual({ flavor: "server" });
+    db.close();
+  });
+});

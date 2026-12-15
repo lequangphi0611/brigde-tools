@@ -9,7 +9,8 @@ import { AesGcmSecretCipher } from "../../../../../shared/infrastructure/secrets
 import { InMemoryMasterKeyStore } from "../../../../../shared/infrastructure/secrets/in-memory-master-key-store.ts";
 import { sealAad } from "../../../../../shared/seal-aad.ts";
 import type { StoredJiraLink, StoredJiraPat } from "../application/jira-connection-repository.port.ts";
-import { JIRA_PAT_KIND, jiraPatContext } from "../application/jira-pat-seal.ts";
+import { JIRA_CLOUD_KIND, JIRA_PAT_KIND, jiraCloudContext, jiraPatContext } from "../application/jira-pat-seal.ts";
+import { decodeJiraCloudSecret, encodeJiraCloudSecret, maskJiraApiToken, parseJiraApiToken, parseJiraEmail } from "../domain/jira-cloud-auth.ts";
 import { SqliteJiraConnectionRepository } from "./sqlite-jira-connection-repository.ts";
 
 const T0 = "2026-12-11T01:00:00.000Z";
@@ -158,5 +159,131 @@ describe("089 AC-20 niêm phong PAT: ngữ cảnh jira/pat/user:<id>, không b�
     }
     const columns = db.raw.prepare("SELECT * FROM worklog_jira_pat").all().concat(db.raw.prepare("SELECT * FROM worklog_jira_link").all());
     expect(JSON.stringify(columns)).not.toContain("0123456789abcdef");
+  });
+});
+
+// ---- 102: cột flavor (migration 0027), relink, gói niêm phong Cloud (D-5, D-6, AC-12) ----
+
+describe("102 SqliteJiraConnectionRepository: flavor, relink (D-5, D-6, AC-12)", () => {
+  let db: Database;
+  let repo: SqliteJiraConnectionRepository;
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteJiraConnectionRepository(db);
+  });
+  const ACC = "712020:e2e-mai-0001";
+  const cloudLink = (userId: number, jiraKey = ACC): StoredJiraLink => ({ ...link(userId, jiraKey), jiraName: jiraKey, flavor: "cloud" });
+  const column = (table: string, userId: number) => (db.raw.prepare(`SELECT flavor FROM ${table} WHERE user_id = ?`).get(userId) as { flavor: string }).flavor;
+
+  it("liên kết: flavor vắng ghi server, đọc ra vắng (như 089); cloud ghi và đọc cloud", () => {
+    repo.insertLink(link(7));
+    repo.insertLink(cloudLink(8));
+    expect(column("worklog_jira_link", 7)).toBe("server");
+    expect(repo.linkOf(7)).toEqual(link(7));
+    expect(repo.linkOf(7)).not.toHaveProperty("flavor");
+    expect(repo.linkOf(8)).toEqual(cloudLink(8));
+    expect(repo.listLinks()).toEqual([link(7), cloudLink(8)]);
+    repo.insertLink({ ...link(9), flavor: "server" });
+    expect(repo.linkOf(9)).toEqual(link(9));
+  });
+
+  it("thông tin đăng nhập: flavor vắng ghi server; cloud ghi/đọc cloud; upsert đổi loại; refreshLink và markPatRejected không đổi loại", () => {
+    repo.savePat(pat(7));
+    expect(column("worklog_jira_pat", 7)).toBe("server");
+    expect(repo.patOf(7)).toEqual(pat(7));
+    repo.savePat({ ...pat(7, "v1:cccccccc:x:y:z"), flavor: "cloud", updatedAt: T1 });
+    expect(repo.patOf(7)).toEqual({ ...pat(7, "v1:cccccccc:x:y:z"), flavor: "cloud", updatedAt: T1 });
+    expect(repo.markPatRejected(7, "jira_rejected", "v1:cccccccc:x:y:z")).toBe(true);
+    expect(repo.patOf(7)).toMatchObject({ flavor: "cloud", rejectedReason: "jira_rejected" });
+    repo.savePat({ ...pat(7), updatedAt: T1 });
+    expect(repo.patOf(7)).toEqual({ ...pat(7), updatedAt: T1 });
+    repo.insertLink(cloudLink(7));
+    repo.refreshLink(7, ACC, "Mai", T1);
+    expect(repo.linkOf(7)).toEqual({ ...cloudLink(7), displayName: "Mai", refreshedAt: T1 });
+  });
+
+  it("relink: thay key, tên, displayName, flavor, refreshedAt; giữ linkedAt; key cũ được giải phóng", () => {
+    repo.insertLink(link(7, "mai.k"));
+    expect(repo.relink(7, { jiraKey: ACC, jiraName: ACC, displayName: "Mai Nguyễn", flavor: "cloud" }, T1)).toBe(true);
+    expect(repo.linkOf(7)).toEqual({ userId: 7, jiraKey: ACC, jiraName: ACC, displayName: "Mai Nguyễn", linkedAt: T0, refreshedAt: T1, flavor: "cloud" });
+    expect(repo.linkOwnerOf(ACC)).toBe(7);
+    expect(repo.linkOwnerOf("mai.k")).toBeNull();
+    expect(repo.relink(7, { jiraKey: "mai.k", jiraName: "mai.jira", displayName: null, flavor: "server" }, T1)).toBe(true);
+    expect(repo.linkOf(7)).toEqual({ ...link(7, "mai.k"), jiraName: "mai.jira", displayName: null, refreshedAt: T1 });
+  });
+
+  it("relink: key thuộc người khác hay người này chưa có liên kết → false, không ném, không đổi hàng nào", () => {
+    repo.insertLink(link(7, "mai.k"));
+    repo.insertLink(cloudLink(8, ACC));
+    const before = repo.listLinks();
+    expect(repo.relink(7, { jiraKey: ACC, jiraName: ACC, displayName: null, flavor: "cloud" }, T1)).toBe(false);
+    expect(repo.relink(9, { jiraKey: "712020:x", jiraName: "712020:x", displayName: null, flavor: "cloud" }, T1)).toBe(false);
+    expect(repo.listLinks()).toEqual(before);
+    expect(repo.linkOf(9)).toBeNull();
+    // cùng key của chính mình (đổi loại, key trùng) → được
+    expect(repo.relink(8, { jiraKey: ACC, jiraName: ACC, displayName: "An", flavor: "cloud" }, T1)).toBe(true);
+  });
+
+  it("CHECK: flavor lạ bị chặn ở cả hai bảng", () => {
+    expect(() => db.raw.prepare("INSERT INTO worklog_jira_pat (user_id, sealed_token, token_hint, jira_base_url, created_at, updated_at, flavor) VALUES (1, 's', 'h', 'u', 't', 't', 'dc')").run()).toThrow(/CHECK/);
+    expect(() => db.raw.prepare("INSERT INTO worklog_jira_link (user_id, jira_key, jira_name, linked_at, refreshed_at, flavor) VALUES (1, 'k', 'n', 't', 't', 'Cloud')").run()).toThrow(/CHECK/);
+    repo.insertLink(link(7));
+    expect(() => db.raw.prepare("UPDATE worklog_jira_link SET flavor = NULL WHERE user_id = 7").run()).toThrow();
+  });
+});
+
+describe("102 AC-12 niêm phong Cloud: ngữ cảnh jira/cloud/user:<id>, gói JSON, không bản rõ trong file DB", () => {
+  const EMAIL = "mai@example.test";
+  const API_TOKEN = "e2e-cloud-mai-0123456789abcdefWXYZ";
+  const PAT_TOKEN = "e2e-pat-mai-0123456789abcdefMNOP";
+  let dir: string;
+  let db: Database;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "bt-jira-cloud-"));
+    db = openAppStorage({ path: path.join(dir, "app.db") });
+  });
+  afterEach(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("AAD là bt-jira:v1:cloud:user:<id>, khác AAD PAT", () => {
+    expect(JIRA_CLOUD_KIND).toEqual({ namespace: "jira", field: "cloud" });
+    expect(sealAad(jiraCloudContext(7))).toBe("bt-jira:v1:cloud:user:7");
+    expect(sealAad(jiraCloudContext(7))).not.toBe(sealAad(jiraPatContext(7)));
+  });
+
+  it("gói Cloud lưu ở sealed_token (flavor cloud, token_hint dạng che); mở chỉ với jira/cloud/user:<id>; PAT không mở được bằng ngữ cảnh Cloud", () => {
+    const cipher = new AesGcmSecretCipher(new InMemoryMasterKeyStore());
+    const repo = new SqliteJiraConnectionRepository(db);
+    const email = parseJiraEmail(EMAIL);
+    const apiToken = parseJiraApiToken(API_TOKEN);
+    if (!email.ok || !apiToken.ok) throw new Error("fixture");
+    const plain = encodeJiraCloudSecret({ email: email.email, apiToken: apiToken.apiToken });
+    const sealed = cipher.seal(plain, jiraCloudContext(7)).sealed;
+    repo.insertLink({ ...link(7, "712020:e2e-mai-0001"), flavor: "cloud" });
+    repo.savePat({ ...pat(7, sealed), tokenHint: maskJiraApiToken(apiToken.apiToken), flavor: "cloud" });
+
+    const stored = repo.patOf(7)!;
+    expect(stored).toMatchObject({ flavor: "cloud", tokenHint: "…WXYZ" });
+    const opened = cipher.open(stored.sealedToken, jiraCloudContext(7));
+    expect(opened).toEqual({ ok: true, plain });
+    expect(opened.ok && decodeJiraCloudSecret(opened.plain)).toEqual({ email: EMAIL, apiToken: API_TOKEN });
+    expect(cipher.open(stored.sealedToken, jiraPatContext(7)).ok).toBe(false);
+    expect(cipher.open(stored.sealedToken, jiraCloudContext(8)).ok).toBe(false);
+    expect(cipher.open(stored.sealedToken, { kind: { namespace: "ai", field: "cloud" }, subject: "user:7" }).ok).toBe(false);
+
+    const patSealed = cipher.seal(PAT_TOKEN, jiraPatContext(8)).sealed;
+    repo.savePat(pat(8, patSealed));
+    expect(cipher.open(repo.patOf(8)!.sealedToken, jiraCloudContext(8)).ok).toBe(false);
+    expect(cipher.open(repo.patOf(8)!.sealedToken, jiraPatContext(8))).toEqual({ ok: true, plain: PAT_TOKEN });
+
+    db.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    const bytes = readFileSync(path.join(dir, "app.db"));
+    for (const needle of [API_TOKEN, EMAIL, "0123456789abcdef", plain, Buffer.from(`${EMAIL}:${API_TOKEN}`).toString("base64").slice(0, 24), Buffer.from(API_TOKEN).toString("hex")]) {
+      expect(bytes.includes(Buffer.from(needle, "utf8")), `app.db chứa ${needle.length} ký tự của bí mật`).toBe(false);
+    }
+    const columns = db.raw.prepare("SELECT * FROM worklog_jira_pat").all().concat(db.raw.prepare("SELECT * FROM worklog_jira_link").all());
+    expect(JSON.stringify(columns)).not.toMatch(/0123456789abcdef|mai@example/);
   });
 });
