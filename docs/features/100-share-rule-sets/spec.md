@@ -1,6 +1,6 @@
 # 100 — Share và copy bộ rule
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Logging Rules** (`tools/worklog-assistant/contexts/logging-rules`: bản share của bộ rule, danh sách bộ được share, copy thành bộ mới; **một migration mới** `0029`). Port đọc mới sang Identity & Access (tên người share, người share còn dùng được tool) cài ở `composition-root.ts`. Không đổi context Worklog, `JiraGateway`, Kho bí mật AI, `packages/*`. Web: thêm khối "Share" trên trang `/worklog-assistant/rules` (094) và **một trang mới** `/worklog-assistant/shared-rules`
 - Cần UI: **có**: khối Share + hộp xem trước trên trang bộ rule; trang "Bộ rule được share" (danh sách, xem chi tiết, hộp Copy). Không thêm mục sidebar. Mục UI để trống chờ designer (yêu cầu ở D-10)
@@ -269,15 +269,15 @@ _(Chờ designer, theo D-8 và D-10.)_
 
 ## Câu hỏi mở
 Mỗi câu có **mặc định đề xuất**; orchestrator duyệt GATE 1 theo mặc định.
-- [ ] 1. **Share theo phiên bản nào:** **mặc định ghim phiên bản (và tên) lúc share; phiên bản mới chỉ ra ngoài sau khi chủ xem trước và bấm "Cập nhật bản share"** (D-3). Phương án: luôn theo phiên bản mới nhất (tiện hơn cho người nhận nhưng mọi lần Lưu sau đó lộ nội dung chưa xem trước, trái "có xem trước").
-- [ ] 2. **Hiện gì về người share:** **mặc định `username` app (Identity không có tên hiển thị); không bao giờ email, userId, định danh Jira.** Phương án: không hiện người share (người nhận khó đánh giá bộ của ai, của dự án nào).
-- [ ] 3. **Ai thấy bộ được share:** **mặc định mọi người được cấp tool `worklog-assistant` (member và admin như nhau), trừ chính chủ; admin không có quyền gì thêm (không tắt share hộ).**
-- [ ] 4. **Chủ bị khoá / mất quyền tool:** **mặc định ẩn bản share và chặn copy (tính lúc đọc), giữ bản ghi; mở lại thì hiện lại.** Phương án: xoá bản share khi khoá (cần handler giữa hai context, tốn hơn).
-- [ ] 5. **Chủ xoá bộ đã share:** **mặc định bản share mất cùng lúc (cùng transaction); bản copy của người khác giữ nguyên** (đúng khuyến nghị roadmap).
-- [ ] 6. **Copy là bộ đang dùng không:** **mặc định chỉ khi người copy chưa có bộ nào (như "Bộ mới" 094); không thì không đổi bộ đang dùng.** Sau copy mở trang bộ rule của bộ mới.
-- [ ] 7. **Copy bộ của chính mình:** **mặc định không (bộ của mình không có trong danh sách, route trả 404).** Nhân bản bộ là story khác nếu cần.
-- [ ] 8. **Cỡ:** **mặc định một story M.** Nếu vượt: tách 100a (share ghim, danh sách, chi tiết, copy) / 100b (`outdated` + "Cập nhật bản share"; trước đó chủ tắt rồi share lại).
-- [ ] 9. **Tắt share có hỏi lại không:** **mặc định không** (giảm phơi bày, làm lại được). Share thì luôn qua hộp xem trước.
+- [x] 1. **Share theo phiên bản nào:** **mặc định ghim phiên bản (và tên) lúc share; phiên bản mới chỉ ra ngoài sau khi chủ xem trước và bấm "Cập nhật bản share"** (D-3). Phương án: luôn theo phiên bản mới nhất (tiện hơn cho người nhận nhưng mọi lần Lưu sau đó lộ nội dung chưa xem trước, trái "có xem trước").
+- [x] 2. **Hiện gì về người share:** **mặc định `username` app (Identity không có tên hiển thị); không bao giờ email, userId, định danh Jira.** Phương án: không hiện người share (người nhận khó đánh giá bộ của ai, của dự án nào).
+- [x] 3. **Ai thấy bộ được share:** **mặc định mọi người được cấp tool `worklog-assistant` (member và admin như nhau), trừ chính chủ; admin không có quyền gì thêm (không tắt share hộ).**
+- [x] 4. **Chủ bị khoá / mất quyền tool:** **mặc định ẩn bản share và chặn copy (tính lúc đọc), giữ bản ghi; mở lại thì hiện lại.** Phương án: xoá bản share khi khoá (cần handler giữa hai context, tốn hơn).
+- [x] 5. **Chủ xoá bộ đã share:** **mặc định bản share mất cùng lúc (cùng transaction); bản copy của người khác giữ nguyên** (đúng khuyến nghị roadmap).
+- [x] 6. **Copy là bộ đang dùng không:** **mặc định chỉ khi người copy chưa có bộ nào (như "Bộ mới" 094); không thì không đổi bộ đang dùng.** Sau copy mở trang bộ rule của bộ mới.
+- [x] 7. **Copy bộ của chính mình:** **mặc định không (bộ của mình không có trong danh sách, route trả 404).** Nhân bản bộ là story khác nếu cần.
+- [x] 8. **Cỡ:** **mặc định một story M.** Nếu vượt: tách 100a (share ghim, danh sách, chi tiết, copy) / 100b (`outdated` + "Cập nhật bản share"; trước đó chủ tắt rồi share lại).
+- [x] 9. **Tắt share có hỏi lại không:** **mặc định không** (giảm phơi bày, làm lại được). Share thì luôn qua hộp xem trước.
 
 ## Kế hoạch implement
 (Mỗi bước một commit.)
@@ -293,3 +293,4 @@ Mỗi câu có **mặc định đề xuất**; orchestrator duyệt GATE 1 theo 
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-15 | analyst: spec draft, 11 AC (7 e2e, 4 unit), cỡ M (đường cắt + phương án tách 100a/100b), 9 câu hỏi mở có mặc định (ghim phiên bản lúc share; hiện `username`; mọi người có tool trừ chủ; chủ bị khoá/mất quyền → ẩn; xoá bộ → mất share, copy giữ). Migration `0029`, port `ShareOwnerDirectory`, không route harness mới. Không e2e đã khoá nào phải đổi nếu giữ: không thêm mục nav (088), không thêm khoá vào DTO bộ 094 (094/098), không đổi chữ option ô chọn bộ (094), không request ghi tự động trên trang rule (094/098), không link mới trong khối trang Kết nối Jira (093) |
+| GATE 1 | 2026-12-15 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 9 câu hỏi mở (ghim phiên bản lúc share; hiện username, không email; mọi người có tool trừ chủ; chủ bị khoá/mất quyền → ẩn; xoá bộ → mất share, copy giữ; copy chỉ thành bộ đang dùng nếu là bộ đầu tiên; không copy bộ của mình; giữ một story; tắt share không hỏi xác nhận). |
