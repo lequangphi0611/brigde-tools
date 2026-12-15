@@ -9,9 +9,9 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 103 Đọc/chưa đọc riêng từng người + chuông member | /feature | ✅ | f9a05b3 |
-| 2 | 110 Spike GHES (phần code: cờ `github-check`) | /feature | đang làm (sau code: cần user chạy tay trên Windows) | |
-| 3 | 104 GitHub login của tôi + trạng thái khớp | /feature | chờ | |
-| 4 | 108 Inbox nhóm theo ngày (gộp 050) | /feature | chờ | |
+| 2 | 110 Spike GHES (phần code: cờ `github-check`) | /feature | ✅ code (chờ user chạy tay trên Windows) | HEAD 110 |
+| 3 | 104 GitHub login của tôi + trạng thái khớp | /feature | đang làm | |
+| 4 | 108 Inbox nhóm theo ngày (gộp 050, user nhắc 2026-12-15) | /feature | chờ | |
 | 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | chờ | |
 | 6 | 105 Liên quan tới tôi + chuông lọc | /feature | chờ (cần kết quả 110 trước GATE 1) | |
 | 7 | 109 Lý do trên mục chuông | /feature | chờ | |
@@ -20,7 +20,7 @@
 | 10 | 111 Ghim ở Inbox | /feature | chờ | |
 
 ## Hẹn kế
-Chưa hẹn. Session chạy campaign bắt đầu bằng `/campaign resume relevant-inbox`.
+Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, chạy tiếp; đã hỏi 105: chờ kết quả 110 hay làm theo phương án an toàn. Session chạy campaign bắt đầu bằng `/campaign resume relevant-inbox`.
 
 ## Cần user xác nhận cuối chiến dịch
 - 110: lấy mặc định 10 câu hỏi mở (hai cờ `--relevance` và `--assign-probe`, probe chỉ chạy trên project cá nhân, tra login bằng GraphQL, ngưỡng ratio ≤ 2)

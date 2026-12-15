@@ -223,7 +223,8 @@ export class GhCliGateway implements GitHubGateway {
       // "Could not resolve to a User …" bị classifyGhFailure hiểu là project_not_found: chỉ tin errorTypes.
       if (errorTypes.length > 0 && errorTypes.every((t) => t === "NOT_FOUND")) return { kind: "not_found" };
       if (errorTypes.length === 0 && !partial) return { kind: "null" };
-      return { kind: "err", reason: failureHint ?? "process_failed" };
+      // Lỗi thiếu `type` (errorTypes "?") không bao giờ được hiện thành project_not_found cho lần tra login (review 110).
+      return { kind: "err", reason: failureHint === undefined || failureHint === "project_not_found" ? "process_failed" : failureHint };
     } catch (e) {
       if (e instanceof GitHubFailure) return { kind: "err", reason: e.reason };
       throw e;

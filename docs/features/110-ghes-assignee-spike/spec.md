@@ -1,6 +1,6 @@
 # 110 — Spike GHES cho "liên quan tới tôi": assignees, chi phí quét, tra login
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (lệnh CLI `github-check`, `apps/app/src/tools/translator/cli/github-check/`)
 - Context: Tracking (adapter `GhCliGateway` + `fake-gh.mjs`; **không** đổi port `GitHubGateway`, `FakeGitHub`, contract test, poller)
 - Cần UI: không
@@ -303,3 +303,6 @@ Không có.
 |---|---|---|
 | 1 Phân tích | 2026-12-15 | Analyst viết spec draft (campaign relevant-inbox, quyền uỷ toàn bộ). Cần UI: không. 10 câu hỏi mở, có mặc định. Không sửa domain/ADR |
 | 1 Phân tích + GATE 1 | 2026-12-15 | Analyst: 12 AC (unit + process), Cần UI không. Orchestrator duyệt theo quyền uỷ campaign: mặc định cả 10 câu hỏi mở (hai cờ `--relevance`/`--assign-probe`; probe chỉ project user; A4 xấp xỉ; GraphQL `user(login:)`; ngưỡng ratio ≤ 2; kết quả ở `docs/spikes/ghes-assignee-login.md`). Không có e2e nên không có GATE 3 |
+| 4 Implement | 2026-12-15 | b550ca5..d2a9a95 (fake gh, gateway ngoài port, hàm thuần, `--relevance`, `--assign-probe`, process test, docs). Lệch nhỏ: biến `FAKE_GH_VIEWER_LOGIN` cho fake gh; `mineOpen=-` khi không lấy được login của `gh` (dòng LOGIN khi đó là `FAIL github:<reason>`); trung vị số lần chẵn = trung bình làm tròn |
+| 6 Review | 2026-12-15 | APPROVE, 2 nit: sửa nit 1 (lỗi tra login thiếu `type` không ra `project_not_found`); nit 2 ghi ở dòng trên (`mineOpen=-`) |
+| 5 Verify | 2026-12-15 | 6229 unit xanh, e2e lock OK; không có e2e. Phần chạy trên GHES là việc tay của user, kết quả ghi vào `docs/spikes/ghes-assignee-login.md` |
