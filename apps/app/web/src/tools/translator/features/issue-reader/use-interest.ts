@@ -6,7 +6,7 @@ import { issuePageQueryKey, putInterest, type IssuePageDto } from "./api.ts";
 
 /**
  * Quan tâm / Bỏ quan tâm (106). Không cập nhật trước: nút giữ trạng thái server tới khi có response; xong thì đặt `interest` của trang
- * issue từ response (`setQueryData`, ngoại lệ có tên ở `web/CLAUDE.md`) và tải lại chuông. Bấm lặp khi đang gửi bị bỏ qua bằng cờ
+ * issue từ response (`setQueryData`, ngoại lệ có tên ở `web/CLAUDE.md`) rồi vẫn tải lại trang issue và chuông. Bấm lặp khi đang gửi bị bỏ qua bằng cờ
  * đồng bộ (TanStack báo `isPending` trễ một nhịp). Gắn theo `issueId`: nơi dùng đặt `key={issueId}` để lỗi không theo sang issue khác.
  */
 export function useInterest(issueId: string) {
@@ -16,6 +16,8 @@ export function useInterest(issueId: string) {
     mutationFn: (interested: boolean) => putInterest(issueId, interested),
     onSuccess: (interest) => {
       client.setQueryData<Loaded<IssuePageDto>>(issuePageQueryKey(issueId), (old) => (old?.kind === "ok" ? { kind: "ok", data: { ...old.data, interest } } : old));
+      // Một GET trang issue bắt đầu trước PUT có thể về sau và ghi đè giá trị cũ: vẫn invalidate (rẻ, cùng phần tử nút).
+      void client.invalidateQueries({ queryKey: issuePageQueryKey(issueId), exact: true });
       void invalidateBell(client);
     },
     onSettled: () => {

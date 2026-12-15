@@ -97,7 +97,7 @@ export class IssuePageQuery {
       const read = { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt };
       const paused = pause.isPaused();
       if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read, queue: { paused, waiting: false }, interest: null };
-      const interest = this.interestOf(issue, viewer, relevantTo);
+      const interest = this.interestViewOf(issue, viewer, relevantTo);
       const translations = new Map(jobs.listTranslationsForIssue(issueId).map((t) => [t.contentId, t]));
       const issueJobs = jobs.listJobsForIssue(issueId);
       const stored = tracking.listContents(issueId);
@@ -138,7 +138,7 @@ export class IssuePageQuery {
     return this.deps.unitOfWork.run(() => {
       const found = this.findInScope(issueId, scope);
       if (!found) return undefined;
-      return { interest: found.issue.contentsLoaded ? this.interestOf(found.issue, viewer, relevantTo) : null };
+      return { interest: found.issue.contentsLoaded ? this.interestViewOf(found.issue, viewer, relevantTo) : null };
     });
   }
 
@@ -151,7 +151,7 @@ export class IssuePageQuery {
     return { issue, boards };
   }
 
-  private interestOf(issue: StoredIssue, viewer: ViewerId, relevantTo: string | null): IssueInterestView | null {
+  private interestViewOf(issue: StoredIssue, viewer: ViewerId, relevantTo: string | null): IssueInterestView | null {
     const reasons = relevanceReasonsOf(this.deps.tracking, viewer, [issue], relevantTo)?.get(issue.id);
     return reasons === undefined ? null : { on: interestOn(reasons), reasons };
   }

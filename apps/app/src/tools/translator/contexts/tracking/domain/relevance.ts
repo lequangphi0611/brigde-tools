@@ -7,13 +7,13 @@ import { assigneeKeyOf } from "./assignee-change.ts";
  * 109 (D-1): lý do liên quan theo thứ tự ưu tiên, chỗ sẵn cho bản ghi Quan tâm tay của 106 (`manualInterest`).
  */
 
+/** Thứ tự ưu tiên cố định (109 D-1): `assigned` > `mentioned` > `commented` > `interested`. Thêm mã mới chỉ ở đây. */
+export const RELEVANCE_REASONS = ["assigned", "mentioned", "commented", "interested"] as const;
+
 /** Lý do liên quan (109). Thứ tự trong `RELEVANCE_REASONS` là thứ tự ưu tiên: lý do đầu là lý do chính. */
-export type RelevanceReason = "assigned" | "mentioned" | "commented" | "interested";
+export type RelevanceReason = (typeof RELEVANCE_REASONS)[number];
 
-/** Thứ tự ưu tiên cố định (109 D-1): `assigned` > `mentioned` > `commented` > `interested`. */
-export const RELEVANCE_REASONS: readonly RelevanceReason[] = ["assigned", "mentioned", "commented", "interested"];
-
-/** Bản ghi Quan tâm tay của người xem với một issue (106 cấp; 109 luôn vắng): "Quan tâm" (`on`) hoặc "Bỏ quan tâm" (`off`) lúc `at`. */
+/** Bản ghi Quan tâm tay của người xem với một issue (106 cấp từ `getManualInterests`): "Quan tâm" (`on`) hoặc "Bỏ quan tâm" (`off`) lúc `at`. */
 export interface ManualInterest {
   readonly state: "on" | "off";
   readonly at: string;
@@ -33,7 +33,7 @@ export interface RelevanceInput {
   /** Assignee hiện tại của issue (`currentAssignees`). */
   readonly assignees: readonly string[];
   readonly contents: readonly RelevanceContent[];
-  /** Bản ghi Quan tâm tay (106); vắng = `null` (mọi lời gọi ở 109). */
+  /** Bản ghi Quan tâm tay (106); vắng = `null` = chưa bấm (106 cấp từ `getManualInterests`). */
   readonly manualInterest?: ManualInterest | null;
 }
 

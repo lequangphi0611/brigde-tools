@@ -154,7 +154,9 @@ export function registerTranslatorApi(
   api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, async (c) => {
     const id = c.req.param("id");
     if (id === undefined) return c.json({ error: "issue_not_found" }, 404);
-    const relevantTo = relevantLoginOf(await githubIdentityOf(c));
+    // Trang đọc không hỏng vì Identity (106): lỗi tra GitHub identity chỉ làm mất nút Quan tâm.
+    const identity = await githubIdentityOf(c).catch((): GitHubIdentity => ({ state: "unmatched" }));
+    const relevantTo = relevantLoginOf(identity);
     const view = deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c), relevantTo);
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
