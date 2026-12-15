@@ -1,6 +1,6 @@
 # 093b — Bộ rule: kiểm ticket qua Jira sau khi lưu
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: use case mới `CheckRuleTickets` đọc phiên bản bộ rule qua port có sẵn `RuleSetVersionReader`, đọc ticket qua `JiraGateway.readIssue` bằng thông tin đăng nhập lấy qua `JiraCredentials.forUser`; một hàm domain thuần). **Không** đổi Logging Rules (vẫn không gọi Jira, D-1), port `JiraGateway` (không thêm phương thức), adapter `HttpJiraGateway`, harness, migration, `packages/*`. Web: khối kết quả kiểm ticket trên trang bộ rule `/worklog-assistant/rules`
 - Cần UI: **có**: khối "Kiểm ticket trên Jira" trên trang bộ rule (tự chạy sau khi lưu có thay đổi, nút kiểm lại, các trạng thái). Mục UI để trống chờ designer (yêu cầu ở D-9)
@@ -334,3 +334,4 @@ Mỗi câu có mặc định; orchestrator duyệt theo quyền uỷ campaign.
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-15 | analyst: spec draft, 18 AC (11 e2e gom trong một file, 7 unit), cỡ S, Cần UI: có. Lệch mặc định orchestrator ở 403 (theo ticket, không đòi nhập lại; Câu hỏi 4); đề xuất use case ở Worklog, Logging Rules không gọi Jira (Câu hỏi 1, ADR-0045 "Bổ sung 093b"). 10 câu hỏi mở có mặc định. |
+| GATE 1 | 2026-12-15 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user: "Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau"): chọn mặc định cả 10 câu hỏi mở; chấp nhận lệch ở 403 (theo ticket như 096, chỉ 401 đòi nhập lại) và use case đặt ở Worklog (ADR-0045 "Bổ sung 093b"). |
