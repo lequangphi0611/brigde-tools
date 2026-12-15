@@ -151,17 +151,17 @@ async function observe(page: Page, ms = OBSERVE_MS) {
   await page.evaluate((n) => new Promise<void>((resolve) => setTimeout(resolve, n)), ms);
 }
 
-/** Dữ liệu chung của AC-15/16: khớp fake-user, board năm issue, mở "/" thấy chuông 3 (trước khi đánh dấu). */
+/** Dữ liệu chung của AC-15/16: khớp fake-user, board năm issue, mở Inbox tab Tất cả (107) thấy chuông 3 (trước khi đánh dấu). */
 async function matchedRelevanceBoard(page: Page, harness: Harness) {
   await harness.setClock(NOW);
   await harness.setGitHubUsers([ADMIN]);
   await oneBoard(harness, relevanceBoard());
 
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(bellCount(page)).toHaveText("3", T10);
 }
 
-test("AC-15 E2E: chuông đã khớp chỉ đếm liên quan, Inbox không lọc", async ({ page, harness }) => {
+test("AC-15 E2E: chuông đã khớp chỉ đếm liên quan, tab Tất cả không lọc", async ({ page, harness }) => {
   await matchedRelevanceBoard(page, harness);
 
   await openBell(page);
@@ -173,7 +173,7 @@ test("AC-15 E2E: chuông đã khớp chỉ đếm liên quan, Inbox không lọc
   await expect(bellLogin(page)).toHaveText(ADMIN);
   await closeBell(page);
 
-  // Inbox không lọc: đủ 5 dòng, cả 5 chưa đọc.
+  // Tab Tất cả không lọc: đủ 5 dòng, cả 5 chưa đọc.
   await expect(rows(page)).toHaveCount(5, T10);
   for (const id of ["I_A", "I_B", "I_C", "I_D", "I_E"]) await expect(unreadMark(page, id)).toBeVisible(T10);
 
@@ -221,7 +221,7 @@ test("AC-17 E2E: vừa được assign → chưa đọc dù không có bản d�
 
   await openIssueAndRead(page, "I_A");
   await openIssueAndRead(page, "I_B");
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(rowOf(page, "I_B")).toBeVisible(T10);
   await expect(unreadMark(page, "I_A")).toHaveCount(0, T10);
   await expect(unreadMark(page, "I_B")).toHaveCount(0, T10);
@@ -247,7 +247,7 @@ test("AC-17 E2E: vừa được assign → chưa đọc dù không có bản d�
 
   // I_B không liên quan tới quan-tri-2.
   await asUser(harness, browser, baseURL, ADMIN_2, async (a2) => {
-    await a2.goto("/");
+    await a2.goto("/?view=all");
     await expect(rowOf(a2, "I_B")).toBeVisible(T10);
     await openBell(a2);
     await expect(bellStatus(a2)).toHaveAttribute("data-state", "matched", T10);
@@ -320,7 +320,7 @@ test("AC-19 E2E: member đã khớp, chuông và Đánh dấu tất cả của r
     await expect(bellStatus(page)).toHaveAttribute("data-state", "unmatched", T10);
     await closeBell(page);
 
-    await m.goto("/");
+    await m.goto("/?view=all");
     await expect(rowOf(m, "I_B")).toBeVisible(T10);
     await expect(bellCount(m)).toHaveText("1", T10);
     await openBell(m);
@@ -382,6 +382,7 @@ test("AC-21 E2E: comment của chính tôi đưa issue vào chuông", async ({ p
   await oneBoard(harness, [issueB()]);
 
   await matchOnHome(page, ADMIN);
+  await page.goto("/?view=all");
   await expect(rowOf(page, "I_B")).toBeVisible(T10);
   await expect(bellCount(page)).toHaveCount(0);
   await expect(unreadMark(page, "I_B")).toBeVisible(T10);

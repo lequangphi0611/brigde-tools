@@ -12,11 +12,11 @@
 | 2 | 110 Spike GHES (phần code: cờ `github-check`) | /feature | ✅ code (chờ user chạy tay trên Windows) | b4fba5a |
 | 3 | 104 GitHub login của tôi + trạng thái khớp | /feature | ✅ | 934bb51 |
 | 4 | 108 Inbox nhóm theo ngày (gộp 050, user nhắc 2026-12-15) | /feature | ✅ | 0a09d37 |
-| 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | đang làm: GATE 2 xong, viết e2e | |
+| 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | đang làm: e2e đã khoá, implement | |
 | 6 | 105 Liên quan tới tôi + chuông lọc | /feature | ✅ | b642b6a, 5c3411f, cfaea86 |
 | 7 | 109 Lý do trên mục chuông | /feature | ✅ | 024d274, c662b87 |
 | 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | ✅ | 2cf199f, c662b87 |
-| 9 | 107 Inbox tab Liên quan / Tất cả | /feature | đang làm (user duyệt re-lock 2026-12-16; code sau 112) | |
+| 9 | 107 Inbox tab Liên quan / Tất cả | /feature | đang làm: e2e đã khoá, code sau 112 | |
 | 10 | 111 Ghim ở Inbox | /feature | chờ 107 | |
 
 ## Hẹn kế
@@ -38,6 +38,8 @@ Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, 
 - 112 GATE 2: B = 1200px; token mới `list-min` 380px, bỏ `panel-peek`; dòng đang mở thêm `aria-current`; chế độ phủ không chừa peek; sidebar z 42 trên panel z 41; canvas https://claude.ai/artifact/SQRCfSVvSFwB2d7wYNX8f8
 - 107 GATE 1: mặc định Câu 2–10 (tab trên URL; `/projects` không đếm theo tab; giữ 027 AC-21; gọi `githubIdentityOf`; không số trên tab; push lịch sử)
 - 107 GATE 2: thêm `tabpanel` `inbox-view-panel`, Home/End; `aria-selected` theo URL (đề xuất cũ: theo dữ liệu); tab gạch chân; canvas https://claude.ai/artifact/HA4d37PuEi7CCfgJdrpH3G
+- 112 GATE 3: khoá e2e 112 AC-1…14; re-lock 027 AC-1 (dòng `aria-modal`, user duyệt), AC-7 và AC-22 (trong quyền uỷ); tên test 027 AC-7/AC-22 đổi theo hành vi mới
+- 107 GATE 3: khoá e2e 107 AC-5…15; re-lock 12 test 105/106/109 bằng `/?view=all` (user duyệt)
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm
 - 104: lấy mặc định 10 câu hỏi mở; khi đã khớp chuông hiện câu trung tính nêu login (chưa lọc), 105 mới đổi thành "Đang lọc theo `x`"; tra login bằng GraphQL theo mặc định 110 (chưa có kết quả GHES thật)

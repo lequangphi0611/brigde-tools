@@ -13,7 +13,7 @@
   "e2e/specs/023-board-backlog.spec.ts": "68f607ea6422b83356a074284faa90a3529f28bfc4634226cd9f8db6ed18cdc1",
   "e2e/specs/024-markdown-line-breaks.spec.ts": "8cb6bf157406d2ab962e7f4cc9109d422542aeeb5a445ba6941d5a2c3ca4ee3a",
   "e2e/specs/026-vi-mode-wide-column.spec.ts": "5771a8bdcfd137f9e0a5df460d34ca9cac35da09ff393c1c5dee37f7b90b8283",
-  "e2e/specs/027-issue-side-panel.spec.ts": "e75e5a3a66945e209936dd49be9cdbd7c10d93576074abba04bf2dde47eb640d",
+  "e2e/specs/027-issue-side-panel.spec.ts": "f68c40afef19dd17125a6dad8808cb6d68b251d457aa0e941c5642dc646970e2",
   "e2e/specs/029-accounts-login-sessions.spec.ts": "b317cb4f668c6c0b8dad56def2501215827eda378f63a352ca81fcd1b09b8f23",
   "e2e/specs/030-tool-project-permissions.spec.ts": "1939f8d9e7202d0c4ba10ea6bf8d6d5e5c88ec158dd21b2fccec336647207c30",
   "e2e/specs/031-translator-member-readonly.spec.ts": "45bfaddbc941ab281033c111c8a4dbb358f1ca4247d611325090b8c80f6b46e9",
@@ -54,9 +54,11 @@
   "e2e/specs/102-jira-cloud.spec.ts": "f97aae86e4a67235b2b61cd4bc11feb5c6b96edec4b414de9613dba844d175ed",
   "e2e/specs/103-per-user-read-state.spec.ts": "4fb20de343c163c300046cf4ca05f8f6081c0e138708c8479326bfa846251b80",
   "e2e/specs/104-my-github-login.spec.ts": "347e9aa01711f04e7c745f2bd77ee5d3a2262041e44c598676246877abcee28a",
-  "e2e/specs/105-relevant-to-me-bell.spec.ts": "87a902ddbd04ed9b83bbf30c2fcb193408cb7d08bfbade250a20ca2ffb86cd40",
-  "e2e/specs/106-interest-toggle.spec.ts": "eb2dbb51d1518700c6beeec7c064450e9f29ef2dbe085bd0c95c09fe7293b50a",
+  "e2e/specs/105-relevant-to-me-bell.spec.ts": "0cced6d7047b719b2d064ebfe32ae63f4de6bb5014d17e21495ae4f3e5f07fad",
+  "e2e/specs/106-interest-toggle.spec.ts": "87f69719b018041847d1364fb6095eb80f38ba16f2797a6d2ed26e5ef1317464",
+  "e2e/specs/107-inbox-relevant-tab.spec.ts": "2b2e94eb9c1658d551fe723f499a62ba3b96371b04919a86057851b93b686c89",
   "e2e/specs/108-inbox-day-groups.spec.ts": "1c4a0836fc78cc16b749ba39af1c3cd68e2a20a3a16c4426649231441eb5dc6c",
-  "e2e/specs/109-bell-item-reasons.spec.ts": "988a49c09f5a3d32c21b700a91ad245c99ae97c8a14638f1dfcd3bdc6f31c727",
+  "e2e/specs/109-bell-item-reasons.spec.ts": "16b336480b482e55b3667932687b250c5d5982e11c467c081e9bb8d39953c41f",
+  "e2e/specs/112-issue-panel-non-modal.spec.ts": "44346fbad7bdf6587fa45c7afc7b5df40a1cf9ea26c7eec919480ed7c01f6943",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }

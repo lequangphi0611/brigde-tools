@@ -212,7 +212,7 @@ test("AC-9 E2E: vừa được assign hiện \"Được assign\"", async ({ page
   await oneBoard(harness, [issueA(), issueB()]);
   await openIssueAndRead(page, "I_A");
   await openIssueAndRead(page, "I_B");
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(rowOf(page, "I_B")).toBeVisible(T10);
   await expect(bellCount(page)).toHaveCount(0, T10);
   await markNoReload(page);
@@ -251,7 +251,7 @@ test("AC-10 E2E: chưa khớp không có lý do; member đã khớp có lý do c
     await harness.setClock(NOW_1);
     await oneBoard(harness, [issueA({ assignees: [MEMBER_LOGIN] }), issueB()]);
 
-    await m.goto("/");
+    await m.goto("/?view=all");
     await expect(rowOf(m, "I_B")).toBeVisible(T10);
     await expect(bellCount(m)).toHaveText("1", T10);
     await openBell(m);

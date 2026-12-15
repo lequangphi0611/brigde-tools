@@ -202,8 +202,8 @@ test("AC-9 E2E: Quan tâm tay đưa issue vào chuông, Bỏ quan tâm gỡ ra",
   await closeBell(page);
   await expectNoReload(page);
 
-  // Bỏ quan tâm không đổi trạng thái đọc: I_B vẫn chưa đọc trong Inbox.
-  await page.goto("/");
+  // Bỏ quan tâm không đổi trạng thái đọc: I_B vẫn chưa đọc trong Inbox (tab Tất cả, 107).
+  await page.goto("/?view=all");
   await expect(rowOf(page, "I_B")).toBeVisible(T10);
   await expect(unreadMark(page, "I_B")).toBeVisible(T10);
 
@@ -215,7 +215,7 @@ test("AC-9 E2E: Quan tâm tay đưa issue vào chuông, Bỏ quan tâm gỡ ra",
 test("AC-10 E2E: Bỏ quan tâm gỡ Quan tâm tự bật (mention)", async ({ page, harness }) => {
   await unInterestMentionedIssue(page, harness);
 
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(rowOf(page, "I_C")).toBeVisible(T10);
   await expect(unreadMark(page, "I_C")).toBeVisible(T10);
   await expect(bellCount(page)).toHaveCount(0);
@@ -223,7 +223,7 @@ test("AC-10 E2E: Bỏ quan tâm gỡ Quan tâm tự bật (mention)", async ({ p
 
 test("AC-11 E2E: mention mới sau Bỏ quan tâm bật lại", async ({ page, harness }) => {
   await unInterestMentionedIssue(page, harness);
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(unreadMark(page, "I_C")).toBeVisible(T10);
   await expect(bellCount(page)).toHaveCount(0);
 
@@ -317,7 +317,7 @@ test("AC-13 E2E: riêng từng người, member bấm được", async ({ page, 
   }
 
   // fake-user: Quan tâm của DN không ảnh hưởng chuông và nút của fake-user.
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(rowOf(page, "I_B")).toBeVisible(T10);
   await expect(unreadMark(page, "I_B")).toBeVisible(T10);
   await openBell(page);
@@ -333,7 +333,7 @@ test("AC-13 E2E: riêng từng người, member bấm được", async ({ page, 
 test("AC-14 E2E: nút trong panel, đổi theo issue khi j/k", async ({ page, harness }) => {
   await matchedBoard(page, harness, [issueB(), issueC()]);
 
-  await page.goto("/");
+  await page.goto("/?view=all");
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   await rowOf(page, "I_B").locator("a").first().click();
   await expect(panel(page)).toBeVisible(T10);
