@@ -288,6 +288,93 @@ describe("github-check --relevance (110)", () => {
   });
 });
 
+/** 110: project user, issue OPEN; `patch` đổi assignees/updatedAt theo chỉ số. */
+function probeFixture(n: number, patch: Record<number, { assignees?: string[]; age?: number }> = {}): GitHubFixture {
+  const items: FixtureItem[] = Array.from({ length: n }, (_, i) => ({
+    kind: "issue",
+    issue: issue(`${MARK}I_${i}`, { number: i + 1, repo: `${MARK}me/repo`, title: `${MARK}t`, assignees: patch[i]?.assignees ?? [], updatedAt: day(patch[i]?.age ?? 10) }),
+    state: "OPEN",
+  }));
+  return { project: { owner: `${MARK}me`, ownerType: "user", number: 3 }, statusField: null, items };
+}
+
+const PROBE = ["--owner", `${MARK}me`, "--owner-type", "user", "--number", "3", "--assign-probe"];
+/** Sau Enter thứ k, nạp `steps[k-1]` rồi trả true; hết danh sách thì false (EOF). */
+const steps = (...fixtures: Array<GitHubFixture | undefined>) => async (k: number, fake: Fake) => {
+  if (k > fixtures.length) return false;
+  const f = fixtures[k - 1];
+  if (f) fake.setFixture(f);
+  return true;
+};
+
+describe("github-check --assign-probe (110)", () => {
+  it("AC-8: assign và bỏ assign đều đẩy mốc -> ba dòng PROBE, hướng dẫn ở stderr, 3 lần quét có assignees, exit 0", async () => {
+    const r = await run(PROBE, probeFixture(3), { wait: steps(probeFixture(3, { 1: { assignees: ["fake-user"], age: 1 } }), probeFixture(3, { 1: { assignees: [], age: 0 } })) });
+    expect(r.code).toBe(0);
+    expect(r.out.trim().split("\n")).toEqual([
+      "github-check PROBE step=assign issues=3 open=3 assigneeChanged=1 bumped=1 notBumped=0 bumpedOther=0",
+      "github-check PROBE step=unassign issues=3 open=3 assigneeChanged=1 bumped=1 notBumped=0 bumpedOther=0",
+      "github-check PROBE RESULT assign=bumped unassign=bumped",
+    ]);
+    const errLines = r.err.trim().split("\n");
+    expect(errLines).toHaveLength(2);
+    expect(errLines[0]).toMatch(/^Bước 1\/2: /);
+    expect(errLines[1]).toMatch(/^Bước 2\/2: /);
+    const scans = scanCalls(r.calls);
+    expect(scans).toHaveLength(3);
+    for (const q of scans) expect(q).toContain("assignees");
+    expect(r.calls().map((c) => c.operationName)).toEqual(["ScanProject", "ScanProject", "ScanProject"]);
+    expect(r.waits()).toBe(2);
+  });
+
+  it("AC-9: assignee đổi mà mốc giữ + thay đổi xen vào; bước 2 không đổi -> not_bumped / no_change", async () => {
+    const step1 = probeFixture(3, { 0: { assignees: ["fake-user"] }, 2: { age: 1 } });
+    const r = await run(PROBE, probeFixture(3), { wait: steps(step1, undefined) });
+    expect(r.code).toBe(0);
+    const lines = r.out.trim().split("\n");
+    expect(lines[0]).toBe("github-check PROBE step=assign issues=3 open=3 assigneeChanged=1 bumped=0 notBumped=1 bumpedOther=1");
+    expect(lines[1]).toBe("github-check PROBE step=unassign issues=3 open=3 assigneeChanged=0 bumped=0 notBumped=0 bumpedOther=0");
+    expect(lines[2]).toBe("github-check PROBE RESULT assign=not_bumped unassign=no_change");
+  });
+
+  it("AC-9: bước 1 có hai issue đổi assignee, một đẩy mốc một không -> assign=mixed", async () => {
+    const step1 = probeFixture(3, { 0: { assignees: ["fake-user"], age: 1 }, 1: { assignees: ["fake-user"] } });
+    const r = await run(PROBE, probeFixture(3), { wait: steps(step1, undefined) });
+    expect(r.out.trim().split("\n")[2]).toBe("github-check PROBE RESULT assign=mixed unassign=no_change");
+  });
+
+  it("AC-11: stdin hết trước Enter thứ hai -> giữ dòng step=assign, dòng cuối PROBE FAIL no_input, exit 2; hết ngay từ đầu cũng vậy", async () => {
+    const r = await run(PROBE, probeFixture(3), { wait: steps(undefined) });
+    expect(r.code).toBe(2);
+    const lines = r.out.trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^github-check PROBE step=assign /);
+    expect(lines[1]).toBe("github-check PROBE FAIL no_input");
+    const none = await run(PROBE, probeFixture(3));
+    expect(none.code).toBe(2);
+    expect(none.out).toBe("github-check PROBE FAIL no_input\n");
+    expect(scanCalls(none.calls)).toHaveLength(1);
+  });
+
+  it("lỗi gh -> FAIL github:<reason>, exit 1", async () => {
+    for (const [mode, code] of [["auth", "github:not_authenticated"], ["assignees-unsupported", "github:process_failed"], ["network", "github:network"]] as const) {
+      const r = await run(PROBE, probeFixture(3), { mode, wait: steps(undefined, undefined) });
+      expect(r.code, mode).toBe(1);
+      expect(r.out, mode).toBe(`github-check FAIL ${code}\n`);
+    }
+  });
+
+  it("AC-7: --assign-probe không rò ZZMARK hay login của gh (kể cả nhánh lỗi)", async () => {
+    for (const mode of ["ok", "auth", "assignees-unsupported", "network", "garbage", "project-null"]) {
+      const r = await run(PROBE, probeFixture(3), { mode, wait: steps(probeFixture(3, { 1: { assignees: ["fake-user", `${MARK}x`], age: 1 } }), undefined) });
+      expect(r.out + r.err, mode).not.toContain(MARK);
+      expect(r.out + r.err, mode).not.toMatch(/fake-user/i);
+    }
+    const eof = await run(PROBE, probeFixture(3));
+    expect(eof.out + eof.err).not.toContain(MARK);
+  });
+});
+
 describe("hàm thuần", () => {
   it("measureDetails đếm comment mới/sửa theo Issue.updatedAt", () => {
     const i = issue("I", {

@@ -337,6 +337,7 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
 
   const gateway = options.createGateway(args.raw ? { onStderr: (t) => void stderr.write(t.endsWith("\n") ? t : t + "\n") } : {});
   const now = (options.now ?? (() => new Date()))();
+  if (args.assignProbe) return runAssignProbe(gateway, args, options);
   try {
     const t0 = performance.now();
     const scan = await gateway.scanProject(args.project, { statusField: args.statusField });
@@ -444,4 +445,40 @@ export async function runGithubCheckSafely(options: RunGithubCheckOptions): Prom
     options.stdout.write("github-check FAIL internal\n");
     return 1;
   }
+}
+
+export const PROBE_STEP_1 = "Bước 1/2: trên web GHES, assign CHÍNH BẠN vào MỘT issue đang mở trên board này (cột Assignees của trang issue), rồi nhấn Enter.\n";
+export const PROBE_STEP_2 = "Bước 2/2: bỏ assign vừa làm ở bước 1, rồi nhấn Enter.\n";
+
+/**
+ * 110 `--assign-probe` (A1): ba lần quét có assignees (trước bước 1, sau mỗi lần Enter), so theo nodeId.
+ * Hướng dẫn ra stderr (không chứa dữ liệu); stdout chỉ các dòng PROBE.
+ */
+async function runAssignProbe(gateway: CheckGateway, args: Args, options: RunGithubCheckOptions): Promise<number> {
+  const { stdout, stderr } = options;
+  const wait = options.waitForUser ?? (() => Promise.resolve(false));
+  const scanOpts = { statusField: args.statusField };
+  try {
+    const before = await gateway.scanProjectWithAssignees(args.project, scanOpts);
+    stderr.write(PROBE_STEP_1);
+    if (!(await wait())) return noInput(stdout);
+    const mid = await gateway.scanProjectWithAssignees(args.project, scanOpts);
+    const assign = compareScans(before, mid);
+    stdout.write(formatProbeLine("assign", assign) + "\n");
+    stderr.write(PROBE_STEP_2);
+    if (!(await wait())) return noInput(stdout);
+    const after = await gateway.scanProjectWithAssignees(args.project, scanOpts);
+    const unassign = compareScans(mid, after);
+    stdout.write(formatProbeLine("unassign", unassign) + "\n");
+    stdout.write(formatProbeResult(probeResult(assign), probeResult(unassign)) + "\n");
+    return 0;
+  } catch (e) {
+    stdout.write(`github-check FAIL ${failureCode(e)}\n`);
+    return 1;
+  }
+}
+
+function noInput(stdout: Sink): number {
+  stdout.write("github-check PROBE FAIL no_input\n");
+  return 2;
 }
