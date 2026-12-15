@@ -132,5 +132,11 @@ Không có (088).
 - Port `EditExampleRepository` (bảng `worklog_edit_example`, migration `0027`), `RuleSetVersionReader` (adapter bọc `ReadRuleSetSnapshot.of`/`.latest`). `LogDraftBatch` ghi ví dụ cùng `UnitOfWork` với bản ghi đã log; `SendChatMessage` thêm `examples` vào prompt. Route `GET /edit-examples?ruleSetId=` (`read`), `DELETE /edit-examples/:id` (`self`).
 - Invariant: ví dụ chỉ của chính chủ; chỉ cùng bộ đang dùng và ánh xạ tương thích mới vào prompt; tối đa 50 mỗi người; không theo hạn chat; không ra ngoài người đó (không share/copy). Không event.
 
+## Jira Cloud (102, draft, spec `docs/features/102-jira-cloud/spec.md`, ADR-0047 Proposed)
+- **Loại Jira** (`worklog.jiraFlavor`, `server` mặc định) lưu cùng địa chỉ; Kiểm tra máy chủ nhận `deploymentType: Cloud` và chọn sẵn. Route đọc `GET /jira-flavor`.
+- Port `JiraGateway` nhận `JiraAuth = JiraPat | JiraCloudAuth`; biến thể Cloud (REST v3, Basic email + API token, `search/jql` phân trang `nextPageToken`, comment ADF) tự chứa trong `infrastructure/jira-http`. Domain/use case không biết đường dẫn REST.
+- Lưu trữ: migration `0027` thêm cột `flavor` cho `worklog_jira_pat` và `worklog_jira_link`; gói niêm phong Cloud `jira`/`cloud`. Lý do cần nhập lại thêm `flavor_changed` (ưu tiên sau `url_changed`); liên kết khác loại được thay (`relink`, giữ `linked_at`).
+- Invariant: bí mật của loại khác loại hiện tại không bao giờ được mở hay gửi; liên kết một-một trong cùng loại; email + API token không ra trình duyệt hay log. Không event.
+
 ## Sẽ thêm (story sau)
 - 095b (đề xuất): màn xem luồng chat cũ (chỉ xem).
