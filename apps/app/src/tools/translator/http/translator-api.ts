@@ -107,7 +107,7 @@ const addProjectBody = z.object({
   closedStatuses: z.array(z.string().min(1).max(100)).max(50),
 });
 
-/** Đăng ký 24 route `/api/*` của translator theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/** Đăng ký 27 route `/api/*` của translator (103: thêm ba PUT đọc/chưa đọc mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, viewerOf: (c: Context) => ViewerId, projectScopeOf: (c: Context) => ProjectScope): void {
   api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => {
     const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q") });
@@ -132,23 +132,30 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id);
     return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
   });
-  // Đã đọc / chưa đọc + chuông (006b). GET không đổi dữ liệu; đánh dấu là POST riêng.
-  api.route("GET", "/api/unread", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.unread.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));
-  api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, async (c) => {
+  // Đã đọc / chưa đọc + chuông (006b), theo người xem (103, D-4). GET không đổi dữ liệu. Lệnh đọc mức `self` là PUT (web dùng);
+  // POST cùng đường dẫn giữ mức `write` (chỉ admin, 030 AC-19) và chạy cùng use case trên read state của chính người gọi.
+  api.route("GET", "/api/unread", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.unread.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));
+  const markRead = async (c: Context) => {
     const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
     const result = deps.readState.markRead.run(viewerOf(c), c.req.param("id") ?? "", body.data.upTo, projectScopeOf(c));
     return result.kind === "ok" ? c.json({ unread: result.unread }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
-  });
-  api.route("POST", "/api/issues/:id/unread", { tool: "translator", access: "write" }, (c) => {
+  };
+  const markUnread = (c: Context) => {
     const result = deps.readState.markUnread.run(viewerOf(c), c.req.param("id") ?? "", projectScopeOf(c));
     return result.kind === "ok" ? c.json({ unread: true }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
-  });
-  api.route("POST", "/api/unread/mark-all-read", { tool: "translator", access: "write" }, async (c) => {
+  };
+  const markAllRead = async (c: Context) => {
     const body = markAllReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
     return c.json(deps.readState.markAllRead.run(viewerOf(c), body.data.upTo, projectScopeOf(c)));
-  });
+  };
+  api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, markRead);
+  api.route("PUT", "/api/issues/:id/read", { tool: "translator", access: "self" }, markRead);
+  api.route("POST", "/api/issues/:id/unread", { tool: "translator", access: "write" }, markUnread);
+  api.route("PUT", "/api/issues/:id/unread", { tool: "translator", access: "self" }, markUnread);
+  api.route("POST", "/api/unread/mark-all-read", { tool: "translator", access: "write" }, markAllRead);
+  api.route("PUT", "/api/unread/mark-all-read", { tool: "translator", access: "self" }, markAllRead);
   // Theo dõi lại issue đã huỷ dịch (006b). Không event, không dịch bù.
   api.route("POST", "/api/issues/:id/relisten", { tool: "translator", access: "write" }, (c) => {
     const result = deps.readState.relisten.run(c.req.param("id") ?? "");
