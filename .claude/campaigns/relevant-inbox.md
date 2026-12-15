@@ -9,7 +9,7 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 103 Đọc/chưa đọc riêng từng người + chuông member | /feature | ✅ | f9a05b3 |
-| 2 | 110 Spike GHES (phần code: cờ `github-check`) | /feature | ✅ code (chờ user chạy tay trên Windows) | HEAD 110 |
+| 2 | 110 Spike GHES (phần code: cờ `github-check`) | /feature | ✅ code (chờ user chạy tay trên Windows) | b4fba5a |
 | 3 | 104 GitHub login của tôi + trạng thái khớp | /feature | đang làm | |
 | 4 | 108 Inbox nhóm theo ngày (gộp 050, user nhắc 2026-12-15) | /feature | chờ | |
 | 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | chờ | |
