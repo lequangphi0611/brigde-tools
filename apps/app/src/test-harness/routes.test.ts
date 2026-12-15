@@ -497,3 +497,19 @@ describe("071 D-9 nhánh fake: engine theo provider + GET /__test__/translator/e
     expect(await calls()).toEqual([]);
   });
 });
+
+describe("103 /reset xoá read state theo người xem", () => {
+  it("issue_read_mark và viewer_read_start rỗng sau reset; admin mặc định không có mốc đọc", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const db = deps.storage.raw;
+    const count = (t: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
+    db.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I', 'org:fake/1', 't', 0, 1)").run();
+    db.prepare("INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since) VALUES ('user:1', 'I', NULL, 't')").run();
+    db.prepare("INSERT INTO viewer_read_start (viewer_id, started_at) VALUES ('user:9', 't')").run();
+    await app.request("/__test__/reset", { method: "POST" });
+    expect(count("issue_read_mark")).toBe(0);
+    expect(count("viewer_read_start")).toBe(0);
+    expect(count("user_account")).toBe(1);
+  });
+});
