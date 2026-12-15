@@ -1,5 +1,6 @@
 import type { SettingStore } from "../../../../../shared/ports/setting-store.port.ts";
-import type { JiraBaseUrl } from "../../../shared/ports/jira-gateway.port.ts";
+import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import { JIRA_FLAVORS, type JiraBaseUrl, type JiraFlavor } from "../../../shared/ports/jira-gateway.port.ts";
 import { parseJiraBaseUrl, type JiraUrlRejection } from "../domain/jira-base-url.ts";
 import { jiraLine } from "./jira-line.ts";
 
@@ -12,6 +13,22 @@ export function readJiraBaseUrl(settings: SettingStore): { readonly url: JiraBas
   if (raw === null) return null;
   const parsed = parseJiraBaseUrl(raw);
   return parsed.ok ? { url: parsed.url, insecure: parsed.insecure } : null;
+}
+
+/** Khoá `SettingStore` của Loại Jira (102 D-2): `server` | `cloud`, lưu rõ (không phải bí mật). */
+export const JIRA_FLAVOR_SETTING_KEY = "worklog.jiraFlavor";
+
+const isJiraFlavor = (v: unknown): v is JiraFlavor => typeof v === "string" && (JIRA_FLAVORS as readonly string[]).includes(v);
+
+/** Loại Jira đang lưu (102 D-2): vắng hoặc hỏng ⇒ `server` (mọi cài đặt có từ trước giữ hành vi Server/DC). Không log. */
+export function readJiraFlavor(settings: SettingStore): JiraFlavor {
+  const raw = settings.get(JIRA_FLAVOR_SETTING_KEY);
+  return isJiraFlavor(raw) ? raw : "server";
+}
+
+/** Body `GET /api/worklog-assistant/jira-flavor` (102 D-2). */
+export interface JiraFlavorView {
+  readonly flavor: JiraFlavor;
 }
 
 /** Body `GET /api/worklog-assistant/setup` (088 D-2): member chỉ biết đã/chưa đặt. */
@@ -37,21 +54,41 @@ export class GetJiraSetup {
     const saved = readJiraBaseUrl(this.deps.settings);
     return saved ? { baseUrl: saved.url, insecure: saved.insecure } : { baseUrl: null, insecure: false };
   }
+
+  /** (102 D-2) Loại Jira đang lưu, cho mọi người được cấp tool; không cần địa chỉ đã đặt, không gọi Jira. */
+  flavor(): JiraFlavorView {
+    return { flavor: readJiraFlavor(this.deps.settings) };
+  }
 }
 
 export type SetJiraBaseUrlResult =
   | { readonly ok: true; readonly baseUrl: string; readonly insecure: boolean }
   | { readonly ok: false; readonly error: "invalid_jira_url"; readonly reason: JiraUrlRejection };
 
-/** Đặt (ghi đè) địa chỉ Jira (088 D-5): kiểm + chuẩn hoá, lưu, ghi một dòng `[jira] URL_SET`. Sai → không lưu, không log. */
-export class SetJiraBaseUrl {
-  constructor(private readonly deps: { readonly settings: SettingStore; readonly log: (line: string) => void }) {}
+/** Chạy thẳng khi người dựng không truyền `UnitOfWork` (test 088 cũ): `SettingStore` bộ nhớ không cần transaction. */
+const DIRECT: UnitOfWork = { run: <T>(work: () => T): T => work() };
 
-  set(raw: string, by: number): SetJiraBaseUrlResult {
+/**
+ * Đặt (ghi đè) địa chỉ Jira (088 D-5) và, khi có, Loại Jira (102 D-2): kiểm + chuẩn hoá, lưu cả hai trong **một** `UnitOfWork.run`, ghi một
+ * dòng `[jira] URL_SET`; loại đổi thật sự (so với loại đang đọc được) thêm một dòng `[jira] FLAVOR_SET`. `flavor` vắng = giữ loại đang lưu.
+ * Địa chỉ sai → không lưu gì, không log.
+ */
+export class SetJiraBaseUrl {
+  constructor(private readonly deps: { readonly settings: SettingStore; readonly log: (line: string) => void; readonly unitOfWork?: UnitOfWork }) {}
+
+  set(raw: string, by: number, flavor?: JiraFlavor): SetJiraBaseUrlResult {
     const parsed = parseJiraBaseUrl(raw);
     if (!parsed.ok) return { ok: false, error: "invalid_jira_url", reason: parsed.reason };
-    this.deps.settings.set(JIRA_BASE_URL_SETTING_KEY, parsed.url);
+    const { settings } = this.deps;
+    const flavorChanged = (this.deps.unitOfWork ?? DIRECT).run(() => {
+      settings.set(JIRA_BASE_URL_SETTING_KEY, parsed.url);
+      if (flavor === undefined) return false;
+      const before = readJiraFlavor(settings);
+      settings.set(JIRA_FLAVOR_SETTING_KEY, flavor);
+      return before !== flavor;
+    });
     this.deps.log(jiraLine.urlSet(by, parsed.insecure ? "http" : "https"));
+    if (flavorChanged && flavor !== undefined) this.deps.log(jiraLine.flavorSet(by, flavor));
     return { ok: true, baseUrl: parsed.url, insecure: parsed.insecure };
   }
 }

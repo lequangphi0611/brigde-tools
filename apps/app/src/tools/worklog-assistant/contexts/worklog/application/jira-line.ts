@@ -1,10 +1,12 @@
-import type { JiraUnreachableReason, JiraWorklogRead, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
+import type { JiraFlavor, JiraUnreachableReason, JiraWorklogRead, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
 import type { PatRejection } from "../domain/jira-connection.ts";
 import type { JiraServerCheck } from "../domain/jira-server-check.ts";
 
 /** Lý do từ chối Lưu token (089 D-8): mã lỗi của use case hoặc `kind` của `whoAmI` khác `ok`. */
 export type PatSaveRefusal =
   | "invalid_token"
+  | "invalid_email"
+  | "flavor_mismatch"
   | "jira_url_not_set"
   | "identity_mismatch"
   | "identity_linked_elsewhere"
@@ -16,23 +18,29 @@ export type PatSaveRefusal =
   | "not_jira"
   | "unreachable";
 
-/** Trường phụ chỉ mã (089 D-8). */
+/** Trường phụ chỉ mã (089 D-8). (102 D-9) `flavor`: loại Jira của thông tin đăng nhập; chỉ `cloud` in ra (` flavor=cloud`), Server giữ nguyên byte. */
 export interface JiraLineDetail {
   readonly status?: number;
   readonly cause?: JiraUnreachableReason;
+  readonly flavor?: JiraFlavor;
 }
 
-const detail = (d: JiraLineDetail): string => `${d.status !== undefined ? ` status=${d.status}` : ""}${d.cause !== undefined ? ` cause=${d.cause}` : ""}`;
+const flavorSuffix = (flavor: JiraFlavor | undefined): string => (flavor === "cloud" ? " flavor=cloud" : "");
+const detail = (d: JiraLineDetail): string =>
+  `${d.status !== undefined ? ` status=${d.status}` : ""}${d.cause !== undefined ? ` cause=${d.cause}` : ""}${flavorSuffix(d.flavor)}`;
 
 /**
  * Dòng log `[jira]` (088 D-7, 089 D-8). Chỉ mã và userId: KHÔNG bao giờ chứa địa chỉ Jira, host, đường dẫn, phiên bản, thân response,
- * token, dạng che, `key`, `name` hay `displayName` Jira.
+ * token, dạng che, `key`, `name` hay `displayName` Jira. (102 D-9) Cũng không bao giờ email, API token hay `accountId` Jira Cloud.
  */
 export const jiraLine = {
   urlSet: (by: number, scheme: "http" | "https"): string => `[jira] URL_SET by=${by} scheme=${scheme}`,
+  /** (102 D-2, D-9) Admin đổi Loại Jira thật sự (chỉ khi loại khác loại đang đọc được). */
+  flavorSet: (by: number, flavor: JiraFlavor): string => `[jira] FLAVOR_SET by=${by} flavor=${flavor}`,
   serverCheck: (check: JiraServerCheck): string =>
     `[jira] SERVER_CHECK result=${check.kind}${"status" in check ? ` status=${check.status}` : ""}${"reason" in check ? ` reason=${check.reason}` : ""}${"pat" in check ? ` pat=${check.pat}` : ""}`,
-  patSaved: (by: number, link: "created" | "kept"): string => `[jira] PAT_SAVED by=${by} link=${link}`,
+  /** (102 D-6, D-9) `relinked`: liên kết khác loại được thay; `flavor` `cloud` thêm hậu tố ` flavor=cloud`. */
+  patSaved: (by: number, link: "created" | "kept" | "relinked", flavor?: JiraFlavor): string => `[jira] PAT_SAVED by=${by} link=${link}${flavorSuffix(flavor)}`,
   patSaveRefused: (by: number, reason: PatSaveRefusal, d: JiraLineDetail = {}): string => `[jira] PAT_SAVE_REFUSED by=${by} reason=${reason}${detail(d)}`,
   patDeleted: (by: number): string => `[jira] PAT_DELETED by=${by}`,
   patCheck: (by: number, result: string, d: JiraLineDetail = {}): string => `[jira] PAT_CHECK by=${by} result=${result}${detail(d)}`,

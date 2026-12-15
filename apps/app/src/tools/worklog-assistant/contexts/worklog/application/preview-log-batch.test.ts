@@ -10,6 +10,7 @@ import { SqliteLoggedWorklogRepository } from "../infrastructure/sqlite-logged-w
 import { jiraConnectionFixture } from "../infrastructure/testing/jira-connection-fixture.ts";
 import { SaveJiraToken } from "./jira-connection.ts";
 import { JiraCredentials } from "./jira-credentials.ts";
+import { JIRA_FLAVOR_SETTING_KEY } from "./jira-setup.ts";
 
 /** Dữ liệu chung của test 096 (như e2e): mai, Jira `https://jira.e2e.test`, đồng hồ 10:00 thứ Sáu 11/12/2026 giờ VN. */
 const LB = {
@@ -460,5 +461,27 @@ describe("097 PreviewLogBatch: cảnh báo log trùng (D-2, AC-6)", () => {
     s.seed(LB.TODAY, [{ description: "Sửa form" }]);
     const r = await s.preview.preview(LB.MAI, ["2026-12-11"]);
     expect(r).toMatchObject({ ok: true, preview: { loggableLines: 0, blockedLines: 1, lines: [{ blocks: ["reference_missing"], warnings: ["possible_duplicate"], duplicates: [{ worklogId: "1" }] }] } });
+  });
+});
+
+describe("102 PreviewLogBatch trên Jira Cloud (AC-10)", () => {
+  it("readIssue bằng JiraCloudAuth đã lưu; ticket không có → ticket_not_found; không email/token/accountId trong kết quả và log", async () => {
+    const API = "cloud-api-mai-0123456789abcdefWXYZ";
+    const EMAIL = "mai@example.test";
+    const ACC = "712020:e2e-mai-0001";
+    const s = setup();
+    s.settings.set(JIRA_FLAVOR_SETTING_KEY, "cloud");
+    s.fake.setMyself(API, { cloudUser: { accountId: ACC, email: EMAIL } });
+    s.fake.setWorklogs(API, { issues: [{ key: "SM-1", summary: "Sao Mai dev", worklogs: [] }] });
+    expect((await new SaveJiraToken({ ...s.deps, gateway: s.fake }).save(LB.MAI, { email: EMAIL, apiToken: API })).ok).toBe(true);
+    s.lines.length = 0;
+    s.seed(LB.TODAY, [{ logTicket: "SM-1" }, { logTicket: "SM-9" }]);
+    const r = await s.preview.preview(LB.MAI, ["2026-12-11"]);
+    expect(r).toMatchObject({ ok: true });
+    expect(s.reads()).toBe(2);
+    expect(JSON.stringify(r)).toContain("ticket_not_found");
+    expect(JSON.stringify(r)).toContain("Sao Mai dev");
+    const text = JSON.stringify([r, s.lines, s.worklogLines]);
+    for (const secret of [EMAIL, API, ACC]) expect(text).not.toContain(secret);
   });
 });

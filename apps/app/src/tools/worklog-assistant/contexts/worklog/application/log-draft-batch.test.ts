@@ -10,6 +10,7 @@ import { SqliteLoggedWorklogRepository } from "../infrastructure/sqlite-logged-w
 import { jiraConnectionFixture } from "../infrastructure/testing/jira-connection-fixture.ts";
 import { SaveJiraToken } from "./jira-connection.ts";
 import { JiraCredentials } from "./jira-credentials.ts";
+import { JIRA_FLAVOR_SETTING_KEY } from "./jira-setup.ts";
 
 /** Dữ liệu chung của test 096 (như e2e): mai, Jira `https://jira.e2e.test`, đồng hồ 10:00 thứ Sáu 11/12/2026 giờ VN. */
 const LB = {
@@ -483,5 +484,34 @@ describe("096 LogDraftBatch: ghi (D-9, D-10, D-11, AC-12)", () => {
     expect(r).toMatchObject({ ok: true, result: { results: [{ status: "logged" }], stopped: null } });
     expect(s.stats().worklogReads).toBe(reads0);
     expect(s.fake.writes()).toHaveLength(1);
+  });
+});
+
+describe("102 LogDraftBatch trên Jira Cloud (D-6, AC-10)", () => {
+  const API = "cloud-api-mai-0123456789abcdefWXYZ";
+  const EMAIL = "mai@example.test";
+  const ACC = "712020:e2e-mai-0001";
+
+  it("whoAmI một lần bằng JiraCloudAuth; mỗi dòng đúng một lần ghi, asKey = accountId, thân ba khoá; đọc lại tác giả theo accountId → logged", async () => {
+    const s = setup();
+    s.settings.set(JIRA_FLAVOR_SETTING_KEY, "cloud");
+    s.fake.setMyself(API, { cloudUser: { accountId: ACC, email: EMAIL, displayName: "Mai Nguyễn" } });
+    s.fake.setWorklogs(API, { issues: [{ key: "SM-1", summary: "Sao Mai dev", worklogs: [] }, { key: "SM-2", summary: "Sao Mai họp", worklogs: [] }] });
+    expect((await new SaveJiraToken({ ...s.deps, gateway: s.fake }).save(LB.MAI, { email: EMAIL, apiToken: API })).ok).toBe(true);
+    s.lines.length = 0;
+    const [a, b] = s.seed(LB.TODAY, [
+      { logTicket: "SM-1", durationMinutes: 90, description: "Sửa form sao-mai/web#12", workRef: "sao-mai/web#12" },
+      { logTicket: "SM-2", durationMinutes: 60, description: "Họp khách" },
+    ]);
+    const myself0 = s.stats().myselfCalls;
+    const r = await s.useCase.log(LB.MAI, { days: [{ date: "2026-12-11", version: 1 }], entryIds: [a ?? 0, b ?? 0] });
+    expect(r).toMatchObject({ ok: true, result: { results: [{ status: "logged" }, { status: "logged" }], stopped: null } });
+    expect(s.fake.writes()).toEqual([
+      { issueKey: "SM-1", body: { comment: "Sửa form sao-mai/web#12", started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 5400 }, query: "", asKey: ACC },
+      { issueKey: "SM-2", body: { comment: "Họp khách", started: "2026-12-11T10:30:00.000+0700", timeSpentSeconds: 3600 }, query: "", asKey: ACC },
+    ]);
+    expect(s.stats().myselfCalls - myself0).toBe(1);
+    const text = JSON.stringify([r, s.lines]);
+    for (const secret of [EMAIL, API, ACC]) expect(text).not.toContain(secret);
   });
 });

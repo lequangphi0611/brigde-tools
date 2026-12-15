@@ -35,7 +35,7 @@ export class CheckJiraConnection {
       if (who.kind === "unauthorized") this.deps.credentials.reportUnauthorized(credential);
       result = tokenCheckOf(who);
     }
-    this.deps.log(jiraLine.patCheck(userId, result.kind, whoAmILogDetail(who)));
+    this.deps.log(jiraLine.patCheck(userId, result.kind, { ...whoAmILogDetail(who), flavor: credential.flavor }));
     const view = this.deps.connection.read(userId);
     if (!view.ok) return { ok: false, error: view.error };
     return { ok: true, result, view: view.view };

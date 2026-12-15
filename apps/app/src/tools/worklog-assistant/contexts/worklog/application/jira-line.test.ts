@@ -102,3 +102,22 @@ describe("jiraLine.issueCheck, worklogWrite (096 D-11, AC-12)", () => {
     expect(line).not.toMatch(/700001|mai\.|SM-1|khoá/);
   });
 });
+
+describe("dòng [jira] của Jira Cloud (102 D-9, AC-10)", () => {
+  it("FLAVOR_SET: người đặt và loại", () => {
+    expect(jiraLine.flavorSet(3, "cloud")).toBe("[jira] FLAVOR_SET by=3 flavor=cloud");
+    expect(jiraLine.flavorSet(3, "server")).toBe("[jira] FLAVOR_SET by=3 flavor=server");
+  });
+
+  it("Server giữ nguyên byte; Cloud thêm hậu tố flavor=cloud ở PAT_SAVED, PAT_SAVE_REFUSED, PAT_CHECK; relinked", () => {
+    expect(jiraLine.patSaved(7, "created", "server")).toBe("[jira] PAT_SAVED by=7 link=created");
+    expect(jiraLine.patSaved(7, "created", "cloud")).toBe("[jira] PAT_SAVED by=7 link=created flavor=cloud");
+    expect(jiraLine.patSaved(7, "relinked", "cloud")).toBe("[jira] PAT_SAVED by=7 link=relinked flavor=cloud");
+    expect(jiraLine.patSaved(7, "relinked", "server")).toBe("[jira] PAT_SAVED by=7 link=relinked");
+    expect(jiraLine.patSaveRefused(7, "invalid_email", { flavor: "cloud" })).toBe("[jira] PAT_SAVE_REFUSED by=7 reason=invalid_email flavor=cloud");
+    expect(jiraLine.patSaveRefused(7, "http", { status: 503, flavor: "cloud" })).toBe("[jira] PAT_SAVE_REFUSED by=7 reason=http status=503 flavor=cloud");
+    expect(jiraLine.patSaveRefused(7, "flavor_mismatch", { flavor: "server" })).toBe("[jira] PAT_SAVE_REFUSED by=7 reason=flavor_mismatch");
+    expect(jiraLine.patCheck(7, "unreachable", { cause: "dns", flavor: "cloud" })).toBe("[jira] PAT_CHECK by=7 result=unreachable cause=dns flavor=cloud");
+    expect(jiraLine.patCheck(7, "ok", { flavor: "server" })).toBe("[jira] PAT_CHECK by=7 result=ok");
+  });
+});

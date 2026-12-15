@@ -7,6 +7,7 @@ import { jiraConnectionFixture } from "../infrastructure/testing/jira-connection
 import { JiraCredentials } from "./jira-credentials.ts";
 import { GetJiraConnection, SaveJiraToken } from "./jira-connection.ts";
 import { JIRA_WORKLOG_READ_TIMEOUT_MS, ReadMyWorklogs } from "./read-my-worklogs.ts";
+import { JIRA_FLAVOR_SETTING_KEY } from "./jira-setup.ts";
 
 const URL_A = "https://jira.example.test/jira";
 const T_MAI = "e2e-pat-mai-0123456789abcdefWXYZ";
@@ -287,5 +288,56 @@ describe("ReadMyWorklogs onDayTotals (092 D-4, AC-15)", () => {
     await t.connect();
     t.jira.setWorklogs(T_MAI, { issues: DATA_MAI });
     expect(await t.reader.day(MAI, undefined)).toMatchObject({ ok: true, day: { totalSeconds: 23400 } });
+  });
+});
+
+describe("ReadMyWorklogs trên Jira Cloud (102 D-6, AC-10)", () => {
+  const API = "cloud-api-mai-0123456789abcdefWXYZ";
+  const EMAIL = "mai@example.test";
+  const ACC = "712020:e2e-mai-0001";
+  const ACC_AN = "712020:e2e-an-0002";
+
+  it("cùng code nghiệp vụ: listWorklogs với JiraCloudAuth đã lưu; chỉ worklog của accountId mình; log không có email/token/accountId", async () => {
+    const seen: JiraAuth[] = [];
+    const jira = new FakeJiraGateway();
+    const gateway: JiraGateway = {
+      checkServer: (u, o) => jira.checkServer(u, o),
+      whoAmI: (u, a, o) => jira.whoAmI(u, a, o),
+      listWorklogs: (u: JiraBaseUrl, a: JiraAuth, w: JqlWindow, o: JiraCallOptions): Promise<JiraWorklogRead> => (seen.push(a), jira.listWorklogs(u, a, w, o)),
+      readIssue: (u, a, k, o) => jira.readIssue(u, a, k, o),
+      addWorklog: (u, a, k, r, o) => jira.addWorklog(u, a, k, r, o),
+    };
+    const s = setup({ gateway });
+    s.settings.set(JIRA_FLAVOR_SETTING_KEY, "cloud");
+    jira.setMyself(API, { cloudUser: { accountId: ACC, email: EMAIL, displayName: "Mai Nguyễn" } });
+    jira.setWorklogs(API, {
+      issues: [
+        {
+          key: "SM-1",
+          summary: "Sao Mai",
+          worklogs: [
+            { id: "1", author: { accountId: ACC }, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 5400 },
+            { id: "2", author: { accountId: ACC_AN }, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 7200 },
+          ],
+        },
+        { key: "SM-2", worklogs: [{ id: "3", author: { accountId: ACC }, started: "2026-12-11T13:00:00.000+0700", timeSpentSeconds: 3600 }] },
+      ],
+    });
+    expect((await new SaveJiraToken({ ...s.deps, gateway: jira }).save(MAI, { email: EMAIL, apiToken: API })).ok).toBe(true);
+    s.lines.length = 0;
+    const r = await s.reader.day(MAI, "2026-12-11");
+    expect(r).toMatchObject({ ok: true, day: { totalSeconds: 9000, worklogs: [{ id: "1", issueKey: "SM-1" }, { id: "3", issueKey: "SM-2" }] } });
+    expect(seen).toEqual([{ flavor: "cloud", email: EMAIL, apiToken: API }]);
+    expect(s.lines).toEqual(["[jira] WORKLOG_READ by=7 days=1 result=ok requests=3 ms=125 issues=2 worklogs=3 mine=2"]);
+    const text = JSON.stringify([r, s.lines]);
+    for (const secret of [EMAIL, API, ACC, ACC_AN]) expect(text).not.toContain(secret);
+  });
+
+  it("đổi loại sau khi kết nối → needs_reentry, không gọi Jira", async () => {
+    const s = setup();
+    await s.connect();
+    s.settings.set(JIRA_FLAVOR_SETTING_KEY, "cloud");
+    expect(await s.reader.day(MAI, "2026-12-11")).toEqual({ ok: false, error: "needs_reentry" });
+    expect(s.jira.stats().worklogReads).toBe(0);
   });
 });
