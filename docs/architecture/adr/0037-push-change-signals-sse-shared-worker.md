@@ -42,3 +42,4 @@
 - Member biết "có gì đó đổi" ở translator kể cả ở board không được cấp (không biết gì khác); xem lại khi có nhiều member.
 - Không migration, không bảng; rollback về bản trước 052 không ảnh hưởng dữ liệu.
 - 032 mở rộng allowlist Host thì luồng đẩy theo luôn (middleware chung).
+- Hệ quả đã thực hiện (103, ADR-0048): thêm loại người nhận `toolTarget` (tín hiệu có đích → người đó nếu có tool; không đích → chỉ admin) cho `translator.unread`, nên thao tác đọc của một người (route `self`, phát có đích người gọi) chỉ tới các tab của chính họ và 052 AC-5 giữ nguyên. Bản dịch mới (không đích) tới member qua `translator.issues`; web cho chủ đề này tải lại thêm `["translator","unread"]` và `["translator","viewing-project"]`.

@@ -433,10 +433,27 @@ Thủ công, không chặn merge. Máy Windows thật chạy bản 031, admin c�
 
 | Bước | Thao tác | Mong đợi |
 |---|---|---|
-| 1 | Member đăng nhập từ trình duyệt khác trên cùng máy (chưa mở LAN) | Chỉ thấy board được cấp ở Inbox, Backlog, `/projects`; không chuông, không nút ghi |
+| 1 | Member đăng nhập từ trình duyệt khác trên cùng máy (chưa mở LAN) | Chỉ thấy board được cấp ở Inbox, Backlog, `/projects`; không nút ghi (từ 103: có chuông và nút đọc/chưa đọc của riêng member, mục "Kiểm read state theo người (103)") |
 | 2 | Member mở vài issue, kể cả mở thẳng URL issue của board khác | Issue của board khác hiện "Không tìm thấy issue" |
 | 3 | Admin kiểm chuông | Số chưa đọc không đổi so với trước khi member mở |
 | 4 | Member mở thẳng `/onboarding` | Trang "Không có quyền truy cập" (chỉ admin) |
+
+## Kiểm read state theo người (103, AC-17)
+
+Thủ công, không chặn merge. Máy Windows thật đang chạy bản **trước** 103; admin có N issue chưa đọc trên chuông (ghi lại N và các issue đó); có ít nhất một member được cấp board (và, nếu có, một admin thứ hai). Member và admin dùng hai trình duyệt khác nhau (qua LAN nếu đã mở, 032).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Deploy bản 103 (`bridge-tools.cmd deploy`; migration `0030` chạy khi khởi động) | App lên bình thường; `[startup]` không lỗi |
+| 2 | Mọi admin mở `/` | Chuông mỗi admin đúng N, đúng các issue đã ghi ở trên |
+| 3 | Member có sẵn mở `/` | Có chuông, không số; không dòng nào có chấm chưa đọc |
+| 4 | Chờ (hoặc Dịch ngay) một bản dịch mới trên board member được cấp | Chuông admin và member cùng tăng, không cần tải lại; dòng issue có chấm ở cả hai |
+| 5 | Admin mở issue đó (đã đọc với admin) | Chuông member không đổi |
+| 6 | Member bấm "Đánh dấu đã đọc" trên dòng, rồi mở `/projects` | Chuông member giảm, số chưa đọc của board giảm; chuông admin không đổi |
+| 7 | Member mở issue rồi bấm "Đánh dấu chưa đọc" | Chuông member tăng lại và không tự đánh dấu lại khi đang xem; admin không đổi |
+| 8 | Nếu có admin thứ hai: admin thứ hai bấm "Đánh dấu tất cả đã đọc" | Chuông admin thứ hai hết số; chuông admin kia và member không đổi |
+
+Nếu sai ở bước 2 (số khác N): chụp chuông, dừng, rollback (`bridge-tools.cmd rollback`, mục "Kiểm deploy (020b)") và báo lại; không sửa DB tay.
 
 ## Kiểm màn Thành viên (033)
 

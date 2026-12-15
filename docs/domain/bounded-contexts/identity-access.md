@@ -24,7 +24,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 
 ## Event
 - `FirstAdminCreated { userId, viewerId, occurredAt }` (kiểu ở `shared/events/identity-events.ts` (dưới `apps/app/src`, tạo ở 029)), phát trong transaction của `SetUpFirstAdmin`. Người nghe: Tracking (translator) `AdoptLocalViewingProject` đổi lựa chọn project đang xem của người xem `local` sang `viewerId` (ADR-0029, 048).
-- (103, draft, ADR-0048) `AccountCreated { userId, viewerId, role, occurredAt }` (cùng file kiểu), phát trong transaction của mọi use case tạo tài khoản (`SetUpFirstAdmin` cùng `FirstAdminCreated`, `SignUpWithInvite`) và route harness tạo tài khoản; admin mặc định của harness không phát. Người nghe: Tracking (translator) `StartViewerReadState` ghi mốc đọc của người xem mới.
+- (103, ADR-0048) `AccountCreated { userId, viewerId, role, occurredAt }` (cùng file kiểu), phát trong transaction của mọi use case tạo tài khoản (`SetUpFirstAdmin` cùng `FirstAdminCreated`, `SignUpWithInvite`) và route harness tạo tài khoản; admin mặc định của harness không phát. Người nghe: Tracking (translator) `StartViewerReadState` ghi mốc đọc của người xem mới.
 
 ## Use case
 - `SetUpFirstAdmin.setUp(username, password)` → `{ user, sessionToken }` | `already_set_up` | lỗi chính sách. Kiểm "máy server" ở tầng HTTP.
@@ -60,7 +60,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - Quyền và vai trò đọc lại từ DB mỗi request: thu hồi có hiệu lực ở request kế tiếp, không cần thu hồi phiên.
 - Route `write` và route `adminOnly` chỉ admin; route `self` cho mọi người có quyền tool (route `app`: mọi người đã đăng nhập); member không có tool thì mọi route của tool đó bị từ chối, kể cả `read`.
 - (061) Hàng đợi và Tình trạng của translator là vận hành, chỉ admin: `GET /api/queue`, `GET /api/status`, `GET /api/status/summary` là `adminOnly`; ngoại lệ probe vận hành chỉ còn tác dụng khi không có phiên hợp lệ. Web ẩn mục sidebar và chặn URL bằng **trang chỉ admin**.
-- (031) Thêm `GET /api/unread` (chuông chỉ admin) và `GET /api/onboarding` (guard 022 chỉ admin; member không qua guard này) vào route `adminOnly`; `/onboarding`, `/projects/new` là trang chỉ admin. Lọc dữ liệu đọc theo phạm vi project nằm ở read model của translator (`tracking.md`), không ở cổng phân quyền.
+- (031) Thêm `GET /api/unread` (chuông chỉ admin; 103 bỏ, chuông của mọi người có translator) và `GET /api/onboarding` (guard 022 chỉ admin; member không qua guard này) vào route `adminOnly`; `/onboarding`, `/projects/new` là trang chỉ admin. Lọc dữ liệu đọc theo phạm vi project nằm ở read model của translator (`tracking.md`), không ở cổng phân quyền.
 - Không kiểm project được cấp có tồn tại (không đọc bảng của Tracking).
 
 ### Use case

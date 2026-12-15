@@ -1,6 +1,6 @@
 # ADR-0048: Read state theo người xem: dấu đọc + mốc đọc, tính lúc đọc
 
-- Trạng thái: Proposed
+- Trạng thái: Accepted (2026-12-15, story 103)
 - Ngày: 2026-12-15
 - Liên quan: story 103 (`docs/features/103-per-user-read-state/spec.md`), epic `docs/product/epics/relevant-inbox.md` (GATE 3, 2026-12-15; "ADR cần viết" 1); ADR-0008 (lưu trữ, migration), ADR-0011 (event đồng bộ trong transaction), ADR-0013 (read model), ADR-0029 (người xem, `FirstAdminCreated`), ADR-0031 (quyền, read state trung tính của 031), ADR-0037 (tín hiệu đẩy)
 
@@ -31,4 +31,5 @@ Mốc của tài khoản có sẵn: (a) giờ chạy migration (giờ tường, 
 - Board được cấp sau làm hiện chưa đọc các bản dịch sau mốc tài khoản trên board đó (chấp nhận, spec 103 Câu hỏi 4).
 - Hai cách gọi lệnh đọc cùng tồn tại tới khi re-lock 030 AC-19; web chỉ dùng `PUT`.
 - `TrackingRepository` đổi nhóm phương thức read state sang theo người xem; read state trung tính và `seesReadState` của 031 bị bỏ; `ToolBell.adminOnly` bị bỏ.
-- Bổ sung ADR-0031 (read state trung tính không còn) và ADR-0037 (loại người nhận "có đích, không đích chỉ admin") khi story xong.
+- Bổ sung ADR-0031 (read state trung tính không còn) và ADR-0037 (loại người nhận "có đích, không đích chỉ admin") khi story xong: đã ghi "Hệ quả đã thực hiện (103)" ở cả hai.
+- Hệ quả đã thực hiện (103): migration `0030` (`issue_read_mark`, `viewer_read_start`, chép state chung cho mọi admin có sẵn); event `AccountCreated` (Identity & Access → Tracking `StartViewerReadState`), admin mặc định `fake-user` của harness không phát nên không có mốc; read model `UnreadQuery`, `IssueListQuery`, `IssuePageQuery`, `ViewingProjectQuery` nhận người xem; ba `PUT` mức `self` + ba `POST` cũ mức `write`; người nhận `toolTarget` cho `translator.unread`; web gửi `PUT`, chuông và đọc/chưa đọc cho mọi người có translator, `translator.issues` tải lại thêm chuông và `viewing-project`.
