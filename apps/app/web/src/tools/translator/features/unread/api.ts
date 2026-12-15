@@ -10,6 +10,11 @@ export interface UnreadItemDto {
   readonly titleTranslation: { readonly text: string; readonly stale: boolean } | null;
   readonly projectTitle: string | null;
   readonly at: string;
+  /**
+   * 109: lý do liên quan với người xem, thứ tự ưu tiên (lý do chính đứng đầu); `null` khi chưa khớp GitHub login; vắng ở server cũ.
+   * Chuỗi, không ràng kiểu chặt: mã lạ thì bỏ qua (`toBellData`).
+   */
+  readonly reasons?: readonly string[] | null;
 }
 
 /** GitHub identity của người gọi (104): `matched` kèm login GitHub trả về; chưa khớp hay chưa kiểm được đều là `unmatched`. */

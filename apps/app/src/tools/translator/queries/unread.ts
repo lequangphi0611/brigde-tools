@@ -3,7 +3,8 @@ import { titleContentId } from "../contexts/tracking/domain/content.ts";
 import type { IssueBoard } from "../contexts/tracking/domain/issue.ts";
 import { isIssueInScope, scopedBoardOf } from "../contexts/tracking/domain/issue-scope.ts";
 import { unreadAt } from "../contexts/tracking/domain/read-state.ts";
-import { keepRelevant } from "../contexts/tracking/application/relevant-issues.ts";
+import { keepRelevant, relevanceReasonsOf } from "../contexts/tracking/application/relevant-issues.ts";
+import type { RelevanceReason } from "../contexts/tracking/domain/relevance.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
@@ -22,6 +23,11 @@ export interface UnreadItem {
   readonly projectTitle: string | null;
   /** `unreadAt`: `later(lastTranslatedAt, assignedAt) ?? unreadSince` (105). */
   readonly at: string;
+  /**
+   * Lý do liên quan với người xem (109 D-2), thứ tự ưu tiên `assigned` > `mentioned` > `commented` > `interested` (lý do chính đứng đầu).
+   * `null` khi người xem chưa khớp GitHub login (`relevantTo = null`); đã khớp → mảng không rỗng.
+   */
+  readonly reasons: readonly RelevanceReason[] | null;
 }
 
 /** DTO của chuông (006b). `GET /api/unread` trả đúng hình này. */
@@ -71,6 +77,11 @@ export class UnreadQuery {
         return m;
       }, now);
       const unread = all.slice(0, Math.max(0, limit));
+      const reasons = relevanceReasonsOf(
+        tracking,
+        unread.map((u) => u.issue),
+        relevantTo,
+      );
       const titles = new Map(
         tracking
           .listTitles(unread.map((u) => u.issue.id))
@@ -94,6 +105,7 @@ export class UnreadQuery {
           titleTranslation: translation && title ? { text: translation.text, stale: translation.sourceHash !== title.hash } : null,
           projectTitle: projectTitle(projectIdOf(issue)),
           at: unreadAt(readState) ?? now,
+          reasons: reasons === null ? null : (reasons.get(issue.id) ?? []),
         };
       });
       return { count, items, asOf };

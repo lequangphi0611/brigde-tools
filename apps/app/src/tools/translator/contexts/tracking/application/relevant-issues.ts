@@ -1,6 +1,6 @@
 import { assigneeKeyOf, currentAssignees } from "../domain/assignee-change.ts";
 import type { StoredIssue } from "../domain/issue.ts";
-import { isAssignedTo, relevanceFor, type RelevanceContent } from "../domain/relevance.ts";
+import { isAssignedTo, relevanceFor, type RelevanceContent, type RelevanceReason } from "../domain/relevance.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
 
 /**
@@ -25,5 +25,27 @@ export function keepRelevant<T extends { readonly issue: Pick<StoredIssue, "id" 
     (u) =>
       assigned.has(u.issue.id) ||
       relevanceFor({ assignees: currentAssignees(sets.get(u.issue.id), u.issue.assignees), contents: contents.get(u.issue.id) ?? [] }, loginKey).relevant,
+  );
+}
+
+/**
+ * 109 (D-2): lý do liên quan của từng issue trong `issues` với người có login `relevantTo`, theo thứ tự ưu tiên (`relevanceFor`).
+ * Dùng cho các mục chuông được trả về (≤ `UNREAD_ITEMS_LIMIT`), nên đọc siêu dữ liệu content của mọi issue (cả issue đang assign, để có
+ * lý do phụ) trong một lời gọi; không đọc `text`. `relevantTo = null` (chưa khớp) → `null`, không đọc gì. Gọi trong `UnitOfWork.run`
+ * của người gọi (cùng snapshot với bước lọc).
+ */
+export function relevanceReasonsOf(
+  repository: Pick<TrackingRepository, "getAssigneeSets" | "listRelevanceContents">,
+  issues: readonly Pick<StoredIssue, "id" | "assignees">[],
+  relevantTo: string | null,
+): Map<string, readonly RelevanceReason[]> | null {
+  if (relevantTo === null) return null;
+  if (issues.length === 0) return new Map();
+  const loginKey = assigneeKeyOf(relevantTo);
+  const ids = issues.map((i) => i.id);
+  const sets = repository.getAssigneeSets(ids);
+  const contents = repository.listRelevanceContents(ids);
+  return new Map(
+    issues.map((i) => [i.id, relevanceFor({ assignees: currentAssignees(sets.get(i.id), i.assignees), contents: contents.get(i.id) ?? [] }, loginKey).reasons]),
   );
 }

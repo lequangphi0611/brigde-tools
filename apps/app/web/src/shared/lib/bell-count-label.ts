@@ -16,3 +16,11 @@ export const BELL_EMPTY_TEXT = "Không có issue chưa đọc.";
 export function bellEmptyText(data: { readonly emptyText?: string }): string {
   return data.emptyText ?? BELL_EMPTY_TEXT;
 }
+
+/** Câu phụ khi chuông rỗng mặc định (006b). */
+export const BELL_EMPTY_HINT = "Issue có bản dịch mới sẽ hiện ở đây.";
+
+/** Câu `bell-empty-hint`: câu riêng của tool nếu có (109: đã khớp), không thì câu mặc định. */
+export function bellEmptyHint(data: { readonly emptyHint?: string }): string {
+  return data.emptyHint ?? BELL_EMPTY_HINT;
+}

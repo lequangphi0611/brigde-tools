@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssigneeSet } from "../domain/assignee-change.ts";
 import type { RelevanceContent } from "../domain/relevance.ts";
-import { keepRelevant } from "./relevant-issues.ts";
+import { keepRelevant, relevanceReasonsOf } from "./relevant-issues.ts";
 
 const item = (id: string, assignees: string[] | null = null) => ({ issue: { id, assignees } });
 const mention = (login: string): RelevanceContent => ({ kind: "body", author: null, mentions: [login], ghCreatedAt: null, ghUpdatedAt: "2026-12-15T00:00:00Z" });
@@ -35,6 +35,27 @@ describe("105 keepRelevant", () => {
   it("mọi issue liên quan theo assign: không đọc content", () => {
     const r = repo({ A: { logins: ["me"], total: 1 } }, {});
     expect(keepRelevant(r, [item("A"), item("B", ["Me"])], "ME").map((u) => u.issue.id)).toEqual(["A", "B"]);
+    expect(r.contentCalls).toEqual([]);
+  });
+});
+
+describe("109 relevanceReasonsOf", () => {
+  it("chưa khớp: null, không đọc gì", () => {
+    const r = repo({}, {});
+    expect(relevanceReasonsOf(r, [{ id: "A", assignees: null }], null)).toBeNull();
+    expect(r.contentCalls).toEqual([]);
+  });
+
+  it("đã khớp: lý do theo thứ tự ưu tiên; đọc content của mọi issue trong một lời gọi (cả issue đang assign)", () => {
+    const r = repo({ A: { logins: ["Me"], total: 1 } }, { A: [mention("me")], B: [mention("me")], C: [mention("x")] });
+    const reasons = relevanceReasonsOf(r, [{ id: "A", assignees: null }, { id: "B", assignees: null }, { id: "C", assignees: ["ME"] }, { id: "D", assignees: null }], "Me");
+    expect(Object.fromEntries(reasons ?? [])).toEqual({ A: ["assigned", "mentioned"], B: ["mentioned"], C: ["assigned"], D: [] });
+    expect(r.contentCalls).toEqual([["A", "B", "C", "D"]]);
+  });
+
+  it("đã khớp, không có issue: map rỗng, không đọc content", () => {
+    const r = repo({}, {});
+    expect(relevanceReasonsOf(r, [], "me")).toEqual(new Map());
     expect(r.contentCalls).toEqual([]);
   });
 });

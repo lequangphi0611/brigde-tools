@@ -10,6 +10,7 @@
 .item:hover { background: var(--surface-2); }
 .itemTitle { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .itemMeta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: center; color: var(--ink-muted); }
+.itemReason { color: var(--ink); }
 .more { margin: 0; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border-subtle); color: var(--ink-muted); }
 .status { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); color: var(--ink-muted); }
 .statusOk { display: inline-flex; color: var(--status-ok); }

@@ -40,6 +40,14 @@ export interface BellEntry {
   readonly label: string | null;
   /** ISO UTC; shell định dạng bằng `formatTime`. */
   readonly at: string;
+  /** Tuỳ chọn (109): lý do chính, tool đã dịch ra chữ; shell vẽ đầu dòng meta (`bell-item-reason`). Vắng thì không vẽ gì. */
+  readonly reason?: BellEntryReason;
+}
+
+/** Lý do trên một mục chuông (109): `code` là mã của tool (vào `data-reason`), `text` là nhãn hiện ra. */
+export interface BellEntryReason {
+  readonly code: string;
+  readonly text: string;
 }
 
 /**
@@ -65,6 +73,8 @@ export interface BellData {
   readonly status?: BellStatusLine;
   /** Tuỳ chọn (105): câu khi rỗng (`bell-empty`); vắng → "Không có issue chưa đọc." của shell (006b). */
   readonly emptyText?: string;
+  /** Tuỳ chọn (109): câu phụ khi rỗng (`bell-empty-hint`); vắng → "Issue có bản dịch mới sẽ hiện ở đây." của shell (006b). */
+  readonly emptyHint?: string;
 }
 
 /**

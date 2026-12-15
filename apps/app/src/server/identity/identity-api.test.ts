@@ -335,3 +335,54 @@ describe("105 AC-11 HTTP: chuông đã khớp lọc liên quan, chưa khớp nh�
     expect(await (await harness("POST", "/translate")).json()).toMatchObject({ ok: 0 });
   });
 });
+
+describe("109 AC-4 HTTP: mục chuông có lý do liên quan khi đã khớp", () => {
+  const harness = (method: string, path: string, body?: unknown) =>
+    app.request(`/__test__${path}`, { method, headers: JSON_HEADERS, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const cmt = (nodeId: string, body: string, author: string) => ({ nodeId, author, body, createdAt: "2026-12-01T02:40:00Z", updatedAt: "2026-12-01T02:40:00Z" });
+  const seed = (nodeId: string, number: number, over: Record<string, unknown> = {}) => ({
+    nodeId, repo: "acme/web", number, url: `https://ghes.example/acme/web/issues/${number}`, title: `課題${nodeId}`, body: `本文${nodeId}`, assignees: [], updatedAt: "2026-12-01T02:00:00Z", comments: [], ...over,
+  });
+  type UnreadBody = { count: number; items: Array<{ id: string; reasons: string[] | null }>; github: unknown };
+
+  it("fake-user khớp → reasons theo id; member DN chưa khớp → reasons null; các trường khác không đổi", async () => {
+    deps = buildDeps("fake");
+    app = createApp(deps);
+    const { DEFAULT_SESSION_TOKEN: admin } = await import("../../test-harness/identity.ts");
+    await harness("POST", "/clock", { now: "2026-12-01T03:00:00Z" });
+    await harness("POST", "/identity/accounts", { username: "dong-nghiep", password: "mat-khau-dong-nghiep-1", role: "member" });
+    await harness("PUT", "/identity/access", { username: "dong-nghiep", tools: [{ tool: "translator", projects: ["org:fake/1"] }] });
+    const { token: dn } = (await (await harness("POST", "/identity/sessions", { username: "dong-nghiep" })).json()) as { token: string };
+    await harness("POST", "/github/users", { logins: ["fake-user"] });
+    await harness("POST", "/clock", { now: "2026-12-01T03:01:00Z" });
+    await harness("POST", "/github/issues", []);
+    await harness("POST", "/poll");
+    await harness("POST", "/github/issues", [
+      seed("I_A", 12, { assignees: ["Fake-User"] }),
+      seed("I_B", 13),
+      seed("I_C", 14, { comments: [cmt("C_C1", "@fake-user 確認お願いします", "dong-nghiep")] }),
+      seed("I_D", 15, { comments: [cmt("C_D1", "対応します。", "fake-user")] }),
+      seed("I_F", 16, { assignees: ["fake-user"], comments: [cmt("C_F1", "@fake-user レビューお願いします", "dong-nghiep")] }),
+    ]);
+    await harness("POST", "/poll");
+    await harness("POST", "/translate");
+
+    const res = await call("GET", "/api/unread", { cookie: admin });
+    expect(res.status).toBe(200);
+    const mine = (await res.json()) as UnreadBody;
+    expect(mine.github).toEqual({ state: "matched", login: "fake-user" });
+    expect(mine.count).toBe(4);
+    expect(Object.fromEntries(mine.items.map((i) => [i.id, i.reasons]))).toEqual({
+      I_A: ["assigned"],
+      I_C: ["mentioned"],
+      I_D: ["commented"],
+      I_F: ["assigned", "mentioned"],
+    });
+    expect(Object.keys(mine.items[0] ?? {}).sort()).toEqual(["at", "id", "number", "projectTitle", "reasons", "repo", "titleSource", "titleTranslation"]);
+
+    const theirs = (await (await call("GET", "/api/unread", { cookie: dn })).json()) as UnreadBody;
+    expect(theirs.github).toMatchObject({ state: "unmatched" });
+    expect(theirs.count).toBe(5);
+    expect(theirs.items.map((i) => i.reasons)).toEqual([null, null, null, null, null]);
+  });
+});

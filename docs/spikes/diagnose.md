@@ -750,6 +750,10 @@ Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105, 
 | R6 | Bấm "Đánh dấu tất cả đã đọc" trên chuông đã lọc | Chuông hết số; issue không liên quan vẫn còn chấm chưa đọc trên Inbox |
 | R7 | Trong một tuần dùng thật, mỗi ngày ghi: số chuông (liên quan) và số chưa đọc trên Inbox (A6) | Chỉ hai số mỗi ngày |
 | R8 | Tìm trong `logs\app.log` theo login của từng người; so dòng `[poll]` trước/sau 105 | Không dòng nào chứa login; dòng `[poll]` cùng các trường như trước 105 |
+| R9 (109) | Đồng nghiệp assign tôi vào một issue, và ở issue khác comment có `@<login của tôi>` | Trong một chu kỳ poll, mục chuông thứ nhất ghi "Được assign", mục thứ hai "Mention bạn" (spec `docs/features/109-bell-item-reasons/spec.md`, AC-13) |
+| R10 (109) | Issue tôi đã comment có comment mới của người khác | Mục chuông ghi "Bạn đã comment"; người chưa khớp: không mục nào có nhãn lý do |
+| R11 (109) | Trong tuần dùng thật (cùng R7), ghi mục nào có lý do sai hoặc thiếu (cổng M2) | Chỉ mã lý do (`assigned`, `mentioned`, `commented`) và số mục, không nội dung |
+| R12 (109) | Tìm trong `logs\app.log` theo login và theo mã lý do | Không dòng nào chứa login hay mã lý do theo người |
 
 Kết quả: (chưa chạy)
 

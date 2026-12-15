@@ -61,7 +61,7 @@ describe("UnreadQuery (006b)", () => {
     expect(view.count).toBe(3);
     expect(view.items.map((i) => i.id)).toEqual(["C", "B"]);
     expect(view.items[0]).toEqual({
-      id: "C", repo: "acme/web", number: 12, titleSource: "title C", titleTranslation: null, projectTitle: "Fake Project", at: at(2),
+      id: "C", repo: "acme/web", number: 12, titleSource: "title C", titleTranslation: null, projectTitle: "Fake Project", at: at(2), reasons: null,
     });
   });
 
@@ -300,5 +300,69 @@ describe("105 AC-10 chuông và Đánh dấu tất cả lọc theo liên quan", 
     expect(calls.filter((c) => c === "listContents" || c === "listTitles")).toEqual(["listTitles"]);
     const rel = tracking.listRelevanceContents(["I_C"]).get("I_C") ?? [];
     expect(rel.every((c) => !("text" in c))).toBe(true);
+  });
+});
+
+describe("109 AC-3 chuông trả lý do liên quan", () => {
+  const comment = (issueId: string, n: number, author: string, text: string, min: number): Content => ({
+    id: `comment:${issueId}${n}`, kind: "comment", ghId: `${issueId}${n}`, author, text, hash: contentHash(text), ghCreatedAt: at(min), ghUpdatedAt: at(min), mentions: mentionsOf("comment", text),
+  });
+  const seed = (id: string, min: number, over: object, contents: Content[] = []) => {
+    tracking.saveIssue(issue(id, over));
+    tracking.upsertContents(id, [title(id, `title ${id}`), ...contents]);
+    tracking.setLastTranslatedAt(id, at(min));
+  };
+  const reasonsById = (v: { items: readonly { id: string; reasons: readonly string[] | null }[] }) => Object.fromEntries(v.items.map((i) => [i.id, i.reasons]));
+  beforeEach(() => {
+    seed("I_A", 1, { assignees: ["Fake-User"] });
+    seed("I_B", 2, {});
+    seed("I_C", 3, {}, [comment("I_C", 1, "dong-nghiep", "@fake-user 確認お願いします", 3)]);
+    seed("I_D", 4, {}, [comment("I_D", 1, "fake-user", "対応します。", 4)]);
+    seed("I_F", 5, { assignees: ["fake-user"] }, [comment("I_F", 1, "dong-nghiep", "@fake-user レビューお願いします", 5)]);
+  });
+
+  it("đã khớp: count 4, lý do theo id (lý do chính đứng đầu); I_A liên quan nhờ issue.assignees (không có tập quan sát)", () => {
+    expect(tracking.getAssigneeSets(["I_A"]).size).toBe(0);
+    const view = unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" });
+    expect(view.count).toBe(4);
+    expect(view.items.map((i) => i.id)).toEqual(["I_F", "I_D", "I_C", "I_A"]);
+    expect(reasonsById(view)).toEqual({ I_A: ["assigned"], I_C: ["mentioned"], I_D: ["commented"], I_F: ["assigned", "mentioned"] });
+  });
+
+  it("tập quan sát đổi (bỏ assign I_F) → lý do I_F còn mentioned", () => {
+    tracking.saveAssigneeSet("I_F", { logins: [], total: 0 }, T);
+    expect(reasonsById(unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" })).I_F).toEqual(["mentioned"]);
+  });
+
+  it("chưa khớp: count 5, mọi mục reasons null; count, thứ tự, asOf không đổi", () => {
+    const view = unread.get({ viewer: V, scope: ALL, relevantTo: null });
+    expect(view.count).toBe(5);
+    expect(view.items.map((i) => i.id)).toEqual(["I_F", "I_D", "I_C", "I_B", "I_A"]);
+    expect(view.items.every((i) => i.reasons === null)).toBe(true);
+    expect(view.asOf).toBe("2026-12-01T09:00:00.000Z");
+    expect(unread.get({ viewer: V, scope: ALL }).items.every((i) => i.reasons === null)).toBe(true);
+  });
+
+  it("22 issue liên quan: count 22, 20 mục đều có lý do; không đọc cột text của content", () => {
+    for (let n = 0; n < 17; n++) seed(`I_X${n}`, 10 + n, { assignees: ["fake-user"] });
+    seed("I_Y", 40, {}, [comment("I_Y", 1, "Fake-User", "了解", 40)]);
+    const calls: string[] = [];
+    const spy = new Proxy(tracking, {
+      get(target, prop, recv) {
+        const v = Reflect.get(target, prop, recv);
+        if (typeof v !== "function") return v;
+        return (...args: unknown[]) => {
+          calls.push(String(prop));
+          return v.apply(target, args);
+        };
+      },
+    });
+    const view = new UnreadQuery({ tracking: spy, jobs, unitOfWork: new SqliteUnitOfWork(db), clock }).get({ viewer: V, scope: ALL, relevantTo: "fake-user" });
+    expect(view.count).toBe(22);
+    expect(view.items).toHaveLength(20);
+    expect(view.items.every((i) => i.reasons !== null && i.reasons.length > 0)).toBe(true);
+    expect(view.items[0]).toMatchObject({ id: "I_Y", reasons: ["commented"] });
+    expect(calls).not.toContain("listContents");
+    expect(calls.filter((c) => c === "listRelevanceContents").length).toBeGreaterThan(0);
   });
 });

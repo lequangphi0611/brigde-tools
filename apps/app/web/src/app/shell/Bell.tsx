@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { bellCountLabel, bellDescription, bellEmptyText } from "../../shared/lib/bell-count-label.ts";
+import { bellCountLabel, bellDescription, bellEmptyHint, bellEmptyText } from "../../shared/lib/bell-count-label.ts";
 import { formatTime } from "../../shared/lib/format-time.ts";
 import type { BellData, BellEntry, BellStatusLine, ToolBell } from "../../shared/router/tool-definition.ts";
 import { Button } from "../../shared/ui/Button.tsx";
@@ -33,6 +33,12 @@ function BellItem({ entry, now, onNavigate }: { readonly entry: BellEntry; reado
           </span>
         )}
         <span className={`${styles.itemMeta} t-meta`}>
+          {entry.reason !== undefined ? (
+            <>
+              <span className={styles.itemReason} data-testid="bell-item-reason" data-reason={entry.reason.code}>{entry.reason.text}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          ) : null}
           {entry.projectTitle !== null ? <span>{entry.projectTitle}</span> : null}
           {entry.projectTitle !== null && entry.label !== null ? <span aria-hidden="true">·</span> : null}
           {entry.label !== null ? <span>{entry.label}</span> : null}
@@ -104,7 +110,7 @@ function PanelBody({ data, refreshError, bell, onNavigate, onMarkedAll }: PanelB
       {data.count === 0 ? (
         <div className={styles.empty}>
           <p className="t-body-strong" data-testid="bell-empty">{bellEmptyText(data)}</p>
-          <p className={`${styles.muted} t-meta`}>Issue có bản dịch mới sẽ hiện ở đây.</p>
+          <p className={`${styles.muted} t-meta`} data-testid="bell-empty-hint">{bellEmptyHint(data)}</p>
         </div>
       ) : (
         <ul className={styles.list} data-testid="bell-list">

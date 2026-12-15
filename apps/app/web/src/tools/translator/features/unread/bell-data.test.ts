@@ -47,3 +47,33 @@ describe("104 AC-9 dòng trạng thái GitHub của chuông", () => {
     expect("status" in toBellData(dto)).toBe(false);
   });
 });
+
+describe("109 AC-5 lý do trên mục chuông, câu phụ khi rỗng", () => {
+  const dto = { count: 1, asOf: "2026-12-01T03:01:00Z" };
+  const reasonFor = (reasons: readonly string[] | null | undefined) =>
+    toBellData({ ...dto, items: [{ ...base, titleTranslation: null, ...(reasons !== undefined ? { reasons } : {}) }] }).entries[0]?.reason;
+
+  it("lý do chính: mã đầu tiên có nhãn", () => {
+    expect(reasonFor(["assigned", "mentioned"])).toEqual({ code: "assigned", text: "Được assign" });
+    expect(reasonFor(["mentioned"])).toEqual({ code: "mentioned", text: "Mention bạn" });
+    expect(reasonFor(["commented"])).toEqual({ code: "commented", text: "Bạn đã comment" });
+    expect(reasonFor(["interested"])).toEqual({ code: "interested", text: "Bạn đang quan tâm" });
+    expect(reasonFor(["pinned-chua-biet", "commented"])).toEqual({ code: "commented", text: "Bạn đã comment" });
+  });
+
+  it("mã lạ, rỗng, null, vắng → không có reason", () => {
+    for (const reasons of [["chi-ma-la"], ["toString"], [], null, undefined]) {
+      const entry = toBellData({ ...dto, items: [{ ...base, titleTranslation: null, ...(reasons !== undefined ? { reasons } : {}) }] }).entries[0];
+      expect(entry && "reason" in entry, JSON.stringify(reasons)).toBe(false);
+    }
+  });
+
+  it("matched → emptyHint của người đã khớp; unmatched hoặc vắng github → không có emptyHint", () => {
+    const empty = { count: 0, asOf: dto.asOf, items: [] };
+    expect(toBellData({ ...empty, github: { state: "matched", login: "fake-user" } }).emptyHint).toBe(
+      "Issue assign cho bạn, có @bạn, có comment của bạn hoặc bạn đang quan tâm sẽ hiện ở đây.",
+    );
+    expect("emptyHint" in toBellData({ ...empty, github: { state: "unmatched" } })).toBe(false);
+    expect("emptyHint" in toBellData(empty)).toBe(false);
+  });
+});
