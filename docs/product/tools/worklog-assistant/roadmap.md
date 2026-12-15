@@ -215,7 +215,7 @@ M3:  098 (Cải thiện bằng AI) ─▶ 099 (học từ lần sửa) ─▶ 10
 - 095: nháp chưa log giữ bao lâu; số tin gần nhất gửi kèm; giới hạn độ dài tin; **độ trễ mỗi lượt** lấy từ số đo 064 — quá chậm cho chat (đề xuất ngưỡng xem lại ~10 giây, chưa phải số đo) thì xem lại cách làm trước khi implement.
 - 101: danh sách loại câu hỏi và mẫu câu trả lời; câu hỏi ngoài danh sách trả lời thế nào.
 - 099: chốt số ví dụ tối đa (đề xuất 50); số ví dụ đưa vào mỗi lần gọi.
-- 100: chủ bộ rule xoá bộ đã share thì bản copy của người khác vẫn giữ (khuyến nghị: giữ).
+- 100: chủ bộ rule xoá bộ đã share thì bản copy của người khác vẫn giữ (khuyến nghị: giữ). Spec 100 (draft) chọn mặc định: giữ; bản share ghim phiên bản đã xem trước.
 
 ## Quyết định GATE 3
 

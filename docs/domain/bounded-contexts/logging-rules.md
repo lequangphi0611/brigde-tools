@@ -41,6 +41,12 @@ Không có (093, 094).
 - **Domain thuần** `domain/instruction-review.ts`: `INSTRUCTION_REVIEW_OUTPUT_SCHEMA` (`{ findings[{ kind, text, project }], rewrite }`), `parseInstructionReviewOutput` (sai hình dạng → `bad_output`; bỏ vấn đề rỗng, tối đa 20, câu cắt 500 ký tự; `project` chỉ giữ khi khớp tên dự án trong bảng (NFC, không phân biệt hoa thường, trả tên của bảng), không thì `null`; `rewrite` chuẩn hoá, rỗng hay giống bản gốc → `null`, quá luật instruction → `bad_output`), `instructionReviewPromptOf`.
 - **Invariant:** không đọc/ghi bộ rule, không tạo phiên bản, không đổi bảng ánh xạ (đầu ra không có đường nào tới bảng); chỉ "Lưu" (094) tạo phiên bản. Không migration, không event. Dòng log `[worklog-ai] REVIEW` chỉ mã/số (dòng log đầu tiên và duy nhất của context; L17 khoá writer và mẫu).
 
+## 100 (draft, spec `docs/features/100-share-rule-sets/spec.md`)
+- **Bản share** (`domain/rule-set-share.ts`): `RuleSetShare { ruleSetId, version, name, sharedAt }`, tối đa một mỗi bộ, **ghim** phiên bản và tên lúc share (chủ xem trước bằng cùng hàm dựng DTO người xem; lệnh share gửi `version` đã xem, khác hiện hành → `version_conflict`). Bảng `logging_rule_set_share` (migration `0029`), con trỏ tới `logging_rule_set_version`, không chép nội dung; `RuleSetRepository` thêm `findShare`, `upsertShare`, `deleteShare`, `listShares`.
+- **Người xem:** mọi người được cấp tool, trừ chủ; chỉ thấy tên bộ (ghim), `rows`, `instruction`, phiên bản, giờ share, `username` của chủ (port `ShareOwnerDirectory`, adapter ở composition root đọc Identity; chủ bị khoá / mất quyền tool → ẩn, giữ bản ghi).
+- **Copy** (`CopySharedRuleSet`): bộ mới của người copy, phiên bản 1 = nội dung phiên bản ghim (kiểm lại bằng luật hiện hành), không liên kết bộ gốc; chịu `MAX_RULE_SETS` và tên duy nhất.
+- **Invariant đổi:** nội dung bộ rule chỉ rời chủ qua bản share (một phiên bản đã xem trước); xoá mềm bộ xoá bản share cùng transaction; tắt share không thu hồi bản copy. Vẫn không log, không event.
+
 ## Sẽ thêm (story sau)
 - 093b: kiểm mã ticket qua Jira khi lưu (cảnh báo, không chặn), phương thức mới của `JiraGateway`.
 - 095: người đọc đầu tiên: port `ActiveRuleSetReader` của Worklog, adapter bọc `ReadRuleSetSnapshot.current` ở composition root; dòng nháp do AI tạo lưu `(ruleSetId, version)` trong `aiOrigin`. 096: code khớp mẫu tham chiếu; 100: share/copy.
