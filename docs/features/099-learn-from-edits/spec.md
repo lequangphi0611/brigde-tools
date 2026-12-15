@@ -12,7 +12,7 @@ Là một người dùng được cấp Worklog Assistant, tôi muốn AI học 
 
 ## Hiện trạng (dữ kiện, đọc repo 2026-12-12, nhánh `claude/code-run-oxqlbq`, HEAD `3ee06ca`)
 - **`AiOrigin` (095):** `{ userText, aiEntry: { date, logTicket, workRef, durationMinutes, description }, ruleSetId | null, ruleVersion | null, model | null, at }` (`domain/worklog-draft.ts`). `applyDraftOperations` (`domain/draft-operation.ts`) **ghi đè** `aiOrigin` mỗi lần AI `add` hoặc `update` một dòng (`{ ...ctx.origin, aiEntry }`): sau một lần sửa bằng chat, `userText` là câu sửa ("đổi sang ABC-2") và `aiEntry` là bản AI đã sửa, **bản AI đề xuất đầu tiên và câu chat gốc bị mất**. Sửa tay (`SaveDraftDay`) không đổi `aiOrigin`. Lưu JSON ở `worklog_draft_entry.ai_origin`, đọc bằng zod (`aiOriginOf`, `sqlite-draft-repository.ts`; JSON hỏng → `StorageError corrupt`). Không ra HTTP (chỉ `fromAi`).
-- **Bản ghi đã log (096):** `LogDraftBatch.write` (`application/log-draft-batch.ts`), mỗi dòng ghi Jira xong: trong **một** `UnitOfWork.run` xoá dòng nháp + `LoggedWorklogRepository.recordLogged({ …, issueKey, timeSpentSeconds, comment (= description), workRef, ticketSource, ruleSetId, ruleVersion (bộ đang dùng lúc kiểm), aiOrigin (nguyên văn) })`. Bảng `worklog_logged_entry` (migration `0026`) giữ vô hạn, không route nào đọc. G3 `kept_ticket` so `logTicket` lúc log với `aiOrigin.aiEntry.logTicket` (`batchMetricsOf`, `domain/log-batch.ts`).
+- **Bản ghi đã log (096):** `LogDraftBatch.write` (`application/log-draft-batch.ts`), mỗi dòng ghi Jira xong: trong **một** `UnitOfWork.run` xoá dòng nháp + `LoggedWorklogRepository.recordLogged({ …, issueKey, timeSpentSeconds, comment (= description), workRef, ticketSource, ruleSetId, ruleVersion (bộ đang dùng lúc kiểm), aiOrigin (nguyên văn) })`. Bảng `worklog_logged_entry` (migration `0026`; 102 đã dùng `0027`) giữ vô hạn, không route nào đọc. G3 `kept_ticket` so `logTicket` lúc log với `aiOrigin.aiEntry.logTicket` (`batchMetricsOf`, `domain/log-batch.ts`).
 - **Bộ rule (094, ADR-0045):** `ReadRuleSetSnapshot.current(owner)` (bộ đang dùng, phiên bản lớn nhất), `.of(owner, ruleSetId, version)` (đúng phiên bản, kể cả bộ đã xoá mềm). Chưa có hàm "phiên bản mới nhất của bộ X" (repository có `currentVersion(ruleSetId)`). Worklog đọc qua port `ActiveRuleSetReader.current(userId)` → `DraftRuleSet { ruleSetId, version, rows, instruction }`. Hàng `ProjectMapping { project, kind, defaultLogTicket, workTypeTickets[{ workType, ticket }], signals, referencePatterns }`.
 - **Prompt (095 D-5, `domain/draft-prompt.ts`):** `content` = JSON `{ now, boardDate, ruleSet, drafts, logged, recentMessages, message }`; trần `PROMPT_MAX_DRAFT_CHARS` 100 000 chỉ áp cho `drafts`. Tin chat ≤ 2000 code point; description ≤ 1000 code point; `workRef` ≤ 300.
 - **Harness AI giả (095 D-10):** `GET /__test__/worklog-assistant/ai` chỉ trả `{ calls, lastModel }`; **không lộ nội dung prompt**. `WorklogAiScript.next(model)` (`test-harness/worklog-ai-script.ts`) được gọi từ `fakeDraftAiProvider` (`composition-root.ts`), hàm `script(request)` của `FakeAiProvider` có `request.content`. Lần gọi 098 (xem lại instruction) dùng cùng instance.
@@ -33,7 +33,7 @@ Là một người dùng được cấp Worklog Assistant, tôi muốn AI học 
 ## Quyết định thiết kế (đề xuất, chờ GATE 1)
 
 ### D-1. Phạm vi
-Code mới ở `contexts/worklog/{domain,application,infrastructure}`; migration `0027-worklog-edit-example.sql`; một hàm mới `ReadRuleSetSnapshot.latest(owner, ruleSetId)` ở Logging Rules (đọc, không đổi gì khác); adapter ở `composition-root.ts`; hai route trong `http/worklog-assistant-api.ts`; web `features/rules`. Worklog vẫn không import Logging Rules (L17). Không event, không tiến trình nền.
+Code mới ở `contexts/worklog/{domain,application,infrastructure}`; migration `0028-worklog-edit-example.sql`; một hàm mới `ReadRuleSetSnapshot.latest(owner, ruleSetId)` ở Logging Rules (đọc, không đổi gì khác); adapter ở `composition-root.ts`; hai route trong `http/worklog-assistant-api.ts`; web `features/rules`. Worklog vẫn không import Logging Rules (L17). Không event, không tiến trình nền.
 
 ### D-2. Đề xuất đầu tiên trong `aiOrigin` (domain `worklog-draft.ts`, `draft-operation.ts`)
 - `AiOrigin` thêm khoá tuỳ chọn `firstProposal?: { userText, aiEntry, ruleSetId | null, ruleVersion | null }`.
@@ -50,8 +50,8 @@ Code mới ở `contexts/worklog/{domain,application,infrastructure}`; migration
 - `MAX_EDIT_EXAMPLES` = **50** mỗi người (mọi bộ cộng lại); `PROMPT_EXAMPLES` = **10**; `PROMPT_MAX_EXAMPLE_CHARS` = **20 000**.
 - `examplesForPrompt(examples (mới → cũ, cùng `ruleSetId` với bộ đang dùng), usable: (ex) => boolean)` → tối đa 10 ví dụ mới nhất còn dùng được; `JSON.stringify` quá 20 000 → bỏ ví dụ cũ nhất tới khi vừa (một ví dụ một mình vẫn quá thì bỏ luôn; không thể xảy ra với giới hạn hiện có nhưng có test). Thứ tự gửi: cũ → mới.
 
-### D-4. Lưu (migration `0027-worklog-edit-example.sql`, `SqliteEditExampleRepository`)
-- Bảng `worklog_edit_example (id AUTOINCREMENT, owner_user_id, rule_set_id NOT NULL, rule_version NOT NULL, user_text, ai_entry TEXT /* JSON */, logged_entry TEXT /* JSON */, logged_entry_id INTEGER NULL /* id worklog_logged_entry, chỉ tham chiếu */, created_at)` STRICT, index `(owner_user_id, created_at, id)`. Không khoá ngoại sang `user_account` (như 0020–0026).
+### D-4. Lưu (migration `0028-worklog-edit-example.sql`, `SqliteEditExampleRepository`)
+- Bảng `worklog_edit_example (id AUTOINCREMENT, owner_user_id, rule_set_id NOT NULL, rule_version NOT NULL, user_text, ai_entry TEXT /* JSON */, logged_entry TEXT /* JSON */, logged_entry_id INTEGER NULL /* id worklog_logged_entry, chỉ tham chiếu */, created_at)` STRICT, index `(owner_user_id, created_at, id)`. Không khoá ngoại sang `user_account` (như 0020–0027).
 - Port `EditExampleRepository` (application Worklog): `add(example)` + **cắt** về 50 bản mới nhất của người đó (theo `created_at`, rồi `id`) trong cùng lời gọi; `listForRuleSet(owner, ruleSetId)` (mới → cũ); `delete(owner, id)` → `boolean` (chỉ của chính người đó); `countOf(owner)` (chỉ test). JSON hỏng → `StorageError corrupt`.
 - `/__test__/reset` làm rỗng bảng (như 096). Không theo hạn 7 ngày của chat. Xoá mềm bộ rule không xoá ví dụ (Câu hỏi 7).
 
@@ -144,7 +144,7 @@ Scenario: AC-8 Luật tạo ví dụ và so phiên bản (unit)
   And ruleMappingsCompatible: đổi thứ tự hàng/ticket/mẫu → true; đổi instruction, signals, kind → true; đổi/thêm/bỏ ticket mặc định, ticket loại việc, mẫu tham chiếu, đổi tên dự án → false
 
 Scenario: AC-9 Lưu, giới hạn 50 và transaction (unit)
-  Then migration 0027 chạy trên schema 0026: một bảng mới, schemaVersion tăng 1, không sửa migration cũ; /__test__/reset làm rỗng bảng
+  Then migration 0028 chạy trên schema 0027: một bảng mới, schemaVersion tăng 1, không sửa migration cũ; /__test__/reset làm rỗng bảng
   And add ví dụ thứ 51 của một người xoá đúng ví dụ cũ nhất của người đó (cùng created_at thì id nhỏ hơn), không đụng ví dụ của người khác; listForRuleSet chỉ bộ đó, mới → cũ; delete của người khác trả false
   And LogDraftBatch: ví dụ ghi trong cùng UnitOfWork với recordLogged; add ném lỗi → dòng uncertain storage, không bản ghi đã log, không ví dụ, dòng nháp còn; dòng LOG_BATCH có examples=<n>
   And tin chat bị xoá sau 7 ngày không xoá ví dụ
@@ -289,7 +289,7 @@ _(Chờ GATE 2. Designer 2026-12-12.)_
 (Implementer làm theo thứ tự, mỗi bước một commit; bước 8 sau GATE 2 của design.)
 1. **Đề xuất đầu tiên** (`worklog-draft.ts`, `draft-operation.ts`, zod `aiOriginOf`/`aiOriginJson`). Test AC-7.
 2. **Domain ví dụ** `domain/edit-example.ts` (`changedFieldsOf`, `ruleMappingsCompatible`, `editExampleOf`, `examplesForPrompt`, hằng số). Test AC-8, phần thuần AC-10.
-3. **Lưu**: migration `0027`, port `EditExampleRepository`, `SqliteEditExampleRepository`, reset. Test AC-9 (repo, migration).
+3. **Lưu**: migration `0028`, port `EditExampleRepository`, `SqliteEditExampleRepository`, reset. Test AC-9 (repo, migration).
 4. **Đọc phiên bản**: `ReadRuleSetSnapshot.latest`, port `RuleSetVersionReader` + adapter ở composition root. Test phần AC-11.
 5. **Ghi khi log**: `LogDraftBatch` (đọc phiên bản trước vòng ghi, `add` trong cùng `UnitOfWork`, `examples=` trong dòng log). Test AC-9 (transaction).
 6. **Prompt**: `draftPromptOf` + system prompt, `SendChatMessage` chọn ví dụ, `ex=`. Test AC-10.
