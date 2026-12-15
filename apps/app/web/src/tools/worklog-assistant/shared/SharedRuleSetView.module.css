@@ -1,0 +1,22 @@
+/* Nội dung chỉ đọc bộ rule được share (100 UI): cột gap --space-4; dự án kẻ trên --border-subtle; dl lưới 168px / còn lại, 720px một cột. */
+.view { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.head { display: flex; flex-direction: column; gap: var(--space-1); }
+.name { margin: 0; overflow-wrap: anywhere; }
+.muted { margin: 0; color: var(--ink-muted); }
+.num { font-variant-numeric: tabular-nums; }
+.section { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.label { margin: 0; }
+.instruction { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.row { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle); min-width: 0; }
+.rowTitle { margin: 0; overflow-wrap: anywhere; }
+.fields { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; }
+.term { color: var(--ink-muted); }
+.value { display: flex; flex-direction: column; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.line { display: block; }
+.mono { font-family: var(--font-mono); font-size: 14px; line-height: 24px; }
+
+@media (max-width: 720px) {
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .value { padding-bottom: var(--space-1); }
+}

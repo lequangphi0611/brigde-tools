@@ -306,6 +306,29 @@ describe("088 route của Worklog Assistant và trang mặc định của / (D-6
     }
   });
 
+  it("100 URL: /worklog-assistant/shared-rules, `?set=` giữ nguyên văn như trang bộ rule, link tới chi tiết → ?set=<id>", async () => {
+    try {
+      as("member", [{ tool: "worklog-assistant" }]);
+      const list = await load("/worklog-assistant/shared-rules");
+      expect(list.routeId).toBe("/worklog-assistant/shared-rules");
+      expect(errorOf(list.router)).toBeUndefined();
+      expect(list.router.state.matches.at(-1)?.search).toEqual({});
+      for (const [raw, search] of [["7", { set: 7 }], ["abc", { set: "abc" }]] as const) {
+        as("member", [{ tool: "worklog-assistant" }]);
+        const r = await load(`/worklog-assistant/shared-rules?set=${raw}`);
+        expect(r.routeId, raw).toBe("/worklog-assistant/shared-rules");
+        expect(r.router.state.matches.at(-1)?.search, raw).toEqual(search);
+        expect(r.router.state.location.href, raw).toBe(`/worklog-assistant/shared-rules?set=${raw}`);
+      }
+      expect(list.router.buildLocation({ to: "/worklog-assistant/shared-rules", search: { set: 3 } }).href).toBe("/worklog-assistant/shared-rules?set=3");
+      as("member", [{ tool: "translator", projects: ["org:fake/1"] }]);
+      const denied = await load("/worklog-assistant/shared-rules");
+      expect(errorOf(denied.router)).toBeInstanceOf(ToolAccessDenied);
+    } finally {
+      queryClient.clear();
+    }
+  });
+
   it("AC-3 member không được cấp tool → ToolAccessDenied ở mọi route của tool, URL giữ nguyên, không gọi API", async () => {
     for (const path of ["/worklog-assistant", "/worklog-assistant/day", "/worklog-assistant/calendar", "/worklog-assistant/admin", "/worklog-assistant/rules"]) {
       as("member", [{ tool: "translator", projects: ["org:fake/1"] }]);

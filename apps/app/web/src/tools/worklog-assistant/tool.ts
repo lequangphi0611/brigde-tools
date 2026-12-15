@@ -18,7 +18,7 @@ export const worklogAssistantTool: ToolDefinition = {
   banner: WorklogReminderBanner,
   nav: [
     { label: "Worklog theo ngày", icon: IconCalendar, to: "/worklog-assistant/day", testId: "nav-worklog-day", activeOn: ["/worklog-assistant/day", "/worklog-assistant/calendar", "/worklog-assistant/chat"], useBadge: useShortDaysBadge },
-    { label: "Kết nối Jira", icon: IconPlug, to: "/worklog-assistant", testId: "nav-worklog-home", activeOn: ["/worklog-assistant", "/worklog-assistant/rules"] },
+    { label: "Kết nối Jira", icon: IconPlug, to: "/worklog-assistant", testId: "nav-worklog-home", activeOn: ["/worklog-assistant", "/worklog-assistant/rules", "/worklog-assistant/shared-rules"] },
     { label: "Cài đặt Jira", icon: IconSliders, to: "/worklog-assistant/admin", testId: "nav-worklog-jira-settings", activeOn: ["/worklog-assistant/admin"], adminOnly: true },
   ],
 };

@@ -8,6 +8,7 @@ import { WorklogDayPage } from "./features/day/index.ts";
 import { WorklogHomePage } from "./features/home/index.ts";
 import { JiraSettingsPage } from "./features/jira-settings/index.ts";
 import { WorklogRulesPage } from "./features/rules/index.ts";
+import { SharedRulesPage } from "./features/shared-rules/index.ts";
 
 /** Mọi route của tool gọi `requireTool` đầu `beforeLoad` (030): chưa được cấp quyền thì trang "chưa được cấp quyền", URL giữ nguyên. */
 const requireWorklog = ({ context }: { readonly context: RouterContext }) => requireTool("worklog-assistant", context);
@@ -85,6 +86,18 @@ export const worklogRulesRoute = createRoute({
 });
 
 /**
+ * Bộ rule được share (100): `?set=` (id bộ được share đang xem) giữ nguyên văn như `?set` của trang bộ rule (`setParamOf`). Không mục nav
+ * riêng (088): mục "Kết nối Jira" sáng ở trang này, vào bằng link "Bộ rule được share" ở thanh trên trang bộ rule.
+ */
+export const worklogSharedRulesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/worklog-assistant/shared-rules",
+  validateSearch: worklogRulesSearch,
+  beforeLoad: requireWorklog,
+  component: SharedRulesPage,
+});
+
+/**
  * Soạn log bằng chat (095 D-12): `?date=` của bảng ngày giữ nguyên văn như 090 (server quyết đúng/sai), vắng = hôm nay của server. Không mục
  * nav riêng: vào từ link "Soạn bằng chat" trên trang ngày, mục "Worklog theo ngày" sáng ở trang này.
  */
@@ -96,4 +109,4 @@ export const worklogChatRoute = createRoute({
   component: WorklogChatPage,
 });
 
-export const worklogAssistantRoutes = [worklogHomeRoute, worklogDayRoute, worklogCalendarRoute, worklogJiraSettingsRoute, worklogRulesRoute, worklogChatRoute];
+export const worklogAssistantRoutes = [worklogHomeRoute, worklogDayRoute, worklogCalendarRoute, worklogJiraSettingsRoute, worklogRulesRoute, worklogSharedRulesRoute, worklogChatRoute];
