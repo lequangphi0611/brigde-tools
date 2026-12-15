@@ -14,8 +14,8 @@
 | 4 | 108 Inbox nhóm theo ngày (gộp 050, user nhắc 2026-12-15) | /feature | ✅ | 0a09d37 |
 | 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | chờ user (re-lock dòng aria-modal 027 AC-1) | |
 | 6 | 105 Liên quan tới tôi + chuông lọc | /feature | code xong, CI xanh trừ 104 AC-11/13 chờ user re-lock | |
-| 7 | 109 Lý do trên mục chuông | /feature | đang làm | |
-| 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | đang làm | |
+| 7 | 109 Lý do trên mục chuông | /feature | ✅ | 024d274, c662b87 |
+| 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | ✅ | 2cf199f, c662b87 |
 | 9 | 107 Inbox tab Liên quan / Tất cả | /feature | chờ | |
 | 10 | 111 Ghim ở Inbox | /feature | chờ | |
 
