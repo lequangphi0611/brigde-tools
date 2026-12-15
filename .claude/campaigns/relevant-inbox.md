@@ -13,9 +13,9 @@
 | 3 | 104 GitHub login của tôi + trạng thái khớp | /feature | ✅ | 934bb51 |
 | 4 | 108 Inbox nhóm theo ngày (gộp 050, user nhắc 2026-12-15) | /feature | ✅ | 0a09d37 |
 | 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | chờ user (re-lock dòng aria-modal 027 AC-1) | |
-| 6 | 105 Liên quan tới tôi + chuông lọc | /feature | đang làm (user 2026-12-15: không dừng chờ 110) | |
-| 7 | 109 Lý do trên mục chuông | /feature | chờ | |
-| 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | chờ | |
+| 6 | 105 Liên quan tới tôi + chuông lọc | /feature | code xong, CI xanh trừ 104 AC-11/13 chờ user re-lock | |
+| 7 | 109 Lý do trên mục chuông | /feature | đang làm | |
+| 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | đang làm | |
 | 9 | 107 Inbox tab Liên quan / Tất cả | /feature | chờ | |
 | 10 | 111 Ghim ở Inbox | /feature | chờ | |
 
@@ -26,6 +26,8 @@ Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, 
 - 108: lock lại e2e của chính 108 AC-7 một dòng (`toHaveURL(/q=12/)` → `/q=/`, lỗi viết test, không đổi hành vi)
 - 105: user 2026-12-15 "tới bước 110 … không cần dừng lại" → làm 105 không chờ kết quả 110, phương án an toàn (đọc assignee ở pha quét); kết quả 110 có thể buộc sửa lại một phần
 - 105 GATE 1: lấy mặc định Câu 1–12, 14 (dấu `assignedAt` riêng; Quan tâm tính lúc đọc; cột `content.mentions` + chạy bù; chỉ issue mở; tải im lặng; chỉ người đã khớp; không lọc Inbox/`/projects`; "Đánh dấu tất cả" chỉ issue liên quan; cắt ở 20 assignee; bỏ design; một story). Câu 13: cần user duyệt re-lock 104 AC-11/AC-13 (số chuông sau khi khớp)
+- 109 GATE 1: mặc định Câu 1–9 (một lý do chính theo thứ tự assign > mention > comment > quan tâm; bỏ design); câu chuông rỗng khi đã khớp gồm cả Quan tâm
+- 106 GATE 1: mặc định Câu 1–11 (ẩn nút với người chưa khớp; bản ghi tay mới nhất thắng; nút chỉ ở trang issue và panel; có design ngắn)
 - 112 GATE 1 dừng: bỏ modal cần sửa thêm dòng `aria-modal="true"` của e2e 027 AC-1, ngoài quyền re-lock (027 AC-7/AC-22). Đã hỏi user 2026-12-15 (đề xuất cho sửa). Trong lúc chờ làm 108
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm
