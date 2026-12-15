@@ -25,8 +25,8 @@
 | 14 | 098 cải thiện instruction bằng AI | /feature | ✅ | 3ee06ca |
 | 15 | 102 hỗ trợ Jira Cloud (REST v3, email + API token) | /feature | ✅ | a3aacc6 |
 | 15b | 099 học từ lần sửa (migration 0028) | /feature | ✅ | 22c2c92 |
-| 16 | 100 share/copy bộ rule | /feature | đang làm | |
-| 17 | 093b kiểm ticket qua Jira khi lưu | /feature | chờ | |
+| 16 | 100 share/copy bộ rule | /feature | ✅ | 3460f3f |
+| 17 | 093b kiểm ticket qua Jira khi lưu | /feature | đang làm | |
 | – | 086 `jira-check` phần ghi thử | – | user tự đo trên Jira công ty (danh sách kiểm trong báo cáo cuối); 096 làm trước theo API chuẩn | |
 
 > 2026-12-12 06:43Z user: "Tôi nghĩ là có. Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau" → thêm 095, 101, 096, 097, 098, 099, 100, 093b; vượt cổng dùng thật 1/2 theo ý user.
@@ -61,6 +61,7 @@
 - 102: chọn mặc định 6 câu hỏi mở (một story; không thử v3 `serverInfo`, admin chọn tay loại Jira khi Kiểm tra không nhận ra Cloud; liên kết khác loại được thay ở lần lưu đầu; route riêng `GET /jira-flavor`; email không hiện sau khi lưu; script chẩn đoán gọi cả myself v2). Kết quả Kiểm tra không có khoá `flavor` (web suy từ `pat`) để giữ test 088. Khoá lại hai câu copy Cloud của 088 AC-12. Địa chỉ trang API token của Atlassian viết theo tài liệu chính thức, user xác nhận khi dùng lần đầu.
 - 099: chọn mặc định các câu hỏi mở (50 ví dụ mỗi người; 10 ví dụ mỗi prompt trong ngân sách 20k ký tự riêng; chỉ lưu dòng AI đã bị sửa; ví dụ của phiên bản đổi bảng ticket/mẫu tham chiếu bị loại; xoá ví dụ không hỏi lại). Dòng ví dụ hỏng trong DB bị bỏ qua khi hiện danh sách nên không xoá được trên UI, tự rơi khi vượt 50.
 - 100: chọn mặc định 9 câu hỏi mở (share ghim phiên bản đã xem trước; người khác thấy username của chủ, không email; copy là bộ độc lập phiên bản 1, không mang ví dụ sửa).
+- 093b: chọn mặc định 10 câu hỏi mở (kiểm bằng route chỉ đọc riêng sau khi lưu có thay đổi, không chặn lưu; tối đa 50 ticket, hạn 30 giây; 404 một câu "không tìm thấy hoặc không có quyền xem"; 403 chỉ là trạng thái ticket, 401 mới đòi nhập lại; không lưu kết quả; người nhận bộ share không kiểm). Xem được trên Jira chưa chắc log được.
 
 ## Việc user phải làm tay
 - 102 (trước khi dùng thật với Jira Cloud): admin chọn Loại Jira = Jira Cloud; chạy `pnpm -s jira-cloud-check` trên máy công ty với `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` (chỉ đọc) và gửi kết quả; kết nối bằng email + API token; log **một dòng 15–30 phút** rồi kiểm trên Jira (đúng ngày, 09:00, tác giả, mô tả hiện đúng xuống dòng).
