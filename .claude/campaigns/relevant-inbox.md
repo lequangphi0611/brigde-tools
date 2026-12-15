@@ -23,6 +23,7 @@
 Chưa hẹn. Session chạy campaign bắt đầu bằng `/campaign resume relevant-inbox`.
 
 ## Cần user xác nhận cuối chiến dịch
+- 110: lấy mặc định 10 câu hỏi mở (hai cờ `--relevance` và `--assign-probe`, probe chỉ chạy trên project cá nhân, tra login bằng GraphQL, ngưỡng ratio ≤ 2)
 - 103: `Issue.lastTranslatedAt` tăng ngặt theo issue (+1 ms khi dịch lại cùng thời điểm) để giữ 006b AC-A5; `asOf` chuông = max(giờ, bản dịch mới nhất)
 - 103: lấy mặc định 8 câu hỏi mở; lệnh đọc mới `PUT` (mức self) + giữ alias `POST` (write) để không re-lock 030 AC-19; bỏ bước design; ADR-0048
 
