@@ -1,6 +1,7 @@
 # ADR-0044: Cổng Jira Server/DC cho worklog-assistant: ACL qua REST v2, tập endpoint cố định, khoá origin
 
 - Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091); mục "Bổ sung 092" Accepted (2026-12-12, implement 092); mục "Bổ sung 096" Accepted (2026-12-12, implement 096)
+- Jira Cloud (102): biến thể REST v3 + Basic email + API token của cùng cổng, Loại Jira là cài đặt của app: ADR-0047 (`docs/architecture/adr/0047-jira-cloud-variant.md`). ADR này vẫn là quyết định cho biến thể Server/DC.
 - Ngày: 2026-12-11
 - Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, đọc theo kỳ lịch), 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, đếm ngày thiếu cho lời nhắc), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
 

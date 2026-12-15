@@ -4,12 +4,12 @@ Vị trí: `apps/app/src/tools/worklog-assistant/contexts/worklog/{domain,applic
 
 Mục đích (cả lộ trình): liên kết Jira theo người, đọc worklog và tổng giờ ngày, nháp, kiểm, log hàng loạt, worklog đã tạo, ngày nghỉ, ví dụ sửa (vision 10.5, B2). Bộ rule thuộc context Logging Rules (093, `docs/domain/bounded-contexts/logging-rules.md`, ADR-0045): Worklog chỉ giữ `(ruleSetId, version)` và đọc bản chụp qua port đọc của mình (adapter ở composition root, từ 095).
 
-Phụ thuộc: không import `tools/translator`, `contexts/` gốc (Identity & Access, Kho bí mật AI), `@app/ai-core`. Người xem qua `viewerOf`; bí mật (089) qua `SecretCipher` của kernel (ADR-0043), loại `jira`/`pat`.
+Phụ thuộc: không import `tools/translator`, `contexts/` gốc (Identity & Access, Kho bí mật AI), `@app/ai-core`. Người xem qua `viewerOf`; bí mật (089) qua `SecretCipher` của kernel (ADR-0043), loại `jira`/`pat`; (102) `jira`/`cloud` (gói email + API token).
 
 ## Model (088)
 - `JiraBaseUrl` (VO, `parseJiraBaseUrl`): URL tuyệt đối `http:`/`https:`, không user:pass, không query/fragment, đường dẫn không chứa `/rest/`; chuẩn hoá bỏ `/` cuối, giữ đường dẫn ngữ cảnh (vd `/jira`). `insecure` = scheme `http:`. Một giá trị của app, lưu `SettingStore` khoá `worklog.jiraBaseUrl` (rõ, không phải bí mật).
 - `JiraServerProbe` (kết quả port): `ok { version, versionNumbers, deploymentType }` | `auth_required` | `redirect` | `http { status }` | `not_jira` | `unreachable { reason: timeout | dns | refused | tls | network }`.
-- `patSupportOf(probe ok)`: `cloud` (deploymentType Cloud) | `supported` (≥ 8.14) | `unsupported`.
+- `patSupportOf(probe ok)`: `cloud` (deploymentType Cloud) | `supported` (≥ 8.14) | `unsupported`. (102) `cloud` không còn ngoài phạm vi: version Cloud (`isCloudJiraVersion`, vd `1001.0.0-SNAPSHOT`) được nhận khi `deploymentType` là Cloud và Kiểm tra chọn sẵn Loại Jira Cloud.
 - Use case: `GetJiraSetup`, `SetJiraBaseUrl` (chỉ admin, route `write`), `CheckJiraServer` (không lưu gì).
 
 ## Invariant (088)
@@ -132,10 +132,11 @@ Không có (088).
 - Port `EditExampleRepository` (bảng `worklog_edit_example`, migration `0027`), `RuleSetVersionReader` (adapter bọc `ReadRuleSetSnapshot.of`/`.latest`). `LogDraftBatch` ghi ví dụ cùng `UnitOfWork` với bản ghi đã log; `SendChatMessage` thêm `examples` vào prompt. Route `GET /edit-examples?ruleSetId=` (`read`), `DELETE /edit-examples/:id` (`self`).
 - Invariant: ví dụ chỉ của chính chủ; chỉ cùng bộ đang dùng và ánh xạ tương thích mới vào prompt; tối đa 50 mỗi người; không theo hạn chat; không ra ngoài người đó (không share/copy). Không event.
 
-## Jira Cloud (102, draft, spec `docs/features/102-jira-cloud/spec.md`, ADR-0047 Proposed)
+## Jira Cloud (102, spec `docs/features/102-jira-cloud/spec.md`, ADR-0047 Accepted)
 - **Loại Jira** (`worklog.jiraFlavor`, `server` mặc định) lưu cùng địa chỉ; Kiểm tra máy chủ nhận `deploymentType: Cloud` và chọn sẵn. Route đọc `GET /jira-flavor`.
 - Port `JiraGateway` nhận `JiraAuth = JiraPat | JiraCloudAuth`; biến thể Cloud (REST v3, Basic email + API token, `search/jql` phân trang `nextPageToken`, comment ADF) tự chứa trong `infrastructure/jira-http`. Domain/use case không biết đường dẫn REST.
 - Lưu trữ: migration `0027` thêm cột `flavor` cho `worklog_jira_pat` và `worklog_jira_link`; gói niêm phong Cloud `jira`/`cloud`. Lý do cần nhập lại thêm `flavor_changed` (ưu tiên sau `url_changed`); liên kết khác loại được thay (`relink`, giữ `linked_at`).
+- Use case: `SetJiraBaseUrl` lưu địa chỉ + loại cùng lúc (composition root ghi trong một `UnitOfWork`; `FLAVOR_SET` chỉ khi loại đổi), `readJiraFlavor`, `SaveJiraToken` nhận PAT hoặc email + API token theo loại hiện tại (khác loại → `flavor_mismatch`), `JiraCredentials` mở bí mật theo loại (chỉ ở `application/jira-credentials.ts`). Dòng `[jira]` của thông tin đăng nhập Cloud thêm ` flavor=cloud`; dòng Server giữ nguyên byte.
 - Invariant: bí mật của loại khác loại hiện tại không bao giờ được mở hay gửi; liên kết một-một trong cùng loại; email + API token không ra trình duyệt hay log. Không event.
 
 ## Sẽ thêm (story sau)
