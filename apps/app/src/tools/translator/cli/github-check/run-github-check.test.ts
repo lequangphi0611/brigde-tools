@@ -4,7 +4,22 @@ import type { GitHubCommentSnapshot } from "../../shared/ports/github-gateway.po
 import { GhCliGateway } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { setupFakeGh } from "../../contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
 import type { FixtureItem, GitHubFixture } from "../../test-harness/github-fixture.ts";
-import { formatStatusLine, measureDetails, runGithubCheck, type CheckFields } from "./run-github-check.ts";
+import {
+  compareScans,
+  countAssignees,
+  formatAssigneesLine,
+  formatLoginLine,
+  formatProbeLine,
+  formatProbeResult,
+  formatRatio,
+  formatStatusLine,
+  measureDetails,
+  median,
+  probeResult,
+  runGithubCheck,
+  type CheckFields,
+} from "./run-github-check.ts";
+import type { ProjectIssueStamp } from "../../shared/ports/github-gateway.port.ts";
 
 const NOW = new Date("2026-11-27T00:00:00Z");
 const MARK = "ZZMARK";
@@ -164,4 +179,55 @@ describe("hàm thuần", () => {
       "github-check OK host=GH_HOST items=286 issues=278 skipped=pr:5,draft:3,noaccess:0 closed=40 statusField=found statusSet=270 statusOptions=5 pages=3 scanMs=4100 recent=23 details=23 missing=0 detailCalls=1 comments=140 maxComments=31 commentPages=0 jaChars=51234 newerComment=0 editedComment=2 detailMs=2900",
     );
   });
+
+  it("110 AC-3: trung vị, ratio, over20, maxAssignees", () => {
+    expect(median([500, 700, 600])).toBe(600);
+    expect(median([900, 800, 1000])).toBe(900);
+    expect(median([100, 201])).toBe(151);
+    expect(formatRatio(600, 900)).toBe("1.50");
+    expect(formatRatio(0, 900)).toBe("-");
+    const s = { issues: [stamp("A")], assignees: new Map([["A", { logins: Array.from({ length: 20 }, (_, i) => `u${i}`), total: 25 }]]) };
+    const c = countAssignees(s, { since: 0, selfLogin: null });
+    expect(c).toMatchObject({ over20: 1, maxAssignees: 25, mineOpen: null });
+    const line = formatAssigneesLine({ ...c, runs: 3, scanMs: 600, scanMsAssignees: 900, pages: 1, pagesAssignees: 1 });
+    expect(line).toBe("github-check ASSIGNEES OK runs=3 scanMs=600 scanMsAssignees=900 ratio=1.50 pages=1 pagesAssignees=1 issues=1 assigned=1 openAssigned=1 openAssignedOld=0 mineOpen=- maxAssignees=25 over20=1");
+    expect(formatAssigneesLine({ ...c, runs: 1, scanMs: 0, scanMsAssignees: 3, pages: 1, pagesAssignees: 1 })).toContain(" ratio=- ");
+  });
+
+  it("110 formatLoginLine: mã từng lần tra, SKIP, selfUpperCanonical", () => {
+    const ok = (login: string) => ({ kind: "ok" as const, login });
+    const nf = { kind: "not_found" as const };
+    expect(formatLoginLine({ self: ok("me"), selfUpper: ok("me"), selfLogin: "me", missing: nf, ownerAsUser: nf })).toBe(
+      "github-check LOGIN OK self=OK selfUpper=OK selfUpperCanonical=yes missing=NOT_FOUND ownerAsUser=NOT_FOUND",
+    );
+    expect(formatLoginLine({ self: ok("me"), selfUpper: ok("ME"), selfLogin: "me", missing: { kind: "null" }, ownerAsUser: ok("o") })).toBe(
+      "github-check LOGIN OK self=OK selfUpper=OK selfUpperCanonical=no missing=NULL ownerAsUser=OK",
+    );
+    expect(formatLoginLine({ self: { kind: "err", reason: "network" }, selfUpper: null, selfLogin: "123", missing: nf, ownerAsUser: nf })).toBe(
+      "github-check LOGIN OK self=ERR:network selfUpper=SKIP selfUpperCanonical=- missing=NOT_FOUND ownerAsUser=NOT_FOUND",
+    );
+    expect(formatLoginLine({ self: ok("me"), selfUpper: nf, selfLogin: "me", missing: nf, ownerAsUser: nf })).toContain("selfUpper=NOT_FOUND selfUpperCanonical=- ");
+  });
+
+  it("110 AC-9 (thuần): compareScans + probeResult", () => {
+    const a = (...logins: string[]) => ({ logins, total: logins.length });
+    const before = { issues: [stamp("A", "t1"), stamp("B", "t1"), stamp("C", "t1"), stamp("D", "t1", "CLOSED")], assignees: new Map([["A", a()], ["B", a("x")], ["C", a()], ["D", a()]]) };
+    // A: thêm assignee, mốc mới hơn · B: đổi assignee, mốc giữ · C: mốc mới, assignee giữ · D: không đổi
+    const after = { issues: [stamp("A", "t2"), stamp("B", "t1"), stamp("C", "t2"), stamp("D", "t1", "CLOSED"), stamp("E", "t2")], assignees: new Map([["A", a("me")], ["B", a("y")], ["C", a()], ["D", a()], ["E", a("me")]]) };
+    const c = compareScans(before, after);
+    expect(c).toEqual({ issues: 5, open: 4, assigneeChanged: 2, bumped: 1, notBumped: 1, bumpedOther: 1 });
+    expect(probeResult(c)).toBe("mixed");
+    expect(probeResult({ assigneeChanged: 1, bumped: 1, notBumped: 0 })).toBe("bumped");
+    expect(probeResult({ assigneeChanged: 1, bumped: 0, notBumped: 1 })).toBe("not_bumped");
+    expect(probeResult({ assigneeChanged: 0, bumped: 0, notBumped: 0 })).toBe("no_change");
+    expect(compareScans(before, before)).toMatchObject({ assigneeChanged: 0, bumped: 0, notBumped: 0, bumpedOther: 0 });
+    expect(compareScans({ ...before, assignees: new Map([["B", a("x", "z")]]) }, { ...before, assignees: new Map([["B", a("z", "x")]]) }).assigneeChanged).toBe(0); // thứ tự không tính
+    expect(formatProbeLine("assign", c)).toBe("github-check PROBE step=assign issues=5 open=4 assigneeChanged=2 bumped=1 notBumped=1 bumpedOther=1");
+    expect(formatProbeResult("bumped", "no_change")).toBe("github-check PROBE RESULT assign=bumped unassign=no_change");
+  });
 });
+
+function stamp(nodeId: string, t: "t1" | "t2" = "t1", state: "OPEN" | "CLOSED" = "OPEN"): ProjectIssueStamp {
+  const updatedAt = t === "t1" ? "2026-11-01T00:00:00Z" : "2026-11-02T00:00:00Z";
+  return { nodeId, updatedAt, state, repo: "r/r", number: 1, url: "u", title: "t", status: null };
+}

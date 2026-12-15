@@ -1,4 +1,5 @@
 import { GitHubFailure, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails, type ProjectRef } from "../../shared/ports/github-gateway.port.ts";
+import type { ProjectScanWithAssignees, UserLookupResult } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { countJapaneseChars } from "../translate-issue/issue-input.ts";
 
 export const USAGE = `Cách dùng:
@@ -150,6 +151,152 @@ export function measureDetails(issues: readonly GitHubIssueSnapshot[]) {
     if (i.comments.some((c) => Date.parse(c.updatedAt) > t)) editedComment++;
   }
   return { comments, maxComments, jaChars, newerComment, editedComment };
+}
+
+// ---- 110: dòng ASSIGNEES, LOGIN, PROBE (hàm thuần; chỉ mã và số, không bao giờ login/owner/nodeId) ----
+
+/** Trung vị (số nguyên ms); số phần tử chẵn lấy trung bình hai phần tử giữa, làm tròn. */
+export function median(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 === 1 ? s[mid]! : Math.round((s[mid - 1]! + s[mid]!) / 2);
+}
+
+/** `scanMsAssignees / scanMs`, 2 chữ số thập phân; `-` khi `scanMs` = 0. */
+export function formatRatio(scanMs: number, scanMsAssignees: number): string {
+  return scanMs === 0 ? "-" : (scanMsAssignees / scanMs).toFixed(2);
+}
+
+export interface AssigneeCounts {
+  issues: number;
+  assigned: number;
+  openAssigned: number;
+  openAssignedOld: number;
+  /** `null` khi không biết login của `gh` (in `-`). */
+  mineOpen: number | null;
+  maxAssignees: number;
+  over20: number;
+}
+
+/** Đếm trên một lần quét có assignees. `since`: mốc ms của `--days`; `selfLogin` so không phân biệt hoa thường. */
+export function countAssignees(scan: Pick<ProjectScanWithAssignees, "issues" | "assignees">, opts: { since: number; selfLogin: string | null }): AssigneeCounts {
+  const self = opts.selfLogin?.toLowerCase() ?? null;
+  const c: AssigneeCounts = { issues: scan.issues.length, assigned: 0, openAssigned: 0, openAssignedOld: 0, mineOpen: self === null ? null : 0, maxAssignees: 0, over20: 0 };
+  for (const i of scan.issues) {
+    const a = scan.assignees.get(i.nodeId) ?? { logins: [], total: 0 };
+    c.maxAssignees = Math.max(c.maxAssignees, a.total);
+    if (a.total > 20) c.over20++;
+    if (a.total === 0) continue;
+    c.assigned++;
+    if (i.state !== "OPEN") continue;
+    c.openAssigned++;
+    if (Date.parse(i.updatedAt) < opts.since) c.openAssignedOld++;
+    if (self !== null && c.mineOpen !== null && a.logins.some((l) => l.toLowerCase() === self)) c.mineOpen++;
+  }
+  return c;
+}
+
+export interface AssigneesFields extends AssigneeCounts {
+  runs: number;
+  scanMs: number;
+  scanMsAssignees: number;
+  pages: number;
+  pagesAssignees: number;
+}
+
+export function formatAssigneesLine(f: AssigneesFields): string {
+  return [
+    "github-check ASSIGNEES OK",
+    `runs=${f.runs}`,
+    `scanMs=${f.scanMs}`,
+    `scanMsAssignees=${f.scanMsAssignees}`,
+    `ratio=${formatRatio(f.scanMs, f.scanMsAssignees)}`,
+    `pages=${f.pages}`,
+    `pagesAssignees=${f.pagesAssignees}`,
+    `issues=${f.issues}`,
+    `assigned=${f.assigned}`,
+    `openAssigned=${f.openAssigned}`,
+    `openAssignedOld=${f.openAssignedOld}`,
+    `mineOpen=${f.mineOpen ?? "-"}`,
+    `maxAssignees=${f.maxAssignees}`,
+    `over20=${f.over20}`,
+  ].join(" ");
+}
+
+/** Mã của một lần tra login: `OK` | `NOT_FOUND` | `NULL` | `ERR:<reason>`. */
+export function lookupCode(r: UserLookupResult): string {
+  switch (r.kind) {
+    case "ok":
+      return "OK";
+    case "not_found":
+      return "NOT_FOUND";
+    case "null":
+      return "NULL";
+    case "err":
+      return `ERR:${r.reason}`;
+  }
+}
+
+export interface LoginFields {
+  self: UserLookupResult;
+  /** `null` khi viết hoa không đổi chuỗi (in `SKIP`). */
+  selfUpper: UserLookupResult | null;
+  /** Login của `gh` (chỉ để so, không in). */
+  selfLogin: string;
+  missing: UserLookupResult;
+  ownerAsUser: UserLookupResult;
+}
+
+export function formatLoginLine(f: LoginFields): string {
+  const upper = f.selfUpper === null ? "SKIP" : lookupCode(f.selfUpper);
+  const canonical = f.selfUpper?.kind === "ok" ? (f.selfUpper.login === f.selfLogin ? "yes" : "no") : "-";
+  return `github-check LOGIN OK self=${lookupCode(f.self)} selfUpper=${upper} selfUpperCanonical=${canonical} missing=${lookupCode(f.missing)} ownerAsUser=${lookupCode(f.ownerAsUser)}`;
+}
+
+export interface ScanComparison {
+  issues: number;
+  open: number;
+  assigneeChanged: number;
+  bumped: number;
+  notBumped: number;
+  bumpedOther: number;
+}
+
+const assigneeKey = (a: { logins: readonly string[]; total: number } | undefined): string => (a ? `${a.total}:${[...a.logins].sort().join("\n")}` : "0:");
+
+/** So hai lần quét có assignees theo nodeId (issue chỉ có ở một lần quét không tính). */
+export function compareScans(before: Pick<ProjectScanWithAssignees, "issues" | "assignees">, after: Pick<ProjectScanWithAssignees, "issues" | "assignees">): ScanComparison {
+  const prev = new Map(before.issues.map((i) => [i.nodeId, i] as const));
+  const c: ScanComparison = { issues: after.issues.length, open: after.issues.filter((i) => i.state === "OPEN").length, assigneeChanged: 0, bumped: 0, notBumped: 0, bumpedOther: 0 };
+  for (const i of after.issues) {
+    const p = prev.get(i.nodeId);
+    if (!p) continue;
+    const changed = assigneeKey(before.assignees.get(i.nodeId)) !== assigneeKey(after.assignees.get(i.nodeId));
+    const newer = Date.parse(i.updatedAt) > Date.parse(p.updatedAt);
+    if (changed) {
+      c.assigneeChanged++;
+      if (newer) c.bumped++;
+      else c.notBumped++;
+    } else if (newer) c.bumpedOther++;
+  }
+  return c;
+}
+
+export type ProbeOutcome = "bumped" | "not_bumped" | "mixed" | "no_change";
+
+export function probeResult(c: Pick<ScanComparison, "assigneeChanged" | "bumped" | "notBumped">): ProbeOutcome {
+  if (c.assigneeChanged === 0) return "no_change";
+  if (c.bumped > 0 && c.notBumped > 0) return "mixed";
+  return c.notBumped === 0 ? "bumped" : "not_bumped";
+}
+
+export function formatProbeLine(step: "assign" | "unassign", c: ScanComparison): string {
+  return `github-check PROBE step=${step} issues=${c.issues} open=${c.open} assigneeChanged=${c.assigneeChanged} bumped=${c.bumped} notBumped=${c.notBumped} bumpedOther=${c.bumpedOther}`;
+}
+
+export function formatProbeResult(assign: ProbeOutcome, unassign: ProbeOutcome): string {
+  return `github-check PROBE RESULT assign=${assign} unassign=${unassign}`;
 }
 
 /** Điều phối `github-check` (005a). Trả exit code; không đụng `process`. Mã lỗi là tên cố định, không bao giờ là dữ liệu. */
