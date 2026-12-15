@@ -16,3 +16,7 @@
 .addLine { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .empty { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); border-radius: var(--radius-lg); background: var(--surface-1); }
 .empty p { margin: 0; }
+
+/* 100: link "Bộ rule được share" ở thanh trên (chữ --ai, t-ui, IconChevronRight 14). */
+.sharedLink { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); text-decoration: none; }
+.sharedLink:hover { text-decoration: underline; }

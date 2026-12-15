@@ -1,25 +1,13 @@
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+import { parseProjectMapping, type ProjectMappingDto } from "../../shared/project-mapping-dto.ts";
+import { parseSharedRuleSet, type SharedRuleSetDto } from "../../shared/shared-rule-set-dto.ts";
 
 /**
  * DTO + gọi API "Bộ rule log work" (093 D-6; khai báo lại, web không import server). Dữ liệu cục bộ của app (không gọi Jira), người được
  * đọc/sửa luôn là người dùng của phiên. `GET /rules` rẻ nên query bật; form của trang tách khỏi dữ liệu query (D-7).
  */
 
-export type ProjectKind = "A" | "B";
-
-export interface WorkTypeTicketDto {
-  readonly workType: string;
-  readonly ticket: string;
-}
-
-export interface ProjectMappingDto {
-  readonly project: string;
-  readonly kind: ProjectKind;
-  readonly defaultLogTicket: string | null;
-  readonly workTypeTickets: readonly WorkTypeTicketDto[];
-  readonly signals: { readonly jiraPrefixes: readonly string[]; readonly repos: readonly string[]; readonly keywords: readonly string[] };
-  readonly referencePatterns: readonly string[];
-}
+export type { ProjectKind, ProjectMappingDto, WorkTypeTicketDto } from "../../shared/project-mapping-dto.ts";
 
 export interface RuleSetDto {
   readonly id: number;
@@ -85,31 +73,10 @@ const ACTIVE_URL = "/api/worklog-assistant/active-rule-set";
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const isString = (x: unknown): x is string => typeof x === "string";
-const isStringList = (x: unknown): x is string[] => Array.isArray(x) && x.every(isString);
 const isPositiveInt = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x > 0;
 const isIso = (x: unknown): x is string => isString(x) && !Number.isNaN(Date.parse(x));
 
-function parseMapping(json: unknown): ProjectMappingDto | null {
-  if (!isObject(json) || !isString(json.project) || (json.kind !== "A" && json.kind !== "B")) return null;
-  if (!(json.defaultLogTicket === null || isString(json.defaultLogTicket))) return null;
-  if (!Array.isArray(json.workTypeTickets)) return null;
-  const workTypeTickets: WorkTypeTicketDto[] = [];
-  for (const w of json.workTypeTickets) {
-    if (!isObject(w) || !isString(w.workType) || !isString(w.ticket)) return null;
-    workTypeTickets.push({ workType: w.workType, ticket: w.ticket });
-  }
-  const s = json.signals;
-  if (!isObject(s) || !isStringList(s.jiraPrefixes) || !isStringList(s.repos) || !isStringList(s.keywords)) return null;
-  if (!isStringList(json.referencePatterns)) return null;
-  return {
-    project: json.project,
-    kind: json.kind,
-    defaultLogTicket: json.defaultLogTicket,
-    workTypeTickets,
-    signals: { jiraPrefixes: [...s.jiraPrefixes], repos: [...s.repos], keywords: [...s.keywords] },
-    referencePatterns: [...json.referencePatterns],
-  };
-}
+const parseMapping = parseProjectMapping;
 
 /** JSON thô → `RuleSetDto`; sai dạng → `null`. */
 export function parseRuleSet(json: unknown): RuleSetDto | null {
@@ -484,4 +451,83 @@ export function deleteExampleOutcomeOf(r: { readonly status: number; readonly js
 /** `DELETE /edit-examples/:id` (thân `{}`). Không bao giờ ném. */
 export async function deleteEditExample(id: number): Promise<DeleteExampleOutcome> {
   return deleteExampleOutcomeOf(await write("DELETE", `${EXAMPLES_URL}/${id}`, {}));
+}
+
+// ---- 100: share bộ của chính người dùng (`GET|PUT|DELETE /rule-sets/:id/share`) ----
+
+/** Bản share hiện có của một bộ (`RuleSetShareDto`, 100 D-6): phiên bản và tên ghim lúc share. */
+export interface RuleSetShareDto {
+  readonly version: number;
+  readonly name: string;
+  readonly sharedAt: string;
+}
+
+/** `GET /rule-sets/:id/share`: bản share (hoặc `null`), cờ bản share cũ, bản xem trước (= đúng cái người khác sẽ thấy nếu share ngay). */
+export interface RuleSetShareViewDto {
+  readonly share: RuleSetShareDto | null;
+  readonly outdated: boolean;
+  readonly preview: SharedRuleSetDto | null;
+}
+
+/** Khoá query trạng thái share của bộ `id` (bắt đầu bằng khoá chi tiết bộ). */
+export const ruleSetShareQueryKey = (id: number) => ["worklog-assistant", "rule-sets", id, "share"] as const;
+/** Mọi khoá trạng thái share (`["worklog-assistant","rule-sets",<id>,"share"]`). */
+export const isRuleSetShareKey = (key: readonly unknown[]): boolean => key.length === 4 && key[0] === "worklog-assistant" && key[1] === "rule-sets" && key[3] === "share";
+
+function parseShare(json: unknown): RuleSetShareDto | null | undefined {
+  if (json === null) return null;
+  if (!isObject(json) || !isPositiveInt(json.version) || !isString(json.name) || !isIso(json.sharedAt)) return undefined;
+  return { version: json.version, name: json.name, sharedAt: json.sharedAt };
+}
+
+/** Thân `GET /rule-sets/:id/share` → DTO; sai dạng → `undefined`. */
+export function parseRuleSetShareResponse(json: unknown): RuleSetShareViewDto | undefined {
+  if (!isObject(json) || typeof json.outdated !== "boolean") return undefined;
+  const share = parseShare(json.share);
+  const preview = json.preview === null ? null : parseSharedRuleSet(json.preview);
+  if (share === undefined || (json.preview !== null && preview === null)) return undefined;
+  return { share, outdated: json.outdated, preview };
+}
+
+export function loadRuleSetShare(id: number, signal: AbortSignal): Promise<FetchResult<RuleSetShareViewDto | undefined>> {
+  return getJson(`${SETS_URL}/${id}/share`, signal, parseRuleSetShareResponse);
+}
+
+/** Kết quả "Share" / "Cập nhật bản share". `409 version_conflict`: không share, hộp tải lại bản xem trước. */
+export type ShareOutcome =
+  | { readonly kind: "shared"; readonly changed: boolean; readonly share: RuleSetShareDto }
+  | { readonly kind: "conflict" }
+  | { readonly kind: "not_found" }
+  | { readonly kind: "app_error" };
+
+/** Phản hồi thô của `PUT /rule-sets/:id/share` → kết quả (thuần, có test). */
+export function shareOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): ShareOutcome {
+  if (r === null || !isObject(r.json)) return { kind: "app_error" };
+  const j = r.json;
+  if (r.status === 200) {
+    const share = parseShare(j.share);
+    return typeof j.changed === "boolean" && share !== null && share !== undefined ? { kind: "shared", changed: j.changed, share } : { kind: "app_error" };
+  }
+  if (r.status === 409 && j.error === "version_conflict") return { kind: "conflict" };
+  if (r.status === 404 && j.error === "not_found") return { kind: "not_found" };
+  return { kind: "app_error" };
+}
+
+/** Kết quả "Tắt share". */
+export type UnshareOutcome = "unshared" | "not_found" | "app_error";
+
+export function unshareOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): UnshareOutcome {
+  if (r === null) return "app_error";
+  if (r.status === 204) return "unshared";
+  return r.status === 404 && isObject(r.json) && r.json.error === "not_found" ? "not_found" : "app_error";
+}
+
+/** `PUT /rule-sets/:id/share` thân đúng `{ version }` (phiên bản của bản xem trước). Không bao giờ ném. */
+export async function shareRuleSet(id: number, version: number): Promise<ShareOutcome> {
+  return shareOutcomeOf(await write("PUT", `${SETS_URL}/${id}/share`, { version }));
+}
+
+/** `DELETE /rule-sets/:id/share` (thân `{}`) → `204`. Không bao giờ ném. */
+export async function unshareRuleSet(id: number): Promise<UnshareOutcome> {
+  return unshareOutcomeOf(await write("DELETE", `${SETS_URL}/${id}/share`, {}));
 }

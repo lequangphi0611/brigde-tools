@@ -268,3 +268,54 @@ export const examplesCopy = {
   gone: "Ví dụ này đã không còn.",
   deleteError: "Không xoá được ví dụ. Kiểm tra app còn chạy rồi thử lại.",
 } as const;
+
+/** Khối "Share bộ rule" và hộp xem trước trên trang bộ rule (spec 100, mục UI, "Copy chính xác", nguyên văn). */
+export const shareCopy = {
+  sharedLink: "Bộ rule được share",
+  title: "Share bộ rule",
+  status: {
+    none: "Chưa share. Chỉ bạn thấy bộ này.",
+    shared: (v: number, name: string, at: string) => `Đang share phiên bản ${v} (tên “${name}”) từ ${at} (giờ VN).`,
+    loading: "Đang tải trạng thái share…",
+    unknown: "Chưa biết trạng thái share.",
+  },
+  outdated: {
+    version: (v: number) => `Bạn đã lưu phiên bản mới hơn; người khác vẫn thấy phiên bản ${v}.`,
+    name: (name: string) => `Bạn đã đổi tên bộ; người khác vẫn thấy tên “${name}”.`,
+    both: (v: number, name: string) => `Bạn đã lưu phiên bản mới hơn và đổi tên bộ; người khác vẫn thấy phiên bản ${v}, tên “${name}”.`,
+  },
+  button: { share: "Share cho mọi member…", update: "Cập nhật bản share…", unshare: "Tắt share", unsharing: "Đang tắt share…", retry: "Thử lại" },
+  hint: { noVersion: "Lưu bộ trước khi share.", dirty: "Chỉ phiên bản đã lưu được share. Lưu hoặc huỷ thay đổi trước." },
+  note: {
+    intro: "Mọi người được dùng Worklog Assistant sẽ thấy và copy được đúng phiên bản bạn xem trước. Ví dụ học, nháp và kết nối Jira của bạn không đi theo.",
+    fixed: "Tắt share không thu hồi các bản người khác đã copy.",
+  },
+  error: {
+    load: "Không tải được trạng thái share. Kiểm tra app còn chạy rồi thử lại.",
+    unshare: "Không tắt được share. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
+    not_found: "Bộ rule này không còn: có thể đã bị xoá ở nơi khác.",
+  },
+  dialog: {
+    title: "Xem trước bản share",
+    titleUpdate: "Xem trước bản share mới",
+    desc: "Mọi người được dùng Worklog Assistant sẽ thấy và copy được đúng nội dung dưới đây. Phiên bản bạn lưu sau khi share chỉ ra ngoài khi bạn cập nhật bản share.",
+    regionLabel: "Nội dung sẽ share",
+    loading: "Đang tải bản xem trước…",
+    conflictTitle: "Bộ vừa được lưu ở nơi khác",
+    conflictBody: "Xem lại bản mới trước khi share. Nội dung dưới đây đã được tải lại.",
+    excludedTitle: "Không share",
+    excluded: [
+      "Ví dụ học từ lần sửa của bộ này",
+      "Nháp và lịch sử chat",
+      "Worklog đã log lên Jira",
+      "Kết nối Jira (token, email)",
+      "Key AI của bạn",
+      "Các bộ rule khác của bạn",
+    ],
+    excludedNote: "Tắt share sau này không thu hồi các bản người khác đã copy.",
+    confirm: "Share",
+    pending: "Đang share…",
+    cancel: "Huỷ",
+    error: "Không share được bộ rule. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
+  },
+} as const;

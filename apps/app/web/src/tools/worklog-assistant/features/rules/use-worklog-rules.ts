@@ -17,6 +17,7 @@ import {
 } from "./api.ts";
 import { activeSetIdOf } from "./rule-sets-logic.ts";
 import { refreshEditExamples } from "./use-edit-examples.ts";
+import { refreshRuleSetShares } from "./use-rule-set-share.ts";
 import { NO_SET_SOURCE, sourceOfDetail, type EditorSource } from "./rules-logic.ts";
 
 /** Chi tiết bộ trả `404 not_found` (bộ không có, của người khác, đã xoá): trang phân biệt với lỗi tải. */
@@ -94,7 +95,7 @@ export function useReloadRuleSet() {
 
 /**
  * Lưu cả bộ (`PUT /rules`). Lưu xong hoặc gặp bộ đã bị xoá: làm mới danh sách bộ (phiên bản, giờ lưu, mục "(đã xoá)"). (099) Lưu xong (kể
- * cả "không thay đổi"): làm mới ví dụ sửa (`usable` theo phiên bản mới nhất).
+ * cả "không thay đổi"): làm mới ví dụ sửa (`usable` theo phiên bản mới nhất). (100) Lưu xong: làm mới trạng thái share (bản share cũ).
  */
 export function useSaveWorklogRules() {
   const client = useQueryClient();
@@ -102,7 +103,10 @@ export function useSaveWorklogRules() {
     mutationFn: (body) => saveRules(body),
     onSuccess: (outcome) => {
       if (outcome.kind === "saved" || outcome.kind === "set_gone") void refreshRuleSets(client);
-      if (outcome.kind === "saved") void refreshEditExamples(client);
+      if (outcome.kind === "saved") {
+        void refreshEditExamples(client);
+        void refreshRuleSetShares(client);
+      }
     },
   });
 }
@@ -123,6 +127,10 @@ export function useRuleSetOps() {
   });
   const rename = useMutation({
     mutationFn: (v: { readonly id: number; readonly name: string }) => refreshed(renameRuleSet(v.id, v.name), (r) => r.kind === "ok"),
+    // 100: đổi tên thành công → trạng thái share (bản share giữ tên cũ: outdated).
+    onSuccess: (r) => {
+      if (r.kind === "ok") void refreshRuleSetShares(client);
+    },
   });
   const remove = useMutation({
     mutationFn: (id: number) => refreshed(deleteRuleSet(id), (r) => r.kind === "ok" || r.kind === "not_found"),

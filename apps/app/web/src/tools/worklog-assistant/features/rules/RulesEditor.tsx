@@ -1,7 +1,8 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useReducer, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconPlus } from "../../../../shared/ui/Icons.tsx";
-import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { IconChevronRight, IconPlus } from "../../../../shared/ui/Icons.tsx";
+import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { reviewInstruction, type InstructionReviewOutcome, type RuleSetSummaryDto } from "./api.ts";
 import { EditExamplesBlock } from "./EditExamplesBlock.tsx";
 import { FieldErrors } from "./FieldErrors.tsx";
@@ -12,7 +13,7 @@ import { rowElementId, RuleRowCard } from "./RuleRowCard.tsx";
 import { setBarModel, setOpErrorOf, suggestedSetName, type SetOpError } from "./rule-sets-logic.ts";
 import { RuleSetBar, setBarIds } from "./RuleSetBar.tsx";
 import { RuleSetDialog, type RuleSetDialogKind } from "./RuleSetDialog.tsx";
-import { copy } from "./rules-copy.ts";
+import { copy, shareCopy } from "./rules-copy.ts";
 import {
   editorStateOf,
   emptyRow,
@@ -30,6 +31,7 @@ import {
   type RulesForm,
 } from "./rules-logic.ts";
 import { RulesSaveBar } from "./RulesSaveBar.tsx";
+import { ShareBlock } from "./ShareBlock.tsx";
 import { useReloadRuleSet, useRuleSetOps, useSaveWorklogRules } from "./use-worklog-rules.ts";
 import styles from "./RulesEditor.module.css";
 
@@ -315,7 +317,18 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
 
   return (
     <PageLayout
-      topbar={<TopbarTitle>{copy.title}</TopbarTitle>}
+      topbar={
+        <>
+          <TopbarTitle>{copy.title}</TopbarTitle>
+          {/* 100: lối vào trang "Bộ rule được share" (không mục nav mới, 088); chỉ ở trạng thái ready, không đọc API. */}
+          <TopbarActions>
+            <Link to="/worklog-assistant/shared-rules" search={{}} className={`${styles.sharedLink} t-ui`} data-testid="worklog-rules-shared-link">
+              {shareCopy.sharedLink}
+              <IconChevronRight size={14} />
+            </Link>
+          </TopbarActions>
+        </>
+      }
       data-testid="worklog-rules"
       data-state="ready"
       data-version={base.version ?? undefined}
@@ -340,6 +353,8 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
             onOpenActive={onOpenActive}
           />
         ) : null}
+        {/* 100: khối Share của bộ đang xem; ngoài form (không ảnh hưởng dirty, đang lưu không khoá "Tắt share"). */}
+        {state.setId !== null && !gone ? <ShareBlock key={state.setId} setId={state.setId} dirty={dirty} hasVersion={base.version !== null} saving={saving} idBase={idBase} /> : null}
         <p className={`${styles.version} t-meta`} data-testid="worklog-rules-version">{headerText(base)}</p>
         <div className={styles.intro}>
           <p className="t-body">{copy.intro.lead}</p>
