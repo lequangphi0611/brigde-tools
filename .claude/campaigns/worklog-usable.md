@@ -26,7 +26,7 @@
 | 15 | 102 hỗ trợ Jira Cloud (REST v3, email + API token) | /feature | ✅ | a3aacc6 |
 | 15b | 099 học từ lần sửa (migration 0028) | /feature | ✅ | 22c2c92 |
 | 16 | 100 share/copy bộ rule | /feature | ✅ | 3460f3f |
-| 17 | 093b kiểm ticket qua Jira khi lưu | /feature | đang làm | |
+| 17 | 093b kiểm ticket qua Jira khi lưu | /feature | ✅ | 3d4bd4d |
 | – | 086 `jira-check` phần ghi thử | – | user tự đo trên Jira công ty (danh sách kiểm trong báo cáo cuối); 096 làm trước theo API chuẩn | |
 
 > 2026-12-12 06:43Z user: "Tôi nghĩ là có. Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau" → thêm 095, 101, 096, 097, 098, 099, 100, 093b; vượt cổng dùng thật 1/2 theo ý user.
