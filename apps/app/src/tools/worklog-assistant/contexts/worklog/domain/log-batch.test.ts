@@ -171,6 +171,11 @@ describe("batchMetricsOf (096 D-11, AC-11)", () => {
     );
     expect(m).toEqual({ aiLines: 2, keptTicket: 1, g2Seconds: 3600 });
   });
+  it("099 AC-7: G3 vẫn so với aiEntry (bản AI cuối), không với firstProposal", () => {
+    const first = { userText: "đầu", aiEntry: { date: D11, logTicket: "SM-1", workRef: null, durationMinutes: 30, description: "d" }, ruleSetId: 1, ruleVersion: 1 };
+    const m = batchMetricsOf([{ logTicket: "SM-2", aiOrigin: { ...origin("SM-2", "2026-12-11T02:00:00.000Z"), firstProposal: first } }], "2026-12-11T03:00:00.000Z");
+    expect(m.keptTicket).toBe(1);
+  });
   it("không dòng AI → g2 null; at hỏng bị bỏ qua; G2 không âm", () => {
     expect(batchMetricsOf([{ logTicket: "SM-1", aiOrigin: null }], "2026-12-11T03:00:00.000Z")).toEqual({ aiLines: 0, keptTicket: 0, g2Seconds: null });
     expect(batchMetricsOf([{ logTicket: "SM-1", aiOrigin: origin("SM-1", "hỏng") }], "2026-12-11T03:00:00.000Z").g2Seconds).toBeNull();

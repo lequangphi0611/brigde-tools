@@ -102,6 +102,32 @@ describe("095 SqliteDraftRepository (D-9, AC-14)", () => {
     }
   });
 
+  it("099 AC-7: firstProposal lưu và đọc lại; JSON 095 không có khoá vẫn hợp lệ (không thêm khoá); firstProposal hỏng → corrupt", () => {
+    const withFirst: AiOrigin = {
+      ...ORIGIN,
+      userText: "họp thì log vào ticket họp",
+      firstProposal: { userText: "họp sprint 1 tiếng", aiEntry: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Họp sprint" }, ruleSetId: 1, ruleVersion: 1 },
+    };
+    repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0, { aiOrigin: withFirst }), w(null, TODAY, 1, { aiOrigin: ORIGIN })] }], T0);
+    const [a, b] = repo.entriesOfDates(7, [TODAY]);
+    expect(a!.aiOrigin).toEqual(withFirst);
+    expect(b!.aiOrigin).toEqual(ORIGIN);
+    expect(b!.aiOrigin).not.toHaveProperty("firstProposal");
+    const stored = db.raw.prepare("SELECT ai_origin FROM worklog_draft_entry WHERE id = 2").get() as { ai_origin: string };
+    expect(JSON.parse(stored.ai_origin)).not.toHaveProperty("firstProposal");
+    for (const badFirst of [{ userText: "x" }, { ...withFirst.firstProposal, extra: 1 }, null]) {
+      db.raw.prepare("UPDATE worklog_draft_entry SET ai_origin = ? WHERE id = 1").run(JSON.stringify({ ...ORIGIN, firstProposal: badFirst }));
+      let err: unknown;
+      try {
+        repo.entriesOfDates(7, [TODAY]);
+      } catch (e) {
+        err = e;
+      }
+      expect(err).toBeInstanceOf(StorageError);
+      expect((err as StorageError).reason).toBe("corrupt");
+    }
+  });
+
   it("clearAllTables làm rỗng bảng và đặt lại id", () => {
     repo.writeDays(7, [{ date: TODAY, version: 1, entries: [w(null, TODAY, 0)] }], T0);
     clearAllTables(db);

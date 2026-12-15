@@ -8,22 +8,28 @@ import type { AiOrigin, DraftEntry, TicketSource } from "../domain/worklog-draft
 /**
  * Hình dạng của cột `ai_origin` (095 D-2): chỉ kiểm cấu trúc (không chạy lại luật nghiệp vụ hiện hành), sai → `StorageError("corrupt")`.
  */
+const aiEntrySchema = z
+  .object({
+    date: z.string(),
+    logTicket: z.string().nullable(),
+    workRef: z.string().nullable(),
+    durationMinutes: z.number().nullable(),
+    description: z.string(),
+  })
+  .strict();
 const aiOriginSchema = z
   .object({
     userText: z.string(),
-    aiEntry: z
-      .object({
-        date: z.string(),
-        logTicket: z.string().nullable(),
-        workRef: z.string().nullable(),
-        durationMinutes: z.number().nullable(),
-        description: z.string(),
-      })
-      .strict(),
+    aiEntry: aiEntrySchema,
     ruleSetId: z.number().nullable(),
     ruleVersion: z.number().nullable(),
     model: z.string().nullable(),
     at: z.string(),
+    // 099 D-2: vắng ở JSON 095 (hợp lệ); có mà hỏng → corrupt.
+    firstProposal: z
+      .object({ userText: z.string(), aiEntry: aiEntrySchema, ruleSetId: z.number().nullable(), ruleVersion: z.number().nullable() })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -41,17 +47,22 @@ export function aiOriginOf(raw: string | null, column = "worklog_draft_entry.ai_
   return shaped.data as AiOrigin;
 }
 
-/** JSON lưu của `aiOrigin`: đúng thứ tự khoá của schema. */
+const aiEntryJson = (e: AiOrigin["aiEntry"]) => ({ date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description });
+
+/** JSON lưu của `aiOrigin`: đúng thứ tự khoá của schema; `firstProposal` (099) chỉ ghi khi có. */
 export function aiOriginJson(origin: AiOrigin | null): string | null {
   if (origin === null) return null;
-  const { date, logTicket, workRef, durationMinutes, description } = origin.aiEntry;
+  const first = origin.firstProposal;
   return JSON.stringify({
     userText: origin.userText,
-    aiEntry: { date, logTicket, workRef, durationMinutes, description },
+    aiEntry: aiEntryJson(origin.aiEntry),
     ruleSetId: origin.ruleSetId,
     ruleVersion: origin.ruleVersion,
     model: origin.model,
     at: origin.at,
+    ...(first === undefined
+      ? {}
+      : { firstProposal: { userText: first.userText, aiEntry: aiEntryJson(first.aiEntry), ruleSetId: first.ruleSetId, ruleVersion: first.ruleVersion } }),
   });
 }
 

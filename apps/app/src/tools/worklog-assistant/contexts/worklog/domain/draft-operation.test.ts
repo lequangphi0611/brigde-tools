@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyDraftOperations, type ApplyDraftContext, type DraftEntryInput, type DraftOperation } from "./draft-operation.ts";
 import type { VnDate } from "./vn-date.ts";
-import type { DraftEntry } from "./worklog-draft.ts";
+import { firstProposalOf, replaceDraftDay, type DraftEntry } from "./worklog-draft.ts";
 
 const D = (s: string) => s as VnDate;
 const TODAY = D("2026-12-11");
@@ -114,9 +114,65 @@ describe("applyDraftOperations (095 AC-11)", () => {
     expect(cleared.ok && cleared.touched[0]!.entry.ticketSource).toBeNull();
   });
 
-  it("sửa bằng AI lần sau ghi đè aiOrigin bằng bản AI mới", () => {
-    const old = entry(1, TODAY, 0, { aiOrigin: { ...ORIGIN, userText: "cũ", aiEntry: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Dòng 1" } } });
+  it("sửa bằng AI lần sau ghi đè các trường gốc của aiOrigin bằng bản AI mới (099: kèm firstProposal của lần đầu)", () => {
+    const first = { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Dòng 1" };
+    const old = entry(1, TODAY, 0, { aiOrigin: { ...ORIGIN, userText: "cũ", aiEntry: first } });
     const r = applyDraftOperations([old], new Set([1]), [update(1, input(TODAY, "SM-1", 45, "Dòng 1"))], ctx);
+    expect(r.ok && r.touched[0]!.entry.aiOrigin).toEqual({
+      ...ORIGIN,
+      aiEntry: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 45, description: "Dòng 1" },
+      firstProposal: { userText: "cũ", aiEntry: first, ruleSetId: 1, ruleVersion: 1 },
+    });
+  });
+});
+
+describe("đề xuất đầu tiên trong aiOrigin (099 AC-7)", () => {
+  it("add không có firstProposal", () => {
+    const r = applyDraftOperations([], new Set(), [add(input(TODAY, "SM-1", 60, "Họp sprint"))], ctx);
+    expect(r.ok && r.touched[0]!.entry.aiOrigin).not.toHaveProperty("firstProposal");
+    expect(r.ok && firstProposalOf(r.touched[0]!.entry.aiOrigin!)).toEqual({
+      userText: ORIGIN.userText,
+      aiEntry: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Họp sprint" },
+      ruleSetId: 1,
+      ruleVersion: 1,
+    });
+  });
+
+  it("nhiều lần update giữ firstProposal của lần add; các trường gốc là của lần update cuối", () => {
+    const added = applyDraftOperations([], new Set(), [add(input(TODAY, "SM-1", 60, "Họp sprint"))], { ...ctx, origin: { ...ORIGIN, userText: "họp sprint 1 tiếng" } });
+    if (!added.ok) throw new Error("add phải thành công");
+    const row = { ...added.touched[0]!.entry, id: 7 };
+    const ctx2: ApplyDraftContext = { ...ctx, origin: { ...ORIGIN, userText: "họp thì log vào ticket họp", ruleVersion: 2, at: "2026-12-11T03:05:00.000Z" } };
+    const u1 = applyDraftOperations([row], new Set([7]), [update(7, input(TODAY, "SM-2", 60, "Họp sprint"))], ctx2);
+    if (!u1.ok) throw new Error("update 1 phải thành công");
+    const ctx3: ApplyDraftContext = { ...ctx, origin: { ...ORIGIN, userText: "đổi giờ thành 45 phút", ruleSetId: 3, ruleVersion: 1, at: "2026-12-11T03:10:00.000Z" } };
+    const u2 = applyDraftOperations([u1.touched[0]!.entry], new Set([7]), [update(7, input(TODAY, "SM-2", 45, "Họp sprint"))], ctx3);
+    if (!u2.ok) throw new Error("update 2 phải thành công");
+    const origin = u2.touched[0]!.entry.aiOrigin!;
+    expect(origin.firstProposal).toEqual({
+      userText: "họp sprint 1 tiếng",
+      aiEntry: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Họp sprint" },
+      ruleSetId: 1,
+      ruleVersion: 1,
+    });
+    expect([origin.userText, origin.aiEntry.logTicket, origin.aiEntry.durationMinutes, origin.ruleSetId, origin.ruleVersion, origin.at]).toEqual([
+      "đổi giờ thành 45 phút",
+      "SM-2",
+      45,
+      3,
+      1,
+      "2026-12-11T03:10:00.000Z",
+    ]);
+    expect(firstProposalOf(origin)).toBe(origin.firstProposal);
+  });
+
+  it("update trên dòng gõ tay (aiOrigin null) không có firstProposal; sửa tay không đổi aiOrigin", () => {
+    const typed = entry(1, TODAY, 0);
+    const r = applyDraftOperations([typed], new Set([1]), [update(1, input(TODAY, "SM-1", 45, "Dòng 1"))], ctx);
     expect(r.ok && r.touched[0]!.entry.aiOrigin).toEqual({ ...ORIGIN, aiEntry: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 45, description: "Dòng 1" } });
+    const origin = { ...ORIGIN, aiEntry: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Dòng 1" } };
+    const fromAi = entry(1, TODAY, 0, { aiOrigin: origin });
+    const manual = replaceDraftDay(TODAY, [fromAi], [{ id: 1, logTicket: "SM-2", workRef: "x#1", durationMinutes: 30, description: "khác" }], new Set());
+    expect(manual.ok && manual.entries[0]!.aiOrigin).toBe(origin);
   });
 });

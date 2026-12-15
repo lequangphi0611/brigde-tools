@@ -46,6 +46,24 @@ export interface AiOrigin {
   readonly model: string | null;
   /** ISO UTC. */
   readonly at: string;
+  /**
+   * Đề xuất đầu tiên (099 D-2): câu chat gốc + bản AI đầu tiên + bộ rule lúc đó, giữ qua các lần AI `update` dòng. Vắng = các trường gốc
+   * ở trên chính là đề xuất đầu tiên (dòng vừa `add`, hoặc dòng từ trước 099).
+   */
+  readonly firstProposal?: FirstProposal;
+}
+
+/** Đề xuất đầu tiên của AI cho một dòng (099 D-2). */
+export interface FirstProposal {
+  readonly userText: string;
+  readonly aiEntry: AiEntrySuggestion;
+  readonly ruleSetId: number | null;
+  readonly ruleVersion: number | null;
+}
+
+/** Đề xuất đầu tiên của dòng (099 D-2): `firstProposal` nếu có, không thì các trường gốc của chính `origin`. Thuần. */
+export function firstProposalOf(origin: AiOrigin): FirstProposal {
+  return origin.firstProposal ?? { userText: origin.userText, aiEntry: origin.aiEntry, ruleSetId: origin.ruleSetId, ruleVersion: origin.ruleVersion };
 }
 
 /** Dòng nháp đã lưu. `id` âm = dòng mới trong một lần tính chưa ghi (domain cấp tạm, application thay bằng id của DB). */

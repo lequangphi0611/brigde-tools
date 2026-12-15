@@ -2,6 +2,7 @@ import { parseVnDate, type VnDate } from "./vn-date.ts";
 import {
   DRAFT_LIMITS,
   compareEntries,
+  firstProposalOf,
   parseDraftEntry,
   ticketSourceOf,
   type AiOrigin,
@@ -122,7 +123,9 @@ export function applyDraftOperations(current: readonly DraftEntry[], visibleIds:
       const before = state.get(op.entryId)!;
       const ticketSource = aiUpdateTicketSourceOf(value.logTicket, before, fresh);
       const position = before.date === date ? before.position : nextPosition(date);
-      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin });
+      // 099 D-2: AI sửa dòng đã có nguồn gốc AI → giữ đề xuất đầu tiên; các trường gốc vẫn là của lần sửa này (G3 không đổi nghĩa).
+      const updatedOrigin: AiOrigin = before.aiOrigin === null ? aiOrigin : { ...aiOrigin, firstProposal: firstProposalOf(before.aiOrigin) };
+      state.set(op.entryId, { id: op.entryId, date, position, ...value, ticketSource, aiOrigin: updatedOrigin });
       touch(op.entryId, before.date);
       touch(op.entryId, date);
     }
