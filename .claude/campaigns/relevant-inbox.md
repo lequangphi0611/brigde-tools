@@ -13,7 +13,7 @@
 | 3 | 104 GitHub login của tôi + trạng thái khớp | /feature | ✅ | 934bb51 |
 | 4 | 108 Inbox nhóm theo ngày (gộp 050, user nhắc 2026-12-15) | /feature | ✅ | 0a09d37 |
 | 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | chờ user (re-lock dòng aria-modal 027 AC-1) | |
-| 6 | 105 Liên quan tới tôi + chuông lọc | /feature | chờ (cần kết quả 110 trước GATE 1) | |
+| 6 | 105 Liên quan tới tôi + chuông lọc | /feature | đang làm (user 2026-12-15: không dừng chờ 110) | |
 | 7 | 109 Lý do trên mục chuông | /feature | chờ | |
 | 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | chờ | |
 | 9 | 107 Inbox tab Liên quan / Tất cả | /feature | chờ | |
@@ -24,6 +24,7 @@ Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, 
 
 ## Cần user xác nhận cuối chiến dịch
 - 108: lock lại e2e của chính 108 AC-7 một dòng (`toHaveURL(/q=12/)` → `/q=/`, lỗi viết test, không đổi hành vi)
+- 105: user 2026-12-15 "tới bước 110 … không cần dừng lại" → làm 105 không chờ kết quả 110, phương án an toàn (đọc assignee ở pha quét); kết quả 110 có thể buộc sửa lại một phần
 - 112 GATE 1 dừng: bỏ modal cần sửa thêm dòng `aria-modal="true"` của e2e 027 AC-1, ngoài quyền re-lock (027 AC-7/AC-22). Đã hỏi user 2026-12-15 (đề xuất cho sửa). Trong lúc chờ làm 108
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm
