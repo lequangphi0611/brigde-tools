@@ -45,3 +45,40 @@ describe("connectionStateOf (089 D-1, AC-18)", () => {
     expect(connectionStateOf({ ...facts({}), currentBaseUrl: "https://jira.example.test/jira" as JiraBaseUrl })).toEqual({ state: "needs_reentry", reason: "url_changed" });
   });
 });
+
+// ---- 102: flavor_changed (D-5, AC-9) ----
+describe("connectionStateOf theo loại Jira (102 D-5, AC-9)", () => {
+  const base = (over: Partial<NonNullable<ConnectionFacts["pat"]>>, extra: Partial<ConnectionFacts> = {}): ConnectionFacts => ({
+    currentBaseUrl: A,
+    linked: true,
+    pat: { jiraBaseUrl: A, readable: true, rejectedReason: null, ...over },
+    ...extra,
+  });
+
+  it("vắng mọi loại = server; cùng loại cloud → connected", () => {
+    expect(connectionStateOf(base({}))).toEqual({ state: "connected" });
+    expect(connectionStateOf(base({ flavor: "cloud" }, { currentFlavor: "cloud", linkFlavor: "cloud" }))).toEqual({ state: "connected" });
+    expect(connectionStateOf(base({ flavor: "server" }, { currentFlavor: "server", linkFlavor: "server" }))).toEqual({ state: "connected" });
+  });
+
+  it("thông tin đã lưu khác loại hiện tại, hoặc liên kết khác loại → flavor_changed", () => {
+    expect(connectionStateOf(base({}, { currentFlavor: "cloud" }))).toEqual({ state: "needs_reentry", reason: "flavor_changed" });
+    expect(connectionStateOf(base({ flavor: "cloud" }, { currentFlavor: "server", linkFlavor: "cloud" }))).toEqual({ state: "needs_reentry", reason: "flavor_changed" });
+    expect(connectionStateOf(base({ flavor: "cloud" }, { currentFlavor: "cloud", linkFlavor: "server" }))).toEqual({ state: "needs_reentry", reason: "flavor_changed" });
+    expect(connectionStateOf(base({ flavor: "server" }, { currentFlavor: "server", linkFlavor: "cloud" }))).toEqual({ state: "needs_reentry", reason: "flavor_changed" });
+  });
+
+  it("thứ tự: url_changed → flavor_changed → secret_unreadable → jira_rejected → identity_changed", () => {
+    const all = { readable: false, rejectedReason: "identity_changed" as const };
+    expect(connectionStateOf(base({ ...all, jiraBaseUrl: B }, { currentFlavor: "cloud" }))).toEqual({ state: "needs_reentry", reason: "url_changed" });
+    expect(connectionStateOf(base(all, { currentFlavor: "cloud" }))).toEqual({ state: "needs_reentry", reason: "flavor_changed" });
+    expect(connectionStateOf(base({ ...all, flavor: "cloud" }, { currentFlavor: "cloud", linkFlavor: "cloud" }))).toEqual({ state: "needs_reentry", reason: "secret_unreadable" });
+    expect(connectionStateOf(base({ flavor: "cloud", rejectedReason: "jira_rejected" }, { currentFlavor: "cloud", linkFlavor: "cloud" }))).toEqual({ state: "needs_reentry", reason: "jira_rejected" });
+    expect(connectionStateOf(base({ flavor: "cloud", rejectedReason: "identity_changed" }, { currentFlavor: "cloud", linkFlavor: "cloud" }))).toEqual({ state: "needs_reentry", reason: "identity_changed" });
+  });
+
+  it("không có PAT hoặc không liên kết → not_connected bất kể loại", () => {
+    expect(connectionStateOf({ currentBaseUrl: A, currentFlavor: "cloud", linked: true, linkFlavor: "server", pat: null })).toEqual({ state: "not_connected" });
+    expect(connectionStateOf(base({ flavor: "server" }, { currentFlavor: "cloud", linked: false }))).toEqual({ state: "not_connected" });
+  });
+});

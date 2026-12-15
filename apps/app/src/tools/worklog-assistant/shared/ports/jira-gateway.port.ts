@@ -27,6 +27,18 @@ export type JiraServerProbe =
 /** Jira Personal Access Token đã qua `parseJiraPat` (089 D-1, Worklog domain): 8–512 ký tự ASCII nhìn thấy (0x21–0x7E). Bí mật: không log, không trả trình duyệt. */
 export type JiraPat = string & { readonly __brand: "JiraPat" };
 
+// ---- 102: Jira Cloud (D-1, D-4, ADR-0047) ----
+
+/** Loại Jira (102 D-2): cài đặt của app `worklog.jiraFlavor`; vắng/hỏng ⇒ `server`. Khái niệm nghiệp vụ, không mang phiên bản REST. */
+export const JIRA_FLAVORS = ["server", "cloud"] as const;
+export type JiraFlavor = (typeof JIRA_FLAVORS)[number];
+
+/** Email tài khoản Atlassian đã qua `parseJiraEmail` (102 D-4, Worklog domain). Dữ liệu cá nhân: không log, không trả trình duyệt sau khi lưu. */
+export type JiraEmail = string & { readonly __brand: "JiraEmail" };
+
+/** API token Jira Cloud đã qua `parseJiraApiToken` (102 D-4): cùng luật `parseJiraPat`. Bí mật: không log, không trả trình duyệt. */
+export type JiraApiToken = string & { readonly __brand: "JiraApiToken" };
+
 /**
  * Định danh Jira của chủ token (089 D-1, D-2; `GET /rest/api/2/myself`). `key` (khoá người dùng, không đổi khi đổi username) và `name`
  * (username) 1–255 ký tự không ký tự điều khiển; `displayName` ≤ 255 ký tự hoặc `null`. Kiểm bằng `jiraIdentityOf` (Worklog domain).
