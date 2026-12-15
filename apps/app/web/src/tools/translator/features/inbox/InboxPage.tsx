@@ -34,7 +34,7 @@ export function InboxPage() {
   useLocalDayTick();
   const now = new Date();
   const sections =
-    value.state === "ok" ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt ?? null }) : [];
+    value.state === "ok" ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt }) : [];
 
   const go = (next: Filters, replace: boolean): void => void navigate({ to: "/", search: searchFromFilters(next), replace });
 

@@ -11,11 +11,13 @@ export function msUntilNextLocalMidnight(now: Date): number {
 /**
  * Gọi `onTick` mỗi khi đồng hồ trình duyệt sang ngày mới (nửa đêm địa phương), cho tới khi gọi hàm dừng trả về.
  * Timer chạy mà ngày chưa đổi (đồng hồ lệch) thì không báo, chỉ hẹn lại. Máy ngủ qua đêm: timer chạy trễ khi thức, báo lúc đó.
+ * `renderedAt` là lúc component render (mặc định: lúc gọi); nếu tới lúc gọi đã sang ngày khác thì báo ngay.
  */
-export function startLocalDayTicks(onTick: () => void): () => void {
-  let day = dayKeyOf(new Date());
+export function startLocalDayTicks(onTick: () => void, renderedAt: Date = new Date()): () => void {
+  let day = dayKeyOf(renderedAt);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const schedule = (): void => {
+    const delay = dayKeyOf(new Date()) === day ? msUntilNextLocalMidnight(new Date()) + LOCAL_MIDNIGHT_SLACK_MS : 0;
     timer = setTimeout(() => {
       const today = dayKeyOf(new Date());
       if (today !== day) {
@@ -23,7 +25,7 @@ export function startLocalDayTicks(onTick: () => void): () => void {
         onTick();
       }
       schedule();
-    }, msUntilNextLocalMidnight(new Date()) + LOCAL_MIDNIGHT_SLACK_MS);
+    }, delay);
   };
   schedule();
   return () => {

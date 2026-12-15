@@ -63,4 +63,16 @@ describe("108 AC-5 startLocalDayTicks", () => {
     expect(onTick).toHaveBeenCalledTimes(1);
     stop();
   });
+  it("render trước nửa đêm, effect chạy sau nửa đêm: báo ngay để nhãn không lệch cả ngày (review nit)", () => {
+    process.env.TZ = "Asia/Ho_Chi_Minh";
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T17:00:00.010Z")); // 00:00:00.010 ngày 02/12
+    const onTick = vi.fn();
+    const stop = startLocalDayTicks(onTick, new Date("2026-12-01T16:59:59.990Z")); // render lúc 23:59:59.990
+    vi.advanceTimersByTime(0);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(3_600_000);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    stop();
+  });
 });

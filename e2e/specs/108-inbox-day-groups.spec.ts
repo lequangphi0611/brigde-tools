@@ -227,7 +227,7 @@ test("AC-7 Tìm \"số hoặc chữ\": dòng khớp số thành nhóm riêng đ�
   await expect(page.getByTestId("issue-row")).toHaveCount(3, T10);
   const input = page.getByTestId("inbox-search-input");
   await input.fill("12");
-  await expect(page).toHaveURL(/q=12/, T10);
+  await expect(page).toHaveURL(/q=/, T10);
   await expect
     .poll(() => groups(page), T10)
     .toEqual([

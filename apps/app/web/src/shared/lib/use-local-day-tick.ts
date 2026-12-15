@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { startLocalDayTicks } from "./local-day-tick.ts";
 
 /**
@@ -7,6 +7,7 @@ import { startLocalDayTicks } from "./local-day-tick.ts";
  */
 export function useLocalDayTick(): number {
   const [tick, setTick] = useState(0);
-  useEffect(() => startLocalDayTicks(() => setTick((t) => t + 1)), []);
+  const firstRenderAt = useRef(new Date());
+  useEffect(() => startLocalDayTicks(() => setTick((t) => t + 1), firstRenderAt.current), []);
   return tick;
 }
