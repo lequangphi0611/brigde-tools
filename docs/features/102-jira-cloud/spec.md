@@ -1,6 +1,6 @@
 # 102 — Hỗ trợ Jira Cloud (REST v3, email + API token)
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: loại Jira, thông tin đăng nhập Jira Cloud, định danh theo `accountId`, cần nhập lại khi đổi loại; **một migration mới** `0027`) + port ACL `JiraGateway` (đổi kiểu tham số xác thực, giữ nguyên tên và số phương thức) ở `tools/worklog-assistant/shared/ports/` + adapter `HttpJiraGateway` (thêm biến thể Cloud tự chứa) + harness của tool + một script chẩn đoán chỉ đọc ở `scripts/`. Không đổi Logging Rules, Kho bí mật AI, kernel bí mật (chỉ thêm một loại bí mật mới qua API có sẵn), translator, `packages/*`
 - Cần UI: **có**: trang Cài đặt Jira (admin) thêm lựa chọn **Loại Jira** + kết quả Kiểm tra cho Cloud; khối "Kết nối Jira của bạn" có form Cloud (Email + API token); các câu "chưa kết nối" theo loại Jira. Mục UI để trống chờ designer (yêu cầu ở D-12)
@@ -337,12 +337,12 @@ Mỗi mục có mặc định an toàn; script chẩn đoán (D-14) trả lời 
 
 ## Câu hỏi mở
 Mỗi câu có **mặc định đề xuất**; orchestrator duyệt GATE 1 theo quyền uỷ.
-- [ ] 1. **Cỡ:** **mặc định giữ một story, ba lượt implementer** (server: domain + cổng + lưu trữ; application + HTTP + harness; web + docs + script). Phương án: tách 102b (web + script).
-- [ ] 2. **Thử v3 `serverInfo` khi v2 404/not_jira (lệch mặc định orchestrator):** **mặc định không thử; một GET v2, nới version khi Cloud, admin chọn tay khi bị chặn** (giữ contract "404 → một lần gọi" của Server). Phương án theo mặc định cũ: thử v3 một lần, cần sửa hai test Server có sẵn (contract 404, đếm request) — trái AC "test Server không đổi".
-- [ ] 3. **Đổi loại Jira với liên kết cũ:** **mặc định liên kết ghi loại; liên kết khác loại được thay (`relink`) ở lần lưu đầu với loại mới, giữ `linked_at`.** Phương án: admin phải gỡ liên kết từng người (đơn giản hơn, mọi người bị chặn tới khi admin gỡ).
-- [ ] 4. **Đọc loại Jira cho web:** **mặc định route riêng `GET /jira-flavor`** (không đụng ba response đã khoá). Phương án: thêm `flavor` vào `/setup` hoặc `/connection` và khoá lại e2e 088/089.
-- [ ] 5. **Email trong UI sau khi lưu:** **mặc định không hiện (server không trả).** Phương án: hiện dạng che email (vd `m…@example.test`) — lộ một phần dữ liệu cá nhân trên màn hình.
-- [ ] 6. **Script chẩn đoán gọi `GET /rest/api/2/myself` bằng Basic:** **mặc định có** (trả lời "v2 còn dùng được trên Cloud không" của user; chỉ đọc, chỉ in tên khoá).
+- [x] 1. **Cỡ:** **mặc định giữ một story, ba lượt implementer** (server: domain + cổng + lưu trữ; application + HTTP + harness; web + docs + script). Phương án: tách 102b (web + script).
+- [x] 2. **Thử v3 `serverInfo` khi v2 404/not_jira (lệch mặc định orchestrator):** **mặc định không thử; một GET v2, nới version khi Cloud, admin chọn tay khi bị chặn** (giữ contract "404 → một lần gọi" của Server). Phương án theo mặc định cũ: thử v3 một lần, cần sửa hai test Server có sẵn (contract 404, đếm request) — trái AC "test Server không đổi".
+- [x] 3. **Đổi loại Jira với liên kết cũ:** **mặc định liên kết ghi loại; liên kết khác loại được thay (`relink`) ở lần lưu đầu với loại mới, giữ `linked_at`.** Phương án: admin phải gỡ liên kết từng người (đơn giản hơn, mọi người bị chặn tới khi admin gỡ).
+- [x] 4. **Đọc loại Jira cho web:** **mặc định route riêng `GET /jira-flavor`** (không đụng ba response đã khoá). Phương án: thêm `flavor` vào `/setup` hoặc `/connection` và khoá lại e2e 088/089.
+- [x] 5. **Email trong UI sau khi lưu:** **mặc định không hiện (server không trả).** Phương án: hiện dạng che email (vd `m…@example.test`) — lộ một phần dữ liệu cá nhân trên màn hình.
+- [x] 6. **Script chẩn đoán gọi `GET /rest/api/2/myself` bằng Basic:** **mặc định có** (trả lời "v2 còn dùng được trên Cloud không" của user; chỉ đọc, chỉ in tên khoá).
 
 ## Kế hoạch implement
 (Mỗi bước một commit; ba lượt implementer: 1–4, 5–7, 8–9.)
@@ -360,3 +360,4 @@ Mỗi câu có **mặc định đề xuất**; orchestrator duyệt GATE 1 theo 
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-15 | Analyst: spec draft, 15 AC (8 e2e + 7 unit), Cần UI có, 6 câu hỏi mở có mặc định (câu 2 lệch mặc định orchestrator: không thử v3 `serverInfo` để giữ test Server); migration `0027`; ADR-0047 nháp (Proposed); UL, `worklog.md`; roadmap thêm dòng 102. e2e đã khoá bị ảnh hưởng: đúng hai câu copy Cloud của 088 AC-12. Script chẩn đoán chỉ đọc `scripts/jira-cloud-check/` cho user chạy trên máy công ty |
+| GATE 1 | 2026-12-15 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user 2026-12-15 gửi tài liệu "Add Jira Cloud support (REST v3)" và nhờ fix): chọn mặc định cả 6 câu hỏi mở. Nhận câu 2 lệch mặc định cũ (không thử v3 `serverInfo`): admin chọn tay loại Jira khi Kiểm tra không nhận ra Cloud, đúng yêu cầu "overridable by the admin" của user. 099 dời migration sang `0028`. |
