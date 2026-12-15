@@ -89,6 +89,13 @@ describe("099 focusAfterDelete, withoutExample", () => {
     expect(focusAfterDelete([], 5)).toEqual({ kind: "heading" });
   });
 
+  it("bỏ qua thẻ đang chờ xoá: dưới → trên → h2", () => {
+    expect(focusAfterDelete([5, 4, 3, 2], 4, new Set([3]))).toEqual({ kind: "delete", id: 2 });
+    expect(focusAfterDelete([5, 4, 3], 4, new Set([3]))).toEqual({ kind: "delete", id: 5 });
+    expect(focusAfterDelete([5, 4, 3], 4, new Set([3, 5]))).toEqual({ kind: "heading" });
+    expect(focusAfterDelete([5, 4, 3], 9, new Set([5]))).toEqual({ kind: "delete", id: 4 });
+  });
+
   it("withoutExample bỏ đúng ví dụ, giữ max/perPrompt", () => {
     expect(withoutExample(DATA, 2)).toEqual({ max: 50, perPrompt: 10, examples: [{ ...EX, id: 1 }] });
     expect(withoutExample(undefined, 2)).toBeUndefined();

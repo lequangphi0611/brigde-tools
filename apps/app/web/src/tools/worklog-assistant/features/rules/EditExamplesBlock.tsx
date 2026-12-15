@@ -33,6 +33,8 @@ export function EditExamplesBlock({ ruleSetId }: EditExamplesBlockProps) {
   const focusNext = useRef<string | null>(null);
   // Id các thẻ đang vẽ (lần render gần nhất): đích focus sau khi xoá tính trên danh sách hiện tại, không phải lúc bấm.
   const shownIds = useRef<readonly number[]>([]);
+  // Id các thẻ đang chờ server xoá: nút Xoá của chúng bị vô hiệu nên không làm đích focus.
+  const pendingIds = useRef(new Set<number>());
 
   useEffect(() => {
     const target = focusNext.current;
@@ -46,8 +48,13 @@ export function EditExamplesBlock({ ruleSetId }: EditExamplesBlockProps) {
   shownIds.current = state.kind === "ready" ? state.examples.map((e) => e.id) : [];
   if (state.kind === "hidden") return null;
 
+  const onPendingChange = (id: number, pending: boolean): void => {
+    if (pending) pendingIds.current.add(id);
+    else pendingIds.current.delete(id);
+  };
+
   const onDeleted = (example: EditExampleDto, gone: boolean): void => {
-    const next = focusAfterDelete(shownIds.current, example.id);
+    const next = focusAfterDelete(shownIds.current, example.id, pendingIds.current);
     focusNext.current = next.kind === "heading" ? headingId : deleteButtonId(idBase, next.id);
     setNote((n) => ({ text: gone ? copy.gone : copy.deleted(example.createdTime), seq: (n?.seq ?? 0) + 1 }));
     forget(example.id);
@@ -122,7 +129,7 @@ export function EditExamplesBlock({ ruleSetId }: EditExamplesBlockProps) {
           ) : null}
           <ul className={styles.list} aria-label={copy.listLabel}>
             {state.examples.map((e) => (
-              <ExampleCard key={e.id} example={e} idBase={idBase} onDeleted={onDeleted} />
+              <ExampleCard key={e.id} example={e} idBase={idBase} onPendingChange={onPendingChange} onDeleted={onDeleted} />
             ))}
           </ul>
         </>
@@ -134,11 +141,12 @@ export function EditExamplesBlock({ ruleSetId }: EditExamplesBlockProps) {
 interface ExampleCardProps {
   readonly example: EditExampleDto;
   readonly idBase: string;
+  readonly onPendingChange: (id: number, pending: boolean) => void;
   readonly onDeleted: (example: EditExampleDto, gone: boolean) => void;
 }
 
 /** Một thẻ ví dụ; mỗi thẻ một mutation xoá (các thẻ khác vẫn bấm được). Lỗi xoá hiện tại thẻ, mất khi bấm lại. */
-function ExampleCard({ example, idBase, onDeleted }: ExampleCardProps) {
+function ExampleCard({ example, idBase, onPendingChange, onDeleted }: ExampleCardProps) {
   const remove = useDeleteEditExample();
   const [failed, setFailed] = useState(false);
   const cardId = `${idBase}-ex-${example.id}`;
@@ -150,13 +158,18 @@ function ExampleCard({ example, idBase, onDeleted }: ExampleCardProps) {
   const onDelete = (): void => {
     if (pending) return;
     setFailed(false);
+    onPendingChange(example.id, true);
     // `mutateAsync`: kết quả về kể cả khi thẻ đã rời DOM (callback của `mutate` thì không).
     void remove.mutateAsync(example.id).then(
       (outcome) => {
+        onPendingChange(example.id, false);
         if (outcome === "error") setFailed(true);
         else onDeleted(example, outcome === "gone");
       },
-      () => setFailed(true),
+      () => {
+        onPendingChange(example.id, false);
+        setFailed(true);
+      },
     );
   };
 

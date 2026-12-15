@@ -95,6 +95,17 @@ describe("099 SqliteEditExampleRepository (D-4, AC-9)", () => {
     }
   });
 
+  it("listReadableForRuleSet bỏ qua ví dụ JSON hỏng, giữ thứ tự mới → cũ của phần còn lại; delete vẫn xoá được bản hỏng", () => {
+    const a = repo.add(7, content(1), null);
+    const b = repo.add(7, content(2), null);
+    const c = repo.add(7, content(3), null);
+    db.raw.prepare("UPDATE worklog_edit_example SET logged_entry = '{' WHERE id = ?").run(b);
+    expect(repo.listReadableForRuleSet(7, 3).map((e) => e.id)).toEqual([c, a]);
+    expect(() => repo.listForRuleSet(7, 3)).toThrow(StorageError);
+    expect(repo.delete(7, b)).toBe(true);
+    expect(repo.listForRuleSet(7, 3).map((e) => e.id)).toEqual([c, a]);
+  });
+
   it("clearAllTables (/__test__/reset) làm rỗng bảng và đặt lại id", () => {
     repo.add(7, content(1), null);
     clearAllTables(db);

@@ -101,6 +101,33 @@ describe("099 ListEditExamples / DeleteEditExample (D-7, AC-11)", () => {
     expect(r.ok && r.view.examples.map((e) => [e.id, e.usable])).toEqual([[a, false]]);
   });
 
+  it("một ví dụ hỏng (JSON) không che các ví dụ còn lại: danh sách bỏ bản hỏng, các bản khác vẫn xem và xoá được", () => {
+    const a = repo.add(MAI, content(1, { ruleVersion: 3 }), null);
+    const b = repo.add(MAI, content(2, { ruleVersion: 3 }), null);
+    const c = repo.add(MAI, content(3, { ruleVersion: 3 }), null);
+    db.raw.prepare("UPDATE worklog_edit_example SET ai_entry = 'không phải json' WHERE id = ?").run(b);
+    const r = list.forRuleSet(MAI, 3);
+    expect(r.ok && r.view.examples.map((e) => e.id)).toEqual([c, a]);
+    expect(del.delete(MAI, a)).toEqual({ ok: true });
+    const after = list.forRuleSet(MAI, 3);
+    expect(after.ok && after.view.examples.map((e) => e.id)).toEqual([c]);
+  });
+
+  it("đọc phiên bản của ví dụ ném lỗi → ví dụ đó usable false, danh sách vẫn trả", () => {
+    const a = repo.add(MAI, content(1, { ruleVersion: 1 }), null);
+    const c = repo.add(MAI, content(2, { ruleVersion: 3 }), null);
+    const original = versions.get.bind(versions);
+    versions.get = (k: string) => {
+      if (k === "7:3:1") throw new Error("corrupt");
+      return original(k);
+    };
+    const r = list.forRuleSet(MAI, 3);
+    expect(r.ok && r.view.examples.map((e) => [e.id, e.usable])).toEqual([
+      [c, true],
+      [a, false],
+    ]);
+  });
+
   it("xoá chỉ của chính người gọi; không có hoặc của người khác → not_found", () => {
     const a = repo.add(MAI, content(1), null);
     expect(del.delete(LAN, a)).toEqual({ ok: false, error: "not_found" });

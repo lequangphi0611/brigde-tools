@@ -170,7 +170,7 @@ export class SendChatMessage {
         drafts: this.deps.drafts.entriesBetween(userId, windowDates[0] ?? today, today),
         versions: this.deps.drafts.versionsOf(userId, windowDates),
         recent: thread === null ? [] : this.deps.chats.recentMessagesOf(thread.id, 6),
-        savedExamples: ruleSet === null ? [] : this.deps.examples.listForRuleSet(userId, ruleSet.ruleSetId),
+        savedExamples: ruleSet === null ? [] : this.savedExamplesOf(userId, ruleSet.ruleSetId),
       };
     });
     const examples = this.examplesFor(userId, ruleSet, savedExamples);
@@ -226,17 +226,31 @@ export class SendChatMessage {
     return { ok: true, messages: applied.views, focusDate: applied.payload.focusDate, changedDates: applied.changedDates };
   }
 
+  /** (099 D-6) Ví dụ chỉ là phụ (best-effort, như `LogDraftBatch.firstRulesOf`): đọc kho lỗi (vd `StorageError corrupt`) → `[]`, lượt vẫn chạy. */
+  private savedExamplesOf(userId: number, ruleSetId: number): readonly EditExample[] {
+    try {
+      return this.deps.examples.listForRuleSet(userId, ruleSetId);
+    } catch {
+      return [];
+    }
+  }
+
   /**
    * (099 D-6) Ví dụ sửa gửi kèm: chỉ của chính người gửi, cùng bộ đang dùng (đã lọc khi đọc), ánh xạ của phiên bản ví dụ tương thích với bộ
-   * đang dùng (mỗi phiên bản đọc một lần mỗi lượt; không đọc được → không dùng), rồi `examplesForPrompt`.
+   * đang dùng (mỗi phiên bản đọc một lần mỗi lượt; không đọc được hoặc đọc lỗi → không dùng), rồi `examplesForPrompt`.
    */
   private examplesFor(userId: number, ruleSet: DraftRuleSet | null, saved: readonly EditExample[]): PromptEditExample[] {
     if (ruleSet === null || saved.length === 0) return [];
     const rowsByVersion = new Map<number, readonly DraftRuleRow[] | null>();
     const rowsOf = (version: number): readonly DraftRuleRow[] | null => {
       if (!rowsByVersion.has(version)) {
-        const read = version === ruleSet.version ? ruleSet : this.deps.ruleVersions.of(userId, ruleSet.ruleSetId, version);
-        rowsByVersion.set(version, read?.rows ?? null);
+        let rows: readonly DraftRuleRow[] | null;
+        try {
+          rows = (version === ruleSet.version ? ruleSet : this.deps.ruleVersions.of(userId, ruleSet.ruleSetId, version))?.rows ?? null;
+        } catch {
+          rows = null;
+        }
+        rowsByVersion.set(version, rows);
       }
       return rowsByVersion.get(version) ?? null;
     };

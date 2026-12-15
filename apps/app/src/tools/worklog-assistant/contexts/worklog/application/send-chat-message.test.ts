@@ -481,6 +481,31 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 kind=clarify ops=0 ex=0 ms=0");
     });
 
+    it("ví dụ là phụ: kho ví dụ hỏng (StorageError corrupt) → examples [], lượt vẫn chạy và lưu hai tin", async () => {
+      const id = examples.add(MAI, content(1), null);
+      db.raw.prepare("UPDATE worklog_edit_example SET ai_entry = 'không phải json' WHERE id = ?").run(id);
+      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      const r = await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
+      expect(r.ok).toBe(true);
+      expect(sentExamples()).toEqual([]);
+      expect(messageCount()).toBe(2);
+      expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=clarify ops=0 ex=0 ms=0"]);
+    });
+
+    it("ví dụ là phụ: đọc phiên bản bộ rule ném lỗi → ví dụ của phiên bản đó không dùng, ví dụ phiên bản đang dùng vẫn gửi; lượt vẫn chạy", async () => {
+      examples.add(MAI, content(1, { ruleVersion: 1 }), null);
+      examples.add(MAI, content(2), null);
+      versionOf = () => {
+        throw new Error("corrupt");
+      };
+      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      const r = await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
+      expect(r.ok).toBe(true);
+      expect(sentExamples().map((e) => e.message)).toEqual(["câu 2"]);
+      expect(versionReads).toEqual(["7:3:1"]);
+      expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=clarify ops=0 ex=1 ms=0"]);
+    });
+
     it("tối đa 10 ví dụ mới nhất", async () => {
       for (let i = 1; i <= 13; i += 1) examples.add(MAI, content(i), null);
       ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });

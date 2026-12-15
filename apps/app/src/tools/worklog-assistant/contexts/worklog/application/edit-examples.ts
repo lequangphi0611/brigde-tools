@@ -55,21 +55,29 @@ function dtoOf(e: EditExample, usable: boolean): EditExampleDto {
 
 /**
  * Ví dụ sửa của một bộ rule của chính người gọi (099 D-7, `GET /edit-examples?ruleSetId=`): mới → cũ; `usable` so ánh xạ của phiên bản
- * ví dụ với **phiên bản mới nhất** của bộ (mỗi phiên bản đọc một lần). Bộ không có, của người khác hoặc đã xoá →
- * `not_found`. Chỉ đọc, không log.
+ * ví dụ với **phiên bản mới nhất** của bộ (mỗi phiên bản đọc một lần; đọc phiên bản lỗi → `usable: false`). Ví dụ không đọc được (JSON
+ * hỏng) bị bỏ khỏi danh sách để các ví dụ còn lại vẫn xem và xoá được. Bộ không có, của người khác hoặc đã xoá → `not_found`. Chỉ đọc, không log.
  */
 export class ListEditExamples {
-  constructor(private readonly deps: { readonly examples: Pick<EditExampleRepository, "listForRuleSet">; readonly ruleVersions: RuleSetVersionReader; readonly unitOfWork: UnitOfWork }) {}
+  constructor(private readonly deps: { readonly examples: Pick<EditExampleRepository, "listReadableForRuleSet">; readonly ruleVersions: RuleSetVersionReader; readonly unitOfWork: UnitOfWork }) {}
 
   forRuleSet(userId: number, ruleSetId: number): ListEditExamplesResult {
     const read = this.deps.ruleVersions.latest(userId, ruleSetId);
     if (!read.found) return { ok: false, error: "not_found" };
     const latest = read.ruleSet;
-    const saved = this.deps.unitOfWork.run(() => this.deps.examples.listForRuleSet(userId, ruleSetId));
+    const saved = this.deps.unitOfWork.run(() => this.deps.examples.listReadableForRuleSet(userId, ruleSetId));
     const rowsByVersion = new Map<number, readonly DraftRuleRow[] | null>(latest === null ? [] : [[latest.version, latest.rows]]);
     const usable = (version: number): boolean => {
       if (latest === null) return false;
-      if (!rowsByVersion.has(version)) rowsByVersion.set(version, this.deps.ruleVersions.of(userId, ruleSetId, version)?.rows ?? null);
+      if (!rowsByVersion.has(version)) {
+        let rows: readonly DraftRuleRow[] | null;
+        try {
+          rows = this.deps.ruleVersions.of(userId, ruleSetId, version)?.rows ?? null;
+        } catch {
+          rows = null;
+        }
+        rowsByVersion.set(version, rows);
+      }
       const rows = rowsByVersion.get(version) ?? null;
       return rows !== null && ruleMappingsCompatible(rows, latest.rows);
     };

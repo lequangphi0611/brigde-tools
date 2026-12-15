@@ -13,6 +13,11 @@ export interface EditExampleRepository {
   add(ownerUserId: number, example: EditExampleContent, loggedEntryId: number | null): number;
   /** Ví dụ của người này thuộc bộ `ruleSetId`, mới → cũ (`createdAt` giảm dần, rồi `id` giảm dần). */
   listForRuleSet(ownerUserId: number, ruleSetId: number): EditExample[];
+  /**
+   * Như `listForRuleSet` nhưng **bỏ qua** ví dụ không đọc được (JSON hỏng), không ném `StorageError("corrupt")`: một bản ghi hỏng không
+   * che các ví dụ còn lại trên trang rule (xem, xoá). Lỗi khác vẫn ném.
+   */
+  listReadableForRuleSet(ownerUserId: number, ruleSetId: number): EditExample[];
   /** Xoá ví dụ `id` của chính người này; không có hoặc của người khác → `false`, không đổi gì. */
   delete(ownerUserId: number, id: number): boolean;
   /** Chỉ test: số ví dụ của người này (mọi bộ). */

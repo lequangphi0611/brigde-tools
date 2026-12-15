@@ -39,6 +39,7 @@ export function examplesBlockStateOf(q: { readonly data: EditExamplesDto | undef
 export function exampleCellText(field: EditExampleField, v: ExampleFieldsDto): string | null {
   if (field === "durationMinutes") return v.durationMinutes === null ? null : formatWorklogDuration(v.durationMinutes * 60);
   const raw = v[field];
+  // `description` không bao giờ `null` (kiểu `string`) nhưng có thể là "" (dòng nháp chưa viết mô tả): vẽ như ô trống, không vẽ ô rỗng.
   return raw === null || raw === "" ? null : raw;
 }
 
@@ -54,12 +55,18 @@ export function worklogDayText(date: string): string {
   return `${d}/${m}/${y}`;
 }
 
-/** Đích focus sau khi xoá ví dụ `deletedId` (danh sách trước khi xoá): nút Xoá của thẻ kế tiếp (dưới), hết thì thẻ trên, hết thẻ thì h2. */
-export function focusAfterDelete(ids: readonly number[], deletedId: number): { readonly kind: "delete"; readonly id: number } | { readonly kind: "heading" } {
+/**
+ * Đích focus sau khi xoá ví dụ `deletedId` (danh sách trước khi xoá): nút Xoá của thẻ kế tiếp (dưới), hết thì thẻ trên, hết thẻ thì h2.
+ * Bỏ qua thẻ đang chờ xoá (`pending`: nút bị vô hiệu, không nhận focus).
+ */
+export function focusAfterDelete(
+  ids: readonly number[],
+  deletedId: number,
+  pending: ReadonlySet<number> = new Set(),
+): { readonly kind: "delete"; readonly id: number } | { readonly kind: "heading" } {
+  const usable = (id: number): boolean => id !== deletedId && !pending.has(id);
   const i = ids.indexOf(deletedId);
-  const rest = ids.filter((id) => id !== deletedId);
-  if (rest.length === 0) return { kind: "heading" };
-  const next = i < 0 ? rest[0] : (ids[i + 1] ?? ids[i - 1]);
+  const next = i < 0 ? ids.find(usable) : (ids.slice(i + 1).find(usable) ?? ids.slice(0, i).reverse().find(usable));
   return next === undefined ? { kind: "heading" } : { kind: "delete", id: next };
 }
 

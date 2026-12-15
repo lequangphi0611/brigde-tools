@@ -82,10 +82,25 @@ export class SqliteEditExampleRepository implements EditExampleRepository {
   }
 
   listForRuleSet(ownerUserId: number, ruleSetId: number): EditExample[] {
-    const rows = this.db.raw
+    return this.rowsOf(ownerUserId, ruleSetId).map(exampleOf);
+  }
+
+  listReadableForRuleSet(ownerUserId: number, ruleSetId: number): EditExample[] {
+    const out: EditExample[] = [];
+    for (const row of this.rowsOf(ownerUserId, ruleSetId)) {
+      try {
+        out.push(exampleOf(row));
+      } catch (error) {
+        if (!(error instanceof StorageError)) throw error;
+      }
+    }
+    return out;
+  }
+
+  private rowsOf(ownerUserId: number, ruleSetId: number): Row[] {
+    return this.db.raw
       .prepare("SELECT * FROM worklog_edit_example WHERE owner_user_id = ? AND rule_set_id = ? ORDER BY created_at DESC, id DESC")
       .all(ownerUserId, ruleSetId) as unknown as Row[];
-    return rows.map(exampleOf);
   }
 
   delete(ownerUserId: number, id: number): boolean {
