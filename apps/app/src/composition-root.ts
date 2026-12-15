@@ -591,7 +591,7 @@ function wireWorklogAssistant(w: {
     getChat: new GetChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock, ai: w.draftAi, rules: activeRuleSet }),
     startNewChat: new StartNewChat({ chats, unitOfWork: w.unitOfWork, clock: w.clock }),
     sendChatMessage: new SendChatMessage({
-      drafts, chats, rules: activeRuleSet, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, batchGate: logBatchGate,
+      drafts, chats, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, ai: w.draftAi, worklogs: readMyWorklogs, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log, batchGate: logBatchGate,
       // 101: câu hỏi trong chat đọc Jira qua ReadMyWorklogs.range, ngày nghỉ và bộ rule đang dùng của chính người hỏi.
       answerQuestion: new AnswerQuestion({ rules: activeRuleSet, worklogs: readMyWorklogs, dayOffs, clock: w.clock }),
     }),

@@ -171,6 +171,8 @@ function build(cipher?: SecretCipher) {
         drafts,
         chats,
         rules: noRules,
+        examples: editExamples,
+        ruleVersions,
         ai,
         worklogs: readMyWorklogs,
         answerQuestion: new AnswerQuestion({ rules: noRules, worklogs: readMyWorklogs, dayOffs, clock: fx.clock }),
@@ -1417,7 +1419,7 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(JSON.stringify(day)).not.toContain("aiOrigin");
     expect(Object.keys((day as { entries: object[] }).entries[0] ?? {}).sort()).toEqual(["date", "description", "durationMinutes", "fromAi", "id", "logTicket", "ticketSource", "workRef"]);
     expect(((await (await call("GET", "/chat")).json()) as { messages: unknown[] }).messages).toHaveLength(2);
-    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual(["[worklog-ai] TURN user=42 kind=operations ops=1 ms=0"]);
+    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual(["[worklog-ai] TURN user=42 kind=operations ops=1 ex=0 ms=0"]);
   });
 
   it("101 AC-11: tin câu hỏi có answer (type, status, reason, link, range, logged), chữ của code, không chữ AI; tin kiểu 095 không có answer", async () => {
@@ -1449,9 +1451,9 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(chat).not.toContain("aiOrigin");
     expect(JSON.parse(chat).messages[1]).toEqual(ai1);
     expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual([
-      "[worklog-ai] TURN user=42 kind=question q=worklogs status=jira_unavailable ms=0",
-      "[worklog-ai] TURN user=42 kind=question q=rule status=no_rule_set ms=0",
-      "[worklog-ai] TURN user=42 kind=off_topic ops=0 ms=0",
+      "[worklog-ai] TURN user=42 kind=question q=worklogs status=jira_unavailable ex=0 ms=0",
+      "[worklog-ai] TURN user=42 kind=question q=rule status=no_rule_set ex=0 ms=0",
+      "[worklog-ai] TURN user=42 kind=off_topic ops=0 ex=0 ms=0",
     ]);
     expect(jira.stats().worklogReads).toBe(0);
   });

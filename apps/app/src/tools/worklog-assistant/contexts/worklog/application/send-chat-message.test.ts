@@ -8,6 +8,8 @@ import type { VnDate } from "../domain/vn-date.ts";
 import type { DraftEntryWrite, DraftRuleSet } from "../domain/worklog-draft.ts";
 import { SqliteChatRepository } from "../infrastructure/sqlite-chat-repository.ts";
 import { SqliteDraftRepository } from "../infrastructure/sqlite-draft-repository.ts";
+import { SqliteEditExampleRepository } from "../infrastructure/sqlite-edit-example-repository.ts";
+import type { EditExampleContent } from "../domain/edit-example.ts";
 import type { DraftAiCall, DraftAiRequest, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
 import { AnswerQuestion } from "./answer-question.ts";
 import type { ReadMyWorklogDayResult, ReadMyWorklogsResult } from "./read-my-worklogs.ts";
@@ -56,6 +58,9 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
   let rules: DraftRuleSet | null;
   let logs: string[];
   let rangeCalls: Array<{ userId: number; from: string; to: string }>;
+  let examples: SqliteEditExampleRepository;
+  let versionOf: (u: number, id: number, v: number) => DraftRuleSet | null;
+  let versionReads: string[];
   let range: (signal?: AbortSignal) => Promise<ReadMyWorklogsResult>;
   let useCase: SendChatMessage;
   let gate: LogBatchGate;
@@ -66,6 +71,9 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     clock.set("2026-12-11T03:00:00Z"); // 10:00 giờ VN, thứ Sáu 11/12/2026
     drafts = new SqliteDraftRepository(db);
     chats = new SqliteChatRepository(db);
+    examples = new SqliteEditExampleRepository(db);
+    versionOf = (_u, id, v) => (id === RULES.ruleSetId ? { ...RULES, version: v } : null);
+    versionReads = [];
     ai = new FakeAi();
     jiraCalls = 0;
     jira = (date) => ({
@@ -106,6 +114,13 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       drafts,
       chats,
       rules: rulesReader,
+      examples,
+      ruleVersions: {
+        of: (u, id, v) => {
+          versionReads.push(`${u}:${id}:${v}`);
+          return versionOf(u, id, v);
+        },
+      },
       ai,
       worklogs: {
         day: async (_u, date) => {
@@ -145,7 +160,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       totals: [{ date: "2026-12-11", draftMinutes: 90, loggedSeconds: 3600 }],
     });
     expect(JSON.stringify(r)).not.toContain("aiOrigin");
-    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=operations ops=1 ms=0"]);
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=operations ops=1 ex=0 ms=0"]);
     expect(messageCount()).toBe(2);
   });
 
@@ -194,7 +209,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(r.messages[1]).toMatchObject({ text: FIXED_AI_REPLIES.off_topic, kind: "off_topic", focusDate: null });
     expect(r.messages[1].table).toBeUndefined();
     expect(r).toMatchObject({ focusDate: null, changedDates: [] });
-    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=off_topic ops=0 ms=0"]);
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=off_topic ops=0 ex=0 ms=0"]);
   });
 
   const question = (type: string, over: Record<string, unknown> = {}, message = "Bạn đã log 99h") => ({
@@ -219,7 +234,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(drafts.entriesOfDates(MAI, [TODAY]).map((e) => e.description)).toEqual(["giữ"]);
     const stored = chats.messagesOf(chats.openThread(MAI)?.id ?? 0);
     expect(stored.map((m) => m.payload)).toEqual([null, { kind: "question", focusDate: null, table: null, answer: assistant.answer }]);
-    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=question q=worklogs status=answered ms=0"]);
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=question q=worklogs status=answered ex=0 ms=0"]);
     expect(logs.join()).not.toMatch(/2026|SM-|Sao Mai|99h|tuần/);
   });
 
@@ -265,7 +280,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       if (!r.ok) throw new Error(JSON.stringify(r));
       expect(r.messages[1].answer).toEqual({ type: "worklogs", status: "jira_unavailable", reason, link, range: { from: "2026-12-07", to: TODAY }, logged: null });
     }
-    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 kind=question q=worklogs status=jira_unavailable ms=0");
+    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 kind=question q=worklogs status=jira_unavailable ex=0 ms=0");
   });
 
   it("101 AC-10: signal huỷ khi đang đọc Jira cho câu trả lời → ai_failed aborted, không lưu gì", async () => {
@@ -416,5 +431,61 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(JSON.parse(ai.requests[1]?.content ?? "{}").recentMessages).toEqual([]);
     expect(messageCount()).toBe(2);
     expect(drafts.entriesOfDates(MAI, [TODAY]).map((e) => e.description)).toEqual(["giữ"]);
+  });
+
+  describe("099 few-shot (D-6, AC-10)", () => {
+    const content = (i: number, over: Partial<EditExampleContent> = {}): EditExampleContent => ({
+      ruleSetId: 3,
+      ruleVersion: 2,
+      userText: `câu ${i}`,
+      aiEntry: { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: `ai ${i}` },
+      logged: { date: TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: `log ${i}` },
+      createdAt: new Date(Date.UTC(2026, 11, 10, 0, 0, i)).toISOString(),
+      ...over,
+    });
+    const sentExamples = () => (JSON.parse(ai.requests.at(-1)!.content) as { examples: Array<{ message: string }> }).examples;
+
+    it("chỉ ví dụ của chính userId, cùng bộ đang dùng, ánh xạ tương thích; gửi cũ → mới; mỗi phiên bản đọc một lần; dòng TURN có ex=<n>", async () => {
+      examples.add(MAI, content(1, { ruleVersion: 1 }), null);
+      examples.add(MAI, content(2, { ruleVersion: 1 }), null);
+      examples.add(MAI, content(3), null); // phiên bản đang dùng: không đọc lại
+      examples.add(MAI, content(4, { ruleVersion: 5 }), null); // không tương thích
+      examples.add(MAI, content(5, { ruleSetId: 9 }), null); // bộ khác
+      examples.add(AN, content(6), null); // người khác
+      versionOf = (_u, id, v) => (v === 5 ? { ...RULES, version: 5, rows: [{ ...RULES.rows[0]!, defaultLogTicket: "SM-9" }] } : id === 3 ? { ...RULES, version: v } : null);
+      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      const r = await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
+      expect(r.ok).toBe(true);
+      expect(sentExamples().map((e) => e.message)).toEqual(["câu 1", "câu 2", "câu 3"]);
+      expect(sentExamples()[0]).toEqual({
+        message: "câu 1",
+        aiDraft: { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "ai 1" },
+        logged: { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "log 1" },
+      });
+      expect(versionReads.sort()).toEqual(["7:3:1", "7:3:5"]);
+      expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=clarify ops=0 ex=3 ms=0"]);
+    });
+
+    it("bộ đang dùng null → examples [] không đọc kho; phiên bản không đọc được → không dùng", async () => {
+      examples.add(MAI, content(1, { ruleVersion: 1 }), null);
+      rules = null;
+      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
+      expect(sentExamples()).toEqual([]);
+      expect(versionReads).toEqual([]);
+      rules = RULES;
+      versionOf = () => null;
+      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
+      expect(sentExamples()).toEqual([]);
+      expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 kind=clarify ops=0 ex=0 ms=0");
+    });
+
+    it("tối đa 10 ví dụ mới nhất", async () => {
+      for (let i = 1; i <= 13; i += 1) examples.add(MAI, content(i), null);
+      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
+      expect(sentExamples().map((e) => e.message)).toEqual(Array.from({ length: 10 }, (_, i) => `câu ${i + 4}`));
+    });
   });
 });

@@ -105,7 +105,7 @@ describe("095 nhánh thật: một AnthropicApiProvider { 60 giây, 4096 token }
       expect(api.sent[0]?.headers.get("x-api-key")).toBe(TOKEN);
       expect(api.sent[0]?.body.model).toBe("claude-mai");
       const aiLines = lines.filter((l) => l.startsWith("[worklog-ai] "));
-      expect(aiLines).toEqual([expect.stringMatching(/^\[worklog-ai\] TURN user=7 failed=key_not_set ms=\d+$/), expect.stringMatching(/^\[worklog-ai\] TURN user=7 kind=clarify ops=0 ms=\d+$/)]);
+      expect(aiLines).toEqual([expect.stringMatching(/^\[worklog-ai\] TURN user=7 failed=key_not_set ms=\d+$/), expect.stringMatching(/^\[worklog-ai\] TURN user=7 kind=clarify ops=0 ex=0 ms=\d+$/)]);
       expect(lines.join("\n")).not.toMatch(/sk-mai|0123456789abcdef|sửa form|claude-mai/);
     } finally {
       deps.storage.close();

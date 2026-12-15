@@ -518,8 +518,8 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
       [
         "`[worklog-ai] TURN user=<v> failed=<v> ms=<v>`",
         "`[worklog-ai] TURN user=<v> failed=error ms=<v>`",
-        "`[worklog-ai] TURN user=<v> kind=<v> ops=<v> ms=<v>`",
-        "`[worklog-ai] TURN user=<v> kind=question q=<v> status=<v> ms=<v>`",
+        "`[worklog-ai] TURN user=<v> kind=<v> ops=<v> ex=<v> ms=<v>`",
+        "`[worklog-ai] TURN user=<v> kind=question q=<v> status=<v> ex=<v> ms=<v>`",
       ].sort(),
     );
   });

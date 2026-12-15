@@ -5,22 +5,29 @@ import { chatTableOf, parseChatText, MAX_CHAT_MESSAGE_LENGTH, type AssistantPayl
 import { DRAFT_AI_OUTPUT_SCHEMA, displayTextOf, parseDraftAiOutput, type DraftAiOutput } from "../domain/draft-ai-output.ts";
 import { applyDraftOperations, type ApplyDraftSuccess, type DraftOperation } from "../domain/draft-operation.ts";
 import { draftPromptOf, promptUserTexts, promptWindowStart, type PromptLogged } from "../domain/draft-prompt.ts";
+import { examplesForPrompt, ruleMappingsCompatible, type EditExample, type PromptEditExample } from "../domain/edit-example.ts";
 import { addVnDays, parseVnDate, vnDateOf, vnDaysBetween, type VnDate } from "../domain/vn-date.ts";
-import { DRAFT_LIMITS, ruleTicketsOf, type DraftEntry } from "../domain/worklog-draft.ts";
+import { DRAFT_LIMITS, ruleTicketsOf, type DraftEntry, type DraftRuleRow, type DraftRuleSet } from "../domain/worklog-draft.ts";
 import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
 import type { AnswerQuestion } from "./answer-question.ts";
 import type { ChatRepository } from "./chat-repository.port.ts";
 import { purgeExpiredChat } from "./chat-thread.ts";
 import type { AiCredentialReason, DraftAiFailureReason, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
+import type { EditExampleRepository } from "./edit-example-repository.port.ts";
 import type { LogBatchGate } from "./log-batch-gate.ts";
 import { chatMessageViewOf, type ChatMessageView } from "./draft-views.ts";
 import type { ReadMyWorklogs } from "./read-my-worklogs.ts";
+import type { RuleSetVersionReader } from "./rule-set-version-reader.port.ts";
 
 export interface SendChatMessageDeps {
   readonly drafts: DraftRepository;
   readonly chats: ChatRepository;
   readonly rules: ActiveRuleSetReader;
+  /** (099 D-6) Ví dụ sửa của chính người gửi, cho few-shot. */
+  readonly examples: Pick<EditExampleRepository, "listForRuleSet">;
+  /** (099 D-6) Phiên bản bộ rule của từng ví dụ, để so ánh xạ với bộ đang dùng. */
+  readonly ruleVersions: Pick<RuleSetVersionReader, "of">;
   readonly ai: DraftAssistantAi;
   /** Đã log của `boardDate` (090): lỗi nào cũng thành `logged unavailable`, lượt vẫn chạy. */
   readonly worklogs: Pick<ReadMyWorklogs, "day">;
@@ -94,6 +101,8 @@ type AppliedTurn = { readonly ok: true; readonly payload: AssistantPayload; read
 /** Bộ đếm cho dòng log của lượt: chỉ mã (101 D-6 thêm loại và trạng thái câu hỏi). */
 interface TurnCounter {
   ops: number;
+  /** (099) Số ví dụ sửa đã gửi trong prompt. */
+  examples: number;
   logCode?: string;
   question?: { readonly type: string; readonly status: string };
 }
@@ -124,7 +133,7 @@ export class SendChatMessage {
     this.busy.add(userId);
     const elapsed = this.deps.elapsedMs ?? (() => performance.now());
     const started = elapsed();
-    const counter: TurnCounter = { ops: 0 };
+    const counter: TurnCounter = { ops: 0, examples: 0 };
     let result: SendChatMessageResult;
     try {
       result = await this.turn(userId, parsed.text, boardDate, options.signal, counter);
@@ -136,10 +145,10 @@ export class SendChatMessage {
     }
     const ms = Math.round(elapsed() - started);
     if (result.ok && counter.question !== undefined) {
-      this.deps.log(`[worklog-ai] TURN user=${userId} kind=question q=${counter.question.type} status=${counter.question.status} ms=${ms}`);
+      this.deps.log(`[worklog-ai] TURN user=${userId} kind=question q=${counter.question.type} status=${counter.question.status} ex=${counter.examples} ms=${ms}`);
     } else if (result.ok) {
       const kind = result.messages[1].kind ?? "operations";
-      this.deps.log(`[worklog-ai] TURN user=${userId} kind=${kind} ops=${counter.ops} ms=${ms}`);
+      this.deps.log(`[worklog-ai] TURN user=${userId} kind=${kind} ops=${counter.ops} ex=${counter.examples} ms=${ms}`);
     } else {
       const code = counter.logCode ?? (result.error === "ai_failed" || result.error === "ai_unavailable" ? result.reason : result.error);
       this.deps.log(`[worklog-ai] TURN user=${userId} failed=${code} ms=${ms}`);
@@ -155,26 +164,29 @@ export class SendChatMessage {
     const today = vnDateOf(readAt);
     const ruleSet = this.deps.rules.current(userId);
     const windowDates = windowDatesOf(today);
-    const { drafts, versions, recent } = this.deps.unitOfWork.run(() => {
+    const { drafts, versions, recent, savedExamples } = this.deps.unitOfWork.run(() => {
       const thread = this.deps.chats.openThread(userId);
       return {
         drafts: this.deps.drafts.entriesBetween(userId, windowDates[0] ?? today, today),
         versions: this.deps.drafts.versionsOf(userId, windowDates),
         recent: thread === null ? [] : this.deps.chats.recentMessagesOf(thread.id, 6),
+        savedExamples: ruleSet === null ? [] : this.deps.examples.listForRuleSet(userId, ruleSet.ruleSetId),
       };
     });
+    const examples = this.examplesFor(userId, ruleSet, savedExamples);
     const loggedRead = await this.deps.worklogs.day(userId, boardDate, signal === undefined ? {} : { signal });
     const logged: PromptLogged = loggedRead.ok
       ? { date: boardDate, worklogs: loggedRead.day.worklogs.map((w) => ({ issueKey: w.issueKey, summary: w.issueSummary, minutes: Math.round(w.timeSpentSeconds / 60) })) }
       : { date: boardDate, unavailable: true };
     const boardLoggedSeconds = loggedRead.ok ? loggedRead.day.totalSeconds : null;
     const recentMessages = recent.map((m) => ({ role: m.role, text: m.text }));
-    const prompt = draftPromptOf({ now: readAt, boardDate, ruleSet, drafts, logged, recentMessages, message: text });
+    const prompt = draftPromptOf({ now: readAt, boardDate, ruleSet, examples, drafts, logged, recentMessages, message: text });
     if (!prompt.ok) {
       // Riêng nháp ngày của bảng đã quá trần prompt: không gọi AI; người dùng thấy lỗi `ai_failed failed` có sẵn, dòng log ghi mã riêng.
       counter.logCode = prompt.error;
       return { ok: false, error: "ai_failed", reason: "failed" };
     }
+    counter.examples = examples.length;
 
     const call = await this.deps.ai.draft(userId, { systemPrompt: prompt.systemPrompt, content: prompt.content, outputSchema: DRAFT_AI_OUTPUT_SCHEMA }, signal === undefined ? {} : { signal });
     if (!call.ok) return isCredentialReason(call.reason) ? { ok: false, error: "ai_unavailable", reason: call.reason } : { ok: false, error: "ai_failed", reason: call.reason };
@@ -212,6 +224,26 @@ export class SendChatMessage {
     if (!applied.ok) return applied;
     if (applied.views === undefined) throw new Error("lượt thành công phải có hai tin");
     return { ok: true, messages: applied.views, focusDate: applied.payload.focusDate, changedDates: applied.changedDates };
+  }
+
+  /**
+   * (099 D-6) Ví dụ sửa gửi kèm: chỉ của chính người gửi, cùng bộ đang dùng (đã lọc khi đọc), ánh xạ của phiên bản ví dụ tương thích với bộ
+   * đang dùng (mỗi phiên bản đọc một lần mỗi lượt; không đọc được → không dùng), rồi `examplesForPrompt`.
+   */
+  private examplesFor(userId: number, ruleSet: DraftRuleSet | null, saved: readonly EditExample[]): PromptEditExample[] {
+    if (ruleSet === null || saved.length === 0) return [];
+    const rowsByVersion = new Map<number, readonly DraftRuleRow[] | null>();
+    const rowsOf = (version: number): readonly DraftRuleRow[] | null => {
+      if (!rowsByVersion.has(version)) {
+        const read = version === ruleSet.version ? ruleSet : this.deps.ruleVersions.of(userId, ruleSet.ruleSetId, version);
+        rowsByVersion.set(version, read?.rows ?? null);
+      }
+      return rowsByVersion.get(version) ?? null;
+    };
+    return examplesForPrompt(saved, (ex) => {
+      const rows = rowsOf(ex.ruleVersion);
+      return rows !== null && ruleMappingsCompatible(rows, ruleSet.rows);
+    });
   }
 
   /** Bước 6 cho `kind = operations`; chạy trong `UnitOfWork.run` của bên gọi. */
