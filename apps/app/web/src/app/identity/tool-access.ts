@@ -24,11 +24,9 @@ export function visibleNavItems(tool: ToolDefinition, session: SessionDto | null
   return tool.nav.filter((item) => item.adminOnly !== true);
 }
 
-/** Chuông của tool hiển thị đầu tiên có chuông (031): member không thấy chuông `adminOnly`; chưa biết phiên → giữ (fail open, server vẫn chặn). */
+/** Chuông của tool hiển thị đầu tiên có chuông (103: mọi người thấy tool, admin hay member); chưa biết phiên → giữ (fail open, server vẫn chặn). */
 export function visibleBell(tools: readonly ToolDefinition[], session: SessionDto | null | undefined): ToolBell | null {
-  const bell = tools.find((t) => t.bell !== undefined)?.bell ?? null;
-  if (bell?.adminOnly === true && session?.state === "authenticated" && session.user.role !== "admin") return null;
-  return bell;
+  return visibleTools(tools, session).find((t) => t.bell !== undefined)?.bell ?? null;
 }
 
 /** Route chỉ admin: member → `"admin_only"`; admin hoặc chưa biết phiên → null (server vẫn chặn). */

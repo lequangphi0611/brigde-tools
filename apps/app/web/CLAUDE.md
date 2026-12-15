@@ -21,7 +21,7 @@ src/
     NotFoundPage.tsx
     NoAccessPage.tsx      # trang "chưa được cấp quyền" (030), vẽ bởi defaultErrorComponent khi ToolAccessDenied
   tools/<tool-id>/
-    tool.ts               # ToolDefinition: id, name, icon, nav, system? (030), bell? (`ToolBell.adminOnly?`: chuông chỉ admin, 031; shell lọc qua `visibleBell` ở `app/identity/tool-access.ts`), sidebarHeader? (ô đầu sidebar, 048), landing? (trang mặc định của `/` khi khác mục nav đầu tiên, 090), banner? (component shell đặt trên nội dung trang, ở mọi trang có sidebar, cho người thấy tool; trả `null` thì không thêm DOM nào; lọc qua `bannerTools` ở `app/identity/tool-access.ts`, 092)
+    tool.ts               # ToolDefinition: id, name, icon, nav, system? (030), bell? (chuông của tool hiển thị đầu tiên có chuông, mọi người thấy tool đều có (103 bỏ `adminOnly` của 031); shell chọn qua `visibleBell` ở `app/identity/tool-access.ts`), sidebarHeader? (ô đầu sidebar, 048), landing? (trang mặc định của `/` khi khác mục nav đầu tiên, 090), banner? (component shell đặt trên nội dung trang, ở mọi trang có sidebar, cho người thấy tool; trả `null` thì không thêm DOM nào; lọc qua `bannerTools` ở `app/identity/tool-access.ts`, 092)
     routes.ts             # createRoute(... getParentRoute: () => rootRoute ...) cho từng trang của tool
     features/<feature>/
       index.ts            # public API: chỉ thứ routes.ts / feature khác cần

@@ -87,17 +87,20 @@ describe("061 AC-11 mục và guard chỉ admin", () => {
   });
 });
 
-describe("031 AC-8 visibleBell", () => {
-  const bell = { adminOnly: true as const, useBell: (() => null) as never, useMarkAllRead: (() => null) as never };
+describe("103 AC-9 visibleBell", () => {
+  const bell = { useBell: (() => null) as never, useMarkAllRead: (() => null) as never };
   const withBell: ToolDefinition = { ...translator, bell };
-  it("admin và phiên chưa biết → chuông; member → null", () => {
-    expect(visibleBell([withBell], admin)).toBe(bell);
-    expect(visibleBell([withBell], null)).toBe(bell);
-    expect(visibleBell([withBell], member)).toBeNull();
+  it("admin, member có translator và phiên chưa biết → chuông", () => {
+    expect(visibleBell([withBell, sys], admin)).toBe(bell);
+    expect(visibleBell([withBell, sys], member)).toBe(bell);
+    expect(visibleBell([withBell, sys], null)).toBe(bell);
   });
-  it("chuông không adminOnly vẫn hiện với member", () => {
-    const open = { useBell: bell.useBell, useMarkAllRead: bell.useMarkAllRead };
-    expect(visibleBell([{ ...translator, bell: open }], member)).toBe(open);
+  it("người không có translator → null", () => {
+    expect(visibleBell([withBell, sys], bare)).toBeNull();
+    expect(visibleBell([withBell, sys], sneaky)).toBeNull();
+  });
+  it("chuông của tool hiển thị đầu tiên có chuông", () => {
+    expect(visibleBell([translator, sys], admin)).toBeNull();
   });
 });
 

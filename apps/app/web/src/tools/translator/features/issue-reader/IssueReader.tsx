@@ -115,7 +115,7 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
   const label = issueLabel(issue);
   const controls = (
     <>
-      {isAdmin ? <MarkReadControl
+      <MarkReadControl
         unread={read.unread}
         pending={markRead.isPending || markUnread.isPending}
         failed={markRead.isError || markUnread.isError}
@@ -129,7 +129,7 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
           markRead.reset();
           markUnread.mutate({ issueId });
         }}
-      /> : null}
+      />
       <ViewModeSwitch mode={mode} onChange={changeMode} />
     </>
   );

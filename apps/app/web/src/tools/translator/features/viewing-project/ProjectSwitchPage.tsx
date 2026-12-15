@@ -152,7 +152,7 @@ export function ProjectSwitchPage() {
                           Đang xem
                         </span>
                       ) : null}
-                      {isAdmin && p.unreadCount > 0 ? (
+                      {p.unreadCount > 0 ? (
                         <>
                           <span className={styles.unread} data-testid="viewing-project-unread" aria-hidden="true">{p.unreadCount}</span>
                           <span className="sr-only">{`, ${p.unreadCount} issue chưa đọc`}</span>

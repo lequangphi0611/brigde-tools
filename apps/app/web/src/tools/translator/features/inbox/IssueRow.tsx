@@ -4,7 +4,6 @@ import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { issuePanelNav } from "../issue-reader/index.ts";
 import type { IssueRowDto } from "./api.ts";
-import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { RowMarkReadButton } from "./RowMarkReadButton.tsx";
 import styles from "./IssueRow.module.css";
 
@@ -22,7 +21,6 @@ interface IssueRowProps {
  * Dòng chưa đọc có chấm (kèm chữ cho trình đọc màn hình) và nút đánh dấu đã đọc ở mép phải, nằm ngoài `<a>`.
  */
 export function IssueRow({ row, now, search, panelCurrent }: IssueRowProps) {
-  const isAdmin = useIsAdmin();
   const label = row.repo !== null && row.number !== null ? `${row.repo}#${row.number}` : null;
   const titleClass = `${styles.title} ${row.unread ? "t-body-strong" : "t-body"}`;
   return (
@@ -50,7 +48,7 @@ export function IssueRow({ row, now, search, panelCurrent }: IssueRowProps) {
           <time dateTime={row.ghUpdatedAt}>{formatTime(row.ghUpdatedAt, now)}</time>
         </span>
       </Link>
-      {row.unread && isAdmin ? <RowMarkReadButton issueId={row.id} lastTranslatedAt={row.lastTranslatedAt} /> : null}
+      {row.unread ? <RowMarkReadButton issueId={row.id} lastTranslatedAt={row.lastTranslatedAt} /> : null}
     </li>
   );
 }
