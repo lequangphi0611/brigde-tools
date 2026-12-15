@@ -1,6 +1,6 @@
 # 104 — GitHub login của tôi
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (Identity & Access, trang Tài khoản, shell chuông) + translator (port `GitHubGateway.findUser`, `GET /api/unread`, dữ liệu chuông)
 - Context: **Identity & Access** (GitHub login của tài khoản, kết quả tra, port `GitHubUserDirectory`, migration `0031`); **Tracking** (adapter + fake + contract của `findUser`; `UnreadQuery`/route trả trạng thái khớp); web shell (`Bell`, trang Tài khoản) + web translator (dữ liệu chuông)
 - Cần UI: **có** (mục mới trên trang Tài khoản `/account`; một dòng trạng thái mới trong panel chuông)
@@ -55,7 +55,7 @@ Là admin hoặc member có translator, tôi muốn app biết GitHub login củ
 ### D-5. HTTP
 | Route | Mức | Thân / kết quả |
 |---|---|---|
-| `GET /api/account/github-login` | `{ tool: "app", access: "self" }` | 200 `GitHubLoginView` của **chính người gọi**; có thể tra lười (D-2) |
+| `GET /api/account/github-login` | `{ tool: "app", access: "read" }` (createApiRouter: GET ⇔ read; chỉ trả dữ liệu của người gọi) | 200 `GitHubLoginView` của **chính người gọi**; có thể tra lười (D-2) |
 | `PUT /api/account/github-login` | `{ tool: "app", access: "self" }` | thân strict `{ login: string \| null }` (`null` hoặc `""` = dùng username); 200 `GitHubLoginView` sau khi lưu + tra; `400 { error: "invalid_github_login" }` (cú pháp) / `400 { error: "invalid_input" }` (thân sai); không lưu gì khi lỗi |
 | `GET /api/unread` (translator, đã có) | read | thêm trường `github: { state: "matched", login } \| { state: "unmatched" }` cho người gọi; các trường cũ không đổi; **không lọc** gì |
 - `GitHubLoginView = { login: string /* login hiệu lực */, source: "username" | "custom", status: { state: "matched", githubLogin: string, checkedAt } | { state: "not_found", checkedAt } | { state: "unchecked", reason: string | null, checkedAt: string | null } }`. `unchecked` với `reason: null, checkedAt: null` chỉ xảy ra khi đọc không tra được (không có ở đường thường vì đọc là tra).
@@ -143,7 +143,7 @@ Scenario: AC-6 Migration 0031 (SQLite :memory:)
 
 Scenario: AC-7 Bảng route
   When dựng app và đọc bảng route /api/*
-  Then có GET /api/account/github-login và PUT /api/account/github-login, tool "app", mức self
+  Then có GET /api/account/github-login (tool "app", mức read) và PUT /api/account/github-login (tool "app", mức self)
   And mọi route khác không đổi URL, tool, mức, thứ tự (GET /api/unread vẫn read, tool translator, không adminOnly)
 
 Scenario: AC-8 HTTP
@@ -333,3 +333,6 @@ Canvas (GATE 2 duyệt 2026-12-15): https://claude.ai/artifact/X9HsTh91sN7fmFJ6b
 | 4 Implement pass 7 | 2026-12-15 | Harness: `POST /__test__/github/users`, `POST /__test__/github/user-lookup-failures`, `GET /__test__/github/user-lookups` → `{ lookups }` (`/reset` qua `FakeGitHub.reset`) + test route |
 | 4 Implement pass 8 | 2026-12-15 | Web (AC-9): `BellData.status` + `BellStatus` trong `Bell` sau `.head` (testid `bell-github-status` `data-state`, `bell-github-login`, `bell-github-link`); translator `bell-data.ts` điền từ `github`; client `fetchGitHubLogin`/`putGitHubLogin`; mục `AccountGitHubLogin` trên `/account` (chỉ khi `showsGitHubLogin`), copy/logic tách file thuần + test; `TextField` nhận `autoComplete="off"`; sau khi lưu `setQueryData` rồi invalidate mọi query khác (chuông cập nhật không tải lại); nhãn "Tên đăng nhập". Test: 441 file / 6277 xanh |
 | 4 Implement pass 9 | 2026-12-15 | Docs: `testing-harness.md` (3 route + khác biệt `fake-gh.mjs`/`FakeGitHub`), `operations/README.md` (hai dòng `[auth]`), translator README (dòng trạng thái chuông), UL/`identity-access.md`/`tracking.md`/`context-map.md` bỏ "draft" của 104 (identity-access ghi GET `read`), ADR-0010 mục bổ sung `findUser`, ADR-0049 → Accepted + Hệ quả đã thực hiện, `docs/spikes/diagnose.md` mục "Kiểm GitHub login (104)" (AC-17). `pnpm typecheck` + `pnpm test` xanh; `pnpm e2e:lock:check` chỉ báo `108-inbox-day-groups.spec.ts` mới chưa khoá (của agent 108), 104 khớp bản khoá |
+| 6 Verify | 2026-12-15 | CI trên 68415dc: 6 e2e 104 xanh; unit 6277 xanh; lock OK. Chỉ 12 e2e 108 đỏ (đúng dự kiến, chưa implement) + 092 AC-9 flaky có từ trước |
+| 5 Review | 2026-12-15 | APPROVE, 0 blocker, 0 should-fix, 5 nit. Sửa nit 1 (D-5/AC-7 ghi GET mức `read`) và nit 2 (chú thích `api-route.ts`: GET chỉ ghi cache tra lười). Nit 3 (Kiểm tra lại chờ lần tra cùng khoá đang chạy), nit 4 (`inFlight` không xoá khi `/reset`, xem đầu tiên nếu e2e flaky quanh `gitHubUserLookups`), nit 5 (thứ tự dòng trạng thái chuông chỉ do e2e AC-10 khoá, repo web không có test DOM): chấp nhận, ghi ở đây |
+| 7 Đóng | 2026-12-15 | Spec done, roadmap ✅, campaign ✅ |
