@@ -255,10 +255,31 @@ Scenario: AC-17 Bảng kiểm Windows (thủ công, không chặn merge)
 - ADR cần viết: **ADR-0049** (nháp, Proposed) `docs/architecture/adr/0049-account-github-login.md` ("ADR cần viết" 2 của epic). Bổ sung ADR-0010 (method mới của port) khi story xong.
 
 ## UI (nếu có)
-Chờ bước design. Đầu vào cho designer:
-1. **Trang Tài khoản `/account`, mục "GitHub login"** (trong trang "Thông tin", sau mục "Thông tin" hiện có, trước "Đổi mật khẩu" hoặc sau: designer chọn; không thêm mục thanh con 073). Chỉ hiện khi người xem có translator. Nội dung: login hiệu lực, nguồn (theo username / tự đặt), trạng thái ba loại (đã khớp + login GHES trả về; không có trên GitHub; chưa kiểm được + gợi ý theo `reason`, vd GHES không phản hồi / `gh` trên máy server chưa đăng nhập: báo admin), ô sửa + Lưu, "Dùng username" (chỉ khi tự đặt), "Kiểm tra lại"; đang lưu/kiểm (tới 5 giây, nút bận); lỗi cú pháp tại ô; lỗi app. Một câu giải thích GitHub login dùng làm gì ("để chuông lọc việc liên quan tới bạn", lưu ý ở 104 chuông chưa lọc) và khác tên đăng nhập. Nhãn "Username GitHub" của dòng tên đăng nhập: Câu hỏi 7.
-2. **Panel chuông, dòng trạng thái**: hai trạng thái, vị trí sau nút "Đánh dấu tất cả đã đọc" theo DOM (dưới hàng đầu panel hoặc chân panel), có lối sang `/account`; hiện cả khi chuông rỗng; không đổi huy hiệu. Câu chưa khớp cố định "Chưa khớp GitHub, đang hiện tất cả"; câu đã khớp ở 104 không nói "đang lọc" (Phản biện 2).
-3. `data-testid` cần có (hợp đồng e2e): `account-github` (mục), `account-github-login` (login hiệu lực), `account-github-source` (`data-source="username|custom"`), `account-github-status` (`data-state="matched|not_found|unchecked"`, chứa login GHES khi matched), `account-github-input`, `account-github-save`, `account-github-use-username`, `account-github-recheck`, `account-github-error`; `bell-github-status` (`data-state="matched|unmatched"`), `bell-github-login` (chỉ khi matched), `bell-github-link` (`href` `/account`).
+Canvas (GATE 2 duyệt 2026-12-15): https://claude.ai/artifact/X9HsTh91sN7fmFJ6bsaXfH — 13 artboard: trang `/account` (matched, not_found, unchecked + gợi ý theo reason, đang kiểm, lỗi cú pháp, tự đặt, tải/lỗi tải/lỗi app), panel chuông (unmatched, matched, rỗng), theme tối, màn hẹp 390.
+
+**Trang `/account`:** section mới `account-github` (`aria-labelledby="account-github-h"`) trong trang "Thông tin", giữa "Thông tin" và "Đổi mật khẩu"; thanh con giữ hai mục. h2 "GitHub login"; hai dòng giới thiệu; `dl` "Login đang dùng" (`account-github-login` mono + `account-github-source` `data-source`) và "Trạng thái" (`account-github-status` `data-state` gồm `StatusBadge` + câu + giờ; nút secondary `account-github-recheck` "Kiểm tra lại" ngay dưới khối, ngoài form). Form: `account-github-input` (nhãn "Sửa GitHub login", điền sẵn login hiệu lực, `autoComplete=off`, `autoCapitalize=none`, `spellCheck=false`), `account-github-save` "Lưu" (submit), `account-github-use-username` "Dùng username" (chỉ khi tự đặt). Đang lưu/kiểm: section `aria-busy`, khối status mờ 0.6 giữ `data-state` cũ, mọi nút/ô vô hiệu, nút "Đang lưu…"/"Đang kiểm…", dòng `account-github-pending` (`role=status`). Lỗi: `account-github-error` `data-kind="syntax"` dưới ô (`role=alert`, focus về ô) hoặc `data-kind="app"` (`Notice` dưới hàng nút). Tải: `account-github-loading`, `account-github-load-error` + `account-github-retry`. Nhãn dòng tên đăng nhập đổi thành "Tên đăng nhập" (Câu hỏi 7). Tone: matched `ok`, not_found `warning`, unchecked `neutral`. Màn < 600px: `dl` một cột.
+
+**Panel chuông:** `<p data-testid="bell-github-status" data-state>` ngay sau `.bellhead` (sau `bell-mark-all-read` theo DOM), trước lỗi/danh sách/khối rỗng; hiện cả khi rỗng. Unmatched: "Chưa khớp GitHub, đang hiện tất cả" + link `bell-github-link` "Sửa GitHub login" (`/account`). Matched: icon check `--status-ok`, "Đã khớp GitHub: " + `bell-github-login` + link "Đổi". Unchecked hiện như unmatched.
+
+**Copy chính xác:**
+| Chỗ | Copy |
+|---|---|
+| Giới thiệu 1 | Login của bạn trên GitHub công ty, để chuông lọc ra issue liên quan tới bạn. Mặc định bằng username; sửa nếu login GitHub của bạn khác. |
+| Giới thiệu 2 (105 bỏ/đổi) | Hiện chuông chưa lọc: vẫn báo mọi issue chưa đọc. |
+| Nguồn | (theo username) · (tự đặt) |
+| matched | "Đã khớp" · "Khớp với người dùng GitHub {githubLogin}." · "Kiểm lúc {HH:mm}." |
+| not_found | "Không có trên GitHub" · "GitHub không có người dùng {login}. Kiểm lại chính tả, hoặc sửa login ở ô bên dưới." · "Kiểm lúc {HH:mm}." |
+| unchecked | "Chưa kiểm được" · câu theo reason · "Lần thử cuối lúc {HH:mm}." (bỏ khi `checkedAt` null) |
+| reason network/timeout | GitHub không phản hồi. App tự kiểm lại sau 10 phút, hoặc bấm Kiểm tra lại. |
+| reason not_authenticated | `gh` trên máy chạy app chưa đăng nhập GitHub. Báo admin. |
+| reason gh_not_found | Máy chạy app chưa cài `gh`. Báo admin. |
+| reason scope_missing | `gh` trên máy chạy app thiếu quyền đọc người dùng GitHub. Báo admin. |
+| reason khác/null | Không kiểm được lúc này. App tự kiểm lại sau 10 phút, hoặc bấm Kiểm tra lại. |
+| Gợi ý ô | Gõ đúng login trên GitHub công ty. Để trống để dùng username. |
+| Đang kiểm | Đang kiểm với GitHub, có thể mất vài giây… |
+| Lỗi cú pháp | GitHub login không hợp lệ: chỉ gồm chữ, số, `-`, `_`, tối đa 39 ký tự, không bắt đầu hay kết thúc bằng `-` hoặc `_`, không có `--`. |
+| Lỗi app | `NETWORK_ERROR` hiện có; invalid_input: "Dữ liệu gửi lên không hợp lệ." / "Tải lại trang rồi thử lại." |
+| Lỗi tải | Không tải được GitHub login. / App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại. / nút "Thử lại" |
 
 ## Ngoài phạm vi
 - Lọc chuông/Inbox theo login, "liên quan tới tôi", lý do, Quan tâm (105, 109, 106, 107).
@@ -301,3 +322,4 @@ Chờ bước design. Đầu vào cho designer:
 |---|---|---|
 | 1 Phân tích | 2026-12-15 | Analyst: spec draft, 17 AC (6 e2e mới + 9 unit + toàn bộ e2e + thủ công), Cần UI có (mục GitHub login trên `/account`, dòng trạng thái trong panel chuông), 10 câu hỏi mở có mặc định; migration `0031`; ADR-0049 nháp (Proposed); UL, `identity-access.md`, `tracking.md`, `context-map.md` cập nhật dạng draft. Không re-lock e2e đã khoá. Phụ thuộc kết quả 110 (thiết kế theo GraphQL mặc định) |
 | 1 Phân tích + GATE 1 | 2026-12-15 | Analyst: 17 AC, Cần UI có, ADR-0049 nháp. Orchestrator duyệt theo quyền uỷ campaign: mặc định cả 10 câu hỏi mở (Identity & Access; câu chuông khi khớp ở 104 là câu trung tính, 105 đổi sang "Đang lọc theo `x`"; tra lười ≤ 5 s, cache 24 h/10 phút, lưu SQLite; `user` null = không có; mục chỉ hiện với người có translator; nhãn "Tên đăng nhập" trên `/account`; trùng username → null; cho phép `_`; một story). Theo mặc định GraphQL của 110, chưa có kết quả GHES thật |
+| 2 Design + GATE 2 | 2026-12-15 | Canvas https://claude.ai/artifact/X9HsTh91sN7fmFJ6bsaXfH. Orchestrator duyệt theo quyền uỷ: nhận cả 11 chỗ làm rõ/thêm của designer (link chuông đổi chữ theo trạng thái; không thêm `data-state` checking; "Kiểm tra lại" ngoài form; ô điền sẵn; focus; tone; câu "Báo admin." chung; testid mới `account-github-pending/loading/load-error/retry`, `data-kind` trên lỗi). Không đổi AC |
