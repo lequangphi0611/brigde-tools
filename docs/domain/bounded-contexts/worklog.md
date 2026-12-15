@@ -140,4 +140,5 @@ Không có (088).
 - Invariant: bí mật của loại khác loại hiện tại không bao giờ được mở hay gửi; liên kết một-một trong cùng loại; email + API token không ra trình duyệt hay log. Không event.
 
 ## Sẽ thêm (story sau)
+- 093b (draft, spec `docs/features/093b-rule-ticket-check/spec.md`): **Kiểm ticket bộ rule** `CheckRuleTickets` (`application/check-rule-tickets.ts`, domain `rule-ticket-check.ts`): đọc một phiên bản bộ rule của chính chủ qua `RuleSetVersionReader.of`, ticket qua `ruleTicketsOf` (trùng đọc một lần, trần 50, mẫu tham chiếu không kiểm), `readIssue` tuần tự bằng credential của `JiraCredentials.forUser` (cả hai loại Jira, không nhánh theo loại), hạn tổng 30 giây; trạng thái `ok` / `not_found` / `forbidden` / `unchecked` / `skipped`; 401 → `reportUnauthorized`. Route `GET /api/worklog-assistant/rule-sets/:id/ticket-check?version=` (`read`). Không lưu kết quả; dòng `[jira] RULE_TICKET_CHECK` chỉ số đếm/mã. L17: `readIssue` trong application ở đúng hai file.
 - 095b (đề xuất): màn xem luồng chat cũ (chỉ xem).

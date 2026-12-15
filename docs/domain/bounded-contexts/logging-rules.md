@@ -4,7 +4,7 @@ Vị trí: `apps/app/src/tools/worklog-assistant/contexts/logging-rules/{domain,
 
 Mục đích (cả lộ trình): bộ rule log work của từng người: bảng ánh xạ dự án, mẫu tham chiếu (093), instruction văn xuôi, nhiều bộ, bộ đang dùng (094), Cải thiện bằng AI (098), share/copy (100); mỗi lần lưu có thay đổi là một phiên bản bất biến; context khác đọc **bản chụp** theo ID + phiên bản.
 
-Phụ thuộc: không import context Worklog, `tools/translator`, `contexts/` gốc, `@app/ai-core`. Người dùng hiện tại nhận từ HTTP (`actorOf`). Kiểm mã ticket qua `JiraGateway` của tool (093b, chưa có ở 093).
+Phụ thuộc: không import context Worklog, `tools/translator`, `contexts/` gốc, `@app/ai-core`. Người dùng hiện tại nhận từ HTTP (`actorOf`). Không gọi Jira (093b, draft: kiểm mã ticket của bộ rule đặt ở Worklog, đọc phiên bản qua `RuleSetVersionReader`; Logging Rules không dùng `JiraGateway`).
 
 ## Model (093, spec `docs/features/093-logging-rules-mapping/spec.md`)
 - `RuleSet` (gốc): `{ id, ownerUserId, createdAt }` ở 093 (mỗi người tối đa một bộ, tạo ngầm ở lần lưu đầu, không tên); 094 thêm `name`, `active`, `deletedAt` và cho nhiều bộ (mục 094 dưới).
@@ -49,5 +49,5 @@ Không có (093, 094).
 - **Code:** domain `rule-set-share.ts` (`shareDecision`: share lần đầu / không đổi / ghi lại; `shareOutdated`: phiên bản hiện hành khác hoặc tên bộ khác tên ghim; `sharedRuleSetOf`, `sharedRuleSetSummaryOf` (một hàm dựng cho `preview` của chủ và cho người xem); `copiedContentOf`); application `share-rule-set.ts` (`GetRuleSetShare`, `ShareRuleSet` gửi `version` đã xem → `version_conflict { current }`, `UnshareRuleSet` idempotent), `shared-rule-sets.ts` (`ListSharedRuleSets`, `GetSharedRuleSet`, `CopySharedRuleSet`: thứ tự lỗi `invalid_name` → `not_found` → `share_changed` → `too_many_rule_sets` → `duplicate_name` → `shared_content_invalid`); port `share-owner-directory.port.ts` (`eligibleOwners(userIds) → Map<userId, username>`), adapter `shareOwnerDirectoryOf` ở `composition-root.ts` (tài khoản không khoá + `decideRouteAccess` đọc tool `worklog-assistant` = `allow`). L17: `ShareOwnerDirectory` chỉ khai ở port, không ai `implements` trong code, Logging Rules không import Identity.
 
 ## Sẽ thêm (story sau)
-- 093b: kiểm mã ticket qua Jira khi lưu (cảnh báo, không chặn), phương thức mới của `JiraGateway`.
+- 093b (draft, spec `docs/features/093b-rule-ticket-check/spec.md`): kiểm mã ticket của bộ rule qua Jira sau khi lưu (cảnh báo, không chặn lưu, không lưu kết quả). Đề xuất đặt ở **Worklog** (`CheckRuleTickets`), không đổi context này, không phương thức cổng mới.
 - 095: người đọc đầu tiên: port `ActiveRuleSetReader` của Worklog, adapter bọc `ReadRuleSetSnapshot.current` ở composition root; dòng nháp do AI tạo lưu `(ruleSetId, version)` trong `aiOrigin`. 096: code khớp mẫu tham chiếu.

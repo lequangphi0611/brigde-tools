@@ -76,3 +76,8 @@ Spec `docs/features/094-rule-sets-instruction/spec.md` (D-2…D-7).
 - DTO người xem chỉ có `id, name, ownerName, version, sharedAt, projectCount` (+ `rows`, `instruction` ở chi tiết); không `userId`, email, `savedAt`, `active`, ví dụ sửa, nháp, worklog, thông tin Jira.
 - Web: chi tiết bộ được share `["worklog-assistant","shared-rule-sets",id]` không tự tải lại (focus, mạng, mount) để "Copy" gửi đúng phiên bản đang hiện; hộp xem trước của chủ luôn tải lại `GET …/share` khi mở. Commit web làm trang mới (`features/shared-rules`, route) trước khối Share trên trang bộ rule (link ở thanh trên cần route đã có để typecheck), ngược thứ tự bước 5/6 của spec.
 - e2e 100 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
+
+## Bổ sung 093b (Proposed, 2026-12-15; spec `docs/features/093b-rule-ticket-check/spec.md`)
+- **Thay câu ở mục Quyết định** "Logging Rules dùng `JiraGateway` của tool chỉ khi cần kiểm ticket (093b)": Logging Rules **không** dùng `JiraGateway` (luật L17 của 093 giữ nguyên). Kiểm mã ticket của bộ rule là use case của **Worklog** (`CheckRuleTickets`): đọc đúng một phiên bản của bộ của chính chủ qua port có sẵn `RuleSetVersionReader.of` (099), ticket qua `ruleTicketsOf`, đọc Jira qua `JiraGateway.readIssue` với credential từ `JiraCredentials.forUser` (cả Server/DC và Cloud, ADR-0047).
+- Lý do: thông tin đăng nhập Jira, loại Jira và luật 401 (`reportUnauthorized`) thuộc Worklog; đặt ở Logging Rules phải thêm một port bắc qua Worklog ở composition root và nhân đôi luật hạn giờ/401 của 096.
+- Kiểm chạy sau khi lưu, ở route chỉ đọc riêng; lưu (`SaveRuleSet`, `PUT /rules`) không đổi và không phụ thuộc Jira. Kết quả không lưu.
