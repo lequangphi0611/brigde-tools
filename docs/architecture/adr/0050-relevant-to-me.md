@@ -1,0 +1,44 @@
+# ADR-0050: "Liên quan tới tôi": assignees ở pha quét, "vừa được assign" trong dấu đọc, Quan tâm tính lúc đọc
+
+- Trạng thái: Proposed (story 105, chờ GATE 1)
+- Ngày: 2026-12-15
+- Liên quan: story 105 (spec `docs/features/105-relevant-to-me-bell/spec.md`), epic `docs/product/epics/relevant-inbox.md` (Nhật ký quyết định 2026-12-15 (1), GATE 3 (1), (2), (4); Phản biện 2, 3, 6, 7; "ADR cần viết" 3, phần của 105), spike 110 (`docs/features/110-ghes-assignee-spike/spec.md`, kết quả `docs/spikes/ghes-assignee-login.md`, **chưa có**), ADR-0010 (port `GitHubGateway` hai pha), ADR-0011 (event trong transaction), ADR-0022 (thẻ issue từ lần quét, bảng riêng), ADR-0048 (read state theo người xem), ADR-0049 (GitHub login của tài khoản)
+
+## Bối cảnh
+- User chốt: **liên quan tới tôi = đang assign cho tôi HOẶC đang Quan tâm**; mention `@tôi` và comment của tôi chỉ là **nguồn tự bật Quan tâm** (nút tay ở 106); **vừa được assign → chưa đọc với người đó**, kể cả không có bản dịch mới; chưa khớp GitHub thì không lọc.
+- Lần quét board (ADR-0010) hôm nay không có assignees; pha chi tiết có `assignees(first: 20)` nhưng chỉ chạy khi `Issue.updatedAt` mới hơn mốc. Chưa biết assign có đẩy `Issue.updatedAt` trên GHES 3.20 không (A1) và thêm assignees vào lần quét tốn bao nhiêu (A2): spike 110 chưa chạy trên máy công ty. User chốt 2026-12-15 không chờ, dùng phương án đúng với mọi kết quả A1 (bảng diễn giải 110).
+- `saveIssue` ghi đè mọi cột của `issue` (issue chỉ có mốc ghi `assignees = null`); ADR-0022 đã loại "cột mới trên `issue`" vì lý do này.
+- Read state theo người (ADR-0048) tính chưa đọc lúc đọc từ `Issue.lastTranslatedAt` + dấu đọc + mốc đọc; dấu đọc chỉ ghi khi người đó thao tác. GitHub login là của Identity & Access (ADR-0049), sửa được, tool chỉ thấy `GitHubIdentity` qua tham số.
+- E2E đã khoá giả định admin mặc định của harness chưa khớp (`FakeGitHub` không biết login nào).
+
+## Các lựa chọn
+Nguồn assignees:
+- a. Pha chi tiết (đã có): rẻ nếu A1 = `bumped`; sai nếu không (assignee trong DB cũ mãi), không thấy issue chỉ có mốc.
+- b. **Pha quét** (thêm `assignees(first: 20) { totalCount nodes { login } }`): thấy mọi issue mỗi chu kỳ, đúng với mọi A1; chi phí A2 chưa đo.
+
+Lưu "vừa được assign":
+- c. Dùng lại `unreadSince` của dấu đọc: không cần cột; mục chuông hiện giờ bản dịch cũ, "Đánh dấu tất cả" có thể nuốt lần assign tới sau.
+- d. **Trường riêng `assignedAt` trong dấu đọc**, ghi lúc poll cho người xem đã khớp.
+- e. Tính lúc đọc từ thời điểm assign theo login: không cần ánh xạ login → người lúc poll; nhưng đổi login hoặc vừa khớp làm hiện lại mọi lần assign cũ, và `readUpTo` phải phủ cả thời điểm assign.
+
+Quan tâm tự bật:
+- f. Ghi hàng (người, issue) lúc poll khi thấy mention/comment: giữ được khi nguồn mất; cần gieo lúc ra mắt và ánh xạ login → người cho mọi nội dung.
+- g. **Tính lúc đọc** theo login hiện tại từ chỉ mục mention của `Content` và tác giả comment.
+
+## Quyết định (đề xuất)
+1. **Assignees ở pha quét** (b): `ScanOptions.assignees`, `ProjectIssueStamp.assignees = { logins, total } | null`; poller luôn yêu cầu; `false` giữ đúng query trước 110 (cho `github-check --relevance` so chi phí). Lưu ở bảng riêng `issue_assignee_set` (theo issue, như `issue_card` của ADR-0022), ghi khi khác; vắng hàng = chưa quan sát. Assignee hiện tại = tập quan sát, dự phòng `issue.assignees` cho issue chưa từng được quét.
+2. **So login không phân biệt hoa thường** (khoá chữ thường), như ADR-0049.
+3. **Tập đổi → event `IssueAssigneesChanged { projectId, issueId, added, removed, occurredAt }`** trong transaction của `PollCycle` (ADR-0011). Lần quan sát đầu (issue mới, issue chỉ có mốc trước 105, chu kỳ đầu sau nâng cấp) không phải thay đổi. `added` chỉ có login khi issue mở hiệu lực và không tập nào bị cắt (`total > logins.length`). Issue chỉ có mốc, mở, có `added`, mốc không đổi → `refresh_silent` (lấy chi tiết, lưu im lặng) để chuông có title và đọc được.
+4. **"Vừa được assign" là trường `assignedAt` của dấu đọc** (d): handler Tracking ghi cho người xem **đã khớp** có khoá thuộc `added`, qua port `GitHubLoginOwners` (composition root cài bằng truy vấn đọc của Identity: kết quả tra đã lưu `matched` với khoá = login hiệu lực hiện tại, bất kể tuổi; không gọi `gh`). Chưa đọc nếu `assignedAt ≠ null`; mở issue xoá; "Đánh dấu tất cả" chỉ xoá khi `assignedAt ≤ upTo`; thời điểm trên chuông = `max(lastTranslatedAt, assignedAt)`.
+5. **Quan tâm tự bật tính lúc đọc** (g): `Content.mentions` (khoá login được `@`, bỏ code, `@org/team`, email; body và comment, không title) lập lúc ghi nội dung, chạy bù một lần lúc khởi động cho nội dung cũ; nguồn `mentioned` (thời điểm `Content.ghUpdatedAt`) và `commented` (tác giả comment, `ghCreatedAt`). 106 thêm bản ghi tay; bản ghi mới nhất giữa nguồn tự bật và bản ghi tay thắng (mention mới sau Bỏ quan tâm bật lại).
+6. **Liên quan tính lúc đọc** theo login đã khớp hiện tại; chuông và "Đánh dấu tất cả" chỉ trên issue liên quan khi đã khớp; chưa khớp giữ hành vi ADR-0048/0049. Inbox, `/projects` không lọc ở 105 (107).
+7. Quan tâm tách hẳn khỏi `Issue.listening` / "Theo dõi lại" (tên, bảng, UI).
+
+## Hệ quả
+- Query quét của poller đổi (thêm assignees); chi phí chưa đo. Kết quả A2 của 110 vượt ngưỡng `ratio` ≤ 2 (ADR-0022) mà A1 = `bumped` → chuyển nguồn sang pha chi tiết (poller `assignees: false`, so tập trong `refreshIssue`), domain/read model/web không đổi. A1 không `bumped` và `ratio` > 2 → replan.
+- `FakeGitHub`, `fake-gh.mjs`, contract test, `GhCliGateway` theo port mới; test "query của poller giữ nguyên từng byte" của 110 chỉ còn đúng với `assignees: false`.
+- Một migration (`0032`): `issue_assignee_set`, `issue_read_mark.assigned_at`, `content.mentions`.
+- Đổi GitHub login thì liên quan và Quan tâm đi theo login mới ngay; dấu `assignedAt` đã ghi giữ nguyên. Sửa comment bỏ `@tôi` làm mất nguồn đó.
+- Người chưa từng được tra login (chưa mở app sau 104) không nhận dấu "vừa được assign" tới khi có kết quả tra; harness mặc định chưa khớp nên e2e cũ không đổi.
+- 014 (toast assign/mention, ưu tiên hàng đợi) nghe `IssueAssigneesChanged.added`; 109 dùng `reasons` của hàm liên quan và `assignedAt`.
+- Số ADR `0050` có thể trùng nếu 112 chọn ADR mới (112 Câu hỏi 9): story merge sau đánh lại số.

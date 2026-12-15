@@ -238,6 +238,7 @@ Spec: `docs/features/104-my-github-login/spec.md`. Epic `docs/product/epics/rele
 ### Ports
 - `GitHubUserDirectory.find(login)` → `found(login)` | `not_found` | `unavailable(reason)`, không ném; adapter ở `server/identity/` bọc `findUser` của `GitHubGateway` (translator) theo cấu trúc, giới hạn 5 giây, cài ở composition root (như `ServerGitHubLogin`).
 - `UserAccountRepository` đọc/ghi `githubLogin`; repository kết quả tra (`github_login_check`).
+- (105, draft, ADR-0050 Proposed) Query `GitHubLoginOwners.matchedViewersOf(loginKeys)` → tài khoản có kết quả tra `matched` còn hiệu lực (khoá đã tra = khoá login hiệu lực) với login thuộc tập đã cho, không phân biệt hoa thường, không tra GHES; Tracking dùng để đặt dấu đọc `assignedAt` cho người vừa được assign. Adapter cài ở composition root, Tracking không import context này.
 
 ### HTTP (tool `app`)
 - `GET /api/account/github-login` (mức `read`: `createApiRouter` không cho `self` trên GET; route chỉ trả dữ liệu của chính người gọi), `PUT /api/account/github-login` (mức `self`, thân `{ login: string | null }`, tối đa 1 KB). `400 invalid_github_login` | `invalid_input`.
