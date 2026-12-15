@@ -3,6 +3,9 @@ import { useEffect, useId, useReducer, useRef, useState, type FormEvent } from "
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconChevronRight, IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
+import { copyFlavorOf } from "../../shared/jira-flavor.ts";
+import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { reviewInstruction, type InstructionReviewOutcome, type RuleSetSummaryDto } from "./api.ts";
 import { EditExamplesBlock } from "./EditExamplesBlock.tsx";
 import { FieldErrors } from "./FieldErrors.tsx";
@@ -32,6 +35,9 @@ import {
 } from "./rules-logic.ts";
 import { RulesSaveBar } from "./RulesSaveBar.tsx";
 import { ShareBlock } from "./ShareBlock.tsx";
+import { TicketCheckBlock } from "./TicketCheckBlock.tsx";
+import { placeRowsOfForm, placeRowsOfMappings, ticketCheckView } from "./ticket-check-logic.ts";
+import { useTicketCheck } from "./use-ticket-check.ts";
 import { useReloadRuleSet, useRuleSetOps, useSaveWorklogRules } from "./use-worklog-rules.ts";
 import styles from "./RulesEditor.module.css";
 
@@ -69,6 +75,9 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
   const save = useSaveWorklogRules();
   const reloadSet = useReloadRuleSet();
   const ops = useRuleSetOps();
+  const ticketCheck = useTicketCheck(state.setId);
+  const flavor = useJiraFlavor();
+  const isAdmin = useIsAdmin();
   const [reloading, setReloading] = useState(false);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -127,6 +136,10 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
       onSuccess: (outcome) => {
         dispatch({ type: "save_result", outcome, sent, sentInstruction });
         if (outcome.kind === "saved") focusNext.current = byId(saveId);
+        // 093b D-5: lưu có thay đổi → tự kiểm ticket của đúng (bộ, phiên bản) vừa trả; lưu không đổi thì không.
+        if (outcome.kind === "saved" && outcome.changed) {
+          ticketCheck.run({ ruleSetId: outcome.ruleSet.id, version: outcome.ruleSet.version, rows: placeRowsOfMappings(outcome.ruleSet.rows) });
+        }
       },
       onError: () => dispatch({ type: "save_result", outcome: { kind: "app_error" }, sent, sentInstruction }),
     });
@@ -312,6 +325,12 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
     </Button>
   );
 
+  /** Nút kiểm (093b): phiên bản đã lưu của bộ đang xem, bảng lấy từ form gốc của phiên bản đó. */
+  const runTicketCheck = (): void => {
+    if (state.setId === null || base.version === null || dirty || saving || ticketCheck.state.phase === "checking") return;
+    ticketCheck.run({ ruleSetId: state.setId, version: base.version, rows: placeRowsOfForm(base.form) });
+  };
+
   const dialogPending = ops.create.isPending || ops.rename.isPending || ops.remove.isPending;
   const pickedName = dialog?.target === null || dialog === null ? "" : (sets.find((x) => x.id === dialog.target)?.name ?? "");
 
@@ -443,6 +462,14 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
             />
           </fieldset>
         </form>
+        {/* 093b: kiểm ticket trên Jira của bộ đang xem; ngoài form (không ảnh hưởng dirty), không có ở bộ được share / xem trước share. */}
+        {state.setId !== null && !gone ? (
+          <TicketCheckBlock
+            view={ticketCheckView(ticketCheck.state, { setId: state.setId, baseVersion: base.version, dirty, saving, flavor: copyFlavorOf(flavor.data), isAdmin })}
+            idBase={idBase}
+            onRun={runTicketCheck}
+          />
+        ) : null}
         {/* 099: ví dụ học từ lần sửa của bộ đang xem; ngoài form (đang lưu không khoá Xoá, không ảnh hưởng dirty). */}
         {state.setId !== null ? <EditExamplesBlock key={state.setId} ruleSetId={state.setId} /> : null}
         {review !== null ? (

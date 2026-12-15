@@ -319,3 +319,56 @@ export const shareCopy = {
     error: "Không share được bộ rule. App không phản hồi: kiểm tra app còn chạy rồi thử lại.",
   },
 } as const;
+
+/** Khối "Kiểm ticket trên Jira" trên trang bộ rule (spec 093b, mục UI, "Copy", nguyên văn). */
+export const ticketCheckCopy = {
+  title: "Kiểm ticket trên Jira",
+  button: { run: "Kiểm ticket trên Jira", checking: "Đang kiểm…", rerun: "Kiểm lại" },
+  hint: "Lưu trước rồi kiểm.",
+  idle: (v: number) => `Chưa kiểm phiên bản ${v}.`,
+  idleNoVersion: "Bộ rule này chưa có phiên bản nào.",
+  checking: "Đang đọc từng ticket trên Jira, có thể mất tới 30 giây.",
+  okCount: (n: number) => `${n} ticket xem được trên Jira.`,
+  warnCount: (n: number) => `${n} ticket cần xem lại.`,
+  uncheckedCount: (n: number) => `${n} ticket chưa kiểm.`,
+  stoppedPrefix: "Đã dừng kiểm giữa chừng. ",
+  stopped: {
+    timeout: "Jira không trả lời kịp.",
+    unreachable: "Không kết nối được tới Jira.",
+    http: (status: number) => `Jira trả lỗi ${status}.`,
+    notJira: "Địa chỉ Jira không trả lời như Jira.",
+  },
+  empty: "Bộ rule này chưa có ticket nào để kiểm.",
+  stale: (v: number) => `Kết quả của phiên bản ${v} đã lưu.`,
+  item: {
+    not_found: "Không tìm thấy trên Jira hoặc bạn không có quyền xem.",
+    forbidden: "Jira từ chối cho bạn xem ticket này.",
+    unchecked: "Chưa kiểm được.",
+    skipped: "Chưa kiểm: mỗi lần kiểm tối đa 50 ticket.",
+  },
+  itemsLabel: "Ticket cần xem lại hoặc chưa kiểm",
+  where: {
+    prefix: "Dùng ở: ",
+    defaultPart: "ticket log mặc định",
+    workTypePart: (name: string) => `loại việc “${name}”`,
+  },
+  notChecked: {
+    jira_url_not_set: "Chưa kiểm ticket: admin chưa đặt địa chỉ Jira. Bộ rule vẫn đã lưu.",
+    not_connected: {
+      server: "Chưa kiểm ticket: bạn chưa kết nối Jira (Personal Access Token). Bộ rule vẫn đã lưu.",
+      cloud: "Chưa kiểm ticket: bạn chưa kết nối Jira (email và API token). Bộ rule vẫn đã lưu.",
+    },
+    needs_reentry: "Chưa kiểm ticket: cần nhập lại thông tin đăng nhập Jira. Bộ rule vẫn đã lưu.",
+  },
+  connectLink: "Mở trang Kết nối Jira",
+  settingsLink: "Mở Cài đặt Jira",
+  error: {
+    app_error: "Không kiểm được lúc này. Kiểm tra app còn chạy rồi bấm Kiểm lại.",
+    not_found: "Không kiểm được: bộ rule hoặc phiên bản này không còn trên app. Tải lại trang để xem bản hiện tại.",
+  },
+  note: {
+    intro:
+      "Sau mỗi lần lưu có thay đổi, app đọc thử từng ticket log trong bảng (ticket log mặc định và ticket theo loại việc) trên Jira bằng kết nối Jira của bạn, tối đa 50 ticket mỗi lần. Việc lưu không phụ thuộc kết quả này, và kết quả không được lưu lại.",
+    fixed: "Xem được chưa chắc log được: quyền log do dự án trên Jira quyết định.",
+  },
+} as const;

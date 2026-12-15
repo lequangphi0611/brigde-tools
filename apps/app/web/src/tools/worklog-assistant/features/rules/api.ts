@@ -531,3 +531,95 @@ export async function shareRuleSet(id: number, version: number): Promise<ShareOu
 export async function unshareRuleSet(id: number): Promise<UnshareOutcome> {
   return unshareOutcomeOf(await write("DELETE", `${SETS_URL}/${id}/share`, {}));
 }
+
+// ---- 093b: kiểm ticket bộ rule trên Jira (`GET /rule-sets/:id/ticket-check?version=`, D-8) ----
+
+/** Trạng thái một ticket (D-3). */
+export type RuleTicketStatus = "ok" | "not_found" | "forbidden" | "unchecked" | "skipped";
+const TICKET_STATUSES: readonly RuleTicketStatus[] = ["ok", "not_found", "forbidden", "unchecked", "skipped"];
+
+export interface RuleTicketDto {
+  readonly key: string;
+  readonly status: RuleTicketStatus;
+}
+
+/** Lý do dừng giữa chừng (lỗi chung của Jira; không bao giờ là cảnh báo theo ticket). */
+export type RuleTicketStopDto =
+  | { readonly kind: "redirect" }
+  | { readonly kind: "not_jira" }
+  | { readonly kind: "http"; readonly status: number }
+  | { readonly kind: "unreachable"; readonly reason: string };
+
+export interface RuleTicketCheckDto {
+  readonly ruleSetId: number;
+  readonly version: number;
+  readonly tickets: readonly RuleTicketDto[];
+  readonly stopped: RuleTicketStopDto | null;
+}
+
+/** Mã `409` của route: chưa kiểm được vì kết nối Jira (lưu vẫn thành công). */
+export type TicketCheckNotCheckedReason = "jira_url_not_set" | "not_connected" | "needs_reentry";
+const NOT_CHECKED_REASONS: readonly TicketCheckNotCheckedReason[] = ["jira_url_not_set", "not_connected", "needs_reentry"];
+
+/**
+ * Kết quả gọi route kiểm. `404` (bộ/phiên bản không còn, hoặc không phải của mình) → `not_found`; `400`, 5xx, `403`, mạng, thân sai dạng,
+ * mã lạ → `app_error` (mục UI 093b: khối `error`).
+ */
+export type TicketCheckOutcome =
+  | { readonly kind: "done"; readonly check: RuleTicketCheckDto }
+  | { readonly kind: "not_checked"; readonly reason: TicketCheckNotCheckedReason }
+  | { readonly kind: "not_found" }
+  | { readonly kind: "app_error" };
+
+function parseStop(json: unknown): RuleTicketStopDto | null | undefined {
+  if (json === null) return null;
+  if (!isObject(json)) return undefined;
+  switch (json.kind) {
+    case "redirect":
+    case "not_jira":
+      return { kind: json.kind };
+    case "http":
+      return typeof json.status === "number" && Number.isInteger(json.status) && json.status >= 100 && json.status <= 599 ? { kind: "http", status: json.status } : undefined;
+    case "unreachable":
+      return isString(json.reason) ? { kind: "unreachable", reason: json.reason } : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** JSON thô của `200` → DTO; sai dạng (khoá lạ của trạng thái, thiếu trường) → `null`. */
+export function parseRuleTicketCheck(json: unknown): RuleTicketCheckDto | null {
+  if (!isObject(json) || !isPositiveInt(json.ruleSetId) || !isPositiveInt(json.version) || !Array.isArray(json.tickets)) return null;
+  const tickets: RuleTicketDto[] = [];
+  for (const t of json.tickets) {
+    if (!isObject(t) || !isString(t.key) || t.key === "" || !TICKET_STATUSES.includes(t.status as RuleTicketStatus)) return null;
+    tickets.push({ key: t.key, status: t.status as RuleTicketStatus });
+  }
+  const stopped = parseStop(json.stopped);
+  if (stopped === undefined) return null;
+  return { ruleSetId: json.ruleSetId, version: json.version, tickets, stopped };
+}
+
+/** Phản hồi thô → kết quả (thuần, có test). */
+export function ticketCheckOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): TicketCheckOutcome {
+  if (r === null) return { kind: "app_error" };
+  if (r.status === 200) {
+    const check = parseRuleTicketCheck(r.json);
+    return check === null ? { kind: "app_error" } : { kind: "done", check };
+  }
+  if (r.status === 409 && isObject(r.json) && NOT_CHECKED_REASONS.includes(r.json.error as TicketCheckNotCheckedReason)) {
+    return { kind: "not_checked", reason: r.json.error as TicketCheckNotCheckedReason };
+  }
+  if (r.status === 404 && isObject(r.json) && r.json.error === "not_found") return { kind: "not_found" };
+  return { kind: "app_error" };
+}
+
+/** `GET /rule-sets/:id/ticket-check?version=<n>` (chỉ đọc, không cache). Không bao giờ ném; huỷ → `app_error` (người gọi bỏ theo seq). */
+export async function checkRuleTickets(id: number, version: number, signal: AbortSignal): Promise<TicketCheckOutcome> {
+  try {
+    const res = await fetch(`${SETS_URL}/${id}/ticket-check?version=${version}`, { headers: { accept: "application/json" }, cache: "no-store", signal });
+    return ticketCheckOutcomeOf({ status: res.status, json: await res.json().catch(() => null) });
+  } catch {
+    return ticketCheckOutcomeOf(null);
+  }
+}
