@@ -27,6 +27,7 @@ import type { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/
 import type { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
 import type { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
 import type { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
+import type { CheckRuleTickets, RuleTicketCheckDto } from "../contexts/worklog/application/check-rule-tickets.ts";
 import type { DeleteEditExample, ListEditExamples } from "../contexts/worklog/application/edit-examples.ts";
 import { JIRA_FLAVORS } from "../shared/ports/jira-gateway.port.ts";
 
@@ -75,6 +76,8 @@ export interface WorklogAssistantApiDeps {
   /** 096: kiểm trước và log hàng loạt nháp của chính người gọi lên Jira. */
   readonly previewLogBatch: PreviewLogBatch;
   readonly logDraftBatch: LogDraftBatch;
+  /** 093b: kiểm ticket của một phiên bản bộ rule của chính người gọi trên Jira (chỉ đọc). */
+  readonly checkRuleTickets: CheckRuleTickets;
   /** 099: ví dụ sửa của chính người gọi, theo bộ rule (xem, xoá). */
   readonly listEditExamples: ListEditExamples;
   readonly deleteEditExample: DeleteEditExample;
@@ -261,6 +264,18 @@ function sharedRuleSetDtoOf(s: SharedRuleSet) {
 
 /** `:userId` của route admin: số nguyên dương thập phân, không số 0 đầu. */
 const USER_ID = /^[1-9][0-9]{0,14}$/;
+
+/** 093b D-8: `:id` và `version` của `GET /rule-sets/:id/ticket-check`: số nguyên dương thập phân, không số 0 đầu, ≤ 2^31−1. Sai → `null`. */
+function int31Of(raw: string | undefined): number | null {
+  if (raw === undefined || !/^[1-9][0-9]{0,9}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n <= 2_147_483_647 ? n : null;
+}
+
+/** `RuleTicketCheckDto` (093b D-8): dựng lại tường minh, đúng bốn khoá; ticket chỉ `{ key, status }`. */
+function ruleTicketCheckDtoOf(c: RuleTicketCheckDto) {
+  return { ruleSetId: c.ruleSetId, version: c.version, tickets: c.tickets.map((t) => ({ key: t.key, status: t.status })), stopped: c.stopped };
+}
 
 /** Status HTTP của lỗi Lưu token (089 D-6; 102 D-8: `invalid_email` 400, `flavor_mismatch` 409). */
 const SAVE_ERROR_STATUS = {
@@ -606,6 +621,20 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     if (id === null || hasQuery(c) || !(await emptyOrNoBody(c))) return c.json({ error: "invalid_input" }, 400);
     const outcome = deps.unshareRuleSet.unshare(actorOf(c), id);
     return outcome.ok ? c.body(null, 204) : c.json({ error: outcome.error }, 404);
+  });
+
+  // 093b D-8: kiểm ticket của một phiên bản bộ rule trên Jira, chỉ đọc (không phát chủ đề đẩy), chỉ bộ của chính người gọi. Lưu bộ rule
+  // (`PUT /rules`) không gọi route này và không phụ thuộc Jira; trang gọi ngay sau lưu có thay đổi. Signal huỷ các lần đọc còn lại.
+  api.route("GET", `${base}/rule-sets/:id/ticket-check`, { tool, access: "read" }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = int31Of(c.req.param("id"));
+    const queries = c.req.queries();
+    const values = queries["version"];
+    const version = Object.keys(queries).length === 1 && values !== undefined && values.length === 1 ? int31Of(values[0]) : null;
+    if (id === null || version === null) return c.json({ error: "invalid_input" }, 400);
+    const outcome = await deps.checkRuleTickets.check(actorOf(c), id, version, { signal: c.req.raw.signal });
+    if (outcome.ok) return c.json(ruleTicketCheckDtoOf(outcome.check));
+    return outcome.error === "not_found" ? c.json({ error: outcome.error }, 404) : c.json({ error: outcome.error }, 409);
   });
 
   api.route("GET", `${base}/shared-rule-sets`, { tool, access: "read" }, (c: Context) => {

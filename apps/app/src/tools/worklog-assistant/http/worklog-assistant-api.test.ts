@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiRouter } from "../../../server/api-route.ts";
 import { AesGcmSecretCipher } from "../../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { InMemoryMasterKeyStore } from "../../../shared/infrastructure/secrets/in-memory-master-key-store.ts";
@@ -45,6 +45,7 @@ import { LogBatchGate } from "../contexts/worklog/application/log-batch-gate.ts"
 import { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
 import type { VnDate } from "../contexts/worklog/domain/vn-date.ts";
 import { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
+import { CheckRuleTickets } from "../contexts/worklog/application/check-rule-tickets.ts";
 import { DeleteEditExample, ListEditExamples } from "../contexts/worklog/application/edit-examples.ts";
 import { SqliteLoggedWorklogRepository } from "../contexts/worklog/infrastructure/sqlite-logged-worklog-repository.ts";
 import {
@@ -86,6 +87,8 @@ const reviewAi = { steps: [] as InstructionReviewAiCall[], calls: [] as Array<{ 
 /** (096) Cổng một lô dùng chung cho lô log, lưu nháp và chat (như composition root). */
 let gate: LogBatchGate;
 let editExamples: SqliteEditExampleRepository;
+/** (093b) Use case kiểm ticket bộ rule của lần dựng hiện tại (spy số lần gọi). */
+let checkRuleTickets: CheckRuleTickets;
 /** (100) Người đủ điều kiện làm chủ bản share: mọi id → `user<id>`, trừ các id trong tập này. */
 const ineligibleOwners = new Set<number>();
 
@@ -139,6 +142,7 @@ function build(cipher?: SecretCipher) {
       return r.ok ? { found: true as const, ruleSet: r.snapshot === null ? null : toDraft({ ok: true, snapshot: r.snapshot }) } : { found: false as const };
     },
   };
+  checkRuleTickets = new CheckRuleTickets({ ruleSets: ruleVersions, credentials, gateway: jira, unitOfWork, log, elapsedMs: () => 0 });
   ineligibleOwners.clear();
   const owners: ShareOwnerDirectory = { eligibleOwners: (ids) => new Map(ids.filter((id) => !ineligibleOwners.has(id)).map((id) => [id, `user${id}`])) };
   const api = createApiRouter(app);
@@ -203,6 +207,7 @@ function build(cipher?: SecretCipher) {
       }),
       previewLogBatch: new PreviewLogBatch({ credentials, gateway: jira, myWorklogs: readMyWorklogs, logged, drafts, rules: noRules, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
       logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, logged, rules: noRules, examples: editExamples, ruleVersions, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      checkRuleTickets,
       listEditExamples: new ListEditExamples({ examples: editExamples, ruleVersions, unitOfWork }),
       deleteEditExample: new DeleteEditExample({ examples: editExamples, unitOfWork }),
     },
@@ -218,7 +223,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("ba mươi chín route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6 + một của 102 D-2 + hai của 099 D-7 + sáu của 100 D-6, metadata đúng; (102) trần byte ở route ghi Jira", () => {
+  it("ba mươi chín route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6 + một của 102 D-2 + hai của 099 D-7 + sáu của 100 D-6 + một của 093b D-8, metadata đúng; (102) trần byte ở route ghi Jira", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -249,6 +254,7 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "GET", path: "/api/worklog-assistant/rule-sets/:id/share", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/rule-sets/:id/share", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
       { method: "DELETE", path: "/api/worklog-assistant/rule-sets/:id/share", tool: "worklog-assistant", access: "self", bodyOptional: true },
+      { method: "GET", path: "/api/worklog-assistant/rule-sets/:id/ticket-check", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/shared-rule-sets", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/shared-rule-sets/:id", tool: "worklog-assistant", access: "read" },
       { method: "POST", path: "/api/worklog-assistant/shared-rule-sets/:id/copy", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
@@ -2031,5 +2037,136 @@ describe("102 D-2, D-8 Jira Cloud qua HTTP (AC-12)", () => {
     expect(await reply(await call("PUT", "/admin/jira", padded(`{"baseUrl":"${URL_A}"`, MAX_JIRA_SETTINGS_BODY_BYTES)))).toEqual([200, { baseUrl: URL_A, insecure: false }]);
     as(7);
     expect((await cloudSend("PUT", "/connection", padded(`{"email":"${EMAIL}","apiToken":"${API_TOKEN}"`, MAX_JIRA_SETTINGS_BODY_BYTES)))[0]).toBe(200);
+  });
+});
+
+describe("093b D-8 GET /rule-sets/:id/ticket-check (AC-13, AC-15)", () => {
+  const MAI = 7;
+  const AN = 8;
+  const ROWS = [
+    {
+      project: "Sao Mai",
+      kind: "B",
+      defaultLogTicket: "SMLOG-1",
+      workTypeTickets: [
+        { workType: "họp", ticket: "SMLOG-2" },
+        { workType: "review", ticket: "SMLOG-1" },
+      ],
+      signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] },
+      referencePatterns: ["sao-mai/{tên}#{số}"],
+    },
+    { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [{ workType: "họp", ticket: "SMLOG-2" }], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] },
+    { project: "Nội bộ", kind: "B", defaultLogTicket: "ADM-7", workTypeTickets: [], signals: { jiraPrefixes: [], repos: [], keywords: [] }, referencePatterns: ["ADM-{số}"] },
+  ];
+  /** Bộ 1 phiên bản 1 = RULES_T của mai; trả id. */
+  const seedRules = async (): Promise<number> => {
+    as(MAI);
+    const [status, body] = await reply(await call("PUT", "/rules", { baseVersion: null, rows: ROWS }));
+    expect(status).toBe(200);
+    return (body as { ruleSet: { id: number } }).ruleSet.id;
+  };
+  const connect = async (userId: number, token: string) => {
+    as(userId);
+    expect((await send("PUT", "/connection", { token }))[0]).toBe(200);
+  };
+  const check = (id: number | string, query: string) => send("GET", `/rule-sets/${id}/ticket-check${query}`);
+
+  it("200: đúng bốn khoá, ticket chỉ { key, status }; không summary (dù Jira giả trả), token, URL, tên Jira; no-store; không phát gì, không ghi", async () => {
+    seed();
+    await connect(MAI, T_MAI);
+    jira.addIssues(T_MAI, [{ key: "SMLOG-1", summary: "Sao Mai bí mật" }, { key: "SMLOG-2", summary: "Họp tuần" }]);
+    const id = await seedRules();
+    lines.length = 0;
+    const [status, body] = await check(id, "?version=1");
+    expect(status).toBe(200);
+    expect(body).toEqual({ ruleSetId: id, version: 1, tickets: [{ key: "SMLOG-1", status: "ok" }, { key: "SMLOG-2", status: "ok" }, { key: "ADM-7", status: "not_found" }], stopped: null });
+    expect(Object.keys(body)).toEqual(["ruleSetId", "version", "tickets", "stopped"]);
+    expect(JSON.stringify(body)).not.toMatch(/bí mật|Họp tuần|summary|example\.test/);
+    expect(jira.stats()).toMatchObject({ issueReads: 3, worklogReads: 0, worklogWrites: 0 });
+    expect(lines).toEqual(["[jira] RULE_TICKET_CHECK by=7 tickets=3 read=3 ok=2 notFound=1 forbidden=0 skipped=0 result=ok ms=0"]);
+    for (const x of ["SMLOG", "ADM", "Sao Mai", HOST, T_MAI]) expect(lines.join("\n")).not.toContain(x);
+  });
+
+  it("đầu vào sai → 400 invalid_input, không gọi use case: thiếu version, 0, 1.5, 01x, > 2^31−1, :id sai, khoá query lạ, version lặp", async () => {
+    seed();
+    await connect(MAI, T_MAI);
+    const id = await seedRules();
+    const spy = vi.spyOn(checkRuleTickets, "check");
+    const bad: Array<[string | number, string]> = [
+      [id, ""],
+      [id, "?version="],
+      [id, "?version=0"],
+      [id, "?version=1.5"],
+      [id, "?version=01x"],
+      [id, "?version=01"],
+      [id, "?version=-1"],
+      [id, "?version=2147483648"],
+      [id, "?version=99999999999"],
+      [id, "?version=1&x=1"],
+      [id, "?x=1"],
+      [id, "?version=1&version=1"],
+      ["0", "?version=1"],
+      ["abc", "?version=1"],
+      ["01", "?version=1"],
+      ["2147483648", "?version=1"],
+    ];
+    for (const [i, q] of bad) expect(await check(i, q), `${i}${q}`).toEqual([400, { error: "invalid_input" }]);
+    expect(spy).not.toHaveBeenCalled();
+    expect(jira.stats().issueReads).toBe(0);
+    expect((await check(id, "?version=2147483647"))[0]).toBe(404);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("404 not_found: phiên bản không có, bộ không có, bộ của người khác (kể cả người đó đã kết nối); không đọc Jira, không log", async () => {
+    seed();
+    await connect(MAI, T_MAI);
+    await connect(AN, T_AN);
+    const id = await seedRules();
+    lines.length = 0;
+    expect(await check(id, "?version=2")).toEqual([404, { error: "not_found" }]);
+    expect(await check(id + 100, "?version=1")).toEqual([404, { error: "not_found" }]);
+    as(AN);
+    expect(await check(id, "?version=1")).toEqual([404, { error: "not_found" }]);
+    expect(jira.stats().issueReads).toBe(0);
+    expect(lines).toEqual([]);
+  });
+
+  it("409: jira_url_not_set, not_connected, needs_reentry (401 lúc đọc → kết nối cần nhập lại); bộ không ticket → 200 tickets [] dù chưa kết nối", async () => {
+    const id = await seedRules();
+    expect(await check(id, "?version=1")).toEqual([409, { error: "jira_url_not_set" }]);
+    seed();
+    expect(await check(id, "?version=1")).toEqual([409, { error: "not_connected" }]);
+    await connect(MAI, T_MAI);
+    jira.setIssueRead(T_MAI, { key: "SMLOG-1", status: 401 });
+    lines.length = 0;
+    expect(await check(id, "?version=1")).toEqual([409, { error: "needs_reentry" }]);
+    expect(await send("GET", "/connection")).toMatchObject([200, { state: "needs_reentry", reason: "jira_rejected" }]);
+    expect(lines).toEqual(["[jira] PAT_NEEDS_REENTRY user=7 cause=jira_rejected", "[jira] RULE_TICKET_CHECK by=7 tickets=3 read=1 ok=0 notFound=0 forbidden=0 skipped=0 result=unauthorized ms=0"]);
+    expect(await check(id, "?version=1")).toEqual([409, { error: "needs_reentry" }]);
+    const [, v2] = await reply(await call("PUT", "/rules", { baseVersion: 1, rows: [ROWS[1]!].map((r) => ({ ...r, workTypeTickets: [] })) }));
+    expect((v2 as { ruleSet: { version: number } }).ruleSet.version).toBe(2);
+    expect(await check(id, "?version=2")).toEqual([200, { ruleSetId: id, version: 2, tickets: [], stopped: null }]);
+  });
+
+  it("lỗi chung khi đọc → 200 với stopped (không 422), ticket sau unchecked", async () => {
+    seed();
+    await connect(MAI, T_MAI);
+    jira.addIssues(T_MAI, [{ key: "SMLOG-1" }]);
+    jira.setIssueRead(T_MAI, { key: "SMLOG-2", status: 502 });
+    const id = await seedRules();
+    expect(await check(id, "?version=1")).toEqual([
+      200,
+      { ruleSetId: id, version: 1, tickets: [{ key: "SMLOG-1", status: "ok" }, { key: "SMLOG-2", status: "unchecked" }, { key: "ADM-7", status: "unchecked" }], stopped: { kind: "http", status: 502 } },
+    ]);
+  });
+
+  it("PUT /rules không đổi: không gọi Jira, response giữ { changed, ruleSet }", async () => {
+    seed();
+    await connect(MAI, T_MAI);
+    const calls0 = jira.stats().calls;
+    const [status, body] = await reply(await call("PUT", "/rules", { baseVersion: null, rows: ROWS }));
+    expect(status).toBe(200);
+    expect(Object.keys(body as object)).toEqual(["changed", "ruleSet"]);
+    expect(jira.stats().calls).toBe(calls0);
   });
 });

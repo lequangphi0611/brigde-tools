@@ -105,6 +105,7 @@ import { GetDraftDay, SaveDraftDay } from "./tools/worklog-assistant/contexts/wo
 import { SendChatMessage } from "./tools/worklog-assistant/contexts/worklog/application/send-chat-message.ts";
 import { LogBatchGate } from "./tools/worklog-assistant/contexts/worklog/application/log-batch-gate.ts";
 import { PreviewLogBatch } from "./tools/worklog-assistant/contexts/worklog/application/preview-log-batch.ts";
+import { CheckRuleTickets } from "./tools/worklog-assistant/contexts/worklog/application/check-rule-tickets.ts";
 import { LogDraftBatch } from "./tools/worklog-assistant/contexts/worklog/application/log-draft-batch.ts";
 import { DeleteEditExample, ListEditExamples } from "./tools/worklog-assistant/contexts/worklog/application/edit-examples.ts";
 import { SqliteLoggedWorklogRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-logged-worklog-repository.ts";
@@ -625,6 +626,9 @@ function wireWorklogAssistant(w: {
     logDraftBatch: new LogDraftBatch({
       credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, gate: logBatchGate, shortDays: tracker, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     }),
+    // 093b (D-1, D-4): kiểm ticket của một phiên bản bộ rule ở Worklog: phiên bản qua RuleSetVersionReader (Logging Rules không gọi Jira),
+    // thông tin đăng nhập qua JiraCredentials, ticket qua cổng Jira đã chọn ở trên (thật hoặc FakeJiraGateway, Server hay Cloud theo JiraAuth).
+    checkRuleTickets: new CheckRuleTickets({ ruleSets: ruleSetVersions, credentials, gateway: w.jira, unitOfWork: w.unitOfWork, log: w.log }),
     listEditExamples: new ListEditExamples({ examples: editExamples, ruleVersions: ruleSetVersions, unitOfWork: w.unitOfWork }),
     deleteEditExample: new DeleteEditExample({ examples: editExamples, unitOfWork: w.unitOfWork }),
   };

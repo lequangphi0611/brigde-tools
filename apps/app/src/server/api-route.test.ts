@@ -317,6 +317,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/worklog-assistant/rule-sets/:id/share", "worklog-assistant", "read", ""],
       ["PUT", "/api/worklog-assistant/rule-sets/:id/share", "worklog-assistant", "self", ""],
       ["DELETE", "/api/worklog-assistant/rule-sets/:id/share", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/rule-sets/:id/ticket-check", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/shared-rule-sets", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/shared-rule-sets/:id", "worklog-assistant", "read", ""],
       ["POST", "/api/worklog-assistant/shared-rule-sets/:id/copy", "worklog-assistant", "self", ""],
