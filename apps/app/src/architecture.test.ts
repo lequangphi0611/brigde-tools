@@ -356,15 +356,18 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
   });
 
   it.each([
-    ["addWorklog", "log-draft-batch.ts"],
-    ["readIssue", "preview-log-batch.ts"],
-  ])("L17 (096 AC-14) %s trong application chỉ ở %s, với PAT lấy qua JiraCredentials.forUser; ngoài application chỉ adapter/fake/contract", (method, file) => {
+    ["addWorklog", ["log-draft-batch.ts"]],
+    // 093b D-11: kiểm ticket bộ rule là file application thứ hai được đọc ticket.
+    ["readIssue", ["check-rule-tickets.ts", "preview-log-batch.ts"]],
+  ] as const)("L17 (096 AC-14, 093b AC-18) %s trong application chỉ ở %j, với PAT lấy qua JiraCredentials.forUser; ngoài application chỉ adapter/fake/contract", (method, fileList) => {
     const call = new RegExp(`\\.${method}\\s*\\(`);
-    expect(nonTest.filter((p) => inDir(p, APP) && call.test(read(p)))).toEqual([`${APP}/${file}`]);
-    const src = read(`${APP}/${file}`);
-    expect(src).toMatch(/credentials\.forUser\(/);
-    expect(src).toMatch(new RegExp(`${method}\\(credential\\.baseUrl, credential\\.token,`));
-    expect(src).not.toMatch(/cipher|patOf\(|settings\./);
+    expect(nonTest.filter((p) => inDir(p, APP) && call.test(read(p))).sort()).toEqual(fileList.map((f) => `${APP}/${f}`));
+    for (const file of fileList) {
+      const src = read(`${APP}/${file}`);
+      expect(src, file).toMatch(/credentials\.forUser\(/);
+      expect(src, file).toMatch(new RegExp(`${method}\\(credential\\.baseUrl, credential\\.token,`));
+      expect(src, file).not.toMatch(/cipher|patOf\(|settings\./);
+    }
     const outside = codeFiles.map(rel).filter((p) => !isTest(p) && !inDir(p, APP) && call.test(read(p)));
     expect(
       outside.filter(
@@ -400,6 +403,17 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     const src = read(file);
     expect(src).toMatch(/readMyWorklogs\.range\(/);
     expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.token\b|cipher|patOf\(/);
+  });
+
+  it("L17 (093b AC-18, D-11) CheckRuleTickets chỉ đọc ticket: bộ rule qua RuleSetVersionReader, không gọi listWorklogs/whoAmI/addWorklog, không /rest/api/, không nhánh theo loại Jira, không cipher", () => {
+    const file = `${APP}/check-rule-tickets.ts`;
+    const src = read(file);
+    expect(src).toMatch(/ruleSets\.of\(/);
+    expect(src).not.toMatch(/\.listWorklogs\s*\(|\.whoAmI\s*\(|\.addWorklog\s*\(/);
+    for (const banned of ["/rest/api/", "flavor", "cipher"]) expect(src, banned).not.toContain(banned);
+    const imports = edges.filter((e) => e.from === file).map((e) => e.to);
+    expect(imports).toContain(`${APP}/rule-set-version-reader.port.ts`);
+    expect(imports.filter((t) => inDir(t, `${TOOL}/contexts/logging-rules`) || inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure") || inDir(t, `${TOOL}/contexts/worklog/infrastructure`))).toEqual([]);
   });
 
   it("L17 (097 AC-7) PreviewLogBatch đọc worklog đã có chỉ qua ReadMyWorklogs.range: không gọi listWorklogs, không dùng cipher", () => {
@@ -451,7 +465,7 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
   });
 
-  it("L17 (093 AC-13) logging-rules (kể cả test) không import cổng Jira, không nhắc tới JiraGateway (093 không gọi Jira)", () => {
+  it("L17 (093 AC-13, 093b AC-18) logging-rules (kể cả test) không import cổng Jira, không nhắc tới JiraGateway (Logging Rules không gọi Jira; kiểm ticket ở Worklog, 093b)", () => {
     const rulesFiles = files.filter((p) => inDir(p, RULES));
     expect(edges.filter((e) => inDir(e.from, RULES) && (e.to === PORT || inDir(e.to, `${TOOL}/shared/ports`))).map((e) => `${e.from} → ${e.to}`)).toEqual([]);
     expect(rulesFiles.filter((p) => /\bJiraGateway\b/.test(read(p)))).toEqual([]);
