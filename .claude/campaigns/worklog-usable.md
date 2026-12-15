@@ -23,8 +23,8 @@
 | 12 | 096 kiểm, xác nhận, log hàng loạt (ghi Jira "cần kiểm chứng", chưa có 086) | /feature | ✅ | b96965d |
 | 13 | 097 cảnh báo log trùng | /feature | ✅ | c5e15d4 |
 | 14 | 098 cải thiện instruction bằng AI | /feature | ✅ | 3ee06ca |
-| 15 | 102 hỗ trợ Jira Cloud (REST v3, email + API token) | /feature | đang làm | |
-| 15b | 099 học từ lần sửa (spec đã qua GATE 2) | /feature | chờ | |
+| 15 | 102 hỗ trợ Jira Cloud (REST v3, email + API token) | /feature | ✅ | a3aacc6 |
+| 15b | 099 học từ lần sửa (spec đã qua GATE 2; migration dời sang 0028) | /feature | đang làm | |
 | 16 | 100 share/copy bộ rule | /feature | chờ | |
 | 17 | 093b kiểm ticket qua Jira khi lưu | /feature | chờ | |
 | – | 086 `jira-check` phần ghi thử | – | user tự đo trên Jira công ty (danh sách kiểm trong báo cáo cuối); 096 làm trước theo API chuẩn | |
@@ -58,8 +58,10 @@
 - CI: e2e 089 AC-17 chập chờn một lần (`response.text: Test ended`, spec đã khoá, không liên quan story đang làm); chưa sửa.
 - 097: chọn mặc định 6 câu hỏi mở (lệch tới 15 phút hoặc cùng description, chỉ so description với worklog tool đã log; không chặn; lỗi đọc Jira chỉ báo).
 - 098: chọn mặc định 7 câu hỏi mở (AI xem nội dung form chưa lưu; "Dùng" chỉ đưa vào ô, "Lưu" mới tạo phiên bản; instruction trống thì nút tắt; 90 giây, không thử lại).
+- 102: chọn mặc định 6 câu hỏi mở (một story; không thử v3 `serverInfo`, admin chọn tay loại Jira khi Kiểm tra không nhận ra Cloud; liên kết khác loại được thay ở lần lưu đầu; route riêng `GET /jira-flavor`; email không hiện sau khi lưu; script chẩn đoán gọi cả myself v2). Kết quả Kiểm tra không có khoá `flavor` (web suy từ `pat`) để giữ test 088. Khoá lại hai câu copy Cloud của 088 AC-12. Địa chỉ trang API token của Atlassian viết theo tài liệu chính thức, user xác nhận khi dùng lần đầu.
 
 ## Việc user phải làm tay
+- 102 (trước khi dùng thật với Jira Cloud): admin chọn Loại Jira = Jira Cloud; chạy `pnpm -s jira-cloud-check` trên máy công ty với `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` (chỉ đọc) và gửi kết quả; kết nối bằng email + API token; log **một dòng 15–30 phút** rồi kiểm trên Jira (đúng ngày, 09:00, tác giả, mô tả hiện đúng xuống dòng).
 - 096 (thứ Hai, trước khi dùng thật): làm theo bảng kiểm "Lần đầu dùng với Jira thật" trong hướng dẫn tool: log **một dòng 15–30 phút**, xem trên Jira đúng ngày, giờ bắt đầu 09:00, đúng tác giả, tổng trong tool khớp. Sai thì xoá tay worklog đó trên Jira và báo lại.
 - 087 AC-10: bảng kiểm Windows "Kiểm kho bí mật dùng chung (087)" trong `docs/spikes/diagnose.md` (key cũ vẫn mở được sau deploy), trước khi deploy 089.
 - 088 Câu 9: trên máy công ty, đặt địa chỉ Jira và bấm Kiểm tra; xem `serverInfo` ẩn danh có bị chặn (`auth_required`) không.
