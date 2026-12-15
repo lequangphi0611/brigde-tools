@@ -32,10 +32,12 @@
   .group, .toolName { display: none; }
   .sub { padding-left: 0; flex-direction: row; }
   .badge { margin-left: 0; }
+  /* Panel issue đang mở (112): thanh trên nằm trên panel (41) để khung chuông mở ra không bị panel đè. */
+  :global(html[data-issue-panel]) .sidebar { position: relative; z-index: 42; }
 }
 
 /* Cửa sổ rộng: sidebar ghim theo khung nhìn, cửa sổ vẫn là phần tử cuộn (049; giữ window.scrollY mà e2e 027 dựa vào) */
 @media (min-width: 900px) {
-  /* z-index 1: stacking context của sidebar nằm trên nội dung định vị của trang, để khung chuông (fixed) không bị đè (084) */
-  .sidebar { position: sticky; top: 0; z-index: 1; height: 100vh; overflow-y: auto; }
+  /* z-index 42: stacking context của sidebar nằm trên nội dung định vị của trang và trên panel issue (41), để khung chuông (fixed) không bị đè (084, 112) */
+  .sidebar { position: sticky; top: 0; z-index: 42; height: 100vh; overflow-y: auto; }
 }

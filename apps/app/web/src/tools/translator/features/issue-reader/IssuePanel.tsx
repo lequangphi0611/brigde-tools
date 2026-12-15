@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconButton } from "../../../../shared/ui/IconButton.tsx";
@@ -10,6 +10,7 @@ import { issuePanelNav, type IssuePanelList } from "./issue-panel-nav.ts";
 import { nextIssueId } from "./issue-sequence.ts";
 import { panelKeyAction } from "./panel-keys.ts";
 import { useCloseIssuePanel, usePanelFocus } from "./use-issue-panel.ts";
+import { usePanelLayout } from "./use-panel-layout.ts";
 import styles from "./IssuePanel.module.css";
 
 interface IssuePanelProps {
@@ -30,6 +31,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   const close = useCloseIssuePanel(list);
   const navigate = useNavigate();
   usePanelFocus(panelRef, issueId, close);
+  const { mode: layout, coverTop } = usePanelLayout();
 
   // j/k: chuyển issue bằng `replace` (không thêm lịch sử), giữ cờ `issuePanel` và search lúc mở để đóng panel vẫn lùi đúng.
   const router = useRouter();
@@ -59,42 +61,44 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
 
   return createPortal(
     <IssueReader
-        issueId={issueId}
-        notFoundAction={<Button variant="secondary" data-testid="issue-not-found-close" onClick={close}>Quay lại danh sách</Button>}
-        frame={({ label, controls, mode, children }) => (
-          <div
-            ref={panelRef}
-            className={styles.panel}
-            role="dialog"
-            tabIndex={-1}
-            aria-describedby="issue-panel-keys"
-            {...(controls !== null ? { "aria-labelledby": "issue-panel-title" } : { "aria-label": "Issue" })}
-            data-testid="issue-panel"
-          >
-            <div className={styles.sheet}>
-            <div className={styles.topbar}>
-              <p className={`${styles.ref} t-ui`} data-testid="issue-panel-ref">{label}</p>
-              <p id="issue-panel-keys" className={`${styles.keys} t-meta`} data-testid="issue-panel-keys">
-                <kbd>j</kbd>/<kbd>k</kbd>: issue sau / trước · <kbd>Esc</kbd>: đóng
-              </p>
-              <div className={styles.actions}>
-                {controls}
-                {controls !== null ? <span className={styles.divider} aria-hidden="true" /> : null}
-                <IconLink label="Mở trang đầy đủ" href={`/issues/${encodeURIComponent(issueId)}`} data-testid="issue-panel-full-page" onClick={openFullPage}>
-                  <IconExternal size={16} />
-                </IconLink>
-                <IconButton label="Đóng" data-testid="issue-panel-close" onClick={close}>
-                  <IconX size={16} />
-                </IconButton>
-              </div>
-            </div>
-            <div key={issueId} className={styles.body} data-testid="issue-page" data-view-mode={mode}>
-              {children}
-            </div>
+      issueId={issueId}
+      notFoundAction={<Button variant="secondary" data-testid="issue-not-found-close" onClick={close}>Quay lại danh sách</Button>}
+      frame={({ label, controls, mode, children }) => (
+        <div
+          ref={panelRef}
+          className={styles.panel}
+          role="dialog"
+          tabIndex={-1}
+          aria-describedby="issue-panel-keys"
+          {...(controls !== null ? { "aria-labelledby": "issue-panel-title" } : { "aria-label": "Issue" })}
+          data-testid="issue-panel"
+          data-layout={layout}
+          style={{ "--issue-panel-top": `${coverTop}px` } as CSSProperties}
+        >
+          <div className={styles.sheet}>
+          <div className={styles.topbar}>
+            <p className={`${styles.ref} t-ui`} data-testid="issue-panel-ref">{label}</p>
+            <p id="issue-panel-keys" className={`${styles.keys} t-meta`} data-testid="issue-panel-keys">
+              <kbd>j</kbd>/<kbd>k</kbd>: issue sau / trước · <kbd>Esc</kbd>: đóng
+            </p>
+            <div className={styles.actions}>
+              {controls}
+              {controls !== null ? <span className={styles.divider} aria-hidden="true" /> : null}
+              <IconLink label="Mở trang đầy đủ" href={`/issues/${encodeURIComponent(issueId)}`} data-testid="issue-panel-full-page" onClick={openFullPage}>
+                <IconExternal size={16} />
+              </IconLink>
+              <IconButton label="Đóng" data-testid="issue-panel-close" onClick={close}>
+                <IconX size={16} />
+              </IconButton>
             </div>
           </div>
-        )}
-      />,
+          <div key={issueId} className={styles.body} data-testid="issue-page" data-view-mode={mode}>
+            {children}
+          </div>
+          </div>
+        </div>
+      )}
+    />,
     document.body,
   );
 }

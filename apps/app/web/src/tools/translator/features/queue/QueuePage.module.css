@@ -1,4 +1,5 @@
-.group { padding-bottom: var(--space-6); }
+/* Container của dòng: co lại khi panel issue nằm cạnh (112). */
+.group { padding-bottom: var(--space-6); container-type: inline-size; }
 .group h2 { margin: 0 0 var(--space-1); }
 .group h2:focus { outline: none; }
 .group h2:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }

@@ -1,6 +1,6 @@
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin: 0 calc(-1 * var(--space-3)); border-bottom: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
 .row:hover { background: var(--surface-2); }
-.row[data-panel-current="true"] { background: var(--ai-soft); }
+.row[data-panel-current="true"] { background: var(--ai-soft); box-shadow: inset 3px 0 0 var(--ai); }
 .link { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); color: var(--ink); text-decoration: none; }
 .dotCell { display: inline-flex; width: 8px; height: 8px; }
 .dot { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--ai); }
@@ -9,3 +9,8 @@
 .meta time { font-variant-numeric: tabular-nums; }
 .action { padding-right: var(--space-2); }
 .error { grid-column: 1 / -1; margin: 0; padding: 0 var(--space-3) var(--space-2); color: var(--status-failed); }
+
+/* Cột danh sách hẹp (cạnh panel issue, 112; cửa sổ rất hẹp): meta rút gọn, ẩn giờ trước, giữ số issue. Container: `.list` của InboxPage. */
+@container (max-width: 519px) {
+  .meta > time, .meta > [aria-hidden="true"] { display: none; }
+}

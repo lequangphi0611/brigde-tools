@@ -76,7 +76,7 @@
   --topbar-h: 48px;
   --control-h: 32px;
   --panel-max: 1120px;
-  --panel-peek: 160px;
+  --list-min: 380px;
   --content-max: 1440px;
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
   --font-ja: "Yu Gothic UI", "Meiryo UI", Meiryo, "Hiragino Sans", "Noto Sans JP", sans-serif;
