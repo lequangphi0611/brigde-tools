@@ -332,7 +332,8 @@ function walk(value: unknown, keys: string[] = [], numbers: Array<[string, numbe
 }
 /**
  * Kiểm cấu trúc một response phía người nhận: không khoá nào gợi tới dữ liệu riêng; lá số chỉ ở `id` (= id bộ), `version`,
- * `projectCount`; userId của chủ không nằm ở lá số nào (trừ khi trùng đúng id bộ); không chuỗi riêng nào trong thân.
+ * `projectCount`; userId của chủ không nằm ở lá số `id` nào (trừ khi trùng đúng id bộ; `version`/`projectCount` là bộ đếm, có thể trùng
+ * số với userId một cách tình cờ); không chuỗi riêng nào trong thân.
  */
 function expectRecipientSafe(body: Body, label: string, ownerUserId: number, ruleSetIds: number[]) {
   const { keys, numbers } = walk(body.json);
@@ -340,7 +341,7 @@ function expectRecipientSafe(body: Body, label: string, ownerUserId: number, rul
   for (const [k, n] of numbers) {
     expect(["id", "version", "projectCount"], `${label}: lá số ở khoá "${k}"`).toContain(k);
     if (k === "id") expect(ruleSetIds, `${label}: id phải là id bộ`).toContain(n);
-    if (n === ownerUserId && !ruleSetIds.includes(n)) throw new Error(`${label}: userId của chủ xuất hiện ở khoá "${k}"`);
+    if (k === "id" && n === ownerUserId && !ruleSetIds.includes(n)) throw new Error(`${label}: userId của chủ xuất hiện ở khoá "${k}"`);
   }
   expectNoPrivate(body.text, label);
   expect(body.cacheControl, `${label}: Cache-Control`).toContain("no-store");
