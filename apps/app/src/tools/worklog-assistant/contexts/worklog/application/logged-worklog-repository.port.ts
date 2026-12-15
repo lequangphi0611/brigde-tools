@@ -60,7 +60,8 @@ export const MAX_COMMENTS_LOOKUP = 200;
 export interface LoggedWorklogRepository {
   /** Mở một lô (ngay sau khi kiểm định danh); trả id. `startedAt`: ISO UTC từ `Clock`. */
   startBatch(ownerUserId: number, startedAt: string): number;
-  recordLogged(record: LoggedWorklogRecord): void;
+  /** Trả id của bản ghi (099: tham chiếu từ ví dụ sửa). */
+  recordLogged(record: LoggedWorklogRecord): number;
   finishBatch(batchId: number, counts: LogBatchCounts): void;
   /**
    * (097 D-3) Comment đã gửi của các worklog id thuộc **chính** người này (id của người khác hoặc không có → không có mục). Tối đa

@@ -707,3 +707,43 @@ describe("102 migration 0027 worklog-jira-flavor (AC-12)", () => {
     db.close();
   });
 });
+
+describe("099 migration 0028 worklog-edit-example (AC-9)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0028-worklog-edit-example; 0026, 0027 không đổi", () => {
+    expect(all.find((m) => m.number === 28)?.name).toBe("0028-worklog-edit-example");
+    expect(all.find((m) => m.number === 27)?.name).toBe("0027-worklog-jira-flavor");
+    expect(all.find((m) => m.number === 26)?.sql).not.toContain("worklog_edit_example");
+  });
+
+  it("nâng cấp từ 27: một bảng mới rỗng, user_version = 28, dữ liệu cũ giữ nguyên", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(27));
+    db.raw.prepare("INSERT INTO worklog_log_batch (owner_user_id, started_at) VALUES (7, 't')").run();
+    const before = db.raw.prepare("SELECT * FROM worklog_log_batch").all();
+    const tablesBefore = (db.raw.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((t) => t.name);
+    expect(runMigrations(db, upTo(28))).toEqual([28]);
+    expect(db.schemaVersion()).toBe(28);
+    const tablesAfter = (db.raw.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((t) => t.name);
+    expect(tablesAfter.filter((t) => !tablesBefore.includes(t))).toEqual(["worklog_edit_example"]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_edit_example").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT * FROM worklog_log_batch").all()).toEqual(before);
+    db.close();
+  });
+
+  it("CHECK chủ, bộ, phiên bản dương; NOT NULL; id không dùng lại", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(28));
+    const ins = db.raw.prepare(
+      "INSERT INTO worklog_edit_example (owner_user_id, rule_set_id, rule_version, user_text, ai_entry, logged_entry, logged_entry_id, created_at) VALUES (?, ?, ?, 'u', '{}', '{}', NULL, 't')",
+    );
+    const a = Number(ins.run(7, 1, 1).lastInsertRowid);
+    ins.run(7, 1, 1);
+    for (const bad of [[0, 1, 1], [7, 0, 1], [7, 1, 0], [7, null, 1], [7, 1, null]]) expect(() => ins.run(...(bad as [number, number, number]))).toThrow();
+    db.raw.prepare("DELETE FROM worklog_edit_example WHERE id = ?").run(a + 1);
+    expect(Number(ins.run(7, 1, 1).lastInsertRowid)).toBe(a + 2);
+    db.close();
+  });
+});

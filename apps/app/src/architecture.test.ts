@@ -473,7 +473,8 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     ["DraftRepository", "draft-repository.port.ts", "sqlite-draft-repository.ts", "SqliteDraftRepository"],
     ["ChatRepository", "chat-repository.port.ts", "sqlite-chat-repository.ts", "SqliteChatRepository"],
     ["LoggedWorklogRepository", "logged-worklog-repository.port.ts", "sqlite-logged-worklog-repository.ts", "SqliteLoggedWorklogRepository"],
-  ])("L17 (095 AC-14, 096 AC-14) %s chỉ khai báo ở application của Worklog; chỉ cài ở infrastructure của Worklog; chỉ composition root dựng", (name, port, implFile, implClass) => {
+    ["EditExampleRepository", "edit-example-repository.port.ts", "sqlite-edit-example-repository.ts", "SqliteEditExampleRepository"],
+  ])("L17 (095 AC-14, 096 AC-14, 099 AC-11) %s chỉ khai báo ở application của Worklog; chỉ cài ở infrastructure của Worklog; chỉ composition root dựng", (name, port, implFile, implClass) => {
     const declared = codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
     expect(declared).toEqual([`${APP}/${port}`]);
     const impls = codeFiles

@@ -49,8 +49,8 @@ export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
     return Number(this.db.raw.prepare("INSERT INTO worklog_log_batch (owner_user_id, started_at) VALUES (?, ?)").run(ownerUserId, startedAt).lastInsertRowid);
   }
 
-  recordLogged(r: LoggedWorklogRecord): void {
-    this.db.raw
+  recordLogged(r: LoggedWorklogRecord): number {
+    const result = this.db.raw
       .prepare(
         "INSERT INTO worklog_logged_entry (owner_user_id, batch_id, draft_entry_id, date, issue_key, jira_worklog_id, started, time_spent_seconds, comment, work_ref, ticket_source, rule_set_id, rule_version, ai_origin, verify, logged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
@@ -72,6 +72,7 @@ export class SqliteLoggedWorklogRepository implements LoggedWorklogRepository {
         r.verify.length === 0 ? null : r.verify.join(","),
         r.loggedAt,
       );
+    return Number(result.lastInsertRowid);
   }
 
   finishBatch(batchId: number, c: LogBatchCounts): void {

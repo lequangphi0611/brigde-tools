@@ -3,8 +3,10 @@ import { openAppStorage } from "../../../../../shared/infrastructure/sqlite/app-
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import { SqliteUnitOfWork } from "../../../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { ControllableClock } from "../../../../../shared/testing/controllable-clock.ts";
+import type { VnDate } from "../domain/vn-date.ts";
 import type { DraftRuleSet } from "../domain/worklog-draft.ts";
 import { SqliteChatRepository } from "../infrastructure/sqlite-chat-repository.ts";
+import { SqliteEditExampleRepository } from "../infrastructure/sqlite-edit-example-repository.ts";
 import { GetChat, StartNewChat } from "./chat-thread.ts";
 
 const MAI = 7;
@@ -60,5 +62,27 @@ describe("095 GetChat / StartNewChat (D-6, D-11)", () => {
     expect(getChat.read(MAI).messages).toEqual([]);
     expect((db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_chat_message").get() as { n: number }).n).toBe(0);
     expect((db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_chat_thread").get() as { n: number }).n).toBe(1); // luồng mở giữ lại, rỗng
+  });
+
+  it("099 AC-9: xoá tin quá 7 ngày không xoá ví dụ sửa", () => {
+    const examples = new SqliteEditExampleRepository(db);
+    const t = chats.createThread(MAI, "2026-12-11T02:00:00.000Z");
+    chats.appendMessage(t.id, { role: "user", text: "sáng fix bug", payload: null }, "2026-12-11T02:00:00.000Z");
+    examples.add(
+      MAI,
+      {
+        ruleSetId: 4,
+        ruleVersion: 3,
+        userText: "sáng fix bug",
+        aiEntry: { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "a" },
+        logged: { date: "2026-12-11" as VnDate, logTicket: "SM-1", workRef: "x#1", durationMinutes: 60, description: "a" },
+        createdAt: "2026-12-11T02:30:00.000Z",
+      },
+      null,
+    );
+    clock.set("2026-12-30T03:00:00Z");
+    expect(getChat.read(MAI).messages).toEqual([]);
+    expect((db.raw.prepare("SELECT COUNT(*) AS n FROM worklog_chat_message").get() as { n: number }).n).toBe(0);
+    expect(examples.listForRuleSet(MAI, 4).map((e) => e.userText)).toEqual(["sáng fix bug"]);
   });
 });
