@@ -10,4 +10,17 @@ export interface FirstAdminCreated {
   readonly occurredAt: string;
 }
 
-export type IdentityEvent = FirstAdminCreated;
+/**
+ * (103, ADR-0048) Một tài khoản vừa được tạo (thiết lập admin lần đầu, link mời, route harness tạo tài khoản). Phát trong transaction
+ * của use case tạo tài khoản. Tracking nghe để ghi mốc đọc của người xem mới. Admin mặc định của harness không phát.
+ */
+export interface AccountCreated {
+  readonly type: "AccountCreated";
+  readonly userId: number;
+  /** Người xem (ADR-0029) của tài khoản, dạng `user:<id>`. */
+  readonly viewerId: string;
+  readonly role: "admin" | "member";
+  readonly occurredAt: string;
+}
+
+export type IdentityEvent = FirstAdminCreated | AccountCreated;

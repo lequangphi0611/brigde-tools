@@ -80,18 +80,21 @@ describe("029 AC-6 SetUpFirstAdmin", () => {
     s = build();
   });
 
-  it("tạo admin + phiên + đúng một FirstAdminCreated; lần hai → already_set_up không event", async () => {
+  it("tạo admin + phiên + FirstAdminCreated và AccountCreated (103) cùng lô; lần hai → already_set_up không event", async () => {
     expect(s.authState.current()).toBe("setup_required");
     const r = await s.setUp.setUp("octo-cat", P);
     expect(r).toMatchObject({ ok: true, user: { username: "octo-cat", role: "admin" } });
     expect(count(s.db, "user_account")).toBe(1);
     expect(count(s.db, "user_session")).toBe(1);
-    expect(s.events.published).toEqual([{ type: "FirstAdminCreated", userId: 1, viewerId: "user:1", occurredAt: "2026-12-01T03:00:00.000Z" }]);
+    expect(s.events.published).toEqual([
+      { type: "FirstAdminCreated", userId: 1, viewerId: "user:1", occurredAt: "2026-12-01T03:00:00.000Z" },
+      { type: "AccountCreated", userId: 1, viewerId: "user:1", role: "admin", occurredAt: "2026-12-01T03:00:00.000Z" },
+    ]);
     expect(s.authState.current()).toBe("ready");
 
     expect(await s.setUp.setUp("khac", P)).toEqual({ ok: false, error: "already_set_up" });
     expect(count(s.db, "user_account")).toBe(1);
-    expect(s.events.published).toHaveLength(1);
+    expect(s.events.published).toHaveLength(2);
   });
 
   it("hai lời gọi đồng thời → đúng một thành công", async () => {
@@ -99,7 +102,7 @@ describe("029 AC-6 SetUpFirstAdmin", () => {
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, error: "already_set_up" }]);
     expect(count(s.db, "user_account")).toBe(1);
-    expect(s.events.published).toHaveLength(1);
+    expect(s.events.published).toHaveLength(2);
   });
 
   it("username hoặc mật khẩu sai chính sách → mã tương ứng, không ghi gì", async () => {

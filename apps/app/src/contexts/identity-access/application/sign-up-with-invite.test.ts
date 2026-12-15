@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
+import { RecordingEventBus } from "../../../shared/testing/recording-event-bus.ts";
 import type { GrantableProject } from "../domain/invite.ts";
 import type { GrantableTool } from "../domain/tool-access.ts";
 import { CHEAP_SCRYPT_PARAMS, ScryptPasswordHasher } from "../infrastructure/scrypt-password-hasher.ts";
@@ -35,13 +36,14 @@ function build(opts: { hasher?: PasswordHasher } = {}) {
   const tokens = new CryptoSessionTokens();
   const unitOfWork = new SqliteUnitOfWork(db);
   const hasher = opts.hasher ?? new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS);
+  const events = new RecordingEventBus();
   accounts.add({ username: "fake-user", usernameKey: "fake-user", role: "admin", passwordHash: "h", createdAt: T0 });
   const state = { projects: [{ id: "org:fake/1", title: "Fake Project", ref: "fake/1" }, { id: "org:fake/2", title: "Hai", ref: "fake/2" }] as GrantableProject[], catalog };
   const projects: GrantableProjectCatalog = { projectsOf: (t) => (t === "translator" ? state.projects : []) };
   let n = 0;
   const inviteDeps = { invites, accounts, tokens: { generate: () => `tok-${++n}` }, projects, unitOfWork, clock, catalog };
   const make = (over: { catalog?: readonly GrantableTool[]; hasher?: PasswordHasher } = {}) =>
-    new SignUpWithInvite({ invites, accounts, access, sessions, hasher: over.hasher ?? hasher, tokens, unitOfWork, clock, catalog: over.catalog ?? catalog });
+    new SignUpWithInvite({ invites, accounts, access, sessions, hasher: over.hasher ?? hasher, tokens, unitOfWork, events, clock, catalog: over.catalog ?? catalog });
   const create = new CreateInvite(inviteDeps);
   const mk = (grants = [tr("org:fake/1")], days: number | null = 7): string => {
     const r = create.create(1, { tools: grants, expiresInDays: days });
@@ -50,11 +52,11 @@ function build(opts: { hasher?: PasswordHasher } = {}) {
   };
   const rows = () =>
     ["user_account", "user_tool_grant", "user_project_grant", "invite_signup", "user_session"].map((t) => (db.raw.prepare(`SELECT count(*) n FROM ${t}`).get() as { n: number }).n);
-  return { db, clock, accounts, sessions, access, invites, tokens, hasher, unitOfWork, projects, state, inviteDeps, signUp: make(), make, mk, rows, stop: new StopInvite(inviteDeps), list: new ListInvites(inviteDeps), create };
+  return { db, events, clock, accounts, sessions, access, invites, tokens, hasher, unitOfWork, projects, state, inviteDeps, signUp: make(), make, mk, rows, stop: new StopInvite(inviteDeps), list: new ListInvites(inviteDeps), create };
 }
 
 describe("059 AC-4 SignUpWithInvite: tạo thành công", () => {
-  it("member, quyền chép, link nguồn, một phiên, không event", async () => {
+  it("member, quyền chép, link nguồn, một phiên, đúng một AccountCreated (103)", async () => {
     const s = build();
     const token = s.mk();
     const r = await s.signUp.signUp(token, "  Dong-Nghiep ", P);
@@ -67,6 +69,16 @@ describe("059 AC-4 SignUpWithInvite: tạo thành công", () => {
     const user = new ResolveSession({ sessions: s.sessions, accounts: s.accounts, tokens: s.tokens, clock: s.clock }).resolve(r.sessionToken);
     expect(user).toMatchObject({ userId: r.userId, role: "member" });
     expect(r.grants).toEqual([{ tool: "translator", projects: ["org:fake/1"] }]);
+    expect(s.events.published).toEqual([{ type: "AccountCreated", userId: r.userId, viewerId: `user:${r.userId}`, role: "member", occurredAt: T0 }]);
+  });
+
+  it("103 AC-4: handler AccountCreated ném lỗi → rollback, không có tài khoản", async () => {
+    const s = build();
+    const token = s.mk();
+    const before = s.rows();
+    s.events.failWhen = (e) => e.type === "AccountCreated";
+    await expect(s.signUp.signUp(token, "dong-nghiep", P)).rejects.toThrow();
+    expect(s.rows()).toEqual(before);
   });
 });
 

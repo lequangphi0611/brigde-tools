@@ -57,6 +57,7 @@ import type { QueuePauseStore } from "./tools/translator/contexts/translation/ap
 import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./tools/translator/contexts/tracking/application/mark-read.ts";
 import { RelistenIssue } from "./tools/translator/contexts/tracking/application/relisten-issue.ts";
 import { AdoptLocalViewingProject } from "./tools/translator/contexts/tracking/application/adopt-local-viewing-project.ts";
+import { StartViewerReadState } from "./tools/translator/contexts/tracking/application/start-viewer-read-state.ts";
 import { UnlistenOnTranslationCancelled } from "./tools/translator/contexts/tracking/application/unlisten-on-translation-cancelled.ts";
 import { MarkUnreadOnTranslationReady } from "./tools/translator/contexts/tracking/application/mark-unread-on-translation-ready.ts";
 import { BacklogQuery } from "./tools/translator/queries/backlog.ts";
@@ -459,7 +460,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     log: w.log,
   };
   const inviteSignup: InviteSignupApiDeps = {
-    signUp: new SignUpWithInvite({ invites: inviteDeps.invites, accounts, access: userAccess, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, clock: w.clock, catalog: GRANTABLE_TOOLS }),
+    signUp: new SignUpWithInvite({ invites: inviteDeps.invites, accounts, access: userAccess, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, events: w.bus, clock: w.clock, catalog: GRANTABLE_TOOLS }),
     preview: new GetInvitePreview({ invites: inviteDeps.invites, projects: inviteDeps.projects, clock: w.clock, catalog: GRANTABLE_TOOLS }),
     throttle: signupThrottle,
     readAccess: api.readAccess,
@@ -1012,6 +1013,8 @@ function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork
   w.bus.subscribe("IssueTranslationCancelled", new UnlistenOnTranslationCancelled(w.tracking).handle);
   // 029: admin đầu tiên nhận lựa chọn project đang xem của người xem `local` (cùng transaction với SetUpFirstAdmin).
   w.bus.subscribe("FirstAdminCreated", new AdoptLocalViewingProject(w.tracking).handle);
+  // 103: tài khoản mới có mốc đọc = lúc tạo (cùng transaction với use case tạo tài khoản).
+  w.bus.subscribe("AccountCreated", new StartViewerReadState(w.tracking).handle);
   const deps = { repository: w.tracking, unitOfWork: w.unitOfWork, clock: w.clock };
   return { markRead: new MarkIssueRead(deps), markUnread: new MarkIssueUnread(deps), markAllRead: new MarkAllRead(deps), relisten: new RelistenIssue(deps) };
 }
@@ -1162,7 +1165,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     // 029 D-14: app fake khởi động đã có admin mặc định `fake-user` (và `/reset` tạo lại).
     const identityHarnessDeps = identityHarness({
       storage, clock, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions, tokens: wiredIdentity.tokens, hasher: wiredIdentity.hasher, setUserAccess: wiredIdentity.setUserAccess,
-      throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
+      throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, events: bus, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
     const push = buildPush(pushHub, wiredIdentity.api);

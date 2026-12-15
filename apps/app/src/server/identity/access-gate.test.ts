@@ -328,7 +328,8 @@ describe("031 AC-7 member đọc theo phạm vi", () => {
   });
 
   it("member B2: issue ngoài phạm vi 404 giống hệt issue không tồn tại; issue trong phạm vi 200, read trung tính; admin thấy cả hai", async () => {
-    const T = "2026-12-01T03:00:00.000Z";
+    // 103: bản dịch sau mốc đọc của admin (mốc = lúc SetUpFirstAdmin) nên chưa đọc với admin.
+    const T = new Date(deps.harness!.clock.now().getTime() + 60_000).toISOString();
     const tracking = new SqliteTrackingRepository(deps.storage);
     tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
     tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });

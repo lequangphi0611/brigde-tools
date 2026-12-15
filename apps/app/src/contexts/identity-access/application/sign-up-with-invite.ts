@@ -1,8 +1,9 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
+import type { DomainEventPublisher } from "../../../shared/ports/domain-event-publisher.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import { signupDecision, type InviteId, type SignupUnavailableReason } from "../domain/invite.ts";
 import { checkPasswordPolicy, type PasswordPolicyError } from "../domain/password-policy.ts";
-import type { UserId } from "../domain/session.ts";
+import { viewerIdOf, type UserId } from "../domain/session.ts";
 import { checkToolGrants, type GrantableTool, type ToolGrant } from "../domain/tool-access.ts";
 import { parseUsername } from "../domain/username.ts";
 import type { GrantableProjectCatalog } from "./grantable-project-catalog.port.ts";
@@ -38,6 +39,8 @@ export interface SignUpWithInviteDeps {
   readonly hasher: PasswordHasher;
   readonly tokens: SessionTokens;
   readonly unitOfWork: UnitOfWork;
+  /** Phát `AccountCreated` (103) trong giao dịch tạo tài khoản. */
+  readonly events: DomainEventPublisher;
   readonly clock: Clock;
   /** Danh mục tool cấp được, do nền tảng khai. */
   readonly catalog: readonly GrantableTool[];
@@ -48,7 +51,7 @@ const isUsernameKeyConflict = (e: unknown): boolean => e instanceof Error && /UN
 /**
  * Tạo tài khoản `member` qua link mời (059, D-3). Quyền mẫu chép bằng `checkToolGrants` + `replaceGrants` TRONG giao dịch này
  * (không qua `SetUserAccess.set`: `UnitOfWork` không lồng). Băm ngoài giao dịch; link và username kiểm lại trong giao dịch.
- * Không event. Không có tham số vai trò: luôn `member`.
+ * Phát `AccountCreated` (103) trong giao dịch. Không có tham số vai trò: luôn `member`.
  */
 export class SignUpWithInvite {
   constructor(private readonly deps: SignUpWithInviteDeps) {}
@@ -77,7 +80,7 @@ export class SignUpWithInvite {
   }
 
   private write(token: string, username: { username: string; usernameKey: string }, passwordHash: string): SignUpWithInviteResult {
-    const { invites, accounts, access, clock, catalog } = this.deps;
+    const { invites, accounts, access, clock, catalog, events } = this.deps;
     const now = clock.now().toISOString();
     const invite = invites.findByToken(token);
     const decision = signupDecision(invite, now);
@@ -90,6 +93,7 @@ export class SignUpWithInvite {
     invites.recordSignup(account.id, invite.id, now);
     accounts.recordLogin(account.id, now);
     const sessionToken = issueSession(this.deps, account.id);
+    events.publish([{ type: "AccountCreated", userId: account.id, viewerId: viewerIdOf(account.id), role: "member", occurredAt: now }]);
     return { ok: true, userId: account.id, inviteId: invite.id, user: { username: account.username, role: "member", mustChangePassword: false }, sessionToken, grants: checked.grants };
   }
 }
