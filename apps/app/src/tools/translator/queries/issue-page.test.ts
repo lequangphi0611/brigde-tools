@@ -139,9 +139,9 @@ describe("031 AC-5 IssuePageQuery theo phạm vi", () => {
     board("q", "IB");
     tracking.setLastTranslatedAt("IY", T);
   });
-  it("trong phạm vi: read trung tính, projectId là board trong phạm vi; ngoài phạm vi: undefined", () => {
+  it("trong phạm vi: read của chính người xem (103), projectId là board trong phạm vi; ngoài phạm vi: undefined", () => {
     const y = page.get("IY", only("q"), "local")!;
-    expect(y.read).toEqual({ unread: false, lastTranslatedAt: null });
+    expect(y.read).toEqual({ unread: true, lastTranslatedAt: T });
     expect(y.issue.projectId).toBe("q");
     expect(page.get("IA", only("q"), "local")).toBeUndefined();
     expect(page.get("IB", only("q"), "local")!.issue.projectId).toBe("q");

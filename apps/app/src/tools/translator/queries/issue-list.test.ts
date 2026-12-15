@@ -192,13 +192,13 @@ describe("031 AC-2 Inbox lọc theo phạm vi", () => {
     tracking.setLastTranslatedAt("IA", T);
     tracking.saveViewingProject(V, P1, T);
   }
-  it("member rơi về board được cấp, read state trung tính, project ngoài phạm vi = không tồn tại", () => {
+  it("member rơi về board được cấp, read state của chính member (103), project ngoài phạm vi = không tồn tại", () => {
     twoBoards();
     const v = query.list({ viewer: V, scope: only(P2) });
     expect(v.project?.seq).toBe(2);
     expect(v.projects.map((p) => p.seq)).toEqual([2]);
     expect(ids(v)).toEqual(["IY"]);
-    expect(v.issues.every((r) => r.unread === false && r.lastTranslatedAt === null)).toBe(true);
+    expect(v.issues.map((r) => [r.id, r.unread, r.lastTranslatedAt])).toEqual([["IY", true, T]]);
     expect(tracking.getViewingProject(V)).toBe(P1);
     const out = query.list({ viewer: V, scope: only(P2), project: 1 });
     expect(out.project).toBeNull();

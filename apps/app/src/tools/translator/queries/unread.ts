@@ -1,9 +1,12 @@
 import type { TrackingRepository } from "../contexts/tracking/application/tracking-repository.port.ts";
 import { titleContentId } from "../contexts/tracking/domain/content.ts";
+import type { IssueBoard } from "../contexts/tracking/domain/issue.ts";
+import { isIssueInScope, scopedBoardOf } from "../contexts/tracking/domain/issue-scope.ts";
 import { unreadAt } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
+import type { ProjectScope } from "../../../shared/project-scope.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
 
 /** Số mục tối đa trong dropdown chuông. */
@@ -37,12 +40,24 @@ export class UnreadQuery {
     private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork; clock: Clock },
   ) {}
 
-  /** Chuông của `viewer` (103: read state theo người xem). Lọc theo phạm vi project là bước 5 của 103 (route còn `adminOnly`). */
-  get(input: { viewer: ViewerId }, limit = UNREAD_ITEMS_LIMIT): UnreadView {
+  /**
+   * Chuông của `viewer` (103: read state theo người xem) trong phạm vi project (031): `all` đếm mọi issue chưa đọc như 006b
+   * (kể cả đã rời board), tên project là project gốc; `only` chỉ issue trong phạm vi, tên project là board trong phạm vi
+   * (`scopedBoardOf`, không lộ project gốc ngoài phạm vi). Không có board xem được → rỗng.
+   */
+  get(input: { viewer: ViewerId; scope: ProjectScope }, limit = UNREAD_ITEMS_LIMIT): UnreadView {
     const { tracking, jobs, unitOfWork, clock } = this.deps;
+    const { viewer, scope } = input;
     return unitOfWork.run(() => {
       const asOf = clock.now().toISOString();
-      const all = tracking.listUnread(input.viewer);
+      if (scope.kind === "only" && scope.projectIds.size === 0) return { count: 0, items: [], asOf };
+      const candidates = tracking.listUnread(viewer);
+      const boards = new Map<string, IssueBoard[]>();
+      if (scope.kind === "only") for (const b of tracking.listBoardsOf(candidates.map((u) => u.issue.id))) boards.set(b.issueId, [...(boards.get(b.issueId) ?? []), b]);
+      const boardsOf = (issueId: string): readonly IssueBoard[] => boards.get(issueId) ?? [];
+      const all = scope.kind === "all" ? candidates : candidates.filter((u) => isIssueInScope(boardsOf(u.issue.id), scope));
+      const projectIdOf = (issue: { id: string; projectId: string }): string =>
+        scope.kind === "all" ? issue.projectId : (scopedBoardOf(boardsOf(issue.id), scope)?.projectId ?? issue.projectId);
       const count = all.length;
       const unread = all.slice(0, Math.max(0, limit));
       const titles = new Map(
@@ -66,7 +81,7 @@ export class UnreadQuery {
           number: issue.number,
           titleSource: title?.text ?? "",
           titleTranslation: translation && title ? { text: translation.text, stale: translation.sourceHash !== title.hash } : null,
-          projectTitle: projectTitle(issue.projectId),
+          projectTitle: projectTitle(projectIdOf(issue)),
           at: unreadAt(readState) ?? asOf,
         };
       });

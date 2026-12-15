@@ -60,7 +60,7 @@ describe("048 AC-20 unreadCount theo project", () => {
 
 describe("031 AC-4 ViewingProjectQuery theo phạm vi", () => {
   const only = (...ids: string[]) => ({ kind: "only" as const, projectIds: new Set(ids) });
-  it("member: board được cấp, unreadCount 0, không ghi lựa chọn", () => {
+  it("member: board được cấp, unreadCount theo chính member (103), không ghi lựa chọn", () => {
     tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
     tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });
     tracking.saveIssue({ id: "U", projectId: "org:fake/2", ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 1, url: "https://h/U", assignees: [] });
@@ -70,7 +70,7 @@ describe("031 AC-4 ViewingProjectQuery theo phạm vi", () => {
     tracking.saveViewingProject(V, "org:fake/1", T);
     const v = query.get({ viewer: V, scope: only("org:fake/2") });
     expect(v.project?.seq).toBe(2);
-    expect(v.projects.map((p) => [p.seq, p.unreadCount])).toEqual([[2, 0]]);
+    expect(v.projects.map((p) => [p.seq, p.unreadCount])).toEqual([[2, 1]]);
     expect(tracking.getViewingProject(V)).toBe("org:fake/1");
     expect(query.get({ viewer: V, scope: only() })).toEqual({ project: null, projects: [] });
   });

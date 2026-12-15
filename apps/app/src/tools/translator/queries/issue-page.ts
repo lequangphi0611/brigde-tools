@@ -7,7 +7,7 @@ import type { TranslationJobRepository } from "../contexts/translation/applicati
 import { translateNowSelection } from "../contexts/translation/domain/translate-now-selection.ts";
 import { contentTranslationStatus, type ContentJobView, type ContentTranslationView } from "../contexts/translation/domain/content-translation-status.ts";
 import type { ProjectScope } from "../../../shared/project-scope.ts";
-import { isIssueInScope, scopedBoardOf, seesReadState } from "../contexts/tracking/domain/issue-scope.ts";
+import { isIssueInScope, scopedBoardOf } from "../contexts/tracking/domain/issue-scope.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
 
@@ -78,7 +78,7 @@ export class IssuePageQuery {
         listening: isListening(issue),
       };
       const readState = tracking.getReadState(viewer, issueId) ?? READ_STATE_READ;
-      const read = seesReadState(scope) ? { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt } : { unread: false, lastTranslatedAt: null };
+      const read = { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt };
       const paused = pause.isPaused();
       if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read, queue: { paused, waiting: false } };
       const translations = new Map(jobs.listTranslationsForIssue(issueId).map((t) => [t.contentId, t]));

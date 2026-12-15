@@ -327,8 +327,8 @@ describe("031 AC-7 member đọc theo phạm vi", () => {
     expect(await missing.json()).toEqual({ error: "issue_not_found" });
   });
 
-  it("member B2: issue ngoài phạm vi 404 giống hệt issue không tồn tại; issue trong phạm vi 200, read trung tính; admin thấy cả hai", async () => {
-    // 103: bản dịch sau mốc đọc của admin (mốc = lúc SetUpFirstAdmin) nên chưa đọc với admin.
+  it("member B2: issue ngoài phạm vi 404 giống hệt issue không tồn tại; issue trong phạm vi 200, read của chính member (103); admin thấy cả hai", async () => {
+    // 103: bản dịch sau mốc đọc của admin (mốc = lúc SetUpFirstAdmin) và của member (lúc tạo) nên chưa đọc với cả hai.
     const T = new Date(deps.harness!.clock.now().getTime() + 60_000).toISOString();
     const tracking = new SqliteTrackingRepository(deps.storage);
     tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
@@ -347,7 +347,7 @@ describe("031 AC-7 member đọc theo phạm vi", () => {
 
     const inside = await get("/api/issues/I_Y", cookies.MT);
     expect(inside.status).toBe(200);
-    expect(((await inside.json()) as { read: { unread: boolean } }).read.unread).toBe(false);
+    expect(((await inside.json()) as { read: { unread: boolean } }).read.unread).toBe(true);
 
     const list = (await (await get("/api/issues", cookies.MT)).json()) as { projects: Array<{ seq: number }>; issues: Array<{ id: string }> };
     expect(list.projects.map((p) => p.seq)).toEqual([2]);

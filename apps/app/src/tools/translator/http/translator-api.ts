@@ -133,7 +133,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
   });
   // Đã đọc / chưa đọc + chuông (006b). GET không đổi dữ liệu; đánh dấu là POST riêng.
-  api.route("GET", "/api/unread", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.unread.get({ viewer: viewerOf(c) })));
+  api.route("GET", "/api/unread", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.unread.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));
   api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, async (c) => {
     const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
