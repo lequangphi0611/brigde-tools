@@ -1,6 +1,6 @@
 # 105 — "Liên quan tới tôi" + chuông chỉ đếm liên quan
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (poller + read model chuông + route `translator-api.ts`; web `features/unread`); chạm nền tảng: Identity & Access (một truy vấn đọc mới cho Tracking qua port, không đổi domain), shell chuông (`BellData` thêm câu khi rỗng), trang Tài khoản (đổi một câu giới thiệu của 104)
 - Context: **Tracking** (tập assignee quan sát ở lần quét, event `IssueAssigneesChanged`, dấu "vừa được assign" trong dấu đọc, chỉ mục mention của `Content`, hàm liên quan; migration `0032`); **Identity & Access** (truy vấn "người xem đã khớp theo login" cho port của Tracking); web shell + web translator
 - Cần UI: **có, ít** (không màn mới: đổi câu dòng trạng thái chuông khi đã khớp, câu chuông rỗng khi đã khớp, một câu trên `/account`). Đề xuất **không cần Design Artifact** (Câu hỏi 12)
@@ -385,3 +385,5 @@ Kết quả GHES thật ghi ở `docs/spikes/ghes-assignee-login.md` mục "Lầ
 | 5 Review | 2026-12-15 | APPROVE, 0 blocker, 2 should-fix (sửa), nit: (1) `PollCycle`: issue `refresh_silent` chưa tải được (chi tiết `missing` hoặc transaction lỗi) không lưu tập assignee, không phát `IssueAssigneesChanged`, vòng sau thử lại (test AC-7 thêm 2 ca); (2) `mentionedLoginKeys`: dòng ```` ``` ```` có `` ` `` phía sau trên cùng dòng là inline code, không mở rào (CommonMark); nit đã sửa: bỏ mention trong HTML comment `<!-- … -->` (kể cả nhiều dòng), `getAssigneeSets` trong transaction chỉ gọi khi `refresh_silent`, `keepRelevant` chỉ đọc siêu dữ liệu content của issue chưa liên quan theo assign (`isAssignedTo`; test `relevant-issues.test.ts`). Nit giữ nguyên: code thụt trong mục danh sách bị tính là code; BASELINE của project mới thêm nuốt một lần đổi assign (ghi một dòng ở ADR-0050 Hệ quả); câu phụ chuông "Issue có bản dịch mới sẽ hiện ở đây." để 109. UL dòng Mention cập nhật |
 | 6 Verify | 2026-12-15 | CI trên b642b6a: 7 e2e 105 xanh, 569 passed; chỉ 104 AC-11 và AC-13 đỏ đúng dự kiến (số chuông "2" sau khi khớp, chờ user duyệt re-lock, Câu 13). Unit 6371 |
 | 3b Re-lock 104 | 2026-12-16 | User duyệt Câu 13 ("Ok"). Sửa tối thiểu `104-my-github-login.spec.ts`: AC-11 bỏ kiểm `bell-count` "2"/2 `bell-item`, thay bằng không có `bell-count` + `bell-empty` "Không có issue liên quan chưa đọc."; AC-13 bỏ dòng `bell-count` "2". Orchestrator lock lại |
+| 6 Verify lần 2 | 2026-12-16 | CI trên e908f26 xanh: 584 e2e passed (gồm 104 AC-11/13 sau re-lock), 1 flaky 092 AC-9 không liên quan; unit 6436 |
+| 7 Đóng | 2026-12-16 | Spec done, roadmap ✅, campaign ✅ |
