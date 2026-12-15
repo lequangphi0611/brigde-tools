@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { JiraBaseUrl, JiraPat, JiraWorklogStarted, JqlDate, WorklogWriteRequest } from "../shared/ports/jira-gateway.port.ts";
+import type { JiraApiToken, JiraBaseUrl, JiraCloudAuth, JiraEmail, JiraPat, JiraWorklogStarted, JqlDate, WorklogWriteRequest } from "../shared/ports/jira-gateway.port.ts";
 import { FakeJiraGateway } from "./fake-jira-gateway.ts";
 import { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
 import { worklogAssistantHarness } from "./routes.ts";
@@ -450,5 +450,93 @@ describe("harness đọc issue, ghi worklog (096 Harness 1, 3, 4, 5)", () => {
     s.jira.setMyself(T, { user: { key: "mai.k", name: "mai" } });
     s.jira.addIssues(T, [{ key: "SM-1" }]);
     expect(await s.jira.addWorklog(BASE, T, "SM-1", req, opts)).toMatchObject({ kind: "created", worklog: { id: "700001" } });
+  });
+});
+
+describe("harness Jira Cloud (102 mục \"Harness\", AC-12)", () => {
+  const API = "cloud-api-mai-0123456789abcdefWXYZ";
+  const EMAIL = "mai@example.test";
+  const ACC = "712020:e2e-mai-0001";
+  const ACC_AN = "712020:e2e-an-0002";
+  const auth = (apiToken = API, email = EMAIL): JiraCloudAuth => ({ flavor: "cloud", email: email as JiraEmail, apiToken: apiToken as JiraApiToken });
+  const DAY11 = { from: "2026-12-10" as JqlDate, to: "2026-12-12" as JqlDate };
+  const json = (s: ReturnType<typeof setup>, path: string, body: unknown) =>
+    s.h.routes.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+
+  it("POST /jira/myself { token, cloudUser }: khớp khi email đúng; email khác, PAT, token lạ → unauthorized; displayName vắng → null", async () => {
+    const s = setup();
+    const res = await json(s, "/jira/myself", { token: API, cloudUser: { accountId: ACC, email: EMAIL, displayName: "Mai Nguyễn" } });
+    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    expect(await s.jira.whoAmI(BASE, auth(), opts)).toEqual({ kind: "ok", identity: { key: ACC, name: ACC, displayName: "Mai Nguyễn" } });
+    expect(await s.jira.whoAmI(BASE, auth(API, "MAI@example.test"), opts)).toEqual({ kind: "unauthorized" });
+    expect(await s.jira.whoAmI(BASE, API as JiraPat, opts)).toEqual({ kind: "unauthorized" });
+    expect(await s.jira.whoAmI(BASE, auth("nobody-0123456789"), opts)).toEqual({ kind: "unauthorized" });
+    await json(s, "/jira/myself", { token: API, cloudUser: { accountId: ACC, email: EMAIL } });
+    expect(await s.jira.whoAmI(BASE, auth(), opts)).toEqual({ kind: "ok", identity: { key: ACC, name: ACC, displayName: null } });
+    // Kịch bản lỗi áp cho cả hai loại, không xét email.
+    await json(s, "/jira/myself", { token: API, status: 403 });
+    expect(await s.jira.whoAmI(BASE, auth(API, "khac@example.test"), opts)).toEqual({ kind: "forbidden" });
+  });
+
+  it.each([
+    [{ token: API, cloudUser: { accountId: "có dấu", email: EMAIL } }],
+    [{ token: API, cloudUser: { accountId: "a".repeat(129), email: EMAIL } }],
+    [{ token: API, cloudUser: { accountId: ACC, email: "ab" } }],
+    [{ token: API, cloudUser: { accountId: ACC, email: "e".repeat(255) } }],
+    [{ token: API, cloudUser: { accountId: ACC } }],
+    [{ token: API, cloudUser: { accountId: ACC, email: EMAIL, displayName: "d".repeat(256) } }],
+    [{ token: API, cloudUser: { accountId: ACC, email: EMAIL, extra: 1 } }],
+    [{ token: API, cloudUser: { accountId: ACC, email: EMAIL }, user: { key: "k", name: "n" } }],
+  ])("POST /jira/myself body Cloud sai %j → 400 invalid_body, bảng giữ nguyên", async (body) => {
+    const s = setup();
+    await json(s, "/jira/myself", { token: API, cloudUser: { accountId: ACC, email: EMAIL } });
+    const res = await json(s, "/jira/myself", body);
+    expect([res.status, await res.json()]).toEqual([400, { error: "invalid_body" }]);
+    expect((await s.jira.whoAmI(BASE, auth(), opts)).kind).toBe("ok");
+  });
+
+  it("POST /jira/worklogs nhận author.accountId: token Cloud so accountId; author sai/rỗng → 400", async () => {
+    const s = setup();
+    s.jira.setMyself(API, { cloudUser: { accountId: ACC, email: EMAIL } });
+    const res = await json(s, "/jira/worklogs", {
+      token: API,
+      issues: [
+        {
+          key: "SM-1",
+          worklogs: [
+            { id: "1", author: { accountId: ACC }, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 5400 },
+            { id: "2", author: { accountId: ACC_AN }, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 7200 },
+          ],
+        },
+      ],
+    });
+    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    const r = await s.jira.listWorklogs(BASE, auth(), DAY11, opts);
+    expect(r).toMatchObject({ kind: "ok", issues: 1, requests: 2 });
+    expect(r.kind === "ok" && r.worklogs.map((w) => w.author)).toEqual([{ key: ACC, name: null }, { key: ACC_AN, name: null }]);
+    expect(await s.jira.listWorklogs(BASE, auth(API, "khac@example.test"), DAY11, opts)).toMatchObject({ kind: "unauthorized" });
+    for (const bad of [
+      { token: API, issues: [{ key: "SM-1", worklogs: [{ author: { accountId: "có dấu" }, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 1 }] }] },
+      { token: API, issues: [{ key: "SM-1", worklogs: [{ author: {}, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 1 }] }] },
+      { token: API, issues: [{ key: "SM-1", worklogs: [{ author: { accountId: ACC, extra: 1 }, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 1 }] }] },
+    ]) {
+      const b = await json(s, "/jira/worklogs", bad);
+      expect([b.status, await b.json()]).toEqual([400, { error: "invalid_body" }]);
+    }
+    expect((await s.jira.listWorklogs(BASE, auth(), DAY11, opts)).kind).toBe("ok");
+  });
+
+  it("ghi bằng token Cloud: bản ghi giữ bốn khoá, thân ba khoá thuần, asKey = accountId; worklog tạo ra đọc lại được theo accountId", async () => {
+    const s = setup();
+    s.jira.setMyself(API, { cloudUser: { accountId: ACC, email: EMAIL } });
+    expect((await json(s, "/jira/issues", { token: API, issues: [{ key: "SM-1" }] })).status).toBe(200);
+    const req: WorklogWriteRequest = { started: "2026-12-11T09:00:00.000+0700" as JiraWorklogStarted, timeSpentSeconds: 5400, comment: "Dòng 1\nDòng 2" };
+    expect(await s.jira.addWorklog(BASE, auth(), "SM-1", req, opts)).toMatchObject({ kind: "created", worklog: { id: "700001", author: { key: ACC, name: null } } });
+    const writes = await (await s.h.routes.request("/jira/writes")).json();
+    expect(writes).toEqual({ writes: [{ issueKey: "SM-1", body: { comment: "Dòng 1\nDòng 2", started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 5400 }, query: "", asKey: ACC }] });
+    expect(JSON.stringify(writes)).not.toContain(API);
+    expect(JSON.stringify(writes)).not.toContain(EMAIL);
+    const r = await s.jira.listWorklogs(BASE, auth(), DAY11, opts);
+    expect(r.kind === "ok" && r.worklogs.map((w) => [w.id, w.author.key])).toEqual([["700001", ACC]]);
   });
 });

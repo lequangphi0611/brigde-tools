@@ -554,7 +554,8 @@ function wireWorklogAssistant(w: {
   const logged = new SqliteLoggedWorklogRepository(w.storage);
   const api: WorklogAssistantApiDeps = {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
-    setJiraBaseUrl: new SetJiraBaseUrl({ settings: w.settings, log: w.log }),
+    // 102 D-2: địa chỉ + Loại Jira ghi trong một UnitOfWork.
+    setJiraBaseUrl: new SetJiraBaseUrl({ settings: w.settings, log: w.log, unitOfWork: w.unitOfWork }),
     checkJiraServer: new CheckJiraServer({ settings: w.settings, gateway: w.jira, log: w.log }),
     getJiraConnection,
     saveJiraToken: new SaveJiraToken({ ...deps, gateway: w.jira }),

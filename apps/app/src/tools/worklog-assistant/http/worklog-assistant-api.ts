@@ -219,9 +219,11 @@ function ruleSetDetailDtoOf(d: RuleSetDetail) {
 /** `:userId` của route admin: số nguyên dương thập phân, không số 0 đầu. */
 const USER_ID = /^[1-9][0-9]{0,14}$/;
 
-/** Status HTTP của lỗi Lưu token (089 D-6). */
+/** Status HTTP của lỗi Lưu token (089 D-6; 102 D-8: `invalid_email` 400, `flavor_mismatch` 409). */
 const SAVE_ERROR_STATUS = {
   invalid_token: 400,
+  invalid_email: 400,
+  flavor_mismatch: 409,
   jira_url_not_set: 409,
   identity_mismatch: 409,
   identity_linked_elsewhere: 409,

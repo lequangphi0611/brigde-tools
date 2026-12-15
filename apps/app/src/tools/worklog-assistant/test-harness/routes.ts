@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { isJiraAccountId } from "../contexts/worklog/domain/jira-identity.ts";
 import { JIRA_UNREACHABLE_REASONS, JIRA_WORKLOG_LIMITS } from "../shared/ports/jira-gateway.port.ts";
 import type { FakeJiraGateway, FakeJiraWriteStep } from "./fake-jira-gateway.ts";
 import type { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
@@ -46,12 +47,20 @@ const jiraScriptSchema = z.union([
 ]);
 
 const TOKEN = z.string().min(1).max(512);
-/** Kịch bản `myself` cho một token (089 D-9): strict, đúng một dạng. */
+/** `accountId` Jira Cloud (102): cùng luật `isJiraAccountId` của domain. */
+const ACCOUNT_ID = z.string().refine((v) => isJiraAccountId(v));
+/** Kịch bản `myself` cho một token (089 D-9): strict, đúng một dạng. (102) `cloudUser`: token là API token Jira Cloud. */
 const myselfSchema = z.union([
   z
     .object({
       token: TOKEN,
       user: z.object({ key: z.string().min(1).max(255), name: z.string().min(1).max(255), displayName: z.string().max(255).optional() }).strict(),
+    })
+    .strict(),
+  z
+    .object({
+      token: TOKEN,
+      cloudUser: z.object({ accountId: ACCOUNT_ID, email: z.string().min(3).max(254), displayName: z.string().max(255).optional() }).strict(),
     })
     .strict(),
   z.object({ token: TOKEN, status: z.number().int().min(400).max(599) }).strict(),
@@ -64,7 +73,11 @@ const myselfSchema = z.union([
 const worklogSeedSchema = z
   .object({
     id: z.string().regex(/^[0-9]{1,20}$/).optional(),
-    author: z.object({ key: z.string().min(1).max(255).optional(), name: z.string().min(1).max(255).optional() }).strict(),
+    // (102) `accountId` cho dữ liệu của API token Cloud; `author` phải có ít nhất một khoá.
+    author: z
+      .object({ key: z.string().min(1).max(255).optional(), name: z.string().min(1).max(255).optional(), accountId: ACCOUNT_ID.optional() })
+      .strict()
+      .refine((a) => a.key !== undefined || a.name !== undefined || a.accountId !== undefined),
     started: z.string().min(1).max(64),
     timeSpentSeconds: z.number().int().min(0).max(604_800),
   })
@@ -169,7 +182,9 @@ const reminderSchema = z.object({ autoRefresh: z.boolean() }).strict();
  * - (096 Harness 3) `POST /jira/writes { token, steps, perIssue? }`: thay toàn bộ kịch bản ghi của token. Strict; sai → `400`.
  * - (096 Harness 4) `GET /jira/writes` → `{ writes: [{ issueKey, body, query, asKey }] }`, mọi lần `addWorklog` từ lần reset gần nhất.
  * - (089 D-9) `POST /jira/myself`: đặt (thay) phản hồi `myself` cho một token (strict; sai → `400 { error: "invalid_body" }`, bảng giữ
- *   nguyên). Token chưa có trong bảng → `unauthorized`. Không xoá bộ đếm, không phát tín hiệu đẩy.
+ *   nguyên). Token chưa có trong bảng → `unauthorized`. Không xoá bộ đếm, không phát tín hiệu đẩy. (102) Dạng `{ token, cloudUser }`:
+ *   `token` là API token Cloud, khớp khi lời gọi `JiraCloudAuth` mang đúng `email`.
+ * - (102) `POST /jira/worklogs` nhận `author.accountId` (qua `isJiraAccountId`) cho dữ liệu của API token Cloud.
  * - (090 D-10) `POST /jira/worklogs`: đặt (thay) dữ liệu/kịch bản worklog của một token (strict; sai → `400 { error: "invalid_body" }`,
  *   dữ liệu giữ nguyên). Không xoá bộ đếm, không phát tín hiệu đẩy.
  * - (092 D-11) `POST /reminder { autoRefresh: boolean }` (strict; sai → `400 { error: "invalid_body" }`): bật/tắt tự đếm ngày thiếu.
@@ -197,6 +212,9 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
     if ("user" in script) {
       const { key, name, displayName } = script.user;
       deps.jira.setMyself(token, { user: { key, name, ...(displayName !== undefined ? { displayName } : {}) } });
+    } else if ("cloudUser" in script) {
+      const { accountId, email, displayName } = script.cloudUser;
+      deps.jira.setMyself(token, { cloudUser: { accountId, email, ...(displayName !== undefined ? { displayName } : {}) } });
     } else deps.jira.setMyself(token, script);
     return c.json({ ok: true });
   });
@@ -210,7 +228,11 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
         ...(summary !== undefined ? { summary } : {}),
         worklogs: worklogs.map(({ id, author, started, timeSpentSeconds }) => ({
           ...(id !== undefined ? { id } : {}),
-          author: { ...(author.key !== undefined ? { key: author.key } : {}), ...(author.name !== undefined ? { name: author.name } : {}) },
+          author: {
+            ...(author.key !== undefined ? { key: author.key } : {}),
+            ...(author.name !== undefined ? { name: author.name } : {}),
+            ...(author.accountId !== undefined ? { accountId: author.accountId } : {}),
+          },
           started,
           timeSpentSeconds,
         })),
