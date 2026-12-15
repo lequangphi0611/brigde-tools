@@ -1,0 +1,30 @@
+# Campaign relevant-inbox
+- Mục tiêu: hoàn thành epic `docs/product/epics/relevant-inbox.md` (chuông và Inbox theo từng người: đọc/chưa đọc riêng, liên quan tới tôi, Quan tâm, Ghim, nhóm theo ngày, panel không modal) — story 103–112.
+- Quyền uỷ: toàn bộ (user 2026-12-15) — orchestrator tự duyệt mọi GATE của /feature, kể cả `pnpm e2e:lock` và re-lock e2e đã khoá được nêu trong epic (031 AC-9/10/11/16, 052 AC-6, 010, 048, 027 AC-7/AC-22); mỗi quyết định như vậy ghi 1 dòng vào "Cần user xác nhận". Không uỷ: đổi quyết định sản phẩm đã chốt trong epic (Nhật ký quyết định), re-lock e2e ngoài danh sách trên.
+- Khoảng chờ giữa story: 0
+- Nhánh: `claude/kind-hopper-dr57i5` · PR: một PR cập nhật dần theo từng story (user chốt)
+- Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi/quyết định ngoài quyền uỷ; tới mục cần user làm tay (110); câu hỏi mở chặn mà epic không trả lời.
+
+## Thứ tự
+| # | Mục | Skill | Trạng thái | Commit đóng |
+|---|---|---|---|---|
+| 1 | 103 Đọc/chưa đọc riêng từng người + chuông member | /feature | chờ | |
+| 2 | 110 Spike GHES (phần code: cờ `github-check`) | /feature | chờ (sau code: cần user chạy tay trên Windows) | |
+| 3 | 104 GitHub login của tôi + trạng thái khớp | /feature | chờ | |
+| 4 | 108 Inbox nhóm theo ngày (gộp 050) | /feature | chờ | |
+| 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | chờ | |
+| 6 | 105 Liên quan tới tôi + chuông lọc | /feature | chờ (cần kết quả 110 trước GATE 1) | |
+| 7 | 109 Lý do trên mục chuông | /feature | chờ | |
+| 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | chờ | |
+| 9 | 107 Inbox tab Liên quan / Tất cả | /feature | chờ | |
+| 10 | 111 Ghim ở Inbox | /feature | chờ | |
+
+## Hẹn kế
+Chưa hẹn. Session chạy campaign bắt đầu bằng `/campaign resume relevant-inbox`.
+
+## Cần user xác nhận cuối chiến dịch
+- (trống)
+
+## Việc user phải làm tay
+- 110: chạy `github-check` với cờ mới trên Windows + bước tay assign/bỏ assign chính mình trên project cá nhân GHES, gõ lại các dòng output (chỉ mã/số) — chặn GATE 1 của 105.
+- Bảng kiểm Windows của từng story (nếu spec có).
