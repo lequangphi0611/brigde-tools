@@ -1,6 +1,6 @@
 # 107 — Inbox tab "Liên quan tới tôi" / "Tất cả"
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: translator (read model `queries/issue-list.ts`, route `GET /api/issues` trong `http/translator-api.ts`; web `features/inbox`). Không chạm Identity & Access (chỉ dùng `githubIdentityOf` đã có của 104), không chạm shell
 - Context: **Tracking** (read model Inbox, ADR-0013/ADR-0024; dùng lại `keepRelevant` của 105/106, ADR-0050). **Không** đổi domain, port, event, migration, harness
 - Cần UI: **có** (thanh tab mới trên Inbox cho người đã khớp, trạng thái rỗng riêng của tab Liên quan). Đề xuất **có bước design ngắn** (Câu hỏi 8)
@@ -276,7 +276,7 @@ Chờ bước design. Ràng buộc cho designer:
 
 ## Câu hỏi mở
 (Campaign uỷ GATE; mỗi câu có mặc định và lý do. Câu 1 **cần user** — ngoài quyền uỷ.)
-1. [ ] **(Cần user, chặn bước lock)** Re-lock 12 test của e2e 105, 106, 109 (bảng "Re-lock e2e đã khoá") để giữ quyết định epic (6) "mặc định tab Liên quan"? **Mặc định đề xuất: có, sửa tối thiểu** (`/?view=all` trước các dòng đọc issue không liên quan; không đổi ý test). Lý do: không có thiết kế nào vừa giữ (6) vừa không re-lock (Phản biện 2); các assertion vỡ là "Inbox không lọc" mà 105 cố ý để 107 đổi, hoặc chỉ dùng dòng Inbox để chờ trang tải. Phương án không re-lock: mặc định tab **Tất cả** cho mọi người — đổi quyết định đã chốt (6), cũng cần user.
+1. [x] (User duyệt 2026-12-16) **(Cần user, chặn bước lock)** Re-lock 12 test của e2e 105, 106, 109 (bảng "Re-lock e2e đã khoá") để giữ quyết định epic (6) "mặc định tab Liên quan"? **Mặc định đề xuất: có, sửa tối thiểu** (`/?view=all` trước các dòng đọc issue không liên quan; không đổi ý test). Lý do: không có thiết kế nào vừa giữ (6) vừa không re-lock (Phản biện 2); các assertion vỡ là "Inbox không lọc" mà 105 cố ý để 107 đổi, hoặc chỉ dùng dòng Inbox để chờ trang tải. Phương án không re-lock: mặc định tab **Tất cả** cho mọi người — đổi quyết định đã chốt (6), cũng cần user.
 2. [ ] Cổng dùng thật M2 ("1 tuần trước 107"): làm 107 ngay trong campaign hay dừng chờ? **Mặc định: làm ngay**, để `/roadmap replan` sau M2 điều chỉnh. Lý do: campaign đã gồm 107/111 trong phạm vi user duyệt; 107 dùng nguyên `keepRelevant` nên đổi định nghĩa sau M2 tự áp lên Inbox, phần riêng của 107 (tab, URL, trạng thái rỗng) không phải làm lại (Phản biện 10). Hệ quả: số đo A6 trên máy thật lấy khi tab đã có.
 3. [ ] Tab giữ trên URL (`view=all`, mặc định vắng) hay lưu theo người? **Mặc định: URL.** Lý do: như lọc trạng thái (010) và tìm; Back/F5/panel giữ tab; epic chốt "mặc định Liên quan" cho mỗi lần mở; lưu theo người cần bảng/migration.
 4. [ ] Số chưa đọc trên `/projects` (và sidebar) có lọc theo tab không? **Mặc định: không** (epic mục 4: "Để sau: bộ đếm theo tab trên `/projects`"; 048 khoá). Câu "lọc `/projects` (107)" trong mục Ngoài phạm vi của spec 105 lệch với epic: theo epic.
@@ -300,3 +300,4 @@ Chờ bước design. Ràng buộc cho designer:
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-15 | Analyst: 17 AC (unit AC-1–4, e2e AC-5–15, AC-16 lock, AC-17 tay); không migration, không ADR mới (bổ sung ADR-0050), cần design ngắn. Chặn: re-lock 12 test của 105/106/109 (ngoài danh sách uỷ) nếu giữ mặc định tab Liên quan (Câu hỏi 1, cần user) |
+| 1b GATE 1 | 2026-12-16 | User duyệt Câu 1 (re-lock 12 test 105/106/109 bằng `/?view=all`). Orchestrator duyệt mặc định Câu 2–10: làm 107 trước mốc M2, replan sau điều chỉnh; tab trên URL; `/projects` không đếm theo tab; giữ 027 AC-21; gọi `githubIdentityOf` (lỗi = chưa khớp); không số trên tab; có design ngắn; push lịch sử; không thêm lối "tìm trong tab Tất cả". Làm sau 112 (cùng sửa InboxPage) |

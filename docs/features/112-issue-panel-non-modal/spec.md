@@ -1,6 +1,6 @@
 # 112 — Panel issue không modal
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: translator (web `features/issue-reader`, `features/inbox`, `features/backlog`, `features/queue`; shell web chỉ đụng lớp xếp chồng của chuông)
 - Context: Tracking (UI). **Không** đổi domain, port, read model, route `/api/*`, migration, harness
 - Cần UI: **có** (bố cục panel cạnh danh sách, chế độ theo bề rộng cửa sổ, bỏ lớp phủ, focus giữa hai vùng)
@@ -282,7 +282,7 @@ Chờ bước design. Ràng buộc cho designer (chi tiết ở D-1…D-6):
 
 ## Câu hỏi mở
 (Campaign uỷ toàn bộ GATE, trừ re-lock ngoài danh sách và đổi quyết định đã chốt trong epic. Câu 1 chặn vì ngoài quyền uỷ.)
-1. [ ] **(Chặn, cần user) Re-lock dòng `aria-modal="true"` của 027 AC-1** (`027-issue-side-panel.spec.ts:99`), ngoài danh sách uỷ quyền (chỉ AC-7, AC-22). Mặc định đề xuất: **xin user duyệt** sửa đúng dòng đó thành "không có `aria-modal="true"`", giữ `role="dialog"` và tên truy cập. Nếu user không duyệt: hướng b (giữ `aria-modal="true"`, ghi nợ a11y vào ADR-0025) trước hướng c (bật/tắt theo focus). Lý do: WAI-ARIA 1.2 yêu cầu nội dung ngoài phần tử `aria-modal="true"` không tương tác được.
+1. [x] (User duyệt 2026-12-16) **(Chặn, cần user) Re-lock dòng `aria-modal="true"` của 027 AC-1** (`027-issue-side-panel.spec.ts:99`), ngoài danh sách uỷ quyền (chỉ AC-7, AC-22). Mặc định đề xuất: **xin user duyệt** sửa đúng dòng đó thành "không có `aria-modal="true"`", giữ `role="dialog"` và tên truy cập. Nếu user không duyệt: hướng b (giữ `aria-modal="true"`, ghi nợ a11y vào ADR-0025) trước hướng c (bật/tắt theo focus). Lý do: WAI-ARIA 1.2 yêu cầu nội dung ngoài phần tử `aria-modal="true"` không tương tác được.
 2. [ ] **Bố cục rộng: cạnh nhau hay phủ chừa rộng hơn** (D-2). Mặc định: **cạnh nhau** ở ≥ `B`. Lý do: danh sách, ô tìm, meta dòng, nút đọc đều dùng được; phủ thì che nửa phải dòng. Điều kiện: giữ được 027 AC-9; không giữ được thì designer/implementer chuyển sang phủ chừa ≥ phần cần bấm.
 3. [ ] **Ngưỡng `B` và chế độ dưới `B`** (D-2). Mặc định: `B` do designer chốt (gợi ý 1200px; 1280 phải là cạnh nhau); dưới `B` panel phủ vùng nội dung, chừa shell, danh sách bị che thì `inert`. Phương án khác: dưới `B` giữ hẳn hành vi modal của 027 (rẻ hơn, nhưng chuông/sidebar không dùng được ở cửa sổ hẹp, trái chữ của story).
 4. [ ] **Esc khi focus ngoài panel** (D-5, epic Câu 5). Mặc định: **đóng**, trừ khi đang gõ ở ô nhập hoặc chuông đang mở. Phương án khác: chỉ đóng khi focus trong panel (an toàn hơn nhưng Esc "không làm gì" sau khi bấm vào danh sách, khó đoán).
@@ -306,4 +306,4 @@ Chờ bước design. Ràng buộc cho designer (chi tiết ở D-1…D-6):
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
-| | | |
+| 1 Phân tích + GATE 1 | 2026-12-16 | User duyệt Câu 1 (re-lock dòng `aria-modal` của 027 AC-1). Orchestrator duyệt mặc định Câu 2–11 theo quyền uỷ: cạnh nhau ở ≥ B, phủ dưới B; Esc đóng trừ khi gõ hoặc chuông mở; bấm dòng `replace`; focus vào gốc panel; đổi lọc giữ panel; bỏ lớp phủ; sửa ADR-0025; có design. Lưu ý cho design: thanh điều khiển panel giờ có nút Quan tâm (106) |
