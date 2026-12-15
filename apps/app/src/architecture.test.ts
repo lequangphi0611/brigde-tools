@@ -378,7 +378,7 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(writers).toEqual([`${APP}/log-draft-batch.ts`]);
     const templates = [...read(`${APP}/log-draft-batch.ts`).matchAll(/`\[worklog\] [A-Z_]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
     expect(templates).toEqual([
-      "`[worklog] LOG_BATCH user=<v> lines=<v> logged=<v> failed=<v> uncertain=<v> skipped=<v> stopped=<v> verify=<v> aiLines=<v> keptTicket=<v> g2s=<v> ms=<v>`",
+      "`[worklog] LOG_BATCH user=<v> lines=<v> logged=<v> failed=<v> uncertain=<v> skipped=<v> stopped=<v> verify=<v> aiLines=<v> keptTicket=<v> g2s=<v> examples=<v> ms=<v>`",
     ]);
   });
 

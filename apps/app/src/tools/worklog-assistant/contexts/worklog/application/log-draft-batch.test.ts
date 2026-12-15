@@ -6,6 +6,7 @@ import { FakeJiraGateway } from "../../../test-harness/fake-jira-gateway.ts";
 import type { VnDate } from "../domain/vn-date.ts";
 import type { DraftEntryWrite, DraftRuleSet } from "../domain/worklog-draft.ts";
 import { SqliteDraftRepository } from "../infrastructure/sqlite-draft-repository.ts";
+import { SqliteEditExampleRepository } from "../infrastructure/sqlite-edit-example-repository.ts";
 import { SqliteLoggedWorklogRepository } from "../infrastructure/sqlite-logged-worklog-repository.ts";
 import { jiraConnectionFixture } from "../infrastructure/testing/jira-connection-fixture.ts";
 import { SaveJiraToken } from "./jira-connection.ts";
@@ -56,6 +57,7 @@ function logBatchFixture() {
   const credentials = new JiraCredentials(f.deps);
   const drafts = new SqliteDraftRepository(f.db);
   const logged = new SqliteLoggedWorklogRepository(f.db);
+  const examples = new SqliteEditExampleRepository(f.db);
   const unitOfWork = new SqliteUnitOfWork(f.db);
   const holder = { rules: LB_RULES as DraftRuleSet | null };
   const rules = { current: () => holder.rules };
@@ -72,7 +74,16 @@ function logBatchFixture() {
       [{ date, version, entries: rows.map((r) => ({ id: null, date, position: position++, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Sửa form sao-mai/web#12", ticketSource: "rules", aiOrigin: null, ...r })) }],
       "2026-12-10T03:00:00.000Z",
     )[0] ?? [];
-  return { ...f, fake, credentials, drafts, logged, unitOfWork, rules, setRules: (r: DraftRuleSet | null) => (holder.rules = r), connect, seed };
+  /** (099) Phiên bản của bộ rule đọc qua `RuleSetVersionReader.of`: mặc định mọi phiên bản của bộ 3 có bảng như LB_RULES. */
+  const versionHolder = { of: (_u: number, id: number, version: number): DraftRuleSet | null => (id === LB_RULES.ruleSetId ? { ...LB_RULES, version } : null) };
+  const versionReads: string[] = [];
+  const ruleVersions = {
+    of: (u: number, id: number, version: number) => {
+      versionReads.push(`${u}:${id}:${version}`);
+      return versionHolder.of(u, id, version);
+    },
+  };
+  return { ...f, fake, credentials, drafts, logged, examples, ruleVersions, versionReads, setVersionOf: (fn: typeof versionHolder.of) => (versionHolder.of = fn), unitOfWork, rules, setRules: (r: DraftRuleSet | null) => (holder.rules = r), connect, seed };
 }
 import type { JiraGateway } from "../../../shared/ports/jira-gateway.port.ts";
 import type { AiOrigin } from "../domain/worklog-draft.ts";
@@ -99,6 +110,8 @@ function setup(over: Partial<LogDraftBatchDeps> = {}) {
     drafts: s.drafts,
     logged: s.logged,
     rules: s.rules,
+    examples: s.examples,
+    ruleVersions: s.ruleVersions,
     gate,
     shortDays: { invalidate: (u) => invalidated.push(u) },
     unitOfWork: s.unitOfWork,
@@ -254,7 +267,7 @@ describe("096 LogDraftBatch: ghi (D-9, D-10, D-11, AC-12)", () => {
     expect(s.lines).toEqual([
       "[jira] WORKLOG_WRITE by=7 result=created ms=0",
       "[jira] WORKLOG_WRITE by=7 result=created ms=0",
-      "[worklog] LOG_BATCH user=7 lines=2 logged=2 failed=0 uncertain=0 skipped=0 stopped=- verify=0 aiLines=2 keptTicket=1 g2s=1800 ms=0",
+      "[worklog] LOG_BATCH user=7 lines=2 logged=2 failed=0 uncertain=0 skipped=0 stopped=- verify=0 aiLines=2 keptTicket=1 g2s=1800 examples=2 ms=0",
     ]);
     expect(s.invalidated).toEqual([7]);
     expect(s.gate.isRunning(LB.MAI)).toBe(false);
@@ -294,7 +307,7 @@ describe("096 LogDraftBatch: ghi (D-9, D-10, D-11, AC-12)", () => {
     expect(r.result.days).toEqual([{ date: "2026-12-11", version: 2 }]);
     expect(s.drafts.entriesOfDates(LB.MAI, [LB.TODAY]).map((e) => e.id)).toEqual(ids.slice(0, 4));
     expect(s.lines.join("\n")).not.toMatch(/khoá|SM-|2026-12|700001|Sửa form|e2e-pat/);
-    expect(s.batchLine()).toEqual(["[worklog] LOG_BATCH user=7 lines=5 logged=1 failed=4 uncertain=0 skipped=0 stopped=- verify=0 aiLines=0 keptTicket=0 g2s=- ms=0"]);
+    expect(s.batchLine()).toEqual(["[worklog] LOG_BATCH user=7 lines=5 logged=1 failed=4 uncertain=0 skipped=0 stopped=- verify=0 aiLines=0 keptTicket=0 g2s=- examples=0 ms=0"]);
   });
 
   it.each([
@@ -513,5 +526,107 @@ describe("102 LogDraftBatch trên Jira Cloud (D-6, AC-10)", () => {
     expect(s.stats().myselfCalls - myself0).toBe(1);
     const text = JSON.stringify([r, s.lines]);
     for (const secret of [EMAIL, API, ACC]) expect(text).not.toContain(secret);
+  });
+});
+
+describe("099 LogDraftBatch: ghi ví dụ sửa (D-5, AC-9)", () => {
+  const AT = "2026-12-11T02:30:00.000Z";
+  /** Dòng AI: đề xuất đầu tiên phiên bản 1 của bộ 3 (bộ đang dùng là phiên bản 2). */
+  const aiFirst = (over: Partial<AiOrigin> = {}): AiOrigin => ({ ...origin("SM-1", AT), ruleVersion: 1, ...over });
+  const cmd = (ids: number[]) => ({ days: [{ date: "2026-12-11", version: 1 }], entryIds: ids });
+
+  it("chỉ dòng AI có sửa: ví dụ ghi cùng bản ghi đã log (logged_entry_id), aiEntry = đề xuất đầu tiên; mỗi (bộ, phiên bản) đọc một lần; examples=<n>", async () => {
+    const s = setup();
+    await s.connect();
+    const chatFirst: AiOrigin = {
+      ...origin("SM-2", "2026-12-11T02:40:00.000Z"),
+      userText: "họp thì log vào ticket họp",
+      aiEntry: { date: LB.TODAY, logTicket: "SM-2", workRef: null, durationMinutes: 60, description: "Họp sprint" },
+      firstProposal: { userText: "họp sprint 1 tiếng", aiEntry: { date: LB.TODAY, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Họp sprint" }, ruleSetId: 3, ruleVersion: 1 },
+    };
+    const ids = s.seed(LB.TODAY, [
+      // sửa trên bảng (tham chiếu + description)
+      { workRef: "sao-mai/web#12", durationMinutes: 90, description: "Sửa form sao-mai/web#12", aiOrigin: aiFirst() },
+      // sửa bằng chat (ticket)
+      { logTicket: "SM-2", durationMinutes: 60, description: "Họp sprint", aiOrigin: chatFirst },
+      // AI nguyên văn
+      { workRef: "sao-mai/web#12", durationMinutes: 90, description: "Sửa form sao-mai/web#12", aiOrigin: aiFirst({ aiEntry: { date: LB.TODAY, logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 90, description: "Sửa form sao-mai/web#12" } }) },
+      // gõ tay
+      { logTicket: "SM-2", durationMinutes: 30, description: "Họp daily", aiOrigin: null },
+    ]);
+    const r = await s.useCase.log(LB.MAI, cmd(ids));
+    expect(r).toMatchObject({ ok: true, result: { stopped: null } });
+    expect(s.versionReads).toEqual(["7:3:1"]);
+    const list = s.examples.listForRuleSet(LB.MAI, 3);
+    expect(list.map((e) => [e.userText, e.ruleSetId, e.ruleVersion, e.aiEntry.logTicket, e.logged.logTicket, e.createdAt])).toEqual([
+      ["họp sprint 1 tiếng", 3, 1, "SM-1", "SM-2", "2026-12-11T03:00:00.000Z"],
+      ["sáng sửa form", 3, 1, "SM-1", "SM-1", "2026-12-11T03:00:00.000Z"],
+    ]);
+    expect(list[1]).toMatchObject({
+      aiEntry: { logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form" },
+      logged: { date: LB.TODAY, logTicket: "SM-1", workRef: "sao-mai/web#12", durationMinutes: 90, description: "Sửa form sao-mai/web#12" },
+    });
+    const refs = s.db.raw.prepare("SELECT logged_entry_id FROM worklog_edit_example ORDER BY id").all() as { logged_entry_id: number }[];
+    const loggedIds = s.db.raw.prepare("SELECT id FROM worklog_logged_entry ORDER BY id").all() as { id: number }[];
+    expect(refs.map((x) => x.logged_entry_id)).toEqual([loggedIds[0]!.id, loggedIds[1]!.id]);
+    expect(s.batchLine()[0]).toContain(" examples=2 ");
+  });
+
+  it("không ví dụ khi bộ đang dùng khác bộ của đề xuất đầu tiên, bộ null, hoặc phiên bản đầu không tương thích / không đọc được", async () => {
+    const s = setup();
+    await s.connect();
+    const ids = s.seed(LB.TODAY, [
+      { workRef: "sao-mai/web#12", description: "Sửa form sao-mai/web#12", aiOrigin: aiFirst() },
+      { workRef: "sao-mai/web#12", description: "Sửa form sao-mai/web#12", aiOrigin: aiFirst({ ruleSetId: 9 }) },
+    ]);
+    s.setVersionOf((_u, _id, version) => ({ ...LB_RULES, version, rows: [{ ...LB_RULES.rows[0]!, defaultLogTicket: "SM-9" }] }));
+    expect(await s.useCase.log(LB.MAI, cmd(ids))).toMatchObject({ ok: true, result: { stopped: null } });
+    expect(s.examples.countOf(LB.MAI)).toBe(0);
+    expect(s.versionReads).toEqual(["7:3:1"]); // bộ 9 khác bộ đang dùng: không đọc
+    expect(s.batchLine()[0]).toContain(" examples=0 ");
+
+    const s2 = setup();
+    await s2.connect();
+    s2.setVersionOf(() => {
+      throw new Error("đọc lỗi");
+    });
+    const ids2 = s2.seed(LB.TODAY, [{ workRef: "sao-mai/web#12", description: "Sửa form sao-mai/web#12", aiOrigin: aiFirst() }]);
+    expect(await s2.useCase.log(LB.MAI, cmd(ids2))).toMatchObject({ ok: true, result: { results: [{ status: "logged" }] } });
+    expect(s2.examples.countOf(LB.MAI)).toBe(0);
+
+    const s3 = setup();
+    await s3.connect();
+    s3.setRules(null);
+    const ids3 = s3.seed(LB.TODAY, [{ workRef: "sao-mai/web#12", description: "Sửa form sao-mai/web#12", aiOrigin: aiFirst() }]);
+    expect(await s3.useCase.log(LB.MAI, cmd(ids3))).toMatchObject({ ok: true, result: { results: [{ status: "logged" }] } });
+    expect(s3.examples.countOf(LB.MAI)).toBe(0);
+    expect(s3.versionReads).toEqual([]);
+  });
+
+  it("add ném lỗi → dòng uncertain storage, không bản ghi đã log, không ví dụ, dòng nháp còn (cùng UnitOfWork)", async () => {
+    const s = setup({
+      examples: {
+        add: () => {
+          throw new Error("disk full");
+        },
+      },
+    });
+    await s.connect();
+    const ids = s.seed(LB.TODAY, [{ workRef: "sao-mai/web#12", description: "Sửa form sao-mai/web#12", aiOrigin: aiFirst() }, {}]);
+    const r = await s.useCase.log(LB.MAI, cmd(ids));
+    expect(r).toEqual({
+      ok: true,
+      result: {
+        results: [
+          { entryId: ids[0], date: "2026-12-11", logTicket: "SM-1", status: "uncertain", error: { kind: "storage" } },
+          { entryId: ids[1], date: "2026-12-11", logTicket: "SM-1", status: "not_attempted" },
+        ],
+        stopped: "storage",
+        days: [{ date: "2026-12-11", version: 1 }],
+      },
+    });
+    expect(s.logged.loggedEntriesOf(LB.MAI)).toEqual([]);
+    expect(s.examples.countOf(LB.MAI)).toBe(0);
+    expect(s.drafts.entriesOfDates(LB.MAI, [LB.TODAY]).map((e) => e.id)).toEqual(ids);
   });
 });

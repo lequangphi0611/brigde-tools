@@ -1,17 +1,20 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import type { JiraGateway, JiraIdentity, JiraWhoAmI, JiraWorklogWrite } from "../../../shared/ports/jira-gateway.port.ts";
+import { editExampleOf } from "../domain/edit-example.ts";
 import { jiraBrowseUrlOf } from "../domain/jira-issue-key.ts";
 import { batchMetricsOf, verifyLogged, worklogRequestsOf, writeFailureOf, type LogBatchStop, type LoggedCheck, type LogLineError } from "../domain/log-batch.ts";
 import { checkDraftLine, MAX_BATCH_LINES } from "../domain/log-check.ts";
 import { vnDateOf, type VnDate } from "../domain/vn-date.ts";
-import type { AiOrigin, DraftEntry } from "../domain/worklog-draft.ts";
+import { firstProposalOf, type AiOrigin, type DraftEntry, type DraftRuleRow, type DraftRuleSet } from "../domain/worklog-draft.ts";
 import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
+import type { EditExampleRepository } from "./edit-example-repository.port.ts";
 import type { JiraCredential, JiraCredentials } from "./jira-credentials.ts";
 import { jiraLine } from "./jira-line.ts";
 import type { LogBatchGate } from "./log-batch-gate.ts";
 import type { LoggedWorklogRepository } from "./logged-worklog-repository.port.ts";
+import type { RuleSetVersionReader } from "./rule-set-version-reader.port.ts";
 import { batchDatesOf, jiraCheckOf, type JiraCheckDto } from "./preview-log-batch.ts";
 import type { ShortDayTracker } from "./short-day-tracker.ts";
 
@@ -63,6 +66,10 @@ export interface LogDraftBatchDeps {
   readonly drafts: Pick<DraftRepository, "versionsOf" | "entriesOfDates" | "deleteEntry">;
   readonly logged: Pick<LoggedWorklogRepository, "startBatch" | "recordLogged" | "finishBatch">;
   readonly rules: ActiveRuleSetReader;
+  /** (099 D-5) Ví dụ sửa ghi cùng `UnitOfWork` với bản ghi đã log. */
+  readonly examples: Pick<EditExampleRepository, "add">;
+  /** (099 D-5) Bảng của phiên bản đề xuất đầu tiên, đọc trước vòng ghi Jira. */
+  readonly ruleVersions: Pick<RuleSetVersionReader, "of">;
   readonly gate: Pick<LogBatchGate, "tryEnter" | "leave">;
   readonly shortDays: Pick<ShortDayTracker, "invalidate">;
   readonly unitOfWork: UnitOfWork;
@@ -124,9 +131,35 @@ export class LogDraftBatch {
     // Dòng không bị chặn chắc chắn có ticket, giờ và description.
     const selected: Selected[] = chosen.map((entry) => ({ entry: entry as Selected["entry"] }));
 
+    const firstRules = this.firstRulesOf(userId, selected, ruleSet);
+
     const identity = await this.checkIdentity(credential);
     if (!("key" in identity)) return identity;
-    return { ok: true, result: await this.write(credential, identity, selected, versions, dates, ruleSet === null ? null : { id: ruleSet.ruleSetId, version: ruleSet.version }) };
+    return { ok: true, result: await this.write(credential, identity, selected, versions, dates, ruleSet, firstRules) };
+  }
+
+  /**
+   * (099 D-5) Bảng của phiên bản đề xuất đầu tiên của các dòng AI thuộc bộ đang dùng, đọc mỗi (bộ, phiên bản) một lần mỗi lô, trước vòng ghi
+   * Jira (không đọc trong transaction). Khoá `"<bộ>:<phiên bản>"`; không đọc được → `null`. Đọc lỗi → bỏ (không ví dụ), không chặn lô.
+   */
+  private firstRulesOf(userId: number, selected: readonly Selected[], ruleSet: DraftRuleSet | null): ReadonlyMap<string, readonly DraftRuleRow[] | null> {
+    const out = new Map<string, readonly DraftRuleRow[] | null>();
+    if (ruleSet === null) return out;
+    for (const { entry } of selected) {
+      if (entry.aiOrigin === null) continue;
+      const first = firstProposalOf(entry.aiOrigin);
+      if (first.ruleSetId !== ruleSet.ruleSetId || first.ruleVersion === null) continue;
+      const key = `${first.ruleSetId}:${first.ruleVersion}`;
+      if (out.has(key)) continue;
+      let rows: readonly DraftRuleRow[] | null;
+      try {
+        rows = this.deps.ruleVersions.of(userId, first.ruleSetId, first.ruleVersion)?.rows ?? null;
+      } catch {
+        rows = null;
+      }
+      out.set(key, rows);
+    }
+    return out;
   }
 
   /** Bước 5: `whoAmI` đúng một lần; không ghi gì khi lỗi. */
@@ -155,7 +188,8 @@ export class LogDraftBatch {
     selected: readonly Selected[],
     versions: ReadonlyMap<VnDate, number>,
     dates: readonly VnDate[],
-    ruleSet: { readonly id: number; readonly version: number } | null,
+    ruleSet: DraftRuleSet | null,
+    firstRules: ReadonlyMap<string, readonly DraftRuleRow[] | null>,
   ): Promise<LogBatchResultDto> {
     const { userId } = credential;
     const elapsed = this.deps.elapsedMs ?? (() => performance.now());
@@ -166,6 +200,7 @@ export class LogDraftBatch {
     const newVersions = new Map(versions);
     const loggedLines: { readonly logTicket: string; readonly aiOrigin: AiOrigin | null }[] = [];
     let verifyWarnings = 0;
+    let examples = 0;
     let stopped: LogBatchStop | null = null;
 
     for (const [i, { entry }] of selected.entries()) {
@@ -197,6 +232,7 @@ export class LogDraftBatch {
       let logged: LogLineResultDto;
       let version: number;
       let warnings: readonly LoggedCheck[];
+      let exampleAdded = false;
       try {
         this.deps.log(jiraLine.worklogWrite(userId, write, elapsed() - writeStarted));
         const checks = verifyLogged(write.worklog, { date: entry.date, jiraKey: identity.key, jiraName: identity.name });
@@ -204,10 +240,12 @@ export class LogDraftBatch {
         warnings = checks;
         version = next;
         const at = this.deps.clock.now().toISOString();
+        const first = entry.aiOrigin === null ? null : firstProposalOf(entry.aiOrigin);
+        const example = editExampleOf(entry, first === null ? null : (firstRules.get(`${first.ruleSetId}:${first.ruleVersion}`) ?? null), ruleSet, at);
         this.deps.unitOfWork.run(() => {
           // Dòng đã biến mất giữa chừng (không thể khi cổng đang giữ): coi như lưu lỗi, rollback cả UnitOfWork.
           if (!this.deps.drafts.deleteEntry(userId, entry.id, next, at)) throw new Error("draft entry missing");
-          this.deps.logged.recordLogged({
+          const loggedEntryId = this.deps.logged.recordLogged({
             ownerUserId: userId,
             batchId,
             draftEntryId: entry.id,
@@ -219,12 +257,17 @@ export class LogDraftBatch {
             comment: request.comment,
             workRef: entry.workRef,
             ticketSource: entry.ticketSource,
-            ruleSetId: ruleSet?.id ?? null,
+            ruleSetId: ruleSet?.ruleSetId ?? null,
             ruleVersion: ruleSet?.version ?? null,
             aiOrigin: entry.aiOrigin,
             verify: checks.map((w) => VERIFY_CODE[w]),
             loggedAt: at,
           });
+          // 099 D-5: ví dụ sửa cùng transaction; lỗi → rollback cả dòng (không ví dụ mồ côi, không mất bản ghi đã log).
+          if (example !== null) {
+            this.deps.examples.add(userId, example, loggedEntryId);
+            exampleAdded = true;
+          }
         });
         logged = {
           ...base,
@@ -239,6 +282,7 @@ export class LogDraftBatch {
         continue;
       }
       newVersions.set(entry.date, version);
+      if (exampleAdded) examples += 1;
       loggedLines.push({ logTicket: entry.logTicket, aiOrigin: entry.aiOrigin });
       if (warnings.length > 0) verifyWarnings += 1;
       results.push(logged);
@@ -264,7 +308,7 @@ export class LogDraftBatch {
       // Số đo chỉ là phụ: kết quả ghi Jira vẫn phải về tới người dùng.
     }
     this.deps.log(
-      `[worklog] LOG_BATCH user=${userId} lines=${counts.lines} logged=${counts.logged} failed=${counts.failed} uncertain=${counts.uncertain} skipped=${counts.notAttempted} stopped=${stopped ?? "-"} verify=${verifyWarnings} aiLines=${metrics.aiLines} keptTicket=${metrics.keptTicket} g2s=${metrics.g2Seconds ?? "-"} ms=${Math.max(0, Math.round(elapsed() - started))}`,
+      `[worklog] LOG_BATCH user=${userId} lines=${counts.lines} logged=${counts.logged} failed=${counts.failed} uncertain=${counts.uncertain} skipped=${counts.notAttempted} stopped=${stopped ?? "-"} verify=${verifyWarnings} aiLines=${metrics.aiLines} keptTicket=${metrics.keptTicket} g2s=${metrics.g2Seconds ?? "-"} examples=${examples} ms=${Math.max(0, Math.round(elapsed() - started))}`,
     );
     if (counts.logged > 0) this.deps.shortDays.invalidate(userId);
     return { results, stopped, days: dates.map((date) => ({ date, version: newVersions.get(date) ?? 0 })) };

@@ -27,6 +27,9 @@ import { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set
 import { ReviewInstruction } from "../contexts/logging-rules/application/review-instruction.ts";
 import type { InstructionReviewAiCall, InstructionReviewAiRequest } from "../contexts/logging-rules/application/instruction-review-ai.port.ts";
 import { SqliteRuleSetRepository } from "../contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
+import { ReadRuleSetSnapshot } from "../contexts/logging-rules/application/read-rule-set-snapshot.ts";
+import type { DraftRuleSet } from "../contexts/worklog/domain/worklog-draft.ts";
+import { SqliteEditExampleRepository } from "../contexts/worklog/infrastructure/sqlite-edit-example-repository.ts";
 import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import { GetChat, StartNewChat } from "../contexts/worklog/application/chat-thread.ts";
 import type { DraftAiCall, DraftAssistantAi } from "../contexts/worklog/application/draft-assistant-ai.port.ts";
@@ -77,6 +80,7 @@ const draftAi = { status: "ready" as ReturnType<DraftAssistantAi["status"]>, ste
 const reviewAi = { steps: [] as InstructionReviewAiCall[], calls: [] as Array<{ userId: number; request: InstructionReviewAiRequest; signal: AbortSignal | undefined }> };
 /** (096) Cổng một lô dùng chung cho lô log, lưu nháp và chat (như composition root). */
 let gate: LogBatchGate;
+let editExamples: SqliteEditExampleRepository;
 
 function build(cipher?: SecretCipher) {
   app = new Hono();
@@ -120,6 +124,10 @@ function build(cipher?: SecretCipher) {
   reviewAi.calls = [];
   gate = new LogBatchGate();
   const logged = new SqliteLoggedWorklogRepository(fx.db);
+  editExamples = new SqliteEditExampleRepository(fx.db);
+  const readSnapshot = new ReadRuleSetSnapshot({ repository: ruleSets });
+  const toDraft = (r: ReturnType<ReadRuleSetSnapshot["of"]>): DraftRuleSet | null => (r.ok ? { ruleSetId: r.snapshot.ruleSetId, version: r.snapshot.version, instruction: r.snapshot.instruction, rows: r.snapshot.rows } : null);
+  const ruleVersions = { of: (u: number, id: number, v: number) => toDraft(readSnapshot.of(u, id, v)), latest: (u: number, id: number) => toDraft(readSnapshot.latest(u, id)) };
   const api = createApiRouter(app);
   registerWorklogAssistantApi(
     api,
@@ -173,7 +181,7 @@ function build(cipher?: SecretCipher) {
         batchGate: gate,
       }),
       previewLogBatch: new PreviewLogBatch({ credentials, gateway: jira, myWorklogs: readMyWorklogs, logged, drafts, rules: noRules, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
-      logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, logged, rules: noRules, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, logged, rules: noRules, examples: editExamples, ruleVersions, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
     },
     () => actor,
   );

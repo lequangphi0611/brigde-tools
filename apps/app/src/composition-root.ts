@@ -104,6 +104,7 @@ import { LogBatchGate } from "./tools/worklog-assistant/contexts/worklog/applica
 import { PreviewLogBatch } from "./tools/worklog-assistant/contexts/worklog/application/preview-log-batch.ts";
 import { LogDraftBatch } from "./tools/worklog-assistant/contexts/worklog/application/log-draft-batch.ts";
 import { SqliteLoggedWorklogRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-logged-worklog-repository.ts";
+import { SqliteEditExampleRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-edit-example-repository.ts";
 import { SqliteChatRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-chat-repository.ts";
 import { SqliteDraftRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-draft-repository.ts";
 import { WorklogAiScript } from "./tools/worklog-assistant/test-harness/worklog-ai-script.ts";
@@ -558,6 +559,8 @@ function wireWorklogAssistant(w: {
   // 096 (D-8): một cổng một lô mỗi người trong tiến trình, dùng chung cho lô log, lưu nháp và bước áp thao tác của chat.
   const logBatchGate = new LogBatchGate();
   const logged = new SqliteLoggedWorklogRepository(w.storage);
+  // 099 (D-4): ví dụ sửa (bảng worklog_edit_example, migration 0028), ghi khi log, đọc khi soạn prompt và trên trang bộ rule.
+  const editExamples = new SqliteEditExampleRepository(w.storage);
   const api: WorklogAssistantApiDeps = {
     getJiraSetup: new GetJiraSetup({ settings: w.settings }),
     // 102 D-2: địa chỉ + Loại Jira ghi trong một UnitOfWork.
@@ -597,7 +600,7 @@ function wireWorklogAssistant(w: {
       credentials, gateway: w.jira, myWorklogs: readMyWorklogs, logged, drafts, rules: activeRuleSet, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     }),
     logDraftBatch: new LogDraftBatch({
-      credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, gate: logBatchGate, shortDays: tracker, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
+      credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, gate: logBatchGate, shortDays: tracker, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     }),
   };
   return { api, shortDays: tracker, logBatchGate };
