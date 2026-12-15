@@ -170,13 +170,12 @@ test("AC-11 E2E: khớp sau khi GitHub có login, có cache", async ({ page, har
   await expect(ghStatus(page)).toContainText("Fake-User");
 
   await page.goto("/");
-  await expect(bellCount(page)).toHaveText("2", T10);
   await openBell(page);
   await expect(bellStatus(page)).toHaveAttribute("data-state", "matched", T10);
   await expect(bellLogin(page)).toHaveText("Fake-User");
-  // 104 chưa lọc: số chuông và danh sách như trước.
-  await expect(bellCount(page)).toHaveText("2");
-  await expect(bellItems(page)).toHaveCount(2, T10);
+  // Từ 105, đã khớp thì chuông chỉ tính issue liên quan: board này không có issue nào liên quan tới Fake-User.
+  await expect(bellCount(page)).toHaveCount(0);
+  await expect(page.getByTestId("bell-empty")).toContainText("Không có issue liên quan chưa đọc.", T10);
 
   // Kết quả tra được dùng lại (cache 24 giờ): ba lần tải lại "/" không tra lại GitHub.
   for (let i = 0; i < 3; i++) {
@@ -258,7 +257,6 @@ test("AC-13 E2E: lỗi tra không chặn, không ăn lỗi của poller, thử l
   // Lỗi cài cho poller vẫn còn nguyên sau khi trang và chuông đã tra login.
   await harness.failGitHub(1, "network");
   await page.goto("/");
-  await expect(bellCount(page)).toHaveText("2", T10);
   await openBell(page);
   await expect(bellStatus(page)).toHaveAttribute("data-state", "matched", T10);
   const report = await harness.runPoll();
