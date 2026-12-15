@@ -329,3 +329,4 @@ Không có chữ "theo dõi". Không testid mới ngoài `issue-interest`, `issu
 |---|---|---|
 | 1 Phân tích + GATE 1 | 2026-12-15 | Analyst: 19 AC, migration 0033 (`issue_interest`), không ADR mới (bổ sung ADR-0050 lúc đóng), không re-lock. Orchestrator duyệt theo quyền uỷ mặc định Câu 1–11; Câu 11: câu phụ chuông rỗng của 109 đã gồm Quan tâm nên 106 không đổi. Có bước design ngắn |
 | 2 Design + GATE 2 | 2026-12-15 | Designer: canvas 9 artboard. Orchestrator duyệt: chữ nút cố định "Quan tâm" (không "Đang quan tâm", Câu 8), icon sao, tooltip "Báo issue này trên chuông của bạn"/"Bỏ quan tâm", ghi chú assign là dòng dưới meta, đang gửi dùng aria-disabled thay disabled |
+| 3 E2E + GATE 3 | 2026-12-15 | e2e-writer: `e2e/specs/106-interest-toggle.spec.ts`, 9 test AC-9…17, không thêm harness (AC-17 chặn PUT bằng `page.route`). Chưa chạy cục bộ (không có trình duyệt). Orchestrator duyệt và khoá |

@@ -30,6 +30,7 @@ Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, 
 - 106 GATE 1: mặc định Câu 1–11 (ẩn nút với người chưa khớp; bản ghi tay mới nhất thắng; nút chỉ ở trang issue và panel; có design ngắn)
 - 106 GATE 2: chữ nút cố định "Quan tâm" (không đổi thành "Đang quan tâm"), bật/tắt báo bằng sao đặc/rỗng + `aria-pressed`; tooltip mới "Báo issue này trên chuông của bạn" / "Bỏ quan tâm"; canvas https://claude.ai/artifact/Xd9U4JvhvujZtZ9MGsao7H
 - 109 GATE 3: khoá e2e 109 AC-7…11
+- 106 GATE 3: khoá e2e 106 AC-9…17
 - 112 GATE 1 dừng: bỏ modal cần sửa thêm dòng `aria-modal="true"` của e2e 027 AC-1, ngoài quyền re-lock (027 AC-7/AC-22). Đã hỏi user 2026-12-15 (đề xuất cho sửa). Trong lúc chờ làm 108
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm
