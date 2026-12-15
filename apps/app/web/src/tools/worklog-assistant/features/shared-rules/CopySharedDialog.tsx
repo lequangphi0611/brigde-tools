@@ -42,7 +42,8 @@ export function CopySharedDialog({ target, ownSets, idBase, onCancel, onCopied, 
   const inputRef = useRef<HTMLInputElement>(null);
   const live = useRef(true);
   const id = `${idBase}-copy`;
-  const value = typed ?? copyNameSuggestion(target.name, ownSets);
+  const suggestion = copyNameSuggestion(target.name, ownSets);
+  const value = typed ?? suggestion;
   const changed = error?.kind === "share_changed";
 
   useEffect(() => {
@@ -53,6 +54,13 @@ export function CopySharedDialog({ target, ownSets, idBase, onCancel, onCopied, 
       live.current = false;
     };
   }, []);
+
+  // Gợi ý đổi (bộ của mình tải xong sau khi mở hộp) khi người dùng chưa gõ và ô tên vẫn đang focus: chọn sẵn lại chữ gợi ý mới.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (typed !== null || el === null || document.activeElement !== el) return;
+    el.select();
+  }, [suggestion, typed]);
 
   const submit = (e: FormEvent): void => {
     e.preventDefault();

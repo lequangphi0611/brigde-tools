@@ -32,7 +32,8 @@ export function SharedRulesPage() {
   const navigate = useNavigate();
   const idBase = useId();
   const ownSets = useRuleSets();
-  const refreshShared = useRefreshShared();
+  // Đang xem chi tiết: copy `share_changed` / `404` tải lại cả chi tiết (query tắt, phải gọi tường minh).
+  const refreshShared = useRefreshShared(param.kind === "id" ? param.id : null);
   const refreshOwnSets = useRefreshOwnSets();
   const [copy, setCopy] = useState<OpenCopy | null>(null);
   // Copy gặp `404` ở danh sách: báo "không còn được share" trên danh sách (tới khi rời trang).

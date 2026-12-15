@@ -1,16 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { loadWithTimeout } from "../../../../shared/api/polled.ts";
 import type { SharedRuleSetDto, SharedRuleSetSummaryDto } from "../../shared/shared-rule-set-dto.ts";
 import { ruleSetsQueryKey } from "../rules/index.ts";
-import { loadSharedRuleSet, loadSharedRuleSets, sharedRuleSetQueryKey, sharedRuleSetsQueryKey } from "./api.ts";
+import { loadSharedRuleSets, sharedRuleSetsQueryKey } from "./api.ts";
+import { refetchSharedRuleSet, sharedRuleSetQueryOptions } from "./shared-rule-set-query.ts";
 
-/** Chi tiết trả `404 not_found` (tắt share, xoá bộ, bộ của chính mình, không có). */
-export class SharedRuleSetGone extends Error {
-  constructor() {
-    super("shared rule set not found");
-    this.name = "SharedRuleSetGone";
-  }
-}
+export { SharedRuleSetGone } from "./shared-rule-set-query.ts";
 
 /** Danh sách bộ được share: query thường (tải lại khi focus), `gcTime: 0` (mở lại trang luôn tải mới). */
 export function useSharedRuleSets() {
@@ -27,33 +23,27 @@ export function useSharedRuleSets() {
 }
 
 /**
- * Chi tiết một bộ được share. Tải một lần khi dựng rồi **không tự tải lại** (focus cửa sổ, mạng lại, dựng lại khi còn cache): trang đang
- * xem phiên bản nào thì "Copy" gửi đúng phiên bản đó, để server báo `share_changed` / `404` khi bản share đã đổi (100 AC-4/AC-5). Chỉ tải
- * lại khi `invalidateQueries` (sau copy `409 share_changed` / `404`) hoặc "Thử lại".
+ * Chi tiết một bộ được share: query **tắt** (`sharedRuleSetQueryOptions`, luồng đẩy không tải lại được), tải một lần khi dựng bằng
+ * `refetch`. Đang tải lần đầu: `isPending` và chưa có `data`/`error` → trang hiện "đang tải".
  */
 export function useSharedRuleSet(id: number) {
-  return useQuery<SharedRuleSetDto>({
-    queryKey: sharedRuleSetQueryKey(id),
-    queryFn: async ({ signal }) => {
-      const r = await loadWithTimeout((s) => loadSharedRuleSet(id, s), signal);
-      if (r.kind === "not_found") throw new SharedRuleSetGone();
-      if (r.kind !== "ok" || r.data === undefined) throw new Error("shared rule set load failed");
-      return r.data;
-    },
-    gcTime: 0,
-    retry: false,
-    staleTime: Number.POSITIVE_INFINITY,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    refetchOnMount: false,
-    refetchInterval: false,
-  });
+  const query = useQuery<SharedRuleSetDto>(sharedRuleSetQueryOptions(id));
+  const { refetch } = query;
+  useEffect(() => {
+    void refetch();
+  }, [refetch]);
+  return query;
 }
 
-/** Sau copy `share_changed` / `404`: tải lại danh sách và chi tiết đang mở (khoá chi tiết bắt đầu bằng khoá danh sách). */
-export function useRefreshShared() {
+/**
+ * Sau copy `share_changed` / `404`: tải lại danh sách (query bật, `invalidateQueries`) và, khi đang xem chi tiết `detailId`, tải lại chi
+ * tiết một cách tường minh (`refetchSharedRuleSet`: query tắt không theo `invalidateQueries`).
+ */
+export function useRefreshShared(detailId: number | null) {
   const client = useQueryClient();
-  return (): Promise<void> => client.invalidateQueries({ queryKey: sharedRuleSetsQueryKey });
+  return async (): Promise<void> => {
+    await Promise.all([client.invalidateQueries({ queryKey: sharedRuleSetsQueryKey }), detailId === null ? undefined : refetchSharedRuleSet(client, detailId)]);
+  };
 }
 
 /** Sau copy `201`: đợi danh sách bộ của mình tải lại rồi mới mở trang bộ rule (bộ mới có trong danh sách). */
