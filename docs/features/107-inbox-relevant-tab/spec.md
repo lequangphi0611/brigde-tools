@@ -257,14 +257,30 @@ Chỉ cần nếu giữ quyết định epic (6) (tab Liên quan mặc định c
 - ADR: không ADR mới. Khi xong: ADR-0050 quyết định 6 bỏ "Inbox … không lọc ở 105 (107)" và thêm mục **"Bổ sung (107)"** (Inbox lọc bằng `keepRelevant` sau tìm, trước `counts`/trần; route `/api/issues` gọi `githubIdentityOf`, lỗi = chưa khớp; tab trên URL `view`, chưa khớp bỏ qua). ADR-0024 (lọc/tìm Inbox) thêm một dòng hệ quả.
 
 ## UI (nếu có)
-Chờ bước design. Ràng buộc cho designer:
-- Người chưa khớp: **không** thêm phần tử nào (DOM như trước 107).
-- Thanh tab: hai tab "Liên quan tới tôi", "Tất cả" (chữ của epic, không đổi); chỗ đặt đề xuất là đầu section "Danh sách issue", trên thanh tìm/lọc trạng thái; phải phân biệt rõ với nhóm "Trạng thái" (cũng có "Tất cả") — Phản biện 7.
-- Không thêm heading (`smoke` dùng `getByRole("heading", { name: "Inbox" })` không `exact`; 108 AC-14 đếm heading cấp 2 là nhãn nhóm ngày).
-- Trạng thái `relevant-empty` (D-5): chữ, icon, nút sang tab Tất cả.
-- Không số đếm trên tab (trừ khi GATE 1 đổi Câu hỏi 7).
-- Màn hẹp 390, theme tối; đang tải lại (`aria-busy`) giữ tab của dữ liệu đang hiện.
-- Chốt `data-testid` (D-4, D-5), tên truy cập tablist, có ←/→ hay không trước bước e2e.
+Canvas: https://claude.ai/artifact/HA4d37PuEi7CCfgJdrpH3G (artboard: Main tab Liên quan, Tất cả, LienQuanRong, LienQuanTimRong, ChuaKhop, Hep390, FocusBanPhim, Toi). Chốt ở GATE 2 (2026-12-16).
+
+**Chỗ đặt**: đầu section "Danh sách issue", trên thanh tìm/lọc trạng thái. Thanh tìm, nhóm "Trạng thái", câu "Issue đã tải nội dung…", nhóm ngày và trạng thái rỗng nằm trong một `tabpanel`. Người chưa khớp: không có tablist, không có tabpanel (DOM như trước 107).
+
+**Cấu trúc truy cập**
+- `<div role="tablist" aria-label="Phạm vi Inbox" data-testid="inbox-view-tabs">`.
+- Hai `<button type="button" role="tab">`: `id="inbox-view-relevant"` `data-testid="inbox-view-relevant"` chữ "Liên quan tới tôi"; `id="inbox-view-all"` `data-testid="inbox-view-all"` chữ "Tất cả". Mỗi tab `aria-controls="inbox-view-panel"`.
+- `<div role="tabpanel" id="inbox-view-panel" data-testid="inbox-view-panel" aria-labelledby="<id tab đang chọn>">`.
+- `aria-selected` lấy từ tab trên URL (`filters.view` của `filtersFromSearch`), đổi ngay khi bấm; trong lúc tải dữ liệu tab mới, danh sách cũ giữ `aria-busy="true"` như lọc trạng thái (010). (Khác đề xuất D-4 "theo dữ liệu đang hiện": tab phải phản hồi ngay khi bấm.) Thanh tab chỉ vẽ khi `data.relevantTab` của dữ liệu đang có.
+- Roving tabindex: tab chọn `tabindex="0"`, tab kia `-1`. ←/→ chuyển vòng giữa hai tab, Home/End về đầu/cuối; kích hoạt tự động (chuyển focus = đổi tab, `go(…, false)` push).
+- Không thêm heading. Không số đếm trên tab.
+
+**Kiểu (gạch chân)**
+- `.tabs`: `display:flex; gap: var(--space-6); border-bottom: 1px solid var(--border-subtle)`.
+- `.tab`: `min-height: 40px; padding: 0 var(--space-1); margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-muted)`, chữ 15/24 đậm 600 (`font-sans`). Hover → `var(--ink)`. `[aria-selected=true]` → `color: var(--ink); border-bottom-color: var(--ai)`. `:focus-visible` → `outline: 2px solid var(--ai); outline-offset: 2px`.
+- `.tabpanel`: `display:flex; flex-direction:column; gap: var(--space-3)`.
+- Khác nhóm "Trạng thái" (segmented, nút nhỏ 13px có nền `surface-2`): tab là chữ lớn gạch chân, nằm trên và tách bằng đường kẻ (Phản biện 7).
+- Màn hẹp 390 và cột danh sách hẹp của 112 (≈ 316px nội dung): `gap: var(--space-4)`; hai tab cần ≈ 220px, không xuống dòng. Theme tối dùng token, không giá trị riêng.
+
+**Trạng thái `relevant-empty`** (`data-testid="inbox-relevant-empty"`, trong tabpanel, thanh tìm/lọc ẩn như `empty`):
+- Icon người (28px, `aria-hidden`), dòng đậm "Chưa có issue nào liên quan tới bạn.", dòng phụ `t-meta muted` "Issue đang assign cho bạn, có @bạn, có comment của bạn hoặc bạn đang quan tâm sẽ hiện ở đây.", nút phụ (`btn-secondary`) "Xem tab Tất cả" `data-testid="inbox-relevant-empty-all"` → `go({ ...filters, view: "all" }, false)`.
+- `no-results` ở tab Liên quan giữ copy và nút của 010 (artboard LienQuanTimRong).
+
+**Testid mới**: `inbox-view-tabs`, `inbox-view-relevant`, `inbox-view-all`, `inbox-view-panel`, `inbox-relevant-empty`, `inbox-relevant-empty-all`.
 
 ## Ngoài phạm vi
 - Bộ đếm theo tab trên `/projects` và sidebar (epic mục 4: "Để sau").
@@ -301,3 +317,4 @@ Chờ bước design. Ràng buộc cho designer:
 |---|---|---|
 | 1 Phân tích | 2026-12-15 | Analyst: 17 AC (unit AC-1–4, e2e AC-5–15, AC-16 lock, AC-17 tay); không migration, không ADR mới (bổ sung ADR-0050), cần design ngắn. Chặn: re-lock 12 test của 105/106/109 (ngoài danh sách uỷ) nếu giữ mặc định tab Liên quan (Câu hỏi 1, cần user) |
 | 1b GATE 1 | 2026-12-16 | User duyệt Câu 1 (re-lock 12 test 105/106/109 bằng `/?view=all`). Orchestrator duyệt mặc định Câu 2–10: làm 107 trước mốc M2, replan sau điều chỉnh; tab trên URL; `/projects` không đếm theo tab; giữ 027 AC-21; gọi `githubIdentityOf` (lỗi = chưa khớp); không số trên tab; có design ngắn; push lịch sử; không thêm lối "tìm trong tab Tất cả". Làm sau 112 (cùng sửa InboxPage) |
+| 2 Thiết kế + GATE 2 | 2026-12-16 | Canvas HA4d37PuEi7CCfgJdrpH3G. Orchestrator duyệt theo quyền uỷ: tablist + tabpanel `inbox-view-panel`, roving tabindex, ←/→ và Home/End, kích hoạt tự động; `aria-selected` theo URL (khác đề xuất D-4 "theo dữ liệu"); tab gạch chân; chữ rỗng giữ như D-5 |

@@ -262,15 +262,39 @@ Không cần re-lock file nào khác (Phản biện 4). 027 AC-9 và AC-23 là r
 - Tài liệu khác khi implement: `apps/app/web/CLAUDE.md` dòng 59 (bỏ "`#root` `inert`", thêm quy tắc `replace`), chú thích `shared/ui/Dialog.tsx:24–25` và bảng primitive `Dialog` ("Khác `IssuePanel` (portal + `#root` inert)"), `usage` của token `scrim` (không còn dùng cho panel) và `panel-peek` nếu designer bỏ, `docs/product/tools/translator/README.md` (dòng `/`, thêm spec/e2e 112).
 
 ## UI (nếu có)
-Chờ bước design. Ràng buộc cho designer (chi tiết ở D-1…D-6):
-- Cạnh nhau ở ≥ `B` (1280×800 và 1280×720 bắt buộc là cạnh nhau): chốt bề rộng panel (công thức + token, vd. thay `--panel-peek` bằng bề rộng tối thiểu của danh sách), cách danh sách co (khoảng đệm trang ở chế độ này), không chồng lên nhau, Song song hai cột ở 1280, mọi điểm bấm mở issue + nút lọc + ô tìm nằm trọn bên trái panel ở Inbox, Backlog, Hàng đợi.
-- Không làm đổi `scrollY` khi mở/đóng (027 AC-9 không được sửa): nêu cách giữ (chiều cao dòng/thanh lọc không đổi khi co, hoặc tắt scroll anchoring).
-- Phủ ở < `B`: ≥ 900px bắt đầu ở mép phải sidebar; < 900px rộng bằng cửa sổ (027 AC-23) và bắt đầu dưới thanh trên của shell; chốt `B`.
-- Bỏ lớp phủ `--scrim`; chọn cách phân tách hai vùng (viền trái `--border` như 027 hay bóng), giữ hiệu ứng mở bằng `clip-path` (không `transform` trên gốc `issue-panel`, 027 "Ghi nhận khi triển khai").
-- Khung chuông nằm trên panel ở mọi chế độ.
-- Gợi ý phím `issue-panel-keys` hiện "j/k: issue sau / trước · Esc: đóng": giữ hay đổi chữ (Esc không đóng khi đang gõ).
-- Trạng thái loading/error/not_found/not_loaded trong panel: như 027.
-- Testid mới (nếu có), danh sách ở đây sau GATE 2; testid cũ giữ nguyên (D-7).
+Canvas: https://claude.ai/artifact/SQRCfSVvSFwB2d7wYNX8f8 (artboard: Inbox 1440 cạnh nhau, Side1280, Cover1100, Narrow390, BellOpen, Focus, Dark). Chốt ở GATE 2 (2026-12-16).
+
+**Ngưỡng và chế độ**
+- `B = 1200px` (bề rộng cửa sổ). `panelLayoutMode(width)`: `width >= 1200` → `side` (cạnh nhau), `< 1200` → `cover` (phủ). Hằng `PANEL_SIDE_MIN = 1200` trong `panel-layout.ts`; CSS dùng cùng số qua `@media (min-width: 1200px)`. 1280×800 và 1280×720 là `side`.
+- Gốc `issue-panel` có `data-layout="side"` hoặc `data-layout="cover"` (testid mới không cần; thuộc tính đổi khi đổi cỡ cửa sổ, theo `matchMedia`).
+- Khi panel mở, `<html>` có `data-issue-panel="side"` hoặc `"cover"`; đóng thì bỏ thuộc tính. CSS co danh sách dựa trên thuộc tính này, không dựa trên route.
+
+**Chế độ cạnh nhau (`side`)**
+- Panel đặt `position: fixed; top: 0; right: 0; bottom: 0`, bề rộng `min(var(--panel-max), calc(100% - var(--sidebar-width) - var(--list-min)))`.
+- Token mới `list-min = 380px` (usage: "Bề rộng tối thiểu của cột danh sách bên trái panel issue khi cạnh nhau (112)."). Bỏ token `panel-peek` (chỉ 027 dùng; cover không còn chừa peek). `scrim`: sửa usage, bỏ "panel issue (027, bấm vào thì đóng)", chỉ còn `<dialog>` (063).
+- Vùng `main` co: `padding-right` (hoặc `margin-right`) bằng đúng bề rộng panel, nên danh sách nằm trọn bên trái, không chồng. Ở 1280: panel = 1280 − 240 − 380 = 660px, cột danh sách 380px (nội dung ≈ 316px sau padding trang 32px hai bên).
+- Danh sách và thanh lọc trong cột hẹp dùng container query trên `main` (`container-type: inline-size`): dưới 520px thanh lọc xuống dòng, ô tìm chiếm cả hàng, meta dòng rút gọn (ẩn giờ trước, giữ số issue). Chiều cao dòng giữ `min-height: 44px`, không đổi giữa mở/đóng.
+- Giữ `scrollY` (027 AC-9): lưu `window.scrollY` ngay trước khi gắn `data-issue-panel` và khôi phục sau khi bố cục đổi (một `requestAnimationFrame`); vùng danh sách đặt `overflow-anchor: none` để trình duyệt không tự neo cuộn.
+- Phân tách: viền trái `1px solid var(--border)` như 027, không bóng, không lớp phủ. Hiệu ứng mở giữ `clip-path` (không `transform` trên gốc). `overscroll-behavior: contain` trên vùng cuộn của panel.
+
+**Chế độ phủ (`cover`)**
+- ≥ 900px: panel từ mép phải sidebar (`left: var(--sidebar-width)`) tới mép phải cửa sổ. < 900px: rộng bằng cửa sổ (027 AC-23), bắt đầu dưới thanh trên của shell.
+- Vùng danh sách (phần tử `main` của trang) có `inert` khi `cover`; sidebar và chuông không `inert`. Bỏ `inert` ngay khi đổi sang `side` hoặc đóng panel.
+- Không chừa peek, không scrim.
+
+**Dòng đang mở**
+- Dòng của issue đang mở trong panel: `data-panel-current="true"` + `aria-current="true"` trên link dòng; nền `var(--ai-soft)`, `box-shadow: inset 3px 0 0 var(--ai)`. Áp cho Inbox, Backlog, Hàng đợi.
+
+**Lớp xếp chồng**
+- Panel `z-index: 41`; sidebar (gồm khung chuông) `z-index: 42`, nên chuông mở luôn nằm trên panel ở mọi chế độ (artboard BellOpen).
+
+**Focus và phím**
+- Mở panel hoặc đổi issue bằng bấm dòng: focus vào gốc `issue-panel` (`tabIndex=-1`). Đóng: trả focus về link dòng vừa mở (như 027), không có thì về `main`.
+- Esc theo `panelEscapeAction`: đóng khi focus không ở ô nhập và chuông không mở; trong ô nhập thì để ô nhập xử lý.
+- `issue-panel-keys` giữ chữ "j / k: issue sau / trước · Esc: đóng".
+- Trạng thái loading/error/not_found/not_loaded trong panel: như 027. Thanh điều khiển panel giữ nút Quan tâm (106) bên trái nhóm Hiển thị.
+
+**Testid / thuộc tính mới**: `data-layout` trên `issue-panel`, `data-issue-panel` trên `<html>`, `data-panel-current` + `aria-current` trên dòng. Không testid cũ nào đổi; `issue-panel-backdrop` bỏ.
 
 ## Ngoài phạm vi
 - Mục chuông, toast, deep link mở trong panel (giữ trang đầy đủ).
@@ -307,3 +331,4 @@ Chờ bước design. Ràng buộc cho designer (chi tiết ở D-1…D-6):
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích + GATE 1 | 2026-12-16 | User duyệt Câu 1 (re-lock dòng `aria-modal` của 027 AC-1). Orchestrator duyệt mặc định Câu 2–11 theo quyền uỷ: cạnh nhau ở ≥ B, phủ dưới B; Esc đóng trừ khi gõ hoặc chuông mở; bấm dòng `replace`; focus vào gốc panel; đổi lọc giữ panel; bỏ lớp phủ; sửa ADR-0025; có design. Lưu ý cho design: thanh điều khiển panel giờ có nút Quan tâm (106) |
+| 2 Thiết kế + GATE 2 | 2026-12-16 | Canvas SQRCfSVvSFwB2d7wYNX8f8. Orchestrator duyệt theo quyền uỷ: B=1200, token mới `list-min` 380px, bỏ `panel-peek`, dòng đang mở có `aria-current`, cover không chừa peek, sidebar z 42 trên panel z 41 |

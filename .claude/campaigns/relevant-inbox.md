@@ -12,7 +12,7 @@
 | 2 | 110 Spike GHES (phần code: cờ `github-check`) | /feature | ✅ code (chờ user chạy tay trên Windows) | b4fba5a |
 | 3 | 104 GitHub login của tôi + trạng thái khớp | /feature | ✅ | 934bb51 |
 | 4 | 108 Inbox nhóm theo ngày (gộp 050, user nhắc 2026-12-15) | /feature | ✅ | 0a09d37 |
-| 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | đang làm (user duyệt re-lock 2026-12-16) | |
+| 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | đang làm: GATE 2 xong, viết e2e | |
 | 6 | 105 Liên quan tới tôi + chuông lọc | /feature | ✅ | b642b6a, 5c3411f, cfaea86 |
 | 7 | 109 Lý do trên mục chuông | /feature | ✅ | 024d274, c662b87 |
 | 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | ✅ | 2cf199f, c662b87 |
@@ -34,6 +34,10 @@ Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, 
 - 107 (user duyệt 2026-12-16 re-lock 12 test): tab Liên quan mặc định làm đỏ 12 test đã khoá của chính chiến dịch (105 AC-15/16/17/19/21, 106 AC-9/10/11/13/14, 109 AC-9/10), ngoài danh sách re-lock được uỷ. Đề xuất: mở `/?view=all` trước các dòng đó, không đổi ý test
 - 107/111 làm trước mốc "M2 dùng thật 1 tuần" của epic (campaign đã gồm 107/111); `/roadmap replan` sau M2 có thể chỉnh
 - 112 GATE 1 (user duyệt 2026-12-16): bỏ modal cần sửa thêm dòng `aria-modal="true"` của e2e 027 AC-1, ngoài quyền re-lock (027 AC-7/AC-22). Đã hỏi user 2026-12-15 (đề xuất cho sửa). Trong lúc chờ làm 108
+- 112 GATE 1: mặc định Câu 2–11 (cạnh nhau ≥ B, phủ dưới B; Esc đóng trừ khi gõ/chuông mở; bấm dòng `replace`; focus vào gốc panel; đổi lọc giữ panel; bỏ lớp phủ; sửa ADR-0025)
+- 112 GATE 2: B = 1200px; token mới `list-min` 380px, bỏ `panel-peek`; dòng đang mở thêm `aria-current`; chế độ phủ không chừa peek; sidebar z 42 trên panel z 41; canvas https://claude.ai/artifact/SQRCfSVvSFwB2d7wYNX8f8
+- 107 GATE 1: mặc định Câu 2–10 (tab trên URL; `/projects` không đếm theo tab; giữ 027 AC-21; gọi `githubIdentityOf`; không số trên tab; push lịch sử)
+- 107 GATE 2: thêm `tabpanel` `inbox-view-panel`, Home/End; `aria-selected` theo URL (đề xuất cũ: theo dữ liệu); tab gạch chân; canvas https://claude.ai/artifact/HA4d37PuEi7CCfgJdrpH3G
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm
 - 104: lấy mặc định 10 câu hỏi mở; khi đã khớp chuông hiện câu trung tính nêu login (chưa lọc), 105 mới đổi thành "Đang lọc theo `x`"; tra login bằng GraphQL theo mặc định 110 (chưa có kết quả GHES thật)
