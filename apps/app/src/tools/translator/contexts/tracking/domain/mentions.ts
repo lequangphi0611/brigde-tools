@@ -4,8 +4,9 @@
  * Quy tắc: `@` đứng đầu văn bản hoặc sau ký tự không phải chữ/số ASCII, `_` hay `` ` `` (loại email `a@b.c`), rồi login theo
  * cú pháp GitHub login của 104 (`[A-Za-z0-9]`, giữa có `-`/`_`, không `--`, 1–39 ký tự). Login là cả đoạn ký tự login liền
  * sau `@`; đoạn không hợp lệ (vd 40 ký tự, `-x`) không phải mention. Bỏ `@org/team` (login theo sau là `/`), mention trong
- * code block rào (```` ``` ```` hoặc `~~~`, kể cả chưa đóng tới hết văn bản), code thụt 4 dấu cách và inline code.
- * Giữ mention trong trích dẫn, link, bảng. Kết quả là khoá chữ thường, không trùng, theo thứ tự xuất hiện.
+ * code block rào (```` ``` ```` hoặc `~~~`, kể cả chưa đóng tới hết văn bản; dòng ```` ``` ```` có `` ` `` phía sau trên cùng dòng
+ * không mở rào vì info string của rào backtick không chứa `` ` ``, theo CommonMark), code thụt 4 dấu cách, inline code và HTML
+ * comment `<!-- … -->` (kể cả nhiều dòng; GitHub không báo mention trong đó, mẫu issue hay dùng). Giữ mention trong trích dẫn, link, bảng. Kết quả là khoá chữ thường, không trùng, theo thứ tự xuất hiện.
  */
 
 const LOGIN_CHAR = /[A-Za-z0-9_-]/;
@@ -14,7 +15,8 @@ const LOGIN_MAX = 39;
 /** Ký tự đứng trước `@` làm `@` không phải mention (email, từ dính liền, inline code chưa đóng). */
 const BLOCKS_MENTION = /[A-Za-z0-9_`]/;
 
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 const INDENTED_CODE = /^(?: {4}|\t)/;
 
 function isValidLogin(login: string): boolean {
@@ -38,7 +40,8 @@ function withoutCodeBlocks(markdown: string): string {
       continue;
     }
     const open = FENCE_OPEN.exec(line);
-    if (open) {
+    // Rào backtick: info string không được chứa `` ` `` (vd "```npm run build``` lỗi" là inline code).
+    if (open && !(open[1]![0] === "`" && open[2]!.includes("`"))) {
       fence = { char: open[1]![0]!, length: open[1]!.length };
       out.push("");
       previousBlank = false;
@@ -58,6 +61,11 @@ function withoutCodeBlocks(markdown: string): string {
     previousBlank = blank;
   }
   return out.join("\n");
+}
+
+/** Thay HTML comment đã đóng (kể cả nhiều dòng) bằng khoảng trắng, giữ xuống dòng; `<!--` không đóng giữ nguyên. */
+function withoutHtmlComments(text: string): string {
+  return text.replace(HTML_COMMENT, (comment) => comment.replace(/[^\n]/g, " "));
 }
 
 /** Thay inline code (đoạn rào bằng n dấu `` ` `` đóng bằng đúng n dấu) bằng khoảng trắng; dấu `` ` `` không đóng giữ nguyên. */
@@ -99,7 +107,7 @@ function withoutInlineCode(text: string): string {
 
 /** Khoá chữ thường của các login được `@` trong `markdown` (body hoặc comment). */
 export function mentionedLoginKeys(markdown: string): readonly string[] {
-  const text = withoutInlineCode(withoutCodeBlocks(markdown));
+  const text = withoutInlineCode(withoutHtmlComments(withoutCodeBlocks(markdown)));
   const keys: string[] = [];
   const seen = new Set<string>();
   for (let i = 0; i < text.length; i += 1) {

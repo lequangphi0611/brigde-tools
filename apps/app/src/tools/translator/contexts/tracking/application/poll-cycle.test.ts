@@ -718,6 +718,46 @@ describe("105 AC-7 tập assignee và IssueAssigneesChanged", () => {
     expect(env.db.raw.prepare("SELECT issue_id, observed_at FROM issue_assignee_set ORDER BY issue_id").all()).toEqual(before);
   });
 
+  it("tải im lặng không thành (chi tiết missing): không lưu tập, không event; chu kỳ sau tải được thì phát", async () => {
+    await baseline([{ issue: issue("I2", "10:00") }]);
+    env.board([{ issue: issue("I2", "10:00", { assignees: ["c"] }) }]);
+    const fetch = env.github.fetchIssueDetails.bind(env.github);
+    env.github.fetchIssueDetails = async (ids) => {
+      const d = await fetch(ids);
+      return { issues: d.issues.filter((s) => s.nodeId !== "I2"), missing: [...d.missing, ...ids.filter((id) => id === "I2")] };
+    };
+    const r = await env.run();
+    expect(stats(r)).toMatchObject({ missing: 1 });
+    expect(changes(env.take())).toEqual([]);
+    expect(sets(["I2"])).toEqual({ I2: { logins: [], total: 0 } });
+    expect(env.repo.getIssue("I2")?.contentsLoaded).toBe(false);
+
+    env.github.fetchIssueDetails = fetch;
+    env.detailCalls.length = 0;
+    await env.run();
+    expect(changes(env.take()).map(({ issueId, added }) => ({ issueId, added }))).toEqual([{ issueId: "I2", added: ["c"] }]);
+    expect(sets(["I2"])).toEqual({ I2: { logins: ["c"], total: 1 } });
+    expect(env.repo.getIssue("I2")?.contentsLoaded).toBe(true);
+  });
+
+  it("tải im lặng không thành (transaction của issue lỗi): không lưu tập, không event; chu kỳ sau thử lại", async () => {
+    await baseline([{ issue: issue("I2", "10:00") }]);
+    env.board([{ issue: issue("I2", "10:00", { assignees: ["c"] }) }]);
+    const upsert = env.repo.upsertContents.bind(env.repo);
+    env.repo.upsertContents = () => {
+      throw new Error("boom");
+    };
+    const r = await env.run();
+    expect(r.status).toBe("PARTIAL");
+    expect(changes(env.take())).toEqual([]);
+    expect(sets(["I2"])).toEqual({ I2: { logins: [], total: 0 } });
+
+    env.repo.upsertContents = upsert;
+    expect((await env.run()).status).toBe("OK");
+    expect(changes(env.take()).map(({ issueId, added }) => ({ issueId, added }))).toEqual([{ issueId: "I2", added: ["c"] }]);
+    expect(env.repo.getIssue("I2")?.contentsLoaded).toBe(true);
+  });
+
   it("đổi hoa thường hoặc thứ tự: không event, không lấy chi tiết", async () => {
     await baseline([{ issue: issue("I1", "10:00", { assignees: ["a", "B"] }) }]);
     env.board([{ issue: issue("I1", "10:00", { assignees: ["b", "A"] }) }]);

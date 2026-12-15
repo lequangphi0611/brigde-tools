@@ -1,6 +1,6 @@
 import { assigneeKeyOf, currentAssignees } from "../domain/assignee-change.ts";
 import type { StoredIssue } from "../domain/issue.ts";
-import { relevanceFor } from "../domain/relevance.ts";
+import { isAssignedTo, relevanceFor, type RelevanceContent } from "../domain/relevance.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
 
 /**
@@ -16,10 +16,14 @@ export function keepRelevant<T extends { readonly issue: Pick<StoredIssue, "id" 
   if (relevantTo === null) return [...items];
   if (items.length === 0) return [];
   const loginKey = assigneeKeyOf(relevantTo);
-  const ids = items.map((u) => u.issue.id);
-  const sets = repository.getAssigneeSets(ids);
-  const contents = repository.listRelevanceContents(ids);
+  const sets = repository.getAssigneeSets(items.map((u) => u.issue.id));
+  // Đang assign thì đã liên quan: chỉ đọc siêu dữ liệu content của issue còn lại (Quan tâm tự bật).
+  const assigned = new Set(items.filter((u) => isAssignedTo(currentAssignees(sets.get(u.issue.id), u.issue.assignees), loginKey)).map((u) => u.issue.id));
+  const rest = items.map((u) => u.issue.id).filter((id) => !assigned.has(id));
+  const contents = rest.length > 0 ? repository.listRelevanceContents(rest) : new Map<string, RelevanceContent[]>();
   return items.filter(
-    (u) => relevanceFor({ assignees: currentAssignees(sets.get(u.issue.id), u.issue.assignees), contents: contents.get(u.issue.id) ?? [] }, loginKey).relevant,
+    (u) =>
+      assigned.has(u.issue.id) ||
+      relevanceFor({ assignees: currentAssignees(sets.get(u.issue.id), u.issue.assignees), contents: contents.get(u.issue.id) ?? [] }, loginKey).relevant,
   );
 }

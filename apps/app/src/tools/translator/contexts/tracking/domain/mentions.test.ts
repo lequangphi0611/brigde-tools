@@ -37,4 +37,21 @@ describe("105 AC-1 mentionedLoginKeys", () => {
     expect(mentionedLoginKeys("x ` y @tanaka")).toEqual(["tanaka"]);
     expect(mentionedLoginKeys("```\n@a\n~~~\n@b")).toEqual([]);
   });
+
+  it("dòng ``` có backtick phía sau trên cùng dòng là inline code, không mở rào (CommonMark: info string không chứa backtick)", () => {
+    expect(mentionedLoginKeys("```@x``` cc\n@fake-user")).toEqual(["fake-user"]);
+    expect(mentionedLoginKeys("```npm run build``` で失敗します @tanaka")).toEqual(["tanaka"]);
+    expect(mentionedLoginKeys("``` js `x`\n@a")).toEqual(["a"]);
+    // Info string không backtick vẫn mở rào; rào ~~~ được phép có backtick trong info string.
+    expect(mentionedLoginKeys("```ts\n@a\n```\n@b")).toEqual(["b"]);
+    expect(mentionedLoginKeys("~~~ `x`\n@a\n~~~\n@b")).toEqual(["b"]);
+  });
+
+  it("bỏ mention trong HTML comment (kể cả nhiều dòng); `<!--` không đóng giữ nguyên", () => {
+    expect(mentionedLoginKeys("<!-- @a -->@b")).toEqual(["b"]);
+    expect(mentionedLoginKeys("<!--\n記入例: @template-user\n-->\n@fake-user")).toEqual(["fake-user"]);
+    expect(mentionedLoginKeys("<!-- @a --> @b <!-- @c -->")).toEqual(["b"]);
+    expect(mentionedLoginKeys("```\n<!--\n```\n@a -->")).toEqual(["a"]);
+    expect(mentionedLoginKeys("@x <!-- @a")).toEqual(["x", "a"]);
+  });
 });

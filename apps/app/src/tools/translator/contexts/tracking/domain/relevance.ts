@@ -58,10 +58,15 @@ export function interestOf(input: {
   return manual.state === "on";
 }
 
+/** Đang assign cho người có khoá login `loginKey` (so không phân biệt hoa thường). */
+export function isAssignedTo(assignees: readonly string[], loginKey: string): boolean {
+  return assignees.some((login) => assigneeKeyOf(login) === loginKey);
+}
+
 /** Liên quan của issue với người xem có khoá login `loginKey` (chữ thường). Tác giả issue không tính. */
 export function relevanceFor(input: RelevanceInput, loginKey: string): Relevance {
   const reasons: RelevanceReason[] = [];
-  if (input.assignees.some((login) => assigneeKeyOf(login) === loginKey)) reasons.push("assigned");
+  if (isAssignedTo(input.assignees, loginKey)) reasons.push("assigned");
   const sources = input.contents.filter((c) => c.kind !== "title");
   if (sources.some((c) => c.mentions.includes(loginKey))) reasons.push("mentioned");
   if (sources.some((c) => c.kind === "comment" && c.author !== null && assigneeKeyOf(c.author) === loginKey)) reasons.push("commented");
