@@ -1,8 +1,8 @@
 import path from "node:path";
 import { AiProviderSetting } from "../../../contexts/ai-secrets/application/ai-provider-setting.ts";
 import { SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "../../../contexts/ai-secrets/application/ai-secrets.ts";
-import { AesGcmSecretCipher } from "../../../contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.ts";
-import { FileMasterKeyStore } from "../../../contexts/ai-secrets/infrastructure/file-master-key-store.ts";
+import { AesGcmSecretCipher } from "../../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
+import { FileMasterKeyStore } from "../../../shared/infrastructure/secrets/file-master-key-store.ts";
 import { SqliteAiSecretRepository } from "../../../contexts/ai-secrets/infrastructure/sqlite-ai-secret-repository.ts";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import { SqliteSettingStore } from "../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";

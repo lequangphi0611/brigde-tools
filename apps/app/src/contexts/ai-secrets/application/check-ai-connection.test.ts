@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import type { GatewayModelsOutcome } from "../domain/ai-connection.ts";
 import type { AiGatewayModels, GatewayListOptions, GatewayTarget } from "./ai-gateway-models.port.ts";
-import { ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
-import { AI_CHECK_TIMEOUT_MS, CheckAiConnection } from "./check-ai-connection.ts";
+import { ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
+import { AI_CHECK_TIMEOUT_MS, CheckAiConnection, CheckUserAiConnection } from "./check-ai-connection.ts";
 import { FakeCipher, FakeRepo } from "./testing/fake-secret-store.ts";
 
 const TOKEN = "sk-test-0123456789abcdefWXYZ";
@@ -187,29 +187,29 @@ describe("068 CheckAiConnection", () => {
       gateway.outcome = { kind: "ok", ids: [MODEL, "claude-sonnet-x", "gpt-4o", MODEL, " bad"] };
       elapsed = 37;
       await run();
-      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=ok models=3 listed=yes ms=37"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=ok models=3 listed=yes ms=37 key=app"]);
     });
 
     it("form, 401, unreachable, tiền kiểm: mỗi lần đúng một dòng", async () => {
       await run({ token: TOKEN });
-      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=form result=base_url_not_set models=0 listed=- ms=0"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=form result=base_url_not_set models=0 listed=- ms=0 key=app"]);
       saveUrl();
       saveKey("m-khong-co");
       gateway.outcome = { kind: "ok", ids: [MODEL] };
       await run();
-      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=ok models=1 listed=no ms=0"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=ok models=1 listed=no ms=0 key=app"]);
       gateway.outcome = { kind: "ok", ids: [MODEL, "gpt-4o"] };
       await run({ token: TOKEN2 });
-      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=form result=ok models=2 listed=- ms=0"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=form result=ok models=2 listed=- ms=0 key=app"]);
       gateway.outcome = { kind: "http", status: 401 };
       await run({ token: TOKEN2 });
-      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=form result=key_rejected status=401 models=0 listed=- ms=0"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=form result=key_rejected status=401 models=0 listed=- ms=0 key=app"]);
       gateway.outcome = { kind: "unreachable", reason: "tls_untrusted", cause: "SELF_SIGNED_CERT_IN_CHAIN" };
       await run();
-      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=unreachable reason=tls_untrusted models=0 listed=- ms=0 cause=SELF_SIGNED_CERT_IN_CHAIN"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=unreachable reason=tls_untrusted models=0 listed=- ms=0 cause=SELF_SIGNED_CERT_IN_CHAIN key=app"]);
       gateway.outcome = { kind: "unreachable", reason: "timeout", cause: null };
       await run();
-      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=unreachable reason=timeout models=0 listed=- ms=0 cause=none"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=9 source=saved result=unreachable reason=timeout models=0 listed=- ms=0 cause=none key=app"]);
     });
 
     it("072 D-4: by=system (kiểm môi trường của app), một dòng mỗi lần", async () => {
@@ -218,11 +218,11 @@ describe("068 CheckAiConnection", () => {
       gateway.outcome = { kind: "ok", ids: [MODEL] };
       lines.length = 0;
       await check.check({}, "system");
-      expect(lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=ok models=1 listed=yes ms=0"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=ok models=1 listed=yes ms=0 key=app"]);
       gateway.outcome = { kind: "unreachable", reason: "dns", cause: "ENOTFOUND" };
       lines.length = 0;
       await check.check({}, "system");
-      expect(lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=unreachable reason=dns models=0 listed=- ms=0 cause=ENOTFOUND"]);
+      expect(lines).toEqual(["[ai-secrets] CHECK by=system source=saved result=unreachable reason=dns models=0 listed=- ms=0 cause=ENOTFOUND key=app"]);
     });
 
     it("không dòng nào chứa bí mật, đuôi che, dấu vân, model hay id", async () => {
@@ -239,5 +239,96 @@ describe("068 CheckAiConnection", () => {
       expect(all).toHaveLength(6);
       for (const l of all) expect(l).not.toMatch(SECRET);
     });
+  });
+});
+
+describe("073 CheckUserAiConnection (key của người gọi)", () => {
+  const TOKEN1 = "sk-user1-0123456789abcdefWXYZ";
+  const APPTOKEN = "sk-app-0123456789abcdefAAAA";
+  let cipher: FakeCipher;
+  let deps: AiSecretsDeps;
+  let lines: string[];
+  let gateway: StubGateway;
+  let user: CheckUserAiConnection;
+
+  beforeEach(() => {
+    cipher = new FakeCipher();
+    lines = [];
+    deps = { repository: new FakeRepo(), cipher, clock: new ControllableClock(), log: (l) => lines.push(l) };
+    gateway = new StubGateway();
+    user = new CheckUserAiConnection(new CheckAiConnection({ ...deps, credentials: new ResolveAiCredential(deps), gateway, monotonicMs: () => 0 }));
+  });
+  const saveUrl = () => expect(new SaveAiBaseUrl(deps).save(URL_, 1)).toEqual({ ok: true });
+  const saveApp = () => expect(new SaveAppAiKey(deps).save({ token: APPTOKEN, model: "app-m", authHeader: "x-api-key" }, 1)).toEqual({ ok: true });
+  const saveUser = (userId: number, input: { token?: string; model: string; authHeader?: "bearer" | "x-api-key" }) => expect(new SaveUserAiKey(deps).save(userId, input)).toEqual({ ok: true });
+  const run = async (userId: number, input: { token?: string; authHeader?: "bearer" | "x-api-key" } = {}) => {
+    lines.length = 0;
+    return user.check(userId, input);
+  };
+
+  it("AC-9 chưa có base URL (dù có key) → base_url_not_set; có base URL, chưa có key → key_not_set; 0 lần gọi", async () => {
+    saveUser(7, { token: TOKEN1, model: "m1" });
+    expect(await run(7)).toEqual({ ok: true, check: { result: "base_url_not_set" } });
+    expect(lines).toEqual(["[ai-secrets] CHECK by=7 source=saved result=base_url_not_set models=0 listed=- ms=0 key=user"]);
+    saveUrl();
+    expect(await run(8)).toEqual({ ok: true, check: { result: "key_not_set" } });
+    expect(lines).toEqual(["[ai-secrets] CHECK by=8 source=saved result=key_not_set models=0 listed=- ms=0 key=user"]);
+    expect(gateway.calls).toHaveLength(0);
+  });
+
+  it("AC-10 không bao giờ rơi sang key của app hay của người khác", async () => {
+    saveUrl();
+    saveApp();
+    saveUser(8, { token: "sk-user2-0123456789abcdefQRST", model: "m2" });
+    gateway.outcome = { kind: "ok", ids: ["x"] };
+    expect(await run(7)).toEqual({ ok: true, check: { result: "key_not_set" } });
+    expect(gateway.calls).toHaveLength(0);
+  });
+
+  it("AC-7 saved: gọi bằng key của chính người đó; modelListed theo model của key đó", async () => {
+    saveUrl();
+    saveApp();
+    saveUser(7, { token: TOKEN1, model: "m-a" });
+    gateway.outcome = { kind: "ok", ids: ["m-a"] };
+    expect(await run(7)).toEqual({ ok: true, check: { result: "ok", source: "saved", models: ["m-a"], truncated: false, modelListed: true } });
+    expect(gateway.calls[0]?.target).toEqual({ baseUrl: URL_, token: TOKEN1, authHeader: "bearer" });
+    expect(lines).toEqual(["[ai-secrets] CHECK by=7 source=saved result=ok models=1 listed=yes ms=0 key=user"]);
+    gateway.outcome = { kind: "ok", ids: ["app-m"] };
+    expect(await run(7)).toMatchObject({ ok: true, check: { modelListed: false } });
+  });
+
+  it("AC-6 form: header = body ?? header của key của CHÍNH người đó ?? bearer (không lấy của app)", async () => {
+    saveUrl();
+    saveApp(); // app dùng x-api-key
+    await run(7, { token: TOKEN1 });
+    expect(gateway.calls[0]?.target).toEqual({ baseUrl: URL_, token: TOKEN1, authHeader: "bearer" });
+    saveUser(7, { token: TOKEN1, model: "m1", authHeader: "x-api-key" });
+    cipher.lose();
+    saveUrl(); // khoá mới: key của người dùng cần nhập lại nhưng header vẫn đọc được
+    await run(7, { token: TOKEN1 });
+    expect(gateway.calls[1]?.target.authHeader).toBe("x-api-key");
+    expect(lines).toEqual(["[ai-secrets] CHECK by=7 source=form result=ok models=0 listed=- ms=0 key=user"]);
+    expect(await run(7)).toEqual({ ok: true, check: { result: "key_needs_reentry" } });
+    expect(gateway.calls).toHaveLength(2);
+  });
+
+  it("AC-8 kết quả lỗi phân loại như 068; dòng có key=user, không bí mật", async () => {
+    saveUrl();
+    saveUser(7, { token: TOKEN1, model: "m1" });
+    gateway.outcome = { kind: "http", status: 401 };
+    expect(await run(7)).toEqual({ ok: true, check: { result: "key_rejected", status: 401 } });
+    gateway.outcome = { kind: "unreachable", reason: "tls_untrusted", cause: "SELF_SIGNED_CERT_IN_CHAIN" };
+    expect(await run(7)).toEqual({ ok: true, check: { result: "unreachable", reason: "tls_untrusted" }, cause: "SELF_SIGNED_CERT_IN_CHAIN" });
+    expect(lines).toEqual(["[ai-secrets] CHECK by=7 source=saved result=unreachable reason=tls_untrusted models=0 listed=- ms=0 cause=SELF_SIGNED_CERT_IN_CHAIN key=user"]);
+    expect(await run(7, { token: "bad" })).toEqual({ ok: false, error: "invalid_token" });
+    expect(lines).toEqual([]);
+  });
+
+  it("truyền signal xuống gateway", async () => {
+    saveUrl();
+    saveUser(7, { token: TOKEN1, model: "m1" });
+    const ac = new AbortController();
+    await user.check(7, {}, { signal: ac.signal });
+    expect(gateway.calls[0]?.opts.signal).toBe(ac.signal);
   });
 });

@@ -4,11 +4,11 @@ import { AiProviderSetting } from "../../contexts/ai-secrets/application/ai-prov
 import type { AiGatewayModels } from "../../contexts/ai-secrets/application/ai-gateway-models.port.ts";
 import { readBaseUrl, ResolveAiCredential, type AiSecretsDeps } from "../../contexts/ai-secrets/application/ai-secrets.ts";
 import { CheckAiConnection, type AiConnectionCheck } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
-import { MasterKeyStoreError, type MasterKeyStore } from "../../contexts/ai-secrets/application/master-key-store.port.ts";
-import { AesGcmSecretCipher } from "../../contexts/ai-secrets/infrastructure/aes-gcm-secret-cipher.ts";
+import { MasterKeyStoreError, type MasterKeyStore } from "../../shared/ports/master-key-store.port.ts";
+import { AesGcmSecretCipher } from "../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { AnthropicApiGatewayModels } from "../../contexts/ai-secrets/infrastructure/anthropic-api-gateway-models.ts";
 import { baseUrlFingerprint } from "../../contexts/ai-secrets/infrastructure/base-url-fingerprint.ts";
-import { FileMasterKeyStore } from "../../contexts/ai-secrets/infrastructure/file-master-key-store.ts";
+import { FileMasterKeyStore } from "../../shared/infrastructure/secrets/file-master-key-store.ts";
 import { SqliteAiSecretRepository } from "../../contexts/ai-secrets/infrastructure/sqlite-ai-secret-repository.ts";
 import { dataDirSource, isAbsoluteFor, resolveDataDir } from "../../shared/infrastructure/data-dir.ts";
 import { ExistingDatabaseError, openExistingDatabase } from "../../shared/infrastructure/sqlite/open-existing-database.ts";

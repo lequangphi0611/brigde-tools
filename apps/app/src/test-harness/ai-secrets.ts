@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { GATEWAY_UNREACHABLE, type GatewayUnreachable } from "../contexts/ai-secrets/domain/ai-connection.ts";
 import type { FakeAiGateway } from "../contexts/ai-secrets/infrastructure/fake-ai-gateway.ts";
-import type { InMemoryMasterKeyStore } from "../contexts/ai-secrets/infrastructure/in-memory-master-key-store.ts";
+import type { InMemoryMasterKeyStore } from "../shared/infrastructure/secrets/in-memory-master-key-store.ts";
 
 /**
  * Harness Kho bí mật AI. Chỉ lắp ở nhánh fake. Không phát tín hiệu đẩy.

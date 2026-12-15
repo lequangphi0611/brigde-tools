@@ -1,7 +1,8 @@
 import type { AiKeyOwner, SealedSecret, StoredAiKey } from "../../domain/ai-key.ts";
 import type { AiSecretRepository, StoredAiBaseUrl } from "../ai-secret-repository.port.ts";
-import { MasterKeyStoreError } from "../master-key-store.port.ts";
-import type { OpenResult, SealContext, SealOutcome, SecretCipher } from "../secret-cipher.port.ts";
+import { MasterKeyStoreError } from "../../../../shared/ports/master-key-store.port.ts";
+import type { OpenResult, SealContext, SealOutcome, SecretCipher } from "../../../../shared/ports/secret-cipher.port.ts";
+import { sealAad } from "../../../../shared/seal-aad.ts";
 
 /** Đồ giả cho unit test use case của Kho bí mật AI (067/068). Chỉ test dùng. */
 
@@ -25,7 +26,7 @@ export class FakeRepo implements AiSecretRepository {
   }
 }
 
-/** Cipher giả: "niêm phong" = gắn keyId + ngữ cảnh; khoá chủ điều khiển được. */
+/** Cipher giả: "niêm phong" = gắn keyId + AAD của ngữ cảnh (kernel `sealAad`, ném khi sai dạng như cipher thật); khoá chủ điều khiển được. */
 export class FakeCipher implements SecretCipher {
   keyId: string | null = "K1";
   failOnSeal: string | null = null;
@@ -37,13 +38,14 @@ export class FakeCipher implements SecretCipher {
     if (this.failOnSeal) throw new MasterKeyStoreError(this.failOnSeal);
     const created = this.keyId === null;
     if (created) this.keyId = `K${++this.n}`;
-    return { sealed: `v1:${this.keyId}:${ctx.field}:${ctx.owner}:${plain}`, masterKey: { keyId: this.keyId as string, created, setAside: false } };
+    return { sealed: `v1:${this.keyId}:${encodeURIComponent(sealAad(ctx))}:${plain}`, masterKey: { keyId: this.keyId as string, created, setAside: false } };
   }
   open(sealed: SealedSecret, ctx: SealContext): OpenResult {
-    const [, id, field, owner, ...rest] = sealed.split(":");
+    const aad = encodeURIComponent(sealAad(ctx));
+    const [, id, sealedAad, ...rest] = sealed.split(":");
     if (this.keyId === null) return { ok: false, reason: "master_key_missing" };
     if (id !== this.keyId) return { ok: false, reason: "master_key_mismatch" };
-    if (field !== ctx.field || owner !== ctx.owner) return { ok: false, reason: "unreadable" };
+    if (sealedAad !== aad) return { ok: false, reason: "unreadable" };
     return { ok: true, plain: rest.join(":") };
   }
 }

@@ -12,3 +12,10 @@ export function currentViewer(c: Context): ViewerId {
   if (!user) throw new Error("currentViewer: request chưa qua cổng phiên");
   return viewerIdOf(user.userId);
 }
+
+/** userId của người dùng hiện tại (088: cho route của tool cần ghi `by=<userId>` mà không import Identity). Chưa qua cổng phiên → ném. */
+export function currentUserId(c: Context): number {
+  const user = currentUserOf(c);
+  if (!user) throw new Error("currentUserId: request chưa qua cổng phiên");
+  return user.userId;
+}

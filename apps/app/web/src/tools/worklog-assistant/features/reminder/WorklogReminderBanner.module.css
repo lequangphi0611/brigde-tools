@@ -1,0 +1,12 @@
+/* Banner "Đến giờ log work" (092 UI): dải trên thanh trên của trang, rộng cả cột nội dung, không dính; token cảnh báo nhẹ (không đỏ lỗi). */
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-height: var(--topbar-h); padding: var(--space-2) var(--space-6); box-sizing: border-box; min-width: 0; background: var(--status-warning-bg); border-bottom: 1px solid var(--border-subtle); color: var(--ink); }
+.text { flex: 1 1 320px; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.icon { flex: none; display: inline-flex; color: var(--status-warning); }
+.message { margin: 0; min-width: 0; }
+.due { font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.link { color: var(--ai); }
+
+@media (max-width: 899px) {
+  .banner { padding: var(--space-2) var(--space-4); }
+}

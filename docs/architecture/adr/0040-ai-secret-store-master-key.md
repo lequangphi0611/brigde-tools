@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted
 - Ngày: 2026-12-10
-- Liên quan: story 067 (`docs/features/067-ai-secret-store/spec.md`), epic `docs/product/epics/claude-sdk-migration.md` (11.3, 11.10 mục 3, mục 5 "Dữ liệu"), platform 035 (`docs/product/epics/platform.md` dòng 14, 15, 300, 352), ADR-0027 (sao lưu `VACUUM INTO` vào `backups\`, rollback), ADR-0030 (tài khoản, `userId`), ADR-0039 (AI core không lưu trữ, `AiCredential` theo lần gọi), ADR-0008 (migration chỉ tiến)
+- Liên quan: story 067 (`docs/features/067-ai-secret-store/spec.md`), epic `docs/product/epics/claude-sdk-migration.md` (11.3, 11.10 mục 3, mục 5 "Dữ liệu"), platform 035 (`docs/product/epics/platform.md` dòng 14, 15, 300, 352), ADR-0027 (sao lưu `VACUUM INTO` vào `backups\`, rollback), ADR-0030 (tài khoản, `userId`), ADR-0039 (AI core không lưu trữ, `AiCredential` theo lần gọi), ADR-0008 (migration chỉ tiến). **Bổ sung bởi ADR-0043** (087): niêm phong + khoá chủ dời xuống kernel `shared/`, ngữ cảnh tổng quát theo loại bí mật + chủ thể, một khoá chủ cho mọi loại bí mật; AAD và định dạng của dữ liệu AI giữ nguyên byte, mọi quyết định riêng của AI trong ADR này giữ nguyên
 
 ## Bối cảnh
 - Provider `anthropic-api` (069) cần virtual key LiteLLM, base URL https của LiteLLM và model của key cho từng lần gọi. AI core không lưu gì (ADR-0039); kho phải ở phía app.

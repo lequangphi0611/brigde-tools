@@ -4,6 +4,7 @@ import type { Database } from "../shared/infrastructure/sqlite/open-database.ts"
 import { clearAllTables } from "../shared/testing/clear-storage.ts";
 import type { ControllableClock } from "../shared/testing/controllable-clock.ts";
 import { translatorHarness, type TranslatorHarnessDeps } from "../tools/translator/test-harness/routes.ts";
+import { worklogAssistantHarness, type WorklogAssistantHarnessDeps } from "../tools/worklog-assistant/test-harness/routes.ts";
 import type { HarnessBuildInfo } from "./harness-build-info.ts";
 import type { AiSecretsHarness } from "./ai-secrets.ts";
 import type { IdentityHarness } from "./identity.ts";
@@ -31,9 +32,12 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   aiSecrets: AiSecretsHarness;
   /** Chế độ mạng của app fake (032): `POST /__test__/network`; `/reset` về loopback. */
   network: HarnessNetwork;
+  /** Đồ giả của Worklog Assistant (088): `/__test__/worklog-assistant/*`; `/reset` về kịch bản mặc định. */
+  worklogAssistant: WorklogAssistantHarnessDeps;
 }) {
   const r = new Hono();
   const translator = translatorHarness(deps);
+  const worklogAssistant = worklogAssistantHarness(deps.worklogAssistant);
   // 052 (D-9): route đổi trạng thái NGOÀI luồng ứng dụng mà production có route/tiến trình riêng → phát mọi chủ đề + kiểm lại
   // kết nối sau khi xong. Route chạy luồng nền thật (/poll, /translate…) và route chỉ nạp đồ giả không phát: tín hiệu phải đến từ nối dây thật.
   r.use("*", async (c, next) => {
@@ -53,6 +57,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     deps.push.reset(); // 052: đóng mọi luồng đẩy, tắt từ chối
     deps.network.reset(); // 032: về loopback
     deps.aiSecrets.reset(); // 067: khoá chủ giả rỗng (bảng ai_* đã bị clearAllTables xoá)
+    worklogAssistant.reset(); // 088: FakeJiraGateway về mặc định, calls = 0 (worklog.jiraBaseUrl đã bị clearAllTables xoá)
     return c.json({ ok: true });
   });
   /** Đặt BuildInfo của app fake (020a): body `{ version, commit }` hoặc `null`/rỗng (về `dev`); sai dạng → 400; `/reset` về `dev`. */
@@ -83,6 +88,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   r.route("/identity", deps.identity.routes);
   r.route("/push", deps.push.routes);
   r.route("/ai-secrets", deps.aiSecrets.routes);
+  r.route("/worklog-assistant", worklogAssistant.routes);
   r.route("/", networkRoutes(deps.network));
   r.route("/", translator.routes);
   return r;

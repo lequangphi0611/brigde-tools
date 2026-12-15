@@ -198,3 +198,58 @@ export const IconKey = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M7.2 8.8l5.55-5.55M10.75 5.25l1.5 1.5M12.25 3.75l1.25 1.25" />
   </svg>
 );
+
+export const IconClock = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <circle cx="8" cy="8" r="5.75" />
+    <path d="M8 4.75V8l2.25 1.5" />
+  </svg>
+);
+
+export const IconPlug = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M6 2v3M10 2v3M4.25 5h7.5v2.25a3.75 3.75 0 0 1-7.5 0zM8 11v3" />
+  </svg>
+);
+
+export const IconSliders = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M2.5 5h6.5M12.5 5h1M2.5 11h1M7 11h6.5" />
+    <circle cx="10.75" cy="5" r="1.75" />
+    <circle cx="5.25" cy="11" r="1.75" />
+  </svg>
+);
+
+export const IconCalendar = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
+    <path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" />
+  </svg>
+);
+
+export const IconChevronLeft = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M8.5 3.5L5 7l3.5 3.5" />
+  </svg>
+);
+
+export const IconChevronRight = ({ size = 14, strokeWidth = 1.75 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" strokeWidth={strokeWidth} {...base}>
+    <path d="M5.5 3.5L9 7l-3.5 3.5" />
+  </svg>
+);
+
+/** Bong bóng chat (095: link "Soạn bằng chat" của trang ngày). */
+export const IconChat = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} {...base}>
+    <path d="M3.5 3h9a1.5 1.5 0 011.5 1.5v5a1.5 1.5 0 01-1.5 1.5H7l-3 2.5V11h-.5A1.5 1.5 0 012 9.5v-5A1.5 1.5 0 013.5 3z" />
+  </svg>
+);
+
+/** Ngôi sao bốn cánh + dấu cộng nhỏ (098: nút "Cải thiện instruction bằng AI"). */
+export const IconSparkle = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinejoin="round" {...base}>
+    <path d="M7 2.5c.4 2.6 1.4 3.6 4 4-2.6.4-3.6 1.4-4 4-.4-2.6-1.4-3.6-4-4 2.6-.4 3.6-1.4 4-4z" />
+    <path d="M12.5 10.5v3M11 12h3" />
+  </svg>
+);

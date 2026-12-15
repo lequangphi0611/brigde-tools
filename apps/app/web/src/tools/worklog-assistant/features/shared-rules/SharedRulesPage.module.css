@@ -1,0 +1,30 @@
+/* Trang "Bộ rule được share" (100 mục UI): cột gap --space-4; thẻ viền --border, --radius-lg; chỉ token. */
+.body { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.num { font-variant-numeric: tabular-nums; }
+.note { display: flex; flex-direction: column; gap: var(--space-1); max-width: var(--measure); color: var(--ink-muted); }
+.note p { margin: 0; }
+.empty { padding: var(--space-6); border-radius: var(--radius-lg); background: var(--surface-1); }
+.empty p { margin: 0; }
+
+.topLink, .backLink { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); text-decoration: none; }
+.topLink:hover, .backLink:hover { text-decoration: underline; }
+.backLink { align-self: flex-start; }
+
+.list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.cardText { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1 1 320px; }
+.cardName { margin: 0; overflow-wrap: anywhere; }
+.cardActions, .detailActions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
+
+.detail { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.detailHead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-4); }
+.detailName { margin: 0; overflow-wrap: anywhere; }
+
+/* Link dáng nút (như `OpenActiveLink` 094): chép dáng `Button` secondary của shared/ui. */
+.buttonLink { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid transparent; font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; text-decoration: none; box-sizing: border-box; }
+.secondary { background: var(--surface-2); color: var(--ink); border-color: var(--border-strong); }
+
+@media (max-width: 720px) {
+  .cardActions, .detailActions { margin-left: 0; width: 100%; }
+}

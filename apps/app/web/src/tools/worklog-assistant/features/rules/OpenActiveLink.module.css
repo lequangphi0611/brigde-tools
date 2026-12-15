@@ -1,0 +1,5 @@
+/* Link dáng nút (094 UI): chép dáng `Button` secondary / ghost của shared/ui (primitive không nhận className). */
+.link { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid transparent; font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 500; text-decoration: none; box-sizing: border-box; }
+.secondary { background: var(--surface-2); color: var(--ink); border-color: var(--border-strong); }
+.ghost { min-height: 28px; padding: 0 var(--space-2); background: transparent; color: var(--ai); }
+.ghost:hover { background: var(--ai-soft); }

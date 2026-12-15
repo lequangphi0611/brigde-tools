@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
-import { DeleteAppAiKey, GetAiSettings, ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, type AiSecretsDeps } from "../application/ai-secrets.ts";
+import { DeleteAppAiKey, GetAiSettings, GetUserAiKey, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "../application/ai-secrets.ts";
 import { SqliteSettingStore } from "../../../shared/infrastructure/sqlite/sqlite-setting-store.ts";
 import { AiProviderSetting } from "../application/ai-provider-setting.ts";
-import { AesGcmSecretCipher } from "./aes-gcm-secret-cipher.ts";
+import { AesGcmSecretCipher } from "../../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { baseUrlFingerprint } from "./base-url-fingerprint.ts";
-import { FileMasterKeyStore, MASTER_KEY_FILE_NAME } from "./file-master-key-store.ts";
+import { FileMasterKeyStore, MASTER_KEY_FILE_NAME } from "../../../shared/infrastructure/secrets/file-master-key-store.ts";
 import { SqliteAiSecretRepository } from "./sqlite-ai-secret-repository.ts";
 
 const TOKEN = "sk-test-0123456789abcdefWXYZ";
@@ -97,5 +97,63 @@ describe("067 AC-14 mã hoá khi lưu: DB và bản sao lưu không có bản r�
     expect(new ResolveAiCredential(reopened).resolve("app")).toEqual({ ok: false, reason: "key_not_set" });
     const all = lines.join("\n");
     for (const s of [TOKEN, MIDDLE, "WXYZ", HOST]) expect(all).not.toContain(s);
+  });
+});
+
+describe("073 AC-15 key cá nhân: DB không có bản rõ, niêm phong gắn chủ key", () => {
+  const TOKEN1 = "sk-user1-0123456789abcdefWXYZ";
+  const TOKEN2 = "sk-user2-0123456789abcdefQRST";
+  const APPTOKEN = "sk-app-0123456789abcdefAAAA";
+  let dataDir: string;
+  let db: Database;
+  let deps: AiSecretsDeps;
+
+  beforeEach(() => {
+    dataDir = mkdtempSync(path.join(tmpdir(), "bt-rest-073-"));
+    db = openAppStorage({ path: path.join(dataDir, "app.db") });
+    const clock = new ControllableClock();
+    deps = { repository: new SqliteAiSecretRepository(db), cipher: new AesGcmSecretCipher(new FileMasterKeyStore(path.join(dataDir, "secrets"), clock)), clock, log: () => {} };
+    expect(new SaveAiBaseUrl(deps).save(URL_, 1)).toEqual({ ok: true });
+    expect(new SaveAppAiKey(deps).save({ token: APPTOKEN, model: "app-m" }, 1)).toEqual({ ok: true });
+    expect(new SaveUserAiKey(deps).save(7, { token: TOKEN1, model: "m1", authHeader: "x-api-key" })).toEqual({ ok: true });
+    expect(new SaveUserAiKey(deps).save(8, { token: TOKEN2, model: "m2" })).toEqual({ ok: true });
+  });
+  afterEach(() => {
+    db.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  const sealedOf = (owner: string) => (db.raw.prepare("SELECT sealed_token AS v FROM ai_key WHERE owner = ?").get(owner) as { v: string }).v;
+  const setSealed = (owner: string, v: string) => db.raw.prepare("UPDATE ai_key SET sealed_token = ? WHERE owner = ?").run(v, owner);
+  const users = () => new ResolveUserAiCredential(new ResolveAiCredential(deps));
+
+  it("app.db (sau checkpoint WAL) không chứa token nào, phần giữa, kể cả dạng base64/base64url/hex", () => {
+    expect(users().resolveForUser(7)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" } });
+    db.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    const bytes = readFileSync(path.join(dataDir, "app.db"));
+    for (const needle of [TOKEN1, TOKEN2, APPTOKEN, MIDDLE].flatMap(needlesOf)) expect(bytes.includes(needle), `app.db chứa ${needle.length} byte bí mật`).toBe(false);
+    const owners = (db.raw.prepare("SELECT owner FROM ai_key ORDER BY owner").all() as { owner: string }[]).map((r) => r.owner);
+    expect(owners).toEqual(["app", "user:7", "user:8"]);
+    for (const o of owners) expect(sealedOf(o).startsWith("v1:")).toBe(true);
+  });
+
+  it("hoán đổi sealed_token giữa user:7 và user:8 → cả hai needs_reentry, resolveForUser key_needs_reentry", () => {
+    const [a, b] = [sealedOf("user:7"), sealedOf("user:8")];
+    setSealed("user:7", b);
+    setSealed("user:8", a);
+    expect(new GetUserAiKey(deps).read(7).key).toMatchObject({ state: "needs_reentry", masked: "sk-…WXYZ" });
+    expect(new GetUserAiKey(deps).read(8).key).toMatchObject({ state: "needs_reentry", masked: "sk-…QRST" });
+    expect(users().resolveForUser(7)).toEqual({ ok: false, reason: "key_needs_reentry" });
+    expect(users().resolveForUser(8)).toEqual({ ok: false, reason: "key_needs_reentry" });
+  });
+
+  it("hoán đổi sealed_token giữa user:7 và app → cả hai needs_reentry, không ai nhận token của người kia", () => {
+    const [u, app] = [sealedOf("user:7"), sealedOf("app")];
+    setSealed("user:7", app);
+    setSealed("app", u);
+    expect(users().resolveForUser(7)).toEqual({ ok: false, reason: "key_needs_reentry" });
+    expect(new ResolveAiCredential(deps).resolve("app")).toEqual({ ok: false, reason: "key_needs_reentry" });
+    expect(new GetAiSettings(deps, baseUrlFingerprint).read().appKey).toMatchObject({ state: "needs_reentry" });
+    expect(users().resolveForUser(8)).toMatchObject({ ok: true, credential: { token: TOKEN2 } });
   });
 });

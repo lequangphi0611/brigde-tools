@@ -1,0 +1,11 @@
+/* Khối Instruction (094 UI): khung như thẻ dự án (viền 1px), rộng tối đa --measure, cột gap --space-2; cách danh sách dự án --space-6 (fieldset gap --space-4 + margin). */
+.block { display: flex; flex-direction: column; gap: var(--space-2); max-width: var(--measure); margin-bottom: var(--space-2); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; box-sizing: border-box; }
+.block label { margin: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.textarea { display: block; width: 100%; min-width: 0; min-height: 168px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); resize: vertical; box-sizing: border-box; }
+.textarea[aria-invalid="true"] { border-color: var(--status-failed); }
+.textarea:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; }
+/* Bên trái: nút "Cải thiện instruction bằng AI" (098) + câu lý do khi vô hiệu; hàng cao --control-h. */
+.foot { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); }
+.count { margin: 0 0 0 auto; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.count[data-over="true"] { color: var(--status-warning); }

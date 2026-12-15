@@ -1,5 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { reconnectChangeFeed } from "../../shared/api/change-feed/index.ts";
+import type { AiConnectionCheck, CheckBody, KeyBody } from "../ai-connection/ai-connection-types.ts";
+import type { AccountAiKeyView } from "./account-ai-key-logic.ts";
 
 /** DTO khai báo lại từ `GET /api/session` (khớp server; web không import server). */
 export type SessionDto =
@@ -99,3 +101,49 @@ export function setAnonymous(client: QueryClient): void {
   client.setQueryData<SessionDto>(sessionQueryKey, { state: "anonymous" });
   reconnectChangeFeed();
 }
+
+// ---- Key AI cá nhân (073 D-4): `/api/account/ai-key*`, tool `app`, mọi người dùng đã đăng nhập ----
+
+export type { AccountAiKeyView } from "./account-ai-key-logic.ts";
+
+/** Query riêng của trang Key AI (không gộp với query phiên). */
+export const accountAiKeyQueryKey = ["app", "account-ai-key"] as const;
+
+const AI_KEY = "/api/account/ai-key";
+
+/** Lỗi của lời gọi key AI: `code` là mã `error` của server; `"network"` khi mạng/5xx lạ/JSON hỏng (giữ `secret_store_unavailable` dù là 500). */
+export class AccountAiKeyCallError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) {
+    super(`account ai-key ${status} ${code}`);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function sendAiKey<T>(method: "GET" | "PUT" | "POST" | "DELETE", url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: method === "GET" ? { accept: "application/json" } : { "content-type": "application/json", accept: "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(signal === undefined ? {} : { signal }),
+    });
+  } catch {
+    throw new AccountAiKeyCallError(0, "network");
+  }
+  const json: unknown = await res.json().catch(() => null);
+  if (res.ok && json !== null) return json as T;
+  const obj = typeof json === "object" && json !== null ? (json as { error?: unknown }) : {};
+  const error = typeof obj.error === "string" ? obj.error : undefined;
+  const code = error !== undefined && (res.status < 500 || error === "secret_store_unavailable") ? error : "network";
+  throw new AccountAiKeyCallError(res.status, code);
+}
+
+export const fetchAccountAiKey = (signal?: AbortSignal): Promise<AccountAiKeyView> => sendAiKey("GET", AI_KEY, undefined, signal);
+export const putAccountAiKey = (body: KeyBody): Promise<AccountAiKeyView> => sendAiKey("PUT", AI_KEY, body);
+/** Server đòi thân đúng `{}` (thân rỗng → 400). */
+export const deleteAccountAiKey = (): Promise<AccountAiKeyView> => sendAiKey("DELETE", AI_KEY, {});
+export const postAccountAiKeyCheck = (body: CheckBody): Promise<AiConnectionCheck> => sendAiKey("POST", `${AI_KEY}/check`, body);

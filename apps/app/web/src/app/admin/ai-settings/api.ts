@@ -1,44 +1,23 @@
 import { getJson, type FetchResult } from "../../../shared/api/get-json.ts";
 
-/** DTO khai báo lại từ `/api/admin/ai-settings*` (067 D-6, 068 D-2; khớp server, web không import server). Chỉ dạng che. */
-export type AiAuthHeader = "bearer" | "x-api-key";
+import type { AiConnectionCheck, AiKeyView, CheckBody, CredentialUnavailable, KeyBody } from "../../ai-connection/ai-connection-types.ts";
+
+/** DTO khai báo lại từ `/api/admin/ai-settings*` (067 D-6, 068 D-2; khớp server, web không import server). Chỉ dạng che. Kiểu chung với 073 ở `ai-connection/`. */
+export type { AiAuthHeader, AiConnectionCheck, AiConnectionHttpFailure, CheckBody, CredentialUnavailable, GatewayUnreachable } from "../../ai-connection/ai-connection-types.ts";
 
 export type AiBaseUrlView =
   | { readonly state: "not_set" }
   | { readonly state: "set"; readonly masked: string; readonly fingerprint: string; readonly updatedAt: string }
   | { readonly state: "needs_reentry"; readonly updatedAt: string };
 
-export type AiAppKeyView =
-  | { readonly state: "not_set" }
-  | { readonly state: "set" | "needs_reentry"; readonly masked: string; readonly model: string; readonly authHeader: AiAuthHeader; readonly updatedAt: string };
+export type AiAppKeyView = AiKeyView;
 
 export interface AiSettingsView {
   readonly baseUrl: AiBaseUrlView;
   readonly appKey: AiAppKeyView;
 }
 
-export type CredentialUnavailable = "base_url_not_set" | "base_url_needs_reentry" | "key_not_set" | "key_needs_reentry";
-export type AiConnectionHttpFailure = "key_rejected" | "access_denied" | "not_found" | "rate_limited" | "gateway_error";
-export type GatewayUnreachable = "tls_untrusted" | "tls_hostname" | "tls_expired" | "dns" | "refused" | "reset" | "timeout" | "network";
-
-/** Body 200 của `POST /api/admin/ai-settings/check` (068 D-2). */
-export type AiConnectionCheck =
-  | { readonly result: "ok"; readonly source: "saved" | "form"; readonly models: readonly string[]; readonly truncated: boolean; readonly modelListed?: boolean }
-  | { readonly result: CredentialUnavailable }
-  | { readonly result: AiConnectionHttpFailure; readonly status: number }
-  | { readonly result: "bad_response" }
-  | { readonly result: "unreachable"; readonly reason: GatewayUnreachable };
-
-export interface AppKeyBody {
-  readonly token?: string;
-  readonly model: string;
-  readonly authHeader: AiAuthHeader;
-}
-
-export interface CheckBody {
-  readonly token?: string;
-  readonly authHeader?: AiAuthHeader;
-}
+export type AppKeyBody = KeyBody;
 
 export const aiSettingsQueryKey = ["admin", "ai-settings"] as const;
 

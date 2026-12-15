@@ -212,7 +212,7 @@ describe("030 AC-10 GET /api/session trả access", () => {
   const session = async (c?: string) => (await app.request("/api/session", { headers: c ? { cookie: c } : {} }, LOOPBACK)).json();
 
   it("admin / member có translator / member không tool", async () => {
-    expect(await session(cookies.A)).toEqual({ state: "authenticated", user: { username: "octo-cat", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }] } });
+    expect(await session(cookies.A)).toEqual({ state: "authenticated", user: { username: "octo-cat", role: "admin", mustChangePassword: false }, access: { tools: [{ tool: "translator", projects: "all" }, { tool: "worklog-assistant" }] } });
     expect(await session(cookies.MT)).toMatchObject({ user: { role: "member" }, access: { tools: [{ tool: "translator", projects: ["org:fake/1"] }] } });
     expect(await session(cookies.MN)).toMatchObject({ access: { tools: [] } });
   });

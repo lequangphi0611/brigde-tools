@@ -6,7 +6,7 @@ import { InviteCallError, type InviteDto } from "./api.ts";
 import { copy } from "./invite-copy.ts";
 import { canCreate, createInviteBody, DEFAULT_EXPIRY, expiryLabel, expiryOptions, expiryValue, parseExpiry, toolDisplayName, type Expiry, type Selection } from "./invite-logic.ts";
 import { tools as registry } from "../../tool-registry.ts";
-import { GrantPicker } from "../shared/GrantPicker.tsx";
+import { GrantPicker, ToolGrantOption } from "../shared/GrantPicker.tsx";
 import { useCopy } from "./use-copy.ts";
 import { useCreateInvite, useGrantableTools } from "./use-invites.ts";
 import styles from "./CreateInviteForm.module.css";
@@ -20,8 +20,8 @@ export function CreateInviteForm() {
   const [created, setCreated] = useState<InviteDto | null>(null);
   const hintId = useId();
 
-  const scoped = (tools.data ?? []).filter((t) => t.scope === "project");
-  const ready = canCreate(selected, scoped);
+  const catalog = tools.data ?? [];
+  const ready = canCreate(selected, catalog);
   const pending = create.isPending;
 
   const submit = (event: FormEvent): void => {
@@ -41,8 +41,14 @@ export function CreateInviteForm() {
 
   const toggle = (tool: string, id: string, on: boolean): void =>
     setSelected((cur) => {
-      const list = cur[tool] ?? [];
+      const prev = cur[tool];
+      const list = Array.isArray(prev) ? prev : [];
       return { ...cur, [tool]: on ? [...list, id] : list.filter((x) => x !== id) };
+    });
+  const toggleTool = (tool: string, on: boolean): void =>
+    setSelected((cur) => {
+      const { [tool]: _drop, ...rest } = cur;
+      return on ? { ...rest, [tool]: true } : rest;
     });
 
   const error = create.error;
@@ -59,9 +65,19 @@ export function CreateInviteForm() {
         </Notice>
       ) : (
         <form className={styles.form} data-testid="invite-form" onSubmit={submit}>
-          {scoped.map((t) => {
+          {catalog.map((t) => {
             const name = toolDisplayName(registry, t.tool);
+            if (t.scope === "none") {
+              return (
+                <fieldset key={t.tool} className={styles.tool} data-testid="invite-tool" data-tool={t.tool}>
+                  <legend className="t-body-strong">{name}</legend>
+                  <p className={`${styles.meta} t-meta`}>{copy.noneScopeHint}</p>
+                  <ToolGrantOption testIdPrefix="invite" tool={t.tool} label={copy.toolOption(name)} checked={selected[t.tool] === true} onToggle={(on) => toggleTool(t.tool, on)} />
+                </fieldset>
+              );
+            }
             const projects = t.projects ?? [];
+            const chosen = selected[t.tool];
             return (
               <fieldset key={t.tool} className={styles.tool} data-testid="invite-tool" data-tool={t.tool}>
                 <legend className="t-body-strong">{name}</legend>
@@ -75,7 +91,7 @@ export function CreateInviteForm() {
                     <GrantPicker
                       testIdPrefix="invite"
                       projects={projects.map((p) => ({ id: p.id, label: p.title ?? p.ref, ref: p.ref }))}
-                      selected={selected[t.tool] ?? []}
+                      selected={Array.isArray(chosen) ? chosen : []}
                       onToggle={(id, on) => toggle(t.tool, id, on)}
                     />
                   </>

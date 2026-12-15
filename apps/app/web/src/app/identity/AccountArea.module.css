@@ -1,0 +1,2 @@
+/* Khung chung của các trang khu Tài khoản (073): thanh con rồi nội dung, cách nhau --space-6 (padding của PageLayout lo lề). */
+.area { display: flex; flex-direction: column; gap: var(--space-6); }

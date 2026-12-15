@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { queryKeysForTopics } from "./topics.ts";
+import { queryKeysForTopics, rereadsAfterInFlight } from "./topics.ts";
 
 describe("queryKeysForTopics (D-2)", () => {
   it("mỗi chủ đề ánh xạ đúng tập query key", () => {
@@ -11,6 +11,7 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(queryKeysForTopics(["admin.members"])).toEqual([["admin", "members"]]);
     expect(queryKeysForTopics(["admin.invites"])).toEqual([["admin", "invites"], ["admin", "grantable-tools"]]);
     expect(queryKeysForTopics(["admin.aiSettings"])).toEqual([["admin", "ai-settings"]]);
+    expect(queryKeysForTopics(["worklog-assistant.reminder"])).toEqual([["worklog-assistant", "reminder"]]);
     expect(queryKeysForTopics(["app.session"])).toEqual([["app", "session"]]);
   });
 
@@ -23,5 +24,13 @@ describe("queryKeysForTopics (D-2)", () => {
     const keys = queryKeysForTopics(["translator.issues", "translator.unread"]);
     expect(keys).toHaveLength(5);
     expect(new Set(keys.map((k) => JSON.stringify(k))).size).toBe(5);
+  });
+
+  it("chỉ query nhắc (092, đọc bộ nhớ server) tải lại thêm sau lần đang chạy", () => {
+    expect(rereadsAfterInFlight(["worklog-assistant", "reminder"])).toBe(true);
+    expect(rereadsAfterInFlight(["worklog-assistant", "reminder", "x"])).toBe(true);
+    expect(rereadsAfterInFlight(["worklog-assistant", "calendar"])).toBe(false);
+    expect(rereadsAfterInFlight(["worklog-assistant"])).toBe(false);
+    expect(rereadsAfterInFlight(["translator", "queue"])).toBe(false);
   });
 });

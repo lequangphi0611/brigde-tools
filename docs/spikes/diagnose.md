@@ -600,6 +600,68 @@ Bản có 068 đã deploy, chạy nền (Task Scheduler), LiteLLM thật, mạng
 | A6 | Xem `/v1/models` có `has_more`/phân trang không (`litellm-check` hoặc trình duyệt với key) | Ghi lại; nếu có, gợi ý chỉ là trang đầu (admin vẫn gõ tay được) |
 | A7 | `findstr /s /i /c:"<một đoạn giữa của key>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì; mỗi lần kiểm thử có đúng một dòng `[ai-secrets] CHECK`, không có model hay id |
 
+### Phần 073: key AI cá nhân trên trang Key AI (AC-18)
+
+Bản có 073 đã deploy, chạy nền (Task Scheduler), LiteLLM thật, admin đã đặt base URL. Cần một member có virtual key LiteLLM **riêng** (không dùng key của app). Ghi lại kết quả từng dòng (không dán key, host).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| U1 | Từ **một máy khác trong LAN**, member đăng nhập, bấm "Tài khoản" ở sidebar rồi "Key AI" ở thanh con | URL `/account/ai-key`, khối "Key AI của bạn" trạng thái "Chưa có"; trang không có địa chỉ LiteLLM |
+| U2 | Dán key riêng vào ô Key, bấm "Lấy danh sách model" | Gợi ý giống danh sách model khi dùng key của admin ở 064/068 (**cần kiểm chứng**: `/v1/models` với virtual key của member); ghi lại nếu khác |
+| U3 | Chọn model, bấm "Lưu key", rồi "Kiểm thử" | "Đã lưu", dạng che `sk-…<4 ký tự cuối>`; "Kết nối được", có model của key |
+| U4 | Trang Cài đặt AI (admin) | Key của app không đổi (dạng che, model như trước) |
+| U5 | `findstr /s /i /c:"<một đoạn giữa của key member>" /c:"<host LiteLLM>" "$env:LOCALAPPDATA\gh-issue-translator\app.db" "$env:LOCALAPPDATA\gh-issue-translator\backups\*.db" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì; `logs\app.log` có `[ai-secrets] KEY_SAVED owner=user:<id> by=<id> token=replaced` và `CHECK by=<id> … key=user` |
+| U6 | Deploy bản kế (`pnpm -s service deploy`), rollback (`pnpm -s service rollback`), khởi động lại máy | Sau mỗi lần, trang Key AI của member vẫn "Đã lưu" (cùng dạng che, model) |
+
+## Kiểm kho bí mật dùng chung (087)
+
+Kiểm tay trên Windows công ty (087 AC-10). Không chặn merge 087 nhưng **phải chạy trước khi deploy 089** (từ 089 khoá chủ giữ thêm Jira PAT của đồng nghiệp). Spec: `docs/features/087-kernel-secret-cipher/spec.md`. Không dán key, URL, host; chỉ ghi dòng log, hash, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| K0 | Bản **trước 087** đang chạy nền. Ghi lại: `Test-Path "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"` và dòng `[ai-secrets] STATE` gần nhất trong `logs\app.log` | Ghi "067 đã lưu key thật trên máy này: có/không" |
+| K1 | Nếu K0 là "không": lưu base URL + key (thật hoặc thử) ở trang Cài đặt AI trên bản trước 087 | `[ai-secrets] STATE baseUrl=set appKey=set` sau khi `bridge-tools.cmd restart` |
+| K2 | `Get-FileHash "$env:LOCALAPPDATA\gh-issue-translator\secrets\ai-master.key"`; `Get-ChildItem "$env:LOCALAPPDATA\gh-issue-translator\secrets"`; `pnpm -s ai-check` (hoặc "Kiểm thử" trên trang Cài đặt AI) | Ghi hash, danh sách file (chỉ `ai-master.key`), kết quả kiểm thử |
+| K3 | Deploy bản có 087 (`pnpm -s service deploy`) | `logs\app.log`: `[ai-secrets] STATE baseUrl=set appKey=set`; **không** có `MASTER_KEY_CREATED`, `MASTER_KEY_SET_ASIDE`, `NEEDS_REENTRY` |
+| K4 | Lặp lệnh K2 | Hash **bằng** K2; `secrets\` vẫn chỉ có `ai-master.key`; `ai-check`/"Kiểm thử" cho kết quả như K2 |
+| K5 | Trên bản 087: thay key ở trang Cài đặt AI (lưu lại cùng key hoặc key thử), rồi `pnpm -s service rollback` về bản trước 087 | Sau rollback: `STATE baseUrl=set appKey=set` (bản cũ mở được giá trị do kernel niêm phong); hash file khoá không đổi |
+| K6 | Deploy lại bản 087 | `STATE baseUrl=set appKey=set`; hash không đổi; không có `MASTER_KEY_*` |
+
+Kết quả: (chưa chạy)
+
+## Kiểm soạn nháp bằng chat (095)
+
+Kiểm tay trên Windows công ty sau khi deploy bản có 095 (chạy nền, LiteLLM thật, admin đã đặt base URL). Cần một người đã lưu **key AI cá nhân** (Phần 073 ở trên) và được cấp Worklog Assistant; nên có kết nối Jira (089) và bộ rule đang dùng (093/094). Spec: `docs/features/095-chat-draft-by-day/spec.md`. Không dán key, host, lời kể hay mã ticket thật vào kết quả; chỉ ghi dòng log, số, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| C1 | Trang **Worklog theo ngày** → link "Soạn bằng chat" | URL `/worklog-assistant/chat?date=<ngày đang xem>`; cột Chat có dòng "Theo bộ rule đang dùng, phiên bản N" (hoặc Notice chưa có bộ rule); bảng ngày có "Đã log trên Jira" đọc được |
+| C2 | Gửi một tin thật ngắn kể 1–2 việc của hôm nay, có thời lượng | Trong ≤ 60 giây: tin AI kèm bảng "Thay đổi nháp lúc HH:mm"; bảng ngày hiện các dòng mới, tổng = đã log + nháp |
+| C3 | Xem `logs\app.log` | Đúng một dòng `[worklog-ai] TURN user=<id> kind=operations ops=<n> ms=<n>` cho lượt đó và một `[jira] WORKLOG_READ`; dòng không chứa lời kể, ticket, model. **Ghi `kind`, `ops`, `ms`** |
+| C4 | Sửa tay một ô Giờ trên bảng ngày, Lưu; tải lại trang | "Đã lưu."; sau tải lại giá trị vẫn đúng |
+| C5 | Gửi tin "trời đẹp quá" | Câu cố định "Mình chỉ giúp soạn log work từ lời kể của bạn." (không bảng); log `kind=off_topic ops=0` |
+| C6 | Tạm xoá key cá nhân ở `/account/ai-key`, quay lại trang chat | Notice thiếu key + nút tới `/account/ai-key`, ô soạn vô hiệu; không có dòng `[worklog-ai]` mới. Lưu lại key |
+| C7 | `findstr /s /i /c:"<một đoạn giữa của key>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì |
+
+Kết quả: (chưa chạy)
+
+## Kiểm log hàng loạt lên Jira (096)
+
+Kiểm tay trên Windows công ty sau khi deploy bản có 096, bằng PAT thật của chính bạn (đã kết nối Jira, 089), có bộ rule đang dùng. Đây là lần ghi Jira thật đầu tiên (spike 086 chưa chạy): log **một ngày nhỏ, một dòng** trước. Spec: `docs/features/096-log-batch/spec.md` (mục "Cần kiểm chứng trên Jira thật", K1–K11). Không dán token, host, ticket, comment hay worklog id thật vào kết quả; chỉ ghi mã, số, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| L1 | Chọn một ngày chưa đủ giờ (vd hôm qua); trên trang chat ngày đó nháp **một dòng** 15–30 phút trên ticket chắc chắn được log, description có tham chiếu đúng mẫu; Lưu | Bảng ngày có 1 dòng, không còn thay đổi chưa lưu; nút "Log ngày này lên Jira" bật |
+| L2 | Bấm "Log ngày này lên Jira", đọc hộp | 1 dòng, giờ đúng, ticket kèm tiêu đề đúng từ Jira, không dòng bị chặn; log có một `[jira] ISSUE_CHECK … tickets=1 result=ok` |
+| L3 | Bấm "Log 1 dòng lên Jira" | Kết quả "Đã log", có "Worklog #<số>", **không** có cảnh báo "Kiểm tra lại trên Jira" (K1–K4) |
+| L4 | Bấm "Mở trên Jira" | Worklog có trên ticket, tác giả là bạn, đúng ngày, bắt đầu 09:00, thời lượng và comment đúng (K1, K2). **Ghi** Remaining Estimate trước/sau (K5) |
+| L5 | Đóng hộp; xem bảng ngày và trang Worklog theo ngày | Dòng nháp đã rời bảng; "Đã log trên Jira" và trang ngày có dòng mới, tổng ngày đúng |
+| L6 | Xem `logs\app.log` | Một `[jira] WORKLOG_WRITE by=<id> result=created ms=<n>` và một `[worklog] LOG_BATCH user=<id> lines=1 logged=1 … verify=0 …`; dòng không chứa ticket, ngày, comment, worklog id. **Ghi `ms=`** của cả hai (K11) |
+| L7 | Tuỳ chọn: tự ghép deep link với id vừa có (K9); hỏi một watcher có nhận email không (K6); nháp một ticket không tồn tại rồi mở hộp (K8: dòng bị chặn "Jira không thấy ticket"); thử ticket đã đóng / không có quyền nếu có sẵn (K7: ghi `status=` của `WORKLOG_WRITE`) | Ghi lại mã/số, có/không |
+| L8 | Có gì sai | Xoá worklog đó bằng tay trên Jira, ghi lại mã/cảnh báo vào Workflow log của spec; chưa log tiếp các ngày khác |
+
+Kết quả: (chưa chạy)
+
 ## Kiểm provider dưới Task Scheduler (072)
 
 Kiểm tay trên Windows công ty sau khi deploy bản 072 (AC-18, không chặn merge). Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Không gõ lại key, URL, host, model; chỉ gõ lại các dòng `ai-check …`, `[sched] ai-check …`, `[check] …`.

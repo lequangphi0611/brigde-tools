@@ -1,7 +1,7 @@
 import { formatTime } from "../../../shared/lib/format-time.ts";
 import { USERNAME_RULE } from "../../identity/identity-copy.ts";
 import type { GrantableToolDto } from "../invites/api.ts";
-import { statusLabel as inviteStatusLabel, type Selection } from "../invites/invite-logic.ts";
+import { selectedGrants, statusLabel as inviteStatusLabel, type GrantBody, type Selection, type SelectionValue } from "../invites/invite-logic.ts";
 import type { GrantPickerProject } from "../shared/GrantPicker.tsx";
 import type { MemberAccessDto, MemberDto, MemberSourceDto, MemberStatus } from "./api.ts";
 import { copy } from "./member-copy.ts";
@@ -36,11 +36,14 @@ export const lockedAtLabel = (iso: string): string => `Khoá lúc ${formatTime(i
 export const projectLabel = (p: { readonly title: string | null; readonly ref: string; readonly tracked: boolean }): string =>
   p.tracked ? (p.title ?? p.ref) : `${p.ref} ${copy.goneSuffix}`;
 
-/** Các dòng quyền: admin "Mọi quyền"; member mỗi tool một dòng "Tên tool · project, …"; không tool nào → "Chưa được cấp tool nào". */
+/**
+ * Các dòng quyền: admin "Mọi quyền"; member mỗi tool một dòng "Tên tool · project, …" (tool không có project, như tool `scope: "none"` của 088: chỉ tên tool);
+ * không tool nào → "Chưa được cấp tool nào".
+ */
 export function accessLines(access: MemberAccessDto, toolName: (id: string) => string): string[] {
   if (access.kind === "full") return [copy.allAccess];
   if (access.tools.length === 0) return [copy.noTools];
-  return access.tools.map((t) => `${toolName(t.tool)} · ${t.projects.map(projectLabel).join(", ")}`);
+  return access.tools.map((t) => (t.projects.length === 0 ? toolName(t.tool) : `${toolName(t.tool)} · ${t.projects.map(projectLabel).join(", ")}`));
 }
 
 export type MemberMenuItem = "edit-access" | "edit-username" | "reset-password" | "lock" | "unlock" | "self-account" | "promote" | "demote";
@@ -59,22 +62,19 @@ export function memberMenu(m: Pick<MemberDto, "role" | "isSelf" | "status">): Me
 /** Id link nguồn nếu link còn đang mời (khung xác nhận khoá nhắc); không thì `null`. */
 export const activeSourceInvite = (m: Pick<MemberDto, "source">): number | null => (m.source !== null && m.source.status === "active" ? m.source.inviteId : null);
 
-/** Lựa chọn ban đầu của bộ chọn từ quyền hiện có (project đã thôi theo dõi vẫn được chọn). */
-export function accessToSelection(access: MemberAccessDto): Selection {
+/**
+ * Lựa chọn ban đầu của bộ chọn từ quyền hiện có (project đã thôi theo dõi vẫn được chọn).
+ * Tool có `scope: "none"` trong danh mục → `true` (088); DTO quyền không mang scope nên cần danh mục.
+ */
+export function accessToSelection(access: MemberAccessDto, catalog: readonly GrantableToolDto[]): Selection {
   if (access.kind === "full") return {};
-  return Object.fromEntries(access.tools.map((t) => [t.tool, t.projects.map((p) => p.id)]));
+  const none = new Set(catalog.filter((t) => t.scope === "none").map((t) => t.tool));
+  return Object.fromEntries(access.tools.map((t): [string, SelectionValue] => [t.tool, none.has(t.tool) ? true : t.projects.map((p) => p.id)]));
 }
 
-/**
- * Thân `PUT /api/admin/members/:id/access`: chỉ tool có project được chọn (bỏ hết project → `tools: []`).
- * Cảnh báo: tool `scope: "none"` (cấp cả tool, không project) sẽ bị bỏ khỏi thân; hiện chỉ có translator (`scope: "project"`), tool kiểu này cần xử lý riêng.
- */
-export function accessBody(selection: Selection): { readonly tools: ReadonlyArray<{ readonly tool: string; readonly projects: string[] }> } {
-  return {
-    tools: Object.entries(selection)
-      .filter(([, projects]) => projects.length > 0)
-      .map(([tool, projects]) => ({ tool, projects: [...projects] })),
-  };
+/** Thân `PUT /api/admin/members/:id/access`: tool theo project có project được chọn, tool không theo project được chọn gửi `{ tool }`; bỏ hết → `tools: []`. */
+export function accessBody(selection: Selection): { readonly tools: GrantBody[] } {
+  return { tools: selectedGrants(selection) };
 }
 
 /** Project cho bộ chọn: project đang theo dõi, rồi project đã cấp mà không còn theo dõi (nhãn "{ref} (đã thôi theo dõi)"). */

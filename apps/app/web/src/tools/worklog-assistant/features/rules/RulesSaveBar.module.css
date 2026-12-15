@@ -1,0 +1,11 @@
+/* Thanh lưu dính đáy (093 UI): nền --bg, kẻ trên; hàng flex wrap; nút dồn phải. */
+.bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border); background: var(--bg); }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.live { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--status-warning-bg); color: var(--status-warning); font-weight: 600; }
+.note { margin: 0; display: flex; align-items: center; gap: var(--space-1); }
+.note svg { flex: none; }
+.ok { color: var(--status-ok); }
+.muted { color: var(--ink-muted); }
+.failed { color: var(--status-failed); }
+.buttons { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--space-2); }

@@ -2,4 +2,6 @@
 .dialog[open] { display: flex; flex-direction: column; gap: var(--space-3); }
 .dialog::backdrop { background: var(--scrim); }
 .wide { width: 560px; }
+/* 098: cỡ chỉ-thêm 960px (vẫn bị `max-width` chặn khi hẹp). */
+.xl { width: 960px; }
 .dialog p { margin: 0; }

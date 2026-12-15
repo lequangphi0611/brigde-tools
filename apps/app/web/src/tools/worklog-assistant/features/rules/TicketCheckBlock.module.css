@@ -1,0 +1,29 @@
+/* Khối "Kiểm ticket trên Jira" (093b mục UI): sau form, trước "Ví dụ học từ lần sửa"; viền --border, --radius-lg; cột gap --space-2; chỉ token. */
+.block { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+.title { margin: 0; }
+.run { margin-left: auto; }
+.muted { margin: 0; color: var(--ink-muted); }
+.status { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.line { margin: 0; display: flex; align-items: flex-start; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+.line svg { flex: none; margin-top: 4px; }
+.ok { color: var(--status-ok); }
+.warning { color: var(--status-warning); }
+.failed { color: var(--status-failed); }
+.text { color: var(--ink); }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.link { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); text-decoration: none; }
+.link:hover { text-decoration: underline; }
+.items { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.item { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
+.item:last-child { border-bottom: 1px solid var(--border-subtle); }
+.key { margin: 0; font-family: var(--font-mono); font-size: 14px; line-height: 24px; overflow-wrap: anywhere; }
+.itemBody { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.itemBody p { margin: 0; }
+.hint { margin: 0; color: var(--ink-muted); }
+.note { display: flex; flex-direction: column; gap: var(--space-1); max-width: var(--measure); color: var(--ink-muted); }
+.note p { margin: 0; }
+@media (max-width: 900px) {
+  .run { margin-left: 0; }
+  .item { grid-template-columns: minmax(0, 1fr); }
+}
