@@ -23,12 +23,15 @@
 | 12 | 096 kiểm, xác nhận, log hàng loạt (ghi Jira "cần kiểm chứng", chưa có 086) | /feature | ✅ | b96965d |
 | 13 | 097 cảnh báo log trùng | /feature | ✅ | c5e15d4 |
 | 14 | 098 cải thiện instruction bằng AI | /feature | ✅ | 3ee06ca |
-| 15 | 099 học từ lần sửa | /feature | đang làm | |
+| 15 | 102 hỗ trợ Jira Cloud (REST v3, email + API token) | /feature | đang làm | |
+| 15b | 099 học từ lần sửa (spec đã qua GATE 2) | /feature | chờ | |
 | 16 | 100 share/copy bộ rule | /feature | chờ | |
 | 17 | 093b kiểm ticket qua Jira khi lưu | /feature | chờ | |
 | – | 086 `jira-check` phần ghi thử | – | user tự đo trên Jira công ty (danh sách kiểm trong báo cáo cuối); 096 làm trước theo API chuẩn | |
 
 > 2026-12-12 06:43Z user: "Tôi nghĩ là có. Xong hết phần worklog. T2 tôi vận hành thật rồi sửa sau" → thêm 095, 101, 096, 097, 098, 099, 100, 093b; vượt cổng dùng thật 1/2 theo ý user.
+
+> 2026-12-15 07:00Z user: Jira công ty là **Cloud**, gửi tài liệu "Add Jira Cloud support (REST v3)" và nhờ fix → chen 102 trước 099/100/093b (chặn dùng thật).
 
 ## Hẹn kế
 (không, chạy liền)
