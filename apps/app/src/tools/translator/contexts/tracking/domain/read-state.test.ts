@@ -132,4 +132,16 @@ describe("103 AC-1 read state theo người xem (readStateFor, markReadFor, mark
     expect(lastTranslatedAtOnReady(T1, ready(["requested"], T2))).toBe(T2);
     expect(lastTranslatedAtOnReady(T1, ready([], T2))).toBe(T1);
   });
+
+  it("lastTranslatedAtOnReady tăng ngặt: bản dịch mới có occurredAt ≤ mốc hiện có → mốc cũ + 1 ms (006b AC-A5 cùng thời điểm)", () => {
+    const T1_1MS = "2026-12-01T03:00:00.001Z";
+    expect(lastTranslatedAtOnReady(T1, ready(["requested"], T1))).toBe(T1_1MS);
+    expect(lastTranslatedAtOnReady(T2, ready(["edited"], T1))).toBe("2026-12-01T04:00:00.001Z");
+    expect(lastTranslatedAtOnReady(T1_1MS, ready(["new_comment"], T1))).toBe("2026-12-01T03:00:00.002Z");
+    expect(lastTranslatedAtOnReady(T1, ready([], T1))).toBe(T1);
+    // Đã đọc tới bản dịch trước (readUpTo = T1) thì bản dịch lại cùng thời điểm vẫn là chưa đọc; đọc tới mốc mới thì hết.
+    const next = lastTranslatedAtOnReady(T1, ready(["requested"], T1));
+    expect(isUnread(readStateFor({ lastTranslatedAt: next }, { readUpTo: T1, unreadSince: null }, null))).toBe(true);
+    expect(isUnread(readStateFor({ lastTranslatedAt: next }, { readUpTo: next, unreadSince: null }, null))).toBe(false);
+  });
 });

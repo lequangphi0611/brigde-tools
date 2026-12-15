@@ -94,10 +94,17 @@ export function markUnreadFor(mark: ReadMark, now: string): ReadMark {
   return { readUpTo: mark.readUpTo, unreadSince: mark.unreadSince ?? now };
 }
 
-/** Bản dịch mới (103): `lastTranslatedAt` mới của issue; không có mục được tính thì giữ nguyên. Không ghi gì theo người. */
+/**
+ * Bản dịch mới (103): `lastTranslatedAt` mới của issue; không có mục được tính thì giữ nguyên. Không ghi gì theo người.
+ * Tăng ngặt theo issue: `occurredAt` ≤ mốc hiện có (cùng mili giây, đồng hồ lùi, đồng hồ đứng yên của e2e) → mốc cũ + 1 ms, để
+ * bản dịch mới luôn mới hơn mọi `readUpTo` đã ghi (dấu đọc chỉ ghi tới `lastTranslatedAt` đã có) và là chưa đọc (006b AC-A5).
+ * Lần dịch đầu tiên (`current` null) giữ đúng `occurredAt`, nên quy tắc "bằng mốc đọc là đã đọc" không đổi.
+ */
 export function lastTranslatedAtOnReady(
   current: string | null,
   event: { readonly contents: ReadonlyArray<{ readonly reason: JobItemReason }>; readonly occurredAt: string },
 ): string | null {
-  return event.contents.some((c) => countsAsNewTranslation(c.reason)) ? event.occurredAt : current;
+  if (!event.contents.some((c) => countsAsNewTranslation(c.reason))) return current;
+  if (current !== null && Date.parse(event.occurredAt) <= Date.parse(current)) return new Date(Date.parse(current) + 1).toISOString();
+  return event.occurredAt;
 }

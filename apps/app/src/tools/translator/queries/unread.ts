@@ -27,7 +27,10 @@ export interface UnreadItem {
 export interface UnreadView {
   readonly count: number;
   readonly items: readonly UnreadItem[];
-  /** Giờ `Clock` lúc đọc: mốc `upTo` cho "Đánh dấu tất cả đã đọc". */
+  /**
+   * Mốc `upTo` cho "Đánh dấu tất cả đã đọc": giờ `Clock` lúc đọc, hoặc `lastTranslatedAt` mới nhất trong các issue đang đếm nếu
+   * mốc đó muộn hơn (mốc tăng ngặt +1 ms của `lastTranslatedAtOnReady` có thể vượt giờ `Clock`; bản dịch đó đã nằm trong snapshot).
+   */
   readonly asOf: string;
 }
 
@@ -49,8 +52,8 @@ export class UnreadQuery {
     const { tracking, jobs, unitOfWork, clock } = this.deps;
     const { viewer, scope } = input;
     return unitOfWork.run(() => {
-      const asOf = clock.now().toISOString();
-      if (scope.kind === "only" && scope.projectIds.size === 0) return { count: 0, items: [], asOf };
+      const now = clock.now().toISOString();
+      if (scope.kind === "only" && scope.projectIds.size === 0) return { count: 0, items: [], asOf: now };
       const candidates = tracking.listUnread(viewer);
       const boards = new Map<string, IssueBoard[]>();
       if (scope.kind === "only") for (const b of tracking.listBoardsOf(candidates.map((u) => u.issue.id))) boards.set(b.issueId, [...(boards.get(b.issueId) ?? []), b]);
@@ -59,6 +62,10 @@ export class UnreadQuery {
       const projectIdOf = (issue: { id: string; projectId: string }): string =>
         scope.kind === "all" ? issue.projectId : (scopedBoardOf(boardsOf(issue.id), scope)?.projectId ?? issue.projectId);
       const count = all.length;
+      const asOf = all.reduce((m, u) => {
+        const t = u.readState.lastTranslatedAt;
+        return t !== null && Date.parse(t) > Date.parse(m) ? t : m;
+      }, now);
       const unread = all.slice(0, Math.max(0, limit));
       const titles = new Map(
         tracking
@@ -82,7 +89,7 @@ export class UnreadQuery {
           titleSource: title?.text ?? "",
           titleTranslation: translation && title ? { text: translation.text, stale: translation.sourceHash !== title.hash } : null,
           projectTitle: projectTitle(projectIdOf(issue)),
-          at: unreadAt(readState) ?? asOf,
+          at: unreadAt(readState) ?? now,
         };
       });
       return { count, items, asOf };

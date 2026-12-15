@@ -10,6 +10,8 @@ import { IssuePageQuery } from "./issue-page.ts";
 import { UnreadQuery } from "./unread.ts";
 import { ViewingProjectQuery } from "./viewing-project.ts";
 import { MarkAllRead, MarkIssueRead } from "../contexts/tracking/application/mark-read.ts";
+import { MarkUnreadOnTranslationReady } from "../contexts/tracking/application/mark-unread-on-translation-ready.ts";
+import type { TranslationReady } from "../shared/events/translation-events.ts";
 
 const T = "2026-12-01T03:00:00.000Z";
 const V = "user:1";
@@ -160,5 +162,46 @@ describe("103 AC-5 Read model theo người và phạm vi", () => {
     expect(ids(unread.get({ viewer: M, scope: M_SCOPE }))).toEqual(["I_B"]);
     tracking.removeProject(P2, T);
     expect(unread.get({ viewer: M, scope: M_SCOPE }).count).toBe(0);
+  });
+});
+
+describe("006b AC-A5 với read state theo người (103): đọc rồi dịch lại cùng thời điểm (đồng hồ đứng yên)", () => {
+  const ready = (reason: "new_comment" | "requested"): TranslationReady => ({
+    type: "TranslationReady", projectId: "p", issueId: "B", contents: [{ contentId: "title:B", reason }], occurredAt: T,
+  });
+  it("bản dịch \"Dịch ngay\" xong lúc T sau khi đã đọc bản dịch lúc T → chưa đọc; đọc tới mốc đang hiển thị thì hết", () => {
+    clock.set(T);
+    const deps = { repository: tracking, unitOfWork: new SqliteUnitOfWork(db), clock };
+    const handler = new MarkUnreadOnTranslationReady(tracking);
+    tracking.saveIssue(issue("B"));
+    tracking.saveProjectIssue({ projectId: "p", issueId: "B", closed: false, onBoard: true });
+    tracking.upsertContents("B", [title("B", "古い課題")]);
+    handler.handle(ready("new_comment"));
+    // Mở trang issue: UI gửi upTo = lastTranslatedAt đang hiển thị.
+    const shown = page.get("B", ALL, V)!.read;
+    expect(shown.unread).toBe(true);
+    expect(new MarkIssueRead(deps).run(V, "B", shown.lastTranslatedAt, ALL)).toEqual({ kind: "ok", unread: false });
+    expect(unread.get({ viewer: V, scope: ALL }).count).toBe(0);
+
+    handler.handle(ready("requested"));
+    const bell = unread.get({ viewer: V, scope: ALL });
+    expect(bell.count).toBe(1);
+    expect(bell.items.map((i) => i.id)).toEqual(["B"]);
+    const again = page.get("B", ALL, V)!.read;
+    expect(again.unread).toBe(true);
+    expect(Date.parse(again.lastTranslatedAt!)).toBeGreaterThan(Date.parse(shown.lastTranslatedAt!));
+    expect(list.list({ viewer: V, scope: ALL }).issues.find((r) => r.id === "B")).toMatchObject({ unread: true, lastTranslatedAt: again.lastTranslatedAt });
+
+    // "Đánh dấu tất cả" với asOf của chuông vừa tải xoá được bản dịch đó dù đồng hồ vẫn ở T.
+    expect(Date.parse(bell.asOf)).toBeGreaterThanOrEqual(Date.parse(again.lastTranslatedAt!));
+    expect(new MarkAllRead(deps).run(V, bell.asOf, ALL)).toEqual({ marked: 1 });
+    expect(unread.get({ viewer: V, scope: ALL }).count).toBe(0);
+
+    // Đọc từ trang bằng mốc đang hiển thị cũng xoá được.
+    handler.handle(ready("requested"));
+    const third = page.get("B", ALL, V)!.read;
+    expect(third.unread).toBe(true);
+    expect(new MarkIssueRead(deps).run(V, "B", third.lastTranslatedAt, ALL)).toEqual({ kind: "ok", unread: false });
+    expect(unread.get({ viewer: V, scope: ALL }).count).toBe(0);
   });
 });
