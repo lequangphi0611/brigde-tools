@@ -224,7 +224,7 @@ Chi tiết, giả định, đường cắt, ADR: [epics/relevant-inbox.md](epics
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 103 | Đọc/chưa đọc riêng từng người + chuông cho member (bỏ `ToolBell.adminOnly` và read state trung tính của 031); mốc bắt đầu: read state chung chép cho admin, member hiện có và tài khoản mới coi mọi thứ trước mốc là đã đọc; SSE `translator.unread` có đích người. Re-lock 031 (AC-9, AC-10, AC-11, có thể AC-16), 052 AC-6 | Tracking + shell web | có | M | 006b, 031, 048, 052, 062 |
+| 103 ✅ | Đọc/chưa đọc riêng từng người + chuông cho member (bỏ `ToolBell.adminOnly` và read state trung tính của 031); mốc bắt đầu: read state chung chép cho admin, member hiện có và tài khoản mới coi mọi thứ trước mốc là đã đọc; SSE `translator.unread` có đích người. Re-lock 031 (AC-9, AC-10, AC-11, có thể AC-16), 052 AC-6 | Tracking + shell web | có | M | 006b, 031, 048, 052, 062 |
 | 110 | Spike GHES (mở rộng `github-check`, chỉ in mã và số): assign/bỏ assign có đẩy `Issue.updatedAt` không (bước tay), `scanMs` khi thêm assignees vào lần quét, số issue chỉ có mốc có assignee, tra login `OK`/`NOT_FOUND` | Tracking (CLI) | – | S | – |
 | 104 | GitHub login của tôi (mặc định username, tự sửa trên trang Tài khoản), tra trên GHES bằng `gh`; chuông hiện "Đang lọc theo `x`" / "Chưa khớp GitHub, đang hiện tất cả"; `FakeGitHub` mặc định không biết login nào | Identity & Access hoặc translator (ADR) | có | S | 103, 029, 033; nên có 110 |
 | 108 | (Gộp 050) Inbox nhóm theo ngày của `Issue.updatedAt` theo giờ máy người xem | UI translator | có | S–M | 048, 010 |

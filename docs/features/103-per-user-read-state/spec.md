@@ -1,6 +1,6 @@
 # 103 — Đọc/chưa đọc riêng từng người + chuông cho member
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (read model `queries/`, route `translator-api.ts`, web `apps/app/web/src/tools/translator/`); chạm nền tảng: shell web (`ToolBell`), trạm đẩy (`server/push`, người nhận của chủ đề), Identity & Access (thêm một event, không đổi domain)
 - Context: **Tracking** (read state theo người xem: dấu đọc, mốc đọc; use case đọc/chưa đọc nhận người xem; một migration mới `0030`); **Identity & Access** (phát event `AccountCreated` ở ba chỗ tạo tài khoản); web shell + web translator
 - Cần UI: **có, ít** (không màn mới, không copy mới: hiện cho member các phần tử đã có của 006b). Đề xuất **không cần Design Artifact** (Câu hỏi 7)
@@ -266,7 +266,7 @@ Ghi chú cho e2e-writer: helper member/hai context, cửa sổ quan sát 7 giây
 - Event: **`AccountCreated`** (Identity & Access → Tracking), mới. `TranslationReady` không đổi.
 - Port: `TrackingRepository` đổi nhóm read state sang theo người xem (D-2). `ToolBell` (web shell) bỏ `adminOnly`. `TopicAudience` (trạm đẩy) thêm một loại.
 - Migration: `0030` (hai bảng + chép dữ liệu).
-- ADR: **ADR-0048 (Proposed) Read state theo người xem** (`docs/architecture/adr/0048-per-viewer-read-state.md`). Khi xong, ADR-0031 và ADR-0037 thêm dòng "Hệ quả đã thực hiện (103)".
+- ADR: **ADR-0048 (Accepted) Read state theo người xem** (`docs/architecture/adr/0048-per-viewer-read-state.md`). Khi xong, ADR-0031 và ADR-0037 thêm dòng "Hệ quả đã thực hiện (103)".
 
 ## UI (nếu có)
 Không màn mới, không copy mới (Câu hỏi 7). Member thấy đúng các phần tử 006b/048 của admin: `bell`, `bell-count`, `bell-panel`, `bell-item`, `bell-mark-all-read`, `bell-empty`/`bell-error` (như 006b), `issue-row-unread`, `issue-row-mark-read`, `issue-mark-read`, `issue-mark-unread`, `issue-mark-error`, `viewing-project-unread`. Admin không đổi gì.
@@ -308,3 +308,7 @@ Không màn mới, không copy mới (Câu hỏi 7). Member thấy đúng các p
 | GATE 1 | 2026-12-15 | Orchestrator duyệt theo quyền uỷ của campaign relevant-inbox: lấy mặc định cả 8 câu hỏi mở (chép cho mọi admin; `PUT self` + giữ alias `POST write`; member chưa có board vẫn có chuông, re-lock 031 AC-16; mốc theo tài khoản; bằng mốc = đã đọc; mốc lúc tạo tài khoản; migration SQL). Câu 7: bỏ bước design (không màn/copy mới) |
 | 3 Khoá e2e | 2026-12-15 | e2e-writer: 6 test mới (AC-10…AC-15); re-lock 031 AC-9/AC-10/AC-16, 052 AC-6 (chỉ bỏ điều kiện kiểm). GATE 3 duyệt theo quyền uỷ, `pnpm e2e:lock`. Phiên cloud không chạy được Playwright: đỏ/xanh xác nhận trên CI PR #38 |
 | Verify CI: sửa 006b AC-A5 | 2026-12-15 | CI e2e đỏ duy nhất `006b-read-state` › AC-A5: đồng hồ harness đứng yên, đọc B tới `readUpTo = NOW` rồi "Dịch ngay" xong lúc NOW → `lastTranslatedAt` vẫn NOW = đã đọc. Sửa: `lastTranslatedAt` tăng ngặt (+1 ms) và `asOf` của chuông không nhỏ hơn `lastTranslatedAt` đang đếm (D-1); unit test tái hiện ở `queries/unread.test.ts`. Không sửa e2e |
+| 4 Implement | 2026-12-15 | 3 lượt: bdd2b99..ab086f5 (domain, migration 0030, repo/use case, `AccountCreated`), dd72f57..5648d65 (read model, `PUT self`, `toolTarget`), 8040b6b + 042f311 (web, docs) |
+| 6 Review | 2026-12-15 | APPROVE, 3 nit: sửa 2 (f4bc8f4: `/identity/clear` xoá dấu/mốc đọc; ADR-0048 ghi đúng cách đếm), nit 3 là dòng log này |
+| 5 Verify | 2026-12-15 | Unit 6190 xanh; CI f9a05b3: e2e 545 passed. Không chụp được màn thật (phiên cloud không có trình duyệt) |
+| 7 Đóng | 2026-12-15 | Trạng thái done, roadmap ✅; PR chung #38 của campaign relevant-inbox |

@@ -8,8 +8,8 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 103 Đọc/chưa đọc riêng từng người + chuông member | /feature | đang làm | |
-| 2 | 110 Spike GHES (phần code: cờ `github-check`) | /feature | chờ (sau code: cần user chạy tay trên Windows) | |
+| 1 | 103 Đọc/chưa đọc riêng từng người + chuông member | /feature | ✅ | f9a05b3 |
+| 2 | 110 Spike GHES (phần code: cờ `github-check`) | /feature | đang làm (sau code: cần user chạy tay trên Windows) | |
 | 3 | 104 GitHub login của tôi + trạng thái khớp | /feature | chờ | |
 | 4 | 108 Inbox nhóm theo ngày (gộp 050) | /feature | chờ | |
 | 5 | 112 Panel issue không modal (đọc lại 055/056) | /feature | chờ | |
@@ -23,8 +23,10 @@
 Chưa hẹn. Session chạy campaign bắt đầu bằng `/campaign resume relevant-inbox`.
 
 ## Cần user xác nhận cuối chiến dịch
+- 103: `Issue.lastTranslatedAt` tăng ngặt theo issue (+1 ms khi dịch lại cùng thời điểm) để giữ 006b AC-A5; `asOf` chuông = max(giờ, bản dịch mới nhất)
 - 103: lấy mặc định 8 câu hỏi mở; lệnh đọc mới `PUT` (mức self) + giữ alias `POST` (write) để không re-lock 030 AC-19; bỏ bước design; ADR-0048
 
 ## Việc user phải làm tay
 - 110: chạy `github-check` với cờ mới trên Windows + bước tay assign/bỏ assign chính mình trên project cá nhân GHES, gõ lại các dòng output (chỉ mã/số) — chặn GATE 1 của 105.
+- 103 AC-17: bảng kiểm read state theo người trong `docs/spikes/diagnose.md` (2 admin + member, sau deploy).
 - Bảng kiểm Windows của từng story (nếu spec có).
