@@ -7,6 +7,7 @@
 //                    · error-partial (IssueByNumber: repository null + errors FORBIDDEN; UserLookup: user null + FORBIDDEN; exit 1) · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
 //                    · garbage · bad-shape · huge (FAKE_GH_HUGE_BYTES, mặc định 33 MiB)
 //                    · user-null (110: UserLookup trả user null, không errors, exit 0) · assignees-unsupported (110: ScanProject có `assignees` → lỗi field, exit 1)
+//   FAKE_GH_VIEWER_LOGIN  (110) login của tài khoản gh giả (Viewer, UserLookup); mặc định `fake-user`
 //   FAKE_GH_RECORD   file JSONL: mỗi lần gọi một dòng { argv, stdin, operationName, env }
 // Nhận diện query qua `operationName` trong body stdin: ScanProject · DescribeProject (013b) · IssueDetails · IssueComments · IssueByNumber · Viewer (009: login `fake-user`;
 // scope-partial → viewer.projectsV2 null + INSUFFICIENT_SCOPES, exit 1; unsupported → `projectsV2` không tồn tại trên viewer) · UserLookup (110).
@@ -19,6 +20,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 const PAGE = 100;
 const argv = process.argv.slice(2);
 const mode = process.env.FAKE_GH_MODE ?? "ok";
+const viewerLogin = process.env.FAKE_GH_VIEWER_LOGIN ?? "fake-user";
 
 let stdin = "";
 process.stdin.setEncoding("utf8");
@@ -97,7 +99,7 @@ async function main() {
   const fixture = JSON.parse(readFileSync(process.env.FAKE_GH_FIXTURE, "utf8"));
   const v = body.variables ?? {};
   const query = String(body.query ?? "");
-  if (operationName === "Viewer") return out({ viewer: { login: "fake-user", projectsV2: { totalCount: 0 } } });
+  if (operationName === "Viewer") return out({ viewer: { login: viewerLogin, projectsV2: { totalCount: 0 } } });
   if (operationName === "ScanProject") return scan(fixture, v, query);
   if (operationName === "DescribeProject") return describe(fixture, v, query);
   if (operationName === "IssueDetails") return details(fixture, v);
@@ -272,7 +274,7 @@ function userLookup(fixture, v) {
   if (mode === "error-partial") return out({ user: null }, [{ type: "FORBIDDEN", path: ["user"], message: "Resource not accessible" }]);
   if (mode === "user-null") return out({ user: null });
   const login = String(v.login ?? "");
-  const known = ["fake-user", ...(fixture.users ?? [])];
+  const known = [viewerLogin, ...(fixture.users ?? [])];
   if (fixture.project?.ownerType === "user") known.push(fixture.project.owner);
   const hit = known.find((k) => String(k).toLowerCase() === login.toLowerCase());
   if (hit !== undefined) return out({ user: { login: hit } });

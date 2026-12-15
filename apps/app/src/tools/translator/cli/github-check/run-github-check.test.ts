@@ -64,8 +64,15 @@ function bigFixture(opts: { recent?: number; statusFieldName?: string } = {}): G
   return { project: { owner: `${MARK}acme`, ownerType: "org", number: 3 }, statusField: { name: fieldName, kind: "single_select", options }, items };
 }
 
-function run(argv: string[], fixture: GitHubFixture, opts: { mode?: string; env?: Record<string, string | undefined>; extra?: Parameters<typeof setupFakeGh>[2] } = {}) {
-  const fake = setupFakeGh(fixture, opts.mode ?? "ok", opts.extra ?? {}, { GH_HOST: HOST });
+type Fake = ReturnType<typeof setupFakeGh>;
+
+function run(
+  argv: string[],
+  fixture: GitHubFixture,
+  opts: { mode?: string; env?: Record<string, string | undefined>; extra?: Parameters<typeof setupFakeGh>[2]; fakeEnv?: Record<string, string>; wait?: (n: number, fake: Fake) => Promise<boolean> } = {},
+) {
+  const fake = setupFakeGh(fixture, opts.mode ?? "ok", opts.extra ?? {}, { GH_HOST: HOST, ...opts.fakeEnv });
+  let waits = 0;
   const out: string[] = [];
   const err: string[] = [];
   let gateway: GhCliGateway | undefined;
@@ -76,8 +83,9 @@ function run(argv: string[], fixture: GitHubFixture, opts: { mode?: string; env?
     stderr: { write: (c) => void err.push(c) },
     createGateway: ({ onStderr }) => (gateway = new GhCliGateway({ ...fake.config, ...(onStderr ? { onStderr } : {}) })),
     now: () => NOW,
+    ...(opts.wait ? { waitForUser: () => opts.wait!(++waits, fake) } : {}),
   });
-  return done.then((code) => ({ code, out: out.join(""), err: err.join(""), calls: fake.calls, gateway }));
+  return done.then((code) => ({ code, out: out.join(""), err: err.join(""), calls: fake.calls, gateway, waits: () => waits }));
 }
 
 const BASE = ["--owner", `${MARK}acme`, "--number", "3", "--status-field", `${MARK}Status`];
@@ -157,6 +165,126 @@ describe("github-check", () => {
     const r = await run([...BASE, "--raw"], bigFixture(), { mode: "auth" });
     expect(r.err).toContain("gh auth login");
     expect(r.out).toBe("github-check FAIL github:not_authenticated\n");
+  });
+});
+
+/** 110 AC-2: 10 issue: 6 OPEN (4 có assignee: 2 cũ hơn --days 7, 1 có login của gh khác hoa thường, 1 có 3 assignee), 4 CLOSED (2 có assignee). */
+function relevanceFixture(ownerType: "org" | "user" = "org"): GitHubFixture {
+  const a = (n: number) => Array.from({ length: n }, (_, k) => `${MARK}login${k}`);
+  const spec: Array<[state: "OPEN" | "CLOSED", assignees: string[], age: number]> = [
+    ["OPEN", a(1), 30],
+    ["OPEN", a(1), 20],
+    ["OPEN", [`${MARK}x`, "FAKE-User"], 1],
+    ["OPEN", a(3), 2],
+    ["OPEN", [], 1],
+    ["OPEN", [], 40],
+    ["CLOSED", a(2), 3],
+    ["CLOSED", a(1), 50],
+    ["CLOSED", [], 1],
+    ["CLOSED", [], 60],
+  ];
+  const items: FixtureItem[] = spec.map(([state, assignees, age], i) => ({
+    kind: "issue",
+    issue: issue(`${MARK}I_${i}`, { number: i + 1, repo: `${MARK}acme/web`, title: `${MARK}タイトル`, body: `${MARK}本文`, assignees, updatedAt: day(age) }),
+    state,
+  }));
+  return { project: { owner: `${MARK}acme`, ownerType, number: 3 }, statusField: null, items, users: [`${MARK}member`] };
+}
+
+const REL = ["--owner", `${MARK}acme`, "--number", "3"];
+const scanCalls = (calls: Fake["calls"]) => calls().filter((c) => c.operationName === "ScanProject").map((c) => JSON.parse(c.stdin).query as string);
+
+describe("github-check --relevance (110)", () => {
+  it("AC-1: không cờ mới -> một dòng OK, mọi ScanProject không có assignees, không UserLookup", async () => {
+    const r = await run(REL, relevanceFixture());
+    expect(r.code).toBe(0);
+    expect(r.out.trim().split("\n")).toHaveLength(1);
+    expect(r.out).toMatch(/^github-check OK host=GH_HOST items=10 issues=10 /);
+    const scans = scanCalls(r.calls);
+    expect(scans.length).toBeGreaterThan(0);
+    for (const q of scans) expect(q).not.toContain("assignees");
+    expect(r.calls().some((c) => c.operationName === "UserLookup")).toBe(false);
+  });
+
+  it("AC-2: dòng ASSIGNEES với số đếm đúng, 1 + 2×2 lần ScanProject xen kẽ, exit 0", async () => {
+    const r = await run([...REL, "--days", "7", "--relevance", "--repeat", "2"], relevanceFixture());
+    expect(r.code).toBe(0);
+    const lines = r.out.trim().split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/^github-check OK host=GH_HOST /);
+    expect(lines[1]).toMatch(
+      /^github-check ASSIGNEES OK runs=2 scanMs=\d+ scanMsAssignees=\d+ ratio=(\d+\.\d{2}|-) pages=1 pagesAssignees=1 issues=10 assigned=6 openAssigned=4 openAssignedOld=2 mineOpen=1 maxAssignees=3 over20=0$/,
+    );
+    expect(scanCalls(r.calls).map((q) => q.includes("assignees"))).toEqual([false, false, true, false, true]);
+    expect(r.err).toBe("");
+  });
+
+  it("AC-4: dòng LOGIN; login chỉ ở biến GraphQL trên stdin; board user -> ownerAsUser=OK", async () => {
+    const r = await run([...REL, "--relevance"], relevanceFixture());
+    expect(r.out.trim().split("\n")[2]).toBe("github-check LOGIN OK self=OK selfUpper=OK selfUpperCanonical=yes missing=NOT_FOUND ownerAsUser=NOT_FOUND");
+    const lookups = r.calls().filter((c) => c.operationName === "UserLookup");
+    expect(lookups.map((c) => JSON.parse(c.stdin).variables.login)).toEqual(["fake-user", "FAKE-USER", "bridge-tools-no-such-user-7f3a9c", `${MARK}acme`]);
+    for (const c of lookups) {
+      expect(c.argv).toEqual(["api", "graphql", "--input", "-"]);
+      expect(JSON.parse(c.stdin).query).not.toMatch(/fake-user|ZZMARK|no-such/i);
+    }
+    const u = await run([...REL, "--owner-type", "user", "--relevance"], relevanceFixture("user"));
+    expect(u.code).toBe(0);
+    expect(u.out.trim().split("\n")[2]).toBe("github-check LOGIN OK self=OK selfUpper=OK selfUpperCanonical=yes missing=NOT_FOUND ownerAsUser=OK");
+  });
+
+  it.each([
+    ["error-partial", {}, "self=ERR:process_failed selfUpper=ERR:process_failed selfUpperCanonical=- missing=ERR:process_failed ownerAsUser=ERR:process_failed"],
+    ["user-null", {}, "self=NULL selfUpper=NULL selfUpperCanonical=- missing=NULL ownerAsUser=NULL"],
+    ["ok", { FAKE_GH_VIEWER_LOGIN: "12345" }, "self=OK selfUpper=SKIP selfUpperCanonical=- missing=NOT_FOUND ownerAsUser=NOT_FOUND"],
+  ])("AC-5 chế độ %s %o -> LOGIN %s, exit 0", async (mode, fakeEnv, expected) => {
+    const r = await run([...REL, "--relevance", "--repeat", "1"], relevanceFixture(), { mode, fakeEnv });
+    expect(r.code).toBe(0);
+    expect(r.out.trim().split("\n")[2]).toBe(`github-check LOGIN OK ${expected}`);
+  });
+
+  it("AC-6: assignees-unsupported -> OK, ASSIGNEES FAIL, LOGIN bình thường, exit 1; auth -> chỉ FAIL github:not_authenticated", async () => {
+    const r = await run([...REL, "--relevance"], relevanceFixture(), { mode: "assignees-unsupported" });
+    expect(r.code).toBe(1);
+    const lines = r.out.trim().split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/^github-check OK /);
+    expect(lines[1]).toBe("github-check ASSIGNEES FAIL github:process_failed");
+    expect(lines[2]).toBe("github-check LOGIN OK self=OK selfUpper=OK selfUpperCanonical=yes missing=NOT_FOUND ownerAsUser=NOT_FOUND");
+    const auth = await run([...REL, "--relevance"], relevanceFixture(), { mode: "auth" });
+    expect(auth.code).toBe(1);
+    expect(auth.out).toBe("github-check FAIL github:not_authenticated\n");
+  });
+
+  it("AC-7: không rò owner, login, repo, title (ZZMARK) hay login của gh ở mọi chế độ", async () => {
+    for (const mode of ["ok", "assignees-unsupported", "error-partial", "user-null", "auth", "scope", "network", "fail", "garbage", "bad-shape", "project-null"]) {
+      const r = await run([...REL, "--relevance", "--repeat", "1"], relevanceFixture(), { mode });
+      expect(r.out + r.err, mode).not.toContain(MARK);
+      expect(r.out + r.err, mode).not.toMatch(/fake-user/i);
+    }
+  });
+
+  it("AC-10: --assign-probe không có --owner-type user -> probe_needs_user_project, exit 2, không gọi gh", async () => {
+    for (const argv of [[...REL, "--assign-probe"], [...REL, "--owner-type", "org", "--assign-probe"]]) {
+      const r = await run(argv, relevanceFixture());
+      expect(r.code).toBe(2);
+      expect(r.out).toBe("github-check FAIL probe_needs_user_project\n");
+      expect(r.calls()).toHaveLength(0);
+    }
+  });
+
+  it.each([
+    ["--relevance --assign-probe", ["--owner-type", "user", "--relevance", "--assign-probe"]],
+    ["--repeat không có --relevance", ["--repeat", "3"]],
+    ["--repeat 0", ["--relevance", "--repeat", "0"]],
+    ["--repeat 6", ["--relevance", "--repeat", "6"]],
+    ["--repeat abc", ["--relevance", "--repeat", "abc"]],
+  ])("AC-10 %s -> FAIL usage, cách dùng có cờ mới, exit 2", async (_n, extra) => {
+    const r = await run([...REL, ...extra], relevanceFixture());
+    expect(r.code).toBe(2);
+    expect(r.out).toBe("github-check FAIL usage\n");
+    for (const flag of ["--relevance", "--repeat", "--assign-probe"]) expect(r.err).toContain(flag);
+    expect(r.calls()).toHaveLength(0);
   });
 });
 

@@ -1,21 +1,27 @@
-import { GitHubFailure, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails, type ProjectRef } from "../../shared/ports/github-gateway.port.ts";
+import { GitHubFailure, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails, type ProjectRef, type ScanOptions } from "../../shared/ports/github-gateway.port.ts";
 import type { ProjectScanWithAssignees, UserLookupResult } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { countJapaneseChars } from "../translate-issue/issue-input.ts";
 
 export const USAGE = `Cách dùng:
-  pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên>] [--days <1-30>] [--max-details <1-200>] [--raw]
+  pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên>] [--days <1-30>] [--max-details <1-200>] [--raw] [--relevance [--repeat <1-5>]]
+  pnpm -s github-check --owner <user> --owner-type user --number <n> [--status-field <tên>] [--raw] --assign-probe
 
-  Cần đặt GH_HOST (máy GHES). Chỉ đọc: không ghi DB, không gọi Claude. Dòng cuối chỉ có mã và số đếm.
-  --raw  in thêm stderr gốc của gh ra stderr (có thể chứa hostname/owner; tự đọc, không gõ lại)
+  Cần đặt GH_HOST (máy GHES). Chỉ đọc: không ghi DB, không gọi Claude. Các dòng stdout chỉ có mã và số đếm.
+  --raw          in thêm stderr gốc của gh ra stderr (có thể chứa hostname/owner; tự đọc, không gõ lại)
+  --relevance    (110) thêm dòng ASSIGNEES (chi phí quét kèm assignees, số issue có assignee) và dòng LOGIN (tra login)
+  --repeat <n>   số lần quét mỗi biến thể cho --relevance (mặc định 3)
+  --assign-probe (110) bước tay trên project cá nhân: assign rồi bỏ assign chính bạn, đo Issue.updatedAt có đổi không
 `;
 
 export interface Sink {
   write(chunk: string): void;
 }
 
-/** Gateway dùng cho github-check: lấy chi tiết kèm số đếm của chính lần gọi đó. */
+/** Gateway dùng cho github-check: lấy chi tiết kèm số đếm của chính lần gọi đó; 110: quét kèm assignees, tra login (ngoài port). */
 export interface CheckGateway extends GitHubGateway {
   fetchIssueDetailsWithStats(nodeIds: readonly string[]): Promise<{ details: IssueDetails; stats: { detailCalls: number; commentPages: number } }>;
+  scanProjectWithAssignees(project: ProjectRef, options: ScanOptions): Promise<ProjectScanWithAssignees>;
+  lookupUser(login: string): Promise<UserLookupResult>;
 }
 
 export interface RunGithubCheckOptions {
@@ -25,6 +31,8 @@ export interface RunGithubCheckOptions {
   stderr: Sink;
   createGateway: (opts: { onStderr?: (text: string) => void }) => CheckGateway;
   now?: () => Date;
+  /** 110 `--assign-probe`: chờ người dùng nhấn Enter; `false` khi stdin đã hết (EOF). Không đặt = coi như hết stdin. */
+  waitForUser?: () => Promise<boolean>;
 }
 
 interface Args {
@@ -33,6 +41,9 @@ interface Args {
   days: number;
   maxDetails: number;
   raw: boolean;
+  relevance: boolean;
+  repeat: number;
+  assignProbe: boolean;
 }
 
 function intIn(v: string | undefined, min: number, max: number): number | undefined {
@@ -50,10 +61,15 @@ function parseArgv(argv: readonly string[]): Args | undefined {
   let days = 7;
   let maxDetails = 50;
   let raw = false;
+  let relevance = false;
+  let repeat: number | undefined;
+  let assignProbe = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
-    if (a === "--raw") {
-      raw = true;
+    if (a === "--raw" || a === "--relevance" || a === "--assign-probe") {
+      if (a === "--raw") raw = true;
+      else if (a === "--relevance") relevance = true;
+      else assignProbe = true;
       continue;
     }
     const v = args[i + 1];
@@ -77,10 +93,15 @@ function parseArgv(argv: readonly string[]): Args | undefined {
       const m = intIn(v, 1, 200);
       if (m === undefined) return undefined;
       maxDetails = m;
+    } else if (a === "--repeat") {
+      repeat = intIn(v, 1, 5);
+      if (repeat === undefined) return undefined;
     } else return undefined;
   }
   if (owner === undefined || owner === "" || number === undefined) return undefined;
-  return { project: { owner, ownerType, number }, statusField, days, maxDetails, raw };
+  if (relevance && assignProbe) return undefined;
+  if (repeat !== undefined && !relevance) return undefined;
+  return { project: { owner, ownerType, number }, statusField, days, maxDetails, raw, relevance, repeat: repeat ?? 3, assignProbe };
 }
 
 export interface CheckFields {
@@ -311,6 +332,7 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
     stderr.write(USAGE);
     return fail(2, "usage");
   }
+  if (args.assignProbe && args.project.ownerType !== "user") return fail(2, "probe_needs_user_project");
   if (!options.env["GH_HOST"]) return fail(2, "gh_host_unset");
 
   const gateway = options.createGateway(args.raw ? { onStderr: (t) => void stderr.write(t.endsWith("\n") ? t : t + "\n") } : {});
@@ -348,10 +370,70 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
       ...m,
     };
     stdout.write(formatStatusLine(fields) + "\n");
-    return 0;
   } catch (e) {
-    return fail(1, e instanceof GitHubFailure ? `github:${e.reason}` : "internal");
+    return fail(1, failureCode(e));
   }
+  if (!args.relevance) return 0;
+  return runRelevance(gateway, args, now, stdout);
+}
+
+const failureCode = (e: unknown): string => (e instanceof GitHubFailure ? `github:${e.reason}` : "internal");
+
+/** Login thử chắc chắn không tồn tại (hằng trong code, không phải dữ liệu công ty). */
+export const MISSING_LOGIN = "bridge-tools-no-such-user-7f3a9c";
+
+/**
+ * 110 `--relevance`: dòng ASSIGNEES (A2, A4) rồi dòng LOGIN (A3). Mỗi dòng độc lập; có dòng FAIL thì exit 1.
+ * Login (của gh, của assignee) chỉ ở trong bộ nhớ, không bao giờ in.
+ */
+async function runRelevance(gateway: CheckGateway, args: Args, now: Date, stdout: Sink): Promise<number> {
+  let failed = false;
+  let selfLogin: string | null = null;
+  let accessFailure: unknown;
+  try {
+    selfLogin = (await gateway.checkAccess()).login;
+  } catch (e) {
+    accessFailure = e;
+  }
+
+  try {
+    const scanOpts = { statusField: args.statusField };
+    const plain: number[] = [];
+    const withA: number[] = [];
+    let pages = 0;
+    let last: ProjectScanWithAssignees | undefined;
+    // Xen kẽ thường / có assignees để giảm lệch do mạng hay máy ấm dần.
+    for (let k = 0; k < args.repeat; k++) {
+      const t0 = performance.now();
+      pages = (await gateway.scanProject(args.project, scanOpts)).pages;
+      plain.push(performance.now() - t0);
+      const t1 = performance.now();
+      last = await gateway.scanProjectWithAssignees(args.project, scanOpts);
+      withA.push(performance.now() - t1);
+    }
+    const counts = countAssignees(last!, { since: now.getTime() - args.days * 86_400_000, selfLogin });
+    stdout.write(formatAssigneesLine({ runs: args.repeat, scanMs: Math.round(median(plain)), scanMsAssignees: Math.round(median(withA)), pages, pagesAssignees: last!.pages, ...counts }) + "\n");
+  } catch (e) {
+    failed = true;
+    stdout.write(`github-check ASSIGNEES FAIL ${failureCode(e)}\n`);
+  }
+
+  if (selfLogin === null) {
+    stdout.write(`github-check LOGIN FAIL ${failureCode(accessFailure)}\n`);
+    return 1;
+  }
+  try {
+    const upper = selfLogin.toUpperCase();
+    const self = await gateway.lookupUser(selfLogin);
+    const selfUpper = upper === selfLogin ? null : await gateway.lookupUser(upper);
+    const missing = await gateway.lookupUser(MISSING_LOGIN);
+    const ownerAsUser = await gateway.lookupUser(args.project.owner);
+    stdout.write(formatLoginLine({ self, selfUpper, selfLogin, missing, ownerAsUser }) + "\n");
+  } catch (e) {
+    failed = true;
+    stdout.write(`github-check LOGIN FAIL ${failureCode(e)}\n`);
+  }
+  return failed ? 1 : 0;
 }
 
 /** Như `runGithubCheck` nhưng lỗi bất ngờ ngoài tầm (vd. lỗi ghi stdout) vẫn ra mã `internal`. */
