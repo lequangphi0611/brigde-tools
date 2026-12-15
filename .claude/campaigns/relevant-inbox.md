@@ -23,6 +23,7 @@
 Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, chạy tiếp; đã hỏi 105: chờ kết quả 110 hay làm theo phương án an toàn. Session chạy campaign bắt đầu bằng `/campaign resume relevant-inbox`.
 
 ## Cần user xác nhận cuối chiến dịch
+- 104: lấy mặc định 10 câu hỏi mở; khi đã khớp chuông hiện câu trung tính nêu login (chưa lọc), 105 mới đổi thành "Đang lọc theo `x`"; tra login bằng GraphQL theo mặc định 110 (chưa có kết quả GHES thật)
 - 110: lấy mặc định 10 câu hỏi mở (hai cờ `--relevance` và `--assign-probe`, probe chỉ chạy trên project cá nhân, tra login bằng GraphQL, ngưỡng ratio ≤ 2)
 - 103: `Issue.lastTranslatedAt` tăng ngặt theo issue (+1 ms khi dịch lại cùng thời điểm) để giữ 006b AC-A5; `asOf` chuông = max(giờ, bản dịch mới nhất)
 - 103: lấy mặc định 8 câu hỏi mở; lệnh đọc mới `PUT` (mức self) + giữ alias `POST` (write) để không re-lock 030 AC-19; bỏ bước design; ADR-0048

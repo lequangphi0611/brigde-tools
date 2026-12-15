@@ -213,3 +213,32 @@ Spec: `docs/features/062-multi-admin/spec.md`. Đã implement (done 2026-12-09);
 ### HTTP
 - `PUT /api/admin/members/:id/role` (`{ tool: "admin", access: "write" }`), thân `{ role: "admin" | "member" }` strict, idempotent. `actor_not_admin` → `403 forbidden`; `last_admin` → `409`.
 - Log `[auth] ROLE_CHANGED user=<id> by=<id> from=<role> to=<role>` chỉ khi đổi.
+
+## GitHub login của tài khoản (104, draft, ADR-0049 Proposed)
+Spec: `docs/features/104-my-github-login/spec.md`. Epic `docs/product/epics/relevant-inbox.md` (quyết định (2), Phản biện 6, 8).
+
+### Model
+- `UserAccount` thêm `githubLogin: string | null` (cột `user_account.github_login`, migration `0031`; `null` = dùng username).
+- **Login hiệu lực** `effectiveGitHubLogin(account)` = `githubLogin ?? username`; khoá = chữ thường.
+- `parseGitHubLoginInput(input, username)` (thuần): bỏ khoảng trắng hai đầu và một `@` đầu; rỗng hoặc trùng username (không phân biệt hoa thường) → `null`; còn lại theo cú pháp `Username`, sai → `invalid_github_login`.
+- **Kết quả tra** `GitHubLoginCheck { userId, loginKey, result: matched | not_found | unchecked, githubLogin, reason, checkedAt }` (bảng `github_login_check`, một hàng mỗi tài khoản). **Trạng thái GitHub login** `githubLoginStatus(account, check)`: kết quả chỉ có hiệu lực khi `loginKey` = khoá login hiệu lực, không thì `unchecked`.
+- `checkDue(account, check, now)` (thuần): vắng/khác khoá → tra; `matched`/`not_found` ≥ 24 giờ, `unchecked` ≥ 10 phút → tra; `now < checkedAt` → không.
+
+### Invariant
+- Không duy nhất, không dùng để phân quyền; login (đã gõ, hiệu lực, GHES trả về) không bao giờ vào log, diagnose, CLI.
+- Gọi `gh` ngoài transaction; kết quả ghi theo khoá đã tra, nên lần tra cũ về muộn không đè trạng thái của login mới. Lần tra đồng thời cùng (tài khoản, khoá) dùng chung một lần gọi.
+- Sửa username (033) khi đang dùng username làm kết quả cũ hết hiệu lực qua khoá; không event mới.
+
+### Use case
+- `GetGitHubLogin.get(userId)` → `GitHubLoginView` (login hiệu lực, nguồn `username` | `custom`, trạng thái); tra lười khi `checkDue` (chờ tối đa 5 giây).
+- `SetGitHubLogin.set(userId, input)` → `GitHubLoginView` | `invalid_github_login`; lưu rồi luôn tra lại.
+- `githubIdentityOf(userId)` → kernel `GitHubIdentity` (`matched` + login GHES trả về | `unmatched`), truyền cho translator qua tham số của `registerTranslatorApi`.
+
+### Ports
+- `GitHubUserDirectory.find(login)` → `found(login)` | `not_found` | `unavailable(reason)`, không ném; adapter ở `server/identity/` bọc `findUser` của `GitHubGateway` (translator) theo cấu trúc, giới hạn 5 giây, cài ở composition root (như `ServerGitHubLogin`).
+- `UserAccountRepository` đọc/ghi `githubLogin`; repository kết quả tra (`github_login_check`).
+
+### HTTP (tool `app`, mức `self`)
+- `GET /api/account/github-login`, `PUT /api/account/github-login` (thân `{ login: string | null }`). `400 invalid_github_login` | `invalid_input`.
+- Log `[auth] GITHUB_LOGIN_SET user=<id> source=<username|custom>`, `[auth] GITHUB_LOGIN_CHECK user=<id> result=<…>[ reason=<mã>]` (chỉ khi kết quả đổi).
+- Web: mục "GitHub login" trong trang `/account` (không thêm mục thanh con), chỉ hiện với người có translator.
