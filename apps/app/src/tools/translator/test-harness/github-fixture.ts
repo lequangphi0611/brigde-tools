@@ -36,4 +36,6 @@ export interface GitHubFixture {
   readonly items: readonly FixtureItem[];
   /** Issue tồn tại (đọc được bằng nodes(ids)) nhưng không nằm trên board. */
   readonly extraIssues?: readonly GitHubIssueSnapshot[];
+  /** 110: login có trên máy GitHub giả (chỉ `fake-gh.mjs`, operation `UserLookup`); mặc định rỗng. */
+  readonly users?: readonly string[];
 }
