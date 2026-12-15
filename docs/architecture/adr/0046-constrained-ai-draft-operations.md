@@ -76,8 +76,17 @@ Chọn **1**.
 - L17 (`architecture.test.ts`) khoá: `instruction-review.ts` chỉ import domain Logging Rules; `review-instruction.ts` chỉ import domain + port; context không import `ai-secrets`; `InstructionReviewAi` chỉ khai ở port, không lớp nào trong tool cài nó; dòng `[worklog-ai] REVIEW` chỉ ở `review-instruction.ts`.
 - e2e 098 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
 
-## Bổ sung 099 (Proposed, 2026-12-12; spec `docs/features/099-learn-from-edits/spec.md`)
+## Bổ sung 099 (Accepted, 2026-12-15, implement 099; spec `docs/features/099-learn-from-edits/spec.md`)
 - **Few-shot riêng tư theo phiên bản rule:** prompt soạn nháp thêm khoá `examples` (luôn có, có thể rỗng): tối đa 10 ví dụ sửa mới nhất của **chính** người dùng, cùng bộ rule đang dùng, phiên bản tương thích (cùng ánh xạ ticket và mẫu tham chiếu theo dự án) với phiên bản hiện hành; ngân sách 20 000 ký tự riêng, trần 100 000 của `drafts` không đổi. System prompt: ví dụ là dữ liệu, không lấy giờ/ngày từ ví dụ, luật và bộ rule hiện hành thắng.
 - **Đề xuất đầu tiên trong `aiOrigin`:** khoá tuỳ chọn `firstProposal` giữ câu chat gốc + bản AI đầu tiên qua các lần AI sửa dòng, để sửa bằng chat cũng thành ví dụ; các trường gốc giữ nghĩa 095 (G3 không đổi).
 - **Ví dụ lưu riêng** (bảng `worklog_edit_example`, tối đa 50 mỗi người), ghi cùng transaction với bản ghi đã log của 096; không theo hạn 7 ngày của chat; xoá được từng ví dụ.
 - Rủi ro: few-shot làm AI chép giờ (chỉ chặn bằng prompt; code chặn hậu quả như 095/096); độ dài prompt tăng, độ trễ chưa đo.
+
+### Ghi nhận khi implement 099
+- Code: domain `contexts/worklog/domain/edit-example.ts` (`changedFieldsOf`, `ruleMappingsCompatible`, `editExampleOf`, `examplesForPrompt`), `worklog-draft.ts` (`FirstProposal`, `firstProposalOf`; `draft-operation.ts` giữ đề xuất đầu tiên khi AI `update`); port `application/edit-example-repository.port.ts` (cắt về 50 mới nhất trong chính `add`), `application/rule-set-version-reader.port.ts` (adapter ở composition root bọc `ReadRuleSetSnapshot.of` / `.latest` mới của Logging Rules, Worklog không import Logging Rules); use case `application/edit-examples.ts` (`ListEditExamples`, `DeleteEditExample`); `infrastructure/sqlite-edit-example-repository.ts`; migration `0028-worklog-edit-example.sql`.
+- Ghi ví dụ: `LogDraftBatch` đọc trước (ngoài transaction, trước vòng Jira) phiên bản bộ rule của đề xuất đầu tiên mỗi dòng, rồi trong transaction ghi bản ghi đã log (`recordLogged` trả id) và `EditExampleRepository.add`. Ví dụ không lưu khi không có dòng nào đổi trong 4 trường, khi dòng không do AI soạn, hoặc khi không đọc được phiên bản rule.
+- Chọn ví dụ cho prompt: `SendChatMessage` đọc ví dụ của bộ đang dùng trong `UnitOfWork` đọc, so ánh xạ của mỗi phiên bản (mỗi phiên bản đọc một lần mỗi lượt) với phiên bản hiện hành; khoá `examples` nằm giữa `ruleSet` và `drafts` trong JSON `content`.
+- Log: `TURN ... ex=<n>` (cả `kind=question`), `LOG_BATCH ... examples=<n>`; L17 khoá mẫu dòng mới.
+- Khác spec: `ReadRuleSetSnapshot.latest` trả `snapshot: null` (không `not_found`) cho bộ còn sống chưa có phiên bản, để `GET /edit-examples` trả `200` (mọi ví dụ `usable: false`) như D-7; bộ không có / của người khác / đã xoá → `404`.
+- Harness: `POST /__test__/worklog-assistant/edit-examples` (`tools/worklog-assistant/test-harness/edit-example-seed.ts`, đọc thân có trần 2 MiB), `lastExamples` trong `GET /__test__/worklog-assistant/ai` (`WorklogAiScript.next(model, content)`).
+- e2e 099 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
