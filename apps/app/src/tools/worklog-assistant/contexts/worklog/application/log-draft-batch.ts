@@ -15,7 +15,8 @@ import { jiraLine } from "./jira-line.ts";
 import type { LogBatchGate } from "./log-batch-gate.ts";
 import type { LoggedWorklogRepository } from "./logged-worklog-repository.port.ts";
 import type { RuleSetVersionReader } from "./rule-set-version-reader.port.ts";
-import { batchDatesOf, jiraCheckOf, type JiraCheckDto } from "./preview-log-batch.ts";
+import { jiraCheckOf, type JiraCheckDto } from "./jira-issue-check.ts";
+import { batchDatesOf } from "./preview-log-batch.ts";
 import type { ShortDayTracker } from "./short-day-tracker.ts";
 
 /**

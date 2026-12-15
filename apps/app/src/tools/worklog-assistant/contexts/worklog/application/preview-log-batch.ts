@@ -1,6 +1,6 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
-import type { JiraGateway, JiraIssueRead, JiraUnreachableReason } from "../../../shared/ports/jira-gateway.port.ts";
+import type { JiraGateway, JiraIssueRead } from "../../../shared/ports/jira-gateway.port.ts";
 import { duplicatesOf, isSameTicketAndDay, withDuplicateWarning, type PossibleDuplicate } from "../domain/duplicate-check.ts";
 import { batchSummaryOf, type BatchSummary } from "../domain/log-batch.ts";
 import { checkDraftLine, MAX_BATCH_LINES, MAX_PREVIEW_TICKETS, type IssueCheck, type LogBlock, type LogWarning } from "../domain/log-check.ts";
@@ -8,6 +8,7 @@ import { parseVnDate, vnDateOf, type VnDate } from "../domain/vn-date.ts";
 import type { DraftEntry, TicketSource } from "../domain/worklog-draft.ts";
 import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
+import { ISSUE_CHECK_TIMEOUT_MS, ISSUE_READ_TIMEOUT_MS, jiraCheckOf, type JiraCheckDto } from "./jira-issue-check.ts";
 import type { JiraCredential, JiraCredentials } from "./jira-credentials.ts";
 import { jiraLine } from "./jira-line.ts";
 import type { LoggedWorklogRepository } from "./logged-worklog-repository.port.ts";
@@ -15,9 +16,6 @@ import type { ReadMyWorklogs } from "./read-my-worklogs.ts";
 
 /** Số ngày tối đa của một lần xem trước hay một lô (096 D-9, D-13: "Log đi" mở 31 ngày tới hôm nay). */
 export const MAX_BATCH_DAYS = 31;
-/** Hạn tổng của việc đọc ticket lúc xem trước (096 D-9); mỗi lần đọc ≤ 10 giây. */
-export const ISSUE_CHECK_TIMEOUT_MS = 30_000;
-export const ISSUE_READ_TIMEOUT_MS = 10_000;
 
 /** Một worklog đã có mà dòng có thể trùng (097 D-4 `DuplicateDto`): không comment, không tác giả, không địa chỉ Jira. */
 export type DuplicateDto = PossibleDuplicate;
@@ -52,12 +50,6 @@ export interface LogBatchPreviewDto {
   readonly maxLines: typeof MAX_BATCH_LINES;
   readonly duplicateCheck: DuplicateCheck;
 }
-
-/** Lỗi gọi Jira gửi trình duyệt (096 D-12 `check`): `redirect` không kèm mã (như 088–090). */
-export type JiraCheckDto =
-  | { readonly kind: "redirect" | "not_jira" | "forbidden" }
-  | { readonly kind: "http"; readonly status: number }
-  | { readonly kind: "unreachable"; readonly reason: JiraUnreachableReason };
 
 export type PreviewLogBatchResult =
   | { readonly ok: true; readonly preview: LogBatchPreviewDto }
@@ -96,15 +88,6 @@ export function batchDatesOf(raw: readonly string[], today: VnDate): VnDate[] | 
   }
   if (new Set(dates).size !== dates.length) return null;
   return dates.sort();
-}
-
-/** Lỗi gọi Jira (không phải 404/403/401) → `check` gửi trình duyệt. */
-export function jiraCheckOf(r: { readonly kind: string; readonly status?: number; readonly reason?: JiraUnreachableReason }): JiraCheckDto {
-  if (r.kind === "http" && r.status !== undefined) return { kind: "http", status: r.status };
-  if (r.kind === "unreachable" && r.reason !== undefined) return { kind: "unreachable", reason: r.reason };
-  if (r.kind === "forbidden") return { kind: "forbidden" };
-  if (r.kind === "redirect") return { kind: "redirect" };
-  return { kind: "not_jira" };
 }
 
 /**
