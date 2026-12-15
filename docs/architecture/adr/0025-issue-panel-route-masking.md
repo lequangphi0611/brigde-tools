@@ -2,7 +2,7 @@
 
 - Trạng thái: Proposed
 - Ngày: 2026-12-03
-- Liên quan: story 027 (spec `docs/features/027-issue-side-panel/spec.md`), ADR-0017 (shell, TanStack Router + Query), ADR-0005/ADR-0016 (toast mở `/issues/<id>`), 006b (mở trang issue là đã đọc)
+- Liên quan: story 027 (spec `docs/features/027-issue-side-panel/spec.md`), story 112 (spec `docs/features/112-issue-panel-non-modal/spec.md`, sửa mục Quyết định 5, xem "Sửa đổi 112"), ADR-0017 (shell, TanStack Router + Query), ADR-0005/ADR-0016 (toast mở `/issues/<id>`), 006b (mở trang issue là đã đọc)
 
 ## Bối cảnh
 - Inbox `/`, Backlog `/backlog`, Trang hàng đợi `/queue` đang điều hướng sang trang `/issues/:id`; về lại danh sách thì mất vị trí cuộn và phải dựng lại danh sách.
@@ -22,7 +22,7 @@ Chọn a.
 2. Mở từ danh sách đi qua **một helper** dựng tham số điều hướng (`to`, `search`, `mask`, `unmaskOnReload: true`); `Link` dùng helper có `href` = URL mặt nạ (`/issues/<encodeURIComponent(id)>`), nên mở tab mới ra trang đầy đủ.
 3. **Bắt buộc `unmaskOnReload: true`.** Đọc mã `@tanstack/router-core@1.171.39` (`dist/esm/router.js`, `commitLocation` và `parseLocation`): vị trí thật được cất trong `history.state.__tempLocation`; `history.state` còn qua reload; nếu `__tempKey` rỗng (mặc định `unmaskOnReload: false`) thì sau reload router dùng lại vị trí thật → F5 hiện lại danh sách + panel. Với `true`, `__tempKey` = khoá ngẫu nhiên của instance router, reload tạo khoá mới nên bỏ `__tempLocation` → render `/issues/<id>` = trang đầy đủ.
 4. Chuyển issue trong panel (j/k) điều hướng như mở nhưng `replace: true`; đóng panel lùi lịch sử khi mục trước là danh sách, ngược lại `navigate` bỏ `issue` với `replace: true`. Mục chuông, toast, deep link vẫn điều hướng thật tới `/issues/$id` (trang đầy đủ).
-5. Trang issue tách ruột (`IssueReader`) và hai vỏ (trang đầy đủ `PageLayout`; panel hộp thoại modal). Ruột xếp cột bằng container query thay vì media query theo cửa sổ.
+5. Trang issue tách ruột (`IssueReader`) và hai vỏ (trang đầy đủ `PageLayout`; panel hộp thoại modal, **đã thay bởi "Sửa đổi 112"**: panel không modal). Ruột xếp cột bằng container query thay vì media query theo cửa sổ.
 
 ## Hệ quả
 - Tốt: danh sách không unmount (giữ cuộn, ô tìm, polling, cache), Back/Forward tự nhiên, sidebar sáng đúng danh sách đang ở sau, URL đã khoá không đổi, e2e đã khoá không phải sửa.
@@ -35,3 +35,22 @@ Chọn a.
 - Hiệu ứng mở dùng `clip-path` thay `translateX`, vì e2e đo toạ độ của gốc `issue-panel` ngay khi hiện (transform làm sai toạ độ).
 - Ở chế độ "Chỉ tiếng Việt" khi khối đóng đặt `column-gap: 0` để cột Việt không lệch do khoảng cách của cột ẩn.
 - j/k: dãy id do trang danh sách truyền vào (`inboxSequence`, `backlogSequence`, `queueSequence`), không vòng ở hai đầu; issue đang xem rời danh sách thì j/k không làm gì; mỗi issue xem qua j/k được đánh dấu đã đọc như mở trang.
+
+## Sửa đổi 112 (2026-12-16)
+Story 112 (spec `docs/features/112-issue-panel-non-modal/spec.md`) đảo quyết định modal của 027. ADR vẫn Proposed; route masking (mục 1–3) giữ nguyên.
+
+**Thay mục Quyết định 5** (vỏ panel):
+- Panel **không modal** (D-1): portal vào `body`, `role="dialog"` + tên truy cập, không `aria-modal`, không lớp phủ (`--scrim` chỉ còn cho `<dialog>`), không bẫy focus, không `inert` trên `#root`, không khoá cuộn ở bố cục cạnh nhau. Bấm chỗ trống không đóng. Mở: focus vào gốc panel; đóng: focus về link của dòng (nếu còn) hoặc `main`. Đổi issue (j/k, bấm dòng): focus chỉ chuyển vào panel khi focus đang ở chính dòng của issue mới hoặc đã mất, để không giật focus khỏi danh sách.
+- Esc (D-5) do một listener `keydown` trên `document` xử lý qua hàm thuần `panelEscapeAction`: đóng trừ khi đang gõ (ô nhập, textarea, contenteditable, IME), có phím bổ trợ, phím lặp, hoặc sự kiện đã bị xử lý (`defaultPrevented`). Chuông (084) chặn lan truyền Esc của nó nên Esc trong chuông không đóng panel.
+- Bố cục theo bề rộng cửa sổ (D-2, `panel-layout.ts`, ngưỡng B = 1200px): `side` (≥ B) panel nằm cạnh danh sách, rộng `min(--panel-max, 100% - --sidebar-width - --list-min)`, `<html data-issue-panel="side">` đặt `--page-inset-end` để `main` chừa chỗ; `cover` (< B) panel phủ vùng nội dung, chừa shell (sidebar, chuông), `main` được `inert` và khoá cuộn trang. Gốc panel mang `data-layout`. Sidebar z 42 trên panel z 41. Hàng danh sách co theo container query (bề rộng danh sách) thay vì media query cửa sổ.
+
+**Thêm vào mục Quyết định 4** (lịch sử):
+- Khi panel **đang mở**, mọi cách mở issue từ danh sách (bấm dòng, "Tải nội dung", "Mở issue bằng URL") và đổi bộ lọc / ô tìm đi qua `issuePanelNav(list, search, id, { panelOpen: true })`: `replace: true`, giữ cờ `issuePanel` (D-3, D-4). Panel chưa mở thì `push` như 027 và ghi search danh sách lúc mở vào `history.state.issuePanelFrom`.
+- Đóng theo hàm thuần `closeStrategy(entryState, currentSearch)`: lùi lịch sử khi mục hiện tại do mở panel tạo ra và search danh sách (bỏ `issue`) **chưa đổi** so với lúc mở; ngược lại `navigate` bỏ `issue` với `replace: true`, nên đóng sau khi đổi lọc về danh sách với bộ lọc mới.
+- Dòng danh sách dùng `PanelRowLink` (`createLink` với thẻ `<a>` riêng) để gắn `aria-current="true"` cho dòng đang xem, vì `Link` của TanStack tự đặt `aria-current="page"` khi khớp.
+
+**Hệ quả thêm:**
+- Bỏ `inert`, bẫy focus, lớp phủ: hai vùng focus (danh sách, panel); Esc phải phân biệt ô nhập. Đổi lại danh sách, ô tìm, bộ lọc, chuông, sidebar dùng được khi panel mở.
+- 027 AC-9 (giữ `scrollY` ±1px) là ràng buộc của bố cục cạnh nhau: danh sách co bề rộng làm dòng đổi chiều cao, nên khi đổi bố cục và khi đóng, `scrollY` được ghi lại và đặt lại đồng bộ, `main` tắt `overflow-anchor` trong lúc panel mở (scroll anchoring của trình duyệt có thể dời `scrollY`). Nâng phiên bản router hoặc đổi layout danh sách phải chạy lại 027 AC-9.
+- Cửa sổ < 900px: đỉnh panel ở `cover` lấy theo đỉnh `main` (dưới thanh chuông); nếu trang đã cuộn quá thanh này khi mở thì đỉnh về 0 (chấp nhận).
+- Epic issue-split-view (055/056): "Panel không modal" không còn là ngoài phạm vi; 056 Câu hỏi 3 (Esc rồi bấm dòng khác) thừa vì bấm dòng trực tiếp được; 055 (hai popup) phải chọn lại cách bố trí với danh sách khi ở bố cục cạnh nhau. Ghi vào lần replan của epic đó.
