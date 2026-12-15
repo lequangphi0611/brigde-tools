@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cloudVersionNumbersOf, detectedFlavorOf, isCloudJiraVersion, isJiraVersion, jiraServerCheckOf, patSupportOf, serverInfoOf, versionNumbersOf } from "./jira-server-check.ts";
+import { cloudVersionNumbersOf, isCloudJiraVersion, isJiraVersion, jiraServerCheckOf, patSupportOf, serverInfoOf, versionNumbersOf } from "./jira-server-check.ts";
 
 describe("patSupportOf (088 D-5, AC-12)", () => {
   it.each([
@@ -111,20 +111,5 @@ describe("serverInfoOf (088 D-4, 102 D-3, AC-9)", () => {
     const probe = serverInfoOf({ version: "1001.0.0-SNAPSHOT", deploymentType: "Cloud" });
     expect(jiraServerCheckOf(probe)).toEqual({ kind: "ok", version: "1001.0.0-SNAPSHOT", pat: "cloud" });
     expect(patSupportOf({ versionNumbers: [], deploymentType: "Cloud" })).toBe("cloud");
-  });
-});
-
-describe("detectedFlavorOf (102 D-3, AC-9): loại phát hiện từ kết quả Kiểm tra", () => {
-  it.each([
-    [{ kind: "ok", version: "1001.0.0-SNAPSHOT", pat: "cloud" }, "cloud"],
-    [{ kind: "ok", version: "9.12.0", pat: "supported" }, "server"],
-    [{ kind: "ok", version: "8.13.5", pat: "unsupported" }, "server"],
-    [{ kind: "auth_required" }, null],
-    [{ kind: "redirect" }, null],
-    [{ kind: "http", status: 404 }, null],
-    [{ kind: "not_jira" }, null],
-    [{ kind: "unreachable", reason: "dns" }, null],
-  ] as const)("%j → %j", (check, flavor) => {
-    expect(detectedFlavorOf(check)).toBe(flavor);
   });
 });

@@ -1,4 +1,4 @@
-import type { JiraFlavor, JiraServerProbe, JiraUnreachableReason } from "../../../shared/ports/jira-gateway.port.ts";
+import type { JiraServerProbe, JiraUnreachableReason } from "../../../shared/ports/jira-gateway.port.ts";
 
 /** Jira hỗ trợ Personal Access Token từ 8.14 (vision D1). */
 export const PAT_MIN_VERSION: readonly number[] = [8, 14];
@@ -88,15 +88,6 @@ function atLeast(numbers: readonly number[], min: readonly number[]): boolean {
 export function patSupportOf(info: { readonly versionNumbers: readonly number[]; readonly deploymentType: string | null }): PatSupport {
   if (isCloudDeployment(info.deploymentType)) return "cloud";
   return atLeast(info.versionNumbers, PAT_MIN_VERSION) ? "supported" : "unsupported";
-}
-
-/**
- * Loại Jira phát hiện từ một lần Kiểm tra (102 D-3): `ok` với `pat` `cloud` → `cloud`, `ok` khác → `server`; kết quả không `ok` → `null`
- * (không chọn sẵn, admin tự chọn). Suy ra từ `pat` thay vì thêm khoá vào DTO 088 (hình dạng `result` giữ nguyên cho test/e2e đã khoá). Thuần.
- */
-export function detectedFlavorOf(check: JiraServerCheck): JiraFlavor | null {
-  if (check.kind !== "ok") return null;
-  return check.pat === "cloud" ? "cloud" : "server";
 }
 
 /** Probe của cổng → DTO Kiểm tra (088 D-2). */

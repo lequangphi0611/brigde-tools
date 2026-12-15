@@ -3,13 +3,14 @@ import type { JiraBaseUrl, JiraCallOptions, JiraGateway, JiraServerProbe } from 
 import { FakeJiraGateway } from "../../../test-harness/fake-jira-gateway.ts";
 import { CheckJiraServer, JIRA_CHECK_TIMEOUT_MS } from "./check-jira-server.ts";
 import { SetJiraBaseUrl } from "./jira-setup.ts";
+import { directUnitOfWork } from "../../../../../shared/testing/direct-unit-of-work.ts";
 import { MemorySettingStore } from "../../../../../shared/testing/memory-setting-store.ts";
 
 function setup(gateway: JiraGateway = new FakeJiraGateway()) {
   const settings = new MemorySettingStore();
   const lines: string[] = [];
   const log = (l: string) => lines.push(l);
-  return { settings, lines, gateway, check: new CheckJiraServer({ settings, gateway, log }), set: new SetJiraBaseUrl({ settings, log }) };
+  return { settings, lines, gateway, check: new CheckJiraServer({ settings, gateway, log }), set: new SetJiraBaseUrl({ settings, log, unitOfWork: directUnitOfWork }) };
 }
 
 describe("CheckJiraServer (088 D-2, D-5, AC-11…AC-14, AC-16)", () => {

@@ -1,6 +1,6 @@
 import { cloudIdentityOf, jiraIdentityOf } from "../contexts/worklog/domain/jira-identity.ts";
 import { isJiraIssueKey } from "../contexts/worklog/domain/jira-issue-key.ts";
-import { cloudVersionNumbersOf, versionNumbersOf } from "../contexts/worklog/domain/jira-server-check.ts";
+import { isCloudJiraVersion, isJiraVersion, serverInfoOf } from "../contexts/worklog/domain/jira-server-check.ts";
 import { cloudWorklogOf, jiraIssueSummaryOf, jiraWorklogOf } from "../contexts/worklog/domain/jira-worklog.ts";
 import { jiraMessagesOf, worklogWriteBodyOf } from "../contexts/worklog/domain/log-batch.ts";
 import { VN_UTC_OFFSET_MINUTES } from "../contexts/worklog/domain/vn-date.ts";
@@ -38,9 +38,10 @@ export const DEFAULT_FAKE_JIRA_SCRIPT: FakeJiraScript = { serverInfo: { version:
 function probeOf(s: FakeJiraScript): JiraServerProbe {
   if ("serverInfo" in s) {
     const { version, versionNumbers, deploymentType } = s.serverInfo;
-    // 102: version Cloud có hậu tố (vd. `1001.0.0-SNAPSHOT`) → phần số đầu, như adapter.
-    const parsed = versionNumbersOf(version);
-    return { kind: "ok", version, versionNumbers: [...(versionNumbers ?? (parsed.length > 0 ? parsed : cloudVersionNumbersOf(version)))], deploymentType: deploymentType ?? null };
+    // 102: version dạng Jira (chặt, hoặc có hậu tố) đi qua đúng luật của adapter (`serverInfoOf`): hậu tố chỉ `ok` khi `deploymentType`
+    // là Cloud, không thì `not_jira`. Version sai dạng hẳn giữ hành vi lỏng của fake 088 (`ok`, `versionNumbers` rỗng; test 088 khoá).
+    if (isJiraVersion(version) || isCloudJiraVersion(version)) return serverInfoOf({ version, versionNumbers, deploymentType });
+    return { kind: "ok", version, versionNumbers: [...(versionNumbers ?? [])], deploymentType: deploymentType ?? null };
   }
   if ("status" in s) return s.status === 401 || s.status === 403 ? { kind: "auth_required", status: s.status } : { kind: "http", status: s.status };
   if ("redirect" in s) return { kind: "redirect", status: s.redirect };

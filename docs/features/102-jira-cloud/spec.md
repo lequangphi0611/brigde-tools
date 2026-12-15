@@ -50,6 +50,7 @@ Các mục D-2 … D-8 theo đúng mặc định orchestrator đã chọn cho GA
 ### D-3. Kiểm tra máy chủ: tự nhận Cloud (**lệch mặc định**: không thử v3)
 - `checkServer` giữ **đúng một** `GET /rest/api/2/serverInfo` ẩn danh (Phản biện 5). `serverInfoOf`: version qua `isJiraVersion` (chặt, như cũ) → `ok`; không qua mà `deploymentType` (không phân biệt hoa thường) là `Cloud` và version qua **`isCloudJiraVersion`** `^\d+(\.\d+){0,3}(-[A-Za-z0-9]+(\.[A-Za-z0-9]+)*)?$`, ≤ 40 ký tự → `ok` (`versionNumbers` = phần số đầu, vd `1001.0.0-SNAPSHOT` → `[1001, 0, 0]`); còn lại `not_jira`. Server (không có `deploymentType` Cloud) **không đổi** một byte nào.
 - `JiraServerCheck` `ok` thêm **`flavor`** = loại phát hiện (`deploymentType` Cloud → `cloud`, còn lại `server`). `pat` giữ ba giá trị: Cloud → `cloud` (không kiểm phiên bản tối thiểu, PAT 8.14 chỉ áp Server).
+  - *Lệch khi implement:* `ok` **không** thêm khoá `flavor` (test 088 so DTO bằng `toEqual`); loại phát hiện suy ra từ `pat` (`cloud` → Cloud, còn lại Server) ở web (`jira-settings-logic.ts`), `data-flavor` của kết quả Kiểm tra lấy từ đó. Không có hàm domain riêng cho việc này (ADR-0047, mục "Ghi nhận khi triển khai").
 - Kiểm tra không lưu gì (088). Web chọn sẵn loại phát hiện trong ô Loại Jira sau một lần Kiểm tra `ok`; admin đổi được trước khi Lưu. Kiểm tra không `ok` (`auth_required`, `redirect`…) → không chọn sẵn, admin tự chọn.
 - Copy kết quả Cloud thay câu "không thuộc phạm vi tool" (D-11). `data-kind="ok"`, `data-pat="cloud"`, `role="status"` giữ nguyên.
 
@@ -98,7 +99,7 @@ Các mục D-2 … D-8 theo đúng mặc định orchestrator đã chọn cho GA
 |---|---|
 | `GET /jira-flavor` (mới) | `read`, `no-store` → `200 { flavor }` |
 | `PUT /admin/jira` | thân strict `{ baseUrl, flavor? }`; response giữ `{ baseUrl, insecure }` |
-| `POST /admin/jira/check` | `result` `ok` thêm `flavor` |
+| `POST /admin/jira/check` | ~~`result` `ok` thêm `flavor`~~ *Lệch khi implement:* `result` giữ đúng hình dạng 088; web suy loại từ `pat` (D-3) |
 | `PUT /connection` | thân strict, **một trong**: `{ token }` (Server) · `{ email, apiToken }` (Cloud). Khoá thừa/thiếu, kiểu sai → `400 invalid_input` (như 089). Hình dạng hợp lệ nhưng **khác loại đang lưu** → **`409 flavor_mismatch`** (không gọi Jira, không ghi; web tải lại loại và form). Cloud: email sai → `400 invalid_email`, API token sai → `400 invalid_token`. Lỗi còn lại như 089 (`422 jira_check_failed { check }`, `409 identity_mismatch` …). Thân đọc có trần như 089 |
 | `GET /connection`, `POST /connection/check`, `DELETE /connection` | **giữ hình dạng**; `reason` thêm giá trị `flavor_changed`; không bao giờ có email, API token, `accountId` |
 
@@ -227,7 +228,7 @@ Scenario: AC-8 Server/DC không đổi; câu theo loại; quyền như cũ
 ```gherkin
 Scenario: AC-9 Domain (unit)
   Then isCloudJiraVersion nhận "1001.0.0-SNAPSHOT", "1001.0.0", "1.2.3-rc.1"; từ chối "1001.0.0-", "x1", chuỗi > 40, "1.2.3 -a"; versionNumbersOf phần số đầu
-  And serverInfoOf: version chặt → ok như cũ; version có hậu tố chỉ ok khi deploymentType Cloud (không phân biệt hoa thường); không Cloud → not_jira; jiraServerCheckOf thêm flavor; patSupportOf Cloud không xét phiên bản
+  And serverInfoOf: version chặt → ok như cũ; version có hậu tố chỉ ok khi deploymentType Cloud (không phân biệt hoa thường); không Cloud → not_jira; jiraServerCheckOf giữ hình dạng 088, không thêm flavor (lệch khi implement, D-3: loại suy từ pat ở web); patSupportOf Cloud không xét phiên bản
   And parseJiraEmail: trim, một @, 3–254 code point, chặn khoảng trắng/C0/C1/Cf/":"; không đổi hoa thường; không đưa giá trị vào lỗi
   And parseJiraApiToken như parseJiraPat; dạng che như maskJiraPat
   And isJiraAccountId: ^[A-Za-z0-9:_-]{1,128}$; cloudIdentityOf → { key: accountId, name: accountId, displayName }; accountId sai → null

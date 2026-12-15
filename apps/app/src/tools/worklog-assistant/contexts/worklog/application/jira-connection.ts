@@ -8,7 +8,7 @@ import { tokenCheckOf, whoAmILogDetail, type JiraConnectionView, type JiraTokenC
 import { jiraConnectionSnapshot, jiraConnectionViewOf, type JiraConnectionDeps } from "./jira-credentials.ts";
 import { jiraLine } from "./jira-line.ts";
 import { jiraCloudContext, jiraPatContext } from "./jira-pat-seal.ts";
-import { readJiraBaseUrl, readJiraFlavor } from "./jira-setup.ts";
+import { readCurrentJira } from "./jira-setup.ts";
 
 export type GetJiraConnectionResult = { readonly ok: true; readonly view: JiraConnectionView } | { readonly ok: false; readonly error: "jira_url_not_set" };
 
@@ -66,9 +66,9 @@ export class SaveJiraToken {
 
   async save(userId: number, input: JiraCredentialInput, opts: { readonly signal?: AbortSignal } = {}): Promise<SaveJiraTokenResult> {
     const { log } = this.deps;
-    const current = readJiraBaseUrl(this.deps.settings);
+    const current = this.deps.unitOfWork.run(() => readCurrentJira(this.deps.settings));
     if (current === null) return this.refuse(userId, "jira_url_not_set");
-    const flavor = readJiraFlavor(this.deps.settings);
+    const { flavor } = current;
     const inputFlavor: JiraFlavor = typeof input === "string" ? "server" : "cloud";
     if (inputFlavor !== flavor) return this.refuse(userId, "flavor_mismatch", flavor);
     const parsed = parseCredential(userId, input);

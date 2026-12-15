@@ -26,6 +26,14 @@ export function readJiraFlavor(settings: SettingStore): JiraFlavor {
   return isJiraFlavor(raw) ? raw : "server";
 }
 
+/** Địa chỉ Jira đang lưu cùng Loại Jira, đọc một lần (102): `null` khi chưa đặt địa chỉ. Gọi trong một `UnitOfWork.run` để hai giá trị nhất quán. */
+export function readCurrentJira(
+  settings: SettingStore,
+): { readonly url: JiraBaseUrl; readonly insecure: boolean; readonly flavor: JiraFlavor } | null {
+  const saved = readJiraBaseUrl(settings);
+  return saved === null ? null : { ...saved, flavor: readJiraFlavor(settings) };
+}
+
 /** Body `GET /api/worklog-assistant/jira-flavor` (102 D-2). */
 export interface JiraFlavorView {
   readonly flavor: JiraFlavor;
@@ -65,22 +73,19 @@ export type SetJiraBaseUrlResult =
   | { readonly ok: true; readonly baseUrl: string; readonly insecure: boolean }
   | { readonly ok: false; readonly error: "invalid_jira_url"; readonly reason: JiraUrlRejection };
 
-/** Chạy thẳng khi người dựng không truyền `UnitOfWork` (test 088 cũ): `SettingStore` bộ nhớ không cần transaction. */
-const DIRECT: UnitOfWork = { run: <T>(work: () => T): T => work() };
-
 /**
  * Đặt (ghi đè) địa chỉ Jira (088 D-5) và, khi có, Loại Jira (102 D-2): kiểm + chuẩn hoá, lưu cả hai trong **một** `UnitOfWork.run`, ghi một
  * dòng `[jira] URL_SET`; loại đổi thật sự (so với loại đang đọc được) thêm một dòng `[jira] FLAVOR_SET`. `flavor` vắng = giữ loại đang lưu.
  * Địa chỉ sai → không lưu gì, không log.
  */
 export class SetJiraBaseUrl {
-  constructor(private readonly deps: { readonly settings: SettingStore; readonly log: (line: string) => void; readonly unitOfWork?: UnitOfWork }) {}
+  constructor(private readonly deps: { readonly settings: SettingStore; readonly log: (line: string) => void; readonly unitOfWork: UnitOfWork }) {}
 
   set(raw: string, by: number, flavor?: JiraFlavor): SetJiraBaseUrlResult {
     const parsed = parseJiraBaseUrl(raw);
     if (!parsed.ok) return { ok: false, error: "invalid_jira_url", reason: parsed.reason };
     const { settings } = this.deps;
-    const flavorChanged = (this.deps.unitOfWork ?? DIRECT).run(() => {
+    const flavorChanged = this.deps.unitOfWork.run(() => {
       settings.set(JIRA_BASE_URL_SETTING_KEY, parsed.url);
       if (flavor === undefined) return false;
       const before = readJiraFlavor(settings);

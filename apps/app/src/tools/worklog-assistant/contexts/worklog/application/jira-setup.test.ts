@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { directUnitOfWork } from "../../../../../shared/testing/direct-unit-of-work.ts";
 import { MemorySettingStore } from "../../../../../shared/testing/memory-setting-store.ts";
 import { GetJiraSetup, JIRA_BASE_URL_SETTING_KEY, JIRA_FLAVOR_SETTING_KEY, readJiraFlavor, SetJiraBaseUrl } from "./jira-setup.ts";
 
@@ -6,7 +7,7 @@ function setup() {
   const settings = new MemorySettingStore();
   const lines: string[] = [];
   const log = (l: string) => lines.push(l);
-  return { settings, lines, get: new GetJiraSetup({ settings }), set: new SetJiraBaseUrl({ settings, log }) };
+  return { settings, lines, get: new GetJiraSetup({ settings }), set: new SetJiraBaseUrl({ settings, log, unitOfWork: directUnitOfWork }) };
 }
 
 describe("GetJiraSetup / SetJiraBaseUrl (088 D-5, AC-1, AC-2, AC-8, AC-9, AC-10, AC-16)", () => {

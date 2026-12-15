@@ -67,7 +67,8 @@ export type JiraUnreachable = "timeout" | "dns" | "refused" | "tls" | "network";
 /**
  * Kịch bản của `FakeJiraGateway.checkServer` (088 D-4), thay cho `GET <baseUrl>/rest/api/2/serverInfo` của Jira thật.
  * - `{ serverInfo }`: 2xx đúng dạng Jira → `ok` (fake trả nguyên `version`; `versionNumbers` vắng thì tách từ `version`;
- *   `deploymentType` vắng = `null`).
+ *   `deploymentType` vắng = `null`). (102) Version có hậu tố (`1001.0.0-SNAPSHOT`) chỉ `ok` khi `deploymentType` là Cloud, không thì
+ *   `not_jira`, như adapter.
  * - `{ status }` (400–599): 401/403 → `auth_required`, còn lại → `http` với mã đó.
  * - `{ redirect }` (300–399): → `redirect`. `{ notJira: true }`: 2xx không phải Jira → `not_jira`.
  * - `{ unreachable }`: không có HTTP response → `unreachable` với lý do đó.

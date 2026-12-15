@@ -54,6 +54,16 @@ describe("FakeJiraGateway (088 D-4, AC-18)", () => {
     expect(await g.checkServer(BASE, opts)).toEqual({ kind: "ok", version: "abc", versionNumbers: [], deploymentType: null });
   });
 
+  it("(102) version có hậu tố như adapter (serverInfoOf): chỉ ok khi deploymentType Cloud, không thì not_jira", async () => {
+    const g = new FakeJiraGateway();
+    g.setScript({ serverInfo: { version: "1001.0.0-SNAPSHOT", deploymentType: "Cloud" } });
+    expect(await g.checkServer(BASE, opts)).toEqual({ kind: "ok", version: "1001.0.0-SNAPSHOT", versionNumbers: [1001, 0, 0], deploymentType: "Cloud" });
+    g.setScript({ serverInfo: { version: "1001.0.0-SNAPSHOT", deploymentType: "Server" } });
+    expect(await g.checkServer(BASE, opts)).toEqual({ kind: "not_jira" });
+    g.setScript({ serverInfo: { version: "1001.0.0-SNAPSHOT" } });
+    expect(await g.checkServer(BASE, opts)).toEqual({ kind: "not_jira" });
+  });
+
   it("signal đã huỷ → unreachable/timeout, vẫn đếm", async () => {
     const g = new FakeJiraGateway();
     const ac = new AbortController();

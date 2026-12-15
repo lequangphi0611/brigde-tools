@@ -125,7 +125,7 @@ function build(cipher?: SecretCipher) {
     api,
     {
       getJiraSetup: new GetJiraSetup({ settings }),
-      setJiraBaseUrl: new SetJiraBaseUrl({ settings, log }),
+      setJiraBaseUrl: new SetJiraBaseUrl({ settings, log, unitOfWork }),
       checkJiraServer: new CheckJiraServer({ settings, gateway: jira, log }),
       getJiraConnection,
       saveJiraToken: new SaveJiraToken({ ...deps, gateway: jira }),
