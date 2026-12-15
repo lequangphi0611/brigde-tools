@@ -171,7 +171,7 @@ describe("011 /__test__/github", () => {
   it("POST /github/issues nhận onBoard:false: issue không trên board, fetchIssueByNumber vẫn thấy", async () => {
     const { deps, post } = setup();
     await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z"), { ...snap("X", "2026-11-20T10:00:00Z"), number: 30, onBoard: false }]);
-    const scan = await deps.github.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null });
+    const scan = await deps.github.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false });
     expect(scan.issues.map((i) => i.nodeId)).toEqual(["A"]);
     expect((await deps.github.fetchIssueByNumber({ repo: "o/r", number: 30 }))?.nodeId).toBe("X");
   });
@@ -533,5 +533,15 @@ describe("103 /reset xoá read state theo người xem", () => {
     expect(count("issue_read_mark")).toBe(0);
     expect(count("viewer_read_start")).toBe(0);
     expect(count("user_account")).toBe(1);
+  });
+
+  it("105 AC-6: issue_assignee_set rỗng sau reset", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const db = deps.storage.raw;
+    db.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I', 'org:fake/1', 't', 0, 1)").run();
+    db.prepare("INSERT INTO issue_assignee_set (issue_id, logins, total, observed_at) VALUES ('I', '[\"fake-user\"]', 1, 't')").run();
+    await app.request("/__test__/reset", { method: "POST" });
+    expect((db.prepare("SELECT COUNT(*) AS n FROM issue_assignee_set").get() as { n: number }).n).toBe(0);
   });
 });

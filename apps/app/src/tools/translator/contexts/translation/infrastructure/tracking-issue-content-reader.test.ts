@@ -7,7 +7,7 @@ import { TrackingIssueContentReader } from "./tracking-issue-content-reader.ts";
 
 const PID = "org:fake/1";
 const content = (id: string, kind: Content["kind"], text: string, createdAt: string | null = null): Content => ({
-  id, kind, ghId: kind === "comment" ? id.slice(8) : null, author: null, text, hash: contentHash(text), ghCreatedAt: createdAt, ghUpdatedAt: "2026-11-20T10:00:00Z",
+  id, kind, ghId: kind === "comment" ? id.slice(8) : null, author: null, text, hash: contentHash(text), ghCreatedAt: createdAt, ghUpdatedAt: "2026-11-20T10:00:00Z", mentions: [],
 });
 const issue = (over: Partial<StoredIssue> = {}): StoredIssue => ({
   id: "A", projectId: PID, ghUpdatedAt: "2026-11-20T10:00:00Z", closed: false, contentsLoaded: true, repo: "o/r", number: 1, url: "u", assignees: [], ...over,

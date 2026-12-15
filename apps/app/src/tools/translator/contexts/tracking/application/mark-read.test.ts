@@ -43,9 +43,9 @@ describe("read state use cases + handler", () => {
 
   it("AC-A17: TranslationReady → chưa đọc; lần hai đổi lastTranslatedAt; issue lạ không ném", () => {
     handler.handle(ready("A", T1));
-    expect(repo.getReadState(V1, "A")).toEqual({ unreadSince: T1, lastTranslatedAt: T1 });
+    expect(repo.getReadState(V1, "A")).toEqual({ unreadSince: T1, lastTranslatedAt: T1, assignedAt: null });
     handler.handle(ready("A", T2, "requested"));
-    expect(repo.getReadState(V1, "A")).toEqual({ unreadSince: T2, lastTranslatedAt: T2 });
+    expect(repo.getReadState(V1, "A")).toEqual({ unreadSince: T2, lastTranslatedAt: T2, assignedAt: null });
     expect(() => handler.handle(ready("khong-co", T1))).not.toThrow();
     expect(repo.listUnread(V1).map((u) => u.issue.id)).toEqual(["A"]);
   });
@@ -57,7 +57,7 @@ describe("read state use cases + handler", () => {
       repo.saveIssue(issue("B"));
       bus.publish([ready("khong-co", T1), ready("B", T1)]);
     });
-    expect(repo.getReadState(V1, "B")).toEqual({ unreadSince: T1, lastTranslatedAt: T1 });
+    expect(repo.getReadState(V1, "B")).toEqual({ unreadSince: T1, lastTranslatedAt: T1, assignedAt: null });
     expect(repo.getReadState(V1, "khong-co")).toBeUndefined();
   });
 
@@ -70,7 +70,7 @@ describe("read state use cases + handler", () => {
     expect(count("issue_read_mark")).toBe(marksBefore);
     expect(count("viewer_read_start")).toBe(0);
     expect(db.raw.prepare("SELECT unread_since FROM issue WHERE id = 'A'").get()).toEqual({ unread_since: null });
-    for (const v of [V1, V2]) expect(repo.getReadState(v, "A")).toEqual({ unreadSince: T2, lastTranslatedAt: T2 });
+    for (const v of [V1, V2]) expect(repo.getReadState(v, "A")).toEqual({ unreadSince: T2, lastTranslatedAt: T2, assignedAt: null });
     expect(new MarkIssueRead(deps()).run(V1, "A", T2, ALL)).toEqual({ kind: "ok", unread: false });
     expect(repo.getReadState(V1, "A")?.unreadSince).toBeNull();
     expect(repo.getReadState(V2, "A")?.unreadSince).toBe(T2);
@@ -102,8 +102,8 @@ describe("read state use cases + handler", () => {
   it("upTo = null với lastTranslatedAt = null thì đã đọc (đánh dấu chưa đọc tay), chỉ dấu của người gọi", () => {
     clock.set(T1);
     expect(new MarkIssueUnread(deps()).run(V1, "A", ALL)).toEqual({ kind: "ok", unread: true });
-    expect(repo.getReadState(V1, "A")).toEqual({ unreadSince: T1, lastTranslatedAt: null });
-    expect(repo.getReadState(V2, "A")).toEqual({ unreadSince: null, lastTranslatedAt: null });
+    expect(repo.getReadState(V1, "A")).toEqual({ unreadSince: T1, lastTranslatedAt: null, assignedAt: null });
+    expect(repo.getReadState(V2, "A")).toEqual({ unreadSince: null, lastTranslatedAt: null, assignedAt: null });
     expect(new MarkIssueRead(deps()).run(V1, "A", null, ALL)).toEqual({ kind: "ok", unread: false });
   });
 
@@ -137,8 +137,8 @@ describe("read state use cases + handler", () => {
     expect(new MarkIssueRead(deps()).run(V1, "A", T1, only2)).toEqual({ kind: "issue_not_found" });
     expect(new MarkIssueUnread(deps()).run(V1, "A", only2)).toEqual({ kind: "issue_not_found" });
     expect(new MarkAllRead(deps()).run(V1, T1, only2)).toEqual({ marked: 1 });
-    expect(repo.getReadMark(V1, "A")).toEqual({ readUpTo: null, unreadSince: null });
-    expect(repo.getReadMark(V1, "Y")).toEqual({ readUpTo: T1, unreadSince: null });
+    expect(repo.getReadMark(V1, "A")).toEqual({ readUpTo: null, unreadSince: null, assignedAt: null });
+    expect(repo.getReadMark(V1, "Y")).toEqual({ readUpTo: T1, unreadSince: null, assignedAt: null });
     expect(repo.listUnread(V1).map((u) => u.issue.id)).toEqual(["A"]);
   });
 });

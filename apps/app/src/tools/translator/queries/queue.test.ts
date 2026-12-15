@@ -13,7 +13,7 @@ const issue = (id: string, number: number) => ({
   id, projectId: "p", ghUpdatedAt: T("03:00"), closed: false, contentsLoaded: true, repo: "acme/web", number, url: `https://x/${id}`, assignees: [],
 });
 const title = (issueId: string, text: string): Content => ({
-  id: `title:${issueId}`, kind: "title", ghId: null, author: null, text, hash: contentHash(text), ghCreatedAt: null, ghUpdatedAt: T("03:00"),
+  id: `title:${issueId}`, kind: "title", ghId: null, author: null, text, hash: contentHash(text), ghCreatedAt: null, ghUpdatedAt: T("03:00"), mentions: [],
 });
 
 let tracking: SqliteTrackingRepository;

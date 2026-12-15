@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { contentHash, type Content } from "../contexts/tracking/domain/content.ts";
+import { contentHash, mentionsOf, type Content } from "../contexts/tracking/domain/content.ts";
 import { SqliteTrackingRepository } from "../contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
 import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
@@ -20,7 +20,7 @@ const at = (min: number) => new Date(Date.parse(T) + min * 60_000).toISOString()
 const issue = (id: string, over = {}) => ({
   id, projectId: "p", ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 12, url: `https://ghes.example/${id}`, assignees: [], ...over,
 });
-const title = (id: string, text: string): Content => ({ id: `title:${id}`, kind: "title", ghId: null, author: null, text, hash: contentHash(text), ghCreatedAt: null, ghUpdatedAt: T });
+const title = (id: string, text: string): Content => ({ id: `title:${id}`, kind: "title", ghId: null, author: null, text, hash: contentHash(text), ghCreatedAt: null, ghUpdatedAt: T, mentions: [] });
 
 let tracking: SqliteTrackingRepository;
 let jobs: SqliteTranslationJobRepository;
@@ -67,7 +67,7 @@ describe("UnreadQuery (006b)", () => {
 
   it("at = unreadSince khi đánh dấu chưa đọc tay (chưa từng có bản dịch mới)", () => {
     tracking.saveIssue(issue("A"));
-    tracking.saveReadMark(V, "A", { readUpTo: null, unreadSince: at(5) });
+    tracking.saveReadMark(V, "A", { readUpTo: null, unreadSince: at(5), assignedAt: null });
     expect(unread.get({ viewer: V, scope: ALL }).items[0]?.at).toBe(at(5));
   });
 
@@ -77,7 +77,7 @@ describe("UnreadQuery (006b)", () => {
     unread.get({ viewer: V, scope: ALL });
     unread.get({ viewer: V, scope: ALL });
     expect(tracking.listUnread(V)).toHaveLength(1);
-    expect(tracking.getReadMark(V, "A")).toEqual({ readUpTo: null, unreadSince: null });
+    expect(tracking.getReadMark(V, "A")).toEqual({ readUpTo: null, unreadSince: null, assignedAt: null });
   });
 });
 
@@ -145,7 +145,7 @@ describe("103 AC-5 Read model theo người và phạm vi", () => {
     expect(unread.get({ viewer: M, scope: M_SCOPE }).count).toBe(1);
     const asOf = unread.get({ viewer: M, scope: M_SCOPE }).asOf;
     expect(new MarkAllRead(deps).run(M, asOf, M_SCOPE)).toEqual({ marked: 1 });
-    expect(tracking.getReadMark(M, "I_A")).toEqual({ readUpTo: null, unreadSince: null });
+    expect(tracking.getReadMark(M, "I_A")).toEqual({ readUpTo: null, unreadSince: null, assignedAt: null });
     expect(tracking.getReadMark(M, "I_B").readUpTo).not.toBeNull();
     expect(unread.get({ viewer: M, scope: M_SCOPE }).count).toBe(0);
     expect(unread.get({ viewer: A, scope: ALL }).count).toBe(3);
@@ -203,5 +203,102 @@ describe("006b AC-A5 với read state theo người (103): đọc rồi dịch l
     expect(third.unread).toBe(true);
     expect(new MarkIssueRead(deps).run(V, "B", third.lastTranslatedAt, ALL)).toEqual({ kind: "ok", unread: false });
     expect(unread.get({ viewer: V, scope: ALL }).count).toBe(0);
+  });
+});
+
+describe("105 AC-10 chuông và Đánh dấu tất cả lọc theo liên quan", () => {
+  const P1 = "org:fake/1";
+  const P2 = "org:fake/2";
+  const comment = (issueId: string, n: number, author: string, text: string, min: number): Content => ({
+    id: `comment:${issueId}${n}`, kind: "comment", ghId: `${issueId}${n}`, author, text, hash: contentHash(text), ghCreatedAt: at(min), ghUpdatedAt: at(min), mentions: mentionsOf("comment", text),
+  });
+  const ids = (v: { items: readonly { id: string }[] }) => v.items.map((i) => i.id).sort();
+  beforeEach(() => {
+    tracking.ensureProject({ id: P1, owner: "fake", ownerType: "org", number: 1 });
+    tracking.ensureProject({ id: P2, owner: "fake", ownerType: "org", number: 2 });
+    const seed = (id: string, min: number, over: object, contents: Content[] = []) => {
+      tracking.saveIssue(issue(id, { projectId: P1, ...over }));
+      tracking.saveProjectIssue({ projectId: P1, issueId: id, closed: false, onBoard: true });
+      tracking.upsertContents(id, [title(id, `title ${id}`), ...contents]);
+      tracking.setLastTranslatedAt(id, at(min));
+    };
+    seed("I_A", 1, { assignees: ["Fake-User"] });
+    seed("I_B", 2, {});
+    seed("I_C", 3, {}, [comment("I_C", 1, "dn", "@fake-user 確認お願いします", 3)]);
+    seed("I_D", 4, {}, [comment("I_D", 1, "fake-user", "対応します。", 4)]);
+    seed("I_E", 5, {}, [comment("I_E", 1, "tanaka", "`@fake-user` を参照", 5)]);
+  });
+
+  it("relevantTo null → như 104 (5); relevantTo → chỉ I_A, I_C, I_D; asOf = max(giờ, unreadAt)", () => {
+    expect(unread.get({ viewer: V, scope: ALL }).count).toBe(5);
+    expect(unread.get({ viewer: V, scope: ALL, relevantTo: null }).count).toBe(5);
+    const view = unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" });
+    expect(view.count).toBe(3);
+    expect(view.items.map((i) => i.id)).toEqual(["I_D", "I_C", "I_A"]);
+    expect(view.asOf).toBe("2026-12-01T09:00:00.000Z");
+    // Đồng hồ lùi: asOf = unreadAt mới nhất của các issue đang đếm (I_D), không phải I_E (không đếm).
+    clock.set(at(0));
+    expect(unread.get({ viewer: V, scope: ALL, relevantTo: "Fake-User" }).asOf).toBe(at(4));
+    // assignedAt muộn hơn giờ Clock cũng đẩy asOf.
+    tracking.saveReadMark(V, "I_A", { readUpTo: null, unreadSince: null, assignedAt: at(9) });
+    const after = unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" });
+    expect(after.asOf).toBe(at(9));
+    expect(after.items[0]).toMatchObject({ id: "I_A", at: at(9) });
+  });
+
+  it("tập quan sát thắng issue.assignees; vắng tập thì dùng issue.assignees", () => {
+    tracking.saveAssigneeSet("I_A", { logins: ["dn-github"], total: 1 }, T);
+    expect(ids(unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" }))).toEqual(["I_C", "I_D"]);
+    tracking.saveAssigneeSet("I_B", { logins: ["FAKE-USER"], total: 1 }, T);
+    expect(ids(unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" }))).toEqual(["I_B", "I_C", "I_D"]);
+  });
+
+  it("MarkAllRead(relevantTo) chỉ đánh dấu issue liên quan; relevantTo null như 103", () => {
+    const markAll = new MarkAllRead({ repository: tracking, unitOfWork: new SqliteUnitOfWork(db) });
+    const { asOf } = unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" });
+    expect(markAll.run(V, asOf, ALL, "fake-user")).toEqual({ marked: 3 });
+    expect(tracking.listUnread(V).map((u) => u.issue.id).sort()).toEqual(["I_B", "I_E"]);
+    expect(unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" }).count).toBe(0);
+    expect(markAll.run(V, asOf, ALL)).toEqual({ marked: 2 });
+  });
+
+  it("phạm vi only: issue liên quan ngoài phạm vi không đếm, không đánh dấu", () => {
+    const only2 = { kind: "only" as const, projectIds: new Set([P2]) };
+    tracking.saveProjectIssue({ projectId: P2, issueId: "I_C", closed: false, onBoard: true });
+    tracking.saveProjectIssue({ projectId: P2, issueId: "I_B", closed: false, onBoard: true });
+    expect(ids(unread.get({ viewer: V, scope: only2, relevantTo: "fake-user" }))).toEqual(["I_C"]);
+    const markAll = new MarkAllRead({ repository: tracking, unitOfWork: new SqliteUnitOfWork(db) });
+    expect(markAll.run(V, "2026-12-01T09:00:00.000Z", only2, "fake-user")).toEqual({ marked: 1 });
+    expect(tracking.listUnread(V).map((u) => u.issue.id).sort()).toEqual(["I_A", "I_B", "I_D", "I_E"]);
+  });
+
+  it("AC-14 bản dịch chỉ gồm comment của chính tôi: issue đã đọc, không liên quan → liên quan (commented) và chưa đọc", () => {
+    tracking.saveReadMark(V, "I_B", { readUpTo: at(2), unreadSince: null, assignedAt: null });
+    expect(ids(unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" }))).not.toContain("I_B");
+    tracking.upsertContents("I_B", [title("I_B", "title I_B"), comment("I_B", 1, "Fake-User", "確認しました。", 6)]);
+    tracking.setLastTranslatedAt("I_B", at(6));
+    const view = unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" });
+    expect(ids(view)).toEqual(["I_A", "I_B", "I_C", "I_D"]);
+    expect(view.items[0]).toMatchObject({ id: "I_B", at: at(6) });
+  });
+
+  it("lọc liên quan chỉ đọc siêu dữ liệu content (listRelevanceContents), không đọc text", () => {
+    const calls: string[] = [];
+    const spy = new Proxy(tracking, {
+      get(target, prop, recv) {
+        const v = Reflect.get(target, prop, recv);
+        if (typeof v !== "function") return v;
+        return (...args: unknown[]) => {
+          calls.push(String(prop));
+          return v.apply(target, args);
+        };
+      },
+    });
+    const q = new UnreadQuery({ tracking: spy, jobs, unitOfWork: new SqliteUnitOfWork(db), clock });
+    q.get({ viewer: V, scope: ALL, relevantTo: "fake-user" }, 0);
+    expect(calls).toContain("listRelevanceContents");
+    expect(calls.filter((c) => c === "listContents" || c === "listTitles")).toEqual(["listTitles"]);
+    const rel = tracking.listRelevanceContents(["I_C"]).get("I_C") ?? [];
+    expect(rel.every((c) => !("text" in c))).toBe(true);
   });
 });

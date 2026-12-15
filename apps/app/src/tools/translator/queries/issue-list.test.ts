@@ -36,7 +36,7 @@ const addIssue = (id: string, o: { loaded?: boolean; updatedAt?: string; closed?
   });
 };
 const onBoard = (project: string, issue: string, on = true) => tracking.saveProjectIssue({ projectId: project, issueId: issue, closed: false, onBoard: on });
-const title = (id: string, text: string): Content => ({ id: `title:${id}`, kind: "title", ghId: null, author: null, text, hash: contentHash(text), ghCreatedAt: null, ghUpdatedAt: T });
+const title = (id: string, text: string): Content => ({ id: `title:${id}`, kind: "title", ghId: null, author: null, text, hash: contentHash(text), ghCreatedAt: null, ghUpdatedAt: T, mentions: [] });
 const setTitle = (id: string, text: string) => tracking.upsertContents(id, [title(id, text)]);
 const translate = (id: string, text: string, sourceText: string) => {
   jobs.enqueue({ projectId: P1, issueId: id, contentIds: [`title:${id}`], reason: "new_issue", occurredAt: T });

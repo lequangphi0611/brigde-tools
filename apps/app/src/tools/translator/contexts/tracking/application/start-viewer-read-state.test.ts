@@ -42,7 +42,7 @@ describe("103 AC-4 StartViewerReadState: mốc đọc của tài khoản mới",
     expect(repo.getReadState("user:2", "I")?.unreadSince).toBeNull();
     expect(repo.getReadState("user:1", "I")?.unreadSince).toBe(T1); // người không có mốc vẫn thấy chưa đọc
     uow.run(() => bus.publish([ready(T3)]));
-    expect(repo.getReadState("user:2", "I")).toEqual({ unreadSince: T3, lastTranslatedAt: T3 });
+    expect(repo.getReadState("user:2", "I")).toEqual({ unreadSince: T3, lastTranslatedAt: T3, assignedAt: null });
   });
 
   it("idempotent: gọi hai lần cùng người không đổi mốc đã có", () => {

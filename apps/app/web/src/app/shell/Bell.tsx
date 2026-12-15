@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { bellCountLabel, bellDescription } from "../../shared/lib/bell-count-label.ts";
+import { bellCountLabel, bellDescription, bellEmptyText } from "../../shared/lib/bell-count-label.ts";
 import { formatTime } from "../../shared/lib/format-time.ts";
 import type { BellData, BellEntry, BellStatusLine, ToolBell } from "../../shared/router/tool-definition.ts";
 import { Button } from "../../shared/ui/Button.tsx";
@@ -103,7 +103,7 @@ function PanelBody({ data, refreshError, bell, onNavigate, onMarkedAll }: PanelB
       ) : null}
       {data.count === 0 ? (
         <div className={styles.empty}>
-          <p className="t-body-strong" data-testid="bell-empty">Không có issue chưa đọc.</p>
+          <p className="t-body-strong" data-testid="bell-empty">{bellEmptyText(data)}</p>
           <p className={`${styles.muted} t-meta`}>Issue có bản dịch mới sẽ hiện ở đây.</p>
         </div>
       ) : (

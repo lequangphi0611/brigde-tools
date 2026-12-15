@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { githubLoginSaveError, githubStatusView, recheckLogin, type GitHubLoginView } from "./account-github-logic.ts";
+import { githubLoginCopy } from "./account-github-copy.ts";
 
 const at = new Date(2026, 11, 1, 10, 5).toISOString();
 const view = (patch: Partial<GitHubLoginView>): GitHubLoginView => ({ login: "dong-nghiep", source: "username", status: { state: "not_found", checkedAt: at }, ...patch });
@@ -24,5 +25,12 @@ describe("104 AC-9 mục GitHub login: logic thuần", () => {
     expect(githubLoginSaveError("invalid_github_login")).toMatchObject({ kind: "syntax" });
     expect(githubLoginSaveError("invalid_input")).toEqual({ kind: "app", error: { message: "Dữ liệu gửi lên không hợp lệ.", hint: "Tải lại trang rồi thử lại." } });
     expect(githubLoginSaveError("network")).toMatchObject({ kind: "app", error: { message: "Không kết nối được app." } });
+  });
+});
+
+describe("105 AC-13 copy /account", () => {
+  it("intro2 nói chuông lọc khi đã khớp (thay câu 104 \"chưa lọc\")", () => {
+    expect(githubLoginCopy.intro2).toBe("Khi đã khớp, chuông chỉ báo issue liên quan tới bạn: đang assign cho bạn, có @bạn, hoặc bạn đã comment.");
+    expect(githubLoginCopy.intro2).not.toMatch(/chưa lọc/);
   });
 });

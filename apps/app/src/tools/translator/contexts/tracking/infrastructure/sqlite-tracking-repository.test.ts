@@ -34,7 +34,7 @@ const content = (id: string, text: string, kind: Content["kind"] = "comment"): C
   text,
   hash: contentHash(text),
   ghCreatedAt: kind === "comment" ? "2026-11-20T09:00:00Z" : null,
-  ghUpdatedAt: "2026-11-20T10:00:00Z",
+  ghUpdatedAt: "2026-11-20T10:00:00Z", mentions: [],
 });
 
 describe("migration 0003 + SqliteTrackingRepository", () => {
@@ -193,31 +193,31 @@ describe("migration 0008 + read state (006b)", () => {
     expect(runMigrations(old, loadMigrations())).toContain(8);
     const upgraded = new SqliteTrackingRepository(old);
     expect(upgraded.listUnread("user:1")).toEqual([]);
-    for (const id of ["A", "B", "C"]) expect(upgraded.getReadState("user:1", id)).toEqual({ unreadSince: null, lastTranslatedAt: null });
+    for (const id of ["A", "B", "C"]) expect(upgraded.getReadState("user:1", id)).toEqual({ unreadSince: null, lastTranslatedAt: null, assignedAt: null });
   });
 
   it("103: lastTranslatedAt chung, dấu đọc + mốc đọc theo người xem; saveIssue không ghi đè lastTranslatedAt", () => {
     repo.saveIssue(issue({ id: "A", contentsLoaded: true, repo: "o/r", number: 1 }));
     expect(repo.getLastTranslatedAt("A")).toBeNull();
     expect(repo.getLastTranslatedAt("zzz")).toBeUndefined();
-    expect(repo.getReadState("user:1", "A")).toEqual({ unreadSince: null, lastTranslatedAt: null });
+    expect(repo.getReadState("user:1", "A")).toEqual({ unreadSince: null, lastTranslatedAt: null, assignedAt: null });
     expect(repo.getReadState("user:1", "zzz")).toBeUndefined();
     repo.setLastTranslatedAt("A", T1);
     repo.setLastTranslatedAt("zzz", T1); // không ném, không tạo hàng
     repo.saveIssue(issue({ id: "A", ghUpdatedAt: "2026-11-21T10:00:00Z", contentsLoaded: true, repo: "o/r", number: 1 }));
     expect(repo.getLastTranslatedAt("A")).toBe(T1);
-    expect(repo.getReadState("user:1", "A")).toEqual({ unreadSince: T1, lastTranslatedAt: T1 });
-    expect(repo.listReadStates("user:1", ["A", "zzz"])).toEqual(new Map([["A", { unreadSince: T1, lastTranslatedAt: T1 }]]));
+    expect(repo.getReadState("user:1", "A")).toEqual({ unreadSince: T1, lastTranslatedAt: T1, assignedAt: null });
+    expect(repo.listReadStates("user:1", ["A", "zzz"])).toEqual(new Map([["A", { unreadSince: T1, lastTranslatedAt: T1, assignedAt: null }]]));
     expect(repo.listReadStates("user:1", [])).toEqual(new Map());
 
-    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: null, unreadSince: null });
-    repo.saveReadMark("user:1", "A", { readUpTo: T1, unreadSince: null });
-    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: T1, unreadSince: null });
+    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: null, unreadSince: null, assignedAt: null });
+    repo.saveReadMark("user:1", "A", { readUpTo: T1, unreadSince: null, assignedAt: null });
+    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: T1, unreadSince: null, assignedAt: null });
     expect(repo.getReadState("user:1", "A")?.unreadSince).toBeNull();
     expect(repo.getReadState("user:2", "A")?.unreadSince).toBe(T1);
-    repo.saveReadMark("user:1", "A", { readUpTo: T1, unreadSince: T2 });
-    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: T1, unreadSince: T2 });
-    expect(() => repo.saveReadMark("user:1", "zzz", { readUpTo: null, unreadSince: T1 })).toThrow();
+    repo.saveReadMark("user:1", "A", { readUpTo: T1, unreadSince: T2, assignedAt: null });
+    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: T1, unreadSince: T2, assignedAt: null });
+    expect(() => repo.saveReadMark("user:1", "zzz", { readUpTo: null, unreadSince: T1, assignedAt: null })).toThrow();
 
     expect(repo.getReadStart("user:2")).toBeNull();
     expect(repo.startReadIfAbsent("user:2", T2)).toBe(true);
@@ -231,11 +231,11 @@ describe("migration 0008 + read state (006b)", () => {
     for (const id of ["A", "B", "C", "D"]) repo.saveIssue(issue({ id, contentsLoaded: true, repo: "o/r", number: 1 }));
     repo.setLastTranslatedAt("A", T1);
     repo.setLastTranslatedAt("B", T3);
-    repo.saveReadMark("user:1", "C", { readUpTo: null, unreadSince: T2 });
+    repo.saveReadMark("user:1", "C", { readUpTo: null, unreadSince: T2, assignedAt: null });
     repo.setLastTranslatedAt("D", T2);
-    repo.saveReadMark("user:1", "D", { readUpTo: T2, unreadSince: null });
+    repo.saveReadMark("user:1", "D", { readUpTo: T2, unreadSince: null, assignedAt: null });
     expect(repo.listUnread("user:1").map((r) => r.issue.id)).toEqual(["B", "C", "A"]);
-    expect(repo.listUnread("user:1")[0]?.readState).toEqual({ unreadSince: T3, lastTranslatedAt: T3 });
+    expect(repo.listUnread("user:1")[0]?.readState).toEqual({ unreadSince: T3, lastTranslatedAt: T3, assignedAt: null });
     expect(repo.listUnread("user:2").map((r) => r.issue.id)).toEqual(["B", "D", "A"]);
     repo.startReadIfAbsent("user:3", T2);
     expect(repo.listUnread("user:3").map((r) => r.issue.id)).toEqual(["B"]);
@@ -402,5 +402,53 @@ describe("048 AC-2 viewing_project", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("105 SqliteTrackingRepository: tập assignee, dấu vừa được assign, siêu dữ liệu content", () => {
+  const A1 = "2026-12-01T03:00:00.000Z";
+  const A2 = "2026-12-01T04:00:00.000Z";
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+    for (const id of ["A", "B"]) repo.saveIssue(issue({ id, contentsLoaded: true, repo: "o/r", number: 1 }));
+  });
+
+  it("saveAssigneeSet / getAssigneeSets: vắng hàng = chưa quan sát; ghi đè; cần issue có thật; không đụng issue.assignees", () => {
+    expect(repo.getAssigneeSets(["A", "B"])).toEqual(new Map());
+    repo.saveAssigneeSet("A", { logins: ["Fake-User"], total: 1 }, A1);
+    repo.saveAssigneeSet("A", { logins: ["Fake-User", "dn-github"], total: 2 }, A2);
+    expect(repo.getAssigneeSets(["A", "B"])).toEqual(new Map([["A", { logins: ["Fake-User", "dn-github"], total: 2 }]]));
+    expect(db.raw.prepare("SELECT observed_at FROM issue_assignee_set").get()).toEqual({ observed_at: A2 });
+    expect(repo.getIssue("A")?.assignees).toBeNull();
+    expect(() => repo.saveAssigneeSet("KHONG_CO", { logins: [], total: 0 }, A1)).toThrow();
+  });
+
+  it("dấu đọc gồm assignedAt; listUnread có ứng viên chỉ có assignedAt (issue chưa từng dịch), unreadAt = assignedAt", () => {
+    repo.saveReadMark("user:1", "A", { readUpTo: null, unreadSince: null, assignedAt: A2 });
+    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: null, unreadSince: null, assignedAt: A2 });
+    expect(repo.getReadState("user:1", "A")).toEqual({ unreadSince: A2, lastTranslatedAt: null, assignedAt: A2 });
+    expect(repo.listUnread("user:1").map((u) => u.issue.id)).toEqual(["A"]);
+    expect(repo.listUnread("user:2")).toEqual([]);
+    repo.setLastTranslatedAt("B", A1);
+    expect(repo.listUnread("user:1").map((u) => u.issue.id)).toEqual(["A", "B"]);
+  });
+
+  it("listRelevanceContents chỉ đọc siêu dữ liệu (không text); content chưa lập chỉ mục coi như không mention; toContent tính bù", () => {
+    db.raw
+      .prepare("INSERT INTO content (id, issue_id, kind, gh_id, author, text, hash, gh_created_at, gh_updated_at) VALUES ('comment:x', 'B', 'comment', 'x', 'Fake-User', '@dn-github', 'h', ?, ?)")
+      .run(A1, A1);
+    const got = repo.listRelevanceContents(["A", "B"]);
+    expect([...got.keys()]).toEqual(["B"]);
+    expect(got.get("B")).toEqual([{ kind: "comment", author: "Fake-User", mentions: [], ghCreatedAt: A1, ghUpdatedAt: A1 }]);
+    expect(Object.keys(got.get("B")![0]!)).not.toContain("text");
+    expect(repo.listContents("B")[0]?.mentions).toEqual(["dn-github"]);
+    expect(repo.listContentsWithoutMentions(10)).toEqual([{ id: "comment:x", kind: "comment", text: "@dn-github" }]);
+    repo.setContentMentions("comment:x", ["dn-github"]);
+    expect(repo.listContentsWithoutMentions(10)).toEqual([]);
+    expect(repo.listRelevanceContents(["B"]).get("B")?.[0]?.mentions).toEqual(["dn-github"]);
   });
 });

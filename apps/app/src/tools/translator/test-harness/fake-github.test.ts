@@ -28,15 +28,29 @@ describe("FakeGitHub (harness)", () => {
     fake.seedIssues([bare]);
     const details = await fake.fetchIssueDetails(["I_x"]);
     expect(details.issues[0]?.comments).toEqual([]);
-    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: "Status" });
+    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: "Status", assignees: false });
     expect(scan.issues.map((i) => i.nodeId)).toEqual(["I_x"]);
     expect(scan.statusField).toBe("missing");
+  });
+
+  it("105 AC-5: seedIssues lại cùng updatedAt chỉ đổi tập assignee; assignees true trả { logins, total } (logins tối đa 20)", async () => {
+    const fake = new FakeGitHub();
+    const P = { owner: "o", ownerType: "org" as const, number: 1 };
+    fake.seedIssues([issue("I_x", { assignees: [] })]);
+    expect((await fake.scanProject(P, { statusField: null, assignees: true })).issues[0]?.assignees).toEqual({ logins: [], total: 0 });
+    fake.seedIssues([issue("I_x", { assignees: ["Fake-User"] })]);
+    const scan = await fake.scanProject(P, { statusField: null, assignees: true });
+    expect(scan.issues[0]).toMatchObject({ updatedAt: "2026-11-01T00:00:00Z", assignees: { logins: ["Fake-User"], total: 1 } });
+    const many = Array.from({ length: 21 }, (_, i) => `u${i}`);
+    fake.seedIssues([issue("I_x", { assignees: many })]);
+    expect((await fake.scanProject(P, { statusField: null, assignees: true })).issues[0]?.assignees).toEqual({ logins: many.slice(0, 20), total: 21 });
+    expect((await fake.scanProject(P, { statusField: null, assignees: false })).issues[0]?.assignees).toBeNull();
   });
 
   it("pages theo cỡ trang 100", async () => {
     const fake = new FakeGitHub();
     fake.seedIssues(Array.from({ length: 250 }, (_, i) => issue(`I_${i}`)));
-    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null });
+    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false });
     expect(SCAN_PAGE_SIZE).toBe(100);
     expect(scan.issues).toHaveLength(250);
     expect(scan.pages).toBe(3);
@@ -46,7 +60,7 @@ describe("FakeGitHub (harness)", () => {
     const fake = new FakeGitHub();
     fake.seedIssues([issue("I_x")]);
     fake.reset();
-    expect((await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null })).issues).toEqual([]);
+    expect((await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false })).issues).toEqual([]);
   });
 
   it("seedIssues nhận state/status từng issue; mặc định OPEN và không status", async () => {
@@ -55,7 +69,7 @@ describe("FakeGitHub (harness)", () => {
     const { comments: _d, ...b } = issue("I_b");
     fake.seedIssues([a, { ...b, state: "CLOSED", status: "Done" }]);
     fake.fixture = { ...fake.fixture, statusField: { name: "Status", kind: "single_select", options: [{ name: "Done", optionId: "o1" }] } };
-    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: "Status" });
+    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: "Status", assignees: false });
     expect(scan.issues.map((i) => [i.nodeId, i.state, i.status?.name ?? null])).toEqual([
       ["I_a", "OPEN", null],
       ["I_b", "CLOSED", "Done"],
@@ -67,7 +81,7 @@ describe("FakeGitHub (harness)", () => {
     const { comments: _c, ...a } = issue("I_a", { number: 1 });
     const { comments: _d, ...x } = issue("I_x", { number: 30 });
     fake.seedIssues([a, { ...x, onBoard: false }]);
-    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null });
+    const scan = await fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false });
     expect(scan.issues.map((i) => i.nodeId)).toEqual(["I_a"]);
     expect((await fake.fetchIssueByNumber({ repo: "acme/web", number: 30 }))?.nodeId).toBe("I_x");
     expect((await fake.fetchIssueDetails(["I_x"])).issues).toHaveLength(1);
@@ -78,7 +92,7 @@ describe("FakeGitHub (harness)", () => {
     fake.seedIssues([]);
     fake.failNext(2, "not_authenticated");
     await expect(fake.fetchIssueByNumber({ repo: "a/b", number: 1 })).rejects.toMatchObject({ name: "GitHubFailure", reason: "not_authenticated" });
-    await expect(fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null })).rejects.toBeInstanceOf(GitHubFailure);
+    await expect(fake.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false })).rejects.toBeInstanceOf(GitHubFailure);
     await expect(fake.fetchIssueByNumber({ repo: "a/b", number: 1 })).resolves.toBeNull();
   });
 
@@ -110,9 +124,9 @@ describe("FakeGitHub nhiều board (013a AC-16)", () => {
     const fake = new FakeGitHub();
     fake.seedIssues([bare("I_a", 1)]);
     fake.seedBoard(P2, { title: "Bảng thứ hai", issues: [bare("I_b", 2)] });
-    const s1 = await fake.scanProject(P1, { statusField: null });
-    const s2 = await fake.scanProject(P2, { statusField: null });
-    const s3 = await fake.scanProject(P3, { statusField: null });
+    const s1 = await fake.scanProject(P1, { statusField: null, assignees: false });
+    const s2 = await fake.scanProject(P2, { statusField: null, assignees: false });
+    const s3 = await fake.scanProject(P3, { statusField: null, assignees: false });
     expect([s1.title, s1.issues.map((i) => i.nodeId)]).toEqual(["Fake Project", ["I_a"]]);
     expect([s2.title, s2.issues.map((i) => i.nodeId)]).toEqual(["Bảng thứ hai", ["I_b"]]);
     expect([s3.title, s3.issues]).toEqual([null, []]);
@@ -121,9 +135,9 @@ describe("FakeGitHub nhiều board (013a AC-16)", () => {
   it("seedBoard cho fake/1 ghi vào board mặc định với tên của nó", async () => {
     const fake = new FakeGitHub();
     fake.seedBoard(P1, { title: "Tên khác", issues: [bare("I_a", 1)] });
-    expect((await fake.scanProject(P1, { statusField: null })).title).toBe("Tên khác");
+    expect((await fake.scanProject(P1, { statusField: null, assignees: false })).title).toBe("Tên khác");
     fake.seedIssues([]);
-    expect((await fake.scanProject(P1, { statusField: null })).title).toBe("Fake Project");
+    expect((await fake.scanProject(P1, { statusField: null, assignees: false })).title).toBe("Fake Project");
   });
 
   it("statusOptions đặt field Status, bỏ qua thì giữ field cũ của project đó; Status riêng từng board", async () => {
@@ -131,10 +145,10 @@ describe("FakeGitHub nhiều board (013a AC-16)", () => {
     fake.seedBoard(P2, { title: "B", issues: [], statusOptions: ["Doing", "Done"] });
     fake.seedBoard(P2, { title: "B", issues: [{ ...bare("I_a", 1), status: "Done" }] });
     fake.seedBoard(P1, { title: "A", issues: [{ ...bare("I_a", 1), status: "Done" }] });
-    const s2 = await fake.scanProject(P2, { statusField: "Status" });
+    const s2 = await fake.scanProject(P2, { statusField: "Status", assignees: false });
     expect(s2.statusField).toBe("found");
     expect(s2.issues[0]?.status?.name).toBe("Done");
-    expect((await fake.scanProject(P1, { statusField: "Status" })).statusField).toBe("missing");
+    expect((await fake.scanProject(P1, { statusField: "Status", assignees: false })).statusField).toBe("missing");
   });
 
   it("fetchIssueDetails và fetchIssueByNumber thấy issue của mọi board; reset xoá board", async () => {
@@ -144,7 +158,7 @@ describe("FakeGitHub nhiều board (013a AC-16)", () => {
     expect((await fake.fetchIssueDetails(["I_a", "I_b"])).issues.map((i) => i.nodeId)).toEqual(["I_a", "I_b"]);
     expect((await fake.fetchIssueByNumber({ repo: "acme/web", number: 2 }))?.nodeId).toBe("I_b");
     fake.reset();
-    expect((await fake.scanProject(P2, { statusField: null })).issues).toEqual([]);
+    expect((await fake.scanProject(P2, { statusField: null, assignees: false })).issues).toEqual([]);
     expect((await fake.fetchIssueDetails(["I_b"])).missing).toEqual(["I_b"]);
   });
 });
@@ -191,15 +205,15 @@ describe("FakeGitHub.findUser (104 AC-5, D-4)", () => {
     const fake = new FakeGitHub();
     fake.failNext(1, "network");
     await expect(fake.findUser("x")).resolves.toBeNull();
-    await expect(fake.scanProject(P, { statusField: null })).rejects.toMatchObject({ name: "GitHubFailure", reason: "network" });
-    await expect(fake.scanProject(P, { statusField: null })).resolves.toMatchObject({ issues: [] });
+    await expect(fake.scanProject(P, { statusField: null, assignees: false })).rejects.toMatchObject({ name: "GitHubFailure", reason: "network" });
+    await expect(fake.scanProject(P, { statusField: null, assignees: false })).resolves.toMatchObject({ issues: [] });
   });
 
   it("failNextUserLookup: ném đúng số lần rồi trở lại; không làm method khác lỗi; userLookups đếm mọi lần gọi", async () => {
     const fake = new FakeGitHub();
     fake.setUsers(["a"]);
     fake.failNextUserLookup(1, "timeout");
-    await expect(fake.scanProject(P, { statusField: null })).resolves.toMatchObject({ issues: [] });
+    await expect(fake.scanProject(P, { statusField: null, assignees: false })).resolves.toMatchObject({ issues: [] });
     const err = await fake.findUser("a").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(GitHubFailure);
     expect(err).toMatchObject({ reason: "timeout" });

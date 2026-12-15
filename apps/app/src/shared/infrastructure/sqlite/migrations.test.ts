@@ -904,3 +904,44 @@ describe("104 AC-6 migration 0031 account-github-login", () => {
     db.close();
   });
 });
+
+describe("105 AC-6 migration 0032 relevant-to-me", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed31() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(31));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 'Status', '[]', 1, 'config')").run();
+    const issue = db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES (?, 'org:fake/1', 't', 0, ?)");
+    issue.run("I1", 0);
+    issue.run("I2", 1);
+    db.raw.prepare("INSERT INTO content (id, issue_id, kind, gh_id, author, text, hash, gh_created_at, gh_updated_at) VALUES ('body:I2', 'I2', 'body', NULL, NULL, '@x', 'h', NULL, 't')").run();
+    db.raw.prepare("INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since) VALUES ('user:1', 'I2', 't', NULL)").run();
+    return db;
+  }
+
+  it("tên file 0032-relevant-to-me; bảng issue_assignee_set rỗng; cột assigned_at và mentions NULL ở hàng cũ", () => {
+    expect(all.find((m) => m.number === 32)?.name).toBe("0032-relevant-to-me");
+    const db = seed31();
+    expect(runMigrations(db, upTo(32))).toEqual([32]);
+    expect(db.schemaVersion()).toBe(32);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_assignee_set").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT viewer_id, issue_id, assigned_at FROM issue_read_mark").all()).toEqual([{ viewer_id: "user:1", issue_id: "I2", assigned_at: null }]);
+    expect(db.raw.prepare("SELECT id, mentions FROM content").all()).toEqual([{ id: "body:I2", mentions: null }]);
+    db.close();
+  });
+
+  it("một hàng mỗi issue; cần issue có thật; logins, total, observed_at bắt buộc", () => {
+    const db = seed31();
+    runMigrations(db, upTo(32));
+    const ins = db.raw.prepare("INSERT INTO issue_assignee_set (issue_id, logins, total, observed_at) VALUES (?, ?, ?, ?)");
+    ins.run("I1", "[]", 0, "t");
+    expect(() => ins.run("I1", "[]", 0, "t")).toThrow();
+    expect(() => ins.run("KHONG_CO", "[]", 0, "t")).toThrow();
+    expect(() => ins.run("I2", null, 0, "t")).toThrow();
+    expect(() => ins.run("I2", "[]", null, "t")).toThrow();
+    expect(() => ins.run("I2", "[]", 0, null)).toThrow();
+    db.close();
+  });
+});

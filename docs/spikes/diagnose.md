@@ -736,6 +736,23 @@ Thủ công, không chặn merge (AC-17). Máy Windows thật chạy bản 104, 
 
 Kết quả: (chưa chạy)
 
+## Kiểm liên quan tới tôi (105)
+
+Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105, admin và ít nhất một member đã "Đã khớp" GitHub login (mục "Kiểm GitHub login (104)"), một đồng nghiệp có quyền assign trên board. Spec: `docs/features/105-relevant-to-me-bell/spec.md`. Kết quả spike 110 (`docs/spikes/ghes-assignee-login.md`) nên có trước. Không dán login, host, tên người, title hay số issue thật vào kết quả; chỉ ghi có/không, số đếm và mã.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| R1 | `bridge-tools.cmd deploy` bản 105 | Deploy OK; log `[storage]` có migration lên 32; nếu DB có comment cũ: một dòng `[tracking] MENTIONS_INDEXED count=<n>` lúc khởi động (lần khởi động sau không còn) |
+| R2 | Người đã khớp mở chuông | Dòng trạng thái "Đang lọc theo `<login>`"; số chuông ≤ số chưa đọc trên Inbox; người chưa khớp: "Chưa khớp GitHub, đang hiện tất cả", số như trước 105 |
+| R3 | Đồng nghiệp assign tôi vào một issue trên board (không comment) | Trong một chu kỳ poll, chuông của tôi có issue đó chưa đọc (không cần tải lại); chuông người kia không đổi; không có job dịch mới cho riêng việc assign |
+| R4 | Bỏ assign tôi (tôi chưa comment, không bị `@`) | Ở chu kỳ sau issue rời chuông của tôi; trên Inbox issue vẫn giữ trạng thái đọc như trước |
+| R5 | Đồng nghiệp comment có `@<login của tôi>` trên một issue khác | Sau khi dịch xong, issue vào chuông của tôi kèm bản dịch; chuông người không liên quan không có |
+| R6 | Bấm "Đánh dấu tất cả đã đọc" trên chuông đã lọc | Chuông hết số; issue không liên quan vẫn còn chấm chưa đọc trên Inbox |
+| R7 | Trong một tuần dùng thật, mỗi ngày ghi: số chuông (liên quan) và số chưa đọc trên Inbox (A6) | Chỉ hai số mỗi ngày |
+| R8 | Tìm trong `logs\app.log` theo login của từng người; so dòng `[poll]` trước/sau 105 | Không dòng nào chứa login; dòng `[poll]` cùng các trường như trước 105 |
+
+Kết quả: (chưa chạy)
+
 ## Kiểm provider dưới Task Scheduler (072)
 
 Kiểm tay trên Windows công ty sau khi deploy bản 072 (AC-18, không chặn merge). Spec: `docs/features/072-provider-aware-diagnose/spec.md`. Không gõ lại key, URL, host, model; chỉ gõ lại các dòng `ai-check …`, `[sched] ai-check …`, `[check] …`.

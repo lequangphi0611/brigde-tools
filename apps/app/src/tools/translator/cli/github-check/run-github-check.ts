@@ -20,7 +20,7 @@ export interface Sink {
 /** Gateway dùng cho github-check: lấy chi tiết kèm số đếm của chính lần gọi đó; 110: quét kèm assignees, tra login (ngoài port). */
 export interface CheckGateway extends GitHubGateway {
   fetchIssueDetailsWithStats(nodeIds: readonly string[]): Promise<{ details: IssueDetails; stats: { detailCalls: number; commentPages: number } }>;
-  scanProjectWithAssignees(project: ProjectRef, options: ScanOptions): Promise<ProjectScanWithAssignees>;
+  scanProjectWithAssignees(project: ProjectRef, options: Pick<ScanOptions, "statusField">): Promise<ProjectScanWithAssignees>;
   lookupUser(login: string): Promise<UserLookupResult>;
 }
 
@@ -340,7 +340,7 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
   if (args.assignProbe) return runAssignProbe(gateway, args, options);
   try {
     const t0 = performance.now();
-    const scan = await gateway.scanProject(args.project, { statusField: args.statusField });
+    const scan = await gateway.scanProject(args.project, { statusField: args.statusField, assignees: false });
     const scanMs = Math.round(performance.now() - t0);
 
     const since = now.getTime() - args.days * 86_400_000;
@@ -398,7 +398,7 @@ async function runRelevance(gateway: CheckGateway, args: Args, now: Date, stdout
   }
 
   try {
-    const scanOpts = { statusField: args.statusField };
+    const scanOpts = { statusField: args.statusField, assignees: false };
     const plain: number[] = [];
     const withA: number[] = [];
     let pages = 0;

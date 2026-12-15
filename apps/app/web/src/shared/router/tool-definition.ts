@@ -48,7 +48,7 @@ export interface BellEntry {
  */
 export interface BellStatusLine {
   readonly state: "matched" | "unmatched";
-  /** Câu đứng trước login (vd. "Đã khớp GitHub: ") hoặc cả câu khi không có login. */
+  /** Câu đứng trước login (vd. "Đang lọc theo ") hoặc cả câu khi không có login. */
   readonly text: string;
   /** Login hiện kèm câu; `null` = không hiện. */
   readonly login: string | null;
@@ -63,6 +63,8 @@ export interface BellData {
   readonly asOf: string;
   /** Tuỳ chọn (104): dòng trạng thái; vắng thì shell không vẽ gì thêm. */
   readonly status?: BellStatusLine;
+  /** Tuỳ chọn (105): câu khi rỗng (`bell-empty`); vắng → "Không có issue chưa đọc." của shell (006b). */
+  readonly emptyText?: string;
 }
 
 /**

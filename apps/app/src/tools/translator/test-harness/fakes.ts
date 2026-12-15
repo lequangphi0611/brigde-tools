@@ -165,6 +165,8 @@ export class FakeGitHub implements GitHubGateway {
           url: item.issue.url,
           title: item.issue.title,
           status: option ? { name: option.name, optionId: option.optionId } : null,
+          // 105: như GitHub `assignees(first: 20) { totalCount nodes { login } }`; không yêu cầu → null.
+          assignees: options.assignees ? { logins: item.issue.assignees.slice(0, 20), total: item.issue.assignees.length } : null,
         });
       }
     }

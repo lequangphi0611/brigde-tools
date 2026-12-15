@@ -444,5 +444,5 @@ describe("hàm thuần", () => {
 
 function stamp(nodeId: string, t: "t1" | "t2" = "t1", state: "OPEN" | "CLOSED" = "OPEN"): ProjectIssueStamp {
   const updatedAt = t === "t1" ? "2026-11-01T00:00:00Z" : "2026-11-02T00:00:00Z";
-  return { nodeId, updatedAt, state, repo: "r/r", number: 1, url: "u", title: "t", status: null };
+  return { nodeId, updatedAt, state, repo: "r/r", number: 1, url: "u", title: "t", status: null, assignees: null };
 }

@@ -3,10 +3,12 @@ import type { UnreadDto, UnreadGitHubDto } from "./api.ts";
 
 /** Câu chuông khi chưa khớp (104, epic; khoá ở e2e). */
 export const BELL_UNMATCHED_TEXT = "Chưa khớp GitHub, đang hiện tất cả";
-/** Câu trung tính khi đã khớp (104 D-7: chưa lọc; 105 đổi thành "Đang lọc theo …"). */
-export const BELL_MATCHED_TEXT = "Đã khớp GitHub: ";
+/** Câu khi đã khớp (105 D-7: chuông lọc theo login; đứng trước login). */
+export const BELL_MATCHED_TEXT = "Đang lọc theo ";
+/** Câu chuông rỗng khi đã khớp (105 D-7); chưa khớp giữ câu của shell (006b). */
+export const BELL_MATCHED_EMPTY_TEXT = "Không có issue liên quan chưa đọc.";
 
-/** Dòng trạng thái GitHub login của chuông (104, D-7): lối sang trang Tài khoản để sửa. */
+/** Dòng trạng thái GitHub login của chuông (104, D-7; 105 câu "Đang lọc theo"): lối sang trang Tài khoản để sửa. */
 export function toBellStatus(github: UnreadGitHubDto): BellStatusLine {
   return github.state === "matched"
     ? { state: "matched", text: BELL_MATCHED_TEXT, login: github.login, link: { to: "/account", label: "Đổi" } }
@@ -29,5 +31,6 @@ export function toBellData(dto: UnreadDto): BellData {
       at: i.at,
     })),
     ...(dto.github !== undefined ? { status: toBellStatus(dto.github) } : {}),
+    ...(dto.github?.state === "matched" ? { emptyText: BELL_MATCHED_EMPTY_TEXT } : {}),
   };
 }

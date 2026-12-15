@@ -11,9 +11,12 @@ import {
   type ProjectIssueStamp,
   type ProjectRef,
   type ProjectScan,
+  type ScanAssignees,
   type ScanOptions,
 } from "../../../../shared/ports/github-gateway.port.ts";
 import { DEFAULT_GH_CLI_CONFIG, runGhCli, type GhCliConfig } from "./gh-cli-runner.ts";
+
+export type { ScanAssignees };
 
 // Adapter `GitHubGateway` qua `gh api graphql` (ADR-0010). Hai pha: quét board (chỉ nodeId + Issue.updatedAt + state
 // + Status), rồi chi tiết theo lô. Owner, số project, cursor, id, tên field luôn là biến GraphQL, không ghép vào query.
@@ -24,10 +27,10 @@ const PAGE_SIZE = 100;
 
 const COMMENT_FIELDS = "id author { login } body createdAt updatedAt";
 
-/** 110: đoạn thêm vào nhánh `... on Issue` của query quét khi `github-check --relevance/--assign-probe` cần assignees. */
+/** 110/105: đoạn thêm vào nhánh `... on Issue` của query quét khi cần assignees (poller, `github-check --relevance/--assign-probe`). */
 const SCAN_ASSIGNEES_FIELDS = " assignees(first: 20) { totalCount nodes { login } }";
 
-/** `withAssignees: false` (đường của poller) cho đúng chuỗi query như trước 110, từng byte. */
+/** `withAssignees: false` cho đúng chuỗi query như trước 110, từng byte (105: poller dùng `true`). */
 function scanQuery(ownerField: "organization" | "user", { withAssignees = false }: { withAssignees?: boolean } = {}): string {
   return `query ScanProject($owner: String!, $number: Int!, $cursor: String, $statusField: String!, $withStatus: Boolean!) {
   ${ownerField}(login: $owner) {
@@ -173,12 +176,6 @@ export interface DetailStats {
   readonly commentPages: number;
 }
 
-/** 110: assignees của một Issue lấy ở pha quét (`totalCount` có thể lớn hơn số login do `first: 20`). */
-export interface ScanAssignees {
-  readonly logins: readonly string[];
-  readonly total: number;
-}
-
 /** 110: `ProjectScan` kèm bảng `nodeId → assignees`. Login chỉ ở trong bộ nhớ của process `github-check`. */
 export interface ProjectScanWithAssignees extends ProjectScan {
   readonly assignees: ReadonlyMap<string, ScanAssignees>;
@@ -204,14 +201,15 @@ export class GhCliGateway implements GitHubGateway {
     this.config = { ...DEFAULT_GH_CLI_CONFIG, ...config };
   }
 
+  /** 105: `options.assignees` chọn query có assignees (`ProjectIssueStamp.assignees`) hay đúng query trước 110. */
   async scanProject(project: ProjectRef, options: ScanOptions): Promise<ProjectScan> {
-    const { assignees: _ignored, ...scan } = await this.scan(project, options, false);
+    const { assignees: _ignored, ...scan } = await this.scan(project, options.statusField, options.assignees);
     return scan;
   }
 
-  /** 110 (chỉ `github-check`, ngoài port): quét như `scanProject` kèm assignees của từng Issue. */
-  async scanProjectWithAssignees(project: ProjectRef, options: ScanOptions): Promise<ProjectScanWithAssignees> {
-    return this.scan(project, options, true);
+  /** 110 (chỉ `github-check`, ngoài port): như `scanProject(…, { assignees: true })` kèm bảng `nodeId → assignees`. */
+  async scanProjectWithAssignees(project: ProjectRef, options: Pick<ScanOptions, "statusField">): Promise<ProjectScanWithAssignees> {
+    return this.scan(project, options.statusField, true);
   }
 
   /** 110 (chỉ `github-check`, ngoài port): tra login bằng `user(login:)`; phân loại bằng `errorTypes`, không bằng `failureHint`. */
@@ -248,11 +246,11 @@ export class GhCliGateway implements GitHubGateway {
     }
   }
 
-  private async scan(project: ProjectRef, options: ScanOptions, withAssignees: boolean): Promise<ProjectScanWithAssignees> {
+  private async scan(project: ProjectRef, statusFieldName: string | null, withAssignees: boolean): Promise<ProjectScanWithAssignees> {
     const ownerField = project.ownerType === "org" ? "organization" : "user";
     const query = scanQuery(ownerField, { withAssignees });
     const assignees = new Map<string, ScanAssignees>();
-    const withStatus = options.statusField !== null;
+    const withStatus = statusFieldName !== null;
     const issues: ProjectIssueStamp[] = [];
     const seen = new Set<string>();
     const skipped = { pullRequest: 0, draftIssue: 0, inaccessible: 0 };
@@ -265,7 +263,7 @@ export class GhCliGateway implements GitHubGateway {
       const { data, failureHint } = await runGhCli(this.config, {
         operationName: "ScanProject",
         query,
-        variables: { owner: project.owner, number: project.number, cursor, statusField: options.statusField ?? "", withStatus },
+        variables: { owner: project.owner, number: project.number, cursor, statusField: statusFieldName ?? "", withStatus },
       });
       const owner = parse(z.object({ [ownerField]: z.unknown() }), data)[ownerField];
       if (owner === null) throw new GitHubFailure(failureHint ?? "project_not_found");
@@ -290,11 +288,23 @@ export class GhCliGateway implements GitHubGateway {
           if (seen.has(c.id)) continue;
           seen.add(c.id);
           const sel = statusField === "found" && item.fieldValueByName?.__typename === "ProjectV2ItemFieldSingleSelectValue" ? singleSelect.safeParse(item.fieldValueByName) : undefined;
-          issues.push({ nodeId: c.id, updatedAt: c.updatedAt, state: c.state, repo: c.repository.nameWithOwner, number: c.number, url: c.url, title: c.title, status: sel?.success ? { name: sel.data.name, optionId: sel.data.optionId } : null });
+          let stampAssignees: ScanAssignees | null = null;
           if (withAssignees) {
             const a = parse(z.object({ assignees: scanAssignees }), item.content).assignees;
-            assignees.set(c.id, { logins: a.nodes.map((n) => n.login), total: a.totalCount });
+            stampAssignees = { logins: a.nodes.map((n) => n.login), total: a.totalCount };
+            assignees.set(c.id, stampAssignees);
           }
+          issues.push({
+            nodeId: c.id,
+            updatedAt: c.updatedAt,
+            state: c.state,
+            repo: c.repository.nameWithOwner,
+            number: c.number,
+            url: c.url,
+            title: c.title,
+            status: sel?.success ? { name: sel.data.name, optionId: sel.data.optionId } : null,
+            assignees: stampAssignees,
+          });
         }
       }
       if (!p.items.pageInfo.hasNextPage) break;

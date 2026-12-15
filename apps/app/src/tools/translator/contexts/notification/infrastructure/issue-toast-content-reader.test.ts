@@ -24,7 +24,7 @@ beforeEach(() => {
 
 const addIssue = () => {
   tracking.saveIssue({ id: "A", projectId: pid, ghUpdatedAt: "2026-11-20T10:00:00Z", closed: false, contentsLoaded: true, repo: "o/r", number: 1, url: "u", assignees: [] });
-  tracking.upsertContents("A", [{ id: "title:A", kind: "title", ghId: null, author: null, text: "題名", hash: contentHash("題名"), ghCreatedAt: null, ghUpdatedAt: "2026-11-20T10:00:00Z" }]);
+  tracking.upsertContents("A", [{ id: "title:A", kind: "title", ghId: null, author: null, text: "題名", hash: contentHash("題名"), ghCreatedAt: null, ghUpdatedAt: "2026-11-20T10:00:00Z", mentions: [] }]);
 };
 const translate = (text: string) =>
   db.raw
@@ -48,7 +48,7 @@ describe("IssueToastContentReader", () => {
   it("bản dịch stale (hash nguồn đã đổi) vẫn dùng", () => {
     addIssue();
     translate("[vi] cũ");
-    tracking.upsertContents("A", [{ id: "title:A", kind: "title", ghId: null, author: null, text: "新題名", hash: contentHash("新題名"), ghCreatedAt: null, ghUpdatedAt: "2026-11-21T10:00:00Z" }]);
+    tracking.upsertContents("A", [{ id: "title:A", kind: "title", ghId: null, author: null, text: "新題名", hash: contentHash("新題名"), ghCreatedAt: null, ghUpdatedAt: "2026-11-21T10:00:00Z", mentions: [] }]);
     expect(reader.read(pid, "A")?.titleVi).toBe("[vi] cũ");
   });
 });

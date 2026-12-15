@@ -6,6 +6,7 @@ import type { StoredIssue } from "../domain/issue.ts";
 import { isIssueInScope } from "../domain/issue-scope.ts";
 import { coveredByUpTo, isUnread, markReadFor, markUnreadFor, readStateFor } from "../domain/read-state.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
+import { keepRelevant } from "./relevant-issues.ts";
 
 export type MarkIssueResult =
   | { readonly kind: "issue_not_found" }
@@ -74,10 +75,14 @@ export class MarkIssueUnread {
 export class MarkAllRead {
   constructor(private readonly deps: Pick<Deps, "repository" | "unitOfWork">) {}
 
-  run(viewer: ViewerId, upTo: string, scope: ProjectScope): { readonly marked: number } {
+  /**
+   * `relevantTo` (105, D-6): login GitHub đã khớp của người xem → chỉ đánh dấu issue liên quan (đúng các issue chuông đang đếm);
+   * `null` (chưa khớp) → như 103.
+   */
+  run(viewer: ViewerId, upTo: string, scope: ProjectScope, relevantTo: string | null = null): { readonly marked: number } {
     const { repository, unitOfWork } = this.deps;
     return unitOfWork.run(() => {
-      const unread = repository.listUnread(viewer).filter((u) => coveredByUpTo(u.readState, upTo));
+      const unread = keepRelevant(repository, repository.listUnread(viewer).filter((u) => coveredByUpTo(u.readState, upTo)), relevantTo);
       const boards = scope.kind === "all" ? [] : repository.listBoardsOf(unread.map((u) => u.issue.id));
       let marked = 0;
       for (const { issue, readState } of unread) {

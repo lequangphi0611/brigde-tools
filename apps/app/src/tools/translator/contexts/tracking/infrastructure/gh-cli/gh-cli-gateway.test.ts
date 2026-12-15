@@ -9,7 +9,7 @@ const gateway = (fixture: GitHubFixture, mode = "ok", env: Record<string, string
   const fake = setupFakeGh(fixture, mode, extra, { GH_HOST: "ghes.example.test", ...env });
   return { gw: new GhCliGateway(fake.config), calls: fake.calls };
 };
-const N = { statusField: null };
+const N = { statusField: null, assignees: false };
 
 runGitHubGatewayContract("GhCliGateway + fake gh", { create: (fixture) => gateway(fixture).gw });
 
@@ -42,7 +42,7 @@ describe("GhCliGateway.scanProject", () => {
 
   it("AC-1b: tên field nằm trong variables, không nằm trong chuỗi query; statusField null -> withStatus false", async () => {
     const { gw, calls } = gateway(contractFixture());
-    await gw.scanProject(CONTRACT_PROJECT, { statusField: "Trạng thái-marker" });
+    await gw.scanProject(CONTRACT_PROJECT, { statusField: "Trạng thái-marker", assignees: false });
     const first = JSON.parse(calls()[0]!.stdin);
     expect(first.variables).toMatchObject({ statusField: "Trạng thái-marker", withStatus: true });
     expect(first.query).not.toContain("marker");
@@ -355,16 +355,45 @@ const SCAN_QUERY_BEFORE_110 = `query ScanProject($owner: String!, $number: Int!,
   }
 }`;
 
-describe("GhCliGateway: assignees ở pha quét (110, ngoài port)", () => {
-  it("AC-1: scanProject gửi query đúng từng byte như trước 110 (org và user), không có assignees, kết quả không có trường assignees", async () => {
+describe("GhCliGateway: assignees ở pha quét (110; 105 qua port)", () => {
+  it("110 AC-1 (105 AC-5: khi assignees false): scanProject gửi query đúng từng byte như trước 110 (org và user), không có assignees, stamp có assignees null", async () => {
     const { gw, calls } = gateway(contractFixture());
     const org = await gw.scanProject(CONTRACT_PROJECT, N);
-    await gw.scanProject({ ...CONTRACT_PROJECT, ownerType: "user" }, { statusField: "Status" });
+    await gw.scanProject({ ...CONTRACT_PROJECT, ownerType: "user" }, { statusField: "Status", assignees: false });
     const [q1, q2] = calls().map((c) => JSON.parse(c.stdin).query as string);
     expect(q1).toBe(SCAN_QUERY_BEFORE_110);
     expect(q2).toBe(SCAN_QUERY_BEFORE_110.replace("organization(login: $owner)", "user(login: $owner)"));
     expect(q1).not.toContain("assignees");
     expect(Object.keys(org).sort()).toEqual(["issues", "pages", "skipped", "statusField", "title"]);
+    expect(org.issues.map((i) => i.assignees)).toEqual([null, null, null, null]);
+  });
+
+  it("105 AC-5: scanProject với assignees true gửi query có assignees(first: 20) { totalCount nodes { login } }, stamp có { logins, total } (cắt ở 20)", async () => {
+    const many = Array.from({ length: 25 }, (_, i) => `u${i}`);
+    const fixture: GitHubFixture = {
+      ...contractFixture(),
+      items: [
+        { kind: "issue", issue: issue("I_a", { assignees: ["Fake-User", "dn-github"] }) },
+        { kind: "issue", issue: issue("I_b", { assignees: [] }), state: "CLOSED" },
+        { kind: "issue", issue: issue("I_c", { assignees: many }) },
+      ],
+    };
+    const { gw, calls } = gateway(fixture);
+    const scan = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true });
+    expect(scan.issues.map((i) => [i.nodeId, i.assignees])).toEqual([
+      ["I_a", { logins: ["Fake-User", "dn-github"], total: 2 }],
+      ["I_b", { logins: [], total: 0 }],
+      ["I_c", { logins: many.slice(0, 20), total: 25 }],
+    ]);
+    expect(Object.keys(scan).sort()).toEqual(["issues", "pages", "skipped", "statusField", "title"]);
+    expect(JSON.parse(calls()[0]!.stdin).query).toBe(
+      SCAN_QUERY_BEFORE_110.replace("repository { nameWithOwner } } }", "repository { nameWithOwner } assignees(first: 20) { totalCount nodes { login } } } }"),
+    );
+  });
+
+  it("105 AC-5: assignees-unsupported + assignees true → GitHubFailure (process_failed), như lỗi quét khác", async () => {
+    const { gw } = gateway(contractFixture(), "assignees-unsupported");
+    await expect(gw.scanProject(CONTRACT_PROJECT, { statusField: null, assignees: true })).rejects.toMatchObject({ name: "GitHubFailure", reason: "process_failed" });
   });
 
   it("scanProjectWithAssignees: cùng operationName và biến, query thêm assignees(first: 20) { totalCount nodes { login } }; bảng nodeId -> { logins, total }", async () => {

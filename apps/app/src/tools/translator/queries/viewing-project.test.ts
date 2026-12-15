@@ -52,7 +52,7 @@ describe("048 AC-20 unreadCount theo project", () => {
     tracking.setLastTranslatedAt("K", T);
     const counts = () => query.get({ viewer: V, scope: { kind: "all" } }).projects.map((p) => [p.seq, p.unreadCount]);
     expect(counts()).toEqual([[1, 1], [2, 2]]);
-    tracking.saveReadMark(V, "A", { readUpTo: T, unreadSince: null });
+    tracking.saveReadMark(V, "A", { readUpTo: T, unreadSince: null, assignedAt: null });
     expect(counts()).toEqual([[1, 0], [2, 1]]);
     expect(query.get({ viewer: V, scope: { kind: "all" } }).project?.unreadCount).toBe(0);
   });

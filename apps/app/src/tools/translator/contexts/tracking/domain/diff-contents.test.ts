@@ -27,6 +27,10 @@ describe("contentsOf", () => {
     expect(cs[1]).toMatchObject({ text: "", hash: contentHash("") });
     expect(cs[2]?.text).toBe("a\r\n `x` ");
   });
+  it("105 AC-9: mentions của body và comment theo mentionedLoginKeys, title luôn rỗng", () => {
+    const s = snapshot({ title: "@fake-user 題名", body: "なし", comments: [comment("c1", "2026-11-20T09:00:00Z", "cc @Fake-User")] });
+    expect(contentsOf(s).map((c) => c.mentions)).toEqual([[], [], ["fake-user"]]);
+  });
 });
 
 describe("diffContents", () => {

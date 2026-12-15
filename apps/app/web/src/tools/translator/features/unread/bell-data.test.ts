@@ -32,10 +32,15 @@ describe("104 AC-9 dòng trạng thái GitHub của chuông", () => {
     });
   });
 
-  it("matched → kèm login GitHub trả về; câu không nói đang lọc (104 chưa lọc)", () => {
-    const status = toBellData({ ...dto, github: { state: "matched", login: "Fake-User" } }).status;
-    expect(status).toMatchObject({ state: "matched", login: "Fake-User", link: { to: "/account" } });
-    expect(status?.text).not.toMatch(/lọc/);
+  it("matched → kèm login GitHub trả về; câu \"Đang lọc theo \" (105 D-7), link \"Đổi\"", () => {
+    const data = toBellData({ ...dto, github: { state: "matched", login: "Fake-User" } });
+    expect(data.status).toEqual({ state: "matched", text: "Đang lọc theo ", login: "Fake-User", link: { to: "/account", label: "Đổi" } });
+    expect(data.emptyText).toBe("Không có issue liên quan chưa đọc.");
+  });
+
+  it("105 AC-13: unmatched hoặc vắng github → không có emptyText (shell giữ câu 006b)", () => {
+    expect("emptyText" in toBellData({ ...dto, github: { state: "unmatched" } })).toBe(false);
+    expect("emptyText" in toBellData(dto)).toBe(false);
   });
 
   it("server không trả github → không có dòng trạng thái", () => {

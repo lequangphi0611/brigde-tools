@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { mentionedLoginKeys } from "./mentions.ts";
 
 export type ContentKind = "title" | "body" | "comment";
 
@@ -21,4 +22,11 @@ export interface Content {
   readonly hash: string;
   readonly ghCreatedAt: string | null; // null cho title/body
   readonly ghUpdatedAt: string;
+  /** 105 (D-4): khoá login được `@` trong body/comment (`mentionedLoginKeys`); title luôn rỗng. */
+  readonly mentions: readonly string[];
+}
+
+/** Chỉ mục mention của một content (105, D-4): body và comment theo `mentionedLoginKeys`, title rỗng. */
+export function mentionsOf(kind: ContentKind, text: string): readonly string[] {
+  return kind === "title" ? [] : mentionedLoginKeys(text);
 }

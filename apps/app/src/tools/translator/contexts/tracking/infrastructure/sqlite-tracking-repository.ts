@@ -1,10 +1,12 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { ViewerId } from "../../../../../shared/viewer.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
-import type { Content, ContentKind } from "../domain/content.ts";
+import type { AssigneeSet } from "../domain/assignee-change.ts";
+import { mentionsOf, type Content, type ContentKind } from "../domain/content.ts";
 import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
 import { isUnread, NO_READ_MARK, readStateFor, unreadAt, type IssueReadState, type ReadMark } from "../domain/read-state.ts";
+import type { RelevanceContent } from "../domain/relevance.ts";
 
 interface ProjectRow {
   id: string;
@@ -54,13 +56,16 @@ interface ReadStateRow {
   last_translated_at: string | null;
   mark_read_up_to: string | null;
   mark_unread_since: string | null;
+  mark_assigned_at: string | null;
 }
 
-const markOf = (r: Pick<ReadStateRow, "mark_read_up_to" | "mark_unread_since">): ReadMark => ({ readUpTo: r.mark_read_up_to, unreadSince: r.mark_unread_since });
+type MarkColumns = Pick<ReadStateRow, "mark_read_up_to" | "mark_unread_since" | "mark_assigned_at">;
+const markOf = (r: MarkColumns): ReadMark => ({ readUpTo: r.mark_read_up_to, unreadSince: r.mark_unread_since, assignedAt: r.mark_assigned_at });
 
 /** Cột read state theo người xem: `issue i` LEFT JOIN `issue_read_mark m` của người xem (tham số đầu tiên). */
 const READ_STATE_JOIN = "LEFT JOIN issue_read_mark m ON m.issue_id = i.id AND m.viewer_id = ?";
-const READ_STATE_COLUMNS = "i.id AS id, i.last_translated_at AS last_translated_at, m.read_up_to AS mark_read_up_to, m.unread_since AS mark_unread_since";
+const MARK_COLUMNS = "m.read_up_to AS mark_read_up_to, m.unread_since AS mark_unread_since, m.assigned_at AS mark_assigned_at";
+const READ_STATE_COLUMNS = `i.id AS id, i.last_translated_at AS last_translated_at, ${MARK_COLUMNS}`;
 
 interface ContentRow {
   id: string;
@@ -72,7 +77,11 @@ interface ContentRow {
   hash: string;
   gh_created_at: string | null;
   gh_updated_at: string;
+  mentions: string | null;
 }
+
+/** Chỉ mục mention đã lưu (JSON) hoặc `null` khi chưa lập. */
+const parseMentions = (raw: string | null): readonly string[] | null => (raw === null ? null : (JSON.parse(raw) as string[]));
 
 /** Cắt danh sách id để không vượt giới hạn tham số SQLite. */
 function* chunks<T>(items: readonly T[], size = 500): Generator<readonly T[]> {
@@ -121,6 +130,8 @@ const toContent = (r: ContentRow): Content & { issueId: string } => ({
   hash: r.hash,
   ghCreatedAt: r.gh_created_at,
   ghUpdatedAt: r.gh_updated_at,
+  // Chưa lập chỉ mục (nội dung trước 105, trước khi chạy bù) → tính từ text đã có.
+  mentions: parseMentions(r.mentions) ?? mentionsOf(r.kind, r.text),
 });
 
 /** `TrackingRepository` trên SQLite (bảng `tracked_project`, `issue`, `content`; migration 0003). Thời gian ghi do caller (từ `Clock`) đưa vào. */
@@ -392,13 +403,63 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   upsertContents(issueId: string, contents: readonly Content[]): void {
     const stmt = this.db.raw.prepare(
-      `INSERT INTO content (id, issue_id, kind, gh_id, author, text, hash, gh_created_at, gh_updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO content (id, issue_id, kind, gh_id, author, text, hash, gh_created_at, gh_updated_at, mentions)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET issue_id = excluded.issue_id, kind = excluded.kind, gh_id = excluded.gh_id,
          author = excluded.author, text = excluded.text, hash = excluded.hash,
-         gh_created_at = excluded.gh_created_at, gh_updated_at = excluded.gh_updated_at`,
+         gh_created_at = excluded.gh_created_at, gh_updated_at = excluded.gh_updated_at, mentions = excluded.mentions`,
     );
-    for (const c of contents) stmt.run(c.id, issueId, c.kind, c.ghId, c.author, c.text, c.hash, c.ghCreatedAt, c.ghUpdatedAt);
+    for (const c of contents) stmt.run(c.id, issueId, c.kind, c.ghId, c.author, c.text, c.hash, c.ghCreatedAt, c.ghUpdatedAt, JSON.stringify(c.mentions));
+  }
+
+  getAssigneeSets(issueIds: readonly string[]): Map<string, AssigneeSet> {
+    const out = new Map<string, AssigneeSet>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, logins, total FROM issue_assignee_set WHERE issue_id IN (${marks})`)
+        .all(...chunk) as unknown as Array<{ issue_id: string; logins: string; total: number }>;
+      for (const r of rows) out.set(r.issue_id, { logins: JSON.parse(r.logins) as string[], total: r.total });
+    }
+    return out;
+  }
+
+  saveAssigneeSet(issueId: string, set: AssigneeSet, observedAt: string): void {
+    this.db.raw
+      .prepare(
+        `INSERT INTO issue_assignee_set (issue_id, logins, total, observed_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (issue_id) DO UPDATE SET logins = excluded.logins, total = excluded.total, observed_at = excluded.observed_at`,
+      )
+      .run(issueId, JSON.stringify(set.logins), set.total, observedAt);
+  }
+
+  listRelevanceContents(issueIds: readonly string[]): Map<string, RelevanceContent[]> {
+    const out = new Map<string, RelevanceContent[]>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      // Chỉ cột siêu dữ liệu: không đọc `text` (105 D-6).
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, kind, author, mentions, gh_created_at, gh_updated_at FROM content WHERE issue_id IN (${marks}) ORDER BY rowid`)
+        .all(...chunk) as unknown as Array<Pick<ContentRow, "issue_id" | "kind" | "author" | "mentions" | "gh_created_at" | "gh_updated_at">>;
+      for (const r of rows) {
+        const list = out.get(r.issue_id) ?? [];
+        list.push({ kind: r.kind, author: r.author, mentions: parseMentions(r.mentions) ?? [], ghCreatedAt: r.gh_created_at, ghUpdatedAt: r.gh_updated_at });
+        out.set(r.issue_id, list);
+      }
+    }
+    return out;
+  }
+
+  listContentsWithoutMentions(limit: number): Array<{ id: string; kind: ContentKind; text: string }> {
+    return this.db.raw.prepare("SELECT id, kind, text FROM content WHERE mentions IS NULL ORDER BY rowid LIMIT ?").all(limit) as unknown as Array<{
+      id: string;
+      kind: ContentKind;
+      text: string;
+    }>;
+  }
+
+  setContentMentions(contentId: string, mentions: readonly string[]): void {
+    this.db.raw.prepare("UPDATE content SET mentions = ? WHERE id = ?").run(JSON.stringify(mentions), contentId);
   }
 
   lastSeen(projectId: string): string | null {
@@ -433,18 +494,18 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   getReadMark(viewer: ViewerId, issueId: string): ReadMark {
     const row = this.db.raw
-      .prepare("SELECT read_up_to AS mark_read_up_to, unread_since AS mark_unread_since FROM issue_read_mark WHERE viewer_id = ? AND issue_id = ?")
-      .get(viewer, issueId) as Pick<ReadStateRow, "mark_read_up_to" | "mark_unread_since"> | undefined;
+      .prepare("SELECT read_up_to AS mark_read_up_to, unread_since AS mark_unread_since, assigned_at AS mark_assigned_at FROM issue_read_mark WHERE viewer_id = ? AND issue_id = ?")
+      .get(viewer, issueId) as MarkColumns | undefined;
     return row ? markOf(row) : NO_READ_MARK;
   }
 
   saveReadMark(viewer: ViewerId, issueId: string, mark: ReadMark): void {
     this.db.raw
       .prepare(
-        `INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since) VALUES (?, ?, ?, ?)
-         ON CONFLICT (viewer_id, issue_id) DO UPDATE SET read_up_to = excluded.read_up_to, unread_since = excluded.unread_since`,
+        `INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since, assigned_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (viewer_id, issue_id) DO UPDATE SET read_up_to = excluded.read_up_to, unread_since = excluded.unread_since, assigned_at = excluded.assigned_at`,
       )
-      .run(viewer, issueId, mark.readUpTo, mark.unreadSince);
+      .run(viewer, issueId, mark.readUpTo, mark.unreadSince, mark.assignedAt);
   }
 
   getReadState(viewer: ViewerId, issueId: string): IssueReadState | undefined {
@@ -468,11 +529,12 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   listUnread(viewer: ViewerId): Array<{ issue: StoredIssue; readState: IssueReadState }> {
     const startedAt = this.getReadStart(viewer);
-    // Ứng viên: issue đã có bản dịch hoặc có dấu chưa đọc của người xem; chưa đọc tính bằng `readStateFor` (một nơi giữ quy tắc).
+    // Ứng viên: issue đã có bản dịch, có dấu chưa đọc hoặc dấu "vừa được assign" (105) của người xem; chưa đọc tính bằng
+    // `readStateFor` (một nơi giữ quy tắc).
     const rows = this.db.raw
       .prepare(
-        `SELECT i.*, m.read_up_to AS mark_read_up_to, m.unread_since AS mark_unread_since FROM issue i ${READ_STATE_JOIN}
-         WHERE i.last_translated_at IS NOT NULL OR m.unread_since IS NOT NULL ORDER BY i.id`,
+        `SELECT i.*, ${MARK_COLUMNS} FROM issue i ${READ_STATE_JOIN}
+         WHERE i.last_translated_at IS NOT NULL OR m.unread_since IS NOT NULL OR m.assigned_at IS NOT NULL ORDER BY i.id`,
       )
       .all(viewer) as unknown as Array<IssueRow & ReadStateRow>;
     const at = (s: IssueReadState): number => Date.parse(unreadAt(s) ?? "") || 0;

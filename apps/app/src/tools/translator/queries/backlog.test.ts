@@ -38,7 +38,7 @@ const addIssue = (id: string, over: { loaded?: boolean; updatedAt?: string; list
 };
 const onBoard = (project: string, issue: string, closed = false, on = true) => tracking.saveProjectIssue({ projectId: project, issueId: issue, closed, onBoard: on });
 const card = (id: string, over = {}) => tracking.saveIssueCard({ issueId: id, repo: "acme/web", number: 5, url: `https://h/${id}`, title: `card ${id}`, ghUpdatedAt: T, ...over });
-const title = (id: string, text: string): Content => ({ id: `title:${id}`, kind: "title", ghId: null, author: null, text, hash: contentHash(text), ghCreatedAt: null, ghUpdatedAt: T });
+const title = (id: string, text: string): Content => ({ id: `title:${id}`, kind: "title", ghId: null, author: null, text, hash: contentHash(text), ghCreatedAt: null, ghUpdatedAt: T, mentions: [] });
 const ids = (v: { rows: readonly { id: string }[] }) => v.rows.map((r) => r.id);
 
 function seed() {

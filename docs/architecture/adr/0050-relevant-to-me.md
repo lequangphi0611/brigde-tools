@@ -1,6 +1,6 @@
 # ADR-0050: "Liên quan tới tôi": assignees ở pha quét, "vừa được assign" trong dấu đọc, Quan tâm tính lúc đọc
 
-- Trạng thái: Proposed (story 105, chờ GATE 1)
+- Trạng thái: Accepted (2026-12-15, story 105)
 - Ngày: 2026-12-15
 - Liên quan: story 105 (spec `docs/features/105-relevant-to-me-bell/spec.md`), epic `docs/product/epics/relevant-inbox.md` (Nhật ký quyết định 2026-12-15 (1), GATE 3 (1), (2), (4); Phản biện 2, 3, 6, 7; "ADR cần viết" 3, phần của 105), spike 110 (`docs/features/110-ghes-assignee-spike/spec.md`, kết quả `docs/spikes/ghes-assignee-login.md`, **chưa có**), ADR-0010 (port `GitHubGateway` hai pha), ADR-0011 (event trong transaction), ADR-0022 (thẻ issue từ lần quét, bảng riêng), ADR-0048 (read state theo người xem), ADR-0049 (GitHub login của tài khoản)
 
@@ -25,7 +25,7 @@ Quan tâm tự bật:
 - f. Ghi hàng (người, issue) lúc poll khi thấy mention/comment: giữ được khi nguồn mất; cần gieo lúc ra mắt và ánh xạ login → người cho mọi nội dung.
 - g. **Tính lúc đọc** theo login hiện tại từ chỉ mục mention của `Content` và tác giả comment.
 
-## Quyết định (đề xuất)
+## Quyết định
 1. **Assignees ở pha quét** (b): `ScanOptions.assignees`, `ProjectIssueStamp.assignees = { logins, total } | null`; poller luôn yêu cầu; `false` giữ đúng query trước 110 (cho `github-check --relevance` so chi phí). Lưu ở bảng riêng `issue_assignee_set` (theo issue, như `issue_card` của ADR-0022), ghi khi khác; vắng hàng = chưa quan sát. Assignee hiện tại = tập quan sát, dự phòng `issue.assignees` cho issue chưa từng được quét.
 2. **So login không phân biệt hoa thường** (khoá chữ thường), như ADR-0049.
 3. **Tập đổi → event `IssueAssigneesChanged { projectId, issueId, added, removed, occurredAt }`** trong transaction của `PollCycle` (ADR-0011). Lần quan sát đầu (issue mới, issue chỉ có mốc trước 105, chu kỳ đầu sau nâng cấp) không phải thay đổi. `added` chỉ có login khi issue mở hiệu lực và không tập nào bị cắt (`total > logins.length`). Issue chỉ có mốc, mở, có `added`, mốc không đổi → `refresh_silent` (lấy chi tiết, lưu im lặng) để chuông có title và đọc được.
@@ -42,3 +42,4 @@ Quan tâm tự bật:
 - Người chưa từng được tra login (chưa mở app sau 104) không nhận dấu "vừa được assign" tới khi có kết quả tra; harness mặc định chưa khớp nên e2e cũ không đổi.
 - 014 (toast assign/mention, ưu tiên hàng đợi) nghe `IssueAssigneesChanged.added`; 109 dùng `reasons` của hàm liên quan và `assignedAt`.
 - Số ADR `0050` có thể trùng nếu 112 chọn ADR mới (112 Câu hỏi 9): story merge sau đánh lại số.
+- Hệ quả đã thực hiện (105): migration `0032` (`issue_assignee_set`, `issue_read_mark.assigned_at` + chỉ mục `issue_read_mark_assigned`, `content.mentions` + chỉ mục `content_mentions_pending`; `/__test__/reset` xoá bảng mới qua `clearAllTables`). Domain Tracking: `mentions.ts` (`mentionedLoginKeys`), `assignee-change.ts` (`assigneeChange`, `removedAssignees`, `currentAssignees`), `relevance.ts` (`relevanceFor`, `interestOf`, `autoInterestSourceAt`), `read-state.ts` (`assignedAt`, `markAssignedFor`), `tracking-decision.ts` (`assigneesAdded` → `refresh_silent`), `Content.mentions`. Application: `PollCycle` ghi tập + phát `IssueAssigneesChanged` trong transaction cuối (BASELINE chỉ ghi); handler `MarkUnreadOnAssigneesAdded`; port `GitHubLoginOwners` (adapter ở composition root bọc `SqliteMatchedGitHubLogins` của Identity & Access, cả nhánh thật và fake); `keepRelevant` dùng chung cho `UnreadQuery` và `MarkAllRead` (`relevantTo`); `IndexContentMentions` chạy bù lúc khởi động (log `[tracking] MENTIONS_INDEXED count=<n>`, chỉ khi có content được lập chỉ mục). `asOf` của chuông = max(giờ `Clock`, `lastTranslatedAt`/`assignedAt` mới nhất của các issue đang đếm). HTTP: `GET /api/unread` và `PUT`/`POST /api/unread/mark-all-read` truyền login đã khớp (`GitHubIdentity`) làm `relevantTo`. Tín hiệu: `IssueAssigneesChanged` → `translator.issues` không đích. Web: câu "Đang lọc theo " + login, `BellData.emptyText` ("Không có issue liên quan chưa đọc." khi đã khớp), câu giới thiệu thứ hai trên `/account`. `GhCliGateway` giữ `scanProjectWithAssignees` (cho `github-check --relevance`), dùng chung đường quét với `scanProject(…, { assignees: true })`.

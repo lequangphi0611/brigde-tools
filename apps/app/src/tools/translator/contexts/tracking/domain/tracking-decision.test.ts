@@ -98,3 +98,20 @@ describe("trackingDecision: nhiều board (013a AC-12)", () => {
     expect(decide(closedStamp, undefined, true, undefined, [{ closed: false }]).kind).toBe("discover");
   });
 });
+
+describe("105 AC-3 trackingDecision với assigneesAdded", () => {
+  const at = "2026-11-20T10:00:00Z";
+  const decideAssigned = (s: ReturnType<typeof stamp>, stored: { ghUpdatedAt: string; contentsLoaded: boolean; listening?: boolean }, assigneesAdded = true) =>
+    trackingDecision({ stamp: s, stored, closeRule, baselined: true, assigneesAdded }).kind;
+
+  it("chỉ có mốc, mở, updatedAt bằng mốc, có login được thêm → refresh_silent", () => {
+    expect(decideAssigned(stamp(at), { ghUpdatedAt: at, contentsLoaded: false })).toBe("refresh_silent");
+    expect(decideAssigned(stamp(at), { ghUpdatedAt: at, contentsLoaded: false }, false)).toBe("unchanged");
+  });
+  it("đã tải nội dung → unchanged; chỉ có mốc nhưng đóng → skip_closed; updatedAt mới hơn → refresh / refresh_silent như cũ", () => {
+    expect(decideAssigned(stamp(at), { ghUpdatedAt: at, contentsLoaded: true })).toBe("unchanged");
+    expect(decideAssigned(stamp(at, "CLOSED"), { ghUpdatedAt: at, contentsLoaded: false })).toBe("skip_closed");
+    expect(decideAssigned(stamp("2026-11-20T10:30:00Z"), { ghUpdatedAt: at, contentsLoaded: true })).toBe("refresh");
+    expect(decideAssigned(stamp("2026-11-20T10:30:00Z"), { ghUpdatedAt: at, contentsLoaded: true, listening: false })).toBe("refresh_silent");
+  });
+});

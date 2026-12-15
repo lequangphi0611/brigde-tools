@@ -1,7 +1,9 @@
-import type { Content } from "../domain/content.ts";
+import type { AssigneeSet } from "../domain/assignee-change.ts";
+import type { Content, ContentKind } from "../domain/content.ts";
 import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { ProjectPollRecord } from "../domain/poll-record.ts";
 import type { IssueReadState, ReadMark } from "../domain/read-state.ts";
+import type { RelevanceContent } from "../domain/relevance.ts";
 import type { ViewerId } from "../../../../../shared/viewer.ts";
 
 /**
@@ -72,8 +74,24 @@ export interface TrackingRepository {
   listContents(issueId: string): Array<Content & { issueId: string }>;
   /** Chỉ đọc theo lô (008): content kind `title` của các issue đã cho (issue không có title thì bỏ qua); chia lô 500 id mỗi câu truy vấn. */
   listTitles(issueIds: readonly string[]): Array<Content & { issueId: string }>;
-  /** Chèn hoặc cập nhật (theo `Content.id`); không xoá content nào. */
+  /** Chèn hoặc cập nhật (theo `Content.id`), kèm chỉ mục mention `Content.mentions` (105); không xoá content nào. */
   upsertContents(issueId: string, contents: readonly Content[]): void;
+  /**
+   * 105 (D-1): tập assignee quan sát ở lần quét của các issue đã cho; issue chưa quan sát (vắng hàng) thì vắng trong map.
+   * Chia lô 500 id mỗi câu truy vấn.
+   */
+  getAssigneeSets(issueIds: readonly string[]): Map<string, AssigneeSet>;
+  /** 105: chèn hoặc ghi đè tập assignee quan sát của issue (issue phải tồn tại, FK); `observedAt` ISO UTC từ `Clock`. Không đụng bảng `issue`. */
+  saveAssigneeSet(issueId: string, set: AssigneeSet, observedAt: string): void;
+  /**
+   * 105 (D-5): chỉ đọc theo lô, siêu dữ liệu content cho hàm liên quan (`kind`, `author`, `mentions`, `ghCreatedAt`, `ghUpdatedAt`;
+   * **không** đọc `text`). Issue không có content thì vắng trong map. Content chưa lập chỉ mục mention (`NULL`) coi như không mention.
+   */
+  listRelevanceContents(issueIds: readonly string[]): Map<string, RelevanceContent[]>;
+  /** 105 (D-4): tối đa `limit` content chưa lập chỉ mục mention (`mentions IS NULL`), theo rowid. */
+  listContentsWithoutMentions(limit: number): Array<{ readonly id: string; readonly kind: ContentKind; readonly text: string }>;
+  /** 105: ghi chỉ mục mention của một content; không đụng cột khác. Content không tồn tại thì không làm gì. */
+  setContentMentions(contentId: string, mentions: readonly string[]): void;
   /** `MAX(Issue.ghUpdatedAt)` của các issue có hàng `project_issue` của project (so bằng thời điểm), null nếu chưa có issue. Cho 009 / 018. */
   lastSeen(projectId: string): string | null;
   /** 103: `Issue.lastTranslatedAt` (sự thật chung, 006b); `undefined` khi issue không tồn tại. */
@@ -84,7 +102,7 @@ export interface TrackingRepository {
   getReadStart(viewer: ViewerId): string | null;
   /** 103: ghi mốc đọc khi người xem chưa có hàng; trả `true` nếu đã ghi. Idempotent; gọi trong transaction của bên phát `AccountCreated`. */
   startReadIfAbsent(viewer: ViewerId, startedAt: string): boolean;
-  /** 103: dấu đọc của người xem với issue; vắng hàng → `NO_READ_MARK`. */
+  /** 103: dấu đọc của người xem với issue (105: gồm `assignedAt`); vắng hàng → `NO_READ_MARK`. */
   getReadMark(viewer: ViewerId, issueId: string): ReadMark;
   /** 103: chèn hoặc ghi đè dấu đọc của người xem; issue phải tồn tại (FK), không thì ném. Không đụng dấu của người khác. */
   saveReadMark(viewer: ViewerId, issueId: string, mark: ReadMark): void;
@@ -94,7 +112,7 @@ export interface TrackingRepository {
   listReadStates(viewer: ViewerId, issueIds: readonly string[]): Map<string, IssueReadState>;
   /**
    * Chỉ đọc (103): mọi issue chưa đọc với người xem, `unreadAt` giảm dần (so bằng thời điểm), rồi `id`. Không lọc phạm vi project:
-   * bên gọi lọc bằng `isIssueInScope`.
+   * bên gọi lọc bằng `isIssueInScope`. 105: ứng viên gồm cả issue có dấu "vừa được assign" (`assignedAt`).
    */
   listUnread(viewer: ViewerId): Array<{ issue: StoredIssue; readState: IssueReadState }>;
   /** Chỉ đọc (048, 103): số issue chưa đọc với người xem theo project, chỉ tính issue đang nằm trên board (`project_issue.on_board = 1`); issue trên hai board được đếm ở cả hai. Project không có issue chưa đọc thì không có khoá. */

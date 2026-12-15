@@ -15,7 +15,7 @@ const issue = (id: string, over = {}) => ({
   id, projectId: "p", ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 12, url: `https://ghes.example/${id}`, assignees: [], ...over,
 });
 const content = (id: string, kind: Content["kind"], text: string, createdAt: string | null = null): Content => ({
-  id, kind, ghId: kind === "comment" ? id : null, author: kind === "comment" ? "tanaka" : null, text, hash: contentHash(text), ghCreatedAt: createdAt, ghUpdatedAt: T,
+  id, kind, ghId: kind === "comment" ? id : null, author: kind === "comment" ? "tanaka" : null, text, hash: contentHash(text), ghCreatedAt: createdAt, ghUpdatedAt: T, mentions: [],
 });
 
 let tracking: SqliteTrackingRepository;

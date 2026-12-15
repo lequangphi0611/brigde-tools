@@ -103,6 +103,7 @@ Mỗi tiến trình nền in một dòng có tiền tố cố định, không ch
 | `[check]` | Operations | Kết quả kiểm `gh` và Claude CLI (lúc khởi động và nút "Kiểm lại"); (072) nối ` provider=<claude-cli\|anthropic-api>` và, khi đang dùng API, ` api=<OK\|OK:model_unlisted\|FAIL:not_configured:<lý do>\|FAIL:<mã>[:<status HTTP\|loại lỗi mạng>]>` (kèm đúng một dòng `[ai-secrets] CHECK by=system …`). Không model, URL, host, dấu vân | Kiểm trang tình trạng (009), kiểm provider dưới Task Scheduler (072) |
 | `[open-issue]` | Tracking | Mở issue bằng URL: `OK`, `NOT_FOUND`, `NOT_ON_BOARD`, `FAIL` | Kiểm Dịch ngay và mở issue bằng URL (011) |
 | `[load-issue]` | Tracking | "Tải nội dung" ở Backlog: `OK events=<n>`, `NOT_FOUND`, `UNAVAILABLE`, `FAIL reason=<…>` | Kiểm backlog (023) |
+| `[tracking]` | Tracking (`IndexContentMentions`, 105) | `MENTIONS_INDEXED count=<n>`: lúc khởi động, lập chỉ mục mention bù cho `<n>` content lưu trước 105 (chỉ số, không login); không in khi không có gì để lập | Kiểm liên quan tới tôi (105) |
 | `[service]` | CLI `service` (ngoài app) | `OK`, `FAIL`, `WARN`, `STATUS` của `install`/`start`/`stop`/`restart`/`status`/`uninstall` | Kiểm chạy nền (020a) |
 | `[launcher]` | `scripts/service/launcher.mjs` | Dòng của launcher trong `service.log` | Kiểm chạy nền (020a) |
 | `[deploy]` | CLI `deploy` | `STEP <tên>`, `CANCEL`, `OK`, `FAIL step=… rollback=ok` | Kiểm deploy (020b) |

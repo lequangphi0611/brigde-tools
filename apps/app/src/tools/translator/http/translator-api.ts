@@ -108,10 +108,14 @@ const addProjectBody = z.object({
   closedStatuses: z.array(z.string().min(1).max(100)).max(50),
 });
 
+/** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
+const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
+
 /** Đăng ký 27 route `/api/*` của translator (103: thêm ba PUT đọc/chưa đọc mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 /**
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
- * Identity), chỉ để `GET /api/unread` trả dòng trạng thái chuông; 104 chưa lọc gì theo nó.
+ * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
+ * chỉ tính issue liên quan tới login đó; `unmatched` → như 104.
  */
 export function registerTranslatorApi(
   api: ApiRouter,
@@ -147,7 +151,7 @@ export function registerTranslatorApi(
   // POST cùng đường dẫn giữ mức `write` (chỉ admin, 030 AC-19) và chạy cùng use case trên read state của chính người gọi.
   api.route("GET", "/api/unread", { tool: "translator", access: "read" }, async (c) => {
     const github = await githubIdentityOf(c);
-    return c.json({ ...deps.queries.unread.get({ viewer: viewerOf(c), scope: projectScopeOf(c) }), github });
+    return c.json({ ...deps.queries.unread.get({ viewer: viewerOf(c), scope: projectScopeOf(c), relevantTo: relevantLoginOf(github) }), github });
   });
   const markRead = async (c: Context) => {
     const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
@@ -162,7 +166,8 @@ export function registerTranslatorApi(
   const markAllRead = async (c: Context) => {
     const body = markAllReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    return c.json(deps.readState.markAllRead.run(viewerOf(c), body.data.upTo, projectScopeOf(c)));
+    const relevantTo = relevantLoginOf(await githubIdentityOf(c));
+    return c.json(deps.readState.markAllRead.run(viewerOf(c), body.data.upTo, projectScopeOf(c), relevantTo));
   };
   api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, markRead);
   api.route("PUT", "/api/issues/:id/read", { tool: "translator", access: "self" }, markRead);

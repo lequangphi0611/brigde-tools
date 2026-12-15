@@ -81,41 +81,58 @@ export function runGitHubGatewayContract(name: string, options: { create: (fixtu
 
   describe(`GitHubGateway contract: ${name}`, () => {
     it("scanProject trả tên project (ProjectV2.title)", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status" });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
       expect(scan.title).toBe(CONTRACT_TITLE);
     });
 
     it("scanProject trả state và status, không áp quy tắc close, mốc là Issue.updatedAt", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status" });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
       expect(scan.statusField).toBe("found");
       expect(scan.issues).toEqual([
-        { nodeId: "I_open", updatedAt: "2026-11-03T00:00:00Z", state: "OPEN", ...CARD(1, "ログイン不具合"), status: { name: "In Progress", optionId: "opt_1" } },
-        { nodeId: "I_closed", updatedAt: "2026-11-02T00:00:00Z", state: "CLOSED", ...CARD(2, "ログイン不具合"), status: { name: "Done", optionId: "opt_2" } },
-        { nodeId: "I_nostatus", updatedAt: "2026-11-01T00:00:00Z", state: "OPEN", ...CARD(3, "ログイン不具合"), status: null },
-        { nodeId: "I_1", updatedAt: "2026-11-04T00:00:00Z", state: "OPEN", ...CARD(4, "日本語のタイトル 🙂"), status: null },
+        { nodeId: "I_open", updatedAt: "2026-11-03T00:00:00Z", state: "OPEN", ...CARD(1, "ログイン不具合"), status: { name: "In Progress", optionId: "opt_1" }, assignees: null },
+        { nodeId: "I_closed", updatedAt: "2026-11-02T00:00:00Z", state: "CLOSED", ...CARD(2, "ログイン不具合"), status: { name: "Done", optionId: "opt_2" }, assignees: null },
+        { nodeId: "I_nostatus", updatedAt: "2026-11-01T00:00:00Z", state: "OPEN", ...CARD(3, "ログイン不具合"), status: null, assignees: null },
+        { nodeId: "I_1", updatedAt: "2026-11-04T00:00:00Z", state: "OPEN", ...CARD(4, "日本語のタイトル 🙂"), status: null, assignees: null },
       ]);
       expect(scan.pages).toBe(1);
     });
 
+    it("105 AC-5: scanProject assignees true → stamp có { logins, total } như GitHub trả; false → null", async () => {
+      const fixture = contractFixture();
+      const items = fixture.items.map((it) =>
+        it.kind === "issue" && it.issue.nodeId === "I_open" ? { ...it, issue: { ...it.issue, assignees: ["Fake-User", "dn-github"] } } : it,
+      );
+      const gw = await make({ items });
+      const withA = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true });
+      expect(withA.issues.map((i) => [i.nodeId, i.assignees])).toEqual([
+        ["I_open", { logins: ["Fake-User", "dn-github"], total: 2 }],
+        ["I_closed", { logins: ["tanaka"], total: 1 }],
+        ["I_nostatus", { logins: ["tanaka"], total: 1 }],
+        ["I_1", { logins: ["tanaka"], total: 1 }],
+      ]);
+      const without = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
+      expect(without.issues.map((i) => i.assignees)).toEqual([null, null, null, null]);
+    });
+
     it("scanProject đếm PR, draft, item không có quyền vào skipped", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status" });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
       expect(scan.skipped).toEqual({ pullRequest: 2, draftIssue: 1, inaccessible: 1 });
     });
 
     it("tên field không có trong project -> missing, mọi status null", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Trạng thái" });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Trạng thái", assignees: false });
       expect(scan.statusField).toBe("missing");
       expect(scan.issues.map((i) => i.status)).toEqual([null, null, null, null]);
     });
 
     it("field Status kiểu text -> not_single_select, mọi status null", async () => {
-      const scan = await (await make({ statusField: { name: "Status", kind: "text", options: [] } })).scanProject(CONTRACT_PROJECT, { statusField: "Status" });
+      const scan = await (await make({ statusField: { name: "Status", kind: "text", options: [] } })).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
       expect(scan.statusField).toBe("not_single_select");
       expect(scan.issues.map((i) => i.status)).toEqual([null, null, null, null]);
     });
 
     it("statusField null -> not_requested, mọi status null, state vẫn trả", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: null });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: null, assignees: false });
       expect(scan.statusField).toBe("not_requested");
       expect(scan.issues.map((i) => i.status)).toEqual([null, null, null, null]);
       expect(scan.issues.find((i) => i.nodeId === "I_closed")?.state).toBe("CLOSED");
