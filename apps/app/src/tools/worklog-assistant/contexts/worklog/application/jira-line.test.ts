@@ -121,3 +121,13 @@ describe("dòng [jira] của Jira Cloud (102 D-9, AC-10)", () => {
     expect(jiraLine.patCheck(7, "ok", { flavor: "server" })).toBe("[jira] PAT_CHECK by=7 result=ok");
   });
 });
+
+describe("jiraLine.ruleTicketCheck (093b D-7, AC-15)", () => {
+  it("RULE_TICKET_CHECK: số khoá, số lần đọc, số đếm theo trạng thái, kết quả, ms làm tròn; chỉ số và mã", () => {
+    const c = { tickets: 53, read: 50, ok: 48, notFound: 1, forbidden: 1, skipped: 3 };
+    expect(jiraLine.ruleTicketCheck(7, c, "ok", 12.6)).toBe("[jira] RULE_TICKET_CHECK by=7 tickets=53 read=50 ok=48 notFound=1 forbidden=1 skipped=3 result=ok ms=13");
+    const stopped = jiraLine.ruleTicketCheck(7, { tickets: 3, read: 1, ok: 0, notFound: 0, forbidden: 0, skipped: 0 }, "unauthorized", -1);
+    expect(stopped).toBe("[jira] RULE_TICKET_CHECK by=7 tickets=3 read=1 ok=0 notFound=0 forbidden=0 skipped=0 result=unauthorized ms=0");
+    expect(stopped.replace(/=[^ ]+/g, "=<v>")).toBe("[jira] RULE_TICKET_CHECK by=<v> tickets=<v> read=<v> ok=<v> notFound=<v> forbidden=<v> skipped=<v> result=<v> ms=<v>");
+  });
+});

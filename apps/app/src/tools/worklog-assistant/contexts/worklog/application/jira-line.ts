@@ -25,7 +25,17 @@ export interface JiraLineDetail {
   readonly flavor?: JiraFlavor;
 }
 
-const flavorSuffix = (flavor: JiraFlavor | undefined): string => (flavor === "cloud" ? " flavor=cloud" : "");
+/** Số đếm của dòng `[jira] RULE_TICKET_CHECK` (093b D-7). */
+export interface RuleTicketCheckCounts {
+  readonly tickets: number;
+  readonly read: number;
+  readonly ok: number;
+  readonly notFound: number;
+  readonly forbidden: number;
+  readonly skipped: number;
+}
+
+const flavorSuffix =(flavor: JiraFlavor | undefined): string => (flavor === "cloud" ? " flavor=cloud" : "");
 const detail = (d: JiraLineDetail): string =>
   `${d.status !== undefined ? ` status=${d.status}` : ""}${d.cause !== undefined ? ` cause=${d.cause}` : ""}${flavorSuffix(d.flavor)}`;
 
@@ -66,6 +76,13 @@ export const jiraLine = {
    * Không bao giờ có khoá ticket, summary, ngày, địa chỉ hay token.
    */
   issueCheck: (by: number, tickets: number, result: string, ms: number): string => `[jira] ISSUE_CHECK by=${by} tickets=${tickets} result=${result} ms=${Math.max(0, Math.round(ms))}`,
+  /**
+   * Một lần kiểm ticket của bộ rule (093b D-7), chỉ khi có ít nhất một lần đọc: `tickets` = số khoá khác nhau của bộ, `read` = số lần gọi
+   * `readIssue`, số đếm theo trạng thái, `result` = `ok` hay `kind` làm dừng việc kiểm. Không bao giờ có khoá ticket, `ruleSetId`, tên dự án,
+   * địa chỉ, token hay email.
+   */
+  ruleTicketCheck: (by: number, c: RuleTicketCheckCounts, result: string, ms: number): string =>
+    `[jira] RULE_TICKET_CHECK by=${by} tickets=${c.tickets} read=${c.read} ok=${c.ok} notFound=${c.notFound} forbidden=${c.forbidden} skipped=${c.skipped} result=${result} ms=${Math.max(0, Math.round(ms))}`,
   /**
    * Một lần ghi worklog lên Jira (096 D-11): chỉ `kind` và mã. Không bao giờ có ngày, khoá ticket, description, câu lỗi Jira, worklog id,
    * địa chỉ hay token.
