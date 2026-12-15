@@ -26,7 +26,7 @@ Mốc của tài khoản có sẵn: (a) giờ chạy migration (giờ tường, 
 6. Phạm vi project lọc lúc đọc (chuông member chỉ đếm issue trong phạm vi, 031); mốc theo tài khoản, không theo board.
 
 ## Hệ quả
-- Không thêm ghi theo người ở đường nóng của worker; đếm chuông là một truy vấn join theo người xem (vài trăm hàng).
+- Không thêm ghi theo người ở đường nóng của worker; đếm chuông nạp issue có bản dịch hoặc có dấu chưa đọc (join theo người xem) rồi tính chưa đọc bằng `readStateFor` trong JS để quy tắc nằm một chỗ; ổn ở quy mô vài người × vài trăm issue. Lớn hơn thì đưa phép so mốc vào SQL.
 - Số chưa đọc của admin ngay sau nâng cấp bằng số trước nâng cấp; member có sẵn bắt đầu từ 0.
 - Board được cấp sau làm hiện chưa đọc các bản dịch sau mốc tài khoản trên board đó (chấp nhận, spec 103 Câu hỏi 4).
 - Hai cách gọi lệnh đọc cùng tồn tại tới khi re-lock 030 AC-19; web chỉ dùng `PUT`.
