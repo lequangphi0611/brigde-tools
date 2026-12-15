@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { markRead, markUnread, onTranslationReady, countsAsNewTranslation, READ_STATE_READ, isUnread } from "./read-state.ts";
+import {
+  coveredByUpTo,
+  countsAsNewTranslation,
+  isUnread,
+  lastTranslatedAtOnReady,
+  markRead,
+  markReadFor,
+  markUnread,
+  markUnreadFor,
+  NO_READ_MARK,
+  onTranslationReady,
+  READ_STATE_READ,
+  readStateFor,
+  unreadAt,
+} from "./read-state.ts";
 
 const T1 = "2026-12-01T03:00:00.000Z";
 const T2 = "2026-12-01T04:00:00.000Z";
@@ -50,5 +64,89 @@ describe("markUnread", () => {
   it("đặt unreadSince = now nếu chưa có, giữ cái cũ nếu đã có", () => {
     expect(markUnread(READ_STATE_READ, T2)).toEqual({ unreadSince: T2, lastTranslatedAt: null });
     expect(markUnread({ unreadSince: T1, lastTranslatedAt: T1 }, T2).unreadSince).toBe(T1);
+  });
+});
+
+describe("103 AC-1 read state theo người xem (readStateFor, markReadFor, markUnreadFor)", () => {
+  const T3 = "2026-12-01T05:00:00.000Z";
+  const issue = { lastTranslatedAt: T2 };
+  const mark = (readUpTo: string | null, unreadSince: string | null = null) => ({ readUpTo, unreadSince });
+
+  it("không dấu, không mốc → chưa đọc, at = lastTranslatedAt", () => {
+    const s = readStateFor(issue, NO_READ_MARK, null);
+    expect(s).toEqual({ unreadSince: T2, lastTranslatedAt: T2 });
+    expect(isUnread(s)).toBe(true);
+    expect(unreadAt(s)).toBe(T2);
+  });
+
+  it("mốc đúng bằng bản dịch → đã đọc; mốc trước bản dịch → chưa đọc", () => {
+    expect(isUnread(readStateFor(issue, NO_READ_MARK, T2))).toBe(false);
+    expect(isUnread(readStateFor(issue, NO_READ_MARK, T1))).toBe(true);
+    expect(isUnread(readStateFor(issue, NO_READ_MARK, T3))).toBe(false);
+  });
+
+  it("dấu readUpTo = T2 → đã đọc; readUpTo = T1 → chưa đọc", () => {
+    expect(isUnread(readStateFor(issue, mark(T2), null))).toBe(false);
+    expect(isUnread(readStateFor(issue, mark(T1), null))).toBe(true);
+    expect(isUnread(readStateFor(issue, mark(T1), T2))).toBe(false);
+  });
+
+  it("dấu unreadSince → chưa đọc dù readUpTo ≥ bản dịch hoặc mốc sau bản dịch; at = lastTranslatedAt", () => {
+    for (const s of [readStateFor(issue, mark(T2, T3), null), readStateFor(issue, mark(null, T3), T3), readStateFor(issue, mark(T3, T3), T3)]) {
+      expect(isUnread(s)).toBe(true);
+      expect(unreadAt(s)).toBe(T2);
+    }
+  });
+
+  it("issue chưa từng dịch: dấu unreadSince → chưa đọc, at = unreadSince; không dấu → đã đọc", () => {
+    const never = { lastTranslatedAt: null };
+    const s = readStateFor(never, mark(null, T3), null);
+    expect(isUnread(s)).toBe(true);
+    expect(unreadAt(s)).toBe(T3);
+    expect(readStateFor(never, NO_READ_MARK, null)).toEqual(READ_STATE_READ);
+  });
+
+  it("so bằng thời điểm, không so chuỗi", () => {
+    expect(isUnread(readStateFor({ lastTranslatedAt: "2026-12-01T11:00:00+07:00" }, NO_READ_MARK, T1))).toBe(true); // 04:00Z > 03:00Z
+    expect(isUnread(readStateFor({ lastTranslatedAt: "2026-12-01T10:00:00+07:00" }, NO_READ_MARK, T1))).toBe(false); // = 03:00Z
+  });
+
+  it("markReadFor: upTo trước bản dịch hoặc null → newer_translation; upTo = bản dịch → dấu { readUpTo: T2, unreadSince: null }", () => {
+    const unread = readStateFor(issue, NO_READ_MARK, null);
+    expect(markReadFor(unread, NO_READ_MARK, T1)).toEqual({ changed: false, state: unread, reason: "newer_translation" });
+    expect(markReadFor(unread, NO_READ_MARK, null)).toMatchObject({ changed: false, reason: "newer_translation" });
+    const done = markReadFor(unread, NO_READ_MARK, T2);
+    expect(done).toEqual({ changed: true, mark: { readUpTo: T2, unreadSince: null }, state: { unreadSince: null, lastTranslatedAt: T2 } });
+    if (done.changed) expect(isUnread(readStateFor(issue, done.mark, null))).toBe(false);
+  });
+
+  it("markReadFor giữ readUpTo lớn hơn và xoá unreadSince tay", () => {
+    const s = readStateFor(issue, mark(T3, T3), null);
+    expect(markReadFor(s, mark(T3, T3), T3)).toMatchObject({ changed: true, mark: { readUpTo: T3, unreadSince: null } });
+    const manual = readStateFor({ lastTranslatedAt: null }, mark(T1, T3), null);
+    expect(markReadFor(manual, mark(T1, T3), null)).toMatchObject({ changed: true, mark: { readUpTo: T1, unreadSince: null } });
+  });
+
+  it("markReadFor trên issue đã đọc → already_read; markUnreadFor giữ unreadSince cũ, giữ readUpTo", () => {
+    const read = readStateFor(issue, mark(T2), null);
+    expect(markReadFor(read, mark(T2), T2)).toMatchObject({ changed: false, reason: "already_read" });
+    expect(markUnreadFor(mark(T2), T3)).toEqual({ readUpTo: T2, unreadSince: T3 });
+    expect(markUnreadFor(mark(T2, T1), T3)).toEqual({ readUpTo: T2, unreadSince: T1 });
+  });
+
+  it("coveredByUpTo khớp markReadFor(...).changed", () => {
+    const marks = [NO_READ_MARK, mark(T1), mark(T2), mark(null, T3), mark(T2, T3)];
+    for (const m of marks) {
+      for (const start of [null, T1, T2]) {
+        const s = readStateFor(issue, m, start);
+        for (const upTo of [T1, T2, T3]) expect(coveredByUpTo(s, upTo)).toBe(markReadFor(s, m, upTo).changed);
+      }
+    }
+  });
+
+  it("lastTranslatedAtOnReady: có mục được tính → occurredAt; không có mục → giữ nguyên", () => {
+    expect(lastTranslatedAtOnReady(null, ready(["new_comment"], T1))).toBe(T1);
+    expect(lastTranslatedAtOnReady(T1, ready(["requested"], T2))).toBe(T2);
+    expect(lastTranslatedAtOnReady(T1, ready([], T2))).toBe(T1);
   });
 });
