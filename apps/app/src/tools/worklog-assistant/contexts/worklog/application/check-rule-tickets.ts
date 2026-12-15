@@ -108,7 +108,7 @@ export class CheckRuleTickets {
     if (failure?.kind === "unauthorized") this.deps.credentials.reportUnauthorized(credential); // trước dòng log và trước khi trả về
     const count = (s: RuleTicketStatus): number => [...statuses.values()].filter((x) => x === s).length;
     const counts = { tickets: plan.keys.length, read: reads, ok: count("ok"), notFound: count("not_found"), forbidden: count("forbidden"), skipped: plan.skipped.length };
-    this.deps.log(jiraLine.ruleTicketCheck(credential.userId, counts, failure?.kind ?? "ok", elapsed() - started));
+    if (reads > 0) this.deps.log(jiraLine.ruleTicketCheck(credential.userId, counts, failure?.kind ?? "ok", elapsed() - started));
     if (failure?.kind === "unauthorized") return { ok: false, error: "needs_reentry" };
     return result(failure === null ? null : stoppedOf(failure));
   }

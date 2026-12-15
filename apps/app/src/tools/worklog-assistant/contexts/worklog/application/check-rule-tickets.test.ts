@@ -227,7 +227,7 @@ describe("093b CheckRuleTickets hạn tổng, huỷ, ngoại lệ (AC-10)", () =
     ac.abort();
     expect(await s.use.check(MAI, SET_ID, 1, { signal: ac.signal })).toMatchObject({ ok: true, check: { tickets: tickets(["SMLOG-1", "unchecked"], ["SMLOG-2", "unchecked"], ["ADM-7", "unchecked"]), stopped: { kind: "unreachable", reason: "timeout" } } });
     expect(s.reads()).toBe(0);
-    expect(s.lines).toEqual([LINE(0, 0, 0, 0, "unreachable")]);
+    expect(s.lines).toEqual([]); // D-7: chỉ ghi khi có ít nhất một lần đọc
   });
 
   it("cổng ném (thông điệp chứa token, địa chỉ) → unreachable network; thông điệp không xuất hiện trong kết quả hay log", async () => {

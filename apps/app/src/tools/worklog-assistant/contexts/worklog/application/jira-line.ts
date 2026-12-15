@@ -35,7 +35,7 @@ export interface RuleTicketCheckCounts {
   readonly skipped: number;
 }
 
-const flavorSuffix =(flavor: JiraFlavor | undefined): string => (flavor === "cloud" ? " flavor=cloud" : "");
+const flavorSuffix = (flavor: JiraFlavor | undefined): string => (flavor === "cloud" ? " flavor=cloud" : "");
 const detail = (d: JiraLineDetail): string =>
   `${d.status !== undefined ? ` status=${d.status}` : ""}${d.cause !== undefined ? ` cause=${d.cause}` : ""}${flavorSuffix(d.flavor)}`;
 
