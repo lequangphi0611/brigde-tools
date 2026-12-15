@@ -22,6 +22,8 @@ export interface IssueListRow {
   readonly unread: boolean;
   /** Mốc bản dịch mới nhất; UI gửi làm `upTo` khi đánh dấu đã đọc dòng này (006b). */
   readonly lastTranslatedAt: string | null;
+  /** Khớp theo số issue khi tìm dạng "số hoặc chữ" (010 Q-1; các dòng này đứng đầu). Mọi trường hợp khác `false` (108, Nhóm khớp số). */
+  readonly matchedByNumber: boolean;
 }
 
 /** Số dòng tối đa của Inbox sau lọc + tìm (010); `total` vẫn là số dòng sau lọc + tìm. */
@@ -39,6 +41,8 @@ export interface IssueListView {
   /** Project đã dùng để lọc (project đang xem hiệu lực, hoặc `seq` được hỏi tường minh); `null`: không có project nào, hoặc `seq` hỏi không thuộc project đang theo dõi. */
   readonly project: ProjectInfo | null;
   readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null };
+  /** `ghUpdatedAt` của dòng đầu tiên bị cắt bởi `INBOX_LIMIT` (dòng thứ 101 sau lọc + tìm + sắp); `null` khi `total ≤ INBOX_LIMIT` (108, ghi chú nhóm ngày cuối thiếu). */
+  readonly nextOmittedUpdatedAt: string | null;
 }
 
 const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -65,7 +69,7 @@ export class IssueListQuery {
           ? (resolveViewingProject(tracking.getViewingProject(input.viewer), active) ?? undefined)
           : active.find((p) => p.seq === input.project);
       const filter = { state, project: input.project ?? selected?.seq ?? null, q };
-      if (!selected) return { issues: [], total: 0, counts: { open: 0, closed: 0 }, projects, project: null, filter };
+      if (!selected) return { issues: [], total: 0, counts: { open: 0, closed: 0 }, projects, project: null, filter, nextOmittedUpdatedAt: null };
 
       const scoped = tracking.listLoadedIssues({ onBoardOfProject: selected.id });
       const titleOf = (ids: readonly string[]): Map<string, Content> =>
@@ -106,14 +110,16 @@ export class IssueListQuery {
             Date.parse(b.issue.ghUpdatedAt) - Date.parse(a.issue.ghUpdatedAt) ||
             byId(a.issue.id, b.issue.id),
         );
-      const shown = filtered.slice(0, INBOX_LIMIT).map((c) => c.issue);
+      const shownCandidates = filtered.slice(0, INBOX_LIMIT);
+      const shown = shownCandidates.map((c) => c.issue);
+      const nextOmittedUpdatedAt = filtered[INBOX_LIMIT]?.issue.ghUpdatedAt ?? null;
 
       if (!search) {
         titles = titleOf(shown.map((i) => i.id));
         translations = translationsOf(titles);
       }
       const readStates = tracking.listReadStates(input.viewer, shown.map((i) => i.id));
-      const issues = shown.map((i): IssueListRow => {
+      const issues = shownCandidates.map(({ issue: i, byNumber }): IssueListRow => {
         const title = titles.get(i.id);
         const translation = title ? translations.get(title.id) : undefined;
         const readState = readStates.get(i.id);
@@ -127,9 +133,10 @@ export class IssueListQuery {
           titleTranslation: translation && title ? { text: translation.text, stale: translation.sourceHash !== title.hash } : null,
           unread: isUnread(readState ?? READ_STATE_READ),
           lastTranslatedAt: readState?.lastTranslatedAt ?? null,
+          matchedByNumber: byNumber,
         };
       });
-      return { issues, total: filtered.length, counts, projects, project: projectInfo(selected), filter };
+      return { issues, total: filtered.length, counts, projects, project: projectInfo(selected), filter, nextOmittedUpdatedAt };
     });
   }
 }

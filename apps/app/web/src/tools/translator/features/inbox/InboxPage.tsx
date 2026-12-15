@@ -1,5 +1,6 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
+import { useLocalDayTick } from "../../../../shared/lib/use-local-day-tick.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconInbox, IconSearch } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
@@ -10,6 +11,8 @@ import { inboxSequence, IssuePanel } from "../issue-reader/index.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
+import { InboxGroup } from "./InboxGroup.tsx";
+import { flattenSections, groupInboxRows, inboxRowTime, inboxSectionHeadingIds, type InboxSection } from "./inbox-sections.ts";
 import { dataFilters, filtersFromSearch, listKind, projectNotFound, searchFromFilters, truncatedLine } from "./inbox-search.ts";
 import { IssueRow } from "./IssueRow.tsx";
 import { useIssueList } from "./use-issue-list.ts";
@@ -17,7 +20,10 @@ import styles from "./InboxPage.module.css";
 
 const route = getRouteApi("/");
 
-/** Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, project đang xem, tìm theo số / title; mới cập nhật trước. */
+/**
+ * Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, project đang xem, tìm theo số / title; mới cập nhật trước.
+ * Chia thành mục theo ngày của `Issue.updatedAt` theo giờ máy người xem (108); render lại lúc nửa đêm địa phương.
+ */
 export function InboxPage() {
   const search = route.useSearch();
   const navigate = useNavigate();
@@ -25,6 +31,10 @@ export function InboxPage() {
   const { value, retry, stale } = useIssueList(filters);
   const isAdmin = useIsAdmin();
   const noBoard = !isAdmin && value.state === "ok" && value.data.projects.length === 0;
+  useLocalDayTick();
+  const now = new Date();
+  const sections =
+    value.state === "ok" ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt ?? null }) : [];
 
   const go = (next: Filters, replace: boolean): void => void navigate({ to: "/", search: searchFromFilters(next), replace });
 
@@ -41,6 +51,8 @@ export function InboxPage() {
         <Body
           isAdmin={isAdmin}
           data={value.data}
+          sections={sections}
+          now={now}
           filters={filters}
           search={search}
           panelIssue={search.issue}
@@ -49,7 +61,7 @@ export function InboxPage() {
           onStateChange={(state) => go({ ...filters, state }, false)}
         />
       ) : null}
-      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={value.state === "ok" ? inboxSequence(value.data.issues) : []} /> : null}
+      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={inboxSequence(flattenSections(sections))} /> : null}
     </PageLayout>
   );
 }
@@ -57,6 +69,9 @@ export function InboxPage() {
 interface BodyProps {
   readonly isAdmin: boolean;
   readonly data: IssueListDto;
+  /** Mục của danh sách theo thứ tự hiển thị (108). */
+  readonly sections: readonly InboxSection[];
+  readonly now: Date;
   readonly filters: Filters;
   readonly search: object;
   readonly panelIssue: string | undefined;
@@ -65,8 +80,7 @@ interface BodyProps {
   readonly onStateChange: (state: Filters["state"]) => void;
 }
 
-function Body({ isAdmin, data, filters, search, panelIssue, busy, onQChange, onStateChange }: BodyProps) {
-  const now = new Date();
+function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy, onQChange, onStateChange }: BodyProps) {
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
   const missing = projectNotFound(data);
@@ -82,6 +96,7 @@ function Body({ isAdmin, data, filters, search, panelIssue, busy, onQChange, onS
     );
   }
   const kind = listKind(data, shown.q);
+  const headingIds = inboxSectionHeadingIds(sections);
   const showAll = (): void => onStateChange("all");
   const copy: NoResultsCopy | null =
     kind !== "no-results" ? null : shown.q !== "" ? searchNoResultsCopy(shown.q, shown.state, data.counts) : stateNoResultsCopy(shown.state === "closed" ? "closed" : "open");
@@ -111,9 +126,13 @@ function Body({ isAdmin, data, filters, search, panelIssue, busy, onQChange, onS
           {data.total > data.issues.length ? (
             <p role="note" className={`${styles.sub} t-meta`} data-testid="inbox-truncated">{truncatedLine(data.issues.length, data.total)}</p>
           ) : null}
-          <ul className={styles.rows}>
-            {data.issues.map((r) => <IssueRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} />)}
-          </ul>
+          {sections.map((section, i) => (
+            <InboxGroup key={headingIds[i]} section={section} headingId={headingIds[i]!}>
+              {section.rows.map((r) => (
+                <IssueRow key={r.id} row={r} time={inboxRowTime(section.kind, r.ghUpdatedAt, now)} search={search} panelCurrent={panelIssue === r.id} />
+              ))}
+            </InboxGroup>
+          ))}
         </>
       ) : null}
     </section>

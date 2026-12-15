@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { issuePanelNav } from "../issue-reader/index.ts";
@@ -9,7 +8,8 @@ import styles from "./IssueRow.module.css";
 
 interface IssueRowProps {
   readonly row: IssueRowDto;
-  readonly now: Date;
+  /** Giờ trên dòng đã định dạng (108 D-6): chữ hiện và `title` (ngày giờ đầy đủ, hoặc không có). */
+  readonly time: { readonly text: string; readonly title: string | null };
   /** Search hiện tại của `/` (giữ bộ lọc khi mở panel). */
   readonly search: object;
   /** Dòng đang mở trong panel (027). */
@@ -20,7 +20,7 @@ interface IssueRowProps {
  * Một dòng của danh sách: title (Việt, hoặc Nhật khi chưa dịch) + meta; link phủ gần cả dòng sang trang issue.
  * Dòng chưa đọc có chấm (kèm chữ cho trình đọc màn hình) và nút đánh dấu đã đọc ở mép phải, nằm ngoài `<a>`.
  */
-export function IssueRow({ row, now, search, panelCurrent }: IssueRowProps) {
+export function IssueRow({ row, time, search, panelCurrent }: IssueRowProps) {
   const label = row.repo !== null && row.number !== null ? `${row.repo}#${row.number}` : null;
   const titleClass = `${styles.title} ${row.unread ? "t-body-strong" : "t-body"}`;
   return (
@@ -45,7 +45,7 @@ export function IssueRow({ row, now, search, panelCurrent }: IssueRowProps) {
           {row.closed ? <StatusBadge tone="neutral" data-testid="issue-row-closed">Đã đóng</StatusBadge> : null}
           {label ? <span>{label}</span> : null}
           {label ? <span aria-hidden="true">·</span> : null}
-          <time dateTime={row.ghUpdatedAt}>{formatTime(row.ghUpdatedAt, now)}</time>
+          <time dateTime={row.ghUpdatedAt} {...(time.title !== null ? { title: time.title } : {})}>{time.text}</time>
         </span>
       </Link>
       {row.unread ? <RowMarkReadButton issueId={row.id} lastTranslatedAt={row.lastTranslatedAt} /> : null}

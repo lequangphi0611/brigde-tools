@@ -35,7 +35,7 @@ src/
     ui/                   # primitive theo design system (danh sách bên dưới)
     api/                  # change-feed/ (052: luồng đẩy SSE qua SharedWorker, một kết nối cho mọi tab; `installChangeFeed`, `useFeedStatus`, `pollIntervalMs`), getJson/FetchResult, Polled + usePolledQuery, session-expiry (bọc fetch: 401 unauthenticated/setup_required → callback do app/identity đăng ký)
     router/               # rootRoute dùng chung, kiểu ToolDefinition, tool-guard.ts (requireTool, ToolAccessDenied)
-    lib/                  # hàm thuần không thuộc tool nào (format-time)
+    lib/                  # hàm thuần không thuộc tool nào (format-time, local-day-tick) và hook nhỏ dùng chung (use-local-day-tick: render lại lúc nửa đêm địa phương, 108)
   styles/                 # tokens.json → tokens.css (sinh bằng pnpm tokens), base.css (reset, [hidden])
 ```
 

@@ -11,6 +11,8 @@ export interface IssueRowDto {
   readonly titleTranslation: { readonly text: string; readonly stale: boolean } | null;
   readonly unread: boolean;
   readonly lastTranslatedAt: string | null;
+  /** Khớp theo số issue khi tìm dạng "số hoặc chữ" (108, nhóm "Khớp số issue"). */
+  readonly matchedByNumber: boolean;
 }
 
 export type InboxState = "open" | "closed" | "all";
@@ -32,6 +34,8 @@ export interface IssueListDto {
   readonly projects: readonly InboxProjectDto[];
   readonly project: InboxProjectDto | null;
   readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null };
+  /** `ghUpdatedAt` của dòng đầu tiên bị cắt bởi trần 100; `null` khi không bị cắt (108). */
+  readonly nextOmittedUpdatedAt: string | null;
 }
 
 /** Bộ lọc của Inbox, đã chuẩn hoá: `q` rỗng = không tìm. */

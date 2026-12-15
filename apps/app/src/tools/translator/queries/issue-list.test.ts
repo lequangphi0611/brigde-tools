@@ -168,6 +168,48 @@ describe("010 AC-2 IssueListQuery.list", () => {
     expect(found.total).toBe(1);
   });
 
+  it("108 AC-7 matchedByNumber: true chỉ với dòng khớp số của dạng \"số hoặc chữ\"; mọi trường hợp khác false", () => {
+    seed();
+    addIssue("M", { updatedAt: "2026-12-01T04:00:00Z", number: 40 });
+    setTitle("M", "12月の障害");
+    onBoard(P1, "M");
+    onBoard(P2, "M");
+    const flags = (v: { issues: readonly { id: string; matchedByNumber: boolean }[] }) => v.issues.map((r) => [r.id, r.matchedByNumber]);
+    expect(flags(query.list({ viewer: V, scope: { kind: "all" }, project: 2, q: "12" }))).toEqual([["A", true], ["K", true], ["M", false]]);
+    expect(flags(query.list({ viewer: V, scope: { kind: "all" }, project: 2, q: "#12" }))).toEqual([["A", false], ["K", false]]);
+    expect(flags(query.list({ viewer: V, scope: { kind: "all" }, project: 2, q: "acme/api#12" }))).toEqual([["K", false]]);
+    expect(flags(query.list({ viewer: V, scope: { kind: "all" }, project: 2, q: "障害" }))).toEqual([["M", false]]);
+    expect(flags(query.list({ viewer: V, scope: { kind: "all" }, project: 2 }))).toEqual([["M", false], ["A", false], ["K", false]]);
+  });
+
+  it("108 AC-6 nextOmittedUpdatedAt = ghUpdatedAt của dòng thứ 101 sau lọc + tìm + sắp; null khi total ≤ 100", () => {
+    addProject(P1, 1);
+    const at = (n: number) => new Date(Date.parse("2026-11-01T00:00:00Z") + n * 60000).toISOString();
+    for (let n = 1; n <= 105; n++) {
+      const id = `B${String(n).padStart(3, "0")}`;
+      addIssue(id, { number: n, repo: "acme/bulk", updatedAt: at(n), closed: n === 5 });
+      setTitle(id, n <= 2 ? `古い課題 ${n}` : `課題 ${n}`);
+      onBoard(P1, id);
+    }
+    // Mở: 104 dòng (B005 đóng), mới trước → dòng 101 là B004 (B105..B006 = 100 dòng, rồi B004).
+    const open = query.list({ viewer: V, scope: { kind: "all" } });
+    expect(open.total).toBe(104);
+    expect(open.issues).toHaveLength(100);
+    expect(open.nextOmittedUpdatedAt).toBe(at(4));
+    // Tất cả: 105 dòng → dòng 101 là B005.
+    expect(query.list({ viewer: V, scope: { kind: "all" }, state: "all" }).nextOmittedUpdatedAt).toBe(at(5));
+    // Tìm thu hẹp còn ≤ 100 → null.
+    const found = query.list({ viewer: V, scope: { kind: "all" }, q: "古い" });
+    expect(found.total).toBe(2);
+    expect(found.nextOmittedUpdatedAt).toBeNull();
+    // Lọc Đóng: một dòng → null.
+    expect(query.list({ viewer: V, scope: { kind: "all" }, state: "closed" }).nextOmittedUpdatedAt).toBeNull();
+  });
+
+  it("108 nextOmittedUpdatedAt null khi không có project", () => {
+    expect(query.list({ viewer: V, scope: { kind: "all" } })).toMatchObject({ project: null, issues: [], nextOmittedUpdatedAt: null });
+  });
+
   it("chỉ đọc: không ghi hàng nào", () => {
     seed();
     const dump = () => JSON.stringify(["issue", "content", "project_issue", "job", "content_translation"].map((t) => db.raw.prepare(`SELECT * FROM ${t}`).all()));
