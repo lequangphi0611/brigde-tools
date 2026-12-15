@@ -1,7 +1,6 @@
-import { Link } from "@tanstack/react-router";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import { issuePanelNav } from "../issue-reader/index.ts";
+import { issuePanelNav, PanelRowLink } from "../issue-reader/index.ts";
 import type { IssueRowDto } from "./api.ts";
 import { RowMarkReadButton } from "./RowMarkReadButton.tsx";
 import styles from "./IssueRow.module.css";
@@ -14,18 +13,20 @@ interface IssueRowProps {
   readonly search: object;
   /** Dòng đang mở trong panel (027). */
   readonly panelCurrent: boolean;
+  /** Panel đang mở (dòng nào cũng được): bấm dòng thì đổi issue bằng `replace` (112 D-3). */
+  readonly panelOpen: boolean;
 }
 
 /**
  * Một dòng của danh sách: title (Việt, hoặc Nhật khi chưa dịch) + meta; link phủ gần cả dòng sang trang issue.
  * Dòng chưa đọc có chấm (kèm chữ cho trình đọc màn hình) và nút đánh dấu đã đọc ở mép phải, nằm ngoài `<a>`.
  */
-export function IssueRow({ row, time, search, panelCurrent }: IssueRowProps) {
+export function IssueRow({ row, time, search, panelCurrent, panelOpen }: IssueRowProps) {
   const label = row.repo !== null && row.number !== null ? `${row.repo}#${row.number}` : null;
   const titleClass = `${styles.title} ${row.unread ? "t-body-strong" : "t-body"}`;
   return (
     <li className={styles.row} data-testid="issue-row" data-issue-id={row.id} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
-      <Link {...issuePanelNav("/", search, row.id)} className={styles.link}>
+      <PanelRowLink {...issuePanelNav("/", search, row.id, { panelOpen })} panelCurrent={panelCurrent} className={styles.link}>
         <span className={styles.dotCell}>
           {row.unread ? (
             <span className={styles.dot} data-testid="issue-row-unread">
@@ -47,7 +48,7 @@ export function IssueRow({ row, time, search, panelCurrent }: IssueRowProps) {
           {label ? <span aria-hidden="true">·</span> : null}
           <time dateTime={row.ghUpdatedAt} {...(time.title !== null ? { title: time.title } : {})}>{time.text}</time>
         </span>
-      </Link>
+      </PanelRowLink>
       {row.unread ? <RowMarkReadButton issueId={row.id} lastTranslatedAt={row.lastTranslatedAt} /> : null}
     </li>
   );

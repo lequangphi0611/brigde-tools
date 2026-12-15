@@ -75,6 +75,7 @@ export function QueuePage() {
                 row={row}
                 now={now}
                 panelCurrent={panelIssue === row.issueId}
+                panelOpen={panelIssue !== undefined}
                 position={group === "waiting" ? i + 1 : null}
                 confirming={confirmJobId === row.jobId}
                 confirmPending={actions.cancel.isPending && actions.cancel.variables === row.issueId}

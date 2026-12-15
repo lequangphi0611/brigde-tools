@@ -30,14 +30,14 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   const navigate = useNavigate();
   useModalPanel(panelRef, issueId, close);
 
-  // j/k: chuyển issue bằng `replace` (không thêm lịch sử), giữ cờ `issuePanel` để đóng panel vẫn lùi đúng.
+  // j/k: chuyển issue bằng `replace` (không thêm lịch sử), giữ cờ `issuePanel` và search lúc mở để đóng panel vẫn lùi đúng.
   const router = useRouter();
   const stepRef = useRef<(dir: "next" | "prev") => void>(() => {});
   stepRef.current = (dir) => {
     const target = nextIssueId(sequence, issueId, dir);
     if (target === null) return;
     const { issue: _drop, ...rest } = router.state.location.search as Record<string, unknown>;
-    void navigate({ ...issuePanelNav(list, rest, target), replace: true } as never);
+    void navigate(issuePanelNav(list, rest, target, { panelOpen: true }));
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {

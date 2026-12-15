@@ -7,7 +7,7 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
-import { inboxSequence, IssuePanel } from "../issue-reader/index.ts";
+import { inboxSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
@@ -36,7 +36,13 @@ export function InboxPage() {
   const sections =
     value.state === "ok" ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt }) : [];
 
-  const go = (next: Filters, replace: boolean): void => void navigate({ to: "/", search: searchFromFilters(next), replace });
+  // Panel đang mở: đổi lọc/tìm giữ panel và issue đang xem, `replace` để Back vẫn đóng panel (112 D-4).
+  const go = (next: Filters, replace: boolean): void =>
+    void navigate(
+      search.issue !== undefined
+        ? issuePanelNav("/", searchFromFilters(next), search.issue, { panelOpen: true })
+        : { to: "/", search: searchFromFilters(next), replace },
+    );
 
   return (
     <PageLayout topbar={<TopbarTitle>Inbox</TopbarTitle>}>
@@ -129,7 +135,7 @@ function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy,
           {sections.map((section, i) => (
             <InboxGroup key={headingIds[i]} section={section} headingId={headingIds[i]!}>
               {section.rows.map((r) => (
-                <IssueRow key={r.id} row={r} time={inboxRowTime(section.kind, r.ghUpdatedAt, now)} search={search} panelCurrent={panelIssue === r.id} />
+                <IssueRow key={r.id} row={r} time={inboxRowTime(section.kind, r.ghUpdatedAt, now)} search={search} panelCurrent={panelIssue === r.id} panelOpen={panelIssue !== undefined} />
               ))}
             </InboxGroup>
           ))}

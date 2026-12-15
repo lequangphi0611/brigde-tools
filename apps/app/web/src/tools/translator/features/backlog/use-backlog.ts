@@ -18,7 +18,7 @@ export const useBacklog = (project: number | undefined, state: BacklogState, q: 
 export function useLoadIssue() {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const search: object = useSearch({ strict: false });
+  const search: { readonly issue?: string } = useSearch({ strict: false });
   const [failures, setFailures] = useState<Readonly<Record<string, LoadFailure>>>({});
   const mutation = useMutation({
     mutationFn: (issueId: string) => postLoadIssue(issueId),
@@ -38,7 +38,7 @@ export function useLoadIssue() {
     load: (issueId: string) =>
       mutation.mutate(issueId, {
         onSuccess: (result: LoadIssueResult) => {
-          if (result.kind !== "failed") void navigate(issuePanelNav("/backlog", search, result.issueId));
+          if (result.kind !== "failed") void navigate(issuePanelNav("/backlog", search, result.issueId, { panelOpen: search.issue !== undefined }));
         },
       }),
     pendingId: mutation.isPending ? mutation.variables : null,

@@ -1,11 +1,12 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { FOCUSABLE_SELECTOR, rowLinkOf, trapTarget } from "./panel-focus.ts";
-import { PANEL_HISTORY_FLAG, type IssuePanelList } from "./issue-panel-nav.ts";
+import { closeStrategy, type IssuePanelList } from "./issue-panel-nav.ts";
 
 /**
- * Đóng panel: mục lịch sử hiện tại do việc mở panel tạo ra thì lùi lịch sử (Back/Esc/nút Đóng cùng một đường, danh sách nguyên trạng,
- * không thêm mục); ngược lại (vd. vào panel bằng cách khác) bỏ `issue` khỏi search bằng `replace`.
+ * Đóng panel theo `closeStrategy` (112 D-4): mục lịch sử hiện tại do việc mở panel tạo ra và bộ lọc chưa đổi từ lúc mở thì lùi lịch sử
+ * (Back/Esc/nút Đóng cùng một đường, danh sách nguyên trạng, không thêm mục); ngược lại (vào panel bằng cách khác, hoặc đã đổi lọc/tìm
+ * trong lúc panel mở) bỏ `issue` khỏi search bằng `replace`, giữ bộ lọc hiện tại.
  */
 export function useCloseIssuePanel(list: IssuePanelList): () => void {
   const router = useRouter();
@@ -14,8 +15,8 @@ export function useCloseIssuePanel(list: IssuePanelList): () => void {
     if (closingRef.current) return;
     closingRef.current = true;
     // Vị trí thật (route danh sách), không phải vị trí mặt nạ của `history.location`: history chỉ giữ state thật trong `__tempLocation`.
-    const state = router.state.location.state as unknown as Record<string, unknown>;
-    if (state[PANEL_HISTORY_FLAG] === true) {
+    const { state, search } = router.state.location;
+    if (closeStrategy(state as unknown as Record<string, unknown>, search) === "back") {
       router.history.back();
       return;
     }
