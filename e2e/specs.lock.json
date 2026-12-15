@@ -42,6 +42,7 @@
   "e2e/specs/091-worklog-calendar-days-off.spec.ts": "36350e49b6fa6ee01956c5da97365efee9d4222299a783b4dab0908c7ecdc0b3",
   "e2e/specs/092-worklog-short-day-reminders.spec.ts": "11f4179bbbc2ac16632de4d6684175831b6e48551d79f91717a1b184f68109c3",
   "e2e/specs/093-logging-rules-mapping.spec.ts": "d4fdcab94778f8ccc0371467c6869092da530cd48ba3b850b1be1dcd7e4638aa",
+  "e2e/specs/093b-rule-ticket-check.spec.ts": "b7600ea151c5999055da0164fba154accc085dae0a05cbf7427625e0b32e1a89",
   "e2e/specs/094-rule-sets-instruction.spec.ts": "6b826716e9ec5fab4ab2657884b0882377362c56a1173d5c8bf197a82d41821e",
   "e2e/specs/095-chat-draft-by-day.spec.ts": "e55117058b903985ef468f9b320d83603955583748344cd1583484a41de710cf",
   "e2e/specs/096-log-batch.spec.ts": "d0205e7bed8ba21108e69ac5333ab6f6015f66d16522dab39e7e22c49d9e14a3",
