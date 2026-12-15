@@ -1,6 +1,6 @@
 import type { JiraWorklog } from "../../../shared/ports/jira-gateway.port.ts";
 import { parseJiraDateTime } from "./jira-datetime.ts";
-import { isJiraTextField } from "./jira-identity.ts";
+import { isJiraAccountId, isJiraTextField } from "./jira-identity.ts";
 
 const WORKLOG_ID = /^[0-9]{1,20}$/;
 const STARTED_MAX_LENGTH = 64;
@@ -32,4 +32,18 @@ export function jiraWorklogOf(raw: unknown, issueKey: string, issueSummary: stri
   // `key` có mặt (kể cả `null`) nhưng sai dạng → không giữ `name`: không rơi về so `name` (D-2), worklog không là của ai.
   const name = key === null && a["key"] !== undefined ? null : authorFieldOf(a["name"]);
   return { id: idText, issueKey, issueSummary, author: { key, name }, startedAt, timeSpentSeconds };
+}
+
+/**
+ * Một worklog Jira Cloud (102 D-6), dùng chung cho adapter và fake: như `jiraWorklogOf`, nhưng tác giả **chỉ** lấy từ `author.accountId`
+ * (Cloud không có `key`/`name`; nếu có cũng bị bỏ): hợp lệ (`isJiraAccountId`) → `{ key: accountId, name: null }`; `accountId` có mặt mà
+ * sai dạng → `null` (adapter: `not_jira`); không có tác giả hay `accountId` → `{ key: null, name: null }` (không của ai). Thuần.
+ */
+export function cloudWorklogOf(raw: unknown, issueKey: string, issueSummary: string | null): JiraWorklog | null {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const { author } = raw as Record<string, unknown>;
+  const a = author !== null && typeof author === "object" && !Array.isArray(author) ? (author as Record<string, unknown>) : {};
+  const accountId = a["accountId"];
+  if (accountId !== undefined && !isJiraAccountId(accountId)) return null;
+  return jiraWorklogOf({ ...(raw as Record<string, unknown>), author: accountId === undefined ? {} : { key: accountId } }, issueKey, issueSummary);
 }

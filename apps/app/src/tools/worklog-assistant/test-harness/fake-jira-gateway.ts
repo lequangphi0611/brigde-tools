@@ -1,7 +1,7 @@
-import { jiraIdentityOf } from "../contexts/worklog/domain/jira-identity.ts";
+import { cloudIdentityOf, jiraIdentityOf } from "../contexts/worklog/domain/jira-identity.ts";
 import { isJiraIssueKey } from "../contexts/worklog/domain/jira-issue-key.ts";
-import { versionNumbersOf } from "../contexts/worklog/domain/jira-server-check.ts";
-import { jiraIssueSummaryOf, jiraWorklogOf } from "../contexts/worklog/domain/jira-worklog.ts";
+import { cloudVersionNumbersOf, versionNumbersOf } from "../contexts/worklog/domain/jira-server-check.ts";
+import { cloudWorklogOf, jiraIssueSummaryOf, jiraWorklogOf } from "../contexts/worklog/domain/jira-worklog.ts";
 import { jiraMessagesOf, worklogWriteBodyOf } from "../contexts/worklog/domain/log-batch.ts";
 import { VN_UTC_OFFSET_MINUTES } from "../contexts/worklog/domain/vn-date.ts";
 import {
@@ -38,7 +38,9 @@ export const DEFAULT_FAKE_JIRA_SCRIPT: FakeJiraScript = { serverInfo: { version:
 function probeOf(s: FakeJiraScript): JiraServerProbe {
   if ("serverInfo" in s) {
     const { version, versionNumbers, deploymentType } = s.serverInfo;
-    return { kind: "ok", version, versionNumbers: [...(versionNumbers ?? versionNumbersOf(version))], deploymentType: deploymentType ?? null };
+    // 102: version Cloud có hậu tố (vd. `1001.0.0-SNAPSHOT`) → phần số đầu, như adapter.
+    const parsed = versionNumbersOf(version);
+    return { kind: "ok", version, versionNumbers: [...(versionNumbers ?? (parsed.length > 0 ? parsed : cloudVersionNumbersOf(version)))], deploymentType: deploymentType ?? null };
   }
   if ("status" in s) return s.status === 401 || s.status === 403 ? { kind: "auth_required", status: s.status } : { kind: "http", status: s.status };
   if ("redirect" in s) return { kind: "redirect", status: s.redirect };
@@ -46,9 +48,20 @@ function probeOf(s: FakeJiraScript): JiraServerProbe {
   return { kind: "unreachable", reason: s.unreachable };
 }
 
-/** Phản hồi `myself` cho một token (089 D-9); harness `POST /__test__/worklog-assistant/jira/myself` đặt. */
+/** Người Jira Cloud của một API token (102 mục "Harness" 1). */
+export interface FakeJiraCloudUser {
+  readonly accountId: string;
+  readonly email: string;
+  readonly displayName?: string;
+}
+
+/**
+ * Phản hồi `myself` cho một token (089 D-9); harness `POST /__test__/worklog-assistant/jira/myself` đặt. (102) `cloudUser`: token là API
+ * token Cloud; chỉ lời gọi bằng `JiraCloudAuth` mang đúng `email` khớp.
+ */
 export type FakeJiraMyselfScript =
   | { readonly user: { readonly key: string; readonly name: string; readonly displayName?: string } }
+  | { readonly cloudUser: FakeJiraCloudUser }
   | { readonly status: number }
   | { readonly redirect: number }
   | { readonly notJira: true }
@@ -58,6 +71,10 @@ export type FakeJiraMyselfScript =
 const UNKNOWN_TOKEN: FakeJiraMyselfScript = { status: 401 };
 
 function whoAmIOf(s: FakeJiraMyselfScript): JiraWhoAmI {
+  if ("cloudUser" in s) {
+    const identity = cloudIdentityOf(s.cloudUser); // cùng luật kiểm của adapter Cloud: accountId sai dạng → not_jira
+    return identity ? { kind: "ok", identity } : { kind: "not_jira" };
+  }
   if ("user" in s) {
     const identity = jiraIdentityOf(s.user); // cùng luật kiểm của adapter thật: sai dạng → not_jira
     return identity ? { kind: "ok", identity } : { kind: "not_jira" };
@@ -68,10 +85,13 @@ function whoAmIOf(s: FakeJiraMyselfScript): JiraWhoAmI {
   return { kind: "unreachable", reason: s.unreachable };
 }
 
-/** Một worklog giả (090 D-10): `id` chuỗi chữ số (vắng → fake tự đánh số tăng dần), `started` dạng Jira. */
+/**
+ * Một worklog giả (090 D-10): `id` chuỗi chữ số (vắng → fake tự đánh số tăng dần), `started` dạng Jira. (102) `author.accountId` cho dữ
+ * liệu của token Cloud (đọc như adapter Cloud: chỉ `accountId`); token Server đọc `key`/`name` như cũ.
+ */
 export interface FakeJiraWorklogSeed {
   readonly id?: string;
-  readonly author: { readonly key?: string; readonly name?: string };
+  readonly author: { readonly key?: string; readonly name?: string; readonly accountId?: string };
   readonly started: string;
   readonly timeSpentSeconds: number;
 }
@@ -105,8 +125,14 @@ function authoredBy(w: JiraWorklog, me: JiraIdentity): boolean {
   return w.author.key !== null ? w.author.key === me.key : w.author.name !== null && w.author.name === me.name;
 }
 
-/** Ngữ nghĩa giả lập JQL + `issue/{key}/worklog` (090 D-10), cùng hằng giới hạn và cùng luật kiểm dạng (domain) với adapter thật. */
-function readWorklogs(script: FakeJiraWorklogsScript, me: JiraIdentity, window: JqlWindow): JiraWorklogRead {
+/** Cách đọc một worklog theo loại Jira, như adapter: Server `key`/`name`, Cloud `accountId` (102). */
+type SeedParser = (raw: FakeJiraWorklogSeed, issueKey: string, issueSummary: string | null) => JiraWorklog | null;
+
+/**
+ * Ngữ nghĩa giả lập JQL + `issue/{key}/worklog` (090 D-10), cùng hằng giới hạn và cùng luật kiểm dạng (domain) với adapter thật. (102) Fake
+ * không mô phỏng phân trang `nextPageToken` của Cloud (khoá ở test adapter, AC-11).
+ */
+function readWorklogs(script: FakeJiraWorklogsScript, me: JiraIdentity, window: JqlWindow, parse: SeedParser): JiraWorklogRead {
   if ("status" in script) {
     const kind = script.status === 401 ? "unauthorized" : script.status === 403 ? "forbidden" : null;
     return kind ? { kind, requests: 1 } : { kind: "http", status: script.status, requests: 1 };
@@ -122,7 +148,7 @@ function readWorklogs(script: FakeJiraWorklogsScript, me: JiraIdentity, window: 
     const summary = jiraIssueSummaryOf(issue.summary);
     const worklogs: JiraWorklog[] = [];
     for (const raw of issue.worklogs) {
-      const w = jiraWorklogOf(raw, issue.key, summary);
+      const w = parse(raw, issue.key, summary);
       if (w === null) return { kind: "not_jira", requests: 1 };
       worklogs.push(w);
     }
@@ -137,6 +163,10 @@ function readWorklogs(script: FakeJiraWorklogsScript, me: JiraIdentity, window: 
   if (candidates.length > JIRA_WORKLOG_MAX_ISSUES) return { kind: "too_many_issues", requests: 1 };
   if (candidates.some((w) => w.length > JIRA_WORKLOG_PAGE_SIZE * JIRA_WORKLOG_MAX_PAGES)) return { kind: "too_many_worklogs", requests: 1 + JIRA_WORKLOG_MAX_PAGES };
   return { kind: "ok", issues: candidates.length, worklogs: candidates.flat(), requests: 1 + candidates.length };
+}
+
+function parserOf(auth: JiraAuth): SeedParser {
+  return typeof auth === "string" ? jiraWorklogOf : cloudWorklogOf;
 }
 
 /** Một ticket "tồn tại" với một token (096 Harness 1); harness `POST /__test__/worklog-assistant/jira/issues` `{ token, issues }` thêm. */
@@ -211,6 +241,9 @@ function writeFailureOfStep(step: Exclude<FakeJiraWriteStep, { readonly ok: true
  * `addWorklog`: ghi lại mọi lần gọi; token lạ → `unauthorized`, ticket không tồn tại → `not_found` (không lấy bước); rồi `perIssue[KEY]`,
  * bước đầu hàng đợi, hay thành công. Thành công: id tự tăng từ 700001, worklog thêm vào dữ liệu worklog của token. Đếm `worklogWrites`.
  * `reset` xoá tập ticket thêm, mọi kịch bản, bản ghi, hai bộ đếm, id về 700001.
+ * (102 mục "Harness") `JiraCloudAuth`: mọi bảng tra theo `apiToken`; khớp khi `myself` là `cloudUser` và `email` bằng đúng email đã gửi
+ * (khác → như token lạ); "người đang dùng" = `accountId`; worklog đọc qua `author.accountId`; worklog tạo ra có tác giả `{ accountId }`;
+ * bản ghi lần ghi giữ thân ba khoá thuần (không dựng ADF), `asKey` = `accountId`. PAT tới token `cloudUser` → `unauthorized`.
  */
 export class FakeJiraGateway implements JiraGateway {
   private script: FakeJiraScript = DEFAULT_FAKE_JIRA_SCRIPT;
@@ -337,23 +370,32 @@ export class FakeJiraGateway implements JiraGateway {
     if (opts.signal?.aborted) return { kind: "unreachable", reason: "timeout", requests: 0 };
     const me = this.identityOf(token);
     if (me === null) return { kind: "unauthorized", requests: 1 }; // Jira: token lạ → 401 ngay ở search
-    return readWorklogs(this.worklogData.get(this.keyOf(token) ?? "") ?? NO_WORKLOGS, me, window);
+    return readWorklogs(this.worklogData.get(this.keyOf(token)) ?? NO_WORKLOGS, me, window, parserOf(token));
   }
 
-  /** Khoá bảng của một giá trị xác thực: PAT → chính chuỗi. (102) `JiraCloudAuth` chưa hiểu → `null` (như token lạ). */
-  private keyOf(auth: JiraAuth): string | null {
-    return typeof auth === "string" ? auth : null;
+  /** Khoá bảng của một giá trị xác thực: PAT → chính chuỗi; (102) `JiraCloudAuth` → `apiToken`. */
+  private keyOf(auth: JiraAuth): string {
+    return typeof auth === "string" ? auth : auth.apiToken;
   }
 
-  /** Phản hồi `myself` của một giá trị xác thực (token lạ → `undefined`). */
+  /**
+   * Phản hồi `myself` hiệu lực của một giá trị xác thực (token lạ → `undefined`). (102) Jira xác thực theo loại: PAT tới token `cloudUser`,
+   * `JiraCloudAuth` tới token `user`, hay email khác email của `cloudUser` → như 401. Kịch bản lỗi áp cho cả hai loại.
+   */
   private myselfOf(auth: JiraAuth): FakeJiraMyselfScript | undefined {
-    const key = this.keyOf(auth);
-    return key === null ? undefined : this.myself.get(key);
+    const script = this.myself.get(this.keyOf(auth));
+    if (script === undefined) return undefined;
+    if (typeof auth === "string") return "cloudUser" in script ? UNKNOWN_TOKEN : script;
+    if ("user" in script) return UNKNOWN_TOKEN;
+    if ("cloudUser" in script && script.cloudUser.email !== auth.email) return UNKNOWN_TOKEN;
+    return script;
   }
 
   private identityOf(auth: JiraAuth): JiraIdentity | null {
     const myself = this.myselfOf(auth);
-    return myself && "user" in myself ? jiraIdentityOf(myself.user) : null;
+    if (myself === undefined) return null;
+    if ("cloudUser" in myself) return cloudIdentityOf(myself.cloudUser);
+    return "user" in myself ? jiraIdentityOf(myself.user) : null;
   }
 
   /** Ticket tồn tại với token: tập thêm hoặc dữ liệu worklog (kể cả `worklogs: []`). `undefined` = không tồn tại; summary đã kiểm dạng. */
@@ -368,7 +410,7 @@ export class FakeJiraGateway implements JiraGateway {
   async readIssue(_baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, opts: JiraCallOptions): Promise<JiraIssueRead> {
     this.issueReads++;
     if (opts.signal?.aborted) return { kind: "unreachable", reason: "timeout" };
-    const token = this.keyOf(auth) ?? "";
+    const token = this.keyOf(auth);
     const script = this.issueScripts.get(token)?.get(key);
     if (script) return issueReadOf(script);
     if (this.identityOf(auth) === null) return { kind: "unauthorized" };
@@ -378,7 +420,7 @@ export class FakeJiraGateway implements JiraGateway {
 
   async addWorklog(_baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite> {
     this.worklogWrites++;
-    const token = this.keyOf(auth) ?? "";
+    const token = this.keyOf(auth);
     const me = this.identityOf(auth);
     this.writeLog.push({ issueKey: key, body: JSON.parse(worklogWriteBodyOf(request)) as unknown, query: "", asKey: me?.key ?? null });
     if (opts.signal?.aborted) return { kind: "unreachable", reason: "timeout" };
@@ -388,13 +430,16 @@ export class FakeJiraGateway implements JiraGateway {
     const script = this.writeScripts.get(token);
     const step: FakeJiraWriteStep = script?.perIssue.get(key) ?? script?.steps.shift() ?? { ok: true };
     if (!("ok" in step)) return writeFailureOfStep(step);
-    const seed = {
+    const cloud = typeof auth !== "string";
+    // (102) Cloud: tác giả `{ accountId }` (`authorOverride.key` làm accountId khác); Server như 096.
+    const author = cloud ? { accountId: step.authorOverride?.key ?? me.key } : (step.authorOverride ?? { key: me.key, name: me.name });
+    const seed: FakeJiraWorklogSeed = {
       id: String(this.nextWrittenId++),
-      author: step.authorOverride ?? { key: me.key, name: me.name },
+      author,
       started: step.startedOverride ?? request.started,
       timeSpentSeconds: request.timeSpentSeconds,
     };
-    const w = jiraWorklogOf(seed, key, issue.summary); // cùng luật kiểm dạng của adapter: response sai → not_jira
+    const w = parserOf(auth)(seed, key, issue.summary); // cùng luật kiểm dạng của adapter: response sai → not_jira
     if (w === null) return { kind: "not_jira" };
     this.appendWorklog(token, key, seed);
     return { kind: "created", worklog: { id: w.id, startedAt: w.startedAt, author: { key: w.author.key, name: w.author.name }, timeSpentSeconds: w.timeSpentSeconds } };

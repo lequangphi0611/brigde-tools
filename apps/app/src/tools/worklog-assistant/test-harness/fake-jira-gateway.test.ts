@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { JIRA_UNREACHABLE_REASONS, type JiraBaseUrl, type JiraGateway, type JiraPat, type JiraWorklogStarted, type JqlDate, type JqlWindow } from "../shared/ports/jira-gateway.port.ts";
-import { CONTRACT_LOG_KEY, CONTRACT_WORKLOG_ME, runJiraGatewayContract, runJiraLogContract, runJiraWhoAmIContract, runJiraWorklogsContract } from "../shared/ports/testing/jira-gateway.contract.ts";
+import {
+  CONTRACT_CLOUD_AUTH,
+  CONTRACT_CLOUD_ME,
+  CONTRACT_LOG_KEY,
+  CONTRACT_WORKLOG_ME,
+  runJiraCloudContract,
+  runJiraGatewayContract,
+  runJiraLogContract,
+  runJiraWhoAmIContract,
+  runJiraWorklogsContract,
+} from "../shared/ports/testing/jira-gateway.contract.ts";
 import { DEFAULT_FAKE_JIRA_SCRIPT, FakeJiraGateway } from "./fake-jira-gateway.ts";
 
 const BASE = "https://jira.contract-test.example/jira" as JiraBaseUrl;
@@ -366,5 +376,88 @@ describe("FakeJiraGateway.readIssue, addWorklog (096 Harness, AC-13)", () => {
     expect(await g.readIssue(BASE, TOKEN, "SM-1", { timeoutMs: 1, signal: ac.signal })).toEqual({ kind: "unreachable", reason: "timeout" });
     expect(await g.addWorklog(BASE, TOKEN, "SM-1", req("2026-12-11T09:00:00.000+0700"), { timeoutMs: 1, signal: ac.signal })).toEqual({ kind: "unreachable", reason: "timeout" });
     expect(g.stats()).toMatchObject({ issueReads: 1, worklogWrites: 1 });
+  });
+});
+
+// ---- 102: biến thể Cloud (mục "Harness") ----
+
+runJiraCloudContract("FakeJiraGateway", {
+  unreachable: JIRA_UNREACHABLE_REASONS,
+  create: (scenario) => {
+    const token = CONTRACT_CLOUD_AUTH.apiToken;
+    // Hai fake: `myself` lỗi theo kịch bản cho whoAmI; fake dữ liệu có người Cloud thật để kịch bản lỗi của đọc/ghi áp dụng (như Jira).
+    const who = new FakeJiraGateway();
+    const data = new FakeJiraGateway();
+    if ("site" in scenario) {
+      const me = { cloudUser: scenario.site.me ?? CONTRACT_CLOUD_ME };
+      who.setMyself(token, me);
+      data.setMyself(token, me);
+      data.setWorklogs(token, { issues: scenario.site.issues });
+    } else {
+      who.setMyself(token, scenario);
+      data.setMyself(token, { cloudUser: CONTRACT_CLOUD_ME });
+      data.setWorklogs(token, scenario);
+      data.addIssues(token, [{ key: CONTRACT_LOG_KEY }]);
+      data.setIssueRead(token, { key: CONTRACT_LOG_KEY, ...scenario });
+      data.setWrites(token, { steps: [], perIssue: { [CONTRACT_LOG_KEY]: scenario } });
+    }
+    let requests = 0;
+    // Fake không có server: số request "nhận được" của listWorklogs là `requests` nó báo.
+    const gateway: JiraGateway = {
+      checkServer: (u, o) => data.checkServer(u, o),
+      whoAmI: (u, t, o) => who.whoAmI(u, t, o),
+      readIssue: (u, t, k, o) => data.readIssue(u, t, k, o),
+      addWorklog: (u, t, k, r, o) => data.addWorklog(u, t, k, r, o),
+      listWorklogs: async (u, t, w, o) => {
+        const r = await data.listWorklogs(u, t, w, o);
+        requests += r.requests;
+        return r;
+      },
+    };
+    const calls = () => who.stats().myselfCalls + requests + data.stats().issueReads + data.stats().worklogWrites;
+    return { gateway, baseUrl: BASE, calls, received: () => data.writes().map(({ issueKey, query, body }) => ({ issueKey, query, body })) };
+  },
+});
+
+describe("FakeJiraGateway Cloud (102 mục Harness)", () => {
+  const CLOUD = CONTRACT_CLOUD_AUTH;
+  const MAI = { accountId: "712020:e2e-mai-0001", email: CLOUD.email as string, displayName: "Mai Nguyễn" };
+  const req = { comment: "Họp\nsao-mai/web#1", started: "2026-12-11T09:00:00.000+0700" as JiraWorklogStarted, timeSpentSeconds: 1800 };
+  const W11: JqlWindow = { from: "2026-12-10" as JqlDate, to: "2026-12-12" as JqlDate };
+
+  it("bảng tra theo apiToken; token user (Server) với JiraCloudAuth → unauthorized; PAT tới token cloudUser → unauthorized", async () => {
+    const g = new FakeJiraGateway();
+    g.setMyself(CLOUD.apiToken, { cloudUser: MAI });
+    expect(await g.whoAmI(BASE, CLOUD, opts)).toEqual({ kind: "ok", identity: { key: MAI.accountId, name: MAI.accountId, displayName: "Mai Nguyễn" } });
+    expect(await g.whoAmI(BASE, CLOUD.apiToken as string as JiraPat, opts)).toEqual({ kind: "unauthorized" });
+    g.setMyself(CLOUD.apiToken, { user: { key: "k", name: "n" } });
+    expect(await g.whoAmI(BASE, CLOUD, opts)).toEqual({ kind: "unauthorized" });
+    expect(g.lastWhoAmI()).toEqual({ baseUrl: BASE, token: CLOUD });
+    expect(g.stats().myselfCalls).toBe(3);
+  });
+
+  it("worklog tạo bằng token Cloud: tác giả accountId, hiện ở listWorklogs; bản ghi thân ba khoá thuần, asKey = accountId", async () => {
+    const g = new FakeJiraGateway();
+    g.setMyself(CLOUD.apiToken, { cloudUser: MAI });
+    g.addIssues(CLOUD.apiToken, [{ key: "SM-1", summary: "Sao Mai" }]);
+    const r = await g.addWorklog(BASE, CLOUD, "SM-1", req, opts);
+    expect(r).toEqual({ kind: "created", worklog: { id: "700001", startedAt: "2026-12-11T02:00:00.000Z", author: { key: MAI.accountId, name: null }, timeSpentSeconds: 1800 } });
+    expect(g.writes()).toEqual([{ issueKey: "SM-1", body: { comment: req.comment, started: req.started, timeSpentSeconds: 1800 }, query: "", asKey: MAI.accountId }]);
+    const read = await g.listWorklogs(BASE, CLOUD, W11, opts);
+    expect(read).toMatchObject({ kind: "ok", issues: 1, worklogs: [{ id: "700001", issueKey: "SM-1", issueSummary: "Sao Mai", author: { key: MAI.accountId, name: null } }] });
+  });
+
+  it("authorOverride với token Cloud → accountId khác (không còn là của mình)", async () => {
+    const g = new FakeJiraGateway();
+    g.setMyself(CLOUD.apiToken, { cloudUser: MAI });
+    g.addIssues(CLOUD.apiToken, [{ key: "SM-1" }]);
+    g.setWrites(CLOUD.apiToken, { steps: [{ ok: true, authorOverride: { key: "712020:khac", name: "x" } }] });
+    expect(await g.addWorklog(BASE, CLOUD, "SM-1", req, opts)).toMatchObject({ kind: "created", worklog: { author: { key: "712020:khac", name: null } } });
+  });
+
+  it("checkServer: version Cloud có hậu tố không versionNumbers → phần số đầu", async () => {
+    const g = new FakeJiraGateway();
+    g.setScript({ serverInfo: { version: "1001.0.0-SNAPSHOT", deploymentType: "Cloud" } });
+    expect(await g.checkServer(BASE, opts)).toEqual({ kind: "ok", version: "1001.0.0-SNAPSHOT", versionNumbers: [1001, 0, 0], deploymentType: "Cloud" });
   });
 });

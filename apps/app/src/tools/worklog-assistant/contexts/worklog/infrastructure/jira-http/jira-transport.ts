@@ -99,3 +99,33 @@ export async function sendJiraRequest(
     return { kind: "unreachable", reason: classifyJiraNetworkError(error) };
   }
 }
+
+/** Một lần đọc nhiều request (`listWorklogs`, 090 D-3): `call` gửi tuần tự, `requests()` đếm mọi request đã gửi. */
+export interface JiraReadSession {
+  call(path: string, maxBytes: number, request?: SendRequest): Promise<Sent>;
+  requests(): number;
+}
+
+/**
+ * Phiên đọc của `listWorklogs` (090 D-3, dùng chung hai biến thể): hạn tổng `opts.timeoutMs` (+ signal của người gọi) cho cả lần đọc, mỗi
+ * request còn bị giới hạn `perRequestMs`; hết hạn tổng giữa hai request → không gửi thêm (`unreachable` `timeout`). Mỗi request đi qua
+ * `send` với cùng header `authorization`.
+ */
+export function readSessionOf(
+  send: (path: string, extra: SendHeaders, signal: AbortSignal, maxBytes: number, request?: SendRequest) => Promise<Sent>,
+  authorization: string,
+  opts: JiraCallOptions,
+  perRequestMs: number,
+): JiraReadSession {
+  const deadline = AbortSignal.timeout(opts.timeoutMs);
+  const overall = opts.signal ? AbortSignal.any([deadline, opts.signal]) : deadline;
+  let requests = 0;
+  return {
+    call: async (path, maxBytes, request) => {
+      if (overall.aborted) return { kind: "unreachable", reason: "timeout" }; // hết hạn tổng giữa hai request: không gửi thêm
+      requests++;
+      return send(path, { authorization }, AbortSignal.any([overall, AbortSignal.timeout(perRequestMs)]), maxBytes, request);
+    },
+    requests: () => requests,
+  };
+}

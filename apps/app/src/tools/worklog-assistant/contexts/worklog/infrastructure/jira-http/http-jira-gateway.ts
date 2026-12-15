@@ -2,9 +2,9 @@ import {
   JIRA_WORKLOG_MAX_ISSUES,
   type JiraBaseUrl,
   type JiraCallOptions,
+  type JiraAuth,
   type JiraGateway,
   type JiraIssueRead,
-  type JiraPat,
   type JiraServerProbe,
   type JiraWhoAmI,
   type JiraWorklog,
@@ -15,7 +15,7 @@ import {
 } from "../../../../shared/ports/jira-gateway.port.ts";
 import { jiraIdentityOf } from "../../domain/jira-identity.ts";
 import { isJiraIssueKey } from "../../domain/jira-issue-key.ts";
-import { isJiraVersion, versionNumbersOf } from "../../domain/jira-server-check.ts";
+import { serverInfoOf as serverProbeOf } from "../../domain/jira-server-check.ts";
 import { jiraWorklogOf } from "../../domain/jira-worklog.ts";
 import { worklogWriteBodyOf } from "../../domain/log-batch.ts";
 import {
@@ -38,7 +38,8 @@ import {
   worklogPageQuery,
   writeResultOf,
 } from "./jira-responses.ts";
-import { callSignalOf, JIRA_MAX_BODY_BYTES, type JiraFetch, type Sent, type SendHeaders, type SendRequest, sendJiraRequest } from "./jira-transport.ts";
+import { cloudAddWorklog, cloudListWorklogs, cloudReadIssue, type CloudSend, cloudWhoAmI } from "./cloud-jira-api.ts";
+import { callSignalOf, JIRA_MAX_BODY_BYTES, type JiraFetch, readSessionOf, type Sent, type SendHeaders, type SendRequest, sendJiraRequest } from "./jira-transport.ts";
 
 export { JIRA_MAX_BODY_BYTES, JIRA_SEARCH_MAX_BODY_BYTES, JIRA_WORKLOG_MAX_BODY_BYTES };
 export type { JiraFetch };
@@ -48,7 +49,6 @@ export const JIRA_WORKLOG_REQUEST_TIMEOUT_MS = 10_000;
 const SERVER_INFO_PATH = "/rest/api/2/serverInfo";
 const MYSELF_PATH = "/rest/api/2/myself";
 const SEARCH_PATH = "/rest/api/2/search";
-const DEPLOYMENT_TYPE_MAX_LENGTH = 20;
 
 export interface HttpJiraGatewayOptions {
   /** Chỉ test tiêm; mặc định `globalThis.fetch`. */
@@ -57,25 +57,13 @@ export interface HttpJiraGatewayOptions {
   readonly worklogRequestTimeoutMs?: number;
 }
 
-const isVersionNumbers = (v: unknown): v is number[] => Array.isArray(v) && v.length > 0 && v.every((n) => Number.isSafeInteger(n) && (n as number) >= 0);
-
-/** 2xx: JSON có `version` đúng dạng → `ok`; còn lại `not_jira`. Không giữ trường nào khác của thân. */
+/**
+ * 2xx của `serverInfo`: JSON object → `serverInfoOf` của domain (088 D-4; 102 D-3: version có hậu tố chỉ nhận khi `deploymentType` Cloud);
+ * còn lại `not_jira`. Không giữ trường nào khác của thân.
+ */
 function serverInfoOf(text: string): JiraServerProbe {
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return { kind: "not_jira" };
-  }
-  if (body === null || typeof body !== "object" || Array.isArray(body)) return { kind: "not_jira" };
-  const { version, versionNumbers, deploymentType } = body as Record<string, unknown>;
-  if (typeof version !== "string" || !isJiraVersion(version)) return { kind: "not_jira" };
-  return {
-    kind: "ok",
-    version,
-    versionNumbers: isVersionNumbers(versionNumbers) ? [...versionNumbers] : versionNumbersOf(version),
-    deploymentType: typeof deploymentType === "string" && deploymentType.length <= DEPLOYMENT_TYPE_MAX_LENGTH ? deploymentType : null,
-  };
+  const body = parseJsonObject(text);
+  return body === null ? { kind: "not_jira" } : serverProbeOf(body);
 }
 
 /** 2xx của `myself`: JSON object có `key`, `name` đúng dạng → `ok`; còn lại `not_jira`. Chỉ giữ `key`, `name`, `displayName`. */
@@ -124,6 +112,9 @@ const issuePath = (key: string): string => `/rest/api/2/issue/${issueKeySegment(
  * 090: 1 MiB `search`, 8 MiB mỗi trang worklog). URL = địa chỉ đã kiểm + đường dẫn cố định (khoá origin; khoá ticket qua `isJiraIssueKey`
  * trước khi vào đường dẫn). `checkServer` không xác thực; `whoAmI`, `listWorklogs` thêm `Authorization: Bearer <PAT>`. Không ném cho ca dự
  * kiến; kết quả không mang token, URL, host, JQL, thân response hay `message` lỗi. Chỉ `composition-root.ts` dựng.
+ * (102 D-1, ADR-0047) Chọn biến thể **duy nhất** theo `JiraAuth`: chuỗi (PAT) → Server/DC (code dưới đây, không đổi); `JiraCloudAuth` →
+ * biến thể Cloud tự chứa (`cloud-jira-api.ts`: REST v3, Basic, `search/jql`, ADF). Hai biến thể đi qua cùng vận chuyển (`jira-transport.ts`).
+ * `checkServer` chung cho cả hai (một `GET /rest/api/2/serverInfo` ẩn danh).
  */
 export class HttpJiraGateway implements JiraGateway {
   constructor(private readonly options: HttpJiraGatewayOptions = {}) {}
@@ -137,8 +128,9 @@ export class HttpJiraGateway implements JiraGateway {
     });
   }
 
-  whoAmI(baseUrl: JiraBaseUrl, token: JiraPat, opts: JiraCallOptions): Promise<JiraWhoAmI> {
-    return this.get<JiraWhoAmI>(baseUrl, MYSELF_PATH, { authorization: `Bearer ${token}` }, opts, {
+  whoAmI(baseUrl: JiraBaseUrl, auth: JiraAuth, opts: JiraCallOptions): Promise<JiraWhoAmI> {
+    if (typeof auth !== "string") return cloudWhoAmI(this.sendTo(baseUrl), auth, opts);
+    return this.get<JiraWhoAmI>(baseUrl, MYSELF_PATH, { authorization: `Bearer ${auth}` }, opts, {
       ok: myselfOf,
       tooBig: { kind: "not_jira" },
       status: whoAmIStatusOf,
@@ -152,26 +144,19 @@ export class HttpJiraGateway implements JiraGateway {
    * request nào → dừng ngay, cả lần đọc lỗi (không kết quả một phần); không thử lại. Đếm mọi request đã gửi. Mỗi ticket: id worklog trùng
    * (trong hay giữa các trang), `total` đổi giữa các trang, hay cộng dồn vượt `total` → `incomplete`.
    */
-  async listWorklogs(baseUrl: JiraBaseUrl, token: JiraPat, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead> {
-    const jql = worklogJqlOf(window);
-    const deadline = AbortSignal.timeout(opts.timeoutMs);
-    const overall = opts.signal ? AbortSignal.any([deadline, opts.signal]) : deadline;
+  async listWorklogs(baseUrl: JiraBaseUrl, auth: JiraAuth, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead> {
     const perRequest = this.options.worklogRequestTimeoutMs ?? JIRA_WORKLOG_REQUEST_TIMEOUT_MS;
-    const authorization = `Bearer ${token}`;
-    let requests = 0;
-    const call = async (path: string, maxBytes: number): Promise<Sent> => {
-      if (overall.aborted) return { kind: "unreachable", reason: "timeout" }; // hết hạn tổng giữa hai request: không gửi thêm
-      requests++;
-      return this.send(baseUrl, path, { authorization }, AbortSignal.any([overall, AbortSignal.timeout(perRequest)]), maxBytes);
-    };
-    const done = (r: WorklogFailure | { readonly kind: "ok"; readonly issues: number; readonly worklogs: readonly JiraWorklog[] }): JiraWorklogRead => ({ ...r, requests });
+    if (typeof auth !== "string") return cloudListWorklogs(this.sendTo(baseUrl), auth, window, opts, perRequest);
+    const jql = worklogJqlOf(window);
+    const session = readSessionOf(this.sendTo(baseUrl), `Bearer ${auth}`, opts, perRequest);
+    const done = (r: WorklogFailure | { readonly kind: "ok"; readonly issues: number; readonly worklogs: readonly JiraWorklog[] }): JiraWorklogRead => ({ ...r, requests: session.requests() });
 
-    const sent = await call(`${SEARCH_PATH}?jql=${encodeURIComponent(jql)}&fields=summary&startAt=0&maxResults=${JIRA_WORKLOG_MAX_ISSUES}`, JIRA_SEARCH_MAX_BODY_BYTES);
+    const sent = await session.call(`${SEARCH_PATH}?jql=${encodeURIComponent(jql)}&fields=summary&startAt=0&maxResults=${JIRA_WORKLOG_MAX_ISSUES}`, JIRA_SEARCH_MAX_BODY_BYTES);
     if (sent.kind !== "body") return done(worklogFailureOf(sent));
     const search = searchOf(sent.text);
     if (search.kind !== "ok") return done(search);
 
-    const read = await readIssueWorklogs(search.issues, call, (key, startAt) => `/rest/api/2/issue/${key}/worklog${worklogPageQuery(startAt)}`, jiraWorklogOf);
+    const read = await readIssueWorklogs(search.issues, (path, maxBytes) => session.call(path, maxBytes), (key, startAt) => `/rest/api/2/issue/${key}/worklog${worklogPageQuery(startAt)}`, jiraWorklogOf);
     if (read.kind !== "ok") return done(read);
     return done({ kind: "ok", issues: search.issues.length, worklogs: read.worklogs });
   }
@@ -180,8 +165,9 @@ export class HttpJiraGateway implements JiraGateway {
    * 096 D-7: đúng một `GET <baseUrl>/rest/api/2/issue/<KEY>?fields=summary`, cùng rào của `whoAmI` (Bearer, không theo chuyển hướng, không
    * thử lại), thân ≤ 64 KiB. 404 → `not_found`, 403 → `forbidden`, 401 → `unauthorized`.
    */
-  readIssue(baseUrl: JiraBaseUrl, token: JiraPat, key: string, opts: JiraCallOptions): Promise<JiraIssueRead> {
-    return this.get<JiraIssueRead>(baseUrl, `${issuePath(key)}?fields=summary`, { authorization: `Bearer ${token}` }, opts, {
+  readIssue(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, opts: JiraCallOptions): Promise<JiraIssueRead> {
+    if (typeof auth !== "string") return cloudReadIssue(this.sendTo(baseUrl), auth, key, opts);
+    return this.get<JiraIssueRead>(baseUrl, `${issuePath(key)}?fields=summary`, { authorization: `Bearer ${auth}` }, opts, {
       ok: issueOf,
       tooBig: { kind: "not_jira" },
       status: issueReadStatusOf,
@@ -194,15 +180,21 @@ export class HttpJiraGateway implements JiraGateway {
    * `WorklogWriteRequest` (`worklogWriteBodyOf`, không `author`). Không theo chuyển hướng, không thử lại trong mọi trường hợp; thân response
    * ≤ 64 KiB (2xx quá lớn → `not_jira`); thân lỗi 4xx/5xx chỉ để lấy thông điệp đã làm sạch.
    */
-  async addWorklog(baseUrl: JiraBaseUrl, token: JiraPat, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite> {
+  async addWorklog(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite> {
+    if (typeof auth !== "string") return cloudAddWorklog(this.sendTo(baseUrl), auth, key, request, opts);
     const path = `${issuePath(key)}/worklog`;
-    const sent = await this.send(baseUrl, path, { authorization: `Bearer ${token}` }, callSignalOf(opts), JIRA_MAX_BODY_BYTES, { method: "POST", json: worklogWriteBodyOf(request) });
+    const sent = await this.send(baseUrl, path, { authorization: `Bearer ${auth}` }, callSignalOf(opts), JIRA_MAX_BODY_BYTES, { method: "POST", json: worklogWriteBodyOf(request) });
     return writeResultOf(sent, key, jiraWorklogOf);
   }
 
   /** Đúng một `GET <baseUrl><path>` cho `serverInfo`/`myself`/ticket (khung chung, ADR-0044), thân ≤ 64 KiB. */
   private async get<T>(baseUrl: JiraBaseUrl, path: string, extra: SendHeaders, opts: JiraCallOptions, classify: Classify<T>): Promise<T> {
     return classifySent(await this.send(baseUrl, path, extra, callSignalOf(opts), JIRA_MAX_BODY_BYTES), classify);
+  }
+
+  /** Gửi tới đúng `baseUrl` này (biến thể Cloud và phiên đọc chỉ nhận đường dẫn, không nhận địa chỉ). */
+  private sendTo(baseUrl: JiraBaseUrl): CloudSend {
+    return (path, extra, signal, maxBytes, request) => this.send(baseUrl, path, extra, signal, maxBytes, request);
   }
 
   /** Đúng một request tới `<baseUrl><path>` qua vận chuyển dùng chung (`sendJiraRequest`, 102 D-1). Không ném. */

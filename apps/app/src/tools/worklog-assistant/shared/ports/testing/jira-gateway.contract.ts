@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type {
+  JiraApiToken,
   JiraBaseUrl,
+  JiraCloudAuth,
+  JiraEmail,
   JiraGateway,
   JiraIssueRead,
   JiraPat,
@@ -558,6 +561,250 @@ export function runJiraLogContract(name: string, options: JiraLogContractOptions
 
     for (const reason of options.unreachable) {
       it(`không tới được (${reason}) → unreachable, không ném`, async () => {
+        expect((await write({ unreachable: reason })).result).toEqual({ kind: "unreachable", reason });
+      });
+    }
+  });
+}
+
+// ---- 102: biến thể Jira Cloud (email + API token) ----
+
+/** Người Jira Cloud của subject (102): khớp khi lời gọi mang đúng cặp `email` + `apiToken` của `CONTRACT_CLOUD_AUTH`. */
+export const CONTRACT_CLOUD_ME = { accountId: "712020:contract-mai-0001", email: "mai@example.test", displayName: "Mai Nguyễn" } as const;
+const CONTRACT_CLOUD_OTHER = { accountId: "712020:contract-an-0002" } as const;
+
+/** Giá trị xác thực Cloud của subject. */
+export const CONTRACT_CLOUD_AUTH: JiraCloudAuth = {
+  flavor: "cloud",
+  email: CONTRACT_CLOUD_ME.email as JiraEmail,
+  apiToken: "contract-cloud-token-0123456789abcdefWXYZ" as JiraApiToken,
+};
+
+/** Worklog Cloud dưới test: tác giả chỉ có `accountId`. */
+export interface ContractCloudWorklog {
+  readonly id: string;
+  readonly author: { readonly accountId?: string };
+  readonly started: string;
+  readonly timeSpentSeconds: number;
+}
+export interface ContractCloudIssue {
+  readonly key: string;
+  readonly summary?: string;
+  readonly worklogs: readonly ContractCloudWorklog[];
+}
+
+/**
+ * Jira Cloud dưới test (102 D-7): `site` là một site Cloud có người `CONTRACT_CLOUD_ME` (hay `me` thay thế) và các ticket (ticket ứng viên
+ * JQL như 090; ghi vào ticket có trong `issues` tạo worklog tác giả `accountId` của mình). Các kịch bản lỗi áp cho mọi phương thức.
+ */
+export type JiraCloudContractScenario =
+  | { readonly site: { readonly me?: { readonly accountId: string; readonly email: string; readonly displayName?: string }; readonly issues: readonly ContractCloudIssue[] } }
+  | { readonly status: number }
+  | { readonly redirect: number }
+  | { readonly notJira: true }
+  | { readonly unreachable: JiraUnreachableReason };
+
+export interface JiraCloudContractSubject {
+  readonly gateway: JiraGateway;
+  readonly baseUrl: JiraBaseUrl;
+  /** Số request mà fake (theo kết quả) hay server cục bộ thật sự nhận. */
+  calls(): number;
+  /** Các lần ghi đã nhận (khoá, query, thân đã parse; dạng `comment` tuỳ subject: fake thuần, adapter ADF). */
+  received(): readonly ContractReceivedWrite[];
+  close?(): Promise<void>;
+}
+
+export interface JiraCloudContractOptions {
+  create(scenario: JiraCloudContractScenario): JiraCloudContractSubject | Promise<JiraCloudContractSubject>;
+  readonly unreachable: readonly JiraUnreachableReason[];
+  readonly timeoutMs?: number;
+}
+
+const cwl = (id: string, accountId: string | undefined, started: string, timeSpentSeconds = 3600): ContractCloudWorklog => ({
+  id,
+  author: accountId === undefined ? {} : { accountId },
+  started,
+  timeSpentSeconds,
+});
+
+/**
+ * Bộ hợp đồng biến thể Cloud (102 AC-11) cho `FakeJiraGateway` và `HttpJiraGateway` (server cục bộ): định danh `accountId`, cặp email + API
+ * token, worklog theo `accountId`, đọc/ghi ticket, mã lỗi, đúng một request mỗi lỗi; kết quả không bao giờ mang API token, email, URL, host.
+ * Các ca HTTP thuần (đường dẫn v3, header Basic, thân search/ADF, phân trang) ở test của adapter.
+ */
+export function runJiraCloudContract(name: string, options: JiraCloudContractOptions): void {
+  const opts = { timeoutMs: options.timeoutMs ?? 10_000 };
+  const WRONG_EMAIL: JiraCloudAuth = { ...CONTRACT_CLOUD_AUTH, email: "an@example.test" as JiraEmail };
+  const OTHER_API_TOKEN: JiraCloudAuth = { ...CONTRACT_CLOUD_AUTH, apiToken: "contract-cloud-other-0123456789abcdefQRST" as JiraApiToken };
+  async function run<T>(scenario: JiraCloudContractScenario, call: (s: JiraCloudContractSubject) => Promise<T>) {
+    const s = await options.create(scenario);
+    try {
+      const result = await call(s);
+      const text = JSON.stringify(result);
+      for (const secret of [CONTRACT_CLOUD_AUTH.apiToken, CONTRACT_CLOUD_AUTH.email, OTHER_API_TOKEN.apiToken, WRONG_EMAIL.email, "Basic ", s.baseUrl, new URL(s.baseUrl).hostname]) {
+        expect(text).not.toContain(secret);
+      }
+      return { result, calls: s.calls(), received: s.received() };
+    } finally {
+      await s.close?.();
+    }
+  }
+  const who = (scenario: JiraCloudContractScenario, auth: JiraCloudAuth | JiraPat = CONTRACT_CLOUD_AUTH) => run<JiraWhoAmI>(scenario, (s) => s.gateway.whoAmI(s.baseUrl, auth, opts));
+  const list = (scenario: JiraCloudContractScenario, auth: JiraCloudAuth = CONTRACT_CLOUD_AUTH) =>
+    run<JiraWorklogRead>(scenario, (s) => s.gateway.listWorklogs(s.baseUrl, auth, WINDOW, opts));
+  const read = (scenario: JiraCloudContractScenario, key = CONTRACT_LOG_KEY, auth: JiraCloudAuth = CONTRACT_CLOUD_AUTH) =>
+    run<JiraIssueRead>(scenario, (s) => s.gateway.readIssue(s.baseUrl, auth, key, opts));
+  const write = (scenario: JiraCloudContractScenario, key = CONTRACT_LOG_KEY, auth: JiraCloudAuth = CONTRACT_CLOUD_AUTH) =>
+    run<JiraWorklogWrite>(scenario, (s) => s.gateway.addWorklog(s.baseUrl, auth, key, LOG_REQUEST, opts));
+  const SITE: JiraCloudContractScenario = { site: { issues: [{ key: CONTRACT_LOG_KEY, summary: "Sao Mai dev", worklogs: [] }] } };
+  const ERRORS = [
+    [401, { kind: "unauthorized" }],
+    [403, { kind: "forbidden" }],
+    [429, { kind: "http", status: 429 }],
+    [500, { kind: "http", status: 500 }],
+    [503, { kind: "http", status: 503 }],
+  ] as const;
+
+  describe(`JiraGateway Cloud contract: ${name}`, () => {
+    it("whoAmI: đúng cặp email + API token → ok, key = name = accountId, đúng một lần gọi", async () => {
+      const { result, calls } = await who(SITE);
+      expect(result).toEqual({ kind: "ok", identity: { key: CONTRACT_CLOUD_ME.accountId, name: CONTRACT_CLOUD_ME.accountId, displayName: CONTRACT_CLOUD_ME.displayName } });
+      expect(calls).toBe(1);
+    });
+
+    it("whoAmI: không displayName → null; accountId sai dạng → not_jira", async () => {
+      const bare = { accountId: "712020:x-1", email: CONTRACT_CLOUD_ME.email };
+      expect((await who({ site: { me: bare, issues: [] } })).result).toEqual({ kind: "ok", identity: { key: "712020:x-1", name: "712020:x-1", displayName: null } });
+      expect((await who({ site: { me: { ...bare, accountId: "có dấu cách" }, issues: [] } })).result).toEqual({ kind: "not_jira" });
+    });
+
+    it("whoAmI: email khác, API token khác, hay PAT (Bearer) cùng chuỗi token → unauthorized, mỗi lần một lần gọi", async () => {
+      for (const auth of [WRONG_EMAIL, OTHER_API_TOKEN, CONTRACT_CLOUD_AUTH.apiToken as string as JiraPat]) {
+        const { result, calls } = await who(SITE, auth);
+        expect(result).toEqual({ kind: "unauthorized" });
+        expect(calls).toBe(1);
+      }
+    });
+
+    it.each(ERRORS)("whoAmI HTTP %i → %j, một lần gọi (không thử lại)", async (status, expected) => {
+      const { result, calls } = await who({ status });
+      expect(result).toEqual(expected);
+      expect(calls).toBe(1);
+    });
+
+    it("listWorklogs: ticket ứng viên như JQL; tác giả qua accountId (key = accountId, name null); requests = calls", async () => {
+      const { result, calls } = await list({
+        site: {
+          issues: [
+            { key: "ABC-1", summary: "Sửa lỗi đăng nhập", worklogs: [cwl("1", CONTRACT_CLOUD_ME.accountId, "2026-12-11T09:00:00.000+0700", 7200), cwl("2", CONTRACT_CLOUD_OTHER.accountId, "2026-12-11T09:00:00.000+0700")] },
+            { key: "NOT-1", worklogs: [cwl("3", CONTRACT_CLOUD_OTHER.accountId, "2026-12-11T09:00:00.000+0700")] },
+            { key: "OLD-1", worklogs: [cwl("4", CONTRACT_CLOUD_ME.accountId, "2026-12-01T09:00:00.000+0700")] },
+            { key: "APP-2", worklogs: [cwl("5", CONTRACT_CLOUD_ME.accountId, "2026-12-12T08:00:00.000+0700", 1800), cwl("6", undefined, "2026-12-12T09:00:00.000+0700", 60)] },
+          ],
+        },
+      });
+      expect(result).toMatchObject({ kind: "ok", issues: 2 });
+      if (result.kind !== "ok") return;
+      expect(result.requests).toBe(calls);
+      expect(result.worklogs.map((w) => w.id).sort()).toEqual(["1", "2", "5", "6"]);
+      expect(result.worklogs.find((w) => w.id === "1")).toEqual({
+        id: "1",
+        issueKey: "ABC-1",
+        issueSummary: "Sửa lỗi đăng nhập",
+        author: { key: CONTRACT_CLOUD_ME.accountId, name: null },
+        startedAt: "2026-12-11T02:00:00.000Z",
+        timeSpentSeconds: 7200,
+      });
+      expect(result.worklogs.find((w) => w.id === "6")?.author).toEqual({ key: null, name: null });
+    });
+
+    it("listWorklogs: không ticket nào → ok rỗng; 51 ticket ứng viên → too_many_issues", async () => {
+      const empty = await list({ site: { issues: [] } });
+      expect(empty.result).toMatchObject({ kind: "ok", issues: 0, worklogs: [] });
+      expect(empty.result.requests).toBe(empty.calls);
+      const issues = Array.from({ length: 51 }, (_, i) => ({ key: `ABC-${i + 1}`, worklogs: [cwl(String(i + 1), CONTRACT_CLOUD_ME.accountId, "2026-12-11T09:00:00.000+0700")] }));
+      const many = await list({ site: { issues } });
+      expect(many.result.kind).toBe("too_many_issues");
+      expect(many.result.requests).toBe(many.calls);
+    });
+
+    it("listWorklogs: accountId sai dạng trong worklog → not_jira; email khác → unauthorized, một request", async () => {
+      const bad = await list({ site: { issues: [{ key: "ABC-1", worklogs: [cwl("1", CONTRACT_CLOUD_ME.accountId, "2026-12-11T09:00:00.000+0700"), cwl("2", "có dấu cách", "2026-12-11T09:00:00.000+0700")] }] } });
+      expect(bad.result.kind).toBe("not_jira");
+      const other = await list(SITE, WRONG_EMAIL);
+      expect([other.result, other.calls]).toEqual([{ kind: "unauthorized", requests: 1 }, 1]);
+    });
+
+    it.each(ERRORS)("listWorklogs HTTP %i → %j, một request (không thử lại)", async (status, expected) => {
+      const { result, calls } = await list({ status });
+      expect(result).toEqual({ ...expected, requests: 1 });
+      expect(calls).toBe(1);
+    });
+
+    it("readIssue: ok với key và summary; không tồn tại → not_found; email khác → unauthorized; mỗi lần một request", async () => {
+      const ok = await read(SITE);
+      expect([ok.result, ok.calls]).toEqual([{ kind: "ok", key: CONTRACT_LOG_KEY, summary: "Sao Mai dev" }, 1]);
+      expect((await read(SITE, "SM-404")).result).toEqual({ kind: "not_found" });
+      expect((await read(SITE, CONTRACT_LOG_KEY, WRONG_EMAIL)).result).toEqual({ kind: "unauthorized" });
+    });
+
+    it.each([...ERRORS, [404, { kind: "not_found" }]] as const)("readIssue HTTP %i → %j, một request", async (status, expected) => {
+      const { result, calls } = await read({ status });
+      expect(result).toEqual(expected);
+      expect(calls).toBe(1);
+    });
+
+    it("addWorklog: created, tác giả accountId; thân đúng ba khoá (không author), không query; một request", async () => {
+      const { result, calls, received } = await write(SITE);
+      expect(result).toMatchObject({ kind: "created", worklog: { startedAt: "2026-12-11T02:00:00.000Z", author: { key: CONTRACT_CLOUD_ME.accountId, name: null }, timeSpentSeconds: 5400 } });
+      if (result.kind === "created") expect(result.worklog.id).toMatch(/^\d+$/);
+      expect(calls).toBe(1);
+      expect(received).toHaveLength(1);
+      expect(received[0]).toMatchObject({ issueKey: CONTRACT_LOG_KEY, query: "", body: { started: LOG_REQUEST.started, timeSpentSeconds: 5400 } });
+      expect(Object.keys(received[0]?.body as object)).toEqual(["comment", "started", "timeSpentSeconds"]);
+    });
+
+    it("addWorklog: không tồn tại → not_found; email khác → unauthorized; mỗi lần một request", async () => {
+      const a = await write(SITE, "SM-404");
+      expect([a.result, a.calls]).toEqual([{ kind: "not_found" }, 1]);
+      const b = await write(SITE, CONTRACT_LOG_KEY, WRONG_EMAIL);
+      expect([b.result, b.calls]).toEqual([{ kind: "unauthorized" }, 1]);
+    });
+
+    it.each([
+      [401, { kind: "unauthorized" }],
+      [403, { kind: "forbidden", messages: [] }],
+      [404, { kind: "not_found" }],
+      [429, { kind: "http", status: 429, messages: [] }],
+      [500, { kind: "http", status: 500, messages: [] }],
+      [503, { kind: "http", status: 503, messages: [] }],
+    ] as const)("addWorklog HTTP %i → %j, một request (không thử lại)", async (status, expected) => {
+      const { result, calls } = await write({ status });
+      expect(result).toEqual(expected);
+      expect(calls).toBe(1);
+    });
+
+    it.each([302, 307])("chuyển hướng %i → redirect ở mọi phương thức, không đi theo", async (status) => {
+      expect((await who({ redirect: status })).result).toEqual({ kind: "redirect", status });
+      expect((await list({ redirect: status })).result).toEqual({ kind: "redirect", status, requests: 1 });
+      expect((await read({ redirect: status })).result).toEqual({ kind: "redirect", status });
+      expect((await write({ redirect: status })).result).toEqual({ kind: "redirect", status });
+    });
+
+    it("2xx không phải Jira → not_jira ở mọi phương thức", async () => {
+      expect((await who({ notJira: true })).result).toEqual({ kind: "not_jira" });
+      expect((await list({ notJira: true })).result).toEqual({ kind: "not_jira", requests: 1 });
+      expect((await read({ notJira: true })).result).toEqual({ kind: "not_jira" });
+      expect((await write({ notJira: true })).result).toEqual({ kind: "not_jira" });
+    });
+
+    for (const reason of options.unreachable) {
+      it(`không tới được (${reason}) → unreachable (whoAmI, listWorklogs), không ném`, async () => {
+        expect((await who({ unreachable: reason })).result).toEqual({ kind: "unreachable", reason });
+        expect((await list({ unreachable: reason })).result).toMatchObject({ kind: "unreachable", reason });
+      });
+      it(`không tới được (${reason}) → unreachable (readIssue, addWorklog), không ném`, async () => {
+        expect((await read({ unreachable: reason })).result).toEqual({ kind: "unreachable", reason });
         expect((await write({ unreachable: reason })).result).toEqual({ kind: "unreachable", reason });
       });
     }

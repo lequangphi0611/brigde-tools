@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jiraIssueSummaryOf, jiraWorklogOf } from "./jira-worklog.ts";
+import { cloudWorklogOf, jiraIssueSummaryOf, jiraWorklogOf } from "./jira-worklog.ts";
 
 const RAW = {
   self: "https://jira.example.test/rest/api/2/issue/10001/worklog/10001",
@@ -67,5 +67,33 @@ describe("jiraIssueSummaryOf (090 D-3)", () => {
     expect(jiraIssueSummaryOf("Sửa lỗi đăng nhập")).toBe("Sửa lỗi đăng nhập");
     expect(jiraIssueSummaryOf("s".repeat(255))).toBe("s".repeat(255));
     for (const bad of [undefined, null, 1, "", "s".repeat(256), "a\nb", "a‮b"]) expect(jiraIssueSummaryOf(bad)).toBeNull();
+  });
+});
+
+// ---- 102: worklog Jira Cloud (D-6, AC-9) ----
+describe("cloudWorklogOf (102 D-6): tác giả theo accountId", () => {
+  const base = { id: "10001", started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 5400 };
+  it("author.accountId → { key: accountId, name: null }; key/name của Cloud (nếu có) bị bỏ", () => {
+    expect(cloudWorklogOf({ ...base, author: { accountId: "712020:e2e-mai-0001", displayName: "Mai", emailAddress: "mai@example.test" } }, "SM-1", "S")).toEqual({
+      id: "10001",
+      issueKey: "SM-1",
+      issueSummary: "S",
+      author: { key: "712020:e2e-mai-0001", name: null },
+      startedAt: "2026-12-11T02:00:00.000Z",
+      timeSpentSeconds: 5400,
+    });
+    expect(cloudWorklogOf({ ...base, author: { accountId: "a1", key: "mai.k", name: "mai" } }, "SM-1", null)?.author).toEqual({ key: "a1", name: null });
+  });
+  it("không tác giả / không accountId → author { null, null }", () => {
+    expect(cloudWorklogOf(base, "SM-1", null)?.author).toEqual({ key: null, name: null });
+    expect(cloudWorklogOf({ ...base, author: { key: "mai.k", name: "mai" } }, "SM-1", null)?.author).toEqual({ key: null, name: null });
+    expect(cloudWorklogOf({ ...base, author: null }, "SM-1", null)?.author).toEqual({ key: null, name: null });
+  });
+  it("accountId có mặt mà sai dạng → null (adapter: not_jira)", () => {
+    for (const accountId of ["", "mai 1", 7, null, "x".repeat(129)]) expect(cloudWorklogOf({ ...base, author: { accountId } }, "SM-1", null)).toBeNull();
+  });
+  it("các trường khác kiểm như jiraWorklogOf", () => {
+    expect(cloudWorklogOf({ ...base, id: "abc", author: { accountId: "a1" } }, "SM-1", null)).toBeNull();
+    expect(cloudWorklogOf([base], "SM-1", null)).toBeNull();
   });
 });
