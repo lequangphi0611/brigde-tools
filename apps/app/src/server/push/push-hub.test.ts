@@ -35,7 +35,7 @@ class ManualTimers implements PushTimers {
 
 const RULES: TopicRule[] = [
   { topic: "translator.issues", audience: { kind: "tool", tool: "translator" } },
-  { topic: "translator.unread", audience: { kind: "admin" } },
+  { topic: "translator.unread", audience: { kind: "toolTarget", tool: "translator" } },
   { topic: "translator.queue", audience: { kind: "admin" } },
   { topic: "translator.status", audience: { kind: "admin" } },
   { topic: "admin.members", audience: { kind: "admin" } },
@@ -177,6 +177,48 @@ describe("PushHub lọc người nhận (AC-15)", () => {
     timers.advance(KEEP_ALIVE_MS);
     expect(a.state.closed).toBe(true);
     expect(hub.connectionCount()).toBe(0);
+  });
+});
+
+describe("103 AC-8 người nhận của translator.unread (toolTarget)", () => {
+  function four() {
+    const ctx = setup();
+    const a1 = ctx.open(subject(1, FULL));
+    const a2 = ctx.open(subject(2, FULL));
+    const m = ctx.open(subject(3, granted({ tool: "translator", projects: ["P2"] })));
+    const n = ctx.open(subject(4, granted({ tool: "worklog-assistant", projects: null })));
+    return { ...ctx, a1, a2, m, n };
+  }
+
+  it("không đích → chỉ admin", () => {
+    const { timers, hub, a1, a2, m, n } = four();
+    hub.signal(["translator.unread"]);
+    timers.advance(BATCH_MS);
+    expect([a1.messages(), a2.messages(), m.messages(), n.messages()]).toEqual([[["translator.unread"]], [["translator.unread"]], [], []]);
+  });
+
+  it("có đích member có translator → chỉ member đó; có đích người không có translator → không ai", () => {
+    const { timers, hub, a1, a2, m, n } = four();
+    hub.signal(["translator.unread"], { userId: 3 });
+    timers.advance(BATCH_MS);
+    expect([a1.messages(), a2.messages(), m.messages(), n.messages()]).toEqual([[], [], [["translator.unread"]], []]);
+    hub.signal(["translator.unread"], { userId: 4 });
+    timers.advance(BATCH_MS);
+    expect([a1.messages(), a2.messages(), m.messages(), n.messages()]).toEqual([[], [], [["translator.unread"]], []]);
+  });
+
+  it("có đích admin → chỉ admin đó", () => {
+    const { timers, hub, a1, a2, m } = four();
+    hub.signal(["translator.unread"], { userId: 2 });
+    timers.advance(BATCH_MS);
+    expect([a1.messages(), a2.messages(), m.messages()]).toEqual([[], [["translator.unread"]], []]);
+  });
+
+  it("chủ đề khác giữ người nhận như 052: có đích member vẫn không nhận queue/status", () => {
+    const { timers, hub, m } = four();
+    hub.signal(["translator.issues", "translator.unread", "translator.queue", "translator.status"], { userId: 3 });
+    timers.advance(BATCH_MS);
+    expect(m.messages()).toEqual([["translator.issues", "translator.unread"]]);
   });
 });
 

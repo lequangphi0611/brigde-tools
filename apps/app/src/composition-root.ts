@@ -152,7 +152,7 @@ import { PowerShellToastNotifier } from "./tools/translator/contexts/notificatio
 import { SqliteToastRepository } from "./tools/translator/contexts/notification/infrastructure/sqlite-toast-repository.ts";
 import { UnsupportedPlatformNotifier } from "./tools/translator/contexts/notification/infrastructure/unsupported-platform-notifier.ts";
 import type { IdentityApiDeps } from "./server/identity/identity-deps.ts";
-import { PushHub, SESSION_TOPIC } from "./server/push/push-hub.ts";
+import { PushHub, SESSION_TOPIC, type PushHubOptions } from "./server/push/push-hub.ts";
 import { pushHarness, type PushHarness } from "./test-harness/push.ts";
 import { HarnessNetwork } from "./test-harness/network.ts";
 import { aiSecretsHarness, type AiSecretsHarness } from "./test-harness/ai-secrets.ts";
@@ -351,12 +351,13 @@ export interface Deps extends TranslatorApiDeps {
  * Trạm đẩy (052): tạo sớm (worker, bus, vòng poll cần `ChangeSignals`) và khai báo chủ đề + người nhận (D-2) của translator,
  * `admin` và nền tảng. Kernel không biết tên chủ đề của tool; chỉ chỗ này biết.
  */
-function createPushHub(): PushHub {
-  const hub = new PushHub();
+export function createPushHub(options: PushHubOptions = {}): PushHub {
+  const hub = new PushHub(options);
   hub.registerTopics([
     { topic: TRANSLATOR_TOPICS.issues, audience: { kind: "tool", tool: "translator" } },
     { topic: TRANSLATOR_TOPICS.projects, audience: { kind: "tool", tool: "translator" } },
-    { topic: TRANSLATOR_TOPICS.unread, audience: { kind: "admin" } },
+    // 103 (D-5): chuông theo người: tín hiệu có đích tới đúng người đó (có translator), không đích (bản dịch mới) chỉ admin (052 AC-5).
+    { topic: TRANSLATOR_TOPICS.unread, audience: { kind: "toolTarget", tool: "translator" } },
     { topic: TRANSLATOR_TOPICS.queue, audience: { kind: "admin" } },
     { topic: TRANSLATOR_TOPICS.status, audience: { kind: "admin" } },
     { topic: "admin.members", audience: { kind: "admin" } },

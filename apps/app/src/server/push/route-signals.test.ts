@@ -4,6 +4,9 @@ import type { ApiGuard } from "../api-route.ts";
 import { createApiRouter } from "../api-route.ts";
 import { setCurrentUser } from "../identity/current-user.ts";
 import { createRouteSignals } from "./route-signals.ts";
+import { createPushHub } from "../../composition-root.ts";
+import type { PushSubject, PushTimers } from "./push-hub.ts";
+import type { UserAccess } from "../../contexts/identity-access/domain/tool-access.ts";
 
 type Call = { kind: "signal"; topics: readonly string[]; target?: { userId: number } } | { kind: "revalidate" };
 
@@ -77,5 +80,53 @@ describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
     api.route("POST", "/api/w", { tool: "translator", access: "write" }, (c) => c.json({ ok: true }));
     const res = await app.request("/api/w", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     expect(res.status).toBe(200);
+  });
+});
+
+describe("103 AC-8 route self của translator tới đúng người gọi (bảng chủ đề của composition root)", () => {
+  class Timers implements PushTimers {
+    private tasks: Array<() => void> = [];
+    after(fn: () => void) {
+      this.tasks.push(fn);
+      return () => void (this.tasks = this.tasks.filter((t) => t !== fn));
+    }
+    every() {
+      return () => {};
+    }
+    flush() {
+      const tasks = this.tasks;
+      this.tasks = [];
+      for (const t of tasks) t();
+    }
+  }
+  const FULL: UserAccess = { kind: "full" };
+  const subject = (userId: number, access: UserAccess): PushSubject => ({ userId, username: `u${userId}`, role: access.kind === "full" ? "admin" : "member", access, sessionTokenHash: `h${userId}` });
+
+  it("PUT self 2xx do member gọi → chỉ kết nối của member nhận translator.issues, projects, unread; không queue, status", async () => {
+    const timers = new Timers();
+    const hub = createPushHub({ timers });
+    const received = new Map<number, string[][]>();
+    const open = (s: PushSubject) => {
+      received.set(s.userId, []);
+      hub.open(s, {
+        write: (chunk) => {
+          if (chunk.startsWith("event: change")) received.get(s.userId)!.push(JSON.parse(chunk.split("data: ")[1]!.trim()).topics as string[]);
+        },
+        close: () => {},
+      });
+    };
+    open(subject(1, FULL));
+    open(subject(2, FULL));
+    open(subject(3, { kind: "granted", tools: [{ tool: "translator", projects: ["org:fake/2"] }] }));
+    open(subject(4, { kind: "granted", tools: [{ tool: "translator", projects: ["org:fake/1"] }] }));
+    const guard: ApiGuard = (c) => (setCurrentUser(c, { userId: 3, username: "u3", role: "member", sessionTokenHash: "h3", mustChangePassword: false }), null);
+    const app = new Hono();
+    const api = createApiRouter(app, { guard, afterWrite: createRouteSignals(hub) });
+    api.route("PUT", "/api/issues/:id/read", { tool: "translator", access: "self" }, (c) => c.json({ unread: false }));
+    const res = await app.request("/api/issues/I_Y/read", { method: "PUT", headers: { "content-type": "application/json" }, body: "{}" });
+    expect(res.status).toBe(200);
+    timers.flush();
+    expect(received.get(3)).toEqual([["translator.issues", "translator.projects", "translator.unread"]]);
+    expect([received.get(1), received.get(2), received.get(4)]).toEqual([[], [], []]);
   });
 });

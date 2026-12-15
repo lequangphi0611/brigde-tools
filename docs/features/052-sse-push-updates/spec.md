@@ -87,9 +87,9 @@ Không spec nào khác cần relock. `061` AC-7/AC-9 (member không gọi API v�
 
   | Chủ đề | Người nhận | Web tải lại (query key) |
   |---|---|---|
-  | `translator.issues` | có tool translator | `["translator","issue-list"]`, `["translator","issue-page"]`, `["translator","backlog"]` |
+  | `translator.issues` | có tool translator | `["translator","issue-list"]`, `["translator","issue-page"]`, `["translator","backlog"]`; **(103, D-5)** thêm `["translator","unread"]`, `["translator","viewing-project"]` (member biết có bản dịch mới qua chủ đề này) |
   | `translator.projects` | có tool translator | `["translator","viewing-project"]`, `["translator","onboarding"]`, `["translator","backlog"]`, `["translator","issue-list"]` |
-  | `translator.unread` | chỉ admin | `["translator","unread"]`, `["translator","viewing-project"]`, `["translator","issue-list"]`, `["translator","issue-page"]` |
+  | `translator.unread` | chỉ admin. **(103, D-5)** loại `toolTarget`: tín hiệu có đích → người được nhắm nếu có translator (kể cả member); không đích → chỉ admin (như trên) | `["translator","unread"]`, `["translator","viewing-project"]`, `["translator","issue-list"]`, `["translator","issue-page"]` |
   | `translator.queue` | chỉ admin | `["translator","queue"]` |
   | `translator.status` | chỉ admin | `["translator","status"]`, `["translator","status-summary"]` |
   | `admin.members` | chỉ admin | `["admin","members"]` |
@@ -102,12 +102,12 @@ Không spec nào khác cần relock. `061` AC-7/AC-9 (member không gọi API v�
   | Nguồn | Chủ đề |
   |---|---|
   | `IssueDiscovered`, `ContentChanged`, `IssueTranslationCancelled` (handler của bus) | `translator.issues`, `translator.queue` |
-  | `TranslationReady` | `translator.issues`, `translator.unread`, `translator.queue`, `translator.status` |
+  | `TranslationReady` | `translator.issues`, `translator.unread`, `translator.queue`, `translator.status` (không đích; 103: `translator.unread` vì vậy chỉ tới admin, member tải lại chuông qua `translator.issues`) |
   | Job dịch đổi trạng thái (nhận chạy, lỗi, hẹn thử lại, xong, huỷ) trong `TranslationWorker` | `translator.issues`, `translator.queue`, `translator.status` |
   | Xong một vòng poll (mọi kết quả, kể cả FAIL/BASELINE; cùng chỗ `translationWorker.nudge()`) | `translator.issues`, `translator.projects`, `translator.queue`, `translator.status` |
   | Kiểm môi trường xong lúc khởi động (nhánh thật) | `translator.status` |
   | Route `write` 2xx của tool T | mọi chủ đề của T (lọc theo người nhận) |
-  | Route `self` 2xx của tool T | mọi chủ đề của T, **chỉ** các kết nối của chính người gọi |
+  | Route `self` 2xx của tool T | mọi chủ đề của T, **chỉ** các kết nối của chính người gọi (103: `PUT` đọc/chưa đọc/tất cả của translator → người gọi nhận cả `translator.unread`, kể cả member) |
   | Route ghi 2xx của tool `app` hoặc `admin` | `admin.members`, `admin.invites`, `admin.aiSettings` (068) + kiểm lại mọi kết nối (D-6) |
   | GET, response 4xx/5xx | không phát |
 
