@@ -3,6 +3,7 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { reviewInstruction, type InstructionReviewOutcome, type RuleSetSummaryDto } from "./api.ts";
+import { EditExamplesBlock } from "./EditExamplesBlock.tsx";
 import { FieldErrors } from "./FieldErrors.tsx";
 import { InstructionBlock } from "./InstructionBlock.tsx";
 import { InstructionReviewDialog } from "./InstructionReviewDialog.tsx";
@@ -427,6 +428,8 @@ export function RulesEditor({ source, sourceName, sets, takeFocusHeading, onOpen
             />
           </fieldset>
         </form>
+        {/* 099: ví dụ học từ lần sửa của bộ đang xem; ngoài form (đang lưu không khoá Xoá, không ảnh hưởng dirty). */}
+        {state.setId !== null ? <EditExamplesBlock key={state.setId} ruleSetId={state.setId} /> : null}
         {review !== null ? (
           <InstructionReviewDialog
             phase={review.phase}

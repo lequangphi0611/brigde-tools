@@ -16,6 +16,7 @@ import {
   type SaveRulesOutcome,
 } from "./api.ts";
 import { activeSetIdOf } from "./rule-sets-logic.ts";
+import { refreshEditExamples } from "./use-edit-examples.ts";
 import { NO_SET_SOURCE, sourceOfDetail, type EditorSource } from "./rules-logic.ts";
 
 /** Chi tiết bộ trả `404 not_found` (bộ không có, của người khác, đã xoá): trang phân biệt với lỗi tải. */
@@ -91,13 +92,17 @@ export function useReloadRuleSet() {
   };
 }
 
-/** Lưu cả bộ (`PUT /rules`). Lưu xong hoặc gặp bộ đã bị xoá: làm mới danh sách bộ (phiên bản, giờ lưu, mục "(đã xoá)"). */
+/**
+ * Lưu cả bộ (`PUT /rules`). Lưu xong hoặc gặp bộ đã bị xoá: làm mới danh sách bộ (phiên bản, giờ lưu, mục "(đã xoá)"). (099) Lưu xong (kể
+ * cả "không thay đổi"): làm mới ví dụ sửa (`usable` theo phiên bản mới nhất).
+ */
 export function useSaveWorklogRules() {
   const client = useQueryClient();
   return useMutation<SaveRulesOutcome, Error, SaveRulesBody>({
     mutationFn: (body) => saveRules(body),
     onSuccess: (outcome) => {
       if (outcome.kind === "saved" || outcome.kind === "set_gone") void refreshRuleSets(client);
+      if (outcome.kind === "saved") void refreshEditExamples(client);
     },
   });
 }
@@ -124,6 +129,10 @@ export function useRuleSetOps() {
   });
   const activate = useMutation({
     mutationFn: (id: number) => refreshed(activateRuleSet(id), (r) => r.kind === "ok" || r.kind === "not_found"),
+    // 099: "Dùng bộ này" thành công → làm mới ví dụ sửa.
+    onSuccess: (r) => {
+      if (r.kind === "ok") void refreshEditExamples(client);
+    },
   });
   return { create, rename, remove, activate, busy: create.isPending || rename.isPending || remove.isPending || activate.isPending };
 }

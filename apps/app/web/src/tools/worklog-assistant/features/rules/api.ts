@@ -394,3 +394,94 @@ export async function reviewInstruction(body: InstructionReviewBody, signal: Abo
     return instructionReviewOutcomeOf(null);
   }
 }
+
+// ---- 099: ví dụ học từ lần sửa (`GET /edit-examples?ruleSetId=`, `DELETE /edit-examples/:id`) ----
+
+const EXAMPLES_URL = "/api/worklog-assistant/edit-examples";
+
+export const EDIT_EXAMPLE_FIELDS = ["logTicket", "workRef", "durationMinutes", "description"] as const;
+export type EditExampleField = (typeof EDIT_EXAMPLE_FIELDS)[number];
+
+/** Bốn trường so sánh của một dòng (bản AI soạn hoặc bản đã log). */
+export interface ExampleFieldsDto {
+  readonly logTicket: string | null;
+  readonly workRef: string | null;
+  readonly durationMinutes: number | null;
+  readonly description: string;
+}
+
+export interface EditExampleDto {
+  readonly id: number;
+  readonly createdAt: string;
+  /** `"HH:mm DD/MM/YYYY"` giờ VN (server định dạng). */
+  readonly createdTime: string;
+  /** `YYYY-MM-DD`: ngày của worklog đã log. */
+  readonly date: string;
+  readonly message: string;
+  readonly aiDraft: ExampleFieldsDto;
+  readonly logged: ExampleFieldsDto;
+  readonly changed: readonly EditExampleField[];
+  readonly usable: boolean;
+}
+
+export interface EditExamplesDto {
+  readonly max: number;
+  readonly perPrompt: number;
+  /** Mới → cũ (web không sắp lại). */
+  readonly examples: readonly EditExampleDto[];
+}
+
+/** Khoá query ví dụ của một bộ; invalidate mọi bộ bằng `editExamplesRootKey`. */
+export const editExamplesRootKey = ["worklog-assistant", "edit-examples"] as const;
+export const editExamplesQueryKey = (ruleSetId: number) => ["worklog-assistant", "edit-examples", ruleSetId] as const;
+
+const isNullableString = (x: unknown): x is string | null => x === null || isString(x);
+const isField = (x: unknown): x is EditExampleField => isString(x) && (EDIT_EXAMPLE_FIELDS as readonly string[]).includes(x);
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseExampleFields(json: unknown): ExampleFieldsDto | null {
+  if (!isObject(json) || !isNullableString(json.logTicket) || !isNullableString(json.workRef) || !isString(json.description)) return null;
+  if (!(json.durationMinutes === null || isPositiveInt(json.durationMinutes))) return null;
+  return { logTicket: json.logTicket, workRef: json.workRef, durationMinutes: json.durationMinutes, description: json.description };
+}
+
+function parseEditExample(json: unknown): EditExampleDto | null {
+  if (!isObject(json) || !isPositiveInt(json.id) || !isIso(json.createdAt) || !isString(json.createdTime) || !isString(json.date) || !DATE.test(json.date)) return null;
+  if (!isString(json.message) || typeof json.usable !== "boolean" || !Array.isArray(json.changed) || !json.changed.every(isField)) return null;
+  const aiDraft = parseExampleFields(json.aiDraft);
+  const logged = parseExampleFields(json.logged);
+  if (aiDraft === null || logged === null) return null;
+  return { id: json.id, createdAt: json.createdAt, createdTime: json.createdTime, date: json.date, message: json.message, aiDraft, logged, changed: [...json.changed], usable: json.usable };
+}
+
+/** Thân `GET /edit-examples` → DTO; sai dạng → `undefined` (hook coi là lỗi tải). */
+export function parseEditExamplesResponse(json: unknown): EditExamplesDto | undefined {
+  if (!isObject(json) || !isPositiveInt(json.max) || !isPositiveInt(json.perPrompt) || !Array.isArray(json.examples)) return undefined;
+  const examples: EditExampleDto[] = [];
+  for (const x of json.examples) {
+    const e = parseEditExample(x);
+    if (e === null) return undefined;
+    examples.push(e);
+  }
+  return { max: json.max, perPrompt: json.perPrompt, examples };
+}
+
+export function loadEditExamples(ruleSetId: number, signal: AbortSignal): Promise<FetchResult<EditExamplesDto | undefined>> {
+  return getJson(`${EXAMPLES_URL}?ruleSetId=${ruleSetId}`, signal, parseEditExamplesResponse);
+}
+
+/** Kết quả xoá: `deleted` (200), `gone` (404: coi như đã xoá), `error` (mạng, 5xx, thân sai dạng, mã khác). */
+export type DeleteExampleOutcome = "deleted" | "gone" | "error";
+
+/** Phản hồi thô của `DELETE /edit-examples/:id` → kết quả (thuần, có test). */
+export function deleteExampleOutcomeOf(r: { readonly status: number; readonly json: unknown } | null): DeleteExampleOutcome {
+  if (r === null || !isObject(r.json)) return "error";
+  if (r.status === 200 && r.json.deleted === true) return "deleted";
+  if (r.status === 404 && r.json.error === "not_found") return "gone";
+  return "error";
+}
+
+/** `DELETE /edit-examples/:id` (thân `{}`). Không bao giờ ném. */
+export async function deleteEditExample(id: number): Promise<DeleteExampleOutcome> {
+  return deleteExampleOutcomeOf(await write("DELETE", `${EXAMPLES_URL}/${id}`, {}));
+}

@@ -233,3 +233,38 @@ export const reviewCopy = {
   dirtyWarning: "Thay đổi chưa lưu trên trang sẽ mất khi mở trang Key AI.",
   blocked: (n: number) => `Có ${n} lỗi trong bộ rule nên AI chưa xem được. Sửa rồi bấm lại nút cải thiện.`,
 } as const;
+
+/** Khối "Ví dụ học từ lần sửa" trên trang bộ rule (spec 099, mục UI, nguyên văn). */
+export const examplesCopy = {
+  title: "Ví dụ học từ lần sửa",
+  count: (n: number) => `${n} ví dụ của bộ này`,
+  intro1:
+    "Mỗi lần bạn sửa nháp của AI (bằng chat hoặc trên bảng) rồi log lên Jira, tool lưu một ví dụ: câu bạn viết, bản AI soạn và bản đã log. Khi bộ này đang được dùng, AI xem tối đa 10 ví dụ gần nhất còn dùng được của bộ để chọn ticket, viết tham chiếu và description theo cách bạn đã sửa.",
+  intro2:
+    "Chỉ bạn thấy các ví dụ này; chúng không được share hay copy theo bộ rule. Tool giữ 50 ví dụ gần nhất của bạn (tính mọi bộ), ví dụ cũ hơn tự xoá. Xoá một ví dụ chỉ xoá nó khỏi ví dụ học, không đụng worklog trên Jira.",
+  loading: "Đang tải ví dụ…",
+  empty: "Chưa có ví dụ nào cho bộ này. Ví dụ xuất hiện sau khi bạn sửa nháp của AI (bằng chat hoặc trên bảng) rồi log lên Jira.",
+  errorTitle: "Không tải được ví dụ",
+  errorBody: "Kiểm tra app còn chạy rồi thử lại.",
+  retry: "Thử lại",
+  full: (max: number) => `Đã đủ ${max} ví dụ. Mỗi ví dụ mới sẽ thay ví dụ cũ nhất của bạn.`,
+  listLabel: "Ví dụ học từ lần sửa",
+  loggedAt: (time: string) => `Log lúc ${time}`,
+  worklogDay: (ddmmyyyy: string) => `Worklog ngày ${ddmmyyyy}`,
+  unusable: "Không dùng: bộ rule đã đổi ticket hoặc mẫu tham chiếu",
+  youWrote: "Bạn viết",
+  caption: (time: string) => `So sánh bản AI soạn và bản đã log, ví dụ log lúc ${time}`,
+  column: { logTicket: "Ticket log", workRef: "Tham chiếu", durationMinutes: "Giờ", description: "Description" },
+  rowAi: "AI soạn",
+  rowLogged: "Đã log",
+  blank: "—",
+  blankSr: "trống",
+  changedSr: " (đã sửa)",
+  changed: (labels: readonly string[]) => `Đã sửa: ${labels.join(", ")}`,
+  delete: "Xoá",
+  deleteLabel: (time: string) => `Xoá ví dụ log lúc ${time}`,
+  deleting: "Đang xoá…",
+  deleted: (time: string) => `Đã xoá ví dụ log lúc ${time}.`,
+  gone: "Ví dụ này đã không còn.",
+  deleteError: "Không xoá được ví dụ. Kiểm tra app còn chạy rồi thử lại.",
+} as const;
