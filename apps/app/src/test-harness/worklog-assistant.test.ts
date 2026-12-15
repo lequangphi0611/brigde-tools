@@ -379,4 +379,31 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
     expect(await aiStats()).toEqual({ calls: 0, lastModel: null });
   });
+
+  it("102 nối nhánh fake: Jira Cloud qua app fake (loại, /jira/myself cloudUser, PUT /connection email + API token niêm phong jira/cloud); /reset đưa loại về server", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const cookie = `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+    const api = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { ...(method === "GET" ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const harness = (path: string, body: unknown) => app.request(`/__test__${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    const email = "mai@example.test";
+    const apiToken = "cloud-api-mai-0123456789abcdefWXYZ";
+    const accountId = "712020:e2e-mai-0001";
+
+    expect(await (await api("GET", "/api/worklog-assistant/jira-flavor")).json()).toEqual({ flavor: "server" });
+    expect(await (await api("PUT", "/api/worklog-assistant/admin/jira", { baseUrl: "https://e2e-cloud.example.test", flavor: "cloud" })).json()).toEqual({ baseUrl: "https://e2e-cloud.example.test", insecure: false });
+    expect(await (await api("GET", "/api/worklog-assistant/jira-flavor")).json()).toEqual({ flavor: "cloud" });
+    expect((await harness("/worklog-assistant/jira/myself", { token: apiToken, cloudUser: { accountId, email, displayName: "Mai Nguyễn" } })).status).toBe(200);
+    const put = await api("PUT", "/api/worklog-assistant/connection", { email, apiToken });
+    const text = await put.text();
+    expect([put.status, JSON.parse(text)]).toMatchObject([200, { state: "connected", masked: "…WXYZ", link: { displayName: "Mai Nguyễn" } }]);
+    for (const secret of [email, apiToken, accountId]) expect(text).not.toContain(secret);
+    const row = deps.storage.raw.prepare("SELECT flavor FROM worklog_jira_pat").get() as { flavor: string | null };
+    expect(row.flavor).toBe("cloud");
+
+    expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
+    expect(await (await api("GET", "/api/worklog-assistant/jira-flavor")).json()).toEqual({ flavor: "server" });
+    expect(deps.settings.get("worklog.jiraFlavor")).toBeNull();
+  });
 });

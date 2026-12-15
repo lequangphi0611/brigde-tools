@@ -410,6 +410,37 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(imports.filter((t) => inDir(t, `${TOOL}/test-harness`) || inDir(t, "shared/infrastructure"))).toEqual([]);
   });
 
+  // ---- 102 (ADR-0047) D-13: biến thể Jira Cloud tự chứa sau cổng ----
+  const WORKLOG_CTX = `${TOOL}/contexts/worklog`;
+  const JIRA_HTTP = `${WORKLOG_CTX}/infrastructure/jira-http`;
+
+  it("L17 (102 D-13) chuỗi /rest/api/ không có trong domain, application, http, test-harness của Worklog (code không phải test)", () => {
+    const layers = [`${WORKLOG_CTX}/domain`, `${WORKLOG_CTX}/application`, `${TOOL}/http`, `${TOOL}/test-harness`];
+    expect(nonTest.filter((p) => layers.some((d) => inDir(p, d))).length).toBeGreaterThan(5);
+    expect(nonTest.filter((p) => layers.some((d) => inDir(p, d)) && read(p).includes("/rest/api/"))).toEqual([]);
+  });
+
+  it("L17 (102 D-13) dựng header Basic và ADF chỉ trong infrastructure/jira-http/**", () => {
+    const basic = /["'`]Basic\s/;
+    const adf = /hardBreak|type:\s*["']doc["']/;
+    // Contract dùng chung (shared/ports/testing/) chỉ tìm chuỗi "Basic " để chắc lỗi không lộ header; nó là phụ trợ test, không dựng header.
+    const allowed = (p: string): boolean => inDir(p, JIRA_HTTP) || inDir(p, `${TOOL}/shared/ports/testing`);
+    expect(nonTest.filter((p) => basic.test(read(p)) && !allowed(p))).toEqual([]);
+    expect(nonTest.filter((p) => adf.test(read(p)) && !inDir(p, JIRA_HTTP))).toEqual([]);
+    expect(nonTest.filter((p) => inDir(p, JIRA_HTTP) && basic.test(read(p))).length).toBeGreaterThan(0);
+  });
+
+  it("L17 (102 D-13) gói bí mật jira/cloud chỉ mở ở JiraCredentials (khai loại ở jira-pat-seal.ts, niêm phong ở jira-connection.ts); email/apiToken không đọc ở application ngoài hai file đó", () => {
+    const usesCloudKind = nonTest.filter((p) => /\bjiraCloudContext\b|\bJIRA_CLOUD_KIND\b/.test(read(p))).sort();
+    expect(usesCloudKind).toEqual([`${APP}/jira-connection.ts`, `${APP}/jira-credentials.ts`, `${APP}/jira-pat-seal.ts`]);
+    const decodes = nonTest.filter((p) => /decodeJiraCloudSecret\s*\(/.test(read(p)) && !inDir(p, `${WORKLOG_CTX}/domain`));
+    expect(decodes).toEqual([`${APP}/jira-credentials.ts`]);
+    // jira-connection.ts đọc email/apiToken của thân người dùng vừa gửi để parse và niêm phong; không đọc lại từ một JiraCloudAuth hay JiraCredential.
+    const readers = nonTest.filter((p) => inDir(p, APP) && /\.(email|apiToken)\b/.test(read(p))).sort();
+    expect(readers).toEqual([`${APP}/jira-connection.ts`, `${APP}/jira-credentials.ts`]);
+    expect(read(`${APP}/jira-connection.ts`)).not.toMatch(/\b(auth|credential(\.token)?)\.(email|apiToken)\b|cipher\.open/);
+  });
+
   // ---- 093 (ADR-0045): context Logging Rules ----
   const RULES = `${TOOL}/contexts/logging-rules`;
   const WORKLOG = `${TOOL}/contexts/worklog`;

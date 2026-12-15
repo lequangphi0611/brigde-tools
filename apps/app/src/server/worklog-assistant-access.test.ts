@@ -73,6 +73,23 @@ describe("088 phân quyền route Worklog Assistant (AC-2, AC-3, AC-4, D-2)", ()
     expect([res.status, await res.json()]).toEqual([415, { error: "unsupported_media_type" }]);
   });
 
+  it("102 D-2 GET /jira-flavor: member có tool → 200 { flavor }; không tool → 403; không cookie → 401. Member có tool đặt loại → 403, loại giữ", async () => {
+    const mai = await memberCookie("mai", [{ tool: "worklog-assistant" }]);
+    const res = await call("GET", "/jira-flavor", mai);
+    expect([res.status, await res.json(), res.headers.get("cache-control")]).toEqual([200, { flavor: "server" }, "no-store"]);
+    for (const cookie of [await memberCookie("an", [{ tool: "translator", projects: ["org:fake/1"] }]), await memberCookie("khong", [])]) {
+      const denied = await call("GET", "/jira-flavor", cookie);
+      expect([denied.status, await denied.json()]).toEqual([403, { error: "forbidden" }]);
+    }
+    expect((await call("GET", "/jira-flavor", null)).status).toBe(401);
+    const put = await call("PUT", "/admin/jira", mai, { baseUrl: `https://${HOST}`, flavor: "cloud" });
+    expect([put.status, await put.json()]).toEqual([403, { error: "forbidden" }]);
+    expect(deps.settings.get("worklog.jiraFlavor")).toBeNull();
+    const admin = await call("PUT", "/admin/jira", adminCookie(), { baseUrl: `https://${HOST}`, flavor: "cloud" });
+    expect([admin.status, await admin.json()]).toEqual([200, { baseUrl: `https://${HOST}`, insecure: false }]);
+    expect(await (await call("GET", "/jira-flavor", mai)).json()).toEqual({ flavor: "cloud" });
+  });
+
   it("admin: grantable-tools có Worklog Assistant không project", async () => {
     const res = await app.request("/api/admin/grantable-tools", { headers: { cookie: adminCookie() } });
     const body = (await res.json()) as { tools: Array<{ tool: string; scope: string; projects: unknown[] }> };

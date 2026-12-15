@@ -290,6 +290,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/viewing-project", "translator", "self", ""],
       ["GET", "/api/worklog-assistant/setup", "worklog-assistant", "read", ""],
       ["GET", "/api/worklog-assistant/admin/jira", "worklog-assistant", "read", ""],
+      ["GET", "/api/worklog-assistant/jira-flavor", "worklog-assistant", "read", ""],
       ["PUT", "/api/worklog-assistant/admin/jira", "worklog-assistant", "write", ""],
       ["POST", "/api/worklog-assistant/admin/jira/check", "worklog-assistant", "write", ""],
       ["GET", "/api/worklog-assistant/connection", "worklog-assistant", "read", ""],
@@ -330,5 +331,23 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "DELETE /api/worklog-assistant/days-off/:date",
       "DELETE /api/worklog-assistant/rule-sets/:id",
     ]);
+  });
+
+  it("102 AC-12 mọi route ghi Cài đặt/Kết nối Jira đọc thân có trần byte (maxBodyBytes); GET jira-flavor là read, không adminOnly", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    const jira = [
+      "PUT /api/worklog-assistant/admin/jira",
+      "POST /api/worklog-assistant/admin/jira/check",
+      "PUT /api/worklog-assistant/connection",
+      "DELETE /api/worklog-assistant/connection",
+      "POST /api/worklog-assistant/connection/check",
+      "DELETE /api/worklog-assistant/admin/links/:userId",
+    ];
+    const capped = apiTable.filter((r) => jira.includes(`${r.method} ${r.path}`));
+    expect(capped.map((r) => `${r.method} ${r.path}`).sort()).toEqual([...jira].sort());
+    for (const r of capped) expect(r.maxBodyBytes, `${r.method} ${r.path}`).toBeGreaterThan(0);
+    const flavor = apiTable.find((r) => r.path === "/api/worklog-assistant/jira-flavor");
+    expect(flavor).toMatchObject({ method: "GET", tool: "worklog-assistant", access: "read" });
+    expect(flavor?.adminOnly ?? false).toBe(false);
   });
 });

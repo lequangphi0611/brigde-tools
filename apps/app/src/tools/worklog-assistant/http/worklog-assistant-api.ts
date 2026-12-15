@@ -24,6 +24,7 @@ import type { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/
 import type { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
 import type { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
 import type { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
+import { JIRA_FLAVORS } from "../shared/ports/jira-gateway.port.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
 export const WORKLOG_ASSISTANT_TOOL = "worklog-assistant";
@@ -65,10 +66,19 @@ export interface WorklogAssistantApiDeps {
   readonly logDraftBatch: LogDraftBatch;
 }
 
-const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
+/** (102 D-2) `flavor` tuỳ chọn: vắng = giữ loại đang lưu; giá trị khác `server`/`cloud` (kể cả `null`) → 400. */
+const baseUrlSchema = z.object({ baseUrl: z.string(), flavor: z.enum(JIRA_FLAVORS).optional() }).strict();
 const checkSchema = z.object({ baseUrl: z.string().optional() }).strict();
-/** 089 D-6: người dùng chỉ gửi token; không `userId`, khoá/tên Jira hay địa chỉ (trường thừa → 400). */
-const tokenSchema = z.object({ token: z.string() }).strict();
+/**
+ * 089 D-6: người dùng chỉ gửi thông tin đăng nhập của mình; không `userId`, khoá/tên Jira hay địa chỉ (trường thừa → 400). (102 D-8) Một
+ * trong: `{ token }` (PAT Jira Server/DC) · `{ email, apiToken }` (Jira Cloud). Khoá thừa/thiếu, kiểu sai → `invalid_input`.
+ */
+const tokenSchema = z.union([z.object({ token: z.string() }).strict(), z.object({ email: z.string(), apiToken: z.string() }).strict()]);
+/**
+ * Trần byte thân các route ghi của Cài đặt/Kết nối Jira (102): địa chỉ Jira hay email (≤ 254) + token (≤ 512) đã escape (≤ 6 byte/đơn vị)
+ * còn dư nhiều; quá trần → `400 invalid_input` trước khi parse (router, `createApiRouter`).
+ */
+export const MAX_JIRA_SETTINGS_BODY_BYTES = 16 * 1024;
 const emptySchema = z.object({}).strict();
 /** Tham số query duy nhất của `GET /worklogs` (090 D-6). */
 const WORKLOG_DAY_QUERY_KEYS: ReadonlySet<string> = new Set(["date"]);
@@ -245,17 +255,25 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
 
   api.route("GET", `${base}/admin/jira`, { tool, access: "read", adminOnly: true }, (c: Context) => c.json(deps.getJiraSetup.forAdmin()));
 
-  api.route("PUT", `${base}/admin/jira`, { tool, access: "write" }, async (c: Context) => {
-    const parsed = baseUrlSchema.safeParse(await c.req.json().catch(() => undefined));
+  // 102 D-2: loại Jira cho mọi người được cấp tool (chọn form Kết nối, câu "chưa kết nối"); không gọi Jira, không cần địa chỉ đã đặt.
+  api.route("GET", `${base}/jira-flavor`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(deps.getJiraSetup.flavor());
+  });
+
+  // Response giữ đúng `{ baseUrl, insecure }` (088; e2e đã khoá so `toEqual`), kể cả khi có `flavor` (102 D-2).
+  api.route("PUT", `${base}/admin/jira`, { tool, access: "write", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES }, async (c: Context) => {
+    const parsed = baseUrlSchema.safeParse(await jsonBodyOf(c));
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
-    const result = deps.setJiraBaseUrl.set(parsed.data.baseUrl, actorOf(c));
+    const { baseUrl, flavor } = parsed.data;
+    const result = deps.setJiraBaseUrl.set(baseUrl, actorOf(c), flavor);
     if (!result.ok) return c.json({ error: result.error, reason: result.reason }, 400);
     return c.json({ baseUrl: result.baseUrl, insecure: result.insecure });
   });
 
   // Kiểm tra không lưu gì (D-2). `write` vì gọi hệ ngoài; signal của request huỷ lời gọi Jira khi trình duyệt đóng kết nối.
-  api.route("POST", `${base}/admin/jira/check`, { tool, access: "write" }, async (c: Context) => {
-    const parsed = checkSchema.safeParse(await c.req.json().catch(() => undefined));
+  api.route("POST", `${base}/admin/jira/check`, { tool, access: "write", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES }, async (c: Context) => {
+    const parsed = checkSchema.safeParse(await jsonBodyOf(c));
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
     const { baseUrl } = parsed.data;
     const outcome = await deps.checkJiraServer.check(baseUrl !== undefined ? { baseUrl } : {}, { signal: c.req.raw.signal });
@@ -266,7 +284,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
 
   // ---- 089 D-6: Kết nối Jira của chính người gọi (currentUserId) + liên kết của thành viên (admin). Mọi response `no-store`. ----
   const parseBody = async <T>(c: Context, schema: z.ZodType<T>): Promise<T | undefined> => {
-    const parsed = schema.safeParse(await c.req.json().catch(() => undefined));
+    const parsed = schema.safeParse(await jsonBodyOf(c));
     return parsed.success ? parsed.data : undefined;
   };
 
@@ -277,24 +295,26 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
   });
 
   // `self`: mọi người có tool tự lưu token của mình. Token chỉ đi tới Jira (địa chỉ hiện tại) và vào kernel niêm phong, không vào response/log.
-  api.route("PUT", `${base}/connection`, { tool, access: "self" }, async (c: Context) => {
+  // (102 D-8) Email + API token Cloud cũng vậy: không bao giờ trở lại trình duyệt (view không có email, token hay accountId).
+  api.route("PUT", `${base}/connection`, { tool, access: "self", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     const body = await parseBody(c, tokenSchema);
     if (body === undefined) return c.json({ error: "invalid_input" }, 400);
-    const outcome = await deps.saveJiraToken.save(actorOf(c), body.token, { signal: c.req.raw.signal });
+    const input = "token" in body ? body.token : { email: body.email, apiToken: body.apiToken };
+    const outcome = await deps.saveJiraToken.save(actorOf(c), input, { signal: c.req.raw.signal });
     if (outcome.ok) return c.json(outcome.view);
     if (outcome.error === "jira_check_failed") return c.json({ error: outcome.error, check: outcome.check }, 422);
     return c.json({ error: outcome.error }, SAVE_ERROR_STATUS[outcome.error]);
   });
 
-  api.route("DELETE", `${base}/connection`, { tool, access: "self" }, async (c: Context) => {
+  api.route("DELETE", `${base}/connection`, { tool, access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     if ((await parseBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);
     const outcome = deps.deleteJiraToken.delete(actorOf(c));
     return outcome.ok ? c.json(outcome.view) : c.json({ error: outcome.error }, 409);
   });
 
-  api.route("POST", `${base}/connection/check`, { tool, access: "self" }, async (c: Context) => {
+  api.route("POST", `${base}/connection/check`, { tool, access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     if ((await parseBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);
     const outcome = await deps.checkJiraConnection.check(actorOf(c), { signal: c.req.raw.signal });
@@ -306,7 +326,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     return c.json({ links: deps.listJiraLinks.list() });
   });
 
-  api.route("DELETE", `${base}/admin/links/:userId`, { tool, access: "write" }, async (c: Context) => {
+  api.route("DELETE", `${base}/admin/links/:userId`, { tool, access: "write", maxBodyBytes: MAX_EMPTY_BODY_BYTES }, async (c: Context) => {
     c.header("Cache-Control", "no-store");
     const raw = c.req.param("userId") ?? "";
     if (!USER_ID.test(raw) || (await parseBody(c, emptySchema)) === undefined) return c.json({ error: "invalid_input" }, 400);

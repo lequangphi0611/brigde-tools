@@ -43,6 +43,7 @@ import {
   MAX_CHAT_MESSAGE_BODY_BYTES,
   MAX_DRAFT_DAY_BODY_BYTES,
   MAX_EMPTY_BODY_BYTES,
+  MAX_JIRA_SETTINGS_BODY_BYTES,
   MAX_LOG_BATCH_BODY_BYTES,
   MAX_RAW_CHAT_TEXT,
   MAX_RAW_DRAFT_DESCRIPTION,
@@ -186,18 +187,19 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("ba mươi mốt route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6, metadata đúng", () => {
+  it("ba mươi mốt route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6 + một của 102 D-2, metadata đúng; (102) trần byte ở route ghi Jira", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
-      { method: "PUT", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "write" },
-      { method: "POST", path: "/api/worklog-assistant/admin/jira/check", tool: "worklog-assistant", access: "write" },
+      { method: "GET", path: "/api/worklog-assistant/jira-flavor", tool: "worklog-assistant", access: "read" },
+      { method: "PUT", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "write", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/admin/jira/check", tool: "worklog-assistant", access: "write", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/connection", tool: "worklog-assistant", access: "read" },
-      { method: "PUT", path: "/api/worklog-assistant/connection", tool: "worklog-assistant", access: "self" },
-      { method: "DELETE", path: "/api/worklog-assistant/connection", tool: "worklog-assistant", access: "self" },
-      { method: "POST", path: "/api/worklog-assistant/connection/check", tool: "worklog-assistant", access: "self" },
+      { method: "PUT", path: "/api/worklog-assistant/connection", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_JIRA_SETTINGS_BODY_BYTES },
+      { method: "DELETE", path: "/api/worklog-assistant/connection", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
+      { method: "POST", path: "/api/worklog-assistant/connection/check", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/admin/links", tool: "worklog-assistant", access: "read", adminOnly: true },
-      { method: "DELETE", path: "/api/worklog-assistant/admin/links/:userId", tool: "worklog-assistant", access: "write" },
+      { method: "DELETE", path: "/api/worklog-assistant/admin/links/:userId", tool: "worklog-assistant", access: "write", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/worklogs", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/calendar", tool: "worklog-assistant", access: "read" },
       { method: "PUT", path: "/api/worklog-assistant/days-off/:date", tool: "worklog-assistant", access: "self", bodyOptional: true },
@@ -1684,5 +1686,122 @@ describe("096 D-12 GET /log-batch/preview, POST /log-batch (AC-14)", () => {
     draftAi.steps.push({ ok: true, model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: today, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "x" } }] } });
     expect(await reply(await call("POST", "/chat/messages", { text: "sửa form", boardDate: today }))).toEqual([409, { error: "batch_in_progress" }]);
     expect(await reply(await call("GET", `/drafts?date=${today}`))).toMatchObject([200, { version: 0, entries: [] }]);
+  });
+});
+
+describe("102 D-2, D-8 Jira Cloud qua HTTP (AC-12)", () => {
+  const EMAIL = "mai@example.test";
+  const API_TOKEN = "cloud-api-mai-0123456789abcdefWXYZ";
+  const ACC = "712020:e2e-mai-0001";
+  /** Không bao giờ được tới trình duyệt hay log: email, API token, accountId, địa chỉ Jira. */
+  const CLOUD_SECRETS = [EMAIL, API_TOKEN, ACC, "0123456789abcdef", HOST];
+  const cloudSend = async (method: string, path: string, body?: unknown) => {
+    const res = await call(method, path, body);
+    const text = await res.text();
+    for (const secret of CLOUD_SECRETS) expect(text, `${method} ${path} chứa ${secret}`).not.toContain(secret);
+    expect(res.headers.get("cache-control"), `${method} ${path} no-store`).toBe("no-store");
+    return [res.status, JSON.parse(text)] as const;
+  };
+  const toCloud = async () => {
+    expect(await reply(await call("PUT", "/admin/jira", { baseUrl: URL_A, flavor: "cloud" }))).toEqual([200, { baseUrl: URL_A, insecure: false }]);
+    jira.setMyself(API_TOKEN, { cloudUser: { accountId: ACC, email: EMAIL, displayName: "Mai Nguyễn" } });
+  };
+  const noSecretsInLog = () => {
+    for (const line of lines) for (const secret of CLOUD_SECRETS) expect(line).not.toContain(secret);
+  };
+
+  it("GET /jira-flavor: mặc định server (kể cả chưa đặt địa chỉ), no-store, không gọi Jira; theo loại đã lưu", async () => {
+    expect(await cloudSend("GET", "/jira-flavor")).toEqual([200, { flavor: "server" }]);
+    await toCloud();
+    expect(await cloudSend("GET", "/jira-flavor")).toEqual([200, { flavor: "cloud" }]);
+    expect(jira.stats().calls).toBe(0);
+  });
+
+  it("PUT /admin/jira: flavor hợp lệ lưu; vắng giữ loại đang lưu; sai (kể cả null) → 400 invalid_input, không đổi gì; response đúng { baseUrl, insecure }; log FLAVOR_SET chỉ khi loại đổi", async () => {
+    expect(await reply(await call("PUT", "/admin/jira", { baseUrl: URL_A, flavor: "cloud" }))).toEqual([200, { baseUrl: URL_A, insecure: false }]);
+    expect(await reply(await call("PUT", "/admin/jira", { baseUrl: "https://jira-b.example.test" }))).toEqual([200, { baseUrl: "https://jira-b.example.test", insecure: false }]);
+    expect(await reply(await call("GET", "/jira-flavor"))).toEqual([200, { flavor: "cloud" }]);
+    for (const flavor of ["Cloud", "dc", "", null, 1, true, ["cloud"]]) {
+      expect(await reply(await call("PUT", "/admin/jira", { baseUrl: URL_A, flavor })), JSON.stringify(flavor)).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await reply(await call("PUT", "/admin/jira", { baseUrl: URL_A, flavor: "cloud", extra: 1 }))).toEqual([400, { error: "invalid_input" }]);
+    expect(await reply(await call("GET", "/admin/jira"))).toEqual([200, { baseUrl: "https://jira-b.example.test", insecure: false }]);
+    expect(await reply(await call("GET", "/jira-flavor"))).toEqual([200, { flavor: "cloud" }]);
+    // Địa chỉ sai → không đổi loại (một lần ghi).
+    expect((await reply(await call("PUT", "/admin/jira", { baseUrl: "ftp://x.example.test", flavor: "server" })))[0]).toBe(400);
+    expect(await reply(await call("GET", "/jira-flavor"))).toEqual([200, { flavor: "cloud" }]);
+    expect(await reply(await call("PUT", "/admin/jira", { baseUrl: URL_A, flavor: "server" }))).toEqual([200, { baseUrl: URL_A, insecure: false }]);
+    expect(lines).toEqual([
+      "[jira] URL_SET by=42 scheme=https",
+      "[jira] FLAVOR_SET by=42 flavor=cloud",
+      "[jira] URL_SET by=42 scheme=https",
+      "[jira] URL_SET by=42 scheme=https",
+      "[jira] FLAVOR_SET by=42 flavor=server",
+    ]);
+  });
+
+  it("PUT /connection { email, apiToken } (Cloud): 200 view không email/token/accountId; GET cùng view; log flavor=cloud không bí mật", async () => {
+    await toCloud();
+    as(7);
+    fx.clock.set("2026-12-11T01:00:00.000Z");
+    const view = { state: "connected", masked: "…WXYZ", updatedAt: "2026-12-11T01:00:00.000Z", link: { displayName: "Mai Nguyễn", linkedAt: "2026-12-11T01:00:00.000Z" } };
+    expect(await cloudSend("PUT", "/connection", { email: EMAIL, apiToken: API_TOKEN })).toEqual([200, view]);
+    expect(await cloudSend("GET", "/connection")).toEqual([200, view]);
+    const [status, body] = await cloudSend("POST", "/connection/check", {});
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ result: { kind: "ok" }, connection: { state: "connected" } });
+    expect(lines).toContain("[jira] PAT_SAVED by=7 link=created flavor=cloud");
+    noSecretsInLog();
+  });
+
+  it("PUT /connection: dạng thân lệch loại → 409 flavor_mismatch không gọi Jira; email sai → 400 invalid_email; khoá thừa/thiếu, trộn hai dạng → 400 invalid_input", async () => {
+    await toCloud();
+    as(7);
+    expect(await cloudSend("PUT", "/connection", { token: T_MAI })).toEqual([409, { error: "flavor_mismatch" }]);
+    expect(await cloudSend("PUT", "/connection", { email: "khong-phai-email", apiToken: API_TOKEN })).toEqual([400, { error: "invalid_email" }]);
+    for (const body of [
+      { email: EMAIL },
+      { apiToken: API_TOKEN },
+      { email: EMAIL, apiToken: API_TOKEN, token: T_MAI },
+      { email: EMAIL, apiToken: API_TOKEN, userId: 8 },
+      { email: EMAIL, apiToken: API_TOKEN, accountId: ACC },
+      { email: 1, apiToken: API_TOKEN },
+      { email: EMAIL, apiToken: null },
+    ]) {
+      expect(await cloudSend("PUT", "/connection", body), JSON.stringify(Object.keys(body))).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await reply(await call("PUT", "/admin/jira", { baseUrl: URL_A, flavor: "server" }))).toEqual([200, { baseUrl: URL_A, insecure: false }]);
+    expect(await cloudSend("PUT", "/connection", { email: EMAIL, apiToken: API_TOKEN })).toEqual([409, { error: "flavor_mismatch" }]);
+    expect(jira.stats().myselfCalls).toBe(0);
+    noSecretsInLog();
+  });
+
+  it("email sai với API token → 422 jira_check_failed unauthorized; đổi loại sau khi kết nối → GET needs_reentry flavor_changed", async () => {
+    await toCloud();
+    as(7);
+    expect(await cloudSend("PUT", "/connection", { email: "khac@example.test", apiToken: API_TOKEN })).toEqual([422, { error: "jira_check_failed", check: { kind: "unauthorized" } }]);
+    expect((await cloudSend("PUT", "/connection", { email: EMAIL, apiToken: API_TOKEN }))[0]).toBe(200);
+    await call("PUT", "/admin/jira", { baseUrl: URL_A, flavor: "server" });
+    expect(await cloudSend("GET", "/connection")).toMatchObject([200, { state: "needs_reentry", reason: "flavor_changed" }]);
+    noSecretsInLog();
+  });
+
+  it("thân quá trần byte → 400 invalid_input + no-store trước khi parse (PUT /admin/jira, PUT /connection, DELETE /connection); đúng trần vẫn tới handler", async () => {
+    await toCloud();
+    const padded = (prefix: string, total: number) => `${prefix}${" ".repeat(total - prefix.length - 1)}}`;
+    for (const [method, path, prefix, max] of [
+      ["PUT", "/admin/jira", `{"baseUrl":"${URL_A}"`, MAX_JIRA_SETTINGS_BODY_BYTES],
+      ["POST", "/admin/jira/check", "{", MAX_JIRA_SETTINGS_BODY_BYTES],
+      ["PUT", "/connection", `{"email":"${EMAIL}","apiToken":"${API_TOKEN}"`, MAX_JIRA_SETTINGS_BODY_BYTES],
+      ["DELETE", "/connection", "{", MAX_EMPTY_BODY_BYTES],
+      ["POST", "/connection/check", "{", MAX_EMPTY_BODY_BYTES],
+    ] as const) {
+      const res = await call(method, path, padded(prefix, max + 1));
+      expect([res.status, await res.json(), res.headers.get("cache-control")], `${method} ${path}`).toEqual([400, { error: "invalid_input" }, "no-store"]);
+    }
+    expect(jira.stats().calls).toBe(0);
+    expect(await reply(await call("PUT", "/admin/jira", padded(`{"baseUrl":"${URL_A}"`, MAX_JIRA_SETTINGS_BODY_BYTES)))).toEqual([200, { baseUrl: URL_A, insecure: false }]);
+    as(7);
+    expect((await cloudSend("PUT", "/connection", padded(`{"email":"${EMAIL}","apiToken":"${API_TOKEN}"`, MAX_JIRA_SETTINGS_BODY_BYTES)))[0]).toBe(200);
   });
 });
