@@ -151,3 +151,38 @@ describe("094 ListRuleSets, GetRuleSet.byId, CreateRuleSet, RenameRuleSet, Activ
     ]);
   });
 });
+
+describe("100 DeleteRuleSet xoá bản share trong cùng transaction (D-2, AC-9)", () => {
+  class FailingShareDelete extends SqliteRuleSetRepository {
+    override deleteShare(): void {
+      throw new Error("deleteShare failed");
+    }
+  }
+
+  it("xoá bộ đã share: bản share mất cùng lúc; lỗi giữa chừng → bộ và bản share giữ nguyên", () => {
+    const db = openAppStorage({ path: ":memory:" });
+    const clock = new ControllableClock();
+    clock.set(T0);
+    const repository = new SqliteRuleSetRepository(db);
+    const unitOfWork = new SqliteUnitOfWork(db);
+    const save = new SaveRuleSet({ repository, unitOfWork, clock });
+    const create = new CreateRuleSet({ repository, unitOfWork, clock });
+    const v = save.save(MAI, { baseVersion: null, rows: [ops] });
+    const id = v.ok ? v.ruleSet.ruleSetId : -1;
+    const side = create.create(MAI, { name: "Bộ phụ" });
+    const sideId = side.ok ? side.ruleSet.id : -1;
+    save.save(MAI, { ruleSetId: sideId, baseVersion: null, rows: [ops] });
+    repository.upsertShare({ ruleSetId: id, version: 1, name: "Bộ rule 1", sharedAt: T0 });
+    repository.upsertShare({ ruleSetId: sideId, version: 1, name: "Bộ phụ", sharedAt: T0 });
+
+    const failing = new DeleteRuleSet({ repository: new FailingShareDelete(db), unitOfWork, clock });
+    expect(() => failing.delete(MAI, sideId)).toThrow("deleteShare failed");
+    expect(repository.findById(sideId)?.deletedAt).toBeNull();
+    expect(repository.findShare(sideId)).not.toBeNull();
+
+    expect(new DeleteRuleSet({ repository, unitOfWork, clock }).delete(MAI, sideId)).toEqual({ ok: true });
+    expect(repository.findById(sideId)?.deletedAt).toBe(T0);
+    expect(repository.findShare(sideId)).toBeNull();
+    expect(repository.findShare(id)).toEqual({ ruleSetId: id, version: 1, name: "Bộ rule 1", sharedAt: T0 });
+  });
+});

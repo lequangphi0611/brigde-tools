@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import { StorageError } from "../../../../../shared/infrastructure/sqlite/storage-error.ts";
-import type { RuleSetRepository } from "../application/rule-set-repository.port.ts";
+import type { OwnedRuleSetShare, RuleSetRepository } from "../application/rule-set-repository.port.ts";
+import type { RuleSetShare } from "../domain/rule-set-share.ts";
 import { ruleSetContentJson, type RuleSet, type RuleSetContent, type RuleSetVersion, type RuleSetVersionStamp } from "../domain/rule-set.ts";
 
 /** Schema strict của cột `content` (093 D-5). 094: khoá `instruction` tuỳ chọn (vắng = "", mọi phiên bản 093). */
@@ -54,7 +55,10 @@ const versionOf = (row: VersionRow): RuleSetVersion => ({ ruleSetId: row.rule_se
 const SET_COLUMNS = "id, owner_user_id, name, active, created_at, deleted_at";
 const setOf = (row: SetRow): RuleSet => ({ id: row.id, ownerUserId: row.owner_user_id, name: row.name, active: row.active === 1, createdAt: row.created_at, deletedAt: row.deleted_at });
 
-/** Bảng `logging_rule_set`, `logging_rule_set_version` (migration 0023, 0024; 093 D-5, 094 D-5). */
+type ShareRow = { rule_set_id: number; version: number; name: string; shared_at: string };
+const shareOf = (row: ShareRow): RuleSetShare => ({ ruleSetId: row.rule_set_id, version: row.version, name: row.name, sharedAt: row.shared_at });
+
+/** Bảng `logging_rule_set`, `logging_rule_set_version` (migration 0023, 0024; 093 D-5, 094 D-5), `logging_rule_set_share` (0029, 100 D-7). */
 export class SqliteRuleSetRepository implements RuleSetRepository {
   constructor(private readonly db: Database) {}
 
@@ -118,5 +122,31 @@ export class SqliteRuleSetRepository implements RuleSetRepository {
 
   appendVersion(ruleSetId: number, version: number, content: RuleSetContent, at: string): void {
     this.db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (?, ?, ?, ?)").run(ruleSetId, version, ruleSetContentJson(content), at);
+  }
+
+  findShare(ruleSetId: number): RuleSetShare | null {
+    const row = this.db.raw.prepare("SELECT rule_set_id, version, name, shared_at FROM logging_rule_set_share WHERE rule_set_id = ?").get(ruleSetId) as ShareRow | undefined;
+    return row === undefined ? null : shareOf(row);
+  }
+
+  upsertShare(share: RuleSetShare): void {
+    this.db.raw
+      .prepare(
+        "INSERT INTO logging_rule_set_share (rule_set_id, version, name, shared_at) VALUES (?, ?, ?, ?) ON CONFLICT (rule_set_id) DO UPDATE SET version = excluded.version, name = excluded.name, shared_at = excluded.shared_at",
+      )
+      .run(share.ruleSetId, share.version, share.name, share.sharedAt);
+  }
+
+  deleteShare(ruleSetId: number): void {
+    this.db.raw.prepare("DELETE FROM logging_rule_set_share WHERE rule_set_id = ?").run(ruleSetId);
+  }
+
+  listShares(): OwnedRuleSetShare[] {
+    const rows = this.db.raw
+      .prepare(
+        "SELECT s.rule_set_id, s.version, s.name, s.shared_at, r.owner_user_id FROM logging_rule_set_share s JOIN logging_rule_set r ON r.id = s.rule_set_id WHERE r.deleted_at IS NULL ORDER BY s.shared_at DESC, s.rule_set_id DESC",
+      )
+      .all() as Array<ShareRow & { owner_user_id: number }>;
+    return rows.map((row) => ({ ...shareOf(row), ownerUserId: row.owner_user_id }));
   }
 }

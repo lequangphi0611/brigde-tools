@@ -83,7 +83,7 @@ export type DeleteRuleSetResult = { readonly ok: true } | NotFound | { readonly 
 
 /**
  * Xoá mềm bộ còn sống của chính người này (094 D-4): bộ đang dùng khi còn bộ khác → `rule_set_active` (đổi bộ đang dùng trước); còn lại
- * `deletedAt = at`, bỏ `active`. Không xoá, không sửa phiên bản nào. Xoá bộ duy nhất → người này về 0 bộ.
+ * `deletedAt = at`, bỏ `active`, xoá bản share của bộ (100). Không xoá, không sửa phiên bản nào. Xoá bộ duy nhất → người này về 0 bộ.
  */
 export class DeleteRuleSet {
   constructor(private readonly deps: { readonly repository: RuleSetRepository; readonly unitOfWork: UnitOfWork; readonly clock: Clock }) {}
@@ -96,6 +96,8 @@ export class DeleteRuleSet {
       if (set === null) return { ok: false, error: "not_found" };
       if (set.active && repository.listLiveByOwner(userId).length > 1) return { ok: false, error: "rule_set_active" };
       repository.markDeleted(set.id, at);
+      // 100 D-2: bản share mất cùng lúc (cùng transaction); bản người khác đã copy không liên quan (không liên kết gốc).
+      repository.deleteShare(set.id);
       return { ok: true };
     });
   }

@@ -1,3 +1,4 @@
+import type { RuleSetShare } from "../domain/rule-set-share.ts";
 import type { RuleSet, RuleSetContent, RuleSetVersion, RuleSetVersionStamp } from "../domain/rule-set.ts";
 
 /**
@@ -31,4 +32,17 @@ export interface RuleSetRepository {
   markDeleted(ruleSetId: number, at: string): void;
   /** Thêm phiên bản `version` (đã quyết ở domain: hiện hành + 1) với nội dung đã chuẩn hoá, `savedAt = at`. Trùng (bộ, số) → ném. */
   appendVersion(ruleSetId: number, version: number, content: RuleSetContent, at: string): void;
+  /** (100) Bản share của bộ (kể cả bộ đã xoá, nếu còn hàng). Không có → `null`. */
+  findShare(ruleSetId: number): RuleSetShare | null;
+  /** (100) Ghi hoặc thay bản share của bộ (mỗi bộ tối đa một). Phiên bản phải tồn tại (khoá ngoại). */
+  upsertShare(share: RuleSetShare): void;
+  /** (100) Xoá bản share của bộ; không có → không làm gì. Xoá mềm bộ gọi trong cùng `UnitOfWork.run` với `markDeleted`. */
+  deleteShare(ruleSetId: number): void;
+  /** (100) Mọi bản share của bộ còn sống, kèm chủ bộ, theo `sharedAt` rồi `ruleSetId` giảm dần. Không có → `[]`. */
+  listShares(): OwnedRuleSetShare[];
+}
+
+/** Bản share kèm chủ bộ (đọc từ `logging_rule_set`); chỉ dùng trong application, không bao giờ ra response. */
+export interface OwnedRuleSetShare extends RuleSetShare {
+  readonly ownerUserId: number;
 }

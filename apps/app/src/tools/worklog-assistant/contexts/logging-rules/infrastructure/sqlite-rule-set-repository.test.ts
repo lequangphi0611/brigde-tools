@@ -202,3 +202,64 @@ describe("093/094 SqliteRuleSetRepository (093 D-5 AC-12, 094 D-5 AC-10)", () =>
     expect(repo.create(9, "Bộ rule 1", true, T0).id).toBe(1);
   });
 });
+
+describe("100 SqliteRuleSetRepository: bản share (D-7, AC-10)", () => {
+  let db: Database;
+  let repo: SqliteRuleSetRepository;
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteRuleSetRepository(db);
+  });
+
+  it("chưa share → null; upsertShare ghi rồi thay (một bản mỗi bộ); deleteShare xoá, không có thì không lỗi", () => {
+    const set = repo.create(7, "Bộ rule 1", true, T0);
+    repo.appendVersion(set.id, 1, V1, T0);
+    repo.appendVersion(set.id, 2, V2, T1);
+    expect(repo.findShare(set.id)).toBeNull();
+    repo.upsertShare({ ruleSetId: set.id, version: 1, name: "Bộ rule 1", sharedAt: T0 });
+    expect(repo.findShare(set.id)).toEqual({ ruleSetId: set.id, version: 1, name: "Bộ rule 1", sharedAt: T0 });
+    repo.upsertShare({ ruleSetId: set.id, version: 2, name: "Sao Mai", sharedAt: T1 });
+    expect(repo.findShare(set.id)).toEqual({ ruleSetId: set.id, version: 2, name: "Sao Mai", sharedAt: T1 });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM logging_rule_set_share").get()).toEqual({ n: 1 });
+    repo.deleteShare(set.id);
+    expect(repo.findShare(set.id)).toBeNull();
+    expect(() => repo.deleteShare(set.id)).not.toThrow();
+    expect(() => repo.deleteShare(999)).not.toThrow();
+  });
+
+  it("upsertShare tới phiên bản không có → ném (khoá ngoại ghép)", () => {
+    const set = repo.create(7, "Bộ rule 1", true, T0);
+    expect(() => repo.upsertShare({ ruleSetId: set.id, version: 1, name: "x", sharedAt: T0 })).toThrow();
+  });
+
+  it("listShares: kèm chủ, bỏ bộ đã xoá, theo sharedAt rồi ruleSetId giảm dần", () => {
+    const a = repo.create(7, "A", true, T0);
+    const b = repo.create(8, "B", true, T0);
+    const c = repo.create(8, "C", false, T0);
+    for (const s of [a, b, c]) repo.appendVersion(s.id, 1, V1, T0);
+    repo.upsertShare({ ruleSetId: a.id, version: 1, name: "A", sharedAt: T0 });
+    repo.upsertShare({ ruleSetId: b.id, version: 1, name: "B", sharedAt: T1 });
+    repo.upsertShare({ ruleSetId: c.id, version: 1, name: "C", sharedAt: T0 });
+    expect(repo.listShares()).toEqual([
+      { ruleSetId: b.id, version: 1, name: "B", sharedAt: T1, ownerUserId: 8 },
+      { ruleSetId: c.id, version: 1, name: "C", sharedAt: T0, ownerUserId: 8 },
+      { ruleSetId: a.id, version: 1, name: "A", sharedAt: T0, ownerUserId: 7 },
+    ]);
+    repo.markDeleted(c.id, T1);
+    expect(repo.listShares().map((s) => s.ruleSetId)).toEqual([b.id, a.id]);
+  });
+
+  it("clearAllTables (/__test__/reset) làm rỗng bảng share dù có khoá ngoại", () => {
+    const set = repo.create(7, "A", true, T0);
+    repo.appendVersion(set.id, 1, V1, T0);
+    repo.upsertShare({ ruleSetId: set.id, version: 1, name: "A", sharedAt: T0 });
+    clearAllTables(db);
+    for (const t of ["logging_rule_set_share", "logging_rule_set_version", "logging_rule_set"]) {
+      expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+    }
+    const again = repo.create(7, "A", true, T0);
+    repo.appendVersion(again.id, 1, V1, T0);
+    repo.upsertShare({ ruleSetId: again.id, version: 1, name: "A", sharedAt: T0 });
+    expect(repo.listShares()).toHaveLength(1);
+  });
+});

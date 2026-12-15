@@ -747,3 +747,43 @@ describe("099 migration 0028 worklog-edit-example (AC-9)", () => {
     db.close();
   });
 });
+
+describe("100 migration 0029 logging-rule-set-share (AC-10)", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  it("tên file 0029-logging-rule-set-share; 0023, 0024, 0028 không đổi", () => {
+    expect(all.find((m) => m.number === 29)?.name).toBe("0029-logging-rule-set-share");
+    expect(all.find((m) => m.number === 28)?.name).toBe("0028-worklog-edit-example");
+    for (const n of [23, 24, 28]) expect(all.find((m) => m.number === n)?.sql).not.toContain("logging_rule_set_share");
+  });
+
+  it("nâng cấp từ 28: một bảng mới rỗng, user_version = 29, bộ và phiên bản cũ giữ nguyên", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(28));
+    db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, created_at, name, active) VALUES (7, 't', 'Bộ rule 1', 1)").run();
+    db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (1, 1, '{\"rows\":[]}', 't')").run();
+    const before = [db.raw.prepare("SELECT * FROM logging_rule_set").all(), db.raw.prepare("SELECT * FROM logging_rule_set_version").all()];
+    const tablesBefore = (db.raw.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((t) => t.name);
+    expect(runMigrations(db, upTo(29))).toEqual([29]);
+    expect(db.schemaVersion()).toBe(29);
+    const tablesAfter = (db.raw.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((t) => t.name);
+    expect(tablesAfter.filter((t) => !tablesBefore.includes(t))).toEqual(["logging_rule_set_share"]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM logging_rule_set_share").get()).toEqual({ n: 0 });
+    expect([db.raw.prepare("SELECT * FROM logging_rule_set").all(), db.raw.prepare("SELECT * FROM logging_rule_set_version").all()]).toEqual(before);
+    db.close();
+  });
+
+  it("khoá ngoại ghép tới phiên bản (bảng WITHOUT ROWID) chạy; một bản share mỗi bộ; CHECK phiên bản dương, NOT NULL", () => {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(29));
+    db.raw.prepare("INSERT INTO logging_rule_set (owner_user_id, created_at, name, active) VALUES (7, 't', 'Bộ rule 1', 1)").run();
+    db.raw.prepare("INSERT INTO logging_rule_set_version (rule_set_id, version, content, saved_at) VALUES (1, 1, '{\"rows\":[]}', 't')").run();
+    const ins = db.raw.prepare("INSERT INTO logging_rule_set_share (rule_set_id, version, name, shared_at) VALUES (?, ?, ?, ?)");
+    ins.run(1, 1, "Bộ rule 1", "t");
+    expect(() => ins.run(1, 1, "Bộ rule 1", "t")).toThrow();
+    db.raw.prepare("DELETE FROM logging_rule_set_share").run();
+    for (const bad of [[1, 2, "x", "t"], [2, 1, "x", "t"], [1, 0, "x", "t"], [1, 1, null, "t"], [1, 1, "x", null]]) expect(() => ins.run(...(bad as [number, number, string, string]))).toThrow();
+    db.close();
+  });
+});
