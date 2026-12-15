@@ -328,7 +328,101 @@ Mỗi mục có mặc định an toàn; script chẩn đoán (D-14) trả lời 
 - **ADR:** **ADR-0047** "Biến thể Jira Cloud của cổng Jira: REST v3, Basic email + API token, loại Jira là cài đặt của app" (**Proposed**); ADR-0044 thêm một dòng trỏ sang 0047 khi triển khai.
 
 ## UI (nếu có)
-(Để trống chờ designer, yêu cầu ở D-10, D-11, D-12.)
+_(Chờ GATE 2. Designer 2026-12-15.)_
+
+- **Canvas:** https://claude.ai/artifact/8gSeKNSLjdkN5QUXqwrcri (mới, "102 Hỗ trợ Jira Cloud"; design system "GH Issue Translator", đã cài `ds/gh-issue-translator/tokens.json`; `bt.css` = canvas 099 + một khối "102"; artboard `<url>#artboard-<tên>`). Canvas 088/089 giữ nguyên, không sửa; mọi thứ không nói ở đây = như mục UI của spec 088/089.
+- **Artboard (8):** Main (admin: Kiểm tra nhận ra Cloud → chọn sẵn, chưa lưu · sau khi lưu, AC-1); AdminStates (serverInfo 403 → `auth_required`, chọn tay · nhận ra Server 9.12 → chọn sẵn Server · đang tải loại, AC-1); Cloud (member: chưa kết nối, form Cloud · đã kết nối + Kiểm tra ok + form thay, AC-2); Reentry (`flavor_changed` sang Cloud → lưu lại giữ "Liên kết từ" · về Server, form PAT 089, AC-5); Errors (`invalid_email`, `invalid_token`, 401, `flavor_mismatch`, `identity_mismatch`, `identity_linked_elsewhere`, `identity_changed`, 403, AC-3/AC-4); Server (form PAT 089 không đổi + câu "chưa kết nối" theo loại ở home/day/calendar/chat, AC-8); Narrow720; Dark.
+- Không primitive mới, không token mới, không route web mới. Ghép từ `Notice`, `Button`, `StatusBadge` + CSS module sẵn có của hai feature.
+
+### Bố cục
+- **Admin, `features/jira-settings` (`JiraUrlBlock`).** Thứ tự trong khối "Địa chỉ Jira" (heading, badge, testid 088 giữ nguyên):
+  1. `dl.facts`: "Địa chỉ đang lưu" (088) + dòng mới **"Loại Jira đang lưu"** (`worklog-jira-saved-flavor`, `data-flavor`, chữ = tên loại) khi địa chỉ đã đặt.
+  2. Trong `form`, sau ô địa chỉ và hai câu gợi ý 088/089: **`fieldset` "Loại Jira"** (`legend.t-label` nhìn thấy; `worklog-jira-flavor`, `data-flavor` = giá trị đang chọn; `aria-describedby` = câu gợi ý + câu chưa lưu khi có). Hai `label` dạng thẻ lựa chọn chép từ `ProviderBlock.module.css` (071): hàng có viền `--border`, padding `--space-3`, `--radius-md`; đang chọn viền `--ai` + nền `--ai-soft` (style theo `data-selected`, không `:has`); bên trong `input type="radio"` (`name` chung, testid `worklog-jira-flavor-server` / `worklog-jira-flavor-cloud`, `aria-describedby` = câu mô tả) + tên `t-body-strong` + mô tả `t-meta` `--ink-muted`. Xếp dọc ở mọi bề rộng, max-width 560px như form.
+  3. Câu gợi ý tĩnh luôn hiện `worklog-jira-flavor-hint` (`t-meta` muted).
+  4. Câu **"chưa lưu"** `worklog-jira-flavor-unsaved` (`t-meta` `--status-warning`) chỉ khi loại đang chọn ≠ loại đang lưu.
+  5. Hàng nút "Lưu địa chỉ" / "Kiểm tra" (088). "Lưu địa chỉ" gửi `{ baseUrl, flavor }` rồi làm mới query loại; ô nhập và radio vô hiệu khi đang lưu/kiểm như nút 088.
+- **Giá trị radio:** khởi tạo = `GET /jira-flavor`; người dùng chọn → state cục bộ; Kiểm tra `ok` → đặt = `result.flavor` (`pat` `supported`/`unsupported` → server, `cloud` → cloud); Kiểm tra khác `ok` → không đổi; Lưu `200` → đặt lại = loại vừa lưu. Chưa có loại (query đang tải) → khối hiện câu tải 088 (`worklog-jira-settings-loading`), lỗi → Notice lỗi tải 088 (`worklog-jira-settings-error` + Thử lại). Không vẽ radio khi chưa biết loại.
+- **Kết quả Kiểm tra** (`worklog-jira-check-result`, `role="status"`): thêm `data-flavor` khi `kind="ok"`. Cloud: `Notice success` (trước là warning), tiêu đề + thân ở bảng copy, rồi các dòng 088 ("chưa được lưu" khi địa chỉ khác, "Kiểm tra lúc HH:mm."). `auth_required`: thêm một dòng nhắc chọn tay (`worklog-jira-flavor-manual`) trước dòng giờ. Kết quả Server 088 giữ nguyên chữ.
+- **Member, `features/jira-connection` (`JiraConnectionBlock`).** Đọc `GET /jira-flavor` (query mới của tool, dùng chung cho home/day/calendar/chat); khối ở `loading` tới khi có cả connection và loại; lỗi loại = Notice lỗi 089 (`worklog-jira-connection-error` + Thử lại).
+  - **Server:** khối 089 không đổi một chữ (nhãn, gợi ý, hướng dẫn PAT, testid); chỉ thêm `data-flavor="server"` lên `worklog-jira-token-form`.
+  - **Cloud:** cùng khung 089 (head + badge + nút xoá, Notice nhập lại, facts, hướng dẫn, câu liên kết, nhóm Kiểm tra, form). Form `data-flavor="cloud"`, `data-mode` như 089; trong `div` cột `gap --space-3`: ô **Email** (`label` "Email tài khoản Atlassian", `input type="email"`, font sans, `worklog-jira-email-input`, gợi ý dưới) rồi ô **API token** (`label` theo chế độ, `input type="password"`, font mono, `worklog-jira-api-token-input`, gợi ý theo chế độ), câu cam kết (`worklog-jira-token-commitment`), câu lỗi (`worklog-jira-token-error`). Cả hai ô `autocomplete="off"`, `spellCheck={false}`, **không điều khiển** (`ref`, không `value`), không điền sẵn; state chỉ giữ hai cờ "có chữ" (`onInput`) cho `canSave`; giá trị đọc từ ref lúc gửi, nằm trong đúng một `PUT /connection`, rồi hai ô được xoá (`ref.value = ""`) sau lưu thành công. Không có ô `worklog-jira-token-input`.
+  - Chế độ `replace` (đã kết nối): tiêu đề con "Thay API token"; phải nhập lại cả email (server không trả email). Email không bao giờ hiện ở facts, câu lỗi hay kết quả.
+  - Hướng dẫn tạo API token (`worklog-jira-token-guide`, cùng chỗ đặt/mở như 089 theo `blockLayout`): câu hạn ngắn + `details` 4 bước; bước 1 có link ngoài `worklog-jira-api-token-link` (`target="_blank" rel="noopener noreferrer"`, chữ = địa chỉ không `https://`).
+  - Câu liên kết: thêm biến thể **`relink`** khi `reason = flavor_changed` (`data-variant="relink"` trên `worklog-jira-link-note`), dùng cho cả hai loại.
+  - Nhập lại `flavor_changed`: Notice warning `worklog-jira-token-reentry` `data-reason="flavor_changed"` như 089; form theo loại **hiện tại**; facts vẫn hiện dạng che của thông tin cũ + "· không dùng được nữa".
+  - Câu lỗi: một `p` `role="alert"` sau câu cam kết; `aria-invalid` + viền `--status-failed` chỉ ở ô sai (`invalid_email` → Email, `invalid_token` → API token); id câu lỗi nằm trong `aria-describedby` của cả hai ô. Lỗi giữ tới lần lưu kế tiếp; `409 flavor_mismatch` → `invalidateQueries` loại, form đổi sang loại mới (ô trống) và câu lỗi **vẫn hiện** ở form mới (state lỗi ở khối, không reset khi đổi loại).
+- **Câu "chưa kết nối" theo loại** (home `readyBody`, day/calendar `not_connected`, chat `logBatch.notice.not_connected`): chỉ đổi thân; Server nguyên văn, Cloud ở bảng copy. Loại chưa tải hoặc lỗi → câu Server. Tiêu đề, testid, link "Mở trang Kết nối Jira" không đổi. Câu `needs_reentry` ở các màn đó giữ nguyên (đã chung chung "token Jira").
+- **720px:** không đổi bố cục (hai lựa chọn vốn xếp dọc; form 560px; < 600px hàng nút xuống dòng như CSS sẵn có).
+- **Theme tối:** chỉ token. Cặp màu mới (sáng / tối, công thức WCAG từ giá trị token): `--ink` trên `--ai-soft` 14.9 / 12.3; `--ink-muted` trên `--ai-soft` (mô tả trong thẻ đang chọn) 5.6 / 6.3; `--status-warning` trên `--bg` (câu chưa lưu) 7.1 / 11.0; tiêu đề `--status-ok` trên `--status-ok-bg` (kết quả Cloud giờ là success) 5.7 / 7.8; link `--ai` trên `--bg` 8.5 / 8.5. Viền thẻ chưa chọn `--border` chỉ trang trí (control là radio gốc), viền thẻ đang chọn `--ai` 8.5:1.
+
+### Copy chính xác
+
+**Admin (`jira-settings-copy.ts`)**
+
+| Chỗ | Copy |
+|---|---|
+| Câu mở trang (thay câu 088, không bị e2e khoá) | "Địa chỉ và loại Jira của công ty. Mọi thành viên dùng chung cài đặt này khi kết nối Jira bằng thông tin đăng nhập của chính mình. Chỉ admin thấy trang này." |
+| Facts | "Loại Jira đang lưu" · giá trị "Jira Server/Data Center" / "Jira Cloud" |
+| Nhóm lựa chọn | legend "Loại Jira" · "Jira Server/Data Center" + "Jira cài trong công ty. Mỗi người kết nối bằng Personal Access Token." · "Jira Cloud" + "Site dạng https://tên-công-ty.atlassian.net. Mỗi người kết nối bằng email tài khoản Atlassian và API token." |
+| Gợi ý (D-10) | "Đổi loại Jira thì mọi người phải nhập lại thông tin đăng nhập Jira." |
+| Chưa lưu | "Loại đang chọn chưa được lưu. Bấm “Lưu địa chỉ” để áp dụng." |
+| Kết quả Cloud (AC-1, thay hai câu 088 AC-12) | tiêu đề **"Kết nối được Jira Cloud"** · thân "Mọi người kết nối bằng email tài khoản Atlassian và API token của chính mình. Ô Loại Jira đã được chọn sẵn là Jira Cloud." |
+| `auth_required` (dòng thêm) | "App không nhận ra loại Jira khi máy chủ cần đăng nhập: tự chọn Loại Jira ở trên trước khi lưu." |
+| Bỏ | `cloudTitle` "Đây là Jira Cloud, không thuộc phạm vi tool", `cloudBody` "Worklog Assistant chỉ hỗ trợ Jira Server/Data Center nội bộ…" |
+
+**Câu theo loại ở màn khác** (Server = câu hiện có, nguyên văn)
+
+| Chỗ | Cloud |
+|---|---|
+| Trang chủ `readyBody` | "Mỗi người kết nối Jira bằng email và API token Atlassian của chính mình ở khối bên dưới." |
+| Ngày `not_connected` | "Kết nối Jira bằng email và API token Atlassian của chính bạn để xem worklog theo ngày." |
+| Lịch `not_connected` | "Kết nối Jira bằng email và API token Atlassian của chính bạn để xem lịch worklog." |
+| Hộp log `not_connected` | "Kết nối Jira bằng email và API token Atlassian của chính bạn để log work. Nháp vẫn giữ nguyên." |
+
+**Khối "Kết nối Jira của bạn", biến thể Cloud (`connection-copy.ts` mục `cloud`; chỗ không nêu = dùng chung câu 089)**
+
+| Chỗ | Copy Cloud |
+|---|---|
+| Mô tả | "Worklog Assistant gọi Jira Cloud bằng email tài khoản Atlassian và API token của chính bạn, nên chỉ làm được những gì tài khoản Jira của bạn được phép." |
+| Hạn ngắn | "Nên tạo API token riêng cho Worklog Assistant, có hạn ngắn (vd. 90 ngày). API token mang toàn quyền tài khoản Atlassian của bạn, đừng gửi cho ai. Khi token hết hạn, tạo token mới rồi nhập lại ở đây." |
+| Hướng dẫn | tóm tắt "Cách tạo API token trên Atlassian" · 1 "Mở trang API tokens của tài khoản Atlassian: id.atlassian.com/manage-profile/security/api-tokens (đăng nhập bằng tài khoản bạn dùng cho Jira)." (cụm địa chỉ là link tới `https://id.atlassian.com/manage-profile/security/api-tokens`) · 2 "Bấm Create API token (loại không có scope)." · 3 "Đặt tên (vd. Worklog Assistant), chọn ngày hết hạn, bấm Create." · 4 "Bấm Copy, dán token vào ô API token bên dưới. Ô Email là email của chính tài khoản Atlassian đó." |
+| Câu liên kết | `unlinked` "Lần lưu đầu tiên gắn tài khoản app của bạn với tài khoản Jira của API token. Sau đó app chỉ nhận API token của đúng tài khoản Jira đó; muốn đổi sang tài khoản Jira khác, nhờ admin gỡ liên kết." · `linked` "Tài khoản app của bạn đã liên kết với tài khoản Jira trên. App chỉ nhận API token của đúng tài khoản Jira đó; muốn đổi sang tài khoản Jira khác, nhờ admin gỡ liên kết." · `relink` (cả hai loại, khi `flavor_changed`) "Liên kết hiện có thuộc loại Jira trước. Lần lưu tới gắn tài khoản app của bạn với tài khoản Jira của thông tin mới (giữ ngày liên kết); sau đó app chỉ nhận thông tin đăng nhập của đúng tài khoản đó." |
+| Facts | "Tài khoản Jira" (displayName, như 089) · "Token" (giữ nhãn 089 cho cả hai loại) · "Lưu lúc" · "Liên kết từ" |
+| Ô Email | nhãn "Email tài khoản Atlassian" (mọi chế độ) · gợi ý "Email bạn dùng để đăng nhập Jira Cloud. Sau khi lưu, app không hiện lại email này." |
+| Ô API token | nhãn `new` "API token" · `replace` "API token mới" · `reentry` "Nhập lại API token" |
+| Gợi ý | `new` "Khi lưu, app gọi Jira một lần để kiểm email và API token, rồi lấy tên tài khoản Jira. Sau khi lưu, hai ô được xoá trống." · `replace` "Nhập email và API token mới của cùng tài khoản Jira khi token cũ sắp hết hạn. Thông tin đang lưu giữ nguyên nếu thông tin mới không qua kiểm tra." · `reentry` "Khi lưu, app gọi Jira một lần để kiểm email và API token. Sau khi lưu, hai ô được xoá trống." |
+| Cam kết | "Email và API token được mã hoá khi lưu. Admin server cam kết không truy cập thông tin đăng nhập của bạn." |
+| Form thay | tiêu đề con "Thay API token" · nút `new`/`reentry` "Kiểm tra và lưu" · `replace` "Kiểm tra và thay API token" · đang lưu "Đang kiểm tra với Jira…" (089) |
+| Đã lưu | lần đầu / sau nhập lại "Đã kết nối Jira." (089) · thay "Đã lưu thông tin đăng nhập mới." |
+| Kiểm tra | mô tả "Kiểm tra gọi Jira bằng email và API token đã lưu để xác nhận chúng còn dùng được và vẫn thuộc tài khoản Jira đã liên kết. Không lưu kết quả." · ok "Jira nhận thông tin đã lưu" / "API token còn dùng được và vẫn thuộc tài khoản <displayName>." (không tên: "API token còn dùng được và vẫn thuộc tài khoản Jira đã liên kết.") · giữ nguyên "Thông tin đăng nhập đã lưu vẫn giữ nguyên." |
+| Nút xoá | "Xoá thông tin đăng nhập" (testid `worklog-jira-token-delete` giữ) |
+| Hộp xoá | tiêu đề "Xoá email và API token đã lưu?" · thân "App sẽ không gọi Jira bằng thông tin này nữa cho tới khi bạn lưu lại. Liên kết với tài khoản Jira vẫn giữ: sau này app chỉ nhận API token của đúng tài khoản đó. API token trên Atlassian không bị thu hồi; muốn thu hồi, vào trang API tokens của tài khoản Atlassian." · "Xoá thông tin đăng nhập" · "Huỷ" · lỗi "Không xoá được thông tin đăng nhập, hãy thử lại." |
+| Nhập lại (`data-reason`) | **`flavor_changed` (cả hai loại)** "Loại Jira đã đổi" / "Admin đã đổi loại Jira sau khi bạn lưu thông tin đăng nhập. App ngừng dùng thông tin cũ và không gửi nó tới loại Jira mới. Nhập thông tin đăng nhập cho loại mới ở ô bên dưới." · Cloud `jira_rejected` "Jira từ chối API token đã lưu" / "API token có thể đã hết hạn hoặc bị thu hồi, hoặc email không còn khớp. App ngừng dùng thông tin này cho tới khi bạn lưu lại: tạo API token mới trên Atlassian rồi nhập ở ô bên dưới." · Cloud `secret_unreadable` "App không mở được thông tin đăng nhập đã lưu" / "Dữ liệu mã hoá của app trên máy chủ bị mất hoặc không khớp, nên email và API token đã lưu không dùng được nữa. Nhập lại ở ô bên dưới; nếu không còn giữ API token cũ, tạo token mới trên Atlassian." · Cloud `url_changed` "Địa chỉ Jira đã đổi" / "Admin đã đổi địa chỉ Jira sau khi bạn lưu thông tin đăng nhập. Để API token không bị gửi tới địa chỉ mới, app ngừng dùng thông tin đã lưu. Nhập lại email và API token ở ô bên dưới để kết nối với địa chỉ mới." · Cloud `identity_changed` "API token đã lưu thuộc tài khoản Jira khác" / "Lần kiểm tra gần nhất, Jira cho biết thông tin đã lưu không thuộc tài khoản Jira đã liên kết. App ngừng dùng nó. Nhập email và API token của đúng tài khoản Jira đã liên kết; muốn đổi tài khoản, nhờ admin gỡ liên kết." |
+| Lỗi lưu (`data-error`) | `invalid_email` "Email không hợp lệ: cần dạng ten@congty.vn, đúng một @, không có khoảng trắng hay dấu “:”." · `invalid_token` (Cloud) "API token không hợp lệ: cần 8–512 ký tự ASCII in được, không có khoảng trắng." · `flavor_mismatch` "Admin vừa đổi loại Jira. Form đã tải lại theo loại mới, hãy nhập lại." (không câu đóng) · Cloud `identity_mismatch` "API token này thuộc tài khoản Jira khác với tài khoản đã liên kết. Dùng email và API token của đúng tài khoản Jira đã liên kết; muốn đổi tài khoản, nhờ admin gỡ liên kết." · Cloud `secret_store_unavailable` "App không ghi được thông tin đăng nhập vào kho bí mật trên máy chủ. Thử lại sau; nếu vẫn lỗi, báo admin." · `identity_linked_elsewhere`, `jira_url_not_set`, `app_error`: câu 089 |
+| Câu đóng (Cloud) | "Chưa lưu thông tin đăng nhập." · khi đã kết nối "Chưa lưu thông tin mới, thông tin đang lưu vẫn giữ nguyên." |
+| Kết quả Jira (Cloud) | `unauthorized` "Jira từ chối email hoặc API token (401)" / "Email không khớp với API token, hoặc token sai, đã hết hạn hay bị thu hồi. Kiểm tra email tài khoản Atlassian và API token, hoặc tạo token mới." · `forbidden` "Jira từ chối quyền truy cập (403)" / "Email và API token có thể vẫn đúng. Đăng nhập Jira Cloud trên trình duyệt để xem tài khoản có bị khoá hoặc chưa được cấp quyền dùng Jira không; nếu vẫn lỗi, báo admin." · còn lại (3xx, 404, http, `not_jira`, `unreachable`, `app_error`): bảng 089 |
+
+### data-testid
+- **Giữ nguyên toàn bộ testid 088/089.** Form Cloud dùng lại `worklog-jira-token-form`, `worklog-jira-token-save`, `worklog-jira-token-error`, `worklog-jira-token-commitment`, `worklog-jira-token-guide`, `worklog-jira-link-note`, `worklog-jira-token-reentry`, `worklog-jira-token-delete`, `worklog-jira-token-check(-result)`, `worklog-jira-token-masked`, `worklog-jira-linked-name`.
+- **Theo D-12:** `worklog-jira-flavor` (`fieldset`, `data-flavor`), `worklog-jira-flavor-hint`, `data-flavor` trên `worklog-jira-token-form` (cả hai loại) và trên `worklog-jira-check-result` (khi `ok`), `worklog-jira-email-input`, `worklog-jira-api-token-input`.
+- **Mới ngoài D-12:** `worklog-jira-flavor-server`, `worklog-jira-flavor-cloud` (radio), `worklog-jira-flavor-unsaved`, `worklog-jira-saved-flavor` (`data-flavor`), `worklog-jira-flavor-manual`, `worklog-jira-api-token-link`; `data-variant="relink"` trên `worklog-jira-link-note`; `data-reason="flavor_changed"` trên khối và Notice nhập lại.
+- **a11y:** nhóm loại là `fieldset` + `legend` nhìn thấy, radio gốc (phím mũi tên), mô tả nối bằng `aria-describedby`; loại đang chọn có chữ (tên trong thẻ + dòng "Loại Jira đang lưu"), không chỉ màu viền; câu chưa lưu có chữ; ô nhập có `label`; ô sai `aria-invalid`, câu lỗi `role="alert"` trong `aria-describedby`; kết quả Kiểm tra `role="status"`/`alert` như 088/089; link Atlassian là `a` ra ngoài; email không đọc lại được ở đâu trên trang.
+- **Ghi chú cho implementer:** logic thuần ở `jira-settings-logic.ts` (`flavorFromCheck`, `isFlavorUnsaved`, câu kết quả có `data-flavor`) và `connection-logic.ts` (`formFlavor`, nhãn/gợi ý/nút theo loại + chế độ, `canSaveCloud(hasEmail, hasToken)`, `blockLayout` thêm `linkNote: "relink"`, `saveErrorView` theo loại); copy Cloud là một mục `cloud` trong `connection-copy.ts` (không sửa chuỗi Server); CSS thẻ lựa chọn chép vào `JiraSettings.module.css` (tools không import `app/`).
+
+### Đề xuất của designer chờ GATE 2
+**Làm rõ so với AC / D-10…D-12** (không đổi API, không đổi hành vi server):
+1. **Copy khoá e2e:** AC-1 "Kết nối được Jira Cloud" + thân ở bảng; e2e 088 AC-12 khoá lại hai câu đó. AC-5 "Loại Jira đã đổi". AC-8: câu Cloud chứa đúng cụm "email và API token".
+2. **Kết quả Kiểm tra Cloud đổi tone warning → success** (giờ là kết quả tốt). `data-kind`/`data-pat`/`role` không đổi nên 088 AC-12 vẫn xanh phần thuộc tính.
+3. **Nhãn "Email và API token" (D-10)** thành hai nhãn ô "Email tài khoản Atlassian" + "API token"/"API token mới"/"Nhập lại API token".
+4. **Ô Email cũng không điều khiển và xoá sau lưu** (D-10 chỉ nói API token); state chỉ giữ cờ có chữ để `canSave` (AC-13).
+5. **Chế độ thay (đã kết nối) phải nhập lại email** vì server không trả email.
+6. **`invalid_email` dài hơn D-11** (nói rõ luật); `flavor_mismatch` không có câu đóng; câu lỗi giữ lại khi form đổi loại.
+7. **Nút xoá Cloud "Xoá thông tin đăng nhập"**; facts giữ nhãn "Token" cho cả hai loại (thông tin cũ khi `flavor_changed` có thể là loại kia).
+8. **Câu liên kết `relink`** khi `flavor_changed` (câu 089 "chỉ nhận token của đúng tài khoản" sai khi liên kết sắp được thay).
+9. **Câu "chưa kết nối" khi loại chưa tải/lỗi = câu Server.** Câu `needs_reentry` ở day/calendar/chat giữ nguyên (đã khoá, chung chung).
+10. **Cần kiểm chứng:** địa chỉ `id.atlassian.com/manage-profile/security/api-tokens` và tên nút "Create API token"/"Copy" theo tài liệu chính thức của Atlassian ("Manage API tokens for your Atlassian account"), designer không mở được để đối chiếu từ đây. Mặc định giữ link; user xác nhận khi dùng thật (sai thì chỉ sửa copy).
+
+**Thêm ngoài AC** (user quyết, mặc định nhận): dòng "Loại Jira đang lưu"; câu "chưa lưu" khi loại chọn khác loại lưu; dòng nhắc chọn tay ở `auth_required`; câu mở trang admin mới (bỏ "Server/Data Center"); link trang API tokens; testid radio.
 
 ## Ngoài phạm vi
 - Theo yêu cầu user: OAuth/SSO, API token có scope (`api.atlassian.com/ex/jira/<cloudId>`), nhiều site Jira, retry/backoff khi 429, đọc song song, đọc comment worklog.
@@ -361,3 +455,4 @@ Mỗi câu có **mặc định đề xuất**; orchestrator duyệt GATE 1 theo 
 |---|---|---|
 | 1 Phân tích | 2026-12-15 | Analyst: spec draft, 15 AC (8 e2e + 7 unit), Cần UI có, 6 câu hỏi mở có mặc định (câu 2 lệch mặc định orchestrator: không thử v3 `serverInfo` để giữ test Server); migration `0027`; ADR-0047 nháp (Proposed); UL, `worklog.md`; roadmap thêm dòng 102. e2e đã khoá bị ảnh hưởng: đúng hai câu copy Cloud của 088 AC-12. Script chẩn đoán chỉ đọc `scripts/jira-cloud-check/` cho user chạy trên máy công ty |
 | GATE 1 | 2026-12-15 | orchestrator duyệt theo quyền uỷ campaign worklog-usable (user 2026-12-15 gửi tài liệu "Add Jira Cloud support (REST v3)" và nhờ fix): chọn mặc định cả 6 câu hỏi mở. Nhận câu 2 lệch mặc định cũ (không thử v3 `serverInfo`): admin chọn tay loại Jira khi Kiểm tra không nhận ra Cloud, đúng yêu cầu "overridable by the admin" của user. 099 dời migration sang `0028`. |
+| 2 Design | 2026-12-15 | Designer: canvas https://claude.ai/artifact/8gSeKNSLjdkN5QUXqwrcri (8 artboard: Main, AdminStates, Cloud, Reentry, Errors, Server, Narrow720, Dark); mục UI: ô Loại Jira dạng `fieldset` radio thẻ (chép dáng 071), form Cloud hai ô không điều khiển, biến thể copy Cloud của khối Kết nối, câu theo loại ở home/day/calendar/chat, bảng copy (chốt "Kết nối được Jira Cloud", "Loại Jira đã đổi"), testid theo D-12 + 6 testid mới, a11y; 10 điểm làm rõ (tone success cho kết quả Cloud, hai nhãn ô thay "Email và API token", ô Email cũng không điều khiển, chế độ thay nhập lại email, câu liên kết `relink`, kiểm chứng địa chỉ trang API tokens của Atlassian), 6 phần thêm ngoài AC; không đổi AC, không đổi API, không token mới. |
