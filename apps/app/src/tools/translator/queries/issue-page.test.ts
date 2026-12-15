@@ -75,6 +75,7 @@ describe("AC-23 IssuePageQuery", () => {
       translateNow: { count: 0 },
       read: { unread: false, lastTranslatedAt: null },
       queue: { paused: false, waiting: false },
+      interest: null,
     });
   });
 
@@ -153,5 +154,44 @@ describe("031 AC-5 IssuePageQuery theo phạm vi", () => {
     board("q", "IB", true);
     tracking.removeProject("q", T);
     expect(page.get("IB", only("q"), "local")).toBeUndefined();
+  });
+});
+
+describe("106 AC-6 IssuePageQuery: interest theo người xem", () => {
+  const V = "user:1";
+  const LATER = "2026-12-01T04:00:00.000Z";
+  const mentionC: Content = { ...content("comment:c1", "comment", "@fake-user 確認お願いします", "2026-12-01T01:00:00Z"), author: "dong-nghiep", mentions: ["fake-user"] };
+  beforeEach(() => {
+    tracking.saveIssue(issue("I_A", { assignees: ["fake-user"] }));
+    tracking.upsertContents("I_A", [content("title:I_A", "title", "t")]);
+    tracking.saveIssue(issue("I_C"));
+    tracking.upsertContents("I_C", [content("title:I_C", "title", "t"), mentionC]);
+    tracking.saveIssue(issue("M", { contentsLoaded: false }));
+  });
+
+  it("chưa khớp (relevantTo null/vắng) → interest null", () => {
+    expect(page.get("I_A", { kind: "all" }, V)!.interest).toBeNull();
+    expect(page.get("I_A", { kind: "all" }, V, null)!.interest).toBeNull();
+    expect(page.getInterest("I_A", { kind: "all" }, V, null)).toEqual({ interest: null });
+  });
+
+  it("I_A đang assign, không bản ghi → off, reasons [assigned]", () => {
+    expect(page.get("I_A", { kind: "all" }, V, "fake-user")!.interest).toEqual({ on: false, reasons: ["assigned"] });
+  });
+
+  it("I_C mention → on, [mentioned]; Bỏ quan tâm mới hơn → off, []; Quan tâm tay → on, [mentioned, interested]", () => {
+    expect(page.get("I_C", { kind: "all" }, V, "Fake-User")!.interest).toEqual({ on: true, reasons: ["mentioned"] });
+    tracking.saveManualInterest(V, "I_C", { state: "off", at: LATER });
+    expect(page.get("I_C", { kind: "all" }, V, "fake-user")!.interest).toEqual({ on: false, reasons: [] });
+    expect(page.get("I_C", { kind: "all" }, "user:2", "fake-user")!.interest).toEqual({ on: true, reasons: ["mentioned"] });
+    tracking.saveManualInterest(V, "I_C", { state: "on", at: LATER });
+    expect(page.getInterest("I_C", { kind: "all" }, V, "fake-user")).toEqual({ interest: { on: true, reasons: ["mentioned", "interested"] } });
+  });
+
+  it("issue chỉ có mốc → interest null; không có hoặc ngoài phạm vi → undefined", () => {
+    expect(page.get("M", { kind: "all" }, V, "fake-user")!.interest).toBeNull();
+    expect(page.getInterest("M", { kind: "all" }, V, "fake-user")).toEqual({ interest: null });
+    expect(page.getInterest("zzz", { kind: "all" }, V, "fake-user")).toBeUndefined();
+    expect(page.getInterest("I_A", { kind: "only", projectIds: new Set(["khac"]) }, V, "fake-user")).toBeUndefined();
   });
 });

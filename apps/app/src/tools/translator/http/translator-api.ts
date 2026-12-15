@@ -15,6 +15,7 @@ import type { ViewingProjectQuery } from "../queries/viewing-project.ts";
 import type { LoadIssueResult, OpenIssueResult } from "../contexts/tracking/application/load-issue-on-demand.ts";
 import type { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "../contexts/tracking/application/mark-read.ts";
 import type { RelistenIssue } from "../contexts/tracking/application/relisten-issue.ts";
+import type { MarkIssueInterested, RemoveIssueInterest } from "../contexts/tracking/application/issue-interest.ts";
 import type { AddProjectInput, AddProjectResult } from "../contexts/tracking/application/add-project.ts";
 import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
@@ -51,8 +52,18 @@ export interface TranslatorApiDeps {
   openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
   /** Tải nội dung issue theo node id từ backlog (023, ADR-0022): như `openIssueByUrl`, in một dòng `[load-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
   loadIssue: (issueId: string) => Promise<LoadIssueResult>;
-  /** Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. */
-  readState: { markRead: MarkIssueRead; markUnread: MarkIssueUnread; markAllRead: MarkAllRead; relisten: RelistenIssue };
+  /**
+   * Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. 106: Quan tâm / Bỏ quan tâm (bản ghi tay theo
+   * người xem, không event).
+   */
+  readState: {
+    markRead: MarkIssueRead;
+    markUnread: MarkIssueUnread;
+    markAllRead: MarkAllRead;
+    relisten: RelistenIssue;
+    markInterested: MarkIssueInterested;
+    removeInterest: RemoveIssueInterest;
+  };
   /**
    * Điều khiển hàng đợi dịch (006b): mỗi lệnh một `UnitOfWork`; sau commit abort lần dịch đang chạy của issue bị huỷ
    * và đánh thức worker (ADR-0020). Không cần worker chạy nền: fake cũng abort được job do `harness` bơm.
@@ -80,6 +91,8 @@ export interface TranslatorApiDeps {
 const isoInstant = z.string().datetime({ offset: true });
 const markReadBody = z.object({ upTo: isoInstant.nullable() });
 const markAllReadBody = z.object({ upTo: isoInstant });
+/** `PUT /api/issues/:id/interest` (106): `true` = Quan tâm, `false` = Bỏ quan tâm. */
+const interestBody = z.object({ interested: z.boolean() });
 
 /** `GET /api/backlog` (023): `project` là số hiệu nguyên dương, `state` ∈ open|closed|all. */
 const backlogQuery = z.object({
@@ -111,11 +124,12 @@ const addProjectBody = z.object({
 /** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
 const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
 
-/** Đăng ký 27 route `/api/*` của translator (103: thêm ba PUT đọc/chưa đọc mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/** Đăng ký 28 route `/api/*` của translator (103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 /**
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
- * chỉ tính issue liên quan tới login đó; `unmatched` → như 104.
+ * chỉ tính issue liên quan tới login đó; `unmatched` → như 104. 106: `GET /api/issues/:id` và `PUT /api/issues/:id/interest` trả `interest`
+ * (nút Quan tâm) khi `matched`, `null` khi chưa khớp.
  */
 export function registerTranslatorApi(
   api: ApiRouter,
@@ -137,9 +151,11 @@ export function registerTranslatorApi(
       }),
     );
   });
-  api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, (c) => {
+  api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, async (c) => {
     const id = c.req.param("id");
-    const view = id === undefined ? undefined : deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c));
+    if (id === undefined) return c.json({ error: "issue_not_found" }, 404);
+    const relevantTo = relevantLoginOf(await githubIdentityOf(c));
+    const view = deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c), relevantTo);
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
   api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "write" }, (c) => {
@@ -175,6 +191,19 @@ export function registerTranslatorApi(
   api.route("PUT", "/api/issues/:id/unread", { tool: "translator", access: "self" }, markUnread);
   api.route("POST", "/api/unread/mark-all-read", { tool: "translator", access: "write" }, markAllRead);
   api.route("PUT", "/api/unread/mark-all-read", { tool: "translator", access: "self" }, markAllRead);
+  // Quan tâm / Bỏ quan tâm (106): bản ghi tay của chính người gọi (mức `self`, cả member); trả `interest` như trang issue.
+  api.route("PUT", "/api/issues/:id/interest", { tool: "translator", access: "self" }, async (c) => {
+    const body = interestBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const id = c.req.param("id") ?? "";
+    const viewer = viewerOf(c);
+    const scope = projectScopeOf(c);
+    const relevantTo = relevantLoginOf(await githubIdentityOf(c));
+    const useCase = body.data.interested ? deps.readState.markInterested : deps.readState.removeInterest;
+    if (useCase.run(viewer, id, scope).kind !== "ok") return c.json({ error: "issue_not_found" }, 404);
+    const view = deps.queries.issuePage.getInterest(id, scope, viewer, relevantTo);
+    return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
+  });
   // Theo dõi lại issue đã huỷ dịch (006b). Không event, không dịch bù.
   api.route("POST", "/api/issues/:id/relisten", { tool: "translator", access: "write" }, (c) => {
     const result = deps.readState.relisten.run(c.req.param("id") ?? "");

@@ -754,6 +754,10 @@ Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105, 
 | R10 (109) | Issue tôi đã comment có comment mới của người khác | Mục chuông ghi "Bạn đã comment"; người chưa khớp: không mục nào có nhãn lý do |
 | R11 (109) | Trong tuần dùng thật (cùng R7), ghi mục nào có lý do sai hoặc thiếu (cổng M2) | Chỉ mã lý do (`assigned`, `mentioned`, `commented`) và số mục, không nội dung |
 | R12 (109) | Tìm trong `logs\app.log` theo login và theo mã lý do | Không dòng nào chứa login hay mã lý do theo người |
+| R13 (106) | `bridge-tools.cmd deploy` bản 106; member đã khớp mở một issue không liên quan, bấm "Quan tâm"; sau đó có comment mới trên issue đó | Log `[storage]` có migration lên 33; nút đổi sang trạng thái bật (sao đặc); sau khi dịch xong, chuông member có issue đó, mục ghi "Bạn đang quan tâm"; chuông admin không đổi (spec `docs/features/106-interest-toggle/spec.md`, AC-19) |
+| R14 (106) | Admin mở một issue đang trên chuông vì bị `@`, bấm "Quan tâm" (đang bật) để Bỏ quan tâm; sau đó đồng nghiệp comment `@<login admin>` mới | Issue rời chuông admin ngay (không tải lại); có `@` mới thì quay lại chuông |
+| R15 (106) | Bỏ quan tâm một issue đang assign cho mình | Nút tắt, có dòng "Issue đang assign cho bạn nên vẫn được báo trên chuông."; issue vẫn trên chuông |
+| R16 (106) | Bấm Quan tâm / Bỏ quan tâm trên issue đã huỷ dịch; tìm trong `logs\app.log` theo login | "Theo dõi lại" vẫn hiện, không toast Windows mới, hàng đợi không đổi; không dòng nào chứa login |
 
 Kết quả: (chưa chạy)
 

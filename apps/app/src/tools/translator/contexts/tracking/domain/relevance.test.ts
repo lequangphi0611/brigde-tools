@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   autoInterestSourceAt,
   interestOf,
+  interestOn,
   primaryReason,
   RELEVANCE_REASONS,
   relevanceFor,
@@ -163,5 +164,49 @@ describe("109 AC-2 Quan tâm tay (chỗ sẵn cho 106)", () => {
             cases++;
           }
     expect(cases).toBe(2 * 2 * 2 * 11);
+  });
+});
+
+describe("106 AC-1 Quan tâm có bản ghi tay, trạng thái nút", () => {
+  // T1 < T2 < T3 < T4 (T1, T2 dùng chung ở trên).
+  const T3 = "2026-12-01T05:00:00.000Z";
+  const T4 = "2026-12-01T06:00:00.000Z";
+  const M = content({ author: "dong-nghiep", mentions: [KEY], ghCreatedAt: T1, ghUpdatedAt: T1 });
+  const C = content({ author: KEY, ghCreatedAt: T3, ghUpdatedAt: T3 });
+  const on = (at: string): ManualInterest => ({ state: "on", at });
+  const off = (at: string): ManualInterest => ({ state: "off", at });
+
+  const cases: Array<[string, { assignees?: string[]; contents: RelevanceContent[]; manualInterest: ManualInterest | null }, string[], boolean]> = [
+    ["không nguồn, null", { contents: [], manualInterest: null }, [], false],
+    ["không nguồn, on T2", { contents: [], manualInterest: on(T2) }, ["interested"], true],
+    ["M, off T2", { contents: [M], manualInterest: off(T2) }, [], false],
+    ["M, off T1 (bằng nhau: bản ghi tay thắng)", { contents: [M], manualInterest: off(T1) }, [], false],
+    ["M và C, off T2", { contents: [M, C], manualInterest: off(T2) }, ["commented"], true],
+    ["M, on T2", { contents: [M], manualInterest: on(T2) }, ["mentioned", "interested"], true],
+    ["M, off T4, đang assign", { assignees: ["fake-user"], contents: [M], manualInterest: off(T4) }, ["assigned"], false],
+    ["M, null (như 105)", { contents: [M], manualInterest: null }, ["mentioned"], true],
+    ["đang assign, null", { assignees: ["Fake-User"], contents: [], manualInterest: null }, ["assigned"], false],
+  ];
+
+  for (const [name, input, reasons, buttonOn] of cases) {
+    it(`${name} → reasons ${JSON.stringify(reasons)}, nút ${buttonOn ? "on" : "off"}`, () => {
+      const r = relevanceFor({ assignees: input.assignees ?? [], contents: input.contents, manualInterest: input.manualInterest }, KEY);
+      expect(r.reasons).toEqual(reasons);
+      expect(r.relevant).toBe(reasons.length > 0);
+      expect(interestOn(r.reasons)).toBe(buttonOn);
+      expect(interestOn(r.reasons)).toBe(interestOf({ autoSourceAt: autoInterestSourceAt(input.contents, KEY), manual: input.manualInterest }));
+    });
+  }
+
+  it("bảng ca: nút on ⇔ interestOf({ autoSourceAt, manual }), bất kể assign", () => {
+    const manuals: (ManualInterest | null)[] = [null];
+    for (const state of ["on", "off"] as const) for (const at of [T1, T2, T3, T4]) manuals.push({ state, at });
+    for (const assigned of [false, true])
+      for (const contents of [[], [M], [C], [M, C]])
+        for (const manualInterest of manuals) {
+          const r = relevanceFor({ assignees: assigned ? ["fake-user"] : [], contents, manualInterest }, KEY);
+          const expected = interestOf({ autoSourceAt: autoInterestSourceAt(contents, KEY), manual: manualInterest });
+          expect(interestOn(r.reasons), JSON.stringify({ assigned, contents, manualInterest })).toBe(expected);
+        }
   });
 });

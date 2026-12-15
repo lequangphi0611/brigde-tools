@@ -57,6 +57,7 @@ import { SettingQueuePauseStore } from "./tools/translator/contexts/translation/
 import type { QueuePauseStore } from "./tools/translator/contexts/translation/application/queue-pause-store.port.ts";
 import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./tools/translator/contexts/tracking/application/mark-read.ts";
 import { RelistenIssue } from "./tools/translator/contexts/tracking/application/relisten-issue.ts";
+import { MarkIssueInterested, RemoveIssueInterest } from "./tools/translator/contexts/tracking/application/issue-interest.ts";
 import { AdoptLocalViewingProject } from "./tools/translator/contexts/tracking/application/adopt-local-viewing-project.ts";
 import { StartViewerReadState } from "./tools/translator/contexts/tracking/application/start-viewer-read-state.ts";
 import { UnlistenOnTranslationCancelled } from "./tools/translator/contexts/tracking/application/unlisten-on-translation-cancelled.ts";
@@ -1037,7 +1038,15 @@ function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork
   // 103: tài khoản mới có mốc đọc = lúc tạo (cùng transaction với use case tạo tài khoản).
   w.bus.subscribe("AccountCreated", new StartViewerReadState(w.tracking).handle);
   const deps = { repository: w.tracking, unitOfWork: w.unitOfWork, clock: w.clock };
-  return { markRead: new MarkIssueRead(deps), markUnread: new MarkIssueUnread(deps), markAllRead: new MarkAllRead(deps), relisten: new RelistenIssue(deps) };
+  return {
+    markRead: new MarkIssueRead(deps),
+    markUnread: new MarkIssueUnread(deps),
+    markAllRead: new MarkAllRead(deps),
+    relisten: new RelistenIssue(deps),
+    // 106: Quan tâm / Bỏ quan tâm (bản ghi tay theo người xem, không event).
+    markInterested: new MarkIssueInterested(deps),
+    removeInterest: new RemoveIssueInterest(deps),
+  };
 }
 
 /** 105 (D-3): adapter `GitHubLoginOwners` (Tracking) bọc truy vấn đọc Identity & Access (cùng DB). */

@@ -36,6 +36,11 @@ const VIEWING_PROJECT_KEY = ["translator", "viewing-project"] as const;
 
 export const fetchUnread = (signal?: AbortSignal): Promise<FetchResult<UnreadDto>> => getJson("/api/unread", signal, (j) => j as UnreadDto);
 
+/** Tải lại chuông (106: sau khi đổi Quan tâm; chỉ chuông đổi, Inbox và trang issue không). */
+export function invalidateBell(client: QueryClient): Promise<unknown> {
+  return client.invalidateQueries({ queryKey: unreadQueryKey });
+}
+
 /** Sau mọi lệnh đánh dấu: tải lại chuông, Inbox, trang issue và số chưa đọc theo project (không tự sửa cache). */
 export function invalidateReadState(client: QueryClient): Promise<unknown> {
   return Promise.all([

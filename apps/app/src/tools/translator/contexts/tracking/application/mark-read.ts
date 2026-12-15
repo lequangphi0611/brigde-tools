@@ -82,7 +82,7 @@ export class MarkAllRead {
   run(viewer: ViewerId, upTo: string, scope: ProjectScope, relevantTo: string | null = null): { readonly marked: number } {
     const { repository, unitOfWork } = this.deps;
     return unitOfWork.run(() => {
-      const unread = keepRelevant(repository, repository.listUnread(viewer).filter((u) => coveredByUpTo(u.readState, upTo)), relevantTo);
+      const unread = keepRelevant(repository, viewer, repository.listUnread(viewer).filter((u) => coveredByUpTo(u.readState, upTo)), relevantTo);
       const boards = scope.kind === "all" ? [] : repository.listBoardsOf(unread.map((u) => u.issue.id));
       let marked = 0;
       for (const { issue, readState } of unread) {

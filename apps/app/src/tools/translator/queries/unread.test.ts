@@ -366,3 +366,52 @@ describe("109 AC-3 chuông trả lý do liên quan", () => {
     expect(calls.filter((c) => c === "listRelevanceContents").length).toBeGreaterThan(0);
   });
 });
+
+describe("106 AC-5 chuông và Đánh dấu tất cả theo bản ghi Quan tâm tay", () => {
+  const V2 = "user:2";
+  const comment = (issueId: string, author: string, text: string, min: number): Content => ({
+    id: `comment:${issueId}1`, kind: "comment", ghId: `${issueId}1`, author, text, hash: contentHash(text), ghCreatedAt: at(min), ghUpdatedAt: at(min), mentions: mentionsOf("comment", text),
+  });
+  const ids = (v: { items: readonly { id: string }[] }) => v.items.map((i) => i.id).sort();
+  beforeEach(() => {
+    const seed = (id: string, min: number, over: object, contents: Content[] = []) => {
+      tracking.saveIssue(issue(id, over));
+      tracking.upsertContents(id, [title(id, `title ${id}`), ...contents]);
+      tracking.setLastTranslatedAt(id, at(min));
+    };
+    seed("I_A", 1, { assignees: ["fake-user"] });
+    seed("I_B", 2, {});
+    seed("I_C", 3, {}, [comment("I_C", "dong-nghiep", "@fake-user 確認お願いします", 3)]);
+    tracking.saveManualInterest(V, "I_B", { state: "on", at: at(10) });
+    tracking.saveManualInterest(V, "I_C", { state: "off", at: at(10) });
+  });
+
+  it("v1 → I_A, I_B (interested); I_C gỡ; v2 không bị bản ghi của v1 ảnh hưởng", () => {
+    const v1 = unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" });
+    expect(ids(v1)).toEqual(["I_A", "I_B"]);
+    expect(v1.count).toBe(2);
+    expect(v1.items.find((i) => i.id === "I_B")?.reasons).toEqual(["interested"]);
+    expect(unread.get({ viewer: V2, scope: ALL, relevantTo: "dn-github" }).count).toBe(0);
+  });
+
+  it("MarkAllRead(v1) chỉ đánh dấu I_A, I_B; I_C vẫn chưa đọc; relevantTo null như 105 (không đọc bản ghi tay)", () => {
+    const markAll = new MarkAllRead({ repository: tracking, unitOfWork: new SqliteUnitOfWork(db) });
+    const { asOf } = unread.get({ viewer: V, scope: ALL, relevantTo: "fake-user" });
+    expect(markAll.run(V, asOf, ALL, "fake-user")).toEqual({ marked: 2 });
+    expect(tracking.listUnread(V).map((u) => u.issue.id)).toEqual(["I_C"]);
+    expect(unread.get({ viewer: V2, scope: ALL, relevantTo: null }).count).toBe(3);
+    const calls: string[] = [];
+    const spy = new Proxy(tracking, {
+      get(target, prop, recv) {
+        const v = Reflect.get(target, prop, recv);
+        if (typeof v !== "function") return v;
+        return (...args: unknown[]) => {
+          calls.push(String(prop));
+          return v.apply(target, args);
+        };
+      },
+    });
+    expect(new UnreadQuery({ tracking: spy, jobs, unitOfWork: new SqliteUnitOfWork(db), clock }).get({ viewer: V, scope: ALL, relevantTo: null }).count).toBe(1);
+    expect(calls).not.toContain("getManualInterests");
+  });
+});

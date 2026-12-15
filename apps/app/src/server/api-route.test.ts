@@ -231,6 +231,12 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     }
   });
 
+  it("106 AC-7 PUT /api/issues/:id/interest mức self (không adminOnly), không có alias POST", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    const rows = apiTable.filter((r) => r.path === "/api/issues/:id/interest");
+    expect(rows.map((r) => [r.method, r.tool, r.access, r.adminOnly ?? false])).toEqual([["PUT", "translator", "self", false]]);
+  });
+
   it("058 AC-7 SYSTEM_TOOLS và không route sửa/xoá link mời", () => {
     expect(SYSTEM_TOOLS).toEqual(["admin"]);
     expect(KNOWN_TOOLS).toContain("admin");
@@ -290,6 +296,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PUT", "/api/issues/:id/unread", "translator", "self", ""],
       ["POST", "/api/unread/mark-all-read", "translator", "write", ""],
       ["PUT", "/api/unread/mark-all-read", "translator", "self", ""],
+      ["PUT", "/api/issues/:id/interest", "translator", "self", ""],
       ["POST", "/api/issues/:id/relisten", "translator", "write", ""],
       ["GET", "/api/queue", "translator", "read", ""],
       ["POST", "/api/issues/:id/cancel-translation", "translator", "write", ""],

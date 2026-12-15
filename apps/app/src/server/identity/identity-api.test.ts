@@ -386,3 +386,77 @@ describe("109 AC-4 HTTP: mục chuông có lý do liên quan khi đã khớp", (
     expect(theirs.items.map((i) => i.reasons)).toEqual([null, null, null, null, null]);
   });
 });
+
+describe("106 AC-7 HTTP PUT /api/issues/:id/interest + interest của GET /api/issues/:id", () => {
+  const harness = (method: string, path: string, body?: unknown) =>
+    app.request(`/__test__${path}`, { method, headers: JSON_HEADERS, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const seed = (nodeId: string, number: number, over: Record<string, unknown> = {}) => ({
+    nodeId, repo: "acme/web", number, url: `https://ghes.example/acme/web/issues/${number}`, title: `課題${nodeId}`, body: `本文${nodeId}`, assignees: [], updatedAt: "2026-12-01T02:00:00Z", comments: [], ...over,
+  });
+  const member = async (username: string, projects: string[]) => {
+    await harness("POST", "/identity/accounts", { username, password: `mat-khau-${username}-1`, role: "member" });
+    await harness("PUT", "/identity/access", { username, tools: [{ tool: "translator", projects }] });
+    return ((await (await harness("POST", "/identity/sessions", { username })).json()) as { token: string }).token;
+  };
+  const interestRows = () => deps.storage.raw.prepare("SELECT viewer_id, issue_id, state FROM issue_interest ORDER BY viewer_id").all();
+
+  async function setup() {
+    deps = buildDeps("fake");
+    app = createApp(deps);
+    const { DEFAULT_SESSION_TOKEN: admin } = await import("../../test-harness/identity.ts");
+    await harness("POST", "/clock", { now: "2026-12-01T03:00:00Z" });
+    const dn = await member("dong-nghiep", ["org:fake/1"]);
+    const other = await member("nguoi-khac", ["org:fake/9"]);
+    await harness("POST", "/github/users", { logins: ["fake-user", "dn-github"] });
+    expect((await call("PUT", "/api/account/github-login", { cookie: dn, body: { login: "dn-github" } })).status).toBe(200);
+    await harness("POST", "/clock", { now: "2026-12-01T03:01:00Z" });
+    await harness("POST", "/github/issues", []);
+    await harness("POST", "/poll");
+    await harness("POST", "/github/issues", [seed("I_A", 12, { assignees: ["fake-user"] }), seed("I_B", 13)]);
+    await harness("POST", "/poll");
+    await harness("POST", "/translate");
+    return { admin, dn, other };
+  }
+
+  it("fake-user Quan tâm I_B → 200 interest on/[interested]; GET trang issue và chuông có cùng thông tin; Bỏ quan tâm → off", async () => {
+    const { admin } = await setup();
+    expect(((await (await call("GET", "/api/issues/I_B", { cookie: admin })).json()) as { interest: unknown }).interest).toEqual({ on: false, reasons: [] });
+    expect(((await (await call("GET", "/api/issues/I_A", { cookie: admin })).json()) as { interest: unknown }).interest).toEqual({ on: false, reasons: ["assigned"] });
+
+    const put = await call("PUT", "/api/issues/I_B/interest", { cookie: admin, body: { interested: true } });
+    expect([put.status, await put.json()]).toEqual([200, { interest: { on: true, reasons: ["interested"] } }]);
+    expect(((await (await call("GET", "/api/issues/I_B", { cookie: admin })).json()) as { interest: unknown }).interest).toEqual({ on: true, reasons: ["interested"] });
+    const bell = (await (await call("GET", "/api/unread", { cookie: admin })).json()) as { items: Array<{ id: string; reasons: string[] | null }> };
+    expect(bell.items.find((i) => i.id === "I_B")?.reasons).toEqual(["interested"]);
+
+    const off = await call("PUT", "/api/issues/I_B/interest", { cookie: admin, body: { interested: false } });
+    expect([off.status, await off.json()]).toEqual([200, { interest: { on: false, reasons: [] } }]);
+    expect(((await (await call("GET", "/api/unread", { cookie: admin })).json()) as { items: Array<{ id: string }> }).items.map((i) => i.id)).not.toContain("I_B");
+  });
+
+  it("member DN (self, không 403) trong phạm vi → 200; ngoài phạm vi / không có → 404; thân sai → 400; không JSON → 415", async () => {
+    const { dn, other } = await setup();
+    const ok = await call("PUT", "/api/issues/I_B/interest", { cookie: dn, body: { interested: true } });
+    expect([ok.status, await ok.json()]).toEqual([200, { interest: { on: true, reasons: ["interested"] } }]);
+    const out = await call("PUT", "/api/issues/I_B/interest", { cookie: other, body: { interested: true } });
+    expect([out.status, await out.json()]).toEqual([404, { error: "issue_not_found" }]);
+    const missing = await call("PUT", "/api/issues/khong-co/interest", { cookie: dn, body: { interested: true } });
+    expect([missing.status, await missing.json()]).toEqual([404, { error: "issue_not_found" }]);
+    for (const body of [{}, { interested: "yes" }, { interested: null }, "khong-phai-json"]) {
+      const bad = await call("PUT", "/api/issues/I_B/interest", { cookie: dn, body });
+      expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_input" }]);
+    }
+    const noJson = await call("PUT", "/api/issues/I_B/interest", { cookie: dn, headers: { "content-type": "text/plain" }, body: "x" });
+    expect(noJson.status).toBe(415);
+    expect(interestRows()).toEqual([{ viewer_id: "user:2", issue_id: "I_B", state: "on" }]);
+  });
+
+  it("người chưa khớp → 200 { interest: null }, bản ghi vẫn lưu; GET trang issue interest null", async () => {
+    const { other } = await setup();
+    await harness("PUT", "/identity/access", { username: "nguoi-khac", tools: [{ tool: "translator", projects: ["org:fake/1"] }] });
+    const put = await call("PUT", "/api/issues/I_A/interest", { cookie: other, body: { interested: true } });
+    expect([put.status, await put.json()]).toEqual([200, { interest: null }]);
+    expect(interestRows()).toEqual([{ viewer_id: "user:3", issue_id: "I_A", state: "on" }]);
+    expect(((await (await call("GET", "/api/issues/I_A", { cookie: other })).json()) as { interest: unknown }).interest).toBeNull();
+  });
+});

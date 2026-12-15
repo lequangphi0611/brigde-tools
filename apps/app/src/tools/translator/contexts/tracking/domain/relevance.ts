@@ -97,3 +97,11 @@ export function relevanceFor(input: RelevanceInput, loginKey: string): Relevance
 export function primaryReason(reasons: readonly RelevanceReason[]): RelevanceReason | null {
   return RELEVANCE_REASONS.find((r) => reasons.includes(r)) ?? null;
 }
+
+/**
+ * Trạng thái nút Quan tâm (106 D-2): bật ⇔ đang Quan tâm, tức có lý do `mentioned`, `commented` hoặc `interested`; `assigned` không tính
+ * (Bỏ quan tâm một issue đang assign thì nút tắt, issue vẫn liên quan). Tương đương `interestOf({ autoSourceAt, manual })`.
+ */
+export function interestOn(reasons: readonly RelevanceReason[]): boolean {
+  return reasons.some((r) => r !== "assigned");
+}

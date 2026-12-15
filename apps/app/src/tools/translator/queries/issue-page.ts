@@ -10,6 +10,18 @@ import type { ProjectScope } from "../../../shared/project-scope.ts";
 import { isIssueInScope, scopedBoardOf } from "../contexts/tracking/domain/issue-scope.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
+import { relevanceReasonsOf } from "../contexts/tracking/application/relevant-issues.ts";
+import { interestOn, type RelevanceReason } from "../contexts/tracking/domain/relevance.ts";
+import type { IssueBoard, StoredIssue } from "../contexts/tracking/domain/issue.ts";
+
+/**
+ * Nút Quan tâm của người xem trên trang issue (106 D-4): `on` = đang Quan tâm (`interestOn`, không xét `assigned`); `reasons` = lý do
+ * liên quan (109) để UI biết issue đang assign. `null` khi người xem chưa khớp GitHub login hoặc issue chỉ có mốc.
+ */
+export interface IssueInterestView {
+  readonly on: boolean;
+  readonly reasons: readonly RelevanceReason[];
+}
 
 /** DTO của trang issue (008). Không phải kiểu domain; JSON của `GET /api/issues/:id` đúng hình này. */
 export interface IssuePageView {
@@ -32,6 +44,8 @@ export interface IssuePageView {
   readonly read: { readonly unread: boolean; readonly lastTranslatedAt: string | null };
   /** Hàng đợi dịch (006b): `paused` toàn cục; `waiting` = issue có job đang chờ (`queued`) trong hàng đợi. */
   readonly queue: { readonly paused: boolean; readonly waiting: boolean };
+  /** Quan tâm (106): `null` khi chưa khớp GitHub login (`relevantTo = null`) hoặc issue chỉ có mốc (không có nút). */
+  readonly interest: IssueInterestView | null;
 }
 
 export interface IssuePageContent {
@@ -57,13 +71,15 @@ export class IssuePageQuery {
     private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; pause: QueuePauseStore; unitOfWork: UnitOfWork },
   ) {}
 
-  get(issueId: string, scope: ProjectScope, viewer: ViewerId): IssuePageView | undefined {
+  /**
+   * `relevantTo` (106): login GitHub đã khớp của người xem → DTO có `interest`; `null`/vắng (chưa khớp) → `interest = null`.
+   */
+  get(issueId: string, scope: ProjectScope, viewer: ViewerId, relevantTo: string | null = null): IssuePageView | undefined {
     const { tracking, jobs, pause, unitOfWork } = this.deps;
     return unitOfWork.run(() => {
-      const issue = tracking.getIssue(issueId);
-      if (!issue) return undefined;
-      const boards = scope.kind === "all" ? [] : tracking.listBoardsOf([issueId]);
-      if (!isIssueInScope(boards, scope)) return undefined;
+      const found = this.findInScope(issueId, scope);
+      if (!found) return undefined;
+      const { issue, boards } = found;
       // Member: id board trong phạm vi có seq nhỏ nhất mà issue đang nằm (không lộ project gốc ngoài phạm vi).
       const projectId = scopedBoardOf(boards, scope)?.projectId ?? issue.projectId;
       const head = {
@@ -80,7 +96,8 @@ export class IssuePageQuery {
       const readState = tracking.getReadState(viewer, issueId) ?? READ_STATE_READ;
       const read = { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt };
       const paused = pause.isPaused();
-      if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read, queue: { paused, waiting: false } };
+      if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read, queue: { paused, waiting: false }, interest: null };
+      const interest = this.interestOf(issue, viewer, relevantTo);
       const translations = new Map(jobs.listTranslationsForIssue(issueId).map((t) => [t.contentId, t]));
       const issueJobs = jobs.listJobsForIssue(issueId);
       const stored = tracking.listContents(issueId);
@@ -109,7 +126,33 @@ export class IssuePageQuery {
             job: status.job,
           };
         });
-      return { issue: head, contents, translateNow: { count }, read, queue: { paused, waiting: issueJobs.some((j) => j.status === "queued") } };
+      return { issue: head, contents, translateNow: { count }, read, queue: { paused, waiting: issueJobs.some((j) => j.status === "queued") }, interest };
     });
+  }
+
+  /**
+   * Chỉ phần `interest` của trang issue (106, trả về sau `PUT /api/issues/:id/interest`): `undefined` khi issue không có hoặc ngoài
+   * phạm vi; còn lại `{ interest }` như `get`. Một `UnitOfWork.run`.
+   */
+  getInterest(issueId: string, scope: ProjectScope, viewer: ViewerId, relevantTo: string | null): { readonly interest: IssueInterestView | null } | undefined {
+    return this.deps.unitOfWork.run(() => {
+      const found = this.findInScope(issueId, scope);
+      if (!found) return undefined;
+      return { interest: found.issue.contentsLoaded ? this.interestOf(found.issue, viewer, relevantTo) : null };
+    });
+  }
+
+  private findInScope(issueId: string, scope: ProjectScope): { issue: StoredIssue; boards: IssueBoard[] } | undefined {
+    const { tracking } = this.deps;
+    const issue = tracking.getIssue(issueId);
+    if (!issue) return undefined;
+    const boards = scope.kind === "all" ? [] : tracking.listBoardsOf([issueId]);
+    if (!isIssueInScope(boards, scope)) return undefined;
+    return { issue, boards };
+  }
+
+  private interestOf(issue: StoredIssue, viewer: ViewerId, relevantTo: string | null): IssueInterestView | null {
+    const reasons = relevanceReasonsOf(this.deps.tracking, viewer, [issue], relevantTo)?.get(issue.id);
+    return reasons === undefined ? null : { on: interestOn(reasons), reasons };
   }
 }

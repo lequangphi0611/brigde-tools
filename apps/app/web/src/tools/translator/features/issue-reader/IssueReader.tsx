@@ -13,6 +13,7 @@ import { ContentBlock } from "./ContentBlock.tsx";
 import { defaultJaOpen } from "./content-block.ts";
 import { issueLabel } from "./issue-label.ts";
 import { QueuePausedNote, RelistenDone, UnlistenedNotice } from "./ListeningNotices.tsx";
+import { InterestAssignedNote, InterestControl } from "./InterestControl.tsx";
 import { MarkReadControl } from "./MarkReadControl.tsx";
 import { useAutoMarkRead } from "./use-auto-mark-read.ts";
 import { TranslateNowControl } from "./TranslateNowControl.tsx";
@@ -29,7 +30,7 @@ import styles from "./IssueReader.module.css";
 export interface IssueFrameParts {
   /** `repo#number`, hoặc "Issue" khi chưa có dữ liệu. */
   readonly label: string;
-  /** Đánh dấu đã đọc/chưa đọc + chế độ hiển thị; null khi chưa có dữ liệu (loading, lỗi, không tìm thấy, chưa tải). */
+  /** Quan tâm (106, khi đã khớp) + đánh dấu đã đọc/chưa đọc + chế độ hiển thị; null khi chưa có dữ liệu (loading, lỗi, không tìm thấy, chưa tải). */
   readonly controls: ReactNode;
   readonly mode: ViewMode;
   /** Thân trang, đã bọc gốc ruột (`container-type: inline-size`). */
@@ -96,7 +97,7 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
       </PageMessage>,
     );
   }
-  const { issue, contents, read, queue } = value.data;
+  const { issue, contents, read, queue, interest } = value.data;
   if (!issue.contentsLoaded) {
     return layout(
       "Issue",
@@ -115,6 +116,8 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
   const label = issueLabel(issue);
   const controls = (
     <>
+      {/* 106: nút Quan tâm đầu thanh (chỉ khi đã khớp GitHub login); lỗi và trạng thái gửi gắn theo issue (`key`). */}
+      <InterestControl key={issueId} issueId={issueId} interest={interest} />
       <MarkReadControl
         unread={read.unread}
         pending={markRead.isPending || markUnread.isPending}
@@ -181,6 +184,7 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
               </StatusBadge>
             ) : null}
           </p>
+          <InterestAssignedNote interest={interest} />
         </div>
         {isAdmin ? <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} /> : null}
       </header>

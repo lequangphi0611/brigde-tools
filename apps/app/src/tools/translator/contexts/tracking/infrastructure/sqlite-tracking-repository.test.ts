@@ -452,3 +452,31 @@ describe("105 SqliteTrackingRepository: tập assignee, dấu vừa được ass
     expect(repo.listRelevanceContents(["B"]).get("B")?.[0]?.mentions).toEqual(["dn-github"]);
   });
 });
+
+describe("106 AC-3 SqliteTrackingRepository: bản ghi Quan tâm tay", () => {
+  const T2 = "2026-12-01T03:00:00.000Z";
+  const T3 = "2026-12-01T04:00:00.000Z";
+  let repo: SqliteTrackingRepository;
+  beforeEach(() => {
+    const db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+    for (const id of ["I1", "I2"]) repo.saveIssue(issue({ id, contentsLoaded: true }));
+  });
+
+  it("ghi đè (bản ghi mới nhất là duy nhất); vắng = chưa bấm; theo người xem", () => {
+    expect(repo.getManualInterests("user:1", ["I1", "I2"])).toEqual(new Map());
+    repo.saveManualInterest("user:1", "I1", { state: "on", at: T2 });
+    repo.saveManualInterest("user:1", "I1", { state: "off", at: T3 });
+    expect(repo.getManualInterests("user:1", ["I1", "I2"])).toEqual(new Map([["I1", { state: "off", at: T3 }]]));
+    expect(repo.getManualInterests("user:2", ["I1"])).toEqual(new Map());
+    expect(repo.getManualInterests("user:1", [])).toEqual(new Map());
+  });
+
+  it("cần issue có thật; không đụng dấu đọc, listening", () => {
+    expect(() => repo.saveManualInterest("user:1", "KHONG_CO", { state: "on", at: T2 })).toThrow();
+    repo.saveManualInterest("user:1", "I1", { state: "on", at: T2 });
+    expect(repo.getReadMark("user:1", "I1")).toEqual(repo.getReadMark("user:1", "I2"));
+    expect(repo.getIssue("I1")).toEqual(repo.getIssue("I2") && { ...repo.getIssue("I2")!, id: "I1" });
+  });
+});

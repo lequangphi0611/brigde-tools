@@ -3,7 +3,7 @@ import type { Content, ContentKind } from "../domain/content.ts";
 import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { ProjectPollRecord } from "../domain/poll-record.ts";
 import type { IssueReadState, ReadMark } from "../domain/read-state.ts";
-import type { RelevanceContent } from "../domain/relevance.ts";
+import type { ManualInterest, RelevanceContent } from "../domain/relevance.ts";
 import type { ViewerId } from "../../../../../shared/viewer.ts";
 
 /**
@@ -88,6 +88,13 @@ export interface TrackingRepository {
    * **không** đọc `text`). Issue không có content thì vắng trong map. Content chưa lập chỉ mục mention (`NULL`) coi như không mention.
    */
   listRelevanceContents(issueIds: readonly string[]): Map<string, RelevanceContent[]>;
+  /**
+   * 106 (D-1): chỉ đọc theo lô, bản ghi Quan tâm tay của người xem với các issue đã cho; chưa từng bấm thì vắng trong map.
+   * Chia lô 500 id mỗi câu truy vấn.
+   */
+  getManualInterests(viewer: ViewerId, issueIds: readonly string[]): Map<string, ManualInterest>;
+  /** 106: chèn hoặc ghi đè bản ghi Quan tâm tay của người xem với issue (issue phải tồn tại, FK). Không đụng dấu đọc hay `listening`. */
+  saveManualInterest(viewer: ViewerId, issueId: string, interest: ManualInterest): void;
   /** 105 (D-4): tối đa `limit` content chưa lập chỉ mục mention (`mentions IS NULL`), theo rowid. */
   listContentsWithoutMentions(limit: number): Array<{ readonly id: string; readonly kind: ContentKind; readonly text: string }>;
   /** 105: ghi chỉ mục mention của một content; không đụng cột khác. Content không tồn tại thì không làm gì. */

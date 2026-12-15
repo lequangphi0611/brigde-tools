@@ -32,6 +32,15 @@ export interface ReadStateDto {
   readonly lastTranslatedAt: string | null;
 }
 
+/**
+ * Nút Quan tâm của người xem (106; khớp `IssueInterestView` phía server): `on` = đang Quan tâm; `reasons` = lý do liên quan (109),
+ * có `"assigned"` thì issue đang assign cho người xem. Chuỗi, không ràng kiểu chặt.
+ */
+export interface InterestDto {
+  readonly on: boolean;
+  readonly reasons: readonly string[];
+}
+
 export interface IssuePageDto {
   readonly issue: IssueDto;
   readonly read: ReadStateDto;
@@ -40,6 +49,8 @@ export interface IssuePageDto {
   readonly translateNow: { readonly count: number };
   /** Hàng đợi dịch (006b): `paused` toàn cục; `waiting` = issue này có job đang chờ. */
   readonly queue: { readonly paused: boolean; readonly waiting: boolean };
+  /** 106: `null` khi chưa khớp GitHub login hoặc issue chỉ có mốc (không có nút); vắng ở server cũ. */
+  readonly interest?: InterestDto | null;
 }
 
 export const issuePageQueryKey = (id: string) => ["translator", "issue-page", id] as const;
@@ -69,4 +80,24 @@ export async function postRelisten(id: string): Promise<void> {
     body: "{}",
   });
   if (!res.ok) throw new Error(`relisten ${res.status}`);
+}
+
+/**
+ * `PUT /api/issues/:id/interest` (106, mức `self`): Quan tâm (`true`) / Bỏ quan tâm (`false`); trả `interest` mới như trang issue.
+ * Ném lỗi khi mạng hỏng, status không phải 2xx hoặc phản hồi sai hình.
+ */
+export async function putInterest(id: string, interested: boolean): Promise<InterestDto | null> {
+  const res = await fetch(`/api/issues/${encodeURIComponent(id)}/interest`, {
+    method: "PUT",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ interested }),
+  });
+  if (!res.ok) throw new Error(`interest ${res.status}`);
+  const json = (await res.json()) as { interest?: unknown };
+  const interest = json.interest;
+  if (interest === null) return null;
+  if (typeof interest !== "object" || interest === undefined || typeof (interest as { on?: unknown }).on !== "boolean" || !Array.isArray((interest as { reasons?: unknown }).reasons)) {
+    throw new Error("interest: phản hồi không hợp lệ");
+  }
+  return interest as InterestDto;
 }

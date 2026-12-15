@@ -28,9 +28,9 @@ describe("104 AC-9 mục GitHub login: logic thuần", () => {
   });
 });
 
-describe("105 AC-13 copy /account", () => {
-  it("intro2 nói chuông lọc khi đã khớp (thay câu 104 \"chưa lọc\")", () => {
-    expect(githubLoginCopy.intro2).toBe("Khi đã khớp, chuông chỉ báo issue liên quan tới bạn: đang assign cho bạn, có @bạn, hoặc bạn đã comment.");
+describe("105 AC-13, 106 AC-8 copy /account", () => {
+  it("intro2 nói chuông lọc khi đã khớp (thay câu 104 \"chưa lọc\"), gồm Quan tâm (106 D-5)", () => {
+    expect(githubLoginCopy.intro2).toBe("Khi đã khớp, chuông chỉ báo issue liên quan tới bạn: đang assign cho bạn, có @bạn, bạn đã comment, hoặc bạn bấm Quan tâm.");
     expect(githubLoginCopy.intro2).not.toMatch(/chưa lọc/);
   });
 });

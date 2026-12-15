@@ -1,8 +1,8 @@
-/** Copy mục "GitHub login" trên `/account` (104, UI đã duyệt ở GATE 2; 105 đổi `intro2`). */
+/** Copy mục "GitHub login" trên `/account` (104, UI đã duyệt ở GATE 2; 105, 106 đổi `intro2`). */
 export const githubLoginCopy = {
   title: "GitHub login",
   intro1: "Login của bạn trên GitHub công ty, để chuông lọc ra issue liên quan tới bạn. Mặc định bằng username; sửa nếu login GitHub của bạn khác.",
-  intro2: "Khi đã khớp, chuông chỉ báo issue liên quan tới bạn: đang assign cho bạn, có @bạn, hoặc bạn đã comment.",
+  intro2: "Khi đã khớp, chuông chỉ báo issue liên quan tới bạn: đang assign cho bạn, có @bạn, bạn đã comment, hoặc bạn bấm Quan tâm.",
   loginLabel: "Login đang dùng",
   statusLabel: "Trạng thái",
   source: { username: "(theo username)", custom: "(tự đặt)" },

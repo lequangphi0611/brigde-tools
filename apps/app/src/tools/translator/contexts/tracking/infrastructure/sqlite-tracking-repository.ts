@@ -6,7 +6,7 @@ import { mentionsOf, type Content, type ContentKind } from "../domain/content.ts
 import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
 import { isUnread, NO_READ_MARK, readStateFor, unreadAt, type IssueReadState, type ReadMark } from "../domain/read-state.ts";
-import type { RelevanceContent } from "../domain/relevance.ts";
+import type { ManualInterest, RelevanceContent } from "../domain/relevance.ts";
 
 interface ProjectRow {
   id: string;
@@ -448,6 +448,27 @@ export class SqliteTrackingRepository implements TrackingRepository {
       }
     }
     return out;
+  }
+
+  getManualInterests(viewer: ViewerId, issueIds: readonly string[]): Map<string, ManualInterest> {
+    const out = new Map<string, ManualInterest>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, state, at FROM issue_interest WHERE viewer_id = ? AND issue_id IN (${marks})`)
+        .all(viewer, ...chunk) as unknown as Array<{ issue_id: string; state: ManualInterest["state"]; at: string }>;
+      for (const r of rows) out.set(r.issue_id, { state: r.state, at: r.at });
+    }
+    return out;
+  }
+
+  saveManualInterest(viewer: ViewerId, issueId: string, interest: ManualInterest): void {
+    this.db.raw
+      .prepare(
+        `INSERT INTO issue_interest (viewer_id, issue_id, state, at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (viewer_id, issue_id) DO UPDATE SET state = excluded.state, at = excluded.at`,
+      )
+      .run(viewer, issueId, interest.state, interest.at);
   }
 
   listContentsWithoutMentions(limit: number): Array<{ id: string; kind: ContentKind; text: string }> {

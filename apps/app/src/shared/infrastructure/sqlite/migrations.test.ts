@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadMigrations, migrate, parseMigrationFileNames, runMigrations, type Migration } from "./migrations.ts";
 import { openDatabase } from "./open-database.ts";
 import { StorageError } from "./storage-error.ts";
+import { clearAllTables } from "../../testing/clear-storage.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -942,6 +943,48 @@ describe("105 AC-6 migration 0032 relevant-to-me", () => {
     expect(() => ins.run("I2", null, 0, "t")).toThrow();
     expect(() => ins.run("I2", "[]", null, "t")).toThrow();
     expect(() => ins.run("I2", "[]", 0, null)).toThrow();
+    db.close();
+  });
+});
+
+describe("106 AC-2 migration 0033 issue-interest", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed32() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(32));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 'Status', '[]', 1, 'config')").run();
+    db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I1', 'org:fake/1', 't', 0, 1)").run();
+    db.raw.prepare("INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since) VALUES ('user:1', 'I1', 't', NULL)").run();
+    return db;
+  }
+
+  it("tên file 0033-issue-interest; bảng issue_interest rỗng; hàng cũ không đổi", () => {
+    expect(all.find((m) => m.number === 33)?.name).toBe("0033-issue-interest");
+    const db = seed32();
+    expect(runMigrations(db, upTo(33))).toEqual([33]);
+    expect(db.schemaVersion()).toBe(33);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_interest").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT viewer_id, issue_id, read_up_to, unread_since, assigned_at FROM issue_read_mark").all()).toEqual([
+      { viewer_id: "user:1", issue_id: "I1", read_up_to: "t", unread_since: null, assigned_at: null },
+    ]);
+    expect(db.raw.prepare("SELECT id FROM issue").all()).toEqual([{ id: "I1" }]);
+    db.close();
+  });
+
+  it("một hàng mỗi (người xem, issue); state chỉ on/off; cần issue có thật; at bắt buộc; reset (clearAllTables) làm rỗng", () => {
+    const db = seed32();
+    runMigrations(db, upTo(33));
+    const ins = db.raw.prepare("INSERT INTO issue_interest (viewer_id, issue_id, state, at) VALUES (?, ?, ?, ?)");
+    ins.run("user:1", "I1", "on", "t");
+    ins.run("user:2", "I1", "off", "t");
+    expect(() => ins.run("user:1", "I1", "off", "t")).toThrow();
+    expect(() => ins.run("user:3", "I1", "khac", "t")).toThrow();
+    expect(() => ins.run("user:3", "KHONG_CO", "on", "t")).toThrow();
+    expect(() => ins.run("user:3", "I1", "on", null)).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_interest").get()).toEqual({ n: 0 });
     db.close();
   });
 });

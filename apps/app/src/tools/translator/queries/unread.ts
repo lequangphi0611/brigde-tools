@@ -68,7 +68,7 @@ export class UnreadQuery {
       if (scope.kind === "only") for (const b of tracking.listBoardsOf(candidates.map((u) => u.issue.id))) boards.set(b.issueId, [...(boards.get(b.issueId) ?? []), b]);
       const boardsOf = (issueId: string): readonly IssueBoard[] => boards.get(issueId) ?? [];
       const inScope = scope.kind === "all" ? candidates : candidates.filter((u) => isIssueInScope(boardsOf(u.issue.id), scope));
-      const all = keepRelevant(tracking, inScope, relevantTo);
+      const all = keepRelevant(tracking, viewer, inScope, relevantTo);
       const projectIdOf = (issue: { id: string; projectId: string }): string =>
         scope.kind === "all" ? issue.projectId : (scopedBoardOf(boardsOf(issue.id), scope)?.projectId ?? issue.projectId);
       const count = all.length;
@@ -79,6 +79,7 @@ export class UnreadQuery {
       const unread = all.slice(0, Math.max(0, limit));
       const reasons = relevanceReasonsOf(
         tracking,
+        viewer,
         unread.map((u) => u.issue),
         relevantTo,
       );
