@@ -566,8 +566,10 @@ test("AC-12 Phiên bản không hỗ trợ PAT, Jira Cloud", async ({ page, harn
   await expect(result).toHaveAttribute("data-pat", "cloud", T10);
   await expect(result).toHaveAttribute("data-kind", "ok");
   await expect(result).toHaveAttribute("role", "status");
-  await expect(result).toContainText("Đây là Jira Cloud, không thuộc phạm vi tool");
-  await expect(result).toContainText("Worklog Assistant chỉ hỗ trợ Jira Server/Data Center nội bộ của công ty. Kiểm tra lại địa chỉ.");
+  await expect(result).toContainText("Kết nối được Jira Cloud");
+  await expect(result).toContainText(
+    "Mọi người kết nối bằng email tài khoản Atlassian và API token của chính mình. Ô Loại Jira đã được chọn sẵn là Jira Cloud.",
+  );
   expect(await harness.jiraCalls()).toBe(2);
 });
 

@@ -86,10 +86,23 @@ export interface JiraMyselfUser {
   displayName?: string;
 }
 /**
+ * Người Jira Cloud giả mà `myself` trả cho một API token (102 mục "Harness" 1). `accountId` khớp `^[A-Za-z0-9:_-]{1,128}$`;
+ * `email` 3–254 ký tự (fake chỉ so chuỗi, không kiểm dạng email); `displayName` ≤ 255, vắng = Jira không trả tên hiển thị.
+ * Lời gọi bằng email + API token khớp khi `token` (= API token) có phản hồi dạng `cloudUser` **và** `email` bằng đúng email
+ * đã gửi; email khác → `unauthorized`. Lời gọi bằng PAT (Server) tới token có phản hồi `cloudUser` → `unauthorized`.
+ */
+export interface JiraMyselfCloudUser {
+  accountId: string;
+  email: string;
+  displayName?: string;
+}
+/**
  * Phản hồi của `FakeJiraGateway.whoAmI` cho **một token** (089 D-9), thay cho `GET <baseUrl>/rest/api/2/myself`
  * với `Authorization: Bearer <token>` của Jira thật. Đặt lại cùng token thì thay phản hồi cũ của token đó;
  * token chưa đặt → `unauthorized` (như Jira trả 401).
- * - `{ token, user }`: 2xx đúng dạng → `ok` với người Jira đó.
+ * - `{ token, user }`: 2xx đúng dạng → `ok` với người Jira đó (Server/DC, PAT).
+ * - `{ token, cloudUser }` (102): `token` là API token Jira Cloud; khớp cặp email + API token → `ok`, định danh chuẩn hoá
+ *   `{ key: accountId, name: accountId, displayName }`; xem `JiraMyselfCloudUser`.
  * - `{ token, status }` (400–599): 401 → `unauthorized`, 403 → `forbidden`, còn lại → `http` với mã đó.
  * - `{ token, redirect }` (300–399): → `redirect`. `{ token, notJira: true }`: 2xx không phải Jira → `not_jira`.
  * - `{ token, unreachable }`: không có HTTP response → `unreachable` với lý do đó.
@@ -97,6 +110,7 @@ export interface JiraMyselfUser {
  */
 export type JiraMyselfScript =
   | { token: string; user: JiraMyselfUser }
+  | { token: string; cloudUser: JiraMyselfCloudUser }
   | { token: string; status: number }
   | { token: string; redirect: number }
   | { token: string; notJira: true }
@@ -109,7 +123,8 @@ export type JiraMyselfScript =
  */
 export interface JiraWorklogSeed {
   id?: string;
-  author: { key?: string; name?: string };
+  /** Server/DC: `key`/`name` (089, 090). Jira Cloud (102): `accountId`, so với `accountId` của `cloudUser` của API token. */
+  author: { key?: string; name?: string; accountId?: string };
   started: string;
   timeSpentSeconds: number;
 }
@@ -131,6 +146,9 @@ export type JiraWorklogLimit = "too_large" | "too_many_issues" | "too_many_workl
  * - `{ token, status }` (400–599): 401 → `unauthorized`, 403 → `forbidden`, còn lại → `http` với mã đó.
  * - `{ token, redirect }` (300–399) → `redirect`. `{ token, notJira: true }` → `not_jira`.
  * - `{ token, unreachable }` → `unreachable` với lý do đó. `{ token, limit }` → kết quả giới hạn đó.
+ * Jira Cloud (102): `token` là API token; "người đang dùng" là `accountId` của phản hồi `cloudUser` của token đó (lời gọi phải
+ * mang đúng email của `cloudUser`, không thì `unauthorized`), tác giả so theo `author.accountId`. `setJiraIssues`,
+ * `setJiraWrites` cũng tra theo API token; bản ghi lần ghi có `asKey` = `accountId`.
  * Token trong e2e luôn là chuỗi giả, không bao giờ là PAT thật.
  */
 export type JiraWorklogsScript =
@@ -188,7 +206,10 @@ export interface JiraWritesScript {
   steps: JiraWriteStep[];
   perIssue?: Record<string, JiraWriteStep>;
 }
-/** Một lần app gọi `addWorklog` (096 Harness 4): thân JSON nguyên văn, chuỗi query ("" khi không có), key `myself` của token. */
+/**
+ * Một lần app gọi `addWorklog` (096 Harness 4): thân JSON nguyên văn, chuỗi query ("" khi không có), key `myself` của token
+ * (Jira Cloud, 102: `accountId` của `cloudUser`; thân vẫn ba khoá thuần, fake không dựng ADF).
+ */
 export interface JiraWriteRecord {
   issueKey: string;
   body: unknown;
