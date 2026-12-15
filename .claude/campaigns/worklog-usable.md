@@ -24,8 +24,8 @@
 | 13 | 097 cảnh báo log trùng | /feature | ✅ | c5e15d4 |
 | 14 | 098 cải thiện instruction bằng AI | /feature | ✅ | 3ee06ca |
 | 15 | 102 hỗ trợ Jira Cloud (REST v3, email + API token) | /feature | ✅ | a3aacc6 |
-| 15b | 099 học từ lần sửa (spec đã qua GATE 2; migration dời sang 0028) | /feature | đang làm | |
-| 16 | 100 share/copy bộ rule | /feature | chờ | |
+| 15b | 099 học từ lần sửa (migration 0028) | /feature | ✅ | 22c2c92 |
+| 16 | 100 share/copy bộ rule | /feature | đang làm | |
 | 17 | 093b kiểm ticket qua Jira khi lưu | /feature | chờ | |
 | – | 086 `jira-check` phần ghi thử | – | user tự đo trên Jira công ty (danh sách kiểm trong báo cáo cuối); 096 làm trước theo API chuẩn | |
 
@@ -59,6 +59,8 @@
 - 097: chọn mặc định 6 câu hỏi mở (lệch tới 15 phút hoặc cùng description, chỉ so description với worklog tool đã log; không chặn; lỗi đọc Jira chỉ báo).
 - 098: chọn mặc định 7 câu hỏi mở (AI xem nội dung form chưa lưu; "Dùng" chỉ đưa vào ô, "Lưu" mới tạo phiên bản; instruction trống thì nút tắt; 90 giây, không thử lại).
 - 102: chọn mặc định 6 câu hỏi mở (một story; không thử v3 `serverInfo`, admin chọn tay loại Jira khi Kiểm tra không nhận ra Cloud; liên kết khác loại được thay ở lần lưu đầu; route riêng `GET /jira-flavor`; email không hiện sau khi lưu; script chẩn đoán gọi cả myself v2). Kết quả Kiểm tra không có khoá `flavor` (web suy từ `pat`) để giữ test 088. Khoá lại hai câu copy Cloud của 088 AC-12. Địa chỉ trang API token của Atlassian viết theo tài liệu chính thức, user xác nhận khi dùng lần đầu.
+- 099: chọn mặc định các câu hỏi mở (50 ví dụ mỗi người; 10 ví dụ mỗi prompt trong ngân sách 20k ký tự riêng; chỉ lưu dòng AI đã bị sửa; ví dụ của phiên bản đổi bảng ticket/mẫu tham chiếu bị loại; xoá ví dụ không hỏi lại). Dòng ví dụ hỏng trong DB bị bỏ qua khi hiện danh sách nên không xoá được trên UI, tự rơi khi vượt 50.
+- 100: chọn mặc định 9 câu hỏi mở (share ghim phiên bản đã xem trước; người khác thấy username của chủ, không email; copy là bộ độc lập phiên bản 1, không mang ví dụ sửa).
 
 ## Việc user phải làm tay
 - 102 (trước khi dùng thật với Jira Cloud): admin chọn Loại Jira = Jira Cloud; chạy `pnpm -s jira-cloud-check` trên máy công ty với `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` (chỉ đọc) và gửi kết quả; kết nối bằng email + API token; log **một dòng 15–30 phút** rồi kiểm trên Jira (đúng ngày, 09:00, tác giả, mô tả hiện đúng xuống dòng).

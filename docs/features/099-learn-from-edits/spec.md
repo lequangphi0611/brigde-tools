@@ -1,6 +1,6 @@
 # 099 — Học từ lần sửa (few-shot từ ví dụ sửa của chính người dùng)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`: ví dụ sửa, chọn ví dụ cho prompt, ghi ví dụ khi log; **một migration mới**). Logging Rules chỉ thêm **một hàm đọc** trên API công bố `ReadRuleSetSnapshot` (phiên bản mới nhất của một bộ). Web: thêm một khối trên trang `/worklog-assistant/rules` (094). Không đổi `packages/*`, Kho bí mật AI, `JiraGateway`, hợp đồng HTTP sẵn có
 - Cần UI: **có**: khối "Ví dụ học từ lần sửa" trên trang bộ rule (danh sách, so sánh AI soạn / đã log, Xoá). Mục UI để trống chờ designer (yêu cầu ở D-9)
@@ -304,3 +304,6 @@ _(Chờ GATE 2. Designer 2026-12-12.)_
 | 2 Design | 2026-12-12 | Designer: canvas https://claude.ai/artifact/R8vDbGXoxKrwW5AC4QpFX1 (6 artboard: Main, States, Limit, Delete, Narrow720, Dark); mục UI: section sau `<form>` của trang rule theo bộ đang xem, trạng thái `loading`/`ready`/`empty`/`error`, thẻ ví dụ (Bạn viết + bảng AI soạn / Đã log, ô đổi đánh dấu bằng nền + chữ, badge "Không dùng"), xoá không hỏi lại; bảng copy, testid theo D-9 + 11 testid mới, a11y; 11 điểm làm rõ (cột theo chữ bảng nháp, `data-changed` ở cả hai hàng, không khối khi chưa có bộ / `404`, invalidate sau Lưu và "Dùng bộ này"), 6 phần thêm ngoài AC; không đổi AC, không đổi API, không token mới. |
 | GATE 2 | 2026-12-12 | orchestrator duyệt theo quyền uỷ: nhận cả 11 điểm làm rõ. |
 | 3 Khoá hành vi | 2026-12-15 | e2e-writer: `e2e/specs/099-learn-from-edits.spec.ts` 6 test (AC-1..AC-6); harness `worklogAiLastExamples`, `seedEditExamples` (body nhận `username`); `worklogAiCalls()` giữ nguyên `{ calls, lastModel }` để không vỡ 095/098; `testing-harness.md`. Orchestrator khoá (GATE 3). |
+| 4 Implement | 2026-12-15 | c5ccaef, 7dfa9b5, 6f28456 (migration 0028), c441469, dfc7dbb, f2643c2, 6f35259, eb9b778, e430a68. |
+| 5 Verify | 2026-12-15 | Local typecheck, 6015+ unit test, e2e:lock:check, build xanh. CI e430a68 và 22c2c92: e2e 513 passed. |
+| 6 Review | 2026-12-15 | Reviewer APPROVE, không must-fix; sửa should-fix ở 22c2c92 (đọc ví dụ lỗi → lượt chat vẫn chạy, danh sách bỏ dòng hỏng). |
