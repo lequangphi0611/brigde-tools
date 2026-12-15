@@ -25,6 +25,9 @@ import { ListRuleSets } from "../contexts/logging-rules/application/list-rule-se
 import { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "../contexts/logging-rules/application/manage-rule-sets.ts";
 import { SaveRuleSet } from "../contexts/logging-rules/application/save-rule-set.ts";
 import { ReviewInstruction } from "../contexts/logging-rules/application/review-instruction.ts";
+import { GetRuleSetShare, ShareRuleSet, UnshareRuleSet } from "../contexts/logging-rules/application/share-rule-set.ts";
+import { CopySharedRuleSet, GetSharedRuleSet, ListSharedRuleSets } from "../contexts/logging-rules/application/shared-rule-sets.ts";
+import type { ShareOwnerDirectory } from "../contexts/logging-rules/application/share-owner-directory.port.ts";
 import type { InstructionReviewAiCall, InstructionReviewAiRequest } from "../contexts/logging-rules/application/instruction-review-ai.port.ts";
 import { SqliteRuleSetRepository } from "../contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { ReadRuleSetSnapshot } from "../contexts/logging-rules/application/read-rule-set-snapshot.ts";
@@ -83,6 +86,8 @@ const reviewAi = { steps: [] as InstructionReviewAiCall[], calls: [] as Array<{ 
 /** (096) Cổng một lô dùng chung cho lô log, lưu nháp và chat (như composition root). */
 let gate: LogBatchGate;
 let editExamples: SqliteEditExampleRepository;
+/** (100) Người đủ điều kiện làm chủ bản share: mọi id → `user<id>`, trừ các id trong tập này. */
+const ineligibleOwners = new Set<number>();
 
 function build(cipher?: SecretCipher) {
   app = new Hono();
@@ -134,6 +139,8 @@ function build(cipher?: SecretCipher) {
       return r.ok ? { found: true as const, ruleSet: r.snapshot === null ? null : toDraft({ ok: true, snapshot: r.snapshot }) } : { found: false as const };
     },
   };
+  ineligibleOwners.clear();
+  const owners: ShareOwnerDirectory = { eligibleOwners: (ids) => new Map(ids.filter((id) => !ineligibleOwners.has(id)).map((id) => [id, `user${id}`])) };
   const api = createApiRouter(app);
   registerWorklogAssistantApi(
     api,
@@ -159,6 +166,12 @@ function build(cipher?: SecretCipher) {
       renameRuleSet: new RenameRuleSet({ repository: ruleSets, unitOfWork }),
       activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork }),
       deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
+      getRuleSetShare: new GetRuleSetShare({ repository: ruleSets, owners, unitOfWork, clock: fx.clock }),
+      shareRuleSet: new ShareRuleSet({ repository: ruleSets, unitOfWork, clock: fx.clock }),
+      unshareRuleSet: new UnshareRuleSet({ repository: ruleSets, unitOfWork }),
+      listSharedRuleSets: new ListSharedRuleSets({ repository: ruleSets, owners, unitOfWork }),
+      getSharedRuleSet: new GetSharedRuleSet({ repository: ruleSets, owners, unitOfWork }),
+      copySharedRuleSet: new CopySharedRuleSet({ repository: ruleSets, owners, unitOfWork, clock: fx.clock }),
       reviewInstruction: new ReviewInstruction({
         ai: {
           review: async (userId, request, options) => {
@@ -205,7 +218,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("ba mươi ba route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6 + một của 102 D-2 + hai của 099 D-7, metadata đúng; (102) trần byte ở route ghi Jira", () => {
+  it("ba mươi chín route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6 + một của 102 D-2 + hai của 099 D-7 + sáu của 100 D-6, metadata đúng; (102) trần byte ở route ghi Jira", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -233,6 +246,12 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "PATCH", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
       { method: "DELETE", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self", bodyOptional: true },
       { method: "PUT", path: "/api/worklog-assistant/active-rule-set", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
+      { method: "GET", path: "/api/worklog-assistant/rule-sets/:id/share", tool: "worklog-assistant", access: "read" },
+      { method: "PUT", path: "/api/worklog-assistant/rule-sets/:id/share", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
+      { method: "DELETE", path: "/api/worklog-assistant/rule-sets/:id/share", tool: "worklog-assistant", access: "self", bodyOptional: true },
+      { method: "GET", path: "/api/worklog-assistant/shared-rule-sets", tool: "worklog-assistant", access: "read" },
+      { method: "GET", path: "/api/worklog-assistant/shared-rule-sets/:id", tool: "worklog-assistant", access: "read" },
+      { method: "POST", path: "/api/worklog-assistant/shared-rule-sets/:id/copy", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
       { method: "GET", path: "/api/worklog-assistant/edit-examples", tool: "worklog-assistant", access: "read" },
       { method: "DELETE", path: "/api/worklog-assistant/edit-examples/:id", tool: "worklog-assistant", access: "self", bodyOptional: true },
       { method: "GET", path: "/api/worklog-assistant/chat", tool: "worklog-assistant", access: "read" },
@@ -1282,6 +1301,118 @@ describe("094 D-6 /rule-sets, /active-rule-set, PUT /rules mở rộng (AC-11)",
     const json = JSON.stringify({ ruleSetId: Number.MAX_SAFE_INTEGER, baseVersion: Number.MAX_SAFE_INTEGER, rows, instruction: fill(4000) });
     expect(new TextEncoder().encode(json).byteLength).toBeLessThanOrEqual(maxValidRuleSetBodyBytes());
     expect(MAX_RULES_BODY_BYTES).toBe(2 * maxValidRuleSetBodyBytes());
+  });
+});
+
+describe("100 D-6 share bộ rule, bộ được share, copy (AC-10)", () => {
+  const T0 = "2026-12-11T03:00:00.000Z";
+  const T1 = "2026-12-11T04:30:00.000Z";
+  const MAI = 42;
+  const AN = 43;
+  const ROW = { project: "Core API", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] };
+  const req = async (method: string, path: string, body?: unknown): Promise<[number, any]> => {
+    const res = await call(method, path, body);
+    expect(res.headers.get("cache-control"), `${method} ${path}`).toContain("no-store");
+    const text = await res.text();
+    return [res.status, text === "" ? undefined : JSON.parse(text)];
+  };
+  const as = (userId: number) => {
+    actor = userId;
+  };
+  /** Bộ 1 của mai với hai phiên bản (phiên bản 2 có instruction). */
+  const seed = async (): Promise<number> => {
+    as(MAI);
+    const [, v1] = await req("PUT", "/rules", { baseVersion: null, rows: [ROW] });
+    await req("PUT", "/rules", { baseVersion: 1, rows: [ROW], instruction: "Họp: log vào ticket họp" });
+    return v1.ruleSet.id as number;
+  };
+  const SHARED = (id: number, sharedAt = T0) => ({ id, name: "Bộ rule 1", ownerName: `user${MAI}`, version: 2, sharedAt, projectCount: 1 });
+  beforeEach(() => fx.clock.set(T0));
+
+  it("GET /rule-sets/:id/share: chưa share → share null, preview đúng khoá; :id sai / query → 400; bộ người khác → 404", async () => {
+    const id = await seed();
+    const [status, body] = await req("GET", `/rule-sets/${id}/share`);
+    expect(status).toBe(200);
+    expect(Object.keys(body)).toEqual(["share", "outdated", "preview"]);
+    expect(body).toEqual({ share: null, outdated: false, preview: { ...SHARED(id), rows: [expect.objectContaining({ project: "Core API" })], instruction: "Họp: log vào ticket họp" } });
+    expect(Object.keys(body.preview)).toEqual(["id", "name", "ownerName", "version", "sharedAt", "projectCount", "rows", "instruction"]);
+    for (const bad of ["0", "abc", "01", "-1"]) expect(await req("GET", `/rule-sets/${bad}/share`), bad).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("GET", `/rule-sets/${id}/share?x=1`)).toEqual([400, { error: "invalid_input" }]);
+    as(AN);
+    expect(await req("GET", `/rule-sets/${id}/share`)).toEqual([404, { error: "not_found" }]);
+    expect(await req("GET", "/rule-sets/999/share")).toEqual([404, { error: "not_found" }]);
+  });
+
+  it("PUT /rule-sets/:id/share: schema strict; share → 200 changed; lặp → changed false; phiên bản khác → 409 version_conflict; bộ người khác → 404", async () => {
+    const id = await seed();
+    for (const bad of [{}, { version: 0 }, { version: "2" }, { version: 2.5 }, { version: 2, name: "x" }]) expect(await req("PUT", `/rule-sets/${id}/share`, bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("PUT", `/rule-sets/${id}/share`, `{"version":2,"pad":"${"x".repeat(64 * 1024)}"}`)).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("PUT", `/rule-sets/${id}/share`, { version: 1 })).toEqual([409, { error: "version_conflict", current: { version: 2, savedAt: T0 } }]);
+    const [status, body] = await req("PUT", `/rule-sets/${id}/share`, { version: 2 });
+    expect([status, body]).toEqual([200, { changed: true, share: { version: 2, name: "Bộ rule 1", sharedAt: T0 } }]);
+    expect(Object.keys(body.share)).toEqual(["version", "name", "sharedAt"]);
+    fx.clock.set(T1);
+    expect(await req("PUT", `/rule-sets/${id}/share`, { version: 2 })).toEqual([200, { changed: false, share: { version: 2, name: "Bộ rule 1", sharedAt: T0 } }]);
+    expect((await req("GET", `/rule-sets/${id}/share`))[1]).toMatchObject({ share: { version: 2, name: "Bộ rule 1", sharedAt: T0 }, outdated: false, preview: { sharedAt: T0 } });
+    as(AN);
+    expect(await req("PUT", `/rule-sets/${id}/share`, { version: 2 })).toEqual([404, { error: "not_found" }]);
+    as(MAI);
+    const [, made] = await req("POST", "/rule-sets", { name: "Bộ trống" });
+    expect(await req("PUT", `/rule-sets/${made.ruleSet.id}/share`, { version: 1 })).toEqual([409, { error: "version_conflict", current: null }]);
+  });
+
+  it("DELETE /rule-sets/:id/share: 204 cả khi chưa share; thân lạ → 400; bộ người khác → 404", async () => {
+    const id = await seed();
+    await req("PUT", `/rule-sets/${id}/share`, { version: 2 });
+    expect(await req("DELETE", `/rule-sets/${id}/share`, { x: 1 })).toEqual([400, { error: "invalid_input" }]);
+    as(AN);
+    expect(await req("DELETE", `/rule-sets/${id}/share`)).toEqual([404, { error: "not_found" }]);
+    as(MAI);
+    expect(await req("DELETE", `/rule-sets/${id}/share`)).toEqual([204, undefined]);
+    expect(await req("DELETE", `/rule-sets/${id}/share`, {})).toEqual([204, undefined]);
+    expect((await req("GET", `/rule-sets/${id}/share`))[1]).toMatchObject({ share: null, outdated: false });
+  });
+
+  it("GET /shared-rule-sets, /shared-rule-sets/:id: chỉ các khoá D-6, không bộ của chính mình; chủ không đủ điều kiện → ẩn", async () => {
+    const id = await seed();
+    await req("PUT", `/rule-sets/${id}/share`, { version: 2 });
+    expect(await req("GET", "/shared-rule-sets")).toEqual([200, { sharedRuleSets: [] }]);
+    expect(await req("GET", `/shared-rule-sets/${id}`)).toEqual([404, { error: "not_found" }]);
+    as(AN);
+    const [, list] = await req("GET", "/shared-rule-sets");
+    expect(list).toEqual({ sharedRuleSets: [SHARED(id)] });
+    expect(Object.keys(list.sharedRuleSets[0])).toEqual(["id", "name", "ownerName", "version", "sharedAt", "projectCount"]);
+    expect(await req("GET", "/shared-rule-sets?x=1")).toEqual([400, { error: "invalid_input" }]);
+    const [, detail] = await req("GET", `/shared-rule-sets/${id}`);
+    expect(Object.keys(detail)).toEqual(["sharedRuleSet"]);
+    expect(detail.sharedRuleSet).toEqual({ ...SHARED(id), rows: [expect.objectContaining({ project: "Core API" })], instruction: "Họp: log vào ticket họp" });
+    expect(JSON.stringify(detail)).not.toMatch(/userId|ownerUserId|savedAt|email|active/);
+    expect(await req("GET", `/shared-rule-sets/${id}?x=1`)).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("GET", "/shared-rule-sets/abc")).toEqual([400, { error: "invalid_input" }]);
+    ineligibleOwners.add(MAI);
+    expect(await req("GET", "/shared-rule-sets")).toEqual([200, { sharedRuleSets: [] }]);
+    expect(await req("GET", `/shared-rule-sets/${id}`)).toEqual([404, { error: "not_found" }]);
+  });
+
+  it("POST /shared-rule-sets/:id/copy: 201 tóm tắt 094; schema strict; lỗi đúng status và thân", async () => {
+    const id = await seed();
+    await req("PUT", `/rule-sets/${id}/share`, { version: 2 });
+    as(AN);
+    for (const bad of [{ version: 2 }, { name: "x" }, { version: 0, name: "x" }, { version: 2, name: 3 }, { version: 2, name: "x", y: 1 }, { version: 2, name: "x".repeat(1001) }]) {
+      expect(await req("POST", `/shared-rule-sets/${id}/copy`, bad), JSON.stringify(bad)).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await req("POST", `/shared-rule-sets/${id}/copy`, `{"version":2,"name":"x","pad":"${"x".repeat(64 * 1024)}"}`)).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("POST", `/shared-rule-sets/${id}/copy`, { version: 2, name: "  " })).toEqual([400, { error: "invalid_name", code: "required" }]);
+    expect(await req("POST", "/shared-rule-sets/999/copy", { version: 2, name: "Bộ của an" })).toEqual([404, { error: "not_found" }]);
+    expect(await req("POST", `/shared-rule-sets/${id}/copy`, { version: 1, name: "Bộ của an" })).toEqual([409, { error: "share_changed", current: { version: 2, name: "Bộ rule 1", sharedAt: T0 } }]);
+    const [status, body] = await req("POST", `/shared-rule-sets/${id}/copy`, { version: 2, name: "Bộ rule 1" });
+    expect([status, body]).toEqual([201, { ruleSet: { id: expect.any(Number), name: "Bộ rule 1", active: true, version: 1, savedAt: T0 } }]);
+    expect(Object.keys(body.ruleSet)).toEqual(["id", "name", "active", "version", "savedAt"]);
+    expect(await req("POST", `/shared-rule-sets/${id}/copy`, { version: 2, name: "bộ rule 1" })).toEqual([409, { error: "duplicate_name" }]);
+    for (let i = 2; i <= 10; i++) await req("POST", "/rule-sets", { name: `Bộ ${i}` });
+    expect(await req("POST", `/shared-rule-sets/${id}/copy`, { version: 2, name: "Bộ 11" })).toEqual([409, { error: "too_many_rule_sets", max: 10 }]);
+    as(MAI);
+    expect(await req("POST", `/shared-rule-sets/${id}/copy`, { version: 2, name: "Bộ khác" })).toEqual([404, { error: "not_found" }]);
   });
 });
 

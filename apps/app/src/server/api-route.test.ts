@@ -314,6 +314,12 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["PATCH", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "self", ""],
       ["DELETE", "/api/worklog-assistant/rule-sets/:id", "worklog-assistant", "self", ""],
       ["PUT", "/api/worklog-assistant/active-rule-set", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/rule-sets/:id/share", "worklog-assistant", "read", ""],
+      ["PUT", "/api/worklog-assistant/rule-sets/:id/share", "worklog-assistant", "self", ""],
+      ["DELETE", "/api/worklog-assistant/rule-sets/:id/share", "worklog-assistant", "self", ""],
+      ["GET", "/api/worklog-assistant/shared-rule-sets", "worklog-assistant", "read", ""],
+      ["GET", "/api/worklog-assistant/shared-rule-sets/:id", "worklog-assistant", "read", ""],
+      ["POST", "/api/worklog-assistant/shared-rule-sets/:id/copy", "worklog-assistant", "self", ""],
       ["GET", "/api/worklog-assistant/edit-examples", "worklog-assistant", "read", ""],
       ["DELETE", "/api/worklog-assistant/edit-examples/:id", "worklog-assistant", "self", ""],
       ["GET", "/api/worklog-assistant/chat", "worklog-assistant", "read", ""],
@@ -326,12 +332,13 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     ]);
   });
 
-  it("091 D-6, 094 D-6, 099 D-7 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date, DELETE /api/worklog-assistant/rule-sets/:id và DELETE /api/worklog-assistant/edit-examples/:id nhận request không thân thiếu Content-Type (bodyOptional)", () => {
+  it("091 D-6, 094 D-6, 099 D-7, 100 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date, DELETE /api/worklog-assistant/rule-sets/:id, DELETE /api/worklog-assistant/rule-sets/:id/share và DELETE /api/worklog-assistant/edit-examples/:id nhận request không thân thiếu Content-Type (bodyOptional)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.bodyOptional).map((r) => `${r.method} ${r.path}`)).toEqual([
       "PUT /api/worklog-assistant/days-off/:date",
       "DELETE /api/worklog-assistant/days-off/:date",
       "DELETE /api/worklog-assistant/rule-sets/:id",
+      "DELETE /api/worklog-assistant/rule-sets/:id/share",
       "DELETE /api/worklog-assistant/edit-examples/:id",
     ]);
   });

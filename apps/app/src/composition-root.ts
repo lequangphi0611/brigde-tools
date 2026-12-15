@@ -67,7 +67,7 @@ import { IssuePageQuery } from "./tools/translator/queries/issue-page.ts";
 import { QueueQuery } from "./tools/translator/queries/queue.ts";
 import { StatusQuery } from "./tools/translator/queries/status.ts";
 import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/http/translator-api.ts";
-import type { WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
+import { WORKLOG_ASSISTANT_TOOL, type WorklogAssistantApiDeps } from "./tools/worklog-assistant/http/worklog-assistant-api.ts";
 import type { JiraGateway } from "./tools/worklog-assistant/shared/ports/jira-gateway.port.ts";
 import { GetJiraSetup, SetJiraBaseUrl } from "./tools/worklog-assistant/contexts/worklog/application/jira-setup.ts";
 import { ListAccounts } from "./contexts/identity-access/application/list-accounts.ts";
@@ -87,6 +87,9 @@ import { GetRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/app
 import { ListRuleSets } from "./tools/worklog-assistant/contexts/logging-rules/application/list-rule-sets.ts";
 import { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/manage-rule-sets.ts";
 import { SaveRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/save-rule-set.ts";
+import { GetRuleSetShare, ShareRuleSet, UnshareRuleSet } from "./tools/worklog-assistant/contexts/logging-rules/application/share-rule-set.ts";
+import { CopySharedRuleSet, GetSharedRuleSet, ListSharedRuleSets } from "./tools/worklog-assistant/contexts/logging-rules/application/shared-rule-sets.ts";
+import type { ShareOwnerDirectory } from "./tools/worklog-assistant/contexts/logging-rules/application/share-owner-directory.port.ts";
 import { ReviewInstruction } from "./tools/worklog-assistant/contexts/logging-rules/application/review-instruction.ts";
 import type { InstructionReviewAi } from "./tools/worklog-assistant/contexts/logging-rules/application/instruction-review-ai.port.ts";
 import { SqliteRuleSetRepository } from "./tools/worklog-assistant/contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
@@ -189,6 +192,7 @@ import { LogOut } from "./contexts/identity-access/application/log-out.ts";
 import { LoginThrottle, SignupThrottle } from "./contexts/identity-access/application/login-throttle.ts";
 import type { PasswordHasher } from "./contexts/identity-access/application/password-hasher.port.ts";
 import { ReadUserAccess } from "./contexts/identity-access/application/read-user-access.ts";
+import { decideRouteAccess } from "./contexts/identity-access/domain/tool-access.ts";
 import { SetUserAccess } from "./contexts/identity-access/application/set-user-access.ts";
 import { ChangeRole } from "./contexts/identity-access/application/change-role.ts";
 import { ChangeUsername } from "./contexts/identity-access/application/change-username.ts";
@@ -508,6 +512,8 @@ function wireWorklogAssistant(w: {
   cipher: SecretCipher;
   accounts: UserAccountRepository;
   sessions: SessionRepository;
+  /** (100) Quyền tool của Identity: ai đủ điều kiện làm chủ bản share (`ShareOwnerDirectory`). */
+  readAccess: Pick<ReadUserAccess, "of">;
   /** Trạm đẩy (052): tín hiệu `worklog-assistant.reminder` có đích theo người (092 D-7). */
   signals: ChangeSignals;
   /** Công tắc tự đếm ngày thiếu (092 D-3): thật luôn `true`; fake do harness. */
@@ -558,6 +564,8 @@ function wireWorklogAssistant(w: {
   // 093 (context Logging Rules, ADR-0045): bộ rule theo người (bảng logging_rule_set + logging_rule_set_version); không gọi Jira.
   // 094: nhiều bộ mỗi người, bộ đang dùng, xoá mềm (migration 0024); cùng một repository cho mọi use case.
   const ruleSets = new SqliteRuleSetRepository(w.storage);
+  // 100 (D-5): ai đủ điều kiện làm chủ bản share, tính lúc đọc từ Identity (Logging Rules không import Identity).
+  const shareOwners = shareOwnerDirectoryOf({ listAccounts, readAccess: w.readAccess });
   // 095 (ADR-0045, ADR-0046): Worklog đọc bộ rule đang dùng qua port của mình; adapter bọc `ReadRuleSetSnapshot` của Logging Rules ở đây.
   const readRuleSetSnapshot = new ReadRuleSetSnapshot({ repository: ruleSets });
   const activeRuleSet = activeRuleSetReaderOf(readRuleSetSnapshot);
@@ -593,6 +601,12 @@ function wireWorklogAssistant(w: {
     renameRuleSet: new RenameRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     activateRuleSet: new ActivateRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
     deleteRuleSet: new DeleteRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
+    getRuleSetShare: new GetRuleSetShare({ repository: ruleSets, owners: shareOwners, unitOfWork: w.unitOfWork, clock: w.clock }),
+    shareRuleSet: new ShareRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork, clock: w.clock }),
+    unshareRuleSet: new UnshareRuleSet({ repository: ruleSets, unitOfWork: w.unitOfWork }),
+    listSharedRuleSets: new ListSharedRuleSets({ repository: ruleSets, owners: shareOwners, unitOfWork: w.unitOfWork }),
+    getSharedRuleSet: new GetSharedRuleSet({ repository: ruleSets, owners: shareOwners, unitOfWork: w.unitOfWork }),
+    copySharedRuleSet: new CopySharedRuleSet({ repository: ruleSets, owners: shareOwners, unitOfWork: w.unitOfWork, clock: w.clock }),
     // 098: xem lại instruction bằng AI, không trạng thái (không đọc/ghi bộ rule); dòng log `[worklog-ai] REVIEW` chỉ mã/số.
     reviewInstruction: new ReviewInstruction({ ai: w.instructionReviewAi, log: w.log }),
     getDraftDay: new GetDraftDay({ drafts, unitOfWork: w.unitOfWork, clock: w.clock }),
@@ -631,6 +645,23 @@ function draftRuleSetOf(s: RuleSetSnapshot): DraftRuleSet {
       signals: { jiraPrefixes: [...r.signals.jiraPrefixes], repos: [...r.signals.repos], keywords: [...r.signals.keywords] },
       referencePatterns: [...r.referencePatterns],
     })),
+  };
+}
+
+/**
+ * Adapter `ShareOwnerDirectory` (100 D-5): người còn tài khoản, không bị khoá, được vào route đọc của Worklog Assistant (cùng quyết định với
+ * cổng route: admin luôn được, member cần quyền tool) → `username`. Đọc mỗi lần gọi: khoá, thu hồi quyền, đổi username có hiệu lực ngay.
+ */
+export function shareOwnerDirectoryOf(w: { listAccounts: Pick<ListAccounts, "list">; readAccess: Pick<ReadUserAccess, "of"> }): ShareOwnerDirectory {
+  return {
+    eligibleOwners: (userIds) => {
+      const wanted = new Set(userIds);
+      const eligible = w.listAccounts
+        .list()
+        .filter((a) => wanted.has(a.id) && a.lockedAt === null)
+        .filter((a) => decideRouteAccess(w.readAccess.of({ userId: a.id, role: a.role }), { tool: WORKLOG_ASSISTANT_TOOL, access: "read" }) === "allow");
+      return new Map(eligible.map((a) => [a.id, a.username]));
+    },
   };
 }
 
@@ -1138,6 +1169,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const worklogAiProvider = fakeDraftAiProvider(worklogAi);
     const worklog = wireWorklogAssistant({
       settings, jira: fakeJira, log: () => {}, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
+      readAccess: wiredIdentity.api.readAccess,
       signals: pushHub, autoRefresh: () => reminderSwitch.autoRefresh(), onRefreshed: () => reminderSwitch.recordRefresh(),
       draftAi: draftAssistantAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
       instructionReviewAi: instructionReviewAiOf({ credentials: aiSecrets.userCredentials, provider: worklogAiProvider }),
@@ -1292,6 +1324,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     // 088: cổng Jira thật (fetch, serverInfo không xác thực); địa chỉ Jira ở SettingStore.
     worklogAssistant: wireWorklogAssistant({
       settings, jira: new HttpJiraGateway(), log, storage, unitOfWork, clock, cipher: secrets.cipher, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions,
+      readAccess: wiredIdentity.api.readAccess,
       // 092 (D-3): tự đếm luôn bật; chỉ đọc Jira khi có tab hỏi mà bản đếm đã cũ.
       signals: pushHub, autoRefresh: () => true,
       // 095 (D-7): một `AnthropicApiProvider` cho mọi lượt chat; key cá nhân giải mỗi lần gọi.

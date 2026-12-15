@@ -15,6 +15,9 @@ import type { ListRuleSets } from "../contexts/logging-rules/application/list-ru
 import type { ActivateRuleSet, CreateRuleSet, DeleteRuleSet, RenameRuleSet } from "../contexts/logging-rules/application/manage-rule-sets.ts";
 import type { SaveRuleSet, SaveRuleSetCommand } from "../contexts/logging-rules/application/save-rule-set.ts";
 import type { ReviewInstruction } from "../contexts/logging-rules/application/review-instruction.ts";
+import type { GetRuleSetShare, ShareRuleSet, UnshareRuleSet } from "../contexts/logging-rules/application/share-rule-set.ts";
+import type { CopySharedRuleSet, GetSharedRuleSet, ListSharedRuleSets } from "../contexts/logging-rules/application/shared-rule-sets.ts";
+import type { RuleSetShare, SharedRuleSet, SharedRuleSetSummary } from "../contexts/logging-rules/domain/rule-set-share.ts";
 import type { RuleSetDetail, RuleSetSnapshot, RuleSetSummary } from "../contexts/logging-rules/domain/rule-set.ts";
 import { MAX_INSTRUCTION_LENGTH } from "../contexts/logging-rules/domain/instruction.ts";
 import { MAX_JIRA_PREFIX_LENGTH, MAX_LOG_TICKET_LENGTH, RULE_SET_LIMITS } from "../contexts/logging-rules/domain/project-mapping.ts";
@@ -54,6 +57,13 @@ export interface WorklogAssistantApiDeps {
   readonly renameRuleSet: RenameRuleSet;
   readonly activateRuleSet: ActivateRuleSet;
   readonly deleteRuleSet: DeleteRuleSet;
+  /** 100: share bộ của chính người gọi (xem trước, share, tắt share) và bộ người khác share (danh sách, chi tiết, copy). */
+  readonly getRuleSetShare: GetRuleSetShare;
+  readonly shareRuleSet: ShareRuleSet;
+  readonly unshareRuleSet: UnshareRuleSet;
+  readonly listSharedRuleSets: ListSharedRuleSets;
+  readonly getSharedRuleSet: GetSharedRuleSet;
+  readonly copySharedRuleSet: CopySharedRuleSet;
   /** 098: xem lại instruction bằng AI (không đọc/ghi bộ rule). */
   readonly reviewInstruction: ReviewInstruction;
   /** 095: nháp theo ngày + chat soạn nháp của chính người gọi. */
@@ -144,7 +154,11 @@ const instructionReviewBodySchema = z
 export const MAX_RAW_RULE_SET_NAME = 1000;
 const ruleSetNameBodySchema = z.object({ name: z.string().max(MAX_RAW_RULE_SET_NAME) }).strict();
 const activeRuleSetBodySchema = z.object({ ruleSetId: ruleSetIdSchema }).strict();
-/** Trần byte của thân các route thao tác bộ (094: `POST /rule-sets`, `PATCH /rule-sets/:id`, `PUT /active-rule-set`): dư cho tên thô tối đa đã escape. */
+/** 100: thân `PUT /rule-sets/:id/share`. */
+const shareBodySchema = z.object({ version: z.number().int().positive() }).strict();
+/** 100: thân `POST /shared-rule-sets/:id/copy` (tên thô như `POST /rule-sets`). */
+const copySharedBodySchema = z.object({ version: z.number().int().positive(), name: z.string().max(MAX_RAW_RULE_SET_NAME) }).strict();
+/** Trần byte của thân các route thao tác bộ (094; 100: share, copy: `POST /rule-sets`, `PATCH /rule-sets/:id`, `PUT /active-rule-set`): dư cho tên thô tối đa đã escape. */
 export const MAX_RULE_SET_OP_BODY_BYTES = 16 * 1024;
 
 /**
@@ -228,6 +242,21 @@ function ruleSetSummaryDtoOf(s: RuleSetSummary) {
 /** `RuleSetDetailDto` (094 D-6) = tóm tắt + `rows` + `instruction`. */
 function ruleSetDetailDtoOf(d: RuleSetDetail) {
   return { ...ruleSetSummaryDtoOf(d), rows: d.rows, instruction: d.instruction };
+}
+
+/** `RuleSetShareDto` (100 D-6): không `ruleSetId` (đã ở URL). */
+function ruleSetShareDtoOf(s: RuleSetShare) {
+  return { version: s.version, name: s.name, sharedAt: s.sharedAt };
+}
+
+/** `SharedRuleSetSummaryDto` (100 D-6): chỉ các khoá này (không userId, email, savedAt, bộ khác của chủ). */
+function sharedRuleSetSummaryDtoOf(s: SharedRuleSetSummary) {
+  return { id: s.id, name: s.name, ownerName: s.ownerName, version: s.version, sharedAt: s.sharedAt, projectCount: s.projectCount };
+}
+
+/** `SharedRuleSetDto` (100 D-6) = tóm tắt + `rows` + `instruction` của phiên bản ghim. Dùng cho cả `preview` của chủ. */
+function sharedRuleSetDtoOf(s: SharedRuleSet) {
+  return { ...sharedRuleSetSummaryDtoOf(s), rows: s.rows, instruction: s.instruction };
 }
 
 /** `:userId` của route admin: số nguyên dương thập phân, không số 0 đầu. */
@@ -549,6 +578,71 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     const outcome = deps.activateRuleSet.activate(actorOf(c), body.ruleSetId);
     return outcome.ok ? c.json({ ruleSets: outcome.ruleSets.map(ruleSetSummaryDtoOf) }) : c.json({ error: outcome.error }, 404);
   });
+  // ---- 100 D-6: share bộ của chính người gọi; bộ người khác share. Bộ không có / của người khác / đã xoá / chủ không đủ điều kiện → 404. ----
+  api.route("GET", `${base}/rule-sets/:id/share`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = ruleSetIdParam(c);
+    if (id === null || hasQuery(c)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.getRuleSetShare.of(actorOf(c), id);
+    if (!outcome.ok) return c.json({ error: outcome.error }, 404);
+    const { share, outdated, preview } = outcome.view;
+    return c.json({ share: share === null ? null : ruleSetShareDtoOf(share), outdated, preview: preview === null ? null : sharedRuleSetDtoOf(preview) });
+  });
+
+  api.route("PUT", `${base}/rule-sets/:id/share`, { tool, access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = ruleSetIdParam(c);
+    const body = await readOpBody(c, shareBodySchema);
+    if (id === null || body === undefined || hasQuery(c)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.shareRuleSet.share(actorOf(c), id, { version: body.version });
+    if (outcome.ok) return c.json({ changed: outcome.changed, share: ruleSetShareDtoOf(outcome.share) });
+    if (outcome.error === "not_found") return c.json({ error: outcome.error }, 404);
+    return c.json({ error: outcome.error, current: outcome.current === null ? null : { version: outcome.current.version, savedAt: outcome.current.savedAt } }, 409);
+  });
+
+  api.route("DELETE", `${base}/rule-sets/:id/share`, { tool, access: "self", bodyOptional: true }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = ruleSetIdParam(c);
+    if (id === null || hasQuery(c) || !(await emptyOrNoBody(c))) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.unshareRuleSet.unshare(actorOf(c), id);
+    return outcome.ok ? c.body(null, 204) : c.json({ error: outcome.error }, 404);
+  });
+
+  api.route("GET", `${base}/shared-rule-sets`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    if (hasQuery(c)) return c.json({ error: "invalid_input" }, 400);
+    return c.json({ sharedRuleSets: deps.listSharedRuleSets.forUser(actorOf(c)).map(sharedRuleSetSummaryDtoOf) });
+  });
+
+  api.route("GET", `${base}/shared-rule-sets/:id`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = ruleSetIdParam(c);
+    if (id === null || hasQuery(c)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.getSharedRuleSet.of(actorOf(c), id);
+    return outcome.ok ? c.json({ sharedRuleSet: sharedRuleSetDtoOf(outcome.sharedRuleSet) }) : c.json({ error: outcome.error }, 404);
+  });
+
+  api.route("POST", `${base}/shared-rule-sets/:id/copy`, { tool, access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = ruleSetIdParam(c);
+    const body = await readOpBody(c, copySharedBodySchema);
+    if (id === null || body === undefined || hasQuery(c)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.copySharedRuleSet.copy(actorOf(c), id, { version: body.version, name: body.name });
+    if (outcome.ok) return c.json({ ruleSet: ruleSetSummaryDtoOf(outcome.ruleSet) }, 201);
+    switch (outcome.error) {
+      case "invalid_name":
+        return c.json({ error: outcome.error, code: outcome.code }, 400);
+      case "not_found":
+        return c.json({ error: outcome.error }, 404);
+      case "share_changed":
+        return c.json({ error: outcome.error, current: ruleSetShareDtoOf(outcome.current) }, 409);
+      case "too_many_rule_sets":
+        return c.json({ error: outcome.error, max: outcome.max }, 409);
+      default:
+        return c.json({ error: outcome.error }, 409);
+    }
+  });
+
   // ---- 099 D-7: ví dụ sửa của chính người gọi. Bộ không có / của người khác / đã xoá, ví dụ không có / của người khác → `404 not_found`. ----
   // Query đúng một khoá `ruleSetId` một lần, số nguyên dương thập phân; khoá lạ/lặp → 400.
   api.route("GET", `${base}/edit-examples`, { tool, access: "read" }, (c: Context) => {

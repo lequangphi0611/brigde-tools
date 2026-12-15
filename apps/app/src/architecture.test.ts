@@ -563,6 +563,14 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(declared).toEqual([`${RULES}/application/instruction-review-ai.port.ts`]);
     expect(files.filter((p) => !isTest(p) && /implements\s+[^{]*\bInstructionReviewAi\b/.test(read(p)))).toEqual([]);
   });
+
+  it("L17 (100 AC-10) ShareOwnerDirectory chỉ khai báo ở application của Logging Rules; không lớp nào cài nó (adapter ở composition root); logging-rules (kể cả test) không import Identity", () => {
+    const declared = codeFiles.map(rel).filter((p) => /(^|\n)\s*(export\s+)?(interface\s+ShareOwnerDirectory\b|type\s+ShareOwnerDirectory\s*=|class\s+ShareOwnerDirectory\b)/.test(read(p)));
+    expect(declared).toEqual([`${RULES}/application/share-owner-directory.port.ts`]);
+    expect(codeFiles.map(rel).filter((p) => !isTest(p) && /implements\s+[^{]*\bShareOwnerDirectory\b/.test(read(p)))).toEqual([]);
+    expect(read("composition-root.ts")).toMatch(/function shareOwnerDirectoryOf\(/);
+    expect(edges.filter((e) => inDir(e.from, RULES) && inDir(e.to, "contexts/identity-access")).map((e) => `${e.from} → ${e.to}`)).toEqual([]);
+  });
 });
 
 describe("luật bộ chọn engine của job dịch (071)", () => {
