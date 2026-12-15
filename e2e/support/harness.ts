@@ -228,6 +228,19 @@ export type WorklogAiFailReason = "timeout" | "key_rejected" | "access_denied" |
  */
 export type WorklogAiStep = { output: unknown } | { fail: WorklogAiFailReason };
 
+/**
+ * Một ví dụ sửa gieo thẳng vào kho ví dụ (099 D-8, `POST /__test__/worklog-assistant/edit-examples`), như khi người dùng sửa nháp
+ * AI rồi log: `userText` = câu chat gốc, `aiEntry` = bản AI soạn đầu tiên, `logged` = bản đã log. Vắng cả `ruleSetId` lẫn
+ * `ruleVersion` → bộ đang dùng + phiên bản hiện hành của người đó; vắng `createdAt` (ISO UTC) → đồng hồ harness, phần tử sau +1 giây.
+ */
+export interface EditExampleSeed {
+  userText: string;
+  aiEntry: { logTicket: string | null; workRef: string | null; durationMinutes: number | null; description: string };
+  logged: { date: string; logTicket: string; workRef: string | null; durationMinutes: number; description: string };
+  ruleSetId?: number;
+  ruleVersion?: number;
+  createdAt?: string;
+}
 /** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
 function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
   if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
@@ -510,6 +523,8 @@ export class Harness {
    * 095 (D-10): `{ calls, lastModel }` của AI giả soạn nháp từ lần `reset` gần nhất: `calls` = số lần app gọi model (mọi bước, kể cả
    * bước lỗi và lần gọi khi hàng đợi rỗng); `lastModel` = `credential.model` của lần gọi cuối (`null` khi chưa gọi). Không trả
    * token hay URL. Route chưa có hoặc sai dạng → throw.
+   * 099: route có thêm khoá `lastExamples`, nhưng hàm này vẫn chỉ trả đúng hai khoá (e2e 095/098 so `toEqual` cả object); đọc
+   * `lastExamples` bằng `worklogAiLastExamples()`.
    */
   async worklogAiCalls(): Promise<{ calls: number; lastModel: string | null }> {
     const res = await this.api.get("/__test__/worklog-assistant/ai");
@@ -519,6 +534,40 @@ export class Harness {
       throw new Error("GET /__test__/worklog-assistant/ai sai dạng (harness 095 chưa có?)");
     }
     return { calls: body.calls, lastModel: body.lastModel };
+  }
+  /**
+   * 099 (D-8): khoá `lastExamples` của `GET /__test__/worklog-assistant/ai` = khoá `examples` trong JSON `content` mà app gửi cho
+   * provider AI giả ở **lần gọi gần nhất** (lượt chat soạn nháp); `null` khi chưa gọi từ lần `reset`, `content` không phải JSON object
+   * hoặc không có khoá `examples` (vd lần gọi xem lại instruction 098). Route chưa có, thiếu khoá hoặc sai kiểu → throw (không nhầm
+   * với "không có ví dụ").
+   */
+  async worklogAiLastExamples(): Promise<unknown[] | null> {
+    const res = await this.api.get("/__test__/worklog-assistant/ai");
+    pushOk(res, "GET /__test__/worklog-assistant/ai");
+    const body = (await res.json()) as { lastExamples?: unknown };
+    if (!("lastExamples" in body)) {
+      throw new Error("GET /__test__/worklog-assistant/ai chưa có trường lastExamples (harness 099 chưa có?)");
+    }
+    if (!(body.lastExamples === null || Array.isArray(body.lastExamples))) {
+      throw new Error("GET /__test__/worklog-assistant/ai: lastExamples sai kiểu (harness 099)");
+    }
+    return body.lastExamples;
+  }
+  /**
+   * 099 (D-8): gieo ví dụ sửa cho tài khoản `username` qua đúng `EditExampleRepository.add` (cùng luật cắt 50 mỗi người); trả id
+   * theo thứ tự gieo. 1–60 phần tử. Người dùng chưa có bộ đang dùng mà phần tử vắng `ruleSetId` → 409 (throw); body sai → 400
+   * (throw), không ghi gì. Không phát tín hiệu đẩy. Route chưa có → throw.
+   */
+  async seedEditExamples(username: string, examples: EditExampleSeed[]): Promise<number[]> {
+    const res = await this.api.post("/__test__/worklog-assistant/edit-examples", { data: { username, examples } });
+    if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
+      throw new Error(`POST /__test__/worklog-assistant/edit-examples failed: ${res.status()} ${await res.text()} (harness 099 chưa có?)`);
+    }
+    const { ids } = (await res.json()) as { ids?: unknown };
+    if (!Array.isArray(ids) || ids.length !== examples.length || !ids.every((id) => Number.isSafeInteger(id) && (id as number) > 0)) {
+      throw new Error("POST /__test__/worklog-assistant/edit-examples sai dạng (harness 099)");
+    }
+    return ids as number[];
   }
   /**
    * 096 (Harness 1): thêm ticket vào tập ticket của một token (`{ token, issues }`) hoặc đặt kịch bản `readIssue` cho một khoá
