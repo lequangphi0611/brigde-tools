@@ -206,12 +206,51 @@ Scenario: AC-14 Tiêu đề nhóm là heading, danh sách mang tên nhóm
 - ADR cần viết: không (quy tắc trình bày, không khó đảo ngược). ADR-0024 (lọc và tìm) không đổi.
 
 ## UI (nếu có)
-_Chờ bước design._ Ràng buộc đã biết cho designer (từ Phản biện 9 và D-7):
-- Giữ nguyên chữ và chỗ của "Issue đã tải nội dung, mới cập nhật trước." và `inbox-truncated` (khoá ở 008, 010).
-- Tiêu đề nhóm không chứa "Inbox"; là `h2`; nhãn đúng "Hôm nay" / "Hôm qua" / "dd/mm" / "dd/mm/yyyy" (050, epic); có thể thêm ngày đầy đủ cho trình đọc màn hình (vd "Hôm qua, 30/11") nếu AC-14 vẫn tìm được list theo tên (khi đó AC-14 dùng tên bắt đầu bằng nhãn).
-- Cần chốt: chữ nhóm khớp số, chữ ghi chú nhóm cuối thiếu, có sticky tiêu đề nhóm không (shell đã sticky, 049), có số đếm cạnh nhãn không, khoảng cách giữa nhóm, giờ trên dòng (D-6), trạng thái loading/busy (giữ `aria-busy` như hiện tại).
-- Để chỗ cho 111: khối "Đã ghim" là một `inbox-group` `data-kind="pinned"` đứng trên các nhóm ngày, cùng kiểu tiêu đề.
-- Tham khảo nhãn ngày đã có ở worklog 090 (`worklog-day-label`, h2 `t-title-section`) để thống nhất kiểu chữ, nhưng **không** dùng luật "hôm nay theo server" của 090.
+Canvas (GATE 2 duyệt 2026-12-15): https://claude.ai/artifact/F6zG9usYrh1QTb7hzzUTtS — 7 artboard: màn chính (Hôm nay / Hôm qua / dd/mm), theme tối, màn hẹp 390, khác năm (dd/mm/yyyy), tìm "12" (nhóm Khớp số issue), trần 100 (ghi chú nhóm cuối thiếu), rỗng.
+
+**Bố cục.** Phần trên danh sách giữ nguyên: form mở issue (admin), thanh lọc, `<p>` "Issue đã tải nội dung, mới cập nhật trước.", `inbox-truncated` khi bị cắt. Sau đó là các nhóm theo thứ tự `groupInboxRows`, mỗi nhóm là con trực tiếp của `<section aria-label="Danh sách issue">` (`.list`, flex cột, gap `--space-3`).
+- Nhóm sau cách nhóm trước thêm `margin-top: var(--space-3)` (`.group + .group`).
+- Tiêu đề nhóm: `h2` lớp `t-title-section` (như `worklog-day-label` của 090), `margin: 0`, padding `--space-2` 0 `--space-1`. Không số đếm, không sticky, không thu gọn, không viền riêng; dòng giữ viền `--border-subtle`.
+- Ghi chú nhóm cuối thiếu: `t-meta`, `--ink-muted`, padding-top `--space-2`, thụt trái `calc(8px + var(--space-3))` thẳng cột tiêu đề dòng.
+- Màn hẹp không đổi riêng cho nhóm; theme tối chỉ thay token; đang tải lại giữ `aria-busy` trên section.
+
+**DOM (mỗi nhóm):**
+```html
+<div class="group" data-testid="inbox-group" data-kind="day|number_match" data-day="YYYY-MM-DD"> <!-- data-day chỉ ở kind day -->
+  <h2 class="groupLabel t-title-section" id="inbox-group-<dayKey>|inbox-group-number-match" data-testid="inbox-group-label">Hôm qua</h2>
+  <ul class="rows" aria-labelledby="<id của h2>">…issue-row như cũ…</ul>
+  <p class="groupPartial t-meta" role="note" data-testid="inbox-group-partial">…</p> <!-- chỉ ở nhóm ngày cuối khi partial -->
+</div>
+```
+- Vỏ nhóm là `<div>` (không thêm landmark). 111 thêm `data-kind="pinned"`, id `inbox-group-pinned`, cùng kiểu tiêu đề, trên các nhóm ngày.
+- `issue-row` giữ nguyên DOM, testid, thứ tự.
+- Giờ trên dòng: nhóm ngày `<time dateTime={ghUpdatedAt} title="dd/mm/yyyy HH:mm">HH:mm</time>`; nhóm khớp số `formatTime` như cũ, không `title`. `time` dùng `font-variant-numeric: tabular-nums`.
+
+**Truy cập.** `h2` dưới `h1` "Inbox" của thanh trên; mỗi `ul` có tên truy cập là nhãn nhóm (`getByRole("list", { name: "Hôm qua" })`); tiêu đề và ghi chú không chứa "Inbox"; ghi chú `role="note"`; không thêm control nên Tab và j/k không đổi.
+
+**Testid / thuộc tính:**
+| Phần tử | testid / thuộc tính |
+|---|---|
+| Vỏ nhóm | `inbox-group`, `data-kind` (`day` \| `number_match`), `data-day` (chỉ `day`) |
+| Tiêu đề nhóm (h2) | `inbox-group-label`, `id` = `inbox-group-<dayKey>` / `inbox-group-number-match` |
+| Ghi chú nhóm cuối thiếu | `inbox-group-partial` |
+| Không đổi | `issue-row`, `inbox-truncated`, `inbox-empty`, `inbox-no-results`, `inbox-result-status`, `inbox-search-input`, `inbox-state-*` |
+
+**Copy chính xác:**
+| Chỗ | Copy |
+|---|---|
+| Nhóm ngày = hôm nay | Hôm nay |
+| Nhóm ngày = hôm qua | Hôm qua |
+| Cùng năm | dd/mm (vd "29/11") |
+| Khác năm | dd/mm/yyyy (vd "20/12/2025") |
+| ISO không hợp lệ | Không rõ ngày |
+| Nhóm khớp số | Khớp số issue |
+| Ghi chú nhóm cuối thiếu | Ngày này còn issue chưa hiện vì danh sách dừng ở 100 dòng. Dùng ô tìm để thu hẹp. |
+| Giờ dòng nhóm ngày | HH:mm (title: dd/mm/yyyy HH:mm) |
+| Giờ dòng nhóm khớp số | như `formatTime` hiện tại |
+| Giữ nguyên | "Issue đã tải nội dung, mới cập nhật trước." · "Đang hiện {n} / {total} issue. Dùng ô tìm để thu hẹp." · "Chưa có issue nào." · copy không kết quả của 010 |
+
+Token: không thêm token mới.
 
 ## Ngoài phạm vi
 - Thu gọn/mở nhóm, nhảy tới ngày, chọn ngày, lọc theo khoảng ngày.
@@ -245,3 +284,4 @@ _Chờ bước design._ Ràng buộc đã biết cho designer (từ Phản biệ
 |---|---|---|
 | 1 Phân tích | 2026-12-15 | Analyst: spec draft, 14 AC (10 e2e mới, 2 unit thuần, 2 e2e+unit; AC-13 = e2e đã khoá giữ xanh), Cần UI có, 7 câu hỏi mở có mặc định. Không đổi domain/port/migration, không ADR; read model thêm `matchedByNumber`, `nextOmittedUpdatedAt`. Không re-lock e2e đã khoá (010, 048 được phép nhưng không cần). UL, `tracking.md` cập nhật dạng draft. Phủ đủ dòng 050 cũ ("Hôm nay / Hôm qua / dd/mm", giờ máy người xem) |
 | 1 Phân tích + GATE 1 | 2026-12-15 | Analyst: 14 AC, Cần UI có, gộp 050 (user nhắc giữ 050 trong scope). Orchestrator duyệt theo quyền uỷ: mặc định 7 câu hỏi mở (nhóm "khớp số" đứng đầu; khác năm dd/mm/yyyy; dòng chỉ HH:mm; ghi chú nhóm cuối thiếu chỉ khi thật thiếu; tự đổi nhãn qua nửa đêm; ngày tương lai hiện dd/mm; có bước design). Không re-lock |
+| 2 Design + GATE 2 | 2026-12-15 | Canvas https://claude.ai/artifact/F6zG9usYrh1QTb7hzzUTtS. Orchestrator duyệt theo quyền uỷ: nhận 8 chỗ làm rõ (h2 `t-title-section`; không số đếm/sticky/thu gọn; `title` trên giờ dòng; id h2; vỏ `div`; chốt chữ ghi chú nhóm cuối và "Khớp số issue"; tabular-nums). Không đổi AC, không re-lock |

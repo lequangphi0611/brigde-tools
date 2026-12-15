@@ -53,5 +53,6 @@
   "e2e/specs/101-chat-questions.spec.ts": "a6c5163caebadeb7e1ef532be87a96ad7175e4e465c127d24358bc5db5457157",
   "e2e/specs/102-jira-cloud.spec.ts": "f97aae86e4a67235b2b61cd4bc11feb5c6b96edec4b414de9613dba844d175ed",
   "e2e/specs/103-per-user-read-state.spec.ts": "4fb20de343c163c300046cf4ca05f8f6081c0e138708c8479326bfa846251b80",
+  "e2e/specs/104-my-github-login.spec.ts": "0c27505eae326b975bcc6437c2102553a8fab018220d46ba4d679e06c645962f",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
