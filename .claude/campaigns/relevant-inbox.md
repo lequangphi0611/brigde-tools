@@ -23,6 +23,7 @@
 Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, chạy tiếp; đã hỏi 105: chờ kết quả 110 hay làm theo phương án an toàn. Session chạy campaign bắt đầu bằng `/campaign resume relevant-inbox`.
 
 ## Cần user xác nhận cuối chiến dịch
+- 112 GATE 1 dừng: bỏ modal cần sửa thêm dòng `aria-modal="true"` của e2e 027 AC-1, ngoài quyền re-lock (027 AC-7/AC-22). Đã hỏi user 2026-12-15 (đề xuất cho sửa). Trong lúc chờ làm 108
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm
 - 104: lấy mặc định 10 câu hỏi mở; khi đã khớp chuông hiện câu trung tính nêu login (chưa lọc), 105 mới đổi thành "Đang lọc theo `x`"; tra login bằng GraphQL theo mặc định 110 (chưa có kết quả GHES thật)
