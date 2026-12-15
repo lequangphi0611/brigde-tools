@@ -28,6 +28,8 @@ Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, 
 - 105 GATE 1: lấy mặc định Câu 1–12, 14 (dấu `assignedAt` riêng; Quan tâm tính lúc đọc; cột `content.mentions` + chạy bù; chỉ issue mở; tải im lặng; chỉ người đã khớp; không lọc Inbox/`/projects`; "Đánh dấu tất cả" chỉ issue liên quan; cắt ở 20 assignee; bỏ design; một story). Câu 13: cần user duyệt re-lock 104 AC-11/AC-13 (số chuông sau khi khớp)
 - 109 GATE 1: mặc định Câu 1–9 (một lý do chính theo thứ tự assign > mention > comment > quan tâm; bỏ design); câu chuông rỗng khi đã khớp gồm cả Quan tâm
 - 106 GATE 1: mặc định Câu 1–11 (ẩn nút với người chưa khớp; bản ghi tay mới nhất thắng; nút chỉ ở trang issue và panel; có design ngắn)
+- 106 GATE 2: chữ nút cố định "Quan tâm" (không đổi thành "Đang quan tâm"), bật/tắt báo bằng sao đặc/rỗng + `aria-pressed`; tooltip mới "Báo issue này trên chuông của bạn" / "Bỏ quan tâm"; canvas https://claude.ai/artifact/Xd9U4JvhvujZtZ9MGsao7H
+- 109 GATE 3: khoá e2e 109 AC-7…11
 - 112 GATE 1 dừng: bỏ modal cần sửa thêm dòng `aria-modal="true"` của e2e 027 AC-1, ngoài quyền re-lock (027 AC-7/AC-22). Đã hỏi user 2026-12-15 (đề xuất cho sửa). Trong lúc chờ làm 108
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm

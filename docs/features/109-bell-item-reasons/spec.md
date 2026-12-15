@@ -247,3 +247,4 @@ Không màn mới. Ràng buộc cho designer (nếu GATE 1 chọn có bước de
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích + GATE 1 | 2026-12-15 | Analyst: 13 AC (unit AC-1–6, e2e AC-7–11, AC-12 lock, AC-13 tay), không migration, không ADR mới (bổ sung ADR-0050 lúc đóng), bỏ design. Orchestrator duyệt theo quyền uỷ mặc định Câu 1–9; đổi câu phụ chuông rỗng khi đã khớp thành "Issue assign cho bạn, có @bạn, có comment của bạn hoặc bạn đang quan tâm sẽ hiện ở đây." (gồm Quan tâm, để 106 không phải khoá lại e2e của 109). Không re-lock |
+| 3 E2E + GATE 3 | 2026-12-15 | e2e-writer: `e2e/specs/109-bell-item-reasons.spec.ts`, 5 test AC-7…11, không thêm harness. Chưa chạy được cục bộ (không có trình duyệt), đỏ được kiểm trên CI. Orchestrator duyệt và khoá |

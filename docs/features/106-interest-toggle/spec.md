@@ -258,14 +258,38 @@ Ghi chú cho e2e-writer: khớp (mở `/` sau `setGitHubUsers`) trước khi m�
 - ADR: **không viết ADR mới**; ADR-0050 (Accepted) thêm mục "Bổ sung (106)" khi implement: bảng `issue_interest` theo người xem (không theo login), nguồn hiệu lực "mới hơn hẳn" lần Bỏ quan tâm (như 109), route `self`, ghi chú cho 111.
 
 ## UI (nếu có)
-Chờ bước design (nếu GATE 1 chọn). Ràng buộc cho designer:
-- Vị trí: thanh điều khiển dùng chung của trang issue và panel (`IssueFrameParts.controls`, cạnh `issue-mark-read`/`issue-mark-unread` và `view-mode`). Một phần tử dùng được trong cả bố cục panel hiện tại (027, modal) và panel không modal của 112 (đang draft); không phụ thuộc lớp phủ.
-- Kiểu nút bật/tắt: `aria-pressed`, tên truy cập ổn định chứa "Quan tâm"; trạng thái bật phải phân biệt được không chỉ bằng màu (icon đầy/rỗng hoặc chữ "Đang quan tâm"). Token theo `docs/architecture/design-tokens.md`, không mã màu trong component.
-- Không dùng chữ "theo dõi" (listen) và không dùng icon/hình ảnh gợi "Theo dõi lại" hay "Ghim" (111).
-- Ghi chú khi đang assign (`issue-interest-assigned`): câu khoá ở D-5; không chặn thao tác.
-- Trạng thái: đang gửi (`aria-busy`, không bấm lặp), lỗi (`issue-interest-error`, câu khoá ở D-5), không có nút khi chưa khớp hoặc trang đang tải/lỗi/không tìm thấy/chưa tải nội dung (`controls = null`).
-- Màn hẹp (< 600px, panel rộng bằng cửa sổ 027 AC-23): thanh điều khiển không tràn; nếu chật, nút có thể chỉ còn icon với tooltip + tên truy cập.
-- Testid: `issue-interest` (`data-state` `on`\|`off`), `issue-interest-assigned`, `issue-interest-error`.
+Canvas (GATE 2 duyệt 2026-12-15): https://claude.ai/artifact/Xd9U4JvhvujZtZ9MGsao7H. 9 artboard: trang issue off, trang issue on kèm assign, bốn cận cảnh thanh điều khiển (off, on có focus và tooltip, đang gửi, lỗi), panel 1280, panel hẹp 390, theme tối.
+
+**Nút Quan tâm (`InterestControl.tsx` + `InterestControl.module.css` trong `features/issue-reader`)**
+- Chỉ render khi `interest ≠ null`. Nằm **đầu** `controls` của `IssueReader`, trước `MarkReadControl` và `ViewModeSwitch`.
+- Thứ tự DOM của controls: `issue-interest-error`? → `issue-interest` → `issue-mark-error`? → `issue-mark-read`/`issue-mark-unread` → `view-mode`. Trang đầy đủ: controls nằm trong `TopbarActions`. Panel: controls trước vạch ngăn, rồi "Mở trang đầy đủ" và "Đóng". Thứ tự Tab theo DOM.
+- `<button type="button">` có chữ, cao `--control-h`: icon sao 16px + chữ **cố định "Quan tâm"** (`t-ui`). `data-testid="issue-interest"`, `data-state="on|off"`, `aria-pressed` = `interest.on`. Tên truy cập lấy từ chữ trong nút (không `aria-label`), luôn là "Quan tâm".
+- **off**: nền trong suốt, viền 1px `--border-strong`, chữ `--ink`, sao rỗng `--ink-muted`; hover nền `--surface-2`.
+- **on**: nền `--ai-soft`, viền `--ai`, chữ `--ai`, sao **đặc** (`fill: currentColor`). Khác nhau cả ở hình, không chỉ màu.
+- Selector theo thuộc tính `[aria-pressed="true"]`, `[aria-busy="true"]`. Focus dùng `:focus-visible` chung của `base.css`.
+- Bọc `Tooltip` `side="right"`: off "Báo issue này trên chuông của bạn", on "Bỏ quan tâm". Tooltip không thay tên truy cập.
+- Icon mới `IconStar` trong `shared/ui/Icons.tsx` (nét 1.5px, viewBox 16, `aria-hidden`; phần tô do CSS nơi dùng).
+- Bấm: off gửi `PUT {interested: true}`, on gửi `{interested: false}`.
+- Đang gửi: `aria-busy="true"` + `aria-disabled="true"`, mờ 0.6, con trỏ `progress`; bấm lặp bị bỏ qua bằng cờ đồng bộ; **không** đặt `disabled` (giữ focus). `data-state`/`aria-pressed` giữ giá trị server tới khi có response (không cập nhật trước). Xong thì đổi tại chỗ, cùng phần tử, không mất focus.
+- Màn hẹp (`@media (max-width: 599px)`): ô vuông 32px chỉ icon; chữ ẩn kiểu `sr-only` (không `display: none`) nên tên truy cập không đổi; tooltip vẫn hiện; thanh dùng `flex-wrap` sẵn có.
+- Lỗi và trạng thái đang gửi gắn theo `issueId`: đổi issue (j/k trong panel) thì không còn lỗi của issue cũ (`key={issueId}` hoặc `reset()` mutation).
+
+**Ghi chú đang assign**: khi `interest.reasons` có `"assigned"` (cả on và off), `<p id="issue-interest-assigned" data-testid="issue-interest-assigned" class="t-meta">` trong đầu trang (`headMain`) **ngay dưới dòng meta**; icon người 14px `--ai`, câu `--ink-muted`. Nút có `aria-describedby="issue-interest-assigned"` khi ghi chú hiện. Dùng chung trang đầy đủ và panel, không chặn thao tác.
+
+**Lỗi**: `<span role="status" data-testid="issue-interest-error" class="t-meta">` màu `--status-failed`, ngay trước nút trong controls (cùng mẫu `issue-mark-error`). Hiện khi lần gửi cuối lỗi và không còn đang gửi; mất khi gửi lại hoặc đổi issue. `data-state` giữ theo server.
+
+**Không render gì** (DOM như trước 106) khi `interest = null` (chưa khớp, issue chỉ có mốc) hoặc `controls = null`.
+
+| Chỗ | Copy |
+|---|---|
+| Chữ trên nút (mọi trạng thái), tên truy cập | Quan tâm |
+| Tooltip khi off | Báo issue này trên chuông của bạn |
+| Tooltip khi on | Bỏ quan tâm |
+| Ghi chú assign (`issue-interest-assigned`) | Issue đang assign cho bạn nên vẫn được báo trên chuông. |
+| Lỗi (`issue-interest-error`) | Không đổi được Quan tâm, hãy thử lại. |
+| `/account` câu giới thiệu 2 (D-5) | Khi đã khớp, chuông chỉ báo issue liên quan tới bạn: đang assign cho bạn, có @bạn, bạn đã comment, hoặc bạn bấm Quan tâm. |
+
+Không có chữ "theo dõi". Không testid mới ngoài `issue-interest`, `issue-interest-assigned`, `issue-interest-error`. Icon sao để riêng cho Quan tâm; Ghim (111) dùng icon ghim, không dùng sao.
 
 ## Ngoài phạm vi
 - Lý do trên mục chuông, kể cả "bạn đang quan tâm" (109); lý do trên trang issue.
@@ -283,7 +307,7 @@ Chờ bước design (nếu GATE 1 chọn). Ràng buộc cho designer:
 5. [ ] Bằng nhau (nguồn tự bật cùng thời điểm với Bỏ quan tâm) thì bản ghi tay thắng? **Mặc định: có** (so "sau hẳn"). Lý do: thao tác của người dùng là ý định rõ nhất; ca này gần như không xảy ra ngoài test.
 6. [ ] Route nhận bản ghi của người chưa khớp và issue chỉ có mốc (UI 106 không gửi)? **Mặc định: có.** Lý do: bản ghi theo người, không cần login; 111 (Ghim tự bật Quan tâm) dùng lại; chặn thêm mã lỗi không giúp ai.
 7. [ ] Chỉ có nút trên trang issue và panel (không trên dòng Inbox)? **Mặc định: có.** Lý do: epic dòng 106 "trên trang issue và panel"; dòng Inbox đã có nút đánh dấu đọc, thêm nút làm dòng chật (107/111 có thể xem lại).
-8. [ ] Copy: "Quan tâm" / "Đang quan tâm", tooltip "Bỏ quan tâm"; ghi chú và lỗi như D-5? **Mặc định: có**, designer chỉnh chữ của nút; câu ghi chú và câu lỗi khoá ở e2e.
+8. [x] (GATE 2: chữ cố định "Quan tâm", trạng thái báo bằng sao đặc + aria-pressed, theo WCAG 2.5.3) Copy: "Quan tâm" / "Đang quan tâm", tooltip "Bỏ quan tâm"; ghi chú và lỗi như D-5? **Mặc định: có**, designer chỉnh chữ của nút; câu ghi chú và câu lỗi khoá ở e2e.
 9. [ ] Có bước Design Artifact? **Mặc định: có, ngắn** (một nút bật/tắt mới trên thanh điều khiển dùng chung, cần chọn icon/chữ không lẫn với "Theo dõi lại", "Ghim" và nút đọc; ghi chú assign; vừa thanh khi panel hẹp). Nếu orchestrator muốn bỏ: dùng `IconButton` như `MarkReadControl` với icon "sao" đầy/rỗng, ghi chú assign là tooltip + `aria-describedby`, copy D-5.
 10. [ ] Bật Quan tâm không làm issue chưa đọc (chỉ có tác dụng với bản dịch/assign sau đó hoặc khi issue đang chưa đọc)? **Mặc định: có.** Lý do: epic không yêu cầu; read state là của 103/105; tránh chuông nhảy khi người dùng đang đọc issue.
 11. [ ] Câu phụ chuông rỗng khi đã khớp của 109 (`emptyHint` "Issue assign cho bạn, có @bạn hoặc có comment của bạn sẽ hiện ở đây.") thiếu Quan tâm tay sau 106: 106 **không** đổi câu này? **Mặc định: không đổi ở 106.** Lý do: spec 109 dự định khoá câu này bằng e2e; đổi ở 106 là re-lock e2e của 109, **ngoài** danh sách re-lock được uỷ. Đề nghị orchestrator báo analyst/GATE 1 của 109 viết sẵn câu có Quan tâm (vd. "Issue assign cho bạn, có @bạn, có comment của bạn hoặc bạn quan tâm sẽ hiện ở đây.") trước khi 109 khoá e2e; nếu không kịp thì câu thiếu là chấp nhận được tới replan.
@@ -304,3 +328,4 @@ Chờ bước design (nếu GATE 1 chọn). Ràng buộc cho designer:
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích + GATE 1 | 2026-12-15 | Analyst: 19 AC, migration 0033 (`issue_interest`), không ADR mới (bổ sung ADR-0050 lúc đóng), không re-lock. Orchestrator duyệt theo quyền uỷ mặc định Câu 1–11; Câu 11: câu phụ chuông rỗng của 109 đã gồm Quan tâm nên 106 không đổi. Có bước design ngắn |
+| 2 Design + GATE 2 | 2026-12-15 | Designer: canvas 9 artboard. Orchestrator duyệt: chữ nút cố định "Quan tâm" (không "Đang quan tâm", Câu 8), icon sao, tooltip "Báo issue này trên chuông của bạn"/"Bỏ quan tâm", ghi chú assign là dòng dưới meta, đang gửi dùng aria-disabled thay disabled |
