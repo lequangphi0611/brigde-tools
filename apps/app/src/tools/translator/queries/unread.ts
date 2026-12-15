@@ -4,6 +4,7 @@ import { unreadAt } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
+import type { ViewerId } from "../../../shared/viewer.ts";
 
 /** Số mục tối đa trong dropdown chuông. */
 export const UNREAD_ITEMS_LIMIT = 20;
@@ -36,12 +37,14 @@ export class UnreadQuery {
     private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork; clock: Clock },
   ) {}
 
-  get(limit = UNREAD_ITEMS_LIMIT): UnreadView {
+  /** Chuông của `viewer` (103: read state theo người xem). Lọc theo phạm vi project là bước 5 của 103 (route còn `adminOnly`). */
+  get(input: { viewer: ViewerId }, limit = UNREAD_ITEMS_LIMIT): UnreadView {
     const { tracking, jobs, unitOfWork, clock } = this.deps;
     return unitOfWork.run(() => {
       const asOf = clock.now().toISOString();
-      const count = tracking.countUnread();
-      const unread = tracking.listUnread(limit);
+      const all = tracking.listUnread(input.viewer);
+      const count = all.length;
+      const unread = all.slice(0, Math.max(0, limit));
       const titles = new Map(
         tracking
           .listTitles(unread.map((u) => u.issue.id))

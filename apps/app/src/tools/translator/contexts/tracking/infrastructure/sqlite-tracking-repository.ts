@@ -4,7 +4,7 @@ import type { TrackingRepository } from "../application/tracking-repository.port
 import type { Content, ContentKind } from "../domain/content.ts";
 import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
-import { markRead, unreadAt, type IssueReadState } from "../domain/read-state.ts";
+import { isUnread, NO_READ_MARK, readStateFor, unreadAt, type IssueReadState, type ReadMark } from "../domain/read-state.ts";
 
 interface ProjectRow {
   id: string;
@@ -48,13 +48,19 @@ interface IssueCardRow {
 
 const toCard = (r: IssueCardRow): IssueCard => ({ issueId: r.issue_id, repo: r.repo, number: r.number, url: r.url, title: r.title, ghUpdatedAt: r.gh_updated_at });
 
+/** Hàng `issue` ghép dấu đọc của một người xem (103); cột dấu đặt tên riêng để không trùng `issue.unread_since` (không dùng nữa). */
 interface ReadStateRow {
   id: string;
-  unread_since: string | null;
   last_translated_at: string | null;
+  mark_read_up_to: string | null;
+  mark_unread_since: string | null;
 }
 
-const toReadState = (r: ReadStateRow): IssueReadState => ({ unreadSince: r.unread_since, lastTranslatedAt: r.last_translated_at });
+const markOf = (r: Pick<ReadStateRow, "mark_read_up_to" | "mark_unread_since">): ReadMark => ({ readUpTo: r.mark_read_up_to, unreadSince: r.mark_unread_since });
+
+/** Cột read state theo người xem: `issue i` LEFT JOIN `issue_read_mark m` của người xem (tham số đầu tiên). */
+const READ_STATE_JOIN = "LEFT JOIN issue_read_mark m ON m.issue_id = i.id AND m.viewer_id = ?";
+const READ_STATE_COLUMNS = "i.id AS id, i.last_translated_at AS last_translated_at, m.read_up_to AS mark_read_up_to, m.unread_since AS mark_unread_since";
 
 interface ContentRow {
   id: string;
@@ -406,63 +412,82 @@ export class SqliteTrackingRepository implements TrackingRepository {
     return best;
   }
 
-  getReadState(issueId: string): IssueReadState | undefined {
-    const row = this.db.raw.prepare("SELECT id, unread_since, last_translated_at FROM issue WHERE id = ?").get(issueId) as ReadStateRow | undefined;
-    return row && toReadState(row);
+  getLastTranslatedAt(issueId: string): string | null | undefined {
+    const row = this.db.raw.prepare("SELECT last_translated_at FROM issue WHERE id = ?").get(issueId) as { last_translated_at: string | null } | undefined;
+    return row?.last_translated_at;
   }
 
-  listReadStates(issueIds: readonly string[]): Map<string, IssueReadState> {
-    if (issueIds.length === 0) return new Map();
-    const marks = issueIds.map(() => "?").join(", ");
-    const rows = this.db.raw
-      .prepare(`SELECT id, unread_since, last_translated_at FROM issue WHERE id IN (${marks})`)
-      .all(...issueIds) as unknown as ReadStateRow[];
-    return new Map(rows.map((r) => [r.id, toReadState(r)] as const));
+  setLastTranslatedAt(issueId: string, at: string): void {
+    this.db.raw.prepare("UPDATE issue SET last_translated_at = ? WHERE id = ?").run(at, issueId);
   }
 
-  updateReadState(issueId: string, state: IssueReadState): void {
+  getReadStart(viewer: ViewerId): string | null {
+    const row = this.db.raw.prepare("SELECT started_at FROM viewer_read_start WHERE viewer_id = ?").get(viewer) as { started_at: string | null } | undefined;
+    return row?.started_at ?? null;
+  }
+
+  startReadIfAbsent(viewer: ViewerId, startedAt: string): boolean {
+    const result = this.db.raw.prepare("INSERT INTO viewer_read_start (viewer_id, started_at) VALUES (?, ?) ON CONFLICT (viewer_id) DO NOTHING").run(viewer, startedAt);
+    return Number(result.changes) > 0;
+  }
+
+  getReadMark(viewer: ViewerId, issueId: string): ReadMark {
+    const row = this.db.raw
+      .prepare("SELECT read_up_to AS mark_read_up_to, unread_since AS mark_unread_since FROM issue_read_mark WHERE viewer_id = ? AND issue_id = ?")
+      .get(viewer, issueId) as Pick<ReadStateRow, "mark_read_up_to" | "mark_unread_since"> | undefined;
+    return row ? markOf(row) : NO_READ_MARK;
+  }
+
+  saveReadMark(viewer: ViewerId, issueId: string, mark: ReadMark): void {
     this.db.raw
-      .prepare("UPDATE issue SET unread_since = ?, last_translated_at = ? WHERE id = ?")
-      .run(state.unreadSince, state.lastTranslatedAt, issueId);
+      .prepare(
+        `INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since) VALUES (?, ?, ?, ?)
+         ON CONFLICT (viewer_id, issue_id) DO UPDATE SET read_up_to = excluded.read_up_to, unread_since = excluded.unread_since`,
+      )
+      .run(viewer, issueId, mark.readUpTo, mark.unreadSince);
   }
 
-  listUnread(limit: number): Array<{ issue: StoredIssue; readState: IssueReadState }> {
-    const rows = this.db.raw.prepare("SELECT * FROM issue WHERE unread_since IS NOT NULL ORDER BY id").all() as unknown as Array<IssueRow & ReadStateRow>;
-    const at = (s: IssueReadState): number => Date.parse(unreadAt(s) ?? "") || 0;
-    return rows
-      .map((r) => ({ issue: toIssue(r), readState: toReadState(r) }))
-      .sort((a, b) => at(b.readState) - at(a.readState) || (a.issue.id < b.issue.id ? -1 : a.issue.id > b.issue.id ? 1 : 0))
-      .slice(0, Math.max(0, limit));
+  getReadState(viewer: ViewerId, issueId: string): IssueReadState | undefined {
+    const row = this.db.raw.prepare(`SELECT ${READ_STATE_COLUMNS} FROM issue i ${READ_STATE_JOIN} WHERE i.id = ?`).get(viewer, issueId) as ReadStateRow | undefined;
+    return row && readStateFor({ lastTranslatedAt: row.last_translated_at }, markOf(row), this.getReadStart(viewer));
   }
 
-  countUnread(): number {
-    const row = this.db.raw.prepare("SELECT COUNT(*) AS n FROM issue WHERE unread_since IS NOT NULL").get() as { n: number };
-    return row.n;
+  listReadStates(viewer: ViewerId, issueIds: readonly string[]): Map<string, IssueReadState> {
+    const out = new Map<string, IssueReadState>();
+    if (issueIds.length === 0) return out;
+    const startedAt = this.getReadStart(viewer);
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT ${READ_STATE_COLUMNS} FROM issue i ${READ_STATE_JOIN} WHERE i.id IN (${marks})`)
+        .all(viewer, ...chunk) as unknown as ReadStateRow[];
+      for (const r of rows) out.set(r.id, readStateFor({ lastTranslatedAt: r.last_translated_at }, markOf(r), startedAt));
+    }
+    return out;
   }
 
-  countUnreadByProject(): Map<string, number> {
+  listUnread(viewer: ViewerId): Array<{ issue: StoredIssue; readState: IssueReadState }> {
+    const startedAt = this.getReadStart(viewer);
+    // Ứng viên: issue đã có bản dịch hoặc có dấu chưa đọc của người xem; chưa đọc tính bằng `readStateFor` (một nơi giữ quy tắc).
     const rows = this.db.raw
       .prepare(
-        `SELECT pi.project_id AS project_id, COUNT(*) AS n FROM project_issue pi
-         JOIN issue i ON i.id = pi.issue_id
-         WHERE pi.on_board = 1 AND i.unread_since IS NOT NULL
-         GROUP BY pi.project_id`,
+        `SELECT i.*, m.read_up_to AS mark_read_up_to, m.unread_since AS mark_unread_since FROM issue i ${READ_STATE_JOIN}
+         WHERE i.last_translated_at IS NOT NULL OR m.unread_since IS NOT NULL ORDER BY i.id`,
       )
-      .all() as unknown as Array<{ project_id: string; n: number }>;
-    return new Map(rows.map((r) => [r.project_id, r.n] as const));
+      .all(viewer) as unknown as Array<IssueRow & ReadStateRow>;
+    const at = (s: IssueReadState): number => Date.parse(unreadAt(s) ?? "") || 0;
+    return rows
+      .map((r) => ({ issue: toIssue(r), readState: readStateFor({ lastTranslatedAt: r.last_translated_at }, markOf(r), startedAt) }))
+      .filter((u) => isUnread(u.readState))
+      .sort((a, b) => at(b.readState) - at(a.readState) || (a.issue.id < b.issue.id ? -1 : a.issue.id > b.issue.id ? 1 : 0));
   }
 
-  markAllRead(upTo: string): number {
-    const rows = this.db.raw
-      .prepare("SELECT id, unread_since, last_translated_at FROM issue WHERE unread_since IS NOT NULL")
-      .all() as unknown as ReadStateRow[];
-    let marked = 0;
-    for (const r of rows) {
-      const result = markRead(toReadState(r), upTo);
-      if (!result.changed) continue;
-      this.updateReadState(r.id, result.state);
-      marked++;
-    }
-    return marked;
+  countUnreadByProject(viewer: ViewerId): Map<string, number> {
+    const unread = new Set(this.listUnread(viewer).map((u) => u.issue.id));
+    const out = new Map<string, number>();
+    if (unread.size === 0) return out;
+    const rows = this.db.raw.prepare("SELECT project_id, issue_id FROM project_issue WHERE on_board = 1").all() as unknown as Array<{ project_id: string; issue_id: string }>;
+    for (const r of rows) if (unread.has(r.issue_id)) out.set(r.project_id, (out.get(r.project_id) ?? 0) + 1);
+    return out;
   }
 }

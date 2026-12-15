@@ -6,10 +6,8 @@ import {
   lastTranslatedAtOnReady,
   markRead,
   markReadFor,
-  markUnread,
   markUnreadFor,
   NO_READ_MARK,
-  onTranslationReady,
   READ_STATE_READ,
   readStateFor,
   unreadAt,
@@ -22,18 +20,10 @@ const ready = (reasons: Array<"new_issue" | "new_comment" | "edited" | "requeste
   occurredAt: at,
 });
 
-describe("onTranslationReady (AC-A17)", () => {
-  it("đã đọc -> chưa đọc, lần hai giữ unreadSince và đổi lastTranslatedAt", () => {
-    const s1 = onTranslationReady(READ_STATE_READ, ready(["edited"], T1));
-    expect(s1).toEqual({ unreadSince: T1, lastTranslatedAt: T1 });
-    expect(onTranslationReady(s1, ready(["new_comment"], T2))).toEqual({ unreadSince: T1, lastTranslatedAt: T2 });
-  });
+describe("countsAsNewTranslation (AC-A17)", () => {
   it("mọi reason hiện có đều tính, kể cả requested", () => {
     for (const r of ["new_issue", "new_comment", "edited", "requested"] as const) expect(countsAsNewTranslation(r)).toBe(true);
-    expect(isUnread(onTranslationReady(READ_STATE_READ, ready(["requested"], T1)))).toBe(true);
-  });
-  it("event không có mục nào thì giữ nguyên", () => {
-    expect(onTranslationReady(READ_STATE_READ, ready([], T1))).toBe(READ_STATE_READ);
+    expect(isUnread(readStateFor({ lastTranslatedAt: lastTranslatedAtOnReady(null, ready(["requested"], T1)) }, NO_READ_MARK, null))).toBe(true);
   });
 });
 
@@ -57,13 +47,6 @@ describe("markRead (AC-A12)", () => {
   it("so bằng thời điểm, không so chuỗi", () => {
     const s = { unreadSince: T1, lastTranslatedAt: "2026-12-01T10:00:00+07:00" }; // = 03:00Z
     expect(markRead(s, T1).changed).toBe(true);
-  });
-});
-
-describe("markUnread", () => {
-  it("đặt unreadSince = now nếu chưa có, giữ cái cũ nếu đã có", () => {
-    expect(markUnread(READ_STATE_READ, T2)).toEqual({ unreadSince: T2, lastTranslatedAt: null });
-    expect(markUnread({ unreadSince: T1, lastTranslatedAt: T1 }, T2).unreadSince).toBe(T1);
   });
 });
 

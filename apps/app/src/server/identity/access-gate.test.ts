@@ -296,7 +296,7 @@ describe("031 AC-7 member đọc theo phạm vi", () => {
     const u = deps.queries.unread;
     const o = deps.queries.onboarding;
     const orig = { u: u.get, o: o.get };
-    u.get = () => (calls.push("unread"), orig.u.call(u));
+    u.get = (input) => (calls.push("unread"), orig.u.call(u, input));
     o.get = () => (calls.push("onboarding"), orig.o.call(o));
     try {
       for (const p of ["/api/unread", "/api/onboarding"]) {
@@ -335,7 +335,7 @@ describe("031 AC-7 member đọc theo phạm vi", () => {
     for (const [id, board] of [["I_A", "org:fake/1"], ["I_Y", "org:fake/2"]] as const) {
       tracking.saveIssue({ id, projectId: board, ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 1, url: `https://h/${id}`, assignees: [] });
       tracking.saveProjectIssue({ projectId: board, issueId: id, closed: false, onBoard: true });
-      tracking.updateReadState(id, { unreadSince: T, lastTranslatedAt: T });
+      tracking.setLastTranslatedAt(id, T);
     }
     setAccess.set(ids.MT, [{ tool: "translator", projects: ["org:fake/2"] }]);
 

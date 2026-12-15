@@ -124,7 +124,7 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
   });
   api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, (c) => {
     const id = c.req.param("id");
-    const view = id === undefined ? undefined : deps.queries.issuePage.get(id, projectScopeOf(c));
+    const view = id === undefined ? undefined : deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c));
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
   api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "write" }, (c) => {
@@ -133,21 +133,21 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
   });
   // Đã đọc / chưa đọc + chuông (006b). GET không đổi dữ liệu; đánh dấu là POST riêng.
-  api.route("GET", "/api/unread", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.unread.get()));
+  api.route("GET", "/api/unread", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.unread.get({ viewer: viewerOf(c) })));
   api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, async (c) => {
     const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = deps.readState.markRead.run(c.req.param("id") ?? "", body.data.upTo);
+    const result = deps.readState.markRead.run(viewerOf(c), c.req.param("id") ?? "", body.data.upTo, projectScopeOf(c));
     return result.kind === "ok" ? c.json({ unread: result.unread }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
   });
   api.route("POST", "/api/issues/:id/unread", { tool: "translator", access: "write" }, (c) => {
-    const result = deps.readState.markUnread.run(c.req.param("id") ?? "");
+    const result = deps.readState.markUnread.run(viewerOf(c), c.req.param("id") ?? "", projectScopeOf(c));
     return result.kind === "ok" ? c.json({ unread: true }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
   });
   api.route("POST", "/api/unread/mark-all-read", { tool: "translator", access: "write" }, async (c) => {
     const body = markAllReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    return c.json(deps.readState.markAllRead.run(body.data.upTo));
+    return c.json(deps.readState.markAllRead.run(viewerOf(c), body.data.upTo, projectScopeOf(c)));
   });
   // Theo dõi lại issue đã huỷ dịch (006b). Không event, không dịch bù.
   api.route("POST", "/api/issues/:id/relisten", { tool: "translator", access: "write" }, (c) => {

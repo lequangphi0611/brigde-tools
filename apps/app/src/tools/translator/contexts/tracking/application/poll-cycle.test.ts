@@ -610,13 +610,15 @@ describe("023 AC-3 chu kỳ poll ghi thẻ issue", () => {
 
   it("read state không đổi trước/sau khi ghi thẻ", async () => {
     await withContent(issue("A", "10:00", { number: 12 }), [{ issue: issue("E", "08:00", { number: 5 }) }]);
-    env.repo.updateReadState("A", { unreadSince: t("10:05"), lastTranslatedAt: t("10:04") });
+    env.repo.setLastTranslatedAt("A", t("10:04"));
+    env.repo.saveReadMark("user:1", "A", { readUpTo: null, unreadSince: t("10:05") });
     const ids = ["A", "E"];
-    const before = env.repo.listReadStates(ids);
+    const before = env.repo.listReadStates("user:1", ids);
     env.board([{ issue: issue("A", "10:00", { number: 12, title: "A mới" }) }, { issue: issue("E", "08:00", { number: 5, title: "E mới" }) }]);
     expect((await env.run()).status).toBe("OK");
     expect(env.repo.listIssueCards(ids).get("E")?.title).toBe("E mới");
-    expect(env.repo.listReadStates(ids)).toEqual(before);
+    expect(env.repo.listReadStates("user:1", ids)).toEqual(before);
+    expect(env.repo.getReadMark("user:1", "A")).toEqual({ readUpTo: null, unreadSince: t("10:05") });
   });
 
   it("hai project cùng thấy một issue: một thẻ, chạy lại không ghi", async () => {

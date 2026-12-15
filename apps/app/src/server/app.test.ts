@@ -558,7 +558,7 @@ describe("006b AC-A16 API đã đọc / chưa đọc", () => {
       await app.request("/api/issues");
       await app.request("/api/issues/I_A");
     }
-    expect(deps.queries.unread.get().count).toBe(1);
+    expect(deps.queries.unread.get({ viewer: "user:1" }).count).toBe(1); // admin mặc định fake-user
   });
 
   it("read: 404 issue_not_found, 409 issue_not_loaded, 400 invalid_input, 415 thiếu Content-Type", async () => {

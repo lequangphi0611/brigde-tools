@@ -114,7 +114,7 @@ export class IssueListQuery {
         titles = titleOf(shown.map((i) => i.id));
         translations = translationsOf(titles);
       }
-      const readStates = tracking.listReadStates(shown.map((i) => i.id));
+      const readStates = tracking.listReadStates(input.viewer, shown.map((i) => i.id));
       const issues = shown.map((i): IssueListRow => {
         const title = titles.get(i.id);
         const translation = title ? translations.get(title.id) : undefined;

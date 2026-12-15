@@ -10,6 +10,7 @@ import { IssuePageQuery } from "./issue-page.ts";
 import { UnreadQuery } from "./unread.ts";
 
 const T = "2026-12-01T03:00:00.000Z";
+const V = "user:1";
 const at = (min: number) => new Date(Date.parse(T) + min * 60_000).toISOString();
 const issue = (id: string, over = {}) => ({
   id, projectId: "p", ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 12, url: `https://ghes.example/${id}`, assignees: [], ...over,
@@ -38,17 +39,17 @@ beforeEach(() => {
 
 describe("UnreadQuery (006b)", () => {
   it("rỗng: count 0, items [], asOf = giờ Clock", () => {
-    expect(unread.get()).toEqual({ count: 0, items: [], asOf: "2026-12-01T09:00:00.000Z" });
+    expect(unread.get({ viewer: V })).toEqual({ count: 0, items: [], asOf: "2026-12-01T09:00:00.000Z" });
   });
 
   it("count đủ, items giới hạn theo limit, mới nhất trước, có tên project; chưa dịch thì titleTranslation null", () => {
     for (const [i, id] of ["A", "B", "C"].entries()) {
       tracking.saveIssue(issue(id));
       tracking.upsertContents(id, [title(id, `title ${id}`)]);
-      tracking.updateReadState(id, { unreadSince: at(i), lastTranslatedAt: at(i) });
+      tracking.setLastTranslatedAt(id, at(i));
     }
     tracking.saveIssue(issue("R")); // đã đọc: không hiện
-    const view = unread.get(2);
+    const view = unread.get({ viewer: V }, 2);
     expect(view.count).toBe(3);
     expect(view.items.map((i) => i.id)).toEqual(["C", "B"]);
     expect(view.items[0]).toEqual({
@@ -58,16 +59,17 @@ describe("UnreadQuery (006b)", () => {
 
   it("at = unreadSince khi đánh dấu chưa đọc tay (chưa từng có bản dịch mới)", () => {
     tracking.saveIssue(issue("A"));
-    tracking.updateReadState("A", { unreadSince: at(5), lastTranslatedAt: null });
-    expect(unread.get().items[0]?.at).toBe(at(5));
+    tracking.saveReadMark(V, "A", { readUpTo: null, unreadSince: at(5) });
+    expect(unread.get({ viewer: V }).items[0]?.at).toBe(at(5));
   });
 
   it("không đổi read state khi gọi nhiều lần", () => {
     tracking.saveIssue(issue("A"));
-    tracking.updateReadState("A", { unreadSince: T, lastTranslatedAt: T });
-    unread.get();
-    unread.get();
-    expect(tracking.countUnread()).toBe(1);
+    tracking.setLastTranslatedAt("A", T);
+    unread.get({ viewer: V });
+    unread.get({ viewer: V });
+    expect(tracking.listUnread(V)).toHaveLength(1);
+    expect(tracking.getReadMark(V, "A")).toEqual({ readUpTo: null, unreadSince: null });
   });
 });
 
@@ -76,10 +78,10 @@ describe("IssueListQuery / IssuePageQuery mở rộng read state (006b)", () => 
     tracking.saveIssue(issue("A"));
     tracking.saveIssue(issue("B", { ghUpdatedAt: at(-10) }));
     for (const id of ["A", "B"]) tracking.saveProjectIssue({ projectId: "p", issueId: id, closed: false, onBoard: true });
-    tracking.updateReadState("A", { unreadSince: at(1), lastTranslatedAt: at(1) });
-    const rows = list.list({ viewer: "local", scope: { kind: "all" } }).issues;
+    tracking.setLastTranslatedAt("A", at(1));
+    const rows = list.list({ viewer: V, scope: { kind: "all" } }).issues;
     expect(rows.map((r) => [r.id, r.unread, r.lastTranslatedAt])).toEqual([["A", true, at(1)], ["B", false, null]]);
-    expect(page.get("A", { kind: "all" })?.read).toEqual({ unread: true, lastTranslatedAt: at(1) });
-    expect(page.get("B", { kind: "all" })?.read).toEqual({ unread: false, lastTranslatedAt: null });
+    expect(page.get("A", { kind: "all" }, V)?.read).toEqual({ unread: true, lastTranslatedAt: at(1) });
+    expect(page.get("B", { kind: "all" }, V)?.read).toEqual({ unread: false, lastTranslatedAt: null });
   });
 });

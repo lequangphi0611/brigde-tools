@@ -28,7 +28,7 @@ export class ViewingProjectQuery {
     const { tracking, unitOfWork } = this.deps;
     return unitOfWork.run((): ViewingProjectView => {
       const active = viewableProjects(tracking.listProjects(), input.scope);
-      const unread = seesReadState(input.scope) ? tracking.countUnreadByProject() : new Map<string, number>();
+      const unread = seesReadState(input.scope) ? tracking.countUnreadByProject(input.viewer) : new Map<string, number>();
       const selected = resolveViewingProject(tracking.getViewingProject(input.viewer), active);
       const withUnread = (p: TrackedProject): ViewingProjectInfo => ({ ...projectInfo(p), unreadCount: unread.get(p.id) ?? 0 });
       return { project: selected ? withUnread(selected) : null, projects: active.map(withUnread) };

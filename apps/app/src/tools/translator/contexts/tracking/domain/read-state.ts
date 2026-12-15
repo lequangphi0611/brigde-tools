@@ -1,8 +1,8 @@
 import type { JobItemReason } from "../../../shared/events/translation-events.ts";
 
 /**
- * Trạng thái đã đọc / chưa đọc của một `Issue` (006b, tracking.md). Thuần: thời gian nhận qua tham số.
- * `unread ⇔ unreadSince !== null`. Issue có sẵn trước migration 0008 là đã đọc (cả hai trường null).
+ * Trạng thái đã đọc / chưa đọc của một issue **với một người xem** (006b; 103: tính bằng `readStateFor`, ADR-0048).
+ * Thuần: thời gian nhận qua tham số. `unread ⇔ unreadSince !== null`.
  */
 export interface IssueReadState {
   readonly unreadSince: string | null;
@@ -19,15 +19,6 @@ export function countsAsNewTranslation(reason: JobItemReason): boolean {
   return reason === "new_issue" || reason === "new_comment" || reason === "edited" || reason === "requested";
 }
 
-/** Bản dịch mới: đặt `lastTranslatedAt`, giữ `unreadSince` cũ nếu đã chưa đọc. */
-export function onTranslationReady(
-  state: IssueReadState,
-  event: { readonly contents: ReadonlyArray<{ readonly reason: JobItemReason }>; readonly occurredAt: string },
-): IssueReadState {
-  if (!event.contents.some((c) => countsAsNewTranslation(c.reason))) return state;
-  return { lastTranslatedAt: event.occurredAt, unreadSince: state.unreadSince ?? event.occurredAt };
-}
-
 export type MarkReadResult =
   | { readonly changed: true; readonly state: IssueReadState }
   | { readonly changed: false; readonly state: IssueReadState; readonly reason: "newer_translation" | "already_read" };
@@ -41,14 +32,10 @@ export function markRead(state: IssueReadState, upTo: string | null): MarkReadRe
   return { changed: true, state: { ...state, unreadSince: null } };
 }
 
-export function markUnread(state: IssueReadState, now: string): IssueReadState {
-  return { ...state, unreadSince: state.unreadSince ?? now };
-}
-
 /** Thời điểm hiện trong chuông. */
 export const unreadAt = (s: IssueReadState): string | null => s.lastTranslatedAt ?? s.unreadSince;
 
-/** Issue chưa đọc có bị `markAllRead(upTo)` xoá không (cùng quy tắc với `markRead`). */
+/** Issue chưa đọc có bị "đánh dấu tất cả đã đọc" tới `upTo` xoá không (cùng quy tắc với `markRead` / `markReadFor`). */
 export const coveredByUpTo = (s: IssueReadState, upTo: string): boolean => markRead(s, upTo).changed;
 
 // ---------------------------------------------------------------------------------------------------------------

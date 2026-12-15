@@ -9,6 +9,7 @@ import { contentTranslationStatus, type ContentJobView, type ContentTranslationV
 import type { ProjectScope } from "../../../shared/project-scope.ts";
 import { isIssueInScope, scopedBoardOf, seesReadState } from "../contexts/tracking/domain/issue-scope.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
+import type { ViewerId } from "../../../shared/viewer.ts";
 
 /** DTO của trang issue (008). Không phải kiểu domain; JSON của `GET /api/issues/:id` đúng hình này. */
 export interface IssuePageView {
@@ -56,7 +57,7 @@ export class IssuePageQuery {
     private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; pause: QueuePauseStore; unitOfWork: UnitOfWork },
   ) {}
 
-  get(issueId: string, scope: ProjectScope): IssuePageView | undefined {
+  get(issueId: string, scope: ProjectScope, viewer: ViewerId): IssuePageView | undefined {
     const { tracking, jobs, pause, unitOfWork } = this.deps;
     return unitOfWork.run(() => {
       const issue = tracking.getIssue(issueId);
@@ -76,7 +77,7 @@ export class IssuePageQuery {
         ghUpdatedAt: issue.ghUpdatedAt,
         listening: isListening(issue),
       };
-      const readState = tracking.getReadState(issueId) ?? READ_STATE_READ;
+      const readState = tracking.getReadState(viewer, issueId) ?? READ_STATE_READ;
       const read = seesReadState(scope) ? { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt } : { unread: false, lastTranslatedAt: null };
       const paused = pause.isPaused();
       if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read, queue: { paused, waiting: false } };

@@ -188,8 +188,8 @@ describe("031 AC-2 Inbox lọc theo phạm vi", () => {
     addIssue("IY", { number: 20, origin: P2 });
     setTitle("IY", "二枚目の課題Y");
     onBoard(P2, "IY");
-    tracking.updateReadState("IY", { unreadSince: T, lastTranslatedAt: T });
-    tracking.updateReadState("IA", { unreadSince: T, lastTranslatedAt: T });
+    tracking.setLastTranslatedAt("IY", T);
+    tracking.setLastTranslatedAt("IA", T);
     tracking.saveViewingProject(V, P1, T);
   }
   it("member rơi về board được cấp, read state trung tính, project ngoài phạm vi = không tồn tại", () => {
