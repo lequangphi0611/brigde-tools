@@ -1,6 +1,6 @@
 # 108 — Inbox nhóm theo ngày (gộp 050)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (web `features/inbox`; read model `queries/issue-list.ts` thêm hai trường)
 - Context: Tracking (read model Inbox, ADR-0013; **không** đổi domain, không migration); UI tool translator
 - Cần UI: **có** (tiêu đề nhóm trên Inbox, ghi chú nhóm cuối bị cắt, giờ trên dòng)
@@ -292,3 +292,5 @@ Token: không thêm token mới.
 | 4 Implement pass 4 | 2026-12-15 | Docs: UL ("Inbox", "Nhóm ngày Inbox" thêm `useLocalDayTick`, "Tìm issue") và `tracking.md` bỏ dấu draft của 108; hướng dẫn translator (dòng `/`: nhóm ngày, file, spec + e2e 108); `apps/app/web/CLAUDE.md` mục `shared/lib`. Roadmap ✅ để orchestrator đánh khi done. `pnpm typecheck && pnpm test && pnpm e2e:lock:check` xanh |
 | 6 Verify lần 1 | 2026-12-15 | CI trên 098deff: 12/13 e2e 108 xanh, 563 passed. AC-7 đỏ vì lỗi viết test: router mã hoá chuỗi trông như số thành `q=%2212%22`, test chờ `/q=12/`. Orchestrator sửa đúng dòng đó thành `/q=/` (như 010) và lock lại spec 108 của chính story này; hành vi không đổi |
 | 5 Review | 2026-12-15 | APPROVE, 0 blocker, 0 should-fix, 4 nit. Sửa nit 1 (`startLocalDayTicks` nhận lúc render, đã sang ngày thì báo ngay; thêm unit) và nit 3 (bỏ `?? null` thừa). Nit 2 (máy ngủ: D-5 đã chấp nhận, `refetchOnWindowFocus` render lại) và nit 4 (4 bước gộp 1 commit) chấp nhận |
+| 6 Verify lần 2 | 2026-12-15 | CI trên 75bc337 xanh: 564 e2e passed, 0 flaky; unit 6313 |
+| 7 Đóng | 2026-12-15 | Spec done, roadmap ✅ (108 và 050), campaign ✅ |
