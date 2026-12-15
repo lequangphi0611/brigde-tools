@@ -402,7 +402,7 @@ async function seedSet1(api: APIRequestContext): Promise<number> {
   const id = (v1.json as { ruleSet: { id: number } }).ruleSet.id;
   const v2 = await send(api, "PUT", RULES_API, { baseVersion: 1, rows: RULES_V1, instruction: INSTR_V });
   expectStatus(v2, 200, "seed Bộ rule 1 phiên bản 2");
-  expect(v2.json).toEqual({ ruleSet: { id, version: 2, savedAt: NOW_ISO, rows: RULES_V1 } });
+  expect(v2.json).toEqual({ changed: true, ruleSet: { id, version: 2, savedAt: NOW_ISO, rows: RULES_V1 } });
   await expectSetsApi(api, [summary(id, SET1, true, 2, NOW_ISO)], "seed Bộ rule 1");
   return id;
 }
@@ -884,7 +884,7 @@ test("AC-3 Copy tạo bộ mới độc lập của người copy", async ({ bro
   const saved = await waitFor(an.page, "PUT", RULES_API, () => an.page.getByTestId("worklog-rules-save").click());
   expectStatus(saved.body, 200, "an PUT /rules");
   const anRows: ProjectMapping[] = [{ ...RULES_V1[0]!, project: renamed }, RULES_V1[1]!];
-  expect(saved.body.json).toEqual({ ruleSet: { id: newId, version: 2, savedAt: NOW_ISO, rows: anRows } });
+  expect(saved.body.json).toEqual({ changed: true, ruleSet: { id: newId, version: 2, savedAt: NOW_ISO, rows: anRows } });
   await expect(an.page.getByTestId("worklog-rules-saved")).toHaveText(SAVED(2), T10);
   await expectDetailApi(maiApi, { ...summary(id, SET1, true, 2, NOW_ISO), rows: RULES_V1, instruction: INSTR_V }, "bộ của mai sau khi an sửa");
   expect(await shareOf(maiApi, id, "bản share sau khi an sửa")).toMatchObject({ share: { version: 2, name: SET1, sharedAt: NOW_ISO }, outdated: false });
