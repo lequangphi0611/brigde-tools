@@ -24,6 +24,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 
 ## Event
 - `FirstAdminCreated { userId, viewerId, occurredAt }` (kiểu ở `shared/events/identity-events.ts` (dưới `apps/app/src`, tạo ở 029)), phát trong transaction của `SetUpFirstAdmin`. Người nghe: Tracking (translator) `AdoptLocalViewingProject` đổi lựa chọn project đang xem của người xem `local` sang `viewerId` (ADR-0029, 048).
+- (103, draft, ADR-0048) `AccountCreated { userId, viewerId, role, occurredAt }` (cùng file kiểu), phát trong transaction của mọi use case tạo tài khoản (`SetUpFirstAdmin` cùng `FirstAdminCreated`, `SignUpWithInvite`) và route harness tạo tài khoản; admin mặc định của harness không phát. Người nghe: Tracking (translator) `StartViewerReadState` ghi mốc đọc của người xem mới.
 
 ## Use case
 - `SetUpFirstAdmin.setUp(username, password)` → `{ user, sessionToken }` | `already_set_up` | lỗi chính sách. Kiểm "máy server" ở tầng HTTP.

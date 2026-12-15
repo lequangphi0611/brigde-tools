@@ -37,6 +37,7 @@
   - (023) **Tải nội dung** (`LoadIssueOnDemand.load(issueId)`, từ backlog): issue phải có trong bảng `issue` (không có → `issue_not_found`, không gọi GitHub); `fetchIssueDetails([id])` ngoài transaction, `missing` → `issue_unavailable` (không ghi); phần sau snapshot dùng chung với `open(url)` nên mọi quy tắc của ADR-0018 giữ nguyên. Log `[load-issue] OK events=<n>` / `NOT_FOUND` / `UNAVAILABLE` / `FAIL reason=…`.
   - (006b, draft) **Không theo dõi issue** (`listening = false`, đặt khi nghe `IssueTranslationCancelled`): `trackingDecision` trả `refresh_silent` cho issue đã biết, mở, có thay đổi → lấy chi tiết, lưu im lặng, mốc tiến, không event; issue đóng vẫn `skip_closed`. `LoadIssueOnDemand` với issue không theo dõi: lưu im lặng. `RelistenIssue` → `listening = null`, không dịch bù (019).
   - (006b vòng 1, đã triển khai) **Read state:** chưa đọc ⇔ `unreadSince ≠ null`. Handler `MarkUnreadOnTranslationReady` (trong transaction của worker, ADR-0011): event có mục được tính (`countsAsNewTranslation`) → `lastTranslatedAt = occurredAt`, `unreadSince ??= occurredAt`; issue không có thì bỏ qua (không rollback bản dịch). `markRead(upTo)` chỉ xoá khi `lastTranslatedAt ≤ upTo`; `markUnread(now)` → `unreadSince ??= now`. Issue chỉ có mốc không đánh dấu được. Migration `0008`: dữ liệu cũ đã đọc.
+  - (103, draft, ADR-0048) **Read state theo người xem** thay state chung: handler chỉ đặt `Issue.lastTranslatedAt` (không ghi `unreadSince`, không ghi gì theo người). Dấu đọc `IssueReadMark (viewerId, issueId) → { readUpTo, unreadSince }` ghi khi người đó đánh dấu; mốc đọc `ViewerReadStart (viewerId) → startedAt`. Chưa đọc với V ⇔ `mark.unreadSince ≠ null` hoặc `lastTranslatedAt > max(startedAt, mark.readUpTo)` (bản dịch đúng mốc là đã đọc). `markRead`/`markUnread`/`markAll` giữ quy tắc 006b trên state của chính người gọi; issue ngoài phạm vi → `issue_not_found`. Mốc: tài khoản có sẵn lúc migrate `0030` = `MAX(last_translated_at)`, admin có sẵn được chép `unread_since` thành dấu đọc; tài khoản mới = `occurredAt` của `AccountCreated` (handler `StartViewerReadState`, idempotent). Không xét tác giả comment.
   - Issue trong `missing` của `fetchIssueDetails` hoặc biến khỏi board: giữ dữ liệu, không event, mốc không tiến. Quay lại board với `nodeId` đã biết thì so mốc bình thường (không phải issue mới).
 
 ## Domain events
@@ -49,7 +50,7 @@ Kiểu event (published language) ở `apps/app/src/tools/translator/shared/even
 | `IssueAssignedOrMentioned` | Assignee chứa tôi hoặc text có `@me` | Notification |
 | `ProjectResumed` | Listen lại project | Notification (summary toast) |
 
-Tracking nghe (006b, draft): `TranslationReady` (read state) và `IssueTranslationCancelled` (không theo dõi issue), cả hai trong transaction của Translation phía app.
+Tracking nghe (006b, draft): `TranslationReady` (read state) và `IssueTranslationCancelled` (không theo dõi issue), cả hai trong transaction của Translation phía app. (103, draft) Nghe thêm `AccountCreated` của Identity & Access (mốc đọc của tài khoản mới), trong transaction của bên tạo tài khoản.
 
 ## Ports
 - `GitHubGateway` (story 005a, ADR-0010 Accepted; đã thay `fetchUpdatedIssues(project, since)`; `GitHubIssueSnapshot` có thêm `comments`, `DETAIL_BATCH = 25`, comment hơn 100 được phân trang):
@@ -95,8 +96,9 @@ Tracking nghe (006b, draft): `TranslationReady` (read state) và `IssueTranslati
 ### Phạm vi xem của member (031)
 - Hàm thuần (domain): `viewableProjects(active, scope)` = project đang theo dõi thuộc phạm vi project (kernel `ProjectScope`), là **project xem được** truyền vào `resolveViewingProject`; `scopedBoardOf(boards, scope)` = board đầu tiên (theo `seq`, đúng thứ tự `listBoardsOf`) đang chứa issue (`onBoard`), đang theo dõi và thuộc phạm vi; `isIssueInScope` dựa trên nó (`all` → luôn đúng; `only` → có `scopedBoardOf`); `seesReadState(scope)` = chỉ phạm vi `all`. Không thêm port.
 - `IssueListQuery.list`, `BacklogQuery.get`, `ViewingProjectQuery.get` nhận `scope`: `projects`, project đang xem hiệu lực và `project=<seq>` tường minh chỉ trong project xem được (ngoài phạm vi = như `seq` không tồn tại). `IssuePageQuery.get(issueId, scope)`: ngoài phạm vi → không có (HTTP `404 issue_not_found`, cùng thân với issue không có); `issue.projectId` của member là board trong phạm vi `seq` nhỏ nhất mà issue đang nằm.
-- Invariant: chỉ admin có phạm vi `all` (ADR-0031). Phạm vi không phải `all` → read state trung tính (`unread: false`, `lastTranslatedAt: null`, `unreadCount: 0`): đọc/chưa đọc là trạng thái chung của admin, member không thấy, không đổi (route ghi `403` từ 030). Lựa chọn project đang xem ngoài phạm vi không bị ghi lại (rơi về `seq` nhỏ nhất lúc đọc, cấp lại thì có hiệu lực lại).
-- `UnreadQuery`, `OnboardingQuery` không lọc: route `adminOnly`. Hàng đợi không lọc theo board (replan 2026-12-09).
+- (103, draft) Read state trung tính và `seesReadState` bị bỏ: read model trả read state của chính người xem; chuông member chỉ đếm issue trong phạm vi, tên project của mục là `scopedBoardOf`.
+- Invariant: chỉ admin có phạm vi `all` (ADR-0031). (trước 103) Phạm vi không phải `all` → read state trung tính (`unread: false`, `lastTranslatedAt: null`, `unreadCount: 0`): đọc/chưa đọc là trạng thái chung của admin, member không thấy, không đổi (route ghi `403` từ 030). Lựa chọn project đang xem ngoài phạm vi không bị ghi lại (rơi về `seq` nhỏ nhất lúc đọc, cấp lại thì có hiệu lực lại).
+- `UnreadQuery`, `OnboardingQuery` không lọc: route `adminOnly` (103, draft: `UnreadQuery` nhận người xem + phạm vi, route không còn `adminOnly`). Hàng đợi không lọc theo board (replan 2026-12-09).
 - 016 (xoá project) phải xoá hàng `viewing_project` trỏ tới project trước khi xoá `tracked_project` (FK).
 
 ### Read model và UI của read state (006b vòng 1)
