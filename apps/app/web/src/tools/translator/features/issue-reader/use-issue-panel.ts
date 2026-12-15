@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
-import { FOCUSABLE_SELECTOR, rowLinkOf, trapTarget } from "./panel-focus.ts";
+import { focusPanelOnIssueChange, rowLinkOf } from "./panel-focus.ts";
+import { panelEscapeAction } from "./panel-keys.ts";
 import { closeStrategy, type IssuePanelList } from "./issue-panel-nav.ts";
 
 /**
@@ -28,68 +29,69 @@ export function useCloseIssuePanel(list: IssuePanelList): () => void {
   };
 }
 
-const visible = (el: HTMLElement): boolean => el.getClientRects().length > 0;
+/** Trả focus khi panel đóng: link dòng của issue đang hiển thị; không còn dòng thì vùng nội dung của danh sách (`main`). */
+function returnFocus(issueId: string): void {
+  const link = rowLinkOf(document, issueId);
+  if (link !== null) {
+    link.focus({ preventScroll: true });
+    return;
+  }
+  const main = document.querySelector<HTMLElement>("main");
+  if (main === null) return;
+  if (!main.hasAttribute("tabindex")) {
+    main.setAttribute("tabindex", "-1");
+    main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
+  }
+  main.focus({ preventScroll: true });
+}
 
 /**
- * Hành vi hộp thoại modal của panel: phần sau (`#root`) `inert`, khoá cuộn nền (không đổi `scrollY`), focus vào gốc panel khi mở,
- * bẫy Tab, Esc đóng; khi gỡ thì trả focus về link dòng của issue đang hiển thị (không còn dòng → vùng nội dung của danh sách).
+ * Focus và Esc của panel không modal (112 D-5): không `inert`, không bẫy Tab, không khoá cuộn ở đây.
+ * Mở: focus vào gốc panel. Đổi issue: vào gốc panel khi vừa mở từ chính dòng của issue đó hoặc focus đã rơi (`focusPanelOnIssueChange`);
+ * j/k khi focus ở dòng khác thì giữ focus. Esc (listener ở `document`, theo `panelEscapeAction`): đóng, trừ khi đang gõ ở ô nhập hoặc
+ * một thành phần khác đã xử lý (chuông đang mở chặn lan truyền). Gỡ: trả focus về link dòng của issue đang hiển thị.
  */
-export function useModalPanel(panelRef: { readonly current: HTMLElement | null }, issueId: string, onClose: () => void): void {
+export function usePanelFocus(panelRef: { readonly current: HTMLElement | null }, issueId: string, onClose: () => void): void {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const issueRef = useRef(issueId);
   issueRef.current = issueId;
 
   useEffect(() => {
-    const root = document.getElementById("root");
-    root?.setAttribute("inert", "");
-    const { body } = document;
-    const prevOverflow = body.style.overflow;
-    const prevPadding = body.style.paddingRight;
-    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-    body.style.overflow = "hidden";
-    if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
     panelRef.current?.focus({ preventScroll: true });
-
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") {
-        if (e.isComposing) return;
-        e.preventDefault();
-        if (!e.repeat) closeRef.current();
-        return;
-      }
-      if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
-      const panel = panelRef.current;
-      if (panel === null) return;
-      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(visible);
-      const active = document.activeElement as HTMLElement | null;
-      const stray = active !== null && active !== panel && panel.contains(active) && !items.includes(active);
-      const target = trapTarget(items.length, active === null ? -1 : items.indexOf(active), e.shiftKey, stray);
-      if (target === null) return;
+      const action = panelEscapeAction({
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        altKey: e.altKey,
+        metaKey: e.metaKey,
+        shiftKey: e.shiftKey,
+        repeat: e.repeat,
+        isComposing: e.isComposing,
+        defaultPrevented: e.defaultPrevented,
+        target: e.target as HTMLElement | null,
+      });
+      if (action !== "close") return;
       e.preventDefault();
-      (target === "first" ? items[0] : items[items.length - 1])?.focus();
+      closeRef.current();
     };
     document.addEventListener("keydown", onKeyDown);
-
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      root?.removeAttribute("inert");
-      body.style.overflow = prevOverflow;
-      body.style.paddingRight = prevPadding;
-      const link = rowLinkOf(document, issueRef.current);
-      if (link !== null) {
-        link.focus({ preventScroll: true });
-        return;
-      }
-      const main = document.querySelector<HTMLElement>("main");
-      if (main !== null) {
-        const had = main.hasAttribute("tabindex");
-        if (!had) {
-          main.setAttribute("tabindex", "-1");
-          main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
-        }
-        main.focus({ preventScroll: true });
-      }
+      returnFocus(issueRef.current);
     };
   }, [panelRef]);
+
+  const shownRef = useRef(issueId);
+  useEffect(() => {
+    if (shownRef.current === issueId) return;
+    shownRef.current = issueId;
+    const panel = panelRef.current;
+    if (panel === null) return;
+    const active = document.activeElement;
+    const inPanel = active !== null && panel.contains(active);
+    const lost = active === null || active === document.body;
+    const row = !inPanel && active instanceof HTMLElement ? active.closest<HTMLElement>("[data-issue-id]") : null;
+    if (focusPanelOnIssueChange({ inPanel, lost, rowIssueId: row?.dataset["issueId"] ?? null }, issueId)) panel.focus({ preventScroll: true });
+  }, [issueId, panelRef]);
 }

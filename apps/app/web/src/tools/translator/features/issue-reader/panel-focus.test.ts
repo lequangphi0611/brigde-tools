@@ -1,29 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { trapTarget } from "./panel-focus.ts";
+import { focusPanelOnIssueChange } from "./panel-focus.ts";
 
-describe("trapTarget", () => {
-  it("không có phần tử focus được thì để mặc định", () => {
-    expect(trapTarget(0, -1, false)).toBeNull();
+const at = (over: Partial<{ inPanel: boolean; lost: boolean; rowIssueId: string | null }>) => ({ inPanel: false, lost: false, rowIssueId: null, ...over });
+
+describe("focusPanelOnIssueChange (112 D-5)", () => {
+  it("mở issue từ chính dòng của nó (bấm link dòng, Tải nội dung) → vào panel", () => {
+    expect(focusPanelOnIssueChange(at({ rowIssueId: "I_D" }), "I_D")).toBe(true);
   });
-  it("Tab ở phần tử cuối quay về đầu; Shift+Tab ở đầu nhảy về cuối", () => {
-    expect(trapTarget(3, 2, false)).toBe("first");
-    expect(trapTarget(3, 0, true)).toBe("last");
+  it("j/k khi focus ở dòng khác → giữ focus", () => {
+    expect(focusPanelOnIssueChange(at({ rowIssueId: "I_F" }), "I_D")).toBe(false);
   });
-  it("ở giữa dãy thì để trình duyệt tự đi", () => {
-    expect(trapTarget(3, 1, false)).toBeNull();
-    expect(trapTarget(3, 1, true)).toBeNull();
-    expect(trapTarget(3, 0, false)).toBeNull();
+  it("focus ở chỗ khác ngoài dòng (ô mở bằng URL, nút lọc) → giữ focus", () => {
+    expect(focusPanelOnIssueChange(at({}), "I_D")).toBe(false);
   });
-  it("focus ngoài dãy (gốc hộp thoại, body): Tab vào đầu, Shift+Tab vào cuối", () => {
-    expect(trapTarget(3, -1, false)).toBe("first");
-    expect(trapTarget(3, -1, true)).toBe("last");
+  it("focus đã ở panel → không dời", () => {
+    expect(focusPanelOnIssueChange(at({ inPanel: true }), "I_D")).toBe(false);
   });
-  it("focus ở phần tử trong panel nhưng ngoài dãy (vd. vùng cuộn được): để trình duyệt tự đi", () => {
-    expect(trapTarget(3, -1, false, true)).toBeNull();
-    expect(trapTarget(3, -1, true, true)).toBeNull();
-  });
-  it("một phần tử duy nhất: luôn giữ ở đó", () => {
-    expect(trapTarget(1, 0, false)).toBe("first");
-    expect(trapTarget(1, 0, true)).toBe("last");
+  it("focus đã rơi (body) → vào panel", () => {
+    expect(focusPanelOnIssueChange(at({ lost: true }), "I_D")).toBe(true);
   });
 });

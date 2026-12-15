@@ -1,19 +1,23 @@
-/**
- * Bẫy Tab trong panel (027): `index` là vị trí phần tử đang focus trong dãy phần tử focus được của panel, -1 nếu focus nằm
- * ngoài dãy (gốc hộp thoại, hoặc đã rơi ra ngoài). Trả phần tử cần focus thay cho hành vi mặc định, hoặc `null` để để trình duyệt tự đi.
- * `strayInside`: focus nằm trong panel nhưng không thuộc dãy và không phải gốc panel (vd. `pre`/`table` cuộn được) → để trình duyệt tự đi.
- */
-export function trapTarget(count: number, index: number, shift: boolean, strayInside = false): "first" | "last" | null {
-  if (count === 0) return null;
-  if (index < 0 && strayInside) return null;
-  if (index < 0) return shift ? "last" : "first";
-  if (shift && index === 0) return "last";
-  if (!shift && index === count - 1) return "first";
-  return null;
+/** Focus lúc panel đổi issue (112 D-5): nằm ở đâu so với panel và dòng danh sách. */
+export interface PanelFocusSnapshot {
+  /** Focus nằm trong panel (gốc hoặc con). */
+  readonly inPanel: boolean;
+  /** Focus đã rơi (`body` hoặc không có phần tử nào), vd. phần tử đang focus vừa bị gỡ khỏi DOM. */
+  readonly lost: boolean;
+  /** `data-issue-id` của dòng danh sách chứa phần tử đang focus (ngoài panel), hoặc null. */
+  readonly rowIssueId: string | null;
 }
 
-/** Selector của phần tử focus được bằng Tab (còn lọc thêm theo hiển thị ở nơi gọi). */
-export const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/**
+ * Khi panel đang mở và đổi sang issue `issueId`: có dời focus vào gốc panel không (112 D-5)?
+ * Có khi người dùng vừa mở issue đó từ chính dòng của nó (bấm/Enter link dòng, "Tải nội dung": focus nằm trên dòng của issue mới),
+ * hoặc focus đã rơi (`body`). Không khi focus đang ở panel, hoặc ở chỗ khác của danh sách (j/k khi focus ở dòng khác: focus giữ nguyên).
+ */
+export function focusPanelOnIssueChange(focus: PanelFocusSnapshot, issueId: string): boolean {
+  if (focus.inPanel) return false;
+  if (focus.lost) return true;
+  return focus.rowIssueId === issueId;
+}
 
 /** Link của dòng danh sách ứng với issue (Inbox, Backlog, Hàng đợi đều đặt `data-issue-id` trên dòng), hoặc null. */
 export function rowLinkOf(root: ParentNode, issueId: string): HTMLElement | null {

@@ -9,7 +9,7 @@ import { IssueReader } from "./IssueReader.tsx";
 import { issuePanelNav, type IssuePanelList } from "./issue-panel-nav.ts";
 import { nextIssueId } from "./issue-sequence.ts";
 import { panelKeyAction } from "./panel-keys.ts";
-import { useCloseIssuePanel, useModalPanel } from "./use-issue-panel.ts";
+import { useCloseIssuePanel, usePanelFocus } from "./use-issue-panel.ts";
 import styles from "./IssuePanel.module.css";
 
 interface IssuePanelProps {
@@ -21,14 +21,15 @@ interface IssuePanelProps {
 }
 
 /**
- * Panel issue (027, ADR-0025): hộp thoại modal trượt từ bên phải, ruột là `IssueReader` như trang đầy đủ.
- * Dựng bằng portal vào `body` để `#root` (sidebar + danh sách) `inert` được mà panel vẫn tương tác.
+ * Panel issue (027, ADR-0025, sửa đổi 112): hộp thoại **không modal** neo phải, ruột là `IssueReader` như trang đầy đủ.
+ * Danh sách, ô tìm, chuông, sidebar vẫn dùng được khi panel mở; bấm dòng khác thì panel đổi issue. Dựng bằng portal vào `body`
+ * (nằm sau `#root` trong thứ tự Tab: Shift+Tab từ gốc panel về danh sách).
  */
 export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const close = useCloseIssuePanel(list);
   const navigate = useNavigate();
-  useModalPanel(panelRef, issueId, close);
+  usePanelFocus(panelRef, issueId, close);
 
   // j/k: chuyển issue bằng `replace` (không thêm lịch sử), giữ cờ `issuePanel` và search lúc mở để đóng panel vẫn lùi đúng.
   const router = useRouter();
@@ -57,9 +58,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   };
 
   return createPortal(
-    <>
-      <div className={styles.backdrop} data-testid="issue-panel-backdrop" aria-hidden="true" onClick={close} />
-      <IssueReader
+    <IssueReader
         issueId={issueId}
         notFoundAction={<Button variant="secondary" data-testid="issue-not-found-close" onClick={close}>Quay lại danh sách</Button>}
         frame={({ label, controls, mode, children }) => (
@@ -67,7 +66,6 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
             ref={panelRef}
             className={styles.panel}
             role="dialog"
-            aria-modal="true"
             tabIndex={-1}
             aria-describedby="issue-panel-keys"
             {...(controls !== null ? { "aria-labelledby": "issue-panel-title" } : { "aria-label": "Issue" })}
@@ -96,8 +94,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
             </div>
           </div>
         )}
-      />
-    </>,
+      />,
     document.body,
   );
 }
