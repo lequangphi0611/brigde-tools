@@ -24,6 +24,7 @@ import type { GetDraftDay, SaveDraftDay } from "../contexts/worklog/application/
 import type { SendChatMessage } from "../contexts/worklog/application/send-chat-message.ts";
 import type { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
 import type { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
+import type { DeleteEditExample, ListEditExamples } from "../contexts/worklog/application/edit-examples.ts";
 import { JIRA_FLAVORS } from "../shared/ports/jira-gateway.port.ts";
 
 /** Id của tool trong metadata route, danh mục tool và tiền tố URL (088 D-1, ADR-0028). */
@@ -64,6 +65,9 @@ export interface WorklogAssistantApiDeps {
   /** 096: kiểm trước và log hàng loạt nháp của chính người gọi lên Jira. */
   readonly previewLogBatch: PreviewLogBatch;
   readonly logDraftBatch: LogDraftBatch;
+  /** 099: ví dụ sửa của chính người gọi, theo bộ rule (xem, xoá). */
+  readonly listEditExamples: ListEditExamples;
+  readonly deleteEditExample: DeleteEditExample;
 }
 
 /** (102 D-2) `flavor` tuỳ chọn: vắng = giữ loại đang lưu; giá trị khác `server`/`cloud` (kể cả `null`) → 400. */
@@ -545,6 +549,27 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     const outcome = deps.activateRuleSet.activate(actorOf(c), body.ruleSetId);
     return outcome.ok ? c.json({ ruleSets: outcome.ruleSets.map(ruleSetSummaryDtoOf) }) : c.json({ error: outcome.error }, 404);
   });
+  // ---- 099 D-7: ví dụ sửa của chính người gọi. Bộ không có / của người khác / đã xoá, ví dụ không có / của người khác → `404 not_found`. ----
+  // Query đúng một khoá `ruleSetId` một lần, số nguyên dương thập phân; khoá lạ/lặp → 400.
+  api.route("GET", `${base}/edit-examples`, { tool, access: "read" }, (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const queries = c.req.queries();
+    const keys = Object.keys(queries);
+    const values = queries["ruleSetId"];
+    const raw = keys.length === 1 && values !== undefined && values.length === 1 ? values[0]! : "";
+    if (!USER_ID.test(raw)) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.listEditExamples.forRuleSet(actorOf(c), Number(raw));
+    return outcome.ok ? c.json(outcome.view) : c.json({ error: outcome.error }, 404);
+  });
+
+  api.route("DELETE", `${base}/edit-examples/:id`, { tool, access: "self", bodyOptional: true }, async (c: Context) => {
+    c.header("Cache-Control", "no-store");
+    const id = ruleSetIdParam(c);
+    if (id === null || hasQuery(c) || !(await emptyOrNoBody(c))) return c.json({ error: "invalid_input" }, 400);
+    const outcome = deps.deleteEditExample.delete(actorOf(c), id);
+    return outcome.ok ? c.json({ deleted: true }) : c.json({ error: outcome.error }, 404);
+  });
+
   // ---- 095 D-11: nháp theo ngày + chat soạn nháp của chính người gọi. Không nhận userId; aiOrigin, token, key không bao giờ vào response. ----
   api.route("GET", `${base}/chat`, { tool, access: "read" }, (c: Context) => {
     c.header("Cache-Control", "no-store");

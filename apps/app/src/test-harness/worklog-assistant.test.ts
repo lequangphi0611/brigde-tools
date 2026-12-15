@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildDeps } from "../composition-root.ts";
 import { createApp } from "../server/app.ts";
-import { DEFAULT_SESSION_TOKEN } from "./identity.ts";
+import { DEFAULT_SESSION_TOKEN, DEFAULT_USERNAME } from "./identity.ts";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 
@@ -314,7 +314,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     expect(await (await api("GET", "/api/worklog-assistant/chat")).json()).toEqual({ ai: "key_not_set", ruleSet: null, messages: [] });
     const blocked = await api("POST", "/api/worklog-assistant/chat/messages", { text: "x", boardDate: "2026-12-11" });
     expect([blocked.status, await blocked.json()]).toEqual([409, { error: "ai_unavailable", reason: "key_not_set" }]);
-    expect(await aiStats()).toEqual({ calls: 0, lastModel: null });
+    expect(await aiStats()).toEqual({ calls: 0, lastModel: null, lastExamples: null });
 
     expect(deps.aiSettings.saveBaseUrl.save("https://litellm.e2e.test", 1)).toEqual({ ok: true });
     expect((await api("PUT", "/api/account/ai-key", { token: "sk-mai-0123456789abcdefWXYZ", model: "claude-mai-e2e" })).status).toBe(200);
@@ -325,19 +325,19 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     const ok = await api("POST", "/api/worklog-assistant/chat/messages", { text: "sửa form SM-1 1h30", boardDate: "2026-12-11" });
     expect(ok.status).toBe(200);
     expect(await ok.json()).toMatchObject({ focusDate: "2026-12-11", changedDates: ["2026-12-11"] });
-    expect(await aiStats()).toEqual({ calls: 1, lastModel: "claude-mai-e2e" });
+    expect(await aiStats()).toEqual({ calls: 1, lastModel: "claude-mai-e2e", lastExamples: [] });
     const failed = await api("POST", "/api/worklog-assistant/chat/messages", { text: "y", boardDate: "2026-12-11" });
     expect([failed.status, await failed.json()]).toEqual([502, { error: "ai_failed", reason: "rate_limited" }]);
     const empty = await api("POST", "/api/worklog-assistant/chat/messages", { text: "z", boardDate: "2026-12-11" });
     expect([empty.status, await empty.json()]).toEqual([502, { error: "ai_failed", reason: "failed" }]);
-    expect(await aiStats()).toEqual({ calls: 3, lastModel: "claude-mai-e2e" });
+    expect(await aiStats()).toEqual({ calls: 3, lastModel: "claude-mai-e2e", lastExamples: [] });
     expect(await (await api("GET", "/api/worklog-assistant/drafts?date=2026-12-11")).json()).toMatchObject({ version: 1, entries: [{ logTicket: "SM-1", fromAi: true }] });
     const put = await api("PUT", "/api/worklog-assistant/drafts/2026-12-11", { baseVersion: 1, entries: [] });
     expect([put.status, await put.json()]).toEqual([200, { changed: true, date: "2026-12-11", today: "2026-12-11", version: 2, entries: [] }]);
     expect((await api("POST", "/api/worklog-assistant/chat/new", {})).status).toBe(200);
 
     expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
-    expect(await aiStats()).toEqual({ calls: 0, lastModel: null });
+    expect(await aiStats()).toEqual({ calls: 0, lastModel: null, lastExamples: null });
     expect([count("worklog_draft_day"), count("worklog_draft_entry"), count("worklog_chat_thread"), count("worklog_chat_message")]).toEqual([0, 0, 0, 0]);
   });
 
@@ -356,7 +356,7 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
     // Chưa có key: 409, provider không được gọi.
     const noKey = await api("POST", PATH, { instruction: "Họp log vào ticket họp", rows });
     expect([noKey.status, await noKey.json()]).toEqual([409, { error: "ai_unavailable", reason: "key_not_set" }]);
-    expect(await aiStats()).toEqual({ calls: 0, lastModel: null });
+    expect(await aiStats()).toEqual({ calls: 0, lastModel: null, lastExamples: null });
 
     expect(deps.aiSettings.saveBaseUrl.save("https://litellm.e2e.test", 1)).toEqual({ ok: true });
     expect((await api("PUT", "/api/account/ai-key", { token: "sk-mai-0123456789abcdefWXYZ", model: "claude-mai-e2e" })).status).toBe(200);
@@ -367,17 +367,61 @@ describe("088 AC-18 harness Worklog Assistant qua app fake", () => {
       200,
       { instruction: "Họp log vào ticket họp", findings: [{ kind: "table_gap", text: "Chưa có ticket họp.", project: "Core API" }], rewrite: "Họp: log vào ticket họp." },
     ]);
-    expect(await aiStats()).toEqual({ calls: 1, lastModel: "claude-mai-e2e" });
+    expect(await aiStats()).toEqual({ calls: 1, lastModel: "claude-mai-e2e", lastExamples: null });
     const failed = await api("POST", PATH, { instruction: "Họp", rows });
     expect([failed.status, await failed.json()]).toEqual([502, { error: "ai_failed", reason: "timeout" }]);
     const empty = await api("POST", PATH, { instruction: "Họp", rows });
     expect([empty.status, await empty.json()]).toEqual([502, { error: "ai_failed", reason: "failed" }]);
-    expect(await aiStats()).toEqual({ calls: 3, lastModel: "claude-mai-e2e" });
+    expect(await aiStats()).toEqual({ calls: 3, lastModel: "claude-mai-e2e", lastExamples: null });
     // Không trạng thái: không có bộ rule nào được tạo.
     expect([count("logging_rule_set"), count("logging_rule_set_version")]).toEqual([0, 0]);
 
     expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
-    expect(await aiStats()).toEqual({ calls: 0, lastModel: null });
+    expect(await aiStats()).toEqual({ calls: 0, lastModel: null, lastExamples: null });
+  });
+
+  it("099 AC-11 nối nhánh fake: gieo ví dụ qua /__test__/worklog-assistant/edit-examples, GET /edit-examples thấy, lượt chat gửi few-shot (lastExamples); /reset xoá bảng và lastExamples", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const cookie = `${deps.identity.cookieName}=${DEFAULT_SESSION_TOKEN}`;
+    const api = (method: string, path: string, body?: unknown) =>
+      app.request(path, { method, headers: { ...(method === "GET" ? {} : JSON_HEADERS), cookie }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    const harness = (path: string, body: unknown) => app.request(`/__test__${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    const aiStats = async () => (await app.request("/__test__/worklog-assistant/ai")).json();
+    const count = (table: string) => (deps.storage.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    expect((await harness("/clock", { now: "2026-12-11T03:00:00Z" })).status).toBe(200);
+    const EX = {
+      userText: "họp sprint 1 tiếng",
+      aiEntry: { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Họp sprint" },
+      logged: { date: "2026-12-10", logTicket: "SM-2", workRef: null, durationMinutes: 60, description: "Họp sprint" },
+    };
+
+    // Chưa có bộ rule: 409 no_rule_set, không ghi gì.
+    const none = await harness("/worklog-assistant/edit-examples", { username: DEFAULT_USERNAME, examples: [EX] });
+    expect([none.status, await none.json()]).toEqual([409, { error: "no_rule_set" }]);
+    const rows = [{ project: "Sao Mai", kind: "A", defaultLogTicket: "SM-1", workTypeTickets: [{ workType: "Họp", ticket: "SM-2" }], signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] }, referencePatterns: ["SM-{số}"] }];
+    const saved = await api("PUT", "/api/worklog-assistant/rules", { baseVersion: null, rows });
+    const savedBody = (await saved.json()) as { ruleSet: { id: number } };
+    expect(saved.status, JSON.stringify(savedBody)).toBe(200);
+    const setId = savedBody.ruleSet.id;
+    const seeded = await harness("/worklog-assistant/edit-examples", { username: DEFAULT_USERNAME, examples: [EX] });
+    expect([seeded.status, await seeded.json()]).toEqual([200, { ids: [1] }]);
+    const list = await api("GET", `/api/worklog-assistant/edit-examples?ruleSetId=${setId}`);
+    expect(await list.json()).toMatchObject({ max: 50, perPrompt: 10, examples: [{ id: 1, createdTime: "10:00 11/12/2026", changed: ["logTicket"], usable: true }] });
+
+    expect(deps.aiSettings.saveBaseUrl.save("https://litellm.e2e.test", 1)).toEqual({ ok: true });
+    expect((await api("PUT", "/api/account/ai-key", { token: "sk-mai-0123456789abcdefWXYZ", model: "claude-mai-e2e" })).status).toBe(200);
+    expect((await harness("/worklog-assistant/ai", { steps: [{ output: { kind: "operations", message: "Đã ghi.", operations: [] } }] })).status).toBe(200);
+    expect((await api("POST", "/api/worklog-assistant/chat/messages", { text: "họp 1 tiếng", boardDate: "2026-12-11" })).status).toBe(200);
+    expect(await aiStats()).toEqual({
+      calls: 1,
+      lastModel: "claude-mai-e2e",
+      lastExamples: [{ message: "họp sprint 1 tiếng", aiDraft: EX.aiEntry, logged: { logTicket: "SM-2", workRef: null, durationMinutes: 60, description: "Họp sprint" } }],
+    });
+
+    expect((await app.request("/__test__/reset", { method: "POST" })).status).toBe(200);
+    expect(await aiStats()).toEqual({ calls: 0, lastModel: null, lastExamples: null });
+    expect(count("worklog_edit_example")).toBe(0);
   });
 
   it("102 nối nhánh fake: Jira Cloud qua app fake (loại, /jira/myself cloudUser, PUT /connection email + API token niêm phong jira/cloud); /reset đưa loại về server", async () => {

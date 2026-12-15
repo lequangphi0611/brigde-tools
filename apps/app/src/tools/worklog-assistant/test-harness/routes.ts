@@ -4,6 +4,7 @@ import { isJiraAccountId } from "../contexts/worklog/domain/jira-identity.ts";
 import { JIRA_UNREACHABLE_REASONS, JIRA_WORKLOG_LIMITS } from "../shared/ports/jira-gateway.port.ts";
 import type { FakeJiraGateway, FakeJiraWriteStep } from "./fake-jira-gateway.ts";
 import type { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
+import { MAX_EDIT_EXAMPLE_SEED_BODY_BYTES, readJsonCapped, seedEditExamples, type EditExampleSeedDeps } from "./edit-example-seed.ts";
 import { WORKLOG_AI_FAIL_REASONS, type WorklogAiScript, type WorklogAiStep } from "./worklog-ai-script.ts";
 
 /** Đồ giả của Worklog Assistant mà harness điều khiển (088; 092: công tắc tự đếm + bản đếm ngày thiếu trong bộ nhớ). */
@@ -16,6 +17,8 @@ export interface WorklogAssistantHarnessDeps {
   readonly ai: WorklogAiScript;
   /** (096) `LogBatchGate` của app fake: `/reset` làm rỗng (không lô nào được coi là đang chạy). */
   readonly logBatchGate: { clear(): void };
+  /** (099) Gieo ví dụ sửa qua đúng `EditExampleRepository.add` (`POST /edit-examples`). */
+  readonly editExamples: EditExampleSeedDeps;
 }
 
 export interface WorklogAssistantHarness {
@@ -29,7 +32,8 @@ export interface WorklogAssistantHarness {
    * của lần làm mới đang chạy dở bị bỏ (không ghi, không tăng `refreshes`). (095) Kịch bản AI rỗng, `calls = 0`, `lastModel = null`;
    * nháp và chat (`worklog_draft_*`, `worklog_chat_*`) bị xoá cùng mọi bảng. (096) Tập ticket thêm, kịch bản đọc issue và ghi worklog,
    * bản ghi lần ghi rỗng; `issueReads = 0`, `worklogWrites = 0`, id worklog tạo về `700001`; `LogBatchGate` rỗng; lô và worklog đã log
-   * (`worklog_log_batch`, `worklog_logged_entry`) bị xoá cùng mọi bảng.
+   * (`worklog_log_batch`, `worklog_logged_entry`) bị xoá cùng mọi bảng. (099) `lastExamples = null`; ví dụ sửa (`worklog_edit_example`) bị
+   * xoá cùng mọi bảng.
    */
   reset(): void;
 }
@@ -191,7 +195,10 @@ const reminderSchema = z.object({ autoRefresh: z.boolean() }).strict();
  *   Không phát tín hiệu đẩy, không xoá bản đếm. `GET /reminder` → `{ autoRefresh, refreshes }` (không số đếm, ngày hay token).
  * - (095 D-10) `POST /ai { steps: [{ output } | { fail }] }` (strict, mỗi bước đúng một khoá; sai → `400 { error: "invalid_body" }`, hàng
  *   đợi giữ): thay cả hàng đợi, không xoá bộ đếm. Mỗi lần provider được gọi: `calls + 1`, `lastModel` = model của key; `{ output }` → trả
- *   `{ output, model }`, `{ fail }` → `AiCallFailure(fail)`, hết hàng đợi → `AiCallFailure("process_failed")`. `GET /ai` → `{ calls, lastModel }`.
+ *   `{ output, model }`, `{ fail }` → `AiCallFailure(fail)`, hết hàng đợi → `AiCallFailure("process_failed")`. `GET /ai` → `{ calls, lastModel,
+ *   lastExamples }` (099: mảng `examples` của `content` lần gọi gần nhất, hoặc `null`).
+ * - (099 D-8) `POST /edit-examples { username, examples }`: gieo ví dụ sửa (`seedEditExamples`); `200 { ids }`, `400 invalid_body`,
+ *   `404 user_not_found`, `409 no_rule_set`, `413 payload_too_large` (thân > 2 MiB). Không phát tín hiệu đẩy.
  */
 export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): WorklogAssistantHarness {
   const routes = new Hono();
@@ -275,6 +282,20 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
     return c.json({ ok: true });
   });
   routes.get("/ai", (c) => c.json(deps.ai.stats()));
+  routes.post("/edit-examples", async (c) => {
+    const body = await readJsonCapped(c.req.raw, MAX_EDIT_EXAMPLE_SEED_BODY_BYTES);
+    if (body.tooLarge) return c.json({ error: "payload_too_large" }, 413);
+    const outcome = seedEditExamples(deps.editExamples, body.value);
+    if (outcome.ok) return c.json({ ids: outcome.ids });
+    switch (outcome.error) {
+      case "user_not_found":
+        return c.json({ error: outcome.error }, 404);
+      case "no_rule_set":
+        return c.json({ error: outcome.error }, 409);
+      default:
+        return c.json({ error: outcome.error }, 400);
+    }
+  });
   return {
     routes,
     reset: () => {

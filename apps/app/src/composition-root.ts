@@ -103,11 +103,14 @@ import { SendChatMessage } from "./tools/worklog-assistant/contexts/worklog/appl
 import { LogBatchGate } from "./tools/worklog-assistant/contexts/worklog/application/log-batch-gate.ts";
 import { PreviewLogBatch } from "./tools/worklog-assistant/contexts/worklog/application/preview-log-batch.ts";
 import { LogDraftBatch } from "./tools/worklog-assistant/contexts/worklog/application/log-draft-batch.ts";
+import { DeleteEditExample, ListEditExamples } from "./tools/worklog-assistant/contexts/worklog/application/edit-examples.ts";
 import { SqliteLoggedWorklogRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-logged-worklog-repository.ts";
 import { SqliteEditExampleRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-edit-example-repository.ts";
 import { SqliteChatRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-chat-repository.ts";
 import { SqliteDraftRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-draft-repository.ts";
 import { WorklogAiScript } from "./tools/worklog-assistant/test-harness/worklog-ai-script.ts";
+import type { EditExampleSeedDeps } from "./tools/worklog-assistant/test-harness/edit-example-seed.ts";
+import { usernameKeyOf } from "./contexts/identity-access/domain/username.ts";
 import { SqliteDayOffRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-day-off-repository.ts";
 import { SqliteJiraConnectionRepository } from "./tools/worklog-assistant/contexts/worklog/infrastructure/sqlite-jira-connection-repository.ts";
 import { CheckJiraServer } from "./tools/worklog-assistant/contexts/worklog/application/check-jira-server.ts";
@@ -333,7 +336,7 @@ export interface Deps extends TranslatorApiDeps {
     /** Chế độ mạng giả (032, D-7): đổi allowlist + địa chỉ chia sẻ, không đổi bind. */
     network: HarnessNetwork;
     /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`; (092) công tắc tự đếm + bản đếm ngày thiếu: `/__test__/worklog-assistant/reminder`. */
-    worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate };
+    worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate; editExamples: EditExampleSeedDeps };
   };
 }
 
@@ -515,7 +518,13 @@ function wireWorklogAssistant(w: {
   draftAi: DraftAssistantAi;
   /** (098) Gọi AI xem lại instruction bằng key cá nhân: `instructionReviewAiOf` với provider thật riêng hay cùng `FakeAiProvider` của 095. */
   instructionReviewAi: InstructionReviewAi;
-}): { api: WorklogAssistantApiDeps; shortDays: ShortDayTracker; logBatchGate: LogBatchGate } {
+}): {
+  api: WorklogAssistantApiDeps;
+  shortDays: ShortDayTracker;
+  logBatchGate: LogBatchGate;
+  /** (099) Cho harness gieo ví dụ sửa qua đúng kho và bộ đọc rule của app. */
+  editExampleSeeding: Omit<EditExampleSeedDeps, "userIdOf" | "clock">;
+} {
   const listAccounts = new ListAccounts({ accounts: w.accounts, sessions: w.sessions, clock: w.clock });
   const accountNames: AppAccountNames = {
     usernamesOf: (ids) => {
@@ -602,8 +611,10 @@ function wireWorklogAssistant(w: {
     logDraftBatch: new LogDraftBatch({
       credentials, gateway: w.jira, drafts, logged, rules: activeRuleSet, examples: editExamples, ruleVersions: ruleSetVersions, gate: logBatchGate, shortDays: tracker, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log,
     }),
+    listEditExamples: new ListEditExamples({ examples: editExamples, ruleVersions: ruleSetVersions, unitOfWork: w.unitOfWork }),
+    deleteEditExample: new DeleteEditExample({ examples: editExamples, unitOfWork: w.unitOfWork }),
   };
-  return { api, shortDays: tracker, logBatchGate };
+  return { api, shortDays: tracker, logBatchGate, editExampleSeeding: { rules: activeRuleSet, ruleVersions: ruleSetVersions, examples: editExamples, unitOfWork: w.unitOfWork } };
 }
 
 /** Bản chụp bộ rule của Logging Rules → hình dạng của Worklog (chỉ trường prompt và so ánh xạ cần; 095 D-7, 099 D-5). */
@@ -642,7 +653,7 @@ function ruleSetVersionReaderOf(read: ReadRuleSetSnapshot): RuleSetVersionReader
     },
     latest: (userId, ruleSetId) => {
       const r = read.latest(userId, ruleSetId);
-      return r.ok ? draftRuleSetOf(r.snapshot) : null;
+      return r.ok ? { found: true, ruleSet: r.snapshot === null ? null : draftRuleSetOf(r.snapshot) } : { found: false };
     },
   };
 }
@@ -724,7 +735,7 @@ function draftAiReasonOf(error: unknown): DraftAiFailureReason {
 
 /**
  * Provider AI soạn nháp của app fake (095 D-10): `FakeAiProvider` đọc bước tiếp theo của kịch bản harness. Mỗi lần gọi: `calls + 1`,
- * `lastModel` = model của key; `{ fail }` → `AiCallFailure(fail)`, hết hàng đợi → `AiCallFailure("process_failed")`.
+ * `lastModel` = model của key, `lastExamples` = mảng `examples` của `content` (099 D-8); `{ fail }` → `AiCallFailure(fail)`, hết hàng đợi → `AiCallFailure("process_failed")`.
  */
 function fakeDraftAiProvider(script: WorklogAiScript): AiProvider {
   return new FakeAiProvider({
@@ -732,7 +743,7 @@ function fakeDraftAiProvider(script: WorklogAiScript): AiProvider {
     acceptsCredential: true,
     script: (request) => {
       const model = request.credential?.model ?? null;
-      const step = script.next(model);
+      const step = script.next(model, request.content);
       if (step === null) return new AiCallFailure("process_failed");
       if ("fail" in step) return new AiCallFailure(step.fail);
       return { output: step.output, model };
@@ -1166,7 +1177,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId) => translateNowUseCase.run(issueId),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate } },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } } },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");

@@ -5,9 +5,39 @@ import { ReminderAutoRefreshSwitch } from "./reminder-auto-refresh.ts";
 import { worklogAssistantHarness } from "./routes.ts";
 import { worklogWriteBodyOf } from "../contexts/worklog/domain/log-batch.ts";
 import { WorklogAiScript } from "./worklog-ai-script.ts";
+import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
+import { SqliteUnitOfWork } from "../../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
+import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
+import { SqliteEditExampleRepository } from "../contexts/worklog/infrastructure/sqlite-edit-example-repository.ts";
+import type { DraftRuleSet } from "../contexts/worklog/domain/worklog-draft.ts";
+import { MAX_EDIT_EXAMPLE_SEED_BODY_BYTES, type EditExampleSeedDeps } from "./edit-example-seed.ts";
 
 const BASE = "https://jira.example.test" as JiraBaseUrl;
 const opts = { timeoutMs: 10_000 };
+
+/** Kho ví dụ thật (SQLite trong bộ nhớ) + bộ rule giả: mai (7) có bộ 3 phiên bản 1–2 đang dùng ở phiên bản 2; lan (8) chưa có bộ. */
+function seedDeps() {
+  const db = openAppStorage({ path: ":memory:" });
+  const examples = new SqliteEditExampleRepository(db);
+  const clock = new ControllableClock();
+  clock.set("2026-12-11T03:00:00.000Z");
+  const rules = (version: number): DraftRuleSet => ({ ruleSetId: 3, version, instruction: "", rows: [] });
+  let activeReads = 0;
+  const deps: EditExampleSeedDeps = {
+    userIdOf: (u) => ({ mai: 7, lan: 8 })[u.toLowerCase()] ?? null,
+    rules: {
+      current: (userId) => {
+        activeReads += 1;
+        return userId === 7 ? rules(2) : null;
+      },
+    },
+    ruleVersions: { of: (userId, setId, version) => (userId === 7 && setId === 3 && (version === 1 || version === 2) ? rules(version) : null) },
+    examples,
+    unitOfWork: new SqliteUnitOfWork(db),
+    clock,
+  };
+  return { deps, examples, clock, activeReads: () => activeReads };
+}
 
 function setup() {
   const jira = new FakeJiraGateway();
@@ -15,9 +45,10 @@ function setup() {
   let forgets = 0;
   let gateClears = 0;
   const ai = new WorklogAiScript();
-  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai, logBatchGate: { clear: () => (gateClears += 1) } });
+  const seed = seedDeps();
+  const h = worklogAssistantHarness({ jira, reminder, shortDays: { forgetAll: () => (forgets += 1) }, ai, logBatchGate: { clear: () => (gateClears += 1) }, editExamples: seed.deps });
   const post = (body: unknown) => h.routes.request("/jira", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
-  return { jira, h, post, reminder, ai, forgets: () => forgets, gateClears: () => gateClears };
+  return { jira, h, post, reminder, ai, seed, forgets: () => forgets, gateClears: () => gateClears };
 }
 
 describe("harness Worklog Assistant (088, hợp đồng testing-harness.md)", () => {
@@ -334,15 +365,15 @@ describe("harness /ai (095 D-10)", () => {
 
   it("POST thay cả hàng đợi, không xoá bộ đếm; next() đếm lần gọi + model; hết hàng → null; GET trả { calls, lastModel }", async () => {
     const { h, ai } = setup();
-    expect(await (await h.routes.request("/ai")).json()).toEqual({ calls: 0, lastModel: null });
+    expect(await (await h.routes.request("/ai")).json()).toEqual({ calls: 0, lastModel: null, lastExamples: null });
     const res = await postAi(h, { steps: [{ output: { kind: "clarify" } }, { fail: "timeout" }, { output: null }] });
     expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
-    expect(ai.next("claude-mai")).toEqual({ output: { kind: "clarify" } });
+    expect(ai.next("claude-mai", "")).toEqual({ output: { kind: "clarify" } });
     await postAi(h, { steps: [{ fail: "rate_limited" }, { output: null }] });
-    expect(ai.next("claude-mai")).toEqual({ fail: "rate_limited" });
-    expect(ai.next(null)).toEqual({ output: null });
-    expect(ai.next("claude-an")).toBeNull();
-    expect(await (await h.routes.request("/ai")).json()).toEqual({ calls: 4, lastModel: "claude-an" });
+    expect(ai.next("claude-mai", "")).toEqual({ fail: "rate_limited" });
+    expect(ai.next(null, "")).toEqual({ output: null });
+    expect(ai.next("claude-an", "")).toBeNull();
+    expect(await (await h.routes.request("/ai")).json()).toEqual({ calls: 4, lastModel: "claude-an", lastExamples: null });
   });
 
   it.each([
@@ -358,16 +389,106 @@ describe("harness /ai (095 D-10)", () => {
     await postAi(h, { steps: [{ output: 7 }] });
     const res = await postAi(h, body);
     expect([res.status, await res.json()]).toEqual([400, { error: "invalid_body" }]);
-    expect(ai.next(null)).toEqual({ output: 7 });
+    expect(ai.next(null, "")).toEqual({ output: 7 });
   });
 
   it("reset: hàng đợi rỗng, calls 0, lastModel null", async () => {
     const { h, ai } = setup();
     await postAi(h, { steps: [{ output: 1 }] });
-    ai.next("m");
+    ai.next("m", "");
     h.reset();
-    expect(ai.stats()).toEqual({ calls: 0, lastModel: null });
-    expect(ai.next(null)).toBeNull();
+    expect(ai.stats()).toEqual({ calls: 0, lastModel: null, lastExamples: null });
+    expect(ai.next(null, "")).toBeNull();
+  });
+});
+
+describe("harness lastExamples, POST /edit-examples (099 D-8, AC-11)", () => {
+  const seedPost = (h: ReturnType<typeof setup>["h"], body: unknown) =>
+    h.routes.request("/edit-examples", { method: "POST", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const EX = {
+    userText: "họp sprint 1 tiếng",
+    aiEntry: { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "Họp sprint" },
+    logged: { date: "2026-12-10", logTicket: "SM-2", workRef: null, durationMinutes: 60, description: "Họp sprint" },
+  };
+
+  it("lastExamples: null sau reset, khi content không phải JSON object / không có khoá examples / examples không phải mảng; = mảng nguyên văn", () => {
+    const { ai, h } = setup();
+    expect(ai.stats().lastExamples).toBeNull();
+    ai.next("m", JSON.stringify({ now: "x", examples: [{ message: "a", aiDraft: { logTicket: null } }] }));
+    expect(ai.stats().lastExamples).toEqual([{ message: "a", aiDraft: { logTicket: null } }]);
+    ai.next("m", JSON.stringify({ ruleSet: {}, instruction: "098" }));
+    expect(ai.stats().lastExamples).toBeNull();
+    ai.next("m", JSON.stringify({ examples: [] }));
+    expect(ai.stats().lastExamples).toEqual([]);
+    for (const content of ["không phải JSON", "[1]", "null", JSON.stringify({ examples: {} })]) {
+      ai.next("m", JSON.stringify({ examples: [1] }));
+      ai.next("m", content);
+      expect(ai.stats().lastExamples, content).toBeNull();
+    }
+    ai.next("m", JSON.stringify({ examples: [2] }));
+    h.reset();
+    expect(ai.stats()).toEqual({ calls: 0, lastModel: null, lastExamples: null });
+  });
+
+  it("gieo: bộ đang dùng + phiên bản hiện hành (đọc một lần), createdAt = đồng hồ + i giây; id theo thứ tự; ruleSetId/ruleVersion tường minh", async () => {
+    const s = setup();
+    const res = await seedPost(s.h, { username: "MAI", examples: [EX, { ...EX, userText: "b" }, { ...EX, userText: "c", ruleSetId: 3, ruleVersion: 1, createdAt: "2026-12-01T00:00:00Z" }] });
+    expect(res.status).toBe(200);
+    const { ids } = (await res.json()) as { ids: number[] };
+    expect(ids).toEqual([1, 2, 3]);
+    expect(s.seed.activeReads()).toBe(1);
+    const saved = s.seed.examples.listForRuleSet(7, 3);
+    expect(saved.map((e) => [e.id, e.ruleVersion, e.createdAt])).toEqual([
+      [2, 2, "2026-12-11T03:00:01.000Z"],
+      [1, 2, "2026-12-11T03:00:00.000Z"],
+      [3, 1, "2026-12-01T00:00:00.000Z"],
+    ]);
+    expect(saved[1]).toMatchObject({ userText: "họp sprint 1 tiếng", aiEntry: EX.aiEntry, logged: EX.logged });
+  });
+
+  it("cắt 50 mỗi người ngay trong lần gieo; ids gồm cả id đã bị cắt", async () => {
+    const s = setup();
+    const examples = Array.from({ length: 55 }, (_, i) => ({ ...EX, userText: `câu ${i}` }));
+    const res = await seedPost(s.h, { username: "mai", examples });
+    const { ids } = (await res.json()) as { ids: number[] };
+    expect(ids).toHaveLength(55);
+    expect(s.seed.examples.countOf(7)).toBe(50);
+    expect(s.seed.examples.listForRuleSet(7, 3).at(-1)?.id).toBe(6);
+  });
+
+  it.each([
+    ["{}", {}],
+    ["thiếu username", { examples: [EX] }],
+    ["examples rỗng", { username: "mai", examples: [] }],
+    ["61 phần tử", { username: "mai", examples: Array.from({ length: 61 }, () => EX) }],
+    ["khoá lạ", { username: "mai", examples: [EX], x: 1 }],
+    ["khoá lạ phần tử", { username: "mai", examples: [{ ...EX, x: 1 }] }],
+    ["userText trắng", { username: "mai", examples: [{ ...EX, userText: "   " }] }],
+    ["logTicket sai", { username: "mai", examples: [{ ...EX, aiEntry: { ...EX.aiEntry, logTicket: "sm-1" } }] }],
+    ["logged.logTicket null", { username: "mai", examples: [{ ...EX, logged: { ...EX.logged, logTicket: null } }] }],
+    ["ngày không có thật", { username: "mai", examples: [{ ...EX, logged: { ...EX.logged, date: "2026-02-30" } }] }],
+    ["phút 0", { username: "mai", examples: [{ ...EX, logged: { ...EX.logged, durationMinutes: 0 } }] }],
+    ["chỉ ruleSetId", { username: "mai", examples: [{ ...EX, ruleSetId: 3 }] }],
+    ["phiên bản không có", { username: "mai", examples: [EX, { ...EX, ruleSetId: 3, ruleVersion: 9 }] }],
+    ["bộ của người khác", { username: "lan", examples: [{ ...EX, ruleSetId: 3, ruleVersion: 1 }] }],
+    ["createdAt hỏng", { username: "mai", examples: [{ ...EX, createdAt: "hôm qua" }] }],
+    ["JSON hỏng", "{"],
+  ])("thân sai (%s) → 400 invalid_body, không ghi gì", async (_n, body) => {
+    const s = setup();
+    const res = await seedPost(s.h, body);
+    expect([res.status, await res.json()]).toEqual([400, { error: "invalid_body" }]);
+    expect(s.seed.examples.countOf(7) + s.seed.examples.countOf(8)).toBe(0);
+  });
+
+  it("404 user_not_found; 409 no_rule_set; 413 payload_too_large (thân > 2 MiB): không ghi gì", async () => {
+    const s = setup();
+    expect([(await seedPost(s.h, { username: "an", examples: [EX] })).status]).toEqual([404]);
+    const res = await seedPost(s.h, { username: "lan", examples: [EX] });
+    expect([res.status, await res.json()]).toEqual([409, { error: "no_rule_set" }]);
+    const big = JSON.stringify({ username: "mai", examples: [{ ...EX, userText: "x".repeat(MAX_EDIT_EXAMPLE_SEED_BODY_BYTES) }] });
+    const tooLarge = await seedPost(s.h, big);
+    expect([tooLarge.status, await tooLarge.json()]).toEqual([413, { error: "payload_too_large" }]);
+    expect(s.seed.examples.countOf(7) + s.seed.examples.countOf(8)).toBe(0);
   });
 });
 

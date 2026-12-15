@@ -40,7 +40,9 @@ import { SqliteChatRepository } from "../contexts/worklog/infrastructure/sqlite-
 import { SqliteDraftRepository } from "../contexts/worklog/infrastructure/sqlite-draft-repository.ts";
 import { LogBatchGate } from "../contexts/worklog/application/log-batch-gate.ts";
 import { PreviewLogBatch } from "../contexts/worklog/application/preview-log-batch.ts";
+import type { VnDate } from "../contexts/worklog/domain/vn-date.ts";
 import { LogDraftBatch } from "../contexts/worklog/application/log-draft-batch.ts";
+import { DeleteEditExample, ListEditExamples } from "../contexts/worklog/application/edit-examples.ts";
 import { SqliteLoggedWorklogRepository } from "../contexts/worklog/infrastructure/sqlite-logged-worklog-repository.ts";
 import {
   MAX_CHAT_MESSAGE_BODY_BYTES,
@@ -127,7 +129,11 @@ function build(cipher?: SecretCipher) {
   editExamples = new SqliteEditExampleRepository(fx.db);
   const readSnapshot = new ReadRuleSetSnapshot({ repository: ruleSets });
   const toDraft = (r: ReturnType<ReadRuleSetSnapshot["of"]>): DraftRuleSet | null => (r.ok ? { ruleSetId: r.snapshot.ruleSetId, version: r.snapshot.version, instruction: r.snapshot.instruction, rows: r.snapshot.rows } : null);
-  const ruleVersions = { of: (u: number, id: number, v: number) => toDraft(readSnapshot.of(u, id, v)), latest: (u: number, id: number) => toDraft(readSnapshot.latest(u, id)) };
+  const ruleVersions = { of: (u: number, id: number, v: number) => toDraft(readSnapshot.of(u, id, v)), latest: (u: number, id: number) => {
+      const r = readSnapshot.latest(u, id);
+      return r.ok ? { found: true as const, ruleSet: r.snapshot === null ? null : toDraft({ ok: true, snapshot: r.snapshot }) } : { found: false as const };
+    },
+  };
   const api = createApiRouter(app);
   registerWorklogAssistantApi(
     api,
@@ -184,6 +190,8 @@ function build(cipher?: SecretCipher) {
       }),
       previewLogBatch: new PreviewLogBatch({ credentials, gateway: jira, myWorklogs: readMyWorklogs, logged, drafts, rules: noRules, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
       logDraftBatch: new LogDraftBatch({ credentials, gateway: jira, drafts, logged, rules: noRules, examples: editExamples, ruleVersions, gate, shortDays: tracker, unitOfWork, clock: fx.clock, log, elapsedMs: () => 0 }),
+      listEditExamples: new ListEditExamples({ examples: editExamples, ruleVersions, unitOfWork }),
+      deleteEditExample: new DeleteEditExample({ examples: editExamples, unitOfWork }),
     },
     () => actor,
   );
@@ -197,7 +205,7 @@ const call = (method: string, path: string, body?: unknown) =>
 const reply = async (res: Response) => [res.status, await res.json()];
 
 describe("088 D-2 route của Worklog Assistant", () => {
-  it("ba mươi mốt route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6 + một của 102 D-2, metadata đúng; (102) trần byte ở route ghi Jira", () => {
+  it("ba mươi ba route: bốn của 088 D-2 + sáu của 089 D-6 + một của 090 D-6 + ba của 091 D-6 + hai của 092 D-6 + hai của 093 D-6 + sáu của 094 D-6 + năm của 095 D-11 + hai của 096 D-12 + một của 098 D-6 + một của 102 D-2 + hai của 099 D-7, metadata đúng; (102) trần byte ở route ghi Jira", () => {
     expect(table).toEqual([
       { method: "GET", path: "/api/worklog-assistant/setup", tool: "worklog-assistant", access: "read" },
       { method: "GET", path: "/api/worklog-assistant/admin/jira", tool: "worklog-assistant", access: "read", adminOnly: true },
@@ -225,6 +233,8 @@ describe("088 D-2 route của Worklog Assistant", () => {
       { method: "PATCH", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
       { method: "DELETE", path: "/api/worklog-assistant/rule-sets/:id", tool: "worklog-assistant", access: "self", bodyOptional: true },
       { method: "PUT", path: "/api/worklog-assistant/active-rule-set", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_RULE_SET_OP_BODY_BYTES },
+      { method: "GET", path: "/api/worklog-assistant/edit-examples", tool: "worklog-assistant", access: "read" },
+      { method: "DELETE", path: "/api/worklog-assistant/edit-examples/:id", tool: "worklog-assistant", access: "self", bodyOptional: true },
       { method: "GET", path: "/api/worklog-assistant/chat", tool: "worklog-assistant", access: "read" },
       { method: "POST", path: "/api/worklog-assistant/chat/messages", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_CHAT_MESSAGE_BODY_BYTES },
       { method: "POST", path: "/api/worklog-assistant/chat/new", tool: "worklog-assistant", access: "self", maxBodyBytes: MAX_EMPTY_BODY_BYTES },
@@ -1272,6 +1282,83 @@ describe("094 D-6 /rule-sets, /active-rule-set, PUT /rules mở rộng (AC-11)",
     const json = JSON.stringify({ ruleSetId: Number.MAX_SAFE_INTEGER, baseVersion: Number.MAX_SAFE_INTEGER, rows, instruction: fill(4000) });
     expect(new TextEncoder().encode(json).byteLength).toBeLessThanOrEqual(maxValidRuleSetBodyBytes());
     expect(MAX_RULES_BODY_BYTES).toBe(2 * maxValidRuleSetBodyBytes());
+  });
+});
+
+describe("099 D-7 GET /edit-examples, DELETE /edit-examples/:id (AC-11)", () => {
+  const T0 = "2026-12-11T03:00:00.000Z";
+  const ROW = { project: "Core API", kind: "A", defaultLogTicket: "CORE-1", workTypeTickets: [], signals: { jiraPrefixes: ["CORE"], repos: [], keywords: [] }, referencePatterns: ["CORE-{số}"] };
+  const req = async (method: string, path: string, body?: unknown): Promise<[number, any]> => {
+    const res = await call(method, path, body);
+    expect(res.headers.get("cache-control"), `${method} ${path}`).toContain("no-store");
+    const text = await res.text();
+    return [res.status, text === "" ? undefined : JSON.parse(text)];
+  };
+  const example = (ruleSetId: number, ruleVersion: number, createdAt: string) => ({
+    ruleSetId,
+    ruleVersion,
+    userText: "fix bug CORE-7 1 tiếng",
+    aiEntry: { logTicket: "CORE-1", workRef: null, durationMinutes: 60, description: "Fix bug" },
+    logged: { date: "2026-12-10" as VnDate, logTicket: "CORE-1", workRef: "CORE-7", durationMinutes: 60, description: "Fix bug đăng nhập" },
+    createdAt,
+  });
+  beforeEach(() => fx.clock.set(T0));
+
+  it("GET: query sai → 400; bộ không có/của người khác/đã xoá → 404; DTO đúng khoá, mới → cũ, usable theo phiên bản mới nhất", async () => {
+    as(7);
+    const [, v1] = await req("PUT", "/rules", { baseVersion: null, rows: [ROW] });
+    const setId: number = v1.ruleSet.id;
+    for (const q of ["", "?x=1", `?ruleSetId=${setId}&x=1`, `?ruleSetId=${setId}&ruleSetId=${setId}`, "?ruleSetId=0", "?ruleSetId=01", "?ruleSetId=abc", "?ruleSetId=1.5"]) {
+      expect(await req("GET", `/edit-examples${q}`), q).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await req("GET", `/edit-examples?ruleSetId=${setId}`)).toEqual([200, { max: 50, perPrompt: 10, examples: [] }]);
+    const a = editExamples.add(7, example(setId, 1, "2026-12-10T02:00:00.000Z"), null);
+    const b = editExamples.add(7, example(setId, 1, "2026-12-10T17:05:00.000Z"), null);
+    const [status, body] = await req("GET", `/edit-examples?ruleSetId=${setId}`);
+    expect(status).toBe(200);
+    expect(body.examples.map((e: { id: number }) => e.id)).toEqual([b, a]);
+    expect(Object.keys(body.examples[0])).toEqual(["id", "createdAt", "createdTime", "date", "message", "aiDraft", "logged", "changed", "usable"]);
+    expect(body.examples[0]).toEqual({
+      id: b,
+      createdAt: "2026-12-10T17:05:00.000Z",
+      createdTime: "00:05 11/12/2026",
+      date: "2026-12-10",
+      message: "fix bug CORE-7 1 tiếng",
+      aiDraft: { logTicket: "CORE-1", workRef: null, durationMinutes: 60, description: "Fix bug" },
+      logged: { logTicket: "CORE-1", workRef: "CORE-7", durationMinutes: 60, description: "Fix bug đăng nhập" },
+      changed: ["workRef", "description"],
+      usable: true,
+    });
+    // Đổi ticket mặc định ở phiên bản 2 → ví dụ phiên bản 1 không dùng được.
+    await req("PUT", "/rules", { baseVersion: 1, rows: [{ ...ROW, defaultLogTicket: "CORE-2" }] });
+    const [, after] = await req("GET", `/edit-examples?ruleSetId=${setId}`);
+    expect(after.examples.map((e: { usable: boolean }) => e.usable)).toEqual([false, false]);
+    as(8);
+    expect(await req("GET", `/edit-examples?ruleSetId=${setId}`)).toEqual([404, { error: "not_found" }]);
+    expect(await req("GET", "/edit-examples?ruleSetId=999")).toEqual([404, { error: "not_found" }]);
+    as(7);
+    const [, made] = await req("POST", "/rule-sets", { name: "Phụ" });
+    expect(await req("GET", `/edit-examples?ruleSetId=${made.ruleSet.id}`)).toEqual([200, { max: 50, perPrompt: 10, examples: [] }]);
+    await req("DELETE", `/rule-sets/${made.ruleSet.id}`);
+    expect(await req("GET", `/edit-examples?ruleSetId=${made.ruleSet.id}`)).toEqual([404, { error: "not_found" }]);
+  });
+
+  it("DELETE: không thân hoặc {} → 200 deleted; của người khác / không có → 404 (ví dụ còn nguyên); :id sai / thân lạ → 400", async () => {
+    as(7);
+    const [, v1] = await req("PUT", "/rules", { baseVersion: null, rows: [ROW] });
+    const a = editExamples.add(7, example(v1.ruleSet.id, 1, "2026-12-10T02:00:00.000Z"), null);
+    const b = editExamples.add(7, example(v1.ruleSet.id, 1, "2026-12-10T03:00:00.000Z"), null);
+    for (const bad of ["0", "abc", "01", "-1", "1.5"]) expect(await req("DELETE", `/edit-examples/${bad}`), bad).toEqual([400, { error: "invalid_input" }]);
+    expect(await req("DELETE", `/edit-examples/${a}`, { x: 1 })).toEqual([400, { error: "invalid_input" }]);
+    as(8);
+    expect(await req("DELETE", `/edit-examples/${a}`)).toEqual([404, { error: "not_found" }]);
+    expect(editExamples.countOf(7)).toBe(2);
+    as(7);
+    expect(await req("DELETE", `/edit-examples/${a}`)).toEqual([200, { deleted: true }]);
+    expect(await req("DELETE", `/edit-examples/${a}`)).toEqual([404, { error: "not_found" }]);
+    const res = await app.request(`${API}/edit-examples/${b}`, { method: "DELETE" });
+    expect(res.status).toBe(200);
+    expect(editExamples.countOf(7)).toBe(0);
   });
 });
 

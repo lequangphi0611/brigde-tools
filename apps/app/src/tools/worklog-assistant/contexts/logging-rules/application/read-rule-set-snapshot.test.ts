@@ -89,14 +89,14 @@ describe("093 ReadRuleSetSnapshot (D-4, AC-11)", () => {
     expect(read.of(2, idB, 3)).toEqual({ ok: false, error: "not_found" });
   });
 
-  it("099 AC-11: latest = phiên bản lớn nhất của bộ, dù không đang dùng; người khác, không có, đã xoá, chưa có phiên bản → not_found", () => {
+  it("099 AC-11: latest = phiên bản lớn nhất của bộ, dù không đang dùng; người khác, không có, đã xoá → not_found; chưa có phiên bản → snapshot null", () => {
     const a = save.save(2, { baseVersion: null, rows: [row("Core", "CORE-{số}")] });
     const idA = a.ok ? a.ruleSet.ruleSetId : -1;
     clock.set(T1);
     save.save(2, { baseVersion: 1, rows: [row("Core", "CORE-{số}")], instruction: "v2" });
     const made = create.create(2, { name: "B" });
     const idB = made.ok ? made.ruleSet.id : -1;
-    expect(read.latest(2, idB)).toEqual({ ok: false, error: "not_found" });
+    expect(read.latest(2, idB)).toEqual({ ok: true, snapshot: null });
     save.save(2, { ruleSetId: idB, baseVersion: null, rows: [], instruction: "b1" });
     expect(read.latest(2, idA)).toEqual({ ok: true, snapshot: { ruleSetId: idA, version: 2, savedAt: T1, rows: [expect.objectContaining({ project: "Core" })], instruction: "v2" } });
     expect(read.latest(2, idB)).toMatchObject({ ok: true, snapshot: { ruleSetId: idB, version: 1, instruction: "b1" } });
