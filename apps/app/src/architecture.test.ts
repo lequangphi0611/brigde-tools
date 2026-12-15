@@ -487,7 +487,11 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
   });
 
   it("L17 (095 AC-15, ADR-0046) DraftAssistantAi, ActiveRuleSetReader chỉ khai báo ở application của Worklog; không lớp nào trong tool cài chúng (adapter ở composition root); Worklog không import Logging Rules hay Kho bí mật AI", () => {
-    for (const [name, port] of [["DraftAssistantAi", "draft-assistant-ai.port.ts"], ["ActiveRuleSetReader", "active-rule-set-reader.port.ts"]] as const) {
+    for (const [name, port] of [
+      ["DraftAssistantAi", "draft-assistant-ai.port.ts"],
+      ["ActiveRuleSetReader", "active-rule-set-reader.port.ts"],
+      ["RuleSetVersionReader", "rule-set-version-reader.port.ts"],
+    ] as const) {
       const declared = codeFiles.map(rel).filter((p) => new RegExp(`(^|\\n)\\s*(export\\s+)?(interface\\s+${name}\\b|type\\s+${name}\\s*=|class\\s+${name}\\b)`).test(read(p)));
       expect(declared).toEqual([`${APP}/${port}`]);
       const impls = files.filter((p) => !isTest(p) && new RegExp(`implements\\s+[^{]*\\b${name}\\b`).test(read(p)));

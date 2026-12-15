@@ -29,4 +29,15 @@ export class ReadRuleSetSnapshot {
     const found = this.deps.repository.version(set.id, version);
     return found === null ? { ok: false, error: "not_found" } : { ok: true, snapshot: snapshotOf(found) };
   }
+
+  /**
+   * (099 D-7) Phiên bản mới nhất (lớn nhất) của bộ `ruleSetId` của người này, dù bộ có đang dùng hay không. Bộ không thuộc người này, không
+   * có, đã xoá mềm, hoặc chưa có phiên bản nào → `not_found`.
+   */
+  latest(ownerUserId: number, ruleSetId: number): RuleSetSnapshotRead {
+    const set = this.deps.repository.findById(ruleSetId);
+    if (set === null || set.ownerUserId !== ownerUserId || set.deletedAt !== null) return { ok: false, error: "not_found" };
+    const version = this.deps.repository.currentVersion(set.id);
+    return version === null ? { ok: false, error: "not_found" } : { ok: true, snapshot: snapshotOf(version) };
+  }
 }

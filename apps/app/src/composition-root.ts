@@ -92,7 +92,10 @@ import type { InstructionReviewAi } from "./tools/worklog-assistant/contexts/log
 import { SqliteRuleSetRepository } from "./tools/worklog-assistant/contexts/logging-rules/infrastructure/sqlite-rule-set-repository.ts";
 import { ReminderAutoRefreshSwitch } from "./tools/worklog-assistant/test-harness/reminder-auto-refresh.ts";
 import { ReadRuleSetSnapshot } from "./tools/worklog-assistant/contexts/logging-rules/application/read-rule-set-snapshot.ts";
+import type { RuleSetSnapshot } from "./tools/worklog-assistant/contexts/logging-rules/domain/rule-set.ts";
 import type { ActiveRuleSetReader } from "./tools/worklog-assistant/contexts/worklog/application/active-rule-set-reader.port.ts";
+import type { RuleSetVersionReader } from "./tools/worklog-assistant/contexts/worklog/application/rule-set-version-reader.port.ts";
+import type { DraftRuleSet } from "./tools/worklog-assistant/contexts/worklog/domain/worklog-draft.ts";
 import type { DraftAiFailureReason, DraftAssistantAi } from "./tools/worklog-assistant/contexts/worklog/application/draft-assistant-ai.port.ts";
 import { GetChat, StartNewChat } from "./tools/worklog-assistant/contexts/worklog/application/chat-thread.ts";
 import { GetDraftDay, SaveDraftDay } from "./tools/worklog-assistant/contexts/worklog/application/save-draft-day.ts";
@@ -546,7 +549,10 @@ function wireWorklogAssistant(w: {
   // 094: nhiều bộ mỗi người, bộ đang dùng, xoá mềm (migration 0024); cùng một repository cho mọi use case.
   const ruleSets = new SqliteRuleSetRepository(w.storage);
   // 095 (ADR-0045, ADR-0046): Worklog đọc bộ rule đang dùng qua port của mình; adapter bọc `ReadRuleSetSnapshot` của Logging Rules ở đây.
-  const activeRuleSet = activeRuleSetReaderOf(new ReadRuleSetSnapshot({ repository: ruleSets }));
+  const readRuleSetSnapshot = new ReadRuleSetSnapshot({ repository: ruleSets });
+  const activeRuleSet = activeRuleSetReaderOf(readRuleSetSnapshot);
+  // 099 (D-5, D-7): ví dụ sửa so ánh xạ theo đúng phiên bản / phiên bản mới nhất của bộ, cũng qua port của Worklog.
+  const ruleSetVersions = ruleSetVersionReaderOf(readRuleSetSnapshot);
   const drafts = new SqliteDraftRepository(w.storage);
   const chats = new SqliteChatRepository(w.storage);
   // 096 (D-8): một cổng một lô mỗi người trong tiến trình, dùng chung cho lô log, lưu nháp và bước áp thao tác của chat.
@@ -597,25 +603,43 @@ function wireWorklogAssistant(w: {
   return { api, shortDays: tracker, logBatchGate };
 }
 
-/** Adapter `ActiveRuleSetReader` (095 D-7): bản chụp phiên bản hiện hành của bộ đang dùng → hình dạng của Worklog (chỉ trường prompt cần). */
+/** Bản chụp bộ rule của Logging Rules → hình dạng của Worklog (chỉ trường prompt và so ánh xạ cần; 095 D-7, 099 D-5). */
+function draftRuleSetOf(s: RuleSetSnapshot): DraftRuleSet {
+  return {
+    ruleSetId: s.ruleSetId,
+    version: s.version,
+    instruction: s.instruction,
+    rows: s.rows.map((r) => ({
+      project: r.project,
+      kind: r.kind,
+      defaultLogTicket: r.defaultLogTicket,
+      workTypeTickets: r.workTypeTickets.map((t) => ({ workType: t.workType, ticket: t.ticket })),
+      signals: { jiraPrefixes: [...r.signals.jiraPrefixes], repos: [...r.signals.repos], keywords: [...r.signals.keywords] },
+      referencePatterns: [...r.referencePatterns],
+    })),
+  };
+}
+
+/** Adapter `ActiveRuleSetReader` (095 D-7): bản chụp phiên bản hiện hành của bộ đang dùng. */
 function activeRuleSetReaderOf(read: ReadRuleSetSnapshot): ActiveRuleSetReader {
   return {
     current: (userId) => {
       const s = read.current(userId);
-      if (s === null) return null;
-      return {
-        ruleSetId: s.ruleSetId,
-        version: s.version,
-        instruction: s.instruction,
-        rows: s.rows.map((r) => ({
-          project: r.project,
-          kind: r.kind,
-          defaultLogTicket: r.defaultLogTicket,
-          workTypeTickets: r.workTypeTickets.map((t) => ({ workType: t.workType, ticket: t.ticket })),
-          signals: { jiraPrefixes: [...r.signals.jiraPrefixes], repos: [...r.signals.repos], keywords: [...r.signals.keywords] },
-          referencePatterns: [...r.referencePatterns],
-        })),
-      };
+      return s === null ? null : draftRuleSetOf(s);
+    },
+  };
+}
+
+/** Adapter `RuleSetVersionReader` (099 D-5, D-7): đúng phiên bản / phiên bản mới nhất của một bộ của chính người dùng. */
+function ruleSetVersionReaderOf(read: ReadRuleSetSnapshot): RuleSetVersionReader {
+  return {
+    of: (userId, ruleSetId, version) => {
+      const r = read.of(userId, ruleSetId, version);
+      return r.ok ? draftRuleSetOf(r.snapshot) : null;
+    },
+    latest: (userId, ruleSetId) => {
+      const r = read.latest(userId, ruleSetId);
+      return r.ok ? draftRuleSetOf(r.snapshot) : null;
     },
   };
 }
