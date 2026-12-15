@@ -11,9 +11,9 @@ import {
   type JiraBaseUrl,
   type JiraCallOptions,
   type JiraGateway,
+  type JiraAuth,
   type JiraIdentity,
   type JiraIssueRead,
-  type JiraPat,
   type JiraServerProbe,
   type JiraUnreachableReason,
   type JiraWhoAmI,
@@ -218,11 +218,11 @@ export class FakeJiraGateway implements JiraGateway {
   private last: JiraBaseUrl | null = null;
   private readonly myself = new Map<string, FakeJiraMyselfScript>();
   private myselfCalls = 0;
-  private lastWho: { readonly baseUrl: JiraBaseUrl; readonly token: JiraPat } | null = null;
+  private lastWho: { readonly baseUrl: JiraBaseUrl; readonly token: JiraAuth } | null = null;
   private readonly worklogData = new Map<string, FakeJiraWorklogsScript>();
   private worklogReads = 0;
   private nextWorklogId = 1;
-  private lastRead: { readonly baseUrl: JiraBaseUrl; readonly token: JiraPat; readonly window: JqlWindow } | null = null;
+  private lastRead: { readonly baseUrl: JiraBaseUrl; readonly token: JiraAuth; readonly window: JqlWindow } | null = null;
   private readonly extraIssues = new Map<string, Map<string, string | null>>();
   private readonly issueScripts = new Map<string, Map<string, FakeJiraIssueReadScript>>();
   private issueReads = 0;
@@ -303,12 +303,12 @@ export class FakeJiraGateway implements JiraGateway {
   }
 
   /** Chỉ cho unit test: địa chỉ, token và cửa sổ JQL của lần `listWorklogs` cuối. */
-  lastWorklogWindow(): { readonly baseUrl: JiraBaseUrl; readonly token: JiraPat; readonly window: JqlWindow } | null {
+  lastWorklogWindow(): { readonly baseUrl: JiraBaseUrl; readonly token: JiraAuth; readonly window: JqlWindow } | null {
     return this.lastRead;
   }
 
   /** Chỉ cho unit test: địa chỉ và token của lần `whoAmI` cuối. */
-  lastWhoAmI(): { readonly baseUrl: JiraBaseUrl; readonly token: JiraPat } | null {
+  lastWhoAmI(): { readonly baseUrl: JiraBaseUrl; readonly token: JiraAuth } | null {
     return this.lastWho;
   }
 
@@ -324,25 +324,35 @@ export class FakeJiraGateway implements JiraGateway {
     return probeOf(this.script);
   }
 
-  async whoAmI(baseUrl: JiraBaseUrl, token: JiraPat, opts: JiraCallOptions): Promise<JiraWhoAmI> {
+  async whoAmI(baseUrl: JiraBaseUrl, token: JiraAuth, opts: JiraCallOptions): Promise<JiraWhoAmI> {
     this.myselfCalls++;
     this.lastWho = { baseUrl, token };
     if (opts.signal?.aborted) return { kind: "unreachable", reason: "timeout" };
-    return whoAmIOf(this.myself.get(token) ?? UNKNOWN_TOKEN);
+    return whoAmIOf(this.myselfOf(token) ?? UNKNOWN_TOKEN);
   }
 
-  async listWorklogs(baseUrl: JiraBaseUrl, token: JiraPat, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead> {
+  async listWorklogs(baseUrl: JiraBaseUrl, token: JiraAuth, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead> {
     this.worklogReads++;
     this.lastRead = { baseUrl, token, window };
     if (opts.signal?.aborted) return { kind: "unreachable", reason: "timeout", requests: 0 };
-    const myself = this.myself.get(token);
-    const me = myself && "user" in myself ? jiraIdentityOf(myself.user) : null;
+    const me = this.identityOf(token);
     if (me === null) return { kind: "unauthorized", requests: 1 }; // Jira: token lạ → 401 ngay ở search
-    return readWorklogs(this.worklogData.get(token) ?? NO_WORKLOGS, me, window);
+    return readWorklogs(this.worklogData.get(this.keyOf(token) ?? "") ?? NO_WORKLOGS, me, window);
   }
 
-  private identityOf(token: string): JiraIdentity | null {
-    const myself = this.myself.get(token);
+  /** Khoá bảng của một giá trị xác thực: PAT → chính chuỗi. (102) `JiraCloudAuth` chưa hiểu → `null` (như token lạ). */
+  private keyOf(auth: JiraAuth): string | null {
+    return typeof auth === "string" ? auth : null;
+  }
+
+  /** Phản hồi `myself` của một giá trị xác thực (token lạ → `undefined`). */
+  private myselfOf(auth: JiraAuth): FakeJiraMyselfScript | undefined {
+    const key = this.keyOf(auth);
+    return key === null ? undefined : this.myself.get(key);
+  }
+
+  private identityOf(auth: JiraAuth): JiraIdentity | null {
+    const myself = this.myselfOf(auth);
     return myself && "user" in myself ? jiraIdentityOf(myself.user) : null;
   }
 
@@ -355,19 +365,21 @@ export class FakeJiraGateway implements JiraGateway {
     return seed ? { summary: jiraIssueSummaryOf(seed.summary) } : undefined;
   }
 
-  async readIssue(_baseUrl: JiraBaseUrl, token: JiraPat, key: string, opts: JiraCallOptions): Promise<JiraIssueRead> {
+  async readIssue(_baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, opts: JiraCallOptions): Promise<JiraIssueRead> {
     this.issueReads++;
     if (opts.signal?.aborted) return { kind: "unreachable", reason: "timeout" };
+    const token = this.keyOf(auth) ?? "";
     const script = this.issueScripts.get(token)?.get(key);
     if (script) return issueReadOf(script);
-    if (this.identityOf(token) === null) return { kind: "unauthorized" };
+    if (this.identityOf(auth) === null) return { kind: "unauthorized" };
     const issue = this.issueOf(token, key);
     return issue ? { kind: "ok", key, summary: issue.summary } : { kind: "not_found" };
   }
 
-  async addWorklog(_baseUrl: JiraBaseUrl, token: JiraPat, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite> {
+  async addWorklog(_baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite> {
     this.worklogWrites++;
-    const me = this.identityOf(token);
+    const token = this.keyOf(auth) ?? "";
+    const me = this.identityOf(auth);
     this.writeLog.push({ issueKey: key, body: JSON.parse(worklogWriteBodyOf(request)) as unknown, query: "", asKey: me?.key ?? null });
     if (opts.signal?.aborted) return { kind: "unreachable", reason: "timeout" };
     if (me === null) return { kind: "unauthorized" }; // Jira: token lạ → 401, không lấy bước

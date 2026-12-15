@@ -1,6 +1,7 @@
 /**
- * Cổng Jira Server/DC (088, ADR-0044): ACL dùng chung trong tool `worklog-assistant`. File này giữ kiểu giá trị của cổng;
- * mỗi story thêm phương thức thì thêm cùng ca fake + ca contract (`testing/jira-gateway.contract.ts`).
+ * Cổng Jira (088, ADR-0044; 102, ADR-0047: thêm biến thể Jira Cloud chọn theo `JiraAuth`): ACL dùng chung trong tool `worklog-assistant`.
+ * File này giữ kiểu giá trị của cổng; mỗi story thêm phương thức thì thêm cùng ca fake + ca contract (`testing/jira-gateway.contract.ts`).
+ * Đường dẫn REST trong JSDoc dưới đây là của biến thể Server/DC; biến thể Cloud: ADR-0047.
  */
 
 /** Địa chỉ Jira đã qua `parseJiraBaseUrl` (Worklog domain): tuyệt đối http/https, không user:pass/query/fragment/`/rest/`, không `/` cuối. */
@@ -39,6 +40,24 @@ export type JiraEmail = string & { readonly __brand: "JiraEmail" };
 /** API token Jira Cloud đã qua `parseJiraApiToken` (102 D-4): cùng luật `parseJiraPat`. Bí mật: không log, không trả trình duyệt. */
 export type JiraApiToken = string & { readonly __brand: "JiraApiToken" };
 
+/** Thông tin đăng nhập Jira Cloud (102 D-4): email tài khoản Atlassian + API token. Chỉ sống trong bộ nhớ một lời gọi. */
+export interface JiraCloudAuth {
+  readonly flavor: "cloud";
+  readonly email: JiraEmail;
+  readonly apiToken: JiraApiToken;
+}
+
+/**
+ * Xác thực của một lời gọi cổng (102 D-4): chuỗi (`JiraPat`) = Jira Server/DC như 089; `JiraCloudAuth` = Jira Cloud. Domain và use case chỉ
+ * chuyển nguyên giá trị này; adapter chọn biến thể (đường dẫn, header, bộ đọc) **duy nhất** theo nó.
+ */
+export type JiraAuth = JiraPat | JiraCloudAuth;
+
+/** Loại Jira của một giá trị xác thực (102 D-1). Thuần. */
+export function flavorOfAuth(auth: JiraAuth): JiraFlavor {
+  return typeof auth === "string" ? "server" : auth.flavor;
+}
+
 /**
  * Định danh Jira của chủ token (089 D-1, D-2; `GET /rest/api/2/myself`). `key` (khoá người dùng, không đổi khi đổi username) và `name`
  * (username) 1–255 ký tự không ký tự điều khiển; `displayName` ≤ 255 ký tự hoặc `null`. Kiểm bằng `jiraIdentityOf` (Worklog domain).
@@ -75,6 +94,8 @@ export interface JiraCallOptions {
 /**
  * Cổng Jira (088 D-4, ADR-0044). Mọi lời gọi chỉ tới `baseUrl` đã kiểm + đường dẫn cố định; không đi theo chuyển hướng,
  * không thử lại. Không ném cho ca dự kiến (mọi lỗi mạng → `unreachable`). Ngoài transaction.
+ * (102 D-7) Tham số `auth` chọn biến thể: `JiraPat` → Server/DC (`Bearer`, REST v2 như mô tả từng phương thức); `JiraCloudAuth` → Cloud
+ * (`Basic`, REST v3, `search/jql` phân trang `nextPageToken`, tác giả `accountId`, comment ADF). Rào an toàn và mã kết quả giống hệt.
  */
 export interface JiraGateway {
   /** `GET <baseUrl>/rest/api/2/serverInfo`, không xác thực (088). Mỗi lần gọi đúng một request. */
@@ -84,7 +105,7 @@ export interface JiraGateway {
    * theo chuyển hướng (token không bao giờ rời origin của `baseUrl`), không thử lại (kể cả 401). Người gọi chỉ truyền địa chỉ đã gắn với
    * token lúc lưu (D-5): PAT đã lưu lấy qua `JiraCredentials` của Worklog.
    */
-  whoAmI(baseUrl: JiraBaseUrl, token: JiraPat, opts: JiraCallOptions): Promise<JiraWhoAmI>;
+  whoAmI(baseUrl: JiraBaseUrl, auth: JiraAuth, opts: JiraCallOptions): Promise<JiraWhoAmI>;
   /**
    * Worklog (mọi tác giả) của các ticket khớp JQL `worklogAuthor = currentUser() AND worklogDate >= "<from>" AND worklogDate <= "<to>"`
    * (adapter dựng JQL; không nhận chuỗi JQL từ ngoài), 090 D-3/D-4: đúng một `GET …/rest/api/2/search` rồi tuần tự
@@ -92,20 +113,20 @@ export interface JiraGateway {
    * lỗi ở bất kỳ request nào → cả lần đọc lỗi (không kết quả một phần). `opts.timeoutMs` là **hạn tổng** của cả lần đọc (mỗi request
    * còn bị giới hạn 10 giây). Người gọi chỉ truyền PAT lấy qua `JiraCredentials.forUser` cùng địa chỉ đã gắn. Ngoài transaction.
    */
-  listWorklogs(baseUrl: JiraBaseUrl, token: JiraPat, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead>;
+  listWorklogs(baseUrl: JiraBaseUrl, auth: JiraAuth, window: JqlWindow, opts: JiraCallOptions): Promise<JiraWorklogRead>;
   /**
    * (096 D-7) `GET <baseUrl>/rest/api/2/issue/<key>?fields=summary`, `Authorization: Bearer <token>`: ticket tồn tại/xem được + summary cho
    * hộp xác nhận. `key` phải qua `isJiraIssueKey` (khoá sai là lỗi lập trình → ném). Đúng một request; không đi theo chuyển hướng, không
    * thử lại; thân ≤ 64 KiB. Người gọi chỉ truyền PAT lấy qua `JiraCredentials.forUser` cùng địa chỉ đã gắn. Ngoài transaction.
    */
-  readIssue(baseUrl: JiraBaseUrl, token: JiraPat, key: string, opts: JiraCallOptions): Promise<JiraIssueRead>;
+  readIssue(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, opts: JiraCallOptions): Promise<JiraIssueRead>;
   /**
    * (096 D-7) `POST <baseUrl>/rest/api/2/issue/<key>/worklog`, `Content-Type: application/json`, thân **đúng ba khoá** dựng từ
    * `request` (`comment`, `started`, `timeSpentSeconds`; không bao giờ `author`, `updateAuthor`, `visibility`, `id`), không query param.
    * Đúng một request; không đi theo chuyển hướng, **không thử lại trong mọi trường hợp** (POST không idempotent); thân response ≤ 64 KiB.
    * Người gọi chỉ truyền PAT lấy qua `JiraCredentials.forUser`. Ngoài transaction.
    */
-  addWorklog(baseUrl: JiraBaseUrl, token: JiraPat, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite>;
+  addWorklog(baseUrl: JiraBaseUrl, auth: JiraAuth, key: string, request: WorklogWriteRequest, opts: JiraCallOptions): Promise<JiraWorklogWrite>;
 }
 
 // ---- 090: đọc worklog (D-3) ----

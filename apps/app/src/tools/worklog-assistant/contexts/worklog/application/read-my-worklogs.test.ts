@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { AesGcmSecretCipher } from "../../../../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { InMemoryMasterKeyStore } from "../../../../../shared/infrastructure/secrets/in-memory-master-key-store.ts";
-import type { JiraBaseUrl, JiraCallOptions, JiraGateway, JiraPat, JiraWorklogRead, JqlWindow } from "../../../shared/ports/jira-gateway.port.ts";
+import type { JiraBaseUrl, JiraCallOptions, JiraAuth, JiraGateway, JiraWorklogRead, JqlWindow } from "../../../shared/ports/jira-gateway.port.ts";
 import { FakeJiraGateway, type FakeJiraIssueSeed } from "../../../test-harness/fake-jira-gateway.ts";
 import { jiraConnectionFixture } from "../infrastructure/testing/jira-connection-fixture.ts";
 import { JiraCredentials } from "./jira-credentials.ts";
@@ -87,7 +87,7 @@ describe("ReadMyWorklogs.day (090 D-5, AC-17)", () => {
   });
 
   it("gửi listWorklogs tới địa chỉ đã gắn với token của JiraCredentials.forUser, cửa sổ ±1 ngày, hạn tổng 30 giây, signal của request", async () => {
-    let seen: { baseUrl: JiraBaseUrl; token: JiraPat; window: JqlWindow; opts: JiraCallOptions } | null = null;
+    let seen: { baseUrl: JiraBaseUrl; token: JiraAuth; window: JqlWindow; opts: JiraCallOptions } | null = null;
     const gateway: JiraGateway = { readIssue: async () => ({ kind: "not_jira" }), addWorklog: async () => ({ kind: "not_jira" }), 
       checkServer: async () => ({ kind: "not_jira" }),
       whoAmI: async () => ({ kind: "not_jira" }),
