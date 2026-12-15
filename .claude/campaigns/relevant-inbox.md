@@ -16,8 +16,8 @@
 | 6 | 105 Liên quan tới tôi + chuông lọc | /feature | code xong, CI xanh trừ 104 AC-11/13 chờ user re-lock | |
 | 7 | 109 Lý do trên mục chuông | /feature | ✅ | 024d274, c662b87 |
 | 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | ✅ | 2cf199f, c662b87 |
-| 9 | 107 Inbox tab Liên quan / Tất cả | /feature | chờ | |
-| 10 | 111 Ghim ở Inbox | /feature | chờ | |
+| 9 | 107 Inbox tab Liên quan / Tất cả | /feature | chờ user (spec draft; tab Liên quan mặc định cần re-lock 12 test của 105/106/109) | |
+| 10 | 111 Ghim ở Inbox | /feature | chờ 107 | |
 
 ## Hẹn kế
 Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, chạy tiếp; đã hỏi 105: chờ kết quả 110 hay làm theo phương án an toàn. Session chạy campaign bắt đầu bằng `/campaign resume relevant-inbox`.
@@ -31,6 +31,8 @@ Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, 
 - 106 GATE 2: chữ nút cố định "Quan tâm" (không đổi thành "Đang quan tâm"), bật/tắt báo bằng sao đặc/rỗng + `aria-pressed`; tooltip mới "Báo issue này trên chuông của bạn" / "Bỏ quan tâm"; canvas https://claude.ai/artifact/Xd9U4JvhvujZtZ9MGsao7H
 - 109 GATE 3: khoá e2e 109 AC-7…11
 - 106 GATE 3: khoá e2e 106 AC-9…17
+- 107 dừng: tab Liên quan mặc định làm đỏ 12 test đã khoá của chính chiến dịch (105 AC-15/16/17/19/21, 106 AC-9/10/11/13/14, 109 AC-9/10), ngoài danh sách re-lock được uỷ. Đề xuất: mở `/?view=all` trước các dòng đó, không đổi ý test
+- 107/111 làm trước mốc "M2 dùng thật 1 tuần" của epic (campaign đã gồm 107/111); `/roadmap replan` sau M2 có thể chỉnh
 - 112 GATE 1 dừng: bỏ modal cần sửa thêm dòng `aria-modal="true"` của e2e 027 AC-1, ngoài quyền re-lock (027 AC-7/AC-22). Đã hỏi user 2026-12-15 (đề xuất cho sửa). Trong lúc chờ làm 108
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm
