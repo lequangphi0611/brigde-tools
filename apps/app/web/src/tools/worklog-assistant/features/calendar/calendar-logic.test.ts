@@ -339,3 +339,16 @@ describe("api: URL, key, ánh xạ phản hồi", () => {
     expect(ddmmyyyy(MAX)).toBe("12/12/2027");
   });
 });
+
+describe("102 AC-13 Notice kết nối trang lịch theo Loại Jira", () => {
+  it("not_connected: Cloud nói email và API token; loại chưa có → câu Server; lý do khác giữ nguyên", async () => {
+    const { calendarConnectionNoticeOf } = await import("./calendar-logic.ts");
+    const { copy } = await import("./calendar-copy.ts");
+    expect(calendarConnectionNoticeOf("not_connected", "cloud")).toEqual({
+      title: copy.connection.not_connected.title,
+      body: "Kết nối Jira bằng email và API token Atlassian của chính bạn để xem lịch worklog.",
+    });
+    expect(calendarConnectionNoticeOf("not_connected", undefined)).toEqual({ title: copy.connection.not_connected.title, body: copy.connection.not_connected.body });
+    expect(calendarConnectionNoticeOf("unset", "cloud")).toEqual({ title: copy.connection.unset.title, body: copy.connection.unset.body });
+  });
+});

@@ -2,12 +2,14 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
+import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { errorDataOf } from "../day/index.ts";
 import { urlViewOf } from "./api.ts";
 import { copy } from "./calendar-copy.ts";
 import {
   barPeriodOf,
   calendarBar,
+  calendarConnectionNoticeOf,
   calendarErrorCopyOf,
   calendarPageView,
   calendarQueryOf,
@@ -35,6 +37,7 @@ export function WorklogCalendarPage() {
   const query = calendarQueryOf(route.useSearch());
   const navigate = useNavigate();
   const { read, fetching, reread, queryKey, keyId } = useWorklogCalendar(query);
+  const flavor = useJiraFlavor();
   const dayOff = useDayOffToggle(queryKey, keyId);
   const page = calendarPageView(read, fetching);
   const urlView = urlViewOf(query);
@@ -47,7 +50,7 @@ export function WorklogCalendarPage() {
 
   let body;
   if (page.state === "unset" || page.state === "not_connected" || page.state === "needs_reentry") {
-    const notice = copy.connection[page.state];
+    const notice = calendarConnectionNoticeOf(page.state, flavor.data);
     body = (
       <Notice
         variant={page.state === "needs_reentry" ? "warning" : "default"}

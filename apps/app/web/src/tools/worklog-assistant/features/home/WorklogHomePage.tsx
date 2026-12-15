@@ -7,7 +7,8 @@ import { JiraConnectionBlock } from "../jira-connection/index.ts";
 import { ReminderSettingsBlock } from "../reminder/index.ts";
 import { RulesHomeLink } from "../rules/index.ts";
 import { copy } from "./home-copy.ts";
-import { homeState } from "./home-logic.ts";
+import { homeState, readyBodyOf } from "./home-logic.ts";
+import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
 import { useWorklogSetup } from "./use-worklog-setup.ts";
 import styles from "./WorklogHomePage.module.css";
 
@@ -20,6 +21,7 @@ import styles from "./WorklogHomePage.module.css";
 export function WorklogHomePage() {
   const setup = useWorklogSetup();
   const isAdmin = useIsAdmin();
+  const flavor = useJiraFlavor();
   const state = homeState(setup.data, setup.isError);
   const role = isAdmin ? "admin" : "member";
   const settingsLink = isAdmin
@@ -53,7 +55,7 @@ export function WorklogHomePage() {
         ) : (
           <>
             <Notice variant="success" flush testId="worklog-jira-ready" data-role={role} title={copy.readyTitle} {...settingsLink}>
-              <p>{copy.readyBody}</p>
+              <p>{readyBodyOf(flavor.data)}</p>
             </Notice>
             <JiraConnectionBlock onUrlNotSet={() => void setup.refetch()} />
             <ReminderSettingsBlock />

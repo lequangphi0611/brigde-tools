@@ -1,3 +1,4 @@
+import { copyFlavorOf, type JiraFlavor } from "../../shared/jira-flavor.ts";
 import type { DayConnectionReason, DayRead, DayReadFailure, MyWorklogDayDto } from "./api.ts";
 import { copy } from "./day-copy.ts";
 
@@ -130,4 +131,14 @@ export function errorDataOf(failure: DayReadFailure): Readonly<Record<`data-${st
   if (failure.kind === "http") return { "data-kind": "http", "data-status": String(failure.status) };
   if (failure.kind === "unreachable") return { "data-kind": "unreachable", "data-reason": failure.reason };
   return { "data-kind": failure.kind };
+}
+
+/**
+ * Notice kết nối của trang ngày (`worklog-day-notice`): tiêu đề + thân theo lý do; `not_connected` theo Loại Jira (102: Cloud nói "email và
+ * API token"; loại đang tải hay lỗi → câu Server). Câu `unset`, `needs_reentry` giữ nguyên.
+ */
+export function connectionNoticeOf(reason: DayConnectionReason, flavor: JiraFlavor | undefined): { readonly title: string; readonly body: string } {
+  const c = copy.connection[reason];
+  if (reason === "not_connected" && copyFlavorOf(flavor) === "cloud") return { title: c.title, body: copy.connection.notConnectedCloud };
+  return { title: c.title, body: c.body };
 }

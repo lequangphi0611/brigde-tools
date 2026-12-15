@@ -6,7 +6,8 @@ import { IconClock, IconExternal, IconRetry, IconWarn } from "../../../../shared
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { copy } from "./chat-copy.ts";
-import { previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
+import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
+import { noticeForFlavor, previewNoticeView, resultView, selectionView, type LogNoticeView, type ResultView, type SelectionView } from "./log-batch-logic.ts";
 import styles from "./LogBatchDialog.module.css";
 import { useLogBatch } from "./use-log-batch.ts";
 
@@ -31,13 +32,15 @@ export function LogBatchDialog({ dates, onClose, onRefresh }: LogBatchDialogProp
   const noticeId = useId();
   const resultRef = useRef<HTMLDivElement>(null);
   const b = useLogBatch(dates, onRefresh);
+  const flavor = useJiraFlavor();
   const { phase } = b;
 
   const preview = b.read?.ok === true ? b.read.preview : null;
   const view: SelectionView | null = preview !== null ? selectionView(preview, b.selection) : null;
   const result: ResultView | null = b.batch?.kind === "done" ? resultView(b.batch.result, preview) : null;
-  const errorNotice: LogNoticeView | null =
+  const rawErrorNotice: LogNoticeView | null =
     phase !== "error" ? null : b.batch?.kind === "error" ? b.batch.notice : b.read !== undefined && !b.read.ok ? previewNoticeView(b.read.failure) : null;
+  const errorNotice = rawErrorNotice !== null ? noticeForFlavor(rawErrorNotice, flavor.data) : null;
 
   useEffect(() => {
     if (phase === "done") resultRef.current?.focus();

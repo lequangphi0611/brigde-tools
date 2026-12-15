@@ -12,3 +12,12 @@ describe("088 AC-1/AC-2 trạng thái trang tool", () => {
     expect(homeState({ jira: { configured: true } }, true)).toBe("ready");
   });
 });
+
+describe("102 AC-13 câu trang tool theo Loại Jira", () => {
+  it("Cloud nói email và API token; Server, đang tải hay lỗi → câu Server", async () => {
+    const { readyBodyOf } = await import("./home-logic.ts");
+    expect(readyBodyOf("cloud")).toBe("Mỗi người kết nối Jira bằng email và API token Atlassian của chính mình ở khối bên dưới.");
+    expect(readyBodyOf("server")).toBe("Mỗi người kết nối Jira bằng Personal Access Token của chính mình ở khối bên dưới.");
+    expect(readyBodyOf(undefined)).toBe(readyBodyOf("server"));
+  });
+});

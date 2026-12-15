@@ -7,8 +7,10 @@ import {
   putConnection,
   type CheckOutcome,
   type ConnectionData,
+  type SaveInput,
   type SaveOutcome,
 } from "./api.ts";
+import { jiraFlavorQueryKey } from "../../shared/jira-flavor.ts";
 import { checkNeedsReload } from "./connection-logic.ts";
 
 /** Kết nối Jira của chính người dùng (`GET …/connection`). Không gọi Jira. Tải lại khi quay lại cửa sổ (như 088, không có chủ đề đẩy). */
@@ -21,15 +23,19 @@ export function useJiraConnection() {
 }
 
 /**
- * Lưu token (`PUT …/connection`, gọi Jira một lần). Token đọc qua `readToken` lúc gửi, không là biến của mutation, để không nằm trong
- * cache của React Query. Không ném; thành công thì tải lại kết nối (lưu thất bại không đổi gì phía server).
+ * Lưu thông tin đăng nhập (`PUT …/connection`, gọi Jira một lần). PAT hay email + API token đọc qua `readInput` lúc gửi, không là biến
+ * của mutation, để không nằm trong cache của React Query. Không ném; thành công thì tải lại kết nối (lưu thất bại không đổi gì phía
+ * server); `flavor_mismatch` (102) tải lại loại Jira (form đổi theo loại mới) và kết nối (có thể đã thành "cần nhập lại").
  */
-export function useSaveJiraToken(readToken: () => string) {
+export function useSaveJiraToken(readInput: () => SaveInput) {
   const client = useQueryClient();
   return useMutation<SaveOutcome, never, void>({
-    mutationFn: () => putConnection(readToken()),
+    mutationFn: () => putConnection(readInput()),
     onSuccess: async (outcome) => {
       if (outcome.ok) await client.invalidateQueries({ queryKey: jiraConnectionQueryKey });
+      else if (outcome.error === "flavor_mismatch") {
+        await Promise.all([client.invalidateQueries({ queryKey: jiraFlavorQueryKey }), client.invalidateQueries({ queryKey: jiraConnectionQueryKey })]);
+      }
     },
   });
 }

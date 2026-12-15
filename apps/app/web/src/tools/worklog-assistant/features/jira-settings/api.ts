@@ -1,4 +1,5 @@
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+import type { JiraFlavor } from "../../shared/jira-flavor.ts";
 
 /** DTO khai báo lại từ `/api/worklog-assistant/admin/jira*` (088 D-2; khớp server, web không import server). */
 export interface JiraSettingsDto {
@@ -9,7 +10,7 @@ export interface JiraSettingsDto {
 
 export type JiraUnreachableReason = "timeout" | "dns" | "refused" | "tls" | "network";
 
-/** `result` của `POST …/admin/jira/check` (200). */
+/** `result` của `POST …/admin/jira/check` (200). Loại phát hiện suy ra từ `pat` (102: `cloud` → Jira Cloud). */
 export type JiraServerCheck =
   | { readonly kind: "ok"; readonly version: string; readonly pat: "supported" | "unsupported" | "cloud" }
   | { readonly kind: "auth_required" }
@@ -56,7 +57,8 @@ async function send<T>(method: "PUT" | "POST", url: string, body: unknown): Prom
   throw new JiraSettingsCallError(res.status, code, typeof obj.reason === "string" ? obj.reason : undefined);
 }
 
-export const putJiraBaseUrl = (baseUrl: string): Promise<JiraSettingsDto> => send("PUT", BASE, { baseUrl });
+/** Lưu địa chỉ cùng loại Jira trong một lần ghi (102 D-2); response giữ `{ baseUrl, insecure }`. */
+export const putJiraBaseUrl = (baseUrl: string, flavor: JiraFlavor): Promise<JiraSettingsDto> => send("PUT", BASE, { baseUrl, flavor });
 export const postJiraCheck = (baseUrl: string): Promise<{ readonly result: JiraServerCheck }> => send("POST", `${BASE}/check`, { baseUrl });
 
 // ---- Liên kết Jira của thành viên (089 D-6, chỉ admin) ----

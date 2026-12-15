@@ -26,6 +26,8 @@ export const copy = {
   connection: {
     unset: { title: "Chưa đặt địa chỉ Jira", body: "Admin cần đặt địa chỉ Jira của công ty trước khi app đọc được worklog của bạn." },
     not_connected: { title: "Chưa kết nối Jira", body: "Kết nối Jira bằng Personal Access Token của chính bạn để xem worklog theo ngày." },
+    /** 102: thân `not_connected` khi Loại Jira là Cloud. */
+    notConnectedCloud: "Kết nối Jira bằng email và API token Atlassian của chính bạn để xem worklog theo ngày.",
     needs_reentry: {
       title: "Cần nhập lại token Jira",
       body: "Token Jira đã lưu của bạn không dùng được nữa: có thể đã hết hạn, bị thu hồi, hoặc địa chỉ Jira đã đổi. Nhập lại token ở trang Kết nối Jira để xem worklog.",

@@ -203,3 +203,17 @@ describe("AC-10 câu lỗi theo kind (mục UI)", () => {
     expect(errorDataOf({ kind: "app_error" })).toEqual({ "data-kind": "app_error" });
   });
 });
+
+describe("102 AC-13 Notice kết nối trang ngày theo Loại Jira", () => {
+  it("not_connected: Cloud nói email và API token; loại chưa có → câu Server; lý do khác giữ nguyên", async () => {
+    const { connectionNoticeOf } = await import("./day-logic.ts");
+    const { copy } = await import("./day-copy.ts");
+    expect(connectionNoticeOf("not_connected", "cloud")).toEqual({
+      title: copy.connection.not_connected.title,
+      body: "Kết nối Jira bằng email và API token Atlassian của chính bạn để xem worklog theo ngày.",
+    });
+    expect(connectionNoticeOf("not_connected", undefined)).toEqual({ title: copy.connection.not_connected.title, body: copy.connection.not_connected.body });
+    expect(connectionNoticeOf("not_connected", "server")).toEqual(connectionNoticeOf("not_connected", undefined));
+    expect(connectionNoticeOf("needs_reentry", "cloud")).toEqual({ title: copy.connection.needs_reentry.title, body: copy.connection.needs_reentry.body });
+  });
+});

@@ -4,6 +4,8 @@ import { copy } from "./jira-settings-copy.ts";
 import {
   canCheck,
   checkResultView,
+  flavorFromCheck,
+  isFlavorUnsaved,
   isUnsaved,
   linkNameView,
   linksState,
@@ -50,19 +52,39 @@ describe("088 AC-11…AC-13 kết quả Kiểm tra", () => {
       role: "status",
       title: "Kết nối được Jira 9.12.0",
       body: ["Phiên bản này hỗ trợ Personal Access Token: mọi người kết nối Jira bằng token cá nhân được.", TIME],
-      attrs: { "data-kind": "ok", "data-pat": "supported" },
+      attrs: { "data-kind": "ok", "data-pat": "supported", "data-flavor": "server" },
     });
   });
-  it("ok/unsupported và cloud: warning, role status", () => {
+  it("ok/unsupported: warning, role status", () => {
     const u = checkResultView({ kind: "ok", version: "8.13.5", pat: "unsupported" }, AT, false);
-    expect([u.tone, u.role, u.title, u.attrs]).toEqual(["warning", "status", "Jira 8.13.5 chưa có Personal Access Token", { "data-kind": "ok", "data-pat": "unsupported" }]);
+    expect([u.tone, u.role, u.title, u.attrs]).toEqual([
+      "warning",
+      "status",
+      "Jira 8.13.5 chưa có Personal Access Token",
+      { "data-kind": "ok", "data-pat": "unsupported", "data-flavor": "server" },
+    ]);
     expect(u.body[0]).toContain("cần Jira 8.14 trở lên");
-    const c = checkResultView({ kind: "ok", version: "1001.0.0", pat: "cloud" }, AT, false);
-    expect([c.tone, c.role, c.title]).toEqual(["warning", "status", "Đây là Jira Cloud, không thuộc phạm vi tool"]);
   });
-  it("auth_required: default, role status, không data-pat", () => {
+  it("102 AC-13 ok/cloud: success, role status, data-flavor cloud, không còn câu \"không thuộc phạm vi\"", () => {
+    const c = checkResultView({ kind: "ok", version: "1001.0.0-SNAPSHOT", pat: "cloud" }, AT, false);
+    expect(c).toEqual({
+      tone: "success",
+      role: "status",
+      title: "Kết nối được Jira Cloud",
+      body: ["Mọi người kết nối bằng email tài khoản Atlassian và API token của chính mình. Ô Loại Jira đã được chọn sẵn là Jira Cloud.", TIME],
+      attrs: { "data-kind": "ok", "data-pat": "cloud", "data-flavor": "cloud" },
+    });
+    expect(JSON.stringify(c)).not.toContain("không thuộc phạm vi");
+    expect(JSON.stringify(copy)).not.toContain("không thuộc phạm vi");
+  });
+  it("auth_required: default, role status, không data-pat/data-flavor; 102 thêm dòng nhắc chọn tay trước dòng giờ", () => {
     const v = checkResultView({ kind: "auth_required" }, AT, false);
     expect([v.tone, v.role, v.title, v.attrs]).toEqual(["default", "status", "Máy chủ trả lời nhưng cần đăng nhập", { "data-kind": "auth_required" }]);
+    const manual = "App không nhận ra loại Jira khi máy chủ cần đăng nhập: tự chọn Loại Jira ở trên trước khi lưu.";
+    expect(v.body.slice(-2)).toEqual([manual, TIME]);
+    expect(v.lineTestIds).toEqual({ [manual]: "worklog-jira-flavor-manual" });
+    expect(checkResultView({ kind: "auth_required" }, AT, true).body.slice(-3)).toEqual(["Địa chỉ vừa kiểm tra chưa được lưu.", manual, TIME]);
+    expect(checkResultView({ kind: "not_jira" }, AT, false).lineTestIds).toBeUndefined();
   });
   it("lỗi: error, role alert, data-status / data-reason", () => {
     const r = checkResultView({ kind: "redirect" }, AT, false);
@@ -84,6 +106,30 @@ describe("088 AC-11…AC-13 kết quả Kiểm tra", () => {
   it("địa chỉ chưa lưu: thêm dòng ngay trước dòng giờ", () => {
     const v = checkResultView({ kind: "not_jira" }, AT, true);
     expect(v.body.slice(-2)).toEqual(["Địa chỉ vừa kiểm tra chưa được lưu.", TIME]);
+  });
+});
+
+describe("102 AC-13 Loại Jira ở Cài đặt Jira", () => {
+  it("chọn sẵn loại từ kết quả Kiểm tra ok; kết quả khác ok không chọn", () => {
+    expect(flavorFromCheck({ kind: "ok", version: "1001.0.0", pat: "cloud" })).toBe("cloud");
+    expect(flavorFromCheck({ kind: "ok", version: "9.12.0", pat: "supported" })).toBe("server");
+    expect(flavorFromCheck({ kind: "ok", version: "8.13.5", pat: "unsupported" })).toBe("server");
+    for (const o of [{ kind: "auth_required" }, { kind: "redirect" }, { kind: "not_jira" }, { kind: "http", status: 404 }, { kind: "app_error" }] as const) {
+      expect(flavorFromCheck(o)).toBeNull();
+    }
+    expect(flavorFromCheck({ kind: "unreachable", reason: "dns" })).toBeNull();
+  });
+  it("câu chưa lưu khi loại đang chọn khác loại đang lưu", () => {
+    expect(isFlavorUnsaved("cloud", "server")).toBe(true);
+    expect(isFlavorUnsaved("server", "cloud")).toBe(true);
+    expect(isFlavorUnsaved("cloud", "cloud")).toBe(false);
+  });
+  it("copy nguyên văn mục UI", () => {
+    expect(copy.flavor.legend).toBe("Loại Jira");
+    expect(copy.flavor.names).toEqual({ server: "Jira Server/Data Center", cloud: "Jira Cloud" });
+    expect(copy.flavor.hint).toBe("Đổi loại Jira thì mọi người phải nhập lại thông tin đăng nhập Jira.");
+    expect(copy.flavor.unsaved).toBe("Loại đang chọn chưa được lưu. Bấm “Lưu địa chỉ” để áp dụng.");
+    expect(copy.savedFlavorLabel).toBe("Loại Jira đang lưu");
   });
 });
 

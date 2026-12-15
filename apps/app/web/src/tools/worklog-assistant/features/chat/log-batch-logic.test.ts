@@ -384,3 +384,15 @@ describe("097 cảnh báo log trùng (AC-7, UI-1…UI-5)", () => {
     expect(previewReadOf({ status: 200, json: noCheck })).toEqual({ ok: false, failure: { error: "app_error" } });
   });
 });
+
+describe("102 AC-13 Notice chưa kết nối của hộp log theo Loại Jira", () => {
+  it("Cloud đổi thân câu not_connected; Server/đang tải giữ nguyên; lỗi khác không đổi", async () => {
+    const { noticeForFlavor } = await import("./log-batch-logic.ts");
+    const nc = previewNoticeView({ error: "not_connected" });
+    expect(noticeForFlavor(nc, "cloud")).toEqual({ ...nc, body: "Kết nối Jira bằng email và API token Atlassian của chính bạn để log work. Nháp vẫn giữ nguyên." });
+    expect(noticeForFlavor(nc, undefined)).toBe(nc);
+    expect(noticeForFlavor(nc, "server")).toBe(nc);
+    const nr = previewNoticeView({ error: "needs_reentry" });
+    expect(noticeForFlavor(nr, "cloud")).toBe(nr);
+  });
+});

@@ -1,3 +1,4 @@
+import type { JiraFlavor } from "../../shared/jira-flavor.ts";
 import type { JiraLinkRow, JiraLinkTokenState, JiraServerCheck, RemoveLinkOutcome } from "./api.ts";
 import { copy } from "./jira-settings-copy.ts";
 
@@ -35,7 +36,21 @@ export interface CheckResultView {
   readonly title: string;
   readonly body: readonly string[];
   readonly attrs: Readonly<Record<`data-${string}`, string>>;
+  /** `data-testid` của một dòng thân theo chữ của dòng (102: dòng nhắc chọn tay `worklog-jira-flavor-manual` ở `auth_required`). */
+  readonly lineTestIds?: Readonly<Record<string, string>>;
 }
+
+/**
+ * Loại Jira phát hiện từ một lần Kiểm tra (102 D-3): `ok` → `pat` `cloud` thì `cloud`, `supported`/`unsupported` thì `server`; kết quả
+ * khác `ok` → `null` (không chọn sẵn, admin tự chọn).
+ */
+export function flavorFromCheck(outcome: CheckOutcome): JiraFlavor | null {
+  if (outcome.kind !== "ok") return null;
+  return outcome.pat === "cloud" ? "cloud" : "server";
+}
+
+/** Câu "chưa lưu" (`worklog-jira-flavor-unsaved`): loại đang chọn khác loại đang lưu. */
+export const isFlavorUnsaved = (selected: JiraFlavor, saved: JiraFlavor): boolean => selected !== saved;
 
 const p2 = (n: number): string => String(n).padStart(2, "0");
 const hm = (d: Date): string => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
@@ -46,7 +61,7 @@ function headOf(outcome: CheckOutcome): Pick<CheckResultView, "tone" | "role" | 
     case "ok":
       if (outcome.pat === "supported") return { tone: "success", role: "status", title: r.supportedTitle(outcome.version), text: r.supportedBody };
       if (outcome.pat === "unsupported") return { tone: "warning", role: "status", title: r.unsupportedTitle(outcome.version), text: r.unsupportedBody };
-      return { tone: "warning", role: "status", title: r.cloudTitle, text: r.cloudBody };
+      return { tone: "success", role: "status", title: r.cloudTitle, text: r.cloudBody };
     case "auth_required":
       return { tone: "default", role: "status", title: r.authTitle, text: r.authBody };
     case "redirect":
@@ -66,15 +81,21 @@ function headOf(outcome: CheckOutcome): Pick<CheckResultView, "tone" | "role" | 
 
 /**
  * Kết quả nút Kiểm tra (`worklog-jira-check-result`): tone/role theo loại, tiêu đề bằng chữ, thân; dòng cuối "Kiểm tra lúc HH:mm.",
- * trước nó "Địa chỉ vừa kiểm tra chưa được lưu." khi `unsaved`. Không câu nào chứa địa chỉ, host hay thân response.
+ * trước nó "Địa chỉ vừa kiểm tra chưa được lưu." khi `unsaved`. `ok` có `data-flavor` (loại phát hiện, 102); `auth_required` thêm dòng nhắc
+ * chọn tay Loại Jira trước dòng giờ. Không câu nào chứa địa chỉ, host hay thân response.
  */
 export function checkResultView(outcome: CheckOutcome, at: Date, unsaved: boolean): CheckResultView {
   const { text, ...head } = headOf(outcome);
   const attrs: Record<`data-${string}`, string> = { "data-kind": outcome.kind };
-  if (outcome.kind === "ok") attrs["data-pat"] = outcome.pat;
+  if (outcome.kind === "ok") {
+    attrs["data-pat"] = outcome.pat;
+    attrs["data-flavor"] = outcome.pat === "cloud" ? "cloud" : "server";
+  }
   if (outcome.kind === "http") attrs["data-status"] = String(outcome.status);
   if (outcome.kind === "unreachable") attrs["data-reason"] = outcome.reason;
-  return { ...head, body: [text, ...(unsaved ? [copy.result.unsaved] : []), copy.result.at(hm(at))], attrs };
+  const manual = outcome.kind === "auth_required" ? [copy.flavor.manual] : [];
+  const body = [text, ...(unsaved ? [copy.result.unsaved] : []), ...manual, copy.result.at(hm(at))];
+  return { ...head, body, attrs, ...(manual.length > 0 ? { lineTestIds: { [copy.flavor.manual]: "worklog-jira-flavor-manual" } } : {}) };
 }
 
 // ---- Liên kết Jira của thành viên (089 UI-2) ----

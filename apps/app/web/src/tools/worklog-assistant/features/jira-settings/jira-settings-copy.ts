@@ -1,10 +1,25 @@
-/** Copy trang Cài đặt Jira (spec 088, mục UI, nguyên văn; câu gợi ý đổi địa chỉ và khối Liên kết theo spec 089). */
+/** Copy trang Cài đặt Jira (spec 088, mục UI, nguyên văn; câu gợi ý đổi địa chỉ và khối Liên kết theo spec 089; Loại Jira theo spec 102). */
 export const copy = {
   title: "Cài đặt Jira",
-  intro: "Địa chỉ Jira Server/Data Center của công ty. Mọi thành viên dùng chung địa chỉ này khi kết nối Jira bằng token cá nhân. Chỉ admin thấy trang này.",
+  intro:
+    "Địa chỉ và loại Jira của công ty. Mọi thành viên dùng chung cài đặt này khi kết nối Jira bằng thông tin đăng nhập của chính mình. Chỉ admin thấy trang này.",
   blockTitle: "Địa chỉ Jira",
   states: { not_set: "Chưa đặt", set: "Đã đặt" },
   savedLabel: "Địa chỉ đang lưu",
+  /** 102: dòng facts "Loại Jira đang lưu" (khi địa chỉ đã đặt). */
+  savedFlavorLabel: "Loại Jira đang lưu",
+  /** 102: nhóm lựa chọn Loại Jira. */
+  flavor: {
+    legend: "Loại Jira",
+    names: { server: "Jira Server/Data Center", cloud: "Jira Cloud" },
+    descriptions: {
+      server: "Jira cài trong công ty. Mỗi người kết nối bằng Personal Access Token.",
+      cloud: "Site dạng https://tên-công-ty.atlassian.net. Mỗi người kết nối bằng email tài khoản Atlassian và API token.",
+    },
+    hint: "Đổi loại Jira thì mọi người phải nhập lại thông tin đăng nhập Jira.",
+    unsaved: "Loại đang chọn chưa được lưu. Bấm “Lưu địa chỉ” để áp dụng.",
+    manual: "App không nhận ra loại Jira khi máy chủ cần đăng nhập: tự chọn Loại Jira ở trên trước khi lưu.",
+  },
   inputLabel: "Địa chỉ Jira",
   placeholder: "https://jira.congty.vn",
   hint: "Địa chỉ gốc của Jira, giữ đường dẫn ngữ cảnh nếu có (vd. https://jira.congty.vn/jira). Không thêm /rest/… vì app tự thêm.",
@@ -39,8 +54,8 @@ export const copy = {
     supportedBody: "Phiên bản này hỗ trợ Personal Access Token: mọi người kết nối Jira bằng token cá nhân được.",
     unsupportedTitle: (v: string) => `Jira ${v} chưa có Personal Access Token`,
     unsupportedBody: "Worklog Assistant đăng nhập Jira bằng Personal Access Token, cần Jira 8.14 trở lên. Hỏi người quản trị Jira về việc nâng cấp.",
-    cloudTitle: "Đây là Jira Cloud, không thuộc phạm vi tool",
-    cloudBody: "Worklog Assistant chỉ hỗ trợ Jira Server/Data Center nội bộ của công ty. Kiểm tra lại địa chỉ.",
+    cloudTitle: "Kết nối được Jira Cloud",
+    cloudBody: "Mọi người kết nối bằng email tài khoản Atlassian và API token của chính mình. Ô Loại Jira đã được chọn sẵn là Jira Cloud.",
     authTitle: "Máy chủ trả lời nhưng cần đăng nhập",
     authBody: "Jira này không cho xem phiên bản khi chưa đăng nhập. Đây không phải lỗi: phiên bản sẽ được kiểm lại khi có token cá nhân.",
     redirectTitle: "Địa chỉ chuyển hướng sang trang khác",

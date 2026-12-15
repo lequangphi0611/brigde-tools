@@ -5,10 +5,14 @@ import {
   blockLayout,
   blockState,
   canSave,
+  canSaveCloud,
   checkNeedsReload,
   checkResultView,
+  formCopy,
   formMode,
+  hasText,
   linkedNameView,
+  reentryCopy,
   savedNoteOf,
   saveErrorView,
 } from "./connection-logic.ts";
@@ -195,5 +199,132 @@ describe("089 ánh xạ phản hồi API (không ném, không giữ trường l�
     expect(checkOutcomeOf({ status: 403, json: { error: "forbidden" } })).toEqual({ kind: "app_error" });
     expect(checkOutcomeOf({ status: 200, json: { result: { kind: "http" }, connection: CONNECTED } })).toEqual({ kind: "app_error" });
     expect(checkOutcomeOf(null)).toEqual({ kind: "app_error" });
+  });
+});
+
+describe("102 AC-13 biến thể Jira Cloud của khối", () => {
+  const CLOUD_CONNECTED: JiraConnectionView = { state: "connected", masked: "…WXYZ", updatedAt: "2026-12-11T02:00:00.000Z", link: { displayName: "Mai Nguyễn", linkedAt: LINK.linkedAt } };
+  const FLAVOR_CHANGED: JiraConnectionView = { state: "needs_reentry", reason: "flavor_changed", masked: "…PATK", updatedAt: LINK.linkedAt, link: LINK };
+
+  it("copy theo loại: Server giữ câu 089, Cloud có hai ô với nhãn theo chế độ và link trang API tokens", () => {
+    const server = formCopy("server");
+    expect(server.email).toBeNull();
+    expect(server.labels).toEqual({ new: "Personal Access Token", replace: "Token mới", reentry: "Nhập lại Personal Access Token" });
+    expect(server.delete).toBe("Xoá token");
+    expect(server.guideSteps.every((s) => s.link === undefined)).toBe(true);
+    expect(formCopy()).toEqual(server);
+    const cloud = formCopy("cloud");
+    expect(cloud.email).toEqual({ label: "Email tài khoản Atlassian", hint: "Email bạn dùng để đăng nhập Jira Cloud. Sau khi lưu, app không hiện lại email này." });
+    expect(cloud.labels).toEqual({ new: "API token", replace: "API token mới", reentry: "Nhập lại API token" });
+    expect(cloud.save).toEqual({ new: "Kiểm tra và lưu", replace: "Kiểm tra và thay API token", reentry: "Kiểm tra và lưu" });
+    expect(cloud.delete).toBe("Xoá thông tin đăng nhập");
+    expect(cloud.deleteDialog.title).toBe("Xoá email và API token đã lưu?");
+    expect(cloud.commitment).toBe("Email và API token được mã hoá khi lưu. Admin server cam kết không truy cập thông tin đăng nhập của bạn.");
+    const [first, ...rest] = cloud.guideSteps;
+    expect(first?.link).toEqual({
+      before: "Mở trang API tokens của tài khoản Atlassian: ",
+      text: "id.atlassian.com/manage-profile/security/api-tokens",
+      href: "https://id.atlassian.com/manage-profile/security/api-tokens",
+      after: " (đăng nhập bằng tài khoản bạn dùng cho Jira).",
+    });
+    expect(rest.every((s) => s.link === undefined)).toBe(true);
+    expect(cloud.linkNote.relink).toBe(server.linkNote.relink);
+  });
+
+  it("nút lưu Cloud cần cả hai ô có chữ sau trim", () => {
+    expect(canSaveCloud(false, false)).toBe(false);
+    expect(canSaveCloud(true, false)).toBe(false);
+    expect(canSaveCloud(false, true)).toBe(false);
+    expect(canSaveCloud(true, true)).toBe(true);
+    expect([hasText(""), hasText("  "), hasText("x")]).toEqual([false, false, true]);
+  });
+
+  it("flavor_changed: câu liên kết relink (cả hai loại), Notice dùng chung; Cloud có câu nhập lại riêng cho lý do khác", () => {
+    expect(blockLayout(FLAVOR_CHANGED)).toEqual({ description: false, linkNote: "relink", guide: "after_form", guideOpen: false, tokenFacts: true });
+    const changed = {
+      title: "Loại Jira đã đổi",
+      body: "Admin đã đổi loại Jira sau khi bạn lưu thông tin đăng nhập. App ngừng dùng thông tin cũ và không gửi nó tới loại Jira mới. Nhập thông tin đăng nhập cho loại mới ở ô bên dưới.",
+    };
+    expect(reentryCopy("flavor_changed", "cloud")).toEqual(changed);
+    expect(reentryCopy("flavor_changed", "server")).toEqual(changed);
+    expect(reentryCopy("identity_changed", "cloud").title).toBe("API token đã lưu thuộc tài khoản Jira khác");
+    expect(reentryCopy("jira_rejected", "cloud").title).toBe("Jira từ chối API token đã lưu");
+    expect(reentryCopy("jira_rejected")).toEqual({
+      title: "Jira từ chối token đã lưu",
+      body: "Token có thể đã hết hạn hoặc bị thu hồi trên Jira. App ngừng dùng token này cho tới khi bạn lưu token mới: tạo token mới trên Jira rồi dán ở ô bên dưới.",
+    });
+  });
+
+  it("câu lỗi Cloud: invalid_email đánh dấu ô Email, invalid_token ô API token, câu đóng Cloud", () => {
+    expect(saveErrorView({ error: "invalid_email", stateAtSave: "not_connected", flavor: "cloud" })).toEqual({
+      message: "Email không hợp lệ: cần dạng ten@congty.vn, đúng một @, không có khoảng trắng hay dấu “:”. Chưa lưu thông tin đăng nhập.",
+      attrs: { "data-error": "invalid_email" },
+      invalidInput: false,
+      invalidEmail: true,
+    });
+    expect(saveErrorView({ error: "invalid_token", stateAtSave: "not_connected", flavor: "cloud" })).toEqual({
+      message: "API token không hợp lệ: cần 8–512 ký tự ASCII in được, không có khoảng trắng. Chưa lưu thông tin đăng nhập.",
+      attrs: { "data-error": "invalid_token" },
+      invalidInput: true,
+    });
+    expect(saveErrorView({ error: "identity_mismatch", stateAtSave: "connected", flavor: "cloud" }).message).toBe(
+      "API token này thuộc tài khoản Jira khác với tài khoản đã liên kết. Dùng email và API token của đúng tài khoản Jira đã liên kết; muốn đổi tài khoản, nhờ admin gỡ liên kết. Chưa lưu thông tin mới, thông tin đang lưu vẫn giữ nguyên.",
+    );
+    expect(saveErrorView({ error: "identity_linked_elsewhere", stateAtSave: "not_connected", flavor: "cloud" }).message).toBe(
+      "Tài khoản Jira này đã liên kết với một tài khoản app khác. Nhờ admin kiểm tra. Chưa lưu thông tin đăng nhập.",
+    );
+    expect(saveErrorView({ error: "jira_check_failed", check: { kind: "unauthorized" }, stateAtSave: "not_connected", flavor: "cloud" })).toEqual({
+      message:
+        "Jira từ chối email hoặc API token (401). Email không khớp với API token, hoặc token sai, đã hết hạn hay bị thu hồi. Kiểm tra email tài khoản Atlassian và API token, hoặc tạo token mới. Chưa lưu thông tin đăng nhập.",
+      attrs: { "data-error": "jira_check_failed", "data-kind": "unauthorized" },
+      invalidInput: false,
+    });
+    expect(saveErrorView({ error: "jira_check_failed", check: { kind: "forbidden" }, stateAtSave: "not_connected", flavor: "cloud" }).message).toMatch(
+      /^Jira từ chối quyền truy cập \(403\)\. Email và API token có thể vẫn đúng\./,
+    );
+    expect(saveErrorView({ error: "jira_check_failed", check: { kind: "http", status: 503 }, stateAtSave: "not_connected", flavor: "cloud" }).message).toBe(
+      "Jira trả lỗi (HTTP 503). Thử lại sau; nếu vẫn lỗi, báo admin. Chưa lưu thông tin đăng nhập.",
+    );
+  });
+
+  it("flavor_mismatch: câu cố định, không câu đóng, cả hai loại", () => {
+    for (const flavor of ["cloud", "server"] as const) {
+      expect(saveErrorView({ error: "flavor_mismatch", stateAtSave: "not_connected", flavor })).toEqual({
+        message: "Admin vừa đổi loại Jira. Form đã tải lại theo loại mới, hãy nhập lại.",
+        attrs: { "data-error": "flavor_mismatch" },
+        invalidInput: false,
+      });
+    }
+  });
+
+  it("dòng đã lưu và kết quả Kiểm tra Cloud", () => {
+    expect(savedNoteOf("not_connected", "cloud")).toBe("Đã kết nối Jira.");
+    expect(savedNoteOf("needs_reentry", "cloud")).toBe("Đã kết nối Jira.");
+    expect(savedNoteOf("connected", "cloud")).toBe("Đã lưu thông tin đăng nhập mới.");
+    expect(checkResultView({ kind: "result", result: { kind: "ok" }, connection: CLOUD_CONNECTED }, AT, "cloud")).toEqual({
+      tone: "success",
+      role: "status",
+      title: "Jira nhận thông tin đã lưu",
+      body: ["API token còn dùng được và vẫn thuộc tài khoản Mai Nguyễn.", TIME],
+      attrs: { "data-kind": "ok" },
+    });
+    const noName = checkResultView({ kind: "result", result: { kind: "ok" }, connection: { ...CLOUD_CONNECTED, link: { ...LINK, displayName: null } } }, AT, "cloud");
+    expect(noName?.body[0]).toBe("API token còn dùng được và vẫn thuộc tài khoản Jira đã liên kết.");
+    const f = checkResultView({ kind: "result", result: { kind: "forbidden" }, connection: CLOUD_CONNECTED }, AT, "cloud");
+    expect(f?.body).toEqual([
+      "Email và API token có thể vẫn đúng. Đăng nhập Jira Cloud trên trình duyệt để xem tài khoản có bị khoá hoặc chưa được cấp quyền dùng Jira không; nếu vẫn lỗi, báo admin.",
+      "Thông tin đăng nhập đã lưu vẫn giữ nguyên.",
+      TIME,
+    ]);
+  });
+
+  it("parse: flavor_changed là lý do hợp lệ; invalid_email/flavor_mismatch là mã lưu đã biết", () => {
+    expect(parseConnectionView(FLAVOR_CHANGED)).toEqual(FLAVOR_CHANGED);
+    expect(saveOutcomeOf({ status: 400, json: { error: "invalid_email" } })).toEqual({ ok: false, error: "invalid_email" });
+    expect(saveOutcomeOf({ status: 409, json: { error: "flavor_mismatch" } })).toEqual({ ok: false, error: "flavor_mismatch" });
+  });
+
+  it("không câu Cloud nào chứa \"Personal Access Token\"", () => {
+    expect(JSON.stringify(formCopy("cloud"))).not.toContain("Personal Access Token");
   });
 });

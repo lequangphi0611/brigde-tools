@@ -12,6 +12,7 @@ import {
   type JiraSettingsDto,
   type RemoveLinkOutcome,
 } from "./api.ts";
+import type { JiraFlavor } from "../../shared/jira-flavor.ts";
 import type { CheckOutcome } from "./jira-settings-logic.ts";
 
 /** Địa chỉ Jira đang lưu (`GET …/admin/jira`, chỉ admin); tải lại khi quay lại cửa sổ (mặc định của app). Mở trang không gọi Jira. */
@@ -27,13 +28,16 @@ export function useJiraSettings() {
   });
 }
 
-/** Lưu địa chỉ (`PUT …/admin/jira`): xong (thành công hay lỗi) tải lại query của tool (cài đặt + trạng thái trang tool). */
+/**
+ * Lưu địa chỉ + loại (`PUT …/admin/jira { baseUrl, flavor }`): xong (thành công hay lỗi) tải lại query của tool (cài đặt, loại Jira,
+ * trạng thái trang tool).
+ */
 export function useSaveJiraBaseUrl() {
   const client = useQueryClient();
-  return useMutation<JiraSettingsDto, Error, string>({
-    mutationFn: (baseUrl) => putJiraBaseUrl(baseUrl),
+  return useMutation<JiraSettingsDto, Error, { readonly baseUrl: string; readonly flavor: JiraFlavor }>({
+    mutationFn: ({ baseUrl, flavor }) => putJiraBaseUrl(baseUrl, flavor),
     onSettled: async () => {
-      // Tiền tố của tool: tải lại cả cài đặt lẫn trạng thái trang tool (`["worklog-assistant", "setup"]`).
+      // Tiền tố của tool: tải lại cài đặt, loại Jira (`["worklog-assistant", "jira-flavor"]`) và trạng thái trang tool (`["worklog-assistant", "setup"]`).
       await client.invalidateQueries({ queryKey: [jiraSettingsQueryKey[0]] });
     },
   });

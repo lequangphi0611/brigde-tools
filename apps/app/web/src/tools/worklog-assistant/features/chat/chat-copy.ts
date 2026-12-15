@@ -270,6 +270,8 @@ export const copy = {
     connectLink: "Mở trang Kết nối Jira",
     notice: {
       not_connected: { title: "Chưa kết nối Jira", body: "Kết nối Jira bằng Personal Access Token của chính bạn để log work. Nháp vẫn giữ nguyên." },
+      /** 102: thân `not_connected` khi Loại Jira là Cloud. */
+      notConnectedCloud: "Kết nối Jira bằng email và API token Atlassian của chính bạn để log work. Nháp vẫn giữ nguyên.",
       needs_reentry: {
         title: "Cần nhập lại token Jira",
         body: "Token Jira đã lưu của bạn không dùng được nữa. Nhập lại token ở trang Kết nối Jira rồi log lại. Chưa có gì được ghi lên Jira.",

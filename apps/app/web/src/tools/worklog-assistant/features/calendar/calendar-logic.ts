@@ -1,3 +1,4 @@
+import { copyFlavorOf, type JiraFlavor } from "../../shared/jira-flavor.ts";
 import { addDays, dayLabel, errorCopyOf, formatWorklogDuration, isCalendarDay, MIN_DAY, type DayReadFailure, type ErrorCopy } from "../day/index.ts";
 import { urlViewOf, type CalendarQuery, type CalendarRead, type CalendarView, type DayBaseStatus, type DayStatus, type WorklogCalendarDto } from "./api.ts";
 import { copy } from "./calendar-copy.ts";
@@ -314,4 +315,17 @@ export function calendarQueryOf(search: { readonly month?: string | number | boo
     ...(search.month === undefined ? {} : { month: String(search.month) }),
     ...(search.week === undefined ? {} : { week: String(search.week) }),
   };
+}
+
+/**
+ * Notice kết nối của trang lịch (`worklog-calendar-notice`): tiêu đề + thân theo lý do; `not_connected` theo Loại Jira (102: Cloud nói
+ * "email và API token"; loại đang tải hay lỗi → câu Server). Câu `unset`, `needs_reentry` giữ nguyên.
+ */
+export function calendarConnectionNoticeOf(
+  reason: "unset" | "not_connected" | "needs_reentry",
+  flavor: JiraFlavor | undefined,
+): { readonly title: string; readonly body: string } {
+  const c = copy.connection[reason];
+  if (reason === "not_connected" && copyFlavorOf(flavor) === "cloud") return { title: c.title, body: copy.connection.notConnectedCloud };
+  return { title: c.title, body: c.body };
 }

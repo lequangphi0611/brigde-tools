@@ -4,7 +4,8 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { dayBar, dayParamOf } from "./day-bar-logic.ts";
 import { copy } from "./day-copy.ts";
-import { dayPageDate, dayView, errorCopyOf, errorDataOf } from "./day-logic.ts";
+import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
+import { connectionNoticeOf, dayPageDate, dayView, errorCopyOf, errorDataOf } from "./day-logic.ts";
 import { DayBar } from "./DayBar.tsx";
 import { DaySummary } from "./DaySummary.tsx";
 import { useWorklogDay } from "./use-worklog-day.ts";
@@ -24,6 +25,7 @@ export function WorklogDayPage() {
   const date = dayParamOf(route.useSearch().date);
   const navigate = useNavigate();
   const { read, fetching, reread } = useWorklogDay(date);
+  const flavor = useJiraFlavor();
   const view = dayView(read, fetching);
   const pageDate = dayPageDate(view, date);
 
@@ -32,7 +34,7 @@ export function WorklogDayPage() {
 
   let body;
   if (view.state === "unset" || view.state === "not_connected" || view.state === "needs_reentry") {
-    const notice = copy.connection[view.state];
+    const notice = connectionNoticeOf(view.state, flavor.data);
     body = (
       <Notice
         variant={view.state === "needs_reentry" ? "warning" : "default"}

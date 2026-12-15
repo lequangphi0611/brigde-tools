@@ -1,3 +1,4 @@
+import { copyFlavorOf, type JiraFlavor } from "../../shared/jira-flavor.ts";
 import { addDays, dayLabel, formatWorklogDuration } from "../day/index.ts";
 import type {
   BatchFailure,
@@ -255,6 +256,15 @@ function connectionNotice(error: "not_connected" | "needs_reentry" | "jira_url_n
     connectLink: true,
     retry: false,
   };
+}
+
+/**
+ * Notice theo Loại Jira (102): `not_connected` nói "email và API token" khi loại là Cloud; loại đang tải hay lỗi, và mọi Notice khác, giữ
+ * nguyên (câu `needs_reentry` đã chung chung "token Jira").
+ */
+export function noticeForFlavor(notice: LogNoticeView, flavor: JiraFlavor | undefined): LogNoticeView {
+  if (notice.error !== "not_connected" || copyFlavorOf(flavor) !== "cloud") return notice;
+  return { ...notice, body: t.notice.notConnectedCloud };
 }
 
 /** Lỗi `GET /log-batch/preview` → Notice của trạng thái `error` (UI-3). */

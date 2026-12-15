@@ -1,10 +1,11 @@
 /**
- * DTO + gọi API kết nối Jira của chính người dùng (089 D-6; khai báo lại, web không import server). Token chỉ đi trong thân `PUT`,
- * không bao giờ vào URL, query key, log, `localStorage` hay cache của React Query.
+ * DTO + gọi API kết nối Jira của chính người dùng (089 D-6, 102 D-8; khai báo lại, web không import server). Token (PAT) hay email + API
+ * token (Cloud) chỉ đi trong thân `PUT`, không bao giờ vào URL, query key, log, `localStorage` hay cache của React Query. Server không bao
+ * giờ trả lại email.
  */
 
 export type JiraUnreachableReason = "timeout" | "dns" | "refused" | "tls" | "network";
-export type NeedsReentryReason = "url_changed" | "secret_unreadable" | "jira_rejected" | "identity_changed";
+export type NeedsReentryReason = "url_changed" | "flavor_changed" | "secret_unreadable" | "jira_rejected" | "identity_changed";
 export type ConnectionState = "not_connected" | "connected" | "needs_reentry";
 
 export interface JiraConnectionView {
@@ -36,7 +37,7 @@ export const jiraConnectionQueryKey = ["worklog-assistant", "connection"] as con
 
 const BASE = "/api/worklog-assistant/connection";
 const STATES: readonly string[] = ["not_connected", "connected", "needs_reentry"];
-const REASONS: readonly string[] = ["url_changed", "secret_unreadable", "jira_rejected", "identity_changed"];
+const REASONS: readonly string[] = ["url_changed", "flavor_changed", "secret_unreadable", "jira_rejected", "identity_changed"];
 const UNREACHABLE: readonly string[] = ["timeout", "dns", "refused", "tls", "network"];
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null;
@@ -114,6 +115,10 @@ export async function fetchConnection(signal?: AbortSignal): Promise<ConnectionD
 
 export type SaveErrorCode =
   | "invalid_token"
+  /** 102: email Cloud sai dạng (kiểm trước API token). */
+  | "invalid_email"
+  /** 102: hình dạng thân khác loại Jira đang lưu (admin vừa đổi loại); web tải lại loại và form. */
+  | "flavor_mismatch"
   | "identity_mismatch"
   | "identity_linked_elsewhere"
   | "jira_check_failed"
@@ -125,7 +130,15 @@ export type SaveOutcome =
   | { readonly ok: true; readonly view: JiraConnectionView }
   | { readonly ok: false; readonly error: SaveErrorCode; readonly check?: JiraTokenCheck };
 
-const SAVE_CODES: readonly string[] = ["invalid_token", "identity_mismatch", "identity_linked_elsewhere", "jira_url_not_set", "secret_store_unavailable"];
+const SAVE_CODES: readonly string[] = [
+  "invalid_token",
+  "invalid_email",
+  "flavor_mismatch",
+  "identity_mismatch",
+  "identity_linked_elsewhere",
+  "jira_url_not_set",
+  "secret_store_unavailable",
+];
 
 /** Ánh xạ phản hồi của `PUT /connection` → kết quả Lưu (thuần, có test). Mã lạ, `invalid_input`, lỗi mạng, thân hỏng → `app_error`. */
 export function saveOutcomeOf(r: RawResponse | null): SaveOutcome {
@@ -142,9 +155,13 @@ export function saveOutcomeOf(r: RawResponse | null): SaveOutcome {
   return code !== null && SAVE_CODES.includes(code) ? { ok: false, error: code as SaveErrorCode } : { ok: false, error: "app_error" };
 }
 
-/** `PUT /connection` với token vừa dán. Không ném. */
-export async function putConnection(token: string): Promise<SaveOutcome> {
-  return saveOutcomeOf(await call("PUT", BASE, { token }));
+/** Thân `PUT /connection`: PAT (Jira Server/DC) hoặc email + API token (Jira Cloud), đúng hai hình dạng strict của server (102 D-8). */
+export type SaveInput = { readonly token: string } | { readonly email: string; readonly apiToken: string };
+
+/** `PUT /connection` với thông tin vừa nhập (đọc lúc gửi, không giữ lại). Không ném. */
+export async function putConnection(input: SaveInput): Promise<SaveOutcome> {
+  const body = "token" in input ? { token: input.token } : { email: input.email, apiToken: input.apiToken };
+  return saveOutcomeOf(await call("PUT", BASE, body));
 }
 
 export type CheckOutcome =
