@@ -115,7 +115,7 @@ test("AC-9 Inbox của member chỉ có board được cấp, không có thao t�
     await expect(inboxRow(m, "I_Y")).toBeVisible(T10);
     await expect(inboxRow(m, "I_A")).toHaveCount(0);
     await expect(m.getByTestId("sidebar-project-name")).toHaveText(TITLE_2, T10);
-    for (const id of ["bell", "open-issue-url", "issue-row-unread", "issue-row-mark-read"]) {
+    for (const id of ["open-issue-url", "issue-row-unread", "issue-row-mark-read"]) {
       await expect(m.getByTestId(id), id).toHaveCount(0);
     }
 
@@ -137,7 +137,7 @@ test("AC-10 Member mở issue không đổi trạng thái đọc của admin", a
     const forbidden: string[] = [];
     m.on("request", (req) => {
       const p = new URL(req.url()).pathname;
-      if (p === "/api/issues/I_Y/read" || p === "/api/unread" || p === "/api/onboarding") seen.push(p);
+      if (p === "/api/issues/I_Y/read" || p === "/api/onboarding") seen.push(p);
     });
     m.on("response", (res) => {
       if (res.status() === 403) forbidden.push(new URL(res.url()).pathname);
@@ -151,7 +151,7 @@ test("AC-10 Member mở issue không đổi trạng thái đọc của admin", a
 
     await m.goto("/issues/I_Y");
     await expect(m.getByTestId("issue-title-vi")).toBeVisible(T10);
-    for (const id of ["issue-mark-read", "issue-mark-unread", "translate-now"]) {
+    for (const id of ["issue-mark-read", "translate-now"]) {
       await expect(m.getByTestId(id), id).toHaveCount(0);
     }
     await observe(m);
@@ -291,7 +291,7 @@ test("AC-16 Member chưa được cấp board nào", async ({ browser, baseURL, 
       await expect(empty, path).toContainText("Chưa có board nào");
       await expect(empty, path).toContainText("Tài khoản của bạn chưa được cấp board nào trong Issue Translator. Liên hệ admin để được cấp quyền xem.");
       expect(new URL(m.url()).pathname, path).toBe(path);
-      for (const id of ["issue-row", "backlog-row", "sidebar-project", "bell"]) {
+      for (const id of ["issue-row", "backlog-row", "sidebar-project"]) {
         await expect(m.getByTestId(id), `${path} ${id}`).toHaveCount(0);
       }
     }

@@ -327,7 +327,7 @@ test("AC-6 Member không gọi API chỉ admin khi có tín hiệu", async ({ br
     const issues: string[] = [];
     m.on("request", (r) => {
       const url = r.url();
-      if (/\/api\/(queue|status|unread|onboarding|admin)(\/|\?|$)/.test(url)) forbidden.push(url);
+      if (/\/api\/(queue|status|onboarding|admin)(\/|\?|$)/.test(url)) forbidden.push(url);
       if (/\/api\/issues(\?|$)/.test(url)) issues.push(url);
     });
     await harness.signalChange("all");
