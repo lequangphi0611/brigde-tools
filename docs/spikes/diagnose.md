@@ -146,9 +146,49 @@ github-check OK host=GH_HOST items=286 issues=278 skipped=pr:5,draft:3,noaccess:
 | `editedComment` | Số issue có comment `updatedAt` > `Issue.updatedAt` (gồm cả comment mới, vì `updatedAt` ≥ `createdAt`) |
 | `detailMs` | Thời gian lấy chi tiết |
 
-Lỗi: `github-check FAIL <mã>`. Exit 2 = đầu vào sai (`usage`, `gh_host_unset`); exit 1 = `github:<reason>` (`gh_not_found`, `not_authenticated`, `scope_missing`, `project_not_found`, `projects_v2_unsupported`, `network`, `timeout`, `process_failed`, `bad_output`) hoặc `internal`.
+Lỗi: `github-check FAIL <mã>`. Exit 2 = đầu vào sai (`usage`, `gh_host_unset`, `probe_needs_user_project`); exit 1 = `github:<reason>` (`gh_not_found`, `not_authenticated`, `scope_missing`, `project_not_found`, `projects_v2_unsupported`, `network`, `timeout`, `process_failed`, `bad_output`) hoặc `internal`.
 
 Ghi kết quả vào `docs/spikes/projects-v2-polling.md` (Lần 5).
+
+### Liên quan tới tôi (110): `--relevance` và `--assign-probe`
+
+Spike cho 104/105 (spec `docs/features/110-ghes-assignee-spike/spec.md`; lệnh cần chạy, bảng diễn giải và chỗ ghi kết quả: `docs/spikes/ghes-assignee-login.md`). Query quét của poller không đổi; hai cờ chỉ thêm lần quét kèm `assignees(first: 20)` và lần tra `user(login:)` trong lệnh này. Login (của `gh`, của assignee, login thử) chỉ ở trong bộ nhớ, không bao giờ in.
+
+```
+pnpm -s github-check --owner <org> --number <n> --days <d> --relevance [--repeat <1-5, mặc định 3>]
+pnpm -s github-check --owner <login của bạn> --owner-type user --number <n> --assign-probe
+```
+
+`--relevance` (board công ty, không tương tác) in dòng `OK` như trên, rồi:
+
+```
+github-check ASSIGNEES OK runs=3 scanMs=1870 scanMsAssignees=2100 ratio=1.12 pages=3 pagesAssignees=3 issues=278 assigned=150 openAssigned=20 openAssignedOld=12 mineOpen=4 maxAssignees=3 over20=0
+github-check LOGIN OK self=OK selfUpper=OK selfUpperCanonical=yes missing=NOT_FOUND ownerAsUser=NOT_FOUND
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `runs` | `--repeat`: số lần quét mỗi biến thể, xen kẽ thường / có assignees |
+| `scanMs`, `scanMsAssignees`, `ratio` | Trung vị thời gian quét toàn board không / có `assignees` (ms); `ratio` = có / không, 2 chữ số, `-` nếu `scanMs` = 0 |
+| `pages`, `pagesAssignees` | Số trang của lần quét cuối mỗi biến thể (phải bằng nhau) |
+| `issues`, `assigned`, `openAssigned` | Số Issue; Issue có ≥ 1 assignee; Issue `OPEN` có ≥ 1 assignee |
+| `openAssignedOld` | Issue `OPEN` có assignee và `Issue.updatedAt` cũ hơn `--days` ngày (cận trên của issue chỉ có mốc có assignee). Đặt `--days` = số ngày từ lần đầu app theo dõi board; không biết thì `30` |
+| `mineOpen` | Issue `OPEN` có login của `gh` trong assignees (không phân biệt hoa thường); `-` nếu không lấy được login |
+| `maxAssignees`, `over20` | Nhiều assignee nhất trên một issue; số issue có hơn 20 assignee (bị cắt) |
+| `self`, `selfUpper`, `selfUpperCanonical` | Tra login của `gh`; tra login đó viết HOA (`SKIP` nếu không đổi chuỗi); `yes`/`no` = GHES trả login chuẩn hay đúng chuỗi đã gõ, `-` khi `selfUpper` khác `OK` |
+| `missing`, `ownerAsUser` | Tra login cố định không tồn tại; tra `--owner` như một user (board org kỳ vọng `NOT_FOUND`) |
+
+Giá trị mỗi lần tra: `OK` · `NOT_FOUND` · `NULL` (user null không kèm lỗi) · `ERR:<reason>`. Lỗi từng dòng: `github-check ASSIGNEES FAIL github:<reason>`, `github-check LOGIN FAIL github:<reason>`; dòng sau vẫn chạy, có dòng `FAIL` thì exit 1 (`ERR:` vẫn là dữ liệu, exit 0). Dòng `OK` đầu lỗi thì như trước: chỉ `github-check FAIL github:<reason>`.
+
+`--assign-probe` (project cá nhân, có bước tay; chỉ nhận `--owner-type user`, thiếu thì `FAIL probe_needs_user_project`, không gọi `gh`): quét kèm assignees, in hướng dẫn ra stderr và chờ Enter hai lần (assign chính mình vào một issue đang mở trên trang issue; bỏ assign đó), quét lại sau mỗi lần Enter rồi so theo issue:
+
+```
+github-check PROBE step=assign issues=4 open=3 assigneeChanged=1 bumped=1 notBumped=0 bumpedOther=0
+github-check PROBE step=unassign issues=4 open=3 assigneeChanged=1 bumped=1 notBumped=0 bumpedOther=0
+github-check PROBE RESULT assign=bumped unassign=bumped
+```
+
+`assigneeChanged` = issue có tập assignee khác giữa hai lần quét; trong số đó `bumped` có `Issue.updatedAt` mới hơn, `notBumped` không đổi; `bumpedOther` = mốc mới hơn mà assignee không đổi (không tính vào kết luận). `RESULT` mỗi bước: `bumped` · `not_bumped` · `mixed` · `no_change` (không thấy đổi assignee: chưa làm, làm trên board khác, hoặc lần quét chưa thấy). Hết stdin trước một lần Enter: `github-check PROBE FAIL no_input`, exit 2. Nếu Enter không đi qua `pnpm -s`: chạy thẳng `pnpm exec tsx apps/app/src/tools/translator/cli/github-check/main.ts <cùng tham số>`.
 
 ## Kiểm poller (005b/005c)
 
