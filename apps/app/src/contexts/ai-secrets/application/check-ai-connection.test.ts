@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
 import type { GatewayModelsOutcome } from "../domain/ai-connection.ts";
 import type { AiGatewayModels, GatewayListOptions, GatewayTarget } from "./ai-gateway-models.port.ts";
-import { ResolveAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
+import { ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
 import { AI_CHECK_TIMEOUT_MS, CheckAiConnection, CheckUserAiConnection } from "./check-ai-connection.ts";
 import { FakeCipher, FakeRepo } from "./testing/fake-secret-store.ts";
 
@@ -282,6 +282,15 @@ describe("073 CheckUserAiConnection (key của người gọi)", () => {
     saveUser(8, { token: "sk-user2-0123456789abcdefQRST", model: "m2" });
     gateway.outcome = { kind: "ok", ids: ["x"] };
     expect(await run(7)).toEqual({ ok: true, check: { result: "key_not_set" } });
+    expect(gateway.calls).toHaveLength(0);
+  });
+
+  it("114 AC-10 kiểm thử vẫn chỉ key cá nhân, dù resolveForUser đã rơi sang key chung", async () => {
+    saveUrl();
+    saveApp();
+    expect(new ResolveUserAiCredential(deps).resolveForUser(8)).toMatchObject({ ok: true, keySource: "app" });
+    gateway.outcome = { kind: "ok", ids: ["app-m"] };
+    expect(await run(8)).toEqual({ ok: true, check: { result: "key_not_set" } });
     expect(gateway.calls).toHaveLength(0);
   });
 

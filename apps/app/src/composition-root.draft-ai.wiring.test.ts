@@ -16,7 +16,7 @@ const TOKEN = "sk-mai-0123456789abcdefWXYZ";
 const URL_ = "https://litellm.corp-test.local";
 const CRED = { token: TOKEN, baseUrl: URL_, model: "claude-mai", authHeader: "x-api-key" as const };
 const REQUEST = { systemPrompt: "sys", content: "{\"message\":\"x\"}", outputSchema: { type: "object" } };
-const ready: UserAiCredentialSource = { resolveForUser: () => ({ ok: true, credential: CRED }) };
+const ready: UserAiCredentialSource = { resolveForUser: () => ({ ok: true, credential: CRED, keySource: "user" }) };
 
 describe("095 draftAssistantAiOf", () => {
   it("status theo resolveForUser; thiếu key → lý do, không gọi provider", async () => {

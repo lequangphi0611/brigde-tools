@@ -1,11 +1,11 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import { parseAiBaseUrl, maskAiBaseUrl, type AiBaseUrlRejection } from "../domain/ai-base-url.ts";
 import { APP_OWNER, DEFAULT_AI_AUTH_HEADER, maskAiToken, parseAiKeyModel, parseAiToken, userAiKeyOwner, type AiAuthHeader, type AiKeyOwner, type StoredAiKey } from "../domain/ai-key.ts";
-import { credentialDecision, type SecretState } from "../domain/secret-state.ts";
+import { aiKeyInUseOf, credentialDecision, type AiKeyInUse, type SecretState } from "../domain/secret-state.ts";
 import type { AiCredentialSource, ResolveCredentialResult } from "./ai-credential-source.port.ts";
 import type { AiProviderSetting } from "./ai-provider-setting.ts";
 import type { AiSecretRepository } from "./ai-secret-repository.port.ts";
-import type { UserAiCredentialSource } from "./user-ai-credential-source.port.ts";
+import type { ResolveUserCredentialResult, UserAiCredentialSource } from "./user-ai-credential-source.port.ts";
 import { aiSecretsLine } from "./ai-secrets-line.ts";
 import { MasterKeyStoreError } from "../../../shared/ports/master-key-store.port.ts";
 import type { OpenFailure, SealContext, SealOutcome, SecretCipher, SecretKind } from "../../../shared/ports/secret-cipher.port.ts";
@@ -225,14 +225,35 @@ export class ResolveAiCredential implements AiCredentialSource {
 }
 
 /**
- * (073, D-5) Cài `UserAiCredentialSource` bằng `AiCredentialSource` (`ResolveAiCredential`): `resolve(user:<userId>)`. Chỉ có
- * `resolveForUser`, nên người giữ port không chọn được chủ `app`.
+ * (073, D-5; 114, ADR-0052) Cài `UserAiCredentialSource`: đọc key `user:<userId>`, key của app (chỉ khi key cá nhân `not_set`) và
+ * base URL, rồi áp luật key chung (`aiKeyInUseOf`). Chỉ có `resolveForUser`, nên người giữ port không chọn được chủ key.
  */
 export class ResolveUserAiCredential implements UserAiCredentialSource {
-  constructor(private readonly credentials: AiCredentialSource) {}
+  constructor(private readonly deps: AiSecretsDeps) {}
 
-  resolveForUser(userId: number): ResolveCredentialResult {
-    return this.credentials.resolve(userAiKeyOwner(userId));
+  resolveForUser(userId: number): ResolveUserCredentialResult {
+    const user = readKey(this.deps, userAiKeyOwner(userId));
+    // Key của app chỉ được mở khi luật có thể chọn nó (key cá nhân `not_set`).
+    const app: KeyRead = user.state === "not_set" ? readKey(this.deps, APP_OWNER) : { state: "not_set" };
+    const base = readBaseUrl(this.deps);
+    const inUse = aiKeyInUseOf(base.state, user.state, app.state);
+    if (inUse.source === "none") return { ok: false, reason: inUse.reason };
+    const key = inUse.source === "user" ? user : app;
+    if (base.state !== "set" || key.state !== "set") return { ok: false, reason: "key_not_set" }; // không xảy ra: aiKeyInUseOf đã loại
+    return { ok: true, credential: { token: key.token, baseUrl: base.url, model: key.record.model, authHeader: key.record.authHeader }, keySource: inUse.source };
+  }
+}
+
+/**
+ * (114, D-2) Key đang dùng của chính người gọi (trang Key AI): tính bằng đúng `resolveForUser`, chỉ trả nguồn key hoặc lý do
+ * (không bản rõ, không dạng che, không model của key app). Không log.
+ */
+export class GetAiKeyInUse {
+  constructor(private readonly users: UserAiCredentialSource) {}
+
+  read(userId: number): AiKeyInUse {
+    const r = this.users.resolveForUser(userId);
+    return r.ok ? { source: r.keySource } : { source: "none", reason: r.reason };
   }
 }
 

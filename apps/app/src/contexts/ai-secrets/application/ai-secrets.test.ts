@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ControllableClock } from "../../../shared/testing/controllable-clock.ts";
-import { DeleteAppAiKey, DeleteUserAiKey, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
+import { DeleteAppAiKey, DeleteUserAiKey, GetAiKeyInUse, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./ai-secrets.ts";
 import type { UserAiCredentialSource } from "./user-ai-credential-source.port.ts";
 import { AiProviderSetting } from "./ai-provider-setting.ts";
+import { SelectAiProvider } from "./ai-provider.ts";
+import { aiKeyInUseOf } from "../domain/secret-state.ts";
 import { FakeCipher, FakeRepo, FakeSettings } from "./testing/fake-secret-store.ts";
 
 const TOKEN = "sk-test-0123456789abcdefWXYZ";
@@ -176,7 +178,7 @@ describe("073 key AI cá nhân theo chủ user:<id>", () => {
     delUser = new DeleteUserAiKey(deps);
     saveApp = new SaveAppAiKey(deps);
     saveUrl = new SaveAiBaseUrl(deps);
-    users = new ResolveUserAiCredential(new ResolveAiCredential(deps));
+    users = new ResolveUserAiCredential(deps);
     settings = new FakeSettings();
   });
 
@@ -267,17 +269,17 @@ describe("073 key AI cá nhân theo chủ user:<id>", () => {
     expect(lines).toEqual(["[ai-secrets] FAIL reason=secret_store_unavailable code=EACCES"]);
   });
 
-  it("AC-14 resolveForUser: key của đúng user + base URL của app; không bao giờ key của app", () => {
+  it("AC-14 resolveForUser: key của đúng user + base URL của app (114, ADR-0052: chưa có key riêng → key chung của app)", () => {
     saveUrl.save(URL_, 1);
     saveApp.save({ token: APPTOKEN, model: "app-m" }, 1);
     saveUser.save(7, { token: TOKEN1, model: "m1", authHeader: "x-api-key" });
-    expect(users.resolveForUser(7)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" } });
-    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(users.resolveForUser(7)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
+    expect(users.resolveForUser(8)).toEqual({ ok: true, credential: { token: APPTOKEN, baseUrl: URL_, model: "app-m", authHeader: "bearer" }, keySource: "app" });
     // thay/xoá có hiệu lực ở lần gọi kế tiếp (không cache)
     saveUser.save(7, { token: TOKEN2, model: "m9" });
-    expect(users.resolveForUser(7)).toMatchObject({ ok: true, credential: { token: TOKEN2, model: "m9" } });
+    expect(users.resolveForUser(7)).toMatchObject({ ok: true, credential: { token: TOKEN2, model: "m9" }, keySource: "user" });
     delUser.delete(7);
-    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(users.resolveForUser(7)).toMatchObject({ ok: true, credential: { token: APPTOKEN }, keySource: "app" });
     expect(() => users.resolveForUser(0)).toThrow();
   });
 
@@ -300,5 +302,131 @@ describe("073 key AI cá nhân theo chủ user:<id>", () => {
     delUser.delete(7);
     const all = lines.join("\n");
     for (const secret of [TOKEN1, TOKEN2, "0123456789abcdef", "WXYZ", "QRST", URL_, "litellm", "model-bí-mật"]) expect(all).not.toContain(secret);
+  });
+});
+
+describe("114 AC-10 luật key chung trong resolveForUser; key đang dùng", () => {
+  const TOKEN1 = "sk-user1-0123456789abcdefWXYZ";
+  const TOKEN9 = "sk-user9-0123456789abcdefNNNN";
+  const APPTOKEN = "sk-app-0123456789abcdefAAAA";
+  const SECRETS = [TOKEN1, TOKEN9, APPTOKEN, "0123456789abcdef", URL_, "litellm", "app-m", "m1"];
+  let repo: FakeRepo;
+  let cipher: FakeCipher;
+  let lines: string[];
+  let deps: AiSecretsDeps;
+  let users: ResolveUserAiCredential;
+  let inUse: GetAiKeyInUse;
+  let settings: FakeSettings;
+
+  beforeEach(() => {
+    repo = new FakeRepo();
+    cipher = new FakeCipher();
+    lines = [];
+    deps = { repository: repo, cipher, clock: new ControllableClock(), log: (l) => lines.push(l) };
+    users = new ResolveUserAiCredential(deps);
+    inUse = new GetAiKeyInUse(users);
+    settings = new FakeSettings();
+  });
+  const saveUrl = () => expect(new SaveAiBaseUrl(deps).save(URL_, 1)).toEqual({ ok: true });
+  const saveApp = () => expect(new SaveAppAiKey(deps).save({ token: APPTOKEN, model: "app-m" }, 1)).toEqual({ ok: true });
+  const saveUser = (id: number, token: string, model: string, authHeader?: "bearer" | "x-api-key") =>
+    expect(new SaveUserAiKey(deps).save(id, { token, model, ...(authHeader ? { authHeader } : {}) })).toEqual({ ok: true });
+
+  it("key riêng → keySource user; chưa có key riêng → key app, keySource app", () => {
+    saveUrl();
+    saveApp();
+    saveUser(7, TOKEN1, "m1", "x-api-key");
+    expect(users.resolveForUser(7)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
+    expect(users.resolveForUser(8)).toEqual({ ok: true, credential: { token: APPTOKEN, baseUrl: URL_, model: "app-m", authHeader: "bearer" }, keySource: "app" });
+    expect(inUse.read(7)).toEqual({ source: "user" });
+    expect(inUse.read(8)).toEqual({ source: "app" });
+  });
+
+  it("key app xoá → key_not_set; key app needs_reentry → key_not_set", () => {
+    saveUrl();
+    saveApp();
+    expect(new DeleteAppAiKey(deps, new AiProviderSetting(settings)).delete(1)).toEqual({ ok: true, deleted: true });
+    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+    saveApp();
+    cipher.lose();
+    saveUrl(); // khoá chủ mới: base URL dùng được, key app cần nhập lại
+    expect(new GetAiSettings(deps, () => "x").read().appKey).toMatchObject({ state: "needs_reentry" });
+    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(inUse.read(8)).toEqual({ source: "none", reason: "key_not_set" });
+  });
+
+  it("key riêng needs_reentry → key_needs_reentry dù key app đã lưu (không rơi)", () => {
+    saveUrl();
+    saveApp();
+    saveUser(7, TOKEN1, "m1");
+    cipher.lose();
+    saveUrl();
+    saveApp(); // key app nhập lại bằng khoá chủ mới; key của 7 vẫn niêm phong bằng khoá cũ
+    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "key_needs_reentry" });
+    expect(users.resolveForUser(8)).toMatchObject({ ok: true, keySource: "app" });
+    expect(inUse.read(7)).toEqual({ source: "none", reason: "key_needs_reentry" });
+  });
+
+  it("base URL xét sau khi chọn key; lý do key thắng", () => {
+    saveApp();
+    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "base_url_not_set" });
+    saveUser(7, TOKEN1, "m1");
+    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "base_url_not_set" });
+    new DeleteAppAiKey(deps, new AiProviderSetting(settings)).delete(1);
+    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+  });
+
+  it("không bao giờ trả key của người dùng khác", () => {
+    saveUrl();
+    saveUser(9, TOKEN9, "m9");
+    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+    saveApp();
+    expect(users.resolveForUser(8)).toMatchObject({ ok: true, credential: { token: APPTOKEN }, keySource: "app" });
+    expect(JSON.stringify(users.resolveForUser(8))).not.toContain(TOKEN9);
+  });
+
+  it("GetAiKeyInUse cùng source/reason với resolveForUser ở mọi tổ hợp; không bí mật; không log", () => {
+    const states = ["not_set", "set", "needs_reentry"] as const;
+    let seen = 0;
+    for (const base of states)
+      for (const user of states)
+        for (const app of states) {
+          repo = new FakeRepo();
+          cipher = new FakeCipher();
+          deps = { repository: repo, cipher, clock: new ControllableClock(), log: (l) => lines.push(l) };
+          users = new ResolveUserAiCredential(deps);
+          inUse = new GetAiKeyInUse(users);
+          // Thứ tự lưu: bí mật "needs_reentry" lưu trước rồi mất khoá chủ; bí mật "set" lưu sau bằng khoá chủ mới.
+          const seed = { base: () => saveUrl(), user: () => saveUser(7, TOKEN1, "m1"), app: () => saveApp() };
+          const pick = { base, user, app };
+          for (const k of ["base", "user", "app"] as const) if (pick[k] === "needs_reentry") seed[k]();
+          if (Object.values(pick).includes("needs_reentry")) cipher.lose();
+          for (const k of ["base", "user", "app"] as const) if (pick[k] === "set") seed[k]();
+          const r = users.resolveForUser(7);
+          const view = inUse.read(7);
+          expect(view).toEqual(r.ok ? { source: r.keySource } : { source: "none", reason: r.reason });
+          expect(view, `${base}/${user}/${app}`).toEqual(aiKeyInUseOf(base, user, app));
+          const json = JSON.stringify(view);
+          for (const secret of SECRETS) expect(json).not.toContain(secret);
+          seen++;
+        }
+    expect(seen).toBe(27);
+    expect(lines.filter((l) => !/KEY_SAVED|BASE_URL_SAVED|MASTER_KEY/.test(l))).toEqual([]);
+  });
+
+  it("resolveForUser không log; resolve(\"app\"), SelectAiProvider, DeleteAppAiKey như trước 114", () => {
+    saveUrl();
+    saveApp();
+    lines.length = 0;
+    users.resolveForUser(7);
+    users.resolveForUser(8);
+    expect(lines).toEqual([]);
+    expect(new ResolveAiCredential(deps).resolve("app")).toEqual({ ok: true, credential: { token: APPTOKEN, baseUrl: URL_, model: "app-m", authHeader: "bearer" } });
+    const provider = new AiProviderSetting(settings);
+    expect(new SelectAiProvider(deps, provider).select("anthropic-api", 1)).toMatchObject({ ok: true });
+    expect(new DeleteAppAiKey(deps, provider).delete(1)).toEqual({ ok: false, error: "provider_in_use" });
+    expect(new SelectAiProvider(deps, provider).select("claude-cli", 1)).toMatchObject({ ok: true });
+    expect(new DeleteAppAiKey(deps, provider).delete(1)).toEqual({ ok: true, deleted: true });
+    expect(new SelectAiProvider(deps, provider).select("anthropic-api", 1)).toEqual({ ok: false, error: "provider_unavailable", reason: "key_not_set" });
   });
 });

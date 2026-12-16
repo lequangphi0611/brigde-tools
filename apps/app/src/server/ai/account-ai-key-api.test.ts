@@ -339,16 +339,17 @@ describe("073 AC-16 không lộ qua log (HTTP)", () => {
 });
 
 describe("073 lắp ráp ở composition root (nhánh fake, không dựng lại)", () => {
-  it("route dùng kho của Deps; Deps.userAiCredentials giải đúng key của người dùng, không bao giờ key của app", async () => {
+  it("route dùng kho của Deps; Deps.userAiCredentials giải đúng key của người dùng (114: chưa có key riêng → key chung của app)", async () => {
     app = createApp(deps);
     const mem = await member();
     expect((await call("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: URL_ })).status).toBe(200);
-    expect((await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" })).status).toBe(200);
     expect(deps.userAiCredentials.resolveForUser(mem.id)).toEqual({ ok: false, reason: "key_not_set" });
+    expect((await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" })).status).toBe(200);
+    expect(deps.userAiCredentials.resolveForUser(mem.id)).toMatchObject({ ok: true, credential: { token: APPTOKEN, model: "app-m" }, keySource: "app" });
     expect((await call("PUT", "", mem.cookie, { token: TOKEN1, model: "m1", authHeader: "x-api-key" })).status).toBe(200);
-    expect(deps.userAiCredentials.resolveForUser(mem.id)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" } });
+    expect(deps.userAiCredentials.resolveForUser(mem.id)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
     expect("resolve" in deps.userAiCredentials).toBe(false); // port không có lối chọn chủ key
     expect((await call("DELETE", "", mem.cookie, {})).status).toBe(200);
-    expect(deps.userAiCredentials.resolveForUser(mem.id)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(deps.userAiCredentials.resolveForUser(mem.id)).toMatchObject({ ok: true, keySource: "app" });
   });
 });

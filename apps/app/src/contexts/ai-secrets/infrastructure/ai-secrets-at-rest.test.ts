@@ -125,10 +125,10 @@ describe("073 AC-15 key cá nhân: DB không có bản rõ, niêm phong gắn ch
 
   const sealedOf = (owner: string) => (db.raw.prepare("SELECT sealed_token AS v FROM ai_key WHERE owner = ?").get(owner) as { v: string }).v;
   const setSealed = (owner: string, v: string) => db.raw.prepare("UPDATE ai_key SET sealed_token = ? WHERE owner = ?").run(v, owner);
-  const users = () => new ResolveUserAiCredential(new ResolveAiCredential(deps));
+  const users = () => new ResolveUserAiCredential(deps);
 
   it("app.db (sau checkpoint WAL) không chứa token nào, phần giữa, kể cả dạng base64/base64url/hex", () => {
-    expect(users().resolveForUser(7)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" } });
+    expect(users().resolveForUser(7)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
     db.raw.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     const bytes = readFileSync(path.join(dataDir, "app.db"));
     for (const needle of [TOKEN1, TOKEN2, APPTOKEN, MIDDLE].flatMap(needlesOf)) expect(bytes.includes(needle), `app.db chứa ${needle.length} byte bí mật`).toBe(false);
@@ -154,6 +154,6 @@ describe("073 AC-15 key cá nhân: DB không có bản rõ, niêm phong gắn ch
     expect(users().resolveForUser(7)).toEqual({ ok: false, reason: "key_needs_reentry" });
     expect(new ResolveAiCredential(deps).resolve("app")).toEqual({ ok: false, reason: "key_needs_reentry" });
     expect(new GetAiSettings(deps, baseUrlFingerprint).read().appKey).toMatchObject({ state: "needs_reentry" });
-    expect(users().resolveForUser(8)).toMatchObject({ ok: true, credential: { token: TOKEN2 } });
+    expect(users().resolveForUser(8)).toMatchObject({ ok: true, credential: { token: TOKEN2 }, keySource: "user" });
   });
 });

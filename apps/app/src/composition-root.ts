@@ -842,7 +842,7 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
       checkKey: new CheckUserAiConnection(checkConnection),
     },
     credentials,
-    userCredentials: new ResolveUserAiCredential(credentials),
+    userCredentials: new ResolveUserAiCredential(deps),
     readState: new ReadAiSecretsState(deps),
     provider,
     // (072) Kiểm môi trường dùng chung `CheckAiConnection` với nút "Kiểm thử" 068 (một dòng `CHECK` mỗi lần, `by=system`).
