@@ -738,7 +738,7 @@ Kết quả: (chưa chạy)
 
 ## Kiểm liên quan tới tôi (105)
 
-Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105, admin và ít nhất một member đã "Đã khớp" GitHub login (mục "Kiểm GitHub login (104)"), một đồng nghiệp có quyền assign trên board. Spec: `docs/features/105-relevant-to-me-bell/spec.md`. Kết quả spike 110 (`docs/spikes/ghes-assignee-login.md`) nên có trước. Không dán login, host, tên người, title hay số issue thật vào kết quả; chỉ ghi có/không, số đếm và mã.
+Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105 (R17–R19: bản 107), admin và ít nhất một member đã "Đã khớp" GitHub login (mục "Kiểm GitHub login (104)"), một đồng nghiệp có quyền assign trên board. Spec: `docs/features/105-relevant-to-me-bell/spec.md`. Kết quả spike 110 (`docs/spikes/ghes-assignee-login.md`) nên có trước. Không dán login, host, tên người, title hay số issue thật vào kết quả; chỉ ghi có/không, số đếm và mã.
 
 | Bước | Thao tác | Mong đợi |
 |---|---|---|
