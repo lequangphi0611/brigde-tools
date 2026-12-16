@@ -1610,6 +1610,89 @@ describe("098 D-6 POST /rules/instruction-review (AC-10): không trạng thái, 
   });
 });
 
+describe("113 D-4 description worklog: khoá tuỳ chọn ở GET /worklogs và answer.logged.rows", () => {
+  const MAI_AUTHOR = { key: J_MAI.key, name: J_MAI.name };
+  const AN_AUTHOR = { key: J_AN.key, name: J_AN.name };
+  const DATA = [
+    {
+      key: "ABC-1",
+      summary: "Form đăng nhập",
+      worklogs: [
+        { id: "10001", author: MAI_AUTHOR, started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 7200, comment: "Sửa form đăng nhập sao-mai/web#12" },
+        { id: "10002", author: MAI_AUTHOR, started: "2026-12-11T13:00:00.000+0700", timeSpentSeconds: 5400, comment: "  Review PR sao-mai/web#15\r\nvà họp với team <b>QA</b>  " },
+        { id: "10005", author: AN_AUTHOR, started: "2026-12-11T11:00:00.000+0700", timeSpentSeconds: 3600, comment: "Ghi chú riêng của an" },
+      ],
+    },
+    {
+      key: "OPS-7",
+      summary: "Vận hành",
+      worklogs: [
+        { id: "10003", author: MAI_AUTHOR, started: "2026-12-11T15:00:00.000+0700", timeSpentSeconds: 10800 },
+        { id: "10004", author: MAI_AUTHOR, started: "2026-12-11T16:00:00.000+0700", timeSpentSeconds: 1800, comment: "   " },
+      ],
+    },
+  ];
+  const connectMai = async () => {
+    seed();
+    as(7);
+    expect((await send("PUT", "/connection", { token: T_MAI }))[0]).toBe(200);
+    fx.clock.set("2026-12-11T03:00:00Z");
+    lines.length = 0;
+    jira.setWorklogs(T_MAI, { issues: DATA });
+  };
+  const DESC_1 = "Sửa form đăng nhập sao-mai/web#12";
+  const DESC_2 = "Review PR sao-mai/web#15\nvà họp với team <b>QA</b>";
+  const BASE_KEYS = ["id", "issueKey", "issueSummary", "issueUrl", "startTime", "startedAt", "timeSpentSeconds"];
+
+  it("GET /worklogs: description chỉ có khi khác null; khoá khác như 090; không có comment của người khác; dòng log không chứa description", async () => {
+    await connectMai();
+    const res = await call("GET", "/worklogs?date=2026-12-11");
+    const text = await res.text();
+    expect(res.status).toBe(200);
+    const body = JSON.parse(text) as { totalSeconds: number; worklogs: Array<Record<string, unknown>> };
+    expect(body.totalSeconds).toBe(25_200);
+    expect(body.worklogs.map((w) => [w["id"], w["description"]])).toEqual([
+      ["10001", DESC_1],
+      ["10002", DESC_2],
+      ["10003", undefined],
+      ["10004", undefined],
+    ]);
+    expect(body.worklogs.map((w) => Object.keys(w).sort())).toEqual([[...BASE_KEYS, "description"].sort(), [...BASE_KEYS, "description"].sort(), BASE_KEYS, BASE_KEYS]);
+    expect(text).not.toContain("Ghi chú riêng của an");
+    expect(text).not.toContain('"comment"');
+    expect(lines).toEqual(["[jira] WORKLOG_READ by=7 days=1 result=ok requests=3 ms=0 issues=2 worklogs=5 mine=4"]);
+    expect(jira.stats().worklogReads).toBe(1);
+  });
+
+  it("POST /chat/messages câu worklogs: answer.logged.rows mang description tuỳ chọn, chữ câu trả lời không có; GET /chat (ảnh chụp) như vậy, không đọc lại Jira", async () => {
+    await connectMai();
+    draftAi.steps.push({
+      ok: true,
+      model: "m",
+      output: { kind: "question", message: "x", operations: [], question: { type: "worklogs", from: "2026-12-11", to: "2026-12-11", ticket: null, project: null } },
+    });
+    const res = await call("POST", "/chat/messages", { text: "Hôm nay tôi log những gì?", boardDate: "2026-12-11" });
+    const text = await res.text();
+    expect(res.status).toBe(200);
+    const ai = (JSON.parse(text) as { messages: Array<{ text: string; answer: { logged: { rows: Array<Record<string, unknown>> } } }> }).messages[1]!;
+    const rows = ai.answer.logged.rows;
+    expect(rows.map((r) => [r["issueKey"], r["startTime"], r["description"]])).toEqual([
+      ["ABC-1", "09:00", DESC_1],
+      ["ABC-1", "13:00", DESC_2],
+      ["OPS-7", "15:00", undefined],
+      ["OPS-7", "16:00", undefined],
+    ]);
+    expect(rows.map((r) => "description" in r)).toEqual([true, true, false, false]);
+    expect(ai.text).not.toMatch(/Sửa form đăng nhập|Review PR/);
+    expect(text).not.toContain("Ghi chú riêng của an");
+    const reads = jira.stats().worklogReads;
+    const chat = await (await call("GET", "/chat")).text();
+    expect(JSON.parse(chat).messages[1]).toEqual(ai);
+    expect(chat).not.toContain("Ghi chú riêng của an");
+    expect(jira.stats().worklogReads).toBe(reads);
+  });
+});
+
 describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
   // Đồng hồ của fixture: hôm nay theo giờ VN.
   const today = () => {

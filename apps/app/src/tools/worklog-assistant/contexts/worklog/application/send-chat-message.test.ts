@@ -15,6 +15,7 @@ import { AnswerQuestion } from "./answer-question.ts";
 import type { ReadMyWorklogDayResult, ReadMyWorklogsResult } from "./read-my-worklogs.ts";
 import { LogBatchGate } from "./log-batch-gate.ts";
 import { SendChatMessage } from "./send-chat-message.ts";
+import { questionAnswerViewOf } from "./draft-views.ts";
 
 const MAI = 7;
 const AN = 8;
@@ -234,7 +235,13 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(drafts.versionsOf(MAI, [TODAY]).get(TODAY)).toBe(1);
     expect(drafts.entriesOfDates(MAI, [TODAY]).map((e) => e.description)).toEqual(["giữ"]);
     const stored = chats.messagesOf(chats.openThread(MAI)?.id ?? 0);
-    expect(stored.map((m) => m.payload)).toEqual([null, { kind: "question", focusDate: null, table: null, answer: assistant.answer }]);
+    expect(stored.map((m) => m.payload && { ...m.payload, answer: m.payload.answer && questionAnswerViewOf(m.payload.answer) })).toEqual([
+      null,
+      { kind: "question", focusDate: null, table: null, answer: assistant.answer },
+    ]);
+    // (113 D-3/D-4) Lưu dạng domain (description null), tin gửi trình duyệt bỏ khoá khi null.
+    expect(stored[1]?.payload?.answer?.logged?.rows.map((x) => x.description)).toEqual([null, null]);
+    expect(assistant.answer?.logged?.rows.map((x) => "description" in x)).toEqual([false, false]);
     expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=question q=worklogs status=answered ex=0 ms=0"]);
     expect(logs.join()).not.toMatch(/2026|SM-|Sao Mai|99h|tuần/);
   });
