@@ -125,8 +125,10 @@ export class PollCycle {
     const ensured = repository.getProject(projectId);
     if (!ensured) throw new Error(`project_not_found:${projectId}`);
     // 120a (ADR-0056 QĐ 4): đọc lại sau mọi `await`: project vừa bị gỡ/bỏ thì không ghi gì (không issue, thẻ, mốc, `markPolled`, event).
+    // Gỡ rồi thêm lại trong lúc chờ: `removedAt` đã null nhưng mốc đọc lúc đầu chu kỳ đã mất (`baselinedAt` null) → cũng bỏ qua,
+    // để vòng sau lấy mốc lại (thêm lại sạch), không coi issue vừa xoá là issue mới.
     // Pha ghi đồng bộ, một luồng, nên một lần đọc là đủ.
-    if (ensured.removedAt !== null) return { status: "SKIP", reason: "removed", ms: ms() };
+    if (ensured.removedAt !== null || (baselined && ensured.baselinedAt === null)) return { status: "SKIP", reason: "removed", ms: ms() };
     if (scan.title !== null && scan.title !== ensured.title) repository.setProjectTitle(projectId, scan.title);
     if (!baselined) {
       unitOfWork.run(() => {

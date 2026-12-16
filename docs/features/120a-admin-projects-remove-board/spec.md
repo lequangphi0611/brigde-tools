@@ -65,7 +65,7 @@
 - **Identity & Access** (composition root `wireProjectRemovedRevoke`, nhánh thật và fake): `RevokeRemovedProject.handle({ tool: "translator", projectId })` → `{ grants: n, invites: n }`: `UserAccessRepository.removeProjectGrants(tool, projectId)` (xoá mọi hàng `user_project_grant` khớp) và `InviteRepository.removeProjectFromTemplates(tool, projectId)` (mọi link, mọi trạng thái; quyền mẫu `translator` còn `projects: []` giữ nguyên; trả số link đổi). Số đếm vào dòng log REMOVE (route ghép, hoặc use case Identity trả qua một bộ đếm ở composition root: implementer chọn).
 
 ### D-5. Chặn poll ghi vào board đã gỡ (ADR-0056 QĐ 4)
-- `PollCycle.runCycle`: đầu pha ghi (sau mọi `await`), `getProject(projectId)`; `removedAt !== null` → trả báo cáo "bỏ qua" không ghi gì (không `markPolled`, không `recordProjectPoll`, không event). `PollRound` không coi là lỗi. Log `[poll] SKIP project=<seq> reason=removed`.
+- `PollCycle.runCycle`: đầu pha ghi (sau mọi `await`), `getProject(projectId)`; `removedAt !== null`, hoặc đầu chu kỳ đã có mốc mà giờ `baselinedAt === null` (gỡ rồi thêm lại trong lúc chờ `gh`: issue vừa xoá không thành issue mới, vòng sau lấy mốc lại) → trả báo cáo "bỏ qua" không ghi gì (không `markPolled`, không `recordProjectPoll`, không event). `PollRound` không coi là lỗi. Log `[poll] SKIP project=<seq> reason=removed`.
 - `LoadIssueOnDemand` (open/load) đã đọc lại issue trong `UnitOfWork`; issue đã xoá → `issue_not_found`/`out_of_scope` như hiện tại (không cần sửa, chỉ test).
 
 ### D-6. Người xem của board (port `ProjectAudience`; ADR-0056 QĐ 5)

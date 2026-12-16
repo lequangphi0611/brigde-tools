@@ -18,6 +18,7 @@ import { RecordingEventBus } from "../../../../../shared/testing/recording-event
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
 import { trackedProjectId } from "../domain/issue.ts";
 import { PollCycle, type PollProjectConfig } from "./poll-cycle.ts";
+import { AddProject } from "./add-project.ts";
 import { RemoveProject } from "./remove-project.ts";
 import type { PollReport, PollStats } from "./poll-report.ts";
 
@@ -817,6 +818,31 @@ describe("120a AC-12 chu kỳ poll không ghi vào board vừa gỡ", () => {
     expect([count("issue"), count("project_issue"), count("issue_card"), count("content")]).toEqual([0, 0, 0, 0]);
     expect(env.events()).toEqual([]);
     expect(env.repo.getProject(P)).toMatchObject({ lastPolledAt: null, lastPoll: null, baselinedAt: null, title: before.title });
+  });
+
+  it("board đã lấy mốc: gỡ rồi AddProject lại trong lúc chờ scanProject → SKIP (thêm lại sạch), không discover, không event, chưa lấy mốc", async () => {
+    const remove = setupRemovable();
+    env.clock.set("2026-11-20T12:00:00Z");
+    await baseline([{ issue: issue("A", "10:00") }]);
+    env.board([{ issue: issue("A", "11:00", { comments: [cm("c1", "11:00")] }) }, { issue: issue("N", "11:00") }]);
+    const hold = holdScan();
+    const running = env.cycle().run();
+    await hold.started;
+    const seq = env.repo.getProject(P)!.seq;
+    expect(remove.run(seq, { userId: 7, scope: { kind: "only", projectIds: new Set([P]) } })).toMatchObject({ kind: "removed", purged: 1 });
+    const add = new AddProject({
+      repository: env.repo, unitOfWork: new SqliteUnitOfWork(env.db), ghHost: "ghes.example", owners: { list: () => [], replace: () => undefined }, publisher: env.bus, clock: env.clock,
+    });
+    expect(add.run({ url: "https://ghes.example/orgs/acme/projects/2", statusField: "Status", closedStatuses: [] }, { userId: 1, scope: { kind: "all" } })).toEqual({
+      kind: "added", seq, reactivated: true,
+    });
+    env.take();
+    hold.release();
+    const report = await running;
+    expect(report).toEqual({ status: "SKIP", reason: "removed", ms: 0 });
+    expect([count("issue"), count("project_issue"), count("issue_card"), count("content")]).toEqual([0, 0, 0, 0]);
+    expect(env.events()).toEqual([]);
+    expect(env.repo.getProject(P)).toMatchObject({ removedAt: null, baselinedAt: null, lastPolledAt: null, lastPoll: null });
   });
 
   it("board chưa lấy mốc: gỡ trong lúc chờ → SKIP, không lấy mốc, không ghi gì", async () => {
