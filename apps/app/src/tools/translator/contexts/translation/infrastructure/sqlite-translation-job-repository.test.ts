@@ -524,6 +524,22 @@ describe("116 AC-16 người yêu cầu + nguồn key (SQLite)", () => {
     expect(repo.listJobsForIssue("B").map((j) => [j.status, j.requester])).toEqual([["queued", ADMIN]]);
   });
 
+  it("116 (A-1): fail lỗi key gộp vào job queued của poll → bỏ người yêu cầu; job queued có người bấm → giữ người đó", () => {
+    repo.requestTranslation(req("A", ["x"], MEM));
+    const a = repo.claimNext(T("11:01"))!;
+    repo.recordKeySource(a.id, "user");
+    const polled = repo.enqueue(change("A", ["comment:c1"], "new_comment", T("11:02"))); // queued của poll trong lúc chạy
+    repo.fail(a.id, "key_rejected", T("11:03"), 0);
+    expect(repo.list().map((j) => [j.id, j.status, j.requester, j.lastKeySource, j.lastError])).toEqual([[polled.id, "queued", null, null, "key_rejected"]]);
+    expect(row(polled.id)).toEqual({ requester_user_id: null, requester_key_rule: null, last_key_source: null });
+
+    repo.requestTranslation(req("B", ["x"], MEM));
+    const b = repo.claimNext(T("11:04"))!;
+    repo.requestTranslation(req("B", ["y"], MEM, T("11:05"))); // chính member bấm lại trong lúc chạy
+    repo.fail(b.id, "key_unavailable", T("11:06"), 0);
+    expect(repo.listJobsForIssue("B").map((j) => [j.status, j.requester])).toEqual([["queued", MEM]]);
+  });
+
   it("retryFailed (Dịch lại ở Hàng đợi) ghi người bấm (admin, luật app)", () => {
     repo.requestTranslation(req("A", ["x"], MEM));
     const job = repo.claimNext(T("11:01"))!;
@@ -553,8 +569,8 @@ describe("116 AC-16 người yêu cầu + nguồn key (SQLite)", () => {
     expect(repo.get(a.id)).toMatchObject({ status: "failed", lastError: "key_rejected", attempts: 0, requester: MEM, lastKeySource: "user" });
     expect(repo.failedCountsByReason()).toEqual({ key_rejected: 1 });
     const reopened = repo.enqueue(change("A", ["comment:c1"], "new_comment", T("11:03")));
-    expect(reopened).toMatchObject({ id: a.id, status: "queued", attempts: 0, requester: null, lastError: "key_rejected" });
-    expect(row(a.id)).toMatchObject({ requester_user_id: null, requester_key_rule: null });
+    expect(reopened).toMatchObject({ id: a.id, status: "queued", attempts: 0, requester: null, lastKeySource: null, lastError: "key_rejected" });
+    expect(row(a.id)).toEqual({ requester_user_id: null, requester_key_rule: null, last_key_source: null });
 
     repo.requestTranslation(req("B", ["x"], MEM));
     const b = repo.claimNext(T("11:04"))!;

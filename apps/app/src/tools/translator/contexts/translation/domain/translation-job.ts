@@ -112,7 +112,8 @@ export function jobPriority(items: readonly JobItem[]): number {
  * Áp một thay đổi mới (`ContentChanged`) vào job `queued`/`failed` đã có của issue. Job `failed` được mở lại:
  * `queued`, `attempts = 0`, chạy ngay, giữ `lastError` tới lần chạy sau (trừ `input_too_large`: chỉ giữ mục mới). `createdAt` giữ nguyên.
  * (116) Người yêu cầu và `lastKeySource` giữ nguyên (poll là việc của app, không ghi người yêu cầu); riêng job `failed` vì lỗi key
- * (`isKeyErrorCode`) mở lại thì **bỏ người yêu cầu** (thành job của app): một key hỏng của người yêu cầu không chặn bản dịch của issue.
+ * (`isKeyErrorCode`) mở lại thì **bỏ người yêu cầu** (thành job của app) và đặt `lastKeySource = null`: một key hỏng của người yêu cầu
+ * không chặn bản dịch của issue.
  */
 export function applyChange(job: TranslationJob, incoming: readonly JobItem[], occurredAt: string): TranslationJob {
   if (job.status === "running") throw new Error("job running không bị sửa");
@@ -127,7 +128,8 @@ export function applyChange(job: TranslationJob, incoming: readonly JobItem[], o
     updatedAt: occurredAt,
     ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null } : {}),
     ...(dropOld ? { lastError: null } : {}),
-    ...(reopened && isKeyErrorCode(job.lastError) ? { requester: null } : {}),
+    // Bỏ cả nguồn key của lần chạy trước (key riêng của người cũ): Hàng đợi hiện "Chưa chọn key" tới lần chạy kế tiếp.
+    ...(reopened && isKeyErrorCode(job.lastError) ? { requester: null, lastKeySource: null } : {}),
   };
 }
 
@@ -182,7 +184,10 @@ export function mergeRetried(target: TranslationJob, retried: TranslationJob, no
 
 /**
  * Job vừa thành `failed` mà issue đã có job `queued`: mục lỗi được thử lại cùng thay đổi mới, nên gộp vào job `queued`
- * (giữ `attempts`, `nextAttemptAt` của nó: thay đổi mới là một cơ hội mới) và ghi `lastError`. (116) Người yêu cầu như `mergeRetried`.
+ * (giữ `attempts`, `nextAttemptAt` của nó: thay đổi mới là một cơ hội mới) và ghi `lastError`. (116) Người yêu cầu như `mergeRetried`,
+ * trừ khi job trả về lỗi key (`isKeyErrorCode`: key riêng của người yêu cầu hỏng hoặc luật key không cho key): người yêu cầu của nó bị
+ * bỏ (như `applyChange` mở lại job lỗi key), job đích giữ người yêu cầu của chính nó (null = job của app; có người bấm trong lúc chạy =
+ * "người bấm gần nhất"). `lastKeySource` của job đích.
  */
 export function mergeFailed(target: TranslationJob, failed: TranslationJob, now: string): TranslationJob {
   const items = mergeJobItems(target.items, failed.items);
@@ -191,7 +196,7 @@ export function mergeFailed(target: TranslationJob, failed: TranslationJob, now:
     items,
     priority: jobPriority(items),
     lastError: failed.lastError ?? target.lastError,
-    requester: target.requester ?? failed.requester,
+    requester: isKeyErrorCode(failed.lastError) ? target.requester : (target.requester ?? failed.requester),
     updatedAt: now,
   };
 }

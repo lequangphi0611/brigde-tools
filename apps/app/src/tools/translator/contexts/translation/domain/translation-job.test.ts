@@ -151,6 +151,27 @@ describe("116 AC-16 người yêu cầu trên job (bảng D-3)", () => {
     // Job queued (chờ vì key của app lỗi) được poll gộp vào: không phải mở lại, giữ người yêu cầu.
     expect(applyChange(job({ lastError: "key_rejected", requester: MEM }), [{ contentId: "c9", reason: "new_comment" }], "t").requester).toEqual(MEM);
   });
+  it("116 (A-2): bỏ người yêu cầu khi poll mở lại job lỗi key thì lastKeySource về null (Hàng đợi: \"Chưa chọn key\", không phải key riêng)", () => {
+    const failed = job({ status: "failed", lastError: "key_rejected", requester: MEM, lastKeySource: "user" });
+    expect(applyChange(failed, [{ contentId: "c9", reason: "new_comment" }], "t").lastKeySource).toBeNull();
+    // Lỗi thường: giữ người yêu cầu và nguồn key.
+    const timeout = job({ status: "failed", lastError: "timeout", requester: MEM, lastKeySource: "user" });
+    expect(applyChange(timeout, [{ contentId: "c9", reason: "new_comment" }], "t").lastKeySource).toBe("user");
+  });
+  it("116 (A-1): mergeFailed job lỗi key của người yêu cầu vào job queued của poll → bỏ người yêu cầu (chạy bằng key app, không chạy lại bằng key hỏng)", () => {
+    const polled = job({ id: 2, requester: null, lastKeySource: null, items: [{ contentId: "c9", reason: "new_comment" }] });
+    for (const lastError of ["key_rejected", "rate_limited", "key_unavailable"] as const) {
+      const failed = job({ id: 1, status: "failed", lastError, requester: MEM, lastKeySource: lastError === "key_unavailable" ? null : "user" });
+      expect(mergeFailed(polled, failed, "t")).toMatchObject({ id: 2, status: "queued", requester: null, lastKeySource: null, lastError });
+    }
+  });
+  it("116 (A-1): mergeFailed lỗi key mà job queued đã có người bấm (bấm lại trong lúc chạy) → giữ người bấm gần nhất", () => {
+    const clicked = job({ id: 2, requester: MEM, items: [{ contentId: "a", reason: "requested" }] });
+    const failed = job({ id: 1, status: "failed", lastError: "key_rejected", requester: MEM, lastKeySource: "user" });
+    expect(mergeFailed(clicked, failed, "t").requester).toEqual(MEM);
+    const other = job({ id: 2, requester: MEM2, items: [{ contentId: "a", reason: "requested" }] });
+    expect(mergeFailed(other, failed, "t").requester).toEqual(MEM2);
+  });
   it("116: isKeyErrorCode chỉ đúng với ba mã lỗi key", () => {
     expect((["key_rejected", "rate_limited", "key_unavailable"] as const).map(isKeyErrorCode)).toEqual([true, true, true]);
     expect((["not_configured", "process_failed", "timeout", "internal"] as const).map(isKeyErrorCode)).toEqual([false, false, false, false]);
