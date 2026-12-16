@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAddLine, formatInspectLine, formatMemberOwnersLine, formatRemoveLine } from "./projects-line.ts";
+import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatMemberOwnersLine, formatRemoveLine } from "./projects-line.ts";
 import type { InspectProjectResult } from "./inspect-project.ts";
 
 const ok = (fields: number, items: number): InspectProjectResult => ({
@@ -55,5 +55,61 @@ describe("formatRemoveLine (120a AC-15)", () => {
     expect(formatRemoveLine({ kind: "denied", reason: "config_project", seq: 1 }, 1)).toBe("[projects] REMOVE DENIED reason=config_project project=1 by=1");
     expect(formatRemoveLine({ kind: "denied", reason: "not_adder", seq: 2 }, 8)).toBe("[projects] REMOVE DENIED reason=not_adder project=2 by=8");
     expect(formatRemoveLine({ kind: "project_not_found" }, 7)).toBe("[projects] REMOVE NOT_FOUND by=7");
+  });
+});
+
+describe("formatCloseRuleLine / formatCloseRuleInspectLine (120b AC-12, D-7)", () => {
+  it("đúng các dòng CLOSE_RULE", () => {
+    expect(formatCloseRuleLine({ kind: "changed", seq: 2, changed: true, rule: { statusField: "Status", closedStatuses: ["Done", "Verified"] } }, 1)).toBe(
+      "[projects] CLOSE_RULE project=2 by=1 field=set closed=2 changed=true",
+    );
+    expect(formatCloseRuleLine({ kind: "changed", seq: 2, changed: false, rule: { statusField: null, closedStatuses: [] } }, 7)).toBe(
+      "[projects] CLOSE_RULE project=2 by=7 field=none closed=0 changed=false",
+    );
+    expect(formatCloseRuleLine({ kind: "denied", reason: "config_project", seq: 1 }, 1)).toBe("[projects] CLOSE_RULE DENIED reason=config_project project=1 by=1");
+    expect(formatCloseRuleLine({ kind: "denied", reason: "not_adder", seq: 2 }, 8)).toBe("[projects] CLOSE_RULE DENIED reason=not_adder project=2 by=8");
+    expect(formatCloseRuleLine({ kind: "denied", reason: "shared_with_others", seq: 2 }, 7)).toBe("[projects] CLOSE_RULE DENIED reason=shared_with_others project=2 by=7");
+    expect(formatCloseRuleLine({ kind: "project_not_found" }, 7)).toBe("[projects] CLOSE_RULE NOT_FOUND by=7");
+    expect(formatCloseRuleLine({ kind: "invalid", reason: "closed_without_field" }, 7)).toBe("[projects] CLOSE_RULE INVALID reason=closed_without_field by=7");
+  });
+
+  it("đúng các dòng CLOSE_RULE INSPECT", () => {
+    const ok = {
+      kind: "ok" as const,
+      seq: 2,
+      title: "ボード秘密",
+      rule: { statusField: "ステータス秘密", closedStatuses: ["完了秘密"] },
+      fields: [{ name: "ステータス秘密", options: ["完了秘密", "Todo"] }],
+      suggestion: { statusField: "ステータス秘密", closedStatuses: ["完了秘密"] },
+    };
+    expect(formatCloseRuleInspectLine(ok, 7)).toBe("[projects] CLOSE_RULE INSPECT OK project=2 by=7");
+    expect(formatCloseRuleInspectLine({ kind: "denied", reason: "config_project", seq: 1 }, 1)).toBe("[projects] CLOSE_RULE INSPECT DENIED reason=config_project project=1 by=1");
+    expect(formatCloseRuleInspectLine({ kind: "denied", reason: "not_adder", seq: 2 }, 8)).toBe("[projects] CLOSE_RULE INSPECT DENIED reason=not_adder project=2 by=8");
+    expect(formatCloseRuleInspectLine({ kind: "denied", reason: "shared_with_others", seq: 2 }, 7)).toBe(
+      "[projects] CLOSE_RULE INSPECT DENIED reason=shared_with_others project=2 by=7",
+    );
+    expect(formatCloseRuleInspectLine({ kind: "project_not_found" }, 7)).toBe("[projects] CLOSE_RULE INSPECT NOT_FOUND by=7");
+    expect(formatCloseRuleInspectLine({ kind: "github_failed", reason: "network", seq: 2 }, 1)).toBe("[projects] CLOSE_RULE INSPECT FAIL reason=network project=2 by=1");
+    expect(formatCloseRuleInspectLine({ kind: "github_failed", reason: "project_not_found", seq: 2 }, 1)).toBe(
+      "[projects] CLOSE_RULE INSPECT FAIL reason=project_not_found project=2 by=1",
+    );
+  });
+
+  it("không chứa tên field, tên option, title", () => {
+    const line = [
+      formatCloseRuleLine({ kind: "changed", seq: 2, changed: true, rule: { statusField: "ステータス秘密", closedStatuses: ["完了秘密"] } }, 7),
+      formatCloseRuleInspectLine(
+        {
+          kind: "ok",
+          seq: 2,
+          title: "ボード秘密",
+          rule: { statusField: "ステータス秘密", closedStatuses: ["完了秘密"] },
+          fields: [{ name: "ステータス秘密", options: ["完了秘密"] }],
+          suggestion: { statusField: null, closedStatuses: [] },
+        },
+        7,
+      ),
+    ].join("\n");
+    expect(line).not.toMatch(/秘密|Status/);
   });
 });

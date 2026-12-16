@@ -1,4 +1,6 @@
 import type { AddProjectResult } from "./add-project.ts";
+import type { ChangeCloseRuleResult } from "./change-close-rule.ts";
+import type { InspectCloseRuleResult } from "./inspect-close-rule.ts";
 import type { InspectProjectResult } from "./inspect-project.ts";
 import type { RemoveProjectResult } from "./remove-project.ts";
 
@@ -59,5 +61,36 @@ export function formatRemoveLine(result: RemoveProjectResult, by: number, revoke
       return `[projects] REMOVE DENIED reason=${result.reason} project=${result.seq} by=${by}`;
     case "project_not_found":
       return `[projects] REMOVE NOT_FOUND by=${by}`;
+  }
+}
+
+/**
+ * Dòng log sửa quy tắc đóng (120b, D-7): chỉ mã, số và `userId` của người sửa; không tên field, tên option, owner, URL, title (tên cột
+ * có thể là dữ liệu công ty), không số member hay số link mời.
+ */
+export function formatCloseRuleLine(result: ChangeCloseRuleResult, by: number): string {
+  switch (result.kind) {
+    case "changed":
+      return `[projects] CLOSE_RULE project=${result.seq} by=${by} field=${result.rule.statusField === null ? "none" : "set"} closed=${result.rule.closedStatuses.length} changed=${result.changed}`;
+    case "denied":
+      return `[projects] CLOSE_RULE DENIED reason=${result.reason} project=${result.seq} by=${by}`;
+    case "project_not_found":
+      return `[projects] CLOSE_RULE NOT_FOUND by=${by}`;
+    case "invalid":
+      return `[projects] CLOSE_RULE INVALID reason=${result.reason} by=${by}`;
+  }
+}
+
+/** Dòng log kiểm quy tắc đóng cho hộp sửa (120b, D-7): như `formatCloseRuleLine`, chỉ mã, số và `userId`. */
+export function formatCloseRuleInspectLine(result: InspectCloseRuleResult, by: number): string {
+  switch (result.kind) {
+    case "ok":
+      return `[projects] CLOSE_RULE INSPECT OK project=${result.seq} by=${by}`;
+    case "denied":
+      return `[projects] CLOSE_RULE INSPECT DENIED reason=${result.reason} project=${result.seq} by=${by}`;
+    case "project_not_found":
+      return `[projects] CLOSE_RULE INSPECT NOT_FOUND by=${by}`;
+    case "github_failed":
+      return `[projects] CLOSE_RULE INSPECT FAIL reason=${result.reason} project=${result.seq} by=${by}`;
   }
 }
