@@ -24,6 +24,8 @@ export class AiCallFailure extends Error {
     readonly reason: AiCallFailureReason,
     message?: string,
     readonly diagnostic: string = "",
+    /** 121: lần gọi dừng vì chạm trần output token (chỉ `anthropic-api`, `reason` vẫn `bad_output`). */
+    readonly outputLimitReached: boolean = false,
   ) {
     super(message ?? reason);
     this.name = "AiCallFailure";

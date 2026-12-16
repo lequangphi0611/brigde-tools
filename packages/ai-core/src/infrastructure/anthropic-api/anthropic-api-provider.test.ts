@@ -74,7 +74,7 @@ describe("AnthropicApiProvider: lần gọi structured (AC-1)", () => {
       messages: [{ role: "user", content: CONTENT }],
       output_config: { format: { type: "json_schema", schema: SCHEMA } },
     });
-    expect(result).toEqual({ output: { segments: [] }, model: "corp/Fast-Alias@2" });
+    expect(result).toEqual({ output: { segments: [] }, model: "corp/Fast-Alias@2", usage: { outputTokens: 1 } });
   });
 
   it("max_tokens mặc định 16 384", async () => {
@@ -174,6 +174,31 @@ describe("AnthropicApiProvider: output của model (AC-6)", () => {
     const refusal = await bad(() => text('{"segments":[]}', { stop_reason: "refusal" }));
     expect(refusal.reason).toBe("bad_output");
     expect(refusal.diagnostic).toContain("stop=refusal");
+  });
+
+  it("121 AC-5: outputLimitReached chỉ khi stop=max_tokens (cả hai mode)", async () => {
+    const cut = await bad(() => text('{"segments":[', { stop_reason: "max_tokens" }));
+    expect(cut.outputLimitReached).toBe(true);
+    expect(cut.reason).toBe("bad_output");
+    const noText = await bad(() => message([], { stop_reason: "max_tokens" }));
+    expect(noText.outputLimitReached).toBe(true);
+    expect((await bad(() => text('{"segments":[]}', { stop_reason: "refusal" }))).outputLimitReached).toBe(false);
+    expect((await bad(() => text("not json"))).outputLimitReached).toBe(false);
+    const r = recorder((n) => (n === 1 ? json(400, { type: "error", error: { type: "invalid_request_error", message: "x" } }) : text("{", { stop_reason: "max_tokens" })));
+    const f = await failureOf(provider(r.fetch).call(request()));
+    expect(f.outputLimitReached).toBe(true);
+    expect(f.diagnostic).toContain("mode=prompt");
+    const http = await failureOf(provider(recorder(() => json(500, {})).fetch).call(request()));
+    expect(http.outputLimitReached).toBe(false);
+  });
+
+  it("121 AC-8: usage.output_tokens hợp lệ vào kết quả, không hợp lệ thì vắng", async () => {
+    const ok = await provider(recorder(() => text('{"segments":[]}', { usage: { output_tokens: 27311 } })).fetch).call(request());
+    expect(ok.usage).toEqual({ outputTokens: 27311 });
+    for (const usage of [undefined, {}, { output_tokens: -1 }, { output_tokens: 1.5 }, { output_tokens: "5" }, null]) {
+      const r = await provider(recorder(() => text('{"segments":[]}', { usage })).fetch).call(request());
+      expect(r.usage).toBeUndefined();
+    }
   });
 
   it("body không phải Message → bad_output", async () => {
@@ -489,7 +514,7 @@ describe("AnthropicApiProvider: lùi sang JSON qua prompt (AC-4)", () => {
     expect(two.body["model"]).toBe(one.body["model"]);
     expect(two.body["max_tokens"]).toBe(one.body["max_tokens"]);
     expect(two.url).toBe(one.url);
-    expect(result).toEqual({ output: { segments: [] }, model: "corp/Fast-Alias@2" });
+    expect(result).toEqual({ output: { segments: [] }, model: "corp/Fast-Alias@2", usage: { outputTokens: 1 } });
   });
 
   it("không nhớ đã lùi: lần gọi sau vẫn thử structured trước", async () => {
