@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDeps, type Deps } from "../../composition-root.ts";
 import { createApp } from "../app.ts";
 
@@ -311,7 +311,8 @@ describe("105 AC-11 HTTP: chuông đã khớp lọc liên quan, chưa khớp nh�
 
     const marked = await call("PUT", "/api/unread/mark-all-read", { cookie: admin, body: { upTo: mine.asOf } });
     expect([marked.status, await marked.json()]).toEqual([200, { marked: 3 }]);
-    const list = (await (await call("GET", "/api/issues", { cookie: admin })).json()) as { issues?: Array<{ id: string; unread: boolean }> } | Array<{ id: string; unread: boolean }>;
+    // 107: người đã khớp mặc định tab Liên quan; tab Tất cả để thấy cả I_B, I_E.
+    const list = (await (await call("GET", "/api/issues?view=all", { cookie: admin })).json()) as { issues?: Array<{ id: string; unread: boolean }> } | Array<{ id: string; unread: boolean }>;
     const rows = Array.isArray(list) ? list : (list.issues ?? []);
     expect(Object.fromEntries(rows.map((r) => [r.id, r.unread]))).toEqual({ I_A: false, I_B: true, I_C: false, I_D: false, I_E: true });
     expect(await (await call("GET", "/api/unread", { cookie: dn })).json()).toMatchObject({ count: 5 });
@@ -458,5 +459,69 @@ describe("106 AC-7 HTTP PUT /api/issues/:id/interest + interest của GET /api/i
     expect([put.status, await put.json()]).toEqual([200, { interest: null }]);
     expect(interestRows()).toEqual([{ viewer_id: "user:3", issue_id: "I_A", state: "on" }]);
     expect(((await (await call("GET", "/api/issues/I_A", { cookie: other })).json()) as { interest: unknown }).interest).toBeNull();
+  });
+});
+
+describe("107 AC-3 HTTP GET /api/issues theo tab", () => {
+  const harness = (method: string, path: string, body?: unknown) =>
+    app.request(`/__test__${path}`, { method, headers: JSON_HEADERS, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const seed = (nodeId: string, number: number, over: Record<string, unknown> = {}) => ({
+    nodeId, repo: "acme/web", number, url: `https://ghes.example/acme/web/issues/${number}`, title: `課題${nodeId}`, body: `本文${nodeId}`, assignees: [], updatedAt: "2026-12-01T02:00:00Z", comments: [], ...over,
+  });
+  interface ListBody { issues: Array<{ id: string }>; filter: { view: string }; relevantTab: boolean }
+  const list = async (path: string, cookie: string) => {
+    const res = await call("GET", path, { cookie });
+    expect(res.status, path).toBe(200);
+    const body = (await res.json()) as ListBody;
+    return { ids: body.issues.map((r) => r.id), view: body.filter.view, relevantTab: body.relevantTab };
+  };
+
+  async function setup(matched: string[]) {
+    deps = buildDeps("fake");
+    app = createApp(deps);
+    const { DEFAULT_SESSION_TOKEN: admin } = await import("../../test-harness/identity.ts");
+    await harness("POST", "/clock", { now: "2026-12-01T03:00:00Z" });
+    await harness("POST", "/identity/accounts", { username: "dong-nghiep", password: "mat-khau-dong-nghiep-1", role: "member" });
+    await harness("PUT", "/identity/access", { username: "dong-nghiep", tools: [{ tool: "translator", projects: ["org:fake/1"] }] });
+    const { token: dn } = (await (await harness("POST", "/identity/sessions", { username: "dong-nghiep" })).json()) as { token: string };
+    await harness("POST", "/github/users", { logins: matched });
+    if (matched.includes("dn-github")) expect((await call("PUT", "/api/account/github-login", { cookie: dn, body: { login: "dn-github" } })).status).toBe(200);
+    await harness("POST", "/clock", { now: "2026-12-01T03:01:00Z" });
+    await harness("POST", "/github/issues", []);
+    await harness("POST", "/poll");
+    await harness("POST", "/github/issues", [seed("I_A", 12, { assignees: ["fake-user"], updatedAt: "2026-12-01T02:50:00Z" }), seed("I_B", 13), seed("I_D", 15, { assignees: ["dn-github"], updatedAt: "2026-12-01T01:00:00Z" })]);
+    await harness("POST", "/poll");
+    await harness("POST", "/translate");
+    return { admin, dn };
+  }
+
+  it("đã khớp: mặc định và ?view=relevant chỉ dòng liên quan; ?view=all mọi dòng; ?view=mine → 400", async () => {
+    const { admin } = await setup(["fake-user"]);
+    expect(await list("/api/issues", admin)).toEqual({ ids: ["I_A"], view: "relevant", relevantTab: true });
+    expect(await list("/api/issues?view=relevant", admin)).toEqual({ ids: ["I_A"], view: "relevant", relevantTab: true });
+    expect(await list("/api/issues?view=all", admin)).toEqual({ ids: ["I_A", "I_B", "I_D"], view: "all", relevantTab: true });
+    const bad = await call("GET", "/api/issues?view=mine", { cookie: admin });
+    expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_input" }]);
+  });
+
+  it("chưa khớp hoặc tra GitHub identity lỗi: 200, view nào cũng mọi dòng, filter.view all, relevantTab false", async () => {
+    const { admin } = await setup([]);
+    for (const q of ["", "?view=relevant", "?view=all"]) expect(await list(`/api/issues${q}`, admin)).toEqual({ ids: ["I_A", "I_B", "I_D"], view: "all", relevantTab: false });
+    await setup(["fake-user"]);
+    const { DEFAULT_SESSION_TOKEN: admin2 } = await import("../../test-harness/identity.ts");
+    const spy = vi.spyOn(deps.identity.getGitHubLogin, "identityOf").mockRejectedValue(new Error("tra lỗi"));
+    try {
+      for (const q of ["", "?view=relevant", "?view=all"]) expect(await list(`/api/issues${q}`, admin2)).toEqual({ ids: ["I_A", "I_B", "I_D"], view: "all", relevantTab: false });
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("member đã khớp (phạm vi một board) chỉ thấy dòng liên quan trong phạm vi; access vẫn read", async () => {
+    const { dn, admin } = await setup(["fake-user", "dn-github"]);
+    expect(await list("/api/issues", dn)).toEqual({ ids: ["I_D"], view: "relevant", relevantTab: true });
+    expect(await list("/api/issues?view=all", dn)).toEqual({ ids: ["I_A", "I_B", "I_D"], view: "all", relevantTab: true });
+    expect(await list("/api/issues", admin)).toEqual({ ids: ["I_A"], view: "relevant", relevantTab: true });
   });
 });

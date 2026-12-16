@@ -101,9 +101,10 @@ const backlogQuery = z.object({
   q: z.string().max(200).optional(),
 });
 
-/** `GET /api/issues` (010): `state` ∈ open|closed|all, `project` là số hiệu nguyên dương, `q` tối đa 200 ký tự. */
+/** `GET /api/issues` (010): `state` ∈ open|closed|all, `project` là số hiệu nguyên dương, `q` tối đa 200 ký tự; 107: `view` ∈ relevant|all. */
 const issuesQuery = z.object({
   state: z.enum(["open", "closed", "all"]).optional(),
+  view: z.enum(["relevant", "all"]).optional(),
   project: z.string().regex(/^[1-9][0-9]{0,8}$/).optional(),
   q: z.string().max(200).optional(),
 });
@@ -129,7 +130,7 @@ const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
  * chỉ tính issue liên quan tới login đó; `unmatched` → như 104. 106: `GET /api/issues/:id` và `PUT /api/issues/:id/interest` trả `interest`
- * (nút Quan tâm) khi `matched`, `null` khi chưa khớp.
+ * (nút Quan tâm) khi `matched`, `null` khi chưa khớp. 107: `GET /api/issues` lọc tab Liên quan tới tôi khi `matched` (lỗi tra = chưa khớp).
  */
 export function registerTranslatorApi(
   api: ApiRouter,
@@ -138,16 +139,20 @@ export function registerTranslatorApi(
   projectScopeOf: (c: Context) => ProjectScope,
   githubIdentityOf: (c: Context) => Promise<GitHubIdentity>,
 ): void {
-  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => {
-    const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q") });
+  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, async (c) => {
+    const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q"), view: c.req.query("view") });
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    // 107: tab Liên quan theo GitHub identity của người gọi; Inbox không hỏng vì Identity (như 106): lỗi tra coi như chưa khớp.
+    const identity = await githubIdentityOf(c).catch((): GitHubIdentity => ({ state: "unmatched" }));
     return c.json(
       deps.queries.issueList.list({
         viewer: viewerOf(c),
         scope: projectScopeOf(c),
+        relevantTo: relevantLoginOf(identity),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
+        ...(parsed.data.view !== undefined ? { view: parsed.data.view } : {}),
       }),
     );
   });

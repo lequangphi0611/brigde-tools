@@ -173,8 +173,8 @@ describe("010 AC-3 GET /api/issues với tham số lọc", () => {
     expect((await (await app.request("/api/issues?q=%20%2012%20")).json()).filter.q).toBe("12");
   });
 
-  it("state sai, project không hợp lệ, q > 200 ký tự → 400 invalid_input; q = 200 vẫn nhận", async () => {
-    for (const q of ["state=xyz", "project=0", "project=abc", "project=1.5", `q=${"a".repeat(201)}`]) {
+  it("state sai, view sai (107), project không hợp lệ, q > 200 ký tự → 400 invalid_input; q = 200 vẫn nhận", async () => {
+    for (const q of ["state=xyz", "view=mine", "project=0", "project=abc", "project=1.5", `q=${"a".repeat(201)}`]) {
       const res = await app.request(`/api/issues?${q}`);
       expect(res.status, q).toBe(400);
       expect(await res.json()).toEqual({ error: "invalid_input" });
