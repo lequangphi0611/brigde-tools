@@ -44,7 +44,7 @@ describe("dòng [jira] của kết nối PAT (089 D-8, AC-22)", () => {
 });
 
 describe("dòng [jira] WORKLOG_READ (090 D-9, AC-17)", () => {
-  const W = { id: "1", issueKey: "ABC-1", issueSummary: "Sửa lỗi", author: { key: "JIRAUSER10101", name: "mai.jira" }, startedAt: "2026-12-11T02:00:00.000Z", timeSpentSeconds: 60 };
+  const W = { id: "1", issueKey: "ABC-1", issueSummary: "Sửa lỗi", author: { key: "JIRAUSER10101", name: "mai.jira" }, startedAt: "2026-12-11T02:00:00.000Z", timeSpentSeconds: 60, comment: "Ghi chú worklog riêng" };
   it("ok: số ticket, số worklog Jira trả, số worklog của mình", () => {
     expect(jiraLine.worklogRead(7, 1, { kind: "ok", issues: 2, worklogs: [W, W, W], requests: 3 }, 412.6, 2)).toBe(
       "[jira] WORKLOG_READ by=7 days=1 result=ok requests=3 ms=413 issues=2 worklogs=3 mine=2",
@@ -66,9 +66,9 @@ describe("dòng [jira] WORKLOG_READ (090 D-9, AC-17)", () => {
     expect(jiraLine.worklogRead(3, 31, read, 0, 0)).toBe(`[jira] WORKLOG_READ by=3 days=31 ${part} ms=0`);
   });
 
-  it("không chứa ngày, khoá ticket, summary, tác giả", () => {
+  it("không chứa ngày, khoá ticket, summary, tác giả, chữ của comment (113)", () => {
     const line = jiraLine.worklogRead(7, 1, { kind: "ok", issues: 1, worklogs: [W], requests: 2 }, 5, 1);
-    expect(line).not.toMatch(/ABC-1|Sửa lỗi|JIRAUSER|mai\.jira|2026/);
+    expect(line).not.toMatch(/ABC-1|Sửa lỗi|JIRAUSER|mai\.jira|2026|Ghi chú/);
   });
 });
 

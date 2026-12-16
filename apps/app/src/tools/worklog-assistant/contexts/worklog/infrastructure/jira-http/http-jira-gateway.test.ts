@@ -489,7 +489,7 @@ function jiraSimulator(o: SimOptions): (req: http.IncomingMessage, res: http.Ser
       self: `http://jira.internal/rest/api/2/issue/${issue.key}/worklog/${w.id}`,
       author: { self: "http://jira.internal/u", ...w.author, displayName: "Someone", emailAddress: "someone@corp-test.local", avatarUrls: { "48x48": "http://jira.internal/a.png" } },
       updateAuthor: { key: "JIRAUSER1", name: "admin" },
-      comment: "secret worklog comment",
+      ...(w.comment !== undefined ? { comment: w.comment } : {}),
       created: w.started,
       updated: w.started,
       started: w.started,
@@ -571,14 +571,15 @@ describe("HttpJiraGateway.listWorklogs (090 D-4, AC-16, ADR-0044 bổ sung 090)"
     expect(maxInFlight).toBe(1);
   });
 
-  it("Jira trả hết một lần (bỏ qua maxResults) → một request mỗi ticket; trường thừa (comment, email, avatar, self) không đi ra", async () => {
-    const many = Array.from({ length: 1500 }, (_, i) => wlog(String(i + 1), "2026-12-11T09:00:00.000+0700", i % 2 ? { key: "JIRAUSER10102", name: "an" } : ME));
+  it("Jira trả hết một lần (bỏ qua maxResults) → một request mỗi ticket; trường thừa (email, avatar, self) không đi ra; comment chỉ dạng chữ (113)", async () => {
+    const many = Array.from({ length: 1500 }, (_, i) => ({ ...wlog(String(i + 1), "2026-12-11T09:00:00.000+0700", i % 2 ? { key: "JIRAUSER10102", name: "an" } : ME), comment: " worklog comment\r\n" }));
     const { s, baseUrl } = await sim({ issues: [{ key: "OPS-7", worklogs: many }], ignorePaging: true });
     const r = await new HttpJiraGateway().listWorklogs(baseUrl, PAT, WINDOW11, opts);
     expect(r).toMatchObject({ kind: "ok", issues: 1, requests: 2 });
     expect(r.kind === "ok" ? r.worklogs.length : 0).toBe(1500);
     expect(s.seen).toHaveLength(2);
-    expect(JSON.stringify(r)).not.toMatch(/secret worklog comment|corp-test|jira\.internal|avatar|updateAuthor|displayName/);
+    expect(JSON.stringify(r)).not.toMatch(/corp-test|jira\.internal|avatar|updateAuthor|displayName/);
+    expect(r.kind === "ok" ? new Set(r.worklogs.map((w) => w.comment)) : null).toEqual(new Set(["worklog comment"]));
   });
 
   it("Jira phân trang (trang 2 worklog) → đọc đủ mọi trang với startAt tăng dần", async () => {

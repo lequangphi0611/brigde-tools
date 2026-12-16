@@ -242,6 +242,8 @@ export interface ContractWorklog {
   readonly author: { readonly key?: string; readonly name?: string };
   readonly started: string;
   readonly timeSpentSeconds: number;
+  /** (113) Comment thô như Jira Server trả (chuỗi; giá trị khác để kiểm sai dạng); vắng = không có khoá `comment`. */
+  readonly comment?: unknown;
 }
 export interface ContractIssue {
   readonly key: string;
@@ -320,6 +322,7 @@ export function runJiraWorklogsContract(name: string, options: JiraWorklogsContr
         author: { key: CONTRACT_WORKLOG_ME.key, name: CONTRACT_WORKLOG_ME.name },
         startedAt: "2026-12-11T02:00:00.000Z",
         timeSpentSeconds: 7200,
+        comment: null,
       });
       expect(result.worklogs.find((w) => w.id === "3")).toMatchObject({ issueKey: "OPS-7", issueSummary: null });
     });
@@ -714,6 +717,7 @@ export function runJiraCloudContract(name: string, options: JiraCloudContractOpt
         author: { key: CONTRACT_CLOUD_ME.accountId, name: null },
         startedAt: "2026-12-11T02:00:00.000Z",
         timeSpentSeconds: 7200,
+        comment: null,
       });
       expect(result.worklogs.find((w) => w.id === "6")?.author).toEqual({ key: null, name: null });
     });
