@@ -216,7 +216,8 @@ function RemoveBoardAction({ seq, name }: { readonly seq: number; readonly name:
           }}
           onRemoved={() => {
             setOpen(false);
-            void navigate({ to: "/", search: {} });
+            // Rời Backlog trước; hook làm mới query của translator sau khi điều hướng xong (không nháy "không tìm thấy project").
+            return navigate({ to: "/", search: {} });
           }}
         />
       ) : null}

@@ -15,8 +15,11 @@ interface ProjectRemoveDialogProps {
   readonly role: CopyRole;
   /** Đóng không gỡ (Huỷ/Đóng/Escape). `refresh`: board đã không còn (xem trước 404 hoặc gỡ trả `project_not_found`), nơi mở nên làm mới. */
   readonly onClose: (refresh: boolean) => void;
-  /** Gỡ thành công; nơi mở đóng hộp và tự xử lý tiếp (admin: câu đã gỡ + focus; member: về `/`). */
-  readonly onRemoved: (removed: ProjectRemoved) => void;
+  /**
+   * Gỡ thành công; nơi mở đóng hộp và tự xử lý tiếp (admin: câu đã gỡ + focus; member: về `/`). Trả promise thì hook đợi nó xong rồi
+   * mới làm mới query của translator (member điều hướng trước).
+   */
+  readonly onRemoved: (removed: ProjectRemoved) => void | Promise<unknown>;
 }
 
 /**

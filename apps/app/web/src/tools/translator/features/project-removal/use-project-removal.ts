@@ -7,10 +7,11 @@ let opens = 0;
 
 /**
  * Một lần mở hộp gỡ board (120a UI-3): đọc mới xem trước khi mở và khi "Thử lại" (query tắt, khoá riêng mỗi lần mở, `gcTime: 0`);
- * gửi `DELETE` (lỗi giữ tới lần bấm sau). Gỡ xong làm mới mọi query của translator (Inbox, Backlog, project đang xem…), rồi gọi
- * `onRemoved` của nơi mở (danh sách admin, Backlog member).
+ * gửi `DELETE` (lỗi giữ tới lần bấm sau). Gỡ xong gọi `onRemoved` của nơi mở (danh sách admin, Backlog member) trước, đợi nếu nó trả
+ * promise (member điều hướng về `/`), rồi mới làm mới mọi query của translator (Inbox, Backlog, project đang xem…): tránh Backlog của
+ * board vừa gỡ tải lại và nháy "không tìm thấy project" trước khi rời trang.
  */
-export function useProjectRemoval(seq: number, onRemoved: (removed: ProjectRemoved) => void) {
+export function useProjectRemoval(seq: number, onRemoved: (removed: ProjectRemoved) => void | Promise<unknown>) {
   const client = useQueryClient();
   const [openId] = useState(() => String(++opens));
   const [removeError, setRemoveError] = useState<RemoveErrorCode | null>(null);
@@ -40,8 +41,9 @@ export function useProjectRemoval(seq: number, onRemoved: (removed: ProjectRemov
             setRemoveError(result.code);
             return;
           }
-          void client.invalidateQueries({ queryKey: ["translator"] });
-          onRemoved(result.removed);
+          void Promise.resolve(onRemoved(result.removed))
+            .catch(() => undefined)
+            .then(() => client.invalidateQueries({ queryKey: ["translator"] }));
         },
         onError: () => setRemoveError("unknown"),
       });
