@@ -20,13 +20,19 @@ export interface InstructionReviewAiRequest {
   readonly outputSchema: object;
 }
 
-/** `output` đã parse JSON nhưng CHƯA kiểm schema (bên gọi kiểm bằng `parseInstructionReviewOutput`). */
-export type InstructionReviewAiCall =
-  | { readonly ok: true; readonly output: unknown; readonly model: string | null }
-  | { readonly ok: false; readonly reason: InstructionReviewAiFailure };
+/** (114, ADR-0052) Nguồn key của lần gọi: `user` = key AI cá nhân, `app` = key chung (key của app). Chỉ để ghi log, không ra HTTP. */
+export type AiKeySource = "user" | "app";
 
 /**
- * Gọi AI xem lại instruction bằng key AI cá nhân của người bấm (098 D-4, ADR-0046; công thức 073/095). Logging Rules không thấy bản rõ key,
+ * `output` đã parse JSON nhưng CHƯA kiểm schema (bên gọi kiểm bằng `parseInstructionReviewOutput`). (114) `keySource` có khi lần gọi đã tới
+ * provider (thành công, hoặc lỗi gọi); lỗi thiếu key/base URL không có.
+ */
+export type InstructionReviewAiCall =
+  | { readonly ok: true; readonly output: unknown; readonly model: string | null; readonly keySource: AiKeySource }
+  | { readonly ok: false; readonly reason: InstructionReviewAiFailure; readonly keySource?: AiKeySource };
+
+/**
+ * Gọi AI xem lại instruction bằng key AI cá nhân của người bấm, (114, ADR-0052) hoặc key chung khi họ chưa có key riêng (098 D-4, ADR-0046). Logging Rules không thấy bản rõ key,
  * không import Kho bí mật AI hay `@app/ai-core`; composition root cài port này (`resolveForUser` + provider `anthropic-api` riêng; fake:
  * `FakeAiProvider` chung với 095 theo kịch bản harness). Không cache, không retry, không kiểm key trước. Không ném cho ca dự kiến.
  */

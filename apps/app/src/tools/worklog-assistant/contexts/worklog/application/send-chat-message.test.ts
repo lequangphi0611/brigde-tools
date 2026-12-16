@@ -45,7 +45,7 @@ class FakeAi implements DraftAssistantAi {
   }
 }
 
-const ops = (operations: unknown[], message = "Đã ghi nháp.") => ({ ok: true as const, model: "claude-mai-test", output: { kind: "operations", message, operations } });
+const ops = (operations: unknown[], message = "Đã ghi nháp.") => ({ ok: true as const, keySource: "user" as const, model: "claude-mai-test", output: { kind: "operations", message, operations } });
 const entry = (date: string, over: Record<string, unknown> = {}) => ({ date, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form đăng ký", ...over });
 
 describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
@@ -161,14 +161,14 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       totals: [{ date: "2026-12-11", draftMinutes: 90, loggedSeconds: 3600 }],
     });
     expect(JSON.stringify(r)).not.toContain("aiOrigin");
-    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=operations ops=1 ex=0 ms=0"]);
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=operations ops=1 ex=0 ms=0 key=user"]);
     expect(messageCount()).toBe(2);
   });
 
   it("prompt: bộ rule + instruction, nháp 31 ngày, đã log của boardDate, 6 tin gần nhất, tin mới; schema có cấu trúc", async () => {
     seed(TODAY, [{ description: "trong cửa sổ" }]);
     seed(D("2026-11-10"), [{ description: "ngoài cửa sổ" }]);
-    for (let i = 0; i < 4; i++) ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: `hỏi ${i}`, operations: [] } });
+    for (let i = 0; i < 4; i++) ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: `hỏi ${i}`, operations: [] } });
     for (let i = 0; i < 4; i++) await useCase.send(MAI, { text: `tin ${i}`, boardDate: "2026-12-11" });
     const content = JSON.parse(ai.requests[3]?.content ?? "{}");
     expect(content.now).toEqual({ date: "2026-12-11", time: "10:00", weekday: "Friday" });
@@ -205,17 +205,18 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
   });
 
   it("kind khác operations: chữ cố định, không đụng nháp, focusDate null, changedDates rỗng", async () => {
-    ai.steps.push({ ok: true, model: "m", output: { kind: "off_topic", message: "bỏ qua", operations: [{ op: "delete", entryId: 1, entry: null }] } });
+    ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "off_topic", message: "bỏ qua", operations: [{ op: "delete", entryId: 1, entry: null }] } });
     const r = await useCase.send(MAI, { text: "thời tiết?", boardDate: "2026-12-11" });
     if (!r.ok) throw new Error(JSON.stringify(r));
     expect(r.messages[1]).toMatchObject({ text: FIXED_AI_REPLIES.off_topic, kind: "off_topic", focusDate: null });
     expect(r.messages[1].table).toBeUndefined();
     expect(r).toMatchObject({ focusDate: null, changedDates: [] });
-    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=off_topic ops=0 ex=0 ms=0"]);
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=off_topic ops=0 ex=0 ms=0 key=user"]);
   });
 
   const question = (type: string, over: Record<string, unknown> = {}, message = "Bạn đã log 99h") => ({
     ok: true as const,
+    keySource: "user" as const,
     model: "m",
     output: { kind: "question", message, operations: [], question: { type, from: "2026-12-07", to: "2026-12-13", ticket: null, project: null, ...over } },
   });
@@ -242,7 +243,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     // (113 D-3/D-4) Lưu dạng domain (description null), tin gửi trình duyệt bỏ khoá khi null.
     expect(stored[1]?.payload?.answer?.logged?.rows.map((x) => x.description)).toEqual([null, null]);
     expect(assistant.answer?.logged?.rows.map((x) => "description" in x)).toEqual([false, false]);
-    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=question q=worklogs status=answered ex=0 ms=0"]);
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=question q=worklogs status=answered ex=0 ms=0 key=user"]);
     expect(logs.join()).not.toMatch(/2026|SM-|Sao Mai|99h|tuần/);
   });
 
@@ -256,7 +257,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       question("rule", { project: "Sao Mai" }),
       question("other_person"),
       question("unsupported"),
-      { ok: true as const, model: "m", output: { kind: "question", message: "y", operations: [] } },
+      { ok: true as const, keySource: "user" as const, model: "m", output: { kind: "question", message: "y", operations: [] } },
       question("worklogs", { from: "2026-10-01" }),
       question("worklogs", { from: "2026-12-14", to: "2026-12-18" }),
       question("worklogs", { ticket: "SM 7" }),
@@ -288,7 +289,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       if (!r.ok) throw new Error(JSON.stringify(r));
       expect(r.messages[1].answer).toEqual({ type: "worklogs", status: "jira_unavailable", reason, link, range: { from: "2026-12-07", to: TODAY }, logged: null });
     }
-    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 kind=question q=worklogs status=jira_unavailable ex=0 ms=0");
+    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 kind=question q=worklogs status=jira_unavailable ex=0 ms=0 key=user");
   });
 
   it("101 AC-10: signal huỷ khi đang đọc Jira cho câu trả lời → ai_failed aborted, không lưu gì", async () => {
@@ -300,7 +301,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     ai.steps.push(question("worklogs"));
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" }, { signal: controller.signal })).toEqual({ ok: false, error: "ai_failed", reason: "aborted" });
     expect(messageCount()).toBe(0);
-    expect(logs).toEqual(["[worklog-ai] TURN user=7 failed=aborted ms=0"]);
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 failed=aborted ms=0 key=user"]);
   });
 
   it("chữ rỗng, quá 2000, boardDate sai hoặc tương lai: không gọi AI, không đọc Jira, không log", async () => {
@@ -325,6 +326,24 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(messageCount()).toBe(0);
   });
 
+  it("114 AC-12: dòng TURN nối key=<nguồn key> khi lần gọi đã tới provider; thiếu key thì không có key=", async () => {
+    ai.steps.push({ ok: true, keySource: "app", model: "app-m", output: { kind: "clarify", message: "?", operations: [] } });
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toMatchObject({ ok: true });
+    ai.steps.push({ ok: false, reason: "key_rejected", keySource: "user" });
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "ai_failed", reason: "key_rejected" });
+    ai.steps.push({ ok: false, reason: "failed", keySource: "app" });
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "ai_failed", reason: "failed" });
+    ai.statusOf = "key_not_set";
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "ai_unavailable", reason: "key_not_set" });
+    expect(logs).toEqual([
+      "[worklog-ai] TURN user=7 kind=clarify ops=0 ex=0 ms=0 key=app",
+      "[worklog-ai] TURN user=7 failed=key_rejected ms=0 key=user",
+      "[worklog-ai] TURN user=7 failed=failed ms=0 key=app",
+      "[worklog-ai] TURN user=7 failed=key_not_set ms=0",
+    ]);
+    expect(logs.join("\n")).not.toMatch(/app-m|sk-|litellm/);
+  });
+
   it("đọc Jira lỗi → logged unavailable, lượt vẫn chạy; bảng loggedSeconds null", async () => {
     jira = () => ({ ok: false, error: "not_connected" }) as unknown as ReadMyWorklogDayResult;
     ai.steps.push(ops([{ op: "add", entryId: null, entry: entry("2026-12-11") }]));
@@ -339,7 +358,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "ai_failed", reason: "timeout" });
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "ai_failed", reason: "key_rejected" });
     const bad = [
-      { ok: true as const, model: "m", output: { kind: "operations", message: "" } },
+      { ok: true as const, keySource: "user" as const, model: "m", output: { kind: "operations", message: "" } },
       ops([{ op: "delete", entryId: 999, entry: null }]),
       ops([{ op: "add", entryId: null, entry: entry("2026-12-11", { durationMinutes: 0 }) }]),
       ops(Array.from({ length: 31 }, () => ({ op: "add", entryId: null, entry: entry("2026-12-11") }))),
@@ -360,7 +379,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "too_many_entries", date: "2026-12-11", max: 30 });
     expect(drafts.entriesOfDates(MAI, [TODAY])).toHaveLength(30);
     expect(messageCount()).toBe(0);
-    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 failed=too_many_entries ms=0");
+    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 failed=too_many_entries ms=0 key=user");
   });
 
   it("nháp ngày bị chạm đổi phiên bản trong lúc AI chạy → draft_changed, không ghi nháp, không lưu tin", async () => {
@@ -382,7 +401,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "batch_in_progress" });
     expect(drafts.entriesOfDates(MAI, [TODAY])).toEqual([]);
     expect(messageCount()).toBe(0);
-    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 failed=batch_in_progress ms=0");
+    expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 failed=batch_in_progress ms=0 key=user");
     ai.steps.push(ops([{ op: "add", entryId: null, entry: entry("2026-12-11") }]));
     gate.leave(MAI);
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toMatchObject({ ok: true });
@@ -420,21 +439,21 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     const first = useCase.send(MAI, { text: "x", boardDate: "2026-12-11" });
     await new Promise((r) => setTimeout(r, 0));
     expect(await useCase.send(MAI, { text: "y", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "turn_in_progress" });
-    ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "Bạn làm bao lâu?", operations: [] } });
+    ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "Bạn làm bao lâu?", operations: [] } });
     expect((await useCase.send(AN, { text: "z", boardDate: "2026-12-11" })).ok).toBe(true);
-    release({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+    release({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
     expect((await first).ok).toBe(true);
     expect(ai.requests).toHaveLength(2);
-    ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+    ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
     expect((await useCase.send(MAI, { text: "lại", boardDate: "2026-12-11" })).ok).toBe(true);
   });
 
   it("xoá tin quá 7 ngày ở đầu lượt; nháp không bị đụng", async () => {
     seed(TODAY, [{ description: "giữ" }]);
-    ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+    ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
     await useCase.send(MAI, { text: "cũ", boardDate: "2026-12-11" });
     clock.set("2026-12-18T03:00:01Z");
-    ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+    ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
     await useCase.send(MAI, { text: "mới", boardDate: "2026-12-11" });
     expect(JSON.parse(ai.requests[1]?.content ?? "{}").recentMessages).toEqual([]);
     expect(messageCount()).toBe(2);
@@ -461,7 +480,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       examples.add(MAI, content(5, { ruleSetId: 9 }), null); // bộ khác
       examples.add(AN, content(6), null); // người khác
       versionOf = (_u, id, v) => (v === 5 ? { ...RULES, version: 5, rows: [{ ...RULES.rows[0]!, defaultLogTicket: "SM-9" }] } : id === 3 ? { ...RULES, version: v } : null);
-      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
       const r = await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
       expect(r.ok).toBe(true);
       expect(sentExamples().map((e) => e.message)).toEqual(["câu 1", "câu 2", "câu 3"]);
@@ -471,33 +490,33 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
         logged: { logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "log 1" },
       });
       expect(versionReads.sort()).toEqual(["7:3:1", "7:3:5"]);
-      expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=clarify ops=0 ex=3 ms=0"]);
+      expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=clarify ops=0 ex=3 ms=0 key=user"]);
     });
 
     it("bộ đang dùng null → examples [] không đọc kho; phiên bản không đọc được → không dùng", async () => {
       examples.add(MAI, content(1, { ruleVersion: 1 }), null);
       rules = null;
-      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
       await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
       expect(sentExamples()).toEqual([]);
       expect(versionReads).toEqual([]);
       rules = RULES;
       versionOf = () => null;
-      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
       await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
       expect(sentExamples()).toEqual([]);
-      expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 kind=clarify ops=0 ex=0 ms=0");
+      expect(logs.at(-1)).toBe("[worklog-ai] TURN user=7 kind=clarify ops=0 ex=0 ms=0 key=user");
     });
 
     it("ví dụ là phụ: kho ví dụ hỏng (StorageError corrupt) → examples [], lượt vẫn chạy và lưu hai tin", async () => {
       const id = examples.add(MAI, content(1), null);
       db.raw.prepare("UPDATE worklog_edit_example SET ai_entry = 'không phải json' WHERE id = ?").run(id);
-      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
       const r = await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
       expect(r.ok).toBe(true);
       expect(sentExamples()).toEqual([]);
       expect(messageCount()).toBe(2);
-      expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=clarify ops=0 ex=0 ms=0"]);
+      expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=clarify ops=0 ex=0 ms=0 key=user"]);
     });
 
     it("ví dụ là phụ: đọc phiên bản bộ rule ném lỗi → ví dụ của phiên bản đó không dùng, ví dụ phiên bản đang dùng vẫn gửi; lượt vẫn chạy", async () => {
@@ -506,17 +525,17 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       versionOf = () => {
         throw new Error("corrupt");
       };
-      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
       const r = await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
       expect(r.ok).toBe(true);
       expect(sentExamples().map((e) => e.message)).toEqual(["câu 2"]);
       expect(versionReads).toEqual(["7:3:1"]);
-      expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=clarify ops=0 ex=1 ms=0"]);
+      expect(logs).toEqual(["[worklog-ai] TURN user=7 kind=clarify ops=0 ex=1 ms=0 key=user"]);
     });
 
     it("tối đa 10 ví dụ mới nhất", async () => {
       for (let i = 1; i <= 13; i += 1) examples.add(MAI, content(i), null);
-      ai.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+      ai.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
       await useCase.send(MAI, { text: "chiều họp", boardDate: "2026-12-11" });
       expect(sentExamples().map((e) => e.message)).toEqual(Array.from({ length: 10 }, (_, i) => `câu ${i + 4}`));
     });

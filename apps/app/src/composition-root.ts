@@ -108,6 +108,7 @@ import type { ActiveRuleSetReader } from "./tools/worklog-assistant/contexts/wor
 import type { RuleSetVersionReader } from "./tools/worklog-assistant/contexts/worklog/application/rule-set-version-reader.port.ts";
 import type { DraftRuleSet } from "./tools/worklog-assistant/contexts/worklog/domain/worklog-draft.ts";
 import type { DraftAiFailureReason, DraftAssistantAi } from "./tools/worklog-assistant/contexts/worklog/application/draft-assistant-ai.port.ts";
+import type { AiKeySource } from "./contexts/ai-secrets/domain/secret-state.ts";
 import { GetChat, StartNewChat } from "./tools/worklog-assistant/contexts/worklog/application/chat-thread.ts";
 import { GetDraftDay, SaveDraftDay } from "./tools/worklog-assistant/contexts/worklog/application/save-draft-day.ts";
 import { SendChatMessage } from "./tools/worklog-assistant/contexts/worklog/application/send-chat-message.ts";
@@ -730,38 +731,48 @@ export const INSTRUCTION_REVIEW_TIMEOUT_MS = 90_000;
  */
 export const INSTRUCTION_REVIEW_PROVIDER_OPTIONS: AnthropicApiProviderOptions = { defaultTimeoutMs: INSTRUCTION_REVIEW_TIMEOUT_MS, maxOutputTokens: 8192 };
 
-type PersonalAiRequest = { readonly systemPrompt: string; readonly content: string; readonly outputSchema: object };
-type PersonalAiCall = { readonly ok: true; readonly output: unknown; readonly model: string | null } | { readonly ok: false; readonly reason: DraftAiFailureReason };
+type UserAiRequest = { readonly systemPrompt: string; readonly content: string; readonly outputSchema: object };
+type UserAiCall =
+  | { readonly ok: true; readonly output: unknown; readonly model: string | null; readonly keySource: AiKeySource }
+  | { readonly ok: false; readonly reason: DraftAiFailureReason; readonly keySource?: AiKeySource };
 
 /**
- * Một lần gọi AI có cấu trúc bằng key AI cá nhân (công thức 073, dùng chung 095 và 098): `resolveForUser` → lý do key, hoặc một lần
- * `provider.call` với credential cá nhân, hạn `timeoutMs`, signal của request. `AiCallFailure` → lý do (`process_failed`,
- * `credential_unsupported` → `failed`); lỗi khác → `failed`. Không cache, không retry, không log: token chỉ đi vào provider.
+ * Một lần gọi AI có cấu trúc cho tính năng AI của người dùng (công thức 073, dùng chung 095 và 098; 114, ADR-0052: luật key chung):
+ * `resolveForUser` → lý do key (không `keySource`), hoặc một lần `provider.call` với credential của key đã chọn (key riêng, hoặc key
+ * chung của app), hạn `timeoutMs`, signal của request. `AiCallFailure` → lý do (`process_failed`, `credential_unsupported` → `failed`);
+ * lỗi khác → `failed`. (114 D-4) Lần gọi bằng key app thất bại `key_rejected` | `access_denied` | `rate_limited` → `failed` (báo admin,
+ * không dẫn người dùng tới trang Key AI). Kết quả mang `keySource` khi đã tới provider. Không cache, không retry, không đổi key giữa
+ * lượt, không log: token chỉ đi vào provider.
  */
-async function callWithPersonalKey(
+async function callWithUserAiKey(
   w: { credentials: UserAiCredentialSource; provider: AiProvider },
   userId: number,
-  request: PersonalAiRequest,
+  request: UserAiRequest,
   timeoutMs: number,
   signal: AbortSignal | undefined,
-): Promise<PersonalAiCall> {
+): Promise<UserAiCall> {
   const r = w.credentials.resolveForUser(userId);
   if (!r.ok) return { ok: false, reason: r.reason };
+  const { keySource } = r;
   const { token, baseUrl, model, authHeader } = r.credential;
   try {
     const result = await w.provider.call(
       { systemPrompt: request.systemPrompt, content: request.content, outputSchema: request.outputSchema, timeoutMs, credential: { token, baseUrl, model, authHeader } },
       signal ? { signal } : {},
     );
-    return { ok: true, output: result.output, model: result.model };
+    return { ok: true, output: result.output, model: result.model, keySource };
   } catch (error) {
-    return { ok: false, reason: draftAiReasonOf(error) };
+    const reason = draftAiReasonOf(error);
+    return { ok: false, reason: keySource === "app" && SHARED_KEY_CALL_FAILURES.has(reason) ? "failed" : reason, keySource };
   }
 }
 
+/** (114 D-4) Lỗi gọi bằng key chung không do người dùng sửa được ở trang Key AI: đổi thành `failed` ("báo admin"). */
+const SHARED_KEY_CALL_FAILURES: ReadonlySet<DraftAiFailureReason> = new Set<DraftAiFailureReason>(["key_rejected", "access_denied", "rate_limited"]);
+
 /**
- * Adapter `DraftAssistantAi` (095 D-7, công thức 073): `resolveForUser` → lý do key, hoặc một lần `provider.call` với credential cá nhân,
- * hạn 60 giây, signal của request (`callWithPersonalKey`).
+ * Adapter `DraftAssistantAi` (095 D-7, công thức 073; 114 luật key chung): `resolveForUser` → lý do key, hoặc một lần `provider.call` với
+ * credential của key đã chọn, hạn 60 giây, signal của request (`callWithUserAiKey`). `status` = `ready` khi có key riêng hoặc key chung dùng được.
  */
 export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): DraftAssistantAi {
   return {
@@ -769,16 +780,16 @@ export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; pro
       const r = w.credentials.resolveForUser(userId);
       return r.ok ? "ready" : r.reason;
     },
-    draft: (userId, request, options) => callWithPersonalKey(w, userId, request, DRAFT_AI_TIMEOUT_MS, options.signal),
+    draft: (userId, request, options) => callWithUserAiKey(w, userId, request, DRAFT_AI_TIMEOUT_MS, options.signal),
   };
 }
 
 /**
- * Adapter `InstructionReviewAi` (098 D-4): cùng công thức với `draftAssistantAiOf` (`callWithPersonalKey`), hạn
+ * Adapter `InstructionReviewAi` (098 D-4): cùng công thức với `draftAssistantAiOf` (`callWithUserAiKey`), hạn
  * `INSTRUCTION_REVIEW_TIMEOUT_MS`. Không kiểm key trước (không có `status`).
  */
 export function instructionReviewAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): InstructionReviewAi {
-  return { review: (userId, request, options) => callWithPersonalKey(w, userId, request, INSTRUCTION_REVIEW_TIMEOUT_MS, options.signal) };
+  return { review: (userId, request, options) => callWithUserAiKey(w, userId, request, INSTRUCTION_REVIEW_TIMEOUT_MS, options.signal) };
 }
 
 function draftAiReasonOf(error: unknown): DraftAiFailureReason {

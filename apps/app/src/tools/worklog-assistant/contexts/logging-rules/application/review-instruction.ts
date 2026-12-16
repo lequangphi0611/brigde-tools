@@ -43,7 +43,8 @@ const isCredentialReason = (r: InstructionReviewAiFailure): r is InstructionRevi
  * gọi AI, không ghi log; (3) dựng prompt, một lần gọi AI với `signal` của request; lý do key/base URL → `ai_unavailable`, lỗi khác →
  * `ai_failed`; (4) kiểm đầu ra bằng code → `ai_failed bad_output` hoặc kết quả (instruction đã chuẩn hoá = bản "Hiện tại").
  * Không đọc, không ghi bộ rule, không tạo phiên bản. (5) Một dòng `[worklog-ai] REVIEW` mỗi lần đã tới bước gọi AI: chỉ mã và số đếm (dòng log
- * đầu tiên của Logging Rules; không nội dung, không tên dự án, không ticket, không model, không token).
+ * đầu tiên của Logging Rules; không nội dung, không tên dự án, không ticket, không model, không token); (114, D-5) nối ` key=user|app` khi
+ * lần gọi đã tới provider.
  */
 export class ReviewInstruction {
   constructor(private readonly deps: ReviewInstructionDeps) {}
@@ -62,12 +63,15 @@ export class ReviewInstruction {
     const ms = (): number => Math.round(elapsed() - started);
     const prompt = instructionReviewPromptOf({ instruction: instruction.value, rows: parsed.rows });
     let result: Extract<ReviewInstructionResult, { readonly ok: true } | { readonly reason: string }>;
+    let key = "";
     try {
       const call = await this.deps.ai.review(
         userId,
         { systemPrompt: prompt.systemPrompt, content: prompt.content, outputSchema: INSTRUCTION_REVIEW_OUTPUT_SCHEMA },
         options.signal ? { signal: options.signal } : {},
       );
+      // (114, D-5) Nguồn key cuối dòng khi lần gọi đã tới provider.
+      key = call.keySource === undefined ? "" : ` key=${call.keySource}`;
       if (!call.ok) {
         result = isCredentialReason(call.reason) ? { ok: false, error: "ai_unavailable", reason: call.reason } : { ok: false, error: "ai_failed", reason: call.reason };
       } else {
@@ -77,11 +81,11 @@ export class ReviewInstruction {
           : { ok: false, error: "ai_failed", reason: "bad_output" };
       }
     } catch (error) {
-      this.deps.log(`[worklog-ai] REVIEW user=${userId} failed=error ms=${ms()}`);
+      this.deps.log(`[worklog-ai] REVIEW user=${userId} failed=error ms=${ms()}${key}`);
       throw error;
     }
-    if (result.ok) this.deps.log(`[worklog-ai] REVIEW user=${userId} findings=${result.findings.length} rewrite=${result.rewrite === null ? 0 : 1} ms=${ms()}`);
-    else this.deps.log(`[worklog-ai] REVIEW user=${userId} failed=${result.reason} ms=${ms()}`);
+    if (result.ok) this.deps.log(`[worklog-ai] REVIEW user=${userId} findings=${result.findings.length} rewrite=${result.rewrite === null ? 0 : 1} ms=${ms()}${key}`);
+    else this.deps.log(`[worklog-ai] REVIEW user=${userId} failed=${result.reason} ms=${ms()}${key}`);
     return result;
   }
 }

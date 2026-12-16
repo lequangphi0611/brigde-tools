@@ -1530,7 +1530,7 @@ describe("098 D-6 POST /rules/instruction-review (AC-10): không trạng thái, 
   beforeEach(() => fx.clock.set(T0));
 
   it("200: { instruction (chuẩn hoá), findings (dự án theo tên trong bảng), rewrite }; một lần gọi AI với signal của request; không đọc/ghi bộ rule", async () => {
-    reviewAi.steps = [{ ok: true, output: REVIEW_OK, model: "claude-mai" }];
+    reviewAi.steps = [{ ok: true, output: REVIEW_OK, model: "claude-mai", keySource: "user" }];
     expect(await req("POST", PATH, { instruction: INSTR_INPUT, rows: RULES_INPUT })).toEqual([
       200,
       {
@@ -1548,7 +1548,7 @@ describe("098 D-6 POST /rules/instruction-review (AC-10): không trạng thái, 
     expect(JSON.parse(reviewAi.calls[0]!.request.content)).toMatchObject({ instruction: INSTR_V });
     expect(await req("GET", "/rules")).toEqual([200, { ruleSet: null }]);
     expect(await req("GET", "/rule-sets")).toEqual([200, { ruleSets: [] }]);
-    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual([`[worklog-ai] REVIEW user=${actor} findings=2 rewrite=1 ms=0`]);
+    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual([`[worklog-ai] REVIEW user=${actor} findings=2 rewrite=1 ms=0 key=user`]);
   });
 
   it("chặn trước khi gọi AI: instruction trống, bảng / instruction sai, thân sai (thiếu khoá, khoá lạ, sai kiểu, JSON hỏng, chuỗi thô quá trần)", async () => {
@@ -1602,8 +1602,8 @@ describe("098 D-6 POST /rules/instruction-review (AC-10): không trạng thái, 
 
   it("đầu ra AI sai hình dạng hoặc bản viết lại > 4000 ký tự → 502 ai_failed bad_output", async () => {
     reviewAi.steps = [
-      { ok: true, output: { findings: "x" }, model: null },
-      { ok: true, output: { findings: [], rewrite: "x".repeat(4001) }, model: null },
+      { ok: true, output: { findings: "x" }, model: null, keySource: "user" },
+      { ok: true, output: { findings: [], rewrite: "x".repeat(4001) }, model: null, keySource: "user" },
     ];
     expect(await req("POST", PATH, { instruction: "Họp", rows: [] })).toEqual([502, { error: "ai_failed", reason: "bad_output" }]);
     expect(await req("POST", PATH, { instruction: "Họp", rows: [] })).toEqual([502, { error: "ai_failed", reason: "bad_output" }]);
@@ -1668,6 +1668,7 @@ describe("113 D-4 description worklog: khoá tuỳ chọn ở GET /worklogs và 
     await connectMai();
     draftAi.steps.push({
       ok: true,
+      keySource: "user",
       model: "m",
       output: { kind: "question", message: "x", operations: [], question: { type: "worklogs", from: "2026-12-11", to: "2026-12-11", ticket: null, project: null } },
     });
@@ -1714,7 +1715,7 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
 
   it("POST /chat/messages: lượt operations → 200 { messages, focusDate, changedDates }; GET /drafts thấy dòng (fromAi, không aiOrigin); GET /chat thấy hai tin", async () => {
     const d = today();
-    draftAi.steps.push({ ok: true, model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: d, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form" } }] } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: d, logTicket: "SM-1", workRef: null, durationMinutes: 90, description: "Sửa form" } }] } });
     const res = await call("POST", "/chat/messages", { text: "sửa form SM-1 1h30", boardDate: d });
     expect(res.headers.get("cache-control")).toBe("no-store");
     const body = await res.json();
@@ -1726,17 +1727,18 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(JSON.stringify(day)).not.toContain("aiOrigin");
     expect(Object.keys((day as { entries: object[] }).entries[0] ?? {}).sort()).toEqual(["date", "description", "durationMinutes", "fromAi", "id", "logTicket", "ticketSource", "workRef"]);
     expect(((await (await call("GET", "/chat")).json()) as { messages: unknown[] }).messages).toHaveLength(2);
-    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual(["[worklog-ai] TURN user=42 kind=operations ops=1 ex=0 ms=0"]);
+    expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual(["[worklog-ai] TURN user=42 kind=operations ops=1 ex=0 ms=0 key=user"]);
   });
 
   it("101 AC-11: tin câu hỏi có answer (type, status, reason, link, range, logged), chữ của code, không chữ AI; tin kiểu 095 không có answer", async () => {
     const d = today();
     const q = (type: string, extra: Record<string, unknown> = {}) => ({
       ok: true as const,
+      keySource: "user" as const,
       model: "m",
       output: { kind: "question", message: "Bạn đã log 99h", operations: [], question: { type, from: d, to: d, ticket: null, project: null, ...extra } },
     });
-    draftAi.steps.push(q("worklogs"), q("rule", { project: "Sao Mai" }), { ok: true, model: "m", output: { kind: "off_topic", message: "x", operations: [] } });
+    draftAi.steps.push(q("worklogs"), q("rule", { project: "Sao Mai" }), { ok: true, keySource: "user", model: "m", output: { kind: "off_topic", message: "x", operations: [] } });
     const [s1, b1] = await reply(await call("POST", "/chat/messages", { text: "hôm nay tôi log bao nhiêu?", boardDate: d }));
     expect(s1).toBe(200);
     expect(b1).toMatchObject({ focusDate: null, changedDates: [] });
@@ -1758,9 +1760,9 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(chat).not.toContain("aiOrigin");
     expect(JSON.parse(chat).messages[1]).toEqual(ai1);
     expect(lines.filter((l) => l.startsWith("[worklog-ai] "))).toEqual([
-      "[worklog-ai] TURN user=42 kind=question q=worklogs status=jira_unavailable ex=0 ms=0",
-      "[worklog-ai] TURN user=42 kind=question q=rule status=no_rule_set ex=0 ms=0",
-      "[worklog-ai] TURN user=42 kind=off_topic ops=0 ex=0 ms=0",
+      "[worklog-ai] TURN user=42 kind=question q=worklogs status=jira_unavailable ex=0 ms=0 key=user",
+      "[worklog-ai] TURN user=42 kind=question q=rule status=no_rule_set ex=0 ms=0 key=user",
+      "[worklog-ai] TURN user=42 kind=off_topic ops=0 ex=0 ms=0 key=user",
     ]);
     expect(jira.stats().worklogReads).toBe(0);
   });
@@ -1778,13 +1780,13 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([409, { error: "ai_unavailable", reason: "base_url_not_set" }]);
     expect(draftAi.calls).toBe(0);
     draftAi.status = "ready";
-    draftAi.steps.push({ ok: false, reason: "key_rejected" }, { ok: true, model: "m", output: { nope: 1 } });
+    draftAi.steps.push({ ok: false, reason: "key_rejected" }, { ok: true, keySource: "user", model: "m", output: { nope: 1 } });
     expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([502, { error: "ai_failed", reason: "key_rejected" }]);
     expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([502, { error: "ai_failed", reason: "bad_output" }]);
-    draftAi.steps.push({ ok: true, model: "m", output: { kind: "operations", message: "", operations: [{ op: "add", entryId: null, entry: { date: "2099-01-01", logTicket: null, workRef: null, durationMinutes: 60, description: "a" } }] } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "", operations: [{ op: "add", entryId: null, entry: { date: "2099-01-01", logTicket: null, workRef: null, durationMinutes: 60, description: "a" } }] } });
     expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([422, { error: "future_date", dates: ["2099-01-01"] }]);
     await call("PUT", `/drafts/${d}`, { baseVersion: 0, entries: Array.from({ length: 30 }, () => entry()) });
-    draftAi.steps.push({ ok: true, model: "m", output: { kind: "operations", message: "", operations: [{ op: "add", entryId: null, entry: { date: d, logTicket: null, workRef: null, durationMinutes: 60, description: "a" } }] } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "", operations: [{ op: "add", entryId: null, entry: { date: d, logTicket: null, workRef: null, durationMinutes: 60, description: "a" } }] } });
     expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([422, { error: "too_many_entries", date: d, max: 30 }]);
   });
 
@@ -1796,7 +1798,7 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
   });
 
   it("POST /chat/new: {} → { messages: [] }, luồng cũ đóng; thân khác → invalid_input", async () => {
-    draftAi.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
     await call("POST", "/chat/messages", { text: "x", boardDate: today() });
     expect(await reply(await call("POST", "/chat/new", { a: 1 }))).toEqual([400, { error: "invalid_input" }]);
     expect(await reply(await call("POST", "/chat/new", {}))).toEqual([200, { messages: [] }]);
@@ -1852,7 +1854,7 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
   it("nháp và chat theo người: người khác không thấy nháp/tin của 42", async () => {
     const d = today();
     await call("PUT", `/drafts/${d}`, { baseVersion: 0, entries: [entry()] });
-    draftAi.steps.push({ ok: true, model: "m", output: { kind: "clarify", message: "?", operations: [] } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "clarify", message: "?", operations: [] } });
     await call("POST", "/chat/messages", { text: "x", boardDate: d });
     actor = 43;
     expect(await reply(await call("GET", `/drafts?date=${d}`))).toEqual([200, { date: d, today: d, version: 0, entries: [] }]);
@@ -2000,7 +2002,7 @@ describe("096 D-12 GET /log-batch/preview, POST /log-batch (AC-14)", () => {
   it("POST /chat/messages: lượt operations khi cổng chạy → 409 batch_in_progress, không lưu", async () => {
     gate.tryEnter(42);
     const today = new Date(fx.clock.now().getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
-    draftAi.steps.push({ ok: true, model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: today, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "x" } }] } });
+    draftAi.steps.push({ ok: true, keySource: "user", model: "m", output: { kind: "operations", message: "Đã ghi.", operations: [{ op: "add", entryId: null, entry: { date: today, logTicket: "SM-1", workRef: null, durationMinutes: 60, description: "x" } }] } });
     expect(await reply(await call("POST", "/chat/messages", { text: "sửa form", boardDate: today }))).toEqual([409, { error: "batch_in_progress" }]);
     expect(await reply(await call("GET", `/drafts?date=${today}`))).toMatchObject([200, { version: 0, entries: [] }]);
   });

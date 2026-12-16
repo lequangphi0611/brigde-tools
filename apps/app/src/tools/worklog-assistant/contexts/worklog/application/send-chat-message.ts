@@ -12,7 +12,7 @@ import type { ActiveRuleSetReader } from "./active-rule-set-reader.port.ts";
 import type { AnswerQuestion } from "./answer-question.ts";
 import type { ChatRepository } from "./chat-repository.port.ts";
 import { purgeExpiredChat } from "./chat-thread.ts";
-import type { AiCredentialReason, DraftAiFailureReason, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
+import type { AiCredentialReason, AiKeySource, DraftAiFailureReason, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
 import type { DraftRepository } from "./draft-repository.port.ts";
 import type { EditExampleRepository } from "./edit-example-repository.port.ts";
 import type { LogBatchGate } from "./log-batch-gate.ts";
@@ -105,14 +105,20 @@ interface TurnCounter {
   examples: number;
   logCode?: string;
   question?: { readonly type: string; readonly status: string };
+  /** (114, D-5) Nguồn key khi lần gọi AI đã tới provider. */
+  keySource?: AiKeySource;
 }
+
+/** (114, D-5) ` key=user|app` cuối dòng TURN khi lần gọi đã tới provider; còn lại rỗng. */
+const keyOf = (counter: TurnCounter): string => (counter.keySource === undefined ? "" : ` key=${counter.keySource}`);
 
 /**
  * Một lượt chat (095 D-8): (1) xoá tin quá hạn, kiểm chữ + `boardDate`; (2) khoá một lượt mỗi người (trong bộ nhớ tiến trình); (3) key AI
  * chưa dùng được → `ai_unavailable` (không gọi AI, không đọc Jira); (4) đọc bộ rule, nháp 31 ngày + phiên bản, đã log của `boardDate`, 6 tin
  * gần nhất, dựng prompt; (5) một lần gọi AI có cấu trúc; (6) `operations` → trong một `UnitOfWork.run`: kiểm phiên bản các ngày bị chạm,
  * áp tất cả hoặc không, ghi nháp, dựng bảng trong chat, lưu hai tin; kind khác → lưu hai tin. Lỗi bất kỳ sau bước 2 → không ghi gì.
- * (8) Một dòng `[worklog-ai] TURN` mỗi lượt sau khi khoá: chỉ mã, không nội dung, không ticket, không model, không token.
+ * (8) Một dòng `[worklog-ai] TURN` mỗi lượt sau khi khoá: chỉ mã, không nội dung, không ticket, không model, không token; (114) nối
+ * ` key=user|app` khi lần gọi AI đã tới provider.
  * 101 D-6: `kind = question` → `AnswerQuestion` (kiểm tham số, đọc Jira/bộ rule/ngày nghỉ của chính người hỏi, câu trả lời của code; bỏ
  * `message` của AI) rồi lưu hai tin trong một `UnitOfWork.run`; không đụng nháp, không đổi phiên bản ngày. Dòng log thêm `q=`, `status=`.
  */
@@ -138,20 +144,20 @@ export class SendChatMessage {
     try {
       result = await this.turn(userId, parsed.text, boardDate, options.signal, counter);
     } catch (error) {
-      this.deps.log(`[worklog-ai] TURN user=${userId} failed=error ms=${Math.round(elapsed() - started)}`);
+      this.deps.log(`[worklog-ai] TURN user=${userId} failed=error ms=${Math.round(elapsed() - started)}${keyOf(counter)}`);
       throw error;
     } finally {
       this.busy.delete(userId);
     }
     const ms = Math.round(elapsed() - started);
     if (result.ok && counter.question !== undefined) {
-      this.deps.log(`[worklog-ai] TURN user=${userId} kind=question q=${counter.question.type} status=${counter.question.status} ex=${counter.examples} ms=${ms}`);
+      this.deps.log(`[worklog-ai] TURN user=${userId} kind=question q=${counter.question.type} status=${counter.question.status} ex=${counter.examples} ms=${ms}${keyOf(counter)}`);
     } else if (result.ok) {
       const kind = result.messages[1].kind ?? "operations";
-      this.deps.log(`[worklog-ai] TURN user=${userId} kind=${kind} ops=${counter.ops} ex=${counter.examples} ms=${ms}`);
+      this.deps.log(`[worklog-ai] TURN user=${userId} kind=${kind} ops=${counter.ops} ex=${counter.examples} ms=${ms}${keyOf(counter)}`);
     } else {
       const code = counter.logCode ?? (result.error === "ai_failed" || result.error === "ai_unavailable" ? result.reason : result.error);
-      this.deps.log(`[worklog-ai] TURN user=${userId} failed=${code} ms=${ms}`);
+      this.deps.log(`[worklog-ai] TURN user=${userId} failed=${code} ms=${ms}${keyOf(counter)}`);
     }
     return result;
   }
@@ -189,6 +195,7 @@ export class SendChatMessage {
     counter.examples = examples.length;
 
     const call = await this.deps.ai.draft(userId, { systemPrompt: prompt.systemPrompt, content: prompt.content, outputSchema: DRAFT_AI_OUTPUT_SCHEMA }, signal === undefined ? {} : { signal });
+    if (call.keySource !== undefined) counter.keySource = call.keySource;
     if (!call.ok) return isCredentialReason(call.reason) ? { ok: false, error: "ai_unavailable", reason: call.reason } : { ok: false, error: "ai_failed", reason: call.reason };
     if (signal?.aborted === true) return { ok: false, error: "ai_failed", reason: "aborted" };
     const output = parseDraftAiOutput(call.output);

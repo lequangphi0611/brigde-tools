@@ -48,19 +48,19 @@ function setup(answer: (signal: AbortSignal | undefined) => InstructionReviewAiC
 
 describe("098 AC-9 ReviewInstruction: chặn trước khi gọi AI", () => {
   it.each([[""], ["   \n\t  "], ["\r\n"]])("instruction rỗng sau chuẩn hoá (%j) → instruction_empty; không gọi AI, không log", async (instruction) => {
-    const { ai, lines, useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "m" }));
+    const { ai, lines, useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "m", keySource: "user" }));
     expect(await useCase.review(MAI, { instruction, rows: RULES_INPUT })).toEqual({ ok: false, error: "instruction_empty" });
     expect(ai.calls).toHaveLength(0);
     expect(lines).toEqual([]);
   });
 
   it("instruction rỗng được báo trước cả khi bảng sai", async () => {
-    const { useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "m" }));
+    const { useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "m", keySource: "user" }));
     expect(await useCase.review(MAI, { instruction: "  ", rows: [{ ...RULES_INPUT[0]!, project: "" }] })).toEqual({ ok: false, error: "instruction_empty" });
   });
 
   it("bảng / instruction sai → invalid_rule_set, issues cùng thứ tự SaveRuleSet (instruction trước rows…); không gọi AI, không log", async () => {
-    const { ai, lines, useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "m" }));
+    const { ai, lines, useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "m", keySource: "user" }));
     const rows = [{ ...RULES_INPUT[0]!, project: "" }, { ...RULES_INPUT[1]!, defaultLogTicket: "x y" }];
     expect(await useCase.review(MAI, { instruction: "x".repeat(4001), rows })).toEqual({
       ok: false,
@@ -79,7 +79,7 @@ describe("098 AC-9 ReviewInstruction: chặn trước khi gọi AI", () => {
 
 describe("098 AC-9 ReviewInstruction: gọi AI", () => {
   it("một lần gọi với prompt, schema, signal; kết quả = instruction chuẩn hoá + vấn đề + bản viết lại; dòng log chỉ mã/số", async () => {
-    const { ai, lines, useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "claude-mai" }));
+    const { ai, lines, useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "claude-mai", keySource: "user" }));
     const ctl = new AbortController();
     const r = await useCase.review(MAI, { instruction: INSTR_INPUT, rows: RULES_INPUT }, { signal: ctl.signal });
     expect(r).toEqual({
@@ -98,13 +98,13 @@ describe("098 AC-9 ReviewInstruction: gọi AI", () => {
     expect(call.request.systemPrompt).toBe(INSTRUCTION_REVIEW_SYSTEM_PROMPT);
     expect(call.request.outputSchema).toBe(INSTRUCTION_REVIEW_OUTPUT_SCHEMA);
     expect(JSON.parse(call.request.content)).toMatchObject({ instruction: INSTR_V, rows: [{ project: "Sao Mai" }, { project: "Core API" }] });
-    expect(lines).toEqual([`[worklog-ai] REVIEW user=${MAI} findings=2 rewrite=1 ms=21`]);
+    expect(lines).toEqual([`[worklog-ai] REVIEW user=${MAI} findings=2 rewrite=1 ms=21 key=user`]);
   });
 
   it("không bản viết lại → rewrite=0 trong dòng log", async () => {
-    const { lines, useCase } = setup(() => ({ ok: true, output: { findings: [], rewrite: `  ${INSTR_V}` }, model: null }));
+    const { lines, useCase } = setup(() => ({ ok: true, output: { findings: [], rewrite: `  ${INSTR_V}` }, model: null, keySource: "user" }));
     expect(await useCase.review(MAI, { instruction: INSTR_INPUT, rows: [] })).toEqual({ ok: true, instruction: INSTR_V, findings: [], rewrite: null });
-    expect(lines).toEqual([`[worklog-ai] REVIEW user=${MAI} findings=0 rewrite=0 ms=21`]);
+    expect(lines).toEqual([`[worklog-ai] REVIEW user=${MAI} findings=0 rewrite=0 ms=21 key=user`]);
   });
 
   it.each(["key_not_set", "key_needs_reentry", "base_url_not_set", "base_url_needs_reentry"] as const)("%s → ai_unavailable", async (reason) => {
@@ -119,16 +119,29 @@ describe("098 AC-9 ReviewInstruction: gọi AI", () => {
     expect(lines).toEqual([`[worklog-ai] REVIEW user=${MAI} failed=${reason} ms=21`]);
   });
 
+  it("114 AC-12: dòng REVIEW nối key=<nguồn key> khi lần gọi đã tới provider (thành công hoặc lỗi gọi)", async () => {
+    const ok = setup(() => ({ ok: true, output: REVIEW_OK, model: "app-m", keySource: "app" }));
+    await ok.useCase.review(MAI, { instruction: INSTR_INPUT, rows: RULES_INPUT });
+    expect(ok.lines).toEqual([`[worklog-ai] REVIEW user=${MAI} findings=2 rewrite=1 ms=21 key=app`]);
+    const failed = setup(() => ({ ok: false, reason: "failed", keySource: "app" }));
+    expect(await failed.useCase.review(MAI, { instruction: INSTR_INPUT, rows: RULES_INPUT })).toEqual({ ok: false, error: "ai_failed", reason: "failed" });
+    expect(failed.lines).toEqual([`[worklog-ai] REVIEW user=${MAI} failed=failed ms=21 key=app`]);
+    const rejected = setup(() => ({ ok: false, reason: "key_rejected", keySource: "user" }));
+    await rejected.useCase.review(MAI, { instruction: INSTR_INPUT, rows: RULES_INPUT });
+    expect(rejected.lines).toEqual([`[worklog-ai] REVIEW user=${MAI} failed=key_rejected ms=21 key=user`]);
+    expect([...ok.lines, ...failed.lines].join("\n")).not.toMatch(/app-m/);
+  });
+
   it("đầu ra sai (hình dạng, bản viết lại 4001 ký tự) → ai_failed bad_output", async () => {
     for (const output of [{ findings: "x" }, { findings: [], rewrite: "x".repeat(4001) }]) {
-      const { lines, useCase } = setup(() => ({ ok: true, output, model: "m" }));
+      const { lines, useCase } = setup(() => ({ ok: true, output, model: "m", keySource: "user" }));
       expect(await useCase.review(MAI, { instruction: INSTR_INPUT, rows: RULES_INPUT })).toEqual({ ok: false, error: "ai_failed", reason: "bad_output" });
-      expect(lines).toEqual([`[worklog-ai] REVIEW user=${MAI} failed=bad_output ms=21`]);
+      expect(lines).toEqual([`[worklog-ai] REVIEW user=${MAI} failed=bad_output ms=21 key=user`]);
     }
   });
 
   it("signal huỷ → aborted (port trả aborted khi signal đã huỷ)", async () => {
-    const { useCase } = setup((signal) => (signal?.aborted === true ? { ok: false, reason: "aborted" } : { ok: true, output: REVIEW_OK, model: "m" }));
+    const { useCase } = setup((signal) => (signal?.aborted === true ? { ok: false, reason: "aborted" } : { ok: true, output: REVIEW_OK, model: "m", keySource: "user" }));
     const ctl = new AbortController();
     ctl.abort();
     expect(await useCase.review(MAI, { instruction: INSTR_INPUT, rows: RULES_INPUT }, { signal: ctl.signal })).toEqual({ ok: false, error: "ai_failed", reason: "aborted" });
@@ -141,7 +154,7 @@ describe("098 AC-9 ReviewInstruction: gọi AI", () => {
   });
 
   it("dòng log không chứa instruction, tên dự án, ticket, model", async () => {
-    const { lines, useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "claude-mai-secret-model" }));
+    const { lines, useCase } = setup(() => ({ ok: true, output: REVIEW_OK, model: "claude-mai-secret-model", keySource: "user" }));
     await useCase.review(MAI, { instruction: INSTR_INPUT, rows: RULES_INPUT });
     const all = lines.join("\n");
     expect(all).not.toMatch(/Comment|Họp|Sao Mai|Core API|SMLOG|CORE|claude-mai/);
