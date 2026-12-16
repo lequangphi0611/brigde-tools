@@ -219,7 +219,15 @@ Scenario: AC-10 Application, lưu trữ, HTTP, các chỗ không đổi
 - ADR cần viết: **ADR-0044 "Bổ sung 113" (Proposed)** (đọc comment worklog cả hai biến thể; ADF → chữ ở adapter; trần 1000; không request mới); ghi chú ở ADR-0047.
 
 ## UI (nếu có)
-(Chờ bước design. Yêu cầu cho designer ở D-5: một dòng + tooltip toàn văn ở ba bảng; tooltip mở bằng hover và focus bàn phím, Esc đóng, không bị khung cuộn cắt, đọc một lần bằng trình đọc màn hình; bảng 101 không đổi cột; component mới ở `shared/ui`; trạng thái loading/empty/error của ba bảng không đổi.)
+Canvas: https://claude.ai/artifact/NJTmLK7GC9W17BMdEew7T8 (artboard Main 1280×800, DayNarrow 390×844, ChatDark theme tối, Component đặc tả). Duyệt GATE 2 ngày 2026-12-16 (orchestrator, quyền uỷ).
+- **Component mới `shared/ui/TruncatedText`** (props `text`, `testId?`): trigger `<button type="button">` `display:block; width:100%`, bên trong `<span>` một dòng (`nowrap` + `text-overflow: ellipsis`), chữ 13/20 `--ink-muted`, hover/đang mở `--ink`, focus theo outline chung. Chữ một dòng = hàm thuần `oneLineOf` (`\n` → dấu cách). Tên truy cập của nút là chữ một dòng; không `aria-describedby` (tránh đọc lặp).
+- **Tooltip**: portal vào `body`, `position: fixed`, `role="tooltip"` có `id`, testid `<testId>-tooltip`, chỉ có trong DOM khi mở; nền `--bg`, viền 1px `--border`, `--radius-md`, `--shadow-popover`, padding `--space-2` `--space-3`, 13/20 `--ink`, `white-space: pre-wrap`, `overflow-wrap: anywhere`, `max-width: min(480px, 100vw - 16px)`, `max-height: calc(100vh - 16px)` cuộn bên trong, z-index 30. Vị trí do hàm thuần `tooltip-placement.ts` (có unit test): dưới trigger 4px, căn trái theo trigger; dưới thiếu chỗ mà trên rộng hơn thì lật lên; kẹp ngang trong [8px, rộng - 8px].
+- **Tương tác**: hover mở sau 150 ms, focus mở ngay; chuột rời cả trigger lẫn tooltip thì đóng sau 100 ms (WCAG 1.4.13: rê sang tooltip vẫn mở); Enter/Space/bấm/chạm chỉ mở (mở lại được sau Esc); Esc đóng, giữ focus, chỉ `preventDefault` khi đang mở; Tab đi tiếp (blur) đóng; mỗi lúc một tooltip; cuộn/đổi cỡ tính lại vị trí, trigger ra khỏi viewport thì đóng.
+- **Trang ngày (`DaySummary`) và khối Đã log (`DraftBoard`)**: ô Ticket thành cột flex — dòng 1 link khoá + summary như cũ, dòng 2 description (chỉ khi có). Cột, cuộn, loading/empty/error không đổi. Description là phần tử anh em, không nằm trong `worklog-day-row-summary` hay link.
+- **Bảng 101 (`LoggedTable`)**: description dưới summary trong ô "Tiêu đề ticket"; summary null vẫn "—"; không thêm/đổi cột.
+- **Copy**: không có chữ giao diện mới; chỉ chính description (một dòng; tooltip toàn văn giữ xuống dòng). Chữ như `<b>` hiện nguyên văn (React escape).
+- **data-testid**: `worklog-day-row-description`, `worklog-board-logged-description`, `worklog-chat-logged-description`; tooltip `<testId>-tooltip` (vd. `worklog-day-row-description-tooltip`), e2e cũng dùng được `getByRole("tooltip")`.
+- Tooltip mới không thay `Tooltip` cũ (nhãn nút icon, nền đảo). Không đặt `lang` cho tooltip (lẫn Việt/Nhật).
 
 ## Ngoài phạm vi
 - Bảng thay đổi nháp 095 (`worklog-chat-table`, cột Mô tả 80 ký tự) — giữ nguyên.
@@ -256,3 +264,4 @@ Scenario: AC-10 Application, lưu trữ, HTTP, các chỗ không đổi
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 10 AC (6 e2e, 4 unit), Cần UI có; không cần re-lock e2e với mặc định; ADR-0044 "Bổ sung 113" (Proposed); cập nhật UL, `worklog.md` |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ, campaign member-self-serve): chốt 10 câu hỏi mở theo đề xuất mặc định (DTO `description?` tuỳ chọn; khối "Đã log" + bảng 101 trong ô Tiêu đề ticket; trần 1000; không đổi 097/prompt AI; có bước design ngắn); spec approved. |
+| 2 Design + GATE 2 | 2026-12-16 | designer: canvas https://claude.ai/artifact/NJTmLK7GC9W17BMdEew7T8. Orchestrator tự duyệt (uỷ quyền): nhận 6 điểm làm rõ (không `aria-describedby`; hover giữ khi rê sang tooltip; Enter/Space chỉ mở; `--shadow-popover` cho tooltip; testid `<testId>-tooltip`; không `lang`). Không copy mới. |
