@@ -706,8 +706,23 @@ Kiểm tay trên Windows công ty sau khi deploy bản có 095 (chạy nền, Li
 | C3 | Xem `logs\app.log` | Đúng một dòng `[worklog-ai] TURN user=<id> kind=operations ops=<n> ms=<n>` cho lượt đó và một `[jira] WORKLOG_READ`; dòng không chứa lời kể, ticket, model. **Ghi `kind`, `ops`, `ms`** |
 | C4 | Sửa tay một ô Giờ trên bảng ngày, Lưu; tải lại trang | "Đã lưu."; sau tải lại giá trị vẫn đúng |
 | C5 | Gửi tin "trời đẹp quá" | Câu cố định "Mình chỉ giúp soạn log work từ lời kể của bạn." (không bảng); log `kind=off_topic ops=0` |
-| C6 | Tạm xoá key cá nhân ở `/account/ai-key`, quay lại trang chat | Notice thiếu key + nút tới `/account/ai-key`, ô soạn vô hiệu; không có dòng `[worklog-ai]` mới. Lưu lại key |
+| C6 | Tạm xoá key cá nhân ở `/account/ai-key`, quay lại trang chat | Notice thiếu key + nút tới `/account/ai-key`, ô soạn vô hiệu; không có dòng `[worklog-ai]` mới. Lưu lại key. (Từ 114: chỉ đúng khi key của app chưa lưu; key của app "Đã lưu" thì chat chạy bằng key chung, xem mục "Kiểm key chung (114)") |
 | C7 | `findstr /s /i /c:"<một đoạn giữa của key>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì |
+
+Kết quả: (chưa chạy)
+
+## Kiểm key chung (114)
+
+Kiểm tay trên Windows công ty sau khi deploy bản có 114 (chạy nền, LiteLLM thật), spec `docs/features/114-shared-app-key/spec.md` AC-13. Admin đã đặt base URL và **key của app** ở Cài đặt AI; cần một member được cấp Worklog Assistant **chưa lưu key AI riêng** (có bộ rule đang dùng). Không dán key, host, lời kể hay mã ticket thật vào kết quả; chỉ ghi dòng log, mã HTTP, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| S1 | Member mở **Tài khoản → Key AI** (`/account/ai-key`) | Phần tử "Tool AI đang dùng key chung của app" ngay dưới câu giới thiệu; không có dạng che, model hay địa chỉ LiteLLM của key app |
+| S2 | Member mở trang Soạn log bằng chat, gửi một tin ngắn kể việc | Không có Notice thiếu key; lượt chạy; `logs\app.log` có dòng `[worklog-ai] TURN user=<id> … key=app` (không token, model) |
+| S3 | Trên giao diện/API chi tiêu của LiteLLM, xem chi tiêu của virtual key của app quanh lúc S2 | **Cần kiểm chứng:** chi tiêu của lượt S2 ghi vào key của app. Ghi có/không |
+| S4 | Admin mở `/admin/ai-settings` | Khối "Key của app" có câu "Key này cũng là key chung: …"; bấm "Xoá key" rồi "Huỷ": hộp có thêm câu về người dùng chưa lưu key riêng |
+| S5 | (Tuỳ chọn, nếu đặt được budget nhỏ cho key của app trên LiteLLM) cho key app hết budget, member gửi một tin chat | Người dùng thấy "Gọi AI không thành công… báo admin", không có Notice dẫn tới trang Key AI; dòng `TURN … failed=failed … key=app`. **Ghi mã HTTP LiteLLM trả khi hết budget** (Cần kiểm chứng: 429 hay 400; mã khác 401/403/429 vẫn ra `failed`) |
+| S6 | Member lưu key riêng ở trang Key AI, gửi một tin chat | Phần tử đổi sang "Tool AI đang dùng key của bạn"; dòng `TURN … key=user` |
 
 Kết quả: (chưa chạy)
 

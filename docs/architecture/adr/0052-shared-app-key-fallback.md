@@ -1,6 +1,6 @@
 # ADR-0052: Key chung: key của app dùng thay khi người dùng chưa có key AI riêng (thay invariant 073)
 
-- Trạng thái: Proposed (2026-12-16, story 114)
+- Trạng thái: Accepted (2026-12-16, implement 114)
 - Ngày: 2026-12-16
 - Liên quan: story 114 (`docs/features/114-shared-app-key/spec.md`); epic `docs/product/epics/member-self-serve.md` (QĐ 1, mục 5, mục 8 "ADR A", mục 12 câu 1); spec 073 (D-5, D-10, invariant "không rơi sang key của app"); ADR-0040 (Kho bí mật AI), ADR-0046 (gọi AI theo key người dùng qua port của tool), ADR-0042 (radio provider của job dịch); story sau dùng lại: 115 (phạm vi theo tính năng), 116 (job dịch do member yêu cầu)
 
@@ -24,7 +24,7 @@
 - Không đọc radio: key chung dùng được khi `resolve("app")` ok, dù job dịch đang chạy bằng Claude CLI. Radio là cách **job dịch của app** gọi model (ADR-0042), không phải công tắc chi tiêu cho người dùng.
 - Đọc radio: radio = CLI thì không có key chung. Trộn hai ý nghĩa vào một công tắc; admin muốn dịch bằng CLI nhưng cho member dùng worklog thì không làm được.
 
-## Quyết định (đề xuất)
+## Quyết định
 1. **Lựa chọn 1 + (a) + không đọc radio.**
 2. Domain Kho bí mật AI có hàm thuần chọn key (`sharedKeyChoice`, tên chốt khi implement): key riêng `set` → dùng key riêng; key riêng `needs_reentry` → lý do `key_needs_reentry` (không rơi); key riêng `not_set` → key app `set` thì dùng key app, còn lại (`not_set` hoặc `needs_reentry`) → lý do `key_not_set`. Sau đó base URL của app xét như cũ (`base_url_not_set`, `base_url_needs_reentry`). Thứ tự lý do giữ như `credentialDecision` (key trước, base URL sau).
 3. `UserAiCredentialSource.resolveForUser(userId)` áp luật trên; kết quả thành công mang thêm `keySource: "user" | "app"`. Tập lý do thất bại **không đổi** (tool, HTTP và web của worklog giữ nguyên mã). Port vẫn không có tham số nào chọn được chủ `app` hay chủ khác: chỉ luật bên trong quyết định.
@@ -46,3 +46,11 @@
 - Phạm vi theo tính năng và danh mục tính năng (115).
 - Nguồn key trên job dịch, lỗi key tách khỏi lỗi job, hành vi khi radio = CLI (116, ADR C của epic).
 - Cách LiteLLM báo hết budget (429 hay 400) với virtual key của app: Cần kiểm chứng trên LiteLLM thật (bảng kiểm tay của 114); mã khác 429 hiện rơi vào `failed` như lỗi khác.
+
+## Ghi nhận khi triển khai (114)
+- Domain `contexts/ai-secrets/domain/secret-state.ts`: `sharedKeyChoice(user, app)` giữ tên đề xuất; thêm `aiKeyInUseOf(baseUrl, user, app)` → `AiKeyInUse` (luật key chung rồi base URL, lý do key trước). Một hàm cho cả `resolveForUser` lẫn `GetAiKeyInUse`. Kiểu `AiKeySource = "user" | "app"`, `AiKeyInUse = { source: AiKeySource } | { source: "none", reason }`.
+- Port: kết quả của `resolveForUser` có tên riêng `ResolveUserCredentialResult` (`AiCredentialSource.resolve` giữ kiểu cũ). Lớp `ResolveUserAiCredential` nhận thẳng `AiSecretsDeps` (không bọc `ResolveAiCredential` nữa) vì phải đọc ba trạng thái; key của app chỉ được đọc/mở khi key cá nhân `not_set`. `GetAiKeyInUse` nhận `UserAiCredentialSource` và tính bằng chính `resolveForUser`.
+- Composition root: hàm chung đổi tên `callWithPersonalKey` → `callWithUserAiKey`; tập lỗi đổi thành `failed` khi `keySource = app` là `key_rejected`, `access_denied`, `rate_limited`.
+- `AiKeySource` khai **riêng** ở hai port của worklog-assistant (`draft-assistant-ai.port.ts` của Worklog, `instruction-review-ai.port.ts` của Logging Rules), cùng dạng `"user" | "app"`, vì luật L17 (`apps/app/src/architecture.test.ts`) cấm tool import `contexts/ai-secrets`; composition root gán kiểu của Kho bí mật AI vào hai kiểu đó (TypeScript kiểm theo cấu trúc).
+- Phạm vi `key=` (quyết định 7): dòng `[worklog-ai] TURN` / `REVIEW` có ` key=user|app` khi lần gọi đã tới provider, kể cả khi lượt hỏng sau đó (`bad_output`, `too_many_entries`, `batch_in_progress`, `aborted` khi đang đọc Jira, `failed=error`); không có khi thiếu key / base URL, `drafts_too_large` hay lỗi trước lần gọi.
+- Web: phần tử `account-ai-key-in-use` trên `/account/ai-key` (query riêng `GET /api/account/ai-key/in-use`, tải lại khi focus và sau Lưu/Xoá key); thân Notice `key_not_set` của chat và Cải thiện instruction đổi; câu key chung `ai-key-shared-note` và câu thêm trong hộp xoá key của app ở Cài đặt AI.

@@ -90,3 +90,6 @@ Chọn **1**.
 - Khác spec: `ReadRuleSetSnapshot.latest` trả `snapshot: null` (không `not_found`) cho bộ còn sống chưa có phiên bản, để `GET /edit-examples` trả `200` (mọi ví dụ `usable: false`) như D-7; bộ không có / của người khác / đã xoá → `404`.
 - Harness: `POST /__test__/worklog-assistant/edit-examples` (`tools/worklog-assistant/test-harness/edit-example-seed.ts`, đọc thân có trần 2 MiB), `lastExamples` trong `GET /__test__/worklog-assistant/ai` (`WorklogAiScript.next(model, content)`).
 - e2e 099 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI.
+
+## Bổ sung 114 (Accepted, 2026-12-16, implement 114; spec `docs/features/114-shared-app-key/spec.md`)
+- Công thức của ADR này giữ nguyên (tool khai port, composition root cài bằng `resolveForUser`), nhưng `resolveForUser` giờ áp **luật key chung** của ADR-0052: người dùng chưa có key riêng (`not_set`) thì lần gọi dùng key của app. Kết quả của hai port của worklog-assistant (`DraftAssistantAi.draft`, `InstructionReviewAi.review`) mang thêm `keySource` (chỉ để log ` key=user|app`); lỗi gọi bằng key của app (`key_rejected`, `access_denied`, `rate_limited`) tới tool là `failed`. Chi tiết: ADR-0052.
