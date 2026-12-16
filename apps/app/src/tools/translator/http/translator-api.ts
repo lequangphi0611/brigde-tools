@@ -8,6 +8,7 @@ import type { BacklogQuery } from "../queries/backlog.ts";
 import type { IssueListQuery } from "../queries/issue-list.ts";
 import type { IssuePageQuery } from "../queries/issue-page.ts";
 import type { OnboardingQuery } from "../queries/onboarding.ts";
+import type { ProjectManageQuery } from "../queries/project-manage.ts";
 import type { QueueQuery } from "../queries/queue.ts";
 import type { StatusQuery } from "../queries/status.ts";
 import type { UnreadQuery } from "../queries/unread.ts";
@@ -47,6 +48,8 @@ export interface TranslatorQueries {
   status: StatusQuery;
   /** Màn onboarding + guard `/` (022): chỉ đọc. */
   onboarding: OnboardingQuery;
+  /** (120a, D-7) Màn project của admin (`/admin/projects`) + huy hiệu mục nav "Project": chỉ đọc. */
+  projectManage: ProjectManageQuery;
 }
 
 /** Phần của `Deps` mà route `/api/*` của translator dùng (028b D-3); `composition-root.ts` `Deps extends TranslatorApiDeps`. */
@@ -170,10 +173,32 @@ const addProjectBody = z.object({
 const memberOwnersBody = z.object({ owners: z.array(z.string()) }).strict();
 export const MEMBER_OWNERS_MAX_BODY_BYTES = 16 * 1024;
 
+/** (120a, D-8) `PUT /api/projects/manage/seen`: thân strict `{ upTo: ISO }`, trần byte nhỏ. */
+const projectsSeenBody = z.object({ upTo: isoInstant }).strict();
+export const PROJECTS_SEEN_MAX_BODY_BYTES = 1024;
+/** `:seq` của route gỡ board (120a): số nguyên dương như `?project=` (023); khác → 404 như không tồn tại. */
+const PROJECT_SEQ = /^[1-9][0-9]{0,8}$/;
+const projectSeqOf = (c: Context): number | null => {
+  const raw = c.req.param("seq") ?? "";
+  return PROJECT_SEQ.test(raw) ? Number(raw) : null;
+};
+/** Thân của `DELETE` `bodyOptional` (120a): chỉ rỗng hoặc `{}`. */
+const emptyBody = z.object({}).strict();
+const emptyOrNoBody = async (c: Context): Promise<boolean> => {
+  const text = await c.req.text().catch(() => undefined);
+  if (text === undefined) return false;
+  if (text === "") return true;
+  try {
+    return emptyBody.safeParse(JSON.parse(text)).success;
+  } catch {
+    return false;
+  }
+};
+
 /** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
 const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
 
-/** Đăng ký 31 route `/api/*` của translator (118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/** Đăng ký 35 route `/api/*` của translator (120a: `GET /api/projects/manage`, `PUT /api/projects/manage/seen`, `GET /api/projects/:seq/removal`, `DELETE /api/projects/:seq`; 118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 /**
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
@@ -330,6 +355,8 @@ export function registerTranslatorApi(
     return c.json(
       deps.queries.backlog.get({
         viewer: viewerOf(c),
+        // (120a, D-7) `project.addedByMe`: nút "Gỡ board" của member là người thêm.
+        viewerUserId: requesterOf(c).userId,
         scope: projectScopeOf(c),
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
@@ -402,6 +429,60 @@ export function registerTranslatorApi(
     if (result.ok) return c.json({ owners: result.owners });
     return result.error === "invalid_owner" ? c.json({ error: "invalid_owner", index: result.index }, 400) : c.json({ error: "too_many" }, 400);
   });
+  // (120a, D-7/D-8, ADR-0056 QĐ 6) Màn project của admin: danh sách board + mục mới; mốc đã xem chỉ tiến, không nhận thời điểm tương lai.
+  // Tín hiệu đẩy của PUT 2xx: mọi chủ đề translator (gồm `translator.projects`, huy hiệu làm mới), như mọi route `write` (052).
+  api.route("GET", "/api/projects/manage", { tool: "translator", access: "read", adminOnly: true }, (c) =>
+    c.json(deps.queries.projectManage.get({ viewer: viewerOf(c), viewerUserId: requesterOf(c).userId })),
+  );
+  api.route("PUT", "/api/projects/manage/seen", { tool: "translator", access: "write", maxBodyBytes: PROJECTS_SEEN_MAX_BODY_BYTES }, async (c) => {
+    const body = projectsSeenBody.safeParse(await jsonBodyOf(c));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.advanceProjectsSeen(viewerOf(c), body.data.upTo);
+    return result.kind === "ok" ? c.json({ seenUpTo: result.seenUpTo }) : c.json({ error: "invalid_input" }, 400);
+  });
+  // (120a, D-8, ADR-0056 QĐ 7) Xem trước gỡ board: `read` (member có translator), handler đưa phạm vi vào use case (ngoài phạm vi = 404
+  // như không tồn tại). Số member mất quyền chỉ trả cho admin (phạm vi `all`).
+  api.route("GET", "/api/projects/:seq/removal", { tool: "translator", access: "read" }, (c) => {
+    const seq = projectSeqOf(c);
+    if (seq === null) return c.json({ error: "project_not_found" }, 404);
+    const scope = projectScopeOf(c);
+    const result = deps.previewProjectRemoval(seq, { userId: requesterOf(c).userId, scope });
+    switch (result.kind) {
+      case "project_not_found":
+        return c.json({ error: "project_not_found" }, 404);
+      case "denied":
+        return c.json({ seq: result.seq, title: result.title, removable: false, reason: result.reason });
+      case "ok":
+        return c.json({
+          seq: result.seq,
+          title: result.title,
+          removable: true,
+          purge: result.purge,
+          keep: result.keep,
+          ...(scope.kind === "all" ? { memberCount: result.memberCount } : {}),
+        });
+    }
+  });
+  // (120a, D-8, ADR-0053) Gỡ board: route `scoped` thứ sáu; ngoài phạm vi → 404 như không tồn tại; từ chối → 409 với mã lý do.
+  scopedRoute(
+    "DELETE",
+    "/api/projects/:seq",
+    async (c, scope) => {
+      if (!(await emptyOrNoBody(c))) return c.json({ error: "invalid_input" }, 400);
+      const seq = projectSeqOf(c);
+      if (seq === null) return c.json({ error: "project_not_found" }, 404);
+      const result = deps.removeProject(seq, { userId: requesterOf(c).userId, scope });
+      switch (result.kind) {
+        case "project_not_found":
+          return c.json({ error: "project_not_found" }, 404);
+        case "denied":
+          return c.json({ error: result.reason }, 409);
+        case "removed":
+          return c.json({ seq: result.seq, purgedIssues: result.purged, keptIssues: result.kept });
+      }
+    },
+    { bodyOptional: true },
+  );
   // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
   api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));
   api.route("PUT", "/api/viewing-project", { tool: "translator", access: "self" }, async (c) => {

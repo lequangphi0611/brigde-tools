@@ -157,6 +157,8 @@ import { formatAddLine, formatInspectLine, formatRemoveLine, type RevokedCounts 
 import { PreviewProjectRemoval, RemoveProject } from "./tools/translator/contexts/tracking/application/remove-project.ts";
 import { AdvanceProjectActivitySeen } from "./tools/translator/contexts/tracking/application/advance-project-activity-seen.ts";
 import type { ProjectAudience } from "./tools/translator/contexts/tracking/application/project-audience.port.ts";
+import type { ProjectActivitySeen } from "./tools/translator/contexts/tracking/application/project-activity-seen.port.ts";
+import { ProjectManageQuery } from "./tools/translator/queries/project-manage.ts";
 import { SqliteProjectActivitySeen } from "./tools/translator/contexts/tracking/infrastructure/sqlite-project-activity-seen.ts";
 import { formatProjectsSyncLine } from "./tools/translator/contexts/tracking/application/projects-sync-line.ts";
 import type { PollRecordStore } from "./tools/translator/contexts/tracking/application/poll-record-store.port.ts";
@@ -286,6 +288,10 @@ interface QueriesWiring {
   aiProvider: () => "claude-cli" | "anthropic-api";
   /** (116, D-5) Tên tài khoản của người yêu cầu job cho Hàng đợi (`translatorAccountNamesOf`). */
   accountNames: AccountNames;
+  /** (120a, D-6) Người xem của board cho màn project (`translatorProjectAudienceOf`). */
+  audience: ProjectAudience;
+  /** (120a, D-7) Mốc đã xem màn project theo người xem. */
+  seen: ProjectActivitySeen;
 }
 
 /** (116, D-5) Port `AccountNames` của translator nối tới kho tài khoản của Identity & Access: id không còn thì vắng. */
@@ -303,7 +309,7 @@ export function translatorAccountNamesOf(accounts: Pick<UserAccountRepository, "
 }
 
 function buildQueries(w: QueriesWiring): Queries {
-  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), viewingProject: new ViewingProjectQuery(w), backlog: new BacklogQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w) };
+  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), viewingProject: new ViewingProjectQuery(w), backlog: new BacklogQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w), projectManage: new ProjectManageQuery(w) };
 }
 
 export interface Deps extends TranslatorApiDeps {
@@ -590,7 +596,7 @@ function wireProjectRemoval(w: {
   clock: Clock;
   identity: Pick<WiredIdentity, "revokeRemovedProject" | "projectAudience">;
   log: (line: string) => void;
-}): Pick<TranslatorApiDeps, "removeProject" | "previewProjectRemoval" | "advanceProjectsSeen"> & { audience: ProjectAudience; seen: SqliteProjectActivitySeen } {
+}): Pick<TranslatorApiDeps, "removeProject" | "previewProjectRemoval" | "advanceProjectsSeen"> & { audience: ProjectAudience; seen: ProjectActivitySeen } {
   const audience = translatorProjectAudienceOf(w.identity.projectAudience);
   const seen = new SqliteProjectActivitySeen(w.storage);
   const NONE: RevokedCounts = { grants: 0, invites: 0 };
@@ -1390,7 +1396,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       queries: buildQueries({
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProjects,
         pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(), pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
-        accountNames: translatorAccountNamesOf(wiredIdentity.accounts),
+        accountNames: translatorAccountNamesOf(wiredIdentity.accounts), audience: projectRemoval.audience, seen: projectRemoval.seen,
       }),
       readState,
       queue,
@@ -1557,7 +1563,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
       configuredProjects,
       pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo, pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
-      accountNames: translatorAccountNamesOf(wiredIdentity.accounts),
+      accountNames: translatorAccountNamesOf(wiredIdentity.accounts), audience: projectRemoval.audience, seen: projectRemoval.seen,
     }),
     readState,
     queue,

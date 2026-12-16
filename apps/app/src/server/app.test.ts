@@ -352,7 +352,7 @@ describe("023 AC-6 GET /api/backlog", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
-      project: { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, lastPolledAt: expect.any(String) },
+      project: { seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1, lastPolledAt: expect.any(String), addedByMe: false },
       state: "open",
       counts: { open: 1, closed: 0 },
       total: 1,

@@ -233,11 +233,12 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
-  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: bốn của translator (031; 103 bỏ GET /api/unread) + địa chỉ Jira (088) + liên kết Jira (089)", () => {
+  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031; 103 bỏ GET /api/unread; 120a thêm GET /api/projects/manage) + địa chỉ Jira (088) + liên kết Jira (089)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
     expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
       "GET /api/onboarding translator",
+      "GET /api/projects/manage translator",
       "GET /api/queue translator",
       "GET /api/status translator",
       "GET /api/status/summary translator",
@@ -354,6 +355,10 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/projects", "translator", "scoped", ""],
       ["GET", "/api/projects/member-owners", "translator", "read", ""],
       ["PUT", "/api/projects/member-owners", "translator", "write", ""],
+      ["GET", "/api/projects/manage", "translator", "read", ""],
+      ["PUT", "/api/projects/manage/seen", "translator", "write", ""],
+      ["GET", "/api/projects/:seq/removal", "translator", "read", ""],
+      ["DELETE", "/api/projects/:seq", "translator", "scoped", ""],
       ["GET", "/api/viewing-project", "translator", "read", ""],
       ["PUT", "/api/viewing-project", "translator", "self", ""],
       ["GET", "/api/worklog-assistant/setup", "worklog-assistant", "read", ""],
@@ -401,7 +406,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     ]);
   });
 
-  it("116 AC-15, 117 AC-11, 118 AC-12 bảng route: đúng năm route scoped (translate-now, open-by-url, load, projects/inspect, projects, theo thứ tự đăng ký); các route ghi khác của translator giữ write", () => {
+  it("116 AC-15, 117 AC-11, 118 AC-12, 120a AC-14 bảng route: đúng sáu route scoped (translate-now, open-by-url, load, projects/inspect, projects, xoá projects/:seq, theo thứ tự đăng ký); các route ghi khác của translator giữ write", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.access === "scoped").map((r) => `${r.method} ${r.path} ${r.tool}`)).toEqual([
       "POST /api/issues/:id/translate-now translator",
@@ -409,6 +414,18 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "POST /api/issues/:id/load translator",
       "POST /api/projects/inspect translator",
       "POST /api/projects translator",
+      "DELETE /api/projects/:seq translator",
+    ]);
+  });
+
+  it("120a AC-14 bảng route màn project và gỡ board: manage read adminOnly; seen write có trần thân; removal read; DELETE scoped bodyOptional", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    const rows = apiTable.filter((r) => r.path.startsWith("/api/projects/manage") || r.path.startsWith("/api/projects/:seq"));
+    expect(rows.map((r) => [r.method, r.path, r.access, r.adminOnly ?? false, r.maxBodyBytes !== undefined, r.bodyOptional ?? false])).toEqual([
+      ["GET", "/api/projects/manage", "read", true, false, false],
+      ["PUT", "/api/projects/manage/seen", "write", false, true, false],
+      ["GET", "/api/projects/:seq/removal", "read", false, false, false],
+      ["DELETE", "/api/projects/:seq", "scoped", false, false, true],
     ]);
   });
 
@@ -424,6 +441,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
   it("091 D-6, 094 D-6, 099 D-7, 100 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date, DELETE /api/worklog-assistant/rule-sets/:id, DELETE /api/worklog-assistant/rule-sets/:id/share và DELETE /api/worklog-assistant/edit-examples/:id nhận request không thân thiếu Content-Type (bodyOptional)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.bodyOptional).map((r) => `${r.method} ${r.path}`)).toEqual([
+      "DELETE /api/projects/:seq",
       "PUT /api/worklog-assistant/days-off/:date",
       "DELETE /api/worklog-assistant/days-off/:date",
       "DELETE /api/worklog-assistant/rule-sets/:id",
