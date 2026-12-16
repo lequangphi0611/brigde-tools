@@ -310,7 +310,39 @@ Không đổi gì khác của 115 (copy `SCOPE.*`, testid `ai-shared-scope-workl
 - ADR: **ADR-0053** (Proposed) mức truy cập `scoped` (ADR B, sửa ADR-0031, đảo "member chỉ xem" của 031 cho thao tác Dịch); **ADR-0054** (Proposed) người yêu cầu + luật key trên job, chọn credential theo job, lỗi key tách khỏi lỗi job, chế độ CLI (ADR C, bổ sung ADR-0042, ADR-0012, ADR-0052).
 
 ## UI (nếu có)
-(Chờ bước design. Yêu cầu ở D-8.)
+Canvas: https://claude.ai/artifact/SLgSUHqHHZCjojBz3NYums (artboard Main, IssueStates, IssueNarrowDark, Labels, Queue, QueueNarrowDark, AiSettings).
+
+### UI-1. Trang issue / panel của member
+- Bố cục như admin. `TranslateNowControl` ở cột phải `.head`. Chỉ bỏ cổng `useIsAdmin` ở 3 chỗ: `TranslateNowControl`, `translate-now-error`, câu `TRANSLATE_NOW_CLOSED_NOTE` (hộp "Đã đóng" và "Không theo dõi"). Không đổi `issue-relisten`, `translation-error-hint`, câu member của hộp Không theo dõi.
+- Mọi Notice về key ở một chỗ, ngay dưới đầu trang (chỗ `translate-now-error`). Ưu tiên: `translate-now-error` hoặc `translate-now-ai-notice` (loại trừ nhau), rồi `translate-now-key-problem`; ai-notice đang hiện thì ẩn key-problem. `Notice variant="warning"`, link màu `--ai`.
+- Dữ liệu chỉ từ phản hồi 409 của POST và `translateNow.requesterKeyProblem` của `GET /api/issues/:id`; trang member không gọi thêm GET nào, không gọi route `adminOnly`.
+- State nút: đang gửi (disabled, `aria-busy`, "Đang gửi…"); đã gửi `translate-now-done`; lỗi mạng/5xx `translate-now-error`. 409 `ai_unavailable`: hiện ai-notice, không hiện done/error, nút vẫn hiện; Notice mất khi bấm lần kế hoặc count về 0 (`use-translate-now` phân biệt 409 có `reason` với lỗi mạng). count = 0: không nút, không câu nhắc, không Notice (giữ 031 AC-10/AC-14).
+- `translate-now-ai-notice` (`data-reason`, `role="alert"`; link `translate-now-ai-key-link` "Mở trang Key AI" tới `/account/ai-key` ở 3 lý do đầu):
+  - `key_not_set`: "Chưa có key AI của bạn" / "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được nên chưa dịch được. Lưu key ở trang Key AI rồi bấm Dịch ngay lại, hoặc báo admin."
+  - `key_needs_reentry`: "Cần nhập lại key AI" / "Key AI đã lưu của bạn không dùng được nữa. Nhập lại key ở trang Key AI rồi bấm Dịch ngay lại."
+  - `shared_key_off`: "Key chung không dùng cho Dịch ngay" / "Admin đã tắt key chung của app cho Dịch ngay của thành viên, và bạn chưa lưu key AI riêng. Lưu key ở trang Key AI rồi bấm Dịch ngay lại, hoặc báo admin."
+  - `base_url_not_set` (không link): "AI chưa được cài cho app" / "Admin chưa đặt địa chỉ LiteLLM của app nên chưa dịch được. Báo admin."
+  - `base_url_needs_reentry` (không link): "Cài đặt AI của app cần làm lại" / "Admin cần nhập lại địa chỉ LiteLLM của app nên chưa dịch được. Báo admin."
+- `translate-now-key-problem` (`data-reason`, `role="note"`; link `translate-now-key-problem-link` khi có):
+  - `key_rejected` (có link): "AI từ chối key của bạn" / "Lần dịch issue này bằng key AI riêng của bạn bị từ chối: key có thể đã hết hạn, bị thu hồi hoặc không có quyền gọi model. Kiểm tra hoặc thay key ở trang Key AI rồi bấm Dịch ngay lại."
+  - `rate_limited` (không link): "Key AI của bạn đang bị giới hạn" / "Lần dịch issue này bằng key AI riêng của bạn không chạy được vì key đang bị giới hạn số yêu cầu hoặc đã hết hạn mức. Đợi ít phút rồi bấm Dịch ngay lại; nếu vẫn lỗi, báo admin."
+  - `key_unavailable` (có link): "Không có key AI để dịch" / "Lúc dịch, bạn không còn key AI riêng dùng được và key chung của app không dùng được cho Dịch ngay của bạn. Lưu key ở trang Key AI rồi bấm Dịch ngay lại, hoặc báo admin."
+- Nhãn khối (`status-labels.ts` `REASONS`): `key_rejected` "key bị từ chối"; `rate_limited` "key bị giới hạn hoặc hết hạn mức"; `key_unavailable` "không có key AI dùng được". Ví dụ "Dịch lỗi (key bị từ chối)", "Dịch lỗi (key bị từ chối), thử lại lúc 10:30". Câu placeholder và các chuỗi 011 giữ nguyên.
+
+### UI-2. Hàng đợi (admin)
+- Dòng thứ ba `t-meta` trong `.main`, dưới `rowMeta`: `<p class="requester">` gồm 2 span nối " · ": `queue-row-requester` (`data-key-rule` = `requester|app|none`; tên in đậm `--ink`) và `queue-row-key-source` (`data-key-source` = `user|app|cli|none`; `--ink-muted`). Testid, nhóm, thứ tự đã khoá ở 006b/112/121 không đổi.
+- Người yêu cầu: "Yêu cầu bởi {name}"; tài khoản không còn: "Yêu cầu bởi tài khoản không còn (#{userId})"; không có người yêu cầu: "Job của app (tự dịch)".
+- Nguồn key: `requester`+`user` "Key riêng của người yêu cầu"; `requester`+`app` "Key chung của app"; `app`/không người yêu cầu + `app` "Key của app"; `cli` "Claude CLI"; null "Chưa chọn key".
+
+### UI-3. Cài đặt AI và trang Key AI
+- Khối Phạm vi key chung có thêm hàng `ai-shared-scope-member-translate`; mọi state 115 áp y nguyên; câu dẫn giữ nguyên.
+- Nhãn `member-translate` (`app/ai-connection/shared-key-features.ts`): "Issue Translator (Dịch ngay của thành viên)". Mô tả (`ai-settings-copy.ts`): "Dịch ngay của thành viên trên board được xem, cả dịch lại nội dung dịch lỗi. Dịch ngay của admin và job tự dịch vẫn dùng key của app." Nhãn tự chảy vào câu lỗi lưu 115 và câu "Key chung không dùng cho …" ở trang Key AI.
+
+### UI-4. Tình trạng (`QUEUE_REASONS`, `status-queue-reason` `data-reason`)
+- `key_rejected` "Key bị từ chối": "Key AI riêng của người yêu cầu bị LiteLLM từ chối (hết hạn, bị thu hồi hoặc không có quyền gọi model). Job không tự thử lại: người đó thay key ở trang Key AI rồi bấm Dịch ngay."
+- `rate_limited` "Key bị giới hạn hoặc hết hạn mức": "Key AI riêng của người yêu cầu bị giới hạn số yêu cầu hoặc hết hạn mức trên LiteLLM. Job không tự thử lại: người đó bấm Dịch ngay lại sau."
+- `key_unavailable` "Không có key AI dùng được": "Lúc chạy, người yêu cầu không có key riêng dùng được và key chung không dùng được cho họ (chưa lưu, cần nhập lại, hoặc đã tắt ở khối Phạm vi key chung). Job không tự thử lại."
+- Implementer kiểm: nếu `lastEngineRun.outcome` mang được 3 mã mới thì `engineNote` không được in "Job tự thử lại theo lịch" cho các mã này.
 
 ## Ngoài phạm vi
 - Mở issue bằng URL / Tải nội dung cho member (117); thêm board (118+).
@@ -353,3 +385,4 @@ Không đổi gì khác của 115 (copy `SCOPE.*`, testid `ai-shared-scope-workl
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 20 AC (14 e2e, 5 unit/integration, 1 bảng kiểm tay), Cần UI có; ADR-0053, ADR-0054 (Proposed); draft UL, `translation.md`, `identity-access.md`, `ai-secrets.md`, context map. Cỡ ước L (vượt M): đề xuất một story hai lượt implementer hoặc tách phần lỗi key (Câu 9, cần user nếu tách). Re-lock: 030 dòng 186, 032 dòng 219–221 (trong mục 9); **115 dòng 198, 206, 415, 713 ngoài mục 9 → cần user (Câu 8)**; 031 AC-10, AC-14 không re-lock |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ) các câu 1–7, 10, 11 theo mặc định analyst (người bấm gần nhất ở mức job; luật key cố định lúc bấm; radio CLI member vẫn chạy CLI; kiểm key lúc bấm; key riêng lỗi → failed ngay, key app lỗi → chờ; poll mở lại bỏ người yêu cầu; cột trên job + log; Dịch lại ở Hàng đợi → người yêu cầu là admin; không tra lại quyền lúc chạy). Câu 9: giữ một story 116, hai lượt implementer (không đổi số). Câu 8 (re-lock 4 dòng e2e 115 ngoài mục 9 epic): **chờ user**. Spec approved. |
+| 2 Design + GATE 2 | 2026-12-16 | designer: canvas https://claude.ai/artifact/SLgSUHqHHZCjojBz3NYums. Orchestrator tự duyệt (uỷ quyền): nhận nhãn "key bị từ chối" (khớp AC-10), testid link riêng, ai-notice `role=alert`, ẩn key-problem khi ai-notice hiện, nhãn `member-translate` chữ "Dịch ngay của thành viên", `data-key-rule`/`data-key-source` = `none`. Không thêm câu "báo admin" cho người dùng khi key của app lỗi (cần read model mang nguồn key, ngoài AC; ghi để user xem cuối chiến dịch). Implementer kiểm `engineNote` với 3 mã mới. |
