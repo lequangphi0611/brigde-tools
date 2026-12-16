@@ -74,6 +74,16 @@ export function markNewSeqs(prev: ReadonlySet<number>, data: ProjectManageDto | 
 }
 
 /** Hàng có chip "Mới": đã thấy mới trong lần xem này, hoặc mới ở lần tải hiện tại. */
+/**
+ * Phần tử trong ô Thao tác của hàng: board `app` có nút "Quy tắc đóng" (120b UI-1) và nút "Gỡ board" (120a); board `config` chỉ có ghi
+ * chú "Gỡ trong config.json" (sửa quy tắc và gỡ đều trong file).
+ */
+export const rowActions = (row: Pick<ProjectManageRowDto, "source">): { readonly closeRule: boolean; readonly remove: boolean; readonly configNote: boolean } => ({
+  closeRule: row.source === "app",
+  remove: row.source === "app",
+  configNote: row.source === "config",
+});
+
 export const rowIsNew = (row: ProjectManageRowDto, seen: ReadonlySet<number>): boolean => seen.has(row.seq) || row.activity.some((a) => a.isNew);
 
 export type ProjectListState = "loading" | "error" | "empty" | "ok";

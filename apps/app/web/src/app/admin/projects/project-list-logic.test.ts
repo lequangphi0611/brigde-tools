@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addedByView,
   markNewSeqs,
+  rowActions,
   nextSeenUpTo,
   pickProjectManage,
   projectListState,
@@ -122,5 +123,12 @@ describe("trạng thái khối, tên, dòng nguồn, Thêm bởi", () => {
     expect(() => pickProjectManage(null)).toThrow();
     expect(() => pickProjectManage({ asOf: ASOF, newCount: 0 })).toThrow();
     expect(pickProjectManage(data([row(1)]))).toEqual(data([row(1)]));
+  });
+});
+
+describe("rowActions (120a UI-2, 120b UI-1)", () => {
+  it("board app: nút Quy tắc đóng và nút gỡ; board config: chỉ ghi chú cấu hình", () => {
+    expect(rowActions(row(2, { source: "app" }))).toEqual({ closeRule: true, remove: true, configNote: false });
+    expect(rowActions(row(1, { source: "config" }))).toEqual({ closeRule: false, remove: false, configNote: true });
   });
 });

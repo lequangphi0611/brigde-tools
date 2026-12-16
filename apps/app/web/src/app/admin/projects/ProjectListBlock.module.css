@@ -18,6 +18,8 @@
 .stack { display: flex; flex-direction: column; }
 .label { display: none; color: var(--ink-muted); }
 .actions p { margin: 0; }
+/* 120b UI-1: nút "Quy tắc đóng" trên nút gỡ (cột dọc, nút rộng theo chữ); hẹp: hàng ngang `flex-wrap`, căn trái. */
+.actionStack { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 
 @media (max-width: 899px) {
   .table, .table tbody { display: block; }
@@ -28,4 +30,5 @@
   .row td.cell { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: var(--space-3); padding-top: var(--space-1); }
   .label { display: block; }
   .actions { padding-top: var(--space-2); }
+  .actionStack { flex-direction: row; flex-wrap: wrap; }
 }

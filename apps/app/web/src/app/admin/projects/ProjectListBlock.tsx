@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
+import { CloseRuleDialog, closeRuleCopy } from "../../../tools/translator/features/close-rule/index.ts";
 import { ProjectRemoveDialog, type ProjectRemoved } from "../../../tools/translator/features/project-removal/index.ts";
 import { listCopy } from "./project-list-copy.ts";
 import {
@@ -10,6 +11,7 @@ import {
   projectListState,
   projectManageQueryKey,
   projectName,
+  rowActions,
   rowIsNew,
   sourceLine,
   type ProjectManageRowDto,
@@ -17,11 +19,13 @@ import {
 import { useMarkProjectsSeen, useProjectManage } from "./use-project-manage.ts";
 import styles from "./ProjectListBlock.module.css";
 
-type FocusTarget = { readonly to: "heading" } | { readonly to: "remove"; readonly seq: number };
+type FocusTarget = { readonly to: "heading" } | { readonly to: "remove" | "close-rule"; readonly seq: number };
 
 /**
  * Khối "Board đang theo dõi" của `/admin/projects` (120a UI-2): bảng board (thẻ ở ≤ 899px) với "Thêm bởi", số member được xem, chip
  * "Mới" và nút "Gỡ board" (board `app`). Mở trang lúc có mục mới thì lưu mốc đã xem (UI-4); chip giữ suốt lần xem.
+ * (120b UI-1) Board `app` có thêm nút "Quy tắc đóng" trước nút gỡ. Hộp sửa quy tắc đặt ngoài vòng lặp hàng để sống qua lần làm mới
+ * danh sách khi hàng của nó rời bảng (board vừa bị gỡ ở nơi khác); chỉ khi đóng hộp mới làm mới và focus về tiêu đề khối.
  */
 export function ProjectListBlock() {
   const client = useQueryClient();
@@ -31,6 +35,7 @@ export function ProjectListBlock() {
   const [seenNew, setSeenNew] = useState<ReadonlySet<number>>(() => new Set());
   useEffect(() => setSeenNew((prev) => markNewSeqs(prev, data)), [data]);
   const [openSeq, setOpenSeq] = useState<number | null>(null);
+  const [ruleTarget, setRuleTarget] = useState<{ readonly seq: number; readonly name: string } | null>(null);
   const [removed, setRemoved] = useState<{ readonly name: string; readonly result: ProjectRemoved } | null>(null);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
@@ -43,9 +48,9 @@ export function ProjectListBlock() {
   useEffect(() => {
     if (focus === null) return;
     const target =
-      focus.to === "remove"
-        ? sectionRef.current?.querySelector<HTMLElement>(`[data-testid="admin-project-row"][data-seq="${focus.seq}"] [data-testid="admin-project-remove"]`)
-        : null;
+      focus.to === "heading"
+        ? null
+        : sectionRef.current?.querySelector<HTMLElement>(`[data-testid="admin-project-row"][data-seq="${focus.seq}"] [data-testid="admin-project-${focus.to}"]`);
     (target ?? headingRef.current)?.focus();
     setFocus(null);
   }, [focus]);
@@ -106,6 +111,7 @@ export function ProjectListBlock() {
                   setRemoved(null);
                   setOpenSeq(row.seq);
                 }}
+                onOpenCloseRule={() => setRuleTarget({ seq: row.seq, name: projectName(row) })}
                 onClose={(refreshList) => {
                   setOpenSeq(null);
                   setFocus({ to: "remove", seq: row.seq });
@@ -122,6 +128,20 @@ export function ProjectListBlock() {
           </tbody>
         </table>
       ) : null}
+      {ruleTarget !== null ? (
+        <CloseRuleDialog
+          key={ruleTarget.seq}
+          seq={ruleTarget.seq}
+          name={ruleTarget.name}
+          role="admin"
+          onClose={(refreshList) => {
+            setRuleTarget(null);
+            // Board đã không còn: hàng sẽ rời bảng, focus về tiêu đề khối.
+            setFocus(refreshList ? { to: "heading" } : { to: "close-rule", seq: ruleTarget.seq });
+            if (refreshList) refresh();
+          }}
+        />
+      ) : null}
     </section>
   );
 }
@@ -132,13 +152,15 @@ interface ProjectRowProps {
   readonly isNew: boolean;
   readonly dialogOpen: boolean;
   readonly onOpen: () => void;
+  readonly onOpenCloseRule: () => void;
   readonly onClose: (refresh: boolean) => void;
   readonly onRemoved: (removed: ProjectRemoved) => void;
 }
 
-function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onClose, onRemoved }: ProjectRowProps) {
+function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onOpenCloseRule, onClose, onRemoved }: ProjectRowProps) {
   const name = projectName(row);
   const addedBy = addedByView(row, now);
+  const actions = rowActions(row);
   return (
     <tr className={styles.row} data-testid="admin-project-row" data-seq={String(row.seq)} data-source={row.source}>
       <td className={styles.board}>
@@ -167,14 +189,16 @@ function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onClose, onRemoved }:
         <span className="t-ui" data-testid="admin-project-members" data-count={String(row.memberCount)}>{row.memberCount}</span>
       </td>
       <td className={styles.actions}>
-        {row.source === "app" ? (
-          <>
-            <Button data-testid="admin-project-remove" aria-label={listCopy.removeLabel(name)} onClick={onOpen}>{listCopy.remove}</Button>
+        {actions.closeRule || actions.remove ? (
+          <div className={styles.actionStack}>
+            {actions.closeRule ? (
+              <Button data-testid="admin-project-close-rule" aria-label={closeRuleCopy.adminButtonLabel(name)} onClick={onOpenCloseRule}>{closeRuleCopy.button}</Button>
+            ) : null}
+            {actions.remove ? <Button data-testid="admin-project-remove" aria-label={listCopy.removeLabel(name)} onClick={onOpen}>{listCopy.remove}</Button> : null}
             {dialogOpen ? <ProjectRemoveDialog seq={row.seq} name={name} role="admin" onClose={onClose} onRemoved={onRemoved} /> : null}
-          </>
-        ) : (
-          <p className={`${styles.muted} t-meta`} data-testid="admin-project-config-note">{listCopy.configNote}</p>
-        )}
+          </div>
+        ) : null}
+        {actions.configNote ? <p className={`${styles.muted} t-meta`} data-testid="admin-project-config-note">{listCopy.configNote}</p> : null}
       </td>
     </tr>
   );

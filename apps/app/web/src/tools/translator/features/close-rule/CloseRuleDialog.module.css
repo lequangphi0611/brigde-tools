@@ -1,0 +1,7 @@
+/* Hộp sửa quy tắc đóng (120b UI-3), theo mẫu hộp gỡ board `ProjectRemoveDialog` (120a). */
+.title { margin: 0; }
+.muted { color: var(--ink-muted); }
+.current { display: flex; flex-direction: column; gap: var(--space-1); }
+.saved { display: flex; flex-direction: column; gap: var(--space-2); }
+.error { margin: 0; color: var(--status-failed); }
+.actions { display: flex; gap: var(--space-2); align-items: center; padding-top: var(--space-2); flex-wrap: wrap; }

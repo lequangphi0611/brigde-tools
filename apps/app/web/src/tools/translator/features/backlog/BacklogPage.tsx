@@ -4,7 +4,7 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconList, IconPlus, IconSearch, IconX } from "../../../../shared/ui/Icons.tsx";
+import { IconList, IconPlus, IconSearch, IconSliders, IconX } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
@@ -16,6 +16,7 @@ import { normalizeSearchText } from "../../shared/search-param.ts";
 import { backlogQueryKeyBase, type BacklogDto, type BacklogState } from "./api.ts";
 import { backlogSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
 import { canRemoveFromBacklog, ProjectRemoveDialog, removalCopy } from "../project-removal/index.ts";
+import { canEditCloseRuleFromBacklog, CloseRuleDialog, closeRuleCopy } from "../close-rule/index.ts";
 import { BacklogFilters } from "./BacklogFilters.tsx";
 import { BacklogRow } from "./BacklogRow.tsx";
 import { emptyCopy, projectName, projectRefLabel, scanLine, truncatedLine } from "./backlog-labels.ts";
@@ -122,6 +123,8 @@ function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, 
   const scanned = project.lastPolledAt !== null;
   // 120a (UI-6): member là người thêm board gỡ được ở đây; admin gỡ ở `/admin/projects`.
   const canRemove = canRemoveFromBacklog({ isAdmin, addedByMe: project.addedByMe });
+  // 120b (UI-2): cùng điều kiện, không phụ thuộc người xem khác (board đã chia sẻ → hộp ở `denied`); admin sửa ở `/admin/projects`.
+  const canEditCloseRule = canEditCloseRuleFromBacklog({ isAdmin, addedByMe: project.addedByMe });
   // URL (`state`, `q`) chỉ cho control; trạng thái hiển thị theo bộ lọc mà dữ liệu thực sự thuộc về (có thể là placeholder của key cũ).
   const shownState = data.state;
   const shownQ = data.filter.q ?? "";
@@ -134,7 +137,7 @@ function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, 
             {scanned ? scanLine(project, project.lastPolledAt, formatTime(project.lastPolledAt ?? "", now)) : `${projectRefLabel(project)} · Chưa quét`}
           </p>
         </div>
-        {canAdd || canRemove ? (
+        {canAdd || canEditCloseRule || canRemove ? (
           <div className={styles.headActions}>
             {canAdd ? (
               <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
@@ -142,6 +145,7 @@ function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, 
                 Thêm project
               </Link>
             ) : null}
+            {canEditCloseRule ? <CloseRuleAction seq={project.seq} name={projectName(project)} /> : null}
             {canRemove ? <RemoveBoardAction seq={project.seq} name={projectName(project)} /> : null}
           </div>
         ) : null}
@@ -179,6 +183,43 @@ function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, 
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Nút "Quy tắc đóng" của member là người thêm board (120b UI-2) + hộp sửa quy tắc (biến thể member). Hộp sống qua lần làm mới Backlog
+ * (không tải lại kiểm). Đóng hộp trả focus về nút; board không còn thì làm mới Backlog (hiện "không tìm thấy board").
+ */
+function CloseRuleAction({ seq, name }: { readonly seq: number; readonly name: string }) {
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [returnFocus, setReturnFocus] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  // Trả focus sau khi hộp (modal) đã rời DOM; nút không còn (board vừa gỡ) thì thôi.
+  useEffect(() => {
+    if (!returnFocus) return;
+    wrapRef.current?.querySelector<HTMLElement>('[data-testid="backlog-close-rule"]')?.focus();
+    setReturnFocus(false);
+  }, [returnFocus]);
+  return (
+    <span ref={wrapRef} className={styles.removeAction}>
+      <Button variant="ghost" data-testid="backlog-close-rule" onClick={() => setOpen(true)}>
+        <IconSliders size={14} />
+        {closeRuleCopy.button}
+      </Button>
+      {open ? (
+        <CloseRuleDialog
+          seq={seq}
+          name={name}
+          role="member"
+          onClose={(refresh) => {
+            setOpen(false);
+            setReturnFocus(true);
+            if (refresh) void client.invalidateQueries({ queryKey: backlogQueryKeyBase });
+          }}
+        />
+      ) : null}
+    </span>
   );
 }
 
