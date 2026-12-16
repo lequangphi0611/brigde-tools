@@ -6,6 +6,8 @@ import { IconRetry, IconStop, IconWarn, IconX } from "../../../../shared/ui/Icon
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { errorReasonLabel, issuePanelNav, PanelRowLink } from "../issue-reader/index.ts";
+import { errorHint } from "../../shared/error-hint.ts";
+import { HintText } from "../../shared/HintText.tsx";
 import type { QueueRowDto } from "./api.ts";
 import { attemptsText, confirmCopy, confirmKindOf, isRetryWaiting, retryAtText, rowErrorText, rowLabel, rowMeta, type RowErrorKind } from "./queue-labels.ts";
 import styles from "./QueueRow.module.css";
@@ -79,6 +81,8 @@ function Status({ row, now }: { readonly row: QueueRowDto; readonly now: Date })
 export function QueueRow({ row, now, panelCurrent, panelOpen, position, confirming, confirmPending, retryPending, error, onAsk, onKeep, onConfirm, onRetry }: QueueRowProps) {
   const rootRef = useRef<HTMLLIElement>(null);
   
+  // 121: câu hướng dẫn khoá cần tăng cho job đang chờ thử lại và job lỗi (không cho job đang chạy hay chờ tới lượt).
+  const hint = row.state === "failed" || isRetryWaiting(row) ? errorHint(row.lastError) : null;
   const kind = confirmKindOf(row);
   const label = rowLabel(row);
   const copy = confirmCopy(kind, label);
@@ -147,6 +151,11 @@ export function QueueRow({ row, now, panelCurrent, panelOpen, position, confirmi
       <div className={styles.status}>
         <Status row={row} now={now} />
       </div>
+      {hint !== null && row.lastError !== null ? (
+        <p className={`${styles.hint} t-meta`} data-testid="queue-row-hint" data-error-code={row.lastError}>
+          <HintText text={hint} />
+        </p>
+      ) : null}
       {confirming ? (
         <div className={styles.confirm} id={confirmId} role="group" aria-label={copy.title} data-testid="queue-confirm" onKeyDown={onKeyDown}>
           <p className="t-body-strong">{copy.title}</p>

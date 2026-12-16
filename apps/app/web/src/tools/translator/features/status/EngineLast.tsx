@@ -50,13 +50,13 @@ export function EngineLast({ run, now }: EngineLastProps) {
           <ProviderSuffix run={run} />
         </p>
       ) : null}
-      {run !== null && run.outcome === "input_too_large" ? (
+      {run !== null && (run.outcome === "input_too_large" || run.outcome === "output_too_large") ? (
         <p className="t-meta" data-testid="status-engine-outcome">
-          Lúc <StatusTime iso={run.at} now={now} /> · mã <code>input_too_large</code>
+          Lúc <StatusTime iso={run.at} now={now} /> · mã <code>{run.outcome}</code>
           <ProviderSuffix run={run} />. <RichText text={engineNoteFor(provider, run.outcome)} />
         </p>
       ) : null}
-      {run !== null && run.outcome !== "ok" && run.outcome !== "input_too_large" ? (
+      {run !== null && run.outcome !== "ok" && run.outcome !== "input_too_large" && run.outcome !== "output_too_large" ? (
         <>
           <p className="t-meta" data-testid="status-engine-outcome">
             <RichText text={engineLeadFor(provider, run.outcome)} /> · lúc <StatusTime iso={run.at} now={now} />

@@ -1,4 +1,5 @@
 import type { AiApiCheckDto, AiProviderDto, ClaudeCliCheckDto, EnvironmentDto, GitHubCheckDto, PollProjectDto, PollStatusDto, StatusDto } from "./api.ts";
+import { errorHint } from "../../shared/error-hint.ts";
 
 /** Nhãn, câu lỗi và gợi ý của trang tình trạng (copy chốt ở GATE 2, spec 009 mục UI). Chuỗi có thể chứa `mã` giữa hai dấu backtick. */
 
@@ -418,7 +419,8 @@ interface ReasonText {
 const QUEUE_REASONS: Readonly<Record<string, ReasonText>> = {
   not_configured: { label: "Claude CLI chưa được cấu hình", hint: "Xem khối Claude CLI." },
   input_too_large: { label: "Nội dung quá dài", hint: "Tăng `maxInputChars` trong file cấu hình Claude CLI nếu cần dịch issue dài." },
-  timeout: { label: "Quá thời gian", hint: "Tăng `timeoutSeconds` trong file cấu hình Claude CLI nếu lặp lại." },
+  output_too_large: { label: "Bản dịch vượt giới hạn độ dài", hint: errorHint("output_too_large") ?? "" },
+  timeout: { label: "Quá thời gian", hint: errorHint("timeout") ?? "" },
   process_failed: { label: "Claude CLI lỗi", hint: "Chạy thử `claude` trong terminal: có thể cần đăng nhập lại." },
   bad_output: { label: "Kết quả dịch không hợp lệ", hint: "Thường tự hết khi dịch lại." },
   internal: { label: "Lỗi nội bộ", hint: "Xem file log của app." },
@@ -445,16 +447,20 @@ export const QUEUE_FAILED_FOOTER = "Mở từng issue và bấm “Dịch lại�
 
 export type EngineState = "unknown" | "ok" | "fail";
 
-/** `input_too_large` là lỗi của một issue, engine vẫn chạy: `ok` (huy hiệu trung tính). */
+/** Lỗi của một issue (`input_too_large`, `output_too_large`), engine vẫn chạy: `ok` (huy hiệu trung tính). */
+const ISSUE_LEVEL_OUTCOMES: ReadonlySet<string> = new Set(["input_too_large", "output_too_large"]);
+
+/** `ok` hoặc lỗi của một issue → `ok` (huy hiệu trung tính). */
 export function engineState(run: StatusDto["lastEngineRun"]): EngineState {
   if (run === null) return "unknown";
-  return run.outcome === "ok" || run.outcome === "input_too_large" ? "ok" : "fail";
+  return run.outcome === "ok" || ISSUE_LEVEL_OUTCOMES.has(run.outcome) ? "ok" : "fail";
 }
 
 export function engineBadge(run: StatusDto["lastEngineRun"]): BlockBadge {
   if (run === null) return { tone: "neutral", label: "Chưa gọi" };
   if (run.outcome === "ok") return { tone: "ok", label: "Thành công" };
   if (run.outcome === "input_too_large") return { tone: "neutral", label: "Nội dung quá dài" };
+  if (run.outcome === "output_too_large") return { tone: "neutral", label: "Bản dịch vượt giới hạn độ dài" };
   return { tone: "failed", label: "Lỗi" };
 }
 
@@ -465,7 +471,7 @@ export function engineLead(outcome: string): string {
 }
 
 export function engineNote(outcome: string): string {
-  if (outcome === "input_too_large") return "Lỗi của một issue, Claude CLI vẫn chạy bình thường.";
+  if (ISSUE_LEVEL_OUTCOMES.has(outcome)) return "Lỗi của một issue, Claude CLI vẫn chạy bình thường.";
   return `Job tự thử lại theo lịch. ${queueReasonHint(outcome)}`.trim();
 }
 
@@ -483,8 +489,9 @@ const API_ENGINE_NOTES: Readonly<Record<string, string>> = {
     "Job tự thử lại theo lịch. Key bị từ chối, không có quyền với model, hết hạn mức hoặc lỗi mạng: bấm “Kiểm lại” để xem khối API (LiteLLM); mã chi tiết ở dòng `[translate]` trong file log.",
   not_configured:
     "Job dịch chờ rồi tự thử lại. Base URL hoặc key cần đặt hoặc nhập lại ở trang Cài đặt AI, hoặc file cấu hình Claude CLI hỏng (xem khối Claude CLI).",
-  timeout: "Job tự thử lại theo lịch. Tăng `timeoutSeconds` trong file cấu hình Claude CLI (job API dùng chung) nếu lặp lại.",
+  timeout: "Job tự thử lại theo lịch. Tăng `translator.timeoutSeconds` trong `config.json` nếu lặp lại.",
   input_too_large: "Lỗi của một issue, API (LiteLLM) vẫn chạy bình thường.",
+  output_too_large: "Lỗi của một issue, API (LiteLLM) vẫn chạy bình thường.",
 };
 
 /** Câu mô tả lần gọi cuối theo provider của bản ghi (bản ghi cũ dùng bản Claude CLI của 009). */

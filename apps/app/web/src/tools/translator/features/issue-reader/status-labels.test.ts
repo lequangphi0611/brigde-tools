@@ -9,6 +9,7 @@ describe("errorReasonLabel", () => {
   it("map mã đã chốt, mã khác hoặc null là lỗi không rõ", () => {
     expect(errorReasonLabel("timeout")).toBe("quá thời gian");
     expect(errorReasonLabel("input_too_large")).toBe("nội dung quá dài");
+    expect(errorReasonLabel("output_too_large")).toBe("bản dịch vượt giới hạn độ dài");
     expect(errorReasonLabel("whatever")).toBe("lỗi không rõ");
     expect(errorReasonLabel("toString")).toBe("lỗi không rõ");
     expect(errorReasonLabel(null)).toBe("lỗi không rõ");

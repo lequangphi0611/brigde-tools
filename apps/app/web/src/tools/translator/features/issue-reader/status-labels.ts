@@ -17,6 +17,7 @@ const REASONS: Record<string, string> = {
   process_failed: "Claude CLI lỗi",
   bad_output: "kết quả dịch không hợp lệ",
   input_too_large: "nội dung quá dài",
+  output_too_large: "bản dịch vượt giới hạn độ dài",
   not_configured: "Claude CLI chưa được cấu hình",
   internal: "lỗi nội bộ",
 };

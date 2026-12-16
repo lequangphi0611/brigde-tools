@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EnvironmentDto, StatusDto } from "./api.ts";
+import { errorHint } from "../../shared/error-hint.ts";
 import {
   claudeBadge,
   claudeProblem,
@@ -18,6 +19,8 @@ import {
   projectRef,
   projectSeqLabel,
   showPollProjects,
+  queueReasonHint,
+  queueReasonLabel,
   queueReasonRows,
   splitCode,
 } from "./status-labels.ts";
@@ -139,6 +142,10 @@ describe("queueReasonRows", () => {
       { code: "alpha", count: 3 },
       { code: "zeta", count: 1 },
     ]);
+    expect(queueReasonRows({ timeout: 1, output_too_large: 2, input_too_large: 3 }).map((r) => r.code)).toEqual(["input_too_large", "output_too_large", "timeout"]);
+    expect(queueReasonHint("output_too_large")).toBe(errorHint("output_too_large"));
+    expect(queueReasonHint("timeout")).toBe(errorHint("timeout"));
+    expect(queueReasonLabel("output_too_large")).toBe("Bản dịch vượt giới hạn độ dài");
     expect(queueReasonRows({})).toEqual([]);
   });
 });
@@ -149,15 +156,18 @@ describe("lần gọi model cuối (Claude CLI, 009)", () => {
     expect(engineState(null)).toBe("unknown");
     expect(engineState(run("ok"))).toBe("ok");
     expect(engineState(run("input_too_large"))).toBe("ok");
+    expect(engineState(run("output_too_large"))).toBe("ok");
     expect(engineState(run("timeout"))).toBe("fail");
   });
   it("huy hiệu: input_too_large trung tính", () => {
     expect(engineBadge(run("ok"))).toEqual({ tone: "ok", label: "Thành công" });
     expect(engineBadge(run("input_too_large"))).toEqual({ tone: "neutral", label: "Nội dung quá dài" });
+    expect(engineBadge(run("output_too_large"))).toEqual({ tone: "neutral", label: "Bản dịch vượt giới hạn độ dài" });
     expect(engineBadge(run("timeout")).tone).toBe("failed");
   });
   it("ghi chú theo mã", () => {
-    expect(engineNote("timeout")).toBe("Job tự thử lại theo lịch. Tăng `timeoutSeconds` trong file cấu hình Claude CLI nếu lặp lại.");
+    expect(engineNote("timeout")).toBe(`Job tự thử lại theo lịch. ${errorHint("timeout")}`);
+    expect(engineNote("output_too_large")).toContain("Claude CLI vẫn chạy bình thường");
     expect(engineNote("input_too_large")).toContain("Claude CLI vẫn chạy bình thường");
   });
 });

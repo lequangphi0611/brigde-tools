@@ -166,7 +166,7 @@ describe("Lần gọi model cuối theo provider", () => {
   it("gợi ý theo mã cho API; bản ghi cũ dùng bản Claude CLI", () => {
     expect(engineNoteFor("anthropic-api", "process_failed")).toContain("bấm “Kiểm lại” để xem khối API (LiteLLM)");
     expect(engineNoteFor("anthropic-api", "not_configured")).toContain("trang Cài đặt AI");
-    expect(engineNoteFor("anthropic-api", "timeout")).toContain("(job API dùng chung)");
+    expect(engineNoteFor("anthropic-api", "timeout")).toContain("`translator.timeoutSeconds` trong `config.json`"); // 121
     expect(engineNoteFor("anthropic-api", "input_too_large")).toBe("Lỗi của một issue, API (LiteLLM) vẫn chạy bình thường.");
     expect(engineNoteFor("anthropic-api", "bad_output")).toBe("Job tự thử lại theo lịch. Thường tự hết khi dịch lại.");
     expect(engineNoteFor(null, "input_too_large")).toContain("Claude CLI vẫn chạy bình thường");

@@ -15,6 +15,9 @@ import { issueLabel } from "./issue-label.ts";
 import { QueuePausedNote, RelistenDone, UnlistenedNotice } from "./ListeningNotices.tsx";
 import { InterestAssignedNote, InterestControl } from "./InterestControl.tsx";
 import { MarkReadControl } from "./MarkReadControl.tsx";
+import { errorHint } from "../../shared/error-hint.ts";
+import { HintText } from "../../shared/HintText.tsx";
+import { translationHintCode } from "./translation-hint.ts";
 import { useAutoMarkRead } from "./use-auto-mark-read.ts";
 import { TranslateNowControl } from "./TranslateNowControl.tsx";
 import { showTranslateNow, TRANSLATE_NOW_CLOSED_NOTE, TRANSLATE_NOW_ERROR_TEXT } from "./translate-now.ts";
@@ -136,6 +139,8 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
       <ViewModeSwitch mode={mode} onChange={changeMode} />
     </>
   );
+  const hintCode = translationHintCode(isAdmin, contents);
+  const hintText = errorHint(hintCode);
   const renderBlock = (c: ContentDto) => (
     <ContentBlock
       key={c.id}
@@ -192,6 +197,14 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
       {isAdmin && translateNow.failed && !translateNow.pending ? (
         <Notice variant="error" role="alert" testId="translate-now-error">
           <p>{TRANSLATE_NOW_ERROR_TEXT}</p>
+        </Notice>
+      ) : null}
+
+      {hintCode !== null && hintText !== null ? (
+        <Notice role="note" title="Cách khắc phục lỗi dịch" testId="translation-error-hint" data-error-code={hintCode}>
+          <p>
+            <HintText text={hintText} />
+          </p>
         </Notice>
       ) : null}
 
