@@ -1,6 +1,6 @@
 # ADR-0053: Mức truy cập `scoped`: member ghi dữ liệu dùng chung trong phạm vi board được cấp
 
-- Trạng thái: Accepted (2026-12-16, implement 116)
+- Trạng thái: Accepted (2026-12-16, implement 116; Bổ sung 117 implement 2026-12-16)
 - Ngày: 2026-12-16
 - Bổ sung: ADR-0031 (mức truy cập thứ tư `scoped`, đảo "`write` chỉ admin" theo từng route có chủ ý)
 - Liên quan: story 116 (`docs/features/116-member-translate/spec.md`, D-1); epic `docs/product/epics/member-self-serve.md` (QĐ 2, mục 5, mục 8 "ADR B"); ADR-0031 (quyền theo tool/project, mức `read`/`self`/`write`, `adminOnly`), ADR-0017 (metadata `{ tool, access }`, `GET ⇔ read`); story 031 (chế độ chỉ xem của member); story sau dùng lại: 117 (mở URL / Tải nội dung), 118, 119, 120a, 120b
@@ -32,7 +32,7 @@
 - e2e đã khoá khẳng định member bị 403 ở `translate-now` phải re-lock (030 AC-19, 032 AC-13; epic mục 9).
 
 ## Để mở
-- Có nên đưa kiểm phạm vi vào một helper đăng ký route (`api.scopedRoute(…, (c, scope) => …)`) để không quên: chốt khi 117 thêm route `scoped` thứ hai.
+- ~~Có nên đưa kiểm phạm vi vào một helper đăng ký route (`api.scopedRoute(…, (c, scope) => …)`) để không quên: chốt khi 117 thêm route `scoped` thứ hai.~~ Đã chốt ở 117: helper cục bộ `scopedRoute` trong `registerTranslatorApi` (mục "Bổ sung 117"). Xem lại khi tool thứ hai có route `scoped`.
 
 ## Ghi nhận khi triển khai (116)
 - Router: `createApiRouter(app, { …, scopedTools })` nhận danh sách tool được khai `scoped`; `server/app.ts` truyền `SCOPED_TOOLS` (`server/tool-catalog.ts`, tính từ `GRANTABLE_TOOLS` có `scope: "project"`, hôm nay `["translator"]`; test bảng route giữ đẳng thức này). Route `scoped` bị từ chối lúc dựng khi đi với `GET` (luật `GET ⇔ read` có sẵn), `public`, `adminOnly` (`adminOnly` chỉ đi với `read`), hoặc tool ngoài `SCOPED_TOOLS` (`app`, `admin`, tool `scope: "none"` như `worklog-assistant`). Kiểm JSON/415 và trần thân áp cho mọi mức khác `read`.
@@ -42,9 +42,14 @@
 - Web: member thấy Dịch ngay trên trang issue/panel (bỏ cổng `useIsAdmin` ở 3 chỗ); trang của member vẫn không gọi route `adminOnly` nào (031 AC-10 giữ). Re-lock: 030 AC-19 (bỏ `translate-now` khỏi mảng 403), 032 AC-13 (`200 { queued: 0 }`).
 - "Để mở" (helper đăng ký route `scoped`) giữ nguyên, chốt ở 117.
 
-## Bổ sung 117 (draft, chờ GATE 1 của `docs/features/117-member-open-load-issue/spec.md`)
+## Bổ sung 117 (`docs/features/117-member-open-load-issue/spec.md`)
 - **Route `scoped` thứ hai và thứ ba:** `POST /api/issues/open-by-url`, `POST /api/issues/:id/load` chuyển `write` → `scoped`. Use case `LoadIssueOnDemand.open(url, scope)` / `load(issueId, scope)` kiểm phạm vi bằng luật của chính Tracking (`isIssueInScope` + `listBoardsOf`, như `MarkIssueInterested`), tính lại trong `UnitOfWork` trước khi ghi; ngoài phạm vi → `out_of_scope`, không ghi, không event. `load` kiểm trước khi gọi GitHub.
 - **"Như không tồn tại" theo từng route:** route theo node id (`load`) → `404 issue_not_found`, thân giống id không có. Route theo URL (`open-by-url`) không biết node id trước khi gọi GitHub; "không có trong app" ở route này là `409 issue_not_on_board`, nên ngoài phạm vi → `409 issue_not_on_board` (trả 404 thì lộ "issue nằm trên board khác"). Với phạm vi `only`, GitHub trả `null` cũng gộp vào `409 issue_not_on_board` để member không dò được issue/repo nào tồn tại trên GHES bằng `gh` của admin. Phạm vi `all` (admin) giữ phân biệt `404 issue_not_found` / `409 issue_not_on_board` như 011. Ánh xạ là hàm thuần ở `http/` của translator; log giữ mã thật của use case (thêm `OUT_OF_SCOPE`).
 - **`gh` của admin chạy cho member:** `open-by-url` của member gọi `fetchIssueByNumber` bằng token của admin (như poll). Chấp nhận: chỉ ghi khi issue trong phạm vi; không đặt trần số lần gọi (lời gọi chồng đã gộp, ADR-0018).
 - **Đóng "Để mở" (helper):** hàm cục bộ `scopedRoute(method, path, (c, scope) => …)` trong `registerTranslatorApi` đăng ký mọi route `scoped` của translator (`translate-now`, `open-by-url`, `load`), handler nhận phạm vi làm tham số; không thêm API vào `createApiRouter` (router nền tảng không biết bộ giải phạm vi theo tool). Xem lại khi tool thứ hai có route `scoped`.
-- Re-lock: 031 AC-9 (dòng 118), AC-13 (dòng 219, có thể 223–224); 103 AC-11 (dòng 218, ngoài mục 9 epic).
+- Re-lock: 031 AC-9 (dòng 118), AC-13 (dòng 219, 223–224); 103 AC-11 (dòng 218, ngoài mục 9 epic, user duyệt).
+
+### Ghi nhận khi triển khai (117)
+- Use case: `LoadIssueOnDemand.open(url, scope)` / `load(issueId, scope)` (tham số bắt buộc); `load` kiểm `issue_not_found` rồi phạm vi trước `fetchIssueDetails`; phần ghi dùng chung (`apply`) đọc lại issue và kiểm lại phạm vi trong `UnitOfWork` (board bị bỏ theo dõi hoặc issue rời board trong lúc chờ GitHub → `out_of_scope`, không ghi, không event). Phạm vi `all` không đọc `listBoardsOf`. Lời gọi chồng cùng issue vẫn gộp một lần gọi GitHub; mỗi người gọi áp phạm vi của mình. Log `[open-issue] OUT_OF_SCOPE`, `[load-issue] OUT_OF_SCOPE` (chỉ mã).
+- HTTP: `TranslatorApiDeps.openIssueByUrl(url, scope)`, `loadIssue(issueId, scope)`; ánh xạ kết quả theo phạm vi là hàm thuần `openIssueResponse` / `loadIssueResponse` (`tools/translator/http/issue-load-response.ts`, test bảng). Helper `scopedRoute(method, path, (c, scope) => …, extra?)` là chỗ duy nhất trong `translator-api.ts` khai `access: "scoped"` (unit đọc mã nguồn khoá điều này và việc handler `scoped` không gọi `projectScopeOf` trực tiếp); bảng route có đúng ba route `scoped` theo thứ tự đăng ký cũ.
+- Web: ô "Mở issue bằng URL" hiện cho member khi danh sách Inbox đã tải và có ít nhất một board (`showOpenIssueForm`); dòng chỉ có mốc ở Backlog của member giống admin (chữ không link + nút "Tải nội dung"); copy lỗi biến thể member chọn bằng `useIsAdmin()` (chưa biết phiên → member), không lệnh vận hành. Copy admin không đổi.
