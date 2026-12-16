@@ -95,6 +95,18 @@ export interface TrackingRepository {
   getManualInterests(viewer: ViewerId, issueIds: readonly string[]): Map<string, ManualInterest>;
   /** 106: chèn hoặc ghi đè bản ghi Quan tâm tay của người xem với issue (issue phải tồn tại, FK). Không đụng dấu đọc hay `listening`. */
   saveManualInterest(viewer: ViewerId, issueId: string, interest: ManualInterest): void;
+  /**
+   * 111 (D-1): chỉ đọc theo lô, ghim ở Inbox của người xem với các issue đã cho: `issueId → pinnedAt`; không ghim thì vắng trong map.
+   * Chia lô 500 id mỗi câu truy vấn.
+   */
+  getInboxPins(viewer: ViewerId, issueIds: readonly string[]): Map<string, string>;
+  /**
+   * 111: ghim issue cho người xem (issue phải tồn tại, FK). Trả `true` khi tạo ghim mới; đã ghim thì giữ `pinnedAt` cũ và trả `false`.
+   * Không đụng bản ghi Quan tâm, dấu đọc hay `listening` (use case quyết định ghi Quan tâm).
+   */
+  saveInboxPin(viewer: ViewerId, issueId: string, pinnedAt: string): boolean;
+  /** 111: bỏ ghim; không có ghim thì không làm gì (idempotent). */
+  deleteInboxPin(viewer: ViewerId, issueId: string): void;
   /** 105 (D-4): tối đa `limit` content chưa lập chỉ mục mention (`mentions IS NULL`), theo rowid. */
   listContentsWithoutMentions(limit: number): Array<{ readonly id: string; readonly kind: ContentKind; readonly text: string }>;
   /** 105: ghi chỉ mục mention của một content; không đụng cột khác. Content không tồn tại thì không làm gì. */

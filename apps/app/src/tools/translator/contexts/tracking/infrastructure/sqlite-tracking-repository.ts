@@ -471,6 +471,29 @@ export class SqliteTrackingRepository implements TrackingRepository {
       .run(viewer, issueId, interest.state, interest.at);
   }
 
+  getInboxPins(viewer: ViewerId, issueIds: readonly string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, pinned_at FROM issue_inbox_pin WHERE viewer_id = ? AND issue_id IN (${marks})`)
+        .all(viewer, ...chunk) as unknown as Array<{ issue_id: string; pinned_at: string }>;
+      for (const r of rows) out.set(r.issue_id, r.pinned_at);
+    }
+    return out;
+  }
+
+  saveInboxPin(viewer: ViewerId, issueId: string, pinnedAt: string): boolean {
+    const r = this.db.raw
+      .prepare("INSERT INTO issue_inbox_pin (viewer_id, issue_id, pinned_at) VALUES (?, ?, ?) ON CONFLICT (viewer_id, issue_id) DO NOTHING")
+      .run(viewer, issueId, pinnedAt);
+    return Number(r.changes) > 0;
+  }
+
+  deleteInboxPin(viewer: ViewerId, issueId: string): void {
+    this.db.raw.prepare("DELETE FROM issue_inbox_pin WHERE viewer_id = ? AND issue_id = ?").run(viewer, issueId);
+  }
+
   listContentsWithoutMentions(limit: number): Array<{ id: string; kind: ContentKind; text: string }> {
     return this.db.raw.prepare("SELECT id, kind, text FROM content WHERE mentions IS NULL ORDER BY rowid LIMIT ?").all(limit) as unknown as Array<{
       id: string;

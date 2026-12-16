@@ -480,3 +480,45 @@ describe("106 AC-3 SqliteTrackingRepository: bản ghi Quan tâm tay", () => {
     expect(repo.getIssue("I1")).toEqual(repo.getIssue("I2") && { ...repo.getIssue("I2")!, id: "I1" });
   });
 });
+
+describe("111 AC-2 SqliteTrackingRepository: ghim ở Inbox", () => {
+  const T1 = "2026-12-01T03:00:00.000Z";
+  const T2 = "2026-12-01T04:00:00.000Z";
+  let repo: SqliteTrackingRepository;
+  beforeEach(() => {
+    const db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+    for (const id of ["X1", "X2"]) repo.saveIssue(issue({ id, contentsLoaded: true }));
+  });
+
+  it("ghim mới trả true, ghim lặp trả false và giữ pinnedAt cũ; theo người xem; bỏ ghim idempotent", () => {
+    expect(repo.getInboxPins("user:1", ["X1", "X2"])).toEqual(new Map());
+    expect(repo.saveInboxPin("user:1", "X1", T1)).toBe(true);
+    expect(repo.saveInboxPin("user:1", "X1", T2)).toBe(false);
+    expect(repo.getInboxPins("user:1", ["X1"])).toEqual(new Map([["X1", T1]]));
+    expect(repo.getInboxPins("user:2", ["X1"])).toEqual(new Map());
+    expect(repo.getInboxPins("user:1", [])).toEqual(new Map());
+    repo.deleteInboxPin("user:1", "X1");
+    expect(repo.getInboxPins("user:1", ["X1"])).toEqual(new Map());
+    expect(() => repo.deleteInboxPin("user:1", "X1")).not.toThrow();
+    expect(() => repo.deleteInboxPin("user:1", "KHONG_CO")).not.toThrow();
+  });
+
+  it("cần issue có thật; không đụng bản ghi Quan tâm, dấu đọc, listening", () => {
+    expect(() => repo.saveInboxPin("user:1", "KHONG_CO", T1)).toThrow();
+    repo.saveInboxPin("user:1", "X1", T1);
+    expect(repo.getManualInterests("user:1", ["X1"])).toEqual(new Map());
+    expect(repo.getReadMark("user:1", "X1")).toEqual(repo.getReadMark("user:1", "X2"));
+    expect(repo.getIssue("X1")).toEqual({ ...repo.getIssue("X2")!, id: "X1" });
+  });
+
+  it("getInboxPins với 600 id: đủ mọi ghim (chia lô, không vượt giới hạn tham số)", () => {
+    const ids = Array.from({ length: 600 }, (_, i) => `P${i + 1}`);
+    for (const id of ids) repo.saveIssue(issue({ id, contentsLoaded: true }));
+    for (const id of ids) repo.saveInboxPin("user:1", id, T1);
+    const got = repo.getInboxPins("user:1", ids);
+    expect(got.size).toBe(600);
+    expect(got.get("P600")).toBe(T1);
+  });
+});
