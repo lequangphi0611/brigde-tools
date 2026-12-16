@@ -293,7 +293,7 @@ export interface Deps extends TranslatorApiDeps {
   aiCredentials: AiCredentialSource;
   /**
    * (073, D-5) Port giải credential AI theo người dùng (bản rõ): composition root cài port riêng của tool khác (095/101) bằng
-   * `userIdOfViewer` + `resolveForUser` + provider `anthropic-api`. Không bao giờ ra HTTP; không chọn được chủ `app`.
+   * `userIdOfViewer` + `resolveForUser` + provider `anthropic-api`. Không bao giờ ra HTTP; không có tham số chọn chủ key, luật key chung (114, ADR-0052) quyết định.
    */
   userAiCredentials: UserAiCredentialSource;
   /** Kernel bí mật của process (087, ADR-0043): một khoá chủ + một cipher; Kho bí mật AI (và 089) nhận đúng instance này. */
