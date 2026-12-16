@@ -96,6 +96,7 @@ const markReadBody = z.object({ upTo: isoInstant.nullable() });
 const markAllReadBody = z.object({ upTo: isoInstant });
 /** `PUT /api/issues/:id/interest` (106): `true` = Quan tâm, `false` = Bỏ quan tâm. */
 const interestBody = z.object({ interested: z.boolean() });
+const inboxPinBody = z.object({ pinned: z.boolean() }).strict();
 
 /** `GET /api/backlog` (023): `project` là số hiệu nguyên dương, `state` ∈ open|closed|all. */
 const backlogQuery = z.object({
@@ -128,7 +129,7 @@ const addProjectBody = z.object({
 /** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
 const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
 
-/** Đăng ký 28 route `/api/*` của translator (103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/** Đăng ký 29 route `/api/*` của translator (103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 /**
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
@@ -213,6 +214,14 @@ export function registerTranslatorApi(
     if (useCase.run(viewer, id, scope).kind !== "ok") return c.json({ error: "issue_not_found" }, 404);
     const view = deps.queries.issuePage.getInterest(id, scope, viewer, relevantTo);
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
+  });
+  // Ghim / Bỏ ghim ở Inbox (111): ghim của chính người gọi (mức `self`, cả member, cả người chưa khớp GitHub); không tra GitHub identity.
+  api.route("PUT", "/api/issues/:id/inbox-pin", { tool: "translator", access: "self" }, async (c) => {
+    const body = inboxPinBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const useCase = body.data.pinned ? deps.readState.pinInbox : deps.readState.unpinInbox;
+    if (useCase.run(viewerOf(c), c.req.param("id") ?? "", projectScopeOf(c)).kind !== "ok") return c.json({ error: "issue_not_found" }, 404);
+    return c.json({ pinned: body.data.pinned });
   });
   // Theo dõi lại issue đã huỷ dịch (006b). Không event, không dịch bù.
   api.route("POST", "/api/issues/:id/relisten", { tool: "translator", access: "write" }, (c) => {

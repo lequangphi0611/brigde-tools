@@ -462,6 +462,82 @@ describe("106 AC-7 HTTP PUT /api/issues/:id/interest + interest của GET /api/i
   });
 });
 
+describe("111 AC-5 HTTP PUT /api/issues/:id/inbox-pin + pinned của GET /api/issues", () => {
+  const harness = (method: string, path: string, body?: unknown) =>
+    app.request(`/__test__${path}`, { method, headers: JSON_HEADERS, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const seed = (nodeId: string, number: number, over: Record<string, unknown> = {}) => ({
+    nodeId, repo: "acme/web", number, url: `https://ghes.example/acme/web/issues/${number}`, title: `課題${nodeId}`, body: `本文${nodeId}`, assignees: [], updatedAt: "2026-12-01T02:00:00Z", comments: [], ...over,
+  });
+  const member = async (username: string, projects: string[]) => {
+    await harness("POST", "/identity/accounts", { username, password: `mat-khau-${username}-1`, role: "member" });
+    await harness("PUT", "/identity/access", { username, tools: [{ tool: "translator", projects }] });
+    return ((await (await harness("POST", "/identity/sessions", { username })).json()) as { token: string }).token;
+  };
+  const pinRows = () => deps.storage.raw.prepare("SELECT viewer_id, issue_id FROM issue_inbox_pin ORDER BY viewer_id, issue_id").all();
+  const interestRows = () => deps.storage.raw.prepare("SELECT viewer_id, issue_id, state FROM issue_interest ORDER BY viewer_id").all();
+  const lookups = async () => ((await (await harness("GET", "/github/user-lookups")).json()) as { lookups: number }).lookups;
+  interface ListBody { issues: Array<{ id: string; pinned: boolean }>; pinned: Array<{ id: string; pinned: boolean }>; total: number }
+
+  async function setup() {
+    deps = buildDeps("fake");
+    app = createApp(deps);
+    const { DEFAULT_SESSION_TOKEN: admin } = await import("../../test-harness/identity.ts");
+    await harness("POST", "/clock", { now: "2026-12-01T03:00:00Z" });
+    const dn = await member("dong-nghiep", ["org:fake/1"]);
+    const other = await member("nguoi-khac", ["org:fake/9"]);
+    await harness("POST", "/github/users", { logins: ["fake-user"] });
+    await harness("POST", "/github/issues", []);
+    await harness("POST", "/poll");
+    await harness("POST", "/github/issues", [seed("I_A", 12, { updatedAt: "2026-12-01T02:50:00Z" }), seed("I_B", 13)]);
+    await harness("POST", "/poll");
+    await harness("POST", "/translate");
+    return { admin, dn, other };
+  }
+
+  it("ghim → 200 { pinned: true }, bỏ ghim → 200 { pinned: false }; không tra GitHub identity; ghim mới ghi Quan tâm tay on", async () => {
+    const { admin } = await setup();
+    const before = await lookups();
+    const on = await call("PUT", "/api/issues/I_B/inbox-pin", { cookie: admin, body: { pinned: true } });
+    expect([on.status, await on.json()]).toEqual([200, { pinned: true }]);
+    expect(pinRows()).toEqual([{ viewer_id: "user:1", issue_id: "I_B" }]);
+    expect(interestRows()).toEqual([{ viewer_id: "user:1", issue_id: "I_B", state: "on" }]);
+    const off = await call("PUT", "/api/issues/I_B/inbox-pin", { cookie: admin, body: { pinned: false } });
+    expect([off.status, await off.json()]).toEqual([200, { pinned: false }]);
+    expect(pinRows()).toEqual([]);
+    expect(interestRows()).toEqual([{ viewer_id: "user:1", issue_id: "I_B", state: "on" }]);
+    expect(await lookups()).toBe(before);
+  });
+
+  it("member DN (self, không 403) → 200; ngoài phạm vi / không có → 404; thân thiếu / sai kiểu / thừa trường → 400; không JSON → 415", async () => {
+    const { dn, other } = await setup();
+    const ok = await call("PUT", "/api/issues/I_A/inbox-pin", { cookie: dn, body: { pinned: true } });
+    expect([ok.status, await ok.json()]).toEqual([200, { pinned: true }]);
+    const out = await call("PUT", "/api/issues/I_A/inbox-pin", { cookie: other, body: { pinned: true } });
+    expect([out.status, await out.json()]).toEqual([404, { error: "issue_not_found" }]);
+    const missing = await call("PUT", "/api/issues/khong-co/inbox-pin", { cookie: dn, body: { pinned: false } });
+    expect([missing.status, await missing.json()]).toEqual([404, { error: "issue_not_found" }]);
+    for (const body of [{}, { pinned: "yes" }, { pinned: null }, { pinned: true, viewer: "user:1" }, "khong-phai-json"]) {
+      const bad = await call("PUT", "/api/issues/I_A/inbox-pin", { cookie: dn, body });
+      expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_input" }]);
+    }
+    const noJson = await call("PUT", "/api/issues/I_A/inbox-pin", { cookie: dn, headers: { "content-type": "text/plain" }, body: "x" });
+    expect(noJson.status).toBe(415);
+    expect(pinRows()).toEqual([{ viewer_id: "user:2", issue_id: "I_A" }]);
+  });
+
+  it("GET /api/issues trả pinned[] và issues[].pinned theo người xem", async () => {
+    const { admin, dn } = await setup();
+    await call("PUT", "/api/issues/I_B/inbox-pin", { cookie: dn, body: { pinned: true } });
+    const list = async (cookie: string, path = "/api/issues") => (await (await call("GET", path, { cookie })).json()) as ListBody;
+    const mine = await list(dn);
+    expect([mine.pinned.map((r) => [r.id, r.pinned]), mine.issues.map((r) => [r.id, r.pinned]), mine.total]).toEqual([[["I_B", true]], [["I_A", false]], 1]);
+    const searched = await list(dn, "/api/issues?q=%E8%AA%B2%E9%A1%8C");
+    expect([searched.pinned, searched.issues.map((r) => [r.id, r.pinned])]).toEqual([[], [["I_A", false], ["I_B", true]]]);
+    const theirs = await list(admin, "/api/issues?view=all");
+    expect([theirs.pinned, theirs.issues.map((r) => r.id)]).toEqual([[], ["I_A", "I_B"]]);
+  });
+});
+
 describe("107 AC-3 HTTP GET /api/issues theo tab", () => {
   const harness = (method: string, path: string, body?: unknown) =>
     app.request(`/__test__${path}`, { method, headers: JSON_HEADERS, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
