@@ -33,7 +33,7 @@
 - Mỗi request có phiên thêm một lần đọc bảng quyền (member); admin không đọc.
 - Giữa 030 và 031, member có quyền translator đọc được dữ liệu mọi project qua route `read`. Chấp nhận vì chưa có đường tạo member thật trước 059 và 032 (mở LAN) phụ thuộc 031; thứ tự này phải giữ.
 - Quyền được cấp thêm chỉ hiện trên web sau khi tải lại (thu hồi thì có hiệu lực ngay ở server).
-- Project bị bỏ/xoá để lại hàng quyền vô hại; 016 (xoá project) có thể dọn hàng quyền qua event nếu cần.
+- Project bị bỏ/xoá để lại hàng quyền vô hại; 016 (xoá project) có thể dọn hàng quyền qua event nếu cần. (120a, ADR-0056) Đã làm cho board gỡ từ UI: `ProjectRemoved` → `RevokeRemovedProject` xoá mọi hàng `user_project_grant` của board; bỏ qua `config.json` vẫn để lại hàng quyền.
 - Hệ quả đã thực hiện (031): read model Inbox/Backlog/trang issue/project đang xem lọc theo phạm vi, `/api/unread` và `/api/onboarding` là `adminOnly`, web ẩn thao tác ghi và chuông với member.
 - Hệ quả đã thực hiện (103, ADR-0048): đọc/chưa đọc thành của riêng từng người xem, không còn read state trung tính cho phạm vi khác `all`; `GET /api/unread` bỏ `adminOnly` (chuông của mọi người có translator, đếm issue trong phạm vi); lệnh đọc/chưa đọc/tất cả thêm `PUT` mức `self` trên ba đường dẫn cũ, `POST` cũ giữ `write` (member 403, 030 AC-19 giữ). Web không còn ẩn chuông và đọc/chưa đọc với member; các thao tác ghi khác vẫn ẩn.
 - Hệ quả đã thực hiện (116, ADR-0053): `ApiAccess` thêm `scoped`; `POST /api/issues/:id/translate-now` chuyển từ `write` sang `scoped` (member có translator Dịch ngay trong board được xem, ngoài phạm vi 404); route ghi khác của translator giữ `write`. 030 AC-19 và 032 AC-13 re-lock theo.

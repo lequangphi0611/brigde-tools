@@ -63,3 +63,6 @@
 ### Ghi nhận khi triển khai (118)
 - Bảng route translator có đúng năm route `scoped` (thứ tự đăng ký cũ), cả năm đăng ký qua `scopedRoute`: `POST /api/issues/:id/translate-now`, `POST /api/issues/open-by-url`, `POST /api/issues/:id/load`, `POST /api/projects/inspect`, `POST /api/projects`. Handler của hai route project truyền `scope` vào `inspectProject(url, scope)` / `addProject(input, { userId: requesterOf(c).userId, scope })`; ánh xạ `owner_not_allowed`, `tracked_not_granted` → `409 { error }` (thân chỉ có mã).
 - Web: member thấy "Thêm project" (Backlog, `/projects`, màn chưa có board) khi danh sách owner cho phép không rỗng; copy lỗi biến thể member như 117 (không lệnh vận hành). `/onboarding` vẫn chỉ admin.
+
+## Bổ sung 120a (ADR-0056)
+- Route `scoped` thêm `DELETE /api/projects/:seq` (`bodyOptional`, đăng ký qua `scopedRoute`): ngoài phạm vi → `404 project_not_found` như không tồn tại; từ chối theo quyết định gỡ → `409` với mã lý do. Xem trước `GET /api/projects/:seq/removal` là `read`, handler đưa phạm vi vào use case.

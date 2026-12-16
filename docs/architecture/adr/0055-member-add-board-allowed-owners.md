@@ -39,7 +39,7 @@
 - e2e đã khoá: không re-lock khi danh sách rỗng là trạng thái sau `reset` (031 AC-11, AC-13, AC-15, AC-16 giữ nguyên).
 
 ## Để mở
-- Cờ board hạn chế, tự cấp board đã theo dõi (119); gỡ board, dọn quyền và hàng `viewing_project` (120a); chuông báo admin (Để sau của epic).
+- Cờ board hạn chế, tự cấp board đã theo dõi (119); ~~gỡ board, dọn quyền và hàng `viewing_project` (120a)~~ (đã làm ở 120a, ADR-0056; "Thêm bởi" hiển thị trên màn project `/admin/projects`, member là người thêm gỡ được board khi không còn ai khác xem); chuông báo admin (Để sau của epic).
 - Thay danh sách owner bằng kiểm quyền thật khi member chứng minh quyền bằng token GHES của mình (Để sau của epic).
 - Trần số board member thêm / chu kỳ poll (epic mục 10).
 

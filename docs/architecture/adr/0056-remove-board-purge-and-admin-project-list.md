@@ -1,6 +1,6 @@
 # ADR-0056: Gỡ board: dọn dữ liệu chỉ thuộc board, thu hồi quyền qua event; màn project của admin và "mục mới"
 
-- Trạng thái: Proposed (2026-12-16, phân tích 120a)
+- Trạng thái: Accepted (2026-12-16, triển khai 120a; Proposed cùng ngày ở bước phân tích)
 - Ngày: 2026-12-16
 - Bổ sung: ADR-0021 (bỏ project từ UI, không chỉ từ `config.json`; lần đầu xoá dữ liệu issue), ADR-0023 (hàng `app` gỡ được từ UI), ADR-0031 ("016 có thể dọn hàng quyền qua event": làm ở đây), ADR-0032 (link mời có thêm một thay đổi sau khi tạo: bỏ project đã gỡ khỏi quyền mẫu), ADR-0053 (route `scoped` thứ sáu: gỡ board), ADR-0055 ("Thêm bởi" được hiển thị; dọn quyền của board bỏ, "Để mở")
 - Liên quan: story 120a (`docs/features/120a-admin-projects-remove-board/spec.md`); epic `docs/product/epics/member-self-serve.md` (Nhật ký QĐ 4, dòng "Trả lời mục 13" câu 2 và 3, mục 5, mục 8 "ADR D", mục 12 câu 6); ADR-0011 (event đồng bộ trong transaction), ADR-0020 (huỷ job đang chạy), ADR-0028 (tool không import context nền tảng), ADR-0029 (FK `viewing_project`), ADR-0048 (dấu đọc theo người xem); story sau dùng lại: 119 (thêm loại mục "Tự cấp" vào cùng danh sách và huy hiệu), 120b (sửa quy tắc đóng trên cùng màn)
@@ -25,7 +25,7 @@
 ## Quyết định
 1. **Gỡ board** = use case Tracking `RemoveProject.run(seq, remover: { userId, scope })`, một `UnitOfWork`:
    - Tìm hàng **đang theo dõi** theo `seq`; không có, hoặc phạm vi `only` mà ngoài phạm vi → `project_not_found`. Quyết định `projectRemovalDecision` (QĐ 5) → `config_project` | `not_adder` | `shared_with_others` | được.
-   - Kế hoạch dọn thuần `removalPlan(boardsOfIssues, projectId)`: issue của board (mọi hàng `project_issue` của board) chia **giữ** (có hàng `project_issue` của project đang theo dõi khác) và **xoá**.
+   - Kế hoạch dọn thuần `removalPlan(projectId, boardsOfIssues)`: issue của board (mọi hàng `project_issue` của board) chia **giữ** (có hàng `project_issue` của project đang theo dõi khác) và **xoá**.
    - Issue xoá: xoá hàng của issue ở mọi bảng Tracking (`content`, `issue_card`, `issue_read_mark`, `issue_assignee_set`, `issue_interest`, `issue_inbox_pin`, mọi `project_issue`, `issue`). Issue giữ: xoá hàng `project_issue` của board, tính lại **đóng hiệu lực** (`effectiveClosed` trên board còn lại) và ghi nếu khác; không đụng mốc, nội dung, read state, `listening`, project gốc.
    - Xoá hàng `viewing_project` trỏ tới board (người xem rơi về project mặc định như 048).
    - Hàng `tracked_project`: `removed_at = now`, `baselined_at = NULL` (thêm lại thì lấy mốc lại, như theo dõi lại 013b); `seq`, `addedBy`, `title` giữ.
@@ -51,6 +51,12 @@
 - (−) Issue giữ lại có project gốc là board đã gỡ (bất biến); `IssueDiscovered`/toast "Issue mới" chỉ phát một lần mỗi issue nên không lộ tên board đã gỡ ở toast mới; job cũ còn mang `project_id` đó.
 - (−) Dữ liệu của board đã bỏ qua `config.json` (trước và sau 120a) vẫn nằm trong DB; không có lối dọn từ UI.
 - (−) Thêm một event và ba handler xuyên context; thêm hai kiểu kết quả cho web, log, HTTP.
+
+## Ghi nhận khi triển khai (120a)
+- Domain `tools/translator/contexts/tracking/domain/project-removal.ts`; use case `RemoveProject`, `PreviewProjectRemoval`, `AdvanceProjectActivitySeen`; read model `tools/translator/queries/project-manage.ts`; migration `0037-project-activity-seen.sql`.
+- Handler cùng transaction: `PurgeTranslationsOnProjectRemoved` (Translation phía app, `TranslationJobRepository.cancelForIssue` + `deleteTranslationsForIssues`), `DropToastsOnProjectRemoved` (Notification, `ToastRepository.deleteForIssues`); Identity qua `wireProjectRemovedRevoke` → `RevokeRemovedProject` (trả `{ grants, invites }` cho dòng log). Port `ProjectAudience` lắp bằng `translatorProjectAudienceOf` trên `ReadProjectAudience` (Identity), nhánh thật và fake dùng chung `wireProjectRemoval`.
+- `PUT /api/projects/manage/seen` là route `write` (phát mọi chủ đề translator như route ghi khác, 052); web chỉ gửi khi `newCount > 0` và `asOf` chưa gửi trong lần xem, nên không tạo vòng tải lại. Huy hiệu mục nav "Project": `NavBadge` thêm tông `info` (số, không icon), testid `admin-projects-new-badge` (không mang tiền tố `nav-admin-`, e2e 068 AC-1).
+- Web: hộp xác nhận chung `project-remove-confirm` ở feature `tools/translator/features/project-removal` (admin mở từ `/admin/projects`, member từ đầu Backlog khi `project.addedByMe`).
 
 ## Để mở
 - Dọn dữ liệu của board bỏ qua `config.json`; gỡ board nguồn `config` từ UI.
