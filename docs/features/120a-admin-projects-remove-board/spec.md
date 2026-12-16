@@ -3,7 +3,7 @@
 - Trạng thái: approved
 - Tool: translator (+ nền tảng: Identity & Access thu hồi quyền và sửa quyền mẫu link mời khi gỡ; khu Quản trị mở rộng trang `/admin/projects`)
 - Context: **Tracking** (use case `RemoveProject`, xem trước gỡ, kế hoạch dọn dữ liệu, event `ProjectRemoved`, port đọc `ProjectAudience`, read model màn project + mốc đã xem, chặn `PollCycle` ghi vào board vừa gỡ); **Translation phía app** (huỷ job + xoá bản dịch của issue bị xoá); **Notification** (xoá toast của issue bị xoá); **Identity & Access** (`RevokeRemovedProject`: xoá hàng quyền board, bỏ board khỏi quyền mẫu link mời); HTTP translator (4 route mới); web khu Quản trị (danh sách board, gỡ board, huy hiệu mục "Project"); web translator (nút "Gỡ board" ở Backlog cho member là người thêm)
-- Cần UI: **có** (bảng board + hộp xác nhận gỡ trên `/admin/projects`, huy hiệu trên mục nav "Project", nút + hộp xác nhận gỡ ở đầu Backlog của member). Mục UI để trống chờ bước design (Câu hỏi 14: đề xuất đặc tả bằng chữ, không canvas, như 118)
+- Cần UI: **có** (bảng board + hộp xác nhận gỡ trên `/admin/projects`, huy hiệu trên mục nav "Project", nút + hộp xác nhận gỡ ở đầu Backlog của member). Mục UI đặc tả bằng chữ, không canvas (Câu hỏi 14, như 118)
 
 > **Nguồn:** dòng 120a của `docs/product/roadmap.md` (dòng 252: "Màn project của admin (cột 'Thêm bởi / Tự cấp', huy hiệu trên mục Quản trị) + gỡ board (admin luôn; member khi không còn ai khác ngoài admin xem; gộp 016)", Tracking, UI có, cỡ M, phụ thuộc 118); dòng 016 (dòng 113, đã gạch: "Xoá project (dữ liệu và job liên quan)" gộp vào 120a); epic `docs/product/epics/member-self-serve.md`: Nhật ký QĐ 4 (người thêm gỡ board khi không còn ai khác ngoài admin được xem; admin gỡ luôn được, gộp 016), dòng "Trả lời mục 13" câu 2 (tách 120 thành 120a/120b) và câu 3 (báo admin qua **màn project** — cột "Thêm bởi / Tự cấp" + thời điểm — + **huy hiệu trên mục Quản trị**; chuông để sau), dòng "Bỏ hai spike" 13:29Z (118/119 dùng danh sách owner admin cho phép; thứ tự 118 → 120a → 119 → 120b); mục 3 mục tiêu 3; mục 5 (chưa có xoá project, chưa có màn quản lý project; nguồn `config` được đồng bộ lại mỗi lần khởi động; grants ở Identity, project ở Tracking → event hoặc port lắp ở composition root); mục 6 M4 dòng 120a và "Xong khi"; mục 8 ADR D; mục 9 (không có dòng 120a); mục 12 câu 6.
 >
@@ -261,7 +261,125 @@ Mục 9 của epic **không có dòng 120a**. Đã rà:
 - ADR: **ADR-0056 (Proposed)** `docs/architecture/adr/0056-remove-board-purge-and-admin-project-list.md` (ADR D của epic, phần gỡ board + màn project).
 
 ## UI (nếu có)
-(Để trống, chờ bước design. Yêu cầu ở D-10.)
+Không canvas (GATE 1, Câu 14): một khối mới trên trang `/admin/projects` có sẵn (118 UI-7), một hộp xác nhận dùng chung cho admin và member, một nút ở đầu Backlog, một huy hiệu nav. Chỉ token có sẵn, không token mới. Primitive dùng lại: `PageLayout`, `Notice` (`error`, `warning`), `Button`, `Dialog`, `IconX`; bảng và thẻ theo mẫu màn Thành viên (063), hộp xác nhận theo mẫu `LockConfirm`/`DeleteKeyConfirm`. Thay đổi nhỏ ở shell: tông huy hiệu `info` (UI-5, GATE 2 điểm 2). Implementer chụp ảnh tự kiểm (sáng/tối, rộng/hẹp ≤ 899px).
+
+**Giữ nguyên của 118 (không đổi chữ, testid, hành vi):** khối `member-owners` và mọi testid, copy của nó (118 UI-7, `member-owners-copy.ts` trừ khoá `intro`); mục nav `nav-admin-projects` (nhãn "Project", `IconList`, thứ tư trong nhóm); topbar "Project"; `admin-projects-page`; `backlog-add-project` (nhãn, vị trí, điều kiện).
+
+**Quy tắc chọn biến thể (như 117, 118):** `copyRoleOf(useIsAdmin())`: `true` → admin, `false` hoặc chưa biết phiên → member. Copy member không có `config.json`, lệnh vận hành, `GH_HOST`, đoạn `code`, số member hay link mời. Gợi ý hình dạng code (implementer chọn tên, AC-16): `removeDialogView({ preview, role })` trả state/câu/có nút gỡ hay không; `removeErrorCopy(code, role)`; `projectsNewBadge(data)`; `canRemoveFromBacklog({ isAdmin, addedByMe })`; `nextSeenUpTo(data, lastSent)`; `markNewSeqs(prev, data)`.
+
+### UI-1. Trang `/admin/projects`: bố cục và câu dẫn
+- Thân trang (cột dọc như 118, `gap: var(--space-6)`, tối đa 880px): câu dẫn `muted t-meta` → **khối mới "Board đang theo dõi"** (UI-2) → khối `member-owners` (118, không đổi).
+- **Câu dẫn (Câu hỏi 13, chờ user):**
+  - Đề xuất (cần re-lock `e2e/specs/118-member-add-board.spec.ts:78`): "Board Projects v2 mà Issue Translator theo dõi: ai đã thêm từng board, gỡ board không cần nữa và cài đặt cho phép member tự thêm board."
+  - **Nếu user không duyệt re-lock: giữ đúng câu cũ, không đổi chữ nào:** "Board Projects v2 mà Issue Translator theo dõi. Hiện trang này chỉ có cài đặt cho phép member tự thêm board." (câu cũ sai sự thật khi trang đã có danh sách board, nhưng e2e 118 AC-5 xanh không sửa).
+  - Chỉ đổi khoá `intro` của `member-owners-copy.ts` (hoặc chuyển khoá sang file copy chung của trang); khối `member-owners` không đổi.
+
+### UI-2. Khối "Board đang theo dõi" (`admin-projects-list`)
+`section data-testid="admin-projects-list" data-state="loading|error|empty|ok" aria-labelledby=<h2>`; thẻ viền như `member-owners` (`--border`, `--radius-lg`, padding `--space-4`, gap `--space-3`). Query `["admin","projects","manage"]` (`GET /api/projects/manage`), dùng chung với huy hiệu (UI-5); làm mới theo chủ đề đẩy `translator.projects` (thêm khoá vào `topics.ts`), không poll riêng. Tải và lỗi chỉ trong khối; khối `member-owners` hiện độc lập.
+- `h2.t-title-section` (có `tabIndex={-1}` để nhận focus sau khi gỡ): "Board đang theo dõi"
+- Câu dẫn `muted t-meta`: "Mọi board app đang quét, theo thứ tự thêm. Gỡ board là xoá hẳn khỏi app dữ liệu của các issue chỉ có trên board đó. Board nguồn Cấu hình khai báo trong config.json: muốn gỡ, bỏ board khỏi file (app thôi theo dõi từ lần khởi động sau, không xoá dữ liệu đã tải)."
+- **Đang tải** (`data-state="loading"`): `p.t-meta role="status" aria-busy="true"` `data-testid="admin-projects-loading"`: "Đang tải danh sách board…". Khối chỉ có h2, câu dẫn, dòng này.
+- **Lỗi tải** (`data-state="error"`, chưa có dữ liệu): `Notice variant="error" role="alert" flush testId="admin-projects-load-error"` tiêu đề "Không tải được danh sách board", thân "Kiểm tra app còn chạy rồi thử lại." (`commonCopy.loadErrorBody`), `actions`: `Button data-testid="admin-projects-retry"` "Thử lại". Lỗi làm mới nền khi đã có dữ liệu: giữ bảng, không báo (như màn Thành viên).
+- **Trống** (`data-state="empty"`, `projects = []`): `p.t-meta` muted `data-testid="admin-projects-empty"`: "Chưa có board nào đang theo dõi. Thêm board bằng nút Thêm project ở Backlog của Issue Translator."
+- **Đã gỡ** (sau khi gỡ thành công ở trang này): `p.t-meta role="status"` muted `data-testid="admin-projects-removed"`, ngay dưới câu dẫn: "Đã gỡ board {name}: xoá {purgedIssues} issue, giữ {keptIssues} issue còn trên board khác." Mất khi mở hộp gỡ khác hoặc rời trang.
+- **Bảng** (`data-state="ok"`): `table data-testid="admin-projects-table"`, `caption.sr-only` "Board đang theo dõi"; `table-layout: fixed`, kẻ hàng `--border-subtle`, đầu bảng `--border` (như `MembersPage.module.css`).
+
+| Cột (`th scope="col" .t-label`, `--ink-muted`) | Rộng | Nội dung |
+|---|---|---|
+| "Board" | còn lại | dòng 1: tên `t-body-strong` (`projectName`: title, rỗng thì `owner/number`) + chip "Mới" khi có; dòng 2 `t-meta` muted: "{owner}/{number} · Cấu hình" (`source = config`) hoặc "{owner}/{number} · Thêm trong app" (`source = app`) |
+| "Thêm bởi" | 176px | `td data-testid="admin-project-added-by"`: mục `activity` loại `added` (120a chỉ có một): dòng 1 `t-ui` tên đăng nhập (`username = null` → "Tài khoản không còn"); dòng 2 `<time dateTime={at} title={formatDateTime(at)} className="t-meta">` muted, chữ `formatTime(at, now)` (giờ người xem). `activity = []` (board `config`, hàng thêm trước 0036): "—" `aria-hidden` + `span.sr-only` "Không ghi người thêm" |
+| "Member được xem" | 128px | `td data-testid="admin-project-members" data-count={memberCount}`: số `t-ui` (0 hiện "0") |
+| `span.sr-only` "Thao tác" | 120px | board `app`: `Button variant="secondary" data-testid="admin-project-remove" aria-label="Gỡ board {name}"` chữ "Gỡ board"; board `config`: `p.t-meta` muted `data-testid="admin-project-config-note"` "Gỡ trong config.json" (không nút) |
+
+  - Hàng: `tr data-testid="admin-project-row" data-seq={seq} data-source="config|app"`, theo `seq` tăng dần; hover nền `--surface-1`.
+  - Chip "Mới": `span.t-label data-testid="admin-project-new"`, chữ "Mới", dáng chip của màn Thành viên (`--ai` trên `--ai-soft`, `--radius-pill`, padding ngang `--space-2`), cạnh tên (cùng dòng, `gap: --space-2`, xuống dòng được). Hàng có chip khi một mục `activity` có `isNew` **trong lần xem này** (UI-4).
+  - Hộp xác nhận (UI-3) đặt trong ô Thao tác của hàng (như `member-row`), để locator theo hàng dùng được.
+- **Hẹp ≤ 899px:** cùng DOM thành thẻ bằng CSS (mẫu `MemberRow.module.css`): ẩn `thead`, mỗi `tr` một thẻ (`--border`, `--radius-lg`, padding `--space-3`, cách nhau `--space-2`), ô Board ở trên, ô Thêm bởi và Member được xem thành lưới `128px minmax(0,1fr)` có nhãn `t-label` muted (nhãn là chữ của cột, `display: none` ở bảng rộng), ô Thao tác cuối thẻ, căn trái. Rộng 900–1199px vẫn là bảng (cột Board còn ≥ 200px).
+- Tối: chỉ token.
+
+### UI-3. Hộp xác nhận gỡ board (`project-remove-confirm`, chung admin và member)
+`Dialog testId="project-remove-confirm" wide labelledBy=<h2> describedBy=<thân>` + `data-seq={seq}` + `data-state="loading|error|ready|denied|gone"` + `data-reason` (chỉ khi `denied`: `config_project|not_adder|shared_with_others`). Mở bằng `admin-project-remove` (admin) hoặc `backlog-remove-project` (member). Mỗi lần mở đọc mới `GET /api/projects/:seq/removal` (query tắt, `gcTime: 0`, tải khi mở, chỉ tin bản tải sau khi mở, như preview 096). `initialFocus` ở `project-remove-cancel`. Escape/Huỷ đóng (trừ khi đang gỡ); đóng thì cha trả focus về nút đã mở hộp.
+
+**Tiêu đề** `h2.t-title-section` (`{name}` = `projectName` của hàng hoặc board ở Backlog): `loading`/`error`/`ready`: "Gỡ board {name}?" · `denied`: "Không gỡ được board {name}" · `gone`: "Board không còn được theo dõi".
+
+**`loading`:** `p.t-meta role="status" aria-busy="true"` `data-testid="project-remove-loading"`: "Đang tính số issue sẽ xoá…". Chưa có `project-remove-submit`; chỉ nút "Huỷ".
+
+**`error`** (mạng, 5xx, 400, phản hồi lạ khi xem trước): `Notice variant="error" role="alert" flush testId="project-remove-load-error"` tiêu đề "Không tải được số liệu của board", thân "Kiểm tra app còn chạy rồi thử lại.", `actions`: `Button data-testid="project-remove-retry"` "Thử lại". Không có nút gỡ (không gỡ khi chưa thấy số liệu).
+
+**`ready`** (`removable: true`):
+- Thân `p.t-body`: admin: "App thôi theo dõi board và xoá dữ liệu của các issue chỉ có trên board này. Member được cấp board mất quyền xem; link mời có board này không cấp board này nữa." · member: "App thôi theo dõi board và xoá dữ liệu của các issue chỉ có trên board này."
+- `ul` (gạch đầu dòng, `t-body`, gap `--space-1`):
+  - `li data-testid="project-remove-purge" data-count={purge}`: `purge > 0`: "Xoá {purge} issue chỉ có trên board này, cùng bản dịch, trạng thái đã đọc, Quan tâm, Ghim; job dịch của các issue này bị huỷ." · `0`: "Không issue nào bị xoá."
+  - `li data-testid="project-remove-keep" data-count={keep}`: `keep > 0`: "Giữ {keep} issue còn trên board khác, chỉ bỏ khỏi board này." · `0`: "Không issue nào còn trên board khác."
+  - Chỉ admin, `li data-testid="project-remove-members" data-count={memberCount}`: `> 0`: "{memberCount} member mất quyền xem board này." · `0`: "Chưa member nào được cấp board này."
+  - `purge`, `keep` là độ dài hai mảng của xem trước (D-8).
+- `Notice variant="warning" role="note" flush testId="project-remove-irreversible"` tiêu đề "Không hoàn tác được", thân: "Dữ liệu đã xoá không lấy lại được. Thêm lại board sau này thì app lấy mốc như board mới: issue cũ không được báo hay tự dịch lại."
+- Nút: `Button variant="primary" data-testid="project-remove-submit"` "Gỡ board" / đang gửi "Đang gỡ…" (`disabled`, `aria-busy="true"`); `Button variant="secondary" data-testid="project-remove-cancel"` "Huỷ". Đang gửi: Huỷ `disabled`, hộp `busy`, Escape không đóng (`dismissible={false}`).
+
+**`denied`** (`removable: false`; không có `project-remove-submit`, nút `project-remove-cancel` chữ "Đóng"):
+
+| `data-reason` | Thân `p.t-body` |
+|---|---|
+| `shared_with_others` (member) | "Board này đã được cấp cho người khác hoặc có trong link mời còn hiệu lực, nên chỉ admin gỡ được. Nhờ admin gỡ nếu không cần board nữa." |
+| `not_adder` (member) | "Bạn không phải người thêm board này nên không gỡ được. Nhờ admin gỡ nếu không cần board nữa." |
+| `config_project`, admin | "Board này khai báo trong file cấu hình của app (config.json) nên không gỡ ở đây được. Bỏ board khỏi file thì app thôi theo dõi từ lần khởi động sau; dữ liệu đã tải không bị xoá." |
+| `config_project`, member | "Board này do admin khai báo trong cấu hình của app nên chỉ admin gỡ được." |
+
+(Admin không có nút gỡ ở board `config`, member không có nút ở board không do mình thêm, nên ba hàng cuối chỉ gặp khi dữ liệu đổi giữa chừng. Admin không bao giờ nhận `not_adder`/`shared_with_others`, D-1.)
+
+**`gone`** (xem trước trả 404 `project_not_found`): thân `p.t-body` "Board này không còn trong danh sách đang theo dõi, có thể vừa được gỡ ở nơi khác."; nút "Đóng". Đóng thì làm mới danh sách (admin) hoặc Backlog (member, Backlog hiện `backlog-project-not-found`).
+
+**Lỗi khi gỡ** (`DELETE /api/projects/:seq` không 200): `p.t-meta role="alert"` `data-testid="project-remove-error" data-error-code=<mã>`, chữ `--status-failed`, ngay trên hàng nút; hộp giữ `data-state="ready"`.
+
+| `data-error-code` | Câu | Sau lỗi |
+|---|---|---|
+| `shared_with_others` | "Không gỡ được: board vừa được cấp cho người khác hoặc thêm vào link mời còn hiệu lực. Nhờ admin gỡ." | bỏ nút gỡ, Huỷ thành "Đóng" |
+| `not_adder` | "Không gỡ được: bạn không phải người thêm board này. Nhờ admin gỡ nếu không cần board nữa." | như trên |
+| `config_project` | admin: "Không gỡ được: board này khai báo trong config.json, chỉ gỡ được bằng cách bỏ khỏi file." · member: "Không gỡ được: board này do admin khai báo trong cấu hình của app." | như trên |
+| `project_not_found` | "Board không còn trong danh sách đang theo dõi, có thể vừa được gỡ ở nơi khác." | như trên; đóng thì làm mới như `gone` |
+| `unknown` (mạng, 5xx, `invalid_input`, phản hồi lạ) | "Không gỡ được board, hãy thử lại." | giữ nút gỡ (bấm lại; lần trước đã gỡ thì lần sau nhận `project_not_found`) |
+
+401/403 để `session-expiry` lo như mọi trang.
+
+**Thành công (200):**
+- Admin: đóng hộp, `invalidateQueries` khoá danh sách và các khoá translator bị ảnh hưởng (hoặc chờ tín hiệu đẩy), hàng biến mất; hiện `admin-projects-removed` (UI-2); focus vào `h2` của khối.
+- Member: đóng hộp, điều hướng `/` (`Link`/`navigate` có kiểu, search rỗng); project đang xem rơi về mặc định, hết board thì thấy `translator-no-board`. Không thêm câu báo (GATE 2 điểm 9).
+
+### UI-4. Mốc đã xem và đánh dấu "Mới"
+- Khi query danh sách ở trang `/admin/projects` trả `ok`: nếu `newCount > 0` và `asOf` khác giá trị đã gửi trong lần xem này, web gửi `PUT /api/projects/manage/seen { upTo: asOf }` (`nextSeenUpTo`). Không gửi khi `newCount = 0` (tránh vòng: `PUT` → tín hiệu `translator.projects` → tải lại → `PUT`). Thành công: `invalidateQueries` khoá danh sách (huy hiệu mất). Lỗi: im lặng, không câu báo (huy hiệu còn, lần mở sau gửi lại).
+- Chip "Mới" giữ suốt lần xem: trang giữ tập `seq` đã thấy `isNew` trong lần xem này (`markNewSeqs`, cộng dồn qua các lần tải), mất khi rời trang hoặc tải lại. Board mới do người khác thêm trong lúc đang xem trang cũng được đánh dấu rồi lưu mốc như trên.
+- Chỉ trang `/admin/projects` gửi `PUT`; huy hiệu ở trang khác không gửi.
+
+### UI-5. Huy hiệu số board mới trên mục "Project"
+- `nav-admin-projects` thêm `useBadge` đọc cùng query `["admin","projects","manage"]` (bật cho admin, chỉ admin thấy khu Quản trị nên member không mount, không gọi route `adminOnly`). Hàm thuần `projectsNewBadge(data)`: chưa tải, lỗi, `newCount = 0` → `null`; `n > 0` → `{ count: n, tone: "info", testId: "admin-projects-new-badge", description: "{n} board mới do người khác thêm" }`.
+- **Testid không bắt đầu bằng `nav-admin-`** (e2e 068 AC-1). Câu `sr-only` id tự sinh `admin-projects-new-badge-desc` (không phải testid).
+- **Tông mới `info`** (thay đổi nhỏ ở shell): `NavBadge.tone` thêm `"info"`; `Sidebar` vẽ `span.badge.badgeInfo.t-meta data-testid={testId} aria-hidden="true"` chỉ có số, không icon; CSS `.badgeInfo { background: var(--ai-soft); color: var(--ai); }` (cặp chữ/nền đã dùng ở chip "liên quan tới tôi"). Tông cảnh báo đỏ có `IconWarn` không hợp "có mục mới" (GATE 2 điểm 2). Cập nhật dòng `NavBadge` trong `apps/app/web/CLAUDE.md`.
+- Nhãn mục vẫn "Project" (e2e 118 AC-5 `toHaveText(/Project/)` khớp cả khi có số).
+
+### UI-6. Nút "Gỡ board" ở đầu Backlog (member là người thêm)
+- Điều kiện `canRemoveFromBacklog`: `!useIsAdmin() && project.addedByMe` → có; admin → không (kể cả board admin tự thêm); member không phải người thêm → không. Không phụ thuộc người xem khác (hộp giải thích khi bị từ chối, AC-6).
+- Vị trí: header Backlog (`styles.head`), một nhóm `div` hành động bên phải (flex, `gap: var(--space-2)`, `flex-wrap`) chứa `backlog-add-project` (khi có, không đổi) rồi nút mới. Header không render ở not-found/loading/error/`translator-no-board` nên nút cũng không. Có cả khi board chưa quét (`backlog-not-scanned`).
+- Nút: `Button variant="ghost" data-testid="backlog-remove-project"` `IconX` + "Gỡ board". Bấm mở `project-remove-confirm` (UI-3, biến thể member) đặt trong header.
+- Copy member không có số member, link mời, `config.json`.
+
+### data-testid
+- Mới: `admin-projects-list` (`data-state`), `admin-projects-loading`, `admin-projects-load-error`, `admin-projects-retry`, `admin-projects-empty`, `admin-projects-removed`, `admin-projects-table`, `admin-project-row` (`data-seq`, `data-source`), `admin-project-new`, `admin-project-added-by`, `admin-project-members` (`data-count`), `admin-project-remove`, `admin-project-config-note`, `project-remove-confirm` (`data-state`, `data-reason`, `data-seq`), `project-remove-loading`, `project-remove-load-error`, `project-remove-retry`, `project-remove-purge` (`data-count`), `project-remove-keep` (`data-count`), `project-remove-members` (`data-count`), `project-remove-irreversible`, `project-remove-submit`, `project-remove-cancel`, `project-remove-error` (`data-error-code`), `admin-projects-new-badge`, `backlog-remove-project`.
+- Dùng lại không đổi: `admin-projects-page`, `nav-admin-projects`, mọi testid `member-owners*` (118), `backlog-add-project`, `backlog-project-title`, `backlog-project-not-found`, `backlog-not-scanned`, `translator-no-board`.
+
+### Cần duyệt ở GATE 2
+1. **Câu dẫn `/admin/projects` (Câu hỏi 13, chờ user):** mặc định đổi sang câu mới ở UI-1 và re-lock **`e2e/specs/118-member-add-board.spec.ts:78`** (hằng `ADMIN_PROJECTS_LEAD`, khẳng định ở `:477` `toContainText`); chỉ đổi giá trị hằng. User không duyệt → giữ đúng câu cũ (UI-1), không re-lock, mọi phần khác của UI không đổi.
+2. **Tông huy hiệu `info`** (thêm vào `NavBadge` + một class CSS ở `Sidebar`): mặc định thêm (số trên `--ai-soft`, không icon). Phương án không sửa shell: tông cảnh báo hiện có (nền đỏ nhạt + `IconWarn`), đọc như lỗi.
+3. **Khi nào gửi mốc đã xem:** mặc định chỉ khi `newCount > 0` và `asOf` chưa gửi trong lần xem (UI-4), để `PUT` (route `write`, D-8 phát `translator.projects`) không tạo vòng tải lại. Lưu ý: mỗi lần `PUT` làm mọi tab đang mở có translator tải lại viewing-project/backlog/inbox một lần (chủ đề rộng); chấp nhận được vì chỉ xảy ra khi admin mở trang lúc có mục mới. Phương án: `PUT …/seen` không phát chủ đề, web tự invalidate (tab admin khác thấy huy hiệu tới lần tải kế tiếp).
+4. **Nút xác nhận gỡ dùng `primary`**: `Button` chưa có biến thể nguy hiểm; theo tiền lệ `DeleteKeyConfirm`, `LockConfirm` (focus mặc định ở Huỷ, Notice "Không hoàn tác được"). Phương án: thêm biến thể `danger` cho `Button` (primitive mới, cần token chữ trên nền `--status-failed`).
+5. **Không có nút gỡ khi xem trước đang tải hoặc lỗi** (chỉ gỡ khi đã thấy số liệu); lỗi `409`/`404` khi gỡ thì bỏ nút gỡ, `unknown` thì giữ.
+6. **Gộp cột "Nguồn" vào dòng meta của cột Board** ("fake/1 · Cấu hình") để bảng vừa 900–1199px; board `config` có ghi chú ngắn "Gỡ trong config.json" ở ô Thao tác, câu đầy đủ ở câu dẫn khối. Thẻ ở ≤ 899px.
+7. **Thứ tự khối:** danh sách board trên, `member-owners` dưới (D-10).
+8. **Ngoài D-10 (giữ hoặc bỏ từng mục):** `data-state="empty"` + `admin-projects-empty`; `admin-projects-loading`, `-load-error`, `-retry`, `-table`; câu `admin-projects-removed` sau khi gỡ; `admin-project-added-by`, `admin-project-members` (`data-count`), `admin-project-config-note`, `data-source` trên hàng; `data-state`/`data-seq` trên hộp và `project-remove-loading`, `-load-error`, `-retry`, `-purge`, `-keep`, `-members` (`data-count`, giúp e2e AC-3 không phụ thuộc câu), `-irreversible`, `-cancel`; thời điểm có `title` ngày giờ đầy đủ; "Tài khoản không còn" khi `username = null`.
+9. **Member gỡ xong không có câu báo** ở `/` (chỉ điều hướng). Phương án: truyền trạng thái qua router để Inbox hiện một dòng `role="status"` (thêm việc ở Inbox).
+
+**e2e đã khoá:** chỉ `e2e/specs/118-member-add-board.spec.ts:78` (dùng ở `:477`) đỏ, và chỉ khi chọn câu dẫn mới (điểm 1). Đã rà, không đỏ: `068-ai-settings-page.spec.ts:124–125` (mảng `[data-testid^="nav-admin-"]`: huy hiệu `admin-projects-new-badge`, id câu sr-only không phải testid); 118 AC-5 (`:469–534`: `nav-admin-projects` `toHaveText(/Project/)`, `member-owners` và nhãn, heading tìm trong khối; bảng mới không có ô nhập hay heading trùng); 031 AC-13 (`:210–228`, member chỉ được cấp không có `addedByMe`), 117 (`:361`, `:371` chỉ `backlog-add-project`); 013b, 023, 048 (admin không có nút gỡ ở Backlog, header giữ `backlog-project-title`, `backlog-add-project`); 052 AC-1 (`:198–200`, regex không gồm `/api/projects`; huy hiệu không poll), 052 AC-6 (`:328–331`, member không mount huy hiệu); 031 AC-10, AC-15, 061 AC-7 (member không gọi route mới khi chưa bấm); 027 AC-22, 112 AC-10 (Tab ở Inbox, không đổi); 058 `:48`, 062 (không khẳng định nội dung sidebar khác).
+
+Không tự kiểm được: (a) render thật (sáng/tối, hẹp) của bảng/thẻ, chip "Mới", huy hiệu `info` trong sidebar ngang < 900px; (b) số lần tải lại do chủ đề `translator.projects` sau `PUT …/seen` (điểm 3), implementer kiểm bằng e2e AC-2 và đếm request trong một lần chạy tay; (c) thời gian `DELETE` với board lớn (bảng kiểm Windows 1): hộp ở trạng thái "Đang gỡ…" suốt lúc chờ.
 
 ## Ngoài phạm vi
 - "Tự cấp" (119): cột chỉ hiện "Thêm bởi"; read model đã dạng `activity` để 119 thêm loại mục. Cờ board hạn chế (119). Sửa quy tắc đóng (120b). Chuông báo admin (Để sau).
@@ -314,3 +432,4 @@ Mục 9 của epic **không có dòng 120a**. Đã rà:
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 16 AC (7 e2e mới, 1 khoá bằng e2e đã có, 8 unit/integration), Cần UI có (đề xuất đặc tả chữ, không canvas, Câu 14). ADR-0056 Proposed (gỡ = `removed_at` + xoá dữ liệu issue chỉ thuộc board, event `ProjectRemoved` → Translation/Notification/Identity cùng transaction, thu hồi quyền + bỏ board khỏi quyền mẫu link mời, port `ProjectAudience`, `PollCycle` bỏ qua board đã gỡ, màn project + mốc đã xem migration 0037, `DELETE /api/projects/:seq` `scoped`); draft UL, `tracking.md`, `identity-access.md`, `context-map.md`. Cỡ M+ (cận L), ba lượt implementer, đề xuất giữ một story (Câu 1). Re-lock: `e2e/specs/118-member-add-board.spec.ts:78` (ngoài mục 9; mục 9 không có dòng 120a), cần user (Câu 13); 068 AC-1 tránh được bằng testid huy hiệu `admin-projects-new-badge`. 15 câu hỏi mở; Câu 4, 5, 6, 8 chạm diễn giải quyết định epic (QĐ 4, mục 12 câu 6, mục 13 câu 3). Rủi ro: gỡ không hoàn tác (mất bản dịch đã trả tiền); transaction lớn; đua với poll; link mời bị sửa ngoài ý admin |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (uỷ quyền) câu 1–12, 14, 15 theo mặc định analyst (một story cỡ M+, 3 lượt implementer; gỡ = đánh dấu bỏ hàng project + xoá dữ liệu issue chỉ thuộc board; board nguồn config không gỡ từ UI; "còn ai khác được xem" tính cả member bị khoá và link mời còn hiệu lực; gỡ thì bỏ board khỏi quyền mẫu của link mời; huy hiệu ở mục nav Project, testid `admin-projects-new-badge` để 068 không đỏ; member gỡ trên Backlog; hộp xác nhận có số liệu; design bằng chữ). Câu 4–6 trả lời mục 12 câu 6 của epic, câu 8 diễn giải mục 13 câu 3; không câu nào đổi quyết định epic. Câu 13 (re-lock `e2e/specs/118-member-add-board.spec.ts:78`, ngoài mục 9): **chờ user**; trong lúc chờ giữ nguyên câu dẫn cũ. Spec approved. |
+| 2 Design | 2026-12-16 | designer: đặc tả bằng chữ, không canvas (UI-1…UI-6): trang `/admin/projects` thêm khối "Board đang theo dõi" trên khối owner (bảng, thẻ ở ≤ 899px; cột Board/Thêm bởi/Member được xem/Thao tác; chip "Mới"); hộp `project-remove-confirm` chung admin/member (5 trạng thái, số liệu xem trước, lỗi theo từng mã); mốc đã xem chỉ gửi khi có mục mới; huy hiệu `admin-projects-new-badge` tông `info` mới (số, không icon); nút `backlog-remove-project` cho member là người thêm. Câu dẫn: đề xuất câu mới (re-lock `e2e/specs/118-member-add-board.spec.ts:78`), user không duyệt thì giữ câu cũ. 9 điểm GATE 2; e2e đã khoá đụng: chỉ 118:78 (khi chọn câu mới), 068:124–125 tránh được |
