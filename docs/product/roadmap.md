@@ -249,7 +249,7 @@ Chi tiết, quyết định, rủi ro đã chấp nhận, ADR, e2e có thể re-
 | 117 ✅ | Member mở issue bằng URL / Tải nội dung, chỉ board được xem | Tracking | có | S | 116, 023 |
 | ~~118s~~ | (user bỏ 2026-12-16) Spike (user chạy tay trên Windows): `gh` của admin kiểm được quyền đọc của một login khác trên repo / Projects v2 không; thất bại → lùi về danh sách org do admin cho phép | Tracking (CLI) | – | S | 104 |
 | 118 ✅ | Member thêm board mới bằng wizard 013b (bỏ bước kiểm môi trường), **chỉ khi owner của board nằm trong danh sách admin cho phép** (user bỏ 118s, 2026-12-16; ADR-0055), ghi "thêm bởi", người thêm + admin xem | Tracking + Identity & Access | có | M | 117, 118s, 013b, 033 |
-| 120a | Màn project của admin (cột "Thêm bởi / Tự cấp", huy hiệu trên mục Quản trị) + gỡ board (admin luôn; member khi không còn ai khác ngoài admin xem; gộp 016) | Tracking | có | M | 118 |
+| 120a ✅ | Màn project của admin (cột "Thêm bởi / Tự cấp", huy hiệu trên mục Quản trị) + gỡ board (admin luôn; member khi không còn ai khác ngoài admin xem; gộp 016) | Tracking | có | M | 118 |
 | 119 | Dán URL board đã theo dõi: tự cấp quyền xem **chỉ khi member có quyền trên GHES** + báo admin trên màn project; cờ "board hạn chế" do admin đặt | Tracking + Identity & Access | có | S–M | 120a, 118 |
 | 120b | Người thêm / admin sửa quy tắc đóng (field Status, giá trị đóng); cắt được | Tracking | có | S–M | 120a |
 | 053 | (xem dòng 053 ở mục sub-issue) Spike sub-issue GHES, user chạy tay. **Lệnh đã có, chờ user chạy** trên Windows (`github-check --sub-issues` / `--sub-issue-probe`, spec `docs/features/053-sub-issue-spike/spec.md`; cách chạy và chỗ ghi kết quả `docs/spikes/sub-issues.md`); xong khi có kết quả thật và chọn được nguồn + chỗ đọc cho 054a | Tracking (CLI) | – | S | – |

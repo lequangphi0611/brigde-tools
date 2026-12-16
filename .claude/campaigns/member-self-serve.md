@@ -16,15 +16,15 @@
 | 6 | 117 member mở issue bằng URL | /feature | ✅ | aa321f6 |
 | 7 | 118s spike quyền GHES của member | tay (user, Windows) | bỏ (user 13:29Z: dùng danh sách org admin cho phép) | |
 | 8 | 118 member thêm board | /feature | ✅ | a4ac7dc |
-| 9 | 120a màn project + gỡ board | /feature | đang làm | |
-| 10 | 119 tự cấp (có quyền GHES) + board hạn chế | /feature | chờ | |
+| 9 | 120a màn project + gỡ board | /feature | ✅ | 73307dc |
+| 10 | 119 tự cấp (danh sách owner cho phép) + board hạn chế | /feature | đang làm | |
 | 11 | 120b sửa quy tắc đóng | /feature | chờ | |
-| 12 | 053 spike sub-issue | tay (user, Windows) | viết lệnh sau 120a, user chạy ở công ty (15:53Z) | |
+| 12 | 053 spike sub-issue | tay (user, Windows) | lệnh xong (4d8f625), chờ user chạy ở công ty | |
 | 13 | 054a quan hệ cha/con | /feature | chờ kết quả 053 (user 15:43Z giữ sub/parent issue; 15:53Z chọn "Mình chạy thử trước") | |
 | 14 | 054b panel cha ↔ con | /feature | chờ (user 15:43Z) | |
 
 ## Hẹn kế
-Đang chạy (resume 2026-12-16 13:30Z sau khi user bỏ 118s và 053), khoảng chờ 0. Sau 120a: viết lệnh spike 053 cho user chạy. Sau 120b: 054a → 054b khi có kết quả 053.
+Đang chạy (resume 2026-12-16 13:30Z sau khi user bỏ 118s và 053), khoảng chờ 0. Lệnh 053 đã gửi user. Sau 120b: 054a → 054b khi có kết quả 053.
 
 ## Cần user trước khi chạy
 - (đã trả lời mục 13 của epic, 2026-12-16)
@@ -45,11 +45,12 @@
 - 118: user duyệt "Cho sửa dòng 068" (13:47Z) re-lock 068:125 (thêm `nav-admin-projects`).
 - 118 GATE 1: chốt câu 1–12 theo mặc định analyst (danh sách owner cho phép ở trang mới `/admin/projects`, rỗng = member không thêm được board; ADR-0055). Rủi ro: admin lưu màn Thành viên mở từ trước có thể xoá quyền member vừa tự được cấp; theo dõi lại board đã bỏ làm sống quyền cũ của người khác.
 - 120a GATE 1: chốt câu 1–12, 14, 15 theo mặc định analyst (ADR-0056: gỡ board xoá vĩnh viễn bản dịch, job, toast, quyền của issue chỉ thuộc board đó, không hoàn tác; gỡ sửa quyền mẫu của mọi link mời chứa board mà không hỏi admin; board config không gỡ từ UI; "còn ai khác được xem" tính cả member bị khoá và link mời). Câu 13: user duyệt "Cho sửa" (15:18Z) re-lock 118:78 (câu dẫn trang `/admin/projects`). GATE 2: nhận mặc định designer (huy hiệu tông `info` mới, nút gỡ dùng `primary` vì chưa có biến thể nguy hiểm).
+- 120a đóng: gỡ board không hoàn tác (mất bản dịch, job, toast, quyền của issue chỉ thuộc board); thêm lại board = board chưa quét, không dịch lại issue cũ; một transaction lớn khi gỡ board nhiều issue (đo ở bảng kiểm Windows); nit để lại: kết nối đẩy của member vừa mất board chỉ kiểm lại ở nhịp giữ kết nối.
 - 118 đóng: member dùng `gh` của máy admin ở bước Kiểm tra (không trần); board member thêm chỉ người thêm + admin xem; nit để lại: hai route danh sách owner không đặt trần cỡ body.
 - 117 đóng: member dùng `gh` của máy admin khi mở URL (không trần số lần gọi); nội dung member tải dịch bằng key app; nit để lại: test `scopedRoute` đọc mã nguồn bằng regex, điều kiện ẩn ô URL tính inline.
 - 116 đóng: tự chốt luật khi cài (ADR-0054): job lỗi key gộp vào job chờ thì bỏ người yêu cầu; đổi/bỏ người yêu cầu thì xoá nguồn key; Tình trạng không tính lỗi key riêng của member. Hạn chế: khối "Lần gọi model cuối" không tách key app/key riêng; log FAIL lỗi key in `attempt=1` dù DB giữ 0. Cần kiểm tay: LiteLLM ghi chi tiêu đúng virtual key (spec 116 bảng kiểm).
 
 ## Việc user phải làm tay
-- 053, 118s: chạy spike trên Windows, gõ lại các dòng mã/số (118s chặn 118; 053 chặn 054a).
+- 053: chạy `github-check --sub-issues` và `--sub-issue-probe` trên Windows (`docs/spikes/sub-issues.md`), gửi lại các dòng SUBISSUES/SUBPROBE (chặn 054a). 118s đã bỏ.
 - Bảng kiểm Windows của từng story (nếu có).
 - 121: sau deploy kiểm mục "Cần kiểm chứng" của spec (LiteLLM trả `usage`? model nhận 32768? CLI có `usage.output_tokens`? 900 s đủ?) qua dòng `outTokens=`.
