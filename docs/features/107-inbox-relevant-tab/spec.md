@@ -312,6 +312,54 @@ Canvas: https://claude.ai/artifact/HA4d37PuEi7CCfgJdrpH3G (artboard: Main tab Li
 5. **E2E** (AC-5…AC-15) do e2e-writer viết và khoá; re-lock 105/106/109 chỉ sau khi user duyệt Câu hỏi 1.
 6. **Docs**: README translator (Inbox: tab), UL/`tracking.md` bỏ chữ "draft 107", ADR-0050 quyết định 6 + "Bổ sung (107)", ADR-0024 hệ quả, `docs/spikes/diagnose.md` phần AC-17, dòng 107 của roadmap.
 
+## Bổ sung 107b (user yêu cầu 2026-12-16)
+Product owner yêu cầu đổi hành vi sau khi 107 đã done: tìm mà tab Liên quan không có kết quả thì tự sang tab Tất cả. Chỉ đổi web; read model, route, DTO không đổi.
+
+**Quy tắc**
+1. Người dùng gõ tìm (ô tìm đổi `q`) khi đang ở tab "Liên quan tới tôi" và tab đó không có kết quả (0 dòng với lọc trạng thái và project hiện tại) → Inbox tự chuyển sang tab "Tất cả", giữ `q` và `state`, lịch sử `replace` (không thêm mục).
+2. Chỉ chuyển khi tab "Tất cả" có ít nhất một dòng với cùng `q`/`state`; cũng không có thì ở lại tab Liên quan với trạng thái không kết quả như cũ (`inbox-no-results`, 010).
+3. Tab đang chọn có kết quả → không chuyển.
+4. Chỉ lần đổi tìm mới kích. Bấm về tab "Liên quan tới tôi" (hay mở URL có tab đó) thì hiện trạng thái không kết quả, không chuyển lại. Đổi lọc trạng thái cũng không kích.
+5. Sau lần tự chuyển, một dòng trong danh sách, trên các dòng: "Không có kết quả trong Liên quan tới tôi, đang hiện tab Tất cả." (`data-testid="inbox-auto-switched"`, `role="status"`, `aria-live="polite"`). Mất khi người dùng đổi tab, tìm hoặc lọc trạng thái.
+6. Người chưa khớp (không có thanh tab) không bị ảnh hưởng. Panel issue đang mở (112): lần chuyển đi qua cùng đường `go`/`issuePanelNav` (`replace`).
+
+**Cách biết tab Tất cả có kết quả:** chỉ khi kết quả tab Liên quan của lần tìm đó rỗng và `q` khác rỗng, web tải `GET /api/issues?view=all` cùng `q`/`state` bằng **đúng query key của tab Tất cả** (`issueListQueryKey`, `fetchIssueList`, `polledQueryFn` dùng chung với `usePolledQuery`; luôn tải mới, không quyết định theo cache cũ), nên sau khi chuyển danh sách hiện ngay. Quyết định ở hàm thuần `autoSwitchStep` (`inbox-search.ts`: `idle` / `wait` / `stay` / `check-all` / `switch`), trạng thái chờ ở hook `use-view-auto-switch.ts`; quyết định xong (chuyển hay ở lại) thì bỏ lần chờ, nên không lặp.
+
+```gherkin
+Scenario: AC-18 Tìm không có kết quả ở tab Liên quan thì tự chuyển sang tab Tất cả (107b)
+  Given như AC-5; bấm "inbox-state-all" (mục lịch sử mới, tab Liên quan: I_A, I_C, I_D, I_G)
+  When tìm "課題"
+  Then ở lại tab Liên quan: issue-row là I_C, I_D, I_G; không có "inbox-auto-switched"; URL không có "view"
+  When tìm "存在しない課題"
+  Then ở lại tab Liên quan: "inbox-no-results" (data-reason "search"); không có "inbox-auto-switched"; URL không có "view"
+  When tìm "課題B"
+  Then tab "Tất cả" đang chọn; "inbox-auto-switched" có chữ "Không có kết quả trong Liên quan tới tôi, đang hiện tab Tất cả." (role status); URL có "view=all", "state=all", q "課題B"; issue-row chỉ I_B
+  When bấm tab "Liên quan tới tôi"
+  Then "inbox-no-results" (data-reason "search"), không chuyển lại; không có "inbox-auto-switched"; URL không có "view", vẫn q "課題B"
+  When Back
+  Then tab "Tất cả" với I_B (mục đã tự chuyển)
+  When Back
+  Then URL "/" không tham số, tab Liên quan, I_A, I_C, I_D (lần tự chuyển là replace: không có mục "tab Liên quan + 課題B rỗng")
+  When mở "/?q=課題B"
+  Then tab Liên quan, "inbox-no-results", không chuyển
+  When bấm "inbox-state-all"
+  Then vẫn tab Liên quan, "inbox-no-results"; URL có "state=all", không có "view"; không có "inbox-auto-switched"
+
+Scenario: AC-19 Quyết định tự chuyển (unit, hàm thuần autoSwitchStep)
+  Then không có lần đổi tìm đang chờ → idle
+  And dữ liệu đang hiện chưa phải kết quả của lần tìm (null/placeholder, q hoặc state khác) → wait
+  And tab Liên quan có dòng → stay; tab Liên quan rỗng, chưa biết tab Tất cả → check-all
+  And tab Tất cả có ≥ 1 dòng → switch; 0 dòng → stay
+  And chưa khớp (relevantTab false, view all) hoặc dữ liệu đã ở tab Tất cả → stay; từ khoá rỗng → stay
+```
+
+| AC | Khoá bằng | File |
+|---|---|---|
+| AC-18 | e2e | `e2e/specs/107-inbox-relevant-tab.spec.ts` |
+| AC-19 | unit (web) | `apps/app/web/src/tools/translator/features/inbox/inbox-search.test.ts` |
+
+**Re-lock AC-7 (user yêu cầu trực tiếp, 2026-12-16):** bước cuối của AC-7 (`tìm "課題B"` → `inbox-no-results` ở tab Liên quan, rồi bấm tab Tất cả thấy I_B) đổi thành: tìm "課題B" → tự chuyển sang tab Tất cả, có `inbox-auto-switched`, URL có `view=all` và q "課題B", issue-row chỉ I_B, ô tìm vẫn "課題B", không có `inbox-no-results`. Bỏ bước bấm tab Tất cả (đã ở Tất cả). Các bước khác của AC-7 và mọi test khác của 107 không đổi. Scenario AC-7 ở trên đọc theo ghi chú này. Orchestrator khoá lại.
+
 ## Workflow log
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
@@ -323,3 +371,5 @@ Canvas: https://claude.ai/artifact/HA4d37PuEi7CCfgJdrpH3G (artboard: Main tab Li
 | 5 Review | 2026-12-16 | APPROVE, không must-fix. Sửa docs: `tracking.md` đoạn 105 (Inbox lọc theo tab từ 107), UL dòng Inbox thêm `&view=`, `diagnose.md` câu mở bảng ghi bản 107 cho R17–R19. Bỏ qua nit: thêm project thứ hai vào test member AC-3, đổi cách kiểm router, lớp chữ của tab |
 | 6 Verify | 2026-12-16 | CI 0187059 xanh: 614 e2e passed, unit 6471 |
 | 7 Đóng | 2026-12-16 | Spec done, roadmap ✅, campaign ✅ |
+| 8 Bổ sung 107b | 2026-12-16 | User (product owner) yêu cầu: tìm không có kết quả ở tab Liên quan mà tab Tất cả có thì tự chuyển (`replace`), dòng `inbox-auto-switched`. Thêm mục "Bổ sung 107b", AC-18 (e2e), AC-19 (unit); đổi bước cuối 107 AC-7 theo yêu cầu (chờ orchestrator re-lock). Chỉ web, không đổi server |
+| 8b Implement 107b | 2026-12-16 | `autoSwitchStep` (thuần) + `useViewAutoSwitch` (hỏi tab Tất cả bằng đúng query key của tab đó khi tab Liên quan rỗng), `InboxPage` nối vào `go`; README translator, ADR-0050 "Bổ sung (107)" một câu. `pnpm typecheck`, `pnpm test` xanh; e2e chạy trên CI |
