@@ -237,6 +237,23 @@ Chi tiết, giả định, đường cắt, ADR: [epics/relevant-inbox.md](epics
 
 ---
 
+## Có gì mới sau mỗi lần deploy — epic release-notes (approved 2026-12-16)
+
+Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/release-notes.md). Nền tảng dùng chung mọi tool: mỗi story có Mục nháp (agent haiku soạn theo góc người dùng, không từ kỹ thuật); xong campaign / trước merge gom thành Đợt phát hành (owner quyết phát hành hay bỏ qua); người dùng thấy modal "Có gì mới" một lần, lọc theo quyền tool + đối tượng, tài khoản mới không thấy đợt cũ. Không đo sử dụng, không trang lịch sử. Thứ tự (GATE 3): 113 → 114 → 116 → 115 → 117 → dừng (deploy, chờ một story người dùng đi hết vòng: M1) → 118 → 119 → 120. Story người dùng tới PR trước khi 114 merge → orchestrator soạn nháp bù.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 113 | Định dạng Mục nháp và Đợt phát hành, schema dùng chung, unit test hợp lệ + từ cấm trong `pnpm verify`, ADR "Có gì mới" | `whats-new` + `scripts/` | – | S | – |
+| 114 | Agent soạn nháp (haiku, chỉ đọc AC + màn hình đổi) ở cuối `/feature`; mục "Có gì mới" trong template PR | tooling | – | S | 113 |
+| 115 | Gom Đợt phát hành gọi tay: ~2–4 điểm, sửa lỗi gom một dòng, cờ phát hành / bỏ qua | tooling | – | S | 113, 114 |
+| 116 | Server đọc + kiểm file đợt lúc khởi động (đợt lỗi: bỏ + log), lọc quyền tool / đối tượng / mốc tài khoản, dấu đã xem theo tài khoản, route `self`, harness | `whats-new` + `server` | – | M | 113 |
+| 117 | Modal "Có gì mới": hiện một lần, gộp mọi đợt chưa xem, đóng = đã xem | shell web (`app/`) | có | M | 116 |
+| 118 | Bước nháp trong `/bugfix`, bước gom khi kết thúc `/campaign` | tooling | – | S | 114, 115 |
+| 119 | `pnpm verify` đỏ khi story ✅ từ 113 trở đi thiếu Mục nháp hoặc "không có note" | `scripts/` | – | S | 113, 118 |
+| 120 | Tab mở từ trước deploy được gợi ý "Có bản mới — Tải lại" (không tự tải lại) | shell web + `server` | có | S–M | 117 |
+
+---
+
 ## Đường cắt nếu cần ra MVP sớm hơn
 
 | Có thể dời sau MVP | Lý do giữ được |
