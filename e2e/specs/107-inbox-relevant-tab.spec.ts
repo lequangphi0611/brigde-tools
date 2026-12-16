@@ -291,7 +291,7 @@ test("AC-7 Tìm trong tab Liên quan, đổi tab giữ từ khoá", async ({ pag
   await expectTab(page, "relevant");
   await expect.poll(() => rowIds(page), T10).toEqual(["I_C", "I_D"]);
   await searchInput(page).fill("12");
-  await expect(page).toHaveURL(/q=12/, T10);
+  await expect(page).toHaveURL(/q=(%22)?12(%22)?(&|$)/, T10);
   const numberMatch = page.locator('[data-testid="inbox-group"][data-kind="number_match"]');
   await expect(numberMatch).toHaveCount(1, T10);
   await expect

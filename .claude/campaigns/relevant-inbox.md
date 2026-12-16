@@ -40,6 +40,8 @@ Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, 
 - 107 GATE 2: thêm `tabpanel` `inbox-view-panel`, Home/End; `aria-selected` theo URL (đề xuất cũ: theo dữ liệu); tab gạch chân; canvas https://claude.ai/artifact/HA4d37PuEi7CCfgJdrpH3G
 - 112 GATE 3: khoá e2e 112 AC-1…14; re-lock 027 AC-1 (dòng `aria-modal`, user duyệt), AC-7 và AC-22 (trong quyền uỷ); tên test 027 AC-7/AC-22 đổi theo hành vi mới
 - 107 GATE 3: khoá e2e 107 AC-5…15; re-lock 12 test 105/106/109 bằng `/?view=all` (user duyệt)
+- 107: lock lại e2e của chính 107 AC-7 một dòng (`/q=12/` → `/q=(%22)?12(%22)?(&|$)/`, lỗi viết test giống 108 AC-7, không đổi hành vi)
+- 112 review: sửa thêm thanh trên dính ở cửa sổ < 900px khi panel phủ, banner chừa chỗ cho panel, giờ cập nhật chỉ ẩn khi panel mở
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm
 - 104: lấy mặc định 10 câu hỏi mở; khi đã khớp chuông hiện câu trung tính nêu login (chưa lọc), 105 mới đổi thành "Đang lọc theo `x`"; tra login bằng GraphQL theo mặc định 110 (chưa có kết quả GHES thật)
