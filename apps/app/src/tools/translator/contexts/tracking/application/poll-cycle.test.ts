@@ -18,6 +18,7 @@ import { RecordingEventBus } from "../../../../../shared/testing/recording-event
 import { SqliteTrackingRepository } from "../infrastructure/sqlite-tracking-repository.ts";
 import { trackedProjectId } from "../domain/issue.ts";
 import { PollCycle, type PollProjectConfig } from "./poll-cycle.ts";
+import { RemoveProject } from "./remove-project.ts";
 import type { PollReport, PollStats } from "./poll-report.ts";
 
 const D = "2026-11-20";
@@ -81,6 +82,7 @@ class Env {
 }
 const stats = (r: PollReport): PollStats => {
   if (r.status === "FAIL") throw new Error("FAIL: " + JSON.stringify(r.cause));
+  if (r.status === "SKIP") throw new Error("SKIP");
   return r.stats;
 };
 const types = (es: ReturnType<Env["take"]>) => es.map((e) => (e.type === "ContentChanged" ? `CC:${e.issueId}:${e.reason}:${e.contentIds.join(",")}` : e.type === "IssueDiscovered" ? `ID:${e.issueId}` : e.type));
@@ -764,5 +766,71 @@ describe("105 AC-7 tập assignee và IssueAssigneesChanged", () => {
     await env.run();
     expect(changes(env.take())).toEqual([]);
     expect(env.detailCalls).toEqual([]);
+  });
+});
+
+describe("120a AC-12 chu kỳ poll không ghi vào board vừa gỡ", () => {
+  const P = "org:acme/2";
+  function setupRemovable() {
+    env.project = { owner: "acme", ownerType: "org", number: 2, statusField: "Status", closedStatuses: [] };
+    env.repo.insertProject({ id: P, ...env.project, source: "app", addedBy: { userId: 7, at: t("08:00") } });
+    return new RemoveProject({
+      repository: env.repo,
+      audience: { audienceOf: () => new Map(), usernamesOf: () => new Map() },
+      unitOfWork: new SqliteUnitOfWork(env.db),
+      publisher: env.bus,
+      clock: env.clock,
+    });
+  }
+  /** `scanProject` chờ tới khi gọi `release()`. */
+  function holdScan() {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let entered!: () => void;
+    const started = new Promise<void>((r) => (entered = r));
+    const scan = env.github.scanProject.bind(env.github);
+    env.github.scanProject = async (p, o) => {
+      entered();
+      await gate;
+      return scan(p, o);
+    };
+    return { started, release };
+  }
+  const count = (table: string) => (env.db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+  it("board đã lấy mốc: gỡ trong lúc chờ scanProject → SKIP, không issue/project_issue/thẻ, không event, không markPolled", async () => {
+    const remove = setupRemovable();
+    env.clock.set("2026-11-20T12:00:00Z");
+    await baseline([{ issue: issue("A", "10:00") }]);
+    const before = env.repo.getProject(P)!;
+    env.board([{ issue: issue("A", "11:00", { comments: [cm("c1", "11:00")] }) }, { issue: issue("N", "11:00") }]);
+    const hold = holdScan();
+    const running = env.cycle().run();
+    await hold.started;
+    const seq = env.repo.getProject(P)!.seq;
+    expect(remove.run(seq, { userId: 7, scope: { kind: "only", projectIds: new Set([P]) } })).toMatchObject({ kind: "removed", purged: 1 });
+    env.take();
+    hold.release();
+    const report = await running;
+    expect(report).toEqual({ status: "SKIP", reason: "removed", ms: 0 });
+    expect(formatPollLine(report, seq)).toBe(`[poll] SKIP project=${seq} reason=removed`);
+    expect([count("issue"), count("project_issue"), count("issue_card"), count("content")]).toEqual([0, 0, 0, 0]);
+    expect(env.events()).toEqual([]);
+    expect(env.repo.getProject(P)).toMatchObject({ lastPolledAt: before.lastPolledAt, lastPoll: null, baselinedAt: null, title: before.title });
+  });
+
+  it("board chưa lấy mốc: gỡ trong lúc chờ → SKIP, không lấy mốc, không ghi gì", async () => {
+    const remove = setupRemovable();
+    env.board([{ issue: issue("A", "10:00") }]);
+    const hold = holdScan();
+    const running = env.cycle().run();
+    await hold.started;
+    expect(remove.run(env.repo.getProject(P)!.seq, { userId: 1, scope: { kind: "all" } })).toMatchObject({ kind: "removed" });
+    env.take();
+    hold.release();
+    expect(await running).toMatchObject({ status: "SKIP" });
+    expect([count("issue"), count("project_issue"), count("issue_card")]).toEqual([0, 0, 0]);
+    expect(env.repo.getProject(P)).toMatchObject({ baselinedAt: null, lastPolledAt: null, title: null });
+    expect(env.events()).toEqual([]);
   });
 });

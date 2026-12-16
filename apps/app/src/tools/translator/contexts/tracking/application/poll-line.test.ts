@@ -54,3 +54,9 @@ describe("022 AC-5 formatPollIdleLine", () => {
     expect(formatPollIdleLine()).toBe("[poll] IDLE no_project");
   });
 });
+
+describe("120a AC-12/AC-15 [poll] SKIP", () => {
+  it("chu kỳ bỏ qua vì project đã gỡ: một dòng cố định, không ms", () => {
+    expect(formatPollLine({ status: "SKIP", reason: "removed", ms: 12 }, 2)).toBe("[poll] SKIP project=2 reason=removed");
+  });
+});

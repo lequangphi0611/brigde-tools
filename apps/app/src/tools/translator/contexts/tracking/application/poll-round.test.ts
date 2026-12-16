@@ -415,3 +415,22 @@ describe("013a review: kết quả không phụ thuộc thứ tự seq", () => {
     expect(env.repo.getIssue("Y")?.contentsLoaded).toBe(false);
   });
 });
+
+describe("120a AC-12 PollRound: chu kỳ bỏ qua không phải lỗi", () => {
+  it("project bị gỡ trong lúc chờ quét → SKIP, project khác vẫn chạy, gốc vòng theo project khác", async () => {
+    await baselined([[], []]);
+    env.board(2, [{ issue: issue("B", "10:00") }]);
+    const scan = env.github.scanProject.bind(env.github);
+    env.github.scanProject = async (p, o) => {
+      const result = await scan(p, o);
+      if (p.number === 2) env.repo.markProjectRemoved(pid(2), "2026-11-20T12:00:00.000Z");
+      return result;
+    };
+    const r = await env.run();
+    expect(statuses(r)).toEqual(["OK", "SKIP"]);
+    expect(r.projects[1]?.report).toEqual({ status: "SKIP", reason: "removed", ms: 0 });
+    expect(r.status).toBe("OK");
+    expect(env.take()).toEqual([]);
+    expect(env.repo.getIssue("B")).toBeUndefined();
+  });
+});

@@ -124,6 +124,9 @@ export class PollCycle {
     // Hàng project do `SyncConfiguredProjects` tạo; thiếu là lỗi lập trình (không tự chèn ở đây).
     const ensured = repository.getProject(projectId);
     if (!ensured) throw new Error(`project_not_found:${projectId}`);
+    // 120a (ADR-0056 QĐ 4): đọc lại sau mọi `await`: project vừa bị gỡ/bỏ thì không ghi gì (không issue, thẻ, mốc, `markPolled`, event).
+    // Pha ghi đồng bộ, một luồng, nên một lần đọc là đủ.
+    if (ensured.removedAt !== null) return { status: "SKIP", reason: "removed", ms: ms() };
     if (scan.title !== null && scan.title !== ensured.title) repository.setProjectTitle(projectId, scan.title);
     if (!baselined) {
       unitOfWork.run(() => {

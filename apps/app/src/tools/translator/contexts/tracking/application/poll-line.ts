@@ -7,6 +7,8 @@ import type { PollReport } from "./poll-report.ts";
  */
 export function formatPollLine(report: PollReport, seq?: number): string {
   const tag = seq === undefined ? "" : ` project=${seq}`;
+  // 120a (D-9): chu kỳ bỏ qua vì project đã gỡ/bỏ trong lúc chờ GitHub.
+  if (report.status === "SKIP") return `[poll] SKIP${tag} reason=${report.reason}`;
   if (report.status === "FAIL") {
     const { cause } = report;
     const parts = [`[poll] FAIL${tag}`];

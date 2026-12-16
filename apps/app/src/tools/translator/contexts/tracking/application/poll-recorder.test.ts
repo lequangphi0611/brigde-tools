@@ -30,7 +30,7 @@ function roundOf(...reports: PollReport[]): PollRoundReport {
   const head = reports.reduce((a, b) => (rank(b) > rank(a) ? b : a));
   return { ...head, projects };
 }
-const rank = (r: PollReport) => ({ OK: 0, BASELINE: 1, PARTIAL: 2, FAIL: 3 })[r.status];
+const rank = (r: PollReport) => ({ SKIP: -1, OK: 0, BASELINE: 1, PARTIAL: 2, FAIL: 3 })[r.status];
 
 function setup(opts: { failWrites?: boolean; failProjectWrite?: string } = {}) {
   const mem = memoryStore(opts.failWrites);
@@ -135,5 +135,26 @@ describe("PollRecorder (013a AC-8, nhiều project)", () => {
     const { state, recorder } = setup();
     await recorder(async () => ({ ...okReport, projects: [] })).run();
     expect(state.last).toBeNull();
+  });
+});
+
+describe("PollRecorder (120a AC-12, chu kỳ bỏ qua)", () => {
+  const skip: PollReport = { status: "SKIP", reason: "removed", ms: 0 };
+
+  it("project SKIP không có bản ghi theo project, không vào bản ghi gộp", async () => {
+    const { state, projectRecords, recorder } = setup();
+    await recorder(async () => roundOf(okReport, skip)).run();
+    expect(projectRecords.has("p2")).toBe(false);
+    expect(projectRecords.get("p1")?.status).toBe("OK");
+    expect(state.last).toEqual({ finishedAt: NOW, status: "OK" });
+    expect(state.success).toBe(NOW);
+  });
+
+  it("vòng chỉ có project SKIP: không ghi gì", async () => {
+    const { state, projectRecords, recorder } = setup();
+    await recorder(async () => roundOf(skip)).run();
+    expect(projectRecords.size).toBe(0);
+    expect(state.last).toBeNull();
+    expect(state.success).toBeNull();
   });
 });
