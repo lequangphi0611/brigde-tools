@@ -13,8 +13,8 @@
 | 3 | 114 key app làm key chung | /feature | ✅ | d5cc840 |
 | 4 | 115 phạm vi key chung | /feature | ✅ | 8c2b45e |
 | 5 | 116 member Dịch | /feature | ✅ | bbb94ae |
-| 6 | 117 member mở issue bằng URL | /feature | đang làm | |
-| 7 | 118s spike quyền GHES của member | tay (user, Windows) | chờ (cần user chạy spike) | |
+| 6 | 117 member mở issue bằng URL | /feature | ✅ | aa321f6 |
+| 7 | 118s spike quyền GHES của member | tay (user, Windows) | DỪNG: chờ user chạy spike | |
 | 8 | 118 member thêm board | /feature | chờ (sau 118s) | |
 | 9 | 120a màn project + gỡ board | /feature | chờ | |
 | 10 | 119 tự cấp (có quyền GHES) + board hạn chế | /feature | chờ | |
@@ -24,7 +24,7 @@
 | 14 | 054b panel cha ↔ con | /feature | chờ | |
 
 ## Hẹn kế
-Đang chạy (resume 2026-12-16 05:30Z), khoảng chờ 0.
+Dừng 2026-12-16 sau 117: chờ user chạy spike 118s (chặn 118, 120a, 119, 120b) và 053 (chặn 054a, 054b). Không còn mục nào chạy được.
 
 ## Cần user trước khi chạy
 - (đã trả lời mục 13 của epic, 2026-12-16)
@@ -42,6 +42,7 @@
 - 116 GATE 2: nhận thiết kế; KHÔNG thêm câu "báo admin" trên trang issue khi key chung lỗi lúc chạy (job chỉ hiện "thử lại lúc …"; ADR-0052 QĐ 6 nói người dùng thấy "báo admin" — muốn có cần read model mang nguồn key).
 - 116 câu 8: user duyệt "Cho sửa" (2026-12-16 10:18Z) re-lock 4 dòng e2e 115 (198, 206, 415, 713).
 - 117 GATE 1: chốt câu 1–6, 8–10 theo mặc định analyst (member gộp lỗi mở URL thành `issue_not_on_board` để không dò được issue/repo trên GHES; nội dung member tải dịch bằng key app; re-lock 031:118, 219, 223–224). Câu 7: user duyệt "Cho sửa dòng 103" (11:38Z) re-lock 103:218. GATE 2: nhận copy member (không lệnh gh/pnpm, "báo admin"), ẩn ô URL khi danh sách chưa tải xong.
+- 117 đóng: member dùng `gh` của máy admin khi mở URL (không trần số lần gọi); nội dung member tải dịch bằng key app; nit để lại: test `scopedRoute` đọc mã nguồn bằng regex, điều kiện ẩn ô URL tính inline.
 - 116 đóng: tự chốt luật khi cài (ADR-0054): job lỗi key gộp vào job chờ thì bỏ người yêu cầu; đổi/bỏ người yêu cầu thì xoá nguồn key; Tình trạng không tính lỗi key riêng của member. Hạn chế: khối "Lần gọi model cuối" không tách key app/key riêng; log FAIL lỗi key in `attempt=1` dù DB giữ 0. Cần kiểm tay: LiteLLM ghi chi tiêu đúng virtual key (spec 116 bảng kiểm).
 
 ## Việc user phải làm tay

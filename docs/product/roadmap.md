@@ -246,7 +246,7 @@ Chi tiết, quyết định, rủi ro đã chấp nhận, ADR, e2e có thể re-
 | 114 ✅ | Key app làm key chung: luật key riêng → key app cho mọi tính năng AI của member; ADR thay invariant 073; trang Tài khoản cho biết đang dùng key nào; worklog dùng luật mới | ai-secrets + Identity & Access | có | M | 073, 095 |
 | 115 ✅ | Admin thu hẹp phạm vi key chung theo tính năng (Cài đặt AI); mặc định mọi tính năng | ai-secrets (UI admin) | có | S | 114, 068 |
 | 116 ✅ | Member Dịch ngay / Dịch lại trên board được xem; job ghi người yêu cầu + nguồn key (gộp 076); lỗi key tách khỏi lỗi job (gộp 078); mức truy cập ghi mới có phạm vi board (ADR-0031) | Translation | có | M | 114, 011, 071, 031 |
-| 117 | Member mở issue bằng URL / Tải nội dung, chỉ board được xem | Tracking | có | S | 116, 023 |
+| 117 ✅ | Member mở issue bằng URL / Tải nội dung, chỉ board được xem | Tracking | có | S | 116, 023 |
 | 118s | Spike (user chạy tay trên Windows): `gh` của admin kiểm được quyền đọc của một login khác trên repo / Projects v2 không; thất bại → lùi về danh sách org do admin cho phép | Tracking (CLI) | – | S | 104 |
 | 118 | Member thêm board mới bằng wizard 013b (bỏ bước kiểm môi trường), **chỉ khi member có quyền đọc trên GHES** (theo 118s), ghi "thêm bởi", người thêm + admin xem | Tracking + Identity & Access | có | M | 117, 118s, 013b, 033 |
 | 120a | Màn project của admin (cột "Thêm bởi / Tự cấp", huy hiệu trên mục Quản trị) + gỡ board (admin luôn; member khi không còn ai khác ngoài admin xem; gộp 016) | Tracking | có | M | 118 |
