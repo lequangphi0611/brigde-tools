@@ -738,7 +738,7 @@ Kết quả: (chưa chạy)
 
 ## Kiểm liên quan tới tôi (105)
 
-Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105 (R17–R19: bản 107), admin và ít nhất một member đã "Đã khớp" GitHub login (mục "Kiểm GitHub login (104)"), một đồng nghiệp có quyền assign trên board. Spec: `docs/features/105-relevant-to-me-bell/spec.md`. Kết quả spike 110 (`docs/spikes/ghes-assignee-login.md`) nên có trước. Không dán login, host, tên người, title hay số issue thật vào kết quả; chỉ ghi có/không, số đếm và mã.
+Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105 (R17–R19: bản 107; R20–R23: bản 111), admin và ít nhất một member đã "Đã khớp" GitHub login (mục "Kiểm GitHub login (104)"), một đồng nghiệp có quyền assign trên board. Spec: `docs/features/105-relevant-to-me-bell/spec.md`. Kết quả spike 110 (`docs/spikes/ghes-assignee-login.md`) nên có trước. Không dán login, host, tên người, title hay số issue thật vào kết quả; chỉ ghi có/không, số đếm và mã.
 
 | Bước | Thao tác | Mong đợi |
 |---|---|---|
@@ -761,6 +761,10 @@ Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105 (
 | R17 (107) | `bridge-tools.cmd deploy` bản 107; admin đã khớp mở Inbox `/`; bấm tab "Tất cả"; member chưa khớp mở Inbox | Admin: mặc định tab "Liên quan tới tôi" chỉ có issue liên quan, URL `/` không tham số; tab "Tất cả" đủ board, URL có `view=all`; member chưa khớp không thấy thanh tab (spec `docs/features/107-inbox-relevant-tab/spec.md`, AC-17) |
 | R18 (107) | DevTools → Network: thời gian `GET /api/issues` ở tab Liên quan và ở tab Tất cả (lọc Mở), mỗi tab ba lần | Chỉ số ms của từng lần, không URL đầy đủ (có `q`), không response |
 | R19 (107) | Trong tuần dùng thật (cùng R7), mỗi ngày ghi số dòng tab Liên quan và tab Tất cả (lọc Mở) (A6) | Chỉ hai số mỗi ngày |
+| R20 (111) | `bridge-tools.cmd deploy` bản 111; admin đã khớp ghim 2 issue, member (qua LAN) ghim 1 issue khác; mỗi người xem cả hai tab Inbox | Log `[storage]` có migration lên 34; mỗi người chỉ thấy khối "Đã ghim" của mình, ở cả tab "Liên quan tới tôi" và "Tất cả"; dòng ghim không lặp ở dưới (spec `docs/features/111-inbox-pin/spec.md`, AC-17) |
+| R21 (111) | Có bản dịch mới trên một issue đã ghim mà trước đó không liên quan tới người ghim | Issue vào chuông của người ghim, mục ghi "Bạn đang quan tâm"; chuông người kia không đổi |
+| R22 (111) | Mở panel ở cửa sổ ≥ 1200px (panel cạnh danh sách) và thu cửa sổ hẹp | Title vẫn đọc được; nút ghim và nút "Đánh dấu đã đọc" không chồng nhau |
+| R23 (111) | DevTools → Network: thời gian `GET /api/issues` (lọc Mở, tab Tất cả) trên board thật trước và sau khi có ghim, mỗi lần ba lượt | Chỉ số ms của từng lượt, không URL đầy đủ, không response |
 
 Kết quả: (chưa chạy)
 
