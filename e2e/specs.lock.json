@@ -56,9 +56,10 @@
   "e2e/specs/104-my-github-login.spec.ts": "347e9aa01711f04e7c745f2bd77ee5d3a2262041e44c598676246877abcee28a",
   "e2e/specs/105-relevant-to-me-bell.spec.ts": "0cced6d7047b719b2d064ebfe32ae63f4de6bb5014d17e21495ae4f3e5f07fad",
   "e2e/specs/106-interest-toggle.spec.ts": "87f69719b018041847d1364fb6095eb80f38ba16f2797a6d2ed26e5ef1317464",
-  "e2e/specs/107-inbox-relevant-tab.spec.ts": "5e3d614312f82176c5a309b548db640737e1fc24313d05e265ae0d48b24698bc",
+  "e2e/specs/107-inbox-relevant-tab.spec.ts": "c5f59c34fc868c614508f7789ee7a5b7a79d4115d3b2be9d4190e2edc1cbd5ca",
   "e2e/specs/108-inbox-day-groups.spec.ts": "1c4a0836fc78cc16b749ba39af1c3cd68e2a20a3a16c4426649231441eb5dc6c",
   "e2e/specs/109-bell-item-reasons.spec.ts": "16b336480b482e55b3667932687b250c5d5982e11c467c081e9bb8d39953c41f",
+  "e2e/specs/111-inbox-pin.spec.ts": "1567c8a24b0c7ffda1f312c2adb0f1cbf09a76eb7956f13aa506013ea053c0f0",
   "e2e/specs/112-issue-panel-non-modal.spec.ts": "44346fbad7bdf6587fa45c7afc7b5df40a1cf9ea26c7eec919480ed7c01f6943",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
