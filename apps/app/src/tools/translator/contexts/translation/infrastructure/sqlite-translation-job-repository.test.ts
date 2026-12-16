@@ -4,7 +4,7 @@ import { loadMigrations } from "../../../../../shared/infrastructure/sqlite/migr
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import { clearAllTables } from "../../../../../shared/testing/clear-storage.ts";
 import type { ContentChange } from "../application/translation-job-repository.port.ts";
-import type { ContentTranslation } from "../domain/translation-job.ts";
+import type { ContentTranslation, TranslationRequester } from "../domain/translation-job.ts";
 import { SqliteTranslationJobRepository } from "./sqlite-translation-job-repository.ts";
 
 const T = (hm: string) => `2026-11-20T${hm}:00.000Z`;
@@ -12,6 +12,9 @@ const change = (issueId: string, contentIds: string[], reason: ContentChange["re
   projectId: "p", issueId, contentIds, reason, occurredAt: at,
 });
 const tr = (contentId: string, issueId = "A", text = "[vi]"): ContentTranslation => ({ contentId, issueId, sourceHash: "h", text, model: "fake", translatedAt: T("10:09") });
+
+const ADMIN: TranslationRequester = { userId: 1, keyRule: "app" };
+const MEM: TranslationRequester = { userId: 7, keyRule: "requester" };
 
 let db: Database;
 let repo: SqliteTranslationJobRepository;
@@ -343,7 +346,7 @@ describe("phương thức đọc cho read model (008)", () => {
 });
 
 describe("011 AC-13 requestTranslation", () => {
-  const req = (issueId: string, contentIds: string[], at = T("11:00")) => ({ projectId: "p", issueId, contentIds, occurredAt: at });
+  const req = (issueId: string, contentIds: string[], at = T("11:00")) => ({ projectId: "p", issueId, contentIds, occurredAt: at, requester: ADMIN });
   const run = (issueId: string) => db.raw.prepare("INSERT INTO job (project_id, issue_id, status, priority, attempts, created_at, updated_at) VALUES ('p',?,'running',1,1,'t','t')").run(issueId);
 
   it("tạo job queued priority 2 với mục requested", () => {
@@ -433,12 +436,12 @@ describe("006b huỷ, dịch lại, listQueue, recover job đang huỷ", () => {
   it("retryFailed: failed → queued, attempts 0, lastError null; không phải failed / không có thì báo", () => {
     repo.enqueue(change("A", ["title:A"], "new_issue"));
     const job = repo.claimNext(T("10:00"))!;
-    expect(repo.retryFailed(job.id, T("10:01"))).toBe("not_failed");
+    expect(repo.retryFailed(job.id, T("10:01"), ADMIN)).toBe("not_failed");
     repo.fail(job.id, "input_too_large", T("10:02"));
-    expect(repo.retryFailed(job.id, T("10:03"))).toBe("ok");
+    expect(repo.retryFailed(job.id, T("10:03"), ADMIN)).toBe("ok");
     expect(repo.get(job.id)).toMatchObject({ status: "queued", attempts: 0, lastError: null, nextAttemptAt: null, createdAt: T("10:00"), updatedAt: T("10:03") });
     expect(repo.get(job.id)?.items).toEqual([{ contentId: "title:A", reason: "new_issue" }]);
-    expect(repo.retryFailed(999, T("10:04"))).toBe("not_found");
+    expect(repo.retryFailed(999, T("10:04"), ADMIN)).toBe("not_found");
   });
 
   it("listQueue chia ba nhóm; waiting theo priority giảm dần, createdAt, id", () => {
@@ -454,5 +457,90 @@ describe("006b huỷ, dịch lại, listQueue, recover job đang huỷ", () => {
     expect(q.running.map((j) => j.id)).toEqual([r.id]);
     expect(q.failed.map((j) => j.issueId)).toEqual(["F"]);
     expect(q.waiting.map((j) => j.issueId)).toEqual(["M", "N", "E"]);
+  });
+});
+
+describe("116 AC-16 người yêu cầu + nguồn key (SQLite)", () => {
+  const req = (issueId: string, contentIds: string[], requester: TranslationRequester, at = T("11:00")) => ({ projectId: "p", issueId, contentIds, occurredAt: at, requester });
+  const row = (id: number) => db.raw.prepare("SELECT requester_user_id, requester_key_rule, last_key_source FROM job WHERE id = ?").get(id);
+
+  it("enqueue (poll) tạo job không người yêu cầu, chưa nguồn key", () => {
+    const job = repo.enqueue(change("A", ["title:A"], "new_issue"));
+    expect(job).toMatchObject({ requester: null, lastKeySource: null });
+    expect(row(job.id)).toEqual({ requester_user_id: null, requester_key_rule: null, last_key_source: null });
+  });
+
+  it("requestTranslation tạo job mang người bấm; ghi đè người cũ khi gộp; poll gộp vào giữ người yêu cầu", () => {
+    const job = repo.requestTranslation(req("A", ["x"], MEM));
+    expect(job.requester).toEqual(MEM);
+    expect(row(job.id)).toEqual({ requester_user_id: 7, requester_key_rule: "requester", last_key_source: null });
+    expect(repo.requestTranslation(req("A", ["y"], ADMIN)).requester).toEqual(ADMIN);
+    expect(repo.enqueue(change("A", ["comment:c1"], "new_comment")).requester).toEqual(ADMIN);
+    expect(repo.get(job.id)?.requester).toEqual(ADMIN);
+  });
+
+  it("AC-7 mục poll trong job queued + Dịch ngay của member: cùng job, người yêu cầu là member", () => {
+    const polled = repo.enqueue(change("A", ["comment:c9"], "new_comment"));
+    const job = repo.requestTranslation(req("A", ["title:A", "body:A"], MEM));
+    expect(job.id).toBe(polled.id);
+    expect(job.requester).toEqual(MEM);
+    expect(job.items.map((i) => i.contentId)).toEqual(["comment:c9", "title:A", "body:A"]);
+  });
+
+  it("issue có job running + Dịch ngay → job queued riêng mang người bấm; job running giữ người yêu cầu của nó", () => {
+    repo.requestTranslation(req("A", ["x"], ADMIN));
+    const running = repo.claimNext(T("11:01"))!;
+    const queued = repo.requestTranslation(req("A", ["y"], MEM, T("11:02")));
+    expect(queued.id).not.toBe(running.id);
+    expect(queued.requester).toEqual(MEM);
+    expect(repo.get(running.id)?.requester).toEqual(ADMIN);
+  });
+
+  it("recordKeySource ghi nguồn key lên job running; claimNext/reschedule/fail giữ; job không running thì ném", () => {
+    const job = repo.requestTranslation(req("A", ["x"], MEM));
+    expect(() => repo.recordKeySource(job.id, "user")).toThrow();
+    repo.claimNext(T("11:01"));
+    repo.recordKeySource(job.id, "user");
+    expect(repo.get(job.id)?.lastKeySource).toBe("user");
+    repo.reschedule(job.id, { attempts: 1, nextAttemptAt: T("11:05"), lastError: "timeout" }, T("11:02"));
+    expect(repo.get(job.id)).toMatchObject({ status: "queued", lastKeySource: "user", requester: MEM });
+    repo.claimNext(T("11:06"));
+    repo.recordKeySource(job.id, "app");
+    repo.fail(job.id, "bad_output", T("11:07"));
+    expect(repo.get(job.id)).toMatchObject({ status: "failed", lastKeySource: "app", requester: MEM });
+    expect(row(job.id)).toEqual({ requester_user_id: 7, requester_key_rule: "requester", last_key_source: "app" });
+  });
+
+  it("reschedule/fail gộp vào job queued cùng issue: người yêu cầu của job đích nếu có, không thì của job lỗi", () => {
+    repo.requestTranslation(req("A", ["x"], MEM));
+    const a = repo.claimNext(T("11:01"))!;
+    repo.enqueue(change("A", ["comment:c1"], "new_comment", T("11:02"))); // queued của poll, không người yêu cầu
+    repo.fail(a.id, "bad_output", T("11:03"));
+    expect(repo.list().map((j) => [j.status, j.requester])).toEqual([["queued", MEM]]);
+    repo.requestTranslation(req("B", ["x"], MEM));
+    const b = repo.claimNext(T("11:04"))!;
+    repo.requestTranslation(req("B", ["y"], ADMIN, T("11:05")));
+    repo.reschedule(b.id, { attempts: 1, nextAttemptAt: T("11:10"), lastError: "timeout" }, T("11:06"));
+    expect(repo.listJobsForIssue("B").map((j) => [j.status, j.requester])).toEqual([["queued", ADMIN]]);
+  });
+
+  it("retryFailed (Dịch lại ở Hàng đợi) ghi người bấm (admin, luật app)", () => {
+    repo.requestTranslation(req("A", ["x"], MEM));
+    const job = repo.claimNext(T("11:01"))!;
+    repo.fail(job.id, "bad_output", T("11:02"));
+    expect(repo.retryFailed(job.id, T("11:03"), ADMIN)).toBe("ok");
+    expect(repo.get(job.id)).toMatchObject({ status: "queued", requester: ADMIN });
+  });
+
+  it("recover giữ người yêu cầu và nguồn key (trả về queued hoặc failed internal)", () => {
+    repo.requestTranslation(req("A", ["x"], MEM));
+    const a = repo.claimNext(T("11:01"))!;
+    repo.recordKeySource(a.id, "user");
+    repo.requestTranslation(req("B", ["x"], MEM));
+    const b = repo.claimNext(T("11:01"))!;
+    db.raw.prepare("UPDATE job SET attempts = 3 WHERE id = ?").run(b.id);
+    expect(repo.recover(T("12:00"), 3)).toBe(2);
+    expect(repo.get(a.id)).toMatchObject({ status: "queued", requester: MEM, lastKeySource: "user" });
+    expect(repo.get(b.id)).toMatchObject({ status: "failed", lastError: "internal", requester: MEM });
   });
 });

@@ -19,3 +19,14 @@ export function currentUserId(c: Context): number {
   if (!user) throw new Error("currentUserId: request chưa qua cổng phiên");
   return user.userId;
 }
+
+/**
+ * (116, D-2; ADR-0054) Người yêu cầu job dịch của request: người dùng hiện tại + luật key cố định lúc bấm (admin → `app`: job của app,
+ * radio + key app; member → `requester`: luật key chung của người đó). Kiểu cấu trúc như `TranslationRequester` (server không ép tool
+ * import Identity). Chưa qua cổng phiên → ném.
+ */
+export function currentRequester(c: Context): { userId: number; keyRule: "app" | "requester" } {
+  const user = currentUserOf(c);
+  if (!user) throw new Error("currentRequester: request chưa qua cổng phiên");
+  return { userId: user.userId, keyRule: user.role === "admin" ? "app" : "requester" };
+}

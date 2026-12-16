@@ -1,5 +1,5 @@
 import type { ContentChangeReason } from "../../../shared/events/tracking-events.ts";
-import type { ContentTranslation, JobErrorCode, TranslationJob } from "../domain/translation-job.ts";
+import type { ContentTranslation, JobErrorCode, JobKeySource, TranslationJob, TranslationRequester } from "../domain/translation-job.ts";
 
 /** Thay đổi nội dung cần dịch (lấy từ `ContentChanged`). */
 export interface ContentChange {
@@ -10,12 +10,13 @@ export interface ContentChange {
   readonly occurredAt: string;
 }
 
-/** Yêu cầu Dịch ngay (011): các nội dung người dùng chọn của một issue. */
+/** Yêu cầu Dịch ngay (011): các nội dung người dùng chọn của một issue. (116) Kèm người bấm + luật key (ghi lên job). */
 export interface TranslationRequest {
   readonly projectId: string;
   readonly issueId: string;
   readonly contentIds: readonly string[];
   readonly occurredAt: string;
+  readonly requester: TranslationRequester;
 }
 
 export interface JobCounts {
@@ -50,7 +51,7 @@ export interface TranslationJobRepository {
   enqueue(change: ContentChange): TranslationJob;
   /**
    * Dịch ngay (011): ghi các mục `requested` vào job `queued` của issue (gộp), mở lại job `failed` (`attempts = 0`, mục cũ giữ,
-   * mục chọn ghi đè `requested`), hoặc tạo job mới. Không sửa job `running`. Priority tính lại (2).
+   * mục chọn ghi đè `requested`), hoặc tạo job mới. Không sửa job `running`. Priority tính lại (2). (116) Người yêu cầu = người bấm.
    */
   requestTranslation(request: TranslationRequest): TranslationJob;
   /**
@@ -82,8 +83,13 @@ export interface TranslationJobRepository {
    * chưa bị huỷ. Idempotent: gọi lại khi không còn gì thì trả 0/0.
    */
   cancelForIssue(issueId: string, now: string): CancelledJobs;
-  /** Dịch lại job lỗi (006b): `failed` → `queued`, `attempts = 0`, chạy ngay, `lastError = null`; mục và `createdAt` giữ nguyên. */
-  retryFailed(jobId: number, now: string): RetryFailedResult;
+  /**
+   * Dịch lại job lỗi (006b): `failed` → `queued`, `attempts = 0`, chạy ngay, `lastError = null`; mục và `createdAt` giữ nguyên.
+   * (116) Người yêu cầu = người bấm (admin, luật `app`).
+   */
+  retryFailed(jobId: number, now: string, requester: TranslationRequester): RetryFailedResult;
+  /** (116) Ghi nguồn key của lần chạy đang dở (worker gọi ngay sau khi chọn engine). Chỉ job `running`, không thì ném. */
+  recordKeySource(jobId: number, keySource: JobKeySource): void;
   /** Chỉ đọc (006b): mọi job chia theo trạng thái, cho trang hàng đợi. */
   listQueue(): QueueJobs;
   /** `next_attempt_at` nhỏ nhất của các job `queued` có `next_attempt_at > now` (hẹn timer của worker); không có thì `undefined`. */

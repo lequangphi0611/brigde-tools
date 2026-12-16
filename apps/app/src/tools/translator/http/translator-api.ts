@@ -20,7 +20,8 @@ import type { PinInboxIssue, UnpinInboxIssue } from "../contexts/tracking/applic
 import type { AddProjectInput, AddProjectResult } from "../contexts/tracking/application/add-project.ts";
 import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
-import type { TranslateNowResult } from "../contexts/translation/application/translate-now.ts";
+import type { TranslateNowOptions, TranslateNowResult } from "../contexts/translation/application/translate-now.ts";
+import type { TranslationRequester } from "../contexts/translation/domain/translation-job.ts";
 import type { CancelIssueTranslationResult } from "../contexts/translation/application/cancel-issue-translation.ts";
 import type { RetryFailedResult } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { EnvironmentReport } from "../contexts/operations/domain/environment-report.ts";
@@ -47,8 +48,11 @@ export interface TranslatorQueries {
 export interface TranslatorApiDeps {
   /** Read model cho `/api/issues*` (008, ADR-0013). */
   queries: TranslatorQueries;
-  /** Dịch ngay (011): use case ghi job; nhánh thật nudge worker sau commit khi có nội dung mới vào hàng đợi. */
-  translateNow: (issueId: string) => TranslateNowResult;
+  /**
+   * Dịch ngay (011): use case ghi job; nhánh thật nudge worker sau commit khi có nội dung mới vào hàng đợi. (116, D-2) Nhận phạm vi
+   * project + người bấm (luật key cố định lúc bấm).
+   */
+  translateNow: (issueId: string, options: TranslateNowOptions) => TranslateNowResult;
   /** Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
   openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
   /** Tải nội dung issue theo node id từ backlog (023, ADR-0022): như `openIssueByUrl`, in một dòng `[load-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
@@ -73,7 +77,8 @@ export interface TranslatorApiDeps {
    */
   queue: {
     cancelIssueTranslation: (issueId: string) => CancelIssueTranslationResult;
-    retryFailedJob: (jobId: number) => RetryFailedResult;
+    /** (116, D-3) Người bấm "Dịch lại" thành người yêu cầu của job (admin, luật `app`). */
+    retryFailedJob: (jobId: number, requester: TranslationRequester) => RetryFailedResult;
     pause: () => void;
     resume: () => void;
   };
@@ -135,6 +140,7 @@ const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
  * chỉ tính issue liên quan tới login đó; `unmatched` → như 104. 106: `GET /api/issues/:id` và `PUT /api/issues/:id/interest` trả `interest`
  * (nút Quan tâm) khi `matched`, `null` khi chưa khớp. 107: `GET /api/issues` lọc tab Liên quan tới tôi khi `matched` (lỗi tra = chưa khớp).
+ * (116, D-2) `requesterOf` do `server/` truyền: người gọi + luật key (admin → `app`, member → `requester`); translator không import Identity.
  */
 export function registerTranslatorApi(
   api: ApiRouter,
@@ -142,6 +148,7 @@ export function registerTranslatorApi(
   viewerOf: (c: Context) => ViewerId,
   projectScopeOf: (c: Context) => ProjectScope,
   githubIdentityOf: (c: Context) => Promise<GitHubIdentity>,
+  requesterOf: (c: Context) => TranslationRequester,
 ): void {
   api.route("GET", "/api/issues", { tool: "translator", access: "read" }, async (c) => {
     const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q"), view: c.req.query("view") });
@@ -171,7 +178,7 @@ export function registerTranslatorApi(
   });
   api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "write" }, (c) => {
     const id = c.req.param("id");
-    const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id);
+    const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id, { scope: projectScopeOf(c), requester: requesterOf(c) });
     return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
   });
   // Đã đọc / chưa đọc + chuông (006b), theo người xem (103, D-4). GET không đổi dữ liệu. Lệnh đọc mức `self` là PUT (web dùng);
@@ -239,7 +246,7 @@ export function registerTranslatorApi(
   api.route("POST", "/api/queue/jobs/:jobId/retry", { tool: "translator", access: "write" }, (c) => {
     const raw = c.req.param("jobId") ?? "";
     if (!/^[0-9]+$/.test(raw)) return c.json({ error: "invalid_input" }, 400);
-    const result = deps.queue.retryFailedJob(Number(raw));
+    const result = deps.queue.retryFailedJob(Number(raw), requesterOf(c));
     return result === "ok" ? c.json({ retried: true }) : c.json({ error: result === "not_found" ? "job_not_found" : "job_not_failed" }, result === "not_found" ? 404 : 409);
   });
   api.route("POST", "/api/queue/pause", { tool: "translator", access: "write" }, (c) => {

@@ -21,6 +21,7 @@ import type { ContentChange } from "./translation-job-repository.port.ts";
 import { TranslationWorker } from "./translation-worker.ts";
 import type { SelectedTranslationEngine } from "./translation-engine-selector.port.ts";
 import type { TranslationProviderId } from "../domain/translation-provider.ts";
+import type { TranslationRequester } from "../domain/translation-job.ts";
 import { CancelIssueTranslation } from "./cancel-issue-translation.ts";
 
 const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
@@ -41,6 +42,9 @@ class FakeReader implements IssueContentReader {
     if (!issue) return undefined;
     const wanted = new Set(contentIds);
     return { closed: issue.closed, listening: issue.listening, title: issue.contents.find((c) => c.kind === "title")?.text ?? null, contents: issue.contents.filter((c) => wanted.has(c.contentId)) };
+  }
+  isInScope(issueId: string): boolean {
+    return this.issues.has(issueId);
   }
   readAll(issueId: string): IssueContentSnapshot | undefined {
     const issue = this.issues.get(issueId);
@@ -127,6 +131,8 @@ class Env {
   /** (071) Provider mà bộ chọn engine trả cho lần chạy kế tiếp; `selectOverride` thay hẳn kết quả. */
   provider: TranslationProviderId = "claude-cli";
   selects: TranslationProviderId[] = [];
+  /** (116) Người yêu cầu mà worker đưa cho `select()` mỗi lần chạy. */
+  selectedFor: Array<TranslationRequester | null> = [];
   selectOverride: (() => SelectedTranslationEngine) | null = null;
   constructor(file?: string) {
     this.open(file);
@@ -142,8 +148,11 @@ class Env {
     });
     this.worker = new TranslationWorker({
       repository: this.repo, reader: this.reader, engines: {
-        select: () => {
-          const engine = this.selectOverride ? this.selectOverride() : { provider: this.provider, translator: this.cache };
+        select: (requester) => {
+          this.selectedFor.push(requester);
+          const engine = this.selectOverride
+            ? this.selectOverride()
+            : { provider: this.provider, translator: this.cache, keySource: this.provider === "claude-cli" ? ("cli" as const) : ("app" as const) };
           this.selects.push(engine.provider);
           return engine;
         },
@@ -294,7 +303,7 @@ describe("AC-7 dịch thành công", () => {
       },
     ]);
     expect(JSON.stringify(env.bus.published)).not.toContain("本文");
-    expect(env.logs).toEqual([expect.stringMatching(/^\[translate\] OK job=1 segments=3 chars=\d+ engine=called attempt=1 ms=0 provider=claude-cli$/)]);
+    expect(env.logs).toEqual([expect.stringMatching(/^\[translate\] OK job=1 segments=3 chars=\d+ engine=called attempt=1 ms=0 provider=claude-cli requester=- key=cli$/)]);
   });
 
   it("event handler ném lỗi: không có content_translation; job về queued như lỗi internal, log mã", async () => {
@@ -305,7 +314,7 @@ describe("AC-7 dịch thành công", () => {
     expect(report).toMatchObject({ ok: 0, retried: 1, remaining: 1 });
     expect(env.repo.getTranslation("title:A")).toBeUndefined();
     expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 1, lastError: "internal", nextAttemptAt: iso("10:01") });
-    expect(env.logs).toEqual(["[translate] FAIL internal", "[translate] RETRY job=1 reason=internal attempt=1/3 next=60s ms=0 provider=claude-cli"]);
+    expect(env.logs).toEqual(["[translate] FAIL internal", "[translate] RETRY job=1 reason=internal attempt=1/3 next=60s ms=0 provider=claude-cli requester=- key=cli"]);
   });
 
   it("sau lỗi handler, comment mới của issue vẫn được dịch ở lần drain tới giờ", async () => {
@@ -401,7 +410,7 @@ describe("AC-11 thử lại có giới hạn", () => {
     env.probe.failures = [new TranslationFailure("timeout")];
     expect(await env.worker.drain()).toMatchObject({ retried: 1, remaining: 1 });
     expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 1, lastError: "timeout", nextAttemptAt: iso("10:01") });
-    expect(env.logs.at(-1)).toBe("[translate] RETRY job=1 reason=timeout attempt=1/3 next=60s ms=0 provider=claude-cli");
+    expect(env.logs.at(-1)).toBe("[translate] RETRY job=1 reason=timeout attempt=1/3 next=60s ms=0 provider=claude-cli requester=- key=cli");
 
     env.clock.set(iso("10:00", "59"));
     await env.worker.drain();
@@ -431,7 +440,7 @@ describe("AC-12, AC-13, AC-15", () => {
     }
     expect(env.probe.calls).toHaveLength(3);
     expect(env.repo.list()[0]).toMatchObject({ status: "failed", attempts: 3, lastError: "bad_output" });
-    expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=bad_output attempt=3/3 ms=0 provider=claude-cli");
+    expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=bad_output attempt=3/3 ms=0 provider=claude-cli requester=- key=cli");
     env.clock.set("2026-11-21T10:00:00.000Z");
     expect(await env.worker.drain()).toMatchObject({ ok: 0, remaining: 0 });
     expect(env.probe.calls).toHaveLength(3);
@@ -452,7 +461,7 @@ describe("AC-12, AC-13, AC-15", () => {
     expect(await env.worker.drain()).toMatchObject({ failed: 1, remaining: 0 });
     expect(env.probe.calls).toHaveLength(1);
     expect(env.repo.list()[0]).toMatchObject({ status: "failed", attempts: 1, nextAttemptAt: null, lastError: "output_too_large" });
-    expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=output_too_large attempt=1/3 ms=0 provider=claude-cli");
+    expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=output_too_large attempt=1/3 ms=0 provider=claude-cli requester=- key=cli");
     expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "output_too_large", provider: "claude-cli" });
   });
   it("121 AC-9: dòng OK có outTokens= khi translator báo, không có khi vắng", async () => {
@@ -460,7 +469,7 @@ describe("AC-12, AC-13, AC-15", () => {
     env.enqueue("A", ["title:A"], "new_issue");
     env.probe.outputTokens = 27311;
     await env.worker.drain();
-    expect(env.logs.at(-1)).toMatch(/^\[translate\] OK job=1 segments=1 chars=\d+ engine=called attempt=1 ms=0 outTokens=27311 provider=claude-cli$/);
+    expect(env.logs.at(-1)).toMatch(/^\[translate\] OK job=1 segments=1 chars=\d+ engine=called attempt=1 ms=0 outTokens=27311 provider=claude-cli requester=- key=cli$/);
   });
   it("AC-15 lỗi thường là internal, tính một lần thử", async () => {
     setIssueA();
@@ -484,7 +493,7 @@ describe("AC-14 not_configured", () => {
     env.clock.set(iso("12:00"));
     await env.worker.drain();
     expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 0, lastError: "not_configured", nextAttemptAt: iso("12:30") });
-    expect(env.logs.at(-1)).toBe("[translate] WAIT job=1 reason=not_configured next=1800s provider=claude-cli");
+    expect(env.logs.at(-1)).toBe("[translate] WAIT job=1 reason=not_configured next=1800s provider=claude-cli requester=- key=cli");
     env.probe.alwaysFail = null;
     env.clock.set(iso("12:30"));
     expect(await env.worker.drain()).toMatchObject({ ok: 1 });
@@ -675,7 +684,7 @@ describe("AC-20, AC-21", () => {
   it("011 AC-12 issue đóng: chỉ mục requested được dịch, mục khác bị bỏ; event mang reason requested", async () => {
     env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c1", "comment", "コメント"], ["body:A", "body", "本文A"]], true);
     env.enqueue("A", ["comment:c1"], "new_comment");
-    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A", "body:A"], occurredAt: iso("10:00") });
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A", "body:A"], occurredAt: iso("10:00"), requester: { userId: 1, keyRule: "app" } });
     expect(await env.worker.drain()).toMatchObject({ ok: 1, skipped: 0 });
     expect(env.probe.calls[0]!.segments.map((s) => s.id)).toEqual(["title:A", "body:A"]);
     expect(env.repo.getTranslation("comment:c1")).toBeUndefined();
@@ -685,7 +694,7 @@ describe("AC-20, AC-21", () => {
   it("011 AC-12 issue đóng, job không có mục requested: bỏ như cũ; issue mở: dịch đủ requested và new_comment", async () => {
     env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c1", "comment", "コメント"]]);
     env.enqueue("A", ["comment:c1"], "new_comment");
-    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: iso("10:00") });
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: iso("10:00"), requester: { userId: 1, keyRule: "app" } });
     await env.worker.drain();
     expect(env.probe.calls[0]!.segments.map((s) => s.id).sort()).toEqual(["comment:c1", "title:A"]);
     expect(env.bus.published[0]).toMatchObject({ contents: expect.arrayContaining([{ contentId: "comment:c1", reason: "new_comment" }, { contentId: "title:A", reason: "requested" }]) });
@@ -694,7 +703,7 @@ describe("AC-20, AC-21", () => {
     env.reader.set("A", [["title:A", "title", "題名A"], ["body:A", "body", ""]]);
     env.enqueue("A", ["title:A", "body:A"], "new_issue");
     env.repo.fail(env.repo.claimNext(iso("09:00"))!.id, "process_failed", iso("09:00"));
-    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: iso("10:00") });
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: iso("10:00"), requester: { userId: 1, keyRule: "app" } });
     await env.worker.drain();
     const reasons = (env.bus.published[0] as unknown as { contents: Array<{ reason: string }> }).contents.map((c) => c.reason);
     expect(reasons.length).toBeGreaterThan(0);
@@ -1099,7 +1108,7 @@ describe("072 AC-14 EngineRunRecord ghi provider của engine đã chọn", () =
     env.enqueue("C", ["title:C"], "new_issue");
     env.reader.set("C", [["title:C", "title", "題名C"]]);
     const broken: Translator = { translate: () => Promise.reject(new TranslationFailure("not_configured", "x", "key_needs_reentry")) };
-    env.selectOverride = () => ({ provider: "anthropic-api", translator: broken });
+    env.selectOverride = () => ({ provider: "anthropic-api", translator: broken, keySource: "app" });
     await env.worker.drain();
     expect(env.engineRuns.writes.at(-1)).toEqual({ at: iso("10:00"), outcome: "not_configured", provider: "anthropic-api" });
   });
@@ -1130,7 +1139,7 @@ describe("006b huỷ, tạm dừng, không theo dõi", () => {
     expect(env.repo.list()).toEqual([]);
     expect(env.repo.listTranslationsForIssue("A")).toEqual([]);
     expect(env.bus.published.map((e) => e.type)).toEqual(["IssueTranslationCancelled"]);
-    expect(env.logs).toContain(`[translate] CANCEL job=${job.id} ms=0 provider=claude-cli`);
+    expect(env.logs).toContain(`[translate] CANCEL job=${job.id} ms=0 provider=claude-cli requester=- key=cli`);
     expect(env.engineRuns.writes).toEqual([]);
     // Theo dõi lại + Dịch ngay: trúng cache.
     env.probe.hold = false;
@@ -1196,7 +1205,7 @@ describe("006b huỷ, tạm dừng, không theo dõi", () => {
   it("issue không theo dõi: chỉ dịch mục requested; không còn mục requested thì SKIP unlistened", async () => {
     env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c1", "comment", "コメント"]], false, false);
     env.enqueue("A", ["title:A", "comment:c1"], "new_comment");
-    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], occurredAt: iso("10:01") });
+    env.repo.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], occurredAt: iso("10:01"), requester: { userId: 1, keyRule: "app" } });
     await env.worker.drain();
     expect(env.probe.calls.map((c) => c.segments.map((s) => s.id))).toEqual([["comment:c1"]]);
     env.enqueue("A", ["title:A"], "edited");
@@ -1246,7 +1255,7 @@ describe("071 AC-11 engine chọn theo mỗi lần chạy job, provider trong d�
     env.enqueue("A", ["title:A"], "new_issue");
     await env.worker.drain();
     expect(env.selects).toEqual(["anthropic-api"]);
-    expect(env.logs).toEqual([expect.stringMatching(/^\[translate\] OK job=1 .* provider=anthropic-api$/)]);
+    expect(env.logs).toEqual([expect.stringMatching(/^\[translate\] OK job=1 .* provider=anthropic-api requester=- key=app$/)]);
   });
 
   it("job SKIP (issue không còn) không gọi select(), dòng SKIP không có provider", async () => {
@@ -1256,18 +1265,18 @@ describe("071 AC-11 engine chọn theo mỗi lần chạy job, provider trong d�
     expect(env.logs).toEqual(["[translate] SKIP job=1 reason=missing"]);
   });
 
-  it("lần thử lại đọc provider lúc bắt đầu chạy: RETRY provider=anthropic-api rồi OK provider=claude-cli", async () => {
+  it("lần thử lại đọc provider lúc bắt đầu chạy: RETRY provider=anthropic-api rồi OK provider=claude-cli requester=- key=cli", async () => {
     setIssueA();
     env.enqueue("A", ["title:A"], "new_issue");
     env.provider = "anthropic-api";
     env.probe.failures.push(new TranslationFailure("process_failed"));
     await env.worker.drain();
-    expect(env.logs.at(-1)).toBe("[translate] RETRY job=1 reason=process_failed attempt=1/3 next=60s ms=0 provider=anthropic-api");
+    expect(env.logs.at(-1)).toBe("[translate] RETRY job=1 reason=process_failed attempt=1/3 next=60s ms=0 provider=anthropic-api requester=- key=app");
     env.provider = "claude-cli";
     env.clock.set(iso("10:02"));
     await env.worker.drain();
     expect(env.selects).toEqual(["anthropic-api", "claude-cli"]);
-    expect(env.logs.at(-1)).toMatch(/^\[translate\] OK job=1 .* attempt=2 ms=0 provider=claude-cli$/);
+    expect(env.logs.at(-1)).toMatch(/^\[translate\] OK job=1 .* attempt=2 ms=0 provider=claude-cli requester=- key=cli$/);
   });
 
   it("lần chạy đang dở chạy nốt bằng engine đã chọn: đổi provider giữa chừng không gọi lại select(), job sau dùng provider mới", async () => {
@@ -1285,19 +1294,19 @@ describe("071 AC-11 engine chọn theo mỗi lần chạy job, provider trong d�
     env.probe.pending.shift()!.release();
     await env.worker.drain();
     expect(env.selects).toEqual(["claude-cli", "anthropic-api"]);
-    expect(env.logs.filter((l) => l.startsWith("[translate] OK")).map((l) => /provider=(\S+)$/.exec(l)?.[1])).toEqual(["claude-cli", "anthropic-api"]);
+    expect(env.logs.filter((l) => l.startsWith("[translate] OK")).map((l) => /provider=(\S+) requester=/.exec(l)?.[1])).toEqual(["claude-cli", "anthropic-api"]);
   });
 
   it("credential không dùng được (engine ném not_configured): WAIT provider=anthropic-api, không trừ lượt, không gọi engine khác", async () => {
     setIssueA();
     env.enqueue("A", ["title:A"], "new_issue");
     const broken = new Throwing(new TranslationFailure("not_configured", "API chưa dùng được", "key_needs_reentry"));
-    env.selectOverride = () => ({ provider: "anthropic-api", translator: broken });
+    env.selectOverride = () => ({ provider: "anthropic-api", translator: broken, keySource: "app" });
     await env.worker.drain();
     expect(broken.calls).toBe(1);
     expect(env.probe.calls).toEqual([]);
     expect(env.repo.list()[0]).toMatchObject({ status: "queued", attempts: 0, lastError: "not_configured" });
-    expect(env.logs).toEqual(["[translate] WAIT job=1 reason=not_configured next=1800s provider=anthropic-api"]);
+    expect(env.logs).toEqual(["[translate] WAIT job=1 reason=not_configured next=1800s provider=anthropic-api requester=- key=app"]);
     for (const s of ["key_needs_reentry", "API chưa"]) expect(env.logs.join("\n")).not.toContain(s);
   });
 
@@ -1308,7 +1317,7 @@ describe("071 AC-11 engine chọn theo mỗi lần chạy job, provider trong d�
     env.enqueue("A", ["title:A"], "new_issue");
     env.probe.failures.push(new TranslationFailure("bad_output"));
     await env.worker.drain();
-    expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=bad_output attempt=1/1 ms=0 provider=anthropic-api");
+    expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=bad_output attempt=1/1 ms=0 provider=anthropic-api requester=- key=app");
   });
 
   it("huỷ khi đang chạy: CANCEL mang provider của lần chạy", async () => {
@@ -1321,7 +1330,7 @@ describe("071 AC-11 engine chọn theo mỗi lần chạy job, provider trong d�
     new CancelIssueTranslation({ reader: env.reader, jobs: env.repo, unitOfWork: new SqliteUnitOfWork(env.db), publisher: env.bus, clock: env.clock }).run("A");
     env.probe.pending.shift()!.release();
     await env.worker.drain();
-    expect(env.logs).toContain(`[translate] CANCEL job=${job.id} ms=0 provider=anthropic-api`);
+    expect(env.logs).toContain(`[translate] CANCEL job=${job.id} ms=0 provider=anthropic-api requester=- key=app`);
   });
 
   it("select() ném lỗi: job về queued như internal, dòng RETRY không có provider (chưa chọn engine)", async () => {
@@ -1332,6 +1341,61 @@ describe("071 AC-11 engine chọn theo mỗi lần chạy job, provider trong d�
     };
     await env.worker.drain();
     expect(env.probe.calls).toEqual([]);
-    expect(env.logs).toEqual(["[translate] FAIL internal", "[translate] RETRY job=1 reason=internal attempt=1/3 next=60s ms=0"]);
+    expect(env.logs).toEqual(["[translate] FAIL internal", "[translate] RETRY job=1 reason=internal attempt=1/3 next=60s ms=0 requester=-"]);
+  });
+});
+
+describe("116 AC-17/AC-18 worker chọn engine theo người yêu cầu, ghi nguồn key, log requester=/key=", () => {
+  const MEM: TranslationRequester = { userId: 7, keyRule: "requester" };
+  const request = (issueId: string, contentIds: string[], requester: TranslationRequester) =>
+    env.repo.requestTranslation({ projectId: "p", issueId, contentIds, occurredAt: iso("10:00"), requester });
+
+  it("select() nhận người yêu cầu của job (null cho job của poll)", async () => {
+    setIssueA();
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.enqueue("A", ["title:A"], "new_issue");
+    request("B", ["title:B"], MEM);
+    await env.worker.drain();
+    expect(env.selectedFor).toEqual([MEM, null]);
+  });
+
+  it("nguồn key ghi lên job ngay sau select() (còn thấy khi job lỗi), dòng log có requester= và key=", async () => {
+    setIssueA();
+    request("A", ["title:A"], MEM);
+    env.selectOverride = () => ({ provider: "anthropic-api", translator: env.cache, keySource: "user" });
+    env.probe.failures.push(new TranslationFailure("timeout"));
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", lastKeySource: "user", requester: MEM });
+    expect(env.logs.at(-1)).toBe("[translate] RETRY job=1 reason=timeout attempt=1/3 next=60s ms=0 provider=anthropic-api requester=7 key=user");
+    env.clock.set(iso("10:02"));
+    await env.worker.drain();
+    expect(env.logs.at(-1)).toMatch(/^\[translate\] OK job=1 .* provider=anthropic-api requester=7 key=user$/);
+  });
+
+  it("job của poll: requester=-; CLI → key=cli", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    await env.worker.drain();
+    expect(env.logs).toEqual([expect.stringMatching(/^\[translate\] OK job=1 .* provider=claude-cli requester=- key=cli$/)]);
+  });
+
+  it("bộ chọn không có key cho luật requester (keySource null): không ghi nguồn key, dòng không có key=", async () => {
+    setIssueA();
+    request("A", ["title:A"], MEM);
+    const broken: Translator = { translate: async () => { throw new TranslationFailure("not_configured", "x", "shared_key_off"); } };
+    env.selectOverride = () => ({ provider: "anthropic-api", translator: broken, keySource: null });
+    await env.worker.drain();
+    expect(env.repo.list()[0]!.lastKeySource).toBeNull();
+    expect(env.logs.at(-1)).toBe("[translate] WAIT job=1 reason=not_configured next=1800s provider=anthropic-api requester=7");
+  });
+
+  it("lỗi internal trước khi chọn engine: dòng có requester= nhưng không provider/key", async () => {
+    setIssueA();
+    request("A", ["title:A"], MEM);
+    env.selectOverride = () => {
+      throw new Error("đọc setting lỗi");
+    };
+    await env.worker.drain();
+    expect(env.logs).toEqual(["[translate] FAIL internal", "[translate] RETRY job=1 reason=internal attempt=1/3 next=60s ms=0 requester=7"]);
   });
 });

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fileURLToPath } from "node:url";
 import type { Translator } from "@app/core-translate";
 import { acquireInstanceLock } from "./shared/infrastructure/instance-lock.ts";
-import { buildDeps, buildRealTranslator, openRealTranslationRuntime, type Deps } from "./composition-root.ts";
+import { buildDeps, buildFakeTranslationEngines, buildRealTranslator, jobKeyCheckOf, openRealTranslationRuntime, REQUESTER_KEY_UNAVAILABLE_MESSAGE, type Deps } from "./composition-root.ts";
+import { EngineCallLog } from "./tools/translator/test-harness/recording-engine.ts";
 import { startup } from "./startup.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
@@ -17,6 +18,9 @@ import { createApp } from "./server/app.ts";
 import { createLifecycle } from "./lifecycle.ts";
 import { RecordingNotifier } from "./tools/translator/test-harness/fakes.ts";
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
+
+/** (116) Dịch ngay của admin: phạm vi all, luật key `app`. */
+const ADMIN_TRANSLATE = { scope: { kind: "all" }, requester: { userId: 1, keyRule: "app" } } as const;
 
 let dir: string;
 /** Các test dựng lại nhánh thật trong cùng process không kiểm khoá (007a có test riêng). */
@@ -66,13 +70,128 @@ describe("composition root fake: cache bản dịch (003 AC-16)", () => {
   it("translator có cache SQLite: dịch hai lần cùng kết quả, bảng translation có 1 hàng", async () => {
     const deps = buildDeps("fake");
     const request = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
-    const first = await deps.translationEngines.select().translator.translate(request);
+    const first = await deps.translationEngines.select(null).translator.translate(request);
     expect(first.segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
     expect(first.model).toBe("fake");
-    const second = await deps.translationEngines.select().translator.translate(request);
+    const second = await deps.translationEngines.select(null).translator.translate(request);
     expect(second.segments).toEqual(first.segments);
     expect(second.model).toBeNull();
     expect((deps.storage.raw.prepare("SELECT count(*) n FROM translation").get() as { n: number }).n).toBe(1);
+  });
+});
+
+describe("116 AC-17 nhánh fake: engine theo credential mà job chọn", () => {
+  const URL_ = "https://litellm.corp-test.local";
+  const request = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
+  const MEMBER_OWN = { userId: 7, keyRule: "requester" } as const;
+  const MEMBER_NO_KEY = { userId: 8, keyRule: "requester" } as const;
+  const ADMIN = { userId: 1, keyRule: "app" } as const;
+
+  function apiDeps(): Deps {
+    const deps = buildDeps("fake");
+    expect(deps.aiSettings.saveBaseUrl.save(URL_, 1)).toEqual({ ok: true });
+    expect(deps.aiSettings.saveAppKey.save({ token: "sk-app-0123456789abcdefAPPK", model: "app-m" }, 1)).toEqual({ ok: true });
+    expect(deps.accountAiKey.saveKey.save(7, { token: "sk-usr-0123456789abcdefUSRK", model: "m1" })).toEqual({ ok: true });
+    deps.aiSettings.selectProvider.select("anthropic-api", 1);
+    return deps;
+  }
+  const calls = (deps: Deps) => deps.harness!.engineCalls.list();
+
+  it("radio CLI → claude-cli, model null, nguồn cli với mọi người yêu cầu", async () => {
+    const deps = buildDeps("fake");
+    for (const requester of [null, ADMIN, MEMBER_OWN]) {
+      const selected = deps.translationEngines.select(requester);
+      expect(selected).toMatchObject({ provider: "claude-cli", keySource: "cli" });
+    }
+    await deps.translationEngines.select(MEMBER_OWN).translator.translate(request);
+    expect(calls(deps)).toEqual([{ provider: "claude-cli", model: null }]);
+  });
+
+  it("radio API: key riêng của người yêu cầu → model m1, nguồn user; chưa có key riêng → key chung app-m, nguồn app; admin/null → key app", async () => {
+    const deps = apiDeps();
+    const own = deps.translationEngines.select(MEMBER_OWN);
+    expect(own).toMatchObject({ provider: "anthropic-api", keySource: "user" });
+    await own.translator.translate(request);
+    const shared = deps.translationEngines.select(MEMBER_NO_KEY);
+    expect(shared.keySource).toBe("app");
+    await shared.translator.translate({ ...request, segments: [{ id: "b", text: "設定" }] });
+    const admin = deps.translationEngines.select(ADMIN);
+    expect(admin.keySource).toBe("app");
+    await admin.translator.translate({ ...request, segments: [{ id: "c", text: "保存" }] });
+    const none = deps.translationEngines.select(null);
+    expect(none.keySource).toBe("app");
+    await none.translator.translate({ ...request, segments: [{ id: "d", text: "削除" }] });
+    expect(calls(deps)).toEqual([
+      { provider: "anthropic-api", model: "m1" },
+      { provider: "anthropic-api", model: "app-m" },
+      { provider: "anthropic-api", model: "app-m" },
+      { provider: "anthropic-api", model: "app-m" },
+    ]);
+  });
+
+  it("radio API, tắt key chung member-translate: người chưa có key riêng → not_configured, nguồn null, engine không được gọi; admin vẫn dùng key app", async () => {
+    const deps = apiDeps();
+    expect(deps.aiSettings.setSharedKeyScope.set("member-translate", false, 1)).toMatchObject({ ok: true });
+    const selected = deps.translationEngines.select(MEMBER_NO_KEY);
+    expect(selected).toMatchObject({ provider: "anthropic-api", keySource: null });
+    await expect(selected.translator.translate(request)).rejects.toMatchObject({ reason: "not_configured", message: REQUESTER_KEY_UNAVAILABLE_MESSAGE, detail: "shared_key_off" });
+    expect(deps.translationEngines.select(MEMBER_OWN).keySource).toBe("user");
+    expect(deps.translationEngines.select(ADMIN).keySource).toBe("app");
+    // Tắt key chung của worklog không ảnh hưởng dịch.
+    expect(deps.aiSettings.setSharedKeyScope.set("member-translate", true, 1)).toMatchObject({ ok: true });
+    expect(deps.aiSettings.setSharedKeyScope.set("worklog", false, 1)).toMatchObject({ ok: true });
+    expect(deps.translationEngines.select(MEMBER_NO_KEY).keySource).toBe("app");
+    expect(calls(deps)).toEqual([]);
+  });
+
+  it("luật requester không bao giờ rơi sang key app; luật app không đọc key người dùng (needs_reentry)", async () => {
+    const storage = openAppStorage({ path: ":memory:" });
+    const log = new EngineCallLog();
+    const inner: Translator = { translate: async (r) => ({ segments: r.segments.map((s) => ({ id: s.id, text: `[vi] ${s.text}` })), model: "fake" }) };
+    const userAsked: number[] = [];
+    const engines = buildFakeTranslationEngines({
+      storage,
+      clock: systemClock,
+      provider: { read: () => "anthropic-api" },
+      credentials: { resolve: () => ({ ok: true, credential: { token: "t", baseUrl: URL_, model: "adm-m", authHeader: "bearer" } }) },
+      userCredentials: {
+        resolveForUser: (userId) => {
+          userAsked.push(userId);
+          return { ok: false, reason: "key_needs_reentry" };
+        },
+      },
+      inner,
+      calls: log,
+    });
+    const member = engines.select(MEMBER_OWN);
+    expect(member.keySource).toBeNull();
+    await expect(member.translator.translate(request)).rejects.toMatchObject({ reason: "not_configured", detail: "key_needs_reentry" });
+    const admin = engines.select(ADMIN);
+    expect(admin.keySource).toBe("app");
+    await admin.translator.translate(request);
+    expect(userAsked).toEqual([7]);
+    expect(log.list()).toEqual([{ provider: "anthropic-api", model: "adm-m" }]);
+    storage.close();
+  });
+
+  it("jobKeyCheckOf: radio CLI → ok không đọc key; radio API → lý do của luật key chung (member-translate)", () => {
+    const asked: string[] = [];
+    let radio: "claude-cli" | "anthropic-api" = "claude-cli";
+    const check = jobKeyCheckOf({
+      provider: { read: () => radio },
+      userCredentials: {
+        resolveForUser: (userId, feature) => {
+          asked.push(`${userId}:${feature}`);
+          return userId === 7 ? { ok: true, credential: { token: "t", baseUrl: URL_, model: "m1", authHeader: "bearer" }, keySource: "user" } : { ok: false, reason: "shared_key_off" };
+        },
+      },
+    });
+    expect(check.check(MEMBER_NO_KEY)).toEqual({ ok: true });
+    expect(asked).toEqual([]);
+    radio = "anthropic-api";
+    expect(check.check(MEMBER_OWN)).toEqual({ ok: true });
+    expect(check.check(MEMBER_NO_KEY)).toEqual({ ok: false, reason: "shared_key_off" });
+    expect(asked).toEqual(["7:member-translate", "8:member-translate"]);
   });
 });
 
@@ -264,11 +383,11 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
   it("claudeCliConfig của config được truyền vào translator: file không tồn tại thì dịch lỗi not_configured", async () => {
     const a = boot("ok");
     const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
-    await expect(a.deps.translationEngines.select().translator.translate(req)).rejects.toMatchObject({ reason: "not_configured" });
+    await expect(a.deps.translationEngines.select(null).translator.translate(req)).rejects.toMatchObject({ reason: "not_configured" });
     // Tạo file đúng tại đường dẫn của config (đọc lại mỗi lần dịch): dịch thành công chứng tỏ đường dẫn đó được dùng.
     const fakeCli = fileURLToPath(new URL("../../../packages/ai-core/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
     writeFileSync(path.join(dir, "no-such.json"), JSON.stringify({ command: process.execPath, args: [fakeCli], timeoutSeconds: 30 }));
-    expect((await a.deps.translationEngines.select().translator.translate(req)).segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
+    expect((await a.deps.translationEngines.select(null).translator.translate(req)).segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
     a.deps.storage.close();
   });
 
@@ -355,7 +474,7 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     await waitLine(a.lines, /^\[poll\] BASELINE/);
     a.addIssue();
     a.firePoll();
-    await waitLine(a.lines, /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli$/);
+    await waitLine(a.lines, /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli requester=- key=cli$/);
     expect(a.lines.find((l) => l.startsWith("[poll] OK"))).toContain("new=1");
     expect(a.workerTimers.every((ms) => ms <= 60_000)).toBe(true);
     worker.stop();
@@ -386,11 +505,11 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.deps.scheduler!.stop();
     a.deps.storage.raw.exec("DELETE FROM job"); // bỏ job new_issue để nội dung thành "chưa dịch"
     nudge.mockClear();
-    expect(a.deps.translateNow("I_NODE-SECRET")).toEqual({ kind: "queued", count: 2 });
+    expect(a.deps.translateNow("I_NODE-SECRET", ADMIN_TRANSLATE)).toEqual({ kind: "queued", count: 2 });
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(a.deps.translateNow("I_NODE-SECRET")).toEqual({ kind: "queued", count: 0 });
-    expect(a.deps.translateNow("I_1")).toEqual({ kind: "queued", count: 0 }); // chỉ có mốc
-    expect(a.deps.translateNow("khong-co")).toEqual({ kind: "issue_not_found" });
+    expect(a.deps.translateNow("I_NODE-SECRET", ADMIN_TRANSLATE)).toEqual({ kind: "queued", count: 0 });
+    expect(a.deps.translateNow("I_1", ADMIN_TRANSLATE)).toEqual({ kind: "queued", count: 0 }); // chỉ có mốc
+    expect(a.deps.translateNow("khong-co", ADMIN_TRANSLATE)).toEqual({ kind: "issue_not_found" });
     expect(nudge).toHaveBeenCalledTimes(1);
     a.deps.storage.close();
   });
@@ -486,12 +605,12 @@ describe("006c nhánh thật dùng translationQueue của config.json (AC-12)", 
   }
   it("maxAttempts 1: FAIL attempt=1/1, job failed", async () => {
     const r = await failOnce({ maxAttempts: 1, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
-    expect(r.lines.some((l) => /^\[translate\] FAIL job=\d+ reason=process_failed attempt=1\/1 ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
+    expect(r.lines.some((l) => /^\[translate\] FAIL job=\d+ reason=process_failed attempt=1\/1 ms=\d+ provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     expect(r.jobs).toEqual([{ status: "failed", attempts: 1 }]);
   });
   it("maxAttempts 2: RETRY attempt=1/2 next=10s", async () => {
     const r = await failOnce({ maxAttempts: 2, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
-    expect(r.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/2 next=10s ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
+    expect(r.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/2 next=10s ms=\d+ provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     expect(r.jobs).toEqual([{ status: "queued", attempts: 1 }]);
   });
 });
@@ -554,7 +673,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
     expect(a.lines[0]).toBe("[queue] START recovered=0 queued=0 failed=0");
     expect(at(/^\[queue\] START/)).toBeLessThan(at(/^\[poll\] BASELINE/));
     expect(at(/^\[poll\] OK .*new=1/)).toBeLessThan(at(/^\[translate\] OK/));
-    expect(a.lines.some((l) => /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     const rows = a.deps.storage.raw.prepare("SELECT content_id, text FROM content_translation ORDER BY content_id").all() as Array<{ content_id: string; text: string }>;
     expect(rows.map((r) => r.text)).toEqual(["[vi] BODY-SECRET", "[vi] TITLE-SECRET"]);
     expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM job").get()).toEqual({ n: 0 });
@@ -565,7 +684,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
   it("AC-10 mode fail: RETRY reason=process_failed attempt=1/3 next=60s, job queued attempts 1", async () => {
     const a = bootQueue({ cli: { mode: "fail" } });
     await oneIssue(a, /^\[translate\] RETRY /);
-    expect(a.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/3 next=60s ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/3 next=60s ms=\d+ provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 1 }]);
     for (const line of a.lines) for (const secret of SECRETS) expect(line).not.toContain(secret);
     stop(a);
@@ -574,7 +693,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
   it("AC-10 cấu hình Claude CLI không tồn tại: WAIT not_configured next=1800s, job queued attempts 0", async () => {
     const a = bootQueue({ cli: "missing" });
     await oneIssue(a, /^\[translate\] WAIT /);
-    expect(a.lines.some((l) => /^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=claude-cli$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 0 }]);
     stop(a);
   });

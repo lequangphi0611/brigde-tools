@@ -41,6 +41,8 @@ import { SettingPollRecordStore } from "./tools/translator/contexts/tracking/inf
 import { EnqueueOnContentChanged } from "./tools/translator/contexts/translation/application/enqueue-on-content-changed.ts";
 import { TranslationWorker } from "./tools/translator/contexts/translation/application/translation-worker.ts";
 import type { TranslationEngineSelector } from "./tools/translator/contexts/translation/application/translation-engine-selector.port.ts";
+import type { JobKeyCheck } from "./tools/translator/contexts/translation/application/job-key-check.port.ts";
+import type { JobKeySource, TranslationRequester } from "./tools/translator/contexts/translation/domain/translation-job.ts";
 import { API_CONFIGURED_MODEL_PREFIX, apiEngineVersion } from "./tools/translator/contexts/translation/domain/engine-version.ts";
 import { DEFAULT_RETRY_POLICY } from "./tools/translator/contexts/translation/domain/retry-decision.ts";
 import { cliConcurrency } from "./tools/translator/contexts/translation/infrastructure/cli-concurrency.ts";
@@ -228,7 +230,7 @@ import type { InviteApiDeps } from "./server/identity/invite-api.ts";
 import type { InviteSignupApiDeps } from "./server/identity/invite-signup-api.ts";
 import { GetInvitePreview, SignUpWithInvite } from "./contexts/identity-access/application/sign-up-with-invite.ts";
 import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
-import { GRANTABLE_TOOLS, SHARED_KEY_FEATURES, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
+import { GRANTABLE_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
 import type { SessionRepository } from "./contexts/identity-access/application/session-repository.port.ts";
@@ -1108,8 +1110,8 @@ function wireQueueControl(w: QueueControlWiring): Deps["queue"] {
       }
       return result;
     },
-    retryFailedJob: (jobId) => {
-      const result = retry.run(jobId);
+    retryFailedJob: (jobId, requester) => {
+      const result = retry.run(jobId, requester);
       if (result === "ok") w.worker.nudge();
       return result;
     },
@@ -1185,7 +1187,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
     const engineCalls = new EngineCallLog();
     const translationEngines = buildFakeTranslationEngines({
-      storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials, inner: scriptedTranslator, calls: engineCalls,
+      storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials, userCredentials: aiSecrets.userCredentials, inner: scriptedTranslator, calls: engineCalls,
     });
     // Worker không tự chạy và không recover tự động: e2e gọi `POST /__test__/translate` (drain) cho tất định.
     const pauseStore = new SettingQueuePauseStore(settings);
@@ -1204,7 +1206,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       classifyStorageError: classifyStorageFailure,
       signals: pushHub,
     });
-    const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
+    const translateNowUseCase = new TranslateNow({
+      reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock, keyCheck: jobKeyCheckOf({ provider: aiSecrets.provider, userCredentials: aiSecrets.userCredentials }),
+    });
     const openIssueUseCase = new LoadIssueOnDemand({ github, repository: trackingRepository, unitOfWork, publisher: bus, clock, host: FAKE_GH_HOST });
     const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock, storage });
     const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST });
@@ -1278,7 +1282,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       addProject: (input) => addProjectUseCase.run(input),
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
       checkEnvironment: () => environmentChecks.run(),
-      translateNow: (issueId) => translateNowUseCase.run(issueId),
+      translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url) => openIssueUseCase.open(url),
       loadIssue: (issueId) => openIssueUseCase.load(issueId),
       harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } } },
@@ -1318,7 +1322,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 071 (D-2): engine của job dịch chọn theo provider AI của app mỗi lần chạy job.
   const limitsFile = real.configFile ?? (real.dataDir ? path.join(real.dataDir, CONFIG_FILE_NAME) : undefined);
   const translationEngines = buildRealTranslationEngines({
-    configPath: config.claudeCliConfig, storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials,
+    configPath: config.claudeCliConfig, storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials, userCredentials: aiSecrets.userCredentials,
     ...(limitsFile ? { limitsFile } : {}),
     ...(real.createApiProvider ? { createApiProvider: real.createApiProvider } : {}),
   });
@@ -1339,7 +1343,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     signals: pushHub,
     ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
   });
-  const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
+  const translateNowUseCase = new TranslateNow({
+    reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock, keyCheck: jobKeyCheckOf({ provider: aiSecrets.provider, userCredentials: aiSecrets.userCredentials }),
+  });
   const openIssueUseCase = new LoadIssueOnDemand({
     github,
     repository: trackingRepository,
@@ -1455,8 +1461,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     },
     selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
     checkEnvironment: signalAfter(createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }), pushHub, SIGNAL_ENVIRONMENT_CHECKED),
-    translateNow: (issueId) => {
-      const result = translateNowUseCase.run(issueId); // đã commit
+    translateNow: (issueId, options) => {
+      const result = translateNowUseCase.run(issueId, options); // đã commit
       if (result.kind === "queued" && result.count > 0) translationWorker.nudge();
       return result;
     },
@@ -1524,6 +1530,47 @@ export function buildRealTranslator(options: RealTranslatorOptions): Translator 
 /** Câu cố định của `not_configured` khi đang chọn `anthropic-api` mà credential của app không giải được (071, D-4); `detail` = lý do. */
 export const API_CREDENTIAL_UNAVAILABLE_MESSAGE = "API (LiteLLM) chưa dùng được: credential của app chưa đặt hoặc cần nhập lại";
 
+/**
+ * (116, D-4) Câu cố định của `not_configured` khi job có luật key `requester` mà luật key chung của người yêu cầu (tính năng
+ * `member-translate`) không cho key nào lúc chạy; `detail` = lý do của `resolveForUser`. Engine không được gọi.
+ */
+export const REQUESTER_KEY_UNAVAILABLE_MESSAGE = "API (LiteLLM) chưa dùng được cho người yêu cầu: không có key riêng hay key chung dùng được";
+
+/** Credential của một lần chạy job theo luật key của job (116, D-4); `keySource` null = luật `requester` không cho key. */
+type JobCredential =
+  | { readonly ok: true; readonly credential: ResolvedAiCredential; readonly keySource: JobKeySource }
+  | { readonly ok: false; readonly translator: Translator; readonly keySource: JobKeySource | null };
+
+/**
+ * (116, D-4) Giải đúng MỘT credential cho lần chạy job khi radio là `anthropic-api`: người yêu cầu null hoặc luật `app` → key của app
+ * (071; không giải được → `not_configured`, nguồn `app`); luật `requester` → `resolveForUser(userId, "member-translate")` (key riêng
+ * hoặc key chung; không có → `not_configured`, nguồn null). Không bao giờ rơi từ key riêng sang key app.
+ */
+function resolveJobCredential(requester: TranslationRequester | null, credentials: AiCredentialSource, userCredentials: UserAiCredentialSource): JobCredential {
+  if (requester?.keyRule === "requester") {
+    const resolved = userCredentials.resolveForUser(requester.userId, MEMBER_TRANSLATE_AI_FEATURE);
+    if (!resolved.ok) return { ok: false, translator: notConfiguredTranslator(REQUESTER_KEY_UNAVAILABLE_MESSAGE, resolved.reason), keySource: null };
+    return { ok: true, credential: resolved.credential, keySource: resolved.keySource };
+  }
+  const resolved = credentials.resolve(APP_OWNER);
+  if (!resolved.ok) return { ok: false, translator: notConfiguredTranslator(API_CREDENTIAL_UNAVAILABLE_MESSAGE, resolved.reason), keySource: "app" };
+  return { ok: true, credential: resolved.credential, keySource: "app" };
+}
+
+/**
+ * (116, D-2) `JobKeyCheck` lúc bấm Dịch ngay (luật `requester`): radio khác `anthropic-api` → ok (CLI không kiểm key); radio API →
+ * luật key chung của người yêu cầu (`member-translate`). Đọc mỗi lần, không cache, không log.
+ */
+export function jobKeyCheckOf(w: { provider: { read(): AiProviderId }; userCredentials: UserAiCredentialSource }): JobKeyCheck {
+  return {
+    check: (requester) => {
+      if (w.provider.read() !== "anthropic-api") return { ok: true };
+      const resolved = w.userCredentials.resolveForUser(requester.userId, MEMBER_TRANSLATE_AI_FEATURE);
+      return resolved.ok ? { ok: true } : { ok: false, reason: resolved.reason };
+    },
+  };
+}
+
 export interface RealTranslationEnginesOptions {
   /** File cấu hình Claude CLI: phía CLI như hôm nay; phía API lấy `maxInputChars`, `timeoutSeconds` (070 D-5, 071 D-2). */
   configPath: string;
@@ -1533,6 +1580,8 @@ export interface RealTranslationEnginesOptions {
   provider: { read(): AiProviderId };
   /** Credential của app, giải mỗi lần `select()` khi provider là `anthropic-api` (không cache). */
   credentials: AiCredentialSource;
+  /** (116) Luật key chung theo người dùng: job có luật key `requester` giải credential qua đây (`member-translate`). */
+  userCredentials: UserAiCredentialSource;
   /** Chỉ test; mặc định `new AnthropicApiProvider(options)`. */
   createApiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
   /** (121) `<dataDir>/config.json`: khối `translator` đọc lại mỗi lần dịch qua API. Vắng → mặc định, không đọc file. */
@@ -1549,22 +1598,25 @@ export interface RealTranslationEnginesOptions {
  *   provider, không rơi sang CLI (D-4).
  * - `anthropic-api`, credential ok → mỗi lần dịch đọc cấu hình CLI (lỗi → `not_configured` như CLI) rồi
  *   `CachingTranslator(AiTranslator(AnthropicApiProvider), apiEngineVersion(model của key))`; credential gán thẳng (069 D-8).
+ * (116, D-4) Credential theo người yêu cầu của job (`resolveJobCredential`): luật `app`/null → key của app; luật `requester` → luật key
+ * chung của người đó; `keySource` = `cli` | `app` | `user` (null khi luật `requester` không cho key).
  */
 export function buildRealTranslationEngines(options: RealTranslationEnginesOptions): TranslationEngineSelector {
-  const { configPath, storage, clock, provider, credentials } = options;
+  const { configPath, storage, clock, provider, credentials, userCredentials } = options;
   const cli = buildRealTranslator({ configPath, storage, clock });
   const cache = new SqliteTranslationCache(storage, clock);
   const createApiProvider = options.createApiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o));
   const readFile = options.readFile ?? ((p: string) => readFileSync(p, "utf8"));
   const { limitsFile } = options;
   return {
-    select: () => {
-      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli };
-      const resolved = credentials.resolve(APP_OWNER);
-      if (!resolved.ok) return { provider: "anthropic-api", translator: credentialUnavailableTranslator(resolved.reason) };
+    select: (requester) => {
+      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli, keySource: "cli" };
+      const resolved = resolveJobCredential(requester, credentials, userCredentials);
+      if (!resolved.ok) return { provider: "anthropic-api", translator: resolved.translator, keySource: resolved.keySource };
       const credential = resolved.credential;
       return {
         provider: "anthropic-api",
+        keySource: resolved.keySource,
         translator: {
           translate: async (request, translateOptions) => {
             // (121) Khối `translator` sai lúc chạy → chờ `not_configured`, không gọi gateway; thông báo chỉ nêu tên khoá.
@@ -1587,6 +1639,8 @@ export interface FakeTranslationEnginesOptions {
   provider: { read(): AiProviderId };
   /** `ResolveAiCredential` thật (khoá chủ giả), giải mỗi lần `select()` khi provider là `anthropic-api`. */
   credentials: AiCredentialSource;
+  /** (116) `ResolveUserAiCredential` thật: job có luật key `requester` giải credential qua đây (`member-translate`). */
+  userCredentials: UserAiCredentialSource;
   /** Engine giả dùng chung cho cả hai provider (thường `ScriptedTranslator(FakeTranslator)`): lỗi nạp/hold/outputs của harness áp cho cả hai. */
   inner: Translator;
   /** Sổ lần gọi engine (`GET /__test__/translator/engine-calls`). */
@@ -1602,9 +1656,11 @@ const FAKE_PROMPT_VERSION = "fake/1";
  * - `anthropic-api`, credential không giải được → luôn `not_configured` (`detail` = lý do), không cache, không gọi engine, không ghi.
  * - `anthropic-api`, credential ok → `CachingTranslator(RecordingEngine("anthropic-api", model của key))`, `EngineVersion`
  *   `{ "fake/1", "anthropic-api:" + model }` (D-6). Một bảng cache cho cả hai: tách nhau nhờ khoá.
+ * (116, D-4) Credential theo người yêu cầu của job như nhánh thật (`resolveJobCredential`): `RecordingEngine` mang model của key đã
+ * chọn (key riêng `m1`, key app `app-m`…), nên `GET /__test__/translator/engine-calls` phân biệt được key đã dùng.
  */
 export function buildFakeTranslationEngines(options: FakeTranslationEnginesOptions): TranslationEngineSelector {
-  const { storage, clock, provider, credentials, inner, calls } = options;
+  const { storage, clock, provider, credentials, userCredentials, inner, calls } = options;
   const cache = new SqliteTranslationCache(storage, clock);
   const cli = new CachingTranslator({
     inner: new RecordingEngine("claude-cli", null, inner, calls),
@@ -1612,13 +1668,14 @@ export function buildFakeTranslationEngines(options: FakeTranslationEnginesOptio
     engineVersion: () => ({ promptVersion: FAKE_PROMPT_VERSION, configuredModel: "" }),
   });
   return {
-    select: () => {
-      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli };
-      const resolved = credentials.resolve(APP_OWNER);
-      if (!resolved.ok) return { provider: "anthropic-api", translator: credentialUnavailableTranslator(resolved.reason) };
+    select: (requester) => {
+      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli, keySource: "cli" };
+      const resolved = resolveJobCredential(requester, credentials, userCredentials);
+      if (!resolved.ok) return { provider: "anthropic-api", translator: resolved.translator, keySource: resolved.keySource };
       const model = resolved.credential.model;
       return {
         provider: "anthropic-api",
+        keySource: resolved.keySource,
         translator: new CachingTranslator({
           inner: new RecordingEngine("anthropic-api", model, inner, calls),
           cache,
@@ -1629,11 +1686,14 @@ export function buildFakeTranslationEngines(options: FakeTranslationEnginesOptio
   };
 }
 
-/** Translator của `anthropic-api` khi credential của app không giải được (071, D-4): luôn `not_configured`, `detail` = lý do. */
-function credentialUnavailableTranslator(reason: string): Translator {
+/**
+ * Translator của `anthropic-api` khi credential của lần chạy không giải được (071, D-4; 116: cả luật `requester`): luôn `not_configured`
+ * với câu cố định, `detail` = lý do.
+ */
+function notConfiguredTranslator(message: string, reason: string): Translator {
   return {
     translate: async () => {
-      throw new TranslationFailure("not_configured", API_CREDENTIAL_UNAVAILABLE_MESSAGE, reason);
+      throw new TranslationFailure("not_configured", message, reason);
     },
   };
 }

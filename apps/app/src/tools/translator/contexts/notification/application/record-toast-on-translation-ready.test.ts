@@ -80,6 +80,7 @@ describe("AC-8 cùng transaction với worker dịch", () => {
       return { closed: false, listening: true, title: "題名", contents: all.filter((c) => wanted.has(c.contentId)) };
     },
     readAll: () => undefined,
+    isInScope: () => true,
   };
   const failures: Error[] = [];
   const translator: Translator = {
@@ -96,7 +97,7 @@ describe("AC-8 cùng transaction với worker dịch", () => {
     clock.set("2026-11-20T10:00:00.000Z");
     jobs = new SqliteTranslationJobRepository(db);
     worker = new TranslationWorker({
-      repository: jobs, reader, engines: { select: () => ({ provider: "claude-cli", translator }) }, unitOfWork: uow, publisher: bus, clock, concurrency: () => 1,
+      repository: jobs, reader, engines: { select: () => ({ provider: "claude-cli", translator, keySource: "cli" }) }, unitOfWork: uow, publisher: bus, clock, concurrency: () => 1,
       policy: { ...DEFAULT_RETRY_POLICY, maxAttempts: 1 }, log: () => {}, classifyStorageError: classifyStorageFailure, elapsedClock: () => 0,
     });
   });

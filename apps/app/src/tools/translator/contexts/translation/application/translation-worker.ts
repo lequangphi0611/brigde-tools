@@ -6,7 +6,7 @@ import type { DomainEventPublisher } from "../../../../../shared/ports/domain-ev
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
 import { retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
 import type { EngineRunRecord } from "../domain/engine-run-record.ts";
-import type { ContentTranslation, JobErrorCode, JobItem, TranslationJob } from "../domain/translation-job.ts";
+import type { ContentTranslation, JobErrorCode, JobItem, JobKeySource, TranslationJob } from "../domain/translation-job.ts";
 import type { TranslationProviderId } from "../domain/translation-provider.ts";
 import type { EngineRunRecordStore } from "./engine-run-record-store.port.ts";
 import type { IssueContentReader } from "./issue-content-reader.port.ts";
@@ -15,9 +15,10 @@ import type { QueuePauseStore } from "./queue-pause-store.port.ts";
 import type { TranslationJobRepository } from "./translation-job-repository.port.ts";
 import type { TranslationEngineSelector } from "./translation-engine-selector.port.ts";
 
-/** Trạng thái của một lần chạy job mà `run` cần khi `process` ném (071: provider đã chọn, nếu có). */
+/** Trạng thái của một lần chạy job mà `run` cần khi `process` ném (071: provider đã chọn, nếu có; 116: nguồn key, nếu có). */
 interface RunState {
   provider?: TranslationProviderId;
+  keySource?: JobKeySource;
 }
 
 export interface TranslationWorkerDeps {
@@ -46,7 +47,12 @@ export interface TranslationWorkerDeps {
   readonly signals?: ChangeSignals;
 }
 
-const withProvider = (provider: TranslationProviderId | undefined): { provider?: TranslationProviderId } => (provider !== undefined ? { provider } : {});
+/** Phần đuôi dòng `[translate]` của một lần chạy: provider (071) + người yêu cầu, nguồn key (116, D-5). */
+const runTail = (job: TranslationJob, state: RunState): { provider?: TranslationProviderId; requester: number | null; keySource?: JobKeySource } => ({
+  ...(state.provider !== undefined ? { provider: state.provider } : {}),
+  requester: job.requester?.userId ?? null,
+  ...(state.keySource !== undefined ? { keySource: state.keySource } : {}),
+});
 
 const MIN_ARM_MS = 1_000;
 /** Nhịp an toàn và trần của timer: bù lần bơm bị lỡ (lỗi lưu trữ, đồng hồ nhảy, máy ngủ). */
@@ -252,7 +258,7 @@ export class TranslationWorker {
       // Lỗi ngoài lần dịch (đọc nội dung, chọn engine, lưu kết quả, event handler): không để job đứng `running` — đưa về như một lần thử lỗi `internal`.
       try {
         if (this.deps.repository.get(job.id)?.status !== "running") return;
-        this.record(this.settleFailure(job, "internal", ms(), state.provider));
+        this.record(this.settleFailure(job, "internal", ms(), state));
       } catch (e2) {
         this.logError(e2); // chính lệnh này lỗi: job đứng running tới lần recover sau
       }
@@ -297,19 +303,19 @@ export class TranslationWorker {
   }
 
   /** Quyết định thử lại / failed / chờ cho một lần lỗi, ghi trong UoW riêng. */
-  private settleFailure(job: TranslationJob, code: JobErrorCode, ms: number, provider: TranslationProviderId | undefined): TranslateOutcome {
+  private settleFailure(job: TranslationJob, code: JobErrorCode, ms: number, state: RunState): TranslateOutcome {
     const { repository, unitOfWork, clock, policy } = this.deps;
     const decision = retryDecision(code, job.attempts, policy, clock.now());
     const at = clock.now().toISOString();
     if (decision.action === "fail") {
       unitOfWork.run(() => repository.fail(job.id, decision.lastError, at));
-      return { kind: "fail", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, ms, ...withProvider(provider) };
+      return { kind: "fail", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, ms, ...runTail(job, state) };
     }
     unitOfWork.run(() =>
       repository.reschedule(job.id, { attempts: decision.attempts, nextAttemptAt: decision.nextAttemptAt, lastError: decision.lastError }, at),
     );
-    if (decision.action === "wait") return { kind: "wait", jobId: job.id, reason: code, nextSec: decision.delaySec, ...withProvider(provider) };
-    return { kind: "retry", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, nextSec: decision.delaySec, ms, ...withProvider(provider) };
+    if (decision.action === "wait") return { kind: "wait", jobId: job.id, reason: code, nextSec: decision.delaySec, ...runTail(job, state) };
+    return { kind: "retry", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, nextSec: decision.delaySec, ms, ...runTail(job, state) };
   }
 
   private async process(job: TranslationJob, ms: () => number, state: RunState): Promise<TranslateOutcome> {
@@ -343,8 +349,13 @@ export class TranslationWorker {
     const chars = contents.reduce((n, c) => n + c.text.length, 0);
 
     // (071, D-2) Chọn engine cho trọn lần chạy này, ngay trước khi dịch; đổi provider sau đó không chạm lần chạy đang dở.
-    const { provider, translator } = engines.select();
+    // (116, D-4) Theo người yêu cầu của job; nguồn key ghi lên job ngay (Hàng đợi thấy trong lúc chạy).
+    const { provider, translator, keySource } = engines.select(job.requester);
     state.provider = provider;
+    if (keySource !== null) {
+      state.keySource = keySource;
+      unitOfWork.run(() => repository.recordKeySource(job.id, keySource));
+    }
 
     const controller = new AbortController();
     this.controllers.set(job.id, controller);
@@ -368,13 +379,13 @@ export class TranslationWorker {
       repository.drop(job.id);
       return true;
     });
-    if (cancelled) return { kind: "cancel", jobId: job.id, ms: ms(), provider };
+    if (cancelled) return { kind: "cancel", jobId: job.id, ms: ms(), provider, ...runTail(job, state) };
 
     if (failure || !result) {
       const e = failure?.error;
       const code: JobErrorCode = e instanceof TranslationFailure ? e.reason : "internal";
       this.recordEngineRun(code, provider);
-      return this.settleFailure(job, code, ms(), provider);
+      return this.settleFailure(job, code, ms(), state);
     }
 
     const translatedAt = now();
@@ -393,6 +404,6 @@ export class TranslationWorker {
       publisher.publish([{ type: "TranslationReady", projectId: job.projectId, issueId: job.issueId, contents: items, occurredAt: translatedAt }]);
     });
     if (result.model !== null) this.recordEngineRun("ok", provider); // trúng cache hết (engine=skipped) thì không gọi engine
-    return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms(), ...(result.outputTokens !== undefined ? { outTokens: result.outputTokens } : {}), provider };
+    return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms(), ...(result.outputTokens !== undefined ? { outTokens: result.outputTokens } : {}), provider, ...runTail(job, state) };
   }
 }

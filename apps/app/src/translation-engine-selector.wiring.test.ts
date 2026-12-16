@@ -110,7 +110,7 @@ describe("071 AC-12 composition root nhánh thật chọn engine cho mỗi lần
     expect((await a.translateIssue(iss(1))).ok).toBe(1);
     expect(a.cliSpawns()).toBe(1);
     expect(a.api.sent).toHaveLength(0);
-    expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] OK .* provider=claude-cli$/);
+    expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] OK .* provider=claude-cli requester=- key=cli$/);
 
     // chọn anthropic-api, không dựng lại deps
     expect(a.deps.aiSettings.selectProvider.select("anthropic-api", 1).ok).toBe(true);
@@ -126,7 +126,7 @@ describe("071 AC-12 composition root nhánh thật chọn engine cho mỗi lần
       expect(s.body.max_tokens).toBe(32_768); // 121: mặc định khối translator, không còn 16 384
     }
     expect(a.providerOptions.at(-1)).toMatchObject({ defaultTimeoutMs: 900_000, maxOutputTokens: 32_768 }); // 121: hạn không còn lấy timeoutSeconds (45) của cấu hình CLI;
-    expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] OK .* provider=anthropic-api$/);
+    expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] OK .* provider=anthropic-api requester=- key=app$/);
     expect(a.deps.storage.raw.prepare("SELECT DISTINCT model FROM content_translation WHERE issue_id = 'I_2'").all()).toEqual([{ model: "corp/fast-reported" }]);
 
     // thay model của key (giữ token) → request kế tiếp mang model mới, không restart
@@ -144,9 +144,9 @@ describe("071 AC-12 composition root nhánh thật chọn engine cho mỗi lần
     expect(a.api.sent.length).toBe(sentBefore);
     expect(a.cliSpawns()).toBe(1);
     expect(a.jobs()).toEqual([{ status: "queued", attempts: 0, last_error: "not_configured" }]);
-    expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=anthropic-api$/);
+    expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=anthropic-api requester=- key=app$/);
     const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
-    const selected = a.deps.translationEngines.select();
+    const selected = a.deps.translationEngines.select(null);
     expect(selected.provider).toBe("anthropic-api");
     await expect(selected.translator.translate(req)).rejects.toMatchObject({ reason: "not_configured", detail: expect.stringMatching(/^(key|base_url)_needs_reentry$/) });
 
@@ -156,12 +156,43 @@ describe("071 AC-12 composition root nhánh thật chọn engine cho mỗi lần
     a.close();
   });
 
+  it("116 AC-17: luật key theo người yêu cầu — key riêng (token + model của member), chưa có key riêng → key app, tắt key chung → not_configured, không gọi gateway", async () => {
+    const a = boot();
+    a.seedCredential();
+    expect(a.deps.aiSettings.selectProvider.select("anthropic-api", 1).ok).toBe(true);
+    const MEMBER_TOKEN = "sk-mem-0123456789abcdefMEMB";
+    expect(a.deps.accountAiKey.saveKey.save(7, { token: MEMBER_TOKEN, model: "m1" })).toEqual({ ok: true });
+    const req = (text: string) => ({ direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text }], context: { glossary: [] } }) as const;
+
+    const own = a.deps.translationEngines.select({ userId: 7, keyRule: "requester" });
+    expect(own).toMatchObject({ provider: "anthropic-api", keySource: "user" });
+    await own.translator.translate(req("ログイン"));
+    expect(a.api.sent.at(-1)!.body.model).toBe("m1");
+    expect(a.api.sent.at(-1)!.headers.get("authorization")).toBe(`Bearer ${MEMBER_TOKEN}`);
+
+    const shared = a.deps.translationEngines.select({ userId: 8, keyRule: "requester" });
+    expect(shared.keySource).toBe("app");
+    await shared.translator.translate(req("設定"));
+    expect(a.api.sent.at(-1)!.body.model).toBe(CRED.model);
+    expect(a.api.sent.at(-1)!.headers.get("x-api-key")).toBe(CRED.token);
+
+    expect(a.deps.aiSettings.setSharedKeyScope.set("member-translate", false, 1).ok).toBe(true);
+    const off = a.deps.translationEngines.select({ userId: 8, keyRule: "requester" });
+    expect(off.keySource).toBeNull();
+    const sent = a.api.sent.length;
+    await expect(off.translator.translate(req("保存"))).rejects.toMatchObject({ reason: "not_configured", detail: "shared_key_off" });
+    expect(a.api.sent.length).toBe(sent);
+    expect(a.deps.translationEngines.select({ userId: 1, keyRule: "app" }).keySource).toBe("app");
+    expect(a.cliSpawns()).toBe(0);
+    a.close();
+  });
+
   it("anthropic-api mà cấu hình CLI hỏng → not_configured như CLI, không gọi fetch", async () => {
     const a = boot({ cli: "missing" });
     a.seedCredential();
     expect(a.deps.aiSettings.selectProvider.select("anthropic-api", 1).ok).toBe(true);
     const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
-    await expect(a.deps.translationEngines.select().translator.translate(req)).rejects.toMatchObject({ reason: "not_configured" });
+    await expect(a.deps.translationEngines.select(null).translator.translate(req)).rejects.toMatchObject({ reason: "not_configured" });
     expect(a.api.sent).toHaveLength(0);
     a.close();
   });
@@ -169,9 +200,9 @@ describe("071 AC-12 composition root nhánh thật chọn engine cho mỗi lần
   it("AC-14: setting ai.provider lạ (agent-sdk) hoặc vắng → bộ chọn trả claude-cli, kể cả khi credential API dùng được", async () => {
     const a = boot();
     a.seedCredential();
-    expect(a.deps.translationEngines.select().provider).toBe("claude-cli"); // vắng
+    expect(a.deps.translationEngines.select(null).provider).toBe("claude-cli"); // vắng
     a.deps.settings.set("ai.provider", "agent-sdk");
-    const selected = a.deps.translationEngines.select();
+    const selected = a.deps.translationEngines.select(null);
     expect(selected.provider).toBe("claude-cli");
     const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
     await selected.translator.translate(req);
@@ -184,7 +215,7 @@ describe("071 AC-12 composition root nhánh thật chọn engine cho mỗi lần
     const a = boot();
     a.seedCredential();
     const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン画面" }], context: { glossary: [] } } as const;
-    const run = () => a.deps.translationEngines.select().translator.translate(req);
+    const run = () => a.deps.translationEngines.select(null).translator.translate(req);
     expect((await run()).model).not.toBeNull(); // CLI gọi engine
     expect(a.cliSpawns()).toBe(1);
     a.deps.aiSettings.selectProvider.select("anthropic-api", 1);
@@ -208,11 +239,11 @@ describe("121 AC-1..AC-4 khối translator trong config.json", () => {
     a.seedCredential();
     a.deps.aiSettings.selectProvider.select("anthropic-api", 1);
     a.setTranslator({ maxOutputTokens: 40_000, timeoutSeconds: 1200 });
-    await a.deps.translationEngines.select().translator.translate(req);
+    await a.deps.translationEngines.select(null).translator.translate(req);
     expect(a.providerOptions.at(-1)).toMatchObject({ defaultTimeoutMs: 1_200_000, maxOutputTokens: 40_000 });
     expect(a.api.sent.at(-1)?.body.max_tokens).toBe(40_000);
     a.setTranslator({ maxOutputTokens: 50_000 });
-    await a.deps.translationEngines.select().translator.translate({ ...req, segments: [{ id: "a", text: "別の文章" }] });
+    await a.deps.translationEngines.select(null).translator.translate({ ...req, segments: [{ id: "a", text: "別の文章" }] });
     expect(a.api.sent.at(-1)?.body.max_tokens).toBe(50_000);
     expect(a.providerOptions.at(-1)).toMatchObject({ defaultTimeoutMs: 900_000 });
     a.close();
@@ -225,7 +256,7 @@ describe("121 AC-1..AC-4 khối translator trong config.json", () => {
     a.deps.aiSettings.selectProvider.select("anthropic-api", 1);
     for (const [bad, field] of [[{ maxOutputTokens: 500 }, "translator.maxOutputTokens"], [{ timeoutSeconds: 99999 }, "translator.timeoutSeconds"], ["x", "translator"]] as const) {
       a.setTranslator(bad);
-      const e = await a.deps.translationEngines.select().translator.translate(req).then(() => null, (x: unknown) => x as Error & { reason: string; field?: string });
+      const e = await a.deps.translationEngines.select(null).translator.translate(req).then(() => null, (x: unknown) => x as Error & { reason: string; field?: string });
       expect(e).toMatchObject({ reason: "not_configured", field });
       expect(e?.message).toContain(field);
       expect(e?.message).not.toContain("99999");
@@ -236,7 +267,7 @@ describe("121 AC-1..AC-4 khối translator trong config.json", () => {
     const report = await a.translateIssue(iss(1));
     expect(report).toMatchObject({ ok: 0, failed: 0, retried: 1 });
     expect(a.jobs()).toEqual([{ status: "queued", attempts: 0, last_error: "not_configured" }]);
-    expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=anthropic-api$/);
+    expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=anthropic-api requester=- key=app$/);
     expect(a.api.sent).toHaveLength(0);
     a.close();
   });
@@ -244,7 +275,7 @@ describe("121 AC-1..AC-4 khối translator trong config.json", () => {
   it("AC-4: provider claude-cli vẫn dùng timeoutSeconds của cấu hình CLI, khối translator không ảnh hưởng", async () => {
     const a = boot();
     a.setTranslator({ maxOutputTokens: 40_000 });
-    await a.deps.translationEngines.select().translator.translate(req);
+    await a.deps.translationEngines.select(null).translator.translate(req);
     expect(a.cliSpawns()).toBe(1);
     expect(a.providerOptions).toHaveLength(0);
     expect(a.api.sent).toHaveLength(0);

@@ -74,3 +74,23 @@ describe("006c AC-13 dòng [queue] mới", () => {
     expect(formatQueueFailLine({ kind: "internal" })).toBe("[queue] FAIL internal");
   });
 });
+
+describe("116 AC-18 dòng [translate] ghi người yêu cầu và nguồn key", () => {
+  const cases: Array<[TranslateOutcome, string]> = [
+    [{ kind: "ok", jobId: 17, segments: 3, chars: 1450, engine: "called", attempt: 1, ms: 15, provider: "anthropic-api", requester: 7, keySource: "user" }, "[translate] OK job=17 segments=3 chars=1450 engine=called attempt=1 ms=15 provider=anthropic-api requester=7 key=user"],
+    [{ kind: "ok", jobId: 18, segments: 1, chars: 210, engine: "skipped", attempt: 1, ms: 4, provider: "claude-cli", requester: null, keySource: "cli" }, "[translate] OK job=18 segments=1 chars=210 engine=skipped attempt=1 ms=4 provider=claude-cli requester=- key=cli"],
+    [{ kind: "retry", jobId: 19, reason: "timeout", attempt: 1, maxAttempts: 3, nextSec: 60, ms: 12, provider: "anthropic-api", requester: 1, keySource: "app" }, "[translate] RETRY job=19 reason=timeout attempt=1/3 next=60s ms=12 provider=anthropic-api requester=1 key=app"],
+    [{ kind: "fail", jobId: 20, reason: "internal", attempt: 1, maxAttempts: 3, ms: 3, requester: 7 }, "[translate] FAIL job=20 reason=internal attempt=1/3 ms=3 requester=7"],
+    [{ kind: "wait", jobId: 21, reason: "not_configured", nextSec: 1800, provider: "anthropic-api", requester: 7 }, "[translate] WAIT job=21 reason=not_configured next=1800s provider=anthropic-api requester=7"],
+    [{ kind: "cancel", jobId: 24, ms: 1200, provider: "claude-cli", requester: null, keySource: "cli" }, "[translate] CANCEL job=24 ms=1200 provider=claude-cli requester=- key=cli"],
+  ];
+  it.each(cases)("%j", (outcome, line) => {
+    expect(formatTranslateLine(outcome)).toBe(line);
+  });
+
+  it("không chứa token, model, username: chỉ id số hoặc '-' và mã nguồn key", () => {
+    const line = formatTranslateLine({ kind: "ok", jobId: 1, segments: 1, chars: 5, engine: "called", attempt: 1, ms: 1, provider: "anthropic-api", requester: 42, keySource: "user" });
+    expect(line).toMatch(/ requester=42 key=user$/);
+    expect(line).not.toMatch(/sk-|model|user:|username/);
+  });
+});

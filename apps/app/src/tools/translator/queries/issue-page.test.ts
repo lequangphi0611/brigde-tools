@@ -103,7 +103,7 @@ describe("AC-23 IssuePageQuery", () => {
     expect(page.get("A", { kind: "all" }, "local")!.translateNow).toEqual({ count: 4 }); // body rỗng không tính
     jobs.enqueue({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], reason: "new_comment", occurredAt: T });
     expect(page.get("A", { kind: "all" }, "local")!.translateNow).toEqual({ count: 3 });
-    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A", "comment:c2", "comment:c3"], occurredAt: T });
+    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A", "comment:c2", "comment:c3"], occurredAt: T, requester: { userId: 1, keyRule: "app" } });
     expect(page.get("A", { kind: "all" }, "local")!.translateNow).toEqual({ count: 0 });
   });
 
