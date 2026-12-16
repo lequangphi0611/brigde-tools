@@ -1,0 +1,12 @@
+/* Khối "Owner member được thêm board" (118 UI-7): thẻ viền như khối Cài đặt AI; ô nhập như textarea của worklog (094). */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+.heading { margin: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.form { display: flex; flex-direction: column; gap: var(--space-2); max-width: 560px; }
+.form label { margin: 0; }
+.textarea { display: block; width: 100%; min-width: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-family: var(--font-mono); resize: vertical; box-sizing: border-box; }
+.textarea[aria-invalid="true"] { border-color: var(--status-failed); }
+.textarea:disabled { background: var(--surface-2); color: var(--ink-muted); border-color: transparent; }
+.error { margin: 0; color: var(--status-failed); }
+.actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; padding-top: var(--space-1); }
+.saved { margin: 0; color: var(--ink-muted); }
