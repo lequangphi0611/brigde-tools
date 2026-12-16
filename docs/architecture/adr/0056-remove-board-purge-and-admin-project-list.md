@@ -59,7 +59,14 @@
 - `DELETE /api/projects/:seq` 2xx phát mọi chủ đề translator (route `scoped`, 052) kèm `admin.members`, `admin.invites` (`EXTRA_TOPICS` ở `server/push/route-signals.ts`): gỡ board thu hồi quyền và sửa quyền mẫu link mời, màn Thành viên/Link mời của admin đang mở làm mới.
 - Web: hộp xác nhận chung `project-remove-confirm` ở feature `tools/translator/features/project-removal` (admin mở từ `/admin/projects`, member từ đầu Backlog khi `project.addedByMe`).
 
+## Bổ sung 120b (`docs/features/120b-edit-close-rule/spec.md`)
+- **Quyền sửa quy tắc đóng = quyền gỡ board** (đọc chặt Nhật ký QĐ 4 của epic): quyết định thuần `closeRuleEditDecision` (`tools/translator/contexts/tracking/domain/close-rule-edit.ts`) cùng thứ tự, cùng đầu vào `ProjectAudienceOf` với `projectRemovalDecision`: nguồn `config` → `config_project`; phạm vi `all` → được bất kể người xem; người thêm → được khi không còn member khác (kể cả đang khoá) được cấp board và không link mời còn hiệu lực có board (`shared_with_others`); người khác → `not_adder`. Kiểu lý do riêng, `ProjectRemovalDenial` không đổi.
+- **Board nguồn `config` không sửa từ UI**: `SyncConfiguredProjects` ghi đè quy tắc theo `config.json` mỗi lần khởi động, nên sửa trong file (như gỡ).
+- **Áp ở chu kỳ poll kế tiếp**, không tính lại lúc lưu (app không lưu Status từng issue, "ngay" buộc quét board trong request): `ChangeCloseRule` chỉ `UPDATE status_field, closed_statuses` (port `TrackingRepository.setCloseRule`), không ghi `project_issue`/`issue`, không event, không gọi GitHub; nhánh thật `scheduler.wake()` khi `changed: true`. Chu kỳ đang chạy lúc lưu ghi theo quy tắc cũ, vòng sau sửa. Issue mở ra do quy tắc mới mà mốc GitHub không đổi không được phát hiện lại (không báo, không job; người xem bấm "Tải nội dung" ở Backlog).
+- Route `scoped` (ADR-0053 Bổ sung 120b): `POST /api/projects/:seq/close-rule/inspect` (thân `{}`, đọc field của board bằng `describeProject`; bị từ chối thì không gọi GitHub), `PUT /api/projects/:seq/close-rule`. Log `[projects] CLOSE_RULE …` chỉ mã, số, `userId` (không tên field/cột).
+- Web: hộp chung `close-rule-dialog` (feature `tools/translator/features/close-rule`), mở từ nút "Quy tắc đóng" ở ô Thao tác của board `app` trên màn project (admin) và ở đầu Backlog (member là người thêm, cùng điều kiện nút gỡ; không phụ thuộc người xem khác). Phần chọn field/cột tách từ wizard (`RulesPicker`). Không migration, không ADR mới.
+
 ## Để mở
 - Dọn dữ liệu của board bỏ qua `config.json`; gỡ board nguồn `config` từ UI.
 - Loại mục `self_granted` (119) trong `activity` và huy hiệu; chuông báo admin (Để sau của epic).
-- Sửa quy tắc đóng trên màn project (120b).
+- ~~Sửa quy tắc đóng trên màn project (120b).~~ Đã làm ở 120b (mục "Bổ sung 120b").

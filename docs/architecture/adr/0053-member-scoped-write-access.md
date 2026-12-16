@@ -72,3 +72,6 @@
 - `POST /api/projects/inspect`, `POST /api/projects` thêm `409 { error: "self_grantable", title }` (board đang theo dõi ngoài phạm vi, không hạn chế); `tracked_not_granted` giữ cho board hạn chế.
 - Route `write` mới (chỉ admin): `PUT /api/projects/:seq/restricted` (cờ board hạn chế).
 - Re-lock: không, theo mặc định spec 119 Câu hỏi 1 (board `config`, board có sẵn và board member thêm mặc định hạn chế).
+
+## Bổ sung 120b (ADR-0056 Bổ sung 120b, `docs/features/120b-edit-close-rule/spec.md`)
+- Route `scoped` thêm `POST /api/projects/:seq/close-rule/inspect` (thân chỉ `{}` kèm JSON: `POST` không đi với `bodyOptional`, ADR-0044) và `PUT /api/projects/:seq/close-rule` (thân strict `{ statusField: string | null, closedStatuses: string[] }`), cả hai đăng ký qua `scopedRoute`. Ngoài phạm vi → `404 project_not_found` như không tồn tại; từ chối theo quyết định sửa quy tắc (cùng quyết định gỡ của 120a) → `409 config_project | not_adder | shared_with_others`; `inspect` là `POST` vì chạy `gh` theo yêu cầu và `scoped` không nhận `GET`.
