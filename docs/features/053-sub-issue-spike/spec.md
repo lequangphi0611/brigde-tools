@@ -1,6 +1,6 @@
 # 053 — Spike GHES cho sub-issue: Sub-issues gốc, tasklist trong body, chi phí quét
 
-- Trạng thái: approved
+- Trạng thái: in-progress (chờ user chạy trên Windows)
 - Tool: translator (lệnh CLI `github-check`, `apps/app/src/tools/translator/cli/github-check/`)
 - Context: Tracking (adapter `GhCliGateway` + `fake-gh.mjs`; **không** đổi port `GitHubGateway`, `FakeGitHub`, contract test, poller)
 - Cần UI: không
