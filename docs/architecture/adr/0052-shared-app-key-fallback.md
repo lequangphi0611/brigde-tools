@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-16, implement 114; Bổ sung 115 Accepted 2026-12-16, implement 115)
 - Ngày: 2026-12-16
-- Liên quan: story 114 (`docs/features/114-shared-app-key/spec.md`); epic `docs/product/epics/member-self-serve.md` (QĐ 1, mục 5, mục 8 "ADR A", mục 12 câu 1); spec 073 (D-5, D-10, invariant "không rơi sang key của app"); ADR-0040 (Kho bí mật AI), ADR-0046 (gọi AI theo key người dùng qua port của tool), ADR-0042 (radio provider của job dịch); story sau dùng lại: 115 (phạm vi theo tính năng), 116 (job dịch do member yêu cầu)
+- Liên quan: story 114 (`docs/features/114-shared-app-key/spec.md`); epic `docs/product/epics/member-self-serve.md` (QĐ 1, mục 5, mục 8 "ADR A", mục 12 câu 1); spec 073 (D-5, D-10, invariant "không rơi sang key của app"); ADR-0040 (Kho bí mật AI), ADR-0046 (gọi AI theo key người dùng qua port của tool), ADR-0042 (radio provider của job dịch); story sau dùng lại: 115 (phạm vi theo tính năng), 116 (job dịch do member yêu cầu). **Bổ sung bởi ADR-0054** (116): job dịch do member yêu cầu là người dùng thứ hai của `resolveForUser` (tính năng `member-translate`); lỗi key riêng của người yêu cầu → job `failed` ngay, không rơi sang key app
 
 ## Bối cảnh
 - 073 chốt: **key cá nhân không bao giờ thay cho key của app và ngược lại**; port `UserAiCredentialSource.resolveForUser` chỉ trả key `user:<id>`; tool thiếu key thì hiện Notice + nút tới `/account/ai-key` (D-10). Worklog (095, 098, 099, 101) gọi AI qua công thức đó (ADR-0046), nên member chưa có virtual key riêng thì không dùng được tool AI nào.
@@ -44,7 +44,7 @@
 
 ## Để mở
 - ~~Phạm vi theo tính năng và danh mục tính năng (115).~~ Đã chốt ở Bổ sung 115.
-- Nguồn key trên job dịch, lỗi key tách khỏi lỗi job, hành vi khi radio = CLI (116, ADR C của epic).
+- ~~Nguồn key trên job dịch, lỗi key tách khỏi lỗi job, hành vi khi radio = CLI (116, ADR C của epic).~~ Đã chốt ở ADR-0054 (Accepted, implement 116).
 - Cách LiteLLM báo hết budget (429 hay 400) với virtual key của app: Cần kiểm chứng trên LiteLLM thật (bảng kiểm tay của 114); mã khác 429 hiện rơi vào `failed` như lỗi khác.
 
 ## Ghi nhận khi triển khai (114)
@@ -81,3 +81,6 @@ Trả lời mục "Để mở" thứ nhất (phạm vi theo tính năng, danh m�
 - Web: khối `ai-shared-scope-block` trên Cài đặt AI (query con `["admin","ai-settings","shared-key-scope"]`, đổi là `PUT`, xong tải lại tiền tố `["admin","ai-settings"]`); bảng nhãn theo mã ở `apps/app/web/src/app/ai-connection/shared-key-features.ts` (dùng chung khối phạm vi và đoạn `account-ai-key-in-use-excluded` của trang Key AI; mã chưa có nhãn hiện chính mã); Notice `shared_key_off` ở chat và Cải thiện instruction có link tới `/account/ai-key`.
 - Thứ tự commit: domain (luật có phạm vi, `shared_key_off`) → worklog-assistant (lý do đi qua hai port và hai tập `CREDENTIAL_REASONS`) → application + danh mục + composition root → HTTP → web → docs. Worklog đi trước application vì kiểu lý do của port tool phải nhận `shared_key_off` trước khi composition root truyền nó qua.
 - Cho 116: thêm đúng một mục (đề xuất `member-translate`) vào `SHARED_KEY_FEATURES` và một nhãn ở `shared-key-features.ts` (web), truyền mã ở adapter của job. Vì lưu danh sách tắt, tính năng mới **bật** mặc định kể cả khi admin đã tắt `worklog`.
+
+**Hệ quả đã thực hiện (116, ADR-0054)**
+- Danh mục `SHARED_KEY_FEATURES = ["worklog", "member-translate"]` (hằng `MEMBER_TRANSLATE_AI_FEATURE`), bật mặc định; nhãn web "Issue Translator (Dịch ngay của thành viên)" ở `shared-key-features.ts`. Bộ chọn engine của job có luật key `requester` và kiểm key lúc Dịch ngay của member (`JobKeyCheck`) gọi `resolveForUser(userId, "member-translate")`; luật key chung và tập lý do không đổi. Quyết định 8 giữ: Dịch ngay của admin và job tự dịch dùng radio + key của app.

@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-01, sau 006/006c)
 - Ngày: 2026-12-01
-- Liên quan: ADR-0003 (runner, `concurrency` / `timeoutSeconds`), ADR-0006 (port theo lô), ADR-0008 (lưu trữ), ADR-0009 (cache theo đoạn), ADR-0011 (event đồng bộ trong transaction), story 006 (`docs/features/006-translation-job-queue/spec.md`), 007, 008, 006b, 014
+- Liên quan: ADR-0003 (runner, `concurrency` / `timeoutSeconds`), ADR-0006 (port theo lô), ADR-0008 (lưu trữ), ADR-0009 (cache theo đoạn), ADR-0011 (event đồng bộ trong transaction), story 006 (`docs/features/006-translation-job-queue/spec.md`), 007, 008, 006b, 014. **Bổ sung bởi ADR-0054** (116): job mang người yêu cầu + luật key, nguồn key của lần chạy, ba mã lỗi key không tính lượt thử
 
 ## Bối cảnh
 - 005b phát `ContentChanged { issueId, contentIds, reason }` trong transaction của Tracking (ADR-0011). Handler phải đồng bộ, chỉ ghi DB; việc chậm (gọi `claude -p`, 100–150 giây mỗi lần trên máy thật) do bên nghe tự chạy ngoài transaction từ bảng của mình.
@@ -53,6 +53,11 @@ Chọn b + d + f + h.
 - `JobItem.reason` thêm `requested` (migration `0007` dựng lại `job_content`); `jobPriority` thêm mức 2; thứ tự gộp `new_issue` > `new_comment` > `requested` > `edited`. Dịch ngay là một đường ghi job thứ hai bên cạnh handler `ContentChanged`, cùng bảng, cùng index unique có điều kiện, trong một `UnitOfWork`.
 - Worker: issue đang đóng chỉ bỏ mục không phải `requested` (trước đây bỏ cả job). Không toast cho `requested`.
 - Không đổi quyết định gốc: một job = một issue, đọc text lúc chạy, không lịch sử job.
+
+## Cập nhật 116 (người yêu cầu, lỗi key; ADR-0054)
+- Bảng `job` thêm `requester_user_id`, `requester_key_rule`, `last_key_source` (migration `0035`, không FK sang bảng tài khoản); vẫn một job `queued`/`failed` mỗi issue, người yêu cầu ở mức job ("người bấm gần nhất").
+- `JobErrorCode` thêm `key_rejected`, `rate_limited`, `key_unavailable`; lỗi key **không cộng lượt thử**: key riêng của người yêu cầu lỗi hoặc `key_unavailable` → `failed` ngay; key của app lỗi → chờ `retryMaxDelaySec` như `not_configured`. Poll mở lại job lỗi key thì bỏ người yêu cầu.
+- Không đổi quyết định gốc: job xong vẫn xoá hàng, người yêu cầu và nguồn key sau đó chỉ còn ở dòng `[translate]`.
 
 ## Cần kiểm chứng
 - Thời gian một job theo độ dài trên máy thật (dòng `[translate] … chars=… ms=…`, bảng kiểm của 006) để chọn lại `timeoutSeconds` / `concurrency`.

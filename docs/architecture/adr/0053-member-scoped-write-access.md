@@ -1,7 +1,8 @@
 # ADR-0053: Mức truy cập `scoped`: member ghi dữ liệu dùng chung trong phạm vi board được cấp
 
-- Trạng thái: Proposed (2026-12-16, story 116)
+- Trạng thái: Accepted (2026-12-16, implement 116)
 - Ngày: 2026-12-16
+- Bổ sung: ADR-0031 (mức truy cập thứ tư `scoped`, đảo "`write` chỉ admin" theo từng route có chủ ý)
 - Liên quan: story 116 (`docs/features/116-member-translate/spec.md`, D-1); epic `docs/product/epics/member-self-serve.md` (QĐ 2, mục 5, mục 8 "ADR B"); ADR-0031 (quyền theo tool/project, mức `read`/`self`/`write`, `adminOnly`), ADR-0017 (metadata `{ tool, access }`, `GET ⇔ read`); story 031 (chế độ chỉ xem của member); story sau dùng lại: 117 (mở URL / Tải nội dung), 118, 119, 120a, 120b
 
 ## Bối cảnh
@@ -32,3 +33,11 @@
 
 ## Để mở
 - Có nên đưa kiểm phạm vi vào một helper đăng ký route (`api.scopedRoute(…, (c, scope) => …)`) để không quên: chốt khi 117 thêm route `scoped` thứ hai.
+
+## Ghi nhận khi triển khai (116)
+- Router: `createApiRouter(app, { …, scopedTools })` nhận danh sách tool được khai `scoped`; `server/app.ts` truyền `SCOPED_TOOLS` (`server/tool-catalog.ts`, tính từ `GRANTABLE_TOOLS` có `scope: "project"`, hôm nay `["translator"]`; test bảng route giữ đẳng thức này). Route `scoped` bị từ chối lúc dựng khi đi với `GET` (luật `GET ⇔ read` có sẵn), `public`, `adminOnly` (`adminOnly` chỉ đi với `read`), hoặc tool ngoài `SCOPED_TOOLS` (`app`, `admin`, tool `scope: "none"` như `worklog-assistant`). Kiểm JSON/415 và trần thân áp cho mọi mức khác `read`.
+- `decideRouteAccess`: member có tool → `allow` cho `scoped`; route tool `app` với `scoped` → `forbidden` (phòng thủ, router đã chặn lúc dựng). Tín hiệu đẩy: `scoped` 2xx như `write` (`route-signals.ts`).
+- Kiểm phạm vi của route đầu tiên (`POST /api/issues/:id/translate-now`): handler truyền `projectScopeOf(c)` vào use case `TranslateNow.run(issueId, { scope, requester })`; use case hỏi port đọc mới `IssueContentReader.isInScope(issueId, scope)`. Adapter `TrackingIssueContentReader.isInScope` **viết lại** luật `isIssueInScope` của Tracking (031: `all` luôn đúng; `only` cần một board đang chứa issue, của project đang theo dõi, trong phạm vi) trên port đọc của Tracking (`getIssue`, `listBoardsOf`), không import `tracking/domain` (luật L9 của `architecture.test.ts`: context chỉ chạm `tracking/application/*.port.ts`). Hai bản luật được giữ khớp bằng test của adapter và e2e "ngoài phạm vi" của 116; đổi luật phạm vi của Tracking phải sửa cả hai.
+- Người gọi tới tool qua tham số `requesterOf(c)` của `registerTranslatorApi` (`currentRequester` ở `server/viewer.ts`: admin → luật key `app`, member → `requester`; ADR-0054), translator không import Identity.
+- Web: member thấy Dịch ngay trên trang issue/panel (bỏ cổng `useIsAdmin` ở 3 chỗ); trang của member vẫn không gọi route `adminOnly` nào (031 AC-10 giữ). Re-lock: 030 AC-19 (bỏ `translate-now` khỏi mảng 403), 032 AC-13 (`200 { queued: 0 }`).
+- "Để mở" (helper đăng ký route `scoped`) giữ nguyên, chốt ở 117.

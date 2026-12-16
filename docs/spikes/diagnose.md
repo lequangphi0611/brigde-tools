@@ -339,12 +339,14 @@ Dòng `[translate]` (chỉ mã và số, không owner, node id, title, nội dun
 
 | Dòng | Ý nghĩa |
 |---|---|
-| `OK job=<id> segments=<n> chars=<n> engine=called\|skipped attempt=<n> ms=<n>[ outTokens=<n>]` | Dịch xong. (121) `outTokens` = số token output lớn nhất của một lần gọi con (job qua API; vắng khi không báo hoặc `engine=skipped`): dùng để chốt `translator.maxOutputTokens`. `chars` = tổng text gốc trước khi che; `ms` gồm cả khởi động `claude`, mọi lần gọi con và tra cache. Chỉ dòng `engine=called` dùng làm số đo |
+| `OK job=<id> segments=<n> chars=<n> engine=called\|skipped attempt=<n> ms=<n>[ outTokens=<n>] provider=<…> requester=<id>\|- key=app\|user\|cli` | Dịch xong. (121) `outTokens` = số token output lớn nhất của một lần gọi con (job qua API; vắng khi không báo hoặc `engine=skipped`): dùng để chốt `translator.maxOutputTokens`. `chars` = tổng text gốc trước khi che; `ms` gồm cả khởi động `claude`, mọi lần gọi con và tra cache. Chỉ dòng `engine=called` dùng làm số đo |
 | `RETRY job=<id> reason=<mã> attempt=<n>/<max> next=<s>s ms=<n>` | Lỗi tạm thời, thử lại sau `next` giây |
-| `FAIL job=<id> reason=<mã> attempt=<n>/<max> ms=<n>` | Hết lượt, `input_too_large` hoặc `output_too_large` (121, chạm trần output, không thử lại) |
-| `WAIT job=<id> reason=not_configured next=<s>s` | Chưa dùng được `claude` (cấu hình), không tính lần thử |
-| `SKIP job=<id> reason=closed\|missing` | Issue đã đóng / không còn nội dung |
+| `FAIL job=<id> reason=<mã> attempt=<n>/<max> ms=<n>` | Hết lượt, `input_too_large` hoặc `output_too_large` (121, chạm trần output, không thử lại). (116) Lỗi key của job do member yêu cầu: `reason=key_rejected\|rate_limited … key=user` (key riêng, không tự thử lại) hoặc `reason=key_unavailable` (không còn key lúc chạy, không có `key=`); không tính lượt thử (DB giữ số lượt trước lần chạy, dòng vẫn in `attempt` của lần đó) |
+| `WAIT job=<id> reason=not_configured next=<s>s` | Chưa dùng được `claude` (cấu hình), không tính lần thử. (116) Cũng `reason=key_rejected\|rate_limited … key=app`: key của app (hoặc key chung) bị LiteLLM từ chối/giới hạn, chờ như `not_configured` |
+| `SKIP job=<id> reason=closed\|missing\|unlistened requester=<id>\|-` | Issue đã đóng / không còn nội dung / không theo dõi (006b); (116) `requester` = người yêu cầu job (`-` = job của app/poll) |
 | `FAIL storage[ sqlite=<n>]`, `FAIL internal` | Lỗi của chính worker |
+
+(071, 116) Dòng có job (trừ `FAIL storage`/`FAIL internal`) nối thêm ` provider=<claude-cli\|anthropic-api>` (khi đã chọn engine), ` requester=<id>\|-` và ` key=app\|user\|cli` (khi đã chọn được key); bảng trên chỉ ghi phần chính. Bảng đầy đủ: `docs/operations/README.md` mục "Dòng trạng thái trong log".
 
 Dòng `[queue]`: `START recovered=<n> queued=<n> failed=<n>` (sau khi server lên), `STOP running=<n>` (khi Ctrl+C; job đang chạy sẽ được khôi phục lần sau), `FAIL storage[ sqlite=<n>]` / `FAIL internal` (khôi phục lỗi lúc khởi động: app thoát, exit 1).
 
@@ -723,6 +725,21 @@ Kiểm tay trên Windows công ty sau khi deploy bản có 114 (chạy nền, Li
 | S4 | Admin mở `/admin/ai-settings` | Khối "Key của app" có câu "Key này cũng là key chung: …"; bấm "Xoá key" rồi "Huỷ": hộp có thêm câu về người dùng chưa lưu key riêng |
 | S5 | (Tuỳ chọn, nếu đặt được budget nhỏ cho key của app trên LiteLLM) cho key app hết budget, member gửi một tin chat | Người dùng thấy "Gọi AI không thành công… báo admin", không có Notice dẫn tới trang Key AI; dòng `TURN … failed=failed … key=app`. **Ghi mã HTTP LiteLLM trả khi hết budget** (Cần kiểm chứng: 429 hay 400; mã khác 401/403/429 vẫn ra `failed`) |
 | S6 | Member lưu key riêng ở trang Key AI, gửi một tin chat | Phần tử đổi sang "Tool AI đang dùng key của bạn"; dòng `TURN … key=user` |
+
+Kết quả: (chưa chạy)
+
+## Kiểm Dịch ngay của member (116)
+
+Kiểm tay trên Windows công ty sau khi deploy bản có 116 (chạy nền, LiteLLM thật), spec `docs/features/116-member-translate/spec.md` AC-20. Radio "Cách gọi model khi dịch" là **API (LiteLLM)**; admin đã đặt base URL và key của app; khối "Phạm vi key chung" bật hàng "Issue Translator (Dịch ngay của thành viên)". Cần hai member được cấp Issue Translator trên cùng một board: **M1 có key AI riêng** (đã lưu ở `/account/ai-key`), **M2 không có key riêng**; mỗi người một issue trên board đó còn nội dung chưa dịch (nút "Dịch ngay (N)" hiện). Không dán key, host, model, tên người hay nội dung issue vào kết quả; chỉ ghi dòng log (đã bỏ phần thừa), mã HTTP, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| M1 | M1 mở issue của mình, bấm "Dịch ngay" | Câu "Đã đưa … nội dung vào hàng đợi dịch."; `logs\app.log` có `[translate] OK job=<id> … provider=anthropic-api requester=<id của M1> key=user` (không token, model, username) |
+| M2 | M2 làm như M1 trên issue của mình | `[translate] OK … requester=<id của M2> key=app` |
+| M3 | Admin tạm dừng hàng đợi ở `/queue`, M1 bấm "Dịch ngay" trên một issue khác còn nội dung chưa dịch, admin xem `/queue` rồi tiếp tục hàng đợi | Hàng của job ghi "Yêu cầu bởi <tên M1>" · "Chưa chọn key" (chưa chạy lần nào); khi job đang chạy hoặc đã lỗi, nguồn key là "Key riêng của người yêu cầu" (job của M2: "Key chung của app") |
+| M4 | Trên giao diện/API chi tiêu của LiteLLM, xem chi tiêu của virtual key của M1 và của key app quanh lúc M1, M2 | **Cần kiểm chứng (chưa kiểm):** chi tiêu của job M1 ghi vào key của M1, của job M2 vào key của app. Ghi có/không |
+| M5 | (Tuỳ chọn, nếu đặt được budget nhỏ cho key của M1 trên LiteLLM) cho key của M1 hết budget, M1 bấm "Dịch ngay" trên một issue còn nội dung chưa dịch | **Cần kiểm chứng (chưa kiểm): LiteLLM trả 429 hay 400 khi hết budget.** 429 → `[translate] FAIL … reason=rate_limited … key=user`, job `failed` ngay (không `RETRY`), trang issue của M1 có Notice "Key AI của bạn đang bị giới hạn", nhãn "Dịch lỗi (key bị giới hạn hoặc hết hạn mức)". 400 → hiện rơi vào lỗi dịch thường: `RETRY … reason=process_failed` tới hết lượt rồi `FAIL … reason=process_failed`, không có Notice lỗi key. Ghi mã HTTP thấy được (từ log LiteLLM) và dòng `[translate]` |
+| M6 | (Tuỳ chọn) M1 xoá key riêng khi admin đã tắt hàng "Issue Translator (Dịch ngay của thành viên)", rồi bấm "Dịch ngay" | Notice "Key chung không dùng cho Dịch ngay" có nút "Mở trang Key AI", không job mới, không dòng `[translate]`; bật lại hàng đó sau khi kiểm |
 
 Kết quả: (chưa chạy)
 

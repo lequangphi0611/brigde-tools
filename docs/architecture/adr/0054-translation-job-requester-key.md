@@ -1,6 +1,6 @@
 # ADR-0054: Job dịch mang người yêu cầu và luật key; chọn credential theo job; lỗi key tách khỏi lỗi job
 
-- Trạng thái: Proposed (2026-12-16, story 116)
+- Trạng thái: Accepted (2026-12-16, implement 116)
 - Ngày: 2026-12-16
 - Liên quan: story 116 (`docs/features/116-member-translate/spec.md`, D-2…D-7); epic `docs/product/epics/member-self-serve.md` (QĐ 1, QĐ 3, QĐ 9, mục 5, mục 7, mục 8 "ADR C", mục 12 câu 2); ADR-0012 (hàng đợi dịch bền), ADR-0042 (engine theo lần chạy job, radio provider, khoá cache), ADR-0052 (key chung, Bổ sung 115 phạm vi theo tính năng), ADR-0053 (mức `scoped`); epic claude-sdk-migration (076, 078 cũ, gộp vào 116)
 
@@ -44,8 +44,29 @@
 - (−) Key riêng của member trả cho cả mục poll gộp vào job của họ (QĐ 1 đã chấp nhận); mục `requested` của job lỗi key bị poll mở lại thì app trả.
 - (−) Ở chế độ CLI, member bấm Dịch tiêu `claude -p` của máy admin như job của app (đảo đề xuất "ẩn/vô hiệu" của epic claude-sdk-migration; CLI sắp bỏ).
 - (−) Job xong thì xoá hàng nên người yêu cầu/nguồn key chỉ còn trong log sau đó (ADR-0012 giữ).
-- Bổ sung ADR-0042 (chữ ký `select`), ADR-0012 (cột job, mã lỗi, quyết định thử lại), ADR-0052 (job dịch của member là người dùng thứ hai của `resolveForUser`).
+- Bổ sung ADR-0042 (chữ ký `select`), ADR-0012 (cột job, mã lỗi, quyết định thử lại), ADR-0052 (job dịch của member là người dùng thứ hai của `resolveForUser`); đã đánh dấu ở cả ba (116).
 
 ## Để mở
 - LiteLLM báo hết budget bằng 429 hay 400 với virtual key của member (bảng kiểm tay 116); 400 hiện rơi vào `process_failed`.
 - Báo lỗi key cho người yêu cầu ngoài trang issue (chuông) để sau (epic: chuông admin để sau).
+
+## Ghi nhận khi triển khai (116)
+- **Domain** (`translation-job.ts`): `TranslationRequester { userId, keyRule: JobKeyRule }`, `JobKeySource = "app" | "user" | "cli"`, `JobKeyErrorCode` (ba mã, nằm trong `JobErrorCode`) và `isKeyErrorCode`. Migration `0035-job-requester.sql`: cột `requester_user_id`, `requester_key_rule` (cùng null hoặc cùng có giá trị, `CHECK`), `last_key_source`; hàng cũ null. Repository: `requestTranslation` nhận người bấm, `retryFailed(jobId, now, requester)`, `recordKeySource(jobId, keySource)` (worker gọi ngay sau `select()`, Hàng đợi thấy trong lúc chạy).
+- **Luật gộp, chi tiết cài đặt** (bổ sung bảng D-3 của spec):
+
+| Thao tác | Người yêu cầu sau thao tác | `lastKeySource` |
+|---|---|---|
+| Job vừa `failed` vì lỗi key gộp vào job `queued` cùng issue (`mergeFailed`) | người yêu cầu của job `queued` (null nếu nó là job của app); người yêu cầu của job lỗi key bị bỏ | của job `queued` |
+| Poll mở lại job `failed` vì lỗi key (`applyChange`) | null | null (Hàng đợi hiện "Chưa chọn key" tới lần chạy kế) |
+
+  Các dòng khác của bảng D-3 đúng như spec; `mergeFailed` với job lỗi khác và `mergeRetried` lấy người yêu cầu của job đích nếu có, không thì của job trả về.
+- **Chọn credential** (`composition-root.ts`): hàm chung `resolveJobCredential(requester, credentials, userCredentials)` cho cả nhánh thật lẫn fake. Luật `requester` → `resolveForUser(userId, "member-translate")` (key riêng → `user`, key chung → `app`); không cho key → translator `not_configured` (câu `REQUESTER_KEY_UNAVAILABLE_MESSAGE`, `detail` = lý do), `keySource: null`, engine không được gọi, **không** rơi sang `resolve(APP_OWNER)`: key app chỉ tới job của member qua luật key chung. Null hoặc luật `app` → `resolve(APP_OWNER)` như ADR-0042 (thiếu → `not_configured`, nguồn `app`). Radio `claude-cli` → `cli`. Kiểm key lúc bấm: `jobKeyCheckOf` cài port `JobKeyCheck` (radio khác API → ok). Nhánh fake dựng `RecordingEngine` theo model của credential đã chọn (`engine-calls` phân biệt key riêng và key app).
+- **Phân loại và quyết định thử lại** (`retry-decision.ts`): `classifyJobError(failure, { requesterKeyMissing })` (thuần); `retryDecision(…, keySource)` thêm tham số nguồn key. `RetryDecision.fail` có `attempts?`: chỉ có ở lỗi key, mang số lượt **trước** lần chạy; repository `fail(jobId, lastError, now, attempts?)` ghi lại số đó (vắng = giữ số claim đã cộng, như trước 116). Nhánh `wait` nhận thêm `key_rejected`, `rate_limited` (key của app).
+- **Worker** ghi `EngineRunRecord` với mã **đã phân loại** (setting `translation.lastEngineRun`; `OUTCOMES` của adapter thêm ba mã mới, bản ghi lạ vẫn đọc thành null) và `keySource?` (vắng khi bộ chọn không cho key và ở bản ghi trước 116). Dòng `[translate] FAIL` của lỗi key vẫn in `attempt=<n>/<max>` với `n` là số đã cộng của claim, dù DB giữ số trước lần chạy (job mới bấm: log `attempt=1/…`, DB `0`); không sửa để định dạng dòng giữ một nghĩa ("lần thứ n").
+- **Dòng log**: ` requester=<userId>|-` trên OK/RETRY/FAIL/WAIT/CANCEL/SKIP (kể cả FAIL/RETRY `internal` trước khi chọn engine), ` key=app|user|cli` khi bộ chọn đã cho key (vắng ở `key_unavailable` và SKIP).
+- **Tình trạng**: `statusProblems` không coi `lastEngineRun` là `engine_failed` khi đó là `key_unavailable`, hoặc `key_rejected`/`rate_limited` với `keySource = user` (lỗi key riêng của người yêu cầu, người đó tự sửa); lỗi của key app (hoặc bản ghi không có nguồn key) vẫn là `engine_failed`. Bảng job lỗi theo lý do và `QUEUE_REASONS` có nhãn ba mã.
+- **Read model**: `QueueQuery` trả `requester: { userId, name, keyRule } | null` (tên qua port `AccountNames` ở `tools/translator/shared/ports/`, cài bằng `translatorAccountNamesOf` trên kho tài khoản; tài khoản không còn → `name = null`) và `keySource`. `IssuePageQuery.get(…, viewerUserId)` trả `translateNow.requesterKeyProblem`.
+- **Giới hạn đã biết** (để sau, không chặn 116):
+  - Khối "Lần gọi model cuối" trên trang Tình trạng chưa phân biệt key app với key riêng: lỗi key riêng của người yêu cầu vẫn hiện huy hiệu Lỗi ở khối đó (không thành vấn đề ở sidebar); câu ghi chú của ba mã (UI-4) nói rõ đó là key riêng và job không tự thử lại.
+  - Job `queued` sau `mergeFailed` với job lỗi key mang `lastError` lỗi key (nhãn "… thử lại lúc …") tới lần chạy kế, dù lần đó chạy bằng luật key của job `queued`.
+  - Khi key của app lỗi lúc chạy (job chờ), trang issue không có câu "báo admin" cho người dùng: cần read model mang nguồn key của job, ngoài AC (quyết định GATE 2); người dùng thấy nhãn "Dịch lỗi (key bị từ chối), thử lại lúc …".

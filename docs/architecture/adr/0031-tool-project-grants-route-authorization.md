@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted
 - Ngày: 2026-12-08
-- Liên quan: story 030 (spec `docs/features/030-tool-project-permissions/spec.md`), 031 (lọc dữ liệu translator theo project được cấp), 058/059 (link mời mang quyền), 033 (màn Thành viên); epic `docs/product/epics/platform.md` (GATE 1 mục 2, GATE 4 mục 1–3, mục 9.1, "ADR cần viết" mục 2); ADR-0017 (metadata `{ tool, access }`, `GET ⇔ read`, quyền ở server), ADR-0028 (tool không import context nền tảng), ADR-0029 (nợ: thiết lập riêng của người xem), ADR-0030 (tài khoản, phiên, cổng phiên)
+- Liên quan: story 030 (spec `docs/features/030-tool-project-permissions/spec.md`), 031 (lọc dữ liệu translator theo project được cấp), 058/059 (link mời mang quyền), 033 (màn Thành viên); epic `docs/product/epics/platform.md` (GATE 1 mục 2, GATE 4 mục 1–3, mục 9.1, "ADR cần viết" mục 2); ADR-0017 (metadata `{ tool, access }`, `GET ⇔ read`, quyền ở server), ADR-0028 (tool không import context nền tảng), ADR-0029 (nợ: thiết lập riêng của người xem), ADR-0030 (tài khoản, phiên, cổng phiên). **Bổ sung bởi ADR-0053** (116): mức truy cập thứ tư `scoped` (member có tool ghi dữ liệu dùng chung trong phạm vi project được cấp, handler kiểm phạm vi); quyết định 4 (`write` chỉ admin) giữ cho mọi route không chuyển sang `scoped`
 
 ## Bối cảnh
 - 029 đã có tài khoản với `role` (`admin`|`member`) và cổng phiên cho `/api/*`, nhưng chưa kiểm vai trò ở route nào (029 Câu hỏi 2). Mọi route đã khai `{ tool, access: "read" | "write" }` qua `createApiRouter` (ADR-0017).
@@ -36,4 +36,5 @@
 - Project bị bỏ/xoá để lại hàng quyền vô hại; 016 (xoá project) có thể dọn hàng quyền qua event nếu cần.
 - Hệ quả đã thực hiện (031): read model Inbox/Backlog/trang issue/project đang xem lọc theo phạm vi, `/api/unread` và `/api/onboarding` là `adminOnly`, web ẩn thao tác ghi và chuông với member.
 - Hệ quả đã thực hiện (103, ADR-0048): đọc/chưa đọc thành của riêng từng người xem, không còn read state trung tính cho phạm vi khác `all`; `GET /api/unread` bỏ `adminOnly` (chuông của mọi người có translator, đếm issue trong phạm vi); lệnh đọc/chưa đọc/tất cả thêm `PUT` mức `self` trên ba đường dẫn cũ, `POST` cũ giữ `write` (member 403, 030 AC-19 giữ). Web không còn ẩn chuông và đọc/chưa đọc với member; các thao tác ghi khác vẫn ẩn.
+- Hệ quả đã thực hiện (116, ADR-0053): `ApiAccess` thêm `scoped`; `POST /api/issues/:id/translate-now` chuyển từ `write` sang `scoped` (member có translator Dịch ngay trong board được xem, ngoài phạm vi 404); route ghi khác của translator giữ `write`. 030 AC-19 và 032 AC-13 re-lock theo.
 - ADR-0029: nợ `access: "self"` được trả; phần "read model nhận tập xem được = board được cấp" làm ở 031.
