@@ -192,6 +192,16 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     return { queued: waiting.length, running: running.length, runningJobIds: running.map((r) => r.id) };
   }
 
+  deleteTranslationsForIssues(issueIds: readonly string[]): number {
+    let deleted = 0;
+    for (let i = 0; i < issueIds.length; i += 500) {
+      const chunk = issueIds.slice(i, i + 500);
+      const r = this.db.raw.prepare(`DELETE FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")})`).run(...chunk);
+      deleted += Number(r.changes);
+    }
+    return deleted;
+  }
+
   retryFailed(jobId: number, now: string, requester: TranslationRequester): RetryFailedResult {
     const job = this.get(jobId);
     if (!job) return "not_found";

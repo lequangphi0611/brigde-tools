@@ -15,5 +15,7 @@ export interface ToastRepository {
   /** Mọi hàng còn `sending` (process chết giữa lúc gửi) → `failed` `interrupted`. Trả số hàng. */
   failInterrupted(at: string): number;
   countPending(): number;
+  /** 120a (ADR-0056 QĐ 2): xoá mọi hàng `toast` của các issue đã cho (issue bị xoá khi gỡ board); chia lô 500 id. Trả số hàng đã xoá. */
+  deleteForIssues(issueIds: readonly string[]): number;
   get(id: number): ToastRecord | undefined;
 }

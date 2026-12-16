@@ -39,6 +39,7 @@ import { SettingEngineRunRecordStore } from "./tools/translator/contexts/transla
 import { PollRecorder } from "./tools/translator/contexts/tracking/application/poll-recorder.ts";
 import { SettingPollRecordStore } from "./tools/translator/contexts/tracking/infrastructure/setting-poll-record-store.ts";
 import { EnqueueOnContentChanged } from "./tools/translator/contexts/translation/application/enqueue-on-content-changed.ts";
+import { PurgeTranslationsOnProjectRemoved } from "./tools/translator/contexts/translation/application/purge-translations-on-project-removed.ts";
 import { TranslationWorker } from "./tools/translator/contexts/translation/application/translation-worker.ts";
 import type { TranslationEngineSelector } from "./tools/translator/contexts/translation/application/translation-engine-selector.port.ts";
 import type { JobKeyCheck } from "./tools/translator/contexts/translation/application/job-key-check.port.ts";
@@ -159,6 +160,7 @@ import type { EngineRunRecordStore } from "./tools/translator/contexts/translati
 import type { TrackingRepository } from "./tools/translator/contexts/tracking/application/tracking-repository.port.ts";
 import type { TranslationJobRepository } from "./tools/translator/contexts/translation/application/translation-job-repository.port.ts";
 import type { UnitOfWork } from "./shared/ports/unit-of-work.port.ts";
+import { DropToastsOnProjectRemoved } from "./tools/translator/contexts/notification/application/drop-toasts-on-project-removed.ts";
 import { RecordToastOnTranslationReady } from "./tools/translator/contexts/notification/application/record-toast-on-translation-ready.ts";
 import { ToastDispatcher } from "./tools/translator/contexts/notification/application/toast-dispatcher.ts";
 import { IssueToastContentReader } from "./tools/translator/contexts/notification/infrastructure/issue-toast-content-reader.ts";
@@ -1083,6 +1085,8 @@ function wireToasts(w: ToastWiring): ToastDispatcher {
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   });
+  // 120a (ADR-0056 QĐ 2): gỡ board → xoá toast của issue bị xoá (cùng transaction với RemoveProject).
+  w.bus.subscribe("ProjectRemoved", new DropToastsOnProjectRemoved(repository).handle);
   const record = new RecordToastOnTranslationReady(repository, w.clock);
   w.bus.subscribe("TranslationReady", (event) => {
     record.handle(event);
@@ -1193,6 +1197,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     wireTranslatorSignals(bus, pushHub);
     const jobs = new SqliteTranslationJobRepository(storage);
     bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
+    // 120a (ADR-0056 QĐ 2): gỡ board → huỷ job + xoá bản dịch của issue bị xoá (cùng transaction với RemoveProject).
+    bus.subscribe("ProjectRemoved", new PurgeTranslationsOnProjectRemoved(jobs).handle);
     const settings = new SqliteSettingStore(storage);
     const pollRecords = new SettingPollRecordStore(settings);
     const engineRuns = new SettingEngineRunRecordStore(settings);
@@ -1344,6 +1350,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   wireTranslatorSignals(bus, pushHub);
   const jobs = new SqliteTranslationJobRepository(storage);
   bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
+  // 120a (ADR-0056 QĐ 2): gỡ board → huỷ job + xoá bản dịch của issue bị xoá (cùng transaction với RemoveProject).
+  bus.subscribe("ProjectRemoved", new PurgeTranslationsOnProjectRemoved(jobs).handle);
   const settings = new SqliteSettingStore(storage);
   const pollRecords = new SettingPollRecordStore(settings);
   const engineRuns = new SettingEngineRunRecordStore(settings);

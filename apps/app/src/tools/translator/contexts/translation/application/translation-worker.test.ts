@@ -23,6 +23,7 @@ import type { SelectedTranslationEngine } from "./translation-engine-selector.po
 import type { TranslationProviderId } from "../domain/translation-provider.ts";
 import type { TranslationRequester } from "../domain/translation-job.ts";
 import { CancelIssueTranslation } from "./cancel-issue-translation.ts";
+import { PurgeTranslationsOnProjectRemoved } from "./purge-translations-on-project-removed.ts";
 
 const sha = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
 const iso = (hm: string, sec = "00") => `2026-11-20T${hm}:${sec}.000Z`;
@@ -1465,5 +1466,26 @@ describe("116 AC-17/AC-18 worker chọn engine theo người yêu cầu, ghi ngu
     };
     await env.worker.drain();
     expect(env.logs).toEqual(["[translate] FAIL internal", "[translate] RETRY job=1 reason=internal attempt=1/3 next=60s ms=0 requester=7"]);
+  });
+});
+
+describe("120a AC-11 gỡ board khi job của issue bị xoá đang chạy", () => {
+  it("handler ProjectRemoved đặt cờ huỷ; worker hoàn tất sau đó → không lưu bản dịch, không TranslationReady, log CANCEL", async () => {
+    env.reader.set("I_ONLY", [["title:I_ONLY", "title", "題名"]]);
+    env.enqueue("I_ONLY", ["title:I_ONLY"], "new_issue");
+    env.probe.hold = true;
+    env.worker.pump();
+    await flush();
+    const job = env.repo.list()[0]!;
+    new SqliteUnitOfWork(env.db).run(() =>
+      new PurgeTranslationsOnProjectRemoved(env.repo).handle({ type: "ProjectRemoved", projectId: "p", removedBy: 1, purgedIssueIds: ["I_ONLY"], occurredAt: iso("10:01") }),
+    );
+    expect(env.repo.get(job.id)?.cancelRequestedAt).toBe(iso("10:01"));
+    env.probe.pending.shift()!.release();
+    await env.worker.drain();
+    expect(env.repo.list()).toEqual([]);
+    expect(env.repo.listTranslationsForIssue("I_ONLY")).toEqual([]);
+    expect(env.bus.published).toEqual([]);
+    expect(env.logs.some((l) => l.startsWith(`[translate] CANCEL job=${job.id} `))).toBe(true);
   });
 });
