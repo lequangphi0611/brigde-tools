@@ -211,7 +211,34 @@ Re-lock e2e đã khoá: **không cần** (Phản biện 9). Chạy toàn bộ e2
 - ADR cần viết: `docs/architecture/adr/0051-translation-api-output-limit.md` (Proposed, đã viết nháp): khối `translator` trong `config.json` đọc lại mỗi job, cờ thay vì lý do AI mới, lý do dịch `output_too_large` không thử lại. Bổ sung tham chiếu ở ADR-0041/0042 khi implement (không sửa nội dung đã Accepted).
 
 ## UI (nếu có)
-(Chờ bước design. Đề xuất copy và `data-testid` ở D-6.)
+Canvas: https://claude.ai/artifact/BHUyFqKnNtnERichYnzKRg (artboard: Main, IssueTimeoutDark, IssuePanel, IssueMember, Queue, QueueNarrow, Status). Chốt GATE 2 (orchestrator, quyền uỷ campaign). Chỗ nào khác D-6 thì mục này thắng.
+
+**Trang issue + panel 112.** Một hộp `Notice` (biến thể mặc định, `role="note"`, `data-testid="translation-error-hint"`, `data-error-code`), render **đúng một lần** cho cả trang/panel: ngay dưới `<header>` (tiêu đề + "Dịch ngay") và dưới `translate-now-error` nếu có; trên `issue-closed`/`issue-unlistened`/`issue-queue-paused` và trên tiêu đề cột "Tiếng Việt / Bản gốc". Hiện khi: admin (`useIsAdmin`) **và** khối đầu tiên có job `failed`/`retrying` với `lastError` ∈ {`output_too_large`, `timeout`}. Job `running`/`queued` → không hiện. Tiêu đề hộp: `Cách khắc phục lỗi dịch`. Ngoài mọi `content-status`.
+
+**Hàng đợi.** `<p class="t-meta">` `data-testid="queue-row-hint"` `data-error-code=<mã>`, phần tử cuối của lưới `.row`, `grid-column: 1 / -1`, `max-width: var(--measure)`, màu `--ink-muted`; dưới title/meta/cột trạng thái, trên hộp xác nhận và `queue-row-error`; anh em của `queue-row-retry` (không lồng). Áp cho nhóm "Đang chờ" (retrying) và "Lỗi". Không có tiêu đề.
+
+**/status.** `output_too_large` hiển thị như nhánh `input_too_large` trong `EngineLast`: huy hiệu trung tính, `data-state="ok"`, một dòng `status-engine-outcome`.
+
+**Copy chính xác** (phần trong backtick render `<code>`):
+| Chỗ | Copy |
+|---|---|
+| `errorReasonLabel("output_too_large")` | `bản dịch vượt giới hạn độ dài` |
+| Badge trang issue / Hàng đợi | `Dịch lỗi (bản dịch vượt giới hạn độ dài)` |
+| `/status` `QUEUE_REASONS.output_too_large.label`, `engineBadge` | `Bản dịch vượt giới hạn độ dài` |
+| `/status` outcome (API) | ``Lúc 10:00 · mã `output_too_large` · qua API (LiteLLM). Lỗi của một issue, API (LiteLLM) vẫn chạy bình thường.`` |
+| `/status` outcome (CLI / bản ghi cũ) | `… Lỗi của một issue, Claude CLI vẫn chạy bình thường.` |
+| Hint `output_too_large` (`errorHint`) | ``Bản dịch dài hơn giới hạn output token của model. Tăng `translator.maxOutputTokens` trong `config.json` (mặc định 32768, tối đa 64000) rồi dịch lại issue; không cần khởi động lại app.`` |
+| Hint `timeout` (`errorHint`) | ``Lần gọi model quá thời gian cho phép. Dịch qua API (LiteLLM): tăng `translator.timeoutSeconds` trong `config.json`. Dịch qua Claude CLI: tăng `timeoutSeconds` trong file cấu hình Claude CLI.`` |
+| `/status` `API_ENGINE_NOTES.timeout` (sửa cùng story, chưa e2e nào khoá) | ``Job tự thử lại theo lịch. Tăng `translator.timeoutSeconds` trong `config.json` nếu lặp lại.`` |
+| `/status` `QUEUE_REASONS.timeout.hint` | = `errorHint("timeout")` |
+
+Một hàm `errorHint(code)` dùng chung (trang issue, Hàng đợi, `QUEUE_REASONS.*.hint`); mã khác → `null`. Badge `timeout` ("quá thời gian", kèm "thử lại lúc …") và `input_too_large` giữ nguyên chữ.
+
+**data-testid:** mới `translation-error-hint`, `queue-row-hint` (cả hai có `data-error-code`). Giữ nguyên: `content-status`, `queue-row`, `queue-row-retry`, `queue-retry`, `status-engine-last`, `status-engine-outcome`, `status-engine-provider`.
+
+**Token:** chỉ dùng token có sẵn (`--surface-1`, `--code-surface`, `--ink`, `--ink-muted`, `--radius-lg`, `--space-*`, `--measure`); không thêm token.
+
+**Nợ ngoài phạm vi:** hằng `CLAUDE_UNUSED` trong `e2e/specs/072-provider-aware-diagnose.spec.ts` (đã khoá) còn câu "Job API vẫn đọc … timeoutSeconds …", sau 121 không còn đúng. Ngoài quyền uỷ re-lock của campaign → giữ nguyên chữ, chờ user quyết đổi + re-lock.
 
 ## Ngoài phạm vi
 - Giảm/đổi `maxInputChars`, chia lô theo token hay ước lượng output trước khi gọi (roadmap: để sau khi có số đo `outTokens=`).
@@ -256,3 +283,4 @@ Re-lock e2e đã khoá: **không cần** (Phản biện 9). Chạy toàn bộ e2
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 16 AC (9 unit, 7 e2e), Cần UI có (design ngắn), 9 câu hỏi mở có đề xuất mặc định; UL, `bounded-contexts/translation.md`, `bounded-contexts/ai-core.md` ghi nháp; ADR-0051 Proposed. Không re-lock e2e đã khoá. |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ, campaign member-self-serve): chốt 9 câu hỏi mở theo đề xuất mặc định; spec approved. |
+| 2 Design + GATE 2 | 2026-12-16 | designer: canvas https://claude.ai/artifact/BHUyFqKnNtnERichYnzKRg. Orchestrator tự duyệt (uỷ quyền): nhận đuôi câu hint "dịch lại issue; không cần khởi động lại app", tiêu đề hộp, `data-error-code` trên `queue-row-hint`, sửa copy timeout ở /status; câu khoá trong 072 để nợ (ngoài quyền re-lock). |

@@ -8,7 +8,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | đang làm (spec approved, bước 2 design) | |
+| 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | đang làm (UI chốt, bước 3 e2e) | |
 | 2 | 113 description worklog | /feature | chờ | |
 | 3 | 114 key app làm key chung | /feature | chờ | |
 | 4 | 115 phạm vi key chung | /feature | chờ | |
@@ -32,6 +32,7 @@ Không (khoảng chờ 0).
 ## Cần user xác nhận cuối chiến dịch
 - 121: leo thang /bugfix → /feature (đổi port `AiCallResult` thêm usage, lý do lỗi mới xuyên ai-core/core-translate/job, không retry khi chạm trần, copy UI mới).
 - 121 GATE 1: chốt 9 câu hỏi theo đề xuất analyst — khoá phẳng `translator.maxOutputTokens`/`translator.timeoutSeconds`, hạn mặc định 900 s (job API trước đây dùng `timeoutSeconds` CLI > 900 sẽ thấy hạn giảm), hint chỉ admin, hint `timeout` nêu cả hai khoá, `outTokens` = max mỗi lần gọi, `translate-parity` giữ 16384, `core-translate` thêm `output_too_large` vào union công khai (tool dịch chat khác có thể vỡ kiểu khi nâng bản; ADR-0051).
+- 121 GATE 2: nhận copy designer (hint "…rồi dịch lại issue; không cần khởi động lại app", tiêu đề hộp "Cách khắc phục lỗi dịch"), sửa thêm copy timeout ở /status. Nợ: câu "Job API vẫn đọc … timeoutSeconds" trong e2e khoá 072 sai sau 121 — cần user cho đổi + re-lock.
 
 ## Việc user phải làm tay
 - 053, 118s: chạy spike trên Windows, gõ lại các dòng mã/số (118s chặn 118; 053 chặn 054a).
