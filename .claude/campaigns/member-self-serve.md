@@ -8,7 +8,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | đang làm (UI chốt, bước 3 e2e) | |
+| 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | đang làm (e2e khoá ca2d162, bước 4 implement) — user: xong 121 thì tạm dừng campaign | |
 | 2 | 113 description worklog | /feature | chờ | |
 | 3 | 114 key app làm key chung | /feature | chờ | |
 | 4 | 115 phạm vi key chung | /feature | chờ | |
