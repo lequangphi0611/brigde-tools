@@ -1,4 +1,4 @@
-import { githubReasonHint, splitCode, type TextPart } from "../../shared/github-hint.ts";
+import { githubReasonHint, githubReasonHintMember, MEMBER_UNKNOWN_HINT, splitCode, type CopyRole, type TextPart } from "../../shared/github-hint.ts";
 import type { BacklogRowDto, BacklogState } from "./api.ts";
 
 /** Mã lỗi hiển thị ở `backlog-row-error` (`data-error-code`). */
@@ -16,8 +16,26 @@ export interface LoadErrorCopy {
   readonly hint: readonly TextPart[];
 }
 
-/** Tiêu đề + câu giải thích lỗi tải nội dung (copy đã chốt ở GATE 2, spec 023). `host` chỉ dùng cho `github_failed`. */
-export function loadErrorCopy(code: LoadErrorCode, reason: string | undefined, host: string): LoadErrorCopy {
+/**
+ * Tiêu đề + câu giải thích lỗi tải nội dung. `admin`: copy đã chốt ở GATE 2, spec 023 (không đổi chữ nào); `host` chỉ dùng cho
+ * `github_failed` của admin. `member` (117, UI-3): không lệnh vận hành, không log, không "bạn không có quyền đọc".
+ */
+export function loadErrorCopy(code: LoadErrorCode, reason: string | undefined, host: string, role: CopyRole): LoadErrorCopy {
+  if (role === "member") {
+    switch (code) {
+      case "github_failed":
+        return { title: "App không tải được nội dung từ GitHub.", hint: splitCode(githubReasonHintMember(reason)) };
+      case "issue_unavailable":
+        return {
+          title: "GitHub không trả issue này cho app.",
+          hint: splitCode("Issue có thể đã bị xoá hoặc chuyển sang repo khác. Nếu bạn vẫn mở được issue trên GitHub, báo admin."),
+        };
+      case "unknown":
+        return { title: "Không tải được nội dung.", hint: splitCode(MEMBER_UNKNOWN_HINT) };
+      case "issue_not_found":
+        break; // như admin (gồm ca board bị thu hồi: `load` ngoài phạm vi)
+    }
+  }
   switch (code) {
     case "github_failed":
       return { title: "Không tải được nội dung từ GitHub.", hint: splitCode(githubReasonHint(reason, host)) };
@@ -36,13 +54,13 @@ export type RowTitle =
   | { readonly kind: "no-card" };
 
 /**
- * Ô title của dòng: đã tải → link (Việt nếu có bản dịch); chỉ có mốc → chữ Nhật không link (admin, có nút "Tải nội dung");
- * member (031) không có nút nên dòng chỉ có mốc vẫn là link để mở panel; chưa có thẻ → `no-card`.
+ * Ô title của dòng: đã tải → link (Việt nếu có bản dịch); chỉ có mốc → chữ Nhật không link (có nút "Tải nội dung"; 117: mọi vai trò,
+ * member cũng có nút); chưa có thẻ → `no-card`.
  */
-export function rowTitle(row: BacklogRowDto, isAdmin: boolean): RowTitle {
+export function rowTitle(row: BacklogRowDto): RowTitle {
   if (row.titleSource === null) return { kind: "no-card" };
   if (row.contentsLoaded) return { kind: "link", vi: row.titleTranslation?.text ?? null, ja: row.titleSource };
-  return isAdmin ? { kind: "plain", ja: row.titleSource } : { kind: "link", vi: null, ja: row.titleSource };
+  return { kind: "plain", ja: row.titleSource };
 }
 
 export const rowRef = (row: Pick<BacklogRowDto, "repo" | "number">): string | null => (row.repo !== null && row.number !== null ? `${row.repo}#${row.number}` : null);

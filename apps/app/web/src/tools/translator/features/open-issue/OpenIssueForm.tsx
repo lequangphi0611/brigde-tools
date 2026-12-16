@@ -1,16 +1,23 @@
 import { useId, useState, type FormEvent } from "react";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
-import { hostOfUrl } from "../../shared/github-hint.ts";
+import { copyRoleOf, hostOfUrl } from "../../shared/github-hint.ts";
 import { openIssueErrorCopy } from "./open-issue-error.ts";
 import { useOpenIssue } from "./use-open-issue.ts";
 import styles from "./OpenIssueForm.module.css";
 
 const HINT = "Dán link issue từ board đang theo dõi, kể cả issue chưa có trong danh sách. App lấy nội dung mới nhất từ GitHub rồi mở trang issue.";
+/** 117 (UI-1): câu gợi ý của member. */
+const MEMBER_HINT = "Dán link issue từ board bạn được xem, kể cả issue chưa có trong danh sách. App lấy nội dung mới nhất từ GitHub rồi mở trang issue.";
 
-/** Ô nhập URL issue ở `/` (011): mở issue chỉ có mốc bằng cách lấy nội dung từ GitHub theo yêu cầu. */
+/**
+ * Ô nhập URL issue ở `/` (011): mở issue chỉ có mốc bằng cách lấy nội dung từ GitHub theo yêu cầu. 117: member có board xem được cũng
+ * dùng (route `scoped`); câu gợi ý và câu lỗi theo vai trò (`useIsAdmin`, chưa biết phiên → member).
+ */
 export function OpenIssueForm() {
+  const role = copyRoleOf(useIsAdmin());
   const [value, setValue] = useState("");
   const { open, reset, pending, failure } = useOpenIssue();
   const errorId = useId();
@@ -23,7 +30,7 @@ export function OpenIssueForm() {
     setSentHost(hostOfUrl(value));
     open(value);
   };
-  const copy = failure ? openIssueErrorCopy(failure.code, failure.reason, sentHost) : null;
+  const copy = failure ? openIssueErrorCopy(failure.code, failure.reason, sentHost, role) : null;
 
   return (
     <form noValidate data-testid="open-issue-url" className={styles.form} onSubmit={onSubmit}>
@@ -73,7 +80,7 @@ export function OpenIssueForm() {
         </Notice>
       ) : null}
       <p id={hintId} className={`${styles.hint} t-meta`}>
-        {HINT}
+        {role === "admin" ? HINT : MEMBER_HINT}
       </p>
     </form>
   );

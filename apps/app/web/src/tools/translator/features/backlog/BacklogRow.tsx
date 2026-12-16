@@ -5,7 +5,7 @@ import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import { hostOfUrl } from "../../shared/github-hint.ts";
+import { copyRoleOf, hostOfUrl } from "../../shared/github-hint.ts";
 import { issuePanelNav, PanelRowLink } from "../issue-reader/index.ts";
 import type { BacklogRowDto } from "./api.ts";
 import { loadErrorCopy, rowRef, rowTags, rowTitle, type LoadErrorCode } from "./backlog-labels.ts";
@@ -28,17 +28,20 @@ interface BacklogRowProps {
   readonly onLoad: (issueId: string) => void;
 }
 
-/** Một dòng backlog (023): ref + title (link khi đã tải nội dung), nhãn, thời điểm cập nhật, nút "Tải nội dung" khi chỉ có mốc. */
+/**
+ * Một dòng backlog (023): ref + title (link khi đã tải nội dung), nhãn, thời điểm cập nhật, nút "Tải nội dung" khi chỉ có mốc. 117: dòng của
+ * member giống admin (nút "Tải nội dung" mức `scoped`); chỉ câu lỗi theo vai trò.
+ */
 export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending, busy, failure, onLoad }: BacklogRowProps) {
   const isAdmin = useIsAdmin();
   const titleId = useId();
-  const title = rowTitle(row, isAdmin);
+  const title = rowTitle(row);
   const ref = rowRef(row);
-  const copy = failure ? loadErrorCopy(failure.code, failure.reason, hostOfUrl(row.url ?? "")) : null;
+  const copy = failure ? loadErrorCopy(failure.code, failure.reason, hostOfUrl(row.url ?? ""), copyRoleOf(isAdmin)) : null;
   const fullTitle = title.kind === "no-card" ? undefined : title.kind === "link" && title.vi !== null ? `${title.vi}\n${title.ja}` : title.ja;
 
   return (
-    <li className={isAdmin ? styles.row : `${styles.row} ${styles.rowReadonly}`} data-testid="backlog-row" data-issue-id={row.id} data-loaded={String(row.contentsLoaded)} data-closed={String(row.closedOnBoard)} data-listening={String(row.listening)} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
+    <li className={styles.row} data-testid="backlog-row" data-issue-id={row.id} data-loaded={String(row.contentsLoaded)} data-closed={String(row.closedOnBoard)} data-listening={String(row.listening)} {...(panelCurrent ? { "data-panel-current": "true" } : {})}>
       <div className={styles.title} id={titleId}>
         {title.kind === "no-card" ? (
           <span className={`${styles.muted} t-body`} data-testid="backlog-row-no-card">
@@ -80,15 +83,13 @@ export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending,
         {ref !== null ? <span aria-hidden="true">·</span> : null}
         <time dateTime={row.updatedAt}>{formatTime(row.updatedAt, now)}</time>
       </div>
-      {isAdmin ? (
-        <div className={styles.action}>
-          {!row.contentsLoaded ? (
+      <div className={styles.action}>
+        {!row.contentsLoaded ? (
           <Button variant="secondary" data-testid="backlog-load" aria-describedby={titleId} disabled={busy} {...(pending ? { "aria-busy": "true" as const } : {})} onClick={() => onLoad(row.id)}>
             {pending ? "Đang tải…" : "Tải nội dung"}
           </Button>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       {failure && copy ? (
         <div className={styles.error} role="alert" data-testid="backlog-row-error" data-error-code={failure.code}>
           <IconWarn />
