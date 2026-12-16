@@ -58,6 +58,7 @@ import type { QueuePauseStore } from "./tools/translator/contexts/translation/ap
 import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./tools/translator/contexts/tracking/application/mark-read.ts";
 import { RelistenIssue } from "./tools/translator/contexts/tracking/application/relisten-issue.ts";
 import { MarkIssueInterested, RemoveIssueInterest } from "./tools/translator/contexts/tracking/application/issue-interest.ts";
+import { PinInboxIssue, UnpinInboxIssue } from "./tools/translator/contexts/tracking/application/inbox-pin.ts";
 import { AdoptLocalViewingProject } from "./tools/translator/contexts/tracking/application/adopt-local-viewing-project.ts";
 import { StartViewerReadState } from "./tools/translator/contexts/tracking/application/start-viewer-read-state.ts";
 import { UnlistenOnTranslationCancelled } from "./tools/translator/contexts/tracking/application/unlisten-on-translation-cancelled.ts";
@@ -1046,6 +1047,9 @@ function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork
     // 106: Quan tâm / Bỏ quan tâm (bản ghi tay theo người xem, không event).
     markInterested: new MarkIssueInterested(deps),
     removeInterest: new RemoveIssueInterest(deps),
+    // 111: Ghim / Bỏ ghim ở Inbox (theo người xem, ghim mới ghi Quan tâm tay `on` cùng transaction, không event).
+    pinInbox: new PinInboxIssue(deps),
+    unpinInbox: new UnpinInboxIssue(deps),
   };
 }
 

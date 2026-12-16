@@ -16,6 +16,7 @@ import type { LoadIssueResult, OpenIssueResult } from "../contexts/tracking/appl
 import type { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "../contexts/tracking/application/mark-read.ts";
 import type { RelistenIssue } from "../contexts/tracking/application/relisten-issue.ts";
 import type { MarkIssueInterested, RemoveIssueInterest } from "../contexts/tracking/application/issue-interest.ts";
+import type { PinInboxIssue, UnpinInboxIssue } from "../contexts/tracking/application/inbox-pin.ts";
 import type { AddProjectInput, AddProjectResult } from "../contexts/tracking/application/add-project.ts";
 import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
@@ -54,7 +55,7 @@ export interface TranslatorApiDeps {
   loadIssue: (issueId: string) => Promise<LoadIssueResult>;
   /**
    * Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. 106: Quan tâm / Bỏ quan tâm (bản ghi tay theo
-   * người xem, không event).
+   * người xem, không event). 111: Ghim / Bỏ ghim ở Inbox (theo người xem, không event).
    */
   readState: {
     markRead: MarkIssueRead;
@@ -63,6 +64,8 @@ export interface TranslatorApiDeps {
     relisten: RelistenIssue;
     markInterested: MarkIssueInterested;
     removeInterest: RemoveIssueInterest;
+    pinInbox: PinInboxIssue;
+    unpinInbox: UnpinInboxIssue;
   };
   /**
    * Điều khiển hàng đợi dịch (006b): mỗi lệnh một `UnitOfWork`; sau commit abort lần dịch đang chạy của issue bị huỷ
