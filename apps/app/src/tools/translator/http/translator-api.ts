@@ -173,7 +173,8 @@ export function registerTranslatorApi(
     // Trang đọc không hỏng vì Identity (106): lỗi tra GitHub identity chỉ làm mất nút Quan tâm.
     const identity = await githubIdentityOf(c).catch((): GitHubIdentity => ({ state: "unmatched" }));
     const relevantTo = relevantLoginOf(identity);
-    const view = deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c), relevantTo);
+    // (116, D-7) Người xem so với người yêu cầu job để trả `translateNow.requesterKeyProblem` (Notice lỗi key của chính người yêu cầu).
+    const view = deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c), relevantTo, requesterOf(c).userId);
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
   // (116, D-1/D-2, ADR-0053) Mức `scoped`: member có translator qua cổng; handler BẮT BUỘC kiểm phạm vi (use case nhận `projectScopeOf`),

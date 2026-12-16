@@ -6,6 +6,7 @@ import { CHEAP_SCRYPT_PARAMS, ScryptPasswordHasher } from "../../contexts/identi
 import { SqliteUserAccountRepository } from "../../contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
 import { SqliteTrackingRepository } from "../../tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
 import { contentHash } from "../../tools/translator/contexts/tracking/domain/content.ts";
+import { SqliteTranslationJobRepository } from "../../tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { SqliteUnitOfWork } from "../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { ApiRouteEntry } from "../api-route.ts";
 import { createAppWithApiTable } from "../app.ts";
@@ -503,5 +504,15 @@ describe("116 AC-5 HTTP: POST /api/issues/:id/translate-now mức scoped, chỉ 
     expect(jobsOf("I_Y")).toEqual([]);
     const admin = await send("/api/issues/I_Y/translate-now", cookies.A);
     expect([admin.status, await admin.json()]).toEqual([200, { queued: 1 }]);
+  });
+
+  it("D-7 GET /api/issues/:id: requesterKeyProblem chỉ cho người yêu cầu của job failed lỗi key; admin xem → null", async () => {
+    expect((await send("/api/issues/I_Y/translate-now", cookies.MT)).status).toBe(200);
+    const jobs = new SqliteTranslationJobRepository(deps.storage);
+    const job = jobs.claimNext(deps.harness!.clock.now().toISOString())!;
+    jobs.fail(job.id, "key_rejected", deps.harness!.clock.now().toISOString(), 0);
+    const view = async (c: string) => ((await (await app.request("/api/issues/I_Y", { headers: { cookie: c } }, LOOPBACK)).json()) as { translateNow: unknown }).translateNow;
+    expect(await view(cookies.MT)).toEqual({ count: 1, requesterKeyProblem: { reason: "key_rejected" } });
+    expect(await view(cookies.A)).toEqual({ count: 1, requesterKeyProblem: null });
   });
 });

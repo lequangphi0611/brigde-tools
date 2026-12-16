@@ -202,11 +202,11 @@ describe("011 AC-10 POST /api/issues/:id/translate-now", () => {
 
   it("200 {queued: n}, lần hai {queued: 0}; GET có translateNow.count", async () => {
     await seedSilent();
-    expect((await (await app.request("/api/issues/I_B")).json()).translateNow).toEqual({ count: 3 });
+    expect((await (await app.request("/api/issues/I_B")).json()).translateNow).toEqual({ count: 3, requesterKeyProblem: null });
     const res = await postNow("I_B");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ queued: 3 });
-    expect((await (await app.request("/api/issues/I_B")).json()).translateNow).toEqual({ count: 0 });
+    expect((await (await app.request("/api/issues/I_B")).json()).translateNow).toEqual({ count: 0, requesterKeyProblem: null });
     expect(await (await postNow("I_B")).json()).toEqual({ queued: 0 });
     expect(deps.harness!.storage.raw.prepare("SELECT count(*) n FROM job_content").get()).toEqual({ n: 3 });
   });
@@ -217,7 +217,7 @@ describe("011 AC-10 POST /api/issues/:id/translate-now", () => {
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ error: "issue_not_found" });
     expect(await (await postNow("I_M")).json()).toEqual({ queued: 0 });
-    expect((await (await app.request("/api/issues/I_M")).json()).translateNow).toEqual({ count: 0 });
+    expect((await (await app.request("/api/issues/I_M")).json()).translateNow).toEqual({ count: 0, requesterKeyProblem: null });
   });
 
   it("thiếu Content-Type hoặc form → 415 unsupported_media_type, không ghi job", async () => {
@@ -249,7 +249,7 @@ describe("011 AC-25 POST /api/issues/open-by-url", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ issueId: "I_E" });
     const page = await (await app.request("/api/issues/I_E")).json();
-    expect(page.translateNow).toEqual({ count: 2 });
+    expect(page.translateNow).toEqual({ count: 2, requesterKeyProblem: null });
   });
 
   it("400 invalid_url / wrong_host / not_issue_url", async () => {
@@ -294,7 +294,7 @@ describe("011 AC-25 POST /api/issues/open-by-url", () => {
       expect(await res.json()).toEqual({ error: "unsupported_media_type" });
     }
     expect((await app.request("/api/issues/I_E")).status).toBe(200);
-    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 0 });
+    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 0, requesterKeyProblem: null });
   });
 });
 
@@ -314,7 +314,7 @@ describe("023 AC-8 POST /api/issues/:id/load", () => {
     const ok = await load("I_E");
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ issueId: "I_E" });
-    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 2 });
+    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 2, requesterKeyProblem: null });
 
     const none = await load("khong-co");
     expect(none.status).toBe(404);
@@ -339,7 +339,7 @@ describe("023 AC-8 POST /api/issues/:id/load", () => {
       expect(res.status).toBe(415);
       expect(await res.json()).toEqual({ error: "unsupported_media_type" });
     }
-    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 0 });
+    expect((await (await app.request("/api/issues/I_E")).json()).translateNow).toEqual({ count: 0, requesterKeyProblem: null });
   });
 });
 
