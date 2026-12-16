@@ -19,12 +19,12 @@
 | 9 | 120a màn project + gỡ board | /feature | đang làm | |
 | 10 | 119 tự cấp (có quyền GHES) + board hạn chế | /feature | chờ | |
 | 11 | 120b sửa quy tắc đóng | /feature | chờ | |
-| 12 | 053 spike sub-issue | tay (user, Windows) | bỏ (user 13:29Z) | |
-| 13 | 054a quan hệ cha/con | /feature | chờ (user 15:43Z: không bỏ sub/parent issue; chưa chốt cách thay spike 053) | |
+| 12 | 053 spike sub-issue | tay (user, Windows) | viết lệnh sau 120a, user chạy ở công ty (15:53Z) | |
+| 13 | 054a quan hệ cha/con | /feature | chờ kết quả 053 (user 15:43Z giữ sub/parent issue; 15:53Z chọn "Mình chạy thử trước") | |
 | 14 | 054b panel cha ↔ con | /feature | chờ (user 15:43Z) | |
 
 ## Hẹn kế
-Đang chạy (resume 2026-12-16 13:30Z sau khi user bỏ 118s và 053), khoảng chờ 0. Sau 120b: 054a → 054b (user 15:43Z giữ sub/parent issue; hỏi user cách thay spike 053).
+Đang chạy (resume 2026-12-16 13:30Z sau khi user bỏ 118s và 053), khoảng chờ 0. Sau 120a: viết lệnh spike 053 cho user chạy. Sau 120b: 054a → 054b khi có kết quả 053.
 
 ## Cần user trước khi chạy
 - (đã trả lời mục 13 của epic, 2026-12-16)
