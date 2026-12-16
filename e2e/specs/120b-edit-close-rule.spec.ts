@@ -180,7 +180,8 @@ async function expectError(body: Body, status: number, error: string, label: str
   expectStatus(body, status, label);
   expect(body.json, label).toEqual({ error });
 }
-const inspect = (api: APIRequestContext, seq: number | string) => send(api, "POST", inspectPath(seq));
+/** Thân `{}` + JSON: router không cho `POST` thiếu thân (ADR-0044, chống CSRF). */
+const inspect = (api: APIRequestContext, seq: number | string) => send(api, "POST", inspectPath(seq), {});
 const putRule = (api: APIRequestContext, seq: number | string, rule: unknown) => send(api, "PUT", rulePath(seq), rule);
 
 async function setOwners(admin: APIRequestContext, owners: string[]) {

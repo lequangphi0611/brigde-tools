@@ -68,7 +68,7 @@
   "e2e/specs/117-member-open-load-issue.spec.ts": "6669b81b5d0883ceab1d4ba26343b9de7161b6c9edce5820b4f2f6ce9ff1af49",
   "e2e/specs/118-member-add-board.spec.ts": "eb343d4c4d0233ea8aad3f363c9ffeebcdb06fa74162293f66007ba0d0e184b4",
   "e2e/specs/120a-admin-projects-remove-board.spec.ts": "4b0896bfd85a7be7e60efb5e8be9c5d7cfda051e634d094ad027ec77327dceec",
-  "e2e/specs/120b-edit-close-rule.spec.ts": "33cee3a629fe1872d67ced25046a06dbb55d89fd99407efd030f5478b0311f18",
+  "e2e/specs/120b-edit-close-rule.spec.ts": "f1c34e110a993341a56246ff1c0172055caeb8a99b1a4bc643a1c86e6d4f5def",
   "e2e/specs/121-translator-output-token-limit.spec.ts": "c489e04efd24a6ecb5526e9f2b80ad95864fc395421b2f67d1457f6415a8cf1b",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
