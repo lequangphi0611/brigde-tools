@@ -280,10 +280,13 @@ export class TranslationWorker {
     this.safeLog(formatTranslateLine(outcome));
   }
 
-  /** Ghi `EngineRunRecord` kèm provider của engine đã chọn (072, D-5); lỗi ghi không bao giờ đổi kết quả job. */
-  private recordEngineRun(outcome: EngineRunRecord["outcome"], provider: TranslationProviderId): void {
+  /**
+   * Ghi `EngineRunRecord` kèm provider của engine đã chọn (072, D-5) và nguồn key của lần chạy (116, khi bộ chọn cho key); lỗi ghi không
+   * bao giờ đổi kết quả job.
+   */
+  private recordEngineRun(outcome: EngineRunRecord["outcome"], provider: TranslationProviderId, keySource: JobKeySource | undefined): void {
     try {
-      this.deps.engineRuns?.record({ at: this.deps.clock.now().toISOString(), outcome, provider });
+      this.deps.engineRuns?.record({ at: this.deps.clock.now().toISOString(), outcome, provider, ...(keySource !== undefined ? { keySource } : {}) });
     } catch {
       // nuốt
     }
@@ -397,7 +400,7 @@ export class TranslationWorker {
         e instanceof TranslationFailure
           ? classifyJobError({ reason: e.reason, detail: e.detail }, { requesterKeyMissing: state.keyMissing === true && job.requester?.keyRule === "requester" })
           : "internal";
-      this.recordEngineRun(code, provider);
+      this.recordEngineRun(code, provider, state.keySource);
       return this.settleFailure(job, code, ms(), state);
     }
 
@@ -416,7 +419,7 @@ export class TranslationWorker {
       repository.complete(job.id, translations);
       publisher.publish([{ type: "TranslationReady", projectId: job.projectId, issueId: job.issueId, contents: items, occurredAt: translatedAt }]);
     });
-    if (result.model !== null) this.recordEngineRun("ok", provider); // trúng cache hết (engine=skipped) thì không gọi engine
+    if (result.model !== null) this.recordEngineRun("ok", provider, state.keySource); // trúng cache hết (engine=skipped) thì không gọi engine
     return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms(), ...(result.outputTokens !== undefined ? { outTokens: result.outputTokens } : {}), provider, ...runTail(job, state) };
   }
 }

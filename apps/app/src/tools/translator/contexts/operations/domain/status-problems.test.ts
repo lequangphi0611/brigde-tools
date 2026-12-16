@@ -50,6 +50,18 @@ describe("statusProblems (AC-24)", () => {
     expect(statusProblems({ ...base, lastEngineRun: { outcome: "output_too_large" } })).toEqual([]);
   });
 
+  it("116: lỗi key của chính người yêu cầu (key riêng user, hoặc key_unavailable) không phải engine_failed; lỗi key của app vẫn là", () => {
+    for (const outcome of ["key_rejected", "rate_limited"]) {
+      expect(statusProblems({ ...base, lastEngineRun: { outcome, keySource: "user" } })).toEqual([]);
+      expect(statusProblems({ ...base, lastEngineRun: { outcome, keySource: "app" } })).toEqual(["engine_failed"]);
+      // Bản ghi không có nguồn key (trước 116): coi như key của app.
+      expect(statusProblems({ ...base, lastEngineRun: { outcome } })).toEqual(["engine_failed"]);
+    }
+    expect(statusProblems({ ...base, lastEngineRun: { outcome: "key_unavailable" } })).toEqual([]);
+    // Lỗi dịch thường bằng key riêng vẫn là engine_failed (như trước 116).
+    expect(statusProblems({ ...base, lastEngineRun: { outcome: "timeout", keySource: "user" } })).toEqual(["engine_failed"]);
+  });
+
   it("thứ tự cố định", () => {
     expect(
       statusProblems({

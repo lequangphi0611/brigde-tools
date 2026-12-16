@@ -97,6 +97,18 @@ describe("StatusQuery (009)", () => {
     expect(view.logFile).toBe("/x/app.log");
   });
 
+  it("116 A-3: lần chạy cuối lỗi key riêng của người yêu cầu → không engine_failed; lỗi key của app → engine_failed; view lastEngineRun không đổi hình", () => {
+    const s = setup();
+    s.engineRuns.record({ at: "2026-12-01T02:59:00.000Z", outcome: "key_rejected", provider: "anthropic-api", keySource: "user" });
+    expect(s.query.get().problems).toEqual([]);
+    expect(s.query.summary().problems).toEqual([]);
+    expect(s.query.get().lastEngineRun).toEqual({ at: "2026-12-01T02:59:00.000Z", outcome: "key_rejected", provider: "anthropic-api" });
+    s.engineRuns.record({ at: "2026-12-01T02:59:00.000Z", outcome: "key_rejected", provider: "anthropic-api", keySource: "app" });
+    expect(s.query.summary().problems).toEqual(["engine_failed"]);
+    s.engineRuns.record({ at: "2026-12-01T02:59:00.000Z", outcome: "key_unavailable", provider: "anthropic-api" });
+    expect(s.query.summary().problems).toEqual([]);
+  });
+
   it("chưa trễ khi đúng 3 × chu kỳ", () => {
     const s = setup();
     s.pollRecords.record({ finishedAt: "2026-12-01T02:45:00.000Z", status: "OK" }, true);

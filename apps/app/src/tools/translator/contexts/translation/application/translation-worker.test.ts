@@ -462,7 +462,7 @@ describe("AC-12, AC-13, AC-15", () => {
     expect(env.probe.calls).toHaveLength(1);
     expect(env.repo.list()[0]).toMatchObject({ status: "failed", attempts: 1, nextAttemptAt: null, lastError: "output_too_large" });
     expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=output_too_large attempt=1/3 ms=0 provider=claude-cli requester=- key=cli");
-    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "output_too_large", provider: "claude-cli" });
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "output_too_large", provider: "claude-cli", keySource: "cli" });
   });
   it("121 AC-9: dòng OK có outTokens= khi translator báo, không có khi vắng", async () => {
     setIssueA();
@@ -1027,7 +1027,7 @@ describe("EngineRunRecord (009 AC-21)", () => {
     setIssueA();
     env.enqueue("A", ["title:A"], "new_issue");
     await env.worker.drain();
-    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "ok", provider: "claude-cli" });
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "ok", provider: "claude-cli", keySource: "cli" });
   });
 
   it("RETRY và FAIL ghi outcome = mã lỗi", async () => {
@@ -1036,14 +1036,14 @@ describe("EngineRunRecord (009 AC-21)", () => {
     env.probe.failures.push(new TranslationFailure("timeout"));
     await env.worker.drain();
     expect(env.repo.counts().queued).toBe(1);
-    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "timeout", provider: "claude-cli" });
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "timeout", provider: "claude-cli", keySource: "cli" });
 
     env.enqueue("B", ["title:B"], "new_issue");
     env.reader.set("B", [["title:B", "title", "題名B"]]);
     env.probe.failures.push(new TranslationFailure("input_too_large"));
     await env.worker.drain();
     expect(env.repo.counts().failed).toBe(1);
-    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "input_too_large", provider: "claude-cli" });
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "input_too_large", provider: "claude-cli", keySource: "cli" });
   });
 
   it("WAIT not_configured ghi outcome not_configured", async () => {
@@ -1096,21 +1096,21 @@ describe("072 AC-14 EngineRunRecord ghi provider của engine đã chọn", () =
     env.provider = "anthropic-api";
     env.enqueue("A", ["title:A"], "new_issue");
     await env.worker.drain();
-    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "ok", provider: "anthropic-api" });
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "ok", provider: "anthropic-api", keySource: "app" });
 
     env.provider = "claude-cli";
     env.enqueue("B", ["title:B"], "new_issue");
     env.reader.set("B", [["title:B", "title", "題名B"]]);
     env.probe.failures.push(new TranslationFailure("process_failed"));
     await env.worker.drain();
-    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "process_failed", provider: "claude-cli" });
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "process_failed", provider: "claude-cli", keySource: "cli" });
 
     env.enqueue("C", ["title:C"], "new_issue");
     env.reader.set("C", [["title:C", "title", "題名C"]]);
     const broken: Translator = { translate: () => Promise.reject(new TranslationFailure("not_configured", "x", "key_needs_reentry")) };
     env.selectOverride = () => ({ provider: "anthropic-api", translator: broken, keySource: "app" });
     await env.worker.drain();
-    expect(env.engineRuns.writes.at(-1)).toEqual({ at: iso("10:00"), outcome: "not_configured", provider: "anthropic-api" });
+    expect(env.engineRuns.writes.at(-1)).toEqual({ at: iso("10:00"), outcome: "not_configured", provider: "anthropic-api", keySource: "app" });
   });
 });
 
@@ -1388,6 +1388,7 @@ describe("116 AC-17/AC-18 worker chọn engine theo người yêu cầu, ghi ngu
     expect(env.repo.list()[0]).toMatchObject({ status: "failed", lastError: "key_unavailable", attempts: 0, lastKeySource: null, requester: MEM });
     expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=key_unavailable attempt=1/3 ms=0 provider=anthropic-api requester=7");
     expect(env.engineRuns.value?.outcome).toBe("key_unavailable");
+    expect(env.engineRuns.value?.keySource).toBeUndefined(); // bộ chọn không cho key: không có nguồn key
   });
 
   it("job SKIP có job: dòng có requester=", async () => {
@@ -1407,7 +1408,7 @@ describe("116 AC-17/AC-18 worker chọn engine theo người yêu cầu, ghi ngu
       expect(await env.worker.drain()).toMatchObject({ failed: 1, retried: 0 });
       expect(env.repo.list()[0]).toMatchObject({ status: "failed", lastError: "key_rejected", attempts: 0, lastKeySource: "user", requester: MEM, nextAttemptAt: null });
       expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=key_rejected attempt=1/3 ms=0 provider=anthropic-api requester=7 key=user");
-      expect(env.engineRuns.value?.outcome).toBe("key_rejected");
+      expect(env.engineRuns.value).toMatchObject({ outcome: "key_rejected", keySource: "user" }); // 116 A-3: Tình trạng không coi là engine_failed
       env.clock.set(iso("11:00"));
       await env.worker.drain();
       expect(env.probe.calls).toHaveLength(1);
