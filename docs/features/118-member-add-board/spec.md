@@ -246,7 +246,136 @@ Scenario: AC-14 Web thuần (unit)
 - ADR: **ADR-0055 (Proposed)** `docs/architecture/adr/0055-member-add-board-allowed-owners.md`; ADR-0053 thêm mục "Bổ sung 118" (draft, trỏ ADR-0055).
 
 ## UI (nếu có)
-Chờ bước design. Ràng buộc: mục D-7; testid 013b giữ nguyên; testid mới đề xuất `translator-no-board-add`, `wizard-member-owners`, `nav-admin-projects`, `admin-projects-page`, `member-owners`, `member-owners-input`, `member-owners-save`, `member-owners-error`; không token mới nếu không cần; trang member không gọi route `adminOnly` (031 AC-10).
+Không canvas (GATE 1, Câu 11): không màn mới cho translator, chỉ mở lối vào có sẵn cho member, thêm biến thể copy cho wizard 013b và một trang một khối trong khu Quản trị. Chỉ token có sẵn, không token mới, không primitive mới (`PageMessage`, `Notice` các biến thể `error`/`warning`, `Button`, `IconPlus`, `IconList` đều đã có). Implementer chụp ảnh tự kiểm (sáng/tối, rộng/hẹp ≤ 899px).
+
+**Admin giữ nguyên 013b (không đổi chữ nào, không đổi hành vi):** mọi chuỗi trong "UI đã chốt" của 013b (câu dẫn trang, bốn bước, bảng lỗi `wizard-project-error`, `wizard-add-error`, câu meta bước Xác nhận), placeholder `https://{ghHost}/orgs/<org>/projects/<số>`, `/onboarding` (4 bước, khối "Cách khác"), điều kiện hiện `backlog-add-project` và `project-switch-add` của admin, điều hướng sau khi thêm. Admin không bao giờ thấy `wizard-member-owners`, `wizard-confirm-visibility-note`, `translator-no-board-add`. Admin không nhận hai mã mới (phạm vi `all` bỏ qua kiểm owner, D-2), nên hai mã mới chỉ có một bộ copy.
+
+**Quy tắc chọn biến thể:** như 117: `copyRoleOf(useIsAdmin())` (không fetch); `true` → admin, `false` hoặc chưa biết phiên → member. Copy member không có lệnh vận hành (`gh …`, `pnpm …`), không `GH_HOST`, không `config.json`, không "xem log của app", không đoạn `code` (không dấu huyền) trong câu lỗi. Gợi ý hình dạng code (implementer chọn tên): `inspectErrorCopy(error, ctx, role)` với `ctx` thêm `owners: readonly string[] | null` (null = chưa tải/lỗi tải), `addErrorCopy(error, role)`, `ownersText(owners) = owners.join(", ")` (liệt kê đủ, không rút gọn: tối đa 50 owner).
+
+### UI-1. Danh sách owner ở web và điều kiện lối vào
+- Một query dùng chung (implementer đặt khoá, vd. `["translator", "member-owners"]`) đọc `GET /api/projects/member-owners`; bật cho mọi người có translator (route `read`, không `adminOnly`, 031 AC-10 vẫn đúng). Làm mới khi nhận tín hiệu đẩy của `PUT /api/projects/member-owners` (chủ đề theo bảng 052), nên lối vào hiện/ẩn không cần tải lại trang.
+- Hàm thuần `canMemberAddProject` (AC-14): `owners` chưa tải hoặc lỗi tải → `false`; `[]` → `false`; ≥ 1 → `true`.
+
+| Người xem | `backlog-add-project` | `project-switch-add` | `translator-no-board-add` |
+|---|---|---|---|
+| admin | như 013b (không chờ query) | như 048 (không chờ query) | không có (admin không thấy `translator-no-board`) |
+| member, query đang tải / lỗi | không | không | không |
+| member, `owners = []` | không | không | không |
+| member, `owners` ≥ 1 | có | có | có (khi màn chưa có board hiện) |
+
+- Đổi giữa chừng (tín hiệu đẩy): admin xoá hết owner → ba lối vào mất ngay; member đang ở wizard thì ở lại, server từ chối khi bấm (AC-4, `wizard-add-error` `owner_not_allowed`).
+- Ba lối vào cùng đích `/projects/new` (search rỗng). Ô sidebar của member không đổi (luôn `/projects`). Inbox không thêm lối vào.
+
+### UI-2. Ba lối vào của member
+1. **`backlog-add-project`** (đầu board `/backlog`): cùng phần tử, nhãn "Thêm project", `IconPlus`, màu `--ai`, cùng vị trí với admin; chỉ đổi điều kiện `isAdmin` → `isAdmin || canMemberAddProject(owners)`. Vẫn không render khi project-not-found / loading / error (như 013b). Member 0 board thấy `translator-no-board` thay cả trang Backlog (header không render), nên lối vào ở đó là `translator-no-board-add`.
+2. **`project-switch-add`** (topbar `/projects`, `TopbarActions`): như admin, đổi điều kiện như trên. Member 0 board ở `/projects` thấy cả nút topbar và link trong `translator-no-board` (chấp nhận trùng: topbar là thao tác của trang, link là lời mời trong thông báo; GATE 2 điểm 4).
+3. **`translator-no-board-add`** trong `NoBoardMessage` (`translator-no-board`, dùng ở `/`, `/backlog`, `/projects`). Component nhận `owners` (hoặc tự đọc query), chỉ thêm phần mới khi `canMemberAddProject(owners)`; không thì giữ đúng như hôm nay (031 AC-16):
+   - `h1` "Chưa có board nào" (giữ).
+   - `p.t-body` (giữ từng chữ): "Tài khoản của bạn chưa được cấp board nào trong Issue Translator. Liên hệ admin để được cấp quyền xem."
+   - **Mới** `p.t-body` (ngay sau câu trên): "Hoặc tự thêm board của {ownersText}: admin đã cho phép member thêm board của các owner này. Board bạn thêm chỉ bạn và admin xem được."
+   - `PageMessageMuted` (giữ): "Khi admin cấp board, issue sẽ tự hiện ở đây."
+   - **Mới** slot `action` của `PageMessage`: `<Link to="/projects/new" search={{}} data-testid="translator-no-board-add">` `IconPlus` + "Thêm project"; dáng như `backlog-add-project` (inline-flex, gap `--space-2`, cao `--control-h`, chữ `--ai` 13px/500, hover nền `--ai-soft`, viền focus mặc định).
+
+### UI-3. Guard `/projects/new` và trạng thái tải
+- `beforeLoad`: `requireTranslator` trước (030 AC-16 giữ: member không có translator → `no-access-page` của tool). Rồi: admin → vào (như cũ); member → `fetchQuery` danh sách owner: `[]` → `NoAccessPage adminOnly` (`data-reason="admin"`, như hôm nay, 031 AC-15); ≥ 1 → vào; lỗi đọc → vào (server vẫn chặn bằng `owner_not_allowed`). Hàm thuần quyết định guard ở AC-14.
+- Đang đọc danh sách trong guard: không vẽ gì riêng (router giữ màn cũ như các guard đọc onboarding hôm nay). Trang member không gọi `GET /api/status`, `GET /api/onboarding`, `POST /api/status/checks` (đã đúng nhờ `useEnvCheck`; xem "Không tự kiểm được" về `invalidateQueries`).
+- `/onboarding` không đổi: chỉ admin.
+
+### UI-4. Wizard `/projects/new` của member (luồng `add`, 3 bước, cùng component, cùng testid 013b)
+**Trang** (`add-project-page`, topbar "Thêm project"): câu dẫn member = câu admin + một câu:
+- admin (giữ): "Dán URL project Projects v2 để theo dõi thêm một board. Lần quét đầu chỉ lấy mốc, không báo hay dịch issue cũ."
+- member: "Dán URL project Projects v2 để theo dõi thêm một board. Lần quét đầu chỉ lấy mốc, không báo hay dịch issue cũ. Board bạn thêm chỉ bạn và admin xem được."
+
+**Bước Project** (`wizard-step-project`): h2, nhãn, nút, gợi ý `wizard-project-hint`, câu `role="status"` như admin. Khác:
+- Placeholder member: "https://<máy chủ GitHub>/orgs/<org>/projects/<số>" (member không gọi `/api/status` nên không biết `ghHost`; hôm nay placeholder rơi về chữ `GH_HOST`).
+- **Mới** `p.t-meta` `id="wizard-member-owners"` `data-testid="wizard-member-owners"` `data-state="loading|error|empty|ok"`, ngay sau `wizard-project-hint`; ô URL `aria-describedby` = `wizard-project-hint wizard-member-owners` khi chưa có lỗi (có lỗi: `wizard-project-error` như cũ). Chữ `--ink-muted`, owner viết thường (không `code`, không đậm):
+  - `ok`: "Admin cho phép member thêm board của: {ownersText}. Board bạn thêm chỉ bạn và admin xem được."
+  - `empty`: "Admin chưa cho phép member thêm board nào. Bấm Kiểm tra sẽ báo lỗi; nhờ admin nếu cần thêm board."
+  - `loading`: "Đang tải danh sách owner được phép…"
+  - `error`: "Chưa tải được danh sách owner được phép. App vẫn kiểm owner khi bạn bấm Kiểm tra."
+- Không đổi luồng bước, nút `wizard-next` chỉ hiện khi có tóm tắt.
+
+**Bước Cột đã đóng:** không đổi chữ nào (không nhắc lệnh hay file).
+
+**Bước Xác nhận** (`wizard-step-confirm`): `dl wizard-confirm`, `wizard-confirm-baseline-note`, câu "Sau khi thêm, app quét board ngay; danh sách ở Backlog hiện ra sau vài giây." như admin. Khác:
+- **Mới** `p.t-body` `data-testid="wizard-confirm-visibility-note"` ngay sau `wizard-confirm-baseline-note`: "Board mới chỉ bạn và admin xem được; admin cấp cho người khác nếu cần."
+- Câu meta cuối, member: "Cột đã đóng chưa sửa được trong app. Muốn đổi sau này, nhờ admin." (admin giữ: "… khai báo project trong `config.json`.")
+- `wizard-add` "Thêm project" / "Đang thêm…"; thành công: invalidate như 013b, điều hướng `/backlog?project=<seq>` (board đã được cấp cho member trong cùng transaction nên Backlog mở được ngay, hiện `backlog-not-scanned`).
+
+### UI-5. Copy `wizard-project-error` (bước Project)
+Dáng như 013b: `Notice variant="error" role="alert"`, tiêu đề + gợi ý (`RichText`, member không có dấu huyền), `data-error-code`, `data-reason` khi `github_failed`; link `wizard-project-error-link` "Mở Backlog của project này" chỉ khi `already_tracked`.
+
+**Hai mã mới (một bộ copy cho mọi vai trò):**
+
+| `data-error-code` | Tiêu đề | Gợi ý |
+|---|---|---|
+| `owner_not_allowed` | "Board này không thuộc owner admin cho phép." | `owners` ≥ 1: "Bạn chỉ thêm được board của: {ownersText}. Muốn thêm board của owner khác, nhờ admin thêm owner đó vào danh sách cho phép." · `owners = []`: "Admin chưa cho phép member thêm board nào. Nhờ admin nếu cần thêm board này." · chưa tải/lỗi: "Nhờ admin thêm owner của board này vào danh sách cho phép." |
+| `tracked_not_granted` | "Board này đã được theo dõi trong app." | "Bạn chưa được cấp quyền xem board này. Nhờ admin cấp quyền xem cho bạn." (không `#seq`, không tên board, không link) |
+
+**Biến thể member của mã cũ** (admin: bảng 013b, không đổi):
+
+| `data-error-code` | Tiêu đề (member) | Gợi ý (member) |
+|---|---|---|
+| `invalid_url` | "Không đọc được URL." (như admin) | "Dán URL đầy đủ của project, dạng https://<máy chủ GitHub>/orgs/<org>/projects/<số>." (admin chèn host, member rơi về chữ `GH_HOST` khi URL không đọc được) |
+| `wrong_host` | "URL không thuộc máy chủ GitHub app đang theo dõi." (bỏ `({host})`: host đọc từ URL là host sai) | "App chỉ theo dõi board trên máy chủ GitHub đã cấu hình cho app. Kiểm tra lại tên máy chủ trong URL." |
+| `not_project_url` | như admin | như admin (chỉ mẫu URL, không lệnh; giữ dấu huyền của mẫu URL như admin) |
+| `already_tracked` | như admin: "Project này đã được theo dõi (#{seq})." | `source = config`: "Project do admin khai báo trong cấu hình của app." · `source = app`: "Project đã được thêm trong app." (như admin) · link `wizard-project-error-link` như admin (GATE 2 điểm 2) |
+| `project_not_found` | "Không tìm thấy project." (như admin) | "Project không tồn tại, hoặc tài khoản GitHub của app không có quyền xem project này. Kiểm tra số project trong URL; nếu đúng, báo admin." |
+| `github_failed` | "App không đọc được project từ GitHub." | `githubReasonHintMember(reason)` (bảng UI-4 của 117); `projects_v2_unsupported`: "Máy chủ GitHub của app không hỗ trợ Projects v2. Báo admin." |
+| `unknown` | "Không kiểm được project." (như admin) | `MEMBER_UNKNOWN_HINT`: "Lỗi không rõ. Thử lại; nếu vẫn lỗi, báo admin." |
+
+AC-6: `not_authenticated` → "GitHub CLI trên máy chạy app chưa đăng nhập. Báo admin." (chứa "báo admin" không phân biệt hoa thường; không "gh auth login", "pnpm", "GH_HOST"); `project_not_found` member không chứa "`gh`".
+
+### UI-6. Copy `wizard-add-error` (bước Xác nhận)
+Dáng như 013b (`Notice variant="error" role="alert"`, `data-error-code`, link Backlog chỉ khi `already_tracked`).
+
+| `data-error-code` | Tiêu đề | Gợi ý |
+|---|---|---|
+| `owner_not_allowed` (mới, mọi vai trò) | "Không thêm được project." | "Owner của board không còn trong danh sách admin cho phép (danh sách vừa đổi sau lúc kiểm). Nhờ admin thêm lại owner nếu cần." |
+| `tracked_not_granted` (mới, mọi vai trò) | "Không thêm được project." | "Board vừa được người khác thêm vào app và bạn chưa được cấp quyền xem. Nhờ admin cấp quyền xem board này cho bạn." |
+| `unknown` (member) | "Không thêm được project." | "Lỗi không rõ. Thử lại; nếu vẫn lỗi, báo admin." |
+| `already_tracked`, `invalid_url`, `wrong_host`, `not_project_url`, `closed_without_field` | như 013b, cả hai vai trò | như 013b (không nhắc lệnh hay file) |
+
+### UI-7. Khu Quản trị: trang `/admin/projects`
+- **Nav:** mục mới thứ tư của nhóm Quản trị, sau "Cài đặt AI": `{ label: "Project", icon: IconList, to: "/admin/projects", testId: "nav-admin-projects", activeOn: ["/admin/projects"] }`. Route `/admin/projects` `beforeLoad: requireAdmin` như ba trang kia: member → `no-access-page` (URL giữ). **Chạm e2e đã khoá 068 AC-1** (GATE 2 điểm 1).
+- **Trang:** `PageLayout data-testid="admin-projects-page"`, topbar `TopbarTitle` "Project". Thân như Cài đặt AI (cột dọc, gap như `AiSettingsPage.module.css`): câu dẫn `muted t-meta` "Board Projects v2 mà Issue Translator theo dõi. Hiện trang này chỉ có cài đặt cho phép member tự thêm board." (120a thêm danh sách board dưới khối này và sửa câu dẫn). Rồi một khối.
+- **Khối** `section data-testid="member-owners" data-state="loading|error|empty|set" aria-labelledby=<h2>`: thẻ viền như `AiSettingsBlock` (`--border`, `--radius-lg`, padding `--space-4`, gap `--space-3`); query riêng (UI-1), tải/lỗi chỉ trong khối.
+  - `h2.t-title-section`: "Owner member được thêm board"
+  - Câu dẫn `muted t-meta`: "Member có quyền Issue Translator tự thêm được board Projects v2 của các owner (org hoặc user GitHub) trong danh sách này, không cần admin duyệt. Board member thêm chỉ người thêm và admin xem được; muốn cho người khác xem, cấp ở trang Thành viên."
+  - Rủi ro: `Notice variant="warning" role="note" flush testId="member-owners-risk"`, tiêu đề "Member thêm được mọi board của owner trong danh sách", thân: "App không kiểm quyền của member trên GitHub: member thêm được cả board mà họ không có quyền xem trên GitHub. App đọc board và issue bằng tài khoản GitHub CLI (gh) của máy chạy app, và mỗi board thêm vào làm chu kỳ quét dài thêm. Chỉ thêm owner mà mọi member đều được phép đọc."
+  - Trạng thái trống (`data-state="empty"`, danh sách **đã lưu** rỗng): `p.t-meta` `data-testid="member-owners-empty"`: "Danh sách đang trống: member chưa tự thêm được board nào, chỉ admin thêm board." (đứng trước form; mất khi đã lưu ≥ 1 owner).
+  - Form `noValidate`, tối đa 560px:
+    - `label.t-label` (for textarea): "Owner được phép, mỗi dòng một owner"
+    - `textarea data-testid="member-owners-input"` `rows=6`, `spellCheck=false`, `autoComplete="off"`, chữ `--font-mono`; dáng textarea của worklog (`InstructionBlock.module.css`: viền `--border-strong`, nền `--bg`, `--radius-md`, padding `--space-2` `--space-3`, `resize: vertical`), `aria-invalid="true"` khi lỗi `invalid_owner`/`too_many` (viền `--status-failed`), `aria-describedby` = id gợi ý (+ id lỗi khi có). Điền sẵn danh sách đã lưu nối `\n` khi tải xong và sau mỗi lần lưu thành công (giá trị server đã chuẩn hoá: "Fake", "acme", "fake " → hai dòng "Fake", "acme"). Dữ liệu server đổi (tab khác lưu, tín hiệu đẩy) khi ô chưa sửa → cập nhật ô; ô đã sửa → giữ chữ đang gõ (ghi sau thắng như màn Thành viên).
+    - Gợi ý `p.t-meta` muted: "Login GitHub của org hoặc user, là phần sau /orgs/ hoặc /users/ trong URL project. Không phân biệt hoa thường; dòng trống và dòng trùng được bỏ. Tối đa 50 owner. Xoá hết rồi lưu để tắt."
+    - Lỗi `p.t-meta` `role="alert"` `data-testid="member-owners-error"` `data-error-code="invalid_owner|too_many|unknown"` (+ `data-index` khi `invalid_owner`), chữ `--status-failed`, dưới gợi ý; giữ tới lần lưu kế tiếp hoặc tới khi sửa ô.
+    - `member-owners-save`: `Button variant="primary" type="submit"` "Lưu danh sách" / "Đang lưu…" (`disabled` + `aria-busy="true"` khi đang gửi; ô cũng `disabled`). Luôn bấm được khi rảnh (kể cả chưa sửa).
+    - Đã lưu: `p.t-meta role="status"` `data-testid="member-owners-saved"`, muted, cạnh nút: ≥ 1 owner "Đã lưu. Member tự thêm được board của {n} owner." · 0 owner "Đã lưu. Member không tự thêm được board nào." Mất khi sửa ô.
+  - Gửi: `PUT /api/projects/member-owners { owners: text.split(/\r?\n/) }`, **gửi mọi dòng như đã gõ** (kể cả dòng trống; server trim, bỏ rỗng), để `index` của lỗi trỏ đúng dòng (GATE 2 điểm 3).
+  - Copy lỗi lưu:
+    | `data-error-code` | Câu |
+    |---|---|
+    | `invalid_owner` | "Dòng {index + 1} (“{dòng đó đã trim}”) không phải login GitHub hợp lệ: chỉ gồm chữ, số, dấu chấm, gạch ngang, gạch dưới, bắt đầu bằng chữ hoặc số, tối đa 100 ký tự." |
+    | `too_many` | "Danh sách quá 50 owner. Bớt owner rồi lưu lại." |
+    | `unknown` (mạng, `invalid_input`, 5xx, phản hồi lạ) | "Không lưu được danh sách owner, hãy thử lại." |
+    Lỗi lưu không đổi danh sách đã lưu (AC-5), ô giữ chữ đang gõ. 401/403 để `session-expiry` lo như mọi trang.
+  - Đang tải (`data-state="loading"`): `p.t-meta role="status" aria-busy="true"` `data-testid="member-owners-loading"`: "Đang tải danh sách owner…". Lúc này khối chỉ có h2, câu dẫn và dòng tải (chưa có Notice rủi ro, câu trống, form).
+  - Lỗi tải (`data-state="error"`), như trên chỉ thêm Notice: `Notice variant="error" role="alert" flush testId="member-owners-load-error"` tiêu đề "Không tải được danh sách owner", thân "Kiểm tra app còn chạy rồi thử lại." (`commonCopy.loadErrorBody`), `actions`: `Button data-testid="member-owners-retry"` "Thử lại".
+- Hẹp (≤ 899px): như khối Cài đặt AI (padding `--space-4`), textarea rộng 100%, nút xuống dòng dưới textarea. Tối: chỉ token.
+
+### data-testid
+- Mới: `translator-no-board-add`, `wizard-member-owners` (`data-state`), `wizard-confirm-visibility-note`, `nav-admin-projects`, `admin-projects-page`, `member-owners` (`data-state`), `member-owners-risk`, `member-owners-empty`, `member-owners-input`, `member-owners-save`, `member-owners-saved`, `member-owners-error` (`data-error-code`, `data-index`), `member-owners-loading`, `member-owners-load-error`, `member-owners-retry`.
+- Dùng lại không đổi: mọi testid của 013b (`wizard`, `wizard-step-*`, `wizard-project-*`, `wizard-rules-*`, `wizard-confirm`, `wizard-confirm-baseline-note`, `wizard-add`, `wizard-add-error`, `wizard-back`, `wizard-next`, `wizard-cancel`, `add-project-page`), `backlog-add-project`, `project-switch-add`, `translator-no-board`, `no-access-page` (`data-reason="admin"`).
+
+### Cần duyệt ở GATE 2
+1. **Mục nav `nav-admin-projects` làm đỏ e2e đã khoá 068 AC-1** (`e2e/specs/068-ai-settings-page.spec.ts` dòng 121–124 so đúng mảng `["nav-admin-invites", "nav-admin-members", "nav-admin-ai-settings"]` trong nhóm `data-tool="admin"`). Spec ghi "không re-lock" nhưng chưa rà file này. Đề xuất: đặt "Project" cuối nhóm và **re-lock 068 AC-1** thêm `"nav-admin-projects"` vào cuối mảng (sửa comment "Mục thứ ba…" nếu cần), cần user đồng ý. Phương án không re-lock: đặt testid không bắt đầu bằng `nav-admin-` (vd. `admin-nav-projects`), lệch quy ước đặt tên và đổi testid AC-5.
+2. **`already_tracked` của member, `source = config`:** đề xuất "Project do admin khai báo trong cấu hình của app." thay câu admin có `config.json` (D-7 ghi "như admin"; câu admin nhắc file member không sửa được). Bỏ điểm này thì member thấy đúng câu admin.
+3. **`index` của `invalid_owner` phải là vị trí trong mảng gửi lên (trước khi bỏ dòng trống)**; web gửi mọi dòng của ô. D-1 chưa nói rõ (AC-8 không có ca dòng trống đứng trước dòng sai). Nếu server trả chỉ số sau khi bỏ dòng trống, câu "Dòng {n}" lệch; khi đó web phải tự bỏ dòng trống trước khi gửi và câu lỗi chỉ trích giá trị, không số dòng.
+4. **Member 0 board ở `/projects` thấy hai lối vào** (topbar `project-switch-add` và `translator-no-board-add`). Giữ cả hai cho đơn giản; muốn một thì ẩn link trong `NoBoardMessage` khi ở `/projects`.
+5. **Ngoài D-7 (đề xuất, giữ hoặc bỏ từng mục):** placeholder member không có host; biến thể member cho `invalid_url`, `wrong_host` (bỏ host trong tiêu đề); tiêu đề `github_failed` member thêm "App" (theo 117); câu meta bước Xác nhận của member ("nhờ admin" thay `config.json`); `wizard-confirm-visibility-note` thành `p.t-body` có testid (D-7 chỉ nói "một câu cạnh baseline note"); `data-state` trên `wizard-member-owners` và `member-owners`; `member-owners-risk`, `member-owners-saved`, `member-owners-loading`, `member-owners-load-error`, `member-owners-retry`; câu dẫn trang wizard của member chỉ nêu "chỉ bạn và admin xem được", danh sách owner nằm ở bước Project (một testid).
+6. **Nhãn nav "Project"** (không phải "Board") cho khớp "Thêm project" và 120a "Màn project của admin"; icon `IconList` dùng lại (cùng icon Backlog).
+
+Không tự kiểm được: (a) render thật (sáng/tối, hẹp) của link trong `translator-no-board`, textarea và Notice rủi ro; (b) `useAddProject` gọi `invalidateQueries` cho `onboardingQueryKey`/`statusQueryKey` sau khi thêm: với member các query này phải không active để không phát `GET /api/onboarding`, `GET /api/status` (AC-1 khẳng định không gọi); implementer kiểm bằng e2e AC-1, nếu lộ thì chỉ invalidate các khoá đó khi admin.
 
 ## Ngoài phạm vi
 - Dán URL board **đã theo dõi** để tự cấp quyền, cờ board hạn chế (119); gỡ board, cột "Thêm bởi / Tự cấp", huy hiệu Quản trị, dọn quyền của board bỏ (120a); sửa quy tắc đóng (120b); chuông báo admin (Để sau).
@@ -293,3 +422,4 @@ Chờ bước design. Ràng buộc: mục D-7; testid 013b giữ nguyên; testid
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 14 AC (6 e2e mới, 1 khoá bằng e2e đã có + một test admin, 7 unit/integration), Cần UI có (đề xuất không canvas, Câu 11). ADR-0055 Proposed (danh sách owner trong `SettingStore` của Tracking, `TrackedProject.addedBy` migration 0036, event `ProjectAdded` → `GrantProjectToAdder` của Identity qua composition root, inspect/add thành `scoped`); ADR-0053 thêm "Bổ sung 118" (draft); draft UL, `tracking.md`, `identity-access.md`, `context-map.md`. Cỡ M (cận trên), hai lượt implementer. **Không re-lock** theo mặc định Câu 3 (danh sách rỗng sau reset; 031 AC-11, AC-13, AC-15, AC-16 giữ xanh). 12 câu hỏi mở; Câu 1 (trang Quản trị trong 118 hay `config.json`) quyết định phạm vi; Câu 8 chạm rìa QĐ 4 (theo dõi lại board đã bỏ). Rủi ro: mục 10 dòng 1 của epic hiện hành; `gh` của admin chạy cho member ở bước Kiểm tra; màn Thành viên "ghi sau thắng" có thể bỏ quyền tự cấp |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ) câu 1–12 theo mặc định analyst (trang `/admin/projects` trong 118; owner so theo login không phân biệt hoa thường, rỗng = tắt; ẩn lối vào khi rỗng nên không re-lock; `409 tracked_not_granted` tới 119; route `scoped`; "Thêm bởi" cho cả admin; theo dõi lại board đã bỏ làm sống quyền cũ; cấp quyền qua event cùng transaction; design bằng chữ; không trần). Không câu nào đổi quyết định epic. Rủi ro ghi để user xem: màn Thành viên ghi sau thắng có thể xoá quyền tự cấp; Kiểm tra của member gọi `gh` của admin không trần. Giữ một story cỡ M, hai lượt implementer. Spec approved. |
+| 2 Design | 2026-12-16 | designer: đặc tả bằng chữ, không canvas (Câu 11). Mục UI-1…UI-7: query danh sách owner + `canMemberAddProject`; ba lối vào member (`backlog-add-project`, `project-switch-add`, `translator-no-board-add` trong slot `action` của `NoBoardMessage`, câu 031 giữ từng chữ) chỉ khi danh sách đã tải và ≥ 1 owner; guard `/projects/new`; wizard member (câu dẫn + "chỉ bạn và admin xem được", `wizard-member-owners` ở bước Project, `wizard-confirm-visibility-note`, câu meta "nhờ admin"); copy `owner_not_allowed`, `tracked_not_granted` (inspect + add) và biến thể member của `invalid_url`, `wrong_host`, `already_tracked` (config), `project_not_found`, `github_failed`, `unknown`; trang `/admin/projects` một khối (textarea mỗi dòng một owner, trống, rủi ro, lưu, lỗi theo dòng, tải/lỗi tải). Copy và hành vi admin của 013b giữ nguyên. Không token mới, không primitive mới. GATE 2: `nav-admin-projects` làm đỏ e2e đã khoá 068 AC-1 (đề xuất re-lock thêm vào cuối mảng); `index` của `invalid_owner` phải theo mảng gửi lên; `already_tracked` config của member; hai lối vào trùng ở `/projects` khi 0 board |
