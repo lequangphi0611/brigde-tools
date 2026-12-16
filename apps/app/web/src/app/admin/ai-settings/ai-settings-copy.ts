@@ -165,7 +165,11 @@ export const copy = {
     lead2:
       "Tắt một tính năng thì người dùng chưa có key riêng (kể cả admin) không dùng được tính năng đó bằng key chung và được hướng dẫn tới trang Key AI. Người đã có key riêng không bị ảnh hưởng. Job dịch issue của app không thuộc phạm vi này.",
     /** Mô tả theo mã; mã không có ở đây thì không mô tả. */
-    descriptions: { worklog: "Soạn log bằng chat, câu hỏi của AI, học từ lần sửa, Cải thiện instruction." } as Readonly<Record<string, string>>,
+    descriptions: {
+      worklog: "Soạn log bằng chat, câu hỏi của AI, học từ lần sửa, Cải thiện instruction.",
+      // 116 UI-3
+      "member-translate": "Dịch ngay của thành viên trên board được xem, cả dịch lại nội dung dịch lỗi. Dịch ngay của admin và job tự dịch vẫn dùng key của app.",
+    } as Readonly<Record<string, string>>,
     on: "Dùng key chung",
     off: "Không dùng key chung",
     saving: "Đang lưu phạm vi key chung…",

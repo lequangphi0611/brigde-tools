@@ -28,8 +28,25 @@ describe("115 copy khối Phạm vi key chung (UI-1)", () => {
 
   it("nhãn theo mã: worklog → Worklog Assistant; mã lạ (kể cả tên thuộc tính của Object) → chính mã", () => {
     expect(sharedKeyFeatureLabel("worklog")).toEqual({ text: "Worklog Assistant", known: true });
-    expect(sharedKeyFeatureLabel("member-translate")).toEqual({ text: "member-translate", known: false });
+    // 116 UI-3
+    expect(sharedKeyFeatureLabel("member-translate")).toEqual({ text: "Issue Translator (Dịch ngay của thành viên)", known: true });
+    expect(sharedKeyFeatureLabel("x-moi")).toEqual({ text: "x-moi", known: false });
     expect(sharedKeyFeatureLabel("constructor")).toEqual({ text: "constructor", known: false });
+  });
+});
+
+describe("116 UI-3 hàng member-translate", () => {
+  it("nhãn + mô tả chính xác; worklog giữ nguyên", () => {
+    const v = scopeBlockView({ features: [{ feature: "worklog", shared: true }, { feature: "member-translate", shared: true }] }, null);
+    expect(v.rows.map((r) => [r.feature, r.label, r.mono, r.description])).toEqual([
+      ["worklog", "Worklog Assistant", false, "Soạn log bằng chat, câu hỏi của AI, học từ lần sửa, Cải thiện instruction."],
+      [
+        "member-translate",
+        "Issue Translator (Dịch ngay của thành viên)",
+        false,
+        "Dịch ngay của thành viên trên board được xem, cả dịch lại nội dung dịch lỗi. Dịch ngay của admin và job tự dịch vẫn dùng key của app.",
+      ],
+    ]);
   });
 });
 

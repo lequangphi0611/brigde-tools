@@ -270,8 +270,12 @@ describe("115 tính năng không dùng key chung (account-ai-key-in-use-excluded
   });
 
   it("nhiều tính năng nối \", \"; mã lạ hiện chính mã", () => {
+    expect(excludedText(["worklog", "x-moi"])).toBe(
+      "Key chung không dùng cho Worklog Assistant, x-moi: admin đã tắt. Muốn dùng các tính năng này, lưu key riêng bên dưới.",
+    );
+    // 116: member-translate có nhãn.
     expect(excludedText(["worklog", "member-translate"])).toBe(
-      "Key chung không dùng cho Worklog Assistant, member-translate: admin đã tắt. Muốn dùng các tính năng này, lưu key riêng bên dưới.",
+      "Key chung không dùng cho Worklog Assistant, Issue Translator (Dịch ngay của thành viên): admin đã tắt. Muốn dùng các tính năng này, lưu key riêng bên dưới.",
     );
     expect(excludedText(["x-moi"])).toBe("Key chung không dùng cho x-moi: admin đã tắt. Muốn dùng tính năng này, lưu key riêng bên dưới.");
   });
