@@ -50,6 +50,7 @@ Là một người dùng được cấp Worklog Assistant đã kết nối Jira 
 - **Cần kiểm chứng trên Jira công ty** (sau deploy, chỉ ghi mã/số vào Workflow log): (a) JQL `worklogAuthor = currentUser()` + `worklogDate` chạy với PAT; (b) `worklogDate` dùng múi giờ nào; (c) `issue/{key}/worklog` có tôn trọng `startAt`/`maxResults` không, và trả bao nhiêu worklog mỗi trang; (d) worklog có `author.key`; (e) độ trễ chỉ mục: worklog vừa log tay có xuất hiện trong JQL ngay không; (f) số request + thời gian một ngày (từ dòng `WORKLOG_READ`); (g) Jira có bật giới hạn tốc độ (429) không.
 
 ### D-3. Port `JiraGateway.listWorklogs` (ACL, thêm vào `shared/ports/jira-gateway.port.ts`)
+> **Sửa bởi 113** (`docs/features/113-worklog-description/spec.md` D-1, ADR-0044 "Bổ sung 113"): `JiraWorklog` thêm `comment: string | null` (comment worklog dạng chữ thuần đã chuẩn hoá bằng `worklogDescriptionOf`, trần 1000 điểm mã; Cloud: ADF → chữ trong adapter). Vẫn bỏ email, avatar, `updateAuthor`, `self`. Câu "không giữ comment" ở dưới chỉ đúng tới trước 113.
 ```ts
 /** Ngày lịch thuần YYYY-MM-DD dùng trong JQL (không múi giờ). */
 type JqlDate = string & { readonly __brand: "JqlDate" };

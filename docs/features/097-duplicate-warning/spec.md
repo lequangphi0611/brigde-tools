@@ -178,7 +178,7 @@ Scenario: AC-7 Lưu trữ, kiến trúc, web (unit)
 
 ## Tác động domain
 - Thuật ngữ mới (→ `ubiquitous-language.md`): **Cảnh báo log trùng** (`duplicatesOf`, cảnh báo `possible_duplicate`, nguồn `tool` | `jira`, tiêu chí `duration` | `description`, `duplicateCheck`).
-- Aggregate / invariant: cảnh báo trùng không bao giờ chặn dòng hay đổi lô; chỉ so với worklog của chính người dùng; comment của bản ghi đã log chỉ dùng để so, không ra HTTP; preview vẫn không chứa địa chỉ Jira. Không event.
+- Aggregate / invariant: cảnh báo trùng không bao giờ chặn dòng hay đổi lô; chỉ so với worklog của chính người dùng; comment của bản ghi đã log chỉ dùng để so, không ra HTTP; preview vẫn không chứa địa chỉ Jira. Không event. **Sửa bởi 113** (`docs/features/113-worklog-description/spec.md`): comment trong bản ghi đã log (DB) vẫn không route nào đọc và preview vẫn không có comment/description; description lấy từ Jira của worklog của chính mình nay ra HTTP ở `GET /worklogs` và bảng worklog đã log của câu hỏi 101. Luật trùng không đổi (worklog log tay vẫn chỉ so ticket + ngày + giờ).
 - Port mới hoặc đổi: `LoggedWorklogRepository.commentsOf` (application Worklog). `PreviewLogBatch` phụ thuộc thêm `ReadMyWorklogs.range`. `JiraGateway` **không đổi**.
 - ADR cần viết: không (không đổi cổng Jira, không quyết định khó đảo ngược).
 
