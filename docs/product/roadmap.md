@@ -247,8 +247,8 @@ Chi tiết, quyết định, rủi ro đã chấp nhận, ADR, e2e có thể re-
 | 115 ✅ | Admin thu hẹp phạm vi key chung theo tính năng (Cài đặt AI); mặc định mọi tính năng | ai-secrets (UI admin) | có | S | 114, 068 |
 | 116 ✅ | Member Dịch ngay / Dịch lại trên board được xem; job ghi người yêu cầu + nguồn key (gộp 076); lỗi key tách khỏi lỗi job (gộp 078); mức truy cập ghi mới có phạm vi board (ADR-0031) | Translation | có | M | 114, 011, 071, 031 |
 | 117 ✅ | Member mở issue bằng URL / Tải nội dung, chỉ board được xem | Tracking | có | S | 116, 023 |
-| 118s | Spike (user chạy tay trên Windows): `gh` của admin kiểm được quyền đọc của một login khác trên repo / Projects v2 không; thất bại → lùi về danh sách org do admin cho phép | Tracking (CLI) | – | S | 104 |
-| 118 | Member thêm board mới bằng wizard 013b (bỏ bước kiểm môi trường), **chỉ khi member có quyền đọc trên GHES** (theo 118s), ghi "thêm bởi", người thêm + admin xem | Tracking + Identity & Access | có | M | 117, 118s, 013b, 033 |
+| ~~118s~~ | (user bỏ 2026-12-16) Spike (user chạy tay trên Windows): `gh` của admin kiểm được quyền đọc của một login khác trên repo / Projects v2 không; thất bại → lùi về danh sách org do admin cho phép | Tracking (CLI) | – | S | 104 |
+| 118 ✅ | Member thêm board mới bằng wizard 013b (bỏ bước kiểm môi trường), **chỉ khi owner của board nằm trong danh sách admin cho phép** (user bỏ 118s, 2026-12-16; ADR-0055), ghi "thêm bởi", người thêm + admin xem | Tracking + Identity & Access | có | M | 117, 118s, 013b, 033 |
 | 120a | Màn project của admin (cột "Thêm bởi / Tự cấp", huy hiệu trên mục Quản trị) + gỡ board (admin luôn; member khi không còn ai khác ngoài admin xem; gộp 016) | Tracking | có | M | 118 |
 | 119 | Dán URL board đã theo dõi: tự cấp quyền xem **chỉ khi member có quyền trên GHES** + báo admin trên màn project; cờ "board hạn chế" do admin đặt | Tracking + Identity & Access | có | S–M | 120a, 118 |
 | 120b | Người thêm / admin sửa quy tắc đóng (field Status, giá trị đóng); cắt được | Tracking | có | S–M | 120a |

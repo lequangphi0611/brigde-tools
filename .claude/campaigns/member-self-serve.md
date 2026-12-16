@@ -15,8 +15,8 @@
 | 5 | 116 member Dịch | /feature | ✅ | bbb94ae |
 | 6 | 117 member mở issue bằng URL | /feature | ✅ | aa321f6 |
 | 7 | 118s spike quyền GHES của member | tay (user, Windows) | bỏ (user 13:29Z: dùng danh sách org admin cho phép) | |
-| 8 | 118 member thêm board | /feature | đang làm | |
-| 9 | 120a màn project + gỡ board | /feature | chờ | |
+| 8 | 118 member thêm board | /feature | ✅ | a4ac7dc |
+| 9 | 120a màn project + gỡ board | /feature | đang làm | |
 | 10 | 119 tự cấp (có quyền GHES) + board hạn chế | /feature | chờ | |
 | 11 | 120b sửa quy tắc đóng | /feature | chờ | |
 | 12 | 053 spike sub-issue | tay (user, Windows) | bỏ (user 13:29Z) | |
@@ -44,6 +44,7 @@
 - 117 GATE 1: chốt câu 1–6, 8–10 theo mặc định analyst (member gộp lỗi mở URL thành `issue_not_on_board` để không dò được issue/repo trên GHES; nội dung member tải dịch bằng key app; re-lock 031:118, 219, 223–224). Câu 7: user duyệt "Cho sửa dòng 103" (11:38Z) re-lock 103:218. GATE 2: nhận copy member (không lệnh gh/pnpm, "báo admin"), ẩn ô URL khi danh sách chưa tải xong.
 - 118: user duyệt "Cho sửa dòng 068" (13:47Z) re-lock 068:125 (thêm `nav-admin-projects`).
 - 118 GATE 1: chốt câu 1–12 theo mặc định analyst (danh sách owner cho phép ở trang mới `/admin/projects`, rỗng = member không thêm được board; ADR-0055). Rủi ro: admin lưu màn Thành viên mở từ trước có thể xoá quyền member vừa tự được cấp; theo dõi lại board đã bỏ làm sống quyền cũ của người khác.
+- 118 đóng: member dùng `gh` của máy admin ở bước Kiểm tra (không trần); board member thêm chỉ người thêm + admin xem; nit để lại: hai route danh sách owner không đặt trần cỡ body.
 - 117 đóng: member dùng `gh` của máy admin khi mở URL (không trần số lần gọi); nội dung member tải dịch bằng key app; nit để lại: test `scopedRoute` đọc mã nguồn bằng regex, điều kiện ẩn ô URL tính inline.
 - 116 đóng: tự chốt luật khi cài (ADR-0054): job lỗi key gộp vào job chờ thì bỏ người yêu cầu; đổi/bỏ người yêu cầu thì xoá nguồn key; Tình trạng không tính lỗi key riêng của member. Hạn chế: khối "Lần gọi model cuối" không tách key app/key riêng; log FAIL lỗi key in `attempt=1` dù DB giữ 0. Cần kiểm tay: LiteLLM ghi chi tiêu đúng virtual key (spec 116 bảng kiểm).
 
