@@ -46,4 +46,17 @@ export interface ProjectAdded {
   readonly occurredAt: string;
 }
 
-export type TrackingEvent = IssueDiscovered | ContentChanged | IssueAssigneesChanged | ProjectAdded;
+/**
+ * 120a (ADR-0056 QĐ 1, QĐ 2): board vừa được gỡ từ UI (`RemoveProject`), phát trong transaction của việc gỡ. `removedBy`: `userId`
+ * của người gỡ (mờ với Tracking). `purgedIssueIds`: issue đã bị xoá hẳn khỏi Tracking (chỉ thuộc board này); Translation phía app và
+ * Notification dọn dữ liệu của các issue đó, Identity (qua composition root) thu hồi quyền board. Handler ném → rollback cả việc gỡ.
+ */
+export interface ProjectRemoved {
+  readonly type: "ProjectRemoved";
+  readonly projectId: string;
+  readonly removedBy: number;
+  readonly purgedIssueIds: readonly string[];
+  readonly occurredAt: string;
+}
+
+export type TrackingEvent = IssueDiscovered | ContentChanged | IssueAssigneesChanged | ProjectAdded | ProjectRemoved;
