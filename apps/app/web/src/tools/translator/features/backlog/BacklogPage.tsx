@@ -7,6 +7,8 @@ import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
+import { canMemberAddProject } from "../../shared/member-owners.ts";
+import { useMemberOwners } from "../../shared/use-member-owners.ts";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
 import type { BacklogDto, BacklogState } from "./api.ts";
@@ -27,6 +29,10 @@ export function BacklogPage() {
   const q = normalizeSearchText(search.q) ?? "";
   const { value, retry, stale } = useBacklog(search.project, state, q);
   const { load, pendingId, failureOf } = useLoadIssue();
+  // 118 (UI-1): member có lối vào "Thêm project" khi admin đã cho phép ≥ 1 owner; admin không chờ query (không gọi).
+  const isAdmin = useIsAdmin();
+  const owners = useMemberOwners(!isAdmin);
+  const canAdd = isAdmin || canMemberAddProject(owners.owners);
   const now = new Date();
 
   // Ô tìm dùng replace (không đầy lịch sử); đổi trạng thái giữ từ khoá. Project không nằm trên URL (048).
@@ -58,6 +64,7 @@ export function BacklogPage() {
               q={q}
               busy={stale}
               requestedSeq={search.project}
+              canAdd={canAdd}
               search={search}
               panelIssue={search.issue}
               now={now}
@@ -82,6 +89,8 @@ interface BodyProps {
   /** Đang hiện dữ liệu của bộ lọc trước (keepPreviousData): giữ nguyên danh sách, chỉ đánh dấu `aria-busy`. */
   readonly busy: boolean;
   readonly requestedSeq: number | undefined;
+  /** Hiện "Thêm project" (`backlog-add-project`): admin, hoặc member khi danh sách owner cho phép không rỗng (118). */
+  readonly canAdd: boolean;
   readonly search: object;
   readonly panelIssue: string | undefined;
   readonly now: Date;
@@ -92,7 +101,7 @@ interface BodyProps {
   readonly onQChange: (q: string) => void;
 }
 
-function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pendingId, failureOf, onLoad, onStateChange, onQChange }: BodyProps) {
+function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, now, pendingId, failureOf, onLoad, onStateChange, onQChange }: BodyProps) {
   const isAdmin = useIsAdmin();
   const { project } = data;
   if (!isAdmin && data.projects.length === 0) return <NoBoardMessage />;
@@ -120,7 +129,7 @@ function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pen
             {scanned ? scanLine(project, project.lastPolledAt, formatTime(project.lastPolledAt ?? "", now)) : `${projectRefLabel(project)} · Chưa quét`}
           </p>
         </div>
-        {isAdmin ? (
+        {canAdd ? (
           <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
             <IconPlus />
             Thêm project

@@ -3,10 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { Fact, Facts, RichText } from "../status/index.ts";
+import type { CopyRole } from "../../shared/github-hint.ts";
+import type { MemberOwnersState } from "../../shared/use-member-owners.ts";
 import { inspectErrorCopy, type ErrorContext } from "./add-project-error.ts";
 import type { InspectOkDto, InspectResult } from "./api.ts";
 import { StepHeading } from "./StepHeading.tsx";
-import { EMPTY_REPOS, inaccessibleLine, moreReposLine, ownerTypeLabel, projectRef, projectTitle, repoLines, reposLabel } from "./wizard-labels.ts";
+import { EMPTY_REPOS, inaccessibleLine, memberOwnersLine, moreReposLine, ownerTypeLabel, projectRef, projectTitle, repoLines, reposLabel } from "./wizard-labels.ts";
 import styles from "./ProjectStep.module.css";
 
 interface ProjectStepProps {
@@ -15,6 +17,10 @@ interface ProjectStepProps {
   readonly placeholder: string;
   readonly pending: boolean;
   readonly result: InspectResult | null;
+  /** Biến thể copy lỗi (118). */
+  readonly role: CopyRole;
+  /** (118) Danh sách owner cho member ở luồng `add` (dòng `wizard-member-owners`); null = không hiện (admin, `/onboarding`). */
+  readonly memberOwners: MemberOwnersState | null;
   readonly errorContext: ErrorContext;
   readonly onUrlChange: (text: string) => void;
   readonly onInspect: () => void;
@@ -48,9 +54,10 @@ function Summary({ data }: { readonly data: InspectOkDto }) {
 }
 
 /** Bước Project: dán URL, "Kiểm tra", tóm tắt hoặc hộp lỗi theo mã. Giữ nguyên nội dung ô khi lỗi. */
-export function ProjectStep({ titleRef, urlText, placeholder, pending, result, errorContext, onUrlChange, onInspect }: ProjectStepProps) {
+export function ProjectStep({ titleRef, urlText, placeholder, pending, result, role, memberOwners, errorContext, onUrlChange, onInspect }: ProjectStepProps) {
   const error = result?.kind === "error" ? result.error : null;
-  const copy = error !== null ? inspectErrorCopy(error, errorContext) : null;
+  const copy = error !== null ? inspectErrorCopy(error, errorContext, role) : null;
+  const owners = memberOwners !== null ? memberOwnersLine(memberOwners.owners, memberOwners.state) : null;
   return (
     <div data-testid="wizard-step-project" className={styles.step}>
       <StepHeading titleRef={titleRef}>Dán URL project</StepHeading>
@@ -72,7 +79,7 @@ export function ProjectStep({ titleRef, urlText, placeholder, pending, result, e
             value={urlText}
             placeholder={placeholder}
             aria-invalid={error !== null ? "true" : undefined}
-            aria-describedby={error !== null ? "wizard-project-error" : "wizard-project-hint"}
+            aria-describedby={error !== null ? "wizard-project-error" : owners !== null ? "wizard-project-hint wizard-member-owners" : "wizard-project-hint"}
             onChange={(e) => onUrlChange(e.target.value)}
           />
           <Button type="submit" data-testid="wizard-project-inspect" disabled={pending || urlText.trim() === ""} aria-busy={pending ? "true" : undefined}>
@@ -82,6 +89,11 @@ export function ProjectStep({ titleRef, urlText, placeholder, pending, result, e
         <p id="wizard-project-hint" className="t-meta">
           <RichText text="Mở board trên GitHub rồi chép URL trên thanh địa chỉ; URL có `/views/…` vẫn dùng được. Project cấp repo (`…/<owner>/<repo>/projects/<số>`) chưa hỗ trợ." />
         </p>
+        {owners !== null ? (
+          <p id="wizard-member-owners" className={`${styles.owners} t-meta`} data-testid="wizard-member-owners" data-state={owners.state}>
+            {owners.text}
+          </p>
+        ) : null}
         <span role="status" className={`${styles.status} t-meta`}>
           {pending ? "Đang đọc project trên GitHub…" : result?.kind === "ok" ? "Đã tìm thấy project." : ""}
         </span>

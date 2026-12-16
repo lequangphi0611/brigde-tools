@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { backlogQueryKeyBase } from "../backlog/index.ts";
 import { statusQueryKey, statusSummaryQueryKey } from "../status/index.ts";
 import { onboardingQueryKey } from "../../shared/onboarding-key.ts";
@@ -26,20 +27,27 @@ export function useInspectProject() {
 }
 
 /**
- * Bước Xác nhận: `POST /api/projects`. Thành công: làm mới `onboarding`, `status`, `backlog` rồi mở
+ * Bước Xác nhận: `POST /api/projects`. Thành công: làm mới `backlog`, project đang xem (admin thêm `onboarding`, `status`) rồi mở
  * `/backlog?project=<seq>`: link chuyển project (048) đặt project mới thành project đang xem rồi bỏ `project` khỏi URL, nên URL cuối là `/backlog` (backlog hiện "chưa quét" tới khi chu kỳ đầu xong).
+ * Member (118): không đụng khoá `onboarding`/`status` (route chỉ admin): trang member không bao giờ phát `GET /api/onboarding`, `/api/status*`.
  */
 export function useAddProject() {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const isAdmin = useIsAdmin();
   const mutation = useMutation({
     mutationFn: (input: AddProjectInput) => postAddProject(input),
     onSuccess: async (result) => {
       if (result.kind !== "added") return;
+      const adminOnly = isAdmin
+        ? [
+            client.invalidateQueries({ queryKey: onboardingQueryKey, exact: true }),
+            client.invalidateQueries({ queryKey: statusQueryKey, exact: true }),
+            client.invalidateQueries({ queryKey: statusSummaryQueryKey, exact: true }),
+          ]
+        : [];
       await Promise.all([
-        client.invalidateQueries({ queryKey: onboardingQueryKey, exact: true }),
-        client.invalidateQueries({ queryKey: statusQueryKey, exact: true }),
-        client.invalidateQueries({ queryKey: statusSummaryQueryKey, exact: true }),
+        ...adminOnly,
         client.invalidateQueries({ queryKey: backlogQueryKeyBase }),
         client.invalidateQueries({ queryKey: viewingProjectQueryKey, exact: true }),
       ]);

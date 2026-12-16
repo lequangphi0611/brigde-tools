@@ -24,6 +24,8 @@ export type WizardErrorCode =
   | "already_tracked"
   | "project_not_found"
   | "github_failed"
+  | "owner_not_allowed"
+  | "tracked_not_granted"
   | "unknown";
 
 /** Lỗi đã chuẩn hoá: `seq`/`source` chỉ có ở `already_tracked`, `reason` chỉ có ở `github_failed`. */
@@ -51,6 +53,8 @@ const KNOWN: ReadonlySet<string> = new Set<WizardErrorCode>([
   "already_tracked",
   "project_not_found",
   "github_failed",
+  "owner_not_allowed",
+  "tracked_not_granted",
 ]);
 
 /** Thân lỗi của server → `WizardError`; hình lạ → `unknown` (thuần, có test). */

@@ -7,3 +7,5 @@
 .status { color: var(--ink-muted); min-height: 20px; }
 .summary { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
 .repos { margin: 0; padding: 0; list-style: none; }
+/* Dòng owner được phép của member (118 UI-4): chữ mờ, owner viết thường. */
+.owners { color: var(--ink-muted); }

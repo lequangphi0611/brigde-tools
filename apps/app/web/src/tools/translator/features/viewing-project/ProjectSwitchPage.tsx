@@ -6,6 +6,8 @@ import { IconBack, IconCheck, IconPlus } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarActions, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
+import { canMemberAddProject } from "../../shared/member-owners.ts";
+import { useMemberOwners } from "../../shared/use-member-owners.ts";
 import type { ViewingProjectDto } from "./api.ts";
 import { readFrom } from "./return-target.ts";
 import { cardRefText, projectDisplayName, switchErrorCopy } from "./viewing-project-labels.ts";
@@ -23,6 +25,9 @@ export function ProjectSwitchPage() {
   const { value, retry } = useViewingProjects();
   const isAdmin = useIsAdmin();
   const noBoard = !isAdmin && value.state === "ok" && value.data.projects.length === 0;
+  // 118 (UI-1): nút "Thêm project" của member khi admin đã cho phép ≥ 1 owner; admin không chờ query (không gọi).
+  const owners = useMemberOwners(!isAdmin);
+  const canAdd = isAdmin || canMemberAddProject(owners.owners);
 
   const goBack = (): void => {
     if (router.state.location.pathname !== "/projects") return;
@@ -97,7 +102,7 @@ export function ProjectSwitchPage() {
             Quay lại
           </button>
           <TopbarTitle>Đổi project</TopbarTitle>
-          {isAdmin ? (
+          {canAdd ? (
             <TopbarActions>
               <Link to="/projects/new" search={{}} className={styles.add} data-testid="project-switch-add">
                 <IconPlus />

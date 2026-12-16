@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { hostOfUrl } from "../../shared/github-hint.ts";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
+import { copyRoleOf, hostOfUrl } from "../../shared/github-hint.ts";
+import { useMemberOwners } from "../../shared/use-member-owners.ts";
 import { ConfirmStep } from "./ConfirmStep.tsx";
 import { EnvStep } from "./EnvStep.tsx";
 import { ProjectStep } from "./ProjectStep.tsx";
@@ -13,6 +15,9 @@ import { useAddProject, useInspectProject } from "./use-add-project.ts";
 import { useEnvCheck } from "./use-env-check.ts";
 import { neighbour, resolveStep, type WizardFlow, type WizardStep } from "./wizard-step.ts";
 import styles from "./AddProjectWizard.module.css";
+
+/** Placeholder ô URL của member (118 UI-4): member không gọi `/api/status` nên không biết máy chủ GitHub của app. */
+const MEMBER_PLACEHOLDER = "https://<máy chủ GitHub>/orgs/<org>/projects/<số>";
 
 export interface WizardLocation {
   readonly step: WizardStep;
@@ -42,6 +47,9 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
   const inspected = inspect.result?.kind === "ok" ? inspect.result.data : null;
   const step = resolveStep(flow, rawStep, inspected !== null);
   const env = useEnvCheck(step === "env");
+  // 118: biến thể member (chưa biết phiên → member, như 117); danh sách owner chỉ đọc ở luồng `add` của member.
+  const role = copyRoleOf(useIsAdmin());
+  const memberOwners = useMemberOwners(flow === "add" && role === "member");
   const form = rules ?? (inspected !== null ? initialRules(inspected.fields, inspected.suggestion) : null);
 
   // Đổi bước (không phải lần mở trang): focus h2 của bước mới.
@@ -85,10 +93,12 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
         <ProjectStep
           titleRef={titleRef}
           urlText={urlText}
-          placeholder={`https://${host}/orgs/<org>/projects/<số>`}
+          placeholder={role === "member" ? MEMBER_PLACEHOLDER : `https://${host}/orgs/<org>/projects/<số>`}
           pending={inspect.pending}
           result={inspect.result}
-          errorContext={{ host, login }}
+          role={role}
+          memberOwners={flow === "add" && role === "member" ? memberOwners : null}
+          errorContext={{ host, login, owners: memberOwners.owners }}
           onUrlChange={changeUrl}
           onInspect={runInspect}
         />
@@ -103,7 +113,7 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
           onToggle={(option, checked) => setRules(toggleOption(form, inspected.fields, option, checked))}
         />
       ) : null}
-      {step === "confirm" && inspected !== null && form !== null ? <ConfirmStep titleRef={titleRef} project={inspected.project} rules={form} error={add.error} /> : null}
+      {step === "confirm" && inspected !== null && form !== null ? <ConfirmStep titleRef={titleRef} project={inspected.project} rules={form} error={add.error} role={role} /> : null}
       <div className={styles.footer}>
         <div className={styles.side}>
           {back !== null ? (

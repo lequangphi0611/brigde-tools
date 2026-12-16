@@ -7,6 +7,10 @@ describe("parseWizardError", () => {
     expect(parseWizardError({ error: "github_failed", reason: "network" })).toEqual({ code: "github_failed", reason: "network" });
     expect(parseWizardError({ error: "project_not_found" })).toEqual({ code: "project_not_found" });
   });
+  it("118: owner_not_allowed, tracked_not_granted (thân chỉ có mã)", () => {
+    expect(parseWizardError({ error: "owner_not_allowed" })).toEqual({ code: "owner_not_allowed" });
+    expect(parseWizardError({ error: "tracked_not_granted" })).toEqual({ code: "tracked_not_granted" });
+  });
   it("mã lạ, hình lạ, không phải object → unknown", () => {
     expect(parseWizardError({ error: "invalid_input" })).toEqual({ code: "unknown" });
     expect(parseWizardError({ error: 5 })).toEqual({ code: "unknown" });

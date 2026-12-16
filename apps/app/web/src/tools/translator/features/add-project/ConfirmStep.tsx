@@ -2,6 +2,7 @@ import type { RefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { Fact, Facts, RichText } from "../status/index.ts";
+import type { CopyRole } from "../../shared/github-hint.ts";
 import { addErrorCopy } from "./add-project-error.ts";
 import type { InspectOkDto, WizardError } from "./api.ts";
 import { rulesSummary, type RulesForm } from "./rules-form.ts";
@@ -14,12 +15,14 @@ interface ConfirmStepProps {
   readonly project: InspectOkDto["project"];
   readonly rules: RulesForm;
   readonly error: WizardError | null;
+  /** (118 UI-4, UI-6) Member: câu "chỉ bạn và admin xem được", câu meta "nhờ admin" thay `config.json`, câu lỗi không rõ "báo admin". */
+  readonly role: CopyRole;
 }
 
 /** Bước Xác nhận: tóm tắt, lưu ý "lần quét đầu chỉ lấy mốc", lỗi khi thêm (nút ở footer của wizard). */
-export function ConfirmStep({ titleRef, project, rules, error }: ConfirmStepProps) {
+export function ConfirmStep({ titleRef, project, rules, error, role }: ConfirmStepProps) {
   const summary = rulesSummary(rules);
-  const copy = error !== null ? addErrorCopy(error) : null;
+  const copy = error !== null ? addErrorCopy(error, role) : null;
   return (
     <div data-testid="wizard-step-confirm" className={styles.step}>
       <StepHeading titleRef={titleRef}>Xác nhận và thêm</StepHeading>
@@ -31,9 +34,16 @@ export function ConfirmStep({ titleRef, project, rules, error }: ConfirmStepProp
       <Notice flush role="note" testId="wizard-confirm-baseline-note">
         <p>Lần quét đầu chỉ lấy mốc: issue đang có trên board sẽ không được báo hay dịch. Chỉ issue mới và comment mới từ sau lúc đó.</p>
       </Notice>
+      {role === "member" ? (
+        <p className="t-body" data-testid="wizard-confirm-visibility-note">Board mới chỉ bạn và admin xem được; admin cấp cho người khác nếu cần.</p>
+      ) : null}
       <p className="t-meta">Sau khi thêm, app quét board ngay; danh sách ở Backlog hiện ra sau vài giây.</p>
       <p className="t-meta">
-        <RichText text="Cột đã đóng chưa sửa được trong app. Muốn đổi sau này, khai báo project trong `config.json`." />
+        {role === "member" ? (
+          "Cột đã đóng chưa sửa được trong app. Muốn đổi sau này, nhờ admin."
+        ) : (
+          <RichText text="Cột đã đóng chưa sửa được trong app. Muốn đổi sau này, khai báo project trong `config.json`." />
+        )}
       </p>
       {error !== null && copy !== null ? (
         <Notice flush variant="error" role="alert" testId="wizard-add-error" title={copy.title} data-error-code={error.code}>
