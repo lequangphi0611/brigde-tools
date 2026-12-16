@@ -1,6 +1,6 @@
 # 121 — Trần output token và hạn thời gian của job dịch qua API
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (composition root phía dịch, `contexts/translation`, `contexts/operations` (vấn đề vận hành), log `[translate]`, web `features/issue-reader`, `features/queue`, `features/status`). Package chạm: `packages/ai-core` (cộng thêm vào port), `packages/core-translate` (lý do lỗi mới). **Không chạm worklog-assistant**
 - Context: **Translation** (chính), AI core (port `AiProvider` cộng thêm `usage`, cờ chạm trần trên `AiCallFailure`), Operations (`statusProblems` bỏ qua lỗi mới như `input_too_large`)
 - Cần UI: **có** (câu hướng dẫn mới trên trang issue và Hàng đợi; nhãn lỗi mới ở trang issue, Hàng đợi, `/status`). Đề xuất bước design **ngắn** (Câu hỏi 8)
@@ -284,3 +284,7 @@ Một hàm `errorHint(code)` dùng chung (trang issue, Hàng đợi, `QUEUE_REAS
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 16 AC (9 unit, 7 e2e), Cần UI có (design ngắn), 9 câu hỏi mở có đề xuất mặc định; UL, `bounded-contexts/translation.md`, `bounded-contexts/ai-core.md` ghi nháp; ADR-0051 Proposed. Không re-lock e2e đã khoá. |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ, campaign member-self-serve): chốt 9 câu hỏi mở theo đề xuất mặc định; spec approved. |
 | 2 Design + GATE 2 | 2026-12-16 | designer: canvas https://claude.ai/artifact/BHUyFqKnNtnERichYnzKRg. Orchestrator tự duyệt (uỷ quyền): nhận đuôi câu hint "dịch lại issue; không cần khởi động lại app", tiêu đề hộp, `data-error-code` trên `queue-row-hint`, sửa copy timeout ở /status; câu khoá trong 072 để nợ (ngoài quyền re-lock). |
+| 4 Implement | 2026-12-16 | implementer: 6 commit (ai-core usage + `outputLimitReached`, core-translate `output_too_large`/`outputTokens`, retry + `outTokens=`, khối `translator` của config.json, UI hint, docs). `TranslationApiLimits` đặt ở `shared/infrastructure` (shared không import tools; tiền lệ `translationQueue`). |
+| 5 Verify | 2026-12-16 | orchestrator `pnpm verify` xanh: 6555 unit, lock OK 64 file, 631 e2e. |
+| 6 Review | 2026-12-16 | reviewer APPROVE, 0 must-fix. Đã sửa should-fix (test `draftAiReasonOf` với cờ) + nit docs (translation.md, ADR-0051/README: `translate-parity` đổi mã `translate:output_too_large`). Để lại nit: chuyển parser về phía tool (validator tiêm vào `loadAppConfig`); gộp `HintText`/`RichText`; copy `engineNote` timeout nhánh CLI nêu cả hai khoá. |
+| 7 Đóng | 2026-12-16 | spec done, roadmap ✅; ADR-0051 giữ Proposed chờ user. PR gộp cuối campaign (user tạm dừng campaign sau 121). |
