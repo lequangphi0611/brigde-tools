@@ -11,6 +11,7 @@ import {
   runJiraWhoAmIContract,
   runJiraWorklogsContract,
 } from "../shared/ports/testing/jira-gateway.contract.ts";
+import { adfDocOf } from "../contexts/worklog/infrastructure/jira-http/jira-adf.ts";
 import { DEFAULT_FAKE_JIRA_SCRIPT, FakeJiraGateway } from "./fake-jira-gateway.ts";
 
 const BASE = "https://jira.contract-test.example/jira" as JiraBaseUrl;
@@ -326,7 +327,7 @@ describe("FakeJiraGateway.readIssue, addWorklog (096 Harness, AC-13)", () => {
     expect(a).toEqual({ kind: "created", worklog: { id: "700001", startedAt: "2026-12-11T02:00:00.000Z", author: ME, timeSpentSeconds: 5400 } });
     expect(b).toMatchObject({ kind: "created", worklog: { id: "700002", author: { key: "an.k" } } });
     const listed = await g.listWorklogs(BASE, TOKEN, DAY, opts);
-    expect(listed).toMatchObject({ kind: "ok", issues: 1, worklogs: [{ id: "700001", issueKey: "SM-1", issueSummary: "Sao Mai dev", timeSpentSeconds: 5400 }] });
+    expect(listed).toMatchObject({ kind: "ok", issues: 1, worklogs: [{ id: "700001", issueKey: "SM-1", issueSummary: "Sao Mai dev", timeSpentSeconds: 5400, comment: "c" }] });
     expect(await g.listWorklogs(BASE, OTHER, DAY, opts)).toMatchObject({ kind: "ok", issues: 1, worklogs: [{ id: "700002", issueKey: "AB-1" }] });
     g.reset();
     g.setMyself(TOKEN, { user: ME });
@@ -402,7 +403,12 @@ runJiraCloudContract("FakeJiraGateway", {
       const me = { cloudUser: scenario.site.me ?? CONTRACT_CLOUD_ME };
       who.setMyself(token, me);
       data.setMyself(token, me);
-      data.setWorklogs(token, { issues: scenario.site.issues });
+      // (113) Như Jira Cloud: comment chữ của contract thành tài liệu ADF bằng hàm ghi của adapter; giá trị khác giữ nguyên.
+      const issues = scenario.site.issues.map((i) => ({
+        ...i,
+        worklogs: i.worklogs.map((w) => (typeof w.comment === "string" ? { ...w, comment: adfDocOf(w.comment) } : w)),
+      }));
+      data.setWorklogs(token, { issues });
     } else {
       who.setMyself(token, scenario);
       data.setMyself(token, { cloudUser: CONTRACT_CLOUD_ME });
@@ -455,6 +461,47 @@ describe("FakeJiraGateway Cloud (102 mục Harness)", () => {
     expect(g.writes()).toEqual([{ issueKey: "SM-1", body: { comment: req.comment, started: req.started, timeSpentSeconds: 1800 }, query: "", asKey: MAI.accountId }]);
     const read = await g.listWorklogs(BASE, CLOUD, W11, opts);
     expect(read).toMatchObject({ kind: "ok", issues: 1, worklogs: [{ id: "700001", issueKey: "SM-1", issueSummary: "Sao Mai", author: { key: MAI.accountId, name: null } }] });
+    // (113 D-6) Comment lưu dạng ADF như Jira Cloud, đọc lại qua ADF → chữ: khứ hồi giữ xuống dòng.
+    expect(read.kind === "ok" ? read.worklogs[0]?.comment : undefined).toBe("Họp\nsao-mai/web#1");
+  });
+
+  it("(113 D-6) seed comment: token Cloud đọc ADF → chữ (chuỗi thô → null); token Server đọc chuỗi (object → null)", async () => {
+    const g = new FakeJiraGateway();
+    g.setMyself(CLOUD.apiToken, { cloudUser: MAI });
+    const at = "2026-12-11T09:00:00.000+0700";
+    const author = { accountId: MAI.accountId };
+    g.setWorklogs(CLOUD.apiToken, {
+      issues: [
+        {
+          key: "SM-1",
+          worklogs: [
+            { id: "20001", author, started: at, timeSpentSeconds: 3600, comment: adfDocOf("Sửa form\nsao-mai/web#12") },
+            { id: "20002", author, started: at, timeSpentSeconds: 3600, comment: "chuỗi thô không phải ADF" },
+            { id: "20003", author, started: at, timeSpentSeconds: 3600, comment: 42 },
+            { id: "20004", author, started: at, timeSpentSeconds: 3600 },
+          ],
+        },
+      ],
+    });
+    const cloud = await g.listWorklogs(BASE, CLOUD, W11, opts);
+    expect(cloud.kind === "ok" ? Object.fromEntries(cloud.worklogs.map((w) => [w.id, w.comment])) : null).toEqual({ "20001": "Sửa form\nsao-mai/web#12", "20002": null, "20003": null, "20004": null });
+
+    const pat = "fake-pat-113-0123456789abcdef" as JiraPat;
+    const me = { key: "mai.k", name: "mai" };
+    g.setMyself(pat, { user: me });
+    g.setWorklogs(pat, {
+      issues: [
+        {
+          key: "ABC-1",
+          worklogs: [
+            { id: "10001", author: me, started: at, timeSpentSeconds: 3600, comment: "  Review\r\nQA  " },
+            { id: "10002", author: me, started: at, timeSpentSeconds: 3600, comment: adfDocOf("ADF với token Server") },
+          ],
+        },
+      ],
+    });
+    const server = await g.listWorklogs(BASE, pat, W11, opts);
+    expect(server.kind === "ok" ? Object.fromEntries(server.worklogs.map((w) => [w.id, w.comment])) : null).toEqual({ "10001": "Review\nQA", "10002": null });
   });
 
   it("authorOverride với token Cloud → accountId khác (không còn là của mình)", async () => {

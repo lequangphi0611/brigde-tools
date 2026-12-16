@@ -2,7 +2,7 @@ import { cloudIdentityOf, jiraIdentityOf } from "../contexts/worklog/domain/jira
 import { isJiraIssueKey } from "../contexts/worklog/domain/jira-issue-key.ts";
 import { isCloudJiraVersion, isJiraVersion, serverInfoOf } from "../contexts/worklog/domain/jira-server-check.ts";
 import { cloudWorklogOf, jiraIssueSummaryOf, jiraWorklogOf } from "../contexts/worklog/domain/jira-worklog.ts";
-import { adfDocOf } from "../contexts/worklog/infrastructure/jira-http/jira-adf.ts";
+import { adfDocOf, withPlainTextComment } from "../contexts/worklog/infrastructure/jira-http/jira-adf.ts";
 import { jiraMessagesOf, worklogWriteBodyOf } from "../contexts/worklog/domain/log-batch.ts";
 import { VN_UTC_OFFSET_MINUTES } from "../contexts/worklog/domain/vn-date.ts";
 import {
@@ -132,7 +132,7 @@ function authoredBy(w: JiraWorklog, me: JiraIdentity): boolean {
   return w.author.key !== null ? w.author.key === me.key : w.author.name !== null && w.author.name === me.name;
 }
 
-/** Cách đọc một worklog theo loại Jira, như adapter: Server `key`/`name`, Cloud `accountId` (102). */
+/** Cách đọc một worklog theo loại Jira, như adapter: Server `key`/`name` + comment chuỗi, Cloud `accountId` (102) + comment ADF (113). */
 type SeedParser = (raw: FakeJiraWorklogSeed, issueKey: string, issueSummary: string | null) => JiraWorklog | null;
 
 /**
@@ -172,8 +172,11 @@ function readWorklogs(script: FakeJiraWorklogsScript, me: JiraIdentity, window: 
   return { kind: "ok", issues: candidates.length, worklogs: candidates.flat(), requests: 1 + candidates.length };
 }
 
+/** (113 D-6) Cloud: comment ADF → chữ bằng đúng hàm của adapter (`withPlainTextComment` → `adfPlainTextOf`) rồi `cloudWorklogOf`. */
+const cloudSeedOf: SeedParser = (raw, issueKey, issueSummary) => cloudWorklogOf(withPlainTextComment(raw), issueKey, issueSummary);
+
 function parserOf(auth: JiraAuth): SeedParser {
-  return typeof auth === "string" ? jiraWorklogOf : cloudWorklogOf;
+  return typeof auth === "string" ? jiraWorklogOf : cloudSeedOf;
 }
 
 /** Một ticket "tồn tại" với một token (096 Harness 1); harness `POST /__test__/worklog-assistant/jira/issues` `{ token, issues }` thêm. */
