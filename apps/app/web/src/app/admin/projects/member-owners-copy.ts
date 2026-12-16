@@ -1,9 +1,10 @@
 import { commonCopy } from "../../ai-connection/ai-connection-copy.ts";
 
-/** Copy trang `/admin/projects` (118 UI-7), nguyên văn spec. */
+/** Copy trang `/admin/projects` (118 UI-7; câu dẫn 120a UI-1), nguyên văn spec. */
 export const copy = {
   title: "Project",
-  intro: "Board Projects v2 mà Issue Translator theo dõi. Hiện trang này chỉ có cài đặt cho phép member tự thêm board.",
+  // 120a UI-1 (GATE 2 điểm 1, re-lock e2e 118:78): câu dẫn của cả trang.
+  intro: "Board Projects v2 mà Issue Translator theo dõi: ai đã thêm từng board, gỡ board không cần nữa và cài đặt cho phép member tự thêm board.",
   heading: "Owner member được thêm board",
   blockIntro:
     "Member có quyền Issue Translator tự thêm được board Projects v2 của các owner (org hoặc user GitHub) trong danh sách này, không cần admin duyệt. Board member thêm chỉ người thêm và admin xem được; muốn cho người khác xem, cấp ở trang Thành viên.",

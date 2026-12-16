@@ -7,7 +7,15 @@ const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
   // 103 (D-5): bản dịch mới không đích chỉ tới member qua `translator.issues` → tải lại cả chuông và số chưa đọc của `/projects`.
   "translator.issues": [["translator", "issue-list"], ["translator", "issue-page"], ["translator", "backlog"], ["translator", "unread"], ["translator", "viewing-project"]],
   // 118: danh sách owner member được thêm board (PUT của admin phát mọi chủ đề translator) → lối vào của member hiện/ẩn không cần tải lại.
-  "translator.projects": [["translator", "viewing-project"], ["translator", "onboarding"], ["translator", "backlog"], ["translator", "issue-list"], ["translator", "member-owners"]],
+  // 120a: màn project của admin + huy hiệu mục nav "Project" (board thêm/gỡ, mốc đã xem).
+  "translator.projects": [
+    ["translator", "viewing-project"],
+    ["translator", "onboarding"],
+    ["translator", "backlog"],
+    ["translator", "issue-list"],
+    ["translator", "member-owners"],
+    ["admin", "projects", "manage"],
+  ],
   "translator.unread": [["translator", "unread"], ["translator", "viewing-project"], ["translator", "issue-list"], ["translator", "issue-page"]],
   "translator.queue": [["translator", "queue"]],
   "translator.status": [["translator", "status"], ["translator", "status-summary"]],
