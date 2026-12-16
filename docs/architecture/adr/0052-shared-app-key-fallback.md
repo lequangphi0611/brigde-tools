@@ -1,6 +1,6 @@
 # ADR-0052: Key chung: key của app dùng thay khi người dùng chưa có key AI riêng (thay invariant 073)
 
-- Trạng thái: Accepted (2026-12-16, implement 114)
+- Trạng thái: Accepted (2026-12-16, implement 114; Bổ sung 115 Accepted 2026-12-16, implement 115)
 - Ngày: 2026-12-16
 - Liên quan: story 114 (`docs/features/114-shared-app-key/spec.md`); epic `docs/product/epics/member-self-serve.md` (QĐ 1, mục 5, mục 8 "ADR A", mục 12 câu 1); spec 073 (D-5, D-10, invariant "không rơi sang key của app"); ADR-0040 (Kho bí mật AI), ADR-0046 (gọi AI theo key người dùng qua port của tool), ADR-0042 (radio provider của job dịch); story sau dùng lại: 115 (phạm vi theo tính năng), 116 (job dịch do member yêu cầu)
 
@@ -43,7 +43,7 @@
 - Không migration, không bảng, không event. Unit test 073 AC-14 (`resolveForUser(8)` → `key_not_set` dù key app đã lưu) đổi kỳ vọng theo ADR này; e2e 073 không đổi.
 
 ## Để mở
-- Phạm vi theo tính năng và danh mục tính năng (115).
+- ~~Phạm vi theo tính năng và danh mục tính năng (115).~~ Đã chốt ở Bổ sung 115.
 - Nguồn key trên job dịch, lỗi key tách khỏi lỗi job, hành vi khi radio = CLI (116, ADR C của epic).
 - Cách LiteLLM báo hết budget (429 hay 400) với virtual key của app: Cần kiểm chứng trên LiteLLM thật (bảng kiểm tay của 114); mã khác 429 hiện rơi vào `failed` như lỗi khác.
 
@@ -55,7 +55,7 @@
 - Phạm vi `key=` (quyết định 7): dòng `[worklog-ai] TURN` / `REVIEW` có ` key=user|app` khi lần gọi đã tới provider, kể cả khi lượt hỏng sau đó (`bad_output`, `too_many_entries`, `batch_in_progress`, `aborted` khi đang đọc Jira, `failed=error`); không có khi thiếu key / base URL, `drafts_too_large` hay lỗi trước lần gọi.
 - Web: phần tử `account-ai-key-in-use` trên `/account/ai-key` (query riêng `GET /api/account/ai-key/in-use`, tải lại khi focus và sau Lưu/Xoá key); thân Notice `key_not_set` của chat và Cải thiện instruction đổi; câu key chung `ai-key-shared-note` và câu thêm trong hộp xoá key của app ở Cài đặt AI.
 
-## Bổ sung 115 (Proposed, 2026-12-16, chờ GATE 1; spec `docs/features/115-shared-key-scope/spec.md`)
+## Bổ sung 115 (Accepted, 2026-12-16, implement 115; spec `docs/features/115-shared-key-scope/spec.md`)
 Trả lời mục "Để mở" thứ nhất (phạm vi theo tính năng, danh mục tính năng).
 
 **Các lựa chọn đã cân nhắc**
@@ -63,7 +63,7 @@ Trả lời mục "Để mở" thứ nhất (phạm vi theo tính năng, danh m�
 - Lý do khi tính năng tắt: (a) **mã mới `shared_key_off`** chỉ cho kết quả theo người dùng; (b) dùng lại `key_not_set`. (b) không chạm tool nhưng câu Notice "app chưa có key chung dùng được" sai khi app có key chung, và mâu thuẫn trang Key AI.
 - Chỗ áp phạm vi: (a) **trong luật key chung của Kho bí mật AI**, `resolveForUser(userId, feature)`; (b) ở adapter từng tool trong composition root. (b) chép luật, trang Key AI mất nguồn sự thật.
 
-**Quyết định (đề xuất)**
+**Quyết định**
 1. Danh mục tính năng do nền tảng khai ở `server/` (như `GRANTABLE_TOOLS`, ADR-0031), truyền vào Kho bí mật AI như dữ liệu; hôm nay một mục `worklog`; 116 thêm đúng một mục.
 2. Lưu danh sách tắt (lựa chọn a). Hệ quả biết trước: tính năng thêm sau bật sẵn kể cả khi admin đã tắt tính năng khác.
 3. Luật key chung thêm một nhánh: key cá nhân `not_set` + tính năng tắt → `shared_key_off` (key của app không được mở), trước mọi xét key app và base URL; key cá nhân `set` / `needs_reentry` không bị phạm vi ảnh hưởng. Quyết định 3 gốc ("tập lý do thất bại không đổi") **được nới**: kết quả theo người dùng (`UserCredentialUnavailable`) có thêm `shared_key_off`; `CredentialUnavailable` của `resolve(owner)` không đổi.
@@ -71,3 +71,13 @@ Trả lời mục "Để mở" thứ nhất (phạm vi theo tính năng, danh m�
 5. "Key đang dùng" (quyết định 5 gốc) giữ nghĩa theo key; thêm `excludedFeatures` chỉ khi `source = app` và có tính năng tắt, để body 114 giữ nguyên khi không thu hẹp.
 6. HTTP phạm vi ở route riêng `GET|PUT /api/admin/ai-settings/shared-key-scope` (như `…/provider` của 071).
 
+**Ghi nhận khi triển khai (115)**
+- Danh mục: `SHARED_KEY_FEATURES` (`["worklog"]`, hằng `WORKLOG_AI_FEATURE`) ở `apps/app/src/server/tool-catalog.ts`, cạnh `GRANTABLE_TOOLS`. Danh mục không đi qua `AiSecretsDeps` như spec bước 2 đề xuất mà qua lớp **`SharedKeyScopeSetting`** (`contexts/ai-secrets/application/shared-key-scope.ts`, nhận `SettingStore` + danh mục): một đối tượng do composition root dựng một lần, dùng chung cho `ResolveUserAiCredential`, `GetAiKeyInUse`, `GetSharedKeyScope`, `SetSharedKeyScope`. Danh mục được kiểm khi dựng (mã sai dạng `^[a-z][a-z0-9-]{0,62}$` hoặc trùng → ném), để mã an toàn làm đuôi khoá setting và đi vào dòng log.
+- Domain: `sharedKeyChoice(user, app, sharedForFeature)` (chữ ký mới, tên giữ); thêm `userAiKeyDecision(baseUrl, user, app, sharedForFeature)` → `UserAiKeyDecision` (luật có phạm vi rồi base URL; lý do key, kể cả `shared_key_off`, thắng lý do base URL) cho `resolveForUser`. `aiKeyInUseOf` giữ nghĩa theo key (không xét phạm vi).
+- `GetAiKeyInUse` không tính bằng `resolveForUser` nữa (ghi nhận 114): nhận `AiSecretsDeps` + `SharedKeyScopeSetting` (`new GetAiKeyInUse(deps, scope)`), tự đọc kho (key cá nhân, key của app chỉ khi key cá nhân `not_set`, base URL) qua `aiKeyInUseOf`, rồi thêm `excludedFeatures` khi nguồn là key của app. Lý do: `resolveForUser` giờ đòi một tính năng, còn "key đang dùng" theo key, không theo tính năng.
+- `resolveForUser(userId, feature)` đọc phạm vi trước mọi lần đọc kho (mã ngoài danh mục → ném trước khi đọc gì); key của app chỉ được mở khi key cá nhân `not_set` **và** tính năng trong phạm vi.
+- `SetSharedKeyScope.set` ghi và log mỗi lần gọi hợp lệ, kể cả khi đặt lại giá trị đang có (như `SelectAiProvider`); mã ngoài danh mục → `unknown_feature`, không ghi, không log.
+- HTTP: `PUT …/shared-key-scope` có trần thân 1024 byte (`SHARED_KEY_SCOPE_MAX_BODY_BYTES`, thân đúng `{ feature, shared }` chỉ vài chục byte). PUT 2xx phát `admin.aiSettings` như mọi route ghi của tool `admin`.
+- Web: khối `ai-shared-scope-block` trên Cài đặt AI (query con `["admin","ai-settings","shared-key-scope"]`, đổi là `PUT`, xong tải lại tiền tố `["admin","ai-settings"]`); bảng nhãn theo mã ở `apps/app/web/src/app/ai-connection/shared-key-features.ts` (dùng chung khối phạm vi và đoạn `account-ai-key-in-use-excluded` của trang Key AI; mã chưa có nhãn hiện chính mã); Notice `shared_key_off` ở chat và Cải thiện instruction có link tới `/account/ai-key`.
+- Thứ tự commit: domain (luật có phạm vi, `shared_key_off`) → worklog-assistant (lý do đi qua hai port và hai tập `CREDENTIAL_REASONS`) → application + danh mục + composition root → HTTP → web → docs. Worklog đi trước application vì kiểu lý do của port tool phải nhận `shared_key_off` trước khi composition root truyền nó qua.
+- Cho 116: thêm đúng một mục (đề xuất `member-translate`) vào `SHARED_KEY_FEATURES` và một nhãn ở `shared-key-features.ts` (web), truyền mã ở adapter của job. Vì lưu danh sách tắt, tính năng mới **bật** mặc định kể cả khi admin đã tắt `worklog`.

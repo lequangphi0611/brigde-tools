@@ -93,3 +93,6 @@ Chọn **1**.
 
 ## Bổ sung 114 (Accepted, 2026-12-16, implement 114; spec `docs/features/114-shared-app-key/spec.md`)
 - Công thức của ADR này giữ nguyên (tool khai port, composition root cài bằng `resolveForUser`), nhưng `resolveForUser` giờ áp **luật key chung** của ADR-0052: người dùng chưa có key riêng (`not_set`) thì lần gọi dùng key của app. Kết quả của hai port của worklog-assistant (`DraftAssistantAi.draft`, `InstructionReviewAi.review`) mang thêm `keySource` (chỉ để log ` key=user|app`); lỗi gọi bằng key của app (`key_rejected`, `access_denied`, `rate_limited`) tới tool là `failed`. Chi tiết: ADR-0052.
+
+## Bổ sung 115 (Accepted, 2026-12-16, implement 115; spec `docs/features/115-shared-key-scope/spec.md`)
+- Công thức giữ nguyên; `resolveForUser` nhận thêm **mã tính năng** của danh mục key chung (`resolveForUser(userId, feature)`), adapter của worklog-assistant ở composition root truyền `WORKLOG_AI_FEATURE` (`"worklog"`) cho mọi lần gọi (chat 095, câu hỏi 101, học từ sửa 099, Cải thiện instruction 098). Admin tắt key chung cho tính năng mà người dùng chưa có key riêng → lý do mới `shared_key_off` đi qua hai port của tool như lý do key (`409 ai_unavailable`, Notice + nút tới trang Key AI). Chi tiết: ADR-0052 Bổ sung 115.
