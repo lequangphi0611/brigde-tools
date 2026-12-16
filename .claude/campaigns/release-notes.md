@@ -9,7 +9,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 113 | /feature | đang làm | |
+| 1 | 113 | /feature | chờ | |
 | 2 | 114 | /feature | chờ | |
 | 3 | 116 | /feature | chờ | |
 | 4 | 115 | /feature | chờ | |
@@ -19,7 +19,7 @@
 | 8 | 120 | /feature | chờ | |
 
 ## Hẹn kế
-(chưa có)
+(chưa có) — campaign đã lập, CHƯA chạy (user 2026-12-16: chỉ tạo PR tài liệu + campaign). Bắt đầu khi user gõ `/campaign resume release-notes`.
 
 ## Cần user xác nhận cuối chiến dịch
 - (trống)
