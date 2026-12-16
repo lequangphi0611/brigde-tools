@@ -83,7 +83,7 @@
 |---|---|---|
 | `GET /api/projects/manage` | `read`, `adminOnly` | 200 D-7 |
 | `PUT /api/projects/manage/seen` | `write` | thân strict `{ upTo: ISO }`; `upTo > now` → 400 `invalid_input`; 200 `{ seenUpTo }` |
-| `GET /api/projects/:seq/removal` | `read` (handler kiểm phạm vi) | 200 `{ seq, title, removable: true, purge, keep, memberCount? }` (`memberCount` chỉ khi admin) \| 200 `{ seq, title, removable: false, reason }` \| 404 `{ error: "project_not_found" }`; `:seq` không phải số nguyên dương → 404 |
+| `GET /api/projects/:seq/removal` | `read` (handler kiểm phạm vi) | 200 `{ seq, title, removable: true, purge, keep, memberCount? }` (`purge`, `keep`, `memberCount` là **số đếm**, không phải mảng issue/member; `memberCount` chỉ khi admin) \| 200 `{ seq, title, removable: false, reason }` \| 404 `{ error: "project_not_found" }`; `:seq` không phải số nguyên dương → 404 |
 | `DELETE /api/projects/:seq` | `scoped`, `bodyOptional` | 200 `{ seq, purgedIssues, keptIssues }` \| 404 `project_not_found` \| 409 `{ error: "config_project" \| "not_adder" \| "shared_with_others" }` |
 
 - Member không có translator → 403 ở cả bốn; member gọi hai route `manage` → 403. Tín hiệu đẩy 2xx của `DELETE` như route `scoped`/`write` (mọi chủ đề translator, bảng 052) kèm `admin.members`, `admin.invites` (gỡ board thu hồi quyền board và bỏ board khỏi quyền mẫu link mời: màn Thành viên/Link mời của admin làm mới; `route-signals.ts` `EXTRA_TOPICS`); `PUT …/seen` chỉ cần làm mới huy hiệu của chính admin (chủ đề `translator.projects` chấp nhận được).
@@ -288,7 +288,7 @@ Không canvas (GATE 1, Câu 14): một khối mới trên trang `/admin/projects
 |---|---|---|
 | "Board" | còn lại | dòng 1: tên `t-body-strong` (`projectName`: title, rỗng thì `owner/number`) + chip "Mới" khi có; dòng 2 `t-meta` muted: "{owner}/{number} · Cấu hình" (`source = config`) hoặc "{owner}/{number} · Thêm trong app" (`source = app`) |
 | "Thêm bởi" | 176px | `td data-testid="admin-project-added-by"`: mục `activity` loại `added` (120a chỉ có một): dòng 1 `t-ui` tên đăng nhập (`username = null` → "Tài khoản không còn"); dòng 2 `<time dateTime={at} title={formatDateTime(at)} className="t-meta">` muted, chữ `formatTime(at, now)` (giờ người xem). `activity = []` (board `config`, hàng thêm trước 0036): "—" `aria-hidden` + `span.sr-only` "Không ghi người thêm" |
-| "Member được xem" | 128px | `td data-testid="admin-project-members" data-count={memberCount}`: số `t-ui` (0 hiện "0") |
+| "Member được xem" | 128px | `td` chứa `span.t-ui data-testid="admin-project-members" data-count={memberCount}` (testid trên `span` trong ô, không trên `td`): số (0 hiện "0") |
 | `span.sr-only` "Thao tác" | 120px | board `app`: `Button variant="secondary" data-testid="admin-project-remove" aria-label="Gỡ board {name}"` chữ "Gỡ board"; board `config`: `p.t-meta` muted `data-testid="admin-project-config-note"` "Gỡ trong config.json" (không nút) |
 
   - Hàng: `tr data-testid="admin-project-row" data-seq={seq} data-source="config|app"`, theo `seq` tăng dần; hover nền `--surface-1`.
@@ -363,7 +363,7 @@ Không canvas (GATE 1, Câu 14): một khối mới trên trang `/admin/projects
 - Copy member không có số member, link mời, `config.json`.
 
 ### data-testid
-- Mới: `admin-projects-list` (`data-state`), `admin-projects-loading`, `admin-projects-load-error`, `admin-projects-retry`, `admin-projects-empty`, `admin-projects-removed`, `admin-projects-table`, `admin-project-row` (`data-seq`, `data-source`), `admin-project-new`, `admin-project-added-by`, `admin-project-members` (`data-count`), `admin-project-remove`, `admin-project-config-note`, `project-remove-confirm` (`data-state`, `data-reason`, `data-seq`), `project-remove-loading`, `project-remove-load-error`, `project-remove-retry`, `project-remove-purge` (`data-count`), `project-remove-keep` (`data-count`), `project-remove-members` (`data-count`), `project-remove-irreversible`, `project-remove-submit`, `project-remove-cancel`, `project-remove-error` (`data-error-code`), `admin-projects-new-badge`, `backlog-remove-project`.
+- Mới: `admin-projects-list` (`data-state`), `admin-projects-loading`, `admin-projects-load-error`, `admin-projects-retry`, `admin-projects-empty`, `admin-projects-removed`, `admin-projects-table`, `admin-project-row` (`data-seq`, `data-source`), `admin-project-new`, `admin-project-added-by`, `admin-project-members` (`data-count`; trên `span` trong `td`), `admin-project-remove`, `admin-project-config-note`, `project-remove-confirm` (`data-state`, `data-reason`, `data-seq`), `project-remove-loading`, `project-remove-load-error`, `project-remove-retry`, `project-remove-purge` (`data-count`), `project-remove-keep` (`data-count`), `project-remove-members` (`data-count`), `project-remove-irreversible`, `project-remove-submit`, `project-remove-cancel`, `project-remove-error` (`data-error-code`), `admin-projects-new-badge`, `backlog-remove-project`.
 - Dùng lại không đổi: `admin-projects-page`, `nav-admin-projects`, mọi testid `member-owners*` (118), `backlog-add-project`, `backlog-project-title`, `backlog-project-not-found`, `backlog-not-scanned`, `translator-no-board`.
 
 ### Cần duyệt ở GATE 2
