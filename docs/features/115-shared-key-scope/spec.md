@@ -1,6 +1,6 @@
 # 115 — Phạm vi key chung theo tính năng (admin thu hẹp trên Cài đặt AI)
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: platform (nền tảng gọi model dùng chung; người dùng hôm nay: worklog-assistant; 116 thêm mục "dịch do member yêu cầu")
 - Context: **Kho bí mật AI** (`contexts/ai-secrets`: danh mục tính năng nhận như dữ liệu, phạm vi lưu ở `SettingStore`, luật key chung xét thêm phạm vi, `resolveForUser` nhận tính năng); HTTP nền tảng `server/ai/ai-settings-api.ts` (hai route mới), `server/ai/account-ai-key-api.ts` (thân `in-use` thêm một trường tuỳ chọn); danh mục khai ở `server/` (như `GRANTABLE_TOOLS`); composition root (adapter của worklog truyền mã tính năng); worklog-assistant (một lý do mới đi qua port, HTTP, Notice); web: khối mới trên Cài đặt AI, một dòng trên trang Key AI, Notice của chat và Cải thiện instruction. Không migration, không bảng, không event. Không đổi `packages/*`, Translation, Identity & Access
 - Cần UI: **có** (khối "Phạm vi key chung" trên `/admin/ai-settings`; dòng "key chung không dùng cho …" trong `account-ai-key-in-use`; Notice lý do mới ở chat và Cải thiện instruction). Mục UI để trống chờ bước design
@@ -238,3 +238,4 @@ Scenario: AC-10 Adapter của worklog truyền tính năng; lý do mới đi qua
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 10 AC (6 e2e, 1 integration HTTP, 3 unit), Cần UI có; Bổ sung 115 (Proposed) ở ADR-0052; cập nhật draft `ai-secrets.md`, UL, context map; **không re-lock** e2e nào (115 không có trong epic mục 9, và mặc định "mọi tính năng" giữ nguyên kết quả đã khoá) |
+| GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ, campaign member-self-serve): chốt 10 câu hỏi theo mặc định analyst (danh mục khai ở `server/`, worklog một tính năng; lưu danh sách tắt, mỗi tính năng một khoá; lưu ngay; lý do mới `shared_key_off`; `excludedFeatures` chỉ khi đang dùng key app; route riêng `shared-key-scope`; không lọc theo tool được cấp; áp cả admin chưa có key riêng; key riêng cần nhập lại thắng phạm vi; tắt được khi app chưa có key). Không re-lock e2e. Spec approved. |
