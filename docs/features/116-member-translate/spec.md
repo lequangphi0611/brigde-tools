@@ -1,6 +1,6 @@
 # 116 — Member Dịch ngay / Dịch lại trên board được xem; job ghi người yêu cầu + nguồn key; lỗi key tách khỏi lỗi job
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: translator (+ nền tảng: mức truy cập route mới, danh mục tính năng key chung)
 - Context: **Translation phía app** (người yêu cầu trên job, luật key của job, chọn engine theo job, mã lỗi key, quyết định thử lại; migration `job`); Tracking (chỉ ACL `IssueContentReader`: kiểm issue thuộc phạm vi); nền tảng HTTP (`server/api-route.ts`, cổng phân quyền `decideRouteAccess`, tín hiệu đẩy: mức `scoped`); Kho bí mật AI (chỉ thêm mục `member-translate` vào danh mục, không đổi luật); composition root (bộ chọn engine, kiểm key lúc bấm, tên người yêu cầu cho Hàng đợi); web translator (trang issue/panel: nút Dịch ngay cho member, Notice thiếu key, nhãn lỗi key; Hàng đợi: cột người yêu cầu + nguồn key; Tình trạng: nhãn mã lỗi mới), web nền tảng (nhãn `member-translate` ở `app/ai-connection/shared-key-features.ts`)
 - Cần UI: **có** (trang issue/panel của member: nút Dịch ngay, Notice `ai_unavailable`, Notice lỗi key của người yêu cầu; nhãn ba mã lỗi mới ở khối nội dung; Hàng đợi: người yêu cầu + nguồn key; Cài đặt AI: dòng thứ hai của khối Phạm vi key chung). Mục UI để trống chờ bước design
@@ -352,3 +352,4 @@ Không đổi gì khác của 115 (copy `SCOPE.*`, testid `ai-shared-scope-workl
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 20 AC (14 e2e, 5 unit/integration, 1 bảng kiểm tay), Cần UI có; ADR-0053, ADR-0054 (Proposed); draft UL, `translation.md`, `identity-access.md`, `ai-secrets.md`, context map. Cỡ ước L (vượt M): đề xuất một story hai lượt implementer hoặc tách phần lỗi key (Câu 9, cần user nếu tách). Re-lock: 030 dòng 186, 032 dòng 219–221 (trong mục 9); **115 dòng 198, 206, 415, 713 ngoài mục 9 → cần user (Câu 8)**; 031 AC-10, AC-14 không re-lock |
+| GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ) các câu 1–7, 10, 11 theo mặc định analyst (người bấm gần nhất ở mức job; luật key cố định lúc bấm; radio CLI member vẫn chạy CLI; kiểm key lúc bấm; key riêng lỗi → failed ngay, key app lỗi → chờ; poll mở lại bỏ người yêu cầu; cột trên job + log; Dịch lại ở Hàng đợi → người yêu cầu là admin; không tra lại quyền lúc chạy). Câu 9: giữ một story 116, hai lượt implementer (không đổi số). Câu 8 (re-lock 4 dòng e2e 115 ngoài mục 9 epic): **chờ user**. Spec approved. |
