@@ -41,7 +41,7 @@ export class AddProject {
         repository.reactivateProject(removed.id, { ...rule, source: "app" });
         return { kind: "added", seq: removed.seq, reactivated: true };
       }
-      const row = repository.insertProject({ id: trackedProjectId(ref), ...ref, ...rule, source: "app" });
+      const row = repository.insertProject({ id: trackedProjectId(ref), ...ref, ...rule, source: "app", addedBy: null });
       return { kind: "added", seq: row.seq, reactivated: false };
     });
   }

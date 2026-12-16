@@ -54,11 +54,23 @@ describe("SyncConfiguredProjects (013a AC-3)", () => {
   });
 
   it("hàng source app không có trong cấu hình thì không bị đụng; trùng cấu hình thì chuyển sang config", () => {
-    repo.insertProject({ id: id(9), owner: "o", ownerType: "org", number: 9, statusField: "S", closedStatuses: [], source: "app" });
-    repo.insertProject({ id: id(8), owner: "o", ownerType: "org", number: 8, statusField: "S", closedStatuses: ["X"], source: "app" });
+    repo.insertProject({ id: id(9), owner: "o", ownerType: "org", number: 9, statusField: "S", closedStatuses: [], source: "app", addedBy: null });
+    repo.insertProject({ id: id(8), owner: "o", ownerType: "org", number: 8, statusField: "S", closedStatuses: ["X"], source: "app", addedBy: null });
     expect(sync.run([p(8, ["Done"])])).toEqual({ active: 2, added: 0, updated: 1, removed: 0 });
     expect(repo.getProject(id(9))).toMatchObject({ source: "app", removedAt: null });
     expect(repo.getProject(id(8))).toMatchObject({ source: "config", statusField: "Status", closedStatuses: ["Done"] });
+  });
+
+  it("118 AC-10: hàng config mới addedBy null; config chiếm hàng app do người 7 thêm → addedBy giữ 7", () => {
+    const by7 = { userId: 7, at: "2026-12-16T05:00:00.000Z" };
+    repo.insertProject({ id: id(8), owner: "o", ownerType: "org", number: 8, statusField: "Status", closedStatuses: [], source: "app", addedBy: by7 });
+    sync.run([p(8, ["Done"]), p(5)]);
+    expect(repo.getProject(id(5))?.addedBy).toBeNull();
+    expect(repo.getProject(id(8))).toMatchObject({ source: "config", addedBy: by7 });
+    // Config bỏ rồi theo dõi lại hàng đó: không đụng "Thêm bởi".
+    sync.run([p(5)]);
+    sync.run([p(5), p(8)]);
+    expect(repo.getProject(id(8))).toMatchObject({ removedAt: null, addedBy: by7 });
   });
 
   it("lỗi giữa chừng: không đổi gì", () => {

@@ -17,9 +17,9 @@ describe("InspectProject (013b AC-4)", () => {
   beforeEach(() => {
     const db = openAppStorage({ path: ":memory:" });
     repo = new SqliteTrackingRepository(db);
-    repo.insertProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [], source: "config" });
-    repo.insertProject({ id: "org:Acme/3", owner: "Acme", ownerType: "org", number: 3, statusField: "Status", closedStatuses: [], source: "app" });
-    repo.insertProject({ id: "org:old/4", owner: "old", ownerType: "org", number: 4, statusField: "Status", closedStatuses: [], source: "config" });
+    repo.insertProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [], source: "config", addedBy: null });
+    repo.insertProject({ id: "org:Acme/3", owner: "Acme", ownerType: "org", number: 3, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    repo.insertProject({ id: "org:old/4", owner: "old", ownerType: "org", number: 4, statusField: "Status", closedStatuses: [], source: "config", addedBy: null });
     repo.removeProject("org:old/4", "2026-11-01T00:00:00.000Z");
     github = new FakeGitHub();
     describeCalls = 0;

@@ -36,6 +36,8 @@ export interface TrackedProject extends CloseRule {
   readonly removedAt: string | null;
   /** Bản ghi poll gần nhất của project (013a); null = chưa poll. */
   readonly lastPoll: { readonly finishedAt: string; readonly status: PollRecordStatus; readonly reason?: string } | null;
+  /** "Thêm bởi" (118): người thêm từ UI + lúc thêm; null = hàng do cấu hình tạo hoặc thêm trước 118. */
+  readonly addedBy: AddedBy | null;
 }
 
 /** Issue trên board (013a): quan hệ issue ↔ project. `closed` theo `CloseRule` của project đó; `onBoard = false` khi issue đã rời board. */

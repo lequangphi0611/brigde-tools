@@ -26,3 +26,8 @@ export function formatAddLine(result: AddProjectResult): string {
       return `[projects] ADD INVALID reason=${result.reason}`;
   }
 }
+
+/** Dòng log khi admin đặt danh sách owner cho phép (118, D-6): chỉ số owner, không tên. */
+export function formatMemberOwnersLine(count: number): string {
+  return `[projects] MEMBER_OWNERS count=${count}`;
+}

@@ -56,7 +56,7 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
   it("ensureProject: khởi tạo chưa lấy mốc, gọi lại không ghi đè", () => {
     expect(repo.getProject(pid)).toEqual({
       id: pid, ...ref, baselinedAt: null, lastPolledAt: null, title: null,
-      statusField: "Status", closedStatuses: [], seq: 1, source: "config", removedAt: null, lastPoll: null,
+      statusField: "Status", closedStatuses: [], seq: 1, source: "config", removedAt: null, lastPoll: null, addedBy: null,
     });
     repo.markBaselined(pid, "2026-01-01T00:00:00.000Z");
     repo.markPolled(pid, "2026-01-01T00:05:00.000Z");
@@ -252,10 +252,10 @@ describe("migration 0008 + read state (006b)", () => {
     const ref2 = { id: "org:fake/2", owner: "fake", ownerType: "org" as const, number: 2 };
 
     it("insertProject: seq = max + 1 (kể cả hàng đã bỏ), listProjects chỉ hàng đang theo dõi theo seq", () => {
-      const p2 = repo.insertProject({ ...ref2, ...cfg });
+      const p2 = repo.insertProject({ ...ref2, ...cfg, addedBy: null });
       expect(p2).toMatchObject({ seq: 2, statusField: "Status", closedStatuses: ["Done"], source: "config", baselinedAt: null, removedAt: null });
       repo.removeProject(p2.id, "2026-12-01T00:00:00.000Z");
-      const p3 = repo.insertProject({ ...ref2, id: "org:fake/3", number: 3, ...cfg });
+      const p3 = repo.insertProject({ ...ref2, id: "org:fake/3", number: 3, ...cfg, addedBy: null });
       expect(p3.seq).toBe(3);
       expect(repo.listProjects().map((p) => p.seq)).toEqual([1, 3]);
       expect(repo.listAllProjects().map((p) => p.seq)).toEqual([1, 2, 3]);
@@ -272,6 +272,19 @@ describe("migration 0008 + read state (006b)", () => {
       expect(repo.getProject(pid)).toMatchObject({ removedAt: null, baselinedAt: null, lastPolledAt: "2026-01-02T00:00:00.000Z", seq: 1, closedStatuses: [] });
     });
 
+    it("118: insertProject ghi addedBy; reactivateProject có addedBy thì ghi đè, vắng thì giữ", () => {
+      const by7 = { userId: 7, at: "2026-12-16T05:00:00.000Z" };
+      expect(repo.insertProject({ ...ref2, ...cfg, source: "app", addedBy: by7 }).addedBy).toEqual(by7);
+      repo.removeProject(ref2.id, "2026-12-16T06:00:00.000Z");
+      repo.reactivateProject(ref2.id, cfg);
+      expect(repo.getProject(ref2.id)?.addedBy).toEqual(by7);
+      repo.removeProject(ref2.id, "2026-12-16T07:00:00.000Z");
+      const by8 = { userId: 8, at: "2026-12-16T08:00:00.000Z" };
+      repo.reactivateProject(ref2.id, { ...cfg, addedBy: by8 });
+      expect(repo.getProject(ref2.id)?.addedBy).toEqual(by8);
+      expect(repo.getProject(pid)?.addedBy).toBeNull();
+    });
+
     it("recordProjectPoll ghi và đọc lại (có/không reason)", () => {
       repo.recordProjectPoll(pid, { finishedAt: "2026-12-01T03:00:00.000Z", status: "FAIL", reason: "github:network" });
       expect(repo.getProject(pid)?.lastPoll).toEqual({ finishedAt: "2026-12-01T03:00:00.000Z", status: "FAIL", reason: "github:network" });
@@ -280,14 +293,14 @@ describe("migration 0008 + read state (006b)", () => {
     });
 
     it("saveIssue không bao giờ đổi project gốc", () => {
-      repo.insertProject({ ...ref2, ...cfg });
+      repo.insertProject({ ...ref2, ...cfg, addedBy: null });
       repo.saveIssue(issue({ id: "A", projectId: pid }));
       repo.saveIssue(issue({ id: "A", projectId: ref2.id, ghUpdatedAt: "2026-11-21T00:00:00Z" }));
       expect(repo.getIssue("A")).toMatchObject({ projectId: pid, ghUpdatedAt: "2026-11-21T00:00:00Z" });
     });
 
     it("getIssues theo lô, listBoardsOf kèm trạng thái project, setOnBoard, setIssueClosed", () => {
-      repo.insertProject({ ...ref2, ...cfg });
+      repo.insertProject({ ...ref2, ...cfg, addedBy: null });
       repo.markBaselined(ref2.id, "2026-12-01T00:00:00.000Z");
       repo.saveIssue(issue({ id: "A" }));
       repo.saveIssue(issue({ id: "B" }));

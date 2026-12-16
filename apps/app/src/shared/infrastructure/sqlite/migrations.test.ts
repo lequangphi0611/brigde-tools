@@ -1080,3 +1080,43 @@ describe("116 AC-16 migration 0035 job-requester", () => {
     db.close();
   });
 });
+
+describe("118 AC-10 migration 0036 tracked-project-added-by", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed35() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(35));
+    db.raw
+      .prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 1, 'app')")
+      .run();
+    return db;
+  }
+
+  it("tên file 0036-tracked-project-added-by; thêm hai cột; hàng có sẵn đọc ra NULL", () => {
+    expect(all.find((m) => m.number === 36)?.name).toBe("0036-tracked-project-added-by");
+    const db = seed35();
+    expect(runMigrations(db, upTo(36))).toEqual([36]);
+    expect(db.schemaVersion()).toBe(36);
+    const cols = db.raw.prepare("PRAGMA table_info(tracked_project)").all().map((c) => (c as { name: string }).name);
+    expect(cols.slice(-2)).toEqual(["added_by_user_id", "added_at"]);
+    expect(db.raw.prepare("SELECT id, source, added_by_user_id, added_at FROM tracked_project").all()).toEqual([
+      { id: "org:fake/1", source: "app", added_by_user_id: null, added_at: null },
+    ]);
+    db.close();
+  });
+
+  it("CHECK: hai cột cùng NULL hoặc cùng có giá trị; userId dương", () => {
+    const db = seed35();
+    runMigrations(db, upTo(36));
+    const set = (user: number | null, at: string | null) =>
+      db.raw.prepare("UPDATE tracked_project SET added_by_user_id = ?, added_at = ? WHERE id = 'org:fake/1'").run(user, at);
+    expect(() => set(7, "2026-12-16T05:00:00.000Z")).not.toThrow();
+    expect(() => set(null, null)).not.toThrow();
+    expect(() => set(7, null)).toThrow();
+    expect(() => set(null, "2026-12-16T05:00:00.000Z")).toThrow();
+    expect(() => set(0, "2026-12-16T05:00:00.000Z")).toThrow();
+    db.close();
+  });
+});

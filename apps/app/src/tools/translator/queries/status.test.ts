@@ -138,7 +138,7 @@ describe("StatusQuery chưa có project (022 AC-6)", () => {
   });
 
   it("poll.projects: project đang theo dõi theo seq kèm bản ghi poll và title (013a)", () => {
-    const base = { ownerType: "org" as const, baselinedAt: null, lastPolledAt: null, statusField: "Status", closedStatuses: [], source: "config" as const, removedAt: null };
+    const base = { ownerType: "org" as const, baselinedAt: null, lastPolledAt: null, statusField: "Status", closedStatuses: [], source: "config" as const, removedAt: null, addedBy: null };
     const tracked: TrackedProject[] = [
       { ...base, id: "org:fake/1", owner: "fake", number: 1, seq: 1, title: "Fake Project", lastPoll: { finishedAt: "2026-12-01T03:00:00.000Z", status: "OK" } },
       { ...base, id: "org:fake/2", owner: "fake", number: 2, seq: 2, title: null, lastPoll: null },

@@ -38,7 +38,7 @@ export class SyncConfiguredProjects {
         const rule = { statusField: c.statusField, closedStatuses: [...c.closedStatuses] };
         const row = rows.get(id);
         if (!row) {
-          repository.insertProject({ id, owner: c.owner, ownerType: c.ownerType, number: c.number, ...rule, source: "config" });
+          repository.insertProject({ id, owner: c.owner, ownerType: c.ownerType, number: c.number, ...rule, source: "config", addedBy: null });
           added++;
         } else if (row.removedAt !== null) {
           repository.reactivateProject(id, { ...rule, source: "config" });

@@ -3,7 +3,7 @@ import type { ViewerId } from "../../../../../shared/viewer.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
 import type { AssigneeSet } from "../domain/assignee-change.ts";
 import { mentionsOf, type Content, type ContentKind } from "../domain/content.ts";
-import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { AddedBy, IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
 import { isUnread, NO_READ_MARK, readStateFor, unreadAt, type IssueReadState, type ReadMark } from "../domain/read-state.ts";
 import type { ManualInterest, RelevanceContent } from "../domain/relevance.ts";
@@ -24,6 +24,8 @@ interface ProjectRow {
   last_poll_finished_at: string | null;
   last_poll_status: PollRecordStatus | null;
   last_poll_reason: string | null;
+  added_by_user_id: number | null;
+  added_at: string | null;
 }
 
 interface IssueRow {
@@ -105,6 +107,7 @@ const toProject = (r: ProjectRow): TrackedProject => ({
     r.last_poll_finished_at !== null && r.last_poll_status !== null
       ? { finishedAt: r.last_poll_finished_at, status: r.last_poll_status, ...(r.last_poll_reason !== null ? { reason: r.last_poll_reason } : {}) }
       : null,
+  addedBy: r.added_by_user_id !== null && r.added_at !== null ? { userId: r.added_by_user_id, at: r.added_at } : null,
 });
 
 const toIssue = (r: IssueRow): StoredIssue => ({
@@ -167,10 +170,10 @@ export class SqliteTrackingRepository implements TrackingRepository {
   insertProject(p: Parameters<TrackingRepository["insertProject"]>[0]): TrackedProject {
     this.db.raw
       .prepare(
-        `INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, source, seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM tracked_project))`,
+        `INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, source, added_by_user_id, added_at, seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM tracked_project))`,
       )
-      .run(p.id, p.owner, p.ownerType, p.number, p.statusField, JSON.stringify(p.closedStatuses), p.source);
+      .run(p.id, p.owner, p.ownerType, p.number, p.statusField, JSON.stringify(p.closedStatuses), p.source, p.addedBy?.userId ?? null, p.addedBy?.at ?? null);
     const project = this.getProject(p.id);
     if (!project) throw new Error("tracked_project không tồn tại sau khi chèn");
     return project;
@@ -182,10 +185,11 @@ export class SqliteTrackingRepository implements TrackingRepository {
       .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
   }
 
-  reactivateProject(id: string, c: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void {
+  reactivateProject(id: string, c: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy }): void {
     this.db.raw
       .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ?, removed_at = NULL, baselined_at = NULL WHERE id = ?")
       .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
+    if (c.addedBy) this.db.raw.prepare("UPDATE tracked_project SET added_by_user_id = ?, added_at = ? WHERE id = ?").run(c.addedBy.userId, c.addedBy.at, id);
   }
 
   getViewingProject(viewer: ViewerId): string | null {

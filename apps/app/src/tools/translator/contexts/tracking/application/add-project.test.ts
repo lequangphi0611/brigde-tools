@@ -16,9 +16,9 @@ describe("AddProject (013b AC-5)", () => {
   beforeEach(() => {
     db = openAppStorage({ path: ":memory:" });
     repo = new SqliteTrackingRepository(db);
-    repo.insertProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [], source: "config" });
-    repo.insertProject({ id: "org:x/2", owner: "x", ownerType: "org", number: 2, statusField: "Status", closedStatuses: [], source: "config" });
-    repo.insertProject({ id: "org:old/4", owner: "old", ownerType: "org", number: 4, statusField: "S", closedStatuses: ["Z"], source: "config" });
+    repo.insertProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [], source: "config", addedBy: null });
+    repo.insertProject({ id: "org:x/2", owner: "x", ownerType: "org", number: 2, statusField: "Status", closedStatuses: [], source: "config", addedBy: null });
+    repo.insertProject({ id: "org:old/4", owner: "old", ownerType: "org", number: 4, statusField: "S", closedStatuses: ["Z"], source: "config", addedBy: null });
     repo.markBaselined("org:old/4", "2026-11-01T00:00:00.000Z");
     repo.removeProject("org:old/4", "2026-11-02T00:00:00.000Z");
     repo.removeProject("org:x/2", "2026-11-02T00:00:00.000Z");

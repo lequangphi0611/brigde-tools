@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAddLine, formatInspectLine } from "./projects-line.ts";
+import { formatAddLine, formatInspectLine, formatMemberOwnersLine } from "./projects-line.ts";
 import type { InspectProjectResult } from "./inspect-project.ts";
 
 const ok = (fields: number, items: number): InspectProjectResult => ({
@@ -29,5 +29,10 @@ describe("formatInspectLine / formatAddLine (013b AC-7)", () => {
   it("không chứa owner, title, số project GitHub", () => {
     const line = formatInspectLine(ok(2, 7), 5);
     expect(line).not.toMatch(/acme-secret|ボード|4242/);
+  });
+
+  it("118 AC-13: MEMBER_OWNERS chỉ số owner", () => {
+    expect(formatMemberOwnersLine(2)).toBe("[projects] MEMBER_OWNERS count=2");
+    expect(formatMemberOwnersLine(0)).toBe("[projects] MEMBER_OWNERS count=0");
   });
 });

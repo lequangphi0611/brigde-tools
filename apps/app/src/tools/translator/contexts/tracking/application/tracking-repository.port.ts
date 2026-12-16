@@ -1,6 +1,6 @@
 import type { AssigneeSet } from "../domain/assignee-change.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
-import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { AddedBy, IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { ProjectPollRecord } from "../domain/poll-record.ts";
 import type { IssueReadState, ReadMark } from "../domain/read-state.ts";
 import type { ManualInterest, RelevanceContent } from "../domain/relevance.ts";
@@ -21,7 +21,7 @@ export interface TrackingRepository {
   listProjects(): TrackedProject[];
   /** Mọi project kể cả đã bỏ, theo `seq` (cho `SyncConfiguredProjects`). */
   listAllProjects(): TrackedProject[];
-  /** Thêm project mới (chưa lấy mốc), `seq` = max(seq) + 1 trên cả hàng đã bỏ. */
+  /** Thêm project mới (chưa lấy mốc), `seq` = max(seq) + 1 trên cả hàng đã bỏ. (118) `addedBy`: người thêm từ UI, `null` cho hàng cấu hình. */
   insertProject(project: {
     id: string;
     owner: string;
@@ -30,11 +30,15 @@ export interface TrackingRepository {
     statusField: string;
     closedStatuses: readonly string[];
     source: ProjectSource;
+    addedBy: AddedBy | null;
   }): TrackedProject;
   /** Ghi `CloseRule` (và nguồn) của hàng đã có; không đụng mốc/`removedAt`. */
   updateProjectConfig(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void;
-  /** Theo dõi lại project đã bỏ: `removedAt = null`, `baselinedAt = null` (lấy mốc lại), ghi `CloseRule`; `seq`, `lastPolledAt` giữ. */
-  reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void;
+  /**
+   * Theo dõi lại project đã bỏ: `removedAt = null`, `baselinedAt = null` (lấy mốc lại), ghi `CloseRule`; `seq`, `lastPolledAt` giữ.
+   * (118) Có `addedBy` thì ghi đè "Thêm bởi"; vắng thì giữ giá trị đang có (đồng bộ cấu hình không đụng).
+   */
+  reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy }): void;
   /** Bỏ project khỏi theo dõi: `removedAt = at`. Không xoá gì khác. */
   removeProject(id: string, at: string): void;
   /** Ghi bản ghi poll của project (013a). */
