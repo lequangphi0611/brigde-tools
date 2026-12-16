@@ -388,3 +388,129 @@ describe("107 Inbox tab Liên quan tới tôi / Tất cả", () => {
     expect(calls.map((c) => c.name)).not.toContain("listContents");
   });
 });
+
+describe("111 AC-4 Inbox có khối Đã ghim", () => {
+  const ME = "fake-user";
+  const OTHER_VIEWER = "user:2";
+  const ALL_SCOPE = { kind: "all" } as const;
+  const hour = (h: number) => `2026-12-01T${String(h).padStart(2, "0")}:00:00.000Z`;
+  const add = (id: string, updatedAt: string, o: { closed?: boolean; assignees?: string[]; origin?: string; loaded?: boolean } = {}) => {
+    addIssue(id, { updatedAt, closed: o.closed ?? false, assignees: o.assignees ?? [], origin: o.origin ?? P1, loaded: o.loaded ?? true });
+    if (o.loaded !== false) setTitle(id, `課題${id}`);
+    onBoard(o.origin ?? P1, id);
+  };
+  /** X1 assign fake-user, X2, X3 không gì, X4 đóng, X5 Quan tâm tay off; viewer ghim X2, X4, X5, Y1 (project khác), E1 (chỉ có mốc); viewer khác ghim X3. */
+  function seedPins() {
+    addProject(P1, 1, "Board 1");
+    addProject(P2, 2);
+    add("X1", hour(5), { assignees: [ME] });
+    add("X2", hour(4));
+    add("X3", hour(3));
+    add("X4", hour(2), { closed: true });
+    add("X5", hour(1));
+    tracking.saveManualInterest(V, "X5", { state: "off", at: T });
+    add("Y1", hour(6), { origin: P2 });
+    add("E1", hour(7), { loaded: false });
+    for (const id of ["X2", "X4", "X5", "Y1", "E1"]) tracking.saveInboxPin(V, id, T);
+    tracking.saveInboxPin(OTHER_VIEWER, "X3", T);
+  }
+  const pinnedIds = (v: { pinned: readonly { id: string }[] }) => v.pinned.map((r) => r.id);
+  function spied() {
+    const calls: { name: string; args: unknown[] }[] = [];
+    const spy = new Proxy(tracking, {
+      get(target, prop, recv) {
+        const v = Reflect.get(target, prop, recv);
+        if (typeof v !== "function") return v;
+        return (...args: unknown[]) => {
+          calls.push({ name: String(prop), args });
+          return v.apply(target, args);
+        };
+      },
+    });
+    return { calls, query: new IssueListQuery({ tracking: spy, jobs, unitOfWork: new SqliteUnitOfWork(db) }) };
+  }
+
+  it("chưa khớp, không tìm, lọc Mở: khối X2, X5 (pinned true), danh sách X1, X3 (pinned false); counts gồm dòng ghim; total chỉ danh sách chính", () => {
+    seedPins();
+    const v = query.list({ viewer: V, scope: ALL_SCOPE });
+    expect(pinnedIds(v)).toEqual(["X2", "X5"]);
+    expect(v.pinned.every((r) => r.pinned && !r.matchedByNumber)).toBe(true);
+    expect(v.pinned[0]).toMatchObject({ titleSource: "課題X2", unread: false });
+    expect(ids(v)).toEqual(["X1", "X3"]);
+    expect(v.issues.every((r) => !r.pinned)).toBe(true);
+    expect(v.counts).toEqual({ open: 4, closed: 1 });
+    expect(v.total).toBe(2);
+    expect(v.nextOmittedUpdatedAt).toBeNull();
+    const closed = query.list({ viewer: V, scope: ALL_SCOPE, state: "closed" });
+    expect([pinnedIds(closed), ids(closed)]).toEqual([["X4"], []]);
+    const all = query.list({ viewer: V, scope: ALL_SCOPE, state: "all" });
+    expect([pinnedIds(all), ids(all)]).toEqual([["X2", "X4", "X5"], ["X1", "X3"]]);
+  });
+
+  it("tab Liên quan = liên quan ∪ đã ghim (X5 vẫn ở khối dù đã Bỏ quan tâm); tab Tất cả như người chưa khớp", () => {
+    seedPins();
+    const rel = query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME });
+    expect([pinnedIds(rel), ids(rel)]).toEqual([["X2", "X5"], ["X1"]]);
+    expect(rel.counts.open).toBe(3);
+    expect(rel.total).toBe(1);
+    const all = query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, view: "all" });
+    expect([pinnedIds(all), ids(all)]).toEqual([["X2", "X5"], ["X1", "X3"]]);
+    expect(all).toEqual({ ...query.list({ viewer: V, scope: ALL_SCOPE }), relevantTab: true });
+  });
+
+  it("đang tìm: khối rỗng, dòng ghim khớp tìm trong kết quả với pinned true; total và counts như 107", () => {
+    seedPins();
+    const v = query.list({ viewer: V, scope: ALL_SCOPE, q: "X" });
+    expect(v.pinned).toEqual([]);
+    expect(v.issues.map((r) => [r.id, r.pinned])).toEqual([["X1", false], ["X2", true], ["X3", false], ["X5", true]]);
+    expect(v.total).toBe(4);
+    expect(v.counts).toEqual({ open: 4, closed: 1 });
+    const rel = query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, q: "X" });
+    expect([rel.pinned, ids(rel)]).toEqual([[], ["X1", "X2", "X5"]]);
+  });
+
+  it("trần: 101 không ghim + 3 ghim → 100 dòng không ghim, khối 3 dòng, total 101, nextOmittedUpdatedAt của dòng không ghim thứ 101", () => {
+    addProject(P1, 1);
+    const at = (min: number) => new Date(Date.parse("2026-11-30T00:00:00Z") + min * 60_000).toISOString();
+    for (let n = 1; n <= 101; n++) add(`N${String(n).padStart(3, "0")}`, at(n));
+    for (let n = 1; n <= 3; n++) {
+      add(`G${n}`, at(500 + n));
+      tracking.saveInboxPin(V, `G${n}`, T);
+    }
+    const v = query.list({ viewer: V, scope: ALL_SCOPE });
+    expect(pinnedIds(v)).toEqual(["G3", "G2", "G1"]);
+    expect(v.issues).toHaveLength(100);
+    expect(v.issues.every((r) => r.id.startsWith("N"))).toBe(true);
+    expect(v.total).toBe(101);
+    expect(v.nextOmittedUpdatedAt).toBe(at(1));
+  });
+
+  it("ghim ở project khác, của người xem khác, issue chỉ có mốc không hiện; không có project → pinned []", () => {
+    expect(query.list({ viewer: V, scope: ALL_SCOPE }).pinned).toEqual([]);
+    seedPins();
+    const v = query.list({ viewer: V, scope: ALL_SCOPE, state: "all" });
+    expect([...pinnedIds(v), ...ids(v)]).not.toContain("Y1");
+    expect([...pinnedIds(v), ...ids(v)]).not.toContain("E1");
+    const other = query.list({ viewer: OTHER_VIEWER, scope: ALL_SCOPE });
+    expect([pinnedIds(other), ids(other)]).toEqual([["X3"], ["X1", "X2", "X5"]]);
+  });
+
+  it("spy: getInboxPins đúng một lần mỗi list; tab Liên quan không đưa X2, X5 cho keepRelevant; tab Tất cả không đọc liên quan", () => {
+    seedPins();
+    const { calls, query: q } = spied();
+    q.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME });
+    expect(calls.filter((c) => c.name === "getInboxPins")).toHaveLength(1);
+    const relevanceAsked = calls
+      .filter((c) => c.name === "getAssigneeSets" || c.name === "listRelevanceContents")
+      .flatMap((c) => c.args[0] as string[])
+      .concat(calls.filter((c) => c.name === "getManualInterests").flatMap((c) => c.args[1] as string[]));
+    for (const id of ["X2", "X5"]) expect(relevanceAsked).not.toContain(id);
+    expect(relevanceAsked).toEqual(expect.arrayContaining(["X1", "X3"]));
+    for (const input of [{ relevantTo: ME, view: "all" as const }, {}, { q: "X" }]) {
+      calls.length = 0;
+      q.list({ viewer: V, scope: ALL_SCOPE, ...input });
+      expect(calls.filter((c) => c.name === "getInboxPins")).toHaveLength(1);
+      expect(calls.map((c) => c.name).filter((n) => ["getAssigneeSets", "getManualInterests", "listRelevanceContents"].includes(n))).toEqual([]);
+    }
+  });
+});

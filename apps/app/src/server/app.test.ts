@@ -141,7 +141,7 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
     expect(res.status).toBe(200);
     const { issues } = await res.json();
     expect(issues).toEqual([
-      { id: "I_A", repo: "acme/web", number: 12, closed: false, ghUpdatedAt: "2026-11-20T10:00:00Z", titleSource: "題名", titleTranslation: { text: "[vi] 題名", stale: false }, unread: true, lastTranslatedAt: expect.any(String), matchedByNumber: false },
+      { id: "I_A", repo: "acme/web", number: 12, closed: false, ghUpdatedAt: "2026-11-20T10:00:00Z", titleSource: "題名", titleTranslation: { text: "[vi] 題名", stale: false }, unread: true, lastTranslatedAt: expect.any(String), matchedByNumber: false, pinned: false },
     ]);
   });
 });
@@ -152,7 +152,7 @@ describe("010 AC-3 GET /api/issues với tham số lọc", () => {
     const res = await app.request("/api/issues");
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(Object.keys(body).sort()).toEqual(["counts", "filter", "issues", "nextOmittedUpdatedAt", "project", "projects", "relevantTab", "total"]);
+    expect(Object.keys(body).sort()).toEqual(["counts", "filter", "issues", "nextOmittedUpdatedAt", "pinned", "project", "projects", "relevantTab", "total"]);
     expect(body.nextOmittedUpdatedAt).toBeNull();
     expect(body).toMatchObject({
       total: 1,
