@@ -18,7 +18,7 @@ import {
 type MappedReason = "timeout" | "process_failed" | "bad_output";
 
 /** Message của các lỗi dịch. Không bao giờ chứa nội dung issue. */
-export type AiTranslationMessages = Readonly<Record<MappedReason | "input_too_large", string>>;
+export type AiTranslationMessages = Readonly<Record<MappedReason | "input_too_large" | "output_too_large", string>>;
 
 /** Message trung tính của `AiTranslator` (provider bất kỳ). `ClaudeCliTranslator` giữ message "Claude CLI …" của nó. */
 export const AI_TRANSLATION_MESSAGES: AiTranslationMessages = {
@@ -26,6 +26,7 @@ export const AI_TRANSLATION_MESSAGES: AiTranslationMessages = {
   process_failed: "Lần gọi model thất bại",
   bad_output: "Model trả kết quả không hợp lệ",
   input_too_large: "Nội dung vượt giới hạn độ dài gửi tới model",
+  output_too_large: "Bản dịch vượt giới hạn output token của model",
 };
 
 /**
@@ -63,6 +64,9 @@ function throwIfAborted(signal: AbortSignal | undefined): void {
 /** Lỗi của một lần gọi AI → `AbortError` (khi `aborted`) hoặc `TranslationFailure`. `diagnostic` → `stderrTail` (chỉ log local). */
 export function aiTranslationErrorOf(e: AiCallFailure, messages: AiTranslationMessages): Error {
   if (e.reason === "aborted") return abortError();
+  if (e.reason === "bad_output" && e.outputLimitReached) {
+    return new TranslationFailure("output_too_large", messages.output_too_large, undefined, e.diagnostic || undefined);
+  }
   const reason = TRANSLATION_REASON[e.reason];
   const message = e.hasCustomMessage ? e.message : messages[reason];
   const detail = DETAIL_REASONS.has(e.reason) ? e.reason : undefined;
@@ -105,6 +109,7 @@ export async function translateViaAiProvider(
   const translated = new Map<string, string>();
   let model: string | null = null;
   let first = true;
+  let outputTokens: number | undefined;
   for (const batch of plan.batches) {
     throwIfAborted(options?.signal);
     const terms = batchTerms(glossary, batch, request.direction);
@@ -113,12 +118,14 @@ export async function translateViaAiProvider(
     const out = await runBatch(settings, systemPrompt, stdin, batch, spansById, options?.signal);
     if (first) model = out.model;
     first = false;
+    if (out.outputTokens !== undefined) outputTokens = Math.max(outputTokens ?? 0, out.outputTokens);
     for (const [id, text] of out.texts) translated.set(id, text);
   }
 
   return {
     segments: request.segments.map((s) => ({ id: s.id, text: translated.get(s.id) ?? s.text })),
     model,
+    ...(outputTokens !== undefined ? { outputTokens } : {}),
   };
 }
 
@@ -129,7 +136,7 @@ async function runBatch(
   batch: ReadonlyArray<BatchItem>,
   spansById: ReadonlyMap<string, ReadonlyArray<string>>,
   signal?: AbortSignal,
-): Promise<{ texts: Map<string, string>; model: string | null }> {
+): Promise<{ texts: Map<string, string>; model: string | null; outputTokens?: number }> {
   const { provider, credential, timeoutMs, messages } = settings;
   let result;
   try {
@@ -166,7 +173,7 @@ async function runBatch(
     if (!restored.ok) throw bad(restored.detail);
     texts.set(item.id, restored.text);
   }
-  return { texts, model: result.model };
+  return { texts, model: result.model, ...(result.usage ? { outputTokens: result.usage.outputTokens } : {}) };
 }
 
 export interface AiTranslatorOptions {

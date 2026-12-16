@@ -314,3 +314,18 @@ describe("CachingTranslator signal (006b)", () => {
     expect(seen).toEqual([ac.signal]);
   });
 });
+
+describe("CachingTranslator outputTokens (121 AC-8)", () => {
+  it("trúng cache hết thì vắng; trúng một phần thì bằng giá trị của lần gọi inner", async () => {
+    const inner: Translator = {
+      translate: async (r) => ({ segments: r.segments.map((s) => ({ id: s.id, text: `[vi] ${s.text}` })), model: "m", outputTokens: 4242 }),
+    };
+    const translator = new CachingTranslator({ inner, cache: new InMemoryTranslationCache(), engineVersion: () => ENGINE });
+    const miss = await translator.translate(req([["a", "ログイン"]]));
+    expect(miss.outputTokens).toBe(4242);
+    const hit = await translator.translate(req([["a", "ログイン"]]));
+    expect("outputTokens" in hit).toBe(false);
+    const partial = await translator.translate(req([["a", "ログイン"], ["b", "再現手順"]]));
+    expect(partial.outputTokens).toBe(4242);
+  });
+});
