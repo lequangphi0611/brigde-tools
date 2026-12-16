@@ -5,8 +5,32 @@ export type { JobItemReason };
 
 export type JobStatus = "queued" | "running" | "failed";
 
-/** Mã lỗi lưu ở `job.last_error`: `TranslationFailureReason` hoặc `internal` (lỗi không phải TranslationFailure). */
-export type JobErrorCode = "not_configured" | "input_too_large" | "output_too_large" | "timeout" | "process_failed" | "bad_output" | "internal";
+/**
+ * Mã lỗi lưu ở `job.last_error`: `TranslationFailureReason`, `internal` (lỗi không phải TranslationFailure), hoặc (116, ADR-0054) một
+ * **lỗi key của job** (`JobKeyErrorCode`).
+ */
+export type JobErrorCode =
+  | "not_configured"
+  | "input_too_large"
+  | "output_too_large"
+  | "timeout"
+  | "process_failed"
+  | "bad_output"
+  | "internal"
+  | JobKeyErrorCode;
+
+/**
+ * Lỗi key của job (116, D-6): `key_rejected` (LiteLLM từ chối key: 401/403), `rate_limited` (key bị giới hạn hoặc hết hạn mức: 429),
+ * `key_unavailable` (lúc chạy, luật key của người yêu cầu không cho key nào). Không bao giờ cộng lượt thử.
+ */
+export type JobKeyErrorCode = "key_rejected" | "rate_limited" | "key_unavailable";
+
+const KEY_ERROR_CODES: ReadonlySet<string> = new Set<JobKeyErrorCode>(["key_rejected", "rate_limited", "key_unavailable"]);
+
+/** (116) Mã có phải lỗi key của job không. */
+export function isKeyErrorCode(code: JobErrorCode | null): code is JobKeyErrorCode {
+  return code !== null && KEY_ERROR_CODES.has(code);
+}
 
 /**
  * Luật key của job (116, ADR-0054): cố định lúc bấm Dịch ngay. `app` = job của app (radio + key app, ADR-0042: Dịch ngay của admin,
@@ -87,7 +111,8 @@ export function jobPriority(items: readonly JobItem[]): number {
 /**
  * Áp một thay đổi mới (`ContentChanged`) vào job `queued`/`failed` đã có của issue. Job `failed` được mở lại:
  * `queued`, `attempts = 0`, chạy ngay, giữ `lastError` tới lần chạy sau (trừ `input_too_large`: chỉ giữ mục mới). `createdAt` giữ nguyên.
- * (116) Người yêu cầu và `lastKeySource` giữ nguyên (poll là việc của app, không ghi người yêu cầu).
+ * (116) Người yêu cầu và `lastKeySource` giữ nguyên (poll là việc của app, không ghi người yêu cầu); riêng job `failed` vì lỗi key
+ * (`isKeyErrorCode`) mở lại thì **bỏ người yêu cầu** (thành job của app): một key hỏng của người yêu cầu không chặn bản dịch của issue.
  */
 export function applyChange(job: TranslationJob, incoming: readonly JobItem[], occurredAt: string): TranslationJob {
   if (job.status === "running") throw new Error("job running không bị sửa");
@@ -102,6 +127,7 @@ export function applyChange(job: TranslationJob, incoming: readonly JobItem[], o
     updatedAt: occurredAt,
     ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null } : {}),
     ...(dropOld ? { lastError: null } : {}),
+    ...(reopened && isKeyErrorCode(job.lastError) ? { requester: null } : {}),
   };
 }
 

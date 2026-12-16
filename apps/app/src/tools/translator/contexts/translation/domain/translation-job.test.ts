@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChange, applyRequest, jobPriority, mergeFailed, mergeJobItems, mergeRetried, type TranslationJob, type TranslationRequester } from "./translation-job.ts";
+import { applyChange, applyRequest, isKeyErrorCode, jobPriority, mergeFailed, mergeJobItems, mergeRetried, type TranslationJob, type TranslationRequester } from "./translation-job.ts";
 
 const ADMIN: TranslationRequester = { userId: 1, keyRule: "app" };
 const MEM: TranslationRequester = { userId: 7, keyRule: "requester" };
@@ -142,6 +142,18 @@ describe("116 AC-16 người yêu cầu trên job (bảng D-3)", () => {
   it("applyChange (poll) gộp vào job queued giữ người yêu cầu", () => {
     expect(applyChange(job({ requester: MEM }), [{ contentId: "c9", reason: "new_comment" }], "t").requester).toEqual(MEM);
     expect(applyChange(job({ requester: null }), [{ contentId: "c9", reason: "new_comment" }], "t").requester).toBeNull();
+  });
+  it("116 AC-10/AC-16: applyChange (poll) mở lại job failed lỗi key (key_rejected, rate_limited, key_unavailable) → bỏ người yêu cầu (job của app)", () => {
+    for (const lastError of ["key_rejected", "rate_limited", "key_unavailable"] as const) {
+      const failed = job({ status: "failed", lastError, requester: MEM, lastKeySource: "user" });
+      expect(applyChange(failed, [{ contentId: "c9", reason: "new_comment" }], "t")).toMatchObject({ status: "queued", attempts: 0, requester: null, lastError });
+    }
+    // Job queued (chờ vì key của app lỗi) được poll gộp vào: không phải mở lại, giữ người yêu cầu.
+    expect(applyChange(job({ lastError: "key_rejected", requester: MEM }), [{ contentId: "c9", reason: "new_comment" }], "t").requester).toEqual(MEM);
+  });
+  it("116: isKeyErrorCode chỉ đúng với ba mã lỗi key", () => {
+    expect((["key_rejected", "rate_limited", "key_unavailable"] as const).map(isKeyErrorCode)).toEqual([true, true, true]);
+    expect((["not_configured", "process_failed", "timeout", "internal"] as const).map(isKeyErrorCode)).toEqual([false, false, false, false]);
   });
   it("applyChange (poll) mở lại job failed lỗi thường giữ người yêu cầu", () => {
     const failed = job({ status: "failed", lastError: "timeout", requester: MEM });
