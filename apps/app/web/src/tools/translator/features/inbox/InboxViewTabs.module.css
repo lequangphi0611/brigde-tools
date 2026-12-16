@@ -1,0 +1,10 @@
+/* Thanh tab Inbox (107): chữ lớn gạch chân, tách khỏi nhóm "Trạng thái" (segmented) bằng đường kẻ. */
+.tabs { display: flex; gap: var(--space-6); border-bottom: 1px solid var(--border-subtle); }
+.tab { min-height: 40px; padding: 0 var(--space-1); margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-muted); font-family: var(--font-sans); font-size: 15px; line-height: 24px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ai); }
+.tab:focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+/* Màn hẹp 390 và cột danh sách hẹp khi panel issue nằm cạnh (112). */
+@container (max-width: 519px) {
+  .tabs { gap: var(--space-4); }
+}

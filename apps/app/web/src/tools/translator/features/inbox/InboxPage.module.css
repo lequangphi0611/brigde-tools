@@ -1,10 +1,13 @@
 /* Container của thanh lọc và dòng: co lại khi panel issue nằm cạnh (112). */
 .list { display: flex; flex-direction: column; gap: var(--space-3); border-top: 1px solid var(--border-subtle); padding-top: var(--space-6); container-type: inline-size; }
 .listFirst { border-top: 0; padding-top: 0; }
+/* Nội dung danh sách dưới thanh tab (107): cùng nhịp với .list. */
+.tabpanel { display: flex; flex-direction: column; gap: var(--space-3); }
 .sub { margin: 0; color: var(--ink-muted); }
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); padding: 96px var(--space-4); }
 .empty svg { color: var(--ink-muted); margin-bottom: var(--space-2); }
 .empty p { margin: 0; }
+.empty button { margin-top: var(--space-3); }
 .message { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-1); padding: 64px var(--space-4); }
 .message p { margin: 0; }
 .message a { margin-top: var(--space-2); color: var(--ai); }

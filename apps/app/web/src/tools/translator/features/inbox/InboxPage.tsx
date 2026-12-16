@@ -2,7 +2,7 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { useLocalDayTick } from "../../../../shared/lib/use-local-day-tick.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconInbox, IconSearch } from "../../../../shared/ui/Icons.tsx";
+import { IconInbox, IconSearch, IconUser } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
@@ -13,7 +13,8 @@ import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
 import { InboxGroup } from "./InboxGroup.tsx";
 import { flattenSections, groupInboxRows, inboxRowTime, inboxSectionHeadingIds, type InboxSection } from "./inbox-sections.ts";
-import { dataFilters, filtersFromSearch, listKind, projectNotFound, searchFromFilters, truncatedLine } from "./inbox-search.ts";
+import { dataFilters, filtersFromSearch, listKind, projectNotFound, searchFromFilters, truncatedLine, VIEW_TABS } from "./inbox-search.ts";
+import { INBOX_VIEW_PANEL_ID, InboxViewTabs } from "./InboxViewTabs.tsx";
 import { IssueRow } from "./IssueRow.tsx";
 import { useIssueList } from "./use-issue-list.ts";
 import styles from "./InboxPage.module.css";
@@ -23,6 +24,7 @@ const route = getRouteApi("/");
 /**
  * Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, project đang xem, tìm theo số / title; mới cập nhật trước.
  * Chia thành mục theo ngày của `Issue.updatedAt` theo giờ máy người xem (108); render lại lúc nửa đêm địa phương.
+ * Người đã khớp GitHub login có tab "Liên quan tới tôi" / "Tất cả" (107, `view` trên URL).
  */
 export function InboxPage() {
   const search = route.useSearch();
@@ -36,7 +38,7 @@ export function InboxPage() {
   const sections =
     value.state === "ok" ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt }) : [];
 
-  // Panel đang mở: đổi lọc/tìm giữ panel và issue đang xem, `replace` để Back vẫn đóng panel (112 D-4).
+  // Panel đang mở: đổi lọc/tìm/tab giữ panel và issue đang xem, `replace` để Back vẫn đóng panel (112 D-4).
   const go = (next: Filters, replace: boolean): void =>
     void navigate(
       search.issue !== undefined
@@ -65,6 +67,7 @@ export function InboxPage() {
           busy={stale}
           onQChange={(q) => go({ ...filters, q }, true)}
           onStateChange={(state) => go({ ...filters, state }, false)}
+          onViewChange={(view) => go({ ...filters, view }, false)}
         />
       ) : null}
       {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={inboxSequence(flattenSections(sections))} /> : null}
@@ -84,9 +87,10 @@ interface BodyProps {
   readonly busy: boolean;
   readonly onQChange: (q: string) => void;
   readonly onStateChange: (state: Filters["state"]) => void;
+  readonly onViewChange: (view: Filters["view"]) => void;
 }
 
-function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy, onQChange, onStateChange }: BodyProps) {
+function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy, onQChange, onStateChange, onViewChange }: BodyProps) {
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
   const missing = projectNotFound(data);
@@ -107,10 +111,20 @@ function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy,
   const copy: NoResultsCopy | null =
     kind !== "no-results" ? null : shown.q !== "" ? searchNoResultsCopy(shown.q, shown.state, data.counts) : stateNoResultsCopy(shown.state === "closed" ? "closed" : "open");
 
-  return (
-    <section aria-label="Danh sách issue" className={isAdmin ? styles.list : `${styles.list} ${styles.listFirst}`} aria-busy={busy ? "true" : undefined}>
-      {kind !== "empty" ? <InboxFilters q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} /> : null}
+  const content = (
+    <>
+      {kind !== "empty" && kind !== "relevant-empty" ? (
+        <InboxFilters q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} />
+      ) : null}
       {shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
+      {kind === "relevant-empty" ? (
+        <div className={styles.empty} data-testid="inbox-relevant-empty">
+          <IconUser size={28} strokeWidth={1.25} />
+          <p className="t-body-strong">Chưa có issue nào liên quan tới bạn.</p>
+          <p className={`${styles.muted} t-meta`}>Issue đang assign cho bạn, có @bạn, có comment của bạn hoặc bạn đang quan tâm sẽ hiện ở đây.</p>
+          <Button variant="secondary" data-testid="inbox-relevant-empty-all" onClick={() => onViewChange("all")}>Xem tab Tất cả</Button>
+        </div>
+      ) : null}
       {kind === "empty" ? (
         <div className={styles.empty}>
           <IconInbox size={28} strokeWidth={1.25} />
@@ -141,6 +155,23 @@ function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy,
           ))}
         </>
       ) : null}
+    </>
+  );
+  // Tab chọn theo URL (`filters.view`, đổi ngay khi bấm); thanh tab chỉ khi dữ liệu báo người xem đã khớp (107). Chưa khớp: DOM như trước 107.
+  const selectedTabId = VIEW_TABS.find((t) => t.view === filters.view)?.id;
+
+  return (
+    <section aria-label="Danh sách issue" className={isAdmin ? styles.list : `${styles.list} ${styles.listFirst}`} aria-busy={busy ? "true" : undefined}>
+      {data.relevantTab ? (
+        <>
+          <InboxViewTabs view={filters.view} onViewChange={onViewChange} />
+          <div role="tabpanel" id={INBOX_VIEW_PANEL_ID} data-testid="inbox-view-panel" aria-labelledby={selectedTabId} className={styles.tabpanel}>
+            {content}
+          </div>
+        </>
+      ) : (
+        content
+      )}
     </section>
   );
 }
