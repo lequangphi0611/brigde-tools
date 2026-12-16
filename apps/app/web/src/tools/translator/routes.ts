@@ -32,6 +32,8 @@ const inboxSearch = z.object({
   state: z.enum(["open", "closed", "all"]).optional().catch(undefined),
   project: z.coerce.number().int().positive().optional().catch(undefined),
   q: searchTextParam,
+  // Tab Inbox (107): chỉ `all` có nghĩa trên URL; vắng = mặc định (Liên quan khi đã khớp); giá trị sai → bỏ.
+  view: z.enum(["relevant", "all"]).optional().catch(undefined),
   // Panel issue đang mở (027, ADR-0025): tham số ẩn, URL hiển thị là /issues/<id>.
   issue: issueParam,
 });

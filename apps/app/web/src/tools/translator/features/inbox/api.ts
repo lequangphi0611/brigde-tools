@@ -17,6 +17,9 @@ export interface IssueRowDto {
 
 export type InboxState = "open" | "closed" | "all";
 
+/** Tab Inbox (107): `relevant` = Liên quan tới tôi, `all` = Tất cả. */
+export type InboxView = "relevant" | "all";
+
 export interface InboxProjectDto {
   readonly seq: number;
   readonly title: string | null;
@@ -29,29 +32,35 @@ export interface InboxProjectDto {
 export interface IssueListDto {
   readonly issues: readonly IssueRowDto[];
   readonly total: number;
-  /** Sau lọc project và tìm, trước lọc trạng thái. */
+  /** Sau lọc project, tìm và tab (107), trước lọc trạng thái. */
   readonly counts: { readonly open: number; readonly closed: number };
   readonly projects: readonly InboxProjectDto[];
   readonly project: InboxProjectDto | null;
-  readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null };
+  /** `view` (107): tab hiệu lực; luôn `"all"` khi người xem chưa khớp GitHub login. */
+  readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null; readonly view: InboxView };
+  /** 107: người xem đã khớp GitHub login → vẽ thanh tab. */
+  readonly relevantTab: boolean;
   /** `ghUpdatedAt` của dòng đầu tiên bị cắt bởi trần 100; `null` khi không bị cắt (108). */
   readonly nextOmittedUpdatedAt: string | null;
 }
 
-/** Bộ lọc của Inbox, đã chuẩn hoá: `q` rỗng = không tìm. */
+/** Bộ lọc của Inbox, đã chuẩn hoá: `q` rỗng = không tìm; `view` (107) mặc định `relevant` (server bỏ qua khi chưa khớp). */
 export interface InboxFilters {
   readonly state: InboxState;
   readonly project: number | undefined;
   readonly q: string;
+  readonly view: InboxView;
 }
 
 /** Tiền tố query key; đánh dấu đã đọc / mở issue / tải nội dung làm mới mọi bộ lọc bằng tiền tố này. */
 export const issueListQueryKeyBase = ["translator", "issue-list"] as const;
-export const issueListQueryKey = (f: InboxFilters) => [...issueListQueryKeyBase, f.state, f.project ?? null, f.q] as const;
+export const issueListQueryKey = (f: InboxFilters) => [...issueListQueryKeyBase, f.state, f.project ?? null, f.q, f.view] as const;
 
 export const fetchIssueList = (f: InboxFilters, signal?: AbortSignal): Promise<FetchResult<IssueListDto>> => {
   const qs = new URLSearchParams({ state: f.state });
   if (f.project !== undefined) qs.set("project", String(f.project));
   if (f.q !== "") qs.set("q", f.q);
+  // 107: vắng `view` = server tự chọn (Liên quan khi đã khớp, Tất cả khi chưa).
+  if (f.view === "all") qs.set("view", "all");
   return getJson(`/api/issues?${qs.toString()}`, signal, (j) => j as IssueListDto);
 };
