@@ -14,17 +14,17 @@
 | 4 | 115 phạm vi key chung | /feature | ✅ | 8c2b45e |
 | 5 | 116 member Dịch | /feature | ✅ | bbb94ae |
 | 6 | 117 member mở issue bằng URL | /feature | ✅ | aa321f6 |
-| 7 | 118s spike quyền GHES của member | tay (user, Windows) | DỪNG: chờ user chạy spike | |
-| 8 | 118 member thêm board | /feature | chờ (sau 118s) | |
+| 7 | 118s spike quyền GHES của member | tay (user, Windows) | bỏ (user 13:29Z: dùng danh sách org admin cho phép) | |
+| 8 | 118 member thêm board | /feature | đang làm | |
 | 9 | 120a màn project + gỡ board | /feature | chờ | |
 | 10 | 119 tự cấp (có quyền GHES) + board hạn chế | /feature | chờ | |
 | 11 | 120b sửa quy tắc đóng | /feature | chờ | |
-| 12 | 053 spike sub-issue | tay (user, Windows) | chờ (cần user chạy `github-check`) | |
-| 13 | 054a quan hệ cha/con | /feature | chờ (sau 053) | |
-| 14 | 054b panel cha ↔ con | /feature | chờ | |
+| 12 | 053 spike sub-issue | tay (user, Windows) | bỏ (user 13:29Z) | |
+| 13 | 054a quan hệ cha/con | /feature | gác (user 13:29Z) | |
+| 14 | 054b panel cha ↔ con | /feature | gác (user 13:29Z) | |
 
 ## Hẹn kế
-Dừng 2026-12-16 sau 117: chờ user chạy spike 118s (chặn 118, 120a, 119, 120b) và 053 (chặn 054a, 054b). Không còn mục nào chạy được.
+Đang chạy (resume 2026-12-16 13:30Z sau khi user bỏ 118s và 053), khoảng chờ 0. Hết 120b là xong chiến dịch.
 
 ## Cần user trước khi chạy
 - (đã trả lời mục 13 của epic, 2026-12-16)
