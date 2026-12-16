@@ -327,6 +327,40 @@ export function runJiraWorklogsContract(name: string, options: JiraWorklogsContr
       expect(result.worklogs.find((w) => w.id === "3")).toMatchObject({ issueKey: "OPS-7", issueSummary: null });
     });
 
+    it("(113) comment: chuỗi → đã chuẩn hoá; vắng / số / object / rỗng → null; comment sai dạng không làm hỏng lần đọc, cùng số request", async () => {
+      const at = "2026-12-11T09:00:00.000+0700";
+      const withComment = (id: string, comment: unknown): ContractWorklog => ({ ...wl(id, CONTRACT_WORKLOG_ME, at), comment });
+      const { result, calls } = await read({
+        issues: [
+          {
+            key: "ABC-1",
+            worklogs: [
+              withComment("1", "Sửa form đăng nhập sao-mai/web#12"),
+              withComment("2", "  Review PR sao-mai/web#15\r\nvà họp với team <b>QA</b>  "),
+              wl("3", CONTRACT_WORKLOG_ME, at),
+              withComment("4", "   "),
+              withComment("5", 42),
+              withComment("6", { text: "không phải chuỗi" }),
+              { ...wl("7", CONTRACT_OTHER, at), comment: "Ghi chú riêng của an" },
+            ],
+          },
+        ],
+      });
+      expect(result).toMatchObject({ kind: "ok", issues: 1, requests: 2 });
+      expect(calls).toBe(2);
+      if (result.kind !== "ok") return;
+      const comments = Object.fromEntries(result.worklogs.map((w) => [w.id, w.comment]));
+      expect(comments).toEqual({
+        "1": "Sửa form đăng nhập sao-mai/web#12",
+        "2": "Review PR sao-mai/web#15\nvà họp với team <b>QA</b>",
+        "3": null,
+        "4": null,
+        "5": null,
+        "6": null,
+        "7": "Ghi chú riêng của an",
+      });
+    });
+
     it("author chỉ có name → key null; summary sai dạng → null", async () => {
       const { result } = await read({ issues: [{ key: "ABC-1", summary: "a\u0007", worklogs: [wl("1", { name: CONTRACT_WORKLOG_ME.name }, "2026-12-11T09:00:00.000+0700")] }] });
       expect(result).toMatchObject({ kind: "ok", issues: 1, worklogs: [{ id: "1", issueSummary: null, author: { key: null, name: CONTRACT_WORKLOG_ME.name } }] });
@@ -515,6 +549,7 @@ export function runJiraLogContract(name: string, options: JiraLogContractOptions
         worklog: { startedAt: "2026-12-11T02:00:00.000Z", author: { key: CONTRACT_WORKLOG_ME.key, name: CONTRACT_WORKLOG_ME.name }, timeSpentSeconds: 5400 },
       });
       if (result.kind === "created") expect(result.worklog.id).toMatch(/^\d+$/);
+      if (result.kind === "created") expect(Object.keys(result.worklog).sort()).toEqual(["author", "id", "startedAt", "timeSpentSeconds"]);
       expect(calls).toBe(1);
       expect(received).toEqual([{ issueKey: CONTRACT_LOG_KEY, query: "", body: { comment: LOG_REQUEST.comment, started: LOG_REQUEST.started, timeSpentSeconds: 5400 } }]);
       expect(Object.keys(received[0]?.body as object)).toEqual(["comment", "started", "timeSpentSeconds"]);
@@ -589,6 +624,11 @@ export interface ContractCloudWorklog {
   readonly author: { readonly accountId?: string };
   readonly started: string;
   readonly timeSpentSeconds: number;
+  /**
+   * (113) Comment của worklog: chuỗi = chữ thuần mà subject dựng thành tài liệu ADF (bằng hàm ghi ADF của adapter, không viết ADF ở đây);
+   * giá trị khác = comment thô sai dạng, subject trả nguyên; vắng = không có khoá `comment`.
+   */
+  readonly comment?: unknown;
 }
 export interface ContractCloudIssue {
   readonly key: string;
@@ -722,6 +762,32 @@ export function runJiraCloudContract(name: string, options: JiraCloudContractOpt
       expect(result.worklogs.find((w) => w.id === "6")?.author).toEqual({ key: null, name: null });
     });
 
+    it("(113) listWorklogs: comment ADF → chữ đã chuẩn hoá (khứ hồi nhiều dòng); vắng / không phải ADF → null, không làm hỏng lần đọc", async () => {
+      const at = "2026-12-11T09:00:00.000+0700";
+      const withComment = (id: string, comment: unknown): ContractCloudWorklog => ({ ...cwl(id, CONTRACT_CLOUD_ME.accountId, at), comment });
+      const { result, calls } = await list({
+        site: {
+          issues: [
+            {
+              key: "SM-1",
+              worklogs: [
+                withComment("1", "Sửa form đăng nhập"),
+                withComment("2", "Dòng 1\nDòng 2 sao-mai/web#20\n\nDòng 4"),
+                cwl("3", CONTRACT_CLOUD_ME.accountId, at),
+                withComment("4", 42),
+                withComment("5", "  có khoảng trắng  "),
+              ],
+            },
+          ],
+        },
+      });
+      expect(result).toMatchObject({ kind: "ok", issues: 1 });
+      if (result.kind !== "ok") return;
+      expect(result.requests).toBe(calls);
+      const comments = Object.fromEntries(result.worklogs.map((w) => [w.id, w.comment]));
+      expect(comments).toEqual({ "1": "Sửa form đăng nhập", "2": "Dòng 1\nDòng 2 sao-mai/web#20\n\nDòng 4", "3": null, "4": null, "5": "có khoảng trắng" });
+    });
+
     it("listWorklogs: không ticket nào → ok rỗng; 51 ticket ứng viên → too_many_issues", async () => {
       const empty = await list({ site: { issues: [] } });
       expect(empty.result).toMatchObject({ kind: "ok", issues: 0, worklogs: [] });
@@ -762,6 +828,7 @@ export function runJiraCloudContract(name: string, options: JiraCloudContractOpt
       const { result, calls, received } = await write(SITE);
       expect(result).toMatchObject({ kind: "created", worklog: { startedAt: "2026-12-11T02:00:00.000Z", author: { key: CONTRACT_CLOUD_ME.accountId, name: null }, timeSpentSeconds: 5400 } });
       if (result.kind === "created") expect(result.worklog.id).toMatch(/^\d+$/);
+      if (result.kind === "created") expect(Object.keys(result.worklog).sort()).toEqual(["author", "id", "startedAt", "timeSpentSeconds"]);
       expect(calls).toBe(1);
       expect(received).toHaveLength(1);
       expect(received[0]).toMatchObject({ issueKey: CONTRACT_LOG_KEY, query: "", body: { started: LOG_REQUEST.started, timeSpentSeconds: 5400 } });

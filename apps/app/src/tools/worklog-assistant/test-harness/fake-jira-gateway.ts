@@ -2,7 +2,7 @@ import { cloudIdentityOf, jiraIdentityOf } from "../contexts/worklog/domain/jira
 import { isJiraIssueKey } from "../contexts/worklog/domain/jira-issue-key.ts";
 import { isCloudJiraVersion, isJiraVersion, serverInfoOf } from "../contexts/worklog/domain/jira-server-check.ts";
 import { cloudWorklogOf, jiraIssueSummaryOf, jiraWorklogOf } from "../contexts/worklog/domain/jira-worklog.ts";
-import { adfDocOf } from "../contexts/worklog/infrastructure/jira-http/cloud-jira-api.ts";
+import { adfDocOf } from "../contexts/worklog/infrastructure/jira-http/jira-adf.ts";
 import { jiraMessagesOf, worklogWriteBodyOf } from "../contexts/worklog/domain/log-batch.ts";
 import { VN_UTC_OFFSET_MINUTES } from "../contexts/worklog/domain/vn-date.ts";
 import {
