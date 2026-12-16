@@ -10,8 +10,8 @@
 |---|---|---|---|---|
 | 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | ✅ | 19c30f0 |
 | 2 | 113 description worklog | /feature | ✅ | 385cef5 |
-| 3 | 114 key app làm key chung | /feature | đang làm | |
-| 4 | 115 phạm vi key chung | /feature | chờ | |
+| 3 | 114 key app làm key chung | /feature | ✅ | d5cc840 |
+| 4 | 115 phạm vi key chung | /feature | đang làm | |
 | 5 | 116 member Dịch | /feature | chờ | |
 | 6 | 117 member mở issue bằng URL | /feature | chờ | |
 | 7 | 118s spike quyền GHES của member | tay (user, Windows) | chờ (cần user chạy spike) | |
@@ -36,7 +36,7 @@
 - 121 đóng: ADR-0051 còn Proposed (chờ user cho Accepted); `translate-parity` đổi mã lỗi chạm trần sang `translate:output_too_large`; nit để lại: parser `TranslationApiLimits` ở `shared/infrastructure`, trùng `HintText`/`RichText`.
 - 113 GATE 1: chốt 10 câu hỏi theo mặc định analyst (DTO `description?` tuỳ chọn, description trong ô "Tiêu đề ticket" của bảng 101, trần 1000 ký tự, không dùng comment Jira cho luật trùng 097, không gửi description cho AI); không re-lock e2e. Môi trường cloud không chạy được Playwright → e2e chạy trên CI của PR nháp.
 - 113: re-lock e2e của chính 113 AC-4 (test tìm chữ trong cả bảng 101, sửa chỉ so đoạn chữ câu trả lời; không đổi hành vi). Nit để lại: Esc của tooltip có thể chặn lần Esc đầu của hộp thoại khi chuột đang trên description; chạm trên iPhone chưa kiểm (đóng tooltip dựa vào mouseleave giả lập); dòng trống giữa hai đoạn ADF Cloud bị gộp (xem lại ở K2).
-- 114 GATE 1: chốt 10 câu hỏi theo mặc định analyst (chỉ `not_set` rơi sang key app; lỗi key app lúc gọi → `failed` "báo admin"; route riêng `/api/account/ai-key/in-use`; không lộ key app cho member; ADR-0052 thay invariant 073). Re-lock thân Notice `key_not_set` ở 095 AC-6 và 098 AC-4 (trong mục 9 epic). Rủi ro chấp nhận: xoá key app tắt AI của mọi người chưa có key riêng (chỉ thêm câu cảnh báo).
+- 114 GATE 1: chốt 10 câu hỏi theo mặc định analyst (chỉ `not_set` rơi sang key app; lỗi key app lúc gọi → `failed` "báo admin"; route riêng `/api/account/ai-key/in-use`; không lộ key app cho member; ADR-0052 thay invariant 073). Re-lock thân Notice `key_not_set` ở 095 AC-6 và 098 AC-4 (trong mục 9 epic). Rủi ro chấp nhận: xoá key app tắt AI của mọi người chưa có key riêng (chỉ thêm câu cảnh báo). Nit để lại: listener focus trùng `refetchOnWindowFocus` (gọi API 2 lần mỗi lần focus). Cần kiểm tay mục "Kiểm key chung (114)" ở `docs/spikes/diagnose.md`.
 
 ## Việc user phải làm tay
 - 053, 118s: chạy spike trên Windows, gõ lại các dòng mã/số (118s chặn 118; 053 chặn 054a).
