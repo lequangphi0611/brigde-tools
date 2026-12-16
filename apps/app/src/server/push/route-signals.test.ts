@@ -42,6 +42,18 @@ describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
     expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"] }]);
   });
 
+  it("120a AC-14 DELETE /api/projects/:seq 2xx phát mọi chủ đề translator kèm admin.members, admin.invites (thu hồi quyền, quyền mẫu link mời); 4xx không phát", async () => {
+    const { calls, api, app } = setup();
+    let status: 200 | 409 = 200;
+    api.route("DELETE", "/api/projects/:seq", { tool: "translator", access: "scoped", bodyOptional: true }, (c) =>
+      status === 200 ? c.json({ seq: 2, purgedIssues: 1, keptIssues: 0 }) : c.json({ error: "not_adder" }, 409),
+    );
+    await app.request("/api/projects/2", { method: "DELETE" });
+    status = 409;
+    await app.request("/api/projects/2", { method: "DELETE" });
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue", "admin.members", "admin.invites"] }]);
+  });
+
   it("route self 2xx chỉ tới kết nối của chính người gọi", async () => {
     const { calls, api, send } = setup();
     api.route("PUT", "/api/s", { tool: "translator", access: "self" }, (c) => c.json({ ok: true }));

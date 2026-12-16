@@ -86,7 +86,7 @@
 | `GET /api/projects/:seq/removal` | `read` (handler kiểm phạm vi) | 200 `{ seq, title, removable: true, purge, keep, memberCount? }` (`memberCount` chỉ khi admin) \| 200 `{ seq, title, removable: false, reason }` \| 404 `{ error: "project_not_found" }`; `:seq` không phải số nguyên dương → 404 |
 | `DELETE /api/projects/:seq` | `scoped`, `bodyOptional` | 200 `{ seq, purgedIssues, keptIssues }` \| 404 `project_not_found` \| 409 `{ error: "config_project" \| "not_adder" \| "shared_with_others" }` |
 
-- Member không có translator → 403 ở cả bốn; member gọi hai route `manage` → 403. Tín hiệu đẩy 2xx của `DELETE` như route `scoped`/`write` (chủ đề `translator.projects`, `translator.issues`, hàng đợi: implementer theo bảng 052); `PUT …/seen` chỉ cần làm mới huy hiệu của chính admin (chủ đề `translator.projects` chấp nhận được).
+- Member không có translator → 403 ở cả bốn; member gọi hai route `manage` → 403. Tín hiệu đẩy 2xx của `DELETE` như route `scoped`/`write` (mọi chủ đề translator, bảng 052) kèm `admin.members`, `admin.invites` (gỡ board thu hồi quyền board và bỏ board khỏi quyền mẫu link mời: màn Thành viên/Link mời của admin làm mới; `route-signals.ts` `EXTRA_TOPICS`); `PUT …/seen` chỉ cần làm mới huy hiệu của chính admin (chủ đề `translator.projects` chấp nhận được).
 - Nhánh thật sau khi gỡ: không cần `wake()`.
 
 ### D-9. Log (`projects-line.ts`, `poll-line.ts`; chỉ mã, số, `userId`)
