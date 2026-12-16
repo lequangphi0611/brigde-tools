@@ -62,6 +62,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - (061) Hàng đợi và Tình trạng của translator là vận hành, chỉ admin: `GET /api/queue`, `GET /api/status`, `GET /api/status/summary` là `adminOnly`; ngoại lệ probe vận hành chỉ còn tác dụng khi không có phiên hợp lệ. Web ẩn mục sidebar và chặn URL bằng **trang chỉ admin**.
 - (031) Thêm `GET /api/unread` (chuông chỉ admin; 103 bỏ, chuông của mọi người có translator) và `GET /api/onboarding` (guard 022 chỉ admin; member không qua guard này) vào route `adminOnly`; `/onboarding`, `/projects/new` là trang chỉ admin. Lọc dữ liệu đọc theo phạm vi project nằm ở read model của translator (`tracking.md`), không ở cổng phân quyền.
 - Không kiểm project được cấp có tồn tại (không đọc bảng của Tracking).
+- (116 draft, ADR-0053 Proposed) Mức `scoped`: ghi dữ liệu dùng chung **trong phạm vi project được cấp** của tool; `decideRouteAccess` cho admin và member có quyền tool qua (member không tool → `forbidden`). Cổng không kiểm phạm vi: handler bắt buộc kiểm bằng `projectScopeOf` (ngoài phạm vi = không tồn tại). Chỉ khai cho tool `scope: "project"`, không `GET`, không `adminOnly`/`public`. Route đầu tiên: `POST /api/issues/:id/translate-now` (Dịch ngay của member).
 
 ### Use case
 - `SetUserAccess.set(userId, grants)` → ok | `user_not_found` | `admin_has_full_access` | `tool_not_grantable` | `duplicate_tool` | `projects_required` | `projects_not_allowed` | `invalid_project`. Người gọi: harness (030), link mời (059), màn Thành viên (033).
