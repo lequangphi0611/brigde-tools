@@ -195,7 +195,7 @@ async function userKeyState(api: APIRequestContext): Promise<string> {
 async function setWorklogShared(adminApi: APIRequestContext, shared: boolean) {
   const body = await send(adminApi, "PUT", SCOPE_API, { feature: FEATURE, shared });
   expectStatus(body, 200, `PUT ${SCOPE_API} shared=${shared}`);
-  expect(body.json, `PUT ${SCOPE_API} shared=${shared}`).toEqual({ features: [{ feature: FEATURE, shared }] });
+  expect(body.json, `PUT ${SCOPE_API} shared=${shared}`).toEqual({ features: [{ feature: FEATURE, shared }, { feature: "member-translate", shared: true }] });
 }
 /** `GET …/shared-key-scope`: 200, no-store, đúng body. */
 async function expectScopeApi(adminApi: APIRequestContext, shared: boolean) {
@@ -203,7 +203,7 @@ async function expectScopeApi(adminApi: APIRequestContext, shared: boolean) {
   const body = await bodyOf(res);
   expectStatus(body, 200, `GET ${SCOPE_API}`);
   expect(res.headers()["cache-control"] ?? "", `GET ${SCOPE_API} Cache-Control`).toContain("no-store");
-  expect(body.json, `GET ${SCOPE_API}`).toEqual({ features: [{ feature: FEATURE, shared }] });
+  expect(body.json, `GET ${SCOPE_API}`).toEqual({ features: [{ feature: FEATURE, shared }, { feature: "member-translate", shared: true }] });
 }
 /** `GET /api/account/ai-key/in-use`: 200, no-store, đúng body (`toEqual`), không bí mật. */
 async function expectInUseApi(api: APIRequestContext, want: unknown) {
@@ -412,7 +412,7 @@ test("AC-1 Admin thấy và đổi phạm vi key chung trên Cài đặt AI; m�
   await expect(block.getByRole("heading", { name: SCOPE.title })).toBeVisible();
   await expect(block).toContainText(SCOPE.lead1);
   await expect(block).toContainText(SCOPE.lead2);
-  await expect(block.getByRole("switch")).toHaveCount(1);
+  await expect(block.getByRole("switch")).toHaveCount(2);
   await expect(block.getByRole("switch", { name: new RegExp(SCOPE.label) })).toHaveAttribute("data-testid", `ai-shared-scope-${FEATURE}`);
   await expect(scopeSwitch(page)).toHaveAttribute("type", "checkbox");
   await expect(scopeRow(page)).toContainText(SCOPE.label);
@@ -710,7 +710,7 @@ test("AC-7 Hợp đồng HTTP của phạm vi key chung", async ({ page, baseURL
   const second = await send(page.request, "PUT", SCOPE_API, { feature: FEATURE, shared: false });
   expectStatus(first, 200, "PUT lần 1");
   expectStatus(second, 200, "PUT lần 2");
-  expect(first.json).toEqual({ features: [{ feature: FEATURE, shared: false }] });
+  expect(first.json).toEqual({ features: [{ feature: FEATURE, shared: false }, { feature: "member-translate", shared: true }] });
   expect(second.json).toEqual(first.json);
   await expectScopeApi(page.request, false);
 

@@ -40,7 +40,7 @@
 - 115 GATE 1: chốt 10 câu hỏi theo mặc định analyst (lưu "danh sách tắt" nên tính năng thêm sau như 116 bật sẵn dù admin đã tắt worklog; lý do mới `shared_key_off`; phạm vi áp cả admin chưa có key riêng; không lọc dòng "key chung không dùng cho …" theo tool được cấp). Không re-lock. GATE 2: nhận thêm ngoài AC (dòng key app chưa dùng được, nhãn chữ trạng thái, lỗi `unknown_feature`, lỗi tải có Thử lại). Chưa ai xem hình render công tắc (theme tối, 720px). Nit để lại: luật key chung còn viết ở 2 hàm (`aiKeyInUseOf`, `sharedKeyChoice`).
 - 116 GATE 1: chốt câu 1–7, 10, 11 theo mặc định analyst (radio CLI: member bấm vẫn chạy `claude -p` của máy admin, không ẩn nút; key riêng lỗi → job `failed` ngay; poll mở lại job lỗi key thì bỏ người yêu cầu và chạy bằng key app; ADR-0053 mức `scoped`, ADR-0054). Giữ một story (cỡ L), hai lượt implementer. Re-lock trong mục 9: 030:186, 032:219-221.
 - 116 GATE 2: nhận thiết kế; KHÔNG thêm câu "báo admin" trên trang issue khi key chung lỗi lúc chạy (job chỉ hiện "thử lại lúc …"; ADR-0052 QĐ 6 nói người dùng thấy "báo admin" — muốn có cần read model mang nguồn key).
-- 116 câu 8 CHỜ USER: re-lock 4 dòng e2e 115 (198, 206, 415, 713) vì danh mục có thêm `member-translate` (ngoài mục 9).
+- 116 câu 8: user duyệt "Cho sửa" (2026-12-16 10:18Z) re-lock 4 dòng e2e 115 (198, 206, 415, 713).
 
 ## Việc user phải làm tay
 - 053, 118s: chạy spike trên Windows, gõ lại các dòng mã/số (118s chặn 118; 053 chặn 054a).
