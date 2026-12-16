@@ -228,7 +228,23 @@ Không đổi gì khác trong hai file (mã lỗi, status, link, số lần gọ
 - ADR: **ADR-0052** (Proposed, `docs/architecture/adr/0052-shared-app-key-fallback.md`) thay invariant 073, bổ sung ADR-0040, ADR-0046 (ADR A của epic).
 
 ## UI (nếu có)
-(Để trống, chờ bước design. Yêu cầu ở D-6.)
+Canvas: https://claude.ai/artifact/GfpzxWRXR8NLRSYf1C7whS (Main, InUseStates sáng/tối, KeyAINarrowDark 720px, KeyAIDelete, WorklogNotice, AiSettings). Duyệt GATE 2 ngày 2026-12-16 (orchestrator, quyền uỷ).
+- **Trang `/account/ai-key`**: phần tử `account-ai-key-in-use` ngay sau `account-ai-key-intro`, trước Notice reentry và `account-ai-key-base-url-note`. Ghép từ `Notice` (`flush`, `role="status"`): user/app nền mặc định, none `variant="warning"`. Không heading, không h2 mới. Query riêng (`GET /api/account/ai-key/in-use`); đang tải: `<p>` cùng testid, `aria-busy="true"`, `data-state="loading"`, không `data-source`; lỗi tải: Notice `variant="error"`, `data-state="error"`, nút `account-ai-key-in-use-retry` "Thử lại". Refetch sau Lưu/Xoá key. Thuộc tính: `data-source` = `user|app|none`, `data-reason` chỉ khi `none`.
+- **Copy `account-ai-key-in-use`** (tiêu đề · thân):
+  - `user`: "Tool AI đang dùng key của bạn" · "Các tool AI của app gọi LiteLLM bằng key bạn đã lưu bên dưới. Nếu bạn xoá key này, tool dùng key chung của app (nếu app có)."
+  - `app`: "Tool AI đang dùng key chung của app" · "Bạn chưa lưu key riêng nên các tool AI của app dùng key chung của app; LiteLLM tính chi tiêu vào key của app. Lưu key riêng bên dưới thì tool chuyển sang key của bạn."
+  - `none`/`key_not_set`: "Tool AI chưa dùng được" · "Bạn chưa lưu key riêng và app chưa có key chung dùng được. Lưu key của bạn bên dưới, hoặc báo admin."
+  - `none`/`key_needs_reentry`: "Tool AI chưa dùng được" · "Key bạn đã lưu cần nhập lại, và app không dùng key chung thay cho key này. Nhập lại key bên dưới, hoặc xoá key của bạn để dùng key chung của app (nếu app có)."
+  - `none`/`base_url_not_set`: "Tool AI chưa dùng được" · "Admin chưa đặt địa chỉ LiteLLM của app nên tool AI chưa gọi được. Báo admin."
+  - `none`/`base_url_needs_reentry`: "Tool AI chưa dùng được" · "Admin cần nhập lại địa chỉ LiteLLM của app nên tool AI chưa gọi được. Báo admin."
+  - đang tải: "Đang tải key đang dùng…"; lỗi tải: "Không tải được key đang dùng" · "Phần còn lại của trang vẫn dùng được. Kiểm tra app còn chạy rồi thử lại."
+- **Hộp xoá key cá nhân**: `DELETE_BODY` giữ nguyên; thêm `<p data-testid="account-ai-key-delete-shared">` "Trong lúc đó, các tool AI dùng key chung của app nếu app có key chung dùng được."; `aria-describedby` trỏ cả hai id.
+- **Notice `key_not_set`** (tiêu đề "Chưa có key AI của bạn", link "Mở trang Key AI" giữ nguyên):
+  - Chat (`chat-copy.ts`): "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI để bắt đầu, hoặc báo admin."
+  - Cải thiện instruction (`rules-copy.ts`): "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI rồi thử lại, hoặc báo admin."
+- **Cài đặt AI**: `<p class="muted t-meta" data-testid="ai-key-shared-note">` sau câu mô tả khối Key của app, trước `ai-key-delete-blocked`, luôn hiện: "Key này cũng là key chung: người dùng chưa lưu key AI riêng dùng nó cho các tool AI của app, và LiteLLM tính chi tiêu của họ vào key này." Hộp xoá key app: chuỗi 068 AC-13 giữ nguyên, thêm `<p data-testid="ai-key-delete-shared">` "Người dùng chưa lưu key AI riêng sẽ không dùng được các tool AI của app cho tới khi app có key mới hoặc họ lưu key riêng."
+- Không màn nào cho member thấy dạng che, model hay base URL của key app. Không token mới.
+- Đã chấp nhận: khi `none/base_url_*` thì phần tử mới và `account-ai-key-base-url-note` cùng nói về base URL (giữ điều kiện 073); `INTRO_USE` không sửa (spec cấm), phần tử mới gánh phần giải thích.
 
 ## Ngoài phạm vi
 - Admin thu hẹp phạm vi key chung theo tính năng, danh mục tính năng, Notice khi tính năng bị tắt (115).
@@ -267,3 +283,4 @@ Không đổi gì khác trong hai file (mã lỗi, status, link, số lần gọ
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 13 AC (7 e2e, 5 unit/integration, 1 bảng kiểm tay), Cần UI có; ADR-0052 (Proposed) thay invariant 073; cập nhật draft `ai-secrets.md`, UL, context map; re-lock 2 dòng e2e trong phạm vi epic mục 9 (095 dòng 165, 098 dòng 167); không re-lock 073 với mặc định Câu hỏi 3 |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ, campaign member-self-serve): chốt 10 câu hỏi theo mặc định (chỉ `not_set` rơi sang key app; radio CLI không tắt key chung; route riêng `GET /api/account/ai-key/in-use`; lỗi key app → `failed`; không lộ key app cho member; câu "key chung" ở Cài đặt AI; `key=` trong log; đổi thân Notice `key_not_set`; port chưa có tham số tính năng). Re-lock 095 dòng 165 + 098 dòng 167 (thân Notice) nằm trong mục 9 của epic, làm ở bước khoá e2e. Spec approved. (Bản draft của spec lỡ vào commit be13f59 cùng relock 113.) |
+| 2 Design + GATE 2 | 2026-12-16 | designer: canvas https://claude.ai/artifact/GfpzxWRXR8NLRSYf1C7whS. Orchestrator tự duyệt (uỷ quyền): nhận copy 8 state, thân Notice mới (re-lock 095 dòng 165, 098 dòng 167), câu key chung + câu hộp xoá; nhận 6 điểm lệch/thêm (base URL nói hai lần; `data-state` loading/error; testid riêng cho câu thêm; `role=status`). |
