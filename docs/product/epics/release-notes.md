@@ -1,6 +1,6 @@
 # Epic: Có gì mới sau mỗi lần deploy (release-notes)
 
-Trạng thái: draft
+Trạng thái: draft (discovery đã duyệt ở GATE 1; phương án chờ GATE 2)
 Ngày: 2026-12-16
 Loại: epic nền tảng trong app Bridge Tools đã có (dùng chung mọi tool, không phải tool mới)
 
@@ -9,133 +9,154 @@ Loại: epic nền tảng trong app Bridge Tools đã có (dùng chung mọi too
 | Ngày | Quyết định | Ai chốt |
 |---|---|---|
 | 2026-12-16 | Discovery — khởi tạo. Đã thống nhất trước discovery: (1) app tự báo + tóm tắt "Có gì mới" sau mỗi lần deploy, thay việc owner tự đi giới thiệu; (2) nội dung theo góc người dùng (làm được gì, ở đâu), không ghi kỹ thuật (ADR, context, refactor, migration…); (3) **ngoài phạm vi: đo mức sử dụng / telemetry** — hệ quả: không đo được thông báo có hiệu quả không, là rủi ro chấp nhận; (4) toast Windows bị loại (chỉ hiện trên máy server, người dùng LAN không thấy) | user (qua orchestrator) |
+| 2026-12-16 | GATE 1 — duyệt phạm vi: (1) kênh hiện tại là nói trực tiếp / nhắn riêng từng người, đúng việc muốn bỏ → cần thông báo **trong app**, không dừng ở bậc 0 "dán chat"; (2) 5–20 người dùng, mở app hằng ngày; deploy vài lần/tuần; (3) agent soạn note riêng, model haiku, đầu vào chỉ AC trong spec + màn hình đổi (không đọc diff); soạn **Mục nháp** cuối mỗi `/feature`, `/bugfix`; khi xong campaign hoặc chuẩn bị merge, owner/orchestrator gọi agent gom nháp chưa phát hành thành một **Đợt phát hành** (~2–4 điểm theo góc người dùng); owner duyệt câu chữ trong PR, không thêm cổng; không agent review bằng model; kiểm "không từ kỹ thuật" bằng unit test danh sách từ cấm trong `pnpm verify`; (4) owner/orchestrator quyết từng đợt phát hành hay bỏ qua (cờ trên đợt); người dùng cuối không có tuỳ chọn tắt; (5) bugfix người dùng thấy được gom thành một dòng "Sửa một số lỗi"; (6) hiển thị: modal căn giữa, cuộn được, tự hiện một lần khi có đợt chưa xem, gộp **mọi** đợt đã phát hành chưa xem (mới nhất trên), không gắn đợt với lần deploy; đóng = đã xem; lọc theo quyền tool + đối tượng (mọi người có tool / chỉ admin); tài khoản mới không thấy đợt cũ (mốc = lúc tạo tài khoản, mẫu ADR-0048); (7) **không** trang lịch sử (lỡ đóng là mất, chấp nhận), **không** SSE, **không** đo sử dụng, không màn "ai đã xem". Rủi ro: A2 đóng (bằng chứng user), A1 giảm (mở hằng ngày), A3 xử lý bằng bước gom đợt | user (qua orchestrator) |
+| 2026-12-16 | Options — đề xuất ba hướng (mục 9), khuyến nghị **A** (đợt là file trong repo đọc lúc khởi động; dấu đã xem theo tài khoản ở server; modal + đợt đầu viết tay trước, tooling agent sau). Chờ user chốt ở GATE 2; nếu user nhận A thì có thể gộp GATE 2 vào GATE 3 | strategist (đề xuất) |
 
 ## 1. Vấn đề
 
 | Đau ở đâu | Của ai | Hiện xoay xở thế nào |
 |---|---|---|
-| Mỗi lần release tính năng mới, owner phải tự đi giới thiệu / nhắc từng người dùng | Owner (admin, người deploy) | Tự nhắn / nói trực tiếp (lời user, qua orchestrator; kênh cụ thể chưa rõ, xem Câu hỏi 3) |
+| Mỗi lần release tính năng mới, owner phải tự đi giới thiệu / nhắc từng người dùng | Owner (admin, người deploy) | Nói trực tiếp / nhắn riêng từng người (lời user, GATE 1). Không có kênh nhóm chung để thay → bậc 0 "dán chat" không bỏ được việc nhắn từng người |
 | Người dùng không biết app vừa đổi gì: tính năng mới không được dùng, hoặc thay đổi hành vi làm họ bỡ ngỡ (vd. panel issue từ modal sang không modal, 112; chuông chỉ đếm issue liên quan tới tôi, 105) | Member và admin khác | Chờ owner nói; tự phát hiện |
+| Owner phải tự nhớ lại "đợt này đổi gì" để kể | Owner | Nhớ; không có chỗ ghi theo góc người dùng |
 
-Tốc độ thay đổi là lý do đau tăng nhanh: `docs/product/roadmap.md` có 68 dòng ✅; riêng epic relevant-inbox (duyệt 2026-12-15, `docs/product/epics/relevant-inbox.md`) có 9 story 103–112 đều ✅ ở `docs/product/roadmap.md:227-236`. Nhiều thay đổi người dùng nhìn thấy dồn vào một lần deploy là kịch bản bình thường, không phải ngoại lệ.
+Tốc độ thay đổi là lý do đau tăng nhanh: `docs/product/roadmap.md` có 68 dòng ✅; riêng epic relevant-inbox (duyệt 2026-12-15, `docs/product/epics/relevant-inbox.md`) có 9 story 103–112 đều ✅ ở `docs/product/roadmap.md:227-236`. Deploy vài lần/tuần (GATE 1) và một zip lấy từ `main` có thể mang 0, 1 hay nhiều đợt.
 
 ## 2. Người dùng
 
-- **Người đọc note:** mọi tài khoản (admin, member) mở app qua `localhost` hoặc LAN (ADR-0038). Mỗi người chỉ thấy tool được cấp (ADR-0031); member translator chỉ xem, không có thao tác ghi (`access: "write"` chỉ admin).
-- **Người soạn/duyệt note:** owner (đồng thời là người deploy, chạy `bridge-tools.cmd deploy` trên máy server, ADR-0027) và workflow agent (`/feature`, `/bugfix`).
-- Số người dùng thật, tool nào ai dùng: **chưa có dữ liệu** (Câu hỏi 4).
+- **Người đọc:** 5–20 tài khoản (admin, member), mở app hằng ngày (GATE 1), qua `localhost` hoặc LAN (ADR-0038). Mỗi người chỉ thấy tool được cấp (ADR-0031). Một người có thể dùng nhiều trình duyệt/máy.
+- **Người soạn:** agent soạn note (model haiku) trong workflow `/feature`, `/bugfix`, `/campaign`; **người duyệt:** owner (cũng là người deploy, ADR-0027), duyệt câu chữ trong PR.
 
 ## 3. Mục tiêu đo được (không có telemetry)
 
-Không đo được "người dùng có đọc / có dùng tính năng mới không" — đã chấp nhận. Mục tiêu dưới đây kiểm được bằng quan sát của owner, kiểm tra trên máy thật và nội dung repo, không cần đo trong app:
+Không đo được "người dùng có đọc / có dùng tính năng mới không" — đã chấp nhận. Mục tiêu dưới đây kiểm được bằng quan sát của owner, máy thật và nội dung repo:
 
 | # | Tín hiệu | Kiểm bằng |
 |---|---|---|
 | G1 | Sau một lần deploy có thay đổi người dùng thấy được, owner **không phải** nhắn/giới thiệu riêng cho ai | Owner tự xác nhận sau 2–3 lần deploy thật (ghi vào Nhật ký quyết định khi replan) |
-| G2 | Mỗi tài khoản đăng nhập lần đầu sau deploy thấy "Có gì mới" đúng **một lần**, chỉ gồm mục của tool mình được cấp và đúng đối tượng (member không thấy mục chỉ admin) | Bảng kiểm trên máy thật với 1 tài khoản admin + 1 member (hai trình duyệt) |
-| G3 | Tài khoản mới tạo (qua link mời) **không** bị dội lịch sử cũ | Bảng kiểm: tạo tài khoản qua link, đăng nhập |
-| G4 | Mọi story ✅ có thay đổi người dùng thấy được kể từ khi epic chạy đều có mục note, hoặc có ghi rõ "không có note" (lý do) | Đọc repo: đối chiếu story ✅ trong `roadmap.md` với thư mục note; có thể kiểm tự động như `scripts/docs` |
-| G5 | Không mục note nào chứa từ kỹ thuật (ADR, context, migration, refactor, tên file, tên bảng) | Đọc lúc duyệt; có thể thêm kiểm từ khoá đơn giản |
-| G6 | Phản hồi không chủ động của người dùng (hỏi "cái này có từ bao giờ", "sao nó khác") giảm theo cảm nhận của owner | Định tính, owner kể lại; **không** đặt chỉ tiêu số |
+| G2 | Mỗi tài khoản, lần mở app đầu tiên sau deploy có đợt mới, thấy modal "Có gì mới" **đúng một lần** (kể cả khi đổi sang trình duyệt khác), gồm mọi đợt chưa xem, chỉ mục của tool mình được cấp và đúng đối tượng | Bảng kiểm trên máy thật: 1 admin + 1 member, hai trình duyệt cho cùng một tài khoản |
+| G3 | Tài khoản mới tạo (qua link mời) **không** thấy đợt phát hành trước lúc tạo tài khoản | Bảng kiểm: tạo tài khoản qua link, đăng nhập |
+| G4 | Mọi story ✅ kể từ khi epic chạy đều có Mục nháp, hoặc ghi rõ "không có note" (lý do) | Kiểm tự động trong `pnpm verify` (kiểu `scripts/docs`) |
+| G5 | Không mục nào chứa từ kỹ thuật (ADR, context, migration, refactor, tên file, tên bảng…) | Unit test danh sách từ cấm trong `pnpm verify` (GATE 1) |
+| G6 | Phản hồi không chủ động của người dùng ("cái này có từ bao giờ", "sao nó khác") giảm theo cảm nhận của owner | Định tính, owner kể lại; **không** đặt chỉ tiêu số |
 
-G1 và G4 là hai tín hiệu chính; G6 chỉ là quan sát phụ.
+G1 là tín hiệu chính; G2–G5 là điều kiện cần kiểm được.
 
-## 4. Phạm vi
+## 4. Phạm vi (đã duyệt GATE 1)
 
 | Hạng mục | MVP | Giai đoạn 2 | Ngoài phạm vi |
 |---|---|---|---|
-| Nguồn nội dung | Mục note dạng file trong repo, soạn trong `/feature` (và `/bugfix` khi người dùng thấy được), đi theo zip deploy | Gom nhiều mục của một epic thành một mục khi phát hành (Câu hỏi 2) | Sinh note tự động từ commit/git log lúc deploy (máy chạy không có `.git`, ADR-0026) |
-| Thuộc tính của mục | Tool liên quan (hoặc chung), đối tượng (mọi người có tool / chỉ admin), câu ngắn "giờ bạn làm được gì, ở đâu" | Liên kết tới màn hình trong app; ảnh minh hoạ | Video, hướng dẫn dài, tour tương tác |
-| Hiển thị | Panel "Có gì mới" hiện một lần sau deploy, theo mốc đã xem của từng tài khoản; đóng là đã xem | Trang xem lại các lần trước (Câu hỏi 5); chấm "mới" trên sidebar thay vì panel tự bật | Toast Windows; thông báo trình duyệt (member vào HTTP LAN, không phải secure context, `docs/product/epics/relevant-inbox.md` GATE dòng 1 mục 5); email / chat |
-| Lọc | Theo quyền tool (ADR-0031) và đối tượng | Theo project được cấp (nếu có note chỉ đúng một board — hiếm) | Cá nhân hoá theo hành vi |
-| Đẩy tới tab đang mở | Chưa cần (xem Phản biện 5) | Tín hiệu SSE (ADR-0037) báo "có bản mới, tải lại" | |
-| Đo lường | | | Đo mức đọc/dùng, telemetry (user đã loại) |
-| Quy trình | Bước soạn note + duyệt nằm trong `/feature`, `/bugfix` | Bước "xem trước note của lần deploy" trong CLI deploy | |
+| Soạn nội dung | Agent soạn note (haiku), đầu vào = AC trong spec + màn hình đổi; soạn **Mục nháp** cuối mỗi `/feature`, `/bugfix` (bugfix người dùng thấy được → mục "Sửa một số lỗi"); story không có thay đổi người dùng thấy ghi "không có note" | | Đọc diff code; sinh từ git log lúc deploy (máy chạy không có `.git`, ADR-0026); owner tự viết từ đầu |
+| Gom | Owner/orchestrator gọi agent gom nháp chưa phát hành thành một **Đợt phát hành** (~2–4 điểm) khi xong campaign hoặc chuẩn bị merge; cờ phát hành / bỏ qua trên đợt | Bước "xem trước đợt sẽ hiện" trong CLI deploy | Gắn đợt với một lần deploy |
+| Duyệt | Owner duyệt câu chữ trong PR (không cổng mới); unit test từ cấm trong `pnpm verify` | | Agent review bằng model |
+| Thuộc tính của mục | Tool liên quan (hoặc chung), đối tượng (mọi người có tool / chỉ admin), câu ngắn "giờ bạn làm được gì, ở đâu" | Liên kết tới màn hình; ảnh minh hoạ | Video, tour tương tác; đối tượng theo quyền chi tiết trong tool |
+| Hiển thị | Modal căn giữa, cuộn được, tự hiện một lần khi có đợt chưa xem; gộp mọi đợt chưa xem, mới nhất trên; đóng = đã xem | | Trang lịch sử (lỡ đóng là mất); chấm "mới" trên sidebar; toast Windows; thông báo trình duyệt; email/chat |
+| Lọc | Quyền tool (ADR-0031) + đối tượng; tài khoản mới không thấy đợt trước lúc tạo tài khoản | | Lọc theo project; cá nhân hoá |
+| Tuỳ chọn người dùng | | | Tắt "Có gì mới" |
+| Đẩy tới tab đang mở | Không (modal hiện ở lần tải trang/phiên kế tiếp) | | SSE (GATE 1) |
+| Đo lường | | | Đo mức đọc/dùng; màn "ai đã xem" |
 
 ## 5. Ràng buộc
 
 **Kỹ thuật**
-- Máy chạy nhận code bằng zip, không có `.git`; `build-info.json` ghi lúc cài, `version` = id release là **giờ cài UTC** `YYYYMMDD-HHmmss`, `commit` có thể `null` (ADR-0026 dòng 35, 44). → `version` cho biết **khi nào** cài, không cho biết **nội dung gì** mới; app phải tự biết mục nào mới so với lần trước.
-- Deploy dựng release mới khi bản cũ chạy; rollback **khôi phục DB** từ bản sao (ADR-0027, mục Quyết định). → mốc đã xem và dữ liệu "mục nào đã phát hành" ghi trong DB sẽ lùi theo rollback; deploy lại sau rollback có thể hiện lại panel. Chấp nhận được nhưng phải biết.
-- Số story không theo thứ tự thời gian hoàn thành (vd. 110 xong trước 104, `docs/product/roadmap.md:228-229`). → không dùng "số story lớn nhất đã xem" làm mốc.
-- Đã có tiền lệ mốc theo tài khoản: **Mốc đọc** `ViewerReadStart` — tài khoản mới lấy mốc lúc tạo qua `AccountCreated` (`docs/domain/ubiquitous-language.md:82`, ADR-0048). Cùng kiểu giải được G3.
-- Shell web có sẵn chỗ đặt thứ dùng chung: `ToolBanners` (092) và khối người dùng sidebar (`apps/app/web/CLAUDE.md`, mục Cấu trúc). Panel "Có gì mới" là phần nền tảng → `app/`, không thuộc `tools/` (luật import `app → tools → shared`).
-- Nhiều story chạy song song trên nhánh riêng (PR #34–#38 trong git log) → **một file CHANGELOG chung sẽ conflict ở mọi PR**; cần mỗi story một file riêng.
-- Route mới khai `{ tool: "app", access: … }` qua `createApiRouter`; ghi "đã xem" là `self` (ADR-0031 mục 4).
-- Hiện README sản phẩm ghi worklog-assistant/prompt-coach "chưa có code" (`docs/product/README.md`) trong khi có story 100–102 của worklog → nguồn sự thật về "tool nào đang chạy" cho người dùng cần lấy từ registry, không từ docs.
+- Máy chạy nhận code bằng zip GitHub (cây repo đầy đủ, không `.git`); deploy giải nén vào `releases\<id>` rồi chạy `pnpm install` và `pnpm build` tại chỗ (`apps/app/src/cli/service/deploy-service.ts:450-455`). → file đặt trong repo có mặt trong thư mục release lúc chạy; không cần cơ chế đóng gói riêng (mục "Cần kiểm chứng" cũ đóng một nửa, còn kiểm đường dẫn đọc lúc chạy ở analyst).
+- `version` của `build-info.json` = giờ cài UTC, `commit` có thể `null` (ADR-0026) → không dùng để biết nội dung mới; đợt phải tự mang định danh.
+- Rollback khôi phục DB (ADR-0027) → dấu đã xem ghi trong DB lùi theo; sau rollback rồi deploy lại, người đã xem có thể thấy lại một đợt. Chấp nhận (A7).
+- Số story không theo thứ tự hoàn thành (`docs/product/roadmap.md:228-229`) và nhiều nhánh chạy song song (PR #34–#38) → một file CHANGELOG chung sẽ conflict; cần **mỗi story một file nháp**, **mỗi đợt một file**.
+- Mốc tài khoản đã có tiền lệ: `AccountCreated` → mốc đọc (ADR-0048 mục 3); `user_account` có `created_at` (`apps/app/src/contexts/identity-access/infrastructure/sqlite-user-account-repository.ts:11`).
+- Modal là phần nền tảng của shell → `app/` trong web (luật `app → tools → shared`, `apps/app/web/CLAUDE.md`); route khai `{ tool: "app", access: "self" }` qua `createApiRouter` (ADR-0031 mục 4).
+- Agent soạn note chạy trong Claude Code ở máy dev (frontmatter `model:` như `.claude/agents/*.md`), không phải code app → không đi qua AI core, không vướng ADR-0003/ADR-0039.
+- Migration chỉ tiến, đã merge thì không sửa (ADR-0008) → không hợp để chở nội dung chữ cần sửa câu chữ.
 
 **Dữ liệu**
-- Note nằm trong repo và trong zip; không gửi ra ngoài. Nếu Claude soạn note trong workflow thì đã là ngữ cảnh story sẵn có, không phát sinh luồng dữ liệu mới.
-- Note không được nhắc tên khách hàng/issue thật (repo có thể chia sẻ; quy tắc như spec).
+- Note nằm trong repo và zip; không gửi ra ngoài ngoài ngữ cảnh story mà workflow đã dùng.
+- Note không nhắc tên khách hàng/issue thật.
 
 **Quan hệ với cái đã có**
-- Dùng lại: Identity & Access (tài khoản, `AccountCreated`, quyền tool), cổng phiên/phân quyền, registry tool, `BuildInfo`.
-- Chạm: hai skill `/feature`, `/bugfix` (thêm bước + cổng duyệt), template PR, có thể `scripts/docs` (kiểm G4/G5).
-- Không chạm: tool translator/worklog (trừ việc có mục note của chúng).
+- Dùng lại: Identity & Access (tài khoản, `created_at` / `AccountCreated`, quyền tool), cổng phiên/phân quyền, registry tool (định danh tool trong mục).
+- Chạm: skill `/feature`, `/bugfix`, `/campaign` (thêm bước gọi agent, không thêm cổng), template PR (chỗ owner duyệt câu chữ), `scripts/docs` hoặc test tương tự (G4, G5).
+- Không chạm: logic tool translator/worklog.
 
 ## 6. Dữ kiện / Giả định / Cần kiểm chứng
 
 **Dữ kiện**
-1. Owner hiện tự đi giới thiệu tính năng mới (lời user, qua orchestrator).
-2. Telemetry đã bị loại khỏi phạm vi (lời user).
-3. Máy chạy không có `.git`; `version` = giờ cài (ADR-0026).
-4. Rollback khôi phục `app.db` (ADR-0027).
-5. Người dùng LAN không thấy toast Windows (toast chỉ hiện trên máy server, `ubiquitous-language.md:97`; ADR-0038 mục 4).
-6. Member vào bằng HTTP LAN → không có thông báo trình duyệt (relevant-inbox, GATE dòng 1 mục 5).
-7. Có SSE + SharedWorker dùng chung, có chủ đề `app.*` (ADR-0037).
-8. Tốc độ: 9 story của relevant-inbox duyệt 2026-12-15, ✅ tới 2026-12-16 (`roadmap.md:227-236`).
+1. Owner hiện nói trực tiếp / nhắn riêng từng người (GATE 1).
+2. 5–20 người dùng, mở app hằng ngày; deploy vài lần/tuần (GATE 1).
+3. Telemetry, trang lịch sử, SSE, tuỳ chọn tắt bị loại (GATE 1).
+4. Máy chạy không có `.git`; `version` = giờ cài (ADR-0026).
+5. Deploy chạy `pnpm install` + `pnpm build` trên cây repo giải nén (`deploy-service.ts:450-455`).
+6. Rollback khôi phục `app.db` (ADR-0027).
+7. Người dùng LAN không thấy toast Windows (`ubiquitous-language.md:97`; ADR-0038 mục 4); member vào HTTP LAN không có thông báo trình duyệt (relevant-inbox, GATE dòng 1 mục 5).
+8. Tốc độ: 9 story relevant-inbox duyệt 2026-12-15, ✅ tới 2026-12-16 (`roadmap.md:227-236`).
 
 **Giả định**
 
-| # | Giả định | Rủi ro | Cách kiểm |
+| # | Giả định | Rủi ro | Trạng thái / Cách kiểm |
 |---|---|---|---|
-| A1 | Người dùng **có mở app** sau deploy trong thời gian đủ gần để note còn ý nghĩa (nếu ít mở, panel tới muộn; nếu không mở, không cách nào trong app tới được họ) | **Cao** | Hỏi user tần suất người dùng mở app (Câu hỏi 4); không đo được trong app |
-| A2 | Panel trong app là kênh tốt hơn kênh owner đang dùng (chat nhóm?) — nếu mọi người vốn đọc chat nhóm, một tin nhắn soạn sẵn đạt G1 rẻ hơn nhiều | **Cao** | Hỏi user kênh hiện tại và vì sao không đủ (Câu hỏi 3) |
-| A3 | Viết note **theo từng story** cho ra nội dung người dùng đọc được; thực tế một thay đổi người dùng thấy thường trải trên nhiều story (relevant-inbox: 9 story ≈ 2–3 điều người dùng cần biết) → note từng story vụn, lặp, có khi mô tả trạng thái trung gian | **Cao** | Thử: viết tay note cho 103–112 theo từng story và theo epic, cho owner so (spike giấy, không code) |
-| A4 | Owner sẵn lòng duyệt thêm một đoạn chữ ở mỗi story (thêm cổng vào `/feature` vốn đã 4 cổng) | Thấp–trung bình | Hỏi (Câu hỏi 1); thử ở 2–3 story đầu |
-| A5 | Nhịp deploy đủ thưa để "một lần deploy = một đợt Có gì mới" có nghĩa; nếu deploy nhiều lần/ngày, panel bật liên tục gây phiền | Trung bình | Hỏi (Câu hỏi 2) |
-| A6 | Lọc theo tool + "chỉ admin" là đủ; không cần lọc theo vai trò ghi/đọc trong tool (vd. note về nút "Dịch ngay" chỉ admin dùng được) | Thấp | Rà note mẫu của 103–112 xem có mục nào chỉ đúng với một số người |
-| A7 | Rollback rồi deploy lại hiện lại panel là chấp nhận được | Thấp | Hỏi khi tới roadmap |
+| A1 | Người dùng mở app sau deploy đủ gần để note còn ý nghĩa | ~~Cao~~ → Thấp | **Giảm**: mở hằng ngày (GATE 1) |
+| A2 | Thông báo trong app tốt hơn kênh hiện có | ~~Cao~~ | **Đóng**: kênh hiện tại là nhắn từng người, đúng việc muốn bỏ (GATE 1) |
+| A3 | Note từng story vụn, lặp, mô tả trạng thái trung gian | ~~Cao~~ → Trung bình | **Xử lý** bằng bước gom Đợt phát hành ~2–4 điểm. Còn lại: chất lượng gom của haiku từ nháp — kiểm ở đợt đầu (owner sửa trong PR, xem số chỗ phải sửa) |
+| A4 | Owner sẵn lòng duyệt câu chữ | Thấp | **Đóng**: duyệt trong PR, không cổng mới (GATE 1) |
+| A5 | Nhịp deploy hợp với "một lần hiện" | Thấp | **Đóng**: đợt không gắn deploy; modal gộp mọi đợt chưa xem |
+| A6 | Hai mức đối tượng (mọi người có tool / chỉ admin) là đủ | Thấp | Đã chốt hai mức (GATE 1); kiểm lại khi gom đợt đầu |
+| A7 | Rollback rồi deploy lại hiện lại modal là chấp nhận được | Thấp | Ghi vào ADR; hỏi lại nếu xảy ra thật |
+| A8 | Haiku chỉ với AC + màn hình đổi viết được câu đúng góc người dùng, không hứa thứ bị cắt ở review | Trung bình | Soạn ở cuối story (sau review), owner duyệt PR; thử trên đợt đầu |
+| A9 | Đợt gom trên nhánh rồi merge vào `main` không đụng nhau giữa các nhánh song song | Thấp | Mỗi đợt một file, nháp không bị sửa khi gom (xem mục 9) |
 
-**Cần kiểm chứng**
-- Zip deploy có mang theo thư mục chứa note ở vị trí app đọc được lúc chạy (ADR-0027 chỉ kiểm vài file bắt buộc; `pnpm build` có thể chỉ đóng `web/dist`). Kiểm: đọc script deploy/build, hoặc đặt note vào nơi build gói sẵn (vd. sinh JSON lúc `pnpm build`). Việc của analyst story đầu.
-- Note gắn với đối tượng/tool bằng định danh tool của registry (ADR-0028 mục 1) — kiểm có hàm lấy danh mục tool được cấp của người xem phía server dùng lại được (`access.tools` của `GET /api/session`, ADR-0031 mục 7).
+**Cần kiểm chứng** (việc của analyst story đầu)
+- Đường dẫn server đọc thư mục đợt lúc chạy (cwd của process trong thư mục release, ADR-0026 launcher) và nhánh fake/e2e trỏ được thư mục đợt giả.
+- Tab đang mở sau deploy chạy JS cũ: đã có cơ chế "tải lại để dùng bản mới" chưa (Câu hỏi 10 cũ, vẫn mở, không chặn epic).
 
 ## 7. Phản biện
 
-1. **Giải đúng vấn đề chưa?** Đau thật là "owner tốn công đi nói". Có hai nửa: (a) **soạn** nội dung cái gì mới — tốn công vì phải nhớ lại; (b) **đưa tới** người dùng. Hướng sơ bộ gộp cả hai và nặng phần (b) (panel, mốc theo tài khoản, lọc quyền). Nhưng nếu owner vẫn dùng một kênh chat mọi người đọc, chỉ cần giải (a): sinh sẵn đoạn "Có gì mới" từ các mục note lúc deploy, owner dán vào chat — gần như không có code app. Không có telemetry nên không chứng minh được panel tốt hơn chat; quyết định phải dựa vào trả lời Câu hỏi 3.
+1. **Giải đúng vấn đề chưa?** Có hai nửa: (a) soạn nội dung, (b) đưa tới người dùng. GATE 1 xác nhận cần cả hai: kênh hiện tại là nhắn từng người nên (b) trong app là chỗ bỏ được công (A2 đóng). Bậc 0 "dán chat" bị loại.
+2. **Làm nhỏ hơn được không?** Phạm vi đã gọn: không lịch sử, không SSE, không đo, không tắt. Chỗ còn có thể nhỏ hơn là lưu dấu đã xem ở trình duyệt (hướng C, mục 9) — rẻ hơn nhưng trái G2 (nhiều trình duyệt) và khó giữ G3.
+3. **Note theo story là đơn vị sai cho người đọc** → đã xử lý: Mục nháp theo story chỉ là đầu vào; đơn vị hiển thị là Đợt phát hành do agent gom, owner duyệt.
+4. **"Lỡ đóng là mất"** là cái giá thật của việc bỏ trang lịch sử: modal tự bật lúc người dùng đang vội sẽ bị đóng không đọc. Không có telemetry để biết. Giảm nhẹ: đợt ngắn (2–4 điểm) để đọc trong vài giây; nếu G1 không đạt sau 2–3 lần deploy, replan xem lại trang lịch sử (rẻ khi dữ liệu đợt đã là file).
+5. **Không lén đưa đo lường vào.** Dấu đã xem theo tài khoản ở server về kỹ thuật cho biết ai đã đóng modal; không được hiển thị, xuất, hay ghi log theo người (GATE 1: không màn "ai đã xem"). Ghi vào ADR.
+6. **Rủi ro nội dung sai.** Agent soạn cuối story (sau verify/review), owner duyệt trong PR; test từ cấm chỉ bắt từ kỹ thuật, không bắt câu sai nghĩa.
+7. **Không trùng thứ đã có.** Chưa có cơ chế "có gì mới" trong repo; không mâu thuẫn ADR nào.
 
-2. **Làm nhỏ hơn được không — ba bậc:**
-   - **Bậc 0 (không code app):** mỗi story một file note trong repo; lúc deploy, CLI (hoặc owner nhờ Claude) gom các mục chưa phát hành thành một đoạn văn để dán vào chat. Giải (a) hoàn toàn, (b) giữ thói quen hiện tại.
-   - **Bậc 1 (trang tĩnh + chấm mới):** trang "Có gì mới" trong app liệt kê các mục, lọc theo tool được cấp; chấm "mới" trên sidebar so với phiên bản đã xem lưu ở **trình duyệt** (`localStorage`), không migration, không bảng mới. Sai lệch: đổi trình duyệt/máy thì thấy lại; người mới thấy toàn bộ lịch sử (giải bằng mốc = lần mở đầu tiên trên trình duyệt đó). Với ít người dùng, mỗi người một máy, gần như tương đương bậc 2.
-   - **Bậc 2 (hướng sơ bộ):** mốc đã xem theo tài khoản ở server, panel tự bật một lần, lọc theo quyền + đối tượng.
-   Khuyến nghị sơ bộ (để chốt ở `options`): bậc 0 là nền chung của mọi hướng (định dạng file note + bước soạn trong workflow), làm trước; giữa bậc 1 và 2 quyết sau khi biết số người dùng và kênh hiện tại.
-
-3. **Note theo story là đơn vị sai cho người đọc.** Story được cắt theo độ vừa một lượt `/feature`, không theo thứ người dùng cảm nhận. 105, 106, 107, 109, 111 với người dùng là một điều: "Inbox giờ có tab Liên quan tới tôi, có Quan tâm và Ghim". Viết note lúc story còn ngữ cảnh là đúng (ngữ cảnh rẻ nhất), nhưng cần một bước **biên tập lúc phát hành** (gom, bỏ trạng thái trung gian, bỏ mục đã bị story sau thay thế). Nếu không, panel sẽ là danh sách 9 dòng vụn — người dùng bỏ qua, và không có telemetry để biết. Đề xuất: mục note theo story là **bản nháp**; đơn vị hiển thị là **một đợt phát hành** owner chốt (bậc 0 tạo sẵn bản gom, owner sửa).
-
-4. **Thêm cổng vào `/feature`, `/bugfix` có cái giá.** Workflow đã 4 cổng; thêm "duyệt câu note" ở GATE 4 (PR) là rẻ nhất (một đoạn, không cổng riêng). Story không có thay đổi người dùng thấy (spike, refactor, hạ tầng như 028, 110) cần ghi "không có note" tường minh để G4 kiểm được, thay vì im lặng.
-
-5. **SSE cho tab đang mở: chưa cần.** Deploy luôn dừng app (ADR-0027) → mọi tab mất kết nối; luồng đẩy nối lại (ADR-0037 mục 7) và session/query tải lại. Chỉ cần lúc tab nối lại, app kiểm "có mục chưa xem" trong lần đọc phiên/khởi động kế tiếp là đủ; không cần chủ đề SSE mới. Nhưng tab đang mở vẫn chạy **JS cũ** sau deploy — vấn đề riêng (app cũ gọi API mới), có thể đã có cách xử lý hoặc chưa; nếu chưa, "tải lại để dùng bản mới" là một mục tiêu phụ đáng giá hơn bản thân panel. Ghi vào Câu hỏi mở để analyst kiểm.
-
-6. **Không lén đưa đo lường vào.** Lưu "mốc đã xem" theo tài khoản ở bậc 2 về kỹ thuật là biết ai đã mở panel; không được hiển thị hay xuất số này (không màn "ai đã xem" cho admin) — nếu không là telemetry trá hình, trái quyết định của user. Bậc 1 (lưu ở trình duyệt) tránh hẳn câu hỏi này.
-
-7. **Rủi ro nội dung sai.** Note do Claude soạn có thể mô tả theo AC chứ không theo cái người dùng thật thấy (vd. hứa tính năng bị cắt ở review). Soạn ở bước 7 (sau verify/review) chứ không ở bước 1 (spec), và owner duyệt trong PR.
-
-8. **Không trùng thứ đã có.** Chưa có cơ chế "có gì mới" hay changelog người dùng trong repo (tìm "changelog / có gì mới / release note" chỉ ra spec và epic khác dùng từ chung). Không mâu thuẫn ADR nào; khi làm bậc 2 cần một ADR nhỏ (định dạng note, nơi đặt, cách xác định "mục mới").
-
-**Đề xuất thuật ngữ** (chưa thêm vào `ubiquitous-language.md`): **Mục Có gì mới** (một đoạn note theo góc người dùng, của một story hoặc đã gom), **Đợt phát hành** (tập mục hiện cùng lúc sau một lần deploy), **Mốc đã xem Có gì mới** (theo tài khoản hoặc theo trình duyệt, tuỳ bậc). Tránh chữ "Release" trần vì đã là "release" của ADR-0026 (thư mục cài).
+**Đề xuất thuật ngữ** (chưa thêm vào `ubiquitous-language.md`): **Mục nháp Có gì mới** (note theo góc người dùng của một story, hoặc "không có note"), **Đợt phát hành** (tập 2–4 điểm đã gom, có cờ phát hành / bỏ qua; đơn vị hiển thị), **Dấu đã xem Có gì mới** (theo tài khoản: đợt nào người này đã đóng), **Mốc Có gì mới** (lúc tạo tài khoản; đợt trước mốc không hiện). Tránh chữ "Release" trần vì đã là "release" của ADR-0026 (thư mục cài).
 
 ## 8. Câu hỏi mở
 
-Câu chặn quyết định trước.
+Đã đóng ở GATE 1: 1 (duyệt: owner trong PR), 2 (deploy vài lần/tuần, có bước gom đợt), 3 (kênh: nhắn từng người → cần trong app), 4 (5–20 người, mở hằng ngày), 5 (không lịch sử), 6 (tài khoản mới không thấy đợt cũ), 7 (hai mức đối tượng), 8 (modal tự bật), 9 (bugfix gom "Sửa một số lỗi").
 
-1. **(Chặn) Ai duyệt nội dung?** (a) Claude soạn trong workflow, owner duyệt câu chữ ở GATE PR; (b) Claude soạn, không duyệt riêng; (c) owner tự viết. Khuyến nghị (a), duyệt ở GATE 4/GATE C, không thêm cổng mới.
-2. **(Chặn) Nhịp deploy và đơn vị hiển thị:** owner deploy bao lâu một lần (mỗi PR, mỗi ngày, mỗi epic)? Chấp nhận một bước "biên tập đợt phát hành" (gom nhiều story thành vài dòng, bỏ trạng thái trung gian) trước/lúc deploy không? Nếu không có bước này, note theo từng story sẽ vụn (Phản biện 3).
-3. **(Chặn) Kênh hiện tại:** hôm nay owner giới thiệu qua đâu (chat nhóm, nói trực tiếp, họp)? Mọi người có đọc kênh đó không? Nếu có, bậc 0 (gom note → dán chat) có đủ đạt mục tiêu không, vì sao cần thông báo trong app?
-4. **(Chặn giữa bậc 1 và 2) Người dùng:** bao nhiêu người, mỗi người thường dùng một máy/trình duyệt hay nhiều; họ mở app bao lâu một lần (hằng ngày hay thỉnh thoảng)?
-5. **Lịch sử:** cần trang xem lại các đợt cũ không, hay chỉ panel một lần? (Bậc 1 vốn là trang lịch sử.)
-6. **Người dùng mới:** tài khoản mới tạo thấy gì lần đầu — không gì cả, hay đợt gần nhất (vd. "Bridge Tools có những tool này"), hay một đoạn giới thiệu tool được cấp? Khuyến nghị: không dội lịch sử; mốc = lúc tạo tài khoản (cùng kiểu Mốc đọc 103).
-7. **Đối tượng:** chỉ hai mức "mọi người có tool" / "chỉ admin" là đủ chưa? Có cần mức "người có quyền X trong tool" (vd. member đã góp key được Dịch, 079)?
-8. **Panel tự bật hay chỉ chấm mới?** Panel tự bật dễ bị đóng vội; chấm mới trên sidebar ít phiền hơn nhưng dễ bị bỏ qua. Owner muốn mức "làm phiền" nào?
-9. **Bugfix:** bugfix người dùng thấy được có lên note không, hay gom thành một dòng "Sửa một số lỗi"?
-10. **Ngoài phạm vi (kiểm cho analyst, không cần user trả lời ngay):** tab đang mở sau deploy chạy JS cũ — hiện có cơ chế báo "tải lại để dùng bản mới" chưa? Nếu chưa, có muốn gộp vào epic này không?
+Còn mở:
+
+1. **(Chặn GATE 2)** Chọn hướng A / B / C ở mục 9. Nếu nhận A, gộp GATE 2 vào GATE 3 (roadmap).
+2. **(Chặn thứ tự)** Đợt đầu tiên nói gì? Các thay đổi relevant-inbox (103–112) đã deploy và đã được owner kể cho mọi người chưa? Nếu chưa, đợt đầu viết tay cho relevant-inbox là giá trị thật ngay ở lần deploy có modal; nếu rồi, đợt đầu chỉ cần một câu giới thiệu "Có gì mới" (hoặc bỏ qua).
+3. **"Trước mốc" so theo gì** (không chặn, analyst/ADR chốt): ngày ghi trên đợt (lúc gom, trước merge) hay lúc app thấy đợt lần đầu (sau deploy)? Khuyến nghị ngày trên đợt: đơn giản, chỉ lệch khi tài khoản tạo giữa lúc gom và lúc deploy (vài ngày) — người đó lỡ một đợt.
+4. **(Cho analyst, không chặn)** Tab đang mở sau deploy chạy JS cũ: đã có cơ chế báo tải lại chưa; nếu chưa, có gộp vào epic không.
+
+## 9. Phương án
+
+### Những điểm gần như cố định (chung mọi hướng)
+
+| Câu hỏi | Chọn | Lý do loại cái kia |
+|---|---|---|
+| Nơi lưu nội dung đợt | **File trong repo, mỗi đợt một file** (Markdown có phần đầu hoặc JSON — analyst chọn; zod đã có để kiểm), server đọc + kiểm lúc khởi động | Seed vào DB bằng migration: migration không sửa được sau merge (ADR-0008) nên sửa câu chữ phải thêm migration mới; rollback DB làm mất/đổi nội dung; trộn nội dung với schema. Bảng do app tự nạp từ file lúc khởi động: thêm bước đồng bộ, không có lợi gì khi file đã đọc được thẳng |
+| Nơi lưu nháp | **Một file nháp theo story** (vd. trong thư mục spec của story); đợt ghi danh sách số story đã gom → "chưa phát hành" = nháp chưa thuộc đợt nào | File chung (CHANGELOG): conflict ở mọi PR song song. Xoá/chuyển nháp khi gom: nhánh khác đang sửa cùng file sẽ conflict, mất dấu vết cho G4 |
+| Đợt ↔ deploy | Không gắn; đợt có định danh + ngày + cờ phát hành/bỏ qua | GATE 1 |
+| Kiểm từ cấm, kiểm G4 | Unit test chạy trong `pnpm verify` trên file nháp + đợt | GATE 1 |
+
+### Ba hướng
+
+| | **A. Server + modal trước** (khuyến nghị) | **B. Server + tooling trước** | **C. Trình duyệt (localStorage) + modal trước** |
+|---|---|---|---|
+| Mô tả | Story 1: server đọc file đợt, lọc theo quyền tool + đối tượng + mốc tài khoản, dấu đã xem theo tài khoản (bảng mới, route `self`); modal ở `app/`. Đợt đầu **viết tay** (Câu hỏi 2). Sau đó: agent soạn nháp + bước trong `/feature`/`/bugfix`; agent gom + bước trong `/campaign`; test từ cấm + G4 | Cùng kỹ thuật với A, đảo thứ tự: agent soạn nháp, agent gom, test từ cấm/G4 trước; nháp tích luỹ từ các story đang chạy; modal + server sau, đợt đầu do agent gom | Không bảng, không route ghi: dấu đã xem lưu `localStorage` theo tài khoản (khoá gồm id người dùng); mốc tài khoản lấy từ `created_at` trả kèm phiên; server chỉ phục vụ đợt đã lọc quyền |
+| Giá trị tới sớm nhất | Lần deploy ngay sau story 1: người dùng thấy modal, owner thôi nhắn (G1) | Owner có bản gom "đợt này đổi gì" sớm (dùng để nhắn tay), nhưng người dùng chưa thấy gì tới khi xong modal → G1 muộn hơn A khoảng 2–3 story | Như A, sớm hơn chút (story 1 nhỏ hơn) |
+| Rủi ro | Định dạng đợt chốt trước khi có agent gom → có thể chỉnh nhẹ khi làm agent (rẻ: chỉ vài file); đợt đầu viết tay tốn chút công owner một lần | Agent viết cho định dạng chưa ai đọc thật; nháp của các story xen giữa chưa có nơi hiện; dễ thành "tooling xong mà chưa ai thấy" | Trái G2: đổi trình duyệt/máy, xoá dữ liệu trình duyệt → modal hiện lại; người dùng LAN nhiều máy thấy lặp. Rollback không ảnh hưởng (điểm cộng duy nhất). Lệch với quyết định GATE 1 "mẫu ADR-0048" |
+| Chi phí tương đối | Trung bình: ~4–5 story S/M (1 migration + 1 route `self`) | Như A | Thấp hơn A một chút (bỏ migration + route ghi); tiết kiệm ≈ nửa story |
+| Khó đảo ngược | Bảng dấu đã xem (migration chỉ tiến) — nhỏ, đổi được bằng migration sau; định dạng file đợt — dễ đổi khi còn ít đợt | Như A | Chuyển sang server sau: mọi người thấy lại các đợt đã xem một lần (trừ khi chấp nhận mốc mới lúc chuyển) — rẻ nhưng lộ ra người dùng |
+
+### Khuyến nghị: A
+
+- Giá trị người dùng tới ở lần deploy kế tiếp sau story đầu; đó là thứ duy nhất giải đau G1. Tooling không có modal chỉ giải nửa (a) của vấn đề.
+- Lưu ở server là đúng quyết định GATE 1 (mốc lúc tạo tài khoản, một lần cho mỗi tài khoản dù nhiều trình duyệt); chênh chi phí với C chỉ khoảng nửa story, ở quy mô 5–20 người không có rủi ro hiệu năng.
+- File trong repo cho đợt là lựa chọn duy nhất hợp lý: đi theo zip, sửa câu chữ bằng PR, không conflict, không dính rollback DB.
+- Vì điểm cố định đã rõ và A/B chỉ khác thứ tự, **nếu user nhận A thì gộp GATE 2 vào GATE 3** (strategist viết roadmap ngay).
+
+### ADR cần viết (dự kiến, không viết ở đây)
+1. Có gì mới: định dạng + vị trí file nháp và file đợt, quy tắc "chưa phát hành", cách server đọc/kiểm lúc khởi động, dấu đã xem theo tài khoản + mốc tài khoản (so theo ngày trên đợt hay lúc app thấy đợt, Câu hỏi 3), hành vi khi rollback, cấm hiển thị/xuất "ai đã xem".
