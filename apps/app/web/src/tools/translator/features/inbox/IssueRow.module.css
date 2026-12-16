@@ -10,7 +10,8 @@
 .action { padding-right: var(--space-2); }
 .error { grid-column: 1 / -1; margin: 0; padding: 0 var(--space-3) var(--space-2); color: var(--status-failed); }
 
-/* Cột danh sách hẹp (cạnh panel issue, 112; cửa sổ rất hẹp): meta rút gọn, ẩn giờ trước, giữ số issue. Container: `.list` của InboxPage. */
+/* Cột danh sách hẹp khi panel issue mở (112): meta rút gọn, ẩn giờ trước, giữ số issue. Container: `.list` của InboxPage.
+   Không panel thì cửa sổ hẹp vẫn giữ giờ cập nhật (108). */
 @container (max-width: 519px) {
-  .meta > time, .meta > [aria-hidden="true"] { display: none; }
+  :global(html[data-issue-panel]) .meta > time, :global(html[data-issue-panel]) .meta > [aria-hidden="true"] { display: none; }
 }

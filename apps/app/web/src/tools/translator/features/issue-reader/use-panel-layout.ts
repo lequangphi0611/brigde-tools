@@ -7,6 +7,10 @@ const HTML_ATTR = "data-issue-panel";
 /** Vùng danh sách: `main` của trang đang nằm sau panel (một `main` duy nhất trong app). */
 const listMain = (): HTMLElement | null => document.querySelector<HTMLElement>("main");
 
+/** Thanh trên của shell (sidebar) ở cửa sổ hẹp; cùng ngưỡng 900px với `Sidebar.module.css`. */
+const shellBar = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-testid="app-sidebar"]');
+const NARROW_QUERY = "(max-width: 899px)";
+
 /** Bố cục đổi mà `scrollY` bị dời (scroll anchoring, cắt theo chiều cao mới) thì đặt lại (027 AC-9). Đọc `scrollY` ép bố cục ngay. */
 const keepScroll = (y: number): void => {
   if (window.scrollY !== y) window.scrollTo(window.scrollX, y);
@@ -18,7 +22,8 @@ const keepScroll = (y: number): void => {
  * - `cover`: vùng danh sách (`main`) `inert`, khoá cuộn trang (danh sách bị che; không đổi `scrollY`). `side`: không `inert`, không khoá.
  * - Giữ `scrollY` qua mở/đóng/đổi chế độ: vùng danh sách `overflow-anchor: none` trong lúc panel mở (và thêm hai khung hình sau khi đóng),
  *   rồi đặt lại `scrollY` nếu bố cục mới dời nó.
- * Trả chế độ hiện tại và mép trên của panel ở cửa sổ hẹp (< 900px: ngay dưới thanh trên của shell, tức mép trên của `main`).
+ * Trả chế độ hiện tại và mép trên của panel ở `cover` (`coverTop`): mép trên của `main` (dưới banner của tool, 092, nếu có), và ở cửa sổ
+ * hẹp (< 900px) không cao hơn mép dưới của thanh trên của shell (thanh này `sticky` khi panel mở, nên trang đã cuộn thì panel nằm ngay dưới nó).
  */
 export function usePanelLayout(): { readonly mode: PanelLayout; readonly coverTop: number } {
   const [mode, setMode] = useState<PanelLayout>(() => panelLayoutMode(window.innerWidth));
@@ -68,16 +73,25 @@ export function usePanelLayout(): { readonly mode: PanelLayout; readonly coverTo
     };
   }, []);
 
-  // Cửa sổ hẹp ở `cover`: panel bắt đầu ngay dưới thanh trên của shell (mép trên của `main`), đo lại khi đổi cỡ.
+  // `cover`: panel bắt đầu ở mép trên của `main` (dưới banner của tool, dưới thanh trên của shell ở cửa sổ hẹp); trang đã cuộn thì không
+  // lên quá mép dưới của thanh trên (cửa sổ hẹp, thanh `sticky`) hay mép trên khung nhìn. Đo lại khi đổi cỡ, khi cuộn (theo chương trình,
+  // vd. focus vào banner), khi bố cục thân trang đổi (banner hiện/ẩn).
   useLayoutEffect(() => {
     if (mode !== "cover") return;
-    const measure = (): void => setCoverTop(Math.max(0, Math.round(listMain()?.getBoundingClientRect().top ?? 0)));
+    const narrow = window.matchMedia(NARROW_QUERY);
+    const measure = (): void => {
+      const mainTop = listMain()?.getBoundingClientRect().top ?? 0;
+      const barBottom = narrow.matches ? (shellBar()?.getBoundingClientRect().bottom ?? 0) : 0;
+      setCoverTop(Math.round(Math.max(0, mainTop, barBottom)));
+    };
     measure();
     window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, { passive: true });
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
     observer?.observe(document.body);
     return () => {
       window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure);
       observer?.disconnect();
     };
   }, [mode]);

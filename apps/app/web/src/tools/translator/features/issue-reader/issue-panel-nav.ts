@@ -8,7 +8,7 @@ export const PANEL_HISTORY_FLAG = "issuePanel";
 export const PANEL_OPENED_SEARCH = "issuePanelFrom";
 
 export interface IssuePanelNavOptions {
-  /** Panel đang mở: điều hướng `replace` (không thêm lịch sử), giữ cờ và search lúc mở của mục hiện tại (112 D-3, D-4). */
+  /** Panel đang mở: điều hướng `replace` (không thêm lịch sử), giữ nguyên state của mục hiện tại (cờ, search lúc mở) (112 D-3, D-4). */
   readonly panelOpen?: boolean;
 }
 
@@ -22,7 +22,7 @@ const withoutIssue = (search: object): Record<string, unknown> => {
  * thanh địa chỉ hiện `/issues/<id>` (mask). `unmaskOnReload: true` bắt buộc: không có thì F5 hiện lại danh sách + panel.
  * `search` là search hiện tại của danh sách (giữ bộ lọc, ô tìm); `issue` cũ bị ghi đè.
  * Panel chưa mở: `push` một mục có cờ `issuePanel` + search lúc mở. Panel đang mở (`panelOpen`): `replace`, giữ nguyên state của
- * mục hiện tại (cờ và search lúc mở), nên Back/Esc/nút Đóng vẫn về danh sách (112 D-3; như j/k, 027 AC-19).
+ * mục hiện tại (cờ và search lúc mở, hoặc không cờ), nên Back/Esc/nút Đóng vẫn về danh sách như cách panel được mở (112 D-3; như j/k, 027 AC-19).
  */
 export function issuePanelNav<S extends object>(list: IssuePanelList, search: S, id: string, { panelOpen = false }: IssuePanelNavOptions = {}) {
   const opened = withoutIssue(search);
@@ -34,8 +34,9 @@ export function issuePanelNav<S extends object>(list: IssuePanelList, search: S,
     unmaskOnReload: true,
     ...(panelOpen ? { replace: true as const } : {}),
     // Kiểu `HistoryState` của TanStack không mở rộng được từ đây (gói history không resolve được); ép kiểu ở một chỗ này.
-    state: ((prev: object) =>
-      panelOpen ? { ...prev, [PANEL_HISTORY_FLAG]: true } : { ...prev, [PANEL_HISTORY_FLAG]: true, [PANEL_OPENED_SEARCH]: opened }) as never,
+    // Panel đang mở: giữ nguyên state của mục hiện tại. Không thêm cờ vào mục không có cờ (panel mở bằng URL gõ `/?issue=X`, 031 AC-11),
+    // để đóng panel vẫn `replace` chứ không lùi lịch sử ra khỏi app.
+    state: ((prev: object) => (panelOpen ? prev : { ...prev, [PANEL_HISTORY_FLAG]: true, [PANEL_OPENED_SEARCH]: opened })) as never,
   };
 }
 

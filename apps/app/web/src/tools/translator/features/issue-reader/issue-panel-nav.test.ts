@@ -25,6 +25,15 @@ describe("issuePanelNav (027, 112 AC-16)", () => {
     expect(stateOf(nav, prev)).toEqual({ [PANEL_HISTORY_FLAG]: true, [PANEL_OPENED_SEARCH]: {} });
   });
 
+  it("panel đang mở từ mục không có cờ (URL gõ /?issue=X): không thêm cờ, đóng vẫn replace (không lùi ra khỏi app)", () => {
+    const nav = issuePanelNav("/", { issue: "I_A" }, "I_D", { panelOpen: true });
+    const prev = { __TSR_key: "k" };
+    const next = stateOf(nav, prev);
+    expect(next).toEqual({ __TSR_key: "k" });
+    expect(next).not.toHaveProperty(PANEL_HISTORY_FLAG);
+    expect(closeStrategy(next, nav.search)).toBe("replace");
+  });
+
   it("panelOpen: false giống không truyền", () => {
     expect(issuePanelNav("/queue", {}, "I_A", { panelOpen: false })).not.toHaveProperty("replace");
   });

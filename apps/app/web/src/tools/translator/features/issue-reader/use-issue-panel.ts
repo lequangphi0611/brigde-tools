@@ -29,15 +29,13 @@ export function useCloseIssuePanel(list: IssuePanelList): () => void {
   };
 }
 
-/** Trả focus khi panel đóng: link dòng của issue đang hiển thị; không còn dòng thì vùng nội dung của danh sách (`main`). */
-function returnFocus(issueId: string): void {
+/** Trả focus khi panel đóng tại chỗ: link dòng của issue đang hiển thị; không còn dòng thì vùng nội dung của danh sách (`main`). */
+function returnFocus(issueId: string, main: HTMLElement): void {
   const link = rowLinkOf(document, issueId);
   if (link !== null) {
     link.focus({ preventScroll: true });
     return;
   }
-  const main = document.querySelector<HTMLElement>("main");
-  if (main === null) return;
   if (!main.hasAttribute("tabindex")) {
     main.setAttribute("tabindex", "-1");
     main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true });
@@ -49,7 +47,8 @@ function returnFocus(issueId: string): void {
  * Focus và Esc của panel không modal (112 D-5): không `inert`, không bẫy Tab, không khoá cuộn ở đây.
  * Mở: focus vào gốc panel. Đổi issue: vào gốc panel khi vừa mở từ chính dòng của issue đó hoặc focus đã rơi (`focusPanelOnIssueChange`);
  * j/k khi focus ở dòng khác thì giữ focus. Esc (listener ở `document`, theo `panelEscapeAction`): đóng, trừ khi đang gõ ở ô nhập hoặc
- * một thành phần khác đã xử lý (chuông đang mở chặn lan truyền). Gỡ: trả focus về link dòng của issue đang hiển thị.
+ * một thành phần khác đã xử lý (chuông đang mở chặn lan truyền). Gỡ khi đóng tại chỗ: trả focus về link dòng của issue đang hiển thị;
+ * gỡ vì rời trang danh sách thì không đụng focus.
  */
 export function usePanelFocus(panelRef: { readonly current: HTMLElement | null }, issueId: string, onClose: () => void): void {
   const closeRef = useRef(onClose);
@@ -58,6 +57,9 @@ export function usePanelFocus(panelRef: { readonly current: HTMLElement | null }
   issueRef.current = issueId;
 
   useEffect(() => {
+    // `main` của danh sách lúc mở: còn trong DOM khi gỡ panel = đóng tại chỗ (Esc, nút Đóng, Back); đã bị gỡ = rời trang
+    // (sidebar, mục chuông, "Mở trang đầy đủ"), khi đó không trả focus để khỏi giật focus của trang mới.
+    const listMain = document.querySelector<HTMLElement>("main");
     panelRef.current?.focus({ preventScroll: true });
     const onKeyDown = (e: KeyboardEvent): void => {
       const action = panelEscapeAction({
@@ -78,7 +80,7 @@ export function usePanelFocus(panelRef: { readonly current: HTMLElement | null }
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      returnFocus(issueRef.current);
+      if (listMain?.isConnected === true) returnFocus(issueRef.current, listMain);
     };
   }, [panelRef]);
 
