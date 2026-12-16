@@ -1,8 +1,10 @@
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
+import { useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconList, IconPlus, IconSearch } from "../../../../shared/ui/Icons.tsx";
+import { IconList, IconPlus, IconSearch, IconX } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
@@ -11,8 +13,9 @@ import { canMemberAddProject } from "../../shared/member-owners.ts";
 import { useMemberOwners } from "../../shared/use-member-owners.ts";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
-import type { BacklogDto, BacklogState } from "./api.ts";
+import { backlogQueryKeyBase, type BacklogDto, type BacklogState } from "./api.ts";
 import { backlogSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
+import { canRemoveFromBacklog, ProjectRemoveDialog, removalCopy } from "../project-removal/index.ts";
 import { BacklogFilters } from "./BacklogFilters.tsx";
 import { BacklogRow } from "./BacklogRow.tsx";
 import { emptyCopy, projectName, projectRefLabel, scanLine, truncatedLine } from "./backlog-labels.ts";
@@ -117,6 +120,8 @@ function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, 
     );
   }
   const scanned = project.lastPolledAt !== null;
+  // 120a (UI-6): member là người thêm board gỡ được ở đây; admin gỡ ở `/admin/projects`.
+  const canRemove = canRemoveFromBacklog({ isAdmin, addedByMe: project.addedByMe });
   // URL (`state`, `q`) chỉ cho control; trạng thái hiển thị theo bộ lọc mà dữ liệu thực sự thuộc về (có thể là placeholder của key cũ).
   const shownState = data.state;
   const shownQ = data.filter.q ?? "";
@@ -129,11 +134,16 @@ function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, 
             {scanned ? scanLine(project, project.lastPolledAt, formatTime(project.lastPolledAt ?? "", now)) : `${projectRefLabel(project)} · Chưa quét`}
           </p>
         </div>
-        {canAdd ? (
-          <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
-            <IconPlus />
-            Thêm project
-          </Link>
+        {canAdd || canRemove ? (
+          <div className={styles.headActions}>
+            {canAdd ? (
+              <Link to="/projects/new" search={{}} className={styles.addProject} data-testid="backlog-add-project">
+                <IconPlus />
+                Thêm project
+              </Link>
+            ) : null}
+            {canRemove ? <RemoveBoardAction seq={project.seq} name={projectName(project)} /> : null}
+          </div>
         ) : null}
       </header>
       {!scanned ? (
@@ -169,6 +179,48 @@ function Body({ data, state, q, busy, requestedSeq, canAdd, search, panelIssue, 
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Nút "Gỡ board" của member là người thêm board (120a UI-6) + hộp xác nhận (biến thể member). Đóng hộp trả focus về nút; gỡ xong về `/`
+ * (project đang xem rơi về mặc định, hết board thì màn chưa có board).
+ */
+function RemoveBoardAction({ seq, name }: { readonly seq: number; readonly name: string }) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [returnFocus, setReturnFocus] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  // Trả focus sau khi hộp (modal) đã rời DOM.
+  useEffect(() => {
+    if (!returnFocus) return;
+    wrapRef.current?.querySelector<HTMLElement>('[data-testid="backlog-remove-project"]')?.focus();
+    setReturnFocus(false);
+  }, [returnFocus]);
+  return (
+    <span ref={wrapRef} className={styles.removeAction}>
+      <Button variant="ghost" data-testid="backlog-remove-project" onClick={() => setOpen(true)}>
+        <IconX />
+        {removalCopy.backlogButton}
+      </Button>
+      {open ? (
+        <ProjectRemoveDialog
+          seq={seq}
+          name={name}
+          role="member"
+          onClose={(refresh) => {
+            setOpen(false);
+            setReturnFocus(true);
+            if (refresh) void client.invalidateQueries({ queryKey: backlogQueryKeyBase });
+          }}
+          onRemoved={() => {
+            setOpen(false);
+            void navigate({ to: "/", search: {} });
+          }}
+        />
+      ) : null}
+    </span>
   );
 }
 
