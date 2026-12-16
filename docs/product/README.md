@@ -19,6 +19,7 @@ Thêm tool mới: skill `/roadmap` thêm một dòng vào bảng này; định d
 | [epics/platform.md](epics/platform.md) | Nền tảng dùng chung: cấu trúc theo tool, đăng nhập và quyền, AI core |
 | [epics/issue-split-view.md](epics/issue-split-view.md) | Xem issue chia đôi (tool translator) |
 | [epics/relevant-inbox.md](epics/relevant-inbox.md) | Chuông và Inbox theo từng người: liên quan tới tôi, Quan tâm, Ghim, panel không modal (tool translator) |
+| [epics/release-notes.md](epics/release-notes.md) | Có gì mới sau mỗi lần deploy: note theo góc người dùng, modal hiện một lần (nền tảng, mọi tool) |
 
 ## Sổ story
 

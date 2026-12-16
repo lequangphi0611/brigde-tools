@@ -1,6 +1,6 @@
 # Epic: Có gì mới sau mỗi lần deploy (release-notes)
 
-Trạng thái: draft (discovery duyệt GATE 1; phương án A chốt GATE 2; lộ trình mục 10 chờ GATE 3)
+Trạng thái: approved (discovery GATE 1, phương án A GATE 2, lộ trình mục 10 GATE 3 — 2026-12-16)
 Ngày: 2026-12-16
 Loại: epic nền tảng trong app Bridge Tools đã có (dùng chung mọi tool, không phải tool mới)
 
@@ -13,6 +13,7 @@ Loại: epic nền tảng trong app Bridge Tools đã có (dùng chung mọi too
 | 2026-12-16 | Options — đề xuất ba hướng (mục 9), khuyến nghị **A** (đợt là file trong repo đọc lúc khởi động; dấu đã xem theo tài khoản ở server; modal + đợt đầu viết tay trước, tooling agent sau). Chờ user chốt ở GATE 2; nếu user nhận A thì có thể gộp GATE 2 vào GATE 3 | strategist (đề xuất) |
 | 2026-12-16 | GATE 2 — chọn lưu server (A), làm đủ phạm vi; thứ tự theo ràng buộc đợt đầu. Cụ thể: (1) "làm hết" = đủ phạm vi MVP mục 4; dấu đã xem + mốc theo tài khoản ở server, C bị loại; (2) **không** viết đợt tay cho relevant-inbox (103–112): đợt thật đầu tiên đến từ story người dùng kế tiếp → định dạng nháp/đợt + bước soạn nháp trong `/feature` (agent haiku) phải xong trước hoặc cùng lúc modal lên máy thật; cổng dùng thật mốc đầu = một tính năng mới thật hiện trong modal mà owner không nhắn riêng; (3) gộp vào epic (mốc sau): tab mở từ trước deploy chạy JS cũ → phát hiện bản mới, gợi ý tải lại, sau tải lại modal hiện (orchestrator grep nhanh `apps/app/web/src`: chưa thấy cơ chế báo bản mới — chưa khẳng định); (4) "trước mốc so theo gì": analyst/ADR chốt, strategist ghi khuyến nghị (mục 10) | user (qua orchestrator) |
 | 2026-12-16 | Roadmap — viết mục 10: story 113–120, ba mốc M1–M3 | strategist (đề xuất, chờ GATE 3) |
+| 2026-12-16 | GATE 3 — duyệt lộ trình 113–120, M1–M3; chạy bằng `/campaign`. Câu mở 1: story người dùng tới PR trước khi 114 merge → orchestrator gọi agent soạn nháp bù (không chặn story khác). Câu mở 3: file đợt lỗi trên máy thật → bỏ đợt đó + ghi log, app vẫn khởi động | user (qua orchestrator) |
 
 ## 1. Vấn đề
 
@@ -265,8 +266,8 @@ Không cần ADR cho việc dùng model haiku ở agent soạn/gom: là quyết 
 
 ### Câu hỏi còn mở
 
-1. **(Chặn thứ tự nhẹ)** Story người dùng kế tiếp (đem đợt đầu) là story nào, và có chạy song song với 113–117 không? Nếu nó tới PR trước khi 114 merge, orchestrator gọi agent soạn nháp bù cho nó — user đồng ý cách này không?
+1. **(Đóng GATE 3: soạn nháp bù)** Story người dùng kế tiếp (đem đợt đầu) là story nào, và có chạy song song với 113–117 không? Nếu nó tới PR trước khi 114 merge, orchestrator gọi agent soạn nháp bù cho nó — user đồng ý cách này không?
 2. (Không chặn) Story của chính epic có nháp không: 117 (modal tự giới thiệu chính nó) khuyến nghị "không có note"; 120 (gợi ý tải lại) khuyến nghị **có** một dòng chung. Đồng ý?
-3. (Analyst 116) File đợt lỗi định dạng trên máy thật (đã lọt verify): bỏ đợt đó + log hay dừng khởi động? Khuyến nghị bỏ đợt + log.
+3. **(Đóng GATE 3: bỏ đợt + log)** (Analyst 116) File đợt lỗi định dạng trên máy thật (đã lọt verify): bỏ đợt đó + log hay dừng khởi động? Khuyến nghị bỏ đợt + log.
 4. (Analyst 120) Gợi ý tải lại hay tự tải lại; kiểm lúc nào (focus lại tab, chuyển trang, theo chu kỳ). Khuyến nghị gợi ý, kiểm khi tab focus lại.
 5. (Analyst 115) Một agent hai chế độ (soạn / gom) hay hai agent; cách owner gọi gom (skill riêng hay mục trong `/feature` bước 7 khi "chuẩn bị merge").
