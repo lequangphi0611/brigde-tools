@@ -213,7 +213,80 @@ Scenario: AC-13 Web thuần (unit)
 - ADR: **ADR-0053 thêm mục "Bổ sung 117" (draft, chờ GATE 1)**: hai route `scoped`, helper đăng ký cục bộ (đóng "Để mở"), nghĩa "như không tồn tại" của từng route, gộp `issue_not_found` cho phạm vi `only`, `gh` của admin chạy cho member. Không ADR mới (quyết định nằm trong khuôn ADR-0053 đã chấp nhận, đảo ngược dễ: đổi lại mức route).
 
 ## UI (nếu có)
-(Chờ bước design; yêu cầu ở D-6.)
+Không canvas (GATE 1, Câu 9): không màn mới, chỉ hiện phần tử có sẵn cho member và thêm biến thể copy. Bố cục, primitive, token, testid, `role`/`aria-*` giữ đúng 011 (form mở bằng URL) và 023 (dòng Backlog); không token mới. Câu 7 còn chờ user: mục này thiết kế như thể ô mở URL hiện cho member có board.
+
+**Quy tắc chọn biến thể:** biến thể theo vai trò người xem, đọc bằng `useIsAdmin()` (không fetch). `true` → copy admin; `false` (member, hoặc chưa biết phiên) → copy member. Copy admin **giữ nguyên từng chữ** (bảng của 011 mục UI và 023 "UI đã chốt"; khoá ở e2e 011 AC-17…AC-20, 023 AC-12 và `open-issue-error.test.ts`). Gợi ý hình dạng code (implementer chọn tên): `openIssueErrorCopy(code, reason, host, role)`, `loadErrorCopy(code, reason, host, role)` với `role: "admin" | "member"` (AC-13); `githubReasonHint(reason, host)` của admin không đổi, thêm hàm riêng cho member (vd `githubReasonHintMember(reason)`) trong `tools/translator/shared/github-hint.ts`, dùng chung cho mở bằng URL và Tải nội dung. Copy member **không có** đoạn `code` (không dấu huyền, không `<code>`), không chữ "gh ", "pnpm", "GH_HOST", không tên máy chủ.
+
+### UI-1. Inbox `/`: ô "Mở issue bằng URL" cho member
+- Vị trí, DOM, thứ tự, nhãn, placeholder, nút, trạng thái đang mở, hộp lỗi: **như admin** (011). Không thêm phần tử, không đổi testid.
+- Khi nào hiện (thay `isAdmin ? <OpenIssueForm /> : null`):
+  | Người xem | Danh sách `/` | Form `open-issue-url` |
+  |---|---|---|
+  | admin | mọi state | hiện (như hôm nay; admin chưa có project đã bị guard 022 đưa đi) |
+  | member | đang tải lần đầu | **không** (chưa biết có board hay không; tránh form hiện rồi mất khi ra `translator-no-board`) |
+  | member | lỗi tải lần đầu (`Notice` "Không tải được danh sách") | **không** |
+  | member | `ok`, 0 board (`translator-no-board`) | **không** (Câu 2) |
+  | member | `ok`, ≥ 1 board | **hiện**, trên danh sách, cùng chỗ admin |
+  - Đổi giữa chừng (luồng đẩy / poll, không tải lại trang): admin cấp board đầu tiên → form hiện cùng lúc danh sách thay `translator-no-board` (AC-8); thu hồi board cuối cùng → form mất cùng danh sách, ô nhập và câu lỗi đang có mất theo. Làm mới nền lỗi (`refreshError`, dữ liệu cũ vẫn `ok`) không ẩn form.
+  - Hàm thuần `showOpenIssueForm` (AC-13): với member, `noBoard` hiểu là "chưa biết có board" khi danh sách chưa `ok` (implementer truyền giá trị đó, hoặc thêm tham số trạng thái danh sách; xem mục "Cần duyệt ở GATE 2", điểm 1).
+- Câu gợi ý dưới ô (`HINT`, `t-meta`, `--ink-muted`):
+  - admin (giữ nguyên): "Dán link issue từ board đang theo dõi, kể cả issue chưa có trong danh sách. App lấy nội dung mới nhất từ GitHub rồi mở trang issue."
+  - member: "Dán link issue từ board bạn được xem, kể cả issue chưa có trong danh sách. App lấy nội dung mới nhất từ GitHub rồi mở trang issue."
+- Thành công: như admin (mở panel issue, 112; `invalidateQueries` danh sách). Member không nhận 403 trong luồng này; 403 bất ngờ (mất quyền translator giữa chừng) để `shared/api/session-expiry.ts` lo như mọi trang.
+
+### UI-2. Copy lỗi `open-issue-url-error` của member
+Dáng như 011: `Notice variant="error"`, `role="alert"`, dòng 1 `t-body-strong` + `IconWarn` (tiêu đề), dòng 2 `t-meta` (câu giải thích); `data-error-code` luôn có, `data-reason` chỉ khi `github_failed`. Server gộp ba ca của member (không trên board nào, trên board member không được xem, GitHub không có issue) thành `issue_not_on_board` (D-3), nên một câu phải đúng cho cả ba.
+
+| `data-error-code` | Tiêu đề (member) | Câu giải thích (member) |
+|---|---|---|
+| `issue_not_on_board` | "Issue không nằm trên board bạn được xem." | "Kiểm tra lại link. Nếu issue vừa được thêm vào board, chờ lần quét sau rồi thử lại. Nếu issue nằm trên board khác, nhờ admin cấp quyền xem board đó." |
+| `github_failed` | "App không lấy được issue từ GitHub." | theo `data-reason`, bảng UI-4 |
+| `wrong_host` | "URL không thuộc máy chủ GitHub app đang theo dõi." (như admin) | "App chỉ mở issue trên máy chủ GitHub đã cấu hình cho app. Kiểm tra lại tên máy chủ trong link." (bỏ "GH_HOST"; GATE 2 điểm 2) |
+| `unknown` | "Không mở được issue." (như admin) | "Lỗi không rõ. Thử lại; nếu vẫn lỗi, báo admin." (member không xem được log của app; GATE 2 điểm 2) |
+| `invalid_url`, `not_issue_url`, `network` | như admin | như admin (không nhắc lệnh, member làm được) |
+| `issue_not_found` | như admin | như admin. Member không nhận mã này từ `open-by-url` (D-3); giữ nhánh để hàm đủ mã |
+
+### UI-3. Backlog `/backlog`: dòng chỉ có mốc và nút "Tải nội dung" cho member
+- Dòng của member **giống admin** (Câu 3): bỏ class `rowReadonly` (lưới `title | meta | hành động` như admin, cột hành động có mặt ở mọi dòng để các cột thẳng nhau); dòng chỉ có mốc có thẻ: `backlog-row-title` là `span` không link (JaTag + Nhật), không còn link mở panel `issue-not-loaded`; dòng chưa có thẻ: `backlog-row-no-card` như admin. `rowTitle` cho cùng kết quả với mọi vai trò.
+- Nút `backlog-load` (chỉ dòng `data-loaded="false"`), mọi state như admin (023/112): rảnh `Button secondary` "Tải nội dung", `aria-describedby` → id ô title; đang chạy `disabled` + `aria-busy="true"` "Đang tải…", nút các dòng khác `disabled`; thành công → làm mới backlog + Inbox, mở panel issue (112 AC-3); lỗi → `backlog-row-error` ở hàng 2 của dòng, giữ tới lần bấm sau, nút bật lại, URL giữ `/backlog`.
+- Vẫn chỉ admin, không đổi: `backlog-add-project`, link "Xem trang Tình trạng" ở `backlog-not-scanned`, `project-switch-add`.
+
+`backlog-row-error` của member (`role="alert"`, `data-error-code`; dáng như 023: `IconWarn` + **tiêu đề** in đậm + câu):
+
+| `data-error-code` | Tiêu đề (member) | Câu giải thích (member) |
+|---|---|---|
+| `github_failed` | "App không tải được nội dung từ GitHub." | theo `reason`, bảng UI-4 (dòng không gắn `data-reason`, như admin) |
+| `issue_unavailable` | "GitHub không trả issue này cho app." | "Issue có thể đã bị xoá hoặc chuyển sang repo khác. Nếu bạn vẫn mở được issue trên GitHub, báo admin." |
+| `issue_not_found` | "App không còn issue này." (như admin) | "Tải lại trang để xem danh sách mới." (như admin; gồm ca board bị thu hồi, `load` ngoài phạm vi) |
+| `unknown` | "Không tải được nội dung." (như admin) | "Lỗi không rõ. Thử lại; nếu vẫn lỗi, báo admin." (GATE 2 điểm 2) |
+
+### UI-4. Câu theo `reason` của `github_failed` cho member (dùng chung UI-2 và UI-3)
+Mỗi câu nói ngắn lỗi nằm ở đâu (máy chạy app, không phải máy của member) rồi việc member làm được. Lỗi do cấu hình máy chạy app: "Báo admin." Lỗi có thể tự hết: "Thử lại …; nếu vẫn lỗi, báo admin." (cùng giọng 073, `account-ai-key-copy.ts`).
+
+| `reason` | Câu (member) |
+|---|---|
+| `not_authenticated` | "GitHub CLI trên máy chạy app chưa đăng nhập. Báo admin." |
+| `scope_missing` | "Token của GitHub CLI trên máy chạy app thiếu quyền. Báo admin." |
+| `gh_not_found` | "Máy chạy app chưa cài GitHub CLI. Báo admin." |
+| `network` | "Máy chạy app không kết nối được tới máy chủ GitHub. Thử lại sau ít phút; nếu vẫn lỗi, báo admin." |
+| `timeout` | "GitHub phản hồi quá lâu. Thử lại sau ít phút; nếu vẫn lỗi, báo admin." |
+| `process_failed` | "GitHub CLI trên máy chạy app bị lỗi. Thử lại; nếu vẫn lỗi, báo admin." |
+| `bad_output` | "App không đọc được kết quả từ GitHub CLI. Thử lại; nếu vẫn lỗi, báo admin." |
+| còn lại (vắng, lạ) | "Lỗi không rõ. Thử lại; nếu vẫn lỗi, báo admin." |
+
+Mọi câu chứa "báo admin" (ba câu đầu viết hoa "Báo admin."): e2e AC-4 kiểm không phân biệt hoa thường (vd `/báo admin/i`) và kiểm không chứa "gh auth login", "gh ", "pnpm".
+
+### data-testid
+Không testid mới, không thuộc tính mới. Dùng lại: `open-issue-url`, `open-issue-url-input`, `open-issue-url-submit`, `open-issue-url-error` (`data-error-code`, `data-reason`), `translator-no-board`, `backlog-row` (`data-loaded`), `backlog-row-title`, `backlog-row-no-card`, `backlog-load`, `backlog-row-error` (`data-error-code`). Không đổi: `issue-not-loaded` (trang/panel issue chỉ có mốc, không thêm nút), `backlog-add-project`, `project-switch-add`, `issue-relisten`.
+
+### Cần duyệt ở GATE 2
+1. **Ẩn form với member khi danh sách chưa `ok`** (đang tải lần đầu, lỗi tải lần đầu): làm rõ AC-13 `showOpenIssueForm` (AC chỉ nói member: `!noBoard`; hôm nay `noBoard` là `false` khi chưa `ok`, nên làm đúng chữ AC thì form hiện lúc đang tải rồi mất nếu member không có board). Đề xuất: member chỉ thấy form khi danh sách `ok` và có ≥ 1 board; admin không đổi. Không đổi e2e nào (AC-8 "hiện cùng danh sách" vẫn đúng).
+2. **Biến thể member ngoài ba mã D-6 nêu:** `wrong_host` (bỏ "GH_HOST") của mở bằng URL và `unknown` ("báo admin" thay "xem log của app") của cả mở bằng URL và Tải nội dung. D-6 ghi các mã này "dùng câu chung (không nhắc lệnh)"; câu admin không có lệnh nhưng nhắc biến môi trường và log trên máy chạy app mà member không đọc được. Bỏ điểm này thì các mã đó dùng nguyên câu admin.
+3. **Tiêu đề `github_failed` của member khác admin** ("App không lấy được…", "App không tải được…": thêm chủ ngữ "App" để rõ lỗi nằm ở kết nối GitHub của app, theo gợi ý D-6) và **tiêu đề `issue_unavailable` thêm "cho app"**. Admin giữ tiêu đề cũ.
+4. **Từ "lần quét" thay "chu kỳ poll"** trong câu `issue_not_on_board` của member: member đã quen chữ "quét" ở Backlog ("Quét lần cuối lúc…", "chờ lần quét sau").
+5. Ghi chú cho implementer (bước Docs): `apps/app/web/CLAUDE.md` mục "Trang chỉ admin trong tool được cấp (061)" đang ghi "mở bằng URL, Tải nội dung … vẫn chỉ admin": sửa cùng 117 (kế hoạch implement bước 6 chưa liệt kê file này).
+
+Không tự kiểm được: render thật (sáng/tối, màn hẹp) của dòng Backlog member khi bỏ `rowReadonly`; dáng không đổi so với dòng admin nên implementer chụp ảnh tự kiểm là đủ.
 
 ## Ngoài phạm vi
 - Thêm board, dán URL **board** để tự cấp quyền (118, 119); `backlog-add-project`, `project-switch-add`, `/onboarding`, `/projects/new` vẫn chỉ admin.
@@ -249,3 +322,4 @@ Scenario: AC-13 Web thuần (unit)
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 13 AC (8 e2e mới, 1 khoá bằng e2e đã có, 4 unit/integration), Cần UI có (ít; đề xuất không canvas, Câu 9); không ADR mới, thêm "Bổ sung 117" (draft) vào ADR-0053 (đóng "Để mở" bằng helper cục bộ `scopedRoute`); draft UL, `tracking.md`, `identity-access.md`. Cỡ S. Re-lock: 031 dòng 118, 219 (trong mục 9); 031 dòng 223–224 (trong AC-13 nhưng ngoài "chỗ đụng", theo Câu 3); **103 dòng 218 ngoài mục 9 → cần user (Câu 7)**. Rủi ro mới: lộ tồn tại issue/repo trên GHES qua `gh` của admin → mặc định gộp lỗi cho member (Câu 1) |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ) câu 1–6, 8–10 theo mặc định analyst (member: gộp ba ca thành `409 issue_not_on_board`; ẩn ô URL khi chưa có board; dòng chỉ có mốc giống admin, re-lock 031:223–224 coi là trong mục 9 vì thuộc 031 AC-13 epic đã nêu; biến thể copy member; helper cục bộ `scopedRoute`; nội dung member tải là job của app; log `OUT_OF_SCOPE`; design chỉ chốt copy; không trần `gh`). Câu 7 (re-lock 103:218 ngoài mục 9): **chờ user**. Spec approved. |
+| 2 Design | 2026-12-16 | designer: không canvas (Câu 9). Chốt copy biến thể member (`issue_not_on_board`, `github_failed` + 8 câu theo `reason`, `wrong_host`, `unknown` của mở bằng URL; `github_failed`, `issue_unavailable`, `unknown` của Tải nội dung; câu gợi ý dưới ô URL), trạng thái form theo vai trò và state danh sách, dòng Backlog member giống admin. Copy admin giữ nguyên từng chữ. Không testid mới, không token mới. 5 điểm chờ GATE 2 (mục UI "Cần duyệt ở GATE 2"). |
