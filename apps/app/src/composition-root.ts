@@ -42,6 +42,7 @@ import { EnqueueOnContentChanged } from "./tools/translator/contexts/translation
 import { TranslationWorker } from "./tools/translator/contexts/translation/application/translation-worker.ts";
 import type { TranslationEngineSelector } from "./tools/translator/contexts/translation/application/translation-engine-selector.port.ts";
 import type { JobKeyCheck } from "./tools/translator/contexts/translation/application/job-key-check.port.ts";
+import type { AccountNames } from "./tools/translator/shared/ports/account-names.port.ts";
 import type { JobKeySource, TranslationRequester } from "./tools/translator/contexts/translation/domain/translation-job.ts";
 import { API_CONFIGURED_MODEL_PREFIX, apiEngineVersion } from "./tools/translator/contexts/translation/domain/engine-version.ts";
 import { DEFAULT_RETRY_POLICY } from "./tools/translator/contexts/translation/domain/retry-decision.ts";
@@ -271,6 +272,22 @@ interface QueriesWiring {
   pushMetrics: () => { connections: number; requestsPerSecond: number };
   /** Provider AI hiện tại cho `/status` (072): setting `ai.provider`, đọc mỗi request, không gọi mạng. */
   aiProvider: () => "claude-cli" | "anthropic-api";
+  /** (116, D-5) Tên tài khoản của người yêu cầu job cho Hàng đợi (`translatorAccountNamesOf`). */
+  accountNames: AccountNames;
+}
+
+/** (116, D-5) Port `AccountNames` của translator nối tới kho tài khoản của Identity & Access: id không còn thì vắng. */
+export function translatorAccountNamesOf(accounts: Pick<UserAccountRepository, "findById">): AccountNames {
+  return {
+    usernamesOf: (ids) => {
+      const names = new Map<number, string>();
+      for (const id of new Set(ids)) {
+        const account = accounts.findById(id);
+        if (account) names.set(id, account.username);
+      }
+      return names;
+    },
+  };
 }
 
 function buildQueries(w: QueriesWiring): Queries {
@@ -1274,6 +1291,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       queries: buildQueries({
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProjects,
         pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(), pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
+        accountNames: translatorAccountNamesOf(wiredIdentity.accounts),
       }),
       readState,
       queue,
@@ -1431,6 +1449,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
       configuredProjects,
       pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo, pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
+      accountNames: translatorAccountNamesOf(wiredIdentity.accounts),
     }),
     readState,
     queue,

@@ -7,6 +7,8 @@ import type { Translator } from "@app/core-translate";
 import { acquireInstanceLock } from "./shared/infrastructure/instance-lock.ts";
 import { buildDeps, buildFakeTranslationEngines, buildRealTranslator, jobKeyCheckOf, openRealTranslationRuntime, REQUESTER_KEY_UNAVAILABLE_MESSAGE, type Deps } from "./composition-root.ts";
 import { EngineCallLog } from "./tools/translator/test-harness/recording-engine.ts";
+import { SqliteTranslationJobRepository } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
+import { SqliteUserAccountRepository } from "./contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
 import { startup } from "./startup.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
@@ -192,6 +194,21 @@ describe("116 AC-17 nhánh fake: engine theo credential mà job chọn", () => {
     expect(check.check(MEMBER_OWN)).toEqual({ ok: true });
     expect(check.check(MEMBER_NO_KEY)).toEqual({ ok: false, reason: "shared_key_off" });
     expect(asked).toEqual(["7:member-translate", "8:member-translate"]);
+  });
+});
+
+describe("116 AC-19 nhánh fake: Hàng đợi đọc tên người yêu cầu qua AccountNames", () => {
+  it("người yêu cầu là admin mặc định → name fake-user; tài khoản không còn → name null", () => {
+    const deps = buildDeps("fake");
+    const admin = new SqliteUserAccountRepository(deps.harness!.storage).list().find((a) => a.username === "fake-user")!;
+    const jobs = new SqliteTranslationJobRepository(deps.harness!.storage);
+    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: "2026-12-01T03:00:00.000Z", requester: { userId: admin.id, keyRule: "app" } });
+    jobs.requestTranslation({ projectId: "p", issueId: "B", contentIds: ["title:B"], occurredAt: "2026-12-01T03:01:00.000Z", requester: { userId: 999, keyRule: "requester" } });
+    const waiting = deps.queries.queue.get().waiting;
+    expect(waiting.map((r) => [r.issueId, r.requester])).toEqual([
+      ["A", { userId: admin.id, name: "fake-user", keyRule: "app" }],
+      ["B", { userId: 999, name: null, keyRule: "requester" }],
+    ]);
   });
 });
 
