@@ -8,6 +8,7 @@ import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
 import type { ProjectScope } from "../../../shared/project-scope.ts";
 import { resolveViewingProject, viewableProjects } from "../contexts/tracking/domain/viewing-project.ts";
+import { keepRelevant } from "../contexts/tracking/application/relevant-issues.ts";
 
 /** Một dòng của danh sách tối thiểu ở `/` (008). `GET /api/issues` trả `IssueListView`. */
 export interface IssueListRow {
@@ -31,16 +32,22 @@ export const INBOX_LIMIT = 100;
 
 export type InboxState = "open" | "closed" | "all";
 
+/** Tab Inbox (107): `relevant` = Liên quan tới tôi (`keepRelevant`, cùng định nghĩa với chuông, ADR-0050), `all` = Tất cả. */
+export type InboxView = "relevant" | "all";
+
 /** DTO `GET /api/issues` (010, Q-5). */
 export interface IssueListView {
   readonly issues: readonly IssueListRow[];
   readonly total: number;
-  /** Sau lọc project và tìm, trước lọc trạng thái (đóng hiệu lực `Issue.closed`). */
+  /** Sau lọc project, tìm và tab (107), trước lọc trạng thái (đóng hiệu lực `Issue.closed`). */
   readonly counts: { readonly open: number; readonly closed: number };
   readonly projects: readonly ProjectInfo[];
   /** Project đã dùng để lọc (project đang xem hiệu lực, hoặc `seq` được hỏi tường minh); `null`: không có project nào, hoặc `seq` hỏi không thuộc project đang theo dõi. */
   readonly project: ProjectInfo | null;
-  readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null };
+  /** `view` (107): tab hiệu lực; luôn `"all"` khi người xem chưa khớp GitHub login. */
+  readonly filter: { readonly state: InboxState; readonly project: number | null; readonly q: string | null; readonly view: InboxView };
+  /** 107: người xem đã khớp GitHub login (`relevantTo !== null`) → web vẽ thanh tab. */
+  readonly relevantTab: boolean;
   /** `ghUpdatedAt` của dòng đầu tiên bị cắt bởi `INBOX_LIMIT` (dòng thứ 101 sau lọc + tìm + sắp); `null` khi `total ≤ INBOX_LIMIT` (108, ghi chú nhóm ngày cuối thiếu). */
   readonly nextOmittedUpdatedAt: string | null;
 }
@@ -49,16 +56,32 @@ const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * Read model (ADR-0013, ADR-0024): issue đã tải nội dung của một project (project đang xem hiệu lực của người xem, 048; hoặc `project` tường minh), lọc trạng thái (đóng hiệu lực),
- * tìm theo số / title Nhật / title Việt, mới cập nhật trước, trần `INBOX_LIMIT`. Chỉ đọc, trong một `UnitOfWork`.
+ * tìm theo số / title Nhật / title Việt, tab Liên quan tới tôi (107: `keepRelevant` sau tìm, trước `counts` và trần), mới cập nhật trước,
+ * trần `INBOX_LIMIT`. Chỉ đọc, trong một `UnitOfWork`.
  */
 export class IssueListQuery {
   constructor(
     private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork },
   ) {}
 
-  list(input: { viewer: ViewerId; scope: ProjectScope; state?: InboxState; project?: number; q?: string }): IssueListView {
+  /**
+   * `relevantTo` (107, như `UnreadQuery`): login GitHub đã khớp của người xem; `null`/vắng (chưa khớp) → tab hiệu lực luôn `all`, `view` bị
+   * bỏ qua. Đã khớp: tab hiệu lực = `view ?? "relevant"`. Tab `all` không đọc gì thêm (không tập assignee, bản ghi tay, content).
+   */
+  list(input: {
+    viewer: ViewerId;
+    scope: ProjectScope;
+    state?: InboxState;
+    project?: number;
+    q?: string;
+    view?: InboxView;
+    relevantTo?: string | null;
+  }): IssueListView {
     const { tracking, jobs, unitOfWork } = this.deps;
     const state = input.state ?? "open";
+    const relevantTo = input.relevantTo ?? null;
+    const view: InboxView = relevantTo === null ? "all" : (input.view ?? "relevant");
+    const relevantTab = relevantTo !== null;
     const q = input.q?.trim() ? input.q.trim() : null;
     const search = q === null ? null : parseIssueSearch(q);
     return unitOfWork.run((): IssueListView => {
@@ -68,8 +91,8 @@ export class IssueListQuery {
         input.project === undefined
           ? (resolveViewingProject(tracking.getViewingProject(input.viewer), active) ?? undefined)
           : active.find((p) => p.seq === input.project);
-      const filter = { state, project: input.project ?? selected?.seq ?? null, q };
-      if (!selected) return { issues: [], total: 0, counts: { open: 0, closed: 0 }, projects, project: null, filter, nextOmittedUpdatedAt: null };
+      const filter = { state, project: input.project ?? selected?.seq ?? null, q, view };
+      if (!selected) return { issues: [], total: 0, counts: { open: 0, closed: 0 }, projects, project: null, filter, relevantTab, nextOmittedUpdatedAt: null };
 
       const scoped = tracking.listLoadedIssues({ onBoardOfProject: selected.id });
       const titleOf = (ids: readonly string[]): Map<string, Content> =>
@@ -100,6 +123,8 @@ export class IssueListQuery {
           if (found.matched) candidates.push({ issue, byNumber: found.byNumber });
         }
       }
+      // 107: tab Liên quan lọc sau tìm, trước counts / lọc trạng thái / trần (cùng snapshot với chuông).
+      if (view === "relevant") candidates = keepRelevant(tracking, input.viewer, candidates, relevantTo);
 
       const counts = { open: candidates.filter((c) => !c.issue.closed).length, closed: candidates.filter((c) => c.issue.closed).length };
       const filtered = candidates
@@ -136,7 +161,7 @@ export class IssueListQuery {
           matchedByNumber: byNumber,
         };
       });
-      return { issues, total: filtered.length, counts, projects, project: projectInfo(selected), filter, nextOmittedUpdatedAt };
+      return { issues, total: filtered.length, counts, projects, project: projectInfo(selected), filter, relevantTab, nextOmittedUpdatedAt };
     });
   }
 }

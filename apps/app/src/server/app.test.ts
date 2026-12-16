@@ -152,14 +152,15 @@ describe("010 AC-3 GET /api/issues với tham số lọc", () => {
     const res = await app.request("/api/issues");
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(Object.keys(body).sort()).toEqual(["counts", "filter", "issues", "nextOmittedUpdatedAt", "project", "projects", "total"]);
+    expect(Object.keys(body).sort()).toEqual(["counts", "filter", "issues", "nextOmittedUpdatedAt", "project", "projects", "relevantTab", "total"]);
     expect(body.nextOmittedUpdatedAt).toBeNull();
     expect(body).toMatchObject({
       total: 1,
       counts: { open: 1, closed: 0 },
       projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
       project: { seq: 1, title: "Fake Project" },
-      filter: { state: "open", project: 1, q: null },
+      filter: { state: "open", project: 1, q: null, view: "all" },
+      relevantTab: false,
     });
     expect(body.issues.map((r: { id: string }) => r.id)).toEqual(["I_A"]);
   });
@@ -167,7 +168,7 @@ describe("010 AC-3 GET /api/issues với tham số lọc", () => {
   it("state=all&project=2&q=%23%2012 → filter echo, q cắt khoảng trắng", async () => {
     await post("/reset");
     const body = await (await app.request("/api/issues?state=all&project=2&q=%23%2012")).json();
-    expect(body.filter).toEqual({ state: "all", project: 2, q: "# 12" });
+    expect(body.filter).toEqual({ state: "all", project: 2, q: "# 12", view: "all" });
     expect(body).toMatchObject({ project: null, issues: [], total: 0 });
     expect((await (await app.request("/api/issues?q=%20%2012%20")).json()).filter.q).toBe("12");
   });

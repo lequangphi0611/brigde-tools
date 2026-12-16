@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { contentHash, type Content } from "../contexts/tracking/domain/content.ts";
+import { contentHash, mentionsOf, type Content } from "../contexts/tracking/domain/content.ts";
 import { SqliteTrackingRepository } from "../contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
 import { SqliteTranslationJobRepository } from "../contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { openAppStorage } from "../../../shared/infrastructure/sqlite/app-storage.ts";
@@ -28,11 +28,11 @@ const addProject = (id: string, number: number, title: string | null = null) => 
   tracking.ensureProject({ id, owner: "fake", ownerType: "org", number });
   if (title) tracking.setProjectTitle(id, title);
 };
-const addIssue = (id: string, o: { loaded?: boolean; updatedAt?: string; closed?: boolean; repo?: string; number?: number; origin?: string } = {}) => {
+const addIssue = (id: string, o: { loaded?: boolean; updatedAt?: string; closed?: boolean; repo?: string; number?: number; origin?: string; assignees?: string[] } = {}) => {
   const loaded = o.loaded ?? true;
   tracking.saveIssue({
     id, projectId: o.origin ?? P1, ghUpdatedAt: o.updatedAt ?? T, closed: o.closed ?? false, contentsLoaded: loaded,
-    repo: loaded ? (o.repo ?? "acme/web") : null, number: loaded ? (o.number ?? 12) : null, url: loaded ? `https://h/${id}` : null, assignees: loaded ? [] : null,
+    repo: loaded ? (o.repo ?? "acme/web") : null, number: loaded ? (o.number ?? 12) : null, url: loaded ? `https://h/${id}` : null, assignees: loaded ? (o.assignees ?? []) : null,
   });
 };
 const onBoard = (project: string, issue: string, on = true) => tracking.saveProjectIssue({ projectId: project, issueId: issue, closed: false, onBoard: on });
@@ -79,7 +79,8 @@ describe("010 AC-2 IssueListQuery.list", () => {
     expect(v.counts).toEqual({ open: 2, closed: 1 });
     expect(v.total).toBe(2);
     expect(v.project?.seq).toBe(1);
-    expect(v.filter).toEqual({ state: "open", project: 1, q: null });
+    expect(v.filter).toEqual({ state: "open", project: 1, q: null, view: "all" });
+    expect(v.relevantTab).toBe(false);
     expect(v.projects.map((p) => p.seq)).toEqual([1, 2]);
     expect(v.issues[0]).toMatchObject({ id: "A", repo: "acme/web", number: 12, titleSource: "ログイン画面が崩れる", titleTranslation: { text: "Màn hình đăng nhập bị vỡ", stale: false } });
     expect(query.list({ viewer: V, scope: { kind: "all" } })).toEqual(v);
@@ -147,7 +148,7 @@ describe("010 AC-2 IssueListQuery.list", () => {
     const v = query.list({ viewer: V, scope: { kind: "all" }, q: "閉じた", state: "open" });
     expect(v.issues).toEqual([]);
     expect(v.counts).toEqual({ open: 0, closed: 1 });
-    expect(v.filter).toEqual({ state: "open", project: 1, q: "閉じた" });
+    expect(v.filter).toEqual({ state: "open", project: 1, q: "閉じた", view: "all" });
   });
 
   it("trần 100: tìm chạy trước khi cắt", () => {
@@ -255,5 +256,135 @@ describe("031 AC-2 Inbox lọc theo phạm vi", () => {
     expect(a.issues.find((r) => r.id === "IA")?.unread).toBe(true);
     const e = query.list({ viewer: V, scope: only() });
     expect(e).toMatchObject({ project: null, projects: [], issues: [], counts: { open: 0, closed: 0 } });
+  });
+});
+
+describe("107 Inbox tab Liên quan tới tôi / Tất cả", () => {
+  const ME = "fake-user";
+  const OTHER_VIEWER = "user:2";
+  const T1 = "2026-12-01T01:00:00.000Z";
+  const T2 = "2026-12-01T02:00:00.000Z";
+  const at = (min: number) => new Date(Date.parse("2026-11-30T00:00:00Z") + min * 60_000).toISOString();
+  const comment = (issueId: string, author: string | null, text: string, when: string): Content => ({
+    id: `comment:${issueId}`, kind: "comment", ghId: issueId, author, text, hash: contentHash(text), ghCreatedAt: when, ghUpdatedAt: when, mentions: mentionsOf("comment", text),
+  });
+  const add = (id: string, n: number, min: number, o: { closed?: boolean; assignees?: string[]; origin?: string; contents?: Content[] } = {}) => {
+    addIssue(id, { number: n, updatedAt: at(min), closed: o.closed ?? false, assignees: o.assignees ?? [], origin: o.origin ?? P1 });
+    tracking.upsertContents(id, [title(id, `課題${id}`), ...(o.contents ?? [])]);
+    onBoard(o.origin ?? P1, id);
+  };
+  /** Dữ liệu AC-1: X1..X5 liên quan (mở), X6, X7 không, X8 liên quan (đóng), Y1 ở project khác. */
+  function seedRelevance() {
+    addProject(P1, 1, "Board 1");
+    addProject(P2, 2);
+    add("X1", 12, 90);
+    tracking.saveAssigneeSet("X1", { logins: ["Fake-User"], total: 1 }, T);
+    add("X2", 13, 80, { assignees: [ME] });
+    add("X3", 14, 70, { contents: [comment("X3", "dong-nghiep", "@fake-user 確認お願いします", T1)] });
+    add("X4", 15, 60, { contents: [comment("X4", "FAKE-USER", "対応します。", T1)] });
+    add("X5", 16, 50);
+    tracking.saveManualInterest(V, "X5", { state: "on", at: T });
+    add("X6", 17, 40, { contents: [comment("X6", "tanaka", "@fake-user 見てください", T1)] });
+    tracking.saveManualInterest(V, "X6", { state: "off", at: T2 });
+    add("X7", 18, 30);
+    tracking.saveManualInterest(OTHER_VIEWER, "X7", { state: "on", at: T });
+    add("X8", 19, 20, { closed: true, assignees: [ME] });
+    add("Y1", 20, 95, { origin: P2, assignees: [ME] });
+  }
+  const ALL_SCOPE = { kind: "all" } as const;
+  /** Repository bọc spy: ghi tên hàm và đối số. */
+  function spied() {
+    const calls: { name: string; args: unknown[] }[] = [];
+    const spy = new Proxy(tracking, {
+      get(target, prop, recv) {
+        const v = Reflect.get(target, prop, recv);
+        if (typeof v !== "function") return v;
+        return (...args: unknown[]) => {
+          calls.push({ name: String(prop), args });
+          return v.apply(target, args);
+        };
+      },
+    });
+    return { calls, query: new IssueListQuery({ tracking: spy, jobs, unitOfWork: new SqliteUnitOfWork(db) }) };
+  }
+  const RELEVANCE_READS = ["getAssigneeSets", "getManualInterests", "listRelevanceContents"];
+
+  it("AC-1 tab mặc định khi đã khớp là relevant: X1..X5 mở theo ghUpdatedAt giảm dần; counts, total; Đóng/Tất cả", () => {
+    seedRelevance();
+    const v = query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME });
+    expect(v.filter.view).toBe("relevant");
+    expect(v.relevantTab).toBe(true);
+    expect(ids(v)).toEqual(["X1", "X2", "X3", "X4", "X5"]);
+    expect(v.counts).toEqual({ open: 5, closed: 1 });
+    expect(v.total).toBe(5);
+    expect(ids(query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, state: "closed" }))).toEqual(["X8"]);
+    expect(ids(query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, state: "all" }))).toEqual(["X1", "X2", "X3", "X4", "X5", "X8"]);
+    expect(query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, view: "relevant" })).toEqual(v);
+  });
+
+  it("AC-1 bản ghi on của người xem khác không làm X7 liên quan; login so không phân biệt hoa thường", () => {
+    seedRelevance();
+    expect(ids(query.list({ viewer: OTHER_VIEWER, scope: ALL_SCOPE, relevantTo: ME }))).toEqual(["X1", "X2", "X3", "X4", "X6", "X7"]);
+    expect(ids(query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: "FAKE-USER" }))).toEqual(["X1", "X2", "X3", "X4", "X5"]);
+  });
+
+  it("AC-1 tìm \"12\": chỉ dòng liên quan khớp số có matchedByNumber true", () => {
+    seedRelevance();
+    add("N12", 12, 100); // không liên quan, cùng số #12 với X1
+    const flags = (q: string) => query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, q }).issues.map((r) => [r.id, r.matchedByNumber]);
+    expect(flags("12")).toEqual([["X1", true]]);
+    expect(query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, view: "all", q: "12" }).issues.map((r) => [r.id, r.matchedByNumber])).toEqual([
+      ["N12", true],
+      ["X1", true],
+    ]);
+  });
+
+  it("AC-1 trần: 103 liên quan + 5 không liên quan mới hơn → 100 dòng liên quan, total 103, nextOmittedUpdatedAt của dòng liên quan thứ 101", () => {
+    addProject(P1, 1);
+    for (let n = 1; n <= 103; n++) add(`R${String(n).padStart(3, "0")}`, n, n, { assignees: [ME] });
+    for (let n = 1; n <= 5; n++) add(`U${n}`, 500 + n, 1000 + n);
+    const v = query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME });
+    expect(v.issues).toHaveLength(100);
+    expect(v.issues.every((r) => r.id.startsWith("R"))).toBe(true);
+    expect(v.total).toBe(103);
+    // Mới trước: R103..R004 = 100 dòng, dòng 101 là R003.
+    expect(v.nextOmittedUpdatedAt).toBe(at(3));
+    const all = query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, view: "all" });
+    expect(all.total).toBe(108);
+    expect(ids(all).slice(0, 5)).toEqual(["U5", "U4", "U3", "U2", "U1"]);
+  });
+
+  it("AC-1 không có project: filter.view và relevantTab vẫn có", () => {
+    expect(query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME })).toMatchObject({ project: null, issues: [], filter: { view: "relevant" }, relevantTab: true });
+    expect(query.list({ viewer: V, scope: ALL_SCOPE, relevantTo: null })).toMatchObject({ project: null, issues: [], filter: { view: "all" }, relevantTab: false });
+  });
+
+  it("AC-2 tab all (đã khớp) và người chưa khớp: kết quả như trước 107, không đọc tập assignee / bản ghi tay / content liên quan", () => {
+    seedRelevance();
+    for (const input of [{}, { q: "12" }, { state: "all" as const }, { state: "closed" as const, q: "課題" }]) {
+      const before = query.list({ viewer: V, scope: ALL_SCOPE, ...input });
+      expect(before.filter.view).toBe("all");
+      expect(before.relevantTab).toBe(false);
+      const { calls, query: q } = spied();
+      const all = q.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, view: "all", ...input });
+      expect(all).toEqual({ ...before, relevantTab: true });
+      for (const view of [undefined, "relevant" as const, "all" as const]) {
+        const unmatched = q.list({ viewer: V, scope: ALL_SCOPE, relevantTo: null, ...(view ? { view } : {}), ...input });
+        expect(unmatched).toEqual(before);
+      }
+      expect(calls.map((c) => c.name).filter((n) => RELEVANCE_READS.includes(n))).toEqual([]);
+    }
+  });
+
+  it("AC-2 tab relevant: listRelevanceContents không nhận X1, X2 (đang assign), X5 (bản ghi on); không đọc cột text", () => {
+    seedRelevance();
+    const { calls, query: q } = spied();
+    q.list({ viewer: V, scope: ALL_SCOPE, relevantTo: ME, state: "all" });
+    const contentReads = calls.filter((c) => c.name === "listRelevanceContents");
+    expect(contentReads.length).toBeGreaterThan(0);
+    const asked = contentReads.flatMap((c) => c.args[0] as string[]);
+    for (const id of ["X1", "X2", "X5", "X8"]) expect(asked).not.toContain(id);
+    expect(asked).toEqual(expect.arrayContaining(["X3", "X4", "X6", "X7"]));
+    expect(calls.map((c) => c.name)).not.toContain("listContents");
   });
 });
