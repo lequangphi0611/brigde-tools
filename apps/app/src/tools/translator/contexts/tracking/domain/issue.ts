@@ -10,6 +10,15 @@ export function trackedProjectId(ref: ProjectKey): string {
 /** Nguồn của hàng project (013a): `config` do đồng bộ cấu hình quản lý; `app` dành cho wizard 013b. */
 export type ProjectSource = "config" | "app";
 
+/**
+ * "Thêm bởi" (118, ADR-0055 QĐ 3): người thêm project từ UI (admin hoặc member, `userId` của Identity, mờ với Tracking) và lúc thêm
+ * (ISO UTC từ `Clock`). Theo dõi lại ghi đè.
+ */
+export interface AddedBy {
+  readonly userId: number;
+  readonly at: string;
+}
+
 /** Project (013a): `CloseRule`, số hiệu `seq`, nguồn, trạng thái theo dõi và trạng thái chạy. */
 export interface TrackedProject extends CloseRule {
   readonly id: string;
