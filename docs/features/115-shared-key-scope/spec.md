@@ -201,7 +201,42 @@ Scenario: AC-10 Adapter của worklog truyền tính năng; lý do mới đi qua
 - ADR: **Bổ sung 115 (Proposed) ở ADR-0052** (phạm vi theo tính năng là phần "Để mở" của ADR A; không viết ADR mới).
 
 ## UI (nếu có)
-(Chờ bước design.)
+Canvas: https://claude.ai/artifact/8nwkXG9WvrBzXX2LhcPocf (artboard Main, ScopeStates, ScopeNarrowDark, WorklogNotice, KeyAIExcluded).
+
+### UI-1. Cài đặt AI: khối "Phạm vi key chung" (`ai-shared-scope-block`)
+- Vị trí: sau khối Key của app, trước Kiểm thử kết nối. Thứ tự đã khoá ở e2e 071 giữ nguyên; `ai-key-shared-note` vẫn trước `ai-key-delete-blocked`.
+- Thẻ có viền như `AiSettingsBlock`: `h2`, hai câu dẫn (`muted t-meta`), `fieldset` (`legend` sr-only, `aria-describedby` trỏ hai câu dẫn và câu lỗi). Mỗi tính năng một hàng `label` dáng lựa chọn của `ProviderBlock`; hàng bật viền `--ai`, nền `--ai-soft`.
+- Công tắc: `<input type="checkbox" role="switch">` rộng 36px; rãnh tắt `--surface-2` viền `--border-strong`, rãnh bật `--ai`, núm `--on-ai`. Primitive để trong feature `admin/ai-settings` (một nơi dùng).
+  - `data-testid="ai-shared-scope-<mã>"`; `data-shared="on|off"` = giá trị **server đã lưu**; `checked` = giá trị đang hiện (khi đang lưu đã là giá trị mới). E2e chờ `data-shared` để biết đã lưu xong.
+  - Bên phải mỗi hàng nhãn chữ `aria-hidden`: "Dùng key chung" (tone ok) / "Không dùng key chung" (neutral). Hàng có `data-on="true|false"` theo `checked` (chỉ để tạo kiểu).
+- Lưu ngay khi đổi (như radio provider 071). Đang lưu: input `disabled`, `fieldset aria-busy="true"`, dòng `role="status"`. Lỗi: công tắc về giá trị cũ, câu lỗi `role="alert"` `ai-shared-scope-error` (có `data-error` = `failed`|`unknown_feature`, `data-feature`) giữ tới lần đổi kế tiếp.
+- Query riêng: đang tải `ai-shared-scope-loading`, lỗi tải Notice error `ai-shared-scope-load-error` với nút `ai-shared-scope-retry`; chỉ trong khối này, các khối khác vẫn hiện. Không có state rỗng (danh mục là hằng, luôn có mục).
+- Key app chưa dùng được (chưa lưu hoặc cần nhập lại): dòng `ai-shared-scope-no-app-key` (chữ `--status-warning`).
+- Copy:
+  - Tiêu đề: "Phạm vi key chung"
+  - Câu dẫn 1: "Chọn tính năng AI nào được dùng key chung của app cho người dùng chưa lưu key AI riêng. Đổi là lưu ngay, áp cho lần gọi AI kế tiếp."
+  - Câu dẫn 2: "Tắt một tính năng thì người dùng chưa có key riêng (kể cả admin) không dùng được tính năng đó bằng key chung và được hướng dẫn tới trang Key AI. Người đã có key riêng không bị ảnh hưởng. Job dịch issue của app không thuộc phạm vi này."
+  - Nhãn `worklog`: "Worklog Assistant"; mô tả: "Soạn log bằng chat, câu hỏi của AI, học từ lần sửa, Cải thiện instruction." Mã chưa có nhãn ở web: tên là chính mã (mono), không mô tả.
+  - Nhãn trạng thái: "Dùng key chung" / "Không dùng key chung"
+  - Đang lưu: "Đang lưu phạm vi key chung…"
+  - Lỗi lưu (mạng, `invalid_input`, khác): "Không lưu được thay đổi cho {nhãn}, hãy thử lại."
+  - Lỗi lưu `unknown_feature`: "App không còn tính năng {nhãn} trong danh mục. Tải lại trang."
+  - Đang tải: "Đang tải phạm vi key chung…"
+  - Lỗi tải: tiêu đề "Không tải được phạm vi key chung", thân "Các khối khác của trang vẫn dùng được. Kiểm tra app còn chạy rồi thử lại.", nút "Thử lại"
+  - Key app chưa dùng được: "Key của app chưa dùng được (chưa lưu hoặc cần nhập lại) nên hiện chưa ai dùng key chung. Phạm vi đã chọn vẫn được giữ."
+
+### UI-2. Notice `shared_key_off` (chat worklog, Cải thiện instruction)
+- Notice `warning`, `role="note"`, link tới `/account/ai-key` (chuỗi `aiKeyLink`/`keyLink` sẵn có "Mở trang Key AI").
+- Chat: `worklog-chat-ai-notice` `data-reason="shared_key_off"`, link `worklog-chat-ai-key-link`; ô chat vô hiệu nhưng giữ chữ đã gõ. Cải thiện instruction: `worklog-rules-review-ai-notice` `data-reason="shared_key_off"`, link `worklog-rules-review-ai-key-link` (câu `dirtyWarning` sẵn có hiện khi form chưa lưu). `aiNoticeView` tính `keyLink = true`; thêm `shared_key_off` vào `REVIEW_NOTICE_REASONS` và kiểu lý do của chat.
+- Copy:
+  - Tiêu đề (cả hai): "Key chung không dùng cho Worklog Assistant"
+  - Thân chat: "Admin đã tắt key chung của app cho Worklog Assistant, và bạn chưa lưu key AI riêng. Lưu key ở trang Key AI để bắt đầu, hoặc báo admin."
+  - Thân Cải thiện instruction: "Admin đã tắt key chung của app cho Worklog Assistant, và bạn chưa lưu key AI riêng. Lưu key ở trang Key AI rồi thử lại, hoặc báo admin."
+
+### UI-3. Trang Key AI: tính năng không dùng key chung
+- `<p data-testid="account-ai-key-in-use-excluded">` là đoạn thứ hai bên trong Notice `account-ai-key-in-use` (giữ `role="status"`, `data-source="app"`). Chỉ hiện khi `source = "app"` và có `excludedFeatures`; không có thì phần tử đúng như 114.
+- Copy: một tính năng "Key chung không dùng cho Worklog Assistant: admin đã tắt. Muốn dùng tính năng này, lưu key riêng bên dưới."; nhiều tính năng (nhãn nối ", "): "Key chung không dùng cho {A}, {B}: admin đã tắt. Muốn dùng các tính năng này, lưu key riêng bên dưới."
+- Bảng nhãn theo mã (`worklog` → "Worklog Assistant"; 116 thêm `member-translate`) ở `app/ai-connection/`, dùng chung UI-1 và UI-3; mã lạ hiện chính mã.
 
 ## Ngoài phạm vi
 - Phạm vi theo người hoặc nhóm người; trần chi phí/số lần gọi; app đếm chi phí (chỉ budget LiteLLM, epic QĐ 1).
@@ -239,3 +274,4 @@ Scenario: AC-10 Adapter của worklog truyền tính năng; lý do mới đi qua
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 10 AC (6 e2e, 1 integration HTTP, 3 unit), Cần UI có; Bổ sung 115 (Proposed) ở ADR-0052; cập nhật draft `ai-secrets.md`, UL, context map; **không re-lock** e2e nào (115 không có trong epic mục 9, và mặc định "mọi tính năng" giữ nguyên kết quả đã khoá) |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ, campaign member-self-serve): chốt 10 câu hỏi theo mặc định analyst (danh mục khai ở `server/`, worklog một tính năng; lưu danh sách tắt, mỗi tính năng một khoá; lưu ngay; lý do mới `shared_key_off`; `excludedFeatures` chỉ khi đang dùng key app; route riêng `shared-key-scope`; không lọc theo tool được cấp; áp cả admin chưa có key riêng; key riêng cần nhập lại thắng phạm vi; tắt được khi app chưa có key). Không re-lock e2e. Spec approved. |
+| 2 Design + GATE 2 | 2026-12-16 | designer: canvas https://claude.ai/artifact/8nwkXG9WvrBzXX2LhcPocf. Orchestrator tự duyệt (uỷ quyền): nhận 3 phần thêm ngoài AC (dòng `ai-shared-scope-no-app-key`; nhãn chữ trạng thái `aria-hidden`; câu lỗi `unknown_feature` + lỗi tải có Thử lại); ghi rõ `data-shared` là giá trị đã lưu, `checked` là giá trị đang hiện (e2e chờ `data-shared`). Chưa có ai xem hình render (độ tương phản công tắc theme tối). |
