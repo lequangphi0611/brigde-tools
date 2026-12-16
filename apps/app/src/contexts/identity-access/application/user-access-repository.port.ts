@@ -13,6 +13,11 @@ export interface UserAccessRepository {
    * của bên phát event.
    */
   addProjectGrant(userId: UserId, tool: string, projectId: string): AddProjectGrantResult;
+  /**
+   * (120a, ADR-0056 QĐ 2) Xoá mọi hàng quyền project `projectId` của tool `tool` (mọi tài khoản, mọi vai trò); quyền tool giữ nguyên.
+   * Trả số hàng đã xoá. Gọi trong transaction của bên phát event `ProjectRemoved`.
+   */
+  removeProjectGrants(tool: string, projectId: string): number;
 }
 
 export type AddProjectGrantResult = "added" | "exists" | "no_tool";

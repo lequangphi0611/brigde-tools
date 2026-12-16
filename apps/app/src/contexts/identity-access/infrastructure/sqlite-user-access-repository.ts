@@ -34,4 +34,9 @@ export class SqliteUserAccessRepository implements UserAccessRepository {
     const { changes } = raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").run(userId, tool, projectId);
     return Number(changes) > 0 ? "added" : "exists";
   }
+
+  removeProjectGrants(tool: string, projectId: string): number {
+    const { changes } = this.db.raw.prepare("DELETE FROM user_project_grant WHERE tool = ? AND project_id = ?").run(tool, projectId);
+    return Number(changes);
+  }
 }

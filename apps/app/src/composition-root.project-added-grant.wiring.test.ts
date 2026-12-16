@@ -79,6 +79,7 @@ describe("118 AC-11 wireProjectAddedGrant", () => {
         access.addProjectGrant(u, tool, p);
         throw new Error("boom");
       },
+      removeProjectGrants: (tool, p) => access.removeProjectGrants(tool, p),
     };
     expect(() => build(throwing).run(input(6), member(ids.m7))).toThrow("boom");
     expect(tracking.getProject("org:fake/6")).toBeUndefined();
