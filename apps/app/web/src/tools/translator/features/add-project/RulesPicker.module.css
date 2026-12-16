@@ -1,0 +1,11 @@
+/* Phần chọn field/cột (120b UI-4), tách từ `RulesStep.module.css`: dùng chung bước "Cột đã đóng" của wizard và hộp sửa quy tắc đóng. */
+.group { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+.group legend { padding: 0 var(--space-2); color: var(--ink-muted); }
+.group p { margin: 0; }
+.choice { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); cursor: pointer; }
+.choice:has(input:disabled) { cursor: default; }
+.options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--space-4); }
+
+@media (min-width: 900px) {
+  .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
