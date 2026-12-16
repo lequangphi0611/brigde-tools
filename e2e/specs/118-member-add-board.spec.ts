@@ -75,7 +75,7 @@ const ADD_FAILED_TITLE = "Không thêm được project.";
 const ADD_OWNER_NOT_ALLOWED_HINT =
   "Owner của board không còn trong danh sách admin cho phép (danh sách vừa đổi sau lúc kiểm). Nhờ admin thêm lại owner nếu cần.";
 /** UI-7: trang `/admin/projects`. */
-const ADMIN_PROJECTS_LEAD = "Board Projects v2 mà Issue Translator theo dõi. Hiện trang này chỉ có cài đặt cho phép member tự thêm board.";
+const ADMIN_PROJECTS_LEAD = "Board Projects v2 mà Issue Translator theo dõi: ai đã thêm từng board, gỡ board không cần nữa và cài đặt cho phép member tự thêm board.";
 const OWNERS_HEADING = "Owner member được thêm board";
 const OWNERS_RISK_TITLE = "Member thêm được mọi board của owner trong danh sách";
 const OWNERS_EMPTY = "Danh sách đang trống: member chưa tự thêm được board nào, chỉ admin thêm board.";
