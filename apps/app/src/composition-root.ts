@@ -1301,8 +1301,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
-      openIssueByUrl: (url) => openIssueUseCase.open(url, { kind: "all" }),
-      loadIssue: (issueId) => openIssueUseCase.load(issueId, { kind: "all" }),
+      openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
+      loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
       harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } } },
     };
   }
@@ -1485,10 +1485,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       if (result.kind === "queued" && result.count > 0) translationWorker.nudge();
       return result;
     },
-    openIssueByUrl: async (url) => {
+    openIssueByUrl: async (url, scope) => {
       let result: OpenIssueResult;
       try {
-        result = await openIssueUseCase.open(url, { kind: "all" }); // đã commit
+        result = await openIssueUseCase.open(url, scope); // đã commit
       } catch (e) {
         log("[open-issue] FAIL reason=internal");
         throw e;
@@ -1497,10 +1497,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       if (result.kind === "opened" && result.events > 0) translationWorker.nudge();
       return result;
     },
-    loadIssue: async (issueId) => {
+    loadIssue: async (issueId, scope) => {
       let result: LoadIssueResult;
       try {
-        result = await openIssueUseCase.load(issueId, { kind: "all" }); // đã commit
+        result = await openIssueUseCase.load(issueId, scope); // đã commit
       } catch (e) {
         log("[load-issue] FAIL reason=internal");
         throw e;

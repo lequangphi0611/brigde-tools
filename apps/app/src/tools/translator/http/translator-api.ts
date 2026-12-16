@@ -53,10 +53,16 @@ export interface TranslatorApiDeps {
    * project + người bấm (luật key cố định lúc bấm).
    */
   translateNow: (issueId: string, options: TranslateNowOptions) => TranslateNowResult;
-  /** Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
-  openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
-  /** Tải nội dung issue theo node id từ backlog (023, ADR-0022): như `openIssueByUrl`, in một dòng `[load-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
-  loadIssue: (issueId: string) => Promise<LoadIssueResult>;
+  /**
+   * Mở issue bằng URL (011, ADR-0018): lấy chi tiết từ GitHub, ghi, in một dòng `[open-issue]`; nhánh thật nudge worker khi có `ContentChanged`.
+   * (117) Nhận phạm vi project của người gọi: ngoài phạm vi → `out_of_scope`, không ghi.
+   */
+  openIssueByUrl: (url: string, scope: ProjectScope) => Promise<OpenIssueResult>;
+  /**
+   * Tải nội dung issue theo node id từ backlog (023, ADR-0022): như `openIssueByUrl`, in một dòng `[load-issue]`; nhánh thật nudge worker khi có
+   * `ContentChanged`. (117) Nhận phạm vi: ngoài phạm vi → `out_of_scope`, không gọi GitHub.
+   */
+  loadIssue: (issueId: string, scope: ProjectScope) => Promise<LoadIssueResult>;
   /**
    * Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. 106: Quan tâm / Bỏ quan tâm (bản ghi tay theo
    * người xem, không event). 111: Ghim / Bỏ ghim ở Inbox (theo người xem, không event).
@@ -270,7 +276,7 @@ export function registerTranslatorApi(
   api.route("POST", "/api/issues/open-by-url", { tool: "translator", access: "write" }, async (c) => {
     const body = openByUrlBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = await deps.openIssueByUrl(body.data.url);
+    const result = await deps.openIssueByUrl(body.data.url, projectScopeOf(c));
     switch (result.kind) {
       case "opened":
         return c.json({ issueId: result.issueId });
@@ -287,7 +293,7 @@ export function registerTranslatorApi(
   });
   // Tải nội dung issue chỉ có mốc từ backlog (023, ADR-0022): theo node id.
   api.route("POST", "/api/issues/:id/load", { tool: "translator", access: "write" }, async (c) => {
-    const result = await deps.loadIssue(c.req.param("id") ?? "");
+    const result = await deps.loadIssue(c.req.param("id") ?? "", projectScopeOf(c));
     switch (result.kind) {
       case "opened":
         return c.json({ issueId: result.issueId });

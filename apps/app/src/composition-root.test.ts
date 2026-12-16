@@ -22,6 +22,7 @@ import { RecordingNotifier } from "./tools/translator/test-harness/fakes.ts";
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 
 /** (116) Dịch ngay của admin: phạm vi all, luật key `app`. */
+const ALL_SCOPE = { kind: "all" } as const;
 const ADMIN_TRANSLATE = { scope: { kind: "all" }, requester: { userId: 1, keyRule: "app" } } as const;
 
 let dir: string;
@@ -543,14 +544,15 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.setFixture({ ...base, items: [{ ...first, issue: { ...first.issue, updatedAt: "2026-11-05T00:00:00Z", comments: [{ nodeId: "C_new", author: "u", body: "BODY-SECRET", createdAt: "2026-11-04T00:00:00Z", updatedAt: "2026-11-04T00:00:00Z" }] } }, ...base.items.slice(1)] });
     nudge.mockClear();
     a.lines.length = 0;
-    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1")).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1", ALL_SCOPE)).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
     expect(nudge).toHaveBeenCalledTimes(1);
     expect(a.lines).toEqual(["[open-issue] OK events=1"]);
-    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/2")).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
-    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/99")).toEqual({ kind: "issue_not_found" });
-    expect(await a.deps.openIssueByUrl("https://github.com/o/r/issues/1")).toEqual({ kind: "invalid_url", reason: "wrong_host" });
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/2", ALL_SCOPE)).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/99", ALL_SCOPE)).toEqual({ kind: "issue_not_found" });
+    expect(await a.deps.openIssueByUrl("https://github.com/o/r/issues/1", ALL_SCOPE)).toEqual({ kind: "invalid_url", reason: "wrong_host" });
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/2", { kind: "only", projectIds: new Set(["org:khac/9"]) })).toEqual({ kind: "out_of_scope" }); // 117
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(a.lines).toEqual(["[open-issue] OK events=1", "[open-issue] OK events=0", "[open-issue] NOT_FOUND", "[open-issue] INVALID reason=wrong_host"]);
+    expect(a.lines).toEqual(["[open-issue] OK events=1", "[open-issue] OK events=0", "[open-issue] NOT_FOUND", "[open-issue] INVALID reason=wrong_host", "[open-issue] OUT_OF_SCOPE"]);
     expect(a.lines.join("\n")).not.toMatch(/ghes|o\/r|I_1|SECRET/);
     a.deps.storage.close();
   });
@@ -566,16 +568,17 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.setFixture({ ...base, items: [{ ...first, issue: { ...first.issue, updatedAt: "2026-11-05T00:00:00Z", comments: [{ nodeId: "C_new", author: "u", body: "BODY-SECRET", createdAt: "2026-11-04T00:00:00Z", updatedAt: "2026-11-04T00:00:00Z" }] } }, ...base.items.slice(1)] });
     nudge.mockClear();
     a.lines.length = 0;
-    expect(await a.deps.loadIssue("I_1")).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
+    expect(await a.deps.loadIssue("I_1", ALL_SCOPE)).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(await a.deps.loadIssue("I_2")).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
-    expect(await a.deps.loadIssue("khong-co")).toEqual({ kind: "issue_not_found" });
+    expect(await a.deps.loadIssue("I_2", ALL_SCOPE)).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
+    expect(await a.deps.loadIssue("khong-co", ALL_SCOPE)).toEqual({ kind: "issue_not_found" });
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(a.lines).toEqual(["[load-issue] OK events=1", "[load-issue] OK events=0", "[load-issue] NOT_FOUND"]);
+    expect(await a.deps.loadIssue("I_2", { kind: "only", projectIds: new Set(["org:khac/9"]) })).toEqual({ kind: "out_of_scope" }); // 117
+    expect(a.lines).toEqual(["[load-issue] OK events=1", "[load-issue] OK events=0", "[load-issue] NOT_FOUND", "[load-issue] OUT_OF_SCOPE"]);
     expect(a.lines.join("\n")).not.toMatch(/ghes|o\/r|I_1|SECRET/);
     a.deps.storage.raw.exec("PRAGMA foreign_keys = OFF; DROP TABLE issue");
     a.lines.length = 0;
-    await expect(a.deps.loadIssue("I_1")).rejects.toThrow();
+    await expect(a.deps.loadIssue("I_1", ALL_SCOPE)).rejects.toThrow();
     expect(a.lines).toEqual(["[load-issue] FAIL reason=internal"]);
   });
 
@@ -586,7 +589,7 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.deps.scheduler!.stop();
     a.deps.storage.raw.exec("PRAGMA foreign_keys = OFF; DROP TABLE issue"); // lỗi lưu trữ, không phải GitHubFailure
     a.lines.length = 0;
-    await expect(a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1")).rejects.toThrow();
+    await expect(a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1", ALL_SCOPE)).rejects.toThrow();
     expect(a.lines).toEqual(["[open-issue] FAIL reason=internal"]);
   });
 
