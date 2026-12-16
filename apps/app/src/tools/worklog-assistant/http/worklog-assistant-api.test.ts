@@ -1587,6 +1587,7 @@ describe("098 D-6 POST /rules/instruction-review (AC-10): không trạng thái, 
     ["key_needs_reentry", 409, "ai_unavailable"],
     ["base_url_not_set", 409, "ai_unavailable"],
     ["base_url_needs_reentry", 409, "ai_unavailable"],
+    ["shared_key_off", 409, "ai_unavailable"],
     ["key_rejected", 502, "ai_failed"],
     ["access_denied", 502, "ai_failed"],
     ["timeout", 502, "ai_failed"],
@@ -1778,6 +1779,11 @@ describe("095 D-11 /chat, /drafts (AC-11, AC-13)", () => {
     expect(draftAi.calls).toBe(0);
     draftAi.status = "base_url_not_set";
     expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([409, { error: "ai_unavailable", reason: "base_url_not_set" }]);
+    expect(draftAi.calls).toBe(0);
+    // (115) Tính năng ngoài phạm vi key chung: 409 như lý do key; GET /chat trả ai = "shared_key_off".
+    draftAi.status = "shared_key_off";
+    expect(await reply(await call("POST", "/chat/messages", { text: "x", boardDate: d }))).toEqual([409, { error: "ai_unavailable", reason: "shared_key_off" }]);
+    expect(await reply(await call("GET", "/chat"))).toMatchObject([200, { ai: "shared_key_off" }]);
     expect(draftAi.calls).toBe(0);
     draftAi.status = "ready";
     draftAi.steps.push({ ok: false, reason: "key_rejected" }, { ok: true, keySource: "user", model: "m", output: { nope: 1 } });

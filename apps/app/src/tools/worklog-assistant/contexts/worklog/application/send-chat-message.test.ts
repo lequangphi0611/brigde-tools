@@ -10,7 +10,7 @@ import { SqliteChatRepository } from "../infrastructure/sqlite-chat-repository.t
 import { SqliteDraftRepository } from "../infrastructure/sqlite-draft-repository.ts";
 import { SqliteEditExampleRepository } from "../infrastructure/sqlite-edit-example-repository.ts";
 import type { EditExampleContent } from "../domain/edit-example.ts";
-import type { DraftAiCall, DraftAiRequest, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
+import type { AiCredentialReason, DraftAiCall, DraftAiRequest, DraftAssistantAi } from "./draft-assistant-ai.port.ts";
 import { AnswerQuestion } from "./answer-question.ts";
 import type { ReadMyWorklogDayResult, ReadMyWorklogsResult } from "./read-my-worklogs.ts";
 import { LogBatchGate } from "./log-batch-gate.ts";
@@ -31,10 +31,10 @@ const RULES: DraftRuleSet = {
 type Step = DraftAiCall | (() => Promise<DraftAiCall>);
 
 class FakeAi implements DraftAssistantAi {
-  statusOf: "ready" | "key_not_set" | "base_url_not_set" = "ready";
+  statusOf: "ready" | AiCredentialReason = "ready";
   steps: Step[] = [];
   requests: DraftAiRequest[] = [];
-  status(): "ready" | "key_not_set" | "base_url_not_set" {
+  status(): "ready" | AiCredentialReason {
     return this.statusOf;
   }
   async draft(_userId: number, request: DraftAiRequest): Promise<DraftAiCall> {
@@ -323,6 +323,18 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     ai.steps.push({ ok: false, reason: "key_needs_reentry" });
     expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "ai_unavailable", reason: "key_needs_reentry" });
     expect(logs).toEqual(["[worklog-ai] TURN user=7 failed=key_not_set ms=0", "[worklog-ai] TURN user=7 failed=key_needs_reentry ms=0"]);
+    expect(messageCount()).toBe(0);
+  });
+
+  it("115 AC-10: shared_key_off (status hoặc draft) → ai_unavailable (không ai_failed), không gọi AI, không đọc Jira; TURN không có key=", async () => {
+    ai.statusOf = "shared_key_off";
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "ai_unavailable", reason: "shared_key_off" });
+    expect(ai.requests).toHaveLength(0);
+    expect(jiraCalls).toBe(0);
+    ai.statusOf = "ready";
+    ai.steps.push({ ok: false, reason: "shared_key_off" });
+    expect(await useCase.send(MAI, { text: "x", boardDate: "2026-12-11" })).toEqual({ ok: false, error: "ai_unavailable", reason: "shared_key_off" });
+    expect(logs).toEqual(["[worklog-ai] TURN user=7 failed=shared_key_off ms=0", "[worklog-ai] TURN user=7 failed=shared_key_off ms=0"]);
     expect(messageCount()).toBe(0);
   });
 

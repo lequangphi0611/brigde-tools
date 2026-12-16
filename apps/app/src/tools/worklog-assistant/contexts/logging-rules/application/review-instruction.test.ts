@@ -107,7 +107,7 @@ describe("098 AC-9 ReviewInstruction: gọi AI", () => {
     expect(lines).toEqual([`[worklog-ai] REVIEW user=${MAI} findings=0 rewrite=0 ms=21 key=user`]);
   });
 
-  it.each(["key_not_set", "key_needs_reentry", "base_url_not_set", "base_url_needs_reentry"] as const)("%s → ai_unavailable", async (reason) => {
+  it.each(["key_not_set", "key_needs_reentry", "base_url_not_set", "base_url_needs_reentry", "shared_key_off"] as const)("%s → ai_unavailable (115: kể cả shared_key_off)", async (reason) => {
     const { lines, useCase } = setup(() => ({ ok: false, reason }));
     expect(await useCase.review(MAI, { instruction: INSTR_INPUT, rows: RULES_INPUT })).toEqual({ ok: false, error: "ai_unavailable", reason });
     expect(lines).toEqual([`[worklog-ai] REVIEW user=${MAI} failed=${reason} ms=21`]);

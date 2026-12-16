@@ -1,8 +1,9 @@
 /**
  * Lý do key AI cá nhân chưa dùng được (073 D-5): tool hiện Notice + nút dẫn tới trang Key AI (`key_*`) hoặc báo admin (`base_url_*`).
- * (114) `key_not_set` = không có key riêng và không có key chung dùng được.
+ * (114) `key_not_set` = không có key riêng và không có key chung dùng được. (115) `shared_key_off` = không có key riêng và admin tắt key
+ * chung cho Worklog Assistant (Notice + nút tới trang Key AI, như `key_*`).
  */
-export type AiCredentialReason = "key_not_set" | "key_needs_reentry" | "base_url_not_set" | "base_url_needs_reentry";
+export type AiCredentialReason = "key_not_set" | "key_needs_reentry" | "base_url_not_set" | "base_url_needs_reentry" | "shared_key_off";
 
 /** Lỗi của một lần gọi AI soạn nháp (095 D-7). `failed` gộp lỗi tiến trình/không rõ (`process_failed`, `credential_unsupported`). */
 export type DraftAiFailureReason = AiCredentialReason | "timeout" | "key_rejected" | "access_denied" | "rate_limited" | "unreachable" | "bad_output" | "failed" | "aborted";

@@ -68,7 +68,7 @@ export type SendChatMessageFailure =
 
 export type SendChatMessageResult = SendChatMessageSuccess | SendChatMessageFailure;
 
-const CREDENTIAL_REASONS: ReadonlySet<string> = new Set<AiCredentialReason>(["key_not_set", "key_needs_reentry", "base_url_not_set", "base_url_needs_reentry"]);
+const CREDENTIAL_REASONS: ReadonlySet<string> = new Set<AiCredentialReason>(["key_not_set", "key_needs_reentry", "base_url_not_set", "base_url_needs_reentry", "shared_key_off"]);
 
 function isCredentialReason(reason: DraftAiFailureReason): reason is AiCredentialReason {
   return CREDENTIAL_REASONS.has(reason);

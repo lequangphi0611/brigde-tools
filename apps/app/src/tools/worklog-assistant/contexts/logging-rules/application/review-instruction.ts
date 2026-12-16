@@ -34,6 +34,7 @@ const CREDENTIAL_REASONS: ReadonlySet<InstructionReviewAiFailure> = new Set<Inst
   "key_needs_reentry",
   "base_url_not_set",
   "base_url_needs_reentry",
+  "shared_key_off",
 ]);
 const isCredentialReason = (r: InstructionReviewAiFailure): r is InstructionReviewCredentialReason => CREDENTIAL_REASONS.has(r);
 

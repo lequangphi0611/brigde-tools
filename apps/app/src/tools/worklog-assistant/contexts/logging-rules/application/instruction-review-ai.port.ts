@@ -1,5 +1,8 @@
-/** Lý do key AI cá nhân chưa dùng được (073 D-5): web hiện Notice + nút tới trang Key AI (`key_*`) hoặc báo admin (`base_url_*`). */
-export type InstructionReviewCredentialReason = "key_not_set" | "key_needs_reentry" | "base_url_not_set" | "base_url_needs_reentry";
+/**
+ * Lý do key AI cá nhân chưa dùng được (073 D-5): web hiện Notice + nút tới trang Key AI (`key_*`, (115) `shared_key_off`: admin tắt key chung
+ * cho Worklog Assistant) hoặc báo admin (`base_url_*`).
+ */
+export type InstructionReviewCredentialReason = "key_not_set" | "key_needs_reentry" | "base_url_not_set" | "base_url_needs_reentry" | "shared_key_off";
 
 /** Lỗi của một lần gọi AI xem lại instruction (098 D-4). `failed` gộp lỗi tiến trình/không rõ (`process_failed`, `credential_unsupported`). */
 export type InstructionReviewAiFailure =
