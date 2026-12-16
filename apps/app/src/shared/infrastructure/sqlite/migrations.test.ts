@@ -1034,3 +1034,49 @@ describe("111 AC-1 migration 0034 issue-inbox-pin", () => {
     db.close();
   });
 });
+
+describe("116 AC-16 migration 0035 job-requester", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed34() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(34));
+    db.raw
+      .prepare(
+        "INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, last_error, created_at, updated_at, started_at) VALUES ('org:fake/1', 'I1', 'failed', 1, 3, NULL, 'timeout', 't', 't', NULL)",
+      )
+      .run();
+    return db;
+  }
+
+  it("tên file 0035-job-requester; thêm ba cột trên job; hàng cũ đọc ra NULL", () => {
+    expect(all.find((m) => m.number === 35)?.name).toBe("0035-job-requester");
+    const db = seed34();
+    expect(runMigrations(db, upTo(35))).toEqual([35]);
+    expect(db.schemaVersion()).toBe(35);
+    const cols = db.raw.prepare("PRAGMA table_info(job)").all().map((c) => (c as { name: string }).name);
+    expect(cols.slice(-3)).toEqual(["requester_user_id", "requester_key_rule", "last_key_source"]);
+    expect(db.raw.prepare("SELECT issue_id, status, last_error, requester_user_id, requester_key_rule, last_key_source FROM job").all()).toEqual([
+      { issue_id: "I1", status: "failed", last_error: "timeout", requester_user_id: null, requester_key_rule: null, last_key_source: null },
+    ]);
+    db.close();
+  });
+
+  it("CHECK: người yêu cầu đủ cặp, luật key và nguồn key trong tập cho phép", () => {
+    const db = seed34();
+    runMigrations(db, upTo(35));
+    const set = (user: number | null, rule: string | null, source: string | null) =>
+      db.raw.prepare("UPDATE job SET requester_user_id = ?, requester_key_rule = ?, last_key_source = ? WHERE issue_id = 'I1'").run(user, rule, source);
+    expect(() => set(7, "requester", "user")).not.toThrow();
+    expect(() => set(1, "app", "app")).not.toThrow();
+    expect(() => set(null, null, "cli")).not.toThrow();
+    expect(() => set(null, null, null)).not.toThrow();
+    expect(() => set(7, null, null)).toThrow();
+    expect(() => set(null, "app", null)).toThrow();
+    expect(() => set(7, "khac", null)).toThrow();
+    expect(() => set(0, "app", null)).toThrow();
+    expect(() => set(null, null, "khac")).toThrow();
+    db.close();
+  });
+});
