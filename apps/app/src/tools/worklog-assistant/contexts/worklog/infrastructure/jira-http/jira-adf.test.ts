@@ -53,7 +53,7 @@ describe("adfPlainTextOf (113 D-2, AC-8)", () => {
         doc(p(t("Họp với "), { type: "mention", attrs: { id: "712020:x", text: "@Lan" } }, t(" về "), { type: "inlineCard", attrs: { url: "https://jira.e2e.test/browse/SM-3" } })),
       ),
     ).toBe("Họp với @Lan về https://jira.e2e.test/browse/SM-3");
-    expect(adfPlainTextOf(doc(p({ type: "emoji", attrs: { shortName: ":smile:", text: "😄" } }, { type: "emoji", attrs: { shortName: ":tada:" } })))).toBe("😄:tada:");
+    expect(adfPlainTextOf(doc(p({ type: "emoji", attrs: { shortName: ":smile:", text: "😄" } }, { type: "emoji", attrs: { shortName: ":tada:" } }, { type: "emoji", attrs: { text: "", shortName: ":ok:" } })))).toBe("😄:tada::ok:");
     expect(adfPlainTextOf(doc(p({ type: "status", attrs: { text: "DONE", color: "green" } })))).toBe("DONE");
   });
 

@@ -232,7 +232,6 @@ const logBatchBodySchema = z
 /** Trần byte của thân `POST /log-batch`: 100 ngày × ~150 byte + 1000 id × ~25 byte + dư. */
 export const MAX_LOG_BATCH_BODY_BYTES = 1024 + MAX_RAW_LOG_BATCH_DAYS * 150 + MAX_RAW_LOG_BATCH_ENTRY_IDS * 25;
 
-/** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). Hình dạng đóng băng bởi e2e 093: không instruction, không tên (094 D-6). */
 /** (113 D-4) Worklog trong DTO `GET /worklogs`: khoá `description` chỉ có khi khác `null`; các khoá khác như 090 D-6. */
 function myWorklogDtoOf({ description, ...worklog }: MyWorklog) {
   return description === null ? worklog : { ...worklog, description };
@@ -241,6 +240,7 @@ function myWorklogDayDtoOf(day: MyWorklogDayDto) {
   return { ...day, worklogs: day.worklogs.map(myWorklogDtoOf) };
 }
 
+/** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). Hình dạng đóng băng bởi e2e 093: không instruction, không tên (094 D-6). */
 function ruleSetDtoOf(snapshot: RuleSetSnapshot) {
   return { id: snapshot.ruleSetId, version: snapshot.version, savedAt: snapshot.savedAt, rows: snapshot.rows };
 }

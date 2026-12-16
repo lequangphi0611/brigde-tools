@@ -107,7 +107,7 @@ function textOf(raw: unknown, depth: number, walk: Walk): string | null {
     case "status":
       return attrOf(raw, "text");
     case "emoji":
-      return attrOf(raw, "text") ?? attrOf(raw, "shortName");
+      return attrOf(raw, "text") || attrOf(raw, "shortName");
     case "inlineCard":
       return attrOf(raw, "url");
     case "bulletList":
