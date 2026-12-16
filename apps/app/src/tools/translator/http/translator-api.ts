@@ -19,6 +19,7 @@ import type { MarkIssueInterested, RemoveIssueInterest } from "../contexts/track
 import type { PinInboxIssue, UnpinInboxIssue } from "../contexts/tracking/application/inbox-pin.ts";
 import type { AddProjectInput, AddProjectResult, ProjectAdder } from "../contexts/tracking/application/add-project.ts";
 import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
+import type { SetMemberProjectOwnersResult } from "../contexts/tracking/application/set-member-project-owners.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
 import type { TranslateNowOptions, TranslateNowResult } from "../contexts/translation/application/translate-now.ts";
 import type { TranslationRequester } from "../contexts/translation/domain/translation-job.ts";
@@ -100,6 +101,14 @@ export interface TranslatorApiDeps {
    * (118, D-2/D-4) Nhận người thêm (`userId` + phạm vi): ghi "Thêm bởi", phát `ProjectAdded` (cấp board cho member thêm, cùng transaction).
    */
   addProject: (input: AddProjectInput, adder: ProjectAdder) => AddProjectResult;
+  /**
+   * (118, D-1) Danh sách owner cho phép member tự thêm board: `list` đọc (không log), `set` chuẩn hoá rồi thay toàn bộ (`SetMemberProjectOwners`,
+   * nhánh thật in `[projects] MEMBER_OWNERS count=<n>`).
+   */
+  memberProjectOwners: {
+    list: () => readonly string[];
+    set: (owners: readonly string[]) => SetMemberProjectOwnersResult;
+  };
   /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
   selectViewingProject: (viewer: ViewerId, seq: number, scope: ProjectScope) => SelectViewingProjectResult;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */

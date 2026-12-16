@@ -150,6 +150,8 @@ import { SelectViewingProject } from "./tools/translator/contexts/tracking/appli
 import { AddProject, type AddProjectResult } from "./tools/translator/contexts/tracking/application/add-project.ts";
 import { InspectProject, type InspectProjectResult } from "./tools/translator/contexts/tracking/application/inspect-project.ts";
 import { SettingMemberProjectOwners } from "./tools/translator/contexts/tracking/infrastructure/setting-member-project-owners.ts";
+import type { MemberProjectOwners } from "./tools/translator/contexts/tracking/application/member-project-owners.port.ts";
+import { SetMemberProjectOwners } from "./tools/translator/contexts/tracking/application/set-member-project-owners.ts";
 import { formatAddLine, formatInspectLine } from "./tools/translator/contexts/tracking/application/projects-line.ts";
 import { formatProjectsSyncLine } from "./tools/translator/contexts/tracking/application/projects-sync-line.ts";
 import type { PollRecordStore } from "./tools/translator/contexts/tracking/application/poll-record-store.port.ts";
@@ -232,6 +234,7 @@ import type { InviteApiDeps } from "./server/identity/invite-api.ts";
 import type { InviteSignupApiDeps } from "./server/identity/invite-signup-api.ts";
 import { GetInvitePreview, SignUpWithInvite } from "./contexts/identity-access/application/sign-up-with-invite.ts";
 import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
+import { GrantProjectToAdder } from "./contexts/identity-access/application/grant-project-to-adder.ts";
 import { GRANTABLE_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
@@ -456,6 +459,8 @@ export interface WiredIdentity {
   signupThrottle: SignupThrottle;
   /** Đặt quyền truy cập tool/project (030): harness dùng; 059 và 033 sẽ dùng ở nhánh thật. */
   setUserAccess: SetUserAccess;
+  /** (118) Cấp board cho người vừa thêm nó: handler `ProjectAdded` lắp bằng `wireProjectAddedGrant`. */
+  grantProjectToAdder: GrantProjectToAdder;
 }
 
 /** Identity & Access (029): use case + repository SQLite, giới hạn đăng nhập sai trong bộ nhớ dùng `Clock`. */
@@ -527,7 +532,23 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     changeRole: new ChangeRole({ accounts, access: userAccess, unitOfWork: w.unitOfWork, clock: w.clock }),
     log: w.log,
   };
-  return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
+  const grantProjectToAdder = new GrantProjectToAdder({ accounts, access: userAccess });
+  return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess, grantProjectToAdder };
+}
+
+/**
+ * (118, ADR-0055 QĐ 4) Tracking → Identity qua composition root: project vừa thêm từ UI được cấp cho người thêm (member có translator),
+ * trong transaction của `AddProject` (handler chỉ ghi DB; ném → rollback cả việc thêm). Identity không import tool, Tracking không import
+ * Identity. Không log riêng (dòng `[projects] ADD … by=` đã có).
+ */
+export function wireProjectAddedGrant(bus: Pick<InProcessEventBus, "subscribe">, grant: Pick<GrantProjectToAdder, "handle">): void {
+  bus.subscribe("ProjectAdded", (event) => grant.handle({ userId: event.addedBy, tool: "translator", projectId: event.projectId }));
+}
+
+/** (118) Deps của danh sách owner cho phép member tự thêm board: đọc (mọi người có translator) và đặt (admin, có log). */
+function memberProjectOwnersDeps(owners: MemberProjectOwners, log: (line: string) => void): TranslatorApiDeps["memberProjectOwners"] {
+  const set = new SetMemberProjectOwners({ owners, log });
+  return { list: () => owners.list(), set: (input) => set.run(input) };
 }
 
 /**
@@ -1256,6 +1277,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, events: bus, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
+    wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
     const push = buildPush(pushHub, wiredIdentity.api);
     // 092 (D-3, D-11): tự đếm ngày thiếu theo công tắc harness (mặc định tắt, để số lần đọc Jira của 090/091 không đổi).
     // 095 (D-10): AI soạn nháp là `FakeAiProvider` theo kịch bản harness, qua cùng adapter key cá nhân với nhánh thật.
@@ -1300,6 +1322,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       environmentChecks,
       inspectProject: (url, scope) => inspectUseCase.run(url, scope),
       addProject: (input, adder) => addProjectUseCase.run(input, adder),
+      memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, () => {}),
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
@@ -1412,6 +1435,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const memberProjectOwners = new SettingMemberProjectOwners(settings);
   const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost, owners: memberProjectOwners });
   const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost, owners: memberProjectOwners, publisher: bus, clock });
+  wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   const push = buildPush(pushHub, wiredIdentity.api);
   return {
@@ -1481,6 +1505,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       if (result.kind === "added") scheduler.wake();
       return result;
     },
+    memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, log),
     selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
     checkEnvironment: signalAfter(createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }), pushHub, SIGNAL_ENVIRONMENT_CHECKED),
     translateNow: (issueId, options) => {
