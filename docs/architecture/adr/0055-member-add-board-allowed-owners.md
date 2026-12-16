@@ -1,6 +1,6 @@
 # ADR-0055: Member thêm board: danh sách owner cho phép, "Thêm bởi", cấp board cho người thêm qua event
 
-- Trạng thái: Proposed (2026-12-16, story 118, chờ GATE 1)
+- Trạng thái: Accepted (2026-12-16, implement 118)
 - Ngày: 2026-12-16
 - Bổ sung: ADR-0023 (thêm project từ UI: thêm người gọi, kiểm owner cho phép, phát event), ADR-0053 (route `scoped` thứ tư và thứ năm: kiểm project và thêm project), ADR-0031 (một đường ghi quyền mới ngoài `SetUserAccess` / `SetMemberAccess`)
 - Liên quan: story 118 (`docs/features/118-member-add-board/spec.md`); epic `docs/product/epics/member-self-serve.md` (Nhật ký QĐ 4, dòng "Trả lời mục 13" câu 1, dòng "Bỏ hai spike" 13:29Z; mục 5, mục 8 "ADR D", mục 10 dòng 1); ADR-0011 (event đồng bộ trong transaction), ADR-0021 (bảng project là nguồn sự thật, `source`), ADR-0028 (tool không import context nền tảng); story sau dùng lại: 119 (tự cấp board đã theo dõi, cùng danh sách owner), 120a (cột "Thêm bởi", gỡ board)
@@ -20,7 +20,7 @@
 5. **Mức route của kiểm/thêm project:** (a) `scoped` qua helper `scopedRoute` (handler nhận phạm vi, dùng để biết có kiểm owner không và để trả `already_tracked` chỉ cho board trong phạm vi); (b) mức mới `create`. (b) thêm một giá trị cho mọi `switch` theo `ApiAccess` mà khác `scoped` đúng ở chỗ "phạm vi" là danh sách owner; ADR-0053 quyết định 6 đã dự kiến 118 dùng `scoped`. → (a).
 6. **"Thêm bởi":** (a) hai cột `added_by_user_id`, `added_at` trên `tracked_project`, ghi cho **mọi** lần thêm từ UI (admin lẫn member), ghi đè khi theo dõi lại; (b) chỉ ghi cho member. (a) cho 120a một cột đủ nghĩa cho mọi board thêm từ UI; board `config` để trống.
 
-## Quyết định (đề xuất)
+## Quyết định
 1. **Danh sách owner cho phép** (Tracking): port `MemberProjectOwners { list(): readonly string[]; replace(owners): void }`, adapter trên `SettingStore` khoá `tracking.memberProjectOwners` (mảng JSON, vắng = rỗng). Hàm thuần `normalizeMemberProjectOwners(input)` (trim, mẫu login `^[A-Za-z0-9][A-Za-z0-9._-]*$`, ≤ 100 ký tự, khử trùng không phân biệt hoa thường giữ cách viết đầu, ≤ 50 mục) và `isOwnerAllowed(owners, owner)`. Rỗng = member không thêm được board nào (mặc định sau nâng cấp). Use case `SetMemberProjectOwners` (admin).
 2. **`InspectProject.run(url, scope)` / `AddProject.run(input, { userId, scope })`**. Thứ tự kiểm với phạm vi `only`: parse URL → board **đang theo dõi trong phạm vi** → `already_tracked` → owner **không** trong danh sách → `owner_not_allowed` → board đang theo dõi **ngoài phạm vi** → `tracked_not_granted` → (inspect) gọi GitHub / (add) thêm. Ba bước đầu không gọi GitHub. Phạm vi `all` (admin) bỏ qua bước owner, `tracked_not_granted` không xảy ra. `AddProject` kiểm lại owner (danh sách có thể đổi giữa kiểm và thêm).
 3. **`TrackedProject.addedBy: { userId, at } | null`** (migration `0036`: `added_by_user_id INTEGER`, `added_at TEXT`, cùng NULL hoặc cùng có giá trị, không FK sang bảng tài khoản). `AddProject` ghi cho hàng mới và hàng theo dõi lại (ghi đè); `SyncConfiguredProjects` không đụng (hàng `config` mới: NULL; config chiếm hàng `app`: giữ).
@@ -42,3 +42,10 @@
 - Cờ board hạn chế, tự cấp board đã theo dõi (119); gỡ board, dọn quyền và hàng `viewing_project` (120a); chuông báo admin (Để sau của epic).
 - Thay danh sách owner bằng kiểm quyền thật khi member chứng minh quyền bằng token GHES của mình (Để sau của epic).
 - Trần số board member thêm / chu kỳ poll (epic mục 10).
+
+## Ghi nhận khi triển khai (118)
+- Domain/lưu trữ: `normalizeMemberProjectOwners` trả `index` theo mảng đầu vào **tính cả mục rỗng bị bỏ** (web gửi mọi dòng của ô như đã gõ để câu "Dòng n" trỏ đúng dòng); adapter `SettingMemberProjectOwners` (khoá `tracking.memberProjectOwners`, vắng hoặc JSON hỏng → `[]`). `SetMemberProjectOwners` lỗi → không ghi; thành công log `[projects] MEMBER_OWNERS count=<n>`. Migration `0036-tracked-project-added-by.sql`.
+- `GrantProjectToAdder.handle({ userId, tool, projectId })` không nhận `at` (hàng `user_project_grant` không có cột thời điểm); handler lắp bằng `wireProjectAddedGrant(bus, grant)` ở cả nhánh thật và fake của composition root (test wiring `composition-root.project-added-grant.wiring.test.ts`).
+- HTTP: `PUT /api/projects/member-owners` zod strict `{ owners: string[] }`, trần thân 16 KiB; tín hiệu đẩy 2xx như mọi route `write` của translator (gồm chủ đề `translator.projects`). Log mới: `[projects] INSPECT OWNER_NOT_ALLOWED`, `INSPECT NOT_GRANTED project=<seq>`, `ADD OWNER_NOT_ALLOWED`, `ADD NOT_GRANTED project=<seq>`, `ADD project=<seq> reactivated=<0|1> by=<userId>`.
+- Web: query chung `["translator","member-owners"]` (`tools/translator/shared/member-owners.ts`, tải lại theo chủ đề `translator.projects`); hàm thuần `canMemberAddProject` (lối vào `backlog-add-project`, `project-switch-add`, `translator-no-board-add` chỉ khi danh sách đã tải và có ≥ 1 owner) và `newProjectAccess` (guard `/projects/new`: admin vào; member rỗng → trang chỉ admin, có owner hoặc lỗi đọc → vào). Wizard chọn copy bằng `copyRoleOf(useIsAdmin())`; `useAddProject` chỉ invalidate khoá `onboarding`/`status` khi là admin (trang member không phát `GET /api/onboarding`, `/api/status*`). Trang `/admin/projects` (khu Quản trị, mục nav thứ tư `nav-admin-projects`) đọc cùng query.
+- e2e: thêm `118-member-add-board.spec.ts`; re-lock `068-ai-settings-page.spec.ts` AC-1 (mảng `nav-admin-*` thêm `nav-admin-projects`, user duyệt). 031 AC-11, AC-13, AC-15, AC-16 giữ nguyên.

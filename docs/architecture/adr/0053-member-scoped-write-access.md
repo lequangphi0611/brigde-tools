@@ -1,6 +1,6 @@
 # ADR-0053: Mức truy cập `scoped`: member ghi dữ liệu dùng chung trong phạm vi board được cấp
 
-- Trạng thái: Accepted (2026-12-16, implement 116; Bổ sung 117 implement 2026-12-16)
+- Trạng thái: Accepted (2026-12-16, implement 116; Bổ sung 117, Bổ sung 118 implement 2026-12-16)
 - Ngày: 2026-12-16
 - Bổ sung: ADR-0031 (mức truy cập thứ tư `scoped`, đảo "`write` chỉ admin" theo từng route có chủ ý)
 - Liên quan: story 116 (`docs/features/116-member-translate/spec.md`, D-1); epic `docs/product/epics/member-self-serve.md` (QĐ 2, mục 5, mục 8 "ADR B"); ADR-0031 (quyền theo tool/project, mức `read`/`self`/`write`, `adminOnly`), ADR-0017 (metadata `{ tool, access }`, `GET ⇔ read`); story 031 (chế độ chỉ xem của member); story sau dùng lại: 117 (mở URL / Tải nội dung), 118, 119, 120a, 120b
@@ -54,8 +54,12 @@
 - HTTP: `TranslatorApiDeps.openIssueByUrl(url, scope)`, `loadIssue(issueId, scope)`; ánh xạ kết quả theo phạm vi là hàm thuần `openIssueResponse` / `loadIssueResponse` (`tools/translator/http/issue-load-response.ts`, test bảng). Helper `scopedRoute(method, path, (c, scope) => …, extra?)` là chỗ duy nhất trong `translator-api.ts` khai `access: "scoped"` (unit đọc mã nguồn khoá điều này và việc handler `scoped` không gọi `projectScopeOf` trực tiếp); bảng route có đúng ba route `scoped` theo thứ tự đăng ký cũ.
 - Web: ô "Mở issue bằng URL" hiện cho member khi danh sách Inbox đã tải và có ít nhất một board (`showOpenIssueForm`); dòng chỉ có mốc ở Backlog của member giống admin (chữ không link + nút "Tải nội dung"); copy lỗi biến thể member chọn bằng `useIsAdmin()` (chưa biết phiên → member), không lệnh vận hành. Copy admin không đổi.
 
-## Bổ sung 118 (draft, chờ GATE 1; `docs/features/118-member-add-board/spec.md`, ADR-0055 Proposed)
+## Bổ sung 118 (`docs/features/118-member-add-board/spec.md`, ADR-0055)
 - **Route `scoped` thứ tư và thứ năm:** `POST /api/projects/inspect`, `POST /api/projects` chuyển `write` → `scoped`, đăng ký qua `scopedRoute`. "Phạm vi" ở hai route này gồm phạm vi board (board đang theo dõi trong phạm vi → `already_tracked` như admin) và **danh sách owner cho phép** của Tracking (board mới chỉ thêm được khi owner có trong danh sách). Board đang theo dõi ngoài phạm vi → `409 tracked_not_granted` không `seq`/`source`; owner không được phép → `409 owner_not_allowed`; cả hai trước mọi lời gọi GitHub. Phạm vi `all` (admin) bỏ qua kiểm owner, hành vi 013b không đổi.
 - Người thêm lấy từ `requesterOf(c).userId` (tham số có sẵn). Quyết định về danh sách owner, "Thêm bởi", event `ProjectAdded` và cấp board cho người thêm nằm ở ADR-0055.
 - Route mới: `GET /api/projects/member-owners` (`read`, không `adminOnly`), `PUT /api/projects/member-owners` (`write`).
-- Re-lock: không (danh sách owner rỗng sau reset; 031 AC-11, AC-13, AC-15, AC-16 giữ xanh).
+- Re-lock: không cho phần quyền (danh sách owner rỗng sau reset; 031 AC-11, AC-13, AC-15, AC-16 giữ xanh); riêng 068 AC-1 re-lock vì mục nav mới `nav-admin-projects` của trang `/admin/projects`.
+
+### Ghi nhận khi triển khai (118)
+- Bảng route translator có đúng năm route `scoped` (thứ tự đăng ký cũ), cả năm đăng ký qua `scopedRoute`: `POST /api/issues/:id/translate-now`, `POST /api/issues/open-by-url`, `POST /api/issues/:id/load`, `POST /api/projects/inspect`, `POST /api/projects`. Handler của hai route project truyền `scope` vào `inspectProject(url, scope)` / `addProject(input, { userId: requesterOf(c).userId, scope })`; ánh xạ `owner_not_allowed`, `tracked_not_granted` → `409 { error }` (thân chỉ có mã).
+- Web: member thấy "Thêm project" (Backlog, `/projects`, màn chưa có board) khi danh sách owner cho phép không rỗng; copy lỗi biến thể member như 117 (không lệnh vận hành). `/onboarding` vẫn chỉ admin.
