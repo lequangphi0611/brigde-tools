@@ -66,3 +66,9 @@
 
 ## Bổ sung 120a (ADR-0056)
 - Route `scoped` thêm `DELETE /api/projects/:seq` (`bodyOptional`, đăng ký qua `scopedRoute`): ngoài phạm vi → `404 project_not_found` như không tồn tại; từ chối theo quyết định gỡ → `409` với mã lý do. Xem trước `GET /api/projects/:seq/removal` là `read`, handler đưa phạm vi vào use case.
+
+## Bổ sung 119 (draft, `docs/features/119-member-self-grant-board/spec.md`, ADR-0057 Proposed)
+- Route `scoped` thêm `POST /api/projects/self-grant` (thân strict `{ url }`, đăng ký qua `scopedRoute`): member tự cấp quyền xem board **đang theo dõi** ngoài phạm vi, owner trong danh sách cho phép, không hạn chế. "Phạm vi" dùng như 118: trong phạm vi → `409 already_tracked { seq, source }`; owner không được phép → `409 owner_not_allowed`; không theo dõi → `409 not_tracked`; hạn chế → `409 tracked_not_granted`; thành công `200 { seq }`. Người tự cấp lấy từ `requesterOf(c).userId`. Không gọi GitHub.
+- `POST /api/projects/inspect`, `POST /api/projects` thêm `409 { error: "self_grantable", title }` (board đang theo dõi ngoài phạm vi, không hạn chế); `tracked_not_granted` giữ cho board hạn chế.
+- Route `write` mới (chỉ admin): `PUT /api/projects/:seq/restricted` (cờ board hạn chế).
+- Re-lock: không, theo mặc định spec 119 Câu hỏi 1 (board `config`, board có sẵn và board member thêm mặc định hạn chế).
