@@ -9,6 +9,7 @@ import { buildDeps, buildFakeTranslationEngines, buildRealTranslator, jobKeyChec
 import { EngineCallLog } from "./tools/translator/test-harness/recording-engine.ts";
 import { SqliteTranslationJobRepository } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { SqliteUserAccountRepository } from "./contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
+import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
 import { startup } from "./startup.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
@@ -1063,6 +1064,23 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       await a.deps.inspectProject(URL_P2, ALL);
       expect(a.lines).toContain("[projects] INSPECT DUPLICATE project=1");
       expect(a.lines.join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example/);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
+    it("118 AC-11 nhánh thật: member có owner được phép thêm board qua deps.addProject → được cấp đúng board đó", async () => {
+      const a = bootNoProject({}, board);
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[poll\] IDLE no_project/);
+      expect(a.deps.memberProjectOwners.set(["fake"])).toMatchObject({ ok: true });
+      const accounts = new SqliteUserAccountRepository(a.deps.storage);
+      const access = new SqliteUserAccessRepository(a.deps.storage);
+      const member = accounts.add({ username: "m7", usernameKey: "m7", role: "member", passwordHash: "h", createdAt: "2026-12-01T00:00:00.000Z" }).id;
+      access.replaceGrants(member, [{ tool: "translator", projects: [] }], "2026-12-01T00:00:00.000Z");
+      const added = a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] }, { userId: member, scope: { kind: "only", projectIds: new Set<string>() } });
+      expect(added).toMatchObject({ kind: "added" });
+      expect(access.grantsOf(member)).toEqual([{ tool: "translator", projects: ["org:fake/2"] }]);
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 /);
       a.lifecycle.shutdown();
       await vi.waitFor(() => expect(a.exits).toEqual([0]));
     });
