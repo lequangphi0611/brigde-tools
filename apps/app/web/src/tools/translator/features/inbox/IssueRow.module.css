@@ -7,11 +7,25 @@
 .title { display: flex; gap: var(--space-2); align-items: baseline; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: flex-end; color: var(--ink-muted); }
 .meta time { font-variant-numeric: tabular-nums; }
-.action { padding-right: var(--space-2); }
+/* Vùng hành động (111): "Đánh dấu đã đọc" (nếu chưa đọc) rồi Ghim, hai ô 32px liền nhau; Ghim luôn là ô cuối nên thẳng cột. */
+.action { display: flex; align-items: center; padding-right: var(--space-2); }
+/* Nút Ghim (111): off icon nét --ink-muted; on thân tô đặc, --ai (khác cả hình lẫn màu), không nền. Trạng thái theo thuộc tính ARIA. */
+.pin { display: inline-flex; align-items: center; justify-content: center; width: var(--control-h); height: var(--control-h); padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; color: var(--ink-muted); cursor: pointer; }
+.pin svg path:first-child { fill: none; }
+.pin:hover { background: var(--surface-2); }
+.pin[aria-pressed="false"]:hover { color: var(--ink); }
+.pin[aria-pressed="true"] { color: var(--ai); }
+.pin[aria-pressed="true"] svg path:first-child { fill: currentColor; }
+.pin[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 .error { grid-column: 1 / -1; margin: 0; padding: 0 var(--space-3) var(--space-2); color: var(--status-failed); }
 
 /* Cột danh sách hẹp khi panel issue mở (112): meta rút gọn, ẩn giờ trước, giữ số issue. Container: `.list` của InboxPage.
    Không panel thì cửa sổ hẹp vẫn giữ giờ cập nhật (108). */
 @container (max-width: 519px) {
   :global(html[data-issue-panel]) .meta > time, :global(html[data-issue-panel]) .meta > [aria-hidden="true"] { display: none; }
+  /* Cửa sổ hẹp không có panel cạnh nhau (111): link thành hai hàng (meta dưới title, giữ giờ) để title còn chỗ cạnh hai nút. */
+  :global(html:not([data-issue-panel="side"])) .link { grid-template-columns: 8px minmax(0, 1fr); grid-template-areas: "dot title" ". meta"; row-gap: 2px; }
+  :global(html:not([data-issue-panel="side"])) .dotCell { grid-area: dot; }
+  :global(html:not([data-issue-panel="side"])) .title { grid-area: title; }
+  :global(html:not([data-issue-panel="side"])) .meta { grid-area: meta; justify-content: flex-start; }
 }

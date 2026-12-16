@@ -260,3 +260,11 @@ export const IconStar = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
     <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" />
   </svg>
 );
+
+/** Ghim ở Inbox (111): đinh ghim nghiêng 45°. Path đầu là thân (nơi dùng tô bằng CSS khi đang ghim), path sau là kim. Khác sao Quan tâm (106). */
+export const IconPin = ({ size = 16, strokeWidth = 1.5 }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 16 16" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...base}>
+    <path d="M9.5 2.5l4 4-1.25.5-2.5 2.5-.25 3-6-6 3-.25 2.5-2.5z" />
+    <path d="M6.5 9.5l-4 4" />
+  </svg>
+);

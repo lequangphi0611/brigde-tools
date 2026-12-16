@@ -10,6 +10,8 @@ import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../
 import { inboxSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
+import type { InboxPinEvents } from "./use-inbox-pin.ts";
+import { usePinFocus } from "./use-pin-focus.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
 import { InboxGroup } from "./InboxGroup.tsx";
 import { flattenSections, groupInboxRows, inboxRowTime, inboxSectionHeadingIds, type InboxSection } from "./inbox-sections.ts";
@@ -26,7 +28,8 @@ const route = getRouteApi("/");
  * Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, project đang xem, tìm theo số / title; mới cập nhật trước.
  * Chia thành mục theo ngày của `Issue.updatedAt` theo giờ máy người xem (108); render lại lúc nửa đêm địa phương.
  * Người đã khớp GitHub login có tab "Liên quan tới tôi" / "Tất cả" (107, `view` trên URL); tìm không có kết quả ở tab Liên quan mà
- * tab Tất cả có thì tự chuyển sang Tất cả (107b, `useViewAutoSwitch`).
+ * tab Tất cả có thì tự chuyển sang Tất cả (107b, `useViewAutoSwitch`). Khối "Đã ghim" (111) đứng đầu danh sách khi không tìm; sau khi
+ * Ghim / Bỏ ghim, focus trả về nút Ghim của dòng ở chỗ mới (`usePinFocus`).
  */
 export function InboxPage() {
   const search = route.useSearch();
@@ -38,7 +41,10 @@ export function InboxPage() {
   useLocalDayTick();
   const now = new Date();
   const sections =
-    value.state === "ok" ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt }) : [];
+    value.state === "ok"
+      ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt, pinned: value.data.pinned ?? [] })
+      : [];
+  const pinEvents = usePinFocus(filters, value.state === "ok" && !stale ? value.data : null, flattenSections(sections).map((r) => r.id));
 
   // Panel đang mở: đổi lọc/tìm/tab giữ panel và issue đang xem, `replace` để Back vẫn đóng panel (112 D-4).
   const go = (next: Filters, replace: boolean): void =>
@@ -72,6 +78,7 @@ export function InboxPage() {
           panelIssue={search.issue}
           busy={stale}
           autoSwitched={autoSwitch.noticeShown}
+          pinEvents={pinEvents}
           onQChange={(q) => {
             autoSwitch.onSearchChange(q);
             go({ ...filters, q }, true);
@@ -103,12 +110,14 @@ interface BodyProps {
   readonly busy: boolean;
   /** Vừa tự chuyển sang tab Tất cả sau khi tìm (107b): hiện một dòng báo trên các dòng. */
   readonly autoSwitched: boolean;
+  /** Ghim / Bỏ ghim trên dòng báo trang để trả focus (111). */
+  readonly pinEvents: InboxPinEvents;
   readonly onQChange: (q: string) => void;
   readonly onStateChange: (state: Filters["state"]) => void;
   readonly onViewChange: (view: Filters["view"]) => void;
 }
 
-function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy, autoSwitched, onQChange, onStateChange, onViewChange }: BodyProps) {
+function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy, autoSwitched, pinEvents, onQChange, onStateChange, onViewChange }: BodyProps) {
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
   const missing = projectNotFound(data);
@@ -170,7 +179,7 @@ function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy,
           {sections.map((section, i) => (
             <InboxGroup key={headingIds[i]} section={section} headingId={headingIds[i]!}>
               {section.rows.map((r) => (
-                <IssueRow key={r.id} row={r} time={inboxRowTime(section.kind, r.ghUpdatedAt, now)} search={search} panelCurrent={panelIssue === r.id} panelOpen={panelIssue !== undefined} />
+                <IssueRow key={r.id} row={r} time={inboxRowTime(section.kind, r.ghUpdatedAt, now)} search={search} panelCurrent={panelIssue === r.id} panelOpen={panelIssue !== undefined} pinEvents={pinEvents} />
               ))}
             </InboxGroup>
           ))}
