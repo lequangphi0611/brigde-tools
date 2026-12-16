@@ -758,6 +758,9 @@ Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105, 
 | R14 (106) | Admin mở một issue đang trên chuông vì bị `@`, bấm "Quan tâm" (đang bật) để Bỏ quan tâm; sau đó đồng nghiệp comment `@<login admin>` mới | Issue rời chuông admin ngay (không tải lại); có `@` mới thì quay lại chuông |
 | R15 (106) | Bỏ quan tâm một issue đang assign cho mình | Nút tắt, có dòng "Issue đang assign cho bạn nên vẫn được báo trên chuông."; issue vẫn trên chuông |
 | R16 (106) | Bấm Quan tâm / Bỏ quan tâm trên issue đã huỷ dịch; tìm trong `logs\app.log` theo login | "Theo dõi lại" vẫn hiện, không toast Windows mới, hàng đợi không đổi; không dòng nào chứa login |
+| R17 (107) | `bridge-tools.cmd deploy` bản 107; admin đã khớp mở Inbox `/`; bấm tab "Tất cả"; member chưa khớp mở Inbox | Admin: mặc định tab "Liên quan tới tôi" chỉ có issue liên quan, URL `/` không tham số; tab "Tất cả" đủ board, URL có `view=all`; member chưa khớp không thấy thanh tab (spec `docs/features/107-inbox-relevant-tab/spec.md`, AC-17) |
+| R18 (107) | DevTools → Network: thời gian `GET /api/issues` ở tab Liên quan và ở tab Tất cả (lọc Mở), mỗi tab ba lần | Chỉ số ms của từng lần, không URL đầy đủ (có `q`), không response |
+| R19 (107) | Trong tuần dùng thật (cùng R7), mỗi ngày ghi số dòng tab Liên quan và tab Tất cả (lọc Mở) (A6) | Chỉ hai số mỗi ngày |
 
 Kết quả: (chưa chạy)
 

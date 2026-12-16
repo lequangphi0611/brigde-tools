@@ -29,6 +29,7 @@ Chọn a.
 ## Hệ quả
 - Mỗi lần gọi đọc toàn bộ issue đã tải + title + bản dịch title: O(n) với n vài nghìn, ước tính vài chục ms trên SQLite `:memory:`/file local. **Đã đo** (BacklogQuery, SQLite `:memory:`, 5 000 issue đã tải có title, trung bình 10 lần): có `q` ~37 ms, không `q` ~19 ms; đạt, chưa cần tối ưu (còn Windows máy thật khi vận hành). Vượt ngưỡng → thêm lọc trạng thái trong SQL, hoặc cache theo mốc thay đổi; không đổi hợp đồng API.
 - Không thêm bảng, migration hay trigger; đổi quy tắc tìm chỉ là sửa một hàm thuần có test.
+- (107) Inbox thêm một bước lọc trong bộ nhớ cùng chỗ: tab "Liên quan tới tôi" (`keepRelevant`, ADR-0050) chạy sau tìm, trước `counts`/lọc trạng thái/trần 100, đọc thêm tập assignee, bản ghi Quan tâm tay và siêu dữ liệu content (không `text`) theo lô 500 chỉ khi người xem đã khớp và ở tab đó; thời gian trên board thật đo ở bảng kiểm Windows của 107 (`docs/spikes/diagnose.md`).
 - Tìm chuỗi con không xếp hạng theo độ liên quan; không tìm body/comment. Muốn tìm toàn văn sau này thì xét lại (c) với tokenizer phù hợp.
 
 ## Để mở
