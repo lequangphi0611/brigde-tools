@@ -274,7 +274,52 @@ Không e2e nào dùng `getByRole("button")` không tên trong dòng Inbox, `boun
 - ADR: **không ADR mới**. Khi implement: ADR-0050 thêm mục **"Bổ sung (111)"** (bảng ghim theo người xem; ghim mới ghi Quan tâm tay `on`, ghim lặp/bỏ ghim không ghi; tab Liên quan ở Inbox = liên quan ∪ đã ghim; khối ngoài trần 100, ẩn khi tìm; route `self` không tra GitHub identity) và sửa dòng "Ghi chú cho 111" thành đã chốt.
 
 ## UI (nếu có)
-Chờ bước design. Cần chốt: icon ghim (khác sao của Quan tâm, khác check của "Đánh dấu đã đọc"), vị trí và thứ tự Tab của nút Ghim so với nút "Đánh dấu đã đọc" trong dòng, trạng thái bật/tắt/đang gửi/lỗi, kiểu khối "Đã ghim" (chỉ `h2` như nhóm ngày hay thêm nền/viền), dòng ở cột hẹp 112 (≈ 316px) và màn 390px, theme tối, copy D-7. Testid tối thiểu: `issue-row-pin`, `issue-row-pin-error`, `inbox-group` `data-kind="pinned"`.
+Canvas: https://claude.ai/artifact/UeBFzq3rXBFM9HamPrtDEv (8 artboard: Main 1440 tab Liên quan tới tôi, TatCa 1440 tab Tất cả, Panel1280 cột danh sách hẹp khi panel 112 mở, Toi theme tối 1280 có panel, Hep390, ChuaKhop người chưa khớp, TrangThai các trạng thái nút, FocusTraVe focus và trả focus). Chờ GATE 2.
+
+**Nút Ghim (`RowPinButton.tsx` trong `features/inbox`, CSS ở `IssueRow.module.css`)**
+- Có trên **mọi** dòng Inbox (khối "Đã ghim", nhóm ngày, nhóm khớp số), mọi người xem (đã khớp hay chưa).
+- Vị trí: vùng hành động ở mép phải dòng, **sau** nút "Đánh dấu đã đọc". Một wrapper `.action` cho cả hai nút (`display: flex; align-items: center; padding-right: var(--space-2)`; không gap, hai ô 32px liền nhau). Nút Ghim luôn là ô cuối nên **thẳng cột** ở dòng đã đọc và chưa đọc. Thứ tự DOM = thứ tự Tab = thứ tự nhìn: link dòng → `issue-row-mark-read` (nếu chưa đọc) → `issue-row-pin`. Lỗi (`issue-row-mark-error`, `issue-row-pin-error`) là anh em sau `.action`, `grid-column: 1 / -1`.
+- `<button type="button">` riêng (không dùng `IconButton`, vì `IconButton` đặt `disabled` khi bận và lấy tooltip từ `label`), bọc `Tooltip` (bên trái, mặc định). Ô vuông `--control-h` (32px), viền 1px trong suốt, `--radius-md`, nền trong suốt, như `IconButton`.
+- Thuộc tính: `aria-label="Ghim"` (cố định mọi trạng thái), `aria-pressed="true|false"`, `data-testid="issue-row-pin"`, `data-state="on|off"`. Đang gửi: `aria-busy="true"` + `aria-disabled="true"`, **không** `disabled` (giữ focus); bấm lặp bị bỏ qua.
+- **off**: icon nét, màu `--ink-muted`. **on**: thân ghim tô đặc (`fill: currentColor`), màu `--ai`. Khác cả hình lẫn màu. Không nền `--ai-soft` (cột nút trong khối sẽ thành một dải ô màu). Hover cả hai: nền `--surface-2`, off đổi icon sang `--ink`. Đang gửi: `opacity: 0.6; cursor: progress`, `aria-pressed`/`data-state` giữ giá trị server tới khi có response. Focus: `:focus-visible` chung của `base.css`. Selector theo `[aria-pressed="true"]`, `[aria-busy="true"]`.
+- Icon mới `IconPin` trong `shared/ui/Icons.tsx`: đinh ghim nghiêng 45°, viewBox 16, nét 1.5px, `aria-hidden`; hai path: thân `M9.5 2.5l4 4-1.25.5-2.5 2.5-.25 3-6-6 3-.25 2.5-2.5z` (path đầu, nơi dùng tô bằng CSS) và kim `M6.5 9.5l-4 4`. Khác sao (106), check, chấm, "Theo dõi lại".
+- Lỗi: `<p class="t-meta" role="status" data-testid="issue-row-pin-error">` dưới dòng, màu `--status-failed`, padding như `issue-row-mark-error`. Hiện khi lần gửi cuối lỗi và không còn đang gửi; mất khi gửi lại. Dòng không đổi chỗ, focus giữ trên nút.
+
+**Khối "Đã ghim"**
+- `InboxGroup` với `data-testid="inbox-group"` `data-kind="pinned"`, đứng đầu danh sách (sau câu "Issue đã tải nội dung…", trước mọi nhóm ngày), ở cả hai tab và với người chưa khớp; không vẽ khi không có dòng ghim hoặc đang tìm.
+- Tiêu đề `<h2 id="inbox-group-pinned" class="t-title-section" data-testid="inbox-group-label">` gồm `IconPin` 16px màu `--ink-muted` (`aria-hidden`) + chữ "Đã ghim"; `display: flex; align-items: center; gap: var(--space-2)`. Tên truy cập và `textContent` đúng "Đã ghim" (không chứa "Inbox"). `ul` có `aria-labelledby="inbox-group-pinned"`.
+- Không nền, không viền riêng (kẻ chứ không đổ bóng): khoảng cách với nhóm sau như giữa hai nhóm (`margin-top: var(--space-3)`). Icon ở tiêu đề là chỗ khác biệt với nhóm ngày.
+- Giờ trên dòng trong khối: `inboxRowTime("pinned", …)` = như `number_match` (`HH:mm` nếu hôm nay, `dd/MM HH:mm` nếu ngày khác cùng năm, `dd/MM/yyyy HH:mm` nếu khác năm).
+
+**Cột hẹp và cửa sổ hẹp** (container `.list`, `@container (max-width: 519px)`)
+- Panel 112 cạnh nhau (`html[data-issue-panel="side"]`, cột ≈ 316px nội dung): giữ quy tắc 112 (ẩn giờ và dấu `·`, giữ `repo#số`, dòng 44px một hàng). Nút 32px giữ nguyên. Dòng chưa đọc còn ≈ 130px cho title (cắt bằng `…`), dòng đã đọc ≈ 160px. Thanh tab `gap: var(--space-4)` như 107.
+- Không phải panel cạnh nhau (cửa sổ 390, `html:not([data-issue-panel="side"])`): link dòng thành hai hàng, `grid-template-columns: 8px minmax(0, 1fr); grid-template-areas: "dot title" ". meta"; row-gap: 2px`, meta căn trái dưới title, **giữ giờ** (108). Dòng ≈ 60px. Hai nút căn giữa theo chiều dọc. Lý do: một hàng ở 390 chỉ còn ≈ 120px cho title.
+- Chế độ phủ (< 1200px): danh sách bị che, không ghim được từ dòng (Phản biện 10).
+
+**Theme tối**: chỉ token, không giá trị riêng. Dòng đang mở trong panel (`--ai-soft`) + nút on (`--ai`) đạt tương phản ở cả hai theme.
+
+**Focus và trả focus** (state ở `InboxPage`)
+- Lúc bấm: lưu `{ issueId, order }` với `order` = dãy id dàn phẳng (`flattenSections`) đang hiển thị. Focus ở lại nút trong lúc gửi.
+- Sau response thành công và danh sách tải lại xong: nếu `document.activeElement` là `body` hoặc vẫn là nút cũ thì
+  1. còn dòng của `issueId` → focus `[data-issue-id="<id>"] [data-testid="issue-row-pin"]` (chỗ mới);
+  2. không còn → focus link của dòng kế tiếp theo `order` cũ mà còn trong danh sách, không có thì dòng trước;
+  3. không còn dòng nào → nút của trạng thái rỗng (vd. `inbox-relevant-empty-all`), không có thì `main`.
+  Người dùng đã đưa focus đi chỗ khác thì không giật focus. Lỗi: không đổi focus.
+- Ghim/bỏ ghim khi panel mở không đổi issue đang xem, không đóng panel, không đổi `data-panel-current`; j/k bắt đầu từ khối.
+- Không thêm vùng thông báo (`aria-live`): nút được focus lại đọc trạng thái mới qua `aria-pressed`.
+
+**Copy** (giữ D-7)
+
+| Chỗ | Copy |
+|---|---|
+| Tên truy cập nút (mọi trạng thái) | Ghim |
+| Tooltip khi chưa ghim | Ghim lên đầu Inbox |
+| Tooltip khi đang ghim | Bỏ ghim |
+| Tiêu đề khối | Đã ghim |
+| Lỗi khi ghim | Không ghim được, hãy thử lại. |
+| Lỗi khi bỏ ghim | Không bỏ ghim được, hãy thử lại. |
+
+**Testid / thuộc tính**: giữ đề xuất của spec: `issue-row-pin` (+ `data-state`, `aria-pressed`), `issue-row-pin-error`, `inbox-group` `data-kind="pinned"`, id tiêu đề `inbox-group-pinned`, `inbox-group-label` cho tiêu đề khối. Không testid cũ nào đổi. Không token mới.
 
 ## Ngoài phạm vi
 - Nút Ghim trên trang issue, panel, Backlog, Hàng đợi; ghim hàng loạt; kéo thả sắp xếp khối.
@@ -317,3 +362,4 @@ Chờ bước design. Cần chốt: icon ghim (khác sao của Quan tâm, khác 
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | Analyst: 17 AC (unit AC-1–6, e2e AC-7–15, AC-16 lock toàn bộ, AC-17 tay); migration `0034` (`issue_inbox_pin`), không ADR mới (bổ sung ADR-0050), không re-lock e2e (đã soát bằng grep, xác nhận ở verify); cần design ngắn. 15 câu hỏi mở đều có mặc định, không câu nào chặn. Chưa sửa UL/`tracking.md` (chỉ dẫn orchestrator: chỉ viết spec) |
 | 1b GATE 1 | 2026-12-16 | Orchestrator duyệt mặc định Câu 1–15 theo quyền uỷ: nút Ghim chỉ ở dòng Inbox; người chưa khớp cũng có Ghim; bỏ ghim không gỡ Quan tâm; khối "Đã ghim" ngoài trần 100, theo lọc trạng thái và project, không theo tab, ẩn khi tìm; tab Liên quan của Inbox gồm cả issue đã ghim; tên `InboxPin` tách khỏi "Pin" của 056; làm ngay trước M2; có design ngắn; không cập nhật lạc quan |
+| 2 Thiết kế + GATE 2 | 2026-12-16 | Canvas UeBFzq3rXBFM9HamPrtDEv. Orchestrator duyệt: nút Ghim là ô 32px cuối dòng sau "Đánh dấu đã đọc", chung wrapper `.action`; `RowPinButton` riêng (không dùng `IconButton`); ghim = icon đặc màu `--ai`; tiêu đề khối có icon, tên "Đã ghim"; cửa sổ dưới 520px và panel không cạnh nhau: dòng hai tầng (meta xuống dưới tiêu đề); trả focus chỉ khi focus còn ở `body` hoặc nút cũ |

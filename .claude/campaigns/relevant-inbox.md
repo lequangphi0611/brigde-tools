@@ -17,7 +17,7 @@
 | 7 | 109 Lý do trên mục chuông | /feature | ✅ | 024d274, c662b87 |
 | 8 | 106 Nút Quan tâm / Bỏ quan tâm | /feature | ✅ | 2cf199f, c662b87 |
 | 9 | 107 Inbox tab Liên quan / Tất cả | /feature | ✅ | b7d01eb..4a7c385, 0187059, 6e3cd10 |
-| 10 | 111 Ghim ở Inbox | /feature | đang làm: GATE 1 xong, thiết kế | |
+| 10 | 111 Ghim ở Inbox | /feature | đang làm: GATE 2 xong, viết e2e | |
 
 ## Hẹn kế
 Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, chạy tiếp; đã hỏi 105: chờ kết quả 110 hay làm theo phương án an toàn. Session chạy campaign bắt đầu bằng `/campaign resume relevant-inbox`.
@@ -43,6 +43,8 @@ Không hẹn (khoảng chờ 0). User 2026-12-15 16:03Z: sau 110 không dừng, 
 - 107: lock lại e2e của chính 107 AC-7 một dòng (`/q=12/` → `/q=(%22)?12(%22)?(&|$)/`, lỗi viết test giống 108 AC-7, không đổi hành vi)
 - 112 review: sửa thêm thanh trên dính ở cửa sổ < 900px khi panel phủ, banner chừa chỗ cho panel, giờ cập nhật chỉ ẩn khi panel mở
 - 111 GATE 1: mặc định Câu 1–15 (người chưa khớp cũng có Ghim, khác 106; khối "Đã ghim" ngoài trần 100, ẩn khi tìm; tab Liên quan của Inbox gồm cả issue đã ghim; ghi cho replan issue-split-view: 056 giữ chữ "Pin", không dùng "Ghim")
+- 111 GATE 2: dòng Inbox ở cửa sổ hẹp (< 520px, panel không cạnh nhau) thành hai tầng để giữ giờ cập nhật; nút Ghim cuối dòng; canvas https://claude.ai/artifact/UeBFzq3rXBFM9HamPrtDEv
+- 107b (user yêu cầu 2026-12-16): gõ tìm ở tab Liên quan không có kết quả thì tự chuyển sang tab Tất cả (chỉ khi tab Tất cả có kết quả, có dòng báo); bấm tay về tab Liên quan không tự chuyển. Sửa e2e đã khoá 107 AC-7 theo yêu cầu này
 - 104 GATE 2: nhận 11 chỗ làm rõ của designer (canvas X9HsTh91sN7fmFJ6bsaXfH); trang Tài khoản đổi nhãn "Username GitHub" thành "Tên đăng nhập"
 - 108: lấy mặc định 7 câu hỏi mở; nhóm "khớp số" đứng đầu khi tìm số hoặc chữ; dòng trong nhóm ngày chỉ hiện HH:mm
 - 104: lấy mặc định 10 câu hỏi mở; khi đã khớp chuông hiện câu trung tính nêu login (chưa lọc), 105 mới đổi thành "Đang lọc theo `x`"; tra login bằng GraphQL theo mặc định 110 (chưa có kết quả GHES thật)
