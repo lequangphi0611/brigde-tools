@@ -20,6 +20,10 @@ const REASONS: Record<string, string> = {
   output_too_large: "bản dịch vượt giới hạn độ dài",
   not_configured: "Claude CLI chưa được cấu hình",
   internal: "lỗi nội bộ",
+  // 116: lỗi key của job (ADR-0054)
+  key_rejected: "key bị từ chối",
+  rate_limited: "key bị giới hạn hoặc hết hạn mức",
+  key_unavailable: "không có key AI dùng được",
 };
 
 export const errorReasonLabel = (code: string | null): string => (code !== null && Object.hasOwn(REASONS, code) ? (REASONS[code] as string) : "lỗi không rõ");

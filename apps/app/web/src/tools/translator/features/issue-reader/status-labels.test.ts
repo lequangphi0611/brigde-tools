@@ -16,6 +16,16 @@ describe("errorReasonLabel", () => {
   });
 });
 
+describe("116 UI-1 nhãn ba mã lỗi key", () => {
+  it("errorReasonLabel và câu khối failed / retrying", () => {
+    expect(errorReasonLabel("key_rejected")).toBe("key bị từ chối");
+    expect(errorReasonLabel("rate_limited")).toBe("key bị giới hạn hoặc hết hạn mức");
+    expect(errorReasonLabel("key_unavailable")).toBe("không có key AI dùng được");
+    expect(statusBadge(null, { state: "failed", lastError: "key_rejected", nextAttemptAt: null }, now)).toMatchObject({ text: "Dịch lỗi (key bị từ chối)", errorCode: "key_rejected" });
+    expect(statusBadge(null, { state: "retrying", lastError: "key_rejected", nextAttemptAt: at(10, 30) }, now)?.text).toBe("Dịch lỗi (key bị từ chối), thử lại lúc 10:30");
+  });
+});
+
 describe("statusBadge", () => {
   it("bản dịch hiện hành, không job: không nhãn", () => expect(statusBadge(tr(false), null, now)).toBeNull());
   it("không bản dịch, không job: Chưa dịch", () => expect(statusBadge(null, null, now)?.status).toBe("untranslated"));

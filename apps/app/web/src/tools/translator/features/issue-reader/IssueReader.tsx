@@ -20,7 +20,7 @@ import { HintText } from "../../shared/HintText.tsx";
 import { translationHintCode } from "./translation-hint.ts";
 import { useAutoMarkRead } from "./use-auto-mark-read.ts";
 import { TranslateNowControl } from "./TranslateNowControl.tsx";
-import { showTranslateNow, TRANSLATE_NOW_CLOSED_NOTE, TRANSLATE_NOW_ERROR_TEXT } from "./translate-now.ts";
+import { showTranslateNow, TRANSLATE_NOW_AI_KEY_LINK, TRANSLATE_NOW_CLOSED_NOTE, TRANSLATE_NOW_ERROR_TEXT, translateNowNotices } from "./translate-now.ts";
 import { useIssuePage } from "./use-issue-page.ts";
 import { useRelisten } from "./use-relisten.ts";
 import { useTranslateNow } from "./use-translate-now.ts";
@@ -139,6 +139,14 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
       <ViewModeSwitch mode={mode} onChange={changeMode} />
     </>
   );
+  // 116 UI-1: mọi Notice về Dịch ngay / key ở một chỗ dưới đầu trang (member như admin; key-problem chỉ server trả cho người yêu cầu).
+  const notices = translateNowNotices({
+    count: translateNowCount,
+    pending: translateNow.pending,
+    failed: translateNow.failed,
+    aiReason: translateNow.aiReason,
+    keyProblem: value.data.translateNow.requesterKeyProblem ?? null,
+  });
   const hintCode = translationHintCode(isAdmin, contents);
   const hintText = errorHint(hintCode);
   const renderBlock = (c: ContentDto) => (
@@ -191,12 +199,54 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
           </p>
           <InterestAssignedNote interest={interest} />
         </div>
-        {isAdmin ? <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} /> : null}
+        <TranslateNowControl count={translateNowCount} pending={translateNow.pending} done={translateNow.done} onSend={translateNow.send} />
       </header>
 
-      {isAdmin && translateNow.failed && !translateNow.pending ? (
+      {notices.error ? (
         <Notice variant="error" role="alert" testId="translate-now-error">
           <p>{TRANSLATE_NOW_ERROR_TEXT}</p>
+        </Notice>
+      ) : null}
+
+      {notices.ai !== null ? (
+        <Notice
+          variant="warning"
+          role="alert"
+          testId="translate-now-ai-notice"
+          data-reason={notices.ai.reason}
+          title={notices.ai.title}
+          {...(notices.ai.keyLink
+            ? {
+                actions: (
+                  <Link to="/account/ai-key" className={`${styles.keyLink} t-ui`} data-testid="translate-now-ai-key-link">
+                    {TRANSLATE_NOW_AI_KEY_LINK}
+                  </Link>
+                ),
+              }
+            : {})}
+        >
+          <p>{notices.ai.body}</p>
+        </Notice>
+      ) : null}
+
+      {notices.keyProblem !== null ? (
+        <Notice
+          variant="warning"
+          role="note"
+          testId="translate-now-key-problem"
+          data-reason={notices.keyProblem.reason}
+          title={notices.keyProblem.title}
+          {...(notices.keyProblem.keyLink
+            ? {
+                actions: (
+                  <Link to="/account/ai-key" className={`${styles.keyLink} t-ui`} data-testid="translate-now-key-problem-link">
+                    {TRANSLATE_NOW_AI_KEY_LINK}
+                  </Link>
+                ),
+              }
+            : {})}
+        >
+          <p>{notices.keyProblem.body}</p>
         </Notice>
       ) : null}
 
@@ -214,12 +264,12 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
             <StatusBadge tone="neutral">Đã đóng</StatusBadge>
           </div>
           <p>Issue này đã đóng. App không tự dịch và không báo nội dung mới của issue đã đóng.</p>
-          {isAdmin && showTranslateNow(translateNowCount) ? <p className="t-meta">{TRANSLATE_NOW_CLOSED_NOTE}</p> : null}
+          {showTranslateNow(translateNowCount) ? <p className="t-meta">{TRANSLATE_NOW_CLOSED_NOTE}</p> : null}
         </Notice>
       ) : null}
 
       {!issue.listening ? (
-        <UnlistenedNotice canTranslateNow={isAdmin && showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />
+        <UnlistenedNotice canTranslateNow={showTranslateNow(translateNowCount)} pending={relisten.pending} failed={relisten.failed} onRelisten={relisten.send} />
       ) : relisten.done ? (
         <RelistenDone />
       ) : null}
