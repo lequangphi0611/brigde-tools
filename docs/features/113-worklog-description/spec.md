@@ -1,6 +1,6 @@
 # 113 — Description worklog một dòng + tooltip
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Worklog** (`tools/worklog-assistant/contexts/worklog`): `JiraWorklog` của cổng Jira mang thêm comment dạng chữ (Server: chuỗi; Cloud: ADF → chữ ngay trong adapter `infrastructure/jira-http`), `MyWorklog.description`, bảng worklog đã log của câu hỏi 101 mang thêm description. **Không migration** (ảnh chụp bảng 101 nằm trong cột JSON `payload` sẵn có), không route mới, không request Jira mới. Không đổi Logging Rules, Kho bí mật AI, `packages/*`, prompt AI
 - Cần UI: **có** (một dòng description + tooltip ở ba bảng: trang Worklog theo ngày, khối "Đã log trên Jira" và bảng worklog đã log trong tin AI của trang chat; tooltip mới mở được bằng bàn phím). Mục UI để trống chờ bước design
@@ -216,7 +216,7 @@ Scenario: AC-10 Application, lưu trữ, HTTP, các chỗ không đổi
 - Thuật ngữ mới (→ `ubiquitous-language.md`): **Description worklog** (`JiraWorklog.comment`, `MyWorklog.description`, `worklogDescriptionOf`; Cloud: `adfPlainTextOf` ở adapter). Sửa dòng "Worklog của tôi".
 - Aggregate / invariant / event thay đổi: không aggregate, không event. Invariant mới: description chỉ của worklog của chính mình rời server; comment sai dạng không làm hỏng lần đọc; description không vào log, prompt AI, preview log-batch. **Sửa 090 D-3** (cổng nay giữ comment dạng chữ) và **sửa invariant 097** ("comment của bản ghi đã log không ra HTTP" → comment trong bản ghi đã log (DB) vẫn không route nào đọc; description lấy từ Jira của worklog của chính mình ra HTTP ở `GET /worklogs` và bảng 101; preview vẫn không có). Cập nhật ở `docs/domain/bounded-contexts/worklog.md`.
 - Port mới hoặc đổi: `JiraGateway` (kiểu `JiraWorklog` thêm `comment`; phương thức, endpoint, giới hạn không đổi). `MyWorklog`, `AnswerWorklog`, `LoggedRow` thêm `description`.
-- ADR cần viết: **ADR-0044 "Bổ sung 113" (Proposed)** (đọc comment worklog cả hai biến thể; ADF → chữ ở adapter; trần 1000; không request mới); ghi chú ở ADR-0047.
+- ADR cần viết: **ADR-0044 "Bổ sung 113" (Accepted)** (đọc comment worklog cả hai biến thể; ADF → chữ ở adapter; trần 1000; không request mới); ghi chú ở ADR-0047.
 
 ## UI (nếu có)
 Canvas: https://claude.ai/artifact/NJTmLK7GC9W17BMdEew7T8 (artboard Main 1280×800, DayNarrow 390×844, ChatDark theme tối, Component đặc tả). Duyệt GATE 2 ngày 2026-12-16 (orchestrator, quyền uỷ).
@@ -267,3 +267,4 @@ Canvas: https://claude.ai/artifact/NJTmLK7GC9W17BMdEew7T8 (artboard Main 1280×8
 | 2 Design + GATE 2 | 2026-12-16 | designer: canvas https://claude.ai/artifact/NJTmLK7GC9W17BMdEew7T8. Orchestrator tự duyệt (uỷ quyền): nhận 6 điểm làm rõ (không `aria-describedby`; hover giữ khi rê sang tooltip; Enter/Space chỉ mở; `--shadow-popover` cho tooltip; testid `<testId>-tooltip`; không `lang`). Không copy mới. |
 | 3 Khoá hành vi + GATE 3 | 2026-12-16 | e2e-writer: `e2e/specs/113-worklog-description.spec.ts` 6 test (AC-1..AC-6); seed `comment?` ở harness (D-6 nới nhận cả số). Phiên cloud không có trình duyệt → không chạy đỏ cục bộ; orchestrator tự duyệt, `pnpm e2e:lock` (65 file), kiểm đỏ trên CI PR nháp. Implementer cần: fake Cloud chuyển `comment` qua `adfPlainTextOf`. |
 | 4–5 Implement + verify | 2026-12-16 | implementer 2 lượt: backend 60393dd..43bc454, web eb7477d, docs 49ac738; nit review 6d46977. CI 6d46977: 636 e2e xanh, 1 đỏ 113 AC-4 do lỗi của chính test: `answer.getByText` gặp description trong bảng 101 (bảng nằm trong `worklog-chat-answer` theo 101 UI-1). Orchestrator re-lock 113 (uỷ quyền): chỉ so đoạn chữ `:scope > p`, không đổi hành vi. |
+| 6 Review + 7 Đóng | 2026-12-16 | reviewer APPROVE, 4 nit: sửa JSDoc `RuleSetDto` + emoji text rỗng (6d46977); để lại Esc tooltip vs Dialog, chạm iOS. CI 385cef5 xanh toàn bộ (gồm 6 e2e 113). Spec done, roadmap ✅, ADR-0044 Bổ sung 113 Accepted. |

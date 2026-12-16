@@ -9,8 +9,8 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | ✅ | 19c30f0 |
-| 2 | 113 description worklog | /feature | đang làm | |
-| 3 | 114 key app làm key chung | /feature | chờ | |
+| 2 | 113 description worklog | /feature | ✅ | 385cef5 |
+| 3 | 114 key app làm key chung | /feature | đang làm | |
 | 4 | 115 phạm vi key chung | /feature | chờ | |
 | 5 | 116 member Dịch | /feature | chờ | |
 | 6 | 117 member mở issue bằng URL | /feature | chờ | |
