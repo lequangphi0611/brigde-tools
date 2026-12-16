@@ -28,6 +28,8 @@
 .table td { padding: var(--space-2); vertical-align: baseline; border-bottom: 1px solid var(--border-subtle); min-width: 0; }
 .table th.right, .right { text-align: right; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 113: ô Ticket là cột — dòng 1 link + summary, dòng 2 description. */
+.ticketCell { display: flex; flex-direction: column; min-width: 0; }
 .ticket { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .issue { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--ai); font-family: var(--font-mono); font-size: 14px; line-height: 24px; font-weight: 500; }
 .summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

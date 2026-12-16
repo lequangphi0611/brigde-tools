@@ -95,6 +95,12 @@ describe("D-6 ánh xạ phản hồi → DayRead", () => {
     expect(Object.keys(d.worklogs[0]!).sort()).toEqual(["id", "issueKey", "issueSummary", "issueUrl", "startTime", "startedAt", "timeSpentSeconds"]);
     expect(d.worklogs[0]!.issueSummary).toBeNull();
   });
+  it("113 D-5: description là khoá tuỳ chọn (chuỗi, giữ xuống dòng); vắng thì không có khoá", () => {
+    const r = dayReadOf({ status: 200, json: { ...dayJson, worklogs: [{ ...worklog, description: "Review PR\nvà họp" }, { ...worklog, id: "10002" }] } });
+    const d = (r as { day: MyWorklogDayDto }).day;
+    expect(d.worklogs[0]!.description).toBe("Review PR\nvà họp");
+    expect(Object.keys(d.worklogs[1]!)).not.toContain("description");
+  });
   it("200 sai dạng → app_error (ngày không có thật, giờ sai, link không phải http(s), giây âm)", () => {
     const bads: unknown[] = [
       null,
@@ -107,6 +113,8 @@ describe("D-6 ánh xạ phản hồi → DayRead", () => {
       { ...dayJson, worklogs: [{ ...worklog, startTime: "9:00" }] },
       { ...dayJson, worklogs: [{ ...worklog, timeSpentSeconds: 1.5 }] },
       { ...dayJson, worklogs: [{ ...worklog, issueSummary: 3 }] },
+      { ...dayJson, worklogs: [{ ...worklog, description: null }] },
+      { ...dayJson, worklogs: [{ ...worklog, description: 42 }] },
     ];
     for (const json of bads) expect(dayReadOf({ status: 200, json }), JSON.stringify(json)).toEqual({ kind: "failed", failure: { kind: "app_error" } });
   });

@@ -137,14 +137,20 @@ describe("101 câu trả lời câu hỏi (AC-11 web)", () => {
     expect(loggedTotalText(table)).toBe("Tổng: 13h 30m (4 worklog)");
     expect(loggedTruncatedText(table)).toBeNull();
     expect(loggedTruncatedText({ ...table, count: 73, shown: 50 })).toBe("Bảng hiện 50 trên 73 worklog.");
-    expect(loggedRowView(row)).toEqual({ date: "09/12", start: "08:15", ticket: "HA-3", duration: "1h 30m", summary: "—", status: "Đã log" });
+    expect(loggedRowView(row)).toEqual({ date: "09/12", start: "08:15", ticket: "HA-3", duration: "1h 30m", summary: "—", description: null, status: "Đã log" });
     expect(loggedRowView({ ...row, issueSummary: "Bảo trì" }).summary).toBe("Bảo trì");
+    expect(loggedRowView({ ...row, description: "Review PR\nvà họp" }).description).toBe("Review PR\nvà họp");
   });
 
   it("parseChat: tin câu hỏi có answer (reason tuỳ chọn, logged null hoặc bảng); answer sai dạng → null", () => {
     const chat = parseChat({ ai: "ready", ruleSet: null, messages: [msg({ answer }), msg({ id: 3, answer: { ...answer, status: "jira_unavailable", reason: "not_connected", link: "jira_connection", logged: null } })] });
     expect(chat?.messages[0]?.answer).toEqual(answer);
     expect(chat?.messages[1]?.answer).toMatchObject({ reason: "not_connected", link: "jira_connection", logged: null });
+    // 113 D-5: description tuỳ chọn của dòng (vắng thì không có khoá).
+    const withDesc = { ...answer, logged: { ...table, rows: [{ ...row, description: "Sửa form\nđăng nhập" }, row] } };
+    const rows = parseChat({ ai: "ready", ruleSet: null, messages: [msg({ answer: withDesc })] })?.messages[0]?.answer?.logged?.rows;
+    expect(rows?.[0]?.description).toBe("Sửa form\nđăng nhập");
+    expect(Object.keys(rows?.[1] ?? {})).not.toContain("description");
     for (const bad of [
       { ...answer, type: "boss" },
       { ...answer, status: "ok" },
@@ -153,6 +159,8 @@ describe("101 câu trả lời câu hỏi (AC-11 web)", () => {
       { ...answer, range: { from: "07/12", to: "2026-12-11" } },
       { ...answer, logged: { ...table, rows: [{ ...row, issueUrl: "javascript:alert(1)" }] } },
       { ...answer, logged: { ...table, totalSeconds: "1" } },
+      { ...answer, logged: { ...table, rows: [{ ...row, description: null }] } },
+      { ...answer, logged: { ...table, rows: [{ ...row, description: 7 }] } },
     ]) {
       expect(parseChat({ ai: "ready", ruleSet: null, messages: [msg({ answer: bad })] }), JSON.stringify(bad)).toBeNull();
     }

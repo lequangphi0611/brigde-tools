@@ -179,12 +179,14 @@ export interface LoggedRowView {
   readonly ticket: string;
   readonly duration: string;
   readonly summary: string;
+  /** Description worklog (113): `null` = dòng không có phần tử description. */
+  readonly description: string | null;
   readonly status: string;
 }
 
 export function loggedRowView(row: LoggedRowDto): LoggedRowView {
   const t = copy.logged;
-  return { date: ddmm(row.date), start: row.startTime, ticket: row.issueKey, duration: formatWorklogDuration(row.seconds), summary: row.issueSummary ?? t.empty, status: t.status };
+  return { date: ddmm(row.date), start: row.startTime, ticket: row.issueKey, duration: formatWorklogDuration(row.seconds), summary: row.issueSummary ?? t.empty, description: row.description ?? null, status: t.status };
 }
 
 /** Dòng Tổng của bảng worklog đã log: tổng (mọi worklog sau lọc, server tính) qua `formatWorklogDuration`. */

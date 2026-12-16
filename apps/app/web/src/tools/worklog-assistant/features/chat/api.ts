@@ -46,6 +46,8 @@ export interface LoggedRowDto {
   readonly issueSummary: string | null;
   readonly seconds: number;
   readonly issueUrl: string;
+  /** Description worklog (113 D-4, ảnh chụp lúc trả lời; có thể nhiều dòng); vắng = worklog không có description. */
+  readonly description?: string;
 }
 
 export interface LoggedTableDto {
@@ -203,11 +205,13 @@ function parseTable(x: unknown): ChatTableDto | null {
 
 function parseLoggedRow(x: unknown): LoggedRowDto | null {
   if (!isObject(x)) return null;
-  const { date, startTime, issueKey, issueSummary, seconds, issueUrl } = x;
+  const { date, startTime, issueKey, issueSummary, seconds, issueUrl, description } = x;
   if (!isDay(date) || typeof startTime !== "string" || !/^\d{2}:\d{2}$/.test(startTime) || typeof issueKey !== "string" || !isStrOrNull(issueSummary)) return null;
   // Link ticket mở tab mới: chỉ nhận http(s) (server dựng `<địa chỉ Jira>/browse/<KEY>`).
   if (!isInt(seconds) || typeof issueUrl !== "string" || !/^https?:\/\//.test(issueUrl)) return null;
-  return { date, startTime, issueKey, issueSummary, seconds, issueUrl };
+  // 113 D-5: khoá tuỳ chọn; có mà không phải chuỗi → hỏng như các khoá khác.
+  if (description !== undefined && typeof description !== "string") return null;
+  return { date, startTime, issueKey, issueSummary, seconds, issueUrl, ...(description !== undefined ? { description } : {}) };
 }
 
 function parseLogged(x: unknown): LoggedTableDto | null {

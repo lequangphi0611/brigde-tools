@@ -20,6 +20,8 @@ export interface MyWorklogDto {
   readonly timeSpentSeconds: number;
   /** `<địa chỉ Jira>/browse/<KEY>`. */
   readonly issueUrl: string;
+  /** Description worklog (113 D-4: comment Jira đã chuẩn hoá, có thể nhiều dòng); vắng = worklog không có description. */
+  readonly description?: string;
 }
 
 export interface MyWorklogDayDto {
@@ -77,13 +79,15 @@ const isSeconds = (x: unknown): x is number => typeof x === "number" && Number.i
 
 function parseWorklog(json: unknown): MyWorklogDto | null {
   if (!isObject(json)) return null;
-  const { id, issueKey, issueSummary, startedAt, startTime, timeSpentSeconds, issueUrl } = json;
+  const { id, issueKey, issueSummary, startedAt, startTime, timeSpentSeconds, issueUrl, description } = json;
   if (typeof id !== "string" || typeof issueKey !== "string" || typeof startedAt !== "string") return null;
   if (typeof startTime !== "string" || !HM_RE.test(startTime) || !isSeconds(timeSpentSeconds)) return null;
   if (issueSummary !== null && typeof issueSummary !== "string") return null;
   // Link mở tab mới: chỉ nhận http(s) (server dựng từ địa chỉ Jira đã kiểm), không bao giờ `javascript:`.
   if (typeof issueUrl !== "string" || !/^https?:\/\//i.test(issueUrl)) return null;
-  return { id, issueKey, issueSummary, startedAt, startTime, timeSpentSeconds, issueUrl };
+  // 113 D-5: khoá tuỳ chọn; có mà không phải chuỗi → phản hồi hỏng như các khoá khác.
+  if (description !== undefined && typeof description !== "string") return null;
+  return { id, issueKey, issueSummary, startedAt, startTime, timeSpentSeconds, issueUrl, ...(description !== undefined ? { description } : {}) };
 }
 
 /** JSON thô của 200 → `MyWorklogDayDto` (chỉ giữ các trường đã biết); sai dạng → `null`. */
