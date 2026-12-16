@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAddLine, formatInspectLine, formatMemberOwnersLine } from "./projects-line.ts";
+import { formatAddLine, formatInspectLine, formatMemberOwnersLine, formatRemoveLine } from "./projects-line.ts";
 import type { InspectProjectResult } from "./inspect-project.ts";
 
 const ok = (fields: number, items: number): InspectProjectResult => ({
@@ -42,5 +42,18 @@ describe("formatInspectLine / formatAddLine (013b AC-7)", () => {
   it("118 AC-13: MEMBER_OWNERS chỉ số owner", () => {
     expect(formatMemberOwnersLine(2)).toBe("[projects] MEMBER_OWNERS count=2");
     expect(formatMemberOwnersLine(0)).toBe("[projects] MEMBER_OWNERS count=0");
+  });
+});
+
+describe("formatRemoveLine (120a AC-15)", () => {
+  it("đúng các dòng REMOVE, REMOVE DENIED, REMOVE NOT_FOUND", () => {
+    expect(formatRemoveLine({ kind: "removed", seq: 2, purged: 1, kept: 1 }, 7, { grants: 2, invites: 1 })).toBe(
+      "[projects] REMOVE project=2 by=7 purged=1 kept=1 grants=2 invites=1",
+    );
+    expect(formatRemoveLine({ kind: "removed", seq: 3, purged: 0, kept: 0 }, 1)).toBe("[projects] REMOVE project=3 by=1 purged=0 kept=0 grants=0 invites=0");
+    expect(formatRemoveLine({ kind: "denied", reason: "shared_with_others", seq: 2 }, 7)).toBe("[projects] REMOVE DENIED reason=shared_with_others project=2 by=7");
+    expect(formatRemoveLine({ kind: "denied", reason: "config_project", seq: 1 }, 1)).toBe("[projects] REMOVE DENIED reason=config_project project=1 by=1");
+    expect(formatRemoveLine({ kind: "denied", reason: "not_adder", seq: 2 }, 8)).toBe("[projects] REMOVE DENIED reason=not_adder project=2 by=8");
+    expect(formatRemoveLine({ kind: "project_not_found" }, 7)).toBe("[projects] REMOVE NOT_FOUND by=7");
   });
 });
