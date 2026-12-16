@@ -100,3 +100,38 @@ export function tabKeyTarget(key: string, current: InboxView): InboxView | null 
       return null;
   }
 }
+
+/** Lần đổi tìm ở tab Liên quan tới tôi đang chờ quyết định có tự chuyển sang tab Tất cả không (107b). */
+export interface AutoSwitchPending {
+  readonly q: string;
+  readonly state: InboxState;
+}
+
+/**
+ * Bước tự chuyển tab sau khi người dùng đổi tìm (107b, thuần):
+ * - `idle`: không có lần đổi tìm nào đang chờ.
+ * - `wait`: dữ liệu đang hiện chưa phải kết quả của lần đổi tìm đó (đang tải, placeholder của key cũ, hay URL đã đổi).
+ * - `stay`: kết quả tab Liên quan có dòng, hoặc dữ liệu không ở tab Liên quan (chưa khớp, không thanh tab), hoặc tab Tất cả cũng rỗng → bỏ lần chờ.
+ * - `check-all`: tab Liên quan rỗng, chưa biết tab Tất cả (cùng q/state) → hỏi tab Tất cả.
+ * - `switch`: tab Liên quan rỗng, tab Tất cả có ít nhất một dòng → chuyển sang Tất cả (`replace`).
+ * `shown` = dữ liệu đang hiện (`null` khi chưa có hoặc là placeholder); `allRows` = số dòng của tab Tất cả cho cùng q/state, `undefined` khi chưa biết.
+ */
+export function autoSwitchStep(
+  pending: AutoSwitchPending | null,
+  shown: {
+    readonly relevantTab: boolean;
+    readonly issues: readonly unknown[];
+    readonly filter: { readonly state: InboxState; readonly q: string | null; readonly view: InboxView };
+  } | null,
+  allRows?: number,
+): "idle" | "wait" | "stay" | "check-all" | "switch" {
+  if (pending === null) return "idle";
+  if (pending.q === "") return "stay";
+  if (shown === null || (shown.filter.q ?? "") !== pending.q || shown.filter.state !== pending.state) return "wait";
+  if (!shown.relevantTab || shown.filter.view !== "relevant" || shown.issues.length > 0) return "stay";
+  if (allRows === undefined) return "check-all";
+  return allRows > 0 ? "switch" : "stay";
+}
+
+/** Dòng báo sau khi tự chuyển sang tab Tất cả (107b). */
+export const AUTO_SWITCHED_LINE = "Không có kết quả trong Liên quan tới tôi, đang hiện tab Tất cả.";

@@ -13,3 +13,5 @@
 .message a { margin-top: var(--space-2); color: var(--ai); }
 .message button { margin-top: var(--space-3); }
 .muted { color: var(--ink-muted); }
+/* Dòng báo đã tự chuyển sang tab Tất cả sau khi tìm (107b). */
+.autoSwitched { margin: 0; color: var(--ink); }

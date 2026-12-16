@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataFilters, filtersFromSearch, projectNotFound, listKind, projectLabel, searchFromFilters, tabKeyTarget, truncatedLine, VIEW_TABS } from "./inbox-search.ts";
+import { autoSwitchStep, dataFilters, filtersFromSearch, projectNotFound, listKind, projectLabel, searchFromFilters, tabKeyTarget, truncatedLine, VIEW_TABS } from "./inbox-search.ts";
 import { fetchIssueList, issueListQueryKey } from "./api.ts";
 
 describe("filtersFromSearch / searchFromFilters", () => {
@@ -113,5 +113,42 @@ describe("dataFilters / projectNotFound (dữ liệu placeholder của key cũ)"
   it("đổi Mở → Đóng: trạng thái hiển thị theo state của data", () => {
     const old = { ...base, project: null, filter: { state: "open" as const, project: null, q: "abc", view: "relevant" as const } };
     expect(dataFilters(old)).toEqual({ state: "open", project: undefined, q: "abc", view: "relevant" });
+  });
+});
+
+describe("107b AC-19 autoSwitchStep (tự chuyển sang tab Tất cả sau khi đổi tìm)", () => {
+  const pending = { q: "課題B", state: "open" as const };
+  const shown = (over: { rows?: number; relevantTab?: boolean; view?: "relevant" | "all"; q?: string | null; state?: "open" | "closed" | "all" } = {}) => ({
+    relevantTab: over.relevantTab ?? true,
+    issues: Array.from({ length: over.rows ?? 0 }, () => ({})),
+    filter: { state: over.state ?? "open", q: over.q === undefined ? "課題B" : over.q, view: over.view ?? "relevant" },
+  });
+  it("không có lần đổi tìm đang chờ → idle (mở URL, đổi lọc trạng thái, đổi tab không kích)", () => {
+    expect(autoSwitchStep(null, shown())).toBe("idle");
+    expect(autoSwitchStep(null, shown(), 3)).toBe("idle");
+  });
+  it("dữ liệu chưa phải kết quả của lần tìm (đang tải, placeholder, q/state khác) → wait", () => {
+    expect(autoSwitchStep(pending, null)).toBe("wait");
+    expect(autoSwitchStep(pending, shown({ q: "課題" }))).toBe("wait");
+    expect(autoSwitchStep(pending, shown({ q: null }))).toBe("wait");
+    expect(autoSwitchStep(pending, shown({ state: "all" }))).toBe("wait");
+  });
+  it("tab Liên quan có dòng → stay (không hỏi tab Tất cả)", () => {
+    expect(autoSwitchStep(pending, shown({ rows: 1 }))).toBe("stay");
+    expect(autoSwitchStep(pending, shown({ rows: 1 }), 5)).toBe("stay");
+  });
+  it("tab Liên quan rỗng, chưa biết tab Tất cả → check-all", () => {
+    expect(autoSwitchStep(pending, shown())).toBe("check-all");
+  });
+  it("tab Tất cả có ít nhất một dòng → switch; cũng rỗng → stay", () => {
+    expect(autoSwitchStep(pending, shown(), 1)).toBe("switch");
+    expect(autoSwitchStep(pending, shown(), 0)).toBe("stay");
+  });
+  it("người chưa khớp (không thanh tab, server trả view all) hay dữ liệu đã ở tab Tất cả → stay", () => {
+    expect(autoSwitchStep(pending, shown({ relevantTab: false, view: "all" }), 3)).toBe("stay");
+    expect(autoSwitchStep(pending, shown({ view: "all" }), 3)).toBe("stay");
+  });
+  it("xoá từ khoá → stay", () => {
+    expect(autoSwitchStep({ q: "", state: "open" }, shown({ q: null }), 3)).toBe("stay");
   });
 });

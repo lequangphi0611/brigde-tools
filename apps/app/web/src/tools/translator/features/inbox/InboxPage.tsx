@@ -13,10 +13,11 @@ import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
 import { InboxGroup } from "./InboxGroup.tsx";
 import { flattenSections, groupInboxRows, inboxRowTime, inboxSectionHeadingIds, type InboxSection } from "./inbox-sections.ts";
-import { dataFilters, filtersFromSearch, listKind, projectNotFound, searchFromFilters, truncatedLine, VIEW_TABS } from "./inbox-search.ts";
+import { AUTO_SWITCHED_LINE, dataFilters, filtersFromSearch, listKind, projectNotFound, searchFromFilters, truncatedLine, VIEW_TABS } from "./inbox-search.ts";
 import { INBOX_VIEW_PANEL_ID, InboxViewTabs } from "./InboxViewTabs.tsx";
 import { IssueRow } from "./IssueRow.tsx";
 import { useIssueList } from "./use-issue-list.ts";
+import { useViewAutoSwitch } from "./use-view-auto-switch.ts";
 import styles from "./InboxPage.module.css";
 
 const route = getRouteApi("/");
@@ -24,7 +25,8 @@ const route = getRouteApi("/");
 /**
  * Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, project đang xem, tìm theo số / title; mới cập nhật trước.
  * Chia thành mục theo ngày của `Issue.updatedAt` theo giờ máy người xem (108); render lại lúc nửa đêm địa phương.
- * Người đã khớp GitHub login có tab "Liên quan tới tôi" / "Tất cả" (107, `view` trên URL).
+ * Người đã khớp GitHub login có tab "Liên quan tới tôi" / "Tất cả" (107, `view` trên URL); tìm không có kết quả ở tab Liên quan mà
+ * tab Tất cả có thì tự chuyển sang Tất cả (107b, `useViewAutoSwitch`).
  */
 export function InboxPage() {
   const search = route.useSearch();
@@ -45,6 +47,10 @@ export function InboxPage() {
         ? issuePanelNav("/", searchFromFilters(next), search.issue, { panelOpen: true })
         : { to: "/", search: searchFromFilters(next), replace },
     );
+  // 107b: lần tự chuyển thay mục lịch sử (`replace`), giữ q và state; panel đang mở thì qua `issuePanelNav` (cũng `replace`).
+  const autoSwitch = useViewAutoSwitch(filters, value.state === "ok" && !stale ? value.data : null, (t) =>
+    go({ ...filters, q: t.q, state: t.state, view: "all" }, true),
+  );
 
   return (
     <PageLayout topbar={<TopbarTitle>Inbox</TopbarTitle>}>
@@ -65,9 +71,19 @@ export function InboxPage() {
           search={search}
           panelIssue={search.issue}
           busy={stale}
-          onQChange={(q) => go({ ...filters, q }, true)}
-          onStateChange={(state) => go({ ...filters, state }, false)}
-          onViewChange={(view) => go({ ...filters, view }, false)}
+          autoSwitched={autoSwitch.noticeShown}
+          onQChange={(q) => {
+            autoSwitch.onSearchChange(q);
+            go({ ...filters, q }, true);
+          }}
+          onStateChange={(state) => {
+            autoSwitch.onOtherChange();
+            go({ ...filters, state }, false);
+          }}
+          onViewChange={(view) => {
+            autoSwitch.onOtherChange();
+            go({ ...filters, view }, false);
+          }}
         />
       ) : null}
       {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={inboxSequence(flattenSections(sections))} /> : null}
@@ -85,12 +101,14 @@ interface BodyProps {
   readonly search: object;
   readonly panelIssue: string | undefined;
   readonly busy: boolean;
+  /** Vừa tự chuyển sang tab Tất cả sau khi tìm (107b): hiện một dòng báo trên các dòng. */
+  readonly autoSwitched: boolean;
   readonly onQChange: (q: string) => void;
   readonly onStateChange: (state: Filters["state"]) => void;
   readonly onViewChange: (view: Filters["view"]) => void;
 }
 
-function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy, onQChange, onStateChange, onViewChange }: BodyProps) {
+function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy, autoSwitched, onQChange, onStateChange, onViewChange }: BodyProps) {
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
   const missing = projectNotFound(data);
@@ -142,6 +160,9 @@ function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy,
       ) : null}
       {kind === "list" ? (
         <>
+          {autoSwitched && data.relevantTab && shown.view === "all" ? (
+            <p role="status" aria-live="polite" className={`${styles.autoSwitched} t-meta`} data-testid="inbox-auto-switched">{AUTO_SWITCHED_LINE}</p>
+          ) : null}
           <p className={`${styles.sub} t-meta`}>Issue đã tải nội dung, mới cập nhật trước.</p>
           {data.total > data.issues.length ? (
             <p role="note" className={`${styles.sub} t-meta`} data-testid="inbox-truncated">{truncatedLine(data.issues.length, data.total)}</p>
