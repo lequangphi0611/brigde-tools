@@ -33,6 +33,6 @@ export function statusProblems(input: StatusProblemsInput): StatusProblem[] {
     else if (input.pollOverdue) problems.push("poll_overdue");
   }
   const outcome = input.lastEngineRun?.outcome;
-  if (outcome !== undefined && outcome !== "ok" && outcome !== "input_too_large") problems.push("engine_failed");
+  if (outcome !== undefined && outcome !== "ok" && outcome !== "input_too_large" && outcome !== "output_too_large") problems.push("engine_failed");
   return problems;
 }

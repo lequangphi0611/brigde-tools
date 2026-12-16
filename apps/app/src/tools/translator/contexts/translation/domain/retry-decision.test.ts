@@ -21,6 +21,9 @@ describe("retryDecision", () => {
   it("AC-13: input_too_large failed ngay", () => {
     expect(retryDecision("input_too_large", 1, P, now)).toEqual({ action: "fail", lastError: "input_too_large" });
   });
+  it("121 AC-7: output_too_large failed ngay", () => {
+    expect(retryDecision("output_too_large", 1, P, now)).toEqual({ action: "fail", lastError: "output_too_large" });
+  });
   it("AC-14: not_configured chờ retryMaxDelaySec, trừ lại lần thử, không bao giờ failed", () => {
     expect(retryDecision("not_configured", 1, P, now)).toEqual({ action: "wait", attempts: 0, nextAttemptAt: "2026-11-20T10:30:00.000Z", lastError: "not_configured", delaySec: 1800 });
     expect(retryDecision("not_configured", 3, P, now)).toMatchObject({ action: "wait", attempts: 2 });

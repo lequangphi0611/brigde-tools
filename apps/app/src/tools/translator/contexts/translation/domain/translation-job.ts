@@ -6,7 +6,7 @@ export type { JobItemReason };
 export type JobStatus = "queued" | "running" | "failed";
 
 /** Mã lỗi lưu ở `job.last_error`: `TranslationFailureReason` hoặc `internal` (lỗi không phải TranslationFailure). */
-export type JobErrorCode = "not_configured" | "input_too_large" | "timeout" | "process_failed" | "bad_output" | "internal";
+export type JobErrorCode = "not_configured" | "input_too_large" | "output_too_large" | "timeout" | "process_failed" | "bad_output" | "internal";
 
 /** Mục của job (`job_content`): một `Content` cần dịch và vì sao. */
 export interface JobItem {

@@ -47,6 +47,7 @@ describe("statusProblems (AC-24)", () => {
     expect(statusProblems({ ...base, lastEngineRun: { outcome: "not_configured" } })).toEqual(["engine_failed"]);
     expect(statusProblems({ ...base, lastEngineRun: { outcome: "ok" } })).toEqual([]);
     expect(statusProblems({ ...base, lastEngineRun: { outcome: "input_too_large" } })).toEqual([]);
+    expect(statusProblems({ ...base, lastEngineRun: { outcome: "output_too_large" } })).toEqual([]);
   });
 
   it("thứ tự cố định", () => {

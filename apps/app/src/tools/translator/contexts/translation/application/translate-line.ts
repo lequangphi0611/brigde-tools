@@ -9,7 +9,7 @@ import type { TranslationProviderId } from "../domain/translation-provider.ts";
  * `cancel` luôn có (chỉ xảy ra sau khi chọn engine); `retry`/`fail`/`wait` vắng chỉ khi lỗi `internal` xảy ra trước khi chọn engine.
  */
 export type TranslateOutcome =
-  | { kind: "ok"; jobId: number; segments: number; chars: number; engine: "called" | "skipped"; attempt: number; ms: number; provider: TranslationProviderId }
+  | { kind: "ok"; jobId: number; segments: number; chars: number; engine: "called" | "skipped"; attempt: number; ms: number; outTokens?: number; provider: TranslationProviderId }
   | { kind: "retry"; jobId: number; reason: JobErrorCode; attempt: number; maxAttempts: number; nextSec: number; ms: number; provider?: TranslationProviderId }
   | { kind: "fail"; jobId: number; reason: JobErrorCode; attempt: number; maxAttempts: number; ms: number; provider?: TranslationProviderId }
   | { kind: "wait"; jobId: number; reason: JobErrorCode; nextSec: number; provider?: TranslationProviderId }
@@ -23,7 +23,7 @@ const providerSuffix = (provider: TranslationProviderId | undefined): string => 
 export function formatTranslateLine(o: TranslateOutcome): string {
   switch (o.kind) {
     case "ok":
-      return `[translate] OK job=${o.jobId} segments=${o.segments} chars=${o.chars} engine=${o.engine} attempt=${o.attempt} ms=${o.ms}${providerSuffix(o.provider)}`;
+      return `[translate] OK job=${o.jobId} segments=${o.segments} chars=${o.chars} engine=${o.engine} attempt=${o.attempt} ms=${o.ms}${o.outTokens !== undefined ? ` outTokens=${o.outTokens}` : ""}${providerSuffix(o.provider)}`;
     case "retry":
       return `[translate] RETRY job=${o.jobId} reason=${o.reason} attempt=${o.attempt}/${o.maxAttempts} next=${o.nextSec}s ms=${o.ms}${providerSuffix(o.provider)}`;
     case "fail":

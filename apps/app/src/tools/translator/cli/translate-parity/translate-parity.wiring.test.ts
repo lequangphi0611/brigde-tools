@@ -155,7 +155,7 @@ describe("AC-11 lùi JSON qua prompt và max_tokens qua provider thật (fetch g
     const aApi = sampleOf(report, "a.json")["anthropic-api"];
     expect(aApi).toMatchObject({ outcome: "ok", calls: [{ result: "ok", requests: 2 }] });
     const bApi = sampleOf(report, "b.json")["anthropic-api"];
-    expect(bApi).toMatchObject({ outcome: "fail", code: "translate:bad_output", calls: [{ result: "bad_output", requests: 1 }] });
+    expect(bApi).toMatchObject({ outcome: "fail", code: "translate:output_too_large", calls: [{ result: "bad_output", requests: 1 }] });
     expect(bApi["diagnostic"]).toContain("stop=max_tokens");
     const s = report["summary"]["anthropic-api"];
     expect(s).toMatchObject({ fallbackCalls: 1, stopMaxTokens: 1 });

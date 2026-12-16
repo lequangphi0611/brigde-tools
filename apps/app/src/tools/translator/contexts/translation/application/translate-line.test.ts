@@ -4,6 +4,8 @@ import { formatQueueFailLine, formatQueueStartLine, formatQueueStopLine, formatT
 describe("AC-23 dòng log chỉ có mã và số", () => {
   const cases: Array<[TranslateOutcome, string]> = [
     [{ kind: "ok", jobId: 17, segments: 3, chars: 1450, engine: "called", attempt: 1, ms: 153842, provider: "claude-cli" }, "[translate] OK job=17 segments=3 chars=1450 engine=called attempt=1 ms=153842 provider=claude-cli"],
+    [{ kind: "ok", jobId: 19, segments: 3, chars: 41210, engine: "called", attempt: 1, ms: 412345, outTokens: 27311, provider: "anthropic-api" }, "[translate] OK job=19 segments=3 chars=41210 engine=called attempt=1 ms=412345 outTokens=27311 provider=anthropic-api"],
+    [{ kind: "fail", jobId: 21, reason: "output_too_large", attempt: 1, maxAttempts: 3, ms: 9, provider: "anthropic-api" }, "[translate] FAIL job=21 reason=output_too_large attempt=1/3 ms=9 provider=anthropic-api"],
     [{ kind: "ok", jobId: 18, segments: 1, chars: 210, engine: "skipped", attempt: 1, ms: 4, provider: "anthropic-api" }, "[translate] OK job=18 segments=1 chars=210 engine=skipped attempt=1 ms=4 provider=anthropic-api"],
     [{ kind: "retry", jobId: 19, reason: "timeout", attempt: 1, maxAttempts: 3, nextSec: 60, ms: 300012 }, "[translate] RETRY job=19 reason=timeout attempt=1/3 next=60s ms=300012"],
     [{ kind: "fail", jobId: 19, reason: "timeout", attempt: 3, maxAttempts: 3, ms: 300010 }, "[translate] FAIL job=19 reason=timeout attempt=3/3 ms=300010"],

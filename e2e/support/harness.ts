@@ -268,7 +268,7 @@ export class Harness {
   async runTranslation(): Promise<{ ok: number; retried: number; failed: number; skipped: number; remaining: number }> {
     return (await this.api.post("/__test__/translate")).json();
   }
-  /** Làm `count` lần dịch kế tiếp lỗi với `reason` (timeout, process_failed, bad_output, input_too_large, not_configured). */
+  /** Làm `count` lần dịch kế tiếp lỗi với `reason` (timeout, process_failed, bad_output, input_too_large, output_too_large, not_configured). */
   async failTranslations(count: number, reason: string) {
     await this.api.post("/__test__/translator/failures", { data: { count, reason } });
   }

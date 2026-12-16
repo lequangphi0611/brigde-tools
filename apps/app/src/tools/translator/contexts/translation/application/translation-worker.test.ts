@@ -53,6 +53,7 @@ class Probe implements Translator {
   calls: TranslationRequest[] = [];
   failures: Error[] = [];
   alwaysFail: Error | null = null;
+  outputTokens: number | undefined;
   hold = false;
   pending: Array<{ release: () => void; fail: (e: Error) => void }> = [];
   active = 0;
@@ -66,7 +67,8 @@ class Probe implements Translator {
       if (this.hold) await new Promise<void>((resolve, reject) => this.pending.push({ release: resolve, fail: reject }));
       const failure = this.alwaysFail ?? this.failures.shift();
       if (failure) throw failure;
-      return await this.inner.translate(request);
+      const result = await this.inner.translate(request);
+      return this.outputTokens === undefined ? result : { ...result, outputTokens: this.outputTokens };
     } finally {
       this.active--;
     }
@@ -442,6 +444,23 @@ describe("AC-12, AC-13, AC-15", () => {
     env.probe.failures = [new TranslationFailure("input_too_large")];
     expect(await env.worker.drain()).toMatchObject({ failed: 1, remaining: 0 });
     expect(env.repo.list()[0]).toMatchObject({ status: "failed", attempts: 1, nextAttemptAt: null, lastError: "input_too_large" });
+  });
+  it("121 AC-7: output_too_large failed ngay ở lần 1, không hẹn thử lại, log FAIL, lần gọi cuối ghi outcome", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.failures = [new TranslationFailure("output_too_large")];
+    expect(await env.worker.drain()).toMatchObject({ failed: 1, remaining: 0 });
+    expect(env.probe.calls).toHaveLength(1);
+    expect(env.repo.list()[0]).toMatchObject({ status: "failed", attempts: 1, nextAttemptAt: null, lastError: "output_too_large" });
+    expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=output_too_large attempt=1/3 ms=0 provider=claude-cli");
+    expect(env.engineRuns.value).toEqual({ at: iso("10:00"), outcome: "output_too_large", provider: "claude-cli" });
+  });
+  it("121 AC-9: dòng OK có outTokens= khi translator báo, không có khi vắng", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.probe.outputTokens = 27311;
+    await env.worker.drain();
+    expect(env.logs.at(-1)).toMatch(/^\[translate\] OK job=1 segments=1 chars=\d+ engine=called attempt=1 ms=0 outTokens=27311 provider=claude-cli$/);
   });
   it("AC-15 lỗi thường là internal, tính một lần thử", async () => {
     setIssueA();

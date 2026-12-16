@@ -393,6 +393,6 @@ export class TranslationWorker {
       publisher.publish([{ type: "TranslationReady", projectId: job.projectId, issueId: job.issueId, contents: items, occurredAt: translatedAt }]);
     });
     if (result.model !== null) this.recordEngineRun("ok", provider); // trúng cache hết (engine=skipped) thì không gọi engine
-    return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms(), provider };
+    return { kind: "ok", jobId: job.id, segments: contents.length, chars, engine: result.model !== null ? "called" : "skipped", attempt: job.attempts, ms: ms(), ...(result.outputTokens !== undefined ? { outTokens: result.outputTokens } : {}), provider };
   }
 }

@@ -16,7 +16,7 @@ import type { EngineCallLog } from "./recording-engine.ts";
  * Route `/__test__` riêng của tool translator (GitHub giả, poll, dịch, toast, project, probe Claude CLI). URL tương đối;
  * `apps/app/src/test-harness/routes.ts` mount chúng ở gốc `/__test__` (028b D-5).
  */
-const FAILURE_REASONS: readonly TranslationFailureReason[] = ["not_configured", "input_too_large", "timeout", "process_failed", "bad_output"];
+const FAILURE_REASONS: readonly TranslationFailureReason[] = ["not_configured", "input_too_large", "timeout", "process_failed", "bad_output", "output_too_large"];
 
 const GITHUB_FAILURE_REASONS: readonly GitHubFailureReason[] = [
   "gh_not_found", "not_authenticated", "scope_missing", "project_not_found", "projects_v2_unsupported", "network", "timeout", "process_failed", "bad_output",
