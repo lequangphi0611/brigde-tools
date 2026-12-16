@@ -327,7 +327,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/invites/:token/signup", "app", "write", "public"],
       ["GET", "/api/issues", "translator", "read", ""],
       ["GET", "/api/issues/:id", "translator", "read", ""],
-      ["POST", "/api/issues/:id/translate-now", "translator", "write", ""],
+      ["POST", "/api/issues/:id/translate-now", "translator", "scoped", ""],
       ["GET", "/api/unread", "translator", "read", ""],
       ["POST", "/api/issues/:id/read", "translator", "write", ""],
       ["PUT", "/api/issues/:id/read", "translator", "self", ""],
@@ -397,6 +397,11 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/worklog-assistant/log-batch/preview", "worklog-assistant", "read", ""],
       ["POST", "/api/worklog-assistant/log-batch", "worklog-assistant", "self", ""],
     ]);
+  });
+
+  it("116 AC-15 bảng route: chỉ POST translate-now là scoped; các route ghi khác của translator giữ write", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    expect(apiTable.filter((r) => r.access === "scoped").map((r) => `${r.method} ${r.path} ${r.tool}`)).toEqual(["POST /api/issues/:id/translate-now translator"]);
   });
 
   it("091 D-6, 094 D-6, 099 D-7, 100 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date, DELETE /api/worklog-assistant/rule-sets/:id, DELETE /api/worklog-assistant/rule-sets/:id/share và DELETE /api/worklog-assistant/edit-examples/:id nhận request không thân thiếu Content-Type (bodyOptional)", () => {

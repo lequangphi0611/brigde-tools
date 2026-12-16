@@ -176,10 +176,19 @@ export function registerTranslatorApi(
     const view = deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c), relevantTo);
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
-  api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "write" }, (c) => {
+  // (116, D-1/D-2, ADR-0053) Mức `scoped`: member có translator qua cổng; handler BẮT BUỘC kiểm phạm vi (use case nhận `projectScopeOf`),
+  // ngoài phạm vi trả đúng như không tồn tại (404). Luật key của người yêu cầu không cho key → 409 `ai_unavailable` + `reason`, không job.
+  api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "scoped" }, (c) => {
     const id = c.req.param("id");
     const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id, { scope: projectScopeOf(c), requester: requesterOf(c) });
-    return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
+    switch (result.kind) {
+      case "queued":
+        return c.json({ queued: result.count });
+      case "ai_unavailable":
+        return c.json({ error: "ai_unavailable", reason: result.reason }, 409);
+      case "issue_not_found":
+        return c.json({ error: "issue_not_found" }, 404);
+    }
   });
   // Đã đọc / chưa đọc + chuông (006b), theo người xem (103, D-4). GET không đổi dữ liệu. Lệnh đọc mức `self` là PUT (web dùng);
   // POST cùng đường dẫn giữ mức `write` (chỉ admin, 030 AC-19) và chạy cùng use case trên read state của chính người gọi.

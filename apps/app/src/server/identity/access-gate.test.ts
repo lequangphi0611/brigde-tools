@@ -5,6 +5,7 @@ import { SqliteUserAccessRepository } from "../../contexts/identity-access/infra
 import { CHEAP_SCRYPT_PARAMS, ScryptPasswordHasher } from "../../contexts/identity-access/infrastructure/scrypt-password-hasher.ts";
 import { SqliteUserAccountRepository } from "../../contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
 import { SqliteTrackingRepository } from "../../tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
+import { contentHash } from "../../tools/translator/contexts/tracking/domain/content.ts";
 import { SqliteUnitOfWork } from "../../shared/infrastructure/sqlite/sqlite-unit-of-work.ts";
 import type { ApiRouteEntry } from "../api-route.ts";
 import { createAppWithApiTable } from "../app.ts";
@@ -437,5 +438,70 @@ describe("103 AC-7 HTTP: mỗi người chỉ đọc và ghi read state của m�
     const anon = await app.request("/api/issues/I_Y/read", { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ upTo: T }) }, LAN);
     expect(anon.status).toBe(401);
     expect(await count(cookies.MT)).toBe(1);
+  });
+});
+
+describe("116 AC-5 HTTP: POST /api/issues/:id/translate-now mức scoped, chỉ trong board được xem", () => {
+  const send = (p: string, c: string | undefined, opts: { json?: boolean; env?: object } = {}) =>
+    app.request(p, { method: "POST", headers: { ...(opts.json !== false ? JSON_HEADERS : {}), ...(c ? { cookie: c } : {}) }, body: "{}" }, opts.env ?? LOOPBACK);
+  const jobsOf = (issueId: string) =>
+    deps.storage.raw.prepare("SELECT requester_user_id AS userId, requester_key_rule AS keyRule FROM job WHERE issue_id = ?").all(issueId) as Array<{ userId: number; keyRule: string }>;
+
+  beforeEach(() => {
+    // Member có translator chỉ được cấp org:fake/2; I_A chỉ trên P1, I_Y chỉ trên P2, I_B trên cả hai; mỗi issue có title chưa dịch.
+    const T = new Date(deps.harness!.clock.now().getTime() + 60_000).toISOString();
+    const tracking = new SqliteTrackingRepository(deps.storage);
+    tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
+    tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });
+    for (const [id, boards] of [["I_A", ["org:fake/1"]], ["I_Y", ["org:fake/2"]], ["I_B", ["org:fake/1", "org:fake/2"]]] as const) {
+      tracking.saveIssue({ id, projectId: boards[0], ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 1, url: `https://h/${id}`, assignees: [] });
+      for (const board of boards) tracking.saveProjectIssue({ projectId: board, issueId: id, closed: false, onBoard: true });
+      tracking.upsertContents(id, [{ id: `title:${id}`, kind: "title", ghId: null, author: null, text: `題名${id}`, hash: contentHash(`題名${id}`), ghCreatedAt: null, ghUpdatedAt: T, mentions: [] }]);
+    }
+    setAccess.set(ids.MT, [{ tool: "translator", projects: ["org:fake/2"] }]);
+  });
+
+  it("member: ngoài phạm vi và không tồn tại cùng 404 issue_not_found, không job; trong phạm vi (cả issue trên hai board) 200, job mang người yêu cầu luật requester", async () => {
+    const outside = await send("/api/issues/I_A/translate-now", cookies.MT);
+    const missing = await send("/api/issues/khong-co/translate-now", cookies.MT);
+    expect([outside.status, await outside.json()]).toEqual([404, { error: "issue_not_found" }]);
+    expect([missing.status, await missing.json()]).toEqual([404, { error: "issue_not_found" }]);
+    expect(jobsOf("I_A")).toEqual([]);
+
+    for (const id of ["I_Y", "I_B"]) {
+      const res = await send(`/api/issues/${id}/translate-now`, cookies.MT);
+      expect([id, res.status, await res.json()]).toEqual([id, 200, { queued: 1 }]);
+      expect(jobsOf(id)).toEqual([{ userId: ids.MT, keyRule: "requester" }]);
+    }
+  });
+
+  it("admin: phạm vi all, job mang người yêu cầu luật app", async () => {
+    const res = await send("/api/issues/I_A/translate-now", cookies.A);
+    expect([res.status, await res.json()]).toEqual([200, { queued: 1 }]);
+    expect(jobsOf("I_A")).toEqual([{ userId: expect.any(Number), keyRule: "app" }]);
+  });
+
+  it("member không tool 403 forbidden; không phiên 401; thiếu Content-Type JSON 415; handler không chạy", async () => {
+    const noTool = await send("/api/issues/I_Y/translate-now", cookies.MN);
+    expect([noTool.status, await noTool.json()]).toEqual([403, { error: "forbidden" }]);
+    const anon = await send("/api/issues/I_Y/translate-now", undefined, { env: LAN });
+    expect([anon.status, await anon.json()]).toEqual([401, { error: "unauthenticated" }]);
+    const form = await send("/api/issues/I_Y/translate-now", cookies.MT, { json: false });
+    expect([form.status, await form.json()]).toEqual([415, { error: "unsupported_media_type" }]);
+    expect(jobsOf("I_Y")).toEqual([]);
+  });
+
+  it("radio API, luật key chung không cho key (tắt member-translate, member chưa có key riêng) → 409 ai_unavailable + reason, không job, không bí mật; admin (luật app) vẫn xếp được", async () => {
+    expect(deps.aiSettings.saveBaseUrl.save("https://litellm.corp-test.local", 1)).toEqual({ ok: true });
+    expect(deps.aiSettings.saveAppKey.save({ token: "sk-app-0123456789abcdefAPPK", model: "app-m" }, 1)).toEqual({ ok: true });
+    expect(deps.aiSettings.selectProvider.select("anthropic-api", 1)).toMatchObject({ ok: true });
+    expect(deps.aiSettings.setSharedKeyScope.set("member-translate", false, 1)).toMatchObject({ ok: true });
+    const blocked = await send("/api/issues/I_Y/translate-now", cookies.MT);
+    const body = await blocked.text();
+    expect([blocked.status, JSON.parse(body)]).toEqual([409, { error: "ai_unavailable", reason: "shared_key_off" }]);
+    for (const secret of ["sk-app", "0123456789abcdef", "litellm.corp-test.local", "app-m"]) expect(body).not.toContain(secret);
+    expect(jobsOf("I_Y")).toEqual([]);
+    const admin = await send("/api/issues/I_Y/translate-now", cookies.A);
+    expect([admin.status, await admin.json()]).toEqual([200, { queued: 1 }]);
   });
 });
