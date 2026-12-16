@@ -128,6 +128,11 @@ export interface JiraWorklogSeed {
   author: { key?: string; name?: string; accountId?: string };
   started: string;
   timeSpentSeconds: number;
+  /**
+   * (113 D-6) Comment thô như Jira trả: Server/DC chuỗi (≤ 4000 ký tự), Jira Cloud tài liệu ADF (object); giá trị JSON khác (vd. số)
+   * cũng nhận để mô phỏng Jira trả sai dạng; ≤ 64 KiB khi `JSON.stringify`. Vắng = Jira không trả comment. Fake đọc như adapter thật.
+   */
+  comment?: unknown;
 }
 /** Một ticket giả và mọi worklog (mọi tác giả) trên đó (090 D-10). `key` 1–255; `summary` ≤ 255 (vắng = Jira không trả summary). */
 export interface JiraIssueSeed {

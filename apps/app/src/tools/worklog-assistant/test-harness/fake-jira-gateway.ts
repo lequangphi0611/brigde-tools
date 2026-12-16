@@ -2,6 +2,7 @@ import { cloudIdentityOf, jiraIdentityOf } from "../contexts/worklog/domain/jira
 import { isJiraIssueKey } from "../contexts/worklog/domain/jira-issue-key.ts";
 import { isCloudJiraVersion, isJiraVersion, serverInfoOf } from "../contexts/worklog/domain/jira-server-check.ts";
 import { cloudWorklogOf, jiraIssueSummaryOf, jiraWorklogOf } from "../contexts/worklog/domain/jira-worklog.ts";
+import { adfDocOf } from "../contexts/worklog/infrastructure/jira-http/cloud-jira-api.ts";
 import { jiraMessagesOf, worklogWriteBodyOf } from "../contexts/worklog/domain/log-batch.ts";
 import { VN_UTC_OFFSET_MINUTES } from "../contexts/worklog/domain/vn-date.ts";
 import {
@@ -95,6 +96,11 @@ export interface FakeJiraWorklogSeed {
   readonly author: { readonly key?: string; readonly name?: string; readonly accountId?: string };
   readonly started: string;
   readonly timeSpentSeconds: number;
+  /**
+   * (113 D-6) Comment thô như Jira trả trong `issue/{key}/worklog`: Server/DC chuỗi, Cloud tài liệu ADF (object); vắng = Jira không trả
+   * comment. Fake giữ nguyên giá trị; luật đọc (chuẩn hoá, ADF → chữ) là của domain/adapter.
+   */
+  readonly comment?: unknown;
 }
 
 /** Một ticket giả và mọi worklog (mọi tác giả) trên đó (090 D-10). */
@@ -439,6 +445,8 @@ export class FakeJiraGateway implements JiraGateway {
       author,
       started: step.startedOverride ?? request.started,
       timeSpentSeconds: request.timeSpentSeconds,
+      // (113 D-6) Comment như Jira sẽ trả khi đọc lại: Server chuỗi đã gửi, Cloud tài liệu ADF dựng bằng đúng hàm của adapter.
+      comment: cloud ? adfDocOf(request.comment) : request.comment,
     };
     const w = parserOf(auth)(seed, key, issue.summary); // cùng luật kiểm dạng của adapter: response sai → not_jira
     if (w === null) return { kind: "not_jira" };
