@@ -15,6 +15,8 @@ export interface UserAccount {
   readonly mustChangePassword: boolean;
   /** Khoá tài khoản (033): ISO UTC từ `Clock`; `null` = không khoá. */
   readonly lockedAt: string | null;
+  /** GitHub login tự đặt (104, ADR-0049); `null` = dùng username. */
+  readonly githubLogin: string | null;
 }
 
 export interface Session {

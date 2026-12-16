@@ -141,7 +141,7 @@ describe("GET /api/issues/:id và /api/issues (AC-23, AC-14 phần API)", () => 
     expect(res.status).toBe(200);
     const { issues } = await res.json();
     expect(issues).toEqual([
-      { id: "I_A", repo: "acme/web", number: 12, closed: false, ghUpdatedAt: "2026-11-20T10:00:00Z", titleSource: "題名", titleTranslation: { text: "[vi] 題名", stale: false }, unread: true, lastTranslatedAt: expect.any(String) },
+      { id: "I_A", repo: "acme/web", number: 12, closed: false, ghUpdatedAt: "2026-11-20T10:00:00Z", titleSource: "題名", titleTranslation: { text: "[vi] 題名", stale: false }, unread: true, lastTranslatedAt: expect.any(String), matchedByNumber: false, pinned: false },
     ]);
   });
 });
@@ -152,13 +152,15 @@ describe("010 AC-3 GET /api/issues với tham số lọc", () => {
     const res = await app.request("/api/issues");
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(Object.keys(body).sort()).toEqual(["counts", "filter", "issues", "project", "projects", "total"]);
+    expect(Object.keys(body).sort()).toEqual(["counts", "filter", "issues", "nextOmittedUpdatedAt", "pinned", "project", "projects", "relevantTab", "total"]);
+    expect(body.nextOmittedUpdatedAt).toBeNull();
     expect(body).toMatchObject({
       total: 1,
       counts: { open: 1, closed: 0 },
       projects: [{ seq: 1, title: "Fake Project", owner: "fake", ownerType: "org", number: 1 }],
       project: { seq: 1, title: "Fake Project" },
-      filter: { state: "open", project: 1, q: null },
+      filter: { state: "open", project: 1, q: null, view: "all" },
+      relevantTab: false,
     });
     expect(body.issues.map((r: { id: string }) => r.id)).toEqual(["I_A"]);
   });
@@ -166,13 +168,13 @@ describe("010 AC-3 GET /api/issues với tham số lọc", () => {
   it("state=all&project=2&q=%23%2012 → filter echo, q cắt khoảng trắng", async () => {
     await post("/reset");
     const body = await (await app.request("/api/issues?state=all&project=2&q=%23%2012")).json();
-    expect(body.filter).toEqual({ state: "all", project: 2, q: "# 12" });
+    expect(body.filter).toEqual({ state: "all", project: 2, q: "# 12", view: "all" });
     expect(body).toMatchObject({ project: null, issues: [], total: 0 });
     expect((await (await app.request("/api/issues?q=%20%2012%20")).json()).filter.q).toBe("12");
   });
 
-  it("state sai, project không hợp lệ, q > 200 ký tự → 400 invalid_input; q = 200 vẫn nhận", async () => {
-    for (const q of ["state=xyz", "project=0", "project=abc", "project=1.5", `q=${"a".repeat(201)}`]) {
+  it("state sai, view sai (107), project không hợp lệ, q > 200 ký tự → 400 invalid_input; q = 200 vẫn nhận", async () => {
+    for (const q of ["state=xyz", "view=mine", "project=0", "project=abc", "project=1.5", `q=${"a".repeat(201)}`]) {
       const res = await app.request(`/api/issues?${q}`);
       expect(res.status, q).toBe(400);
       expect(await res.json()).toEqual({ error: "invalid_input" });
@@ -558,7 +560,7 @@ describe("006b AC-A16 API đã đọc / chưa đọc", () => {
       await app.request("/api/issues");
       await app.request("/api/issues/I_A");
     }
-    expect(deps.queries.unread.get().count).toBe(1);
+    expect(deps.queries.unread.get({ viewer: "user:1", scope: { kind: "all" } }).count).toBe(1); // admin mặc định fake-user
   });
 
   it("read: 404 issue_not_found, 409 issue_not_loaded, 400 invalid_input, 415 thiếu Content-Type", async () => {

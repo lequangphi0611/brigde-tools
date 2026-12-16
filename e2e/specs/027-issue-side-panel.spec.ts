@@ -96,7 +96,7 @@ test("AC-1 Bấm dòng Inbox mở panel, danh sách vẫn ở sau", async ({ pag
 
   await urlIs(page, "I_A");
   await expect(panel(page)).toHaveAttribute("role", "dialog");
-  await expect(panel(page)).toHaveAttribute("aria-modal", "true");
+  await expect(panel(page)).not.toHaveAttribute("aria-modal", "true");
   await expect(panel(page)).toHaveAccessibleName(`[vi] ${TITLE}`);
   await expect(panel(page).getByTestId("issue-page")).toBeVisible();
   await expect(panel(page).getByTestId("issue-title-vi")).toHaveText(`[vi] ${TITLE}`);
@@ -214,23 +214,18 @@ test("AC-6 Nút đóng", async ({ page, harness }) => {
   await expect(backlogTitle(page, "I_Y")).toBeFocused();
 });
 
-test("AC-7 Bấm ra ngoài panel thì đóng, không mở dòng bị bấm", async ({ page, harness }) => {
+test("AC-7 Bấm dòng khác khi panel đang mở thì panel đổi sang issue đó", async ({ page, harness }) => {
   await seedTranslated(harness, [issueA(), issueD()]);
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
   await expect(page.getByTestId("issue-row")).toHaveCount(2, T10);
   await openPanelFromInbox(page, "I_A");
 
-  const p = await panel(page).boundingBox();
-  const d = await inboxRow(page, "I_D").boundingBox();
-  const sidebar = await page.getByTestId("app-sidebar").boundingBox();
-  expect(p && d && sidebar).toBeTruthy();
-  const x = (p?.x ?? 0) - 20;
-  expect(x).toBeGreaterThan((sidebar?.x ?? 0) + (sidebar?.width ?? 0));
-  await page.mouse.click(x, (d?.y ?? 0) + (d?.height ?? 0) / 2);
+  await inboxLink(page, "I_D").click();
 
-  await expect(panel(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/$/);
+  await urlIs(page, "I_D");
+  await expect(panel(page)).toHaveCount(1);
+  await expect(panel(page).getByTestId("issue-title-vi")).toHaveText("[vi] 別の課題D", T10);
   await expect(page.getByTestId("issue-row")).toHaveCount(2);
 });
 
@@ -576,20 +571,22 @@ test("AC-21 j/k không làm gì khi issue đang xem không còn trong danh sách
   await expect.poll(() => page.evaluate(() => document.activeElement !== document.body && document.activeElement !== null)).toBe(true);
 });
 
-test("AC-22 Bàn phím và focus trong panel", async ({ page, harness }) => {
+test("AC-22 Bàn phím và focus: focus vào panel khi mở, không bẫy Tab", async ({ page, harness }) => {
   await seedTranslated(harness, [issueA(), issueD()]);
   await open(page);
   await openPanelFromInbox(page, "I_A");
   await expect.poll(() => focusInPanel(page)).toBe(true);
 
-  for (let i = 0; i < 20; i++) {
-    await page.keyboard.press("Tab");
-    expect(await focusInPanel(page), `Tab lần ${i + 1}`).toBe(true);
-  }
-  for (let i = 0; i < 20; i++) {
-    await page.keyboard.press("Shift+Tab");
-    expect(await focusInPanel(page), `Shift+Tab lần ${i + 1}`).toBe(true);
-  }
+  await page.keyboard.press("Shift+Tab");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const a = document.activeElement;
+        return a !== null && a !== document.body && a.closest('[data-testid="issue-panel"]') === null && a.closest("main") !== null;
+      }),
+    )
+    .toBe(true);
+  await expect(panel(page)).toBeVisible();
 });
 
 test("AC-23 Bố cục panel và hai chế độ hiển thị", async ({ page, harness }) => {

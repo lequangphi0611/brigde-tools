@@ -48,11 +48,11 @@ describe("048 AC-20 unreadCount theo project", () => {
     for (const [p, i] of [["org:fake/1", "A"], ["org:fake/2", "A"], ["org:fake/2", "K"]] as const) {
       tracking.saveProjectIssue({ projectId: p, issueId: i, closed: false, onBoard: true });
     }
-    tracking.updateReadState("A", { unreadSince: T, lastTranslatedAt: T });
-    tracking.updateReadState("K", { unreadSince: T, lastTranslatedAt: T });
+    tracking.setLastTranslatedAt("A", T);
+    tracking.setLastTranslatedAt("K", T);
     const counts = () => query.get({ viewer: V, scope: { kind: "all" } }).projects.map((p) => [p.seq, p.unreadCount]);
     expect(counts()).toEqual([[1, 1], [2, 2]]);
-    tracking.updateReadState("A", { unreadSince: null, lastTranslatedAt: T });
+    tracking.saveReadMark(V, "A", { readUpTo: T, unreadSince: null, assignedAt: null });
     expect(counts()).toEqual([[1, 0], [2, 1]]);
     expect(query.get({ viewer: V, scope: { kind: "all" } }).project?.unreadCount).toBe(0);
   });
@@ -60,17 +60,17 @@ describe("048 AC-20 unreadCount theo project", () => {
 
 describe("031 AC-4 ViewingProjectQuery theo phạm vi", () => {
   const only = (...ids: string[]) => ({ kind: "only" as const, projectIds: new Set(ids) });
-  it("member: board được cấp, unreadCount 0, không ghi lựa chọn", () => {
+  it("member: board được cấp, unreadCount theo chính member (103), không ghi lựa chọn", () => {
     tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
     tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });
     tracking.saveIssue({ id: "U", projectId: "org:fake/2", ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 1, url: "https://h/U", assignees: [] });
     tracking.saveProjectIssue({ projectId: "org:fake/2", issueId: "U", closed: false, onBoard: true });
-    tracking.updateReadState("U", { unreadSince: T, lastTranslatedAt: T });
+    tracking.setLastTranslatedAt("U", T);
     expect(query.get({ viewer: V, scope: { kind: "all" } }).projects.map((p) => [p.seq, p.unreadCount])).toEqual([[1, 0], [2, 1]]);
     tracking.saveViewingProject(V, "org:fake/1", T);
     const v = query.get({ viewer: V, scope: only("org:fake/2") });
     expect(v.project?.seq).toBe(2);
-    expect(v.projects.map((p) => [p.seq, p.unreadCount])).toEqual([[2, 0]]);
+    expect(v.projects.map((p) => [p.seq, p.unreadCount])).toEqual([[2, 1]]);
     expect(tracking.getViewingProject(V)).toBe("org:fake/1");
     expect(query.get({ viewer: V, scope: only() })).toEqual({ project: null, projects: [] });
   });

@@ -10,7 +10,7 @@ import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { searchNoResultsCopy } from "../../shared/no-results-copy.ts";
 import { normalizeSearchText } from "../../shared/search-param.ts";
 import type { BacklogDto, BacklogState } from "./api.ts";
-import { backlogSequence, IssuePanel } from "../issue-reader/index.ts";
+import { backlogSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
 import { BacklogFilters } from "./BacklogFilters.tsx";
 import { BacklogRow } from "./BacklogRow.tsx";
 import { emptyCopy, projectName, projectRefLabel, scanLine, truncatedLine } from "./backlog-labels.ts";
@@ -30,8 +30,11 @@ export function BacklogPage() {
   const now = new Date();
 
   // Ô tìm dùng replace (không đầy lịch sử); đổi trạng thái giữ từ khoá. Project không nằm trên URL (048).
-  const go = (next: BacklogState, nextQ: string, replace = false): void =>
-    void navigate({ to: "/backlog", search: { ...(next !== "open" ? { state: next } : {}), ...(nextQ !== "" ? { q: nextQ } : {}) }, replace });
+  // Panel đang mở: đổi lọc/tìm giữ panel và issue đang xem, `replace` để Back vẫn đóng panel (112 D-4).
+  const go = (next: BacklogState, nextQ: string, replace = false): void => {
+    const nextSearch = { ...(next !== "open" ? { state: next } : {}), ...(nextQ !== "" ? { q: nextQ } : {}) };
+    void navigate(search.issue !== undefined ? issuePanelNav("/backlog", nextSearch, search.issue, { panelOpen: true }) : { to: "/backlog", search: nextSearch, replace });
+  };
 
   return (
     <PageLayout topbar={<TopbarTitle>Backlog</TopbarTitle>}>
@@ -150,7 +153,7 @@ function Body({ data, state, q, busy, requestedSeq, search, panelIssue, now, pen
           ) : (
             <ul className={styles.list} data-testid="backlog-list">
               {data.rows.map((r) => (
-                <BacklogRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} pending={pendingId === r.id} busy={pendingId !== null} failure={failureOf(r.id)} onLoad={onLoad} />
+                <BacklogRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} panelOpen={panelIssue !== undefined} pending={pendingId === r.id} busy={pendingId !== null} failure={failureOf(r.id)} onLoad={onLoad} />
               ))}
             </ul>
           )}

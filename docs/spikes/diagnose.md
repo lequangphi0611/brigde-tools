@@ -146,9 +146,49 @@ github-check OK host=GH_HOST items=286 issues=278 skipped=pr:5,draft:3,noaccess:
 | `editedComment` | Số issue có comment `updatedAt` > `Issue.updatedAt` (gồm cả comment mới, vì `updatedAt` ≥ `createdAt`) |
 | `detailMs` | Thời gian lấy chi tiết |
 
-Lỗi: `github-check FAIL <mã>`. Exit 2 = đầu vào sai (`usage`, `gh_host_unset`); exit 1 = `github:<reason>` (`gh_not_found`, `not_authenticated`, `scope_missing`, `project_not_found`, `projects_v2_unsupported`, `network`, `timeout`, `process_failed`, `bad_output`) hoặc `internal`.
+Lỗi: `github-check FAIL <mã>`. Exit 2 = đầu vào sai (`usage`, `gh_host_unset`, `probe_needs_user_project`); exit 1 = `github:<reason>` (`gh_not_found`, `not_authenticated`, `scope_missing`, `project_not_found`, `projects_v2_unsupported`, `network`, `timeout`, `process_failed`, `bad_output`) hoặc `internal`.
 
 Ghi kết quả vào `docs/spikes/projects-v2-polling.md` (Lần 5).
+
+### Liên quan tới tôi (110): `--relevance` và `--assign-probe`
+
+Spike cho 104/105 (spec `docs/features/110-ghes-assignee-spike/spec.md`; lệnh cần chạy, bảng diễn giải và chỗ ghi kết quả: `docs/spikes/ghes-assignee-login.md`). Query quét của poller không đổi; hai cờ chỉ thêm lần quét kèm `assignees(first: 20)` và lần tra `user(login:)` trong lệnh này. Login (của `gh`, của assignee, login thử) chỉ ở trong bộ nhớ, không bao giờ in.
+
+```
+pnpm -s github-check --owner <org> --number <n> --days <d> --relevance [--repeat <1-5, mặc định 3>]
+pnpm -s github-check --owner <login của bạn> --owner-type user --number <n> --assign-probe
+```
+
+`--relevance` (board công ty, không tương tác) in dòng `OK` như trên, rồi:
+
+```
+github-check ASSIGNEES OK runs=3 scanMs=1870 scanMsAssignees=2100 ratio=1.12 pages=3 pagesAssignees=3 issues=278 assigned=150 openAssigned=20 openAssignedOld=12 mineOpen=4 maxAssignees=3 over20=0
+github-check LOGIN OK self=OK selfUpper=OK selfUpperCanonical=yes missing=NOT_FOUND ownerAsUser=NOT_FOUND
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `runs` | `--repeat`: số lần quét mỗi biến thể, xen kẽ thường / có assignees |
+| `scanMs`, `scanMsAssignees`, `ratio` | Trung vị thời gian quét toàn board không / có `assignees` (ms); `ratio` = có / không, 2 chữ số, `-` nếu `scanMs` = 0 |
+| `pages`, `pagesAssignees` | Số trang của lần quét cuối mỗi biến thể (phải bằng nhau) |
+| `issues`, `assigned`, `openAssigned` | Số Issue; Issue có ≥ 1 assignee; Issue `OPEN` có ≥ 1 assignee |
+| `openAssignedOld` | Issue `OPEN` có assignee và `Issue.updatedAt` cũ hơn `--days` ngày (cận trên của issue chỉ có mốc có assignee). Đặt `--days` = số ngày từ lần đầu app theo dõi board; không biết thì `30` |
+| `mineOpen` | Issue `OPEN` có login của `gh` trong assignees (không phân biệt hoa thường); `-` nếu không lấy được login |
+| `maxAssignees`, `over20` | Nhiều assignee nhất trên một issue; số issue có hơn 20 assignee (bị cắt) |
+| `self`, `selfUpper`, `selfUpperCanonical` | Tra login của `gh`; tra login đó viết HOA (`SKIP` nếu không đổi chuỗi); `yes`/`no` = GHES trả login chuẩn hay đúng chuỗi đã gõ, `-` khi `selfUpper` khác `OK` |
+| `missing`, `ownerAsUser` | Tra login cố định không tồn tại; tra `--owner` như một user (board org kỳ vọng `NOT_FOUND`) |
+
+Giá trị mỗi lần tra: `OK` · `NOT_FOUND` · `NULL` (user null không kèm lỗi) · `ERR:<reason>`. Lỗi từng dòng: `github-check ASSIGNEES FAIL github:<reason>`, `github-check LOGIN FAIL github:<reason>`; dòng sau vẫn chạy, có dòng `FAIL` thì exit 1 (`ERR:` vẫn là dữ liệu, exit 0). Dòng `OK` đầu lỗi thì như trước: chỉ `github-check FAIL github:<reason>`.
+
+`--assign-probe` (project cá nhân, có bước tay; chỉ nhận `--owner-type user`, thiếu thì `FAIL probe_needs_user_project`, không gọi `gh`): quét kèm assignees, in hướng dẫn ra stderr và chờ Enter hai lần (assign chính mình vào một issue đang mở trên trang issue; bỏ assign đó), quét lại sau mỗi lần Enter rồi so theo issue:
+
+```
+github-check PROBE step=assign issues=4 open=3 assigneeChanged=1 bumped=1 notBumped=0 bumpedOther=0
+github-check PROBE step=unassign issues=4 open=3 assigneeChanged=1 bumped=1 notBumped=0 bumpedOther=0
+github-check PROBE RESULT assign=bumped unassign=bumped
+```
+
+`assigneeChanged` = issue có tập assignee khác giữa hai lần quét; trong số đó `bumped` có `Issue.updatedAt` mới hơn, `notBumped` không đổi; `bumpedOther` = mốc mới hơn mà assignee không đổi (không tính vào kết luận). `RESULT` mỗi bước: `bumped` · `not_bumped` · `mixed` · `no_change` (không thấy đổi assignee: chưa làm, làm trên board khác, hoặc lần quét chưa thấy). Hết stdin trước một lần Enter: `github-check PROBE FAIL no_input`, exit 2. Nếu Enter không đi qua `pnpm -s`: chạy thẳng `pnpm exec tsx apps/app/src/tools/translator/cli/github-check/main.ts <cùng tham số>`.
 
 ## Kiểm poller (005b/005c)
 
@@ -433,10 +473,27 @@ Thủ công, không chặn merge. Máy Windows thật chạy bản 031, admin c�
 
 | Bước | Thao tác | Mong đợi |
 |---|---|---|
-| 1 | Member đăng nhập từ trình duyệt khác trên cùng máy (chưa mở LAN) | Chỉ thấy board được cấp ở Inbox, Backlog, `/projects`; không chuông, không nút ghi |
+| 1 | Member đăng nhập từ trình duyệt khác trên cùng máy (chưa mở LAN) | Chỉ thấy board được cấp ở Inbox, Backlog, `/projects`; không nút ghi (từ 103: có chuông và nút đọc/chưa đọc của riêng member, mục "Kiểm read state theo người (103)") |
 | 2 | Member mở vài issue, kể cả mở thẳng URL issue của board khác | Issue của board khác hiện "Không tìm thấy issue" |
 | 3 | Admin kiểm chuông | Số chưa đọc không đổi so với trước khi member mở |
 | 4 | Member mở thẳng `/onboarding` | Trang "Không có quyền truy cập" (chỉ admin) |
+
+## Kiểm read state theo người (103, AC-17)
+
+Thủ công, không chặn merge. Máy Windows thật đang chạy bản **trước** 103; admin có N issue chưa đọc trên chuông (ghi lại N và các issue đó); có ít nhất một member được cấp board (và, nếu có, một admin thứ hai). Member và admin dùng hai trình duyệt khác nhau (qua LAN nếu đã mở, 032).
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| 1 | Deploy bản 103 (`bridge-tools.cmd deploy`; migration `0030` chạy khi khởi động) | App lên bình thường; `[startup]` không lỗi |
+| 2 | Mọi admin mở `/` | Chuông mỗi admin đúng N, đúng các issue đã ghi ở trên |
+| 3 | Member có sẵn mở `/` | Có chuông, không số; không dòng nào có chấm chưa đọc |
+| 4 | Chờ (hoặc Dịch ngay) một bản dịch mới trên board member được cấp | Chuông admin và member cùng tăng, không cần tải lại; dòng issue có chấm ở cả hai |
+| 5 | Admin mở issue đó (đã đọc với admin) | Chuông member không đổi |
+| 6 | Member bấm "Đánh dấu đã đọc" trên dòng, rồi mở `/projects` | Chuông member giảm, số chưa đọc của board giảm; chuông admin không đổi |
+| 7 | Member mở issue rồi bấm "Đánh dấu chưa đọc" | Chuông member tăng lại và không tự đánh dấu lại khi đang xem; admin không đổi |
+| 8 | Nếu có admin thứ hai: admin thứ hai bấm "Đánh dấu tất cả đã đọc" | Chuông admin thứ hai hết số; chuông admin kia và member không đổi |
+
+Nếu sai ở bước 2 (số khác N): chụp chuông, dừng, rollback (`bridge-tools.cmd rollback`, mục "Kiểm deploy (020b)") và báo lại; không sửa DB tay.
 
 ## Kiểm màn Thành viên (033)
 
@@ -659,6 +716,55 @@ Kiểm tay trên Windows công ty sau khi deploy bản có 096, bằng PAT thậ
 | L6 | Xem `logs\app.log` | Một `[jira] WORKLOG_WRITE by=<id> result=created ms=<n>` và một `[worklog] LOG_BATCH user=<id> lines=1 logged=1 … verify=0 …`; dòng không chứa ticket, ngày, comment, worklog id. **Ghi `ms=`** của cả hai (K11) |
 | L7 | Tuỳ chọn: tự ghép deep link với id vừa có (K9); hỏi một watcher có nhận email không (K6); nháp một ticket không tồn tại rồi mở hộp (K8: dòng bị chặn "Jira không thấy ticket"); thử ticket đã đóng / không có quyền nếu có sẵn (K7: ghi `status=` của `WORKLOG_WRITE`) | Ghi lại mã/số, có/không |
 | L8 | Có gì sai | Xoá worklog đó bằng tay trên Jira, ghi lại mã/cảnh báo vào Workflow log của spec; chưa log tiếp các ngày khác |
+
+Kết quả: (chưa chạy)
+
+## Kiểm GitHub login (104)
+
+Thủ công, không chặn merge (AC-17). Máy Windows thật chạy bản 104, `gh` đăng nhập `GH_HOST` như mọi lần, có admin và ít nhất một member có quyền translator vào qua LAN. Spec: `docs/features/104-my-github-login/spec.md`. Không dán login, host hay tên người thật vào kết quả; chỉ ghi có/không, mã và số.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| G1 | `bridge-tools.cmd deploy` bản 104 | Deploy OK; log `[storage]` có migration lên 31 |
+| G2 | Mỗi người (admin, member) mở **Tài khoản** (`/account`) | Có mục "GitHub login"; login đang dùng = username "(theo username)"; trạng thái hiện sau tối đa vài giây |
+| G3 | Người có username trùng login GHES | "Đã khớp", câu nêu login GHES (đúng hoa thường GHES trả về) |
+| G4 | Người có username khác login GHES: gõ login thật vào "Sửa GitHub login", Lưu | "(tự đặt)", "Đã khớp"; gõ sai cú pháp (vd có dấu cách) → lỗi dưới ô, không lưu |
+| G5 | Mỗi người mở chuông | Dòng trạng thái đúng ("Đã khớp GitHub: …" hoặc "Chưa khớp GitHub, đang hiện tất cả"); số chuông và danh sách như trước 104 |
+| G6 | Ghi lại: lần mở `/account` đầu tiên mất bao lâu tới khi có trạng thái; có `unchecked` không, `reason=` gì | Số giây, mã (đối chiếu kết quả spike 110 nếu đã có) |
+| G7 | Tìm trong `logs\app.log` theo login của từng người | Không có dòng nào chứa login; chỉ có `[auth] GITHUB_LOGIN_SET user=<id> source=…` và `[auth] GITHUB_LOGIN_CHECK user=<id> result=…` |
+| G8 | `pnpm diagnose`, `bridge-tools.cmd user list` | Không in login GitHub |
+
+Kết quả: (chưa chạy)
+
+## Kiểm liên quan tới tôi (105)
+
+Thủ công, không chặn merge (AC-23). Máy Windows thật chạy bản 105 (R17–R19: bản 107; R20–R23: bản 111), admin và ít nhất một member đã "Đã khớp" GitHub login (mục "Kiểm GitHub login (104)"), một đồng nghiệp có quyền assign trên board. Spec: `docs/features/105-relevant-to-me-bell/spec.md`. Kết quả spike 110 (`docs/spikes/ghes-assignee-login.md`) nên có trước. Không dán login, host, tên người, title hay số issue thật vào kết quả; chỉ ghi có/không, số đếm và mã.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| R1 | `bridge-tools.cmd deploy` bản 105 | Deploy OK; log `[storage]` có migration lên 32; nếu DB có comment cũ: một dòng `[tracking] MENTIONS_INDEXED count=<n>` lúc khởi động (lần khởi động sau không còn) |
+| R2 | Người đã khớp mở chuông | Dòng trạng thái "Đang lọc theo `<login>`"; số chuông ≤ số chưa đọc trên Inbox; người chưa khớp: "Chưa khớp GitHub, đang hiện tất cả", số như trước 105 |
+| R3 | Đồng nghiệp assign tôi vào một issue trên board (không comment) | Trong một chu kỳ poll, chuông của tôi có issue đó chưa đọc (không cần tải lại); chuông người kia không đổi; không có job dịch mới cho riêng việc assign |
+| R4 | Bỏ assign tôi (tôi chưa comment, không bị `@`) | Ở chu kỳ sau issue rời chuông của tôi; trên Inbox issue vẫn giữ trạng thái đọc như trước |
+| R5 | Đồng nghiệp comment có `@<login của tôi>` trên một issue khác | Sau khi dịch xong, issue vào chuông của tôi kèm bản dịch; chuông người không liên quan không có |
+| R6 | Bấm "Đánh dấu tất cả đã đọc" trên chuông đã lọc | Chuông hết số; issue không liên quan vẫn còn chấm chưa đọc trên Inbox |
+| R7 | Trong một tuần dùng thật, mỗi ngày ghi: số chuông (liên quan) và số chưa đọc trên Inbox (A6) | Chỉ hai số mỗi ngày |
+| R8 | Tìm trong `logs\app.log` theo login của từng người; so dòng `[poll]` trước/sau 105 | Không dòng nào chứa login; dòng `[poll]` cùng các trường như trước 105 |
+| R9 (109) | Đồng nghiệp assign tôi vào một issue, và ở issue khác comment có `@<login của tôi>` | Trong một chu kỳ poll, mục chuông thứ nhất ghi "Được assign", mục thứ hai "Mention bạn" (spec `docs/features/109-bell-item-reasons/spec.md`, AC-13) |
+| R10 (109) | Issue tôi đã comment có comment mới của người khác | Mục chuông ghi "Bạn đã comment"; người chưa khớp: không mục nào có nhãn lý do |
+| R11 (109) | Trong tuần dùng thật (cùng R7), ghi mục nào có lý do sai hoặc thiếu (cổng M2) | Chỉ mã lý do (`assigned`, `mentioned`, `commented`) và số mục, không nội dung |
+| R12 (109) | Tìm trong `logs\app.log` theo login và theo mã lý do | Không dòng nào chứa login hay mã lý do theo người |
+| R13 (106) | `bridge-tools.cmd deploy` bản 106; member đã khớp mở một issue không liên quan, bấm "Quan tâm"; sau đó có comment mới trên issue đó | Log `[storage]` có migration lên 33; nút đổi sang trạng thái bật (sao đặc); sau khi dịch xong, chuông member có issue đó, mục ghi "Bạn đang quan tâm"; chuông admin không đổi (spec `docs/features/106-interest-toggle/spec.md`, AC-19) |
+| R14 (106) | Admin mở một issue đang trên chuông vì bị `@`, bấm "Quan tâm" (đang bật) để Bỏ quan tâm; sau đó đồng nghiệp comment `@<login admin>` mới | Issue rời chuông admin ngay (không tải lại); có `@` mới thì quay lại chuông |
+| R15 (106) | Bỏ quan tâm một issue đang assign cho mình | Nút tắt, có dòng "Issue đang assign cho bạn nên vẫn được báo trên chuông."; issue vẫn trên chuông |
+| R16 (106) | Bấm Quan tâm / Bỏ quan tâm trên issue đã huỷ dịch; tìm trong `logs\app.log` theo login | "Theo dõi lại" vẫn hiện, không toast Windows mới, hàng đợi không đổi; không dòng nào chứa login |
+| R17 (107) | `bridge-tools.cmd deploy` bản 107; admin đã khớp mở Inbox `/`; bấm tab "Tất cả"; member chưa khớp mở Inbox | Admin: mặc định tab "Liên quan tới tôi" chỉ có issue liên quan, URL `/` không tham số; tab "Tất cả" đủ board, URL có `view=all`; member chưa khớp không thấy thanh tab (spec `docs/features/107-inbox-relevant-tab/spec.md`, AC-17) |
+| R18 (107) | DevTools → Network: thời gian `GET /api/issues` ở tab Liên quan và ở tab Tất cả (lọc Mở), mỗi tab ba lần | Chỉ số ms của từng lần, không URL đầy đủ (có `q`), không response |
+| R19 (107) | Trong tuần dùng thật (cùng R7), mỗi ngày ghi số dòng tab Liên quan và tab Tất cả (lọc Mở) (A6) | Chỉ hai số mỗi ngày |
+| R20 (111) | `bridge-tools.cmd deploy` bản 111; admin đã khớp ghim 2 issue, member (qua LAN) ghim 1 issue khác; mỗi người xem cả hai tab Inbox | Log `[storage]` có migration lên 34; mỗi người chỉ thấy khối "Đã ghim" của mình, ở cả tab "Liên quan tới tôi" và "Tất cả"; dòng ghim không lặp ở dưới (spec `docs/features/111-inbox-pin/spec.md`, AC-17) |
+| R21 (111) | Có bản dịch mới trên một issue đã ghim mà trước đó không liên quan tới người ghim | Issue vào chuông của người ghim, mục ghi "Bạn đang quan tâm"; chuông người kia không đổi |
+| R22 (111) | Mở panel ở cửa sổ ≥ 1200px (panel cạnh danh sách) và thu cửa sổ hẹp | Title vẫn đọc được; nút ghim và nút "Đánh dấu đã đọc" không chồng nhau |
+| R23 (111) | DevTools → Network: thời gian `GET /api/issues` (lọc Mở, tab Tất cả) trên board thật trước và sau khi có ghim, mỗi lần ba lượt | Chỉ số ms của từng lượt, không URL đầy đủ, không response |
 
 Kết quả: (chưa chạy)
 

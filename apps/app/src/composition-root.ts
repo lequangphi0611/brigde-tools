@@ -32,6 +32,7 @@ import { createAppAddresses, LOOPBACK_MODE, type AppAddresses, type NetworkMode 
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
 import { PollScheduler } from "./tools/translator/contexts/tracking/application/poll-scheduler.ts";
+import { IndexContentMentions } from "./tools/translator/contexts/tracking/application/index-content-mentions.ts";
 import { SettingEngineRunRecordStore } from "./tools/translator/contexts/translation/infrastructure/setting-engine-run-record-store.ts";
 import { PollRecorder } from "./tools/translator/contexts/tracking/application/poll-recorder.ts";
 import { SettingPollRecordStore } from "./tools/translator/contexts/tracking/infrastructure/setting-poll-record-store.ts";
@@ -56,9 +57,14 @@ import { SettingQueuePauseStore } from "./tools/translator/contexts/translation/
 import type { QueuePauseStore } from "./tools/translator/contexts/translation/application/queue-pause-store.port.ts";
 import { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "./tools/translator/contexts/tracking/application/mark-read.ts";
 import { RelistenIssue } from "./tools/translator/contexts/tracking/application/relisten-issue.ts";
+import { MarkIssueInterested, RemoveIssueInterest } from "./tools/translator/contexts/tracking/application/issue-interest.ts";
+import { PinInboxIssue, UnpinInboxIssue } from "./tools/translator/contexts/tracking/application/inbox-pin.ts";
 import { AdoptLocalViewingProject } from "./tools/translator/contexts/tracking/application/adopt-local-viewing-project.ts";
+import { StartViewerReadState } from "./tools/translator/contexts/tracking/application/start-viewer-read-state.ts";
 import { UnlistenOnTranslationCancelled } from "./tools/translator/contexts/tracking/application/unlisten-on-translation-cancelled.ts";
 import { MarkUnreadOnTranslationReady } from "./tools/translator/contexts/tracking/application/mark-unread-on-translation-ready.ts";
+import { MarkUnreadOnAssigneesAdded } from "./tools/translator/contexts/tracking/application/mark-unread-on-assignees-added.ts";
+import type { GitHubLoginOwners } from "./tools/translator/contexts/tracking/application/github-login-owners.port.ts";
 import { BacklogQuery } from "./tools/translator/queries/backlog.ts";
 import { IssueListQuery } from "./tools/translator/queries/issue-list.ts";
 import { ViewingProjectQuery } from "./tools/translator/queries/viewing-project.ts";
@@ -151,7 +157,7 @@ import { PowerShellToastNotifier } from "./tools/translator/contexts/notificatio
 import { SqliteToastRepository } from "./tools/translator/contexts/notification/infrastructure/sqlite-toast-repository.ts";
 import { UnsupportedPlatformNotifier } from "./tools/translator/contexts/notification/infrastructure/unsupported-platform-notifier.ts";
 import type { IdentityApiDeps } from "./server/identity/identity-deps.ts";
-import { PushHub, SESSION_TOPIC } from "./server/push/push-hub.ts";
+import { PushHub, SESSION_TOPIC, type PushHubOptions } from "./server/push/push-hub.ts";
 import { pushHarness, type PushHarness } from "./test-harness/push.ts";
 import { HarnessNetwork } from "./test-harness/network.ts";
 import { aiSecretsHarness, type AiSecretsHarness } from "./test-harness/ai-secrets.ts";
@@ -186,6 +192,12 @@ import { RequestRateMeter } from "./server/push/request-rate-meter.ts";
 import { clientAddressOf } from "./server/identity/client-address.ts";
 import { sessionCookieName } from "./server/identity/session-cookie.ts";
 import { createServerGitHubLogin } from "./server/identity/server-github-login.ts";
+import { createGitHubUserDirectory } from "./server/identity/github-user-directory.ts";
+import { GetGitHubLogin, GitHubLoginLookups, SetGitHubLogin } from "./contexts/identity-access/application/github-login.ts";
+import type { GitHubUserDirectory } from "./contexts/identity-access/application/github-user-directory.port.ts";
+import { SqliteGitHubLoginCheckRepository } from "./contexts/identity-access/infrastructure/sqlite-github-login-check-repository.ts";
+import { SqliteMatchedGitHubLogins } from "./contexts/identity-access/infrastructure/sqlite-matched-github-logins.ts";
+import { viewerIdOf } from "./contexts/identity-access/domain/session.ts";
 import { AuthState } from "./contexts/identity-access/application/auth-state.ts";
 import { ChangePassword } from "./contexts/identity-access/application/change-password.ts";
 import { LogIn } from "./contexts/identity-access/application/log-in.ts";
@@ -350,12 +362,13 @@ export interface Deps extends TranslatorApiDeps {
  * Trạm đẩy (052): tạo sớm (worker, bus, vòng poll cần `ChangeSignals`) và khai báo chủ đề + người nhận (D-2) của translator,
  * `admin` và nền tảng. Kernel không biết tên chủ đề của tool; chỉ chỗ này biết.
  */
-function createPushHub(): PushHub {
-  const hub = new PushHub();
+export function createPushHub(options: PushHubOptions = {}): PushHub {
+  const hub = new PushHub(options);
   hub.registerTopics([
     { topic: TRANSLATOR_TOPICS.issues, audience: { kind: "tool", tool: "translator" } },
     { topic: TRANSLATOR_TOPICS.projects, audience: { kind: "tool", tool: "translator" } },
-    { topic: TRANSLATOR_TOPICS.unread, audience: { kind: "admin" } },
+    // 103 (D-5): chuông theo người: tín hiệu có đích tới đúng người đó (có translator), không đích (bản dịch mới) chỉ admin (052 AC-5).
+    { topic: TRANSLATOR_TOPICS.unread, audience: { kind: "toolTarget", tool: "translator" } },
     { topic: TRANSLATOR_TOPICS.queue, audience: { kind: "admin" } },
     { topic: TRANSLATOR_TOPICS.status, audience: { kind: "admin" } },
     { topic: "admin.members", audience: { kind: "admin" } },
@@ -374,6 +387,8 @@ export function wireTranslatorSignals(bus: Pick<InProcessEventBus, "subscribe">,
     bus.subscribe(type, () => signals.signal(SIGNAL_ISSUE_AND_QUEUE));
   }
   bus.subscribe("TranslationReady", () => signals.signal(SIGNAL_TRANSLATION_READY));
+  // 105 (D-8): tập assignee đổi (kể cả chỉ bỏ assign) → `translator.issues` không đích: web tải lại chuông, Inbox của mọi người có translator.
+  bus.subscribe("IssueAssigneesChanged", () => signals.signal([TRANSLATOR_TOPICS.issues]));
 }
 
 /** Hoàn tất lắp trạm đẩy khi Identity đã có (kiểm lại kết nối dùng `ResolveSession`) + đồng hồ đếm request. */
@@ -389,6 +404,8 @@ interface IdentityWiring {
   clock: Clock;
   hasher: PasswordHasher;
   serverLogin: ServerGitHubLogin;
+  /** Tra người dùng GitHub theo login (104): bọc `GitHubGateway.findUser` của translator theo cấu trúc. */
+  githubUsers: GitHubUserDirectory;
   port: number;
   log: (line: string) => void;
   clientAddress?: (c: Context) => string;
@@ -426,6 +443,9 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
   const signupThrottle = new SignupThrottle(w.clock);
   const userAccess = new SqliteUserAccessRepository(w.storage);
   const base = { accounts, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, clock: w.clock };
+  // 104 (ADR-0049): GitHub login của tài khoản, tra lười qua `GitHubUserDirectory`, kết quả lưu ở `github_login_check`.
+  const githubLoginDeps = { accounts, checks: new SqliteGitHubLoginCheckRepository(w.storage), directory: w.githubUsers, unitOfWork: w.unitOfWork, clock: w.clock, log: w.log };
+  const githubLookups = new GitHubLoginLookups(githubLoginDeps);
   const api: IdentityApiDeps = {
     authState: new AuthState(accounts),
     setUp: new SetUpFirstAdmin({ ...base, events: w.bus }),
@@ -435,6 +455,8 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     resolveSession: new ResolveSession({ sessions, accounts, tokens, clock: w.clock }),
     readAccess: new ReadUserAccess({ access: userAccess, catalog: GRANTABLE_TOOLS }),
     serverLogin: w.serverLogin,
+    getGitHubLogin: new GetGitHubLogin(githubLookups),
+    setGitHubLogin: new SetGitHubLogin(githubLoginDeps, githubLookups),
     cookieName: sessionCookieName(w.port),
     clientAddress: w.clientAddress ?? clientAddressOf,
     log: w.log,
@@ -459,7 +481,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     log: w.log,
   };
   const inviteSignup: InviteSignupApiDeps = {
-    signUp: new SignUpWithInvite({ invites: inviteDeps.invites, accounts, access: userAccess, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, clock: w.clock, catalog: GRANTABLE_TOOLS }),
+    signUp: new SignUpWithInvite({ invites: inviteDeps.invites, accounts, access: userAccess, sessions, hasher: w.hasher, tokens, unitOfWork: w.unitOfWork, events: w.bus, clock: w.clock, catalog: GRANTABLE_TOOLS }),
     preview: new GetInvitePreview({ invites: inviteDeps.invites, projects: inviteDeps.projects, clock: w.clock, catalog: GRANTABLE_TOOLS }),
     throttle: signupThrottle,
     readAccess: api.readAccess,
@@ -1006,14 +1028,35 @@ function wireToasts(w: ToastWiring): ToastDispatcher {
 }
 
 /** Tracking (006b): bản dịch mới làm issue chưa đọc (cùng transaction với worker) + use case đánh dấu. */
-function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork; bus: InProcessEventBus; clock: Clock }): Deps["readState"] {
+function wireReadState(w: { tracking: TrackingRepository; unitOfWork: UnitOfWork; bus: InProcessEventBus; clock: Clock; storage: Database }): Deps["readState"] {
   w.bus.subscribe("TranslationReady", new MarkUnreadOnTranslationReady(w.tracking).handle);
+  // 105: login vừa được assign → người xem đã khớp có dấu "vừa được assign" (cùng transaction với PollCycle).
+  w.bus.subscribe("IssueAssigneesChanged", new MarkUnreadOnAssigneesAdded({ repository: w.tracking, owners: githubLoginOwnersOf(w.storage) }).handle);
   // 006b: huỷ dịch → issue không theo dõi nữa (cùng transaction với use case huỷ, ADR-0011).
   w.bus.subscribe("IssueTranslationCancelled", new UnlistenOnTranslationCancelled(w.tracking).handle);
   // 029: admin đầu tiên nhận lựa chọn project đang xem của người xem `local` (cùng transaction với SetUpFirstAdmin).
   w.bus.subscribe("FirstAdminCreated", new AdoptLocalViewingProject(w.tracking).handle);
+  // 103: tài khoản mới có mốc đọc = lúc tạo (cùng transaction với use case tạo tài khoản).
+  w.bus.subscribe("AccountCreated", new StartViewerReadState(w.tracking).handle);
   const deps = { repository: w.tracking, unitOfWork: w.unitOfWork, clock: w.clock };
-  return { markRead: new MarkIssueRead(deps), markUnread: new MarkIssueUnread(deps), markAllRead: new MarkAllRead(deps), relisten: new RelistenIssue(deps) };
+  return {
+    markRead: new MarkIssueRead(deps),
+    markUnread: new MarkIssueUnread(deps),
+    markAllRead: new MarkAllRead(deps),
+    relisten: new RelistenIssue(deps),
+    // 106: Quan tâm / Bỏ quan tâm (bản ghi tay theo người xem, không event).
+    markInterested: new MarkIssueInterested(deps),
+    removeInterest: new RemoveIssueInterest(deps),
+    // 111: Ghim / Bỏ ghim ở Inbox (theo người xem, ghim mới ghi Quan tâm tay `on` cùng transaction, không event).
+    pinInbox: new PinInboxIssue(deps),
+    unpinInbox: new UnpinInboxIssue(deps),
+  };
+}
+
+/** 105 (D-3): adapter `GitHubLoginOwners` (Tracking) bọc truy vấn đọc Identity & Access (cùng DB). */
+function githubLoginOwnersOf(storage: Database): GitHubLoginOwners {
+  const matched = new SqliteMatchedGitHubLogins(storage);
+  return { matchedViewersOf: (loginKeys) => matched.matchedUserIdsOf(loginKeys).map(viewerIdOf) };
 }
 
 interface QueueControlWiring {
@@ -1093,6 +1136,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const configuredProjects = new SqliteConfiguredProjects(trackingRepository);
     const syncProjects = new SyncConfiguredProjects({ repository: trackingRepository, unitOfWork, clock });
     syncProjects.run([FAKE_POLL_PROJECT]);
+    // 105 (D-4): chạy bù chỉ mục mention trước poller (DB fake rỗng: không làm gì).
+    new IndexContentMentions({ repository: trackingRepository, unitOfWork, log: () => {} }).run();
     const projects: HarnessProjects = {
       list: () => configuredProjects.list(),
       sync: (configured) => syncProjects.run(configured),
@@ -1138,7 +1183,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     });
     const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
     const openIssueUseCase = new LoadIssueOnDemand({ github, repository: trackingRepository, unitOfWork, publisher: bus, clock, host: FAKE_GH_HOST });
-    const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock });
+    const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock, storage });
     const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST });
     const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost: FAKE_GH_HOST });
     const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
@@ -1155,14 +1200,14 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     });
     const addressOverride = new ClientAddressOverride();
     const wiredIdentity = wireIdentity({
-      storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS), serverLogin: createServerGitHubLogin(github), port: fakePort, log: () => {},
+      storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(CHEAP_SCRYPT_PARAMS), serverLogin: createServerGitHubLogin(github), githubUsers: createGitHubUserDirectory(github), port: fakePort, log: () => {},
       trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode: harnessNetwork.get,
       clientAddress: (c) => addressOverride.resolve(c, clientAddressOf),
     });
     // 029 D-14: app fake khởi động đã có admin mặc định `fake-user` (và `/reset` tạo lại).
     const identityHarnessDeps = identityHarness({
       storage, clock, accounts: wiredIdentity.accounts, sessions: wiredIdentity.sessions, tokens: wiredIdentity.tokens, hasher: wiredIdentity.hasher, setUserAccess: wiredIdentity.setUserAccess,
-      throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
+      throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, events: bus, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
     const push = buildPush(pushHub, wiredIdentity.api);
@@ -1235,6 +1280,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // 013a: đồng bộ cấu hình vào bảng project (một dòng log), rồi poller và UI chỉ đọc bảng. Poller luôn được dựng (013b): `PollScheduler` nằm im khi chưa có project và thức dậy khi `addProject`.
   const configuredProjects = new SqliteConfiguredProjects(trackingRepository);
   log(formatProjectsSyncLine(new SyncConfiguredProjects({ repository: trackingRepository, unitOfWork, clock }).run(config.projects.map(toPollProjectConfig))));
+  // 105 (D-4): chạy bù chỉ mục mention cho nội dung lưu trước 105, một lần, trước khi poller chạy (dòng `[tracking]` khi có).
+  new IndexContentMentions({ repository: trackingRepository, unitOfWork, log }).run();
   const recordedPollCycle = wirePollRound({ github, repository: trackingRepository, unitOfWork, bus, clock, configuredProjects, pollRecords, signals: pushHub });
   const ghHost = real.ghHost ?? process.env["GH_HOST"] ?? "";
   // 067: khoá chủ là file `<dataDir>/secrets/ai-master.key` (ngoài app.db và backups/); test có thể tiêm `masterKeys`.
@@ -1278,7 +1325,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   });
   const platform = real.platform ?? process.platform;
   const notifier = real.notifier ?? (platform === "win32" ? new PowerShellToastNotifier() : new UnsupportedPlatformNotifier());
-  const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock });
+  const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock, storage });
   const queue = wireQueueControl({
     reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log,
   });
@@ -1293,7 +1340,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     log,
   });
   const wiredIdentity = wireIdentity({
-    storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), port, log,
+    storage, unitOfWork, bus, clock, hasher: new ScryptPasswordHasher(), serverLogin: createServerGitHubLogin(github), githubUsers: createGitHubUserDirectory(github), port, log,
     trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode,
   });
   aiSecrets.readState.run();

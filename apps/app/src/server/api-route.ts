@@ -122,7 +122,7 @@ async function bufferBodyWithin(c: Context, maxBytes: number): Promise<boolean> 
 
 /**
  * Nơi duy nhất đăng ký route `/api/*` (ADR-0017). Bắt buộc khai báo `{ tool, access }`; `GET` luôn là `read`,
- * `read` luôn là `GET` (GET không bao giờ thay đổi dữ liệu). Route `write` và `self` bắt buộc `Content-Type: application/json` (415), trừ
+ * `read` luôn là `GET` (GET không thay đổi dữ liệu nghiệp vụ; ngoại lệ duy nhất là cache tra lười GitHub login, 104, ADR-0049). Route `write` và `self` bắt buộc `Content-Type: application/json` (415), trừ
  * request không thân tới route khai `bodyOptional` (091). Sai thì ném lúc dựng app, không đợi tới lúc chạy.
  */
 export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownTools?: readonly string[]; afterWrite?: ApiAfterWrite } = {}): ApiRouter {

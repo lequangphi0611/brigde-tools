@@ -22,7 +22,7 @@ interface DialogProps extends DataAttributes {
 
 /**
  * Hộp thoại modal bằng `<dialog>` + `showModal()` (top layer, phần còn lại của trang inert). Có mặt trong DOM = đang mở; cha quyết định
- * mở/đóng bằng cách render hoặc bỏ. Khác `IssuePanel` (portal + `#root` inert): hộp nằm ngay tại chỗ cha đặt nên locator theo hàng vẫn dùng được.
+ * mở/đóng bằng cách render hoặc bỏ. Khác `IssuePanel` (portal, không modal từ 112): hộp nằm ngay tại chỗ cha đặt nên locator theo hàng vẫn dùng được.
  * Bấm nền không đóng. Cha tự trả focus khi đóng. `role="dialog"` ghi rõ trên thẻ (vai trò ngầm của `<dialog>` không thành thuộc tính;
  * e2e 089 đọc thuộc tính này). Thuộc tính `data-*` khác (vd `data-kind` của hộp bộ rule, 094) gắn trên cùng thẻ với `data-testid`.
  */

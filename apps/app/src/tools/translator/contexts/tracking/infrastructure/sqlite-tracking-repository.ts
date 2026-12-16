@@ -1,10 +1,12 @@
 import type { Database } from "../../../../../shared/infrastructure/sqlite/open-database.ts";
 import type { ViewerId } from "../../../../../shared/viewer.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
-import type { Content, ContentKind } from "../domain/content.ts";
+import type { AssigneeSet } from "../domain/assignee-change.ts";
+import { mentionsOf, type Content, type ContentKind } from "../domain/content.ts";
 import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
-import { markRead, unreadAt, type IssueReadState } from "../domain/read-state.ts";
+import { isUnread, NO_READ_MARK, readStateFor, unreadAt, type IssueReadState, type ReadMark } from "../domain/read-state.ts";
+import type { ManualInterest, RelevanceContent } from "../domain/relevance.ts";
 
 interface ProjectRow {
   id: string;
@@ -48,13 +50,22 @@ interface IssueCardRow {
 
 const toCard = (r: IssueCardRow): IssueCard => ({ issueId: r.issue_id, repo: r.repo, number: r.number, url: r.url, title: r.title, ghUpdatedAt: r.gh_updated_at });
 
+/** Hàng `issue` ghép dấu đọc của một người xem (103); cột dấu đặt tên riêng để không trùng `issue.unread_since` (không dùng nữa). */
 interface ReadStateRow {
   id: string;
-  unread_since: string | null;
   last_translated_at: string | null;
+  mark_read_up_to: string | null;
+  mark_unread_since: string | null;
+  mark_assigned_at: string | null;
 }
 
-const toReadState = (r: ReadStateRow): IssueReadState => ({ unreadSince: r.unread_since, lastTranslatedAt: r.last_translated_at });
+type MarkColumns = Pick<ReadStateRow, "mark_read_up_to" | "mark_unread_since" | "mark_assigned_at">;
+const markOf = (r: MarkColumns): ReadMark => ({ readUpTo: r.mark_read_up_to, unreadSince: r.mark_unread_since, assignedAt: r.mark_assigned_at });
+
+/** Cột read state theo người xem: `issue i` LEFT JOIN `issue_read_mark m` của người xem (tham số đầu tiên). */
+const READ_STATE_JOIN = "LEFT JOIN issue_read_mark m ON m.issue_id = i.id AND m.viewer_id = ?";
+const MARK_COLUMNS = "m.read_up_to AS mark_read_up_to, m.unread_since AS mark_unread_since, m.assigned_at AS mark_assigned_at";
+const READ_STATE_COLUMNS = `i.id AS id, i.last_translated_at AS last_translated_at, ${MARK_COLUMNS}`;
 
 interface ContentRow {
   id: string;
@@ -66,7 +77,11 @@ interface ContentRow {
   hash: string;
   gh_created_at: string | null;
   gh_updated_at: string;
+  mentions: string | null;
 }
+
+/** Chỉ mục mention đã lưu (JSON) hoặc `null` khi chưa lập. */
+const parseMentions = (raw: string | null): readonly string[] | null => (raw === null ? null : (JSON.parse(raw) as string[]));
 
 /** Cắt danh sách id để không vượt giới hạn tham số SQLite. */
 function* chunks<T>(items: readonly T[], size = 500): Generator<readonly T[]> {
@@ -115,6 +130,8 @@ const toContent = (r: ContentRow): Content & { issueId: string } => ({
   hash: r.hash,
   ghCreatedAt: r.gh_created_at,
   ghUpdatedAt: r.gh_updated_at,
+  // Chưa lập chỉ mục (nội dung trước 105, trước khi chạy bù) → tính từ text đã có.
+  mentions: parseMentions(r.mentions) ?? mentionsOf(r.kind, r.text),
 });
 
 /** `TrackingRepository` trên SQLite (bảng `tracked_project`, `issue`, `content`; migration 0003). Thời gian ghi do caller (từ `Clock`) đưa vào. */
@@ -386,13 +403,107 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   upsertContents(issueId: string, contents: readonly Content[]): void {
     const stmt = this.db.raw.prepare(
-      `INSERT INTO content (id, issue_id, kind, gh_id, author, text, hash, gh_created_at, gh_updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO content (id, issue_id, kind, gh_id, author, text, hash, gh_created_at, gh_updated_at, mentions)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET issue_id = excluded.issue_id, kind = excluded.kind, gh_id = excluded.gh_id,
          author = excluded.author, text = excluded.text, hash = excluded.hash,
-         gh_created_at = excluded.gh_created_at, gh_updated_at = excluded.gh_updated_at`,
+         gh_created_at = excluded.gh_created_at, gh_updated_at = excluded.gh_updated_at, mentions = excluded.mentions`,
     );
-    for (const c of contents) stmt.run(c.id, issueId, c.kind, c.ghId, c.author, c.text, c.hash, c.ghCreatedAt, c.ghUpdatedAt);
+    for (const c of contents) stmt.run(c.id, issueId, c.kind, c.ghId, c.author, c.text, c.hash, c.ghCreatedAt, c.ghUpdatedAt, JSON.stringify(c.mentions));
+  }
+
+  getAssigneeSets(issueIds: readonly string[]): Map<string, AssigneeSet> {
+    const out = new Map<string, AssigneeSet>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, logins, total FROM issue_assignee_set WHERE issue_id IN (${marks})`)
+        .all(...chunk) as unknown as Array<{ issue_id: string; logins: string; total: number }>;
+      for (const r of rows) out.set(r.issue_id, { logins: JSON.parse(r.logins) as string[], total: r.total });
+    }
+    return out;
+  }
+
+  saveAssigneeSet(issueId: string, set: AssigneeSet, observedAt: string): void {
+    this.db.raw
+      .prepare(
+        `INSERT INTO issue_assignee_set (issue_id, logins, total, observed_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (issue_id) DO UPDATE SET logins = excluded.logins, total = excluded.total, observed_at = excluded.observed_at`,
+      )
+      .run(issueId, JSON.stringify(set.logins), set.total, observedAt);
+  }
+
+  listRelevanceContents(issueIds: readonly string[]): Map<string, RelevanceContent[]> {
+    const out = new Map<string, RelevanceContent[]>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      // Chỉ cột siêu dữ liệu: không đọc `text` (105 D-6).
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, kind, author, mentions, gh_created_at, gh_updated_at FROM content WHERE issue_id IN (${marks}) ORDER BY rowid`)
+        .all(...chunk) as unknown as Array<Pick<ContentRow, "issue_id" | "kind" | "author" | "mentions" | "gh_created_at" | "gh_updated_at">>;
+      for (const r of rows) {
+        const list = out.get(r.issue_id) ?? [];
+        list.push({ kind: r.kind, author: r.author, mentions: parseMentions(r.mentions) ?? [], ghCreatedAt: r.gh_created_at, ghUpdatedAt: r.gh_updated_at });
+        out.set(r.issue_id, list);
+      }
+    }
+    return out;
+  }
+
+  getManualInterests(viewer: ViewerId, issueIds: readonly string[]): Map<string, ManualInterest> {
+    const out = new Map<string, ManualInterest>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, state, at FROM issue_interest WHERE viewer_id = ? AND issue_id IN (${marks})`)
+        .all(viewer, ...chunk) as unknown as Array<{ issue_id: string; state: ManualInterest["state"]; at: string }>;
+      for (const r of rows) out.set(r.issue_id, { state: r.state, at: r.at });
+    }
+    return out;
+  }
+
+  saveManualInterest(viewer: ViewerId, issueId: string, interest: ManualInterest): void {
+    this.db.raw
+      .prepare(
+        `INSERT INTO issue_interest (viewer_id, issue_id, state, at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (viewer_id, issue_id) DO UPDATE SET state = excluded.state, at = excluded.at`,
+      )
+      .run(viewer, issueId, interest.state, interest.at);
+  }
+
+  getInboxPins(viewer: ViewerId, issueIds: readonly string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT issue_id, pinned_at FROM issue_inbox_pin WHERE viewer_id = ? AND issue_id IN (${marks})`)
+        .all(viewer, ...chunk) as unknown as Array<{ issue_id: string; pinned_at: string }>;
+      for (const r of rows) out.set(r.issue_id, r.pinned_at);
+    }
+    return out;
+  }
+
+  saveInboxPin(viewer: ViewerId, issueId: string, pinnedAt: string): boolean {
+    const r = this.db.raw
+      .prepare("INSERT INTO issue_inbox_pin (viewer_id, issue_id, pinned_at) VALUES (?, ?, ?) ON CONFLICT (viewer_id, issue_id) DO NOTHING")
+      .run(viewer, issueId, pinnedAt);
+    return Number(r.changes) > 0;
+  }
+
+  deleteInboxPin(viewer: ViewerId, issueId: string): void {
+    this.db.raw.prepare("DELETE FROM issue_inbox_pin WHERE viewer_id = ? AND issue_id = ?").run(viewer, issueId);
+  }
+
+  listContentsWithoutMentions(limit: number): Array<{ id: string; kind: ContentKind; text: string }> {
+    return this.db.raw.prepare("SELECT id, kind, text FROM content WHERE mentions IS NULL ORDER BY rowid LIMIT ?").all(limit) as unknown as Array<{
+      id: string;
+      kind: ContentKind;
+      text: string;
+    }>;
+  }
+
+  setContentMentions(contentId: string, mentions: readonly string[]): void {
+    this.db.raw.prepare("UPDATE content SET mentions = ? WHERE id = ?").run(JSON.stringify(mentions), contentId);
   }
 
   lastSeen(projectId: string): string | null {
@@ -406,63 +517,83 @@ export class SqliteTrackingRepository implements TrackingRepository {
     return best;
   }
 
-  getReadState(issueId: string): IssueReadState | undefined {
-    const row = this.db.raw.prepare("SELECT id, unread_since, last_translated_at FROM issue WHERE id = ?").get(issueId) as ReadStateRow | undefined;
-    return row && toReadState(row);
+  getLastTranslatedAt(issueId: string): string | null | undefined {
+    const row = this.db.raw.prepare("SELECT last_translated_at FROM issue WHERE id = ?").get(issueId) as { last_translated_at: string | null } | undefined;
+    return row?.last_translated_at;
   }
 
-  listReadStates(issueIds: readonly string[]): Map<string, IssueReadState> {
-    if (issueIds.length === 0) return new Map();
-    const marks = issueIds.map(() => "?").join(", ");
-    const rows = this.db.raw
-      .prepare(`SELECT id, unread_since, last_translated_at FROM issue WHERE id IN (${marks})`)
-      .all(...issueIds) as unknown as ReadStateRow[];
-    return new Map(rows.map((r) => [r.id, toReadState(r)] as const));
+  setLastTranslatedAt(issueId: string, at: string): void {
+    this.db.raw.prepare("UPDATE issue SET last_translated_at = ? WHERE id = ?").run(at, issueId);
   }
 
-  updateReadState(issueId: string, state: IssueReadState): void {
+  getReadStart(viewer: ViewerId): string | null {
+    const row = this.db.raw.prepare("SELECT started_at FROM viewer_read_start WHERE viewer_id = ?").get(viewer) as { started_at: string | null } | undefined;
+    return row?.started_at ?? null;
+  }
+
+  startReadIfAbsent(viewer: ViewerId, startedAt: string): boolean {
+    const result = this.db.raw.prepare("INSERT INTO viewer_read_start (viewer_id, started_at) VALUES (?, ?) ON CONFLICT (viewer_id) DO NOTHING").run(viewer, startedAt);
+    return Number(result.changes) > 0;
+  }
+
+  getReadMark(viewer: ViewerId, issueId: string): ReadMark {
+    const row = this.db.raw
+      .prepare("SELECT read_up_to AS mark_read_up_to, unread_since AS mark_unread_since, assigned_at AS mark_assigned_at FROM issue_read_mark WHERE viewer_id = ? AND issue_id = ?")
+      .get(viewer, issueId) as MarkColumns | undefined;
+    return row ? markOf(row) : NO_READ_MARK;
+  }
+
+  saveReadMark(viewer: ViewerId, issueId: string, mark: ReadMark): void {
     this.db.raw
-      .prepare("UPDATE issue SET unread_since = ?, last_translated_at = ? WHERE id = ?")
-      .run(state.unreadSince, state.lastTranslatedAt, issueId);
+      .prepare(
+        `INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since, assigned_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (viewer_id, issue_id) DO UPDATE SET read_up_to = excluded.read_up_to, unread_since = excluded.unread_since, assigned_at = excluded.assigned_at`,
+      )
+      .run(viewer, issueId, mark.readUpTo, mark.unreadSince, mark.assignedAt);
   }
 
-  listUnread(limit: number): Array<{ issue: StoredIssue; readState: IssueReadState }> {
-    const rows = this.db.raw.prepare("SELECT * FROM issue WHERE unread_since IS NOT NULL ORDER BY id").all() as unknown as Array<IssueRow & ReadStateRow>;
-    const at = (s: IssueReadState): number => Date.parse(unreadAt(s) ?? "") || 0;
-    return rows
-      .map((r) => ({ issue: toIssue(r), readState: toReadState(r) }))
-      .sort((a, b) => at(b.readState) - at(a.readState) || (a.issue.id < b.issue.id ? -1 : a.issue.id > b.issue.id ? 1 : 0))
-      .slice(0, Math.max(0, limit));
+  getReadState(viewer: ViewerId, issueId: string): IssueReadState | undefined {
+    const row = this.db.raw.prepare(`SELECT ${READ_STATE_COLUMNS} FROM issue i ${READ_STATE_JOIN} WHERE i.id = ?`).get(viewer, issueId) as ReadStateRow | undefined;
+    return row && readStateFor({ lastTranslatedAt: row.last_translated_at }, markOf(row), this.getReadStart(viewer));
   }
 
-  countUnread(): number {
-    const row = this.db.raw.prepare("SELECT COUNT(*) AS n FROM issue WHERE unread_since IS NOT NULL").get() as { n: number };
-    return row.n;
+  listReadStates(viewer: ViewerId, issueIds: readonly string[]): Map<string, IssueReadState> {
+    const out = new Map<string, IssueReadState>();
+    if (issueIds.length === 0) return out;
+    const startedAt = this.getReadStart(viewer);
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT ${READ_STATE_COLUMNS} FROM issue i ${READ_STATE_JOIN} WHERE i.id IN (${marks})`)
+        .all(viewer, ...chunk) as unknown as ReadStateRow[];
+      for (const r of rows) out.set(r.id, readStateFor({ lastTranslatedAt: r.last_translated_at }, markOf(r), startedAt));
+    }
+    return out;
   }
 
-  countUnreadByProject(): Map<string, number> {
+  listUnread(viewer: ViewerId): Array<{ issue: StoredIssue; readState: IssueReadState }> {
+    const startedAt = this.getReadStart(viewer);
+    // Ứng viên: issue đã có bản dịch, có dấu chưa đọc hoặc dấu "vừa được assign" (105) của người xem; chưa đọc tính bằng
+    // `readStateFor` (một nơi giữ quy tắc).
     const rows = this.db.raw
       .prepare(
-        `SELECT pi.project_id AS project_id, COUNT(*) AS n FROM project_issue pi
-         JOIN issue i ON i.id = pi.issue_id
-         WHERE pi.on_board = 1 AND i.unread_since IS NOT NULL
-         GROUP BY pi.project_id`,
+        `SELECT i.*, ${MARK_COLUMNS} FROM issue i ${READ_STATE_JOIN}
+         WHERE i.last_translated_at IS NOT NULL OR m.unread_since IS NOT NULL OR m.assigned_at IS NOT NULL ORDER BY i.id`,
       )
-      .all() as unknown as Array<{ project_id: string; n: number }>;
-    return new Map(rows.map((r) => [r.project_id, r.n] as const));
+      .all(viewer) as unknown as Array<IssueRow & ReadStateRow>;
+    const at = (s: IssueReadState): number => Date.parse(unreadAt(s) ?? "") || 0;
+    return rows
+      .map((r) => ({ issue: toIssue(r), readState: readStateFor({ lastTranslatedAt: r.last_translated_at }, markOf(r), startedAt) }))
+      .filter((u) => isUnread(u.readState))
+      .sort((a, b) => at(b.readState) - at(a.readState) || (a.issue.id < b.issue.id ? -1 : a.issue.id > b.issue.id ? 1 : 0));
   }
 
-  markAllRead(upTo: string): number {
-    const rows = this.db.raw
-      .prepare("SELECT id, unread_since, last_translated_at FROM issue WHERE unread_since IS NOT NULL")
-      .all() as unknown as ReadStateRow[];
-    let marked = 0;
-    for (const r of rows) {
-      const result = markRead(toReadState(r), upTo);
-      if (!result.changed) continue;
-      this.updateReadState(r.id, result.state);
-      marked++;
-    }
-    return marked;
+  countUnreadByProject(viewer: ViewerId): Map<string, number> {
+    const unread = new Set(this.listUnread(viewer).map((u) => u.issue.id));
+    const out = new Map<string, number>();
+    if (unread.size === 0) return out;
+    const rows = this.db.raw.prepare("SELECT project_id, issue_id FROM project_issue WHERE on_board = 1").all() as unknown as Array<{ project_id: string; issue_id: string }>;
+    for (const r of rows) if (unread.has(r.issue_id)) out.set(r.project_id, (out.get(r.project_id) ?? 0) + 1);
+    return out;
   }
 }

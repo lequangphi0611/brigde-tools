@@ -7,6 +7,8 @@ import { ResetPassword } from "../contexts/identity-access/application/reset-pas
 import { FixedTemporaryPasswords } from "../contexts/identity-access/infrastructure/fixed-temporary-passwords.ts";
 import { authLine } from "../server/identity/auth-line.ts";
 import type { UnitOfWork } from "../shared/ports/unit-of-work.port.ts";
+import type { DomainEventPublisher } from "../shared/ports/domain-event-publisher.port.ts";
+import { viewerIdOf } from "../contexts/identity-access/domain/session.ts";
 import type { SetUserAccess } from "../contexts/identity-access/application/set-user-access.ts";
 import type { PasswordHasher } from "../contexts/identity-access/application/password-hasher.port.ts";
 import type { SessionRepository } from "../contexts/identity-access/application/session-repository.port.ts";
@@ -64,6 +66,8 @@ export interface IdentityHarnessDeps {
   /** Giới hạn tạo tài khoản qua link mời (059): `/reset` xoá đếm. */
   signupThrottle: { reset(): void };
   unitOfWork: UnitOfWork;
+  /** Phát `AccountCreated` (103) khi harness tạo tài khoản (`POST /accounts`); admin mặc định không phát (không có mốc đọc). */
+  events: DomainEventPublisher;
   /** In dòng `[auth]` (đã dựng bằng `authLine`). */
   log: (line: string) => void;
   cookieName: string;
@@ -73,7 +77,7 @@ export interface IdentityHarnessDeps {
 export interface IdentityHarness {
   /** Mount ở `/__test__/identity`. */
   routes: Hono;
-  /** Bảo đảm admin mặc định và phiên cố định tồn tại (idempotent). */
+  /** Bảo đảm admin mặc định và phiên cố định tồn tại (idempotent). Tạo thẳng, không phát `AccountCreated`: admin mặc định không có mốc đọc (103, D-3). */
   ensureDefault(): { cookieName: string; token: string };
   /** Phần của `/reset` chạy sau khi xoá bảng: xoá đếm sai, bỏ ghi đè địa chỉ, tạo lại admin mặc định. */
   reset(): void;
@@ -108,7 +112,7 @@ export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
   const r = new Hono();
   r.post("/default", (c) => c.json(ensureDefault()));
   r.post("/clear", (c) => {
-    deps.storage.raw.exec("DELETE FROM invite_signup; DELETE FROM invite_link; DELETE FROM user_project_grant; DELETE FROM user_tool_grant; DELETE FROM user_session; DELETE FROM user_account; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
+    deps.storage.raw.exec("DELETE FROM github_login_check; DELETE FROM invite_signup; DELETE FROM invite_link; DELETE FROM user_project_grant; DELETE FROM user_tool_grant; DELETE FROM user_session; DELETE FROM user_account; DELETE FROM issue_read_mark; DELETE FROM issue_interest; DELETE FROM issue_inbox_pin; DELETE FROM viewer_read_start; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
     return c.json({ ok: true });
   });
   r.post("/accounts", async (c) => {
@@ -120,7 +124,13 @@ export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
     if (!policy.ok) return c.json({ error: policy.error }, 400);
     if (accounts.findByUsernameKey(username.usernameKey)) return c.json({ error: "username_taken" }, 409);
     const passwordHash = await deps.hasher.hash(policy.password);
-    const account = accounts.add({ username: username.username, usernameKey: username.usernameKey, role: body.data.role, passwordHash, createdAt: clock.now().toISOString() });
+    const role = body.data.role;
+    const account = deps.unitOfWork.run(() => {
+      const now = clock.now().toISOString();
+      const added = accounts.add({ username: username.username, usernameKey: username.usernameKey, role, passwordHash, createdAt: now });
+      deps.events.publish([{ type: "AccountCreated", userId: added.id, viewerId: viewerIdOf(added.id), role, occurredAt: now }]);
+      return added;
+    });
     return c.json({ id: account.id }, 201);
   });
   r.post("/sessions", async (c) => {

@@ -30,6 +30,8 @@ export interface UserAccountRepository {
   unlock(id: UserId): void;
   /** Đổi username (033): `usernameKey` trùng tài khoản khác thì ném (ràng buộc UNIQUE). */
   changeUsername(id: UserId, username: string, usernameKey: string): void;
+  /** GitHub login tự đặt (104): `null` = dùng username. Gọi trong `UnitOfWork.run`; người gọi đã kiểm cú pháp. */
+  setGitHubLogin(id: UserId, githubLogin: string | null): void;
   /** Đổi vai trò (062): chỉ ghi `role`. Gọi trong `UnitOfWork.run`; người gọi đã kiểm luật. */
   changeRole(id: UserId, role: Role): void;
   /** Số admin chưa khoá (062): `role = admin` và `lockedAt = null`. Đọc trong cùng `UnitOfWork` với bước hạ/khoá. */

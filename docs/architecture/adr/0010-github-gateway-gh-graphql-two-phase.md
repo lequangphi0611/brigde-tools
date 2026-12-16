@@ -49,3 +49,12 @@ Chọn b + d + g.
 - (c) Lỗi một phần: dùng `data` từ stdout dù exit 1; id `null` vào `missing`.
 - (d) Giữ phân trang comment (`over100=0` trên mẫu nhưng AC-4 vẫn khoá).
 - (e) `fieldValueByName` / `field(name:)` chạy trên GHES 3.20; quy tắc close dùng được cả state lẫn Status. `newerComment=0` trên 145 issue có comment.
+
+## Bổ sung (104, ADR-0049)
+- Port `GitHubGateway` thêm `findUser(login): Promise<{ login } | null>` để Identity & Access tra GitHub login của tài khoản (qua port `GitHubUserDirectory`, adapter ở composition root bọc theo cấu trúc). `null` = GHES không có user đó (gồm `user` null không kèm lỗi); lỗi hệ thống ném `GitHubFailure` như các method khác.
+- `GhCliGateway.findUser` bọc `lookupUser` của spike 110 (GraphQL `user(login:)`, login là biến qua stdin). Nếu kết quả 110 trên GHES khác thì chỉ đổi adapter này và `fake-gh.mjs`.
+- Contract test `findUser` chạy cho `FakeGitHub` và `GhCliGateway` + fake gh với login trong `GitHubFixture.users`. `FakeGitHub.findUser` mặc định không biết login nào (kể cả `fake-user`), không chịu `failNext` (`harness.failGitHub`), có công tắc lỗi và bộ đếm riêng (`docs/architecture/testing-harness.md`).
+
+## Bổ sung (105, ADR-0050)
+- `scanProject(project, { statusField, assignees })`: `assignees: true` thêm `assignees(first: 20) { totalCount nodes { login } }` vào lần quét và trả `ProjectIssueStamp.assignees = { logins, total }`; `false` giữ đúng chuỗi query trước 110 và `assignees = null`. Poller (`PollCycle`) luôn gọi với `true`; `github-check` gọi với `false` (và `scanProjectWithAssignees` cho `--relevance`). GHES báo không hỗ trợ trường → `GitHubFailure` `process_failed` như lỗi GraphQL khác.
+- `FakeGitHub.scanProject` trả tập assignee của fixture (tối đa 20 login, `total` = số thật), không thì `null`; contract test chạy cả hai giá trị cho `FakeGitHub` và `GhCliGateway` + fake gh. Hình dạng và chi phí trên GHES 3.20 **chưa kiểm chứng** (spike 110, `docs/spikes/ghes-assignee-login.md`).

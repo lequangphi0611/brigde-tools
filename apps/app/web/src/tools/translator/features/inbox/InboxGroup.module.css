@@ -1,0 +1,8 @@
+.group + .group { margin-top: var(--space-3); }
+.label { margin: 0; padding: var(--space-2) 0 var(--space-1); }
+/* Khối "Đã ghim" (111): icon ở tiêu đề là chỗ khác biệt với nhóm ngày; không nền, không viền riêng. */
+.pinnedLabel { display: flex; align-items: center; gap: var(--space-2); }
+.pinnedLabel svg { flex: none; color: var(--ink-muted); }
+.rows { list-style: none; margin: 0; padding: 0; }
+/* Thẳng cột với tiêu đề dòng: chấm 8px + khoảng cách của `IssueRow`. */
+.partial { margin: 0; padding-top: var(--space-2); padding-left: calc(8px + var(--space-3)); color: var(--ink-muted); }

@@ -27,7 +27,7 @@ export interface SetUpFirstAdminDeps {
 
 /**
  * Thiết lập admin lần đầu (029, D-6). Băm NGOÀI transaction; trong một `UnitOfWork`: đếm tài khoản,
- * thêm admin, tạo phiên, phát `FirstAdminCreated`. Kiểm "máy server" là việc của tầng HTTP.
+ * thêm admin, tạo phiên, phát `FirstAdminCreated` và `AccountCreated` (103). Kiểm "máy server" là việc của tầng HTTP.
  */
 export class SetUpFirstAdmin {
   constructor(private readonly deps: SetUpFirstAdminDeps) {}
@@ -44,7 +44,11 @@ export class SetUpFirstAdmin {
       const now = clock.now().toISOString();
       const account = accounts.add({ username: username.username, usernameKey: username.usernameKey, role: "admin", passwordHash, createdAt: now });
       const sessionToken = issueSession(this.deps, account.id);
-      events.publish([{ type: "FirstAdminCreated", userId: account.id, viewerId: viewerIdOf(account.id), occurredAt: now }]);
+      const viewerId = viewerIdOf(account.id);
+      events.publish([
+        { type: "FirstAdminCreated", userId: account.id, viewerId, occurredAt: now },
+        { type: "AccountCreated", userId: account.id, viewerId, role: "admin", occurredAt: now },
+      ]);
       return { ok: true, userId: account.id, user: { username: account.username, role: account.role }, sessionToken };
     });
   }

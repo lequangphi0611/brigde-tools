@@ -34,7 +34,7 @@ const content = (id: string, text: string, kind: Content["kind"] = "comment"): C
   text,
   hash: contentHash(text),
   ghCreatedAt: kind === "comment" ? "2026-11-20T09:00:00Z" : null,
-  ghUpdatedAt: "2026-11-20T10:00:00Z",
+  ghUpdatedAt: "2026-11-20T10:00:00Z", mentions: [],
 });
 
 describe("migration 0003 + SqliteTrackingRepository", () => {
@@ -192,42 +192,59 @@ describe("migration 0008 + read state (006b)", () => {
     }
     expect(runMigrations(old, loadMigrations())).toContain(8);
     const upgraded = new SqliteTrackingRepository(old);
-    expect(upgraded.countUnread()).toBe(0);
-    for (const id of ["A", "B", "C"]) expect(upgraded.getReadState(id)).toEqual({ unreadSince: null, lastTranslatedAt: null });
+    expect(upgraded.listUnread("user:1")).toEqual([]);
+    for (const id of ["A", "B", "C"]) expect(upgraded.getReadState("user:1", id)).toEqual({ unreadSince: null, lastTranslatedAt: null, assignedAt: null });
   });
 
-  it("updateReadState / getReadState / listReadStates; saveIssue không ghi đè read state", () => {
+  it("103: lastTranslatedAt chung, dấu đọc + mốc đọc theo người xem; saveIssue không ghi đè lastTranslatedAt", () => {
     repo.saveIssue(issue({ id: "A", contentsLoaded: true, repo: "o/r", number: 1 }));
-    expect(repo.getReadState("A")).toEqual({ unreadSince: null, lastTranslatedAt: null });
-    expect(repo.getReadState("zzz")).toBeUndefined();
-    repo.updateReadState("A", { unreadSince: T1, lastTranslatedAt: T1 });
+    expect(repo.getLastTranslatedAt("A")).toBeNull();
+    expect(repo.getLastTranslatedAt("zzz")).toBeUndefined();
+    expect(repo.getReadState("user:1", "A")).toEqual({ unreadSince: null, lastTranslatedAt: null, assignedAt: null });
+    expect(repo.getReadState("user:1", "zzz")).toBeUndefined();
+    repo.setLastTranslatedAt("A", T1);
+    repo.setLastTranslatedAt("zzz", T1); // không ném, không tạo hàng
     repo.saveIssue(issue({ id: "A", ghUpdatedAt: "2026-11-21T10:00:00Z", contentsLoaded: true, repo: "o/r", number: 1 }));
-    expect(repo.getReadState("A")).toEqual({ unreadSince: T1, lastTranslatedAt: T1 });
-    expect(repo.listReadStates(["A", "zzz"])).toEqual(new Map([["A", { unreadSince: T1, lastTranslatedAt: T1 }]]));
-    expect(repo.listReadStates([])).toEqual(new Map());
+    expect(repo.getLastTranslatedAt("A")).toBe(T1);
+    expect(repo.getReadState("user:1", "A")).toEqual({ unreadSince: T1, lastTranslatedAt: T1, assignedAt: null });
+    expect(repo.listReadStates("user:1", ["A", "zzz"])).toEqual(new Map([["A", { unreadSince: T1, lastTranslatedAt: T1, assignedAt: null }]]));
+    expect(repo.listReadStates("user:1", [])).toEqual(new Map());
+
+    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: null, unreadSince: null, assignedAt: null });
+    repo.saveReadMark("user:1", "A", { readUpTo: T1, unreadSince: null, assignedAt: null });
+    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: T1, unreadSince: null, assignedAt: null });
+    expect(repo.getReadState("user:1", "A")?.unreadSince).toBeNull();
+    expect(repo.getReadState("user:2", "A")?.unreadSince).toBe(T1);
+    repo.saveReadMark("user:1", "A", { readUpTo: T1, unreadSince: T2, assignedAt: null });
+    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: T1, unreadSince: T2, assignedAt: null });
+    expect(() => repo.saveReadMark("user:1", "zzz", { readUpTo: null, unreadSince: T1, assignedAt: null })).toThrow();
+
+    expect(repo.getReadStart("user:2")).toBeNull();
+    expect(repo.startReadIfAbsent("user:2", T2)).toBe(true);
+    expect(repo.startReadIfAbsent("user:2", T3)).toBe(false);
+    expect(repo.getReadStart("user:2")).toBe(T2);
+    expect(repo.getReadState("user:2", "A")?.unreadSince).toBeNull();
+    expect(db.raw.prepare("SELECT unread_since FROM issue WHERE id = 'A'").get()).toEqual({ unread_since: null });
   });
 
-  it("listUnread: mới nhất trước theo coalesce(lastTranslatedAt, unreadSince), có giới hạn; countUnread", () => {
+  it("103 listUnread(viewer): mới nhất trước theo coalesce(lastTranslatedAt, unreadSince); countUnreadByProject chỉ on_board", () => {
     for (const id of ["A", "B", "C", "D"]) repo.saveIssue(issue({ id, contentsLoaded: true, repo: "o/r", number: 1 }));
-    repo.updateReadState("A", { unreadSince: T1, lastTranslatedAt: T1 });
-    repo.updateReadState("B", { unreadSince: T1, lastTranslatedAt: T3 });
-    repo.updateReadState("C", { unreadSince: T2, lastTranslatedAt: null });
-    expect(repo.countUnread()).toBe(3);
-    expect(repo.listUnread(10).map((r) => r.issue.id)).toEqual(["B", "C", "A"]);
-    expect(repo.listUnread(2).map((r) => r.issue.id)).toEqual(["B", "C"]);
-    expect(repo.listUnread(1)[0]?.readState).toEqual({ unreadSince: T1, lastTranslatedAt: T3 });
-  });
+    repo.setLastTranslatedAt("A", T1);
+    repo.setLastTranslatedAt("B", T3);
+    repo.saveReadMark("user:1", "C", { readUpTo: null, unreadSince: T2, assignedAt: null });
+    repo.setLastTranslatedAt("D", T2);
+    repo.saveReadMark("user:1", "D", { readUpTo: T2, unreadSince: null, assignedAt: null });
+    expect(repo.listUnread("user:1").map((r) => r.issue.id)).toEqual(["B", "C", "A"]);
+    expect(repo.listUnread("user:1")[0]?.readState).toEqual({ unreadSince: T3, lastTranslatedAt: T3, assignedAt: null });
+    expect(repo.listUnread("user:2").map((r) => r.issue.id)).toEqual(["B", "D", "A"]);
+    repo.startReadIfAbsent("user:3", T2);
+    expect(repo.listUnread("user:3").map((r) => r.issue.id)).toEqual(["B"]);
 
-  it("markAllRead(upTo): không nuốt bản dịch mới hơn upTo (AC-A12)", () => {
-    for (const id of ["A", "B", "C"]) repo.saveIssue(issue({ id, contentsLoaded: true, repo: "o/r", number: 1 }));
-    repo.updateReadState("A", { unreadSince: T1, lastTranslatedAt: T1 });
-    repo.updateReadState("B", { unreadSince: T1, lastTranslatedAt: T2 });
-    repo.updateReadState("C", { unreadSince: T2, lastTranslatedAt: null });
-    expect(repo.markAllRead(T1)).toBe(2); // A và C; B có bản dịch T2 > T1
-    expect(repo.getReadState("A")?.unreadSince).toBeNull();
-    expect(repo.getReadState("B")?.unreadSince).toBe(T1);
-    expect(repo.getReadState("C")?.unreadSince).toBeNull();
-    expect(repo.countUnread()).toBe(1);
+    repo.saveProjectIssue({ projectId: pid, issueId: "A", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: pid, issueId: "B", closed: false, onBoard: false });
+    repo.saveProjectIssue({ projectId: pid, issueId: "C", closed: false, onBoard: true });
+    expect(repo.countUnreadByProject("user:1")).toEqual(new Map([[pid, 2]]));
+    expect(repo.countUnreadByProject("user:3")).toEqual(new Map());
   });
 
   describe("013a: project nhiều, project_issue", () => {
@@ -385,5 +402,123 @@ describe("048 AC-2 viewing_project", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("105 SqliteTrackingRepository: tập assignee, dấu vừa được assign, siêu dữ liệu content", () => {
+  const A1 = "2026-12-01T03:00:00.000Z";
+  const A2 = "2026-12-01T04:00:00.000Z";
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+    for (const id of ["A", "B"]) repo.saveIssue(issue({ id, contentsLoaded: true, repo: "o/r", number: 1 }));
+  });
+
+  it("saveAssigneeSet / getAssigneeSets: vắng hàng = chưa quan sát; ghi đè; cần issue có thật; không đụng issue.assignees", () => {
+    expect(repo.getAssigneeSets(["A", "B"])).toEqual(new Map());
+    repo.saveAssigneeSet("A", { logins: ["Fake-User"], total: 1 }, A1);
+    repo.saveAssigneeSet("A", { logins: ["Fake-User", "dn-github"], total: 2 }, A2);
+    expect(repo.getAssigneeSets(["A", "B"])).toEqual(new Map([["A", { logins: ["Fake-User", "dn-github"], total: 2 }]]));
+    expect(db.raw.prepare("SELECT observed_at FROM issue_assignee_set").get()).toEqual({ observed_at: A2 });
+    expect(repo.getIssue("A")?.assignees).toBeNull();
+    expect(() => repo.saveAssigneeSet("KHONG_CO", { logins: [], total: 0 }, A1)).toThrow();
+  });
+
+  it("dấu đọc gồm assignedAt; listUnread có ứng viên chỉ có assignedAt (issue chưa từng dịch), unreadAt = assignedAt", () => {
+    repo.saveReadMark("user:1", "A", { readUpTo: null, unreadSince: null, assignedAt: A2 });
+    expect(repo.getReadMark("user:1", "A")).toEqual({ readUpTo: null, unreadSince: null, assignedAt: A2 });
+    expect(repo.getReadState("user:1", "A")).toEqual({ unreadSince: A2, lastTranslatedAt: null, assignedAt: A2 });
+    expect(repo.listUnread("user:1").map((u) => u.issue.id)).toEqual(["A"]);
+    expect(repo.listUnread("user:2")).toEqual([]);
+    repo.setLastTranslatedAt("B", A1);
+    expect(repo.listUnread("user:1").map((u) => u.issue.id)).toEqual(["A", "B"]);
+  });
+
+  it("listRelevanceContents chỉ đọc siêu dữ liệu (không text); content chưa lập chỉ mục coi như không mention; toContent tính bù", () => {
+    db.raw
+      .prepare("INSERT INTO content (id, issue_id, kind, gh_id, author, text, hash, gh_created_at, gh_updated_at) VALUES ('comment:x', 'B', 'comment', 'x', 'Fake-User', '@dn-github', 'h', ?, ?)")
+      .run(A1, A1);
+    const got = repo.listRelevanceContents(["A", "B"]);
+    expect([...got.keys()]).toEqual(["B"]);
+    expect(got.get("B")).toEqual([{ kind: "comment", author: "Fake-User", mentions: [], ghCreatedAt: A1, ghUpdatedAt: A1 }]);
+    expect(Object.keys(got.get("B")![0]!)).not.toContain("text");
+    expect(repo.listContents("B")[0]?.mentions).toEqual(["dn-github"]);
+    expect(repo.listContentsWithoutMentions(10)).toEqual([{ id: "comment:x", kind: "comment", text: "@dn-github" }]);
+    repo.setContentMentions("comment:x", ["dn-github"]);
+    expect(repo.listContentsWithoutMentions(10)).toEqual([]);
+    expect(repo.listRelevanceContents(["B"]).get("B")?.[0]?.mentions).toEqual(["dn-github"]);
+  });
+});
+
+describe("106 AC-3 SqliteTrackingRepository: bản ghi Quan tâm tay", () => {
+  const T2 = "2026-12-01T03:00:00.000Z";
+  const T3 = "2026-12-01T04:00:00.000Z";
+  let repo: SqliteTrackingRepository;
+  beforeEach(() => {
+    const db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+    for (const id of ["I1", "I2"]) repo.saveIssue(issue({ id, contentsLoaded: true }));
+  });
+
+  it("ghi đè (bản ghi mới nhất là duy nhất); vắng = chưa bấm; theo người xem", () => {
+    expect(repo.getManualInterests("user:1", ["I1", "I2"])).toEqual(new Map());
+    repo.saveManualInterest("user:1", "I1", { state: "on", at: T2 });
+    repo.saveManualInterest("user:1", "I1", { state: "off", at: T3 });
+    expect(repo.getManualInterests("user:1", ["I1", "I2"])).toEqual(new Map([["I1", { state: "off", at: T3 }]]));
+    expect(repo.getManualInterests("user:2", ["I1"])).toEqual(new Map());
+    expect(repo.getManualInterests("user:1", [])).toEqual(new Map());
+  });
+
+  it("cần issue có thật; không đụng dấu đọc, listening", () => {
+    expect(() => repo.saveManualInterest("user:1", "KHONG_CO", { state: "on", at: T2 })).toThrow();
+    repo.saveManualInterest("user:1", "I1", { state: "on", at: T2 });
+    expect(repo.getReadMark("user:1", "I1")).toEqual(repo.getReadMark("user:1", "I2"));
+    expect(repo.getIssue("I1")).toEqual(repo.getIssue("I2") && { ...repo.getIssue("I2")!, id: "I1" });
+  });
+});
+
+describe("111 AC-2 SqliteTrackingRepository: ghim ở Inbox", () => {
+  const T1 = "2026-12-01T03:00:00.000Z";
+  const T2 = "2026-12-01T04:00:00.000Z";
+  let repo: SqliteTrackingRepository;
+  beforeEach(() => {
+    const db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: pid, ...ref });
+    for (const id of ["X1", "X2"]) repo.saveIssue(issue({ id, contentsLoaded: true }));
+  });
+
+  it("ghim mới trả true, ghim lặp trả false và giữ pinnedAt cũ; theo người xem; bỏ ghim idempotent", () => {
+    expect(repo.getInboxPins("user:1", ["X1", "X2"])).toEqual(new Map());
+    expect(repo.saveInboxPin("user:1", "X1", T1)).toBe(true);
+    expect(repo.saveInboxPin("user:1", "X1", T2)).toBe(false);
+    expect(repo.getInboxPins("user:1", ["X1"])).toEqual(new Map([["X1", T1]]));
+    expect(repo.getInboxPins("user:2", ["X1"])).toEqual(new Map());
+    expect(repo.getInboxPins("user:1", [])).toEqual(new Map());
+    repo.deleteInboxPin("user:1", "X1");
+    expect(repo.getInboxPins("user:1", ["X1"])).toEqual(new Map());
+    expect(() => repo.deleteInboxPin("user:1", "X1")).not.toThrow();
+    expect(() => repo.deleteInboxPin("user:1", "KHONG_CO")).not.toThrow();
+  });
+
+  it("cần issue có thật; không đụng bản ghi Quan tâm, dấu đọc, listening", () => {
+    expect(() => repo.saveInboxPin("user:1", "KHONG_CO", T1)).toThrow();
+    repo.saveInboxPin("user:1", "X1", T1);
+    expect(repo.getManualInterests("user:1", ["X1"])).toEqual(new Map());
+    expect(repo.getReadMark("user:1", "X1")).toEqual(repo.getReadMark("user:1", "X2"));
+    expect(repo.getIssue("X1")).toEqual({ ...repo.getIssue("X2")!, id: "X1" });
+  });
+
+  it("getInboxPins với 600 id: đủ mọi ghim (chia lô, không vượt giới hạn tham số)", () => {
+    const ids = Array.from({ length: 600 }, (_, i) => `P${i + 1}`);
+    for (const id of ids) repo.saveIssue(issue({ id, contentsLoaded: true }));
+    for (const id of ids) repo.saveInboxPin("user:1", id, T1);
+    const got = repo.getInboxPins("user:1", ids);
+    expect(got.size).toBe(600);
+    expect(got.get("P600")).toBe(T1);
   });
 });

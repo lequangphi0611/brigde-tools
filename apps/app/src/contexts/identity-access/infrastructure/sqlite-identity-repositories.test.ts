@@ -6,6 +6,8 @@ import type { NewUserAccount } from "../application/user-account-repository.port
 import { sessionExpiresAt } from "../domain/session.ts";
 import { CryptoSessionTokens } from "./session-tokens.ts";
 import { SqliteSessionRepository } from "./sqlite-session-repository.ts";
+import { SqliteGitHubLoginCheckRepository } from "./sqlite-github-login-check-repository.ts";
+import { SqliteMatchedGitHubLogins } from "./sqlite-matched-github-logins.ts";
 import { SqliteUserAccountRepository } from "./sqlite-user-account-repository.ts";
 
 const T = "2026-12-01T03:00:00.000Z";
@@ -24,7 +26,7 @@ describe("029 AC-4 SqliteUserAccountRepository + SqliteSessionRepository", () =>
   it("thêm, đọc theo khoá và id, đếm", () => {
     expect(accounts.count()).toBe(0);
     const a = accounts.add(account());
-    expect(a).toEqual({ id: 1, username: "Octo", usernameKey: "octo", role: "admin", passwordHash: "scrypt$x", createdAt: T, passwordChangedAt: T, lastLoginAt: null, mustChangePassword: false, lockedAt: null });
+    expect(a).toEqual({ id: 1, username: "Octo", usernameKey: "octo", role: "admin", passwordHash: "scrypt$x", createdAt: T, passwordChangedAt: T, lastLoginAt: null, mustChangePassword: false, lockedAt: null, githubLogin: null });
     expect(accounts.findByUsernameKey("octo")).toEqual(a);
     expect(accounts.findById(1)).toEqual(a);
     expect(accounts.findByUsernameKey("khac")).toBeNull();
@@ -135,5 +137,52 @@ describe("029 AC-4 SqliteUserAccountRepository + SqliteSessionRepository", () =>
     accounts.changeRole(m.id, "member");
     expect(accounts.countUnlockedAdmins()).toBe(1);
     expect(accounts.findById(a.id)?.role).toBe("admin");
+  });
+});
+
+describe("104 GitHub login: cột github_login + SqliteGitHubLoginCheckRepository", () => {
+  it("setGitHubLogin ghi/xoá; kết quả tra ghi đè theo tài khoản", () => {
+    const db = openAppStorage({ path: ":memory:" });
+    const accounts = new SqliteUserAccountRepository(db);
+    const checks = new SqliteGitHubLoginCheckRepository(db);
+    const a = accounts.add(account());
+    accounts.setGitHubLogin(a.id, "octo-gh");
+    expect(accounts.findById(a.id)?.githubLogin).toBe("octo-gh");
+    accounts.setGitHubLogin(a.id, null);
+    expect(accounts.findById(a.id)?.githubLogin).toBeNull();
+    expect(checks.find(a.id)).toBeNull();
+    const first = { userId: a.id, loginKey: "octo", result: "matched" as const, githubLogin: "Octo", reason: null, checkedAt: T };
+    checks.save(first);
+    expect(checks.find(a.id)).toEqual(first);
+    const second = { userId: a.id, loginKey: "octo-gh", result: "unchecked" as const, githubLogin: null, reason: "network", checkedAt: "2026-12-01T04:00:00.000Z" };
+    checks.save(second);
+    expect(checks.find(a.id)).toEqual(second);
+    expect((db.raw.prepare("SELECT count(*) n FROM github_login_check").get() as { n: number }).n).toBe(1);
+  });
+});
+
+describe("105 AC-8 SqliteMatchedGitHubLogins: người xem đã khớp theo khoá login", () => {
+  it("chỉ matched của login hiệu lực hiện tại (bất kể tuổi); not_found, khoá cũ, khoá ngoài tập bị bỏ", () => {
+    const db = openAppStorage({ path: ":memory:" });
+    const accounts = new SqliteUserAccountRepository(db);
+    const checks = new SqliteGitHubLoginCheckRepository(db);
+    const query = new SqliteMatchedGitHubLogins(db);
+    const old = "2026-11-01T00:00:00.000Z";
+    const u1 = accounts.add(account({ username: "dn", usernameKey: "dn" }));
+    accounts.setGitHubLogin(u1.id, "DN-GitHub");
+    checks.save({ userId: u1.id, loginKey: "dn-github", result: "matched", githubLogin: "DN-GitHub", reason: null, checkedAt: old });
+    const u2 = accounts.add(account({ username: "fake-user", usernameKey: "fake-user" }));
+    checks.save({ userId: u2.id, loginKey: "fake-user", result: "not_found", githubLogin: null, reason: null, checkedAt: T });
+    const u3 = accounts.add(account({ username: "x", usernameKey: "x" }));
+    checks.save({ userId: u3.id, loginKey: "y", result: "matched", githubLogin: "y", reason: null, checkedAt: T });
+    const u4 = accounts.add(account({ username: "Other", usernameKey: "other" }));
+    checks.save({ userId: u4.id, loginKey: "other", result: "matched", githubLogin: "Other", reason: null, checkedAt: T });
+
+    expect(query.matchedUserIdsOf(["dn-github", "fake-user", "x", "y"])).toEqual([u1.id]);
+    expect(query.matchedUserIdsOf(["dn-github", "dn-github", "other"])).toEqual([u1.id, u4.id]);
+    expect(query.matchedUserIdsOf([])).toEqual([]);
+    // Đổi login hiệu lực làm kết quả cũ hết hiệu lực.
+    accounts.setGitHubLogin(u1.id, "dn-new");
+    expect(query.matchedUserIdsOf(["dn-github"])).toEqual([]);
   });
 });

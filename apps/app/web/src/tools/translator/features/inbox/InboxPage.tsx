@@ -1,23 +1,36 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
+import { useLocalDayTick } from "../../../../shared/lib/use-local-day-tick.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { IconInbox, IconSearch } from "../../../../shared/ui/Icons.tsx";
+import { IconInbox, IconSearch, IconUser } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
 import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
-import { inboxSequence, IssuePanel } from "../issue-reader/index.ts";
+import { inboxSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
+import type { InboxPinEvents } from "./use-inbox-pin.ts";
+import { usePinFocus } from "./use-pin-focus.ts";
 import { InboxFilters } from "./InboxFilters.tsx";
-import { dataFilters, filtersFromSearch, listKind, projectNotFound, searchFromFilters, truncatedLine } from "./inbox-search.ts";
+import { InboxGroup } from "./InboxGroup.tsx";
+import { flattenSections, groupInboxRows, inboxRowTime, inboxSectionHeadingIds, type InboxSection } from "./inbox-sections.ts";
+import { AUTO_SWITCHED_LINE, dataFilters, filtersFromSearch, listKind, projectNotFound, searchFromFilters, truncatedLine, VIEW_TABS } from "./inbox-search.ts";
+import { INBOX_VIEW_PANEL_ID, InboxViewTabs } from "./InboxViewTabs.tsx";
 import { IssueRow } from "./IssueRow.tsx";
 import { useIssueList } from "./use-issue-list.ts";
+import { useViewAutoSwitch } from "./use-view-auto-switch.ts";
 import styles from "./InboxPage.module.css";
 
 const route = getRouteApi("/");
 
-/** Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, project đang xem, tìm theo số / title; mới cập nhật trước. */
+/**
+ * Inbox ở `/` (008, 010): issue đã tải nội dung, lọc Mở/Đóng, project đang xem, tìm theo số / title; mới cập nhật trước.
+ * Chia thành mục theo ngày của `Issue.updatedAt` theo giờ máy người xem (108); render lại lúc nửa đêm địa phương.
+ * Người đã khớp GitHub login có tab "Liên quan tới tôi" / "Tất cả" (107, `view` trên URL); tìm không có kết quả ở tab Liên quan mà
+ * tab Tất cả có thì tự chuyển sang Tất cả (107b, `useViewAutoSwitch`). Khối "Đã ghim" (111) đứng đầu danh sách khi không tìm; sau khi
+ * Ghim / Bỏ ghim, focus trả về nút Ghim của dòng ở chỗ mới (`usePinFocus`).
+ */
 export function InboxPage() {
   const search = route.useSearch();
   const navigate = useNavigate();
@@ -25,8 +38,25 @@ export function InboxPage() {
   const { value, retry, stale } = useIssueList(filters);
   const isAdmin = useIsAdmin();
   const noBoard = !isAdmin && value.state === "ok" && value.data.projects.length === 0;
+  useLocalDayTick();
+  const now = new Date();
+  const sections =
+    value.state === "ok"
+      ? groupInboxRows(value.data.issues, now, { nextOmittedUpdatedAt: value.data.nextOmittedUpdatedAt, pinned: value.data.pinned ?? [] })
+      : [];
+  const pinEvents = usePinFocus(filters, value.state === "ok" && !stale ? value.data : null, flattenSections(sections).map((r) => r.id));
 
-  const go = (next: Filters, replace: boolean): void => void navigate({ to: "/", search: searchFromFilters(next), replace });
+  // Panel đang mở: đổi lọc/tìm/tab giữ panel và issue đang xem, `replace` để Back vẫn đóng panel (112 D-4).
+  const go = (next: Filters, replace: boolean): void =>
+    void navigate(
+      search.issue !== undefined
+        ? issuePanelNav("/", searchFromFilters(next), search.issue, { panelOpen: true })
+        : { to: "/", search: searchFromFilters(next), replace },
+    );
+  // 107b: lần tự chuyển thay mục lịch sử (`replace`), giữ q và state; panel đang mở thì qua `issuePanelNav` (cũng `replace`).
+  const autoSwitch = useViewAutoSwitch(filters, value.state === "ok" && !stale ? value.data : null, (t) =>
+    go({ ...filters, q: t.q, state: t.state, view: "all" }, true),
+  );
 
   return (
     <PageLayout topbar={<TopbarTitle>Inbox</TopbarTitle>}>
@@ -41,15 +71,29 @@ export function InboxPage() {
         <Body
           isAdmin={isAdmin}
           data={value.data}
+          sections={sections}
+          now={now}
           filters={filters}
           search={search}
           panelIssue={search.issue}
           busy={stale}
-          onQChange={(q) => go({ ...filters, q }, true)}
-          onStateChange={(state) => go({ ...filters, state }, false)}
+          autoSwitched={autoSwitch.noticeShown}
+          pinEvents={pinEvents}
+          onQChange={(q) => {
+            autoSwitch.onSearchChange(q);
+            go({ ...filters, q }, true);
+          }}
+          onStateChange={(state) => {
+            autoSwitch.onOtherChange();
+            go({ ...filters, state }, false);
+          }}
+          onViewChange={(view) => {
+            autoSwitch.onOtherChange();
+            go({ ...filters, view }, false);
+          }}
         />
       ) : null}
-      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={value.state === "ok" ? inboxSequence(value.data.issues) : []} /> : null}
+      {search.issue !== undefined ? <IssuePanel issueId={search.issue} list="/" sequence={inboxSequence(flattenSections(sections))} /> : null}
     </PageLayout>
   );
 }
@@ -57,16 +101,23 @@ export function InboxPage() {
 interface BodyProps {
   readonly isAdmin: boolean;
   readonly data: IssueListDto;
+  /** Mục của danh sách theo thứ tự hiển thị (108). */
+  readonly sections: readonly InboxSection[];
+  readonly now: Date;
   readonly filters: Filters;
   readonly search: object;
   readonly panelIssue: string | undefined;
   readonly busy: boolean;
+  /** Vừa tự chuyển sang tab Tất cả sau khi tìm (107b): hiện một dòng báo trên các dòng. */
+  readonly autoSwitched: boolean;
+  /** Ghim / Bỏ ghim trên dòng báo trang để trả focus (111). */
+  readonly pinEvents: InboxPinEvents;
   readonly onQChange: (q: string) => void;
   readonly onStateChange: (state: Filters["state"]) => void;
+  readonly onViewChange: (view: Filters["view"]) => void;
 }
 
-function Body({ isAdmin, data, filters, search, panelIssue, busy, onQChange, onStateChange }: BodyProps) {
-  const now = new Date();
+function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy, autoSwitched, pinEvents, onQChange, onStateChange, onViewChange }: BodyProps) {
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
   const missing = projectNotFound(data);
@@ -82,14 +133,25 @@ function Body({ isAdmin, data, filters, search, panelIssue, busy, onQChange, onS
     );
   }
   const kind = listKind(data, shown.q);
+  const headingIds = inboxSectionHeadingIds(sections);
   const showAll = (): void => onStateChange("all");
   const copy: NoResultsCopy | null =
     kind !== "no-results" ? null : shown.q !== "" ? searchNoResultsCopy(shown.q, shown.state, data.counts) : stateNoResultsCopy(shown.state === "closed" ? "closed" : "open");
 
-  return (
-    <section aria-label="Danh sách issue" className={isAdmin ? styles.list : `${styles.list} ${styles.listFirst}`} aria-busy={busy ? "true" : undefined}>
-      {kind !== "empty" ? <InboxFilters q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} /> : null}
+  const content = (
+    <>
+      {kind !== "empty" && kind !== "relevant-empty" ? (
+        <InboxFilters q={filters.q} state={filters.state} counts={data.counts} onQChange={onQChange} onStateChange={onStateChange} />
+      ) : null}
       {shown.q !== "" ? <p className="sr-only" role="status" data-testid="inbox-result-status">{data.total} issue.</p> : null}
+      {kind === "relevant-empty" ? (
+        <div className={styles.empty} data-testid="inbox-relevant-empty">
+          <IconUser size={28} strokeWidth={1.25} />
+          <p className="t-body-strong">Chưa có issue nào liên quan tới bạn.</p>
+          <p className={`${styles.muted} t-meta`}>Issue đang assign cho bạn, có @bạn, có comment của bạn hoặc bạn đang quan tâm sẽ hiện ở đây.</p>
+          <Button variant="secondary" data-testid="inbox-relevant-empty-all" onClick={() => onViewChange("all")}>Xem tab Tất cả</Button>
+        </div>
+      ) : null}
       {kind === "empty" ? (
         <div className={styles.empty}>
           <IconInbox size={28} strokeWidth={1.25} />
@@ -107,15 +169,39 @@ function Body({ isAdmin, data, filters, search, panelIssue, busy, onQChange, onS
       ) : null}
       {kind === "list" ? (
         <>
+          {autoSwitched && data.relevantTab && shown.view === "all" ? (
+            <p role="status" aria-live="polite" className={`${styles.autoSwitched} t-meta`} data-testid="inbox-auto-switched">{AUTO_SWITCHED_LINE}</p>
+          ) : null}
           <p className={`${styles.sub} t-meta`}>Issue đã tải nội dung, mới cập nhật trước.</p>
           {data.total > data.issues.length ? (
             <p role="note" className={`${styles.sub} t-meta`} data-testid="inbox-truncated">{truncatedLine(data.issues.length, data.total)}</p>
           ) : null}
-          <ul className={styles.rows}>
-            {data.issues.map((r) => <IssueRow key={r.id} row={r} now={now} search={search} panelCurrent={panelIssue === r.id} />)}
-          </ul>
+          {sections.map((section, i) => (
+            <InboxGroup key={headingIds[i]} section={section} headingId={headingIds[i]!}>
+              {section.rows.map((r) => (
+                <IssueRow key={r.id} row={r} time={inboxRowTime(section.kind, r.ghUpdatedAt, now)} search={search} panelCurrent={panelIssue === r.id} panelOpen={panelIssue !== undefined} pinEvents={pinEvents} />
+              ))}
+            </InboxGroup>
+          ))}
         </>
       ) : null}
+    </>
+  );
+  // Tab chọn theo URL (`filters.view`, đổi ngay khi bấm); thanh tab chỉ khi dữ liệu báo người xem đã khớp (107). Chưa khớp: DOM như trước 107.
+  const selectedTabId = VIEW_TABS.find((t) => t.view === filters.view)?.id;
+
+  return (
+    <section aria-label="Danh sách issue" className={isAdmin ? styles.list : `${styles.list} ${styles.listFirst}`} aria-busy={busy ? "true" : undefined}>
+      {data.relevantTab ? (
+        <>
+          <InboxViewTabs view={filters.view} onViewChange={onViewChange} />
+          <div role="tabpanel" id={INBOX_VIEW_PANEL_ID} data-testid="inbox-view-panel" aria-labelledby={selectedTabId} className={styles.tabpanel}>
+            {content}
+          </div>
+        </>
+      ) : (
+        content
+      )}
     </section>
   );
 }

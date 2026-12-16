@@ -37,6 +37,10 @@ Chọn c + d + g.
 - Issue chỉ có mốc vẫn không có `url` trên trang issue (008 AC-13 giữ); link GitHub của dòng backlog đến từ thẻ.
 - Thẻ không có cho PR/draft (không có hàng `issue`, khoá ngoại); backlog chỉ có Issue.
 
+## Bổ sung (105)
+- Lần quét lấy thêm assignees (ADR-0050, ADR-0010 "Bổ sung (105)"); tập assignee lưu ở bảng riêng `issue_assignee_set` theo issue, cùng lý do với `issue_card` (`saveIssue` ghi đè mọi cột của `issue`): ghi trong transaction cuối của chu kỳ (cả BASELINE) cho issue của lần quét đã có hàng `issue`, chỉ khi khác (so khoá chữ thường, bỏ thứ tự, cùng `total`). Không đổi `issue.assignees`, thẻ, mốc.
+- Ngưỡng chi phí `scanMs` ≤ 2 lần của mục Hệ quả áp cho cả assignees: kết quả 110 vượt ngưỡng thì chuyển nguồn assignees sang pha chi tiết (ADR-0050 Hệ quả).
+
 ## Để mở
 - Tên option Status trên dòng backlog (cột `status` cho `project_issue`).
 - Lưu số item bị bỏ qua (`skipped`) theo project để hiện trên backlog.

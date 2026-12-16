@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { panelKeyAction, type PanelKeyEventLike } from "./panel-keys.ts";
+import { panelEscapeAction, panelKeyAction, type PanelKeyEventLike } from "./panel-keys.ts";
 
 const ev = (over: Partial<PanelKeyEventLike> & { key: string }): PanelKeyEventLike => ({ ctrlKey: false, altKey: false, metaKey: false, ...over });
 
@@ -28,5 +28,28 @@ describe("panelKeyAction", () => {
   });
   it("phím giữ lặp vẫn chuyển", () => {
     expect(panelKeyAction(ev({ key: "j", repeat: true }))).toBe("next");
+  });
+});
+
+describe("panelEscapeAction (112 AC-15)", () => {
+  it("Escape đóng khi focus ở body, link, nút, phần tử trong panel", () => {
+    expect(panelEscapeAction(ev({ key: "Escape" }))).toBe("close");
+    for (const tagName of ["BODY", "A", "BUTTON", "DIV", "SECTION"]) expect(panelEscapeAction(ev({ key: "Escape", target: { tagName } }))).toBe("close");
+    expect(panelEscapeAction(ev({ key: "Escape", shiftKey: true, target: { tagName: "A" } }))).toBe("close");
+  });
+  it("focus trong ô nhập → null (ô nhập tự xử lý Esc)", () => {
+    for (const tagName of ["INPUT", "textarea", "SELECT"]) expect(panelEscapeAction(ev({ key: "Escape", target: { tagName } }))).toBeNull();
+    expect(panelEscapeAction(ev({ key: "Escape", target: { tagName: "DIV", isContentEditable: true } }))).toBeNull();
+  });
+  it("IME, giữ lặp, Ctrl/Alt/Meta, đã xử lý → null", () => {
+    expect(panelEscapeAction(ev({ key: "Escape", isComposing: true }))).toBeNull();
+    expect(panelEscapeAction(ev({ key: "Escape", repeat: true }))).toBeNull();
+    expect(panelEscapeAction(ev({ key: "Escape", ctrlKey: true }))).toBeNull();
+    expect(panelEscapeAction(ev({ key: "Escape", altKey: true }))).toBeNull();
+    expect(panelEscapeAction(ev({ key: "Escape", metaKey: true }))).toBeNull();
+    expect(panelEscapeAction(ev({ key: "Escape", defaultPrevented: true }))).toBeNull();
+  });
+  it("phím khác Escape → null", () => {
+    for (const key of ["Esc", "j", "Enter", "Tab"]) expect(panelEscapeAction(ev({ key }))).toBeNull();
   });
 });

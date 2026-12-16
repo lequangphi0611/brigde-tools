@@ -35,4 +35,5 @@
 - Quyền được cấp thêm chỉ hiện trên web sau khi tải lại (thu hồi thì có hiệu lực ngay ở server).
 - Project bị bỏ/xoá để lại hàng quyền vô hại; 016 (xoá project) có thể dọn hàng quyền qua event nếu cần.
 - Hệ quả đã thực hiện (031): read model Inbox/Backlog/trang issue/project đang xem lọc theo phạm vi, `/api/unread` và `/api/onboarding` là `adminOnly`, web ẩn thao tác ghi và chuông với member.
+- Hệ quả đã thực hiện (103, ADR-0048): đọc/chưa đọc thành của riêng từng người xem, không còn read state trung tính cho phạm vi khác `all`; `GET /api/unread` bỏ `adminOnly` (chuông của mọi người có translator, đếm issue trong phạm vi); lệnh đọc/chưa đọc/tất cả thêm `PUT` mức `self` trên ba đường dẫn cũ, `POST` cũ giữ `write` (member 403, 030 AC-19 giữ). Web không còn ẩn chuông và đọc/chưa đọc với member; các thao tác ghi khác vẫn ẩn.
 - ADR-0029: nợ `access: "self"` được trả; phần "read model nhận tập xem được = board được cấp" làm ở 031.

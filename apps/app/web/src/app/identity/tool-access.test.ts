@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ToolDefinition } from "../../shared/router/tool-definition.ts";
 import type { SessionDto } from "./api.ts";
 import { tools as registry } from "../tool-registry.ts";
-import { adminRouteTarget, bannerTools, defaultLanding, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
+import { adminRouteTarget, bannerTools, showsGitHubLogin, defaultLanding, noAccessCopy, noAccessReason, toolAccessTarget, visibleBell, visibleNavItems, visibleTools } from "./tool-access.ts";
 
 const Icon = () => null;
 const translator: ToolDefinition = { id: "translator", name: "Issue Translator", icon: Icon, nav: [] };
@@ -87,17 +87,20 @@ describe("061 AC-11 mục và guard chỉ admin", () => {
   });
 });
 
-describe("031 AC-8 visibleBell", () => {
-  const bell = { adminOnly: true as const, useBell: (() => null) as never, useMarkAllRead: (() => null) as never };
+describe("103 AC-9 visibleBell", () => {
+  const bell = { useBell: (() => null) as never, useMarkAllRead: (() => null) as never };
   const withBell: ToolDefinition = { ...translator, bell };
-  it("admin và phiên chưa biết → chuông; member → null", () => {
-    expect(visibleBell([withBell], admin)).toBe(bell);
-    expect(visibleBell([withBell], null)).toBe(bell);
-    expect(visibleBell([withBell], member)).toBeNull();
+  it("admin, member có translator và phiên chưa biết → chuông", () => {
+    expect(visibleBell([withBell, sys], admin)).toBe(bell);
+    expect(visibleBell([withBell, sys], member)).toBe(bell);
+    expect(visibleBell([withBell, sys], null)).toBe(bell);
   });
-  it("chuông không adminOnly vẫn hiện với member", () => {
-    const open = { useBell: bell.useBell, useMarkAllRead: bell.useMarkAllRead };
-    expect(visibleBell([{ ...translator, bell: open }], member)).toBe(open);
+  it("người không có translator → null", () => {
+    expect(visibleBell([withBell, sys], bare)).toBeNull();
+    expect(visibleBell([withBell, sys], sneaky)).toBeNull();
+  });
+  it("chuông của tool hiển thị đầu tiên có chuông", () => {
+    expect(visibleBell([translator, sys], admin)).toBeNull();
   });
 });
 
@@ -168,5 +171,16 @@ describe("092 D-10 bannerTools", () => {
   });
   it("registry thật: chỉ Worklog Assistant có banner", () => {
     expect(registry.filter((t) => t.banner !== undefined).map((t) => t.id)).toEqual(["worklog-assistant"]);
+  });
+});
+
+describe("104 AC-9 showsGitHubLogin", () => {
+  it("admin và member có translator thấy; member chỉ có tool khác hoặc chưa biết phiên không thấy", () => {
+    expect(showsGitHubLogin(admin)).toBe(true);
+    expect(showsGitHubLogin(member)).toBe(true);
+    expect(showsGitHubLogin(bare)).toBe(false);
+    expect(showsGitHubLogin({ ...bare, access: { tools: [{ tool: "worklog-assistant" }] } })).toBe(false);
+    expect(showsGitHubLogin(null)).toBe(false);
+    expect(showsGitHubLogin({ state: "anonymous" })).toBe(false);
   });
 });

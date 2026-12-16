@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
@@ -7,7 +6,7 @@ import { IconWarn } from "../../../../shared/ui/Icons.tsx";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
 import { hostOfUrl } from "../../shared/github-hint.ts";
-import { issuePanelNav } from "../issue-reader/index.ts";
+import { issuePanelNav, PanelRowLink } from "../issue-reader/index.ts";
 import type { BacklogRowDto } from "./api.ts";
 import { loadErrorCopy, rowRef, rowTags, rowTitle, type LoadErrorCode } from "./backlog-labels.ts";
 import styles from "./BacklogRow.module.css";
@@ -19,6 +18,8 @@ interface BacklogRowProps {
   readonly search: object;
   /** Dòng đang mở trong panel (027). */
   readonly panelCurrent: boolean;
+  /** Panel đang mở (dòng nào cũng được): bấm title thì đổi issue bằng `replace` (112 D-3). */
+  readonly panelOpen: boolean;
   /** Dòng này đang tải nội dung. */
   readonly pending: boolean;
   /** Có dòng nào đang tải (các nút khác bị khoá). */
@@ -28,7 +29,7 @@ interface BacklogRowProps {
 }
 
 /** Một dòng backlog (023): ref + title (link khi đã tải nội dung), nhãn, thời điểm cập nhật, nút "Tải nội dung" khi chỉ có mốc. */
-export function BacklogRow({ row, now, search, panelCurrent, pending, busy, failure, onLoad }: BacklogRowProps) {
+export function BacklogRow({ row, now, search, panelCurrent, panelOpen, pending, busy, failure, onLoad }: BacklogRowProps) {
   const isAdmin = useIsAdmin();
   const titleId = useId();
   const title = rowTitle(row, isAdmin);
@@ -44,7 +45,7 @@ export function BacklogRow({ row, now, search, panelCurrent, pending, busy, fail
             Chưa có thông tin, chờ lần quét sau
           </span>
         ) : title.kind === "link" ? (
-          <Link {...issuePanelNav("/backlog", search, row.id)} className={styles.titleLink} data-testid="backlog-row-title" {...(fullTitle !== undefined ? { title: fullTitle } : {})}>
+          <PanelRowLink {...issuePanelNav("/backlog", search, row.id, { panelOpen })} panelCurrent={panelCurrent} className={styles.titleLink} data-testid="backlog-row-title" {...(fullTitle !== undefined ? { title: fullTitle } : {})}>
             {title.vi !== null ? (
               <>
                 <span className={`${styles.line} t-body-strong`} lang="vi">{title.vi}</span>
@@ -59,7 +60,7 @@ export function BacklogRow({ row, now, search, panelCurrent, pending, busy, fail
                 <span lang="ja">{title.ja}</span>
               </span>
             )}
-          </Link>
+          </PanelRowLink>
         ) : (
           <span className={styles.titleLink} data-testid="backlog-row-title" {...(fullTitle !== undefined ? { title: fullTitle } : {})}>
             <span className={`${styles.line} t-body`}>

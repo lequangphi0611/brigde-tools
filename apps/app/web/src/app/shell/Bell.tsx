@@ -1,10 +1,10 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { bellCountLabel, bellDescription } from "../../shared/lib/bell-count-label.ts";
+import { bellCountLabel, bellDescription, bellEmptyHint, bellEmptyText } from "../../shared/lib/bell-count-label.ts";
 import { formatTime } from "../../shared/lib/format-time.ts";
-import type { BellData, BellEntry, ToolBell } from "../../shared/router/tool-definition.ts";
+import type { BellData, BellEntry, BellStatusLine, ToolBell } from "../../shared/router/tool-definition.ts";
 import { Button } from "../../shared/ui/Button.tsx";
-import { IconBell } from "../../shared/ui/Icons.tsx";
+import { IconBell, IconCheck } from "../../shared/ui/Icons.tsx";
 import { JaTag } from "../../shared/ui/JaTag.tsx";
 import styles from "./Bell.module.css";
 
@@ -33,6 +33,12 @@ function BellItem({ entry, now, onNavigate }: { readonly entry: BellEntry; reado
           </span>
         )}
         <span className={`${styles.itemMeta} t-meta`}>
+          {entry.reason !== undefined ? (
+            <>
+              <span className={styles.itemReason} data-testid="bell-item-reason" data-reason={entry.reason.code}>{entry.reason.text}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          ) : null}
           {entry.projectTitle !== null ? <span>{entry.projectTitle}</span> : null}
           {entry.projectTitle !== null && entry.label !== null ? <span aria-hidden="true">·</span> : null}
           {entry.label !== null ? <span>{entry.label}</span> : null}
@@ -41,6 +47,26 @@ function BellItem({ entry, now, onNavigate }: { readonly entry: BellEntry; reado
         </span>
       </Link>
     </li>
+  );
+}
+
+/** Dòng trạng thái do tool cung cấp (104, D-7). Đứng sau hàng đầu theo DOM: Tab đầu tiên trong panel vẫn tới "Đánh dấu tất cả đã đọc" (084 AC-4). */
+function BellStatus({ status, onNavigate }: { readonly status: BellStatusLine; readonly onNavigate: () => void }) {
+  return (
+    <p className={`${styles.status} t-meta`} data-testid="bell-github-status" data-state={status.state}>
+      {status.state === "matched" ? (
+        <span className={styles.statusOk} aria-hidden="true">
+          <IconCheck size={12} />
+        </span>
+      ) : null}
+      <span>
+        {status.text}
+        {status.login !== null ? <span className={styles.statusLogin} data-testid="bell-github-login">{status.login}</span> : null}
+      </span>
+      <Link to={status.link.to} className={styles.statusLink} data-testid="bell-github-link" onClick={onNavigate}>
+        {status.link.label}
+      </Link>
+    </p>
   );
 }
 
@@ -74,6 +100,7 @@ function PanelBody({ data, refreshError, bell, onNavigate, onMarkedAll }: PanelB
           </Button>
         ) : null}
       </div>
+      {data.status !== undefined ? <BellStatus status={data.status} onNavigate={onNavigate} /> : null}
       {markAll.failed && !markAll.pending ? (
         <p className={`${styles.note} t-meta`} role="status" data-testid="bell-mark-all-error">{MARK_ERROR_TEXT}</p>
       ) : null}
@@ -82,8 +109,8 @@ function PanelBody({ data, refreshError, bell, onNavigate, onMarkedAll }: PanelB
       ) : null}
       {data.count === 0 ? (
         <div className={styles.empty}>
-          <p className="t-body-strong" data-testid="bell-empty">Không có issue chưa đọc.</p>
-          <p className={`${styles.muted} t-meta`}>Issue có bản dịch mới sẽ hiện ở đây.</p>
+          <p className="t-body-strong" data-testid="bell-empty">{bellEmptyText(data)}</p>
+          <p className={`${styles.muted} t-meta`} data-testid="bell-empty-hint">{bellEmptyHint(data)}</p>
         </div>
       ) : (
         <ul className={styles.list} data-testid="bell-list">

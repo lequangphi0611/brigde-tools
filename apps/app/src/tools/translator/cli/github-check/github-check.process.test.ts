@@ -40,4 +40,30 @@ describe.skipIf(process.platform === "win32")("github-check ở mức process", 
     expect(auth.stdout).toBe("github-check FAIL github:not_authenticated\n");
     for (const r of [ok, auth]) expect(r.stdout + r.stderr).not.toMatch(/ZZ|acme/);
   });
+
+  it("110 AC-12: --assign-probe, phím Enter đi qua pnpm -s (stdin \"\\n\\n\"), ba dòng PROBE, exit 0", { timeout: 60_000 }, () => {
+    const bin = path.join(root, "bin-probe");
+    mkdirSync(bin);
+    const shim = path.join(bin, "gh");
+    writeFileSync(shim, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" "$@"\n`);
+    chmodSync(shim, 0o755);
+    const fixture = path.join(root, "fixture-user.json");
+    const base = contractFixture();
+    writeFileSync(fixture, JSON.stringify({ ...base, project: { ...base.project, owner: "ZZOWNER", ownerType: "user" } }));
+    const r = spawnSync("pnpm", ["-s", "github-check", "--owner", "ZZOWNER", "--owner-type", "user", "--number", "3", "--assign-probe"], {
+      cwd: REPO,
+      env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env["PATH"]}`, GH_HOST: "ZZhost.example.test", FAKE_GH_FIXTURE: fixture, FAKE_GH_MODE: "ok" },
+      input: "\n\n",
+      encoding: "utf8",
+    });
+    expect(r.status, r.stderr).toBe(0);
+    const lines = r.stdout.trim().split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/^github-check PROBE step=assign issues=4 open=3 /);
+    expect(lines[1]).toMatch(/^github-check PROBE step=unassign /);
+    expect(lines[2]).toBe("github-check PROBE RESULT assign=no_change unassign=no_change");
+    expect(r.stderr).toMatch(/Bước 1\/2/);
+    expect(r.stderr).toMatch(/Bước 2\/2/);
+    expect(r.stdout + r.stderr).not.toMatch(/ZZ/);
+  });
 });

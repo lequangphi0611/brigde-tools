@@ -24,11 +24,18 @@ export function visibleNavItems(tool: ToolDefinition, session: SessionDto | null
   return tool.nav.filter((item) => item.adminOnly !== true);
 }
 
-/** Chuông của tool hiển thị đầu tiên có chuông (031): member không thấy chuông `adminOnly`; chưa biết phiên → giữ (fail open, server vẫn chặn). */
+/** Chuông của tool hiển thị đầu tiên có chuông (103: mọi người thấy tool, admin hay member); chưa biết phiên → giữ (fail open, server vẫn chặn). */
 export function visibleBell(tools: readonly ToolDefinition[], session: SessionDto | null | undefined): ToolBell | null {
-  const bell = tools.find((t) => t.bell !== undefined)?.bell ?? null;
-  if (bell?.adminOnly === true && session?.state === "authenticated" && session.user.role !== "admin") return null;
-  return bell;
+  return visibleTools(tools, session).find((t) => t.bell !== undefined)?.bell ?? null;
+}
+
+/**
+ * Mục "GitHub login" trên `/account` (104, Câu hỏi 6): chỉ người thấy Issue Translator (admin luôn; member có quyền translator).
+ * Chưa biết phiên → không hiện (mục không phải lối vào tool; API vẫn mở cho mọi người đã đăng nhập).
+ */
+export function showsGitHubLogin(session: SessionDto | null | undefined): boolean {
+  if (session?.state !== "authenticated") return false;
+  return session.user.role === "admin" || session.access.tools.some((t) => t.tool === "translator");
 }
 
 /** Route chỉ admin: member → `"admin_only"`; admin hoặc chưa biết phiên → null (server vẫn chặn). */

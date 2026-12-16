@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   GitHubFailure,
   type GitHubCommentSnapshot,
+  type GitHubFailureReason,
   type GitHubGateway,
   type GitHubIssueSnapshot,
   type IssueDetails,
@@ -10,9 +11,12 @@ import {
   type ProjectIssueStamp,
   type ProjectRef,
   type ProjectScan,
+  type ScanAssignees,
   type ScanOptions,
 } from "../../../../shared/ports/github-gateway.port.ts";
 import { DEFAULT_GH_CLI_CONFIG, runGhCli, type GhCliConfig } from "./gh-cli-runner.ts";
+
+export type { ScanAssignees };
 
 // Adapter `GitHubGateway` qua `gh api graphql` (ADR-0010). Hai pha: quét board (chỉ nodeId + Issue.updatedAt + state
 // + Status), rồi chi tiết theo lô. Owner, số project, cursor, id, tên field luôn là biến GraphQL, không ghép vào query.
@@ -23,7 +27,11 @@ const PAGE_SIZE = 100;
 
 const COMMENT_FIELDS = "id author { login } body createdAt updatedAt";
 
-function scanQuery(ownerField: "organization" | "user"): string {
+/** 110/105: đoạn thêm vào nhánh `... on Issue` của query quét khi cần assignees (poller, `github-check --relevance/--assign-probe`). */
+const SCAN_ASSIGNEES_FIELDS = " assignees(first: 20) { totalCount nodes { login } }";
+
+/** `withAssignees: false` cho đúng chuỗi query như trước 110, từng byte (105: poller dùng `true`). */
+function scanQuery(ownerField: "organization" | "user", { withAssignees = false }: { withAssignees?: boolean } = {}): string {
   return `query ScanProject($owner: String!, $number: Int!, $cursor: String, $statusField: String!, $withStatus: Boolean!) {
   ${ownerField}(login: $owner) {
     projectV2(number: $number) {
@@ -32,7 +40,7 @@ function scanQuery(ownerField: "organization" | "user"): string {
       items(first: ${PAGE_SIZE}, after: $cursor) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          content { __typename ... on Issue { id updatedAt state number url title repository { nameWithOwner } } }
+          content { __typename ... on Issue { id updatedAt state number url title repository { nameWithOwner }${withAssignees ? SCAN_ASSIGNEES_FIELDS : ""} } }
           fieldValueByName(name: $statusField) @include(if: $withStatus) {
             __typename
             ... on ProjectV2ItemFieldSingleSelectValue { name optionId }
@@ -83,6 +91,11 @@ const VIEWER_QUERY = `query Viewer {
   viewer { login projectsV2(first: 1) { totalCount } }
 }`;
 
+/** 110: tra một login (biến GraphQL qua stdin, không ghép vào query). */
+const USER_LOOKUP_QUERY = `query UserLookup($login: String!) {
+  user(login: $login) { login }
+}`;
+
 /** Trần thời gian của `checkAccess` (một lần gọi nhẹ; không để trang tình trạng chờ lâu). */
 const CHECK_ACCESS_TIMEOUT_MS = 20_000;
 
@@ -123,6 +136,8 @@ const issueContent = z.object({
   title: z.string(),
   repository: z.object({ nameWithOwner: z.string() }),
 });
+const scanAssignees = z.object({ totalCount: z.number().int().nonnegative(), nodes: z.array(z.object({ login: z.string() })) });
+const userLookupData = z.object({ user: z.object({ login: z.string().min(1) }).nullable() });
 const singleSelect = z.object({ name: z.string(), optionId: z.string() });
 
 const commentNode = z.object({
@@ -161,6 +176,21 @@ export interface DetailStats {
   readonly commentPages: number;
 }
 
+/** 110: `ProjectScan` kèm bảng `nodeId → assignees`. Login chỉ ở trong bộ nhớ của process `github-check`. */
+export interface ProjectScanWithAssignees extends ProjectScan {
+  readonly assignees: ReadonlyMap<string, ScanAssignees>;
+}
+
+/**
+ * 110: kết quả tra một login. `ok` kèm login GitHub trả về; `not_found` khi mọi `errors[].type` là NOT_FOUND;
+ * `null` khi `user` null mà không có errors; `err` cho mọi trường hợp khác (chỉ mã reason).
+ */
+export type UserLookupResult =
+  | { readonly kind: "ok"; readonly login: string }
+  | { readonly kind: "not_found" }
+  | { readonly kind: "null" }
+  | { readonly kind: "err"; readonly reason: GitHubFailureReason };
+
 export class GhCliGateway implements GitHubGateway {
   private readonly config: GhCliConfig;
 
@@ -171,10 +201,56 @@ export class GhCliGateway implements GitHubGateway {
     this.config = { ...DEFAULT_GH_CLI_CONFIG, ...config };
   }
 
+  /** 105: `options.assignees` chọn query có assignees (`ProjectIssueStamp.assignees`) hay đúng query trước 110. */
   async scanProject(project: ProjectRef, options: ScanOptions): Promise<ProjectScan> {
+    const { assignees: _ignored, ...scan } = await this.scan(project, options.statusField, options.assignees);
+    return scan;
+  }
+
+  /** 110 (chỉ `github-check`, ngoài port): như `scanProject(…, { assignees: true })` kèm bảng `nodeId → assignees`. */
+  async scanProjectWithAssignees(project: ProjectRef, options: Pick<ScanOptions, "statusField">): Promise<ProjectScanWithAssignees> {
+    return this.scan(project, options.statusField, true);
+  }
+
+  /** 110 (chỉ `github-check`, ngoài port): tra login bằng `user(login:)`; phân loại bằng `errorTypes`, không bằng `failureHint`. */
+  async lookupUser(login: string): Promise<UserLookupResult> {
+    try {
+      const { data, partial, errorTypes, failureHint } = await runGhCli(this.config, { operationName: "UserLookup", query: USER_LOOKUP_QUERY, variables: { login } });
+      const user = parse(userLookupData, data).user;
+      if (user !== null) return { kind: "ok", login: user.login };
+      // "Could not resolve to a User …" bị classifyGhFailure hiểu là project_not_found: chỉ tin errorTypes.
+      if (errorTypes.length > 0 && errorTypes.every((t) => t === "NOT_FOUND")) return { kind: "not_found" };
+      if (errorTypes.length === 0 && !partial) return { kind: "null" };
+      // Lỗi thiếu `type` (errorTypes "?") không bao giờ được hiện thành project_not_found cho lần tra login (review 110).
+      return { kind: "err", reason: failureHint === undefined || failureHint === "project_not_found" ? "process_failed" : failureHint };
+    } catch (e) {
+      if (e instanceof GitHubFailure) return { kind: "err", reason: e.reason };
+      throw e;
+    }
+  }
+
+  /**
+   * 104 (ADR-0049 quyết định 5): port `findUser` bọc `lookupUser` của 110. `ok` → login GitHub trả về; `not_found` và `null`
+   * (user null không kèm lỗi) → `null`; `err` → ném `GitHubFailure(reason)`. Đổi theo kết quả 110 trên GHES chỉ ở đây.
+   */
+  async findUser(login: string): Promise<{ login: string } | null> {
+    const result = await this.lookupUser(login);
+    switch (result.kind) {
+      case "ok":
+        return { login: result.login };
+      case "not_found":
+      case "null":
+        return null;
+      case "err":
+        throw new GitHubFailure(result.reason);
+    }
+  }
+
+  private async scan(project: ProjectRef, statusFieldName: string | null, withAssignees: boolean): Promise<ProjectScanWithAssignees> {
     const ownerField = project.ownerType === "org" ? "organization" : "user";
-    const query = scanQuery(ownerField);
-    const withStatus = options.statusField !== null;
+    const query = scanQuery(ownerField, { withAssignees });
+    const assignees = new Map<string, ScanAssignees>();
+    const withStatus = statusFieldName !== null;
     const issues: ProjectIssueStamp[] = [];
     const seen = new Set<string>();
     const skipped = { pullRequest: 0, draftIssue: 0, inaccessible: 0 };
@@ -187,7 +263,7 @@ export class GhCliGateway implements GitHubGateway {
       const { data, failureHint } = await runGhCli(this.config, {
         operationName: "ScanProject",
         query,
-        variables: { owner: project.owner, number: project.number, cursor, statusField: options.statusField ?? "", withStatus },
+        variables: { owner: project.owner, number: project.number, cursor, statusField: statusFieldName ?? "", withStatus },
       });
       const owner = parse(z.object({ [ownerField]: z.unknown() }), data)[ownerField];
       if (owner === null) throw new GitHubFailure(failureHint ?? "project_not_found");
@@ -212,14 +288,30 @@ export class GhCliGateway implements GitHubGateway {
           if (seen.has(c.id)) continue;
           seen.add(c.id);
           const sel = statusField === "found" && item.fieldValueByName?.__typename === "ProjectV2ItemFieldSingleSelectValue" ? singleSelect.safeParse(item.fieldValueByName) : undefined;
-          issues.push({ nodeId: c.id, updatedAt: c.updatedAt, state: c.state, repo: c.repository.nameWithOwner, number: c.number, url: c.url, title: c.title, status: sel?.success ? { name: sel.data.name, optionId: sel.data.optionId } : null });
+          let stampAssignees: ScanAssignees | null = null;
+          if (withAssignees) {
+            const a = parse(z.object({ assignees: scanAssignees }), item.content).assignees;
+            stampAssignees = { logins: a.nodes.map((n) => n.login), total: a.totalCount };
+            assignees.set(c.id, stampAssignees);
+          }
+          issues.push({
+            nodeId: c.id,
+            updatedAt: c.updatedAt,
+            state: c.state,
+            repo: c.repository.nameWithOwner,
+            number: c.number,
+            url: c.url,
+            title: c.title,
+            status: sel?.success ? { name: sel.data.name, optionId: sel.data.optionId } : null,
+            assignees: stampAssignees,
+          });
         }
       }
       if (!p.items.pageInfo.hasNextPage) break;
       if (p.items.pageInfo.endCursor === null || p.items.pageInfo.endCursor === cursor) throw new GitHubFailure("bad_output", "cursor");
       cursor = p.items.pageInfo.endCursor;
     }
-    return { title, issues, skipped, statusField, pages };
+    return { title, issues, skipped, statusField, pages, assignees };
   }
 
   /** 013b, ADR-0023. Một lần gọi: tên, field single select + option, số item, mẫu repo từ 100 item đầu. */

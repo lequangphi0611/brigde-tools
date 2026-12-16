@@ -19,4 +19,18 @@ export interface ContentChanged {
   readonly occurredAt: string;
 }
 
-export type TrackingEvent = IssueDiscovered | ContentChanged;
+/**
+ * 105 (ADR-0050): tập assignee quan sát ở lần quét board đã đổi (không phải lần quan sát đầu). `added`: login được thêm (chữ như
+ * GitHub trả), rỗng khi issue đóng hiệu lực hoặc một trong hai tập bị cắt; `removed`: login bị bỏ (rỗng khi một trong hai tập bị
+ * cắt). Cả hai rỗng vẫn phát (tập đổi do cắt): để làm mới chuông. `projectId` = project gốc của issue.
+ */
+export interface IssueAssigneesChanged {
+  readonly type: "IssueAssigneesChanged";
+  readonly projectId: string;
+  readonly issueId: string;
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+  readonly occurredAt: string;
+}
+
+export type TrackingEvent = IssueDiscovered | ContentChanged | IssueAssigneesChanged;

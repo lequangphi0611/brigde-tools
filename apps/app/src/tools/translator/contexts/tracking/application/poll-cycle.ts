@@ -9,6 +9,7 @@ import {
   type ProjectScan,
 } from "../../../shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import { assigneeChange, removedAssignees, sameAssigneeSet, type AssigneeSet } from "../domain/assignee-change.ts";
 import { scanStatusField, type CloseRule } from "../domain/close-rule.ts";
 import { contentsOf } from "../domain/diff-contents.ts";
 import { baselineWrite } from "../domain/baseline-write.ts";
@@ -77,25 +78,32 @@ export class PollCycle {
     const baselined = existing?.baselinedAt != null;
 
     // Pha bất đồng bộ (không ghi gì): quét rồi lấy chi tiết.
-    const scan = await github.scanProject(project, { statusField: scanStatusField(project) });
+    const scan = await github.scanProject(project, { statusField: scanStatusField(project), assignees: true });
     const scanIds = scan.issues.map((s) => s.nodeId);
     // 013a: stored và board khác đọc theo lô, trên toàn app (issue có thể do project khác lưu).
     const stored = repository.getIssues(scanIds);
     const boards = splitBoards(repository.listBoardsOf(scanIds), projectId);
     const originBaselinedAt = (row: StoredIssue | undefined): string | null | undefined => (row ? repository.getProject(row.projectId)?.baselinedAt : undefined);
+    // 105 (D-2): tập assignee đã lưu, để biết issue chỉ có mốc vừa được assign (lấy chi tiết im lặng).
+    const assigneeSets = repository.getAssigneeSets(scanIds);
     const planned = scan.issues
-      .map((stamp) => ({
-        stamp,
-        decision: trackingDecision({
+      .map((stamp) => {
+        const added = assigneesAdded(assigneeSets.get(stamp.nodeId), stamp.assignees);
+        return {
           stamp,
-          stored: stored.get(stamp.nodeId),
-          closeRule: project,
-          baselined,
-          otherBoards: countedBoards(boards.others.get(stamp.nodeId)),
-          onThisBoard: boards.mine.has(stamp.nodeId),
-          originBaselinedAt: originBaselinedAt(stored.get(stamp.nodeId)),
-        }),
-      }))
+          assigneesAdded: added,
+          decision: trackingDecision({
+            stamp,
+            stored: stored.get(stamp.nodeId),
+            closeRule: project,
+            baselined,
+            otherBoards: countedBoards(boards.others.get(stamp.nodeId)),
+            onThisBoard: boards.mine.has(stamp.nodeId),
+            originBaselinedAt: originBaselinedAt(stored.get(stamp.nodeId)),
+            assigneesAdded: added,
+          }),
+        };
+      })
       .sort((a, b) => Date.parse(a.stamp.updatedAt) - Date.parse(b.stamp.updatedAt) || a.stamp.nodeId.localeCompare(b.stamp.nodeId));
     const ids = planned.filter((p) => needsDetails(p.decision.kind)).map((p) => p.stamp.nodeId);
     const details = ids.length > 0 ? await github.fetchIssueDetails(ids) : { issues: [], missing: [] };
@@ -135,16 +143,22 @@ export class PollCycle {
         }
         repository.setOnBoard(projectId, scanIds);
         recordIssueCards(repository, scan.issues);
+        // 105: chu kỳ lấy mốc chỉ ghi tập assignee (lần quan sát đầu), không phát event.
+        recordAssigneeSets(repository, scan.issues, now(), null, new Set());
         repository.markBaselined(projectId, now());
       });
       repository.markPolled(projectId, now());
       return { status: "BASELINE", stats: { ...baseStats, ...counts }, ...(warn ? { warn } : {}), ms: ms() };
     }
 
-    for (const { stamp, decision } of planned) {
+    // 105: issue `refresh_silent` chưa tải được (thiếu chi tiết hoặc transaction lỗi) → không lưu tập assignee, không phát
+    // event; vòng sau so lại tập cũ nên thử tải lại (tránh dấu "vừa được assign" cho issue chỉ có mốc, không có title).
+    const silentNotLoaded = new Set<string>();
+    for (const { stamp, decision, assigneesAdded: plannedAdded } of planned) {
       const snapshot = snapshots.get(stamp.nodeId);
       if (needsDetails(decision.kind) && !snapshot) {
         counts.missing++;
+        if (decision.kind === "refresh_silent") silentNotLoaded.add(stamp.nodeId);
         // Thiếu chi tiết vẫn ghi hàng thành viên của issue đã có trong DB (013a).
         // Riêng `discover` (bù hoặc mới) thì không: tạo hàng của project này sẽ khiến vòng sau coi như đã phát hiện.
         if (decision.kind !== "discover") {
@@ -162,7 +176,20 @@ export class PollCycle {
           const current = repository.getIssue(stamp.nodeId);
           const fresh = splitBoards(repository.listBoardsOf([stamp.nodeId]), projectId);
           const others = countedBoards(fresh.others.get(stamp.nodeId));
-          const again = trackingDecision({ stamp, stored: current, closeRule: project, baselined: true, otherBoards: others, onThisBoard: fresh.mine.has(stamp.nodeId), originBaselinedAt: originBaselinedAt(current) });
+          const again = trackingDecision({
+            stamp,
+            stored: current,
+            closeRule: project,
+            baselined: true,
+            otherBoards: others,
+            onThisBoard: fresh.mine.has(stamp.nodeId),
+            originBaselinedAt: originBaselinedAt(current),
+            // Chỉ đọc lại tập assignee khi quyết định có thể phụ thuộc vào nó (tải im lặng).
+            assigneesAdded:
+              decision.kind === "refresh_silent"
+                ? assigneesAdded(repository.getAssigneeSets([stamp.nodeId]).get(stamp.nodeId), stamp.assignees)
+                : plannedAdded,
+          });
           if (again.kind !== decision.kind) {
             if (decision.kind !== "discover") recordMembership(repository, projectId, stamp.nodeId, again.closedHere);
             return { newIssues: 0, newComments: 0, edited: 0, closedChanged: 0 };
@@ -181,12 +208,17 @@ export class PollCycle {
         counts.closedChanged += result.closedChanged;
       } catch {
         counts.failed++;
+        if (decision.kind === "refresh_silent") silentNotLoaded.add(stamp.nodeId);
       }
     }
     unitOfWork.run(() => {
       // Chu kỳ thành công (OK/PARTIAL): issue có trong lần quét nằm trên board, issue vắng thì rời board (013a Q-3).
       repository.setOnBoard(projectId, scanIds);
       recordIssueCards(repository, scan.issues);
+      // 105 (D-1/D-2): ghi tập assignee đổi và phát `IssueAssigneesChanged` (handler ghi dấu "vừa được assign" cùng transaction).
+      const events: DomainEvent[] = [];
+      recordAssigneeSets(repository, scan.issues, now(), events, silentNotLoaded);
+      if (events.length > 0) publisher.publish(events);
       repository.markPolled(projectId, now());
     });
     return {
@@ -242,6 +274,46 @@ function recordIssueCards(repository: TrackingRepository, stamps: readonly Proje
     const old = cards.get(stamp.nodeId);
     if (old && old.repo === next.repo && old.number === next.number && old.url === next.url && old.title === next.title && old.ghUpdatedAt === next.ghUpdatedAt) continue;
     repository.saveIssueCard(next);
+  }
+}
+
+/** 105 (D-2): lần quét có login được thêm so với tập đã lưu (lần quan sát đầu, tập bị cắt hay không yêu cầu assignees → `false`). */
+function assigneesAdded(previous: AssigneeSet | undefined, next: AssigneeSet | null): boolean {
+  return next !== null && assigneeChange(previous ?? null, next).added.length > 0;
+}
+
+/**
+ * 105 (D-1): ghi tập assignee của mọi issue trong lần quét đã có hàng `issue` (đọc trong transaction), chỉ khi khác tập đã lưu
+ * (khoá chữ thường, bỏ thứ tự, cùng `total`). `events = null` (chu kỳ lấy mốc): chỉ ghi. Ngược lại tập đã có mà đổi →
+ * `IssueAssigneesChanged` (project gốc; `added` rỗng khi issue đóng hiệu lực). Lần quan sát đầu không phải thay đổi.
+ * `skip`: issue `refresh_silent` chưa tải được trong chu kỳ này: giữ tập cũ, không event, để vòng sau thử lại.
+ */
+function recordAssigneeSets(
+  repository: TrackingRepository,
+  stamps: readonly ProjectScan["issues"][number][],
+  occurredAt: string,
+  events: DomainEvent[] | null,
+  skip: ReadonlySet<string>,
+): void {
+  const ids = stamps.map((s) => s.nodeId);
+  const present = repository.getIssues(ids);
+  const sets = repository.getAssigneeSets(ids);
+  for (const stamp of stamps) {
+    const next = stamp.assignees;
+    const issue = present.get(stamp.nodeId);
+    if (next === null || !issue || skip.has(stamp.nodeId)) continue;
+    const previous = sets.get(stamp.nodeId);
+    if (previous && sameAssigneeSet(previous, next)) continue;
+    repository.saveAssigneeSet(stamp.nodeId, { logins: [...next.logins], total: next.total }, occurredAt);
+    if (events === null || !previous) continue;
+    events.push({
+      type: "IssueAssigneesChanged",
+      projectId: issue.projectId,
+      issueId: stamp.nodeId,
+      added: issue.closed ? [] : assigneeChange(previous, next).added,
+      removed: removedAssignees(previous, next),
+      occurredAt,
+    });
   }
 }
 

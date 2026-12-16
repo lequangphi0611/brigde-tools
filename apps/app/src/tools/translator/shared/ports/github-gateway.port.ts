@@ -28,11 +28,24 @@ export interface ProjectIssueStamp {
   readonly title: string;
   /** null: không yêu cầu field, field không có, item chưa có giá trị, hoặc field không phải single select. */
   readonly status: ProjectItemStatus | null;
+  /**
+   * 105 (ADR-0050): assignees của Issue lấy ở lần quét; `null` khi không yêu cầu (`ScanOptions.assignees = false`).
+   * `logins` như GitHub trả (tối đa 20), `total` = `assignees.totalCount` (lớn hơn số login khi bị cắt).
+   */
+  readonly assignees: ScanAssignees | null;
+}
+
+/** 105: tập assignee của một Issue ở lần quét. */
+export interface ScanAssignees {
+  readonly logins: readonly string[];
+  readonly total: number;
 }
 
 export interface ScanOptions {
   /** Tên field Status của project; null = không đọc. */
   readonly statusField: string | null;
+  /** 105: đọc assignees ở lần quét (poller luôn `true`); `false` giữ đúng query quét trước 110. */
+  readonly assignees: boolean;
 }
 
 export interface ProjectScan {
@@ -141,6 +154,11 @@ export interface GitHubGateway {
    * `GitHubFailure("project_not_found")` (ưu tiên `scope_missing`/`not_authenticated`); sai hình → `bad_output`. Không có kết quả `null`.
    */
   describeProject(project: ProjectRef): Promise<ProjectDescription>;
+  /**
+   * Tra một người dùng GitHub theo login (104, ADR-0049 quyết định 5). Trả login như GitHub trả về (hoa thường của GitHub);
+   * `null` = không có người dùng đó (gồm `user` null không kèm lỗi). Lỗi hệ thống ném `GitHubFailure`. Không ghi DB, không phát event.
+   */
+  findUser(login: string): Promise<{ readonly login: string } | null>;
 }
 
 export interface IssueRef {

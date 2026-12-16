@@ -3,7 +3,13 @@ import { queryKeysForTopics, rereadsAfterInFlight } from "./topics.ts";
 
 describe("queryKeysForTopics (D-2)", () => {
   it("mỗi chủ đề ánh xạ đúng tập query key", () => {
-    expect(queryKeysForTopics(["translator.issues"])).toEqual([["translator", "issue-list"], ["translator", "issue-page"], ["translator", "backlog"]]);
+    expect(queryKeysForTopics(["translator.issues"])).toEqual([
+      ["translator", "issue-list"],
+      ["translator", "issue-page"],
+      ["translator", "backlog"],
+      ["translator", "unread"],
+      ["translator", "viewing-project"],
+    ]);
     expect(queryKeysForTopics(["translator.projects"])).toEqual([["translator", "viewing-project"], ["translator", "onboarding"], ["translator", "backlog"], ["translator", "issue-list"]]);
     expect(queryKeysForTopics(["translator.unread"])).toEqual([["translator", "unread"], ["translator", "viewing-project"], ["translator", "issue-list"], ["translator", "issue-page"]]);
     expect(queryKeysForTopics(["translator.queue"])).toEqual([["translator", "queue"]]);
@@ -13,6 +19,12 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(queryKeysForTopics(["admin.aiSettings"])).toEqual([["admin", "ai-settings"]]);
     expect(queryKeysForTopics(["worklog-assistant.reminder"])).toEqual([["worklog-assistant", "reminder"]]);
     expect(queryKeysForTopics(["app.session"])).toEqual([["app", "session"]]);
+  });
+
+  it("103 AC-9: translator.issues (bản dịch mới tới member) tải lại cả chuông và số chưa đọc theo project", () => {
+    const keys = queryKeysForTopics(["translator.issues"]).map((k) => JSON.stringify(k));
+    expect(keys).toContain(JSON.stringify(["translator", "unread"]));
+    expect(keys).toContain(JSON.stringify(["translator", "viewing-project"]));
   });
 
   it("chủ đề lạ bị bỏ qua, không lỗi (kể cả tên trùng thuộc tính Object)", () => {

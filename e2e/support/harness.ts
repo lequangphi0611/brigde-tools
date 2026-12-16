@@ -287,6 +287,35 @@ export class Harness {
   async failGitHub(count: number, reason: string) {
     await this.api.post("/__test__/github/failures", { data: { count, reason } });
   }
+  /**
+   * 104 (D-4): thay **toàn bộ** tập login mà `FakeGitHub.findUser` biết (so không phân biệt hoa thường, trả login như đã nạp).
+   * Mặc định (sau `reset`) rỗng: GitHub giả không biết login nào, kể cả `fake-user`. Không xoá bộ đếm, không phát tín hiệu đẩy.
+   * Route chưa có hoặc body sai → throw (không nhầm với thành công).
+   */
+  async setGitHubUsers(logins: string[]) {
+    const res = await this.api.post("/__test__/github/users", { data: { logins } });
+    pushOk(res, "POST /__test__/github/users");
+  }
+  /**
+   * 104 (D-4): `count` lần gọi `FakeGitHub.findUser` kế tiếp ném `GitHubFailure(reason)`. Công tắc riêng: **không** dùng chung
+   * bộ đếm với `failGitHub` (lần tra login không tiêu lỗi đã cài cho poller), và `failGitHub` không làm `findUser` lỗi.
+   * `reset` xoá. Route chưa có hoặc body sai → throw.
+   */
+  async failGitHubUserLookup(count: number, reason: string) {
+    const res = await this.api.post("/__test__/github/user-lookup-failures", { data: { count, reason } });
+    pushOk(res, "POST /__test__/github/user-lookup-failures");
+  }
+  /**
+   * 104 (D-4): số lần app gọi `FakeGitHub.findUser` (mọi login, mọi kết quả, kể cả lần bị làm lỗi) từ lần `reset` gần nhất.
+   * Không trả login. Route chưa có hoặc sai dạng → throw.
+   */
+  async gitHubUserLookups(): Promise<number> {
+    const res = await this.api.get("/__test__/github/user-lookups");
+    pushOk(res, "GET /__test__/github/user-lookups");
+    const { lookups } = (await res.json()) as { lookups?: unknown };
+    if (typeof lookups !== "number") throw new Error("GET /__test__/github/user-lookups sai dạng (harness 104 chưa có?)");
+    return lookups;
+  }
   /** Đặt kết quả cho mọi lần kiểm Claude CLI kế tiếp (tới khi đặt lại hoặc reset). Mặc định: ok, version "0.0.0-fake". */
   async setClaudeCliProbe(result: ClaudeCliProbeResult) {
     await this.api.post("/__test__/claude-cli/probe", { data: result });

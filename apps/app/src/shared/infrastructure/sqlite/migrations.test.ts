@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadMigrations, migrate, parseMigrationFileNames, runMigrations, type Migration } from "./migrations.ts";
 import { openDatabase } from "./open-database.ts";
 import { StorageError } from "./storage-error.ts";
+import { clearAllTables } from "../../testing/clear-storage.ts";
 
 let dir: string;
 beforeEach(() => {
@@ -784,6 +785,252 @@ describe("100 migration 0029 logging-rule-set-share (AC-10)", () => {
     expect(() => ins.run(1, 1, "Bộ rule 1", "t")).toThrow();
     db.raw.prepare("DELETE FROM logging_rule_set_share").run();
     for (const bad of [[1, 2, "x", "t"], [2, 1, "x", "t"], [1, 0, "x", "t"], [1, 1, null, "t"], [1, 1, "x", null]]) expect(() => ins.run(...(bad as [number, number, string, string]))).toThrow();
+    db.close();
+  });
+});
+
+describe("103 AC-3 migration 0030 per-viewer-read-state", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+  const U1 = "2026-12-01T05:00:00.000Z";
+  const L1 = "2026-12-01T04:00:00.000Z";
+  const L2 = "2026-12-01T06:00:00.000Z";
+
+  function seed29() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(29));
+    const acc = db.raw.prepare(
+      "INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES (?, ?, ?, 'h', 't', 't')",
+    );
+    acc.run("A1", "a1", "admin");
+    acc.run("A2", "a2", "admin");
+    acc.run("M", "m", "member");
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 'Status', '[]', 1, 'config')").run();
+    const issue = db.raw.prepare(
+      "INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded, unread_since, last_translated_at) VALUES (?, 'org:fake/1', 't', 0, 1, ?, ?)",
+    );
+    issue.run("I1", U1, L1);
+    issue.run("I2", null, L2);
+    issue.run("I3", null, null);
+    return db;
+  }
+
+  it("tên file 0030-per-viewer-read-state; nâng cấp từ 29 lên 30, issue giữ nguyên", () => {
+    expect(all.find((m) => m.number === 30)?.name).toBe("0030-per-viewer-read-state");
+    const db = seed29();
+    const before = db.raw.prepare("SELECT * FROM issue ORDER BY id").all();
+    expect(runMigrations(db, upTo(30))).toEqual([30]);
+    expect(db.schemaVersion()).toBe(30);
+    expect(db.raw.prepare("SELECT * FROM issue ORDER BY id").all()).toEqual(before);
+    db.close();
+  });
+
+  it("mốc = MAX(last_translated_at) cho mọi tài khoản; dấu chưa đọc chép từ state chung cho mọi admin, không cho member", () => {
+    const db = seed29();
+    runMigrations(db, upTo(30));
+    expect(db.raw.prepare("SELECT viewer_id, started_at FROM viewer_read_start ORDER BY viewer_id").all()).toEqual([
+      { viewer_id: "user:1", started_at: L2 },
+      { viewer_id: "user:2", started_at: L2 },
+      { viewer_id: "user:3", started_at: L2 },
+    ]);
+    expect(db.raw.prepare("SELECT viewer_id, issue_id, read_up_to, unread_since FROM issue_read_mark ORDER BY viewer_id, issue_id").all()).toEqual([
+      { viewer_id: "user:1", issue_id: "I1", read_up_to: null, unread_since: U1 },
+      { viewer_id: "user:2", issue_id: "I1", read_up_to: null, unread_since: U1 },
+    ]);
+    db.close();
+  });
+
+  it("DB không tài khoản, không bản dịch → hai bảng rỗng; có tài khoản nhưng chưa có bản dịch → không hàng mốc", () => {
+    const empty = openDatabase(":memory:");
+    runMigrations(empty, upTo(30));
+    for (const t of ["viewer_read_start", "issue_read_mark"]) expect(empty.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).toEqual({ n: 0 });
+    empty.close();
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(29));
+    db.raw.prepare("INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES ('A', 'a', 'admin', 'h', 't', 't')").run();
+    runMigrations(db, upTo(30));
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM viewer_read_start").get()).toEqual({ n: 0 });
+    db.close();
+  });
+
+  it("khoá chính (viewer_id, issue_id); dấu cần issue có thật", () => {
+    const db = seed29();
+    runMigrations(db, upTo(30));
+    const ins = db.raw.prepare("INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since) VALUES (?, ?, NULL, NULL)");
+    ins.run("user:3", "I2");
+    expect(() => ins.run("user:3", "I2")).toThrow();
+    expect(() => ins.run("user:3", "KHONG_CO")).toThrow();
+    expect(() => db.raw.prepare("INSERT INTO viewer_read_start (viewer_id, started_at) VALUES ('user:1', NULL)").run()).toThrow();
+    db.close();
+  });
+});
+
+describe("104 AC-6 migration 0031 account-github-login", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed30() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(30));
+    const acc = db.raw.prepare(
+      "INSERT INTO user_account (username, username_key, role, password_hash, created_at, password_changed_at) VALUES (?, ?, ?, 'h', 't', 't')",
+    );
+    acc.run("A", "a", "admin");
+    acc.run("M", "m", "member");
+    return db;
+  }
+
+  it("tên file 0031-account-github-login; cột github_login NULL cho tài khoản có sẵn; bảng github_login_check rỗng", () => {
+    expect(all.find((m) => m.number === 31)?.name).toBe("0031-account-github-login");
+    const db = seed30();
+    expect(runMigrations(db, upTo(31))).toEqual([31]);
+    expect(db.schemaVersion()).toBe(31);
+    expect(db.raw.prepare("SELECT id, github_login FROM user_account ORDER BY id").all()).toEqual([
+      { id: 1, github_login: null },
+      { id: 2, github_login: null },
+    ]);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM github_login_check").get()).toEqual({ n: 0 });
+    db.close();
+  });
+
+  it("một hàng mỗi tài khoản; result chỉ matched/not_found/unchecked; cần tài khoản có thật", () => {
+    const db = seed30();
+    runMigrations(db, upTo(31));
+    const ins = db.raw.prepare("INSERT INTO github_login_check (user_id, login_key, result, github_login, reason, checked_at) VALUES (?, ?, ?, NULL, NULL, 't')");
+    ins.run(1, "a", "matched");
+    expect(() => ins.run(1, "a", "not_found")).toThrow();
+    expect(() => ins.run(2, "m", "khac")).toThrow();
+    expect(() => ins.run(99, "x", "matched")).toThrow();
+    expect(() => db.raw.prepare("INSERT INTO github_login_check (user_id, login_key, result, checked_at) VALUES (2, 'm', 'matched', NULL)").run()).toThrow();
+    db.close();
+  });
+});
+
+describe("105 AC-6 migration 0032 relevant-to-me", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed31() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(31));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 'Status', '[]', 1, 'config')").run();
+    const issue = db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES (?, 'org:fake/1', 't', 0, ?)");
+    issue.run("I1", 0);
+    issue.run("I2", 1);
+    db.raw.prepare("INSERT INTO content (id, issue_id, kind, gh_id, author, text, hash, gh_created_at, gh_updated_at) VALUES ('body:I2', 'I2', 'body', NULL, NULL, '@x', 'h', NULL, 't')").run();
+    db.raw.prepare("INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since) VALUES ('user:1', 'I2', 't', NULL)").run();
+    return db;
+  }
+
+  it("tên file 0032-relevant-to-me; bảng issue_assignee_set rỗng; cột assigned_at và mentions NULL ở hàng cũ", () => {
+    expect(all.find((m) => m.number === 32)?.name).toBe("0032-relevant-to-me");
+    const db = seed31();
+    expect(runMigrations(db, upTo(32))).toEqual([32]);
+    expect(db.schemaVersion()).toBe(32);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_assignee_set").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT viewer_id, issue_id, assigned_at FROM issue_read_mark").all()).toEqual([{ viewer_id: "user:1", issue_id: "I2", assigned_at: null }]);
+    expect(db.raw.prepare("SELECT id, mentions FROM content").all()).toEqual([{ id: "body:I2", mentions: null }]);
+    db.close();
+  });
+
+  it("một hàng mỗi issue; cần issue có thật; logins, total, observed_at bắt buộc", () => {
+    const db = seed31();
+    runMigrations(db, upTo(32));
+    const ins = db.raw.prepare("INSERT INTO issue_assignee_set (issue_id, logins, total, observed_at) VALUES (?, ?, ?, ?)");
+    ins.run("I1", "[]", 0, "t");
+    expect(() => ins.run("I1", "[]", 0, "t")).toThrow();
+    expect(() => ins.run("KHONG_CO", "[]", 0, "t")).toThrow();
+    expect(() => ins.run("I2", null, 0, "t")).toThrow();
+    expect(() => ins.run("I2", "[]", null, "t")).toThrow();
+    expect(() => ins.run("I2", "[]", 0, null)).toThrow();
+    db.close();
+  });
+});
+
+describe("106 AC-2 migration 0033 issue-interest", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed32() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(32));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 'Status', '[]', 1, 'config')").run();
+    db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I1', 'org:fake/1', 't', 0, 1)").run();
+    db.raw.prepare("INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since) VALUES ('user:1', 'I1', 't', NULL)").run();
+    return db;
+  }
+
+  it("tên file 0033-issue-interest; bảng issue_interest rỗng; hàng cũ không đổi", () => {
+    expect(all.find((m) => m.number === 33)?.name).toBe("0033-issue-interest");
+    const db = seed32();
+    expect(runMigrations(db, upTo(33))).toEqual([33]);
+    expect(db.schemaVersion()).toBe(33);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_interest").get()).toEqual({ n: 0 });
+    expect(db.raw.prepare("SELECT viewer_id, issue_id, read_up_to, unread_since, assigned_at FROM issue_read_mark").all()).toEqual([
+      { viewer_id: "user:1", issue_id: "I1", read_up_to: "t", unread_since: null, assigned_at: null },
+    ]);
+    expect(db.raw.prepare("SELECT id FROM issue").all()).toEqual([{ id: "I1" }]);
+    db.close();
+  });
+
+  it("một hàng mỗi (người xem, issue); state chỉ on/off; cần issue có thật; at bắt buộc; reset (clearAllTables) làm rỗng", () => {
+    const db = seed32();
+    runMigrations(db, upTo(33));
+    const ins = db.raw.prepare("INSERT INTO issue_interest (viewer_id, issue_id, state, at) VALUES (?, ?, ?, ?)");
+    ins.run("user:1", "I1", "on", "t");
+    ins.run("user:2", "I1", "off", "t");
+    expect(() => ins.run("user:1", "I1", "off", "t")).toThrow();
+    expect(() => ins.run("user:3", "I1", "khac", "t")).toThrow();
+    expect(() => ins.run("user:3", "KHONG_CO", "on", "t")).toThrow();
+    expect(() => ins.run("user:3", "I1", "on", null)).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_interest").get()).toEqual({ n: 0 });
+    db.close();
+  });
+});
+
+describe("111 AC-1 migration 0034 issue-inbox-pin", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed33() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(33));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 'Status', '[]', 1, 'config')").run();
+    db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I1', 'org:fake/1', 't', 0, 1)").run();
+    db.raw.prepare("INSERT INTO issue_interest (viewer_id, issue_id, state, at) VALUES ('user:1', 'I1', 'on', 't')").run();
+    return db;
+  }
+
+  it("tên file 0034-issue-inbox-pin; bảng issue_inbox_pin rỗng, STRICT; hàng cũ không đổi", () => {
+    expect(all.find((m) => m.number === 34)?.name).toBe("0034-issue-inbox-pin");
+    const db = seed33();
+    expect(runMigrations(db, upTo(34))).toEqual([34]);
+    expect(db.schemaVersion()).toBe(34);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_inbox_pin").get()).toEqual({ n: 0 });
+    const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = 'issue_inbox_pin'").get() as { sql: string }).sql;
+    expect(sql).toMatch(/\)\s*STRICT$/);
+    expect(db.raw.prepare("PRAGMA table_info(issue_inbox_pin)").all().map((c) => (c as { name: string }).name)).toEqual(["viewer_id", "issue_id", "pinned_at"]);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(issue_inbox_pin)").all()).toEqual([
+      expect.objectContaining({ table: "issue", from: "issue_id", to: "id" }),
+    ]);
+    expect(db.raw.prepare("SELECT viewer_id, issue_id, state, at FROM issue_interest").all()).toEqual([
+      { viewer_id: "user:1", issue_id: "I1", state: "on", at: "t" },
+    ]);
+    db.close();
+  });
+
+  it("khoá chính (người xem, issue); cần issue có thật; pinned_at bắt buộc; reset (clearAllTables) làm rỗng", () => {
+    const db = seed33();
+    runMigrations(db, upTo(34));
+    const ins = db.raw.prepare("INSERT INTO issue_inbox_pin (viewer_id, issue_id, pinned_at) VALUES (?, ?, ?)");
+    ins.run("user:1", "I1", "t");
+    ins.run("user:2", "I1", "t");
+    expect(() => ins.run("user:1", "I1", "t2")).toThrow();
+    expect(() => ins.run("user:3", "KHONG_CO", "t")).toThrow();
+    expect(() => ins.run("user:3", "I1", null)).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_inbox_pin").get()).toEqual({ n: 0 });
     db.close();
   });
 });

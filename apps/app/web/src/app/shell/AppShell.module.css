@@ -7,6 +7,10 @@
 .shell > :first-child { grid-column: 1; grid-row: 1 / -1; }
 .shell > :not(:first-child):not(main) { grid-column: 2; grid-row: 1; }
 .shell > main { grid-column: 2; grid-row: 2; }
+/* Panel neo phải cạnh trang (panel issue ở `side`, 112): banner chừa cùng chỗ như `main` (`--page-inset-end`, PageLayout), không bị panel che. */
+@media (min-width: 900px) {
+  .shell > :not(:first-child):not(main) { margin-right: var(--page-inset-end, 0px); }
+}
 
 /* Cửa sổ hẹp (< 900px): sidebar thành thanh ngang trên cùng, rồi banner, rồi nội dung */
 @media (max-width: 899px) {

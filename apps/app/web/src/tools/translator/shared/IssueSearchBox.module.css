@@ -9,3 +9,8 @@
 @media (max-width: 899px) {
   .group { flex-basis: 100%; max-width: none; }
 }
+
+/* Cột danh sách hẹp (cạnh panel issue, 112): ô tìm chiếm cả hàng. */
+@container (max-width: 519px) {
+  .group { flex-basis: 100%; max-width: none; }
+}

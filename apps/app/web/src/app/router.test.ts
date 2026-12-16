@@ -4,7 +4,7 @@ import { issuePanelNav } from "../tools/translator/features/issue-reader/index.t
 import { AdminOnlyDenied, ToolAccessDenied } from "../shared/router/tool-guard.ts";
 import { sessionQueryKey } from "./identity/api.ts";
 import { queryClient } from "./query-client.ts";
-import { translatorRoutes } from "../tools/translator/routes.ts";
+import { inboxRoute, translatorRoutes } from "../tools/translator/routes.ts";
 import { routeTree } from "./router.tsx";
 import { landingGuard } from "./identity/root-guard.ts";
 import { tools } from "./tool-registry.ts";
@@ -29,6 +29,13 @@ describe("khu Tài khoản (029, 073)", () => {
 describe("route của Issue Translator (URL đã khoá bởi toast ADR-0005 và e2e 008)", () => {
   it("/ là Inbox", async () => {
     expect((await load("/")).routeId).toBe("/");
+  });
+
+  it("107 AC-4: / nhận `view` relevant|all; giá trị sai bị bỏ (catch), không lỗi", async () => {
+    expect((await load("/?view=all")).router.state.matches.at(-1)?.search).toMatchObject({ view: "all" });
+    const validate = inboxRoute.options.validateSearch as { parse: (v: unknown) => unknown };
+    expect(validate.parse({ view: "mine", state: "closed" })).toEqual({ state: "closed" });
+    expect(validate.parse({ view: "relevant" })).toEqual({ view: "relevant" });
   });
 
   it("/onboarding là màn thêm project (022)", async () => {

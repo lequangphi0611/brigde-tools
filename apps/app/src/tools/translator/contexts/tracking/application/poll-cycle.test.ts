@@ -610,13 +610,15 @@ describe("023 AC-3 chu kỳ poll ghi thẻ issue", () => {
 
   it("read state không đổi trước/sau khi ghi thẻ", async () => {
     await withContent(issue("A", "10:00", { number: 12 }), [{ issue: issue("E", "08:00", { number: 5 }) }]);
-    env.repo.updateReadState("A", { unreadSince: t("10:05"), lastTranslatedAt: t("10:04") });
+    env.repo.setLastTranslatedAt("A", t("10:04"));
+    env.repo.saveReadMark("user:1", "A", { readUpTo: null, unreadSince: t("10:05"), assignedAt: null });
     const ids = ["A", "E"];
-    const before = env.repo.listReadStates(ids);
+    const before = env.repo.listReadStates("user:1", ids);
     env.board([{ issue: issue("A", "10:00", { number: 12, title: "A mới" }) }, { issue: issue("E", "08:00", { number: 5, title: "E mới" }) }]);
     expect((await env.run()).status).toBe("OK");
     expect(env.repo.listIssueCards(ids).get("E")?.title).toBe("E mới");
-    expect(env.repo.listReadStates(ids)).toEqual(before);
+    expect(env.repo.listReadStates("user:1", ids)).toEqual(before);
+    expect(env.repo.getReadMark("user:1", "A")).toEqual({ readUpTo: null, unreadSince: t("10:05"), assignedAt: null });
   });
 
   it("hai project cùng thấy một issue: một thẻ, chạy lại không ghi", async () => {
@@ -643,5 +645,124 @@ describe("023 AC-3 chu kỳ poll ghi thẻ issue", () => {
     };
     expect((await env.run()).status).toBe("FAIL");
     expect(env.repo.listIssueCards(["E"]).get("E")?.title).toBe("title E");
+  });
+});
+
+describe("105 AC-7 tập assignee và IssueAssigneesChanged", () => {
+  const changes = (es: ReturnType<Env["take"]>) =>
+    es.flatMap((e) => (e.type === "IssueAssigneesChanged" ? [{ projectId: e.projectId, issueId: e.issueId, added: e.added, removed: e.removed, occurredAt: e.occurredAt }] : []));
+  const sets = (ids: string[]) => Object.fromEntries([...env.repo.getAssigneeSets(ids)].map(([id, s]) => [id, s]));
+
+  it("BASELINE ghi tập, không event; chu kỳ sau phát added, tải im lặng issue chỉ có mốc; bỏ assign, đóng, cắt, không đổi", async () => {
+    env.clock.set("2026-11-20T12:00:00Z");
+    env.board([{ issue: issue("I1", "10:00", { assignees: ["a"] }) }, { issue: issue("I2", "10:00") }]);
+    expect((await env.run()).status).toBe("BASELINE");
+    expect(changes(env.take())).toEqual([]);
+    expect(sets(["I1", "I2"])).toEqual({ I1: { logins: ["a"], total: 1 }, I2: { logins: [], total: 0 } });
+
+    // I1 được tải nội dung (mốc mới hơn), tập không đổi → không event.
+    env.board([{ issue: issue("I1", "10:30", { assignees: ["a"], comments: [cm("c1", "10:30")] }) }, { issue: issue("I2", "10:00") }]);
+    await env.run();
+    expect(changes(env.take())).toEqual([]);
+    expect(env.repo.getIssue("I1")?.contentsLoaded).toBe(true);
+    env.detailCalls.length = 0;
+
+    env.clock.set("2026-11-20T12:05:00Z");
+    env.board([
+      { issue: issue("I1", "10:30", { assignees: ["a", "B"], comments: [cm("c1", "10:30")] }) },
+      { issue: issue("I2", "10:00", { assignees: ["c"] }) },
+      { issue: issue("I3", "11:00", { assignees: ["d"] }) },
+    ]);
+    const r = await env.run();
+    const es = env.take();
+    const at = "2026-11-20T12:05:00.000Z";
+    expect(changes(es)).toEqual([
+      { projectId: env.pid, issueId: "I1", added: ["B"], removed: [], occurredAt: at },
+      { projectId: env.pid, issueId: "I2", added: ["c"], removed: [], occurredAt: at },
+    ]);
+    expect(sets(["I1", "I2", "I3"])).toMatchObject({ I1: { logins: ["a", "B"] }, I2: { logins: ["c"] }, I3: { logins: ["d"] } });
+    // I2 chỉ có mốc → refresh_silent; I1 đã tải → không lấy chi tiết; I3 mới → lấy chi tiết.
+    expect(env.detailCalls.flat().sort()).toEqual(["I2", "I3"]);
+    expect(env.repo.getIssue("I2")?.contentsLoaded).toBe(true);
+    expect(env.repo.listContents("I2").map((c) => c.id).sort()).toEqual(["body:I2", "title:I2"]);
+    expect(es.some((e) => e.type === "ContentChanged" && e.issueId === "I2")).toBe(false);
+    expect(Object.keys(stats(r)).sort()).toEqual(["closed", "closedChanged", "details", "edited", "failed", "issues", "missing", "newComments", "newIssues", "pages", "skipped"]);
+
+    env.board([
+      { issue: issue("I1", "10:30", { assignees: [], comments: [cm("c1", "10:30")] }) },
+      { issue: issue("I2", "10:00", { assignees: ["c", "e"] }), state: "CLOSED" },
+      { issue: issue("I3", "11:00", { assignees: ["d"] }) },
+    ]);
+    await env.run();
+    expect(changes(env.take()).map(({ issueId, added, removed }) => ({ issueId, added, removed }))).toEqual([
+      { issueId: "I1", added: [], removed: ["a", "B"] },
+      { issueId: "I2", added: [], removed: [] },
+    ]);
+    expect(sets(["I1", "I2"])).toMatchObject({ I1: { logins: [] }, I2: { logins: ["c", "e"] } });
+
+    const many = Array.from({ length: 25 }, (_, i) => `u${i}`);
+    env.board([
+      { issue: issue("I1", "10:30", { assignees: [], comments: [cm("c1", "10:30")] }) },
+      { issue: issue("I2", "10:00", { assignees: ["c", "e"] }), state: "CLOSED" },
+      { issue: issue("I3", "11:00", { assignees: many }) },
+    ]);
+    await env.run();
+    expect(changes(env.take()).map(({ issueId, added, removed }) => ({ issueId, added, removed }))).toEqual([{ issueId: "I3", added: [], removed: [] }]);
+    expect(sets(["I3"]).I3).toMatchObject({ total: 25 });
+    expect(sets(["I3"]).I3?.logins).toHaveLength(20);
+
+    const before = env.db.raw.prepare("SELECT issue_id, observed_at FROM issue_assignee_set ORDER BY issue_id").all();
+    env.clock.set("2026-11-20T13:00:00Z");
+    await env.run();
+    expect(changes(env.take())).toEqual([]);
+    expect(env.db.raw.prepare("SELECT issue_id, observed_at FROM issue_assignee_set ORDER BY issue_id").all()).toEqual(before);
+  });
+
+  it("tải im lặng không thành (chi tiết missing): không lưu tập, không event; chu kỳ sau tải được thì phát", async () => {
+    await baseline([{ issue: issue("I2", "10:00") }]);
+    env.board([{ issue: issue("I2", "10:00", { assignees: ["c"] }) }]);
+    const fetch = env.github.fetchIssueDetails.bind(env.github);
+    env.github.fetchIssueDetails = async (ids) => {
+      const d = await fetch(ids);
+      return { issues: d.issues.filter((s) => s.nodeId !== "I2"), missing: [...d.missing, ...ids.filter((id) => id === "I2")] };
+    };
+    const r = await env.run();
+    expect(stats(r)).toMatchObject({ missing: 1 });
+    expect(changes(env.take())).toEqual([]);
+    expect(sets(["I2"])).toEqual({ I2: { logins: [], total: 0 } });
+    expect(env.repo.getIssue("I2")?.contentsLoaded).toBe(false);
+
+    env.github.fetchIssueDetails = fetch;
+    env.detailCalls.length = 0;
+    await env.run();
+    expect(changes(env.take()).map(({ issueId, added }) => ({ issueId, added }))).toEqual([{ issueId: "I2", added: ["c"] }]);
+    expect(sets(["I2"])).toEqual({ I2: { logins: ["c"], total: 1 } });
+    expect(env.repo.getIssue("I2")?.contentsLoaded).toBe(true);
+  });
+
+  it("tải im lặng không thành (transaction của issue lỗi): không lưu tập, không event; chu kỳ sau thử lại", async () => {
+    await baseline([{ issue: issue("I2", "10:00") }]);
+    env.board([{ issue: issue("I2", "10:00", { assignees: ["c"] }) }]);
+    const upsert = env.repo.upsertContents.bind(env.repo);
+    env.repo.upsertContents = () => {
+      throw new Error("boom");
+    };
+    const r = await env.run();
+    expect(r.status).toBe("PARTIAL");
+    expect(changes(env.take())).toEqual([]);
+    expect(sets(["I2"])).toEqual({ I2: { logins: [], total: 0 } });
+
+    env.repo.upsertContents = upsert;
+    expect((await env.run()).status).toBe("OK");
+    expect(changes(env.take()).map(({ issueId, added }) => ({ issueId, added }))).toEqual([{ issueId: "I2", added: ["c"] }]);
+    expect(env.repo.getIssue("I2")?.contentsLoaded).toBe(true);
+  });
+
+  it("đổi hoa thường hoặc thứ tự: không event, không lấy chi tiết", async () => {
+    await baseline([{ issue: issue("I1", "10:00", { assignees: ["a", "B"] }) }]);
+    env.board([{ issue: issue("I1", "10:00", { assignees: ["b", "A"] }) }]);
+    await env.run();
+    expect(changes(env.take())).toEqual([]);
+    expect(env.detailCalls).toEqual([]);
   });
 });

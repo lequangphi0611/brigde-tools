@@ -1,6 +1,6 @@
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 260px); column-gap: var(--space-4); row-gap: var(--space-2); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
 .row[data-cancelling="true"] { opacity: 0.8; }
-.row[data-panel-current="true"] { background: var(--ai-soft); }
+.row[data-panel-current="true"] { background: var(--ai-soft); box-shadow: inset 3px 0 0 var(--ai); }
 .pos { color: var(--ink-muted); text-align: right; }
 .row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) auto minmax(0, 260px); }
 .main { min-width: 0; }
@@ -16,6 +16,13 @@
 .error { grid-column: 1 / -1; margin: 0; color: var(--status-failed); }
 
 @media (max-width: 899px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .status { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+}
+
+/* Cột danh sách hẹp (cạnh panel issue, 112): như cửa sổ hẹp. Container: `.group` của QueuePage. */
+@container (max-width: 519px) {
   .row { grid-template-columns: minmax(0, 1fr) auto; }
   .row[data-numbered="true"] { grid-template-columns: 24px minmax(0, 1fr) auto; }
   .status { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; }

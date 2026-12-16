@@ -203,7 +203,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect(registered.filter((r) => !declared.has(r))).toEqual([]);
   });
 
-  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: năm của translator (031) + địa chỉ Jira (088) + liên kết Jira (089)", () => {
+  it("030 AC-8 / 061 AC-6 / 088 AC-17 / 089 AC-23 mọi route có tool thuộc danh mục nền tảng; route adminOnly: bốn của translator (031; 103 bỏ GET /api/unread) + địa chỉ Jira (088) + liên kết Jira (089)", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => !KNOWN_TOOLS.includes(r.tool))).toEqual([]);
     expect(apiTable.filter((r) => r.adminOnly).map((r) => `${r.method} ${r.path} ${r.tool}`).sort()).toEqual([
@@ -211,10 +211,36 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "GET /api/queue translator",
       "GET /api/status translator",
       "GET /api/status/summary translator",
-      "GET /api/unread translator",
       "GET /api/worklog-assistant/admin/jira worklog-assistant",
       "GET /api/worklog-assistant/admin/links worklog-assistant",
     ]);
+  });
+
+  it("103 AC-6 GET /api/unread là read không adminOnly; ba lệnh đọc PUT mức self, ba POST cũ giữ mức write", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    const find = (method: string, path: string) => apiTable.find((r) => r.method === method && r.path === path);
+    expect(find("GET", "/api/unread")).toMatchObject({ tool: "translator", access: "read" });
+    expect(find("GET", "/api/unread")?.adminOnly ?? false).toBe(false);
+    // 104 (AC-7): GitHub login của chính người gọi; GET là `read` (route `self` không đi với GET), PUT là `self`.
+    expect(find("GET", "/api/account/github-login")).toMatchObject({ tool: "app", access: "read" });
+    expect(find("GET", "/api/account/github-login")?.adminOnly ?? false).toBe(false);
+    expect(find("PUT", "/api/account/github-login")).toMatchObject({ tool: "app", access: "self" });
+    for (const path of ["/api/issues/:id/read", "/api/issues/:id/unread", "/api/unread/mark-all-read"]) {
+      expect([path, find("PUT", path)?.tool, find("PUT", path)?.access]).toEqual([path, "translator", "self"]);
+      expect([path, find("POST", path)?.tool, find("POST", path)?.access]).toEqual([path, "translator", "write"]);
+    }
+  });
+
+  it("106 AC-7 PUT /api/issues/:id/interest mức self (không adminOnly), không có alias POST", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    const rows = apiTable.filter((r) => r.path === "/api/issues/:id/interest");
+    expect(rows.map((r) => [r.method, r.tool, r.access, r.adminOnly ?? false])).toEqual([["PUT", "translator", "self", false]]);
+  });
+
+  it("111 AC-5 PUT /api/issues/:id/inbox-pin mức self (không adminOnly), không có alias POST", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    const rows = apiTable.filter((r) => r.path === "/api/issues/:id/inbox-pin");
+    expect(rows.map((r) => [r.method, r.tool, r.access, r.adminOnly ?? false])).toEqual([["PUT", "translator", "self", false]]);
   });
 
   it("058 AC-7 SYSTEM_TOOLS và không route sửa/xoá link mời", () => {
@@ -238,6 +264,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["DELETE", "/api/session", "app", "self", ""],
       ["GET", "/api/setup", "app", "read", "public"],
       ["POST", "/api/setup", "app", "write", "public"],
+      ["GET", "/api/account/github-login", "app", "read", ""],
+      ["PUT", "/api/account/github-login", "app", "self", ""],
       ["PUT", "/api/account/password", "app", "self", ""],
       ["GET", "/api/events", "app", "read", ""],
       ["GET", "/api/admin/grantable-tools", "admin", "read", ""],
@@ -269,8 +297,13 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/issues/:id/translate-now", "translator", "write", ""],
       ["GET", "/api/unread", "translator", "read", ""],
       ["POST", "/api/issues/:id/read", "translator", "write", ""],
+      ["PUT", "/api/issues/:id/read", "translator", "self", ""],
       ["POST", "/api/issues/:id/unread", "translator", "write", ""],
+      ["PUT", "/api/issues/:id/unread", "translator", "self", ""],
       ["POST", "/api/unread/mark-all-read", "translator", "write", ""],
+      ["PUT", "/api/unread/mark-all-read", "translator", "self", ""],
+      ["PUT", "/api/issues/:id/interest", "translator", "self", ""],
+      ["PUT", "/api/issues/:id/inbox-pin", "translator", "self", ""],
       ["POST", "/api/issues/:id/relisten", "translator", "write", ""],
       ["GET", "/api/queue", "translator", "read", ""],
       ["POST", "/api/issues/:id/cancel-translation", "translator", "write", ""],

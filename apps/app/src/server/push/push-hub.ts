@@ -9,8 +9,15 @@ export const KEEP_ALIVE_MS = 25_000;
 export const MAX_CONNECTIONS_PER_USER = 10;
 export const MAX_CONNECTIONS_TOTAL = 100;
 
-/** Ai nhận một chủ đề (D-2, D-5): chỉ admin; người có tool; hoặc chỉ khi tín hiệu nhắm đích. */
-export type TopicAudience = { readonly kind: "admin" } | { readonly kind: "tool"; readonly tool: string } | { readonly kind: "target" };
+/**
+ * Ai nhận một chủ đề (D-2, D-5): chỉ admin; người có tool; chỉ khi tín hiệu nhắm đích; hoặc (103, D-5) `toolTarget`:
+ * tín hiệu có đích → người được nhắm nếu có tool (admin có mọi tool), tín hiệu không đích → chỉ admin (giữ hành vi 052).
+ */
+export type TopicAudience =
+  | { readonly kind: "admin" }
+  | { readonly kind: "tool"; readonly tool: string }
+  | { readonly kind: "target" }
+  | { readonly kind: "toolTarget"; readonly tool: string };
 
 export interface TopicRule {
   readonly topic: ChangeTopic;
@@ -67,6 +74,10 @@ interface Connection {
   readonly openedAtSeq: number;
   subject: PushSubject;
   readonly sink: PushSink;
+}
+
+function hasTool(subject: PushSubject, tool: string): boolean {
+  return subject.access.kind === "full" || subject.access.tools.some((g) => g.tool === tool);
 }
 
 /** Hai kết quả `UserAccess` khác nhau ở vai trò, tool, hoặc phạm vi project (so sánh không phụ thuộc thứ tự project). */
@@ -205,10 +216,9 @@ export class PushHub implements ChangeSignals {
         return false;
       case "admin":
         return subject.access.kind === "full";
-      case "tool": {
-        const tool = rule.audience.tool;
-        return subject.access.kind === "full" || subject.access.tools.some((g) => g.tool === tool);
-      }
+      case "tool":
+      case "toolTarget":
+        return hasTool(subject, rule.audience.tool);
     }
   }
 
@@ -234,6 +244,10 @@ export class PushHub implements ChangeSignals {
         .filter((r) => {
           const fresh = (m: ReadonlyMap<ChangeTopic, number> | undefined): boolean => (m?.get(r.topic) ?? 0) > conn.openedAtSeq;
           if (r.audience.kind === "target") return own?.has(r.topic) === true || fresh(mine);
+          if (r.audience.kind === "toolTarget") {
+            // Không đích chỉ tới admin; có đích tới người được nhắm nếu có tool (103, D-5).
+            return (fresh(broadcast) && conn.subject.access.kind === "full") || ((fresh(mine) || own?.has(r.topic) === true) && this.recipient(conn.subject, r));
+          }
           const wanted = fresh(broadcast) || fresh(mine) || own?.has(r.topic) === true;
           return wanted && this.recipient(conn.subject, r);
         })

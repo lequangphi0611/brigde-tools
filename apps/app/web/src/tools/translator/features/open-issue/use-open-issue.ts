@@ -7,13 +7,13 @@ import { postOpenByUrl, type OpenByUrlResult } from "./api.ts";
 export function useOpenIssue() {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const search: object = useSearch({ strict: false });
+  const search: { readonly issue?: string } = useSearch({ strict: false });
   const mutation = useMutation({
     mutationFn: (url: string) => postOpenByUrl(url),
     onSuccess: async (result: OpenByUrlResult) => {
       if (result.kind !== "opened") return;
       await client.invalidateQueries({ queryKey: ["translator", "issue-list"] });
-      await navigate(issuePanelNav("/", search, result.issueId));
+      await navigate(issuePanelNav("/", search, result.issueId, { panelOpen: search.issue !== undefined }));
     },
   });
   const failure = mutation.data?.kind === "failed" ? mutation.data : null;

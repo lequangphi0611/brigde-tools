@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { reconnectChangeFeed } from "../../shared/api/change-feed/index.ts";
 import type { AiConnectionCheck, CheckBody, KeyBody } from "../ai-connection/ai-connection-types.ts";
 import type { AccountAiKeyView } from "./account-ai-key-logic.ts";
+import type { GitHubLoginView } from "./account-github-logic.ts";
 
 /** DTO khai báo lại từ `GET /api/session` (khớp server; web không import server). */
 export type SessionDto =
@@ -147,3 +148,18 @@ export const putAccountAiKey = (body: KeyBody): Promise<AccountAiKeyView> => sen
 /** Server đòi thân đúng `{}` (thân rỗng → 400). */
 export const deleteAccountAiKey = (): Promise<AccountAiKeyView> => sendAiKey("DELETE", AI_KEY, {});
 export const postAccountAiKeyCheck = (body: CheckBody): Promise<AiConnectionCheck> => sendAiKey("POST", `${AI_KEY}/check`, body);
+
+// ---- GitHub login (104, D-5): `/api/account/github-login`, tool `app`, của chính người gọi ----
+
+export type { GitHubLoginView } from "./account-github-logic.ts";
+
+/** Query riêng của mục GitHub login trên `/account`. */
+export const githubLoginQueryKey = ["app", "github-login"] as const;
+
+const GITHUB_LOGIN = "/api/account/github-login";
+
+/** Đọc GitHub login (server có thể tra GitHub, tới 5 giây). */
+export const fetchGitHubLogin = (): Promise<CallResult<GitHubLoginView>> => call("GET", GITHUB_LOGIN, undefined, (j) => j as GitHubLoginView);
+
+/** Lưu GitHub login rồi server tra lại: `null` = dùng username; gửi lại thiết lập đang lưu = "Kiểm tra lại". */
+export const putGitHubLogin = (login: string | null): Promise<CallResult<GitHubLoginView>> => call("PUT", GITHUB_LOGIN, { login }, (j) => j as GitHubLoginView);

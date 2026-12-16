@@ -1,0 +1,16 @@
+/* Nút Quan tâm (106, GATE 2): off viền + sao rỗng; on nền --ai-soft, viền/chữ --ai, sao đặc. Trạng thái theo thuộc tính ARIA. */
+.btn { display: inline-flex; align-items: center; gap: var(--space-1); height: var(--control-h); padding: 0 var(--space-3) 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.btn svg { color: var(--ink-muted); flex: none; }
+.btn:hover { background: var(--surface-2); }
+.btn[aria-pressed="true"] { background: var(--ai-soft); border-color: var(--ai); color: var(--ai); }
+.btn[aria-pressed="true"] svg { color: currentColor; fill: currentColor; }
+.btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+.error { color: var(--status-failed); }
+.note { display: flex; align-items: center; gap: var(--space-1); margin: var(--space-1) 0 0; color: var(--ink-muted); }
+.note svg { color: var(--ai); flex: none; }
+
+/* Màn hẹp: ô vuông chỉ icon; chữ ẩn kiểu sr-only (vẫn là tên truy cập), tooltip vẫn hiện. */
+@media (max-width: 599px) {
+  .btn { width: var(--control-h); padding: 0; justify-content: center; }
+  .text { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}

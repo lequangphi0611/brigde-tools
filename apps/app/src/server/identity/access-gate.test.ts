@@ -291,24 +291,23 @@ describe("060 AC-6 cổng phiên chặn người phải đổi mật khẩu", ()
 describe("031 AC-7 member đọc theo phạm vi", () => {
   const get = (p: string, c?: string, env: object = LOOPBACK) => app.request(p, { headers: c ? { cookie: c } : {} }, env);
 
-  it("member: /api/unread và /api/onboarding → 403, handler không chạy", async () => {
+  it("member: /api/onboarding → 403, handler không chạy; /api/unread → 200 chuông của chính member (103)", async () => {
     const calls: string[] = [];
-    const u = deps.queries.unread;
     const o = deps.queries.onboarding;
-    const orig = { u: u.get, o: o.get };
-    u.get = () => (calls.push("unread"), orig.u.call(u));
-    o.get = () => (calls.push("onboarding"), orig.o.call(o));
+    const orig = o.get;
+    o.get = () => (calls.push("onboarding"), orig.call(o));
     try {
-      for (const p of ["/api/unread", "/api/onboarding"]) {
-        const res = await get(p, cookies.MT);
-        expect([p, res.status]).toEqual([p, 403]);
-        expect(await res.json()).toEqual({ error: "forbidden" });
-      }
+      const res = await get("/api/onboarding", cookies.MT);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "forbidden" });
       expect(calls).toEqual([]);
+      const unread = await get("/api/unread", cookies.MT);
+      expect(unread.status).toBe(200);
+      expect(await unread.json()).toMatchObject({ count: 0, items: [] });
+      expect((await get("/api/unread", cookies.MN)).status).toBe(403); // không có translator
       for (const p of ["/api/unread", "/api/onboarding"]) expect((await get(p, cookies.A)).status, p).toBe(200);
     } finally {
-      u.get = orig.u;
-      o.get = orig.o;
+      o.get = orig;
     }
   });
 
@@ -327,15 +326,16 @@ describe("031 AC-7 member đọc theo phạm vi", () => {
     expect(await missing.json()).toEqual({ error: "issue_not_found" });
   });
 
-  it("member B2: issue ngoài phạm vi 404 giống hệt issue không tồn tại; issue trong phạm vi 200, read trung tính; admin thấy cả hai", async () => {
-    const T = "2026-12-01T03:00:00.000Z";
+  it("member B2: issue ngoài phạm vi 404 giống hệt issue không tồn tại; issue trong phạm vi 200, read của chính member (103); admin thấy cả hai", async () => {
+    // 103: bản dịch sau mốc đọc của admin (mốc = lúc SetUpFirstAdmin) và của member (lúc tạo) nên chưa đọc với cả hai.
+    const T = new Date(deps.harness!.clock.now().getTime() + 60_000).toISOString();
     const tracking = new SqliteTrackingRepository(deps.storage);
     tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
     tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });
     for (const [id, board] of [["I_A", "org:fake/1"], ["I_Y", "org:fake/2"]] as const) {
       tracking.saveIssue({ id, projectId: board, ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 1, url: `https://h/${id}`, assignees: [] });
       tracking.saveProjectIssue({ projectId: board, issueId: id, closed: false, onBoard: true });
-      tracking.updateReadState(id, { unreadSince: T, lastTranslatedAt: T });
+      tracking.setLastTranslatedAt(id, T);
     }
     setAccess.set(ids.MT, [{ tool: "translator", projects: ["org:fake/2"] }]);
 
@@ -346,7 +346,7 @@ describe("031 AC-7 member đọc theo phạm vi", () => {
 
     const inside = await get("/api/issues/I_Y", cookies.MT);
     expect(inside.status).toBe(200);
-    expect(((await inside.json()) as { read: { unread: boolean } }).read.unread).toBe(false);
+    expect(((await inside.json()) as { read: { unread: boolean } }).read.unread).toBe(true);
 
     const list = (await (await get("/api/issues", cookies.MT)).json()) as { projects: Array<{ seq: number }>; issues: Array<{ id: string }> };
     expect(list.projects.map((p) => p.seq)).toEqual([2]);
@@ -354,5 +354,88 @@ describe("031 AC-7 member đọc theo phạm vi", () => {
 
     expect((await get("/api/issues/I_A", cookies.A)).status).toBe(200);
     expect(((await (await get("/api/unread", cookies.A)).json()) as { count: number }).count).toBe(2);
+  });
+});
+
+describe("103 AC-7 HTTP: mỗi người chỉ đọc và ghi read state của mình", () => {
+  const get = (p: string, c: string) => app.request(p, { headers: { cookie: c } }, LOOPBACK);
+  const send = (method: string, p: string, c: string | undefined, body: unknown, headers: Record<string, string> = JSON_HEADERS) =>
+    app.request(p, { method, headers: { ...headers, ...(c ? { cookie: c } : {}) }, body: JSON.stringify(body) }, LOOPBACK);
+  const count = async (c: string) => ((await (await get("/api/unread", c)).json()) as { count: number; items: Array<{ id: string }> }).count;
+  let T: string;
+  let admin2: string;
+
+  beforeEach(async () => {
+    // Member B2 (chỉ org:fake/2) và admin thứ hai tạo trước bản dịch (mốc trước); octo-cat là admin có mốc lúc thiết lập.
+    const h = deps.harness!.identity.routes;
+    await h.request("/accounts", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ username: "quan-tri-2", password: PASSWORD, role: "admin" }) });
+    admin2 = cookie(((await (await h.request("/sessions", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ username: "quan-tri-2" }) })).json()) as { token: string }).token);
+    setAccess.set(ids.MT, [{ tool: "translator", projects: ["org:fake/2"] }]);
+    T = new Date(deps.harness!.clock.now().getTime() + 60_000).toISOString();
+    const tracking = new SqliteTrackingRepository(deps.storage);
+    tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
+    tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });
+    for (const [id, board] of [["I_A", "org:fake/1"], ["I_Y", "org:fake/2"]] as const) {
+      tracking.saveIssue({ id, projectId: board, ghUpdatedAt: T, closed: false, contentsLoaded: true, repo: "acme/web", number: 1, url: `https://h/${id}`, assignees: [] });
+      tracking.saveProjectIssue({ projectId: board, issueId: id, closed: false, onBoard: true });
+      tracking.setLastTranslatedAt(id, T);
+    }
+    // Issue chỉ có mốc trong phạm vi của B2.
+    tracking.saveIssue({ id: "I_M", projectId: "org:fake/2", ghUpdatedAt: T, closed: false, contentsLoaded: false, repo: null, number: null, url: null, assignees: null });
+    tracking.saveProjectIssue({ projectId: "org:fake/2", issueId: "I_M", closed: false, onBoard: true });
+  });
+
+  it("member đọc chuông và đánh dấu của mình bằng PUT; admin không đổi", async () => {
+    const view = (await (await get("/api/unread", cookies.MT)).json()) as { count: number; items: Array<{ id: string; projectTitle: string | null }> };
+    expect(view.count).toBe(1);
+    expect(view.items.map((i) => i.id)).toEqual(["I_Y"]);
+    const res = await send("PUT", "/api/issues/I_Y/read", cookies.MT, { upTo: T });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ unread: false });
+    expect(await count(cookies.MT)).toBe(0);
+    expect(await count(cookies.A)).toBe(2);
+    expect(await count(admin2)).toBe(2);
+    deps.harness!.clock.set(new Date(Date.parse(T) + 60_000).toISOString()); // asOf sau bản dịch
+    expect(await (await send("PUT", "/api/issues/I_Y/unread", cookies.MT, {})).json()).toEqual({ unread: true });
+    expect(await count(cookies.MT)).toBe(1);
+    const { asOf } = (await (await get("/api/unread", cookies.MT)).json()) as { asOf: string };
+    expect(await (await send("PUT", "/api/unread/mark-all-read", cookies.MT, { upTo: asOf })).json()).toEqual({ marked: 1 });
+    expect(await count(cookies.MT)).toBe(0);
+    expect(await count(cookies.A)).toBe(2);
+  });
+
+  it("ngoài phạm vi và không tồn tại cùng 404; chỉ có mốc 409; POST của member 403", async () => {
+    const outside = await send("PUT", "/api/issues/I_A/read", cookies.MT, { upTo: T });
+    const missing = await send("PUT", "/api/issues/I_KHONG_CO/read", cookies.MT, { upTo: T });
+    expect([outside.status, missing.status]).toEqual([404, 404]);
+    expect(await outside.json()).toEqual({ error: "issue_not_found" });
+    expect(await missing.json()).toEqual({ error: "issue_not_found" });
+    const unreadMissing = await send("PUT", "/api/issues/I_KHONG_CO/unread", cookies.MT, {});
+    expect([unreadMissing.status, await unreadMissing.json()]).toEqual([404, { error: "issue_not_found" }]);
+    const loaded = await send("PUT", "/api/issues/I_M/read", cookies.MT, { upTo: T });
+    expect([loaded.status, await loaded.json()]).toEqual([409, { error: "issue_not_loaded" }]);
+    for (const [p, body] of [["/api/issues/I_Y/read", { upTo: T }], ["/api/issues/I_Y/unread", {}], ["/api/unread/mark-all-read", { upTo: T }]] as const) {
+      const post = await send("POST", p, cookies.MT, body);
+      expect([p, post.status, await post.json()]).toEqual([p, 403, { error: "forbidden" }]);
+    }
+    expect(await count(cookies.MT)).toBe(1);
+  });
+
+  it("POST của admin ghi dấu của chính admin gọi", async () => {
+    const res = await send("POST", "/api/issues/I_A/read", cookies.A, { upTo: T });
+    expect([res.status, await res.json()]).toEqual([200, { unread: false }]);
+    expect(await count(cookies.A)).toBe(1);
+    expect(await count(admin2)).toBe(2);
+    expect(await count(cookies.MT)).toBe(1);
+  });
+
+  it("cổng: thiếu JSON 415, thân {} 400, không cookie 401", async () => {
+    expect((await send("PUT", "/api/issues/I_Y/read", cookies.MT, { upTo: T }, {})).status).toBe(415);
+    const bad = await send("PUT", "/api/issues/I_Y/read", cookies.MT, {});
+    expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_input" }]);
+    expect((await send("PUT", "/api/unread/mark-all-read", cookies.MT, { upTo: "x" })).status).toBe(400);
+    const anon = await app.request("/api/issues/I_Y/read", { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ upTo: T }) }, LAN);
+    expect(anon.status).toBe(401);
+    expect(await count(cookies.MT)).toBe(1);
   });
 });

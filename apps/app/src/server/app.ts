@@ -72,7 +72,8 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   registerAccountAiKeyApi(api, deps.accountAiKey);
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
-  registerTranslatorApi(api, deps, currentViewer, projectScopeOf("translator"));
+  // 104: GitHub identity của người gọi cho dòng trạng thái chuông (tra lười, D-2).
+  registerTranslatorApi(api, deps, currentViewer, projectScopeOf("translator"), (c) => deps.identity.getGitHubLogin.identityOf(currentUserId(c)));
   // 088: Worklog Assistant (địa chỉ Jira, Kiểm tra máy chủ Jira).
   registerWorklogAssistantApi(api, deps.worklogAssistant, currentUserId);
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.

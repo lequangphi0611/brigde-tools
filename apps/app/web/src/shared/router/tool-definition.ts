@@ -40,6 +40,27 @@ export interface BellEntry {
   readonly label: string | null;
   /** ISO UTC; shell định dạng bằng `formatTime`. */
   readonly at: string;
+  /** Tuỳ chọn (109): lý do chính, tool đã dịch ra chữ; shell vẽ đầu dòng meta (`bell-item-reason`). Vắng thì không vẽ gì. */
+  readonly reason?: BellEntryReason;
+}
+
+/** Lý do trên một mục chuông (109): `code` là mã của tool (vào `data-reason`), `text` là nhãn hiện ra. */
+export interface BellEntryReason {
+  readonly code: string;
+  readonly text: string;
+}
+
+/**
+ * Dòng trạng thái trong panel chuông (104, D-7): tool dựng câu, login và lối đi; shell chỉ vẽ, ngay sau hàng đầu (sau
+ * "Đánh dấu tất cả đã đọc" theo DOM). `data-testid` là hợp đồng e2e: `bell-github-status` (`data-state`), `bell-github-login`, `bell-github-link`.
+ */
+export interface BellStatusLine {
+  readonly state: "matched" | "unmatched";
+  /** Câu đứng trước login (vd. "Đang lọc theo ") hoặc cả câu khi không có login. */
+  readonly text: string;
+  /** Login hiện kèm câu; `null` = không hiện. */
+  readonly login: string | null;
+  readonly link: { readonly to: NonNullable<LinkProps["to"]>; readonly label: string };
 }
 
 export interface BellData {
@@ -48,12 +69,19 @@ export interface BellData {
   readonly entries: readonly BellEntry[];
   /** Mốc server lúc đọc danh sách; dùng làm `upTo` cho "Đánh dấu tất cả đã đọc". */
   readonly asOf: string;
+  /** Tuỳ chọn (104): dòng trạng thái; vắng thì shell không vẽ gì thêm. */
+  readonly status?: BellStatusLine;
+  /** Tuỳ chọn (105): câu khi rỗng (`bell-empty`); vắng → "Không có issue chưa đọc." của shell (006b). */
+  readonly emptyText?: string;
+  /** Tuỳ chọn (109): câu phụ khi rỗng (`bell-empty-hint`); vắng → "Issue có bản dịch mới sẽ hiện ở đây." của shell (006b). */
+  readonly emptyHint?: string;
 }
 
-/** Chuông trên shell (006b, ADR-0017): dữ liệu và lệnh của tool, vẽ ở shell. Hook được gọi ở component riêng của shell. */
+/**
+ * Chuông trên shell (006b, ADR-0017): dữ liệu và lệnh của tool, vẽ ở shell. Hook được gọi ở component riêng của shell.
+ * Chuông hiện với mọi người thấy tool (103: read state theo người xem; bỏ `adminOnly` của 031).
+ */
 export interface ToolBell {
-  /** Chuông chỉ admin (031): member không mount chuông (không poll API chỉ admin). */
-  readonly adminOnly?: true;
   readonly useBell: () => { readonly value: Polled<BellData>; readonly retry: () => void };
   readonly useMarkAllRead: () => { readonly markAll: (asOf: string) => void; readonly pending: boolean; readonly failed: boolean };
 }

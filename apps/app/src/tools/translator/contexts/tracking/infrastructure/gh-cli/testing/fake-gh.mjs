@@ -4,17 +4,23 @@
 //   FAKE_GH_FIXTURE  đường dẫn file JSON kiểu GitHubFixture (test-harness/github-fixture.ts)
 //   FAKE_GH_MODE     ok (mặc định) · partial (như ok; id không có trong fixture luôn trả null + errors + exit 1)
 //                    · auth · scope · scope-partial (data null + errors INSUFFICIENT_SCOPES, exit 1; với IssueDetails: mọi node null)
-//                    · error-partial (chỉ IssueByNumber: repository null + errors FORBIDDEN, exit 1) · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
+//                    · error-partial (IssueByNumber: repository null + errors FORBIDDEN; UserLookup: user null + FORBIDDEN; exit 1) · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
 //                    · garbage · bad-shape · huge (FAKE_GH_HUGE_BYTES, mặc định 33 MiB)
+//                    · user-null (110: UserLookup trả user null, không errors, exit 0) · assignees-unsupported (110: ScanProject có `assignees` → lỗi field, exit 1)
+//   FAKE_GH_VIEWER_LOGIN  (110) login của tài khoản gh giả (Viewer, UserLookup); mặc định `fake-user`
 //   FAKE_GH_RECORD   file JSONL: mỗi lần gọi một dòng { argv, stdin, operationName, env }
 // Nhận diện query qua `operationName` trong body stdin: ScanProject · DescribeProject (013b) · IssueDetails · IssueComments · IssueByNumber · Viewer (009: login `fake-user`;
-// scope-partial → viewer.projectsV2 null + INSUFFICIENT_SCOPES, exit 1; unsupported → `projectsV2` không tồn tại trên viewer).
+// scope-partial → viewer.projectsV2 null + INSUFFICIENT_SCOPES, exit 1; unsupported → `projectsV2` không tồn tại trên viewer) · UserLookup (110).
+// ScanProject (110): query có chữ `assignees` → mỗi Issue thêm `assignees { totalCount nodes { login } }` (nodes tối đa 20) từ fixture.
+// UserLookup (110): login khớp không phân biệt hoa thường (giả định của fake) với `fake-user`, `fixture.users` hoặc owner của fixture
+// `ownerType: "user"` → user { login gốc }; không khớp → user null + NOT_FOUND "Could not resolve to a User …", exit 1.
 // Phân trang: items 100/trang, comment 100/trang; cursor là chuỗi "c<offset>".
 import { appendFileSync, readFileSync } from "node:fs";
 
 const PAGE = 100;
 const argv = process.argv.slice(2);
 const mode = process.env.FAKE_GH_MODE ?? "ok";
+const viewerLogin = process.env.FAKE_GH_VIEWER_LOGIN ?? "fake-user";
 
 let stdin = "";
 process.stdin.setEncoding("utf8");
@@ -93,12 +99,13 @@ async function main() {
   const fixture = JSON.parse(readFileSync(process.env.FAKE_GH_FIXTURE, "utf8"));
   const v = body.variables ?? {};
   const query = String(body.query ?? "");
-  if (operationName === "Viewer") return out({ viewer: { login: "fake-user", projectsV2: { totalCount: 0 } } });
+  if (operationName === "Viewer") return out({ viewer: { login: viewerLogin, projectsV2: { totalCount: 0 } } });
   if (operationName === "ScanProject") return scan(fixture, v, query);
   if (operationName === "DescribeProject") return describe(fixture, v, query);
   if (operationName === "IssueDetails") return details(fixture, v);
   if (operationName === "IssueComments") return comments(fixture, v);
   if (operationName === "IssueByNumber") return byNumber(fixture, v);
+  if (operationName === "UserLookup") return userLookup(fixture, v);
   fail(`fake-gh: unknown operationName`, 65);
 }
 
@@ -130,6 +137,8 @@ function page(list, cursor) {
 
 function scan(fixture, v, query) {
   const ownerKey = /\buser\s*\(/.test(query) && !/\borganization\s*\(/.test(query) ? "user" : "organization";
+  const withAssignees = /\bassignees\b/.test(query);
+  if (withAssignees && mode === "assignees-unsupported") return fail("gh: Field 'assignees' doesn't exist on type 'Issue'", 1);
   if (mode === "project-null") return out({ [ownerKey]: { projectV2: null } });
   if (mode === "scope-partial") {
     // GraphQL thật khi thiếu scope: data có projectV2 null kèm errors INSUFFICIENT_SCOPES, gh thoát mã 1.
@@ -149,6 +158,7 @@ function scan(fixture, v, query) {
       ...base,
       content: { __typename: "Issue", id: it.issue.nodeId, updatedAt: it.issue.updatedAt, state: it.state ?? "OPEN", number: it.issue.number, url: it.issue.url, title: it.issue.title, repository: { nameWithOwner: it.issue.repo } },
     };
+    if (withAssignees) node.content.assignees = { totalCount: it.issue.assignees.length, nodes: it.issue.assignees.slice(0, 20).map((login) => ({ login })) };
     if (withStatus) {
       const matches = sf && sf.name === v.statusField;
       const opt = matches && sf.kind === "single_select" && it.status ? sf.options.find((o) => o.name === it.status) : undefined;
@@ -257,4 +267,16 @@ function byNumber(fixture, v) {
     return out({ repository: { issue: null } }, [{ type: "NOT_FOUND", path: ["repository", "issue"], message: `Could not resolve to an Issue with the number of ${v.number}.` }]);
   }
   out({ repository: { issue: issueNode(found) } });
+}
+
+// UserLookup (110). Hoa thường: fake coi là không phân biệt (giả định; GHES thật trả lời ở trường selfUpper của spike).
+function userLookup(fixture, v) {
+  if (mode === "error-partial") return out({ user: null }, [{ type: "FORBIDDEN", path: ["user"], message: "Resource not accessible" }]);
+  if (mode === "user-null") return out({ user: null });
+  const login = String(v.login ?? "");
+  const known = [viewerLogin, ...(fixture.users ?? [])];
+  if (fixture.project?.ownerType === "user") known.push(fixture.project.owner);
+  const hit = known.find((k) => String(k).toLowerCase() === login.toLowerCase());
+  if (hit !== undefined) return out({ user: { login: hit } });
+  out({ user: null }, [{ type: "NOT_FOUND", path: ["user"], message: `Could not resolve to a User with the login of '${login}'.` }]);
 }

@@ -43,5 +43,7 @@ export function setupFakeGh(fixture: GitHubFixture, mode = "ok", extra: Partial<
       return [];
     }
   };
-  return { config, calls };
+  /** 110: đổi fixture giữa các lần gọi (vd. giữa các lần quét của bước tay `--assign-probe`). */
+  const setFixture = (next: GitHubFixture): void => writeFileSync(fixturePath, JSON.stringify(next));
+  return { config, calls, setFixture };
 }

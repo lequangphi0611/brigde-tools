@@ -20,7 +20,3 @@ export function isIssueInScope(boards: readonly ScopeBoard[], scope: ProjectScop
   return scope.kind === "all" || scopedBoardOf(boards, scope) !== undefined;
 }
 
-/** Người xem có thấy trạng thái đọc / chưa đọc không (031): chỉ phạm vi `all` (admin); member thấy trung tính. */
-export function seesReadState(scope: ProjectScope): boolean {
-  return scope.kind === "all";
-}

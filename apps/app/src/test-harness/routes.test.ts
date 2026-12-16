@@ -171,7 +171,7 @@ describe("011 /__test__/github", () => {
   it("POST /github/issues nhận onBoard:false: issue không trên board, fetchIssueByNumber vẫn thấy", async () => {
     const { deps, post } = setup();
     await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z"), { ...snap("X", "2026-11-20T10:00:00Z"), number: 30, onBoard: false }]);
-    const scan = await deps.github.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null });
+    const scan = await deps.github.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false });
     expect(scan.issues.map((i) => i.nodeId)).toEqual(["A"]);
     expect((await deps.github.fetchIssueByNumber({ repo: "o/r", number: 30 }))?.nodeId).toBe("X");
   });
@@ -186,6 +186,28 @@ describe("011 /__test__/github", () => {
     await expect(deps.github.fetchIssueByNumber({ repo: "a/b", number: 1 })).resolves.toBeNull();
     expect((await post("/github/failures", { count: 1, reason: "lạ" })).status).toBe(400);
     expect((await post("/github/failures", { count: -1, reason: "network" })).status).toBe(400);
+  });
+
+  it("104 D-4: /github/users, /github/user-lookup-failures, /github/user-lookups; /reset xoá cả ba; failGitHub không làm findUser lỗi", async () => {
+    const { deps, post } = setup();
+    const app = createApp(deps);
+    const lookups = async () => ((await (await app.request("/__test__/github/user-lookups")).json()) as { lookups: number }).lookups;
+    expect(await lookups()).toBe(0);
+    expect(await deps.harness!.github.findUser("fake-user")).toBeNull();
+    expect((await post("/github/users", { logins: ["Fake-User"] })).status).toBe(200);
+    expect(await deps.harness!.github.findUser("fake-user")).toEqual({ login: "Fake-User" });
+    await post("/github/failures", { count: 1, reason: "network" });
+    expect(await deps.harness!.github.findUser("fake-user")).toEqual({ login: "Fake-User" });
+    await expect(deps.harness!.github.checkAccess()).rejects.toMatchObject({ reason: "network" });
+    expect((await post("/github/user-lookup-failures", { count: 1, reason: "network" })).status).toBe(200);
+    await expect(deps.harness!.github.findUser("fake-user")).rejects.toMatchObject({ reason: "network" });
+    expect(await lookups()).toBe(4);
+    for (const bad of [{ logins: "x" }, { logins: [""] }, {}, { logins: [], extra: 1 }]) expect((await post("/github/users", bad)).status, JSON.stringify(bad)).toBe(400);
+    for (const bad of [{ count: 1, reason: "lạ" }, { count: -1, reason: "network" }, {}]) expect((await post("/github/user-lookup-failures", bad)).status, JSON.stringify(bad)).toBe(400);
+    await post("/github/user-lookup-failures", { count: 2, reason: "timeout" });
+    await post("/reset");
+    expect(await lookups()).toBe(0);
+    expect(await deps.harness!.github.findUser("fake-user")).toBeNull();
   });
 });
 
@@ -495,5 +517,31 @@ describe("071 D-9 nhánh fake: engine theo provider + GET /__test__/translator/e
     expect(await calls()).toHaveLength(1);
     await post("/reset");
     expect(await calls()).toEqual([]);
+  });
+});
+
+describe("103 /reset xoá read state theo người xem", () => {
+  it("issue_read_mark và viewer_read_start rỗng sau reset; admin mặc định không có mốc đọc", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const db = deps.storage.raw;
+    const count = (t: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
+    db.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I', 'org:fake/1', 't', 0, 1)").run();
+    db.prepare("INSERT INTO issue_read_mark (viewer_id, issue_id, read_up_to, unread_since) VALUES ('user:1', 'I', NULL, 't')").run();
+    db.prepare("INSERT INTO viewer_read_start (viewer_id, started_at) VALUES ('user:9', 't')").run();
+    await app.request("/__test__/reset", { method: "POST" });
+    expect(count("issue_read_mark")).toBe(0);
+    expect(count("viewer_read_start")).toBe(0);
+    expect(count("user_account")).toBe(1);
+  });
+
+  it("105 AC-6: issue_assignee_set rỗng sau reset", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    const db = deps.storage.raw;
+    db.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I', 'org:fake/1', 't', 0, 1)").run();
+    db.prepare("INSERT INTO issue_assignee_set (issue_id, logins, total, observed_at) VALUES ('I', '[\"fake-user\"]', 1, 't')").run();
+    await app.request("/__test__/reset", { method: "POST" });
+    expect((db.prepare("SELECT COUNT(*) AS n FROM issue_assignee_set").get() as { n: number }).n).toBe(0);
   });
 });

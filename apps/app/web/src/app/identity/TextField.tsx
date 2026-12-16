@@ -8,7 +8,7 @@ interface TextFieldProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly testId: string;
-  readonly autoComplete: "username" | "new-password" | "current-password";
+  readonly autoComplete: "username" | "new-password" | "current-password" | "off";
   readonly inputRef?: Ref<HTMLInputElement>;
   readonly describedBy?: string | undefined;
   readonly disabled?: boolean;
@@ -16,7 +16,8 @@ interface TextFieldProps {
 
 /** Ô nhập có nhãn + gợi ý `t-meta` (dùng cho /setup, /login, /account). */
 export function TextField({ label, hint, type = "text", value, onChange, testId, autoComplete, inputRef, describedBy, disabled = false }: TextFieldProps) {
-  const isUsername = autoComplete === "username";
+  // Username và ô gõ login (104, `off`): không tự viết hoa, không bắt chính tả.
+  const isUsername = autoComplete === "username" || autoComplete === "off";
   const hintId = hint !== undefined ? `${testId}-hint` : undefined;
   const described = [hintId, describedBy].filter(Boolean).join(" ") || undefined;
   return (

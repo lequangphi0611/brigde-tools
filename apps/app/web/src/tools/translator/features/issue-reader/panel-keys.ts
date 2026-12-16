@@ -11,6 +11,8 @@ export interface PanelKeyEventLike {
   readonly isComposing?: boolean;
   /** Phần tử đang nhận phím. */
   readonly target?: { readonly tagName?: string; readonly isContentEditable?: boolean } | null;
+  /** Một thành phần khác đã xử lý phím (`preventDefault`). */
+  readonly defaultPrevented?: boolean;
 }
 
 const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -29,4 +31,17 @@ export function panelKeyAction(e: PanelKeyEventLike): SequenceDirection | null {
   if (e.key === "j" || e.key === "J") return "next";
   if (e.key === "k" || e.key === "K") return "prev";
   return null;
+}
+
+/**
+ * Esc khi panel mở (112 D-5) → `"close"`; mọi trường hợp khác `null`: phím khác, giữ lặp, đang gõ IME, có Ctrl/Alt/Meta,
+ * sự kiện đã được xử lý (`defaultPrevented`), focus trong ô nhập (để ô nhập tự xử lý Esc, vd. ô tìm xoá chữ).
+ * Focus ở bất kỳ đâu khác (panel, dòng danh sách, nút lọc, sidebar, `body`) đều đóng. Thành phần đã chặn lan truyền
+ * (vd. chuông đang mở) thì listener ở `document` không nhận được sự kiện.
+ */
+export function panelEscapeAction(e: PanelKeyEventLike): "close" | null {
+  if (e.key !== "Escape") return null;
+  if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing === true || e.repeat === true || e.defaultPrevented === true) return null;
+  if (isTypingTarget(e.target)) return null;
+  return "close";
 }

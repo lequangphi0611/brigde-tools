@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -6,7 +5,7 @@ import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconRetry, IconStop, IconWarn, IconX } from "../../../../shared/ui/Icons.tsx";
 import { JaTag } from "../../../../shared/ui/JaTag.tsx";
 import { StatusBadge } from "../../../../shared/ui/StatusBadge.tsx";
-import { errorReasonLabel, issuePanelNav } from "../issue-reader/index.ts";
+import { errorReasonLabel, issuePanelNav, PanelRowLink } from "../issue-reader/index.ts";
 import type { QueueRowDto } from "./api.ts";
 import { attemptsText, confirmCopy, confirmKindOf, isRetryWaiting, retryAtText, rowErrorText, rowLabel, rowMeta, type RowErrorKind } from "./queue-labels.ts";
 import styles from "./QueueRow.module.css";
@@ -14,6 +13,8 @@ import styles from "./QueueRow.module.css";
 interface QueueRowProps {
   /** Dòng đang mở trong panel (027). */
   readonly panelCurrent: boolean;
+  /** Panel đang mở (dòng nào cũng được): bấm title thì đổi issue bằng `replace` (112 D-3). */
+  readonly panelOpen: boolean;
   readonly row: QueueRowDto;
   readonly now: Date;
   /** Số thứ tự trong nhóm chờ (từ 1); `null` ở nhóm khác. */
@@ -75,7 +76,7 @@ function Status({ row, now }: { readonly row: QueueRowDto; readonly now: Date })
 }
 
 /** Một hàng của hàng đợi dịch: title (link), meta, trạng thái, nút icon và hộp xác nhận tại hàng (006b). */
-export function QueueRow({ row, now, panelCurrent, position, confirming, confirmPending, retryPending, error, onAsk, onKeep, onConfirm, onRetry }: QueueRowProps) {
+export function QueueRow({ row, now, panelCurrent, panelOpen, position, confirming, confirmPending, retryPending, error, onAsk, onKeep, onConfirm, onRetry }: QueueRowProps) {
   const rootRef = useRef<HTMLLIElement>(null);
   
   const kind = confirmKindOf(row);
@@ -121,11 +122,11 @@ export function QueueRow({ row, now, panelCurrent, position, confirming, confirm
       <div className={styles.main}>
         <p className={`${styles.title} t-body`}>
           {row.titleTranslation !== null ? (
-            <Link {...issuePanelNav("/queue", {}, row.issueId)} lang="vi">{row.titleTranslation.text}</Link>
+            <PanelRowLink {...issuePanelNav("/queue", {}, row.issueId, { panelOpen })} panelCurrent={panelCurrent} lang="vi">{row.titleTranslation.text}</PanelRowLink>
           ) : (
             <>
               <JaTag />
-              <Link {...issuePanelNav("/queue", {}, row.issueId)} lang="ja">{row.titleSource}</Link>
+              <PanelRowLink {...issuePanelNav("/queue", {}, row.issueId, { panelOpen })} panelCurrent={panelCurrent} lang="ja">{row.titleSource}</PanelRowLink>
             </>
           )}
         </p>

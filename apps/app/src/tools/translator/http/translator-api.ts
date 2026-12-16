@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { ApiRouter } from "../../../server/api-route.ts";
+import type { GitHubIdentity } from "../../../shared/github-identity.ts";
 import type { ProjectScope } from "../../../shared/project-scope.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
 import type { BacklogQuery } from "../queries/backlog.ts";
@@ -14,6 +15,8 @@ import type { ViewingProjectQuery } from "../queries/viewing-project.ts";
 import type { LoadIssueResult, OpenIssueResult } from "../contexts/tracking/application/load-issue-on-demand.ts";
 import type { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "../contexts/tracking/application/mark-read.ts";
 import type { RelistenIssue } from "../contexts/tracking/application/relisten-issue.ts";
+import type { MarkIssueInterested, RemoveIssueInterest } from "../contexts/tracking/application/issue-interest.ts";
+import type { PinInboxIssue, UnpinInboxIssue } from "../contexts/tracking/application/inbox-pin.ts";
 import type { AddProjectInput, AddProjectResult } from "../contexts/tracking/application/add-project.ts";
 import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
@@ -50,8 +53,20 @@ export interface TranslatorApiDeps {
   openIssueByUrl: (url: string) => Promise<OpenIssueResult>;
   /** Tải nội dung issue theo node id từ backlog (023, ADR-0022): như `openIssueByUrl`, in một dòng `[load-issue]`; nhánh thật nudge worker khi có `ContentChanged`. */
   loadIssue: (issueId: string) => Promise<LoadIssueResult>;
-  /** Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. */
-  readState: { markRead: MarkIssueRead; markUnread: MarkIssueUnread; markAllRead: MarkAllRead; relisten: RelistenIssue };
+  /**
+   * Đã đọc / chưa đọc (006b): use case ghi, mỗi cái một `UnitOfWork`; không cần nudge. 106: Quan tâm / Bỏ quan tâm (bản ghi tay theo
+   * người xem, không event). 111: Ghim / Bỏ ghim ở Inbox (theo người xem, không event).
+   */
+  readState: {
+    markRead: MarkIssueRead;
+    markUnread: MarkIssueUnread;
+    markAllRead: MarkAllRead;
+    relisten: RelistenIssue;
+    markInterested: MarkIssueInterested;
+    removeInterest: RemoveIssueInterest;
+    pinInbox: PinInboxIssue;
+    unpinInbox: UnpinInboxIssue;
+  };
   /**
    * Điều khiển hàng đợi dịch (006b): mỗi lệnh một `UnitOfWork`; sau commit abort lần dịch đang chạy của issue bị huỷ
    * và đánh thức worker (ADR-0020). Không cần worker chạy nền: fake cũng abort được job do `harness` bơm.
@@ -79,6 +94,9 @@ export interface TranslatorApiDeps {
 const isoInstant = z.string().datetime({ offset: true });
 const markReadBody = z.object({ upTo: isoInstant.nullable() });
 const markAllReadBody = z.object({ upTo: isoInstant });
+/** `PUT /api/issues/:id/interest` (106): `true` = Quan tâm, `false` = Bỏ quan tâm. */
+const interestBody = z.object({ interested: z.boolean() });
+const inboxPinBody = z.object({ pinned: z.boolean() }).strict();
 
 /** `GET /api/backlog` (023): `project` là số hiệu nguyên dương, `state` ∈ open|closed|all. */
 const backlogQuery = z.object({
@@ -87,9 +105,10 @@ const backlogQuery = z.object({
   q: z.string().max(200).optional(),
 });
 
-/** `GET /api/issues` (010): `state` ∈ open|closed|all, `project` là số hiệu nguyên dương, `q` tối đa 200 ký tự. */
+/** `GET /api/issues` (010): `state` ∈ open|closed|all, `project` là số hiệu nguyên dương, `q` tối đa 200 ký tự; 107: `view` ∈ relevant|all. */
 const issuesQuery = z.object({
   state: z.enum(["open", "closed", "all"]).optional(),
+  view: z.enum(["relevant", "all"]).optional(),
   project: z.string().regex(/^[1-9][0-9]{0,8}$/).optional(),
   q: z.string().max(200).optional(),
 });
@@ -107,24 +126,47 @@ const addProjectBody = z.object({
   closedStatuses: z.array(z.string().min(1).max(100)).max(50),
 });
 
-/** Đăng ký 24 route `/api/*` của translator theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
-export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, viewerOf: (c: Context) => ViewerId, projectScopeOf: (c: Context) => ProjectScope): void {
-  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, (c) => {
-    const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q") });
+/** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
+const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
+
+/** Đăng ký 29 route `/api/*` của translator (103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/**
+ * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
+ * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
+ * chỉ tính issue liên quan tới login đó; `unmatched` → như 104. 106: `GET /api/issues/:id` và `PUT /api/issues/:id/interest` trả `interest`
+ * (nút Quan tâm) khi `matched`, `null` khi chưa khớp. 107: `GET /api/issues` lọc tab Liên quan tới tôi khi `matched` (lỗi tra = chưa khớp).
+ */
+export function registerTranslatorApi(
+  api: ApiRouter,
+  deps: TranslatorApiDeps,
+  viewerOf: (c: Context) => ViewerId,
+  projectScopeOf: (c: Context) => ProjectScope,
+  githubIdentityOf: (c: Context) => Promise<GitHubIdentity>,
+): void {
+  api.route("GET", "/api/issues", { tool: "translator", access: "read" }, async (c) => {
+    const parsed = issuesQuery.safeParse({ state: c.req.query("state"), project: c.req.query("project"), q: c.req.query("q"), view: c.req.query("view") });
     if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    // 107: tab Liên quan theo GitHub identity của người gọi; Inbox không hỏng vì Identity (như 106): lỗi tra coi như chưa khớp.
+    const identity = await githubIdentityOf(c).catch((): GitHubIdentity => ({ state: "unmatched" }));
     return c.json(
       deps.queries.issueList.list({
         viewer: viewerOf(c),
         scope: projectScopeOf(c),
+        relevantTo: relevantLoginOf(identity),
         ...(parsed.data.state !== undefined ? { state: parsed.data.state } : {}),
         ...(parsed.data.project !== undefined ? { project: Number(parsed.data.project) } : {}),
         ...(parsed.data.q !== undefined ? { q: parsed.data.q } : {}),
+        ...(parsed.data.view !== undefined ? { view: parsed.data.view } : {}),
       }),
     );
   });
-  api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, (c) => {
+  api.route("GET", "/api/issues/:id", { tool: "translator", access: "read" }, async (c) => {
     const id = c.req.param("id");
-    const view = id === undefined ? undefined : deps.queries.issuePage.get(id, projectScopeOf(c));
+    if (id === undefined) return c.json({ error: "issue_not_found" }, 404);
+    // Trang đọc không hỏng vì Identity (106): lỗi tra GitHub identity chỉ làm mất nút Quan tâm.
+    const identity = await githubIdentityOf(c).catch((): GitHubIdentity => ({ state: "unmatched" }));
+    const relevantTo = relevantLoginOf(identity);
+    const view = deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c), relevantTo);
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
   api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "write" }, (c) => {
@@ -132,22 +174,54 @@ export function registerTranslatorApi(api: ApiRouter, deps: TranslatorApiDeps, v
     const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id);
     return result.kind === "queued" ? c.json({ queued: result.count }) : c.json({ error: "issue_not_found" }, 404);
   });
-  // Đã đọc / chưa đọc + chuông (006b). GET không đổi dữ liệu; đánh dấu là POST riêng.
-  api.route("GET", "/api/unread", { tool: "translator", access: "read", adminOnly: true }, (c) => c.json(deps.queries.unread.get()));
-  api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, async (c) => {
+  // Đã đọc / chưa đọc + chuông (006b), theo người xem (103, D-4). GET không đổi dữ liệu. Lệnh đọc mức `self` là PUT (web dùng);
+  // POST cùng đường dẫn giữ mức `write` (chỉ admin, 030 AC-19) và chạy cùng use case trên read state của chính người gọi.
+  api.route("GET", "/api/unread", { tool: "translator", access: "read" }, async (c) => {
+    const github = await githubIdentityOf(c);
+    return c.json({ ...deps.queries.unread.get({ viewer: viewerOf(c), scope: projectScopeOf(c), relevantTo: relevantLoginOf(github) }), github });
+  });
+  const markRead = async (c: Context) => {
     const body = markReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = deps.readState.markRead.run(c.req.param("id") ?? "", body.data.upTo);
+    const result = deps.readState.markRead.run(viewerOf(c), c.req.param("id") ?? "", body.data.upTo, projectScopeOf(c));
     return result.kind === "ok" ? c.json({ unread: result.unread }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
-  });
-  api.route("POST", "/api/issues/:id/unread", { tool: "translator", access: "write" }, (c) => {
-    const result = deps.readState.markUnread.run(c.req.param("id") ?? "");
+  };
+  const markUnread = (c: Context) => {
+    const result = deps.readState.markUnread.run(viewerOf(c), c.req.param("id") ?? "", projectScopeOf(c));
     return result.kind === "ok" ? c.json({ unread: true }) : c.json({ error: result.kind }, result.kind === "issue_not_found" ? 404 : 409);
-  });
-  api.route("POST", "/api/unread/mark-all-read", { tool: "translator", access: "write" }, async (c) => {
+  };
+  const markAllRead = async (c: Context) => {
     const body = markAllReadBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    return c.json(deps.readState.markAllRead.run(body.data.upTo));
+    const relevantTo = relevantLoginOf(await githubIdentityOf(c));
+    return c.json(deps.readState.markAllRead.run(viewerOf(c), body.data.upTo, projectScopeOf(c), relevantTo));
+  };
+  api.route("POST", "/api/issues/:id/read", { tool: "translator", access: "write" }, markRead);
+  api.route("PUT", "/api/issues/:id/read", { tool: "translator", access: "self" }, markRead);
+  api.route("POST", "/api/issues/:id/unread", { tool: "translator", access: "write" }, markUnread);
+  api.route("PUT", "/api/issues/:id/unread", { tool: "translator", access: "self" }, markUnread);
+  api.route("POST", "/api/unread/mark-all-read", { tool: "translator", access: "write" }, markAllRead);
+  api.route("PUT", "/api/unread/mark-all-read", { tool: "translator", access: "self" }, markAllRead);
+  // Quan tâm / Bỏ quan tâm (106): bản ghi tay của chính người gọi (mức `self`, cả member); trả `interest` như trang issue.
+  api.route("PUT", "/api/issues/:id/interest", { tool: "translator", access: "self" }, async (c) => {
+    const body = interestBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const id = c.req.param("id") ?? "";
+    const viewer = viewerOf(c);
+    const scope = projectScopeOf(c);
+    const relevantTo = relevantLoginOf(await githubIdentityOf(c));
+    const useCase = body.data.interested ? deps.readState.markInterested : deps.readState.removeInterest;
+    if (useCase.run(viewer, id, scope).kind !== "ok") return c.json({ error: "issue_not_found" }, 404);
+    const view = deps.queries.issuePage.getInterest(id, scope, viewer, relevantTo);
+    return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
+  });
+  // Ghim / Bỏ ghim ở Inbox (111): ghim của chính người gọi (mức `self`, cả member, cả người chưa khớp GitHub); không tra GitHub identity.
+  api.route("PUT", "/api/issues/:id/inbox-pin", { tool: "translator", access: "self" }, async (c) => {
+    const body = inboxPinBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const useCase = body.data.pinned ? deps.readState.pinInbox : deps.readState.unpinInbox;
+    if (useCase.run(viewerOf(c), c.req.param("id") ?? "", projectScopeOf(c)).kind !== "ok") return c.json({ error: "issue_not_found" }, 404);
+    return c.json({ pinned: body.data.pinned });
   });
   // Theo dõi lại issue đã huỷ dịch (006b). Không event, không dịch bù.
   api.route("POST", "/api/issues/:id/relisten", { tool: "translator", access: "write" }, (c) => {

@@ -4,7 +4,8 @@ import type { QueryKey } from "@tanstack/react-query";
 export const SESSION_TOPIC = "app.session";
 
 const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
-  "translator.issues": [["translator", "issue-list"], ["translator", "issue-page"], ["translator", "backlog"]],
+  // 103 (D-5): bản dịch mới không đích chỉ tới member qua `translator.issues` → tải lại cả chuông và số chưa đọc của `/projects`.
+  "translator.issues": [["translator", "issue-list"], ["translator", "issue-page"], ["translator", "backlog"], ["translator", "unread"], ["translator", "viewing-project"]],
   "translator.projects": [["translator", "viewing-project"], ["translator", "onboarding"], ["translator", "backlog"], ["translator", "issue-list"]],
   "translator.unread": [["translator", "unread"], ["translator", "viewing-project"], ["translator", "issue-list"], ["translator", "issue-page"]],
   "translator.queue": [["translator", "queue"]],

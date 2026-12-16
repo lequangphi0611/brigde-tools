@@ -24,6 +24,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 
 ## Event
 - `FirstAdminCreated { userId, viewerId, occurredAt }` (kiểu ở `shared/events/identity-events.ts` (dưới `apps/app/src`, tạo ở 029)), phát trong transaction của `SetUpFirstAdmin`. Người nghe: Tracking (translator) `AdoptLocalViewingProject` đổi lựa chọn project đang xem của người xem `local` sang `viewerId` (ADR-0029, 048).
+- (103, ADR-0048) `AccountCreated { userId, viewerId, role, occurredAt }` (cùng file kiểu), phát trong transaction của mọi use case tạo tài khoản (`SetUpFirstAdmin` cùng `FirstAdminCreated`, `SignUpWithInvite`) và route harness tạo tài khoản; admin mặc định của harness không phát. Người nghe: Tracking (translator) `StartViewerReadState` ghi mốc đọc của người xem mới.
 
 ## Use case
 - `SetUpFirstAdmin.setUp(username, password)` → `{ user, sessionToken }` | `already_set_up` | lỗi chính sách. Kiểm "máy server" ở tầng HTTP.
@@ -59,7 +60,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - Quyền và vai trò đọc lại từ DB mỗi request: thu hồi có hiệu lực ở request kế tiếp, không cần thu hồi phiên.
 - Route `write` và route `adminOnly` chỉ admin; route `self` cho mọi người có quyền tool (route `app`: mọi người đã đăng nhập); member không có tool thì mọi route của tool đó bị từ chối, kể cả `read`.
 - (061) Hàng đợi và Tình trạng của translator là vận hành, chỉ admin: `GET /api/queue`, `GET /api/status`, `GET /api/status/summary` là `adminOnly`; ngoại lệ probe vận hành chỉ còn tác dụng khi không có phiên hợp lệ. Web ẩn mục sidebar và chặn URL bằng **trang chỉ admin**.
-- (031) Thêm `GET /api/unread` (chuông chỉ admin) và `GET /api/onboarding` (guard 022 chỉ admin; member không qua guard này) vào route `adminOnly`; `/onboarding`, `/projects/new` là trang chỉ admin. Lọc dữ liệu đọc theo phạm vi project nằm ở read model của translator (`tracking.md`), không ở cổng phân quyền.
+- (031) Thêm `GET /api/unread` (chuông chỉ admin; 103 bỏ, chuông của mọi người có translator) và `GET /api/onboarding` (guard 022 chỉ admin; member không qua guard này) vào route `adminOnly`; `/onboarding`, `/projects/new` là trang chỉ admin. Lọc dữ liệu đọc theo phạm vi project nằm ở read model của translator (`tracking.md`), không ở cổng phân quyền.
 - Không kiểm project được cấp có tồn tại (không đọc bảng của Tracking).
 
 ### Use case
@@ -212,3 +213,34 @@ Spec: `docs/features/062-multi-admin/spec.md`. Đã implement (done 2026-12-09);
 ### HTTP
 - `PUT /api/admin/members/:id/role` (`{ tool: "admin", access: "write" }`), thân `{ role: "admin" | "member" }` strict, idempotent. `actor_not_admin` → `403 forbidden`; `last_admin` → `409`.
 - Log `[auth] ROLE_CHANGED user=<id> by=<id> from=<role> to=<role>` chỉ khi đổi.
+
+## GitHub login của tài khoản (104, ADR-0049)
+Spec: `docs/features/104-my-github-login/spec.md`. Epic `docs/product/epics/relevant-inbox.md` (quyết định (2), Phản biện 6, 8).
+
+### Model
+- `UserAccount` thêm `githubLogin: string | null` (cột `user_account.github_login`, migration `0031`; `null` = dùng username).
+- **Login hiệu lực** `effectiveGitHubLogin(account)` = `githubLogin ?? username`; khoá = chữ thường.
+- `parseGitHubLoginInput(input, username)` (thuần): bỏ khoảng trắng hai đầu và một `@` đầu; rỗng hoặc trùng username (không phân biệt hoa thường) → `null`; còn lại theo cú pháp `Username`, sai → `invalid_github_login`.
+- **Kết quả tra** `GitHubLoginCheck { userId, loginKey, result: matched | not_found | unchecked, githubLogin, reason, checkedAt }` (bảng `github_login_check`, một hàng mỗi tài khoản). **Trạng thái GitHub login** `githubLoginStatus(account, check)`: kết quả chỉ có hiệu lực khi `loginKey` = khoá login hiệu lực, không thì `unchecked`.
+- `checkDue(account, check, now)` (thuần): vắng/khác khoá → tra; `matched`/`not_found` ≥ 24 giờ, `unchecked` ≥ 10 phút → tra; `now < checkedAt` → không.
+
+### Invariant
+- Không duy nhất, không dùng để phân quyền; login (đã gõ, hiệu lực, GHES trả về) không bao giờ vào log, diagnose, CLI.
+- Gọi `gh` ngoài transaction; kết quả ghi theo khoá đã tra, nên lần tra cũ về muộn không đè trạng thái của login mới. Lần tra đồng thời cùng (tài khoản, khoá) dùng chung một lần gọi.
+- Sửa username (033) khi đang dùng username làm kết quả cũ hết hiệu lực qua khoá; không event mới.
+
+### Use case
+- `GetGitHubLogin.get(userId)` → `GitHubLoginView` (login hiệu lực, nguồn `username` | `custom`, trạng thái); tra lười khi `checkDue` (chờ tối đa 5 giây).
+- `SetGitHubLogin.set(userId, input)` → `GitHubLoginView` | `invalid_github_login`; lưu rồi luôn tra lại.
+- `GetGitHubLogin.identityOf(userId)` → kernel `GitHubIdentity` (`matched` + login GHES trả về | `unmatched`), truyền cho translator qua tham số `githubIdentityOf` của `registerTranslatorApi`.
+- Hai use case dùng chung `GitHubLoginLookups` (`application/github-login.ts`): đọc trong unit of work, tra khi `checkDue` (hoặc buộc khi lưu), gộp lần tra đang chạy theo (tài khoản, khoá), tự giới hạn 5 giây, ghi theo khoá đã tra.
+
+### Ports
+- `GitHubUserDirectory.find(login)` → `found(login)` | `not_found` | `unavailable(reason)`, không ném; adapter ở `server/identity/` bọc `findUser` của `GitHubGateway` (translator) theo cấu trúc, giới hạn 5 giây, cài ở composition root (như `ServerGitHubLogin`).
+- `UserAccountRepository` đọc/ghi `githubLogin`; repository kết quả tra (`github_login_check`).
+- (105, ADR-0050) Query `GitHubLoginOwners.matchedViewersOf(loginKeys)` → tài khoản có kết quả tra `matched` còn hiệu lực (khoá đã tra = khoá login hiệu lực) với login thuộc tập đã cho, không phân biệt hoa thường, không tra GHES; Tracking dùng để đặt dấu đọc `assignedAt` cho người vừa được assign. Truy vấn đọc `SqliteMatchedGitHubLogins` (infrastructure của context này); adapter cài ở composition root, Tracking không import context này. Kết quả tra `matched` được tính bất kể tuổi, tài khoản đang bị khoá vẫn tính.
+
+### HTTP (tool `app`)
+- `GET /api/account/github-login` (mức `read`: `createApiRouter` không cho `self` trên GET; route chỉ trả dữ liệu của chính người gọi), `PUT /api/account/github-login` (mức `self`, thân `{ login: string | null }`, tối đa 1 KB). `400 invalid_github_login` | `invalid_input`.
+- Log `[auth] GITHUB_LOGIN_SET user=<id> source=<username|custom>`, `[auth] GITHUB_LOGIN_CHECK user=<id> result=<…>[ reason=<mã>]` (chỉ khi kết quả đổi).
+- Web: mục "GitHub login" trong trang `/account` (không thêm mục thanh con), chỉ hiện với người có translator.

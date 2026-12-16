@@ -133,6 +133,50 @@ describe("fake-gh", () => {
     expect(JSON.parse(noIssue.stdout)).toMatchObject({ data: { repository: { issue: null } }, errors: [{ type: "NOT_FOUND", path: ["repository", "issue"] }] });
   });
 
+  it("110 ScanProject: query có assignees -> Issue kèm assignees { totalCount nodes } (nodes tối đa 20); không có thì như cũ", async () => {
+    const many = Array.from({ length: 25 }, (_, i) => `u${i}`);
+    const fixture = { ...contractFixture(), items: [{ kind: "issue" as const, issue: issue("I_a", { assignees: many }) }, { kind: "issue" as const, issue: issue("I_b", { assignees: [] }) }] };
+    const withA = JSON.parse((await run(scanBody({}, "query ScanProject { organization(login: $owner) { projectV2 { items { nodes { content { ... on Issue { assignees(first: 20) { totalCount nodes { login } } } } } } } } }"), { fixture })).stdout).data.organization.projectV2;
+    expect(withA.items.nodes[0].content.assignees.totalCount).toBe(25);
+    expect(withA.items.nodes[0].content.assignees.nodes).toHaveLength(20);
+    expect(withA.items.nodes[1].content.assignees).toEqual({ totalCount: 0, nodes: [] });
+    const without = JSON.parse((await run(scanBody(), { fixture })).stdout).data.organization.projectV2;
+    expect(without.items.nodes[0].content.assignees).toBeUndefined();
+  });
+
+  it("110 assignees-unsupported: ScanProject có assignees -> lỗi field, exit 1; ScanProject thường vẫn chạy", async () => {
+    const bad = await run(scanBody({}, "query ScanProject { organization(login: $owner) { assignees } }"), { mode: "assignees-unsupported" });
+    expect(bad.code).toBe(1);
+    expect(bad.stderr).toMatch(/Field 'assignees' doesn't exist on type 'Issue'/);
+    expect(bad.stdout).toBe("");
+    expect((await run(scanBody(), { mode: "assignees-unsupported" })).code).toBe(0);
+  });
+
+  it("110 UserLookup: khớp không phân biệt hoa thường (fake-user, users, owner user) -> login gốc; không khớp -> user null + NOT_FOUND, exit 1", async () => {
+    const lookup = (login: string) => ({ operationName: "UserLookup", query: "q", variables: { login } });
+    const fixture = { ...contractFixture(), users: ["Sato-K"] };
+    const self = await run(lookup("FAKE-USER"), { fixture });
+    expect(self.code).toBe(0);
+    expect(JSON.parse(self.stdout)).toEqual({ data: { user: { login: "fake-user" } } });
+    expect(JSON.parse((await run(lookup("sato-k"), { fixture })).stdout).data.user.login).toBe("Sato-K");
+    const org = await run(lookup("acme"), { fixture });
+    expect(org.code).toBe(1);
+    expect(JSON.parse(org.stdout)).toMatchObject({ data: { user: null }, errors: [{ type: "NOT_FOUND", path: ["user"], message: expect.stringMatching(/^Could not resolve to a User/) }] });
+    const userBoard = { ...fixture, project: { ...fixture.project, ownerType: "user" as const } };
+    expect(JSON.parse((await run(lookup("ACME"), { fixture: userBoard })).stdout).data.user.login).toBe("acme");
+    expect(JSON.parse((await run(lookup("x"))).stdout).data.user).toBeNull(); // fixture cũ không có users
+  });
+
+  it("110 UserLookup: error-partial -> FORBIDDEN exit 1; user-null -> user null không errors exit 0", async () => {
+    const body = { operationName: "UserLookup", query: "q", variables: { login: "fake-user" } };
+    const forb = await run(body, { mode: "error-partial" });
+    expect(forb.code).toBe(1);
+    expect(JSON.parse(forb.stdout)).toMatchObject({ data: { user: null }, errors: [{ type: "FORBIDDEN" }] });
+    const nul = await run(body, { mode: "user-null" });
+    expect(nul.code).toBe(0);
+    expect(JSON.parse(nul.stdout)).toEqual({ data: { user: null } });
+  });
+
   it("ghi lại argv, stdin, operationName và biến môi trường", async () => {
     const r = await run(scanBody(), { env: { GH_HOST: "ghes.example.test", GH_PROMPT_DISABLED: "1" } });
     expect(r.record).toHaveLength(1);

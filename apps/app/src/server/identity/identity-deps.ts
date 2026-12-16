@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import type { AuthState } from "../../contexts/identity-access/application/auth-state.ts";
 import type { ChangePassword } from "../../contexts/identity-access/application/change-password.ts";
+import type { GetGitHubLogin, SetGitHubLogin } from "../../contexts/identity-access/application/github-login.ts";
 import type { LogIn } from "../../contexts/identity-access/application/log-in.ts";
 import type { LogOut } from "../../contexts/identity-access/application/log-out.ts";
 import type { ReadUserAccess } from "../../contexts/identity-access/application/read-user-access.ts";
@@ -19,6 +20,9 @@ export interface IdentityApiDeps {
   /** Quyền của người dùng (030): cổng phân quyền và `GET /api/session` đọc mỗi request. */
   readonly readAccess: ReadUserAccess;
   readonly serverLogin: ServerGitHubLogin;
+  /** GitHub login của chính người gọi (104): đọc (tra lười) và lưu (luôn tra lại). */
+  readonly getGitHubLogin: GetGitHubLogin;
+  readonly setGitHubLogin: SetGitHubLogin;
   /** Tên cookie phiên (`bt_session_<port>`). */
   readonly cookieName: string;
   /** Địa chỉ client của request; nhánh fake có thể bị harness ghi đè. */

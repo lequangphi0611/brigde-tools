@@ -841,6 +841,22 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
     second.deps.storage.close();
   });
 
+  it("105 AC-9: khởi động chạy bù chỉ mục mention một lần, một dòng [tracking] (chỉ số) sau SYNC, trước poller; lần sau không in", () => {
+    const first = bootNoProject({ project: { owner: "o", number: 1 } });
+    const raw = first.deps.storage.raw;
+    raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I', 'org:o/1', 't', 0, 1)").run();
+    raw.prepare("INSERT INTO content (id, issue_id, kind, gh_id, author, text, hash, gh_created_at, gh_updated_at) VALUES ('comment:c', 'I', 'comment', 'c', 'x', '@dn-github', 'h', 't', 't')").run();
+    first.deps.storage.close();
+    const second = bootNoProject({ project: { owner: "o", number: 1 } });
+    expect(second.lines.slice(0, 2)).toEqual(["[projects] SYNC active=1 added=0 updated=0 removed=0", "[tracking] MENTIONS_INDEXED count=1"]);
+    expect(second.lines.join("\n")).not.toMatch(/dn-github/);
+    expect(second.deps.storage.raw.prepare("SELECT mentions FROM content").get()).toEqual({ mentions: '["dn-github"]' });
+    second.deps.storage.close();
+    const third = bootNoProject({ project: { owner: "o", number: 1 } });
+    expect(third.lines.some((l) => l.startsWith("[tracking]"))).toBe(false);
+    third.deps.storage.close();
+  });
+
   it("AC-7 nhánh thật: onboarding theo AppConfig.project và configFile tuyệt đối", () => {
     const a = bootNoProject();
     expect(a.deps.queries.onboarding.get()).toEqual({ hasProject: false, configFile: path.join(dir, "config.json") });
@@ -981,6 +997,18 @@ describe("052 nguồn tín hiệu thay đổi (AC-13, AC-5 phần người nhậ
       ["translator.issues", "translator.queue"],
       ["translator.issues", "translator.unread", "translator.queue", "translator.status"],
     ]);
+  });
+
+  it("105 AC-12: IssueAssigneesChanged (kể cả chỉ removed) → translator.issues không đích, không translator.unread", async () => {
+    const { InProcessEventBus } = await import("./shared/infrastructure/events/in-process-event-bus.ts");
+    const { wireTranslatorSignals } = await import("./composition-root.ts");
+    const bus = new InProcessEventBus();
+    const got: string[][] = [];
+    wireTranslatorSignals(bus, { signal: (topics, target) => void got.push([...topics, ...(target === undefined ? [] : ["target"])]) });
+    const at = "2026-12-15T00:00:00.000Z";
+    bus.publish([{ type: "IssueAssigneesChanged", projectId: "p", issueId: "i", added: ["a"], removed: [], occurredAt: at }]);
+    bus.publish([{ type: "IssueAssigneesChanged", projectId: "p", issueId: "i", added: [], removed: ["a"], occurredAt: at }]);
+    expect(got).toEqual([["translator.issues"], ["translator.issues"]]);
   });
 
   it("vòng poll (cả nhánh fake) phát issues, projects, queue, status, kể cả khi FAIL", async () => {
