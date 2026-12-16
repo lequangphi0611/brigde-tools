@@ -168,7 +168,7 @@ import type { AiCredentialSource, ResolvedAiCredential } from "./contexts/ai-sec
 import type { AiProviderId } from "./contexts/ai-secrets/domain/ai-provider.ts";
 import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gateway-models.port.ts";
 import { AiProviderSetting } from "./contexts/ai-secrets/application/ai-provider-setting.ts";
-import { SharedKeyScopeSetting } from "./contexts/ai-secrets/application/shared-key-scope.ts";
+import { GetSharedKeyScope, SetSharedKeyScope, SharedKeyScopeSetting } from "./contexts/ai-secrets/application/shared-key-scope.ts";
 import { GetAiProvider, SelectAiProvider } from "./contexts/ai-secrets/application/ai-provider.ts";
 import { DeleteAppAiKey, DeleteUserAiKey, GetAiKeyInUse, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
 import { CheckAiConnection, CheckUserAiConnection, type AiConnectionCheck } from "./contexts/ai-secrets/application/check-ai-connection.ts";
@@ -850,6 +850,8 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
       checkConnection,
       getProvider: new GetAiProvider(deps, provider),
       selectProvider: new SelectAiProvider(deps, provider),
+      getSharedKeyScope: new GetSharedKeyScope(sharedScope),
+      setSharedKeyScope: new SetSharedKeyScope(deps, sharedScope),
     },
     // (073) Key AI cá nhân: cùng kho, cùng `CheckAiConnection` (chủ key `user:<id>` dựng từ userId của phiên).
     account: {

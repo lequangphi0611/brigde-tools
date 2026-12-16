@@ -34,7 +34,8 @@ const deleteSchema = z.object({}).strict();
  * của app; không response nào lặp lại token, base URL, host, dấu vân. Thân JSON đọc có trần byte; JSON lỗi → 400 (không bao giờ tới
  * `console.error`); mọi response do handler trả có `Cache-Control: no-store`. Không log ở đây: use case ghi dòng `[ai-secrets]`.
  * (114, D-3) `GET …/in-use`: key đang dùng của các tool AI cho chính người gọi (`{ source: user | app }` | `{ source: none, reason }`),
- * route riêng để body `AccountAiKeyView` giữ đúng dạng 073; không dạng che, model hay base URL của key app.
+ * route riêng để body `AccountAiKeyView` giữ đúng dạng 073; không dạng che, model hay base URL của key app. (115, D-3) Thêm
+ * `excludedFeatures` (mã tính năng) chỉ khi `source = app` và admin tắt key chung cho ít nhất một tính năng.
  */
 export function registerAccountAiKeyApi(api: ApiRouter, deps: AccountAiKeyApiDeps): void {
   const base = "/api/account/ai-key";

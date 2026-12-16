@@ -286,6 +286,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["DELETE", "/api/admin/ai-settings/app-key", "admin", "write", ""],
       ["GET", "/api/admin/ai-settings/provider", "admin", "read", ""],
       ["PUT", "/api/admin/ai-settings/provider", "admin", "write", ""],
+      ["GET", "/api/admin/ai-settings/shared-key-scope", "admin", "read", ""],
+      ["PUT", "/api/admin/ai-settings/shared-key-scope", "admin", "write", ""],
       ["GET", "/api/account/ai-key", "app", "read", ""],
       ["PUT", "/api/account/ai-key", "app", "self", ""],
       ["DELETE", "/api/account/ai-key", "app", "self", ""],
