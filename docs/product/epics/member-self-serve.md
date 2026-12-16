@@ -10,6 +10,7 @@ Loại: epic xuyên tool trong app Bridge Tools đã có (worklog-assistant, n�
 |---|---|---|
 | 2026-12-16 | GATE 1–3 gộp (phỏng vấn BA): (1) **Key chung = key của app** (067/068); luật chọn key cho mọi tính năng AI của member: **key riêng trước, thiếu thì key app**, áp cả cho job dịch do member yêu cầu (key riêng trả cho bản dịch dùng chung; model theo key, khoá cache đã gồm provider + model); phạm vi mặc định mọi tính năng, admin thu hẹp được theo tính năng; chi phí chỉ kiểm bằng budget LiteLLM. Đổi invariant 073 → ADR. (2) Member có translator được **Dịch ngay / Dịch lại khi lỗi** và **Mở issue bằng URL / Tải nội dung**, chỉ trong board được xem; không xem hàng đợi, không huỷ job. Đổi "member chỉ xem" (platform GATE 1, 031) → ADR. (3) Không đụng Claude CLI đợt này; member bấm Dịch khi app ở chế độ CLI → analyst chọn cách đơn giản nhất; "Gỡ provider claude-cli" vào Để sau. (4) Member **thêm board mới** không cần duyệt, poll bằng `gh` của admin; ghi "thêm bởi" + lúc thêm; board mới chỉ người thêm + admin xem; người thêm sửa được quy tắc đóng và gỡ board khi không còn ai khác (ngoài admin) được xem; admin gỡ luôn được (gộp 016). Đổi 013b. (5) Dán URL board **đã theo dõi** mà chưa được cấp → tự cấp quyền xem + báo admin; cờ **board hạn chế** (admin đặt) chặn tự cấp, làm cùng đợt. (6) Giả định của orchestrator, user không sửa: "báo admin" = mục trong chuông của admin + cột "Thêm bởi" trên màn project; chưa đặt trần số board. (7) Sub-issue: **một panel, bấm là đổi**, Back quay lại; spike 053 kiểm cả Sub-issues gốc lẫn tasklist trong body, user chạy tay trên Windows; 055, 056 xuống dưới đường cắt. (8) Worklog: description một dòng + tooltip ở trang Worklog theo ngày và bảng worklog trong chat. (9) Epic claude-sdk-migration: bỏ 075, 077, 080, 081; gộp 076, 078 vào 116; 079 thay bằng 116; 074 dưới đường cắt. (10) Thứ tự: worklog → key chung → dịch member → thêm board → sub-issue; 053 chạy bất cứ lúc nào | user (qua orchestrator) |
 | 2026-12-16 | Strategist ghi lộ trình: tách 054 thành 054a (dữ liệu) / 054b (panel) vì hai nguồn quan hệ cha/con có thể cùng tồn tại (được phép theo chỉ dẫn GATE 3) | strategist |
+| 2026-12-16 | Trả lời mục 13 (phỏng vấn): (1) **Thay QĐ 4 và QĐ 5:** member chỉ thêm board (118) và chỉ được tự cấp board đã theo dõi (119) khi **chính member có quyền đọc trên GHES**, kiểm theo GitHub login đã khớp (104) bằng `gh` của admin; cờ board hạn chế giữ nguyên. Thêm spike **118s** (user chạy tay) trước 118. Spike thất bại → tạm dùng **danh sách org/owner do admin cho phép**; hướng tương lai: member chứng minh quyền bằng **token GHES của chính mình** (dùng một lần, không lưu) — Để sau. (2) **Tách 120** thành **120a** (màn project của admin + gỡ board, gộp 016) / **120b** (sửa quy tắc đóng, cắt được). (3) **Thay giả định QĐ 6:** báo admin qua **màn project** (cột "Thêm bởi / Tự cấp" + thời điểm, ở 120a) + **huy hiệu trên mục Quản trị**; chuông admin để sau. Hệ quả: thứ tự M4 = 118s → 118 → 120a → 119 → 120b | user (qua orchestrator) |
 
 ## 1. Vấn đề
 
@@ -32,7 +33,7 @@ Không có số liệu về số member, số lần nhờ admin. Mục 3 chỉ n
 
 1. Một member **chưa có key riêng** dùng worklog chat trọn một ngày; LiteLLM ghi chi tiêu vào key app; trang Tài khoản cho biết đang dùng key app.
 2. Member bấm Dịch ngay / Tải nội dung trên board của mình mà không nhắn admin; admin thấy người yêu cầu + nguồn key của job.
-3. Member thêm một board thật, thấy issue sau chu kỳ poll đầu; admin thấy "Thêm bởi" và mục trong chuông khi có người tự cấp quyền.
+3. Member thêm một board thật, thấy issue sau chu kỳ poll đầu; admin thấy "Thêm bởi / Tự cấp" trên màn project và huy hiệu trên mục Quản trị.
 4. Đọc sub-issue của một issue cha trong cùng panel mà không mở GitHub.
 5. Phân biệt được hai worklog cùng ticket trong một ngày nhờ description.
 
@@ -40,7 +41,7 @@ Không có số liệu về số member, số lần nhờ admin. Mục 3 chỉ n
 
 | Trong epic | Để sau | Ngoài phạm vi |
 |---|---|---|
-| Description worklog (113); key chung + luật chọn key + phạm vi theo tính năng (114–115); member Dịch ngay/Dịch lại, mở URL/Tải nội dung (116–117); member thêm board, tự cấp, board hạn chế, gỡ board, sửa quy tắc đóng (118–120); spike + sub-issue một panel (053, 054a–b) | 074 hướng dẫn lấy key (Markdown); 055 hai panel song song; 056 pin; **gỡ provider `claude-cli`**; trần số board / chu kỳ poll khi board do member thêm nhiều lên; tải/dịch sub-issue ngoài board | Pool key theo project, slot theo key, dự phòng key admin theo project (075, 077, 080, 081 đã bỏ); app đếm/chặn chi phí theo người; member xem hàng đợi hoặc huỷ job; duyệt board trước khi theo dõi |
+| Description worklog (113); key chung + luật chọn key + phạm vi theo tính năng (114–115); member Dịch ngay/Dịch lại, mở URL/Tải nội dung (116–117); spike kiểm quyền GHES của member (118s); member thêm board, tự cấp, board hạn chế, gỡ board, sửa quy tắc đóng (118–120b); spike + sub-issue một panel (053, 054a–b) | 074 hướng dẫn lấy key (Markdown); 055 hai panel song song; 056 pin; **gỡ provider `claude-cli`**; member chứng minh quyền GHES bằng token của chính mình (dùng một lần, không lưu); báo admin trong chuông; trần số board / chu kỳ poll khi board do member thêm nhiều lên; tải/dịch sub-issue ngoài board | Pool key theo project, slot theo key, dự phòng key admin theo project (075, 077, 080, 081 đã bỏ); app đếm/chặn chi phí theo người; member xem hàng đợi hoặc huỷ job; duyệt board trước khi theo dõi |
 
 ## 5. Ràng buộc và dữ kiện kiểm trên codebase (2026-12-16)
 
@@ -58,11 +59,11 @@ Không có số liệu về số member, số lần nhờ admin. Mục 3 chỉ n
 ### Đường găng
 
 ```
-113 ══▶[M1]   114 ─▶ 116 ─▶ 117 ══▶[M3] ─▶ 118 ─▶ 119 ─▶ 120 ══▶[M4] ─▶ 054a ─▶ 054b ══▶[M5]
-               └─▶ 115 (ngoài găng)                              053 (tay, bất cứ lúc nào) ─▶ 054a
+113 ══▶[M1]   114 ─▶ 116 ─▶ 117 ══▶[M3] ─▶ 118s ─▶ 118 ─▶ 120a ─▶ 119 ─▶ 120b ══▶[M4] ─▶ 054a ─▶ 054b ══▶[M5]
+               └─▶ 115 (ngoài găng)      118s (tay) có thể chạy sớm        053 (tay, bất cứ lúc nào) ─▶ 054a
 ```
 
-Thứ tự chạy theo user: 113 → 114 → 115 → 116 → 117 → 118 → 119 → 120 → 054a → 054b. 113 không phụ thuộc gì (chỉ đứng đầu theo ưu tiên). Tốc độ quan sát được: epic relevant-inbox chạy 10 story (103–112) từ phân tích 2026-12-15 tới ✅ trong roadmap ngày 2026-12-16 bằng `/campaign` (`docs/product/roadmap.md` dòng 227–236, Workflow log của 103, 111); không suy ra ngày cho epic này.
+Thứ tự chạy theo user: 113 → 114 → 115 → 116 → 117 → 118s → 118 → 120a → 119 → 120b → 054a → 054b (replan 2026-12-16 sau mục 13). 113 không phụ thuộc gì (chỉ đứng đầu theo ưu tiên). Tốc độ quan sát được: epic relevant-inbox chạy 10 story (103–112) từ phân tích 2026-12-15 tới ✅ trong roadmap ngày 2026-12-16 bằng `/campaign` (`docs/product/roadmap.md` dòng 227–236, Workflow log của 103, 111); không suy ra ngày cho epic này.
 
 ### M1 — Worklog có description
 
@@ -94,9 +95,11 @@ Thứ tự chạy theo user: 113 → 114 → 115 → 116 → 117 → 118 → 119
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 118 | Member **thêm board mới** bằng wizard 013b (bỏ bước kiểm môi trường cho member), không cần duyệt; `TrackedProject` ghi người thêm + lúc thêm; người thêm tự được cấp board (Tracking → Identity qua event); cột "Thêm bởi" admin xem trên màn project | Tracking + Identity & Access | có | M | 117, 013b, 033 |
-| 119 | Dán URL board **đã theo dõi** mà chưa được cấp → **tự cấp quyền xem + báo admin** (mục trong chuông của admin); cờ **board hạn chế** do admin đặt, board hạn chế thì không tự cấp | Tracking + Identity & Access | có | S–M | 118, 105 |
-| 120 | **Gỡ board** (admin luôn; người thêm khi không còn ai khác ngoài admin được xem; gộp 016: dữ liệu, job, quyền liên quan; issue còn trên board khác giữ lại) + **sửa quy tắc đóng** (field Status / giá trị đóng) cho admin và người thêm | Tracking (+ Identity đọc số người được xem) | có | M (rủi ro L, xem mục 8) | 118 |
+| 118s | Spike (user chạy tay trên Windows, chỉ in mã/số): `gh` của admin có kiểm được **quyền đọc của một login khác** trên repo (vd endpoint quyền collaborator) và trên Projects v2 (org/user) không; repo `internal`/`public` xử lý thế nào; lỗi khi người gọi thiếu quyền ghi. Kết quả chọn: kiểm quyền thật hay lùi về danh sách org do admin cho phép | Tracking (CLI) | – | S | 104 |
+| 118 | Member **thêm board mới** bằng wizard 013b (bỏ bước kiểm môi trường cho member), không cần duyệt, **chỉ khi member có quyền đọc trên GHES** (cách kiểm theo 118s; lùi: org admin cho phép); `TrackedProject` ghi người thêm + lúc thêm; người thêm tự được cấp board (Tracking → Identity qua event) | Tracking + Identity & Access | có | M | 117, 118s, 013b, 033 |
+| 120a | **Màn project của admin** (danh sách board, cột "Thêm bởi / Tự cấp" + thời điểm, huy hiệu số mục mới trên mục Quản trị) + **gỡ board** (admin luôn; người thêm khi không còn ai khác ngoài admin được xem; gộp 016: dữ liệu, job, quyền liên quan; issue còn trên board khác giữ lại) | Tracking (+ Identity đọc số người được xem) | có | M | 118 |
+| 119 | Dán URL board **đã theo dõi** mà chưa được cấp → **tự cấp quyền xem chỉ khi member có quyền trên GHES** (cùng cách kiểm của 118) + báo admin trên màn project (120a); cờ **board hạn chế** do admin đặt, board hạn chế thì không tự cấp | Tracking + Identity & Access | có | S–M | 120a, 118 |
+| 120b | **Sửa quy tắc đóng** (field Status / giá trị đóng) cho admin và người thêm | Tracking | có | S–M | 120a |
 
 **Xong khi / cổng dùng thật:** mục tiêu 3 đạt; một member gỡ board mình thêm khi chỉ mình xem, bị từ chối khi đã cấp cho người khác; board hạn chế không tự cấp.
 
@@ -114,7 +117,7 @@ Thứ tự chạy theo user: 113 → 114 → 115 → 116 → 117 → 118 → 119
 
 - [ ] Member không key dùng worklog chat bằng key app; LiteLLM ghi chi tiêu đúng key (M2).
 - [ ] Member có key riêng bấm Dịch ngay: chi tiêu vào key riêng; admin thấy nguồn key trên job (M3).
-- [ ] Member thêm board, chỉ người thêm + admin thấy; người khác dán URL thì tự cấp + chuông admin; board hạn chế thì không (M4).
+- [ ] Member thêm board, chỉ người thêm + admin thấy; member không có quyền GHES thì không thêm/tự cấp được; người có quyền dán URL thì tự cấp và admin thấy trên màn project; board hạn chế thì không (M4).
 - [ ] Member không xem được Hàng đợi, không huỷ job (061 giữ nguyên).
 - [ ] Sub-issue đọc được trong một panel, Back quay về cha (M5).
 
@@ -123,18 +126,18 @@ Thứ tự chạy theo user: 113 → 114 → 115 → 116 → 117 → 118 → 119
 | Cắt được nếu cần ra sớm | Khi cắt thì |
 |---|---|
 | 115 phạm vi theo tính năng | Mặc định mọi tính năng dùng key chung; admin giữ chi phí bằng budget LiteLLM |
-| Phần "sửa quy tắc đóng" của 120 | Admin gỡ rồi thêm lại board để đổi quy tắc |
+| 120b sửa quy tắc đóng | Admin gỡ rồi thêm lại board để đổi quy tắc |
 | 054b (giữ 054a) | Không cắt riêng được giá trị; cắt cả M5 nếu cần |
 | 074, 055, 056 (đã dưới đường cắt) | Như hiện tại |
 
-**Không nên cắt:** 114 (nền của 115–116); ghi người yêu cầu + nguồn key trong 116 (cơ sở đối chiếu chi tiêu LiteLLM); cờ board hạn chế trong 119 (biện pháp user chốt đi cùng tự cấp); quy tắc "chỉ trong board được xem" ở 116–120.
+**Không nên cắt:** 114 (nền của 115–116); ghi người yêu cầu + nguồn key trong 116 (cơ sở đối chiếu chi tiêu LiteLLM); kiểm quyền GHES ở 118/119 và cờ board hạn chế (biện pháp user chốt đi cùng tự cấp); quy tắc "chỉ trong board được xem" ở 116–120.
 
 ## 8. ADR cần viết (không viết ở đây)
 
 - **A (114)** Key chung = key của app; luật "key riêng → key app" cho mọi tính năng AI; phạm vi theo tính năng; chi phí chỉ bằng budget LiteLLM. Thay invariant 073 ở `ai-secrets.md`, bổ sung ADR-0040, ADR-0046.
-- **B (116, dùng lại ở 117–120)** Member ghi dữ liệu dùng chung có phạm vi board trong translator: mức truy cập route mới; sửa ADR-0031, đảo "member chỉ xem" (platform GATE 1, 031).
+- **B (116, dùng lại ở 117–120b)** Member ghi dữ liệu dùng chung có phạm vi board trong translator: mức truy cập route mới; sửa ADR-0031, đảo "member chỉ xem" (platform GATE 1, 031).
 - **C (116)** Job dịch mang người yêu cầu + nguồn key, chọn credential theo job, lỗi key tách khỏi lỗi job, hành vi khi radio = CLI; bổ sung ADR-0042, ADR-0012.
-- **D (118–120)** Board do member thêm: "thêm bởi", tự cấp quyền (event Tracking → Identity), board hạn chế, quy tắc gỡ và dữ liệu bị xoá (issue nhiều board); bổ sung ADR-0023 (Proposed), ADR-0021, ADR-0031.
+- **D (118–120b)** Board do member thêm: "thêm bởi", tự cấp quyền (event Tracking → Identity), board hạn chế, quy tắc gỡ và dữ liệu bị xoá (issue nhiều board); bổ sung ADR-0023 (Proposed), ADR-0021, ADR-0031.
 - **E (054a)** Nguồn và chỗ đọc quan hệ cha/con; bổ sung ADR-0010/0022 (đã nêu ở `issue-split-view.md`).
 
 ## 9. E2E đã khoá có thể phải re-lock (analyst xác nhận ở GATE 1 từng story)
@@ -150,7 +153,7 @@ Thứ tự chạy theo user: 113 → 114 → 115 → 116 → 117 → 118 → 119
 
 ## 10. Rủi ro đã chấp nhận
 
-- Ai biết URL board đã theo dõi thì xem được, trừ board hạn chế (QĐ 5).
+- Nếu 118s thất bại và lùi về danh sách org: member có quyền trong org nhưng không có quyền trên một repo cụ thể vẫn thêm/tự cấp được board đó (tạm, tới khi có token GHES của member).
 - Member có key riêng trả cho bản dịch dùng chung (QĐ 1).
 - App không đếm, không chặn chi phí theo người; chỉ budget LiteLLM (QĐ 1).
 - Board do member thêm kéo dài chu kỳ poll cho mọi người; chưa đặt trần, theo dõi khi dùng thật (QĐ 6).
@@ -165,15 +168,13 @@ Key chung (key của app dùng khi người dùng không có key riêng); Nguồ
 2. **116:** job gộp mục poll và mục member yêu cầu thì người yêu cầu / nguồn key là ai? Member không xem Hàng đợi thì thấy kết quả và lỗi key ở đâu (trang issue)? Chế độ CLI: ẩn/vô hiệu nút kèm lý do hay chạy bằng CLI của admin?
 3. **115:** danh mục tính năng là dữ liệu do nền tảng khai (như `GrantableTool`)? Worklog tính là một tính năng hay theo từng chức năng 095/098/099/101? (một).
 4. **118:** member không có tool translator thì không thêm được; người thêm là member có quyền translator nhưng chưa có board nào (031 AC-16) thì màn trống có nút thêm board?
-5. **119:** admin bật "hạn chế" có thu hồi quyền đã tự cấp trước đó không? (không, admin gỡ tay trên màn Thành viên). Mục chuông admin: chuông hiện là danh sách issue (105), mục "tự cấp quyền" là loại mới; nếu vượt cỡ, dùng phương án ở mục 13.2.
-6. **120:** board nguồn `config` (chỉ admin, hoặc không gỡ được từ UI)? Xoá những gì (issue chỉ thuộc board này, job, trạng thái đọc/Quan tâm/Ghim, quyền, link mời chứa board)? Sửa quy tắc đóng thì tính lại `ProjectIssue.closed` ngay hay ở chu kỳ poll sau?
+5. **119:** admin bật "hạn chế" có thu hồi quyền đã tự cấp trước đó không? (không, admin gỡ tay trên màn Thành viên). Báo admin trên màn project (120a), không vào chuông (user 2026-12-16).
+6. **120a/120b:** board nguồn `config` (chỉ admin, hoặc không gỡ được từ UI)? Xoá những gì (issue chỉ thuộc board này, job, trạng thái đọc/Quan tâm/Ghim, quyền, link mời chứa board)? Sửa quy tắc đóng thì tính lại `ProjectIssue.closed` ngay hay ở chu kỳ poll sau?
 7. **113:** "bảng worklog trong chat" là khối "Đã log" của bảng ngày hay bảng trong tin AI (đang cắt 80 ký tự)? (cả hai nơi đang hiện worklog/dòng).
 8. **053/054a:** cả hai nguồn đều có dữ liệu thì gộp hay ưu tiên một? (ưu tiên Sub-issues gốc). Back trong panel đi theo lịch sử trình duyệt (ADR-0025).
 
-## 13. Cần user xác nhận (không chặn M1–M3)
+## 13. Cần user xác nhận
 
-1. **Chặn 118:** QĐ 4 cho member thêm **bất kỳ** board nào `gh` của admin đọc được, kể cả repo member không có quyền trên GHES. Đây là mở rộng rủi ro G1 của platform (`docs/product/epics/platform.md`, G1: "chấp nhận được vì nội bộ") từ "board admin chọn" sang "board member chọn". Cần user xác nhận vẫn chấp nhận, hoặc giới hạn (vd. chỉ org admin đã theo dõi).
-2. **120 có thể vượt M** (gỡ board và sửa quy tắc đóng đều là tính năng mới, chưa có cho cả admin; xem mục 5). Nếu analyst đo là L: tách 120a (gỡ board, gộp 016) / 120b (sửa quy tắc đóng). Cần user đồng ý vì đổi số đã duyệt.
-3. **Giả định QĐ 6 (chuông admin):** chuông là "liên quan ∩ chưa đọc" theo issue (105, ADR-0050); thêm loại mục không phải issue là đổi mô hình chuông. Nếu 119 vượt S–M vì điều này: phương án thay = cột "Thêm bởi / Tự cấp" + số đếm trên màn project của admin, chuông để story sau.
+Đã trả lời cả ba ngày 2026-12-16 (Nhật ký quyết định, dòng cuối).
 
 Nguồn web (kiến thức chung, chưa kiểm chứng trên GHES của công ty): tài liệu GraphQL Issues của GHES 3.20 có nhóm mutation sub-issue: https://docs.github.com/en/enterprise-server@3.20/graphql/reference/issues ; spike 053 kiểm bằng introspection.
