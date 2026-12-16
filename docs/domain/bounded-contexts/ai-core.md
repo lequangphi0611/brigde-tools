@@ -9,9 +9,9 @@ Phụ thuộc: không import `apps/`, `@app/app`, `@app/core-translate`. `core-t
 ## Model
 - Không aggregate, không bảng, không event. AI core không lưu gì: credential (key, base URL) do phía app giữ (kho bí mật, 067) và truyền theo từng lần gọi.
 - `AiCallRequest` (VO): `systemPrompt`, `content`, `outputSchema` (JSON Schema), `timeoutMs?`, `credential?: AiCredential`.
-- `AiCallResult` (VO): `output` (JSON đã parse, chưa kiểm schema), `model` (model thực tế nếu engine báo, không thì `null`).
+- `AiCallResult` (VO): `output` (JSON đã parse, chưa kiểm schema), `model` (model thực tế nếu engine báo, không thì `null`), (121, draft) `usage?: AiUsage` (`outputTokens`; vắng khi provider không báo).
 - `AiCredential` (VO): `token`, `baseUrl?`, (069) `model?`, `authHeader?` (`bearer` | `x-api-key`). Trùng tên trường với `ResolvedAiCredential` của kho bí mật AI (067): composition root gán thẳng (071).
-- `AiCallFailure`: `reason` (`timeout` | `bad_output` | `process_failed` | `aborted` | `credential_unsupported`; 069 thêm `key_rejected` | `access_denied` | `rate_limited` | `unreachable`), `hasCustomMessage`, `diagnostic` (chỉ log local, chỉ giá trị đã lọc với anthropic-api).
+- `AiCallFailure`: `reason` (`timeout` | `bad_output` | `process_failed` | `aborted` | `credential_unsupported`; 069 thêm `key_rejected` | `access_denied` | `rate_limited` | `unreachable`), `hasCustomMessage`, `diagnostic` (chỉ log local, chỉ giá trị đã lọc với anthropic-api), (121, draft, ADR-0051) `outputLimitReached` (mặc định `false`; `anthropic-api` đặt `true` khi `stop_reason = max_tokens`, `reason` vẫn `bad_output`: không thêm lý do vào union để worklog không đổi).
 
 ## Invariant (mọi provider, khoá bằng bộ hợp đồng + test adapter)
 - `content` là dữ liệu bên thứ ba: không bao giờ nằm trong argv/dòng lệnh, log, thông báo lỗi.
