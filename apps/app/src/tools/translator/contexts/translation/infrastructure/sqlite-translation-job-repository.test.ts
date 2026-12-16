@@ -548,6 +548,21 @@ describe("116 AC-16 người yêu cầu + nguồn key (SQLite)", () => {
     expect(repo.get(job.id)).toMatchObject({ status: "queued", requester: ADMIN });
   });
 
+  it("retryFailed đổi người yêu cầu thì bỏ nguồn key của lần chạy trước; cùng người thì giữ", () => {
+    repo.requestTranslation(req("A", ["x"], MEM));
+    repo.requestTranslation(req("B", ["x"], MEM));
+    const a = repo.claimNext(T("11:01"))!;
+    const b = repo.claimNext(T("11:01"))!;
+    for (const j of [a, b]) {
+      repo.recordKeySource(j.id, "user");
+      repo.fail(j.id, "key_rejected", T("11:02"));
+    }
+    expect(repo.retryFailed(a.id, T("11:03"), ADMIN)).toBe("ok");
+    expect(repo.get(a.id)).toMatchObject({ requester: ADMIN, lastKeySource: null });
+    expect(repo.retryFailed(b.id, T("11:03"), MEM)).toBe("ok");
+    expect(repo.get(b.id)).toMatchObject({ requester: MEM, lastKeySource: "user" });
+  });
+
   it("recover giữ người yêu cầu và nguồn key (trả về queued hoặc failed internal)", () => {
     repo.requestTranslation(req("A", ["x"], MEM));
     const a = repo.claimNext(T("11:01"))!;

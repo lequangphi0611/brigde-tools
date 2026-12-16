@@ -47,6 +47,11 @@ export interface TranslationRequester {
 /** Nguồn key của một lần chạy job (116): `user` = key riêng của người yêu cầu, `app` = key của app hoặc key chung, `cli` = Claude CLI. */
 export type JobKeySource = "app" | "user" | "cli";
 
+/** (116) Cùng người yêu cầu (cùng tài khoản, cùng luật key); `null` chỉ bằng `null`. */
+export function sameRequester(a: TranslationRequester | null, b: TranslationRequester | null): boolean {
+  return a === null || b === null ? a === b : a.userId === b.userId && a.keyRule === b.keyRule;
+}
+
 /** Mục của job (`job_content`): một `Content` cần dịch và vì sao. */
 export interface JobItem {
   readonly contentId: string;
@@ -137,7 +142,8 @@ export function applyChange(job: TranslationJob, incoming: readonly JobItem[], o
  * Áp yêu cầu Dịch ngay vào job `queued`/`failed` đã có của issue. Mục được chọn ghi `reason = requested` (ghi đè reason cũ
  * của cùng `contentId`); mục khác giữ nguyên, kể cả của job `input_too_large`; riêng job `failed` mở lại thì mọi mục `new_issue`/`new_comment` thành `requested` (không toast). Job `failed` được mở lại: `queued`,
  * `attempts = 0`, chạy ngay, `lastError = null` (để UI hiện "Đang chờ dịch", không phải "thử lại lúc"). `createdAt` giữ nguyên.
- * (116) Có ít nhất một mục được chọn → người yêu cầu = người bấm (ghi đè người cũ: "người bấm gần nhất").
+ * (116) Có ít nhất một mục được chọn → người yêu cầu = người bấm (ghi đè người cũ: "người bấm gần nhất"); đổi người yêu cầu thì
+ * `lastKeySource = null` (nguồn key của lần chạy trước thuộc người cũ, Hàng đợi hiện "Chưa chọn key" tới lần chạy kế).
  */
 export function applyRequest(job: TranslationJob, contentIds: readonly string[], occurredAt: string, requester: TranslationRequester): TranslationJob {
   if (job.status === "running") throw new Error("job running không bị sửa");
@@ -157,6 +163,7 @@ export function applyRequest(job: TranslationJob, contentIds: readonly string[],
     priority: jobPriority(items),
     updatedAt: occurredAt,
     requester: contentIds.length > 0 ? requester : job.requester,
+    ...(contentIds.length > 0 && !sameRequester(job.requester, requester) ? { lastKeySource: null } : {}),
     ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null, lastError: null } : {}),
   };
 }

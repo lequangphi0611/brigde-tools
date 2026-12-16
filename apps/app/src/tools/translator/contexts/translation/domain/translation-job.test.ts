@@ -136,6 +136,12 @@ describe("116 AC-16 người yêu cầu trên job (bảng D-3)", () => {
     expect(applyRequest(failed, ["a"], "t", MEM)).toMatchObject({ status: "queued", requester: MEM });
     expect(applyRequest(failed, ["a"], "t", ADMIN).requester).toEqual(ADMIN);
   });
+  it("applyRequest đổi người yêu cầu thì bỏ nguồn key của lần chạy trước; cùng người thì giữ", () => {
+    const failed = job({ status: "failed", lastError: "key_rejected", requester: MEM, lastKeySource: "user" });
+    expect(applyRequest(failed, ["a"], "t", ADMIN)).toMatchObject({ requester: ADMIN, lastKeySource: null });
+    expect(applyRequest(failed, ["a"], "t", MEM)).toMatchObject({ requester: MEM, lastKeySource: "user" });
+    expect(applyRequest(job({ requester: MEM, lastKeySource: "user" }), [], "t", ADMIN).lastKeySource).toBe("user");
+  });
   it("applyRequest không có mục nào thì giữ người yêu cầu cũ", () => {
     expect(applyRequest(job({ requester: MEM2 }), [], "t", MEM).requester).toEqual(MEM2);
   });
@@ -189,8 +195,8 @@ describe("116 AC-16 người yêu cầu trên job (bảng D-3)", () => {
     expect(mergeRetried(anon, back, "t").requester).toEqual(MEM2);
     expect(mergeFailed(anon, { ...back, status: "failed" }, "t").requester).toEqual(MEM2);
   });
-  it("lastKeySource giữ qua applyChange / applyRequest", () => {
-    const ran = job({ status: "failed", lastError: "timeout", lastKeySource: "cli" });
+  it("lastKeySource giữ qua applyChange / applyRequest (cùng người yêu cầu)", () => {
+    const ran = job({ status: "failed", lastError: "timeout", lastKeySource: "cli", requester: MEM });
     expect(applyChange(ran, [{ contentId: "c9", reason: "new_comment" }], "t").lastKeySource).toBe("cli");
     expect(applyRequest(ran, ["a"], "t", MEM).lastKeySource).toBe("cli");
   });

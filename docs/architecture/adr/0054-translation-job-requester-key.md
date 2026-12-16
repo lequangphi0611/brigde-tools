@@ -58,6 +58,7 @@
 |---|---|---|
 | Job vừa `failed` vì lỗi key gộp vào job `queued` cùng issue (`mergeFailed`) | người yêu cầu của job `queued` (null nếu nó là job của app); người yêu cầu của job lỗi key bị bỏ | của job `queued` |
 | Poll mở lại job `failed` vì lỗi key (`applyChange`) | null | null (Hàng đợi hiện "Chưa chọn key" tới lần chạy kế) |
+| Dịch ngay (`applyRequest`) hoặc "Dịch lại" (`retryFailed`) đổi sang người yêu cầu khác (khác tài khoản hoặc luật key) | người mới | null (nguồn key cũ là của người khác); cùng người thì giữ |
 
   Các dòng khác của bảng D-3 đúng như spec; `mergeFailed` với job lỗi khác và `mergeRetried` lấy người yêu cầu của job đích nếu có, không thì của job trả về.
 - **Chọn credential** (`composition-root.ts`): hàm chung `resolveJobCredential(requester, credentials, userCredentials)` cho cả nhánh thật lẫn fake. Luật `requester` → `resolveForUser(userId, "member-translate")` (key riêng → `user`, key chung → `app`); không cho key → translator `not_configured` (câu `REQUESTER_KEY_UNAVAILABLE_MESSAGE`, `detail` = lý do), `keySource: null`, engine không được gọi, **không** rơi sang `resolve(APP_OWNER)`: key app chỉ tới job của member qua luật key chung. Null hoặc luật `app` → `resolve(APP_OWNER)` như ADR-0042 (thiếu → `not_configured`, nguồn `app`). Radio `claude-cli` → `cli`. Kiểm key lúc bấm: `jobKeyCheckOf` cài port `JobKeyCheck` (radio khác API → ok). Nhánh fake dựng `RecordingEngine` theo model của credential đã chọn (`engine-calls` phân biệt key riêng và key app).

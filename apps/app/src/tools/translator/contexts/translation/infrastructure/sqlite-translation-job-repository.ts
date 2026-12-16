@@ -10,6 +10,7 @@ import type {
 } from "../application/translation-job-repository.port.ts";
 import {
   applyChange,
+  sameRequester,
   applyRequest,
   type JobItemReason,
   jobPriority,
@@ -195,7 +196,8 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     const job = this.get(jobId);
     if (!job) return "not_found";
     if (job.status !== "failed") return "not_failed";
-    this.save({ ...job, status: "queued", attempts: 0, nextAttemptAt: null, lastError: null, requester, updatedAt: now });
+    const lastKeySource = sameRequester(job.requester, requester) ? job.lastKeySource : null;
+    this.save({ ...job, status: "queued", attempts: 0, nextAttemptAt: null, lastError: null, requester, lastKeySource, updatedAt: now });
     return "ok";
   }
 
