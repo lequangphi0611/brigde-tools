@@ -1,6 +1,6 @@
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import type { NavBadge } from "../../../../shared/router/tool-definition.ts";
-import type { QueueReason, QueueRowDto } from "./api.ts";
+import type { QueueKeySource, QueueReason, QueueRowDto } from "./api.ts";
 
 const REASONS: Readonly<Record<QueueReason, string>> = {
   new_issue: "Issue mới",
@@ -56,4 +56,38 @@ export const isQueueEmpty = (q: { readonly running: readonly unknown[]; readonly
 /** Dấu "đang tạm dừng" cạnh mục "Hàng đợi" trên sidebar. `null` khi chạy bình thường hoặc chưa có dữ liệu. */
 export function pausedBadge(paused: boolean | null): NavBadge | null {
   return paused === true ? { tone: "neutral", testId: "nav-queue-paused", description: "Hàng đợi đang tạm dừng" } : null;
+}
+
+/** Dòng người yêu cầu của hàng (116 UI-2, `queue-row-requester`): `rule` = `data-key-rule`; `name` (in đậm) nối sau `prefix` khi có. */
+export interface RequesterLine {
+  readonly rule: "requester" | "app" | "none";
+  readonly prefix: string;
+  readonly name: string | null;
+}
+
+export function requesterLine(row: Pick<QueueRowDto, "requester">): RequesterLine {
+  const r = row.requester;
+  if (r === null) return { rule: "none", prefix: "Job của app (tự dịch)", name: null };
+  if (r.name === null) return { rule: r.keyRule, prefix: `Yêu cầu bởi tài khoản không còn (#${r.userId})`, name: null };
+  return { rule: r.keyRule, prefix: "Yêu cầu bởi ", name: r.name };
+}
+
+/** Nguồn key của hàng (116 UI-2, `queue-row-key-source`): `source` = `data-key-source`. */
+export interface KeySourceLine {
+  readonly source: QueueKeySource | "none";
+  readonly text: string;
+}
+
+/** "Key chung của app" (luật `requester` chạy bằng key của app) khác "Key của app" (luật `app` hoặc job của app/poll). */
+export function keySourceLine(row: Pick<QueueRowDto, "requester" | "keySource">): KeySourceLine {
+  switch (row.keySource) {
+    case null:
+      return { source: "none", text: "Chưa chọn key" };
+    case "cli":
+      return { source: "cli", text: "Claude CLI" };
+    case "user":
+      return { source: "user", text: "Key riêng của người yêu cầu" };
+    case "app":
+      return { source: "app", text: row.requester?.keyRule === "requester" ? "Key chung của app" : "Key của app" };
+  }
 }

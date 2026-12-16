@@ -9,7 +9,7 @@ import { errorReasonLabel, issuePanelNav, PanelRowLink } from "../issue-reader/i
 import { errorHint } from "../../shared/error-hint.ts";
 import { HintText } from "../../shared/HintText.tsx";
 import type { QueueRowDto } from "./api.ts";
-import { attemptsText, confirmCopy, confirmKindOf, isRetryWaiting, retryAtText, rowErrorText, rowLabel, rowMeta, type RowErrorKind } from "./queue-labels.ts";
+import { attemptsText, confirmCopy, confirmKindOf, isRetryWaiting, keySourceLine, requesterLine, retryAtText, rowErrorText, rowLabel, rowMeta, type RowErrorKind } from "./queue-labels.ts";
 import styles from "./QueueRow.module.css";
 
 interface QueueRowProps {
@@ -77,6 +77,24 @@ function Status({ row, now }: { readonly row: QueueRowDto; readonly now: Date })
   );
 }
 
+/** Dòng thứ ba (116 UI-2): người yêu cầu (tên in đậm) · nguồn key của lần chạy gần nhất. */
+function RequesterMeta({ row }: { readonly row: QueueRowDto }) {
+  const who = requesterLine(row);
+  const key = keySourceLine(row);
+  return (
+    <p className={`${styles.requester} t-meta`}>
+      <span data-testid="queue-row-requester" data-key-rule={who.rule}>
+        {who.prefix}
+        {who.name !== null ? <strong className={styles.requesterName}>{who.name}</strong> : null}
+      </span>
+      {" · "}
+      <span data-testid="queue-row-key-source" data-key-source={key.source}>
+        {key.text}
+      </span>
+    </p>
+  );
+}
+
 /** Một hàng của hàng đợi dịch: title (link), meta, trạng thái, nút icon và hộp xác nhận tại hàng (006b). */
 export function QueueRow({ row, now, panelCurrent, panelOpen, position, confirming, confirmPending, retryPending, error, onAsk, onKeep, onConfirm, onRetry }: QueueRowProps) {
   const rootRef = useRef<HTMLLIElement>(null);
@@ -135,6 +153,7 @@ export function QueueRow({ row, now, panelCurrent, panelOpen, position, confirmi
           )}
         </p>
         <p className={`${styles.meta} t-meta`}>{rowMeta(row)}</p>
+        <RequesterMeta row={row} />
       </div>
       <div className={styles.actions}>
         {row.state === "failed" ? (
