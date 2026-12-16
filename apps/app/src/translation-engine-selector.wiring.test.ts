@@ -90,6 +90,10 @@ function boot(opts: { cli?: "ok" | "missing" } = {}) {
       expect(deps.aiSettings.saveAppKey.save({ token: CRED.token, model: CRED.model, authHeader: "x-api-key" }, 1)).toEqual({ ok: true });
     },
     jobs: () => deps.storage.raw.prepare("SELECT status, attempts, last_error FROM job").all(),
+    /** (121) Ghi lại config.json với khối `translator` tuỳ ý (đọc lại mỗi job). */
+    setTranslator(translator: unknown) {
+      writeFileSync(path.join(dir, "config.json"), JSON.stringify({ project: { owner: "o", number: 1 }, pollIntervalMin: 5, claudeCliConfig: cliPath, ...(translator === undefined ? {} : { translator }) }));
+    },
     close: () => deps.storage.close(),
   };
 }
@@ -119,9 +123,9 @@ describe("071 AC-12 composition root nhánh thật chọn engine cho mỗi lần
       expect(s.body.model).toBe(CRED.model);
       expect(s.headers.get("x-api-key")).toBe(CRED.token);
       expect(s.headers.get("authorization")).toBeNull();
-      expect(s.body.max_tokens).toBe(16_384);
+      expect(s.body.max_tokens).toBe(32_768); // 121: mặc định khối translator, không còn 16 384
     }
-    expect(a.providerOptions.at(-1)).toMatchObject({ defaultTimeoutMs: 45_000, maxOutputTokens: 16_384 });
+    expect(a.providerOptions.at(-1)).toMatchObject({ defaultTimeoutMs: 900_000, maxOutputTokens: 32_768 }); // 121: hạn không còn lấy timeoutSeconds (45) của cấu hình CLI;
     expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] OK .* provider=anthropic-api$/);
     expect(a.deps.storage.raw.prepare("SELECT DISTINCT model FROM content_translation WHERE issue_id = 'I_2'").all()).toEqual([{ model: "corp/fast-reported" }]);
 
@@ -192,6 +196,58 @@ describe("071 AC-12 composition root nhánh thật chọn engine cho mỗi lần
     a.deps.aiSettings.selectProvider.select("claude-cli", 1);
     expect((await run()).model).toBeNull(); // trúng cache CLI cũ
     expect(a.cliSpawns()).toBe(1);
+    a.close();
+  });
+});
+
+describe("121 AC-1..AC-4 khối translator trong config.json", () => {
+  const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
+
+  it("AC-2: đặt trần và hạn, sửa file không cần restart có hiệu lực ở lần dịch kế tiếp", async () => {
+    const a = boot();
+    a.seedCredential();
+    a.deps.aiSettings.selectProvider.select("anthropic-api", 1);
+    a.setTranslator({ maxOutputTokens: 40_000, timeoutSeconds: 1200 });
+    await a.deps.translationEngines.select().translator.translate(req);
+    expect(a.providerOptions.at(-1)).toMatchObject({ defaultTimeoutMs: 1_200_000, maxOutputTokens: 40_000 });
+    expect(a.api.sent.at(-1)?.body.max_tokens).toBe(40_000);
+    a.setTranslator({ maxOutputTokens: 50_000 });
+    await a.deps.translationEngines.select().translator.translate({ ...req, segments: [{ id: "a", text: "別の文章" }] });
+    expect(a.api.sent.at(-1)?.body.max_tokens).toBe(50_000);
+    expect(a.providerOptions.at(-1)).toMatchObject({ defaultTimeoutMs: 900_000 });
+    a.close();
+  });
+
+  it("AC-3: khối sai lúc chạy → not_configured, không gọi gateway, thông báo chỉ nêu tên khoá; job chờ", async () => {
+    const a = boot();
+    a.seedCredential();
+    await a.baseline();
+    a.deps.aiSettings.selectProvider.select("anthropic-api", 1);
+    for (const [bad, field] of [[{ maxOutputTokens: 500 }, "translator.maxOutputTokens"], [{ timeoutSeconds: 99999 }, "translator.timeoutSeconds"], ["x", "translator"]] as const) {
+      a.setTranslator(bad);
+      const e = await a.deps.translationEngines.select().translator.translate(req).then(() => null, (x: unknown) => x as Error & { reason: string; field?: string });
+      expect(e).toMatchObject({ reason: "not_configured", field });
+      expect(e?.message).toContain(field);
+      expect(e?.message).not.toContain("99999");
+      expect(e?.message).not.toContain("500");
+    }
+    expect(a.api.sent).toHaveLength(0);
+    a.setTranslator({ maxOutputTokens: 500 });
+    const report = await a.translateIssue(iss(1));
+    expect(report).toMatchObject({ ok: 0, failed: 0, retried: 1 });
+    expect(a.jobs()).toEqual([{ status: "queued", attempts: 0, last_error: "not_configured" }]);
+    expect(translateLines(a.lines).at(-1)).toMatch(/^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=anthropic-api$/);
+    expect(a.api.sent).toHaveLength(0);
+    a.close();
+  });
+
+  it("AC-4: provider claude-cli vẫn dùng timeoutSeconds của cấu hình CLI, khối translator không ảnh hưởng", async () => {
+    const a = boot();
+    a.setTranslator({ maxOutputTokens: 40_000 });
+    await a.deps.translationEngines.select().translator.translate(req);
+    expect(a.cliSpawns()).toBe(1);
+    expect(a.providerOptions).toHaveLength(0);
+    expect(a.api.sent).toHaveLength(0);
     a.close();
   });
 });

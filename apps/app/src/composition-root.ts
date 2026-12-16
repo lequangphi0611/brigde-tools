@@ -27,7 +27,9 @@ import { PollCycle, type PollProjectConfig } from "./tools/translator/contexts/t
 import { SqliteTrackingRepository } from "./tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
 import { FakeGitHub, RecordingNotifier } from "./tools/translator/test-harness/fakes.ts";
 import { ControllableClock } from "./shared/testing/controllable-clock.ts";
-import type { AppConfig } from "./shared/infrastructure/app-config.ts";
+import { CONFIG_FILE_NAME, type AppConfig } from "./shared/infrastructure/app-config.ts";
+import { DEFAULT_TRANSLATION_API_LIMITS, readTranslationApiLimits, type TranslationApiLimits } from "./shared/infrastructure/translation-api-limits.ts";
+import { readFileSync } from "node:fs";
 import { createAppAddresses, LOOPBACK_MODE, type AppAddresses, type NetworkMode } from "./shared/infrastructure/network-mode.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
@@ -1293,8 +1295,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // (072) Kiểm môi trường gồm provider AI: đang dùng API thì mỗi lần kiểm (cả lúc khởi động) gọi `GET /v1/models` một lần.
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), ai: aiSecrets.probe, clock });
   // 071 (D-2): engine của job dịch chọn theo provider AI của app mỗi lần chạy job.
+  const limitsFile = real.configFile ?? (real.dataDir ? path.join(real.dataDir, CONFIG_FILE_NAME) : undefined);
   const translationEngines = buildRealTranslationEngines({
     configPath: config.claudeCliConfig, storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials,
+    ...(limitsFile ? { limitsFile } : {}),
     ...(real.createApiProvider ? { createApiProvider: real.createApiProvider } : {}),
   });
   const pauseStore = new SettingQueuePauseStore(settings);
@@ -1510,6 +1514,10 @@ export interface RealTranslationEnginesOptions {
   credentials: AiCredentialSource;
   /** Chỉ test; mặc định `new AnthropicApiProvider(options)`. */
   createApiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
+  /** (121) `<dataDir>/config.json`: khối `translator` đọc lại mỗi lần dịch qua API. Vắng → mặc định, không đọc file. */
+  limitsFile?: string;
+  /** (121) Chỉ test; mặc định đọc file UTF-8. */
+  readFile?: (filePath: string) => string;
 }
 
 /**
@@ -1526,6 +1534,8 @@ export function buildRealTranslationEngines(options: RealTranslationEnginesOptio
   const cli = buildRealTranslator({ configPath, storage, clock });
   const cache = new SqliteTranslationCache(storage, clock);
   const createApiProvider = options.createApiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o));
+  const readFile = options.readFile ?? ((p: string) => readFileSync(p, "utf8"));
+  const { limitsFile } = options;
   return {
     select: () => {
       if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli };
@@ -1536,9 +1546,12 @@ export function buildRealTranslationEngines(options: RealTranslationEnginesOptio
         provider: "anthropic-api",
         translator: {
           translate: async (request, translateOptions) => {
+            // (121) Khối `translator` sai lúc chạy → chờ `not_configured`, không gọi gateway; thông báo chỉ nêu tên khoá.
+            const limits = limitsFile === undefined ? ({ ok: true, limits: DEFAULT_TRANSLATION_API_LIMITS } as const) : readTranslationApiLimits(limitsFile, readFile);
+            if (!limits.ok) throw new TranslationFailure("not_configured", `Tệp config.json sai ở khối translator: ${limits.field}`, "config_invalid", undefined, limits.field);
             const loaded = await loadCliConfig(configPath);
             if (!loaded.ok) throw new TranslationFailure("not_configured", loaded.problem, loaded.code, undefined, loaded.field);
-            return apiJobTranslator({ config: loaded.config, credential, cache, createApiProvider }).translate(request, translateOptions);
+            return apiJobTranslator({ config: loaded.config, limits: limits.limits, credential, cache, createApiProvider }).translate(request, translateOptions);
           },
         },
       };
@@ -1607,11 +1620,13 @@ function credentialUnavailableTranslator(reason: string): Translator {
 /** Phía API của job dịch với cấu hình CLI đã đọc: cùng `AiTranslator` và tuỳ chọn provider với `translate-parity` (070). */
 function apiJobTranslator(w: {
   config: CliConfig;
+  limits: TranslationApiLimits;
   credential: ResolvedAiCredential;
   cache: TranslationCache;
   createApiProvider: (options: AnthropicApiProviderOptions) => AiProvider;
 }): Translator {
-  const provider = w.createApiProvider(apiProviderOptions({ config: w.config }));
+  // (121) Trần output và hạn lấy từ khối `translator`; `timeoutSeconds` của cấu hình CLI không còn áp cho job API (vẫn lấy `maxInputChars`).
+  const provider = w.createApiProvider({ defaultTimeoutMs: w.limits.timeoutSeconds * 1000, maxOutputTokens: w.limits.maxOutputTokens });
   return new CachingTranslator({
     inner: new AiTranslator({ provider, maxInputChars: w.config.maxInputChars, credential: w.credential }),
     cache: w.cache,
