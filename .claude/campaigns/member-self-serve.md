@@ -8,7 +8,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | đang làm (e2e khoá ca2d162, bước 4 implement) — user: xong 121 thì tạm dừng campaign | |
+| 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | ✅ | 19c30f0 |
 | 2 | 113 description worklog | /feature | chờ | |
 | 3 | 114 key app làm key chung | /feature | chờ | |
 | 4 | 115 phạm vi key chung | /feature | chờ | |
@@ -24,7 +24,7 @@
 | 14 | 054b panel cha ↔ con | /feature | chờ | |
 
 ## Hẹn kế
-Không (khoảng chờ 0).
+TẠM DỪNG theo user (2026-12-16, sau 121). Tiếp tục: `/campaign resume member-self-serve` → mục 2 (113).
 
 ## Cần user trước khi chạy
 - (đã trả lời mục 13 của epic, 2026-12-16)
@@ -33,7 +33,9 @@ Không (khoảng chờ 0).
 - 121: leo thang /bugfix → /feature (đổi port `AiCallResult` thêm usage, lý do lỗi mới xuyên ai-core/core-translate/job, không retry khi chạm trần, copy UI mới).
 - 121 GATE 1: chốt 9 câu hỏi theo đề xuất analyst — khoá phẳng `translator.maxOutputTokens`/`translator.timeoutSeconds`, hạn mặc định 900 s (job API trước đây dùng `timeoutSeconds` CLI > 900 sẽ thấy hạn giảm), hint chỉ admin, hint `timeout` nêu cả hai khoá, `outTokens` = max mỗi lần gọi, `translate-parity` giữ 16384, `core-translate` thêm `output_too_large` vào union công khai (tool dịch chat khác có thể vỡ kiểu khi nâng bản; ADR-0051).
 - 121 GATE 2: nhận copy designer (hint "…rồi dịch lại issue; không cần khởi động lại app", tiêu đề hộp "Cách khắc phục lỗi dịch"), sửa thêm copy timeout ở /status. Nợ: câu "Job API vẫn đọc … timeoutSeconds" trong e2e khoá 072 sai sau 121 — cần user cho đổi + re-lock.
+- 121 đóng: ADR-0051 còn Proposed (chờ user cho Accepted); `translate-parity` đổi mã lỗi chạm trần sang `translate:output_too_large`; nit để lại: parser `TranslationApiLimits` ở `shared/infrastructure`, trùng `HintText`/`RichText`.
 
 ## Việc user phải làm tay
 - 053, 118s: chạy spike trên Windows, gõ lại các dòng mã/số (118s chặn 118; 053 chặn 054a).
 - Bảng kiểm Windows của từng story (nếu có).
+- 121: sau deploy kiểm mục "Cần kiểm chứng" của spec (LiteLLM trả `usage`? model nhận 32768? CLI có `usage.output_tokens`? 900 s đủ?) qua dòng `outTokens=`.
