@@ -9,7 +9,7 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | ✅ | 19c30f0 |
-| 2 | 113 description worklog | /feature | chờ | |
+| 2 | 113 description worklog | /feature | đang làm | |
 | 3 | 114 key app làm key chung | /feature | chờ | |
 | 4 | 115 phạm vi key chung | /feature | chờ | |
 | 5 | 116 member Dịch | /feature | chờ | |
@@ -24,7 +24,7 @@
 | 14 | 054b panel cha ↔ con | /feature | chờ | |
 
 ## Hẹn kế
-TẠM DỪNG theo user (2026-12-16, sau 121). Tiếp tục: `/campaign resume member-self-serve` → mục 2 (113).
+Đang chạy (resume 2026-12-16 05:30Z), khoảng chờ 0.
 
 ## Cần user trước khi chạy
 - (đã trả lời mục 13 của epic, 2026-12-16)
@@ -34,6 +34,7 @@ TẠM DỪNG theo user (2026-12-16, sau 121). Tiếp tục: `/campaign resume me
 - 121 GATE 1: chốt 9 câu hỏi theo đề xuất analyst — khoá phẳng `translator.maxOutputTokens`/`translator.timeoutSeconds`, hạn mặc định 900 s (job API trước đây dùng `timeoutSeconds` CLI > 900 sẽ thấy hạn giảm), hint chỉ admin, hint `timeout` nêu cả hai khoá, `outTokens` = max mỗi lần gọi, `translate-parity` giữ 16384, `core-translate` thêm `output_too_large` vào union công khai (tool dịch chat khác có thể vỡ kiểu khi nâng bản; ADR-0051).
 - 121 GATE 2: nhận copy designer (hint "…rồi dịch lại issue; không cần khởi động lại app", tiêu đề hộp "Cách khắc phục lỗi dịch"), sửa thêm copy timeout ở /status. Nợ: câu "Job API vẫn đọc … timeoutSeconds" trong e2e khoá 072 sai sau 121 — cần user cho đổi + re-lock.
 - 121 đóng: ADR-0051 còn Proposed (chờ user cho Accepted); `translate-parity` đổi mã lỗi chạm trần sang `translate:output_too_large`; nit để lại: parser `TranslationApiLimits` ở `shared/infrastructure`, trùng `HintText`/`RichText`.
+- 113 GATE 1: chốt 10 câu hỏi theo mặc định analyst (DTO `description?` tuỳ chọn, description trong ô "Tiêu đề ticket" của bảng 101, trần 1000 ký tự, không dùng comment Jira cho luật trùng 097, không gửi description cho AI); không re-lock e2e. Môi trường cloud không chạy được Playwright → e2e chạy trên CI của PR nháp.
 
 ## Việc user phải làm tay
 - 053, 118s: chạy spike trên Windows, gõ lại các dòng mã/số (118s chặn 118; 053 chặn 054a).

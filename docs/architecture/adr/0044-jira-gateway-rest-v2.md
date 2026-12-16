@@ -1,6 +1,6 @@
 # ADR-0044: Cổng Jira Server/DC cho worklog-assistant: ACL qua REST v2, tập endpoint cố định, khoá origin
 
-- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091); mục "Bổ sung 092" Accepted (2026-12-12, implement 092); mục "Bổ sung 096" Accepted (2026-12-12, implement 096)
+- Trạng thái: Accepted (2026-12-11, implement 088); mục "Bổ sung 089" Accepted (2026-12-11, implement 089); mục "Bổ sung 090" Accepted (2026-12-11, implement 090); mục "Bổ sung 091" Accepted (2026-12-12, implement 091); mục "Bổ sung 092" Accepted (2026-12-12, implement 092); mục "Bổ sung 096" Accepted (2026-12-12, implement 096); mục "Bổ sung 113" Proposed (2026-12-16, spec 113)
 - Jira Cloud (102): biến thể REST v3 + Basic email + API token của cùng cổng, Loại Jira là cài đặt của app: ADR-0047 (`docs/architecture/adr/0047-jira-cloud-variant.md`). ADR này vẫn là quyết định cho biến thể Server/DC.
 - Ngày: 2026-12-11
 - Liên quan: story 088 (`docs/features/088-worklog-tool-shell/spec.md`), 089 (`docs/features/089-jira-pat-identity-link/spec.md`), 090 (`docs/features/090-my-worklogs-by-day/spec.md`, đọc worklog), 091 (`docs/features/091-worklog-calendar-days-off/spec.md`, đọc theo kỳ lịch), 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, đếm ngày thiếu cho lời nhắc), roadmap worklog-assistant mục "ADR cần viết" dòng 2, vision worklog-assistant mục 4, 5, 6.1 D1, 6.2 GZ1/GZ8, 10.5; ADR-0002 (port + fake), ADR-0028 (port dùng chung trong tool ở `tools/<tool>/shared/`), ADR-0043 (kernel bí mật, dùng từ 089), spec 064/068 (mẫu client HTTP có rào: khoá origin, không redirect, không retry)
@@ -201,6 +201,26 @@ Nguồn: spec 092 (`docs/features/092-worklog-short-day-reminders/spec.md`, D-1,
 - Cổng một lô ở bước áp lượt chat chỉ chặn lượt có `operations`; lượt câu hỏi, clarify, off_topic trong lúc lô chạy vẫn 200.
 - Web (`features/chat`): hộp xác nhận chỉ gọi preview khi mở (query tắt, không cache, kết quả chỉ tin khi tải sau lúc mở hộp); nút xác nhận chặn bấm hai lần đồng bộ; check `forbidden` của `jira_check_failed` hiện như HTTP 403. Sau lô: tải lại nháp các ngày đã gửi, "Đã log trên Jira" và lời nhắc.
 - e2e 096 chưa chạy ở môi trường implement (không có trình duyệt); lần chạy thật đầu tiên là CI. Chưa kiểm trên Jira công ty: K1–K11 của spec 096 (checklist thứ Hai; hướng dẫn tool mục "Lần đầu dùng với Jira thật", `docs/spikes/diagnose.md` mục "Kiểm log hàng loạt lên Jira (096)").
+
+## Bổ sung 113 (Proposed, spec `docs/features/113-worklog-description/spec.md`)
+**Bối cảnh thêm.** Người dùng cần phân biệt hai worklog cùng ticket trong một ngày bằng description (epic member-self-serve, QĐ 8). "Bổ sung 090" mục 2 bỏ comment khi đọc worklog; 097 vì vậy chỉ so description với comment do tool đã gửi. Jira vẫn trả comment trong `issue/{key}/worklog` (Server REST v2: chuỗi; Cloud REST v3: ADF, ADR-0047), nên đọc comment không thêm request. Jira công ty là Cloud.
+
+**Các lựa chọn.**
+1. **Giữ comment dạng chữ trong `JiraWorklog`**: Server lấy chuỗi; Cloud chuyển ADF → chữ ngay trong adapter (`infrastructure/jira-http`), domain chỉ chuẩn hoá chuỗi; comment sai dạng → `null`, không làm hỏng lần đọc.
+2. Giữ ADF thô (`unknown`) qua cổng, web tự dựng: lộ định dạng Jira ra domain/HTTP, trái luật 102 D-13 (ADF chỉ ở adapter); web phải biết hai định dạng.
+3. Endpoint riêng đọc comment theo worklog id khi mở tooltip: thêm request mỗi lần rê chuột, thêm route, thêm độ trễ; không cần vì comment đã có trong response hiện tại.
+
+**Quyết định.** Chọn **1**.
+1. `JiraWorklog.comment: string | null` (chữ thuần): `\n` cho xuống dòng, NFC, bỏ ký tự điều khiển (tab → dấu cách), trim; rỗng → `null`; trần 1000 điểm mã (+ `…`). Sửa một phần mục 2 của "Bổ sung 090": comment được giữ dạng chữ; vẫn bỏ email, avatar, `updateAuthor`, `self`.
+2. Cloud: `adfPlainTextOf` (thuần, trong `infrastructure/jira-http`) theo luật ở spec 113 D-2 (khối nối `\n`, `hardBreak` → `\n`, `mention`/`emoji`/`status` → `attrs.text`, `inlineCard` → `attrs.url`, danh sách có tiền tố, node lạ lấy chữ của con, trần sâu 32 / 5000 node); khứ hồi với `adfDocOf` của "ghi worklog" (102) được kiểm bằng test.
+3. Không request mới, không đổi trần thân, số request, mã kết quả. Comment sai dạng không bao giờ thành `not_jira`.
+4. Comment chỉ rời server trong response đọc worklog **của chính người đã kết nối** (`GET /worklogs`, bảng worklog đã log của câu hỏi 101); không vào log, prompt AI, preview log-batch.
+
+**Hệ quả.**
+- (+) Phân biệt worklog cùng ticket mà không mở Jira; không thêm tải lên Jira.
+- (−) Thêm nội dung công ty trong bộ nhớ một lần đọc (comment của mọi tác giả trên ticket ứng viên, bỏ khi lọc); ảnh chụp bảng 101 lưu description của chính người hỏi theo hạn chat.
+- (−) ADF đa dạng: node chưa biết chỉ mất chữ của chính nó (không lỗi); cần bổ sung luật sau khi kiểm trên site thật.
+- **Cần kiểm chứng** trên Jira công ty (spec 113, K1–K3): dạng `comment` của Server (chuỗi wiki markup thô); các node ADF thật của worklog log tay trên Cloud; khứ hồi description của worklog do tool log.
 
 ## Để mở
 - Quyết định PAT qua địa chỉ `http:` (mục "Hệ quả").
