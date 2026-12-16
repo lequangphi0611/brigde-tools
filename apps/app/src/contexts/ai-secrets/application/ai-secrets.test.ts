@@ -6,6 +6,7 @@ import { AiProviderSetting } from "./ai-provider-setting.ts";
 import { SelectAiProvider } from "./ai-provider.ts";
 import { aiKeyInUseOf } from "../domain/secret-state.ts";
 import { FakeCipher, FakeRepo, FakeSettings } from "./testing/fake-secret-store.ts";
+import { SharedKeyScopeSetting } from "./shared-key-scope.ts";
 
 const TOKEN = "sk-test-0123456789abcdefWXYZ";
 const URL_ = "https://litellm.corp-test.local";
@@ -178,8 +179,8 @@ describe("073 key AI cá nhân theo chủ user:<id>", () => {
     delUser = new DeleteUserAiKey(deps);
     saveApp = new SaveAppAiKey(deps);
     saveUrl = new SaveAiBaseUrl(deps);
-    users = new ResolveUserAiCredential(deps);
     settings = new FakeSettings();
+    users = new ResolveUserAiCredential(deps, new SharedKeyScopeSetting(settings, ["worklog"]));
   });
 
   it("AC-1 chưa có gì: key not_set, appBaseUrl chỉ trạng thái", () => {
@@ -273,23 +274,23 @@ describe("073 key AI cá nhân theo chủ user:<id>", () => {
     saveUrl.save(URL_, 1);
     saveApp.save({ token: APPTOKEN, model: "app-m" }, 1);
     saveUser.save(7, { token: TOKEN1, model: "m1", authHeader: "x-api-key" });
-    expect(users.resolveForUser(7)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
-    expect(users.resolveForUser(8)).toEqual({ ok: true, credential: { token: APPTOKEN, baseUrl: URL_, model: "app-m", authHeader: "bearer" }, keySource: "app" });
+    expect(users.resolveForUser(7, "worklog")).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
+    expect(users.resolveForUser(8, "worklog")).toEqual({ ok: true, credential: { token: APPTOKEN, baseUrl: URL_, model: "app-m", authHeader: "bearer" }, keySource: "app" });
     // thay/xoá có hiệu lực ở lần gọi kế tiếp (không cache)
     saveUser.save(7, { token: TOKEN2, model: "m9" });
-    expect(users.resolveForUser(7)).toMatchObject({ ok: true, credential: { token: TOKEN2, model: "m9" }, keySource: "user" });
+    expect(users.resolveForUser(7, "worklog")).toMatchObject({ ok: true, credential: { token: TOKEN2, model: "m9" }, keySource: "user" });
     delUser.delete(7);
-    expect(users.resolveForUser(7)).toMatchObject({ ok: true, credential: { token: APPTOKEN }, keySource: "app" });
-    expect(() => users.resolveForUser(0)).toThrow();
+    expect(users.resolveForUser(7, "worklog")).toMatchObject({ ok: true, credential: { token: APPTOKEN }, keySource: "app" });
+    expect(() => users.resolveForUser(0, "worklog")).toThrow();
   });
 
   it("AC-14 resolveForUser: chưa có base URL → base_url_not_set; khoá chủ mất → key_needs_reentry; không log", () => {
     saveUser.save(7, { token: TOKEN1, model: "m1" });
     lines.length = 0;
-    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "base_url_not_set" });
+    expect(users.resolveForUser(7, "worklog")).toEqual({ ok: false, reason: "base_url_not_set" });
     saveUrl.save(URL_, 1);
     cipher.lose();
-    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "key_needs_reentry" });
+    expect(users.resolveForUser(7, "worklog")).toEqual({ ok: false, reason: "key_needs_reentry" });
     expect(lines).toEqual(["[ai-secrets] BASE_URL_SAVED by=1"]);
   });
 
@@ -323,9 +324,9 @@ describe("114 AC-10 luật key chung trong resolveForUser; key đang dùng", () 
     cipher = new FakeCipher();
     lines = [];
     deps = { repository: repo, cipher, clock: new ControllableClock(), log: (l) => lines.push(l) };
-    users = new ResolveUserAiCredential(deps);
-    inUse = new GetAiKeyInUse(users);
     settings = new FakeSettings();
+    users = new ResolveUserAiCredential(deps, new SharedKeyScopeSetting(settings, ["worklog"]));
+    inUse = new GetAiKeyInUse(deps, new SharedKeyScopeSetting(settings, ["worklog"]));
   });
   const saveUrl = () => expect(new SaveAiBaseUrl(deps).save(URL_, 1)).toEqual({ ok: true });
   const saveApp = () => expect(new SaveAppAiKey(deps).save({ token: APPTOKEN, model: "app-m" }, 1)).toEqual({ ok: true });
@@ -336,8 +337,8 @@ describe("114 AC-10 luật key chung trong resolveForUser; key đang dùng", () 
     saveUrl();
     saveApp();
     saveUser(7, TOKEN1, "m1", "x-api-key");
-    expect(users.resolveForUser(7)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
-    expect(users.resolveForUser(8)).toEqual({ ok: true, credential: { token: APPTOKEN, baseUrl: URL_, model: "app-m", authHeader: "bearer" }, keySource: "app" });
+    expect(users.resolveForUser(7, "worklog")).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
+    expect(users.resolveForUser(8, "worklog")).toEqual({ ok: true, credential: { token: APPTOKEN, baseUrl: URL_, model: "app-m", authHeader: "bearer" }, keySource: "app" });
     expect(inUse.read(7)).toEqual({ source: "user" });
     expect(inUse.read(8)).toEqual({ source: "app" });
   });
@@ -346,12 +347,12 @@ describe("114 AC-10 luật key chung trong resolveForUser; key đang dùng", () 
     saveUrl();
     saveApp();
     expect(new DeleteAppAiKey(deps, new AiProviderSetting(settings)).delete(1)).toEqual({ ok: true, deleted: true });
-    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(users.resolveForUser(8, "worklog")).toEqual({ ok: false, reason: "key_not_set" });
     saveApp();
     cipher.lose();
     saveUrl(); // khoá chủ mới: base URL dùng được, key app cần nhập lại
     expect(new GetAiSettings(deps, () => "x").read().appKey).toMatchObject({ state: "needs_reentry" });
-    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(users.resolveForUser(8, "worklog")).toEqual({ ok: false, reason: "key_not_set" });
     expect(inUse.read(8)).toEqual({ source: "none", reason: "key_not_set" });
   });
 
@@ -362,30 +363,30 @@ describe("114 AC-10 luật key chung trong resolveForUser; key đang dùng", () 
     cipher.lose();
     saveUrl();
     saveApp(); // key app nhập lại bằng khoá chủ mới; key của 7 vẫn niêm phong bằng khoá cũ
-    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "key_needs_reentry" });
-    expect(users.resolveForUser(8)).toMatchObject({ ok: true, keySource: "app" });
+    expect(users.resolveForUser(7, "worklog")).toEqual({ ok: false, reason: "key_needs_reentry" });
+    expect(users.resolveForUser(8, "worklog")).toMatchObject({ ok: true, keySource: "app" });
     expect(inUse.read(7)).toEqual({ source: "none", reason: "key_needs_reentry" });
   });
 
   it("base URL xét sau khi chọn key; lý do key thắng", () => {
     saveApp();
-    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "base_url_not_set" });
+    expect(users.resolveForUser(8, "worklog")).toEqual({ ok: false, reason: "base_url_not_set" });
     saveUser(7, TOKEN1, "m1");
-    expect(users.resolveForUser(7)).toEqual({ ok: false, reason: "base_url_not_set" });
+    expect(users.resolveForUser(7, "worklog")).toEqual({ ok: false, reason: "base_url_not_set" });
     new DeleteAppAiKey(deps, new AiProviderSetting(settings)).delete(1);
-    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(users.resolveForUser(8, "worklog")).toEqual({ ok: false, reason: "key_not_set" });
   });
 
   it("không bao giờ trả key của người dùng khác", () => {
     saveUrl();
     saveUser(9, TOKEN9, "m9");
-    expect(users.resolveForUser(8)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(users.resolveForUser(8, "worklog")).toEqual({ ok: false, reason: "key_not_set" });
     saveApp();
-    expect(users.resolveForUser(8)).toMatchObject({ ok: true, credential: { token: APPTOKEN }, keySource: "app" });
-    expect(JSON.stringify(users.resolveForUser(8))).not.toContain(TOKEN9);
+    expect(users.resolveForUser(8, "worklog")).toMatchObject({ ok: true, credential: { token: APPTOKEN }, keySource: "app" });
+    expect(JSON.stringify(users.resolveForUser(8, "worklog"))).not.toContain(TOKEN9);
   });
 
-  it("GetAiKeyInUse cùng source/reason với resolveForUser ở mọi tổ hợp; không bí mật; không log", () => {
+  it("GetAiKeyInUse cùng source/reason với resolveForUser (phạm vi mặc định, 115) ở mọi tổ hợp; không bí mật; không log", () => {
     const states = ["not_set", "set", "needs_reentry"] as const;
     let seen = 0;
     for (const base of states)
@@ -394,15 +395,15 @@ describe("114 AC-10 luật key chung trong resolveForUser; key đang dùng", () 
           repo = new FakeRepo();
           cipher = new FakeCipher();
           deps = { repository: repo, cipher, clock: new ControllableClock(), log: (l) => lines.push(l) };
-          users = new ResolveUserAiCredential(deps);
-          inUse = new GetAiKeyInUse(users);
+          users = new ResolveUserAiCredential(deps, new SharedKeyScopeSetting(settings, ["worklog"]));
+          inUse = new GetAiKeyInUse(deps, new SharedKeyScopeSetting(settings, ["worklog"]));
           // Thứ tự lưu: bí mật "needs_reentry" lưu trước rồi mất khoá chủ; bí mật "set" lưu sau bằng khoá chủ mới.
           const seed = { base: () => saveUrl(), user: () => saveUser(7, TOKEN1, "m1"), app: () => saveApp() };
           const pick = { base, user, app };
           for (const k of ["base", "user", "app"] as const) if (pick[k] === "needs_reentry") seed[k]();
           if (Object.values(pick).includes("needs_reentry")) cipher.lose();
           for (const k of ["base", "user", "app"] as const) if (pick[k] === "set") seed[k]();
-          const r = users.resolveForUser(7);
+          const r = users.resolveForUser(7, "worklog");
           const view = inUse.read(7);
           expect(view).toEqual(r.ok ? { source: r.keySource } : { source: "none", reason: r.reason });
           expect(view, `${base}/${user}/${app}`).toEqual(aiKeyInUseOf(base, user, app));
@@ -418,8 +419,8 @@ describe("114 AC-10 luật key chung trong resolveForUser; key đang dùng", () 
     saveUrl();
     saveApp();
     lines.length = 0;
-    users.resolveForUser(7);
-    users.resolveForUser(8);
+    users.resolveForUser(7, "worklog");
+    users.resolveForUser(8, "worklog");
     expect(lines).toEqual([]);
     expect(new ResolveAiCredential(deps).resolve("app")).toEqual({ ok: true, credential: { token: APPTOKEN, baseUrl: URL_, model: "app-m", authHeader: "bearer" } });
     const provider = new AiProviderSetting(settings);

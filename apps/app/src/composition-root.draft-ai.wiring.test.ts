@@ -101,6 +101,29 @@ describe("114 AC-11 draftAssistantAiOf theo nguồn key", () => {
   });
 });
 
+describe("115 AC-10 draftAssistantAiOf truyền tính năng worklog; shared_key_off đi qua như lý do key", () => {
+  it("status và draft gọi resolveForUser với \"worklog\"", async () => {
+    const provider = new FakeAiProvider({ acceptsCredential: true, script: [{ output: { kind: "clarify" }, model: "m" }] });
+    const asked: [number, string][] = [];
+    const spy: UserAiCredentialSource = { resolveForUser: (userId, feature) => (asked.push([userId, feature]), { ok: true, credential: CRED, keySource: "user" }) };
+    const ai = draftAssistantAiOf({ credentials: spy, provider });
+    expect(ai.status(7)).toBe("ready");
+    await ai.draft(8, REQUEST, {});
+    expect(asked).toEqual([
+      [7, "worklog"],
+      [8, "worklog"],
+    ]);
+  });
+  it("shared_key_off → status shared_key_off; draft { ok: false, reason } không keySource, không gọi provider", async () => {
+    const provider = new FakeAiProvider({ acceptsCredential: true, script: [] });
+    const off: UserAiCredentialSource = { resolveForUser: () => ({ ok: false, reason: "shared_key_off" }) };
+    const ai = draftAssistantAiOf({ credentials: off, provider });
+    expect(ai.status(8)).toBe("shared_key_off");
+    expect(await ai.draft(8, REQUEST, {})).toEqual({ ok: false, reason: "shared_key_off" });
+    expect(provider.requests).toHaveLength(0);
+  });
+});
+
 describe("095 nhánh thật: một AnthropicApiProvider { 60 giây, 4096 token } gọi bằng key cá nhân của người gửi", () => {
   let dir: string;
   beforeEach(() => {

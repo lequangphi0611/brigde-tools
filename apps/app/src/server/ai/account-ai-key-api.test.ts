@@ -7,7 +7,6 @@ import {
   GetAiSettings,
   GetUserAiKey,
   ResolveAiCredential,
-  ResolveUserAiCredential,
   SaveAiBaseUrl,
   SaveAppAiKey,
   SaveUserAiKey,
@@ -15,6 +14,8 @@ import {
 } from "../../contexts/ai-secrets/application/ai-secrets.ts";
 import { GetAiProvider, SelectAiProvider } from "../../contexts/ai-secrets/application/ai-provider.ts";
 import { AiProviderSetting } from "../../contexts/ai-secrets/application/ai-provider-setting.ts";
+import { SharedKeyScopeSetting } from "../../contexts/ai-secrets/application/shared-key-scope.ts";
+import { SHARED_KEY_FEATURES } from "../tool-catalog.ts";
 import { CheckAiConnection, CheckUserAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
 import { baseUrlFingerprint } from "../../contexts/ai-secrets/infrastructure/base-url-fingerprint.ts";
 import { FakeAiGateway } from "../../contexts/ai-secrets/infrastructure/fake-ai-gateway.ts";
@@ -66,7 +67,7 @@ function wire(keys: MasterKeyStore): void {
       saveKey: new SaveUserAiKey(sealDeps),
       deleteKey: new DeleteUserAiKey(sealDeps),
       checkKey: new CheckUserAiConnection(checkConnection),
-      getKeyInUse: new GetAiKeyInUse(new ResolveUserAiCredential(sealDeps)),
+      getKeyInUse: new GetAiKeyInUse(sealDeps, new SharedKeyScopeSetting(deps.settings, SHARED_KEY_FEATURES)),
     },
   });
 }
@@ -389,13 +390,13 @@ describe("073 lắp ráp ở composition root (nhánh fake, không dựng lại)
     app = createApp(deps);
     const mem = await member();
     expect((await call("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: URL_ })).status).toBe(200);
-    expect(deps.userAiCredentials.resolveForUser(mem.id)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toEqual({ ok: false, reason: "key_not_set" });
     expect((await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" })).status).toBe(200);
-    expect(deps.userAiCredentials.resolveForUser(mem.id)).toMatchObject({ ok: true, credential: { token: APPTOKEN, model: "app-m" }, keySource: "app" });
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toMatchObject({ ok: true, credential: { token: APPTOKEN, model: "app-m" }, keySource: "app" });
     expect((await call("PUT", "", mem.cookie, { token: TOKEN1, model: "m1", authHeader: "x-api-key" })).status).toBe(200);
-    expect(deps.userAiCredentials.resolveForUser(mem.id)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
     expect("resolve" in deps.userAiCredentials).toBe(false); // port không có lối chọn chủ key
     expect((await call("DELETE", "", mem.cookie, {})).status).toBe(200);
-    expect(deps.userAiCredentials.resolveForUser(mem.id)).toMatchObject({ ok: true, keySource: "app" });
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toMatchObject({ ok: true, keySource: "app" });
   });
 });

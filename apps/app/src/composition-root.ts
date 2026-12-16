@@ -108,7 +108,7 @@ import type { ActiveRuleSetReader } from "./tools/worklog-assistant/contexts/wor
 import type { RuleSetVersionReader } from "./tools/worklog-assistant/contexts/worklog/application/rule-set-version-reader.port.ts";
 import type { DraftRuleSet } from "./tools/worklog-assistant/contexts/worklog/domain/worklog-draft.ts";
 import type { DraftAiFailureReason, DraftAssistantAi } from "./tools/worklog-assistant/contexts/worklog/application/draft-assistant-ai.port.ts";
-import type { AiKeySource } from "./contexts/ai-secrets/domain/secret-state.ts";
+import type { AiKeySource, SharedKeyFeatureId } from "./contexts/ai-secrets/domain/secret-state.ts";
 import { GetChat, StartNewChat } from "./tools/worklog-assistant/contexts/worklog/application/chat-thread.ts";
 import { GetDraftDay, SaveDraftDay } from "./tools/worklog-assistant/contexts/worklog/application/save-draft-day.ts";
 import { SendChatMessage } from "./tools/worklog-assistant/contexts/worklog/application/send-chat-message.ts";
@@ -168,6 +168,7 @@ import type { AiCredentialSource, ResolvedAiCredential } from "./contexts/ai-sec
 import type { AiProviderId } from "./contexts/ai-secrets/domain/ai-provider.ts";
 import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gateway-models.port.ts";
 import { AiProviderSetting } from "./contexts/ai-secrets/application/ai-provider-setting.ts";
+import { SharedKeyScopeSetting } from "./contexts/ai-secrets/application/shared-key-scope.ts";
 import { GetAiProvider, SelectAiProvider } from "./contexts/ai-secrets/application/ai-provider.ts";
 import { DeleteAppAiKey, DeleteUserAiKey, GetAiKeyInUse, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
 import { CheckAiConnection, CheckUserAiConnection, type AiConnectionCheck } from "./contexts/ai-secrets/application/check-ai-connection.ts";
@@ -227,7 +228,7 @@ import type { InviteApiDeps } from "./server/identity/invite-api.ts";
 import type { InviteSignupApiDeps } from "./server/identity/invite-signup-api.ts";
 import { GetInvitePreview, SignUpWithInvite } from "./contexts/identity-access/application/sign-up-with-invite.ts";
 import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
-import { GRANTABLE_TOOLS } from "./server/tool-catalog.ts";
+import { GRANTABLE_TOOLS, SHARED_KEY_FEATURES, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
 import type { SessionRepository } from "./contexts/identity-access/application/session-repository.port.ts";
@@ -737,8 +738,8 @@ type UserAiCall =
   | { readonly ok: false; readonly reason: DraftAiFailureReason; readonly keySource?: AiKeySource };
 
 /**
- * Một lần gọi AI có cấu trúc cho tính năng AI của người dùng (công thức 073, dùng chung 095 và 098; 114, ADR-0052: luật key chung):
- * `resolveForUser` → lý do key (không `keySource`), hoặc một lần `provider.call` với credential của key đã chọn (key riêng, hoặc key
+ * Một lần gọi AI có cấu trúc cho tính năng AI của người dùng (công thức 073, dùng chung 095 và 098; 114, ADR-0052: luật key chung;
+ * 115: `feature` = mã tính năng trong danh mục key chung): `resolveForUser` → lý do key (kể cả `shared_key_off`; không `keySource`), hoặc một lần `provider.call` với credential của key đã chọn (key riêng, hoặc key
  * chung của app), hạn `timeoutMs`, signal của request. `AiCallFailure` → lý do (`process_failed`, `credential_unsupported` → `failed`);
  * lỗi khác → `failed`. (114 D-4) Lần gọi bằng key app thất bại `key_rejected` | `access_denied` | `rate_limited` → `failed` (báo admin,
  * không dẫn người dùng tới trang Key AI). Kết quả mang `keySource` khi đã tới provider. Không cache, không retry, không đổi key giữa
@@ -746,12 +747,13 @@ type UserAiCall =
  */
 async function callWithUserAiKey(
   w: { credentials: UserAiCredentialSource; provider: AiProvider },
+  feature: SharedKeyFeatureId,
   userId: number,
   request: UserAiRequest,
   timeoutMs: number,
   signal: AbortSignal | undefined,
 ): Promise<UserAiCall> {
-  const r = w.credentials.resolveForUser(userId);
+  const r = w.credentials.resolveForUser(userId, feature);
   if (!r.ok) return { ok: false, reason: r.reason };
   const { keySource } = r;
   const { token, baseUrl, model, authHeader } = r.credential;
@@ -773,14 +775,15 @@ const SHARED_KEY_CALL_FAILURES: ReadonlySet<DraftAiFailureReason> = new Set<Draf
 /**
  * Adapter `DraftAssistantAi` (095 D-7, công thức 073; 114 luật key chung): `resolveForUser` → lý do key, hoặc một lần `provider.call` với
  * credential của key đã chọn, hạn 60 giây, signal của request (`callWithUserAiKey`). `status` = `ready` khi có key riêng hoặc key chung dùng được.
+ * (115) Mọi lần giải key của Worklog Assistant dùng tính năng `WORKLOG_AI_FEATURE` của danh mục key chung.
  */
 export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): DraftAssistantAi {
   return {
     status: (userId) => {
-      const r = w.credentials.resolveForUser(userId);
+      const r = w.credentials.resolveForUser(userId, WORKLOG_AI_FEATURE);
       return r.ok ? "ready" : r.reason;
     },
-    draft: (userId, request, options) => callWithUserAiKey(w, userId, request, DRAFT_AI_TIMEOUT_MS, options.signal),
+    draft: (userId, request, options) => callWithUserAiKey(w, WORKLOG_AI_FEATURE, userId, request, DRAFT_AI_TIMEOUT_MS, options.signal),
   };
 }
 
@@ -789,7 +792,7 @@ export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; pro
  * `INSTRUCTION_REVIEW_TIMEOUT_MS`. Không kiểm key trước (không có `status`).
  */
 export function instructionReviewAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): InstructionReviewAi {
-  return { review: (userId, request, options) => callWithUserAiKey(w, userId, request, INSTRUCTION_REVIEW_TIMEOUT_MS, options.signal) };
+  return { review: (userId, request, options) => callWithUserAiKey(w, WORKLOG_AI_FEATURE, userId, request, INSTRUCTION_REVIEW_TIMEOUT_MS, options.signal) };
 }
 
 function draftAiReasonOf(error: unknown): DraftAiFailureReason {
@@ -833,7 +836,9 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
 } {
   const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: w.cipher, clock: w.clock, log: w.log };
   const credentials = new ResolveAiCredential(deps);
-  const userCredentials = new ResolveUserAiCredential(deps);
+  // (115) Phạm vi key chung: danh mục do nền tảng khai (`SHARED_KEY_FEATURES`), lưu ở `SettingStore`; một đối tượng cho mọi use case.
+  const sharedScope = new SharedKeyScopeSetting(w.settings, SHARED_KEY_FEATURES);
+  const userCredentials = new ResolveUserAiCredential(deps, sharedScope);
   const provider = new AiProviderSetting(w.settings);
   const checkConnection = new CheckAiConnection({ ...deps, credentials, gateway: w.gateway });
   return {
@@ -852,8 +857,8 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
       saveKey: new SaveUserAiKey(deps),
       deleteKey: new DeleteUserAiKey(deps),
       checkKey: new CheckUserAiConnection(checkConnection),
-      // (114) Key đang dùng: cùng `resolveForUser` mà adapter gọi AI của tool dùng (một nguồn sự thật).
-      getKeyInUse: new GetAiKeyInUse(userCredentials),
+      // (114) Key đang dùng theo key (luật key chung, như `resolveForUser` với tính năng trong phạm vi); (115) + tính năng bị tắt.
+      getKeyInUse: new GetAiKeyInUse(deps, sharedScope),
     },
     credentials,
     userCredentials,

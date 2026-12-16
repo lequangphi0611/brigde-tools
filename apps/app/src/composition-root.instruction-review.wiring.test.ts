@@ -154,3 +154,14 @@ describe("098 nhánh thật: một AnthropicApiProvider riêng { 90 giây, 8192 
     }
   });
 });
+
+describe("115 AC-10 instructionReviewAiOf truyền tính năng worklog; shared_key_off đi qua như lý do key", () => {
+  it("review gọi resolveForUser với \"worklog\"; shared_key_off → { ok: false, reason } không keySource, không gọi provider", async () => {
+    const provider = new FakeAiProvider({ acceptsCredential: true, script: [] });
+    const asked: [number, string][] = [];
+    const off: UserAiCredentialSource = { resolveForUser: (userId, feature) => (asked.push([userId, feature]), { ok: false, reason: "shared_key_off" }) };
+    expect(await instructionReviewAiOf({ credentials: off, provider }).review(8, REQUEST, {})).toEqual({ ok: false, reason: "shared_key_off" });
+    expect(asked).toEqual([[8, "worklog"]]);
+    expect(provider.requests).toHaveLength(0);
+  });
+});
