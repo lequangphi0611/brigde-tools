@@ -8,7 +8,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | tạm dừng (user dừng trước bước spec, 2026-12-16) | |
+| 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | đang làm (resume 2026-12-16, bước 1 spec) | |
 | 2 | 113 description worklog | /feature | chờ | |
 | 3 | 114 key app làm key chung | /feature | chờ | |
 | 4 | 115 phạm vi key chung | /feature | chờ | |
