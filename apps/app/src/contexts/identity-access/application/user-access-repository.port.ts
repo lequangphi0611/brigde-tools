@@ -7,4 +7,12 @@ export interface UserAccessRepository {
   grantsOf(userId: UserId): ToolGrant[];
   /** Thay toàn bộ quyền của tài khoản (xoá rồi ghi); `at` (ISO UTC từ `Clock`) là `granted_at` của mọi hàng. Gọi trong `UnitOfWork.run`. */
   replaceGrants(userId: UserId, grants: readonly ToolGrant[], at: string): void;
+  /**
+   * (118, ADR-0055 QĐ 4) Cộng thêm MỘT project vào quyền tool đã có (không đụng quyền khác): `added` khi ghi hàng mới, `exists` khi đã có,
+   * `no_tool` khi tài khoản không có quyền tool đó (không ghi). Không kiểm vai trò hay project tồn tại. Idempotent. Gọi trong transaction
+   * của bên phát event.
+   */
+  addProjectGrant(userId: UserId, tool: string, projectId: string): AddProjectGrantResult;
 }
+
+export type AddProjectGrantResult = "added" | "exists" | "no_tool";
