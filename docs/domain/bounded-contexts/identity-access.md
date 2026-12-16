@@ -62,6 +62,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - (061) Hàng đợi và Tình trạng của translator là vận hành, chỉ admin: `GET /api/queue`, `GET /api/status`, `GET /api/status/summary` là `adminOnly`; ngoại lệ probe vận hành chỉ còn tác dụng khi không có phiên hợp lệ. Web ẩn mục sidebar và chặn URL bằng **trang chỉ admin**.
 - (031) Thêm `GET /api/unread` (chuông chỉ admin; 103 bỏ, chuông của mọi người có translator) và `GET /api/onboarding` (guard 022 chỉ admin; member không qua guard này) vào route `adminOnly`; `/onboarding`, `/projects/new` là trang chỉ admin. Lọc dữ liệu đọc theo phạm vi project nằm ở read model của translator (`tracking.md`), không ở cổng phân quyền.
 - Không kiểm project được cấp có tồn tại (không đọc bảng của Tracking).
+- (118, draft, ADR-0055 Proposed) **Cấp board cho người thêm:** `GrantProjectToAdder.handle({ userId, tool, projectId })`, gọi từ handler `ProjectAdded` (event của Tracking) lắp ở composition root, trong transaction của `AddProject`: member có quyền tool → thêm **một** hàng `user_project_grant` (đã có → không làm gì); admin, tài khoản không có, member không có quyền tool → không làm gì. Đây là đường ghi quyền **cộng thêm** đầu tiên; `SetUserAccess`/`SetMemberAccess`/link mời vẫn thay toàn bộ (màn Thành viên mở trước khi member thêm board có thể ghi đè bỏ quyền này: "ghi sau thắng"). Context không import `tools/`.
 - (116, ADR-0053) Mức `scoped`: ghi dữ liệu dùng chung **trong phạm vi project được cấp** của tool; `decideRouteAccess` cho admin và member có quyền tool qua (member không tool → `forbidden`; route tool `app` không bao giờ `scoped`). Cổng không kiểm phạm vi: handler bắt buộc kiểm bằng `projectScopeOf` (ngoài phạm vi = trả như "không tồn tại" của route đó: 404, riêng `open-by-url` của member 409 `issue_not_on_board`). Router chỉ nhận `scoped` cho tool trong `SCOPED_TOOLS` (`server/tool-catalog.ts`: tool cấp được `scope: "project"`, hôm nay `translator`), không `GET`, không `adminOnly`/`public`. Route đầu tiên: `POST /api/issues/:id/translate-now` (Dịch ngay của member); (117) thêm `POST /api/issues/open-by-url`, `POST /api/issues/:id/load` (mở issue bằng URL, Tải nội dung của member); translator nhận người gọi + luật key qua tham số `requesterOf` (`currentRequester` ở `server/viewer.ts`: admin → `app`, member → `requester`), không import context này. (116) Tên tài khoản của người yêu cầu job tới read model Hàng đợi của translator qua port `AccountNames` của tool, composition root cài bằng kho tài khoản (`translatorAccountNamesOf`).
 
 ### Use case
@@ -69,7 +70,7 @@ Mục đích: trả lời "ai đang gọi app" (xác thực, 029) và "được 
 - `ReadUserAccess.of(currentUser)` → `UserAccess` (cổng phân quyền, `GET /api/session`).
 
 ### Ports
-- `UserAccessRepository` (SQLite, bảng `user_tool_grant`, `user_project_grant`, migration `0014`): `grantsOf(userId)`, `replaceGrants(userId, grants, at)`.
+- `UserAccessRepository` (SQLite, bảng `user_tool_grant`, `user_project_grant`, migration `0014`): `grantsOf(userId)`, `replaceGrants(userId, grants, at)`; (118, draft) `addProjectGrant(userId, tool, projectId)` → `added` | `exists` | `no_tool`.
 
 ### HTTP
 - Cổng phân quyền: cùng guard với cổng phiên; có phiên → `decideRouteAccess` → `403 { error: "forbidden" }`; gắn quyền vào context để `projectScopeOf(c)` đọc. Thứ tự: `401` → `403` → `415` → handler.
