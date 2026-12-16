@@ -1120,3 +1120,44 @@ describe("118 AC-10 migration 0036 tracked-project-added-by", () => {
     db.close();
   });
 });
+
+describe("120a AC-10 migration 0037 project-activity-seen", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed36() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(36));
+    db.raw
+      .prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq, source, added_by_user_id, added_at) VALUES ('org:fake/2', 'fake', 'org', 2, 2, 'app', 7, 't')")
+      .run();
+    return db;
+  }
+
+  it("tên file 0037-project-activity-seen; bảng rỗng, STRICT, không FK; hàng cũ không đổi", () => {
+    expect(all.find((m) => m.number === 37)?.name).toBe("0037-project-activity-seen");
+    const db = seed36();
+    expect(runMigrations(db, upTo(37))).toEqual([37]);
+    expect(db.schemaVersion()).toBe(37);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM project_activity_seen").get()).toEqual({ n: 0 });
+    const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = 'project_activity_seen'").get() as { sql: string }).sql;
+    expect(sql).toMatch(/\)\s*STRICT$/);
+    expect(db.raw.prepare("PRAGMA table_info(project_activity_seen)").all().map((c) => (c as { name: string }).name)).toEqual(["viewer_id", "seen_up_to"]);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(project_activity_seen)").all()).toEqual([]);
+    expect(db.raw.prepare("SELECT id, added_by_user_id FROM tracked_project").all()).toEqual([{ id: "org:fake/2", added_by_user_id: 7 }]);
+    db.close();
+  });
+
+  it("khoá chính người xem; seen_up_to bắt buộc; reset (clearAllTables) làm rỗng", () => {
+    const db = seed36();
+    runMigrations(db, upTo(37));
+    const ins = db.raw.prepare("INSERT INTO project_activity_seen (viewer_id, seen_up_to) VALUES (?, ?)");
+    ins.run("user:1", "t");
+    expect(() => ins.run("user:1", "t2")).toThrow();
+    expect(() => ins.run("user:2", null)).toThrow();
+    expect(() => ins.run(null, "t")).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM project_activity_seen").get()).toEqual({ n: 0 });
+    db.close();
+  });
+});

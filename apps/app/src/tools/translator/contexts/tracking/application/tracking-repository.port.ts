@@ -41,6 +41,21 @@ export interface TrackingRepository {
   reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy }): void;
   /** Bỏ project khỏi theo dõi: `removedAt = at`. Không xoá gì khác. */
   removeProject(id: string, at: string): void;
+  /**
+   * 120a (D-3): gỡ board: `removedAt = at`, `baselinedAt = null` (thêm lại thì lấy mốc lại); `seq`, `addedBy`, `title`, `source`,
+   * `CloseRule` giữ. Khác `removeProject` (bỏ qua cấu hình, giữ mốc).
+   */
+  markProjectRemoved(id: string, at: string): void;
+  /**
+   * 120a (D-3): xoá hẳn các issue đã cho khỏi Tracking: hàng của issue ở `content`, `issue_card`, `issue_read_mark`,
+   * `issue_assignee_set`, `issue_interest`, `issue_inbox_pin`, mọi `project_issue` (mọi project) rồi `issue` (thứ tự theo FK);
+   * chia lô 500 id. Id không tồn tại thì bỏ qua. Gọi trong `UnitOfWork`.
+   */
+  purgeIssues(issueIds: readonly string[]): void;
+  /** 120a (D-3): xoá một hàng `project_issue`; không có thì không làm gì. Không đụng hàng `issue`. */
+  deleteProjectIssue(projectId: string, issueId: string): void;
+  /** 120a (D-3): xoá mọi lựa chọn project đang xem trỏ tới project (người xem rơi về project mặc định, 048). */
+  deleteViewingProjectsOf(projectId: string): void;
   /** Ghi bản ghi poll của project (013a). */
   recordProjectPoll(projectId: string, record: ProjectPollRecord): void;
   markBaselined(projectId: string, at: string): void;

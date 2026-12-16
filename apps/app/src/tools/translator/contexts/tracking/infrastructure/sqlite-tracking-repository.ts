@@ -214,6 +214,30 @@ export class SqliteTrackingRepository implements TrackingRepository {
     this.db.raw.prepare("UPDATE tracked_project SET removed_at = ? WHERE id = ?").run(at, id);
   }
 
+  markProjectRemoved(id: string, at: string): void {
+    this.db.raw.prepare("UPDATE tracked_project SET removed_at = ?, baselined_at = NULL WHERE id = ?").run(at, id);
+  }
+
+  purgeIssues(issueIds: readonly string[]): void {
+    // Bảng con trước (FK sang `issue`), `issue` cuối cùng.
+    const tables = ["content", "issue_card", "issue_read_mark", "issue_assignee_set", "issue_interest", "issue_inbox_pin", "project_issue", "issue"] as const;
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      for (const table of tables) {
+        const column = table === "issue" ? "id" : "issue_id";
+        this.db.raw.prepare(`DELETE FROM ${table} WHERE ${column} IN (${marks})`).run(...chunk);
+      }
+    }
+  }
+
+  deleteProjectIssue(projectId: string, issueId: string): void {
+    this.db.raw.prepare("DELETE FROM project_issue WHERE project_id = ? AND issue_id = ?").run(projectId, issueId);
+  }
+
+  deleteViewingProjectsOf(projectId: string): void {
+    this.db.raw.prepare("DELETE FROM viewing_project WHERE project_id = ?").run(projectId);
+  }
+
   recordProjectPoll(projectId: string, record: ProjectPollRecord): void {
     this.db.raw
       .prepare("UPDATE tracked_project SET last_poll_finished_at = ?, last_poll_status = ?, last_poll_reason = ? WHERE id = ?")
