@@ -41,7 +41,7 @@
 - 116 GATE 1: chốt câu 1–7, 10, 11 theo mặc định analyst (radio CLI: member bấm vẫn chạy `claude -p` của máy admin, không ẩn nút; key riêng lỗi → job `failed` ngay; poll mở lại job lỗi key thì bỏ người yêu cầu và chạy bằng key app; ADR-0053 mức `scoped`, ADR-0054). Giữ một story (cỡ L), hai lượt implementer. Re-lock trong mục 9: 030:186, 032:219-221.
 - 116 GATE 2: nhận thiết kế; KHÔNG thêm câu "báo admin" trên trang issue khi key chung lỗi lúc chạy (job chỉ hiện "thử lại lúc …"; ADR-0052 QĐ 6 nói người dùng thấy "báo admin" — muốn có cần read model mang nguồn key).
 - 116 câu 8: user duyệt "Cho sửa" (2026-12-16 10:18Z) re-lock 4 dòng e2e 115 (198, 206, 415, 713).
-- 117 GATE 1: chốt câu 1–6, 8–10 theo mặc định analyst (member gộp lỗi mở URL thành `issue_not_on_board` để không dò được issue/repo trên GHES; nội dung member tải dịch bằng key app; re-lock 031:118, 219, 223–224). Câu 7 re-lock 103:218 hỏi user.
+- 117 GATE 1: chốt câu 1–6, 8–10 theo mặc định analyst (member gộp lỗi mở URL thành `issue_not_on_board` để không dò được issue/repo trên GHES; nội dung member tải dịch bằng key app; re-lock 031:118, 219, 223–224). Câu 7: user duyệt "Cho sửa dòng 103" (11:38Z) re-lock 103:218. GATE 2: nhận copy member (không lệnh gh/pnpm, "báo admin"), ẩn ô URL khi danh sách chưa tải xong.
 - 116 đóng: tự chốt luật khi cài (ADR-0054): job lỗi key gộp vào job chờ thì bỏ người yêu cầu; đổi/bỏ người yêu cầu thì xoá nguồn key; Tình trạng không tính lỗi key riêng của member. Hạn chế: khối "Lần gọi model cuối" không tách key app/key riêng; log FAIL lỗi key in `attempt=1` dù DB giữ 0. Cần kiểm tay: LiteLLM ghi chi tiêu đúng virtual key (spec 116 bảng kiểm).
 
 ## Việc user phải làm tay
