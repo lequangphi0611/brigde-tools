@@ -45,6 +45,10 @@ describe("AC-22 chế độ fake: chạy hàng đợi dịch tất định", () 
 
     expect((await post("/translator/failures", { count: 1, reason: "timeout" })).status).toBe(200);
     expect((await post("/translator/failures", { count: 1, reason: "bogus" })).status).toBe(400);
+    // 116 (D-9): `detail` tuỳ chọn trong tập lý do AI; giá trị lạ → 400 (lỗi đã nạp giữ nguyên).
+    expect((await post("/translator/failures", { count: 1, reason: "process_failed", detail: "bogus" })).status).toBe(400);
+    expect((await post("/translator/failures", { count: 1, reason: "timeout", detail: "key_rejected" })).status).toBe(200);
+    expect((await post("/translator/failures", { count: 1, reason: "timeout" })).status).toBe(200);
     const N2 = { ...snap("N", "2026-11-20T11:00:00Z"), comments: [{ nodeId: "c1", author: "u", body: "コメント", createdAt: "2026-11-20T11:00:00Z", updatedAt: "2026-11-20T11:00:00Z" }] };
     await post("/github/issues", [A, N2]);
     await post("/poll");

@@ -273,9 +273,15 @@ export class Harness {
   async runTranslation(): Promise<{ ok: number; retried: number; failed: number; skipped: number; remaining: number }> {
     return (await this.api.post("/__test__/translate")).json();
   }
-  /** Làm `count` lần dịch kế tiếp lỗi với `reason` (timeout, process_failed, bad_output, input_too_large, output_too_large, not_configured). */
-  async failTranslations(count: number, reason: string) {
-    await this.api.post("/__test__/translator/failures", { data: { count, reason } });
+  /**
+   * Làm `count` lần dịch kế tiếp lỗi với `reason` (timeout, process_failed, bad_output, input_too_large, output_too_large, not_configured).
+   * (116, D-9) `detail`: lý do AI giữ ở `TranslationFailure.detail` như khi LiteLLM trả lỗi key (`key_rejected` 401, `access_denied` 403,
+   * `rate_limited` 429; cả `unreachable`, `credential_unsupported`), thường đi với `reason = "process_failed"`. Có `detail` mà route
+   * từ chối (harness chưa có / giá trị lạ) → throw.
+   */
+  async failTranslations(count: number, reason: string, detail?: string) {
+    const res = await this.api.post("/__test__/translator/failures", { data: detail === undefined ? { count, reason } : { count, reason, detail } });
+    if (detail !== undefined) pushOk(res, "POST /__test__/translator/failures (detail)");
   }
   /** Các lần dịch kế tiếp treo tới `releaseTranslations()`. */
   async holdTranslations() {

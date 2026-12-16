@@ -17,6 +17,8 @@ import type { EngineCallLog } from "./recording-engine.ts";
  * `apps/app/src/test-harness/routes.ts` mount chúng ở gốc `/__test__` (028b D-5).
  */
 const FAILURE_REASONS: readonly TranslationFailureReason[] = ["not_configured", "input_too_large", "timeout", "process_failed", "bad_output", "output_too_large"];
+/** 116 (D-9): `detail` nhận được của `/translator/failures`: các lý do AI mà `AiTranslator` giữ ở `detail` (`DETAIL_REASONS`). */
+const FAILURE_DETAILS: readonly string[] = ["key_rejected", "access_denied", "rate_limited", "unreachable", "credential_unsupported"];
 
 const GITHUB_FAILURE_REASONS: readonly GitHubFailureReason[] = [
   "gh_not_found", "not_authenticated", "scope_missing", "project_not_found", "projects_v2_unsupported", "network", "timeout", "process_failed", "bad_output",
@@ -164,9 +166,11 @@ export function translatorHarness(deps: TranslatorHarnessDeps): TranslatorHarnes
   });
   /** Nạp lỗi cho `count` lần dịch kế tiếp. */
   r.post("/translator/failures", async (c) => {
-    const { count, reason } = await c.req.json<{ count: number; reason: TranslationFailureReason }>();
+    const { count, reason, detail } = await c.req.json<{ count: number; reason: TranslationFailureReason; detail?: unknown }>();
     if (!Number.isInteger(count) || count < 0 || !FAILURE_REASONS.includes(reason)) return c.json({ error: "bad_request" }, 400);
-    deps.scriptedTranslator.failNext(count, reason);
+    // 116 (D-9): `detail` tuỳ chọn = lý do AI mà `AiTranslator` giữ khi gộp lỗi gateway vào `TranslationFailure`.
+    if (detail !== undefined && !FAILURE_DETAILS.includes(detail as string)) return c.json({ error: "bad_request" }, 400);
+    deps.scriptedTranslator.failNext(count, reason, detail as string | undefined);
     return c.json({ ok: true });
   });
   /** Bản dịch cố định theo text nguồn (010): body `{ outputs: Record<string, string> }`, thay toàn bộ bản đã nạp; sai dạng → 400; `/reset` xoá. */

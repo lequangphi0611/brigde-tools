@@ -147,7 +147,7 @@ Scenario: AC-3 Radio API, member không key riêng: dùng key chung; admin tắt
   Given API sẵn, mem1 chưa có key riêng, I_Y cần dịch
   When mem1 bấm Dịch ngay và hàng đợi chạy
   Then translatorEngineCalls() cuối có model "app-m"; Hàng đợi (lúc đang chạy) ghi nguồn key "app" với luật "requester" (key chung)
-  Given I_Y lại có nội dung cần dịch, admin PUT shared-key-scope { feature: "member-translate", shared: false }
+  Given I_V (P2) cần dịch, admin PUT shared-key-scope { feature: "member-translate", shared: false }
   When mem1 bấm Dịch ngay
   Then POST trả 409 { error: "ai_unavailable", reason: "shared_key_off" }; translate-now-ai-notice data-reason="shared_key_off" có link "Mở trang Key AI" tới /account/ai-key
   And không job nào được tạo (khối vẫn "Chưa dịch"), engine không được gọi
@@ -155,7 +155,7 @@ Scenario: AC-3 Radio API, member không key riêng: dùng key chung; admin tắt
 
 Scenario: AC-4 Kiểm key lúc bấm (radio API) theo luật key chung
   Given API sẵn trừ điều kiện từng bước, I_Y cần dịch
-  When key app chưa lưu và mem1 không có key riêng, mem1 bấm
+  When key app không dùng được (khoá chủ mất, admin chỉ lưu lại base URL) và mem1 không có key riêng, mem1 bấm
   Then 409 { error: "ai_unavailable", reason: "key_not_set" } và Notice có link tới /account/ai-key
   When key riêng của mem1 "Cần nhập lại" (khoá chủ mất, admin lưu lại base URL + key app), mem1 bấm
   Then 409 reason "key_needs_reentry"
@@ -386,3 +386,4 @@ Canvas: https://claude.ai/artifact/SLgSUHqHHZCjojBz3NYums (artboard Main, IssueS
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 20 AC (14 e2e, 5 unit/integration, 1 bảng kiểm tay), Cần UI có; ADR-0053, ADR-0054 (Proposed); draft UL, `translation.md`, `identity-access.md`, `ai-secrets.md`, context map. Cỡ ước L (vượt M): đề xuất một story hai lượt implementer hoặc tách phần lỗi key (Câu 9, cần user nếu tách). Re-lock: 030 dòng 186, 032 dòng 219–221 (trong mục 9); **115 dòng 198, 206, 415, 713 ngoài mục 9 → cần user (Câu 8)**; 031 AC-10, AC-14 không re-lock |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ) các câu 1–7, 10, 11 theo mặc định analyst (người bấm gần nhất ở mức job; luật key cố định lúc bấm; radio CLI member vẫn chạy CLI; kiểm key lúc bấm; key riêng lỗi → failed ngay, key app lỗi → chờ; poll mở lại bỏ người yêu cầu; cột trên job + log; Dịch lại ở Hàng đợi → người yêu cầu là admin; không tra lại quyền lúc chạy). Câu 9: giữ một story 116, hai lượt implementer (không đổi số). Câu 8 (re-lock 4 dòng e2e 115 ngoài mục 9 epic): **chờ user**. Spec approved. |
 | 2 Design + GATE 2 | 2026-12-16 | designer: canvas https://claude.ai/artifact/SLgSUHqHHZCjojBz3NYums. Orchestrator tự duyệt (uỷ quyền): nhận nhãn "key bị từ chối" (khớp AC-10), testid link riêng, ai-notice `role=alert`, ẩn key-problem khi ai-notice hiện, nhãn `member-translate` chữ "Dịch ngay của thành viên", `data-key-rule`/`data-key-source` = `none`. Không thêm câu "báo admin" cho người dùng khi key của app lỗi (cần read model mang nguồn key, ngoài AC; ghi để user xem cuối chiến dịch). Implementer kiểm `engineNote` với 3 mã mới. |
+| 3 Khoá hành vi + GATE 3 | 2026-12-16 | e2e-writer: `e2e/specs/116-member-translate.spec.ts` 15 test (AC-1..AC-14); harness `failTranslations(count, reason, detail?)` + route `/__test__/translator/failures` nhận `detail`. Re-lock trong mục 9 (uỷ quyền): 030 dòng 186 (bỏ translate-now khỏi mảng 403), 032 dòng 220–221 (200 `{queued:0}`). Sửa chữ spec AC-3 (dùng I_V), AC-4 (key app không dùng được). Re-lock 115 dòng 198/206/415/713 **chờ user** (bản sửa sẵn để ngoài lock; e2e 115 sẽ đỏ trên CI tới khi user duyệt). Orchestrator `pnpm e2e:lock` (68 file). Implementer: bộ chọn engine fake phải dựng `RecordingEngine` theo credential của job; sửa câu `engine-calls` ở testing-harness.md. |
