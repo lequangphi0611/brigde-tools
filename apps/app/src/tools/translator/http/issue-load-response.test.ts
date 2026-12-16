@@ -47,18 +47,29 @@ describe("117 AC-11 loadIssueResponse (bảng D-3)", () => {
   });
 });
 
-describe("117 AC-11, 118 AC-12 helper scopedRoute", () => {
+describe("117 AC-11, 118 AC-12, 120a, 120b helper scopedRoute", () => {
   const source = readFileSync(new URL("./translator-api.ts", import.meta.url), "utf8");
   it("mức scoped chỉ khai một chỗ (trong scopedRoute); handler scoped không gọi projectScopeOf trực tiếp", () => {
     expect(source.match(/access: "scoped"/g)).toHaveLength(1);
     expect(source).toMatch(/const scopedRoute = [^\n]*\n?[^\n]*access: "scoped"/);
-    const scoped = ["/api/issues/:id/translate-now", "/api/issues/open-by-url", "/api/issues/:id/load", "/api/projects/inspect", "/api/projects"];
-    const calls = [...source.matchAll(/scopedRoute\("(\w+)", "([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`);
-    expect(calls).toEqual(scoped.map((p) => `POST ${p}`));
-    for (const path of scoped) {
-      const start = source.indexOf(`scopedRoute("POST", "${path}"`);
-      const end = source.indexOf("\n  });", start);
-      expect(source.slice(start, end), path).not.toContain("projectScopeOf(");
+    const scoped = [
+      "POST /api/issues/:id/translate-now",
+      "POST /api/issues/open-by-url",
+      "POST /api/issues/:id/load",
+      "POST /api/projects/inspect",
+      "POST /api/projects",
+      "DELETE /api/projects/:seq",
+      "POST /api/projects/:seq/close-rule/inspect",
+      "PUT /api/projects/:seq/close-rule",
+    ];
+    // Lời gọi viết một dòng hoặc xuống dòng sau `scopedRoute(`.
+    const calls = [...source.matchAll(/scopedRoute\(\s*"(\w+)",\s*"([^"]+)"/g)];
+    expect(calls.map((m) => `${m[1]} ${m[2]}`)).toEqual(scoped);
+    for (const m of calls) {
+      // Handler kết thúc ở `});` (một dòng) hoặc `);` (lời gọi xuống dòng) đầu tiên ở mức thụt hai khoảng.
+      const ends = ["\n  });", "\n  );"].map((e) => source.indexOf(e, m.index)).filter((i) => i !== -1);
+      const end = Math.min(...ends);
+      expect(source.slice(m.index, end), `${m[1]} ${m[2]}`).not.toContain("projectScopeOf(");
     }
   });
 });

@@ -1132,6 +1132,61 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       await vi.waitFor(() => expect(a.exits).toEqual([0]));
     });
 
+    it("120b AC-11, AC-12 nhánh thật: deps.changeCloseRule/inspectCloseRule đọc người xem từ Identity, in dòng CLOSE_RULE, wake() đúng một lần khi changed", async () => {
+      const a = bootNoProject({}, board);
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[poll\] IDLE no_project/);
+      const T = "2026-12-01T00:00:00.000Z";
+      const accounts = new SqliteUserAccountRepository(a.deps.storage);
+      const access = new SqliteUserAccessRepository(a.deps.storage);
+      const admin = accounts.add({ username: "boss", usernameKey: "boss", role: "admin", passwordHash: "h", createdAt: T }).id;
+      const m7 = accounts.add({ username: "m7", usernameKey: "m7", role: "member", passwordHash: "h", createdAt: T }).id;
+      const m8 = accounts.add({ username: "m8", usernameKey: "m8", role: "member", passwordHash: "h", createdAt: T }).id;
+      access.replaceGrants(m7, [{ tool: "translator", projects: [] }], T);
+      access.replaceGrants(m8, [{ tool: "translator", projects: [] }], T);
+      expect(a.deps.memberProjectOwners.set(["fake"])).toMatchObject({ ok: true });
+      expect(a.deps.addProject({ url: URL_P2, statusField: "Status", closedStatuses: ["Done"] }, { userId: m7, scope: { kind: "only", projectIds: new Set<string>() } })).toMatchObject({ kind: "added", seq: 1 });
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 /);
+      const wake = vi.spyOn(a.deps.scheduler as unknown as { wake(): void }, "wake");
+      const m7Scope = { userId: m7, scope: { kind: "only", projectIds: new Set(["org:fake/2"]) } } as const;
+      const closeRuleLines = () => a.lines.filter((l) => l.startsWith("[projects] CLOSE_RULE"));
+
+      expect(await a.deps.inspectCloseRule(1, m7Scope)).toMatchObject({ kind: "ok", seq: 1, rule: { statusField: "Status", closedStatuses: ["Done"] } });
+      expect(a.deps.changeCloseRule(1, { statusField: "Status", closedStatuses: ["Done"] }, m7Scope)).toMatchObject({ kind: "changed", changed: false });
+      expect(wake).not.toHaveBeenCalled();
+      expect(a.deps.changeCloseRule(1, { statusField: null, closedStatuses: ["Done"] }, m7Scope)).toEqual({ kind: "invalid", reason: "closed_without_field" });
+      expect(a.deps.changeCloseRule(9, { statusField: null, closedStatuses: [] }, m7Scope)).toEqual({ kind: "project_not_found" });
+      expect(wake).not.toHaveBeenCalled();
+      expect(a.deps.changeCloseRule(1, { statusField: "Status", closedStatuses: ["Done", "Verified"] }, m7Scope)).toMatchObject({ kind: "changed", changed: true });
+      expect(wake).toHaveBeenCalledTimes(1);
+
+      // Người xem đọc từ Identity: m8 được cấp board → người thêm bị từ chối; admin vẫn sửa được.
+      access.replaceGrants(m8, [{ tool: "translator", projects: ["org:fake/2"] }], T);
+      expect(await a.deps.inspectCloseRule(1, m7Scope)).toEqual({ kind: "denied", reason: "shared_with_others", seq: 1 });
+      expect(a.deps.changeCloseRule(1, { statusField: null, closedStatuses: [] }, m7Scope)).toEqual({ kind: "denied", reason: "shared_with_others", seq: 1 });
+      expect(wake).toHaveBeenCalledTimes(1);
+      expect(a.deps.changeCloseRule(1, { statusField: null, closedStatuses: [] }, { userId: admin, scope: ALL })).toMatchObject({ kind: "changed", changed: true });
+      expect(wake).toHaveBeenCalledTimes(2);
+
+      expect(closeRuleLines()).toEqual([
+        `[projects] CLOSE_RULE INSPECT OK project=1 by=${m7}`,
+        `[projects] CLOSE_RULE project=1 by=${m7} field=set closed=1 changed=false`,
+        `[projects] CLOSE_RULE INVALID reason=closed_without_field by=${m7}`,
+        `[projects] CLOSE_RULE NOT_FOUND by=${m7}`,
+        `[projects] CLOSE_RULE project=1 by=${m7} field=set closed=2 changed=true`,
+        `[projects] CLOSE_RULE INSPECT DENIED reason=shared_with_others project=1 by=${m7}`,
+        `[projects] CLOSE_RULE DENIED reason=shared_with_others project=1 by=${m7}`,
+        `[projects] CLOSE_RULE project=1 by=${admin} field=none closed=0 changed=true`,
+      ]);
+      // Lỗi GitHub có mã → FAIL reason=<mã>; lỗi lạ → FAIL reason=internal và ném tiếp.
+      vi.spyOn(a.deps.github, "describeProject").mockRejectedValueOnce(new Error("boom"));
+      await expect(a.deps.inspectCloseRule(1, { userId: admin, scope: ALL })).rejects.toThrow("boom");
+      expect(a.lines).toContain(`[projects] CLOSE_RULE INSPECT FAIL reason=internal by=${admin}`);
+      expect(closeRuleLines().join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example|Status|Done|Verified/);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
     it("inspectProject lỗi GitHub in INSPECT FAIL reason=<mã>; lỗi lạ in reason=internal và ném tiếp", async () => {
       const a = bootNoProject({}, board);
       const missing = await a.deps.inspectProject("https://ghes.example.test/orgs/fake/projects/9", ALL);

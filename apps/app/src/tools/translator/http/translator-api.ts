@@ -25,6 +25,9 @@ import type { SelectViewingProjectResult } from "../contexts/tracking/applicatio
 import type { PreviewProjectRemovalResult, RemoveProjectResult } from "../contexts/tracking/application/remove-project.ts";
 import type { AdvanceProjectActivitySeenResult } from "../contexts/tracking/application/advance-project-activity-seen.ts";
 import type { ProjectRemover } from "../contexts/tracking/domain/project-removal.ts";
+import type { ChangeCloseRuleInput, ChangeCloseRuleResult } from "../contexts/tracking/application/change-close-rule.ts";
+import type { InspectCloseRuleResult } from "../contexts/tracking/application/inspect-close-rule.ts";
+import type { CloseRuleEditor } from "../contexts/tracking/domain/close-rule-edit.ts";
 import type { TranslateNowOptions, TranslateNowResult } from "../contexts/translation/application/translate-now.ts";
 import type { TranslationRequester } from "../contexts/translation/domain/translation-job.ts";
 import type { CancelIssueTranslationResult } from "../contexts/translation/application/cancel-issue-translation.ts";
@@ -122,6 +125,17 @@ export interface TranslatorApiDeps {
   removeProject: (seq: number, remover: ProjectRemover) => RemoveProjectResult;
   /** (120a, D-3) Xem trước gỡ board: cùng quyết định và kế hoạch dọn, chỉ đọc, không log. */
   previewProjectRemoval: (seq: number, viewer: ProjectRemover) => PreviewProjectRemovalResult;
+  /**
+   * (120b, D-2) Kiểm quy tắc đóng cho hộp sửa: `InspectCloseRule` (quyết định quyền sửa trước, từ chối thì không gọi GitHub; rồi
+   * `describeProject`). Không ghi DB; nhánh thật in một dòng `[projects] CLOSE_RULE INSPECT …`.
+   */
+  inspectCloseRule: (seq: number, viewer: CloseRuleEditor) => Promise<InspectCloseRuleResult>;
+  /**
+   * (120b, D-3/D-4) Sửa quy tắc đóng: `ChangeCloseRule` (một `UnitOfWork`, không gọi GitHub, không event). Nhánh thật in một dòng
+   * `[projects] CLOSE_RULE …` và, khi `changed`, đánh thức poller sau commit (quy tắc áp ở vòng quét kế tiếp). Fake không có
+   * scheduler: e2e gọi `harness.runPoll()`.
+   */
+  changeCloseRule: (seq: number, input: ChangeCloseRuleInput, editor: CloseRuleEditor) => ChangeCloseRuleResult;
   /** (120a, D-7) Lưu mốc đã xem màn project của người xem (chỉ tiến; `upTo` sau giờ hiện tại → `in_future`). */
   advanceProjectsSeen: (viewer: ViewerId, upTo: string) => AdvanceProjectActivitySeenResult;
   /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
@@ -182,6 +196,18 @@ const projectSeqOf = (c: Context): number | null => {
   const raw = c.req.param("seq") ?? "";
   return PROJECT_SEQ.test(raw) ? Number(raw) : null;
 };
+/**
+ * (120b, D-5) `PUT /api/projects/:seq/close-rule`: thân strict; trần số mục và độ dài như `POST /api/projects`. `statusField = null`
+ * là "không dùng field".
+ */
+const closeRuleBody = z
+  .object({
+    statusField: z.string().min(1).max(100).nullable(),
+    closedStatuses: z.array(z.string().min(1).max(100)).max(50),
+  })
+  .strict();
+/** (120b) Trần thân của `POST /api/projects/:seq/close-rule/inspect` (thân chỉ rỗng hoặc `{}`), như `BODY_OPTIONAL_MAX_BYTES`. */
+export const CLOSE_RULE_INSPECT_MAX_BODY_BYTES = 1024;
 /** Thân của `DELETE` `bodyOptional` (120a): chỉ rỗng hoặc `{}`. */
 const emptyBody = z.object({}).strict();
 const emptyOrNoBody = async (c: Context): Promise<boolean> => {
@@ -198,7 +224,7 @@ const emptyOrNoBody = async (c: Context): Promise<boolean> => {
 /** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
 const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
 
-/** Đăng ký 35 route `/api/*` của translator (120a: `GET /api/projects/manage`, `PUT /api/projects/manage/seen`, `GET /api/projects/:seq/removal`, `DELETE /api/projects/:seq`; 118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/** Đăng ký 37 route `/api/*` của translator (120b: `POST /api/projects/:seq/close-rule/inspect`, `PUT /api/projects/:seq/close-rule`; 120a: `GET /api/projects/manage`, `PUT /api/projects/manage/seen`, `GET /api/projects/:seq/removal`, `DELETE /api/projects/:seq`; 118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 /**
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
@@ -483,6 +509,49 @@ export function registerTranslatorApi(
     },
     { bodyOptional: true },
   );
+  // (120b, D-5, ADR-0053) Kiểm quy tắc đóng cho hộp sửa: `POST` dù không ghi DB (chạy `gh` theo yêu cầu, như `POST /api/projects/inspect`;
+  // `scoped` không nhận `GET`). Thân chỉ rỗng hoặc `{}` (vẫn bắt `Content-Type: application/json`: `bodyOptional` chỉ đi với PUT/DELETE,
+  // ADR-0044). Ngoài phạm vi → 404 như không tồn tại; từ chối → 409 với mã lý do, không gọi GitHub; lỗi GitHub (kể cả GitHub không
+  // thấy board) → 502.
+  scopedRoute(
+    "POST",
+    "/api/projects/:seq/close-rule/inspect",
+    async (c, scope) => {
+      if (!(await emptyOrNoBody(c))) return c.json({ error: "invalid_input" }, 400);
+      const seq = projectSeqOf(c);
+      if (seq === null) return c.json({ error: "project_not_found" }, 404);
+      const result = await deps.inspectCloseRule(seq, { userId: requesterOf(c).userId, scope });
+      switch (result.kind) {
+        case "project_not_found":
+          return c.json({ error: "project_not_found" }, 404);
+        case "denied":
+          return c.json({ error: result.reason }, 409);
+        case "github_failed":
+          return c.json({ error: "github_failed", reason: result.reason }, 502);
+        case "ok":
+          return c.json({ seq: result.seq, title: result.title, rule: result.rule, fields: result.fields, suggestion: result.suggestion });
+      }
+    },
+    { maxBodyBytes: CLOSE_RULE_INSPECT_MAX_BODY_BYTES },
+  );
+  // (120b, D-5, ADR-0053) Sửa quy tắc đóng: ngoài phạm vi → 404; từ chối → 409; lưu không đổi gì vẫn 200 (`changed: false`).
+  scopedRoute("PUT", "/api/projects/:seq/close-rule", async (c, scope) => {
+    const body = closeRuleBody.safeParse(await jsonBodyOf(c));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const seq = projectSeqOf(c);
+    if (seq === null) return c.json({ error: "project_not_found" }, 404);
+    const result = deps.changeCloseRule(seq, body.data, { userId: requesterOf(c).userId, scope });
+    switch (result.kind) {
+      case "invalid":
+        return c.json({ error: result.reason }, 400);
+      case "project_not_found":
+        return c.json({ error: "project_not_found" }, 404);
+      case "denied":
+        return c.json({ error: result.reason }, 409);
+      case "changed":
+        return c.json({ seq: result.seq, rule: result.rule, changed: result.changed });
+    }
+  });
   // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
   api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));
   api.route("PUT", "/api/viewing-project", { tool: "translator", access: "self" }, async (c) => {

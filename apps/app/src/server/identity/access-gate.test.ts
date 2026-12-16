@@ -818,3 +818,143 @@ describe("120a AC-14 HTTP: màn project, mốc đã xem, xem trước gỡ, gỡ
     expect(config.project.addedByMe).toBe(false);
   });
 });
+
+describe("120b AC-7 HTTP: kiểm và sửa quy tắc đóng (scoped)", () => {
+  const send = (method: string, p: string, c: string | undefined, body?: unknown, opts: { json?: boolean; env?: object } = {}) =>
+    app.request(
+      p,
+      { method, headers: { ...(opts.json !== false && body !== undefined ? JSON_HEADERS : {}), ...(c ? { cookie: c } : {}) }, ...(body !== undefined ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {}) },
+      opts.env ?? LOOPBACK,
+    );
+  const inspect = (seq: string | number, c: string | undefined, body: unknown = {}) => send("POST", `/api/projects/${seq}/close-rule/inspect`, c, body);
+  const put = (seq: string | number, c: string | undefined, body: unknown) => send("PUT", `/api/projects/${seq}/close-rule`, c, body);
+  const tracking = () => new SqliteTrackingRepository(deps.storage);
+  const P2 = "org:fake/2";
+  const T1 = "2026-11-30T02:15:00.000Z";
+  const RULE_DONE = { statusField: "Status", closedStatuses: ["Done"] };
+
+  beforeEach(() => {
+    deps.harness!.github.seedBoard({ owner: "fake", ownerType: "org", number: 2 }, { title: "Bảng thứ hai", issues: [], statusOptions: ["Todo", "Doing", "Done", "Verified"] });
+    // P2: board thêm trong app bởi MT với quy tắc Status/Done, MT được cấp (như 118).
+    tracking().insertProject({ id: P2, owner: "fake", ownerType: "org", number: 2, statusField: "Status", closedStatuses: ["Done"], source: "app", addedBy: { userId: ids.MT, at: T1 } });
+    setAccess.set(ids.MT, [{ tool: "translator", projects: ["org:fake/1", P2] }]);
+  });
+
+  it("inspect 200: quy tắc đang lưu, field của board, gợi ý; thân rỗng hoặc {}", async () => {
+    const expected = {
+      seq: 2,
+      title: "Bảng thứ hai",
+      rule: RULE_DONE,
+      fields: [{ name: "Status", options: ["Todo", "Doing", "Done", "Verified"] }],
+      suggestion: RULE_DONE,
+    };
+    for (const body of [{}, ""]) {
+      const res = await inspect(2, cookies.A, body);
+      expect([res.status, await res.json()]).toEqual([200, expected]);
+    }
+    const mine = await inspect(2, cookies.MT);
+    expect([mine.status, await mine.json()]).toEqual([200, expected]);
+    tracking().setCloseRule(P2, { statusField: "Status", closedStatuses: [] });
+    expect(await (await inspect(2, cookies.A)).json()).toMatchObject({ rule: { statusField: null, closedStatuses: [] } });
+    const bad = await inspect(2, cookies.A, { seq: 2 });
+    expect([bad.status, await bad.json()]).toEqual([400, { error: "invalid_input" }]);
+  });
+
+  it("inspect: 409 theo lý do, 404 ngoài phạm vi/không có/seq sai, 502 khi GitHub lỗi hoặc không thấy board", async () => {
+    setAccess.set(ids.MN, [{ tool: "translator", projects: [P2] }]);
+    const cases: Array<[string | number, string, number, unknown]> = [
+      [1, cookies.A, 409, { error: "config_project" }],
+      [2, cookies.MT, 409, { error: "shared_with_others" }],
+      [2, cookies.MN, 409, { error: "not_adder" }],
+      [1, cookies.MN, 404, { error: "project_not_found" }],
+      [99, cookies.A, 404, { error: "project_not_found" }],
+      [0, cookies.A, 404, { error: "project_not_found" }],
+      ["abc", cookies.A, 404, { error: "project_not_found" }],
+    ];
+    for (const [seq, c, status, body] of cases) {
+      const res = await inspect(seq, c);
+      expect([seq, res.status, await res.json()]).toEqual([seq, status, body]);
+    }
+    deps.harness!.github.failNext(1, "network");
+    const failed = await inspect(2, cookies.A);
+    expect([failed.status, await failed.json()]).toEqual([502, { error: "github_failed", reason: "network" }]);
+    tracking().insertProject({ id: "org:fake/3", owner: "fake", ownerType: "org", number: 3, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    const missing = await inspect(3, cookies.A);
+    expect([missing.status, await missing.json()]).toEqual([502, { error: "github_failed", reason: "project_not_found" }]);
+  });
+
+  it("PUT 200 ghi quy tắc (changed true), cùng quy tắc → changed false; không dùng field → statusField null", async () => {
+    const changed = await put(2, cookies.A, { statusField: "Status", closedStatuses: ["Done", "Verified"] });
+    expect([changed.status, await changed.json()]).toEqual([200, { seq: 2, rule: { statusField: "Status", closedStatuses: ["Done", "Verified"] }, changed: true }]);
+    expect(tracking().getProject(P2)).toMatchObject({ statusField: "Status", closedStatuses: ["Done", "Verified"] });
+    const same = await put(2, cookies.MT, { statusField: "Status", closedStatuses: ["Done", "Verified"] });
+    expect([same.status, await same.json()]).toEqual([200, { seq: 2, rule: { statusField: "Status", closedStatuses: ["Done", "Verified"] }, changed: false }]);
+    const none = await put(2, cookies.MT, { statusField: null, closedStatuses: [] });
+    expect([none.status, await none.json()]).toEqual([200, { seq: 2, rule: { statusField: null, closedStatuses: [] }, changed: true }]);
+    expect(tracking().getProject(P2)).toMatchObject({ statusField: "Status", closedStatuses: [] });
+  });
+
+  it("PUT: thân thiếu trường, trường thừa, statusField \"\", option \"\", không JSON → 400 invalid_input; null + cột → closed_without_field; không ghi", async () => {
+    for (const body of [
+      {},
+      { statusField: "Status" },
+      { closedStatuses: ["Done"] },
+      { ...RULE_DONE, extra: 1 },
+      { statusField: "", closedStatuses: [] },
+      { statusField: "Status", closedStatuses: [""] },
+      { statusField: "Status", closedStatuses: "Done" },
+      "not json",
+    ]) {
+      const res = await put(2, cookies.A, body);
+      expect([JSON.stringify(body), res.status, await res.json()]).toEqual([JSON.stringify(body), 400, { error: "invalid_input" }]);
+    }
+    const noField = await put(2, cookies.A, { statusField: null, closedStatuses: ["Done"] });
+    expect([noField.status, await noField.json()]).toEqual([400, { error: "closed_without_field" }]);
+    expect(tracking().getProject(P2)).toMatchObject(RULE_DONE);
+  });
+
+  it("PUT: 409 theo lý do, 404 ngoài phạm vi/không có/seq sai; admin sửa được bất kể người xem", async () => {
+    setAccess.set(ids.MN, [{ tool: "translator", projects: [P2] }]);
+    const cases: Array<[string | number, string, number, unknown]> = [
+      [1, cookies.A, 409, { error: "config_project" }],
+      [2, cookies.MT, 409, { error: "shared_with_others" }],
+      [2, cookies.MN, 409, { error: "not_adder" }],
+      [1, cookies.MN, 404, { error: "project_not_found" }],
+      [99, cookies.MT, 404, { error: "project_not_found" }],
+      [0, cookies.A, 404, { error: "project_not_found" }],
+      ["abc", cookies.A, 404, { error: "project_not_found" }],
+    ];
+    const rule = { statusField: "Status", closedStatuses: ["Verified"] };
+    for (const [seq, c, status, body] of cases) {
+      const res = await put(seq, c, rule);
+      expect([seq, res.status, await res.json()]).toEqual([seq, status, body]);
+    }
+    expect(tracking().getProject(P2)).toMatchObject(RULE_DONE);
+    const admin = await put(2, cookies.A, rule);
+    expect([admin.status, await admin.json()]).toEqual([200, { seq: 2, rule, changed: true }]);
+  });
+
+  it("member không có translator → 403 ở cả hai route; không phiên 401; thiếu JSON → 415", async () => {
+    for (const res of [await inspect(2, cookies.MN), await put(2, cookies.MN, RULE_DONE)]) {
+      expect([res.status, await res.json()]).toEqual([403, { error: "forbidden" }]);
+    }
+    expect((await send("PUT", "/api/projects/2/close-rule", undefined, RULE_DONE, { env: LAN })).status).toBe(401);
+    expect((await send("PUT", "/api/projects/2/close-rule", cookies.A, RULE_DONE, { json: false })).status).toBe(415);
+  });
+
+  it("tín hiệu đẩy: PUT 2xx (kể cả changed false) phát chủ đề translator; 4xx không phát", async () => {
+    const topics: string[][] = [];
+    const original = deps.pushHub.signal.bind(deps.pushHub);
+    deps.pushHub.signal = (t, target) => {
+      topics.push([...t]);
+      original(t, target);
+    };
+    await put(1, cookies.A, RULE_DONE);
+    await put(99, cookies.A, RULE_DONE);
+    await put(2, cookies.A, { statusField: null, closedStatuses: ["Done"] });
+    expect(topics).toEqual([]);
+    await put(2, cookies.A, RULE_DONE);
+    expect(topics).toHaveLength(1);
+    expect(topics[0]).toEqual(expect.arrayContaining(["translator.projects", "translator.issues", "translator.queue"]));
+  });
+});

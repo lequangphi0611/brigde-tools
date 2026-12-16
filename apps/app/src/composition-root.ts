@@ -153,7 +153,9 @@ import { InspectProject, type InspectProjectResult } from "./tools/translator/co
 import { SettingMemberProjectOwners } from "./tools/translator/contexts/tracking/infrastructure/setting-member-project-owners.ts";
 import type { MemberProjectOwners } from "./tools/translator/contexts/tracking/application/member-project-owners.port.ts";
 import { SetMemberProjectOwners } from "./tools/translator/contexts/tracking/application/set-member-project-owners.ts";
-import { formatAddLine, formatInspectLine, formatRemoveLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
+import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatRemoveLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
+import { ChangeCloseRule } from "./tools/translator/contexts/tracking/application/change-close-rule.ts";
+import { InspectCloseRule } from "./tools/translator/contexts/tracking/application/inspect-close-rule.ts";
 import { PreviewProjectRemoval, RemoveProject } from "./tools/translator/contexts/tracking/application/remove-project.ts";
 import { AdvanceProjectActivitySeen } from "./tools/translator/contexts/tracking/application/advance-project-activity-seen.ts";
 import type { ProjectAudience } from "./tools/translator/contexts/tracking/application/project-audience.port.ts";
@@ -618,6 +620,48 @@ function wireProjectRemoval(w: {
     },
     previewProjectRemoval: (seq, viewer) => preview.run(seq, viewer),
     advanceProjectsSeen: (viewer, upTo) => advance.run(viewer, upTo),
+  };
+}
+
+/**
+ * (120b) Kiểm và sửa quy tắc đóng: lắp chung hai nhánh (dòng log + đánh thức poll ở đây, để không nhánh nào quên dòng lắp). Người xem
+ * đọc qua cùng adapter `ProjectAudience` của gỡ board (120a). `wake` chạy sau commit, chỉ khi quy tắc thật sự đổi (nhánh thật:
+ * `scheduler.wake()`; fake không có scheduler, e2e gọi `harness.runPoll()`). Nhánh fake truyền log và wake rỗng.
+ */
+function wireCloseRule(w: {
+  tracking: TrackingRepository;
+  github: GitHubGateway;
+  unitOfWork: UnitOfWork;
+  audience: ProjectAudience;
+  log: (line: string) => void;
+  wake: () => void;
+}): Pick<TranslatorApiDeps, "inspectCloseRule" | "changeCloseRule"> {
+  const inspect = new InspectCloseRule({ repository: w.tracking, github: w.github, audience: w.audience });
+  const change = new ChangeCloseRule({ repository: w.tracking, audience: w.audience, unitOfWork: w.unitOfWork });
+  return {
+    inspectCloseRule: async (seq, viewer) => {
+      let result: Awaited<ReturnType<TranslatorApiDeps["inspectCloseRule"]>>;
+      try {
+        result = await inspect.run(seq, viewer);
+      } catch (e) {
+        w.log(`[projects] CLOSE_RULE INSPECT FAIL reason=internal by=${viewer.userId}`);
+        throw e;
+      }
+      w.log(formatCloseRuleInspectLine(result, viewer.userId));
+      return result;
+    },
+    changeCloseRule: (seq, input, editor) => {
+      let result: ReturnType<TranslatorApiDeps["changeCloseRule"]>;
+      try {
+        result = change.run(seq, input, editor); // đã commit
+      } catch (e) {
+        w.log(`[projects] CLOSE_RULE FAIL reason=internal by=${editor.userId}`);
+        throw e;
+      }
+      w.log(formatCloseRuleLine(result, editor.userId));
+      if (result.kind === "changed" && result.changed) w.wake();
+      return result;
+    },
   };
 }
 
@@ -1359,6 +1403,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     identityHarnessDeps.ensureDefault();
     wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
     const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log: () => {} });
+    const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log: () => {}, wake: () => {} });
     const push = buildPush(pushHub, wiredIdentity.api);
     // 092 (D-3, D-11): tự đếm ngày thiếu theo công tắc harness (mặc định tắt, để số lần đọc Jira của 090/091 không đổi).
     // 095 (D-10): AI soạn nháp là `FakeAiProvider` theo kịch bản harness, qua cùng adapter key cá nhân với nhánh thật.
@@ -1407,6 +1452,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       removeProject: projectRemoval.removeProject,
       previewProjectRemoval: projectRemoval.previewProjectRemoval,
       advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
+      inspectCloseRule: closeRule.inspectCloseRule,
+      changeCloseRule: closeRule.changeCloseRule,
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
@@ -1523,6 +1570,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost, owners: memberProjectOwners, publisher: bus, clock });
   wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
   const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log });
+  // 120b (D-4): quy tắc đóng mới áp ở vòng quét kế tiếp; đánh thức poller ngay khi quy tắc thật sự đổi (như thêm board).
+  const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log, wake: () => scheduler.wake() });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   const push = buildPush(pushHub, wiredIdentity.api);
   return {
@@ -1596,6 +1645,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     removeProject: projectRemoval.removeProject,
     previewProjectRemoval: projectRemoval.previewProjectRemoval,
     advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
+    inspectCloseRule: closeRule.inspectCloseRule,
+    changeCloseRule: closeRule.changeCloseRule,
     selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
     checkEnvironment: signalAfter(createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }), pushHub, SIGNAL_ENVIRONMENT_CHECKED),
     translateNow: (issueId, options) => {
