@@ -2,14 +2,14 @@
 - Mục tiêu: làm xong epic release-notes (docs/product/epics/release-notes.md), story 113–120; kiểm M1 trên máy thật sau khi xong.
 - Quyền uỷ: toàn bộ — tự duyệt mọi GATE của /feature (spec, design, e2e, `pnpm e2e:lock`, review); quyết định đáng chú ý ghi vào "Cần user xác nhận".
 - Khoảng chờ giữa story: 60 phút
-- Nhánh: claude/admiring-turing-7sgjy6 · PR: một PR gộp, orchestrator tự tạo cuối chiến dịch theo template
+- Nhánh: claude/admiring-turing-7sgjy6 · PR: #40 (draft, tạo 2026-12-16 theo yêu cầu user); cuối chiến dịch cập nhật mô tả + chuyển ready
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi đã khoá ngoài epic; story cần tách/thêm ngoài epic; AC bất khả thi.
 - Story người dùng ngoài epic tới PR trước khi 114 merge → soạn nháp bù (GATE 3).
 
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 113 | /feature | chờ | |
+| 1 | 113 | /feature | đang làm | |
 | 2 | 114 | /feature | chờ | |
 | 3 | 116 | /feature | chờ | |
 | 4 | 115 | /feature | chờ | |
