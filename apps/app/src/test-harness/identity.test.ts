@@ -200,3 +200,16 @@ describe("103 AC-4 AccountCreated trong app fake: mốc đọc của tài khoả
     expect(starts(deps)).toEqual([{ viewer_id: `user:${admin.userId}`, started_at: T0 }, { viewer_id: `user:${member.userId}`, started_at: T1 }]);
   });
 });
+
+describe("111 AC-1 harness dọn issue_inbox_pin", () => {
+  it("clear xoá issue_inbox_pin", async () => {
+    const deps = buildDeps("fake");
+    const app = createApp(deps);
+    deps.storage.raw.prepare("INSERT OR IGNORE INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, seq, source) VALUES ('org:t/9', 't', 'org', 9, 'Status', '[]', 99, 'config')").run();
+    deps.storage.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I_PIN', 'org:t/9', 't', 0, 1)").run();
+    deps.storage.raw.prepare("INSERT INTO issue_inbox_pin (viewer_id, issue_id, pinned_at) VALUES ('user:1', 'I_PIN', 't')").run();
+    const res = await post(app, "/clear");
+    expect(res.status).toBe(200);
+    expect(count(deps, "issue_inbox_pin")).toBe(0);
+  });
+});

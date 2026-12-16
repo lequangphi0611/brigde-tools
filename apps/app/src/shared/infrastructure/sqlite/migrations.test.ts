@@ -988,3 +988,49 @@ describe("106 AC-2 migration 0033 issue-interest", () => {
     db.close();
   });
 });
+
+describe("111 AC-1 migration 0034 issue-inbox-pin", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed33() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(33));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 'Status', '[]', 1, 'config')").run();
+    db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES ('I1', 'org:fake/1', 't', 0, 1)").run();
+    db.raw.prepare("INSERT INTO issue_interest (viewer_id, issue_id, state, at) VALUES ('user:1', 'I1', 'on', 't')").run();
+    return db;
+  }
+
+  it("tên file 0034-issue-inbox-pin; bảng issue_inbox_pin rỗng, STRICT; hàng cũ không đổi", () => {
+    expect(all.find((m) => m.number === 34)?.name).toBe("0034-issue-inbox-pin");
+    const db = seed33();
+    expect(runMigrations(db, upTo(34))).toEqual([34]);
+    expect(db.schemaVersion()).toBe(34);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_inbox_pin").get()).toEqual({ n: 0 });
+    const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = 'issue_inbox_pin'").get() as { sql: string }).sql;
+    expect(sql).toMatch(/\)\s*STRICT$/);
+    expect(db.raw.prepare("PRAGMA table_info(issue_inbox_pin)").all().map((c) => (c as { name: string }).name)).toEqual(["viewer_id", "issue_id", "pinned_at"]);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(issue_inbox_pin)").all()).toEqual([
+      expect.objectContaining({ table: "issue", from: "issue_id", to: "id" }),
+    ]);
+    expect(db.raw.prepare("SELECT viewer_id, issue_id, state, at FROM issue_interest").all()).toEqual([
+      { viewer_id: "user:1", issue_id: "I1", state: "on", at: "t" },
+    ]);
+    db.close();
+  });
+
+  it("khoá chính (người xem, issue); cần issue có thật; pinned_at bắt buộc; reset (clearAllTables) làm rỗng", () => {
+    const db = seed33();
+    runMigrations(db, upTo(34));
+    const ins = db.raw.prepare("INSERT INTO issue_inbox_pin (viewer_id, issue_id, pinned_at) VALUES (?, ?, ?)");
+    ins.run("user:1", "I1", "t");
+    ins.run("user:2", "I1", "t");
+    expect(() => ins.run("user:1", "I1", "t2")).toThrow();
+    expect(() => ins.run("user:3", "KHONG_CO", "t")).toThrow();
+    expect(() => ins.run("user:3", "I1", null)).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_inbox_pin").get()).toEqual({ n: 0 });
+    db.close();
+  });
+});

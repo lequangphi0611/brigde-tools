@@ -112,7 +112,7 @@ export function identityHarness(deps: IdentityHarnessDeps): IdentityHarness {
   const r = new Hono();
   r.post("/default", (c) => c.json(ensureDefault()));
   r.post("/clear", (c) => {
-    deps.storage.raw.exec("DELETE FROM github_login_check; DELETE FROM invite_signup; DELETE FROM invite_link; DELETE FROM user_project_grant; DELETE FROM user_tool_grant; DELETE FROM user_session; DELETE FROM user_account; DELETE FROM issue_read_mark; DELETE FROM issue_interest; DELETE FROM viewer_read_start; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
+    deps.storage.raw.exec("DELETE FROM github_login_check; DELETE FROM invite_signup; DELETE FROM invite_link; DELETE FROM user_project_grant; DELETE FROM user_tool_grant; DELETE FROM user_session; DELETE FROM user_account; DELETE FROM issue_read_mark; DELETE FROM issue_interest; DELETE FROM issue_inbox_pin; DELETE FROM viewer_read_start; DELETE FROM sqlite_sequence WHERE name = 'user_account'");
     return c.json({ ok: true });
   });
   r.post("/accounts", async (c) => {
