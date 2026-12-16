@@ -350,8 +350,10 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["GET", "/api/status", "translator", "read", ""],
       ["GET", "/api/status/summary", "translator", "read", ""],
       ["POST", "/api/status/checks", "translator", "write", ""],
-      ["POST", "/api/projects/inspect", "translator", "write", ""],
-      ["POST", "/api/projects", "translator", "write", ""],
+      ["POST", "/api/projects/inspect", "translator", "scoped", ""],
+      ["POST", "/api/projects", "translator", "scoped", ""],
+      ["GET", "/api/projects/member-owners", "translator", "read", ""],
+      ["PUT", "/api/projects/member-owners", "translator", "write", ""],
       ["GET", "/api/viewing-project", "translator", "read", ""],
       ["PUT", "/api/viewing-project", "translator", "self", ""],
       ["GET", "/api/worklog-assistant/setup", "worklog-assistant", "read", ""],
@@ -399,12 +401,23 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     ]);
   });
 
-  it("116 AC-15, 117 AC-11 bảng route: đúng ba route scoped (translate-now, open-by-url, load, theo thứ tự đăng ký); các route ghi khác của translator giữ write", () => {
+  it("116 AC-15, 117 AC-11, 118 AC-12 bảng route: đúng năm route scoped (translate-now, open-by-url, load, projects/inspect, projects, theo thứ tự đăng ký); các route ghi khác của translator giữ write", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.access === "scoped").map((r) => `${r.method} ${r.path} ${r.tool}`)).toEqual([
       "POST /api/issues/:id/translate-now translator",
       "POST /api/issues/open-by-url translator",
       "POST /api/issues/:id/load translator",
+      "POST /api/projects/inspect translator",
+      "POST /api/projects translator",
+    ]);
+  });
+
+  it("118 AC-12 GET /api/projects/member-owners là read không adminOnly; PUT là write có trần thân", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    const owners = apiTable.filter((r) => r.path === "/api/projects/member-owners");
+    expect(owners.map((r) => [r.method, r.access, r.adminOnly ?? false, r.maxBodyBytes !== undefined])).toEqual([
+      ["GET", "read", false, false],
+      ["PUT", "write", false, true],
     ]);
   });
 

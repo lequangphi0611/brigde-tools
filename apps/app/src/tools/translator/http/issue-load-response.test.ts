@@ -47,14 +47,15 @@ describe("117 AC-11 loadIssueResponse (bảng D-3)", () => {
   });
 });
 
-describe("117 AC-11 helper scopedRoute", () => {
+describe("117 AC-11, 118 AC-12 helper scopedRoute", () => {
   const source = readFileSync(new URL("./translator-api.ts", import.meta.url), "utf8");
   it("mức scoped chỉ khai một chỗ (trong scopedRoute); handler scoped không gọi projectScopeOf trực tiếp", () => {
     expect(source.match(/access: "scoped"/g)).toHaveLength(1);
     expect(source).toMatch(/const scopedRoute = [^\n]*\n?[^\n]*access: "scoped"/);
+    const scoped = ["/api/issues/:id/translate-now", "/api/issues/open-by-url", "/api/issues/:id/load", "/api/projects/inspect", "/api/projects"];
     const calls = [...source.matchAll(/scopedRoute\("(\w+)", "([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`);
-    expect(calls).toEqual(["POST /api/issues/:id/translate-now", "POST /api/issues/open-by-url", "POST /api/issues/:id/load"]);
-    for (const path of ["/api/issues/:id/translate-now", "/api/issues/open-by-url", "/api/issues/:id/load"]) {
+    expect(calls).toEqual(scoped.map((p) => `POST ${p}`));
+    for (const path of scoped) {
       const start = source.indexOf(`scopedRoute("POST", "${path}"`);
       const end = source.indexOf("\n  });", start);
       expect(source.slice(start, end), path).not.toContain("projectScopeOf(");

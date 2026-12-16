@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { z } from "zod";
-import type { ApiMethod, ApiRouteMeta, ApiRouter } from "../../../server/api-route.ts";
+import { jsonBodyOf, type ApiMethod, type ApiRouteMeta, type ApiRouter } from "../../../server/api-route.ts";
 import type { GitHubIdentity } from "../../../shared/github-identity.ts";
 import type { ProjectScope } from "../../../shared/project-scope.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
@@ -151,10 +151,17 @@ const addProjectBody = z.object({
   closedStatuses: z.array(z.string().min(1).max(100)).max(50),
 });
 
+/**
+ * (118, D-5) `PUT /api/projects/member-owners`: mảng chuỗi như admin gõ (mỗi dòng một mục, kể cả dòng trống, để `index` của
+ * `invalid_owner` trỏ đúng dòng). Không trần độ dài từng chuỗi ở đây (chuỗi quá dài là `invalid_owner`); thân có trần byte.
+ */
+const memberOwnersBody = z.object({ owners: z.array(z.string()) }).strict();
+export const MEMBER_OWNERS_MAX_BODY_BYTES = 16 * 1024;
+
 /** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
 const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
 
-/** Đăng ký 29 route `/api/*` của translator (103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/** Đăng ký 31 route `/api/*` của translator (118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 /**
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
@@ -328,10 +335,12 @@ export function registerTranslatorApi(
     return c.json(deps.queries.status.environment());
   });
   // Wizard thêm project (013b, ADR-0023). `inspect` là POST dù không ghi DB: nó chạy lệnh ngoài theo yêu cầu (như `status/checks`).
-  api.route("POST", "/api/projects/inspect", { tool: "translator", access: "write" }, async (c) => {
+  // (118, D-5, ADR-0055) Mức `scoped`: member có translator kiểm/thêm board của owner admin cho phép; phạm vi quyết định kiểm owner và
+  // chỉ trả `seq`/`source` của board trong phạm vi. `owner_not_allowed`, `tracked_not_granted` → 409 chỉ có `error` (admin không gặp).
+  scopedRoute("POST", "/api/projects/inspect", async (c, scope) => {
     const body = inspectProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = await deps.inspectProject(body.data.url, projectScopeOf(c));
+    const result = await deps.inspectProject(body.data.url, scope);
     switch (result.kind) {
       case "invalid":
         return c.json({ error: result.reason }, 400);
@@ -354,10 +363,11 @@ export function registerTranslatorApi(
       }
     }
   });
-  api.route("POST", "/api/projects", { tool: "translator", access: "write" }, async (c) => {
+  scopedRoute("POST", "/api/projects", async (c, scope) => {
     const body = addProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = deps.addProject(body.data, { userId: requesterOf(c).userId, scope: projectScopeOf(c) });
+    // Người thêm = người gọi (D-5): ghi "Thêm bởi", board được cấp cho member trong cùng transaction.
+    const result = deps.addProject(body.data, { userId: requesterOf(c).userId, scope });
     switch (result.kind) {
       case "invalid":
         return c.json({ error: result.reason }, 400);
@@ -369,6 +379,16 @@ export function registerTranslatorApi(
       case "added":
         return c.json({ seq: result.seq, reactivated: result.reactivated });
     }
+  });
+  // (118, D-1/D-5) Danh sách owner cho phép member tự thêm board: đọc cho mọi người có translator (web hiện lối vào, gợi ý owner),
+  // đặt chỉ admin (`write`). Tín hiệu đẩy của PUT 2xx: mọi chủ đề translator (gồm `translator.projects`), như mọi route `write` (052).
+  api.route("GET", "/api/projects/member-owners", { tool: "translator", access: "read" }, (c) => c.json({ owners: deps.memberProjectOwners.list() }));
+  api.route("PUT", "/api/projects/member-owners", { tool: "translator", access: "write", maxBodyBytes: MEMBER_OWNERS_MAX_BODY_BYTES }, async (c) => {
+    const body = memberOwnersBody.safeParse(await jsonBodyOf(c));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.memberProjectOwners.set(body.data.owners);
+    if (result.ok) return c.json({ owners: result.owners });
+    return result.error === "invalid_owner" ? c.json({ error: "invalid_owner", index: result.index }, 400) : c.json({ error: "too_many" }, 400);
   });
   // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
   api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));

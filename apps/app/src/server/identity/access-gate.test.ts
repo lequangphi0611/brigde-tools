@@ -585,3 +585,96 @@ describe("117 AC-5, AC-11 HTTP: open-by-url và :id/load mức scoped, chỉ tro
     expect(loaded("I_Z")).toBe(false);
   });
 });
+
+describe("118 AC-12 HTTP: kiểm/thêm project mức scoped, danh sách owner cho phép", () => {
+  const send = (method: string, p: string, c: string | undefined, body: unknown = {}, opts: { json?: boolean; env?: object } = {}) =>
+    app.request(p, { method, headers: { ...(opts.json !== false ? JSON_HEADERS : {}), ...(c ? { cookie: c } : {}) }, body: JSON.stringify(body) }, opts.env ?? LOOPBACK);
+  const get = (p: string, c: string) => app.request(p, { headers: { cookie: c } }, LOOPBACK);
+  const url = (owner: string, n: number) => `https://ghes.example/orgs/${owner}/projects/${n}`;
+  const inspect = (u: string, c: string | undefined, opts: { json?: boolean; env?: object } = {}) => send("POST", "/api/projects/inspect", c, { url: u }, opts);
+  const add = (u: string, c: string | undefined, opts: { json?: boolean; env?: object } = {}) => send("POST", "/api/projects", c, { url: u, statusField: null, closedStatuses: [] }, opts);
+  const setOwners = (owners: unknown, c = cookies.A) => send("PUT", "/api/projects/member-owners", c, { owners });
+  const tracked = () => new SqliteTrackingRepository(deps.storage).listProjects().map((p) => p.id);
+  const grantsOf = (id: number) => new SqliteUserAccessRepository(deps.storage).grantsOf(id);
+
+  beforeEach(() => {
+    const github = deps.harness!.github;
+    github.seedBoard({ owner: "fake", ownerType: "org", number: 2 }, { title: "Bảng thứ hai", issues: [] });
+    github.seedBoard({ owner: "fake", ownerType: "org", number: 3 }, { title: "Bảng thứ ba", issues: [] });
+    github.seedBoard({ owner: "other", ownerType: "org", number: 3 }, { title: "Khác", issues: [] });
+  });
+
+  it("danh sách rỗng: member nhận 409 owner_not_allowed ở inspect và add, không thêm project", async () => {
+    for (const res of [await inspect(url("fake", 2), cookies.MT), await add(url("fake", 2), cookies.MT)]) {
+      expect([res.status, await res.text()]).toEqual([409, JSON.stringify({ error: "owner_not_allowed" })]);
+    }
+    expect(tracked()).toEqual(["org:fake/1"]);
+  });
+
+  it("admin đặt danh sách; member đọc được, không đặt được; member không tool 403", async () => {
+    const put = await setOwners(["Fake", "acme", "fake "]);
+    expect([put.status, await put.json()]).toEqual([200, { owners: ["Fake", "acme"] }]);
+    const read = await get("/api/projects/member-owners", cookies.MT);
+    expect([read.status, await read.json()]).toEqual([200, { owners: ["Fake", "acme"] }]);
+    const forbidden = await setOwners([], cookies.MT);
+    expect([forbidden.status, await forbidden.json()]).toEqual([403, { error: "forbidden" }]);
+    expect((await get("/api/projects/member-owners", cookies.MN)).status).toBe(403);
+    expect(await (await get("/api/projects/member-owners", cookies.A)).json()).toEqual({ owners: ["Fake", "acme"] });
+  });
+
+  it("PUT sai: invalid_input, invalid_owner + index (tính dòng trống), too_many; không đổi danh sách đã lưu", async () => {
+    await setOwners(["fake"]);
+    for (const [body, expected] of [
+      [{ owners: [1] }, { error: "invalid_input" }],
+      [{ owners: ["fake"], extra: true }, { error: "invalid_input" }],
+      [{}, { error: "invalid_input" }],
+      [{ owners: ["fake", "", "bad owner"] }, { error: "invalid_owner", index: 2 }],
+      [{ owners: Array.from({ length: 51 }, (_, i) => `o${i}`) }, { error: "too_many" }],
+    ] as const) {
+      const res = await send("PUT", "/api/projects/member-owners", cookies.A, body);
+      expect([res.status, await res.json()]).toEqual([400, expected]);
+    }
+    expect(await (await get("/api/projects/member-owners", cookies.A)).json()).toEqual({ owners: ["fake"] });
+  });
+
+  it("member thêm board của owner được phép: được cấp board, Thêm bởi là member; board trong phạm vi → already_tracked", async () => {
+    await setOwners(["fake"]);
+    const inspected = await inspect(url("fake", 2), cookies.MT);
+    expect(inspected.status).toBe(200);
+    expect(await inspected.json()).toMatchObject({ project: { owner: "fake", number: 2, title: "Bảng thứ hai" } });
+    const added = await add(url("fake", 2), cookies.MT);
+    expect([added.status, await added.json()]).toEqual([200, { seq: 2, reactivated: false }]);
+    expect(grantsOf(ids.MT)).toEqual([{ tool: "translator", projects: ["org:fake/1", "org:fake/2"] }]);
+    expect(new SqliteTrackingRepository(deps.storage).getProject("org:fake/2")?.addedBy?.userId).toBe(ids.MT);
+    const dup = await inspect(url("fake", 2), cookies.MT);
+    expect([dup.status, await dup.json()]).toEqual([409, { error: "already_tracked", seq: 2, source: "app" }]);
+  });
+
+  it("board đang theo dõi ngoài phạm vi → 409 tracked_not_granted không seq/source; owner khác → owner_not_allowed; admin không đổi", async () => {
+    await setOwners(["fake"]);
+    const byAdmin = await add(url("fake", 3), cookies.A);
+    expect([byAdmin.status, await byAdmin.json()]).toEqual([200, { seq: 2, reactivated: false }]);
+    expect(grantsOf(ids.MT)).toEqual([{ tool: "translator", projects: ["org:fake/1"] }]);
+    for (const res of [await inspect(url("fake", 3), cookies.MT), await add(url("fake", 3), cookies.MT)]) {
+      expect([res.status, await res.text()]).toEqual([409, JSON.stringify({ error: "tracked_not_granted" })]);
+    }
+    const other = await inspect(url("other", 3), cookies.MT);
+    expect([other.status, await other.json()]).toEqual([409, { error: "owner_not_allowed" }]);
+    // Admin: owner ngoài danh sách vẫn kiểm/thêm được; board đã theo dõi → already_tracked như 013b.
+    expect((await inspect(url("other", 3), cookies.A)).status).toBe(200);
+    const adminDup = await inspect(url("fake", 3), cookies.A);
+    expect([adminDup.status, await adminDup.json()]).toEqual([409, { error: "already_tracked", seq: 2, source: "app" }]);
+  });
+
+  it("member không tool 403 ở cả bốn route; không phiên 401; thiếu JSON 415; handler không chạy", async () => {
+    await setOwners(["fake"]);
+    for (const res of [await inspect(url("fake", 2), cookies.MN), await add(url("fake", 2), cookies.MN), await setOwners(["x"], cookies.MN), await get("/api/projects/member-owners", cookies.MN)]) {
+      expect([res.status, await res.json()]).toEqual([403, { error: "forbidden" }]);
+    }
+    for (const res of [await inspect(url("fake", 2), undefined, { env: LAN }), await add(url("fake", 2), undefined, { env: LAN })]) expect(res.status).toBe(401);
+    for (const res of [await inspect(url("fake", 2), cookies.MT, { json: false }), await add(url("fake", 2), cookies.MT, { json: false })]) {
+      expect([res.status, await res.json()]).toEqual([415, { error: "unsupported_media_type" }]);
+    }
+    expect(tracked()).toEqual(["org:fake/1"]);
+  });
+});
