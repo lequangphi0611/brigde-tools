@@ -1,6 +1,6 @@
 # 120b — Người thêm / admin sửa quy tắc đóng của board
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: translator
 - Context: **Tracking** (quyết định thuần quyền sửa, use case `ChangeCloseRule` + `InspectCloseRule`, áp quy tắc mới ở chu kỳ poll kế tiếp); HTTP translator (2 route `scoped` mới); web translator (feature mới hộp sửa quy tắc đóng, nút ở đầu Backlog cho member là người thêm); web khu Quản trị (`/admin/projects`: nút mở hộp trong ô Thao tác của hàng board)
 - Cần UI: **có** (một hộp sửa quy tắc đóng dùng chung admin/member, một nút trong hàng board của `/admin/projects`, một nút ở đầu Backlog). Mục UI để trống chờ bước design (GATE 1 Câu 9: đặc tả bằng chữ, không canvas, như 118/120a/119)
