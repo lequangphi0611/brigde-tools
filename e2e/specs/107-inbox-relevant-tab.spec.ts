@@ -123,6 +123,11 @@ const countOpen = (page: Page): Locator => page.getByTestId("inbox-count-open");
 const countClosed = (page: Page): Locator => page.getByTestId("inbox-count-closed");
 const searchInput = (page: Page): Locator => page.getByTestId("inbox-search-input");
 const panel = (page: Page): Locator => page.getByTestId("issue-panel");
+/** Dòng báo đã tự chuyển sang tab Tất cả sau khi tìm (107b). */
+const autoSwitched = (page: Page): Locator => page.getByTestId("inbox-auto-switched");
+const AUTO_SWITCHED_TEXT = "Không có kết quả trong Liên quan tới tôi, đang hiện tab Tất cả.";
+/** Tham số `q` trên URL (đã giải mã). */
+const qParam = (page: Page): string | null => new URL(page.url()).searchParams.get("q");
 
 interface GroupView {
   kind: string | null;
@@ -298,16 +303,15 @@ test("AC-7 Tìm trong tab Liên quan, đổi tab giữ từ khoá", async ({ pag
     .poll(() => numberMatch.getByTestId("issue-row").evaluateAll((els) => els.map((e) => e.getAttribute("data-issue-id"))), T10)
     .toEqual(["I_A"]);
 
+  // 107b: tab Liên quan không có kết quả, tab Tất cả có I_B → tự chuyển sang Tất cả, giữ từ khoá.
   await searchInput(page).fill("課題B");
-  await expect(page.getByTestId("inbox-no-results")).toBeVisible(T10);
-  await expect(page.getByTestId("inbox-no-results")).toHaveAttribute("data-reason", "search");
-  await expect(rows(page)).toHaveCount(0);
-  await expect(tabs(page)).toBeVisible();
-  await expectTab(page, "relevant");
-
-  await tabAll(page).click();
   await expectTab(page, "all");
-  await expect(rowOf(page, "I_B")).toBeVisible(T10);
+  await expect(autoSwitched(page)).toBeVisible(T10);
+  await expect(page).toHaveURL(/[?&]view=all/, T10);
+  expect(qParam(page)).toBe("課題B");
+  await expect.poll(() => rowIds(page), T10).toEqual(["I_B"]);
+  await expect(searchInput(page)).toHaveValue("課題B");
+  await expect(page.getByTestId("inbox-no-results")).toHaveCount(0);
 });
 
 test("AC-8 Lọc trước trần 100", async ({ page, harness }) => {
@@ -620,4 +624,80 @@ test("AC-15 Truy cập của thanh tab", async ({ page, harness }) => {
   const stateAll = page.getByRole("button", { name: TAB_ALL, exact: true });
   await expect(stateAll).toHaveCount(1);
   await expect(stateAll).toHaveAttribute("data-testid", "inbox-state-all");
+});
+
+test("AC-18 Tìm không có kết quả ở tab Liên quan thì tự chuyển sang tab Tất cả (107b)", async ({ page, harness }) => {
+  await matchedBoardR(page, harness);
+
+  // Lọc trạng thái tạo một mục lịch sử (push) để kiểm Back sau lần tự chuyển.
+  await page.getByTestId("inbox-state-all").click();
+  await expect(page).toHaveURL(/[?&]state=all/, T10);
+  await expect.poll(() => rowIds(page), T10).toEqual(["I_A", "I_C", "I_D", "I_G"]);
+
+  // Tìm có kết quả trong tab Liên quan: ở lại.
+  await searchInput(page).fill("課題");
+  await expect.poll(() => qParam(page), T10).toBe("課題");
+  await expect.poll(() => rowIds(page), T10).toEqual(["I_C", "I_D", "I_G"]);
+  await expectTab(page, "relevant");
+  expectNoViewParam(page);
+  await expect(autoSwitched(page)).toHaveCount(0);
+
+  // Không tab nào có kết quả: ở lại tab Liên quan với trạng thái không kết quả.
+  await searchInput(page).fill("存在しない課題");
+  await expect(page.getByTestId("inbox-no-results")).toBeVisible(T10);
+  await expect(page.getByTestId("inbox-no-results")).toHaveAttribute("data-reason", "search");
+  await expectTab(page, "relevant");
+  expect(qParam(page)).toBe("存在しない課題");
+  expectNoViewParam(page);
+  await expect(autoSwitched(page)).toHaveCount(0);
+
+  // Chỉ tab Tất cả có kết quả: tự chuyển, giữ q và state.
+  await searchInput(page).fill("課題B");
+  await expectTab(page, "all");
+  await expect(autoSwitched(page)).toHaveText(AUTO_SWITCHED_TEXT, T10);
+  await expect(autoSwitched(page)).toHaveAttribute("role", "status");
+  await expect(page).toHaveURL(/[?&]view=all/, T10);
+  await expect(page).toHaveURL(/[?&]state=all/);
+  expect(qParam(page)).toBe("課題B");
+  await expect.poll(() => rowIds(page), T10).toEqual(["I_B"]);
+
+  // Bấm về tab Liên quan: hiện không kết quả, không chuyển lại; dòng báo biến mất.
+  await tabRelevant(page).click();
+  await expectTab(page, "relevant");
+  await expect(page.getByTestId("inbox-no-results")).toBeVisible(T10);
+  await expect(page.getByTestId("inbox-no-results")).toHaveAttribute("data-reason", "search");
+  await expect(autoSwitched(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(0);
+  expectNoViewParam(page);
+  expect(qParam(page)).toBe("課題B");
+  await expectTab(page, "relevant");
+
+  // Back: về mục đã tự chuyển (tab Tất cả, I_B); Back lần nữa về "/" vì lần tự chuyển thay mục lịch sử (replace),
+  // không có mục "tab Liên quan + 課題B không kết quả".
+  await page.goBack();
+  await expect(page).toHaveURL(/[?&]view=all/, T10);
+  await expectTab(page, "all");
+  await expect.poll(() => rowIds(page), T10).toEqual(["I_B"]);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/, T10);
+  expect(new URL(page.url()).search).toBe("");
+  await expectTab(page, "relevant");
+  await expect.poll(() => rowIds(page), T10).toEqual(["I_A", "I_C", "I_D"]);
+  await expect(page.getByTestId("inbox-no-results")).toHaveCount(0);
+  await expect(autoSwitched(page)).toHaveCount(0);
+
+  // Mở URL có từ khoá ở tab Liên quan: không kết quả, không tự chuyển (chỉ khi người dùng đổi tìm).
+  await open(page, `/?q=${encodeURIComponent("課題B")}`);
+  await expect(tabs(page)).toBeVisible(T10);
+  await expect(page.getByTestId("inbox-no-results")).toBeVisible(T10);
+  await expectTab(page, "relevant");
+  // Đổi lọc trạng thái cũng không tự chuyển (tab Tất cả với Tất cả trạng thái có I_B).
+  await page.getByTestId("inbox-state-all").click();
+  await expect(page).toHaveURL(/[?&]state=all/, T10);
+  await expect(page.getByTestId("inbox-state-all")).toHaveAttribute("aria-pressed", "true", T10);
+  await expect(page.getByTestId("inbox-no-results")).toBeVisible(T10);
+  await expectTab(page, "relevant");
+  expectNoViewParam(page);
+  expect(qParam(page)).toBe("課題B");
+  await expect(autoSwitched(page)).toHaveCount(0);
 });
