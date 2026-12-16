@@ -256,7 +256,137 @@ Mục 9 của epic **không có dòng 119**. Theo mặc định Câu hỏi 1, 7,
 - ADR: **ADR-0057 (Proposed)** `docs/architecture/adr/0057-member-self-grant-restricted-board.md` (phần còn lại của ADR D của epic); ADR-0053 thêm "Bổ sung 119" (draft, route `scoped` thứ bảy); ADR-0055, ADR-0056 mục "Để mở" trỏ ADR-0057 khi implement (không sửa ở bước phân tích).
 
 ## UI (nếu có)
-(Để trống chờ bước design. Yêu cầu: D-10. Đề xuất đặc tả bằng chữ, không canvas: Câu hỏi 9.)
+Không canvas (GATE 1, Câu 9): một khối mới trong bước Project có sẵn của wizard, một nhánh lỗi mới ở bước Xác nhận, thêm nội dung vào hàng board của bảng 120a, một công tắc trên mỗi hàng, câu trình đọc màn hình của huy hiệu. Chỉ token có sẵn, không token mới. Primitive dùng lại: `Notice` (`default`, `error`), `Button`, `PageLayout`; công tắc theo mẫu `input type="checkbox" role="switch"` của 115 (`SharedScopeBlock`), đưa lên `shared/ui` theo quy tắc hai lần (UI-5, GATE 2 điểm 3). Implementer chụp ảnh tự kiểm (sáng/tối, rộng/hẹp ≤ 899px).
+
+**Giữ nguyên của 118 (không đổi chữ, testid, hành vi):** mọi copy và testid ở UI-1…UI-7 của 118, trong đó: hai câu `tracked_not_granted` của `wizard-project-error` ("Board này đã được theo dõi trong app." / "Bạn chưa được cấp quyền xem board này. Nhờ admin cấp quyền xem cho bạn.", không `#seq`, không tên board, không link), câu `wizard-member-owners` (`toHaveText` ở e2e 118), câu dẫn trang wizard của member (chỉ thêm câu **sau**, UI-1), `wizard-confirm-visibility-note`, mọi lỗi `wizard-add-error` của 118, khối `member-owners`. Admin không bao giờ nhận `self_grantable` (D-3), nên mọi phần mới của wizard chỉ có một bộ copy (member).
+
+**Giữ nguyên của 120a:** câu dẫn trang `/admin/projects` (khoá `118…:78` dùng ở `:477`, `120a…:58` dùng ở `:302`), tiêu đề và câu dẫn khối "Board đang theo dõi" (`listCopy.intro`, thêm câu mới ở đoạn **riêng** sau nó), bốn cột và độ rộng hai cột "Thêm bởi" (176px), "Member được xem" (128px), ô `admin-project-added-by` (chỉ mục `added`, không thêm gì vào ô), `admin-project-members`, `admin-project-remove`, `admin-project-config-note`, chip `admin-project-new`, mốc đã xem, tông `info` và testid `admin-projects-new-badge`, câu `"{n} board mới do người khác thêm"` khi chỉ có board mới.
+
+**Hai phương án của Câu 1 (chờ user).** (A) mọi board hạn chế sẵn, admin mở từng board; (D) board cấu hình, board có sẵn, board admin thêm mở sẵn, board member thêm hạn chế. Bố cục, testid, copy, trạng thái của UI-1…UI-6 **giống hệt** ở hai phương án; khác nhau chỉ ở (1) giá trị ban đầu của công tắc trên từng hàng và việc member thấy khối tự cấp hay lỗi `tracked_not_granted` ở board nào (dữ liệu, không phải giao diện), (2) **một câu** trong đoạn giải thích `admin-projects-restricted-help` (UI-4). Bảng đầy đủ ở "Khác nhau giữa A và D" cuối mục.
+
+**Quy tắc copy member (như 117, 118):** không lệnh vận hành (`gh …`, `pnpm …`), không `GH_HOST`, không `config.json`, không "xem log của app", không đoạn `code`, không chữ "hạn chế" (Câu 8). Gợi ý hình dạng code (implementer chọn tên, AC-14): `selfGrantName(title, url)`, `selfGrantErrorCopy(code, step)` (`step` = `"project" | "confirm"`), `selfGrantBlockState(pending, error)`, `selfGrantView(activity, now)` (3 mới nhất + phần còn lại), `restrictedView(saved, pending)`, `projectsNewBadge(data)` (đếm theo loại mục).
+
+### UI-1. Wizard `/projects/new` của member, bước Project: khối `wizard-self-grant`
+**Khi nào:** `POST /api/projects/inspect` trả `409 { error: "self_grantable", title }`. Khối thay chỗ `wizard-project-error` (cùng vị trí: sau form, trước chỗ của tóm tắt); không có `wizard-project-error`, `wizard-project-summary`, `wizard-next`. Đổi chữ trong ô URL hoặc bấm Kiểm tra lại thì khối mất như kết quả kiểm cũ. `api.ts` thêm mã `self_grantable` (giữ `title: string | null` từ thân) và `not_tracked` vào danh sách mã biết (`parseWizardError`).
+
+**Dáng:** `Notice` biến thể `default` (nền `--surface-1`, không phải biến thể lỗi), `flush`, `id="wizard-self-grant"`, `testId="wizard-self-grant"`, `data-state="ready|granting|error"`, không `role` (dòng `role="status"` của bước đọc kết quả, xem dưới). Ô URL: `aria-invalid` không đặt; `aria-describedby` = `wizard-project-hint wizard-member-owners wizard-self-grant`.
+- **Tiêu đề** (`title` của `Notice`, `t-body-strong`): "Board “{name}” đã được theo dõi trong app." · `{name}` = `title` của thân 409; `title` rỗng hoặc `null` → `{owner}/{number}` đọc từ URL đã kiểm (`/orgs/<o>/projects/<n>` hoặc `/users/<u>/projects/<n>`); không đọc được (không xảy ra vì server đã parse) → "Board này đã được theo dõi trong app."
+- **Thân** (hai `p` trong `Notice`):
+  - "Bạn chưa được cấp quyền xem board này nhưng tự mở được, không cần nhờ admin: bấm Xem board này, board vào danh sách board của bạn và Backlog của board mở ngay."
+  - "Admin thấy tên bạn và thời điểm bạn tự mở trên màn project."
+- **Nút** (slot `actions`): `Button variant="primary" data-testid="wizard-self-grant-submit"` "Xem board này"; đang gửi "Đang mở…" (`disabled`, `aria-busy="true"`).
+- **Dòng `role="status"`** có sẵn của bước Project (`styles.status`, cạnh "Đã tìm thấy project."): khi kết quả là `self_grantable`: "Board đã có trong app, bạn tự mở được quyền xem."; đang gửi: "Đang mở quyền xem…".
+
+**Trạng thái:**
+- `ready`: như trên.
+- `granting` (đang `POST /api/projects/self-grant { url }`, `url` = URL đã kiểm, đã trim): nút như trên; ô URL và `wizard-project-inspect` `disabled`; `wizard-cancel` giữ nguyên.
+- `error`: tiêu đề và thân giữ; thêm `p.t-meta role="alert" data-testid="wizard-self-grant-error" data-error-code=<mã>`, chữ `--status-failed`, ngay sau thân, trước nút. Câu và việc giữ nút theo bảng UI-3. Lỗi mất khi bấm lại nút (mã `unknown`), sửa ô URL hoặc Kiểm tra lại.
+- **Thành công (200 `{ seq }`):** invalidate như sau khi member thêm board (khoá backlog, viewing-project; không khoá `onboarding`/`status`, như `useAddProject` với member), điều hướng `/backlog?project=<seq>` (`navigate` có kiểu, như sau khi thêm). Không thêm câu báo ở Backlog.
+- 401/403 để `session-expiry` lo như mọi trang.
+
+**Câu dẫn trang wizard của member** (ngoài D-10, GATE 2 điểm 9): thêm một câu **sau** câu member của 118 (e2e 118 khoá bằng `toContainText` hai phần cũ): "… Board bạn thêm chỉ bạn và admin xem được. Board đồng nghiệp đã thêm vào app cũng dán URL ở đây: nếu admin cho phép, bạn tự mở được quyền xem." Admin không có câu này.
+
+### UI-2. Bước Xác nhận: đua `self_grantable` (`wizard-add-error`)
+Board vừa được người khác thêm (không hạn chế) giữa Kiểm tra và Thêm: `POST /api/projects` trả `409 self_grantable` (D-3, không ghi).
+- `wizard-add-error` dáng như 013b/118 (`Notice variant="error" role="alert"`), `data-error-code="self_grantable"`, tiêu đề "Không thêm được project.", gợi ý: "Board vừa được người khác thêm vào app nên không cần thêm nữa. Bạn tự mở được quyền xem board này mà không cần nhờ admin."; slot `actions`: cùng nút `wizard-self-grant-submit` "Xem board này" / "Đang mở…" (bước Project không render ở bước này nên testid không trùng).
+- Nút footer `wizard-add` `disabled` khi lỗi thêm là `self_grantable` (thêm lại chắc chắn cùng lỗi; tránh hai nút chính cùng lúc). `wizard-back` giữ.
+- Lỗi khi tự cấp: `p.t-meta role="alert" data-testid="wizard-self-grant-error" data-error-code` đặt **ngay sau** `wizard-add-error` (anh em, không lồng vùng `alert`), câu theo bảng UI-3 (cột bước Xác nhận). `not_tracked`: xoá lỗi thêm (`add.reset()`, hộp `wizard-add-error` mất), bật lại `wizard-add`, câu `not_tracked` giữ tới lần bấm kế tiếp.
+- Thành công: như UI-1.
+
+### UI-3. Copy `wizard-self-grant-error` (cả hai bước)
+| `data-error-code` | Câu (bước Project) | Câu (bước Xác nhận, nếu khác) | Sau lỗi |
+|---|---|---|---|
+| `tracked_not_granted` (board vừa bị đặt hạn chế) | "Không mở được quyền xem: admin vừa đổi cài đặt của board này. Bạn chưa được cấp quyền xem board này. Nhờ admin cấp quyền xem cho bạn." (câu sau là nguyên câu gợi ý của 118) | | bỏ nút tự cấp |
+| `owner_not_allowed` (owner vừa bị bỏ khỏi danh sách) | "Không mở được quyền xem: owner của board vừa bị bỏ khỏi danh sách admin cho phép. Nhờ admin cấp quyền xem board này cho bạn." | | bỏ nút tự cấp |
+| `not_tracked` (board vừa bị gỡ) | "Không mở được quyền xem: board vừa bị gỡ khỏi app. Bấm Kiểm tra lại nếu muốn thêm board này như board mới." | "Không mở được quyền xem: board vừa bị gỡ khỏi app. Bấm Thêm project nếu muốn thêm board này như board mới." | bỏ nút tự cấp (bước Xác nhận: xoá lỗi thêm, bật `wizard-add`, UI-2) |
+| `already_tracked` (đã được cấp ở nơi khác) | "Bạn đã được cấp quyền xem board này." + link `wizard-self-grant-link` "Mở Backlog của project này" (`/backlog?project=<seq>`, `seq` của thân 409) | | bỏ nút tự cấp |
+| `unknown` (mạng, 5xx, `400 invalid_input`/lỗi parse, phản hồi lạ) | "Không mở được quyền xem. Lỗi không rõ. Thử lại; nếu vẫn lỗi, báo admin." | | giữ nút (bấm lại) |
+
+`data-state` của `wizard-self-grant` là `error` khi có dòng lỗi (cả khi đã bỏ nút). Không chữ "hạn chế" trong copy member (Câu 8).
+
+### UI-4. `/admin/projects`: lượt tự cấp trong hàng board và đoạn giải thích
+**Đoạn giải thích** (khối `admin-projects-list`, `p.t-meta` muted `data-testid="admin-projects-restricted-help"`, ngay sau câu dẫn khối của 120a, trước `admin-projects-removed`; hiện ở mọi `data-state` trừ `loading`, `error`):
+- Phần chung: "Công tắc Hạn chế chặn member tự cấp quyền xem board đó khi dán URL ở Thêm project. Board không hạn chế thì member có quyền Issue Translator tự cấp được nếu owner của board có trong danh sách owner ở khối dưới; mỗi lượt tự cấp hiện dưới tên board. Bật hạn chế không thu hồi quyền đã có: gỡ quyền ở trang Thành viên."
+- **Câu cuối theo phương án Câu 1** (khoá copy `restrictedDefault`, chọn cùng hằng với mặc định phía server; GATE 2 điểm 4):
+  - (A): "Mọi board hạn chế sẵn, kể cả board mới thêm; tắt hạn chế ở board nào thì member tự cấp được board đó."
+  - (D): "Board member thêm hạn chế sẵn để chỉ người thêm và admin xem; các board khác không hạn chế sẵn."
+  - (Nếu user chọn phương án A gốc của analyst ở Câu 1, board admin thêm mở sẵn): "Board admin thêm trong app không hạn chế sẵn; board member thêm, board Cấu hình và board có từ trước khi có cài đặt này hạn chế sẵn."
+
+**Lượt tự cấp** (ô Board của `admin-project-row`, **dưới** dòng nguồn "{owner}/{number} · …"; không cột mới, không đụng ô "Thêm bởi"): chỉ render khi `activity` có ≥ 1 mục `self_granted`.
+- `div data-testid="admin-project-self-grants"` (cột dọc, `gap: --space-1`, `padding-top: --space-1`).
+- Nhãn `span.t-label` muted `id=<tự sinh>`: "Tự cấp quyền xem".
+- `ul aria-labelledby=<nhãn>` (không gạch đầu dòng, `margin/padding 0`): **3 lượt mới nhất trước** (sắp theo `at` giảm dần), mỗi lượt `li data-testid="admin-project-self-grant"` một dòng (xuống dòng được): `span.t-ui` tên đăng nhập (`username = null` → "Tài khoản không còn") + `span` muted `aria-hidden="true"` " · " + `<time dateTime={at} title={formatDateTime(at)} className="t-meta">` muted, chữ `formatTime(at, now)` (như "Thêm bởi").
+- Còn hơn 3 lượt: `details data-testid="admin-project-self-grants-more"`, `summary.t-meta` (chữ `--ai`, hover gạch chân) "Và {n} lượt khác"; mở ra là `ul` cùng dáng, các lượt còn lại cũng mới nhất trước, mỗi lượt cũng `admin-project-self-grant`.
+- Không đánh dấu "mới" từng lượt; chip "Mới" của hàng (`admin-project-new`) hiện khi bất kỳ mục `activity` (cả `self_granted`) `isNew`, cộng dồn suốt lần xem như 120a UI-4 (`newSeqsOf`/`rowIsNew` đã xét mọi mục, không đổi).
+- Lịch sử là "đã từng tự cấp" (rủi ro 9a): số ở "Member được xem" vẫn là số đang xem; không thêm chữ giải thích ở hàng.
+- Hẹp ≤ 899px: ô Board ở đầu thẻ nên danh sách nằm dưới tên và dòng nguồn, không đổi gì thêm.
+
+### UI-5. Công tắc "Hạn chế" (`admin-project-restricted`) trên mọi hàng
+**Vị trí:** ô Thao tác (cột `sr-only` "Thao tác", rộng 120px → **152px**), **trên** nút `admin-project-remove` hoặc ghi chú `admin-project-config-note` (cột dọc, `gap: --space-2`). Có ở **mọi** board, kể cả `config` (Câu 4). Hẹp ≤ 899px: ô Thao tác cuối thẻ thành hàng ngang `flex-wrap` (công tắc rồi nút/ghi chú), căn trái.
+
+**Phần tử:**
+- `label` (flex, `gap: --space-2`, `align-items: flex-start`, `cursor: pointer`) gồm:
+  - `input type="checkbox" role="switch" data-testid="admin-project-restricted"` `checked={đang hiện}` `data-restricted="true|false"` (giá trị server đã lưu, như `data-shared` của 115) `aria-label="Hạn chế board {name}"` (`{name}` = `projectName`, như `aria-label` của nút gỡ). Dáng công tắc 115 (36×20px, viền `--border-strong`, nền `--surface-2`; bật: nền và viền `--ai`, núm `--on-ai`; `disabled` mờ 0.7).
+  - `span` cột dọc: `span.t-ui` "Hạn chế" (`aria-hidden="true"`, tên truy cập đã có trong `aria-label`); `span.t-meta` muted `role="status"` dòng trạng thái: đã lưu bật "Member không tự cấp được" · đã lưu tắt "Member tự cấp được" · đang lưu "Đang lưu…". Trạng thái luôn có chữ, không chỉ dựa vào màu/vị trí núm.
+- **Primitive:** `shared/ui/Switch` (chỉ dáng của `input` 115: nhận `checked`, `disabled`, `onChange`, `aria-*`, `data-*`, không `className`), `SharedScopeBlock` của 115 dùng lại (DOM không đổi: `input type="checkbox" role="switch"`, cùng testid, e2e 115/116 `getByRole("switch")` giữ). Cập nhật bảng `shared/ui` trong `apps/app/web/CLAUDE.md`. GATE 2 điểm 3.
+
+**Hành vi:** bấm (hoặc Space) là gửi ngay `PUT /api/projects/:seq/restricted { restricted: <giá trị mới> }`; không nút Lưu.
+- Đang gửi: `checked` = giá trị mới (lạc quan), `disabled`, `aria-busy="true"`, dòng trạng thái "Đang lưu…". Mỗi hàng một lần gửi một lúc; các hàng khác vẫn bấm được.
+- Thành công (200 `{ seq, restricted }`): invalidate khoá `["admin","projects","manage"]` (hoặc chờ tín hiệu đẩy của route `write`); `data-restricted`, `checked`, dòng trạng thái theo giá trị đã lưu.
+- Lỗi: `checked` về giá trị đã lưu; `p.t-meta role="alert" data-testid="admin-project-restricted-error" data-error-code=<mã>`, chữ `--status-failed`, ngay dưới công tắc trong ô Thao tác; giữ tới lần bấm kế tiếp ở hàng đó hoặc tới khi giá trị đã lưu đổi.
+
+  | `data-error-code` | Câu | Sau lỗi |
+  |---|---|---|
+  | `project_not_found` | "Không lưu được: board không còn được theo dõi." | làm mới danh sách (hàng biến mất cùng câu) |
+  | `unknown` (mạng, 5xx, `invalid_input`, phản hồi lạ) | "Không lưu được, hãy thử lại." | giữ |
+  401/403 để `session-expiry` lo.
+- Dữ liệu server đổi (tab khác, tín hiệu đẩy) khi hàng không đang gửi → công tắc theo giá trị mới.
+- Đổi cờ không đổi chip "Mới", huy hiệu, số member (D-1).
+- `ProjectManageRowDto` thêm `restricted: boolean`.
+
+### UI-6. Huy hiệu `admin-projects-new-badge`: câu trình đọc màn hình theo loại mục
+- Số hiện (`count`) = `newCount` (cả hai loại; công thức 120a không đổi). Tông `info`, testid, vị trí như 120a UI-5.
+- `description` theo số mục `isNew` của từng loại trên mọi board (`n` = loại `added`, `m` = loại `self_granted`):
+  - `m = 0`: "{n} board mới do người khác thêm" (**đúng từng chữ 120a**, e2e `120a…:380`).
+  - `n = 0`: "{m} lượt tự cấp quyền xem mới".
+  - cả hai: "{n} board mới do người khác thêm, {m} lượt tự cấp quyền xem mới".
+  - `newCount > 0` mà không đếm được loại nào (loại lạ): câu 120a với `newCount`.
+- Huy hiệu tới không tải lại sau lượt tự cấp: `POST /api/projects/self-grant` 2xx phát mọi chủ đề translator (gồm `translator.projects`, D-8) nên query dùng chung làm mới.
+
+### data-testid
+- Mới: `wizard-self-grant` (`data-state="ready|granting|error"`), `wizard-self-grant-submit`, `wizard-self-grant-error` (`data-error-code`), `wizard-self-grant-link`, `admin-projects-restricted-help`, `admin-project-self-grants`, `admin-project-self-grant`, `admin-project-self-grants-more`, `admin-project-restricted` (`data-restricted`, `role="switch"`, `checked`), `admin-project-restricted-error` (`data-error-code`). Không testid mới nào bắt đầu bằng `nav-admin-` (e2e 068 AC-1, 120a AC-2 so đúng mảng testid có tiền tố đó).
+- Thuộc tính mới trên testid cũ: `wizard-add-error` thêm giá trị `data-error-code="self_grantable"`.
+- Dùng lại không đổi: mọi testid của 013b, 118 (`wizard-project-error`, `wizard-project-error-link`, `wizard-member-owners`, `wizard-confirm-visibility-note`, `add-project-page`, …), 120a (`admin-projects-list`, `admin-project-row`, `admin-project-added-by`, `admin-project-members`, `admin-project-new`, `admin-project-remove`, `admin-project-config-note`, `admin-projects-new-badge`, `nav-admin-projects`, …), `backlog-project-title`, `viewing-project-option`.
+
+### Khác nhau giữa A và D (Câu 1)
+| Chỗ | (A) mọi board hạn chế sẵn | (D) chỉ board member thêm hạn chế sẵn |
+|---|---|---|
+| Câu cuối của `admin-projects-restricted-help` (UI-4) | câu (A) | câu (D) |
+| Công tắc ban đầu trên `/admin/projects` (dữ liệu) | bật ở mọi hàng, kể cả board admin vừa thêm | tắt ở board `config`, board có sẵn, board admin thêm; bật ở board member thêm |
+| Member kiểm URL board `config`/board có sẵn ngay sau khi cài (dữ liệu) | `wizard-project-error` `tracked_not_granted` (copy 118) tới khi admin tắt hạn chế | khối `wizard-self-grant` ngay |
+| Member kiểm URL board admin vừa thêm | `tracked_not_granted` tới khi admin tắt hạn chế | khối `wizard-self-grant` |
+| Member kiểm URL board member khác thêm | `tracked_not_granted` | `tracked_not_granted` |
+| e2e đã khoá | không đỏ | `e2e/specs/118-member-add-board.spec.ts:372–384` đỏ (board `config` `org:fake/1` thành `self_grantable`) |
+
+Mọi phần còn lại (bố cục, copy, testid, trạng thái của UI-1…UI-6) chung cho hai phương án. Nếu "A" là phương án A gốc của analyst (board admin thêm mở sẵn): giao diện vẫn như trên, chỉ đổi câu cuối (biến thể thứ ba ở UI-4) và giá trị ban đầu (board admin thêm tắt).
+
+### Cần duyệt ở GATE 2
+1. **Lượt tự cấp nằm trong ô Board** (dưới dòng nguồn), không thêm cột: bảng 120a ở 900–1199px đã hẹp (rộng 900px: cột Board ≈ 140px), thêm cột 176px thì cột Board mất chỗ; ô "Thêm bởi" mang testid `admin-project-added-by` nên không đặt gì vào đó. Phương án: cột mới "Tự cấp" + đổi điểm chuyển sang thẻ lên ≤ 1199px.
+2. **Công tắc ở ô Thao tác** (cột 120 → 152px), trên nút gỡ/ghi chú cấu hình, mọi board. Phương án: cột riêng "Hạn chế" (cùng vấn đề độ rộng như điểm 1).
+3. **Primitive `Switch` mới ở `shared/ui`** (lần dùng thứ hai sau 115, quy tắc hai lần; 115 chuyển sang dùng, DOM không đổi). Phương án: chép CSS công tắc vào `ProjectListBlock.module.css`, giữ 115 nguyên.
+4. **Câu mặc định trong đoạn giải thích** (chỗ duy nhất giao diện khác giữa A và D): mặc định có câu (admin biết vì sao board đang hạn chế). Phương án: bỏ câu cuối, giao diện giống hệt hai phương án.
+5. **`already_tracked` khi tự cấp:** mặc định câu + link `wizard-self-grant-link` (theo D-10). Phương án: điều hướng thẳng Backlog như thành công (member đã đạt mục đích).
+6. **Đua ở bước Xác nhận:** nút tự cấp ngay trong `wizard-add-error`, `wizard-add` vô hiệu khi lỗi là `self_grantable`, `not_tracked` thì bỏ lỗi thêm và bật lại `wizard-add`. Phương án: chỉ câu "Quay lại bước Project để kiểm lại" (thêm hai lần bấm, ít logic hơn).
+7. **Lỗi kết thúc bỏ nút tự cấp** (`tracked_not_granted`, `owner_not_allowed`, `not_tracked`, `already_tracked`); `unknown` giữ nút.
+8. **Câu `tracked_not_granted` khi tự cấp** = "Không mở được quyền xem: admin vừa đổi cài đặt của board này." + nguyên câu gợi ý của 118; không chữ "hạn chế" (Câu 8).
+9. **Ngoài D-10 (giữ hoặc bỏ từng mục):** câu thêm ở câu dẫn trang wizard của member (để member biết dán URL board đồng nghiệp đã thêm); câu của dòng `role="status"` ở bước Project; `wizard-self-grant-link`; `admin-projects-restricted-help`; `admin-project-self-grants-more` (`details`, 3 lượt mới nhất trước + "Và {n} lượt khác"); `data-restricted`; dòng trạng thái dưới công tắc; `admin-project-restricted-error`; câu huy hiệu cho loại lạ.
+10. **Không đánh dấu "mới" từng lượt tự cấp**, chỉ chip "Mới" của hàng (luật 120a); lượt mới nhất đứng đầu.
+11. **Không đổi câu dẫn trang `/admin/projects`** (đã khoá `118…:78`/`:477`, `120a…:58`/`:302` bằng `toContainText`) dù câu chưa nhắc tự cấp và hạn chế; phần giải thích nằm trong khối. Phương án: thêm một câu **sau** câu cũ (vẫn xanh).
+12. **AC cần chỉnh theo Câu 1** (không phải thay đổi giao diện; analyst/orchestrator quyết): AC-4 (công tắc ban đầu từng hàng) theo phương án chọn; với (A) mọi board hạn chế sẵn, AC-1, AC-2, AC-3, AC-5 cần thêm bước admin tắt hạn chế P2 trước khi member kiểm; với (D) re-lock `118…:372–384` (ngoài mục 9).
+
+**e2e đã khoá:** theo giao diện ở trên, không file nào đỏ ở cả hai phương án; riêng phương án (D) làm đỏ `e2e/specs/118-member-add-board.spec.ts:372–384` qua dữ liệu (`:373` `data-error-code` thành không có `wizard-project-error`, kéo theo `:374–379`; `:384` thân `inspect` thành `{ error: "self_grantable", title: "Fake Project" }`). Đã rà, không đỏ: `118…:269–270` (câu dẫn trang member, `toContainText`, câu mới thêm sau), `118…:276` (`wizard-member-owners` `toHaveText`, không đổi), `118…:280–281` (`wizard-confirm-visibility-note`, câu bước Xác nhận), `118…:477` (câu dẫn `/admin/projects`), `118…:481`, `:486` (`member-owners`, `getByLabel(OWNERS_LABEL)` không trùng `aria-label` công tắc), `118…:582–583`, `:588–590` (admin: không câu member, `already_tracked` có `#1`); `120a…:302–303` (câu dẫn trang, đoạn mới không chứa `OLD_LEAD_TAIL`), `120a…:312–313`, `:508` (heading và câu dẫn khối, đoạn mới ở `p` riêng), `120a…:317–344`, `:503–507` (hàng: `toContainText`, ô `admin-project-added-by` không đổi, `admin-project-members` `toHaveText("1")` trên `span`, `admin-project-config-note` `toHaveText` trên phần tử riêng), `120a…:378–392` (huy hiệu: số, không `svg`, câu khi chỉ có board mới, mảng `nav-admin-*`), `120a…:397–422` (chip "Mới", không lượt tự cấp nào trong 120a), `120a…:465` (focus `h2` sau khi gỡ); `068…:121–125` (mảng `nav-admin-*`); `115`, `116…:1007` (`getByRole("switch")` trong `ai-shared-scope-block`: primitive giữ DOM); `031` AC-10, `052` AC-1/AC-6, `061` AC-7 (member chỉ gọi `POST /api/projects/self-grant` khi bấm; huy hiệu chỉ admin mount); `013b`, `022`, `023`, `048` (admin không nhận `self_grantable`; footer `wizard-add` chỉ vô hiệu với mã đó).
+
+Không tự kiểm được: (a) render thật (sáng/tối, hẹp) của khối `wizard-self-grant` (nút trong `Notice` mặc định), danh sách lượt tự cấp + `details` trong ô Board, công tắc + dòng trạng thái trong cột 152px và trong thẻ ≤ 899px; (b) tương phản `--status-failed` trên `--surface-1` của `Notice` mặc định (theo giá trị token ≥ 4.5:1 cả hai theme, cần nhìn ảnh); (c) số lần tải lại do `self-grant` phát mọi chủ đề translator + `admin.members` (implementer kiểm bằng e2e AC-2).
 
 ## Ngoài phạm vi
 - Tự cấp từ URL **issue** (117 "Mở issue bằng URL" vẫn trả "không tồn tại" với issue ngoài phạm vi); tự cấp từ màn `/projects` hay danh sách board có sẵn (member không thấy board chưa được cấp).
@@ -304,3 +434,4 @@ Mục 9 của epic **không có dòng 119**. Theo mặc định Câu hỏi 1, 7,
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 14 AC (5 e2e mới, 1 khoá bằng e2e đã có không sửa, 8 unit/integration), Cần UI có (đề xuất đặc tả bằng chữ, không canvas, Câu 9). Cỡ M (trên S–M của roadmap: thêm lịch sử tự cấp + công tắc admin), hai lượt implementer. ADR-0057 Proposed (cờ `restricted` + mặc định theo đường ghi, `selfGrantDecision`, `SelfGrantProject` + event `ProjectSelfGranted` → `GrantProjectToAdder` dùng lại, bảng `project_self_grant`, `activity` loại `self_granted`, 2 route mới + mã 409 `self_grantable`); ADR-0053 "Bổ sung 119" (draft); draft UL, `tracking.md`, `identity-access.md`, `context-map.md`. **Không re-lock** theo mặc định Câu 1, 7, 8 (board `config` và board member thêm mặc định hạn chế nên 118 AC-3 `:372–384` và câu "chỉ bạn và admin xem được" `:51–59` giữ xanh; câu huy hiệu 120a `:380` giữ khi chỉ có board mới). Phương án B/C của Câu 1 re-lock ngoài mục 9 (liệt kê ở mục Re-lock). 12 câu hỏi mở; chạm epic: Câu 1 (mặc định của cờ, giữ QĐ 4), Câu 2 (một lần bấm), Câu 3 (= epic 12.5), Câu 7 (huy hiệu). Rủi ro: mục 10 dòng 1 của epic áp cho tự cấp; ngay sau khi cài không board nào tự cấp được tới khi admin bỏ hạn chế; màn Thành viên "ghi sau thắng" xoá được quyền tự cấp |
 | GATE 1 | 2026-12-16 | orchestrator tự duyệt (uỷ quyền) câu 2–12 theo mặc định analyst (một lần bấm sau Kiểm tra; bật hạn chế không thu hồi; chỉ admin đặt cờ trên `/admin/projects`; Kiểm tra trả `title`; lịch sử mỗi lượt một hàng, gỡ board thì xoá; huy hiệu dùng chung; giữ copy `tracked_not_granted`; design bằng chữ; một story M hai lượt; chấp nhận ca `no_tool`; `AddProject` trả `self_grantable` không ghi). **Câu 1 (mặc định của cờ hạn chế) chờ user**: phương án A của analyst để app đặt sẵn "hạn chế" cho board config và board có sẵn, lệch chữ "do admin đặt" của epic QĐ 5; phương án sát epic (board config, board có sẵn, board admin thêm mở; board member thêm hạn chế để giữ QĐ 4) làm đỏ `e2e/specs/118-member-add-board.spec.ts:372–384` (ngoài mục 9). Spec approved trừ câu 1. |
+| 2 Design | 2026-12-16 | designer: đặc tả bằng chữ, không canvas (UI-1…UI-6): khối `wizard-self-grant` ở bước Project của member (`Notice` mặc định, tên board, hai câu, nút "Xem board này" `wizard-self-grant-submit`, `data-state` ready/granting/error; thành công → `/backlog?project=<seq>`); đua ở bước Xác nhận: `wizard-add-error` `self_grantable` kèm cùng nút, `wizard-add` vô hiệu; `wizard-self-grant-error` theo mã (`tracked_not_granted` chứa nguyên câu 118, `owner_not_allowed`, `not_tracked`, `already_tracked` + `wizard-self-grant-link`, `unknown` giữ nút); `/admin/projects`: lượt tự cấp trong ô Board (`admin-project-self-grants`, 3 mới nhất + `details` "Và {n} lượt khác"; ô "Thêm bởi" không đổi), công tắc `admin-project-restricted` (`role="switch"`, `data-restricted`, dòng trạng thái có chữ, lưu ngay, lỗi `admin-project-restricted-error`) trong ô Thao tác của mọi hàng, đoạn `admin-projects-restricted-help`; câu huy hiệu theo loại mục (giữ đúng câu 120a khi chỉ có board mới). Đề xuất primitive `shared/ui/Switch` (lần dùng thứ hai sau 115). Giao diện chung cho phương án A và D của Câu 1; khác duy nhất một câu trong `admin-projects-restricted-help` (+ dữ liệu: công tắc ban đầu, board nào cho tự cấp). 12 điểm GATE 2. e2e đã khoá: giao diện không làm đỏ file nào; phương án D làm đỏ `e2e/specs/118-member-add-board.spec.ts:372–384` qua dữ liệu |
