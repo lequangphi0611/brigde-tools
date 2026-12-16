@@ -78,7 +78,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     jiraCalls = 0;
     jira = (date) => ({
       ok: true,
-      day: { date: D(date), today: TODAY, readAt: "2026-12-11T03:00:00.000Z", readTime: "10:00", totalSeconds: 3600, worklogs: [{ id: "1", issueKey: "SM-9", issueSummary: "Họp", startedAt: "x", startTime: "09:00", timeSpentSeconds: 3600, issueUrl: null }] },
+      day: { date: D(date), today: TODAY, readAt: "2026-12-11T03:00:00.000Z", readTime: "10:00", totalSeconds: 3600, worklogs: [{ id: "1", issueKey: "SM-9", issueSummary: "Họp", startedAt: "x", startTime: "09:00", timeSpentSeconds: 3600, issueUrl: null, description: "Ghi chú đã log trên Jira" }] },
     } as unknown as ReadMyWorklogDayResult);
     rules = RULES;
     logs = [];
@@ -89,8 +89,8 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
       readAt: "2026-12-11T03:00:00.000Z",
       readTime: "10:00",
       days: [
-        { date: D("2026-12-07"), totalSeconds: 25_200, worklogs: [{ id: "1", issueKey: "SM-1", issueSummary: "Log", startedAt: "2026-12-07T02:00:00.000Z", startTime: "09:00", timeSpentSeconds: 25_200, issueUrl: "https://j.test/browse/SM-1" }] },
-        { date: D("2026-12-08"), totalSeconds: 10_800, worklogs: [{ id: "2", issueKey: "XY-9", issueSummary: null, startedAt: "2026-12-08T06:30:00.000Z", startTime: "13:30", timeSpentSeconds: 10_800, issueUrl: "https://j.test/browse/XY-9" }] },
+        { date: D("2026-12-07"), totalSeconds: 25_200, worklogs: [{ id: "1", issueKey: "SM-1", issueSummary: "Log", startedAt: "2026-12-07T02:00:00.000Z", startTime: "09:00", timeSpentSeconds: 25_200, issueUrl: "https://j.test/browse/SM-1", description: null }] },
+        { date: D("2026-12-08"), totalSeconds: 10_800, worklogs: [{ id: "2", issueKey: "XY-9", issueSummary: null, startedAt: "2026-12-08T06:30:00.000Z", startTime: "13:30", timeSpentSeconds: 10_800, issueUrl: "https://j.test/browse/XY-9", description: null }] },
         { date: D("2026-12-09"), totalSeconds: 0, worklogs: [] },
         { date: D("2026-12-10"), totalSeconds: 0, worklogs: [] },
         { date: TODAY, totalSeconds: 0, worklogs: [] },
@@ -174,6 +174,7 @@ describe("095 SendChatMessage (D-8, AC-11, AC-12)", () => {
     expect(content.ruleSet.instruction).toBe("Description tiếng Việt, ngắn.");
     expect(content.drafts.map((d: { description: string }) => d.description)).toEqual(["trong cửa sổ"]);
     expect(content.logged).toEqual({ date: "2026-12-11", worklogs: [{ issueKey: "SM-9", summary: "Họp", minutes: 60 }] });
+    expect(ai.requests[3]?.content).not.toContain("Ghi chú đã log"); // (113 D-3) description đã log không vào prompt
     expect(content.recentMessages).toHaveLength(6);
     expect(content.recentMessages[0]).toEqual({ role: "user", text: "tin 0" });
     expect(content.message).toBe("tin 3");

@@ -31,7 +31,7 @@ const QUESTION: AssistantPayload = {
     range: { from: "2026-12-07" as VnDate, to: TODAY },
     logged: {
       snapshotAt: T0,
-      rows: [{ date: TODAY, startTime: "09:00", issueKey: "SM-7", issueSummary: null, seconds: 7200, issueUrl: "https://jira.test/browse/SM-7" }],
+      rows: [{ date: TODAY, startTime: "09:00", issueKey: "SM-7", issueSummary: null, seconds: 7200, issueUrl: "https://jira.test/browse/SM-7", description: null }],
       totalSeconds: 7200,
       count: 1,
       shown: 1,
@@ -125,6 +125,30 @@ describe("095 SqliteChatRepository (D-9, AC-14)", () => {
     for (const answer of [{ ...a, status: "boss" }, { ...a, link: "home" }, { ...a, reason: "x" }, { ...a, logged: { ...a.logged, rows: [{ date: TODAY }] } }, { ...a, extra: 1 }, "x"]) {
       db.raw.prepare("UPDATE worklog_chat_message SET payload = ?").run(JSON.stringify({ ...QUESTION, answer }));
       expect(() => repo.messagesOf(t.id), JSON.stringify(answer)).toThrow(StorageError);
+    }
+  });
+
+  it("113 AC-10: dòng bảng có description lưu và đọc lại; description null không ghi khoá; payload cũ không khoá → null; không phải chuỗi → corrupt", () => {
+    const t = repo.createThread(7, T0);
+    const a = QUESTION.answer!;
+    const row0 = a.logged!.rows[0]!;
+    const withDescription: AssistantPayload = {
+      ...QUESTION,
+      answer: { ...a, logged: { ...a.logged!, rows: [{ ...row0, description: "Sửa form\nsao-mai/web#12" }, { ...row0, startTime: "13:00", description: null }], count: 2, shown: 2 } },
+    };
+    const m = repo.appendMessage(t.id, { role: "assistant", text: "x", payload: withDescription }, T0);
+    const stored = JSON.parse((db.raw.prepare("SELECT payload FROM worklog_chat_message WHERE id = ?").get(m.id) as { payload: string }).payload);
+    expect(stored.answer.logged.rows.map((r: object) => "description" in r)).toEqual([true, false]);
+    expect(repo.messagesOf(t.id).map((x) => x.payload)).toEqual([withDescription]);
+
+    // Payload ghi trước 113 (rows không có khoá description) đọc thành description null.
+    const { description: _d, ...legacyRow } = row0;
+    db.raw.prepare("UPDATE worklog_chat_message SET payload = ?").run(JSON.stringify({ ...QUESTION, answer: { ...a, logged: { ...a.logged, rows: [legacyRow] } } }));
+    expect(repo.messagesOf(t.id)[0]?.payload).toEqual(QUESTION);
+
+    for (const description of [42, null, { t: "x" }]) {
+      db.raw.prepare("UPDATE worklog_chat_message SET payload = ?").run(JSON.stringify({ ...QUESTION, answer: { ...a, logged: { ...a.logged, rows: [{ ...legacyRow, description }] } } }));
+      expect(() => repo.messagesOf(t.id), JSON.stringify(description)).toThrow(StorageError);
     }
   });
 

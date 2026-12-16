@@ -21,6 +21,8 @@ export interface MyWorklog {
   readonly timeSpentSeconds: number;
   /** `<địa chỉ Jira>/browse/<KEY>`. */
   readonly issueUrl: string;
+  /** (113 D-3) Description worklog (`JiraWorklog.comment`): chữ thuần đã chuẩn hoá; không có → `null` (HTTP bỏ khoá). */
+  readonly description: string | null;
 }
 
 /** Tổng giờ và worklog của một ngày VN (090 D-5). */
@@ -162,6 +164,7 @@ export class ReadMyWorklogs {
           startTime: vnTimeOf(new Date(w.startedAt)),
           timeSpentSeconds: w.timeSpentSeconds,
           issueUrl: jiraBrowseUrlOf(credential.baseUrl, w.issueKey),
+          description: w.comment,
         })),
       })),
     };
