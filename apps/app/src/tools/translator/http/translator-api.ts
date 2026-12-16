@@ -21,6 +21,9 @@ import type { AddProjectInput, AddProjectResult, ProjectAdder } from "../context
 import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
 import type { SetMemberProjectOwnersResult } from "../contexts/tracking/application/set-member-project-owners.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
+import type { PreviewProjectRemovalResult, RemoveProjectResult } from "../contexts/tracking/application/remove-project.ts";
+import type { AdvanceProjectActivitySeenResult } from "../contexts/tracking/application/advance-project-activity-seen.ts";
+import type { ProjectRemover } from "../contexts/tracking/domain/project-removal.ts";
 import type { TranslateNowOptions, TranslateNowResult } from "../contexts/translation/application/translate-now.ts";
 import type { TranslationRequester } from "../contexts/translation/domain/translation-job.ts";
 import type { CancelIssueTranslationResult } from "../contexts/translation/application/cancel-issue-translation.ts";
@@ -109,6 +112,15 @@ export interface TranslatorApiDeps {
     list: () => readonly string[];
     set: (owners: readonly string[]) => SetMemberProjectOwnersResult;
   };
+  /**
+   * (120a, D-3, ADR-0056 QĐ 1) Gỡ board: `RemoveProject` (một `UnitOfWork`; handler `ProjectRemoved` của Translation, Notification,
+   * Identity cùng transaction). Nhánh thật in một dòng `[projects] REMOVE …` (kèm số hàng quyền và link mời đã thu hồi).
+   */
+  removeProject: (seq: number, remover: ProjectRemover) => RemoveProjectResult;
+  /** (120a, D-3) Xem trước gỡ board: cùng quyết định và kế hoạch dọn, chỉ đọc, không log. */
+  previewProjectRemoval: (seq: number, viewer: ProjectRemover) => PreviewProjectRemovalResult;
+  /** (120a, D-7) Lưu mốc đã xem màn project của người xem (chỉ tiến; `upTo` sau giờ hiện tại → `in_future`). */
+  advanceProjectsSeen: (viewer: ViewerId, upTo: string) => AdvanceProjectActivitySeenResult;
   /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
   selectViewingProject: (viewer: ViewerId, seq: number, scope: ProjectScope) => SelectViewingProjectResult;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */

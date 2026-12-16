@@ -10,6 +10,8 @@ import { EngineCallLog } from "./tools/translator/test-harness/recording-engine.
 import { SqliteTranslationJobRepository } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
 import { SqliteUserAccountRepository } from "./contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
 import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
+import { SqliteInviteRepository } from "./contexts/identity-access/infrastructure/sqlite-invite-repository.ts";
+import { SqliteToastRepository } from "./tools/translator/contexts/notification/infrastructure/sqlite-toast-repository.ts";
 import { startup } from "./startup.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
@@ -1081,6 +1083,51 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       expect(added).toMatchObject({ kind: "added" });
       expect(access.grantsOf(member)).toEqual([{ tool: "translator", projects: ["org:fake/2"] }]);
       await waitLine(a.lines, /^\[poll\] BASELINE project=1 /);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
+    it("120a AC-11 nhánh thật: deps.removeProject gọi handler của Translation, Notification, Identity; dòng REMOVE có số thu hồi", async () => {
+      const a = bootNoProject({}, board);
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[poll\] IDLE no_project/);
+      const db = a.deps.storage;
+      const T = "2026-12-01T00:00:00.000Z";
+      const accounts = new SqliteUserAccountRepository(db);
+      const access = new SqliteUserAccessRepository(db);
+      const admin = accounts.add({ username: "boss", usernameKey: "boss", role: "admin", passwordHash: "h", createdAt: T }).id;
+      const m7 = accounts.add({ username: "m7", usernameKey: "m7", role: "member", passwordHash: "h", createdAt: T }).id;
+      const m8 = accounts.add({ username: "m8", usernameKey: "m8", role: "member", passwordHash: "h", createdAt: T }).id;
+      access.replaceGrants(m7, [{ tool: "translator", projects: [] }], T);
+      access.replaceGrants(m8, [{ tool: "translator", projects: [] }], T);
+      expect(a.deps.memberProjectOwners.set(["fake"])).toMatchObject({ ok: true });
+      expect(a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] }, { userId: m7, scope: { kind: "only", projectIds: new Set<string>() } })).toMatchObject({ kind: "added", seq: 1 });
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 issues=2 /);
+      access.replaceGrants(m8, [{ tool: "translator", projects: ["org:fake/2"] }], T);
+      const invites = new SqliteInviteRepository(db);
+      const link = invites.add({ token: "tok-120a", grants: [{ tool: "translator", projects: ["org:fake/2"] }], createdBy: admin, createdAt: T, expiresAt: null });
+      new SqliteTranslationJobRepository(db).enqueue({ projectId: "org:fake/2", issueId: "I_1", contentIds: ["title:I_1"], reason: "new_issue", occurredAt: T });
+      db.raw.prepare("INSERT INTO content_translation (content_id, issue_id, source_hash, text, model, translated_at) VALUES ('title:I_1', 'I_1', 'h', 'bản dịch', NULL, ?)").run(T);
+      new SqliteToastRepository(db).recordIfAbsent({ projectId: "org:fake/2", issueId: "I_1", kind: "new_issue", at: T });
+      const count = (sql: string) => (db.raw.prepare(sql).get() as { n: number }).n;
+
+      const m7Scope = { userId: m7, scope: { kind: "only", projectIds: new Set(["org:fake/2"]) } } as const;
+      expect(a.deps.previewProjectRemoval(1, m7Scope)).toEqual({ kind: "denied", seq: 1, title: "Bảng thứ hai", reason: "shared_with_others" });
+      expect(a.deps.removeProject(1, m7Scope)).toEqual({ kind: "denied", reason: "shared_with_others", seq: 1 });
+      expect(a.lines).toContain(`[projects] REMOVE DENIED reason=shared_with_others project=1 by=${m7}`);
+      expect(a.deps.previewProjectRemoval(1, { userId: admin, scope: ALL })).toEqual({ kind: "ok", seq: 1, title: "Bảng thứ hai", purge: 2, keep: 0, memberCount: 2 });
+
+      expect(a.deps.removeProject(1, { userId: admin, scope: ALL })).toEqual({ kind: "removed", seq: 1, purged: 2, kept: 0 });
+      expect(a.lines).toContain(`[projects] REMOVE project=1 by=${admin} purged=2 kept=0 grants=2 invites=1`);
+      expect(count("SELECT count(*) AS n FROM job")).toBe(0);
+      expect(count("SELECT count(*) AS n FROM content_translation")).toBe(0);
+      expect(count("SELECT count(*) AS n FROM toast")).toBe(0);
+      expect(count("SELECT count(*) AS n FROM issue")).toBe(0);
+      expect(count("SELECT count(*) AS n FROM user_project_grant")).toBe(0);
+      expect(invites.findById(link)?.grants).toEqual([{ tool: "translator", projects: [] }]);
+      expect(a.deps.removeProject(1, { userId: admin, scope: ALL })).toEqual({ kind: "project_not_found" });
+      expect(a.lines).toContain(`[projects] REMOVE NOT_FOUND by=${admin}`);
+      expect(a.lines.filter((l) => l.startsWith("[projects] REMOVE")).join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example/);
       a.lifecycle.shutdown();
       await vi.waitFor(() => expect(a.exits).toEqual([0]));
     });

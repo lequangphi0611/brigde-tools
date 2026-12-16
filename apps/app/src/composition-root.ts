@@ -153,7 +153,11 @@ import { InspectProject, type InspectProjectResult } from "./tools/translator/co
 import { SettingMemberProjectOwners } from "./tools/translator/contexts/tracking/infrastructure/setting-member-project-owners.ts";
 import type { MemberProjectOwners } from "./tools/translator/contexts/tracking/application/member-project-owners.port.ts";
 import { SetMemberProjectOwners } from "./tools/translator/contexts/tracking/application/set-member-project-owners.ts";
-import { formatAddLine, formatInspectLine } from "./tools/translator/contexts/tracking/application/projects-line.ts";
+import { formatAddLine, formatInspectLine, formatRemoveLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
+import { PreviewProjectRemoval, RemoveProject } from "./tools/translator/contexts/tracking/application/remove-project.ts";
+import { AdvanceProjectActivitySeen } from "./tools/translator/contexts/tracking/application/advance-project-activity-seen.ts";
+import type { ProjectAudience } from "./tools/translator/contexts/tracking/application/project-audience.port.ts";
+import { SqliteProjectActivitySeen } from "./tools/translator/contexts/tracking/infrastructure/sqlite-project-activity-seen.ts";
 import { formatProjectsSyncLine } from "./tools/translator/contexts/tracking/application/projects-sync-line.ts";
 import type { PollRecordStore } from "./tools/translator/contexts/tracking/application/poll-record-store.port.ts";
 import type { EngineRunRecordStore } from "./tools/translator/contexts/translation/application/engine-run-record-store.port.ts";
@@ -237,6 +241,8 @@ import type { InviteSignupApiDeps } from "./server/identity/invite-signup-api.ts
 import { GetInvitePreview, SignUpWithInvite } from "./contexts/identity-access/application/sign-up-with-invite.ts";
 import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
 import { GrantProjectToAdder } from "./contexts/identity-access/application/grant-project-to-adder.ts";
+import { RevokeRemovedProject } from "./contexts/identity-access/application/revoke-removed-project.ts";
+import { ReadProjectAudience } from "./contexts/identity-access/application/read-project-audience.ts";
 import { GRANTABLE_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
@@ -463,6 +469,10 @@ export interface WiredIdentity {
   setUserAccess: SetUserAccess;
   /** (118) Cấp board cho người vừa thêm nó: handler `ProjectAdded` lắp bằng `wireProjectAddedGrant`. */
   grantProjectToAdder: GrantProjectToAdder;
+  /** (120a) Thu hồi board đã gỡ: handler `ProjectRemoved` lắp bằng `wireProjectRemovedRevoke`. */
+  revokeRemovedProject: RevokeRemovedProject;
+  /** (120a, D-6) Người xem của board (quyền member, link mời active, tên đăng nhập): adapter `translatorProjectAudienceOf`. */
+  projectAudience: ReadProjectAudience;
 }
 
 /** Identity & Access (029): use case + repository SQLite, giới hạn đăng nhập sai trong bộ nhớ dùng `Clock`. */
@@ -535,7 +545,9 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     log: w.log,
   };
   const grantProjectToAdder = new GrantProjectToAdder({ accounts, access: userAccess });
-  return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess, grantProjectToAdder };
+  const revokeRemovedProject = new RevokeRemovedProject({ access: userAccess, invites: inviteDeps.invites });
+  const projectAudience = new ReadProjectAudience({ accounts, access: userAccess, invites: inviteDeps.invites, clock: w.clock });
+  return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess, grantProjectToAdder, revokeRemovedProject, projectAudience };
 }
 
 /**
@@ -545,6 +557,62 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
  */
 export function wireProjectAddedGrant(bus: Pick<InProcessEventBus, "subscribe">, grant: Pick<GrantProjectToAdder, "handle">): void {
   bus.subscribe("ProjectAdded", (event) => grant.handle({ userId: event.addedBy, tool: "translator", projectId: event.projectId }));
+}
+
+/**
+ * (120a, ADR-0056 QĐ 2) Tracking → Identity qua composition root: board vừa gỡ bị thu hồi (xoá mọi hàng quyền board, bỏ board khỏi
+ * quyền mẫu link mời), trong transaction của `RemoveProject` (handler chỉ ghi DB; ném → rollback cả việc gỡ). `onRevoked` nhận số
+ * đếm cho dòng log `[projects] REMOVE` (đồng bộ, cùng lời gọi). Identity không import tool, Tracking không import Identity.
+ */
+export function wireProjectRemovedRevoke(
+  bus: Pick<InProcessEventBus, "subscribe">,
+  revoke: Pick<RevokeRemovedProject, "handle">,
+  onRevoked: (counts: RevokedCounts) => void = () => {},
+): void {
+  bus.subscribe("ProjectRemoved", (event) => onRevoked(revoke.handle({ tool: "translator", projectId: event.projectId })));
+}
+
+/** (120a, D-6) Port `ProjectAudience` của Tracking trên Identity (tool `translator`); thật và fake dùng chung. */
+export function translatorProjectAudienceOf(read: Pick<ReadProjectAudience, "audienceOf" | "usernamesOf">): ProjectAudience {
+  return { audienceOf: (projectIds) => read.audienceOf("translator", projectIds), usernamesOf: (userIds) => read.usernamesOf(userIds) };
+}
+
+/**
+ * (120a) Gỡ board, xem trước, mốc đã xem màn project: lắp chung hai nhánh (handler Identity + số đếm cho log ở đây, để không nhánh
+ * nào quên dòng lắp). Translation và Notification đã đăng ký handler `ProjectRemoved` của chúng (cùng bus). Nhánh fake truyền log rỗng.
+ * Không `wake()` poller sau khi gỡ.
+ */
+function wireProjectRemoval(w: {
+  tracking: TrackingRepository;
+  storage: Database;
+  unitOfWork: UnitOfWork;
+  bus: InProcessEventBus;
+  clock: Clock;
+  identity: Pick<WiredIdentity, "revokeRemovedProject" | "projectAudience">;
+  log: (line: string) => void;
+}): Pick<TranslatorApiDeps, "removeProject" | "previewProjectRemoval" | "advanceProjectsSeen"> & { audience: ProjectAudience; seen: SqliteProjectActivitySeen } {
+  const audience = translatorProjectAudienceOf(w.identity.projectAudience);
+  const seen = new SqliteProjectActivitySeen(w.storage);
+  const NONE: RevokedCounts = { grants: 0, invites: 0 };
+  let revoked = NONE;
+  wireProjectRemovedRevoke(w.bus, w.identity.revokeRemovedProject, (counts) => {
+    revoked = counts;
+  });
+  const remove = new RemoveProject({ repository: w.tracking, audience, unitOfWork: w.unitOfWork, publisher: w.bus, clock: w.clock });
+  const preview = new PreviewProjectRemoval({ repository: w.tracking, audience });
+  const advance = new AdvanceProjectActivitySeen({ seen, clock: w.clock });
+  return {
+    audience,
+    seen,
+    removeProject: (seq, remover) => {
+      revoked = NONE;
+      const result = remove.run(seq, remover); // đã commit (ném → rollback, không log)
+      w.log(formatRemoveLine(result, remover.userId, result.kind === "removed" ? revoked : NONE));
+      return result;
+    },
+    previewProjectRemoval: (seq, viewer) => preview.run(seq, viewer),
+    advanceProjectsSeen: (viewer, upTo) => advance.run(viewer, upTo),
+  };
 }
 
 /** (118) Deps của danh sách owner cho phép member tự thêm board: đọc (mọi người có translator) và đặt (admin, có log). */
@@ -1284,6 +1352,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     });
     identityHarnessDeps.ensureDefault();
     wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
+    const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log: () => {} });
     const push = buildPush(pushHub, wiredIdentity.api);
     // 092 (D-3, D-11): tự đếm ngày thiếu theo công tắc harness (mặc định tắt, để số lần đọc Jira của 090/091 không đổi).
     // 095 (D-10): AI soạn nháp là `FakeAiProvider` theo kịch bản harness, qua cùng adapter key cá nhân với nhánh thật.
@@ -1329,6 +1398,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       inspectProject: (url, scope) => inspectUseCase.run(url, scope),
       addProject: (input, adder) => addProjectUseCase.run(input, adder),
       memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, () => {}),
+      removeProject: projectRemoval.removeProject,
+      previewProjectRemoval: projectRemoval.previewProjectRemoval,
+      advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
@@ -1444,6 +1516,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost, owners: memberProjectOwners });
   const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost, owners: memberProjectOwners, publisher: bus, clock });
   wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
+  const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   const push = buildPush(pushHub, wiredIdentity.api);
   return {
@@ -1514,6 +1587,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       return result;
     },
     memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, log),
+    removeProject: projectRemoval.removeProject,
+    previewProjectRemoval: projectRemoval.previewProjectRemoval,
+    advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
     selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
     checkEnvironment: signalAfter(createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }), pushHub, SIGNAL_ENVIRONMENT_CHECKED),
     translateNow: (issueId, options) => {
