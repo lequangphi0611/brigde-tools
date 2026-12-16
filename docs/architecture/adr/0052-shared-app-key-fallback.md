@@ -54,3 +54,20 @@
 - `AiKeySource` khai **riêng** ở hai port của worklog-assistant (`draft-assistant-ai.port.ts` của Worklog, `instruction-review-ai.port.ts` của Logging Rules), cùng dạng `"user" | "app"`, vì luật L17 (`apps/app/src/architecture.test.ts`) cấm tool import `contexts/ai-secrets`; composition root gán kiểu của Kho bí mật AI vào hai kiểu đó (TypeScript kiểm theo cấu trúc).
 - Phạm vi `key=` (quyết định 7): dòng `[worklog-ai] TURN` / `REVIEW` có ` key=user|app` khi lần gọi đã tới provider, kể cả khi lượt hỏng sau đó (`bad_output`, `too_many_entries`, `batch_in_progress`, `aborted` khi đang đọc Jira, `failed=error`); không có khi thiếu key / base URL, `drafts_too_large` hay lỗi trước lần gọi.
 - Web: phần tử `account-ai-key-in-use` trên `/account/ai-key` (query riêng `GET /api/account/ai-key/in-use`, tải lại khi focus và sau Lưu/Xoá key); thân Notice `key_not_set` của chat và Cải thiện instruction đổi; câu key chung `ai-key-shared-note` và câu thêm trong hộp xoá key của app ở Cài đặt AI.
+
+## Bổ sung 115 (Proposed, 2026-12-16, chờ GATE 1; spec `docs/features/115-shared-key-scope/spec.md`)
+Trả lời mục "Để mở" thứ nhất (phạm vi theo tính năng, danh mục tính năng).
+
+**Các lựa chọn đã cân nhắc**
+- Lưu phạm vi: (a) **danh sách tắt**, mỗi tính năng một khoá `SettingStore` `ai.sharedKeyOff.<mã>` = `"off"`; (b) danh sách bật (một mảng JSON). (b) làm tính năng thêm sau (116) tắt sẵn, trái "mặc định mọi tính năng" của epic; mảng JSON có ca hỏng và hai admin đổi hai mục ghi đè nhau.
+- Lý do khi tính năng tắt: (a) **mã mới `shared_key_off`** chỉ cho kết quả theo người dùng; (b) dùng lại `key_not_set`. (b) không chạm tool nhưng câu Notice "app chưa có key chung dùng được" sai khi app có key chung, và mâu thuẫn trang Key AI.
+- Chỗ áp phạm vi: (a) **trong luật key chung của Kho bí mật AI**, `resolveForUser(userId, feature)`; (b) ở adapter từng tool trong composition root. (b) chép luật, trang Key AI mất nguồn sự thật.
+
+**Quyết định (đề xuất)**
+1. Danh mục tính năng do nền tảng khai ở `server/` (như `GRANTABLE_TOOLS`, ADR-0031), truyền vào Kho bí mật AI như dữ liệu; hôm nay một mục `worklog`; 116 thêm đúng một mục.
+2. Lưu danh sách tắt (lựa chọn a). Hệ quả biết trước: tính năng thêm sau bật sẵn kể cả khi admin đã tắt tính năng khác.
+3. Luật key chung thêm một nhánh: key cá nhân `not_set` + tính năng tắt → `shared_key_off` (key của app không được mở), trước mọi xét key app và base URL; key cá nhân `set` / `needs_reentry` không bị phạm vi ảnh hưởng. Quyết định 3 gốc ("tập lý do thất bại không đổi") **được nới**: kết quả theo người dùng (`UserCredentialUnavailable`) có thêm `shared_key_off`; `CredentialUnavailable` của `resolve(owner)` không đổi.
+4. `resolveForUser` bắt buộc nhận mã tính năng; tham số chỉ thu hẹp, không chọn được chủ key (invariant 073/114 giữ nguyên ý).
+5. "Key đang dùng" (quyết định 5 gốc) giữ nghĩa theo key; thêm `excludedFeatures` chỉ khi `source = app` và có tính năng tắt, để body 114 giữ nguyên khi không thu hẹp.
+6. HTTP phạm vi ở route riêng `GET|PUT /api/admin/ai-settings/shared-key-scope` (như `…/provider` của 071).
+
