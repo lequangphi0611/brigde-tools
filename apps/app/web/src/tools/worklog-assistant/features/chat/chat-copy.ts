@@ -89,6 +89,11 @@ export const copy = {
       body: "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI để bắt đầu, hoặc báo admin.",
     },
     key_needs_reentry: { title: "Cần nhập lại key AI", body: "Key AI đã lưu của bạn không dùng được nữa. Nhập lại key ở trang Key AI để chat tiếp." },
+    /** 115 UI-2: admin tắt key chung cho Worklog Assistant, người dùng chưa có key riêng. */
+    shared_key_off: {
+      title: "Key chung không dùng cho Worklog Assistant",
+      body: "Admin đã tắt key chung của app cho Worklog Assistant, và bạn chưa lưu key AI riêng. Lưu key ở trang Key AI để bắt đầu, hoặc báo admin.",
+    },
     base_url_not_set: { title: "AI chưa được cài cho app", body: "Admin chưa đặt địa chỉ LiteLLM của app nên chưa chat được. Báo admin." },
     base_url_needs_reentry: { title: "Cài đặt AI của app cần làm lại", body: "Admin cần nhập lại địa chỉ LiteLLM của app nên chưa chat được. Báo admin." },
     key_rejected: {

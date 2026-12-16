@@ -8,12 +8,14 @@ import { BaseUrlBlock } from "./BaseUrlBlock.tsx";
 import { ConnectionCheckBlock } from "./ConnectionCheckBlock.tsx";
 import { deleteKeyBlocked } from "./ai-provider-logic.ts";
 import { ProviderBlock } from "./ProviderBlock.tsx";
+import { SharedScopeBlock } from "./SharedScopeBlock.tsx";
 import { useAiProvider, useAiSettings } from "./use-ai-settings.ts";
 import styles from "./AiSettingsPage.module.css";
 
 /**
  * `/admin/ai-settings` (068): base URL, key của app (dạng che), gợi ý model, kiểm thử kết nối; 071: khối "Cách gọi model khi dịch"
- * ngay sau các Notice. Trang chờ cả cài đặt lẫn provider (một trạng thái tải/lỗi chung). Mở trang không gọi gateway.
+ * ngay sau các Notice. Trang chờ cả cài đặt lẫn provider (một trạng thái tải/lỗi chung). 115: khối "Phạm vi key chung" sau khối Key
+ * của app, trước Kiểm thử kết nối, với query riêng (tải/lỗi tải chỉ trong khối). Mở trang không gọi gateway.
  */
 export function AiSettingsPage() {
   const settings = useAiSettings();
@@ -54,6 +56,7 @@ export function AiSettingsPage() {
             <ProviderBlock view={providerView} />
             <BaseUrlBlock baseUrl={view.baseUrl} />
             <AppKeyBlock key={keySignature(view.appKey)} appKey={view.appKey} deleteBlocked={deleteKeyBlocked(providerView)} />
+            <SharedScopeBlock appKey={view.appKey} />
             <ConnectionCheckBlock key={savedSignature(view)} view={view} />
           </>
         )}

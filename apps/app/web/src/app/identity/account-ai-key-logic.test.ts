@@ -8,6 +8,7 @@ import {
   checkRunState,
   checkSignature,
   fetchModelsBlocked,
+  excludedText,
   inUseDisplay,
   inUseView,
   invalidField,
@@ -209,6 +210,7 @@ describe("114 key đang dùng (account-ai-key-in-use): copy nguyên văn mục U
       variant: "default",
       title: "Tool AI đang dùng key của bạn",
       body: "Các tool AI của app gọi LiteLLM bằng key bạn đã lưu bên dưới. Nếu bạn xoá key này, tool dùng key chung của app (nếu app có).",
+      excluded: null,
     });
     expect(inUseView({ source: "app" })).toEqual({
       source: "app",
@@ -216,6 +218,7 @@ describe("114 key đang dùng (account-ai-key-in-use): copy nguyên văn mục U
       variant: "default",
       title: "Tool AI đang dùng key chung của app",
       body: "Bạn chưa lưu key riêng nên các tool AI của app dùng key chung của app; LiteLLM tính chi tiêu vào key của app. Lưu key riêng bên dưới thì tool chuyển sang key của bạn.",
+      excluded: null,
     });
   });
 
@@ -249,5 +252,27 @@ describe("114 key đang dùng (account-ai-key-in-use): copy nguyên văn mục U
     );
     expect(aiKeyCopy.deleteDialog.shared).toBe("Trong lúc đó, các tool AI dùng key chung của app nếu app có key chung dùng được.");
     expect(aiKeyCopy.introOwn).toBe("Đây là key của riêng bạn; LiteLLM tính chi tiêu vào key này. Không phải key của app.");
+  });
+});
+
+describe("115 tính năng không dùng key chung (account-ai-key-in-use-excluded, UI-3)", () => {
+  it("app + excludedFeatures: đoạn thứ hai theo nhãn; không có trường / rỗng: như 114", () => {
+    expect(inUseView({ source: "app", excludedFeatures: ["worklog"] })).toMatchObject({
+      source: "app",
+      reason: null,
+      title: "Tool AI đang dùng key chung của app",
+      excluded: "Key chung không dùng cho Worklog Assistant: admin đã tắt. Muốn dùng tính năng này, lưu key riêng bên dưới.",
+    });
+    expect(inUseView({ source: "app", excludedFeatures: [] }).excluded).toBeNull();
+    expect(inUseView({ source: "app" }).excluded).toBeNull();
+    expect(inUseView({ source: "user" }).excluded).toBeNull();
+    expect(inUseView({ source: "none", reason: "key_not_set" }).excluded).toBeNull();
+  });
+
+  it("nhiều tính năng nối \", \"; mã lạ hiện chính mã", () => {
+    expect(excludedText(["worklog", "member-translate"])).toBe(
+      "Key chung không dùng cho Worklog Assistant, member-translate: admin đã tắt. Muốn dùng các tính năng này, lưu key riêng bên dưới.",
+    );
+    expect(excludedText(["x-moi"])).toBe("Key chung không dùng cho x-moi: admin đã tắt. Muốn dùng tính năng này, lưu key riêng bên dưới.");
   });
 });

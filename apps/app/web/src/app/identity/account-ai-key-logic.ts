@@ -1,5 +1,6 @@
 import * as shared from "../ai-connection/ai-connection-logic.ts";
 import type { AiConnectionCheck, AiKeyView, AppCallFailure, CheckOutcome, CredentialUnavailable, SecretState } from "../ai-connection/ai-connection-types.ts";
+import { sharedKeyFeatureLabel } from "../ai-connection/shared-key-features.ts";
 import { aiKeyCopy } from "./account-ai-key-copy.ts";
 
 /** Quyết định thuần của trang "Key AI của bạn" (073): logic chung 068 gắn bộ copy 073, trạng thái nút theo `appBaseUrl` và key. */
@@ -14,9 +15,13 @@ export interface AccountAiKeyView {
 
 /**
  * `GET /api/account/ai-key/in-use` (114 D-3): key các tool AI của app đang dùng cho chính người dùng. Không dạng che, model hay base URL
- * của key app.
+ * của key app. 115 D-3: `excludedFeatures` (mã tính năng, thứ tự danh mục) chỉ có khi `source = "app"` và admin tắt key chung cho ít
+ * nhất một tính năng.
  */
-export type AiKeyInUse = { readonly source: "user" } | { readonly source: "app" } | { readonly source: "none"; readonly reason: CredentialUnavailable };
+export type AiKeyInUse =
+  | { readonly source: "user" }
+  | { readonly source: "app"; readonly excludedFeatures?: readonly string[] }
+  | { readonly source: "none"; readonly reason: CredentialUnavailable };
 
 /** Phần tử "key đang dùng" (`account-ai-key-in-use`): thuộc tính, kiểu Notice và copy theo nguồn / lý do. */
 export interface InUseView {
@@ -26,12 +31,22 @@ export interface InUseView {
   readonly variant: "default" | "warning";
   readonly title: string;
   readonly body: string;
+  /** 115 UI-3: đoạn thứ hai `account-ai-key-in-use-excluded` (tính năng không dùng key chung); `null` = phần tử đúng như 114. */
+  readonly excluded: string | null;
 }
 
 export function inUseView(inUse: AiKeyInUse): InUseView {
   const c = aiKeyCopy.inUse;
-  if (inUse.source === "none") return { source: "none", reason: inUse.reason, variant: "warning", title: c.noneTitle, body: c.none[inUse.reason] };
-  return { source: inUse.source, reason: null, variant: "default", ...c[inUse.source] };
+  if (inUse.source === "none") return { source: "none", reason: inUse.reason, variant: "warning", title: c.noneTitle, body: c.none[inUse.reason], excluded: null };
+  if (inUse.source === "user") return { source: "user", reason: null, variant: "default", ...c.user, excluded: null };
+  return { source: "app", reason: null, variant: "default", ...c.app, excluded: excludedText(inUse.excludedFeatures ?? []) };
+}
+
+/** Câu tính năng không dùng key chung (115 UI-3): nhãn theo mã (mã lạ = chính mã), một hay nhiều tính năng; rỗng → `null`. */
+export function excludedText(features: readonly string[]): string | null {
+  if (features.length === 0) return null;
+  const labels = features.map((f) => sharedKeyFeatureLabel(f).text);
+  return features.length === 1 ? aiKeyCopy.inUse.excludedOne(labels.join(", ")) : aiKeyCopy.inUse.excludedMany(labels.join(", "));
 }
 
 /** Trạng thái hiện của phần tử: có dữ liệu thì luôn hiện (lỗi làm mới nền giữ bản cũ); chưa có thì lỗi tải hoặc đang tải. */

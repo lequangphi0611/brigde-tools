@@ -3,7 +3,8 @@
  * tính theo giờ VN: web hiển thị nguyên văn. Mọi hàm gọi không ném (trừ khi bị huỷ bằng `signal`): lỗi mạng / thân sai dạng → `app_error`.
  */
 
-export type CredentialReason = "key_not_set" | "key_needs_reentry" | "base_url_not_set" | "base_url_needs_reentry";
+/** Lý do key/base URL của `GET /chat` và `409 ai_unavailable`; `shared_key_off` (115): admin tắt key chung cho Worklog Assistant, người dùng chưa có key riêng. */
+export type CredentialReason = "key_not_set" | "key_needs_reentry" | "shared_key_off" | "base_url_not_set" | "base_url_needs_reentry";
 export type AiFailReason = "timeout" | "key_rejected" | "access_denied" | "rate_limited" | "unreachable" | "bad_output" | "failed" | "aborted";
 export type DraftAiKind = "operations" | "clarify" | "off_topic" | "question" | "log_request";
 export type TicketSource = "rules" | "user" | "outside";
@@ -152,7 +153,7 @@ export const chatQueryKey = ["worklog-assistant", "chat"] as const;
 export const draftDayQueryKey = (date: string) => ["worklog-assistant", "drafts", date] as const;
 
 const BASE = "/api/worklog-assistant";
-const CREDENTIAL_REASONS: readonly string[] = ["key_not_set", "key_needs_reentry", "base_url_not_set", "base_url_needs_reentry"];
+const CREDENTIAL_REASONS: readonly string[] = ["key_not_set", "key_needs_reentry", "shared_key_off", "base_url_not_set", "base_url_needs_reentry"];
 const AI_FAIL_REASONS: readonly string[] = ["timeout", "key_rejected", "access_denied", "rate_limited", "unreachable", "bad_output", "failed", "aborted"];
 const KINDS: readonly string[] = ["operations", "clarify", "off_topic", "question", "log_request"];
 const SOURCES: readonly string[] = ["rules", "user", "outside"];

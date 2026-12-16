@@ -105,6 +105,9 @@ export const aiKeyCopy = {
       title: "Tool AI đang dùng key chung của app",
       body: "Bạn chưa lưu key riêng nên các tool AI của app dùng key chung của app; LiteLLM tính chi tiêu vào key của app. Lưu key riêng bên dưới thì tool chuyển sang key của bạn.",
     },
+    /** 115 UI-3: đoạn thứ hai khi `source = "app"` có `excludedFeatures`; nhãn nối ", ". */
+    excludedOne: (label: string) => `Key chung không dùng cho ${label}: admin đã tắt. Muốn dùng tính năng này, lưu key riêng bên dưới.`,
+    excludedMany: (labels: string) => `Key chung không dùng cho ${labels}: admin đã tắt. Muốn dùng các tính năng này, lưu key riêng bên dưới.`,
     noneTitle: "Tool AI chưa dùng được",
     none: {
       key_not_set: "Bạn chưa lưu key riêng và app chưa có key chung dùng được. Lưu key của bạn bên dưới, hoặc báo admin.",

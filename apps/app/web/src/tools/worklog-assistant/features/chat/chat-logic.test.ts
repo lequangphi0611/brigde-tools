@@ -171,3 +171,22 @@ describe("101 câu trả lời câu hỏi (AC-11 web)", () => {
     }
   });
 });
+
+describe("115 Notice shared_key_off (UI-2)", () => {
+  it("GET /chat và 409 ai_unavailable nhận lý do shared_key_off", () => {
+    expect(parseChat({ ai: "shared_key_off", ruleSet: null, messages: [] })).toMatchObject({ ai: "shared_key_off" });
+    expect(turnOutcomeOf({ status: 409, json: { error: "ai_unavailable", reason: "shared_key_off" } })).toEqual({
+      ok: false,
+      failure: { error: "ai_unavailable", reason: "shared_key_off" },
+    });
+    expect(turnErrorView({ error: "ai_unavailable", reason: "shared_key_off" })).toEqual({ kind: "notice", reason: "shared_key_off" });
+  });
+  it("tiêu đề, thân nguyên văn; có nút tới trang Key AI (073 D-10)", () => {
+    expect(aiNoticeView("shared_key_off")).toEqual({
+      reason: "shared_key_off",
+      title: "Key chung không dùng cho Worklog Assistant",
+      body: "Admin đã tắt key chung của app cho Worklog Assistant, và bạn chưa lưu key AI riêng. Lưu key ở trang Key AI để bắt đầu, hoặc báo admin.",
+      keyLink: true,
+    });
+  });
+});

@@ -7,7 +7,8 @@ import styles from "./AccountAiKeyBlock.module.css";
 
 /**
  * Phần tử "key đang dùng" (114) trên `/account/ai-key`, ngay sau câu giới thiệu: các tool AI của app đang gọi bằng key của bạn, key chung
- * của app, hay chưa dùng được (theo lý do). Query riêng: đang tải / lỗi tải chỉ ở phần tử này, khối Key AI vẫn dùng được. Không hiện
+ * của app, hay chưa dùng được (theo lý do); 115: đang dùng key chung mà admin tắt key chung cho tính năng nào thì thêm đoạn thứ hai nêu tính
+ * năng đó. Query riêng: đang tải / lỗi tải chỉ ở phần tử này, khối Key AI vẫn dùng được. Không hiện
  * dạng che, model hay base URL của key app.
  */
 export function AccountAiKeyInUse() {
@@ -47,6 +48,7 @@ export function AccountAiKeyInUse() {
       title={view.title}
     >
       <p>{view.body}</p>
+      {view.excluded !== null ? <p data-testid="account-ai-key-in-use-excluded">{view.excluded}</p> : null}
     </Notice>
   );
 }
