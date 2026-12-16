@@ -1,6 +1,6 @@
 # 114 — Key chung: key của app dùng thay khi người dùng chưa có key AI riêng
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: platform (nền tảng gọi model dùng chung; người dùng hôm nay: worklog-assistant 095/098/099/101; sau: 115 phạm vi theo tính năng, 116 job dịch do member yêu cầu)
 - Context: **Kho bí mật AI** (`contexts/ai-secrets`: luật chọn key, `resolveForUser` trả thêm nguồn key, use case đọc key đang dùng); HTTP nền tảng `server/ai/account-ai-key-api.ts` (một route đọc mới); composition root (adapter gọi AI của worklog); Worklog + Logging Rules của worklog-assistant (chỉ thêm nguồn key vào kết quả port và dòng log; mã lỗi, HTTP, công thức không đổi); web: trang Key AI (`apps/app/web/src/app/identity/`), Notice thiếu key của chat và Cải thiện instruction (worklog-assistant), khối key của app ở Cài đặt AI (`apps/app/web/src/app/admin/ai-settings/`). Không migration, không bảng, không event. Không đổi `packages/*`, Translation, Identity & Access
 - Cần UI: **có** (trang `/account/ai-key` cho biết key đang dùng; câu Notice `key_not_set` của chat và Cải thiện instruction; một câu "key chung" + một câu trong hộp xoá ở khối key của app trên Cài đặt AI). Mục UI để trống chờ bước design
@@ -266,3 +266,4 @@ Không đổi gì khác trong hai file (mã lỗi, status, link, số lần gọ
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-16 | analyst: spec draft, 13 AC (7 e2e, 5 unit/integration, 1 bảng kiểm tay), Cần UI có; ADR-0052 (Proposed) thay invariant 073; cập nhật draft `ai-secrets.md`, UL, context map; re-lock 2 dòng e2e trong phạm vi epic mục 9 (095 dòng 165, 098 dòng 167); không re-lock 073 với mặc định Câu hỏi 3 |
+| GATE 1 | 2026-12-16 | orchestrator tự duyệt (quyền uỷ toàn bộ, campaign member-self-serve): chốt 10 câu hỏi theo mặc định (chỉ `not_set` rơi sang key app; radio CLI không tắt key chung; route riêng `GET /api/account/ai-key/in-use`; lỗi key app → `failed`; không lộ key app cho member; câu "key chung" ở Cài đặt AI; `key=` trong log; đổi thân Notice `key_not_set`; port chưa có tham số tính năng). Re-lock 095 dòng 165 + 098 dòng 167 (thân Notice) nằm trong mục 9 của epic, làm ở bước khoá e2e. Spec approved. (Bản draft của spec lỡ vào commit be13f59 cùng relock 113.) |
