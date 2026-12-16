@@ -516,7 +516,9 @@ test("AC-4 Bảng worklog đã log trong tin AI (101) có description, không đ
   const aiMsg = out.messages[1]!;
   for (const s of ["Sửa form đăng nhập", "Review PR"]) {
     expect(aiMsg.text, `chữ tin AI không chứa "${s}"`).not.toContain(s);
-    await expect(answer.getByText(s)).toHaveCount(0);
+    // Bảng 101 nằm trong `worklog-chat-answer` (101 UI-1) và mang description theo AC-4, nên chỉ so đoạn chữ của câu trả lời.
+    await expect(answer.locator(":scope > p")).toHaveCount(1);
+    await expect(answer.locator(":scope > p")).not.toContainText(s);
   }
   const rows = aiMsg.answer?.logged?.rows ?? [];
   const rowAt = (start: string, key: string) => rows.find((r) => r.startTime === start && r.issueKey === key);

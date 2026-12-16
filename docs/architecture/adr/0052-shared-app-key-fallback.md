@@ -1,0 +1,48 @@
+# ADR-0052: Key chung: key của app dùng thay khi người dùng chưa có key AI riêng (thay invariant 073)
+
+- Trạng thái: Proposed (2026-12-16, story 114)
+- Ngày: 2026-12-16
+- Liên quan: story 114 (`docs/features/114-shared-app-key/spec.md`); epic `docs/product/epics/member-self-serve.md` (QĐ 1, mục 5, mục 8 "ADR A", mục 12 câu 1); spec 073 (D-5, D-10, invariant "không rơi sang key của app"); ADR-0040 (Kho bí mật AI), ADR-0046 (gọi AI theo key người dùng qua port của tool), ADR-0042 (radio provider của job dịch); story sau dùng lại: 115 (phạm vi theo tính năng), 116 (job dịch do member yêu cầu)
+
+## Bối cảnh
+- 073 chốt: **key cá nhân không bao giờ thay cho key của app và ngược lại**; port `UserAiCredentialSource.resolveForUser` chỉ trả key `user:<id>`; tool thiếu key thì hiện Notice + nút tới `/account/ai-key` (D-10). Worklog (095, 098, 099, 101) gọi AI qua công thức đó (ADR-0046), nên member chưa có virtual key riêng thì không dùng được tool AI nào.
+- Công ty đã có key của app (067/068) và đặt budget trên LiteLLM. User chốt (epic QĐ 1): **key chung = key của app**; luật chọn key cho mọi tính năng AI của người dùng là **key riêng trước, thiếu thì key app**; chi phí chỉ kiểm bằng budget LiteLLM, app không đếm hay chặn theo người; admin thu hẹp phạm vi theo tính năng ở 115.
+- Câu hỏi còn lại cho kiến trúc: "thiếu key riêng" gồm những trạng thái nào; luật nằm ở đâu để tool không đổi và job dịch (116) dùng lại; người dùng biết đang tiêu key nào ra sao.
+
+## Các lựa chọn
+**Khi nào rơi sang key app**
+1. Chỉ khi key riêng `not_set`. `needs_reentry` (mất/khác khoá chủ) và key bị LiteLLM từ chối lúc gọi thì báo lỗi như 073. Người dùng có key riêng không bao giờ tiêu key app ngoài ý muốn; muốn dùng key chung thì xoá key riêng.
+2. Rơi sang key app cả khi `needs_reentry`. Người dùng không bị chặn sau sự cố khoá chủ, nhưng lặng lẽ tiêu key app khi họ tưởng đang tiêu key mình (sau sự cố khoá chủ, base URL cũng cần nhập lại nên thực tế hiếm có lợi).
+3. Thử key riêng, LiteLLM trả 401/403/429 thì gọi lại bằng key app. Gấp đôi lần gọi khi lỗi, che lỗi key riêng, chi tiêu chuyển sang app mà không ai thấy; trái "lỗi key tách khỏi lỗi job" (116).
+
+**Luật nằm ở đâu**
+- (a) Trong Kho bí mật AI: hàm thuần chọn key theo trạng thái hai key; `resolveForUser` áp luật và trả thêm **nguồn key** (`user` | `app`). Composition root và tool không đổi công thức; job dịch 116 gọi cùng port.
+- (b) Ở composition root (adapter của từng tool tự gọi `resolve("app")` khi `resolveForUser` báo `key_not_set`). Luật bị chép ở mỗi adapter; trang Tài khoản không có nguồn sự thật để hiện "đang dùng key nào".
+- (c) Chủ key mới `shared` (key chung tách khỏi key của app). Epic đã chốt key chung chính là key của app; thêm chủ key là thêm màn, migration CHECK, không có người dùng.
+
+**Radio provider (071)**
+- Không đọc radio: key chung dùng được khi `resolve("app")` ok, dù job dịch đang chạy bằng Claude CLI. Radio là cách **job dịch của app** gọi model (ADR-0042), không phải công tắc chi tiêu cho người dùng.
+- Đọc radio: radio = CLI thì không có key chung. Trộn hai ý nghĩa vào một công tắc; admin muốn dịch bằng CLI nhưng cho member dùng worklog thì không làm được.
+
+## Quyết định (đề xuất)
+1. **Lựa chọn 1 + (a) + không đọc radio.**
+2. Domain Kho bí mật AI có hàm thuần chọn key (`sharedKeyChoice`, tên chốt khi implement): key riêng `set` → dùng key riêng; key riêng `needs_reentry` → lý do `key_needs_reentry` (không rơi); key riêng `not_set` → key app `set` thì dùng key app, còn lại (`not_set` hoặc `needs_reentry`) → lý do `key_not_set`. Sau đó base URL của app xét như cũ (`base_url_not_set`, `base_url_needs_reentry`). Thứ tự lý do giữ như `credentialDecision` (key trước, base URL sau).
+3. `UserAiCredentialSource.resolveForUser(userId)` áp luật trên; kết quả thành công mang thêm `keySource: "user" | "app"`. Tập lý do thất bại **không đổi** (tool, HTTP và web của worklog giữ nguyên mã). Port vẫn không có tham số nào chọn được chủ `app` hay chủ khác: chỉ luật bên trong quyết định.
+4. **Invariant mới (thay invariant 073):** key cá nhân không bao giờ thay cho key của app (job dịch của app, kiểm thử của admin, chọn provider, `ai-check`); key của app chỉ thay cho key cá nhân qua luật key chung, cho tính năng AI của chính người dùng, khi key cá nhân `not_set`. Kiểm thử trên trang Key AI chỉ kiểm key cá nhân (người chưa có key → `key_not_set`, không gọi LiteLLM, 073 AC-10 giữ nguyên). Không API nào trả token, dạng che hay model của key app cho người không phải admin.
+5. **Người dùng biết đang dùng key nào:** use case đọc **key đang dùng** của chính người gọi (`source: user | app | none` + lý do khi `none`), cùng hàm thuần với `resolveForUser`, không trả bản rõ; HTTP `GET /api/account/ai-key/in-use` (tool `app`, `read`). Route riêng để `AccountAiKeyView` (body của GET/PUT/DELETE `/api/account/ai-key`) giữ đúng dạng 073.
+6. **Lỗi của key chung lúc gọi** (LiteLLM từ chối, không cho gọi model, giới hạn/hết budget) không dẫn người dùng tới trang Key AI: adapter ở composition root đổi `key_rejected`, `access_denied`, `rate_limited` của lần gọi bằng key app thành `failed` ("báo admin"). Lỗi của key riêng giữ mã 073/095.
+7. **Log:** dòng `[worklog-ai] TURN` / `REVIEW` nối ` key=user|app` khi lần gọi đã tới provider; không bao giờ in token, model, dạng che.
+8. Phạm vi mặc định: **mọi** tính năng AI của người dùng (hôm nay: worklog 095/098/099/101). 115 thêm phạm vi theo tính năng trên Cài đặt AI; 116 dùng cùng port cho job dịch do member yêu cầu. Job dịch của app (poll, Dịch ngay của admin) không đổi: radio + key app (ADR-0042).
+
+## Hệ quả
+- (+) Member không key dùng được worklog ngay; tool không đổi công thức (ADR-0046 vẫn đúng: tool khai port, composition root cài bằng `resolveForUser`).
+- (+) Một nguồn sự thật cho "đang dùng key nào" (trang Tài khoản, log, 116 ghi nguồn key lên job).
+- (−) Chi tiêu của mọi người không key dồn vào key app; app không đếm, không chặn (đã chấp nhận ở epic mục 10). Admin xoá key app hay khoá chủ mất là mọi người không key mất tool AI cùng lúc; Cài đặt AI phải nói rõ điều này.
+- (−) Lỗi key chung lúc gọi chỉ hiện "báo admin" cho người dùng; admin chẩn đoán bằng `pnpm -s ai-check` (kiểm key app) và log `key=app`.
+- (−) Người có key riêng `needs_reentry` bị chặn dù app có key chung; lối ra là nhập lại hoặc xoá key riêng (trang Key AI nói rõ).
+- Không migration, không bảng, không event. Unit test 073 AC-14 (`resolveForUser(8)` → `key_not_set` dù key app đã lưu) đổi kỳ vọng theo ADR này; e2e 073 không đổi.
+
+## Để mở
+- Phạm vi theo tính năng và danh mục tính năng (115).
+- Nguồn key trên job dịch, lỗi key tách khỏi lỗi job, hành vi khi radio = CLI (116, ADR C của epic).
+- Cách LiteLLM báo hết budget (429 hay 400) với virtual key của app: Cần kiểm chứng trên LiteLLM thật (bảng kiểm tay của 114); mã khác 429 hiện rơi vào `failed` như lỗi khác.
