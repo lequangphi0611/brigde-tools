@@ -2,7 +2,7 @@
 - Mục tiêu: sửa 121 (lỗi output quá dài của translator, user chen đầu) rồi làm xong epic `docs/product/epics/member-self-serve.md` (113 → 054b): worklog có description, key app làm key chung, member Dịch / mở issue bằng URL / thêm–gỡ board, sub-issue một panel.
 - Quyền uỷ: toàn bộ — orchestrator tự duyệt mọi GATE của /feature, kể cả `pnpm e2e:lock` và re-lock e2e do các quyết định đã chốt ở epic (danh sách mục 9 của epic); mọi quyết định tự lấy ghi 1 dòng vào "Cần user xác nhận cuối chiến dịch". Không uỷ: đổi quyết định sản phẩm đã chốt ở epic, tách story làm đổi số đã duyệt (vd 120 → 120a/120b) mà chưa hỏi.
 - Khoảng chờ giữa story: 0
-- Nhánh: claude/clever-wright-5uj7vv · PR: gộp một PR cuối chiến dịch (user chốt lại 2026-12-16, kể cả 121); tạo PR khi xong
+- Nhánh: claude/clever-wright-5uj7vv · PR: gộp một PR cuối chiến dịch (user chốt lại 2026-12-16, kể cả 121); PR nháp #39 mở sớm chỉ để CI chạy e2e (cloud không có trình duyệt), bỏ nháp khi xong
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi ngoài quyền uỷ; mục "Cần user trước khi chạy" chưa có trả lời khi tới story đó; tới mục user làm tay (118s, 053) mà chưa có kết quả — khi đó chạy tiếp mục kế không phụ thuộc nếu có.
 
 ## Thứ tự
