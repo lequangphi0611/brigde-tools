@@ -299,7 +299,7 @@ Kết quả: (chưa chạy)
 
 Kiểm `pnpm start` dịch nền issue/comment mà poller phát hiện, bằng `claude -p` thật, trên máy Windows thật. Điều kiện: đã qua mục "Kiểm poller", `config/claude-cli.local.json` đã chạy được (mục "Dịch thử một issue"). Dùng project cá nhân GHES, `pollIntervalMin: 1`. Ghi lại `concurrency` và `timeoutSeconds` đang dùng.
 
-Khối tuỳ chọn trong `config.json` (thiếu = mặc định; đọc một lần khi khởi động, đổi thì chạy lại app):
+Khối tuỳ chọn trong `config.json` (thiếu = mặc định; đọc một lần khi khởi động, đổi thì chạy lại app; riêng khối `translator` của 121 xem dưới):
 
 ```json
 { "translationQueue": { "maxAttempts": 3, "retryBaseDelaySec": 60, "retryMaxDelaySec": 1800 } }
@@ -310,6 +310,15 @@ Khối tuỳ chọn trong `config.json` (thiếu = mặc định; đọc một l
 | `maxAttempts` | số nguyên | 1–10 | 3 |
 | `retryBaseDelaySec` | số nguyên | 10–3600 | 60 |
 | `retryMaxDelaySec` | số nguyên | 60–86400, ≥ `retryBaseDelaySec` | 1800 |
+
+Khối `translator` (121, chỉ job dịch qua API; đọc lại mỗi lần chạy job, kiểm cả lúc khởi động: sai → `config_invalid field=translator[.maxOutputTokens|.timeoutSeconds]`):
+
+| Trường | Kiểu | Khoảng | Mặc định |
+|---|---|---|---|
+| `translator.maxOutputTokens` | số nguyên | 1024–64000 | 32768 |
+| `translator.timeoutSeconds` | số nguyên | 10–1800 | 900 |
+
+Kiểm dịch qua API: chọn "API (LiteLLM)", để một issue dài được dịch, đọc `app.log`: `[translate] OK … outTokens=<n> provider=anthropic-api`. Không dòng `OK engine=called` nào có `outTokens=` nghĩa là gateway không trả `usage` (không phải lỗi). Issue chạm trần: `[translate] FAIL … reason=output_too_large attempt=1/3` (không `RETRY`), trang issue (admin) hiện câu hướng dẫn `translator.maxOutputTokens`; tăng khoá rồi bấm "Dịch ngay" (không restart).
 
 Sai thì `[startup] FAIL config_invalid field=translationQueue.<tên>` (exit 2). `concurrency` (1–4, mặc định 2) và `timeoutSeconds` (10–1800, mặc định 300, **mỗi lần gọi `claude`**, không phải cả job) nằm trong file cấu hình Claude CLI, đọc lại mỗi lần (đổi không cần restart). Lưu ý: body > 2000 ký tự rất có thể vượt 300 giây; đặt `timeoutSeconds` cao (vd. 900) trước bước 5 để lấy được số đo thay vì chỉ thấy timeout.
 
@@ -330,9 +339,9 @@ Dòng `[translate]` (chỉ mã và số, không owner, node id, title, nội dun
 
 | Dòng | Ý nghĩa |
 |---|---|
-| `OK job=<id> segments=<n> chars=<n> engine=called\|skipped attempt=<n> ms=<n>` | Dịch xong. `chars` = tổng text gốc trước khi che; `ms` gồm cả khởi động `claude`, mọi lần gọi con và tra cache. Chỉ dòng `engine=called` dùng làm số đo |
+| `OK job=<id> segments=<n> chars=<n> engine=called\|skipped attempt=<n> ms=<n>[ outTokens=<n>]` | Dịch xong. (121) `outTokens` = số token output lớn nhất của một lần gọi con (job qua API; vắng khi không báo hoặc `engine=skipped`): dùng để chốt `translator.maxOutputTokens`. `chars` = tổng text gốc trước khi che; `ms` gồm cả khởi động `claude`, mọi lần gọi con và tra cache. Chỉ dòng `engine=called` dùng làm số đo |
 | `RETRY job=<id> reason=<mã> attempt=<n>/<max> next=<s>s ms=<n>` | Lỗi tạm thời, thử lại sau `next` giây |
-| `FAIL job=<id> reason=<mã> attempt=<n>/<max> ms=<n>` | Hết lượt hoặc `input_too_large` |
+| `FAIL job=<id> reason=<mã> attempt=<n>/<max> ms=<n>` | Hết lượt, `input_too_large` hoặc `output_too_large` (121, chạm trần output, không thử lại) |
 | `WAIT job=<id> reason=not_configured next=<s>s` | Chưa dùng được `claude` (cấu hình), không tính lần thử |
 | `SKIP job=<id> reason=closed\|missing` | Issue đã đóng / không còn nội dung |
 | `FAIL storage[ sqlite=<n>]`, `FAIL internal` | Lỗi của chính worker |
