@@ -146,7 +146,7 @@ github-check OK host=GH_HOST items=286 issues=278 skipped=pr:5,draft:3,noaccess:
 | `editedComment` | Số issue có comment `updatedAt` > `Issue.updatedAt` (gồm cả comment mới, vì `updatedAt` ≥ `createdAt`) |
 | `detailMs` | Thời gian lấy chi tiết |
 
-Lỗi: `github-check FAIL <mã>`. Exit 2 = đầu vào sai (`usage`, `gh_host_unset`, `probe_needs_user_project`); exit 1 = `github:<reason>` (`gh_not_found`, `not_authenticated`, `scope_missing`, `project_not_found`, `projects_v2_unsupported`, `network`, `timeout`, `process_failed`, `bad_output`) hoặc `internal`.
+Lỗi: `github-check FAIL <mã>`. Exit 2 = đầu vào sai (`usage`, `gh_host_unset`, `probe_needs_user_project`, `project_url:<lý do>` của 053); exit 1 = `github:<reason>` (`gh_not_found`, `not_authenticated`, `scope_missing`, `project_not_found`, `projects_v2_unsupported`, `network`, `timeout`, `process_failed`, `bad_output`) hoặc `internal`.
 
 Ghi kết quả vào `docs/spikes/projects-v2-polling.md` (Lần 5).
 
@@ -189,6 +189,29 @@ github-check PROBE RESULT assign=bumped unassign=bumped
 ```
 
 `assigneeChanged` = issue có tập assignee khác giữa hai lần quét; trong số đó `bumped` có `Issue.updatedAt` mới hơn, `notBumped` không đổi; `bumpedOther` = mốc mới hơn mà assignee không đổi (không tính vào kết luận). `RESULT` mỗi bước: `bumped` · `not_bumped` · `mixed` · `no_change` (không thấy đổi assignee: chưa làm, làm trên board khác, hoặc lần quét chưa thấy). Hết stdin trước một lần Enter: `github-check PROBE FAIL no_input`, exit 2. Nếu Enter không đi qua `pnpm -s`: chạy thẳng `pnpm exec tsx apps/app/src/tools/translator/cli/github-check/main.ts <cùng tham số>`.
+
+### Sub-issue (053): `--sub-issues` và `--sub-issue-probe`
+
+Spike cho 054a (spec `docs/features/053-sub-issue-spike/spec.md`; lệnh cần chạy, output mẫu, dòng cần gõ lại, bảng diễn giải và chỗ ghi kết quả: `docs/spikes/sub-issues.md`). Nhận **URL board** (copy từ trình duyệt, đặt trong ngoặc kép) thay cho `--owner/--number`; không đi cùng `--owner`, `--number`, `--owner-type`, `--days`, `--max-details`, `--relevance`, `--assign-probe`. Query quét của poller không đổi; lệnh dùng query riêng `SubIssueScan`. Title, body, repo, số issue chỉ ở trong bộ nhớ.
+
+```
+pnpm -s github-check --sub-issues "<URL board>" [--repeat <1-5, mặc định 3>]
+pnpm -s github-check --sub-issue-probe "<URL project cá nhân>"
+```
+
+`--sub-issues` (board công ty, không tương tác) in năm dòng:
+
+| Dòng | Nội dung |
+|---|---|
+| `SUBISSUES SCHEMA` | Introspection `Issue` (gồm field deprecated): `subIssues`, `parent`, `subIssuesSummary`, `trackedIssues`, `trackedInIssues` = `yes` / `deprecated` / `no`; `addSubIssue` (mutation) |
+| `SUBISSUES NATIVE` | Sub-issues gốc trên board: `parents`, `children` (tổng `totalCount`), `listed`, `childOnBoard`/`childOffBoard`/`childNoAccess`, `childOtherRepo`, `withParent`, `parentOffBoard`, `nested`, `maxChildren`, `truncated` (> 50 con), `summaryMismatch`, `errPages`. GHES không có `subIssues` → `NATIVE ERR:field_missing` |
+| `SUBISSUES TRACKED` | Như trên cho tracked issues (`refs`, `refOnBoard`, `refOffBoard`, `refNoAccess`, `refOtherRepo`, `trackedIn`, `maxRefs`). Không có → `ERR:field_missing` |
+| `SUBISSUES TASKLIST` | Tham chiếu trên dòng task trong body (`#số`, `owner/repo#số`, URL issue cùng `GH_HOST`): `parents`, `refs`, `refOnBoard`/`refOffBoard`, `refOtherRepo`, `viaHash`/`viaRepoHash`/`viaUrl`, `checked`, `maxRefs`, `tasklistBlocks`, `alsoNative` (trùng sub-issue gốc; `-` nếu NATIVE không OK), `bodyMs`, `pages` |
+| `SUBISSUES COST` | `rel=native` (hoặc `tracked`), `runs`, trung vị `scanMs` (query quét của poller) và `scanMsRel` (kèm quan hệ), `ratio`, `pages`/`pagesRel`. Không có nguồn GraphQL nào → `COST SKIP no_graph_source` |
+
+`ERR:field_missing` và `SKIP` là dữ liệu (exit 0). Một lần quét lỗi → `github-check SUBISSUES <dòng> FAIL github:<reason>`, dòng sau vẫn chạy, exit 1. Introspection lỗi → chỉ `github-check FAIL github:<reason>`. URL sai → `github-check FAIL project_url:<invalid_url|wrong_host|not_project_url>`, exit 2.
+
+`--sub-issue-probe` (project cá nhân, có bước tay; URL `/orgs/…` → `FAIL probe_needs_user_project`, không gọi `gh`): introspection (thiếu `subIssues`/`parent` → `github-check SUBPROBE SKIP native=ERR:field_missing`, exit 0), rồi quét kèm `parent` + `subIssues`, chờ Enter hai lần (thêm một issue làm sub-issue của issue khác; gỡ quan hệ đó), quét lại sau mỗi lần Enter. Dòng `SUBPROBE step=add|remove …`: `parentChanged` (tập con đổi), `bumped`/`notBumped` (mốc của cha), `childChanged` (`parent` đổi), `childBumped`/`childNotBumped`, `bumpedOther`. `SUBPROBE RESULT add= remove= childAdd= childRemove=` mỗi vế `bumped` · `not_bumped` · `mixed` · `no_change`. Hết stdin: `github-check SUBPROBE FAIL no_input`, exit 2.
 
 ## Kiểm poller (005b/005c)
 
