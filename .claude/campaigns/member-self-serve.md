@@ -20,11 +20,11 @@
 | 10 | 119 tự cấp (có quyền GHES) + board hạn chế | /feature | chờ | |
 | 11 | 120b sửa quy tắc đóng | /feature | chờ | |
 | 12 | 053 spike sub-issue | tay (user, Windows) | bỏ (user 13:29Z) | |
-| 13 | 054a quan hệ cha/con | /feature | gác (user 13:29Z) | |
-| 14 | 054b panel cha ↔ con | /feature | gác (user 13:29Z) | |
+| 13 | 054a quan hệ cha/con | /feature | chờ (user 15:43Z: không bỏ sub/parent issue; chưa chốt cách thay spike 053) | |
+| 14 | 054b panel cha ↔ con | /feature | chờ (user 15:43Z) | |
 
 ## Hẹn kế
-Đang chạy (resume 2026-12-16 13:30Z sau khi user bỏ 118s và 053), khoảng chờ 0. Hết 120b là xong chiến dịch.
+Đang chạy (resume 2026-12-16 13:30Z sau khi user bỏ 118s và 053), khoảng chờ 0. Sau 120b: 054a → 054b (user 15:43Z giữ sub/parent issue; hỏi user cách thay spike 053).
 
 ## Cần user trước khi chạy
 - (đã trả lời mục 13 của epic, 2026-12-16)
