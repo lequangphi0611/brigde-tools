@@ -4,7 +4,7 @@ import { noChangeSignals, type ChangeSignals } from "../../../../../shared/ports
 import { SIGNAL_JOB_CHANGED } from "../../../shared/change-topics.ts";
 import type { DomainEventPublisher } from "../../../../../shared/ports/domain-event-publisher.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
-import { retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
+import { classifyJobError, retryDecision, type RetryPolicy } from "../domain/retry-decision.ts";
 import type { EngineRunRecord } from "../domain/engine-run-record.ts";
 import type { ContentTranslation, JobErrorCode, JobItem, JobKeySource, TranslationJob } from "../domain/translation-job.ts";
 import type { TranslationProviderId } from "../domain/translation-provider.ts";
@@ -15,10 +15,14 @@ import type { QueuePauseStore } from "./queue-pause-store.port.ts";
 import type { TranslationJobRepository } from "./translation-job-repository.port.ts";
 import type { TranslationEngineSelector } from "./translation-engine-selector.port.ts";
 
-/** Trạng thái của một lần chạy job mà `run` cần khi `process` ném (071: provider đã chọn, nếu có; 116: nguồn key, nếu có). */
+/**
+ * Trạng thái của một lần chạy job mà `run` cần khi `process` ném (071: provider đã chọn, nếu có; 116: nguồn key, nếu có;
+ * `keyMissing` = bộ chọn trả `keySource: null`, tức luật `requester` không cho key nào lúc chạy).
+ */
 interface RunState {
   provider?: TranslationProviderId;
   keySource?: JobKeySource;
+  keyMissing?: boolean;
 }
 
 export interface TranslationWorkerDeps {
@@ -302,13 +306,16 @@ export class TranslationWorker {
     );
   }
 
-  /** Quyết định thử lại / failed / chờ cho một lần lỗi, ghi trong UoW riêng. */
+  /**
+   * Quyết định thử lại / failed / chờ cho một lần lỗi, ghi trong UoW riêng. (116, D-6) Lỗi key: quyết định theo nguồn key của lần chạy,
+   * không cộng lượt thử (`fail` ghi lại `attempts` trước lần chạy).
+   */
   private settleFailure(job: TranslationJob, code: JobErrorCode, ms: number, state: RunState): TranslateOutcome {
     const { repository, unitOfWork, clock, policy } = this.deps;
-    const decision = retryDecision(code, job.attempts, policy, clock.now());
+    const decision = retryDecision(code, job.attempts, policy, clock.now(), state.keySource);
     const at = clock.now().toISOString();
     if (decision.action === "fail") {
-      unitOfWork.run(() => repository.fail(job.id, decision.lastError, at));
+      unitOfWork.run(() => repository.fail(job.id, decision.lastError, at, decision.attempts));
       return { kind: "fail", jobId: job.id, reason: code, attempt: job.attempts, maxAttempts: policy.maxAttempts, ms, ...runTail(job, state) };
     }
     unitOfWork.run(() =>
@@ -329,12 +336,12 @@ export class TranslationWorker {
     const onlyRequested = view !== undefined && (view.closed || !view.listening);
     if (onlyRequested && requestedIds.size === 0) {
       unitOfWork.run(() => repository.drop(job.id));
-      return { kind: "skip", jobId: job.id, reason: view.closed ? "closed" : "unlistened" };
+      return { kind: "skip", jobId: job.id, reason: view.closed ? "closed" : "unlistened", requester: job.requester?.userId ?? null };
     }
     const contents = (view?.contents ?? []).filter((c) => !onlyRequested || requestedIds.has(c.contentId));
     if (contents.length === 0) {
       unitOfWork.run(() => repository.drop(job.id));
-      return { kind: "skip", jobId: job.id, reason: "missing" };
+      return { kind: "skip", jobId: job.id, reason: "missing", requester: job.requester?.userId ?? null };
     }
     const found = new Set(contents.map((c) => c.contentId));
     const items: JobItem[] = job.items.filter((i) => found.has(i.contentId));
@@ -355,6 +362,8 @@ export class TranslationWorker {
     if (keySource !== null) {
       state.keySource = keySource;
       unitOfWork.run(() => repository.recordKeySource(job.id, keySource));
+    } else {
+      state.keyMissing = true;
     }
 
     const controller = new AbortController();
@@ -383,7 +392,11 @@ export class TranslationWorker {
 
     if (failure || !result) {
       const e = failure?.error;
-      const code: JobErrorCode = e instanceof TranslationFailure ? e.reason : "internal";
+      // (116, D-6) Lỗi key tách khỏi lỗi dịch: phân loại từ `detail` (070) và từ việc luật `requester` không cho key nào lúc chạy.
+      const code: JobErrorCode =
+        e instanceof TranslationFailure
+          ? classifyJobError({ reason: e.reason, detail: e.detail }, { requesterKeyMissing: state.keyMissing === true && job.requester?.keyRule === "requester" })
+          : "internal";
       this.recordEngineRun(code, provider);
       return this.settleFailure(job, code, ms(), state);
     }

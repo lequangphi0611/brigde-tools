@@ -66,8 +66,9 @@ export interface TranslationJobRepository {
   /**
    * Job running → failed; nếu issue đã có job queued thì gộp mục vào job đó và xoá job này. Ngoại lệ: job `input_too_large`
    * không gộp (mục quá dài không được chặn thay đổi mới), job queued giữ nguyên và job lỗi bị bỏ.
+   * (116) `attempts` có giá trị khi lần chạy không được tính (lỗi key): ghi đè `attempts` mà claim đã cộng; vắng = giữ.
    */
-  fail(jobId: number, lastError: JobErrorCode, now: string): void;
+  fail(jobId: number, lastError: JobErrorCode, now: string, attempts?: number): void;
   /** Bỏ mục không còn tìm thấy; không còn mục thì xoá job. Trả số mục còn lại. */
   keepItems(jobId: number, contentIds: readonly string[]): number;
   /** Xoá job (issue đóng, không còn mục). */

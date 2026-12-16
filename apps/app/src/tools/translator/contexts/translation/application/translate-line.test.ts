@@ -13,6 +13,14 @@ describe("AC-23 dòng log chỉ có mã và số", () => {
     [{ kind: "wait", jobId: 21, reason: "not_configured", nextSec: 1800 }, "[translate] WAIT job=21 reason=not_configured next=1800s"],
     [{ kind: "skip", jobId: 22, reason: "closed" }, "[translate] SKIP job=22 reason=closed"],
     [{ kind: "skip", jobId: 23, reason: "unlistened" }, "[translate] SKIP job=23 reason=unlistened"],
+    // 116 (D-5): dòng có job nối requester=<userId>|- (SKIP không có provider/key: chưa chọn engine); mã lỗi key.
+    [{ kind: "skip", jobId: 24, reason: "missing", requester: 7 }, "[translate] SKIP job=24 reason=missing requester=7"],
+    [{ kind: "skip", jobId: 25, reason: "closed", requester: null }, "[translate] SKIP job=25 reason=closed requester=-"],
+    [
+      { kind: "fail", jobId: 26, reason: "key_rejected", attempt: 1, maxAttempts: 3, ms: 9, provider: "anthropic-api", requester: 7, keySource: "user" },
+      "[translate] FAIL job=26 reason=key_rejected attempt=1/3 ms=9 provider=anthropic-api requester=7 key=user",
+    ],
+    [{ kind: "wait", jobId: 27, reason: "rate_limited", nextSec: 1800, provider: "anthropic-api", requester: null, keySource: "app" }, "[translate] WAIT job=27 reason=rate_limited next=1800s provider=anthropic-api requester=- key=app"],
     [{ kind: "cancel", jobId: 24, ms: 1200, provider: "claude-cli" }, "[translate] CANCEL job=24 ms=1200 provider=claude-cli"],
     [{ kind: "storage", sqliteCode: 5 }, "[translate] FAIL storage sqlite=5"],
     [{ kind: "storage" }, "[translate] FAIL storage"],

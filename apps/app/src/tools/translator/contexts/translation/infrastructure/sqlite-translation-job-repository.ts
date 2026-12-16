@@ -138,9 +138,9 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     this.settle(job, retried, (target) => mergeRetried(target, retried, now));
   }
 
-  fail(jobId: number, lastError: JobErrorCode, now: string): void {
+  fail(jobId: number, lastError: JobErrorCode, now: string, attempts?: number): void {
     const job = this.mustBeRunning(jobId);
-    const failed: TranslationJob = { ...job, status: "failed", lastError, nextAttemptAt: null, updatedAt: now };
+    const failed: TranslationJob = { ...job, status: "failed", lastError, nextAttemptAt: null, updatedAt: now, ...(attempts !== undefined ? { attempts } : {}) };
     this.settle(job, failed, (target) => (lastError === "input_too_large" ? target : mergeFailed(target, failed, now)));
   }
 

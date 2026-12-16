@@ -4,7 +4,20 @@ import type { EngineRunRecord } from "../domain/engine-run-record.ts";
 import type { TranslationProviderId } from "../domain/translation-provider.ts";
 
 const KEY = "translation.lastEngineRun";
-const OUTCOMES: ReadonlySet<string> = new Set(["ok", "not_configured", "input_too_large", "output_too_large", "timeout", "process_failed", "bad_output", "internal"]);
+/** (116) Gồm ba mã lỗi key của job (`key_rejected`, `rate_limited`, `key_unavailable`): worker ghi mã đã phân loại. */
+const OUTCOMES: ReadonlySet<string> = new Set([
+  "ok",
+  "not_configured",
+  "input_too_large",
+  "output_too_large",
+  "timeout",
+  "process_failed",
+  "bad_output",
+  "internal",
+  "key_rejected",
+  "rate_limited",
+  "key_unavailable",
+]);
 const PROVIDERS: ReadonlySet<string> = new Set<TranslationProviderId>(["claude-cli", "anthropic-api"]);
 
 /** Adapter `EngineRunRecordStore` trên `SettingStore` (khoá `translation.lastEngineRun`, JSON `{ at, outcome, provider? }`). */

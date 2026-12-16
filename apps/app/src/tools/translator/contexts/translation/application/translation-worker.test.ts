@@ -679,7 +679,7 @@ describe("AC-20, AC-21", () => {
     expect(env.probe.calls).toHaveLength(0);
     expect(env.repo.list()).toEqual([]);
     expect(env.bus.published).toEqual([]);
-    expect(env.logs).toEqual(["[translate] SKIP job=1 reason=closed"]);
+    expect(env.logs).toEqual(["[translate] SKIP job=1 reason=closed requester=-"]);
   });
   it("011 AC-12 issue đóng: chỉ mục requested được dịch, mục khác bị bỏ; event mang reason requested", async () => {
     env.reader.set("A", [["title:A", "title", "題名A"], ["comment:c1", "comment", "コメント"], ["body:A", "body", "本文A"]], true);
@@ -1211,7 +1211,7 @@ describe("006b huỷ, tạm dừng, không theo dõi", () => {
     env.enqueue("A", ["title:A"], "edited");
     env.logs.length = 0;
     expect(await env.worker.drain()).toMatchObject({ ok: 0, skipped: 1 });
-    expect(env.logs[0]).toMatch(/^\[translate\] SKIP job=\d+ reason=unlistened$/);
+    expect(env.logs[0]).toMatch(/^\[translate\] SKIP job=\d+ reason=unlistened requester=-$/);
   });
 });
 
@@ -1262,7 +1262,7 @@ describe("071 AC-11 engine chọn theo mỗi lần chạy job, provider trong d�
     env.enqueue("Z", ["title:Z"], "new_issue");
     await env.worker.drain();
     expect(env.selects).toEqual([]);
-    expect(env.logs).toEqual(["[translate] SKIP job=1 reason=missing"]);
+    expect(env.logs).toEqual(["[translate] SKIP job=1 reason=missing requester=-"]);
   });
 
   it("lần thử lại đọc provider lúc bắt đầu chạy: RETRY provider=anthropic-api rồi OK provider=claude-cli requester=- key=cli", async () => {
@@ -1379,14 +1379,81 @@ describe("116 AC-17/AC-18 worker chọn engine theo người yêu cầu, ghi ngu
     expect(env.logs).toEqual([expect.stringMatching(/^\[translate\] OK job=1 .* provider=claude-cli requester=- key=cli$/)]);
   });
 
-  it("bộ chọn không có key cho luật requester (keySource null): không ghi nguồn key, dòng không có key=", async () => {
+  it("AC-13 bộ chọn không có key cho luật requester (keySource null): failed key_unavailable ngay, attempts 0, không ghi nguồn key, dòng không có key=", async () => {
     setIssueA();
     request("A", ["title:A"], MEM);
     const broken: Translator = { translate: async () => { throw new TranslationFailure("not_configured", "x", "shared_key_off"); } };
     env.selectOverride = () => ({ provider: "anthropic-api", translator: broken, keySource: null });
+    expect(await env.worker.drain()).toMatchObject({ failed: 1, retried: 0 });
+    expect(env.repo.list()[0]).toMatchObject({ status: "failed", lastError: "key_unavailable", attempts: 0, lastKeySource: null, requester: MEM });
+    expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=key_unavailable attempt=1/3 ms=0 provider=anthropic-api requester=7");
+    expect(env.engineRuns.value?.outcome).toBe("key_unavailable");
+  });
+
+  it("job SKIP có job: dòng có requester=", async () => {
+    request("Z", ["title:Z"], MEM);
     await env.worker.drain();
-    expect(env.repo.list()[0]!.lastKeySource).toBeNull();
-    expect(env.logs.at(-1)).toBe("[translate] WAIT job=1 reason=not_configured next=1800s provider=anthropic-api requester=7");
+    expect(env.logs).toEqual(["[translate] SKIP job=1 reason=missing requester=7"]);
+  });
+
+  it("AC-10 key riêng (user) bị từ chối (detail key_rejected | access_denied): failed ngay, attempts 0, không chạy lại khi đồng hồ tiến", async () => {
+    for (const detail of ["key_rejected", "access_denied"]) {
+      env.cleanup();
+      env = new Env();
+      setIssueA();
+      request("A", ["title:A"], MEM);
+      env.selectOverride = () => ({ provider: "anthropic-api", translator: env.cache, keySource: "user" });
+      env.probe.failures.push(new TranslationFailure("process_failed", "LiteLLM", detail));
+      expect(await env.worker.drain()).toMatchObject({ failed: 1, retried: 0 });
+      expect(env.repo.list()[0]).toMatchObject({ status: "failed", lastError: "key_rejected", attempts: 0, lastKeySource: "user", requester: MEM, nextAttemptAt: null });
+      expect(env.logs.at(-1)).toBe("[translate] FAIL job=1 reason=key_rejected attempt=1/3 ms=0 provider=anthropic-api requester=7 key=user");
+      expect(env.engineRuns.value?.outcome).toBe("key_rejected");
+      env.clock.set(iso("11:00"));
+      await env.worker.drain();
+      expect(env.probe.calls).toHaveLength(1);
+    }
+  });
+
+  it("AC-11 key riêng hết hạn mức (detail rate_limited): failed rate_limited ngay, attempts 0", async () => {
+    setIssueA();
+    request("A", ["title:A"], MEM);
+    env.selectOverride = () => ({ provider: "anthropic-api", translator: env.cache, keySource: "user" });
+    env.probe.failures.push(new TranslationFailure("process_failed", "LiteLLM", "rate_limited"));
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "failed", lastError: "rate_limited", attempts: 0 });
+  });
+
+  it("AC-12 key của app lỗi (job của poll hoặc job member dùng key chung): chờ retryMaxDelaySec, attempts không đổi, tự chạy lại", async () => {
+    setIssueA();
+    env.enqueue("A", ["title:A"], "new_issue");
+    env.provider = "anthropic-api";
+    env.probe.failures.push(new TranslationFailure("process_failed", "LiteLLM", "key_rejected"));
+    expect(await env.worker.drain()).toMatchObject({ failed: 0, retried: 1 });
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", lastError: "key_rejected", attempts: 0, nextAttemptAt: iso("10:30") });
+    expect(env.logs.at(-1)).toBe("[translate] WAIT job=1 reason=key_rejected next=1800s provider=anthropic-api requester=- key=app");
+    env.clock.set(iso("10:05"));
+    await env.worker.drain();
+    expect(env.probe.calls).toHaveLength(1);
+    env.clock.set(iso("10:30"));
+    await env.worker.drain();
+    expect(env.repo.list()).toEqual([]);
+    expect(env.probe.calls).toHaveLength(2);
+
+    request("B", ["title:B"], MEM);
+    env.reader.set("B", [["title:B", "title", "題名B"]]);
+    env.selectOverride = () => ({ provider: "anthropic-api", translator: env.cache, keySource: "app" });
+    env.probe.failures.push(new TranslationFailure("process_failed", "LiteLLM", "rate_limited"));
+    await env.worker.drain();
+    expect(env.repo.listJobsForIssue("B")[0]).toMatchObject({ status: "queued", lastError: "rate_limited", attempts: 0, requester: MEM, lastKeySource: "app" });
+  });
+
+  it("process_failed không có detail key (hoặc detail khác) vẫn là lỗi dịch thường: thử lại, tính lượt", async () => {
+    setIssueA();
+    request("A", ["title:A"], MEM);
+    env.selectOverride = () => ({ provider: "anthropic-api", translator: env.cache, keySource: "user" });
+    env.probe.failures.push(new TranslationFailure("process_failed", "LiteLLM", "network"));
+    await env.worker.drain();
+    expect(env.repo.list()[0]).toMatchObject({ status: "queued", lastError: "process_failed", attempts: 1 });
   });
 
   it("lỗi internal trước khi chọn engine: dòng có requester= nhưng không provider/key", async () => {

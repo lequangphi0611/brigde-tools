@@ -543,4 +543,22 @@ describe("116 AC-16 người yêu cầu + nguồn key (SQLite)", () => {
     expect(repo.get(a.id)).toMatchObject({ status: "queued", requester: MEM, lastKeySource: "user" });
     expect(repo.get(b.id)).toMatchObject({ status: "failed", lastError: "internal", requester: MEM });
   });
+
+  it("116 AC-18 fail lỗi key với attempts: lưu attempts trước lần chạy (không cộng lượt); poll mở lại → bỏ người yêu cầu; vắng attempts giữ như claim", () => {
+    repo.requestTranslation(req("A", ["x"], MEM));
+    const a = repo.claimNext(T("11:01"))!;
+    expect(a.attempts).toBe(1);
+    repo.recordKeySource(a.id, "user");
+    repo.fail(a.id, "key_rejected", T("11:02"), 0);
+    expect(repo.get(a.id)).toMatchObject({ status: "failed", lastError: "key_rejected", attempts: 0, requester: MEM, lastKeySource: "user" });
+    expect(repo.failedCountsByReason()).toEqual({ key_rejected: 1 });
+    const reopened = repo.enqueue(change("A", ["comment:c1"], "new_comment", T("11:03")));
+    expect(reopened).toMatchObject({ id: a.id, status: "queued", attempts: 0, requester: null, lastError: "key_rejected" });
+    expect(row(a.id)).toMatchObject({ requester_user_id: null, requester_key_rule: null });
+
+    repo.requestTranslation(req("B", ["x"], MEM));
+    const b = repo.claimNext(T("11:04"))!;
+    repo.fail(b.id, "bad_output", T("11:05"));
+    expect(repo.get(b.id)).toMatchObject({ status: "failed", attempts: 1 });
+  });
 });

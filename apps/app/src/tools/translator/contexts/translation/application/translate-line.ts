@@ -19,7 +19,7 @@ export type TranslateOutcome =
   | ({ kind: "retry"; jobId: number; reason: JobErrorCode; attempt: number; maxAttempts: number; nextSec: number; ms: number; provider?: TranslationProviderId } & RunKey)
   | ({ kind: "fail"; jobId: number; reason: JobErrorCode; attempt: number; maxAttempts: number; ms: number; provider?: TranslationProviderId } & RunKey)
   | ({ kind: "wait"; jobId: number; reason: JobErrorCode; nextSec: number; provider?: TranslationProviderId } & RunKey)
-  | { kind: "skip"; jobId: number; reason: "closed" | "missing" | "unlistened" }
+  | ({ kind: "skip"; jobId: number; reason: "closed" | "missing" | "unlistened" } & Pick<RunKey, "requester">)
   | ({ kind: "cancel"; jobId: number; ms: number; provider: TranslationProviderId } & RunKey)
   | { kind: "storage"; sqliteCode?: number }
   | { kind: "internal" };
@@ -40,7 +40,7 @@ export function formatTranslateLine(o: TranslateOutcome): string {
     case "wait":
       return `[translate] WAIT job=${o.jobId} reason=${o.reason} next=${o.nextSec}s${providerSuffix(o.provider, o)}`;
     case "skip":
-      return `[translate] SKIP job=${o.jobId} reason=${o.reason}`;
+      return `[translate] SKIP job=${o.jobId} reason=${o.reason}${providerSuffix(undefined, { ...(o.requester !== undefined ? { requester: o.requester } : {}) })}`;
     case "cancel":
       return `[translate] CANCEL job=${o.jobId} ms=${o.ms}${providerSuffix(o.provider, o)}`;
     case "storage":

@@ -43,3 +43,13 @@ describe("072 AC-14 provider", () => {
     expect(store.last()).toEqual({ at: "2026-12-01T03:00:00.000Z", outcome: "ok" });
   });
 });
+
+describe("116 mã lỗi key của job", () => {
+  it("key_rejected, rate_limited, key_unavailable ghi rồi đọc lại được", () => {
+    const { store } = mk();
+    for (const outcome of ["key_rejected", "rate_limited", "key_unavailable"] as const) {
+      store.record({ at: "2026-12-01T03:00:00.000Z", outcome, provider: "anthropic-api" });
+      expect(store.last()).toEqual({ at: "2026-12-01T03:00:00.000Z", outcome, provider: "anthropic-api" });
+    }
+  });
+});
