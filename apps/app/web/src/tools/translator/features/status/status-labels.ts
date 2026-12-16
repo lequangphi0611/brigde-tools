@@ -424,7 +424,22 @@ const QUEUE_REASONS: Readonly<Record<string, ReasonText>> = {
   process_failed: { label: "Claude CLI lỗi", hint: "Chạy thử `claude` trong terminal: có thể cần đăng nhập lại." },
   bad_output: { label: "Kết quả dịch không hợp lệ", hint: "Thường tự hết khi dịch lại." },
   internal: { label: "Lỗi nội bộ", hint: "Xem file log của app." },
+  // 116 UI-4: lỗi key của job (ADR-0054); job không tự thử lại (key của app lỗi thì job chờ, không vào nhóm lỗi).
+  key_rejected: {
+    label: "Key bị từ chối",
+    hint: "Key AI riêng của người yêu cầu bị LiteLLM từ chối (hết hạn, bị thu hồi hoặc không có quyền gọi model). Job không tự thử lại: người đó thay key ở trang Key AI rồi bấm Dịch ngay.",
+  },
+  rate_limited: {
+    label: "Key bị giới hạn hoặc hết hạn mức",
+    hint: "Key AI riêng của người yêu cầu bị giới hạn số yêu cầu hoặc hết hạn mức trên LiteLLM. Job không tự thử lại: người đó bấm Dịch ngay lại sau.",
+  },
+  key_unavailable: {
+    label: "Không có key AI dùng được",
+    hint: "Lúc chạy, người yêu cầu không có key riêng dùng được và key chung không dùng được cho họ (chưa lưu, cần nhập lại, hoặc đã tắt ở khối Phạm vi key chung). Job không tự thử lại.",
+  },
 };
+/** (116) Mã lỗi key của job: ghi chú "Lần gọi model cuối" không nói "Job tự thử lại theo lịch". */
+const KEY_ERROR_OUTCOMES: ReadonlySet<string> = new Set(["key_rejected", "rate_limited", "key_unavailable"]);
 const REASON_ORDER = Object.keys(QUEUE_REASONS);
 
 export const queueReasonLabel = (code: string): string => (Object.hasOwn(QUEUE_REASONS, code) ? QUEUE_REASONS[code]!.label : "Lỗi không rõ");
@@ -472,6 +487,7 @@ export function engineLead(outcome: string): string {
 
 export function engineNote(outcome: string): string {
   if (ISSUE_LEVEL_OUTCOMES.has(outcome)) return "Lỗi của một issue, Claude CLI vẫn chạy bình thường.";
+  if (KEY_ERROR_OUTCOMES.has(outcome)) return queueReasonHint(outcome);
   return `Job tự thử lại theo lịch. ${queueReasonHint(outcome)}`.trim();
 }
 
