@@ -279,6 +279,7 @@ export function registerTranslatorApi(
       case "issue_not_found":
         return c.json({ error: "issue_not_found" }, 404);
       case "issue_not_on_board":
+      case "out_of_scope":
         return c.json({ error: "issue_not_on_board" }, 409);
       case "github_failed":
         return c.json({ error: "github_failed", reason: result.reason }, 502);
@@ -291,6 +292,7 @@ export function registerTranslatorApi(
       case "opened":
         return c.json({ issueId: result.issueId });
       case "issue_not_found":
+      case "out_of_scope":
         return c.json({ error: "issue_not_found" }, 404);
       case "issue_unavailable":
         return c.json({ error: "issue_unavailable" }, 404);

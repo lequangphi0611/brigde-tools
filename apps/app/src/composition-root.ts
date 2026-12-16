@@ -1301,8 +1301,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
-      openIssueByUrl: (url) => openIssueUseCase.open(url),
-      loadIssue: (issueId) => openIssueUseCase.load(issueId),
+      openIssueByUrl: (url) => openIssueUseCase.open(url, { kind: "all" }),
+      loadIssue: (issueId) => openIssueUseCase.load(issueId, { kind: "all" }),
       harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } } },
     };
   }
@@ -1488,7 +1488,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     openIssueByUrl: async (url) => {
       let result: OpenIssueResult;
       try {
-        result = await openIssueUseCase.open(url); // đã commit
+        result = await openIssueUseCase.open(url, { kind: "all" }); // đã commit
       } catch (e) {
         log("[open-issue] FAIL reason=internal");
         throw e;
@@ -1500,7 +1500,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     loadIssue: async (issueId) => {
       let result: LoadIssueResult;
       try {
-        result = await openIssueUseCase.load(issueId); // đã commit
+        result = await openIssueUseCase.load(issueId, { kind: "all" }); // đã commit
       } catch (e) {
         log("[load-issue] FAIL reason=internal");
         throw e;

@@ -2,7 +2,9 @@ import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { DomainEventPublisher } from "../../../../../shared/ports/domain-event-publisher.port.ts";
 import { GitHubFailure, type GitHubFailureReason, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails } from "../../../shared/ports/github-gateway.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import type { ProjectScope } from "../../../../../shared/project-scope.ts";
 import { isListening } from "../domain/issue.ts";
+import { isIssueInScope } from "../domain/issue-scope.ts";
 import { parseIssueUrl } from "../domain/parse-issue-url.ts";
 import { isAfter } from "../domain/timestamps.ts";
 import { refreshIssue } from "./refresh-issue.ts";
@@ -13,6 +15,8 @@ export type OpenIssueResult =
   | { readonly kind: "invalid_url"; readonly reason: "invalid_url" | "wrong_host" | "not_issue_url" }
   | { readonly kind: "issue_not_found" }
   | { readonly kind: "issue_not_on_board" }
+  /** (117) Phạm vi `only`: issue có trên board nhưng không trên board nào trong phạm vi. Không ghi, không event. */
+  | { readonly kind: "out_of_scope" }
   | { readonly kind: "github_failed"; readonly reason: GitHubFailureReason };
 
 /** Kết quả `load(issueId)` (023). */
@@ -20,7 +24,11 @@ export type LoadIssueResult =
   | { readonly kind: "opened"; readonly issueId: string; readonly events: number }
   | { readonly kind: "issue_not_found" }
   | { readonly kind: "issue_unavailable" }
+  /** (117) Phạm vi `only`: issue ngoài phạm vi (kiểm trước khi gọi GitHub và lại trong transaction). Không ghi, không event. */
+  | { readonly kind: "out_of_scope" }
   | { readonly kind: "github_failed"; readonly reason: GitHubFailureReason };
+
+type ApplyResult = { readonly kind: "opened"; readonly issueId: string; readonly events: number } | { readonly kind: "issue_not_on_board" } | { readonly kind: "out_of_scope" };
 
 export interface LoadIssueOnDemandDeps {
   readonly github: GitHubGateway;
@@ -36,6 +44,8 @@ export interface LoadIssueOnDemandDeps {
  * Lấy chi tiết một issue theo yêu cầu, ngoài `PollCycle` (011, ADR-0018): `await` lấy snapshot ngoài transaction,
  * rồi một `UnitOfWork.run` đọc lại issue và áp đúng ngữ nghĩa `refresh` (dùng chung `refreshIssue`).
  * Không bao giờ `IssueDiscovered` / `new_issue`. Chỉ issue đã có trong bảng `issue` (đang nằm trên board).
+ * (117, ADR-0053 Bổ sung 117) Nhận phạm vi project của người gọi: phạm vi `only` thì issue ngoài phạm vi → `out_of_scope`, không ghi,
+ * không event (kiểm trong transaction; `load` kiểm thêm trước khi gọi GitHub). Phạm vi `all` không đọc `listBoardsOf`.
  */
 export class LoadIssueOnDemand {
   private readonly inFlight = new Map<string, Promise<GitHubIssueSnapshot | null>>();
@@ -44,7 +54,7 @@ export class LoadIssueOnDemand {
 
   constructor(private readonly deps: LoadIssueOnDemandDeps) {}
 
-  async open(url: string): Promise<OpenIssueResult> {
+  async open(url: string, scope: ProjectScope): Promise<OpenIssueResult> {
     const parsed = parseIssueUrl(url, this.deps.host);
     if (!parsed.ok) return { kind: "invalid_url", reason: parsed.reason };
     let snapshot: GitHubIssueSnapshot | null;
@@ -55,15 +65,17 @@ export class LoadIssueOnDemand {
       throw e;
     }
     if (snapshot === null) return { kind: "issue_not_found" };
-    return this.apply(snapshot);
+    return this.apply(snapshot, scope);
   }
 
   /**
    * Tải nội dung theo node id (023, ADR-0022): `fetchIssueDetails([issueId])`, rồi cùng đoạn ghi với `open(url)`.
-   * Issue phải đã có trong bảng `issue`; không bao giờ `IssueDiscovered` / `new_issue`.
+   * Issue phải đã có trong bảng `issue`; không bao giờ `IssueDiscovered` / `new_issue`. (117) Không có hàng `issue` → `issue_not_found`,
+   * ngoài phạm vi → `out_of_scope`, cả hai không gọi GitHub.
    */
-  async load(issueId: string): Promise<LoadIssueResult> {
+  async load(issueId: string, scope: ProjectScope): Promise<LoadIssueResult> {
     if (!this.deps.repository.getIssue(issueId)) return { kind: "issue_not_found" };
+    if (!this.inScope(issueId, scope)) return { kind: "out_of_scope" };
     let details: IssueDetails;
     try {
       details = await this.fetchById(issueId);
@@ -73,17 +85,21 @@ export class LoadIssueOnDemand {
     }
     const snapshot = details.issues.find((s) => s.nodeId === issueId);
     if (!snapshot) return { kind: "issue_unavailable" };
-    const result = this.apply(snapshot);
+    const result = this.apply(snapshot, scope);
     // `issue_not_on_board` không xảy ra: issue có hàng `issue` (kiểm ở trên) và không bị xoá.
     return result.kind === "issue_not_on_board" ? { kind: "issue_not_found" } : result;
   }
 
-  /** Phần sau khi có snapshot (dùng chung `open` và `load`): một `UnitOfWork`, đọc lại issue, `refreshIssue`, quy tắc im lặng. */
-  private apply(snap: GitHubIssueSnapshot): { readonly kind: "opened"; readonly issueId: string; readonly events: number } | { readonly kind: "issue_not_on_board" } {
+  /**
+   * Phần sau khi có snapshot (dùng chung `open` và `load`): một `UnitOfWork`, đọc lại issue, kiểm lại phạm vi (117: board bị thu hồi /
+   * issue rời board trong lúc chờ GitHub), `refreshIssue`, quy tắc im lặng.
+   */
+  private apply(snap: GitHubIssueSnapshot, scope: ProjectScope): ApplyResult {
     const { repository, unitOfWork, publisher, clock } = this.deps;
-    return unitOfWork.run((): ReturnType<LoadIssueOnDemand["apply"]> => {
+    return unitOfWork.run((): ApplyResult => {
       const current = repository.getIssue(snap.nodeId);
       if (!current) return { kind: "issue_not_on_board" };
+      if (!this.inScope(snap.nodeId, scope)) return { kind: "out_of_scope" };
       // Issue mở: poll đã tải (và đi tới mốc này hoặc xa hơn) trong lúc chờ GitHub thì không ghi đè.
       // Issue đóng: `skip_closed` chỉ tiến mốc, không ghi nội dung, nên mốc không nói gì về nội dung → luôn ghi (im lặng).
       if (!current.closed && current.contentsLoaded && !isAfter(snap.updatedAt, current.ghUpdatedAt)) return { kind: "opened", issueId: snap.nodeId, events: 0 };
@@ -102,6 +118,11 @@ export class LoadIssueOnDemand {
       if (events.length > 0) publisher.publish(events);
       return { kind: "opened", issueId: snap.nodeId, events: events.length };
     });
+  }
+
+  /** Issue trong phạm vi (031, D-1; mẫu `issue-interest.ts`): phạm vi `all` không đọc `listBoardsOf`. */
+  private inScope(issueId: string, scope: ProjectScope): boolean {
+    return isIssueInScope(scope.kind === "all" ? [] : this.deps.repository.listBoardsOf([issueId]), scope);
   }
 
   /** Lời gọi chồng cùng node id dùng chung một lần gọi GitHub. */
