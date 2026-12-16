@@ -353,8 +353,9 @@ describe("071 GET|PUT /api/admin/ai-settings/provider, 409 khi xoá key", () => 
 
 describe("115 AC-7 GET|PUT /api/admin/ai-settings/shared-key-scope", () => {
   const SCOPE = "/shared-key-scope";
-  const ON = { features: [{ feature: "worklog", shared: true }] };
-  const OFF = { features: [{ feature: "worklog", shared: false }] };
+  // (116) Danh mục có thêm `member-translate`, bật mặc định và không đổi khi tắt/bật worklog.
+  const ON = { features: [{ feature: "worklog", shared: true }, { feature: "member-translate", shared: true }] };
+  const OFF = { features: [{ feature: "worklog", shared: false }, { feature: "member-translate", shared: true }] };
   const reply = async (res: Response) => [res.status, await res.json()] as const;
   async function memberCookie(username: string): Promise<string> {
     const post = (path: string, body: unknown) => app.request(`/__test__/identity${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
@@ -384,6 +385,15 @@ describe("115 AC-7 GET|PUT /api/admin/ai-settings/shared-key-scope", () => {
       "[ai-secrets] SHARED_SCOPE_SET by=1 feature=worklog shared=off",
       "[ai-secrets] SHARED_SCOPE_SET by=1 feature=worklog shared=on",
     ]);
+  });
+
+  it("116 AC-14: tắt member-translate độc lập với worklog; setting ai.sharedKeyOff.member-translate + dòng SHARED_SCOPE_SET", async () => {
+    const off = { features: [{ feature: "worklog", shared: true }, { feature: "member-translate", shared: false }] };
+    expect(await reply(await call("PUT", SCOPE, { feature: "member-translate", shared: false }))).toEqual([200, off]);
+    expect(deps.settings.get("ai.sharedKeyOff.member-translate")).toBe("off");
+    expect(deps.settings.get("ai.sharedKeyOff.worklog")).toBeNull();
+    expect(await reply(await call("GET", SCOPE))).toEqual([200, off]);
+    expect(lines).toEqual(["[ai-secrets] SHARED_SCOPE_SET by=1 feature=member-translate shared=off"]);
   });
 
   it("thân sai → 400 invalid_input; mã ngoài danh mục → 400 unknown_feature; không ghi, không log, không console.error", async () => {
