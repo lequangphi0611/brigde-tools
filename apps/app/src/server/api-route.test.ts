@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildDeps } from "../composition-root.ts";
 import { BODY_OPTIONAL_MAX_BYTES, createApiRouter, jsonBodyOf } from "./api-route.ts";
 import { createAppWithApiTable } from "./app.ts";
-import { GRANTABLE_TOOLS, KNOWN_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
+import { GRANTABLE_TOOLS, KNOWN_TOOLS, SCOPED_TOOLS, SYSTEM_TOOLS } from "./tool-catalog.ts";
 
 describe("createApiRouter", () => {
   it("đăng ký route và ghi bảng metadata", async () => {
@@ -162,6 +162,36 @@ describe("createApiRouter", () => {
     expect(() => api.route("GET", "/api/a", { tool: "translator", access: "read", adminOnly: true }, h)).not.toThrow();
     expect(() => api.route("PUT", "/api/b", { tool: "translator", access: "self", adminOnly: true }, h)).toThrow(/adminOnly/);
     expect(() => api.route("POST", "/api/c", { tool: "translator", access: "write", adminOnly: true }, h)).toThrow(/adminOnly/);
+  });
+
+  it("116 AC-15 mức scoped: không GET, không adminOnly, không public, chỉ tool có phạm vi project", () => {
+    const api = createApiRouter(new Hono(), { scopedTools: ["translator"] });
+    const h = () => new Response();
+    expect(() => api.route("POST", "/api/a", { tool: "translator", access: "scoped" }, h)).not.toThrow();
+    expect(() => api.route("PUT", "/api/a2", { tool: "translator", access: "scoped", maxBodyBytes: 1024 }, h)).not.toThrow();
+    expect(() => api.route("GET", "/api/b", { tool: "translator", access: "scoped" }, h)).toThrow(/GET phải là read/);
+    expect(() => api.route("POST", "/api/c", { tool: "translator", access: "scoped", adminOnly: true }, h)).toThrow(/adminOnly/);
+    expect(() => api.route("POST", "/api/d", { tool: "app", access: "scoped", public: true }, h)).toThrow(/public|scoped/);
+    expect(() => api.route("POST", "/api/e", { tool: "app", access: "scoped" }, h)).toThrow(/scoped/);
+    expect(() => api.route("POST", "/api/f", { tool: "admin", access: "scoped" }, h)).toThrow(/scoped/);
+    expect(() => api.route("POST", "/api/g", { tool: "worklog-assistant", access: "scoped" }, h)).toThrow(/scoped/);
+    // Không khai danh sách tool có phạm vi project → không route scoped nào hợp lệ.
+    expect(() => createApiRouter(new Hono()).route("POST", "/api/h", { tool: "translator", access: "scoped" }, h)).toThrow(/scoped/);
+  });
+
+  it("116 AC-15 route scoped bắt JSON (415) như write", async () => {
+    const app = new Hono();
+    const api = createApiRouter(app, { scopedTools: ["translator"] });
+    let calls = 0;
+    api.route("POST", "/api/x", { tool: "translator", access: "scoped" }, (c) => (calls++, c.json({ ok: true })));
+    expect((await app.request("/api/x", { method: "POST", body: "{}" })).status).toBe(415);
+    expect(calls).toBe(0);
+    expect((await app.request("/api/x", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(200);
+  });
+
+  it("116 AC-15 SCOPED_TOOLS = tool cấp được có phạm vi project", () => {
+    expect(SCOPED_TOOLS).toEqual(GRANTABLE_TOOLS.filter((t) => t.scope === "project").map((t) => t.id));
+    expect(SCOPED_TOOLS).toEqual(["translator"]);
   });
 
   it("030 AC-7 knownTools: tool lạ bị từ chối lúc dựng", () => {

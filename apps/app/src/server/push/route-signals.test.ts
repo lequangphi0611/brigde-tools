@@ -19,7 +19,7 @@ function setup() {
   };
   const guard: ApiGuard = (c) => (setCurrentUser(c, { userId: 7, username: "u", role: "admin", sessionTokenHash: "h", mustChangePassword: false }), null);
   const app = new Hono();
-  const api = createApiRouter(app, { guard, afterWrite: createRouteSignals(hub) });
+  const api = createApiRouter(app, { guard, afterWrite: createRouteSignals(hub), scopedTools: ["translator"] });
   const json = { "content-type": "application/json" };
   const send = (method: string, path: string) => app.request(path, { method, headers: json, body: "{}" });
   return { calls, api, app, send };
@@ -30,6 +30,15 @@ describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
     const { calls, api, send } = setup();
     api.route("POST", "/api/w", { tool: "translator", access: "write" }, (c) => c.json({ ok: true }));
     await send("POST", "/api/w");
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"] }]);
+  });
+
+  it("116 AC-15 route scoped 2xx phát như write (mọi chủ đề của tool, không target); 4xx không phát", async () => {
+    const { calls, api, send } = setup();
+    api.route("POST", "/api/sc", { tool: "translator", access: "scoped" }, (c) => c.json({ queued: 1 }));
+    api.route("POST", "/api/sc404", { tool: "translator", access: "scoped" }, (c) => c.json({ error: "issue_not_found" }, 404));
+    await send("POST", "/api/sc");
+    await send("POST", "/api/sc404");
     expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"] }]);
   });
 

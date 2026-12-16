@@ -2,10 +2,12 @@ import type { Context, Hono } from "hono";
 
 /**
  * Mức truy cập route (ADR-0017, 030 D-2). `read`: chỉ đọc, luôn `GET`. `self`: thiết lập riêng của chính người gọi
- * (phiên, mật khẩu của mình, lựa chọn theo người xem), không bao giờ `GET`, bắt buộc JSON như `write`. `write`: thay đổi
- * dữ liệu dùng chung, chỉ admin.
+ * (phiên, mật khẩu của mình, lựa chọn theo người xem), không bao giờ `GET`, bắt buộc JSON như `write`. `scoped` (116, ADR-0053):
+ * ghi dữ liệu dùng chung trong phạm vi project được cấp của tool; như `write` (không `GET`, bắt JSON) nhưng member có tool qua cổng,
+ * handler bắt buộc kiểm phạm vi (ngoài phạm vi = không tồn tại). Chỉ tool cấp được có `scope: "project"` (`scopedTools`). `write`:
+ * thay đổi dữ liệu dùng chung, chỉ admin.
  */
-export type ApiAccess = "read" | "self" | "write";
+export type ApiAccess = "read" | "self" | "scoped" | "write";
 /** 094: thêm `PATCH` (đổi tên bộ rule `PATCH /api/worklog-assistant/rule-sets/:id`); như `POST`/`PUT`, bắt buộc JSON (415). */
 export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -125,8 +127,17 @@ async function bufferBodyWithin(c: Context, maxBytes: number): Promise<boolean> 
  * `read` luôn là `GET` (GET không thay đổi dữ liệu nghiệp vụ; ngoại lệ duy nhất là cache tra lười GitHub login, 104, ADR-0049). Route `write` và `self` bắt buộc `Content-Type: application/json` (415), trừ
  * request không thân tới route khai `bodyOptional` (091). Sai thì ném lúc dựng app, không đợi tới lúc chạy.
  */
-export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownTools?: readonly string[]; afterWrite?: ApiAfterWrite } = {}): ApiRouter {
-  const { guard, knownTools, afterWrite } = options;
+export function createApiRouter(
+  app: Hono,
+  options: {
+    guard?: ApiGuard;
+    knownTools?: readonly string[];
+    afterWrite?: ApiAfterWrite;
+    /** (116) Tool được khai route `scoped` (tool cấp được có `scope: "project"`); không khai → không route `scoped` nào hợp lệ. */
+    scopedTools?: readonly string[];
+  } = {},
+): ApiRouter {
+  const { guard, knownTools, afterWrite, scopedTools = [] } = options;
   const table: ApiRouteEntry[] = [];
   return {
     table,
@@ -136,9 +147,11 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
       if (meta.public && meta.tool !== "app") throw new Error(`${method} ${path}: chỉ route tool "app" được khai public`);
       if (meta.public && meta.access === "self") throw new Error(`${method} ${path}: route self không thể public (không có người dùng)`);
       if (meta.adminOnly && meta.access !== "read") throw new Error(`${method} ${path}: adminOnly chỉ đi với read`);
+      if (meta.access === "scoped" && meta.public) throw new Error(`${method} ${path}: route scoped không thể public (không có người dùng)`);
+      if (meta.access === "scoped" && !scopedTools.includes(meta.tool)) throw new Error(`${method} ${path}: tool "${meta.tool}" không khai được route scoped (chỉ tool có phạm vi project)`);
       if (meta.bodyOptional && method !== "PUT" && method !== "DELETE") throw new Error(`${method} ${path}: bodyOptional chỉ đi với PUT/DELETE`);
       if (meta.maxBodyBytes !== undefined) {
-        if (meta.access === "read") throw new Error(`${method} ${path}: maxBodyBytes chỉ đi với write/self`);
+        if (meta.access === "read") throw new Error(`${method} ${path}: maxBodyBytes chỉ đi với write/self/scoped`);
         if (meta.bodyOptional) throw new Error(`${method} ${path}: route bodyOptional đã có trần BODY_OPTIONAL_MAX_BYTES, không khai maxBodyBytes`);
         if (!Number.isSafeInteger(meta.maxBodyBytes) || meta.maxBodyBytes <= 0) throw new Error(`${method} ${path}: maxBodyBytes phải là số nguyên dương`);
       }
@@ -153,7 +166,7 @@ export function createApiRouter(app: Hono, options: { guard?: ApiGuard; knownToo
           if (denied) return denied;
         }
         // Route ghi chỉ nhận JSON: form HTML không gửi được kiểu này mà không preflight CORS (chặn CSRF rẻ, 011; cùng cookie SameSite=Lax, 029).
-        const writes = meta.access === "write" || meta.access === "self";
+        const writes = meta.access !== "read";
         const json = writes && (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase() === "application/json";
         if (writes && !json && !meta.bodyOptional) return c.json({ error: "unsupported_media_type" }, 415);
         // Thân đọc có trần trước handler (bọc cả luồng chunked); quá trần → 400 invalid_input, handler không chạy.

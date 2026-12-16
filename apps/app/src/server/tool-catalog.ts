@@ -16,6 +16,9 @@ export const GRANTABLE_TOOLS: readonly GrantableTool[] = [
 /** Tool hệ thống: chỉ admin, không bao giờ cấp được (058: khu Quản trị `admin`). */
 export const SYSTEM_TOOLS: readonly string[] = ["admin"];
 
+/** (116, ADR-0053) Tool được khai route `scoped`: tool cấp được có `scope: "project"` (hôm nay chỉ `translator`). */
+export const SCOPED_TOOLS: readonly string[] = GRANTABLE_TOOLS.filter((t) => t.scope === "project").map((t) => t.id);
+
 /** Mọi `tool` hợp lệ trong metadata route. */
 export const KNOWN_TOOLS: readonly string[] = [APP_TOOL, ...GRANTABLE_TOOLS.map((t) => t.id), ...SYSTEM_TOOLS];
 
