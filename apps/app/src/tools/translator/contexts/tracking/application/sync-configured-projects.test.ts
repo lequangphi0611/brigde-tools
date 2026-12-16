@@ -96,9 +96,12 @@ describe("SyncConfiguredProjects (013a AC-3)", () => {
   describe("hàng do wizard thêm (013b AC-6)", () => {
     const fake = (n: number, closedStatuses: string[] = []): PollProjectConfig => ({ owner: "fake", ownerType: "org", number: n, statusField: "Status", closedStatuses });
     const addApp = () => {
-      const add = new AddProject({ repository: repo, unitOfWork: new SqliteUnitOfWork(db), ghHost: "ghes.example" });
-      add.run({ url: "https://ghes.example/orgs/fake/projects/2", statusField: "Status", closedStatuses: ["完了"] });
-      add.run({ url: "https://ghes.example/orgs/o/projects/3", statusField: null, closedStatuses: [] });
+      const add = new AddProject({
+        repository: repo, unitOfWork: new SqliteUnitOfWork(db), ghHost: "ghes.example", owners: { list: () => [], replace: () => undefined }, publisher: { publish: () => undefined }, clock,
+      });
+      const admin = { userId: 1, scope: { kind: "all" } } as const;
+      add.run({ url: "https://ghes.example/orgs/fake/projects/2", statusField: "Status", closedStatuses: ["完了"] }, admin);
+      add.run({ url: "https://ghes.example/orgs/o/projects/3", statusField: null, closedStatuses: [] }, admin);
     };
 
     it("đồng bộ không bỏ hàng app, kể cả hàng vừa theo dõi lại", () => {

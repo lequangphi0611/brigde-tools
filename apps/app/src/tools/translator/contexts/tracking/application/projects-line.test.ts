@@ -20,15 +20,23 @@ describe("formatInspectLine / formatAddLine (013b AC-7)", () => {
     expect(formatInspectLine({ kind: "invalid", reason: "wrong_host" }, 0)).toBe("[projects] INSPECT INVALID reason=wrong_host");
     expect(formatInspectLine({ kind: "already_tracked", seq: 1, source: "config" }, 0)).toBe("[projects] INSPECT DUPLICATE project=1");
     expect(formatInspectLine({ kind: "github_failed", reason: "project_not_found" }, 0)).toBe("[projects] INSPECT FAIL reason=project_not_found");
-    expect(formatAddLine({ kind: "added", seq: 4, reactivated: false })).toBe("[projects] ADD project=4 reactivated=0");
-    expect(formatAddLine({ kind: "added", seq: 3, reactivated: true })).toBe("[projects] ADD project=3 reactivated=1");
-    expect(formatAddLine({ kind: "already_tracked", seq: 2, source: "app" })).toBe("[projects] ADD DUPLICATE project=2");
-    expect(formatAddLine({ kind: "invalid", reason: "closed_without_field" })).toBe("[projects] ADD INVALID reason=closed_without_field");
+    expect(formatAddLine({ kind: "added", seq: 4, reactivated: false }, 1)).toBe("[projects] ADD project=4 reactivated=0 by=1");
+    expect(formatAddLine({ kind: "added", seq: 3, reactivated: true }, 7)).toBe("[projects] ADD project=3 reactivated=1 by=7");
+    expect(formatAddLine({ kind: "already_tracked", seq: 2, source: "app" }, 1)).toBe("[projects] ADD DUPLICATE project=2");
+    expect(formatAddLine({ kind: "invalid", reason: "closed_without_field" }, 1)).toBe("[projects] ADD INVALID reason=closed_without_field");
   });
 
   it("không chứa owner, title, số project GitHub", () => {
     const line = formatInspectLine(ok(2, 7), 5);
     expect(line).not.toMatch(/acme-secret|ボード|4242/);
+  });
+
+  it("118 AC-13: OWNER_NOT_ALLOWED, NOT_GRANTED, ADD … by=", () => {
+    expect(formatInspectLine({ kind: "owner_not_allowed" }, 3)).toBe("[projects] INSPECT OWNER_NOT_ALLOWED");
+    expect(formatInspectLine({ kind: "tracked_not_granted", seq: 2 }, 3)).toBe("[projects] INSPECT NOT_GRANTED project=2");
+    expect(formatAddLine({ kind: "added", seq: 3, reactivated: false }, 7)).toBe("[projects] ADD project=3 reactivated=0 by=7");
+    expect(formatAddLine({ kind: "owner_not_allowed" }, 7)).toBe("[projects] ADD OWNER_NOT_ALLOWED");
+    expect(formatAddLine({ kind: "tracked_not_granted", seq: 2 }, 7)).toBe("[projects] ADD NOT_GRANTED project=2");
   });
 
   it("118 AC-13: MEMBER_OWNERS chỉ số owner", () => {

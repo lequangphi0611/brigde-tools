@@ -1024,6 +1024,8 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       })),
     };
     const URL_P2 = "https://ghes.example.test/orgs/fake/projects/2";
+    const ALL = { kind: "all" } as const;
+    const ADMIN = { userId: 1, scope: ALL };
 
     it("SYNC rồi đúng một IDLE; addProject -> ADD rồi BASELINE ngay (không chờ hẹn giờ), không fetchIssueDetails, không job, không toast", async () => {
       const a = bootNoProject({}, board);
@@ -1034,12 +1036,12 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       expect(a.deps.pollCycle).toBeDefined();
       expect(a.timers).toEqual([]);
 
-      const inspected = await a.deps.inspectProject(URL_P2);
+      const inspected = await a.deps.inspectProject(URL_P2, ALL);
       expect(inspected.kind).toBe("ok");
       expect(a.lines.filter((l) => l.startsWith("[projects] INSPECT"))).toHaveLength(1);
       expect(a.lines.find((l) => l.startsWith("[projects] INSPECT"))).toMatch(/^\[projects\] INSPECT OK fields=0 items=2 ms=\d+$/);
 
-      const added = a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] });
+      const added = a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] }, ADMIN);
       expect(added).toEqual({ kind: "added", seq: 1, reactivated: false });
       await waitLine(a.lines, /^\[poll\] BASELINE project=1 issues=2 /);
       const logs = a.lines.filter((l) => /^\[(projects|poll)\]/.test(l) && !l.includes("INSPECT"));
@@ -1049,16 +1051,16 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
         "[projects] ADD project=1",
         "[poll] BASELINE project=1",
       ]);
-      expect(a.lines).toContain("[projects] ADD project=1 reactivated=0");
+      expect(a.lines).toContain("[projects] ADD project=1 reactivated=0 by=1");
       expect(details).not.toHaveBeenCalled();
       const count = (t: string) => (a.deps.storage.raw.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n;
       expect([count("job"), count("toast")]).toEqual([0, 0]);
       expect(a.deps.queries.onboarding.get().hasProject).toBe(true);
 
       // Thêm lại / URL sai: một dòng mỗi lần, không wake thêm vòng.
-      expect(a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] })).toEqual({ kind: "already_tracked", seq: 1, source: "app" });
+      expect(a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] }, ADMIN)).toEqual({ kind: "already_tracked", seq: 1, source: "app" });
       expect(a.lines).toContain("[projects] ADD DUPLICATE project=1");
-      await a.deps.inspectProject(URL_P2);
+      await a.deps.inspectProject(URL_P2, ALL);
       expect(a.lines).toContain("[projects] INSPECT DUPLICATE project=1");
       expect(a.lines.join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example/);
       a.lifecycle.shutdown();
@@ -1067,11 +1069,11 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
 
     it("inspectProject lỗi GitHub in INSPECT FAIL reason=<mã>; lỗi lạ in reason=internal và ném tiếp", async () => {
       const a = bootNoProject({}, board);
-      const missing = await a.deps.inspectProject("https://ghes.example.test/orgs/fake/projects/9");
+      const missing = await a.deps.inspectProject("https://ghes.example.test/orgs/fake/projects/9", ALL);
       expect(missing).toEqual({ kind: "github_failed", reason: "project_not_found" });
       expect(a.lines).toContain("[projects] INSPECT FAIL reason=project_not_found");
       vi.spyOn(a.deps.github, "describeProject").mockRejectedValue(new Error("boom"));
-      await expect(a.deps.inspectProject(URL_P2)).rejects.toThrow("boom");
+      await expect(a.deps.inspectProject(URL_P2, ALL)).rejects.toThrow("boom");
       expect(a.lines).toContain("[projects] INSPECT FAIL reason=internal");
       a.deps.storage.close();
     });

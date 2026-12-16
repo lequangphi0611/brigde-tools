@@ -33,4 +33,17 @@ export interface IssueAssigneesChanged {
   readonly occurredAt: string;
 }
 
-export type TrackingEvent = IssueDiscovered | ContentChanged | IssueAssigneesChanged;
+/**
+ * 118 (ADR-0055 QĐ 4): project vừa được thêm từ UI (hàng mới hoặc theo dõi lại hàng đã bỏ), phát trong transaction của `AddProject`
+ * cho mọi người thêm. `addedBy`: `userId` của người thêm (mờ với Tracking). Composition root nối sang Identity để cấp board cho người
+ * thêm (`GrantProjectToAdder`); handler ném → rollback cả việc thêm.
+ */
+export interface ProjectAdded {
+  readonly type: "ProjectAdded";
+  readonly projectId: string;
+  readonly addedBy: number;
+  readonly reactivated: boolean;
+  readonly occurredAt: string;
+}
+
+export type TrackingEvent = IssueDiscovered | ContentChanged | IssueAssigneesChanged | ProjectAdded;

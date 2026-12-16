@@ -10,18 +10,26 @@ export function formatInspectLine(result: InspectProjectResult, ms: number): str
       return `[projects] INSPECT INVALID reason=${result.reason}`;
     case "already_tracked":
       return `[projects] INSPECT DUPLICATE project=${result.seq}`;
+    case "owner_not_allowed":
+      return "[projects] INSPECT OWNER_NOT_ALLOWED";
+    case "tracked_not_granted":
+      return `[projects] INSPECT NOT_GRANTED project=${result.seq}`;
     case "github_failed":
       return `[projects] INSPECT FAIL reason=${result.reason}`;
   }
 }
 
-/** Dòng log thêm project (013b). */
-export function formatAddLine(result: AddProjectResult): string {
+/** Dòng log thêm project (013b; 118: `by` = `userId` của người thêm, chỉ in khi `added`). */
+export function formatAddLine(result: AddProjectResult, by: number): string {
   switch (result.kind) {
     case "added":
-      return `[projects] ADD project=${result.seq} reactivated=${result.reactivated ? 1 : 0}`;
+      return `[projects] ADD project=${result.seq} reactivated=${result.reactivated ? 1 : 0} by=${by}`;
     case "already_tracked":
       return `[projects] ADD DUPLICATE project=${result.seq}`;
+    case "owner_not_allowed":
+      return "[projects] ADD OWNER_NOT_ALLOWED";
+    case "tracked_not_granted":
+      return `[projects] ADD NOT_GRANTED project=${result.seq}`;
     case "invalid":
       return `[projects] ADD INVALID reason=${result.reason}`;
   }

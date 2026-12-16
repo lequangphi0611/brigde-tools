@@ -17,7 +17,7 @@ import type { MarkAllRead, MarkIssueRead, MarkIssueUnread } from "../contexts/tr
 import type { RelistenIssue } from "../contexts/tracking/application/relisten-issue.ts";
 import type { MarkIssueInterested, RemoveIssueInterest } from "../contexts/tracking/application/issue-interest.ts";
 import type { PinInboxIssue, UnpinInboxIssue } from "../contexts/tracking/application/inbox-pin.ts";
-import type { AddProjectInput, AddProjectResult } from "../contexts/tracking/application/add-project.ts";
+import type { AddProjectInput, AddProjectResult, ProjectAdder } from "../contexts/tracking/application/add-project.ts";
 import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
 import type { TranslateNowOptions, TranslateNowResult } from "../contexts/translation/application/translate-now.ts";
@@ -89,13 +89,17 @@ export interface TranslatorApiDeps {
     pause: () => void;
     resume: () => void;
   };
-  /** Kiểm project cho wizard (013b, ADR-0023): không ghi DB; nhánh thật in một dòng `[projects] INSPECT …`. */
-  inspectProject: (url: string) => Promise<InspectProjectResult>;
+  /**
+   * Kiểm project cho wizard (013b, ADR-0023): không ghi DB; nhánh thật in một dòng `[projects] INSPECT …`. (118, D-2) Nhận phạm vi của
+   * người gọi: `only` thì kiểm danh sách owner cho phép và không trả `seq`/`source` của board ngoài phạm vi.
+   */
+  inspectProject: (url: string, scope: ProjectScope) => Promise<InspectProjectResult>;
   /**
    * Thêm project từ wizard (013b): `AddProject` (một `UnitOfWork`, không gọi GitHub); nhánh thật in một dòng `[projects] ADD …`
    * và, khi `added`, đánh thức poller sau commit để lần quét đầu (lấy mốc) chạy ngay. Fake không có scheduler: e2e gọi `harness.runPoll()`.
+   * (118, D-2/D-4) Nhận người thêm (`userId` + phạm vi): ghi "Thêm bởi", phát `ProjectAdded` (cấp board cho member thêm, cùng transaction).
    */
-  addProject: (input: AddProjectInput) => AddProjectResult;
+  addProject: (input: AddProjectInput, adder: ProjectAdder) => AddProjectResult;
   /** Đổi project đang xem của người xem (048): `SelectViewingProject` (một `UnitOfWork`, không event, không log). */
   selectViewingProject: (viewer: ViewerId, seq: number, scope: ProjectScope) => SelectViewingProjectResult;
   /** Kiểm lại theo yêu cầu (`POST /api/status/checks`): `environmentChecks.run()`; nhánh thật còn in dòng `[check]` sau mỗi lần. */
@@ -318,12 +322,15 @@ export function registerTranslatorApi(
   api.route("POST", "/api/projects/inspect", { tool: "translator", access: "write" }, async (c) => {
     const body = inspectProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = await deps.inspectProject(body.data.url);
+    const result = await deps.inspectProject(body.data.url, projectScopeOf(c));
     switch (result.kind) {
       case "invalid":
         return c.json({ error: result.reason }, 400);
       case "already_tracked":
         return c.json({ error: "already_tracked", seq: result.seq, source: result.source }, 409);
+      case "owner_not_allowed":
+      case "tracked_not_granted":
+        return c.json({ error: result.kind }, 409);
       case "github_failed":
         return result.reason === "project_not_found" ? c.json({ error: "project_not_found" }, 404) : c.json({ error: "github_failed", reason: result.reason }, 502);
       case "ok": {
@@ -341,12 +348,15 @@ export function registerTranslatorApi(
   api.route("POST", "/api/projects", { tool: "translator", access: "write" }, async (c) => {
     const body = addProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = deps.addProject(body.data);
+    const result = deps.addProject(body.data, { userId: requesterOf(c).userId, scope: projectScopeOf(c) });
     switch (result.kind) {
       case "invalid":
         return c.json({ error: result.reason }, 400);
       case "already_tracked":
         return c.json({ error: "already_tracked", seq: result.seq, source: result.source }, 409);
+      case "owner_not_allowed":
+      case "tracked_not_granted":
+        return c.json({ error: result.kind }, 409);
       case "added":
         return c.json({ seq: result.seq, reactivated: result.reactivated });
     }

@@ -149,6 +149,7 @@ import { SyncConfiguredProjects } from "./tools/translator/contexts/tracking/app
 import { SelectViewingProject } from "./tools/translator/contexts/tracking/application/select-viewing-project.ts";
 import { AddProject, type AddProjectResult } from "./tools/translator/contexts/tracking/application/add-project.ts";
 import { InspectProject, type InspectProjectResult } from "./tools/translator/contexts/tracking/application/inspect-project.ts";
+import { SettingMemberProjectOwners } from "./tools/translator/contexts/tracking/infrastructure/setting-member-project-owners.ts";
 import { formatAddLine, formatInspectLine } from "./tools/translator/contexts/tracking/application/projects-line.ts";
 import { formatProjectsSyncLine } from "./tools/translator/contexts/tracking/application/projects-sync-line.ts";
 import type { PollRecordStore } from "./tools/translator/contexts/tracking/application/poll-record-store.port.ts";
@@ -1228,8 +1229,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     });
     const openIssueUseCase = new LoadIssueOnDemand({ github, repository: trackingRepository, unitOfWork, publisher: bus, clock, host: FAKE_GH_HOST });
     const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock, storage });
-    const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST });
-    const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost: FAKE_GH_HOST });
+    const memberProjectOwners = new SettingMemberProjectOwners(settings);
+    const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST, owners: memberProjectOwners });
+    const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, publisher: bus, clock });
     const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
     const queue = wireQueueControl({
       reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log: () => {},
@@ -1296,8 +1298,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       readState,
       queue,
       environmentChecks,
-      inspectProject: (url) => inspectUseCase.run(url),
-      addProject: (input) => addProjectUseCase.run(input),
+      inspectProject: (url, scope) => inspectUseCase.run(url, scope),
+      addProject: (input, adder) => addProjectUseCase.run(input, adder),
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
       checkEnvironment: () => environmentChecks.run(),
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
@@ -1407,8 +1409,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     log,
     ...(real.schedule ? { schedule: real.schedule } : {}),
   });
-  const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost });
-  const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost });
+  const memberProjectOwners = new SettingMemberProjectOwners(settings);
+  const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost, owners: memberProjectOwners });
+  const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost, owners: memberProjectOwners, publisher: bus, clock });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   const push = buildPush(pushHub, wiredIdentity.api);
   return {
@@ -1454,11 +1457,11 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     readState,
     queue,
     environmentChecks,
-    inspectProject: async (url) => {
+    inspectProject: async (url, scope) => {
       const startedAt = clock.now().getTime();
       let result: InspectProjectResult;
       try {
-        result = await inspectUseCase.run(url);
+        result = await inspectUseCase.run(url, scope);
       } catch (e) {
         log("[projects] INSPECT FAIL reason=internal");
         throw e;
@@ -1466,15 +1469,15 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       log(formatInspectLine(result, clock.now().getTime() - startedAt));
       return result;
     },
-    addProject: (input) => {
+    addProject: (input, adder) => {
       let result: AddProjectResult;
       try {
-        result = addProjectUseCase.run(input); // đã commit
+        result = addProjectUseCase.run(input, adder); // đã commit
       } catch (e) {
         log("[projects] ADD FAIL reason=internal");
         throw e;
       }
-      log(formatAddLine(result));
+      log(formatAddLine(result, adder.userId));
       if (result.kind === "added") scheduler.wake();
       return result;
     },
