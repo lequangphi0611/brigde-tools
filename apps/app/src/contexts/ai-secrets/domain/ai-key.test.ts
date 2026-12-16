@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { maskAiToken, parseAiKeyModel, parseAiToken, userAiKeyOwner, userIdOfViewer } from "./ai-key.ts";
-import { credentialDecision } from "./secret-state.ts";
+import { aiKeyInUseOf, credentialDecision, sharedKeyChoice, type SecretState } from "./secret-state.ts";
 
 describe("067 AC-4/AC-5 token", () => {
   it("hợp lệ: bỏ khoảng trắng đầu/cuối", () => {
@@ -59,6 +59,40 @@ describe("067 D-5 credentialDecision", () => {
     expect(credentialDecision("not_set", "set")).toBe("base_url_not_set");
     expect(credentialDecision("needs_reentry", "set")).toBe("base_url_needs_reentry");
     expect(credentialDecision("set", "set")).toBeNull();
+  });
+});
+
+describe("114 AC-9 luật key chung (sharedKeyChoice, bảng D-1)", () => {
+  it.each<[SecretState, SecretState, ReturnType<typeof sharedKeyChoice>]>([
+    ["set", "not_set", { use: "user" }],
+    ["set", "set", { use: "user" }],
+    ["set", "needs_reentry", { use: "user" }],
+    ["needs_reentry", "not_set", { blocked: "key_needs_reentry" }],
+    ["needs_reentry", "set", { blocked: "key_needs_reentry" }],
+    ["needs_reentry", "needs_reentry", { blocked: "key_needs_reentry" }],
+    ["not_set", "set", { use: "app" }],
+    ["not_set", "not_set", { blocked: "key_not_set" }],
+    ["not_set", "needs_reentry", { blocked: "key_not_set" }],
+  ])("key riêng %s × key app %s", (user, app, expected) => {
+    expect(sharedKeyChoice(user, app)).toEqual(expected);
+  });
+});
+
+describe("114 AC-9 key đang dùng (aiKeyInUseOf: luật key chung rồi base URL)", () => {
+  it("key đã chọn: base URL set → nguồn key; not_set / needs_reentry → lý do base URL", () => {
+    expect(aiKeyInUseOf("set", "set", "set")).toEqual({ source: "user" });
+    expect(aiKeyInUseOf("set", "not_set", "set")).toEqual({ source: "app" });
+    expect(aiKeyInUseOf("not_set", "set", "not_set")).toEqual({ source: "none", reason: "base_url_not_set" });
+    expect(aiKeyInUseOf("not_set", "not_set", "set")).toEqual({ source: "none", reason: "base_url_not_set" });
+    expect(aiKeyInUseOf("needs_reentry", "set", "set")).toEqual({ source: "none", reason: "base_url_needs_reentry" });
+    expect(aiKeyInUseOf("needs_reentry", "not_set", "set")).toEqual({ source: "none", reason: "base_url_needs_reentry" });
+  });
+  it("key bị chặn: lý do key thắng lý do base URL", () => {
+    for (const base of ["not_set", "set", "needs_reentry"] as const) {
+      expect(aiKeyInUseOf(base, "needs_reentry", "set")).toEqual({ source: "none", reason: "key_needs_reentry" });
+      expect(aiKeyInUseOf(base, "not_set", "not_set")).toEqual({ source: "none", reason: "key_not_set" });
+      expect(aiKeyInUseOf(base, "not_set", "needs_reentry")).toEqual({ source: "none", reason: "key_not_set" });
+    }
   });
 });
 
