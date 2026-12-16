@@ -605,14 +605,17 @@ describe("120a AC-10 SqliteTrackingRepository: gỡ board (lưu trữ)", () => {
     expect(repo.getViewingProject("user:9")).toBe(P1);
   });
 
-  it("markProjectRemoved: removed_at, baselined_at NULL; seq, addedBy, title, source, CloseRule giữ; không còn trong listProjects", () => {
+  it("markProjectRemoved: removed_at, baselined_at/last_polled_at/lastPoll NULL; seq, addedBy, title, source, CloseRule giữ; không còn trong listProjects", () => {
     repo.markBaselined(P2, T);
+    repo.markPolled(P2, T);
+    repo.recordProjectPoll(P2, { finishedAt: T, status: "FAIL", reason: "gh lỗi" });
     repo.setProjectTitle(P2, "Board 2");
     repo.markProjectRemoved(P2, "2026-12-16T06:00:00.000Z");
     expect(repo.getProject(P2)).toMatchObject({
-      removedAt: "2026-12-16T06:00:00.000Z", baselinedAt: null, seq: 2, addedBy: { userId: 7, at: T }, title: "Board 2", source: "app",
+      removedAt: "2026-12-16T06:00:00.000Z", baselinedAt: null, lastPolledAt: null, seq: 2, addedBy: { userId: 7, at: T }, title: "Board 2", source: "app",
       statusField: "Status", closedStatuses: ["Done"],
     });
+    expect(repo.getProject(P2)?.lastPoll).toBeNull();
     expect(repo.listProjects().map((p) => p.id)).toEqual([P1]);
   });
 });

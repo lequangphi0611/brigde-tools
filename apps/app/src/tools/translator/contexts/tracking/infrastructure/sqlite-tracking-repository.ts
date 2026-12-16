@@ -215,7 +215,7 @@ export class SqliteTrackingRepository implements TrackingRepository {
   }
 
   markProjectRemoved(id: string, at: string): void {
-    this.db.raw.prepare("UPDATE tracked_project SET removed_at = ?, baselined_at = NULL WHERE id = ?").run(at, id);
+    this.db.raw.prepare("UPDATE tracked_project SET removed_at = ?, baselined_at = NULL, last_polled_at = NULL, last_poll_finished_at = NULL, last_poll_status = NULL, last_poll_reason = NULL WHERE id = ?").run(at, id);
   }
 
   purgeIssues(issueIds: readonly string[]): void {

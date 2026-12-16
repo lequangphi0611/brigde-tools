@@ -816,7 +816,7 @@ describe("120a AC-12 chu kỳ poll không ghi vào board vừa gỡ", () => {
     expect(formatPollLine(report, seq)).toBe(`[poll] SKIP project=${seq} reason=removed`);
     expect([count("issue"), count("project_issue"), count("issue_card"), count("content")]).toEqual([0, 0, 0, 0]);
     expect(env.events()).toEqual([]);
-    expect(env.repo.getProject(P)).toMatchObject({ lastPolledAt: before.lastPolledAt, lastPoll: null, baselinedAt: null, title: before.title });
+    expect(env.repo.getProject(P)).toMatchObject({ lastPolledAt: null, lastPoll: null, baselinedAt: null, title: before.title });
   });
 
   it("board chưa lấy mốc: gỡ trong lúc chờ → SKIP, không lấy mốc, không ghi gì", async () => {

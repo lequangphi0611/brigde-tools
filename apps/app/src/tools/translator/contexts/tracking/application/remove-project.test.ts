@@ -184,7 +184,9 @@ describe("RemoveProject (120a AC-10)", () => {
     expect(bus.published).toMatchObject([{ type: "ProjectRemoved", projectId: "org:fake/3", purgedIssueIds: [] }]);
   });
 
-  it("sau khi gỡ: AddProject P2 → reactivated, seq 2; PollCycle lấy mốc I_ONLY như issue chưa biết, không event", async () => {
+  it("sau khi gỡ: AddProject P2 → reactivated, seq 2, chưa quét (lastPolledAt/lastPoll null); PollCycle lấy mốc I_ONLY như issue chưa biết, không event", async () => {
+    repo.markPolled(P2, T0);
+    repo.recordProjectPoll(P2, { finishedAt: T0, status: "OK" });
     remove.run(2, MEM7);
     bus.reset();
     const add = new AddProject({
@@ -193,6 +195,7 @@ describe("RemoveProject (120a AC-10)", () => {
     expect(add.run({ url: "https://ghes.example/orgs/fake/projects/2", statusField: "Status", closedStatuses: [] }, ADMIN)).toEqual({
       kind: "added", seq: 2, reactivated: true,
     });
+    expect(repo.getProject(P2)).toMatchObject({ lastPolledAt: null, lastPoll: null, baselinedAt: null });
     bus.reset();
     const github = new FakeGitHub();
     const snap = (nodeId: string): GitHubIssueSnapshot => ({

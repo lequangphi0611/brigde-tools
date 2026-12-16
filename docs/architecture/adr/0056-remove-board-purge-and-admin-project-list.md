@@ -28,7 +28,7 @@
    - Kế hoạch dọn thuần `removalPlan(projectId, boardsOfIssues)`: issue của board (mọi hàng `project_issue` của board) chia **giữ** (có hàng `project_issue` của project đang theo dõi khác) và **xoá**.
    - Issue xoá: xoá hàng của issue ở mọi bảng Tracking (`content`, `issue_card`, `issue_read_mark`, `issue_assignee_set`, `issue_interest`, `issue_inbox_pin`, mọi `project_issue`, `issue`). Issue giữ: xoá hàng `project_issue` của board, tính lại **đóng hiệu lực** (`effectiveClosed` trên board còn lại) và ghi nếu khác; không đụng mốc, nội dung, read state, `listening`, project gốc.
    - Xoá hàng `viewing_project` trỏ tới board (người xem rơi về project mặc định như 048).
-   - Hàng `tracked_project`: `removed_at = now`, `baselined_at = NULL` (thêm lại thì lấy mốc lại, như theo dõi lại 013b); `seq`, `addedBy`, `title` giữ.
+   - Hàng `tracked_project`: `removed_at = now`, `baselined_at = NULL` (thêm lại thì lấy mốc lại, như theo dõi lại 013b), `last_polled_at`, `last_poll_finished_at`, `last_poll_status`, `last_poll_reason` = NULL (thêm lại thì là board chưa quét, không mang lần poll cũ); `seq`, `addedBy`, `title` giữ.
    - Phát `ProjectRemoved { projectId, removedBy, purgedIssueIds, occurredAt }`; handler ném → rollback cả việc gỡ.
 2. **Handler của `ProjectRemoved`** (cùng transaction, ADR-0011):
    - Translation phía app: với mỗi issue xoá, `cancelForIssue` (ADR-0020) rồi xoá `content_translation` của issue. Worker thấy `cancelRequestedAt` thì không lưu kết quả.

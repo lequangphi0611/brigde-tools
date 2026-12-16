@@ -42,8 +42,8 @@ export interface TrackingRepository {
   /** Bỏ project khỏi theo dõi: `removedAt = at`. Không xoá gì khác. */
   removeProject(id: string, at: string): void;
   /**
-   * 120a (D-3): gỡ board: `removedAt = at`, `baselinedAt = null` (thêm lại thì lấy mốc lại); `seq`, `addedBy`, `title`, `source`,
-   * `CloseRule` giữ. Khác `removeProject` (bỏ qua cấu hình, giữ mốc).
+   * 120a (D-3): gỡ board: `removedAt = at`, `baselinedAt = null` (thêm lại thì lấy mốc lại), `lastPolledAt = null` và `lastPoll` xoá
+   * (thêm lại là board chưa quét); `seq`, `addedBy`, `title`, `source`, `CloseRule` giữ. Khác `removeProject` (bỏ qua cấu hình, giữ mốc).
    */
   markProjectRemoved(id: string, at: string): void;
   /**

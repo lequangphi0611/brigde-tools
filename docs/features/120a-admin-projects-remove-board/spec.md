@@ -54,7 +54,7 @@
   - issue xoá: port mới `TrackingRepository.purgeIssues(ids)` xoá ở `content`, `issue_card`, `issue_read_mark`, `issue_assignee_set`, `issue_interest`, `issue_inbox_pin`, `project_issue` (mọi project), `issue` (thứ tự theo FK; chia lô như `getIssues`);
   - issue giữ: `deleteProjectIssue(projectId, issueId)`, `setIssueClosed` khi khác;
   - `deleteViewingProjectsOf(projectId)`;
-  - `markProjectRemoved(projectId, at)`: `removed_at = at`, `baselined_at = NULL` (giữ `seq`, `addedBy`, `title`, `source`);
+  - `markProjectRemoved(projectId, at)`: `removed_at = at`, `baselined_at = NULL`, `last_polled_at`, `last_poll_finished_at`, `last_poll_status`, `last_poll_reason` = NULL (thêm lại là board chưa quét: Backlog trả `lastPolledAt: null`, AC-7) (giữ `seq`, `addedBy`, `title`, `source`);
   - phát `ProjectRemoved { type, projectId, removedBy: remover.userId, purgedIssueIds, occurredAt }`.
 - Hai lời gọi liên tiếp (hai tab): lần sau `project_not_found`.
 - `PreviewProjectRemoval.run(seq, viewer: { userId, scope })` (chỉ đọc, ngoài transaction) → `{ kind: "ok", seq, title, purge, keep, memberCount }` | `project_not_found` | `denied { reason }`; `memberCount` = số member mất quyền (chỉ trả HTTP cho admin).
