@@ -12,8 +12,8 @@
 | 2 | 113 description worklog | /feature | ✅ | 385cef5 |
 | 3 | 114 key app làm key chung | /feature | ✅ | d5cc840 |
 | 4 | 115 phạm vi key chung | /feature | ✅ | 8c2b45e |
-| 5 | 116 member Dịch | /feature | đang làm | |
-| 6 | 117 member mở issue bằng URL | /feature | chờ | |
+| 5 | 116 member Dịch | /feature | ✅ | bbb94ae |
+| 6 | 117 member mở issue bằng URL | /feature | đang làm | |
 | 7 | 118s spike quyền GHES của member | tay (user, Windows) | chờ (cần user chạy spike) | |
 | 8 | 118 member thêm board | /feature | chờ (sau 118s) | |
 | 9 | 120a màn project + gỡ board | /feature | chờ | |
@@ -41,6 +41,7 @@
 - 116 GATE 1: chốt câu 1–7, 10, 11 theo mặc định analyst (radio CLI: member bấm vẫn chạy `claude -p` của máy admin, không ẩn nút; key riêng lỗi → job `failed` ngay; poll mở lại job lỗi key thì bỏ người yêu cầu và chạy bằng key app; ADR-0053 mức `scoped`, ADR-0054). Giữ một story (cỡ L), hai lượt implementer. Re-lock trong mục 9: 030:186, 032:219-221.
 - 116 GATE 2: nhận thiết kế; KHÔNG thêm câu "báo admin" trên trang issue khi key chung lỗi lúc chạy (job chỉ hiện "thử lại lúc …"; ADR-0052 QĐ 6 nói người dùng thấy "báo admin" — muốn có cần read model mang nguồn key).
 - 116 câu 8: user duyệt "Cho sửa" (2026-12-16 10:18Z) re-lock 4 dòng e2e 115 (198, 206, 415, 713).
+- 116 đóng: tự chốt luật khi cài (ADR-0054): job lỗi key gộp vào job chờ thì bỏ người yêu cầu; đổi/bỏ người yêu cầu thì xoá nguồn key; Tình trạng không tính lỗi key riêng của member. Hạn chế: khối "Lần gọi model cuối" không tách key app/key riêng; log FAIL lỗi key in `attempt=1` dù DB giữ 0. Cần kiểm tay: LiteLLM ghi chi tiêu đúng virtual key (spec 116 bảng kiểm).
 
 ## Việc user phải làm tay
 - 053, 118s: chạy spike trên Windows, gõ lại các dòng mã/số (118s chặn 118; 053 chặn 054a).
