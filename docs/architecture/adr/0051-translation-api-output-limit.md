@@ -18,7 +18,7 @@
 - `<dataDir>/config.json` có khối tuỳ chọn `translator { maxOutputTokens (1024–64000, mặc định 32768), timeoutSeconds (10–1800, mặc định 900) }`, chỉ áp cho job dịch khi provider là `anthropic-api`. Kiểm lúc khởi động (`config_invalid field=translator.<khoá>`), đọc lại mỗi lần chạy job qua API (không restart); sai lúc chạy → `TranslationFailure("not_configured")`, job chờ, không dùng mặc định im lặng. Job qua API thôi dùng `timeoutSeconds` của cấu hình CLI; `maxInputChars` vẫn từ cấu hình CLI.
 - `AiCallResult` thêm `usage?: { outputTokens }`; `AiCallFailure` thêm `outputLimitReached: boolean` (mặc định `false`), `anthropic-api` đặt `true` khi `stop_reason = max_tokens`. `AiCallFailureReason` không đổi.
 - `TranslationFailureReason` và `JobErrorCode` thêm `output_too_large`; `retryDecision` → `failed` ngay (như `input_too_large`); `statusProblems` không tính là `engine_failed`. `TranslationResult` thêm `outputTokens?` (lớn nhất trong các lần gọi con); dòng `[translate] OK` thêm `outTokens=<n>`.
-- Provider `claude-cli`, `translate-parity`, worklog-assistant không đổi.
+- Provider `claude-cli`, worklog-assistant không đổi. `translate-parity` giữ `--max-tokens` (mặc định 16384), nhưng mẫu chạm trần giờ có mã `translate:output_too_large` trong `report.json` (trước là `translate:bad_output`) vì dùng chung `AiTranslator`; `calls[].result` vẫn `bad_output`, `stopMaxTokens` không đổi.
 
 ## Hệ quả
 - Tốt: lỗi chạm trần không tốn quota thử lại; admin thấy khoá cần tăng; con số thật trên log để chốt trần và quyết hướng `maxInputChars` sau.

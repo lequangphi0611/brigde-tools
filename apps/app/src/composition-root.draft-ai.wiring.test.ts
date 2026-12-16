@@ -42,6 +42,8 @@ describe("095 draftAssistantAiOf", () => {
     [new AiCallFailure("rate_limited"), "rate_limited"],
     [new AiCallFailure("unreachable"), "unreachable"],
     [new AiCallFailure("bad_output"), "bad_output"],
+    // 121 AC-5: cờ chạm trần output không lọt sang worklog
+    [new AiCallFailure("bad_output", undefined, "stop=max_tokens", true), "bad_output"],
     [new AiCallFailure("aborted"), "aborted"],
     [new AiCallFailure("process_failed"), "failed"],
     [new AiCallFailure("credential_unsupported"), "failed"],
