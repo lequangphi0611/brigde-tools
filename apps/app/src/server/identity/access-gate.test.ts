@@ -516,3 +516,72 @@ describe("116 AC-5 HTTP: POST /api/issues/:id/translate-now mức scoped, chỉ 
     expect(await view(cookies.A)).toEqual({ count: 1, requesterKeyProblem: null });
   });
 });
+
+describe("117 AC-5, AC-11 HTTP: open-by-url và :id/load mức scoped, chỉ trong board được xem", () => {
+  const send = (p: string, c: string | undefined, body: unknown = {}, opts: { json?: boolean; env?: object } = {}) =>
+    app.request(p, { method: "POST", headers: { ...(opts.json !== false ? JSON_HEADERS : {}), ...(c ? { cookie: c } : {}) }, body: JSON.stringify(body) }, opts.env ?? LOOPBACK);
+  const open = (n: number, c: string | undefined, opts: { json?: boolean; env?: object } = {}) => send("/api/issues/open-by-url", c, { url: `https://ghes.example/acme/web/issues/${n}` }, opts);
+  const load = (id: string, c: string | undefined, opts: { json?: boolean; env?: object } = {}) => send(`/api/issues/${id}/load`, c, {}, opts);
+  const loaded = (id: string) => new SqliteTrackingRepository(deps.storage).getIssue(id)?.contentsLoaded;
+  const snap = (nodeId: string, number: number) => ({
+    nodeId, repo: "acme/web", number, url: `https://ghes.example/acme/web/issues/${number}`, title: `題名${nodeId}`, body: "本文", assignees: [], updatedAt: "2026-11-20T10:00:00Z", comments: [],
+  });
+
+  beforeEach(() => {
+    // Chỉ có mốc: I_W (#22) chỉ trên P1, I_Z (#21) chỉ trên P2, I_B (#31) trên cả hai; #30 có trên GitHub nhưng không trên board nào.
+    const T = "2026-11-20T09:00:00.000Z";
+    const tracking = new SqliteTrackingRepository(deps.storage);
+    tracking.ensureProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1 });
+    tracking.ensureProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2 });
+    for (const [id, boards] of [["I_W", ["org:fake/1"]], ["I_Z", ["org:fake/2"]], ["I_B", ["org:fake/1", "org:fake/2"]]] as const) {
+      tracking.saveIssue({ id, projectId: boards[0], ghUpdatedAt: T, closed: false, contentsLoaded: false, repo: null, number: null, url: null, assignees: null });
+      for (const board of boards) tracking.saveProjectIssue({ projectId: board, issueId: id, closed: false, onBoard: true });
+    }
+    const github = deps.harness!.github;
+    github.seedBoard({ owner: "fake", ownerType: "org", number: 1 }, { title: "P1", issues: [snap("I_W", 22), snap("I_B", 31), { ...snap("I_X", 30), onBoard: false }] });
+    github.seedBoard({ owner: "fake", ownerType: "org", number: 2 }, { title: "P2", issues: [snap("I_Z", 21), snap("I_B", 31)] });
+    setAccess.set(ids.MT, [{ tool: "translator", projects: ["org:fake/2"] }]);
+  });
+
+  it("member load: ngoài phạm vi 404 giống hệt id không có, không ghi; trong phạm vi (cả issue trên hai board) 200", async () => {
+    const outside = await load("I_W", cookies.MT);
+    const missing = await load("khong-co", cookies.MT);
+    expect([outside.status, missing.status]).toEqual([404, 404]);
+    expect(await outside.text()).toBe(await missing.text());
+    expect(loaded("I_W")).toBe(false);
+    for (const id of ["I_Z", "I_B"]) {
+      const res = await load(id, cookies.MT);
+      expect([id, res.status, await res.json()]).toEqual([id, 200, { issueId: id }]);
+      expect(loaded(id)).toBe(true);
+    }
+  });
+
+  it("member open-by-url: ngoài phạm vi, không trên board, GitHub không có → cùng 409 thân giống hệt, không ghi; trong phạm vi 200", async () => {
+    const bodies: string[] = [];
+    for (const n of [22, 30, 999]) {
+      const res = await open(n, cookies.MT);
+      expect([n, res.status]).toEqual([n, 409]);
+      bodies.push(await res.text());
+    }
+    expect(new Set(bodies)).toEqual(new Set([JSON.stringify({ error: "issue_not_on_board" })]));
+    expect(loaded("I_W")).toBe(false);
+    const ok = await open(21, cookies.MT);
+    expect([ok.status, await ok.json()]).toEqual([200, { issueId: "I_Z" }]);
+  });
+
+  it("admin không đổi: #999 → 404 issue_not_found, #30 → 409, issue P1 mở và tải được", async () => {
+    const missing = await open(999, cookies.A);
+    expect([missing.status, await missing.json()]).toEqual([404, { error: "issue_not_found" }]);
+    const off = await open(30, cookies.A);
+    expect([off.status, await off.json()]).toEqual([409, { error: "issue_not_on_board" }]);
+    const res = await load("I_W", cookies.A);
+    expect([res.status, await res.json()]).toEqual([200, { issueId: "I_W" }]);
+  });
+
+  it("member không tool 403 forbidden; không phiên 401; thiếu Content-Type JSON 415; handler không chạy", async () => {
+    for (const res of [await load("I_Z", cookies.MN), await open(21, cookies.MN)]) expect([res.status, await res.json()]).toEqual([403, { error: "forbidden" }]);
+    for (const res of [await load("I_Z", undefined, { env: LAN }), await open(21, undefined, { env: LAN })]) expect([res.status, await res.json()]).toEqual([401, { error: "unauthenticated" }]);
+    for (const res of [await load("I_Z", cookies.MT, { json: false }), await open(21, cookies.MT, { json: false })]) expect([res.status, await res.json()]).toEqual([415, { error: "unsupported_media_type" }]);
+    expect(loaded("I_Z")).toBe(false);
+  });
+});

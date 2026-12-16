@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { z } from "zod";
-import type { ApiRouter } from "../../../server/api-route.ts";
+import type { ApiMethod, ApiRouteMeta, ApiRouter } from "../../../server/api-route.ts";
 import type { GitHubIdentity } from "../../../shared/github-identity.ts";
 import type { ProjectScope } from "../../../shared/project-scope.ts";
 import type { ViewerId } from "../../../shared/viewer.ts";
@@ -25,6 +25,7 @@ import type { TranslationRequester } from "../contexts/translation/domain/transl
 import type { CancelIssueTranslationResult } from "../contexts/translation/application/cancel-issue-translation.ts";
 import type { RetryFailedResult } from "../contexts/translation/application/translation-job-repository.port.ts";
 import type { EnvironmentReport } from "../contexts/operations/domain/environment-report.ts";
+import { loadIssueResponse, openIssueResponse } from "./issue-load-response.ts";
 
 /** Read model cho UI (ADR-0013); chỉ server HTTP dùng. */
 export interface TranslatorQueries {
@@ -183,11 +184,17 @@ export function registerTranslatorApi(
     const view = deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c), relevantTo, requesterOf(c).userId);
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
-  // (116, D-1/D-2, ADR-0053) Mức `scoped`: member có translator qua cổng; handler BẮT BUỘC kiểm phạm vi (use case nhận `projectScopeOf`),
-  // ngoài phạm vi trả đúng như không tồn tại (404). Luật key của người yêu cầu không cho key → 409 `ai_unavailable` + `reason`, không job.
-  api.route("POST", "/api/issues/:id/translate-now", { tool: "translator", access: "scoped" }, (c) => {
+  /**
+   * (117, đóng "Để mở" của ADR-0053) Route mức `scoped` của translator chỉ đăng ký qua đây: handler nhận phạm vi project làm tham số, nên
+   * không có route `scoped` nào quên kiểm phạm vi. Member có translator qua cổng; handler BẮT BUỘC đưa phạm vi vào use case, ngoài phạm vi
+   * trả đúng như "không tồn tại" của route đó.
+   */
+  const scopedRoute = (method: ApiMethod, path: string, handler: (c: Context, scope: ProjectScope) => Response | Promise<Response>, extra: Omit<ApiRouteMeta, "tool" | "access"> = {}) =>
+    api.route(method, path, { tool: "translator", access: "scoped", ...extra }, (c) => handler(c, projectScopeOf(c)));
+  // (116, D-1/D-2, ADR-0053) Ngoài phạm vi trả đúng như không tồn tại (404). Luật key của người yêu cầu không cho key → 409 `ai_unavailable` + `reason`, không job.
+  scopedRoute("POST", "/api/issues/:id/translate-now", (c, scope) => {
     const id = c.req.param("id");
-    const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id, { scope: projectScopeOf(c), requester: requesterOf(c) });
+    const result = id === undefined ? ({ kind: "issue_not_found" } as const) : deps.translateNow(id, { scope, requester: requesterOf(c) });
     switch (result.kind) {
       case "queued":
         return c.json({ queued: result.count });
@@ -273,38 +280,17 @@ export function registerTranslatorApi(
     deps.queue.resume();
     return c.json({ paused: false });
   });
-  api.route("POST", "/api/issues/open-by-url", { tool: "translator", access: "write" }, async (c) => {
+  // Mở issue bằng URL (011, ADR-0018) và Tải nội dung từ backlog (023, ADR-0022): (117) mức `scoped`, member trong board được xem.
+  // Ánh xạ kết quả theo phạm vi (D-3): ngoài phạm vi của `open-by-url` → 409 `issue_not_on_board`, của `:id/load` → 404 `issue_not_found`.
+  scopedRoute("POST", "/api/issues/open-by-url", async (c, scope) => {
     const body = openByUrlBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
-    const result = await deps.openIssueByUrl(body.data.url, projectScopeOf(c));
-    switch (result.kind) {
-      case "opened":
-        return c.json({ issueId: result.issueId });
-      case "invalid_url":
-        return c.json({ error: result.reason }, 400);
-      case "issue_not_found":
-        return c.json({ error: "issue_not_found" }, 404);
-      case "issue_not_on_board":
-      case "out_of_scope":
-        return c.json({ error: "issue_not_on_board" }, 409);
-      case "github_failed":
-        return c.json({ error: "github_failed", reason: result.reason }, 502);
-    }
+    const res = openIssueResponse(await deps.openIssueByUrl(body.data.url, scope), scope);
+    return c.json(res.body, res.status);
   });
-  // Tải nội dung issue chỉ có mốc từ backlog (023, ADR-0022): theo node id.
-  api.route("POST", "/api/issues/:id/load", { tool: "translator", access: "write" }, async (c) => {
-    const result = await deps.loadIssue(c.req.param("id") ?? "", projectScopeOf(c));
-    switch (result.kind) {
-      case "opened":
-        return c.json({ issueId: result.issueId });
-      case "issue_not_found":
-      case "out_of_scope":
-        return c.json({ error: "issue_not_found" }, 404);
-      case "issue_unavailable":
-        return c.json({ error: "issue_unavailable" }, 404);
-      case "github_failed":
-        return c.json({ error: "github_failed", reason: result.reason }, 502);
-    }
+  scopedRoute("POST", "/api/issues/:id/load", async (c, scope) => {
+    const res = loadIssueResponse(await deps.loadIssue(c.req.param("id") ?? "", scope), scope);
+    return c.json(res.body, res.status);
   });
   api.route("GET", "/api/backlog", { tool: "translator", access: "read" }, (c) => {
     const parsed = backlogQuery.safeParse({ project: c.req.query("project"), state: c.req.query("state"), q: c.req.query("q") });

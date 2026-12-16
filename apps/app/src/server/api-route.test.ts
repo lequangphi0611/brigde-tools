@@ -343,8 +343,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/queue/jobs/:jobId/retry", "translator", "write", ""],
       ["POST", "/api/queue/pause", "translator", "write", ""],
       ["POST", "/api/queue/resume", "translator", "write", ""],
-      ["POST", "/api/issues/open-by-url", "translator", "write", ""],
-      ["POST", "/api/issues/:id/load", "translator", "write", ""],
+      ["POST", "/api/issues/open-by-url", "translator", "scoped", ""],
+      ["POST", "/api/issues/:id/load", "translator", "scoped", ""],
       ["GET", "/api/backlog", "translator", "read", ""],
       ["GET", "/api/onboarding", "translator", "read", ""],
       ["GET", "/api/status", "translator", "read", ""],
@@ -399,9 +399,13 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     ]);
   });
 
-  it("116 AC-15 bảng route: chỉ POST translate-now là scoped; các route ghi khác của translator giữ write", () => {
+  it("116 AC-15, 117 AC-11 bảng route: đúng ba route scoped (translate-now, open-by-url, load, theo thứ tự đăng ký); các route ghi khác của translator giữ write", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
-    expect(apiTable.filter((r) => r.access === "scoped").map((r) => `${r.method} ${r.path} ${r.tool}`)).toEqual(["POST /api/issues/:id/translate-now translator"]);
+    expect(apiTable.filter((r) => r.access === "scoped").map((r) => `${r.method} ${r.path} ${r.tool}`)).toEqual([
+      "POST /api/issues/:id/translate-now translator",
+      "POST /api/issues/open-by-url translator",
+      "POST /api/issues/:id/load translator",
+    ]);
   });
 
   it("091 D-6, 094 D-6, 099 D-7, 100 D-6 chỉ PUT/DELETE /api/worklog-assistant/days-off/:date, DELETE /api/worklog-assistant/rule-sets/:id, DELETE /api/worklog-assistant/rule-sets/:id/share và DELETE /api/worklog-assistant/edit-examples/:id nhận request không thân thiếu Content-Type (bodyOptional)", () => {
