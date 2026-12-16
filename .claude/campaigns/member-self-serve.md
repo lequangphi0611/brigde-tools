@@ -8,7 +8,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 121 bugfix max output token translator (config + lỗi dễ hiểu + outTokens) | /bugfix (lên /feature nếu analyst đo > S) | chờ | |
+| 1 | 121 max output token translator (config + lỗi dễ hiểu + outTokens) | /feature (leo thang từ /bugfix) | tạm dừng (user dừng trước bước spec, 2026-12-16) | |
 | 2 | 113 description worklog | /feature | chờ | |
 | 3 | 114 key app làm key chung | /feature | chờ | |
 | 4 | 115 phạm vi key chung | /feature | chờ | |
@@ -30,7 +30,7 @@ Không (khoảng chờ 0).
 - (đã trả lời mục 13 của epic, 2026-12-16)
 
 ## Cần user xác nhận cuối chiến dịch
-- (trống)
+- 121: leo thang /bugfix → /feature (đổi port `AiCallResult` thêm usage, lý do lỗi mới xuyên ai-core/core-translate/job, không retry khi chạm trần, copy UI mới).
 
 ## Việc user phải làm tay
 - 053, 118s: chạy spike trên Windows, gõ lại các dòng mã/số (118s chặn 118; 053 chặn 054a).
