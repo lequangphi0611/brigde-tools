@@ -169,7 +169,7 @@ import type { AiProviderId } from "./contexts/ai-secrets/domain/ai-provider.ts";
 import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gateway-models.port.ts";
 import { AiProviderSetting } from "./contexts/ai-secrets/application/ai-provider-setting.ts";
 import { GetAiProvider, SelectAiProvider } from "./contexts/ai-secrets/application/ai-provider.ts";
-import { DeleteAppAiKey, DeleteUserAiKey, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
+import { DeleteAppAiKey, DeleteUserAiKey, GetAiKeyInUse, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
 import { CheckAiConnection, CheckUserAiConnection, type AiConnectionCheck } from "./contexts/ai-secrets/application/check-ai-connection.ts";
 import type { UserAiCredentialSource } from "./contexts/ai-secrets/application/user-ai-credential-source.port.ts";
 import type { MasterKeyStore } from "./shared/ports/master-key-store.port.ts";
@@ -833,6 +833,7 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
 } {
   const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: w.cipher, clock: w.clock, log: w.log };
   const credentials = new ResolveAiCredential(deps);
+  const userCredentials = new ResolveUserAiCredential(deps);
   const provider = new AiProviderSetting(w.settings);
   const checkConnection = new CheckAiConnection({ ...deps, credentials, gateway: w.gateway });
   return {
@@ -851,9 +852,11 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
       saveKey: new SaveUserAiKey(deps),
       deleteKey: new DeleteUserAiKey(deps),
       checkKey: new CheckUserAiConnection(checkConnection),
+      // (114) Key đang dùng: cùng `resolveForUser` mà adapter gọi AI của tool dùng (một nguồn sự thật).
+      getKeyInUse: new GetAiKeyInUse(userCredentials),
     },
     credentials,
-    userCredentials: new ResolveUserAiCredential(deps),
+    userCredentials,
     readState: new ReadAiSecretsState(deps),
     provider,
     // (072) Kiểm môi trường dùng chung `CheckAiConnection` với nút "Kiểm thử" 068 (một dòng `CHECK` mỗi lần, `by=system`).

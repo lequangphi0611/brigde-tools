@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { z } from "zod";
-import type { DeleteUserAiKey, GetUserAiKey, SaveUserAiKey } from "../../contexts/ai-secrets/application/ai-secrets.ts";
+import type { DeleteUserAiKey, GetAiKeyInUse, GetUserAiKey, SaveUserAiKey } from "../../contexts/ai-secrets/application/ai-secrets.ts";
 import type { CheckUserAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
 import { jsonBodyOf, type ApiRouter } from "../api-route.ts";
 import { currentUserOf } from "../identity/current-user.ts";
@@ -11,6 +11,8 @@ export interface AccountAiKeyApiDeps {
   readonly saveKey: SaveUserAiKey;
   readonly deleteKey: DeleteUserAiKey;
   readonly checkKey: CheckUserAiConnection;
+  /** (114, D-3) Key đang dùng của chính người gọi (luật key chung): chỉ nguồn key hoặc lý do. */
+  readonly getKeyInUse: GetAiKeyInUse;
 }
 
 /**
@@ -31,6 +33,8 @@ const deleteSchema = z.object({}).strict();
  * được cấp tool nào, kể cả admin cho key của chính mình); chưa đăng nhập → 401 (cổng phiên). Chỉ trả dạng che + trạng thái base URL
  * của app; không response nào lặp lại token, base URL, host, dấu vân. Thân JSON đọc có trần byte; JSON lỗi → 400 (không bao giờ tới
  * `console.error`); mọi response do handler trả có `Cache-Control: no-store`. Không log ở đây: use case ghi dòng `[ai-secrets]`.
+ * (114, D-3) `GET …/in-use`: key đang dùng của các tool AI cho chính người gọi (`{ source: user | app }` | `{ source: none, reason }`),
+ * route riêng để body `AccountAiKeyView` giữ đúng dạng 073; không dạng che, model hay base URL của key app.
  */
 export function registerAccountAiKeyApi(api: ApiRouter, deps: AccountAiKeyApiDeps): void {
   const base = "/api/account/ai-key";
@@ -81,5 +85,12 @@ export function registerAccountAiKeyApi(api: ApiRouter, deps: AccountAiKeyApiDep
     const result = await deps.checkKey.check(user.userId, { ...(token !== undefined ? { token } : {}), ...(authHeader !== undefined ? { authHeader } : {}) }, { signal: c.req.raw.signal });
     if (!result.ok) return c.json({ error: result.error }, 400);
     return c.json(result.check);
+  });
+
+  api.route("GET", `${base}/in-use`, { tool: "app", access: "read" }, (c: Context) => {
+    noStore(c);
+    const user = currentUserOf(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    return c.json(deps.getKeyInUse.read(user.userId));
   });
 }

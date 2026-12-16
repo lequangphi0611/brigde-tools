@@ -3,9 +3,11 @@ import { buildDeps, type Deps } from "../../composition-root.ts";
 import {
   DeleteAppAiKey,
   DeleteUserAiKey,
+  GetAiKeyInUse,
   GetAiSettings,
   GetUserAiKey,
   ResolveAiCredential,
+  ResolveUserAiCredential,
   SaveAiBaseUrl,
   SaveAppAiKey,
   SaveUserAiKey,
@@ -64,6 +66,7 @@ function wire(keys: MasterKeyStore): void {
       saveKey: new SaveUserAiKey(sealDeps),
       deleteKey: new DeleteUserAiKey(sealDeps),
       checkKey: new CheckUserAiConnection(checkConnection),
+      getKeyInUse: new GetAiKeyInUse(new ResolveUserAiCredential(sealDeps)),
     },
   });
 }
@@ -195,6 +198,49 @@ describe("073 AC-13 quyền và hợp đồng HTTP", () => {
     for (const s of SECRETS) expect(text).not.toContain(s);
     expect(deps.storage.raw.prepare("SELECT COUNT(*) AS n FROM ai_key").get()).toEqual({ n: 0 });
     expect(lines).toEqual(["[ai-secrets] FAIL reason=secret_store_unavailable code=EACCES"]);
+  });
+});
+
+describe("114 AC-8 GET /api/account/ai-key/in-use", () => {
+  const IN_USE = "/api/account/ai-key/in-use";
+  const read = async (cookie: string | null) => {
+    const res = await call("GET", IN_USE, cookie);
+    const text = await res.text();
+    for (const s of [...SECRETS, "app-m", "m1"]) expect(text).not.toContain(s);
+    return { status: res.status, body: JSON.parse(text) as unknown, cacheControl: res.headers.get("cache-control") };
+  };
+
+  it("không phiên → 401", async () => {
+    expect((await call("GET", IN_USE, null)).status).toBe(401);
+  });
+
+  it("member chưa được cấp tool nào: 200 nguồn key / lý do, Cache-Control: no-store, không bí mật, không log", async () => {
+    const mem = await member();
+    expect(await read(mem.cookie)).toEqual({ status: 200, body: { source: "none", reason: "key_not_set" }, cacheControl: expect.stringContaining("no-store") });
+    expect((await call("PUT", "", mem.cookie, { token: TOKEN1, model: "m1" })).status).toBe(200);
+    expect((await read(mem.cookie)).body).toEqual({ source: "none", reason: "base_url_not_set" });
+    expect((await call("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: URL_ })).status).toBe(200);
+    expect((await read(mem.cookie)).body).toEqual({ source: "user" });
+    expect((await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" })).status).toBe(200);
+    expect((await call("DELETE", "", mem.cookie, {})).status).toBe(200);
+    expect((await read(mem.cookie)).body).toEqual({ source: "app" });
+    lines.length = 0;
+    await read(mem.cookie);
+    expect(lines).toEqual([]);
+    expect(gateway.stats().calls).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  it("mỗi người chỉ thấy key đang dùng của chính mình; GET /api/account/ai-key giữ đúng dạng 073", async () => {
+    const [a, b] = [await member(), await member()];
+    await call("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: URL_ });
+    await call("PUT", "", a.cookie, { token: TOKEN1, model: "m1" });
+    expect((await read(a.cookie)).body).toEqual({ source: "user" });
+    expect((await read(b.cookie)).body).toEqual({ source: "none", reason: "key_not_set" });
+    await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" });
+    expect((await read(b.cookie)).body).toEqual({ source: "app" });
+    const view = await call("GET", "", b.cookie);
+    expect(await view.json()).toEqual({ key: { state: "not_set" }, appBaseUrl: "set" });
   });
 });
 
