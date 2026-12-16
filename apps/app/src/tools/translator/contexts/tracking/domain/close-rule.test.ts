@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isIssueClosed, scanStatusField, type CloseRule } from "./close-rule.ts";
+import { isIssueClosed, sameCloseRule, scanStatusField, type CloseRule } from "./close-rule.ts";
 
 const rule = (closedStatuses: string[]): CloseRule => ({ statusField: "Status", closedStatuses });
 const open = (name?: string) => ({ state: "OPEN" as const, status: name === undefined ? null : { name, optionId: "o" } });
@@ -29,5 +29,15 @@ describe("scanStatusField (AC-22)", () => {
   it("null khi closedStatuses rỗng, ngược lại là tên field", () => {
     expect(scanStatusField(rule([]))).toBeNull();
     expect(scanStatusField(rule(["Done"]))).toBe("Status");
+  });
+});
+
+describe("sameCloseRule (120b D-3, phép so của đồng bộ cấu hình)", () => {
+  it("cùng field và cùng mảng theo thứ tự", () => {
+    expect(sameCloseRule(rule(["Done", "Verified"]), rule(["Done", "Verified"]))).toBe(true);
+    expect(sameCloseRule(rule(["Verified", "Done"]), rule(["Done", "Verified"]))).toBe(false);
+    expect(sameCloseRule(rule(["Done"]), rule(["Done", "Verified"]))).toBe(false);
+    expect(sameCloseRule(rule(["Done"]), { statusField: "ステータス", closedStatuses: ["Done"] })).toBe(false);
+    expect(sameCloseRule(rule(["Done"]), rule(["done"]))).toBe(false);
   });
 });

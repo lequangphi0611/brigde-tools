@@ -1,5 +1,6 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import { sameCloseRule } from "../domain/close-rule.ts";
 import { trackedProjectId } from "../domain/issue.ts";
 import type { PollProjectConfig } from "./poll-cycle.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
@@ -11,9 +12,6 @@ export interface SyncResult {
   readonly updated: number;
   readonly removed: number;
 }
-
-const sameRule = (a: { statusField: string; closedStatuses: readonly string[] }, b: { statusField: string; closedStatuses: readonly string[] }) =>
-  a.statusField === b.statusField && a.closedStatuses.length === b.closedStatuses.length && a.closedStatuses.every((s, i) => s === b.closedStatuses[i]);
 
 /**
  * Đồng bộ cấu hình vào bảng project (013a, ADR-0021), một `UnitOfWork`. Chỉ đụng hàng `source = 'config'`
@@ -43,7 +41,7 @@ export class SyncConfiguredProjects {
         } else if (row.removedAt !== null) {
           repository.reactivateProject(id, { ...rule, source: "config" });
           added++;
-        } else if (!sameRule(row, rule) || row.source !== "config") {
+        } else if (!sameCloseRule(row, rule) || row.source !== "config") {
           repository.updateProjectConfig(id, { ...rule, source: "config" });
           updated++;
         }

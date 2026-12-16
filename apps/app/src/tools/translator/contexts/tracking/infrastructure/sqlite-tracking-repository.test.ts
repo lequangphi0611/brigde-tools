@@ -619,3 +619,36 @@ describe("120a AC-10 SqliteTrackingRepository: gỡ board (lưu trữ)", () => {
     expect(repo.listProjects().map((p) => p.id)).toEqual([P1]);
   });
 });
+
+describe("120b AC-9 SqliteTrackingRepository: setCloseRule", () => {
+  const P1 = trackedProjectId({ owner: "fake", ownerType: "org", number: 1 });
+  const P2 = trackedProjectId({ owner: "fake", ownerType: "org", number: 2 });
+  const T = "2026-12-16T05:00:00.000Z";
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  const row = (id: string) => db.raw.prepare("SELECT * FROM tracked_project WHERE id = ?").get(id);
+
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: P1, owner: "fake", ownerType: "org", number: 1 });
+    repo.insertProject({
+      id: P2, owner: "fake", ownerType: "org", number: 2, statusField: "Status", closedStatuses: ["Done"], source: "app", addedBy: { userId: 7, at: T },
+    });
+    repo.markBaselined(P2, T);
+  });
+
+  it("chỉ ghi status_field và closed_statuses của hàng; mọi cột khác và hàng khác giữ nguyên", () => {
+    const before = row(P2) as Record<string, unknown>;
+    const other = row(P1);
+    repo.setCloseRule(P2, { statusField: "ステータス", closedStatuses: ["Done", "完了"] });
+    expect(row(P2)).toEqual({ ...before, status_field: "ステータス", closed_statuses: JSON.stringify(["Done", "完了"]) });
+    expect(row(P1)).toEqual(other);
+    expect(repo.getProject(P2)).toMatchObject({ statusField: "ステータス", closedStatuses: ["Done", "完了"], source: "app", baselinedAt: T, addedBy: { userId: 7, at: T } });
+  });
+
+  it("\"không dùng field\" lưu { Status, [] }", () => {
+    repo.setCloseRule(P2, { statusField: "Status", closedStatuses: [] });
+    expect(repo.getProject(P2)).toMatchObject({ statusField: "Status", closedStatuses: [] });
+  });
+});

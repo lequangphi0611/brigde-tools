@@ -2,6 +2,7 @@ import type { Database } from "../../../../../shared/infrastructure/sqlite/open-
 import type { ViewerId } from "../../../../../shared/viewer.ts";
 import type { TrackingRepository } from "../application/tracking-repository.port.ts";
 import type { AssigneeSet } from "../domain/assignee-change.ts";
+import type { CloseRule } from "../domain/close-rule.ts";
 import { mentionsOf, type Content, type ContentKind } from "../domain/content.ts";
 import type { AddedBy, IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
@@ -183,6 +184,10 @@ export class SqliteTrackingRepository implements TrackingRepository {
     this.db.raw
       .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ? WHERE id = ?")
       .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
+  }
+
+  setCloseRule(id: string, rule: CloseRule): void {
+    this.db.raw.prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ? WHERE id = ?").run(rule.statusField, JSON.stringify(rule.closedStatuses), id);
   }
 
   reactivateProject(id: string, c: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy }): void {

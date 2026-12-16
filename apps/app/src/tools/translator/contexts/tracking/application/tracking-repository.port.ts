@@ -1,4 +1,5 @@
 import type { AssigneeSet } from "../domain/assignee-change.ts";
+import type { CloseRule } from "../domain/close-rule.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
 import type { AddedBy, IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { ProjectPollRecord } from "../domain/poll-record.ts";
@@ -34,6 +35,11 @@ export interface TrackingRepository {
   }): TrackedProject;
   /** Ghi `CloseRule` (và nguồn) của hàng đã có; không đụng mốc/`removedAt`. */
   updateProjectConfig(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void;
+  /**
+   * (120b, D-3) Sửa quy tắc đóng của hàng đã có: chỉ ghi `statusField`/`closedStatuses`; không đụng nguồn, mốc, `seq`, "Thêm bởi",
+   * `removedAt`, `project_issue`, `issue`. Áp cho issue ở chu kỳ poll kế tiếp (không tính lại ở đây). Gọi trong `UnitOfWork.run`.
+   */
+  setCloseRule(id: string, rule: CloseRule): void;
   /**
    * Theo dõi lại project đã bỏ: `removedAt = null`, `baselinedAt = null` (lấy mốc lại), ghi `CloseRule`; `seq`, `lastPolledAt` giữ.
    * (118) Có `addedBy` thì ghi đè "Thêm bởi"; vắng thì giữ giá trị đang có (đồng bộ cấu hình không đụng).

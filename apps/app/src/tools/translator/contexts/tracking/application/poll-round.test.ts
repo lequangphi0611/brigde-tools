@@ -434,3 +434,86 @@ describe("120a AC-12 PollRound: chu kỳ bỏ qua không phải lỗi", () => {
     expect(env.repo.getIssue("B")).toBeUndefined();
   });
 });
+
+describe("120b AC-10 quy tắc đóng mới áp ở vòng poll kế tiếp", () => {
+  const closedOn = (projectId: string) =>
+    Object.fromEntries(env.repo.listBoardsOf(["A", "B", "C"]).filter((b) => b.projectId === projectId).map((b) => [b.issueId, b.closed]));
+
+  it("mọi issue của lần quét tính lại theo quy tắc mới (kể cả unchanged, skip_closed); không event; issue chỉ có mốc vẫn chỉ có mốc", async () => {
+    const items = (): Item[] => [
+      { issue: issue("A", "10:00"), status: "Done" },
+      { issue: issue("B", "10:00"), status: "Doing" },
+      { issue: issue("C", "10:00"), state: "CLOSED" },
+    ];
+    env.sync.run([cfg(1, ["Done"])]);
+    env.board(1, items());
+    await env.run();
+    env.take();
+    expect(closedOn(pid(1))).toEqual({ A: true, B: false, C: true });
+    expect(["A", "B", "C"].map((id) => env.repo.getIssue(id)?.contentsLoaded)).toEqual([false, false, false]);
+
+    // Đổi quy tắc (như ChangeCloseRule): chưa có gì đổi trước vòng poll.
+    env.repo.setCloseRule(pid(1), { statusField: "Status", closedStatuses: ["Doing"] });
+    expect(closedOn(pid(1))).toEqual({ A: true, B: false, C: true });
+
+    const r = await env.run();
+    expect(statuses(r)).toEqual(["OK"]);
+    expect(closedOn(pid(1))).toEqual({ A: false, B: true, C: true });
+    expect(["A", "B", "C"].map((id) => env.repo.getIssue(id)?.closed)).toEqual([false, true, true]);
+    // A mở ra do quy tắc, mốc GitHub không đổi: không phát hiện lại, không lấy nội dung.
+    expect(env.take()).toEqual([]);
+    expect(env.repo.getIssue("A")?.contentsLoaded).toBe(false);
+  });
+
+  it("đóng hiệu lực tính lại trên các board đang tính khi đổi quy tắc của một board", async () => {
+    await baselined([[], []], [["Done"], []]);
+    const x = issue("A", "10:00");
+    env.board(1, [{ issue: x, status: "Done" }]);
+    env.board(2, [{ issue: x, status: "Done" }]);
+    await env.run();
+    env.take();
+    expect(env.repo.listBoardsOf(["A"]).map((b) => b.closed)).toEqual([true, false]);
+    expect(env.repo.getIssue("A")?.closed).toBe(false);
+
+    env.repo.setCloseRule(pid(2), { statusField: "Status", closedStatuses: ["Done"] });
+    await env.run();
+    expect(env.repo.listBoardsOf(["A"]).map((b) => b.closed)).toEqual([true, true]);
+    expect(env.repo.getIssue("A")?.closed).toBe(true);
+    expect(env.take()).toEqual([]);
+  });
+
+  it("chu kỳ dựng trước khi đổi quy tắc ghi theo quy tắc cũ; vòng sau theo quy tắc mới", async () => {
+    env.sync.run([cfg(1, ["Done"])]);
+    env.board(1, [{ issue: issue("A", "10:00"), status: "Done" }]);
+    await env.run();
+    env.take();
+    const project = env.repo.getProject(pid(1))!;
+    const stale = new PollCycle({
+      github: env.github, repository: env.repo, unitOfWork: env.uow, publisher: env.bus, clock: env.clock,
+      project, elapsedClock: () => 0, classifyStorageError: classifyStorageFailure,
+    });
+    env.repo.setCloseRule(pid(1), { statusField: "Status", closedStatuses: [] });
+    await stale.run();
+    expect(closedOn(pid(1))).toEqual({ A: true });
+    await env.run();
+    expect(closedOn(pid(1))).toEqual({ A: false });
+    expect(env.take()).toEqual([]);
+  });
+
+  it("bỏ field (closedStatuses rỗng) → lần quét không đọc Status; field không có trên board → cảnh báo status_field_missing", async () => {
+    env.sync.run([cfg(1, ["Done"])]);
+    env.board(1, [{ issue: issue("A", "10:00"), status: "Done" }]);
+    await env.run();
+    const fields: Array<string | null> = [];
+    const scan = env.github.scanProject.bind(env.github);
+    env.github.scanProject = async (p, o) => (fields.push(o.statusField), scan(p, o));
+
+    env.repo.setCloseRule(pid(1), { statusField: "Status", closedStatuses: [] });
+    await env.run();
+    env.repo.setCloseRule(pid(1), { statusField: "ステータス", closedStatuses: ["完了"] });
+    const r = await env.run();
+    expect(fields).toEqual([null, "ステータス"]);
+    expect(r.projects[0]?.report).toMatchObject({ warn: "status_field_missing" });
+    expect(closedOn(pid(1))).toEqual({ A: false });
+  });
+});
