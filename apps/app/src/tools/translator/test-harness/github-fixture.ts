@@ -38,4 +38,8 @@ export interface GitHubFixture {
   readonly extraIssues?: readonly GitHubIssueSnapshot[];
   /** 110: login có trên máy GitHub giả (chỉ `fake-gh.mjs`, operation `UserLookup`); mặc định rỗng. */
   readonly users?: readonly string[];
+  /** 053: nodeId cha → nodeId con (Sub-issues gốc; chỉ `fake-gh.mjs`, operation `SubIssueScan`). Id không có trong `items`/`extraIssues` = node không đọc được (null). */
+  readonly subIssues?: Readonly<Record<string, readonly string[]>>;
+  /** 053: nodeId → nodeId được theo dõi (tracked issues; chỉ `fake-gh.mjs`). */
+  readonly trackedIssues?: Readonly<Record<string, readonly string[]>>;
 }

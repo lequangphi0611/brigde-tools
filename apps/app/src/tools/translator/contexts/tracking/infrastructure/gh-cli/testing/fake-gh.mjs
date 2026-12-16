@@ -7,6 +7,8 @@
 //                    · error-partial (IssueByNumber: repository null + errors FORBIDDEN; UserLookup: user null + FORBIDDEN; exit 1) · auth-partial (IssueDetails: mọi node null + errors Bad credentials, exit 1) · project-null · not-resolved · unsupported · network · hang · hang-grandchild · fail
 //                    · garbage · bad-shape · huge (FAKE_GH_HUGE_BYTES, mặc định 33 MiB)
 //                    · user-null (110: UserLookup trả user null, không errors, exit 0) · assignees-unsupported (110: ScanProject có `assignees` → lỗi field, exit 1)
+//                    · sub-issues-missing (053: introspection không có subIssues/parent/subIssuesSummary/trackedIssues/trackedInIssues, mutation addSubIssue; query có chúng → lỗi field, exit 1)
+//                    · tracked-missing (053: chỉ thiếu trackedIssues/trackedInIssues) · sub-issues-disabled (053: introspection có đủ, query có field sub-issue → lỗi, exit 1)
 //   FAKE_GH_VIEWER_LOGIN  (110) login của tài khoản gh giả (Viewer, UserLookup); mặc định `fake-user`
 //   FAKE_GH_RECORD   file JSONL: mỗi lần gọi một dòng { argv, stdin, operationName, env }
 // Nhận diện query qua `operationName` trong body stdin: ScanProject · DescribeProject (013b) · IssueDetails · IssueComments · IssueByNumber · Viewer (009: login `fake-user`;
@@ -14,6 +16,8 @@
 // ScanProject (110): query có chữ `assignees` → mỗi Issue thêm `assignees { totalCount nodes { login } }` (nodes tối đa 20) từ fixture.
 // UserLookup (110): login khớp không phân biệt hoa thường (giả định của fake) với `fake-user`, `fixture.users` hoặc owner của fixture
 // `ownerType: "user"` → user { login gốc }; không khớp → user null + NOT_FOUND "Could not resolve to a User …", exit 1.
+// SubIssueSchema (053): introspection `Issue`/`Mutation` (tracked issues trả là deprecated). SubIssueScan (053): như ScanProject, thêm
+// `parent`, `subIssues`, `subIssuesSummary`, `trackedIssues`, `trackedInIssues`, `body` khi query có, từ `fixture.subIssues`/`trackedIssues`.
 // Phân trang: items 100/trang, comment 100/trang; cursor là chuỗi "c<offset>".
 import { appendFileSync, readFileSync } from "node:fs";
 
@@ -106,6 +110,8 @@ async function main() {
   if (operationName === "IssueComments") return comments(fixture, v);
   if (operationName === "IssueByNumber") return byNumber(fixture, v);
   if (operationName === "UserLookup") return userLookup(fixture, v);
+  if (operationName === "SubIssueSchema") return subIssueSchema();
+  if (operationName === "SubIssueScan") return subIssueScan(fixture, v, query);
   fail(`fake-gh: unknown operationName`, 65);
 }
 
@@ -159,6 +165,7 @@ function scan(fixture, v, query) {
       content: { __typename: "Issue", id: it.issue.nodeId, updatedAt: it.issue.updatedAt, state: it.state ?? "OPEN", number: it.issue.number, url: it.issue.url, title: it.issue.title, repository: { nameWithOwner: it.issue.repo } },
     };
     if (withAssignees) node.content.assignees = { totalCount: it.issue.assignees.length, nodes: it.issue.assignees.slice(0, 20).map((login) => ({ login })) };
+    if (/^query SubIssueScan\b/.test(query)) Object.assign(node.content, relationFields(fixture, it.issue, query));
     if (withStatus) {
       const matches = sf && sf.name === v.statusField;
       const opt = matches && sf.kind === "single_select" && it.status ? sf.options.find((o) => o.name === it.status) : undefined;
@@ -279,4 +286,55 @@ function userLookup(fixture, v) {
   const hit = known.find((k) => String(k).toLowerCase() === login.toLowerCase());
   if (hit !== undefined) return out({ user: { login: hit } });
   out({ user: null }, [{ type: "NOT_FOUND", path: ["user"], message: `Could not resolve to a User with the login of '${login}'.` }]);
+}
+
+// ---- 053: Sub-issues ----
+const NATIVE_FIELDS = ["subIssues", "parent", "subIssuesSummary"];
+const TRACKED_FIELDS = ["trackedIssues", "trackedInIssues"];
+const FIELD_IN_QUERY = { subIssues: " subIssues(", parent: " parent {", subIssuesSummary: " subIssuesSummary {", trackedIssues: " trackedIssues(", trackedInIssues: " trackedInIssues(" };
+
+function missingFields() {
+  if (mode === "sub-issues-missing") return [...NATIVE_FIELDS, ...TRACKED_FIELDS];
+  if (mode === "tracked-missing") return TRACKED_FIELDS;
+  return [];
+}
+
+function subIssueSchema() {
+  const missing = missingFields();
+  const base = ["id", "number", "title", "body", "updatedAt", "state", "url", "repository", "assignees", "comments"].map((name) => ({ name, isDeprecated: false }));
+  const native = NATIVE_FIELDS.filter((f) => !missing.includes(f)).map((name) => ({ name, isDeprecated: false }));
+  const tracked = TRACKED_FIELDS.filter((f) => !missing.includes(f)).map((name) => ({ name, isDeprecated: true }));
+  const mutation = [{ name: "addComment", isDeprecated: false }, ...(mode === "sub-issues-missing" ? [] : ["addSubIssue", "removeSubIssue"].map((name) => ({ name, isDeprecated: false })))];
+  out({ issue: { fields: [...base, ...native, ...tracked] }, mutation: { fields: mutation } });
+}
+
+function subIssueScan(fixture, v, query) {
+  for (const f of missingFields()) if (query.includes(FIELD_IN_QUERY[f])) return fail(`gh: Field '${f}' doesn't exist on type 'Issue'`, 1);
+  if (mode === "sub-issues-disabled" && NATIVE_FIELDS.some((f) => query.includes(FIELD_IN_QUERY[f]))) return fail("gh: Sub-issues are not available for this repository", 1);
+  return scan(fixture, v, query);
+}
+
+function relationFields(fixture, issue, query) {
+  const known = allIssues(fixture);
+  const stateOf = (id) => fixture.items.find((it) => it.kind === "issue" && it.issue.nodeId === id)?.state ?? "OPEN";
+  const ref = (id) => (known.has(id) ? { id, number: known.get(id).number, repository: { nameWithOwner: known.get(id).repo } } : null);
+  const list = (map, id) => {
+    const ids = (map ?? {})[id] ?? [];
+    return { totalCount: ids.length, nodes: ids.slice(0, 50).map(ref) };
+  };
+  const id = issue.nodeId;
+  const extra = {};
+  if (query.includes(FIELD_IN_QUERY.parent)) {
+    const parent = Object.entries(fixture.subIssues ?? {}).find(([, kids]) => kids.includes(id));
+    extra.parent = parent ? ref(parent[0]) : null;
+  }
+  if (query.includes(FIELD_IN_QUERY.subIssues)) extra.subIssues = list(fixture.subIssues, id);
+  if (query.includes(FIELD_IN_QUERY.subIssuesSummary)) {
+    const kids = (fixture.subIssues ?? {})[id] ?? [];
+    extra.subIssuesSummary = { total: kids.length, completed: kids.filter((k) => stateOf(k) === "CLOSED").length };
+  }
+  if (query.includes(FIELD_IN_QUERY.trackedIssues)) extra.trackedIssues = list(fixture.trackedIssues, id);
+  if (query.includes(FIELD_IN_QUERY.trackedInIssues)) extra.trackedInIssues = { totalCount: Object.values(fixture.trackedIssues ?? {}).filter((ids) => ids.includes(id)).length };
+  if (/\bbody\b/.test(query)) extra.body = issue.body;
+  return extra;
 }

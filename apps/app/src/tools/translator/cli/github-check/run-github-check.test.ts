@@ -375,6 +375,220 @@ describe("github-check --assign-probe (110)", () => {
   });
 });
 
+/** 053 AC-3/4/6: 6 issue trên board; A=I0 có 3 con (I1, I2, X1 ngoài board khác repo), B=I3 có I0 (lồng) và một con không đọc được, cha X2 ngoài board có I4; I5 theo dõi I1 và X2. */
+function subFixture(ownerType: "org" | "user" = "org", patch: { subIssues?: Record<string, string[]>; ages?: Record<number, number> } = {}): GitHubFixture {
+  const repo = `${MARK}acme/web`;
+  const bodies: Record<number, string> = {
+    0: "- [ ] #2\n- [x] #3\n- [ ] #99",
+    5: `- [ ] ${MARK}acme/other#9\n- [ ] https://${HOST}/${MARK}acme/web/issues/5`,
+  };
+  const items: FixtureItem[] = Array.from({ length: 6 }, (_, i) => ({
+    kind: "issue",
+    issue: issue(`${MARK}I${i}`, { number: i + 1, repo, title: `${MARK}タイトル`, body: bodies[i] ?? `${MARK}本文`, assignees: [], updatedAt: day(patch.ages?.[i] ?? 10) }),
+    state: i === 2 ? "CLOSED" : "OPEN",
+  }));
+  return {
+    project: { owner: `${MARK}acme`, ownerType, number: 3 },
+    statusField: null,
+    items,
+    extraIssues: [issue(`${MARK}X1`, { number: 9, repo: `${MARK}acme/other`, body: "" }), issue(`${MARK}X2`, { number: 10, repo, body: "" })],
+    subIssues: patch.subIssues ?? { [`${MARK}I0`]: [`${MARK}I1`, `${MARK}I2`, `${MARK}X1`], [`${MARK}I3`]: [`${MARK}I0`, `${MARK}Zgone`], [`${MARK}X2`]: [`${MARK}I4`] },
+    trackedIssues: { [`${MARK}I5`]: [`${MARK}I1`, `${MARK}X2`] },
+  };
+}
+
+const ORG_URL = `https://${HOST}/orgs/${MARK}acme/projects/3/views/1?filterQuery=x`;
+const USER_URL = `https://${HOST}/users/${MARK}me/projects/3`;
+const SUB = ["--sub-issues", ORG_URL];
+const ops = (calls: Fake["calls"]) => calls().map((c) => c.operationName);
+const queries = (calls: Fake["calls"], op: string) => calls().filter((c) => c.operationName === op).map((c) => JSON.parse(c.stdin).query as string);
+const NATIVE_LINE = "github-check SUBISSUES NATIVE OK issues=6 parents=2 children=5 listed=5 childOnBoard=3 childOffBoard=1 childNoAccess=1 childOtherRepo=1 withParent=4 parentOffBoard=1 nested=1 maxChildren=3 truncated=0 summaryMismatch=0 errPages=0";
+const TRACKED_LINE = "github-check SUBISSUES TRACKED OK issues=6 parents=1 refs=2 listed=2 refOnBoard=1 refOffBoard=1 refNoAccess=0 refOtherRepo=0 trackedIn=1 maxRefs=2 truncated=0 errPages=0";
+const TASKLIST_RE = /^github-check SUBISSUES TASKLIST OK issues=6 parents=2 refs=5 refOnBoard=3 refOffBoard=2 refOtherRepo=1 viaHash=3 viaRepoHash=1 viaUrl=1 checked=1 maxRefs=3 tasklistBlocks=0 alsoNative=(2|-) bodyMs=\d+ pages=1$/;
+
+describe("github-check --sub-issues (053)", () => {
+  it("AC-1: không cờ mới -> không gọi SubIssueSchema/SubIssueScan", async () => {
+    const r = await run(REL, subFixture());
+    expect(r.code).toBe(0);
+    expect(ops(r.calls).filter((o) => o.startsWith("SubIssue"))).toEqual([]);
+  });
+
+  it("AC-2..AC-7: năm dòng SCHEMA, NATIVE, TRACKED, TASKLIST, COST; COST xen kẽ query của poller / SubIssueScan; exit 0", async () => {
+    const r = await run([...SUB, "--repeat", "2"], subFixture());
+    expect(r.code, r.out).toBe(0);
+    const lines = r.out.trim().split("\n");
+    expect(lines).toHaveLength(5);
+    expect(lines[0]).toBe("github-check SUBISSUES SCHEMA subIssues=yes parent=yes subIssuesSummary=yes trackedIssues=deprecated trackedInIssues=deprecated addSubIssue=yes");
+    expect(lines[1]).toBe(NATIVE_LINE);
+    expect(lines[2]).toBe(TRACKED_LINE);
+    expect(lines[3]).toMatch(TASKLIST_RE);
+    expect(lines[3]).toContain(" alsoNative=2 ");
+    expect(lines[4]).toMatch(/^github-check SUBISSUES COST OK rel=native runs=2 scanMs=\d+ scanMsRel=\d+ ratio=(\d+\.\d{2}|-) pages=1 pagesRel=1$/);
+    expect(r.err).toBe("");
+    expect(ops(r.calls)).toEqual(["SubIssueSchema", "SubIssueScan", "SubIssueScan", "SubIssueScan", "ScanProject", "SubIssueScan", "ScanProject", "SubIssueScan"]);
+    expect(JSON.parse(r.calls()[0]!.stdin).query).toContain("fields(includeDeprecated: true)");
+    const scans = queries(r.calls, "SubIssueScan");
+    expect(scans[0]).toMatch(/ parent \{ .* subIssues\(first: 50\) .* subIssuesSummary \{/);
+    expect(scans[0]).not.toMatch(/trackedIssues|\bbody\b/);
+    expect(scans[1]).toMatch(/ trackedIssues\(first: 50\) .* trackedInIssues\(first: 1\)/);
+    expect(scans[1]).not.toMatch(/subIssues|\bbody\b/);
+    expect(scans[2]).toMatch(/assignees\(first: 20\) \{ totalCount nodes \{ login \} \} body \} \}/);
+    for (const q of [scans[3], scans[4]]) expect(q).toBe(scans[0]);
+    // Quét của poller: đúng query scanProject(…, assignees true), gửi qua GhCliGateway.
+    const fake2 = setupFakeGh(subFixture(), "ok", {}, { GH_HOST: HOST });
+    await new GhCliGateway(fake2.config).scanProject({ owner: `${MARK}acme`, ownerType: "org", number: 3 }, { statusField: "Status", assignees: true });
+    expect(queries(r.calls, "ScanProject")).toEqual([queries(fake2.calls, "ScanProject")[0], queries(fake2.calls, "ScanProject")[0]]);
+    const vars = r.calls().map((c) => JSON.parse(c.stdin).variables);
+    for (const v of vars.slice(1)) expect(v).toEqual({ owner: `${MARK}acme`, number: 3, cursor: null, statusField: "Status", withStatus: true });
+  });
+
+  it("AC-4: tracked-missing -> TRACKED ERR:field_missing, không query nào có trackedIssues; COST vẫn rel=native", async () => {
+    const r = await run(SUB, subFixture(), { mode: "tracked-missing" });
+    expect(r.code).toBe(0);
+    const lines = r.out.trim().split("\n");
+    expect(lines[0]).toContain(" trackedIssues=no trackedInIssues=no ");
+    expect(lines[1]).toBe(NATIVE_LINE);
+    expect(lines[2]).toBe("github-check SUBISSUES TRACKED ERR:field_missing");
+    expect(lines[4]).toMatch(/^github-check SUBISSUES COST OK rel=native runs=3 /);
+    for (const q of queries(r.calls, "SubIssueScan")) expect(q).not.toMatch(/tracked/);
+  });
+
+  it("AC-8: GHES thiếu field -> SCHEMA toàn no, NATIVE/TRACKED ERR:field_missing, TASKLIST OK (alsoNative=-), COST SKIP; không query field quan hệ; exit 0", async () => {
+    const r = await run(SUB, subFixture(), { mode: "sub-issues-missing" });
+    expect(r.code).toBe(0);
+    const lines = r.out.trim().split("\n");
+    expect(lines).toEqual([
+      "github-check SUBISSUES SCHEMA subIssues=no parent=no subIssuesSummary=no trackedIssues=no trackedInIssues=no addSubIssue=no",
+      "github-check SUBISSUES NATIVE ERR:field_missing",
+      "github-check SUBISSUES TRACKED ERR:field_missing",
+      expect.stringMatching(TASKLIST_RE),
+      "github-check SUBISSUES COST SKIP no_graph_source",
+    ]);
+    expect(lines[3]).toContain(" alsoNative=- ");
+    expect(ops(r.calls)).toEqual(["SubIssueSchema", "SubIssueScan"]);
+    for (const q of queries(r.calls, "SubIssueScan")) expect(q).not.toMatch(/subIssues|parent \{|trackedIssues/);
+  });
+
+  it("AC-9: auth -> một dòng FAIL, exit 1; sub-issues-disabled -> NATIVE FAIL, TRACKED/TASKLIST OK, COST rel=tracked, exit 1", async () => {
+    const auth = await run(SUB, subFixture(), { mode: "auth" });
+    expect(auth.code).toBe(1);
+    expect(auth.out).toBe("github-check FAIL github:not_authenticated\n");
+    const r = await run([...SUB, "--repeat", "1"], subFixture(), { mode: "sub-issues-disabled" });
+    expect(r.code).toBe(1);
+    const lines = r.out.trim().split("\n");
+    expect(lines).toHaveLength(5);
+    expect(lines[1]).toBe("github-check SUBISSUES NATIVE FAIL github:process_failed");
+    expect(lines[2]).toBe(TRACKED_LINE);
+    expect(lines[3]).toMatch(TASKLIST_RE);
+    expect(lines[3]).toContain(" alsoNative=- ");
+    expect(lines[4]).toMatch(/^github-check SUBISSUES COST OK rel=tracked runs=1 /);
+    const net = await run(SUB, subFixture(), { mode: "network" });
+    expect(net.out).toBe("github-check FAIL github:network\n");
+  });
+
+  it.each([
+    ["--owner", ["--owner", "x"]],
+    ["--number", ["--number", "3"]],
+    ["--owner-type", ["--owner-type", "user"]],
+    ["--days", ["--days", "3"]],
+    ["--max-details", ["--max-details", "3"]],
+    ["--relevance", ["--relevance"]],
+    ["--assign-probe", ["--assign-probe"]],
+    ["--sub-issue-probe", ["--sub-issue-probe", USER_URL]],
+  ])("AC-10 --sub-issues cùng %s -> FAIL usage, exit 2, không gọi gh", async (_n, extra) => {
+    const r = await run([...SUB, ...extra], subFixture());
+    expect(r.code).toBe(2);
+    expect(r.out).toBe("github-check FAIL usage\n");
+    for (const flag of ["--sub-issues", "--sub-issue-probe"]) expect(r.err).toContain(flag);
+    expect(r.calls()).toHaveLength(0);
+  });
+
+  it.each([
+    ["thiếu giá trị", ["--sub-issues"], "usage"],
+    ["giá trị là cờ", ["--sub-issues", "--raw"], "usage"],
+    ["--repeat với --sub-issue-probe", ["--sub-issue-probe", USER_URL, "--repeat", "2"], "usage"],
+    ["URL repo", ["--sub-issues", `https://${HOST}/${MARK}acme/web/issues/1`], "project_url:not_project_url"],
+    ["sai host", ["--sub-issues", `https://other.example.test/orgs/${MARK}acme/projects/3`], "project_url:wrong_host"],
+    ["không phải URL", ["--sub-issues", `${MARK}acme`], "project_url:invalid_url"],
+    ["probe trên org", ["--sub-issue-probe", ORG_URL], "probe_needs_user_project"],
+  ])("AC-10 %s -> FAIL %s, exit 2, không gọi gh", async (_n, argv, code) => {
+    const r = await run(argv, subFixture());
+    expect(r.code).toBe(2);
+    expect(r.out).toBe(`github-check FAIL ${code}\n`);
+    expect(r.calls()).toHaveLength(0);
+    expect(r.out + r.err).not.toContain(MARK);
+  });
+
+  it("AC-10: GH_HOST chưa đặt -> gh_host_unset", async () => {
+    const r = await run(SUB, subFixture(), { env: {} });
+    expect(r.out).toBe("github-check FAIL gh_host_unset\n");
+  });
+
+  it("AC-11: không rò ZZMARK (owner, repo, title, body, host) ở mọi chế độ", async () => {
+    for (const mode of ["ok", "tracked-missing", "sub-issues-missing", "sub-issues-disabled", "auth", "scope", "network", "fail", "garbage", "bad-shape", "project-null"]) {
+      const r = await run([...SUB, "--repeat", "1"], subFixture(), { mode });
+      expect(r.out + r.err, mode).not.toContain(MARK);
+      const p = await run(["--sub-issue-probe", USER_URL], subFixture("user"), { mode, wait: steps(undefined, undefined) });
+      expect(p.out + p.err, mode).not.toContain(MARK);
+    }
+  });
+});
+
+describe("github-check --sub-issue-probe (053)", () => {
+  const I = (n: number) => `${MARK}I${n}`;
+  const none = { subIssues: {} };
+
+  it("AC-12: thêm rồi bỏ sub-issue đẩy mốc cha và con -> ba dòng SUBPROBE, hướng dẫn ở stderr, 1 SubIssueSchema + 3 SubIssueScan, exit 0", async () => {
+    const r = await run(["--sub-issue-probe", USER_URL], subFixture("user", none), {
+      wait: steps(subFixture("user", { subIssues: { [I(0)]: [I(1)] }, ages: { 0: 1, 1: 1 } }), subFixture("user", { subIssues: {}, ages: { 0: 0, 1: 0 } })),
+    });
+    expect(r.code).toBe(0);
+    expect(r.out.trim().split("\n")).toEqual([
+      "github-check SUBPROBE step=add issues=6 parentChanged=1 bumped=1 notBumped=0 childChanged=1 childBumped=1 childNotBumped=0 bumpedOther=0",
+      "github-check SUBPROBE step=remove issues=6 parentChanged=1 bumped=1 notBumped=0 childChanged=1 childBumped=1 childNotBumped=0 bumpedOther=0",
+      "github-check SUBPROBE RESULT add=bumped remove=bumped childAdd=bumped childRemove=bumped",
+    ]);
+    const errLines = r.err.trim().split("\n");
+    expect(errLines).toHaveLength(2);
+    expect(errLines[0]).toMatch(/^Bước 1\/2: /);
+    expect(errLines[1]).toMatch(/^Bước 2\/2: /);
+    expect(ops(r.calls)).toEqual(["SubIssueSchema", "SubIssueScan", "SubIssueScan", "SubIssueScan"]);
+    for (const q of queries(r.calls, "SubIssueScan")) {
+      expect(q).toMatch(/ parent \{ .* subIssues\(first: 50\)/);
+      expect(q).toMatch(/user\(login: \$owner\)/);
+    }
+    expect(r.waits()).toBe(2);
+  });
+
+  it("AC-13: quan hệ đổi mà mốc giữ + thay đổi xen vào -> not_bumped; bước 2 không đổi -> no_change", async () => {
+    const r = await run(["--sub-issue-probe", USER_URL], subFixture("user", none), { wait: steps(subFixture("user", { subIssues: { [I(0)]: [I(1)] }, ages: { 4: 1 } }), undefined) });
+    expect(r.code).toBe(0);
+    const lines = r.out.trim().split("\n");
+    expect(lines[0]).toBe("github-check SUBPROBE step=add issues=6 parentChanged=1 bumped=0 notBumped=1 childChanged=1 childBumped=0 childNotBumped=1 bumpedOther=1");
+    expect(lines[2]).toBe("github-check SUBPROBE RESULT add=not_bumped remove=no_change childAdd=not_bumped childRemove=no_change");
+  });
+
+  it("AC-13: GHES thiếu field -> SKIP, exit 0, không chờ Enter; hết stdin -> no_input, exit 2; lỗi gh -> FAIL", async () => {
+    const skip = await run(["--sub-issue-probe", USER_URL], subFixture("user"), { mode: "sub-issues-missing", wait: steps(undefined, undefined) });
+    expect(skip.code).toBe(0);
+    expect(skip.out).toBe("github-check SUBPROBE SKIP native=ERR:field_missing\n");
+    expect(skip.waits()).toBe(0);
+    expect(ops(skip.calls)).toEqual(["SubIssueSchema"]);
+    const eof = await run(["--sub-issue-probe", USER_URL], subFixture("user"), { wait: steps(undefined) });
+    expect(eof.code).toBe(2);
+    const lines = eof.out.trim().split("\n");
+    expect(lines[0]).toMatch(/^github-check SUBPROBE step=add /);
+    expect(lines[1]).toBe("github-check SUBPROBE FAIL no_input");
+    const none0 = await run(["--sub-issue-probe", USER_URL], subFixture("user"));
+    expect(none0.out).toBe("github-check SUBPROBE FAIL no_input\n");
+    for (const [mode, code] of [["auth", "github:not_authenticated"], ["sub-issues-disabled", "github:process_failed"]] as const) {
+      const f = await run(["--sub-issue-probe", USER_URL], subFixture("user"), { mode, wait: steps(undefined, undefined) });
+      expect(f.code, mode).toBe(1);
+      expect(f.out, mode).toBe(`github-check FAIL ${code}\n`);
+    }
+  });
+});
+
 describe("hàm thuần", () => {
   it("measureDetails đếm comment mới/sửa theo Issue.updatedAt", () => {
     const i = issue("I", {

@@ -483,3 +483,80 @@ describe("GhCliGateway.findUser (104 AC-5)", () => {
     expect(err).toMatchObject({ reason });
   });
 });
+
+describe("GhCliGateway: sub-issue (053, ngoài port)", () => {
+  const ASSIGNEES = " assignees(first: 20) { totalCount nodes { login } }";
+  const withRel = (extra: string) =>
+    SCAN_QUERY_BEFORE_110.replace("query ScanProject(", "query SubIssueScan(").replace("repository { nameWithOwner } } }", `repository { nameWithOwner }${ASSIGNEES}${extra} } }`);
+  const relFixture = (): GitHubFixture => ({
+    ...contractFixture(),
+    items: [
+      { kind: "issue", issue: issue("I_a", { number: 1, repo: "acme/web", body: "- [ ] #2" }) },
+      { kind: "issue", issue: issue("I_b", { number: 2, repo: "acme/web" }), state: "CLOSED" },
+      { kind: "pullRequest" },
+    ],
+    extraIssues: [issue("X_c", { number: 9, repo: "acme/other" })],
+    subIssues: { I_a: ["I_b", "X_c", "Z_gone"] },
+    trackedIssues: { I_b: ["I_a"] },
+  });
+
+  it("AC-2: introspection có includeDeprecated, trả field của Issue và Mutation kèm cờ deprecated", async () => {
+    const { gw, calls } = gateway(contractFixture());
+    const s = await gw.introspectSubIssueSchema();
+    expect(s.issueFields.get("subIssues")).toBe(false);
+    expect(s.issueFields.get("trackedIssues")).toBe(true);
+    expect(s.mutationFields.has("addSubIssue")).toBe(true);
+    const body = JSON.parse(calls()[0]!.stdin);
+    expect(body.operationName).toBe("SubIssueSchema");
+    expect(body.query).toContain('__type(name: "Issue") { fields(includeDeprecated: true) { name isDeprecated } }');
+    expect(body.variables).toEqual({});
+    const missing = await gateway(contractFixture(), "sub-issues-missing").gw.introspectSubIssueSchema();
+    expect(["subIssues", "parent", "subIssuesSummary", "trackedIssues", "trackedInIssues"].filter((f) => missing.issueFields.has(f))).toEqual([]);
+    expect(missing.mutationFields.has("addSubIssue")).toBe(false);
+    await expect(gateway(contractFixture(), "auth").gw.introspectSubIssueSchema()).rejects.toMatchObject({ reason: "not_authenticated" });
+  });
+
+  it("scanProjectWithRelations: operationName SubIssueScan, query = query quét có assignees + đúng các field yêu cầu, cùng biến; bảng quan hệ", async () => {
+    const { gw, calls } = gateway(relFixture());
+    const scan = await gw.scanProjectWithRelations(CONTRACT_PROJECT, { statusField: "Status", fields: ["body", "subIssues", "parent", "subIssuesSummary", "trackedIssues", "trackedInIssues"] });
+    const body = JSON.parse(calls()[0]!.stdin);
+    expect(body.operationName).toBe("SubIssueScan");
+    expect(body.query).toBe(
+      withRel(
+        " parent { id number repository { nameWithOwner } } subIssues(first: 50) { totalCount nodes { id number repository { nameWithOwner } } } subIssuesSummary { total completed } trackedIssues(first: 50) { totalCount nodes { id number repository { nameWithOwner } } } trackedInIssues(first: 1) { totalCount } body",
+      ),
+    );
+    expect(body.variables).toEqual({ owner: "acme", number: 3, cursor: null, statusField: "Status", withStatus: true });
+    expect(scan.issues.map((i) => i.nodeId)).toEqual(["I_a", "I_b"]);
+    expect(scan.errorPages).toBe(0);
+    expect(Object.keys(scan).sort()).toEqual(["errorPages", "issues", "pages", "relations", "skipped", "statusField", "title"]);
+    expect(scan.relations.get("I_a")).toEqual({
+      parent: null,
+      subIssues: { total: 3, nodes: [{ nodeId: "I_b", repo: "acme/web", number: 2 }, { nodeId: "X_c", repo: "acme/other", number: 9 }, null] },
+      subIssuesSummary: { total: 3, completed: 1 },
+      trackedIssues: { total: 0, nodes: [] },
+      trackedInTotal: 1,
+      body: "- [ ] #2",
+    });
+    expect(scan.relations.get("I_b")).toMatchObject({ parent: { nodeId: "I_a", repo: "acme/web", number: 1 }, trackedIssues: { total: 1 } });
+  });
+
+  it("AC-1: chỉ thêm field được yêu cầu; scanProject sau đó vẫn gửi đúng query cũ", async () => {
+    const { gw, calls } = gateway(relFixture());
+    const scan = await gw.scanProjectWithRelations({ ...CONTRACT_PROJECT, ownerType: "user" }, { statusField: null, fields: ["body"] });
+    expect(scan.relations.get("I_a")).toEqual({ body: "- [ ] #2" });
+    await gw.scanProject(CONTRACT_PROJECT, N);
+    const [q1, q2] = calls().map((c) => JSON.parse(c.stdin).query as string);
+    expect(q1).toBe(withRel(" body").replace("organization(login: $owner)", "user(login: $owner)"));
+    expect(q2).toBe(SCAN_QUERY_BEFORE_110);
+  });
+
+  it("GHES thiếu field / sub-issue bị tắt -> process_failed; query không có field đó vẫn chạy", async () => {
+    const missing = gateway(relFixture(), "sub-issues-missing").gw;
+    await expect(missing.scanProjectWithRelations(CONTRACT_PROJECT, { statusField: null, fields: ["subIssues"] })).rejects.toMatchObject({ reason: "process_failed" });
+    await expect(missing.scanProjectWithRelations(CONTRACT_PROJECT, { statusField: null, fields: ["body"] })).resolves.toMatchObject({ pages: 1 });
+    const disabled = gateway(relFixture(), "sub-issues-disabled").gw;
+    await expect(disabled.scanProjectWithRelations(CONTRACT_PROJECT, { statusField: null, fields: ["parent"] })).rejects.toMatchObject({ reason: "process_failed" });
+    await expect(disabled.scanProjectWithRelations(CONTRACT_PROJECT, { statusField: null, fields: ["trackedIssues"] })).resolves.toMatchObject({ pages: 1 });
+  });
+});
