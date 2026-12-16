@@ -1,6 +1,6 @@
 # Epic: Có gì mới sau mỗi lần deploy (release-notes)
 
-Trạng thái: draft (discovery đã duyệt ở GATE 1; phương án chờ GATE 2)
+Trạng thái: draft (discovery duyệt GATE 1; phương án A chốt GATE 2; lộ trình mục 10 chờ GATE 3)
 Ngày: 2026-12-16
 Loại: epic nền tảng trong app Bridge Tools đã có (dùng chung mọi tool, không phải tool mới)
 
@@ -11,6 +11,8 @@ Loại: epic nền tảng trong app Bridge Tools đã có (dùng chung mọi too
 | 2026-12-16 | Discovery — khởi tạo. Đã thống nhất trước discovery: (1) app tự báo + tóm tắt "Có gì mới" sau mỗi lần deploy, thay việc owner tự đi giới thiệu; (2) nội dung theo góc người dùng (làm được gì, ở đâu), không ghi kỹ thuật (ADR, context, refactor, migration…); (3) **ngoài phạm vi: đo mức sử dụng / telemetry** — hệ quả: không đo được thông báo có hiệu quả không, là rủi ro chấp nhận; (4) toast Windows bị loại (chỉ hiện trên máy server, người dùng LAN không thấy) | user (qua orchestrator) |
 | 2026-12-16 | GATE 1 — duyệt phạm vi: (1) kênh hiện tại là nói trực tiếp / nhắn riêng từng người, đúng việc muốn bỏ → cần thông báo **trong app**, không dừng ở bậc 0 "dán chat"; (2) 5–20 người dùng, mở app hằng ngày; deploy vài lần/tuần; (3) agent soạn note riêng, model haiku, đầu vào chỉ AC trong spec + màn hình đổi (không đọc diff); soạn **Mục nháp** cuối mỗi `/feature`, `/bugfix`; khi xong campaign hoặc chuẩn bị merge, owner/orchestrator gọi agent gom nháp chưa phát hành thành một **Đợt phát hành** (~2–4 điểm theo góc người dùng); owner duyệt câu chữ trong PR, không thêm cổng; không agent review bằng model; kiểm "không từ kỹ thuật" bằng unit test danh sách từ cấm trong `pnpm verify`; (4) owner/orchestrator quyết từng đợt phát hành hay bỏ qua (cờ trên đợt); người dùng cuối không có tuỳ chọn tắt; (5) bugfix người dùng thấy được gom thành một dòng "Sửa một số lỗi"; (6) hiển thị: modal căn giữa, cuộn được, tự hiện một lần khi có đợt chưa xem, gộp **mọi** đợt đã phát hành chưa xem (mới nhất trên), không gắn đợt với lần deploy; đóng = đã xem; lọc theo quyền tool + đối tượng (mọi người có tool / chỉ admin); tài khoản mới không thấy đợt cũ (mốc = lúc tạo tài khoản, mẫu ADR-0048); (7) **không** trang lịch sử (lỡ đóng là mất, chấp nhận), **không** SSE, **không** đo sử dụng, không màn "ai đã xem". Rủi ro: A2 đóng (bằng chứng user), A1 giảm (mở hằng ngày), A3 xử lý bằng bước gom đợt | user (qua orchestrator) |
 | 2026-12-16 | Options — đề xuất ba hướng (mục 9), khuyến nghị **A** (đợt là file trong repo đọc lúc khởi động; dấu đã xem theo tài khoản ở server; modal + đợt đầu viết tay trước, tooling agent sau). Chờ user chốt ở GATE 2; nếu user nhận A thì có thể gộp GATE 2 vào GATE 3 | strategist (đề xuất) |
+| 2026-12-16 | GATE 2 — chọn lưu server (A), làm đủ phạm vi; thứ tự theo ràng buộc đợt đầu. Cụ thể: (1) "làm hết" = đủ phạm vi MVP mục 4; dấu đã xem + mốc theo tài khoản ở server, C bị loại; (2) **không** viết đợt tay cho relevant-inbox (103–112): đợt thật đầu tiên đến từ story người dùng kế tiếp → định dạng nháp/đợt + bước soạn nháp trong `/feature` (agent haiku) phải xong trước hoặc cùng lúc modal lên máy thật; cổng dùng thật mốc đầu = một tính năng mới thật hiện trong modal mà owner không nhắn riêng; (3) gộp vào epic (mốc sau): tab mở từ trước deploy chạy JS cũ → phát hiện bản mới, gợi ý tải lại, sau tải lại modal hiện (orchestrator grep nhanh `apps/app/web/src`: chưa thấy cơ chế báo bản mới — chưa khẳng định); (4) "trước mốc so theo gì": analyst/ADR chốt, strategist ghi khuyến nghị (mục 10) | user (qua orchestrator) |
+| 2026-12-16 | Roadmap — viết mục 10: story 113–120, ba mốc M1–M3 | strategist (đề xuất, chờ GATE 3) |
 
 ## 1. Vấn đề
 
@@ -123,12 +125,7 @@ G1 là tín hiệu chính; G2–G5 là điều kiện cần kiểm được.
 
 Đã đóng ở GATE 1: 1 (duyệt: owner trong PR), 2 (deploy vài lần/tuần, có bước gom đợt), 3 (kênh: nhắn từng người → cần trong app), 4 (5–20 người, mở hằng ngày), 5 (không lịch sử), 6 (tài khoản mới không thấy đợt cũ), 7 (hai mức đối tượng), 8 (modal tự bật), 9 (bugfix gom "Sửa một số lỗi").
 
-Còn mở:
-
-1. **(Chặn GATE 2)** Chọn hướng A / B / C ở mục 9. Nếu nhận A, gộp GATE 2 vào GATE 3 (roadmap).
-2. **(Chặn thứ tự)** Đợt đầu tiên nói gì? Các thay đổi relevant-inbox (103–112) đã deploy và đã được owner kể cho mọi người chưa? Nếu chưa, đợt đầu viết tay cho relevant-inbox là giá trị thật ngay ở lần deploy có modal; nếu rồi, đợt đầu chỉ cần một câu giới thiệu "Có gì mới" (hoặc bỏ qua).
-3. **"Trước mốc" so theo gì** (không chặn, analyst/ADR chốt): ngày ghi trên đợt (lúc gom, trước merge) hay lúc app thấy đợt lần đầu (sau deploy)? Khuyến nghị ngày trên đợt: đơn giản, chỉ lệch khi tài khoản tạo giữa lúc gom và lúc deploy (vài ngày) — người đó lỡ một đợt.
-4. **(Cho analyst, không chặn)** Tab đang mở sau deploy chạy JS cũ: đã có cơ chế báo tải lại chưa; nếu chưa, có gộp vào epic không.
+Đóng ở GATE 2: 1 (chọn A), 2 (không viết đợt tay; đợt đầu đến từ story người dùng kế tiếp), 4 (gộp vào epic, story 120). Câu 3 giao analyst/ADR, khuyến nghị ở mục 10. Câu hỏi còn lại cho lộ trình: mục 10, "Câu hỏi còn mở".
 
 ## 9. Phương án
 
