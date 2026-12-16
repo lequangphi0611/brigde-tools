@@ -1,4 +1,6 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
+import { invalidateBell } from "../unread/index.ts";
 
 /** Hình JSON của một dòng `GET /api/issues`. */
 export interface IssueRowDto {
@@ -13,6 +15,8 @@ export interface IssueRowDto {
   readonly lastTranslatedAt: string | null;
   /** Khớp theo số issue khi tìm dạng "số hoặc chữ" (108, nhóm "Khớp số issue"). */
   readonly matchedByNumber: boolean;
+  /** Người xem đang ghim issue này ở Inbox (111). */
+  readonly pinned: boolean;
 }
 
 export type InboxState = "open" | "closed" | "all";
@@ -30,7 +34,10 @@ export interface InboxProjectDto {
 
 /** Hình JSON của `GET /api/issues` (khớp `IssueListView` phía server; web không import server). */
 export interface IssueListDto {
+  /** Danh sách chính (khi không tìm, không gồm dòng đã ghim, 111). */
   readonly issues: readonly IssueRowDto[];
+  /** Khối "Đã ghim" (111): mới cập nhật trước, ngoài trần 100 và `total`; luôn `[]` khi đang tìm. */
+  readonly pinned: readonly IssueRowDto[];
   readonly total: number;
   /** Sau lọc project, tìm và tab (107), trước lọc trạng thái. */
   readonly counts: { readonly open: number; readonly closed: number };
@@ -64,3 +71,25 @@ export const fetchIssueList = (f: InboxFilters, signal?: AbortSignal): Promise<F
   if (f.view === "all") qs.set("view", "all");
   return getJson(`/api/issues?${qs.toString()}`, signal, (j) => j as IssueListDto);
 };
+
+/** Trang issue của một issue (khai báo ở feature issue-reader): ghim mới có thể bật Quan tâm (111) nên tải lại sau khi ghim. */
+const issuePageKey = (id: string) => ["translator", "issue-page", id] as const;
+
+/** Sau khi Ghim / Bỏ ghim (111): tải lại mọi bộ lọc của Inbox, chuông và trang issue của issue đó (không tự sửa cache). Trả khi tải xong. */
+export function invalidateAfterInboxPin(client: QueryClient, issueId: string): Promise<unknown> {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: issueListQueryKeyBase }),
+    invalidateBell(client),
+    client.invalidateQueries({ queryKey: issuePageKey(issueId), exact: true }),
+  ]);
+}
+
+/** Ghim / Bỏ ghim ở Inbox (111): `PUT /api/issues/:id/inbox-pin` (mức `self`). Lỗi (không 2xx) thì ném. */
+export async function putInboxPin(issueId: string, pinned: boolean): Promise<void> {
+  const res = await fetch(`/api/issues/${encodeURIComponent(issueId)}/inbox-pin`, {
+    method: "PUT",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ pinned }),
+  });
+  if (!res.ok) throw new Error(`inbox-pin ${res.status}`);
+}

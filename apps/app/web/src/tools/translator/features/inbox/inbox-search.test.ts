@@ -32,6 +32,11 @@ describe("listKind", () => {
     expect(listKind({ ...all, issues: [], counts: { open: 0, closed: 0 } }, "x")).toBe("no-results");
     expect(listKind({ ...relevant, issues: [], counts: { open: 0, closed: 0 } }, "x")).toBe("no-results");
   });
+  it("111 AC-6 chỉ có dòng ghim → list; cả hai rỗng → như 107", () => {
+    expect(listKind({ ...relevant, issues: [], pinned: rows, counts: { open: 1, closed: 0 } }, "")).toBe("list");
+    expect(listKind({ ...relevant, issues: [], pinned: [], counts: { open: 0, closed: 0 } }, "")).toBe("relevant-empty");
+    expect(listKind({ ...all, issues: [], pinned: [], counts: { open: 0, closed: 2 } }, "")).toBe("no-results");
+  });
   it("107 AC-4 tab Liên quan không có issue nào, không tìm → relevant-empty", () =>
     expect(listKind({ ...relevant, issues: [], counts: { open: 0, closed: 0 } }, "")).toBe("relevant-empty"));
 });

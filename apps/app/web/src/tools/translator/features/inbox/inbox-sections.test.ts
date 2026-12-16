@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { dayGroupLabel, flattenSections, groupInboxRows, inboxRowTime, inboxSectionHeadingIds, localDayKey, type InboxSection } from "./inbox-sections.ts";
+import { dayGroupLabel, flattenSections, groupInboxRows, inboxRowTime, inboxSectionHeadingIds, inboxSectionLabel, localDayKey, type InboxSection } from "./inbox-sections.ts";
 
 const ORIGINAL_TZ = process.env.TZ;
 afterEach(() => {
@@ -210,5 +210,28 @@ describe("108 inboxRowTime (D-6)", () => {
   });
   it("ISO không hợp lệ: trả nguyên, không title", () => {
     expect(inboxRowTime("day", "???", NOW)).toEqual({ text: "???", title: null });
+  });
+});
+
+describe("111 AC-6 khối Đã ghim", () => {
+  it("pinned không rỗng → mục đầu kind pinned (nhãn Đã ghim, giữ thứ tự), rồi các mục day; pinned rỗng/vắng → như 108", () => {
+    process.env.TZ = VN;
+    const pinned = [r("P1", "2026-11-20T05:00:00Z"), r("P2", "2026-11-19T05:00:00Z")];
+    const sections = groupInboxRows(ac1, NOW, { nextOmittedUpdatedAt: null, pinned });
+    expect(view(sections)[0]).toEqual({ kind: "pinned", rows: ["P1", "P2"] });
+    expect(sections.slice(1).every((s) => s.kind === "day")).toBe(true);
+    expect(inboxSectionLabel(sections[0]!)).toBe("Đã ghim");
+    expect(inboxSectionLabel(sections[0]!)).not.toContain("Inbox");
+    expect(view(groupInboxRows(ac1, NOW, { nextOmittedUpdatedAt: null, pinned: [] }))).toEqual(view(groupInboxRows(ac1, NOW, { nextOmittedUpdatedAt: null })));
+  });
+
+  it("id tiêu đề inbox-group-pinned; flattenSections bắt đầu bằng dòng ghim; giờ trong khối như nhóm khớp số", () => {
+    process.env.TZ = VN;
+    const sections = groupInboxRows([r("A", "2026-12-01T02:00:00Z")], NOW, { nextOmittedUpdatedAt: null, pinned: [r("P1", "2026-11-20T05:00:00Z")] });
+    expect(inboxSectionHeadingIds(sections)).toEqual(["inbox-group-pinned", "inbox-group-2026-12-01"]);
+    expect(flattenSections(sections).map((x) => x.id)).toEqual(["P1", "A"]);
+    for (const iso of ["2026-12-01T02:00:00Z", "2026-11-20T05:00:00Z", "2025-11-20T05:00:00Z"]) {
+      expect(inboxRowTime("pinned", iso, NOW)).toEqual(inboxRowTime("number_match", iso, NOW));
+    }
   });
 });

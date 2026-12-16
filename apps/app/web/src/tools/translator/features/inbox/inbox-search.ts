@@ -54,13 +54,13 @@ export type EmptyKind = "relevant-empty" | "empty" | "no-results" | "list";
 
 /**
  * Danh sách rỗng có ba nghĩa (spec 010, phản biện 8; 107 D-5): `relevant-empty` = tab Liên quan tới tôi không có issue nào (không tìm);
- * `empty` = phạm vi chưa có issue đã tải nào và không tìm; `no-results` = rỗng vì lọc/tìm; còn lại có dòng.
+ * `empty` = phạm vi chưa có issue đã tải nào và không tìm; `no-results` = rỗng vì lọc/tìm; còn lại có dòng (kể cả chỉ có khối "Đã ghim", 111).
  */
 export function listKind(
-  data: { readonly issues: readonly unknown[]; readonly counts: { readonly open: number; readonly closed: number }; readonly filter: { readonly view: InboxView } },
+  data: { readonly issues: readonly unknown[]; readonly pinned?: readonly unknown[]; readonly counts: { readonly open: number; readonly closed: number }; readonly filter: { readonly view: InboxView } },
   q: string,
 ): EmptyKind {
-  if (data.issues.length > 0) return "list";
+  if (data.issues.length + (data.pinned?.length ?? 0) > 0) return "list";
   if (q !== "" || data.counts.open + data.counts.closed > 0) return "no-results";
   return data.filter.view === "relevant" ? "relevant-empty" : "empty";
 }

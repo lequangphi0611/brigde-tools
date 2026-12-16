@@ -4,16 +4,18 @@ import type { IssueRowDto } from "./api.ts";
 /**
  * Mục Inbox (108, D-1): Inbox chia dòng thành các mục theo thứ tự hiển thị. Nhóm khớp số (`number_match`) đứng đầu khi tìm
  * "số hoặc chữ" (010 Q-1); còn lại là Nhóm ngày Inbox (`day`) theo ngày của `Issue.updatedAt` theo giờ máy người xem
- * (múi giờ trình duyệt, không theo đồng hồ server; khác "Hôm nay" của worklog 090). 111 sẽ thêm `pinned`.
+ * (múi giờ trình duyệt, không theo đồng hồ server; khác "Hôm nay" của worklog 090). Khối "Đã ghim" (`pinned`, 111) đứng đầu tiên
+ * khi không tìm (server trả riêng, khối và nhóm khớp số không cùng lúc).
  */
 export interface InboxSectionRow {
   readonly ghUpdatedAt: string;
   readonly matchedByNumber: boolean;
 }
 
-export type InboxSectionKind = "number_match" | "day";
+export type InboxSectionKind = "pinned" | "number_match" | "day";
 
 export type InboxSection<R extends InboxSectionRow = IssueRowDto> =
+  | { readonly kind: "pinned"; readonly rows: readonly R[] }
   | { readonly kind: "number_match"; readonly rows: readonly R[] }
   | {
       readonly kind: "day";
@@ -27,6 +29,8 @@ export type InboxSection<R extends InboxSectionRow = IssueRowDto> =
 
 export const INVALID_DAY_KEY = "invalid";
 export const NUMBER_MATCH_LABEL = "Khớp số issue";
+/** Tiêu đề khối "Đã ghim" (111 D-7): không chứa chữ "Inbox" (e2e đếm heading "Inbox"). */
+export const PINNED_LABEL = "Đã ghim";
 export const PARTIAL_DAY_NOTE = "Ngày này còn issue chưa hiện vì danh sách dừng ở 100 dòng. Dùng ô tìm để thu hẹp.";
 
 const p2 = (n: number): string => String(n).padStart(2, "0");
@@ -53,16 +57,18 @@ export function dayGroupLabel(dayKey: string, now: Date): string {
 }
 
 /**
- * Chia dòng (đã sắp bởi server) thành mục: dòng `matchedByNumber` → một mục `number_match` đầu tiên; dòng còn lại, giữ nguyên
+ * Chia dòng (đã sắp bởi server) thành mục: `options.pinned` không rỗng → mục `pinned` đầu tiên (111, giữ thứ tự server); dòng
+ * `matchedByNumber` → một mục `number_match`; dòng còn lại, giữ nguyên
  * thứ tự, cắt thành các đoạn liền nhau cùng ngày → mỗi đoạn một mục `day` (không sắp lại, không gộp hai đoạn trùng ngày).
  * `partial` chỉ ở mục `day` cuối cùng, khi dòng đầu tiên bị cắt (`nextOmittedUpdatedAt`) cùng ngày với mục đó.
  */
 export function groupInboxRows<R extends InboxSectionRow>(
   rows: readonly R[],
   now: Date,
-  options: { readonly nextOmittedUpdatedAt: string | null },
+  options: { readonly nextOmittedUpdatedAt: string | null; readonly pinned?: readonly R[] },
 ): InboxSection<R>[] {
   const sections: InboxSection<R>[] = [];
+  if (options.pinned !== undefined && options.pinned.length > 0) sections.push({ kind: "pinned", rows: options.pinned });
   const byNumber = rows.filter((r) => r.matchedByNumber);
   if (byNumber.length > 0) sections.push({ kind: "number_match", rows: byNumber });
 
@@ -89,22 +95,28 @@ export function flattenSections<R extends InboxSectionRow>(sections: readonly In
 
 /** Nhãn tiêu đề của một mục. */
 export function inboxSectionLabel(section: InboxSection<InboxSectionRow>): string {
-  return section.kind === "number_match" ? NUMBER_MATCH_LABEL : section.label;
+  return section.kind === "pinned" ? PINNED_LABEL : section.kind === "number_match" ? NUMBER_MATCH_LABEL : section.label;
 }
 
-/** `id` của tiêu đề mỗi mục (`aria-labelledby` của danh sách): `inbox-group-<dayKey>` / `inbox-group-number-match`; trùng thì thêm `-2`, `-3`. */
+/**
+ * `id` của tiêu đề mỗi mục (`aria-labelledby` của danh sách): `inbox-group-<dayKey>` / `inbox-group-number-match` / `inbox-group-pinned` (111);
+ * trùng thì thêm `-2`, `-3`.
+ */
 export function inboxSectionHeadingIds(sections: readonly InboxSection<InboxSectionRow>[]): string[] {
   const seen = new Map<string, number>();
   return sections.map((s) => {
-    const base = s.kind === "number_match" ? "inbox-group-number-match" : `inbox-group-${s.dayKey}`;
+    const base = s.kind === "pinned" ? "inbox-group-pinned" : s.kind === "number_match" ? "inbox-group-number-match" : `inbox-group-${s.dayKey}`;
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
     return n === 1 ? base : `${base}-${n}`;
   });
 }
 
-/** Giờ trên dòng (D-6): trong nhóm ngày chỉ `HH:mm` (ngày ở tiêu đề) kèm `title` ngày giờ đầy đủ; trong nhóm khớp số như `formatTime`. */
+/**
+ * Giờ trên dòng (D-6): trong nhóm ngày chỉ `HH:mm` (ngày ở tiêu đề) kèm `title` ngày giờ đầy đủ; trong nhóm khớp số và khối "Đã ghim"
+ * (111, khối không có tiêu đề ngày) như `formatTime`.
+ */
 export function inboxRowTime(kind: InboxSectionKind, iso: string, now: Date): { readonly text: string; readonly title: string | null } {
-  if (kind === "number_match" || localDayKey(iso) === INVALID_DAY_KEY) return { text: formatTime(iso, now), title: null };
+  if (kind === "number_match" || kind === "pinned" || localDayKey(iso) === INVALID_DAY_KEY) return { text: formatTime(iso, now), title: null };
   return { text: formatClockTime(iso), title: formatDateTime(iso) };
 }
