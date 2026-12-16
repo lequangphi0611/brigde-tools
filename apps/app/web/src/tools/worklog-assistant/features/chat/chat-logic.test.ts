@@ -35,6 +35,11 @@ describe("lỗi lượt theo mã (UI-3)", () => {
     expect(turnErrorView({ error: "ai_unavailable", reason: "base_url_not_set" })).toEqual({ kind: "notice", reason: "base_url_not_set" });
     expect(aiNoticeView("key_rejected")).toMatchObject({ title: "AI từ chối key của bạn", keyLink: true });
     expect(aiNoticeView("key_not_set").keyLink).toBe(true);
+    // 114: key_not_set = không key riêng và không key chung dùng được (không còn "không dùng key của app").
+    expect(aiNoticeView("key_not_set")).toMatchObject({
+      title: "Chưa có key AI của bạn",
+      body: "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI để bắt đầu, hoặc báo admin.",
+    });
     expect(aiNoticeView("key_needs_reentry").keyLink).toBe(true);
     expect(aiNoticeView("base_url_not_set").keyLink).toBe(false);
     expect(aiNoticeView("base_url_needs_reentry").keyLink).toBe(false);

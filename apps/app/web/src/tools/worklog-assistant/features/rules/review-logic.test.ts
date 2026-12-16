@@ -204,3 +204,12 @@ describe("098 AC-11 view hộp thoại", () => {
     }
   });
 });
+
+describe("114 Notice key_not_set của Cải thiện instruction", () => {
+  it("thân nói chưa có key riêng và chưa có key chung; giữ tiêu đề", () => {
+    expect(reviewCopy.notice.key_not_set).toEqual({
+      title: "Chưa có key AI của bạn",
+      body: "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI rồi thử lại, hoặc báo admin.",
+    });
+  });
+});

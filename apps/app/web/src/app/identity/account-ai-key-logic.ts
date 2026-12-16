@@ -12,6 +12,36 @@ export interface AccountAiKeyView {
   readonly appBaseUrl: AppBaseUrlState;
 }
 
+/**
+ * `GET /api/account/ai-key/in-use` (114 D-3): key các tool AI của app đang dùng cho chính người dùng. Không dạng che, model hay base URL
+ * của key app.
+ */
+export type AiKeyInUse = { readonly source: "user" } | { readonly source: "app" } | { readonly source: "none"; readonly reason: CredentialUnavailable };
+
+/** Phần tử "key đang dùng" (`account-ai-key-in-use`): thuộc tính, kiểu Notice và copy theo nguồn / lý do. */
+export interface InUseView {
+  readonly source: AiKeyInUse["source"];
+  /** Chỉ khi `none` (thành `data-reason`). */
+  readonly reason: CredentialUnavailable | null;
+  readonly variant: "default" | "warning";
+  readonly title: string;
+  readonly body: string;
+}
+
+export function inUseView(inUse: AiKeyInUse): InUseView {
+  const c = aiKeyCopy.inUse;
+  if (inUse.source === "none") return { source: "none", reason: inUse.reason, variant: "warning", title: c.noneTitle, body: c.none[inUse.reason] };
+  return { source: inUse.source, reason: null, variant: "default", ...c[inUse.source] };
+}
+
+/** Trạng thái hiện của phần tử: có dữ liệu thì luôn hiện (lỗi làm mới nền giữ bản cũ); chưa có thì lỗi tải hoặc đang tải. */
+export type InUseDisplay = { readonly kind: "loading" } | { readonly kind: "error" } | { readonly kind: "ready"; readonly view: InUseView };
+
+export function inUseDisplay(data: AiKeyInUse | undefined, isError: boolean): InUseDisplay {
+  if (data !== undefined) return { kind: "ready", view: inUseView(data) };
+  return isError ? { kind: "error" } : { kind: "loading" };
+}
+
 /** Notice base URL (`account-ai-key-base-url-note`): chỉ khi admin chưa đặt / cần nhập lại; `null` = không hiện. */
 export const baseUrlNote = (view: AccountAiKeyView): Exclude<AppBaseUrlState, "set"> | null => (view.appBaseUrl === "set" ? null : view.appBaseUrl);
 

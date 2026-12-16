@@ -215,7 +215,7 @@ export const reviewCopy = {
   notice: {
     key_not_set: {
       title: "Chưa có key AI của bạn",
-      body: "Cải thiện instruction gọi AI bằng key AI của chính bạn (không dùng key của app). Lưu key ở trang Key AI rồi thử lại.",
+      body: "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI rồi thử lại, hoặc báo admin.",
     },
     key_needs_reentry: { title: "Cần nhập lại key AI", body: "Key AI đã lưu của bạn không dùng được nữa. Nhập lại key ở trang Key AI rồi thử lại." },
     key_rejected: {

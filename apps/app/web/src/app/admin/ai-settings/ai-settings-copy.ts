@@ -51,6 +51,8 @@ export const copy = {
     ...keyFieldsCopy,
     title: "Key của app",
     description: "Virtual key LiteLLM mà app dùng khi gọi model, kèm model của key.",
+    /** 114: luôn hiện, sau câu mô tả, trước câu chặn xoá (`ai-key-shared-note`). */
+    sharedNote: "Key này cũng là key chung: người dùng chưa lưu key AI riêng dùng nó cho các tool AI của app, và LiteLLM tính chi tiêu của họ vào key này.",
     errors: {
       invalid_token: keyErrorsCopy.invalid_token,
       invalid_model: keyErrorsCopy.invalid_model,
@@ -117,6 +119,8 @@ export const copy = {
   deleteDialog: {
     title: "Xoá key của app?",
     body: "Sau khi xoá, app không gọi được LiteLLM bằng key này nữa cho tới khi lưu key mới. Base URL vẫn giữ. Không hoàn tác được: muốn dùng lại phải dán lại key.",
+    /** 114: câu thêm về người dùng dựa vào key chung (`ai-key-delete-shared`). */
+    shared: "Người dùng chưa lưu key AI riêng sẽ không dùng được các tool AI của app cho tới khi app có key mới hoặc họ lưu key riêng.",
     confirm: commonCopy.deleteConfirm,
     cancel: commonCopy.deleteCancel,
   },

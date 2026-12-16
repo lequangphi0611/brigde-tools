@@ -8,6 +8,8 @@ import {
   checkRunState,
   checkSignature,
   fetchModelsBlocked,
+  inUseDisplay,
+  inUseView,
   invalidField,
   keyErrorMessage,
   modelsMessageView,
@@ -196,5 +198,56 @@ describe("073 AC-6 dòng Lấy danh sách model", () => {
     expect(modelsMessageView({ result: "key_rejected", status: 401 }).strong).toBe("Không lấy được danh sách model: key bị từ chối (401).");
     expect(modelsMessageView({ result: "invalid_token" }).text).toBe("Key không hợp lệ: cần 8–512 ký tự ASCII in được, không có khoảng trắng.");
     expect(modelsMessageView({ result: "app_error" }).text).toBe("Không lấy được danh sách model: app không phản hồi. Thử lại.");
+  });
+});
+
+describe("114 key đang dùng (account-ai-key-in-use): copy nguyên văn mục UI", () => {
+  it("user / app: Notice mặc định, không data-reason", () => {
+    expect(inUseView({ source: "user" })).toEqual({
+      source: "user",
+      reason: null,
+      variant: "default",
+      title: "Tool AI đang dùng key của bạn",
+      body: "Các tool AI của app gọi LiteLLM bằng key bạn đã lưu bên dưới. Nếu bạn xoá key này, tool dùng key chung của app (nếu app có).",
+    });
+    expect(inUseView({ source: "app" })).toEqual({
+      source: "app",
+      reason: null,
+      variant: "default",
+      title: "Tool AI đang dùng key chung của app",
+      body: "Bạn chưa lưu key riêng nên các tool AI của app dùng key chung của app; LiteLLM tính chi tiêu vào key của app. Lưu key riêng bên dưới thì tool chuyển sang key của bạn.",
+    });
+  });
+
+  it("none: Notice warning, data-reason theo lý do, đủ 4 lý do", () => {
+    const body = (reason: "key_not_set" | "key_needs_reentry" | "base_url_not_set" | "base_url_needs_reentry") => {
+      const v = inUseView({ source: "none", reason });
+      expect(v).toMatchObject({ source: "none", reason, variant: "warning", title: "Tool AI chưa dùng được" });
+      return v.body;
+    };
+    expect(body("key_not_set")).toBe("Bạn chưa lưu key riêng và app chưa có key chung dùng được. Lưu key của bạn bên dưới, hoặc báo admin.");
+    expect(body("key_needs_reentry")).toBe(
+      "Key bạn đã lưu cần nhập lại, và app không dùng key chung thay cho key này. Nhập lại key bên dưới, hoặc xoá key của bạn để dùng key chung của app (nếu app có).",
+    );
+    expect(body("base_url_not_set")).toBe("Admin chưa đặt địa chỉ LiteLLM của app nên tool AI chưa gọi được. Báo admin.");
+    expect(body("base_url_needs_reentry")).toBe("Admin cần nhập lại địa chỉ LiteLLM của app nên tool AI chưa gọi được. Báo admin.");
+  });
+
+  it("đang tải / lỗi tải; có dữ liệu thì giữ dù lần làm mới lỗi", () => {
+    expect(inUseDisplay(undefined, false)).toEqual({ kind: "loading" });
+    expect(inUseDisplay(undefined, true)).toEqual({ kind: "error" });
+    expect(inUseDisplay({ source: "app" }, true)).toEqual({ kind: "ready", view: inUseView({ source: "app" }) });
+    expect(aiKeyCopy.inUse.loading).toBe("Đang tải key đang dùng…");
+    expect(aiKeyCopy.inUse.loadErrorTitle).toBe("Không tải được key đang dùng");
+    expect(aiKeyCopy.inUse.loadErrorBody).toBe("Phần còn lại của trang vẫn dùng được. Kiểm tra app còn chạy rồi thử lại.");
+    expect(aiKeyCopy.inUse.retry).toBe("Thử lại");
+  });
+
+  it("hộp xoá key cá nhân: câu 073 giữ nguyên, thêm câu key chung", () => {
+    expect(aiKeyCopy.deleteDialog.body).toBe(
+      "Sau khi xoá, các tool AI của app không gọi được LiteLLM bằng key của bạn nữa cho tới khi bạn lưu key mới. Key của app không bị ảnh hưởng. Không hoàn tác được: muốn dùng lại phải dán lại key.",
+    );
+    expect(aiKeyCopy.deleteDialog.shared).toBe("Trong lúc đó, các tool AI dùng key chung của app nếu app có key chung dùng được.");
+    expect(aiKeyCopy.introOwn).toBe("Đây là key của riêng bạn; LiteLLM tính chi tiêu vào key này. Không phải key của app.");
   });
 });
