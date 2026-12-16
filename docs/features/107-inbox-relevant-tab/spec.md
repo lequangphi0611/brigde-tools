@@ -1,6 +1,6 @@
 # 107 — Inbox tab "Liên quan tới tôi" / "Tất cả"
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (read model `queries/issue-list.ts`, route `GET /api/issues` trong `http/translator-api.ts`; web `features/inbox`). Không chạm Identity & Access (chỉ dùng `githubIdentityOf` đã có của 104), không chạm shell
 - Context: **Tracking** (read model Inbox, ADR-0013/ADR-0024; dùng lại `keepRelevant` của 105/106, ADR-0050). **Không** đổi domain, port, event, migration, harness
 - Cần UI: **có** (thanh tab mới trên Inbox cho người đã khớp, trạng thái rỗng riêng của tab Liên quan). Đề xuất **có bước design ngắn** (Câu hỏi 8)
@@ -321,3 +321,5 @@ Canvas: https://claude.ai/artifact/HA4d37PuEi7CCfgJdrpH3G (artboard: Main tab Li
 | 3 E2E + GATE 3 | 2026-12-16 | `e2e/specs/107-inbox-relevant-tab.spec.ts` (AC-5…15, 11 test). Re-lock 12 test 105/106/109 (user duyệt): chỉ mở `/?view=all` trước dòng đọc issue không liên quan, không đổi assertion. Orchestrator khoá |
 | 3b Re-lock 107 | 2026-12-16 | CI 4a7c385: chỉ 107 AC-7 đỏ vì test chờ `/q=12/` mà router mã hoá số thành `%2212%22` (như 108 AC-7). Sửa một dòng thành `/q=(%22)?12(%22)?(&|$)/`, không đổi hành vi. Orchestrator khoá lại |
 | 5 Review | 2026-12-16 | APPROVE, không must-fix. Sửa docs: `tracking.md` đoạn 105 (Inbox lọc theo tab từ 107), UL dòng Inbox thêm `&view=`, `diagnose.md` câu mở bảng ghi bản 107 cho R17–R19. Bỏ qua nit: thêm project thứ hai vào test member AC-3, đổi cách kiểm router, lớp chữ của tab |
+| 6 Verify | 2026-12-16 | CI 0187059 xanh: 614 e2e passed, unit 6471 |
+| 7 Đóng | 2026-12-16 | Spec done, roadmap ✅, campaign ✅ |

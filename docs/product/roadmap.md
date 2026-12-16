@@ -228,11 +228,11 @@ Chi tiết, giả định, đường cắt, ADR: [epics/relevant-inbox.md](epics
 | 110 ✅ | Spike GHES (mở rộng `github-check`, chỉ in mã và số): assign/bỏ assign có đẩy `Issue.updatedAt` không (bước tay), `scanMs` khi thêm assignees vào lần quét, số issue chỉ có mốc có assignee, tra login `OK`/`NOT_FOUND` | Tracking (CLI) | – | S | – |
 | 104 ✅ | GitHub login của tôi (mặc định username, tự sửa trên trang Tài khoản), tra trên GHES bằng `gh`; chuông hiện "Đang lọc theo `x`" / "Chưa khớp GitHub, đang hiện tất cả"; `FakeGitHub` mặc định không biết login nào | Identity & Access hoặc translator (ADR) | có | S | 103, 029, 033; nên có 110 |
 | 108 ✅ | (Gộp 050) Inbox nhóm theo ngày của `Issue.updatedAt` theo giờ máy người xem | UI translator | có | S–M | 048, 010 |
-| 112 | Panel issue không modal: khi panel 027 mở, danh sách, ô tìm, chuông, sidebar vẫn dùng được; bấm dòng khác thì panel đổi issue; j/k giữ. Đổi quyết định modal của 027 → re-lock e2e 027 (AC-7, AC-22), bổ sung ADR-0025; đọc lại 055/056 của epic issue-split-view | Tracking (UI) | có | M | 027 |
+| 112 ✅ | Panel issue không modal: khi panel 027 mở, danh sách, ô tìm, chuông, sidebar vẫn dùng được; bấm dòng khác thì panel đổi issue; j/k giữ. Đổi quyết định modal của 027 → re-lock e2e 027 (AC-7, AC-22), bổ sung ADR-0025; đọc lại 055/056 của epic issue-split-view | Tracking (UI) | có | M | 027 |
 | 105 ✅ | "Liên quan tới tôi" = đang assign ∨ đang Quan tâm; Quan tâm cá nhân tự bật khi có `@tôi` hoặc comment của tôi; vừa được assign → chưa đọc với người đó; chuông = liên quan ∩ chưa đọc khi đã khớp. Thay phần "phát hiện assign/mention + lọc liên quan" của 014 | Tracking | có | M | 103, 104, 110 |
 | 109 ✅ | Lý do trên từng mục chuông ("được assign", "mention bạn", "bạn đã comment", …) | read model + UI | có | S | 105 |
 | 106 ✅ | Nút Quan tâm / Bỏ quan tâm (cả member), gỡ được Quan tâm tự bật; tách khỏi "Theo dõi lại"/listen | Tracking | có | S | 105 |
-| 107 | Inbox tab "Liên quan tới tôi" / "Tất cả", mặc định Liên quan; người chưa khớp chỉ thấy Tất cả | Tracking (read model) | có | S–M | 105, 106, 108 |
+| 107 ✅ | Inbox tab "Liên quan tới tôi" / "Tất cả", mặc định Liên quan; người chưa khớp chỉ thấy Tất cả | Tracking (read model) | có | S–M | 105, 106, 108 |
 | 111 | Ghim ở Inbox, riêng từng người: khối "Đã ghim" trên cùng ở cả hai tab, phía trên các nhóm ngày; Ghim tự bật Quan tâm; tên tách khỏi "Pin" của 056 | Tracking | có | S | 106, 107, 108 |
 
 ---

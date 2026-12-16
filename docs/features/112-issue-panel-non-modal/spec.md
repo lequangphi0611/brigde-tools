@@ -1,6 +1,6 @@
 # 112 — Panel issue không modal
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (web `features/issue-reader`, `features/inbox`, `features/backlog`, `features/queue`; shell web chỉ đụng lớp xếp chồng của chuông)
 - Context: Tracking (UI). **Không** đổi domain, port, read model, route `/api/*`, migration, harness
 - Cần UI: **có** (bố cục panel cạnh danh sách, chế độ theo bề rộng cửa sổ, bỏ lớp phủ, focus giữa hai vùng)
@@ -335,3 +335,5 @@ Canvas: https://claude.ai/artifact/SQRCfSVvSFwB2d7wYNX8f8 (artboard: Inbox 1440 
 | 3 E2E + GATE 3 | 2026-12-16 | `e2e/specs/112-issue-panel-non-modal.spec.ts` (AC-1…14, 17 test). Re-lock 027: AC-1 dòng `aria-modal` (user duyệt), AC-7 (bấm dòng khác đổi issue), AC-22 (không bẫy Tab). Thay kiểm "không tìm được theo vai trò" ở AC-13 bằng tổ tiên `[inert]` + không focus được (Playwright không tính `inert` trong `getByRole`). Orchestrator khoá |
 | 4 Implement | 2026-12-16 | Commit 240bd79..fcccb1e, CI e2e xanh. Lệch nhỏ so với spec: `closeStrategy(entryState, currentSearch)` đọc search lúc mở từ `history.state.issuePanelFrom`, thay chữ ký 3 tham số ở AC-16 (cùng hành vi); container query đặt trên vỏ danh sách (`.list`/`.page`/`.group`), không trên `main`; `cover` khoá cuộn trang. Sửa theo review: < 900px thanh trên `sticky` khi panel mở và đỉnh panel = `max(đỉnh main, đáy thanh trên)` (trang đã cuộn không còn che chuông, AC-13); không trả focus khi rời trang lúc panel mở; panel đang mở không thêm cờ `issuePanel` vào mục không có cờ (mở bằng URL gõ, đóng thì `replace`); banner của tool chừa `--page-inset-end` ở `side`, panel `cover` bắt đầu dưới banner; ẩn giờ dòng Inbox ở cột hẹp chỉ khi panel mở (108); ADR-0025 cập nhật |
 | 5 Review | 2026-12-16 | CHANGES_REQUESTED: 1 must-fix (cửa sổ < 900px, trang đã cuộn, panel phủ che thanh chuông) và 3 should-fix (focus khi đổi route, cờ lịch sử khi mở bằng URL gõ tay, banner bị che); đã sửa ở 6b04c8f, 88d1597 cùng nit giờ cập nhật và ADR |
+| 6 Verify | 2026-12-16 | CI 0187059 xanh: 614 e2e passed, unit 6471 |
+| 7 Đóng | 2026-12-16 | Spec done, roadmap ✅, campaign ✅ |
