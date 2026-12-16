@@ -1,6 +1,6 @@
 # 111 — Ghim ở Inbox
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (use case + route `http/translator-api.ts` + read model `queries/issue-list.ts`; web `features/inbox`). Không chạm Identity & Access, không chạm shell
 - Context: **Tracking** (bản ghi Ghim theo (người xem, issue), migration `0034`; Ghim ghi bản ghi Quan tâm tay `on` của 106 trong cùng transaction; read model Inbox thêm khối "Đã ghim", ADR-0013/ADR-0024/ADR-0050)
 - Cần UI: **có** (nút Ghim mới trên mọi dòng Inbox, khối "Đã ghim" trên cùng danh sách, cột danh sách hẹp khi panel 112 mở). Đề xuất **có bước design ngắn** (Câu hỏi 14)
@@ -364,3 +364,7 @@ Canvas: https://claude.ai/artifact/UeBFzq3rXBFM9HamPrtDEv (8 artboard: Main 1440
 | 1b GATE 1 | 2026-12-16 | Orchestrator duyệt mặc định Câu 1–15 theo quyền uỷ: nút Ghim chỉ ở dòng Inbox; người chưa khớp cũng có Ghim; bỏ ghim không gỡ Quan tâm; khối "Đã ghim" ngoài trần 100, theo lọc trạng thái và project, không theo tab, ẩn khi tìm; tab Liên quan của Inbox gồm cả issue đã ghim; tên `InboxPin` tách khỏi "Pin" của 056; làm ngay trước M2; có design ngắn; không cập nhật lạc quan |
 | 2 Thiết kế + GATE 2 | 2026-12-16 | Canvas UeBFzq3rXBFM9HamPrtDEv. Orchestrator duyệt: nút Ghim là ô 32px cuối dòng sau "Đánh dấu đã đọc", chung wrapper `.action`; `RowPinButton` riêng (không dùng `IconButton`); ghim = icon đặc màu `--ai`; tiêu đề khối có icon, tên "Đã ghim"; cửa sổ dưới 520px và panel không cạnh nhau: dòng hai tầng (meta xuống dưới tiêu đề); trả focus chỉ khi focus còn ở `body` hoặc nút cũ |
 | 3 E2E + GATE 3 | 2026-12-16 | `e2e/specs/111-inbox-pin.spec.ts` (AC-7…15, 9 test), không cần route harness mới. Ghi chú: file harness thật là `apps/app/src/test-harness/identity.ts` (bước 1 ghi sai đường dẫn). Orchestrator khoá |
+| 4 Implement | 2026-12-16 | 811ec54..1e4bf49. `PinInboxIssue` gọi thẳng `saveManualInterest` trong cùng giao dịch, chỉ khi ghim mới; mutation đánh dấu đã đọc chuyển lên `IssueRow` để câu lỗi nằm sau wrapper `.action` |
+| 5 Review | 2026-12-16 | APPROVE, không must-fix; sửa chú thích `polledQueryFn` (nit 107b) |
+| 6 Verify | 2026-12-16 | CI 1e4bf49 xanh: 624 e2e passed (AC-16), unit 6507. AC-17 (bảng kiểm Windows R20–R23) chờ chạy tay |
+| 7 Đóng | 2026-12-16 | Spec done, roadmap ✅, campaign ✅ |

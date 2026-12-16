@@ -233,7 +233,7 @@ Chi tiết, giả định, đường cắt, ADR: [epics/relevant-inbox.md](epics
 | 109 ✅ | Lý do trên từng mục chuông ("được assign", "mention bạn", "bạn đã comment", …) | read model + UI | có | S | 105 |
 | 106 ✅ | Nút Quan tâm / Bỏ quan tâm (cả member), gỡ được Quan tâm tự bật; tách khỏi "Theo dõi lại"/listen | Tracking | có | S | 105 |
 | 107 ✅ | Inbox tab "Liên quan tới tôi" / "Tất cả", mặc định Liên quan; người chưa khớp chỉ thấy Tất cả | Tracking (read model) | có | S–M | 105, 106, 108 |
-| 111 | Ghim ở Inbox, riêng từng người: khối "Đã ghim" trên cùng ở cả hai tab, phía trên các nhóm ngày; Ghim tự bật Quan tâm; tên tách khỏi "Pin" của 056 | Tracking | có | S | 106, 107, 108 |
+| 111 ✅ | Ghim ở Inbox, riêng từng người: khối "Đã ghim" trên cùng ở cả hai tab, phía trên các nhóm ngày; Ghim tự bật Quan tâm; tên tách khỏi "Pin" của 056 | Tracking | có | S | 106, 107, 108 |
 
 ---
 

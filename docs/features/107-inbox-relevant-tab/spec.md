@@ -373,3 +373,4 @@ Scenario: AC-19 Quyết định tự chuyển (unit, hàm thuần autoSwitchStep
 | 7 Đóng | 2026-12-16 | Spec done, roadmap ✅, campaign ✅ |
 | 8 Bổ sung 107b | 2026-12-16 | User (product owner) yêu cầu: tìm không có kết quả ở tab Liên quan mà tab Tất cả có thì tự chuyển (`replace`), dòng `inbox-auto-switched`. Thêm mục "Bổ sung 107b", AC-18 (e2e), AC-19 (unit); đổi bước cuối 107 AC-7 theo yêu cầu (chờ orchestrator re-lock). Chỉ web, không đổi server |
 | 8b Implement 107b | 2026-12-16 | `autoSwitchStep` (thuần) + `useViewAutoSwitch` (hỏi tab Tất cả bằng đúng query key của tab đó khi tab Liên quan rỗng), `InboxPage` nối vào `go`; README translator, ADR-0050 "Bổ sung (107)" một câu. `pnpm typecheck`, `pnpm test` xanh; e2e chạy trên CI |
+| 8 Đóng 107b | 2026-12-16 | CI 4fa806d và 1e4bf49 xanh (107 AC-7, AC-18); review APPROVE |

@@ -7,7 +7,7 @@ import { loadWithTimeout, toPolled, type Loaded, type Polled } from "./polled.ts
 class LoadFailed extends Error {}
 
 /**
- * `queryFn` của `usePolledQuery` (timeout, lỗi → ném, 404 → `not_found`). Dùng chung với `queryClient.fetchQuery` khi cần
+ * `queryFn` của `usePolledQuery` (timeout, lỗi → ném, 404 → `not_found`). Dùng chung với một `useQuery` khác khi cần
  * nạp trước đúng mục cache mà một `usePolledQuery` cùng key sẽ đọc (vd. Inbox hỏi tab Tất cả trước khi tự chuyển, 107b).
  */
 export const polledQueryFn =
