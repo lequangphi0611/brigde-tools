@@ -22,6 +22,7 @@ import { loadMigrations } from "./shared/infrastructure/sqlite/migrations.ts";
 import { createApp } from "./server/app.ts";
 import { createLifecycle } from "./lifecycle.ts";
 import { RecordingNotifier } from "./tools/translator/test-harness/fakes.ts";
+import { SelfGrantProject } from "./tools/translator/contexts/tracking/application/self-grant-project.ts";
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
 
 /** (116) Dịch ngay của admin: phạm vi all, luật key `app`. */
@@ -1220,6 +1221,12 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
         `[projects] SELF_GRANT project=1 by=${m7}`,
         `[projects] SELF_GRANT DENIED reason=invalid by=${m7}`,
       ]);
+      // Lỗi lạ trong use case → in SELF_GRANT FAIL reason=internal và ném tiếp.
+      vi.spyOn(SelfGrantProject.prototype, "run").mockImplementationOnce(() => {
+        throw new Error("boom");
+      });
+      expect(() => a.deps.selfGrantProject(URL_P2, none)).toThrow("boom");
+      expect(lines().at(-1)).toBe(`[projects] SELF_GRANT FAIL reason=internal by=${m7}`);
       expect(lines().join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example/);
       a.lifecycle.shutdown();
       await vi.waitFor(() => expect(a.exits).toEqual([0]));
