@@ -6,7 +6,7 @@ import type { APIRequestContext, APIResponse, Browser, BrowserContext, Locator, 
  * Member thêm board mới (118): member có translator tự thêm board Projects v2 bằng wizard luồng `add` (3 bước, không bước môi trường)
  * khi owner của board nằm trong danh sách owner admin cho phép (`GET|PUT /api/projects/member-owners`, trang `/admin/projects`).
  * Danh sách rỗng (mặc định sau `reset`) = tính năng tắt: member không có lối vào, `/projects/new` là trang chỉ admin, server trả
- * `409 owner_not_allowed`. Board member thêm chỉ người thêm và admin xem được. Board đang theo dõi ngoài phạm vi → `409 tracked_not_granted`
+ * `409 owner_not_allowed`. Board member thêm chỉ người thêm và admin xem được. Board đang theo dõi ngoài phạm vi → `409 tracked_not_granted` (board hạn chế, 119)
  * (không `seq`, không `source`). Admin (phạm vi `all`) không đổi: bỏ qua danh sách owner, copy 013b giữ nguyên.
  *
  * Quy ước (spec 118): sau `reset` có admin mặc định `fake-user` (phiên sẵn trong context mặc định), `org:fake/1` (`seq` 1, "Fake Project")
@@ -369,6 +369,9 @@ test("AC-3 Owner không được phép, board đã theo dõi chưa được cấ
     await expect(m.getByTestId("wizard-next")).toHaveCount(0);
     await expect(m.getByTestId("wizard-project-summary")).toHaveCount(0);
 
+    // 119 (câu 1 = Mở sẵn): board `config` mặc định không hạn chế (tự cấp được); `tracked_not_granted` chỉ còn ở board hạn chế.
+    const restricted = await send(page.request, "PUT", "/api/projects/1/restricted", { restricted: true });
+    expectStatus(restricted, 200, "PUT /api/projects/1/restricted (admin)");
     await inspect(m, URL_P1);
     await expect(err).toHaveAttribute("data-error-code", "tracked_not_granted", T10);
     await expect(err).toContainText(NOT_GRANTED_TITLE);
