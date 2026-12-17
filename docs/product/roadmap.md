@@ -251,7 +251,7 @@ Chi tiết, quyết định, rủi ro đã chấp nhận, ADR, e2e có thể re-
 | 118 ✅ | Member thêm board mới bằng wizard 013b (bỏ bước kiểm môi trường), **chỉ khi owner của board nằm trong danh sách admin cho phép** (user bỏ 118s, 2026-12-16; ADR-0055), ghi "thêm bởi", người thêm + admin xem | Tracking + Identity & Access | có | M | 117, 118s, 013b, 033 |
 | 120a ✅ | Màn project của admin (cột "Thêm bởi / Tự cấp", huy hiệu trên mục Quản trị) + gỡ board (admin luôn; member khi không còn ai khác ngoài admin xem; gộp 016) | Tracking | có | M | 118 |
 | 119 | Dán URL board đã theo dõi: tự cấp quyền xem **chỉ khi member có quyền trên GHES** + báo admin trên màn project; cờ "board hạn chế" do admin đặt | Tracking + Identity & Access | có | S–M | 120a, 118 |
-| 120b | Người thêm / admin sửa quy tắc đóng (field Status, giá trị đóng); cắt được | Tracking | có | S–M | 120a |
+| 120b ✅ | Người thêm / admin sửa quy tắc đóng (field Status, giá trị đóng); cắt được | Tracking | có | S–M | 120a |
 | 053 | (xem dòng 053 ở mục sub-issue) Spike sub-issue GHES, user chạy tay. **Lệnh đã có, chờ user chạy** trên Windows (`github-check --sub-issues` / `--sub-issue-probe`, spec `docs/features/053-sub-issue-spike/spec.md`; cách chạy và chỗ ghi kết quả `docs/spikes/sub-issues.md`); xong khi có kết quả thật và chọn được nguồn + chỗ đọc cho 054a | Tracking (CLI) | – | S | – |
 | 054a | Dữ liệu quan hệ cha/con + read model (nguồn theo kết quả 053) | Tracking | – | M | 053 |
 | 054b | Panel bấm là đổi cha ↔ con, Back quay lại; dòng con: title Việt, mở/đóng + Status, assignee; con ngoài board chỉ thẻ + link | Tracking (UI) | có | S | 054a, 112 |
