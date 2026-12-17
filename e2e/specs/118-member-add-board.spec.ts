@@ -57,7 +57,7 @@ const MEMBER_PLACEHOLDER = "https://<máy chủ GitHub>/orgs/<org>/projects/<s�
 const MEMBER_OWNERS_OK = "Admin cho phép member thêm board của: fake. Board bạn thêm chỉ bạn và admin xem được.";
 /** UI-4: bước Xác nhận của member. */
 const VISIBILITY_NOTE = "Board mới chỉ bạn và admin xem được; admin cấp cho người khác nếu cần.";
-const MEMBER_CONFIRM_META = "Cột đã đóng chưa sửa được trong app. Muốn đổi sau này, nhờ admin.";
+const MEMBER_CONFIRM_META = "Muốn đổi cột đã đóng sau này: bấm Quy tắc đóng ở đầu Backlog khi chỉ bạn và admin xem board; board đã cấp cho người khác thì nhờ admin.";
 /** UI-5: hai mã mới của `wizard-project-error`. */
 const OWNER_NOT_ALLOWED_TITLE = "Board này không thuộc owner admin cho phép.";
 const OWNER_NOT_ALLOWED_HINT = "Bạn chỉ thêm được board của: fake. Muốn thêm board của owner khác, nhờ admin thêm owner đó vào danh sách cho phép.";

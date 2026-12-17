@@ -40,9 +40,9 @@ export function ConfirmStep({ titleRef, project, rules, error, role }: ConfirmSt
       <p className="t-meta">Sau khi thêm, app quét board ngay; danh sách ở Backlog hiện ra sau vài giây.</p>
       <p className="t-meta">
         {role === "member" ? (
-          "Cột đã đóng chưa sửa được trong app. Muốn đổi sau này, nhờ admin."
+          "Muốn đổi cột đã đóng sau này: bấm Quy tắc đóng ở đầu Backlog khi chỉ bạn và admin xem board; board đã cấp cho người khác thì nhờ admin."
         ) : (
-          <RichText text="Cột đã đóng chưa sửa được trong app. Muốn đổi sau này, khai báo project trong `config.json`." />
+          <RichText text="Muốn đổi cột đã đóng sau này: bấm Quy tắc đóng ở hàng của board trong trang Project của khu Quản trị. Board khai báo trong `config.json` thì sửa ở đó." />
         )}
       </p>
       {error !== null && copy !== null ? (

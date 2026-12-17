@@ -17,7 +17,7 @@
 | 7 | 118s spike quyền GHES của member | tay (user, Windows) | bỏ (user 13:29Z: dùng danh sách org admin cho phép) | |
 | 8 | 118 member thêm board | /feature | ✅ | a4ac7dc |
 | 9 | 120a màn project + gỡ board | /feature | ✅ | 73307dc |
-| 10 | 119 tự cấp (danh sách owner cho phép) + board hạn chế | /feature | đang làm | |
+| 10 | 119 tự cấp (danh sách owner cho phép) + board hạn chế | /feature | đang làm (user 23:13Z "1 Mở sẵn") | |
 | 11 | 120b sửa quy tắc đóng | /feature | chờ | |
 | 12 | 053 spike sub-issue | tay (user, Windows) | lệnh xong (4d8f625), chờ user chạy ở công ty | |
 | 13 | 054a quan hệ cha/con | /feature | chờ kết quả 053 (user 15:43Z giữ sub/parent issue; 15:53Z chọn "Mình chạy thử trước") | |
@@ -47,7 +47,7 @@
 - 120a GATE 1: chốt câu 1–12, 14, 15 theo mặc định analyst (ADR-0056: gỡ board xoá vĩnh viễn bản dịch, job, toast, quyền của issue chỉ thuộc board đó, không hoàn tác; gỡ sửa quyền mẫu của mọi link mời chứa board mà không hỏi admin; board config không gỡ từ UI; "còn ai khác được xem" tính cả member bị khoá và link mời). Câu 13: user duyệt "Cho sửa" (15:18Z) re-lock 118:78 (câu dẫn trang `/admin/projects`). GATE 2: nhận mặc định designer (huy hiệu tông `info` mới, nút gỡ dùng `primary` vì chưa có biến thể nguy hiểm).
 - 119 GATE 1: chốt câu 2–12 theo mặc định analyst (ADR-0057: tự cấp bằng một lần bấm sau Kiểm tra, cùng điều kiện owner cho phép của 118; bật hạn chế không thu hồi quyền đã tự cấp; lịch sử tự cấp xoá khi gỡ board). Câu 1 (mặc định cờ hạn chế): hỏi user.
 - 120b GATE 1: chốt câu 1, 3–12 theo mặc định analyst (áp ở lần quét kế tiếp + `wake`, board `config` không sửa từ UI, issue mở ra do quy tắc mới không báo/không tự dịch, không migration/ADR mới). Câu 2: tự chốt cách đọc chặt QĐ 4: người thêm chỉ sửa quy tắc đóng khi không còn ai khác (ngoài admin) xem board, như gỡ board (lý do `shared_with_others`); muốn nới thì user quyết.
-- 120b GATE 2: nhận thiết kế designer (câu 2–9 theo mặc định). Câu 1: hỏi user re-lock 118:60 (câu bước Xác nhận nói "Cột đã đóng chưa sửa được trong app" sai sau 120b).
+- 120b GATE 2: nhận thiết kế designer (câu 2–9 theo mặc định). Câu 1: user "2 Cho sửa" (23:13Z) re-lock 118:60 (câu member mới ở bước Xác nhận); câu admin giữ chữ `config.json` (118:603) nên không re-lock.
 - 120b: tự re-lock e2e của chính 120b (`inspect()` gửi thân `{}`), vì router chặn `POST` không thân (ADR-0044, chống CSRF); không nới router.
 - 120a đóng: gỡ board không hoàn tác (mất bản dịch, job, toast, quyền của issue chỉ thuộc board); thêm lại board = board chưa quét, không dịch lại issue cũ; một transaction lớn khi gỡ board nhiều issue (đo ở bảng kiểm Windows); nit để lại: kết nối đẩy của member vừa mất board chỉ kiểm lại ở nhịp giữ kết nối.
 - 118 đóng: member dùng `gh` của máy admin ở bước Kiểm tra (không trần); board member thêm chỉ người thêm + admin xem; nit để lại: hai route danh sách owner không đặt trần cỡ body.
