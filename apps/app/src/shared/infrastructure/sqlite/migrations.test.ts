@@ -1161,3 +1161,70 @@ describe("120a AC-10 migration 0037 project-activity-seen", () => {
     db.close();
   });
 });
+
+describe("119 AC-8 migration 0038 project-restricted-self-grant", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed37() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(37));
+    const ins = db.raw.prepare(
+      "INSERT INTO tracked_project (id, owner, owner_type, number, seq, source, added_by_user_id, added_at, removed_at) VALUES (?, 'fake', 'org', ?, ?, ?, ?, ?, ?)",
+    );
+    ins.run("org:fake/1", 1, 1, "config", null, null, null);
+    ins.run("org:fake/2", 2, 2, "app", 7, "2026-12-16T05:00:00.000Z", null);
+    ins.run("org:fake/3", 3, 3, "app", 8, "2026-12-16T05:00:00.000Z", "2026-12-16T06:00:00.000Z");
+    return db;
+  }
+
+  it("tên file 0038-project-restricted-self-grant; cột restricted cuối bảng; mọi hàng có sẵn (config, app có người thêm, đã bỏ) = 0", () => {
+    expect(all.find((m) => m.number === 38)?.name).toBe("0038-project-restricted-self-grant");
+    const db = seed37();
+    expect(runMigrations(db, upTo(38))).toEqual([38]);
+    expect(db.schemaVersion()).toBe(38);
+    const cols = db.raw.prepare("PRAGMA table_info(tracked_project)").all().map((c) => (c as { name: string }).name);
+    expect(cols.at(-1)).toBe("restricted");
+    expect(db.raw.prepare("SELECT id, restricted FROM tracked_project ORDER BY seq").all()).toEqual([
+      { id: "org:fake/1", restricted: 0 },
+      { id: "org:fake/2", restricted: 0 },
+      { id: "org:fake/3", restricted: 0 },
+    ]);
+    db.close();
+  });
+
+  it("restricted ngoài {0,1} hoặc NULL → lỗi ràng buộc", () => {
+    const db = seed37();
+    runMigrations(db, upTo(38));
+    const set = (v: number | null) => db.raw.prepare("UPDATE tracked_project SET restricted = ? WHERE id = 'org:fake/1'").run(v);
+    expect(() => set(1)).not.toThrow();
+    expect(() => set(0)).not.toThrow();
+    expect(() => set(2)).toThrow();
+    expect(() => set(null)).toThrow();
+    db.close();
+  });
+
+  it("bảng project_self_grant STRICT, FK sang tracked_project, user_id > 0, có chỉ mục (project_id, granted_at); reset làm rỗng", () => {
+    const db = seed37();
+    runMigrations(db, upTo(38));
+    const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = 'project_self_grant'").get() as { sql: string }).sql;
+    expect(sql).toMatch(/\)\s*STRICT$/);
+    expect(db.raw.prepare("PRAGMA table_info(project_self_grant)").all().map((c) => (c as { name: string }).name)).toEqual(["id", "project_id", "user_id", "granted_at"]);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(project_self_grant)").all().map((f) => (f as { table: string; from: string }).table + "." + (f as { from: string }).from)).toEqual([
+      "tracked_project.project_id",
+    ]);
+    const indexCols = (db.raw.prepare("PRAGMA index_list(project_self_grant)").all() as Array<{ name: string }>).map((i) =>
+      (db.raw.prepare(`PRAGMA index_info(${i.name})`).all() as Array<{ name: string }>).map((c) => c.name),
+    );
+    expect(indexCols).toContainEqual(["project_id", "granted_at"]);
+    const ins = db.raw.prepare("INSERT INTO project_self_grant (project_id, user_id, granted_at) VALUES (?, ?, ?)");
+    ins.run("org:fake/2", 7, "2026-12-16T06:00:00.000Z");
+    ins.run("org:fake/2", 7, "2026-12-16T07:00:00.000Z");
+    expect(() => ins.run("org:fake/2", 0, "t")).toThrow();
+    expect(() => ins.run("org:fake/9", 7, "t")).toThrow();
+    expect(() => ins.run("org:fake/2", 7, null)).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM project_self_grant").get()).toEqual({ n: 0 });
+    db.close();
+  });
+});

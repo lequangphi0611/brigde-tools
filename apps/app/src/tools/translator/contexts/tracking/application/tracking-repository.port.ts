@@ -22,7 +22,10 @@ export interface TrackingRepository {
   listProjects(): TrackedProject[];
   /** Mọi project kể cả đã bỏ, theo `seq` (cho `SyncConfiguredProjects`). */
   listAllProjects(): TrackedProject[];
-  /** Thêm project mới (chưa lấy mốc), `seq` = max(seq) + 1 trên cả hàng đã bỏ. (118) `addedBy`: người thêm từ UI, `null` cho hàng cấu hình. */
+  /**
+   * Thêm project mới (chưa lấy mốc), `seq` = max(seq) + 1 trên cả hàng đã bỏ. (118) `addedBy`: người thêm từ UI, `null` cho hàng cấu hình.
+   * (119) `restricted`: cờ "board hạn chế" theo đường ghi (`defaultRestricted`); vắng = `false` (mặc định của cột).
+   */
   insertProject(project: {
     id: string;
     owner: string;
@@ -32,6 +35,7 @@ export interface TrackingRepository {
     closedStatuses: readonly string[];
     source: ProjectSource;
     addedBy: AddedBy | null;
+    restricted?: boolean;
   }): TrackedProject;
   /** Ghi `CloseRule` (và nguồn) của hàng đã có; không đụng mốc/`removedAt`. */
   updateProjectConfig(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void;
@@ -42,9 +46,18 @@ export interface TrackingRepository {
   setCloseRule(id: string, rule: CloseRule): void;
   /**
    * Theo dõi lại project đã bỏ: `removedAt = null`, `baselinedAt = null` (lấy mốc lại), ghi `CloseRule`; `seq`, `lastPolledAt` giữ.
-   * (118) Có `addedBy` thì ghi đè "Thêm bởi"; vắng thì giữ giá trị đang có (đồng bộ cấu hình không đụng).
+   * (118) Có `addedBy` thì ghi đè "Thêm bởi"; vắng thì giữ giá trị đang có (đồng bộ cấu hình không đụng). (119) Có `restricted` thì ghi
+   * đè cờ "board hạn chế"; vắng thì giữ (đồng bộ cấu hình không đụng).
    */
-  reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy }): void;
+  reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy; restricted?: boolean }): void;
+  /** (119, D-1) Ghi cờ "board hạn chế" của hàng đã có; không đụng cột khác. Gọi trong `UnitOfWork.run`. */
+  setProjectRestricted(id: string, restricted: boolean): void;
+  /** (119, D-5) Ghi một lượt tự cấp (bảng `project_self_grant`; project phải tồn tại, FK). `at` ISO UTC từ `Clock`. */
+  recordSelfGrant(projectId: string, userId: number, at: string): void;
+  /** (119, D-5) Lượt tự cấp của các project đã cho, mỗi project theo `at` tăng dần; project không có lượt nào thì vắng trong map. */
+  listSelfGrants(projectIds: readonly string[]): Map<string, ReadonlyArray<{ readonly userId: number; readonly at: string }>>;
+  /** (119, D-5) Xoá mọi lượt tự cấp của project (gỡ board, 120a). Không có thì không làm gì. */
+  deleteSelfGrantsOf(projectId: string): void;
   /** Bỏ project khỏi theo dõi: `removedAt = at`. Không xoá gì khác. */
   removeProject(id: string, at: string): void;
   /**

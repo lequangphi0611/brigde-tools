@@ -73,6 +73,18 @@ describe("SyncConfiguredProjects (013a AC-3)", () => {
     expect(repo.getProject(id(8))).toMatchObject({ removedAt: null, addedBy: by7 });
   });
 
+  it("119 AC-8: hàng config mới → không hạn chế; config chiếm hàng app restricted true → giữ true; theo dõi lại hàng config restricted true → giữ true", () => {
+    repo.insertProject({ id: id(8), owner: "o", ownerType: "org", number: 8, statusField: "Status", closedStatuses: [], source: "app", addedBy: { userId: 7, at: "2026-12-16T05:00:00.000Z" }, restricted: true });
+    sync.run([p(8, ["Done"]), p(5)]);
+    expect(repo.getProject(id(5))?.restricted).toBe(false);
+    expect(repo.getProject(id(8))).toMatchObject({ source: "config", restricted: true });
+    repo.setProjectRestricted(id(5), true);
+    sync.run([p(8)]);
+    sync.run([p(8), p(5, ["Done"])]);
+    expect(repo.getProject(id(5))).toMatchObject({ removedAt: null, restricted: true });
+    expect(repo.getProject(id(8))?.restricted).toBe(true);
+  });
+
   it("lỗi giữa chừng: không đổi gì", () => {
     seed();
     const before = JSON.stringify(repo.listAllProjects());

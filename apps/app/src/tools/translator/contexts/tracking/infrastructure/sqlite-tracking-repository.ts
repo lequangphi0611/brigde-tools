@@ -27,6 +27,7 @@ interface ProjectRow {
   last_poll_reason: string | null;
   added_by_user_id: number | null;
   added_at: string | null;
+  restricted: number;
 }
 
 interface IssueRow {
@@ -109,6 +110,7 @@ const toProject = (r: ProjectRow): TrackedProject => ({
       ? { finishedAt: r.last_poll_finished_at, status: r.last_poll_status, ...(r.last_poll_reason !== null ? { reason: r.last_poll_reason } : {}) }
       : null,
   addedBy: r.added_by_user_id !== null && r.added_at !== null ? { userId: r.added_by_user_id, at: r.added_at } : null,
+  restricted: r.restricted === 1,
 });
 
 const toIssue = (r: IssueRow): StoredIssue => ({
@@ -171,10 +173,10 @@ export class SqliteTrackingRepository implements TrackingRepository {
   insertProject(p: Parameters<TrackingRepository["insertProject"]>[0]): TrackedProject {
     this.db.raw
       .prepare(
-        `INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, source, added_by_user_id, added_at, seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM tracked_project))`,
+        `INSERT INTO tracked_project (id, owner, owner_type, number, status_field, closed_statuses, source, added_by_user_id, added_at, restricted, seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM tracked_project))`,
       )
-      .run(p.id, p.owner, p.ownerType, p.number, p.statusField, JSON.stringify(p.closedStatuses), p.source, p.addedBy?.userId ?? null, p.addedBy?.at ?? null);
+      .run(p.id, p.owner, p.ownerType, p.number, p.statusField, JSON.stringify(p.closedStatuses), p.source, p.addedBy?.userId ?? null, p.addedBy?.at ?? null, p.restricted ? 1 : 0);
     const project = this.getProject(p.id);
     if (!project) throw new Error("tracked_project không tồn tại sau khi chèn");
     return project;
@@ -190,11 +192,40 @@ export class SqliteTrackingRepository implements TrackingRepository {
     this.db.raw.prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ? WHERE id = ?").run(rule.statusField, JSON.stringify(rule.closedStatuses), id);
   }
 
-  reactivateProject(id: string, c: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy }): void {
+  reactivateProject(id: string, c: Parameters<TrackingRepository["reactivateProject"]>[1]): void {
     this.db.raw
       .prepare("UPDATE tracked_project SET status_field = ?, closed_statuses = ?, source = ?, removed_at = NULL, baselined_at = NULL WHERE id = ?")
       .run(c.statusField, JSON.stringify(c.closedStatuses), c.source, id);
     if (c.addedBy) this.db.raw.prepare("UPDATE tracked_project SET added_by_user_id = ?, added_at = ? WHERE id = ?").run(c.addedBy.userId, c.addedBy.at, id);
+    if (c.restricted !== undefined) this.setProjectRestricted(id, c.restricted);
+  }
+
+  setProjectRestricted(id: string, restricted: boolean): void {
+    this.db.raw.prepare("UPDATE tracked_project SET restricted = ? WHERE id = ?").run(restricted ? 1 : 0, id);
+  }
+
+  recordSelfGrant(projectId: string, userId: number, at: string): void {
+    this.db.raw.prepare("INSERT INTO project_self_grant (project_id, user_id, granted_at) VALUES (?, ?, ?)").run(projectId, userId, at);
+  }
+
+  listSelfGrants(projectIds: readonly string[]): Map<string, Array<{ readonly userId: number; readonly at: string }>> {
+    const out = new Map<string, Array<{ readonly userId: number; readonly at: string }>>();
+    for (const chunk of chunks(projectIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const rows = this.db.raw
+        .prepare(`SELECT project_id, user_id, granted_at FROM project_self_grant WHERE project_id IN (${marks}) ORDER BY granted_at, id`)
+        .all(...chunk) as Array<{ project_id: string; user_id: number; granted_at: string }>;
+      for (const r of rows) {
+        const list = out.get(r.project_id) ?? [];
+        list.push({ userId: r.user_id, at: r.granted_at });
+        out.set(r.project_id, list);
+      }
+    }
+    return out;
+  }
+
+  deleteSelfGrantsOf(projectId: string): void {
+    this.db.raw.prepare("DELETE FROM project_self_grant WHERE project_id = ?").run(projectId);
   }
 
   getViewingProject(viewer: ViewerId): string | null {

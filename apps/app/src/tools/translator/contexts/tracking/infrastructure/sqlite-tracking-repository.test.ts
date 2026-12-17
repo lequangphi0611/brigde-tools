@@ -56,7 +56,7 @@ describe("migration 0003 + SqliteTrackingRepository", () => {
   it("ensureProject: khởi tạo chưa lấy mốc, gọi lại không ghi đè", () => {
     expect(repo.getProject(pid)).toEqual({
       id: pid, ...ref, baselinedAt: null, lastPolledAt: null, title: null,
-      statusField: "Status", closedStatuses: [], seq: 1, source: "config", removedAt: null, lastPoll: null, addedBy: null,
+      statusField: "Status", closedStatuses: [], seq: 1, source: "config", removedAt: null, lastPoll: null, addedBy: null, restricted: false,
     });
     repo.markBaselined(pid, "2026-01-01T00:00:00.000Z");
     repo.markPolled(pid, "2026-01-01T00:05:00.000Z");
@@ -650,5 +650,76 @@ describe("120b AC-9 SqliteTrackingRepository: setCloseRule", () => {
   it("\"không dùng field\" lưu { Status, [] }", () => {
     repo.setCloseRule(P2, { statusField: "Status", closedStatuses: [] });
     expect(repo.getProject(P2)).toMatchObject({ statusField: "Status", closedStatuses: [] });
+  });
+});
+
+describe("119 AC-8 SqliteTrackingRepository: cờ hạn chế + lịch sử tự cấp", () => {
+  const P1 = trackedProjectId({ owner: "fake", ownerType: "org", number: 1 });
+  const P2 = trackedProjectId({ owner: "fake", ownerType: "org", number: 2 });
+  const P3 = trackedProjectId({ owner: "fake", ownerType: "org", number: 3 });
+  const T = "2026-12-16T05:00:00.000Z";
+  const cfg = { statusField: "Status", closedStatuses: [] as string[], source: "app" as const };
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: P1, owner: "fake", ownerType: "org", number: 1 });
+  });
+
+  it("ensureProject và insertProject không truyền cờ → không hạn chế; insertProject restricted true → hạn chế", () => {
+    expect(repo.getProject(P1)?.restricted).toBe(false);
+    expect(repo.insertProject({ id: P2, owner: "fake", ownerType: "org", number: 2, ...cfg, addedBy: null }).restricted).toBe(false);
+    expect(repo.insertProject({ id: P3, owner: "fake", ownerType: "org", number: 3, ...cfg, addedBy: { userId: 7, at: T }, restricted: true }).restricted).toBe(true);
+    expect(repo.listProjects().map((p) => [p.id, p.restricted])).toEqual([[P1, false], [P2, false], [P3, true]]);
+  });
+
+  it("reactivateProject: có restricted thì ghi đè, vắng thì giữ", () => {
+    repo.insertProject({ id: P2, owner: "fake", ownerType: "org", number: 2, ...cfg, addedBy: null, restricted: true });
+    repo.removeProject(P2, T);
+    repo.reactivateProject(P2, cfg);
+    expect(repo.getProject(P2)?.restricted).toBe(true);
+    repo.removeProject(P2, T);
+    repo.reactivateProject(P2, { ...cfg, restricted: false });
+    expect(repo.getProject(P2)?.restricted).toBe(false);
+    repo.removeProject(P2, T);
+    repo.reactivateProject(P2, { ...cfg, restricted: true });
+    expect(repo.getProject(P2)?.restricted).toBe(true);
+  });
+
+  it("setProjectRestricted chỉ ghi cột restricted của hàng; hàng khác giữ", () => {
+    repo.insertProject({ id: P2, owner: "fake", ownerType: "org", number: 2, ...cfg, addedBy: { userId: 7, at: T } });
+    const row = (id: string) => db.raw.prepare("SELECT * FROM tracked_project WHERE id = ?").get(id) as Record<string, unknown>;
+    const before = row(P2);
+    const other = row(P1);
+    repo.setProjectRestricted(P2, true);
+    expect(row(P2)).toEqual({ ...before, restricted: 1 });
+    expect(row(P1)).toEqual(other);
+    repo.setProjectRestricted(P2, false);
+    expect(repo.getProject(P2)?.restricted).toBe(false);
+  });
+
+  it("recordSelfGrant / listSelfGrants (theo at tăng dần, chỉ project hỏi) / deleteSelfGrantsOf (chỉ board đó)", () => {
+    repo.insertProject({ id: P2, owner: "fake", ownerType: "org", number: 2, ...cfg, addedBy: null });
+    repo.recordSelfGrant(P2, 8, "2026-12-16T07:00:00.000Z");
+    repo.recordSelfGrant(P2, 7, "2026-12-16T06:00:00.000Z");
+    repo.recordSelfGrant(P2, 7, "2026-12-16T08:00:00.000Z");
+    repo.recordSelfGrant(P1, 9, "2026-12-16T06:30:00.000Z");
+    expect(repo.listSelfGrants([P2])).toEqual(
+      new Map([
+        [P2, [
+          { userId: 7, at: "2026-12-16T06:00:00.000Z" },
+          { userId: 8, at: "2026-12-16T07:00:00.000Z" },
+          { userId: 7, at: "2026-12-16T08:00:00.000Z" },
+        ]],
+      ]),
+    );
+    expect(repo.listSelfGrants([P1, P2, P3]).get(P1)).toEqual([{ userId: 9, at: "2026-12-16T06:30:00.000Z" }]);
+    expect(repo.listSelfGrants([P3]).has(P3)).toBe(false);
+    expect(repo.listSelfGrants([])).toEqual(new Map());
+    repo.deleteSelfGrantsOf(P2);
+    expect(repo.listSelfGrants([P1, P2])).toEqual(new Map([[P1, [{ userId: 9, at: "2026-12-16T06:30:00.000Z" }]]]));
+    repo.deleteSelfGrantsOf(P3);
   });
 });

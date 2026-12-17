@@ -38,6 +38,11 @@ export interface TrackedProject extends CloseRule {
   readonly lastPoll: { readonly finishedAt: string; readonly status: PollRecordStatus; readonly reason?: string } | null;
   /** "Thêm bởi" (118): người thêm từ UI + lúc thêm; null = hàng do cấu hình tạo hoặc thêm trước 118. */
   readonly addedBy: AddedBy | null;
+  /**
+   * "Board hạn chế" (119, ADR-0057 QĐ 1): member không tự cấp được quyền xem board này. Chỉ chặn tự cấp; không đổi quyền đã cấp, Thêm
+   * project, Gỡ board, poll. Mặc định theo đường ghi (`defaultRestricted`), admin đổi bằng `SetProjectRestricted`.
+   */
+  readonly restricted: boolean;
 }
 
 /** Issue trên board (013a): quan hệ issue ↔ project. `closed` theo `CloseRule` của project đó; `onBoard = false` khi issue đã rời board. */
