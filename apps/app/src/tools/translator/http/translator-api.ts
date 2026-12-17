@@ -192,6 +192,12 @@ const addProjectBody = z.object({
   closedStatuses: z.array(z.string().min(1).max(100)).max(50),
 });
 
+/** (119, D-8) `POST /api/projects/self-grant`: thân strict `{ url }` cùng trần độ dài như inspect. */
+const selfGrantBody = z.object({ url: z.string().min(1).max(2000) }).strict();
+/** (119, D-8) `PUT /api/projects/:seq/restricted`: thân strict `{ restricted: boolean }`, trần byte nhỏ. */
+const restrictedBody = z.object({ restricted: z.boolean() }).strict();
+export const PROJECT_RESTRICTED_MAX_BODY_BYTES = 1024;
+
 /**
  * (118, D-5) `PUT /api/projects/member-owners`: mảng chuỗi như admin gõ (mỗi dòng một mục, kể cả dòng trống, để `index` của
  * `invalid_owner` trỏ đúng dòng). Không trần độ dài từng chuỗi ở đây (chuỗi quá dài là `invalid_owner`); thân có trần byte.
@@ -236,7 +242,7 @@ const emptyOrNoBody = async (c: Context): Promise<boolean> => {
 /** 105 (D-6): login dùng để lọc liên quan; `null` = chưa khớp (không lọc). */
 const relevantLoginOf = (github: GitHubIdentity): string | null => (github.state === "matched" ? github.login : null);
 
-/** Đăng ký 37 route `/api/*` của translator (120b: `POST /api/projects/:seq/close-rule/inspect`, `PUT /api/projects/:seq/close-rule`; 120a: `GET /api/projects/manage`, `PUT /api/projects/manage/seen`, `GET /api/projects/:seq/removal`, `DELETE /api/projects/:seq`; 118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
+/** Đăng ký 39 route `/api/*` của translator (119: `POST /api/projects/self-grant` mức `scoped`, `PUT /api/projects/:seq/restricted` mức `write`; 120b: `POST /api/projects/:seq/close-rule/inspect`, `PUT /api/projects/:seq/close-rule`; 120a: `GET /api/projects/manage`, `PUT /api/projects/manage/seen`, `GET /api/projects/:seq/removal`, `DELETE /api/projects/:seq`; 118: `GET|PUT /api/projects/member-owners`; 103: thêm ba PUT đọc/chưa đọc mức `self`; 106: `PUT /api/issues/:id/interest` mức `self`; 111: `PUT /api/issues/:id/inbox-pin` mức `self`) theo đúng thứ tự cũ; mọi route `{ tool: "translator", access }`. `viewerOf` do `server/` truyền (029 chỉ sửa `currentViewer`). */
 /**
  * (104) `githubIdentityOf` do `server/` truyền: GitHub identity của người gọi (kernel `GitHubIdentity`, translator không import
  * Identity): `GET /api/unread` trả dòng trạng thái chuông; 105 (D-6): khi `matched`, chuông và "Đánh dấu tất cả" (`/api/unread/mark-all-read`)
@@ -462,6 +468,26 @@ export function registerTranslatorApi(
         return c.json({ seq: result.seq, reactivated: result.reactivated });
     }
   });
+  // (119, D-8, ADR-0053, ADR-0057) Member tự cấp board đang theo dõi, không hạn chế: route `scoped` thứ chín. Người tự cấp = người gọi.
+  // Board trong phạm vi → 409 `already_tracked` (như inspect); board hạn chế → 409 `tracked_not_granted` (như 118, không lộ cờ).
+  // Tín hiệu đẩy 2xx: mọi chủ đề translator kèm `admin.members` (`EXTRA_TOPICS`).
+  scopedRoute("POST", "/api/projects/self-grant", async (c, scope) => {
+    const body = selfGrantBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.selfGrantProject(body.data.url, { userId: requesterOf(c).userId, scope });
+    switch (result.kind) {
+      case "invalid":
+        return c.json({ error: result.reason }, 400);
+      case "already_tracked":
+        return c.json({ error: "already_tracked", seq: result.seq, source: result.source }, 409);
+      case "owner_not_allowed":
+      case "not_tracked":
+      case "tracked_not_granted":
+        return c.json({ error: result.kind }, 409);
+      case "granted":
+        return c.json({ seq: result.seq });
+    }
+  });
   // (118, D-1/D-5) Danh sách owner cho phép member tự thêm board: đọc cho mọi người có translator (web hiện lối vào, gợi ý owner),
   // đặt chỉ admin (`write`). Tín hiệu đẩy của PUT 2xx: mọi chủ đề translator (gồm `translator.projects`), như mọi route `write` (052).
   api.route("GET", "/api/projects/member-owners", { tool: "translator", access: "read" }, (c) => c.json({ owners: deps.memberProjectOwners.list() }));
@@ -568,6 +594,16 @@ export function registerTranslatorApi(
       case "changed":
         return c.json({ seq: result.seq, rule: result.rule, changed: result.changed });
     }
+  });
+  // (119, D-1/D-8, ADR-0057 QĐ 2) Admin đặt/bỏ "board hạn chế" (`write`; member 403). `:seq` chỉ khớp số (không che
+  // `PUT /api/projects/manage/seen`: đường dẫn khác đoạn cuối); `:seq` không phải số nguyên dương → 404 như không tồn tại.
+  api.route("PUT", "/api/projects/:seq/restricted", { tool: "translator", access: "write", maxBodyBytes: PROJECT_RESTRICTED_MAX_BODY_BYTES }, async (c) => {
+    const body = restrictedBody.safeParse(await jsonBodyOf(c));
+    if (!body.success) return c.json({ error: "invalid_input" }, 400);
+    const seq = projectSeqOf(c);
+    if (seq === null) return c.json({ error: "project_not_found" }, 404);
+    const result = deps.setProjectRestricted(seq, body.data.restricted, requesterOf(c).userId);
+    return result.kind === "ok" ? c.json({ seq: result.seq, restricted: result.restricted }) : c.json({ error: "project_not_found" }, 404);
   });
   // Project đang xem (048, ADR-0029): lưu theo người xem; GET của các màn theo board đọc lại qua read model.
   api.route("GET", "/api/viewing-project", { tool: "translator", access: "read" }, (c) => c.json(deps.queries.viewingProject.get({ viewer: viewerOf(c), scope: projectScopeOf(c) })));

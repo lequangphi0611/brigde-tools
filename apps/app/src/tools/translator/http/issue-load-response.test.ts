@@ -47,7 +47,7 @@ describe("117 AC-11 loadIssueResponse (bảng D-3)", () => {
   });
 });
 
-describe("117 AC-11, 118 AC-12, 120a, 120b helper scopedRoute", () => {
+describe("117 AC-11, 118 AC-12, 120a, 120b, 119 helper scopedRoute", () => {
   const source = readFileSync(new URL("./translator-api.ts", import.meta.url), "utf8");
   it("mức scoped chỉ khai một chỗ (trong scopedRoute); handler scoped không gọi projectScopeOf trực tiếp", () => {
     expect(source.match(/access: "scoped"/g)).toHaveLength(1);
@@ -58,6 +58,7 @@ describe("117 AC-11, 118 AC-12, 120a, 120b helper scopedRoute", () => {
       "POST /api/issues/:id/load",
       "POST /api/projects/inspect",
       "POST /api/projects",
+      "POST /api/projects/self-grant",
       "DELETE /api/projects/:seq",
       "POST /api/projects/:seq/close-rule/inspect",
       "PUT /api/projects/:seq/close-rule",

@@ -54,6 +54,23 @@ describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
     expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue", "admin.members", "admin.invites"] }]);
   });
 
+  it("119 AC-12 POST /api/projects/self-grant 2xx phát mọi chủ đề translator kèm admin.members (quyền member đổi); 4xx không phát", async () => {
+    const { calls, api, send } = setup();
+    let status: 200 | 409 = 200;
+    api.route("POST", "/api/projects/self-grant", { tool: "translator", access: "scoped" }, (c) => (status === 200 ? c.json({ seq: 2 }) : c.json({ error: "not_tracked" }, 409)));
+    await send("POST", "/api/projects/self-grant");
+    status = 409;
+    await send("POST", "/api/projects/self-grant");
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue", "admin.members"] }]);
+  });
+
+  it("119 AC-12 PUT /api/projects/:seq/restricted 2xx phát như route write (mọi chủ đề translator, không thêm)", async () => {
+    const { calls, api, send } = setup();
+    api.route("PUT", "/api/projects/:seq/restricted", { tool: "translator", access: "write" }, (c) => c.json({ seq: 2, restricted: true }));
+    await send("PUT", "/api/projects/2/restricted");
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"] }]);
+  });
+
   it("route self 2xx chỉ tới kết nối của chính người gọi", async () => {
     const { calls, api, send } = setup();
     api.route("PUT", "/api/s", { tool: "translator", access: "self" }, (c) => c.json({ ok: true }));

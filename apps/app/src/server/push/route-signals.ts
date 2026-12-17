@@ -11,6 +11,7 @@ const ADMIN_TOPICS = ["admin.members", "admin.invites", "admin.aiSettings"] as c
  */
 const EXTRA_TOPICS: Readonly<Record<string, readonly string[]>> = {
   "DELETE /api/projects/:seq": ["admin.members", "admin.invites"],
+  "POST /api/projects/self-grant": ["admin.members"],
 };
 
 /**
@@ -18,7 +19,7 @@ const EXTRA_TOPICS: Readonly<Record<string, readonly string[]>> = {
  * - route `write` (và `scoped`, 116) 2xx của tool T → mọi chủ đề đã đăng ký của T (trạm lọc theo người nhận);
  * - route `self` 2xx của tool T → mọi chủ đề của T, chỉ tới kết nối của chính người gọi;
  * - route ghi 2xx của tool `app` hoặc `admin` → `admin.members`, `admin.invites`, `admin.aiSettings` (068) và kiểm lại mọi kết nối (D-6);
- * - route có trong `EXTRA_TOPICS` (120a `DELETE /api/projects/:seq`) phát thêm các chủ đề đó cùng lần tín hiệu của tool.
+ * - route có trong `EXTRA_TOPICS` (120a `DELETE /api/projects/:seq`; 119 `POST /api/projects/self-grant`: quyền member đổi) phát thêm các chủ đề đó cùng lần tín hiệu của tool.
  * `GET` và response 4xx/5xx không tới đây (kiểm trong `createApiRouter`).
  */
 export function createRouteSignals(hub: Pick<PushHub, "signal" | "topicsOf" | "revalidate">): ApiAfterWrite {

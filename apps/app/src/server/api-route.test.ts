@@ -353,6 +353,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["POST", "/api/status/checks", "translator", "write", ""],
       ["POST", "/api/projects/inspect", "translator", "scoped", ""],
       ["POST", "/api/projects", "translator", "scoped", ""],
+      ["POST", "/api/projects/self-grant", "translator", "scoped", ""],
       ["GET", "/api/projects/member-owners", "translator", "read", ""],
       ["PUT", "/api/projects/member-owners", "translator", "write", ""],
       ["GET", "/api/projects/manage", "translator", "read", ""],
@@ -361,6 +362,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["DELETE", "/api/projects/:seq", "translator", "scoped", ""],
       ["POST", "/api/projects/:seq/close-rule/inspect", "translator", "scoped", ""],
       ["PUT", "/api/projects/:seq/close-rule", "translator", "scoped", ""],
+      ["PUT", "/api/projects/:seq/restricted", "translator", "write", ""],
       ["GET", "/api/viewing-project", "translator", "read", ""],
       ["PUT", "/api/viewing-project", "translator", "self", ""],
       ["GET", "/api/worklog-assistant/setup", "worklog-assistant", "read", ""],
@@ -408,7 +410,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     ]);
   });
 
-  it("116 AC-15, 117 AC-11, 118 AC-12, 120a AC-14, 120b AC-7 bảng route: đúng tám route scoped (translate-now, open-by-url, load, projects/inspect, projects, xoá projects/:seq, kiểm và sửa quy tắc đóng, theo thứ tự đăng ký); các route ghi khác của translator giữ write", () => {
+  it("116 AC-15, 117 AC-11, 118 AC-12, 120a AC-14, 120b AC-7, 119 AC-12 bảng route: đúng chín route scoped (translate-now, open-by-url, load, projects/inspect, projects, projects/self-grant, xoá projects/:seq, kiểm và sửa quy tắc đóng, theo thứ tự đăng ký); các route ghi khác của translator giữ write", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     expect(apiTable.filter((r) => r.access === "scoped").map((r) => `${r.method} ${r.path} ${r.tool}`)).toEqual([
       "POST /api/issues/:id/translate-now translator",
@@ -416,13 +418,14 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "POST /api/issues/:id/load translator",
       "POST /api/projects/inspect translator",
       "POST /api/projects translator",
+      "POST /api/projects/self-grant translator",
       "DELETE /api/projects/:seq translator",
       "POST /api/projects/:seq/close-rule/inspect translator",
       "PUT /api/projects/:seq/close-rule translator",
     ]);
   });
 
-  it("120a AC-14, 120b AC-7 bảng route màn project, gỡ board, quy tắc đóng: manage read adminOnly; seen write có trần thân; removal read; DELETE scoped bodyOptional; inspect scoped có trần thân; PUT close-rule scoped", () => {
+  it("120a AC-14, 120b AC-7, 119 AC-12 bảng route màn project, gỡ board, quy tắc đóng, cờ hạn chế: manage read adminOnly; seen write có trần thân; removal read; DELETE scoped bodyOptional; inspect scoped có trần thân; PUT close-rule scoped; PUT restricted write có trần thân", () => {
     const { apiTable } = createAppWithApiTable(buildDeps("fake"));
     const rows = apiTable.filter((r) => r.path.startsWith("/api/projects/manage") || r.path.startsWith("/api/projects/:seq"));
     expect(rows.map((r) => [r.method, r.path, r.access, r.adminOnly ?? false, r.maxBodyBytes !== undefined, r.bodyOptional ?? false])).toEqual([
@@ -432,6 +435,7 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["DELETE", "/api/projects/:seq", "scoped", false, false, true],
       ["POST", "/api/projects/:seq/close-rule/inspect", "scoped", false, true, false],
       ["PUT", "/api/projects/:seq/close-rule", "scoped", false, false, false],
+      ["PUT", "/api/projects/:seq/restricted", "write", false, true, false],
     ]);
   });
 
@@ -446,6 +450,21 @@ describe("mọi route /api/* của app có metadata quyền", () => {
     expect([seen.status, await seen.json()]).toEqual([200, { seenUpTo: "2000-01-01T00:00:00.000Z" }]);
     const removed = await app.request("/api/projects/1", { method: "DELETE", headers, body: "{}" }, env);
     expect([removed.status, await removed.json()]).toEqual([409, { error: "config_project" }]);
+  });
+
+  it("119 AC-12 route cờ hạn chế không che route có sẵn: PUT /api/projects/manage/seen vẫn tới handler 120a; PUT /api/projects/1/restricted tới handler 119", async () => {
+    const deps = buildDeps("fake");
+    const { app } = createAppWithApiTable(deps);
+    const env = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+    const h = deps.harness!.identity.routes;
+    const session = (await (await h.request("/default", { method: "POST" })).json()) as { token: string };
+    const headers = { "content-type": "application/json", cookie: `${deps.identity.cookieName}=${session.token}` };
+    const seen = await app.request("/api/projects/manage/seen", { method: "PUT", headers, body: JSON.stringify({ upTo: "2000-01-01T00:00:00Z" }) }, env);
+    expect([seen.status, await seen.json()]).toEqual([200, { seenUpTo: "2000-01-01T00:00:00.000Z" }]);
+    const restricted = await app.request("/api/projects/1/restricted", { method: "PUT", headers, body: JSON.stringify({ restricted: true }) }, env);
+    expect([restricted.status, await restricted.json()]).toEqual([200, { seq: 1, restricted: true }]);
+    const manageSeen = await app.request("/api/projects/manage/restricted", { method: "PUT", headers, body: JSON.stringify({ restricted: true }) }, env);
+    expect([manageSeen.status, await manageSeen.json()]).toEqual([404, { error: "project_not_found" }]);
   });
 
   it("118 AC-12 GET /api/projects/member-owners là read không adminOnly; PUT là write có trần thân", () => {
