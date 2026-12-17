@@ -113,3 +113,10 @@ describe("formatCloseRuleLine / formatCloseRuleInspectLine (120b AC-12, D-7)", (
     expect(line).not.toMatch(/秘密|Status/);
   });
 });
+
+describe("119 AC-13: INSPECT/ADD SELF_GRANTABLE", () => {
+  it("chỉ seq, không title", () => {
+    expect(formatInspectLine({ kind: "self_grantable", seq: 2, title: "ボード秘密" }, 3)).toBe("[projects] INSPECT SELF_GRANTABLE project=2");
+    expect(formatAddLine({ kind: "self_grantable", seq: 2, title: "ボード秘密" }, 7)).toBe("[projects] ADD SELF_GRANTABLE project=2");
+  });
+});

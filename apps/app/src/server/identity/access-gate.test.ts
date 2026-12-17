@@ -655,6 +655,8 @@ describe("118 AC-12 HTTP: kiểm/thêm project mức scoped, danh sách owner ch
     const byAdmin = await add(url("fake", 3), cookies.A);
     expect([byAdmin.status, await byAdmin.json()]).toEqual([200, { seq: 2, reactivated: false }]);
     expect(grantsOf(ids.MT)).toEqual([{ tool: "translator", projects: ["org:fake/1"] }]);
+    // 119: `tracked_not_granted` chỉ còn ở board hạn chế (board admin thêm mặc định không hạn chế).
+    new SqliteTrackingRepository(deps.storage).setProjectRestricted("org:fake/3", true);
     for (const res of [await inspect(url("fake", 3), cookies.MT), await add(url("fake", 3), cookies.MT)]) {
       expect([res.status, await res.text()]).toEqual([409, JSON.stringify({ error: "tracked_not_granted" })]);
     }
@@ -676,6 +678,37 @@ describe("118 AC-12 HTTP: kiểm/thêm project mức scoped, danh sách owner ch
       expect([res.status, await res.json()]).toEqual([415, { error: "unsupported_media_type" }]);
     }
     expect(tracked()).toEqual(["org:fake/1"]);
+  });
+});
+
+describe("119 AC-12 HTTP: inspect/add trả self_grantable", () => {
+  const send = (p: string, c: string, body: unknown) => app.request(p, { method: "POST", headers: { ...JSON_HEADERS, cookie: c }, body: JSON.stringify(body) }, LOOPBACK);
+  const url = (owner: string, n: number) => `https://ghes.example/orgs/${owner}/projects/${n}`;
+  const tracking = () => new SqliteTrackingRepository(deps.storage);
+
+  beforeEach(async () => {
+    const owners = await app.request("/api/projects/member-owners", { method: "PUT", headers: { ...JSON_HEADERS, cookie: cookies.A }, body: JSON.stringify({ owners: ["fake"] }) }, LOOPBACK);
+    expect(owners.status).toBe(200);
+    tracking().insertProject({ id: "org:fake/2", owner: "fake", ownerType: "org", number: 2, statusField: "Status", closedStatuses: [], source: "app", addedBy: { userId: 1, at: "2026-12-01T00:00:00.000Z" } });
+    tracking().setProjectTitle("org:fake/2", "Bảng thứ hai");
+    setAccess.set(ids.MT, [{ tool: "translator", projects: [] }]);
+  });
+
+  it("board đang theo dõi ngoài phạm vi, không hạn chế → 409 { error, title } đúng thân (không seq, không source); title chưa biết → null; không ghi", async () => {
+    for (const p of ["/api/projects/inspect", "/api/projects"]) {
+      const res = await send(p, cookies.MT, { url: url("fake", 2), statusField: null, closedStatuses: [] });
+      expect([p, res.status, await res.text()]).toEqual([p, 409, JSON.stringify({ error: "self_grantable", title: "Bảng thứ hai" })]);
+    }
+    tracking().insertProject({ id: "org:fake/3", owner: "fake", ownerType: "org", number: 3, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    const untitled = await send("/api/projects/inspect", cookies.MT, { url: url("fake", 3) });
+    expect([untitled.status, await untitled.json()]).toEqual([409, { error: "self_grantable", title: null }]);
+    expect(new SqliteUserAccessRepository(deps.storage).grantsOf(ids.MT)).toEqual([{ tool: "translator", projects: [] }]);
+    expect(tracking().listSelfGrants(["org:fake/2", "org:fake/3"]).size).toBe(0);
+  });
+
+  it("admin không bao giờ nhận self_grantable", async () => {
+    const res = await send("/api/projects/inspect", cookies.A, { url: url("fake", 2) });
+    expect([res.status, await res.json()]).toEqual([409, { error: "already_tracked", seq: 2, source: "app" }]);
   });
 });
 

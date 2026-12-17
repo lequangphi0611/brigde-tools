@@ -17,6 +17,8 @@ export function formatInspectLine(result: InspectProjectResult, ms: number): str
       return "[projects] INSPECT OWNER_NOT_ALLOWED";
     case "tracked_not_granted":
       return `[projects] INSPECT NOT_GRANTED project=${result.seq}`;
+    case "self_grantable":
+      return `[projects] INSPECT SELF_GRANTABLE project=${result.seq}`;
     case "github_failed":
       return `[projects] INSPECT FAIL reason=${result.reason}`;
   }
@@ -33,6 +35,8 @@ export function formatAddLine(result: AddProjectResult, by: number): string {
       return "[projects] ADD OWNER_NOT_ALLOWED";
     case "tracked_not_granted":
       return `[projects] ADD NOT_GRANTED project=${result.seq}`;
+    case "self_grantable":
+      return `[projects] ADD SELF_GRANTABLE project=${result.seq}`;
     case "invalid":
       return `[projects] ADD INVALID reason=${result.reason}`;
   }

@@ -97,7 +97,8 @@ describe("AddProject theo người thêm (118 AC-10)", () => {
     db = openAppStorage({ path: ":memory:" });
     repo = new SqliteTrackingRepository(db);
     repo.insertProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [], source: "config", addedBy: null });
-    repo.insertProject({ id: "org:fake/5", owner: "fake", ownerType: "org", number: 5, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    // 119: fake/5 hạn chế (giữ ý 118: board đang theo dõi ngoài phạm vi mà không tự cấp được → tracked_not_granted).
+    repo.insertProject({ id: "org:fake/5", owner: "fake", ownerType: "org", number: 5, statusField: "Status", closedStatuses: [], source: "app", addedBy: null, restricted: true });
     repo.insertProject({ id: "org:old/4", owner: "old", ownerType: "org", number: 4, statusField: "Status", closedStatuses: [], source: "config", addedBy: { userId: 3, at: "2026-11-01T00:00:00.000Z" } });
     repo.removeProject("org:old/4", "2026-11-02T00:00:00.000Z");
     bus = new RecordingEventBus();
@@ -145,5 +146,52 @@ describe("AddProject theo người thêm (118 AC-10)", () => {
     expect(() => add.run(input("old", 4), member(7))).toThrow();
     expect(repo.getProject("org:old/4")).toMatchObject({ addedBy: { userId: 3 } });
     expect(repo.getProject("org:old/4")?.removedAt).not.toBeNull();
+  });
+});
+
+describe("AddProject: nhánh tự cấp và cờ hạn chế (119 AC-8, D-1, D-3)", () => {
+  const AT = "2026-12-16T05:00:00.000Z";
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  let bus: RecordingEventBus;
+  let add: AddProject;
+  const input = (owner: string, n: number) => ({ url: url(owner, n), statusField: null, closedStatuses: [] });
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.insertProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [], source: "config", addedBy: null, restricted: true });
+    repo.insertProject({ id: "org:fake/5", owner: "fake", ownerType: "org", number: 5, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    repo.setProjectTitle("org:fake/5", "Bảng năm");
+    bus = new RecordingEventBus();
+    const clock = new ControllableClock();
+    clock.set(AT);
+    add = new AddProject({ repository: repo, unitOfWork: new SqliteUnitOfWork(db), ghHost: HOST, owners: { list: () => ["fake"], replace: () => undefined }, publisher: bus, clock });
+  });
+
+  it("board đang theo dõi ngoài phạm vi, không hạn chế → self_grantable { seq, title }: không ghi hàng, không quyền, không event", () => {
+    const before = JSON.stringify(repo.listAllProjects());
+    expect(add.run(input("fake", 5), member(7))).toEqual({ kind: "self_grantable", seq: 2, title: "Bảng năm" });
+    expect(add.run(input("fake", 1), member(7))).toEqual({ kind: "tracked_not_granted", seq: 1 });
+    expect(JSON.stringify(repo.listAllProjects())).toBe(before);
+    expect(repo.listSelfGrants(["org:fake/5"]).size).toBe(0);
+    expect(bus.published).toEqual([]);
+  });
+
+  it("hàng mới: admin (all) → không hạn chế; member (only) → hạn chế", () => {
+    expect(add.run(input("fake", 2), ADMIN)).toMatchObject({ kind: "added" });
+    expect(repo.getProject("org:fake/2")?.restricted).toBe(false);
+    expect(add.run(input("fake", 3), member(7))).toMatchObject({ kind: "added" });
+    expect(repo.getProject("org:fake/3")?.restricted).toBe(true);
+  });
+
+  it("theo dõi lại hàng đã bỏ: restricted true bởi admin → false; restricted false bởi member → true", () => {
+    repo.insertProject({ id: "org:fake/7", owner: "fake", ownerType: "org", number: 7, statusField: "Status", closedStatuses: [], source: "app", addedBy: null, restricted: true });
+    repo.insertProject({ id: "org:fake/8", owner: "fake", ownerType: "org", number: 8, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    repo.removeProject("org:fake/7", AT);
+    repo.removeProject("org:fake/8", AT);
+    expect(add.run(input("fake", 7), ADMIN)).toMatchObject({ kind: "added", reactivated: true });
+    expect(repo.getProject("org:fake/7")?.restricted).toBe(false);
+    expect(add.run(input("fake", 8), member(7))).toMatchObject({ kind: "added", reactivated: true });
+    expect(repo.getProject("org:fake/8")?.restricted).toBe(true);
   });
 });

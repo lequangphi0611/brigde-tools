@@ -104,7 +104,8 @@ describe("InspectProject theo phạm vi (118 AC-9)", () => {
     const db = openAppStorage({ path: ":memory:" });
     repo = new SqliteTrackingRepository(db);
     repo.insertProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [], source: "config", addedBy: null });
-    repo.insertProject({ id: "org:fake/5", owner: "fake", ownerType: "org", number: 5, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    // 119: fake/5 hạn chế (giữ ý 118: board đang theo dõi ngoài phạm vi mà không tự cấp được → tracked_not_granted).
+    repo.insertProject({ id: "org:fake/5", owner: "fake", ownerType: "org", number: 5, statusField: "Status", closedStatuses: [], source: "app", addedBy: null, restricted: true });
     repo.insertProject({ id: "org:old/4", owner: "old", ownerType: "org", number: 4, statusField: "Status", closedStatuses: [], source: "config", addedBy: null });
     repo.removeProject("org:old/4", "2026-11-01T00:00:00.000Z");
     github = new FakeGitHub();
@@ -129,7 +130,7 @@ describe("InspectProject theo phạm vi (118 AC-9)", () => {
   });
 
   it("owner không được phép đứng trước tracked_not_granted (board của owner khác đang theo dõi)", async () => {
-    repo.insertProject({ id: "org:other/3", owner: "other", ownerType: "org", number: 3, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    repo.insertProject({ id: "org:other/3", owner: "other", ownerType: "org", number: 3, statusField: "Status", closedStatuses: [], source: "app", addedBy: null, restricted: true });
     expect(await inspect.run(url("orgs", "other", 3), only())).toEqual({ kind: "owner_not_allowed" });
     expect(describeCalls).toBe(0);
   });
@@ -152,5 +153,51 @@ describe("InspectProject theo phạm vi (118 AC-9)", () => {
       await inspect.run(u, scope);
     }
     expect(JSON.stringify(repo.listAllProjects())).toBe(before);
+  });
+});
+
+describe("InspectProject nhánh tự cấp (119 AC-8, D-3)", () => {
+  let repo: SqliteTrackingRepository;
+  let describeCalls: number;
+  let owners: ReturnType<typeof ownersOf>;
+  let inspect: InspectProject;
+  beforeEach(() => {
+    const db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    // fake/1: board config, fixture đặt hạn chế (mặc định của config là không hạn chế); fake/5: board app không hạn chế.
+    repo.insertProject({ id: "org:fake/1", owner: "fake", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [], source: "config", addedBy: null, restricted: true });
+    repo.insertProject({ id: "org:fake/5", owner: "fake", ownerType: "org", number: 5, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    repo.insertProject({ id: "org:other/3", owner: "other", ownerType: "org", number: 3, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    repo.setProjectTitle("org:fake/5", "Bảng năm");
+    const github = new FakeGitHub();
+    describeCalls = 0;
+    github.describeProject = async () => {
+      describeCalls++;
+      throw new Error("không được gọi GitHub");
+    };
+    owners = ownersOf(["fake"]);
+    inspect = new InspectProject({ repository: repo, github, ghHost: HOST, owners });
+  });
+
+  it("board đang theo dõi ngoài phạm vi, không hạn chế → self_grantable { seq, title }; hạn chế → tracked_not_granted; không gọi GitHub, không ghi DB", async () => {
+    const before = JSON.stringify(repo.listAllProjects());
+    expect(await inspect.run(url("orgs", "fake", 5), only("org:fake/1"))).toEqual({ kind: "self_grantable", seq: 2, title: "Bảng năm" });
+    expect(await inspect.run(url("orgs", "fake", 1), only())).toEqual({ kind: "tracked_not_granted", seq: 1 });
+    expect(describeCalls).toBe(0);
+    expect(JSON.stringify(repo.listAllProjects())).toBe(before);
+  });
+
+  it("title chưa biết → null; trong phạm vi đứng trước (kể cả hạn chế); owner không được phép đứng trước (kể cả không hạn chế)", async () => {
+    repo.insertProject({ id: "org:fake/6", owner: "fake", ownerType: "org", number: 6, statusField: "Status", closedStatuses: [], source: "app", addedBy: null });
+    expect(await inspect.run(url("orgs", "fake", 6), only())).toEqual({ kind: "self_grantable", seq: 4, title: null });
+    expect(await inspect.run(url("orgs", "fake", 1), only("org:fake/1"))).toEqual({ kind: "already_tracked", seq: 1, source: "config" });
+    expect(await inspect.run(url("orgs", "other", 3), only())).toEqual({ kind: "owner_not_allowed" });
+    expect(describeCalls).toBe(0);
+  });
+
+  it("phạm vi all không bao giờ nhận self_grantable", async () => {
+    expect(await inspect.run(url("orgs", "fake", 5), ALL)).toEqual({ kind: "already_tracked", seq: 2, source: "app" });
+    expect(await inspect.run(url("orgs", "fake", 1), ALL)).toEqual({ kind: "already_tracked", seq: 1, source: "config" });
+    expect(owners.reads).toBe(0);
   });
 });

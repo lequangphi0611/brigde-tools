@@ -402,6 +402,7 @@ export function registerTranslatorApi(
   // Wizard thêm project (013b, ADR-0023). `inspect` là POST dù không ghi DB: nó chạy lệnh ngoài theo yêu cầu (như `status/checks`).
   // (118, D-5, ADR-0055) Mức `scoped`: member có translator kiểm/thêm board của owner admin cho phép; phạm vi quyết định kiểm owner và
   // chỉ trả `seq`/`source` của board trong phạm vi. `owner_not_allowed`, `tracked_not_granted` → 409 chỉ có `error` (admin không gặp).
+  // (119, D-8) Board đang theo dõi ngoài phạm vi, không hạn chế → 409 `self_grantable` + `title` (không `seq`/`source`; admin không gặp).
   scopedRoute("POST", "/api/projects/inspect", async (c, scope) => {
     const body = inspectProjectBody.safeParse(await c.req.json().catch(() => undefined));
     if (!body.success) return c.json({ error: "invalid_input" }, 400);
@@ -414,6 +415,8 @@ export function registerTranslatorApi(
       case "owner_not_allowed":
       case "tracked_not_granted":
         return c.json({ error: result.kind }, 409);
+      case "self_grantable":
+        return c.json({ error: "self_grantable", title: result.title }, 409);
       case "github_failed":
         return result.reason === "project_not_found" ? c.json({ error: "project_not_found" }, 404) : c.json({ error: "github_failed", reason: result.reason }, 502);
       case "ok": {
@@ -441,6 +444,8 @@ export function registerTranslatorApi(
       case "owner_not_allowed":
       case "tracked_not_granted":
         return c.json({ error: result.kind }, 409);
+      case "self_grantable":
+        return c.json({ error: "self_grantable", title: result.title }, 409);
       case "added":
         return c.json({ seq: result.seq, reactivated: result.reactivated });
     }
