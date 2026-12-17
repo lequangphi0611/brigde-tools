@@ -1,6 +1,6 @@
 # 053 — Spike GHES cho sub-issue: Sub-issues gốc, tasklist trong body, chi phí quét
 
-- Trạng thái: in-progress (chờ user chạy trên Windows)
+- Trạng thái: done
 - Tool: translator (lệnh CLI `github-check`, `apps/app/src/tools/translator/cli/github-check/`)
 - Context: Tracking (adapter `GhCliGateway` + `fake-gh.mjs`; **không** đổi port `GitHubGateway`, `FakeGitHub`, contract test, poller)
 - Cần UI: không
@@ -277,3 +277,4 @@ Không có.
 | 1 Phân tích | 2026-12-16 | Analyst viết spec (campaign member-self-serve, user 15:53Z chọn "Mình chạy thử trước"). 14 AC (unit + process), Cần UI không, không e2e. 4 câu hỏi mở có mặc định. Không sửa domain/ADR |
 | GATE 1 | 2026-12-16 | GATE 1: orchestrator tự duyệt (uỷ quyền), spike không đổi hành vi sản phẩm. Duyệt mặc định cả 4 câu hỏi mở. Trạng thái approved |
 | 4–5 Implement + verify | 2026-12-16 | 816979b (spec), 7288d13 (fake gh `SubIssueSchema`/`SubIssueScan` + 3 chế độ, `GhCliGateway.introspectSubIssueSchema`/`scanProjectWithRelations` ngoài port, `sub-issues.ts` hàm thuần, hai cờ của `github-check`, unit + process test), commit docs (`docs/spikes/sub-issues.md`, `docs/spikes/diagnose.md`, hướng dẫn tool translator, roadmap dòng 053). `pnpm typecheck && pnpm test && pnpm e2e:lock:check` xanh (7073 test), không e2e. Lệch nhỏ so với kế hoạch: gộp bước 1–3 vào một commit code. Spike **chưa xong**: chờ user chạy trên Windows, ghi kết quả vào `docs/spikes/sub-issues.md` mục "Lần 1" |
+| 7 Đóng | 2026-12-17 | User chạy bước 1 trên board công ty (02:38Z), kết quả ở `docs/spikes/sub-issues.md` "Lần 1". Kết luận: nguồn Sub-issues gốc, chỗ đọc Quét (`ratio=1.24`), phân trang con (`maxChildren=55`, `truncated=1`), nhiều tầng (`nested=26`), có con ngoài board (7); tasklist chỉ là nhắc `#số` (`tasklistBlocks=0`), không dùng. Bước 2 (probe) chưa chạy, không cần vì `ratio` ≤ 2. |

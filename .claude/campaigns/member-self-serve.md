@@ -19,8 +19,8 @@
 | 9 | 120a màn project + gỡ board | /feature | ✅ | 73307dc |
 | 10 | 119 tự cấp (danh sách owner cho phép) + board hạn chế | /feature | đang làm (user 23:13Z "1 Mở sẵn") | |
 | 11 | 120b sửa quy tắc đóng | /feature | ✅ | 5427564 |
-| 12 | 053 spike sub-issue | tay (user, Windows) | lệnh xong (4d8f625), chờ user chạy ở công ty | |
-| 13 | 054a quan hệ cha/con | /feature | chờ kết quả 053 (user 15:43Z giữ sub/parent issue; 15:53Z chọn "Mình chạy thử trước") | |
+| 12 | 053 spike sub-issue | tay (user, Windows) | ✅ (user gửi kết quả 02:38Z 12-17) | (commit đóng 053) |
+| 13 | 054a quan hệ cha/con | /feature | chờ (sau 119); nguồn Sub-issues gốc, đọc ở Quét | |
 | 14 | 054b panel cha ↔ con | /feature | chờ (user 15:43Z) | |
 
 ## Hẹn kế
@@ -50,6 +50,7 @@
 - 120b GATE 2: nhận thiết kế designer (câu 2–9 theo mặc định). Câu 1: user "2 Cho sửa" (23:13Z) re-lock 118:60 (câu member mới ở bước Xác nhận); câu admin giữ chữ `config.json` (118:603) nên không re-lock.
 - 120b: tự re-lock e2e của chính 120b (`inspect()` gửi thân `{}`), vì router chặn `POST` không thân (ADR-0044, chống CSRF); không nới router.
 - 119 câu 1: user "1 Mở sẵn" (23:13Z): board config, board có sẵn và board admin thêm không hạn chế; board member thêm hạn chế. Hệ quả: nếu đã chạy bản có 118 ở máy thật và member đã thêm board trước khi cài 119, các board đó thành tự cấp được (admin bật lại công tắc Hạn chế ở /admin/projects). Re-lock 118: chèn 3 dòng trước :372 (admin bật hạn chế board 1), user cho sửa 23:13Z.
+- 053 đóng: tự chốt nguồn Sub-issues gốc, đọc ở Quét (`ratio=1.24`); bỏ tasklist vì 18 ref chỉ là nhắc `#số` trong body (`tasklistBlocks=0`); không đợi bước 2 (probe) vì Quét đúng với mọi kết quả probe khi `ratio` ≤ 2.
 - 120b đóng: người thêm board chỉ sửa quy tắc đóng khi không ai khác (ngoài admin) xem (cách đọc chặt QĐ 4, nới thì user quyết); quy tắc mới áp từ lần quét kế tiếp; issue mở ra theo quy tắc mới không được báo hay tự dịch; nit để lại: chưa test inspect thiếu JSON → 415 và việc đọc người xem trong transaction.
 - 120a đóng: gỡ board không hoàn tác (mất bản dịch, job, toast, quyền của issue chỉ thuộc board); thêm lại board = board chưa quét, không dịch lại issue cũ; một transaction lớn khi gỡ board nhiều issue (đo ở bảng kiểm Windows); nit để lại: kết nối đẩy của member vừa mất board chỉ kiểm lại ở nhịp giữ kết nối.
 - 118 đóng: member dùng `gh` của máy admin ở bước Kiểm tra (không trần); board member thêm chỉ người thêm + admin xem; nit để lại: hai route danh sách owner không đặt trần cỡ body.
@@ -57,6 +58,6 @@
 - 116 đóng: tự chốt luật khi cài (ADR-0054): job lỗi key gộp vào job chờ thì bỏ người yêu cầu; đổi/bỏ người yêu cầu thì xoá nguồn key; Tình trạng không tính lỗi key riêng của member. Hạn chế: khối "Lần gọi model cuối" không tách key app/key riêng; log FAIL lỗi key in `attempt=1` dù DB giữ 0. Cần kiểm tay: LiteLLM ghi chi tiêu đúng virtual key (spec 116 bảng kiểm).
 
 ## Việc user phải làm tay
-- 053: chạy `github-check --sub-issues` và `--sub-issue-probe` trên Windows (`docs/spikes/sub-issues.md`), gửi lại các dòng SUBISSUES/SUBPROBE (chặn 054a). 118s đã bỏ.
+- 053: xong (bước 1). Bước 2 `--sub-issue-probe` không cần nữa. 118s đã bỏ.
 - Bảng kiểm Windows của từng story (nếu có).
 - 121: sau deploy kiểm mục "Cần kiểm chứng" của spec (LiteLLM trả `usage`? model nhận 32768? CLI có `usage.output_tokens`? 900 s đủ?) qua dòng `outTokens=`.

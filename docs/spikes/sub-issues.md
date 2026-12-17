@@ -48,7 +48,7 @@ Chỗ đọc:
 
 Thêm cho 054a: `truncated` > 0 hoặc `maxChildren` > 50 → tăng `first:` hoặc phân trang; `childOffBoard`/`refOffBoard` > 0 → thẻ con ngoài board của 054b có việc làm; `childOtherRepo`/`refOtherRepo` > 0 → read model lưu repo của con; `childNoAccess` > 0 → quyết định cách hiện con không đọc được; `nested` > 0 → panel đi nhiều tầng; `summaryMismatch` > 0 hoặc `pages` ≠ `pagesRel` → bất thường, báo lại.
 
-## Lần 1 (chờ user)
+## Lần 1 (user chạy 2026-12-17, máy công ty)
 
 Máy công ty (Windows, PowerShell, ở thư mục repo).
 
@@ -123,4 +123,24 @@ Lưu ý:
 - Có `FAIL` (vd `github-check SUBISSUES NATIVE FAIL github:process_failed`): chạy lại cùng lệnh thêm `--raw` để **tự đọc** stderr gốc của `gh` (có thể có hostname/owner); chỉ gửi lại mã, không dán stderr.
 - `github-check FAIL project_url:wrong_host` = host trong URL khác `GH_HOST`; `project_url:not_project_url` = không phải URL project (vd URL issue hay repo); `probe_needs_user_project` = bước 2 nhận URL `/orgs/…`.
 
-Kết quả: (chưa có)
+Kết quả (bước 1, board công ty; user gửi 2026-12-17 02:38Z, gõ lại nguyên văn):
+
+```
+github-check SUBISSUES SCHEMA subIssues=yes parent=yes subIssuesSummary=yes trackedIssues=no trackedInIssues=no addSubIssue=yes
+github-check SUBISSUES NATIVE OK issues=216 parents=34 children=207 listed=202 childOnBoard=195 childOffBoard=7 childNoAccess=0 childOtherRepo=0 withParent=200 parentOffBoard=0 nested=26 maxChildren=55 truncated=1 summaryMismatch=0 errPages=0
+github-check SUBISSUES TRACKED ERR:field_missing
+github-check SUBISSUES TASKLIST OK issues=216 parents=17 refs=18 refOnBoard=17 refOffBoard=1 refOtherRepo=0 viaHash=18 viaRepoHash=0 viaUrl=0 checked=0 maxRefs=2 tasklistBlocks=0 alsoNative=0 bodyMs=3722 pages=3
+github-check SUBISSUES COST OK rel=native runs=3 scanMs=2191 scanMsRel=2727 ratio=1.24 pages=3 pagesRel=3
+```
+
+Bước 2 (`--sub-issue-probe`): user chưa chạy. Không cần cho quyết định dưới đây, vì `ratio` ≤ 2 nên chỗ đọc **Quét** đúng với mọi kết quả của bước 2 (bảng "Chỗ đọc" dòng 1 và 2).
+
+### Kết luận cho 054a (orchestrator, 2026-12-17)
+
+- **Nguồn: Sub-issues gốc.** GHES có `subIssues`/`parent`/`subIssuesSummary`; board dùng thật (34 cha, 207 con, 200 issue có cha). Tracked issues không có (`ERR:field_missing`).
+- **Tasklist không dùng làm quan hệ.** `TASKLIST parents=17` nhưng `tasklistBlocks=0`, `checked=0` và cả 18 ref là `#số` trong body (`viaHash=18`), `alsoNative=0`: đây là nhắc tên issue trong body chứ không phải danh sách việc con. Theo bảng "Nguồn" ("cả hai > 0, ưu tiên gốc", epic mục 12 câu 8), 054a chỉ đọc gốc; nếu muốn hiện các nhắc `#số` thì là story khác.
+- **Chỗ đọc: Quét** (đọc quan hệ trong lần quét board của poller). `ratio=1.24` (2,2 s → 2,7 s cho 3 trang), dưới ngưỡng 2 của ADR-0022; số trang không đổi (`pages=pagesRel=3`).
+- **Phân trang con:** `maxChildren=55`, `truncated=1` → một cha có hơn 50 con; 054a phải phân trang `subIssues` (hoặc đọc thêm ở pha chi tiết cho cha bị cắt), không chỉ `first: 50`.
+- **Nhiều tầng:** `nested=26` → panel 054b đi nhiều tầng (con có con).
+- **Con ngoài board:** `childOffBoard=7` → thẻ con ngoài board của 054b có việc làm. `childNoAccess=0`, `childOtherRepo=0`, `parentOffBoard=0`: chưa gặp con không đọc được, con khác repo hay cha ngoài board trên board này (vẫn phải xử lý, nhưng không cần tối ưu).
+- **Bất thường:** không (`summaryMismatch=0`, `errPages=0`).
