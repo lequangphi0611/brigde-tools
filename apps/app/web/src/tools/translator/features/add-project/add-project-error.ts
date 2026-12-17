@@ -106,7 +106,7 @@ export function inspectErrorCopy(error: WizardError, ctx: ErrorContext, role: Co
   }
 }
 
-/** Lỗi ở bước Xác nhận (`wizard-add-error`). `role` chỉ đổi câu lỗi không rõ (118 UI-6); hai mã mới một bộ copy cho mọi vai trò. */
+/** Lỗi ở bước Xác nhận (`wizard-add-error`). `role` chỉ đổi câu lỗi không rõ (118 UI-6); các mã của 118, 119 một bộ copy cho mọi vai trò. */
 export function addErrorCopy(error: WizardError, role: CopyRole): ErrorCopy {
   const title = "Không thêm được project.";
   switch (error.code) {
@@ -128,6 +128,13 @@ export function addErrorCopy(error: WizardError, role: CopyRole): ErrorCopy {
       return {
         title,
         hint: "Board vừa được người khác thêm vào app và bạn chưa được cấp quyền xem. Nhờ admin cấp quyền xem board này cho bạn.",
+        backlogSeq: null,
+      };
+    case "self_grantable":
+      // (119 UI-2) Đua: board vừa được người khác thêm, không hạn chế; nút tự cấp nằm ở `actions` của hộp (ConfirmStep).
+      return {
+        title,
+        hint: "Board vừa được người khác thêm vào app nên không cần thêm nữa. Bạn tự mở được quyền xem board này mà không cần nhờ admin.",
         backlogSeq: null,
       };
     default:

@@ -6,7 +6,8 @@ import { Fact, Facts, RichText } from "../status/index.ts";
 import type { CopyRole } from "../../shared/github-hint.ts";
 import type { MemberOwnersState } from "../../shared/use-member-owners.ts";
 import { inspectErrorCopy, type ErrorContext } from "./add-project-error.ts";
-import type { InspectOkDto, InspectResult } from "./api.ts";
+import type { InspectOkDto, InspectResult, SelfGrantResult } from "./api.ts";
+import { selfGrantBlockState, selfGrantCopy, selfGrantErrorCopy, selfGrantName, selfGrantStatusLine } from "./self-grant.ts";
 import { StepHeading } from "./StepHeading.tsx";
 import { EMPTY_REPOS, inaccessibleLine, memberOwnersLine, moreReposLine, ownerTypeLabel, projectRef, projectTitle, repoLines, reposLabel } from "./wizard-labels.ts";
 import styles from "./ProjectStep.module.css";
@@ -24,6 +25,61 @@ interface ProjectStepProps {
   readonly errorContext: ErrorContext;
   readonly onUrlChange: (text: string) => void;
   readonly onInspect: () => void;
+  /** (119 UI-1) Trạng thái "Xem board này" khi kết quả kiểm là `self_grantable`. */
+  readonly selfGrant: SelfGrantProps;
+}
+
+/** (119) Tự cấp: đang gửi, lỗi của lần bấm gần nhất (null = chưa lỗi), bấm nút. */
+export interface SelfGrantProps {
+  readonly pending: boolean;
+  readonly error: Extract<SelfGrantResult, { kind: "error" }> | null;
+  readonly onSubmit: () => void;
+}
+
+/** Nút "Xem board này" (dùng ở bước Project và trong `wizard-add-error` của bước Xác nhận). */
+export function SelfGrantButton({ pending, onSubmit }: Pick<SelfGrantProps, "pending" | "onSubmit">) {
+  return (
+    <Button variant="primary" data-testid="wizard-self-grant-submit" disabled={pending} aria-busy={pending ? "true" : undefined} onClick={onSubmit}>
+      {pending ? selfGrantCopy.pending : selfGrantCopy.button}
+    </Button>
+  );
+}
+
+/** Dòng lỗi `wizard-self-grant-error` (UI-3): `already_tracked` kèm link Backlog. */
+export function SelfGrantError({ error, step }: { readonly error: NonNullable<SelfGrantProps["error"]>; readonly step: "project" | "confirm" }) {
+  const copy = selfGrantErrorCopy(error.code, step);
+  return (
+    <p className={`${styles.selfGrantError} t-meta`} role="alert" data-testid="wizard-self-grant-error" data-error-code={error.code}>
+      {copy.text}
+      {copy.backlogLink && error.seq !== undefined ? (
+        <>
+          {" "}
+          <Link to="/backlog" search={{ project: error.seq }} data-testid="wizard-self-grant-link">{selfGrantCopy.backlogLink}</Link>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/** Khối `wizard-self-grant` (UI-1): `Notice` mặc định, tên board, hai câu, nút; lỗi khi bấm ngay sau thân. */
+function SelfGrantBlock({ name, selfGrant }: { readonly name: string | null; readonly selfGrant: SelfGrantProps }) {
+  const { pending, error, onSubmit } = selfGrant;
+  const errorCopy = error !== null ? selfGrantErrorCopy(error.code, "project") : null;
+  const showButton = pending || errorCopy === null || errorCopy.keepButton;
+  return (
+    <Notice
+      flush
+      id="wizard-self-grant"
+      testId="wizard-self-grant"
+      title={selfGrantCopy.title(name)}
+      data-state={selfGrantBlockState(pending, error?.code ?? null)}
+      {...(showButton ? { actions: <SelfGrantButton pending={pending} onSubmit={onSubmit} /> } : {})}
+    >
+      <p>{selfGrantCopy.body1}</p>
+      <p>{selfGrantCopy.body2}</p>
+      {error !== null && !pending ? <SelfGrantError error={error} step="project" /> : null}
+    </Notice>
+  );
 }
 
 function Summary({ data }: { readonly data: InspectOkDto }) {
@@ -54,10 +110,18 @@ function Summary({ data }: { readonly data: InspectOkDto }) {
 }
 
 /** Bước Project: dán URL, "Kiểm tra", tóm tắt hoặc hộp lỗi theo mã. Giữ nguyên nội dung ô khi lỗi. */
-export function ProjectStep({ titleRef, urlText, placeholder, pending, result, role, memberOwners, errorContext, onUrlChange, onInspect }: ProjectStepProps) {
-  const error = result?.kind === "error" ? result.error : null;
+export function ProjectStep({ titleRef, urlText, placeholder, pending, result, role, memberOwners, errorContext, onUrlChange, onInspect, selfGrant }: ProjectStepProps) {
+  const failed = result?.kind === "error" ? result.error : null;
+  // (119 UI-1) `self_grantable` không phải lỗi: khối tự cấp thay chỗ `wizard-project-error`.
+  const grantable = failed?.code === "self_grantable" ? failed : null;
+  const error = grantable === null ? failed : null;
   const copy = error !== null ? inspectErrorCopy(error, errorContext, role) : null;
   const owners = memberOwners !== null ? memberOwnersLine(memberOwners.owners, memberOwners.state) : null;
+  const describedBy =
+    error !== null
+      ? "wizard-project-error"
+      : ["wizard-project-hint", owners !== null ? "wizard-member-owners" : null, grantable !== null ? "wizard-self-grant" : null].filter((x) => x !== null).join(" ");
+  const granting = grantable !== null && selfGrant.pending;
   return (
     <div data-testid="wizard-step-project" className={styles.step}>
       <StepHeading titleRef={titleRef}>Dán URL project</StepHeading>
@@ -66,7 +130,7 @@ export function ProjectStep({ titleRef, urlText, placeholder, pending, result, r
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          if (!pending && urlText.trim() !== "") onInspect();
+          if (!pending && !granting && urlText.trim() !== "") onInspect();
         }}
       >
         <label htmlFor="wizard-project-url" className="t-label">URL project</label>
@@ -79,10 +143,11 @@ export function ProjectStep({ titleRef, urlText, placeholder, pending, result, r
             value={urlText}
             placeholder={placeholder}
             aria-invalid={error !== null ? "true" : undefined}
-            aria-describedby={error !== null ? "wizard-project-error" : owners !== null ? "wizard-project-hint wizard-member-owners" : "wizard-project-hint"}
+            aria-describedby={describedBy}
+            disabled={granting}
             onChange={(e) => onUrlChange(e.target.value)}
           />
-          <Button type="submit" data-testid="wizard-project-inspect" disabled={pending || urlText.trim() === ""} aria-busy={pending ? "true" : undefined}>
+          <Button type="submit" data-testid="wizard-project-inspect" disabled={pending || granting || urlText.trim() === ""} aria-busy={pending ? "true" : undefined}>
             {pending ? "Đang kiểm…" : "Kiểm tra"}
           </Button>
         </div>
@@ -95,7 +160,7 @@ export function ProjectStep({ titleRef, urlText, placeholder, pending, result, r
           </p>
         ) : null}
         <span role="status" className={`${styles.status} t-meta`}>
-          {pending ? "Đang đọc project trên GitHub…" : result?.kind === "ok" ? "Đã tìm thấy project." : ""}
+          {pending ? "Đang đọc project trên GitHub…" : result?.kind === "ok" ? "Đã tìm thấy project." : grantable !== null ? selfGrantStatusLine(granting) : ""}
         </span>
       </form>
       {error !== null && copy !== null ? (
@@ -115,6 +180,7 @@ export function ProjectStep({ titleRef, urlText, placeholder, pending, result, r
           ) : null}
         </Notice>
       ) : null}
+      {grantable !== null ? <SelfGrantBlock name={selfGrantName(grantable.title, urlText)} selfGrant={selfGrant} /> : null}
       {result?.kind === "ok" ? <Summary data={result.data} /> : null}
     </div>
   );

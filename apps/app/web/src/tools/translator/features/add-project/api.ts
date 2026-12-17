@@ -26,14 +26,20 @@ export type WizardErrorCode =
   | "github_failed"
   | "owner_not_allowed"
   | "tracked_not_granted"
+  | "self_grantable"
+  | "not_tracked"
   | "unknown";
 
-/** Lỗi đã chuẩn hoá: `seq`/`source` chỉ có ở `already_tracked`, `reason` chỉ có ở `github_failed`. */
+/**
+ * Lỗi đã chuẩn hoá: `seq`/`source` chỉ có ở `already_tracked`, `reason` chỉ có ở `github_failed`, `title` chỉ có ở `self_grantable`
+ * (119: board đang theo dõi, member tự cấp được; `null` khi server không có tên).
+ */
 export interface WizardError {
   readonly code: WizardErrorCode;
   readonly seq?: number;
   readonly source?: "config" | "app";
   readonly reason?: string;
+  readonly title?: string | null;
 }
 
 export type InspectResult = { readonly kind: "ok"; readonly data: InspectOkDto } | { readonly kind: "error"; readonly error: WizardError };
@@ -55,6 +61,8 @@ const KNOWN: ReadonlySet<string> = new Set<WizardErrorCode>([
   "github_failed",
   "owner_not_allowed",
   "tracked_not_granted",
+  "self_grantable",
+  "not_tracked",
 ]);
 
 /** Thân lỗi của server → `WizardError`; hình lạ → `unknown` (thuần, có test). */
@@ -65,7 +73,46 @@ export function parseWizardError(body: unknown): WizardError {
   const seq = typeof b["seq"] === "number" ? b["seq"] : undefined;
   const source = b["source"] === "config" || b["source"] === "app" ? b["source"] : undefined;
   const reason = typeof b["reason"] === "string" ? b["reason"] : undefined;
-  return { code, ...(seq !== undefined ? { seq } : {}), ...(source !== undefined ? { source } : {}), ...(reason !== undefined ? { reason } : {}) };
+  const title = code === "self_grantable" ? { title: typeof b["title"] === "string" ? b["title"] : null } : {};
+  return { code, ...(seq !== undefined ? { seq } : {}), ...(source !== undefined ? { source } : {}), ...(reason !== undefined ? { reason } : {}), ...title };
+}
+
+/** (119 UI-3) Mã lỗi của `POST /api/projects/self-grant` mà wizard phân biệt; còn lại (mạng, 5xx, 400, hình lạ) là `unknown`. */
+export type SelfGrantErrorCode = "tracked_not_granted" | "owner_not_allowed" | "not_tracked" | "already_tracked" | "unknown";
+
+export type SelfGrantResult =
+  | { readonly kind: "granted"; readonly seq: number }
+  | { readonly kind: "error"; readonly code: SelfGrantErrorCode; readonly seq?: number };
+
+/** Mã trạng thái + thân của `POST /api/projects/self-grant` → kết quả (thuần, có test). `status` null = lỗi mạng. */
+export function parseSelfGrantResult(status: number | null, json: unknown): SelfGrantResult {
+  const b = typeof json === "object" && json !== null ? (json as Record<string, unknown>) : {};
+  if (status === 200) return typeof b["seq"] === "number" ? { kind: "granted", seq: b["seq"] } : { kind: "error", code: "unknown" };
+  if (status !== 409) return { kind: "error", code: "unknown" };
+  switch (b["error"]) {
+    case "tracked_not_granted":
+    case "owner_not_allowed":
+    case "not_tracked":
+      return { kind: "error", code: b["error"] };
+    case "already_tracked":
+      return typeof b["seq"] === "number" ? { kind: "error", code: "already_tracked", seq: b["seq"] } : { kind: "error", code: "unknown" };
+    default:
+      return { kind: "error", code: "unknown" };
+  }
+}
+
+/** (119 D-8) `POST /api/projects/self-grant { url }` (route `scoped`). Không ném. */
+export async function postSelfGrant(url: string): Promise<SelfGrantResult> {
+  try {
+    const res = await fetch("/api/projects/self-grant", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    return parseSelfGrantResult(res.status, await res.json().catch(() => undefined));
+  } catch {
+    return parseSelfGrantResult(null, undefined);
+  }
 }
 
 async function postJson(url: string, body: unknown): Promise<{ readonly ok: boolean; readonly json: unknown } | null> {

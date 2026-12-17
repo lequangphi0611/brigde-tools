@@ -6,6 +6,8 @@ import type { CopyRole } from "../../shared/github-hint.ts";
 import { addErrorCopy } from "./add-project-error.ts";
 import type { InspectOkDto, WizardError } from "./api.ts";
 import { rulesSummary, type RulesForm } from "./rules-form.ts";
+import { SelfGrantButton, SelfGrantError, type SelfGrantProps } from "./ProjectStep.tsx";
+import { selfGrantErrorCopy } from "./self-grant.ts";
 import { StepHeading } from "./StepHeading.tsx";
 import { projectRef, projectTitle } from "./wizard-labels.ts";
 import styles from "./ConfirmStep.module.css";
@@ -17,12 +19,17 @@ interface ConfirmStepProps {
   readonly error: WizardError | null;
   /** (118 UI-4, UI-6) Member: câu "chỉ bạn và admin xem được", câu meta "nhờ admin" thay `config.json`, câu lỗi không rõ "báo admin". */
   readonly role: CopyRole;
+  /** (119 UI-2) Tự cấp khi đua (`wizard-add-error` mã `self_grantable`). */
+  readonly selfGrant: SelfGrantProps;
 }
 
 /** Bước Xác nhận: tóm tắt, lưu ý "lần quét đầu chỉ lấy mốc", lỗi khi thêm (nút ở footer của wizard). */
-export function ConfirmStep({ titleRef, project, rules, error, role }: ConfirmStepProps) {
+export function ConfirmStep({ titleRef, project, rules, error, role, selfGrant }: ConfirmStepProps) {
   const summary = rulesSummary(rules);
   const copy = error !== null ? addErrorCopy(error, role) : null;
+  // (119 UI-2) Nút tự cấp trong hộp lỗi đua; lỗi kết thúc (mọi mã trừ `unknown`) bỏ nút.
+  const grantError = selfGrant.pending ? null : selfGrant.error;
+  const showGrantButton = error?.code === "self_grantable" && (grantError === null || selfGrantErrorCopy(grantError.code, "confirm").keepButton);
   return (
     <div data-testid="wizard-step-confirm" className={styles.step}>
       <StepHeading titleRef={titleRef}>Xác nhận và thêm</StepHeading>
@@ -46,11 +53,20 @@ export function ConfirmStep({ titleRef, project, rules, error, role }: ConfirmSt
         )}
       </p>
       {error !== null && copy !== null ? (
-        <Notice flush variant="error" role="alert" testId="wizard-add-error" title={copy.title} data-error-code={error.code}>
+        <Notice
+          flush
+          variant="error"
+          role="alert"
+          testId="wizard-add-error"
+          title={copy.title}
+          data-error-code={error.code}
+          {...(showGrantButton ? { actions: <SelfGrantButton pending={selfGrant.pending} onSubmit={selfGrant.onSubmit} /> } : {})}
+        >
           <p>{copy.hint}</p>
           {copy.backlogSeq !== null ? <Link to="/backlog" search={{ project: copy.backlogSeq }}>Mở Backlog của project này</Link> : null}
         </Notice>
       ) : null}
+      {grantError !== null ? <SelfGrantError error={grantError} step="confirm" /> : null}
     </div>
   );
 }

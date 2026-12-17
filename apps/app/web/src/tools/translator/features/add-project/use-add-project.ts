@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { backlogQueryKeyBase } from "../backlog/index.ts";
 import { statusQueryKey, statusSummaryQueryKey } from "../status/index.ts";
 import { onboardingQueryKey } from "../../shared/onboarding-key.ts";
 import { viewingProjectQueryKey } from "../../shared/viewing-project.ts";
-import { postAddProject, postInspect, type AddProjectInput, type InspectOkDto, type InspectResult } from "./api.ts";
+import { postAddProject, postInspect, postSelfGrant, type AddProjectInput, type InspectOkDto, type InspectResult, type SelfGrantErrorCode } from "./api.ts";
 
 /**
  * Bước Project: `POST /api/projects/inspect`. Kết quả là dữ liệu mutation trong bộ nhớ (không phải query): tải lại trang
@@ -58,6 +59,46 @@ export function useAddProject() {
     run: (input: AddProjectInput): void => mutation.mutate(input),
     pending: mutation.isPending,
     error: mutation.data?.kind === "error" ? mutation.data.error : null,
+    reset: mutation.reset,
+  };
+}
+
+/**
+ * (119 UI-1, UI-2) "Xem board này": `POST /api/projects/self-grant { url }`. Thành công: làm mới `backlog` và project đang xem (như member
+ * thêm board; không đụng khoá admin) rồi mở `/backlog?project=<seq>`. Lỗi giữ trong dữ liệu mutation tới lần bấm kế tiếp, Kiểm tra lại
+ * hoặc sửa URL (`reset`). `onError` cho nơi gọi phản ứng theo mã (bước Xác nhận: `not_tracked` xoá lỗi thêm). Chống bấm hai lần bằng cờ
+ * đồng bộ (`isPending` của TanStack chỉ đổi sau một lần render).
+ */
+export function useSelfGrant() {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const inFlight = useRef(false);
+  const mutation = useMutation({
+    mutationFn: postSelfGrant,
+    onSuccess: async (result) => {
+      if (result.kind !== "granted") return;
+      await Promise.all([
+        client.invalidateQueries({ queryKey: backlogQueryKeyBase }),
+        client.invalidateQueries({ queryKey: viewingProjectQueryKey, exact: true }),
+      ]);
+      void navigate({ to: "/backlog", search: { project: result.seq } });
+    },
+    onSettled: () => {
+      inFlight.current = false;
+    },
+  });
+  return {
+    run: (url: string, onError?: (code: SelfGrantErrorCode) => void): void => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      mutation.mutate(url, {
+        onSuccess: (r) => {
+          if (r.kind === "error") onError?.(r.code);
+        },
+      });
+    },
+    pending: mutation.isPending,
+    error: !mutation.isPending && mutation.data?.kind === "error" ? mutation.data : null,
     reset: mutation.reset,
   };
 }
