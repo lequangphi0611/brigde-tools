@@ -4,10 +4,35 @@ import type { TrackingRepository } from "../application/tracking-repository.port
 import type { AssigneeSet } from "../domain/assignee-change.ts";
 import type { CloseRule } from "../domain/close-rule.ts";
 import { mentionsOf, type Content, type ContentKind } from "../domain/content.ts";
+import type { IssueRelations, RelatedIssueRef } from "../domain/issue-relations.ts";
 import type { AddedBy, IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { PollRecordStatus, ProjectPollRecord } from "../domain/poll-record.ts";
 import { isUnread, NO_READ_MARK, readStateFor, unreadAt, type IssueReadState, type ReadMark } from "../domain/read-state.ts";
 import type { ManualInterest, RelevanceContent } from "../domain/relevance.ts";
+
+/** 054a: hàng `issue_relation`. */
+interface RelationRow {
+  issue_id: string;
+  parent_node_id: string | null;
+  parent_repo: string | null;
+  parent_number: number | null;
+  parent_url: string | null;
+  parent_title: string | null;
+  parent_state: "OPEN" | "CLOSED" | null;
+  sub_issue_total: number;
+}
+
+/** 054a: hàng `issue_sub_issue` (mọi cột con NULL = không đọc được). */
+interface SubIssueRow {
+  parent_id: string;
+  position: number;
+  child_node_id: string | null;
+  repo: string | null;
+  number: number | null;
+  url: string | null;
+  title: string | null;
+  state: "OPEN" | "CLOSED" | null;
+}
 
 interface ProjectRow {
   id: string;
@@ -256,11 +281,11 @@ export class SqliteTrackingRepository implements TrackingRepository {
 
   purgeIssues(issueIds: readonly string[]): void {
     // Bảng con trước (FK sang `issue`), `issue` cuối cùng.
-    const tables = ["content", "issue_card", "issue_read_mark", "issue_assignee_set", "issue_interest", "issue_inbox_pin", "project_issue", "issue"] as const;
+    const tables = ["content", "issue_card", "issue_read_mark", "issue_assignee_set", "issue_interest", "issue_inbox_pin", "issue_sub_issue", "issue_relation", "project_issue", "issue"] as const;
     for (const chunk of chunks(issueIds)) {
       const marks = chunk.map(() => "?").join(", ");
       for (const table of tables) {
-        const column = table === "issue" ? "id" : "issue_id";
+        const column = table === "issue" ? "id" : table === "issue_sub_issue" ? "parent_id" : "issue_id";
         this.db.raw.prepare(`DELETE FROM ${table} WHERE ${column} IN (${marks})`).run(...chunk);
       }
     }
@@ -315,17 +340,18 @@ export class SqliteTrackingRepository implements TrackingRepository {
       const marks = chunk.map(() => "?").join(", ");
       const rows = this.db.raw
         .prepare(
-          `SELECT pi.project_id, pi.issue_id, pi.closed, pi.on_board, p.removed_at, p.baselined_at
+          `SELECT pi.project_id, pi.issue_id, pi.closed, pi.on_board, pi.status, p.removed_at, p.baselined_at
            FROM project_issue pi JOIN tracked_project p ON p.id = pi.project_id
            WHERE pi.issue_id IN (${marks}) ORDER BY p.seq, pi.issue_id`,
         )
-        .all(...chunk) as unknown as Array<{ project_id: string; issue_id: string; closed: number; on_board: number; removed_at: string | null; baselined_at: string | null }>;
+        .all(...chunk) as unknown as Array<{ project_id: string; issue_id: string; closed: number; on_board: number; status: string | null; removed_at: string | null; baselined_at: string | null }>;
       for (const r of rows) {
         out.push({
           projectId: r.project_id,
           issueId: r.issue_id,
           closed: r.closed === 1,
           onBoard: r.on_board === 1,
+          status: r.status,
           projectActive: r.removed_at === null,
           projectBaselined: r.baselined_at !== null,
         });
@@ -335,12 +361,58 @@ export class SqliteTrackingRepository implements TrackingRepository {
   }
 
   saveProjectIssue(row: ProjectIssue): void {
+    // 054a: `status` vắng thì hàng đã có giữ Status đang lưu.
+    const setStatus = row.status !== undefined ? ", status = excluded.status" : "";
     this.db.raw
       .prepare(
-        `INSERT INTO project_issue (project_id, issue_id, closed, on_board) VALUES (?, ?, ?, ?)
-         ON CONFLICT (project_id, issue_id) DO UPDATE SET closed = excluded.closed, on_board = excluded.on_board`,
+        `INSERT INTO project_issue (project_id, issue_id, closed, on_board, status) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (project_id, issue_id) DO UPDATE SET closed = excluded.closed, on_board = excluded.on_board${setStatus}`,
       )
-      .run(row.projectId, row.issueId, row.closed ? 1 : 0, row.onBoard ? 1 : 0);
+      .run(row.projectId, row.issueId, row.closed ? 1 : 0, row.onBoard ? 1 : 0, row.status ?? null);
+  }
+
+  getRelations(issueIds: readonly string[]): Map<string, IssueRelations> {
+    const out = new Map<string, IssueRelations>();
+    for (const chunk of chunks(issueIds)) {
+      const marks = chunk.map(() => "?").join(", ");
+      const heads = this.db.raw.prepare(`SELECT * FROM issue_relation WHERE issue_id IN (${marks})`).all(...chunk) as unknown as RelationRow[];
+      if (heads.length === 0) continue;
+      const kids = this.db.raw
+        .prepare(`SELECT * FROM issue_sub_issue WHERE parent_id IN (${marks}) ORDER BY parent_id, position`)
+        .all(...chunk) as unknown as SubIssueRow[];
+      const nodesOf = new Map<string, Array<RelatedIssueRef | null>>();
+      for (const k of kids) {
+        const list = nodesOf.get(k.parent_id) ?? [];
+        list.push(k.child_node_id === null ? null : { nodeId: k.child_node_id, repo: k.repo!, number: k.number!, url: k.url!, title: k.title!, state: k.state! });
+        nodesOf.set(k.parent_id, list);
+      }
+      for (const h of heads) {
+        const parent: RelatedIssueRef | null =
+          h.parent_node_id === null
+            ? null
+            : { nodeId: h.parent_node_id, repo: h.parent_repo!, number: h.parent_number!, url: h.parent_url!, title: h.parent_title!, state: h.parent_state! };
+        out.set(h.issue_id, { parent, subIssues: { total: h.sub_issue_total, nodes: nodesOf.get(h.issue_id) ?? [] } });
+      }
+    }
+    return out;
+  }
+
+  saveRelations(issueId: string, relations: IssueRelations): void {
+    const p = relations.parent;
+    this.db.raw
+      .prepare(
+        `INSERT INTO issue_relation (issue_id, parent_node_id, parent_repo, parent_number, parent_url, parent_title, parent_state, sub_issue_total)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (issue_id) DO UPDATE SET parent_node_id = excluded.parent_node_id, parent_repo = excluded.parent_repo,
+           parent_number = excluded.parent_number, parent_url = excluded.parent_url, parent_title = excluded.parent_title,
+           parent_state = excluded.parent_state, sub_issue_total = excluded.sub_issue_total`,
+      )
+      .run(issueId, p?.nodeId ?? null, p?.repo ?? null, p?.number ?? null, p?.url ?? null, p?.title ?? null, p?.state ?? null, relations.subIssues.total);
+    this.db.raw.prepare("DELETE FROM issue_sub_issue WHERE parent_id = ?").run(issueId);
+    const ins = this.db.raw.prepare("INSERT INTO issue_sub_issue (parent_id, position, child_node_id, repo, number, url, title, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    relations.subIssues.nodes.forEach((n, position) => {
+      ins.run(issueId, position, n?.nodeId ?? null, n?.repo ?? null, n?.number ?? null, n?.url ?? null, n?.title ?? null, n?.state ?? null);
+    });
   }
 
   setOnBoard(projectId: string, presentIssueIds: readonly string[]): void {

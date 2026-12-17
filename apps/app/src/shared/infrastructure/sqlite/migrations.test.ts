@@ -1228,3 +1228,67 @@ describe("119 AC-8 migration 0038 project-restricted-self-grant", () => {
     db.close();
   });
 });
+
+describe("054a AC-13 migration 0039 sub-issue-relations", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed38() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(38));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 1, 'config')").run();
+    const issue = db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES (?, 'org:fake/1', 't', 0, 0)");
+    issue.run("I1");
+    issue.run("I2");
+    db.raw.prepare("INSERT INTO project_issue (project_id, issue_id, closed, on_board) VALUES ('org:fake/1', 'I1', 0, 1)").run();
+    return db;
+  }
+
+  it("tên file 0039-sub-issue-relations; project_issue.status cuối bảng, hàng có sẵn NULL (không backfill); hai bảng mới rỗng, STRICT", () => {
+    expect(all.find((m) => m.number === 39)?.name).toBe("0039-sub-issue-relations");
+    const db = seed38();
+    expect(runMigrations(db, upTo(39))).toEqual([39]);
+    expect(db.schemaVersion()).toBe(39);
+    const cols = db.raw.prepare("PRAGMA table_info(project_issue)").all().map((c) => (c as { name: string }).name);
+    expect(cols.at(-1)).toBe("status");
+    expect(db.raw.prepare("SELECT issue_id, status FROM project_issue").all()).toEqual([{ issue_id: "I1", status: null }]);
+    for (const table of ["issue_relation", "issue_sub_issue"]) {
+      const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(table) as { sql: string }).sql;
+      expect(sql).toMatch(/\)\s*STRICT$/);
+      expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
+    }
+    db.close();
+  });
+
+  it("issue_relation: FK sang issue, cột cha cùng NULL hoặc cùng có, state OPEN/CLOSED, total ≥ 0; reset làm rỗng", () => {
+    const db = seed38();
+    runMigrations(db, upTo(39));
+    const ins = db.raw.prepare(
+      "INSERT INTO issue_relation (issue_id, parent_node_id, parent_repo, parent_number, parent_url, parent_title, parent_state, sub_issue_total) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    );
+    expect(() => ins.run("I1", null, null, null, null, null, null, 0)).not.toThrow();
+    expect(() => ins.run("I2", "P", "o/r", 1, "u", "t", "OPEN", 3)).not.toThrow();
+    db.raw.prepare("DELETE FROM issue_relation").run();
+    expect(() => ins.run("I1", "P", null, 1, "u", "t", "OPEN", 0)).toThrow();
+    expect(() => ins.run("I1", "P", "o/r", 1, "u", "t", "MERGED", 0)).toThrow();
+    expect(() => ins.run("I1", null, null, null, null, null, null, -1)).toThrow();
+    expect(() => ins.run("I9", null, null, null, null, null, null, 0)).toThrow();
+    ins.run("I1", null, null, null, null, null, null, 0);
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_relation").get()).toEqual({ n: 0 });
+    db.close();
+  });
+
+  it("issue_sub_issue: khoá (parent_id, position), con NULL = không đọc được (mọi cột NULL), FK cha sang issue", () => {
+    const db = seed38();
+    runMigrations(db, upTo(39));
+    const ins = db.raw.prepare("INSERT INTO issue_sub_issue (parent_id, position, child_node_id, repo, number, url, title, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    expect(() => ins.run("I1", 0, "C", "o/r", 2, "u", "t", "CLOSED")).not.toThrow();
+    expect(() => ins.run("I1", 1, null, null, null, null, null, null)).not.toThrow();
+    expect(() => ins.run("I1", 1, "C2", "o/r", 3, "u", "t", "OPEN")).toThrow();
+    expect(() => ins.run("I1", 2, null, "o/r", null, null, null, null)).toThrow();
+    expect(() => ins.run("I1", -1, null, null, null, null, null, null)).toThrow();
+    expect(() => ins.run("I9", 0, null, null, null, null, null, null)).toThrow();
+    db.close();
+  });
+});

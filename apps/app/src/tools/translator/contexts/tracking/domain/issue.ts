@@ -51,6 +51,11 @@ export interface ProjectIssue {
   readonly issueId: string;
   readonly closed: boolean;
   readonly onBoard: boolean;
+  /**
+   * Status trên board (054a): tên option Status của item trên board này ở lần quét gần nhất; `null` = không đọc field (quy tắc đóng
+   * không có cột đóng), field không có / không phải single select, item chưa có giá trị. Khi ghi: vắng (`undefined`) = giữ giá trị đang lưu.
+   */
+  readonly status?: string | null;
 }
 
 /** Thẻ issue (023, ADR-0022): thông tin hiển thị lấy từ lần quét board. Chỉ để liệt kê backlog, không tham gia quyết định theo dõi. */
@@ -74,6 +79,8 @@ export interface OnBoardIssue {
 
 /** `ProjectIssue` kèm trạng thái của project, để tính đóng hiệu lực và "ai giữ mốc". */
 export interface IssueBoard extends ProjectIssue {
+  /** Status trên board (054a), luôn đọc ra (`null` khi chưa có). */
+  readonly status: string | null;
   /** Project đang theo dõi (`removedAt = null`). */
   readonly projectActive: boolean;
   /** Project đã lấy mốc. */

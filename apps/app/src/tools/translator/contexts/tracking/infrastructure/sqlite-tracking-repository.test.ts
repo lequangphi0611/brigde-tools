@@ -8,6 +8,7 @@ import { openDatabase, type Database } from "../../../../../shared/infrastructur
 import { clearAllTables } from "../../../../../shared/testing/clear-storage.ts";
 import { contentHash, type Content } from "../domain/content.ts";
 import { trackedProjectId, type StoredIssue } from "../domain/issue.ts";
+import type { IssueRelations, RelatedIssueRef } from "../domain/issue-relations.ts";
 import { SqliteTrackingRepository } from "./sqlite-tracking-repository.ts";
 
 const ref = { owner: "fake", ownerType: "org" as const, number: 1 };
@@ -310,8 +311,8 @@ describe("migration 0008 + read state (006b)", () => {
       expect([...repo.getIssues(["A", "B", "zzz"]).keys()].sort()).toEqual(["A", "B"]);
       expect(repo.getIssues([]).size).toBe(0);
       expect(repo.listBoardsOf(["A"])).toEqual([
-        { projectId: pid, issueId: "A", closed: false, onBoard: true, projectActive: true, projectBaselined: false },
-        { projectId: ref2.id, issueId: "A", closed: true, onBoard: true, projectActive: true, projectBaselined: true },
+        { projectId: pid, issueId: "A", closed: false, onBoard: true, status: null, projectActive: true, projectBaselined: false },
+        { projectId: ref2.id, issueId: "A", closed: true, onBoard: true, status: null, projectActive: true, projectBaselined: true },
       ]);
       repo.removeProject(ref2.id, "2026-12-02T00:00:00.000Z");
       expect(repo.listBoardsOf(["B"])[0]).toMatchObject({ projectActive: false });
@@ -721,5 +722,74 @@ describe("119 AC-8 SqliteTrackingRepository: cờ hạn chế + lịch sử tự
     repo.deleteSelfGrantsOf(P2);
     expect(repo.listSelfGrants([P1, P2])).toEqual(new Map([[P1, [{ userId: 9, at: "2026-12-16T06:30:00.000Z" }]]]));
     repo.deleteSelfGrantsOf(P3);
+  });
+});
+
+describe("054a SqliteTrackingRepository: quan hệ cha/con + Status trên board", () => {
+  const P1 = trackedProjectId({ owner: "fake", ownerType: "org", number: 1 });
+  const T = "2026-12-17T05:00:00.000Z";
+  let db: Database;
+  let repo: SqliteTrackingRepository;
+  const ref = (nodeId: string, number: number, state: "OPEN" | "CLOSED" = "OPEN"): RelatedIssueRef => ({ nodeId, repo: "fake/repo", number, url: `https://ghes/fake/repo/issues/${number}`, title: `課題 ${number}`, state });
+  const count = (sql: string, ...args: string[]) => (db.raw.prepare(sql).get(...args) as { n: number }).n;
+
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteTrackingRepository(db);
+    repo.ensureProject({ id: P1, owner: "fake", ownerType: "org", number: 1 });
+    for (const id of ["A", "B", "C"]) repo.saveIssue(issue({ id, projectId: P1 }));
+  });
+
+  it("chưa quan sát → vắng; saveRelations rồi getRelations trả đúng cha, total, con theo thứ tự (kể cả null)", () => {
+    expect(repo.getRelations(["A", "B"])).toEqual(new Map());
+    const a: IssueRelations = { parent: null, subIssues: { total: 4, nodes: [ref("C", 3, "CLOSED"), ref("B", 2), null, ref("X", 10)] } };
+    const b: IssueRelations = { parent: ref("A", 1), subIssues: { total: 0, nodes: [] } };
+    repo.saveRelations("A", a);
+    repo.saveRelations("B", b);
+    expect(repo.getRelations(["A", "B", "C"])).toEqual(new Map([["A", a], ["B", b]]));
+  });
+
+  it("saveRelations thay toàn bộ: danh sách ngắn hơn xoá vị trí thừa, cha đổi/bỏ; issue lạ → ném (FK)", () => {
+    repo.saveRelations("A", { parent: ref("C", 3), subIssues: { total: 3, nodes: [ref("B", 2), ref("X", 10), null] } });
+    const next = { parent: null, subIssues: { total: 1, nodes: [ref("X", 10)] } };
+    repo.saveRelations("A", next);
+    expect(repo.getRelations(["A"]).get("A")).toEqual(next);
+    expect(count("SELECT COUNT(*) AS n FROM issue_sub_issue WHERE parent_id = ?", "A")).toBe(1);
+    expect(() => repo.saveRelations("KHONG_CO", next)).toThrow();
+  });
+
+  it("getRelations với 600 id: đủ (chia lô)", () => {
+    const ids = Array.from({ length: 600 }, (_, i) => `R${i}`);
+    for (const id of ids) {
+      repo.saveIssue(issue({ id, projectId: P1 }));
+      repo.saveRelations(id, { parent: null, subIssues: { total: 1, nodes: [ref("A", 1)] } });
+    }
+    const got = repo.getRelations(ids);
+    expect(got.size).toBe(600);
+    expect(got.get("R599")?.subIssues.nodes).toEqual([ref("A", 1)]);
+  });
+
+  it("saveProjectIssue: status ghi khi có (kể cả null), vắng thì giữ; hàng mới vắng status → NULL; listBoardsOf trả status", () => {
+    repo.saveProjectIssue({ projectId: P1, issueId: "A", closed: false, onBoard: true });
+    expect(repo.listBoardsOf(["A"])[0]?.status).toBeNull();
+    repo.saveProjectIssue({ projectId: P1, issueId: "A", closed: false, onBoard: true, status: "Doing" });
+    expect(repo.listBoardsOf(["A"])[0]?.status).toBe("Doing");
+    repo.saveProjectIssue({ projectId: P1, issueId: "A", closed: true, onBoard: true });
+    expect(repo.listBoardsOf(["A"])[0]).toMatchObject({ closed: true, status: "Doing" });
+    repo.saveProjectIssue({ projectId: P1, issueId: "A", closed: true, onBoard: true, status: null });
+    expect(repo.listBoardsOf(["A"])[0]?.status).toBeNull();
+  });
+
+  it("AC-13 purgeIssues xoá issue_relation + danh sách con của issue bị xoá; danh sách con của issue khác trỏ tới nó giữ nguyên", () => {
+    repo.saveProjectIssue({ projectId: P1, issueId: "A", closed: false, onBoard: true });
+    repo.saveProjectIssue({ projectId: P1, issueId: "B", closed: false, onBoard: true });
+    repo.saveRelations("A", { parent: null, subIssues: { total: 1, nodes: [ref("B", 2)] } });
+    repo.saveRelations("B", { parent: ref("A", 1), subIssues: { total: 1, nodes: [ref("C", 3)] } });
+    repo.saveAssigneeSet("B", { logins: [], total: 0 }, T);
+    repo.purgeIssues(["B"]);
+    expect(repo.getIssue("B")).toBeUndefined();
+    expect(count("SELECT COUNT(*) AS n FROM issue_relation WHERE issue_id = ?", "B")).toBe(0);
+    expect(count("SELECT COUNT(*) AS n FROM issue_sub_issue WHERE parent_id = ?", "B")).toBe(0);
+    expect(repo.getRelations(["A"]).get("A")?.subIssues.nodes).toEqual([ref("B", 2)]);
   });
 });

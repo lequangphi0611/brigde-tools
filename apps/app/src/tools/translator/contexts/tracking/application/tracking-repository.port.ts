@@ -1,6 +1,7 @@
 import type { AssigneeSet } from "../domain/assignee-change.ts";
 import type { CloseRule } from "../domain/close-rule.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
+import type { IssueRelations } from "../domain/issue-relations.ts";
 import type { AddedBy, IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { ProjectPollRecord } from "../domain/poll-record.ts";
 import type { IssueReadState, ReadMark } from "../domain/read-state.ts";
@@ -67,7 +68,8 @@ export interface TrackingRepository {
   markProjectRemoved(id: string, at: string): void;
   /**
    * 120a (D-3): xoá hẳn các issue đã cho khỏi Tracking: hàng của issue ở `content`, `issue_card`, `issue_read_mark`,
-   * `issue_assignee_set`, `issue_interest`, `issue_inbox_pin`, mọi `project_issue` (mọi project) rồi `issue` (thứ tự theo FK);
+   * `issue_assignee_set`, `issue_interest`, `issue_inbox_pin`, (054a) `issue_sub_issue` (danh sách con của issue), `issue_relation`,
+   * mọi `project_issue` (mọi project) rồi `issue` (thứ tự theo FK). Danh sách con của issue khác trỏ tới issue bị xoá thì giữ;
    * chia lô 500 id. Id không tồn tại thì bỏ qua. Gọi trong `UnitOfWork`.
    */
   purgeIssues(issueIds: readonly string[]): void;
@@ -88,8 +90,21 @@ export interface TrackingRepository {
   getIssues(ids: readonly string[]): Map<string, StoredIssue>;
   /** Mọi hàng `project_issue` của các issue đã cho (mọi project), kèm trạng thái project; sắp theo `seq` của project rồi id issue. */
   listBoardsOf(issueIds: readonly string[]): IssueBoard[];
-  /** Chèn hoặc ghi đè hàng `project_issue`; issue và project phải tồn tại. */
+  /**
+   * Chèn hoặc ghi đè hàng `project_issue`; issue và project phải tồn tại. (054a) `status` vắng: chèn `NULL`, hàng đã có giữ Status
+   * đang lưu; có (kể cả `null`) thì ghi.
+   */
   saveProjectIssue(row: ProjectIssue): void;
+  /**
+   * 054a (ADR-0058): quan hệ cha/con đã lưu của các issue đã cho; issue chưa quan sát (vắng hàng `issue_relation`) thì vắng trong map.
+   * Danh sách con theo `position`. Chia lô 500 id mỗi câu truy vấn.
+   */
+  getRelations(issueIds: readonly string[]): Map<string, IssueRelations>;
+  /**
+   * 054a: thay toàn bộ quan hệ của issue (hàng `issue_relation` + danh sách `issue_sub_issue`); issue phải tồn tại (FK). Không đụng
+   * bảng khác, không phát event. Gọi trong `UnitOfWork.run` (nhiều câu ghi).
+   */
+  saveRelations(issueId: string, relations: IssueRelations): void;
   /** Sau quét thành công: `onBoard = true` cho hàng của project có trong `presentIssueIds`, `false` cho hàng còn lại. Không tạo hàng. */
   setOnBoard(projectId: string, presentIssueIds: readonly string[]): void;
   /** Chỉ đọc theo lô (023): thẻ của các issue đã cho; issue không có thẻ thì vắng trong map. */
