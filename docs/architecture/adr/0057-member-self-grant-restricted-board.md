@@ -1,8 +1,8 @@
 # ADR-0057: Member tự cấp quyền xem board đã theo dõi; cờ "board hạn chế" và giá trị mặc định theo đường ghi
 
-- Trạng thái: Proposed (2026-12-16, phân tích 119; Lựa chọn 1 user chốt "Mở sẵn" 2026-12-16 23:13Z, ghi 2026-12-17)
+- Trạng thái: Accepted (2026-12-17, triển khai 119; Proposed 2026-12-16 khi phân tích; Lựa chọn 1 user chốt "Mở sẵn" 2026-12-16 23:13Z)
 - Ngày: 2026-12-16
-- Bổ sung: ADR-0055 (thứ tự kiểm của `InspectProject`/`AddProject`: nhánh "board đang theo dõi ngoài phạm vi" tách đôi; dùng lại `GrantProjectToAdder` cho đường cấp quyền thứ hai), ADR-0056 (loại mục `self_granted` trong `activity[]` và huy hiệu của màn project; gỡ board xoá lịch sử tự cấp), ADR-0053 (route `scoped` thứ bảy: tự cấp), ADR-0031 (một đường ghi quyền cộng thêm nữa, do chính member kích hoạt)
+- Bổ sung: ADR-0055 (thứ tự kiểm của `InspectProject`/`AddProject`: nhánh "board đang theo dõi ngoài phạm vi" tách đôi; dùng lại `GrantProjectToAdder` cho đường cấp quyền thứ hai), ADR-0056 (loại mục `self_granted` trong `activity[]` và huy hiệu của màn project; gỡ board xoá lịch sử tự cấp), ADR-0053 (route `scoped` thứ chín: tự cấp), ADR-0031 (một đường ghi quyền cộng thêm nữa, do chính member kích hoạt)
 - Liên quan: story 119 (`docs/features/119-member-self-grant-board/spec.md`); epic `docs/product/epics/member-self-serve.md` (Nhật ký QĐ 4, QĐ 5, dòng "Trả lời mục 13" câu 1 và 3, dòng "Bỏ hai spike" 13:29Z; mục 7 "Không nên cắt", mục 8 "ADR D", mục 10 dòng 1, mục 12 câu 5); ADR-0011 (event đồng bộ trong transaction), ADR-0028 (tool không import context nền tảng)
 
 ## Bối cảnh
@@ -46,3 +46,11 @@
 - Người thêm tự đặt/bỏ hạn chế board của mình; member xin quyền board hạn chế.
 - Thu hồi theo lượt tự cấp trên màn project; cột nguồn quyền ở Identity nếu cần thu hồi tự động khi bật hạn chế.
 - Thay danh sách owner bằng kiểm quyền thật bằng token GHES của member (Để sau của epic); chuông báo admin (Để sau).
+
+## Ghi nhận khi triển khai (119)
+- Domain/lưu trữ: `domain/self-grant.ts` (`selfGrantDecision`, `defaultRestricted`); migration `0038-project-restricted-self-grant.sql` (cột `restricted DEFAULT 0` không `UPDATE`, bảng `project_self_grant` + chỉ mục `(project_id, granted_at)`); `SelfGrantProject`, `SetProjectRestricted`; `RemoveProject` gọi `deleteSelfGrantsOf` trong cùng `UnitOfWork`. Read model `ProjectManageQuery` trả `restricted` và mục `self_granted` (tên qua `ProjectAudience.usernamesOf`).
+- Composition root (nhánh thật và fake): `wireProjectSelfGrantedGrant` → `GrantProjectToAdder` (cùng use case của 118, không đổi port).
+- HTTP: `POST /api/projects/self-grant` là route `scoped` thứ chín (thân strict `{ url }`, cùng trần như inspect; tín hiệu đẩy 2xx: mọi chủ đề translator + `admin.members` qua `EXTRA_TOPICS` của `route-signals.ts`); `PUT /api/projects/:seq/restricted` (`write`, trần thân 1 KiB; không nuốt `PUT /api/projects/manage/seen`). Log mới: `[projects] INSPECT SELF_GRANTABLE`, `ADD SELF_GRANTABLE`, `SELF_GRANT`, `SELF_GRANT DENIED reason=…`, `RESTRICTED project=<seq> value=<0|1> by=<id>`, `RESTRICTED NOT_FOUND` (bảng log ở `docs/operations/README.md`).
+- Web: wizard `/projects/new` của member: khối `wizard-self-grant` (`Notice` mặc định) thay `wizard-project-error` khi Kiểm tra trả `self_grantable`, nút `wizard-self-grant-submit` (`useSelfGrant`, chống bấm hai lần bằng cờ đồng bộ); đua ở bước Xác nhận: nút trong `wizard-add-error` `self_grantable`, `wizard-add` vô hiệu, `not_tracked` xoá lỗi thêm. `/admin/projects`: lượt tự cấp trong ô Board, công tắc Hạn chế `shared/ui/Switch` (primitive mới, khối Phạm vi key chung của 115 dùng lại, DOM không đổi) trong `actionStack` của mọi hàng (cột 152px), câu huy hiệu theo loại mục.
+- e2e: thêm `119-member-self-grant-board.spec.ts` (5 test); re-lock `118-member-add-board.spec.ts` (chèn 3 dòng trước `:372`, user duyệt).
+

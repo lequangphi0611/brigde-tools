@@ -68,5 +68,5 @@
 
 ## Để mở
 - Dọn dữ liệu của board bỏ qua `config.json`; gỡ board nguồn `config` từ UI.
-- Loại mục `self_granted` (119) trong `activity` và huy hiệu; chuông báo admin (Để sau của epic).
+- ~~Loại mục `self_granted` (119) trong `activity` và huy hiệu~~ (đã làm ở 119, ADR-0057 QĐ 6: cùng danh sách, cùng luật `isNew`, câu trình đọc màn hình của huy hiệu theo loại mục); chuông báo admin (Để sau của epic).
 - ~~Sửa quy tắc đóng trên màn project (120b).~~ Đã làm ở 120b (mục "Bổ sung 120b").

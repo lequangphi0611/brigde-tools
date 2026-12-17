@@ -67,11 +67,11 @@
 ## Bổ sung 120a (ADR-0056)
 - Route `scoped` thêm `DELETE /api/projects/:seq` (`bodyOptional`, đăng ký qua `scopedRoute`): ngoài phạm vi → `404 project_not_found` như không tồn tại; từ chối theo quyết định gỡ → `409` với mã lý do. Xem trước `GET /api/projects/:seq/removal` là `read`, handler đưa phạm vi vào use case.
 
-## Bổ sung 119 (draft, `docs/features/119-member-self-grant-board/spec.md`, ADR-0057 Proposed)
-- Route `scoped` thêm `POST /api/projects/self-grant` (thân strict `{ url }`, đăng ký qua `scopedRoute`): member tự cấp quyền xem board **đang theo dõi** ngoài phạm vi, owner trong danh sách cho phép, không hạn chế. "Phạm vi" dùng như 118: trong phạm vi → `409 already_tracked { seq, source }`; owner không được phép → `409 owner_not_allowed`; không theo dõi → `409 not_tracked`; hạn chế → `409 tracked_not_granted`; thành công `200 { seq }`. Người tự cấp lấy từ `requesterOf(c).userId`. Không gọi GitHub.
+## Bổ sung 119 (`docs/features/119-member-self-grant-board/spec.md`, ADR-0057)
+- Route `scoped` thứ chín: `POST /api/projects/self-grant` (thân strict `{ url }`, đăng ký qua `scopedRoute`; tín hiệu đẩy 2xx: mọi chủ đề translator kèm `admin.members`): member tự cấp quyền xem board **đang theo dõi** ngoài phạm vi, owner trong danh sách cho phép, không hạn chế. "Phạm vi" dùng như 118: trong phạm vi → `409 already_tracked { seq, source }`; owner không được phép → `409 owner_not_allowed`; không theo dõi → `409 not_tracked`; hạn chế → `409 tracked_not_granted`; thành công `200 { seq }`. Người tự cấp lấy từ `requesterOf(c).userId`. Không gọi GitHub.
 - `POST /api/projects/inspect`, `POST /api/projects` thêm `409 { error: "self_grantable", title }` (board đang theo dõi ngoài phạm vi, không hạn chế); `tracked_not_granted` giữ cho board hạn chế.
 - Route `write` mới (chỉ admin): `PUT /api/projects/:seq/restricted` (cờ board hạn chế).
-- Re-lock: không, theo mặc định spec 119 Câu hỏi 1 (board `config`, board có sẵn và board member thêm mặc định hạn chế).
+- Re-lock: một chỗ, `e2e/specs/118-member-add-board.spec.ts:372–384` (user duyệt 2026-12-16, câu 1 = Mở sẵn: board `config` và board có sẵn không hạn chế nên AC-3 của 118 chèn bước admin bật hạn chế board `config` trước khi kiểm `tracked_not_granted`); board member thêm vẫn hạn chế sẵn.
 
 ## Bổ sung 120b (ADR-0056 Bổ sung 120b, `docs/features/120b-edit-close-rule/spec.md`)
 - Route `scoped` thêm `POST /api/projects/:seq/close-rule/inspect` (thân rỗng hoặc `{}`, luôn kèm `Content-Type: application/json`: `POST` không đi với `bodyOptional`, ADR-0044) và `PUT /api/projects/:seq/close-rule` (thân strict `{ statusField: string | null, closedStatuses: string[] }`), cả hai đăng ký qua `scopedRoute`. Ngoài phạm vi → `404 project_not_found` như không tồn tại; từ chối theo quyết định sửa quy tắc (cùng quyết định gỡ của 120a) → `409 config_project | not_adder | shared_with_others`; `inspect` là `POST` vì chạy `gh` theo yêu cầu và `scoped` không nhận `GET`.
