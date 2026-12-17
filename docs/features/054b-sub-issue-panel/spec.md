@@ -232,7 +232,177 @@ Scenario: AC-13 Trình bày dòng (unit)
 - **ADR:** không ADR mới (số 0059 không dùng). Bổ sung **ADR-0025** bằng mục "Sửa đổi 054b" khi implement: mục Quyết định 4 thêm `push` + `issuePanelDepth` cho điều hướng từ khối quan hệ trong panel, `closeStrategy` theo độ sâu, Back ≠ Esc sau khi đi sâu (theo Câu hỏi 1); Hệ quả: `history.go(-n)` với route masking.
 
 ## UI (nếu có)
-(Để trống, chờ bước design.)
+Không canvas (GATE 1, Câu 6): đặc tả bằng chữ như 118/120a/119. Hai phần tử mới trong ruột `IssueReader` (dùng chung panel và trang đầy đủ): dòng **Issue cha** ở đầu và khối **Sub-issue**. Chỉ token có sẵn (`--ink`, `--ink-muted`, `--ai`, `--surface-2`, `--border-subtle`, `--status-failed`, `--space-*`, `--radius-md`, `--measure`), không token mới. Primitive dùng lại: `StatusBadge` (`neutral`), `JaTag`, `Button` (`secondary`, `ghost`), `IconExternal`, `IconUser`, `IconWarn`, lớp `sr-only`, `t-meta`, `t-body`, `t-title-section`; panel dùng `PanelRowLink` + `issuePanelNav(..., { panelOpen: true, push: true })`, trang đầy đủ dùng `Link to="/issues/$id"`. Không primitive mới ở `shared/ui` (component khối nằm trong `features/issue-reader`, vd. `IssueRelations.tsx` + `.module.css`; tên do implementer chọn). Implementer chụp ảnh tự kiểm (sáng/tối; panel cạnh nhau 1280, trang đầy đủ 1440, cửa sổ 390).
+
+**Giữ nguyên (không đổi chữ, testid, DOM):** mọi phần tử của ruột ở 008/011/026/027/106/112/116 (`issue-title-vi`, `issue-title-ja`, `issue-github-link`, `issue-refresh-error`, `issue-not-loaded` và hai câu của nó, `issue-load-error`, `issue-not-found`, `issue-closed`, `content*`, tiêu đề "Bình luận (n)", thanh trên của panel). Issue không có quan hệ (hoặc query quan hệ đang tải, lỗi khi tự cập nhật, 404) không thêm phần tử nào, kể cả phần tử focus được (112 AC-10, AC-8 của spec này). Không phần tử nào của hai khối mang `data-issue-id` (D-7).
+
+**Quy tắc nhãn số (dùng chung cho cha và dòng con, hàm thuần AC-13):** `in_app` → `#n` khi `repo` trùng repo của issue đang xem (không phân biệt hoa thường), không thì `owner/repo#n`; `off_board` → **luôn** `owner/repo#n` (D-2 "số kèm repo"; dấu hiệu "ở chỗ khác"). Title: `in_app` có `titleTranslation` (kể cả `stale`) → chữ Việt `lang="vi"`; không thì `JaTag` + `titleSource` `lang="ja"`; `off_board` → `JaTag` + `title` `lang="ja"`. Repo của issue đang xem: `issue.repo` của trang (ở `not_loaded` cũng có; `null` → coi như khác repo, luôn `owner/repo#n`).
+
+### UI-1. Dòng Issue cha (`issue-parent`)
+**Khi nào:** `parent` khác `null`, ruột ở `ok` hoặc `not_loaded` (Câu 3), query quan hệ ở `ok` (kể cả đang có `refreshError`).
+
+**Vị trí:**
+- `ok`: phần tử **đầu tiên** của `header > .headMain`, trên `h1` (`issue-title-vi` hoặc `issue-title-ja`), ở cả hai chế độ "Chỉ tiếng Việt" / "Song song" (đầu trang không tách cột).
+- `not_loaded`: ngay **trước** khối `issue-not-loaded` (anh em, không lồng vào `PageMessage`; `h1` "Issue chưa tải nội dung" và hai câu giữ nguyên), `margin: 0 0 var(--space-3)`.
+- Panel và trang đầy đủ giống nhau (cùng ruột).
+
+**Dáng:** `p.parent.t-meta data-testid="issue-parent" data-kind="in_app|off_board|hidden"`: một hàng `display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; margin: 0`, chữ `--ink-muted`. Phần tử đầu: `span id=<useId> class="t-label"` "Issue cha" (`flex: none`).
+- **`in_app`:** sau nhãn là link (`flex: 0 1 auto; min-width: 0`), chữ `--ai`, không gạch chân, hover gạch chân; trong link một `span` một dòng (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis`) gồm nhãn số (`#1`) + khoảng trắng + title (quy tắc trên). `title` (tooltip) = title đầy đủ (Việt, xuống dòng, rồi Nhật khi có bản dịch). `aria-labelledby="<id nhãn> <id link>"` (tên truy cập "Issue cha #1 …").
+  - Panel: `PanelRowLink data-testid="issue-parent-link" {...issuePanelNav(list, search hiện tại, parent.id, { panelOpen: true, push: true })}` (href mặt nạ `/issues/<id>`; Ctrl/Meta/Shift + bấm, chuột giữa mở tab mới ra trang đầy đủ như `issue-panel-full-page`). Không `panelCurrent`, không `aria-current`.
+  - Trang đầy đủ: `Link data-testid="issue-parent-link" to="/issues/$id" params={{ id: parent.id }}` (push).
+- **`off_board`:** sau nhãn là `a data-testid="issue-parent-github-link" href={url} target="_blank" rel="noopener noreferrer"` cùng dáng link trên, nội dung: `owner/repo#n` + title (`JaTag` + `lang="ja"`) + `IconExternal` (12px, `aria-hidden`) + `span.sr-only` " (mở GitHub ở tab mới)"; sau link `StatusBadge tone="neutral"` "Ngoài board" (`flex: none`). Không link trong app. `aria-labelledby` như trên (nhãn + link).
+- **`hidden`:** sau nhãn là `span` "nằm ngoài phạm vi của bạn" (không link, không số, không title). Chữ đầy đủ của `p`: "Issue cha nằm ngoài phạm vi của bạn".
+- Không hiện trạng thái mở/đóng hay Status của cha (ngoài AC; GATE 2 điểm 8).
+
+### UI-2. Khối Sub-issue (`issue-sub-issues`)
+**Khi nào:** `subIssues` khác `null` và `total > 0`, ruột ở `ok` hoặc `not_loaded`, query quan hệ ở `ok`.
+
+**Vị trí (GATE 2 điểm 1):**
+- `ok`: sau các khối không phải comment (title, body: `contents.filter(c => c.kind !== "comment")`), **trước** tiêu đề "Bình luận (n)" và các comment. Ở chế độ "Song song" khối không tách cột: nằm trọn chiều rộng ruột, `max-width: var(--measure)`.
+- `not_loaded`: ngay sau khối `issue-not-loaded`.
+- Như GitHub web (mục Sub-issues nằm dưới mô tả, trên hoạt động): đọc mô tả xong là thấy cây việc, comment dài không đẩy danh sách xuống cuối.
+
+**Cấu trúc:**
+```
+section.subIssues data-testid="issue-sub-issues" aria-labelledby=<id h2>      (max-width: var(--measure))
+  h2#<useId>.t-title-section tabIndex=-1   "Sub-issue (" span[data-testid=issue-sub-issues-total data-total=6]"6" ")"
+  ul#<useId>.list                          (list-style none, margin/padding 0; không có khi items rỗng)
+    li[data-testid=sub-issue-row] …        (UI-3, UI-4; theo đúng thứ tự `items`)
+  Button ghost data-testid="issue-sub-issues-more"   (UI-5; chỉ khi items > 10)
+  p.t-meta[data-testid=issue-sub-issues-hidden data-count=2]        "2 sub-issue ngoài phạm vi của bạn"
+  p.t-meta[data-testid=issue-sub-issues-inaccessible data-count=1]  "1 sub-issue app không đọc được trên GitHub"
+```
+- `h2` cùng lớp `sectionTitle` với "Bình luận (n)" (`margin: var(--space-8) 0 var(--space-2)`; ở `not_loaded` `margin-top: var(--space-6)`). `tabIndex=-1` chỉ để nhận focus theo chương trình (UI-6), không vào thứ tự Tab. Số trong ngoặc = `total` (không phải `items.length`).
+- Hai dòng đếm: `margin: var(--space-2) 0 0`, chữ `--ink-muted`, không link, không số issue/title/repo; chỉ hiện khi số > 0; luôn nằm **sau** nút thu gọn (không bị ẩn khi thu gọn). Thứ tự: `hidden` rồi `inaccessible`.
+- `items` rỗng mà `total > 0` (vd. member: mọi con ngoài phạm vi): chỉ `h2` + dòng đếm, không `ul`.
+
+### UI-3. Dòng con `in_app`
+```
+li.row[data-testid=sub-issue-row data-kind=in_app data-sub-issue-id=<id> data-closed=true|false data-loaded=true|false]
+  <link data-testid="sub-issue-link" class="rowLink" title=<title đầy đủ>>
+    span.line1
+      span.ref.t-meta[data-testid=sub-issue-ref]   "#2" | "owner/repo#2"
+      " "
+      span.title[data-testid=sub-issue-title lang=vi|ja]   (JaTag trước khi là chữ Nhật)
+    span.line2.t-meta                              (bỏ hẳn khi không có phần tử nào)
+      StatusBadge neutral [data-testid=sub-issue-closed]      "Đã đóng"            (closed)
+      StatusBadge neutral [data-testid=sub-issue-not-loaded]  "Chưa tải nội dung"  (!contentsLoaded)
+      span.sr-only "Status " + span[data-testid=sub-issue-status]  "Doing"         (status ≠ null)
+      span: IconUser 12px aria-hidden + span.sr-only "Giao cho " + span[data-testid=sub-issue-assignees] "alice, bob"  (assignees ≠ [])
+```
+- **Link = cả dòng** (D-2): panel `PanelRowLink {...issuePanelNav(list, search hiện tại, id, { panelOpen: true, push: true })}`, trang đầy đủ `Link to="/issues/$id"`; `href` = `/issues/<encodeURIComponent(id)>` ở cả hai. Không `aria-current`.
+- `rowLink`: `display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: var(--space-2) var(--space-3); margin: 0 calc(-1 * var(--space-3)); border-radius: var(--radius-md); color: var(--ink); text-decoration: none`; hover nền `--surface-2` và gạch chân `.title`; focus theo vòng focus toàn cục (`--ai`). `li`: `border-bottom: 1px solid var(--border-subtle)` (trang trí, như dòng Inbox/Backlog).
+- `line1`: `t-body`, tối đa **2 dòng** rồi "…" (`display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere`); `ref` chữ `--ink-muted` cùng dòng với title. `title` (tooltip của link) = title Việt + xuống dòng + title Nhật khi có bản dịch, không thì title Nhật.
+- Dòng đã đóng: `.title` chữ `--ink-muted` (cộng nhãn "Đã đóng": trạng thái có chữ).
+- `line2`: `display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: center`, chữ `--ink-muted`; `sub-issue-status`, `sub-issue-assignees` chữ `--ink`. `textContent` của `sub-issue-status` đúng bằng `status`; của `sub-issue-assignees` là các login nối ", " (không "@"); nhãn trình đọc màn hình nằm **ngoài** hai `span` này.
+- Dòng mở không có nhãn "Mở" (như Inbox: chỉ issue đã đóng có nhãn; GATE 2 điểm 3). Không hiện `subIssueCount`, giờ, chưa đọc.
+- Tên truy cập của link (đọc tự nhiên theo DOM): "#2 Tiêu đề B Status Doing Giao cho alice"; dòng chỉ có mốc đã đóng: "#3 JA … Đã đóng Chưa tải nội dung".
+
+### UI-4. Thẻ ngoài board (`off_board`)
+```
+li.row[data-testid=sub-issue-row data-kind=off_board data-closed=true|false]      (không data-sub-issue-id, không data-loaded)
+  a.rowLink[data-testid=sub-issue-github-link href=<url> target=_blank rel="noopener noreferrer" title=<title>]
+    span.line1
+      span.ref.t-meta[data-testid=sub-issue-ref]   "owner/repo#10"
+      " " JaTag span.title[data-testid=sub-issue-title lang=ja]  <title>
+      IconExternal 12px aria-hidden   span.sr-only " (mở GitHub ở tab mới)"
+    span.line2.t-meta
+      StatusBadge neutral [data-testid=sub-issue-off-board]  "Ngoài board"
+      StatusBadge neutral [data-testid=sub-issue-closed]     "Đã đóng"      (closed)
+```
+- Cùng dáng `rowLink` với dòng `in_app` (cùng hàng, cùng nhịp), khác ở: nhãn "Ngoài board" luôn có, biểu tượng mở ngoài như `issue-github-link`, nhãn số luôn kèm repo. Không link trong app, không nút nào ("Tải nội dung", "Dịch ngay", hay khác; epic: không tải, không dịch), không Status/assignee (dữ liệu cũng không có).
+
+### UI-5. Thu gọn khi nhiều con (GATE 2 điểm 2)
+- `items.length ≤ 10`: hiện hết, không nút.
+- `items.length > 10`: **mặc định thu gọn**, hiện 10 dòng đầu (theo thứ tự `items`), sau `ul` là `Button variant="ghost" data-testid="issue-sub-issues-more" aria-expanded="false" aria-controls=<id ul>` "Hiện thêm {k} sub-issue" (`k = items.length − 10`). Bấm: hiện hết, nút thành "Thu gọn" (`aria-expanded="true"`), **focus chuyển vào link của dòng thứ 11** (dòng đầu vừa hiện). Bấm "Thu gọn": về 10 dòng, focus ở lại nút.
+- Trạng thái mở/thu là state UI của khối, không lưu; đổi issue (thân panel dựng lại theo `key`, trang đầy đủ dựng lại theo `key`) hay Back về issue → về thu gọn. Tự cập nhật (change-feed) giữ trạng thái đang mở; `k` tính lại theo `items` mới; số dòng xuống ≤ 10 thì nút mất (focus đang ở nút → vào `h2` của khối).
+- 55 con, thu gọn: khối ≈ 10 × 52px + tiêu đề + nút; mở hết ≈ 2.900px trong thân panel cuộn dọc (không cuộn ngang).
+
+### UI-6. Tải, lỗi, rỗng của query quan hệ
+| Trạng thái query (`useIssueSubIssues`) | Hiện gì |
+|---|---|
+| `loading` (lần đầu, hoặc sau "Thử lại") | **Không hiện gì** (không skeleton, không `aria-busy`; GATE 2 điểm 4). Khi dữ liệu tới, dòng cha chèn trên `h1` và khối chèn trước "Bình luận". Ngoại lệ: sau khi bấm "Thử lại" của khối, dòng lỗi ở lại với nút đang bận (dưới). |
+| `ok`, `parent = null` và (`subIssues = null` hoặc `total = 0`) | Không gì (AC-8). |
+| `ok` + `refreshError` | Giữ dữ liệu cũ, không báo riêng (trang đã có `issue-refresh-error` khi trang cũng lỗi). |
+| `not_found` (404) | Không gì (trang thường cũng ra `not_found`). |
+| `error` (lần đầu) | Dòng `issue-relations-error` ở **chỗ của khối Sub-issue** (UI-2: trước "Bình luận"; ở `not_loaded` sau `issue-not-loaded`). Không có dòng cha (chưa biết). |
+
+**`issue-relations-error`:** `div.relError data-testid="issue-relations-error"` (`display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-6) 0 0; max-width: var(--measure)`) gồm:
+- `p.t-meta role="status"` (`margin: 0`, chữ `--status-failed`, `display: flex; gap: var(--space-2); align-items: flex-start`): `IconWarn` (`aria-hidden`, `flex: none`, `margin-top: 3px`) + "Không tải được issue cha và sub-issue." (`role="status"` lịch sự; không `role="alert"`, không dùng `Notice`/`issue-load-error`, D-6).
+- `Button variant="secondary"` "Thử lại" (anh em sau `p`, ngoài vùng `status`) gọi `retry` của hook. Đang thử lại: dòng lỗi **ở lại**, nút `disabled` + `aria-busy="true"`, chữ "Đang thử lại…" (giữ focus, không để focus rơi về `body`). Kết quả: lỗi lại → như cũ (nút "Thử lại"); thành công → dòng lỗi mất, khối/dòng cha hiện; nếu focus đang ở nút thì chuyển vào `h2` của khối Sub-issue, không có khối thì vào link cha (`issue-parent-link` / `issue-parent-github-link`), không có gì thì vào gốc panel (panel) hoặc `main` (trang đầy đủ).
+- Tải song song với trang (gợi ý cho implementer, GATE 2 điểm 5): hook bật ngay khi ruột dựng (không chờ trang tải xong, tránh thêm một vòng chờ trước khi dòng cha hiện), nhưng chỉ render ở `ok` / `not_loaded`. Nút "Thử lại" của `issue-load-error` gọi cả `retry` của query quan hệ khi query đó đang `error` (008 AC-18 chặn `**/api/issues/**` từ đầu: sau khi bỏ chặn và bấm "Thử lại" của trang, khối quan hệ cũng tải lại, không kẹt dòng `issue-relations-error`).
+
+### UI-7. Bố cục theo bề rộng (không cuộn ngang)
+- Thân panel cạnh nhau ở 1280 (≈ 660px, nội dung ≈ 612px sau `padding: var(--space-6)`), panel phủ / trang đầy đủ 1440 (khối `max-width: var(--measure)`), cửa sổ 390 (nội dung ≈ 358px sau `padding: var(--space-4)`): **cùng một bố cục** (hai hàng mỗi dòng), không media query riêng cho khối.
+- Chống tràn: mọi flex con có `min-width: 0`; `line1` xuống dòng (`overflow-wrap: anywhere`, tối đa 2 dòng) nên nhãn `owner/repo#n` dài cũng không đẩy rộng; `line2` `flex-wrap`; dòng cha một hàng, link co (`min-width: 0`) với "…" (nhãn "Issue cha" và nhãn "Ngoài board" không co). Không phần tử nào có bề rộng cố định. Đủ để `scrollWidth ≤ clientWidth` của `.body` panel (AC-11; `overflow-x: hidden` của `.body` không được dùng để giấu tràn).
+- `StatusBadge` giữ `white-space: nowrap` (nhãn dài nhất "Chưa tải nội dung" ≈ 120px < 358px).
+
+### UI-8. Focus và bàn phím
+- Mỗi dòng con / link cha là **một** điểm Tab (không phần tử focus được lồng trong link). Thứ tự Tab theo DOM: link cha (đầu ruột) → … nội dung … → các dòng con → nút thu gọn → (dòng đếm không focus được).
+- Bấm link cha / dòng con trong panel: thân panel dựng lại theo `key` → focus vào gốc panel (D-4, `focusPanelOnIssueChange`); implementer bảo đảm cả khi link bị gỡ trước/sau render. Trang đầy đủ: như điều hướng trang hiện có.
+- j/k và Esc giữ nguyên hành vi 027/112 khi focus ở dòng con (j/k đi theo danh sách nền; Esc đóng hẳn theo Câu 1). Enter trên link = bấm.
+
+### Copy (chính xác)
+| Chỗ | Chữ |
+|---|---|
+| Nhãn dòng cha (`issue-parent`, `span.t-label`) | "Issue cha" |
+| Cha ngoài phạm vi (`data-kind="hidden"`) | "nằm ngoài phạm vi của bạn" (cả `p`: "Issue cha nằm ngoài phạm vi của bạn") |
+| Nhãn ngoài board (cha và thẻ con) | "Ngoài board" |
+| Trình đọc màn hình, link GitHub (cha ngoài board, thẻ con) | " (mở GitHub ở tab mới)" (`sr-only`) |
+| Tiêu đề khối | "Sub-issue ({total})" |
+| Nhãn dòng đã đóng | "Đã đóng" |
+| Nhãn dòng chỉ có mốc | "Chưa tải nội dung" |
+| Trình đọc màn hình trước Status / assignee | "Status " / "Giao cho " (`sr-only`) |
+| Dòng đếm ngoài phạm vi | "{hidden} sub-issue ngoài phạm vi của bạn" |
+| Dòng đếm không đọc được | "{inaccessible} sub-issue app không đọc được trên GitHub" |
+| Nút thu gọn | "Hiện thêm {k} sub-issue" / "Thu gọn" |
+| Lỗi tải | "Không tải được issue cha và sub-issue." |
+| Nút lỗi | "Thử lại" / đang gửi "Đang thử lại…" |
+
+Copy member như admin (không lệnh vận hành, không tên máy chủ). Không câu nào nêu số/title/repo của phần bị ẩn.
+
+### data-testid và thuộc tính
+- Mới: `issue-parent` (`data-kind="in_app|off_board|hidden"`), `issue-parent-link`, `issue-parent-github-link`, `issue-sub-issues`, `issue-sub-issues-total` (`data-total`, chữ = số), `sub-issue-row` (`data-kind="in_app|off_board"`, `data-closed`, `data-loaded` chỉ `in_app`, `data-sub-issue-id` chỉ `in_app`), `sub-issue-link`, `sub-issue-github-link`, `sub-issue-ref`, `sub-issue-title`, `sub-issue-status`, `sub-issue-assignees`, `sub-issue-closed`, `sub-issue-not-loaded`, `sub-issue-off-board`, `issue-sub-issues-more` (`aria-expanded`), `issue-sub-issues-hidden` (`data-count`), `issue-sub-issues-inaccessible` (`data-count`), `issue-relations-error`.
+- Ngoài D-7 (designer thêm, GATE 2 điểm 8): `sub-issue-ref`, `sub-issue-title`, `sub-issue-closed`, `sub-issue-not-loaded`, `sub-issue-off-board`, `issue-sub-issues-more`, `data-total`, `data-count`.
+- Không đổi testid cũ nào. Không testid mới bắt đầu bằng `issue-panel` (027/112 dùng tiền tố đó cho thanh trên) hay `issue-row` (Inbox).
+
+### A11y
+- Trạng thái luôn có chữ ("Đã đóng", "Chưa tải nội dung", "Ngoài board", "nằm ngoài phạm vi của bạn"), không chỉ màu; dòng đã đóng thêm `--ink-muted` cho title (phụ trợ).
+- Tương phản: `--ink`/`--ink-muted`/`--ai` trên `--bg` và `--surface-2` (hover), `--status-paused` trên `--surface-2` (nhãn `neutral`), `--status-failed` trên `--bg`: các cặp sẵn có, đạt 4.5:1 cả hai theme theo design-tokens.md.
+- `section` có `aria-labelledby` trỏ `h2`; `ul` là danh sách thật (trình đọc màn hình báo số mục); nút thu gọn có `aria-expanded` + `aria-controls`.
+- Link mở tab mới có chữ ẩn " (mở GitHub ở tab mới)"; link trong app không có.
+- Dòng cha: tên truy cập gồm nhãn "Issue cha" (`aria-labelledby` nhãn + link).
+- Dòng lỗi `role="status"` (lịch sự), nút nằm ngoài vùng `status`.
+- `lang` đúng cho từng title (`vi` / `ja`), `JaTag` trước chữ Nhật như danh sách.
+
+### AC đề xuất thêm cho e2e-writer (GATE 2 điểm 2; analyst/orchestrator quyết, designer không tự sửa mục AC)
+```gherkin
+Scenario: AC-14 Nhiều sub-issue: thu gọn 10 dòng, Hiện thêm, Thu gọn
+  Given P1 có issue G (#30, đã tải nội dung) với 12 con trên P1 (#31…#42, chỉ có mốc) theo thứ tự; admin mở panel G từ Inbox
+  Then `issue-sub-issues-total` cho biết 12; có đúng 10 `sub-issue-row` (#31…#40)
+  And `issue-sub-issues-more` có chữ "Hiện thêm 2 sub-issue", `aria-expanded="false"`
+  When bấm `issue-sub-issues-more`
+  Then có 12 `sub-issue-row`; nút có chữ "Thu gọn", `aria-expanded="true"`; focus ở `sub-issue-link` của #41
+  When bấm `issue-sub-issues-more`
+  Then có 10 `sub-issue-row`; focus ở `issue-sub-issues-more`
+```
+Ghi chú với AC đã có (không đổi AC, chỉ làm rõ): AC-1 "dòng X hiện số #10": theo quy tắc nhãn số, thẻ ngoài board hiện "fake/repo#10" (chứa "#10"; e2e dùng `toContainText`). AC-13 nên thêm ca: `off_board` luôn `owner/repo#n` (cùng repo vẫn kèm repo). AC-1 `sub-issue-status` "Doing" và `sub-issue-assignees` chứa "alice": `textContent` đúng như mục UI-3. AC-10 "có nút Thử lại": nút nằm trong `issue-relations-error`.
+
+### e2e đã khoá (rà lúc design, chỉ báo)
+Không file nào đỏ theo giao diện ở trên: mọi dữ liệu e2e đã khoá không có quan hệ (sau 054a: `subIssues` `{ total: 0 }` hoặc `null`, `parent: null`) nên hai khối không thêm DOM. Đã rà: `008…:330–343` (AC-13 `issue-not-loaded`: `getByRole("heading", level 1)` trong hộp, `issue-github-link` = 0: dòng cha dùng testid riêng và nằm ngoài hộp), `008…:394–405` (AC-18: chặn `**/api/issues/**` từ đầu; nút "Thử lại" lấy trong `issue-load-error`; UI-6 thử lại cả query quan hệ), `008…:545–561` (AC-28: lỗi khi tự cập nhật của quan hệ không hiện gì; `issue-load-error` = 0), `008…:642` (vị trí title so với sidebar: không đổi khi không có cha), `027…:395–415` (AC-15 chặn đúng `/api/issues/I_A`, không khớp `/sub-issues`), `027…:606–650` (bề rộng/scrollWidth panel), `027` AC-8/19/24, `112…:492–510` (AC-10 Tab ≤ 40: không thêm điểm Tab khi không quan hệ), `112` AC-2/3/5, `011…:338`, `105…:291` (`issue-not-loaded`), `026` (cột Việt rộng: khối nằm ngoài lưới cột), `031…:135–150` (member: route quan hệ là `read`, không 403), `106…:287`, `116…:348–361`, `:608` (ghi 403 / thân response: thân quan hệ không có bí mật, không 403), `061…:64` (chỉ đếm API vận hành). Không re-lock.
+
+### Cần duyệt ở GATE 2 (kèm mặc định đề xuất)
+1. **Vị trí khối Sub-issue:** mặc định **sau mô tả, trước "Bình luận"** (như GitHub web); `not_loaded`: sau `issue-not-loaded`. Phương án: ngay dưới đầu trang (trên các Notice và mô tả; cây việc thấy đầu tiên nhưng đẩy mô tả xuống), hoặc cuối trang sau comment.
+2. **Thu gọn:** mặc định **> 10 con thì hiện 10 + "Hiện thêm {k} sub-issue" / "Thu gọn"**, focus vào dòng 11 khi mở; thêm AC-14 (ở trên). Phương án: không thu gọn (55 dòng ≈ 2.900px, không AC mới).
+3. **Mở/đóng của dòng con:** mặc định **chỉ nhãn "Đã đóng"** (như Inbox) + title `--ink-muted`; dòng mở không nhãn. Phương án: nhãn "Đang mở" cho mọi dòng mở (rõ hơn, ồn hơn trên 55 dòng).
+4. **Đang tải quan hệ:** mặc định **không giữ chỗ** (issue không quan hệ trông như hôm nay; dòng cha chèn trên title khi tải xong, app local nên nhanh). Phương án: một dòng skeleton (nhấp nháy rồi mất ở mọi issue không quan hệ).
+5. **Tải song song + "Thử lại" của trang thử lại cả quan hệ** (UI-6). Phương án: chỉ bật query khi trang đã `ok`/`not_loaded` (đơn giản hơn, dòng cha hiện chậm thêm một vòng).
+6. **Title dòng con tối đa 2 dòng, link cha 1 dòng "…"** (tooltip có title đầy đủ). Phương án: dòng con 1 dòng như Inbox (ở 390 còn ≈ 40 ký tự).
+7. **Nhãn số thẻ ngoài board luôn kèm repo** (theo D-2), khác dòng `in_app` (`#n` khi cùng repo). Phương án: một quy tắc cho cả hai (`#10` khi cùng repo).
+8. **Ngoài AC (giữ hoặc bỏ từng mục):** testid `sub-issue-ref`, `sub-issue-title`, `sub-issue-closed`, `sub-issue-not-loaded`, `sub-issue-off-board`, `issue-sub-issues-more`, `data-total`, `data-count`; chữ ẩn "Status " / "Giao cho " / " (mở GitHub ở tab mới)"; `IconUser` trước assignee; tooltip `title`; giữ focus khi "Đang thử lại…" và chuyển focus sau khi thành công; title muted ở dòng đã đóng; không hiện mở/đóng của cha (dữ liệu có `closed`, chưa dùng).
+9. **Tiêu đề "Sub-issue ({total})"** giữ thuật ngữ GitHub (như epic, roadmap). Phương án: "Việc con ({total})".
+
+Không tự kiểm được (user/implementer xem ảnh): (a) render thật của dòng cha trên `h1` ở hai chế độ xem và trên `issue-not-loaded`; (b) nhịp hai hàng của dòng con và thẻ ngoài board ở 612px và 358px, sáng/tối; (c) cú nhảy bố cục khi dòng cha chèn trên title sau khi query quan hệ xong (điểm 4); (d) `-webkit-line-clamp` với `JaTag` inline trong Chrome/Edge trên Windows.
 
 ## Ngoài phạm vi
 - Hai panel song song cha | con (055), pin (056): dưới đường cắt.
@@ -273,3 +443,4 @@ Scenario: AC-13 Trình bày dòng (unit)
 |---|---|---|
 | 1 Phân tích | 2026-12-17 | analyst: spec draft, 13 AC (11 e2e, 2 unit), Cần UI **có**. Web only, dùng nguyên JSON 054a D-6 (054a approved, chưa cài: 054b implement sau 054a). Cỡ S–M, một lượt. Không ADR mới (bổ sung ADR-0025 "Sửa đổi 054b" khi implement; 0059 không dùng). Không re-lock dự kiến; danh sách phải giữ xanh: 008 AC-18/28, 027 AC-8/15/19/24, 112 AC-2/3/5/10/16, 031 AC-10. 6 câu hỏi mở: Câu 1 Esc sau khi đi sâu (đề xuất đóng hẳn), Câu 2 nút Quay lại (đề xuất không), Câu 3 khối ở issue chưa tải (đề xuất có), Câu 4 bấm dòng khi ở con (đề xuất giữ `replace`), Câu 5 cỡ, Câu 6 không bỏ design. Rủi ro: `history.go(-n)` với route masking (Cần kiểm chứng), thứ tự `subIssues` chưa kiểm trên GHES |
 | GATE 1 | 2026-12-17 | orchestrator tự duyệt (uỷ quyền) câu 1–6 theo mặc định analyst: Esc/Đóng sau khi đi sâu đóng hẳn panel về danh sách; không nút "Quay lại" riêng (Back trình duyệt + link cha); issue chưa tải nội dung vẫn hiện link cha và danh sách con; bấm dòng danh sách khi đang ở issue con giữ cách thay mục lịch sử của 112; một story S–M, một lượt; không bỏ design (đặc tả bằng chữ). Phạm vi member theo 054a Câu 1 = (C). Không re-lock dự kiến. Spec approved. |
+| 2 Design | 2026-12-17 | designer (đặc tả bằng chữ, không canvas): UI-1…UI-8. Dòng "Issue cha" đầu ruột (trên `h1`; ở `not_loaded` trước `issue-not-loaded`), ba dạng `in_app` / `off_board` (link GitHub + "Ngoài board") / `hidden`; khối "Sub-issue ({total})" sau mô tả, trước "Bình luận" (`not_loaded`: sau `issue-not-loaded`), dòng con hai hàng (số + title ≤ 2 dòng; "Đã đóng", "Chưa tải nội dung", Status, assignee), thẻ ngoài board cùng dáng + "Ngoài board" + mở tab mới, hai dòng đếm sau danh sách; > 10 con thu gọn 10 + "Hiện thêm {k} sub-issue"; tải: không giữ chỗ; lỗi lần đầu: `issue-relations-error` + "Thử lại" ở chỗ của khối; không cuộn ngang ở 612/358px. Token sẵn có, không primitive mới. Testid mới 19 (6 ngoài D-7, cộng `data-total`, `data-count`). Đề xuất AC-14 (thu gọn). e2e đã khoá: không đỏ, không re-lock. GATE 2: 9 điểm |
