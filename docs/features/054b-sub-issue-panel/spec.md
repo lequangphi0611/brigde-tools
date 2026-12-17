@@ -216,6 +216,7 @@ Scenario: AC-13 Trình bày dòng (unit)
 | AC-1…AC-11 | e2e | `e2e/specs/054b-sub-issue-panel.spec.ts` |
 | AC-12 | unit | `apps/app/web/src/tools/translator/features/issue-reader/issue-panel-nav.test.ts` (thêm ca) |
 | AC-13 | unit | `apps/app/web/src/tools/translator/features/issue-reader/issue-relations.test.ts` (mới; tên file theo implementer) |
+| AC-14 | e2e | `e2e/specs/054b-sub-issue-panel.spec.ts` (thêm ở GATE 2; gherkin ở mục UI "AC đề xuất thêm cho e2e-writer") |
 
 ### Re-lock e2e đã khoá
 - **Không dự kiến.** Không đổi testid, DTO, route, hành vi panel khi không đi qua khối quan hệ. Khi issue không có quan hệ, khối không thêm phần tử nào (D-2, D-7).
@@ -375,7 +376,7 @@ Copy member như admin (không lệnh vận hành, không tên máy chủ). Khô
 - Dòng lỗi `role="status"` (lịch sự), nút nằm ngoài vùng `status`.
 - `lang` đúng cho từng title (`vi` / `ja`), `JaTag` trước chữ Nhật như danh sách.
 
-### AC đề xuất thêm cho e2e-writer (GATE 2 điểm 2; analyst/orchestrator quyết, designer không tự sửa mục AC)
+### AC-14 (thêm ở GATE 2 điểm 2; trước là đề xuất của designer)
 ```gherkin
 Scenario: AC-14 Nhiều sub-issue: thu gọn 10 dòng, Hiện thêm, Thu gọn
   Given P1 có issue G (#30, đã tải nội dung) với 12 con trên P1 (#31…#42, chỉ có mốc) theo thứ tự; admin mở panel G từ Inbox
@@ -444,3 +445,4 @@ Không tự kiểm được (user/implementer xem ảnh): (a) render thật củ
 | 1 Phân tích | 2026-12-17 | analyst: spec draft, 13 AC (11 e2e, 2 unit), Cần UI **có**. Web only, dùng nguyên JSON 054a D-6 (054a approved, chưa cài: 054b implement sau 054a). Cỡ S–M, một lượt. Không ADR mới (bổ sung ADR-0025 "Sửa đổi 054b" khi implement; 0059 không dùng). Không re-lock dự kiến; danh sách phải giữ xanh: 008 AC-18/28, 027 AC-8/15/19/24, 112 AC-2/3/5/10/16, 031 AC-10. 6 câu hỏi mở: Câu 1 Esc sau khi đi sâu (đề xuất đóng hẳn), Câu 2 nút Quay lại (đề xuất không), Câu 3 khối ở issue chưa tải (đề xuất có), Câu 4 bấm dòng khi ở con (đề xuất giữ `replace`), Câu 5 cỡ, Câu 6 không bỏ design. Rủi ro: `history.go(-n)` với route masking (Cần kiểm chứng), thứ tự `subIssues` chưa kiểm trên GHES |
 | GATE 1 | 2026-12-17 | orchestrator tự duyệt (uỷ quyền) câu 1–6 theo mặc định analyst: Esc/Đóng sau khi đi sâu đóng hẳn panel về danh sách; không nút "Quay lại" riêng (Back trình duyệt + link cha); issue chưa tải nội dung vẫn hiện link cha và danh sách con; bấm dòng danh sách khi đang ở issue con giữ cách thay mục lịch sử của 112; một story S–M, một lượt; không bỏ design (đặc tả bằng chữ). Phạm vi member theo 054a Câu 1 = (C). Không re-lock dự kiến. Spec approved. |
 | 2 Design | 2026-12-17 | designer (đặc tả bằng chữ, không canvas): UI-1…UI-8. Dòng "Issue cha" đầu ruột (trên `h1`; ở `not_loaded` trước `issue-not-loaded`), ba dạng `in_app` / `off_board` (link GitHub + "Ngoài board") / `hidden`; khối "Sub-issue ({total})" sau mô tả, trước "Bình luận" (`not_loaded`: sau `issue-not-loaded`), dòng con hai hàng (số + title ≤ 2 dòng; "Đã đóng", "Chưa tải nội dung", Status, assignee), thẻ ngoài board cùng dáng + "Ngoài board" + mở tab mới, hai dòng đếm sau danh sách; > 10 con thu gọn 10 + "Hiện thêm {k} sub-issue"; tải: không giữ chỗ; lỗi lần đầu: `issue-relations-error` + "Thử lại" ở chỗ của khối; không cuộn ngang ở 612/358px. Token sẵn có, không primitive mới. Testid mới 19 (6 ngoài D-7, cộng `data-total`, `data-count`). Đề xuất AC-14 (thu gọn). e2e đã khoá: không đỏ, không re-lock. GATE 2: 9 điểm |
+| GATE 2 | 2026-12-17 | orchestrator tự duyệt (uỷ quyền) điểm 1–9 theo mặc định designer: khối sau mô tả, trước Bình luận; thu gọn khi > 10 con, thêm AC-14 (e2e) vào mục AC; chỉ dòng đã đóng có nhãn; không giữ chỗ khi đang tải; tải quan hệ song song, "Thử lại" của trang thử lại cả quan hệ; title con 2 dòng, link cha 1 dòng; thẻ ngoài board luôn kèm repo (AC-13 thêm ca này); nhận chi tiết ngoài AC; tiêu đề "Sub-issue ({total})". Không re-lock. Cần người nhìn ảnh 4 chỗ (bảng kiểm Windows). |
