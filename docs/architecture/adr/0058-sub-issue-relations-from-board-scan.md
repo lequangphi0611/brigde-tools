@@ -1,6 +1,6 @@
 # ADR-0058: Quan hệ cha/con sub-issue: Sub-issues gốc đọc ở lần quét board, lưu theo issue, read model theo phạm vi
 
-- Trạng thái: Proposed (2026-12-17, phân tích 054a; chờ GATE 1)
+- Trạng thái: Accepted (2026-12-17, triển khai 054a; Proposed cùng ngày ở bước phân tích)
 - Ngày: 2026-12-17
 - Bổ sung: ADR-0010 (port `GitHubGateway` hai pha: lần quét trả thêm quan hệ, adapter tự phân trang danh sách con), ADR-0022 (thêm trường vào query quét, cùng ngưỡng chi phí `scanMs` ≤ 2 lần), ADR-0050 (tiền lệ `ScanOptions.assignees`: cờ trên `ScanOptions` để query cũ giữ nguyên từng byte), ADR-0056 (kế hoạch dọn khi gỡ board: thêm hai bảng con của `issue`), ADR-0013 (read model chỉ đọc)
 - Liên quan: story 054a (`docs/features/054a-sub-issue-relations/spec.md`), 054b (panel); spike 053 (`docs/spikes/sub-issues.md` mục "Lần 1" và "Kết luận cho 054a", spec `docs/features/053-sub-issue-spike/spec.md`); epic `docs/product/epics/member-self-serve.md` (Nhật ký QĐ 7, mục 6 "M0 song song + M5", mục 8 "ADR E", mục 12 câu 8); epic `docs/product/epics/issue-split-view.md` (mục 2 "Member", Phản biện 7, 8); 031 (ngoài phạm vi = không tồn tại)
@@ -41,6 +41,17 @@
 - (−) Một trang phụ lỗi làm cả chu kỳ của board `FAIL` (dịch/báo của board đó trễ một vòng).
 - (−) Quan hệ của issue đã rời mọi board không còn được làm mới (giữ bản cuối); admin vẫn xem được.
 - (−) Thứ tự `subIssues` trả về = thứ tự trên GitHub web: **cần kiểm chứng** trên GHES (bảng kiểm Windows của 054a).
+
+## Ghi nhận khi triển khai (054a)
+- Code: port `shared/ports/github-gateway.port.ts` (`ScanRelations`, `RelatedIssueRef`, `ScanOptions.relations`, `ProjectScan.subIssuePages`); adapter `gh-cli/gh-cli-gateway.ts` (`SCAN_RELATIONS_FIELDS`, `SUB_ISSUE_PAGE_QUERY`); domain `contexts/tracking/domain/issue-relations.ts` (`IssueRelations`, `sameRelations`), `related-issue-visibility.ts` (`relatedIssueVisibility`: `in_app` / `hidden` / `off_board`; node `null` tính `inaccessible` ở read model, không qua hàm); read model `queries/issue-sub-issues.ts`; migration `0039-sub-issue-relations.sql`.
+- Query quét có quan hệ vẫn tên operation `ScanProject` (chỉ nối thêm trường sau phần assignees); `relations: false` giữ nguyên từng byte. Trang phụ: operation `SubIssuePage($id, $cursor)`, 50 con một trang.
+- Phản hồi `partial` (có `errors`) của `SubIssuePage` vẫn nhận nếu còn `node`; con `null` giữ như ở trang quét. Thiếu `node` hoặc cursor hỏng → `GitHubFailure` (`bad_output`, hoặc theo `failureHint` khi partial).
+- Không tạo index trên `issue_sub_issue.child_node_id`: không câu đọc nào tra theo con (cha của một issue đọc từ `issue_relation` của chính nó).
+- `ProjectIssue.status` là trường tuỳ chọn khi ghi: `undefined` = giữ giá trị đang lưu (nơi gọi cũ như `setOnBoard`, đọc theo yêu cầu không biết Status); `null` = ghi `NULL`. `IssueBoard.status` luôn có (`string | null`).
+- Chỉ ghi quan hệ cho issue đã có hàng `issue`; issue mới phát hiện ở chu kỳ thường có hàng `issue` trước transaction cuối nên được ghi cùng chu kỳ.
+- Dòng `[poll]` thêm `subPages=<n>` ở cả BASELINE, OK, PARTIAL. Không thêm `relChanged` (D-8 để tuỳ chọn).
+- Adapter của spike 053 (`scanProjectWithRelations`) giữ kiểu `RelatedIssueRef` riêng; trong `gh-cli-gateway.ts` kiểu của port nhập dưới tên `ScanRelatedIssueRef`.
+- Fake: `GitHubFixture.extraIssueStates` (trạng thái của issue ngoài board); `FakeGitHub.scanProject` tra cha/con qua mọi board đã nạp (cùng cha trên nhiều board: board nạp trước thắng).
 
 ## Để mở
 - Panel, copy, cách hiện con không đọc được / ngoài phạm vi: 054b.

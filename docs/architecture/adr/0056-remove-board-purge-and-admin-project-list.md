@@ -66,6 +66,9 @@
 - Route `scoped` (ADR-0053 Bổ sung 120b): `POST /api/projects/:seq/close-rule/inspect` (thân `{}`, đọc field của board bằng `describeProject`; bị từ chối thì không gọi GitHub), `PUT /api/projects/:seq/close-rule`. Log `[projects] CLOSE_RULE …` chỉ mã, số, `userId` (không tên field/cột).
 - Web: hộp chung `close-rule-dialog` (feature `tools/translator/features/close-rule`), mở từ nút "Quy tắc đóng" ở ô Thao tác của board `app` trên màn project (admin) và ở đầu Backlog (member là người thêm, cùng điều kiện nút gỡ; không phụ thuộc người xem khác). Phần chọn field/cột tách từ wizard (`RulesPicker`). Không migration, không ADR mới.
 
+## Bổ sung 054a (`docs/features/054a-sub-issue-relations/spec.md`, ADR-0058)
+- `purgeIssues` xoá thêm `issue_sub_issue` (theo `parent_id`) và `issue_relation` (theo `issue_id`) trước `project_issue` và `issue`. Issue được giữ (còn trên board đang theo dõi khác) giữ nguyên quan hệ; con/cha trỏ tới issue vừa xoá hiện thành thẻ ngoài app (`off_board`) từ dữ liệu đã lưu.
+
 ## Để mở
 - Dọn dữ liệu của board bỏ qua `config.json`; gỡ board nguồn `config` từ UI.
 - ~~Loại mục `self_granted` (119) trong `activity` và huy hiệu~~ (đã làm ở 119, ADR-0057 QĐ 6: cùng danh sách, cùng luật `isNew`, câu trình đọc màn hình của huy hiệu theo loại mục); chuông báo admin (Để sau của epic).
