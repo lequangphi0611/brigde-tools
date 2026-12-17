@@ -1,6 +1,6 @@
 # ADR-0057: Member tự cấp quyền xem board đã theo dõi; cờ "board hạn chế" và giá trị mặc định theo đường ghi
 
-- Trạng thái: Proposed (2026-12-16, phân tích 119)
+- Trạng thái: Proposed (2026-12-16, phân tích 119; Lựa chọn 1 user chốt "Mở sẵn" 2026-12-16 23:13Z, ghi 2026-12-17)
 - Ngày: 2026-12-16
 - Bổ sung: ADR-0055 (thứ tự kiểm của `InspectProject`/`AddProject`: nhánh "board đang theo dõi ngoài phạm vi" tách đôi; dùng lại `GrantProjectToAdder` cho đường cấp quyền thứ hai), ADR-0056 (loại mục `self_granted` trong `activity[]` và huy hiệu của màn project; gỡ board xoá lịch sử tự cấp), ADR-0053 (route `scoped` thứ bảy: tự cấp), ADR-0031 (một đường ghi quyền cộng thêm nữa, do chính member kích hoạt)
 - Liên quan: story 119 (`docs/features/119-member-self-grant-board/spec.md`); epic `docs/product/epics/member-self-serve.md` (Nhật ký QĐ 4, QĐ 5, dòng "Trả lời mục 13" câu 1 và 3, dòng "Bỏ hai spike" 13:29Z; mục 7 "Không nên cắt", mục 8 "ADR D", mục 10 dòng 1, mục 12 câu 5); ADR-0011 (event đồng bộ trong transaction), ADR-0028 (tool không import context nền tảng)
@@ -15,7 +15,7 @@
 - Quyền ở Identity (`user_project_grant`, không có cột nguồn hay thời điểm); project ở Tracking. `GrantProjectToAdder` (118) đã là "cộng thêm một project cho member có quyền tool".
 
 ## Các lựa chọn
-1. **Giá trị mặc định của cờ:** (a) theo đường ghi: admin thêm trong app → mở; member thêm, hàng `config` mới, hàng có sẵn lúc nâng cấp → hạn chế; (b) mọi board thêm trong app mở, `config`/có sẵn hạn chế; (c) mọi board mở (đúng chữ "admin đặt"); (d) mọi board hạn chế (admin "mở" từng board). (c) mở ngầm mọi board có sẵn khi cài và đổi hành vi e2e 118 AC-3; (b) làm câu 118 "chỉ bạn và admin xem được" thành sai và người thêm mất quyền gỡ khi có người tự cấp; (d) đảo nghĩa "cờ do admin đặt". → (a), giữ mọi lời hứa "ai xem" đã có (nâng cấp, `config`, QĐ 4) và chỉ mở board admin chủ động thêm trong app; chờ GATE 1 (chạm epic).
+1. **Giá trị mặc định của cờ:** (a) theo đường ghi: admin thêm trong app → mở; member thêm, hàng `config` mới, hàng có sẵn lúc nâng cấp → hạn chế; (b) mọi board thêm trong app mở, `config`/có sẵn hạn chế; (c) mọi board mở (đúng chữ "admin đặt"); (d) mọi board hạn chế (admin "mở" từng board). (c) mở ngầm mọi board có sẵn khi cài và đổi hành vi e2e 118 AC-3; (b) làm câu 118 "chỉ bạn và admin xem được" thành sai và người thêm mất quyền gỡ khi có người tự cấp; (d) đảo nghĩa "cờ do admin đặt"; (e) "Mở sẵn": board `config`, board có sẵn lúc nâng cấp, board admin thêm → mở; board member thêm → hạn chế: giữ QĐ 4 và câu 118 cho board member thêm từ 119, đúng chữ "cờ do admin đặt" cho phần còn lại, nhưng mở ngầm board có sẵn khi cài và đổi hành vi e2e 118 AC-3. Analyst đề xuất (a); **user chọn (e)** (2026-12-16 23:13Z, "1 Mở sẵn") và duyệt re-lock e2e 118 AC-3 (`e2e/specs/118-member-add-board.spec.ts:372–384`: admin bật hạn chế `org:fake/1` trước khi kiểm, khẳng định `tracked_not_granted` giữ nguyên). → (e).
 2. **Lưu cờ:** (a) cột `restricted` trên `tracked_project`; (b) danh sách trong `SettingStore` như owner cho phép. (b) phải dọn khi gỡ/theo dõi lại và tách khỏi hàng project. → (a).
 3. **Quyết định tự cấp:** hàm thuần `selfGrantDecision`, thứ tự: trong phạm vi → `already_granted`; owner không được phép → `owner_not_allowed`; không theo dõi → `not_tracked`; hạn chế → `restricted`; còn lại → `grantable`. Giữ thứ tự 118 (owner không được phép không cho biết board có được theo dõi không). `InspectProject`/`AddProject` dùng cùng thứ tự: hạn chế → `tracked_not_granted` (như 118), không hạn chế → `self_grantable` (không ghi, không gọi GitHub).
 4. **Khi nào cấp và cấp thế nào:** (a) route riêng `POST /api/projects/self-grant` (`scoped`), use case `SelfGrantProject` một `UnitOfWork`, phát `ProjectSelfGranted`, composition root nối sang `GrantProjectToAdder` (cùng transaction); (b) `inspect` tự cấp luôn (route đọc có tác dụng ghi, member dán thử là mở quyền); (c) `AddProject` tự cấp khi gặp board đã theo dõi (gộp hai nghĩa vào "Thêm"). → (a). Identity không import `tools/`.
@@ -24,8 +24,8 @@
 7. **Đặt cờ:** chỉ admin, `PUT /api/projects/:seq/restricted` (`write`), mọi nguồn kể cả `config`; đổi cờ không đổi quyền đã cấp (epic mục 12 câu 5: không thu hồi).
 
 ## Quyết định
-1. **`TrackedProject.restricted: boolean`**, migration `0038-project-restricted-self-grant.sql`: cột `restricted INTEGER NOT NULL DEFAULT 0 CHECK (restricted IN (0,1))`, `UPDATE … SET restricted = 1` cho mọi hàng có sẵn.
-2. **Mặc định theo đường ghi** (`defaultRestricted`): `AddProject` phạm vi `all` → `false`; phạm vi `only` → `true` (cả hàng mới và theo dõi lại); `SyncConfiguredProjects` tạo hàng `config` → `true`, cập nhật/chiếm/theo dõi lại → giữ nguyên. (Chờ GATE 1, Lựa chọn 1.)
+1. **`TrackedProject.restricted: boolean`**, migration `0038-project-restricted-self-grant.sql`: cột `restricted INTEGER NOT NULL DEFAULT 0 CHECK (restricted IN (0,1))`, **không** `UPDATE`: mọi hàng có sẵn (kể cả `config`, hàng member thêm qua 118, hàng đã bỏ) = 0, không hạn chế (Lựa chọn 1 (e)).
+2. **Mặc định theo đường ghi** (`defaultRestricted`): `AddProject` phạm vi `all` → `false`; phạm vi `only` → `true` (cả hàng mới và theo dõi lại); `SyncConfiguredProjects` tạo hàng `config` → `false`, cập nhật/chiếm/theo dõi lại → giữ nguyên. (Lựa chọn 1 (e), user chốt.)
 3. **`selfGrantDecision`** như Lựa chọn 3; `InspectProject`/`AddProject` thêm kết quả `self_grantable { seq, title }` (HTTP `409 { error: "self_grantable", title }`, không `seq`/`source`); `tracked_not_granted` giữ nguyên mã, thân, copy cho board hạn chế.
 4. **`SelfGrantProject.run(url, { userId, scope })`** → `granted { seq }` | `invalid` | `already_tracked { seq, source }` | `owner_not_allowed` | `not_tracked` | `tracked_not_granted`; khi `grantable`: `recordSelfGrant` + phát `ProjectSelfGranted { projectId, userId, occurredAt }`; `wireProjectSelfGrantedGrant` (composition root, nhánh thật và fake) gọi `GrantProjectToAdder.handle({ userId, tool: "translator", projectId })`; handler ném → rollback. Không gọi GitHub.
 5. **Bảng `project_self_grant (id, project_id → tracked_project, user_id > 0, granted_at)`**; `RemoveProject` xoá lịch sử của board trong cùng transaction.
@@ -34,8 +34,9 @@
 
 ## Hệ quả
 - (+) Member tự mở board đồng nghiệp đã đưa vào app mà không nhờ admin, không gọi `gh`; admin thấy ai tự cấp, lúc nào, trên màn project và huy hiệu có sẵn.
-- (+) Nâng cấp không mở rộng ai xem board nào; lời hứa "chỉ bạn và admin xem được" của 118 giữ đúng; e2e đã khoá không đổi.
-- (−) Ngay sau khi cài, không board có sẵn nào tự cấp được tới khi admin bỏ hạn chế; board member thêm cần admin bỏ hạn chế thì đồng nghiệp mới tự cấp được (theo Quyết định 2).
+- (+) Tự cấp dùng được ngay khi cài, không cần admin mở từng board; lời hứa "chỉ bạn và admin xem được" của 118 giữ đúng cho board member thêm từ 119.
+- (−) Nâng cấp mở rộng ngầm ai xem được: ngay khi cài, member có translator tự cấp được mọi board đang theo dõi của owner được phép, kể cả board `config`, board admin từng chỉ cấp cho vài người (link mời 058, màn Thành viên 033) và board member thêm qua 118 trước khi nâng cấp (migration không đọc vai trò người thêm, khác context); admin phải bật hạn chế những board cần giữ kín. Board member thêm từ 119 cần admin bỏ hạn chế thì đồng nghiệp mới tự cấp được (Quyết định 2).
+- (−) Re-lock e2e 118 AC-3 (`:372–384`, user duyệt, ngoài mục 9 của epic): chèn bước admin bật hạn chế `org:fake/1` trước khi khẳng định `tracked_not_granted`.
 - (−) Rủi ro mục 10 dòng 1 của epic áp cho tự cấp: member trong owner được phép mở được board của repo họ không có quyền trên GHES.
 - (−) Bật hạn chế không thu hồi quyền đã tự cấp; màn Thành viên "ghi sau thắng" (033) xoá được quyền tự cấp trong khi lịch sử vẫn ghi lượt đó (lịch sử là "đã từng", số member là "đang").
 - (−) Admin bỏ hạn chế board member thêm → có người tự cấp → người thêm không gỡ được nữa (`shared_with_others`, 120a).
