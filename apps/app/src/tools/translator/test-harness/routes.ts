@@ -45,6 +45,8 @@ const boardIssueSchema = z.object({
   state: z.enum(["OPEN", "CLOSED"]).optional(),
   status: z.string().optional(),
   onBoard: z.boolean().optional(),
+  /** 054a: node id con theo thứ tự GitHub (`GitHubFixture.subIssues`). */
+  subIssues: z.array(z.string()).optional(),
 });
 
 const boardSchema = z.object({

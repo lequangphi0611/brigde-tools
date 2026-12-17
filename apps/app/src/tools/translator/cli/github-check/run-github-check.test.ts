@@ -436,7 +436,7 @@ describe("github-check --sub-issues (053)", () => {
     for (const q of [scans[3], scans[4]]) expect(q).toBe(scans[0]);
     // Quét của poller: đúng query scanProject(…, assignees true), gửi qua GhCliGateway.
     const fake2 = setupFakeGh(subFixture(), "ok", {}, { GH_HOST: HOST });
-    await new GhCliGateway(fake2.config).scanProject({ owner: `${MARK}acme`, ownerType: "org", number: 3 }, { statusField: "Status", assignees: true });
+    await new GhCliGateway(fake2.config).scanProject({ owner: `${MARK}acme`, ownerType: "org", number: 3 }, { statusField: "Status", assignees: true, relations: false });
     expect(queries(r.calls, "ScanProject")).toEqual([queries(fake2.calls, "ScanProject")[0], queries(fake2.calls, "ScanProject")[0]]);
     const vars = r.calls().map((c) => JSON.parse(c.stdin).variables);
     for (const v of vars.slice(1)) expect(v).toEqual({ owner: `${MARK}acme`, number: 3, cursor: null, statusField: "Status", withStatus: true });
@@ -658,5 +658,5 @@ describe("hàm thuần", () => {
 
 function stamp(nodeId: string, t: "t1" | "t2" = "t1", state: "OPEN" | "CLOSED" = "OPEN"): ProjectIssueStamp {
   const updatedAt = t === "t1" ? "2026-11-01T00:00:00Z" : "2026-11-02T00:00:00Z";
-  return { nodeId, updatedAt, state, repo: "r/r", number: 1, url: "u", title: "t", status: null, assignees: null };
+  return { nodeId, updatedAt, state, repo: "r/r", number: 1, url: "u", title: "t", status: null, assignees: null, relations: null };
 }

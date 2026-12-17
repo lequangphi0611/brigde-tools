@@ -9,9 +9,9 @@ const gateway = (fixture: GitHubFixture, mode = "ok", env: Record<string, string
   const fake = setupFakeGh(fixture, mode, extra, { GH_HOST: "ghes.example.test", ...env });
   return { gw: new GhCliGateway(fake.config), calls: fake.calls };
 };
-const N = { statusField: null, assignees: false };
+const N = { statusField: null, assignees: false, relations: false };
 
-runGitHubGatewayContract("GhCliGateway + fake gh", { create: (fixture) => gateway(fixture).gw });
+runGitHubGatewayContract("GhCliGateway + fake gh", { create: (fixture) => gateway(fixture).gw, relations: false });
 
 describe("GhCliGateway.scanProject", () => {
   it("AC-20: title thiếu hoặc không phải chuỗi -> null, scan vẫn OK", async () => {
@@ -42,7 +42,7 @@ describe("GhCliGateway.scanProject", () => {
 
   it("AC-1b: tên field nằm trong variables, không nằm trong chuỗi query; statusField null -> withStatus false", async () => {
     const { gw, calls } = gateway(contractFixture());
-    await gw.scanProject(CONTRACT_PROJECT, { statusField: "Trạng thái-marker", assignees: false });
+    await gw.scanProject(CONTRACT_PROJECT, { statusField: "Trạng thái-marker", assignees: false, relations: false });
     const first = JSON.parse(calls()[0]!.stdin);
     expect(first.variables).toMatchObject({ statusField: "Trạng thái-marker", withStatus: true });
     expect(first.query).not.toContain("marker");
@@ -359,12 +359,12 @@ describe("GhCliGateway: assignees ở pha quét (110; 105 qua port)", () => {
   it("110 AC-1 (105 AC-5: khi assignees false): scanProject gửi query đúng từng byte như trước 110 (org và user), không có assignees, stamp có assignees null", async () => {
     const { gw, calls } = gateway(contractFixture());
     const org = await gw.scanProject(CONTRACT_PROJECT, N);
-    await gw.scanProject({ ...CONTRACT_PROJECT, ownerType: "user" }, { statusField: "Status", assignees: false });
+    await gw.scanProject({ ...CONTRACT_PROJECT, ownerType: "user" }, { statusField: "Status", assignees: false, relations: false });
     const [q1, q2] = calls().map((c) => JSON.parse(c.stdin).query as string);
     expect(q1).toBe(SCAN_QUERY_BEFORE_110);
     expect(q2).toBe(SCAN_QUERY_BEFORE_110.replace("organization(login: $owner)", "user(login: $owner)"));
     expect(q1).not.toContain("assignees");
-    expect(Object.keys(org).sort()).toEqual(["issues", "pages", "skipped", "statusField", "title"]);
+    expect(Object.keys(org).sort()).toEqual(["issues", "pages", "skipped", "statusField", "subIssuePages", "title"]);
     expect(org.issues.map((i) => i.assignees)).toEqual([null, null, null, null]);
   });
 
@@ -379,13 +379,13 @@ describe("GhCliGateway: assignees ở pha quét (110; 105 qua port)", () => {
       ],
     };
     const { gw, calls } = gateway(fixture);
-    const scan = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true });
+    const scan = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true, relations: false });
     expect(scan.issues.map((i) => [i.nodeId, i.assignees])).toEqual([
       ["I_a", { logins: ["Fake-User", "dn-github"], total: 2 }],
       ["I_b", { logins: [], total: 0 }],
       ["I_c", { logins: many.slice(0, 20), total: 25 }],
     ]);
-    expect(Object.keys(scan).sort()).toEqual(["issues", "pages", "skipped", "statusField", "title"]);
+    expect(Object.keys(scan).sort()).toEqual(["issues", "pages", "skipped", "statusField", "subIssuePages", "title"]);
     expect(JSON.parse(calls()[0]!.stdin).query).toBe(
       SCAN_QUERY_BEFORE_110.replace("repository { nameWithOwner } } }", "repository { nameWithOwner } assignees(first: 20) { totalCount nodes { login } } } }"),
     );
@@ -393,7 +393,7 @@ describe("GhCliGateway: assignees ở pha quét (110; 105 qua port)", () => {
 
   it("105 AC-5: assignees-unsupported + assignees true → GitHubFailure (process_failed), như lỗi quét khác", async () => {
     const { gw } = gateway(contractFixture(), "assignees-unsupported");
-    await expect(gw.scanProject(CONTRACT_PROJECT, { statusField: null, assignees: true })).rejects.toMatchObject({ name: "GitHubFailure", reason: "process_failed" });
+    await expect(gw.scanProject(CONTRACT_PROJECT, { statusField: null, assignees: true, relations: false })).rejects.toMatchObject({ name: "GitHubFailure", reason: "process_failed" });
   });
 
   it("scanProjectWithAssignees: cùng operationName và biến, query thêm assignees(first: 20) { totalCount nodes { login } }; bảng nodeId -> { logins, total }", async () => {
@@ -529,7 +529,7 @@ describe("GhCliGateway: sub-issue (053, ngoài port)", () => {
     expect(body.variables).toEqual({ owner: "acme", number: 3, cursor: null, statusField: "Status", withStatus: true });
     expect(scan.issues.map((i) => i.nodeId)).toEqual(["I_a", "I_b"]);
     expect(scan.errorPages).toBe(0);
-    expect(Object.keys(scan).sort()).toEqual(["errorPages", "issues", "pages", "relations", "skipped", "statusField", "title"]);
+    expect(Object.keys(scan).sort()).toEqual(["errorPages", "issues", "pages", "relations", "skipped", "statusField", "subIssuePages", "title"]);
     expect(scan.relations.get("I_a")).toEqual({
       parent: null,
       subIssues: { total: 3, nodes: [{ nodeId: "I_b", repo: "acme/web", number: 2 }, { nodeId: "X_c", repo: "acme/other", number: 9 }, null] },

@@ -21,6 +21,8 @@ export interface SeedIssue {
   status?: string;
   /** `false`: issue tồn tại trên GitHub nhưng không nằm trên board (vào `extraIssues` của fake). Mặc định trên board. */
   onBoard?: false;
+  /** 054a: node id con theo thứ tự GitHub (Sub-issues gốc); id không có trên board nào / ngoài board nào = con không đọc được. Nạp lại board thì thay. */
+  subIssues?: string[];
 }
 
 /** Project khai báo cho `setProjects` (013a); mặc định ownerType "org", statusField "Status", closedStatuses []. */

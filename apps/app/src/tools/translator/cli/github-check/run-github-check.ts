@@ -390,7 +390,7 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
   if (args.subProbeUrl !== null) return runSubIssueProbe(gateway, args, options);
   try {
     const t0 = performance.now();
-    const scan = await gateway.scanProject(args.project, { statusField: args.statusField, assignees: false });
+    const scan = await gateway.scanProject(args.project, { statusField: args.statusField, assignees: false, relations: false });
     const scanMs = Math.round(performance.now() - t0);
 
     const since = now.getTime() - args.days * 86_400_000;
@@ -448,7 +448,7 @@ async function runRelevance(gateway: CheckGateway, args: Args, now: Date, stdout
   }
 
   try {
-    const scanOpts = { statusField: args.statusField, assignees: false };
+    const scanOpts = { statusField: args.statusField, assignees: false, relations: false };
     const plain: number[] = [];
     const withA: number[] = [];
     let pages = 0;
@@ -602,7 +602,7 @@ async function runSubIssues(gateway: CheckGateway, args: Args, host: string, std
       // Xen kẽ quét của poller (đúng query `scanProject(…, assignees true)`) / quét kèm quan hệ.
       for (let k = 0; k < args.repeat; k++) {
         const t0 = performance.now();
-        pages = (await gateway.scanProject(args.project, { statusField: args.statusField, assignees: true })).pages;
+        pages = (await gateway.scanProject(args.project, { statusField: args.statusField, assignees: true, relations: false })).pages;
         plain.push(performance.now() - t0);
         const t1 = performance.now();
         pagesRel = (await gateway.scanProjectWithRelations(args.project, scanOpts(relFields))).pages;

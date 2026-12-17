@@ -175,7 +175,7 @@ describe("011 /__test__/github", () => {
   it("POST /github/issues nhận onBoard:false: issue không trên board, fetchIssueByNumber vẫn thấy", async () => {
     const { deps, post } = setup();
     await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z"), { ...snap("X", "2026-11-20T10:00:00Z"), number: 30, onBoard: false }]);
-    const scan = await deps.github.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false });
+    const scan = await deps.github.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false, relations: false });
     expect(scan.issues.map((i) => i.nodeId)).toEqual(["A"]);
     expect((await deps.github.fetchIssueByNumber({ repo: "o/r", number: 30 }))?.nodeId).toBe("X");
   });

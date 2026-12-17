@@ -16,7 +16,7 @@ import {
 } from "./sub-issues.ts";
 
 const HOST = "ghes.example.test";
-const stamp = (nodeId: string, repo = "acme/web", number = 1, updatedAt = "2026-11-01T00:00:00Z"): ProjectIssueStamp => ({ nodeId, updatedAt, state: "OPEN", repo, number, url: "u", title: "t", status: null, assignees: null });
+const stamp = (nodeId: string, repo = "acme/web", number = 1, updatedAt = "2026-11-01T00:00:00Z"): ProjectIssueStamp => ({ nodeId, updatedAt, state: "OPEN", repo, number, url: "u", title: "t", status: null, assignees: null, relations: null });
 const ref = (nodeId: string, repo = "acme/web", number = 1): RelatedIssueRef => ({ nodeId, repo, number });
 const scanOf = (issues: ProjectIssueStamp[], relations: Record<string, IssueRelations>, errorPages = 0) => ({ issues, relations: new Map(Object.entries(relations)), errorPages });
 

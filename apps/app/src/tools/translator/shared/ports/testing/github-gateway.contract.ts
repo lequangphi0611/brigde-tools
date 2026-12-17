@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FixtureItem, GitHubFixture } from "../../../test-harness/github-fixture.ts";
-import type { GitHubCommentSnapshot, GitHubGateway, GitHubIssueSnapshot, ProjectRef } from "../github-gateway.port.ts";
+import type { GitHubCommentSnapshot, GitHubGateway, GitHubIssueSnapshot, ProjectRef, RelatedIssueRef } from "../github-gateway.port.ts";
 
 /**
  * Bộ hợp đồng chung cho mọi `GitHubGateway` (ADR-0002, AC-9): `FakeGitHub` và `GhCliGateway` + fake gh
@@ -76,23 +76,26 @@ export function contractFixture(): GitHubFixture {
 const manyComments = (n: number): GitHubCommentSnapshot[] =>
   Array.from({ length: n }, (_, i) => comment(`C_${String(i).padStart(3, "0")}`, "suzuki", `コメント ${i}`, new Date(Date.UTC(2026, 10, 5, 0, 0, i)).toISOString()));
 
-export function runGitHubGatewayContract(name: string, options: { create: (fixture: GitHubFixture) => GitHubGateway | Promise<GitHubGateway> }): void {
+export function runGitHubGatewayContract(
+  name: string,
+  options: { create: (fixture: GitHubFixture) => GitHubGateway | Promise<GitHubGateway>; /** 054a: tạm tắt nhóm quan hệ (adapter chưa có). */ relations?: boolean },
+): void {
   const make = async (patch: Partial<GitHubFixture> = {}) => options.create({ ...contractFixture(), ...patch });
 
   describe(`GitHubGateway contract: ${name}`, () => {
     it("scanProject trả tên project (ProjectV2.title)", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false, relations: false });
       expect(scan.title).toBe(CONTRACT_TITLE);
     });
 
     it("scanProject trả state và status, không áp quy tắc close, mốc là Issue.updatedAt", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false, relations: false });
       expect(scan.statusField).toBe("found");
       expect(scan.issues).toEqual([
-        { nodeId: "I_open", updatedAt: "2026-11-03T00:00:00Z", state: "OPEN", ...CARD(1, "ログイン不具合"), status: { name: "In Progress", optionId: "opt_1" }, assignees: null },
-        { nodeId: "I_closed", updatedAt: "2026-11-02T00:00:00Z", state: "CLOSED", ...CARD(2, "ログイン不具合"), status: { name: "Done", optionId: "opt_2" }, assignees: null },
-        { nodeId: "I_nostatus", updatedAt: "2026-11-01T00:00:00Z", state: "OPEN", ...CARD(3, "ログイン不具合"), status: null, assignees: null },
-        { nodeId: "I_1", updatedAt: "2026-11-04T00:00:00Z", state: "OPEN", ...CARD(4, "日本語のタイトル 🙂"), status: null, assignees: null },
+        { nodeId: "I_open", updatedAt: "2026-11-03T00:00:00Z", state: "OPEN", ...CARD(1, "ログイン不具合"), status: { name: "In Progress", optionId: "opt_1" }, assignees: null, relations: null },
+        { nodeId: "I_closed", updatedAt: "2026-11-02T00:00:00Z", state: "CLOSED", ...CARD(2, "ログイン不具合"), status: { name: "Done", optionId: "opt_2" }, assignees: null, relations: null },
+        { nodeId: "I_nostatus", updatedAt: "2026-11-01T00:00:00Z", state: "OPEN", ...CARD(3, "ログイン不具合"), status: null, assignees: null, relations: null },
+        { nodeId: "I_1", updatedAt: "2026-11-04T00:00:00Z", state: "OPEN", ...CARD(4, "日本語のタイトル 🙂"), status: null, assignees: null, relations: null },
       ]);
       expect(scan.pages).toBe(1);
     });
@@ -103,36 +106,36 @@ export function runGitHubGatewayContract(name: string, options: { create: (fixtu
         it.kind === "issue" && it.issue.nodeId === "I_open" ? { ...it, issue: { ...it.issue, assignees: ["Fake-User", "dn-github"] } } : it,
       );
       const gw = await make({ items });
-      const withA = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true });
+      const withA = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true, relations: false });
       expect(withA.issues.map((i) => [i.nodeId, i.assignees])).toEqual([
         ["I_open", { logins: ["Fake-User", "dn-github"], total: 2 }],
         ["I_closed", { logins: ["tanaka"], total: 1 }],
         ["I_nostatus", { logins: ["tanaka"], total: 1 }],
         ["I_1", { logins: ["tanaka"], total: 1 }],
       ]);
-      const without = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
+      const without = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false, relations: false });
       expect(without.issues.map((i) => i.assignees)).toEqual([null, null, null, null]);
     });
 
     it("scanProject đếm PR, draft, item không có quyền vào skipped", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false, relations: false });
       expect(scan.skipped).toEqual({ pullRequest: 2, draftIssue: 1, inaccessible: 1 });
     });
 
     it("tên field không có trong project -> missing, mọi status null", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Trạng thái", assignees: false });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: "Trạng thái", assignees: false, relations: false });
       expect(scan.statusField).toBe("missing");
       expect(scan.issues.map((i) => i.status)).toEqual([null, null, null, null]);
     });
 
     it("field Status kiểu text -> not_single_select, mọi status null", async () => {
-      const scan = await (await make({ statusField: { name: "Status", kind: "text", options: [] } })).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false });
+      const scan = await (await make({ statusField: { name: "Status", kind: "text", options: [] } })).scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false, relations: false });
       expect(scan.statusField).toBe("not_single_select");
       expect(scan.issues.map((i) => i.status)).toEqual([null, null, null, null]);
     });
 
     it("statusField null -> not_requested, mọi status null, state vẫn trả", async () => {
-      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: null, assignees: false });
+      const scan = await (await make()).scanProject(CONTRACT_PROJECT, { statusField: null, assignees: false, relations: false });
       expect(scan.statusField).toBe("not_requested");
       expect(scan.issues.map((i) => i.status)).toEqual([null, null, null, null]);
       expect(scan.issues.find((i) => i.nodeId === "I_closed")?.state).toBe("CLOSED");
@@ -266,6 +269,67 @@ export function runGitHubGatewayContract(name: string, options: { create: (fixtu
         expect(await gateway.findUser("zz-user")).toEqual({ login: "ZZ-User" });
         expect(await gateway.findUser("ZZ-USER")).toEqual({ login: "ZZ-User" });
         expect(await gateway.findUser("khong-co")).toBeNull();
+      });
+    });
+
+    describe.runIf(options.relations !== false)("054a quan hệ cha/con (AC-8)", () => {
+      const R = { statusField: "Status", assignees: true, relations: true } as const;
+      const onBoard = (nodeId: string, number: number, patch: Partial<Extract<FixtureItem, { kind: "issue" }>> = {}): FixtureItem => ({
+        kind: "issue",
+        issue: issue(nodeId, { number, title: `課題 ${number}` }),
+        ...patch,
+      });
+      const refOf = (nodeId: string, number: number, state: "OPEN" | "CLOSED" = "OPEN", repo = "acme/web"): RelatedIssueRef => ({
+        nodeId,
+        repo,
+        number,
+        url: `https://ghes.example.test/${repo}/issues/${number}`,
+        title: `課題 ${number}`,
+        state,
+      });
+      const relationsOf = async (gw: GitHubGateway, nodeId: string) => (await gw.scanProject(CONTRACT_PROJECT, R)).issues.find((i) => i.nodeId === nodeId)?.relations;
+
+      it("relations false → mọi stamp relations null, subIssuePages 0", async () => {
+        const gw = await make({ subIssues: { I_open: ["I_closed"] } });
+        const scan = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: false, relations: false });
+        expect(scan.issues.map((i) => i.relations)).toEqual([null, null, null, null]);
+        expect(scan.subIssuePages).toBe(0);
+      });
+
+      it("cha 3 con [trên board, ngoài board (CLOSED), không đọc được] → đúng thứ tự, đủ trường, có null; con trỏ về cha; issue không quan hệ rỗng", async () => {
+        const gw = await make({
+          items: [onBoard("I_P", 10), onBoard("I_K1", 11, { state: "CLOSED" }), onBoard("I_lone", 12)],
+          extraIssues: [{ ...issue("I_K2", { repo: "acme/api", number: 13, title: "課題 13", url: "https://ghes.example.test/acme/api/issues/13" }) }],
+          extraIssueStates: { I_K2: "CLOSED" },
+          subIssues: { I_P: ["I_K1", "I_K2", "I_gone"] },
+        });
+        const scan = await gw.scanProject(CONTRACT_PROJECT, R);
+        expect(scan.subIssuePages).toBe(0);
+        const by = new Map(scan.issues.map((i) => [i.nodeId, i.relations]));
+        expect(by.get("I_P")).toEqual({ parent: null, subIssues: { total: 3, nodes: [refOf("I_K1", 11, "CLOSED"), refOf("I_K2", 13, "CLOSED", "acme/api"), null] } });
+        expect(by.get("I_K1")).toEqual({ parent: refOf("I_P", 10), subIssues: { total: 0, nodes: [] } });
+        expect(by.get("I_lone")).toEqual({ parent: null, subIssues: { total: 0, nodes: [] } });
+      });
+
+      it("cha 55 con → nodes đủ 55 đúng thứ tự, total 55, subIssuePages 1", async () => {
+        const kids = Array.from({ length: 55 }, (_, i) => `I_kid_${String(54 - i).padStart(2, "0")}`);
+        const gw = await make({
+          items: [onBoard("I_P", 1)],
+          extraIssues: kids.map((id, i) => issue(id, { number: 100 + i, title: `課題 ${100 + i}` })),
+          subIssues: { I_P: kids },
+        });
+        const scan = await gw.scanProject(CONTRACT_PROJECT, R);
+        const rel = scan.issues.find((i) => i.nodeId === "I_P")?.relations;
+        expect(rel?.subIssues.total).toBe(55);
+        expect(rel?.subIssues.nodes.map((n) => n?.nodeId)).toEqual(kids);
+        expect(rel?.subIssues.nodes[54]).toEqual(refOf(kids[54]!, 154));
+        expect(scan.subIssuePages).toBe(1);
+      });
+
+      it("cây 3 tầng A → B → D: B có cha A và con [D]; D có cha B", async () => {
+        const gw = await make({ items: [onBoard("I_A", 1), onBoard("I_B", 2), onBoard("I_D", 3)], subIssues: { I_A: ["I_B"], I_B: ["I_D"] } });
+        expect(await relationsOf(gw, "I_B")).toEqual({ parent: refOf("I_A", 1), subIssues: { total: 1, nodes: [refOf("I_D", 3)] } });
+        expect(await relationsOf(gw, "I_D")).toEqual({ parent: refOf("I_B", 2), subIssues: { total: 0, nodes: [] } });
       });
     });
 

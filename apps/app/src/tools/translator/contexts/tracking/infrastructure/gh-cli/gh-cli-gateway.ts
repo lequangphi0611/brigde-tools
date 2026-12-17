@@ -403,6 +403,7 @@ export class GhCliGateway implements GitHubGateway {
             title: c.title,
             status: sel?.success ? { name: sel.data.name, optionId: sel.data.optionId } : null,
             assignees: stampAssignees,
+            relations: null,
           });
         }
       }
@@ -410,7 +411,7 @@ export class GhCliGateway implements GitHubGateway {
       if (p.items.pageInfo.endCursor === null || p.items.pageInfo.endCursor === cursor) throw new GitHubFailure("bad_output", "cursor");
       cursor = p.items.pageInfo.endCursor;
     }
-    return { title, issues, skipped, statusField, pages, assignees };
+    return { title, issues, skipped, statusField, pages, subIssuePages: 0, assignees };
   }
 
   /** 013b, ADR-0023. Một lần gọi: tên, field single select + option, số item, mẫu repo từ 100 item đầu. */

@@ -78,7 +78,7 @@ export class PollCycle {
     const baselined = existing?.baselinedAt != null;
 
     // Pha bất đồng bộ (không ghi gì): quét rồi lấy chi tiết.
-    const scan = await github.scanProject(project, { statusField: scanStatusField(project), assignees: true });
+    const scan = await github.scanProject(project, { statusField: scanStatusField(project), assignees: true, relations: true });
     const scanIds = scan.issues.map((s) => s.nodeId);
     // 013a: stored và board khác đọc theo lô, trên toàn app (issue có thể do project khác lưu).
     const stored = repository.getIssues(scanIds);
