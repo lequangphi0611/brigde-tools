@@ -18,7 +18,11 @@
 // `ownerType: "user"` → user { login gốc }; không khớp → user null + NOT_FOUND "Could not resolve to a User …", exit 1.
 // SubIssueSchema (053): introspection `Issue`/`Mutation` (tracked issues trả là deprecated). SubIssueScan (053): như ScanProject, thêm
 // `parent`, `subIssues`, `subIssuesSummary`, `trackedIssues`, `trackedInIssues`, `body` khi query có, từ `fixture.subIssues`/`trackedIssues`.
-// Phân trang: items 100/trang, comment 100/trang; cursor là chuỗi "c<offset>".
+// ScanProject (054a): query có ` subIssues(first: 50) { totalCount pageInfo` (quét kèm quan hệ của poller) → mỗi Issue thêm `parent` và
+// `subIssues { totalCount pageInfo nodes }` (50 con đầu, node `id number url title state repository`) từ `fixture.subIssues`; con trong
+// `extraIssues` lấy state ở `fixture.extraIssueStates` (mặc định OPEN); id không có → null. SubIssuePage (054a): trang con tiếp theo
+// theo `node(id:)` + cursor. Mode `sub-page-error`: SubIssuePage trả node null + errors FORBIDDEN, exit 1; `sub-page-bad-shape`: hình sai.
+// Phân trang: items 100/trang, comment 100/trang, sub-issue 50/trang; cursor là chuỗi "c<offset>".
 import { appendFileSync, readFileSync } from "node:fs";
 
 const PAGE = 100;
@@ -112,6 +116,7 @@ async function main() {
   if (operationName === "UserLookup") return userLookup(fixture, v);
   if (operationName === "SubIssueSchema") return subIssueSchema();
   if (operationName === "SubIssueScan") return subIssueScan(fixture, v, query);
+  if (operationName === "SubIssuePage") return subIssuePage(fixture, v);
   fail(`fake-gh: unknown operationName`, 65);
 }
 
@@ -166,6 +171,7 @@ function scan(fixture, v, query) {
     };
     if (withAssignees) node.content.assignees = { totalCount: it.issue.assignees.length, nodes: it.issue.assignees.slice(0, 20).map((login) => ({ login })) };
     if (/^query SubIssueScan\b/.test(query)) Object.assign(node.content, relationFields(fixture, it.issue, query));
+    else if (SCAN_RELATIONS_054A.test(query)) Object.assign(node.content, scanRelations(fixture, it.issue.nodeId));
     if (withStatus) {
       const matches = sf && sf.name === v.statusField;
       const opt = matches && sf.kind === "single_select" && it.status ? sf.options.find((o) => o.name === it.status) : undefined;
@@ -337,4 +343,37 @@ function relationFields(fixture, issue, query) {
   if (query.includes(FIELD_IN_QUERY.trackedInIssues)) extra.trackedInIssues = { totalCount: Object.values(fixture.trackedIssues ?? {}).filter((ids) => ids.includes(id)).length };
   if (/\bbody\b/.test(query)) extra.body = issue.body;
   return extra;
+}
+
+// ---- 054a: quan hệ trong query quét của poller + trang con ----
+const SUB_PAGE = 50;
+const SCAN_RELATIONS_054A = / subIssues\(first: 50\) \{ totalCount pageInfo/;
+
+function relatedNode(fixture, id) {
+  const known = allIssues(fixture);
+  if (!known.has(id)) return null;
+  const i = known.get(id);
+  const item = fixture.items.find((it) => it.kind === "issue" && it.issue.nodeId === id);
+  const state = item ? (item.state ?? "OPEN") : (fixture.extraIssueStates?.[id] ?? "OPEN");
+  return { id, number: i.number, url: i.url, title: i.title, state, repository: { nameWithOwner: i.repo } };
+}
+
+function subIssuePageOf(fixture, id, cursor) {
+  const kids = (fixture.subIssues ?? {})[id] ?? [];
+  const start = offset(cursor);
+  const end = Math.min(kids.length, start + SUB_PAGE);
+  return { pageInfo: { hasNextPage: end < kids.length, endCursor: end < kids.length ? `c${end}` : null }, nodes: kids.slice(start, end).map((k) => relatedNode(fixture, k)) };
+}
+
+function scanRelations(fixture, id) {
+  const parent = Object.entries(fixture.subIssues ?? {}).find(([, kids]) => kids.includes(id));
+  const kids = (fixture.subIssues ?? {})[id] ?? [];
+  return { parent: parent ? relatedNode(fixture, parent[0]) : null, subIssues: { totalCount: kids.length, ...subIssuePageOf(fixture, id, null) } };
+}
+
+function subIssuePage(fixture, v) {
+  if (mode === "sub-page-error") return out({ node: null }, [{ type: "FORBIDDEN", path: ["node"], message: "Resource not accessible" }]);
+  if (mode === "sub-page-bad-shape") return out({ node: { subIssues: { nodes: "x" } } });
+  if (!allIssues(fixture).has(v.id)) return out({ node: null }, [{ type: "NOT_FOUND", path: ["node"], message: "Could not resolve to a node" }]);
+  out({ node: { subIssues: subIssuePageOf(fixture, v.id, v.cursor) } });
 }

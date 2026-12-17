@@ -11,7 +11,7 @@ const gateway = (fixture: GitHubFixture, mode = "ok", env: Record<string, string
 };
 const N = { statusField: null, assignees: false, relations: false };
 
-runGitHubGatewayContract("GhCliGateway + fake gh", { create: (fixture) => gateway(fixture).gw, relations: false });
+runGitHubGatewayContract("GhCliGateway + fake gh", { create: (fixture) => gateway(fixture).gw });
 
 describe("GhCliGateway.scanProject", () => {
   it("AC-20: title thiếu hoặc không phải chuỗi -> null, scan vẫn OK", async () => {
@@ -354,6 +354,61 @@ const SCAN_QUERY_BEFORE_110 = `query ScanProject($owner: String!, $number: Int!,
     }
   }
 }`;
+
+describe("GhCliGateway: quan hệ cha/con ở pha quét (054a)", () => {
+  const R = { statusField: "Status", assignees: true, relations: true } as const;
+  const RELATED = "id number url title state repository { nameWithOwner }";
+  const kids = (n: number) => Array.from({ length: n }, (_, i) => `I_k${i}`);
+  const bigParent = (n: number): GitHubFixture => ({
+    ...contractFixture(),
+    items: [{ kind: "issue", issue: issue("I_P", { number: 1 }) }, { kind: "issue", issue: issue("I_Q", { number: 2 }) }],
+    extraIssues: kids(n).map((id, i) => issue(id, { number: 100 + i })),
+    subIssues: { I_P: kids(n), I_Q: ["I_k0"] },
+  });
+
+  it("relations true: query quét = query có assignees + parent + subIssues(first: 50) có pageInfo, cùng operationName ScanProject và biến", async () => {
+    const { gw, calls } = gateway(contractFixture());
+    await gw.scanProject(CONTRACT_PROJECT, R);
+    const body = JSON.parse(calls()[0]!.stdin);
+    expect(body.operationName).toBe("ScanProject");
+    expect(body.query).toBe(
+      SCAN_QUERY_BEFORE_110.replace(
+        "repository { nameWithOwner } } }",
+        `repository { nameWithOwner } assignees(first: 20) { totalCount nodes { login } } parent { ${RELATED} } subIssues(first: 50) { totalCount pageInfo { hasNextPage endCursor } nodes { ${RELATED} } } } }`,
+      ),
+    );
+    expect(body.variables).toEqual({ owner: "acme", number: 3, cursor: null, statusField: "Status", withStatus: true });
+  });
+
+  it("cha 120 con: hai lần SubIssuePage (id, cursor là biến), nodes đủ 120 theo thứ tự, subIssuePages 2; cha ≤ 50 con không gọi thêm", async () => {
+    const { gw, calls } = gateway(bigParent(120));
+    const scan = await gw.scanProject(CONTRACT_PROJECT, R);
+    const p = scan.issues.find((i) => i.nodeId === "I_P")!.relations!;
+    expect(p.subIssues.total).toBe(120);
+    expect(p.subIssues.nodes.map((n) => n?.nodeId)).toEqual(kids(120));
+    expect(scan.subIssuePages).toBe(2);
+    const pageCalls = calls().filter((c) => c.operationName === "SubIssuePage").map((c) => JSON.parse(c.stdin));
+    expect(pageCalls.map((b) => b.variables)).toEqual([
+      { id: "I_P", cursor: "c50" },
+      { id: "I_P", cursor: "c100" },
+    ]);
+    expect(pageCalls[0].query).not.toContain("I_P");
+    expect(scan.issues.find((i) => i.nodeId === "I_k0")).toBeUndefined();
+  });
+
+  it("AC-9 (adapter): trang con phụ lỗi (node null + FORBIDDEN) → GitHubFailure; hình sai → bad_output", async () => {
+    await expect(gateway(bigParent(55), "sub-page-error").gw.scanProject(CONTRACT_PROJECT, R)).rejects.toBeInstanceOf(GitHubFailure);
+    await expect(gateway(bigParent(55), "sub-page-bad-shape").gw.scanProject(CONTRACT_PROJECT, R)).rejects.toMatchObject({ name: "GitHubFailure", reason: "bad_output" });
+  });
+
+  it("AC-7: relations false không gọi SubIssuePage, subIssuePages 0, mọi relations null", async () => {
+    const { gw, calls } = gateway(bigParent(55));
+    const scan = await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true, relations: false });
+    expect(scan.subIssuePages).toBe(0);
+    expect(scan.issues.map((i) => i.relations)).toEqual([null, null]);
+    expect(calls().map((c) => c.operationName)).toEqual(["ScanProject"]);
+  });
+});
 
 describe("GhCliGateway: assignees ở pha quét (110; 105 qua port)", () => {
   it("110 AC-1 (105 AC-5: khi assignees false): scanProject gửi query đúng từng byte như trước 110 (org và user), không có assignees, stamp có assignees null", async () => {
