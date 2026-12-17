@@ -30,6 +30,8 @@ export class PollRecorder {
     if (report.projects.length === 0) return report;
     const records: ProjectPollRecord[] = [];
     for (const p of report.projects) {
+      // 120a (ADR-0056 QĐ 4): chu kỳ bỏ qua (project vừa gỡ) không có bản ghi, không vào bản ghi gộp.
+      if (p.report.status === "SKIP") continue;
       const record = toRecord(p.report, p.finishedAt);
       records.push(record);
       try {
@@ -38,6 +40,7 @@ export class PollRecorder {
         // bản ghi theo project không được làm hỏng vòng
       }
     }
+    if (records.length === 0) return report;
     this.save(aggregatePollRecord(this.deps.clock.now().toISOString(), records), records.every((r) => r.status !== "FAIL"));
     return report;
   };
@@ -51,7 +54,7 @@ export class PollRecorder {
   }
 }
 
-function toRecord(report: PollReport, finishedAt: string): ProjectPollRecord {
+function toRecord(report: Exclude<PollReport, { status: "SKIP" }>, finishedAt: string): ProjectPollRecord {
   if (report.status !== "FAIL") return { finishedAt, status: report.status };
   const { cause } = report;
   const reason = cause.type === "github" ? `github:${cause.reason}` : cause.type;

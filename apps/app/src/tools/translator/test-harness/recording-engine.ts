@@ -1,7 +1,7 @@
 import type { TranslateOptions, TranslationRequest, TranslationResult, Translator } from "@app/core-translate";
 import type { TranslationProviderId } from "../contexts/translation/domain/translation-provider.ts";
 
-/** Một lần engine dịch được gọi ở chế độ fake (071, D-9): `model` là model của key app với `anthropic-api`, `null` với `claude-cli`. */
+/** Một lần engine dịch được gọi ở chế độ fake (071, D-9): `model` là model của key đã dùng với `anthropic-api` (116: theo người yêu cầu của job), `null` với `claude-cli`. */
 export interface EngineCall {
   provider: TranslationProviderId;
   model: string | null;

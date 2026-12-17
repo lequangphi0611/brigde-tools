@@ -20,12 +20,15 @@ let tracking: SqliteTrackingRepository;
 let jobs: SqliteTranslationJobRepository;
 let pause: SettingQueuePauseStore;
 let query: QueueQuery;
+/** (116) Tên tài khoản giả: id 7 = "mem1", id 1 = "fake-user"; id khác = tài khoản không còn. */
+const NAMES = new Map([[7, "mem1"], [1, "fake-user"]]);
+const accountNames = { usernamesOf: (ids: readonly number[]) => new Map([...NAMES].filter(([id]) => ids.includes(id))) };
 beforeEach(() => {
   const db = openAppStorage({ path: ":memory:" });
   tracking = new SqliteTrackingRepository(db);
   jobs = new SqliteTranslationJobRepository(db);
   pause = new SettingQueuePauseStore(new SqliteSettingStore(db));
-  query = new QueueQuery({ tracking, jobs, pause, unitOfWork: new SqliteUnitOfWork(db), retryMaxAttempts: 3 });
+  query = new QueueQuery({ tracking, jobs, pause, unitOfWork: new SqliteUnitOfWork(db), retryMaxAttempts: 3, accountNames });
   tracking.ensureProject({ id: "p", owner: "o", ownerType: "org", number: 1 });
   tracking.setProjectTitle("p", "Board");
   for (const [id, n] of [["A", 12], ["D", 13], ["F", 15], ["G", 16]] as const) {
@@ -75,5 +78,21 @@ describe("QueueQuery (006b)", () => {
     const view = query.get();
     expect(view.paused).toBe(true);
     expect(view.running[0]).toMatchObject({ issueId: "A", cancelling: true, titleTranslation: { text: "[vi] 題名A", stale: false } });
+  });
+
+  it("116 AC-19: người yêu cầu { userId, name, keyRule } | null và nguồn key của lần chạy gần nhất; tài khoản không còn → name null", () => {
+    enqueue("G", "new_issue", T("03:01")); // poll: không người yêu cầu
+    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: T("03:02"), requester: { userId: 7, keyRule: "requester" } });
+    jobs.requestTranslation({ projectId: "p", issueId: "D", contentIds: ["title:D"], occurredAt: T("03:03"), requester: { userId: 1, keyRule: "app" } });
+    jobs.requestTranslation({ projectId: "p", issueId: "F", contentIds: ["title:F"], occurredAt: T("03:04"), requester: { userId: 99, keyRule: "requester" } });
+    const running = jobs.claimNext(T("03:05"))!; // A (priority 2, sớm nhất)
+    expect(running.issueId).toBe("A");
+    jobs.recordKeySource(running.id, "user");
+    const view = query.get();
+    expect(view.running[0]).toMatchObject({ issueId: "A", requester: { userId: 7, name: "mem1", keyRule: "requester" }, keySource: "user" });
+    const byIssue = new Map(view.waiting.map((r) => [r.issueId, r]));
+    expect(byIssue.get("D")).toMatchObject({ requester: { userId: 1, name: "fake-user", keyRule: "app" }, keySource: null });
+    expect(byIssue.get("F")).toMatchObject({ requester: { userId: 99, name: null, keyRule: "requester" }, keySource: null });
+    expect(byIssue.get("G")).toMatchObject({ requester: null, keySource: null });
   });
 });

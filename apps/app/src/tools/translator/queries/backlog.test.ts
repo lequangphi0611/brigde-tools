@@ -260,3 +260,16 @@ describe("031 AC-3 Backlog lọc theo phạm vi", () => {
     expect(query.get({ viewer: V, scope: { kind: "all" } }).project?.seq).toBe(1);
   });
 });
+
+describe("120a AC-13 BacklogQuery project.addedByMe", () => {
+  it("true với người thêm, false với người khác, với board config và khi không biết người xem", () => {
+    const base = { owner: "fake", ownerType: "org" as const, statusField: "Status", closedStatuses: [] };
+    tracking.insertProject({ ...base, id: P1, number: 1, source: "config", addedBy: null });
+    tracking.insertProject({ ...base, id: P2, number: 2, source: "app", addedBy: { userId: 7, at: T } });
+    const all = { kind: "all" } as const;
+    expect(query.get({ viewer: "user:7", viewerUserId: 7, scope: all, project: 2 }).project?.addedByMe).toBe(true);
+    expect(query.get({ viewer: "user:8", viewerUserId: 8, scope: all, project: 2 }).project?.addedByMe).toBe(false);
+    expect(query.get({ viewer: "user:7", viewerUserId: 7, scope: all, project: 1 }).project?.addedByMe).toBe(false);
+    expect(query.get({ viewer: "user:7", scope: all, project: 2 }).project?.addedByMe).toBe(false);
+  });
+});

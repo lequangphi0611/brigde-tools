@@ -10,7 +10,7 @@ const MAI = { key: "JIRAUSER10101", name: "mai.jira" };
 const AN = { key: "JIRAUSER10102", name: "an.jira" };
 
 function w(id: string, issueKey: string, startedAt: string, timeSpentSeconds: number, author: JiraWorklog["author"] = MAI): JiraWorklog {
-  return { id, issueKey, issueSummary: null, author, startedAt, timeSpentSeconds };
+  return { id, issueKey, issueSummary: null, author, startedAt, timeSpentSeconds, comment: null };
 }
 const DAY = { from: d("2026-12-11"), to: d("2026-12-11") };
 

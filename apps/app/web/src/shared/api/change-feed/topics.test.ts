@@ -10,7 +10,14 @@ describe("queryKeysForTopics (D-2)", () => {
       ["translator", "unread"],
       ["translator", "viewing-project"],
     ]);
-    expect(queryKeysForTopics(["translator.projects"])).toEqual([["translator", "viewing-project"], ["translator", "onboarding"], ["translator", "backlog"], ["translator", "issue-list"]]);
+    expect(queryKeysForTopics(["translator.projects"])).toEqual([
+      ["translator", "viewing-project"],
+      ["translator", "onboarding"],
+      ["translator", "backlog"],
+      ["translator", "issue-list"],
+      ["translator", "member-owners"],
+      ["admin", "projects", "manage"],
+    ]);
     expect(queryKeysForTopics(["translator.unread"])).toEqual([["translator", "unread"], ["translator", "viewing-project"], ["translator", "issue-list"], ["translator", "issue-page"]]);
     expect(queryKeysForTopics(["translator.queue"])).toEqual([["translator", "queue"]]);
     expect(queryKeysForTopics(["translator.status"])).toEqual([["translator", "status"], ["translator", "status-summary"]]);

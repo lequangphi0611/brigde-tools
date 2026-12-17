@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  aiProviderQueryKey, aiSettingsQueryKey, AiSettingsCallError, deleteAppKey, fetchAiProvider, fetchAiSettings, postCheck, putAppKey, putBaseUrl, putProvider,
-  type AiProviderId, type AiProviderView, type AiSettingsView, type AppKeyBody, type CheckBody,
+  aiProviderQueryKey, aiSettingsQueryKey, AiSettingsCallError, deleteAppKey, fetchAiProvider, fetchAiSettings, fetchSharedKeyScope, postCheck, putAppKey, putBaseUrl,
+  putProvider, putSharedKeyScope, sharedKeyScopeQueryKey,
+  type AiProviderId, type AiProviderView, type AiSettingsView, type AppKeyBody, type CheckBody, type SharedKeyScopeView,
 } from "./api.ts";
 import type { CheckOutcome } from "../../ai-connection/ai-connection-types.ts";
 
@@ -52,6 +53,33 @@ export function useSelectProvider() {
   const client = useQueryClient();
   return useMutation<AiProviderView, Error, AiProviderId>({
     mutationFn: (provider) => putProvider(provider),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: aiSettingsQueryKey });
+    },
+  });
+}
+
+/**
+ * Phạm vi key chung (115): query riêng (đang tải / lỗi tải chỉ trong khối của nó), con của `["admin", "ai-settings"]` nên tải lại cùng
+ * cài đặt (focus/tab, chủ đề `admin.aiSettings`, mọi lần ghi của trang).
+ */
+export function useSharedKeyScope() {
+  return useQuery({
+    queryKey: sharedKeyScopeQueryKey,
+    queryFn: async ({ signal }): Promise<SharedKeyScopeView> => {
+      const r = await fetchSharedKeyScope(signal);
+      if (r.kind !== "ok") throw new Error("load failed");
+      return r.data;
+    },
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** Bật/tắt một tính năng (`PUT …/shared-key-scope`): xong (thành công hay lỗi) tải lại cả trang trước khi hết "đang lưu" (như provider). */
+export function useSetSharedKeyScope() {
+  const client = useQueryClient();
+  return useMutation<SharedKeyScopeView, Error, { readonly feature: string; readonly shared: boolean }>({
+    mutationFn: ({ feature, shared }) => putSharedKeyScope(feature, shared),
     onSettled: async () => {
       await client.invalidateQueries({ queryKey: aiSettingsQueryKey });
     },

@@ -81,7 +81,7 @@ export class AnswerQuestion {
       return { ok: true, ...shortDaysReplyOf({ range: range.range, totals: read.days, daysOff, today }) };
     }
     const worklogs: AnswerWorklog[] = read.days.flatMap((d) =>
-      d.worklogs.map((w) => ({ date: d.date, startedAt: w.startedAt, startTime: w.startTime, issueKey: w.issueKey, issueSummary: w.issueSummary, seconds: w.timeSpentSeconds, issueUrl: w.issueUrl })),
+      d.worklogs.map((w) => ({ date: d.date, startedAt: w.startedAt, startTime: w.startTime, issueKey: w.issueKey, issueSummary: w.issueSummary, seconds: w.timeSpentSeconds, issueUrl: w.issueUrl, description: w.description })),
     );
     return { ok: true, ...worklogsReplyOf({ range: range.range, worklogs, filter, snapshotAt: this.deps.clock.now().toISOString(), today }) };
   }

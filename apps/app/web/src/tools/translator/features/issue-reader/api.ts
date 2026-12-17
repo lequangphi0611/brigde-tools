@@ -1,5 +1,6 @@
 import { getJson, type FetchResult } from "../../../../shared/api/get-json.ts";
 import type { JobView, TranslationView } from "./status-labels.ts";
+import { isAiUnavailableReason, type AiUnavailableReason } from "./translate-now.ts";
 
 /** Hình JSON của `GET /api/issues/:id` (khớp `IssuePageView` phía server). */
 export interface IssueDto {
@@ -45,8 +46,12 @@ export interface IssuePageDto {
   readonly issue: IssueDto;
   readonly read: ReadStateDto;
   readonly contents: readonly ContentDto[];
-  /** Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011); 0 khi không có gì cần dịch hoặc issue chỉ có mốc. */
-  readonly translateNow: { readonly count: number };
+  /**
+   * Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011); 0 khi không có gì cần dịch hoặc issue chỉ có mốc. (116, D-7)
+   * `requesterKeyProblem`: khác null chỉ khi người xem là người yêu cầu của job `failed` lỗi key (`key_rejected` | `rate_limited` |
+   * `key_unavailable`); vắng ở server cũ.
+   */
+  readonly translateNow: { readonly count: number; readonly requesterKeyProblem?: { readonly reason: string } | null };
   /** Hàng đợi dịch (006b): `paused` toàn cục; `waiting` = issue này có job đang chờ. */
   readonly queue: { readonly paused: boolean; readonly waiting: boolean };
   /** 106: `null` khi chưa khớp GitHub login hoặc issue chỉ có mốc (không có nút); vắng ở server cũ. */
@@ -59,17 +64,30 @@ export const issuePageQueryKey = (id: string) => ["translator", "issue-page", id
 export const fetchIssuePage = (id: string, signal?: AbortSignal): Promise<FetchResult<IssuePageDto>> =>
   getJson(`/api/issues/${encodeURIComponent(id)}`, signal, (j) => j as IssuePageDto);
 
-/** `POST /api/issues/:id/translate-now` (011): số nội dung vừa đưa vào hàng đợi. Ném lỗi khi mạng hỏng hoặc status không phải 2xx. */
-export async function postTranslateNow(id: string): Promise<{ readonly queued: number }> {
+/** Kết quả `POST /api/issues/:id/translate-now`: đã đưa vào hàng đợi (011), hoặc (116) `409 ai_unavailable` kèm lý do. */
+export type TranslateNowResult =
+  | { readonly kind: "queued"; readonly queued: number }
+  | { readonly kind: "ai_unavailable"; readonly reason: AiUnavailableReason };
+
+/**
+ * `POST /api/issues/:id/translate-now` (011): số nội dung vừa đưa vào hàng đợi. (116) `409 { error: "ai_unavailable", reason }` với lý do
+ * đã biết → `ai_unavailable` (không phải lỗi). Ném lỗi khi mạng hỏng, status khác (kể cả 409 khác hình / lý do lạ) hoặc phản hồi sai hình.
+ */
+export async function postTranslateNow(id: string): Promise<TranslateNowResult> {
   const res = await fetch(`/api/issues/${encodeURIComponent(id)}/translate-now`, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: "{}",
   });
+  if (res.status === 409) {
+    const json = (await res.json().catch(() => null)) as { error?: unknown; reason?: unknown } | null;
+    if (json?.error === "ai_unavailable" && typeof json.reason === "string" && isAiUnavailableReason(json.reason)) return { kind: "ai_unavailable", reason: json.reason };
+    throw new Error("translate-now 409");
+  }
   if (!res.ok) throw new Error(`translate-now ${res.status}`);
   const json = (await res.json()) as { queued?: unknown };
   if (typeof json.queued !== "number") throw new Error("translate-now: phản hồi không hợp lệ");
-  return { queued: json.queued };
+  return { kind: "queued", queued: json.queued };
 }
 
 /** `POST /api/issues/:id/relisten` (006b): theo dõi lại issue đã huỷ dịch. Ném lỗi khi mạng hỏng hoặc status không phải 2xx. */

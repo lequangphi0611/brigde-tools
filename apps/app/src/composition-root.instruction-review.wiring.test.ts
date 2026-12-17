@@ -17,7 +17,7 @@ const TOKEN = "sk-mai-0123456789abcdefWXYZ";
 const URL_ = "https://litellm.corp-test.local";
 const CRED = { token: TOKEN, baseUrl: URL_, model: "claude-mai", authHeader: "x-api-key" as const };
 const REQUEST = { systemPrompt: "sys", content: "{\"instruction\":\"x\"}", outputSchema: { type: "object" } };
-const ready: UserAiCredentialSource = { resolveForUser: () => ({ ok: true, credential: CRED }) };
+const ready: UserAiCredentialSource = { resolveForUser: () => ({ ok: true, credential: CRED, keySource: "user" }) };
 
 describe("098 instructionReviewAiOf", () => {
   it("thiếu key → lý do, không gọi provider", async () => {
@@ -29,7 +29,7 @@ describe("098 instructionReviewAiOf", () => {
 
   it("đúng một lần gọi với credential cá nhân, hạn INSTRUCTION_REVIEW_TIMEOUT_MS (90 giây); trả output + model", async () => {
     const provider = new FakeAiProvider({ acceptsCredential: true, script: [{ output: { findings: [] }, model: "claude-mai" }] });
-    expect(await instructionReviewAiOf({ credentials: ready, provider }).review(7, REQUEST, {})).toEqual({ ok: true, output: { findings: [] }, model: "claude-mai" });
+    expect(await instructionReviewAiOf({ credentials: ready, provider }).review(7, REQUEST, {})).toEqual({ ok: true, output: { findings: [] }, model: "claude-mai", keySource: "user" });
     expect(INSTRUCTION_REVIEW_TIMEOUT_MS).toBe(90_000);
     expect(provider.requests).toEqual([{ ...REQUEST, timeoutMs: INSTRUCTION_REVIEW_TIMEOUT_MS, credential: CRED }]);
   });
@@ -47,14 +47,41 @@ describe("098 instructionReviewAiOf", () => {
     [new Error("boom"), "failed"],
   ])("lỗi %s → %s (không ném, như 095)", async (error, reason) => {
     const provider: AiProvider = { id: "x", call: async () => Promise.reject(error) };
-    expect(await instructionReviewAiOf({ credentials: ready, provider }).review(7, REQUEST, {})).toEqual({ ok: false, reason });
+    expect(await instructionReviewAiOf({ credentials: ready, provider }).review(7, REQUEST, {})).toEqual({ ok: false, reason, keySource: "user" });
   });
 
   it("signal đã huỷ → aborted", async () => {
     const provider = new FakeAiProvider({ acceptsCredential: true, script: [{ output: {} }] });
     const ctl = new AbortController();
     ctl.abort();
-    expect(await instructionReviewAiOf({ credentials: ready, provider }).review(7, REQUEST, { signal: ctl.signal })).toEqual({ ok: false, reason: "aborted" });
+    expect(await instructionReviewAiOf({ credentials: ready, provider }).review(7, REQUEST, { signal: ctl.signal })).toEqual({ ok: false, reason: "aborted", keySource: "user" });
+  });
+});
+
+const APP_CRED = { token: "sk-app-0123456789abcdefAAAA", baseUrl: URL_, model: "app-m", authHeader: "bearer" as const };
+const shared: UserAiCredentialSource = { resolveForUser: () => ({ ok: true, credential: APP_CRED, keySource: "app" }) };
+
+describe("114 AC-11 instructionReviewAiOf theo nguồn key", () => {
+  it("gọi bằng credential của key app, trả keySource app", async () => {
+    const provider = new FakeAiProvider({ acceptsCredential: true, script: [{ output: { findings: [] }, model: "app-m" }] });
+    expect(await instructionReviewAiOf({ credentials: shared, provider }).review(8, REQUEST, {})).toEqual({ ok: true, output: { findings: [] }, model: "app-m", keySource: "app" });
+    expect(provider.requests).toEqual([{ ...REQUEST, timeoutMs: INSTRUCTION_REVIEW_TIMEOUT_MS, credential: APP_CRED }]);
+  });
+
+  it.each(["key_rejected", "access_denied", "rate_limited"] as const)("key app: %s → failed; key riêng giữ mã", async (fail) => {
+    const provider: AiProvider = { id: "x", call: async () => Promise.reject(new AiCallFailure(fail)) };
+    expect(await instructionReviewAiOf({ credentials: shared, provider }).review(8, REQUEST, {})).toEqual({ ok: false, reason: "failed", keySource: "app" });
+    expect(await instructionReviewAiOf({ credentials: ready, provider }).review(7, REQUEST, {})).toEqual({ ok: false, reason: fail, keySource: "user" });
+  });
+
+  it.each([
+    [new AiCallFailure("timeout"), "timeout"],
+    [new AiCallFailure("unreachable"), "unreachable"],
+    [new AiCallFailure("bad_output"), "bad_output"],
+    [new AiCallFailure("aborted"), "aborted"],
+  ])("key app: lỗi %s → %s như key riêng", async (error, reason) => {
+    const provider: AiProvider = { id: "x", call: async () => Promise.reject(error) };
+    expect(await instructionReviewAiOf({ credentials: shared, provider }).review(8, REQUEST, {})).toEqual({ ok: false, reason, keySource: "app" });
   });
 });
 
@@ -119,11 +146,22 @@ describe("098 nhánh thật: một AnthropicApiProvider riêng { 90 giây, 8192 
       const aiLines = lines.filter((l) => l.startsWith("[worklog-ai] "));
       expect(aiLines).toEqual([
         expect.stringMatching(/^\[worklog-ai\] REVIEW user=7 failed=key_not_set ms=\d+$/),
-        expect.stringMatching(/^\[worklog-ai\] REVIEW user=7 findings=1 rewrite=1 ms=\d+$/),
+        expect.stringMatching(/^\[worklog-ai\] REVIEW user=7 findings=1 rewrite=1 ms=\d+ key=user$/),
       ]);
       expect(lines.join("\n")).not.toMatch(/sk-mai|0123456789abcdef|Họp|claude-mai/);
     } finally {
       deps.storage.close();
     }
+  });
+});
+
+describe("115 AC-10 instructionReviewAiOf truyền tính năng worklog; shared_key_off đi qua như lý do key", () => {
+  it("review gọi resolveForUser với \"worklog\"; shared_key_off → { ok: false, reason } không keySource, không gọi provider", async () => {
+    const provider = new FakeAiProvider({ acceptsCredential: true, script: [] });
+    const asked: [number, string][] = [];
+    const off: UserAiCredentialSource = { resolveForUser: (userId, feature) => (asked.push([userId, feature]), { ok: false, reason: "shared_key_off" }) };
+    expect(await instructionReviewAiOf({ credentials: off, provider }).review(8, REQUEST, {})).toEqual({ ok: false, reason: "shared_key_off" });
+    expect(asked).toEqual([[8, "worklog"]]);
+    expect(provider.requests).toHaveLength(0);
   });
 });

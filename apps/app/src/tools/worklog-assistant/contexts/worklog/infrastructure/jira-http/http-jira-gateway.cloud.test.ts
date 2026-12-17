@@ -11,7 +11,8 @@ import {
   runJiraCloudContract,
 } from "../../../../shared/ports/testing/jira-gateway.contract.ts";
 import { parseJiraBaseUrl } from "../../domain/jira-base-url.ts";
-import { adfDocOf, basicAuthorizationOf, cloudWorklogWriteBodyOf, JIRA_CLOUD_PAGE_TOKEN_MAX_LENGTH } from "./cloud-jira-api.ts";
+import { basicAuthorizationOf, cloudWorklogWriteBodyOf, JIRA_CLOUD_PAGE_TOKEN_MAX_LENGTH } from "./cloud-jira-api.ts";
+import { adfDocOf } from "./jira-adf.ts";
 import { HttpJiraGateway, JIRA_MAX_BODY_BYTES, JIRA_SEARCH_MAX_BODY_BYTES, JIRA_WORKLOG_MAX_BODY_BYTES } from "./http-jira-gateway.ts";
 
 // 102 AC-11: biến thể Jira Cloud của HttpJiraGateway trên server node:http cục bộ (không mạng thật).
@@ -163,7 +164,8 @@ function cloudSimulator(o: CloudSimOptions): (req: Seen, res: http.ServerRespons
     const all = issue.worklogs.map((w) => ({
       self: `${self()}/rest/api/3/issue/${issue.key}/worklog/${w.id}`,
       author: { self: `${self()}/u`, ...w.author, displayName: "Someone", emailAddress: "someone@corp-test.local", avatarUrls: { "48x48": `${self()}/a.png` } },
-      comment: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "secret worklog comment" }] }] },
+      // (113) Chuỗi của contract = chữ → tài liệu ADF như Jira Cloud trả; giá trị khác (ADF tự dựng, số…) trả nguyên.
+      ...(w.comment === undefined ? {} : { comment: typeof w.comment === "string" ? adfDocOf(w.comment) : w.comment }),
       started: w.started,
       timeSpentSeconds: w.timeSpentSeconds,
       id: w.id,
@@ -337,6 +339,37 @@ describe("HttpJiraGateway biến thể Cloud (102 D-7, AC-11)", () => {
     }
     expect(s.seen.slice(1).every((x) => x.headers["content-type"] === undefined && x.body === "")).toBe(true);
     expectClean(r, baseUrl);
+  });
+
+  it("(113 D-2) listWorklogs: comment ADF thật (mark, hardBreak, mention, inlineCard, bulletList) → chữ; không phải ADF → null; không thêm request", async () => {
+    const t = (text: string, marks?: unknown[]) => (marks ? { type: "text", text, marks } : { type: "text", text });
+    const li = (text: string) => ({ type: "listItem", content: [{ type: "paragraph", content: [t(text)] }] });
+    const adf1 = { type: "doc", version: 1, content: [{ type: "paragraph", content: [t("Sửa form "), t("đăng nhập", [{ type: "strong" }]), { type: "hardBreak" }, t("sao-mai/web#12")] }] };
+    const adf2 = {
+      type: "doc",
+      version: 1,
+      content: [
+        { type: "paragraph", content: [t("Họp với "), { type: "mention", attrs: { id: "712020:lan", text: "@Lan" } }, t(" về "), { type: "inlineCard", attrs: { url: "https://jira.e2e.test/browse/SM-3" } }] },
+        { type: "bulletList", content: [li("Chốt scope"), li("Chia việc")] },
+      ],
+    };
+    const worklogs = [
+      { ...wlog("20001"), comment: adf1 },
+      { ...wlog("20002"), comment: adf2 },
+      { ...wlog("20003"), comment: 42 },
+      wlog("20004"),
+    ];
+    const { s, baseUrl } = await sim({ issues: [{ key: "SM-1", worklogs }] });
+    const r = await new HttpJiraGateway().listWorklogs(baseUrl, AUTH, WINDOW11, opts);
+    expect(r).toMatchObject({ kind: "ok", issues: 1, requests: 2 });
+    expect(s.seen).toHaveLength(2);
+    expect(r.kind === "ok" ? Object.fromEntries(r.worklogs.map((w) => [w.id, w.comment])) : null).toEqual({
+      "20001": "Sửa form đăng nhập\nsao-mai/web#12",
+      "20002": "Họp với @Lan về https://jira.e2e.test/browse/SM-3\n- Chốt scope\n- Chia việc",
+      "20003": null,
+      "20004": null,
+    });
+    expectClean(r, baseUrl, ["712020:lan", "strong", "hardBreak"]);
   });
 
   it("listWorklogs: 3 trang search (nextPageToken, isLast) → đủ ticket, tổng đúng; trang sau gửi nextPageToken, không lộ token trang", async () => {

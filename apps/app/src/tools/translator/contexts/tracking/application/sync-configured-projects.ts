@@ -1,6 +1,8 @@
 import type { Clock } from "../../../../../shared/ports/clock.port.ts";
 import type { UnitOfWork } from "../../../../../shared/ports/unit-of-work.port.ts";
+import { sameCloseRule } from "../domain/close-rule.ts";
 import { trackedProjectId } from "../domain/issue.ts";
+import { defaultRestricted } from "../domain/self-grant.ts";
 import type { PollProjectConfig } from "./poll-cycle.ts";
 import type { TrackingRepository } from "./tracking-repository.port.ts";
 
@@ -12,12 +14,10 @@ export interface SyncResult {
   readonly removed: number;
 }
 
-const sameRule = (a: { statusField: string; closedStatuses: readonly string[] }, b: { statusField: string; closedStatuses: readonly string[] }) =>
-  a.statusField === b.statusField && a.closedStatuses.length === b.closedStatuses.length && a.closedStatuses.every((s, i) => s === b.closedStatuses[i]);
-
 /**
  * Đồng bộ cấu hình vào bảng project (013a, ADR-0021), một `UnitOfWork`. Chỉ đụng hàng `source = 'config'`
- * (và hàng `app` trùng một phần tử cấu hình, chuyển sang `config`). Không xoá dữ liệu nào.
+ * (và hàng `app` trùng một phần tử cấu hình, chuyển sang `config`). Không xoá dữ liệu nào. (119, D-1) Hàng `config` mới không hạn chế;
+ * cập nhật, chiếm hàng `app`, theo dõi lại thì giữ cờ "board hạn chế" đang có.
  */
 export class SyncConfiguredProjects {
   constructor(private readonly deps: { repository: TrackingRepository; unitOfWork: UnitOfWork; clock: Clock }) {}
@@ -38,12 +38,12 @@ export class SyncConfiguredProjects {
         const rule = { statusField: c.statusField, closedStatuses: [...c.closedStatuses] };
         const row = rows.get(id);
         if (!row) {
-          repository.insertProject({ id, owner: c.owner, ownerType: c.ownerType, number: c.number, ...rule, source: "config" });
+          repository.insertProject({ id, owner: c.owner, ownerType: c.ownerType, number: c.number, ...rule, source: "config", addedBy: null, restricted: defaultRestricted("config_new") });
           added++;
         } else if (row.removedAt !== null) {
           repository.reactivateProject(id, { ...rule, source: "config" });
           added++;
-        } else if (!sameRule(row, rule) || row.source !== "config") {
+        } else if (!sameCloseRule(row, rule) || row.source !== "config") {
           repository.updateProjectConfig(id, { ...rule, source: "config" });
           updated++;
         }

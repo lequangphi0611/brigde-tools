@@ -4,6 +4,7 @@ import { requireTool } from "../../shared/router/tool-guard.ts";
 import { AiSettingsPage } from "./ai-settings/AiSettingsPage.tsx";
 import { InvitesPage } from "./invites/InvitesPage.tsx";
 import { MembersPage } from "./members/MembersPage.tsx";
+import { AdminProjectsPage } from "./projects/AdminProjectsPage.tsx";
 
 /** Route khu Quản trị (058). Mọi route gọi `requireTool("admin")` đầu `beforeLoad`: member thấy trang chưa được cấp quyền, URL giữ nguyên. */
 const requireAdmin = ({ context }: { readonly context: RouterContext }) => requireTool("admin", context);
@@ -37,4 +38,11 @@ export const adminAiSettingsRoute = createRoute({
   component: AiSettingsPage,
 });
 
-export const adminRoutes = [adminRoute, adminInvitesRoute, adminMembersRoute, adminAiSettingsRoute];
+export const adminProjectsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/projects",
+  beforeLoad: requireAdmin,
+  component: AdminProjectsPage,
+});
+
+export const adminRoutes = [adminRoute, adminInvitesRoute, adminMembersRoute, adminAiSettingsRoute, adminProjectsRoute];

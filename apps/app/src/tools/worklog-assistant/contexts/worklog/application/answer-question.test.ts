@@ -16,7 +16,7 @@ const RULES: DraftRuleSet = {
   rows: [{ project: "Sao Mai", kind: "B", defaultLogTicket: "SM-1", workTypeTickets: [], signals: { jiraPrefixes: ["SM"], repos: [], keywords: [] }, referencePatterns: ["x"] }],
 };
 const Q = (type: QuestionRequest["type"], over: Partial<QuestionRequest> = {}): QuestionRequest => ({ type, from: null, to: null, ticket: null, project: null, ...over });
-const w = (id: string, key: string, date: string, hm: string, seconds: number) => ({
+const w = (id: string, key: string, date: string, hm: string, seconds: number, description: string | null = null) => ({
   id,
   issueKey: key,
   issueSummary: `t ${key}`,
@@ -24,6 +24,7 @@ const w = (id: string, key: string, date: string, hm: string, seconds: number) =
   startTime: hm,
   timeSpentSeconds: seconds,
   issueUrl: `https://j.test/browse/${key}`,
+  description,
 });
 
 describe("101 AnswerQuestion (D-6, AC-10)", () => {
@@ -47,7 +48,7 @@ describe("101 AnswerQuestion (D-6, AC-10)", () => {
       readTime: "10:00",
       days: [
         { date: D("2026-12-10"), totalSeconds: 3_600, worklogs: [w("2", "XY-9", "2026-12-10", "08:00", 3_600)] },
-        { date: TODAY, totalSeconds: 9_000, worklogs: [w("3", "SM-7", "2026-12-11", "09:00", 7_200), w("4", "SM-1", "2026-12-11", "08:30", 1_800)] },
+        { date: TODAY, totalSeconds: 9_000, worklogs: [w("3", "SM-7", "2026-12-11", "09:00", 7_200, "Sửa form đăng nhập"), w("4", "SM-1", "2026-12-11", "08:30", 1_800)] },
       ],
     };
     useCase = new AnswerQuestion({
@@ -75,10 +76,11 @@ describe("101 AnswerQuestion (D-6, AC-10)", () => {
     if (!r.ok) throw new Error("aborted");
     expect(r.text).toBe("Từ 10/12 (T5) tới 11/12 (T6, hôm nay): bạn đã log 2h 30m trên Jira, 2 worklog thuộc dự án Sao Mai (theo bộ rule: ticket SM-1; tiền tố SM).");
     expect(r.answer.logged?.snapshotAt).toBe("2026-12-11T03:00:00.000Z");
-    expect(r.answer.logged?.rows.map((x) => [x.issueKey, x.startTime])).toEqual([
-      ["SM-1", "08:30"],
-      ["SM-7", "09:00"],
+    expect(r.answer.logged?.rows.map((x) => [x.issueKey, x.startTime, x.description])).toEqual([
+      ["SM-1", "08:30", null],
+      ["SM-7", "09:00", "Sửa form đăng nhập"],
     ]);
+    expect(r.text).not.toContain("Sửa form"); // (113) description chỉ ở bảng, không ở chữ câu trả lời
     expect(dayOffCalls).toEqual([]);
   });
 

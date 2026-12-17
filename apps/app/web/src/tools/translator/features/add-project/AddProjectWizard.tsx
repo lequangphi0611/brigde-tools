@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
-import { hostOfUrl } from "../../shared/github-hint.ts";
+import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
+import { copyRoleOf, hostOfUrl } from "../../shared/github-hint.ts";
+import { useMemberOwners } from "../../shared/use-member-owners.ts";
 import { ConfirmStep } from "./ConfirmStep.tsx";
 import { EnvStep } from "./EnvStep.tsx";
 import { ProjectStep } from "./ProjectStep.tsx";
@@ -9,10 +11,13 @@ import { RulesStep } from "./RulesStep.tsx";
 import { STEP_TITLE_ID } from "./StepHeading.tsx";
 import { WizardSteps } from "./WizardSteps.tsx";
 import { initialRules, rulesPayload, selectField, toggleOption, type RulesForm } from "./rules-form.ts";
-import { useAddProject, useInspectProject } from "./use-add-project.ts";
+import { useAddProject, useInspectProject, useSelfGrant } from "./use-add-project.ts";
 import { useEnvCheck } from "./use-env-check.ts";
 import { neighbour, resolveStep, type WizardFlow, type WizardStep } from "./wizard-step.ts";
 import styles from "./AddProjectWizard.module.css";
+
+/** Placeholder ô URL của member (118 UI-4): member không gọi `/api/status` nên không biết máy chủ GitHub của app. */
+const MEMBER_PLACEHOLDER = "https://<máy chủ GitHub>/orgs/<org>/projects/<số>";
 
 export interface WizardLocation {
   readonly step: WizardStep;
@@ -37,11 +42,15 @@ interface AddProjectWizardProps {
 export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddProjectWizardProps) {
   const inspect = useInspectProject();
   const add = useAddProject();
+  const selfGrant = useSelfGrant();
   const [urlText, setUrlText] = useState(url ?? "");
   const [rules, setRules] = useState<RulesForm | null>(null);
   const inspected = inspect.result?.kind === "ok" ? inspect.result.data : null;
   const step = resolveStep(flow, rawStep, inspected !== null);
   const env = useEnvCheck(step === "env");
+  // 118: biến thể member (chưa biết phiên → member, như 117); danh sách owner chỉ đọc ở luồng `add` của member.
+  const role = copyRoleOf(useIsAdmin());
+  const memberOwners = useMemberOwners(flow === "add" && role === "member");
   const form = rules ?? (inspected !== null ? initialRules(inspected.fields, inspected.suggestion) : null);
 
   // Đổi bước (không phải lần mở trang): focus h2 của bước mới.
@@ -57,6 +66,7 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
   const trimmed = urlText.trim();
   const go = (to: WizardStep | null): void => {
     add.reset(); // lỗi thêm project của lần trước không còn đúng sau khi rời bước (quay lại sửa)
+    selfGrant.reset();
     if (to !== null) onNavigate({ step: to, ...(trimmed !== "" ? { url: trimmed } : {}) });
   };
   const host = env.env?.ghHost ?? hostOfUrl(urlText);
@@ -64,6 +74,7 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
 
   const runInspect = (): void => {
     add.reset();
+    selfGrant.reset();
     setRules(null);
     onNavigate({ step: "project", url: trimmed }, { replace: true });
     inspect.run(trimmed, (data) => setRules(initialRules(data.fields, data.suggestion)));
@@ -72,7 +83,16 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
     setUrlText(text);
     setRules(null);
     inspect.reset();
+    selfGrant.reset();
   };
+
+  // (119 UI-1, UI-2) "Xem board này" với URL đã kiểm. Bước Xác nhận: `not_tracked` (board vừa bị gỡ) xoá lỗi thêm để thêm như board mới.
+  const selfGrantProps = {
+    pending: selfGrant.pending,
+    error: selfGrant.error,
+    onSubmit: () => selfGrant.run(trimmed, (code) => (step === "confirm" && code === "not_tracked" ? add.reset() : undefined)),
+  };
+  const addBlocked = add.error?.code === "self_grantable"; // thêm lại chắc chắn cùng lỗi; tránh hai nút chính cùng lúc
 
   const back = neighbour(flow, step, "back");
   const next = neighbour(flow, step, "next");
@@ -85,12 +105,15 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
         <ProjectStep
           titleRef={titleRef}
           urlText={urlText}
-          placeholder={`https://${host}/orgs/<org>/projects/<số>`}
+          placeholder={role === "member" ? MEMBER_PLACEHOLDER : `https://${host}/orgs/<org>/projects/<số>`}
           pending={inspect.pending}
           result={inspect.result}
-          errorContext={{ host, login }}
+          role={role}
+          memberOwners={flow === "add" && role === "member" ? memberOwners : null}
+          errorContext={{ host, login, owners: memberOwners.owners }}
           onUrlChange={changeUrl}
           onInspect={runInspect}
+          selfGrant={selfGrantProps}
         />
       ) : null}
       {step === "rules" && inspected !== null && form !== null ? (
@@ -103,11 +126,11 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
           onToggle={(option, checked) => setRules(toggleOption(form, inspected.fields, option, checked))}
         />
       ) : null}
-      {step === "confirm" && inspected !== null && form !== null ? <ConfirmStep titleRef={titleRef} project={inspected.project} rules={form} error={add.error} /> : null}
+      {step === "confirm" && inspected !== null && form !== null ? <ConfirmStep titleRef={titleRef} project={inspected.project} rules={form} error={add.error} role={role} selfGrant={selfGrantProps} /> : null}
       <div className={styles.footer}>
         <div className={styles.side}>
           {back !== null ? (
-            <Button data-testid="wizard-back" disabled={add.pending} onClick={() => go(back)}>Quay lại</Button>
+            <Button data-testid="wizard-back" disabled={add.pending || selfGrant.pending} onClick={() => go(back)}>Quay lại</Button>
           ) : flow === "add" ? (
             <Link to="/backlog" search={{}} data-testid="wizard-cancel">Huỷ</Link>
           ) : null}
@@ -123,7 +146,16 @@ export function AddProjectWizard({ flow, step: rawStep, url, onNavigate }: AddPr
             <Button variant="primary" data-testid="wizard-next" onClick={() => go(next)}>Tiếp tục</Button>
           ) : null}
           {step === "confirm" && form !== null ? (
-            <Button variant="primary" data-testid="wizard-add" disabled={add.pending} aria-busy={add.pending ? "true" : undefined} onClick={() => add.run({ url: trimmed, ...rulesPayload(form) })}>
+            <Button
+              variant="primary"
+              data-testid="wizard-add"
+              disabled={add.pending || addBlocked || selfGrant.pending}
+              aria-busy={add.pending ? "true" : undefined}
+              onClick={() => {
+                selfGrant.reset();
+                add.run({ url: trimmed, ...rulesPayload(form) });
+              }}
+            >
               {add.pending ? "Đang thêm…" : "Thêm project"}
             </Button>
           ) : null}

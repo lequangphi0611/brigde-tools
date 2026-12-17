@@ -1,16 +1,36 @@
 import { GitHubFailure, type GitHubGateway, type GitHubIssueSnapshot, type IssueDetails, type ProjectRef, type ScanOptions } from "../../shared/ports/github-gateway.port.ts";
-import type { ProjectScanWithAssignees, UserLookupResult } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
+import type { ProjectScanWithAssignees, ProjectScanWithRelations, RelationField, SubIssueSchema, UserLookupResult } from "../../contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
+import { parseProjectUrl } from "../../contexts/tracking/domain/parse-project-url.ts";
 import { countJapaneseChars } from "../translate-issue/issue-input.ts";
+import {
+  compareRelationScans,
+  countNative,
+  countTasklist,
+  countTracked,
+  formatCostLine,
+  formatNativeLine,
+  formatSchemaLine,
+  formatSubProbeLine,
+  formatSubProbeResult,
+  formatTasklistLine,
+  formatTrackedLine,
+  hasField,
+} from "./sub-issues.ts";
 
 export const USAGE = `Cách dùng:
   pnpm -s github-check --owner <org|user> --number <n> [--owner-type user] [--status-field <tên>] [--days <1-30>] [--max-details <1-200>] [--raw] [--relevance [--repeat <1-5>]]
   pnpm -s github-check --owner <user> --owner-type user --number <n> [--status-field <tên>] [--raw] --assign-probe
+  pnpm -s github-check --sub-issues <URL board> [--status-field <tên>] [--repeat <1-5>] [--raw]
+  pnpm -s github-check --sub-issue-probe <URL project cá nhân> [--status-field <tên>] [--raw]
 
   Cần đặt GH_HOST (máy GHES). Chỉ đọc: không ghi DB, không gọi Claude. Các dòng stdout chỉ có mã và số đếm.
   --raw          in thêm stderr gốc của gh ra stderr (có thể chứa hostname/owner; tự đọc, không gõ lại)
   --relevance    (110) thêm dòng ASSIGNEES (chi phí quét kèm assignees, số issue có assignee) và dòng LOGIN (tra login)
   --repeat <n>   số lần quét mỗi biến thể cho --relevance (mặc định 3)
   --assign-probe (110) bước tay trên project cá nhân: assign rồi bỏ assign chính bạn, đo Issue.updatedAt có đổi không
+  --sub-issues <URL board>  (053) Sub-issues gốc / tracked issues / tasklist trong body: có không, đếm cha/con, chi phí quét
+  --sub-issue-probe <URL project cá nhân>  (053) bước tay: thêm rồi bỏ một sub-issue, đo Issue.updatedAt của cha và con
+  --repeat <n>   cũng dùng cho --sub-issues (mặc định 3)
 `;
 
 export interface Sink {
@@ -22,6 +42,9 @@ export interface CheckGateway extends GitHubGateway {
   fetchIssueDetailsWithStats(nodeIds: readonly string[]): Promise<{ details: IssueDetails; stats: { detailCalls: number; commentPages: number } }>;
   scanProjectWithAssignees(project: ProjectRef, options: Pick<ScanOptions, "statusField">): Promise<ProjectScanWithAssignees>;
   lookupUser(login: string): Promise<UserLookupResult>;
+  /** 053. */
+  introspectSubIssueSchema(): Promise<SubIssueSchema>;
+  scanProjectWithRelations(project: ProjectRef, options: { readonly statusField: string | null; readonly fields: readonly RelationField[] }): Promise<ProjectScanWithRelations>;
 }
 
 export interface RunGithubCheckOptions {
@@ -44,6 +67,9 @@ interface Args {
   relevance: boolean;
   repeat: number;
   assignProbe: boolean;
+  /** 053: URL board của `--sub-issues` / `--sub-issue-probe` (parse sau khi biết `GH_HOST`); khi đó `project` là chỗ trống. */
+  subIssuesUrl: string | null;
+  subProbeUrl: string | null;
 }
 
 function intIn(v: string | undefined, min: number, max: number): number | undefined {
@@ -64,8 +90,12 @@ function parseArgv(argv: readonly string[]): Args | undefined {
   let relevance = false;
   let repeat: number | undefined;
   let assignProbe = false;
+  let subIssuesUrl: string | null = null;
+  let subProbeUrl: string | null = null;
+  const given = new Set<string>();
   for (let i = 0; i < args.length; i++) {
     const a = args[i]!;
+    given.add(a);
     if (a === "--raw" || a === "--relevance" || a === "--assign-probe") {
       if (a === "--raw") raw = true;
       else if (a === "--relevance") relevance = true;
@@ -96,12 +126,22 @@ function parseArgv(argv: readonly string[]): Args | undefined {
     } else if (a === "--repeat") {
       repeat = intIn(v, 1, 5);
       if (repeat === undefined) return undefined;
-    } else return undefined;
+    } else if (a === "--sub-issues") subIssuesUrl = v;
+    else if (a === "--sub-issue-probe") subProbeUrl = v;
+    else return undefined;
+  }
+  if (subIssuesUrl !== null || subProbeUrl !== null) {
+    // 053: URL thay cho --owner/--number; không đi cùng cờ của lệnh khác.
+    const conflicts = ["--owner", "--number", "--owner-type", "--days", "--max-details", "--relevance", "--assign-probe"];
+    if (conflicts.some((f) => given.has(f)) || (subIssuesUrl !== null && subProbeUrl !== null)) return undefined;
+    if (repeat !== undefined && subIssuesUrl === null) return undefined;
+    const placeholder: ProjectRef = { owner: "", ownerType: "org", number: 0 };
+    return { project: placeholder, statusField, days, maxDetails, raw, relevance: false, repeat: repeat ?? 3, assignProbe: false, subIssuesUrl, subProbeUrl };
   }
   if (owner === undefined || owner === "" || number === undefined) return undefined;
   if (relevance && assignProbe) return undefined;
   if (repeat !== undefined && !relevance) return undefined;
-  return { project: { owner, ownerType, number }, statusField, days, maxDetails, raw, relevance, repeat: repeat ?? 3, assignProbe };
+  return { project: { owner, ownerType, number }, statusField, days, maxDetails, raw, relevance, repeat: repeat ?? 3, assignProbe, subIssuesUrl: null, subProbeUrl: null };
 }
 
 export interface CheckFields {
@@ -333,14 +373,24 @@ export async function runGithubCheck(options: RunGithubCheckOptions): Promise<nu
     return fail(2, "usage");
   }
   if (args.assignProbe && args.project.ownerType !== "user") return fail(2, "probe_needs_user_project");
-  if (!options.env["GH_HOST"]) return fail(2, "gh_host_unset");
+  const host = options.env["GH_HOST"];
+  if (!host) return fail(2, "gh_host_unset");
+  const url = args.subIssuesUrl ?? args.subProbeUrl;
+  if (url !== null) {
+    const parsed = parseProjectUrl(url, host);
+    if (!parsed.ok) return fail(2, `project_url:${parsed.reason}`);
+    if (args.subProbeUrl !== null && parsed.ref.ownerType !== "user") return fail(2, "probe_needs_user_project");
+    args.project = parsed.ref;
+  }
 
   const gateway = options.createGateway(args.raw ? { onStderr: (t) => void stderr.write(t.endsWith("\n") ? t : t + "\n") } : {});
   const now = (options.now ?? (() => new Date()))();
   if (args.assignProbe) return runAssignProbe(gateway, args, options);
+  if (args.subIssuesUrl !== null) return runSubIssues(gateway, args, host, stdout);
+  if (args.subProbeUrl !== null) return runSubIssueProbe(gateway, args, options);
   try {
     const t0 = performance.now();
-    const scan = await gateway.scanProject(args.project, { statusField: args.statusField, assignees: false });
+    const scan = await gateway.scanProject(args.project, { statusField: args.statusField, assignees: false, relations: false });
     const scanMs = Math.round(performance.now() - t0);
 
     const since = now.getTime() - args.days * 86_400_000;
@@ -398,7 +448,7 @@ async function runRelevance(gateway: CheckGateway, args: Args, now: Date, stdout
   }
 
   try {
-    const scanOpts = { statusField: args.statusField, assignees: false };
+    const scanOpts = { statusField: args.statusField, assignees: false, relations: false };
     const plain: number[] = [];
     const withA: number[] = [];
     let pages = 0;
@@ -480,5 +530,128 @@ async function runAssignProbe(gateway: CheckGateway, args: Args, options: RunGit
 
 function noInput(stdout: Sink): number {
   stdout.write("github-check PROBE FAIL no_input\n");
+  return 2;
+}
+
+// ---- 053: --sub-issues, --sub-issue-probe ----
+
+/**
+ * 053 `--sub-issues`: introspection → NATIVE → TRACKED → TASKLIST → COST. Field thiếu = `ERR:field_missing` (dữ liệu, exit 0);
+ * lỗi `gh` ở một dòng = `FAIL github:<reason>`, dòng sau vẫn chạy, exit 1. Introspection lỗi = một dòng FAIL.
+ */
+async function runSubIssues(gateway: CheckGateway, args: Args, host: string, stdout: Sink): Promise<number> {
+  let schema: SubIssueSchema;
+  try {
+    schema = await gateway.introspectSubIssueSchema();
+  } catch (e) {
+    stdout.write(`github-check FAIL ${failureCode(e)}\n`);
+    return 1;
+  }
+  stdout.write(formatSchemaLine(schema) + "\n");
+  const f = schema.issueFields;
+  const nativeFields: RelationField[] = (["parent", "subIssues", "subIssuesSummary"] as const).filter((x) => hasField(f, x));
+  const trackedFields: RelationField[] = (["trackedIssues", "trackedInIssues"] as const).filter((x) => hasField(f, x));
+  const scanOpts = (fields: RelationField[]) => ({ statusField: args.statusField, fields });
+  let failed = false;
+  const line = (name: string, e: unknown) => {
+    failed = true;
+    stdout.write(`github-check SUBISSUES ${name} FAIL ${failureCode(e)}\n`);
+  };
+
+  let native: ProjectScanWithRelations | null = null;
+  if (!hasField(f, "subIssues")) stdout.write("github-check SUBISSUES NATIVE ERR:field_missing\n");
+  else {
+    try {
+      native = await gateway.scanProjectWithRelations(args.project, scanOpts(nativeFields));
+      stdout.write(formatNativeLine(countNative(native, { parent: hasField(f, "parent"), summary: hasField(f, "subIssuesSummary") })) + "\n");
+    } catch (e) {
+      line("NATIVE", e);
+    }
+  }
+
+  let trackedOk = false;
+  if (!hasField(f, "trackedIssues")) stdout.write("github-check SUBISSUES TRACKED ERR:field_missing\n");
+  else {
+    try {
+      const tracked = await gateway.scanProjectWithRelations(args.project, scanOpts(trackedFields));
+      trackedOk = true;
+      stdout.write(formatTrackedLine(countTracked(tracked, { trackedIn: hasField(f, "trackedInIssues") })) + "\n");
+    } catch (e) {
+      line("TRACKED", e);
+    }
+  }
+
+  try {
+    const t0 = performance.now();
+    const bodyScan = await gateway.scanProjectWithRelations(args.project, scanOpts(["body"]));
+    const bodyMs = Math.round(performance.now() - t0);
+    stdout.write(formatTasklistLine(countTasklist(bodyScan, host, native), bodyMs, bodyScan.pages) + "\n");
+  } catch (e) {
+    line("TASKLIST", e);
+  }
+
+  const rel = native !== null ? "native" : trackedOk ? "tracked" : null;
+  if (rel === null) stdout.write("github-check SUBISSUES COST SKIP no_graph_source\n");
+  else {
+    try {
+      const relFields = rel === "native" ? nativeFields : trackedFields;
+      const plain: number[] = [];
+      const withRel: number[] = [];
+      let pages = 0;
+      let pagesRel = 0;
+      // Xen kẽ quét của poller (đúng query `scanProject(…, assignees true)`) / quét kèm quan hệ.
+      for (let k = 0; k < args.repeat; k++) {
+        const t0 = performance.now();
+        pages = (await gateway.scanProject(args.project, { statusField: args.statusField, assignees: true, relations: false })).pages;
+        plain.push(performance.now() - t0);
+        const t1 = performance.now();
+        pagesRel = (await gateway.scanProjectWithRelations(args.project, scanOpts(relFields))).pages;
+        withRel.push(performance.now() - t1);
+      }
+      const scanMs = Math.round(median(plain));
+      const scanMsRel = Math.round(median(withRel));
+      stdout.write(formatCostLine({ rel, runs: args.repeat, scanMs, scanMsRel, ratio: formatRatio(scanMs, scanMsRel), pages, pagesRel }) + "\n");
+    } catch (e) {
+      line("COST", e);
+    }
+  }
+  return failed ? 1 : 0;
+}
+
+export const SUBPROBE_STEP_1 = "Bước 1/2: trên web GHES, mở MỘT issue đang mở của bạn trên project này và thêm MỘT issue khác (cũng trên project này) làm sub-issue của nó, rồi nhấn Enter.\n";
+export const SUBPROBE_STEP_2 = "Bước 2/2: bỏ sub-issue vừa thêm ở bước 1 (issue con vẫn giữ, chỉ gỡ quan hệ), rồi nhấn Enter.\n";
+
+/** 053 `--sub-issue-probe`: introspection, rồi ba lần quét kèm `parent` + `subIssues` (trước bước 1, sau mỗi Enter). */
+async function runSubIssueProbe(gateway: CheckGateway, args: Args, options: RunGithubCheckOptions): Promise<number> {
+  const { stdout, stderr } = options;
+  const wait = options.waitForUser ?? (() => Promise.resolve(false));
+  try {
+    const schema = await gateway.introspectSubIssueSchema();
+    if (!hasField(schema.issueFields, "subIssues") || !hasField(schema.issueFields, "parent")) {
+      stdout.write("github-check SUBPROBE SKIP native=ERR:field_missing\n");
+      return 0;
+    }
+    const scan = () => gateway.scanProjectWithRelations(args.project, { statusField: args.statusField, fields: ["parent", "subIssues"] });
+    const before = await scan();
+    stderr.write(SUBPROBE_STEP_1);
+    if (!(await wait())) return subProbeNoInput(stdout);
+    const mid = await scan();
+    const add = compareRelationScans(before, mid);
+    stdout.write(formatSubProbeLine("add", add) + "\n");
+    stderr.write(SUBPROBE_STEP_2);
+    if (!(await wait())) return subProbeNoInput(stdout);
+    const after = await scan();
+    const remove = compareRelationScans(mid, after);
+    stdout.write(formatSubProbeLine("remove", remove) + "\n");
+    stdout.write(formatSubProbeResult(add, remove) + "\n");
+    return 0;
+  } catch (e) {
+    stdout.write(`github-check FAIL ${failureCode(e)}\n`);
+    return 1;
+  }
+}
+
+function subProbeNoInput(stdout: Sink): number {
+  stdout.write("github-check SUBPROBE FAIL no_input\n");
   return 2;
 }

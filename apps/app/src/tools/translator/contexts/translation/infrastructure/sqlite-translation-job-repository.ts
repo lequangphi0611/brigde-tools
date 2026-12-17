@@ -10,6 +10,7 @@ import type {
 } from "../application/translation-job-repository.port.ts";
 import {
   applyChange,
+  sameRequester,
   applyRequest,
   type JobItemReason,
   jobPriority,
@@ -18,8 +19,11 @@ import {
   type ContentTranslation,
   type JobErrorCode,
   type JobItem,
+  type JobKeyRule,
+  type JobKeySource,
   type JobStatus,
   type TranslationJob,
+  type TranslationRequester,
 } from "../domain/translation-job.ts";
 
 interface JobRow {
@@ -35,6 +39,9 @@ interface JobRow {
   updated_at: string;
   started_at: string | null;
   cancel_requested_at: string | null;
+  requester_user_id: number | null;
+  requester_key_rule: JobKeyRule | null;
+  last_key_source: JobKeySource | null;
 }
 
 interface TranslationRow {
@@ -55,7 +62,10 @@ const toTranslation = (r: TranslationRow): ContentTranslation => ({
   translatedAt: r.translated_at,
 });
 
-/** `TranslationJobRepository` trên SQLite (bảng `job`, `job_content`, `content_translation`; migration 0004). Thứ tự mục = thứ tự rowid. */
+/**
+ * `TranslationJobRepository` trên SQLite (bảng `job`, `job_content`, `content_translation`; migration 0004; 0035: người yêu cầu +
+ * nguồn key). Thứ tự mục = thứ tự rowid.
+ */
 export class SqliteTranslationJobRepository implements TranslationJobRepository {
   constructor(private readonly db: Database) {}
 
@@ -81,17 +91,18 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
   requestTranslation(request: TranslationRequest): TranslationJob {
     const waiting = this.findWaiting(request.issueId);
     if (waiting) {
-      const next = applyRequest(waiting, request.contentIds, request.occurredAt);
+      const next = applyRequest(waiting, request.contentIds, request.occurredAt, request.requester);
       this.save(next);
       return next;
     }
     const items: JobItem[] = request.contentIds.map((contentId) => ({ contentId, reason: "requested" }));
     const created = this.db.raw
       .prepare(
-        `INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, last_error, created_at, updated_at, started_at)
-         VALUES (?, ?, 'queued', ?, 0, NULL, NULL, ?, ?, NULL)`,
+        `INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, last_error, created_at, updated_at, started_at,
+           requester_user_id, requester_key_rule)
+         VALUES (?, ?, 'queued', ?, 0, NULL, NULL, ?, ?, NULL, ?, ?)`,
       )
-      .run(request.projectId, request.issueId, jobPriority(items), request.occurredAt, request.occurredAt);
+      .run(request.projectId, request.issueId, jobPriority(items), request.occurredAt, request.occurredAt, request.requester.userId, request.requester.keyRule);
     const id = Number(created.lastInsertRowid);
     this.replaceItems(id, items);
     return this.mustGet(id);
@@ -128,9 +139,9 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     this.settle(job, retried, (target) => mergeRetried(target, retried, now));
   }
 
-  fail(jobId: number, lastError: JobErrorCode, now: string): void {
+  fail(jobId: number, lastError: JobErrorCode, now: string, attempts?: number): void {
     const job = this.mustBeRunning(jobId);
-    const failed: TranslationJob = { ...job, status: "failed", lastError, nextAttemptAt: null, updatedAt: now };
+    const failed: TranslationJob = { ...job, status: "failed", lastError, nextAttemptAt: null, updatedAt: now, ...(attempts !== undefined ? { attempts } : {}) };
     this.settle(job, failed, (target) => (lastError === "input_too_large" ? target : mergeFailed(target, failed, now)));
   }
 
@@ -181,12 +192,28 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
     return { queued: waiting.length, running: running.length, runningJobIds: running.map((r) => r.id) };
   }
 
-  retryFailed(jobId: number, now: string): RetryFailedResult {
+  deleteTranslationsForIssues(issueIds: readonly string[]): number {
+    let deleted = 0;
+    for (let i = 0; i < issueIds.length; i += 500) {
+      const chunk = issueIds.slice(i, i + 500);
+      const r = this.db.raw.prepare(`DELETE FROM content_translation WHERE issue_id IN (${chunk.map(() => "?").join(",")})`).run(...chunk);
+      deleted += Number(r.changes);
+    }
+    return deleted;
+  }
+
+  retryFailed(jobId: number, now: string, requester: TranslationRequester): RetryFailedResult {
     const job = this.get(jobId);
     if (!job) return "not_found";
     if (job.status !== "failed") return "not_failed";
-    this.save({ ...job, status: "queued", attempts: 0, nextAttemptAt: null, lastError: null, updatedAt: now });
+    const lastKeySource = sameRequester(job.requester, requester) ? job.lastKeySource : null;
+    this.save({ ...job, status: "queued", attempts: 0, nextAttemptAt: null, lastError: null, requester, lastKeySource, updatedAt: now });
     return "ok";
+  }
+
+  recordKeySource(jobId: number, keySource: JobKeySource): void {
+    this.mustBeRunning(jobId);
+    this.db.raw.prepare("UPDATE job SET last_key_source = ? WHERE id = ?").run(keySource, jobId);
   }
 
   listQueue(): QueueJobs {
@@ -277,9 +304,23 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
   private save(job: TranslationJob): void {
     this.db.raw
       .prepare(
-        `UPDATE job SET status = ?, priority = ?, attempts = ?, next_attempt_at = ?, last_error = ?, created_at = ?, updated_at = ?, started_at = ? WHERE id = ?`,
+        `UPDATE job SET status = ?, priority = ?, attempts = ?, next_attempt_at = ?, last_error = ?, created_at = ?, updated_at = ?, started_at = ?,
+           requester_user_id = ?, requester_key_rule = ?, last_key_source = ? WHERE id = ?`,
       )
-      .run(job.status, job.priority, job.attempts, job.nextAttemptAt, job.lastError, job.createdAt, job.updatedAt, job.startedAt, job.id);
+      .run(
+        job.status,
+        job.priority,
+        job.attempts,
+        job.nextAttemptAt,
+        job.lastError,
+        job.createdAt,
+        job.updatedAt,
+        job.startedAt,
+        job.requester?.userId ?? null,
+        job.requester?.keyRule ?? null,
+        job.lastKeySource,
+        job.id,
+      );
     this.replaceItems(job.id, job.items);
   }
 
@@ -320,6 +361,8 @@ export class SqliteTranslationJobRepository implements TranslationJobRepository 
       updatedAt: r.updated_at,
       startedAt: r.started_at,
       cancelRequestedAt: r.cancel_requested_at,
+      requester: r.requester_user_id !== null && r.requester_key_rule !== null ? { userId: r.requester_user_id, keyRule: r.requester_key_rule } : null,
+      lastKeySource: r.last_key_source,
       items: items.map((i) => ({ contentId: i.content_id, reason: i.reason })),
     };
   }

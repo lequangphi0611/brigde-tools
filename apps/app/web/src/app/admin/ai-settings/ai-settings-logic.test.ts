@@ -16,6 +16,7 @@ import {
   stateTone,
   suggestionsOf,
 } from "./ai-settings-logic.ts";
+import { copy } from "./ai-settings-copy.ts";
 import type { AiConnectionCheck, AiSettingsView } from "./api.ts";
 
 const AT = new Date(2026, 11, 10, 8, 23);
@@ -220,5 +221,17 @@ describe("068 AC-6 / AC-7 thông báo gợi ý model", () => {
     expect(suggestionsOf(null)).toEqual([]);
     expect(suggestionsOf({ result: "key_rejected", status: 401 })).toEqual([]);
     expect(suggestionsOf({ result: "ok", source: "form", models: ["a"], truncated: false })).toEqual(["a"]);
+  });
+});
+
+describe("114 key của app là key chung", () => {
+  it("câu key chung của khối và câu thêm của hộp xoá (câu 068 giữ nguyên)", () => {
+    expect(copy.key.sharedNote).toBe(
+      "Key này cũng là key chung: người dùng chưa lưu key AI riêng dùng nó cho các tool AI của app, và LiteLLM tính chi tiêu của họ vào key này.",
+    );
+    expect(copy.deleteDialog.body).toBe(
+      "Sau khi xoá, app không gọi được LiteLLM bằng key này nữa cho tới khi lưu key mới. Base URL vẫn giữ. Không hoàn tác được: muốn dùng lại phải dán lại key.",
+    );
+    expect(copy.deleteDialog.shared).toBe("Người dùng chưa lưu key AI riêng sẽ không dùng được các tool AI của app cho tới khi app có key mới hoặc họ lưu key riêng.");
   });
 });

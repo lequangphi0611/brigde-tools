@@ -1,4 +1,4 @@
-import { githubReasonHint, splitCode, type TextPart } from "../../shared/github-hint.ts";
+import { githubReasonHint, githubReasonHintMember, MEMBER_UNKNOWN_HINT, splitCode, type CopyRole, type TextPart } from "../../shared/github-hint.ts";
 
 /** Mã lỗi hiển thị ở `open-issue-url-error` (`data-error-code`). */
 export type OpenIssueErrorCode =
@@ -25,8 +25,37 @@ export function toErrorCode(serverError: unknown): OpenIssueErrorCode {
 
 const UNKNOWN_HINT = "Lỗi không rõ. Thử lại; nếu vẫn lỗi, xem log của app.";
 
-/** Tiêu đề + câu giải thích của từng mã lỗi (copy đã chốt ở GATE 2, mục UI của spec 011). */
-export function openIssueErrorCopy(code: OpenIssueErrorCode, reason: string | undefined, host: string): OpenIssueErrorCopy {
+/**
+ * Tiêu đề + câu giải thích của từng mã lỗi. `admin`: copy đã chốt ở GATE 2, mục UI của spec 011 (không đổi chữ nào). `member` (117, UI-2):
+ * không lệnh vận hành, biến môi trường hay log; server gộp ba ca của member thành `issue_not_on_board` nên câu đó đúng cho cả ba.
+ */
+export function openIssueErrorCopy(code: OpenIssueErrorCode, reason: string | undefined, host: string, role: CopyRole): OpenIssueErrorCopy {
+  if (role === "member") {
+    switch (code) {
+      case "issue_not_on_board":
+        return {
+          title: "Issue không nằm trên board bạn được xem.",
+          hint: splitCode(
+            "Kiểm tra lại link. Nếu issue vừa được thêm vào board, chờ lần quét sau rồi thử lại. Nếu issue nằm trên board khác, nhờ admin cấp quyền xem board đó.",
+          ),
+        };
+      case "github_failed":
+        return { title: "App không lấy được issue từ GitHub.", hint: splitCode(githubReasonHintMember(reason)) };
+      case "wrong_host":
+        return {
+          title: "URL không thuộc máy chủ GitHub app đang theo dõi.",
+          hint: splitCode("App chỉ mở issue trên máy chủ GitHub đã cấu hình cho app. Kiểm tra lại tên máy chủ trong link."),
+        };
+      case "unknown":
+        return { title: "Không mở được issue.", hint: splitCode(MEMBER_UNKNOWN_HINT) };
+      default:
+        break; // invalid_url, not_issue_url, issue_not_found, network: như admin (không nhắc lệnh)
+    }
+  }
+  return adminCopy(code, reason, host);
+}
+
+function adminCopy(code: OpenIssueErrorCode, reason: string | undefined, host: string): OpenIssueErrorCopy {
   switch (code) {
     case "invalid_url":
       return { title: "URL không hợp lệ.", hint: splitCode("Dán đầy đủ link issue, dạng https://<máy chủ GitHub>/<owner>/<repo>/issues/<số>.") };

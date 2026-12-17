@@ -1,0 +1,43 @@
+/* Khối "Board đang theo dõi" (120a UI-2): thẻ viền như khối owner; bảng theo mẫu màn Thành viên (063), thẻ ở ≤ 899px (cùng DOM). */
+.block { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); min-width: 0; }
+.heading { margin: 0; }
+.muted { margin: 0; color: var(--ink-muted); }
+.table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.cAddedBy { width: 176px; }
+.cMembers { width: 128px; }
+.cActions { width: 152px; }
+.head tr { border-bottom: 1px solid var(--border); }
+.head th { text-align: left; padding: var(--space-2) var(--space-3); color: var(--ink-muted); font-weight: 500; }
+.row { border-bottom: 1px solid var(--border-subtle); }
+.row:hover { background: var(--surface-1); }
+.row td { padding: var(--space-2) var(--space-3); vertical-align: top; text-align: left; overflow-wrap: break-word; min-width: 0; }
+.board > span { display: block; }
+.line { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.chip { padding: 0 var(--space-2); border-radius: var(--radius-pill); color: var(--ai); background: var(--ai-soft); }
+.meta { color: var(--ink-muted); }
+.stack { display: flex; flex-direction: column; }
+.label { display: none; color: var(--ink-muted); }
+.actions p { margin: 0; }
+/* 120b UI-1 + 119 UI-5: công tắc → lỗi → Quy tắc đóng → Gỡ board / ghi chú cấu hình (cột dọc); hẹp: hàng ngang `flex-wrap`, căn trái. */
+.actionStack { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+/* 119 UI-5: công tắc Hạn chế + nhãn + dòng trạng thái. */
+.restricted { display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer; }
+.error { margin: 0; color: var(--status-failed); }
+/* 119 UI-4: lượt tự cấp dưới dòng nguồn của ô Board. */
+.selfGrants { display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-1); }
+.grantList { margin: 0; padding: 0; list-style: none; }
+.more { margin: 0; }
+.moreSummary { cursor: pointer; color: var(--ai); }
+.moreSummary:hover { text-decoration: underline; }
+
+@media (max-width: 899px) {
+  .table, .table tbody { display: block; }
+  .head { display: none; }
+  .row { display: block; margin-bottom: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  .row td { display: block; padding: 0; }
+  .board { padding-bottom: var(--space-1); }
+  .row td.cell { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: var(--space-3); padding-top: var(--space-1); }
+  .label { display: block; }
+  .actions { padding-top: var(--space-2); }
+  .actionStack { flex-direction: row; flex-wrap: wrap; }
+}

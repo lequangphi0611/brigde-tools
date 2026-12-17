@@ -24,6 +24,8 @@ export interface TranslationResult {
   readonly segments: ReadonlyArray<TranslationSegment>;
   /** Model đã dịch; null nếu không phải gọi engine nào. */
   readonly model: string | null;
+  /** 121: số token output lớn nhất trong các lần gọi con; vắng khi không có lần nào báo (hoặc không gọi engine). */
+  readonly outputTokens?: number;
 }
 
 /**

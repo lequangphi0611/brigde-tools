@@ -9,9 +9,20 @@ describe("errorReasonLabel", () => {
   it("map mã đã chốt, mã khác hoặc null là lỗi không rõ", () => {
     expect(errorReasonLabel("timeout")).toBe("quá thời gian");
     expect(errorReasonLabel("input_too_large")).toBe("nội dung quá dài");
+    expect(errorReasonLabel("output_too_large")).toBe("bản dịch vượt giới hạn độ dài");
     expect(errorReasonLabel("whatever")).toBe("lỗi không rõ");
     expect(errorReasonLabel("toString")).toBe("lỗi không rõ");
     expect(errorReasonLabel(null)).toBe("lỗi không rõ");
+  });
+});
+
+describe("116 UI-1 nhãn ba mã lỗi key", () => {
+  it("errorReasonLabel và câu khối failed / retrying", () => {
+    expect(errorReasonLabel("key_rejected")).toBe("key bị từ chối");
+    expect(errorReasonLabel("rate_limited")).toBe("key bị giới hạn hoặc hết hạn mức");
+    expect(errorReasonLabel("key_unavailable")).toBe("không có key AI dùng được");
+    expect(statusBadge(null, { state: "failed", lastError: "key_rejected", nextAttemptAt: null }, now)).toMatchObject({ text: "Dịch lỗi (key bị từ chối)", errorCode: "key_rejected" });
+    expect(statusBadge(null, { state: "retrying", lastError: "key_rejected", nextAttemptAt: at(10, 30) }, now)?.text).toBe("Dịch lỗi (key bị từ chối), thử lại lúc 10:30");
   });
 });
 

@@ -141,8 +141,8 @@ export interface JqlWindow {
 }
 
 /**
- * Một worklog Jira (mọi tác giả) đã kiểm dạng bằng `jiraWorklogOf` (Worklog domain, 090 D-3). Chỉ giữ các trường này: không comment,
- * email, avatar, `updateAuthor`, `self`. `author.key`/`author.name` không bao giờ rời server.
+ * Một worklog Jira (mọi tác giả) đã kiểm dạng bằng `jiraWorklogOf` (Worklog domain, 090 D-3). Chỉ giữ các trường này: comment chỉ dạng
+ * chữ đã chuẩn hoá (113); không email, avatar, `updateAuthor`, `self`. `author.key`/`author.name` không bao giờ rời server.
  */
 export interface JiraWorklog {
   /** Chuỗi chữ số. */
@@ -156,6 +156,11 @@ export interface JiraWorklog {
   readonly startedAt: string;
   /** Số nguyên ≥ 0. */
   readonly timeSpentSeconds: number;
+  /**
+   * (113 D-1) Description worklog: comment dạng chữ thuần đã qua `worklogDescriptionOf` (Server: chuỗi; Cloud: ADF → chữ ở adapter bằng
+   * `adfPlainTextOf`); vắng/rỗng/sai dạng → `null`. Comment của worklog người khác bị bỏ cùng worklog đó trước khi rời application.
+   */
+  readonly comment: string | null;
 }
 
 /** Trần số ticket ứng viên (một trang search, 090 D-3/D-4): search `total` > 50 → `too_many_issues`. */

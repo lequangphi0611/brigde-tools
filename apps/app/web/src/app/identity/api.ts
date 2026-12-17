@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { reconnectChangeFeed } from "../../shared/api/change-feed/index.ts";
 import type { AiConnectionCheck, CheckBody, KeyBody } from "../ai-connection/ai-connection-types.ts";
-import type { AccountAiKeyView } from "./account-ai-key-logic.ts";
+import type { AccountAiKeyView, AiKeyInUse } from "./account-ai-key-logic.ts";
 import type { GitHubLoginView } from "./account-github-logic.ts";
 
 /** DTO khai báo lại từ `GET /api/session` (khớp server; web không import server). */
@@ -105,7 +105,7 @@ export function setAnonymous(client: QueryClient): void {
 
 // ---- Key AI cá nhân (073 D-4): `/api/account/ai-key*`, tool `app`, mọi người dùng đã đăng nhập ----
 
-export type { AccountAiKeyView } from "./account-ai-key-logic.ts";
+export type { AccountAiKeyView, AiKeyInUse } from "./account-ai-key-logic.ts";
 
 /** Query riêng của trang Key AI (không gộp với query phiên). */
 export const accountAiKeyQueryKey = ["app", "account-ai-key"] as const;
@@ -148,6 +148,11 @@ export const putAccountAiKey = (body: KeyBody): Promise<AccountAiKeyView> => sen
 /** Server đòi thân đúng `{}` (thân rỗng → 400). */
 export const deleteAccountAiKey = (): Promise<AccountAiKeyView> => sendAiKey("DELETE", AI_KEY, {});
 export const postAccountAiKeyCheck = (body: CheckBody): Promise<AiConnectionCheck> => sendAiKey("POST", `${AI_KEY}/check`, body);
+
+/** Query riêng của phần tử "key đang dùng" (114 D-3): lỗi tải chỉ ở phần tử đó, khối Key AI vẫn dùng được. */
+export const aiKeyInUseQueryKey = ["app", "account-ai-key-in-use"] as const;
+/** `GET /api/account/ai-key/in-use` (114): key các tool AI đang dùng cho chính người gọi. */
+export const fetchAiKeyInUse = (signal?: AbortSignal): Promise<AiKeyInUse> => sendAiKey("GET", `${AI_KEY}/in-use`, undefined, signal);
 
 // ---- GitHub login (104, D-5): `/api/account/github-login`, tool `app`, của chính người gọi ----
 

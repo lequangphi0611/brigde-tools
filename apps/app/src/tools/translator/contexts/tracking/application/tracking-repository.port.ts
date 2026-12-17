@@ -1,6 +1,8 @@
 import type { AssigneeSet } from "../domain/assignee-change.ts";
+import type { CloseRule } from "../domain/close-rule.ts";
 import type { Content, ContentKind } from "../domain/content.ts";
-import type { IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
+import type { IssueRelations } from "../domain/issue-relations.ts";
+import type { AddedBy, IssueBoard, IssueCard, OnBoardIssue, ProjectIssue, ProjectSource, StoredIssue, TrackedProject } from "../domain/issue.ts";
 import type { ProjectPollRecord } from "../domain/poll-record.ts";
 import type { IssueReadState, ReadMark } from "../domain/read-state.ts";
 import type { ManualInterest, RelevanceContent } from "../domain/relevance.ts";
@@ -21,7 +23,10 @@ export interface TrackingRepository {
   listProjects(): TrackedProject[];
   /** Mọi project kể cả đã bỏ, theo `seq` (cho `SyncConfiguredProjects`). */
   listAllProjects(): TrackedProject[];
-  /** Thêm project mới (chưa lấy mốc), `seq` = max(seq) + 1 trên cả hàng đã bỏ. */
+  /**
+   * Thêm project mới (chưa lấy mốc), `seq` = max(seq) + 1 trên cả hàng đã bỏ. (118) `addedBy`: người thêm từ UI, `null` cho hàng cấu hình.
+   * (119) `restricted`: cờ "board hạn chế" theo đường ghi (`defaultRestricted`); vắng = `false` (mặc định của cột).
+   */
   insertProject(project: {
     id: string;
     owner: string;
@@ -30,13 +35,48 @@ export interface TrackingRepository {
     statusField: string;
     closedStatuses: readonly string[];
     source: ProjectSource;
+    addedBy: AddedBy | null;
+    restricted?: boolean;
   }): TrackedProject;
   /** Ghi `CloseRule` (và nguồn) của hàng đã có; không đụng mốc/`removedAt`. */
   updateProjectConfig(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void;
-  /** Theo dõi lại project đã bỏ: `removedAt = null`, `baselinedAt = null` (lấy mốc lại), ghi `CloseRule`; `seq`, `lastPolledAt` giữ. */
-  reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource }): void;
+  /**
+   * (120b, D-3) Sửa quy tắc đóng của hàng đã có: chỉ ghi `statusField`/`closedStatuses`; không đụng nguồn, mốc, `seq`, "Thêm bởi",
+   * `removedAt`, `project_issue`, `issue`. Áp cho issue ở chu kỳ poll kế tiếp (không tính lại ở đây). Gọi trong `UnitOfWork.run`.
+   */
+  setCloseRule(id: string, rule: CloseRule): void;
+  /**
+   * Theo dõi lại project đã bỏ: `removedAt = null`, `baselinedAt = null` (lấy mốc lại), ghi `CloseRule`; `seq`, `lastPolledAt` giữ.
+   * (118) Có `addedBy` thì ghi đè "Thêm bởi"; vắng thì giữ giá trị đang có (đồng bộ cấu hình không đụng). (119) Có `restricted` thì ghi
+   * đè cờ "board hạn chế"; vắng thì giữ (đồng bộ cấu hình không đụng).
+   */
+  reactivateProject(id: string, config: { statusField: string; closedStatuses: readonly string[]; source: ProjectSource; addedBy?: AddedBy; restricted?: boolean }): void;
+  /** (119, D-1) Ghi cờ "board hạn chế" của hàng đã có; không đụng cột khác. Gọi trong `UnitOfWork.run`. */
+  setProjectRestricted(id: string, restricted: boolean): void;
+  /** (119, D-5) Ghi một lượt tự cấp (bảng `project_self_grant`; project phải tồn tại, FK). `at` ISO UTC từ `Clock`. */
+  recordSelfGrant(projectId: string, userId: number, at: string): void;
+  /** (119, D-5) Lượt tự cấp của các project đã cho, mỗi project theo `at` tăng dần; project không có lượt nào thì vắng trong map. */
+  listSelfGrants(projectIds: readonly string[]): Map<string, ReadonlyArray<{ readonly userId: number; readonly at: string }>>;
+  /** (119, D-5) Xoá mọi lượt tự cấp của project (gỡ board, 120a). Không có thì không làm gì. */
+  deleteSelfGrantsOf(projectId: string): void;
   /** Bỏ project khỏi theo dõi: `removedAt = at`. Không xoá gì khác. */
   removeProject(id: string, at: string): void;
+  /**
+   * 120a (D-3): gỡ board: `removedAt = at`, `baselinedAt = null` (thêm lại thì lấy mốc lại), `lastPolledAt = null` và `lastPoll` xoá
+   * (thêm lại là board chưa quét); `seq`, `addedBy`, `title`, `source`, `CloseRule` giữ. Khác `removeProject` (bỏ qua cấu hình, giữ mốc).
+   */
+  markProjectRemoved(id: string, at: string): void;
+  /**
+   * 120a (D-3): xoá hẳn các issue đã cho khỏi Tracking: hàng của issue ở `content`, `issue_card`, `issue_read_mark`,
+   * `issue_assignee_set`, `issue_interest`, `issue_inbox_pin`, (054a) `issue_sub_issue` (danh sách con của issue), `issue_relation`,
+   * mọi `project_issue` (mọi project) rồi `issue` (thứ tự theo FK). Danh sách con của issue khác trỏ tới issue bị xoá thì giữ;
+   * chia lô 500 id. Id không tồn tại thì bỏ qua. Gọi trong `UnitOfWork`.
+   */
+  purgeIssues(issueIds: readonly string[]): void;
+  /** 120a (D-3): xoá một hàng `project_issue`; không có thì không làm gì. Không đụng hàng `issue`. */
+  deleteProjectIssue(projectId: string, issueId: string): void;
+  /** 120a (D-3): xoá mọi lựa chọn project đang xem trỏ tới project (người xem rơi về project mặc định, 048). */
+  deleteViewingProjectsOf(projectId: string): void;
   /** Ghi bản ghi poll của project (013a). */
   recordProjectPoll(projectId: string, record: ProjectPollRecord): void;
   markBaselined(projectId: string, at: string): void;
@@ -50,8 +90,21 @@ export interface TrackingRepository {
   getIssues(ids: readonly string[]): Map<string, StoredIssue>;
   /** Mọi hàng `project_issue` của các issue đã cho (mọi project), kèm trạng thái project; sắp theo `seq` của project rồi id issue. */
   listBoardsOf(issueIds: readonly string[]): IssueBoard[];
-  /** Chèn hoặc ghi đè hàng `project_issue`; issue và project phải tồn tại. */
+  /**
+   * Chèn hoặc ghi đè hàng `project_issue`; issue và project phải tồn tại. (054a) `status` vắng: chèn `NULL`, hàng đã có giữ Status
+   * đang lưu; có (kể cả `null`) thì ghi.
+   */
   saveProjectIssue(row: ProjectIssue): void;
+  /**
+   * 054a (ADR-0058): quan hệ cha/con đã lưu của các issue đã cho; issue chưa quan sát (vắng hàng `issue_relation`) thì vắng trong map.
+   * Danh sách con theo `position`. Chia lô 500 id mỗi câu truy vấn.
+   */
+  getRelations(issueIds: readonly string[]): Map<string, IssueRelations>;
+  /**
+   * 054a: thay toàn bộ quan hệ của issue (hàng `issue_relation` + danh sách `issue_sub_issue`); issue phải tồn tại (FK). Không đụng
+   * bảng khác, không phát event. Gọi trong `UnitOfWork.run` (nhiều câu ghi).
+   */
+  saveRelations(issueId: string, relations: IssueRelations): void;
   /** Sau quét thành công: `onBoard = true` cho hàng của project có trong `presentIssueIds`, `false` cho hàng còn lại. Không tạo hàng. */
   setOnBoard(projectId: string, presentIssueIds: readonly string[]): void;
   /** Chỉ đọc theo lô (023): thẻ của các issue đã cho; issue không có thẻ thì vắng trong map. */

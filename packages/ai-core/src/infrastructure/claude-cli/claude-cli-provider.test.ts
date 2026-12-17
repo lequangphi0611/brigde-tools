@@ -108,4 +108,13 @@ describe("ClaudeCliProvider", () => {
     }
     expect(runner).not.toHaveBeenCalled();
   });
+
+  it("121 AC-8: usage.outputTokens từ runner, vắng thì không có usage", async () => {
+    const withTokens = vi.fn(async (_input: RunClaudeCliInput) => ({ body: {}, model: null, outputTokens: 321 }));
+    const a = await new ClaudeCliProvider({ command: process.execPath, args: [], timeoutSeconds: 30 }, withTokens).call({ systemPrompt: "s", content: "c", outputSchema: schema });
+    expect(a.usage).toEqual({ outputTokens: 321 });
+    const without = vi.fn(async (_input: RunClaudeCliInput) => ({ body: {}, model: null }));
+    const b = await new ClaudeCliProvider({ command: process.execPath, args: [], timeoutSeconds: 30 }, without).call({ systemPrompt: "s", content: "c", outputSchema: schema });
+    expect(b.usage).toBeUndefined();
+  });
 });

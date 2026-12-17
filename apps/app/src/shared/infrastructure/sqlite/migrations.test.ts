@@ -1034,3 +1034,261 @@ describe("111 AC-1 migration 0034 issue-inbox-pin", () => {
     db.close();
   });
 });
+
+describe("116 AC-16 migration 0035 job-requester", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed34() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(34));
+    db.raw
+      .prepare(
+        "INSERT INTO job (project_id, issue_id, status, priority, attempts, next_attempt_at, last_error, created_at, updated_at, started_at) VALUES ('org:fake/1', 'I1', 'failed', 1, 3, NULL, 'timeout', 't', 't', NULL)",
+      )
+      .run();
+    return db;
+  }
+
+  it("tên file 0035-job-requester; thêm ba cột trên job; hàng cũ đọc ra NULL", () => {
+    expect(all.find((m) => m.number === 35)?.name).toBe("0035-job-requester");
+    const db = seed34();
+    expect(runMigrations(db, upTo(35))).toEqual([35]);
+    expect(db.schemaVersion()).toBe(35);
+    const cols = db.raw.prepare("PRAGMA table_info(job)").all().map((c) => (c as { name: string }).name);
+    expect(cols.slice(-3)).toEqual(["requester_user_id", "requester_key_rule", "last_key_source"]);
+    expect(db.raw.prepare("SELECT issue_id, status, last_error, requester_user_id, requester_key_rule, last_key_source FROM job").all()).toEqual([
+      { issue_id: "I1", status: "failed", last_error: "timeout", requester_user_id: null, requester_key_rule: null, last_key_source: null },
+    ]);
+    db.close();
+  });
+
+  it("CHECK: người yêu cầu đủ cặp, luật key và nguồn key trong tập cho phép", () => {
+    const db = seed34();
+    runMigrations(db, upTo(35));
+    const set = (user: number | null, rule: string | null, source: string | null) =>
+      db.raw.prepare("UPDATE job SET requester_user_id = ?, requester_key_rule = ?, last_key_source = ? WHERE issue_id = 'I1'").run(user, rule, source);
+    expect(() => set(7, "requester", "user")).not.toThrow();
+    expect(() => set(1, "app", "app")).not.toThrow();
+    expect(() => set(null, null, "cli")).not.toThrow();
+    expect(() => set(null, null, null)).not.toThrow();
+    expect(() => set(7, null, null)).toThrow();
+    expect(() => set(null, "app", null)).toThrow();
+    expect(() => set(7, "khac", null)).toThrow();
+    expect(() => set(0, "app", null)).toThrow();
+    expect(() => set(null, null, "khac")).toThrow();
+    db.close();
+  });
+});
+
+describe("118 AC-10 migration 0036 tracked-project-added-by", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed35() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(35));
+    db.raw
+      .prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 1, 'app')")
+      .run();
+    return db;
+  }
+
+  it("tên file 0036-tracked-project-added-by; thêm hai cột; hàng có sẵn đọc ra NULL", () => {
+    expect(all.find((m) => m.number === 36)?.name).toBe("0036-tracked-project-added-by");
+    const db = seed35();
+    expect(runMigrations(db, upTo(36))).toEqual([36]);
+    expect(db.schemaVersion()).toBe(36);
+    const cols = db.raw.prepare("PRAGMA table_info(tracked_project)").all().map((c) => (c as { name: string }).name);
+    expect(cols.slice(-2)).toEqual(["added_by_user_id", "added_at"]);
+    expect(db.raw.prepare("SELECT id, source, added_by_user_id, added_at FROM tracked_project").all()).toEqual([
+      { id: "org:fake/1", source: "app", added_by_user_id: null, added_at: null },
+    ]);
+    db.close();
+  });
+
+  it("CHECK: hai cột cùng NULL hoặc cùng có giá trị; userId dương", () => {
+    const db = seed35();
+    runMigrations(db, upTo(36));
+    const set = (user: number | null, at: string | null) =>
+      db.raw.prepare("UPDATE tracked_project SET added_by_user_id = ?, added_at = ? WHERE id = 'org:fake/1'").run(user, at);
+    expect(() => set(7, "2026-12-16T05:00:00.000Z")).not.toThrow();
+    expect(() => set(null, null)).not.toThrow();
+    expect(() => set(7, null)).toThrow();
+    expect(() => set(null, "2026-12-16T05:00:00.000Z")).toThrow();
+    expect(() => set(0, "2026-12-16T05:00:00.000Z")).toThrow();
+    db.close();
+  });
+});
+
+describe("120a AC-10 migration 0037 project-activity-seen", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed36() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(36));
+    db.raw
+      .prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq, source, added_by_user_id, added_at) VALUES ('org:fake/2', 'fake', 'org', 2, 2, 'app', 7, 't')")
+      .run();
+    return db;
+  }
+
+  it("tên file 0037-project-activity-seen; bảng rỗng, STRICT, không FK; hàng cũ không đổi", () => {
+    expect(all.find((m) => m.number === 37)?.name).toBe("0037-project-activity-seen");
+    const db = seed36();
+    expect(runMigrations(db, upTo(37))).toEqual([37]);
+    expect(db.schemaVersion()).toBe(37);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM project_activity_seen").get()).toEqual({ n: 0 });
+    const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = 'project_activity_seen'").get() as { sql: string }).sql;
+    expect(sql).toMatch(/\)\s*STRICT$/);
+    expect(db.raw.prepare("PRAGMA table_info(project_activity_seen)").all().map((c) => (c as { name: string }).name)).toEqual(["viewer_id", "seen_up_to"]);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(project_activity_seen)").all()).toEqual([]);
+    expect(db.raw.prepare("SELECT id, added_by_user_id FROM tracked_project").all()).toEqual([{ id: "org:fake/2", added_by_user_id: 7 }]);
+    db.close();
+  });
+
+  it("khoá chính người xem; seen_up_to bắt buộc; reset (clearAllTables) làm rỗng", () => {
+    const db = seed36();
+    runMigrations(db, upTo(37));
+    const ins = db.raw.prepare("INSERT INTO project_activity_seen (viewer_id, seen_up_to) VALUES (?, ?)");
+    ins.run("user:1", "t");
+    expect(() => ins.run("user:1", "t2")).toThrow();
+    expect(() => ins.run("user:2", null)).toThrow();
+    expect(() => ins.run(null, "t")).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM project_activity_seen").get()).toEqual({ n: 0 });
+    db.close();
+  });
+});
+
+describe("119 AC-8 migration 0038 project-restricted-self-grant", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed37() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(37));
+    const ins = db.raw.prepare(
+      "INSERT INTO tracked_project (id, owner, owner_type, number, seq, source, added_by_user_id, added_at, removed_at) VALUES (?, 'fake', 'org', ?, ?, ?, ?, ?, ?)",
+    );
+    ins.run("org:fake/1", 1, 1, "config", null, null, null);
+    ins.run("org:fake/2", 2, 2, "app", 7, "2026-12-16T05:00:00.000Z", null);
+    ins.run("org:fake/3", 3, 3, "app", 8, "2026-12-16T05:00:00.000Z", "2026-12-16T06:00:00.000Z");
+    return db;
+  }
+
+  it("tên file 0038-project-restricted-self-grant; cột restricted cuối bảng; mọi hàng có sẵn (config, app có người thêm, đã bỏ) = 0", () => {
+    expect(all.find((m) => m.number === 38)?.name).toBe("0038-project-restricted-self-grant");
+    const db = seed37();
+    expect(runMigrations(db, upTo(38))).toEqual([38]);
+    expect(db.schemaVersion()).toBe(38);
+    const cols = db.raw.prepare("PRAGMA table_info(tracked_project)").all().map((c) => (c as { name: string }).name);
+    expect(cols.at(-1)).toBe("restricted");
+    expect(db.raw.prepare("SELECT id, restricted FROM tracked_project ORDER BY seq").all()).toEqual([
+      { id: "org:fake/1", restricted: 0 },
+      { id: "org:fake/2", restricted: 0 },
+      { id: "org:fake/3", restricted: 0 },
+    ]);
+    db.close();
+  });
+
+  it("restricted ngoài {0,1} hoặc NULL → lỗi ràng buộc", () => {
+    const db = seed37();
+    runMigrations(db, upTo(38));
+    const set = (v: number | null) => db.raw.prepare("UPDATE tracked_project SET restricted = ? WHERE id = 'org:fake/1'").run(v);
+    expect(() => set(1)).not.toThrow();
+    expect(() => set(0)).not.toThrow();
+    expect(() => set(2)).toThrow();
+    expect(() => set(null)).toThrow();
+    db.close();
+  });
+
+  it("bảng project_self_grant STRICT, FK sang tracked_project, user_id > 0, có chỉ mục (project_id, granted_at); reset làm rỗng", () => {
+    const db = seed37();
+    runMigrations(db, upTo(38));
+    const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = 'project_self_grant'").get() as { sql: string }).sql;
+    expect(sql).toMatch(/\)\s*STRICT$/);
+    expect(db.raw.prepare("PRAGMA table_info(project_self_grant)").all().map((c) => (c as { name: string }).name)).toEqual(["id", "project_id", "user_id", "granted_at"]);
+    expect(db.raw.prepare("PRAGMA foreign_key_list(project_self_grant)").all().map((f) => (f as { table: string; from: string }).table + "." + (f as { from: string }).from)).toEqual([
+      "tracked_project.project_id",
+    ]);
+    const indexCols = (db.raw.prepare("PRAGMA index_list(project_self_grant)").all() as Array<{ name: string }>).map((i) =>
+      (db.raw.prepare(`PRAGMA index_info(${i.name})`).all() as Array<{ name: string }>).map((c) => c.name),
+    );
+    expect(indexCols).toContainEqual(["project_id", "granted_at"]);
+    const ins = db.raw.prepare("INSERT INTO project_self_grant (project_id, user_id, granted_at) VALUES (?, ?, ?)");
+    ins.run("org:fake/2", 7, "2026-12-16T06:00:00.000Z");
+    ins.run("org:fake/2", 7, "2026-12-16T07:00:00.000Z");
+    expect(() => ins.run("org:fake/2", 0, "t")).toThrow();
+    expect(() => ins.run("org:fake/9", 7, "t")).toThrow();
+    expect(() => ins.run("org:fake/2", 7, null)).toThrow();
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM project_self_grant").get()).toEqual({ n: 0 });
+    db.close();
+  });
+});
+
+describe("054a AC-13 migration 0039 sub-issue-relations", () => {
+  const all = loadMigrations();
+  const upTo = (n: number) => all.filter((m) => m.number <= n);
+
+  function seed38() {
+    const db = openDatabase(":memory:");
+    runMigrations(db, upTo(38));
+    db.raw.prepare("INSERT INTO tracked_project (id, owner, owner_type, number, seq, source) VALUES ('org:fake/1', 'fake', 'org', 1, 1, 'config')").run();
+    const issue = db.raw.prepare("INSERT INTO issue (id, project_id, gh_updated_at, closed, contents_loaded) VALUES (?, 'org:fake/1', 't', 0, 0)");
+    issue.run("I1");
+    issue.run("I2");
+    db.raw.prepare("INSERT INTO project_issue (project_id, issue_id, closed, on_board) VALUES ('org:fake/1', 'I1', 0, 1)").run();
+    return db;
+  }
+
+  it("tên file 0039-sub-issue-relations; project_issue.status cuối bảng, hàng có sẵn NULL (không backfill); hai bảng mới rỗng, STRICT", () => {
+    expect(all.find((m) => m.number === 39)?.name).toBe("0039-sub-issue-relations");
+    const db = seed38();
+    expect(runMigrations(db, upTo(39))).toEqual([39]);
+    expect(db.schemaVersion()).toBe(39);
+    const cols = db.raw.prepare("PRAGMA table_info(project_issue)").all().map((c) => (c as { name: string }).name);
+    expect(cols.at(-1)).toBe("status");
+    expect(db.raw.prepare("SELECT issue_id, status FROM project_issue").all()).toEqual([{ issue_id: "I1", status: null }]);
+    for (const table of ["issue_relation", "issue_sub_issue"]) {
+      const sql = (db.raw.prepare("SELECT sql FROM sqlite_master WHERE name = ?").get(table) as { sql: string }).sql;
+      expect(sql).toMatch(/\)\s*STRICT$/);
+      expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
+    }
+    db.close();
+  });
+
+  it("issue_relation: FK sang issue, cột cha cùng NULL hoặc cùng có, state OPEN/CLOSED, total ≥ 0; reset làm rỗng", () => {
+    const db = seed38();
+    runMigrations(db, upTo(39));
+    const ins = db.raw.prepare(
+      "INSERT INTO issue_relation (issue_id, parent_node_id, parent_repo, parent_number, parent_url, parent_title, parent_state, sub_issue_total) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    );
+    expect(() => ins.run("I1", null, null, null, null, null, null, 0)).not.toThrow();
+    expect(() => ins.run("I2", "P", "o/r", 1, "u", "t", "OPEN", 3)).not.toThrow();
+    db.raw.prepare("DELETE FROM issue_relation").run();
+    expect(() => ins.run("I1", "P", null, 1, "u", "t", "OPEN", 0)).toThrow();
+    expect(() => ins.run("I1", "P", "o/r", 1, "u", "t", "MERGED", 0)).toThrow();
+    expect(() => ins.run("I1", null, null, null, null, null, null, -1)).toThrow();
+    expect(() => ins.run("I9", null, null, null, null, null, null, 0)).toThrow();
+    ins.run("I1", null, null, null, null, null, null, 0);
+    clearAllTables(db);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM issue_relation").get()).toEqual({ n: 0 });
+    db.close();
+  });
+
+  it("issue_sub_issue: khoá (parent_id, position), con NULL = không đọc được (mọi cột NULL), FK cha sang issue", () => {
+    const db = seed38();
+    runMigrations(db, upTo(39));
+    const ins = db.raw.prepare("INSERT INTO issue_sub_issue (parent_id, position, child_node_id, repo, number, url, title, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    expect(() => ins.run("I1", 0, "C", "o/r", 2, "u", "t", "CLOSED")).not.toThrow();
+    expect(() => ins.run("I1", 1, null, null, null, null, null, null)).not.toThrow();
+    expect(() => ins.run("I1", 1, "C2", "o/r", 3, "u", "t", "OPEN")).toThrow();
+    expect(() => ins.run("I1", 2, null, "o/r", null, null, null, null)).toThrow();
+    expect(() => ins.run("I1", -1, null, null, null, null, null, null)).toThrow();
+    expect(() => ins.run("I9", 0, null, null, null, null, null, null)).toThrow();
+    db.close();
+  });
+});

@@ -215,7 +215,6 @@ test("AC-11 Member có chuông, đọc/chưa đọc của riêng mình", async (
 
     await expect(unreadMark(m, "I_Y")).toBeVisible(T10);
     await expect(rowOf(m, "I_Y").getByTestId("issue-row-mark-read")).toBeVisible();
-    await expect(m.getByTestId("open-issue-url")).toHaveCount(0);
 
     await rowOf(m, "I_Y").getByTestId("issue-row-mark-read").click();
     await expect(bellCount(m)).toHaveCount(0, T10);

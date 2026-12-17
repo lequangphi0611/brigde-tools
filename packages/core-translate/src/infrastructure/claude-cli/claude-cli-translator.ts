@@ -9,6 +9,7 @@ const CLI_MESSAGES: AiTranslationMessages = {
   process_failed: "Claude CLI chạy thất bại",
   bad_output: "Claude CLI trả kết quả không hợp lệ",
   input_too_large: "Nội dung vượt giới hạn độ dài gửi tới Claude CLI",
+  output_too_large: "Bản dịch vượt giới hạn output token của Claude CLI",
 };
 
 /**

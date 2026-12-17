@@ -11,8 +11,10 @@ import {
   type ProjectIssueStamp,
   type ProjectRef,
   type ProjectScan,
+  type RelatedIssueRef as ScanRelatedIssueRef,
   type ScanAssignees,
   type ScanOptions,
+  type ScanRelations,
 } from "../../../../shared/ports/github-gateway.port.ts";
 import { DEFAULT_GH_CLI_CONFIG, runGhCli, type GhCliConfig } from "./gh-cli-runner.ts";
 
@@ -30,8 +32,24 @@ const COMMENT_FIELDS = "id author { login } body createdAt updatedAt";
 /** 110/105: đoạn thêm vào nhánh `... on Issue` của query quét khi cần assignees (poller, `github-check --relevance/--assign-probe`). */
 const SCAN_ASSIGNEES_FIELDS = " assignees(first: 20) { totalCount nodes { login } }";
 
-/** `withAssignees: false` cho đúng chuỗi query như trước 110, từng byte (105: poller dùng `true`). */
-function scanQuery(ownerField: "organization" | "user", { withAssignees = false }: { withAssignees?: boolean } = {}): string {
+/** 054a: số con mỗi trang (query quét và `SubIssuePage`), đúng số đã đo ở spike 053. */
+export const SUB_ISSUE_PAGE = 50;
+const RELATED_NODE = "id number url title state repository { nameWithOwner }";
+/** 054a (ADR-0058 QĐ 3): đoạn thêm vào nhánh `... on Issue` của query quét khi `relations: true` (poller). */
+const SCAN_RELATIONS_FIELDS = ` parent { ${RELATED_NODE} } subIssues(first: ${SUB_ISSUE_PAGE}) { totalCount pageInfo { hasNextPage endCursor } nodes { ${RELATED_NODE} } }`;
+
+/** 054a: trang con tiếp theo của một cha có > 50 con (id, cursor là biến GraphQL). */
+const SUB_ISSUE_PAGE_QUERY = `query SubIssuePage($id: ID!, $cursor: String) {
+  node(id: $id) {
+    ... on Issue { subIssues(first: ${SUB_ISSUE_PAGE}, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { ${RELATED_NODE} } } }
+  }
+}`;
+
+/**
+ * `withAssignees: false` cho đúng chuỗi query như trước 110, từng byte (105: poller dùng `true`). `withRelations: false` giữ đúng chuỗi
+ * như trước 054a (054a: poller dùng `true`).
+ */
+function scanQuery(ownerField: "organization" | "user", { withAssignees = false, withRelations = false }: { withAssignees?: boolean; withRelations?: boolean } = {}): string {
   return `query ScanProject($owner: String!, $number: Int!, $cursor: String, $statusField: String!, $withStatus: Boolean!) {
   ${ownerField}(login: $owner) {
     projectV2(number: $number) {
@@ -40,7 +58,7 @@ function scanQuery(ownerField: "organization" | "user", { withAssignees = false 
       items(first: ${PAGE_SIZE}, after: $cursor) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          content { __typename ... on Issue { id updatedAt state number url title repository { nameWithOwner }${withAssignees ? SCAN_ASSIGNEES_FIELDS : ""} } }
+          content { __typename ... on Issue { id updatedAt state number url title repository { nameWithOwner }${withAssignees ? SCAN_ASSIGNEES_FIELDS : ""}${withRelations ? SCAN_RELATIONS_FIELDS : ""} } }
           fieldValueByName(name: $statusField) @include(if: $withStatus) {
             __typename
             ... on ProjectV2ItemFieldSingleSelectValue { name optionId }
@@ -51,6 +69,30 @@ function scanQuery(ownerField: "organization" | "user", { withAssignees = false 
   }
 }`;
 }
+
+/** 053: phần thêm vào nhánh `... on Issue` của query quét kèm quan hệ (chỉ `github-check --sub-issues/--sub-issue-probe`). */
+export type RelationField = "parent" | "subIssues" | "subIssuesSummary" | "trackedIssues" | "trackedInIssues" | "body";
+const RELATION_FIELDS: Readonly<Record<RelationField, string>> = {
+  parent: " parent { id number repository { nameWithOwner } }",
+  subIssues: " subIssues(first: 50) { totalCount nodes { id number repository { nameWithOwner } } }",
+  subIssuesSummary: " subIssuesSummary { total completed }",
+  trackedIssues: " trackedIssues(first: 50) { totalCount nodes { id number repository { nameWithOwner } } }",
+  trackedInIssues: " trackedInIssues(first: 1) { totalCount }",
+  body: " body",
+};
+const RELATION_ORDER: readonly RelationField[] = ["parent", "subIssues", "subIssuesSummary", "trackedIssues", "trackedInIssues", "body"];
+
+/** 053: query quét của poller (kèm assignees) đổi tên thành `SubIssueScan` và thêm các field quan hệ được yêu cầu. `scanQuery` không đổi. */
+function relationScanQuery(ownerField: "organization" | "user", fields: readonly RelationField[]): string {
+  const extra = RELATION_ORDER.filter((f) => fields.includes(f)).map((f) => RELATION_FIELDS[f]).join("");
+  return scanQuery(ownerField, { withAssignees: true }).replace("query ScanProject(", "query SubIssueScan(").replace(SCAN_ASSIGNEES_FIELDS, SCAN_ASSIGNEES_FIELDS + extra);
+}
+
+/** 053: introspection, gồm field deprecated (tracked issues bị GitHub đánh dấu bỏ dần, mặc định không hiện). */
+const SUB_ISSUE_SCHEMA_QUERY = `query SubIssueSchema {
+  issue: __type(name: "Issue") { fields(includeDeprecated: true) { name isDeprecated } }
+  mutation: __type(name: "Mutation") { fields(includeDeprecated: true) { name isDeprecated } }
+}`;
 
 function describeQuery(ownerField: "organization" | "user"): string {
   return `query DescribeProject($owner: String!, $number: Int!) {
@@ -139,6 +181,21 @@ const issueContent = z.object({
 const scanAssignees = z.object({ totalCount: z.number().int().nonnegative(), nodes: z.array(z.object({ login: z.string() })) });
 const userLookupData = z.object({ user: z.object({ login: z.string().min(1) }).nullable() });
 const singleSelect = z.object({ name: z.string(), optionId: z.string() });
+const relatedRef = z.object({ id: z.string().min(1), number: z.number().int(), repository: z.object({ nameWithOwner: z.string() }) });
+/** 054a: node cha/con của query quét kèm quan hệ. */
+const scanRelatedNode = z.object({
+  id: z.string().min(1),
+  number: z.number().int(),
+  url: z.string(),
+  title: z.string(),
+  state: z.enum(["OPEN", "CLOSED"]),
+  repository: z.object({ nameWithOwner: z.string() }),
+});
+const scanSubIssuePage = z.object({ pageInfo, nodes: z.array(scanRelatedNode.nullable()) });
+const scanRelationsSchema = z.object({ parent: scanRelatedNode.nullable(), subIssues: scanSubIssuePage.extend({ totalCount: z.number().int().nonnegative() }) });
+const subIssuePageData = z.object({ node: z.object({ subIssues: scanSubIssuePage }).nullable() });
+const relationList = z.object({ totalCount: z.number().int().nonnegative(), nodes: z.array(relatedRef.nullable()) });
+const typeFields = z.object({ fields: z.array(z.object({ name: z.string(), isDeprecated: z.boolean() })).nullable() }).nullable();
 
 const commentNode = z.object({
   id: z.string().min(1),
@@ -191,6 +248,49 @@ export type UserLookupResult =
   | { readonly kind: "null" }
   | { readonly kind: "err"; readonly reason: GitHubFailureReason };
 
+/** 053: một issue liên quan (con, cha, issue được theo dõi). Chỉ ở trong bộ nhớ của process `github-check`. */
+export interface RelatedIssueRef {
+  readonly nodeId: string;
+  readonly repo: string;
+  readonly number: number;
+}
+
+/** 053: `total` = `totalCount`; `nodes` tối đa 50, `null` = node không đọc được. */
+export interface RelationList {
+  readonly total: number;
+  readonly nodes: readonly (RelatedIssueRef | null)[];
+}
+
+/** 053: quan hệ của một Issue; trường vắng = không yêu cầu. */
+export interface IssueRelations {
+  readonly parent?: RelatedIssueRef | null;
+  readonly subIssues?: RelationList;
+  readonly subIssuesSummary?: { readonly total: number; readonly completed: number } | null;
+  readonly trackedIssues?: RelationList;
+  readonly trackedInTotal?: number;
+  readonly body?: string;
+}
+
+/** 053: `ProjectScan` kèm bảng `nodeId → quan hệ`; `errorPages` = số trang có `errors` đi kèm `data`. */
+export interface ProjectScanWithRelations extends ProjectScan {
+  readonly relations: ReadonlyMap<string, IssueRelations>;
+  readonly errorPages: number;
+}
+
+/** 053: tên field của `Issue` và `Mutation` → `true` nếu deprecated. */
+export interface SubIssueSchema {
+  readonly issueFields: ReadonlyMap<string, boolean>;
+  readonly mutationFields: ReadonlyMap<string, boolean>;
+}
+
+/** Tham số tuỳ chọn của vòng quét: query thay thế + đọc thêm từng Issue (053). Không truyền = đúng như trước. */
+interface ScanExtra {
+  readonly operationName: string;
+  readonly query: string;
+  onIssue(nodeId: string, content: Record<string, unknown>): void;
+  onPage(partial: boolean): void;
+}
+
 export class GhCliGateway implements GitHubGateway {
   private readonly config: GhCliConfig;
 
@@ -203,13 +303,40 @@ export class GhCliGateway implements GitHubGateway {
 
   /** 105: `options.assignees` chọn query có assignees (`ProjectIssueStamp.assignees`) hay đúng query trước 110. */
   async scanProject(project: ProjectRef, options: ScanOptions): Promise<ProjectScan> {
-    const { assignees: _ignored, ...scan } = await this.scan(project, options.statusField, options.assignees);
+    const { assignees: _ignored, ...scan } = await this.scan(project, options.statusField, options.assignees, undefined, options.relations);
     return scan;
   }
 
   /** 110 (chỉ `github-check`, ngoài port): như `scanProject(…, { assignees: true })` kèm bảng `nodeId → assignees`. */
   async scanProjectWithAssignees(project: ProjectRef, options: Pick<ScanOptions, "statusField">): Promise<ProjectScanWithAssignees> {
     return this.scan(project, options.statusField, true);
+  }
+
+  /** 053 (chỉ `github-check`, ngoài port): field của `Issue` và `Mutation` qua introspection (kể cả deprecated). */
+  async introspectSubIssueSchema(): Promise<SubIssueSchema> {
+    const { data, partial, failureHint } = await runGhCli(this.config, { operationName: "SubIssueSchema", query: SUB_ISSUE_SCHEMA_QUERY, variables: {} });
+    if (partial) throw new GitHubFailure(failureHint ?? "process_failed");
+    const d = parse(z.object({ issue: typeFields, mutation: typeFields }), data);
+    const toMap = (t: z.infer<typeof typeFields>) => new Map((t?.fields ?? []).map((f) => [f.name, f.isDeprecated] as const));
+    return { issueFields: toMap(d.issue), mutationFields: toMap(d.mutation) };
+  }
+
+  /**
+   * 053 (chỉ `github-check`, ngoài port): như `scanProject(…, { assignees: true })` (cùng biến, cùng phân trang) nhưng
+   * `operationName` `SubIssueScan` và thêm các field quan hệ trong `fields`. Chỉ đưa vào field mà introspection báo có.
+   */
+  async scanProjectWithRelations(project: ProjectRef, options: { readonly statusField: string | null; readonly fields: readonly RelationField[] }): Promise<ProjectScanWithRelations> {
+    const want = new Set(options.fields);
+    const relations = new Map<string, IssueRelations>();
+    let errorPages = 0;
+    const ownerField = project.ownerType === "org" ? "organization" : "user";
+    const { assignees: _assignees, ...scan } = await this.scan(project, options.statusField, true, {
+      operationName: "SubIssueScan",
+      query: relationScanQuery(ownerField, options.fields),
+      onPage: (partial) => void (partial && errorPages++),
+      onIssue: (nodeId, content) => relations.set(nodeId, readRelations(content, want)),
+    });
+    return { ...scan, relations, errorPages };
   }
 
   /** 110 (chỉ `github-check`, ngoài port): tra login bằng `user(login:)`; phân loại bằng `errorTypes`, không bằng `failureHint`. */
@@ -246,9 +373,11 @@ export class GhCliGateway implements GitHubGateway {
     }
   }
 
-  private async scan(project: ProjectRef, statusFieldName: string | null, withAssignees: boolean): Promise<ProjectScanWithAssignees> {
+  private async scan(project: ProjectRef, statusFieldName: string | null, withAssignees: boolean, extra?: ScanExtra, withRelations = false): Promise<ProjectScanWithAssignees> {
     const ownerField = project.ownerType === "org" ? "organization" : "user";
-    const query = scanQuery(ownerField, { withAssignees });
+    const query = extra?.query ?? scanQuery(ownerField, { withAssignees, withRelations });
+    /** 054a: cha còn trang con chưa đọc (cursor của trang kế), đọc sau khi quét xong mọi trang item. */
+    const morePages: Array<{ nodeId: string; cursor: string; nodes: (ScanRelatedIssueRef | null)[] }> = [];
     const assignees = new Map<string, ScanAssignees>();
     const withStatus = statusFieldName !== null;
     const issues: ProjectIssueStamp[] = [];
@@ -260,8 +389,8 @@ export class GhCliGateway implements GitHubGateway {
     let pages = 0;
 
     for (;;) {
-      const { data, failureHint } = await runGhCli(this.config, {
-        operationName: "ScanProject",
+      const { data, failureHint, partial } = await runGhCli(this.config, {
+        operationName: extra?.operationName ?? "ScanProject",
         query,
         variables: { owner: project.owner, number: project.number, cursor, statusField: statusFieldName ?? "", withStatus },
       });
@@ -271,6 +400,7 @@ export class GhCliGateway implements GitHubGateway {
       if (projectData === null) throw new GitHubFailure(failureHint ?? "project_not_found");
       const p = parse(scanProjectSchema, projectData);
       pages++;
+      extra?.onPage(partial);
       if (pages === 1 && typeof p.title === "string") title = p.title;
 
       if (pages === 1 && withStatus) {
@@ -287,12 +417,23 @@ export class GhCliGateway implements GitHubGateway {
           const c = parse(issueContent, item.content);
           if (seen.has(c.id)) continue;
           seen.add(c.id);
+          extra?.onIssue(c.id, item.content);
           const sel = statusField === "found" && item.fieldValueByName?.__typename === "ProjectV2ItemFieldSingleSelectValue" ? singleSelect.safeParse(item.fieldValueByName) : undefined;
           let stampAssignees: ScanAssignees | null = null;
           if (withAssignees) {
             const a = parse(z.object({ assignees: scanAssignees }), item.content).assignees;
             stampAssignees = { logins: a.nodes.map((n) => n.login), total: a.totalCount };
             assignees.set(c.id, stampAssignees);
+          }
+          let relations: ScanRelations | null = null;
+          if (withRelations) {
+            const r = parse(scanRelationsSchema, item.content);
+            const nodes = r.subIssues.nodes.map(toScanRelated);
+            relations = { parent: toScanRelated(r.parent), subIssues: { total: r.subIssues.totalCount, nodes } };
+            if (r.subIssues.pageInfo.hasNextPage) {
+              if (r.subIssues.pageInfo.endCursor === null) throw new GitHubFailure("bad_output", "cursor");
+              morePages.push({ nodeId: c.id, cursor: r.subIssues.pageInfo.endCursor, nodes });
+            }
           }
           issues.push({
             nodeId: c.id,
@@ -304,6 +445,7 @@ export class GhCliGateway implements GitHubGateway {
             title: c.title,
             status: sel?.success ? { name: sel.data.name, optionId: sel.data.optionId } : null,
             assignees: stampAssignees,
+            relations,
           });
         }
       }
@@ -311,7 +453,24 @@ export class GhCliGateway implements GitHubGateway {
       if (p.items.pageInfo.endCursor === null || p.items.pageInfo.endCursor === cursor) throw new GitHubFailure("bad_output", "cursor");
       cursor = p.items.pageInfo.endCursor;
     }
-    return { title, issues, skipped, statusField, pages, assignees };
+    // 054a (D-2): cha có > 50 con: đọc tiếp tới hết, nối theo thứ tự GitHub. Lỗi ném `GitHubFailure` (chu kỳ FAIL, không ghi gì).
+    let subIssuePages = 0;
+    for (const pending of morePages) {
+      let cursor: string | null = pending.cursor;
+      while (cursor !== null) {
+        const { data, partial, failureHint } = await runGhCli(this.config, { operationName: "SubIssuePage", query: SUB_ISSUE_PAGE_QUERY, variables: { id: pending.nodeId, cursor } });
+        subIssuePages++;
+        const node = parse(subIssuePageData, data).node;
+        if (node === null) throw new GitHubFailure(partial ? (failureHint ?? "process_failed") : "bad_output", "shape");
+        // Node con không đọc được: GitHub trả `null` kèm errors (partial) như trang quét: giữ `null`, không lỗi.
+        pending.nodes.push(...node.subIssues.nodes.map(toScanRelated));
+        const next = node.subIssues.pageInfo;
+        if (!next.hasNextPage) break;
+        if (next.endCursor === null || next.endCursor === cursor) throw new GitHubFailure("bad_output", "cursor");
+        cursor = next.endCursor;
+      }
+    }
+    return { title, issues, skipped, statusField, pages, subIssuePages, assignees };
   }
 
   /** 013b, ADR-0023. Một lần gọi: tên, field single select + option, số item, mẫu repo từ 100 item đầu. */
@@ -445,6 +604,23 @@ export class GhCliGateway implements GitHubGateway {
     if (node === null) throw new GitHubFailure("bad_output", "shape");
     return node.comments;
   }
+}
+
+const toScanRelated = (n: z.infer<typeof scanRelatedNode> | null): ScanRelatedIssueRef | null =>
+  n === null ? null : { nodeId: n.id, repo: n.repository.nameWithOwner, number: n.number, url: n.url, title: n.title, state: n.state };
+const toRef = (n: z.infer<typeof relatedRef> | null): RelatedIssueRef | null => (n === null ? null : { nodeId: n.id, repo: n.repository.nameWithOwner, number: n.number });
+const toList = (l: z.infer<typeof relationList>): RelationList => ({ total: l.totalCount, nodes: l.nodes.map(toRef) });
+
+/** 053: đọc các field quan hệ được yêu cầu của một Issue trong lần quét `SubIssueScan`. */
+function readRelations(content: Record<string, unknown>, want: ReadonlySet<RelationField>): IssueRelations {
+  const r: { -readonly [K in keyof IssueRelations]: IssueRelations[K] } = {};
+  if (want.has("parent")) r.parent = toRef(parse(z.object({ parent: relatedRef.nullable() }), content).parent);
+  if (want.has("subIssues")) r.subIssues = toList(parse(z.object({ subIssues: relationList }), content).subIssues);
+  if (want.has("subIssuesSummary")) r.subIssuesSummary = parse(z.object({ subIssuesSummary: z.object({ total: z.number().int(), completed: z.number().int() }).nullable() }), content).subIssuesSummary;
+  if (want.has("trackedIssues")) r.trackedIssues = toList(parse(z.object({ trackedIssues: relationList }), content).trackedIssues);
+  if (want.has("trackedInIssues")) r.trackedInTotal = parse(z.object({ trackedInIssues: z.object({ totalCount: z.number().int().nonnegative() }) }), content).trackedInIssues.totalCount;
+  if (want.has("body")) r.body = parse(z.object({ body: z.string() }), content).body;
+  return r;
 }
 
 function toComment(c: z.infer<typeof commentNode>): GitHubCommentSnapshot {

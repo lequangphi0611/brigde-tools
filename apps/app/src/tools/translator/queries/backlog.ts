@@ -30,7 +30,8 @@ export interface BacklogRow {
 /** DTO `GET /api/backlog` (023). */
 export interface BacklogView {
   readonly projects: readonly ProjectInfo[];
-  readonly project: (ProjectInfo & { readonly lastPolledAt: string | null }) | null;
+  /** (120a, D-7) `addedByMe`: người xem là người thêm board (`addedBy.userId`); board `config`/không ghi người thêm → `false`. */
+  readonly project: (ProjectInfo & { readonly lastPolledAt: string | null; readonly addedByMe: boolean }) | null;
   readonly state: BacklogState;
   readonly counts: { readonly open: number; readonly closed: number };
   readonly total: number;
@@ -46,7 +47,8 @@ export interface BacklogView {
 export class BacklogQuery {
   constructor(private readonly deps: { tracking: TrackingRepository; jobs: TranslationJobRepository; unitOfWork: UnitOfWork }) {}
 
-  get(input: { viewer: ViewerId; scope: ProjectScope; project?: number; state?: BacklogState; q?: string }): BacklogView {
+  /** `viewerUserId` (120a): id tài khoản của người xem, để tính `project.addedByMe`; vắng → `false`. */
+  get(input: { viewer: ViewerId; viewerUserId?: number; scope: ProjectScope; project?: number; state?: BacklogState; q?: string }): BacklogView {
     const { tracking, jobs, unitOfWork } = this.deps;
     const state = input.state ?? "open";
     const q = input.q?.trim() ? input.q.trim() : null;
@@ -120,7 +122,8 @@ export class BacklogQuery {
           listening: issue.listening !== false,
         };
       });
-      return { projects, project: { ...projectInfo(selected), lastPolledAt: selected.lastPolledAt }, state, counts, total: filtered.length, rows, filter: { q } };
+      const addedByMe = input.viewerUserId !== undefined && selected.addedBy?.userId === input.viewerUserId;
+      return { projects, project: { ...projectInfo(selected), lastPolledAt: selected.lastPolledAt, addedByMe }, state, counts, total: filtered.length, rows, filter: { q } };
     });
   }
 }

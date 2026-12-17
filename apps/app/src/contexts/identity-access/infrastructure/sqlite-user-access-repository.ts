@@ -1,5 +1,5 @@
 import type { Database } from "../../../shared/infrastructure/sqlite/open-database.ts";
-import type { UserAccessRepository } from "../application/user-access-repository.port.ts";
+import type { AddProjectGrantResult, UserAccessRepository } from "../application/user-access-repository.port.ts";
 import type { UserId } from "../domain/session.ts";
 import type { ToolGrant } from "../domain/tool-access.ts";
 
@@ -26,5 +26,17 @@ export class SqliteUserAccessRepository implements UserAccessRepository {
       addTool.run(userId, g.tool, at);
       for (const p of g.projects ?? []) addProject.run(userId, g.tool, p);
     }
+  }
+
+  addProjectGrant(userId: UserId, tool: string, projectId: string): AddProjectGrantResult {
+    const { raw } = this.db;
+    if (raw.prepare("SELECT 1 AS x FROM user_tool_grant WHERE user_id = ? AND tool = ?").get(userId, tool) === undefined) return "no_tool";
+    const { changes } = raw.prepare("INSERT INTO user_project_grant (user_id, tool, project_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").run(userId, tool, projectId);
+    return Number(changes) > 0 ? "added" : "exists";
+  }
+
+  removeProjectGrants(tool: string, projectId: string): number {
+    const { changes } = this.db.raw.prepare("DELETE FROM user_project_grant WHERE tool = ? AND project_id = ?").run(tool, projectId);
+    return Number(changes);
   }
 }

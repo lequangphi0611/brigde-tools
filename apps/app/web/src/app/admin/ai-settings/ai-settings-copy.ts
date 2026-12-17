@@ -51,6 +51,8 @@ export const copy = {
     ...keyFieldsCopy,
     title: "Key của app",
     description: "Virtual key LiteLLM mà app dùng khi gọi model, kèm model của key.",
+    /** 114: luôn hiện, sau câu mô tả, trước câu chặn xoá (`ai-key-shared-note`). */
+    sharedNote: "Key này cũng là key chung: người dùng chưa lưu key AI riêng dùng nó cho các tool AI của app, và LiteLLM tính chi tiêu của họ vào key này.",
     errors: {
       invalid_token: keyErrorsCopy.invalid_token,
       invalid_model: keyErrorsCopy.invalid_model,
@@ -117,6 +119,8 @@ export const copy = {
   deleteDialog: {
     title: "Xoá key của app?",
     body: "Sau khi xoá, app không gọi được LiteLLM bằng key này nữa cho tới khi lưu key mới. Base URL vẫn giữ. Không hoàn tác được: muốn dùng lại phải dán lại key.",
+    /** 114: câu thêm về người dùng dựa vào key chung (`ai-key-delete-shared`). */
+    shared: "Người dùng chưa lưu key AI riêng sẽ không dùng được các tool AI của app cho tới khi app có key mới hoặc họ lưu key riêng.",
     confirm: commonCopy.deleteConfirm,
     cancel: commonCopy.deleteCancel,
   },
@@ -153,5 +157,28 @@ export const copy = {
       key_not_set: "Cần lưu key của app trước khi kiểm thử.",
       key_needs_reentry: "Key cần nhập lại trước khi kiểm thử.",
     },
+  },
+  /** 115 UI-1: khối "Phạm vi key chung" (sau khối Key của app, trước Kiểm thử kết nối). Nhãn tính năng theo mã ở `ai-connection/shared-key-features.ts`. */
+  sharedScope: {
+    title: "Phạm vi key chung",
+    lead1: "Chọn tính năng AI nào được dùng key chung của app cho người dùng chưa lưu key AI riêng. Đổi là lưu ngay, áp cho lần gọi AI kế tiếp.",
+    lead2:
+      "Tắt một tính năng thì người dùng chưa có key riêng (kể cả admin) không dùng được tính năng đó bằng key chung và được hướng dẫn tới trang Key AI. Người đã có key riêng không bị ảnh hưởng. Job dịch issue của app không thuộc phạm vi này.",
+    /** Mô tả theo mã; mã không có ở đây thì không mô tả. */
+    descriptions: {
+      worklog: "Soạn log bằng chat, câu hỏi của AI, học từ lần sửa, Cải thiện instruction.",
+      // 116 UI-3
+      "member-translate": "Dịch ngay của thành viên trên board được xem, cả dịch lại nội dung dịch lỗi. Dịch ngay của admin và job tự dịch vẫn dùng key của app.",
+    } as Readonly<Record<string, string>>,
+    on: "Dùng key chung",
+    off: "Không dùng key chung",
+    saving: "Đang lưu phạm vi key chung…",
+    saveFailed: (label: string) => `Không lưu được thay đổi cho ${label}, hãy thử lại.`,
+    unknownFeature: (label: string) => `App không còn tính năng ${label} trong danh mục. Tải lại trang.`,
+    loading: "Đang tải phạm vi key chung…",
+    loadErrorTitle: "Không tải được phạm vi key chung",
+    loadErrorBody: "Các khối khác của trang vẫn dùng được. Kiểm tra app còn chạy rồi thử lại.",
+    retry: commonCopy.retry,
+    noAppKey: "Key của app chưa dùng được (chưa lưu hoặc cần nhập lại) nên hiện chưa ai dùng key chung. Phạm vi đã chọn vẫn được giữ.",
   },
 } as const;

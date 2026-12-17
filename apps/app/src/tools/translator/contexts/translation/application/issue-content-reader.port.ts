@@ -1,3 +1,5 @@
+import type { ProjectScope } from "../../../../../shared/project-scope.ts";
+
 export type ContentKind = "title" | "body" | "comment";
 
 /** Một đoạn nội dung của issue ở dạng Translation cần (ACL: không phải kiểu của Tracking). `text` là bản gốc nguyên văn. */
@@ -35,4 +37,9 @@ export interface IssueContentReader {
    * issue không có → `undefined`. Gọi trong `UnitOfWork.run` để nhất quán với bản dịch và job.
    */
   readAll(issueId: string): IssueContentSnapshot | undefined;
+  /**
+   * (116, ADR-0053) Issue có và thuộc phạm vi project của người gọi (Tracking `isIssueInScope`: `all` luôn đúng; `only` cần đang nằm
+   * trên một board đang theo dõi thuộc phạm vi). Issue không có → `false`. Gọi trong `UnitOfWork.run`.
+   */
+  isInScope(issueId: string, scope: ProjectScope): boolean;
 }

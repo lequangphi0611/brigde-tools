@@ -66,4 +66,44 @@ describe.skipIf(process.platform === "win32")("github-check ở mức process", 
     expect(r.stderr).toMatch(/Bước 2\/2/);
     expect(r.stdout + r.stderr).not.toMatch(/ZZ/);
   });
+
+  it("053 AC-14: --sub-issues (ok, sub-issues-missing) và --sub-issue-probe với stdin \"\\n\\n\" qua pnpm -s", { timeout: 90_000 }, () => {
+    const bin = path.join(root, "bin-sub");
+    mkdirSync(bin);
+    const shim = path.join(bin, "gh");
+    writeFileSync(shim, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" "$@"\n`);
+    chmodSync(shim, 0o755);
+    const fixture = path.join(root, "fixture-sub.json");
+    const base = contractFixture();
+    writeFileSync(fixture, JSON.stringify({ ...base, project: { ...base.project, owner: "ZZOWNER" }, subIssues: { I_open: ["I_closed", "I_gone"] } }));
+    const spawn = (args: string[], mode: string, input?: string) =>
+      spawnSync("pnpm", ["-s", "github-check", ...args], {
+        cwd: REPO,
+        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env["PATH"]}`, GH_HOST: "ZZhost.example.test", FAKE_GH_FIXTURE: fixture, FAKE_GH_MODE: mode },
+        encoding: "utf8",
+        ...(input !== undefined ? { input } : {}),
+      });
+    const ok = spawn(["--sub-issues", "https://ZZhost.example.test/orgs/ZZOWNER/projects/3", "--repeat", "1"], "ok");
+    expect(ok.status, ok.stderr).toBe(0);
+    const lines = ok.stdout.trim().split("\n");
+    expect(lines).toHaveLength(5);
+    expect(lines[1]).toMatch(/^github-check SUBISSUES NATIVE OK issues=4 parents=1 children=2 listed=2 childOnBoard=1 childOffBoard=0 childNoAccess=1 /);
+    expect(lines[4]).toMatch(/^github-check SUBISSUES COST OK rel=native runs=1 /);
+    const missing = spawn(["--sub-issues", "https://ZZhost.example.test/orgs/ZZOWNER/projects/3"], "sub-issues-missing");
+    expect(missing.status, missing.stderr).toBe(0);
+    expect(missing.stdout.trim().split("\n").map((l) => l.split(" ").slice(0, 4).join(" "))).toEqual([
+      "github-check SUBISSUES SCHEMA subIssues=no",
+      "github-check SUBISSUES NATIVE ERR:field_missing",
+      "github-check SUBISSUES TRACKED ERR:field_missing",
+      "github-check SUBISSUES TASKLIST OK",
+      "github-check SUBISSUES COST SKIP",
+    ]);
+    const probe = spawn(["--sub-issue-probe", "https://ZZhost.example.test/users/ZZOWNER/projects/3"], "ok", "\n\n");
+    expect(probe.status, probe.stderr).toBe(0);
+    const p = probe.stdout.trim().split("\n");
+    expect(p).toHaveLength(3);
+    expect(p[2]).toBe("github-check SUBPROBE RESULT add=no_change remove=no_change childAdd=no_change childRemove=no_change");
+    expect(probe.stderr).toMatch(/Bước 1\/2/);
+    for (const r of [ok, missing, probe]) expect(r.stdout + r.stderr).not.toMatch(/ZZ|acme/);
+  });
 });

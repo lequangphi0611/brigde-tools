@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fileURLToPath } from "node:url";
 import type { Translator } from "@app/core-translate";
 import { acquireInstanceLock } from "./shared/infrastructure/instance-lock.ts";
-import { buildDeps, buildRealTranslator, openRealTranslationRuntime, type Deps } from "./composition-root.ts";
+import { buildDeps, buildFakeTranslationEngines, buildRealTranslator, jobKeyCheckOf, openRealTranslationRuntime, REQUESTER_KEY_UNAVAILABLE_MESSAGE, type Deps } from "./composition-root.ts";
+import { EngineCallLog } from "./tools/translator/test-harness/recording-engine.ts";
+import { SqliteTranslationJobRepository } from "./tools/translator/contexts/translation/infrastructure/sqlite-translation-job-repository.ts";
+import { SqliteUserAccountRepository } from "./contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
+import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
+import { SqliteInviteRepository } from "./contexts/identity-access/infrastructure/sqlite-invite-repository.ts";
+import { SqliteToastRepository } from "./tools/translator/contexts/notification/infrastructure/sqlite-toast-repository.ts";
 import { startup } from "./startup.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import { setupFakeGh } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/testing/fake-gh-setup.ts";
@@ -16,7 +22,12 @@ import { loadMigrations } from "./shared/infrastructure/sqlite/migrations.ts";
 import { createApp } from "./server/app.ts";
 import { createLifecycle } from "./lifecycle.ts";
 import { RecordingNotifier } from "./tools/translator/test-harness/fakes.ts";
+import { SelfGrantProject } from "./tools/translator/contexts/tracking/application/self-grant-project.ts";
 import type { Notifier } from "./tools/translator/shared/ports/notifier.port.ts";
+
+/** (116) Dịch ngay của admin: phạm vi all, luật key `app`. */
+const ALL_SCOPE = { kind: "all" } as const;
+const ADMIN_TRANSLATE = { scope: { kind: "all" }, requester: { userId: 1, keyRule: "app" } } as const;
 
 let dir: string;
 /** Các test dựng lại nhánh thật trong cùng process không kiểm khoá (007a có test riêng). */
@@ -66,13 +77,143 @@ describe("composition root fake: cache bản dịch (003 AC-16)", () => {
   it("translator có cache SQLite: dịch hai lần cùng kết quả, bảng translation có 1 hàng", async () => {
     const deps = buildDeps("fake");
     const request = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
-    const first = await deps.translationEngines.select().translator.translate(request);
+    const first = await deps.translationEngines.select(null).translator.translate(request);
     expect(first.segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
     expect(first.model).toBe("fake");
-    const second = await deps.translationEngines.select().translator.translate(request);
+    const second = await deps.translationEngines.select(null).translator.translate(request);
     expect(second.segments).toEqual(first.segments);
     expect(second.model).toBeNull();
     expect((deps.storage.raw.prepare("SELECT count(*) n FROM translation").get() as { n: number }).n).toBe(1);
+  });
+});
+
+describe("116 AC-17 nhánh fake: engine theo credential mà job chọn", () => {
+  const URL_ = "https://litellm.corp-test.local";
+  const request = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
+  const MEMBER_OWN = { userId: 7, keyRule: "requester" } as const;
+  const MEMBER_NO_KEY = { userId: 8, keyRule: "requester" } as const;
+  const ADMIN = { userId: 1, keyRule: "app" } as const;
+
+  function apiDeps(): Deps {
+    const deps = buildDeps("fake");
+    expect(deps.aiSettings.saveBaseUrl.save(URL_, 1)).toEqual({ ok: true });
+    expect(deps.aiSettings.saveAppKey.save({ token: "sk-app-0123456789abcdefAPPK", model: "app-m" }, 1)).toEqual({ ok: true });
+    expect(deps.accountAiKey.saveKey.save(7, { token: "sk-usr-0123456789abcdefUSRK", model: "m1" })).toEqual({ ok: true });
+    deps.aiSettings.selectProvider.select("anthropic-api", 1);
+    return deps;
+  }
+  const calls = (deps: Deps) => deps.harness!.engineCalls.list();
+
+  it("radio CLI → claude-cli, model null, nguồn cli với mọi người yêu cầu", async () => {
+    const deps = buildDeps("fake");
+    for (const requester of [null, ADMIN, MEMBER_OWN]) {
+      const selected = deps.translationEngines.select(requester);
+      expect(selected).toMatchObject({ provider: "claude-cli", keySource: "cli" });
+    }
+    await deps.translationEngines.select(MEMBER_OWN).translator.translate(request);
+    expect(calls(deps)).toEqual([{ provider: "claude-cli", model: null }]);
+  });
+
+  it("radio API: key riêng của người yêu cầu → model m1, nguồn user; chưa có key riêng → key chung app-m, nguồn app; admin/null → key app", async () => {
+    const deps = apiDeps();
+    const own = deps.translationEngines.select(MEMBER_OWN);
+    expect(own).toMatchObject({ provider: "anthropic-api", keySource: "user" });
+    await own.translator.translate(request);
+    const shared = deps.translationEngines.select(MEMBER_NO_KEY);
+    expect(shared.keySource).toBe("app");
+    await shared.translator.translate({ ...request, segments: [{ id: "b", text: "設定" }] });
+    const admin = deps.translationEngines.select(ADMIN);
+    expect(admin.keySource).toBe("app");
+    await admin.translator.translate({ ...request, segments: [{ id: "c", text: "保存" }] });
+    const none = deps.translationEngines.select(null);
+    expect(none.keySource).toBe("app");
+    await none.translator.translate({ ...request, segments: [{ id: "d", text: "削除" }] });
+    expect(calls(deps)).toEqual([
+      { provider: "anthropic-api", model: "m1" },
+      { provider: "anthropic-api", model: "app-m" },
+      { provider: "anthropic-api", model: "app-m" },
+      { provider: "anthropic-api", model: "app-m" },
+    ]);
+  });
+
+  it("radio API, tắt key chung member-translate: người chưa có key riêng → not_configured, nguồn null, engine không được gọi; admin vẫn dùng key app", async () => {
+    const deps = apiDeps();
+    expect(deps.aiSettings.setSharedKeyScope.set("member-translate", false, 1)).toMatchObject({ ok: true });
+    const selected = deps.translationEngines.select(MEMBER_NO_KEY);
+    expect(selected).toMatchObject({ provider: "anthropic-api", keySource: null });
+    await expect(selected.translator.translate(request)).rejects.toMatchObject({ reason: "not_configured", message: REQUESTER_KEY_UNAVAILABLE_MESSAGE, detail: "shared_key_off" });
+    expect(deps.translationEngines.select(MEMBER_OWN).keySource).toBe("user");
+    expect(deps.translationEngines.select(ADMIN).keySource).toBe("app");
+    // Tắt key chung của worklog không ảnh hưởng dịch.
+    expect(deps.aiSettings.setSharedKeyScope.set("member-translate", true, 1)).toMatchObject({ ok: true });
+    expect(deps.aiSettings.setSharedKeyScope.set("worklog", false, 1)).toMatchObject({ ok: true });
+    expect(deps.translationEngines.select(MEMBER_NO_KEY).keySource).toBe("app");
+    expect(calls(deps)).toEqual([]);
+  });
+
+  it("luật requester không bao giờ rơi sang key app; luật app không đọc key người dùng (needs_reentry)", async () => {
+    const storage = openAppStorage({ path: ":memory:" });
+    const log = new EngineCallLog();
+    const inner: Translator = { translate: async (r) => ({ segments: r.segments.map((s) => ({ id: s.id, text: `[vi] ${s.text}` })), model: "fake" }) };
+    const userAsked: number[] = [];
+    const engines = buildFakeTranslationEngines({
+      storage,
+      clock: systemClock,
+      provider: { read: () => "anthropic-api" },
+      credentials: { resolve: () => ({ ok: true, credential: { token: "t", baseUrl: URL_, model: "adm-m", authHeader: "bearer" } }) },
+      userCredentials: {
+        resolveForUser: (userId) => {
+          userAsked.push(userId);
+          return { ok: false, reason: "key_needs_reentry" };
+        },
+      },
+      inner,
+      calls: log,
+    });
+    const member = engines.select(MEMBER_OWN);
+    expect(member.keySource).toBeNull();
+    await expect(member.translator.translate(request)).rejects.toMatchObject({ reason: "not_configured", detail: "key_needs_reentry" });
+    const admin = engines.select(ADMIN);
+    expect(admin.keySource).toBe("app");
+    await admin.translator.translate(request);
+    expect(userAsked).toEqual([7]);
+    expect(log.list()).toEqual([{ provider: "anthropic-api", model: "adm-m" }]);
+    storage.close();
+  });
+
+  it("jobKeyCheckOf: radio CLI → ok không đọc key; radio API → lý do của luật key chung (member-translate)", () => {
+    const asked: string[] = [];
+    let radio: "claude-cli" | "anthropic-api" = "claude-cli";
+    const check = jobKeyCheckOf({
+      provider: { read: () => radio },
+      userCredentials: {
+        resolveForUser: (userId, feature) => {
+          asked.push(`${userId}:${feature}`);
+          return userId === 7 ? { ok: true, credential: { token: "t", baseUrl: URL_, model: "m1", authHeader: "bearer" }, keySource: "user" } : { ok: false, reason: "shared_key_off" };
+        },
+      },
+    });
+    expect(check.check(MEMBER_NO_KEY)).toEqual({ ok: true });
+    expect(asked).toEqual([]);
+    radio = "anthropic-api";
+    expect(check.check(MEMBER_OWN)).toEqual({ ok: true });
+    expect(check.check(MEMBER_NO_KEY)).toEqual({ ok: false, reason: "shared_key_off" });
+    expect(asked).toEqual(["7:member-translate", "8:member-translate"]);
+  });
+});
+
+describe("116 AC-19 nhánh fake: Hàng đợi đọc tên người yêu cầu qua AccountNames", () => {
+  it("người yêu cầu là admin mặc định → name fake-user; tài khoản không còn → name null", () => {
+    const deps = buildDeps("fake");
+    const admin = new SqliteUserAccountRepository(deps.harness!.storage).list().find((a) => a.username === "fake-user")!;
+    const jobs = new SqliteTranslationJobRepository(deps.harness!.storage);
+    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: "2026-12-01T03:00:00.000Z", requester: { userId: admin.id, keyRule: "app" } });
+    jobs.requestTranslation({ projectId: "p", issueId: "B", contentIds: ["title:B"], occurredAt: "2026-12-01T03:01:00.000Z", requester: { userId: 999, keyRule: "requester" } });
+    const waiting = deps.queries.queue.get().waiting;
+    expect(waiting.map((r) => [r.issueId, r.requester])).toEqual([
+      ["A", { userId: admin.id, name: "fake-user", keyRule: "app" }],
+      ["B", { userId: 999, name: null, keyRule: "requester" }],
+    ]);
   });
 });
 
@@ -264,11 +405,11 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
   it("claudeCliConfig của config được truyền vào translator: file không tồn tại thì dịch lỗi not_configured", async () => {
     const a = boot("ok");
     const req = { direction: { from: "ja", to: "vi" }, segments: [{ id: "a", text: "ログイン" }], context: { glossary: [] } } as const;
-    await expect(a.deps.translationEngines.select().translator.translate(req)).rejects.toMatchObject({ reason: "not_configured" });
+    await expect(a.deps.translationEngines.select(null).translator.translate(req)).rejects.toMatchObject({ reason: "not_configured" });
     // Tạo file đúng tại đường dẫn của config (đọc lại mỗi lần dịch): dịch thành công chứng tỏ đường dẫn đó được dùng.
     const fakeCli = fileURLToPath(new URL("../../../packages/ai-core/src/infrastructure/claude-cli/testing/fake-claude-cli.mjs", import.meta.url));
     writeFileSync(path.join(dir, "no-such.json"), JSON.stringify({ command: process.execPath, args: [fakeCli], timeoutSeconds: 30 }));
-    expect((await a.deps.translationEngines.select().translator.translate(req)).segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
+    expect((await a.deps.translationEngines.select(null).translator.translate(req)).segments).toEqual([{ id: "a", text: "[vi] ログイン" }]);
     a.deps.storage.close();
   });
 
@@ -355,7 +496,7 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     await waitLine(a.lines, /^\[poll\] BASELINE/);
     a.addIssue();
     a.firePoll();
-    await waitLine(a.lines, /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli$/);
+    await waitLine(a.lines, /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli requester=- key=cli$/);
     expect(a.lines.find((l) => l.startsWith("[poll] OK"))).toContain("new=1");
     expect(a.workerTimers.every((ms) => ms <= 60_000)).toBe(true);
     worker.stop();
@@ -386,11 +527,11 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.deps.scheduler!.stop();
     a.deps.storage.raw.exec("DELETE FROM job"); // bỏ job new_issue để nội dung thành "chưa dịch"
     nudge.mockClear();
-    expect(a.deps.translateNow("I_NODE-SECRET")).toEqual({ kind: "queued", count: 2 });
+    expect(a.deps.translateNow("I_NODE-SECRET", ADMIN_TRANSLATE)).toEqual({ kind: "queued", count: 2 });
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(a.deps.translateNow("I_NODE-SECRET")).toEqual({ kind: "queued", count: 0 });
-    expect(a.deps.translateNow("I_1")).toEqual({ kind: "queued", count: 0 }); // chỉ có mốc
-    expect(a.deps.translateNow("khong-co")).toEqual({ kind: "issue_not_found" });
+    expect(a.deps.translateNow("I_NODE-SECRET", ADMIN_TRANSLATE)).toEqual({ kind: "queued", count: 0 });
+    expect(a.deps.translateNow("I_1", ADMIN_TRANSLATE)).toEqual({ kind: "queued", count: 0 }); // chỉ có mốc
+    expect(a.deps.translateNow("khong-co", ADMIN_TRANSLATE)).toEqual({ kind: "issue_not_found" });
     expect(nudge).toHaveBeenCalledTimes(1);
     a.deps.storage.close();
   });
@@ -407,14 +548,15 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.setFixture({ ...base, items: [{ ...first, issue: { ...first.issue, updatedAt: "2026-11-05T00:00:00Z", comments: [{ nodeId: "C_new", author: "u", body: "BODY-SECRET", createdAt: "2026-11-04T00:00:00Z", updatedAt: "2026-11-04T00:00:00Z" }] } }, ...base.items.slice(1)] });
     nudge.mockClear();
     a.lines.length = 0;
-    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1")).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1", ALL_SCOPE)).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
     expect(nudge).toHaveBeenCalledTimes(1);
     expect(a.lines).toEqual(["[open-issue] OK events=1"]);
-    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/2")).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
-    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/99")).toEqual({ kind: "issue_not_found" });
-    expect(await a.deps.openIssueByUrl("https://github.com/o/r/issues/1")).toEqual({ kind: "invalid_url", reason: "wrong_host" });
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/2", ALL_SCOPE)).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/99", ALL_SCOPE)).toEqual({ kind: "issue_not_found" });
+    expect(await a.deps.openIssueByUrl("https://github.com/o/r/issues/1", ALL_SCOPE)).toEqual({ kind: "invalid_url", reason: "wrong_host" });
+    expect(await a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/2", { kind: "only", projectIds: new Set(["org:khac/9"]) })).toEqual({ kind: "out_of_scope" }); // 117
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(a.lines).toEqual(["[open-issue] OK events=1", "[open-issue] OK events=0", "[open-issue] NOT_FOUND", "[open-issue] INVALID reason=wrong_host"]);
+    expect(a.lines).toEqual(["[open-issue] OK events=1", "[open-issue] OK events=0", "[open-issue] NOT_FOUND", "[open-issue] INVALID reason=wrong_host", "[open-issue] OUT_OF_SCOPE"]);
     expect(a.lines.join("\n")).not.toMatch(/ghes|o\/r|I_1|SECRET/);
     a.deps.storage.close();
   });
@@ -430,16 +572,17 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.setFixture({ ...base, items: [{ ...first, issue: { ...first.issue, updatedAt: "2026-11-05T00:00:00Z", comments: [{ nodeId: "C_new", author: "u", body: "BODY-SECRET", createdAt: "2026-11-04T00:00:00Z", updatedAt: "2026-11-04T00:00:00Z" }] } }, ...base.items.slice(1)] });
     nudge.mockClear();
     a.lines.length = 0;
-    expect(await a.deps.loadIssue("I_1")).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
+    expect(await a.deps.loadIssue("I_1", ALL_SCOPE)).toEqual({ kind: "opened", issueId: "I_1", events: 1 });
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(await a.deps.loadIssue("I_2")).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
-    expect(await a.deps.loadIssue("khong-co")).toEqual({ kind: "issue_not_found" });
+    expect(await a.deps.loadIssue("I_2", ALL_SCOPE)).toEqual({ kind: "opened", issueId: "I_2", events: 0 });
+    expect(await a.deps.loadIssue("khong-co", ALL_SCOPE)).toEqual({ kind: "issue_not_found" });
     expect(nudge).toHaveBeenCalledTimes(1);
-    expect(a.lines).toEqual(["[load-issue] OK events=1", "[load-issue] OK events=0", "[load-issue] NOT_FOUND"]);
+    expect(await a.deps.loadIssue("I_2", { kind: "only", projectIds: new Set(["org:khac/9"]) })).toEqual({ kind: "out_of_scope" }); // 117
+    expect(a.lines).toEqual(["[load-issue] OK events=1", "[load-issue] OK events=0", "[load-issue] NOT_FOUND", "[load-issue] OUT_OF_SCOPE"]);
     expect(a.lines.join("\n")).not.toMatch(/ghes|o\/r|I_1|SECRET/);
     a.deps.storage.raw.exec("PRAGMA foreign_keys = OFF; DROP TABLE issue");
     a.lines.length = 0;
-    await expect(a.deps.loadIssue("I_1")).rejects.toThrow();
+    await expect(a.deps.loadIssue("I_1", ALL_SCOPE)).rejects.toThrow();
     expect(a.lines).toEqual(["[load-issue] FAIL reason=internal"]);
   });
 
@@ -450,7 +593,7 @@ describe("006c nhánh thật: nudge sau chu kỳ poll (AC-7)", () => {
     a.deps.scheduler!.stop();
     a.deps.storage.raw.exec("PRAGMA foreign_keys = OFF; DROP TABLE issue"); // lỗi lưu trữ, không phải GitHubFailure
     a.lines.length = 0;
-    await expect(a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1")).rejects.toThrow();
+    await expect(a.deps.openIssueByUrl("https://ghes.example.test/o/r/issues/1", ALL_SCOPE)).rejects.toThrow();
     expect(a.lines).toEqual(["[open-issue] FAIL reason=internal"]);
   });
 
@@ -486,12 +629,12 @@ describe("006c nhánh thật dùng translationQueue của config.json (AC-12)", 
   }
   it("maxAttempts 1: FAIL attempt=1/1, job failed", async () => {
     const r = await failOnce({ maxAttempts: 1, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
-    expect(r.lines.some((l) => /^\[translate\] FAIL job=\d+ reason=process_failed attempt=1\/1 ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
+    expect(r.lines.some((l) => /^\[translate\] FAIL job=\d+ reason=process_failed attempt=1\/1 ms=\d+ provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     expect(r.jobs).toEqual([{ status: "failed", attempts: 1 }]);
   });
   it("maxAttempts 2: RETRY attempt=1/2 next=10s", async () => {
     const r = await failOnce({ maxAttempts: 2, retryBaseDelaySec: 10, retryMaxDelaySec: 60 });
-    expect(r.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/2 next=10s ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
+    expect(r.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/2 next=10s ms=\d+ provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     expect(r.jobs).toEqual([{ status: "queued", attempts: 1 }]);
   });
 });
@@ -554,7 +697,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
     expect(a.lines[0]).toBe("[queue] START recovered=0 queued=0 failed=0");
     expect(at(/^\[queue\] START/)).toBeLessThan(at(/^\[poll\] BASELINE/));
     expect(at(/^\[poll\] OK .*new=1/)).toBeLessThan(at(/^\[translate\] OK/));
-    expect(a.lines.some((l) => /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\[translate\] OK job=\d+ segments=2 chars=\d+ engine=called attempt=1 ms=\d+ provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     const rows = a.deps.storage.raw.prepare("SELECT content_id, text FROM content_translation ORDER BY content_id").all() as Array<{ content_id: string; text: string }>;
     expect(rows.map((r) => r.text)).toEqual(["[vi] BODY-SECRET", "[vi] TITLE-SECRET"]);
     expect(a.deps.storage.raw.prepare("SELECT count(*) n FROM job").get()).toEqual({ n: 0 });
@@ -565,7 +708,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
   it("AC-10 mode fail: RETRY reason=process_failed attempt=1/3 next=60s, job queued attempts 1", async () => {
     const a = bootQueue({ cli: { mode: "fail" } });
     await oneIssue(a, /^\[translate\] RETRY /);
-    expect(a.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/3 next=60s ms=\d+ provider=claude-cli$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\[translate\] RETRY job=\d+ reason=process_failed attempt=1\/3 next=60s ms=\d+ provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 1 }]);
     for (const line of a.lines) for (const secret of SECRETS) expect(line).not.toContain(secret);
     stop(a);
@@ -574,7 +717,7 @@ describe("006c nhánh thật qua lifecycle (AC-10, AC-11)", () => {
   it("AC-10 cấu hình Claude CLI không tồn tại: WAIT not_configured next=1800s, job queued attempts 0", async () => {
     const a = bootQueue({ cli: "missing" });
     await oneIssue(a, /^\[translate\] WAIT /);
-    expect(a.lines.some((l) => /^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=claude-cli$/.test(l))).toBe(true);
+    expect(a.lines.some((l) => /^\[translate\] WAIT job=\d+ reason=not_configured next=1800s provider=claude-cli requester=- key=cli$/.test(l))).toBe(true);
     expect(a.deps.storage.raw.prepare("SELECT status, attempts FROM job").all()).toEqual([{ status: "queued", attempts: 0 }]);
     stop(a);
   });
@@ -885,6 +1028,8 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       })),
     };
     const URL_P2 = "https://ghes.example.test/orgs/fake/projects/2";
+    const ALL = { kind: "all" } as const;
+    const ADMIN = { userId: 1, scope: ALL };
 
     it("SYNC rồi đúng một IDLE; addProject -> ADD rồi BASELINE ngay (không chờ hẹn giờ), không fetchIssueDetails, không job, không toast", async () => {
       const a = bootNoProject({}, board);
@@ -895,12 +1040,12 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       expect(a.deps.pollCycle).toBeDefined();
       expect(a.timers).toEqual([]);
 
-      const inspected = await a.deps.inspectProject(URL_P2);
+      const inspected = await a.deps.inspectProject(URL_P2, ALL);
       expect(inspected.kind).toBe("ok");
       expect(a.lines.filter((l) => l.startsWith("[projects] INSPECT"))).toHaveLength(1);
       expect(a.lines.find((l) => l.startsWith("[projects] INSPECT"))).toMatch(/^\[projects\] INSPECT OK fields=0 items=2 ms=\d+$/);
 
-      const added = a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] });
+      const added = a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] }, ADMIN);
       expect(added).toEqual({ kind: "added", seq: 1, reactivated: false });
       await waitLine(a.lines, /^\[poll\] BASELINE project=1 issues=2 /);
       const logs = a.lines.filter((l) => /^\[(projects|poll)\]/.test(l) && !l.includes("INSPECT"));
@@ -910,29 +1055,190 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
         "[projects] ADD project=1",
         "[poll] BASELINE project=1",
       ]);
-      expect(a.lines).toContain("[projects] ADD project=1 reactivated=0");
+      expect(a.lines).toContain("[projects] ADD project=1 reactivated=0 by=1");
       expect(details).not.toHaveBeenCalled();
       const count = (t: string) => (a.deps.storage.raw.prepare(`SELECT count(*) AS n FROM ${t}`).get() as { n: number }).n;
       expect([count("job"), count("toast")]).toEqual([0, 0]);
       expect(a.deps.queries.onboarding.get().hasProject).toBe(true);
 
       // Thêm lại / URL sai: một dòng mỗi lần, không wake thêm vòng.
-      expect(a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] })).toEqual({ kind: "already_tracked", seq: 1, source: "app" });
+      expect(a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] }, ADMIN)).toEqual({ kind: "already_tracked", seq: 1, source: "app" });
       expect(a.lines).toContain("[projects] ADD DUPLICATE project=1");
-      await a.deps.inspectProject(URL_P2);
+      await a.deps.inspectProject(URL_P2, ALL);
       expect(a.lines).toContain("[projects] INSPECT DUPLICATE project=1");
       expect(a.lines.join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example/);
       a.lifecycle.shutdown();
       await vi.waitFor(() => expect(a.exits).toEqual([0]));
     });
 
+    it("118 AC-11 nhánh thật: member có owner được phép thêm board qua deps.addProject → được cấp đúng board đó", async () => {
+      const a = bootNoProject({}, board);
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[poll\] IDLE no_project/);
+      expect(a.deps.memberProjectOwners.set(["fake"])).toMatchObject({ ok: true });
+      const accounts = new SqliteUserAccountRepository(a.deps.storage);
+      const access = new SqliteUserAccessRepository(a.deps.storage);
+      const member = accounts.add({ username: "m7", usernameKey: "m7", role: "member", passwordHash: "h", createdAt: "2026-12-01T00:00:00.000Z" }).id;
+      access.replaceGrants(member, [{ tool: "translator", projects: [] }], "2026-12-01T00:00:00.000Z");
+      const added = a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] }, { userId: member, scope: { kind: "only", projectIds: new Set<string>() } });
+      expect(added).toMatchObject({ kind: "added" });
+      expect(access.grantsOf(member)).toEqual([{ tool: "translator", projects: ["org:fake/2"] }]);
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 /);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
+    it("120a AC-11 nhánh thật: deps.removeProject gọi handler của Translation, Notification, Identity; dòng REMOVE có số thu hồi", async () => {
+      const a = bootNoProject({}, board);
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[poll\] IDLE no_project/);
+      const db = a.deps.storage;
+      const T = "2026-12-01T00:00:00.000Z";
+      const accounts = new SqliteUserAccountRepository(db);
+      const access = new SqliteUserAccessRepository(db);
+      const admin = accounts.add({ username: "boss", usernameKey: "boss", role: "admin", passwordHash: "h", createdAt: T }).id;
+      const m7 = accounts.add({ username: "m7", usernameKey: "m7", role: "member", passwordHash: "h", createdAt: T }).id;
+      const m8 = accounts.add({ username: "m8", usernameKey: "m8", role: "member", passwordHash: "h", createdAt: T }).id;
+      access.replaceGrants(m7, [{ tool: "translator", projects: [] }], T);
+      access.replaceGrants(m8, [{ tool: "translator", projects: [] }], T);
+      expect(a.deps.memberProjectOwners.set(["fake"])).toMatchObject({ ok: true });
+      expect(a.deps.addProject({ url: URL_P2, statusField: null, closedStatuses: [] }, { userId: m7, scope: { kind: "only", projectIds: new Set<string>() } })).toMatchObject({ kind: "added", seq: 1 });
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 issues=2 /);
+      access.replaceGrants(m8, [{ tool: "translator", projects: ["org:fake/2"] }], T);
+      const invites = new SqliteInviteRepository(db);
+      const link = invites.add({ token: "tok-120a", grants: [{ tool: "translator", projects: ["org:fake/2"] }], createdBy: admin, createdAt: T, expiresAt: null });
+      new SqliteTranslationJobRepository(db).enqueue({ projectId: "org:fake/2", issueId: "I_1", contentIds: ["title:I_1"], reason: "new_issue", occurredAt: T });
+      db.raw.prepare("INSERT INTO content_translation (content_id, issue_id, source_hash, text, model, translated_at) VALUES ('title:I_1', 'I_1', 'h', 'bản dịch', NULL, ?)").run(T);
+      new SqliteToastRepository(db).recordIfAbsent({ projectId: "org:fake/2", issueId: "I_1", kind: "new_issue", at: T });
+      const count = (sql: string) => (db.raw.prepare(sql).get() as { n: number }).n;
+
+      const m7Scope = { userId: m7, scope: { kind: "only", projectIds: new Set(["org:fake/2"]) } } as const;
+      expect(a.deps.previewProjectRemoval(1, m7Scope)).toEqual({ kind: "denied", seq: 1, title: "Bảng thứ hai", reason: "shared_with_others" });
+      expect(a.deps.removeProject(1, m7Scope)).toEqual({ kind: "denied", reason: "shared_with_others", seq: 1 });
+      expect(a.lines).toContain(`[projects] REMOVE DENIED reason=shared_with_others project=1 by=${m7}`);
+      expect(a.deps.previewProjectRemoval(1, { userId: admin, scope: ALL })).toEqual({ kind: "ok", seq: 1, title: "Bảng thứ hai", purge: 2, keep: 0, memberCount: 2 });
+
+      expect(a.deps.removeProject(1, { userId: admin, scope: ALL })).toEqual({ kind: "removed", seq: 1, purged: 2, kept: 0 });
+      expect(a.lines).toContain(`[projects] REMOVE project=1 by=${admin} purged=2 kept=0 grants=2 invites=1`);
+      expect(count("SELECT count(*) AS n FROM job")).toBe(0);
+      expect(count("SELECT count(*) AS n FROM content_translation")).toBe(0);
+      expect(count("SELECT count(*) AS n FROM toast")).toBe(0);
+      expect(count("SELECT count(*) AS n FROM issue")).toBe(0);
+      expect(count("SELECT count(*) AS n FROM user_project_grant")).toBe(0);
+      expect(invites.findById(link)?.grants).toEqual([{ tool: "translator", projects: [] }]);
+      expect(a.deps.removeProject(1, { userId: admin, scope: ALL })).toEqual({ kind: "project_not_found" });
+      expect(a.lines).toContain(`[projects] REMOVE NOT_FOUND by=${admin}`);
+      expect(a.lines.filter((l) => l.startsWith("[projects] REMOVE")).join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example/);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
+    it("120b AC-11, AC-12 nhánh thật: deps.changeCloseRule/inspectCloseRule đọc người xem từ Identity, in dòng CLOSE_RULE, wake() đúng một lần khi changed", async () => {
+      const a = bootNoProject({}, board);
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[poll\] IDLE no_project/);
+      const T = "2026-12-01T00:00:00.000Z";
+      const accounts = new SqliteUserAccountRepository(a.deps.storage);
+      const access = new SqliteUserAccessRepository(a.deps.storage);
+      const admin = accounts.add({ username: "boss", usernameKey: "boss", role: "admin", passwordHash: "h", createdAt: T }).id;
+      const m7 = accounts.add({ username: "m7", usernameKey: "m7", role: "member", passwordHash: "h", createdAt: T }).id;
+      const m8 = accounts.add({ username: "m8", usernameKey: "m8", role: "member", passwordHash: "h", createdAt: T }).id;
+      access.replaceGrants(m7, [{ tool: "translator", projects: [] }], T);
+      access.replaceGrants(m8, [{ tool: "translator", projects: [] }], T);
+      expect(a.deps.memberProjectOwners.set(["fake"])).toMatchObject({ ok: true });
+      expect(a.deps.addProject({ url: URL_P2, statusField: "Status", closedStatuses: ["Done"] }, { userId: m7, scope: { kind: "only", projectIds: new Set<string>() } })).toMatchObject({ kind: "added", seq: 1 });
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 /);
+      const wake = vi.spyOn(a.deps.scheduler as unknown as { wake(): void }, "wake");
+      const m7Scope = { userId: m7, scope: { kind: "only", projectIds: new Set(["org:fake/2"]) } } as const;
+      const closeRuleLines = () => a.lines.filter((l) => l.startsWith("[projects] CLOSE_RULE"));
+
+      expect(await a.deps.inspectCloseRule(1, m7Scope)).toMatchObject({ kind: "ok", seq: 1, rule: { statusField: "Status", closedStatuses: ["Done"] } });
+      expect(a.deps.changeCloseRule(1, { statusField: "Status", closedStatuses: ["Done"] }, m7Scope)).toMatchObject({ kind: "changed", changed: false });
+      expect(wake).not.toHaveBeenCalled();
+      expect(a.deps.changeCloseRule(1, { statusField: null, closedStatuses: ["Done"] }, m7Scope)).toEqual({ kind: "invalid", reason: "closed_without_field" });
+      expect(a.deps.changeCloseRule(9, { statusField: null, closedStatuses: [] }, m7Scope)).toEqual({ kind: "project_not_found" });
+      expect(wake).not.toHaveBeenCalled();
+      expect(a.deps.changeCloseRule(1, { statusField: "Status", closedStatuses: ["Done", "Verified"] }, m7Scope)).toMatchObject({ kind: "changed", changed: true });
+      expect(wake).toHaveBeenCalledTimes(1);
+
+      // Người xem đọc từ Identity: m8 được cấp board → người thêm bị từ chối; admin vẫn sửa được.
+      access.replaceGrants(m8, [{ tool: "translator", projects: ["org:fake/2"] }], T);
+      expect(await a.deps.inspectCloseRule(1, m7Scope)).toEqual({ kind: "denied", reason: "shared_with_others", seq: 1 });
+      expect(a.deps.changeCloseRule(1, { statusField: null, closedStatuses: [] }, m7Scope)).toEqual({ kind: "denied", reason: "shared_with_others", seq: 1 });
+      expect(wake).toHaveBeenCalledTimes(1);
+      expect(a.deps.changeCloseRule(1, { statusField: null, closedStatuses: [] }, { userId: admin, scope: ALL })).toMatchObject({ kind: "changed", changed: true });
+      expect(wake).toHaveBeenCalledTimes(2);
+
+      expect(closeRuleLines()).toEqual([
+        `[projects] CLOSE_RULE INSPECT OK project=1 by=${m7}`,
+        `[projects] CLOSE_RULE project=1 by=${m7} field=set closed=1 changed=false`,
+        `[projects] CLOSE_RULE INVALID reason=closed_without_field by=${m7}`,
+        `[projects] CLOSE_RULE NOT_FOUND by=${m7}`,
+        `[projects] CLOSE_RULE project=1 by=${m7} field=set closed=2 changed=true`,
+        `[projects] CLOSE_RULE INSPECT DENIED reason=shared_with_others project=1 by=${m7}`,
+        `[projects] CLOSE_RULE DENIED reason=shared_with_others project=1 by=${m7}`,
+        `[projects] CLOSE_RULE project=1 by=${admin} field=none closed=0 changed=true`,
+      ]);
+      // Lỗi GitHub có mã → FAIL reason=<mã>; lỗi lạ → FAIL reason=internal và ném tiếp.
+      vi.spyOn(a.deps.github, "describeProject").mockRejectedValueOnce(new Error("boom"));
+      await expect(a.deps.inspectCloseRule(1, { userId: admin, scope: ALL })).rejects.toThrow("boom");
+      expect(a.lines).toContain(`[projects] CLOSE_RULE INSPECT FAIL reason=internal by=${admin}`);
+      expect(closeRuleLines().join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example|Status|Done|Verified/);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
+    it("119 AC-9, AC-11 nhánh thật: deps.selfGrantProject cấp board qua Identity, in dòng SELF_GRANT; deps.setProjectRestricted in dòng RESTRICTED", async () => {
+      const a = bootNoProject({}, board);
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[poll\] IDLE no_project/);
+      const T = "2026-12-01T00:00:00.000Z";
+      const accounts = new SqliteUserAccountRepository(a.deps.storage);
+      const access = new SqliteUserAccessRepository(a.deps.storage);
+      const admin = accounts.add({ username: "boss", usernameKey: "boss", role: "admin", passwordHash: "h", createdAt: T }).id;
+      const m7 = accounts.add({ username: "m7", usernameKey: "m7", role: "member", passwordHash: "h", createdAt: T }).id;
+      access.replaceGrants(m7, [{ tool: "translator", projects: [] }], T);
+      expect(a.deps.memberProjectOwners.set(["fake"])).toMatchObject({ ok: true });
+      // Admin thêm board → không hạn chế (D-1).
+      expect(a.deps.addProject({ url: URL_P2, statusField: "Status", closedStatuses: ["Done"] }, { userId: admin, scope: ALL })).toMatchObject({ kind: "added", seq: 1 });
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 /);
+      const none = { userId: m7, scope: { kind: "only", projectIds: new Set<string>() } } as const;
+      const lines = () => a.lines.filter((l) => l.startsWith("[projects] SELF_GRANT") || l.startsWith("[projects] RESTRICTED"));
+
+      expect(a.deps.setProjectRestricted(1, true, admin)).toEqual({ kind: "ok", seq: 1, restricted: true });
+      expect(a.deps.selfGrantProject(URL_P2, none)).toEqual({ kind: "tracked_not_granted", seq: 1 });
+      expect(a.deps.setProjectRestricted(1, false, admin)).toEqual({ kind: "ok", seq: 1, restricted: false });
+      expect(a.deps.setProjectRestricted(9, true, admin)).toEqual({ kind: "project_not_found" });
+      expect(a.deps.selfGrantProject(URL_P2, none)).toEqual({ kind: "granted", seq: 1 });
+      expect(access.grantsOf(m7)).toEqual([{ tool: "translator", projects: ["org:fake/2"] }]);
+      expect(a.deps.selfGrantProject("không phải url", none)).toMatchObject({ kind: "invalid" });
+
+      expect(lines()).toEqual([
+        `[projects] RESTRICTED project=1 value=1 by=${admin}`,
+        `[projects] SELF_GRANT DENIED reason=restricted project=1 by=${m7}`,
+        `[projects] RESTRICTED project=1 value=0 by=${admin}`,
+        `[projects] RESTRICTED NOT_FOUND by=${admin}`,
+        `[projects] SELF_GRANT project=1 by=${m7}`,
+        `[projects] SELF_GRANT DENIED reason=invalid by=${m7}`,
+      ]);
+      // Lỗi lạ trong use case → in SELF_GRANT FAIL reason=internal và ném tiếp.
+      vi.spyOn(SelfGrantProject.prototype, "run").mockImplementationOnce(() => {
+        throw new Error("boom");
+      });
+      expect(() => a.deps.selfGrantProject(URL_P2, none)).toThrow("boom");
+      expect(lines().at(-1)).toBe(`[projects] SELF_GRANT FAIL reason=internal by=${m7}`);
+      expect(lines().join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example/);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
     it("inspectProject lỗi GitHub in INSPECT FAIL reason=<mã>; lỗi lạ in reason=internal và ném tiếp", async () => {
       const a = bootNoProject({}, board);
-      const missing = await a.deps.inspectProject("https://ghes.example.test/orgs/fake/projects/9");
+      const missing = await a.deps.inspectProject("https://ghes.example.test/orgs/fake/projects/9", ALL);
       expect(missing).toEqual({ kind: "github_failed", reason: "project_not_found" });
       expect(a.lines).toContain("[projects] INSPECT FAIL reason=project_not_found");
       vi.spyOn(a.deps.github, "describeProject").mockRejectedValue(new Error("boom"));
-      await expect(a.deps.inspectProject(URL_P2)).rejects.toThrow("boom");
+      await expect(a.deps.inspectProject(URL_P2, ALL)).rejects.toThrow("boom");
       expect(a.lines).toContain("[projects] INSPECT FAIL reason=internal");
       a.deps.storage.close();
     });

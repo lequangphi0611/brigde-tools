@@ -37,7 +37,7 @@ const SAO_MAI: DraftRuleRow = {
 const HAI_AU: DraftRuleRow = { project: "Hải Âu", kind: "A", defaultLogTicket: null, workTypeTickets: [], signals: { jiraPrefixes: ["HA"], repos: [], keywords: [] }, referencePatterns: ["HA-{số}"] };
 const RULES: DraftRuleSet = { ruleSetId: 1, version: 1, rows: [SAO_MAI, HAI_AU], instruction: "Description bắt đầu bằng động từ." };
 
-const wl = (date: string, hm: string, key: string, seconds: number, summary: string | null = `tiêu đề ${key}`): AnswerWorklog => ({
+const wl = (date: string, hm: string, key: string, seconds: number, summary: string | null = `tiêu đề ${key}`, description: string | null = null): AnswerWorklog => ({
   date: D(date),
   startedAt: new Date(`${date}T${hm}:00+07:00`).toISOString(),
   startTime: hm,
@@ -45,6 +45,7 @@ const wl = (date: string, hm: string, key: string, seconds: number, summary: str
   issueSummary: summary,
   seconds,
   issueUrl: `https://jira.test/browse/${key}`,
+  description,
 });
 const W = [wl("2026-12-11", "09:00", "SM-7", 7_200), wl("2026-12-08", "13:30", "XY-9", 10_800), wl("2026-12-07", "09:00", "SM-1", 25_200), wl("2026-12-09", "08:15", "HA-3", 5_400)];
 const SNAP = "2026-12-11T03:00:00.000Z";
@@ -153,7 +154,14 @@ describe("101 worklogs (AC-9)", () => {
     expect(r.answer).toMatchObject({ type: "worklogs", status: "answered", link: null, range });
     expect(r.answer.logged?.rows.map((x) => x.issueKey)).toEqual(["SM-2", "SM-1", "XY-9", "HA-3", "SM-7"]);
     expect(r.answer.logged).toMatchObject({ snapshotAt: SNAP, totalSeconds: 49_200, count: 5, shown: 5 });
-    expect(r.answer.logged?.rows[0]).toEqual({ date: "2026-12-07", startTime: "08:00", issueKey: "SM-2", issueSummary: "tiêu đề SM-2", seconds: 600, issueUrl: "https://jira.test/browse/SM-2" });
+    expect(r.answer.logged?.rows[0]).toEqual({ date: "2026-12-07", startTime: "08:00", issueKey: "SM-2", issueSummary: "tiêu đề SM-2", seconds: 600, issueUrl: "https://jira.test/browse/SM-2", description: null });
+  });
+
+  it("(113 D-3, AC-10) dòng bảng mang description; chữ câu trả lời không chứa description", () => {
+    const ws = [wl("2026-12-11", "09:00", "SM-1", 7_200, "Form đăng nhập", "Sửa form đăng nhập sao-mai/web#12"), wl("2026-12-11", "13:00", "SM-1", 5_400, "Form đăng nhập", "Review PR\nvà họp"), wl("2026-12-11", "15:00", "OPS-7", 3_600)];
+    const r = worklogsReplyOf({ range: { from: TODAY, to: TODAY }, worklogs: ws, filter: { kind: "none" }, snapshotAt: SNAP, today: TODAY });
+    expect(r.answer.logged?.rows.map((x) => x.description)).toEqual(["Sửa form đăng nhập sao-mai/web#12", "Review PR\nvà họp", null]);
+    expect(r.text).not.toMatch(/Sửa form|Review PR|và họp/);
   });
 
   it("lọc ticket và dự án", () => {

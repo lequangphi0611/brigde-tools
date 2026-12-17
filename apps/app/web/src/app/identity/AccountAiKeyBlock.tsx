@@ -9,12 +9,13 @@ import { baseUrlNote, checkSignature, fetchModelsBlocked } from "./account-ai-ke
 import { AccountAiKeyCheck } from "./AccountAiKeyCheck.tsx";
 import { AccountAiKeyDeleteConfirm } from "./AccountAiKeyDeleteConfirm.tsx";
 import { AccountAiKeyForm } from "./AccountAiKeyForm.tsx";
+import { AccountAiKeyInUse } from "./AccountAiKeyInUse.tsx";
 import { useAccountAiKey } from "./use-account-ai-key.ts";
 import styles from "./AccountAiKeyBlock.module.css";
 
 /**
  * Khối "Key AI của bạn" (073) trên `/account/ai-key`: trạng thái key của chính người dùng (dạng che, model, kiểu header), câu phân biệt
- * với key của app, Notice cần nhập lại / base URL của app, giới hạn bảo mật, form lưu/thay, xoá có xác nhận, Kiểm thử key đã lưu.
+ * với key của app, key đang dùng của các tool AI (114, query riêng), Notice cần nhập lại / base URL của app, giới hạn bảo mật, form lưu/thay, xoá có xác nhận, Kiểm thử key đã lưu.
  * Query riêng; đang tải và lỗi tải chỉ ở khối này (thanh con vẫn dùng được). Không bao giờ hiện URL, host hay dấu vân của base URL.
  */
 export function AccountAiKeyBlock() {
@@ -64,6 +65,7 @@ export function AccountAiKeyBlock() {
         <p className={`${styles.muted} t-meta`}>{aiKeyCopy.introOwn}</p>
         <p className={`${styles.muted} t-meta`}>{aiKeyCopy.introUse}</p>
       </div>
+      <AccountAiKeyInUse />
       {view === undefined || aiKey === undefined ? (
         query.isError ? (
           <Notice

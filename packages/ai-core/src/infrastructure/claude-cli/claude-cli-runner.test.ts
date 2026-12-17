@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { checkCliConfig } from "./cli-config.ts";
 import { existsSync } from "node:fs";
-import { fixedArgs, findEnvelope, probeClaudeCliVersion, runClaudeCli } from "./claude-cli-runner.ts";
+import { fixedArgs, findEnvelope, probeClaudeCliVersion, readCliResult, runClaudeCli } from "./claude-cli-runner.ts";
 
 const FAKE = fileURLToPath(new URL("./testing/fake-claude-cli.mjs", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "ghit-cli-test-"));
@@ -172,5 +172,15 @@ describe("probeClaudeCliVersion (009 AC-20)", () => {
     const started = Date.now();
     await expect(probeClaudeCliVersion(probeConfig("hang").config, { timeoutMs: 300 })).resolves.toEqual({ ok: false, reason: "timeout" });
     expect(Date.now() - started).toBeLessThan(5_000);
+  });
+});
+
+describe("readCliResult usage (121)", () => {
+  const env = (usage: unknown) => JSON.stringify({ type: "result", structured_output: { a: 1 }, usage });
+  it("lấy usage.output_tokens hợp lệ, bỏ qua giá trị khác", () => {
+    expect(readCliResult(env({ output_tokens: 77 })).outputTokens).toBe(77);
+    for (const u of [undefined, null, {}, { output_tokens: -1 }, { output_tokens: 1.2 }, { output_tokens: "3" }]) {
+      expect(readCliResult(env(u)).outputTokens).toBeUndefined();
+    }
   });
 });

@@ -14,8 +14,8 @@ import { registerIdentityApi } from "./identity/identity-api.ts";
 import { createAccessGate } from "./identity/access-gate.ts";
 import { projectScopeOf } from "./access.ts";
 import { createSessionGate } from "./identity/session-gate.ts";
-import { KNOWN_TOOLS } from "./tool-catalog.ts";
-import { currentUserId, currentViewer } from "./viewer.ts";
+import { KNOWN_TOOLS, SCOPED_TOOLS } from "./tool-catalog.ts";
+import { currentRequester, currentUserId, currentViewer } from "./viewer.ts";
 import { createRouteSignals } from "./push/route-signals.ts";
 import { registerPushApi } from "./push/push-api.ts";
 import { isAllowedHost } from "../shared/infrastructure/network-mode.ts";
@@ -56,7 +56,7 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   // 029 (D-5): cổng phiên cho mọi route không khai `public`; ngoại lệ probe vận hành ở `session-gate.ts` (D-11).
   // 030 (D-3): cổng phân quyền = cổng phiên + quyết định theo vai trò/quyền (403). Route không khớp chỉ qua cổng phiên.
   const sessionGate = createSessionGate(deps.identity);
-  const api = createApiRouter(app, { guard: createAccessGate(deps.identity), knownTools: KNOWN_TOOLS, afterWrite: createRouteSignals(deps.pushHub) });
+  const api = createApiRouter(app, { guard: createAccessGate(deps.identity), knownTools: KNOWN_TOOLS, scopedTools: SCOPED_TOOLS, afterWrite: createRouteSignals(deps.pushHub) });
   // `GET /api/health` công khai (029, D-11): CLI `service` dò app + đọc `build` (khoá cũ `ok` giữ nguyên).
   api.route("GET", "/api/health", { tool: "app", access: "read", public: true }, (c) => c.json({ ok: true, app: "bridge-tools", build: deps.buildInfo() }));
   registerIdentityApi(api, deps.identity);
@@ -73,7 +73,8 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
   // 104: GitHub identity của người gọi cho dòng trạng thái chuông (tra lười, D-2).
-  registerTranslatorApi(api, deps, currentViewer, projectScopeOf("translator"), (c) => deps.identity.getGitHubLogin.identityOf(currentUserId(c)));
+  // 116: người yêu cầu job dịch (admin → luật key `app`, member → `requester`).
+  registerTranslatorApi(api, deps, currentViewer, projectScopeOf("translator"), (c) => deps.identity.getGitHubLogin.identityOf(currentUserId(c)), currentRequester);
   // 088: Worklog Assistant (địa chỉ Jira, Kiểm tra máy chủ Jira).
   registerWorklogAssistantApi(api, deps.worklogAssistant, currentUserId);
   // `/api/*` không khớp route nào: JSON 404, không rơi xuống index.html.

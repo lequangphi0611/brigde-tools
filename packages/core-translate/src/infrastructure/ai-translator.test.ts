@@ -214,3 +214,27 @@ describe("AiTranslator ánh xạ lỗi AI (070 AC-3)", () => {
     expect([e.reason, e.detail]).toEqual(["process_failed", "credential_unsupported"]);
   });
 });
+
+describe("AiTranslator chạm trần output (121 AC-6, AC-8)", () => {
+  const three = () => req([["a", jp(400)], ["b", jp(400, "い")], ["c", jp(400, "う")]]);
+
+  it("lô 2 chạm trần → output_too_large, lô 3 không được gọi, bad_output không cờ vẫn bad_output", async () => {
+    const provider = fake((request, i) => (i === 1 ? new AiCallFailure("bad_output", undefined, "stop=max_tokens json=ok mode=prompt", true) : echo(request)));
+    const e = await failure(new AiTranslator({ provider, maxInputChars: 800 }).translate(three()));
+    expect(e.reason).toBe("output_too_large");
+    expect(e.message).toBe("Bản dịch vượt giới hạn output token của model");
+    expect(provider.requests).toHaveLength(2);
+    const plain = fake(() => new AiCallFailure("bad_output", undefined, "stop=none json=not_json mode=prompt"));
+    expect((await failure(new AiTranslator({ provider: plain, maxInputChars: 800 }).translate(three()))).reason).toBe("bad_output");
+  });
+
+  it("outputTokens = lớn nhất các lần gọi con; không lần nào báo → vắng", async () => {
+    const usages = [{ outputTokens: 1200 }, { outputTokens: 27311 }, undefined];
+    const provider = fake((request, i) => ({ ...(echo(request) as { output: unknown }), ...(usages[i] ? { usage: usages[i] } : {}) }));
+    const r = await new AiTranslator({ provider, maxInputChars: 800 }).translate(three());
+    expect(provider.requests).toHaveLength(3);
+    expect(r.outputTokens).toBe(27311);
+    const none = await new AiTranslator({ provider: fake(), maxInputChars: 800 }).translate(three());
+    expect("outputTokens" in none).toBe(false);
+  });
+});

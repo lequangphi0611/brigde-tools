@@ -5,7 +5,7 @@ import type { PollReport, PollRoundReport } from "./poll-report.ts";
 import type { PollRecord, ProjectPollRecord } from "../domain/poll-record.ts";
 
 const NOW = "2026-12-01T03:00:00.000Z";
-const stats = { issues: 0, closed: 0, skipped: { pullRequest: 0, draftIssue: 0, inaccessible: 0 }, pages: 1, details: 0, missing: 0, newIssues: 0, newComments: 0, edited: 0, closedChanged: 0, failed: 0 };
+const stats = { issues: 0, closed: 0, skipped: { pullRequest: 0, draftIssue: 0, inaccessible: 0 }, pages: 1, subIssuePages: 0, details: 0, missing: 0, newIssues: 0, newComments: 0, edited: 0, closedChanged: 0, failed: 0 };
 
 function memoryStore(failWrites = false) {
   const state: { last: PollRecord | null; success: string | null } = { last: null, success: null };
@@ -30,7 +30,7 @@ function roundOf(...reports: PollReport[]): PollRoundReport {
   const head = reports.reduce((a, b) => (rank(b) > rank(a) ? b : a));
   return { ...head, projects };
 }
-const rank = (r: PollReport) => ({ OK: 0, BASELINE: 1, PARTIAL: 2, FAIL: 3 })[r.status];
+const rank = (r: PollReport) => ({ SKIP: -1, OK: 0, BASELINE: 1, PARTIAL: 2, FAIL: 3 })[r.status];
 
 function setup(opts: { failWrites?: boolean; failProjectWrite?: string } = {}) {
   const mem = memoryStore(opts.failWrites);
@@ -135,5 +135,26 @@ describe("PollRecorder (013a AC-8, nhiều project)", () => {
     const { state, recorder } = setup();
     await recorder(async () => ({ ...okReport, projects: [] })).run();
     expect(state.last).toBeNull();
+  });
+});
+
+describe("PollRecorder (120a AC-12, chu kỳ bỏ qua)", () => {
+  const skip: PollReport = { status: "SKIP", reason: "removed", ms: 0 };
+
+  it("project SKIP không có bản ghi theo project, không vào bản ghi gộp", async () => {
+    const { state, projectRecords, recorder } = setup();
+    await recorder(async () => roundOf(okReport, skip)).run();
+    expect(projectRecords.has("p2")).toBe(false);
+    expect(projectRecords.get("p1")?.status).toBe("OK");
+    expect(state.last).toEqual({ finishedAt: NOW, status: "OK" });
+    expect(state.success).toBe(NOW);
+  });
+
+  it("vòng chỉ có project SKIP: không ghi gì", async () => {
+    const { state, projectRecords, recorder } = setup();
+    await recorder(async () => roundOf(skip)).run();
+    expect(projectRecords.size).toBe(0);
+    expect(state.last).toBeNull();
+    expect(state.success).toBeNull();
   });
 });

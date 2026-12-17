@@ -1,7 +1,7 @@
 import type { OpenFailure } from "../../../shared/ports/secret-cipher.port.ts";
 import type { AiKeyOwner } from "../domain/ai-key.ts";
 import type { AiProviderId } from "../domain/ai-provider.ts";
-import type { CredentialUnavailable, SecretState } from "../domain/secret-state.ts";
+import type { CredentialUnavailable, SecretState, SharedKeyFeatureId } from "../domain/secret-state.ts";
 
 /** Trường của dòng `CHECK` (068, D-5): chỉ mã, số đếm, thời gian. */
 export interface CheckLineFields {
@@ -22,7 +22,7 @@ export interface CheckLineFields {
 }
 
 /**
- * Dòng log `[ai-secrets]` (067, D-7; 068, D-5; 071, D-1; 073, D-6). KHÔNG bao giờ chứa token, đuôi che, base URL, host, dấu vân, model, id trong danh sách model, đường dẫn file.
+ * Dòng log `[ai-secrets]` (067, D-7; 068, D-5; 071, D-1; 073, D-6; 115, D-3). KHÔNG bao giờ chứa token, đuôi che, base URL, host, dấu vân, model, id trong danh sách model, đường dẫn file.
  */
 export const aiSecretsLine = {
   state: (baseUrl: SecretState, appKey: SecretState): string => `[ai-secrets] STATE baseUrl=${baseUrl} appKey=${appKey}`,
@@ -33,6 +33,8 @@ export const aiSecretsLine = {
   keyDeleteRejected: (by: number): string => `[ai-secrets] KEY_DELETE_REJECTED owner=app by=${by} reason=provider_in_use`,
   providerSet: (by: number, provider: AiProviderId): string => `[ai-secrets] PROVIDER_SET by=${by} provider=${provider}`,
   providerRejected: (by: number, reason: CredentialUnavailable): string => `[ai-secrets] PROVIDER_REJECTED by=${by} reason=${reason}`,
+  /** (115, D-3) Mã tính năng lấy từ danh mục (không phải bí mật, đã kiểm dạng). */
+  sharedScopeSet: (by: number, feature: SharedKeyFeatureId, shared: boolean): string => `[ai-secrets] SHARED_SCOPE_SET by=${by} feature=${feature} shared=${shared ? "on" : "off"}`,
   masterKeyCreated: (keyId: string): string => `[ai-secrets] MASTER_KEY_CREATED keyId=${keyId}`,
   masterKeySetAside: (): string => `[ai-secrets] MASTER_KEY_SET_ASIDE reason=invalid`,
   needsReentry: (field: "token" | "base_url", reason: OpenFailure): string => `[ai-secrets] NEEDS_REENTRY field=${field} owner=app reason=${reason}`,

@@ -4,6 +4,9 @@ import { DeleteAppAiKey, GetAiSettings, ResolveAiCredential, SaveAiBaseUrl, Save
 import { GetAiProvider, SelectAiProvider } from "../../contexts/ai-secrets/application/ai-provider.ts";
 import { AiProviderSetting } from "../../contexts/ai-secrets/application/ai-provider-setting.ts";
 import { CheckAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
+import { GetSharedKeyScope, SetSharedKeyScope, SharedKeyScopeSetting } from "../../contexts/ai-secrets/application/shared-key-scope.ts";
+import { SHARED_KEY_FEATURES } from "../tool-catalog.ts";
+import { SHARED_KEY_SCOPE_MAX_BODY_BYTES } from "./ai-settings-api.ts";
 import { MasterKeyStoreError, type MasterKeyStore } from "../../shared/ports/master-key-store.port.ts";
 import { AesGcmSecretCipher } from "../../shared/infrastructure/secrets/aes-gcm-secret-cipher.ts";
 import { baseUrlFingerprint } from "../../contexts/ai-secrets/infrastructure/base-url-fingerprint.ts";
@@ -31,6 +34,7 @@ function wire(keys: MasterKeyStore): void {
   gateway = new FakeAiGateway();
   const sealDeps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(deps.storage), cipher: new AesGcmSecretCipher(keys), clock: deps.clock, log: (l) => lines.push(l) };
   const provider = new AiProviderSetting(deps.settings);
+  const scope = new SharedKeyScopeSetting(deps.settings, SHARED_KEY_FEATURES);
   app = createApp({
     ...deps,
     aiSettings: {
@@ -41,6 +45,8 @@ function wire(keys: MasterKeyStore): void {
       getProvider: new GetAiProvider(sealDeps, provider),
       selectProvider: new SelectAiProvider(sealDeps, provider),
       checkConnection: new CheckAiConnection({ ...sealDeps, credentials: new ResolveAiCredential(sealDeps), gateway }),
+      getSharedKeyScope: new GetSharedKeyScope(scope),
+      setSharedKeyScope: new SetSharedKeyScope(sealDeps, scope),
     },
   });
 }
@@ -342,5 +348,83 @@ describe("071 GET|PUT /api/admin/ai-settings/provider, 409 khi xoá key", () => 
     res = await call("DELETE", "/app-key", {});
     expect(res.status).toBe(200);
     expect(((await res.json()) as { appKey: { state: string } }).appKey.state).toBe("not_set");
+  });
+});
+
+describe("115 AC-7 GET|PUT /api/admin/ai-settings/shared-key-scope", () => {
+  const SCOPE = "/shared-key-scope";
+  // (116) Danh mục có thêm `member-translate`, bật mặc định và không đổi khi tắt/bật worklog.
+  const ON = { features: [{ feature: "worklog", shared: true }, { feature: "member-translate", shared: true }] };
+  const OFF = { features: [{ feature: "worklog", shared: false }, { feature: "member-translate", shared: true }] };
+  const reply = async (res: Response) => [res.status, await res.json()] as const;
+  async function memberCookie(username: string): Promise<string> {
+    const post = (path: string, body: unknown) => app.request(`/__test__/identity${path}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) });
+    await post("/accounts", { username, password: "mat-khau-dong-nghiep", role: "member" });
+    const { token } = (await (await post("/sessions", { username })).json()) as { token: string };
+    return `${deps.identity.cookieName}=${token}`;
+  }
+
+  it("GET mặc định: mọi tính năng bật; no-store; không log", async () => {
+    const res = await call("GET", SCOPE);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await reply(res)).toEqual([200, ON]);
+    expect(lines).toEqual([]);
+  });
+
+  it("PUT tắt rồi bật: 200 cùng dạng GET, no-store, setting + dòng SHARED_SCOPE_SET; cùng giá trị hai lần → body như nhau", async () => {
+    const first = await call("PUT", SCOPE, { feature: "worklog", shared: false });
+    expect(first.headers.get("cache-control")).toContain("no-store");
+    expect(await reply(first)).toEqual([200, OFF]);
+    expect(await reply(await call("PUT", SCOPE, { feature: "worklog", shared: false }))).toEqual([200, OFF]);
+    expect(deps.settings.get("ai.sharedKeyOff.worklog")).toBe("off");
+    expect(await reply(await call("GET", SCOPE))).toEqual([200, OFF]);
+    expect(await reply(await call("PUT", SCOPE, { feature: "worklog", shared: true }))).toEqual([200, ON]);
+    expect(deps.settings.get("ai.sharedKeyOff.worklog")).toBeNull();
+    expect(lines).toEqual([
+      "[ai-secrets] SHARED_SCOPE_SET by=1 feature=worklog shared=off",
+      "[ai-secrets] SHARED_SCOPE_SET by=1 feature=worklog shared=off",
+      "[ai-secrets] SHARED_SCOPE_SET by=1 feature=worklog shared=on",
+    ]);
+  });
+
+  it("116 AC-14: tắt member-translate độc lập với worklog; setting ai.sharedKeyOff.member-translate + dòng SHARED_SCOPE_SET", async () => {
+    const off = { features: [{ feature: "worklog", shared: true }, { feature: "member-translate", shared: false }] };
+    expect(await reply(await call("PUT", SCOPE, { feature: "member-translate", shared: false }))).toEqual([200, off]);
+    expect(deps.settings.get("ai.sharedKeyOff.member-translate")).toBe("off");
+    expect(deps.settings.get("ai.sharedKeyOff.worklog")).toBeNull();
+    expect(await reply(await call("GET", SCOPE))).toEqual([200, off]);
+    expect(lines).toEqual(["[ai-secrets] SHARED_SCOPE_SET by=1 feature=member-translate shared=off"]);
+  });
+
+  it("thân sai → 400 invalid_input; mã ngoài danh mục → 400 unknown_feature; không ghi, không log, không console.error", async () => {
+    for (const body of [{}, { feature: "worklog" }, { shared: false }, { feature: "worklog", shared: "no" }, { feature: "worklog", shared: false, extra: 1 }, { feature: 1, shared: false }, "{not json", "null", "[]"]) {
+      const res = await call("PUT", SCOPE, body);
+      expect(res.headers.get("cache-control")).toContain("no-store");
+      expect(await reply(res), JSON.stringify(body)).toEqual([400, { error: "invalid_input" }]);
+    }
+    expect(await reply(await call("PUT", SCOPE, { feature: "translate-all", shared: false }))).toEqual([400, { error: "unknown_feature" }]);
+    expect(await reply(await call("GET", SCOPE))).toEqual([200, ON]);
+    expect(deps.settings.get("ai.sharedKeyOff.translate-all")).toBeNull();
+    expect(lines).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  it("thân quá SHARED_KEY_SCOPE_MAX_BODY_BYTES → 400 invalid_input, không ghi", async () => {
+    const body = `{"feature":"worklog","shared":false}${" ".repeat(SHARED_KEY_SCOPE_MAX_BODY_BYTES)}`;
+    expect(await reply(await call("PUT", SCOPE, body))).toEqual([400, { error: "invalid_input" }]);
+    expect(deps.settings.get("ai.sharedKeyOff.worklog")).toBeNull();
+  });
+
+  it("member → 403; không phiên → 401; thiếu Content-Type → 415; GET /api/admin/ai-settings không có trường phạm vi", async () => {
+    const member = await memberCookie("m115");
+    for (const method of ["GET", "PUT"]) {
+      const res = await app.request(`${BASE}${SCOPE}`, { method, headers: { ...(method === "PUT" ? JSON_HEADERS : {}), cookie: member }, ...(method === "PUT" ? { body: JSON.stringify({ feature: "worklog", shared: false }) } : {}) });
+      expect(await reply(res)).toEqual([403, { error: "forbidden" }]);
+      expect((await app.request(`${BASE}${SCOPE}`, { method, ...(method === "PUT" ? { headers: JSON_HEADERS, body: "{}" } : {}) })).status).toBe(401);
+    }
+    expect((await app.request(`${BASE}${SCOPE}`, { method: "PUT", headers: { cookie: cookie() }, body: JSON.stringify({ feature: "worklog", shared: false }) })).status).toBe(415);
+    expect(deps.settings.get("ai.sharedKeyOff.worklog")).toBeNull();
+    await call("PUT", SCOPE, { feature: "worklog", shared: false });
+    expect(Object.keys((await (await call("GET", "")).json()) as object).sort()).toEqual(["appKey", "baseUrl"]);
   });
 });

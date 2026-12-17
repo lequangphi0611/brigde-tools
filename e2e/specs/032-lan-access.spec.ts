@@ -217,8 +217,8 @@ test("AC-13 Member vào và dùng app qua host LAN", async ({ page, context, har
     expect(issues).not.toContain(TITLE_I1);
 
     const translate = await member.post(`/api/issues/${encodeURIComponent(i2.nodeId)}/translate-now`, { data: {} });
-    expect(translate.status()).toBe(403);
-    expect(await translate.json()).toEqual({ error: "forbidden" });
+    expect(translate.status()).toBe(200);
+    expect(await translate.json()).toEqual({ queued: 0 });
     const queue = await member.get("/api/queue");
     expect(queue.status()).toBe(403);
     expect(await queue.json()).toEqual({ error: "forbidden" });

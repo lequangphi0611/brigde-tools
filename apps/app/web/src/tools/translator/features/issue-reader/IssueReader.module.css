@@ -28,3 +28,6 @@
   .head { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-3); }
   .colHead { display: none; }
 }
+
+/* 116 UI-1: link "Mở trang Key AI" trong Notice của Dịch ngay */
+.keyLink { color: var(--ai); }

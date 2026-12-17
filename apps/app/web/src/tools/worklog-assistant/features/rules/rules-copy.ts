@@ -215,9 +215,14 @@ export const reviewCopy = {
   notice: {
     key_not_set: {
       title: "Chưa có key AI của bạn",
-      body: "Cải thiện instruction gọi AI bằng key AI của chính bạn (không dùng key của app). Lưu key ở trang Key AI rồi thử lại.",
+      body: "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI rồi thử lại, hoặc báo admin.",
     },
     key_needs_reentry: { title: "Cần nhập lại key AI", body: "Key AI đã lưu của bạn không dùng được nữa. Nhập lại key ở trang Key AI rồi thử lại." },
+    /** 115 UI-2: admin tắt key chung cho Worklog Assistant, người dùng chưa có key riêng. */
+    shared_key_off: {
+      title: "Key chung không dùng cho Worklog Assistant",
+      body: "Admin đã tắt key chung của app cho Worklog Assistant, và bạn chưa lưu key AI riêng. Lưu key ở trang Key AI rồi thử lại, hoặc báo admin.",
+    },
     key_rejected: {
       title: "AI từ chối key của bạn",
       body: "Key AI của bạn bị từ chối, có thể đã hết hạn hoặc bị thu hồi. Kiểm tra hoặc thay key ở trang Key AI rồi thử lại.",

@@ -72,7 +72,7 @@ describe("AC-23 IssuePageQuery", () => {
     expect(page.get("M", { kind: "all" }, "local")).toEqual({
       issue: { id: "M", projectId: "p", repo: null, number: null, url: null, closed: false, contentsLoaded: false, ghUpdatedAt: T, listening: true },
       contents: [],
-      translateNow: { count: 0 },
+      translateNow: { count: 0, requesterKeyProblem: null },
       read: { unread: false, lastTranslatedAt: null },
       queue: { paused: false, waiting: false },
       interest: null,
@@ -100,11 +100,11 @@ describe("AC-23 IssuePageQuery", () => {
       content("title:A", "title", "t"), content("body:A", "body", ""), content("comment:c1", "comment", "c1", "2026-12-01T03:00:10Z"),
       content("comment:c2", "comment", "c2", "2026-12-01T03:00:20Z"), content("comment:c3", "comment", "c3", "2026-12-01T03:00:30Z"),
     ]);
-    expect(page.get("A", { kind: "all" }, "local")!.translateNow).toEqual({ count: 4 }); // body rỗng không tính
+    expect(page.get("A", { kind: "all" }, "local")!.translateNow).toEqual({ count: 4, requesterKeyProblem: null }); // body rỗng không tính
     jobs.enqueue({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], reason: "new_comment", occurredAt: T });
-    expect(page.get("A", { kind: "all" }, "local")!.translateNow).toEqual({ count: 3 });
-    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A", "comment:c2", "comment:c3"], occurredAt: T });
-    expect(page.get("A", { kind: "all" }, "local")!.translateNow).toEqual({ count: 0 });
+    expect(page.get("A", { kind: "all" }, "local")!.translateNow).toEqual({ count: 3, requesterKeyProblem: null });
+    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A", "comment:c2", "comment:c3"], occurredAt: T, requester: { userId: 1, keyRule: "app" } });
+    expect(page.get("A", { kind: "all" }, "local")!.translateNow).toEqual({ count: 0, requesterKeyProblem: null });
   });
 
   it("JSON không lộ hash, sourceHash, model, attempts", () => {
@@ -193,5 +193,50 @@ describe("106 AC-6 IssuePageQuery: interest theo người xem", () => {
     expect(page.getInterest("M", { kind: "all" }, V, "fake-user")).toEqual({ interest: null });
     expect(page.getInterest("zzz", { kind: "all" }, V, "fake-user")).toBeUndefined();
     expect(page.getInterest("I_A", { kind: "only", projectIds: new Set(["khac"]) }, V, "fake-user")).toBeUndefined();
+  });
+});
+
+describe("116 AC-19 translateNow.requesterKeyProblem", () => {
+  const MEM = { userId: 7, keyRule: "requester" } as const;
+  /** Job của A do mem (id 7) yêu cầu, chạy rồi failed với mã cho trước. */
+  const failWith = (lastError: "key_rejected" | "rate_limited" | "key_unavailable" | "timeout") => {
+    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: T, requester: MEM });
+    const job = jobs.claimNext(T)!;
+    jobs.fail(job.id, lastError, T, 0);
+    return job;
+  };
+  beforeEach(() => {
+    tracking.saveIssue(issue("A"));
+    tracking.upsertContents("A", [content("title:A", "title", "t")]);
+  });
+
+  it("người xem là người yêu cầu của job failed lỗi key → { reason }; ba mã", () => {
+    for (const reason of ["key_rejected", "rate_limited", "key_unavailable"] as const) {
+      jobs.list().forEach((j) => jobs.drop(j.id));
+      failWith(reason);
+      expect(page.get("A", { kind: "all" }, "user:7", null, 7)!.translateNow).toEqual({ count: 1, requesterKeyProblem: { reason } });
+    }
+  });
+
+  it("người khác, người xem không rõ, job lỗi thường, job queued (key của app chờ) → null", () => {
+    failWith("key_rejected");
+    expect(page.get("A", { kind: "all" }, "user:1", null, 1)!.translateNow.requesterKeyProblem).toBeNull();
+    expect(page.get("A", { kind: "all" }, "local")!.translateNow.requesterKeyProblem).toBeNull();
+    jobs.list().forEach((j) => jobs.drop(j.id));
+    failWith("timeout");
+    expect(page.get("A", { kind: "all" }, "user:7", null, 7)!.translateNow.requesterKeyProblem).toBeNull();
+    jobs.list().forEach((j) => jobs.drop(j.id));
+    jobs.requestTranslation({ projectId: "p", issueId: "A", contentIds: ["title:A"], occurredAt: T, requester: MEM });
+    const job = jobs.claimNext(T)!;
+    jobs.reschedule(job.id, { attempts: 0, nextAttemptAt: "2026-12-01T03:30:00.000Z", lastError: "key_rejected" }, T);
+    expect(page.get("A", { kind: "all" }, "user:7", null, 7)!.translateNow.requesterKeyProblem).toBeNull();
+  });
+
+  it("poll mở lại job lỗi key (không còn người yêu cầu) → null; issue chỉ có mốc → null", () => {
+    failWith("key_rejected");
+    jobs.enqueue({ projectId: "p", issueId: "A", contentIds: ["comment:c1"], reason: "new_comment", occurredAt: T });
+    expect(page.get("A", { kind: "all" }, "user:7", null, 7)!.translateNow.requesterKeyProblem).toBeNull();
+    tracking.saveIssue(issue("M", { contentsLoaded: false, repo: null, number: null, url: null, assignees: null }));
+    expect(page.get("M", { kind: "all" }, "user:7", null, 7)!.translateNow).toEqual({ count: 0, requesterKeyProblem: null });
   });
 });

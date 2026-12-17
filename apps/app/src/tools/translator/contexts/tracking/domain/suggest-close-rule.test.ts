@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { suggestCloseRule, toCloseRule } from "./suggest-close-rule.ts";
+import { closeRuleChoice, suggestCloseRule, toCloseRule } from "./suggest-close-rule.ts";
 
 describe("suggestCloseRule (013b AC-2)", () => {
   it("field Status đầu tiên + option Done/Closed", () => {
@@ -33,5 +33,16 @@ describe("toCloseRule", () => {
   it("null -> Status + rỗng; khử trùng theo tên chuẩn hoá, giữ lần đầu", () => {
     expect(toCloseRule(null, [])).toEqual({ statusField: "Status", closedStatuses: [] });
     expect(toCloseRule("Status", ["Done", "done ", "Closed"])).toEqual({ statusField: "Status", closedStatuses: ["Done", "Closed"] });
+  });
+});
+
+describe("closeRuleChoice (120b D-2)", () => {
+  it("closedStatuses rỗng -> statusField null (dạng \"không dùng field\" của wizard); còn lại giữ nguyên", () => {
+    expect(closeRuleChoice({ statusField: "Status", closedStatuses: [] })).toEqual({ statusField: null, closedStatuses: [] });
+    expect(closeRuleChoice({ statusField: "ステータス", closedStatuses: [] })).toEqual({ statusField: null, closedStatuses: [] });
+    expect(closeRuleChoice({ statusField: "Status", closedStatuses: ["Done", "完了"] })).toEqual({ statusField: "Status", closedStatuses: ["Done", "完了"] });
+  });
+  it("ngược của toCloseRule", () => {
+    expect(toCloseRule(closeRuleChoice({ statusField: "Status", closedStatuses: [] }).statusField, [])).toEqual({ statusField: "Status", closedStatuses: [] });
   });
 });

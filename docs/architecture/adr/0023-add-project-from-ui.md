@@ -34,3 +34,6 @@
 ## Để mở
 - Kiểm chứng trên GHES 3.20 (bảng kiểm 013b bước 2): hình dạng `fields`/`options`/`totalCount`, `projectV2: null` khi không có quyền. Sai hình → `bad_output`, sửa query.
 - Thiếu file `config.json` khi project nằm trong DB: khuyến nghị giao 021.
+
+## Bổ sung 120a (ADR-0056)
+- Hàng `app` gỡ được từ UI (admin trên `/admin/projects`; member là người thêm ở đầu Backlog khi không còn ai khác xem): `DELETE /api/projects/:seq`. Thêm lại hàng đã gỡ đi qua `AddProject` như theo dõi lại (lấy mốc lại, `seq` giữ).

@@ -33,6 +33,31 @@ export interface ProjectIssueStamp {
    * `logins` như GitHub trả (tối đa 20), `total` = `assignees.totalCount` (lớn hơn số login khi bị cắt).
    */
   readonly assignees: ScanAssignees | null;
+  /** 054a (ADR-0058): quan hệ cha/con Sub-issues gốc của Issue ở lần quét; `null` khi không yêu cầu (`ScanOptions.relations = false`). */
+  readonly relations: ScanRelations | null;
+}
+
+/**
+ * 054a: một issue liên quan (cha hoặc con) như GitHub trả ở lần quét. Có thể ngoài board, khác repo; `state` là `Issue.state`
+ * (không áp quy tắc đóng).
+ */
+export interface RelatedIssueRef {
+  readonly nodeId: string;
+  readonly repo: string; // owner/name
+  readonly number: number;
+  readonly url: string;
+  readonly title: string;
+  readonly state: "OPEN" | "CLOSED";
+}
+
+/**
+ * 054a: quan hệ Sub-issues gốc của một Issue. `parent` null = không có cha hoặc cha không đọc được (GraphQL không phân biệt).
+ * `subIssues.nodes` theo **thứ tự GitHub trả**, đủ (adapter đã phân trang); `null` = node con không đọc được.
+ * `subIssues.total` = `subIssues.totalCount`; không hứa `nodes.length === total` (con thêm/bớt giữa hai trang).
+ */
+export interface ScanRelations {
+  readonly parent: RelatedIssueRef | null;
+  readonly subIssues: { readonly total: number; readonly nodes: readonly (RelatedIssueRef | null)[] };
 }
 
 /** 105: tập assignee của một Issue ở lần quét. */
@@ -46,6 +71,8 @@ export interface ScanOptions {
   readonly statusField: string | null;
   /** 105: đọc assignees ở lần quét (poller luôn `true`); `false` giữ đúng query quét trước 110. */
   readonly assignees: boolean;
+  /** 054a: đọc quan hệ cha/con (poller `true`); `false` giữ đúng query quét như trước 054a, từng byte. */
+  readonly relations: boolean;
 }
 
 export interface ProjectScan {
@@ -55,6 +82,8 @@ export interface ProjectScan {
   readonly skipped: { readonly pullRequest: number; readonly draftIssue: number; readonly inaccessible: number };
   readonly statusField: "found" | "missing" | "not_single_select" | "not_requested";
   readonly pages: number;
+  /** 054a: số lần gọi thêm để phân trang danh sách con (> 50 con); 0 khi `relations: false`. */
+  readonly subIssuePages: number;
 }
 
 export interface ProjectFieldOption {

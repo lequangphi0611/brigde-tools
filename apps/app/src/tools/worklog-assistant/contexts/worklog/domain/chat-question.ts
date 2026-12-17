@@ -56,6 +56,8 @@ export interface LoggedRow {
   readonly issueSummary: string | null;
   readonly seconds: number;
   readonly issueUrl: string;
+  /** (113 D-3) Description worklog (comment Jira dạng chữ của worklog của chính người hỏi); không có → `null`. Không vào chữ câu trả lời. */
+  readonly description: string | null;
 }
 
 /** Bảng worklog đã log trong chat (101 D-5): ≤ 50 dòng đầu; `totalSeconds`, `count` tính trên mọi worklog sau lọc; `shown = rows.length`. */
@@ -88,6 +90,8 @@ export interface AnswerWorklog {
   readonly issueSummary: string | null;
   readonly seconds: number;
   readonly issueUrl: string;
+  /** (113 D-3) `MyWorklog.description`. */
+  readonly description: string | null;
 }
 
 /** Câu trả lời + chữ hiển thị. */
@@ -426,10 +430,15 @@ export function filterWorklogs(ws: readonly AnswerWorklog[], filter: WorklogFilt
   }
 }
 
-/** Câu `worklogs` đã đọc Jira (101 D-4, D-5): lọc, sắp, bảng ≤ 50 dòng (tổng, số worklog tính đủ); không có worklog → `logged = null`. */
+/**
+ * Câu `worklogs` đã đọc Jira (101 D-4, D-5): lọc, sắp, bảng ≤ 50 dòng (tổng, số worklog tính đủ); không có worklog → `logged = null`. (113 D-3)
+ * Dòng bảng mang description; chữ câu trả lời thì không.
+ */
 export function worklogsReplyOf(input: { readonly range: VnDateRange; readonly worklogs: readonly AnswerWorklog[]; readonly filter: WorklogFilter; readonly snapshotAt: string; readonly today: VnDate }): QuestionReply {
   const list = sortWorklogs(filterWorklogs(input.worklogs, input.filter));
-  const rows = list.slice(0, MAX_LOGGED_ROWS).map((w) => ({ date: w.date, startTime: w.startTime, issueKey: w.issueKey, issueSummary: w.issueSummary, seconds: w.seconds, issueUrl: w.issueUrl }));
+  const rows = list
+    .slice(0, MAX_LOGGED_ROWS)
+    .map((w) => ({ date: w.date, startTime: w.startTime, issueKey: w.issueKey, issueSummary: w.issueSummary, seconds: w.seconds, issueUrl: w.issueUrl, description: w.description }));
   const logged: LoggedTable | null =
     list.length === 0 ? null : { snapshotAt: input.snapshotAt, rows, totalSeconds: list.reduce((n, w) => n + w.seconds, 0), count: list.length, shown: rows.length };
   return reply({ type: "worklogs", status: "answered", link: null, range: input.range, logged }, input.today, { kind: "worklogs", filter: input.filter });

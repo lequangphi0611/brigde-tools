@@ -156,12 +156,56 @@ describe("031 guard onboarding theo vai trò", () => {
       spy.mockRestore();
     }
   });
-  it("member: /onboarding và /projects/new là trang chỉ admin", async () => {
-    for (const path of ["/onboarding", "/projects/new"]) {
+  /** `GET /api/projects/member-owners` trả `owners` (hoặc 500 khi `null`); route khác 200 `{}`. */
+  const spyOwners = (owners: string[] | null) => {
+    const calls: string[] = [];
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      calls.push(String(input));
+      if (String(input).includes("/api/projects/member-owners")) {
+        return Promise.resolve(owners === null ? new Response("{}", { status: 500 }) : new Response(JSON.stringify({ owners }), { status: 200, headers: { "content-type": "application/json" } }));
+      }
+      return Promise.resolve(new Response("{}", { status: 200, headers: { "content-type": "application/json" } }));
+    });
+    return { calls, spy };
+  };
+  it("member: /onboarding là trang chỉ admin; /projects/new chỉ admin khi danh sách owner rỗng (118)", async () => {
+    const { calls, spy } = spyOwners([]);
+    try {
+      for (const path of ["/onboarding", "/projects/new"]) {
+        queryClient.clear();
+        session("member");
+        const { router } = await load(path);
+        expect(router.state.matches.at(-1)?.error, path).toBeInstanceOf(AdminOnlyDenied);
+      }
+      expect(calls.filter((u) => u.includes("/api/onboarding") || u.includes("/api/status"))).toEqual([]);
+      expect(calls.filter((u) => u.includes("/api/projects/member-owners"))).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("118 UI-3: member vào /projects/new khi có owner hoặc lỗi đọc; admin không đọc danh sách owner", async () => {
+    for (const owners of [["fake"], null]) {
+      const { calls, spy } = spyOwners(owners);
+      try {
+        queryClient.clear();
+        session("member");
+        const { router } = await load("/projects/new");
+        expect(router.state.matches.at(-1)?.error, JSON.stringify(owners)).toBeUndefined();
+        expect(router.state.location.pathname).toBe("/projects/new");
+        expect(calls.filter((u) => u.includes("/api/onboarding") || u.includes("/api/status"))).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+    const { calls, spy } = spyOwners([]);
+    try {
       queryClient.clear();
-      session("member");
-      const { router } = await load(path);
-      expect(router.state.matches.at(-1)?.error).toBeInstanceOf(AdminOnlyDenied);
+      session("admin");
+      const { router } = await load("/projects/new");
+      expect(router.state.matches.at(-1)?.error).toBeUndefined();
+      expect(calls.filter((u) => u.includes("/api/projects/member-owners"))).toEqual([]);
+    } finally {
+      spy.mockRestore();
     }
   });
 });
