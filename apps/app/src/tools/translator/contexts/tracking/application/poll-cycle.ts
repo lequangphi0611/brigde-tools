@@ -13,6 +13,7 @@ import { assigneeChange, removedAssignees, sameAssigneeSet, type AssigneeSet } f
 import { scanStatusField, type CloseRule } from "../domain/close-rule.ts";
 import { contentsOf } from "../domain/diff-contents.ts";
 import { baselineWrite } from "../domain/baseline-write.ts";
+import { sameRelations } from "../domain/issue-relations.ts";
 import { effectiveClosed } from "../domain/effective-closed.ts";
 import { trackedProjectId, type IssueBoard, type StoredIssue } from "../domain/issue.ts";
 import { isAfter, laterTimestamp } from "../domain/timestamps.ts";
@@ -115,6 +116,7 @@ export class PollCycle {
       closed: planned.filter((p) => p.decision.closedHere).length,
       skipped: scan.skipped,
       pages: scan.pages,
+      subIssuePages: scan.subIssuePages,
       details: ids.length,
     };
     const warn = warning(scan, project);
@@ -144,10 +146,12 @@ export class PollCycle {
           if (write === "insert_mark") repository.saveIssue(markOnly(projectId, id, stamp.updatedAt, closed));
           else if (write === "advance_mark" && row) repository.saveIssue({ ...row, ghUpdatedAt: laterTimestamp(row.ghUpdatedAt, stamp.updatedAt), closed });
           else repository.setIssueClosed(id, closed);
-          repository.saveProjectIssue({ projectId, issueId: id, closed: decision.closedHere, onBoard: true });
+          repository.saveProjectIssue({ projectId, issueId: id, closed: decision.closedHere, onBoard: true, status: statusOf(stamp) });
         }
         repository.setOnBoard(projectId, scanIds);
         recordIssueCards(repository, scan.issues);
+        // 054a: quan hệ cha/con của lần quét (lần quan sát đầu), không event.
+        recordRelations(repository, scan.issues);
         // 105: chu kỳ lấy mốc chỉ ghi tập assignee (lần quan sát đầu), không phát event.
         recordAssigneeSets(repository, scan.issues, now(), null, new Set());
         repository.markBaselined(projectId, now());
@@ -168,7 +172,7 @@ export class PollCycle {
         // Riêng `discover` (bù hoặc mới) thì không: tạo hàng của project này sẽ khiến vòng sau coi như đã phát hiện.
         if (decision.kind !== "discover") {
           try {
-            unitOfWork.run(() => recordMembership(repository, projectId, stamp.nodeId, decision.closedHere));
+            unitOfWork.run(() => recordMembership(repository, projectId, stamp, decision.closedHere));
           } catch {
             counts.failed++;
           }
@@ -196,14 +200,14 @@ export class PollCycle {
                 : plannedAdded,
           });
           if (again.kind !== decision.kind) {
-            if (decision.kind !== "discover") recordMembership(repository, projectId, stamp.nodeId, again.closedHere);
+            if (decision.kind !== "discover") recordMembership(repository, projectId, stamp, again.closedHere);
             return { newIssues: 0, newComments: 0, edited: 0, closedChanged: 0 };
           }
           const events: DomainEvent[] = [];
           const delta = { newIssues: 0, newComments: 0, edited: 0, closedChanged: 0 };
           apply({ repository, decision: again, projectId, stamp, previous: current, snapshot, events, delta, occurredAt: now(), heldByOthers: others.length > 0 });
           // 013a: hàng project_issue và đóng hiệu lực của issue (cùng transaction; chỉ ghi khi khác).
-          recordMembership(repository, projectId, stamp.nodeId, again.closedHere);
+          recordMembership(repository, projectId, stamp, again.closedHere);
           if (events.length > 0) publisher.publish(events);
           return delta;
         });
@@ -220,6 +224,8 @@ export class PollCycle {
       // Chu kỳ thành công (OK/PARTIAL): issue có trong lần quét nằm trên board, issue vắng thì rời board (013a Q-3).
       repository.setOnBoard(projectId, scanIds);
       recordIssueCards(repository, scan.issues);
+      // 054a (D-5): quan hệ cha/con đổi thì thay, không event, không đổi mốc hay thẻ.
+      recordRelations(repository, scan.issues);
       // 105 (D-1/D-2): ghi tập assignee đổi và phát `IssueAssigneesChanged` (handler ghi dấu "vừa được assign" cùng transaction).
       const events: DomainEvent[] = [];
       recordAssigneeSets(repository, scan.issues, now(), events, silentNotLoaded);
@@ -251,16 +257,23 @@ function splitBoards(boards: readonly IssueBoard[], projectId: string): { mine: 
   return { mine, others };
 }
 
+/** 054a: Status trên board của stamp (tên option; `null` khi không đọc field hoặc item chưa có giá trị). */
+function statusOf(stamp: ProjectScan["issues"][number]): string | null {
+  return stamp.status?.name ?? null;
+}
+
 /**
- * Ghi hàng thành viên `project_issue` (`onBoard = true`) và đóng hiệu lực của issue đã có trong DB; chỉ ghi khi khác giá
- * trị đang có (tránh fsync thừa). Đọc board và issue mới trong transaction. Issue chưa lưu thì không làm gì.
+ * Ghi hàng thành viên `project_issue` (`onBoard = true`, 054a: Status trên board) và đóng hiệu lực của issue đã có trong DB; chỉ ghi
+ * khi khác giá trị đang có (tránh fsync thừa). Đọc board và issue mới trong transaction. Issue chưa lưu thì không làm gì.
  */
-function recordMembership(repository: TrackingRepository, projectId: string, issueId: string, closedHere: boolean): void {
+function recordMembership(repository: TrackingRepository, projectId: string, stamp: ProjectScan["issues"][number], closedHere: boolean): void {
+  const issueId = stamp.nodeId;
   const issue = repository.getIssue(issueId);
   if (!issue) return;
   const { mine, others } = splitBoards(repository.listBoardsOf([issueId]), projectId);
   const row = mine.get(issueId);
-  if (!row || row.closed !== closedHere || !row.onBoard) repository.saveProjectIssue({ projectId, issueId, closed: closedHere, onBoard: true });
+  const status = statusOf(stamp);
+  if (!row || row.closed !== closedHere || !row.onBoard || row.status !== status) repository.saveProjectIssue({ projectId, issueId, closed: closedHere, onBoard: true, status });
   const closed = effectiveClosed(closedHere, countedBoards(others.get(issueId)));
   if (issue.closed !== closed) repository.setIssueClosed(issueId, closed);
 }
@@ -279,6 +292,22 @@ function recordIssueCards(repository: TrackingRepository, stamps: readonly Proje
     const old = cards.get(stamp.nodeId);
     if (old && old.repo === next.repo && old.number === next.number && old.url === next.url && old.title === next.title && old.ghUpdatedAt === next.ghUpdatedAt) continue;
     repository.saveIssueCard(next);
+  }
+}
+
+/**
+ * 054a (D-5): ghi quan hệ cha/con của mọi issue trong lần quét đã có hàng `issue` (đọc trong transaction), chỉ khi khác bản đã lưu
+ * (`sameRelations`). Stamp không có `relations` (không yêu cầu) thì bỏ qua. Không phát event, không đụng bảng khác.
+ */
+function recordRelations(repository: TrackingRepository, stamps: readonly ProjectScan["issues"][number][]): void {
+  const ids = stamps.filter((s) => s.relations !== null).map((s) => s.nodeId);
+  if (ids.length === 0) return;
+  const present = repository.getIssues(ids);
+  const stored = repository.getRelations(ids);
+  for (const stamp of stamps) {
+    if (stamp.relations === null || !present.has(stamp.nodeId)) continue;
+    if (sameRelations(stored.get(stamp.nodeId), stamp.relations)) continue;
+    repository.saveRelations(stamp.nodeId, stamp.relations);
   }
 }
 

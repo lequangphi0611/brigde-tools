@@ -6,6 +6,8 @@ export interface PollStats {
   readonly closed: number;
   readonly skipped: ProjectScan["skipped"];
   readonly pages: number;
+  /** 054a: số lần gọi thêm để phân trang danh sách con (`ProjectScan.subIssuePages`). */
+  readonly subIssuePages: number;
   readonly details: number;
   readonly missing: number;
   readonly newIssues: number;

@@ -689,7 +689,7 @@ describe("105 AC-7 tập assignee và IssueAssigneesChanged", () => {
     expect(env.repo.getIssue("I2")?.contentsLoaded).toBe(true);
     expect(env.repo.listContents("I2").map((c) => c.id).sort()).toEqual(["body:I2", "title:I2"]);
     expect(es.some((e) => e.type === "ContentChanged" && e.issueId === "I2")).toBe(false);
-    expect(Object.keys(stats(r)).sort()).toEqual(["closed", "closedChanged", "details", "edited", "failed", "issues", "missing", "newComments", "newIssues", "pages", "skipped"]);
+    expect(Object.keys(stats(r)).sort()).toEqual(["closed", "closedChanged", "details", "edited", "failed", "issues", "missing", "newComments", "newIssues", "pages", "skipped", "subIssuePages"]);
 
     env.board([
       { issue: issue("I1", "10:30", { assignees: [], comments: [cm("c1", "10:30")] }) },
@@ -858,5 +858,117 @@ describe("120a AC-12 chu kỳ poll không ghi vào board vừa gỡ", () => {
     expect([count("issue"), count("project_issue"), count("issue_card")]).toEqual([0, 0, 0]);
     expect(env.repo.getProject(P)).toMatchObject({ baselinedAt: null, lastPolledAt: null, title: null });
     expect(env.events()).toEqual([]);
+  });
+});
+
+describe("054a quan hệ cha/con + Status trên board ở chu kỳ poll", () => {
+  /** Board với quan hệ: `subIssues` là `GitHubFixture.subIssues` (thứ tự GitHub). */
+  function boardWith(items: Item[], subIssues: Record<string, string[]>) {
+    env.board(items, ["Todo", "Doing", "Done"]);
+    env.github.fixture = { ...env.github.fixture, subIssues };
+  }
+  /** Đếm lời gọi ghi quan hệ và `project_issue` (AC-10: quét lại không đổi → không câu ghi nào). */
+  function spyWrites() {
+    const calls = { relations: [] as string[], projectIssue: [] as string[] };
+    const saveRelations = env.repo.saveRelations.bind(env.repo);
+    env.repo.saveRelations = (id, r) => {
+      calls.relations.push(id);
+      saveRelations(id, r);
+    };
+    const saveProjectIssue = env.repo.saveProjectIssue.bind(env.repo);
+    env.repo.saveProjectIssue = (row) => {
+      calls.projectIssue.push(row.issueId);
+      saveProjectIssue(row);
+    };
+    return calls;
+  }
+  const relOf = (id: string) => env.repo.getRelations([id]).get(id);
+  const statusOn = (id: string) => env.repo.listBoardsOf([id]).find((b) => b.projectId === env.pid)?.status;
+  const items = (): Item[] => [
+    { issue: issue("A", "10:00", { number: 1 }), status: "Todo" },
+    { issue: issue("B", "10:00", { number: 2 }), status: "Doing" },
+    { issue: issue("C", "10:00", { number: 3 }), state: "CLOSED" },
+  ];
+
+  beforeEach(() => {
+    env.project = { ...env.project, closedStatuses: ["Done"] };
+  });
+
+  it("AC-11 lấy mốc ghi quan hệ (con có null, con trỏ cha) và Status từng board, không event; subPages vào stats", async () => {
+    boardWith(items(), { A: ["C", "B", "GONE"] });
+    const r = await env.run();
+    expect(r.status).toBe("BASELINE");
+    expect(stats(r).subIssuePages).toBe(0);
+    expect(env.events()).toEqual([]);
+    expect(relOf("A")).toMatchObject({ parent: null, subIssues: { total: 3, nodes: [{ nodeId: "C", state: "CLOSED" }, { nodeId: "B", title: "title B" }, null] } });
+    expect(relOf("B")).toEqual({ parent: expect.objectContaining({ nodeId: "A", number: 1 }), subIssues: { total: 0, nodes: [] } });
+    expect([statusOn("A"), statusOn("B"), statusOn("C")]).toEqual(["Todo", "Doing", null]);
+  });
+
+  it("board không có cột đóng (closedStatuses rỗng) → không đọc field, Status null", async () => {
+    env.project = { ...env.project, closedStatuses: [] };
+    boardWith(items(), {});
+    await env.run();
+    expect(statusOn("B")).toBeNull();
+  });
+
+  it("AC-10 quét lại không đổi → không ghi quan hệ, không ghi project_issue; đổi một trường → thay đúng issue đó", async () => {
+    boardWith(items(), { A: ["C", "B"] });
+    await env.run();
+    const calls = spyWrites();
+    expect((await env.run()).status).toBe("OK");
+    expect(calls).toEqual({ relations: [], projectIssue: [] });
+
+    boardWith(items(), { A: ["B", "C"] });
+    await env.run();
+    expect(calls.relations).toEqual(["A"]);
+    expect(relOf("A")?.subIssues.nodes.map((n) => n?.nodeId)).toEqual(["B", "C"]);
+    expect(calls.projectIssue).toEqual([]);
+
+    calls.relations.length = 0;
+    // Title con đổi (thẻ của B đổi) → cha A thay; B và C không đổi quan hệ.
+    boardWith(items().map((i) => (i.issue.nodeId === "B" ? { ...i, issue: { ...i.issue, title: "新しい B" } } : i)), { A: ["B", "C"] });
+    await env.run();
+    expect(calls.relations).toEqual(["A"]);
+  });
+
+  it("Status đổi trên board → chu kỳ thường ghi project_issue.status của issue đó, không event", async () => {
+    boardWith(items(), {});
+    await env.run();
+    env.take();
+    const calls = spyWrites();
+    boardWith(items().map((i) => (i.issue.nodeId === "B" ? { ...i, status: "Todo" } : i)), {});
+    expect((await env.run()).status).toBe("OK");
+    expect(statusOn("B")).toBe("Todo");
+    expect(calls.projectIssue).toEqual(["B"]);
+    expect(env.events()).toEqual([]);
+  });
+
+  it("AC-9 lần quét lỗi → FAIL, quan hệ đã lưu không đổi; vòng sau OK thì ghi", async () => {
+    boardWith(items(), { A: ["C"] });
+    await env.run();
+    boardWith(items(), { A: ["B"] });
+    env.github.failNext(1, "bad_output");
+    const r = await env.run();
+    expect(r).toMatchObject({ status: "FAIL", cause: { type: "github", reason: "bad_output" } });
+    expect(relOf("A")?.subIssues.nodes.map((n) => n?.nodeId)).toEqual(["C"]);
+    expect((await env.run()).status).toBe("OK");
+    expect(relOf("A")?.subIssues.nodes.map((n) => n?.nodeId)).toEqual(["B"]);
+  });
+
+  it("issue chưa có hàng (thiếu chi tiết khi phát hiện) không ghi quan hệ; cha > 50 con → subPages", async () => {
+    boardWith([{ issue: issue("A", "10:00") }], {});
+    await env.run();
+    const kids = Array.from({ length: 120 }, (_, i) => `K${i}`);
+    env.board([{ issue: issue("A", "10:00") }, { issue: issue("N", "11:00") }], ["Todo"]);
+    env.github.fixture = { ...env.github.fixture, subIssues: { A: kids, N: ["A"] }, extraIssues: kids.map((k) => issue(k, "09:00")) };
+    const fetch = env.github.fetchIssueDetails.bind(env.github);
+    env.github.fetchIssueDetails = async (ids) => ({ ...(await fetch(ids.filter((id) => id !== "N"))), missing: ["N"] });
+    const r = await env.run();
+    expect(stats(r)).toMatchObject({ subIssuePages: 2, missing: 1 });
+    expect(relOf("A")?.subIssues.total).toBe(120);
+    expect(relOf("A")?.parent).toMatchObject({ nodeId: "N" });
+    expect(relOf("N")).toBeUndefined();
+    expect(formatPollLine(r)).toContain(" pages=1 subPages=2 ");
   });
 });
