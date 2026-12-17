@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
 import { StatusBadge } from "../../../shared/ui/StatusBadge.tsx";
+import { Switch } from "../../../shared/ui/Switch.tsx";
 import type { AiKeyView } from "../../ai-connection/ai-connection-types.ts";
 import { copy } from "./ai-settings-copy.ts";
 import { AiSettingsCallError, type SharedKeyScopeView } from "./api.ts";
@@ -89,10 +90,7 @@ function ScopeChoices({ view, noAppKey }: ScopeChoicesProps) {
         <legend className="sr-only">{c.title}</legend>
         {v.rows.map((row, i) => (
           <label key={row.feature} className={styles.row} data-on={row.checked ? "true" : "false"} data-disabled={row.disabled ? "true" : "false"}>
-            <input
-              type="checkbox"
-              role="switch"
-              className={styles.switch}
+            <Switch
               checked={row.checked}
               disabled={row.disabled}
               onChange={(e) => toggle(row.feature, e.currentTarget.checked)}

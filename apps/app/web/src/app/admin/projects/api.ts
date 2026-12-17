@@ -1,6 +1,6 @@
 import { getJson } from "../../../shared/api/get-json.ts";
 import { linesOf, saveResultOf, type OwnersSaveResult } from "./member-owners-logic.ts";
-import { pickProjectManage, type ProjectManageDto } from "./project-list-logic.ts";
+import { pickProjectManage, type ProjectManageDto, type RestrictedErrorCode } from "./project-list-logic.ts";
 
 /**
  * `PUT /api/projects/member-owners` (118 D-5, chỉ admin): gửi mọi dòng của ô như đã gõ. Không ném: mạng hỏng hay hình lạ → `unknown`.
@@ -35,4 +35,28 @@ export async function putProjectsSeen(upTo: string): Promise<void> {
     body: JSON.stringify({ upTo }),
   });
   if (!res.ok) throw new Error(`projects/manage/seen ${res.status}`);
+}
+
+export type RestrictedResult = { readonly kind: "ok"; readonly seq: number; readonly restricted: boolean } | { readonly kind: "error"; readonly code: RestrictedErrorCode };
+
+/** Mã trạng thái + thân của `PUT /api/projects/:seq/restricted` → kết quả (thuần, có test). `status` null = lỗi mạng. */
+export function restrictedResultOf(status: number | null, json: unknown): RestrictedResult {
+  const b = typeof json === "object" && json !== null ? (json as Record<string, unknown>) : {};
+  if (status === 200 && typeof b["seq"] === "number" && typeof b["restricted"] === "boolean") return { kind: "ok", seq: b["seq"], restricted: b["restricted"] };
+  if (status === 404 && b["error"] === "project_not_found") return { kind: "error", code: "project_not_found" };
+  return { kind: "error", code: "unknown" };
+}
+
+/** `PUT /api/projects/:seq/restricted { restricted }` (119 D-8, route `write`, chỉ admin). Không ném. */
+export async function putProjectRestricted(seq: number, restricted: boolean): Promise<RestrictedResult> {
+  try {
+    const res = await fetch(`/api/projects/${seq}/restricted`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ restricted }),
+    });
+    return restrictedResultOf(res.status, await res.json().catch(() => undefined));
+  } catch {
+    return restrictedResultOf(null, undefined);
+  }
 }

@@ -2,7 +2,7 @@ import type { NavBadge } from "../../../shared/router/tool-definition.ts";
 import { formatDateTime, formatTime } from "../../../shared/lib/format-time.ts";
 import { listCopy } from "./project-list-copy.ts";
 
-/** Mục hoạt động của một board (120a D-7; 120a chỉ có `added`, 119 thêm loại khác vào cùng danh sách). */
+/** Mục hoạt động của một board (120a D-7: `added`; 119: `self_granted` = một lượt tự cấp quyền xem). */
 export interface ProjectActivityDto {
   readonly kind: string;
   readonly userId: number;
@@ -20,6 +20,8 @@ export interface ProjectManageRowDto {
   readonly number: number;
   readonly source: "config" | "app";
   readonly memberCount: number;
+  /** (119) Board hạn chế: member không tự cấp được. */
+  readonly restricted: boolean;
   readonly activity: readonly ProjectActivityDto[];
 }
 
@@ -49,7 +51,23 @@ export function pickProjectManage(json: unknown): ProjectManageDto {
  */
 export function projectsNewBadge(data: ProjectManageDto | undefined): NavBadge | null {
   if (data === undefined || data.newCount <= 0) return null;
-  return { count: data.newCount, tone: "info", testId: "admin-projects-new-badge", description: listCopy.badgeDescription(data.newCount) };
+  return { count: data.newCount, tone: "info", testId: "admin-projects-new-badge", description: badgeDescription(data) };
+}
+
+/** (119 UI-6) Câu trình đọc màn hình theo số mục mới từng loại: chỉ board mới (hoặc loại lạ) giữ đúng câu 120a. */
+function badgeDescription(data: ProjectManageDto): string {
+  let added = 0;
+  let selfGranted = 0;
+  for (const p of data.projects) {
+    for (const a of p.activity) {
+      if (!a.isNew) continue;
+      if (a.kind === "added") added += 1;
+      else if (a.kind === "self_granted") selfGranted += 1;
+    }
+  }
+  if (selfGranted === 0) return listCopy.badgeDescription(added > 0 ? added : data.newCount);
+  if (added === 0) return listCopy.badgeSelfGrants(selfGranted);
+  return `${listCopy.badgeDescription(added)}, ${listCopy.badgeSelfGrants(selfGranted)}`;
 }
 
 /**
@@ -73,7 +91,6 @@ export function markNewSeqs(prev: ReadonlySet<number>, data: ProjectManageDto | 
   return add.length === 0 ? prev : new Set([...prev, ...add]);
 }
 
-/** Hàng có chip "Mới": đã thấy mới trong lần xem này, hoặc mới ở lần tải hiện tại. */
 /**
  * Phần tử trong ô Thao tác của hàng: board `app` có nút "Quy tắc đóng" (120b UI-1) và nút "Gỡ board" (120a); board `config` chỉ có ghi
  * chú "Gỡ trong config.json" (sửa quy tắc và gỡ đều trong file).
@@ -84,6 +101,7 @@ export const rowActions = (row: Pick<ProjectManageRowDto, "source">): { readonly
   configNote: row.source === "config",
 });
 
+/** Hàng có chip "Mới": đã thấy mới trong lần xem này, hoặc bất kỳ mục nào (cả lượt tự cấp, 119) mới ở lần tải hiện tại. */
 export const rowIsNew = (row: ProjectManageRowDto, seen: ReadonlySet<number>): boolean => seen.has(row.seq) || row.activity.some((a) => a.isNew);
 
 export type ProjectListState = "loading" | "error" | "empty" | "ok";
@@ -117,4 +135,50 @@ export function addedByView(row: Pick<ProjectManageRowDto, "activity">, now: Dat
     short: formatTime(added.at, now),
     full: formatDateTime(added.at),
   };
+}
+
+/** Một lượt tự cấp trong ô Board (119 UI-4). */
+export interface SelfGrantItemView {
+  readonly key: string;
+  readonly name: string;
+  readonly at: string;
+  readonly short: string;
+  readonly full: string;
+}
+
+export interface SelfGrantsView {
+  /** 3 lượt mới nhất (mới nhất trước). */
+  readonly shown: readonly SelfGrantItemView[];
+  /** Các lượt còn lại (mới nhất trước), trong `details` "Và {n} lượt khác"; rỗng thì không có `details`. */
+  readonly more: readonly SelfGrantItemView[];
+  readonly moreLabel: string;
+}
+
+const SELF_GRANTS_SHOWN = 3;
+
+/** Lượt tự cấp của hàng (119 UI-4): không có lượt nào → null (không render khối `admin-project-self-grants`). */
+export function selfGrantsView(row: Pick<ProjectManageRowDto, "activity">, now: Date): SelfGrantsView | null {
+  const items = row.activity
+    .filter((a) => a.kind === "self_granted")
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => (x.a.at === y.a.at ? y.i - x.i : x.a.at < y.a.at ? 1 : -1))
+    .map(({ a, i }) => ({ key: `${a.userId}-${a.at}-${i}`, name: a.username ?? listCopy.accountGone, at: a.at, short: formatTime(a.at, now), full: formatDateTime(a.at) }));
+  if (items.length === 0) return null;
+  const more = items.slice(SELF_GRANTS_SHOWN);
+  return { shown: items.slice(0, SELF_GRANTS_SHOWN), more, moreLabel: listCopy.selfGrantsMore(more.length) };
+}
+
+/** Công tắc Hạn chế (119 UI-5): `pending` = giá trị đang gửi (null = không gửi). Đang gửi thì hiện giá trị mới (lạc quan). */
+export function restrictedView(saved: boolean, pending: boolean | null): { readonly checked: boolean; readonly busy: boolean; readonly status: string } {
+  if (pending !== null) return { checked: pending, busy: true, status: listCopy.restrictedSaving };
+  return { checked: saved, busy: false, status: saved ? listCopy.restrictedOn : listCopy.restrictedOff };
+}
+
+export type RestrictedErrorCode = "project_not_found" | "unknown";
+
+/** Lỗi lưu cờ hạn chế (119 UI-5): `project_not_found` làm mới danh sách (hàng biến mất cùng câu). */
+export function restrictedErrorView(code: RestrictedErrorCode): { readonly code: RestrictedErrorCode; readonly text: string; readonly refresh: boolean } {
+  return code === "project_not_found"
+    ? { code, text: listCopy.restrictedNotFound, refresh: true }
+    : { code, text: listCopy.restrictedUnknown, refresh: false };
 }

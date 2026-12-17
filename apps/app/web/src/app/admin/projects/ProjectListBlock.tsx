@@ -2,21 +2,25 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../../shared/ui/Button.tsx";
 import { Notice } from "../../../shared/ui/Notice.tsx";
+import { Switch } from "../../../shared/ui/Switch.tsx";
 import { CloseRuleDialog, closeRuleCopy } from "../../../tools/translator/features/close-rule/index.ts";
 import { ProjectRemoveDialog, type ProjectRemoved } from "../../../tools/translator/features/project-removal/index.ts";
-import { listCopy } from "./project-list-copy.ts";
+import { listCopy, restrictedDefault } from "./project-list-copy.ts";
 import {
   addedByView,
   markNewSeqs,
   projectListState,
   projectManageQueryKey,
   projectName,
+  restrictedView,
   rowActions,
   rowIsNew,
+  selfGrantsView,
   sourceLine,
   type ProjectManageRowDto,
+  type SelfGrantItemView,
 } from "./project-list-logic.ts";
-import { useMarkProjectsSeen, useProjectManage } from "./use-project-manage.ts";
+import { useMarkProjectsSeen, useProjectManage, useProjectRestricted } from "./use-project-manage.ts";
 import styles from "./ProjectListBlock.module.css";
 
 type FocusTarget = { readonly to: "heading" } | { readonly to: "remove" | "close-rule"; readonly seq: number };
@@ -26,6 +30,8 @@ type FocusTarget = { readonly to: "heading" } | { readonly to: "remove" | "close
  * "Mới" và nút "Gỡ board" (board `app`). Mở trang lúc có mục mới thì lưu mốc đã xem (UI-4); chip giữ suốt lần xem.
  * (120b UI-1) Board `app` có thêm nút "Quy tắc đóng" trước nút gỡ. Hộp sửa quy tắc đặt ngoài vòng lặp hàng để sống qua lần làm mới
  * danh sách khi hàng của nó rời bảng (board vừa bị gỡ ở nơi khác); chỉ khi đóng hộp mới làm mới và focus về tiêu đề khối.
+ * (119 UI-4, UI-5) Đoạn giải thích cờ hạn chế sau câu dẫn; lượt tự cấp dưới dòng nguồn của ô Board; ô Thao tác của mọi hàng là cột
+ * `actionStack`: công tắc Hạn chế → lỗi lưu → Quy tắc đóng → Gỡ board / ghi chú cấu hình.
  */
 export function ProjectListBlock() {
   const client = useQueryClient();
@@ -61,6 +67,9 @@ export function ProjectListBlock() {
     <section ref={sectionRef} className={styles.block} data-testid="admin-projects-list" data-state={state} aria-labelledby={headingId}>
       <h2 id={headingId} ref={headingRef} tabIndex={-1} className={`${styles.heading} t-title-section`}>{listCopy.heading}</h2>
       <p className={`${styles.muted} t-meta`}>{listCopy.intro}</p>
+      {state !== "loading" && state !== "error" ? (
+        <p className={`${styles.muted} t-meta`} data-testid="admin-projects-restricted-help">{`${listCopy.restrictedHelp} ${restrictedDefault}`}</p>
+      ) : null}
       {removed !== null ? (
         <p className={`${styles.muted} t-meta`} role="status" data-testid="admin-projects-removed">
           {listCopy.removed(removed.name, removed.result.purgedIssues, removed.result.keptIssues)}
@@ -161,6 +170,7 @@ function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onOpenCloseRule, onCl
   const name = projectName(row);
   const addedBy = addedByView(row, now);
   const actions = rowActions(row);
+  const selfGrants = selfGrantsView(row, now);
   return (
     <tr className={styles.row} data-testid="admin-project-row" data-seq={String(row.seq)} data-source={row.source}>
       <td className={styles.board}>
@@ -169,6 +179,7 @@ function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onOpenCloseRule, onCl
           {isNew ? <span className={`${styles.chip} t-label`} data-testid="admin-project-new">{listCopy.newChip}</span> : null}
         </span>
         <span className={`${styles.meta} t-meta`}>{sourceLine(row)}</span>
+        {selfGrants !== null ? <SelfGrants view={selfGrants} /> : null}
       </td>
       <td className={styles.cell} data-testid="admin-project-added-by">
         <span className={`${styles.label} t-label`} aria-hidden="true">{listCopy.colAddedBy}</span>
@@ -189,17 +200,77 @@ function ProjectRow({ row, now, isNew, dialogOpen, onOpen, onOpenCloseRule, onCl
         <span className="t-ui" data-testid="admin-project-members" data-count={String(row.memberCount)}>{row.memberCount}</span>
       </td>
       <td className={styles.actions}>
-        {actions.closeRule || actions.remove ? (
-          <div className={styles.actionStack}>
-            {actions.closeRule ? (
-              <Button data-testid="admin-project-close-rule" aria-label={closeRuleCopy.adminButtonLabel(name)} onClick={onOpenCloseRule}>{closeRuleCopy.button}</Button>
-            ) : null}
-            {actions.remove ? <Button data-testid="admin-project-remove" aria-label={listCopy.removeLabel(name)} onClick={onOpen}>{listCopy.remove}</Button> : null}
-            {dialogOpen ? <ProjectRemoveDialog seq={row.seq} name={name} role="admin" onClose={onClose} onRemoved={onRemoved} /> : null}
-          </div>
-        ) : null}
-        {actions.configNote ? <p className={`${styles.muted} t-meta`} data-testid="admin-project-config-note">{listCopy.configNote}</p> : null}
+        <div className={styles.actionStack}>
+          <RestrictedSwitch seq={row.seq} saved={row.restricted} name={name} />
+          {actions.closeRule ? (
+            <Button data-testid="admin-project-close-rule" aria-label={closeRuleCopy.adminButtonLabel(name)} onClick={onOpenCloseRule}>{closeRuleCopy.button}</Button>
+          ) : null}
+          {actions.remove ? <Button data-testid="admin-project-remove" aria-label={listCopy.removeLabel(name)} onClick={onOpen}>{listCopy.remove}</Button> : null}
+          {dialogOpen ? <ProjectRemoveDialog seq={row.seq} name={name} role="admin" onClose={onClose} onRemoved={onRemoved} /> : null}
+          {actions.configNote ? <p className={`${styles.muted} t-meta`} data-testid="admin-project-config-note">{listCopy.configNote}</p> : null}
+        </div>
       </td>
     </tr>
+  );
+}
+
+/** (119 UI-4) Lượt tự cấp trong ô Board: 3 mới nhất, còn lại trong `details`. */
+function SelfGrants({ view }: { readonly view: NonNullable<ReturnType<typeof selfGrantsView>> }) {
+  const labelId = useId();
+  return (
+    <div className={styles.selfGrants} data-testid="admin-project-self-grants">
+      <span id={labelId} className={`${styles.meta} t-label`}>{listCopy.selfGrantsLabel}</span>
+      <SelfGrantList items={view.shown} labelledBy={labelId} />
+      {view.more.length > 0 ? (
+        <details className={styles.more} data-testid="admin-project-self-grants-more">
+          <summary className={`${styles.moreSummary} t-meta`}>{view.moreLabel}</summary>
+          <SelfGrantList items={view.more} labelledBy={labelId} />
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+function SelfGrantList({ items, labelledBy }: { readonly items: readonly SelfGrantItemView[]; readonly labelledBy: string }) {
+  return (
+    <ul className={styles.grantList} aria-labelledby={labelledBy}>
+      {items.map((g) => (
+        <li key={g.key} data-testid="admin-project-self-grant">
+          <span className="t-ui">{g.name}</span>
+          <span className={styles.meta} aria-hidden="true">{" · "}</span>
+          <time dateTime={g.at} title={g.full} className={`${styles.meta} t-meta`}>{g.short}</time>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** (119 UI-5) Công tắc Hạn chế của hàng: lưu ngay khi bấm; dòng trạng thái có chữ; lỗi lưu ngay dưới. */
+function RestrictedSwitch({ seq, saved, name }: { readonly seq: number; readonly saved: boolean; readonly name: string }) {
+  const restricted = useProjectRestricted(seq, saved);
+  const view = restrictedView(saved, restricted.pending);
+  return (
+    <>
+      <label className={styles.restricted}>
+        <Switch
+          checked={view.checked}
+          disabled={view.busy}
+          aria-busy={view.busy ? "true" : undefined}
+          aria-label={listCopy.restrictedName(name)}
+          data-testid="admin-project-restricted"
+          data-restricted={String(saved)}
+          onChange={(e) => restricted.toggle(e.currentTarget.checked)}
+        />
+        <span className={styles.stack}>
+          <span className="t-ui" aria-hidden="true">{listCopy.restrictedLabel}</span>
+          <span className={`${styles.meta} t-meta`} role="status">{view.status}</span>
+        </span>
+      </label>
+      {restricted.error !== null ? (
+        <p className={`${styles.error} t-meta`} role="alert" data-testid="admin-project-restricted-error" data-error-code={restricted.error.code}>
+          {restricted.error.text}
+        </p>
+      ) : null}
+    </>
   );
 }
