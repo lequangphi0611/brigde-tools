@@ -8,11 +8,11 @@ import type { ProjectSource } from "../contexts/tracking/domain/issue.ts";
 import { isAfter } from "../contexts/tracking/domain/timestamps.ts";
 
 /**
- * Mục hoạt động của một board trên màn project (120a, ADR-0056 QĐ 6). 120a chỉ có loại `added` ("Thêm bởi"); 119 thêm loại khác
- * vào cùng danh sách mà không đổi hình dạng.
+ * Mục hoạt động của một board trên màn project (120a, ADR-0056 QĐ 6; 119, ADR-0057 QĐ 6): `added` = "Thêm bởi"; `self_granted` = một lượt
+ * member tự cấp quyền xem (119). Cùng hình dạng cho mọi loại.
  */
 export interface ProjectActivityItem {
-  readonly kind: "added";
+  readonly kind: "added" | "self_granted";
   readonly userId: number;
   /** Tên đăng nhập hiện tại; `null` khi tài khoản không còn. */
   readonly username: string | null;
@@ -28,9 +28,11 @@ export interface ProjectManageRow {
   readonly ownerType: "org" | "user";
   readonly number: number;
   readonly source: ProjectSource;
+  /** (119) "Board hạn chế": member không tự cấp được. */
+  readonly restricted: boolean;
   /** Số member được xem board (hàng quyền board, kể cả tài khoản đang khoá). */
   readonly memberCount: number;
-  /** Rỗng khi không ghi người thêm (board `config`, hàng thêm trước 0036). */
+  /** Mục `added` (nếu có người thêm) trước, rồi mọi mục `self_granted` theo `at` tăng dần (119). Rỗng khi không có mục nào. */
   readonly activity: readonly ProjectActivityItem[];
 }
 
@@ -46,8 +48,9 @@ export interface ProjectManageView {
 }
 
 /**
- * Read model màn project của admin (120a, D-7, ADR-0056 QĐ 6; route `adminOnly`): mọi board đang theo dõi kèm người thêm (tên qua
- * port `ProjectAudience`), số member được xem, mục mới so với mốc đã xem của chính người xem. Chỉ đọc, trong một `UnitOfWork`.
+ * Read model màn project của admin (120a, D-7, ADR-0056 QĐ 6; route `adminOnly`): mọi board đang theo dõi kèm người thêm và (119, D-7) các
+ * lượt tự cấp (tên qua port `ProjectAudience`), cờ hạn chế, số member được xem, mục mới so với mốc đã xem của chính người xem. Chỉ đọc,
+ * trong một `UnitOfWork`.
  */
 export class ProjectManageQuery {
   constructor(
@@ -67,19 +70,24 @@ export class ProjectManageQuery {
       const seenUpTo = seen.get(input.viewer);
       const projects = tracking.listProjects();
       const viewers = audience.audienceOf(projects.map((p) => p.id));
-      const names = audience.usernamesOf(projects.flatMap((p) => (p.addedBy ? [p.addedBy.userId] : [])));
+      const selfGrants = tracking.listSelfGrants(projects.map((p) => p.id));
+      const entries = new Map(
+        projects.map((p) => [
+          p.id,
+          [...(p.addedBy ? [{ kind: "added" as const, ...p.addedBy }] : []), ...(selfGrants.get(p.id) ?? []).map((g) => ({ kind: "self_granted" as const, ...g }))],
+        ]),
+      );
+      const names = audience.usernamesOf([...new Set([...entries.values()].flat().map((e) => e.userId))]);
       const rows = projects.map((p): ProjectManageRow => {
-        const activity: ProjectActivityItem[] = p.addedBy
-          ? [
-              {
-                kind: "added",
-                userId: p.addedBy.userId,
-                username: names.get(p.addedBy.userId) ?? null,
-                at: p.addedBy.at,
-                isNew: p.addedBy.userId !== input.viewerUserId && (seenUpTo === null || isAfter(p.addedBy.at, seenUpTo)),
-              },
-            ]
-          : [];
+        const activity = (entries.get(p.id) ?? []).map(
+          (e): ProjectActivityItem => ({
+            kind: e.kind,
+            userId: e.userId,
+            username: names.get(e.userId) ?? null,
+            at: e.at,
+            isNew: e.userId !== input.viewerUserId && (seenUpTo === null || isAfter(e.at, seenUpTo)),
+          }),
+        );
         return {
           seq: p.seq,
           title: p.title,
@@ -87,6 +95,7 @@ export class ProjectManageQuery {
           ownerType: p.ownerType,
           number: p.number,
           source: p.source,
+          restricted: p.restricted,
           memberCount: viewers.get(p.id)?.memberIds.length ?? 0,
           activity,
         };
