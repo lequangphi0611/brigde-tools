@@ -76,6 +76,7 @@ import { IssueListQuery } from "./tools/translator/queries/issue-list.ts";
 import { ViewingProjectQuery } from "./tools/translator/queries/viewing-project.ts";
 import { UnreadQuery } from "./tools/translator/queries/unread.ts";
 import { IssuePageQuery } from "./tools/translator/queries/issue-page.ts";
+import { IssueSubIssuesQuery } from "./tools/translator/queries/issue-sub-issues.ts";
 import { QueueQuery } from "./tools/translator/queries/queue.ts";
 import { StatusQuery } from "./tools/translator/queries/status.ts";
 import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/http/translator-api.ts";
@@ -313,7 +314,7 @@ export function translatorAccountNamesOf(accounts: Pick<UserAccountRepository, "
 }
 
 function buildQueries(w: QueriesWiring): Queries {
-  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), viewingProject: new ViewingProjectQuery(w), backlog: new BacklogQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w), projectManage: new ProjectManageQuery(w) };
+  return { issuePage: new IssuePageQuery(w), issueSubIssues: new IssueSubIssuesQuery(w), issueList: new IssueListQuery(w), viewingProject: new ViewingProjectQuery(w), backlog: new BacklogQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w), projectManage: new ProjectManageQuery(w) };
 }
 
 export interface Deps extends TranslatorApiDeps {

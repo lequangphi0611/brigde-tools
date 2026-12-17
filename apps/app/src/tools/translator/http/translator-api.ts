@@ -7,6 +7,7 @@ import type { ViewerId } from "../../../shared/viewer.ts";
 import type { BacklogQuery } from "../queries/backlog.ts";
 import type { IssueListQuery } from "../queries/issue-list.ts";
 import type { IssuePageQuery } from "../queries/issue-page.ts";
+import type { IssueSubIssuesQuery } from "../queries/issue-sub-issues.ts";
 import type { OnboardingQuery } from "../queries/onboarding.ts";
 import type { ProjectManageQuery } from "../queries/project-manage.ts";
 import type { QueueQuery } from "../queries/queue.ts";
@@ -40,6 +41,8 @@ import { loadIssueResponse, openIssueResponse } from "./issue-load-response.ts";
 /** Read model cho UI (ADR-0013); chỉ server HTTP dùng. */
 export interface TranslatorQueries {
   issuePage: IssuePageQuery;
+  /** 054a: quan hệ cha/con của một issue đã phân loại theo phạm vi người xem. */
+  issueSubIssues: IssueSubIssuesQuery;
   issueList: IssueListQuery;
   /** Project đang xem + danh sách project (048): ô sidebar và màn `/projects`. */
   viewingProject: ViewingProjectQuery;
@@ -283,6 +286,12 @@ export function registerTranslatorApi(
     const relevantTo = relevantLoginOf(identity);
     // (116, D-7) Người xem so với người yêu cầu job để trả `translateNow.requesterKeyProblem` (Notice lỗi key của chính người yêu cầu).
     const view = deps.queries.issuePage.get(id, projectScopeOf(c), viewerOf(c), relevantTo, requesterOf(c).userId);
+    return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
+  });
+  // 054a: quan hệ cha/con (chỉ đọc). Issue không có hoặc ngoài phạm vi → 404 như `/api/issues/:id`.
+  api.route("GET", "/api/issues/:id/sub-issues", { tool: "translator", access: "read" }, (c) => {
+    const id = c.req.param("id");
+    const view = id === undefined ? undefined : deps.queries.issueSubIssues.get(id, projectScopeOf(c));
     return view ? c.json(view) : c.json({ error: "issue_not_found" }, 404);
   });
   /**
