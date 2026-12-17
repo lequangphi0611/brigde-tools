@@ -153,7 +153,9 @@ import { InspectProject, type InspectProjectResult } from "./tools/translator/co
 import { SettingMemberProjectOwners } from "./tools/translator/contexts/tracking/infrastructure/setting-member-project-owners.ts";
 import type { MemberProjectOwners } from "./tools/translator/contexts/tracking/application/member-project-owners.port.ts";
 import { SetMemberProjectOwners } from "./tools/translator/contexts/tracking/application/set-member-project-owners.ts";
-import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatRemoveLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
+import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatRemoveLine, formatRestrictedLine, formatSelfGrantLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
+import { SelfGrantProject, type SelfGrantProjectResult } from "./tools/translator/contexts/tracking/application/self-grant-project.ts";
+import { SetProjectRestricted } from "./tools/translator/contexts/tracking/application/set-project-restricted.ts";
 import { ChangeCloseRule } from "./tools/translator/contexts/tracking/application/change-close-rule.ts";
 import { InspectCloseRule } from "./tools/translator/contexts/tracking/application/inspect-close-rule.ts";
 import { PreviewProjectRemoval, RemoveProject } from "./tools/translator/contexts/tracking/application/remove-project.ts";
@@ -568,6 +570,15 @@ export function wireProjectAddedGrant(bus: Pick<InProcessEventBus, "subscribe">,
 }
 
 /**
+ * (119, ADR-0057 QĐ 3) Tracking → Identity qua composition root: member tự cấp board không hạn chế → board được cấp cho chính người đó,
+ * trong transaction của `SelfGrantProject` (dùng lại `GrantProjectToAdder`; handler chỉ ghi DB; ném → rollback cả lịch sử tự cấp).
+ * Không log riêng (dòng `[projects] SELF_GRANT … by=` đã có).
+ */
+export function wireProjectSelfGrantedGrant(bus: Pick<InProcessEventBus, "subscribe">, grant: Pick<GrantProjectToAdder, "handle">): void {
+  bus.subscribe("ProjectSelfGranted", (event) => grant.handle({ userId: event.userId, tool: "translator", projectId: event.projectId }));
+}
+
+/**
  * (120a, ADR-0056 QĐ 2) Tracking → Identity qua composition root: board vừa gỡ bị thu hồi (xoá mọi hàng quyền board, bỏ board khỏi
  * quyền mẫu link mời), trong transaction của `RemoveProject` (handler chỉ ghi DB; ném → rollback cả việc gỡ). `onRevoked` nhận số
  * đếm cho dòng log `[projects] REMOVE` (đồng bộ, cùng lời gọi). Identity không import tool, Tracking không import Identity.
@@ -660,6 +671,43 @@ function wireCloseRule(w: {
       }
       w.log(formatCloseRuleLine(result, editor.userId));
       if (result.kind === "changed" && result.changed) w.wake();
+      return result;
+    },
+  };
+}
+
+/**
+ * (119) Tự cấp board và đặt cờ "board hạn chế": lắp chung hai nhánh (handler Identity + dòng log ở đây, để không nhánh nào quên dòng lắp).
+ * Không đánh thức poller (board đã được quét). Nhánh fake truyền log rỗng.
+ */
+function wireSelfGrant(w: {
+  tracking: TrackingRepository;
+  unitOfWork: UnitOfWork;
+  bus: InProcessEventBus;
+  clock: Clock;
+  ghHost: string;
+  owners: MemberProjectOwners;
+  identity: Pick<WiredIdentity, "grantProjectToAdder">;
+  log: (line: string) => void;
+}): Pick<TranslatorApiDeps, "selfGrantProject" | "setProjectRestricted"> {
+  wireProjectSelfGrantedGrant(w.bus, w.identity.grantProjectToAdder);
+  const selfGrant = new SelfGrantProject({ repository: w.tracking, unitOfWork: w.unitOfWork, ghHost: w.ghHost, owners: w.owners, publisher: w.bus, clock: w.clock });
+  const setRestricted = new SetProjectRestricted({ repository: w.tracking, unitOfWork: w.unitOfWork });
+  return {
+    selfGrantProject: (url, requester) => {
+      let result: SelfGrantProjectResult;
+      try {
+        result = selfGrant.run(url, requester); // đã commit
+      } catch (e) {
+        w.log(`[projects] SELF_GRANT FAIL reason=internal by=${requester.userId}`);
+        throw e;
+      }
+      w.log(formatSelfGrantLine(result, requester.userId));
+      return result;
+    },
+    setProjectRestricted: (seq, restricted, by) => {
+      const result = setRestricted.run(seq, restricted); // đã commit (ném → rollback, không log)
+      w.log(formatRestrictedLine(result, by));
       return result;
     },
   };
@@ -1403,6 +1451,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     identityHarnessDeps.ensureDefault();
     wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
     const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log: () => {} });
+    const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, identity: wiredIdentity, log: () => {} });
     const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log: () => {}, wake: () => {} });
     const push = buildPush(pushHub, wiredIdentity.api);
     // 092 (D-3, D-11): tự đếm ngày thiếu theo công tắc harness (mặc định tắt, để số lần đọc Jira của 090/091 không đổi).
@@ -1449,6 +1498,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       inspectProject: (url, scope) => inspectUseCase.run(url, scope),
       addProject: (input, adder) => addProjectUseCase.run(input, adder),
       memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, () => {}),
+      selfGrantProject: selfGrant.selfGrantProject,
+      setProjectRestricted: selfGrant.setProjectRestricted,
       removeProject: projectRemoval.removeProject,
       previewProjectRemoval: projectRemoval.previewProjectRemoval,
       advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
@@ -1570,6 +1621,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost, owners: memberProjectOwners, publisher: bus, clock });
   wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
   const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log });
+  const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost, owners: memberProjectOwners, identity: wiredIdentity, log });
   // 120b (D-4): quy tắc đóng mới áp ở vòng quét kế tiếp; đánh thức poller ngay khi quy tắc thật sự đổi (như thêm board).
   const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log, wake: () => scheduler.wake() });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
@@ -1642,6 +1694,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       return result;
     },
     memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, log),
+    selfGrantProject: selfGrant.selfGrantProject,
+    setProjectRestricted: selfGrant.setProjectRestricted,
     removeProject: projectRemoval.removeProject,
     previewProjectRemoval: projectRemoval.previewProjectRemoval,
     advanceProjectsSeen: projectRemoval.advanceProjectsSeen,

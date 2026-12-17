@@ -1187,6 +1187,44 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       await vi.waitFor(() => expect(a.exits).toEqual([0]));
     });
 
+    it("119 AC-9, AC-11 nhánh thật: deps.selfGrantProject cấp board qua Identity, in dòng SELF_GRANT; deps.setProjectRestricted in dòng RESTRICTED", async () => {
+      const a = bootNoProject({}, board);
+      a.lifecycle.onListening();
+      await waitLine(a.lines, /^\[poll\] IDLE no_project/);
+      const T = "2026-12-01T00:00:00.000Z";
+      const accounts = new SqliteUserAccountRepository(a.deps.storage);
+      const access = new SqliteUserAccessRepository(a.deps.storage);
+      const admin = accounts.add({ username: "boss", usernameKey: "boss", role: "admin", passwordHash: "h", createdAt: T }).id;
+      const m7 = accounts.add({ username: "m7", usernameKey: "m7", role: "member", passwordHash: "h", createdAt: T }).id;
+      access.replaceGrants(m7, [{ tool: "translator", projects: [] }], T);
+      expect(a.deps.memberProjectOwners.set(["fake"])).toMatchObject({ ok: true });
+      // Admin thêm board → không hạn chế (D-1).
+      expect(a.deps.addProject({ url: URL_P2, statusField: "Status", closedStatuses: ["Done"] }, { userId: admin, scope: ALL })).toMatchObject({ kind: "added", seq: 1 });
+      await waitLine(a.lines, /^\[poll\] BASELINE project=1 /);
+      const none = { userId: m7, scope: { kind: "only", projectIds: new Set<string>() } } as const;
+      const lines = () => a.lines.filter((l) => l.startsWith("[projects] SELF_GRANT") || l.startsWith("[projects] RESTRICTED"));
+
+      expect(a.deps.setProjectRestricted(1, true, admin)).toEqual({ kind: "ok", seq: 1, restricted: true });
+      expect(a.deps.selfGrantProject(URL_P2, none)).toEqual({ kind: "tracked_not_granted", seq: 1 });
+      expect(a.deps.setProjectRestricted(1, false, admin)).toEqual({ kind: "ok", seq: 1, restricted: false });
+      expect(a.deps.setProjectRestricted(9, true, admin)).toEqual({ kind: "project_not_found" });
+      expect(a.deps.selfGrantProject(URL_P2, none)).toEqual({ kind: "granted", seq: 1 });
+      expect(access.grantsOf(m7)).toEqual([{ tool: "translator", projects: ["org:fake/2"] }]);
+      expect(a.deps.selfGrantProject("không phải url", none)).toMatchObject({ kind: "invalid" });
+
+      expect(lines()).toEqual([
+        `[projects] RESTRICTED project=1 value=1 by=${admin}`,
+        `[projects] SELF_GRANT DENIED reason=restricted project=1 by=${m7}`,
+        `[projects] RESTRICTED project=1 value=0 by=${admin}`,
+        `[projects] RESTRICTED NOT_FOUND by=${admin}`,
+        `[projects] SELF_GRANT project=1 by=${m7}`,
+        `[projects] SELF_GRANT DENIED reason=invalid by=${m7}`,
+      ]);
+      expect(lines().join("\n")).not.toMatch(/fake\/2|Bảng thứ hai|ghes\.example/);
+      a.lifecycle.shutdown();
+      await vi.waitFor(() => expect(a.exits).toEqual([0]));
+    });
+
     it("inspectProject lỗi GitHub in INSPECT FAIL reason=<mã>; lỗi lạ in reason=internal và ném tiếp", async () => {
       const a = bootNoProject({}, board);
       const missing = await a.deps.inspectProject("https://ghes.example.test/orgs/fake/projects/9", ALL);

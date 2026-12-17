@@ -20,6 +20,8 @@ import type { MarkIssueInterested, RemoveIssueInterest } from "../contexts/track
 import type { PinInboxIssue, UnpinInboxIssue } from "../contexts/tracking/application/inbox-pin.ts";
 import type { AddProjectInput, AddProjectResult, ProjectAdder } from "../contexts/tracking/application/add-project.ts";
 import type { InspectProjectResult } from "../contexts/tracking/application/inspect-project.ts";
+import type { SelfGrantProjectResult, SelfGrantRequester } from "../contexts/tracking/application/self-grant-project.ts";
+import type { SetProjectRestrictedResult } from "../contexts/tracking/application/set-project-restricted.ts";
 import type { SetMemberProjectOwnersResult } from "../contexts/tracking/application/set-member-project-owners.ts";
 import type { SelectViewingProjectResult } from "../contexts/tracking/application/select-viewing-project.ts";
 import type { PreviewProjectRemovalResult, RemoveProjectResult } from "../contexts/tracking/application/remove-project.ts";
@@ -110,6 +112,16 @@ export interface TranslatorApiDeps {
    * (118, D-2/D-4) Nhận người thêm (`userId` + phạm vi): ghi "Thêm bởi", phát `ProjectAdded` (cấp board cho member thêm, cùng transaction).
    */
   addProject: (input: AddProjectInput, adder: ProjectAdder) => AddProjectResult;
+  /**
+   * (119, D-2, ADR-0057) Member tự cấp board đã theo dõi, không hạn chế: `SelfGrantProject` (một `UnitOfWork`, không gọi GitHub; ghi lịch
+   * sử tự cấp, phát `ProjectSelfGranted` → Identity cấp board cùng transaction). Nhánh thật in một dòng `[projects] SELF_GRANT …`.
+   */
+  selfGrantProject: (url: string, requester: SelfGrantRequester) => SelfGrantProjectResult;
+  /**
+   * (119, D-1) Admin đặt/bỏ "board hạn chế": `SetProjectRestricted` (một `UnitOfWork`, không event, không đụng quyền đã cấp). Nhánh thật
+   * in một dòng `[projects] RESTRICTED …` với người đặt `by`.
+   */
+  setProjectRestricted: (seq: number, restricted: boolean, by: number) => SetProjectRestrictedResult;
   /**
    * (118, D-1) Danh sách owner cho phép member tự thêm board: `list` đọc (không log), `set` chuẩn hoá rồi thay toàn bộ (`SetMemberProjectOwners`,
    * nhánh thật in `[projects] MEMBER_OWNERS count=<n>`).
