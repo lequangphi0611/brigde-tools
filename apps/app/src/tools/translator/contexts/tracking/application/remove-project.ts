@@ -48,7 +48,7 @@ function prepareRemoval(
 /**
  * Gỡ board (120a, D-3, ADR-0056 QĐ 1), một `UnitOfWork`: tìm board đang theo dõi theo `seq` (không có hoặc ngoài phạm vi →
  * `project_not_found`); quyết định quyền gỡ (`denied` → không ghi gì); xoá hẳn issue chỉ thuộc board (`purgeIssues`); issue giữ mất
- * hàng `project_issue` của board và đóng hiệu lực tính lại; xoá lựa chọn project đang xem trỏ tới board; đánh dấu gỡ
+ * hàng `project_issue` của board và đóng hiệu lực tính lại; xoá lựa chọn project đang xem trỏ tới board; (119) xoá lịch sử tự cấp của board; đánh dấu gỡ
  * (`removed_at`, `baselined_at = NULL`, mốc poll NULL); phát `ProjectRemoved` (handler Translation, Notification, Identity cùng transaction; ném →
  * rollback cả việc gỡ). Hai lời gọi liên tiếp: lần sau `project_not_found`.
  */
@@ -76,6 +76,7 @@ export class RemoveProject {
         if (current.get(kept.issueId)?.closed !== kept.closed) repository.setIssueClosed(kept.issueId, kept.closed);
       }
       repository.deleteViewingProjectsOf(project.id);
+      repository.deleteSelfGrantsOf(project.id); // 119 D-5: thêm lại board là sạch lịch sử tự cấp
       repository.markProjectRemoved(project.id, at);
       publisher.publish([{ type: "ProjectRemoved", projectId: project.id, removedBy: remover.userId, purgedIssueIds: [...plan.purge], occurredAt: at }]);
       return { kind: "removed", seq: project.seq, purged: plan.purge.length, kept: plan.keep.length };

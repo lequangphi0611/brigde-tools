@@ -63,7 +63,7 @@ describe("RemoveProject (120a AC-10)", () => {
   const rows = (table: (typeof TRACKING_TABLES)[number], issueId: string) =>
     (db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${table === "issue" ? "id" : "issue_id"} = ?`).get(issueId) as { n: number }).n;
   const snapshot = () =>
-    JSON.stringify([...TRACKING_TABLES, "tracked_project", "viewing_project"].map((t) => db.raw.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()));
+    JSON.stringify([...TRACKING_TABLES, "tracked_project", "viewing_project", "project_self_grant"].map((t) => db.raw.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()));
 
   function seedIssue(id: string, boards: ReadonlyArray<{ projectId: string; closed: boolean }>, closed = false) {
     repo.saveIssue({
@@ -176,6 +176,19 @@ describe("RemoveProject (120a AC-10)", () => {
     bus.failWhen = (e) => e.type === "ProjectRemoved";
     expect(() => remove.run(2, MEM7)).toThrow();
     expect(snapshot()).toBe(before);
+  });
+
+  it("119 AC-9: gỡ board xoá mọi lượt tự cấp của board trong cùng transaction; lượt của board khác giữ; rollback giữ lịch sử", () => {
+    repo.recordSelfGrant(P2, 8, T0);
+    repo.recordSelfGrant(P2, 9, NOW);
+    repo.recordSelfGrant(P1, 8, T0);
+    const before = snapshot();
+    bus.failWhen = (e) => e.type === "ProjectRemoved";
+    expect(() => remove.run(2, ADMIN)).toThrow();
+    expect(snapshot()).toBe(before);
+    bus.failWhen = null;
+    expect(remove.run(2, ADMIN)).toMatchObject({ kind: "removed", seq: 2 });
+    expect(repo.listSelfGrants([P1, P2])).toEqual(new Map([[P1, [{ userId: 8, at: T0 }]]]));
   });
 
   it("board không có issue: gỡ được, purged 0, kept 0, event có purgedIssueIds rỗng", () => {

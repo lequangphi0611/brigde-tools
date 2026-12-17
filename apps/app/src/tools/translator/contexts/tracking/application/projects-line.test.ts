@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatMemberOwnersLine, formatRemoveLine, formatSelfGrantLine } from "./projects-line.ts";
+import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatMemberOwnersLine, formatRemoveLine, formatRestrictedLine, formatSelfGrantLine } from "./projects-line.ts";
 import type { InspectProjectResult } from "./inspect-project.ts";
 
 const ok = (fields: number, items: number): InspectProjectResult => ({
@@ -129,5 +129,13 @@ describe("119 AC-13: SELF_GRANT", () => {
     expect(formatSelfGrantLine({ kind: "owner_not_allowed" }, 7)).toBe("[projects] SELF_GRANT DENIED reason=owner_not_allowed by=7");
     expect(formatSelfGrantLine({ kind: "already_tracked", seq: 2, source: "app" }, 7)).toBe("[projects] SELF_GRANT DENIED reason=already_granted project=2 by=7");
     expect(formatSelfGrantLine({ kind: "invalid", reason: "invalid_url" }, 7)).toBe("[projects] SELF_GRANT DENIED reason=invalid by=7");
+  });
+});
+
+describe("119 AC-13: RESTRICTED", () => {
+  it("RESTRICTED project=… value=0|1 by=…, RESTRICTED NOT_FOUND by=…", () => {
+    expect(formatRestrictedLine({ kind: "ok", seq: 2, restricted: true }, 1)).toBe("[projects] RESTRICTED project=2 value=1 by=1");
+    expect(formatRestrictedLine({ kind: "ok", seq: 2, restricted: false }, 1)).toBe("[projects] RESTRICTED project=2 value=0 by=1");
+    expect(formatRestrictedLine({ kind: "project_not_found" }, 1)).toBe("[projects] RESTRICTED NOT_FOUND by=1");
   });
 });
