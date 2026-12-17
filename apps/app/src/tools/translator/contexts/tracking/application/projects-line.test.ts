@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatMemberOwnersLine, formatRemoveLine } from "./projects-line.ts";
+import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatMemberOwnersLine, formatRemoveLine, formatSelfGrantLine } from "./projects-line.ts";
 import type { InspectProjectResult } from "./inspect-project.ts";
 
 const ok = (fields: number, items: number): InspectProjectResult => ({
@@ -118,5 +118,16 @@ describe("119 AC-13: INSPECT/ADD SELF_GRANTABLE", () => {
   it("chỉ seq, không title", () => {
     expect(formatInspectLine({ kind: "self_grantable", seq: 2, title: "ボード秘密" }, 3)).toBe("[projects] INSPECT SELF_GRANTABLE project=2");
     expect(formatAddLine({ kind: "self_grantable", seq: 2, title: "ボード秘密" }, 7)).toBe("[projects] ADD SELF_GRANTABLE project=2");
+  });
+});
+
+describe("119 AC-13: SELF_GRANT", () => {
+  it("SELF_GRANT, SELF_GRANT DENIED theo lý do (kèm project khi có hàng)", () => {
+    expect(formatSelfGrantLine({ kind: "granted", seq: 2 }, 7)).toBe("[projects] SELF_GRANT project=2 by=7");
+    expect(formatSelfGrantLine({ kind: "tracked_not_granted", seq: 1 }, 7)).toBe("[projects] SELF_GRANT DENIED reason=restricted project=1 by=7");
+    expect(formatSelfGrantLine({ kind: "not_tracked" }, 7)).toBe("[projects] SELF_GRANT DENIED reason=not_tracked by=7");
+    expect(formatSelfGrantLine({ kind: "owner_not_allowed" }, 7)).toBe("[projects] SELF_GRANT DENIED reason=owner_not_allowed by=7");
+    expect(formatSelfGrantLine({ kind: "already_tracked", seq: 2, source: "app" }, 7)).toBe("[projects] SELF_GRANT DENIED reason=already_granted project=2 by=7");
+    expect(formatSelfGrantLine({ kind: "invalid", reason: "invalid_url" }, 7)).toBe("[projects] SELF_GRANT DENIED reason=invalid by=7");
   });
 });

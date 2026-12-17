@@ -3,6 +3,7 @@ import type { ChangeCloseRuleResult } from "./change-close-rule.ts";
 import type { InspectCloseRuleResult } from "./inspect-close-rule.ts";
 import type { InspectProjectResult } from "./inspect-project.ts";
 import type { RemoveProjectResult } from "./remove-project.ts";
+import type { SelfGrantProjectResult } from "./self-grant-project.ts";
 
 /** Dòng log kiểm project (013b). Chỉ mã và số: không owner, số project GitHub, title, URL (005b AC-27). */
 export function formatInspectLine(result: InspectProjectResult, ms: number): string {
@@ -40,6 +41,22 @@ export function formatAddLine(result: AddProjectResult, by: number): string {
     case "invalid":
       return `[projects] ADD INVALID reason=${result.reason}`;
   }
+}
+
+/** Lý do từ chối tự cấp trong dòng log (119, D-9). */
+const SELF_GRANT_DENIED: Record<Exclude<SelfGrantProjectResult["kind"], "granted">, string> = {
+  already_tracked: "already_granted",
+  tracked_not_granted: "restricted",
+  owner_not_allowed: "owner_not_allowed",
+  not_tracked: "not_tracked",
+  invalid: "invalid",
+};
+
+/** Dòng log tự cấp (119, D-9): chỉ mã, số và `userId` của người tự cấp; `project` khi có hàng; không owner, URL, title. */
+export function formatSelfGrantLine(result: SelfGrantProjectResult, by: number): string {
+  if (result.kind === "granted") return `[projects] SELF_GRANT project=${result.seq} by=${by}`;
+  const project = "seq" in result ? ` project=${result.seq}` : "";
+  return `[projects] SELF_GRANT DENIED reason=${SELF_GRANT_DENIED[result.kind]}${project} by=${by}`;
 }
 
 /** Dòng log khi admin đặt danh sách owner cho phép (118, D-6): chỉ số owner, không tên. */
