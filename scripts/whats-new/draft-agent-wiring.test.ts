@@ -253,8 +253,8 @@ describe("/campaign kết thúc bằng bước gom Đợt phát hành (127, AC-7
   const md = read(CAMPAIGN_SKILL);
   const step4 = section(md, "## Bước 4 ");
 
-  it("mục Bước 4 gọi /whats-new gom, nêu cờ, dòng cần user xác nhận và trường hợp rỗng", () => {
-    const needles = ["/whats-new gom", "phát hành", "bỏ qua", "Cần user xác nhận", "không có nháp chưa phát hành"];
+  it("mục Bước 4 gọi /whats-new gom, nêu cờ (uỷ toàn bộ thì tự quyết), dòng cần user xác nhận và trường hợp rỗng", () => {
+    const needles = ["/whats-new gom", "phát hành", "bỏ qua", "tự quyết", "Cần user xác nhận", "không có nháp chưa phát hành"];
     expect(needles.filter((n) => !step4.includes(n)).map((n) => `${CAMPAIGN_SKILL}: mục Bước 4 thiếu "${n}"`)).toEqual([]);
   });
 
