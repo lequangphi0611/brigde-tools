@@ -15,6 +15,7 @@ Bạn (session chính) là **orchestrator**. Bạn không tự phân tích sâu 
 | 3 Khoá hành vi | `e2e-writer` | sonnet |
 | 4 Implement | `implementer` | sonnet |
 | 5 Verify | orchestrator chạy `pnpm verify` | — |
+| 5b Dùng thử (Cần UI: có) | `user-tester` | opus |
 | 6 Review | `reviewer`, thêm `solution-advisor` khi đủ điều kiện | opus |
 | 6b Có gì mới | `whats-new-writer` | haiku |
 | 7 PR | orchestrator | — |
@@ -41,7 +42,7 @@ Mỗi khi chuyển bước, cập nhật mục "Workflow log" trong spec (bướ
 ## Bước 2 — Design (chỉ khi `Cần UI: có`)
 - Giao agent `designer` (opus): `NNN-slug`. Designer tạo canvas trên Design Artifact (gắn "GH Issue Translator Design System") và trả về URL, bố cục, copy, `data-testid`, chỗ lệch/thêm ngoài AC.
 - Mở canvas cho user (Artifact `action: "open"`), ghi URL canvas vào Workflow log để `resume` được.
-- **GATE 2:** user xem canvas; hỏi duyệt / cần sửa, và quyết từng chỗ lệch hoặc thêm ngoài AC. Cần sửa → gửi góp ý cho designer (SendMessage nếu còn, không thì Agent mới kèm URL canvas) → lặp GATE 2. Duyệt → tự cập nhật mục "UI" trong spec: URL canvas, màn hình, state (loading/empty/error), copy chính xác, danh sách `data-testid`. Design đổi hành vi so với AC → cập nhật AC (quay GATE 1 rút gọn). Commit `docs(NNN): ui spec`.
+- **GATE 2:** cho user xem mục "Hiểu người dùng" của designer (nhất là giả định) và canvas; hỏi duyệt / cần sửa, và quyết từng chỗ lệch hoặc thêm ngoài AC. Cần sửa → gửi góp ý cho designer (SendMessage nếu còn, không thì Agent mới kèm URL canvas) → lặp GATE 2. Duyệt → tự cập nhật mục "UI" trong spec: URL canvas, màn hình, state (loading/empty/error), copy chính xác, danh sách `data-testid`. Design đổi hành vi so với AC → cập nhật AC (quay GATE 1 rút gọn). Commit `docs(NNN): ui spec`.
 - Dự phòng khi không dùng được Design Artifact: skill `design-brief` in prompt text để user tự chạy (**không lưu prompt vào repo**), user mang kết quả về.
 - User nói bỏ qua design → ghi vào Workflow log, đi tiếp với UI tối giản theo AC.
 
@@ -57,6 +58,11 @@ Mỗi khi chuyển bước, cập nhật mục "Workflow log" trong spec (bướ
 ## Bước 5 — Verify (orchestrator tự chạy)
 - Chạy `pnpm verify`. **Không tin báo cáo của agent thay cho việc tự chạy.**
 - Đỏ → gửi output lỗi cho implementer sửa. Tối đa 3 vòng; quá → dừng, báo user tình trạng + giả thuyết.
+
+## Bước 5b — Dùng thử (chỉ khi `Cần UI: có`)
+- Dựng tình huống theo `scripts/user-test/README.md`, giao `user-tester` một vai trong `docs/product/users.md` và việc chính của story. Không đưa spec, tên nút hay đường đi. Story đụng nhiều vai → chọn vai ít biết app nhất.
+- Tự đối chiếu từng vấn đề, loại thứ do app giả. **Không làm được việc chính** → xử lý như `must-fix`; cách sửa đổi hành vi đã khoá thì hỏi user. Còn lại liệt kê ở GATE 4 cho user chọn, không tự sửa.
+- Chỉ đổi copy/CSS nhỏ hoặc không dựng được tình huống → bỏ qua, ghi lý do vào Workflow log.
 
 ## Bước 6 — Review (agent `reviewer`)
 - Diff đụng điều kiện của `/advise` → gọi song song `solution-advisor` chế độ `review`; `chặn` xử lý như `must-fix`, `story sau` đề xuất cho user chứ không gộp vào diff.

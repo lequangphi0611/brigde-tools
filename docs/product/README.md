@@ -2,13 +2,15 @@
 
 Bridge Tools là app localhost gồm nhiều tool trong một shell (ADR-0017). Trang này là điểm vào cho tài liệu sản phẩm; người sửa một tool đọc **hướng dẫn tool** của tool đó trước.
 
+Ai dùng app, trong hoàn cảnh nào, và phản hồi dùng thật: [users.md](users.md).
+
 ## Tool
 
 | Tool | Hướng dẫn tool | Vision | Lộ trình | Trạng thái |
 |---|---|---|---|---|
 | `translator` (GH Issue Translator) | [tools/translator/README.md](tools/translator/README.md) | [tools/translator/vision.md](tools/translator/vision.md) | MVP trong [roadmap.md](roadmap.md) | Đang chạy |
 | `prompt-coach` (Prompt Coach) | [tools/prompt-coach/README.md](tools/prompt-coach/README.md) | [tools/prompt-coach/vision.md](tools/prompt-coach/vision.md) | [tools/prompt-coach/roadmap.md](tools/prompt-coach/roadmap.md) | Chưa có code |
-| `worklog-assistant` (Worklog Assistant) | [tools/worklog-assistant/README.md](tools/worklog-assistant/README.md) | [tools/worklog-assistant/vision.md](tools/worklog-assistant/vision.md) | [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md) | Chưa có code |
+| `worklog-assistant` (Worklog Assistant) | [tools/worklog-assistant/README.md](tools/worklog-assistant/README.md) | [tools/worklog-assistant/vision.md](tools/worklog-assistant/vision.md) | [tools/worklog-assistant/roadmap.md](tools/worklog-assistant/roadmap.md) | Đang chạy |
 
 Thêm tool mới: skill `/roadmap` thêm một dòng vào bảng này; định danh `<tool>` dùng chung ở mọi nơi (ADR-0028 mục 1).
 

@@ -300,6 +300,7 @@ Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới th
 | 141 | **Admin sửa prompt của bot quan điểm review, có phiên bản và rollback:** chỉ sửa phần hướng dẫn; phần an toàn và định dạng đầu ra khoá trong code. Chỉ cho bot này, chưa dựng nền tảng bot chung; prompt dịch nằm ngoài vì đổi prompt kéo theo khoá cache bản dịch | chốt ở spec | có | S–M | 140 |
 | 142 | **Hoạt động và hiệu quả của bot:** người dùng đánh dấu từng quan điểm hữu ích/không; admin xem số lần chạy, lỗi, thời gian, token và tỉ lệ hữu ích **theo phiên bản prompt** | chốt ở spec | có | S–M | 139, 141 |
 | 143 ✅ | (Bugfix, 2026-12-22) e2e 054b AC-10 và 089 AC-17 chập chờn trên CI (sửa hai test đã khoá, không đổi AC); CI chia e2e 3 phần, huỷ lượt cũ, giữ trace khi trượt | Test, CI | – | S | 054b, 089 |
+| 144 ✅ | (Bugfix, user báo 2026-12-22, từ lượt dùng thử) Nút "Log ngày này lên Jira" nói lý do khi nháp chưa lưu dòng nào; câu "Ngoài bộ rule" ở khung chat khớp hộp log; tên tab "Bridge Tools" | worklog, web | – | S | 095, 096 |
 
 ### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
 
