@@ -64,6 +64,48 @@ export const issuePageQueryKey = (id: string) => ["translator", "issue-page", id
 export const fetchIssuePage = (id: string, signal?: AbortSignal): Promise<FetchResult<IssuePageDto>> =>
   getJson(`/api/issues/${encodeURIComponent(id)}`, signal, (j) => j as IssuePageDto);
 
+/**
+ * Một issue liên quan (cha hoặc con) trong `GET /api/issues/:id/sub-issues` (054a D-6; khớp `RelatedIssueView` phía server).
+ * `in_app`: issue của app trong phạm vi người xem (mở trong app); `off_board`: thẻ ngoài board (title Nhật + link GitHub, không Status/assignee).
+ */
+export type RelatedIssueDto =
+  | {
+      readonly kind: "in_app";
+      readonly id: string;
+      readonly repo: string;
+      readonly number: number;
+      readonly url: string;
+      readonly titleSource: string;
+      readonly titleTranslation: { readonly text: string; readonly stale: boolean } | null;
+      readonly closed: boolean;
+      readonly status: string | null;
+      readonly assignees: readonly string[];
+      readonly contentsLoaded: boolean;
+      readonly subIssueCount: number | null;
+    }
+  | { readonly kind: "off_board"; readonly repo: string; readonly number: number; readonly url: string; readonly title: string; readonly closed: boolean };
+
+/** Hình JSON của `GET /api/issues/:id/sub-issues` (054a D-6; khớp `IssueSubIssuesView` phía server). */
+export interface IssueSubIssuesDto {
+  readonly issueId: string;
+  /** `null`: không có cha (hoặc chưa quan sát); `{ kind: "hidden" }`: cha ngoài phạm vi người xem (không lộ gì). */
+  readonly parent: RelatedIssueDto | { readonly kind: "hidden" } | null;
+  /** `null`: chưa quan sát quan hệ. `hidden`, `inaccessible` chỉ là số (không vị trí, không id). */
+  readonly subIssues: {
+    readonly total: number;
+    readonly items: readonly RelatedIssueDto[];
+    readonly hidden: number;
+    readonly inaccessible: number;
+  } | null;
+}
+
+/** 054b D-1: tải lại theo chủ đề `translator.issues` (vòng poll đổi quan hệ, bản dịch title của con xong). */
+export const issueSubIssuesQueryKey = (id: string) => ["translator", "issue-sub-issues", id] as const;
+
+/** `GET /api/issues/:id/sub-issues` (054a): 404 (issue không có hoặc ngoài phạm vi) là `not_found`; lỗi khác là `error`. */
+export const fetchIssueSubIssues = (id: string, signal?: AbortSignal): Promise<FetchResult<IssueSubIssuesDto>> =>
+  getJson(`/api/issues/${encodeURIComponent(id)}/sub-issues`, signal, (j) => j as IssueSubIssuesDto);
+
 /** Kết quả `POST /api/issues/:id/translate-now`: đã đưa vào hàng đợi (011), hoặc (116) `409 ai_unavailable` kèm lý do. */
 export type TranslateNowResult =
   | { readonly kind: "queued"; readonly queued: number }

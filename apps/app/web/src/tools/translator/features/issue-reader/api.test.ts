@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { postTranslateNow } from "./api.ts";
+import { fetchIssueSubIssues, issueSubIssuesQueryKey, postTranslateNow } from "./api.ts";
 
 /** `fetch` giả trả `status` + thân JSON (chuỗi thô khi `raw`). */
 async function withFetch<T>(status: number, body: unknown, run: () => Promise<T>, raw = false): Promise<T> {
@@ -26,5 +26,26 @@ describe("116 postTranslateNow phân biệt 409 ai_unavailable với lỗi khác
     await expect(withFetch(409, "{", () => postTranslateNow("I_Y"), true)).rejects.toThrow();
     await expect(withFetch(403, { error: "forbidden" }, () => postTranslateNow("I_Y"))).rejects.toThrow();
     await expect(withFetch(500, {}, () => postTranslateNow("I_Y"))).rejects.toThrow();
+  });
+});
+
+describe("054b fetchIssueSubIssues (D-1)", () => {
+  it("gọi GET /api/issues/<id mã hoá>/sub-issues; 200 → ok với JSON nguyên dạng", async () => {
+    const view = { issueId: "I/A", parent: null, subIssues: { total: 0, items: [], hidden: 0, inaccessible: 0 } };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(view), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      expect(await fetchIssueSubIssues("I/A")).toEqual({ kind: "ok", data: view });
+      expect(fetchMock).toHaveBeenCalledWith("/api/issues/I%2FA/sub-issues", expect.anything());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("404 → not_found; 500 → error", async () => {
+    expect(await withFetch(404, { error: "issue_not_found" }, () => fetchIssueSubIssues("I_A"))).toEqual({ kind: "not_found" });
+    expect(await withFetch(500, {}, () => fetchIssueSubIssues("I_A"))).toEqual({ kind: "error" });
+  });
+  it("query key thuộc nhóm translator (change-feed tải lại theo tiền tố)", () => {
+    expect(issueSubIssuesQueryKey("I_A")).toEqual(["translator", "issue-sub-issues", "I_A"]);
   });
 });

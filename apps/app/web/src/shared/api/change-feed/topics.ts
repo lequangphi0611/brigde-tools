@@ -5,7 +5,15 @@ export const SESSION_TOPIC = "app.session";
 
 const TOPIC_QUERY_KEYS: Readonly<Record<string, readonly QueryKey[]>> = {
   // 103 (D-5): bản dịch mới không đích chỉ tới member qua `translator.issues` → tải lại cả chuông và số chưa đọc của `/projects`.
-  "translator.issues": [["translator", "issue-list"], ["translator", "issue-page"], ["translator", "backlog"], ["translator", "unread"], ["translator", "viewing-project"]],
+  // 054b (D-1): khối quan hệ (cha / sub-issue) của trang issue: quan hệ đổi sau vòng poll, bản dịch title của con xong.
+  "translator.issues": [
+    ["translator", "issue-list"],
+    ["translator", "issue-page"],
+    ["translator", "backlog"],
+    ["translator", "unread"],
+    ["translator", "viewing-project"],
+    ["translator", "issue-sub-issues"],
+  ],
   // 118: danh sách owner member được thêm board (PUT của admin phát mọi chủ đề translator) → lối vào của member hiện/ẩn không cần tải lại.
   // 120a: màn project của admin + huy hiệu mục nav "Project" (board thêm/gỡ, mốc đã xem).
   "translator.projects": [
