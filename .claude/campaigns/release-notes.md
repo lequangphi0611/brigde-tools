@@ -16,7 +16,7 @@
 | 5 | 126 | /feature | ✅ | 402bc14 |
 | 6 | 127 | /feature | ✅ | 27f4602 |
 | 7 | 128 | /feature | ✅ | bf4f2bf4 |
-| 8 | 129 | /feature | đang làm | |
+| 8 | 129 | /feature | ✅ | db5763f1 |
 
 ## Hẹn kế
 User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅, 123 ✅, 125 ✅, 124 ✅, 126 ✅, 127 ✅, 128 ✅ 2026-12-22 (session 128 gộp `main` lần nữa: thêm `/advise` + `solution-advisor`, CI chia e2e 3 phần). User 2026-12-22 14:07 UTC: "Đồng ý. Chạy hết rồi deploy luôn" → **không dừng ở M1**: chạy tiếp 127 → 128 → 129 (vẫn mỗi story một session, không chờ), deploy + kiểm M1 sau khi xong. Kế tiếp: 129. **Kết thúc chiến dịch (127):** session làm 129, sau bước 6b của 129, chạy `/campaign` Bước 4 mới: `/whats-new` bước 5 nay tự `git fetch origin +main:refs/remotes/origin/main` (128); `/campaign` Bước 4 mục 1 có thêm `solution-advisor` audit nếu chiến dịch đụng điều kiện `/advise` (từ `main`), gom `/whats-new gom phát hành release-notes` (quyền uỷ toàn bộ → orchestrator tự quyết cờ, ghi vào mục dưới), báo cáo, xoá file trạng thái, rồi chuyển PR #40 sang ready. User cho cài `pnpm install` trên máy cloud cho session này và các session sau của chiến dịch (2026-12-22: "Cho cài, cả session sau").
@@ -38,6 +38,9 @@ User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session
 
 - 128: mốc G4 là **tập miễn đóng băng** (96 story ✅ lúc bật kiểm, đều < 122) thay vì "số ≥ 122", để story số cũ chưa xong (012, 036–047…) xong sau này vẫn phải có nháp; nguồn ✅ gồm roadmap chung + roadmap riêng của tool (worklog-assistant 087–102 chỉ ✅ ở đó); story ✅ không có thư mục spec thì báo lỗi; nháp bù 143 = không có note; kiểm G4 là test riêng, không chặn lệnh gom; gộp sửa `/whats-new` bước 5 (fetch `origin/main` bằng refspec, không `--depth`; reviewer thử được trên clone nông). Hệ quả: PR khác ✅ story mà thiếu `whats-new.json` sẽ đỏ CI sau khi gộp `main` có PR #40. Nháp 128 = không có note.
 - Gộp `main` (session 128): xung đột ở `/campaign` Bước 4 và `/feature` (bảng bước, Bước 7) → giữ cả `/advise` của `main` lẫn bước Có gì mới của chiến dịch.
+
+- 129: đọc phiên bản từ `GET /api/health` sẵn có (mốc = lần kiểm thành công đầu của lần tải trang), không thêm route/chủ đề/header; theo `solution-advisor` thêm `Cache-Control: no-cache` cho `index.html` (đổi server nhỏ); gợi ý hiện ở mọi trang kể cả đăng nhập/link mời; không nút đóng; rollback về bản của tab thì gợi ý ẩn; thẻ nổi góc dưới-trái dùng bóng `--shadow-popover` (nới quy tắc chỉ menu/popover đổ bóng), có chấm `--ai`; vùng `role="status"` chèn cùng nội dung (một số trình đọc màn hình có thể không đọc); khung hẹp che một phần thanh Lưu worklog. **Relock e2e 129 AC-3** (lỗi của test: `signalChange("all")` không kích lần kiểm phiên bản; chữ AC giữ nguyên). Nháp 129 có note. Canvas: https://claude.ai/artifact/8iaFZLA4UefvqnBZJ5Eg5v.
+- Gộp `main` (session 129, sau PR #43, #44): xung đột chỉ ở `e2e/specs.lock.json` (tạo lại); CLAUDE.md gốc vượt 8000 ký tự sau gộp → rút dòng `/whats-new gom`; story 144 từ `main` thiếu nháp (G4 đỏ) → soạn nháp bù 144 có note (3 dòng sửa lỗi).
 
 ## Việc user phải làm tay
 - Deploy lên máy thật, kiểm M1: 1 admin + 1 member, 2 trình duyệt cùng tài khoản, 1 tài khoản tạo qua link mời; một tính năng mới thật hiện trong modal.

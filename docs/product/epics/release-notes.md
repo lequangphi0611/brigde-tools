@@ -15,6 +15,7 @@ Loại: epic nền tảng trong app Bridge Tools đã có (dùng chung mọi too
 | 2026-12-16 | Roadmap — viết mục 10: story 122–129, ba mốc M1–M3 | strategist (đề xuất, chờ GATE 3) |
 | 2026-12-16 | GATE 3 — duyệt lộ trình 122–129, M1–M3; chạy bằng `/campaign`. Câu mở 1: story người dùng tới PR trước khi 123 merge → orchestrator gọi agent soạn nháp bù (không chặn story khác). Câu mở 3: file đợt lỗi trên máy thật → bỏ đợt đó + ghi log, app vẫn khởi động | user (qua orchestrator) |
 | 2026-12-22 | Đổi số story 113–120 → 122–129 (+9, giữ nguyên thứ tự và nội dung): PR #39 (member-self-serve) đã merge vào `main` với 113–121; roadmap đề xuất 2026-12-22 đã chừa 122–129 cho epic này. Mốc G4 ở 128 thành "số ≥ 122"; số story không theo thứ tự thời gian (vd. 130+ có thể ✅ trước 128), analyst 128 chốt lại mốc | orchestrator (theo số đã chừa ở `docs/product/roadmap.md`) |
+| 2026-12-22 | 129: tab đọc `build.version` của `GET /api/health` có sẵn, mốc = lần kiểm thành công đầu của lần tải trang; kiểm khi gắn shell, khi quay lại tab, khi luồng đẩy nối lại; `index.html` trả `Cache-Control: no-cache`; thẻ "Có bản mới của Bridge Tools." + nút "Tải lại" ở mọi trang, không tự tải lại, không nút đóng (ADR-0059 mục 19–21) | analyst + solution-advisor (orchestrator duyệt theo quyền uỷ) |
 | 2026-12-22 | 128: mốc G4 = tập story miễn đóng băng (96 số ✅ lúc bật kiểm, đều < 122; story số cũ ✅ về sau vẫn phải có nháp), nguồn ✅ = roadmap chung + roadmap tool (không epic) | analyst (orchestrator duyệt theo quyền uỷ) |
 
 ## 1. Vấn đề

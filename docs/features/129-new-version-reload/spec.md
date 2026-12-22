@@ -1,6 +1,6 @@
 # 129 — Gợi ý "Có bản mới — Tải lại" cho tab mở từ trước deploy
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (shell web dùng chung mọi tool)
 - Context: shell web (`apps/app/web/src/app/new-version/`, feature mới ở `app/`, gắn vào `app/shell/AppShell.tsx`). Server: dùng nguyên `GET /api/health` công khai có `build` (ADR-0026/029 D-11); thay đổi duy nhất: trả `index.html` kèm `Cache-Control: no-cache` (D-8, theo tư vấn `solution-advisor`). Harness, migration, context **Có gì mới**: **không đổi**
 - Cần UI: có
@@ -253,3 +253,4 @@ Không câu nào chặn. Mỗi câu kèm khuyến nghị; orchestrator chốt th
 | 5 Verify (CI) / relock | 2026-12-22 | CI trên 835aa874: e2e 129 8/9 xanh; AC-3 đỏ cả hai lần ở bước chờ `GET /api/health` sau `signalChange("all")`. Nguyên nhân: lỗi của test, không phải code: `"all"` chỉ gồm chủ đề đã đăng ký, không có `app.session` (chỉ gửi riêng khi kiểm lại quyền) nên không kích `invalidateAll`, mà query phiên bản không gắn chủ đề nào (AC-11). Tương tự, câu "setBuildInfo tự phát mọi chủ đề → invalidateAll" trong ghi chú cho e2e-writer là sai: chỉ các chủ đề đã đăng ký. Sửa test: bỏ chờ `/api/health` ở bước đó, thay bằng dò dấu cửa sổ 2 giây sau tín hiệu (AC-3 không đổi chữ). Relock `test(e2e): relock 129` theo quyền uỷ toàn bộ của chiến dịch (ghi vào "Cần user xác nhận") |
 | 6 Review | 2026-12-22 | reviewer: code 129 APPROVE; must-fix duy nhất do gộp main (CLAUDE.md gốc 8058 > 8000 ký tự) → rút gọn dòng `/whats-new gom`; nit `apps/app/src/CLAUDE.md` đã sửa; để lại nit đường dẫn tạm khác ổ đĩa trên Windows ở `app.test.ts`. advisor (review): giữ đúng 5 ràng buộc, không chặn; gợi ý `cache: "no-store"` cho fetch `/api/health` để lại (chạm `shared/api/get-json.ts`), story sau: thêm bước Back/điều hướng thường vào kiểm tay |
 | 6b Có gì mới | 2026-12-22 | có note (`app`, `everyone`, `feature`), subagent general-purpose theo `.claude/agents/whats-new-writer.md` (không chọn được haiku) |
+| 7 Đóng | 2026-12-22 | roadmap ✅ 129; ADR-0059 "Quyết định (129)" Accepted (nhóm orchestrator tự quyết); không có README tool riêng (Tool: platform); push chung PR #40 |
