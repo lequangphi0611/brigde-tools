@@ -9,7 +9,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 122 | /feature | đang làm | |
+| 1 | 122 | /feature | ✅ | e7695c89 |
 | 2 | 123 | /feature | chờ | |
 | 3 | 125 | /feature | chờ | |
 | 4 | 124 | /feature | chờ | |
@@ -19,7 +19,7 @@
 | 8 | 129 | /feature | chờ | |
 
 ## Hẹn kế
-User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. Kế tiếp: 122.
+User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅ 2026-12-22. Kế tiếp: 123 (sau khoảng chờ 60 phút).
 
 ## Cần user xác nhận cuối chiến dịch
 - 2026-12-22: đổi số story 113–120 → 122–129 (+9) vì PR #39 đã merge với 113–121; dùng đúng dải roadmap đề xuất 2026-12-22 đã chừa.

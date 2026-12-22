@@ -1,6 +1,6 @@
 # 122 — Định dạng Mục nháp và Đợt phát hành "Có gì mới" + kiểm trong `pnpm verify`
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (nền tảng dùng chung mọi tool; người dùng định dạng: agent soạn nháp 123, agent gom 124, server 125, kiểm G4 128)
 - Context: **Có gì mới** (`whats-new`, context nền tảng mới dưới `apps/app/src/contexts/`; 122 chỉ có `domain/` + `infrastructure/`, `application/` do 125 thêm) + `scripts/` (kiểm nội dung repo). Không đổi Identity & Access, tool translator/worklog-assistant, `packages/*`. Không migration, không route, không harness
 - Cần UI: **không** (roadmap ghi UI "–"; story chỉ định nghĩa định dạng file, schema và test; người dùng cuối không thấy gì)
@@ -279,3 +279,4 @@ Chiến dịch release-notes uỷ quyền toàn bộ cho orchestrator; mỗi câ
 | 3 Khoá hành vi | 2026-12-22 | bỏ qua: không có hành vi người dùng; e2e khoá ở 125/126. AC khoá bằng unit test |
 | 4 Implement | 2026-12-22 | implementer: 7 bước TDD, mỗi bước một commit `feat(whats-new): … (122)`; context `apps/app/src/contexts/whats-new` (domain: kiểu, luật, từ cấm, chưa phát hành, kiểm chéo; infrastructure: schema zod, bộ đọc file), `WHATS_NEW_TOOLS`, test toàn repo `scripts/whats-new/`, nháp `noNote` của 122, luật kiến trúc L18, docs + ADR-0059 Accepted. Lệch nhỏ: thêm `whats-new` vào `PLATFORM_CONTEXTS` ngay bước 1 (không thì L12 đỏ từ bước 1); `batchReferenceProblems` trả vấn đề có cấu trúc `{ story, batchIds, message }` để gắn dòng lỗi với file (ghi ở ADR-0059 "Ghi nhận khi triển khai"). `pnpm typecheck` + `pnpm test` xanh |
 | 6 Review | 2026-12-22 | reviewer: APPROVE kèm 3 điểm nên sửa, đã sửa (implementer): (1) dòng lỗi AC-8 dời vào `whatsNewRepoProblems` (`infrastructure/whats-new-files.ts`) + unit test trên thư mục tạm (nháp lỗi, đợt lỗi, vấn đề chéo), `scripts/whats-new/` chỉ gọi và mong `[]`; (2) mẫu số story trong ngoặc không bắt mã HTTP 400–599 ("(401)"); (3) bỏ `pull request` khỏi từ cấm (chữ UI), giữ `PR` (D-6 cập nhật, lý do ở ADR-0059). Nit: ranh giới thêm `\p{M}` + test khoá lựa chọn không dùng `\b`; cắt giá trị `tool` sai còn 40 ký tự; mục không phải object báo tiếng Việt; thuật ngữ nháp trong `ubiquitous-language.md`; dời dòng `../whats-new/` trong `apps/app/src/CLAUDE.md` |
+| 7 Đóng | 2026-12-22 | CI verify (cả e2e) xanh trên bc2b3c7b; typecheck + 7498 unit + khoá e2e xanh trên e7695c89; roadmap ✅. Không tạo PR mới: chung PR #40 của campaign |
