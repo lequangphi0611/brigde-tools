@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { hasNote } from "../../apps/app/src/contexts/whats-new/domain/whats-new.ts";
+import { readDoneStories, whatsNewCoverageProblems } from "../../apps/app/src/contexts/whats-new/infrastructure/whats-new-coverage.ts";
 import { WHATS_NEW_BATCH_DIR, readWhatsNewDrafts, whatsNewRepoProblems } from "../../apps/app/src/contexts/whats-new/infrastructure/whats-new-files.ts";
 import { WHATS_NEW_TOOLS } from "../../apps/app/src/server/tool-catalog.ts";
 
@@ -38,5 +39,17 @@ describe("Có gì mới: story 122 dùng chính định dạng của mình (AC-1
     const own = drafts.drafts.find((d) => d.file === "122-whats-new-format/whats-new.json");
     expect(own?.story).toBe("122");
     expect(own !== undefined && !hasNote(own.draft) && own.draft.noNote.length > 0).toBe(true);
+  });
+});
+
+describe("Có gì mới: Kiểm đủ nháp G4 (128, AC-9)", () => {
+  it("mọi story ✅ (roadmap chung + roadmap tool) ngoài tập miễn có whats-new.json trong thư mục spec cùng số", () => {
+    expect(whatsNewCoverageProblems({ repoDir: REPO, featuresDir: FEATURES })).toEqual([]);
+  });
+
+  it("không pass rỗng: đọc được story ✅, có ít nhất 122 và 143", () => {
+    const done = readDoneStories({ repoDir: REPO });
+    expect(done.problems).toEqual([]);
+    expect(done.stories.map((s) => s.story)).toEqual(expect.arrayContaining(["122", "143"]));
   });
 });
