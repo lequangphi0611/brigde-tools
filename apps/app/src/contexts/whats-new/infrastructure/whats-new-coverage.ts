@@ -29,6 +29,14 @@ function isFile(p: string): boolean {
   }
 }
 
+function isDir(p: string): boolean {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /** Tên mục con của thư mục, sắp theo tên; không đọc được → `null`. */
 function listNames(dir: string): string[] | null {
   try {
@@ -110,7 +118,7 @@ export function whatsNewCoverageProblems(dirs: WhatsNewCoverageDirs): string[] {
   const withDraft = new Set<string>();
   for (const name of names) {
     const story = storyNumberOfDir(name);
-    if (story === null || !statSync(path.join(featuresDir, name)).isDirectory()) continue;
+    if (story === null || !isDir(path.join(featuresDir, name))) continue;
     dirsOf.set(story, [...(dirsOf.get(story) ?? []), name]);
     if (isFile(path.join(featuresDir, name, WHATS_NEW_DRAFT_FILE))) withDraft.add(story);
   }

@@ -143,7 +143,7 @@ Kiểm G4 của epic ("mọi story ✅ kể từ khi epic chạy có Mục nháp
 ## Ghi nhận khi triển khai (128)
 - Bộ đọc ở file riêng `infrastructure/whats-new-coverage.ts` (`whatsNewRoadmapFiles`, `readDoneStories`, `whatsNewCoverageProblems`); `whats-new-files.ts` không đổi. `roadmapFiles` tuỳ chọn, mặc định `whatsNewRoadmapFiles(repoDir)`.
 - `docs/features` không đọc được → một dòng `docs/features: không đọc được thư mục`, không xét từng story (tránh báo sai "không có thư mục" cho mọi story).
-- `/whats-new` bước 5 chạy `git fetch origin +main:refs/remotes/origin/main` trước `git diff` (D-8); đã chạy thử trên bản checkout không nông: cả hai lệnh thoát 0. Chưa thử trên clone nông `--single-branch`.
+- `/whats-new` bước 5 chạy `git fetch origin +main:refs/remotes/origin/main` trước `git diff` (D-8); đã chạy thử trên bản checkout không nông: cả hai lệnh thoát 0. Reviewer đã thử thêm trên clone nông `--depth 1 --single-branch` (file://): fetch và diff thoát 0, repo vẫn nông.
 
 ## Hệ quả
 - Agent soạn (123) và gom (124) viết JSON theo mục 2; owner đọc trong diff PR.

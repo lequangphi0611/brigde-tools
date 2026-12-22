@@ -1,6 +1,6 @@
 # Bounded Context: Có gì mới (122, 124, 125, 126, 128)
 
-Vị trí: `apps/app/src/contexts/whats-new/` (context **nền tảng**, ADR-0028), có `domain/`, `application/` (125), `infrastructure/`. Quyết định: ADR-0059 (Accepted, các mục 122, 125, 126, 128). Spec: `docs/features/122-whats-new-format/spec.md`, `docs/features/125-whats-new-unseen/spec.md`. Epic: `docs/product/epics/release-notes.md`.
+Vị trí: `apps/app/src/contexts/whats-new/` (context **nền tảng**, ADR-0028), có `domain/`, `application/` (125), `infrastructure/`. Quyết định: ADR-0059 (Accepted, các mục 122, 125, 126, 128). Spec: `docs/features/122-whats-new-format/spec.md`, `docs/features/125-whats-new-unseen/spec.md`, `docs/features/128-whats-new-g4-check/spec.md`. Epic: `docs/product/epics/release-notes.md`.
 
 Mục đích: giữ định dạng và luật của ghi chú "Có gì mới" sau deploy, theo góc người dùng (làm được gì, ở đâu), không từ kỹ thuật. Nội dung là file trong repo, đi theo zip; không nằm trong DB (migration chỉ tiến, rollback khôi phục DB).
 

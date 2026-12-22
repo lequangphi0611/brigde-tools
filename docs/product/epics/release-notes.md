@@ -196,7 +196,7 @@ Chuỗi gợi ý cho `/campaign`: 122 → 123 → 125 → 124 → 126 → **dừ
 | 125 | **Server: đợt chưa xem của tôi + dấu đã xem.** Đọc và kiểm file đợt lúc khởi động (schema 122; đường dẫn đọc từ thư mục release, mục 6 "Cần kiểm chứng"); lọc theo quyền tool (ADR-0031) + đối tượng + **mốc tài khoản** (`created_at`, mẫu ADR-0048) + cờ phát hành; bảng dấu đã xem theo tài khoản (migration mới, ADR-0008); route `{ tool: "app", access: "self" }` lấy đợt chưa xem và đánh dấu đã xem; không route/log nào lộ "ai đã xem". Harness: nhánh fake trỏ thư mục đợt giả, `/__test__` nạp đợt cho e2e. Nếu analyst thấy quá một ngày: tách "đọc + lọc + lấy" và "dấu đã xem" | `whats-new` mới + Identity & Access (chỉ đọc qua ID / port) + `server` | – | M | 122 |
 | 126 | **Modal "Có gì mới".** Ở `app/` của web (shell, luật `app → tools → shared`); tự hiện một lần sau đăng nhập / tải trang khi có đợt chưa xem; gộp mọi đợt chưa xem, mới nhất trên, cuộn được; đóng = đã xem (mọi trình duyệt của tài khoản thôi hiện); không có đợt thì không hiện gì; không hiện trên trang đăng nhập / link mời. Bàn phím, focus, Esc theo mẫu modal có sẵn của shell (designer) | shell web (`app/`) | có | M | 125 |
 | 127 | **Bước nháp trong `/bugfix` + bước gom trong `/campaign`.** `/bugfix`: lỗi người dùng thấy được → nháp loại sửa lỗi, không thấy → "không có note"; `/campaign`: khi kết thúc chiến dịch (trước PR) gọi gom 124, owner quyết cờ phát hành / bỏ qua | tooling (`.claude/skills/bugfix`, `.claude/skills/campaign`) | – | S | 123, 124 |
-| 128 | **Kiểm G4 trong `pnpm verify`:** mọi story ✅ có số ≥ 122 (mốc bắt đầu epic, analyst xác nhận) có Mục nháp hoặc "không có note"; thông báo lỗi chỉ ra số story thiếu | `scripts/` kiểm docs | – | S | 122, 127 |
+| 128 | **Kiểm G4 trong `pnpm verify`:** mọi story ✅ ngoài tập miễn đóng băng lúc bật kiểm (96 story ✅ trước epic; analyst 128 chốt thay cho "số ≥ 122") có Mục nháp hoặc "không có note"; thông báo lỗi chỉ ra số story thiếu | `scripts/` kiểm docs | – | S | 122, 127 |
 | 129 | **Báo bản mới cho tab mở từ trước deploy.** Tab đang chạy JS cũ phát hiện server đã là bản khác (gợi ý: so `version` của build-info, ADR-0026, đã có ở trang Tình trạng — analyst chọn cách và lúc kiểm, ví dụ khi tab được focus lại; không thêm chủ đề SSE riêng cho "Có gì mới", GATE 1); hiện gợi ý "Có bản mới — Tải lại", **không tự tải lại**; sau tải lại, modal 126 hiện nếu có đợt chưa xem. Áp cho mọi tool, cả khi không có đợt. Chưa thấy cơ chế này trong `apps/app/web/src` (grep của orchestrator, chưa khẳng định) — analyst kiểm lại trước | shell web (`app/`) + `server` | có | S–M | 126 |
 
 ### M1 — Đợt đầu tới người dùng (walking skeleton)
@@ -210,7 +210,7 @@ Chuỗi gợi ý cho `/campaign`: 122 → 123 → 125 → 124 → 126 → **dừ
 
 127 → 128.
 
-**Xong khi:** `/bugfix` sinh nháp (hoặc "không có note"), `/campaign` kết thúc bằng bước gom; `pnpm verify` đỏ nếu một story ✅ từ 122 trở đi thiếu nháp.
+**Xong khi:** `/bugfix` sinh nháp (hoặc "không có note"), `/campaign` kết thúc bằng bước gom; `pnpm verify` đỏ nếu một story ✅ ngoài tập miễn đóng băng (128) thiếu nháp.
 **Cổng dùng thật:** một chiến dịch hoặc một bugfix người dùng thấy được kết thúc ra một đợt có dòng "Sửa một số lỗi", không ai phải nhớ gọi agent bằng tay.
 
 ### M3 — Tab cũ sau deploy

@@ -1,6 +1,6 @@
 # 128 — Kiểm G4 trong `pnpm verify`: mọi story ✅ có Mục nháp hoặc "không có note"
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (tooling dùng chung mọi tool; kiểm nội dung repo của context **Có gì mới**, định dạng ADR-0059)
 - Context: **Có gì mới** (`contexts/whats-new`: thêm hàm thuần ở `domain/`, bộ đọc ở `infrastructure/`; không đổi `application/`, server, route, harness, migration) + `scripts/whats-new/` (test toàn repo) + tooling (`.claude/skills/feature/SKILL.md` mục nháp bù, một dòng `.claude/skills/whats-new/SKILL.md` bước 5) + nháp bù cho story 143
 - Cần UI: không
@@ -240,3 +240,7 @@ Không còn câu nào chặn. Các điểm analyst tự chốt (orchestrator duy
 | advisor | 2026-12-22 | advisor: bỏ qua — cỡ S theo khuôn kiểm docs có sẵn |
 | GATE 1 | 2026-12-22 | orchestrator tự duyệt theo quyền uỷ toàn bộ của campaign release-notes (`Trạng thái: approved`); không UI, không e2e nên bỏ bước 2, 3 |
 | 4 Implement | 2026-12-22 | implementer: bước 1–3, 5, 6 (domain `draft-coverage.ts`, bộ đọc `whats-new-coverage.ts`, `describe` G4 toàn repo, `/whats-new` bước 5, docs). Bước 3 đỏ đúng một dòng: `docs/product/roadmap.md: story 143 đã ✅ nhưng thiếu Mục nháp Có gì mới: chưa có docs/features/143-flaky-054b-089-ci/whats-new.json (…)`. D-8: `git fetch origin +main:refs/remotes/origin/main` thoát 0, `git diff --name-only --diff-filter=A origin/main -- apps/app/whats-new` thoát 0 (không in gì), bản checkout không nông (`git rev-parse --is-shallow-repository` = false). Nháp 143 (bước 4) và 128 (AC-15) để orchestrator làm |
+| 5 Verify | 2026-12-22 | tại máy: typecheck xanh, `pnpm test` xanh, e2e lock OK; e2e thật ở CI (máy cloud không có trình duyệt Playwright) |
+| 6 Review | 2026-12-22 | reviewer (subagent general-purpose đọc `.claude/agents/reviewer.md`): APPROVE, 0 must-fix. Đã sửa: should-fix dòng 128 + M2 của epic còn ghi "≥ 122"; nit `isDir` không ném, dòng Spec ở bounded context, câu "chưa thử clone nông" ở ADR (reviewer đã thử thành công). Để lại: nit test nhánh `docs/features` không đọc được, nit rào `~~~` (roadmap chỉ dùng ```). advisor review: bỏ qua — cỡ S |
+| 6b Có gì mới | 2026-12-22 | subagent general-purpose đọc `.claude/agents/whats-new-writer.md` (model opus, công cụ không cho chọn haiku trong phiên): 128 = noNote; nháp bù 143 = noNote (lỗi chỉ dev/CI gặp) |
+| 7 PR | 2026-12-22 | roadmap ✅ 128 (chữ theo D-7); push lên PR #40 (chung chiến dịch) |
