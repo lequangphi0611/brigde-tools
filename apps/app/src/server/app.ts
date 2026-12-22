@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { Deps } from "../composition-root.ts";
 import { testHarnessRoutes } from "../test-harness/routes.ts";
@@ -26,12 +26,19 @@ import { shouldCountRequest } from "./push/request-rate-meter.ts";
 export const CONTENT_SECURITY_POLICY =
   "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; img-src 'self' http: https: data:; style-src 'self' 'unsafe-inline'";
 
-export function createApp(deps: Deps) {
-  return createAppWithApiTable(deps).app;
+/** Tuỳ chọn của app. `webRoot`: thư mục web đã build, tương đối với thư mục làm việc (mặc định `./web/dist`; test dùng thư mục tạm). */
+export interface AppOptions {
+  readonly webRoot?: string;
+}
+
+const DEFAULT_WEB_ROOT = "./web/dist";
+
+export function createApp(deps: Deps, options: AppOptions = {}) {
+  return createAppWithApiTable(deps, options).app;
 }
 
 /** Như `createApp`, kèm bảng route `/api/*` đã khai báo (test kiểm mọi route có metadata quyền). */
-export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readonly ApiRouteEntry[] } {
+export function createAppWithApiTable(deps: Deps, options: AppOptions = {}): { app: Hono; apiTable: readonly ApiRouteEntry[] } {
   const app = new Hono();
 
   // Kiểm Host cho mọi request. HTTP/1.0 có thể không gửi Host, và test gọi `app.request` cũng không có; khi đó dùng host của URL (fallback địa chỉ bind, an toàn).
@@ -85,7 +92,15 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   app.all("/api/*", async (c) => sessionGate(c, { method: c.req.method, public: false }) ?? c.json({ error: "not_found" }, 404));
 
   if (deps.harness) app.route("/__test__", testHarnessRoutes(deps.harness));
-  app.use("/*", serveStatic({ root: "./web/dist" }));
-  app.get("*", serveStatic({ path: "./web/dist/index.html" }));
+  const webRoot = options.webRoot ?? DEFAULT_WEB_ROOT;
+  // 129 (D-8): response trả `index.html` (đường `/`, `/index.html`, đường dự phòng SPA) không được trình duyệt cache theo heuristic
+  // (không có Last-Modified/ETag), để tab tải lại sau deploy lấy JS mới. Asset có tên băm (`/assets/*`) giữ nguyên.
+  const htmlNoCache: MiddlewareHandler = async (c, next) => {
+    await next();
+    if (c.res.headers.get("content-type")?.startsWith("text/html")) c.header("Cache-Control", "no-cache");
+  };
+  app.use("/*", htmlNoCache);
+  app.use("/*", serveStatic({ root: webRoot }));
+  app.get("*", serveStatic({ path: `${webRoot}/index.html` }));
   return { app, apiTable: api.table };
 }

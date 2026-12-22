@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildDeps, type Deps } from "../composition-root.ts";
 import { createApp } from "./app.ts";
@@ -87,6 +90,34 @@ describe("AC-21 CSP", () => {
     const csp = res.headers.get("content-security-policy") ?? "";
     expect(csp).toContain("script-src 'self'");
     expect(csp).toContain("object-src 'none'");
+  });
+});
+
+describe("129 AC-12 index.html không cache theo heuristic", () => {
+  it("/, /index.html và đường dự phòng SPA trả index.html kèm Cache-Control: no-cache; asset băm thì không", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "bt-web-"));
+    try {
+      mkdirSync(path.join(dir, "assets"));
+      writeFileSync(path.join(dir, "index.html"), "<!doctype html><title>Bridge Tools</title>");
+      writeFileSync(path.join(dir, "assets", "index-abc123.js"), "console.log(1)");
+      const web = createApp(buildDeps("fake"), { webRoot: path.relative(process.cwd(), dir) });
+      for (const p of ["/", "/index.html", "/mot-duong-spa", "/issues/I_A"]) {
+        const res = await web.request(p);
+        expect(res.status, p).toBe(200);
+        expect(res.headers.get("content-type"), p).toContain("text/html");
+        expect(await res.text(), p).toContain("<title>Bridge Tools</title>");
+        expect(res.headers.get("cache-control"), p).toBe("no-cache");
+        expect(res.headers.get("content-security-policy"), p).toContain("script-src 'self'");
+      }
+      const asset = await web.request("/assets/index-abc123.js");
+      expect(asset.status).toBe(200);
+      expect(asset.headers.get("content-type")).toContain("javascript");
+      expect(asset.headers.get("cache-control")).not.toBe("no-cache");
+      const health = await web.request("/api/health");
+      expect(health.headers.get("cache-control")).not.toBe("no-cache");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
