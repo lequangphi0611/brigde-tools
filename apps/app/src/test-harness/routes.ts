@@ -10,6 +10,7 @@ import type { AiSecretsHarness } from "./ai-secrets.ts";
 import type { IdentityHarness } from "./identity.ts";
 import type { PushHarness } from "./push.ts";
 import { networkRoutes, type HarnessNetwork } from "./network.ts";
+import type { WhatsNewHarness } from "./whats-new.ts";
 
 /**
  * API điều khiển CHỈ dành cho e2e. Chỉ được mount khi APP_ADAPTERS=fake (xem main.ts).
@@ -34,6 +35,8 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   network: HarnessNetwork;
   /** Đồ giả của Worklog Assistant (088): `/__test__/worklog-assistant/*`; `/reset` về kịch bản mặc định. */
   worklogAssistant: WorklogAssistantHarnessDeps;
+  /** Thư mục đợt "Có gì mới" giả (125): `POST /__test__/whats-new/batches`; `/reset` về rỗng (0 đợt). */
+  whatsNew: WhatsNewHarness;
 }) {
   const r = new Hono();
   const translator = translatorHarness(deps);
@@ -58,6 +61,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
     deps.network.reset(); // 032: về loopback
     deps.aiSecrets.reset(); // 067: khoá chủ giả rỗng (bảng ai_* đã bị clearAllTables xoá)
     worklogAssistant.reset(); // 088: FakeJiraGateway về mặc định, calls = 0 (worklog.jiraBaseUrl đã bị clearAllTables xoá)
+    deps.whatsNew.reset(); // 125: thư mục đợt giả rỗng + nạp lại (0 đợt); bảng dấu đã xem đã bị clearAllTables xoá
     return c.json({ ok: true });
   });
   /** Đặt BuildInfo của app fake (020a): body `{ version, commit }` hoặc `null`/rỗng (về `dev`); sai dạng → 400; `/reset` về `dev`. */
@@ -89,6 +93,7 @@ export function testHarnessRoutes(deps: TranslatorHarnessDeps & {
   r.route("/push", deps.push.routes);
   r.route("/ai-secrets", deps.aiSecrets.routes);
   r.route("/worklog-assistant", worklogAssistant.routes);
+  r.route("/whats-new", deps.whatsNew.routes);
   r.route("/", networkRoutes(deps.network));
   r.route("/", translator.routes);
   return r;

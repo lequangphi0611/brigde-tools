@@ -25,6 +25,7 @@
     "diagnose": "node scripts/diagnose/index.mjs",
     "jira-cloud-check": "node scripts/jira-cloud-check/index.mjs",
     "tokens": "node scripts/tokens/tokens-css.mjs",
+    "whats-new-unreleased": "tsx scripts/whats-new/unreleased.ts",
     "verify": "pnpm typecheck && pnpm test && pnpm e2e:lock:check && pnpm e2e"
   },
   "devDependencies": {

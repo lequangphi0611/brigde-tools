@@ -250,7 +250,7 @@ import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastru
 import { GrantProjectToAdder } from "./contexts/identity-access/application/grant-project-to-adder.ts";
 import { RevokeRemovedProject } from "./contexts/identity-access/application/revoke-removed-project.ts";
 import { ReadProjectAudience } from "./contexts/identity-access/application/read-project-audience.ts";
-import { GRANTABLE_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
+import { GRANTABLE_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, WHATS_NEW_TOOLS, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
 import type { SessionRepository } from "./contexts/identity-access/application/session-repository.port.ts";
@@ -263,6 +263,14 @@ import { SqliteSessionRepository } from "./contexts/identity-access/infrastructu
 import { SqliteUserAccountRepository } from "./contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
 import type { Context } from "hono";
 import { ClientAddressOverride, identityHarness, type IdentityHarness } from "./test-harness/identity.ts";
+import { FakeWhatsNewBatchDir, whatsNewHarness, type WhatsNewHarness } from "./test-harness/whats-new.ts";
+import type { WhatsNewApiDeps } from "./server/whats-new/whats-new-api.ts";
+import { WhatsNewCatalog } from "./contexts/whats-new/application/whats-new-catalog.ts";
+import { whatsNewLoadLines } from "./contexts/whats-new/application/whats-new-line.ts";
+import { GetMyUnseenWhatsNew, MarkWhatsNewSeen } from "./contexts/whats-new/application/my-whats-new.ts";
+import type { AccountCreatedAtReader } from "./contexts/whats-new/application/account-created-at.port.ts";
+import { readWhatsNewBatchDir, WHATS_NEW_BATCH_DIR } from "./contexts/whats-new/infrastructure/whats-new-files.ts";
+import { SqliteWhatsNewSeenRepository } from "./contexts/whats-new/infrastructure/sqlite-whats-new-seen-repository.ts";
 
 export type Queries = TranslatorQueries;
 
@@ -332,6 +340,8 @@ export interface Deps extends TranslatorApiDeps {
   accountAiKey: AccountAiKeyApiDeps;
   /** Worklog Assistant (088): địa chỉ Jira và Kiểm tra máy chủ Jira (`/api/worklog-assistant/*`). */
   worklogAssistant: WorklogAssistantApiDeps;
+  /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
+  whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
   aiCredentials: AiCredentialSource;
   /**
@@ -400,6 +410,8 @@ export interface Deps extends TranslatorApiDeps {
     network: HarnessNetwork;
     /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`; (092) công tắc tự đếm + bản đếm ngày thiếu: `/__test__/worklog-assistant/reminder`. */
     worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate; editExamples: EditExampleSeedDeps };
+    /** Thư mục đợt "Có gì mới" giả (125, D-8): `POST /__test__/whats-new/batches` thay file rồi nạp lại catalog; `/reset` về rỗng. */
+    whatsNew: WhatsNewHarness;
   };
 }
 
@@ -1178,6 +1190,34 @@ export interface RealWiring {
   createInstructionReviewAiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
   /** (072) `fetch` của adapter `GET /v1/models` (chỉ test: kiểm thử kết nối 068 và mục AI của kiểm môi trường); mặc định `globalThis.fetch`. */
   aiGatewayFetch?: FetchLike;
+  /** (125) Thư mục Đợt phát hành (chỉ test); mặc định `WHATS_NEW_BATCH_DIR` (`<release>/apps/app/whats-new`). */
+  whatsNewBatchDir?: string;
+}
+
+/** Mốc Có gì mới đọc `created_at` qua kho tài khoản của Identity & Access (125, D-3): context Có gì mới không import Identity. */
+export function accountCreatedAtOf(accounts: Pick<UserAccountRepository, "findById">): AccountCreatedAtReader {
+  return { createdAtOf: (userId) => accounts.findById(userId)?.createdAt ?? null };
+}
+
+/** Có gì mới đã lắp (125): use case cho route, catalog (harness nạp lại) và báo cáo lần nạp lúc lắp ráp. */
+export interface WiredWhatsNew {
+  api: { readonly getUnseen: GetMyUnseenWhatsNew; readonly markSeen: MarkWhatsNewSeen };
+  catalog: WhatsNewCatalog;
+}
+
+/**
+ * Có gì mới (125, D-1, D-2): đọc thư mục đợt **một lần** lúc lắp ráp (cả hai nhánh) bằng bộ đọc 122, in dòng `[whats-new]` qua `log`
+ * (nhánh fake truyền log rỗng). Không đọc lại khi đang chạy; harness gọi lại `catalog.load()` để mô phỏng khởi động.
+ */
+function wireWhatsNew(w: { dir: string; storage: Database; unitOfWork: UnitOfWork; accounts: Pick<UserAccountRepository, "findById">; log: (line: string) => void }): WiredWhatsNew {
+  const catalog = new WhatsNewCatalog({ read: () => readWhatsNewBatchDir(w.dir, WHATS_NEW_TOOLS) });
+  for (const line of whatsNewLoadLines(catalog.load())) w.log(line);
+  const accounts = accountCreatedAtOf(w.accounts);
+  const seen = new SqliteWhatsNewSeenRepository(w.storage);
+  return {
+    api: { getUnseen: new GetMyUnseenWhatsNew(catalog, accounts, seen), markSeen: new MarkWhatsNewSeen(catalog, accounts, seen, w.unitOfWork) },
+    catalog,
+  };
 }
 
 /** Ánh xạ cấu hình app sang tham số thuần của `PollCycle` (005b). */
@@ -1450,6 +1490,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, events: bus, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
+    // 125 (D-8): thư mục đợt giả riêng (mặc định không có đợt nào), không bao giờ đọc `apps/app/whats-new` của repo.
+    const whatsNewDir = new FakeWhatsNewBatchDir();
+    const whatsNew = wireWhatsNew({ dir: whatsNewDir.dir, storage, unitOfWork, accounts: wiredIdentity.accounts, log: () => {} });
     wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
     const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log: () => {} });
     const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, identity: wiredIdentity, log: () => {} });
@@ -1478,6 +1521,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       aiSettings: aiSecrets.api,
       accountAiKey: aiSecrets.account,
       worklogAssistant: worklog.api,
+      whatsNew: { ...whatsNew.api, batchDir: whatsNewDir.dir },
       aiCredentials: aiSecrets.credentials,
       userAiCredentials: aiSecrets.userCredentials,
       secrets,
@@ -1511,7 +1555,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } } },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
@@ -1603,6 +1647,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     trackedProjects: trackingRepository, inviteBaseUrl: addresses.share, networkMode,
   });
   aiSecrets.readState.run();
+  // 125 (D-1, D-2): đợt đi theo zip release; đọc một lần lúc lắp ráp, dòng `[whats-new]` vào log của app.
+  const whatsNewBatchDir = real.whatsNewBatchDir ?? WHATS_NEW_BATCH_DIR;
+  const whatsNew = wireWhatsNew({ dir: whatsNewBatchDir, storage, unitOfWork, accounts: wiredIdentity.accounts, log });
   const scheduler = new PollScheduler({
     // Đánh thức worker một lần sau mỗi vòng (mọi transaction đã commit, kể cả FAIL/PARTIAL); handler của bus chỉ ghi DB (ADR-0011).
     runRound: async () => {
@@ -1651,6 +1698,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
         provider: (real.createInstructionReviewAiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o)))(INSTRUCTION_REVIEW_PROVIDER_OPTIONS),
       }),
     }).api,
+    whatsNew: { ...whatsNew.api, batchDir: whatsNewBatchDir },
     aiCredentials: aiSecrets.credentials,
     userAiCredentials: aiSecrets.userCredentials,
     secrets,

@@ -4,6 +4,7 @@ import type { ApiGuard } from "../api-route.ts";
 import { createApiRouter } from "../api-route.ts";
 import { setCurrentUser } from "../identity/current-user.ts";
 import { createRouteSignals } from "./route-signals.ts";
+import { WHATS_NEW_SEEN_PATH } from "../whats-new/whats-new-api.ts";
 import { createPushHub } from "../../composition-root.ts";
 import type { PushSubject, PushTimers } from "./push-hub.ts";
 import type { UserAccess } from "../../contexts/identity-access/domain/tool-access.ts";
@@ -90,6 +91,17 @@ describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
       { kind: "signal", topics: ["admin.members", "admin.invites", "admin.aiSettings"] },
       { kind: "revalidate" },
     ]);
+  });
+
+  it("125 AC-10 PUT /api/whats-new/seen 2xx không phát chủ đề nào và không revalidate (route im lặng); route self khác của app vẫn phát", async () => {
+    const { calls, api, send } = setup();
+    // Cùng hằng số mà `registerWhatsNewApi` đăng ký route thật: đổi đường ở đó thì danh sách im lặng đổi theo (review 125).
+    api.route("PUT", WHATS_NEW_SEEN_PATH, { tool: "app", access: "self" }, (c) => c.json({ ok: true }));
+    api.route("PUT", "/api/account/password", { tool: "app", access: "self" }, (c) => c.json({ ok: true }));
+    await send("PUT", WHATS_NEW_SEEN_PATH);
+    expect(calls).toEqual([]);
+    await send("PUT", "/api/account/password");
+    expect(calls).toEqual([{ kind: "signal", topics: ["admin.members", "admin.invites", "admin.aiSettings"] }, { kind: "revalidate" }]);
   });
 
   it("GET, response 4xx, 5xx, 415 và handler ném lỗi không phát gì", async () => {
