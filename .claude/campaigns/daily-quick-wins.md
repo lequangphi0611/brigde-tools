@@ -14,14 +14,14 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 135a (lệnh đo `scanMs` khi quét thêm label, tách từ 135) | /feature | chờ | |
+| 1 | 135a (lệnh đo `scanMs` khi quét thêm label, tách từ 135) | /feature | đang làm | |
 | 2 | 130 | /feature | chờ | |
 | 3 | 131 | /feature | chờ | |
 | 4 | 134 | /feature | chờ | |
 | 5 | 135 | /feature | chờ (cần user: số đo của 135a trên GHES) | |
 
 ## Hẹn kế
-Chưa bắt đầu mục nào (user 2026-12-23: "Tạo campaign chứ chưa code"). Không tự chạy; chờ user gõ `/campaign resume daily-quick-wins`, sau đó chạy liên tục.
+User cho chạy 2026-12-23 (cloud): mỗi story một phiên mới, e2e để CI chạy (máy cloud không tải được Chromium). Khoảng chờ 0.
 
 ## Cần user xác nhận cuối chiến dịch
 - (chưa có)
