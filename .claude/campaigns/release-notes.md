@@ -23,6 +23,7 @@ User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session
 
 ## Cần user xác nhận cuối chiến dịch
 - 2026-12-22: đổi số story 113–120 → 122–129 (+9) vì PR #39 đã merge với 113–121; dùng đúng dải roadmap đề xuất 2026-12-22 đã chừa.
+- 122: định dạng JSON, nháp cạnh spec, đợt ở `apps/app/whats-new/`; từ cấm bỏ "pull request" (chữ UI đang có), giữ "PR"; mẫu "(NNN)" bỏ qua mã 400–599 (xem ADR-0059).
 
 ## Việc user phải làm tay
 - Deploy lên máy thật, kiểm M1: 1 admin + 1 member, 2 trình duyệt cùng tài khoản, 1 tài khoản tạo qua link mời; một tính năng mới thật hiện trong modal.
