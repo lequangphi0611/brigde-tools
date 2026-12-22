@@ -63,6 +63,7 @@ User xác nhận → tạo file trạng thái, commit `chore(campaign): start <s
 1. Đánh dấu mục là "đang làm" trong file trạng thái (commit cùng commit đầu của mục, không cần commit riêng).
 2. Chạy skill của mục. Ở mỗi GATE của skill con:
    - trong quyền uỷ → tự quyết, ghi vào Workflow log của spec như skill con yêu cầu; quyết định nào user cần biết (relock e2e, lệch spec, rủi ro chấp nhận, tách/thêm story) → thêm **1 dòng** vào "Cần user xác nhận cuối chiến dịch";
+   - nhóm "Phải hỏi user" trong skill `/advise` (`.claude/skills/advise/SKILL.md`) → vẫn dừng hỏi, kể cả khi uỷ *toàn bộ*, trừ khi user đã ghi rõ mục đó trong "Quyền uỷ" (riêng relock e2e theo đúng "Quyền uỷ");
    - ngoài quyền uỷ → dừng, hỏi user, giữ nguyên trạng thái "đang làm".
 3. Story có UI: trước khi đóng, chụp màn thật (app fake) và gửi user.
 4. Đóng mục: trạng thái ✅ + commit đóng; cập nhật "Thứ tự" nếu phát hiện cần thêm/đổi mục (ghi 1 dòng lý do vào "Cần user xác nhận").
@@ -78,7 +79,7 @@ User xác nhận → tạo file trạng thái, commit `chore(campaign): start <s
 3. Mục kế cần user làm tay mà chưa xong → dừng, nhắc user, không hẹn tiếp.
 
 ## Bước 4 — Kết thúc
-1. Mọi mục ✅ (hoặc user dừng chiến dịch).
+1. Mọi mục ✅ (hoặc user dừng chiến dịch). Chiến dịch có mục đụng điều kiện của `/advise` → gọi `solution-advisor` chế độ `audit` trên toàn bộ diff của chiến dịch; `chặn` → xử lý trước khi đóng, còn lại đưa vào báo cáo ở bước 2.
 2. Báo user: các mục đã xong (commit), **toàn bộ** "Cần user xác nhận cuối chiến dịch", "Việc user phải làm tay" còn lại; hỏi gộp hay tách PR.
 3. Huỷ hẹn còn treo. **Xoá** file trạng thái, commit `chore(campaign): end <slug>`, push. Nội dung đã báo lại cho user ở bước 2 là bản lưu cuối.
 

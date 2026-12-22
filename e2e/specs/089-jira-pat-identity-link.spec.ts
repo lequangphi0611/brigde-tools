@@ -266,14 +266,27 @@ async function expectPageHasNoSecrets(page: Page, label: string, secrets: string
   for (const v of values) expectNoSecrets(v, `${label}: ô nhập`, secrets);
 }
 
-/** Ghi thân mọi response `/api/worklog-assistant/*` mà trang nhận (đọc ngay khi tới). */
-function captureApi(page: Page) {
+/**
+ * Ghi thân mọi response `/api/worklog-assistant/*` gửi cho trang. Đọc ở phía Node rồi mới giao cho trang: `response.text()` treo mãi
+ * khi trang tải lại giữa lúc nhận thân. Response nào không đọc được thì test đỏ, không bỏ qua.
+ */
+async function captureApi(page: Page) {
   const pending: Array<Promise<{ path: string; text: string }>> = [];
-  page.on("response", (res) => {
-    const path = new URL(res.url()).pathname;
-    if (path === API || path.startsWith(`${API}/`)) pending.push(res.text().then((text) => ({ path, text })));
-  });
-  return async () => (await Promise.allSettled(pending)).flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  await page.route(
+    (url) => url.pathname === API || url.pathname.startsWith(`${API}/`),
+    async (route) => {
+      const read = (async () => {
+        const response = await route.fetch();
+        return { response, seen: { path: new URL(route.request().url()).pathname, text: await response.text() } };
+      })();
+      const seen = read.then((r) => r.seen);
+      seen.catch(() => {}); // lỗi được báo khi đọc kết quả ở dưới
+      pending.push(seen);
+      // Trang có thể đã tải lại hoặc đóng: khi đó không còn ai nhận, bỏ qua.
+      await read.then(({ response }) => route.fulfill({ response })).catch(() => route.abort().catch(() => {}));
+    },
+  );
+  return () => Promise.all(pending);
 }
 
 async function openSettings(page: Page) {
@@ -881,9 +894,9 @@ test("AC-16 Quyền và không chỉ định được người khác", async ({ 
 
 test("AC-17 Token và định danh Jira không tới trình duyệt", async ({ page, browser, baseURL, harness }) => {
   await standard(harness, page);
-  const adminBodies = captureApi(page);
+  const adminBodies = await captureApi(page);
   const mai = await pageAs(browser, harness, baseURL!, MAI);
-  const maiBodies = captureApi(mai.page);
+  const maiBodies = await captureApi(mai.page);
 
   // Luồng AC-2: kết nối lần đầu.
   await openHome(mai.page);

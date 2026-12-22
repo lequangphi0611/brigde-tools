@@ -27,6 +27,8 @@ Mỗi bước cập nhật "Workflow log" trong spec để `resume`.
    - cần design UI mới hoặc đổi bố cục/copy;
    - cần port, migration, bounded context mới, hoặc cỡ từ M trở lên.
 
+5. Còn từ hai cách sửa khác nhau đáng kể, hoặc đụng điều kiện của skill `/advise` (`.claude/skills/advise/SKILL.md`) → gọi `solution-advisor` chế độ `solution` trước GATE A, quyết theo mục "Ai quyết". Lỗi thường không cần.
+
 ## Bước 1 — Spec ngắn
 - `NNN` đánh chung với story: số lớn nhất trong `docs/features/` và `roadmap.md` + 1. `slug` kebab-case tiếng Anh. Thêm dòng vào mốc đang làm của roadmap, mở đầu bằng `(Bugfix, user báo <ngày>)`.
 - Branch: đang ở `main` → `git checkout -b fix/NNN-slug`; môi trường chỉ định branch thì dùng branch đó.
@@ -46,7 +48,8 @@ Mỗi bước cập nhật "Workflow log" trong spec để `resume`.
 ## Bước 4 — Verify + review
 - Tự chạy `pnpm verify`; không tin báo cáo của agent. Đỏ → sửa, tối đa 3 vòng rồi báo user.
 - `reviewer` **bắt buộc** khi diff đụng: render nội dung không tin cậy / bảo mật (ADR-0014, CSP, kiểm Host), gọi Claude CLI (ADR-0003), migration/SQLite, hàng đợi dịch, toast, hoặc do `implementer` viết. Còn lại: orchestrator tự rà diff và ghi "bỏ review: <lý do>" vào Workflow log.
-- `must-fix` → sửa → quay lại verify (tối đa 2 vòng review). `should-fix`/`nit` → hỏi user.
+- Diff đụng điều kiện của `/advise` → gọi thêm `solution-advisor` chế độ `review`, song song `reviewer`.
+- `must-fix` (và góp ý `chặn` của advisor) → sửa → quay lại verify (tối đa 2 vòng review). `should-fix`/`nit` → hỏi user.
 
 ## Bước 5 — PR
 1. Spec `Trạng thái: done`; ✅ dòng trong roadmap.
