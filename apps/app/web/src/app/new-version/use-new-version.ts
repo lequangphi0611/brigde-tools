@@ -19,10 +19,17 @@ export function useNewVersion(): { readonly available: boolean; readonly reload:
   const client = useQueryClient();
 
   // TanStack Query 5 chỉ nghe `visibilitychange` trên `window`; nghe thêm `focus` của cửa sổ và `visibilitychange` trên tài liệu
-  // (mẫu `admin/members/use-members.ts`). Hai đường cùng lúc gộp vào lần đang chạy (`cancelRefetch: false`), không huỷ request.
+  // (mẫu `admin/members/use-members.ts`). Hai sự kiện cùng một lượt gộp thành một lần kiểm (microtask). Lần kiểm này huỷ lần đang chạy
+  // (mặc định `cancelRefetch: true`): câu trả lời chắc chắn là của server sau lúc người dùng quay lại, không phải của request gửi trước đó.
   useEffect(() => {
+    let scheduled = false;
     const check = (): void => {
-      if (document.visibilityState === "visible") void client.invalidateQueries({ queryKey: serverVersionQueryKey }, { cancelRefetch: false });
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        if (document.visibilityState === "visible") void client.invalidateQueries({ queryKey: serverVersionQueryKey });
+      });
     };
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
