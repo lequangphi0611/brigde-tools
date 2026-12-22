@@ -324,6 +324,8 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       ["DELETE", "/api/account/ai-key", "app", "self", ""],
       ["POST", "/api/account/ai-key/check", "app", "self", ""],
       ["GET", "/api/account/ai-key/in-use", "app", "read", ""],
+      ["GET", "/api/whats-new", "app", "read", ""],
+      ["PUT", "/api/whats-new/seen", "app", "self", ""],
       ["GET", "/api/invites/:token", "app", "read", "public"],
       ["POST", "/api/invites/:token/signup", "app", "write", "public"],
       ["GET", "/api/issues", "translator", "read", ""],
@@ -486,6 +488,15 @@ describe("mọi route /api/* của app có metadata quyền", () => {
       "DELETE /api/worklog-assistant/rule-sets/:id",
       "DELETE /api/worklog-assistant/rule-sets/:id/share",
       "DELETE /api/worklog-assistant/edit-examples/:id",
+    ]);
+  });
+
+  it("125 AC-8 route Có gì mới: GET /api/whats-new { app, read }, PUT /api/whats-new/seen { app, self, maxBodyBytes 8192 }; không adminOnly, không public", () => {
+    const { apiTable } = createAppWithApiTable(buildDeps("fake"));
+    const rows = apiTable.filter((r) => r.path.startsWith("/api/whats-new"));
+    expect(rows.map((r) => [r.method, r.path, r.tool, r.access, r.maxBodyBytes ?? null, r.adminOnly ?? false, r.public ?? false, r.bodyOptional ?? false])).toEqual([
+      ["GET", "/api/whats-new", "app", "read", null, false, false, false],
+      ["PUT", "/api/whats-new/seen", "app", "self", 8192, false, false, false],
     ]);
   });
 

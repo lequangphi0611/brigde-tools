@@ -264,6 +264,7 @@ import { SqliteUserAccountRepository } from "./contexts/identity-access/infrastr
 import type { Context } from "hono";
 import { ClientAddressOverride, identityHarness, type IdentityHarness } from "./test-harness/identity.ts";
 import { FakeWhatsNewBatchDir } from "./test-harness/whats-new.ts";
+import type { WhatsNewApiDeps } from "./server/whats-new/whats-new-api.ts";
 import { WhatsNewCatalog } from "./contexts/whats-new/application/whats-new-catalog.ts";
 import { whatsNewLoadLines } from "./contexts/whats-new/application/whats-new-line.ts";
 import { GetMyUnseenWhatsNew, MarkWhatsNewSeen } from "./contexts/whats-new/application/my-whats-new.ts";
@@ -340,7 +341,7 @@ export interface Deps extends TranslatorApiDeps {
   /** Worklog Assistant (088): địa chỉ Jira và Kiểm tra máy chủ Jira (`/api/worklog-assistant/*`). */
   worklogAssistant: WorklogAssistantApiDeps;
   /** Có gì mới (125): đợt chưa xem của người gọi và đánh dấu đã xem (`/api/whats-new*`); `batchDir` = thư mục đợt đã đọc lúc lắp ráp. */
-  whatsNew: WiredWhatsNew["api"] & { readonly batchDir: string };
+  whatsNew: WhatsNewApiDeps & { readonly batchDir: string };
   /** Port đọc credential (bản rõ, chỉ cho composition root dựng provider: 068/069/071/073). Không bao giờ ra HTTP. */
   aiCredentials: AiCredentialSource;
   /**

@@ -7,6 +7,7 @@ import { registerWorklogAssistantApi } from "../tools/worklog-assistant/http/wor
 import { createApiRouter, type ApiRouteEntry } from "./api-route.ts";
 import { registerAiSettingsApi } from "./ai/ai-settings-api.ts";
 import { registerAccountAiKeyApi } from "./ai/account-ai-key-api.ts";
+import { registerWhatsNewApi } from "./whats-new/whats-new-api.ts";
 import { registerMemberApi } from "./identity/member-api.ts";
 import { registerInviteApi } from "./identity/invite-api.ts";
 import { registerInviteSignupApi } from "./identity/invite-signup-api.ts";
@@ -70,6 +71,8 @@ export function createAppWithApiTable(deps: Deps): { app: Hono; apiTable: readon
   registerAiSettingsApi(api, deps.aiSettings);
   // 073: Key AI cá nhân của người dùng hiện tại (tool nền tảng `app`): chỉ dạng che.
   registerAccountAiKeyApi(api, deps.accountAiKey);
+  // 125: đợt "Có gì mới" chưa xem của người gọi + dấu đã xem (tool nền tảng `app`; PUT không phát tín hiệu đẩy).
+  registerWhatsNewApi(api, deps.whatsNew);
   // 059: route công khai xem trước link và tạo tài khoản qua link mời.
   registerInviteSignupApi(api, deps.inviteSignup);
   // 104: GitHub identity của người gọi cho dòng trạng thái chuông (tra lười, D-2).

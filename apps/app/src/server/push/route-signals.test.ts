@@ -92,6 +92,16 @@ describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
     ]);
   });
 
+  it("125 AC-10 PUT /api/whats-new/seen 2xx không phát chủ đề nào và không revalidate (route im lặng); route self khác của app vẫn phát", async () => {
+    const { calls, api, send } = setup();
+    api.route("PUT", "/api/whats-new/seen", { tool: "app", access: "self" }, (c) => c.json({ ok: true }));
+    api.route("PUT", "/api/account/password", { tool: "app", access: "self" }, (c) => c.json({ ok: true }));
+    await send("PUT", "/api/whats-new/seen");
+    expect(calls).toEqual([]);
+    await send("PUT", "/api/account/password");
+    expect(calls).toEqual([{ kind: "signal", topics: ["admin.members", "admin.invites", "admin.aiSettings"] }, { kind: "revalidate" }]);
+  });
+
   it("GET, response 4xx, 5xx, 415 và handler ném lỗi không phát gì", async () => {
     const { calls, api, app, send } = setup();
     api.route("GET", "/api/g", { tool: "translator", access: "read" }, (c) => c.json({ ok: true }));
