@@ -1,6 +1,6 @@
 # 144 — Lý do nút log bị khoá, câu "Ngoài bộ rule", tên tab (bugfix)
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: worklog-assistant (tên tab: platform)
 - Context: worklog (chỉ web)
 - Cần UI: không
@@ -58,3 +58,4 @@ Không. Spec 096 (UI-5 làm rõ 14) và spec 095 (bảng copy) ghi bổ sung.
 
 ## Workflow log
 - 2026-12-22: chẩn đoán xong, chờ GATE A.
+- 2026-12-22: GATE A user duyệt, gồm ngoại lệ sửa hằng `NO_RULES.body` của e2e 095 đã khoá (không chuyển `/feature`) và nhánh `fix/144-worklog-first-use-copy`.
