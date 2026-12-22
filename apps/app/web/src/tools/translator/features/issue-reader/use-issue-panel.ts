@@ -4,10 +4,16 @@ import { focusPanelOnIssueChange, rowLinkOf } from "./panel-focus.ts";
 import { panelEscapeAction } from "./panel-keys.ts";
 import { closeStrategy, type IssuePanelList } from "./issue-panel-nav.ts";
 
+/** Chờ quá lâu mà chưa thấy history báo đã lùi xong (vd. lịch sử ngắn hơn dự kiến) thì vẫn làm bước tiếp theo, để nút Đóng không kẹt. */
+const GO_SETTLE_FALLBACK_MS = 1000;
+
 /**
- * Đóng panel theo `closeStrategy` (112 D-4): mục lịch sử hiện tại do việc mở panel tạo ra và bộ lọc chưa đổi từ lúc mở thì lùi lịch sử
- * (Back/Esc/nút Đóng cùng một đường, danh sách nguyên trạng, không thêm mục); ngược lại (vào panel bằng cách khác, hoặc đã đổi lọc/tìm
- * trong lúc panel mở) bỏ `issue` khỏi search bằng `replace`, giữ bộ lọc hiện tại.
+ * Đóng panel theo `closeStrategy` (112 D-4; 054b D-3): Esc / nút Đóng luôn đóng hẳn về danh sách ở mọi độ sâu.
+ * - `back`: lùi `steps` mục lịch sử trong **một** lần (`history.back()` khi 1, `history.go(-n)` khi nhiều: một `popstate`, không đi qua
+ *   từng issue trung gian), danh sách nguyên trạng, không thêm mục. Mỗi mục giữ vị trí thật của nó trong `__tempLocation` (ADR-0025 QĐ 3)
+ *   nên đích là đúng mục danh sách trước khi mở panel.
+ * - `replace`: (bộ lọc/ô tìm đã đổi trong lúc panel mở, hoặc panel mở bằng URL không cờ) lùi `backFirst` mục về mục mở panel (nếu > 0),
+ *   chờ history báo xong, rồi bỏ `issue` bằng `replace` với search danh sách **lúc bấm đóng** (giữ bộ lọc hiện tại).
  */
 export function useCloseIssuePanel(list: IssuePanelList): () => void {
   const router = useRouter();
@@ -17,15 +23,31 @@ export function useCloseIssuePanel(list: IssuePanelList): () => void {
     closingRef.current = true;
     // Vị trí thật (route danh sách), không phải vị trí mặt nạ của `history.location`: history chỉ giữ state thật trong `__tempLocation`.
     const { state, search } = router.state.location;
-    if (closeStrategy(state as unknown as Record<string, unknown>, search) === "back") {
-      router.history.back();
+    const strategy = closeStrategy(state as unknown as Record<string, unknown>, search);
+    if (strategy.kind === "back") {
+      if (strategy.steps === 1) router.history.back();
+      else router.history.go(-strategy.steps);
       return;
     }
-    void router.navigate({
-      to: list,
-      search: ((prev: Record<string, unknown>) => ({ ...prev, issue: undefined })) as never,
-      replace: true,
-    });
+    const { issue: _drop, ...listSearch } = search as Record<string, unknown>;
+    const replaceWithList = (): void =>
+      void router.navigate({ to: list, search: listSearch as never, replace: true });
+    if (strategy.backFirst === 0) {
+      replaceWithList();
+      return;
+    }
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      unsubscribe();
+      clearTimeout(fallback);
+      replaceWithList();
+    };
+    // History (popstate) báo sau khi đã về mục mở panel; `replace` lúc đó thay đúng mục ấy.
+    const unsubscribe = router.history.subscribe(finish);
+    const fallback = setTimeout(finish, GO_SETTLE_FALLBACK_MS);
+    router.history.go(-strategy.backFirst);
   };
 }
 
