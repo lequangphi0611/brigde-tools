@@ -188,6 +188,21 @@ describe("skill /whats-new gom (124, AC-11)", () => {
   });
 });
 
+describe("skill /whats-new bước 5 lấy origin/main trước khi so (128, AC-13)", () => {
+  it('bước 5 chạy "git fetch origin +main:refs/remotes/origin/main" trước lệnh git diff, không dùng --depth', () => {
+    const step5 = read(BATCH_SKILL)
+      .split("\n")
+      .find((l) => l.startsWith("5. ")) ?? "";
+    const fetch = "git fetch origin +main:refs/remotes/origin/main";
+    const problems: string[] = [];
+    if (step5 === "") problems.push(`${BATCH_SKILL}: không có bước 5`);
+    else if (!step5.includes(fetch)) problems.push(`${BATCH_SKILL}: bước 5 thiếu "${fetch}"`);
+    else if (step5.indexOf(fetch) > step5.indexOf("git diff")) problems.push(`${BATCH_SKILL}: bước 5 phải chạy "${fetch}" trước "git diff"`);
+    if (step5.includes("--depth")) problems.push(`${BATCH_SKILL}: bước 5 có "--depth" (làm nông clone đầy đủ)`);
+    expect(problems).toEqual([]);
+  });
+});
+
 describe("package.json gốc có lệnh in đầu vào gom (124, AC-6)", () => {
   it('script "whats-new-unreleased" = "tsx scripts/whats-new/unreleased.ts"', () => {
     const pkg = JSON.parse(read("package.json") || "{}") as { scripts?: Record<string, string> };
