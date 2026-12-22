@@ -663,6 +663,60 @@ describe("luật DDD trong context và read model (L7-L10)", () => {
   });
 });
 
+describe("luật context Có gì mới (122, AC-10; L18)", () => {
+  const CTX = "contexts/whats-new";
+  const files = codeFiles.filter((f) => inDir(rel(f), CTX));
+  const specs = files.flatMap((f) =>
+    extractSpecifiers(readFileSync(f, "utf8")).map((s) => ({ from: rel(f), spec: s, to: s.startsWith(".") ? rel(path.resolve(path.dirname(f), s)) : s })),
+  );
+
+  it("L18 context nằm ở contexts/ gốc, có domain/ và infrastructure/, có trong PLATFORM_CONTEXTS (L12)", () => {
+    expect(existsSync(path.join(SRC, CTX, "domain"))).toBe(true);
+    expect(existsSync(path.join(SRC, CTX, "infrastructure"))).toBe(true);
+    expect(readFileSync(fileURLToPath(import.meta.url), "utf8")).toMatch(/const PLATFORM_CONTEXTS = \[[^\]]*"whats-new"/);
+  });
+
+  it("L18 domain/ chỉ import file trong domain/ của chính nó (không zod, node:*, gói ngoài); test chỉ thêm vitest", () => {
+    const domain = specs.filter((x) => inDir(x.from, `${CTX}/domain`));
+    expect(domain.length).toBeGreaterThan(0);
+    const allowed = (x: { from: string; spec: string; to: string }): boolean =>
+      (x.spec.startsWith(".") && inDir(x.to, `${CTX}/domain`)) || (isTest(x.from) && x.spec === "vitest");
+    expect(domain.filter((x) => !allowed(x)).map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+  });
+
+  it("L18 không pass rỗng: domain có kiểu, từ cấm, quy tắc chưa phát hành; luật mục dùng danh sách từ cấm", () => {
+    for (const f of ["whats-new.ts", "forbidden-terms.ts", "release-rules.ts"]) expect(existsSync(path.join(SRC, CTX, "domain", f))).toBe(true);
+    expect(specs.filter((x) => x.to === `${CTX}/domain/forbidden-terms.ts`).map((x) => x.from)).toContain(`${CTX}/domain/whats-new.ts`);
+  });
+
+  it("L18 whats-new (kể cả test) không import tools/, server/, test-harness/, context khác", () => {
+    expect(files.length).toBeGreaterThan(5);
+    const bad = specs.filter((x) => {
+      if (!x.spec.startsWith(".")) return false;
+      const t = contextOf(x.to);
+      return inDir(x.to, "tools") || inDir(x.to, "server") || /(^|\/)test-harness\//.test(x.to) || (t !== undefined && t.id !== CTX) || (inDir(x.to, "contexts") && !inDir(x.to, CTX));
+    });
+    expect(bad.map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+  });
+
+  it("L18 test toàn repo scripts/whats-new chỉ gọi hàm export của context (và WHATS_NEW_TOOLS của tool-catalog), không tự viết luật", () => {
+    const dir = path.join(REPO_ROOT, "scripts/whats-new");
+    const scriptFiles = readdirSync(dir).filter((n) => n.endsWith(".ts")).map((n) => path.join(dir, n));
+    const fromRepo = (abs: string): string => path.relative(REPO_ROOT, abs).split(path.sep).join("/");
+    const scriptSpecs = scriptFiles.flatMap((f) =>
+      extractSpecifiers(readFileSync(f, "utf8")).map((s) => ({ from: fromRepo(f), spec: s, to: s.startsWith(".") ? fromRepo(path.resolve(path.dirname(f), s)) : s })),
+    );
+    const allowed = (x: { spec: string; to: string }): boolean =>
+      x.spec.startsWith(".")
+        ? inDir(x.to, `apps/app/src/${CTX}`) || x.to === "apps/app/src/server/tool-catalog.ts"
+        : x.spec === "vitest" || x.spec.startsWith("node:");
+    expect(scriptSpecs.filter((x) => !allowed(x)).map((x) => `${x.from} → ${x.spec}`)).toEqual([]);
+    expect(scriptSpecs.map((x) => x.to)).toEqual(expect.arrayContaining([`apps/app/src/${CTX}/infrastructure/whats-new-files.ts`, "apps/app/src/server/tool-catalog.ts"]));
+    const own = scriptFiles.map((f) => readFileSync(f, "utf8")).join("\n");
+    expect(own).not.toMatch(/\bz\.|new RegExp\(|FORBIDDEN/);
+  });
+});
+
 describe("script package.json gốc (AC-7)", () => {
   const pkg = JSON.parse(readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> };
 
