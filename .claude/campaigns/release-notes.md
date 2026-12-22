@@ -16,7 +16,7 @@
 | 5 | 126 | /feature | ✅ | 402bc14 |
 | 6 | 127 | /feature | ✅ | 27f4602 |
 | 7 | 128 | /feature | ✅ | bf4f2bf4 |
-| 8 | 129 | /feature | chờ | |
+| 8 | 129 | /feature | đang làm | |
 
 ## Hẹn kế
 User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅, 123 ✅, 125 ✅, 124 ✅, 126 ✅, 127 ✅, 128 ✅ 2026-12-22 (session 128 gộp `main` lần nữa: thêm `/advise` + `solution-advisor`, CI chia e2e 3 phần). User 2026-12-22 14:07 UTC: "Đồng ý. Chạy hết rồi deploy luôn" → **không dừng ở M1**: chạy tiếp 127 → 128 → 129 (vẫn mỗi story một session, không chờ), deploy + kiểm M1 sau khi xong. Kế tiếp: 129. **Kết thúc chiến dịch (127):** session làm 129, sau bước 6b của 129, chạy `/campaign` Bước 4 mới: `/whats-new` bước 5 nay tự `git fetch origin +main:refs/remotes/origin/main` (128); `/campaign` Bước 4 mục 1 có thêm `solution-advisor` audit nếu chiến dịch đụng điều kiện `/advise` (từ `main`), gom `/whats-new gom phát hành release-notes` (quyền uỷ toàn bộ → orchestrator tự quyết cờ, ghi vào mục dưới), báo cáo, xoá file trạng thái, rồi chuyển PR #40 sang ready. User cho cài `pnpm install` trên máy cloud cho session này và các session sau của chiến dịch (2026-12-22: "Cho cài, cả session sau").

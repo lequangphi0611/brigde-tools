@@ -47,6 +47,7 @@ Không.
 - `MarkWhatsNewSeen` (`PUT /api/whats-new/seen`): ghi Dấu đã xem cho các đợt đang hiện với người đó (idempotent; id khác bỏ qua), trong một `UnitOfWork.run`.
 - Không use case nào ghi log hay phát event; không có tài khoản (hoặc `created_at` không đọc được) → không có đợt nào, đánh dấu không ghi gì.
 - Người dùng của hai route: Modal Có gì mới (126) ở web (feature `app/whats-new/` của shell) — gọi GET một lần mỗi lần shell có sidebar được gắn, PUT với đúng các id đợt đã hiện khi đóng (ADR-0059 "Quyết định (126)"). Context không đổi.
+- Ngoài context (129): Gợi ý bản mới ("Có bản mới — Tải lại") cho tab mở từ trước deploy **không thuộc context này** — feature `app/new-version/` của shell so `build.version` của `GET /api/health` (Thông tin bản dựng, ADR-0026) với Mốc phiên bản của tab; không đọc đợt, không route mới. Liên hệ duy nhất: tải lại xong thì Modal Có gì mới hỏi như mọi lần tải trang (ADR-0059 "Quyết định (129)").
 
 ## Lưu trữ (125)
 - Bảng `whats_new_seen (user_id, batch_id)` (migration `0040-whats-new-seen.sql`, khoá chính kép, `STRICT`, `WITHOUT ROWID`, `CHECK (user_id > 0)`, không FK, không cột thời gian; ghi idempotent bằng `ON CONFLICT DO NOTHING`); port `WhatsNewSeenRepository` chỉ theo một tài khoản. Nội dung đợt không bao giờ vào DB.

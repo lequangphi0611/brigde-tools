@@ -1,8 +1,8 @@
 # ADR-0059: Có gì mới: định dạng Mục nháp và Đợt phát hành, quy tắc chưa phát hành
 
-- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": Accepted (2026-12-22, story 125 implement; Proposed ở bước phân tích); mục "Quyết định (126)": Accepted (2026-12-22, story 126 implement; Proposed ở bước phân tích); mục "Quyết định (128)": Accepted (2026-12-22, story 128 implement; Proposed ở bước phân tích)
+- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": Accepted (2026-12-22, story 125 implement; Proposed ở bước phân tích); mục "Quyết định (126)": Accepted (2026-12-22, story 126 implement; Proposed ở bước phân tích); mục "Quyết định (128)": Accepted (2026-12-22, story 128 implement; Proposed ở bước phân tích); mục "Quyết định (129)": Proposed (2026-12-22, phân tích 129)
 - Ngày: 2026-12-22
-- Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 126 (modal ở web, `docs/features/126-whats-new-modal/spec.md`), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4, `docs/features/128-whats-new-g4-check/spec.md`, bổ sung mục 18); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản), ADR-0037 (tín hiệu đẩy, 125), ADR-0017 (route `/api/*`, 125)
+- Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 126 (modal ở web, `docs/features/126-whats-new-modal/spec.md`), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4, `docs/features/128-whats-new-g4-check/spec.md`, bổ sung mục 18); 129 (gợi ý bản mới cho tab mở từ trước deploy, `docs/features/129-new-version-reload/spec.md`, mục 19–21); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản), ADR-0037 (tín hiệu đẩy, 125), ADR-0017 (route `/api/*`, 125)
 
 ## Bối cảnh
 - Epic release-notes (approved 2026-12-16) chốt: nội dung "Có gì mới" là **file trong repo**, mỗi story một **Mục nháp**, mỗi lần gom một **Đợt phát hành**; owner duyệt câu chữ trong PR; kiểm "không từ kỹ thuật" bằng unit test trong `pnpm verify` (G5); "chưa phát hành" = nháp chưa thuộc đợt nào; server đọc đợt lúc khởi động (125).
@@ -145,6 +145,21 @@ Kiểm G4 của epic ("mọi story ✅ kể từ khi epic chạy có Mục nháp
 - `docs/features` không đọc được → một dòng `docs/features: không đọc được thư mục`, không xét từng story (tránh báo sai "không có thư mục" cho mọi story).
 - `/whats-new` bước 5 chạy `git fetch origin +main:refs/remotes/origin/main` trước `git diff` (D-8); đã chạy thử trên bản checkout không nông: cả hai lệnh thoát 0. Reviewer đã thử thêm trên clone nông `--depth 1 --single-branch` (file://): fetch và diff thoát 0, repo vẫn nông.
 
+## Quyết định (129)
+Gợi ý "Có bản mới — Tải lại" cho tab mở từ trước deploy (spec `docs/features/129-new-version-reload/spec.md`, D-1..D-7). Không phải nội dung Có gì mới: chỉ báo server đã là bản khác; ghi ở đây theo epic "ADR cần viết" 2 (không chạm mọi request, không thêm endpoint chung nên không cần ADR riêng). Không đổi route, harness, 126; server chỉ thêm `Cache-Control: no-cache` cho `index.html` (mục 21).
+
+### 19. Nguồn phiên bản và mốc của tab
+- Web đọc `build.version` của `GET /api/health` có sẵn (công khai từ 029 D-11, CLI `service` cũng đọc; đổi hình route này phải giữ `build.version`). Không header phiên bản trên `/api/*`, không chèn vào `index.html`, không nhúng lúc build.
+- **Mốc** = `build.version` của lần kiểm thành công đầu tiên trong một lần tải trang; không đặt lại khi điều hướng client, đăng nhập/đăng xuất. Gợi ý hiện ⇔ lần kiểm thành công gần nhất khác mốc (so chuỗi; `dev`, `unknown` như mọi chuỗi); trả đúng mốc (rollback) thì ẩn. Lần kiểm hỏng (mạng, status, thân sai hình) bỏ qua, không báo.
+
+### 20. Lúc kiểm, không chủ đề SSE
+- Query `["app","server-version"]` **bật**: kiểm khi shell gắn, khi tab hiện lại (TanStack) và cửa sổ nhận focus (listener thêm), và ở mọi `invalidateAll` có sẵn của luồng đẩy (luồng nối lại sau restart của deploy là lúc người đang nhìn app biết bản mới). Không thêm chủ đề, không thêm khoá vào bảng chủ đề, không poll theo chu kỳ (GATE 1 epic: không SSE cho Có gì mới).
+
+### 21. Gợi ý, không tự tải lại
+- Thanh thông báo không modal (`role="status"`) ở **mọi** trang, cả trang đăng nhập/link mời/thiết lập (route công khai, không lộ gì mới); nút "Tải lại" = `location.reload()`; không tự tải lại, không nút đóng. Sau tải lại, Modal Có gì mới (mục 15) tự hỏi như mọi lần tải trang.
+- Rủi ro chấp nhận: server đổi bản trong khoảng giữa lúc tải JS và lần kiểm đầu → mốc nhầm, tab đó không được báo (khoảng vài chục ms, deploy dừng server vài giây); Back/Forward có thể lấy trang cũ từ bộ nhớ trình duyệt rồi lấy bản mới làm mốc (hiếm, chỉ lỡ gợi ý tới lần tải lại kế tiếp).
+- `index.html` trả kèm `Cache-Control: no-cache` (cả `/` và đường dự phòng SPA; asset băm tên giữ nguyên) để trình duyệt không cache tài liệu chính theo heuristic (response không có `Last-Modified`/`ETag`). Theo `solution-advisor` (GATE 1 129).
+
 ## Hệ quả
 - Agent soạn (123) và gom (124) viết JSON theo mục 2; owner đọc trong diff PR.
 - Hai nhánh gom cùng một story vào hai đợt khác nhau → `main` đỏ ở kiểm chéo sau khi merge nhánh thứ hai: đúng là tín hiệu cần, sửa bằng PR.
@@ -166,3 +181,8 @@ Kiểm G4 của epic ("mọi story ✅ kể từ khi epic chạy có Mục nháp
 - (125) **So mốc theo ngày UTC / `date > mốc`:** lệch 7 giờ ở biên ngày với team ở VN / người tạo tài khoản cùng ngày gom lỡ đợt → chọn ngày giờ VN, `date ≥ mốc`.
 - (125) **Một route `PUT` "đánh dấu tất cả đợt đang chưa xem":** tab mở từ trước deploy sẽ đánh dấu đợt mới chưa thấy → gửi `batchIds`.
 - (125) **Nguồn đợt trong bộ nhớ cho nhánh fake:** phải viết lại phần kiểm `id` = tên file và bỏ file lạ của bộ đọc → dùng thư mục tạm + bộ đọc thật.
+- (129) **Chủ đề SSE "có bản mới":** server phát lúc khởi động thì tab chưa nối lại không nhận được, và GATE 1 epic loại SSE cho Có gì mới; luồng nối lại đã đủ làm lúc kiểm → loại.
+- (129) **Header phiên bản trên mọi `/api/*`:** biết sớm nhất nhưng chạm mọi request, mọi hook dữ liệu phải đọc header, cần ADR riêng → loại.
+- (129) **Server chèn phiên bản vào `index.html` (thẻ meta):** mốc chính xác hơn (không có khoảng hở lúc tải) nhưng phải đổi phục vụ tĩnh (đang `serveStatic` thẳng file) cho một rủi ro vài chục ms → loại. Đổi sang cách này nếu kiểm tay trên Windows thấy trình duyệt lấy `index.html` cũ khi điều hướng thường hoặc Back, hoặc người dùng kể bị lỡ gợi ý (`solution-advisor`, 129).
+- (129) **Vite nhúng phiên bản lúc build:** `build-info.json` có trước `pnpm build` khi deploy, nhưng e2e build web một lần còn phiên bản app fake đổi lúc chạy, và `pnpm dev` không có file → không kiểm được → loại.
+- (129) **Tự tải lại khi thấy bản mới / khi tab ẩn:** mất dữ liệu đang gõ dở, giật trang khi người dùng quay lại → chỉ gợi ý (epic câu 4).
