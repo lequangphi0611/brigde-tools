@@ -1,6 +1,6 @@
 # 143 — e2e 054b AC-10 và 089 AC-17 chập chờn trên CI; CI chạy nhanh hơn (bugfix test)
 
-- Trạng thái: draft
+- Trạng thái: approved
 - Tool: translator, worklog-assistant (chỉ test), hạ tầng CI
 - Context: không (không sửa code ứng dụng)
 - Cần UI: không
@@ -55,3 +55,4 @@ Không.
 | 0 Chẩn đoán | 2026-12-22 | Tái hiện 054b (6/10 đỏ khi CPU chậm) và cơ chế treo của 089; bản sửa nháp xanh 10/10 mỗi test |
 | Phần CI | 2026-12-22 | User yêu cầu làm. Chờ user duyệt sửa hai spec đã khoá và re-lock |
 | Thử đủ bộ | 2026-12-22 | Bản sao có hai bản sửa nháp, 3 phần song song, không chạy lại khi trượt: 718/719 xanh, trượt 006b AC-A2 (xem Ngoài phạm vi) |
+| 1–4 Duyệt, sửa, khoá lại | 2026-12-22 | User duyệt sửa hai spec, chạy `pnpm e2e:lock` và tạo PR. Typecheck, 7301 unit, lock OK (75 file), 29 e2e của 054b + 089 xanh. Bỏ `reviewer`: chỉ đổi test, cấu hình và CI |

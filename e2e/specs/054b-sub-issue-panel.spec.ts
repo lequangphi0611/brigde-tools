@@ -1,6 +1,6 @@
 // @story: 054b
 import { test, expect, type Harness, type SeedIssue } from "../support/harness";
-import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Locator, Page, Route } from "@playwright/test";
 
 /**
  * Panel cha ↔ con sub-issue (054b): dòng "Issue cha" ở đầu ruột `IssueReader` và khối "Sub-issue ({total})" (UI-1…UI-8), ở cả panel
@@ -557,7 +557,10 @@ test("AC-9 Danh sách cập nhật sau lần quét kế tiếp, không cần t�
 
 test("AC-10 Lỗi tải danh sách không làm hỏng trang", async ({ page, harness }) => {
   await given(harness);
-  await page.route("**/api/issues/*/sub-issues", (route) => route.abort());
+  // Chặn tới đúng lúc bấm "Thử lại": app tự tải lại theo tín hiệu đẩy, bỏ chặn sớm hơn thì dòng lỗi tự hết trước khi test kịp bấm.
+  let failing = true;
+  const held: Route[] = [];
+  await page.route("**/api/issues/*/sub-issues", (route) => (failing ? route.abort() : void held.push(route)));
   await open(page, "/");
   await expect(inboxRow(page, A)).toBeVisible(T10);
   await openPanelFromInbox(page, A);
@@ -570,8 +573,12 @@ test("AC-10 Lỗi tải danh sách không làm hỏng trang", async ({ page, har
   const retry = relError.getByRole("button", { name: "Thử lại" });
   await expect(retry).toBeVisible();
 
-  await page.unroute("**/api/issues/*/sub-issues");
+  await retry.click({ trial: true }); // chờ panel hiện hết (panelIn 180ms) khi mạng vẫn lỗi
+  failing = false;
   await retry.click();
+  await page.unroute("**/api/issues/*/sub-issues");
+  // Lần tải nền đã bị thử lại thay thế thì route của nó không còn, bỏ qua.
+  await Promise.all(held.map((route) => route.continue().catch(() => {})));
 
   const block = panel(page).getByTestId("issue-sub-issues");
   await expect(block).toBeVisible(T10);
