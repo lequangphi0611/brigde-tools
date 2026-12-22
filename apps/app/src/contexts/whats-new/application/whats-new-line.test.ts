@@ -49,4 +49,9 @@ describe("whatsNewLoadLines (125, D-2, AC-9)", () => {
     const [line] = whatsNewLoadLines({ published: 0, skipped: 0, invalid: [{ file: "a\nb c.json", fields: ["id"] }], unreadable: false });
     expect(line).toBe("[whats-new] BATCH_INVALID file=a?b?c.json fields=id");
   });
+
+  it("tên file có ký tự định dạng (đảo chiều hai chiều, zero-width) không lọt vào dòng log", () => {
+    const [line] = whatsNewLoadLines({ published: 0, skipped: 0, invalid: [{ file: "a\u202Eb\u200Bc.json", fields: ["id"] }], unreadable: false });
+    expect(line).toBe("[whats-new] BATCH_INVALID file=a?b?c.json fields=id");
+  });
 });

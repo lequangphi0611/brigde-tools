@@ -1,5 +1,6 @@
 import type { ApiAfterWrite } from "../api-route.ts";
 import { currentUserOf } from "../identity/current-user.ts";
+import { WHATS_NEW_SEEN_PATH } from "../whats-new/whats-new-api.ts";
 import type { PushHub } from "./push-hub.ts";
 
 /** Chủ đề quản trị phát sau route ghi của tool `app`/`admin` (D-3). */
@@ -18,7 +19,7 @@ const EXTRA_TOPICS: Readonly<Record<string, readonly string[]>> = {
  * Route ghi không phát tín hiệu nào (125, D-9), theo `<METHOD> <đường khai báo>`: đánh dấu "Có gì mới" đã xem chỉ là dữ liệu của chính
  * người gọi; phát chủ đề quản trị + kiểm lại kết nối sẽ cho tab admin biết "ai vừa xem" qua thời điểm tải lại.
  */
-const SILENT_ROUTES: ReadonlySet<string> = new Set(["PUT /api/whats-new/seen"]);
+const SILENT_ROUTES: ReadonlySet<string> = new Set([`PUT ${WHATS_NEW_SEEN_PATH}`]);
 
 /**
  * Nguồn tín hiệu "route ghi thành công" (052, D-3), gắn vào `createApiRouter` (`afterWrite`):

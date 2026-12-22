@@ -40,6 +40,9 @@ export function whatsNewReaderOf(user: { readonly userId: number }, access: User
  * `publish`, không dữ liệu của người khác); `PUT /api/whats-new/seen { batchIds }` đánh dấu đã xem, id không đang hiện bị bỏ qua (vẫn
  * `200`). Mọi response do handler trả có `Cache-Control: no-store`. Không log; `PUT` không phát tín hiệu đẩy (`route-signals.ts`).
  */
+/** Đường của route đánh dấu đã xem; `route-signals.ts` dựng danh sách route im lặng từ hằng số này (D-9), đổi đường thì cả hai cùng đổi. */
+export const WHATS_NEW_SEEN_PATH = "/api/whats-new/seen";
+
 export function registerWhatsNewApi(api: ApiRouter, deps: WhatsNewApiDeps): void {
   const noStore = (c: Context): void => c.header("Cache-Control", "no-store");
   const readerOf = (c: Context): WhatsNewReader | null => {
@@ -55,7 +58,7 @@ export function registerWhatsNewApi(api: ApiRouter, deps: WhatsNewApiDeps): void
     return c.json({ batches: deps.getUnseen.execute(reader) });
   });
 
-  api.route("PUT", "/api/whats-new/seen", { tool: "app", access: "self", maxBodyBytes: WHATS_NEW_SEEN_MAX_BODY_BYTES }, async (c: Context) => {
+  api.route("PUT", WHATS_NEW_SEEN_PATH, { tool: "app", access: "self", maxBodyBytes: WHATS_NEW_SEEN_MAX_BODY_BYTES }, async (c: Context) => {
     noStore(c);
     const reader = readerOf(c);
     if (!reader) return c.json({ error: "unauthenticated" }, 401);
