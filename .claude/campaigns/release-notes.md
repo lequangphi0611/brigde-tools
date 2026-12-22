@@ -11,7 +11,7 @@
 |---|---|---|---|---|
 | 1 | 122 | /feature | ✅ | e7695c89 |
 | 2 | 123 | /feature | ✅ | db805cde |
-| 3 | 125 | /feature | chờ | |
+| 3 | 125 | /feature | ✅ | 68e1efb |
 | 4 | 124 | /feature | chờ | |
 | 5 | 126 | /feature | chờ | |
 | 6 | 127 | /feature | chờ | |
@@ -19,7 +19,7 @@
 | 8 | 129 | /feature | chờ | |
 
 ## Hẹn kế
-User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅, 123 ✅ 2026-12-22. Kế tiếp: 125 (không chờ, user cho chạy liên tục).
+User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅, 123 ✅, 125 ✅ 2026-12-22. Kế tiếp: 124 (không chờ, user cho chạy liên tục). User cho cài `pnpm install` trên máy cloud cho session này và các session sau của chiến dịch (2026-12-22: "Cho cài, cả session sau").
 
 ## Cần user xác nhận cuối chiến dịch
 - 2026-12-22: đổi số story 113–120 → 122–129 (+9) vì PR #39 đã merge với 113–121; dùng đúng dải roadmap đề xuất 2026-12-22 đã chừa.
@@ -27,6 +27,8 @@ User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session
 
 - 123: agent soạn nháp tên `whats-new-writer`, đọc thêm dòng `Tool:`/`Cần UI:`/`Loại:`, mục User story và `apps/app/src/server/tool-catalog.ts` (lấy id tool) ngoài "AC + màn hình đổi" của epic; thêm một test nối dây `scripts/whats-new/draft-agent-wiring.test.ts`; `/bugfix` chưa có bước nháp (127), bugfix trước đó đi đường soạn bù.
 - 123 (rủi ro lịch): bước 6b chỉ vào `main` khi PR #40 merge; story người dùng làm trên nhánh khác trước đó phải soạn nháp bù bằng tay.
+
+- 125: hai route thay vì một (`GET /api/whats-new` read, `PUT /api/whats-new/seen` self) vì route `self` không được là GET; mốc = ngày giờ VN của `created_at`, đợt cùng ngày mốc vẫn hiện; đánh dấu id không thấy được thì bỏ qua và vẫn 200; đợt còn 0 mục sau lọc không hiện, hiện ra nếu sau này được cấp tool; route đánh dấu không phát tín hiệu đẩy (tránh lộ "ai vừa xem"); bảng dấu không có cột thời gian (xem ADR-0059 mục 125).
 
 ## Việc user phải làm tay
 - Deploy lên máy thật, kiểm M1: 1 admin + 1 member, 2 trình duyệt cùng tài khoản, 1 tài khoản tạo qua link mời; một tính năng mới thật hiện trong modal.
