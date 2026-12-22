@@ -25,13 +25,20 @@ export function useCloseIssuePanel(list: IssuePanelList): () => void {
     const { state, search } = router.state.location;
     const strategy = closeStrategy(state as unknown as Record<string, unknown>, search);
     if (strategy.kind === "back") {
+      // Lùi không thành (lịch sử ngắn hơn dự kiến) thì panel vẫn mở: mở khoá để Esc / Đóng dùng lại được.
+      setTimeout(() => {
+        closingRef.current = false;
+      }, GO_SETTLE_FALLBACK_MS);
       if (strategy.steps === 1) router.history.back();
       else router.history.go(-strategy.steps);
       return;
     }
     const { issue: _drop, ...listSearch } = search as Record<string, unknown>;
-    const replaceWithList = (): void =>
+    const replaceWithList = (): void => {
+      // Mở khoá sau khi thay: nếu `popstate` tới muộn hơn bản dự phòng và đưa panel trở lại, Esc / Đóng vẫn dùng được.
+      closingRef.current = false;
       void router.navigate({ to: list, search: listSearch as never, replace: true });
+    };
     if (strategy.backFirst === 0) {
       replaceWithList();
       return;
