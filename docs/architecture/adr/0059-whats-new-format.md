@@ -1,6 +1,6 @@
 # ADR-0059: Có gì mới: định dạng Mục nháp và Đợt phát hành, quy tắc chưa phát hành
 
-- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": Accepted (2026-12-22, story 125 implement; Proposed ở bước phân tích); mục "Quyết định (126)": Accepted (2026-12-22, story 126 implement; Proposed ở bước phân tích); mục "Quyết định (128)": Proposed (2026-12-22, bước phân tích story 128)
+- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": Accepted (2026-12-22, story 125 implement; Proposed ở bước phân tích); mục "Quyết định (126)": Accepted (2026-12-22, story 126 implement; Proposed ở bước phân tích); mục "Quyết định (128)": Accepted (2026-12-22, story 128 implement; Proposed ở bước phân tích)
 - Ngày: 2026-12-22
 - Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 126 (modal ở web, `docs/features/126-whats-new-modal/spec.md`), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4, `docs/features/128-whats-new-g4-check/spec.md`, bổ sung mục 18); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản), ADR-0037 (tín hiệu đẩy, 125), ADR-0017 (route `/api/*`, 125)
 
@@ -139,6 +139,11 @@ Kiểm G4 của epic ("mọi story ✅ kể từ khi epic chạy có Mục nháp
 - **Thông báo:** mỗi story thiếu một dòng `<file roadmap>: story <số> đã ✅ nhưng …` kèm đường dẫn nháp mong đợi, sắp theo số, đủ mọi story trong một lần chạy.
 - **Chỗ đặt:** luật thuần (`doneStoriesIn`, `storiesMissingDraft`, tập miễn) ở `domain/`; đọc roadmap + quét thư mục (`whatsNewRoadmapFiles`, `whatsNewCoverageProblems`) ở `infrastructure/`; `scripts/whats-new/whats-new-files.test.ts` chỉ gọi hàm, mong `[]`. Hàm riêng, không gộp vào `whatsNewRepoProblems`: gom (124, `pnpm -s whats-new-unreleased`) không bị chặn vì story thiếu nháp.
 - Bật kiểm kèm nháp bù "không có note" cho 143 (bugfix CI/test ✅ trước khi có kiểm).
+
+## Ghi nhận khi triển khai (128)
+- Bộ đọc ở file riêng `infrastructure/whats-new-coverage.ts` (`whatsNewRoadmapFiles`, `readDoneStories`, `whatsNewCoverageProblems`); `whats-new-files.ts` không đổi. `roadmapFiles` tuỳ chọn, mặc định `whatsNewRoadmapFiles(repoDir)`.
+- `docs/features` không đọc được → một dòng `docs/features: không đọc được thư mục`, không xét từng story (tránh báo sai "không có thư mục" cho mọi story).
+- `/whats-new` bước 5 chạy `git fetch origin +main:refs/remotes/origin/main` trước `git diff` (D-8); đã chạy thử trên bản checkout không nông: cả hai lệnh thoát 0. Chưa thử trên clone nông `--single-branch`.
 
 ## Hệ quả
 - Agent soạn (123) và gom (124) viết JSON theo mục 2; owner đọc trong diff PR.

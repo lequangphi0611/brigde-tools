@@ -1,6 +1,6 @@
-# Bounded Context: Có gì mới (122, 124, 125, 126)
+# Bounded Context: Có gì mới (122, 124, 125, 126, 128)
 
-Vị trí: `apps/app/src/contexts/whats-new/` (context **nền tảng**, ADR-0028), có `domain/`, `application/` (125), `infrastructure/`. Quyết định: ADR-0059 (Accepted, cả mục 122 và 125). Spec: `docs/features/122-whats-new-format/spec.md`, `docs/features/125-whats-new-unseen/spec.md`. Epic: `docs/product/epics/release-notes.md`.
+Vị trí: `apps/app/src/contexts/whats-new/` (context **nền tảng**, ADR-0028), có `domain/`, `application/` (125), `infrastructure/`. Quyết định: ADR-0059 (Accepted, các mục 122, 125, 126, 128). Spec: `docs/features/122-whats-new-format/spec.md`, `docs/features/125-whats-new-unseen/spec.md`. Epic: `docs/product/epics/release-notes.md`.
 
 Mục đích: giữ định dạng và luật của ghi chú "Có gì mới" sau deploy, theo góc người dùng (làm được gì, ở đâu), không từ kỹ thuật. Nội dung là file trong repo, đi theo zip; không nằm trong DB (migration chỉ tiến, rollback khôi phục DB).
 
@@ -19,13 +19,15 @@ Phụ thuộc: không import `tools/`, `server/`, `test-harness/`, context khác
 - `apps/app/src/contexts/whats-new/domain/whats-new.ts`: kiểu, giới hạn, luật `entryTextProblems`, `noNoteReasonProblems`, `batchIdProblems`, `batchDateProblems`, `batchProblems` (chéo trường), `isStoryNumber`, `storyNumberOfDir`.
 - `apps/app/src/contexts/whats-new/domain/forbidden-terms.ts`: từ cấm G5 (`WHATS_NEW_FORBIDDEN_TERMS`, `WHATS_NEW_FORBIDDEN_PATTERNS`, `forbiddenTermsIn`); agent soạn (123) và gom (124) đọc file này.
 - `apps/app/src/contexts/whats-new/domain/release-rules.ts`: `unreleasedStories`, `batchReferenceProblems` (vấn đề có `story`, `batchIds`, `message`); (124) Gom Đợt phát hành: `whatsNewGatherPlan(drafts, batches)` → `{ stories, features, fixLine }` (mục tính năng kèm `story`, giữ thứ tự nháp), Dòng sửa lỗi gộp `mergedFixEntry`, `WHATS_NEW_FIX_LINE_TEXT` = "Sửa một số lỗi.".
+- `apps/app/src/contexts/whats-new/domain/draft-coverage.ts` (128): Kiểm đủ nháp (G4) thuần — `WHATS_NEW_COVERAGE_START` (122), tập miễn đóng băng `WHATS_NEW_EXEMPT_STORIES` (96 số), `doneStoriesIn(markdown)` (số story ✅ ở ô đầu dòng bảng, bỏ khối code rào), `storiesMissingDraft(done, storiesWithDraftFile, exempt)`.
 - `apps/app/src/contexts/whats-new/infrastructure/whats-new-schema.ts`: zod strict, `parseWhatsNewDraft`, `parseWhatsNewBatch` → `{ ok, value } | { ok: false, problems }` (vấn đề `<đường dẫn trường>: <mô tả>`, JSON hỏng → `invalid_json`).
 - `apps/app/src/contexts/whats-new/infrastructure/whats-new-files.ts`: `WHATS_NEW_BATCH_DIR`, `readWhatsNewBatchDir`, `readWhatsNewDrafts`, `whatsNewRepoProblems` (kiểm toàn repo: dòng lỗi `<file tương đối gốc repo>: <đường dẫn trường>: <vấn đề>`) (không ném, không log); `WHATS_NEW_DRAFT_FILE` = `whats-new.json`; (124) `readWhatsNewGatherInput(dirs, nowIso)` → `{ date, stories, features, fixLine, existingBatchIds, problems }` (`problems` = đúng các dòng của `whatsNewRepoProblems`; chỉ tooling dùng, server không gọi).
+- `apps/app/src/contexts/whats-new/infrastructure/whats-new-coverage.ts` (128): `whatsNewRoadmapFiles(repoDir)` (roadmap chung + `docs/product/tools/<tool>/roadmap.md`), `readDoneStories` → `{ stories: [{ story, file }], problems }`, `whatsNewCoverageProblems({ repoDir, featuresDir, roadmapFiles? })` → dòng `<file roadmap>: story <số> đã ✅ nhưng …` (chỉ xét có file `whats-new.json`, không parse; không ném, không log). Không đổi `whatsNewRepoProblems`, `readWhatsNewGatherInput`; chỉ tooling/test dùng.
 - `apps/app/src/contexts/whats-new/domain/visibility.ts` (125): `whatsNewDateOf` (124: ngày lịch giờ VN của một thời điểm ISO, dùng chung cho mốc và `date` của đợt lúc gom), `whatsNewStartDate` (Mốc Có gì mới, giờ VN; chuỗi không đọc được → `null`), `WhatsNewReader`, `isEntryVisibleTo`, `visibleEntries`, `compareNewestFirst`/`sortNewestFirst`, `visibleBatchesFor` (đợt đang hiện, chưa xét dấu), `unseenBatchesFor`.
 - `apps/app/src/contexts/whats-new/application/` (125): port `WhatsNewBatchSource`, `WhatsNewSeenRepository`, `AccountCreatedAtReader`; `whats-new-catalog.ts` `WhatsNewCatalog` (`load()` → `WhatsNewLoadReport { published, skipped, invalid: [{ file, fields }], unreadable }`, `published()`), `whats-new-line.ts` `whatsNewLoadLines` (dòng `[whats-new]`), `my-whats-new.ts` `GetMyUnseenWhatsNew`, `MarkWhatsNewSeen`.
 - `apps/app/src/contexts/whats-new/infrastructure/sqlite-whats-new-seen-repository.ts` (125): `SqliteWhatsNewSeenRepository`, nơi duy nhất (ngoài migration, test) nhắc bảng `whats_new_seen`.
 - Ngoài context (125): route `apps/app/src/server/whats-new/whats-new-api.ts` (`whatsNewReaderOf`, `registerWhatsNewApi`), lắp ráp `wireWhatsNew` ở `apps/app/src/composition-root.ts`, harness `apps/app/src/test-harness/whats-new.ts`.
-- Kiểm toàn repo trong `pnpm verify`: `scripts/whats-new/whats-new-files.test.ts` (chỉ gọi `whatsNewRepoProblems`, mong `[]`).
+- Kiểm toàn repo trong `pnpm verify`: `scripts/whats-new/whats-new-files.test.ts` (chỉ gọi `whatsNewRepoProblems` và, từ 128, `whatsNewCoverageProblems`, đều mong `[]`).
 - Lệnh (124): `scripts/whats-new/unreleased.ts` (`pnpm -s whats-new-unreleased`, chỉ đọc, in JSON đầu vào gom, thoát 1 khi `problems` khác rỗng); nối dây agent gom + skill trong `scripts/whats-new/draft-agent-wiring.test.ts`.
 
 ## Invariant (kiểm trong `pnpm verify`)
@@ -33,6 +35,7 @@ Phụ thuộc: không import `tools/`, `server/`, `test-harness/`, context khác
 - `text` của mọi mục không chứa từ cấm (so theo từ, ranh giới chữ/dấu tổ hợp/số Unicode, không phân biệt hoa thường; mã HTTP 400–599 trong ngoặc không bị coi là số story); lý do `noNote` không bị kiểm.
 - Một story nằm trong tối đa một đợt; đợt chỉ gom nháp có ghi chú tồn tại; `id` đợt = tên file; không hai thư mục story cùng số cùng có nháp.
 - Chưa phát hành = nháp có ghi chú chưa thuộc đợt nào (đợt bỏ qua cũng tính). Gom không sửa/xoá nháp.
+- Kiểm đủ nháp (G4, 128): mọi story ✅ (roadmap chung + roadmap tool) ngoài `WHATS_NEW_EXEMPT_STORIES` có `whats-new.json` trong thư mục spec cùng số (có ghi chú hay không có note đều đạt). Tập miễn đóng băng, không thêm số. Không chặn lệnh gom.
 
 ## Event
 Không.
