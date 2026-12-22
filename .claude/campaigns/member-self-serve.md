@@ -20,11 +20,11 @@
 | 10 | 119 tự cấp (danh sách owner cho phép) + board hạn chế | /feature | ✅ | f3edb2b |
 | 11 | 120b sửa quy tắc đóng | /feature | ✅ | 5427564 |
 | 12 | 053 spike sub-issue | tay (user, Windows) | ✅ (user gửi kết quả 02:38Z 12-17) | (commit đóng 053) |
-| 13 | 054a quan hệ cha/con | /feature | ✅ | (commit đóng 054a) |
-| 14 | 054b panel cha ↔ con | /feature | đang làm (GATE 1, 2, e2e xong) | |
+| 13 | 054a quan hệ cha/con | /feature | ✅ | fa0081c |
+| 14 | 054b panel cha ↔ con | /feature | ✅ | 6bfda81 (CI xanh trên merge 4cef0e1) |
 
 ## Hẹn kế
-Đang chạy (resume 2026-12-16 13:30Z sau khi user bỏ 118s và 053), khoảng chờ 0. Lệnh 053 đã gửi user. Sau 120b: 054a → 054b khi có kết quả 053.
+Mọi story xong (2026-12-22). Còn bước kết thúc chiến dịch, chạy ở một session mới (user 2026-12-22: mỗi story một session): viết lại thân PR #39, bỏ nháp, xoá file này (`chore(campaign): end member-self-serve`), báo cáo cuối với danh sách bên dưới.
 
 ## Cần user trước khi chạy
 - (đã trả lời mục 13 của epic, 2026-12-16)
@@ -50,6 +50,8 @@
 - 120b GATE 2: nhận thiết kế designer (câu 2–9 theo mặc định). Câu 1: user "2 Cho sửa" (23:13Z) re-lock 118:60 (câu member mới ở bước Xác nhận); câu admin giữ chữ `config.json` (118:603) nên không re-lock.
 - 120b: tự re-lock e2e của chính 120b (`inspect()` gửi thân `{}`), vì router chặn `POST` không thân (ADR-0044, chống CSRF); không nới router.
 - 119 câu 1: user "1 Mở sẵn" (23:13Z): board config, board có sẵn và board admin thêm không hạn chế; board member thêm hạn chế. Hệ quả: nếu đã chạy bản có 118 ở máy thật và member đã thêm board trước khi cài 119, các board đó thành tự cấp được (admin bật lại công tắc Hạn chế ở /admin/projects). Re-lock 118: chèn 3 dòng trước :372 (admin bật hạn chế board 1), user cho sửa 23:13Z.
+- 054b đóng: nút Thử lại của khối quan hệ chưa có kiểu mờ khi đang thử lại; Đóng ở panel mở bằng URL gõ tay đã đi sâu thì thay tại chỗ (Back mở lại issue trước). Kiểm tay: bảng kiểm Windows spec 054b (Back/Esc, cú nháy khi đóng sau khi đổi lọc, 4 chỗ cần nhìn ảnh).
+- Nhánh đã gộp main (4cef0e1) vì roadmap xung đột với PR #41 (story 130–142); giữ cả hai mục.
 - 054a đóng: chỗ hở của luật cùng repo: con/cha chưa có trong app hoặc chỉ trên board đã bỏ thì member cùng repo vẫn thấy thẻ (số, title, link), kể cả khi issue đó thật ra nằm trên board họ không được xem (thường chỉ tạm thời, tới khi board kia quét xong). Muốn kín hẳn thì member chỉ thấy số đếm. Kiểm tay: bảng kiểm Windows spec 054a (`ms` của `[poll]` ≤ 2 lần, thứ tự con khớp GitHub web).
 - 054b GATE 1, 2: Esc đóng hẳn panel; không nút Quay lại riêng; thu gọn khi > 10 con; thẻ ngoài board luôn kèm repo; tiêu đề "Sub-issue (n)". Cần nhìn ảnh 4 chỗ trên máy công ty.
 - 054a GATE 1: chốt câu 1 = member thấy thẻ con/cha ngoài board (không thuộc board đang theo dõi nào) khi cùng repo với issue đang xem, khác repo chỉ đếm, admin luôn thấy (epic chưa chốt; muốn chặt hơn: member chỉ đếm, hoặc rộng hơn: thấy mọi thẻ); không báo khi quan hệ cha/con đổi; một story.
