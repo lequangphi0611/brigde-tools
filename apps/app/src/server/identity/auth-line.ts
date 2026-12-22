@@ -14,6 +14,8 @@ export const authLine = {
   /** Màn Thành viên (033): chỉ id, không username, không id project. */
   memberAccessSet: (userId: number, by: number, tools: readonly string[], projects: number): string =>
     `[auth] MEMBER_ACCESS_SET user=${userId} by=${by} tools=${tools.length > 0 ? tools.join(",") : "-"} projects=${projects}`,
+  /** Cấp thêm quyền (131): một dòng mỗi người được thêm; chỉ id người và số board mới, không id board. */
+  memberAccessAdded: (userId: number, by: number, tool: string, projects: number): string => `[auth] MEMBER_ACCESS_ADDED user=${userId} by=${by} tool=${tool} projects=${projects}`,
   accountLocked: (userId: number, by: number, revoked: number): string => `[auth] ACCOUNT_LOCKED user=${userId} by=${by} revoked=${revoked}`,
   accountUnlocked: (userId: number, by: number): string => `[auth] ACCOUNT_UNLOCKED user=${userId} by=${by}`,
   usernameChanged: (userId: number, by: number): string => `[auth] USERNAME_CHANGED user=${userId} by=${by}`,

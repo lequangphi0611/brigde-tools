@@ -1,6 +1,6 @@
 # 131 — Cấp quyền tool cho nhiều member một lần
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (khu Quản trị, màn Thành viên)
 - Context: **Identity & Access** (use case mới `GrantToolToMembers`, port `UserAccessRepository.addToolGrant`); HTTP `apps/app/src/server/identity/member-api.ts` (route `POST /api/admin/members/grants`, `tool: "admin"`); web `apps/app/web/src/app/admin/members/` (nút + hộp thoại "Cấp thêm quyền"). Không migration
 - Cần UI: có
@@ -125,3 +125,10 @@ Không có canvas Design Artifact (phiên cloud không có agent `designer`; GAT
 |---|---|---|
 | 1 Phân tích | 2026-12-23 | Orchestrator tự phân tích (agent `analyst` chưa đăng ký trong phiên cloud); uỷ toàn bộ → spec approved. 1b bỏ qua (D-6) |
 | 2 Design | 2026-12-23 | Không có Design Artifact / agent `designer` trong phiên cloud: UI theo mẫu hộp "Sửa quyền" 033/063, tự duyệt theo quyền uỷ |
+| 3 Khoá hành vi | 2026-12-23 | Orchestrator tự viết `e2e/specs/131-bulk-grant-tool.spec.ts` (agent `e2e-writer` chưa đăng ký); không chạy được đỏ tại chỗ (máy cloud không có Chromium); `pnpm e2e:lock` theo quyền uỷ (`node scripts/e2e-lock.mjs write`) |
+| 4 Implement | 2026-12-23 | Orchestrator tự làm theo kế hoạch 1–3 (agent `implementer` chưa đăng ký). Không đổi e2e đã khoá nào |
+| 5 Verify | 2026-12-23 | Không `pnpm install` trên cloud: typecheck, unit, e2e giao CI của PR #45 |
+| 5b Dùng thử | – | Bỏ qua: phiên cloud không có trình duyệt cho `user-tester` |
+| 6 Review | 2026-12-23 | Tự review diff (agent `reviewer` chưa đăng ký): route tool hệ thống `admin`; người thao tác đọc lại trong giao dịch; chỉ `INSERT … ON CONFLICT DO NOTHING`, không xoá hàng quyền, không đổi `granted_at` cũ; log không có username hay id board; nút trên trang không đổi số nút trong hàng (063 AC-4). Không còn must-fix |
+| 6b Có gì mới | 2026-12-23 | Có note (`app`, admin); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` (agent chưa đăng ký) |
+| 7 PR | 2026-12-23 | Chung PR #45 của chiến dịch; GATE 4 tự duyệt theo quyền uỷ toàn bộ |

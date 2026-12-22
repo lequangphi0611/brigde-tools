@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sessionQueryKey } from "../../../shared/api/viewer-role.ts";
-import { fetchMembers, membersQueryKey, postLock, postResetPassword, postUnlock, putAccess, putRole, putUsername, type MemberDto } from "./api.ts";
+import { fetchMembers, membersQueryKey, postBulkGrant, postLock, postResetPassword, postUnlock, putAccess, putRole, putUsername, type MemberDto } from "./api.ts";
 
 export function useMembers() {
   const client = useQueryClient();
@@ -51,3 +51,5 @@ export const useUnlock = () => useMemberMutation((id: number) => postUnlock(id))
 export const useResetPassword = () => useMemberMutation((id: number) => postResetPassword(id));
 export const useChangeUsername = (isSelf: boolean) => useMemberMutation(({ id, username }: { id: number; username: string }) => putUsername(id, username), isSelf);
 export const useChangeRole = () => useMemberMutation(({ id, role }: { id: number; role: "admin" | "member" }) => putRole(id, role));
+/** (131) Cấp thêm quyền cho nhiều người; xong (kể cả lỗi) tải lại danh sách. */
+export const useBulkGrant = () => useMemberMutation((body: unknown) => postBulkGrant(body));

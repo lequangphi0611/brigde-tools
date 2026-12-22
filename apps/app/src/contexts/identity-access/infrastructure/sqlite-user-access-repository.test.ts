@@ -57,3 +57,37 @@ describe("030 AC-4 SqliteUserAccessRepository", () => {
     expect(db.raw.prepare("SELECT count(*) n FROM user_project_grant").get()).toEqual({ n: 0 });
   });
 });
+
+describe("131 addToolGrant", () => {
+  let db: Database;
+  let repo: SqliteUserAccessRepository;
+  const T2 = "2026-12-11T01:00:00.000Z";
+  beforeEach(() => {
+    db = openAppStorage({ path: ":memory:" });
+    repo = new SqliteUserAccessRepository(db);
+    new SqliteUserAccountRepository(db).add({ username: "M", usernameKey: "m", role: "member", passwordHash: "h", createdAt: T });
+  });
+
+  it("thêm tool mới kèm board; giữ quyền khác", () => {
+    repo.replaceGrants(1, [{ tool: "alpha", projects: null }], T);
+    repo.addToolGrant(1, "translator", ["org:fake/2", "org:fake/1"], T2);
+    expect(repo.grantsOf(1)).toEqual([
+      { tool: "alpha", projects: [] },
+      { tool: "translator", projects: ["org:fake/1", "org:fake/2"] },
+    ]);
+  });
+
+  it("tool đã có: chỉ thêm board, không đổi granted_at cũ, idempotent", () => {
+    repo.replaceGrants(1, [{ tool: "translator", projects: ["org:fake/1"] }], T);
+    repo.addToolGrant(1, "translator", ["org:fake/1", "org:fake/2"], T2);
+    repo.addToolGrant(1, "translator", ["org:fake/2"], T2);
+    expect(repo.grantsOf(1)).toEqual([{ tool: "translator", projects: ["org:fake/1", "org:fake/2"] }]);
+    expect(db.raw.prepare("SELECT granted_at FROM user_tool_grant").all()).toEqual([{ granted_at: T }]);
+  });
+
+  it("tool không theo board (null)", () => {
+    repo.addToolGrant(1, "alpha", null, T2);
+    repo.addToolGrant(1, "alpha", null, T2);
+    expect(repo.grantsOf(1)).toEqual([{ tool: "alpha", projects: [] }]);
+  });
+});

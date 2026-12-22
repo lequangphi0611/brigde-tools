@@ -298,3 +298,58 @@ describe("062 AC-10 log ROLE_CHANGED", () => {
     for (const secret of ["Octo-Cat", "boss-two", PASSWORD, "scrypt$"]) expect(lines.join("\n")).not.toContain(secret);
   });
 });
+
+describe("131 API cấp thêm quyền", () => {
+  it("cộng thêm cho member, bỏ qua admin và tài khoản đang khoá; log mỗi người được thêm", async () => {
+    const m = await member("Octo-Cat");
+    const n = await member("other-user");
+    const k = await member("Khoa-K");
+    await grant("other-user");
+    await call("POST", `/api/admin/members/${k}/lock`, { body: {} });
+    const self = (await json(await call("GET", "/api/admin/members"))).members[0].id as number;
+    lines.length = 0;
+    const res = await call("POST", "/api/admin/members/grants", { body: { tool: "translator", projects: ["org:fake/1"], userIds: [m, n, k, self] } });
+    expect(res.status).toBe(200);
+    expect((await json(res)).results).toEqual([
+      { userId: m, outcome: "granted" },
+      { userId: n, outcome: "unchanged" },
+      { userId: k, outcome: "skipped_locked" },
+      { userId: self, outcome: "skipped_admin" },
+    ]);
+    expect(lines).toEqual([`[auth] MEMBER_ACCESS_ADDED user=${m} by=${self} tool=translator projects=1`]);
+    const list = (await json(await call("GET", "/api/admin/members"))).members as Array<{ id: number; access: { tools?: Array<{ tool: string }> } }>;
+    expect(list.find((x) => x.id === m)!.access.tools!.map((t) => t.tool)).toEqual(["translator"]);
+    expect(list.find((x) => x.id === k)!.access.tools).toEqual([]);
+  });
+
+  it("đầu vào sai → 400 với mã; không ghi", async () => {
+    const m = await member("Octo-Cat");
+    const cases: Array<[unknown, string]> = [
+      [{ tool: "translator", userIds: [m] }, "projects_required"],
+      [{ tool: "translator", projects: ["org:fake/9"], userIds: [m] }, "project_not_found"],
+      [{ tool: "worklog-assistant", projects: ["org:fake/1"], userIds: [m] }, "projects_not_allowed"],
+      [{ tool: "admin", userIds: [m] }, "tool_not_grantable"],
+      [{ tool: "worklog-assistant", userIds: [] }, "invalid_input"],
+      [{ tool: "worklog-assistant", userIds: [0] }, "invalid_input"],
+      [{ tool: "worklog-assistant", userIds: [1.5] }, "invalid_input"],
+      [{ tool: "worklog-assistant", userIds: Array.from({ length: 201 }, (_, i) => i + 1) }, "invalid_input"],
+      [{ tool: "worklog-assistant", userIds: [m], extra: 1 }, "invalid_input"],
+    ];
+    for (const [body, error] of cases) {
+      const res = await call("POST", "/api/admin/members/grants", { body });
+      expect([res.status, (await json(res)).error]).toEqual([400, error]);
+    }
+    const list = (await json(await call("GET", "/api/admin/members"))).members as Array<{ id: number; access: { tools?: unknown[] } }>;
+    expect(list.find((x) => x.id === m)!.access.tools).toEqual([]);
+  });
+
+  it("AC-4 member → 403 ở cổng; không phiên → 401", async () => {
+    const m = await member("Octo-Cat");
+    await grant("Octo-Cat");
+    const cookie = await sessionOf("Octo-Cat");
+    let res = await call("POST", "/api/admin/members/grants", { body: { tool: "worklog-assistant", userIds: [m] }, cookie });
+    expect(res.status).toBe(403);
+    res = await call("POST", "/api/admin/members/grants", { body: { tool: "worklog-assistant", userIds: [m] }, cookie: null });
+    expect(res.status).toBe(401);
+  });
+});

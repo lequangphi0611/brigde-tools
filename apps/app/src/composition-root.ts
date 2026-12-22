@@ -237,6 +237,7 @@ import { LockAccount, UnlockAccount } from "./contexts/identity-access/applicati
 import { ResetMemberPassword } from "./contexts/identity-access/application/reset-member-password.ts";
 import { ResetPassword } from "./contexts/identity-access/application/reset-password.ts";
 import { SetMemberAccess } from "./contexts/identity-access/application/set-member-access.ts";
+import { GrantToolToMembers } from "./contexts/identity-access/application/grant-tool-to-members.ts";
 import { CryptoTemporaryPasswords } from "./contexts/identity-access/infrastructure/crypto-temporary-passwords.ts";
 import type { MemberApiDeps } from "./server/identity/member-api.ts";
 import { CreateInvite, ListGrantableTools, ListInvites, StopInvite } from "./contexts/identity-access/application/invites.ts";
@@ -565,6 +566,7 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     }),
     changeUsername: new ChangeUsername({ accounts, unitOfWork: w.unitOfWork }),
     changeRole: new ChangeRole({ accounts, access: userAccess, unitOfWork: w.unitOfWork, clock: w.clock }),
+    grantToolToMembers: new GrantToolToMembers({ accounts, access: userAccess, projects: inviteDeps.projects, unitOfWork: w.unitOfWork, clock: w.clock, catalog: GRANTABLE_TOOLS }),
     log: w.log,
   };
   const grantProjectToAdder = new GrantProjectToAdder({ accounts, access: userAccess });
