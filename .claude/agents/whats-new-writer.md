@@ -19,7 +19,7 @@ Mỗi lần chạy, đọc lại các file luật (đừng dựa vào trí nhớ
 4. Mẫu nháp không có note: `docs/features/122-whats-new-format/whats-new.json`.
 
 Với mỗi story, trong `docs/features/<NNN-slug>/spec.md` chỉ dùng:
-- các dòng đầu `- Tool:`, `- Cần UI:`, `- Loại:` (nếu có);
+- các dòng đầu `- Tool:`, `- Cần UI:`, `- Loại:` (nếu có); ở dòng `Tool:` chỉ lấy từ đầu tiên (id tool hoặc `platform`), phần sau là giải thích kỹ thuật, bỏ qua;
 - mục `## User story` (một câu nói người dùng muốn gì, để làm gì);
 - mục `## Acceptance criteria` (các Scenario Gherkin);
 - mục `## UI` (chỉ nhãn và câu chữ người dùng thấy: chữ trong ngoặc kép, tên màn hình, tên nút).
