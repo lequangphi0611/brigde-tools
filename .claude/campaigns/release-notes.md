@@ -1,7 +1,7 @@
 # Campaign release-notes
 - Mục tiêu: làm xong epic release-notes (docs/product/epics/release-notes.md), story 122–129; kiểm M1 trên máy thật sau khi xong.
 - Quyền uỷ: toàn bộ — tự duyệt mọi GATE của /feature (spec, design, e2e, `pnpm e2e:lock`, review); quyết định đáng chú ý ghi vào "Cần user xác nhận".
-- Khoảng chờ giữa story: 60 phút
+- Khoảng chờ giữa story: không (user 2026-12-22 10:19 UTC: "Chạy liên tục luôn"; trước đó 60 phút)
 - Nhánh: claude/admiring-turing-7sgjy6 · PR: #40 (draft, tạo 2026-12-16 theo yêu cầu user); cuối chiến dịch cập nhật mô tả + chuyển ready
 - Điều kiện dừng: verify đỏ 3 vòng; cần đổi hành vi đã khoá ngoài epic; story cần tách/thêm ngoài epic; AC bất khả thi.
 - Story người dùng ngoài epic tới PR trước khi 123 merge → soạn nháp bù (GATE 3).
@@ -10,7 +10,7 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 122 | /feature | ✅ | e7695c89 |
-| 2 | 123 | /feature | chờ | |
+| 2 | 123 | /feature | ✅ | db805cde |
 | 3 | 125 | /feature | chờ | |
 | 4 | 124 | /feature | chờ | |
 | 5 | 126 | /feature | chờ | |
@@ -19,11 +19,14 @@
 | 8 | 129 | /feature | chờ | |
 
 ## Hẹn kế
-User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅ 2026-12-22. Kế tiếp: 123 (sau khoảng chờ 60 phút).
+User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅, 123 ✅ 2026-12-22. Kế tiếp: 125 (không chờ, user cho chạy liên tục).
 
 ## Cần user xác nhận cuối chiến dịch
 - 2026-12-22: đổi số story 113–120 → 122–129 (+9) vì PR #39 đã merge với 113–121; dùng đúng dải roadmap đề xuất 2026-12-22 đã chừa.
 - 122: định dạng JSON, nháp cạnh spec, đợt ở `apps/app/whats-new/`; từ cấm bỏ "pull request" (chữ UI đang có), giữ "PR"; mẫu "(NNN)" bỏ qua mã 400–599 (xem ADR-0059).
+
+- 123: agent soạn nháp tên `whats-new-writer`, đọc thêm dòng `Tool:`/`Cần UI:`/`Loại:`, mục User story và `apps/app/src/server/tool-catalog.ts` (lấy id tool) ngoài "AC + màn hình đổi" của epic; thêm một test nối dây `scripts/whats-new/draft-agent-wiring.test.ts`; `/bugfix` chưa có bước nháp (127), bugfix trước đó đi đường soạn bù.
+- 123 (rủi ro lịch): bước 6b chỉ vào `main` khi PR #40 merge; story người dùng làm trên nhánh khác trước đó phải soạn nháp bù bằng tay.
 
 ## Việc user phải làm tay
 - Deploy lên máy thật, kiểm M1: 1 admin + 1 member, 2 trình duyệt cùng tài khoản, 1 tài khoản tạo qua link mời; một tính năng mới thật hiện trong modal.
