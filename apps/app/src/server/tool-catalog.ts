@@ -39,3 +39,9 @@ export const MEMBER_TRANSLATE_AI_FEATURE: SharedKeyFeatureId = "member-translate
  * thuộc danh mục. 116 thêm đúng một mục (dịch do member yêu cầu) + nhãn web; tính năng mới bật mặc định (lưu cái bị tắt).
  */
 export const SHARED_KEY_FEATURES: readonly SharedKeyFeatureId[] = [WORKLOG_AI_FEATURE, MEMBER_TRANSLATE_AI_FEATURE];
+
+/**
+ * (122, ADR-0059) Giá trị `tool` hợp lệ của Mục Có gì mới: `app` (chung: khu Tài khoản, khu Quản trị, shell) + id tool cấp được.
+ * Không có `admin`: mục về khu Quản trị là `tool: "app"` + đối tượng `admin`. Nền tảng khai, context Có gì mới nhận như dữ liệu.
+ */
+export const WHATS_NEW_TOOLS: readonly string[] = [APP_TOOL, ...GRANTABLE_TOOLS.map((t) => t.id)];
