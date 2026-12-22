@@ -4,6 +4,7 @@ import { bannerTools } from "../identity/tool-access.ts";
 import { useSession } from "../identity/use-session.ts";
 import { hasSidebar } from "./shell-layout.ts";
 import { Sidebar } from "./Sidebar.tsx";
+import { WhatsNewHost } from "../whats-new/index.ts";
 import styles from "./AppShell.module.css";
 
 /**
@@ -22,7 +23,10 @@ function ToolBanners() {
   );
 }
 
-/** Layout gốc của "Bridge Tools": sidebar trái (dựng từ tool registry) + banner của tool (092, có thể không có) + vùng nội dung của route (`PageLayout`). */
+/**
+ * Layout gốc của "Bridge Tools": sidebar trái (dựng từ tool registry) + banner của tool (092, có thể không có) + vùng nội dung của route (`PageLayout`).
+ * Modal Có gì mới (126) gắn cùng nhánh có sidebar, ngoài lưới `.shell`: mỗi lần nhánh này gắn với phiên đã đăng nhập thì hỏi một lần.
+ */
 export function AppShell() {
   const { pathname } = useLocation();
   // /setup, /login, /change-password (060) và /invite/* (059) vẽ không có sidebar (029).
@@ -34,6 +38,7 @@ export function AppShell() {
         <ToolBanners />
         <Outlet />
       </div>
+      <WhatsNewHost />
     </div>
   );
 }
