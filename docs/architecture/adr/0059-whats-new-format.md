@@ -1,8 +1,8 @@
 # ADR-0059: Có gì mới: định dạng Mục nháp và Đợt phát hành, quy tắc chưa phát hành
 
-- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": Accepted (2026-12-22, story 125 implement; Proposed ở bước phân tích)
+- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": Accepted (2026-12-22, story 125 implement; Proposed ở bước phân tích); mục "Quyết định (126)": Proposed (2026-12-22, phân tích 126)
 - Ngày: 2026-12-22
-- Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản), ADR-0037 (tín hiệu đẩy, 125), ADR-0017 (route `/api/*`, 125)
+- Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 126 (modal ở web, `docs/features/126-whats-new-modal/spec.md`), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản), ADR-0037 (tín hiệu đẩy, 125), ADR-0017 (route `/api/*`, 125)
 
 ## Bối cảnh
 - Epic release-notes (approved 2026-12-16) chốt: nội dung "Có gì mới" là **file trong repo**, mỗi story một **Mục nháp**, mỗi lần gom một **Đợt phát hành**; owner duyệt câu chữ trong PR; kiểm "không từ kỹ thuật" bằng unit test trong `pnpm verify` (G5); "chưa phát hành" = nháp chưa thuộc đợt nào; server đọc đợt lúc khởi động (125).
@@ -107,6 +107,20 @@ Bổ sung theo mục "Để 125 bổ sung" cũ (spec `docs/features/125-whats-ne
 - `date` của đợt = ngày lịch giờ VN (UTC+7) lúc gom, cùng quy ước với Mốc Có gì mới của mục 8 (`whatsNewDateOf` dùng chung với `whatsNewStartDate`, không đổi hành vi mốc).
 - Mặc định gom hết nháp chưa phát hành; chỉ để lại story owner nêu tên. Đợt bỏ qua (`publish: false`) vẫn có `entries` như đợt phát hành, để owner thấy mình bỏ qua gì và đổi ý chỉ cần sửa cờ.
 - Gom lại trên cùng nhánh: đợt chưa vào `main` thì xoá file và gom lại (một PR một đợt); đợt đã vào `main` thì không sửa, phần mới thành đợt mới.
+
+## Quyết định (126)
+Modal "Có gì mới" ở web (spec `docs/features/126-whats-new-modal/spec.md`, D-1..D-7). Không đổi server, route, harness.
+
+### 15. Khi nào hiện
+- Feature `app/whats-new/` của web, gắn trong nhánh có sidebar của `AppShell`. Mỗi lần nhánh đó được gắn với phiên đã đăng nhập (tải trang, sau đăng nhập, sau đổi mật khẩu bắt buộc) gọi `GET /api/whats-new` đúng một lần; có đợt → mở modal, không có → không vẽ gì. Điều hướng client và tín hiệu đẩy không hỏi lại (query `["app","whats-new"]` tắt, ngoại lệ có tên ở `apps/app/web/CLAUDE.md`). Trang không có sidebar (`/login`, `/setup`, `/change-password`, `/invite/*`) không gọi, không hiện.
+- Modal hiện bản chụp; trạng thái một chiều `idle → open → closed` trong một lần gắn.
+
+### 16. Đóng = đã xem; lỗi
+- Nút đóng hoặc Escape: modal biến mất ngay, gửi `PUT /api/whats-new/seen` với đúng các id đợt đã hiện (nhóm ≤ 50 id); không "đánh dấu tất cả".
+- PUT lỗi: không báo, không thử lại; đợt hiện lại ở lần tải sau (thấy lại an toàn hơn lỡ, không có trang lịch sử). GET lỗi, sai hình, quá 10 giây: không hiện gì, không báo.
+
+### 17. Trình bày
+- Mỗi đợt một nhóm, tiêu đề ngày `dd/MM/yyyy` từ `date` (không đổi múi giờ), thứ tự theo server. Nhãn tool từ registry của web, `app` → "Chung", id lạ → chính id; mục `audience: "admin"` thêm nhãn "Chỉ admin". Câu là văn bản trơn. Escape không lan tới listener `document` của trang phía sau.
 
 ## Hệ quả
 - Agent soạn (123) và gom (124) viết JSON theo mục 2; owner đọc trong diff PR.

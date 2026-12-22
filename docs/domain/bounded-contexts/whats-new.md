@@ -1,4 +1,4 @@
-# Bounded Context: Có gì mới (122, 124, 125)
+# Bounded Context: Có gì mới (122, 124, 125, 126)
 
 Vị trí: `apps/app/src/contexts/whats-new/` (context **nền tảng**, ADR-0028), có `domain/`, `application/` (125), `infrastructure/`. Quyết định: ADR-0059 (Accepted, cả mục 122 và 125). Spec: `docs/features/122-whats-new-format/spec.md`, `docs/features/125-whats-new-unseen/spec.md`. Epic: `docs/product/epics/release-notes.md`.
 
@@ -43,6 +43,7 @@ Không.
 - `GetMyUnseenWhatsNew` (`GET /api/whats-new`): đợt chưa xem của người đọc, lọc theo tool được cấp + đối tượng + Mốc Có gì mới (ngày tạo tài khoản giờ VN, port `AccountCreatedAtReader`).
 - `MarkWhatsNewSeen` (`PUT /api/whats-new/seen`): ghi Dấu đã xem cho các đợt đang hiện với người đó (idempotent; id khác bỏ qua), trong một `UnitOfWork.run`.
 - Không use case nào ghi log hay phát event; không có tài khoản (hoặc `created_at` không đọc được) → không có đợt nào, đánh dấu không ghi gì.
+- Người dùng của hai route: Modal Có gì mới (126, draft) ở web (feature `app/whats-new/` của shell) — gọi GET một lần mỗi lần shell có sidebar được gắn, PUT với đúng các id đợt đã hiện khi đóng (ADR-0059 "Quyết định (126)"). Context không đổi.
 
 ## Lưu trữ (125)
 - Bảng `whats_new_seen (user_id, batch_id)` (migration `0040-whats-new-seen.sql`, khoá chính kép, `STRICT`, `WITHOUT ROWID`, `CHECK (user_id > 0)`, không FK, không cột thời gian; ghi idempotent bằng `ON CONFLICT DO NOTHING`); port `WhatsNewSeenRepository` chỉ theo một tài khoản. Nội dung đợt không bao giờ vào DB.
