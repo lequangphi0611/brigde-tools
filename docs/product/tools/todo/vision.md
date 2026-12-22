@@ -1,9 +1,9 @@
 # Vision — Todo (tool trong Bridge Tools)
 
-- Trạng thái: draft (discovery đã trả lời, phương án ở mục 12 chờ user chọn)
+- Trạng thái: draft (discovery đã trả lời, phương án đã chọn: hướng 3; lộ trình chờ duyệt)
 - Ngày: 2026-12-22
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028: `<tool>` = `todo` ở mọi nơi)
-- Chưa có: lộ trình, story
+- Lộ trình: [roadmap.md](roadmap.md) (draft)
 
 ## Nhật ký quyết định
 
@@ -18,8 +18,11 @@
 | 2026-12-22 | Việc đã có ticket: "100% task coding là ở issue github, tuy nhiên có các task ngoài coding" | user |
 | 2026-12-22 | "Neo" = bảng cố định trong trang của tool: "Đúng ở tool". Cửa sổ nổi trên desktop ra ngoài phạm vi | user |
 | 2026-12-22 | Phương pháp ưu tiên ở mục 5.4: "Đồng ý" (Top 3 hôm nay có thứ tự, giới hạn mềm; cờ Quan trọng và hạn tuỳ chọn; gợi ý hai nhóm) | user |
+| 2026-12-22 | GATE 2: chọn **hướng 3, sticky issue tự đầy** (mục 12). Nguyên văn: "Đồng ý sticky tự đầy, chia story đi" | user (qua orchestrator) |
 
-**Chưa chốt:** việc coding vào bảng bằng cách nào (mục 12); các khả năng AI ngoài nhập nhanh. Đề xuất dùng thử Microsoft To Do 5 ngày: **chưa có phản hồi**, không coi là đồng ý hay từ chối.
+**Giả định, user chưa trả lời** (ba câu ở mục 11, làm theo đề xuất): (1) issue coding được assign cho user và nằm trên board app theo dõi; (2) "xong" = issue đóng, **chưa làm** nút "Xong phần tôi"; (3) việc ngoài coding đủ nhiều để đáng làm.
+
+**Chưa chốt:** các khả năng AI ngoài nhập nhanh. Đề xuất dùng thử Microsoft To Do 5 ngày: **chưa có phản hồi**, không coi là đồng ý hay từ chối.
 
 ---
 
@@ -243,7 +246,7 @@ Kết hợp tối giản: danh sách ngắn có thứ tự (Ivy Lee, Top 3) + ha
 
 ## 11. Câu hỏi mở
 
-Bốn câu của lượt discovery đã trả lời (Nhật ký). Còn ba câu:
+Bốn câu của lượt discovery đã trả lời (Nhật ký). Ba câu dưới đây **chưa có câu trả lời**; lộ trình coi đề xuất là giả định A1–A3, riêng câu 2 thì chưa làm nút "Xong phần tôi":
 
 1. **Issue coding của bạn có được assign cho bạn, và nằm trên board app đang theo dõi không?** Đề xuất: giả sử có cả hai. *Hệ quả:* nếu thường không assign hoặc nằm ngoài board thì hướng 3 gần như trống, phải chuyển sang hướng 2 và chấp nhận thêm tay từng issue.
 2. **Với bạn, một việc coding "xong" là khi nào: issue đóng (hoặc sang cột đóng trên board), hay sớm hơn, như khi gửi PR?** Đề xuất: issue đóng thì tự xong, kèm nút "Xong phần tôi" cho trường hợp sớm hơn. *Hệ quả:* nếu luôn chỉ là issue đóng thì bỏ nút đó, bảng chỉ hiện trạng thái và đơn giản hơn nhiều.
@@ -278,7 +281,7 @@ Dữ liệu trên có trong code; **kết quả chạy trên máy công ty chưa
 
 **Hướng 2. Tự chọn từng issue.** Nút "Thêm vào Todo" ở issue, hoặc dán URL; bảng giữ liên kết, hiện tiêu đề và trạng thái sống.
 
-**Hướng 3. Sticky issue tự đầy.** Một sticky đặc biệt hiện mọi issue **đang mở, đang assign cho tôi**, trên mọi board tôi được xem. Không chép: danh sách đọc từ translator mỗi lần mở. Todo chỉ lưu phần của riêng user cho issue nào được chạm tới: cờ, hạn, chỗ trong Hôm nay, "Xong phần tôi".
+**Hướng 3. Sticky issue tự đầy.** Một sticky đặc biệt hiện mọi issue **đang mở, đang assign cho tôi**, trên mọi board tôi được xem. Không chép: danh sách đọc từ translator mỗi lần mở. Todo chỉ lưu phần của riêng user cho issue nào được chạm tới: cờ, hạn, chỗ trong Hôm nay.
 
 | | 1. Nhập tay | 2. Tự chọn | 3. Tự đầy |
 |---|---|---|---|
@@ -293,7 +296,7 @@ Dữ liệu trên có trong code; **kết quả chạy trên máy công ty chưa
 | Tình huống | Đề xuất |
 |---|---|
 | Issue đóng | Tự chuyển sang "đã xong"; đang ở Hôm nay thì hiện đã xong tới hết ngày. Mở lại thì quay lại bảng |
-| Làm xong phần mình, issue còn mở | "Xong phần tôi": chỉ ẩn trên bảng của mình, ghi rõ "issue vẫn mở" (Câu hỏi 2) |
+| Làm xong phần mình, issue còn mở | Bản đầu: chỉ bỏ khỏi Hôm nay được, dòng vẫn ở sticky. Nút "Xong phần tôi" để sau, kéo lên nếu giả định 2 sai |
 | Bị bỏ assign | Rời sticky. Nếu đang ở Hôm nay hoặc có cờ/hạn thì ở lại, ghi "không còn assign cho bạn", để user tự bỏ. Không biến mất lặng lẽ |
 | Issue rời board | Không coi là xong. Ghi "không còn trên board, trạng thái có thể cũ" |
 | Board bị gỡ | Issue bị xoá khỏi app (ADR-0056). Todo chỉ giữ ID nên phải **không** đặt khoá ngoại tới bảng issue, nếu không việc gỡ board sẽ lỗi. Việc ở Hôm nay hiện "issue không còn trong app". Thêm lại board thì khớp lại theo ID |
@@ -303,7 +306,7 @@ Dữ liệu trên có trong code; **kết quả chạy trên máy công ty chưa
 | Issue ngoài board theo dõi | Dán URL thành việc thường có link; user tự đặt tên và tự tick. Hoặc thêm board đó vào app |
 | Translator lỗi hoặc dữ liệu cũ | Bảng và việc gõ tay vẫn chạy; sticky issue ghi giờ quét gần nhất |
 
-### 12.5 Khuyến nghị: hướng 3, chỉ lấy "đang assign", cộng dán URL của hướng 1
+### 12.5 Đã chọn (GATE 2): hướng 3, chỉ lấy "đang assign", cộng dán URL của hướng 1
 
 - **Chỉ assign, không lấy Quan tâm.** Quan tâm tự bật từ mention và comment; đưa vào là biến việc cần đọc thành việc cần làm. Issue muốn làm mà không được assign thì dán URL.
 - **Một sticky cho mọi board**, mỗi dòng ghi tên board. User gọi đó là một chủ đề ("task coding").
