@@ -1,0 +1,53 @@
+/* Gợi ý bản mới (129): thẻ nổi góc dưới-trái của vùng nội dung, không đẩy bố cục trang.
+   z-index 43: trên panel issue (41) và sidebar (42); Dialog (top layer, modal 126) phủ lên thẻ. */
+.notice {
+  position: fixed;
+  z-index: 43;
+  bottom: var(--space-4);
+  left: var(--space-4);
+  max-width: calc(100% - 2 * var(--space-4));
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: var(--shadow-popover);
+}
+
+/* Trang có sidebar (≥ 900px): né sidebar, bắt đầu ở mép trái vùng nội dung. */
+.notice[data-layout="sidebar"] {
+  left: calc(var(--sidebar-width) + var(--space-4));
+  max-width: calc(100% - var(--sidebar-width) - 2 * var(--space-4));
+}
+
+/* Panel issue cạnh nhau (112, `side`): nằm gọn trong cột danh sách tối thiểu, không đè panel. */
+:global(html[data-issue-panel="side"]) .notice[data-layout="sidebar"] {
+  max-width: calc(var(--list-min) - 2 * var(--space-4));
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--ai);
+}
+
+.text {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink);
+}
+
+/* Cửa sổ hẹp (< 900px; sidebar thành thanh ngang trên cùng): cùng góc dưới-trái, sát mép hơn. */
+@media (max-width: 899px) {
+  .notice,
+  .notice[data-layout="sidebar"] {
+    left: var(--space-3);
+    bottom: var(--space-3);
+    max-width: calc(100% - 2 * var(--space-3));
+  }
+}
