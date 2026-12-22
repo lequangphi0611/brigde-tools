@@ -1,0 +1,30 @@
+# Bounded Context: Task Board (145, draft)
+
+Vị trí: `tools/todo/contexts/task-board` dưới `apps/app/src` (tạo ở 145). Tool: `todo`. Spec: `docs/features/145-todo-sticky-board/spec.md`. Vision và lộ trình: `docs/product/tools/todo/vision.md`, `docs/product/tools/todo/roadmap.md`.
+
+Mục đích: giữ bảng việc riêng của từng người, gồm sticky (chủ đề) và việc gõ tay, ghi nhanh gần bằng sổ giấy.
+
+## Model
+- `Sticky { id, name, color, createdAt }`: chủ đề. `color` là số 1–6, nghĩa hiển thị do token quyết.
+- `TodoTask { id, stickyId, title, createdAt, doneAt }`: việc, thuộc đúng một sticky.
+
+## Invariant
+- Mọi sticky và việc thuộc đúng một người (`userId` lấy từ phiên). Đọc hoặc ghi thứ của người khác trả như "không tồn tại"; admin cũng không có ngoại lệ.
+- Tên được chuẩn hoá NFC, bỏ khoảng trắng hai đầu, một dòng, không ký tự điều khiển, đếm theo ký tự Unicode: sticky 1–40, việc 1–200.
+- Tên sticky không trùng trong bảng của một người, không phân biệt hoa thường. Tên việc được trùng.
+- Tối đa 20 sticky mỗi người, 200 việc chưa xong mỗi sticky (việc đã xong không tính).
+- `doneAt` là lần đầu báo xong; lặp lại không đổi; bỏ tick về `null`. `createdAt` không đổi. Thời gian ISO UTC từ `Clock`.
+- `clientKey` duy nhất theo người: thêm lại cùng khoá trả về thứ đã tạo.
+- Thứ tự: sticky và việc chưa xong theo thứ tự tạo; việc đã xong đứng cuối, xong gần nhất trước.
+
+## Use case
+`GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`.
+
+## Port
+- `TaskBoardRepository` (đồng bộ, SQLite: bảng `todo_sticky`, `todo_task`, migration 0041). Không khoá ngoại sang bảng tài khoản.
+
+## Event và quan hệ
+Không phát, không nghe domain event. Không gọi hệ ngoài. Route ghi mức `self` phát chủ đề đẩy `todo.board` tới các tab của chính người đó.
+
+## Dữ liệu nhạy cảm
+Tên sticky và tên việc có thể chứa thông tin công ty: nằm dạng rõ trong `app.db` và bản sao lưu, không bao giờ vào log.
