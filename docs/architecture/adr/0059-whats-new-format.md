@@ -1,8 +1,8 @@
 # ADR-0059: Có gì mới: định dạng Mục nháp và Đợt phát hành, quy tắc chưa phát hành
 
-- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích)
+- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": **Proposed** (2026-12-22, phân tích 125)
 - Ngày: 2026-12-22
-- Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản)
+- Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản), ADR-0037 (tín hiệu đẩy, 125), ADR-0017 (route `/api/*`, 125)
 
 ## Bối cảnh
 - Epic release-notes (approved 2026-12-16) chốt: nội dung "Có gì mới" là **file trong repo**, mỗi story một **Mục nháp**, mỗi lần gom một **Đợt phát hành**; owner duyệt câu chữ trong PR; kiểm "không từ kỹ thuật" bằng unit test trong `pnpm verify` (G5); "chưa phát hành" = nháp chưa thuộc đợt nào; server đọc đợt lúc khởi động (125).
@@ -53,18 +53,49 @@
 - Bộ đọc: `file` trong vấn đề tương đối thư mục được đọc (phân cách `/`), file và đợt sắp theo tên; thư mục là file / không đọc được → một vấn đề `file: "."`, không ném. Kiểu nháp kèm số: `WhatsNewStoryDraft` (domain), `WhatsNewFileDraft` (thêm `file`).
 - Luật kiến trúc L18 (`apps/app/src/architecture.test.ts`): domain chỉ import domain của chính nó; context (kể cả test) không import `tools/`, `server/`, `test-harness/`, context khác; `scripts/whats-new/` chỉ import hàm của context + `WHATS_NEW_TOOLS`. `whats-new` được thêm vào `PLATFORM_CONTEXTS` (L12) ngay từ bước đầu tiên để L12 không đỏ giữa chừng.
 
-## Để 125 bổ sung (chưa quyết ở đây)
-- Server đọc và kiểm thư mục đợt lúc khởi động, nhánh fake/e2e trỏ thư mục đợt giả.
-- File đợt lỗi trên máy thật: **bỏ đợt đó + ghi log, app chạy tiếp** (đã chốt ở GATE 3 của epic; bộ đọc của 122 đã trả đợt hợp lệ và danh sách vấn đề riêng, không ném).
-- Lọc theo quyền tool (ADR-0031) + đối tượng + cờ phát hành; dấu đã xem theo tài khoản; mốc tài khoản (khuyến nghị của epic: so với `date` trên đợt; múi giờ so sánh do 125 chốt); thứ tự "mới nhất trên".
-- Hành vi khi rollback (epic A7: có thể thấy lại một đợt, chấp nhận).
-- Cấm hiển thị/xuất/log "ai đã xem".
+## Quyết định (125) — Proposed
+Bổ sung theo mục "Để 125 bổ sung" cũ (spec `docs/features/125-whats-new-unseen/spec.md`, D-1..D-11). Các điểm dưới thay mục đó.
+
+### 7. Đọc đợt lúc khởi động
+- `WhatsNewCatalog.load()` (application) đọc thư mục đợt **một lần** lúc lắp ráp qua port `WhatsNewBatchSource` (adapter = `readWhatsNewBatchDir` của 122), giữ trong bộ nhớ chỉ đợt `publish: true`, đã sắp "mới nhất trên". Không đọc lại khi đang chạy (đổi đợt = deploy = khởi động lại).
+- Đường dẫn: nhánh thật `WHATS_NEW_BATCH_DIR` (đã kiểm: launcher chạy `node --import tsx src/main.ts` trong cây release, `cwd = <release>\apps\app`, server không bundle → `import.meta.url` nằm trong release; zip GitHub có file đợt vì repo không có `export-ignore`). Nhánh fake: thư mục đợt giả riêng của process, **rỗng** lúc khởi động và sau `/reset`; e2e nạp qua `POST /__test__/whats-new/batches` (ghi file rồi gọi lại `load()`). App fake không bao giờ đọc đợt thật của repo (nếu đọc, modal 126 sẽ bật ở mọi e2e).
+- File đợt lỗi (chốt GATE 3 của epic): bỏ đúng file đó, đợt khác vẫn dùng, app chạy tiếp; thư mục không đọc được → 0 đợt. Log lúc khởi động: `[whats-new] BATCH_INVALID file=<tên> fields=<đường dẫn trường>` mỗi file lỗi, `[whats-new] DIR_UNREADABLE`, rồi luôn `[whats-new] LOADED published=<n> skipped=<n> invalid=<n>`; không giá trị, không câu chữ.
+
+### 8. Mốc tài khoản
+- Mốc = ngày lịch **giờ Việt Nam (UTC+7 cố định)** của `created_at` của tài khoản; đợt có `date < mốc` không hiện, `date = mốc` vẫn hiện. So với ngày ghi trên đợt (khuyến nghị epic mục 10): tất định, không trạng thái thêm, không dính rollback. Không so với "hôm nay".
+- `created_at` đọc qua port `AccountCreatedAtReader` do composition root cài bằng kho tài khoản của Identity (context không import Identity). Không dùng event `AccountCreated` + bảng mốc như ADR-0048: mọi tài khoản đã có `created_at` đúng nghĩa, tài khoản có sẵn tự nhiên thấy đợt đầu, không cần migration gieo dữ liệu.
+
+### 9. Lọc, thứ tự, chưa xem
+- Người đọc `{ userId, isAdmin, tools }` do server dựng từ người dùng + quyền đã gắn trên request: admin → mọi `WHATS_NEW_TOOLS`; member → `app` + tool được cấp (cấp tool không board vẫn tính là có tool).
+- Mục thấy được ⇔ `tool ∈ tools` và (`everyone` hoặc admin). Đợt chưa xem ⇔ phát hành, không trước mốc, còn ≥ 1 mục thấy được, chưa đánh dấu. Đợt còn 0 mục sau lọc: không trả, không đánh dấu được, hiện sau nếu được cấp thêm tool (như ADR-0048 "board được cấp sau").
+- Mới nhất trên: `date` giảm dần, cùng ngày `id` giảm dần; mục giữ thứ tự file. Đánh dấu theo đợt, không theo mục.
+
+### 10. Dấu đã xem
+- Bảng `whats_new_seen (user_id, batch_id)` khoá chính kép, `STRICT`, không FK (khác context), **không cột thời gian**, migration mới (số kế tiếp, ADR-0008). Port `WhatsNewSeenRepository` chỉ đọc/ghi theo một tài khoản (`seenBatchIds`, `markSeen` idempotent), không đọc theo đợt.
+- Dấu của đợt không còn trong catalog được giữ, vô hại; đợt quay lại thì dấu còn hiệu lực.
+
+### 11. Route
+- `GET /api/whats-new` (`app`, `read`, `no-store`) → `{ batches: [{ id, date, entries: [{ tool, audience, kind, text }] }] }`, chỉ của người gọi, không `stories`/`publish`.
+- `PUT /api/whats-new/seen` (`app`, `self`, trần thân 8 KiB, `no-store`), thân strict `{ batchIds: [1–50 id] }` → `200 { ok: true }`; chỉ ghi dấu cho đợt đang hiện với người gọi, id khác (không tồn tại, bỏ qua, trước mốc, không còn mục thấy được) bị bỏ qua, không lỗi; lặp lại idempotent. Gửi id (không "đánh dấu tất cả") để tab mở từ trước deploy không đánh dấu đợt mới chưa thấy. `self` không được là `GET` (ADR-0031) nên lấy và đánh dấu là hai route.
+
+### 12. Không lộ "ai đã xem"
+- Không route, màn, xuất hay log nào cho biết ai đã xem hoặc bao nhiêu người đã xem; không log khi lấy/đánh dấu; không lưu giờ xem.
+- `PUT /api/whats-new/seen` không phát tín hiệu đẩy nào (`route-signals.ts` có danh sách route im lặng), khác mọi route ghi `app` khác (vốn phát chủ đề quản trị + revalidate): tránh kênh phụ thời gian trên tab admin. Không có chủ đề SSE cho "Có gì mới" (GATE 1).
+- Chỉ adapter SQLite của context nhắc tới bảng (ngoài migration, test): luật kiến trúc.
+
+### 13. Rollback (epic A7)
+- Rollback sang bản chưa có 125 → deploy CLI khôi phục DB (ADR-0027) → mất dấu; deploy lại thì người đã xem có thể thấy lại một đợt: chấp nhận. Rollback giữa hai bản đều có 125 → DB giữ nguyên, đợt chỉ có ở bản mới biến mất rồi quay lại với dấu còn nguyên.
+
+### 14. Chỗ đặt code
+- `contexts/whats-new/application/` (catalog, dòng log, `GetMyUnseenWhatsNew`, `MarkWhatsNewSeen`, ba port), `domain/visibility.ts` (mốc, lọc, thứ tự), `infrastructure/sqlite-whats-new-seen-repository.ts`; route ở `server/whats-new/whats-new-api.ts`; harness `test-harness/whats-new.ts`. `application/` chỉ import domain, port của mình, `shared/ports`. L18 mở rộng.
 
 ## Hệ quả
 - Agent soạn (123) và gom (124) viết JSON theo mục 2; owner đọc trong diff PR.
 - Hai nhánh gom cùng một story vào hai đợt khác nhau → `main` đỏ ở kiểm chéo sau khi merge nhánh thứ hai: đúng là tín hiệu cần, sửa bằng PR.
 - Đổi định dạng khi còn ít file là rẻ; sau khi có nhiều đợt, đổi định dạng phải sửa mọi file đợt trong cùng PR (đợt cũ vẫn hiện cho người chưa xem).
 - Chữ của danh sách từ cấm là ràng buộc lên câu chữ của agent; chặn nhầm cần một PR sửa danh sách.
+- (125, Proposed) Sửa câu chữ một đợt đã phát hành không hiện lại cho người đã xem; muốn hiện lại phải là đợt mới (id mới). Đổi `publish` từ `false` sang `true` ở bản sau thì đợt hiện với người chưa xem.
+- (125, Proposed) Tài khoản tạo giữa ngày gom và ngày deploy lỡ đợt đó (đã chấp nhận ở epic). Tool bị bỏ khỏi `WHATS_NEW_TOOLS` làm đợt có mục của tool đó không hợp lệ: bị bỏ + log lúc khởi động (`pnpm verify` chặn trước).
 
 ## Phương án đã cân nhắc
 - **Markdown có front-matter:** dễ đọc hơn chút cho văn dài, nhưng cần thư viện YAML mới hoặc parser tự viết; mỗi mục chỉ một câu ngắn → loại.
@@ -74,3 +105,8 @@
 - **Nháp ở thư mục phẳng `docs/whats-new/drafts/<NNN>.json`:** quét dễ hơn nhưng tách khỏi spec của story → chọn cạnh spec.
 - **Schema ở `scripts/` hoặc package mới:** server không import `scripts/`; package riêng quá tay cho một schema → context nền tảng.
 - **Xoá/dời nháp khi gom:** conflict với nhánh khác, mất dấu vết cho G4 → loại.
+- (125) **Mốc bằng event `AccountCreated` + bảng mốc (như ADR-0048):** cần migration gieo mốc cho tài khoản có sẵn và handler; `created_at` đã đúng nghĩa → loại.
+- (125) **Mốc = lúc app thấy đợt lần đầu:** cần bảng ghi lần đầu thấy mỗi đợt, lùi theo rollback DB, khó dựng trong e2e (epic mục 10) → loại.
+- (125) **So mốc theo ngày UTC / `date > mốc`:** lệch 7 giờ ở biên ngày với team ở VN / người tạo tài khoản cùng ngày gom lỡ đợt → chọn ngày giờ VN, `date ≥ mốc`.
+- (125) **Một route `PUT` "đánh dấu tất cả đợt đang chưa xem":** tab mở từ trước deploy sẽ đánh dấu đợt mới chưa thấy → gửi `batchIds`.
+- (125) **Nguồn đợt trong bộ nhớ cho nhánh fake:** phải viết lại phần kiểm `id` = tên file và bỏ file lạ của bộ đọc → dùng thư mục tạm + bộ đọc thật.

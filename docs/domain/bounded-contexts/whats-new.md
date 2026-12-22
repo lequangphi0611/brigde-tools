@@ -31,4 +31,11 @@ Phụ thuộc: không import `tools/`, `server/`, `test-harness/`, context khác
 Không.
 
 ## Use case
-Chưa có (122 chỉ có hàm thuần và bộ đọc file). 125: đọc đợt lúc khởi động, đợt chưa xem của tôi, đánh dấu đã xem.
+Chưa có (122 chỉ có hàm thuần và bộ đọc file). 125 (draft, spec `docs/features/125-whats-new-unseen/spec.md`, ADR-0059 "Quyết định (125)" Proposed):
+- `WhatsNewCatalog.load()`: đọc thư mục đợt một lần lúc khởi động (port `WhatsNewBatchSource`, adapter = `readWhatsNewBatchDir`), giữ đợt phát hành đã sắp "mới nhất trên"; file lỗi bị bỏ + dòng `[whats-new]`, app chạy tiếp. Nhánh fake: thư mục đợt giả rỗng, harness nạp.
+- `GetMyUnseenWhatsNew` (`GET /api/whats-new`): đợt chưa xem của người đọc, lọc theo tool được cấp + đối tượng + Mốc Có gì mới (ngày tạo tài khoản giờ VN, port `AccountCreatedAtReader`).
+- `MarkWhatsNewSeen` (`PUT /api/whats-new/seen`): ghi Dấu đã xem cho các đợt đang hiện với người đó (idempotent; id khác bỏ qua).
+
+## Lưu trữ (125, draft)
+- Bảng `whats_new_seen (user_id, batch_id)` (migration mới, không FK, không cột thời gian); port `WhatsNewSeenRepository` chỉ theo một tài khoản. Nội dung đợt không bao giờ vào DB.
+- Invariant: một dấu mỗi (tài khoản, đợt), chỉ tiến; không route/log nào lộ ai đã xem; route đánh dấu không phát tín hiệu đẩy.
