@@ -15,6 +15,7 @@ Bạn (session chính) là **orchestrator**. Bạn không tự phân tích sâu 
 | 4 Implement | `implementer` | sonnet |
 | 5 Verify | orchestrator chạy `pnpm verify` | — |
 | 6 Review | `reviewer` | opus |
+| 6b Có gì mới | `whats-new-writer` | haiku |
 | 7 PR | orchestrator | — |
 
 Mỗi khi chuyển bước, cập nhật mục "Workflow log" trong spec (bước, thời điểm, kết quả) để có thể `resume`.
@@ -59,10 +60,22 @@ Mỗi khi chuyển bước, cập nhật mục "Workflow log" trong spec (bướ
 - `must-fix` → implementer sửa → quay bước 5. Tối đa 2 vòng review.
 - `should-fix`/`nit` → liệt kê cho user chọn sửa hay để lại.
 
+## Bước 6b — Mục nháp Có gì mới (agent `whats-new-writer`)
+Chạy sau khi review không còn `must-fix`. Không là cổng: không dừng lại hỏi user, không agent nào chấm hay sửa nháp.
+1. Giao agent `whats-new-writer`: `NNN-slug`, chế độ `soạn`. Agent chỉ đọc dòng `Tool:`/`Cần UI:`/`Loại:`, User story, AC, mục UI của spec (không diff, không code) và tự ghi `docs/features/NNN-slug/whats-new.json` (có note hoặc không có note).
+2. Tự chạy `pnpm test scripts/whats-new/whats-new-files.test.ts` (không chạy lại cả `pnpm verify`; CI của PR chạy đủ). Đỏ → gửi dòng lỗi cho agent (chế độ `soạn lại`), tối đa 2 vòng; vẫn đỏ → orchestrator tự sửa câu chữ giữ ý (không viết được câu hợp lệ thì chuyển sang không có note), ghi vào Workflow log.
+3. Commit `docs(NNN): whats-new draft`. Workflow log thêm dòng `6b Có gì mới` (có note / không có note, cách gọi agent).
+4. Câu nháp đưa vào tóm tắt GATE 4 và mục "Có gì mới" của PR; owner sửa câu chữ trong PR.
+5. Sau GATE 4 mà AC/UI đổi → chạy lại bước này, chế độ `soạn lại`.
+
+**Dự phòng:** agent `whats-new-writer` chưa được đăng ký trong phiên (agent nạp lúc mở phiên) → giao subagent `general-purpose`, dặn đọc `.claude/agents/whats-new-writer.md` và làm đúng theo đó, chọn model haiku nếu công cụ cho chọn; không có subagent → orchestrator tự soạn theo file agent. Ghi cách đã dùng vào Workflow log.
+
+**Soạn nháp bù / soạn lại** (ngoài vòng `/feature`, vd. story người dùng tới PR trên nhánh chưa có bước này, hoặc bugfix người dùng thấy được): gọi riêng agent với danh sách `NNN-slug` (chế độ `soạn`, hoặc `soạn lại` để viết lại). Story cần nháp bù = story ✅ trong `docs/product/roadmap.md` có số ≥ 122 mà thư mục spec chưa có `whats-new.json`. Sau đó chạy test như mục 2, commit `docs(NNN): whats-new draft` cho từng story (hoặc một commit `docs: whats-new drafts (NNN, …)`).
+
 ## Bước 7 — PR
 1. Story đổi màn hình/context/lệnh/ADR → cập nhật `docs/product/tools/<tool>/README.md`. Spec → `Trạng thái: done`; đánh dấu ✅ story trong `docs/product/roadmap.md`; ADR Proposed liên quan → Accepted nếu user đồng ý.
 2. **GATE 4:** tóm tắt cho user: commits, kết quả verify, finding còn lại. Xác nhận trước khi push.
-3. `git push -u origin <branch>`. Tạo PR bằng GitHub MCP theo `.github/pull_request_template.md`: title `feat: <story> (NNN)`, body link spec, bảng AC→test, kết quả verify, finding còn lại. Base = `main`.
+3. `git push -u origin <branch>`. Tạo PR bằng GitHub MCP theo `.github/pull_request_template.md`: title `feat: <story> (NNN)`, body link spec, bảng AC→test, mục "Có gì mới" (câu nháp của bước 6b hoặc dòng không có note), kết quả verify, finding còn lại. Base = `main`. PR đã có sẵn (chiến dịch chung PR) → thêm dòng của story vào mục "Có gì mới" khi cập nhật mô tả PR.
 4. Báo link PR cho user; hỏi có muốn theo dõi PR (CI/review) không.
 
 ## Nguyên tắc
