@@ -22,6 +22,7 @@ Vận hành (cài, chạy nền, deploy, rollback, log) trên Windows: `docs/ope
 | Phần dùng chung backend (server, sqlite, log, bus, CLI service) | `apps/app/src/CLAUDE.md`, `docs/architecture/adr/0028-per-tool-structure-backend-and-docs.md` |
 | Shell web, `shared/ui`, component, CSS | `apps/app/web/CLAUDE.md`, `docs/architecture/adr/0017-web-multi-tool-shell-router-feature-structure.md` |
 | Thêm tool mới | ADR-0017, ADR-0028 (`docs/architecture/adr/`), skill `/roadmap` |
+| Người dùng: vai, hoàn cảnh, phản hồi dùng thật | `docs/product/users.md` |
 | Thuật ngữ, context, event | `docs/domain/ubiquitous-language.md`, `docs/domain/context-map.md`, `docs/domain/bounded-contexts/` |
 | Harness, e2e | `docs/architecture/testing-harness.md` |
 | Kiến trúc tổng, luật phụ thuộc | `docs/architecture/overview.md` |
@@ -74,7 +75,7 @@ Chi tiết: `docs/architecture/testing-harness.md`.
 
 - Ý tưởng, tool mới hoặc epic lớn: skill `/roadmap <ý tưởng | epic | URL issue>` (`.claude/skills/roadmap/SKILL.md`, agent `strategist`) → `docs/product/tools/<slug>/` hoặc `docs/product/epics/<slug>.md`. Strategist không viết AC hay code. Sau mỗi mốc: `/roadmap replan`.
 - Chọn giải pháp: skill `/advise <vấn đề>` (`.claude/skills/advise/SKILL.md`, agent `solution-advisor`, chỉ khuyên). Orchestrator **tự gọi** trong các workflow dưới đây khi đủ điều kiện ghi trong skill, tự quyết phần kỹ thuật và hỏi user ở nhóm rủi ro (ADR-0060).
-- Tính năng mới: skill `/feature <số story | story | URL issue>` (`.claude/skills/feature/SKILL.md`), có cổng duyệt của user: `analyst` → spec; `designer` → UI (dự phòng skill `design-brief`); `e2e-writer` → e2e đỏ, user duyệt rồi `pnpm e2e:lock`; `implementer` (TDD, commit mỗi bước); orchestrator chạy `pnpm verify`; `reviewer` (chỉ đọc); push + PR theo `.github/pull_request_template.md`.
+- Tính năng mới: skill `/feature <số story | story | URL issue>` (`.claude/skills/feature/SKILL.md`), có cổng duyệt của user: `analyst` → spec; `designer` → UI; `e2e-writer` → e2e đỏ, user duyệt rồi `pnpm e2e:lock`; `implementer` (TDD); orchestrator chạy `pnpm verify`; `user-tester` dùng thử khi có UI; `reviewer` (chỉ đọc); push + PR theo `.github/pull_request_template.md`.
 - Sửa lỗi nhỏ (cỡ S, không đổi hành vi đã khoá): `/bugfix <triệu chứng | URL issue>` (`.claude/skills/bugfix/SKILL.md`); commit `fix(<ctx>): … (NNN)`.
 - Chạy liền nhiều story theo một mục tiêu (thứ tự, khoảng chờ, quyền uỷ, user xác nhận trước): `/campaign <mục tiêu>` (`.claude/skills/campaign/SKILL.md`); trạng thái ở `.claude/campaigns/<slug>.md` (xoá khi xong), tiếp tục bằng `/campaign resume <slug>`.
 - Tiếp tục dở dang: `/feature resume NNN`, `/bugfix resume NNN`, `/roadmap resume <slug>` (đọc "Workflow log" trong spec). Commit: `docs(NNN): …`, `test(e2e): lock behavior for NNN`, `feat(<ctx>): … (NNN)`.

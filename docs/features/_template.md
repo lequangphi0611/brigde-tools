@@ -1,12 +1,15 @@
 # <NNN> — <Tên story>
 
 - Trạng thái: draft | approved | in-progress | done
-- Tool: translator | prompt-coach | platform (cấu trúc repo, dùng chung)
+- Tool: translator | worklog-assistant | prompt-coach | platform (cấu trúc repo, dùng chung)
 - Context: Tracking | Translation | Notification
 - Cần UI: có | không
 
 ## User story
 Là <người dùng>, tôi muốn <hành động>, để <giá trị>.
+
+## Hành trình (khi Cần UI: có)
+Vai theo `docs/product/users.md`. Đang làm dở việc gì, vào từ đâu → các bước → biết đã xong bằng cách nào. Lần đầu dùng thấy gì; lỗi thì quay lại bằng cách nào.
 
 ## Acceptance criteria
 Mỗi scenario → ít nhất một e2e test (UI) hoặc unit test (logic không có UI). Ghi rõ ở cột "Khoá bằng".

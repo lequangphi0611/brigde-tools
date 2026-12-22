@@ -59,6 +59,7 @@ Mỗi bước, ghi một dòng vào "Nhật ký quyết định" của file đí
 
 ## Replan
 - Dùng sau mỗi mốc, hoặc khi user thấy roadmap lệch thực tế.
+- Trước khi giao: hỏi user kết quả các "cổng dùng thật" đã tới (ai dùng, xong việc không, vướng gì). Ghi vào mục "Kết quả dùng thật" của epic (`ngày — vai — kết quả — vướng`) và phản hồi vào `docs/product/users.md`. User chưa có thì ghi "chưa có", không suy ra là ổn.
 - Giao `strategist` chế độ `replan` (đích: roadmap của tool, mặc định `docs/product/roadmap.md`).
 - Trình user từng đề xuất (1 dòng + lý do + bằng chứng). User chọn đề xuất nào áp dụng → orchestrator sửa roadmap, ghi "(replan <ngày>)" cạnh dòng bị đổi, commit `docs(product): replan <tool>`.
 
