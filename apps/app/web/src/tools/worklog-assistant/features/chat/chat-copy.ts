@@ -12,7 +12,7 @@ export const copy = {
     ruleLink: "Xem bộ rule",
     noRules: {
       title: "Chưa có bộ rule log work",
-      body: "AI vẫn soạn được nháp nhưng chưa biết dự án nào log vào ticket nào, nên ticket bạn không gõ sẽ bị đánh dấu Ngoài bộ rule.",
+      body: "AI vẫn soạn được nháp nhưng chưa biết dự án nào log vào ticket nào, nên khi log, dòng nào cũng có nhãn Ngoài bộ rule. Bạn vẫn log được.",
       link: "Mở Bộ rule log work",
     },
     logLabel: "Tin chat",

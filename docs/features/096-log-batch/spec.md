@@ -461,7 +461,7 @@ Canvas: https://claude.ai/artifact/Gm4BcvbKq2svuf85DvrqaY ("096 Log hàng loạt
 11. `draft_changed` và `lines_blocked` tự gọi lại preview, giữ lựa chọn ngày cũ (AC-6 "hộp kiểm lại"). Không đổi API.
 12. Làm mới nháp/Đã log/nhắc ngay khi có response, không đợi đóng hộp (AC-1 kiểm sau khi đóng vẫn khớp). Không đổi API.
 13. "Huỷ" ở `checking` đóng hộp và bỏ preview đang chờ (không huỷ được request server, chỉ đọc). Không đổi API.
-14. Câu nhắc nút vô hiệu chỉ cho bảng bẩn và chờ lượt chat; nháp trống không câu (khối Nháp đã ghi "0 dòng" + câu trống của 095). Không đổi API.
+14. Câu nhắc nút vô hiệu chỉ cho bảng bẩn và chờ lượt chat; nháp trống không câu (khối Nháp đã ghi "0 dòng" + câu trống của 095). Không đổi API. **Bổ sung 144:** "nháp trống" là không có dòng đã lưu **và** không có thay đổi; có dòng chưa lưu thì vẫn hiện câu `draft_dirty`.
 
 ### UI-6. Thêm ngoài AC (để user quyết)
 1. Nút "Kiểm lại dòng còn lại" ở kết quả (gọi lại preview cùng `dates`) khi có dòng lỗi/chưa log và lô không dừng vì "không rõ"; AC-3 vẫn chạy được bằng đóng rồi mở lại.

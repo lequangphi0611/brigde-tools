@@ -331,7 +331,7 @@ Canvas: https://claude.ai/artifact/6G8KB9dUZ8kbdhdMsH2QBy ("095 Chat soạn nhá
 | Link trên trang ngày (trong `worklog-day-bar`, cùng hàng nhãn ngày, trước "Xem lịch", icon chat) | Soạn bằng chat |
 | h2 cột chat · nút | Chat · Chat mới |
 | Dòng bộ rule (`ruleSet` ≠ null) | Theo bộ rule đang dùng, phiên bản {version} · link "Xem bộ rule" (`/worklog-assistant/rules`) |
-| Chưa có bộ rule (Notice default) | Tiêu đề "Chưa có bộ rule log work" · "AI vẫn soạn được nháp nhưng chưa biết dự án nào log vào ticket nào, nên ticket bạn không gõ sẽ bị đánh dấu Ngoài bộ rule." · nút-link "Mở Bộ rule log work" |
+| Chưa có bộ rule (Notice default) | Tiêu đề "Chưa có bộ rule log work" · "AI vẫn soạn được nháp nhưng chưa biết dự án nào log vào ticket nào, nên khi log, dòng nào cũng có nhãn Ngoài bộ rule. Bạn vẫn log được." (câu sửa ở 144) · nút-link "Mở Bộ rule log work" |
 | Giới thiệu (chưa có tin) | "Kể những việc bạn đã làm, nhiều tin cũng được. AI chuyển thành các dòng nháp log work theo bộ rule đang dùng; bạn sửa tiếp ở bảng bên cạnh. Chưa có gì được ghi lên Jira." · nhãn "Ví dụ" · "sáng sửa form đăng nhập sao-mai/web#12 1h30; chiều review PR XY-9 30 phút" · "hôm qua họp khách hàng 1h" · "review PR mất 30 phút, bỏ dòng sửa form" · "Tin chat tự xoá sau 7 ngày. Nháp vẫn giữ tới khi bạn xoá." |
 | Meta tin | Bạn · {createdTime} · Trợ lý AI · {createdTime} |
 | `aria-label` khung tin | Tin chat |
