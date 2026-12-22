@@ -9,6 +9,7 @@
 //                    · user-null (110: UserLookup trả user null, không errors, exit 0) · assignees-unsupported (110: ScanProject có `assignees` → lỗi field, exit 1)
 //                    · sub-issues-missing (053: introspection không có subIssues/parent/subIssuesSummary/trackedIssues/trackedInIssues, mutation addSubIssue; query có chúng → lỗi field, exit 1)
 //                    · tracked-missing (053: chỉ thiếu trackedIssues/trackedInIssues) · sub-issues-disabled (053: introspection có đủ, query có field sub-issue → lỗi, exit 1)
+//                    · labels-unsupported (135a: query có `labels(` → lỗi field, exit 1; query khác bình thường)
 //   FAKE_GH_VIEWER_LOGIN  (110) login của tài khoản gh giả (Viewer, UserLookup); mặc định `fake-user`
 //   FAKE_GH_RECORD   file JSONL: mỗi lần gọi một dòng { argv, stdin, operationName, env }
 // Nhận diện query qua `operationName` trong body stdin: ScanProject · DescribeProject (013b) · IssueDetails · IssueComments · IssueByNumber · Viewer (009: login `fake-user`;
@@ -22,6 +23,8 @@
 // `subIssues { totalCount pageInfo nodes }` (50 con đầu, node `id number url title state repository`) từ `fixture.subIssues`; con trong
 // `extraIssues` lấy state ở `fixture.extraIssueStates` (mặc định OPEN); id không có → null. SubIssuePage (054a): trang con tiếp theo
 // theo `node(id:)` + cursor. Mode `sub-page-error`: SubIssuePage trả node null + errors FORBIDDEN, exit 1; `sub-page-bad-shape`: hình sai.
+// LabelScan (135a): như ScanProject (gồm quan hệ 054a khi query có); query có `labels(` → mỗi Issue thêm
+// `labels { totalCount nodes { name } }` (nodes tối đa 20) từ `fixture.labels` (nodeId → tên label; vắng = không label).
 // Phân trang: items 100/trang, comment 100/trang, sub-issue 50/trang; cursor là chuỗi "c<offset>".
 import { appendFileSync, readFileSync } from "node:fs";
 
@@ -108,7 +111,7 @@ async function main() {
   const v = body.variables ?? {};
   const query = String(body.query ?? "");
   if (operationName === "Viewer") return out({ viewer: { login: viewerLogin, projectsV2: { totalCount: 0 } } });
-  if (operationName === "ScanProject") return scan(fixture, v, query);
+  if (operationName === "ScanProject" || operationName === "LabelScan") return scan(fixture, v, query);
   if (operationName === "DescribeProject") return describe(fixture, v, query);
   if (operationName === "IssueDetails") return details(fixture, v);
   if (operationName === "IssueComments") return comments(fixture, v);
@@ -150,6 +153,8 @@ function scan(fixture, v, query) {
   const ownerKey = /\buser\s*\(/.test(query) && !/\borganization\s*\(/.test(query) ? "user" : "organization";
   const withAssignees = /\bassignees\b/.test(query);
   if (withAssignees && mode === "assignees-unsupported") return fail("gh: Field 'assignees' doesn't exist on type 'Issue'", 1);
+  const withLabels = /\blabels\(/.test(query);
+  if (withLabels && mode === "labels-unsupported") return fail("gh: Field 'labels' doesn't exist on type 'Issue'", 1);
   if (mode === "project-null") return out({ [ownerKey]: { projectV2: null } });
   if (mode === "scope-partial") {
     // GraphQL thật khi thiếu scope: data có projectV2 null kèm errors INSUFFICIENT_SCOPES, gh thoát mã 1.
@@ -170,6 +175,10 @@ function scan(fixture, v, query) {
       content: { __typename: "Issue", id: it.issue.nodeId, updatedAt: it.issue.updatedAt, state: it.state ?? "OPEN", number: it.issue.number, url: it.issue.url, title: it.issue.title, repository: { nameWithOwner: it.issue.repo } },
     };
     if (withAssignees) node.content.assignees = { totalCount: it.issue.assignees.length, nodes: it.issue.assignees.slice(0, 20).map((login) => ({ login })) };
+    if (withLabels) {
+      const names = fixture.labels?.[it.issue.nodeId] ?? [];
+      node.content.labels = { totalCount: names.length, nodes: names.slice(0, 20).map((name) => ({ name })) };
+    }
     if (/^query SubIssueScan\b/.test(query)) Object.assign(node.content, relationFields(fixture, it.issue, query));
     else if (SCAN_RELATIONS_054A.test(query)) Object.assign(node.content, scanRelations(fixture, it.issue.nodeId));
     if (withStatus) {

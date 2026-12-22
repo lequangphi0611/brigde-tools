@@ -7,7 +7,9 @@ import type { FixtureItem, GitHubFixture } from "../../test-harness/github-fixtu
 import {
   compareScans,
   countAssignees,
+  countLabels,
   formatAssigneesLine,
+  formatLabelsLine,
   formatLoginLine,
   formatProbeLine,
   formatProbeResult,
@@ -660,3 +662,123 @@ function stamp(nodeId: string, t: "t1" | "t2" = "t1", state: "OPEN" | "CLOSED" =
   const updatedAt = t === "t1" ? "2026-11-01T00:00:00Z" : "2026-11-02T00:00:00Z";
   return { nodeId, updatedAt, state, repo: "r/r", number: 1, url: "u", title: "t", status: null, assignees: null, relations: null };
 }
+
+// ---- 135a: --labels ----
+
+/** 135a: 6 issue: [A,B] mở · [A] mở · không label mở · [C] đóng · không label đóng · 21 label mở; I_0 có con I_1 (quan hệ 054a). */
+function labelsFixture(): GitHubFixture {
+  const L = (n: string) => `${MARK}${n}`;
+  const spec: Array<[state: "OPEN" | "CLOSED", labels: string[]]> = [
+    ["OPEN", [L("A"), L("B")]],
+    ["OPEN", [L("A")]],
+    ["OPEN", []],
+    ["CLOSED", [L("C")]],
+    ["CLOSED", []],
+    ["OPEN", Array.from({ length: 21 }, (_, k) => L(`L${k}`))],
+  ];
+  const items: FixtureItem[] = spec.map(([state], i) => ({
+    kind: "issue",
+    issue: issue(`${MARK}I_${i}`, { number: i + 1, repo: `${MARK}acme/web`, title: `${MARK}タイトル`, body: `${MARK}本文`, assignees: [`${MARK}login`], updatedAt: day(i + 1) }),
+    state,
+  }));
+  const labels = Object.fromEntries(spec.map(([, l], i) => [`${MARK}I_${i}`, l]));
+  return { project: { owner: `${MARK}acme`, ownerType: "org", number: 3 }, statusField: null, items, labels, subIssues: { [`${MARK}I_0`]: [`${MARK}I_1`] } };
+}
+
+const scanBodies = (calls: Fake["calls"]) =>
+  calls()
+    .filter((c) => c.operationName === "ScanProject" || c.operationName === "LabelScan")
+    .map((c) => ({ op: c.operationName, ...(JSON.parse(c.stdin) as { query: string; variables: Record<string, unknown> }) }));
+
+describe("github-check --labels (135a)", () => {
+  it("AC-1: không có --labels -> một dòng OK, không LabelScan, không query nào có labels(", async () => {
+    const r = await run(REL, labelsFixture());
+    expect(r.code).toBe(0);
+    expect(r.out.trim().split("\n")).toHaveLength(1);
+    expect(r.calls().some((c) => c.operationName === "LabelScan")).toBe(false);
+    for (const c of r.calls()) expect(JSON.parse(c.stdin).query).not.toContain("labels(");
+  });
+
+  it("AC-2: dòng LABELS với số đếm đúng; 1 ScanProject của dòng OK rồi xen kẽ poller / LabelScan; exit 0", async () => {
+    const r = await run([...REL, "--labels", "--repeat", "2"], labelsFixture());
+    expect(r.code).toBe(0);
+    const lines = r.out.trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^github-check OK host=GH_HOST items=6 issues=6 /);
+    expect(lines[1]).toMatch(
+      /^github-check LABELS OK runs=2 scanMs=\d+ scanMsLabels=\d+ ratio=(\d+\.\d{2}|-) pages=1 pagesLabels=1 issues=6 labeled=4 openLabeled=3 maxLabels=21 over20=1 distinctLabels=23$/,
+    );
+    expect(scanBodies(r.calls).map((b) => b.op)).toEqual(["ScanProject", "ScanProject", "LabelScan", "ScanProject", "LabelScan"]);
+    expect(r.err).toBe("");
+  });
+
+  it("AC-3: lần đối chứng gửi đúng query của poller; LabelScan = query đó đổi tên + labels(first: 20) sau assignees, cùng biến", async () => {
+    const r = await run([...REL, "--labels", "--repeat", "1"], labelsFixture());
+    const [ok, poller, label] = scanBodies(r.calls);
+    expect(ok!.query).not.toContain("assignees");
+    expect(poller!.query).toContain(" assignees(first: 20) { totalCount nodes { login } }");
+    expect(poller!.query).toContain(" subIssues(first: 50) { totalCount pageInfo");
+    expect(poller!.query).not.toContain("labels(");
+    expect(label!.query).toBe(
+      poller!.query
+        .replace("query ScanProject(", "query LabelScan(")
+        .replace(" assignees(first: 20) { totalCount nodes { login } }", " assignees(first: 20) { totalCount nodes { login } } labels(first: 20) { totalCount nodes { name } }"),
+    );
+    expect(label!.variables).toEqual(poller!.variables);
+    expect(label!.query).not.toContain(MARK);
+  });
+
+  it("AC-4: labels-unsupported -> OK rồi LABELS FAIL, exit 1; auth -> chỉ FAIL github:not_authenticated", async () => {
+    const r = await run([...REL, "--labels", "--repeat", "1"], labelsFixture(), { mode: "labels-unsupported" });
+    expect(r.code).toBe(1);
+    const lines = r.out.trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^github-check OK /);
+    expect(lines[1]).toBe("github-check LABELS FAIL github:process_failed");
+    const auth = await run([...REL, "--labels"], labelsFixture(), { mode: "auth" });
+    expect(auth.code).toBe(1);
+    expect(auth.out).toBe("github-check FAIL github:not_authenticated\n");
+  });
+
+  it.each([
+    ["--labels --relevance", ["--labels", "--relevance"]],
+    ["--labels --assign-probe", ["--owner-type", "user", "--labels", "--assign-probe"]],
+    ["--labels --repeat 0", ["--labels", "--repeat", "0"]],
+    ["--labels --repeat 6", ["--labels", "--repeat", "6"]],
+  ])("AC-5 %s -> FAIL usage, cách dùng có --labels, exit 2, không gọi gh", async (_n, extra) => {
+    const r = await run([...REL, ...extra], labelsFixture());
+    expect(r.code).toBe(2);
+    expect(r.out).toBe("github-check FAIL usage\n");
+    expect(r.err).toContain("--labels");
+    expect(r.calls()).toHaveLength(0);
+  });
+
+  it("AC-5: --labels đi cùng --sub-issues -> FAIL usage, exit 2", async () => {
+    const r = await run(["--sub-issues", `https://${HOST}/orgs/${MARK}acme/projects/3`, "--labels"], labelsFixture());
+    expect(r.code).toBe(2);
+    expect(r.out).toBe("github-check FAIL usage\n");
+    expect(r.calls()).toHaveLength(0);
+  });
+
+  it("AC-6: không rò tên label, owner, repo, title (ZZMARK) ở mọi chế độ", async () => {
+    for (const mode of ["ok", "labels-unsupported", "auth", "scope", "network", "fail", "garbage", "bad-shape", "project-null"]) {
+      const r = await run([...REL, "--labels", "--repeat", "1"], labelsFixture(), { mode });
+      expect(r.out + r.err, mode).not.toContain(MARK);
+    }
+  });
+
+  it("countLabels + formatLabelsLine (thuần)", () => {
+    const l = (...names: string[]) => ({ names, total: names.length });
+    const scan = {
+      issues: [stamp("A"), stamp("B"), stamp("C", "t1", "CLOSED"), stamp("D")],
+      labels: new Map([["A", l("x", "y")], ["B", l("x")], ["C", l("z")], ["D", { names: ["x"], total: 25 }]]),
+    };
+    const c = countLabels(scan);
+    expect(c).toEqual({ issues: 4, labeled: 4, openLabeled: 3, maxLabels: 25, over20: 1, distinctLabels: 3 });
+    expect(countLabels({ issues: [stamp("E")], labels: new Map() })).toEqual({ issues: 1, labeled: 0, openLabeled: 0, maxLabels: 0, over20: 0, distinctLabels: 0 });
+    expect(formatLabelsLine({ runs: 3, scanMs: 2000, scanMsLabels: 2300, pages: 3, pagesLabels: 3, ...c })).toBe(
+      "github-check LABELS OK runs=3 scanMs=2000 scanMsLabels=2300 ratio=1.15 pages=3 pagesLabels=3 issues=4 labeled=4 openLabeled=3 maxLabels=25 over20=1 distinctLabels=3",
+    );
+    expect(formatLabelsLine({ runs: 1, scanMs: 0, scanMsLabels: 5, pages: 1, pagesLabels: 1, ...c })).toContain(" ratio=- ");
+  });
+});

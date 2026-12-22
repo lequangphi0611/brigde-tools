@@ -615,3 +615,44 @@ describe("GhCliGateway: sub-issue (053, ngoài port)", () => {
     await expect(disabled.scanProjectWithRelations(CONTRACT_PROJECT, { statusField: null, fields: ["trackedIssues"] })).resolves.toMatchObject({ pages: 1 });
   });
 });
+
+describe("GhCliGateway: label ở lần quét đo (135a, ngoài port)", () => {
+  const RELATED = "id number url title state repository { nameWithOwner }";
+  const POLLER_TAIL = ` assignees(first: 20) { totalCount nodes { login } } parent { ${RELATED} } subIssues(first: 50) { totalCount pageInfo { hasNextPage endCursor } nodes { ${RELATED} } } } }`;
+  const labelFixture = (): GitHubFixture => ({
+    ...contractFixture(),
+    items: [
+      { kind: "issue", issue: issue("I_a", { number: 1 }) },
+      { kind: "issue", issue: issue("I_b", { number: 2 }), state: "CLOSED" },
+      { kind: "pullRequest" },
+    ],
+    subIssues: { I_a: ["I_b"] },
+    labels: { I_a: ["bug", "ui"], I_b: Array.from({ length: 22 }, (_, k) => `l${k}`) },
+  });
+
+  it("AC-3: operationName LabelScan, query = query của poller đổi tên + labels(first: 20) sau assignees, cùng biến; bảng nodeId -> { names, total }", async () => {
+    const { gw, calls } = gateway(labelFixture());
+    const scan = await gw.scanProjectWithLabels(CONTRACT_PROJECT, { statusField: "Status" });
+    const body = JSON.parse(calls()[0]!.stdin);
+    expect(body.operationName).toBe("LabelScan");
+    expect(body.query).toBe(
+      SCAN_QUERY_BEFORE_110.replace("query ScanProject(", "query LabelScan(").replace(
+        "repository { nameWithOwner } } }",
+        `repository { nameWithOwner }${POLLER_TAIL.replace(" assignees(first: 20) { totalCount nodes { login } }", " assignees(first: 20) { totalCount nodes { login } } labels(first: 20) { totalCount nodes { name } }")}`,
+      ),
+    );
+    expect(body.variables).toEqual({ owner: "acme", number: 3, cursor: null, statusField: "Status", withStatus: true });
+    expect(scan.issues.map((i) => i.nodeId)).toEqual(["I_a", "I_b"]);
+    expect(scan.labels.get("I_a")).toEqual({ names: ["bug", "ui"], total: 2 });
+    expect(scan.labels.get("I_b")).toEqual({ names: Array.from({ length: 20 }, (_, k) => `l${k}`), total: 22 });
+    expect(scan.issues[0]!.relations?.subIssues.total).toBe(1);
+    expect(scan.skipped.pullRequest).toBe(1);
+  });
+
+  it("AC-1 (adapter): query quét của poller không có labels; GHES không có field labels -> LabelScan process_failed, scanProject vẫn chạy", async () => {
+    const { gw, calls } = gateway(labelFixture(), "labels-unsupported");
+    await gw.scanProject(CONTRACT_PROJECT, { statusField: "Status", assignees: true, relations: true });
+    expect(JSON.parse(calls()[0]!.stdin).query).toBe(SCAN_QUERY_BEFORE_110.replace("repository { nameWithOwner } } }", `repository { nameWithOwner }${POLLER_TAIL}`));
+    await expect(gw.scanProjectWithLabels(CONTRACT_PROJECT, { statusField: "Status" })).rejects.toMatchObject({ name: "GitHubFailure", reason: "process_failed" });
+  });
+});

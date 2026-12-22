@@ -88,6 +88,19 @@ function relationScanQuery(ownerField: "organization" | "user", fields: readonly
   return scanQuery(ownerField, { withAssignees: true }).replace("query ScanProject(", "query SubIssueScan(").replace(SCAN_ASSIGNEES_FIELDS, SCAN_ASSIGNEES_FIELDS + extra);
 }
 
+/** 135a: đoạn thêm vào nhánh `... on Issue` của query đo `LabelScan` (chỉ `github-check --labels`). */
+const SCAN_LABELS_FIELDS = " labels(first: 20) { totalCount nodes { name } }";
+
+/**
+ * 135a: query quét của poller (assignees + quan hệ 054a) đổi tên thành `LabelScan` và thêm `labels` ngay sau assignees.
+ * `scanQuery` không đổi.
+ */
+function labelScanQuery(ownerField: "organization" | "user"): string {
+  return scanQuery(ownerField, { withAssignees: true, withRelations: true })
+    .replace("query ScanProject(", "query LabelScan(")
+    .replace(SCAN_ASSIGNEES_FIELDS, SCAN_ASSIGNEES_FIELDS + SCAN_LABELS_FIELDS);
+}
+
 /** 053: introspection, gồm field deprecated (tracked issues bị GitHub đánh dấu bỏ dần, mặc định không hiện). */
 const SUB_ISSUE_SCHEMA_QUERY = `query SubIssueSchema {
   issue: __type(name: "Issue") { fields(includeDeprecated: true) { name isDeprecated } }
@@ -179,6 +192,7 @@ const issueContent = z.object({
   repository: z.object({ nameWithOwner: z.string() }),
 });
 const scanAssignees = z.object({ totalCount: z.number().int().nonnegative(), nodes: z.array(z.object({ login: z.string() })) });
+const scanLabels = z.object({ labels: z.object({ totalCount: z.number().int().nonnegative(), nodes: z.array(z.object({ name: z.string() })) }) });
 const userLookupData = z.object({ user: z.object({ login: z.string().min(1) }).nullable() });
 const singleSelect = z.object({ name: z.string(), optionId: z.string() });
 const relatedRef = z.object({ id: z.string().min(1), number: z.number().int(), repository: z.object({ nameWithOwner: z.string() }) });
@@ -277,6 +291,17 @@ export interface ProjectScanWithRelations extends ProjectScan {
   readonly errorPages: number;
 }
 
+/** 135a: label của một Issue ở lần quét đo: `names` tối đa 20 như GitHub trả, `total` = `labels.totalCount`. */
+export interface ScanLabels {
+  readonly names: readonly string[];
+  readonly total: number;
+}
+
+/** 135a: `ProjectScan` kèm bảng `nodeId → label`. Tên label chỉ ở trong bộ nhớ của process `github-check`. */
+export interface ProjectScanWithLabels extends ProjectScan {
+  readonly labels: ReadonlyMap<string, ScanLabels>;
+}
+
 /** 053: tên field của `Issue` và `Mutation` → `true` nếu deprecated. */
 export interface SubIssueSchema {
   readonly issueFields: ReadonlyMap<string, boolean>;
@@ -337,6 +362,31 @@ export class GhCliGateway implements GitHubGateway {
       onIssue: (nodeId, content) => relations.set(nodeId, readRelations(content, want)),
     });
     return { ...scan, relations, errorPages };
+  }
+
+  /**
+   * 135a (chỉ `github-check`, ngoài port): như `scanProject(…, { assignees: true, relations: true })` của poller (cùng biến,
+   * phân trang, trang con Sub-issues) nhưng `operationName` `LabelScan` và thêm `labels(first: 20)`.
+   */
+  async scanProjectWithLabels(project: ProjectRef, options: Pick<ScanOptions, "statusField">): Promise<ProjectScanWithLabels> {
+    const labels = new Map<string, ScanLabels>();
+    const ownerField = project.ownerType === "org" ? "organization" : "user";
+    const { assignees: _assignees, ...scan } = await this.scan(
+      project,
+      options.statusField,
+      true,
+      {
+        operationName: "LabelScan",
+        query: labelScanQuery(ownerField),
+        onPage: () => {},
+        onIssue: (nodeId, content) => {
+          const l = parse(scanLabels, content).labels;
+          labels.set(nodeId, { names: l.nodes.map((n) => n.name), total: l.totalCount });
+        },
+      },
+      true,
+    );
+    return { ...scan, labels };
   }
 
   /** 110 (chỉ `github-check`, ngoài port): tra login bằng `user(login:)`; phân loại bằng `errorTypes`, không bằng `failureHint`. */
