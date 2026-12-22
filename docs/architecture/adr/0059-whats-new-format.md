@@ -1,0 +1,66 @@
+# ADR-0059: Có gì mới: định dạng Mục nháp và Đợt phát hành, quy tắc chưa phát hành
+
+- Trạng thái: Proposed (2026-12-22, bước phân tích story 122)
+- Ngày: 2026-12-22
+- Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản)
+
+## Bối cảnh
+- Epic release-notes (approved 2026-12-16) chốt: nội dung "Có gì mới" là **file trong repo**, mỗi story một **Mục nháp**, mỗi lần gom một **Đợt phát hành**; owner duyệt câu chữ trong PR; kiểm "không từ kỹ thuật" bằng unit test trong `pnpm verify` (G5); "chưa phát hành" = nháp chưa thuộc đợt nào; server đọc đợt lúc khởi động (125).
+- Máy chạy nhận zip GitHub (cây repo đầy đủ, không `.git`), deploy giải nén rồi `pnpm install` + `pnpm build` tại chỗ → file trong repo có mặt lúc chạy. `build-info.json` không cho biết nội dung (ADR-0026) → đợt tự mang định danh.
+- Nhiều nhánh chạy song song, số story không theo thứ tự hoàn thành → một file CHANGELOG chung sẽ conflict.
+- Migration chỉ tiến (ADR-0008), rollback khôi phục DB (ADR-0027) → DB không hợp để chở câu chữ cần sửa trong PR.
+- Repo có `zod` (dependency của `@app/app`), không có thư viện YAML. `scripts/**` không được typecheck; tiền lệ test ở `scripts/` import code dưới `apps/app/src`.
+
+## Quyết định (122)
+
+### 1. Vị trí
+- Mục nháp: `docs/features/<NNN-slug>/whats-new.json`, cạnh `spec.md` của story (cả `/feature` và `/bugfix`). Số story lấy từ tên thư mục.
+- Đợt phát hành: `apps/app/whats-new/<id>.json`, mỗi đợt một file, tên file = `id`. Đường dẫn tính theo `import.meta.url` (như `BUILD_INFO_FILE`), không theo `cwd`. Thư mục vắng = chưa có đợt nào.
+
+### 2. Định dạng JSON
+- UTF-8, bỏ qua BOM đầu file, trường thừa là lỗi.
+- Mục: `{ tool, audience, kind, text }`. `tool` = `"app"` (chung) hoặc id tool cấp được (`GRANTABLE_TOOLS`); danh sách hợp lệ do nền tảng khai (`WHATS_NEW_TOOLS`) và truyền vào bộ kiểm như dữ liệu. `audience` = `everyone` | `admin`. `kind` = `feature` | `fix`. `text`: văn bản trơn một dòng, 10–200 ký tự, không khoảng trắng đầu/cuối, không `` ` ``, `<`, `>`, không từ cấm.
+- Mục nháp: `{ entries: [1–3 mục] }` hoặc `{ noNote: "<lý do, 10–300 ký tự, một dòng>" }`.
+- Đợt: `{ id, date, publish, stories, entries }`; `id` = `YYYY-MM-DD-<slug>` (≤ 60 ký tự, tiền tố = `date`, = tên file); `date` ngày lịch có thật; `publish` boolean (phát hành / bỏ qua); `stories` ≥ 1 số không trùng; `entries` 1–6 khi `publish`, 0–6 khi bỏ qua.
+- Không có trường "phiên bản định dạng": file đợt luôn đi cùng code đọc nó trong một zip; rollback đổi cả hai.
+
+### 3. Quy tắc chưa phát hành và kiểm chéo
+- Nháp chưa phát hành ⇔ có `entries` và số story không nằm trong `stories` của đợt nào (đợt bỏ qua cũng tính là đã xử lý).
+- Nháp `noNote` không bao giờ chưa phát hành và không được nằm trong đợt.
+- Một story nằm trong tối đa một đợt; mỗi số trong đợt phải có nháp có ghi chú; không hai thư mục story cùng số cùng có nháp.
+- Gom không sửa/xoá file nháp; dấu vết "đã gom" chỉ ở file đợt.
+
+### 4. Từ cấm (G5)
+- Danh sách từ và mẫu là dữ liệu trong một file domain của context; so theo từ (ranh giới chữ/số Unicode), không phân biệt hoa thường; chỉ áp cho `text` của mục (nháp và đợt), không cho lý do `noNote`.
+- Không cấm chữ người dùng đang thấy trên UI (`API`, `AI`, `LiteLLM`, `GitHub`, `Jira`, `token`…). Chặn nhầm thì sửa danh sách trong PR và ghi lý do vào mục "Ghi nhận" của ADR này. Không có lối thoát theo từng mục.
+
+### 5. Chỗ đặt code
+- Context nền tảng **Có gì mới** ở `contexts/whats-new/` dưới `apps/app/src` (ADR-0028: nghiệp vụ dùng cho mọi tool). `domain/`: kiểu, luật mục, từ cấm, quy tắc chưa phát hành, kiểm chéo (thuần, không zod, không I/O). `infrastructure/`: schema zod (gọi luật domain) và bộ đọc file. `application/` do 125 thêm.
+- Một schema dùng chung: server (125) và test toàn repo ở `scripts/whats-new/` cùng import hàm của context; `scripts/` không tự viết lại luật.
+- Context không import `tools/`, `server/`, context khác; luật L12 thêm `whats-new`.
+- Tên code tiền tố `WhatsNew…` (tránh `Release` của ADR-0026, `WorklogDraft`).
+
+### 6. Kiểm trong `pnpm verify`
+- Unit test của context + một test toàn repo (`scripts/whats-new/`): mọi nháp/đợt có mặt hợp lệ, kiểm chéo, từ cấm. Thiếu nháp cho story ✅ (G4) là việc của 128.
+
+## Để 125 bổ sung (chưa quyết ở đây)
+- Server đọc và kiểm thư mục đợt lúc khởi động, nhánh fake/e2e trỏ thư mục đợt giả.
+- File đợt lỗi trên máy thật: **bỏ đợt đó + ghi log, app chạy tiếp** (đã chốt ở GATE 3 của epic; bộ đọc của 122 đã trả đợt hợp lệ và danh sách vấn đề riêng, không ném).
+- Lọc theo quyền tool (ADR-0031) + đối tượng + cờ phát hành; dấu đã xem theo tài khoản; mốc tài khoản (khuyến nghị của epic: so với `date` trên đợt; múi giờ so sánh do 125 chốt); thứ tự "mới nhất trên".
+- Hành vi khi rollback (epic A7: có thể thấy lại một đợt, chấp nhận).
+- Cấm hiển thị/xuất/log "ai đã xem".
+
+## Hệ quả
+- Agent soạn (123) và gom (124) viết JSON theo mục 2; owner đọc trong diff PR.
+- Hai nhánh gom cùng một story vào hai đợt khác nhau → `main` đỏ ở kiểm chéo sau khi merge nhánh thứ hai: đúng là tín hiệu cần, sửa bằng PR.
+- Đổi định dạng khi còn ít file là rẻ; sau khi có nhiều đợt, đổi định dạng phải sửa mọi file đợt trong cùng PR (đợt cũ vẫn hiện cho người chưa xem).
+- Chữ của danh sách từ cấm là ràng buộc lên câu chữ của agent; chặn nhầm cần một PR sửa danh sách.
+
+## Phương án đã cân nhắc
+- **Markdown có front-matter:** dễ đọc hơn chút cho văn dài, nhưng cần thư viện YAML mới hoặc parser tự viết; mỗi mục chỉ một câu ngắn → loại.
+- **Một file CHANGELOG chung:** conflict ở mọi PR song song (epic mục 5) → loại.
+- **Seed đợt vào DB bằng migration / bảng nạp từ file:** migration không sửa được sau merge, rollback DB đổi nội dung (epic mục 9) → loại.
+- **Đợt ở `docs/whats-new/`:** server đọc từ `docs/` dễ bị hiểu là "chỉ tài liệu" → chọn `apps/app/whats-new/`.
+- **Nháp ở thư mục phẳng `docs/whats-new/drafts/<NNN>.json`:** quét dễ hơn nhưng tách khỏi spec của story → chọn cạnh spec.
+- **Schema ở `scripts/` hoặc package mới:** server không import `scripts/`; package riêng quá tay cho một schema → context nền tảng.
+- **Xoá/dời nháp khi gom:** conflict với nhánh khác, mất dấu vết cho G4 → loại.

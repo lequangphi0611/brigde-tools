@@ -9,7 +9,7 @@
 ## Thứ tự
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
-| 1 | 122 | /feature | chờ | |
+| 1 | 122 | /feature | đang làm | |
 | 2 | 123 | /feature | chờ | |
 | 3 | 125 | /feature | chờ | |
 | 4 | 124 | /feature | chờ | |
