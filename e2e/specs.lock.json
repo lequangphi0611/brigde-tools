@@ -24,6 +24,7 @@
   "e2e/specs/051-markdown-table-word-wrap.spec.ts": "c32a64f2a73ff733fce6a1d4f059847394f6a87ade98973161e3127ea7d568ed",
   "e2e/specs/052-sse-push-updates.spec.ts": "9634dc653ac9b797d89bd4607057429e7dc120432b0fa49939e7feb1ccaac46e",
   "e2e/specs/054a-sub-issue-relations.spec.ts": "58d82110c3ffc780247b8e6fccdfd6edbed372304227136bfc39dd3299bda60c",
+  "e2e/specs/054b-sub-issue-panel.spec.ts": "710c0ee615eb152dd203866ed92c3fee2294c7741edbeab321150fdc193022f6",
   "e2e/specs/058-admin-area-invite-links.spec.ts": "54e0f123eff9b4449fa8958d38c64fd7d529d94ffd76ba68816d7af4c3813304",
   "e2e/specs/059-invite-signup.spec.ts": "87c96c34eabb7e75cbffed01aad019a8392141d9fb7df2d24c6e974344571b98",
   "e2e/specs/060-cli-password-recovery.spec.ts": "b42608de05a3943573a89fd98a1e2794cca40e95eaca7eb845eae1e4b69c85e1",
