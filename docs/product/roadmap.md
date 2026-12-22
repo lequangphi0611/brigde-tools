@@ -264,7 +264,7 @@ Chi tiết, quyết định, rủi ro đã chấp nhận, ADR, e2e có thể re-
 
 Thứ tự: Đợt 1 (130 → 131 → 132 → 133 → 134 → 135) → Đợt 2 (136 → 137 → 138; 139 độc lập) → Đợt 3 (140 → 141 → 142) → Đợt 4. Đợt 2 và Đợt 3 không phụ thuộc nhau, đổi chỗ được. Cỡ là ước lượng trước khi có spec.
 
-Số story bắt đầu từ **130**: 113–121 đã dùng ở PR #39 (member-self-serve), PR #40 (release-notes) cũng đang dùng 113–120 và cần số mới; chừa 122–129. Nên merge PR #39 trước khi làm 132–135, 139, 140 (cùng chạm hàng đợi dịch, Status trên board, `usage`, key AI).
+Số story bắt đầu từ **130**: 113–121 đã dùng ở PR #39 (member-self-serve), PR #40 (release-notes) đã đổi sang 122–129. Nên merge PR #39 trước khi làm 132–135, 139, 140 (cùng chạm hàng đợi dịch, Status trên board, `usage`, key AI).
 
 **Quyết định của user (2026-12-22):** monitoring chỉ cho máy của user (máy chạy app), session mở ở terminal; bộ quan điểm review sinh **chỉ từ issue** để review PR, không đọc code hay convention.
 
@@ -308,18 +308,18 @@ Không mở tool riêng. Làm 036, 037 (`/coach-retro`) trong [roadmap Prompt Co
 
 ## Có gì mới sau mỗi lần deploy — epic release-notes (approved 2026-12-16)
 
-Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/release-notes.md). Nền tảng dùng chung mọi tool: mỗi story có Mục nháp (agent haiku soạn theo góc người dùng, không từ kỹ thuật); xong campaign / trước merge gom thành Đợt phát hành (owner quyết phát hành hay bỏ qua); người dùng thấy modal "Có gì mới" một lần, lọc theo quyền tool + đối tượng, tài khoản mới không thấy đợt cũ. Không đo sử dụng, không trang lịch sử. Thứ tự (GATE 3): 113 → 114 → 116 → 115 → 117 → dừng (deploy, chờ một story người dùng đi hết vòng: M1) → 118 → 119 → 120. Story người dùng tới PR trước khi 114 merge → orchestrator soạn nháp bù.
+Chi tiết, giả định, đường cắt, ADR: [epics/release-notes.md](epics/release-notes.md). Nền tảng dùng chung mọi tool: mỗi story có Mục nháp (agent haiku soạn theo góc người dùng, không từ kỹ thuật); xong campaign / trước merge gom thành Đợt phát hành (owner quyết phát hành hay bỏ qua); người dùng thấy modal "Có gì mới" một lần, lọc theo quyền tool + đối tượng, tài khoản mới không thấy đợt cũ. Không đo sử dụng, không trang lịch sử. Thứ tự (GATE 3): 122 → 123 → 125 → 124 → 126 → dừng (deploy, chờ một story người dùng đi hết vòng: M1) → 127 → 128 → 129. Story người dùng tới PR trước khi 123 merge → orchestrator soạn nháp bù.
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 113 | Định dạng Mục nháp và Đợt phát hành, schema dùng chung, unit test hợp lệ + từ cấm trong `pnpm verify`, ADR "Có gì mới" | `whats-new` + `scripts/` | – | S | – |
-| 114 | Agent soạn nháp (haiku, chỉ đọc AC + màn hình đổi) ở cuối `/feature`; mục "Có gì mới" trong template PR | tooling | – | S | 113 |
-| 115 | Gom Đợt phát hành gọi tay: ~2–4 điểm, sửa lỗi gom một dòng, cờ phát hành / bỏ qua | tooling | – | S | 113, 114 |
-| 116 | Server đọc + kiểm file đợt lúc khởi động (đợt lỗi: bỏ + log), lọc quyền tool / đối tượng / mốc tài khoản, dấu đã xem theo tài khoản, route `self`, harness | `whats-new` + `server` | – | M | 113 |
-| 117 | Modal "Có gì mới": hiện một lần, gộp mọi đợt chưa xem, đóng = đã xem | shell web (`app/`) | có | M | 116 |
-| 118 | Bước nháp trong `/bugfix`, bước gom khi kết thúc `/campaign` | tooling | – | S | 114, 115 |
-| 119 | `pnpm verify` đỏ khi story ✅ từ 113 trở đi thiếu Mục nháp hoặc "không có note" | `scripts/` | – | S | 113, 118 |
-| 120 | Tab mở từ trước deploy được gợi ý "Có bản mới — Tải lại" (không tự tải lại) | shell web + `server` | có | S–M | 117 |
+| 122 | Định dạng Mục nháp và Đợt phát hành, schema dùng chung, unit test hợp lệ + từ cấm trong `pnpm verify`, ADR "Có gì mới" | `whats-new` + `scripts/` | – | S | – |
+| 123 | Agent soạn nháp (haiku, chỉ đọc AC + màn hình đổi) ở cuối `/feature`; mục "Có gì mới" trong template PR | tooling | – | S | 122 |
+| 124 | Gom Đợt phát hành gọi tay: ~2–4 điểm, sửa lỗi gom một dòng, cờ phát hành / bỏ qua | tooling | – | S | 122, 123 |
+| 125 | Server đọc + kiểm file đợt lúc khởi động (đợt lỗi: bỏ + log), lọc quyền tool / đối tượng / mốc tài khoản, dấu đã xem theo tài khoản, route `self`, harness | `whats-new` + `server` | – | M | 122 |
+| 126 | Modal "Có gì mới": hiện một lần, gộp mọi đợt chưa xem, đóng = đã xem | shell web (`app/`) | có | M | 125 |
+| 127 | Bước nháp trong `/bugfix`, bước gom khi kết thúc `/campaign` | tooling | – | S | 123, 124 |
+| 128 | `pnpm verify` đỏ khi story ✅ từ 122 trở đi thiếu Mục nháp hoặc "không có note" | `scripts/` | – | S | 122, 127 |
+| 129 | Tab mở từ trước deploy được gợi ý "Có bản mới — Tải lại" (không tự tải lại) | shell web + `server` | có | S–M | 126 |
 
 ---
 

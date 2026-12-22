@@ -12,8 +12,9 @@ Loại: epic nền tảng trong app Bridge Tools đã có (dùng chung mọi too
 | 2026-12-16 | GATE 1 — duyệt phạm vi: (1) kênh hiện tại là nói trực tiếp / nhắn riêng từng người, đúng việc muốn bỏ → cần thông báo **trong app**, không dừng ở bậc 0 "dán chat"; (2) 5–20 người dùng, mở app hằng ngày; deploy vài lần/tuần; (3) agent soạn note riêng, model haiku, đầu vào chỉ AC trong spec + màn hình đổi (không đọc diff); soạn **Mục nháp** cuối mỗi `/feature`, `/bugfix`; khi xong campaign hoặc chuẩn bị merge, owner/orchestrator gọi agent gom nháp chưa phát hành thành một **Đợt phát hành** (~2–4 điểm theo góc người dùng); owner duyệt câu chữ trong PR, không thêm cổng; không agent review bằng model; kiểm "không từ kỹ thuật" bằng unit test danh sách từ cấm trong `pnpm verify`; (4) owner/orchestrator quyết từng đợt phát hành hay bỏ qua (cờ trên đợt); người dùng cuối không có tuỳ chọn tắt; (5) bugfix người dùng thấy được gom thành một dòng "Sửa một số lỗi"; (6) hiển thị: modal căn giữa, cuộn được, tự hiện một lần khi có đợt chưa xem, gộp **mọi** đợt đã phát hành chưa xem (mới nhất trên), không gắn đợt với lần deploy; đóng = đã xem; lọc theo quyền tool + đối tượng (mọi người có tool / chỉ admin); tài khoản mới không thấy đợt cũ (mốc = lúc tạo tài khoản, mẫu ADR-0048); (7) **không** trang lịch sử (lỡ đóng là mất, chấp nhận), **không** SSE, **không** đo sử dụng, không màn "ai đã xem". Rủi ro: A2 đóng (bằng chứng user), A1 giảm (mở hằng ngày), A3 xử lý bằng bước gom đợt | user (qua orchestrator) |
 | 2026-12-16 | Options — đề xuất ba hướng (mục 9), khuyến nghị **A** (đợt là file trong repo đọc lúc khởi động; dấu đã xem theo tài khoản ở server; modal + đợt đầu viết tay trước, tooling agent sau). Chờ user chốt ở GATE 2; nếu user nhận A thì có thể gộp GATE 2 vào GATE 3 | strategist (đề xuất) |
 | 2026-12-16 | GATE 2 — chọn lưu server (A), làm đủ phạm vi; thứ tự theo ràng buộc đợt đầu. Cụ thể: (1) "làm hết" = đủ phạm vi MVP mục 4; dấu đã xem + mốc theo tài khoản ở server, C bị loại; (2) **không** viết đợt tay cho relevant-inbox (103–112): đợt thật đầu tiên đến từ story người dùng kế tiếp → định dạng nháp/đợt + bước soạn nháp trong `/feature` (agent haiku) phải xong trước hoặc cùng lúc modal lên máy thật; cổng dùng thật mốc đầu = một tính năng mới thật hiện trong modal mà owner không nhắn riêng; (3) gộp vào epic (mốc sau): tab mở từ trước deploy chạy JS cũ → phát hiện bản mới, gợi ý tải lại, sau tải lại modal hiện (orchestrator grep nhanh `apps/app/web/src`: chưa thấy cơ chế báo bản mới — chưa khẳng định); (4) "trước mốc so theo gì": analyst/ADR chốt, strategist ghi khuyến nghị (mục 10) | user (qua orchestrator) |
-| 2026-12-16 | Roadmap — viết mục 10: story 113–120, ba mốc M1–M3 | strategist (đề xuất, chờ GATE 3) |
-| 2026-12-16 | GATE 3 — duyệt lộ trình 113–120, M1–M3; chạy bằng `/campaign`. Câu mở 1: story người dùng tới PR trước khi 114 merge → orchestrator gọi agent soạn nháp bù (không chặn story khác). Câu mở 3: file đợt lỗi trên máy thật → bỏ đợt đó + ghi log, app vẫn khởi động | user (qua orchestrator) |
+| 2026-12-16 | Roadmap — viết mục 10: story 122–129, ba mốc M1–M3 | strategist (đề xuất, chờ GATE 3) |
+| 2026-12-16 | GATE 3 — duyệt lộ trình 122–129, M1–M3; chạy bằng `/campaign`. Câu mở 1: story người dùng tới PR trước khi 123 merge → orchestrator gọi agent soạn nháp bù (không chặn story khác). Câu mở 3: file đợt lỗi trên máy thật → bỏ đợt đó + ghi log, app vẫn khởi động | user (qua orchestrator) |
+| 2026-12-22 | Đổi số story 113–120 → 122–129 (+9, giữ nguyên thứ tự và nội dung): PR #39 (member-self-serve) đã merge vào `main` với 113–121; roadmap đề xuất 2026-12-22 đã chừa 122–129 cho epic này. Mốc G4 ở 128 thành "số ≥ 122"; số story không theo thứ tự thời gian (vd. 130+ có thể ✅ trước 128), analyst 128 chốt lại mốc | orchestrator (theo số đã chừa ở `docs/product/roadmap.md`) |
 
 ## 1. Vấn đề
 
@@ -126,7 +127,7 @@ G1 là tín hiệu chính; G2–G5 là điều kiện cần kiểm được.
 
 Đã đóng ở GATE 1: 1 (duyệt: owner trong PR), 2 (deploy vài lần/tuần, có bước gom đợt), 3 (kênh: nhắn từng người → cần trong app), 4 (5–20 người, mở hằng ngày), 5 (không lịch sử), 6 (tài khoản mới không thấy đợt cũ), 7 (hai mức đối tượng), 8 (modal tự bật), 9 (bugfix gom "Sửa một số lỗi").
 
-Đóng ở GATE 2: 1 (chọn A), 2 (không viết đợt tay; đợt đầu đến từ story người dùng kế tiếp), 4 (gộp vào epic, story 120). Câu 3 giao analyst/ADR, khuyến nghị ở mục 10. Câu hỏi còn lại cho lộ trình: mục 10, "Câu hỏi còn mở".
+Đóng ở GATE 2: 1 (chọn A), 2 (không viết đợt tay; đợt đầu đến từ story người dùng kế tiếp), 4 (gộp vào epic, story 129). Câu 3 giao analyst/ADR, khuyến nghị ở mục 10. Câu hỏi còn lại cho lộ trình: mục 10, "Câu hỏi còn mở".
 
 ## 9. Phương án
 
@@ -161,59 +162,59 @@ G1 là tín hiệu chính; G2–G5 là điều kiện cần kiểm được.
 
 ## 10. Lộ trình (hướng A, làm đủ phạm vi — GATE 2)
 
-Số story 113–120: số lớn nhất đã dùng là 112 (`docs/features/112-issue-panel-non-modal`, `docs/product/roadmap.md:231`); không roadmap nào khác dùng số > 112. Story chỉ thêm vào `docs/product/roadmap.md` sau khi user duyệt (orchestrator làm). Không ghi ngày. Tốc độ quan sát được: epic relevant-inbox, 10 story (103–112) duyệt 2026-12-15, ✅ tới 2026-12-16 (`docs/product/roadmap.md:227-236`, `docs/product/epics/relevant-inbox.md:11-12`) — chỉ để tham khảo, story tooling ở đây nhỏ hơn.
+Số story 122–129 (lúc viết dùng 113–120; đổi số 2026-12-22 vì PR #39 member-self-serve đã merge với 113–121, xem Nhật ký quyết định). Story chỉ thêm vào `docs/product/roadmap.md` sau khi user duyệt (orchestrator làm). Không ghi ngày. Tốc độ quan sát được: epic relevant-inbox, 10 story (103–112) duyệt 2026-12-15, ✅ tới 2026-12-16 (`docs/product/roadmap.md:227-236`, `docs/product/epics/relevant-inbox.md:11-12`) — chỉ để tham khảo, story tooling ở đây nhỏ hơn.
 
 ### Ràng buộc thứ tự (từ GATE 2)
 
 - Không có đợt viết tay. **Đợt thật đầu tiên** = nháp của story người dùng kế tiếp (ngoài epic này) chạy qua `/feature` → gom → merge → deploy.
-- Vì vậy bước soạn nháp trong `/feature` (114) phải **merge trước khi story người dùng kế tiếp tới bước 7 (PR)** của nó. Nếu story đó xong trước, orchestrator gọi agent soạn nháp bù cho nó (không chờ, không viết tay).
-- Modal (117) lên máy thật **trước hoặc cùng** lần deploy mang đợt đầu. Modal lên trước mà chưa có đợt thì không hiện gì: vô hại, nên không cần giữ lại.
-- Story tooling và story nền của epic này (113–116, 118, 119) không có thay đổi người dùng thấy → nháp "không có note". 117 và 120 xem Câu hỏi còn mở 2.
+- Vì vậy bước soạn nháp trong `/feature` (123) phải **merge trước khi story người dùng kế tiếp tới bước 7 (PR)** của nó. Nếu story đó xong trước, orchestrator gọi agent soạn nháp bù cho nó (không chờ, không viết tay).
+- Modal (126) lên máy thật **trước hoặc cùng** lần deploy mang đợt đầu. Modal lên trước mà chưa có đợt thì không hiện gì: vô hại, nên không cần giữ lại.
+- Story tooling và story nền của epic này (122–125, 127, 128) không có thay đổi người dùng thấy → nháp "không có note". 126 và 129 xem Câu hỏi còn mở 2.
 
 ### Đường găng
 
 ```
-113 định dạng + kiểm (ADR) ─┬─▶ 114 agent soạn nháp + bước /feature ─▶ 115 gom đợt (gọi tay) ─┐
+122 định dạng + kiểm (ADR) ─┬─▶ 123 agent soạn nháp + bước /feature ─▶ 124 gom đợt (gọi tay) ─┐
                             │                                                                  ├─▶ [story người dùng kế tiếp: nháp → gom → merge → deploy] ═▶ M1 dùng thật
-                            └─▶ 116 server: đọc đợt, lọc, dấu đã xem ─▶ 117 modal ────────────┘
-                                                                                     117 ─▶ 120 báo bản mới cho tab cũ (M3)
-114, 115 ─▶ 118 bước /bugfix + /campaign ─▶ 119 kiểm G4 trong verify (M2)
+                            └─▶ 125 server: đọc đợt, lọc, dấu đã xem ─▶ 126 modal ────────────┘
+                                                                                     126 ─▶ 129 báo bản mới cho tab cũ (M3)
+123, 124 ─▶ 127 bước /bugfix + /campaign ─▶ 128 kiểm G4 trong verify (M2)
 ```
 
-Đường găng: 113 → 116 → 117 (nhánh dài nhất về code app); nhánh tooling 113 → 114 → 115 phải kịp trước PR của story người dùng kế tiếp. 114 và 116 song song được sau 113.
+Đường găng: 122 → 125 → 126 (nhánh dài nhất về code app); nhánh tooling 122 → 123 → 124 phải kịp trước PR của story người dùng kế tiếp. 123 và 125 song song được sau 122.
 
-Chuỗi gợi ý cho `/campaign`: 113 → 114 → 116 → 115 → 117 → **dừng: deploy + chờ story người dùng kế tiếp đi hết vòng (M1 dùng thật)** → 118 → 119 → 120. 120 có thể kéo lên ngay sau 117 nếu muốn (độc lập với 118/119).
+Chuỗi gợi ý cho `/campaign`: 122 → 123 → 125 → 124 → 126 → **dừng: deploy + chờ story người dùng kế tiếp đi hết vòng (M1 dùng thật)** → 127 → 128 → 129. 129 có thể kéo lên ngay sau 126 nếu muốn (độc lập với 127/128).
 
 ### Story
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 113 | **Định dạng Mục nháp và Đợt phát hành + kiểm trong `pnpm verify`.** Một file nháp theo story (chỗ đặt gợi ý: thư mục spec của story), một file đợt theo đợt (thư mục trong repo, đi theo zip); thuộc tính của mục: tool (hoặc chung), đối tượng (mọi người có tool / chỉ admin), loại (tính năng / sửa lỗi), câu "giờ bạn làm được gì, ở đâu"; nháp "không có note" kèm lý do; đợt có định danh, ngày, cờ phát hành / bỏ qua, danh sách số story đã gom. Schema một chỗ để server (116) dùng lại. Unit test: mọi file hợp lệ, **danh sách từ cấm** (G5) trên nháp và đợt, đợt chỉ trỏ tới nháp có thật, một nháp thuộc tối đa một đợt. Viết ADR (mục "ADR cần viết" 1), đề xuất thuật ngữ vào `ubiquitous-language.md` | `whats-new` mới (đề xuất, ADR chốt chỗ đặt theo ADR-0028) + `scripts/` kiểm docs | – | S | – |
-| 114 | **Agent soạn nháp (model haiku) + bước trong `/feature`.** Agent mới trong `.claude/agents/` (`model: haiku`), chỉ đọc AC trong spec + mục UI / màn hình đổi, không đọc diff; viết Mục nháp theo định dạng 113 hoặc "không có note" + lý do; chạy ở cuối `/feature` sau verify + review, trước GATE 4, nháp nằm trong PR. Thêm mục "Có gì mới" vào `.github/pull_request_template.md` để owner duyệt câu chữ trong PR (không thêm cổng). Không agent review bằng model | tooling (`.claude/agents`, `.claude/skills/feature`, template PR) | – | S | 113 |
-| 115 | **Gom Đợt phát hành, gọi tay.** Chế độ gom của agent 114 (hoặc agent haiku thứ hai — analyst chọn): đọc mọi nháp chưa thuộc đợt nào, viết **một file đợt mới** ~2–4 điểm theo góc người dùng, gộp mọi nháp sửa lỗi thành một dòng "Sửa một số lỗi", giữ tool + đối tượng của từng điểm, đặt cờ phát hành / bỏ qua theo lời owner; không sửa/xoá file nháp. Cách gọi cho owner/orchestrator "chuẩn bị merge" (skill nhỏ hoặc mục trong skill có sẵn, analyst chọn) | tooling | – | S | 113, 114 |
-| 116 | **Server: đợt chưa xem của tôi + dấu đã xem.** Đọc và kiểm file đợt lúc khởi động (schema 113; đường dẫn đọc từ thư mục release, mục 6 "Cần kiểm chứng"); lọc theo quyền tool (ADR-0031) + đối tượng + **mốc tài khoản** (`created_at`, mẫu ADR-0048) + cờ phát hành; bảng dấu đã xem theo tài khoản (migration mới, ADR-0008); route `{ tool: "app", access: "self" }` lấy đợt chưa xem và đánh dấu đã xem; không route/log nào lộ "ai đã xem". Harness: nhánh fake trỏ thư mục đợt giả, `/__test__` nạp đợt cho e2e. Nếu analyst thấy quá một ngày: tách "đọc + lọc + lấy" và "dấu đã xem" | `whats-new` mới + Identity & Access (chỉ đọc qua ID / port) + `server` | – | M | 113 |
-| 117 | **Modal "Có gì mới".** Ở `app/` của web (shell, luật `app → tools → shared`); tự hiện một lần sau đăng nhập / tải trang khi có đợt chưa xem; gộp mọi đợt chưa xem, mới nhất trên, cuộn được; đóng = đã xem (mọi trình duyệt của tài khoản thôi hiện); không có đợt thì không hiện gì; không hiện trên trang đăng nhập / link mời. Bàn phím, focus, Esc theo mẫu modal có sẵn của shell (designer) | shell web (`app/`) | có | M | 116 |
-| 118 | **Bước nháp trong `/bugfix` + bước gom trong `/campaign`.** `/bugfix`: lỗi người dùng thấy được → nháp loại sửa lỗi, không thấy → "không có note"; `/campaign`: khi kết thúc chiến dịch (trước PR) gọi gom 115, owner quyết cờ phát hành / bỏ qua | tooling (`.claude/skills/bugfix`, `.claude/skills/campaign`) | – | S | 114, 115 |
-| 119 | **Kiểm G4 trong `pnpm verify`:** mọi story ✅ có số ≥ 113 (mốc bắt đầu epic, analyst xác nhận) có Mục nháp hoặc "không có note"; thông báo lỗi chỉ ra số story thiếu | `scripts/` kiểm docs | – | S | 113, 118 |
-| 120 | **Báo bản mới cho tab mở từ trước deploy.** Tab đang chạy JS cũ phát hiện server đã là bản khác (gợi ý: so `version` của build-info, ADR-0026, đã có ở trang Tình trạng — analyst chọn cách và lúc kiểm, ví dụ khi tab được focus lại; không thêm chủ đề SSE riêng cho "Có gì mới", GATE 1); hiện gợi ý "Có bản mới — Tải lại", **không tự tải lại**; sau tải lại, modal 117 hiện nếu có đợt chưa xem. Áp cho mọi tool, cả khi không có đợt. Chưa thấy cơ chế này trong `apps/app/web/src` (grep của orchestrator, chưa khẳng định) — analyst kiểm lại trước | shell web (`app/`) + `server` | có | S–M | 117 |
+| 122 | **Định dạng Mục nháp và Đợt phát hành + kiểm trong `pnpm verify`.** Một file nháp theo story (chỗ đặt gợi ý: thư mục spec của story), một file đợt theo đợt (thư mục trong repo, đi theo zip); thuộc tính của mục: tool (hoặc chung), đối tượng (mọi người có tool / chỉ admin), loại (tính năng / sửa lỗi), câu "giờ bạn làm được gì, ở đâu"; nháp "không có note" kèm lý do; đợt có định danh, ngày, cờ phát hành / bỏ qua, danh sách số story đã gom. Schema một chỗ để server (125) dùng lại. Unit test: mọi file hợp lệ, **danh sách từ cấm** (G5) trên nháp và đợt, đợt chỉ trỏ tới nháp có thật, một nháp thuộc tối đa một đợt. Viết ADR (mục "ADR cần viết" 1), đề xuất thuật ngữ vào `ubiquitous-language.md` | `whats-new` mới (đề xuất, ADR chốt chỗ đặt theo ADR-0028) + `scripts/` kiểm docs | – | S | – |
+| 123 | **Agent soạn nháp (model haiku) + bước trong `/feature`.** Agent mới trong `.claude/agents/` (`model: haiku`), chỉ đọc AC trong spec + mục UI / màn hình đổi, không đọc diff; viết Mục nháp theo định dạng 122 hoặc "không có note" + lý do; chạy ở cuối `/feature` sau verify + review, trước GATE 4, nháp nằm trong PR. Thêm mục "Có gì mới" vào `.github/pull_request_template.md` để owner duyệt câu chữ trong PR (không thêm cổng). Không agent review bằng model | tooling (`.claude/agents`, `.claude/skills/feature`, template PR) | – | S | 122 |
+| 124 | **Gom Đợt phát hành, gọi tay.** Chế độ gom của agent 123 (hoặc agent haiku thứ hai — analyst chọn): đọc mọi nháp chưa thuộc đợt nào, viết **một file đợt mới** ~2–4 điểm theo góc người dùng, gộp mọi nháp sửa lỗi thành một dòng "Sửa một số lỗi", giữ tool + đối tượng của từng điểm, đặt cờ phát hành / bỏ qua theo lời owner; không sửa/xoá file nháp. Cách gọi cho owner/orchestrator "chuẩn bị merge" (skill nhỏ hoặc mục trong skill có sẵn, analyst chọn) | tooling | – | S | 122, 123 |
+| 125 | **Server: đợt chưa xem của tôi + dấu đã xem.** Đọc và kiểm file đợt lúc khởi động (schema 122; đường dẫn đọc từ thư mục release, mục 6 "Cần kiểm chứng"); lọc theo quyền tool (ADR-0031) + đối tượng + **mốc tài khoản** (`created_at`, mẫu ADR-0048) + cờ phát hành; bảng dấu đã xem theo tài khoản (migration mới, ADR-0008); route `{ tool: "app", access: "self" }` lấy đợt chưa xem và đánh dấu đã xem; không route/log nào lộ "ai đã xem". Harness: nhánh fake trỏ thư mục đợt giả, `/__test__` nạp đợt cho e2e. Nếu analyst thấy quá một ngày: tách "đọc + lọc + lấy" và "dấu đã xem" | `whats-new` mới + Identity & Access (chỉ đọc qua ID / port) + `server` | – | M | 122 |
+| 126 | **Modal "Có gì mới".** Ở `app/` của web (shell, luật `app → tools → shared`); tự hiện một lần sau đăng nhập / tải trang khi có đợt chưa xem; gộp mọi đợt chưa xem, mới nhất trên, cuộn được; đóng = đã xem (mọi trình duyệt của tài khoản thôi hiện); không có đợt thì không hiện gì; không hiện trên trang đăng nhập / link mời. Bàn phím, focus, Esc theo mẫu modal có sẵn của shell (designer) | shell web (`app/`) | có | M | 125 |
+| 127 | **Bước nháp trong `/bugfix` + bước gom trong `/campaign`.** `/bugfix`: lỗi người dùng thấy được → nháp loại sửa lỗi, không thấy → "không có note"; `/campaign`: khi kết thúc chiến dịch (trước PR) gọi gom 124, owner quyết cờ phát hành / bỏ qua | tooling (`.claude/skills/bugfix`, `.claude/skills/campaign`) | – | S | 123, 124 |
+| 128 | **Kiểm G4 trong `pnpm verify`:** mọi story ✅ có số ≥ 122 (mốc bắt đầu epic, analyst xác nhận) có Mục nháp hoặc "không có note"; thông báo lỗi chỉ ra số story thiếu | `scripts/` kiểm docs | – | S | 122, 127 |
+| 129 | **Báo bản mới cho tab mở từ trước deploy.** Tab đang chạy JS cũ phát hiện server đã là bản khác (gợi ý: so `version` của build-info, ADR-0026, đã có ở trang Tình trạng — analyst chọn cách và lúc kiểm, ví dụ khi tab được focus lại; không thêm chủ đề SSE riêng cho "Có gì mới", GATE 1); hiện gợi ý "Có bản mới — Tải lại", **không tự tải lại**; sau tải lại, modal 126 hiện nếu có đợt chưa xem. Áp cho mọi tool, cả khi không có đợt. Chưa thấy cơ chế này trong `apps/app/web/src` (grep của orchestrator, chưa khẳng định) — analyst kiểm lại trước | shell web (`app/`) + `server` | có | S–M | 126 |
 
 ### M1 — Đợt đầu tới người dùng (walking skeleton)
 
-113 → 114 → 115; 113 → 116 → 117; rồi một story người dùng kế tiếp đi hết vòng.
+122 → 123 → 124; 122 → 125 → 126; rồi một story người dùng kế tiếp đi hết vòng.
 
-**Xong khi:** 113–117 đã merge và deploy; story người dùng kế tiếp có Mục nháp do agent soạn trong PR; owner/orchestrator gom ra một đợt, owner duyệt câu chữ trong PR, merge, deploy; test từ cấm chạy trong `pnpm verify`.
+**Xong khi:** 122–126 đã merge và deploy; story người dùng kế tiếp có Mục nháp do agent soạn trong PR; owner/orchestrator gom ra một đợt, owner duyệt câu chữ trong PR, merge, deploy; test từ cấm chạy trong `pnpm verify`.
 **Cổng dùng thật:** trên máy Windows thật, **một tính năng mới thật xuất hiện trong modal của người dùng mà owner không phải nhắn riêng** (G1). Kiểm kèm bảng G2/G3: 1 admin + 1 member, hai trình duyệt cho cùng tài khoản (hiện đúng một lần), member không thấy điểm của tool mình không được cấp hay điểm "chỉ admin", tài khoản tạo qua link mời sau ngày của đợt không thấy đợt đó. Ghi số chỗ owner phải sửa câu chữ của đợt đầu (A3, A8) vào Nhật ký khi replan.
 
 ### M2 — Workflow đủ và tự kiểm
 
-118 → 119.
+127 → 128.
 
-**Xong khi:** `/bugfix` sinh nháp (hoặc "không có note"), `/campaign` kết thúc bằng bước gom; `pnpm verify` đỏ nếu một story ✅ từ 113 trở đi thiếu nháp.
+**Xong khi:** `/bugfix` sinh nháp (hoặc "không có note"), `/campaign` kết thúc bằng bước gom; `pnpm verify` đỏ nếu một story ✅ từ 122 trở đi thiếu nháp.
 **Cổng dùng thật:** một chiến dịch hoặc một bugfix người dùng thấy được kết thúc ra một đợt có dòng "Sửa một số lỗi", không ai phải nhớ gọi agent bằng tay.
 
 ### M3 — Tab cũ sau deploy
 
-120.
+129.
 
 **Xong khi:** tab mở từ trước deploy hiện gợi ý tải lại; tải lại thì modal hiện (nếu có đợt chưa xem).
 **Cổng dùng thật:** deploy thật trong lúc một người đang mở app: người đó thấy gợi ý, tải lại, thấy modal. Sau 2–3 lần deploy có đợt: owner xác nhận G1 (`/roadmap replan`).
@@ -235,21 +236,21 @@ Chuỗi gợi ý cho `/campaign`: 113 → 114 → 116 → 115 → 117 → **dừ
 
 | Có thể dời | Lý do giữ được |
 |---|---|
-| 120 Báo bản mới | Người dùng mở app hằng ngày (GATE 1); modal hiện ở lần tải trang kế tiếp |
-| 119 Kiểm G4 | Owner thấy thiếu mục "Có gì mới" trong PR (template 114) |
-| 118 Bước `/bugfix` + `/campaign` | Orchestrator gọi agent soạn / gom bằng tay; bugfix nhỏ thì bỏ qua được |
-| 115 phần gọi tự động | Gom tay theo cách gọi của 115 là đủ cho nhịp vài lần/tuần |
+| 129 Báo bản mới | Người dùng mở app hằng ngày (GATE 1); modal hiện ở lần tải trang kế tiếp |
+| 128 Kiểm G4 | Owner thấy thiếu mục "Có gì mới" trong PR (template 123) |
+| 127 Bước `/bugfix` + `/campaign` | Orchestrator gọi agent soạn / gom bằng tay; bugfix nhỏ thì bỏ qua được |
+| 124 phần gọi tự động | Gom tay theo cách gọi của 124 là đủ cho nhịp vài lần/tuần |
 
-**Không nên cắt:** 113 (định dạng + từ cấm: mọi thứ khác đọc theo nó); 114 (không có nó thì không có đợt nào — GATE 2 bỏ đợt viết tay); 116 với dấu đã xem ở server và mốc tài khoản (quyết định GATE 2, G2, G3); lọc theo quyền tool trong 116 (lộ tính năng của tool người đó không được cấp, trái ADR-0031); 117. Không thêm trang lịch sử, SSE, đo sử dụng, màn "ai đã xem" khi làm bất kỳ story nào (GATE 1).
+**Không nên cắt:** 122 (định dạng + từ cấm: mọi thứ khác đọc theo nó); 123 (không có nó thì không có đợt nào — GATE 2 bỏ đợt viết tay); 125 với dấu đã xem ở server và mốc tài khoản (quyết định GATE 2, G2, G3); lọc theo quyền tool trong 125 (lộ tính năng của tool người đó không được cấp, trái ADR-0031); 126. Không thêm trang lịch sử, SSE, đo sử dụng, màn "ai đã xem" khi làm bất kỳ story nào (GATE 1).
 
-### Khuyến nghị cho "trước mốc so theo gì" (analyst 116 / ADR chốt)
+### Khuyến nghị cho "trước mốc so theo gì" (analyst 125 / ADR chốt)
 
 **So với ngày ghi trên đợt** (đặt lúc gom, trước merge). Lý do: tất định, kiểm được bằng file và e2e, không cần lưu thêm trạng thái; không dính rollback DB. Cái giá: tài khoản tạo giữa lúc gom và lúc deploy (thường vài ngày) lỡ đợt đó — chấp nhận được vì người mới thường được owner hướng dẫn trực tiếp. Phương án "lúc app thấy đợt lần đầu" cần bảng ghi lần đầu thấy mỗi đợt, lùi theo rollback (ADR-0027) và khó dựng trong e2e; chỉ đáng nếu owner thấy người mới hay lỡ đợt.
 
 ### ADR cần viết (không viết ở đây)
 
-1. **Có gì mới** (viết ở 113, bổ sung ở 116): định dạng + vị trí file nháp và file đợt; quy tắc "chưa phát hành" (nháp chưa thuộc đợt nào); chỗ đặt context `whats-new` theo ADR-0028; server đọc/kiểm đợt lúc khởi động và **hành vi khi file đợt lỗi** trên máy thật (khuyến nghị: bỏ đợt lỗi, log mã, app chạy tiếp); dấu đã xem theo tài khoản + mốc tài khoản (so ngày trên đợt, mục trên); hành vi khi rollback (A7); cấm hiển thị/xuất/log "ai đã xem".
-2. **Phát hiện bản mới ở tab đang mở** (120) — chỉ cần nếu cách chọn chạm mọi request (header phiên bản trên `/api/*`) hoặc thêm endpoint chung của shell; nếu chỉ đọc lại build-info sẵn có thì ghi vào ADR 1 hoặc hướng dẫn shell là đủ.
+1. **Có gì mới** (viết ở 122, bổ sung ở 125): định dạng + vị trí file nháp và file đợt; quy tắc "chưa phát hành" (nháp chưa thuộc đợt nào); chỗ đặt context `whats-new` theo ADR-0028; server đọc/kiểm đợt lúc khởi động và **hành vi khi file đợt lỗi** trên máy thật (khuyến nghị: bỏ đợt lỗi, log mã, app chạy tiếp); dấu đã xem theo tài khoản + mốc tài khoản (so ngày trên đợt, mục trên); hành vi khi rollback (A7); cấm hiển thị/xuất/log "ai đã xem".
+2. **Phát hiện bản mới ở tab đang mở** (129) — chỉ cần nếu cách chọn chạm mọi request (header phiên bản trên `/api/*`) hoặc thêm endpoint chung của shell; nếu chỉ đọc lại build-info sẵn có thì ghi vào ADR 1 hoặc hướng dẫn shell là đủ.
 
 Không cần ADR cho việc dùng model haiku ở agent soạn/gom: là quyết định tooling, ghi trong skill.
 
@@ -266,8 +267,8 @@ Không cần ADR cho việc dùng model haiku ở agent soạn/gom: là quyết 
 
 ### Câu hỏi còn mở
 
-1. **(Đóng GATE 3: soạn nháp bù)** Story người dùng kế tiếp (đem đợt đầu) là story nào, và có chạy song song với 113–117 không? Nếu nó tới PR trước khi 114 merge, orchestrator gọi agent soạn nháp bù cho nó — user đồng ý cách này không?
-2. (Không chặn) Story của chính epic có nháp không: 117 (modal tự giới thiệu chính nó) khuyến nghị "không có note"; 120 (gợi ý tải lại) khuyến nghị **có** một dòng chung. Đồng ý?
-3. **(Đóng GATE 3: bỏ đợt + log)** (Analyst 116) File đợt lỗi định dạng trên máy thật (đã lọt verify): bỏ đợt đó + log hay dừng khởi động? Khuyến nghị bỏ đợt + log.
-4. (Analyst 120) Gợi ý tải lại hay tự tải lại; kiểm lúc nào (focus lại tab, chuyển trang, theo chu kỳ). Khuyến nghị gợi ý, kiểm khi tab focus lại.
-5. (Analyst 115) Một agent hai chế độ (soạn / gom) hay hai agent; cách owner gọi gom (skill riêng hay mục trong `/feature` bước 7 khi "chuẩn bị merge").
+1. **(Đóng GATE 3: soạn nháp bù)** Story người dùng kế tiếp (đem đợt đầu) là story nào, và có chạy song song với 122–126 không? Nếu nó tới PR trước khi 123 merge, orchestrator gọi agent soạn nháp bù cho nó — user đồng ý cách này không?
+2. (Không chặn) Story của chính epic có nháp không: 126 (modal tự giới thiệu chính nó) khuyến nghị "không có note"; 129 (gợi ý tải lại) khuyến nghị **có** một dòng chung. Đồng ý?
+3. **(Đóng GATE 3: bỏ đợt + log)** (Analyst 125) File đợt lỗi định dạng trên máy thật (đã lọt verify): bỏ đợt đó + log hay dừng khởi động? Khuyến nghị bỏ đợt + log.
+4. (Analyst 129) Gợi ý tải lại hay tự tải lại; kiểm lúc nào (focus lại tab, chuyển trang, theo chu kỳ). Khuyến nghị gợi ý, kiểm khi tab focus lại.
+5. (Analyst 124) Một agent hai chế độ (soạn / gom) hay hai agent; cách owner gọi gom (skill riêng hay mục trong `/feature` bước 7 khi "chuẩn bị merge").
