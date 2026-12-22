@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Nối dây agent soạn Mục nháp "Có gì mới" (123, D-6; epic release-notes GATE 1 điểm 3). Chỉ khoá vài chuỗi chủ chốt trong file văn bản:
+ * Nối dây agent soạn Mục nháp "Có gì mới" (123, D-6; epic release-notes GATE 1 điểm 3) và agent + skill gom Đợt phát hành (124, D-6). Chỉ khoá vài chuỗi chủ chốt trong file văn bản:
  * agent chạy model haiku và không có tool đọc diff, `/feature` có bước 6b sau Review và trước Bước 7 (GATE 4), template PR có mục
  * "Có gì mới". Không kiểm câu chữ hay chất lượng nháp: owner duyệt trong PR; định dạng nháp do `whats-new-files.test.ts` kiểm.
  * Đỏ → mỗi dòng nêu `<file tương đối gốc repo>: <điều thiếu>`.
@@ -13,6 +13,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const AGENT = ".claude/agents/whats-new-writer.md";
 const SKILL = ".claude/skills/feature/SKILL.md";
 const PR_TEMPLATE = ".github/pull_request_template.md";
+const BATCH_AGENT = ".claude/agents/whats-new-batcher.md";
+const BATCH_SKILL = ".claude/skills/whats-new/SKILL.md";
 
 const read = (rel: string): string => {
   const abs = path.join(REPO, rel);
@@ -125,5 +127,68 @@ describe("template PR có mục Có gì mới (123, AC-10)", () => {
     if (!(iAc >= 0 && iNew > iAc && iVerify > iNew)) problems.push(`${PR_TEMPLATE}: cần "## Có gì mới" giữa "## Acceptance criteria → test" và "## Verify"`);
     if (!section(read(SKILL), "## Bước 7").includes("Có gì mới")) problems.push(`${SKILL}: mục Bước 7 không nhắc mục "Có gì mới" của PR`);
     expect(problems).toEqual([]);
+  });
+});
+
+describe("agent whats-new-batcher (124, AC-7)", () => {
+  const md = read(BATCH_AGENT);
+  const fm = frontmatter(md);
+  const tools = (fm.get("tools") ?? "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => t !== "");
+
+  it("tồn tại, name whats-new-batcher, model haiku, có description", () => {
+    const problems: string[] = [];
+    if (md === "") problems.push(`${BATCH_AGENT}: không có file`);
+    if (fm.get("name") !== "whats-new-batcher") problems.push(`${BATCH_AGENT}: name phải là "whats-new-batcher"`);
+    if (fm.get("model") !== "haiku") problems.push(`${BATCH_AGENT}: model phải là "haiku"`);
+    if ((fm.get("description") ?? "") === "") problems.push(`${BATCH_AGENT}: thiếu description`);
+    expect(problems).toEqual([]);
+  });
+
+  it("tools chỉ trong Read, Write, Edit (có Read và Write); không Glob, Grep, Bash, web, MCP", () => {
+    const allowed = ["Read", "Write", "Edit"];
+    const problems: string[] = [];
+    for (const need of ["Read", "Write"]) if (!tools.includes(need)) problems.push(`${BATCH_AGENT}: tools thiếu ${need}`);
+    for (const t of tools) {
+      if (["Glob", "Grep", "Bash", "WebSearch", "WebFetch"].includes(t) || t.startsWith("mcp__")) problems.push(`${BATCH_AGENT}: tools có ${t}`);
+      else if (!allowed.includes(t)) problems.push(`${BATCH_AGENT}: tools có ${t} (ngoài Read, Write, Edit)`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("trỏ tới nguồn định dạng, danh sách từ cấm và thư mục đợt", () => {
+    const needles = ["docs/architecture/adr/0059-whats-new-format.md", "apps/app/src/contexts/whats-new/domain/forbidden-terms.ts", "apps/app/whats-new"];
+    expect(needles.filter((n) => !md.includes(n)).map((n) => `${BATCH_AGENT}: thiếu "${n}"`)).toEqual([]);
+  });
+});
+
+describe("skill /whats-new gom (124, AC-11)", () => {
+  const md = read(BATCH_SKILL);
+  const fm = frontmatter(md);
+
+  it("tồn tại, name whats-new", () => {
+    const problems: string[] = [];
+    if (md === "") problems.push(`${BATCH_SKILL}: không có file`);
+    if (fm.get("name") !== "whats-new") problems.push(`${BATCH_SKILL}: name phải là "whats-new"`);
+    expect(problems).toEqual([]);
+  });
+
+  it("nhắc agent gom, lệnh đầu vào, cờ phát hành / bỏ qua, commit đợt và dự phòng general-purpose", () => {
+    const needles = ["whats-new-batcher", "pnpm -s whats-new-unreleased", "phát hành", "bỏ qua", "docs(whats-new): batch", "general-purpose"];
+    expect(needles.filter((n) => !md.includes(n)).map((n) => `${BATCH_SKILL}: thiếu "${n}"`)).toEqual([]);
+  });
+
+  it("không thêm cổng: không chứa chữ GATE", () => {
+    expect(md.includes("GATE") ? [`${BATCH_SKILL}: có chữ "GATE" (gom không là cổng duyệt)`] : []).toEqual([]);
+  });
+});
+
+describe("package.json gốc có lệnh in đầu vào gom (124, AC-6)", () => {
+  it('script "whats-new-unreleased" = "tsx scripts/whats-new/unreleased.ts"', () => {
+    const pkg = JSON.parse(read("package.json") || "{}") as { scripts?: Record<string, string> };
+    const cmd = pkg.scripts?.["whats-new-unreleased"];
+    expect(cmd === "tsx scripts/whats-new/unreleased.ts" ? [] : [`package.json: script "whats-new-unreleased" phải là "tsx scripts/whats-new/unreleased.ts" (đang là ${String(cmd)})`]).toEqual([]);
   });
 });
