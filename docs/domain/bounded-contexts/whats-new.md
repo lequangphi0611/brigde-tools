@@ -16,12 +16,12 @@ Phụ thuộc: không import `tools/`, `server/`, `test-harness/`, context khác
 - `apps/app/src/contexts/whats-new/domain/forbidden-terms.ts`: từ cấm G5 (`WHATS_NEW_FORBIDDEN_TERMS`, `WHATS_NEW_FORBIDDEN_PATTERNS`, `forbiddenTermsIn`); agent soạn (123) và gom (124) đọc file này.
 - `apps/app/src/contexts/whats-new/domain/release-rules.ts`: `unreleasedStories`, `batchReferenceProblems` (vấn đề có `story`, `batchIds`, `message`).
 - `apps/app/src/contexts/whats-new/infrastructure/whats-new-schema.ts`: zod strict, `parseWhatsNewDraft`, `parseWhatsNewBatch` → `{ ok, value } | { ok: false, problems }` (vấn đề `<đường dẫn trường>: <mô tả>`, JSON hỏng → `invalid_json`).
-- `apps/app/src/contexts/whats-new/infrastructure/whats-new-files.ts`: `WHATS_NEW_BATCH_DIR`, `readWhatsNewBatchDir`, `readWhatsNewDrafts` (không ném, không log).
-- Kiểm toàn repo trong `pnpm verify`: `scripts/whats-new/whats-new-files.test.ts`.
+- `apps/app/src/contexts/whats-new/infrastructure/whats-new-files.ts`: `WHATS_NEW_BATCH_DIR`, `readWhatsNewBatchDir`, `readWhatsNewDrafts`, `whatsNewRepoProblems` (kiểm toàn repo: dòng lỗi `<file tương đối gốc repo>: <đường dẫn trường>: <vấn đề>`) (không ném, không log); `WHATS_NEW_DRAFT_FILE` = `whats-new.json`.
+- Kiểm toàn repo trong `pnpm verify`: `scripts/whats-new/whats-new-files.test.ts` (chỉ gọi `whatsNewRepoProblems`, mong `[]`).
 
 ## Invariant (kiểm trong `pnpm verify`)
 - Mọi nháp và đợt có mặt trong repo hợp lệ theo schema (trường thừa là lỗi).
-- `text` của mọi mục không chứa từ cấm (so theo từ, ranh giới chữ/số Unicode, không phân biệt hoa thường); lý do `noNote` không bị kiểm.
+- `text` của mọi mục không chứa từ cấm (so theo từ, ranh giới chữ/dấu tổ hợp/số Unicode, không phân biệt hoa thường; mã HTTP 400–599 trong ngoặc không bị coi là số story); lý do `noNote` không bị kiểm.
 - Một story nằm trong tối đa một đợt; đợt chỉ gom nháp có ghi chú tồn tại; `id` đợt = tên file; không hai thư mục story cùng số cùng có nháp.
 - Chưa phát hành = nháp có ghi chú chưa thuộc đợt nào (đợt bỏ qua cũng tính). Gom không sửa/xoá nháp.
 
