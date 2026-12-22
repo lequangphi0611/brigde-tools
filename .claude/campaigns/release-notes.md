@@ -14,7 +14,7 @@
 | 3 | 125 | /feature | ✅ | 68e1efb |
 | 4 | 124 | /feature | ✅ | c3e60a6 |
 | 5 | 126 | /feature | ✅ | 402bc14 |
-| 6 | 127 | /feature | chờ | |
+| 6 | 127 | /feature | đang làm | |
 | 7 | 128 | /feature | chờ | |
 | 8 | 129 | /feature | chờ | |
 
