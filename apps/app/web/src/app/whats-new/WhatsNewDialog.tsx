@@ -22,7 +22,7 @@ function canRestoreFocus(el: Element | null): el is HTMLElement {
 /**
  * Hộp "Có gì mới" (126, mục UI của spec): `Dialog` primitive `wide`, focus vào vùng thân (cuộn được ngay bằng phím, Enter lỡ tay không đóng).
  * Mỗi đợt một `section` (ngày `dd/MM/yyyy`), mỗi mục một `li` có nhãn tool và nhãn "Chỉ admin". Phím trong hộp không lan tới listener ở
- * `document` (vd. Esc của panel issue 112): `stopPropagation`, không `preventDefault` (để `cancel` của `<dialog>` vẫn chạy). Đóng xong trả focus
+ * `document` (vd. Esc của panel issue 112): `stopPropagation`; header và thanh nút `tabIndex={-1}` để bấm chuột vào chữ không đẩy focus ra `body` (ngoài vùng chặn phím), không `preventDefault` (để `cancel` của `<dialog>` vẫn chạy). Đóng xong trả focus
  * về phần tử có focus trước khi hộp mở nếu còn dùng được và chưa ai lấy focus.
  */
 export function WhatsNewDialog({ batches, tools, onClose }: WhatsNewDialogProps) {
@@ -46,7 +46,7 @@ export function WhatsNewDialog({ batches, tools, onClose }: WhatsNewDialogProps)
   return (
     <Dialog testId="whats-new-dialog" labelledBy={titleId} describedBy={leadId} initialFocus={[BODY_SELECTOR]} onDismiss={onClose} wide data-batch-count={String(view.length)}>
       <div className={styles.contents} onKeyDown={stopKeys}>
-        <div className={styles.header}>
+        <div className={styles.header} tabIndex={-1}>
           <h2 id={titleId} className={`${styles.title} t-title-section`} data-testid="whats-new-title">
             {WHATS_NEW_COPY.title}
           </h2>
@@ -85,7 +85,7 @@ export function WhatsNewDialog({ batches, tools, onClose }: WhatsNewDialogProps)
             );
           })}
         </div>
-        <div className={styles.actions}>
+        <div className={styles.actions} tabIndex={-1}>
           <Button variant="primary" data-testid="whats-new-close" onClick={onClose}>
             {WHATS_NEW_COPY.close}
           </Button>

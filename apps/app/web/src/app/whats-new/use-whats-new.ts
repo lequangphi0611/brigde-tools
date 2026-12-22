@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { useSession } from "../identity/use-session.ts";
 import { fetchWhatsNew, putWhatsNewSeen, whatsNewQueryKey } from "./api.ts";
@@ -23,6 +23,9 @@ export function useWhatsNew(): { readonly batches: readonly WhatsNewBatchDto[] |
     retry: false,
   });
 
+  // Ghi qua `useMutation` (luật "Ghi" của web): không invalidate gì (query đang tắt, D-2); `putWhatsNewSeen` không ném (lỗi bị nuốt, D-4).
+  const { mutate: markSeen } = useMutation({ mutationFn: putWhatsNewSeen });
+
   const asked = useRef(false);
   useEffect(() => {
     if (!ready || asked.current) return;
@@ -39,8 +42,8 @@ export function useWhatsNew(): { readonly batches: readonly WhatsNewBatchDto[] |
     closed.current = true;
     const ids = shownBatchIds(state.batches);
     dispatch({ type: "close" });
-    void putWhatsNewSeen(ids);
-  }, [state]);
+    markSeen(ids);
+  }, [state, markSeen]);
 
   return { batches: state.kind === "open" ? state.batches : null, close };
 }

@@ -28,3 +28,5 @@
 .text { color: var(--ink); overflow-wrap: anywhere; }
 
 .actions { display: flex; justify-content: flex-end; }
+/* `tabIndex={-1}` chỉ để bấm chuột giữ focus trong hộp (Esc không lan, 126); không vẽ viền. */
+.header:focus, .actions:focus { outline: none; }
