@@ -34,17 +34,18 @@ describe("batchReferenceProblems (122, AC-7)", () => {
   it("đợt gom story không có nháp", () => {
     const problems = batchReferenceProblems(drafts, [batch("2026-12-30-c", true, ["140"])]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("2026-12-30-c");
-    expect(problems[0]).toContain('"140"');
-    expect(problems[0]).toContain("không có nháp");
+    expect(problems[0]).toMatchObject({ story: "140", batchIds: ["2026-12-30-c"] });
+    expect(problems[0]?.message).toContain("2026-12-30-c");
+    expect(problems[0]?.message).toContain('"140"');
+    expect(problems[0]?.message).toContain("không có nháp");
   });
 
   it("đợt gom nháp không có note", () => {
     const problems = batchReferenceProblems(drafts, [batch("2026-12-30-c", true, ["132"])]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("2026-12-30-c");
-    expect(problems[0]).toContain('"132"');
-    expect(problems[0]).toContain("không có ghi chú để gom");
+    expect(problems[0]?.message).toContain("2026-12-30-c");
+    expect(problems[0]?.message).toContain('"132"');
+    expect(problems[0]?.message).toContain("không có ghi chú để gom");
   });
 
   it("story nằm trong hai đợt", () => {
@@ -52,14 +53,16 @@ describe("batchReferenceProblems (122, AC-7)", () => {
     const B2 = batch("2026-12-31-b", false, ["130"]);
     const problems = batchReferenceProblems(drafts, [A2, B2]);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain('"130"');
-    expect(problems[0]).toContain("2026-12-30-a");
-    expect(problems[0]).toContain("2026-12-31-b");
+    expect(problems[0]?.message).toContain('"130"');
+    expect(problems[0]?.message).toContain("2026-12-30-a");
+    expect(problems[0]?.message).toContain("2026-12-31-b");
+    expect(problems[0]?.batchIds).toEqual(["2026-12-30-a", "2026-12-31-b"]);
   });
 
   it("hai nháp cùng số story (số mơ hồ)", () => {
     const problems = batchReferenceProblems([note("130"), noNote("130")], []);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain('"130"');
+    expect(problems[0]).toMatchObject({ story: "130", batchIds: [] });
+    expect(problems[0]?.message).toContain('"130"');
   });
 });
