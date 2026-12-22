@@ -1,9 +1,9 @@
 # Vision — Todo (tool trong Bridge Tools)
 
-- Trạng thái: draft (discovery đã trả lời, phương án đã chọn: hướng 3; lộ trình chờ duyệt)
+- Trạng thái: approved (2026-12-22; phương án: hướng 3, sticky issue tự đầy)
 - Ngày: 2026-12-22
 - Loại: tool mới trong app "Bridge Tools" (ADR-0017, ADR-0028: `<tool>` = `todo` ở mọi nơi)
-- Lộ trình: [roadmap.md](roadmap.md) (draft)
+- Lộ trình: [roadmap.md](roadmap.md) (approved)
 
 ## Nhật ký quyết định
 
