@@ -10,7 +10,7 @@
 |---|---|---|
 | 2026-12-22 | GATE 2: chọn hướng 3, nguyên văn: "Đồng ý sticky tự đầy, chia story đi" | user (qua orchestrator) |
 | 2026-12-22 | Thứ tự trong hướng đã trình: bảng gõ tay + Hôm nay → sticky issue → cờ, hạn, gợi ý → dùng thật → AI nhập nhanh | nằm trong hướng user đồng ý |
-| 2026-12-22 | GATE 3: duyệt lộ trình 145–153. Nguyên văn: "tôi duyệt lộ trình này, chạy bước tạo campaign và roadmap luôn, không đi vào làm feature ngay". Chưa trả lời: re-lock e2e 088 ở story 145; A1–A3 vẫn là giả định | user |
+| 2026-12-22 | GATE 3: duyệt lộ trình 145–153. Nguyên văn: "tôi duyệt lộ trình này, chạy bước tạo campaign và roadmap luôn, không đi vào làm feature ngay". Sau đó cho phép re-lock e2e 088 ở story 145. A1–A3 chưa trả lời, vẫn là giả định | user |
 | 2026-12-22 | Phần kỹ thuật ở mục "Quyết định kỹ thuật đi kèm", cổng `mineOpen` trước story 148, các việc hoãn | orchestrator (theo `solution-advisor`) |
 
 **Giả định, user chưa trả lời** (làm theo đề xuất, sai thì đổi như cột phải):
