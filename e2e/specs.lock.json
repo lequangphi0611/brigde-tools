@@ -77,6 +77,7 @@
   "e2e/specs/126-whats-new-modal.spec.ts": "88bada7962a1cdc099660141a5abf9b786d75c6d4bc2ab875f94e7234d0e5c03",
   "e2e/specs/129-new-version-reload.spec.ts": "472f193bdb7ece92bc9b0d8fea810af988577be94c965746601c0d87935724e9",
   "e2e/specs/130-day-draft-block.spec.ts": "824645786c429549f95b28bcc23b568118ac1f5c764aa13a7468eb1bfbf426b5",
+  "e2e/specs/131-bulk-grant-tool.spec.ts": "51940ef6a6335c17eee97ea3e8178962d3c2f0547fb31567834769de555343bc",
   "e2e/specs/144-worklog-first-use-copy.spec.ts": "3cfdbf4378fbf2583c88b30473f51d41b4a0f7f4a8a6d63f6d9a3264c991728b",
   "e2e/specs/smoke.spec.ts": "066a65f555bfa91c8874f7f8ea9b0fc5673d8f7c68cb2b187b94925865a68fce"
 }
