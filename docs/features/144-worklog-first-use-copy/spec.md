@@ -1,6 +1,6 @@
 # 144 — Lý do nút log bị khoá, câu "Ngoài bộ rule", tên tab (bugfix)
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant (tên tab: platform)
 - Context: worklog (chỉ web)
 - Cần UI: không
@@ -61,3 +61,4 @@ Không. Spec 096 (UI-5 làm rõ 14) và spec 095 (bảng copy) ghi bổ sung.
 - 2026-12-22: GATE A user duyệt, gồm ngoại lệ sửa hằng `NO_RULES.body` của e2e 095 đã khoá (không chuyển `/feature`) và nhánh `fix/144-worklog-first-use-copy`.
 - 2026-12-22: test viết xong, chờ GATE B. Chưa sửa code: AC-1, AC-3, AC-4 và 095 AC-10 đỏ đúng triệu chứng, AC-2 xanh. Áp thử bản sửa thì xanh, đã gỡ ra.
 - 2026-12-22: GATE B user duyệt, đã `pnpm e2e:lock`.
+- 2026-12-22: sửa xong. Typecheck, 7301 unit, lock đạt; e2e 723 test: lượt đầu 102 AC-2 đỏ (test đọc nội dung phản hồi sau khi trang đã chuyển), chạy lại trọn phần đó xanh 239/239. Bỏ review: diff nhỏ, không thuộc nhóm bắt buộc. User đã duyệt trước GATE C (e2e xanh thì tạo PR).
