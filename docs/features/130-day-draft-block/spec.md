@@ -1,6 +1,6 @@
 # 130 — Khối "Nháp chưa log" trên trang Worklog theo ngày
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: worklog-assistant
 - Context: **Worklog** (chỉ web: trang `/worklog-assistant/day` đọc thêm `GET /api/worklog-assistant/drafts?date=` của 095). Không route mới, không đổi API, không migration, không đọc Jira thêm
 - Cần UI: có
@@ -130,3 +130,10 @@ Không có canvas Design Artifact (phiên cloud không có agent `designer`; GAT
 |---|---|---|
 | 1 Phân tích | 2026-12-23 | Orchestrator tự phân tích (agent `analyst` chưa đăng ký trong phiên cloud); uỷ toàn bộ → spec approved. 1b bỏ qua (D-7) |
 | 2 Design | 2026-12-23 | Không có Design Artifact / agent `designer` trong phiên cloud: UI tối giản theo mẫu thẻ + bảng của 090, tự duyệt theo quyền uỷ |
+| 3 Khoá hành vi | 2026-12-23 | Orchestrator tự viết `e2e/specs/130-day-draft-block.spec.ts` (agent `e2e-writer` chưa đăng ký); không chạy được đỏ tại chỗ (máy cloud không có Chromium); `pnpm e2e:lock` theo quyền uỷ |
+| 4 Implement | 2026-12-23 | Orchestrator tự làm theo kế hoạch 1–3 (agent `implementer` chưa đăng ký); commit `e90eeba`. e2e 090 không đổi |
+| 5 Verify | 2026-12-23 | Không `pnpm install` trên cloud: typecheck, unit, e2e giao CI của PR #45 |
+| 5b Dùng thử | – | Bỏ qua: phiên cloud không có trình duyệt cho `user-tester` |
+| 6 Review | 2026-12-23 | Tự review diff (agent `reviewer` chưa đăng ký): khối không ghi nháp, không gọi Jira, testid không trùng 090, không vòng import `day` ↔ `chat`. Không còn must-fix. Nit để lại: trang ngày gắn thêm một observer của query nhắc (đã mount ở shell), có thể làm query nhắc tải lại một lần khi mở trang, như trang chat 095 |
+| 6b Có gì mới | 2026-12-23 | Có note; orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` (agent chưa đăng ký) |
+| 7 PR | 2026-12-23 | Chung PR #45 của chiến dịch; GATE 4 tự duyệt theo quyền uỷ toàn bộ |

@@ -15,7 +15,7 @@
 | # | Mục | Skill | Trạng thái | Commit đóng |
 |---|---|---|---|---|
 | 1 | 135a (lệnh đo `scanMs` khi quét thêm label, tách từ 135) | /feature | ✅ | 72c44d39 |
-| 2 | 130 | /feature | chờ | |
+| 2 | 130 | /feature | ✅ | e90eeba |
 | 3 | 131 | /feature | chờ | |
 | 4 | 134 | /feature | chờ | |
 | 5 | 135 | /feature | chờ (cần user: số đo của 135a trên GHES) | |
@@ -27,6 +27,8 @@ User cho chạy 2026-12-23 (cloud): mỗi story một phiên mới, e2e để CI
 - 135a: mốc so là query quét của poller hôm nay (assignees + quan hệ), không phải query trần của dòng OK.
 - 135a: chưa đo label đổi có đẩy `Issue.updatedAt`; chỉ cần nếu `ratio` > 2, khi đó 135 thêm bước tay kiểu `--assign-probe`.
 - 135a: phiên cloud không cài package; typecheck, unit, e2e chỉ chạy trên CI.
+- 130: khối nháp hiện cả khi chưa kết nối / cần nhập lại token Jira (user chỉ chốt "Jira lỗi"); ẩn hẳn khi ngày không có nháp.
+- 130: không có canvas design (phiên cloud không có Design Artifact): UI theo mẫu thẻ + bảng của 090; không chạy dùng thử (không có trình duyệt).
 
 ## Việc user phải làm tay
 - Chạy lệnh đo của 135a trên máy Windows thật: `pnpm -s github-check --owner <org> --number <n> --labels`, gõ lại hai dòng vào `docs/spikes/ghes-labels.md` mục "Lần 1" (cần trước mục 5 = 135).
