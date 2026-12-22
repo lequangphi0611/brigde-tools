@@ -248,6 +248,52 @@ export interface EditExampleSeed {
   ruleVersion?: number;
   createdAt?: string;
 }
+
+/** Một mục của đợt Có gì mới (122, ADR-0059): `tool` = `app` hoặc id tool cấp được; `text` 10–200 ký tự, không từ cấm. */
+export interface WhatsNewEntrySeed {
+  tool: string;
+  audience: "everyone" | "admin";
+  kind: "feature" | "fix";
+  text: string;
+}
+/**
+ * Một file trong thư mục đợt giả của nhánh fake (125 D-8). `name` khớp `^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$` (không `/`, `\`, `..`);
+ * `content` là nội dung nguyên văn (≤ 64 KiB), có thể là JSON hỏng hay file không phải `.json` để mô phỏng file lỗi.
+ */
+export interface WhatsNewBatchFile {
+  name: string;
+  content: string;
+}
+/** Kết quả nạp của `POST /__test__/whats-new/batches` (125 D-8): như báo cáo `WhatsNewCatalog.load()`; `invalid` = tên file lỗi. */
+export interface WhatsNewLoadResult {
+  ok: true;
+  published: number;
+  skipped: number;
+  invalid: string[];
+}
+/**
+ * Dựng file đợt hợp lệ theo schema 122 (tên file = `<id>.json`, `date` = 10 ký tự đầu `id`, `publish` mặc định `true`,
+ * `stories` mặc định `["125"]`). `extra` gộp thêm khoá vào gốc (vd. trường thừa để mô phỏng file lỗi). Chỉ dựng dữ liệu, không gọi app.
+ */
+export function whatsNewBatchFile(batch: {
+  id: string;
+  entries: WhatsNewEntrySeed[];
+  publish?: boolean;
+  stories?: string[];
+  date?: string;
+  name?: string;
+  extra?: Record<string, unknown>;
+}): WhatsNewBatchFile {
+  const body = {
+    id: batch.id,
+    date: batch.date ?? batch.id.slice(0, 10),
+    publish: batch.publish ?? true,
+    stories: batch.stories ?? ["125"],
+    entries: batch.entries,
+    ...batch.extra,
+  };
+  return { name: batch.name ?? `${batch.id}.json`, content: `${JSON.stringify(body, null, 2)}\n` };
+}
 /** Route chưa có thì app trả HTML của SPA (200): coi là lỗi để không nhầm với thành công. */
 function pushOk(res: { ok(): boolean; status(): number; headers(): Record<string, string> }, what: string) {
   if (!res.ok() || !(res.headers()["content-type"] ?? "").includes("application/json")) {
@@ -661,6 +707,26 @@ export class Harness {
       throw new Error(`GET /__test__/worklog-assistant/jira chưa có trường ${field} (harness 096 chưa có?)`);
     }
     return value;
+  }
+  /**
+   * 125 (D-8): **thay** toàn bộ thư mục đợt giả của nhánh fake bằng `files` (0–20 file) rồi gọi lại đúng `WhatsNewCatalog.load()`
+   * như lúc khởi động; trả báo cáo nạp. `[]` = không còn đợt nào. Mặc định (sau `reset`) thư mục rỗng; app fake không bao giờ đọc
+   * `apps/app/whats-new` của repo. Không phát tín hiệu đẩy, không đụng dấu đã xem. Route chưa có, body sai (400) hay sai dạng → throw.
+   */
+  async seedWhatsNewBatches(files: WhatsNewBatchFile[]): Promise<WhatsNewLoadResult> {
+    const res = await this.api.post("/__test__/whats-new/batches", { data: { files } });
+    pushOk(res, "POST /__test__/whats-new/batches");
+    const body = (await res.json()) as Partial<WhatsNewLoadResult>;
+    if (
+      body.ok !== true ||
+      typeof body.published !== "number" ||
+      typeof body.skipped !== "number" ||
+      !Array.isArray(body.invalid) ||
+      !body.invalid.every((f) => typeof f === "string")
+    ) {
+      throw new Error("POST /__test__/whats-new/batches sai dạng (harness 125 chưa có?)");
+    }
+    return body as WhatsNewLoadResult;
   }
   async toasts():Promise<Array<{ title: string; body: string; openUrl: string }>> {
     return (await this.api.get("/__test__/toasts")).json();
