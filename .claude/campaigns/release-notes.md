@@ -14,12 +14,12 @@
 | 3 | 125 | /feature | ✅ | 68e1efb |
 | 4 | 124 | /feature | ✅ | c3e60a6 |
 | 5 | 126 | /feature | ✅ | 402bc14 |
-| 6 | 127 | /feature | đang làm | |
+| 6 | 127 | /feature | ✅ | 27f4602 |
 | 7 | 128 | /feature | chờ | |
 | 8 | 129 | /feature | chờ | |
 
 ## Hẹn kế
-User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅, 123 ✅, 125 ✅, 124 ✅, 126 ✅ 2026-12-22. User 2026-12-22 14:07 UTC: "Đồng ý. Chạy hết rồi deploy luôn" → **không dừng ở M1**: chạy tiếp 127 → 128 → 129 (vẫn mỗi story một session, không chờ), deploy + kiểm M1 sau khi xong. Kế tiếp: 127. User cho cài `pnpm install` trên máy cloud cho session này và các session sau của chiến dịch (2026-12-22: "Cho cài, cả session sau").
+User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session làm xong một story thì ghi bàn giao rồi dừng; orchestrator mở session mới cho story kế. Đã gộp `main` (sau PR #39) vào nhánh 2026-12-22. 122 ✅, 123 ✅, 125 ✅, 124 ✅, 126 ✅, 127 ✅ 2026-12-22. User 2026-12-22 14:07 UTC: "Đồng ý. Chạy hết rồi deploy luôn" → **không dừng ở M1**: chạy tiếp 127 → 128 → 129 (vẫn mỗi story một session, không chờ), deploy + kiểm M1 sau khi xong. Kế tiếp: 128. **Kết thúc chiến dịch (127):** session làm 129, sau bước 6b của 129, chạy `/campaign` Bước 4 mới: `git fetch origin main` trước (clone nông không có `origin/main`, `/whats-new` bước 5 cần), gom `/whats-new gom phát hành release-notes` (quyền uỷ toàn bộ → orchestrator tự quyết cờ, ghi vào mục dưới), báo cáo, xoá file trạng thái, rồi chuyển PR #40 sang ready. User cho cài `pnpm install` trên máy cloud cho session này và các session sau của chiến dịch (2026-12-22: "Cho cài, cả session sau").
 
 ## Cần user xác nhận cuối chiến dịch
 - 2026-12-22: đổi số story 113–120 → 122–129 (+9) vì PR #39 đã merge với 113–121; dùng đúng dải roadmap đề xuất 2026-12-22 đã chừa.
@@ -33,6 +33,8 @@ User cho chạy 2026-12-22, **mỗi story một session, chung PR #40**: session
 - 124 (**user đã xác nhận 2026-12-22 14:07 UTC**: "Đồng ý"): agent gom riêng `whats-new-batcher` (không thêm chế độ vào `whats-new-writer`); phần tất định (story chưa phát hành, ngày giờ VN, dòng sửa lỗi gộp) bằng code + lệnh `pnpm -s whats-new-unreleased`, haiku chỉ viết câu; gọi bằng skill riêng `/whats-new gom [phát hành|bỏ qua] [slug]` (127 chỉ nối vào `/campaign`, `/bugfix`); dòng sửa lỗi gộp câu cố định "Sửa một số lỗi.", tool chung hoặc `app`, đối tượng `admin` chỉ khi mọi lỗi là admin; đợt bỏ qua vẫn soạn mục; thêm một dòng vào `CLAUDE.md` gốc; thử khô do implementer tự gom (phiên không tạo được subagent), chất lượng câu của haiku chưa đo (theo dõi ở đợt thật).
 
 - 126: modal hỏi server một lần mỗi lần gắn phần shell có sidebar (tải trang, sau đăng nhập, sau đổi mật khẩu bắt buộc; điều hướng trong app và tín hiệu đẩy không hỏi lại), query tắt (ngoại lệ có tên ở `apps/app/web/CLAUDE.md`); PUT đã xem lỗi thì hộp vẫn đóng, không báo lỗi, đợt hiện lại lần tải sau; GET lỗi/sai dạng/quá 10 giây thì không hiện gì; nhãn tool theo registry, `app` → "Chung", mục admin thêm chip "Chỉ admin" (dùng màu `--ai-soft`/`--ai`, vốn là màu "liên quan tới tôi"); focus mở vào thân hộp, không có nút X (chỉ "Đã xem" và Esc); không dùng `keepalive` cho PUT (đóng rồi tải lại ngay có thể thấy lại đợt một lần); nháp 126 = không có note. Canvas: https://claude.ai/artifact/51Fc8Gj8sK9aL47xbRbmHq. E2E 054b AC-10 flaky có từ trước 126 (không do 126).
+
+- 127: agent soạn nháp đọc thêm mục `## Lỗi` của spec bugfix (lệch nhẹ chữ epic "chỉ AC + màn hình đổi") để phân loại: người dùng app gặp → nháp sửa lỗi, chỉ dev/CI gặp → không có note; `/bugfix` chạy riêng (ngoài chiến dịch) tự gom sau GATE C, trước push, cờ hỏi trong GATE C; trong chiến dịch thì bước kết thúc `/campaign` gom chung; `/campaign` quyền uỷ toàn bộ → orchestrator tự quyết cờ (mặc định phát hành), dừng giữa chừng vẫn gom; không thêm gom tự động vào `/feature`. Còn treo: `/whats-new` bước 5 cần `origin/main` trong clone nông (đề xuất sửa một dòng skill sau).
 
 ## Việc user phải làm tay
 - Deploy lên máy thật, kiểm M1: 1 admin + 1 member, 2 trình duyệt cùng tài khoản, 1 tài khoản tạo qua link mời; một tính năng mới thật hiện trong modal.
