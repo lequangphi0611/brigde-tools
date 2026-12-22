@@ -41,7 +41,7 @@ describe("fetchWhatsNew (AC-9 unit)", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(fetchWhatsNew()).resolves.toEqual(VALID.batches);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0]![0]).toBe("/api/whats-new");
+    expect((fetchMock.mock.calls as unknown as Array<[string]>)[0]![0]).toBe("/api/whats-new");
   });
 
   it("500, 404, 200 sai hình, lỗi mạng → ném", async () => {
