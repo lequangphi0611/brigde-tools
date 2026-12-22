@@ -1,8 +1,9 @@
 import { type Dirent, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { batchReferenceProblems } from "../domain/release-rules.ts";
-import { storyNumberOfDir, type WhatsNewBatch, type WhatsNewDraft } from "../domain/whats-new.ts";
+import { type WhatsNewGatherFeature, batchReferenceProblems, whatsNewGatherPlan } from "../domain/release-rules.ts";
+import { whatsNewDateOf } from "../domain/visibility.ts";
+import { storyNumberOfDir, type WhatsNewBatch, type WhatsNewDraft, type WhatsNewEntry } from "../domain/whats-new.ts";
 import { parseWhatsNewBatch, parseWhatsNewDraft } from "./whats-new-schema.ts";
 
 /**
@@ -133,10 +134,12 @@ export interface WhatsNewRepoDirs {
  * mỗi dòng `<file tương đối gốc repo, phân cách />: <đường dẫn trường>: <vấn đề>`. Vấn đề chéo của đợt gắn vào `stories` của file đợt;
  * vấn đề chỉ ở nháp (hai nháp cùng số) gắn vào `(gốc)` của từng file nháp. Không ném, không log.
  */
-export function whatsNewRepoProblems({ repoDir, featuresDir, batchDir, knownTools }: WhatsNewRepoDirs): string[] {
+export function whatsNewRepoProblems(dirs: WhatsNewRepoDirs): string[] {
+  return repoProblemsOf(dirs, readWhatsNewDrafts(dirs.featuresDir, dirs.knownTools), readWhatsNewBatchDir(dirs.batchDir, dirs.knownTools));
+}
+
+function repoProblemsOf({ repoDir, featuresDir, batchDir }: WhatsNewRepoDirs, drafts: WhatsNewDraftsResult, batches: WhatsNewBatchDirResult): string[] {
   const rel = (abs: string): string => path.relative(repoDir, abs).split(path.sep).join("/");
-  const drafts = readWhatsNewDrafts(featuresDir, knownTools);
-  const batches = readWhatsNewBatchDir(batchDir, knownTools);
   return [
     ...drafts.problems.flatMap((p) => p.problems.map((x) => `${rel(path.join(featuresDir, p.file))}: ${x}`)),
     ...batches.problems.flatMap((p) => p.problems.map((x) => `${rel(path.join(batchDir, p.file))}: ${x}`)),
@@ -146,4 +149,35 @@ export function whatsNewRepoProblems({ repoDir, featuresDir, batchDir, knownTool
         : drafts.drafts.filter((d) => d.story === x.story).map((d) => `${rel(path.join(featuresDir, d.file))}: (gốc): ${x.message}`),
     ),
   ];
+}
+
+/** Đầu vào gom Đợt phát hành (124, D-2), in ra bởi `pnpm -s whats-new-unreleased`. */
+export interface WhatsNewGatherInput {
+  /** Ngày giờ VN của thời điểm gom (`null` chỉ khi `nowIso` không đọc được). */
+  readonly date: string | null;
+  readonly stories: readonly string[];
+  readonly features: readonly WhatsNewGatherFeature[];
+  readonly fixLine: WhatsNewEntry | null;
+  /** `id` các đợt đọc được (để `id` đợt mới không trùng). */
+  readonly existingBatchIds: readonly string[];
+  /** Đúng các dòng của `whatsNewRepoProblems`: khác rỗng thì không gom (sửa repo trước). */
+  readonly problems: readonly string[];
+}
+
+/**
+ * Đọc đầu vào gom (124, D-2): `whatsNewGatherPlan` trên nháp + đợt đọc được, `date` = ngày giờ VN của `nowIso`, id đợt có sẵn, dòng lỗi
+ * kiểm toàn repo. Chỉ đọc; không ném, không log.
+ */
+export function readWhatsNewGatherInput(dirs: WhatsNewRepoDirs, nowIso: string): WhatsNewGatherInput {
+  const drafts = readWhatsNewDrafts(dirs.featuresDir, dirs.knownTools);
+  const batches = readWhatsNewBatchDir(dirs.batchDir, dirs.knownTools);
+  const plan = whatsNewGatherPlan(drafts.drafts, batches.batches);
+  return {
+    date: whatsNewDateOf(nowIso),
+    stories: plan.stories,
+    features: plan.features,
+    fixLine: plan.fixLine,
+    existingBatchIds: batches.batches.map((b) => b.id),
+    problems: repoProblemsOf(dirs, drafts, batches),
+  };
 }

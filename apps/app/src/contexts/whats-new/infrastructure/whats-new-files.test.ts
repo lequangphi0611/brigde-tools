@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WHATS_NEW_BATCH_DIR, readWhatsNewBatchDir, readWhatsNewDrafts, whatsNewRepoProblems } from "./whats-new-files.ts";
+import { WHATS_NEW_BATCH_DIR, readWhatsNewBatchDir, readWhatsNewDrafts, readWhatsNewGatherInput, whatsNewRepoProblems } from "./whats-new-files.ts";
 
 const TOOLS = ["app", "translator", "worklog-assistant"];
 const TEXT = "Giờ bạn ghim được issue lên đầu Inbox bằng nút ghim ở mỗi dòng.";
@@ -148,5 +148,81 @@ describe("whatsNewRepoProblems (122, AC-8: dòng lỗi nêu file tương đối 
       'docs/features/132-b/whats-new.json: (gốc): story "132" có 2 nháp (số story mơ hồ)',
       'apps/app/whats-new/2026-12-31-x.json: stories: đợt 2026-12-31-x: story "199" không có nháp',
     ]);
+  });
+});
+
+describe("readWhatsNewGatherInput (124, D-2, AC-1, AC-3, AC-4, AC-5)", () => {
+  const write = (rel: string, content: unknown): void => {
+    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    writeFileSync(path.join(dir, rel), typeof content === "string" ? content : JSON.stringify(content));
+  };
+  const dirs = () => ({
+    repoDir: dir,
+    featuresDir: path.join(dir, "docs/features"),
+    batchDir: path.join(dir, "apps/app/whats-new"),
+    knownTools: TOOLS,
+  });
+  const NO_NOTE = { noNote: "Chỉ đổi phần nền, người dùng không thấy gì." };
+  const f201 = { tool: "translator", audience: "everyone", kind: "feature", text: "Giờ bạn ghim được issue lên đầu Inbox." };
+  const f202 = { tool: "app", audience: "admin", kind: "feature", text: "Giờ admin xem được danh sách thành viên mới." };
+  const x202 = { tool: "translator", audience: "everyone", kind: "fix", text: "Sửa lỗi bản dịch không hiện ở Inbox." };
+  const f204 = { tool: "worklog-assistant", audience: "everyone", kind: "feature", text: "Giờ bạn xem được lịch log work theo tuần." };
+
+  it("AC-1: liệt kê đúng story chưa phát hành (bỏ noNote và story đã thuộc đợt bỏ qua), mục tính năng kèm story, id đợt có sẵn", () => {
+    write("docs/features/201-ghim/whats-new.json", { entries: [f201] });
+    write("docs/features/202-admin/whats-new.json", { entries: [f202, x202] });
+    write("docs/features/203-nen/whats-new.json", NO_NOTE);
+    write("docs/features/204-lich/whats-new.json", { entries: [f204] });
+    write("apps/app/whats-new/2026-12-20-a.json", { id: "2026-12-20-a", date: "2026-12-20", publish: false, stories: ["204"], entries: [] });
+
+    const r = readWhatsNewGatherInput(dirs(), "2026-12-22T03:00:00Z");
+
+    expect(r).toEqual({
+      date: "2026-12-22",
+      stories: ["201", "202"],
+      features: [
+        { story: "201", ...f201 },
+        { story: "202", ...f202 },
+      ],
+      fixLine: { tool: "translator", audience: "everyone", kind: "fix", text: "Sửa một số lỗi." },
+      existingBatchIds: ["2026-12-20-a"],
+      problems: [],
+    });
+  });
+
+  it("AC-3: date = ngày giờ VN của nowIso (biên 17:00Z)", () => {
+    expect(readWhatsNewGatherInput(dirs(), "2026-12-29T18:00:00Z").date).toBe("2026-12-30");
+    expect(readWhatsNewGatherInput(dirs(), "2026-12-29T16:59:59Z").date).toBe("2026-12-29");
+  });
+
+  it("AC-4: repo không sạch → problems đúng bằng các dòng của whatsNewRepoProblems; không ném, không log", () => {
+    write("docs/features/201-ghim/whats-new.json", { entries: [f201] });
+    write("docs/features/205-loi/whats-new.json", { entries: [{ ...f201, link: "/inbox" }] });
+    write("apps/app/whats-new/2026-12-20-a.json", { id: "2026-12-20-a", date: "2026-12-20", publish: true, stories: ["201", "299"], entries: [f201] });
+    const log = vi.spyOn(console, "log");
+    const error = vi.spyOn(console, "error");
+
+    const r = readWhatsNewGatherInput(dirs(), "2026-12-22T03:00:00Z");
+
+    expect(r.problems).toEqual(whatsNewRepoProblems(dirs()));
+    expect(r.problems.length).toBeGreaterThan(0);
+    expect(log).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("AC-5: mọi nháp noNote hoặc đã thuộc đợt → stories [], features [], fixLine null; thư mục vắng cũng vậy", () => {
+    expect(readWhatsNewGatherInput(dirs(), "2026-12-22T03:00:00Z")).toEqual({
+      date: "2026-12-22",
+      stories: [],
+      features: [],
+      fixLine: null,
+      existingBatchIds: [],
+      problems: [],
+    });
+    write("docs/features/203-nen/whats-new.json", NO_NOTE);
+    write("docs/features/204-lich/whats-new.json", { entries: [f204] });
+    write("apps/app/whats-new/2026-12-20-a.json", { id: "2026-12-20-a", date: "2026-12-20", publish: true, stories: ["204"], entries: [f204] });
+    const r = readWhatsNewGatherInput(dirs(), "2026-12-22T03:00:00Z");
+    expect(r).toMatchObject({ stories: [], features: [], fixLine: null, existingBatchIds: ["2026-12-20-a"], problems: [] });
   });
 });
