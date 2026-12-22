@@ -38,6 +38,7 @@
 - (+) Không gọi `gh` lúc mở trang; member đọc được mà không kích hoạt `gh`.
 - (+) Query của `github-check` và các nơi gọi `scanProject` không quan hệ giữ nguyên từng byte (test sẵn có).
 - (−) Mỗi chu kỳ quét nặng hơn (đo 1.24 lần với ít trường hơn; thêm `url title state` của con/cha) và thêm một lần gọi cho mỗi cha > 50 con. **Cần kiểm chứng** `ms` của dòng `[poll]` trước/sau trên board công ty; vượt 2 lần → mở lại Lựa chọn 2/3 (`/roadmap replan`).
+- (−) Luật cùng repo (054a Câu 1 = C) có chỗ hở: con/cha chưa có hàng `issue` hoặc chỉ nằm trên board đã bỏ được phân loại `off_board`, nên member cùng repo thấy thẻ (số, title, url) dù issue đó thật ra nằm trên một board ngoài phạm vi của họ (kể cả board hạn chế của 119). Ca tạm thời: board kia chưa lấy mốc, pha chi tiết lúc phát hiện bị lỗi, hoặc giữa lúc ghi hai board trong cùng một vòng. Ca kéo dài: board `config` bị bỏ khỏi `config.json` mà không dọn. Tầng phân loại không chặn được vì không có dữ liệu nào cho biết issue nằm trên board khác; muốn kín thì chọn phương án B (member chỉ đếm thẻ ngoài board). Ghi vào danh sách user xác nhận cuối chiến dịch.
 - (−) Một trang phụ lỗi làm cả chu kỳ của board `FAIL` (dịch/báo của board đó trễ một vòng).
 - (−) Quan hệ của issue đã rời mọi board không còn được làm mới (giữ bản cuối); admin vẫn xem được.
 - (−) Thứ tự `subIssues` trả về = thứ tự trên GitHub web: **cần kiểm chứng** trên GHES (bảng kiểm Windows của 054a).

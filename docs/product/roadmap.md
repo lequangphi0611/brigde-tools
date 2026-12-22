@@ -253,7 +253,7 @@ Chi tiết, quyết định, rủi ro đã chấp nhận, ADR, e2e có thể re-
 | 119 ✅ | Dán URL board đã theo dõi: tự cấp quyền xem **chỉ khi member có quyền trên GHES** + báo admin trên màn project; cờ "board hạn chế" do admin đặt | Tracking + Identity & Access | có | S–M | 120a, 118 |
 | 120b ✅ | Người thêm / admin sửa quy tắc đóng (field Status, giá trị đóng); cắt được | Tracking | có | S–M | 120a |
 | 053 ✅ | (xem dòng 053 ở mục sub-issue) Spike sub-issue GHES, user chạy tay. **Xong 2026-12-17: nguồn Sub-issues gốc, đọc ở Quét** (`docs/spikes/sub-issues.md` "Lần 1"). Lệnh chạy trên Windows (`github-check --sub-issues` / `--sub-issue-probe`, spec `docs/features/053-sub-issue-spike/spec.md`; cách chạy và chỗ ghi kết quả `docs/spikes/sub-issues.md`); xong khi có kết quả thật và chọn được nguồn + chỗ đọc cho 054a | Tracking (CLI) | – | S | – |
-| 054a | Dữ liệu quan hệ cha/con + read model (nguồn theo kết quả 053) | Tracking | – | M | 053 |
+| 054a ✅ | Dữ liệu quan hệ cha/con + read model (nguồn theo kết quả 053) | Tracking | – | M | 053 |
 | 054b | Panel bấm là đổi cha ↔ con, Back quay lại; dòng con: title Việt, mở/đóng + Status, assignee; con ngoài board chỉ thẻ + link | Tracking (UI) | có | S | 054a, 112 |
 | – | Để sau: gỡ provider `claude-cli` (user 2026-12-16: CLI sẽ bỏ) | ai-core + vận hành | – | – | 116 |
 | – | Để sau: member chứng minh quyền GHES bằng token của chính mình (dùng một lần, không lưu), thay danh sách org nếu 118s thất bại; báo admin trong chuông | Tracking + Identity & Access | có | – | 118, 120a |

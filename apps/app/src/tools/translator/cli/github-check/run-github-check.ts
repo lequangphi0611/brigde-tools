@@ -599,7 +599,7 @@ async function runSubIssues(gateway: CheckGateway, args: Args, host: string, std
       const withRel: number[] = [];
       let pages = 0;
       let pagesRel = 0;
-      // Xen kẽ quét của poller (đúng query `scanProject(…, assignees true)`) / quét kèm quan hệ.
+      // Xen kẽ quét không quan hệ (query `scanProject(…, assignees true, relations false)`, tức query của poller trước 054a) / quét kèm quan hệ của spike 053.
       for (let k = 0; k < args.repeat; k++) {
         const t0 = performance.now();
         pages = (await gateway.scanProject(args.project, { statusField: args.statusField, assignees: true, relations: false })).pages;
