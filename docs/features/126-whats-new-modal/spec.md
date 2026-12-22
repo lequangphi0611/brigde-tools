@@ -58,7 +58,7 @@ Là người dùng app (admin hoặc member), tôi muốn lần đầu mở app 
 - **Mục `audience: "admin"`** (chỉ admin nhận được, server đã lọc) có thêm nhãn **"Chỉ admin"** để admin biết member không thấy câu đó. Mục `everyone` không có nhãn đối tượng.
 - `kind` (`feature`/`fix`) không có nhãn chữ riêng (dòng sửa lỗi đã tự nói "Sửa một số lỗi."); chỉ ghi vào thuộc tính `data-kind`.
 - `text` hiện như văn bản trơn (React text node; không markdown, không HTML).
-- Copy (đề xuất, designer chỉnh): tiêu đề "Có gì mới"; câu dẫn ngắn "Những thay đổi bạn chưa xem."; nút đóng "Đã xem". Copy gom ở `whats-new-copy.ts`.
+- Copy (đề xuất, designer chỉnh): tiêu đề "Có gì mới"; câu dẫn "Những thay đổi bạn chưa xem, mới nhất ở trên." (chốt ở design); nút đóng "Đã xem". Copy gom ở `whats-new-copy.ts`.
 
 ### D-6. Bàn phím, focus
 - Theo `Dialog` primitive: mở bằng `showModal()` (phần còn lại inert), Escape gọi đóng (D-4). Focus khi mở vào trong hộp (designer chọn: nút đóng hoặc vùng cuộn; vùng cuộn phải tới được bằng Tab và cuộn được bằng phím mũi tên/Page Down — `tabindex="0"` + tên truy cập).
@@ -241,23 +241,44 @@ Scenario: AC-15 Ranh giới kiến trúc và nháp của 126
 - ADR: không ADR mới (quyết định đảo ngược dễ, chỉ ở web). Thêm mục ngắn **"Quyết định (126)"** (Proposed) vào ADR-0059 tóm tắt D-1..D-4 để người đọc ADR thấy trọn vòng đời; `bounded-contexts/whats-new.md` thêm một dòng "người dùng của route: modal 126 ở web".
 
 ## UI (nếu có)
-Chờ bước design. Khung đề xuất của analyst (designer chỉnh copy, bố cục, có thể đổi testid nhưng phải ghi lại ở đây):
-- **Màn hình:** không có route mới; hộp `Dialog` (`wide` 560px đề xuất) nổi trên mọi trang có sidebar.
+Design duyệt 2026-12-22 (GATE 2 tự duyệt theo quyền uỷ campaign). Canvas: https://claude.ai/artifact/51Fc8Gj8sK9aL47xbRbmHq ("126 Modal Có gì mới", gắn design system GH Issue Translator). Artboard: Main 1280 (2 đợt), Dark, Narrow 390×700, Long (6 đợt, thân cuộn). Nội dung mục trên canvas là chữ mẫu.
+
+- **Màn hình:** không có route mới; `Dialog` primitive giữ nguyên, `wide` (560px), nổi trên mọi trang có sidebar. Con trực tiếp xếp cột, gap `--space-3`: header → thân → actions.
 - **State:** chỉ có "đang mở" (loading/lỗi/rỗng = không vẽ gì, D-1, D-3). Không có trạng thái "đang lưu" (đóng ngay, D-4).
-- **`data-testid` đề xuất:**
-  - `whats-new-dialog` — gốc `<dialog>` (thêm `data-batch-count`)
-  - `whats-new-title` — `h2` "Có gì mới" (đích của `aria-labelledby`)
-  - `whats-new-lead` — câu dẫn (nếu designer giữ)
-  - `whats-new-body` — vùng cuộn (`tabindex="0"`, có tên truy cập)
-  - `whats-new-batch` — một nhóm theo đợt (`section`, `data-batch-id`, `data-date`)
-  - `whats-new-batch-date` — tiêu đề ngày của nhóm (`h3`)
-  - `whats-new-item` — một mục (`li`, `data-tool`, `data-audience`, `data-kind`)
-  - `whats-new-item-tool` — nhãn tool của mục
-  - `whats-new-item-admin` — nhãn "Chỉ admin" (chỉ mục `audience: "admin"`)
-  - `whats-new-item-text` — câu của mục
-  - `whats-new-close` — nút đóng (primary, "Đã xem"); nếu designer thêm nút X ở đầu hộp: `whats-new-dismiss`, cùng hành vi
-- **Copy chính xác:** chốt ở bước design.
-- **URL canvas:** (bước design ghi)
+- **Header:** `h2` `t-title-section`; câu dẫn `t-meta`, `--ink-muted`, gap `--space-1`.
+- **Thân (vùng cuộn duy nhất):** `flex: 1 1 auto; min-height: 0; overflow-y: auto`; tràn sát mép hộp (`margin: 0 calc(-1 * var(--space-6))`, padding `--space-4` / `--space-6`); kẻ `--border-subtle` trên và dưới; `:focus-visible` `outline-offset: -2px`.
+- **Nhóm đợt:** `section`; từ nhóm thứ hai thêm `margin-top` + `padding-top` `--space-4` và kẻ trên `--border-subtle`. Ngày: `h3` `t-label`, `--ink-muted`, cách danh sách `--space-2`.
+- **Mục:** `ul` không bullet, gap `--space-3`; `li` xếp cột gap `--space-1`: hàng nhãn (wrap, gap `--space-2`) rồi câu (`t-body`, `--ink`, `overflow-wrap: anywhere`).
+- **Nhãn tool** (kể cả "Chung"): chip CSS trong feature (không dùng `StatusBadge`), `t-label`, padding `2px var(--space-2)`, `--radius-sm`, nền `--surface-2`, chữ `--status-paused`. **Nhãn "Chỉ admin":** cùng chip, nền `--ai-soft`, chữ `--ai` (cách dùng mới của token, ghi vào "Cần user xác nhận").
+- **Actions:** căn phải, một nút `Button variant="primary"`. Không có nút X: chỉ "Đã xem" và Escape.
+- **Focus khi mở:** vùng thân (`initialFocus` = `[data-testid="whats-new-body"]`): mũi tên/Page Down cuộn được ngay, Enter/Space lỡ tay không đóng hộp.
+- **Escape (AC-6):** chặn lan bằng `stopPropagation` trên `keydown` trong nội dung hộp; **không** `preventDefault` (sẽ chặn `cancel` của `<dialog>`). Không sửa primitive.
+
+**Copy chính xác**
+
+| Chỗ | Chữ |
+|---|---|
+| Tiêu đề | Có gì mới |
+| Câu dẫn | Những thay đổi bạn chưa xem, mới nhất ở trên. |
+| Tên truy cập của thân (`aria-label`) | Các thay đổi |
+| Ngày đợt | `dd/MM/yyyy` (vd 22/12/2026) |
+| Nhãn tool | tên trong registry (Issue Translator, Worklog Assistant…) · `app` → Chung · id lạ → chính id |
+| Nhãn đối tượng | Chỉ admin |
+| Nút đóng | Đã xem |
+
+**`data-testid` và thuộc tính**
+- `whats-new-dialog` — `<dialog role="dialog">` của primitive; `data-batch-count`, `aria-labelledby` → id tiêu đề, `aria-describedby` → id câu dẫn
+- `whats-new-title` — `h2`
+- `whats-new-lead` — `p` (có id)
+- `whats-new-body` — `div`, `tabindex="0"`, `role="region"`, `aria-label="Các thay đổi"`
+- `whats-new-batch` — `section`, `data-batch-id`, `data-date` (chuỗi gốc `YYYY-MM-DD`), `aria-labelledby` → id `h3`
+- `whats-new-batch-date` — `h3`
+- `whats-new-item` — `li`, `data-tool`, `data-audience`, `data-kind`
+- `whats-new-item-tool` — chip nhãn tool, phần tử đầu hàng nhãn
+- `whats-new-item-admin` — chip "Chỉ admin", chỉ khi `audience: "admin"`, sau nhãn tool
+- `whats-new-item-text` — `p`
+- `whats-new-close` — `button` primary "Đã xem"
+- Không có `whats-new-dismiss`.
 
 ## Ngoài phạm vi
 - Trang lịch sử / nút "xem lại Có gì mới", chấm "mới" trên sidebar, tuỳ chọn tắt (GATE 1).
@@ -292,3 +313,4 @@ Chiến dịch release-notes uỷ quyền toàn bộ; mỗi câu đã có **quy�
 |---|---|---|
 | 1 Phân tích | 2026-12-22 | analyst: spec 15 AC (13 e2e `e2e/specs/126-whats-new-modal.spec.ts`, 2 unit), Cần UI: có; 8 quyết định ghi ở "Câu hỏi mở" (không câu nào chặn, không tách story); không đổi server/harness; ADR-0059 thêm mục "Quyết định (126)" (Proposed); thuật ngữ draft "Modal Có gì mới" vào `ubiquitous-language.md`; một dòng ở `bounded-contexts/whats-new.md` |
 | GATE 1 | 2026-12-22 | GATE 1 tự duyệt theo quyền uỷ campaign release-notes (`Trạng thái: approved`): nhận cả 8 quyết định ở "Câu hỏi mở" |
+| 2 Design | 2026-12-22 | designer (subagent general-purpose đọc `.claude/agents/designer.md`), canvas https://claude.ai/artifact/51Fc8Gj8sK9aL47xbRbmHq; GATE 2 tự duyệt theo quyền uỷ; lệch nhỏ: thêm ", mới nhất ở trên.", focus vào thân, không nút X, thân `role="region"` "Các thay đổi", chip "Chỉ admin" dùng `--ai-soft`/`--ai` |
