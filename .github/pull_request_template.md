@@ -9,6 +9,13 @@
 |---|---|---|
 | AC-1 | e2e/specs/... | ✅ |
 
+## Có gì mới
+<!-- Mục nháp của mỗi story (docs/features/<NNN-slug>/whats-new.json, agent whats-new-writer soạn). Owner duyệt câu chữ ở đây; muốn sửa thì sửa file trong PR. Không phải cổng duyệt. -->
+| Story | Tool | Đối tượng | Loại | Câu |
+|---|---|---|---|---|
+| NNN | translator | mọi người | tính năng | Giờ bạn … |
+<!-- Không có note: một dòng "NNN — không có note: <lý do>". -->
+
 ## Verify
 - [ ] `pnpm verify` xanh (typecheck, unit, e2e lock check, e2e)
 - [ ] E2E spec không đổi ngoài commit khoá đã được duyệt

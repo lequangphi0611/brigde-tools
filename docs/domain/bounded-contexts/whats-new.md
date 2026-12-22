@@ -4,6 +4,8 @@ Vị trí: `apps/app/src/contexts/whats-new/` (context **nền tảng**, ADR-002
 
 Mục đích: giữ định dạng và luật của ghi chú "Có gì mới" sau deploy, theo góc người dùng (làm được gì, ở đâu), không từ kỹ thuật. Nội dung là file trong repo, đi theo zip; không nằm trong DB (migration chỉ tiến, rollback khôi phục DB).
 
+Ai viết Mục nháp: agent `whats-new-writer` (`.claude/agents/whats-new-writer.md`, model haiku, chỉ đọc AC + mục UI của spec) ở bước 6b của `/feature` (123), hoặc gọi riêng khi soạn nháp bù / soạn lại; owner duyệt câu chữ trong PR. Không đổi code của context.
+
 Phụ thuộc: không import `tools/`, `server/`, `test-harness/`, context khác (luật L18 ở `apps/app/src/architecture.test.ts`). Danh sách tool hợp lệ do nền tảng khai (`WHATS_NEW_TOOLS` ở `apps/app/src/server/tool-catalog.ts`) và truyền vào như dữ liệu. `domain/` không dùng zod, không I/O, chỉ import domain của chính nó.
 
 ## Model
