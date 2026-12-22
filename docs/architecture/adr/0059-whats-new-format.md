@@ -101,6 +101,13 @@ Bổ sung theo mục "Để 125 bổ sung" cũ (spec `docs/features/125-whats-ne
 - L18 mở rộng (`architecture.test.ts`): `application/` (không phải test) chỉ import `domain/`, `application/` của chính nó và `shared/ports/`; `WhatsNewSeenRepository` chỉ khai báo ở port, chỉ `SqliteWhatsNewSeenRepository` cài, chỉ `composition-root.ts` dựng; ngoài migration và test, chỉ adapter SQLite nhắc `whats_new_seen`.
 - Test có sẵn đổi theo: `apps/app/src/cli/user/run-user.test.ts` schema mới nhất 39 → 40; các test bắt mọi dòng log của nhánh thật (`composition-root.test.ts`, `server/app.test.ts`) lọc bỏ dòng `[whats-new]` (kiểm riêng ở `composition-root.whats-new.wiring.test.ts`) để không phụ thuộc số đợt có trong repo.
 
+## Ghi nhận khi triển khai (124)
+- Gom Đợt phát hành tách hai phần. Phần tất định ở context (thuần, có test): `whatsNewGatherPlan` (`domain/release-rules.ts`: story chưa phát hành theo mục 3, mục tính năng kèm số story, Dòng sửa lỗi gộp) và bộ đọc `readWhatsNewGatherInput` (`infrastructure/whats-new-files.ts`, kèm `problems` = đúng các dòng kiểm toàn repo của mục 6); lệnh mỏng `pnpm -s whats-new-unreleased` (`scripts/whats-new/unreleased.ts`) in JSON, thoát 1 khi repo có lỗi. Phần câu chữ do agent `whats-new-batcher` (haiku, `Read, Write, Edit`) qua skill `/whats-new gom`. Không đổi định dạng mục 2, schema hay server.
+- Dòng sửa lỗi gộp tất định (`mergedFixEntry`): mọi mục `fix` của các story được gom thành đúng một mục, câu cố định "Sửa một số lỗi." (`WHATS_NEW_FIX_LINE_TEXT`); `tool` = tool chung nếu mọi lỗi cùng tool, không thì `app`; `audience` = `admin` nếu mọi lỗi là admin, không thì `everyone`. Agent chép nguyên văn. Không thêm kiểm máy "tối đa một mục `fix`" hay "2–4 điểm" vào schema (luật soạn, không phải luật định dạng).
+- `date` của đợt = ngày lịch giờ VN (UTC+7) lúc gom, cùng quy ước với Mốc Có gì mới của mục 8 (`whatsNewDateOf` dùng chung với `whatsNewStartDate`, không đổi hành vi mốc).
+- Mặc định gom hết nháp chưa phát hành; chỉ để lại story owner nêu tên. Đợt bỏ qua (`publish: false`) vẫn có `entries` như đợt phát hành, để owner thấy mình bỏ qua gì và đổi ý chỉ cần sửa cờ.
+- Gom lại trên cùng nhánh: đợt chưa vào `main` thì xoá file và gom lại (một PR một đợt); đợt đã vào `main` thì không sửa, phần mới thành đợt mới.
+
 ## Hệ quả
 - Agent soạn (123) và gom (124) viết JSON theo mục 2; owner đọc trong diff PR.
 - Hai nhánh gom cùng một story vào hai đợt khác nhau → `main` đỏ ở kiểm chéo sau khi merge nhánh thứ hai: đúng là tín hiệu cần, sửa bằng PR.
