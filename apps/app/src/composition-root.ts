@@ -263,7 +263,7 @@ import { SqliteSessionRepository } from "./contexts/identity-access/infrastructu
 import { SqliteUserAccountRepository } from "./contexts/identity-access/infrastructure/sqlite-user-account-repository.ts";
 import type { Context } from "hono";
 import { ClientAddressOverride, identityHarness, type IdentityHarness } from "./test-harness/identity.ts";
-import { FakeWhatsNewBatchDir } from "./test-harness/whats-new.ts";
+import { FakeWhatsNewBatchDir, whatsNewHarness, type WhatsNewHarness } from "./test-harness/whats-new.ts";
 import type { WhatsNewApiDeps } from "./server/whats-new/whats-new-api.ts";
 import { WhatsNewCatalog } from "./contexts/whats-new/application/whats-new-catalog.ts";
 import { whatsNewLoadLines } from "./contexts/whats-new/application/whats-new-line.ts";
@@ -410,6 +410,8 @@ export interface Deps extends TranslatorApiDeps {
     network: HarnessNetwork;
     /** Cổng Jira giả của Worklog Assistant (088): `/__test__/worklog-assistant/jira`; (092) công tắc tự đếm + bản đếm ngày thiếu: `/__test__/worklog-assistant/reminder`. */
     worklogAssistant: { jira: FakeJiraGateway; reminder: ReminderAutoRefreshSwitch; shortDays: ShortDayTracker; ai: WorklogAiScript; logBatchGate: LogBatchGate; editExamples: EditExampleSeedDeps };
+    /** Thư mục đợt "Có gì mới" giả (125, D-8): `POST /__test__/whats-new/batches` thay file rồi nạp lại catalog; `/reset` về rỗng. */
+    whatsNew: WhatsNewHarness;
   };
 }
 
@@ -1553,7 +1555,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
       openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
       loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
-      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } } },
+      harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } }, whatsNew: whatsNewHarness({ batchDir: whatsNewDir, catalog: whatsNew.catalog }) },
     };
   }
   if (!real) throw new Error("Nhánh adapter thật cần RealWiring (chạy startup() trước) hoặc APP_ADAPTERS=fake.");
