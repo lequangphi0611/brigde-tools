@@ -1,6 +1,6 @@
 # 135a — Lệnh đo thời gian quét khi lấy thêm label
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: translator (lệnh CLI `github-check`, `apps/app/src/tools/translator/cli/github-check/`)
 - Context: Tracking (adapter `GhCliGateway` + `fake-gh.mjs`; **không** đổi port `GitHubGateway`, `FakeGitHub`, contract test, poller)
 - Cần UI: không
@@ -147,3 +147,9 @@ Scenario: AC-6 không rò dữ liệu công ty
 | 1 Phân tích | 2026-12-22 23:30 UTC | Orchestrator tự phân tích (agent `analyst` chưa đăng ký trong phiên cloud); uỷ toàn bộ theo chiến dịch → spec approved. 1b: bỏ qua `/advise`: field `labels` của GitHub chỉ được đọc trong lệnh đo, cách app dùng GitHub không đổi; chọn nguồn label (quyết định thật) để ở 135, khi đó gọi advisor |
 | 2 Design | – | Bỏ qua: Cần UI không |
 | 3 Khoá hành vi | – | Không có e2e: lệnh CLI, AC khoá bằng unit test |
+| 4 Implement | 2026-12-22 23:50 UTC | Orchestrator tự làm theo kế hoạch 1–4 (agent `implementer` chưa đăng ký trong phiên cloud); commit `feat(tracking): github-check --labels …` |
+| 5 Verify | 2026-12-22 23:55 UTC | Máy cloud không `pnpm install` trong phiên này: typecheck, unit, e2e giao CI của PR #45 (user 2026-12-23: e2e để CI chạy). Tại chỗ chỉ kiểm cú pháp file và chạy tay `fake-gh.mjs` (LabelScan, `labels-unsupported`) |
+| 5b Dùng thử | – | Bỏ qua: Cần UI không |
+| 6 Review | 2026-12-22 23:55 UTC | Tự review diff (agent `reviewer` chưa đăng ký): không lộ tên label ở stdout/stderr; query của poller giữ nguyên (test 054a/110 cũ + test mới); `--repeat` giữ ràng buộc cũ khi không có `--labels`. Không còn must-fix |
+| 6b Có gì mới | 2026-12-22 23:55 UTC | Không có note (lệnh CLI chạy tay); orchestrator tự soạn theo `.claude/agents/whats-new-writer.md` (agent chưa đăng ký) |
+| 7 PR | 2026-12-22 | Chung PR #45 của chiến dịch; GATE 4 tự duyệt theo quyền uỷ toàn bộ |
