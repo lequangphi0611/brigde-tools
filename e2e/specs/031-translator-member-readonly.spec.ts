@@ -115,7 +115,7 @@ test("AC-9 Inbox của member chỉ có board được cấp, không có thao t�
     await expect(inboxRow(m, "I_Y")).toBeVisible(T10);
     await expect(inboxRow(m, "I_A")).toHaveCount(0);
     await expect(m.getByTestId("sidebar-project-name")).toHaveText(TITLE_2, T10);
-    for (const id of ["open-issue-url", "issue-row-unread", "issue-row-mark-read"]) {
+    for (const id of ["issue-row-unread", "issue-row-mark-read"]) {
       await expect(m.getByTestId(id), id).toHaveCount(0);
     }
 
@@ -216,12 +216,13 @@ test("AC-13 Backlog của member chỉ xem", async ({ browser, baseURL, harness 
     await expect(m.getByTestId("backlog-project-title")).toHaveText(TITLE_2, T10);
     await expect.poll(async () => (await backlogRowIds(m)).sort(), T10).toEqual(["I_Y", "I_Z"]);
     await expect(backlogRow(m, "I_A")).toHaveCount(0);
-    for (const id of ["backlog-load", "backlog-add-project"]) {
+    for (const id of ["backlog-add-project"]) {
       await expect(m.getByTestId(id), id).toHaveCount(0);
     }
 
-    await backlogRow(m, "I_Z").getByTestId("backlog-row-title").click();
-    await expect(panel(m).getByTestId("issue-not-loaded")).toBeVisible(T10);
+    // 117 (Câu 3): dòng chỉ có mốc của member giống admin: title chữ không link, có nút "Tải nội dung".
+    await expect(backlogRow(m, "I_Z").getByRole("link")).toHaveCount(0);
+    await expect(backlogRow(m, "I_Z").getByTestId("backlog-load")).toBeVisible();
   });
 });
 

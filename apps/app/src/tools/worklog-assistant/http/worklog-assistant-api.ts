@@ -7,7 +7,7 @@ import type { DeleteJiraToken, GetJiraConnection, SaveJiraToken } from "../conte
 import type { ListJiraLinks, RemoveJiraLink } from "../contexts/worklog/application/jira-links.ts";
 import type { GetJiraSetup, SetJiraBaseUrl } from "../contexts/worklog/application/jira-setup.ts";
 import type { SetDayOff, SetDayOffResult } from "../contexts/worklog/application/day-off.ts";
-import type { ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
+import type { MyWorklog, MyWorklogDayDto, ReadMyWorklogs } from "../contexts/worklog/application/read-my-worklogs.ts";
 import type { ReadWorklogCalendar, WorklogCalendarQuery } from "../contexts/worklog/application/read-worklog-calendar.ts";
 import type { ReadWorklogReminder, SetReminderTimes } from "../contexts/worklog/application/worklog-reminder.ts";
 import type { GetRuleSet } from "../contexts/logging-rules/application/get-rule-set.ts";
@@ -232,6 +232,14 @@ const logBatchBodySchema = z
 /** Trần byte của thân `POST /log-batch`: 100 ngày × ~150 byte + 1000 id × ~25 byte + dư. */
 export const MAX_LOG_BATCH_BODY_BYTES = 1024 + MAX_RAW_LOG_BATCH_DAYS * 150 + MAX_RAW_LOG_BATCH_ENTRY_IDS * 25;
 
+/** (113 D-4) Worklog trong DTO `GET /worklogs`: khoá `description` chỉ có khi khác `null`; các khoá khác như 090 D-6. */
+function myWorklogDtoOf({ description, ...worklog }: MyWorklog) {
+  return description === null ? worklog : { ...worklog, description };
+}
+function myWorklogDayDtoOf(day: MyWorklogDayDto) {
+  return { ...day, worklogs: day.worklogs.map(myWorklogDtoOf) };
+}
+
 /** `RuleSetDto` (093 D-6): `id` là ID bộ; `rows` dạng chuẩn (mẫu `{số}`, `{tên}`). Hình dạng đóng băng bởi e2e 093: không instruction, không tên (094 D-6). */
 function ruleSetDtoOf(snapshot: RuleSetSnapshot) {
   return { id: snapshot.ruleSetId, version: snapshot.version, savedAt: snapshot.savedAt, rows: snapshot.rows };
@@ -389,7 +397,7 @@ export function registerWorklogAssistantApi(api: ApiRouter, deps: WorklogAssista
     const keys = Object.keys(query);
     if (keys.some((k) => !WORKLOG_DAY_QUERY_KEYS.has(k)) || keys.some((k) => (query[k]?.length ?? 0) !== 1)) return c.json({ error: "invalid_input" }, 400);
     const outcome = await deps.readMyWorklogs.day(actorOf(c), query["date"]?.[0], { signal: c.req.raw.signal });
-    if (outcome.ok) return c.json(outcome.day);
+    if (outcome.ok) return c.json(myWorklogDayDtoOf(outcome.day));
     switch (outcome.error) {
       case "invalid_date":
         return c.json({ error: outcome.error, today: outcome.today }, 400);

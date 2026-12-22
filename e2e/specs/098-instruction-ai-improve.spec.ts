@@ -164,7 +164,7 @@ const ERROR_TEXT = {
 const NOTICE = {
   key_not_set: {
     title: "Chưa có key AI của bạn",
-    body: "Cải thiện instruction gọi AI bằng key AI của chính bạn (không dùng key của app). Lưu key ở trang Key AI rồi thử lại.",
+    body: "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI rồi thử lại, hoặc báo admin.",
   },
   key_rejected: {
     title: "AI từ chối key của bạn",

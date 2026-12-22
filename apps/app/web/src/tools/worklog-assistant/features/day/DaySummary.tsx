@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconExternal, IconRetry } from "../../../../shared/ui/Icons.tsx";
+import { TruncatedText } from "../../../../shared/ui/TruncatedText.tsx";
 import type { MyWorklogDayDto } from "./api.ts";
 import { copy } from "./day-copy.ts";
 import { formatWorklogDuration } from "./day-logic.ts";
@@ -18,6 +19,7 @@ interface DaySummaryProps {
 /**
  * Khối tổng (090 UI-1): "Tổng: …", "Cập nhật lúc HH:mm" (giờ VN do server tính), nút Làm mới, rồi bảng worklog hoặc câu ngày trống.
  * Không ngưỡng 7h, không màu đủ/thiếu (091). Link ticket mở tab mới, tên truy cập là khoá; "mở tab mới" qua `aria-describedby`.
+ * Ô Ticket (113): dòng 1 link khoá + summary, dòng 2 description một dòng + tooltip (`TruncatedText`, chỉ khi có).
  */
 export function DaySummary({ day, labelId, refreshing, onRefresh }: DaySummaryProps) {
   const totalId = useId();
@@ -75,24 +77,27 @@ export function DaySummary({ day, labelId, refreshing, onRefresh }: DaySummaryPr
                     {w.startTime}
                   </td>
                   <td className={`${styles.cell} t-body`}>
-                    <span className={styles.ticket}>
-                      <a
-                        className={styles.issue}
-                        href={w.issueUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-describedby={newTabId}
-                        data-testid="worklog-day-row-issue"
-                      >
-                        {w.issueKey}
-                        <IconExternal />
-                      </a>
-                      {w.issueSummary === null ? null : (
-                        <span className={styles.summary} title={w.issueSummary} data-testid="worklog-day-row-summary">
-                          {w.issueSummary}
-                        </span>
-                      )}
-                    </span>
+                    <div className={styles.ticketCell}>
+                      <span className={styles.ticket}>
+                        <a
+                          className={styles.issue}
+                          href={w.issueUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-describedby={newTabId}
+                          data-testid="worklog-day-row-issue"
+                        >
+                          {w.issueKey}
+                          <IconExternal />
+                        </a>
+                        {w.issueSummary === null ? null : (
+                          <span className={styles.summary} title={w.issueSummary} data-testid="worklog-day-row-summary">
+                            {w.issueSummary}
+                          </span>
+                        )}
+                      </span>
+                      {w.description === undefined ? null : <TruncatedText text={w.description} testId="worklog-day-row-description" />}
+                    </div>
                   </td>
                   <td
                     className={`${styles.cell} ${styles.num} ${styles.right} t-body`}

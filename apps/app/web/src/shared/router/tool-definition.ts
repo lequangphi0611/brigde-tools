@@ -4,12 +4,13 @@ import type { Polled } from "../api/polled.ts";
 
 /**
  * Huy hiệu cạnh mục điều hướng. Mặc định là cảnh báo: hiện `count` (số, không chỉ màu). `tone: "neutral"` là dấu trạng thái
- * (không số, icon tạm dừng) với `testId` riêng. `description` là câu cho trình đọc màn hình.
+ * (không số, icon tạm dừng) với `testId` riêng. `tone: "info"` (120a) là "có mục mới": chỉ `count` trên nền `--ai-soft`, không icon.
+ * `description` là câu cho trình đọc màn hình.
  */
 export interface NavBadge {
   readonly count?: number;
   readonly description: string;
-  readonly tone?: "warning" | "neutral";
+  readonly tone?: "warning" | "neutral" | "info";
   readonly testId?: string;
 }
 

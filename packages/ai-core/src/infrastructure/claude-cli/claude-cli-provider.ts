@@ -1,9 +1,9 @@
 import { AiCallFailure, CREDENTIAL_UNSUPPORTED_MESSAGE } from "../../application/ai-call-failure.ts";
 import type { AiCallOptions, AiCallRequest, AiCallResult, AiProvider } from "../../application/ai-provider.port.ts";
-import { CliRunFailure, runClaudeCli, type RunClaudeCliInput } from "./claude-cli-runner.ts";
+import { CliRunFailure, runClaudeCli, type CliRunResult, type RunClaudeCliInput } from "./claude-cli-runner.ts";
 import type { CliConfig } from "./cli-config.ts";
 
-type Runner = (input: RunClaudeCliInput) => Promise<{ body: unknown; model: string | null }>;
+type Runner = (input: RunClaudeCliInput) => Promise<CliRunResult>;
 
 /**
  * Provider `claude-cli` (ADR-0003, ADR-0039): bọc `runClaudeCli` đã giữ mọi bảo đảm an toàn (không shell, nội dung qua stdin,
@@ -29,7 +29,7 @@ export class ClaudeCliProvider implements AiProvider {
         stdin: request.content,
         ...(options.signal ? { signal: options.signal } : {}),
       });
-      return { output: r.body, model: r.model };
+      return r.outputTokens === undefined ? { output: r.body, model: r.model } : { output: r.body, model: r.model, usage: { outputTokens: r.outputTokens } };
     } catch (e) {
       if (e instanceof CliRunFailure) throw new AiCallFailure(e.reason, e.hasCustomMessage ? e.message : undefined, e.stderrTail);
       throw e;

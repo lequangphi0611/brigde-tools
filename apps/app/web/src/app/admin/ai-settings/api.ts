@@ -32,10 +32,23 @@ export interface AiProviderView {
 /** Query con của `["admin", "ai-settings"]`: chủ đề `admin.aiSettings` và mọi lần ghi của trang invalidate theo tiền tố (071 D-3). */
 export const aiProviderQueryKey = [...aiSettingsQueryKey, "provider"] as const;
 
+/**
+ * Phạm vi key chung theo tính năng (115 D-4): `GET|PUT /api/admin/ai-settings/shared-key-scope`. Mã tính năng là chuỗi do server khai
+ * (danh mục), thứ tự = thứ tự hiển thị; web gắn nhãn theo mã (`ai-connection/shared-key-features.ts`).
+ */
+export interface SharedKeyScopeView {
+  readonly features: readonly { readonly feature: string; readonly shared: boolean }[];
+}
+
+/** Query con của `["admin", "ai-settings"]` như provider: tải lại theo chủ đề `admin.aiSettings`, focus và mọi lần ghi của trang. */
+export const sharedKeyScopeQueryKey = [...aiSettingsQueryKey, "shared-key-scope"] as const;
+
 const BASE = "/api/admin/ai-settings";
 
 export const fetchAiSettings = (signal?: AbortSignal): Promise<FetchResult<AiSettingsView>> => getJson(BASE, signal, (j) => j as AiSettingsView);
 export const fetchAiProvider = (signal?: AbortSignal): Promise<FetchResult<AiProviderView>> => getJson(`${BASE}/provider`, signal, (j) => j as AiProviderView);
+export const fetchSharedKeyScope = (signal?: AbortSignal): Promise<FetchResult<SharedKeyScopeView>> =>
+  getJson(`${BASE}/shared-key-scope`, signal, (j) => j as SharedKeyScopeView);
 
 /** Lỗi của lời gọi ghi: `code` là mã `error` của server (`reason` cho `invalid_base_url`); `"network"` khi mạng/5xx lạ/JSON hỏng. */
 export class AiSettingsCallError extends Error {
@@ -73,3 +86,4 @@ export const putAppKey = (body: AppKeyBody): Promise<AiSettingsView> => send("PU
 export const deleteAppKey = (): Promise<AiSettingsView> => send("DELETE", `${BASE}/app-key`, {});
 export const postCheck = (body: CheckBody): Promise<AiConnectionCheck> => send("POST", `${BASE}/check`, body);
 export const putProvider = (provider: AiProviderId): Promise<AiProviderView> => send("PUT", `${BASE}/provider`, { provider });
+export const putSharedKeyScope = (feature: string, shared: boolean): Promise<SharedKeyScopeView> => send("PUT", `${BASE}/shared-key-scope`, { feature, shared });

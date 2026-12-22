@@ -50,6 +50,10 @@ function NavLinkView({ item, badge }: { readonly item: ToolNavItem; readonly bad
             <span className={`${styles.badge} ${styles.badgeNeutral} t-meta`} data-testid={alertId} aria-hidden="true">
               <IconPause size={12} />
             </span>
+          ) : badge.tone === "info" ? (
+            <span className={`${styles.badge} ${styles.badgeInfo} t-meta`} data-testid={alertId} aria-hidden="true">
+              {badge.count}
+            </span>
           ) : (
             <span className={`${styles.badge} t-meta`} data-testid={alertId} aria-hidden="true">
               <IconWarn size={12} />

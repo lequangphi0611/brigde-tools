@@ -4,7 +4,7 @@ import type { PollReport, PollRoundReport } from "./poll-report.ts";
 
 const okReport: PollReport = {
   status: "OK", ms: 1,
-  stats: { issues: 0, closed: 0, skipped: { pullRequest: 0, draftIssue: 0, inaccessible: 0 }, pages: 1, details: 0, missing: 0, newIssues: 0, newComments: 0, edited: 0, closedChanged: 0, failed: 0 },
+  stats: { issues: 0, closed: 0, skipped: { pullRequest: 0, draftIssue: 0, inaccessible: 0 }, pages: 1, subIssuePages: 0, details: 0, missing: 0, newIssues: 0, newComments: 0, edited: 0, closedChanged: 0, failed: 0 },
 };
 const round = (...seqs: number[]): PollRoundReport => ({ ...okReport, projects: seqs.map((seq) => ({ seq, projectId: `p${seq}`, finishedAt: "2026-12-01T03:00:00.000Z", report: okReport })) });
 const ok = round(1);

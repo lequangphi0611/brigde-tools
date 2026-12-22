@@ -77,3 +77,22 @@ describe("migration 0006 + SqliteToastRepository (AC-8)", () => {
     expect(repo.get(1)?.issueId).toBe("A");
   });
 });
+
+describe("120a SqliteToastRepository.deleteForIssues", () => {
+  it("xoá mọi hàng của các issue đã cho (mọi trạng thái), giữ issue khác; trả số hàng; rỗng → 0", () => {
+    rec("A");
+    rec("B");
+    rec("C");
+    repo.claimNextPending(T("01"));
+    expect(repo.deleteForIssues(["A", "C", "KHONG_CO"])).toBe(2);
+    expect(rows()).toEqual([{ issue_id: "B", kind: "new_issue", status: "pending", last_error: null }]);
+    expect(repo.deleteForIssues([])).toBe(0);
+  });
+
+  it("chia lô: 1200 issue", () => {
+    const ids = Array.from({ length: 1200 }, (_, i) => `I${i}`);
+    for (const id of ids) rec(id);
+    expect(repo.deleteForIssues(ids)).toBe(1200);
+    expect(repo.countPending()).toBe(0);
+  });
+});

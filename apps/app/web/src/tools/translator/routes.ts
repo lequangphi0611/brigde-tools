@@ -1,7 +1,7 @@
 import { createRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import { rootRoute, type RouterContext } from "../../shared/router/root-route.ts";
-import { requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
+import { AdminOnlyDenied, requireAdminPage, requireTool } from "../../shared/router/tool-guard.ts";
 import { AddProjectPage } from "./features/add-project/index.ts";
 import { BacklogPage } from "./features/backlog/index.ts";
 import { InboxPage } from "./features/inbox/index.ts";
@@ -10,6 +10,7 @@ import { guardTarget, OnboardingPage, readOnboarding, readOnboardingForAdmin } f
 import { ProjectSwitchPage } from "./features/viewing-project/index.ts";
 import { QueuePage } from "./features/queue/index.ts";
 import { StatusPage } from "./features/status/index.ts";
+import { newProjectAccess, readMemberOwners } from "./shared/member-owners.ts";
 import { issueParam, searchTextParam } from "./shared/search-param.ts";
 import { applyProjectLink } from "./shared/viewing-project.ts";
 
@@ -67,8 +68,23 @@ export const onboardingRoute = createRoute({
   },
   component: OnboardingPage,
 });
-// Thêm project khi đã có project (013b): chỉ admin (031), không guard onboarding, chưa có project vẫn mở được (wizard không có bước Môi trường).
-export const projectsNewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", validateSearch: wizardSearch, beforeLoad: requireTranslatorAdmin, component: AddProjectPage });
+/**
+ * Guard `/projects/new` (118 UI-3): sau guard tool, admin (hoặc chưa biết phiên, như 061) vào như 013b; member đọc danh sách owner
+ * admin cho phép (`GET /api/projects/member-owners`, không gọi `/api/onboarding` hay `/api/status`): rỗng → trang chỉ admin như 031,
+ * có owner hoặc lỗi đọc → vào (server vẫn chặn bằng `owner_not_allowed`).
+ */
+const requireProjectAdder = async ({ context }: { readonly context: RouterContext }) => {
+  await requireTranslator({ context });
+  try {
+    await requireAdminPage("translator", context);
+    return;
+  } catch (e) {
+    if (!(e instanceof AdminOnlyDenied)) throw e;
+    if (newProjectAccess(false, await readMemberOwners(context.queryClient)) === "admin_only") throw e;
+  }
+};
+// Thêm project (013b): admin, và member khi admin đã cho phép ít nhất một owner (118); không guard onboarding, chưa có project vẫn mở được (wizard không có bước Môi trường).
+export const projectsNewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/projects/new", validateSearch: wizardSearch, beforeLoad: requireProjectAdder, component: AddProjectPage });
 // Màn "Đổi project" (048): project đang xem cho mọi màn. Chưa có project → /onboarding như Inbox.
 export const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,

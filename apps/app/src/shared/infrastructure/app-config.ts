@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { isAbsoluteFor } from "./data-dir.ts";
 import { parseLanConfig, type NetworkMode } from "./network-mode.ts";
+import { parseTranslationApiLimits } from "./translation-api-limits.ts";
 
 /** Cấu hình app ở `<dataDir>/config.json` (005c); từ 013a là một nguồn nhập project, bảng `tracked_project` là nguồn sự thật. */
 export const CONFIG_FILE_NAME = "config.json";
@@ -72,6 +73,8 @@ const schema = z.object({
   translationQueue: translationQueueSchema.prefault({}),
   // 032: kiểm riêng ở `parseLanConfig` để field lỗi chính xác (`lan.hosts.<i>`).
   lan: z.unknown().optional(),
+  // 121: kiểm riêng ở `parseTranslationApiLimits` (field chính xác); giá trị được đọc lại mỗi job, không giữ trong AppConfig.
+  translator: z.unknown().optional(),
 });
 
 export interface LoadAppConfigOptions {
@@ -116,6 +119,8 @@ export function loadAppConfig(options: LoadAppConfigOptions): AppConfigResult {
   }
   const lan = parseLanConfig(d.lan);
   if (!lan.ok) return { ok: false, error: { code: "config_invalid", field: lan.field } };
+  const limits = parseTranslationApiLimits(d.translator);
+  if (!limits.ok) return { ok: false, error: { code: "config_invalid", field: limits.field } };
   const platform = options.platform ?? process.platform;
   const claude = d.claudeCliConfig ?? options.defaultClaudeCliConfig ?? DEFAULT_CLAUDE_CLI_CONFIG;
   return {

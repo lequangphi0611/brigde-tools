@@ -12,7 +12,7 @@ import {
 const full: UserAccess = { kind: "full" };
 const memberWith = (projects: string[]): UserAccess => ({ kind: "granted", tools: [{ tool: "translator", projects }] });
 const memberNone: UserAccess = { kind: "granted", tools: [] };
-const levels = ["read", "self", "write"] as const;
+const levels = ["read", "self", "scoped", "write"] as const;
 
 describe("030 AC-1 decideRouteAccess", () => {
   it("full: mọi tổ hợp → allow", () => {
@@ -37,6 +37,14 @@ describe("030 AC-1 decideRouteAccess", () => {
     expect(d({ tool: "translator", access: "read", adminOnly: true })).toBe("forbidden");
     expect(d({ tool: "translator", access: "self" })).toBe("allow");
     expect(d({ tool: "translator", access: "write" })).toBe("forbidden");
+  });
+
+  it("116 AC-15 mức scoped: full → allow; member có tool → allow; member không tool → forbidden", () => {
+    expect(decideRouteAccess(full, { tool: "translator", access: "scoped" })).toBe("allow");
+    expect(decideRouteAccess(memberWith(["org:fake/2"]), { tool: "translator", access: "scoped" })).toBe("allow");
+    expect(decideRouteAccess(memberWith([]), { tool: "translator", access: "scoped" })).toBe("allow");
+    expect(decideRouteAccess(memberNone, { tool: "translator", access: "scoped" })).toBe("forbidden");
+    expect(decideRouteAccess({ kind: "granted", tools: [{ tool: "worklog-assistant", projects: null }] }, { tool: "translator", access: "scoped" })).toBe("forbidden");
   });
 
   it("member không tool: app read/self allow; mọi route translator forbidden", () => {

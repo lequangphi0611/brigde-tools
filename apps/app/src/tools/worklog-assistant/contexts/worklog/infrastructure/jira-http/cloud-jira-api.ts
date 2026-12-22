@@ -30,6 +30,7 @@ import {
   worklogPageQuery,
   writeResultOf,
 } from "./jira-responses.ts";
+import { adfDocOf, withPlainTextComment } from "./jira-adf.ts";
 import { callSignalOf, JIRA_MAX_BODY_BYTES, readSessionOf, type Sent, type SendHeaders, type SendRequest } from "./jira-transport.ts";
 
 /**
@@ -54,27 +55,6 @@ export type CloudSend = (path: string, extra: SendHeaders, signal: AbortSignal, 
 /** Header `Authorization` của Cloud (102 D-7): `Basic ` + base64 của UTF-8 `"<email>:<apiToken>"` (email đã cấm `:`). Không bao giờ log. */
 export function basicAuthorizationOf(auth: JiraCloudAuth): string {
   return `Basic ${Buffer.from(`${auth.email}:${auth.apiToken}`, "utf8").toString("base64")}`;
-}
-
-/** Node ADF tối thiểu dùng cho comment worklog (102 D-7). */
-export type AdfInline = { readonly type: "text"; readonly text: string } | { readonly type: "hardBreak" };
-export interface AdfDoc {
-  readonly type: "doc";
-  readonly version: 1;
-  readonly content: readonly [{ readonly type: "paragraph"; readonly content: readonly AdfInline[] }];
-}
-
-/**
- * Comment ADF từ chuỗi thuần của domain (102 D-7): **một** đoạn; tách theo `\r\n|\r|\n`; trước mỗi dòng trừ dòng đầu một `hardBreak`; dòng
- * không rỗng thêm một `text` (ADF cấm text rỗng). Không node lạ, không mark. Thuần.
- */
-export function adfDocOf(text: string): AdfDoc {
-  const content: AdfInline[] = [];
-  text.split(/\r\n|\r|\n/).forEach((line, i) => {
-    if (i > 0) content.push({ type: "hardBreak" });
-    if (line !== "") content.push({ type: "text", text: line });
-  });
-  return { type: "doc", version: 1, content: [{ type: "paragraph", content }] };
 }
 
 /** Thân `POST …/worklog` Cloud (102 D-7): **đúng ba khoá** `comment` (ADF), `started`, `timeSpentSeconds` dựng từ ba trường của yêu cầu. */
@@ -160,7 +140,8 @@ async function cloudSearch(call: (path: string, maxBytes: number, request: SendR
 /**
  * `listWorklogs` Cloud (102 D-7): `cloudSearch` rồi tuần tự `GET /rest/api/3/issue/<key>/worklog?startAt&maxResults=1000` từng ticket, cùng
  * kiểm toàn vẹn và giới hạn của Server (090 D-4), tác giả qua `accountId`. Hạn tổng `opts.timeoutMs`, mỗi request ≤ `perRequestMs`. Lỗi ở
- * bất kỳ request nào → cả lần đọc lỗi; không thử lại. `requests` đếm mọi request đã gửi.
+ * bất kỳ request nào → cả lần đọc lỗi; không thử lại. `requests` đếm mọi request đã gửi. (113 D-2) `comment` ADF → chữ (`adfPlainTextOf`)
+ * trước `cloudWorklogOf`; comment sai dạng chỉ cho `comment: null`.
  */
 export async function cloudListWorklogs(send: CloudSend, auth: JiraCloudAuth, window: JqlWindow, opts: JiraCallOptions, perRequestMs: number): Promise<JiraWorklogRead> {
   const jql = worklogJqlOf(window);
@@ -168,10 +149,14 @@ export async function cloudListWorklogs(send: CloudSend, auth: JiraCloudAuth, wi
   const done = (r: WorklogFailure | { readonly kind: "ok"; readonly issues: number; readonly worklogs: readonly JiraWorklog[] }): JiraWorklogRead => ({ ...r, requests: session.requests() });
   const search = await cloudSearch((path, maxBytes, request) => session.call(path, maxBytes, request), jql);
   if (search.kind !== "ok") return done(search);
-  const read = await readIssueWorklogs(search.issues, (path, maxBytes) => session.call(path, maxBytes), (key, startAt) => `/rest/api/3/issue/${key}/worklog${worklogPageQuery(startAt)}`, cloudWorklogOf);
+  const read = await readIssueWorklogs(search.issues, (path, maxBytes) => session.call(path, maxBytes), (key, startAt) => `/rest/api/3/issue/${key}/worklog${worklogPageQuery(startAt)}`, cloudListedWorklogOf);
   if (read.kind !== "ok") return done(read);
   return done({ kind: "ok", issues: search.issues.length, worklogs: read.worklogs });
 }
+
+/** Một worklog của `issue/<key>/worklog` Cloud (113 D-2): comment ADF → chữ rồi `cloudWorklogOf`. */
+const cloudListedWorklogOf = (raw: unknown, issueKey: string, issueSummary: string | null): JiraWorklog | null =>
+  cloudWorklogOf(withPlainTextComment(raw), issueKey, issueSummary);
 
 /** `GET /rest/api/3/issue/<KEY>?fields=summary`, Basic (102 D-7). Khoá sai dạng → ném đồng bộ (lỗi lập trình), không gửi request. */
 export function cloudReadIssue(send: CloudSend, auth: JiraCloudAuth, key: string, opts: JiraCallOptions): Promise<JiraIssueRead> {

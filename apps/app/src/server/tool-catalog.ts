@@ -1,4 +1,5 @@
 import { APP_TOOL, type GrantableTool } from "../contexts/identity-access/domain/tool-access.ts";
+import type { SharedKeyFeatureId } from "../contexts/ai-secrets/domain/secret-state.ts";
 
 /**
  * Danh mục tool của nền tảng (030, D-1). Nền tảng khai, Identity chỉ nhận như dữ liệu (không import tool).
@@ -15,7 +16,26 @@ export const GRANTABLE_TOOLS: readonly GrantableTool[] = [
 /** Tool hệ thống: chỉ admin, không bao giờ cấp được (058: khu Quản trị `admin`). */
 export const SYSTEM_TOOLS: readonly string[] = ["admin"];
 
+/** (116, ADR-0053) Tool được khai route `scoped`: tool cấp được có `scope: "project"` (hôm nay chỉ `translator`). */
+export const SCOPED_TOOLS: readonly string[] = GRANTABLE_TOOLS.filter((t) => t.scope === "project").map((t) => t.id);
+
 /** Mọi `tool` hợp lệ trong metadata route. */
 export const KNOWN_TOOLS: readonly string[] = [APP_TOOL, ...GRANTABLE_TOOLS.map((t) => t.id), ...SYSTEM_TOOLS];
 
 export const isSystemTool = (tool: string): boolean => SYSTEM_TOOLS.includes(tool);
+
+/** (115) Mã tính năng key chung của Worklog Assistant: mọi lần gọi AI của tool (chat 095, câu hỏi 101, học từ sửa 099, Cải thiện instruction 098). */
+export const WORKLOG_AI_FEATURE: SharedKeyFeatureId = "worklog";
+
+/**
+ * (116, ADR-0054) Mã tính năng key chung của job dịch do member yêu cầu (Dịch ngay / Dịch lại trên board được xem): job có luật key
+ * `requester` gọi `resolveForUser(userId, "member-translate")`. Dịch ngay của admin và job tự dịch (poll) không thuộc mục này.
+ */
+export const MEMBER_TRANSLATE_AI_FEATURE: SharedKeyFeatureId = "member-translate";
+
+/**
+ * (115, D-1; ADR-0052 Bổ sung 115) Danh mục tính năng AI của người dùng có thể dùng key chung (thứ tự = thứ tự hiển thị trên Cài đặt AI).
+ * Nền tảng khai, Kho bí mật AI nhận như dữ liệu (như `GRANTABLE_TOOLS` → Identity). Job dịch của app (poll, Dịch ngay của admin) không
+ * thuộc danh mục. 116 thêm đúng một mục (dịch do member yêu cầu) + nhãn web; tính năng mới bật mặc định (lưu cái bị tắt).
+ */
+export const SHARED_KEY_FEATURES: readonly SharedKeyFeatureId[] = [WORKLOG_AI_FEATURE, MEMBER_TRANSLATE_AI_FEATURE];

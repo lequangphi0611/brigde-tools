@@ -33,6 +33,13 @@ export interface AiCallOptions {
 export interface AiCallResult {
   output: unknown;
   model: string | null;
+  /** 121: số liệu dùng của lần gọi; vắng khi provider không báo. */
+  usage?: AiUsage;
+}
+
+/** 121: `outputTokens` là số nguyên >= 0. */
+export interface AiUsage {
+  outputTokens: number;
 }
 
 /** Port "một lần gọi AI có cấu trúc". Không streaming, không tool, không nhiều lượt. */

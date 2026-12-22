@@ -122,7 +122,7 @@ test("AC-1 Admin mở Cài đặt AI khi chưa cấu hình", async ({ page, harn
   // Mục thứ ba của nhóm Quản trị, sau Thành viên.
   await expect
     .poll(() => sidebar.locator('[data-tool="admin"] [data-testid^="nav-admin-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid"))), T10)
-    .toEqual(["nav-admin-invites", "nav-admin-members", "nav-admin-ai-settings"]);
+    .toEqual(["nav-admin-invites", "nav-admin-members", "nav-admin-ai-settings", "nav-admin-projects"]);
 
   await nav.click();
   await expect(page).toHaveURL(/\/admin\/ai-settings$/, T10);

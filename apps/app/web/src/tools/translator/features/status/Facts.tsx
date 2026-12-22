@@ -19,9 +19,10 @@ export function Fact({ label, testId, children }: FactProps) {
   );
 }
 
-export function Facts({ children, testId }: { readonly children: ReactNode; readonly testId?: string }) {
+/** `labelledBy` (120b): id của nhãn đứng ngoài `dl` (vd "Quy tắc đang lưu" của hộp sửa quy tắc đóng). */
+export function Facts({ children, testId, labelledBy }: { readonly children: ReactNode; readonly testId?: string; readonly labelledBy?: string }) {
   return (
-    <dl className={styles.facts} data-testid={testId}>
+    <dl className={styles.facts} data-testid={testId} aria-labelledby={labelledBy}>
       {children}
     </dl>
   );

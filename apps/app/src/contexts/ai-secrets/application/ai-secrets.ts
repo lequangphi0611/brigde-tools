@@ -1,11 +1,12 @@
 import type { Clock } from "../../../shared/ports/clock.port.ts";
 import { parseAiBaseUrl, maskAiBaseUrl, type AiBaseUrlRejection } from "../domain/ai-base-url.ts";
 import { APP_OWNER, DEFAULT_AI_AUTH_HEADER, maskAiToken, parseAiKeyModel, parseAiToken, userAiKeyOwner, type AiAuthHeader, type AiKeyOwner, type StoredAiKey } from "../domain/ai-key.ts";
-import { credentialDecision, type SecretState } from "../domain/secret-state.ts";
+import { aiKeyInUseOf, credentialDecision, userAiKeyDecision, type AiKeySource, type CredentialUnavailable, type SecretState, type SharedKeyFeatureId } from "../domain/secret-state.ts";
 import type { AiCredentialSource, ResolveCredentialResult } from "./ai-credential-source.port.ts";
 import type { AiProviderSetting } from "./ai-provider-setting.ts";
 import type { AiSecretRepository } from "./ai-secret-repository.port.ts";
-import type { UserAiCredentialSource } from "./user-ai-credential-source.port.ts";
+import type { ResolveUserCredentialResult, UserAiCredentialSource } from "./user-ai-credential-source.port.ts";
+import type { SharedKeyScopeSetting } from "./shared-key-scope.ts";
 import { aiSecretsLine } from "./ai-secrets-line.ts";
 import { MasterKeyStoreError } from "../../../shared/ports/master-key-store.port.ts";
 import type { OpenFailure, SealContext, SealOutcome, SecretCipher, SecretKind } from "../../../shared/ports/secret-cipher.port.ts";
@@ -225,14 +226,53 @@ export class ResolveAiCredential implements AiCredentialSource {
 }
 
 /**
- * (073, D-5) Cài `UserAiCredentialSource` bằng `AiCredentialSource` (`ResolveAiCredential`): `resolve(user:<userId>)`. Chỉ có
- * `resolveForUser`, nên người giữ port không chọn được chủ `app`.
+ * (073, D-5; 114, ADR-0052; 115, D-3) Cài `UserAiCredentialSource`: đọc key `user:<userId>`, key của app (chỉ khi key cá nhân `not_set`
+ * VÀ tính năng trong phạm vi key chung) và base URL, rồi áp luật key chung có phạm vi (`userAiKeyDecision`). Chỉ có `resolveForUser`,
+ * nên người giữ port không chọn được chủ key.
  */
 export class ResolveUserAiCredential implements UserAiCredentialSource {
-  constructor(private readonly credentials: AiCredentialSource) {}
+  constructor(
+    private readonly deps: AiSecretsDeps,
+    private readonly scope: SharedKeyScopeSetting,
+  ) {}
 
-  resolveForUser(userId: number): ResolveCredentialResult {
-    return this.credentials.resolve(userAiKeyOwner(userId));
+  resolveForUser(userId: number, feature: SharedKeyFeatureId): ResolveUserCredentialResult {
+    const shared = this.scope.isShared(feature); // mã ngoài danh mục → ném trước khi đọc gì
+    const user = readKey(this.deps, userAiKeyOwner(userId));
+    // Key của app chỉ được mở khi luật có thể chọn nó (key cá nhân `not_set`, tính năng trong phạm vi key chung).
+    const app: KeyRead = user.state === "not_set" && shared ? readKey(this.deps, APP_OWNER) : { state: "not_set" };
+    const base = readBaseUrl(this.deps);
+    const decision = userAiKeyDecision(base.state, user.state, app.state, shared);
+    if (decision.source === "none") return { ok: false, reason: decision.reason };
+    const key = decision.source === "user" ? user : app;
+    if (base.state !== "set" || key.state !== "set") return { ok: false, reason: "key_not_set" }; // không xảy ra: userAiKeyDecision đã loại
+    return { ok: true, credential: { token: key.token, baseUrl: base.url, model: key.record.model, authHeader: key.record.authHeader }, keySource: decision.source };
+  }
+}
+
+/**
+ * (114, D-2; 115, D-3) Key đang dùng của chính người gọi (trang Key AI, body `GET /api/account/ai-key/in-use`): nguồn key hoặc lý do,
+ * theo KEY (luật key chung 114, `aiKeyInUseOf`, không xét phạm vi). (115) `excludedFeatures` (thứ tự danh mục) chỉ khi nguồn là key
+ * của app và có tính năng bị tắt. Không bản rõ, không dạng che, không model của key app. Không log.
+ */
+export type AiKeyInUseView =
+  | { readonly source: "user" }
+  | { readonly source: "app"; readonly excludedFeatures?: readonly SharedKeyFeatureId[] }
+  | { readonly source: "none"; readonly reason: CredentialUnavailable };
+
+export class GetAiKeyInUse {
+  constructor(
+    private readonly deps: AiSecretsDeps,
+    private readonly scope: SharedKeyScopeSetting,
+  ) {}
+
+  read(userId: number): AiKeyInUseView {
+    const user = readKey(this.deps, userAiKeyOwner(userId));
+    const app: SecretState = user.state === "not_set" ? readKey(this.deps, APP_OWNER).state : "not_set";
+    const inUse = aiKeyInUseOf(readBaseUrl(this.deps).state, user.state, app);
+    if (inUse.source !== "app") return inUse.source === "none" ? inUse : { source: inUse.source satisfies AiKeySource };
+    const excludedFeatures = this.scope.excluded();
+    return excludedFeatures.length === 0 ? { source: "app" } : { source: "app", excludedFeatures };
   }
 }
 

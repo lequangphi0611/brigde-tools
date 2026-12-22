@@ -33,4 +33,42 @@ export interface IssueAssigneesChanged {
   readonly occurredAt: string;
 }
 
-export type TrackingEvent = IssueDiscovered | ContentChanged | IssueAssigneesChanged;
+/**
+ * 118 (ADR-0055 QĐ 4): project vừa được thêm từ UI (hàng mới hoặc theo dõi lại hàng đã bỏ), phát trong transaction của `AddProject`
+ * cho mọi người thêm. `addedBy`: `userId` của người thêm (mờ với Tracking). Composition root nối sang Identity để cấp board cho người
+ * thêm (`GrantProjectToAdder`); handler ném → rollback cả việc thêm.
+ */
+export interface ProjectAdded {
+  readonly type: "ProjectAdded";
+  readonly projectId: string;
+  readonly addedBy: number;
+  readonly reactivated: boolean;
+  readonly occurredAt: string;
+}
+
+/**
+ * 120a (ADR-0056 QĐ 1, QĐ 2): board vừa được gỡ từ UI (`RemoveProject`), phát trong transaction của việc gỡ. `removedBy`: `userId`
+ * của người gỡ (mờ với Tracking). `purgedIssueIds`: issue đã bị xoá hẳn khỏi Tracking (chỉ thuộc board này); Translation phía app và
+ * Notification dọn dữ liệu của các issue đó, Identity (qua composition root) thu hồi quyền board. Handler ném → rollback cả việc gỡ.
+ */
+export interface ProjectRemoved {
+  readonly type: "ProjectRemoved";
+  readonly projectId: string;
+  readonly removedBy: number;
+  readonly purgedIssueIds: readonly string[];
+  readonly occurredAt: string;
+}
+
+/**
+ * 119 (ADR-0057 QĐ 4): member vừa tự cấp quyền xem một board đang theo dõi (`SelfGrantProject`), phát trong transaction của việc tự cấp
+ * (cùng hàng lịch sử `project_self_grant`). `userId`: người tự cấp (mờ với Tracking). Composition root nối sang Identity cấp board cho
+ * người đó (`GrantProjectToAdder`, dùng lại của 118); handler ném → rollback cả lịch sử.
+ */
+export interface ProjectSelfGranted {
+  readonly type: "ProjectSelfGranted";
+  readonly projectId: string;
+  readonly userId: number;
+  readonly occurredAt: string;
+}
+
+export type TrackingEvent = IssueDiscovered | ContentChanged | IssueAssigneesChanged | ProjectAdded | ProjectRemoved | ProjectSelfGranted;

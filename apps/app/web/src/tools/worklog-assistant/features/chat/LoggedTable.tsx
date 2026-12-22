@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { TruncatedText } from "../../../../shared/ui/TruncatedText.tsx";
 import type { LoggedTableDto } from "./api.ts";
 import { copy } from "./chat-copy.ts";
 import { loggedRowView, loggedTotalText, loggedTruncatedText } from "./chat-logic.ts";
@@ -14,6 +15,7 @@ interface LoggedTableProps {
  * Bảng worklog đã log trong tin câu hỏi (101 D-5, UI-1): chỉ xem, ảnh chụp lúc trả lời. Sáu cột (không cột Tham chiếu); ticket là link Jira
  * mở tab mới (tên truy cập là khoá, "mở tab mới" qua `aria-describedby`); dòng Tổng ở `tfoot` là ô gộp `td`, không phải tiêu đề cột.
  * Dưới bảng: ghi chú cắt (khi `shown < count`) và giờ chụp. Không có link "Xem nháp hiện tại".
+ * Ô "Tiêu đề ticket" (113): summary rồi description một dòng + tooltip (`TruncatedText`, chỉ khi có); không thêm cột.
  */
 export function LoggedTable({ table, createdTime }: LoggedTableProps) {
   const newTabId = useId();
@@ -59,7 +61,12 @@ export function LoggedTable({ table, createdTime }: LoggedTableProps) {
                     </a>
                   </td>
                   <td className={`${styles.num} ${styles.right}`}>{v.duration}</td>
-                  <td className={styles.description}>{v.summary}</td>
+                  <td className={styles.description}>
+                    <div className={styles.summaryCell}>
+                      <span>{v.summary}</span>
+                      {v.description === null ? null : <TruncatedText text={v.description} testId="worklog-chat-logged-description" />}
+                    </div>
+                  </td>
                   <td>
                     <span data-testid="worklog-chat-logged-status">{v.status}</span>
                   </td>

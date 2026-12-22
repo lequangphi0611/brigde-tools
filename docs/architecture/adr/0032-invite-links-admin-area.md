@@ -34,3 +34,6 @@
 - `api-route.test.ts` thêm bốn route `tool: "admin"`; `decideRouteAccess` không đổi.
 - Rollback về bản trước 058: `RollbackDbPlan = restore` (ADR-0027), mất link mời đã tạo.
 - ADR-0017 và ADR-0028: tool hệ thống đầu tiên là `admin`, sống ở `app/admin/` (web) và `server/identity/` (HTTP), không có thư mục `tools/admin/`.
+
+## Bổ sung 120a (ADR-0056)
+- Thay đổi thứ hai của link mời sau khi tạo (ngoài "dừng mời"): gỡ board từ UI bỏ board khỏi quyền mẫu của **mọi** link (mọi trạng thái; `InviteRepository.removeProjectFromTemplates`), link giữ trạng thái và token; quyền mẫu còn `projects: []` giữ nguyên. Link mời còn hiệu lực có board tính là "người khác" khi member xin gỡ board (`shared_with_others`).

@@ -9,13 +9,18 @@ import {
   type ProjectIssueStamp,
   type ProjectRef,
   type ProjectScan,
+  type RelatedIssueRef,
   type ScanOptions,
+  type ScanRelations,
 } from "../shared/ports/github-gateway.port.ts";
 import type { GitHubFixture } from "./github-fixture.ts";
 import type { Notifier, Toast } from "../shared/ports/notifier.port.ts";
 
 /** Số item mỗi trang quét, khớp `items(first: 100)` của adapter thật. */
 export const SCAN_PAGE_SIZE = 100;
+
+/** 054a: số con mỗi trang, khớp `subIssues(first: 50)` của adapter thật (để `subIssuePages` giống nhau). */
+export const SUB_ISSUE_PAGE_SIZE = 50;
 
 /** Login mặc định của `FakeGitHub.checkAccess` và fake-gh (op `Viewer`). */
 export const FAKE_GH_LOGIN = "fake-user";
@@ -31,8 +36,10 @@ export type SeedBoardIssue = Omit<GitHubIssueSnapshot, "comments"> & {
   comments?: GitHubIssueSnapshot["comments"];
   state?: "OPEN" | "CLOSED";
   status?: string;
-  /** `false`: issue tồn tại trên GitHub nhưng không nằm trên board (vào `extraIssues`). */
+  /** `false`: issue tồn tại trên GitHub nhưng không nằm trên board (vào `extraIssues`; `state` vào `extraIssueStates`). */
   onBoard?: boolean;
+  /** 054a: node id con theo thứ tự GitHub (`GitHubFixture.subIssues[nodeId]`); nạp lại board thì thay. */
+  subIssues?: readonly string[];
 };
 
 export class FakeGitHub implements GitHubGateway {
@@ -149,6 +156,7 @@ export class FakeGitHub implements GitHubGateway {
     const skipped = { pullRequest: 0, draftIssue: 0, inaccessible: 0 };
     const seen = new Set<string>();
     const issues: ProjectIssueStamp[] = [];
+    const relations = options.relations ? this.relationIndex() : null;
     for (const item of items) {
       if (item.kind === "pullRequest") skipped.pullRequest++;
       else if (item.kind === "draftIssue") skipped.draftIssue++;
@@ -167,11 +175,38 @@ export class FakeGitHub implements GitHubGateway {
           status: option ? { name: option.name, optionId: option.optionId } : null,
           // 105: như GitHub `assignees(first: 20) { totalCount nodes { login } }`; không yêu cầu → null.
           assignees: options.assignees ? { logins: item.issue.assignees.slice(0, 20), total: item.issue.assignees.length } : null,
+          relations: relations ? relations.of(item.issue.nodeId) : null,
         });
       }
     }
+    const subIssuePages = issues.reduce((n, i) => n + Math.max(0, Math.ceil((i.relations?.subIssues.nodes.length ?? 0) / SUB_ISSUE_PAGE_SIZE) - 1), 0);
     const rawTitle: unknown = board.project.title;
-    return { title: typeof rawTitle === "string" ? rawTitle : null, issues, skipped, statusField: mode, pages: Math.max(1, Math.ceil(items.length / SCAN_PAGE_SIZE)) };
+    return { title: typeof rawTitle === "string" ? rawTitle : null, issues, skipped, statusField: mode, pages: Math.max(1, Math.ceil(items.length / SCAN_PAGE_SIZE)), subIssuePages };
+  }
+
+  /**
+   * 054a (D-3): bảng quan hệ dựng từ **mọi board đã nạp** (GitHub là một: con trên board khác vẫn đọc được). Con có trong `items`
+   * (`state` của item) hoặc `extraIssues` (`extraIssueStates`, mặc định OPEN) → `RelatedIssueRef`; id không có → `null`. Cha = cha đầu
+   * tiên (theo thứ tự board rồi thứ tự khoá) có chứa id, như `fake-gh.mjs`. Cùng một cha khai trên hai board: board đầu thắng.
+   */
+  private relationIndex(): { of(nodeId: string): ScanRelations } {
+    const refs = new Map<string, RelatedIssueRef>();
+    const children = new Map<string, readonly string[]>();
+    for (const board of this.allBoards()) {
+      for (const i of board.extraIssues ?? []) if (!refs.has(i.nodeId)) refs.set(i.nodeId, relatedRef(i, board.extraIssueStates?.[i.nodeId] ?? "OPEN"));
+      for (const item of board.items) if (item.kind === "issue") refs.set(item.issue.nodeId, relatedRef(item.issue, item.state ?? "OPEN"));
+      for (const [parent, kids] of Object.entries(board.subIssues ?? {})) if (!children.has(parent)) children.set(parent, kids);
+    }
+    const parentOf = new Map<string, string>();
+    for (const [parent, kids] of children) for (const kid of kids) if (!parentOf.has(kid)) parentOf.set(kid, parent);
+    const refOf = (id: string): RelatedIssueRef | null => refs.get(id) ?? null;
+    return {
+      of: (nodeId) => {
+        const kids = children.get(nodeId) ?? [];
+        const parent = parentOf.get(nodeId);
+        return { parent: parent === undefined ? null : refOf(parent), subIssues: { total: kids.length, nodes: kids.map(refOf) } };
+      },
+    };
   }
 
   /**
@@ -232,6 +267,10 @@ export class FakeGitHub implements GitHubGateway {
   }
 }
 
+function relatedRef(i: Pick<GitHubIssueSnapshot, "nodeId" | "repo" | "number" | "url" | "title">, state: "OPEN" | "CLOSED"): RelatedIssueRef {
+  return { nodeId: i.nodeId, repo: i.repo, number: i.number, url: i.url, title: i.title, state };
+}
+
 function emptyBoard(project: ProjectRef): GitHubFixture {
   return { project: { ...project, title: null }, statusField: null, items: [] };
 }
@@ -239,10 +278,15 @@ function emptyBoard(project: ProjectRef): GitHubFixture {
 function boardFixture(project: ProjectRef, title: string, issues: ReadonlyArray<SeedBoardIssue>, statusField: GitHubFixture["statusField"]): GitHubFixture {
   const items: GitHubFixture["items"][number][] = [];
   const extraIssues: GitHubIssueSnapshot[] = [];
-  for (const { state, status, comments, onBoard, ...i } of issues) {
+  const extraIssueStates: Record<string, "OPEN" | "CLOSED"> = {};
+  const subIssues: Record<string, readonly string[]> = {};
+  for (const { state, status, comments, onBoard, subIssues: kids, ...i } of issues) {
     const issue = { ...i, comments: comments ?? [] };
-    if (onBoard === false) extraIssues.push(issue);
-    else
+    if (kids !== undefined) subIssues[i.nodeId] = [...kids];
+    if (onBoard === false) {
+      extraIssues.push(issue);
+      if (state !== undefined) extraIssueStates[i.nodeId] = state;
+    } else
       items.push({
         kind: "issue" as const,
         issue,
@@ -250,7 +294,14 @@ function boardFixture(project: ProjectRef, title: string, issues: ReadonlyArray<
         ...(status !== undefined ? { status } : {}),
       });
   }
-  return { project: { ...project, title }, statusField, items, ...(extraIssues.length > 0 ? { extraIssues } : {}) };
+  return {
+    project: { ...project, title },
+    statusField,
+    items,
+    ...(extraIssues.length > 0 ? { extraIssues } : {}),
+    ...(Object.keys(extraIssueStates).length > 0 ? { extraIssueStates } : {}),
+    ...(Object.keys(subIssues).length > 0 ? { subIssues } : {}),
+  };
 }
 
 function emptyFixture(): GitHubFixture {

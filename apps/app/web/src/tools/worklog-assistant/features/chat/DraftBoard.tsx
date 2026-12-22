@@ -3,6 +3,7 @@ import { useId, type ReactNode } from "react";
 import { Button } from "../../../../shared/ui/Button.tsx";
 import { IconChevronLeft, IconChevronRight, IconExternal, IconRetry } from "../../../../shared/ui/Icons.tsx";
 import { Notice } from "../../../../shared/ui/Notice.tsx";
+import { TruncatedText } from "../../../../shared/ui/TruncatedText.tsx";
 import { dayCopy, errorCopyOf, formatWorklogDuration, type DayRead } from "../day/index.ts";
 import type { BoardNavView, BoardTotalView } from "./board-logic.ts";
 import { copy } from "./chat-copy.ts";
@@ -175,17 +176,20 @@ function LoggedBody({ read, labelledBy, onRetry }: { readonly read: DayRead | un
             <tr key={w.id} data-testid="worklog-board-logged-row" data-worklog-id={w.id}>
               <td className={styles.num}>{w.startTime}</td>
               <td>
-                <span className={styles.ticket}>
-                  <a className={styles.issue} href={w.issueUrl} target="_blank" rel="noopener noreferrer" aria-describedby={newTabId}>
-                    {w.issueKey}
-                    <IconExternal />
-                  </a>
-                  {w.issueSummary === null ? null : (
-                    <span className={styles.summary} title={w.issueSummary}>
-                      {w.issueSummary}
-                    </span>
-                  )}
-                </span>
+                <div className={styles.ticketCell}>
+                  <span className={styles.ticket}>
+                    <a className={styles.issue} href={w.issueUrl} target="_blank" rel="noopener noreferrer" aria-describedby={newTabId}>
+                      {w.issueKey}
+                      <IconExternal />
+                    </a>
+                    {w.issueSummary === null ? null : (
+                      <span className={styles.summary} title={w.issueSummary}>
+                        {w.issueSummary}
+                      </span>
+                    )}
+                  </span>
+                  {w.description === undefined ? null : <TruncatedText text={w.description} testId="worklog-board-logged-description" />}
+                </div>
               </td>
               <td className={`${styles.num} ${styles.right}`}>{formatWorklogDuration(w.timeSpentSeconds)}</td>
             </tr>

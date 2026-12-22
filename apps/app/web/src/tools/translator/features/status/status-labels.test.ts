@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { EnvironmentDto, StatusDto } from "./api.ts";
+import { errorHint } from "../../shared/error-hint.ts";
 import {
   claudeBadge,
   claudeProblem,
   engineBadge,
+  engineLeadFor,
   engineNote,
+  engineNoteFor,
   engineState,
   githubBadge,
   githubProblem,
@@ -18,6 +21,8 @@ import {
   projectRef,
   projectSeqLabel,
   showPollProjects,
+  queueReasonHint,
+  queueReasonLabel,
   queueReasonRows,
   splitCode,
 } from "./status-labels.ts";
@@ -139,6 +144,10 @@ describe("queueReasonRows", () => {
       { code: "alpha", count: 3 },
       { code: "zeta", count: 1 },
     ]);
+    expect(queueReasonRows({ timeout: 1, output_too_large: 2, input_too_large: 3 }).map((r) => r.code)).toEqual(["input_too_large", "output_too_large", "timeout"]);
+    expect(queueReasonHint("output_too_large")).toBe(errorHint("output_too_large"));
+    expect(queueReasonHint("timeout")).toBe(errorHint("timeout"));
+    expect(queueReasonLabel("output_too_large")).toBe("Bản dịch vượt giới hạn độ dài");
     expect(queueReasonRows({})).toEqual([]);
   });
 });
@@ -149,16 +158,50 @@ describe("lần gọi model cuối (Claude CLI, 009)", () => {
     expect(engineState(null)).toBe("unknown");
     expect(engineState(run("ok"))).toBe("ok");
     expect(engineState(run("input_too_large"))).toBe("ok");
+    expect(engineState(run("output_too_large"))).toBe("ok");
     expect(engineState(run("timeout"))).toBe("fail");
   });
   it("huy hiệu: input_too_large trung tính", () => {
     expect(engineBadge(run("ok"))).toEqual({ tone: "ok", label: "Thành công" });
     expect(engineBadge(run("input_too_large"))).toEqual({ tone: "neutral", label: "Nội dung quá dài" });
+    expect(engineBadge(run("output_too_large"))).toEqual({ tone: "neutral", label: "Bản dịch vượt giới hạn độ dài" });
     expect(engineBadge(run("timeout")).tone).toBe("failed");
   });
   it("ghi chú theo mã", () => {
-    expect(engineNote("timeout")).toBe("Job tự thử lại theo lịch. Tăng `timeoutSeconds` trong file cấu hình Claude CLI nếu lặp lại.");
+    expect(engineNote("timeout")).toBe(`Job tự thử lại theo lịch. ${errorHint("timeout")}`);
+    expect(engineNote("output_too_large")).toContain("Claude CLI vẫn chạy bình thường");
     expect(engineNote("input_too_large")).toContain("Claude CLI vẫn chạy bình thường");
+  });
+});
+
+describe("116 UI-4 ba mã lỗi key ở Tình trạng", () => {
+  const KEY_REJECTED = "Key AI riêng của người yêu cầu bị LiteLLM từ chối (hết hạn, bị thu hồi hoặc không có quyền gọi model). Job không tự thử lại: người đó thay key ở trang Key AI rồi bấm Dịch ngay.";
+  const RATE_LIMITED = "Key AI riêng của người yêu cầu bị giới hạn số yêu cầu hoặc hết hạn mức trên LiteLLM. Job không tự thử lại: người đó bấm Dịch ngay lại sau.";
+  const KEY_UNAVAILABLE = "Lúc chạy, người yêu cầu không có key riêng dùng được và key chung không dùng được cho họ (chưa lưu, cần nhập lại, hoặc đã tắt ở khối Phạm vi key chung). Job không tự thử lại.";
+  it("nhãn + gợi ý (QUEUE_REASONS) và thứ tự sau mã cũ, trước mã lạ", () => {
+    expect([queueReasonLabel("key_rejected"), queueReasonLabel("rate_limited"), queueReasonLabel("key_unavailable")]).toEqual([
+      "Key bị từ chối",
+      "Key bị giới hạn hoặc hết hạn mức",
+      "Không có key AI dùng được",
+    ]);
+    expect([queueReasonHint("key_rejected"), queueReasonHint("rate_limited"), queueReasonHint("key_unavailable")]).toEqual([KEY_REJECTED, RATE_LIMITED, KEY_UNAVAILABLE]);
+    expect(queueReasonRows({ zeta: 1, key_unavailable: 1, rate_limited: 2, key_rejected: 3, timeout: 1 }).map((r) => r.code)).toEqual([
+      "timeout",
+      "key_rejected",
+      "rate_limited",
+      "key_unavailable",
+      "zeta",
+    ]);
+  });
+  it("engineNote / engineNoteFor không in \"Job tự thử lại theo lịch\" cho ba mã (cả hai provider); engineLeadFor theo nhãn", () => {
+    for (const [code, hint] of [["key_rejected", KEY_REJECTED], ["rate_limited", RATE_LIMITED], ["key_unavailable", KEY_UNAVAILABLE]] as const) {
+      expect(engineNote(code)).toBe(hint);
+      for (const provider of ["anthropic-api", "claude-cli", null] as const) {
+        expect(engineNoteFor(provider, code)).not.toContain("Job tự thử lại theo lịch");
+        expect(engineNoteFor(provider, code)).toBe(hint);
+      }
+    }
+    expect(engineLeadFor("anthropic-api", "key_rejected")).toBe("Key bị từ chối · mã `key_rejected`");
   });
 });
 

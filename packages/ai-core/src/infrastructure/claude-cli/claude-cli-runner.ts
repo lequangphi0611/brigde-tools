@@ -44,7 +44,7 @@ const STDERR_TAIL = 4_000;
 const EXIT_GRACE_MS = 300;
 const START_FAILED = "Không chạy được Claude CLI (kiểm tra cấu hình)";
 
-type Envelope = { type?: unknown; is_error?: boolean; structured_output?: unknown; result?: unknown; modelUsage?: Record<string, unknown> };
+type Envelope = { type?: unknown; is_error?: boolean; structured_output?: unknown; result?: unknown; modelUsage?: Record<string, unknown>; usage?: { output_tokens?: unknown } | null };
 
 function tryParse(text: string): unknown {
   try {
@@ -84,8 +84,11 @@ export function findEnvelope(stdout: string): Envelope | undefined {
   return undefined;
 }
 
+/** 121: `outputTokens` lấy từ `usage.output_tokens` của envelope nếu hợp lệ. */
+export type CliRunResult = { body: unknown; model: string | null; outputTokens?: number };
+
 /** Kết quả `--output-format json`: structured output, hoặc JSON trong text result. Chưa validate theo schema. */
-export function readCliResult(stdout: string): { body: unknown; model: string | null } {
+export function readCliResult(stdout: string): CliRunResult {
   const envelope = findEnvelope(stdout);
   if (!envelope) throw new CliRunFailure("bad_output");
   if (envelope.is_error) throw new CliRunFailure("process_failed");
@@ -99,7 +102,8 @@ export function readCliResult(stdout: string): { body: unknown; model: string | 
     }
   }
   const model = envelope.modelUsage ? (Object.keys(envelope.modelUsage)[0] ?? null) : null;
-  return { body, model };
+  const out = isObject(envelope.usage) ? (envelope.usage as { output_tokens?: unknown }).output_tokens : undefined;
+  return typeof out === "number" && Number.isInteger(out) && out >= 0 ? { body, model, outputTokens: out } : { body, model };
 }
 
 export interface RunClaudeCliInput {
@@ -113,7 +117,7 @@ export interface RunClaudeCliInput {
 }
 
 /** Chạy CLI một lần từ thư mục tạm rỗng. Ném `CliRunFailure`. */
-export async function runClaudeCli(input: RunClaudeCliInput): Promise<{ body: unknown; model: string | null }> {
+export async function runClaudeCli(input: RunClaudeCliInput): Promise<CliRunResult> {
   const { config, signal } = input;
   if (signal?.aborted) throw new CliRunFailure("aborted");
   const cwd = await mkdtemp(join(tmpdir(), "ghit-ai-"));

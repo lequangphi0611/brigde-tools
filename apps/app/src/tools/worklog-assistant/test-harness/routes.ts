@@ -73,6 +73,14 @@ const myselfSchema = z.union([
   z.object({ token: TOKEN, unreachable: z.enum(JIRA_UNREACHABLE_REASONS) }).strict(),
 ]);
 
+/** (113 D-6) Trần comment thô của một worklog giả: chuỗi ≤ 4000 ký tự; giá trị JSON khác (object ADF, số…) ≤ 64 KiB khi `JSON.stringify`. */
+export const FAKE_WORKLOG_COMMENT_MAX_LENGTH = 4000;
+export const FAKE_WORKLOG_COMMENT_MAX_JSON_BYTES = 64 * 1024;
+/** (113 D-6) Comment thô như Jira trả: Server chuỗi, Cloud tài liệu ADF; giá trị sai dạng (vd. số) cũng nhận để mô phỏng Jira trả lạ. */
+const worklogCommentSchema = z.unknown().refine((c) =>
+  typeof c === "string" ? c.length <= FAKE_WORKLOG_COMMENT_MAX_LENGTH : Buffer.byteLength(JSON.stringify(c) ?? "", "utf8") <= FAKE_WORKLOG_COMMENT_MAX_JSON_BYTES,
+);
+
 /** Dữ liệu/kịch bản `listWorklogs` của một token (090 D-10): strict, đúng một dạng. */
 const worklogSeedSchema = z
   .object({
@@ -84,6 +92,7 @@ const worklogSeedSchema = z
       .refine((a) => a.key !== undefined || a.name !== undefined || a.accountId !== undefined),
     started: z.string().min(1).max(64),
     timeSpentSeconds: z.number().int().min(0).max(604_800),
+    comment: worklogCommentSchema.optional(),
   })
   .strict();
 const issueSeedSchema = z.object({ key: z.string().min(1).max(255), summary: z.string().max(255).optional(), worklogs: z.array(worklogSeedSchema).max(3000) }).strict();
@@ -189,6 +198,8 @@ const reminderSchema = z.object({ autoRefresh: z.boolean() }).strict();
  *   nguyên). Token chưa có trong bảng → `unauthorized`. Không xoá bộ đếm, không phát tín hiệu đẩy. (102) Dạng `{ token, cloudUser }`:
  *   `token` là API token Cloud, khớp khi lời gọi `JiraCloudAuth` mang đúng `email`.
  * - (102) `POST /jira/worklogs` nhận `author.accountId` (qua `isJiraAccountId`) cho dữ liệu của API token Cloud.
+ * - (113 D-6) Mỗi worklog của `POST /jira/worklogs` nhận `comment?` thô (chuỗi ≤ 4000 ký tự, hoặc giá trị JSON khác ≤ 64 KiB khi
+ *   `JSON.stringify`), giữ nguyên trong dữ liệu của fake; cách đọc comment là việc của luật đọc worklog dùng chung với adapter.
  * - (090 D-10) `POST /jira/worklogs`: đặt (thay) dữ liệu/kịch bản worklog của một token (strict; sai → `400 { error: "invalid_body" }`,
  *   dữ liệu giữ nguyên). Không xoá bộ đếm, không phát tín hiệu đẩy.
  * - (092 D-11) `POST /reminder { autoRefresh: boolean }` (strict; sai → `400 { error: "invalid_body" }`): bật/tắt tự đếm ngày thiếu.
@@ -233,7 +244,7 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
       const issues = script.issues.map(({ key, summary, worklogs }) => ({
         key,
         ...(summary !== undefined ? { summary } : {}),
-        worklogs: worklogs.map(({ id, author, started, timeSpentSeconds }) => ({
+        worklogs: worklogs.map(({ id, author, started, timeSpentSeconds, comment }) => ({
           ...(id !== undefined ? { id } : {}),
           author: {
             ...(author.key !== undefined ? { key: author.key } : {}),
@@ -242,6 +253,7 @@ export function worklogAssistantHarness(deps: WorklogAssistantHarnessDeps): Work
           },
           started,
           timeSpentSeconds,
+          ...(comment !== undefined ? { comment } : {}),
         })),
       }));
       deps.jira.setWorklogs(token, { issues, ...(script.jqlOffsetMinutes !== undefined ? { jqlOffsetMinutes: script.jqlOffsetMinutes } : {}) });

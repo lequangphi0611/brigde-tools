@@ -2,7 +2,7 @@
 
 - Trạng thái: Proposed
 - Ngày: 2026-12-03
-- Liên quan: story 027 (spec `docs/features/027-issue-side-panel/spec.md`), story 112 (spec `docs/features/112-issue-panel-non-modal/spec.md`, sửa mục Quyết định 5, xem "Sửa đổi 112"), ADR-0017 (shell, TanStack Router + Query), ADR-0005/ADR-0016 (toast mở `/issues/<id>`), 006b (mở trang issue là đã đọc)
+- Liên quan: story 027 (spec `docs/features/027-issue-side-panel/spec.md`), story 112 (spec `docs/features/112-issue-panel-non-modal/spec.md`, sửa mục Quyết định 5, xem "Sửa đổi 112"), story 054b (spec `docs/features/054b-sub-issue-panel/spec.md`, bổ sung mục Quyết định 4, xem "Sửa đổi 054b"), ADR-0017 (shell, TanStack Router + Query), ADR-0005/ADR-0016 (toast mở `/issues/<id>`), 006b (mở trang issue là đã đọc)
 
 ## Bối cảnh
 - Inbox `/`, Backlog `/backlog`, Trang hàng đợi `/queue` đang điều hướng sang trang `/issues/:id`; về lại danh sách thì mất vị trí cuộn và phải dựng lại danh sách.
@@ -54,3 +54,18 @@ Story 112 (spec `docs/features/112-issue-panel-non-modal/spec.md`) đảo quyế
 - 027 AC-9 (giữ `scrollY` ±1px) là ràng buộc của bố cục cạnh nhau: danh sách co bề rộng làm dòng đổi chiều cao, nên khi đổi bố cục và khi đóng, `scrollY` được ghi lại và đặt lại đồng bộ, `main` tắt `overflow-anchor` trong lúc panel mở (scroll anchoring của trình duyệt có thể dời `scrollY`). Nâng phiên bản router hoặc đổi layout danh sách phải chạy lại 027 AC-9.
 - Cửa sổ < 900px: trong lúc panel mở, thanh trên của shell (sidebar, có chuông) `position: sticky; top: 0; z-index: 42`; đỉnh panel ở `cover` = `max(đỉnh main, đáy thanh trên)` (`use-panel-layout.ts`, đo lại khi đổi cỡ, cuộn, đổi bố cục thân trang). Trang đã cuộn trước khi mở (cuộn bị khoá ở `cover`) thì thanh trên vẫn dính đỉnh khung nhìn, panel nằm ngay dưới nó, chuông và nav vẫn dùng được (D-2, AC-13).
 - Epic issue-split-view (055/056): "Panel không modal" không còn là ngoài phạm vi; 056 Câu hỏi 3 (Esc rồi bấm dòng khác) thừa vì bấm dòng trực tiếp được; 055 (hai popup) phải chọn lại cách bố trí với danh sách khi ở bố cục cạnh nhau. Ghi vào lần replan của epic đó.
+
+## Sửa đổi 054b (2026-12-22)
+Story 054b (spec `docs/features/054b-sub-issue-panel/spec.md`, GATE 1 Câu 1 = a, Câu 4 = giữ `replace`) thêm khối quan hệ cha/con vào ruột `IssueReader`. ADR vẫn Proposed; route masking (mục 1–3), vỏ panel ("Sửa đổi 112") giữ nguyên.
+
+**Thêm vào mục Quyết định 4** (lịch sử):
+- Link cha và dòng sub-issue `in_app` của khối quan hệ **trong panel** đi qua `issuePanelNav(list, search, id, { panelOpen: true, push: true })`: **`push`** (không `replace`), mục mới chép state của mục hiện tại (cờ `issuePanel`, `issuePanelFrom`) và mang `issuePanelDepth` = độ sâu hiện tại + 1 (mục mở panel độ sâu 0, vắng = 0); `href` vẫn là URL mặt nạ `/issues/<id>`. Back / Forward đi theo lịch sử: từ con về cha, từ mục độ sâu 0 đóng panel như trước.
+- Mọi đường khác khi panel mở (bấm dòng danh sách, j/k, "Tải nội dung", "Mở issue bằng URL", đổi lọc / ô tìm) giữ `replace` và giữ nguyên state, **kể cả độ sâu** (112 D-3, D-4). Mở panel khi đang đóng ghi độ sâu 0.
+- `closeStrategy(entryState, currentSearch)` trả `{ kind: "back", steps }` hoặc `{ kind: "replace", backFirst }`: có cờ + search danh sách chưa đổi → lùi `độ sâu + 1` mục; có cờ + search đã đổi → lùi `độ sâu` mục về mục mở panel rồi `navigate` bỏ `issue` với `replace` (search danh sách lúc bấm đóng); không cờ → `replace` tại chỗ. Esc / nút Đóng / `issue-not-found-close` vì vậy **đóng hẳn về danh sách** ở mọi độ sâu, Back sau đó về mục trước khi mở panel; Back và Esc chỉ còn cùng một đường ở độ sâu 0. Độ sâu 0 cho đúng kết quả 112 (AC-16 giữ xanh).
+- Trang đầy đủ: link cha / dòng con là `Link` tới `/issues/$id` (`push`), không masking.
+
+**Hệ quả thêm:**
+- Lùi nhiều mục bằng `router.history.go(-n)`: trình duyệt nhảy thẳng tới mục đích trong một `popstate`, router (`parseLocation`) đọc `__tempLocation` của **chính mục đó** (khoá `__tempKey` của instance router còn khớp trong cùng lần tải trang), nên không dựng lại từng issue trung gian (đọc mã `@tanstack/history@1.162.5`: `go` đặt `nextPopIsGo`, `notifyOnIndexChange: false`, chỉ báo subscriber khi `popstate` tới). `back` một mục vẫn dùng `history.back()` như 112.
+- Đường `replace` sau khi lùi (`backFirst > 0`) phải chờ history báo đã về mục mở panel (subscriber một lần trên `router.history`, dự phòng 1 giây) rồi mới `navigate({ replace: true })`, để `replaceState` thay đúng mục mở panel; search danh sách được đọc **trước** khi lùi. Trong khoảnh khắc giữa hai bước router có thể bắt đầu tải mục mở panel (bộ lọc cũ) rồi bị lần `navigate` thay ngay; chưa đo bằng mắt (bảng kiểm Windows bước 2 của 054b).
+- Phần tử của khối quan hệ không mang `data-issue-id` (dùng `data-sub-issue-id`): `rowLinkOf` và `usePanelFocus` tìm dòng danh sách bằng thuộc tính đó. Đổi issue bằng link trong panel gỡ link vừa bấm (thân panel dựng lại theo `key`), focus rơi về `body` nên `focusPanelOnIssueChange` đưa focus vào gốc panel.
+- Nâng phiên bản router/history phải chạy lại e2e 054b AC-2, AC-3 (Back qua nhiều mục mặt nạ, Esc ở độ sâu 2, đóng sau khi đổi lọc) cùng 027 AC-8/AC-10.

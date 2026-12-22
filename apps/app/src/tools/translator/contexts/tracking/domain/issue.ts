@@ -10,6 +10,15 @@ export function trackedProjectId(ref: ProjectKey): string {
 /** Nguồn của hàng project (013a): `config` do đồng bộ cấu hình quản lý; `app` dành cho wizard 013b. */
 export type ProjectSource = "config" | "app";
 
+/**
+ * "Thêm bởi" (118, ADR-0055 QĐ 3): người thêm project từ UI (admin hoặc member, `userId` của Identity, mờ với Tracking) và lúc thêm
+ * (ISO UTC từ `Clock`). Theo dõi lại ghi đè.
+ */
+export interface AddedBy {
+  readonly userId: number;
+  readonly at: string;
+}
+
 /** Project (013a): `CloseRule`, số hiệu `seq`, nguồn, trạng thái theo dõi và trạng thái chạy. */
 export interface TrackedProject extends CloseRule {
   readonly id: string;
@@ -27,6 +36,13 @@ export interface TrackedProject extends CloseRule {
   readonly removedAt: string | null;
   /** Bản ghi poll gần nhất của project (013a); null = chưa poll. */
   readonly lastPoll: { readonly finishedAt: string; readonly status: PollRecordStatus; readonly reason?: string } | null;
+  /** "Thêm bởi" (118): người thêm từ UI + lúc thêm; null = hàng do cấu hình tạo hoặc thêm trước 118. */
+  readonly addedBy: AddedBy | null;
+  /**
+   * "Board hạn chế" (119, ADR-0057 QĐ 1): member không tự cấp được quyền xem board này. Chỉ chặn tự cấp; không đổi quyền đã cấp, Thêm
+   * project, Gỡ board, poll. Mặc định theo đường ghi (`defaultRestricted`), admin đổi bằng `SetProjectRestricted`.
+   */
+  readonly restricted: boolean;
 }
 
 /** Issue trên board (013a): quan hệ issue ↔ project. `closed` theo `CloseRule` của project đó; `onBoard = false` khi issue đã rời board. */
@@ -35,6 +51,11 @@ export interface ProjectIssue {
   readonly issueId: string;
   readonly closed: boolean;
   readonly onBoard: boolean;
+  /**
+   * Status trên board (054a): tên option Status của item trên board này ở lần quét gần nhất; `null` = không đọc field (quy tắc đóng
+   * không có cột đóng), field không có / không phải single select, item chưa có giá trị. Khi ghi: vắng (`undefined`) = giữ giá trị đang lưu.
+   */
+  readonly status?: string | null;
 }
 
 /** Thẻ issue (023, ADR-0022): thông tin hiển thị lấy từ lần quét board. Chỉ để liệt kê backlog, không tham gia quyết định theo dõi. */
@@ -58,6 +79,8 @@ export interface OnBoardIssue {
 
 /** `ProjectIssue` kèm trạng thái của project, để tính đóng hiệu lực và "ai giữ mốc". */
 export interface IssueBoard extends ProjectIssue {
+  /** Status trên board (054a), luôn đọc ra (`null` khi chưa có). */
+  readonly status: string | null;
   /** Project đang theo dõi (`removedAt = null`). */
   readonly projectActive: boolean;
   /** Project đã lấy mốc. */

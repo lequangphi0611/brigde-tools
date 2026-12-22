@@ -9,8 +9,16 @@ describe("queryKeysForTopics (D-2)", () => {
       ["translator", "backlog"],
       ["translator", "unread"],
       ["translator", "viewing-project"],
+      ["translator", "issue-sub-issues"],
     ]);
-    expect(queryKeysForTopics(["translator.projects"])).toEqual([["translator", "viewing-project"], ["translator", "onboarding"], ["translator", "backlog"], ["translator", "issue-list"]]);
+    expect(queryKeysForTopics(["translator.projects"])).toEqual([
+      ["translator", "viewing-project"],
+      ["translator", "onboarding"],
+      ["translator", "backlog"],
+      ["translator", "issue-list"],
+      ["translator", "member-owners"],
+      ["admin", "projects", "manage"],
+    ]);
     expect(queryKeysForTopics(["translator.unread"])).toEqual([["translator", "unread"], ["translator", "viewing-project"], ["translator", "issue-list"], ["translator", "issue-page"]]);
     expect(queryKeysForTopics(["translator.queue"])).toEqual([["translator", "queue"]]);
     expect(queryKeysForTopics(["translator.status"])).toEqual([["translator", "status"], ["translator", "status-summary"]]);
@@ -27,6 +35,10 @@ describe("queryKeysForTopics (D-2)", () => {
     expect(keys).toContain(JSON.stringify(["translator", "viewing-project"]));
   });
 
+  it("054b D-1: translator.issues (vòng poll) tải lại khối quan hệ của trang issue", () => {
+    expect(queryKeysForTopics(["translator.issues"]).map((k) => JSON.stringify(k))).toContain(JSON.stringify(["translator", "issue-sub-issues"]));
+  });
+
   it("chủ đề lạ bị bỏ qua, không lỗi (kể cả tên trùng thuộc tính Object)", () => {
     expect(queryKeysForTopics(["nope", "__proto__", "toString", "translator.queue"])).toEqual([["translator", "queue"]]);
     expect(queryKeysForTopics([])).toEqual([]);
@@ -34,8 +46,8 @@ describe("queryKeysForTopics (D-2)", () => {
 
   it("hợp nhiều chủ đề không trùng key", () => {
     const keys = queryKeysForTopics(["translator.issues", "translator.unread"]);
-    expect(keys).toHaveLength(5);
-    expect(new Set(keys.map((k) => JSON.stringify(k))).size).toBe(5);
+    expect(keys).toHaveLength(6);
+    expect(new Set(keys.map((k) => JSON.stringify(k))).size).toBe(6);
   });
 
   it("chỉ query nhắc (092, đọc bộ nhớ server) tải lại thêm sau lần đang chạy", () => {

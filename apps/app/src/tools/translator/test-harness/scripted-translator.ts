@@ -7,12 +7,18 @@ import { TranslationFailure, type TranslationFailureReason, type TranslationRequ
 export class ScriptedTranslator implements Translator {
   private remaining = 0;
   private reason: TranslationFailureReason = "process_failed";
+  private detail: string | undefined = undefined;
 
   constructor(private readonly inner: Translator) {}
 
-  failNext(count: number, reason: TranslationFailureReason): void {
+  /**
+   * `detail` (116, D-9): lý do AI giữ ở `TranslationFailure.detail` như `AiTranslator` gộp lỗi gateway vào `process_failed`
+   * (vd. `key_rejected`, `access_denied`, `rate_limited`); vắng = không detail (như trước 116).
+   */
+  failNext(count: number, reason: TranslationFailureReason, detail?: string): void {
     this.remaining = count;
     this.reason = reason;
+    this.detail = detail;
   }
 
   /** Số lỗi đã nạp mà chưa dùng. */
@@ -48,6 +54,7 @@ export class ScriptedTranslator implements Translator {
 
   reset(): void {
     this.remaining = 0;
+    this.detail = undefined;
     this.outputs = new Map();
     this.release();
   }
@@ -76,7 +83,7 @@ export class ScriptedTranslator implements Translator {
     }
     if (this.remaining > 0) {
       this.remaining--;
-      throw new TranslationFailure(this.reason);
+      throw new TranslationFailure(this.reason, undefined, this.detail);
     }
     if (this.outputs.size === 0) return this.inner.translate(request);
     const rest = request.segments.filter((seg) => !this.outputs.has(seg.text));

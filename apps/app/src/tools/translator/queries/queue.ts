@@ -2,7 +2,15 @@ import type { TrackingRepository } from "../contexts/tracking/application/tracki
 import { titleContentId } from "../contexts/tracking/domain/content.ts";
 import type { QueuePauseStore } from "../contexts/translation/application/queue-pause-store.port.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
-import { strongerReason, type JobErrorCode, type JobItemReason, type TranslationJob } from "../contexts/translation/domain/translation-job.ts";
+import {
+  strongerReason,
+  type JobErrorCode,
+  type JobItemReason,
+  type JobKeyRule,
+  type JobKeySource,
+  type TranslationJob,
+} from "../contexts/translation/domain/translation-job.ts";
+import type { AccountNames } from "../shared/ports/account-names.port.ts";
 import type { UnitOfWork } from "../../../shared/ports/unit-of-work.port.ts";
 
 export type QueueJobState = "running" | "waiting" | "failed";
@@ -31,6 +39,17 @@ export interface QueueJobRow {
   readonly lastError: JobErrorCode | null;
   /** Job đang dịch đã bị yêu cầu dừng, chờ process thoát. */
   readonly cancelling: boolean;
+  /** (116, D-5) Người yêu cầu job (người bấm Dịch ngay gần nhất); `name = null` khi tài khoản không còn. `null` = job của app/poll. */
+  readonly requester: QueueJobRequester | null;
+  /** (116, D-5) Nguồn key của lần chạy gần nhất; `null` = chưa chạy lần nào hoặc chưa chọn được key. */
+  readonly keySource: JobKeySource | null;
+}
+
+/** Người yêu cầu của một hàng Hàng đợi (116). */
+export interface QueueJobRequester {
+  readonly userId: number;
+  readonly name: string | null;
+  readonly keyRule: JobKeyRule;
 }
 
 /** DTO của trang hàng đợi. `GET /api/queue` trả đúng hình này. */
@@ -44,6 +63,7 @@ export interface QueueView {
 
 /**
  * Read model (ADR-0013): job của Translation + issue/title của Tracking + cờ tạm dừng. Chỉ đọc, một `UnitOfWork.run`.
+ * (116) Tên người yêu cầu qua port `AccountNames` (composition root nối tới Identity & Access).
  */
 export class QueueQuery {
   constructor(
@@ -54,11 +74,13 @@ export class QueueQuery {
       unitOfWork: UnitOfWork;
       /** `RetryPolicy.maxAttempts`, để hiện "Đã thử a/max lần". */
       retryMaxAttempts: number;
+      /** (116) Tên tài khoản của người yêu cầu. */
+      accountNames: AccountNames;
     },
   ) {}
 
   get(): QueueView {
-    const { tracking, jobs, pause, unitOfWork, retryMaxAttempts } = this.deps;
+    const { tracking, jobs, pause, unitOfWork, retryMaxAttempts, accountNames } = this.deps;
     return unitOfWork.run(() => {
       const queue = jobs.listQueue();
       const all = [...queue.running, ...queue.waiting, ...queue.failed];
@@ -70,6 +92,8 @@ export class QueueQuery {
           .map((c) => [c.issueId, c] as const),
       );
       const translations = new Map(jobs.listTranslations([...titles.values()].map((t) => t.id)).map((t) => [t.contentId, t]));
+      const requesterIds = [...new Set(all.flatMap((j) => (j.requester ? [j.requester.userId] : [])))];
+      const names = requesterIds.length > 0 ? accountNames.usernamesOf(requesterIds) : new Map<number, string>();
       const projectTitles = new Map<string, string | null>();
       const projectTitle = (id: string): string | null => {
         if (!projectTitles.has(id)) projectTitles.set(id, tracking.getProject(id)?.title ?? null);
@@ -97,6 +121,8 @@ export class QueueQuery {
           maxAttempts: retryMaxAttempts,
           lastError: job.lastError,
           cancelling: state === "running" && job.cancelRequestedAt !== null,
+          requester: job.requester ? { userId: job.requester.userId, name: names.get(job.requester.userId) ?? null, keyRule: job.requester.keyRule } : null,
+          keySource: job.lastKeySource,
         };
       };
       return {

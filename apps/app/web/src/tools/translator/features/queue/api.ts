@@ -22,6 +22,19 @@ export interface QueueRowDto {
   readonly maxAttempts: number;
   readonly lastError: string | null;
   readonly cancelling: boolean;
+  /** (116, D-5) Người yêu cầu (người bấm Dịch ngay gần nhất); `name = null` khi tài khoản không còn; `null` = job của app/poll. */
+  readonly requester: QueueRequesterDto | null;
+  /** (116) Nguồn key của lần chạy gần nhất; `null` = chưa chạy lần nào. */
+  readonly keySource: QueueKeySource | null;
+}
+
+export type QueueKeyRule = "app" | "requester";
+export type QueueKeySource = "app" | "user" | "cli";
+
+export interface QueueRequesterDto {
+  readonly userId: number;
+  readonly name: string | null;
+  readonly keyRule: QueueKeyRule;
 }
 
 export interface QueueDto {

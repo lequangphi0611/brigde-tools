@@ -22,3 +22,11 @@ export function isIssueClosed(stamp: Pick<IssueStamp, "state" | "status">, rule:
 export function scanStatusField(rule: CloseRule): string | null {
   return rule.closedStatuses.length === 0 ? null : rule.statusField;
 }
+
+/**
+ * Hai quy tắc giống nhau: cùng `statusField`, cùng `closedStatuses` theo thứ tự (so nguyên văn). Dùng chung cho đồng bộ cấu hình
+ * (013a) và sửa quy tắc đóng (120b, D-3).
+ */
+export function sameCloseRule(a: CloseRule, b: CloseRule): boolean {
+  return a.statusField === b.statusField && a.closedStatuses.length === b.closedStatuses.length && a.closedStatuses.every((s, i) => s === b.closedStatuses[i]);
+}

@@ -76,10 +76,12 @@ export class CachingTranslator implements Translator {
 
     let translated = new Map<string, string>(); // id đại diện → bản dịch
     let model: string | null = null;
+    let outputTokens: number | undefined;
     if (misses.length > 0) {
       // 6–7. Một lần gọi cho phần trượt; lỗi ném nguyên đối tượng, không ghi gì.
       const result = await inner.translate({ direction: request.direction, segments: misses, context: request.context }, options);
       model = result.model;
+      outputTokens = result.outputTokens;
       translated = new Map(result.segments.map((s) => [s.id, s.text]));
       // Inner bỏ sót id là vi phạm hợp đồng Translator: lỗi lập trình, không ghi cache.
       const missing = misses.find((m) => !translated.has(m.id));
@@ -102,7 +104,7 @@ export class CachingTranslator implements Translator {
       if (cached) return { id: s.id, text: cached.text };
       return { id: s.id, text: translated.get(representative.get(entry.keyString)!)! };
     });
-    return { segments, model };
+    return { segments, model, ...(outputTokens !== undefined ? { outputTokens } : {}) };
   }
 
   private notifyFailed(stage: CacheStage, error: unknown): void {

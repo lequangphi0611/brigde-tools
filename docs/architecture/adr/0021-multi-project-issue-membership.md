@@ -34,5 +34,8 @@
 - Đổi tên `Issue.projectId` không làm (giữ tên, đổi nghĩa thành project gốc), tránh đụng 6 story.
 
 ## Để mở
-- Thêm project lúc đang chạy (013b), xoá project (016), listen/unlisten project và dịch bù (018), quy tắc báo theo project (014, cần chọn project nào khi issue trên nhiều board).
+- Thêm project lúc đang chạy (013b), ~~xoá project (016)~~ (gộp vào 120a: gỡ board từ UI, ADR-0056), listen/unlisten project và dịch bù (018), quy tắc báo theo project (014, cần chọn project nào khi issue trên nhiều board).
 - Thiếu file `config.json` khi đã có project trong DB (013b).
+
+## Bổ sung 120a (ADR-0056)
+- Bỏ project từ UI ("gỡ board", board nguồn `app`): `removed_at` + `baselined_at = NULL` như bỏ, **và** xoá dữ liệu của issue chỉ thuộc board; issue còn trên board đang theo dõi khác giữ (QĐ 5 project gốc không đổi). Đồng bộ `config.json` (QĐ 2) không đổi: bỏ qua cấu hình vẫn không xoá dữ liệu; board nguồn `config` không gỡ từ UI.

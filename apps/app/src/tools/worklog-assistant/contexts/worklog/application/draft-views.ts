@@ -1,4 +1,4 @@
-import type { QuestionAnswer } from "../domain/chat-question.ts";
+import type { LoggedRow, LoggedTable, QuestionAnswer } from "../domain/chat-question.ts";
 import type { ChatMessage, ChatTable } from "../domain/chat-thread.ts";
 import type { DraftAiKind } from "../domain/draft-ai-output.ts";
 import { vnTimeOf, type VnDate } from "../domain/vn-date.ts";
@@ -29,9 +29,24 @@ export function draftEntryViewOf(e: DraftEntry): DraftEntryView {
   return { id: e.id, date: e.date, logTicket: e.logTicket, workRef: e.workRef, durationMinutes: e.durationMinutes, description: e.description, ticketSource: e.ticketSource, fromAi: e.aiOrigin !== null };
 }
 
+/** Dòng bảng worklog đã log gửi trình duyệt (113 D-4): khoá `description` chỉ có khi khác `null`. */
+export type LoggedRowView = Omit<LoggedRow, "description"> & { readonly description?: string };
+/** Câu trả lời câu hỏi gửi trình duyệt (101 D-7; 113 D-4: dòng bảng qua `LoggedRowView`). */
+export type QuestionAnswerView = Omit<QuestionAnswer, "logged"> & {
+  readonly logged: (Omit<LoggedTable, "rows"> & { readonly rows: readonly LoggedRowView[] }) | null;
+};
+
+function loggedRowViewOf({ description, ...row }: LoggedRow): LoggedRowView {
+  return description === null ? row : { ...row, description };
+}
+
+export function questionAnswerViewOf(answer: QuestionAnswer): QuestionAnswerView {
+  return { ...answer, logged: answer.logged === null ? null : { ...answer.logged, rows: answer.logged.rows.map(loggedRowViewOf) } };
+}
+
 /**
  * Tin chat gửi trình duyệt (095 D-11). Tin AI có `kind`, `focusDate`, `table` khi có bảng trong chat, `answer` khi là câu hỏi (101 D-7: chỉ
- * mã, khoảng, bảng worklog đã log; địa chỉ Jira chỉ trong `issueUrl`).
+ * mã, khoảng, bảng worklog đã log; địa chỉ Jira chỉ trong `issueUrl`; 113 D-4: description của dòng bảng là khoá tuỳ chọn).
  */
 export interface ChatMessageView {
   readonly id: number;
@@ -44,7 +59,7 @@ export interface ChatMessageView {
   readonly kind?: DraftAiKind;
   readonly focusDate?: VnDate | null;
   readonly table?: ChatTable;
-  readonly answer?: QuestionAnswer;
+  readonly answer?: QuestionAnswerView;
 }
 
 export function chatMessageViewOf(m: ChatMessage): ChatMessageView {
@@ -55,6 +70,6 @@ export function chatMessageViewOf(m: ChatMessage): ChatMessageView {
     kind: m.payload.kind,
     focusDate: m.payload.focusDate,
     ...(m.payload.table !== null ? { table: m.payload.table } : {}),
-    ...(m.payload.answer !== null ? { answer: m.payload.answer } : {}),
+    ...(m.payload.answer !== null ? { answer: questionAnswerViewOf(m.payload.answer) } : {}),
   };
 }

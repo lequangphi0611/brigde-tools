@@ -3,10 +3,13 @@ import type { PollReport } from "./poll-report.ts";
 /**
  * Dòng log `[poll] …` của một chu kỳ của một project. Chỉ mã và số đếm: không owner, số project GitHub, hostname,
  * node id, tên field/Status, title hay nội dung (005b AC-27). 013a: `project=<seq>` (số hiệu do app cấp) ngay sau
- * trạng thái; bỏ `seq` thì không in (chỉ dùng khi vòng ném lỗi lạ, chưa biết project nào).
+ * trạng thái; bỏ `seq` thì không in (chỉ dùng khi vòng ném lỗi lạ, chưa biết project nào). 054a: `subPages=<n>` sau `pages=`
+ * (số lần gọi thêm để phân trang danh sách sub-issue; 0 khi không cha nào > 50 con).
  */
 export function formatPollLine(report: PollReport, seq?: number): string {
   const tag = seq === undefined ? "" : ` project=${seq}`;
+  // 120a (D-9): chu kỳ bỏ qua vì project đã gỡ/bỏ trong lúc chờ GitHub.
+  if (report.status === "SKIP") return `[poll] SKIP${tag} reason=${report.reason}`;
   if (report.status === "FAIL") {
     const { cause } = report;
     const parts = [`[poll] FAIL${tag}`];
@@ -20,7 +23,7 @@ export function formatPollLine(report: PollReport, seq?: number): string {
   const skipped = `skipped=pr:${s.skipped.pullRequest},draft:${s.skipped.draftIssue},noaccess:${s.skipped.inaccessible}`;
   const fields =
     report.status === "BASELINE"
-      ? [`issues=${s.issues}`, `closed=${s.closed}`, skipped, `pages=${s.pages}`]
+      ? [`issues=${s.issues}`, `closed=${s.closed}`, skipped, `pages=${s.pages}`, `subPages=${s.subIssuePages}`]
       : [
           `issues=${s.issues}`,
           `closed=${s.closed}`,
@@ -32,6 +35,7 @@ export function formatPollLine(report: PollReport, seq?: number): string {
           `closedChanged=${s.closedChanged}`,
           `failed=${s.failed}`,
           `pages=${s.pages}`,
+          `subPages=${s.subIssuePages}`,
         ];
   if (report.warn) fields.push(`warn=${report.warn}`);
   fields.push(`ms=${report.ms}`);
