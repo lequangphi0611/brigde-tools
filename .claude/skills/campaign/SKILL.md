@@ -78,9 +78,10 @@ User xác nhận → tạo file trạng thái, commit `chore(campaign): start <s
 3. Mục kế cần user làm tay mà chưa xong → dừng, nhắc user, không hẹn tiếp.
 
 ## Bước 4 — Kết thúc
-1. Mọi mục ✅ (hoặc user dừng chiến dịch).
-2. Báo user: các mục đã xong (commit), **toàn bộ** "Cần user xác nhận cuối chiến dịch", "Việc user phải làm tay" còn lại; hỏi gộp hay tách PR.
-3. Huỷ hẹn còn treo. **Xoá** file trạng thái, commit `chore(campaign): end <slug>`, push. Nội dung đã báo lại cho user ở bước 2 là bản lưu cuối.
+1. Mọi mục ✅ (hoặc user dừng chiến dịch; vẫn gom nháp của các mục đã ✅).
+2. **Gom Đợt phát hành:** chọn cờ `phát hành` / `bỏ qua`: quyền uỷ toàn bộ → orchestrator tự quyết (mặc định `phát hành`, trừ khi owner đã nói khác) và ghi một dòng vào "Cần user xác nhận cuối chiến dịch"; uỷ khác → hỏi owner một câu (gợi ý `phát hành`). Chạy `/whats-new gom <cờ> <slug>` theo `.claude/skills/whats-new/SKILL.md`. Không có nháp chưa phát hành → ghi "không có nháp chưa phát hành", không tạo đợt, đi tiếp. Lệnh đầu vào báo `problems` → sửa repo rồi gom lại (như skill `/whats-new` bước 2).
+3. Báo user: các mục đã xong (commit), đợt vừa gom (id, cờ, các câu) hoặc "không có nháp chưa phát hành", **toàn bộ** "Cần user xác nhận cuối chiến dịch", "Việc user phải làm tay" còn lại; hỏi gộp hay tách PR.
+4. Huỷ hẹn còn treo. **Xoá** file trạng thái, commit `chore(campaign): end <slug>`, push. Nội dung đã báo lại cho user ở mục 3 là bản lưu cuối.
 
 ## Nguyên tắc
 - File trạng thái gọn, mức story; chi tiết thuộc về spec.
