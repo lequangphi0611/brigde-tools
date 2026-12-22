@@ -354,7 +354,7 @@ describe("composition root nhánh thật (005c AC-3, AC-5)", () => {
       config: started.config,
       storage: started.storage,
       dataDir: started.dataDir,
-      log: (l) => void (l.startsWith("[projects] ") ? undefined : l.startsWith("[ai-secrets] ") ? aiLines.push(l) : lines.push(l)), // dòng đồng bộ project kiểm riêng (013a AC-5); dòng [ai-secrets] kiểm riêng (067)
+      log: (l) => void (l.startsWith("[projects] ") || l.startsWith("[whats-new] ") ? undefined : l.startsWith("[ai-secrets] ") ? aiLines.push(l) : lines.push(l)), // dòng đồng bộ project kiểm riêng (013a AC-5); dòng [ai-secrets] kiểm riêng (067); dòng [whats-new] kiểm ở composition-root.whats-new.wiring.test.ts (125)
       gh: fake.config,
       schedule: (_fn, ms) => (delays.push(ms), () => {}),
     });
@@ -456,7 +456,7 @@ function bootQueue(opts: { ghMode?: string; cli?: { mode: string; delay?: number
     config: started.config,
     storage: started.storage,
     dataDir: started.dataDir,
-    log: (l) => void (l.startsWith("[projects] ") ? syncLines.push(l) : l.startsWith("[ai-secrets] ") ? aiLines.push(l) : lines.push(l)), // dòng [ai-secrets] kiểm riêng (067)
+    log: (l) => void (l.startsWith("[projects] ") ? syncLines.push(l) : l.startsWith("[ai-secrets] ") ? aiLines.push(l) : l.startsWith("[whats-new] ") ? undefined : lines.push(l)), // dòng [ai-secrets] kiểm riêng (067); dòng [whats-new] kiểm ở composition-root.whats-new.wiring.test.ts (125)
     gh: fake.config,
     schedule: (fn) => ((pollTimer = fn), () => {}),
     translationSchedule: (_fn, ms) => (workerTimers.push(ms), () => {}),
@@ -866,7 +866,7 @@ describe("022 nhánh thật chưa có project (AC-3, AC-4, AC-7)", () => {
       config: started.config,
       storage: started.storage,
       dataDir: started.dataDir,
-      log: (l) => lines.push(l), // giữ nguyên thứ tự, gồm dòng `[projects] SYNC` (013a AC-5)
+      log: (l) => void (l.startsWith("[whats-new] ") || lines.push(l)), // giữ nguyên thứ tự, gồm dòng `[projects] SYNC` (013a AC-5); dòng [whats-new] kiểm ở composition-root.whats-new.wiring.test.ts (125)
       gh: fake.config,
       schedule: (fn, ms) => (timers.push(ms), wakes.push(fn), () => {}),
       translationSchedule: () => () => {},

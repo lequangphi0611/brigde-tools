@@ -516,7 +516,7 @@ describe("009 AC-23 /api/status*", () => {
       config: { pollIntervalMin: 7, claudeCliConfig: "/khong/co/claude.json", projects: [{ owner: "o", ownerType: "org", number: 1, statusField: "Status", closedStatuses: [] }], translationQueue: { maxAttempts: 3, retryBaseDelaySec: 60, retryMaxDelaySec: 600 } } as never,
       storage,
       masterKeys: new InMemoryMasterKeyStore(), // 067: khoá chủ tiêm vào (không có dataDir thật)
-      log: (l) => lines.push(l),
+      log: (l) => void (l.startsWith("[whats-new] ") || lines.push(l)), // dòng [whats-new] kiểm ở composition-root.whats-new.wiring.test.ts (125)
       logFile: "/data/logs/app.log",
       ghHost: "ghes.example",
       gh: { command: "lenh-khong-ton-tai-gh" },
