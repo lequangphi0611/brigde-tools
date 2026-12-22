@@ -39,6 +39,16 @@ export class SqliteToastRepository implements ToastRepository {
     return Number(r.changes) === 1;
   }
 
+  deleteForIssues(issueIds: readonly string[]): number {
+    let deleted = 0;
+    for (let i = 0; i < issueIds.length; i += 500) {
+      const chunk = issueIds.slice(i, i + 500);
+      const r = this.db.raw.prepare(`DELETE FROM toast WHERE issue_id IN (${chunk.map(() => "?").join(", ")})`).run(...chunk);
+      deleted += Number(r.changes);
+    }
+    return deleted;
+  }
+
   claimNextPending(at: string): ToastRecord | undefined {
     const row = this.db.raw
       .prepare("SELECT * FROM toast WHERE status = 'pending' ORDER BY created_at, id LIMIT 1")

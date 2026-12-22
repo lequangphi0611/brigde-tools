@@ -278,7 +278,8 @@ describe("harness /jira/worklogs (090 D-10, AC-19)", () => {
     [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, timeSpentSeconds: 604_801 }] }] }],
     [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, timeSpentSeconds: -1 }] }] }],
     [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, author: { key: "k", email: "x" } }] }] }],
-    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, comment: "c" }] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, comment: "c".repeat(4001) }] }] }],
+    [{ token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, comment: { text: "x".repeat(64 * 1024) } }] }] }],
     [{ token: T, issues: Array.from({ length: 101 }, (_, i) => ({ key: `ABC-${i + 1}`, worklogs: [] })) }],
     [{ token: T, status: 399 }],
     [{ token: T, status: 600 }],
@@ -292,6 +293,29 @@ describe("harness /jira/worklogs (090 D-10, AC-19)", () => {
     const res = await post(s, body);
     expect([res.status, await res.json()]).toEqual([400, { error: "invalid_body" }]);
     expect(await read(s)).toEqual({ kind: "http", status: 503, requests: 1 });
+  });
+
+  it.each([
+    ["chuỗi", "Sửa form đăng nhập sao-mai/web#12"],
+    ["chuỗi 4000 ký tự", "c".repeat(4000)],
+    ["chuỗi rỗng", ""],
+    ["object (ADF)", { type: "doc", version: 1, content: [] }],
+    ["số", 42],
+    ["null", null],
+  ])("(113 D-6) worklog có comment %s → 200; dữ liệu đọc được như trước", async (_label, comment) => {
+    const s = ready();
+    const res = await post(s, { token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, id: "10001", comment }] }] });
+    expect([res.status, await res.json()]).toEqual([200, { ok: true }]);
+    const r = await read(s);
+    expect(r).toMatchObject({ kind: "ok", issues: 1, requests: 2 });
+    expect(r.kind === "ok" ? r.worklogs.map((w) => [w.id, w.author.key, w.timeSpentSeconds]) : null).toEqual([["10001", ME.key, 60]]);
+  });
+
+  it("(113 D-6) comment object ≤ 64 KiB khi JSON.stringify → 200", async () => {
+    const s = ready();
+    const comment = { t: "x".repeat(64 * 1024 - 8) }; // {"t":"…"} = 8 byte khung
+    expect(Buffer.byteLength(JSON.stringify(comment), "utf8")).toBe(64 * 1024);
+    expect((await post(s, { token: T, issues: [{ key: "ABC-1", worklogs: [{ ...worklog, comment }] }] })).status).toBe(200);
   });
 
   it("3000 worklog mỗi ticket, 100 ticket là giới hạn nhận", async () => {

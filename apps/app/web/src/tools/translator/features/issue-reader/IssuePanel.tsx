@@ -6,6 +6,7 @@ import { IconButton } from "../../../../shared/ui/IconButton.tsx";
 import { IconExternal, IconX } from "../../../../shared/ui/Icons.tsx";
 import { IconLink } from "../../../../shared/ui/IconLink.tsx";
 import { IssueReader } from "./IssueReader.tsx";
+import { panelIssueLink } from "./issue-links.tsx";
 import { issuePanelNav, type IssuePanelList } from "./issue-panel-nav.ts";
 import { nextIssueId } from "./issue-sequence.ts";
 import { panelKeyAction } from "./panel-keys.ts";
@@ -62,6 +63,7 @@ export function IssuePanel({ issueId, list, sequence = [] }: IssuePanelProps) {
   return createPortal(
     <IssueReader
       issueId={issueId}
+      issueLink={panelIssueLink(list)}
       notFoundAction={<Button variant="secondary" data-testid="issue-not-found-close" onClick={close}>Quay lại danh sách</Button>}
       frame={({ label, controls, mode, children }) => (
         <div

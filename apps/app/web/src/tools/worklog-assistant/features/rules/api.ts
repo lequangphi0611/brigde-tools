@@ -284,8 +284,8 @@ export interface InstructionFindingDto {
   readonly project: string | null;
 }
 
-/** Lý do Notice key (098 mục UI): `409 ai_unavailable` + `502 ai_failed` `key_rejected`/`access_denied` (Thử lại không chữa được). */
-export const REVIEW_NOTICE_REASONS = ["key_not_set", "key_needs_reentry", "key_rejected", "access_denied", "base_url_not_set", "base_url_needs_reentry"] as const;
+/** Lý do Notice key (098 mục UI): `409 ai_unavailable` (115 thêm `shared_key_off`) + `502 ai_failed` `key_rejected`/`access_denied` (Thử lại không chữa được). */
+export const REVIEW_NOTICE_REASONS = ["key_not_set", "key_needs_reentry", "shared_key_off", "key_rejected", "access_denied", "base_url_not_set", "base_url_needs_reentry"] as const;
 export type ReviewNoticeReason = (typeof REVIEW_NOTICE_REASONS)[number];
 
 /** Lý do lỗi có "Thử lại" (trừ `instruction_empty`); lý do lạ của `502 ai_failed` → `failed`; mạng/5xx/thân sai → `app_error`. */

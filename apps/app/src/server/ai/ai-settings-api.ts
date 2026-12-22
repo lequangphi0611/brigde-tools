@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { DeleteAppAiKey, GetAiSettings, SaveAiBaseUrl, SaveAppAiKey } from "../../contexts/ai-secrets/application/ai-secrets.ts";
 import type { GetAiProvider, SelectAiProvider } from "../../contexts/ai-secrets/application/ai-provider.ts";
 import type { CheckAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
-import type { ApiRouter } from "../api-route.ts";
+import type { GetSharedKeyScope, SetSharedKeyScope } from "../../contexts/ai-secrets/application/shared-key-scope.ts";
+import { jsonBodyOf, type ApiRouter } from "../api-route.ts";
 import { currentUserOf } from "../identity/current-user.ts";
 
 /** Phần của `Deps` mà route Cài đặt AI dùng (067, D-6). */
@@ -17,15 +18,22 @@ export interface AiSettingsApiDeps {
   /** (071) Provider AI của app: `GET|PUT …/provider`. */
   readonly getProvider: GetAiProvider;
   readonly selectProvider: SelectAiProvider;
+  /** (115) Phạm vi key chung theo tính năng: `GET|PUT …/shared-key-scope`. */
+  readonly getSharedKeyScope: GetSharedKeyScope;
+  readonly setSharedKeyScope: SetSharedKeyScope;
 }
+
+/** (115, D-4) Trần thân `PUT …/shared-key-scope` (thân đúng `{ feature, shared }`, vài chục byte). */
+export const SHARED_KEY_SCOPE_MAX_BODY_BYTES = 1024;
 
 const baseUrlSchema = z.object({ baseUrl: z.string() }).strict();
 const appKeySchema = z.object({ token: z.string().optional(), model: z.string(), authHeader: z.enum(["bearer", "x-api-key"]).optional() }).strict();
 const providerSchema = z.object({ provider: z.enum(["claude-cli", "anthropic-api"]) }).strict();
 const checkSchema = z.object({ token: z.string().optional(), authHeader: z.enum(["bearer", "x-api-key"]).optional() }).strict();
+const sharedKeyScopeSchema = z.object({ feature: z.string(), shared: z.boolean() }).strict();
 
 /**
- * Route Cài đặt AI của khu Quản trị (067; 071: provider AI của app). Tool hệ thống `admin`. Chỉ trả dạng che; không response nào lặp lại giá trị đã gửi;
+ * Route Cài đặt AI của khu Quản trị (067; 071: provider AI của app; 115: phạm vi key chung). Tool hệ thống `admin`. Chỉ trả dạng che; không response nào lặp lại giá trị đã gửi;
  * JSON lỗi được bắt bằng `.catch` (không bao giờ tới `console.error`); mọi response có `Cache-Control: no-store`.
  * Không log ở đây: use case ghi dòng `[ai-secrets]` (chỉ mã, `by=<userId>`).
  */
@@ -111,5 +119,23 @@ export function registerAiSettingsApi(api: ApiRouter, deps: AiSettingsApiDeps): 
     const result = deps.selectProvider.select(parsed.data.provider, user.userId);
     if (!result.ok) return c.json({ error: result.error, reason: result.reason }, 409);
     return c.json(result.view);
+  });
+
+  // (115, D-4) Phạm vi key chung theo tính năng: route riêng (dạng `GET /api/admin/ai-settings` giữ nguyên, e2e 067/073). Thân có trần;
+  // mã ngoài danh mục → 400 `unknown_feature`, không ghi. PUT 2xx phát `admin.aiSettings` qua `afterWrite` như mọi route ghi của `admin`.
+  api.route("GET", `${base}/shared-key-scope`, { tool: "admin", access: "read" }, (c: Context) => {
+    noStore(c);
+    return c.json(deps.getSharedKeyScope.read());
+  });
+
+  api.route("PUT", `${base}/shared-key-scope`, { tool: "admin", access: "write", maxBodyBytes: SHARED_KEY_SCOPE_MAX_BODY_BYTES }, async (c: Context) => {
+    noStore(c);
+    const user = currentUserOf(c);
+    if (!user) return c.json({ error: "unauthenticated" }, 401);
+    const parsed = sharedKeyScopeSchema.safeParse(await jsonBodyOf(c));
+    if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+    const result = deps.setSharedKeyScope.set(parsed.data.feature, parsed.data.shared, user.userId);
+    if (!result.ok) return c.json({ error: result.error }, 400);
+    return c.json(result.scope);
   });
 }

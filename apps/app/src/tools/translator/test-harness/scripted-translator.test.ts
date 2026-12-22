@@ -13,6 +13,13 @@ describe("ScriptedTranslator", () => {
     expect(t.pendingFailures).toBe(0);
     expect((await t.translate(request)).segments[0]!.text).toBe("[vi] ログイン");
   });
+  it("116: failNext có detail → TranslationFailure mang detail; không detail → detail undefined", async () => {
+    const t = new ScriptedTranslator(new FakeTranslator());
+    t.failNext(1, "process_failed", "key_rejected");
+    await expect(t.translate(request)).rejects.toMatchObject({ reason: "process_failed", detail: "key_rejected" });
+    t.failNext(1, "process_failed");
+    await expect(t.translate(request)).rejects.toMatchObject({ reason: "process_failed", detail: undefined });
+  });
   it("reset xoá lỗi đã nạp", async () => {
     const t = new ScriptedTranslator(new FakeTranslator());
     t.failNext(3, "bad_output");

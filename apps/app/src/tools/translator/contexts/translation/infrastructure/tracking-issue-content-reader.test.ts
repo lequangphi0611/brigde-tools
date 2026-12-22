@@ -93,3 +93,25 @@ describe("006b listening", () => {
     expect(reader.read("A", [])?.listening).toBe(true);
   });
 });
+
+describe("116 isInScope (AC-5, AC-17)", () => {
+  const P2 = "org:fake/2";
+  const ONLY = (...ids: string[]) => ({ kind: "only", projectIds: new Set(ids) }) as const;
+
+  it("phạm vi all: issue có → đúng; không có → sai", () => {
+    tracking.saveIssue(issue());
+    expect(reader.isInScope("A", { kind: "all" })).toBe(true);
+    expect(reader.isInScope("khong-co", { kind: "all" })).toBe(false);
+  });
+
+  it("phạm vi only: chỉ khi issue đang nằm trên board thuộc phạm vi", () => {
+    tracking.ensureProject({ id: P2, owner: "fake", ownerType: "org", number: 2 });
+    tracking.saveIssue(issue());
+    tracking.saveProjectIssue({ projectId: PID, issueId: "A", closed: false, onBoard: true });
+    expect(reader.isInScope("A", ONLY(PID))).toBe(true);
+    expect(reader.isInScope("A", ONLY(P2))).toBe(false);
+    tracking.saveProjectIssue({ projectId: P2, issueId: "A", closed: false, onBoard: true });
+    expect(reader.isInScope("A", ONLY(P2))).toBe(true);
+    expect(reader.isInScope("khong-co", ONLY(PID))).toBe(false);
+  });
+});

@@ -183,7 +183,7 @@ test("AC-19 Member không gọi được route ghi, chưa đọc của admin kh�
     await memberPage.goto("/");
     await expect(inboxHeading(memberPage)).toBeVisible(T10);
 
-    for (const path of ["/api/issues/I_A/read", "/api/queue/pause", "/api/issues/I_A/translate-now"]) {
+    for (const path of ["/api/issues/I_A/read", "/api/queue/pause"]) {
       const res = await memberPage.request.post(path, { data: {} });
       expect(res.status(), path).toBe(403);
       expect(await res.json(), path).toEqual({ error: "forbidden" });

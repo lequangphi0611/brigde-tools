@@ -1,6 +1,6 @@
 # ADR-0047: Biến thể Jira Cloud của cổng Jira: REST v3, Basic email + API token, loại Jira là cài đặt của app
 
-- Trạng thái: Accepted (2026-12-15, implement 102)
+- Trạng thái: Accepted (2026-12-15, implement 102); đọc comment worklog ADF → chữ (113): ADR-0044 "Bổ sung 113" (Accepted, implement 113)
 - Ngày: 2026-12-15
 - Liên quan: story 102 (`docs/features/102-jira-cloud/spec.md`), ADR-0044 (cổng Jira Server/DC REST v2 và các bổ sung 089/090/091/092/096), ADR-0043 (kernel bí mật, ngữ cảnh niêm phong), spec 088 D-5 (Cloud ngoài phạm vi, nay đổi), 089 (PAT, liên kết định danh), 090 (đọc worklog), 096 (ghi worklog)
 

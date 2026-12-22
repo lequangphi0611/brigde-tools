@@ -39,3 +39,11 @@ export function toCloseRule(statusField: string | null, closedStatuses: readonly
   }
   return { statusField: statusField ?? "Status", closedStatuses: unique };
 }
+
+/**
+ * (120b, D-2) Dạng lựa chọn của wizard từ `CloseRule` đã lưu (ngược của `toCloseRule`): `closedStatuses` rỗng → `statusField = null`
+ * ("không dùng field").
+ */
+export function closeRuleChoice(rule: CloseRule): CloseRuleSuggestion {
+  return rule.closedStatuses.length === 0 ? { statusField: null, closedStatuses: [] } : { statusField: rule.statusField, closedStatuses: [...rule.closedStatuses] };
+}

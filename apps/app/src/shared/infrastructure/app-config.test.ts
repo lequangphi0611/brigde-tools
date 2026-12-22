@@ -167,3 +167,23 @@ describe("013a AC-1 projects là mảng", () => {
     expect(load(null)).toMatchObject({ ok: false, error: { code: "config_missing" } });
   });
 });
+
+describe("121 AC-3: khối translator", () => {
+  it("khối hợp lệ hoặc vắng thì nạp được", () => {
+    expect(load(JSON.stringify({ ...base, translator: { maxOutputTokens: 40000, timeoutSeconds: 1200 } })).ok).toBe(true);
+    expect(load(JSON.stringify(base)).ok).toBe(true);
+  });
+  it.each([
+    [{ maxOutputTokens: 500 }, "translator.maxOutputTokens"],
+    [{ maxOutputTokens: 64001 }, "translator.maxOutputTokens"],
+    [{ maxOutputTokens: 1.5 }, "translator.maxOutputTokens"],
+    [{ maxOutputTokens: "32768" }, "translator.maxOutputTokens"],
+    [{ timeoutSeconds: 9 }, "translator.timeoutSeconds"],
+    [{ timeoutSeconds: 1801 }, "translator.timeoutSeconds"],
+    ["x", "translator"],
+    [[], "translator"],
+  ])("%j → config_invalid field=%s, không lộ giá trị", (translator, field) => {
+    const r = load(JSON.stringify({ ...base, translator }));
+    expect(r).toEqual({ ok: false, error: { code: "config_invalid", field } });
+  });
+});

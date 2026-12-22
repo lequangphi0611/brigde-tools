@@ -84,4 +84,18 @@ export class SqliteInviteRepository implements InviteRepository {
   markStopped(id: InviteId, at: string, by: UserId): void {
     this.db.raw.prepare("UPDATE invite_link SET stopped_at = ?, stopped_by = ? WHERE id = ?").run(at, by, id);
   }
+
+  removeProjectFromTemplates(tool: string, projectId: string): number {
+    const rows = this.db.raw.prepare("SELECT id, grants FROM invite_link").all() as unknown as Array<{ id: number; grants: string }>;
+    const update = this.db.raw.prepare("UPDATE invite_link SET grants = ? WHERE id = ?");
+    let changed = 0;
+    for (const row of rows) {
+      const grants = parseGrants(row.grants);
+      if (!grants.some((g) => g.tool === tool && g.projects?.includes(projectId))) continue;
+      const next = grants.map((g) => (g.tool === tool && g.projects !== null ? { tool: g.tool, projects: g.projects.filter((p) => p !== projectId) } : g));
+      update.run(JSON.stringify(next), row.id);
+      changed += 1;
+    }
+    return changed;
+  }
 }

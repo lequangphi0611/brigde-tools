@@ -9,6 +9,7 @@ import { NoBoardMessage } from "../../shared/NoBoardMessage.tsx";
 import { searchNoResultsCopy, stateNoResultsCopy, type NoResultsCopy } from "../../shared/no-results-copy.ts";
 import { inboxSequence, IssuePanel, issuePanelNav } from "../issue-reader/index.ts";
 import { OpenIssueForm } from "../open-issue/index.ts";
+import { showOpenIssueForm } from "./open-issue-visibility.ts";
 import type { InboxFilters as Filters, IssueListDto } from "./api.ts";
 import type { InboxPinEvents } from "./use-inbox-pin.ts";
 import { usePinFocus } from "./use-pin-focus.ts";
@@ -38,6 +39,8 @@ export function InboxPage() {
   const { value, retry, stale } = useIssueList(filters);
   const isAdmin = useIsAdmin();
   const noBoard = !isAdmin && value.state === "ok" && value.data.projects.length === 0;
+  // 117 (UI-1): member thấy ô mở URL chỉ khi danh sách đã tải và có ít nhất một board (chưa tải / lỗi / 0 board → ẩn).
+  const showForm = showOpenIssueForm({ isAdmin, noBoard: !(value.state === "ok" && value.data.projects.length > 0) });
   useLocalDayTick();
   const now = new Date();
   const sections =
@@ -60,7 +63,7 @@ export function InboxPage() {
 
   return (
     <PageLayout topbar={<TopbarTitle>Inbox</TopbarTitle>}>
-      {isAdmin ? <OpenIssueForm /> : null}
+      {showForm ? <OpenIssueForm /> : null}
       {value.state === "error" ? (
         <Notice variant="error" role="alert" title="Không tải được danh sách" actions={<Button variant="primary" onClick={retry}>Thử lại</Button>}>
           <p>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
@@ -69,7 +72,7 @@ export function InboxPage() {
       {noBoard ? <NoBoardMessage /> : null}
       {value.state === "ok" && !noBoard ? (
         <Body
-          isAdmin={isAdmin}
+          hasForm={showForm}
           data={value.data}
           sections={sections}
           now={now}
@@ -99,7 +102,8 @@ export function InboxPage() {
 }
 
 interface BodyProps {
-  readonly isAdmin: boolean;
+  /** Ô mở URL đứng trên danh sách: danh sách có viền trên ngăn cách; không có thì danh sách là khối đầu trang. */
+  readonly hasForm: boolean;
   readonly data: IssueListDto;
   /** Mục của danh sách theo thứ tự hiển thị (108). */
   readonly sections: readonly InboxSection[];
@@ -117,13 +121,13 @@ interface BodyProps {
   readonly onViewChange: (view: Filters["view"]) => void;
 }
 
-function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy, autoSwitched, pinEvents, onQChange, onStateChange, onViewChange }: BodyProps) {
+function Body({ hasForm, data, sections, now, filters, search, panelIssue, busy, autoSwitched, pinEvents, onQChange, onStateChange, onViewChange }: BodyProps) {
   // `filters` (URL) chỉ cho control; trạng thái hiển thị theo bộ lọc của chính dữ liệu (có thể là placeholder của key cũ).
   const shown = dataFilters(data);
   const missing = projectNotFound(data);
   if (missing !== null) {
     return (
-      <section aria-label="Danh sách issue" className={isAdmin ? styles.list : `${styles.list} ${styles.listFirst}`}>
+      <section aria-label="Danh sách issue" className={hasForm ? styles.list : `${styles.list} ${styles.listFirst}`}>
         <div className={styles.message} data-testid="inbox-project-not-found">
           <p className="t-body-strong">Không tìm thấy project.</p>
           <p className={`${styles.muted} t-meta`}>Project #{missing} không có trong danh sách đang theo dõi.</p>
@@ -191,7 +195,7 @@ function Body({ isAdmin, data, sections, now, filters, search, panelIssue, busy,
   const selectedTabId = VIEW_TABS.find((t) => t.view === filters.view)?.id;
 
   return (
-    <section aria-label="Danh sách issue" className={isAdmin ? styles.list : `${styles.list} ${styles.listFirst}`} aria-busy={busy ? "true" : undefined}>
+    <section aria-label="Danh sách issue" className={hasForm ? styles.list : `${styles.list} ${styles.listFirst}`} aria-busy={busy ? "true" : undefined}>
       {data.relevantTab ? (
         <>
           <InboxViewTabs view={filters.view} onViewChange={onViewChange} />

@@ -110,7 +110,7 @@ Thứ tự làm (user chốt 2026-12-01; R1 chèn trước 011 ngày 2026-12-02)
 | 013b ✅ | (Tách từ 013) **Wizard onboarding** ghi vào bảng project của 013a, thay `/onboarding` tĩnh của 022: kiểm `gh`/`GH_HOST` và `claude -p` (dùng chung code kiểm của 009) → dán URL (`orgs/…` hoặc `users/…`), kiểm quyền, hiện tên + repo → chọn field Status và giá trị "đã đóng" → xác nhận, lần quét đầu chỉ lấy mốc; nút "Thêm project" dùng lại bước 2–4. `GH_HOST` giữ là biến môi trường (user chốt 2026-12-01). Spec: `docs/features/013b-project-wizard/spec.md` (done; bảng kiểm Windows AC-17 và ADR-0023 chờ user) | Tracking | có | M | 013a |
 | 014 | Quy tắc thông báo theo project (issue mới / assign hoặc mention tôi / comment mới) và chu kỳ poll; thêm mức ưu tiên "liên quan tới tôi" cho hàng đợi dịch (chuyển từ 006, cột `priority` đã có; xếp lại thang cùng mức 2 `requested` của 011). **Chuyển từ 011 (GATE 1, 2026-12-02):** khi issue cũ có comment mới, cân nhắc tự kèm title (và body?) chưa dịch của issue đó vào cùng job để toast comment mới có title tiếng Việt; trade-off: body 1000 ký tự ≈ +150s/job. **(Tách 2026-12-15, epic relevant-inbox)** phần "phát hiện assign/mention" và "lọc liên quan tới tôi trên Inbox" chuyển sang **105** và **107** ([epics/relevant-inbox.md](epics/relevant-inbox.md)); 014 giữ quy tắc toast theo project, chu kỳ poll, ưu tiên hàng đợi, kèm title; toast assign/mention và ưu tiên "liên quan tới tôi" dùng phát hiện của 105: nghe `IssueAssigneesChanged.added` (Tracking, ADR-0050; `added` chỉ có login khi issue mở hiệu lực và tập không bị cắt) và chỉ mục `Content.mentions` (toast Windows không lọc theo người; còn mở: "tôi" của toast trên máy server là ai) | Notification | có | M | 007, 013a, 105 |
 | 015 | Quản lý glossary: chung và riêng từng project | Translation | có | S | 002 |
-| 016 | Xoá project (dữ liệu và job liên quan) | Tracking | có | S | 013a |
+| 016 | ~~Xoá project (dữ liệu và job liên quan)~~ (replan 2026-12-16, epic member-self-serve) gộp vào **120a** | Tracking | có | S | 013a |
 
 ---
 
@@ -196,15 +196,15 @@ AI core dùng chung (`packages/ai-core`, provider `claude-cli` + `anthropic-api`
 | 072 ✅ | `diagnose`, Tình trạng, wizard biết provider đang chọn; (replan 2026-12-10) kéo lên trước cổng dùng thật M1, `diagnose --scheduler` kiểm HTTPS/TLS/proxy tới LiteLLM; phần wizard cắt (GATE 1 072) | M1 | M | 071 |
 | 083 ✅ | (Bugfix, user đồng ý 2026-12-11) Hàng bảng Thành viên cao 71px > 64 khi font không phải Segoe (063 AC-4 đỏ trên CI): ô "Vào qua" cắt dòng bằng "…" ở dạng bảng. Spec: `docs/features/083-members-row-height/spec.md` | M1 | S | 063 |
 | 084 ✅ | (Bugfix, user báo 2026-12-11) Bấm chuông thì khung thông báo nằm sau nội dung trang: sidebar `overflow-y: auto` (049) cắt khung 360px; khung dùng `position: fixed` ở cửa sổ rộng. Spec: `docs/features/084-bell-panel-clipped/spec.md` | M1 | S | 006b, 049 |
-| 073 | Key member trên trang Tài khoản | M2a | M | 067, M1 |
-| 074 | Hướng dẫn lấy key bằng Markdown (gõ tay / import `.md`) | M2a | S–M | 073 |
-| 075 | Góp key vào pool project, đồng ý rõ ràng, rút lại được | M2a | M | 073 |
-| 076 | Chủ key trên job; issue nhiều project theo thứ tự cố định | M2a | M | 075 |
-| 077 | Mỗi key 1 slot, trần toàn máy = số lần gọi đồng thời tối đa do admin đặt (replan 2026-12-10), xếp lượt giữa project | M2a | M | 076 |
-| 078 | Lỗi key tách khỏi lỗi job; toast "issue mới, chưa dịch được" | M2a | M | 077 |
-| 079 | Member đã góp key được Dịch; xem job đã tiêu key của mình | M2a | M | 078 |
-| 080 | Slot mỗi key do admin chỉnh | M2b | S | 077 |
-| 081 | Dự phòng key admin theo project | M2b | S | 078 |
+| 073 ✅ | Key member trên trang Tài khoản | M2a | M | 067, M1 |
+| 074 | ~~Hướng dẫn lấy key bằng Markdown (gõ tay / import `.md`)~~ (replan 2026-12-16, epic member-self-serve) dưới đường cắt | M2a | S–M | 073 |
+| 075 | ~~Góp key vào pool project, đồng ý rõ ràng, rút lại được~~ (replan 2026-12-16, epic member-self-serve) **bỏ**: key chung = key app thay pool | M2a | M | 073 |
+| 076 | ~~Chủ key trên job; issue nhiều project theo thứ tự cố định~~ (replan 2026-12-16, epic member-self-serve) phần "job ghi người yêu cầu + nguồn key" gộp vào **116** | M2a | M | 075 |
+| 077 | ~~Mỗi key 1 slot, trần toàn máy = số lần gọi đồng thời tối đa do admin đặt (replan 2026-12-10), xếp lượt giữa project~~ (replan 2026-12-16, epic member-self-serve) **bỏ**: key chung = key app thay pool | M2a | M | 076 |
+| 078 | ~~Lỗi key tách khỏi lỗi job; toast "issue mới, chưa dịch được"~~ (replan 2026-12-16, epic member-self-serve) phần "lỗi key tách khỏi lỗi job" gộp vào **116** | M2a | M | 077 |
+| 079 | ~~Member đã góp key được Dịch; xem job đã tiêu key của mình~~ (replan 2026-12-16, epic member-self-serve) thay bằng **116** | M2a | M | 078 |
+| 080 | ~~Slot mỗi key do admin chỉnh~~ (replan 2026-12-16, epic member-self-serve) **bỏ**: key chung = key app thay pool | M2b | S | 077 |
+| 081 | ~~Dự phòng key admin theo project~~ (replan 2026-12-16, epic member-self-serve) **bỏ**: key chung = key app thay pool | M2b | S | 078 |
 | 082 ✅ | (Bugfix, user báo 2026-12-10) `litellm-check` báo dừng nhầm khi model của key là alias không theo `claude-*`; 403 (model không được phép) bị tính là key sai. Spec: `docs/features/082-litellm-check-alias-model/spec.md` | M0 | S | 064 |
 
 ## Xem sub-issue và pin issue song song — sau platform M2 (approved 2026-12-08)
@@ -213,10 +213,10 @@ Chi tiết: [epics/issue-split-view.md](epics/issue-split-view.md). Không còn 
 
 | # | Story | Context | UI | Cỡ | Phụ thuộc |
 |---|---|---|---|---|---|
-| 053 | Spike sub-issue trên GHES 3.20: có field `subIssues`/`parent` không, đếm con ngoài board/repo, đo thời gian quét; kết quả quyết định có làm 054 (replan 2026-12-08: bỏ phụ thuộc 032) | Tracking (CLI) | – | S | – |
-| 054 | Lưu quan hệ cha/con; danh sách sub-issue trong popup và trang issue (con ngoài board chỉ thẻ + link GitHub) | Tracking | có | M | 053 |
-| 055 | Hai popup song song cha \| con, mỗi popup giữ Việt \| Nhật; trạng thái trên URL; màn hẹp co lại rồi gập popup neo | Tracking (UI) | có | M | 054, 027 |
-| 056 | Pin một issue (chỉ trong trang hiện tại, chuyển trang/F5 là mất); khi có pin, mở issue khác hiện cạnh issue đã pin | Tracking (UI) | có | S | 055 |
+| 053 | Spike sub-issue trên GHES 3.20: có field `subIssues`/`parent` không, đếm con ngoài board/repo, đo thời gian quét; kết quả quyết định có làm 054 (replan 2026-12-08: bỏ phụ thuộc 032) (replan 2026-12-16, epic member-self-serve) kiểm cả Sub-issues gốc lẫn tasklist trong body; chuyển sang epic member-self-serve M0 | Tracking (CLI) | – | S | – |
+| 054 | ~~Lưu quan hệ cha/con; danh sách sub-issue trong popup và trang issue (con ngoài board chỉ thẻ + link GitHub)~~ (replan 2026-12-16, epic member-self-serve) thu hẹp, tách thành **054a/054b** ở epic member-self-serve | Tracking | có | M | 053 |
+| 055 | ~~Hai popup song song cha \| con, mỗi popup giữ Việt \| Nhật; trạng thái trên URL; màn hẹp co lại rồi gập popup neo~~ (replan 2026-12-16, epic member-self-serve) dưới đường cắt | Tracking (UI) | có | M | 054, 027 |
+| 056 | ~~Pin một issue (chỉ trong trang hiện tại, chuyển trang/F5 là mất); khi có pin, mở issue khác hiện cạnh issue đã pin~~ (replan 2026-12-16, epic member-self-serve) dưới đường cắt | Tracking (UI) | có | S | 055 |
 
 ## Chuông và Inbox theo từng người — epic relevant-inbox (approved 2026-12-15)
 
@@ -234,6 +234,75 @@ Chi tiết, giả định, đường cắt, ADR: [epics/relevant-inbox.md](epics
 | 106 ✅ | Nút Quan tâm / Bỏ quan tâm (cả member), gỡ được Quan tâm tự bật; tách khỏi "Theo dõi lại"/listen | Tracking | có | S | 105 |
 | 107 ✅ | Inbox tab "Liên quan tới tôi" / "Tất cả", mặc định Liên quan; người chưa khớp chỉ thấy Tất cả | Tracking (read model) | có | S–M | 105, 106, 108 |
 | 111 ✅ | Ghim ở Inbox, riêng từng người: khối "Đã ghim" trên cùng ở cả hai tab, phía trên các nhóm ngày; Ghim tự bật Quan tâm; tên tách khỏi "Pin" của 056 | Tracking | có | S | 106, 107, 108 |
+
+## Member tự phục vụ — epic member-self-serve (approved 2026-12-16)
+
+Chi tiết, quyết định, rủi ro đã chấp nhận, ADR, e2e có thể re-lock: [epics/member-self-serve.md](epics/member-self-serve.md). Key chung = key của app (key riêng của member trước, thiếu thì key app); member có quyền translator được Dịch, mở issue bằng URL, thêm/gỡ board; sub-issue một panel. Thay pool key 075–081 và 016, 054–056 (xem các dòng đã gạch). Thứ tự (replan 2026-12-16 sau khi user trả lời mục 13 của epic; 121 chen đầu theo user): 121 → 113 → 114 → 115 → 116 → 117 → 118s → 118 → 120a → 119 → 120b → 054a → 054b; 053 và 118s user chạy tay trên Windows (053 chỉ chặn 054a, 118s chặn 118).
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 121 ✅ | (Bugfix, user chen vào campaign 2026-12-16) Translator qua API: lô dịch lớn chạm `max_tokens` (16 384) → lỗi chung chung; user tạm nâng 32 768 thì chạy. Khối cấu hình riêng của translator trong `<dataDir>/config.json`: trần output token (mặc định 32 768) + hạn thời gian; lỗi riêng `output_too_large` và hết giờ có câu dễ hiểu chỉ khoá cần tăng (trang issue, Hàng đợi); dòng `[translate]` thêm `outTokens=` (không nội dung) để chốt con số thật sau khi chạy; so sánh với hướng giảm `maxInputChars` để sau khi có số đo. Chỉ tool dịch, không đụng worklog | Translation + vận hành | có | S–M | 069, 071, 006c |
+| 113 ✅ | Description worklog một dòng + tooltip (mở được bằng bàn phím) ở trang ngày và bảng chat; `JiraGateway` đọc thêm comment (Cloud: ADF → chữ), sửa 090 D-3 và invariant 097 | Worklog | có | S (có thể S–M) | 090, 095, 102 |
+| 114 ✅ | Key app làm key chung: luật key riêng → key app cho mọi tính năng AI của member; ADR thay invariant 073; trang Tài khoản cho biết đang dùng key nào; worklog dùng luật mới | ai-secrets + Identity & Access | có | M | 073, 095 |
+| 115 ✅ | Admin thu hẹp phạm vi key chung theo tính năng (Cài đặt AI); mặc định mọi tính năng | ai-secrets (UI admin) | có | S | 114, 068 |
+| 116 ✅ | Member Dịch ngay / Dịch lại trên board được xem; job ghi người yêu cầu + nguồn key (gộp 076); lỗi key tách khỏi lỗi job (gộp 078); mức truy cập ghi mới có phạm vi board (ADR-0031) | Translation | có | M | 114, 011, 071, 031 |
+| 117 ✅ | Member mở issue bằng URL / Tải nội dung, chỉ board được xem | Tracking | có | S | 116, 023 |
+| ~~118s~~ | (user bỏ 2026-12-16) Spike (user chạy tay trên Windows): `gh` của admin kiểm được quyền đọc của một login khác trên repo / Projects v2 không; thất bại → lùi về danh sách org do admin cho phép | Tracking (CLI) | – | S | 104 |
+| 118 ✅ | Member thêm board mới bằng wizard 013b (bỏ bước kiểm môi trường), **chỉ khi owner của board nằm trong danh sách admin cho phép** (user bỏ 118s, 2026-12-16; ADR-0055), ghi "thêm bởi", người thêm + admin xem | Tracking + Identity & Access | có | M | 117, 118s, 013b, 033 |
+| 120a ✅ | Màn project của admin (cột "Thêm bởi / Tự cấp", huy hiệu trên mục Quản trị) + gỡ board (admin luôn; member khi không còn ai khác ngoài admin xem; gộp 016) | Tracking | có | M | 118 |
+| 119 ✅ | Dán URL board đã theo dõi: tự cấp quyền xem **chỉ khi member có quyền trên GHES** + báo admin trên màn project; cờ "board hạn chế" do admin đặt | Tracking + Identity & Access | có | S–M | 120a, 118 |
+| 120b ✅ | Người thêm / admin sửa quy tắc đóng (field Status, giá trị đóng); cắt được | Tracking | có | S–M | 120a |
+| 053 ✅ | (xem dòng 053 ở mục sub-issue) Spike sub-issue GHES, user chạy tay. **Xong 2026-12-17: nguồn Sub-issues gốc, đọc ở Quét** (`docs/spikes/sub-issues.md` "Lần 1"). Lệnh chạy trên Windows (`github-check --sub-issues` / `--sub-issue-probe`, spec `docs/features/053-sub-issue-spike/spec.md`; cách chạy và chỗ ghi kết quả `docs/spikes/sub-issues.md`); xong khi có kết quả thật và chọn được nguồn + chỗ đọc cho 054a | Tracking (CLI) | – | S | – |
+| 054a ✅ | Dữ liệu quan hệ cha/con + read model (nguồn theo kết quả 053) | Tracking | – | M | 053 |
+| 054b ✅ | Panel bấm là đổi cha ↔ con, Back quay lại; dòng con: title Việt, mở/đóng + Status, assignee; con ngoài board chỉ thẻ + link | Tracking (UI) | có | S | 054a, 112 |
+| – | Để sau: gỡ provider `claude-cli` (user 2026-12-16: CLI sẽ bỏ) | ai-core + vận hành | – | – | 116 |
+| – | Để sau: member chứng minh quyền GHES bằng token của chính mình (dùng một lần, không lưu), thay danh sách org nếu 118s thất bại; báo admin trong chuông | Tracking + Identity & Access | có | – | 118, 120a |
+
+---
+
+## Đề xuất của user 2026-12-22 — tiện dụng, monitoring, quan điểm review (thứ tự user duyệt 2026-12-22)
+
+Thứ tự: Đợt 1 (130 → 131 → 132 → 133 → 134 → 135) → Đợt 2 (136 → 137 → 138; 139 độc lập) → Đợt 3 (140 → 141 → 142) → Đợt 4. Đợt 2 và Đợt 3 không phụ thuộc nhau, đổi chỗ được. Cỡ là ước lượng trước khi có spec.
+
+Số story bắt đầu từ **130**: 113–121 đã dùng ở PR #39 (member-self-serve), PR #40 (release-notes) cũng đang dùng 113–120 và cần số mới; chừa 122–129. Nên merge PR #39 trước khi làm 132–135, 139, 140 (cùng chạm hàng đợi dịch, Status trên board, `usage`, key AI).
+
+**Quyết định của user (2026-12-22):** monitoring chỉ cho máy của user (máy chạy app), session mở ở terminal; bộ quan điểm review sinh **chỉ từ issue** để review PR, không đọc code hay convention.
+
+### Đợt 1 — Việc nhỏ, đau hằng ngày
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 130 | Trang "Worklog theo ngày" hiện khối **"Nháp chưa log"** của ngày đang xem: chỉ xem, link sang trang soạn; tổng giờ nháp **tách riêng** khỏi tổng đã log trên Jira. Kiểm e2e 090 đã khoá có phải đổi không | Worklog | có | S | 090, 095 |
+| 131 | **Cấp quyền tool cho nhiều member một lần** (khu Quản trị): chọn tool, chọn nhiều người, "Cấp thêm". Chỉ **cộng thêm** quyền, không ghi đè quyền đang có (màn 033 thay toàn bộ quyền từng người); translator phải chọn board; không tự cấp tool mới cho mọi người | Identity & Access | có | S | 030, 033 |
+| 132 | **Tăng hạn chờ khi dịch lại vì timeout:** hôm nay thử lại tối đa 3 lần với cùng `timeoutSeconds`. Chỉ lỗi `timeout` mới tăng hạn (đề xuất ×1,5 mỗi lần: 300 → 450 → 675 giây, có trần). Đánh đổi: một issue hỏng có thể giữ một slot dịch khoảng 24 phút. PR #39 (121) đưa hạn qua API lên 900 giây, trần cấu hình 1800: khi đó tối đa khoảng 67 phút, nên đo lại xem còn cần story này cho provider API không | Translation | – | S | 006 |
+| 133 | **Giữ kết quả từng lô khi dịch issue dài:** hôm nay một lô lỗi thì mất cả các lô đã dịch xong. Lưu lô xong vào cache để lần thử sau chỉ dịch phần thiếu | Translation (`core-translate`) | – | S | 003 |
+| 134 | **Lọc Backlog theo Status và "Chưa assign ai":** Status đã lấy ở lần quét nhưng chưa lưu trên `main` (PR #39, 054a thêm cột `project_issue.status`: dùng lại); assignee đã lưu từ 105. Kèm nút sẵn **"Việc có thể nhận"** (đang mở, chưa ai nhận, status do người dùng chọn) | Tracking | có | M | 023, 105 |
+| 135 | **Lọc Backlog theo label** và **lưu bộ lọc riêng từng người:** thêm label vào query quét (đo lại `scanMs` trên GHES bằng `github-check`), lưu label, nhớ bộ lọc | Tracking | có | S–M | 134 |
+
+### Đợt 2 — Monitoring session Claude Code và số liệu AI
+
+Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới thì theo ADR-0017, ADR-0028). Chỉ admin; không lưu nội dung prompt; không duyệt lệnh từ xa.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 136 | **Spike nguồn trạng thái session** trên máy thật: `claude agents --json` có thấy session thường ở terminal không, `status` (`busy`/`waiting`/`idle`) và `waitingFor` có đúng không, chạy từ Task Scheduler có thấy như vậy không. Chỉ ghi trạng thái và số đếm, không ghi đường dẫn hay tên session. **Điểm rẽ:** không đủ thì dùng hook HTTP của Claude Code (báo nhanh hơn, phải cài hook và thêm xác thực) | hạ tầng (CLI) | – | S | – |
+| 137 | **Một màn hình mọi session Claude Code trên máy:** đang làm, chờ duyệt, chờ trả lời, đang rảnh; session cần người lên đầu | chốt ở spec | có | M | 136 |
+| 138 | **Thông báo khi session xong, cần duyệt hoặc cần trả lời:** toast Windows, một lần mỗi lần đổi trạng thái. Câu hỏi mở: có phân biệt được "xong" với "bị người dùng ngắt" không | chốt ở spec | ít | S | 137, 007 |
+| 139 | **Ghi số token mỗi lần gọi API rồi thử prompt caching:** provider `anthropic-api` hôm nay không gửi `cache_control` và không đọc `usage` (PR #39, 121 đã thêm số token output: mở rộng thêm input và cache). Ghi token (không nội dung), kiểm LiteLLM có chuyển tiếp `cache_control` không, thử trước ở chat worklog (system prompt dài, cố định); chỉ giữ nếu số đo có lợi | AI core | – | S | 069 |
+
+### Đợt 3 — Bộ quan điểm review từ issue
+
+**Cổng trước 140:** thử tay trên 5–10 issue thật trong máy công ty; phần lớn quan điểm không dùng được thì dừng và xem lại. Bộ này kiểm PR đúng và đủ yêu cầu của issue, không thay review code. Giới hạn bản đầu: yêu cầu chỉ nằm trong ảnh bị sót.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 140 | **Tạo bộ quan điểm review từ issue** theo yêu cầu: đọc title, body, comment bản gốc (quyết định mới hơn thắng). Mỗi quan điểm: điều cần kiểm dạng đạt/không đạt, câu gốc tiếng Nhật làm căn cứ, nhãn "Issue nói rõ" hoặc "AI suy ra"; chỗ mơ hồ vào mục "Cần hỏi lại". Copy Markdown cho agent; báo đã cũ khi issue đổi, cho tạo lại. Lưu phiên bản prompt và model. Câu hỏi mở: dùng key nào (cá nhân hay của app), member có được tạo không | chốt ở spec | có | M | 008, 069, 073 |
+| 141 | **Admin sửa prompt của bot quan điểm review, có phiên bản và rollback:** chỉ sửa phần hướng dẫn; phần an toàn và định dạng đầu ra khoá trong code. Chỉ cho bot này, chưa dựng nền tảng bot chung; prompt dịch nằm ngoài vì đổi prompt kéo theo khoá cache bản dịch | chốt ở spec | có | S–M | 140 |
+| 142 | **Hoạt động và hiệu quả của bot:** người dùng đánh dấu từng quan điểm hữu ích/không; admin xem số lần chạy, lỗi, thời gian, token và tỉ lệ hữu ích **theo phiên bản prompt** | chốt ở spec | có | S–M | 139, 141 |
+
+### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
+
+Không mở tool riêng. Làm 036, 037 (`/coach-retro`) trong [roadmap Prompt Coach](tools/prompt-coach/roadmap.md) trước. Việc dùng số liệu không chứa nội dung từ 137 (vd. loại chờ duyệt hay gặp) để gợi ý sửa cấu hình harness: xét khi `/roadmap replan prompt-coach`, chưa có số story. Tự động thu toàn bộ nội dung session vẫn ngoài phạm vi theo vision đã duyệt.
 
 ---
 

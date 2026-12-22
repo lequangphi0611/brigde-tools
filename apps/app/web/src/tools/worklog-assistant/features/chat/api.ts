@@ -3,7 +3,8 @@
  * tính theo giờ VN: web hiển thị nguyên văn. Mọi hàm gọi không ném (trừ khi bị huỷ bằng `signal`): lỗi mạng / thân sai dạng → `app_error`.
  */
 
-export type CredentialReason = "key_not_set" | "key_needs_reentry" | "base_url_not_set" | "base_url_needs_reentry";
+/** Lý do key/base URL của `GET /chat` và `409 ai_unavailable`; `shared_key_off` (115): admin tắt key chung cho Worklog Assistant, người dùng chưa có key riêng. */
+export type CredentialReason = "key_not_set" | "key_needs_reentry" | "shared_key_off" | "base_url_not_set" | "base_url_needs_reentry";
 export type AiFailReason = "timeout" | "key_rejected" | "access_denied" | "rate_limited" | "unreachable" | "bad_output" | "failed" | "aborted";
 export type DraftAiKind = "operations" | "clarify" | "off_topic" | "question" | "log_request";
 export type TicketSource = "rules" | "user" | "outside";
@@ -46,6 +47,8 @@ export interface LoggedRowDto {
   readonly issueSummary: string | null;
   readonly seconds: number;
   readonly issueUrl: string;
+  /** Description worklog (113 D-4, ảnh chụp lúc trả lời; có thể nhiều dòng); vắng = worklog không có description. */
+  readonly description?: string;
 }
 
 export interface LoggedTableDto {
@@ -150,7 +153,7 @@ export const chatQueryKey = ["worklog-assistant", "chat"] as const;
 export const draftDayQueryKey = (date: string) => ["worklog-assistant", "drafts", date] as const;
 
 const BASE = "/api/worklog-assistant";
-const CREDENTIAL_REASONS: readonly string[] = ["key_not_set", "key_needs_reentry", "base_url_not_set", "base_url_needs_reentry"];
+const CREDENTIAL_REASONS: readonly string[] = ["key_not_set", "key_needs_reentry", "shared_key_off", "base_url_not_set", "base_url_needs_reentry"];
 const AI_FAIL_REASONS: readonly string[] = ["timeout", "key_rejected", "access_denied", "rate_limited", "unreachable", "bad_output", "failed", "aborted"];
 const KINDS: readonly string[] = ["operations", "clarify", "off_topic", "question", "log_request"];
 const SOURCES: readonly string[] = ["rules", "user", "outside"];
@@ -203,11 +206,13 @@ function parseTable(x: unknown): ChatTableDto | null {
 
 function parseLoggedRow(x: unknown): LoggedRowDto | null {
   if (!isObject(x)) return null;
-  const { date, startTime, issueKey, issueSummary, seconds, issueUrl } = x;
+  const { date, startTime, issueKey, issueSummary, seconds, issueUrl, description } = x;
   if (!isDay(date) || typeof startTime !== "string" || !/^\d{2}:\d{2}$/.test(startTime) || typeof issueKey !== "string" || !isStrOrNull(issueSummary)) return null;
   // Link ticket mở tab mới: chỉ nhận http(s) (server dựng `<địa chỉ Jira>/browse/<KEY>`).
   if (!isInt(seconds) || typeof issueUrl !== "string" || !/^https?:\/\//.test(issueUrl)) return null;
-  return { date, startTime, issueKey, issueSummary, seconds, issueUrl };
+  // 113 D-5: khoá tuỳ chọn; có mà không phải chuỗi → hỏng như các khoá khác.
+  if (description !== undefined && typeof description !== "string") return null;
+  return { date, startTime, issueKey, issueSummary, seconds, issueUrl, ...(description !== undefined ? { description } : {}) };
 }
 
 function parseLogged(x: unknown): LoggedTableDto | null {

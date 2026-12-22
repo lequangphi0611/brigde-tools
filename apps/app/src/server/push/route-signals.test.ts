@@ -19,7 +19,7 @@ function setup() {
   };
   const guard: ApiGuard = (c) => (setCurrentUser(c, { userId: 7, username: "u", role: "admin", sessionTokenHash: "h", mustChangePassword: false }), null);
   const app = new Hono();
-  const api = createApiRouter(app, { guard, afterWrite: createRouteSignals(hub) });
+  const api = createApiRouter(app, { guard, afterWrite: createRouteSignals(hub), scopedTools: ["translator"] });
   const json = { "content-type": "application/json" };
   const send = (method: string, path: string) => app.request(path, { method, headers: json, body: "{}" });
   return { calls, api, app, send };
@@ -30,6 +30,44 @@ describe("nguồn tín hiệu: route ghi thành công (052 AC-13)", () => {
     const { calls, api, send } = setup();
     api.route("POST", "/api/w", { tool: "translator", access: "write" }, (c) => c.json({ ok: true }));
     await send("POST", "/api/w");
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"] }]);
+  });
+
+  it("116 AC-15 route scoped 2xx phát như write (mọi chủ đề của tool, không target); 4xx không phát", async () => {
+    const { calls, api, send } = setup();
+    api.route("POST", "/api/sc", { tool: "translator", access: "scoped" }, (c) => c.json({ queued: 1 }));
+    api.route("POST", "/api/sc404", { tool: "translator", access: "scoped" }, (c) => c.json({ error: "issue_not_found" }, 404));
+    await send("POST", "/api/sc");
+    await send("POST", "/api/sc404");
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"] }]);
+  });
+
+  it("120a AC-14 DELETE /api/projects/:seq 2xx phát mọi chủ đề translator kèm admin.members, admin.invites (thu hồi quyền, quyền mẫu link mời); 4xx không phát", async () => {
+    const { calls, api, app } = setup();
+    let status: 200 | 409 = 200;
+    api.route("DELETE", "/api/projects/:seq", { tool: "translator", access: "scoped", bodyOptional: true }, (c) =>
+      status === 200 ? c.json({ seq: 2, purgedIssues: 1, keptIssues: 0 }) : c.json({ error: "not_adder" }, 409),
+    );
+    await app.request("/api/projects/2", { method: "DELETE" });
+    status = 409;
+    await app.request("/api/projects/2", { method: "DELETE" });
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue", "admin.members", "admin.invites"] }]);
+  });
+
+  it("119 AC-12 POST /api/projects/self-grant 2xx phát mọi chủ đề translator kèm admin.members (quyền member đổi); 4xx không phát", async () => {
+    const { calls, api, send } = setup();
+    let status: 200 | 409 = 200;
+    api.route("POST", "/api/projects/self-grant", { tool: "translator", access: "scoped" }, (c) => (status === 200 ? c.json({ seq: 2 }) : c.json({ error: "not_tracked" }, 409)));
+    await send("POST", "/api/projects/self-grant");
+    status = 409;
+    await send("POST", "/api/projects/self-grant");
+    expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue", "admin.members"] }]);
+  });
+
+  it("119 AC-12 PUT /api/projects/:seq/restricted 2xx phát như route write (mọi chủ đề translator, không thêm)", async () => {
+    const { calls, api, send } = setup();
+    api.route("PUT", "/api/projects/:seq/restricted", { tool: "translator", access: "write" }, (c) => c.json({ seq: 2, restricted: true }));
+    await send("PUT", "/api/projects/2/restricted");
     expect(calls).toEqual([{ kind: "signal", topics: ["translator.issues", "translator.queue"] }]);
   });
 

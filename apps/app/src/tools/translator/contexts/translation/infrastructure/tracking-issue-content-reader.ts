@@ -1,3 +1,4 @@
+import { inScope, type ProjectScope } from "../../../../../shared/project-scope.ts";
 import type { TrackingRepository } from "../../tracking/application/tracking-repository.port.ts";
 import type { IssueContentReader, IssueContentSnapshot, IssueContentView, ReadContent } from "../application/issue-content-reader.port.ts";
 
@@ -19,6 +20,16 @@ export class TrackingIssueContentReader implements IssueContentReader {
     const view = this.view(issueId, () => true);
     const issue = this.tracking.getIssue(issueId);
     return view && issue && { ...view, projectId: issue.projectId };
+  }
+
+  /**
+   * Cùng luật với `isIssueInScope` của Tracking (031, D-1), viết lại trên port đọc vì context này chỉ được chạm
+   * `tracking/application/*.port.ts` (L9): `all` luôn đúng; `only` cần một board đang chứa issue, của project đang theo dõi, trong phạm vi.
+   */
+  isInScope(issueId: string, scope: ProjectScope): boolean {
+    if (!this.tracking.getIssue(issueId)) return false;
+    if (scope.kind === "all") return true;
+    return this.tracking.listBoardsOf([issueId]).some((b) => b.onBoard && b.projectActive && inScope(scope, b.projectId));
   }
 
   private view(issueId: string, include: (contentId: string) => boolean): IssueContentView | undefined {

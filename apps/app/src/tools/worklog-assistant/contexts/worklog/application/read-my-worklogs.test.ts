@@ -77,14 +77,44 @@ describe("ReadMyWorklogs.day (090 D-5, AC-17)", () => {
         readTime: "10:00",
         totalSeconds: 23400,
         worklogs: [
-          { id: "10001", issueKey: "ABC-1", issueSummary: "Sửa lỗi đăng nhập", startedAt: "2026-12-11T02:00:00.000Z", startTime: "09:00", timeSpentSeconds: 7200, issueUrl: `${URL_A}/browse/ABC-1` },
-          { id: "10002", issueKey: "ABC-1", issueSummary: "Sửa lỗi đăng nhập", startedAt: "2026-12-11T06:00:00.000Z", startTime: "13:00", timeSpentSeconds: 5400, issueUrl: `${URL_A}/browse/ABC-1` },
-          { id: "10004", issueKey: "OPS-7", issueSummary: "Log work chung", startedAt: "2026-12-11T08:00:00.000Z", startTime: "15:00", timeSpentSeconds: 10800, issueUrl: `${URL_A}/browse/OPS-7` },
+          { id: "10001", issueKey: "ABC-1", issueSummary: "Sửa lỗi đăng nhập", startedAt: "2026-12-11T02:00:00.000Z", startTime: "09:00", timeSpentSeconds: 7200, issueUrl: `${URL_A}/browse/ABC-1`, description: null },
+          { id: "10002", issueKey: "ABC-1", issueSummary: "Sửa lỗi đăng nhập", startedAt: "2026-12-11T06:00:00.000Z", startTime: "13:00", timeSpentSeconds: 5400, issueUrl: `${URL_A}/browse/ABC-1`, description: null },
+          { id: "10004", issueKey: "OPS-7", issueSummary: "Log work chung", startedAt: "2026-12-11T08:00:00.000Z", startTime: "15:00", timeSpentSeconds: 10800, issueUrl: `${URL_A}/browse/OPS-7`, description: null },
         ],
       },
     });
     expect(JSON.stringify(r)).not.toMatch(/author|JIRAUSER|mai\.jira|an\.jira|Mai Nguyen|0123456789abcdef/);
     expect(s.lines).toEqual(["[jira] WORKLOG_READ by=7 days=1 result=ok requests=3 ms=125 issues=2 worklogs=6 mine=3"]);
+  });
+
+  it("(113 D-3, AC-10) description = comment của worklog của mình (Server chuỗi đã chuẩn hoá); comment của worklog người khác không rời use case, không vào log", async () => {
+    const s = setup();
+    await s.connect();
+    const at = "2026-12-11T09:00:00.000+0700";
+    s.jira.setWorklogs(T_MAI, {
+      issues: [
+        {
+          key: "ABC-1",
+          summary: "Form đăng nhập",
+          worklogs: [
+            { id: "10001", author: MAI_AUTHOR, started: at, timeSpentSeconds: 7200, comment: "Sửa form đăng nhập sao-mai/web#12" },
+            { id: "10002", author: MAI_AUTHOR, started: "2026-12-11T13:00:00.000+0700", timeSpentSeconds: 5400, comment: "  Review PR\r\nvà họp  " },
+            { id: "10003", author: MAI_AUTHOR, started: "2026-12-11T15:00:00.000+0700", timeSpentSeconds: 1800, comment: "   " },
+            { id: "10005", author: AN_AUTHOR, started: at, timeSpentSeconds: 3600, comment: "Ghi chú riêng của an" },
+          ],
+        },
+      ],
+    });
+    const r = await s.reader.day(MAI, "2026-12-11");
+    expect(r.ok && r.day.worklogs.map((w) => [w.id, w.description])).toEqual([
+      ["10001", "Sửa form đăng nhập sao-mai/web#12"],
+      ["10002", "Review PR\nvà họp"],
+      ["10003", null],
+    ]);
+    const range = await s.reader.range(MAI, "2026-12-11", "2026-12-11");
+    expect(range.ok && range.days[0]?.worklogs.map((w) => w.description)).toEqual(["Sửa form đăng nhập sao-mai/web#12", "Review PR\nvà họp", null]);
+    expect(JSON.stringify([r, range, s.lines])).not.toContain("Ghi chú riêng của an");
+    expect(s.lines.join("\n")).not.toMatch(/Sửa form|Review PR/);
   });
 
   it("gửi listWorklogs tới địa chỉ đã gắn với token của JiraCredentials.forUser, cửa sổ ±1 ngày, hạn tổng 30 giây, signal của request", async () => {

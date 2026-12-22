@@ -516,26 +516,31 @@ describe("luật Worklog Assistant và cổng Jira (088, AC-17; L17)", () => {
     expect(bad.map((e) => `${e.from} → ${e.to}`)).toEqual([]);
   });
 
-  it("L17 (095 D-8, 101 D-6, 098 D-5) dòng [worklog-ai] chỉ ghi ở send-chat-message.ts (TURN) và review-instruction.ts (REVIEW), chỉ mang mã và số đếm", () => {
+  it("L17 (095 D-8, 101 D-6, 098 D-5, 114 D-5) dòng [worklog-ai] chỉ ghi ở send-chat-message.ts (TURN) và review-instruction.ts (REVIEW), chỉ mang mã, số đếm và nguồn key", () => {
     const writers = files.filter((p) => !isTest(p) && read(p).includes("[worklog-ai]"));
     expect(writers.sort()).toEqual([`${RULES}/application/review-instruction.ts`, `${APP}/send-chat-message.ts`].sort());
-    const review = [...read(`${RULES}/application/review-instruction.ts`).matchAll(/`\[worklog-ai\] [A-Z]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
+    const reviewSrc = read(`${RULES}/application/review-instruction.ts`);
+    const review = [...reviewSrc.matchAll(/`\[worklog-ai\] [A-Z]+ [^`]*`/g)].map((m) => m[0].replace(/\$\{key\}/g, "<key>").replace(/\$\{[^}]+\}/g, "<v>"));
     expect(review.sort()).toEqual(
       [
-        "`[worklog-ai] REVIEW user=<v> failed=error ms=<v>`",
-        "`[worklog-ai] REVIEW user=<v> failed=<v> ms=<v>`",
-        "`[worklog-ai] REVIEW user=<v> findings=<v> rewrite=<v> ms=<v>`",
+        "`[worklog-ai] REVIEW user=<v> failed=error ms=<v><key>`",
+        "`[worklog-ai] REVIEW user=<v> failed=<v> ms=<v><key>`",
+        "`[worklog-ai] REVIEW user=<v> findings=<v> rewrite=<v> ms=<v><key>`",
       ].sort(),
     );
-    const templates = [...read(`${APP}/send-chat-message.ts`).matchAll(/`\[worklog-ai\] TURN user=[^`]*`/g)].map((m) => m[0].replace(/\$\{[^}]+\}/g, "<v>"));
+    // (114) Hậu tố nguồn key: rỗng hoặc ` key=user|app` (kiểu `AiKeySource` của port), không gì khác.
+    expect([...reviewSrc.matchAll(/\bkey = (call[^;]*);/g)].map((m) => m[1])).toEqual(['call.keySource === undefined ? "" : ` key=${call.keySource}`']);
+    const chatSrc = read(`${APP}/send-chat-message.ts`);
+    const templates = [...chatSrc.matchAll(/`\[worklog-ai\] TURN user=[^`]*`/g)].map((m) => m[0].replace(/\$\{keyOf\(counter\)\}/g, "<key>").replace(/\$\{[^}]+\}/g, "<v>"));
     expect(templates.sort()).toEqual(
       [
-        "`[worklog-ai] TURN user=<v> failed=<v> ms=<v>`",
-        "`[worklog-ai] TURN user=<v> failed=error ms=<v>`",
-        "`[worklog-ai] TURN user=<v> kind=<v> ops=<v> ex=<v> ms=<v>`",
-        "`[worklog-ai] TURN user=<v> kind=question q=<v> status=<v> ex=<v> ms=<v>`",
+        "`[worklog-ai] TURN user=<v> failed=<v> ms=<v><key>`",
+        "`[worklog-ai] TURN user=<v> failed=error ms=<v><key>`",
+        "`[worklog-ai] TURN user=<v> kind=<v> ops=<v> ex=<v> ms=<v><key>`",
+        "`[worklog-ai] TURN user=<v> kind=question q=<v> status=<v> ex=<v> ms=<v><key>`",
       ].sort(),
     );
+    expect(chatSrc).toContain('const keyOf = (counter: TurnCounter): string => (counter.keySource === undefined ? "" : ` key=${counter.keySource}`);');
   });
 
   it("L17 (101 AC-11) chat-question.ts thuần (chỉ import domain của Worklog); answer-question.ts chỉ dùng domain + port của Worklog, đọc Jira chỉ qua ReadMyWorklogs.range", () => {

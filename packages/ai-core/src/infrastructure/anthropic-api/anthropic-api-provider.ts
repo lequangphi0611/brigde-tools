@@ -249,7 +249,7 @@ export class AnthropicApiProvider implements AiProvider {
     } catch {
       body = null;
     }
-    const m = body as { type?: unknown; content?: unknown; stop_reason?: unknown; model?: unknown } | null;
+    const m = body as { type?: unknown; content?: unknown; stop_reason?: unknown; model?: unknown; usage?: { output_tokens?: unknown } | null } | null;
     if (m === null || typeof m !== "object" || m.type !== "message" || !Array.isArray(m.content)) {
       throw new AiCallFailure("bad_output", undefined, `body=not_message mode=${mode}`);
     }
@@ -257,10 +257,14 @@ export class AnthropicApiProvider implements AiProvider {
     const texts = (m.content as unknown[]).flatMap((b) =>
       typeof b === "object" && b !== null && (b as { type?: unknown }).type === "text" && typeof (b as { text?: unknown }).text === "string" ? [(b as { text: string }).text] : [],
     );
-    if (texts.length === 0) throw new AiCallFailure("bad_output", undefined, `stop=${stop} json=no_text mode=${mode}`);
+    const limit = stop === "max_tokens";
+    if (texts.length === 0) throw new AiCallFailure("bad_output", undefined, `stop=${stop} json=no_text mode=${mode}`, limit);
     const parsed = parseJsonText(texts.join(""));
     const json = parsed.ok ? "ok" : "not_json";
-    if (stop === "max_tokens" || stop === "refusal" || !parsed.ok) throw new AiCallFailure("bad_output", undefined, `stop=${stop} json=${json} mode=${mode}`);
-    return { output: parsed.value, model: reportedModel(m.model) ?? credential.model };
+    if (stop === "max_tokens" || stop === "refusal" || !parsed.ok) throw new AiCallFailure("bad_output", undefined, `stop=${stop} json=${json} mode=${mode}`, limit);
+    const result: AiCallResult = { output: parsed.value, model: reportedModel(m.model) ?? credential.model };
+    const out = typeof m.usage === "object" && m.usage !== null ? m.usage.output_tokens : undefined;
+    if (typeof out === "number" && Number.isInteger(out) && out >= 0) result.usage = { outputTokens: out };
+    return result;
   }
 }

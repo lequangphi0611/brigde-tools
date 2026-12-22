@@ -92,6 +92,7 @@ export function AppKeyBlock({ appKey, deleteBlocked }: AppKeyBlockProps) {
         ) : null}
       </div>
       <p className={`${styles.muted} t-meta`}>{copy.key.description}</p>
+      <p className={`${styles.muted} t-meta`} data-testid="ai-key-shared-note">{copy.key.sharedNote}</p>
       {deleteBlocked && appKey.state !== "not_set" ? (
         <p id={deleteBlockedId} className={`${styles.muted} t-meta`} data-testid="ai-key-delete-blocked">{copy.key.deleteBlocked}</p>
       ) : null}

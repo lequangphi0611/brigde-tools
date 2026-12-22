@@ -45,6 +45,10 @@ describe("AC-22 chế độ fake: chạy hàng đợi dịch tất định", () 
 
     expect((await post("/translator/failures", { count: 1, reason: "timeout" })).status).toBe(200);
     expect((await post("/translator/failures", { count: 1, reason: "bogus" })).status).toBe(400);
+    // 116 (D-9): `detail` tuỳ chọn trong tập lý do AI; giá trị lạ → 400 (lỗi đã nạp giữ nguyên).
+    expect((await post("/translator/failures", { count: 1, reason: "process_failed", detail: "bogus" })).status).toBe(400);
+    expect((await post("/translator/failures", { count: 1, reason: "timeout", detail: "key_rejected" })).status).toBe(200);
+    expect((await post("/translator/failures", { count: 1, reason: "timeout" })).status).toBe(200);
     const N2 = { ...snap("N", "2026-11-20T11:00:00Z"), comments: [{ nodeId: "c1", author: "u", body: "コメント", createdAt: "2026-11-20T11:00:00Z", updatedAt: "2026-11-20T11:00:00Z" }] };
     await post("/github/issues", [A, N2]);
     await post("/poll");
@@ -171,7 +175,7 @@ describe("011 /__test__/github", () => {
   it("POST /github/issues nhận onBoard:false: issue không trên board, fetchIssueByNumber vẫn thấy", async () => {
     const { deps, post } = setup();
     await post("/github/issues", [snap("A", "2026-11-20T10:00:00Z"), { ...snap("X", "2026-11-20T10:00:00Z"), number: 30, onBoard: false }]);
-    const scan = await deps.github.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false });
+    const scan = await deps.github.scanProject({ owner: "o", ownerType: "org", number: 1 }, { statusField: null, assignees: false, relations: false });
     expect(scan.issues.map((i) => i.nodeId)).toEqual(["A"]);
     expect((await deps.github.fetchIssueByNumber({ repo: "o/r", number: 30 }))?.nodeId).toBe("X");
   });

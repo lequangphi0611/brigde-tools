@@ -5,6 +5,7 @@ import type { QueuePauseStore } from "../contexts/translation/application/queue-
 import { isUnread, READ_STATE_READ } from "../contexts/tracking/domain/read-state.ts";
 import type { TranslationJobRepository } from "../contexts/translation/application/translation-job-repository.port.ts";
 import { translateNowSelection } from "../contexts/translation/domain/translate-now-selection.ts";
+import { isKeyErrorCode, type JobKeyErrorCode, type TranslationJob } from "../contexts/translation/domain/translation-job.ts";
 import { contentTranslationStatus, type ContentJobView, type ContentTranslationView } from "../contexts/translation/domain/content-translation-status.ts";
 import type { ProjectScope } from "../../../shared/project-scope.ts";
 import { isIssueInScope, scopedBoardOf } from "../contexts/tracking/domain/issue-scope.ts";
@@ -38,8 +39,11 @@ export interface IssuePageView {
     readonly listening: boolean;
   };
   readonly contents: readonly IssuePageContent[];
-  /** Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011, `translateNowSelection`); 0 khi issue chỉ có mốc. */
-  readonly translateNow: { readonly count: number };
+  /**
+   * Số nội dung "Dịch ngay" sẽ đưa vào hàng đợi (011, `translateNowSelection`); 0 khi issue chỉ có mốc. (116, D-7) `requesterKeyProblem`
+   * khác null chỉ khi người xem là người yêu cầu của job `failed` của issue vì lỗi key (Notice riêng cho người yêu cầu).
+   */
+  readonly translateNow: { readonly count: number; readonly requesterKeyProblem: { readonly reason: JobKeyErrorCode } | null };
   /** Đã đọc / chưa đọc (006b): `lastTranslatedAt` là mốc `upTo` khi UI gửi đánh dấu đã đọc. */
   readonly read: { readonly unread: boolean; readonly lastTranslatedAt: string | null };
   /** Hàng đợi dịch (006b): `paused` toàn cục; `waiting` = issue có job đang chờ (`queued`) trong hàng đợi. */
@@ -59,6 +63,13 @@ export interface IssuePageContent {
   readonly job: ContentJobView | null;
 }
 
+/** (116, D-7) Lỗi key của job `failed` của issue mà người xem là người yêu cầu; không có → null. */
+function requesterKeyProblemOf(issueJobs: readonly TranslationJob[], viewerUserId: number | null): { readonly reason: JobKeyErrorCode } | null {
+  if (viewerUserId === null) return null;
+  const failed = issueJobs.find((j) => j.status === "failed" && j.requester?.userId === viewerUserId && isKeyErrorCode(j.lastError));
+  return failed && isKeyErrorCode(failed.lastError) ? { reason: failed.lastError } : null;
+}
+
 const KIND_ORDER: Record<ContentKind, number> = { title: 0, body: 1, comment: 2 };
 const byId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -73,8 +84,9 @@ export class IssuePageQuery {
 
   /**
    * `relevantTo` (106): login GitHub đã khớp của người xem → DTO có `interest`; `null`/vắng (chưa khớp) → `interest = null`.
+   * `viewerUserId` (116): id tài khoản của người xem, để so với người yêu cầu job (`requesterKeyProblem`); `null`/vắng → luôn null.
    */
-  get(issueId: string, scope: ProjectScope, viewer: ViewerId, relevantTo: string | null = null): IssuePageView | undefined {
+  get(issueId: string, scope: ProjectScope, viewer: ViewerId, relevantTo: string | null = null, viewerUserId: number | null = null): IssuePageView | undefined {
     const { tracking, jobs, pause, unitOfWork } = this.deps;
     return unitOfWork.run(() => {
       const found = this.findInScope(issueId, scope);
@@ -96,7 +108,7 @@ export class IssuePageQuery {
       const readState = tracking.getReadState(viewer, issueId) ?? READ_STATE_READ;
       const read = { unread: isUnread(readState), lastTranslatedAt: readState.lastTranslatedAt };
       const paused = pause.isPaused();
-      if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0 }, read, queue: { paused, waiting: false }, interest: null };
+      if (!issue.contentsLoaded) return { issue: head, contents: [], translateNow: { count: 0, requesterKeyProblem: null }, read, queue: { paused, waiting: false }, interest: null };
       const interest = this.interestViewOf(issue, viewer, relevantTo);
       const translations = new Map(jobs.listTranslationsForIssue(issueId).map((t) => [t.contentId, t]));
       const issueJobs = jobs.listJobsForIssue(issueId);
@@ -126,7 +138,8 @@ export class IssuePageQuery {
             job: status.job,
           };
         });
-      return { issue: head, contents, translateNow: { count }, read, queue: { paused, waiting: issueJobs.some((j) => j.status === "queued") }, interest };
+      const translateNow = { count, requesterKeyProblem: requesterKeyProblemOf(issueJobs, viewerUserId) };
+      return { issue: head, contents, translateNow, read, queue: { paused, waiting: issueJobs.some((j) => j.status === "queued") }, interest };
     });
   }
 

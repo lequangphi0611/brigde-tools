@@ -27,7 +27,8 @@ export interface BacklogRowDto {
 
 export interface BacklogDto {
   readonly projects: readonly BacklogProjectDto[];
-  readonly project: (BacklogProjectDto & { readonly lastPolledAt: string | null }) | null;
+  /** `addedByMe` (120a D-7): người xem là người thêm board (nút "Gỡ board" của member, UI-6). */
+  readonly project: (BacklogProjectDto & { readonly lastPolledAt: string | null; readonly addedByMe?: boolean }) | null;
   readonly state: BacklogState;
   readonly counts: { readonly open: number; readonly closed: number };
   readonly total: number;

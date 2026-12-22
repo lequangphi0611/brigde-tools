@@ -162,7 +162,7 @@ const NEW_DIALOG = {
 const AI_NOTICE = {
   key_not_set: {
     title: "Chưa có key AI của bạn",
-    body: "Soạn log bằng chat gọi AI bằng key AI của chính bạn (không dùng key của app). Lưu key ở trang Key AI để bắt đầu.",
+    body: "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI để bắt đầu, hoặc báo admin.",
   },
   key_needs_reentry: { title: "Cần nhập lại key AI", body: "Key AI đã lưu của bạn không dùng được nữa. Nhập lại key ở trang Key AI để chat tiếp." },
   base_url_not_set: { title: "AI chưa được cài cho app", body: "Admin chưa đặt địa chỉ LiteLLM của app nên chưa chat được. Báo admin." },

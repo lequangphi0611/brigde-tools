@@ -1,4 +1,4 @@
-export type TranslationFailureReason = "not_configured" | "input_too_large" | "timeout" | "process_failed" | "bad_output";
+export type TranslationFailureReason = "not_configured" | "input_too_large" | "output_too_large" | "timeout" | "process_failed" | "bad_output";
 
 /** Lỗi dịch. `message` không bao giờ chứa nội dung issue. */
 export class TranslationFailure extends Error {

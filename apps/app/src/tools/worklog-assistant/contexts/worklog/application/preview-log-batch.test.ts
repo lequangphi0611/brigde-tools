@@ -251,7 +251,7 @@ const jw = (id: string, date: string, hhmm: string, minutes: number, author: { k
   started: `${date}T${hhmm}:00.000+0700`,
   timeSpentSeconds: minutes * 60,
 });
-type Jw = ReturnType<typeof jw>;
+type Jw = ReturnType<typeof jw> & { readonly comment?: unknown };
 const jiraOf = (sm1: Jw[], sm2: Jw[] = []) => ({
   issues: [
     { key: "SM-1", summary: "Sao Mai dev", worklogs: sm1 },
@@ -337,6 +337,20 @@ describe("097 PreviewLogBatch: cảnh báo log trùng (D-2, AC-6)", () => {
       [ids[1], [], []],
     ]);
     expect(JSON.stringify(r)).not.toContain("Sửa form sao-mai/web#12");
+  });
+
+  it("(113 D-3, AC-10) comment Jira của worklog log tay (nay đọc được) không dùng để so description, không ra DTO preview", async () => {
+    const s = setup();
+    await s.connect();
+    s.fake.setWorklogs(LB.T_MAI, jiraOf([{ ...jw("30001", "2026-12-11", "09:00", 90), comment: "Sửa form sao-mai/web#12" }]));
+    const ids = s.seed(LB.TODAY, [{ logTicket: "SM-1", durationMinutes: 30, description: "Sửa form sao-mai/web#12" }]);
+    const r = await s.preview.preview(LB.MAI, ["2026-12-11"]);
+    if (!r.ok) throw new Error(JSON.stringify(r));
+    // Giờ lệch > 15 phút, worklog không phải của tool → không trùng (097 giữ nguyên: description chỉ so với comment tool đã gửi).
+    expect(r.preview.lines.map((l) => [l.entryId, l.warnings, l.duplicates])).toEqual([[ids[0], [], []]]);
+    const text = JSON.stringify(r);
+    expect(text.split("Sửa form sao-mai/web#12").length - 1).toBe(1); // chỉ description của chính dòng nháp
+    expect(text).not.toMatch(/"comment"|"description":null/);
   });
 
   it("khoảng đọc = ngày nhỏ nhất..lớn nhất của dòng có ticket (dòng không ticket không mở rộng); không dòng có ticket → không gọi range, checked", async () => {

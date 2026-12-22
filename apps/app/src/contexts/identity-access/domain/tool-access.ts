@@ -43,7 +43,8 @@ export function projectScopeOf(access: UserAccess, tool: ToolId): ProjectScope |
   return grant.projects === null ? { kind: "all" } : { kind: "only", projectIds: new Set(grant.projects) };
 }
 
-export type ApiAccessLevel = "read" | "self" | "write";
+/** (116, ADR-0053) `scoped`: ghi trong phạm vi project được cấp; member có tool qua cổng, handler kiểm phạm vi. */
+export type ApiAccessLevel = "read" | "self" | "scoped" | "write";
 
 export interface RouteForAccess {
   readonly tool: ToolId;
@@ -55,12 +56,15 @@ export interface RouteForAccess {
 
 export type RouteDecision = "allow" | "forbidden";
 
-/** Quyết định phân quyền ở mức route (030, D-2). Không xét phạm vi project. Route công khai không đi qua đây. */
+/**
+ * Quyết định phân quyền ở mức route (030, D-2). Không xét phạm vi project. Route công khai không đi qua đây.
+ * (116) `scoped`: member có tool → allow (handler kiểm phạm vi); route tool `app` không bao giờ `scoped` (router chặn lúc dựng).
+ */
 export function decideRouteAccess(access: UserAccess, route: RouteForAccess): RouteDecision {
   if (access.kind === "full") return "allow";
   if (route.system) return "forbidden";
   if (route.adminOnly) return "forbidden";
-  if (route.tool === APP_TOOL) return route.access === "write" ? "forbidden" : "allow";
+  if (route.tool === APP_TOOL) return route.access === "write" || route.access === "scoped" ? "forbidden" : "allow";
   if (!access.tools.some((g) => g.tool === route.tool)) return "forbidden";
   if (route.access === "write") return "forbidden";
   return "allow";

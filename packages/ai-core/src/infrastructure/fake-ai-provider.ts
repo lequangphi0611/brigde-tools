@@ -1,8 +1,8 @@
 import { AiCallFailure, CREDENTIAL_UNSUPPORTED_MESSAGE } from "../application/ai-call-failure.ts";
-import type { AiCallOptions, AiCallRequest, AiCallResult, AiProvider } from "../application/ai-provider.port.ts";
+import type { AiCallOptions, AiCallRequest, AiCallResult, AiProvider, AiUsage } from "../application/ai-provider.port.ts";
 
 /** Một bước kịch bản: trả kết quả, ném lỗi định sẵn, hoặc treo tới khi abort/hết `timeoutMs`. */
-export type FakeAiStep = { output: unknown; model?: string | null } | AiCallFailure | "hang";
+export type FakeAiStep = { output: unknown; model?: string | null; usage?: AiUsage } | AiCallFailure | "hang";
 export type FakeAiScript = FakeAiStep[] | ((request: AiCallRequest, callIndex: number) => FakeAiStep);
 
 export interface FakeAiProviderOptions {
@@ -38,7 +38,9 @@ export class FakeAiProvider implements AiProvider {
     if (step === undefined) throw new Error("FakeAiProvider: hết kịch bản");
     if (step instanceof AiCallFailure) throw step;
     if (step === "hang") return hang(request.timeoutMs, signal);
-    return { output: step.output, model: step.model === undefined ? "fake-model" : step.model };
+    const result: AiCallResult = { output: step.output, model: step.model === undefined ? "fake-model" : step.model };
+    if (step.usage) result.usage = step.usage;
+    return result;
   }
 }
 

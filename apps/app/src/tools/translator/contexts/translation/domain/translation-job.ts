@@ -5,8 +5,52 @@ export type { JobItemReason };
 
 export type JobStatus = "queued" | "running" | "failed";
 
-/** Mã lỗi lưu ở `job.last_error`: `TranslationFailureReason` hoặc `internal` (lỗi không phải TranslationFailure). */
-export type JobErrorCode = "not_configured" | "input_too_large" | "timeout" | "process_failed" | "bad_output" | "internal";
+/**
+ * Mã lỗi lưu ở `job.last_error`: `TranslationFailureReason`, `internal` (lỗi không phải TranslationFailure), hoặc (116, ADR-0054) một
+ * **lỗi key của job** (`JobKeyErrorCode`).
+ */
+export type JobErrorCode =
+  | "not_configured"
+  | "input_too_large"
+  | "output_too_large"
+  | "timeout"
+  | "process_failed"
+  | "bad_output"
+  | "internal"
+  | JobKeyErrorCode;
+
+/**
+ * Lỗi key của job (116, D-6): `key_rejected` (LiteLLM từ chối key: 401/403), `rate_limited` (key bị giới hạn hoặc hết hạn mức: 429),
+ * `key_unavailable` (lúc chạy, luật key của người yêu cầu không cho key nào). Không bao giờ cộng lượt thử.
+ */
+export type JobKeyErrorCode = "key_rejected" | "rate_limited" | "key_unavailable";
+
+const KEY_ERROR_CODES: ReadonlySet<string> = new Set<JobKeyErrorCode>(["key_rejected", "rate_limited", "key_unavailable"]);
+
+/** (116) Mã có phải lỗi key của job không. */
+export function isKeyErrorCode(code: JobErrorCode | null): code is JobKeyErrorCode {
+  return code !== null && KEY_ERROR_CODES.has(code);
+}
+
+/**
+ * Luật key của job (116, ADR-0054): cố định lúc bấm Dịch ngay. `app` = job của app (radio + key app, ADR-0042: Dịch ngay của admin,
+ * "Dịch lại" ở Hàng đợi); `requester` = luật key chung của người yêu cầu (tính năng `member-translate`).
+ */
+export type JobKeyRule = "app" | "requester";
+
+/** Người yêu cầu job (116): người bấm Dịch ngay gần nhất đã thêm mục. `userId` là id tài khoản (chuỗi mờ với Identity, không FK). */
+export interface TranslationRequester {
+  readonly userId: number;
+  readonly keyRule: JobKeyRule;
+}
+
+/** Nguồn key của một lần chạy job (116): `user` = key riêng của người yêu cầu, `app` = key của app hoặc key chung, `cli` = Claude CLI. */
+export type JobKeySource = "app" | "user" | "cli";
+
+/** (116) Cùng người yêu cầu (cùng tài khoản, cùng luật key); `null` chỉ bằng `null`. */
+export function sameRequester(a: TranslationRequester | null, b: TranslationRequester | null): boolean {
+  return a === null || b === null ? a === b : a.userId === b.userId && a.keyRule === b.keyRule;
+}
 
 /** Mục của job (`job_content`): một `Content` cần dịch và vì sao. */
 export interface JobItem {
@@ -29,6 +73,10 @@ export interface TranslationJob {
   readonly startedAt: string | null;
   /** Yêu cầu huỷ (006b, ADR-0020): chỉ job `running` có giá trị; worker xoá job thay vì lưu kết quả. */
   readonly cancelRequestedAt: string | null;
+  /** (116) Người yêu cầu: người bấm Dịch ngay gần nhất đã thêm mục; null = job của app/poll. */
+  readonly requester: TranslationRequester | null;
+  /** (116) Nguồn key của lần chạy gần nhất; null = chưa chạy lần nào. Ghi khi một lần chạy chọn engine. */
+  readonly lastKeySource: JobKeySource | null;
   readonly items: readonly JobItem[];
 }
 
@@ -68,6 +116,9 @@ export function jobPriority(items: readonly JobItem[]): number {
 /**
  * Áp một thay đổi mới (`ContentChanged`) vào job `queued`/`failed` đã có của issue. Job `failed` được mở lại:
  * `queued`, `attempts = 0`, chạy ngay, giữ `lastError` tới lần chạy sau (trừ `input_too_large`: chỉ giữ mục mới). `createdAt` giữ nguyên.
+ * (116) Người yêu cầu và `lastKeySource` giữ nguyên (poll là việc của app, không ghi người yêu cầu); riêng job `failed` vì lỗi key
+ * (`isKeyErrorCode`) mở lại thì **bỏ người yêu cầu** (thành job của app) và đặt `lastKeySource = null`: một key hỏng của người yêu cầu
+ * không chặn bản dịch của issue.
  */
 export function applyChange(job: TranslationJob, incoming: readonly JobItem[], occurredAt: string): TranslationJob {
   if (job.status === "running") throw new Error("job running không bị sửa");
@@ -82,6 +133,8 @@ export function applyChange(job: TranslationJob, incoming: readonly JobItem[], o
     updatedAt: occurredAt,
     ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null } : {}),
     ...(dropOld ? { lastError: null } : {}),
+    // Bỏ cả nguồn key của lần chạy trước (key riêng của người cũ): Hàng đợi hiện "Chưa chọn key" tới lần chạy kế tiếp.
+    ...(reopened && isKeyErrorCode(job.lastError) ? { requester: null, lastKeySource: null } : {}),
   };
 }
 
@@ -89,8 +142,10 @@ export function applyChange(job: TranslationJob, incoming: readonly JobItem[], o
  * Áp yêu cầu Dịch ngay vào job `queued`/`failed` đã có của issue. Mục được chọn ghi `reason = requested` (ghi đè reason cũ
  * của cùng `contentId`); mục khác giữ nguyên, kể cả của job `input_too_large`; riêng job `failed` mở lại thì mọi mục `new_issue`/`new_comment` thành `requested` (không toast). Job `failed` được mở lại: `queued`,
  * `attempts = 0`, chạy ngay, `lastError = null` (để UI hiện "Đang chờ dịch", không phải "thử lại lúc"). `createdAt` giữ nguyên.
+ * (116) Có ít nhất một mục được chọn → người yêu cầu = người bấm (ghi đè người cũ: "người bấm gần nhất"); đổi người yêu cầu thì
+ * `lastKeySource = null` (nguồn key của lần chạy trước thuộc người cũ, Hàng đợi hiện "Chưa chọn key" tới lần chạy kế).
  */
-export function applyRequest(job: TranslationJob, contentIds: readonly string[], occurredAt: string): TranslationJob {
+export function applyRequest(job: TranslationJob, contentIds: readonly string[], occurredAt: string, requester: TranslationRequester): TranslationJob {
   if (job.status === "running") throw new Error("job running không bị sửa");
   const chosen = new Set(contentIds);
   const reopened = job.status === "failed";
@@ -107,6 +162,8 @@ export function applyRequest(job: TranslationJob, contentIds: readonly string[],
     items,
     priority: jobPriority(items),
     updatedAt: occurredAt,
+    requester: contentIds.length > 0 ? requester : job.requester,
+    ...(contentIds.length > 0 && !sameRequester(job.requester, requester) ? { lastKeySource: null } : {}),
     ...(reopened ? { status: "queued" as const, attempts: 0, nextAttemptAt: null, lastError: null } : {}),
   };
 }
@@ -115,7 +172,8 @@ const later = (a: string | null, b: string | null): string | null => (a === null
 
 /**
  * Gộp job vừa được trả về `queued` (thử lại hoặc khôi phục) vào job `queued` đã có của cùng issue:
- * hợp mục, `attempts` lớn hơn, `nextAttemptAt` muộn hơn, `priority` tính lại.
+ * hợp mục, `attempts` lớn hơn, `nextAttemptAt` muộn hơn, `priority` tính lại. (116) Người yêu cầu của job đích nếu có, không thì
+ * của job trả về; `lastKeySource` của job đích.
  */
 export function mergeRetried(target: TranslationJob, retried: TranslationJob, now: string): TranslationJob {
   const items = mergeJobItems(target.items, retried.items);
@@ -126,15 +184,26 @@ export function mergeRetried(target: TranslationJob, retried: TranslationJob, no
     attempts: Math.max(target.attempts, retried.attempts),
     nextAttemptAt: later(target.nextAttemptAt, retried.nextAttemptAt),
     lastError: retried.lastError ?? target.lastError,
+    requester: target.requester ?? retried.requester,
     updatedAt: now,
   };
 }
 
 /**
  * Job vừa thành `failed` mà issue đã có job `queued`: mục lỗi được thử lại cùng thay đổi mới, nên gộp vào job `queued`
- * (giữ `attempts`, `nextAttemptAt` của nó: thay đổi mới là một cơ hội mới) và ghi `lastError`.
+ * (giữ `attempts`, `nextAttemptAt` của nó: thay đổi mới là một cơ hội mới) và ghi `lastError`. (116) Người yêu cầu như `mergeRetried`,
+ * trừ khi job trả về lỗi key (`isKeyErrorCode`: key riêng của người yêu cầu hỏng hoặc luật key không cho key): người yêu cầu của nó bị
+ * bỏ (như `applyChange` mở lại job lỗi key), job đích giữ người yêu cầu của chính nó (null = job của app; có người bấm trong lúc chạy =
+ * "người bấm gần nhất"). `lastKeySource` của job đích.
  */
 export function mergeFailed(target: TranslationJob, failed: TranslationJob, now: string): TranslationJob {
   const items = mergeJobItems(target.items, failed.items);
-  return { ...target, items, priority: jobPriority(items), lastError: failed.lastError ?? target.lastError, updatedAt: now };
+  return {
+    ...target,
+    items,
+    priority: jobPriority(items),
+    lastError: failed.lastError ?? target.lastError,
+    requester: isKeyErrorCode(failed.lastError) ? target.requester : (target.requester ?? failed.requester),
+    updatedAt: now,
+  };
 }

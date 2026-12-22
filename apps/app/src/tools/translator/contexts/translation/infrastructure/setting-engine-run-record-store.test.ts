@@ -43,3 +43,23 @@ describe("072 AC-14 provider", () => {
     expect(store.last()).toEqual({ at: "2026-12-01T03:00:00.000Z", outcome: "ok" });
   });
 });
+
+describe("116 mã lỗi key của job", () => {
+  it("key_rejected, rate_limited, key_unavailable ghi rồi đọc lại được", () => {
+    const { store } = mk();
+    for (const outcome of ["key_rejected", "rate_limited", "key_unavailable"] as const) {
+      store.record({ at: "2026-12-01T03:00:00.000Z", outcome, provider: "anthropic-api" });
+      expect(store.last()).toEqual({ at: "2026-12-01T03:00:00.000Z", outcome, provider: "anthropic-api" });
+    }
+  });
+});
+
+describe("116 keySource", () => {
+  it("ghi rồi đọc lại nguồn key; bản ghi không có hoặc giá trị lạ → vắng", () => {
+    const { settings, store } = mk();
+    store.record({ at: "2026-12-01T03:00:00.000Z", outcome: "key_rejected", provider: "anthropic-api", keySource: "user" });
+    expect(store.last()).toEqual({ at: "2026-12-01T03:00:00.000Z", outcome: "key_rejected", provider: "anthropic-api", keySource: "user" });
+    settings.set("translation.lastEngineRun", JSON.stringify({ at: "2026-12-01T03:00:00.000Z", outcome: "rate_limited", provider: "anthropic-api", keySource: "boom" }));
+    expect(store.last()).toEqual({ at: "2026-12-01T03:00:00.000Z", outcome: "rate_limited", provider: "anthropic-api" });
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cloudWorklogOf, jiraIssueSummaryOf, jiraWorklogOf } from "./jira-worklog.ts";
+import { WORKLOG_DESCRIPTION_MAX_LENGTH, cloudWorklogOf, jiraIssueSummaryOf, jiraWorklogOf, worklogDescriptionOf } from "./jira-worklog.ts";
 
 const RAW = {
   self: "https://jira.example.test/rest/api/2/issue/10001/worklog/10001",
@@ -15,7 +15,7 @@ const RAW = {
 };
 
 describe("jiraWorklogOf (090 D-3, D-4)", () => {
-  it("chỉ giữ trường của D-3", () => {
+  it("chỉ giữ trường của D-3 (+ comment dạng chữ, 113)", () => {
     expect(jiraWorklogOf(RAW, "ABC-1", "Sửa lỗi")).toEqual({
       id: "10001",
       issueKey: "ABC-1",
@@ -23,6 +23,7 @@ describe("jiraWorklogOf (090 D-3, D-4)", () => {
       author: { key: "JIRAUSER10101", name: "mai.jira" },
       startedAt: "2026-12-11T02:00:00.000Z",
       timeSpentSeconds: 7200,
+      comment: "secret comment",
     });
   });
 
@@ -81,6 +82,7 @@ describe("cloudWorklogOf (102 D-6): tác giả theo accountId", () => {
       author: { key: "712020:e2e-mai-0001", name: null },
       startedAt: "2026-12-11T02:00:00.000Z",
       timeSpentSeconds: 5400,
+      comment: null,
     });
     expect(cloudWorklogOf({ ...base, author: { accountId: "a1", key: "mai.k", name: "mai" } }, "SM-1", null)?.author).toEqual({ key: "a1", name: null });
   });
@@ -95,5 +97,64 @@ describe("cloudWorklogOf (102 D-6): tác giả theo accountId", () => {
   it("các trường khác kiểm như jiraWorklogOf", () => {
     expect(cloudWorklogOf({ ...base, id: "abc", author: { accountId: "a1" } }, "SM-1", null)).toBeNull();
     expect(cloudWorklogOf([base], "SM-1", null)).toBeNull();
+  });
+});
+
+// ---- 113: description worklog (D-1, AC-7) ----
+describe("worklogDescriptionOf (113 D-1)", () => {
+  it.each([
+    ["Sửa form", "Sửa form"],
+    ["  a\r\nb\rc  ", "a\nb\nc"],
+    ["a\tb", "a b"],
+    ["a\u0000b\u007f\u0085c", "abc"],
+    ["e\u0301", "\u00e9"],
+    ["  Review PR sao-mai/web#15\r\nvà họp với team <b>QA</b>  ", "Review PR sao-mai/web#15\nvà họp với team <b>QA</b>"],
+    ["dòng 1\n\ndòng 3", "dòng 1\n\ndòng 3"],
+    ["a  b", "a  b"],
+  ])("%j → %j", (raw, expected) => {
+    expect(worklogDescriptionOf(raw)).toBe(expected);
+  });
+
+  it("rỗng / chỉ khoảng trắng / không phải chuỗi → null", () => {
+    for (const raw of ["", "   ", "\n", "\t\r\n", "\u0000", 42, null, undefined, {}, [], true]) expect(worklogDescriptionOf(raw)).toBeNull();
+  });
+
+  it("trần 1000 điểm mã: đúng 1000 giữ nguyên (emoji, chữ Nhật); 1001 → 1000 đầu + …", () => {
+    expect(WORKLOG_DESCRIPTION_MAX_LENGTH).toBe(1000);
+    const exact = `テスト🙂${"a".repeat(996)}`;
+    expect([...exact]).toHaveLength(1000);
+    expect(worklogDescriptionOf(exact)).toBe(exact);
+    const over = `${exact}🙂`;
+    expect(worklogDescriptionOf(over)).toBe(`${exact}…`);
+    const long = `🙂${"x".repeat(1199)}`;
+    const cut = worklogDescriptionOf(long);
+    expect([...(cut ?? "")]).toHaveLength(1001);
+    expect(cut?.endsWith("x…")).toBe(true);
+  });
+});
+
+describe("jiraWorklogOf / cloudWorklogOf: comment (113 D-1, AC-7)", () => {
+  it("comment chuỗi → đã chuẩn hoá", () => {
+    expect(jiraWorklogOf({ ...RAW, comment: "  a\r\nb  " }, "ABC-1", null)?.comment).toBe("a\nb");
+  });
+  it("comment vắng / số / object / rỗng → comment null, worklog vẫn hợp lệ", () => {
+    for (const comment of [undefined, 42, { type: "x" }, [], "   ", null]) {
+      const w = jiraWorklogOf({ ...RAW, comment }, "ABC-1", "Sửa lỗi");
+      expect(w).not.toBeNull();
+      expect(w).toMatchObject({ id: "10001", timeSpentSeconds: 7200, author: { key: "JIRAUSER10101", name: "mai.jira" }, comment: null });
+    }
+  });
+  it("started sai dạng vẫn → null dù comment hợp lệ", () => {
+    expect(jiraWorklogOf({ ...RAW, started: "x", comment: "ok" }, "ABC-1", null)).toBeNull();
+  });
+  it("cloudWorklogOf: comment chuỗi (đã chuyển từ ADF) → đã chuẩn hoá; không phải chuỗi → null; tác giả accountId như 102", () => {
+    const base = { id: "20001", started: "2026-12-11T09:00:00.000+0700", timeSpentSeconds: 3600, author: { accountId: "a1" } };
+    expect(cloudWorklogOf({ ...base, comment: "Sửa form\r\nsao-mai/web#12 " }, "SM-1", null)).toMatchObject({
+      author: { key: "a1", name: null },
+      comment: "Sửa form\nsao-mai/web#12",
+    });
+    expect(cloudWorklogOf({ ...base, comment: { type: "x", content: [] } }, "SM-1", null)?.comment).toBeNull();
+    expect(cloudWorklogOf({ ...base, comment: 42 }, "SM-1", null)?.comment).toBeNull();
+    expect(cloudWorklogOf(base, "SM-1", null)?.comment).toBeNull();
   });
 });

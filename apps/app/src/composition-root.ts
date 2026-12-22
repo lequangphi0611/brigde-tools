@@ -27,7 +27,9 @@ import { PollCycle, type PollProjectConfig } from "./tools/translator/contexts/t
 import { SqliteTrackingRepository } from "./tools/translator/contexts/tracking/infrastructure/sqlite-tracking-repository.ts";
 import { FakeGitHub, RecordingNotifier } from "./tools/translator/test-harness/fakes.ts";
 import { ControllableClock } from "./shared/testing/controllable-clock.ts";
-import type { AppConfig } from "./shared/infrastructure/app-config.ts";
+import { CONFIG_FILE_NAME, type AppConfig } from "./shared/infrastructure/app-config.ts";
+import { DEFAULT_TRANSLATION_API_LIMITS, readTranslationApiLimits, type TranslationApiLimits } from "./shared/infrastructure/translation-api-limits.ts";
+import { readFileSync } from "node:fs";
 import { createAppAddresses, LOOPBACK_MODE, type AppAddresses, type NetworkMode } from "./shared/infrastructure/network-mode.ts";
 import { GhCliGateway } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-gateway.ts";
 import type { GhCliConfig } from "./tools/translator/contexts/tracking/infrastructure/gh-cli/gh-cli-runner.ts";
@@ -37,8 +39,12 @@ import { SettingEngineRunRecordStore } from "./tools/translator/contexts/transla
 import { PollRecorder } from "./tools/translator/contexts/tracking/application/poll-recorder.ts";
 import { SettingPollRecordStore } from "./tools/translator/contexts/tracking/infrastructure/setting-poll-record-store.ts";
 import { EnqueueOnContentChanged } from "./tools/translator/contexts/translation/application/enqueue-on-content-changed.ts";
+import { PurgeTranslationsOnProjectRemoved } from "./tools/translator/contexts/translation/application/purge-translations-on-project-removed.ts";
 import { TranslationWorker } from "./tools/translator/contexts/translation/application/translation-worker.ts";
 import type { TranslationEngineSelector } from "./tools/translator/contexts/translation/application/translation-engine-selector.port.ts";
+import type { JobKeyCheck } from "./tools/translator/contexts/translation/application/job-key-check.port.ts";
+import type { AccountNames } from "./tools/translator/shared/ports/account-names.port.ts";
+import type { JobKeySource, TranslationRequester } from "./tools/translator/contexts/translation/domain/translation-job.ts";
 import { API_CONFIGURED_MODEL_PREFIX, apiEngineVersion } from "./tools/translator/contexts/translation/domain/engine-version.ts";
 import { DEFAULT_RETRY_POLICY } from "./tools/translator/contexts/translation/domain/retry-decision.ts";
 import { cliConcurrency } from "./tools/translator/contexts/translation/infrastructure/cli-concurrency.ts";
@@ -70,6 +76,7 @@ import { IssueListQuery } from "./tools/translator/queries/issue-list.ts";
 import { ViewingProjectQuery } from "./tools/translator/queries/viewing-project.ts";
 import { UnreadQuery } from "./tools/translator/queries/unread.ts";
 import { IssuePageQuery } from "./tools/translator/queries/issue-page.ts";
+import { IssueSubIssuesQuery } from "./tools/translator/queries/issue-sub-issues.ts";
 import { QueueQuery } from "./tools/translator/queries/queue.ts";
 import { StatusQuery } from "./tools/translator/queries/status.ts";
 import type { TranslatorApiDeps, TranslatorQueries } from "./tools/translator/http/translator-api.ts";
@@ -106,6 +113,7 @@ import type { ActiveRuleSetReader } from "./tools/worklog-assistant/contexts/wor
 import type { RuleSetVersionReader } from "./tools/worklog-assistant/contexts/worklog/application/rule-set-version-reader.port.ts";
 import type { DraftRuleSet } from "./tools/worklog-assistant/contexts/worklog/domain/worklog-draft.ts";
 import type { DraftAiFailureReason, DraftAssistantAi } from "./tools/worklog-assistant/contexts/worklog/application/draft-assistant-ai.port.ts";
+import type { AiKeySource, SharedKeyFeatureId } from "./contexts/ai-secrets/domain/secret-state.ts";
 import { GetChat, StartNewChat } from "./tools/worklog-assistant/contexts/worklog/application/chat-thread.ts";
 import { GetDraftDay, SaveDraftDay } from "./tools/worklog-assistant/contexts/worklog/application/save-draft-day.ts";
 import { SendChatMessage } from "./tools/worklog-assistant/contexts/worklog/application/send-chat-message.ts";
@@ -143,13 +151,27 @@ import { SyncConfiguredProjects } from "./tools/translator/contexts/tracking/app
 import { SelectViewingProject } from "./tools/translator/contexts/tracking/application/select-viewing-project.ts";
 import { AddProject, type AddProjectResult } from "./tools/translator/contexts/tracking/application/add-project.ts";
 import { InspectProject, type InspectProjectResult } from "./tools/translator/contexts/tracking/application/inspect-project.ts";
-import { formatAddLine, formatInspectLine } from "./tools/translator/contexts/tracking/application/projects-line.ts";
+import { SettingMemberProjectOwners } from "./tools/translator/contexts/tracking/infrastructure/setting-member-project-owners.ts";
+import type { MemberProjectOwners } from "./tools/translator/contexts/tracking/application/member-project-owners.port.ts";
+import { SetMemberProjectOwners } from "./tools/translator/contexts/tracking/application/set-member-project-owners.ts";
+import { formatAddLine, formatCloseRuleInspectLine, formatCloseRuleLine, formatInspectLine, formatRemoveLine, formatRestrictedLine, formatSelfGrantLine, type RevokedCounts } from "./tools/translator/contexts/tracking/application/projects-line.ts";
+import { SelfGrantProject, type SelfGrantProjectResult } from "./tools/translator/contexts/tracking/application/self-grant-project.ts";
+import { SetProjectRestricted } from "./tools/translator/contexts/tracking/application/set-project-restricted.ts";
+import { ChangeCloseRule } from "./tools/translator/contexts/tracking/application/change-close-rule.ts";
+import { InspectCloseRule } from "./tools/translator/contexts/tracking/application/inspect-close-rule.ts";
+import { PreviewProjectRemoval, RemoveProject } from "./tools/translator/contexts/tracking/application/remove-project.ts";
+import { AdvanceProjectActivitySeen } from "./tools/translator/contexts/tracking/application/advance-project-activity-seen.ts";
+import type { ProjectAudience } from "./tools/translator/contexts/tracking/application/project-audience.port.ts";
+import type { ProjectActivitySeen } from "./tools/translator/contexts/tracking/application/project-activity-seen.port.ts";
+import { ProjectManageQuery } from "./tools/translator/queries/project-manage.ts";
+import { SqliteProjectActivitySeen } from "./tools/translator/contexts/tracking/infrastructure/sqlite-project-activity-seen.ts";
 import { formatProjectsSyncLine } from "./tools/translator/contexts/tracking/application/projects-sync-line.ts";
 import type { PollRecordStore } from "./tools/translator/contexts/tracking/application/poll-record-store.port.ts";
 import type { EngineRunRecordStore } from "./tools/translator/contexts/translation/application/engine-run-record-store.port.ts";
 import type { TrackingRepository } from "./tools/translator/contexts/tracking/application/tracking-repository.port.ts";
 import type { TranslationJobRepository } from "./tools/translator/contexts/translation/application/translation-job-repository.port.ts";
 import type { UnitOfWork } from "./shared/ports/unit-of-work.port.ts";
+import { DropToastsOnProjectRemoved } from "./tools/translator/contexts/notification/application/drop-toasts-on-project-removed.ts";
 import { RecordToastOnTranslationReady } from "./tools/translator/contexts/notification/application/record-toast-on-translation-ready.ts";
 import { ToastDispatcher } from "./tools/translator/contexts/notification/application/toast-dispatcher.ts";
 import { IssueToastContentReader } from "./tools/translator/contexts/notification/infrastructure/issue-toast-content-reader.ts";
@@ -165,8 +187,9 @@ import type { AiCredentialSource, ResolvedAiCredential } from "./contexts/ai-sec
 import type { AiProviderId } from "./contexts/ai-secrets/domain/ai-provider.ts";
 import type { AiGatewayModels } from "./contexts/ai-secrets/application/ai-gateway-models.port.ts";
 import { AiProviderSetting } from "./contexts/ai-secrets/application/ai-provider-setting.ts";
+import { GetSharedKeyScope, SetSharedKeyScope, SharedKeyScopeSetting } from "./contexts/ai-secrets/application/shared-key-scope.ts";
 import { GetAiProvider, SelectAiProvider } from "./contexts/ai-secrets/application/ai-provider.ts";
-import { DeleteAppAiKey, DeleteUserAiKey, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
+import { DeleteAppAiKey, DeleteUserAiKey, GetAiKeyInUse, GetAiSettings, GetUserAiKey, ReadAiSecretsState, ResolveAiCredential, ResolveUserAiCredential, SaveAiBaseUrl, SaveAppAiKey, SaveUserAiKey, type AiSecretsDeps } from "./contexts/ai-secrets/application/ai-secrets.ts";
 import { CheckAiConnection, CheckUserAiConnection, type AiConnectionCheck } from "./contexts/ai-secrets/application/check-ai-connection.ts";
 import type { UserAiCredentialSource } from "./contexts/ai-secrets/application/user-ai-credential-source.port.ts";
 import type { MasterKeyStore } from "./shared/ports/master-key-store.port.ts";
@@ -224,7 +247,10 @@ import type { InviteApiDeps } from "./server/identity/invite-api.ts";
 import type { InviteSignupApiDeps } from "./server/identity/invite-signup-api.ts";
 import { GetInvitePreview, SignUpWithInvite } from "./contexts/identity-access/application/sign-up-with-invite.ts";
 import { SqliteUserAccessRepository } from "./contexts/identity-access/infrastructure/sqlite-user-access-repository.ts";
-import { GRANTABLE_TOOLS } from "./server/tool-catalog.ts";
+import { GrantProjectToAdder } from "./contexts/identity-access/application/grant-project-to-adder.ts";
+import { RevokeRemovedProject } from "./contexts/identity-access/application/revoke-removed-project.ts";
+import { ReadProjectAudience } from "./contexts/identity-access/application/read-project-audience.ts";
+import { GRANTABLE_TOOLS, MEMBER_TRANSLATE_AI_FEATURE, SHARED_KEY_FEATURES, WORKLOG_AI_FEATURE } from "./server/tool-catalog.ts";
 import { ResolveSession } from "./contexts/identity-access/application/resolve-session.ts";
 import type { ServerGitHubLogin } from "./contexts/identity-access/application/server-github-login.port.ts";
 import type { SessionRepository } from "./contexts/identity-access/application/session-repository.port.ts";
@@ -265,10 +291,30 @@ interface QueriesWiring {
   pushMetrics: () => { connections: number; requestsPerSecond: number };
   /** Provider AI hiện tại cho `/status` (072): setting `ai.provider`, đọc mỗi request, không gọi mạng. */
   aiProvider: () => "claude-cli" | "anthropic-api";
+  /** (116, D-5) Tên tài khoản của người yêu cầu job cho Hàng đợi (`translatorAccountNamesOf`). */
+  accountNames: AccountNames;
+  /** (120a, D-6) Người xem của board cho màn project (`translatorProjectAudienceOf`). */
+  audience: ProjectAudience;
+  /** (120a, D-7) Mốc đã xem màn project theo người xem. */
+  seen: ProjectActivitySeen;
+}
+
+/** (116, D-5) Port `AccountNames` của translator nối tới kho tài khoản của Identity & Access: id không còn thì vắng. */
+export function translatorAccountNamesOf(accounts: Pick<UserAccountRepository, "findById">): AccountNames {
+  return {
+    usernamesOf: (ids) => {
+      const names = new Map<number, string>();
+      for (const id of new Set(ids)) {
+        const account = accounts.findById(id);
+        if (account) names.set(id, account.username);
+      }
+      return names;
+    },
+  };
 }
 
 function buildQueries(w: QueriesWiring): Queries {
-  return { issuePage: new IssuePageQuery(w), issueList: new IssueListQuery(w), viewingProject: new ViewingProjectQuery(w), backlog: new BacklogQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w) };
+  return { issuePage: new IssuePageQuery(w), issueSubIssues: new IssueSubIssuesQuery(w), issueList: new IssueListQuery(w), viewingProject: new ViewingProjectQuery(w), backlog: new BacklogQuery(w), unread: new UnreadQuery(w), queue: new QueueQuery(w), status: new StatusQuery(w), onboarding: new OnboardingQuery(w), projectManage: new ProjectManageQuery(w) };
 }
 
 export interface Deps extends TranslatorApiDeps {
@@ -290,7 +336,7 @@ export interface Deps extends TranslatorApiDeps {
   aiCredentials: AiCredentialSource;
   /**
    * (073, D-5) Port giải credential AI theo người dùng (bản rõ): composition root cài port riêng của tool khác (095/101) bằng
-   * `userIdOfViewer` + `resolveForUser` + provider `anthropic-api`. Không bao giờ ra HTTP; không chọn được chủ `app`.
+   * `userIdOfViewer` + `resolveForUser` + provider `anthropic-api`. Không bao giờ ra HTTP; không có tham số chọn chủ key, luật key chung (114, ADR-0052) quyết định.
    */
   userAiCredentials: UserAiCredentialSource;
   /** Kernel bí mật của process (087, ADR-0043): một khoá chủ + một cipher; Kho bí mật AI (và 089) nhận đúng instance này. */
@@ -432,6 +478,12 @@ export interface WiredIdentity {
   signupThrottle: SignupThrottle;
   /** Đặt quyền truy cập tool/project (030): harness dùng; 059 và 033 sẽ dùng ở nhánh thật. */
   setUserAccess: SetUserAccess;
+  /** (118) Cấp board cho người vừa thêm nó: handler `ProjectAdded` lắp bằng `wireProjectAddedGrant`. */
+  grantProjectToAdder: GrantProjectToAdder;
+  /** (120a) Thu hồi board đã gỡ: handler `ProjectRemoved` lắp bằng `wireProjectRemovedRevoke`. */
+  revokeRemovedProject: RevokeRemovedProject;
+  /** (120a, D-6) Người xem của board (quyền member, link mời active, tên đăng nhập): adapter `translatorProjectAudienceOf`. */
+  projectAudience: ReadProjectAudience;
 }
 
 /** Identity & Access (029): use case + repository SQLite, giới hạn đăng nhập sai trong bộ nhớ dùng `Clock`. */
@@ -503,7 +555,169 @@ function wireIdentity(w: IdentityWiring): WiredIdentity {
     changeRole: new ChangeRole({ accounts, access: userAccess, unitOfWork: w.unitOfWork, clock: w.clock }),
     log: w.log,
   };
-  return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess };
+  const grantProjectToAdder = new GrantProjectToAdder({ accounts, access: userAccess });
+  const revokeRemovedProject = new RevokeRemovedProject({ access: userAccess, invites: inviteDeps.invites });
+  const projectAudience = new ReadProjectAudience({ accounts, access: userAccess, invites: inviteDeps.invites, clock: w.clock });
+  return { api, invites, inviteSignup, members, accounts, sessions, tokens, hasher: w.hasher, throttle, signupThrottle, setUserAccess, grantProjectToAdder, revokeRemovedProject, projectAudience };
+}
+
+/**
+ * (118, ADR-0055 QĐ 4) Tracking → Identity qua composition root: project vừa thêm từ UI được cấp cho người thêm (member có translator),
+ * trong transaction của `AddProject` (handler chỉ ghi DB; ném → rollback cả việc thêm). Identity không import tool, Tracking không import
+ * Identity. Không log riêng (dòng `[projects] ADD … by=` đã có).
+ */
+export function wireProjectAddedGrant(bus: Pick<InProcessEventBus, "subscribe">, grant: Pick<GrantProjectToAdder, "handle">): void {
+  bus.subscribe("ProjectAdded", (event) => grant.handle({ userId: event.addedBy, tool: "translator", projectId: event.projectId }));
+}
+
+/**
+ * (119, ADR-0057 QĐ 3) Tracking → Identity qua composition root: member tự cấp board không hạn chế → board được cấp cho chính người đó,
+ * trong transaction của `SelfGrantProject` (dùng lại `GrantProjectToAdder`; handler chỉ ghi DB; ném → rollback cả lịch sử tự cấp).
+ * Không log riêng (dòng `[projects] SELF_GRANT … by=` đã có).
+ */
+export function wireProjectSelfGrantedGrant(bus: Pick<InProcessEventBus, "subscribe">, grant: Pick<GrantProjectToAdder, "handle">): void {
+  bus.subscribe("ProjectSelfGranted", (event) => grant.handle({ userId: event.userId, tool: "translator", projectId: event.projectId }));
+}
+
+/**
+ * (120a, ADR-0056 QĐ 2) Tracking → Identity qua composition root: board vừa gỡ bị thu hồi (xoá mọi hàng quyền board, bỏ board khỏi
+ * quyền mẫu link mời), trong transaction của `RemoveProject` (handler chỉ ghi DB; ném → rollback cả việc gỡ). `onRevoked` nhận số
+ * đếm cho dòng log `[projects] REMOVE` (đồng bộ, cùng lời gọi). Identity không import tool, Tracking không import Identity.
+ */
+export function wireProjectRemovedRevoke(
+  bus: Pick<InProcessEventBus, "subscribe">,
+  revoke: Pick<RevokeRemovedProject, "handle">,
+  onRevoked: (counts: RevokedCounts) => void = () => {},
+): void {
+  bus.subscribe("ProjectRemoved", (event) => onRevoked(revoke.handle({ tool: "translator", projectId: event.projectId })));
+}
+
+/** (120a, D-6) Port `ProjectAudience` của Tracking trên Identity (tool `translator`); thật và fake dùng chung. */
+export function translatorProjectAudienceOf(read: Pick<ReadProjectAudience, "audienceOf" | "usernamesOf">): ProjectAudience {
+  return { audienceOf: (projectIds) => read.audienceOf("translator", projectIds), usernamesOf: (userIds) => read.usernamesOf(userIds) };
+}
+
+/**
+ * (120a) Gỡ board, xem trước, mốc đã xem màn project: lắp chung hai nhánh (handler Identity + số đếm cho log ở đây, để không nhánh
+ * nào quên dòng lắp). Translation và Notification đã đăng ký handler `ProjectRemoved` của chúng (cùng bus). Nhánh fake truyền log rỗng.
+ * Không `wake()` poller sau khi gỡ.
+ */
+function wireProjectRemoval(w: {
+  tracking: TrackingRepository;
+  storage: Database;
+  unitOfWork: UnitOfWork;
+  bus: InProcessEventBus;
+  clock: Clock;
+  identity: Pick<WiredIdentity, "revokeRemovedProject" | "projectAudience">;
+  log: (line: string) => void;
+}): Pick<TranslatorApiDeps, "removeProject" | "previewProjectRemoval" | "advanceProjectsSeen"> & { audience: ProjectAudience; seen: ProjectActivitySeen } {
+  const audience = translatorProjectAudienceOf(w.identity.projectAudience);
+  const seen = new SqliteProjectActivitySeen(w.storage);
+  const NONE: RevokedCounts = { grants: 0, invites: 0 };
+  let revoked = NONE;
+  wireProjectRemovedRevoke(w.bus, w.identity.revokeRemovedProject, (counts) => {
+    revoked = counts;
+  });
+  const remove = new RemoveProject({ repository: w.tracking, audience, unitOfWork: w.unitOfWork, publisher: w.bus, clock: w.clock });
+  const preview = new PreviewProjectRemoval({ repository: w.tracking, audience });
+  const advance = new AdvanceProjectActivitySeen({ seen, clock: w.clock });
+  return {
+    audience,
+    seen,
+    removeProject: (seq, remover) => {
+      revoked = NONE;
+      const result = remove.run(seq, remover); // đã commit (ném → rollback, không log)
+      w.log(formatRemoveLine(result, remover.userId, result.kind === "removed" ? revoked : NONE));
+      return result;
+    },
+    previewProjectRemoval: (seq, viewer) => preview.run(seq, viewer),
+    advanceProjectsSeen: (viewer, upTo) => advance.run(viewer, upTo),
+  };
+}
+
+/**
+ * (120b) Kiểm và sửa quy tắc đóng: lắp chung hai nhánh (dòng log + đánh thức poll ở đây, để không nhánh nào quên dòng lắp). Người xem
+ * đọc qua cùng adapter `ProjectAudience` của gỡ board (120a). `wake` chạy sau commit, chỉ khi quy tắc thật sự đổi (nhánh thật:
+ * `scheduler.wake()`; fake không có scheduler, e2e gọi `harness.runPoll()`). Nhánh fake truyền log và wake rỗng.
+ */
+function wireCloseRule(w: {
+  tracking: TrackingRepository;
+  github: GitHubGateway;
+  unitOfWork: UnitOfWork;
+  audience: ProjectAudience;
+  log: (line: string) => void;
+  wake: () => void;
+}): Pick<TranslatorApiDeps, "inspectCloseRule" | "changeCloseRule"> {
+  const inspect = new InspectCloseRule({ repository: w.tracking, github: w.github, audience: w.audience });
+  const change = new ChangeCloseRule({ repository: w.tracking, audience: w.audience, unitOfWork: w.unitOfWork });
+  return {
+    inspectCloseRule: async (seq, viewer) => {
+      let result: Awaited<ReturnType<TranslatorApiDeps["inspectCloseRule"]>>;
+      try {
+        result = await inspect.run(seq, viewer);
+      } catch (e) {
+        w.log(`[projects] CLOSE_RULE INSPECT FAIL reason=internal by=${viewer.userId}`);
+        throw e;
+      }
+      w.log(formatCloseRuleInspectLine(result, viewer.userId));
+      return result;
+    },
+    changeCloseRule: (seq, input, editor) => {
+      let result: ReturnType<TranslatorApiDeps["changeCloseRule"]>;
+      try {
+        result = change.run(seq, input, editor); // đã commit
+      } catch (e) {
+        w.log(`[projects] CLOSE_RULE FAIL reason=internal by=${editor.userId}`);
+        throw e;
+      }
+      w.log(formatCloseRuleLine(result, editor.userId));
+      if (result.kind === "changed" && result.changed) w.wake();
+      return result;
+    },
+  };
+}
+
+/**
+ * (119) Tự cấp board và đặt cờ "board hạn chế": lắp chung hai nhánh (handler Identity + dòng log ở đây, để không nhánh nào quên dòng lắp).
+ * Không đánh thức poller (board đã được quét). Nhánh fake truyền log rỗng.
+ */
+function wireSelfGrant(w: {
+  tracking: TrackingRepository;
+  unitOfWork: UnitOfWork;
+  bus: InProcessEventBus;
+  clock: Clock;
+  ghHost: string;
+  owners: MemberProjectOwners;
+  identity: Pick<WiredIdentity, "grantProjectToAdder">;
+  log: (line: string) => void;
+}): Pick<TranslatorApiDeps, "selfGrantProject" | "setProjectRestricted"> {
+  wireProjectSelfGrantedGrant(w.bus, w.identity.grantProjectToAdder);
+  const selfGrant = new SelfGrantProject({ repository: w.tracking, unitOfWork: w.unitOfWork, ghHost: w.ghHost, owners: w.owners, publisher: w.bus, clock: w.clock });
+  const setRestricted = new SetProjectRestricted({ repository: w.tracking, unitOfWork: w.unitOfWork });
+  return {
+    selfGrantProject: (url, requester) => {
+      let result: SelfGrantProjectResult;
+      try {
+        result = selfGrant.run(url, requester); // đã commit
+      } catch (e) {
+        w.log(`[projects] SELF_GRANT FAIL reason=internal by=${requester.userId}`);
+        throw e;
+      }
+      w.log(formatSelfGrantLine(result, requester.userId));
+      return result;
+    },
+    setProjectRestricted: (seq, restricted, by) => {
+      const result = setRestricted.run(seq, restricted); // đã commit (ném → rollback, không log)
+      w.log(formatRestrictedLine(result, by));
+      return result;
+    },
+  };
+}
+
+/** (118) Deps của danh sách owner cho phép member tự thêm board: đọc (mọi người có translator) và đặt (admin, có log). */
+function memberProjectOwnersDeps(owners: MemberProjectOwners, log: (line: string) => void): TranslatorApiDeps["memberProjectOwners"] {
+  const set = new SetMemberProjectOwners({ owners, log });
+  return { list: () => owners.list(), set: (input) => set.run(input) };
 }
 
 /**
@@ -728,55 +942,67 @@ export const INSTRUCTION_REVIEW_TIMEOUT_MS = 90_000;
  */
 export const INSTRUCTION_REVIEW_PROVIDER_OPTIONS: AnthropicApiProviderOptions = { defaultTimeoutMs: INSTRUCTION_REVIEW_TIMEOUT_MS, maxOutputTokens: 8192 };
 
-type PersonalAiRequest = { readonly systemPrompt: string; readonly content: string; readonly outputSchema: object };
-type PersonalAiCall = { readonly ok: true; readonly output: unknown; readonly model: string | null } | { readonly ok: false; readonly reason: DraftAiFailureReason };
+type UserAiRequest = { readonly systemPrompt: string; readonly content: string; readonly outputSchema: object };
+type UserAiCall =
+  | { readonly ok: true; readonly output: unknown; readonly model: string | null; readonly keySource: AiKeySource }
+  | { readonly ok: false; readonly reason: DraftAiFailureReason; readonly keySource?: AiKeySource };
 
 /**
- * Một lần gọi AI có cấu trúc bằng key AI cá nhân (công thức 073, dùng chung 095 và 098): `resolveForUser` → lý do key, hoặc một lần
- * `provider.call` với credential cá nhân, hạn `timeoutMs`, signal của request. `AiCallFailure` → lý do (`process_failed`,
- * `credential_unsupported` → `failed`); lỗi khác → `failed`. Không cache, không retry, không log: token chỉ đi vào provider.
+ * Một lần gọi AI có cấu trúc cho tính năng AI của người dùng (công thức 073, dùng chung 095 và 098; 114, ADR-0052: luật key chung;
+ * 115: `feature` = mã tính năng trong danh mục key chung): `resolveForUser` → lý do key (kể cả `shared_key_off`; không `keySource`), hoặc một lần `provider.call` với credential của key đã chọn (key riêng, hoặc key
+ * chung của app), hạn `timeoutMs`, signal của request. `AiCallFailure` → lý do (`process_failed`, `credential_unsupported` → `failed`);
+ * lỗi khác → `failed`. (114 D-4) Lần gọi bằng key app thất bại `key_rejected` | `access_denied` | `rate_limited` → `failed` (báo admin,
+ * không dẫn người dùng tới trang Key AI). Kết quả mang `keySource` khi đã tới provider. Không cache, không retry, không đổi key giữa
+ * lượt, không log: token chỉ đi vào provider.
  */
-async function callWithPersonalKey(
+async function callWithUserAiKey(
   w: { credentials: UserAiCredentialSource; provider: AiProvider },
+  feature: SharedKeyFeatureId,
   userId: number,
-  request: PersonalAiRequest,
+  request: UserAiRequest,
   timeoutMs: number,
   signal: AbortSignal | undefined,
-): Promise<PersonalAiCall> {
-  const r = w.credentials.resolveForUser(userId);
+): Promise<UserAiCall> {
+  const r = w.credentials.resolveForUser(userId, feature);
   if (!r.ok) return { ok: false, reason: r.reason };
+  const { keySource } = r;
   const { token, baseUrl, model, authHeader } = r.credential;
   try {
     const result = await w.provider.call(
       { systemPrompt: request.systemPrompt, content: request.content, outputSchema: request.outputSchema, timeoutMs, credential: { token, baseUrl, model, authHeader } },
       signal ? { signal } : {},
     );
-    return { ok: true, output: result.output, model: result.model };
+    return { ok: true, output: result.output, model: result.model, keySource };
   } catch (error) {
-    return { ok: false, reason: draftAiReasonOf(error) };
+    const reason = draftAiReasonOf(error);
+    return { ok: false, reason: keySource === "app" && SHARED_KEY_CALL_FAILURES.has(reason) ? "failed" : reason, keySource };
   }
 }
 
+/** (114 D-4) Lỗi gọi bằng key chung không do người dùng sửa được ở trang Key AI: đổi thành `failed` ("báo admin"). */
+const SHARED_KEY_CALL_FAILURES: ReadonlySet<DraftAiFailureReason> = new Set<DraftAiFailureReason>(["key_rejected", "access_denied", "rate_limited"]);
+
 /**
- * Adapter `DraftAssistantAi` (095 D-7, công thức 073): `resolveForUser` → lý do key, hoặc một lần `provider.call` với credential cá nhân,
- * hạn 60 giây, signal của request (`callWithPersonalKey`).
+ * Adapter `DraftAssistantAi` (095 D-7, công thức 073; 114 luật key chung): `resolveForUser` → lý do key, hoặc một lần `provider.call` với
+ * credential của key đã chọn, hạn 60 giây, signal của request (`callWithUserAiKey`). `status` = `ready` khi có key riêng hoặc key chung dùng được.
+ * (115) Mọi lần giải key của Worklog Assistant dùng tính năng `WORKLOG_AI_FEATURE` của danh mục key chung.
  */
 export function draftAssistantAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): DraftAssistantAi {
   return {
     status: (userId) => {
-      const r = w.credentials.resolveForUser(userId);
+      const r = w.credentials.resolveForUser(userId, WORKLOG_AI_FEATURE);
       return r.ok ? "ready" : r.reason;
     },
-    draft: (userId, request, options) => callWithPersonalKey(w, userId, request, DRAFT_AI_TIMEOUT_MS, options.signal),
+    draft: (userId, request, options) => callWithUserAiKey(w, WORKLOG_AI_FEATURE, userId, request, DRAFT_AI_TIMEOUT_MS, options.signal),
   };
 }
 
 /**
- * Adapter `InstructionReviewAi` (098 D-4): cùng công thức với `draftAssistantAiOf` (`callWithPersonalKey`), hạn
+ * Adapter `InstructionReviewAi` (098 D-4): cùng công thức với `draftAssistantAiOf` (`callWithUserAiKey`), hạn
  * `INSTRUCTION_REVIEW_TIMEOUT_MS`. Không kiểm key trước (không có `status`).
  */
 export function instructionReviewAiOf(w: { credentials: UserAiCredentialSource; provider: AiProvider }): InstructionReviewAi {
-  return { review: (userId, request, options) => callWithPersonalKey(w, userId, request, INSTRUCTION_REVIEW_TIMEOUT_MS, options.signal) };
+  return { review: (userId, request, options) => callWithUserAiKey(w, WORKLOG_AI_FEATURE, userId, request, INSTRUCTION_REVIEW_TIMEOUT_MS, options.signal) };
 }
 
 function draftAiReasonOf(error: unknown): DraftAiFailureReason {
@@ -820,6 +1046,9 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
 } {
   const deps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(w.storage), cipher: w.cipher, clock: w.clock, log: w.log };
   const credentials = new ResolveAiCredential(deps);
+  // (115) Phạm vi key chung: danh mục do nền tảng khai (`SHARED_KEY_FEATURES`), lưu ở `SettingStore`; một đối tượng cho mọi use case.
+  const sharedScope = new SharedKeyScopeSetting(w.settings, SHARED_KEY_FEATURES);
+  const userCredentials = new ResolveUserAiCredential(deps, sharedScope);
   const provider = new AiProviderSetting(w.settings);
   const checkConnection = new CheckAiConnection({ ...deps, credentials, gateway: w.gateway });
   return {
@@ -831,6 +1060,8 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
       checkConnection,
       getProvider: new GetAiProvider(deps, provider),
       selectProvider: new SelectAiProvider(deps, provider),
+      getSharedKeyScope: new GetSharedKeyScope(sharedScope),
+      setSharedKeyScope: new SetSharedKeyScope(deps, sharedScope),
     },
     // (073) Key AI cá nhân: cùng kho, cùng `CheckAiConnection` (chủ key `user:<id>` dựng từ userId của phiên).
     account: {
@@ -838,9 +1069,11 @@ function wireAiSecrets(w: { storage: Database; settings: SettingStore; clock: Cl
       saveKey: new SaveUserAiKey(deps),
       deleteKey: new DeleteUserAiKey(deps),
       checkKey: new CheckUserAiConnection(checkConnection),
+      // (114) Key đang dùng theo key (luật key chung, như `resolveForUser` với tính năng trong phạm vi); (115) + tính năng bị tắt.
+      getKeyInUse: new GetAiKeyInUse(deps, sharedScope),
     },
     credentials,
-    userCredentials: new ResolveUserAiCredential(credentials),
+    userCredentials,
     readState: new ReadAiSecretsState(deps),
     provider,
     // (072) Kiểm môi trường dùng chung `CheckAiConnection` với nút "Kiểm thử" 068 (một dòng `CHECK` mỗi lần, `by=system`).
@@ -1019,6 +1252,8 @@ function wireToasts(w: ToastWiring): ToastDispatcher {
     log: w.log,
     classifyStorageError: classifyStorageFailure,
   });
+  // 120a (ADR-0056 QĐ 2): gỡ board → xoá toast của issue bị xoá (cùng transaction với RemoveProject).
+  w.bus.subscribe("ProjectRemoved", new DropToastsOnProjectRemoved(repository).handle);
   const record = new RecordToastOnTranslationReady(repository, w.clock);
   w.bus.subscribe("TranslationReady", (event) => {
     record.handle(event);
@@ -1085,8 +1320,8 @@ function wireQueueControl(w: QueueControlWiring): Deps["queue"] {
       }
       return result;
     },
-    retryFailedJob: (jobId) => {
-      const result = retry.run(jobId);
+    retryFailedJob: (jobId, requester) => {
+      const result = retry.run(jobId, requester);
       if (result === "ok") w.worker.nudge();
       return result;
     },
@@ -1129,6 +1364,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     wireTranslatorSignals(bus, pushHub);
     const jobs = new SqliteTranslationJobRepository(storage);
     bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
+    // 120a (ADR-0056 QĐ 2): gỡ board → huỷ job + xoá bản dịch của issue bị xoá (cùng transaction với RemoveProject).
+    bus.subscribe("ProjectRemoved", new PurgeTranslationsOnProjectRemoved(jobs).handle);
     const settings = new SqliteSettingStore(storage);
     const pollRecords = new SettingPollRecordStore(settings);
     const engineRuns = new SettingEngineRunRecordStore(settings);
@@ -1162,7 +1399,7 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     const scriptedTranslator = new ScriptedTranslator(new FakeTranslator());
     const engineCalls = new EngineCallLog();
     const translationEngines = buildFakeTranslationEngines({
-      storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials, inner: scriptedTranslator, calls: engineCalls,
+      storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials, userCredentials: aiSecrets.userCredentials, inner: scriptedTranslator, calls: engineCalls,
     });
     // Worker không tự chạy và không recover tự động: e2e gọi `POST /__test__/translate` (drain) cho tất định.
     const pauseStore = new SettingQueuePauseStore(settings);
@@ -1181,11 +1418,14 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       classifyStorageError: classifyStorageFailure,
       signals: pushHub,
     });
-    const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
+    const translateNowUseCase = new TranslateNow({
+      reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock, keyCheck: jobKeyCheckOf({ provider: aiSecrets.provider, userCredentials: aiSecrets.userCredentials }),
+    });
     const openIssueUseCase = new LoadIssueOnDemand({ github, repository: trackingRepository, unitOfWork, publisher: bus, clock, host: FAKE_GH_HOST });
     const readState = wireReadState({ tracking: trackingRepository, unitOfWork, bus, clock, storage });
-    const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST });
-    const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost: FAKE_GH_HOST });
+    const memberProjectOwners = new SettingMemberProjectOwners(settings);
+    const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost: FAKE_GH_HOST, owners: memberProjectOwners });
+    const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, publisher: bus, clock });
     const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
     const queue = wireQueueControl({
       reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, bus, clock, pause: pauseStore, worker: translationWorker, log: () => {},
@@ -1210,6 +1450,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       throttle: wiredIdentity.throttle, signupThrottle: wiredIdentity.signupThrottle, unitOfWork, events: bus, log: wiredIdentity.api.log, cookieName: wiredIdentity.api.cookieName, address: addressOverride,
     });
     identityHarnessDeps.ensureDefault();
+    wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
+    const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log: () => {} });
+    const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost: FAKE_GH_HOST, owners: memberProjectOwners, identity: wiredIdentity, log: () => {} });
+    const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log: () => {}, wake: () => {} });
     const push = buildPush(pushHub, wiredIdentity.api);
     // 092 (D-3, D-11): tự đếm ngày thiếu theo công tắc harness (mặc định tắt, để số lần đọc Jira của 090/091 không đổi).
     // 095 (D-10): AI soạn nháp là `FakeAiProvider` theo kịch bản harness, qua cùng adapter key cá nhân với nhánh thật.
@@ -1247,17 +1491,26 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       queries: buildQueries({
         tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock, configuredProjects,
         pause: pauseStore, retryMaxAttempts: DEFAULT_RETRY_POLICY.maxAttempts, pollIntervalMin: FAKE_POLL_INTERVAL_MIN, ghHost: FAKE_GH_HOST, claudeCliConfigPath: FAKE_CLAUDE_CLI_CONFIG_PATH, logFile: null, configFile: FAKE_CONFIG_FILE, buildInfo: () => harnessBuildInfo.get(), pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
+        accountNames: translatorAccountNamesOf(wiredIdentity.accounts), audience: projectRemoval.audience, seen: projectRemoval.seen,
       }),
       readState,
       queue,
       environmentChecks,
-      inspectProject: (url) => inspectUseCase.run(url),
-      addProject: (input) => addProjectUseCase.run(input),
+      inspectProject: (url, scope) => inspectUseCase.run(url, scope),
+      addProject: (input, adder) => addProjectUseCase.run(input, adder),
+      memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, () => {}),
+      selfGrantProject: selfGrant.selfGrantProject,
+      setProjectRestricted: selfGrant.setProjectRestricted,
+      removeProject: projectRemoval.removeProject,
+      previewProjectRemoval: projectRemoval.previewProjectRemoval,
+      advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
+      inspectCloseRule: closeRule.inspectCloseRule,
+      changeCloseRule: closeRule.changeCloseRule,
       selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
       checkEnvironment: () => environmentChecks.run(),
-      translateNow: (issueId) => translateNowUseCase.run(issueId),
-      openIssueByUrl: (url) => openIssueUseCase.open(url),
-      loadIssue: (issueId) => openIssueUseCase.load(issueId),
+      translateNow: (issueId, options) => translateNowUseCase.run(issueId, options),
+      openIssueByUrl: (url, scope) => openIssueUseCase.open(url, scope),
+      loadIssue: (issueId, scope) => openIssueUseCase.load(issueId, scope),
       harness: { storage, github, notifier, clock, pollCycle: recordedPollCycle, claudeCliProbe, projects, environmentChecks, translationWorker, scriptedTranslator, engineCalls, toastDispatcher, buildInfo: harnessBuildInfo, identity: identityHarnessDeps, push: pushHarness(pushHub), aiSecrets: aiSecretsHarness(aiMasterKeys, aiGateway), network: harnessNetwork, worklogAssistant: { jira: fakeJira, reminder: reminderSwitch, shortDays: worklog.shortDays, ai: worklogAi, logBatchGate: worklog.logBatchGate, editExamples: { ...worklog.editExampleSeeding, clock, userIdOf: (username: string) => wiredIdentity.accounts.findByUsernameKey(usernameKeyOf(username))?.id ?? null } } },
     };
   }
@@ -1274,6 +1527,8 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   wireTranslatorSignals(bus, pushHub);
   const jobs = new SqliteTranslationJobRepository(storage);
   bus.subscribe("ContentChanged", new EnqueueOnContentChanged(jobs).handle);
+  // 120a (ADR-0056 QĐ 2): gỡ board → huỷ job + xoá bản dịch của issue bị xoá (cùng transaction với RemoveProject).
+  bus.subscribe("ProjectRemoved", new PurgeTranslationsOnProjectRemoved(jobs).handle);
   const settings = new SqliteSettingStore(storage);
   const pollRecords = new SettingPollRecordStore(settings);
   const engineRuns = new SettingEngineRunRecordStore(settings);
@@ -1293,8 +1548,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
   // (072) Kiểm môi trường gồm provider AI: đang dùng API thì mỗi lần kiểm (cả lúc khởi động) gọi `GET /v1/models` một lần.
   const environmentChecks = new EnvironmentChecks({ github, claude: new ClaudeCliConfigProbe(config.claudeCliConfig), ai: aiSecrets.probe, clock });
   // 071 (D-2): engine của job dịch chọn theo provider AI của app mỗi lần chạy job.
+  const limitsFile = real.configFile ?? (real.dataDir ? path.join(real.dataDir, CONFIG_FILE_NAME) : undefined);
   const translationEngines = buildRealTranslationEngines({
-    configPath: config.claudeCliConfig, storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials,
+    configPath: config.claudeCliConfig, storage, clock, provider: aiSecrets.provider, credentials: aiSecrets.credentials, userCredentials: aiSecrets.userCredentials,
+    ...(limitsFile ? { limitsFile } : {}),
     ...(real.createApiProvider ? { createApiProvider: real.createApiProvider } : {}),
   });
   const pauseStore = new SettingQueuePauseStore(settings);
@@ -1314,7 +1571,9 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     signals: pushHub,
     ...(real.translationSchedule ? { schedule: real.translationSchedule } : {}),
   });
-  const translateNowUseCase = new TranslateNow({ reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock });
+  const translateNowUseCase = new TranslateNow({
+    reader: new TrackingIssueContentReader(trackingRepository), jobs, unitOfWork, clock, keyCheck: jobKeyCheckOf({ provider: aiSecrets.provider, userCredentials: aiSecrets.userCredentials }),
+  });
   const openIssueUseCase = new LoadIssueOnDemand({
     github,
     repository: trackingRepository,
@@ -1358,8 +1617,14 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
     log,
     ...(real.schedule ? { schedule: real.schedule } : {}),
   });
-  const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost });
-  const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost });
+  const memberProjectOwners = new SettingMemberProjectOwners(settings);
+  const inspectUseCase = new InspectProject({ repository: trackingRepository, github, ghHost, owners: memberProjectOwners });
+  const addProjectUseCase = new AddProject({ repository: trackingRepository, unitOfWork, ghHost, owners: memberProjectOwners, publisher: bus, clock });
+  wireProjectAddedGrant(bus, wiredIdentity.grantProjectToAdder);
+  const projectRemoval = wireProjectRemoval({ tracking: trackingRepository, storage, unitOfWork, bus, clock, identity: wiredIdentity, log });
+  const selfGrant = wireSelfGrant({ tracking: trackingRepository, unitOfWork, bus, clock, ghHost, owners: memberProjectOwners, identity: wiredIdentity, log });
+  // 120b (D-4): quy tắc đóng mới áp ở vòng quét kế tiếp; đánh thức poller ngay khi quy tắc thật sự đổi (như thêm board).
+  const closeRule = wireCloseRule({ tracking: trackingRepository, github, unitOfWork, audience: projectRemoval.audience, log, wake: () => scheduler.wake() });
   const selectViewingProjectUseCase = new SelectViewingProject({ repository: trackingRepository, unitOfWork, clock });
   const push = buildPush(pushHub, wiredIdentity.api);
   return {
@@ -1400,15 +1665,16 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       tracking: trackingRepository, jobs, unitOfWork, environmentChecks, pollRecords, engineRuns, clock,
       configuredProjects,
       pause: pauseStore, retryMaxAttempts: config.translationQueue.maxAttempts, pollIntervalMin: config.pollIntervalMin, ghHost, claudeCliConfigPath: config.claudeCliConfig, logFile: real.logFile ?? null, configFile: real.configFile ?? null, buildInfo: () => buildInfo, pushMetrics: () => pushMetricsOf(push), aiProvider: () => aiSecrets.provider.read(),
+      accountNames: translatorAccountNamesOf(wiredIdentity.accounts), audience: projectRemoval.audience, seen: projectRemoval.seen,
     }),
     readState,
     queue,
     environmentChecks,
-    inspectProject: async (url) => {
+    inspectProject: async (url, scope) => {
       const startedAt = clock.now().getTime();
       let result: InspectProjectResult;
       try {
-        result = await inspectUseCase.run(url);
+        result = await inspectUseCase.run(url, scope);
       } catch (e) {
         log("[projects] INSPECT FAIL reason=internal");
         throw e;
@@ -1416,29 +1682,37 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       log(formatInspectLine(result, clock.now().getTime() - startedAt));
       return result;
     },
-    addProject: (input) => {
+    addProject: (input, adder) => {
       let result: AddProjectResult;
       try {
-        result = addProjectUseCase.run(input); // đã commit
+        result = addProjectUseCase.run(input, adder); // đã commit
       } catch (e) {
         log("[projects] ADD FAIL reason=internal");
         throw e;
       }
-      log(formatAddLine(result));
+      log(formatAddLine(result, adder.userId));
       if (result.kind === "added") scheduler.wake();
       return result;
     },
+    memberProjectOwners: memberProjectOwnersDeps(memberProjectOwners, log),
+    selfGrantProject: selfGrant.selfGrantProject,
+    setProjectRestricted: selfGrant.setProjectRestricted,
+    removeProject: projectRemoval.removeProject,
+    previewProjectRemoval: projectRemoval.previewProjectRemoval,
+    advanceProjectsSeen: projectRemoval.advanceProjectsSeen,
+    inspectCloseRule: closeRule.inspectCloseRule,
+    changeCloseRule: closeRule.changeCloseRule,
     selectViewingProject: (viewer, seq, scope) => selectViewingProjectUseCase.select(viewer, seq, scope),
     checkEnvironment: signalAfter(createLoggedEnvironmentCheck({ run: () => environmentChecks.run(), log }), pushHub, SIGNAL_ENVIRONMENT_CHECKED),
-    translateNow: (issueId) => {
-      const result = translateNowUseCase.run(issueId); // đã commit
+    translateNow: (issueId, options) => {
+      const result = translateNowUseCase.run(issueId, options); // đã commit
       if (result.kind === "queued" && result.count > 0) translationWorker.nudge();
       return result;
     },
-    openIssueByUrl: async (url) => {
+    openIssueByUrl: async (url, scope) => {
       let result: OpenIssueResult;
       try {
-        result = await openIssueUseCase.open(url); // đã commit
+        result = await openIssueUseCase.open(url, scope); // đã commit
       } catch (e) {
         log("[open-issue] FAIL reason=internal");
         throw e;
@@ -1447,10 +1721,10 @@ export function buildDeps(mode: string | undefined, real?: RealWiring): Deps {
       if (result.kind === "opened" && result.events > 0) translationWorker.nudge();
       return result;
     },
-    loadIssue: async (issueId) => {
+    loadIssue: async (issueId, scope) => {
       let result: LoadIssueResult;
       try {
-        result = await openIssueUseCase.load(issueId); // đã commit
+        result = await openIssueUseCase.load(issueId, scope); // đã commit
       } catch (e) {
         log("[load-issue] FAIL reason=internal");
         throw e;
@@ -1499,6 +1773,47 @@ export function buildRealTranslator(options: RealTranslatorOptions): Translator 
 /** Câu cố định của `not_configured` khi đang chọn `anthropic-api` mà credential của app không giải được (071, D-4); `detail` = lý do. */
 export const API_CREDENTIAL_UNAVAILABLE_MESSAGE = "API (LiteLLM) chưa dùng được: credential của app chưa đặt hoặc cần nhập lại";
 
+/**
+ * (116, D-4) Câu cố định của `not_configured` khi job có luật key `requester` mà luật key chung của người yêu cầu (tính năng
+ * `member-translate`) không cho key nào lúc chạy; `detail` = lý do của `resolveForUser`. Engine không được gọi.
+ */
+export const REQUESTER_KEY_UNAVAILABLE_MESSAGE = "API (LiteLLM) chưa dùng được cho người yêu cầu: không có key riêng hay key chung dùng được";
+
+/** Credential của một lần chạy job theo luật key của job (116, D-4); `keySource` null = luật `requester` không cho key. */
+type JobCredential =
+  | { readonly ok: true; readonly credential: ResolvedAiCredential; readonly keySource: JobKeySource }
+  | { readonly ok: false; readonly translator: Translator; readonly keySource: JobKeySource | null };
+
+/**
+ * (116, D-4) Giải đúng MỘT credential cho lần chạy job khi radio là `anthropic-api`: người yêu cầu null hoặc luật `app` → key của app
+ * (071; không giải được → `not_configured`, nguồn `app`); luật `requester` → `resolveForUser(userId, "member-translate")` (key riêng
+ * hoặc key chung; không có → `not_configured`, nguồn null). Không bao giờ rơi từ key riêng sang key app.
+ */
+function resolveJobCredential(requester: TranslationRequester | null, credentials: AiCredentialSource, userCredentials: UserAiCredentialSource): JobCredential {
+  if (requester?.keyRule === "requester") {
+    const resolved = userCredentials.resolveForUser(requester.userId, MEMBER_TRANSLATE_AI_FEATURE);
+    if (!resolved.ok) return { ok: false, translator: notConfiguredTranslator(REQUESTER_KEY_UNAVAILABLE_MESSAGE, resolved.reason), keySource: null };
+    return { ok: true, credential: resolved.credential, keySource: resolved.keySource };
+  }
+  const resolved = credentials.resolve(APP_OWNER);
+  if (!resolved.ok) return { ok: false, translator: notConfiguredTranslator(API_CREDENTIAL_UNAVAILABLE_MESSAGE, resolved.reason), keySource: "app" };
+  return { ok: true, credential: resolved.credential, keySource: "app" };
+}
+
+/**
+ * (116, D-2) `JobKeyCheck` lúc bấm Dịch ngay (luật `requester`): radio khác `anthropic-api` → ok (CLI không kiểm key); radio API →
+ * luật key chung của người yêu cầu (`member-translate`). Đọc mỗi lần, không cache, không log.
+ */
+export function jobKeyCheckOf(w: { provider: { read(): AiProviderId }; userCredentials: UserAiCredentialSource }): JobKeyCheck {
+  return {
+    check: (requester) => {
+      if (w.provider.read() !== "anthropic-api") return { ok: true };
+      const resolved = w.userCredentials.resolveForUser(requester.userId, MEMBER_TRANSLATE_AI_FEATURE);
+      return resolved.ok ? { ok: true } : { ok: false, reason: resolved.reason };
+    },
+  };
+}
+
 export interface RealTranslationEnginesOptions {
   /** File cấu hình Claude CLI: phía CLI như hôm nay; phía API lấy `maxInputChars`, `timeoutSeconds` (070 D-5, 071 D-2). */
   configPath: string;
@@ -1508,8 +1823,14 @@ export interface RealTranslationEnginesOptions {
   provider: { read(): AiProviderId };
   /** Credential của app, giải mỗi lần `select()` khi provider là `anthropic-api` (không cache). */
   credentials: AiCredentialSource;
+  /** (116) Luật key chung theo người dùng: job có luật key `requester` giải credential qua đây (`member-translate`). */
+  userCredentials: UserAiCredentialSource;
   /** Chỉ test; mặc định `new AnthropicApiProvider(options)`. */
   createApiProvider?: (options: AnthropicApiProviderOptions) => AiProvider;
+  /** (121) `<dataDir>/config.json`: khối `translator` đọc lại mỗi lần dịch qua API. Vắng → mặc định, không đọc file. */
+  limitsFile?: string;
+  /** (121) Chỉ test; mặc định đọc file UTF-8. */
+  readFile?: (filePath: string) => string;
 }
 
 /**
@@ -1520,25 +1841,33 @@ export interface RealTranslationEnginesOptions {
  *   provider, không rơi sang CLI (D-4).
  * - `anthropic-api`, credential ok → mỗi lần dịch đọc cấu hình CLI (lỗi → `not_configured` như CLI) rồi
  *   `CachingTranslator(AiTranslator(AnthropicApiProvider), apiEngineVersion(model của key))`; credential gán thẳng (069 D-8).
+ * (116, D-4) Credential theo người yêu cầu của job (`resolveJobCredential`): luật `app`/null → key của app; luật `requester` → luật key
+ * chung của người đó; `keySource` = `cli` | `app` | `user` (null khi luật `requester` không cho key).
  */
 export function buildRealTranslationEngines(options: RealTranslationEnginesOptions): TranslationEngineSelector {
-  const { configPath, storage, clock, provider, credentials } = options;
+  const { configPath, storage, clock, provider, credentials, userCredentials } = options;
   const cli = buildRealTranslator({ configPath, storage, clock });
   const cache = new SqliteTranslationCache(storage, clock);
   const createApiProvider = options.createApiProvider ?? ((o: AnthropicApiProviderOptions) => new AnthropicApiProvider(o));
+  const readFile = options.readFile ?? ((p: string) => readFileSync(p, "utf8"));
+  const { limitsFile } = options;
   return {
-    select: () => {
-      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli };
-      const resolved = credentials.resolve(APP_OWNER);
-      if (!resolved.ok) return { provider: "anthropic-api", translator: credentialUnavailableTranslator(resolved.reason) };
+    select: (requester) => {
+      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli, keySource: "cli" };
+      const resolved = resolveJobCredential(requester, credentials, userCredentials);
+      if (!resolved.ok) return { provider: "anthropic-api", translator: resolved.translator, keySource: resolved.keySource };
       const credential = resolved.credential;
       return {
         provider: "anthropic-api",
+        keySource: resolved.keySource,
         translator: {
           translate: async (request, translateOptions) => {
+            // (121) Khối `translator` sai lúc chạy → chờ `not_configured`, không gọi gateway; thông báo chỉ nêu tên khoá.
+            const limits = limitsFile === undefined ? ({ ok: true, limits: DEFAULT_TRANSLATION_API_LIMITS } as const) : readTranslationApiLimits(limitsFile, readFile);
+            if (!limits.ok) throw new TranslationFailure("not_configured", `Tệp config.json sai ở khối translator: ${limits.field}`, "config_invalid", undefined, limits.field);
             const loaded = await loadCliConfig(configPath);
             if (!loaded.ok) throw new TranslationFailure("not_configured", loaded.problem, loaded.code, undefined, loaded.field);
-            return apiJobTranslator({ config: loaded.config, credential, cache, createApiProvider }).translate(request, translateOptions);
+            return apiJobTranslator({ config: loaded.config, limits: limits.limits, credential, cache, createApiProvider }).translate(request, translateOptions);
           },
         },
       };
@@ -1553,6 +1882,8 @@ export interface FakeTranslationEnginesOptions {
   provider: { read(): AiProviderId };
   /** `ResolveAiCredential` thật (khoá chủ giả), giải mỗi lần `select()` khi provider là `anthropic-api`. */
   credentials: AiCredentialSource;
+  /** (116) `ResolveUserAiCredential` thật: job có luật key `requester` giải credential qua đây (`member-translate`). */
+  userCredentials: UserAiCredentialSource;
   /** Engine giả dùng chung cho cả hai provider (thường `ScriptedTranslator(FakeTranslator)`): lỗi nạp/hold/outputs của harness áp cho cả hai. */
   inner: Translator;
   /** Sổ lần gọi engine (`GET /__test__/translator/engine-calls`). */
@@ -1568,9 +1899,11 @@ const FAKE_PROMPT_VERSION = "fake/1";
  * - `anthropic-api`, credential không giải được → luôn `not_configured` (`detail` = lý do), không cache, không gọi engine, không ghi.
  * - `anthropic-api`, credential ok → `CachingTranslator(RecordingEngine("anthropic-api", model của key))`, `EngineVersion`
  *   `{ "fake/1", "anthropic-api:" + model }` (D-6). Một bảng cache cho cả hai: tách nhau nhờ khoá.
+ * (116, D-4) Credential theo người yêu cầu của job như nhánh thật (`resolveJobCredential`): `RecordingEngine` mang model của key đã
+ * chọn (key riêng `m1`, key app `app-m`…), nên `GET /__test__/translator/engine-calls` phân biệt được key đã dùng.
  */
 export function buildFakeTranslationEngines(options: FakeTranslationEnginesOptions): TranslationEngineSelector {
-  const { storage, clock, provider, credentials, inner, calls } = options;
+  const { storage, clock, provider, credentials, userCredentials, inner, calls } = options;
   const cache = new SqliteTranslationCache(storage, clock);
   const cli = new CachingTranslator({
     inner: new RecordingEngine("claude-cli", null, inner, calls),
@@ -1578,13 +1911,14 @@ export function buildFakeTranslationEngines(options: FakeTranslationEnginesOptio
     engineVersion: () => ({ promptVersion: FAKE_PROMPT_VERSION, configuredModel: "" }),
   });
   return {
-    select: () => {
-      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli };
-      const resolved = credentials.resolve(APP_OWNER);
-      if (!resolved.ok) return { provider: "anthropic-api", translator: credentialUnavailableTranslator(resolved.reason) };
+    select: (requester) => {
+      if (provider.read() !== "anthropic-api") return { provider: "claude-cli", translator: cli, keySource: "cli" };
+      const resolved = resolveJobCredential(requester, credentials, userCredentials);
+      if (!resolved.ok) return { provider: "anthropic-api", translator: resolved.translator, keySource: resolved.keySource };
       const model = resolved.credential.model;
       return {
         provider: "anthropic-api",
+        keySource: resolved.keySource,
         translator: new CachingTranslator({
           inner: new RecordingEngine("anthropic-api", model, inner, calls),
           cache,
@@ -1595,11 +1929,14 @@ export function buildFakeTranslationEngines(options: FakeTranslationEnginesOptio
   };
 }
 
-/** Translator của `anthropic-api` khi credential của app không giải được (071, D-4): luôn `not_configured`, `detail` = lý do. */
-function credentialUnavailableTranslator(reason: string): Translator {
+/**
+ * Translator của `anthropic-api` khi credential của lần chạy không giải được (071, D-4; 116: cả luật `requester`): luôn `not_configured`
+ * với câu cố định, `detail` = lý do.
+ */
+function notConfiguredTranslator(message: string, reason: string): Translator {
   return {
     translate: async () => {
-      throw new TranslationFailure("not_configured", API_CREDENTIAL_UNAVAILABLE_MESSAGE, reason);
+      throw new TranslationFailure("not_configured", message, reason);
     },
   };
 }
@@ -1607,11 +1944,13 @@ function credentialUnavailableTranslator(reason: string): Translator {
 /** Phía API của job dịch với cấu hình CLI đã đọc: cùng `AiTranslator` và tuỳ chọn provider với `translate-parity` (070). */
 function apiJobTranslator(w: {
   config: CliConfig;
+  limits: TranslationApiLimits;
   credential: ResolvedAiCredential;
   cache: TranslationCache;
   createApiProvider: (options: AnthropicApiProviderOptions) => AiProvider;
 }): Translator {
-  const provider = w.createApiProvider(apiProviderOptions({ config: w.config }));
+  // (121) Trần output và hạn lấy từ khối `translator`; `timeoutSeconds` của cấu hình CLI không còn áp cho job API (vẫn lấy `maxInputChars`).
+  const provider = w.createApiProvider({ defaultTimeoutMs: w.limits.timeoutSeconds * 1000, maxOutputTokens: w.limits.maxOutputTokens });
   return new CachingTranslator({
     inner: new AiTranslator({ provider, maxInputChars: w.config.maxInputChars, credential: w.credential }),
     cache: w.cache,

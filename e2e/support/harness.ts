@@ -21,6 +21,8 @@ export interface SeedIssue {
   status?: string;
   /** `false`: issue tồn tại trên GitHub nhưng không nằm trên board (vào `extraIssues` của fake). Mặc định trên board. */
   onBoard?: false;
+  /** 054a: node id con theo thứ tự GitHub (Sub-issues gốc); id không có trên board nào / ngoài board nào = con không đọc được. Nạp lại board thì thay. */
+  subIssues?: string[];
 }
 
 /** Project khai báo cho `setProjects` (013a); mặc định ownerType "org", statusField "Status", closedStatuses []. */
@@ -128,6 +130,11 @@ export interface JiraWorklogSeed {
   author: { key?: string; name?: string; accountId?: string };
   started: string;
   timeSpentSeconds: number;
+  /**
+   * (113 D-6) Comment thô như Jira trả: Server/DC chuỗi (≤ 4000 ký tự), Jira Cloud tài liệu ADF (object); giá trị JSON khác (vd. số)
+   * cũng nhận để mô phỏng Jira trả sai dạng; ≤ 64 KiB khi `JSON.stringify`. Vắng = Jira không trả comment. Fake đọc như adapter thật.
+   */
+  comment?: unknown;
 }
 /** Một ticket giả và mọi worklog (mọi tác giả) trên đó (090 D-10). `key` 1–255; `summary` ≤ 255 (vắng = Jira không trả summary). */
 export interface JiraIssueSeed {
@@ -268,9 +275,15 @@ export class Harness {
   async runTranslation(): Promise<{ ok: number; retried: number; failed: number; skipped: number; remaining: number }> {
     return (await this.api.post("/__test__/translate")).json();
   }
-  /** Làm `count` lần dịch kế tiếp lỗi với `reason` (timeout, process_failed, bad_output, input_too_large, not_configured). */
-  async failTranslations(count: number, reason: string) {
-    await this.api.post("/__test__/translator/failures", { data: { count, reason } });
+  /**
+   * Làm `count` lần dịch kế tiếp lỗi với `reason` (timeout, process_failed, bad_output, input_too_large, output_too_large, not_configured).
+   * (116, D-9) `detail`: lý do AI giữ ở `TranslationFailure.detail` như khi LiteLLM trả lỗi key (`key_rejected` 401, `access_denied` 403,
+   * `rate_limited` 429; cả `unreachable`, `credential_unsupported`), thường đi với `reason = "process_failed"`. Có `detail` mà route
+   * từ chối (harness chưa có / giá trị lạ) → throw.
+   */
+  async failTranslations(count: number, reason: string, detail?: string) {
+    const res = await this.api.post("/__test__/translator/failures", { data: detail === undefined ? { count, reason } : { count, reason, detail } });
+    if (detail !== undefined) pushOk(res, "POST /__test__/translator/failures (detail)");
   }
   /** Các lần dịch kế tiếp treo tới `releaseTranslations()`. */
   async holdTranslations() {

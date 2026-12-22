@@ -204,3 +204,25 @@ describe("098 AC-11 view hộp thoại", () => {
     }
   });
 });
+
+describe("114 Notice key_not_set của Cải thiện instruction", () => {
+  it("thân nói chưa có key riêng và chưa có key chung; giữ tiêu đề", () => {
+    expect(reviewCopy.notice.key_not_set).toEqual({
+      title: "Chưa có key AI của bạn",
+      body: "Bạn chưa lưu key AI riêng và app chưa có key chung dùng được. Lưu key ở trang Key AI rồi thử lại, hoặc báo admin.",
+    });
+  });
+});
+
+describe("115 Notice shared_key_off của Cải thiện instruction (UI-2)", () => {
+  it("409 ai_unavailable shared_key_off → Notice có link Key AI, copy nguyên văn", () => {
+    expect(instructionReviewOutcomeOf({ status: 409, json: { error: "ai_unavailable", reason: "shared_key_off" } })).toEqual({ kind: "ai_unavailable", reason: "shared_key_off" });
+    expect(reviewViewOf(done({ kind: "ai_unavailable", reason: "shared_key_off" }))).toMatchObject({
+      state: "ai-unavailable",
+      reason: "shared_key_off",
+      keyLink: true,
+      title: "Key chung không dùng cho Worklog Assistant",
+      body: "Admin đã tắt key chung của app cho Worklog Assistant, và bạn chưa lưu key AI riêng. Lưu key ở trang Key AI rồi thử lại, hoặc báo admin.",
+    });
+  });
+});

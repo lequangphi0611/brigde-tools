@@ -24,4 +24,9 @@ export interface InviteRepository {
   list(): Invite[];
   /** Ghi `stoppedAt`/`stoppedBy`. Người gọi đã kiểm `stopDecision`. */
   markStopped(id: InviteId, at: string, by: UserId): void;
+  /**
+   * (120a, ADR-0056 QĐ 2; bổ sung ADR-0032) Bỏ `projectId` khỏi quyền mẫu tool `tool` của MỌI link (mọi trạng thái). Quyền mẫu còn
+   * `projects: []` giữ nguyên; không đổi trạng thái, token, hạn. Trả số link đã đổi. Gọi trong transaction của bên phát event.
+   */
+  removeProjectFromTemplates(tool: string, projectId: string): number;
 }

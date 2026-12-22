@@ -6,6 +6,8 @@ export interface PollStats {
   readonly closed: number;
   readonly skipped: ProjectScan["skipped"];
   readonly pages: number;
+  /** 054a: số lần gọi thêm để phân trang danh sách con (`ProjectScan.subIssuePages`). */
+  readonly subIssuePages: number;
   readonly details: number;
   readonly missing: number;
   readonly newIssues: number;
@@ -22,10 +24,14 @@ export type PollFailureCause =
   | { readonly type: "storage"; readonly sqliteCode?: number }
   | { readonly type: "internal" };
 
-/** Báo cáo chu kỳ (JSON được; trả qua `POST /__test__/poll`). */
+/**
+ * Báo cáo chu kỳ (JSON được; trả qua `POST /__test__/poll`). 120a (ADR-0056 QĐ 4): `SKIP` = project bị gỡ/bỏ trong lúc chu kỳ chờ
+ * GitHub, pha ghi không ghi gì; không phải lỗi, không có `ProjectPollRecord`.
+ */
 export type PollReport =
   | { readonly status: "BASELINE" | "OK" | "PARTIAL"; readonly stats: PollStats; readonly warn?: PollWarning; readonly ms: number }
-  | { readonly status: "FAIL"; readonly cause: PollFailureCause; readonly ms?: number };
+  | { readonly status: "FAIL"; readonly cause: PollFailureCause; readonly ms?: number }
+  | { readonly status: "SKIP"; readonly reason: "removed"; readonly ms: number };
 
 /** Kết quả chu kỳ của một project trong một vòng (013a). `finishedAt` = lúc chu kỳ của project đó xong (ISO, từ `Clock`). */
 export interface ProjectPollReport {

@@ -44,3 +44,17 @@ describe("FakeAiProvider credential (AC-13)", () => {
     expect((await p.call({ systemPrompt: "s", content: "c", outputSchema: {} })).output).toEqual({ i: 1 });
   });
 });
+
+describe("FakeAiProvider usage (121)", () => {
+  it("trả usage khi bước kịch bản có, vắng thì không", async () => {
+    const p = new FakeAiProvider({ script: [{ output: {}, usage: { outputTokens: 9 } }, { output: {} }] });
+    const req = { systemPrompt: "s", content: "c", outputSchema: {} };
+    expect((await p.call(req)).usage).toEqual({ outputTokens: 9 });
+    expect((await p.call(req)).usage).toBeUndefined();
+  });
+
+  it("AiCallFailure.outputLimitReached mặc định false", () => {
+    expect(new AiCallFailure("bad_output").outputLimitReached).toBe(false);
+    expect(new AiCallFailure("bad_output", undefined, "d", true).outputLimitReached).toBe(true);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inaccessibleLine, moreReposLine, ownerTypeLabel, projectRef, projectTitle, repoLines, reposLabel } from "./wizard-labels.ts";
+import { inaccessibleLine, moreReposLine, ownerTypeLabel, projectRef, projectTitle, repoLines, reposLabel, memberOwnersLine } from "./wizard-labels.ts";
 
 describe("wizard-labels", () => {
   it("projectTitle: title nguyên văn, rỗng/null → owner/number", () => {
@@ -29,5 +29,14 @@ describe("wizard-labels", () => {
   });
   it("dòng không có quyền xem", () => {
     expect(inaccessibleLine(3)).toBe("3 item không có quyền xem. App bỏ qua các item này khi quét.");
+  });
+});
+
+describe("118 memberOwnersLine", () => {
+  it("bốn trạng thái của wizard-member-owners", () => {
+    expect(memberOwnersLine(["fake"], "ok")).toEqual({ state: "ok", text: "Admin cho phép member thêm board của: fake. Board bạn thêm chỉ bạn và admin xem được." });
+    expect(memberOwnersLine([], "ok").state).toBe("empty");
+    expect(memberOwnersLine(null, "loading")).toEqual({ state: "loading", text: "Đang tải danh sách owner được phép…" });
+    expect(memberOwnersLine(null, "error").state).toBe("error");
   });
 });

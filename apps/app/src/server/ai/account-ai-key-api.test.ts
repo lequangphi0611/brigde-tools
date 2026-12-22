@@ -3,6 +3,7 @@ import { buildDeps, type Deps } from "../../composition-root.ts";
 import {
   DeleteAppAiKey,
   DeleteUserAiKey,
+  GetAiKeyInUse,
   GetAiSettings,
   GetUserAiKey,
   ResolveAiCredential,
@@ -13,6 +14,8 @@ import {
 } from "../../contexts/ai-secrets/application/ai-secrets.ts";
 import { GetAiProvider, SelectAiProvider } from "../../contexts/ai-secrets/application/ai-provider.ts";
 import { AiProviderSetting } from "../../contexts/ai-secrets/application/ai-provider-setting.ts";
+import { GetSharedKeyScope, SetSharedKeyScope, SharedKeyScopeSetting } from "../../contexts/ai-secrets/application/shared-key-scope.ts";
+import { SHARED_KEY_FEATURES } from "../tool-catalog.ts";
 import { CheckAiConnection, CheckUserAiConnection } from "../../contexts/ai-secrets/application/check-ai-connection.ts";
 import { baseUrlFingerprint } from "../../contexts/ai-secrets/infrastructure/base-url-fingerprint.ts";
 import { FakeAiGateway } from "../../contexts/ai-secrets/infrastructure/fake-ai-gateway.ts";
@@ -47,6 +50,7 @@ function wire(keys: MasterKeyStore): void {
   gateway = new FakeAiGateway();
   const sealDeps: AiSecretsDeps = { repository: new SqliteAiSecretRepository(deps.storage), cipher: new AesGcmSecretCipher(keys), clock: deps.clock, log: (l) => lines.push(l) };
   const provider = new AiProviderSetting(deps.settings);
+  const scope = new SharedKeyScopeSetting(deps.settings, SHARED_KEY_FEATURES);
   const checkConnection = new CheckAiConnection({ ...sealDeps, credentials: new ResolveAiCredential(sealDeps), gateway });
   app = createApp({
     ...deps,
@@ -58,12 +62,15 @@ function wire(keys: MasterKeyStore): void {
       getProvider: new GetAiProvider(sealDeps, provider),
       selectProvider: new SelectAiProvider(sealDeps, provider),
       checkConnection,
+      getSharedKeyScope: new GetSharedKeyScope(scope),
+      setSharedKeyScope: new SetSharedKeyScope(sealDeps, scope),
     },
     accountAiKey: {
       getKey: new GetUserAiKey(sealDeps),
       saveKey: new SaveUserAiKey(sealDeps),
       deleteKey: new DeleteUserAiKey(sealDeps),
       checkKey: new CheckUserAiConnection(checkConnection),
+      getKeyInUse: new GetAiKeyInUse(sealDeps, scope),
     },
   });
 }
@@ -195,6 +202,90 @@ describe("073 AC-13 quyền và hợp đồng HTTP", () => {
     for (const s of SECRETS) expect(text).not.toContain(s);
     expect(deps.storage.raw.prepare("SELECT COUNT(*) AS n FROM ai_key").get()).toEqual({ n: 0 });
     expect(lines).toEqual(["[ai-secrets] FAIL reason=secret_store_unavailable code=EACCES"]);
+  });
+});
+
+describe("114 AC-8 GET /api/account/ai-key/in-use", () => {
+  const IN_USE = "/api/account/ai-key/in-use";
+  const read = async (cookie: string | null) => {
+    const res = await call("GET", IN_USE, cookie);
+    const text = await res.text();
+    for (const s of [...SECRETS, "app-m", "m1"]) expect(text).not.toContain(s);
+    return { status: res.status, body: JSON.parse(text) as unknown, cacheControl: res.headers.get("cache-control") };
+  };
+
+  it("không phiên → 401", async () => {
+    expect((await call("GET", IN_USE, null)).status).toBe(401);
+  });
+
+  it("member chưa được cấp tool nào: 200 nguồn key / lý do, Cache-Control: no-store, không bí mật, không log", async () => {
+    const mem = await member();
+    expect(await read(mem.cookie)).toEqual({ status: 200, body: { source: "none", reason: "key_not_set" }, cacheControl: expect.stringContaining("no-store") });
+    expect((await call("PUT", "", mem.cookie, { token: TOKEN1, model: "m1" })).status).toBe(200);
+    expect((await read(mem.cookie)).body).toEqual({ source: "none", reason: "base_url_not_set" });
+    expect((await call("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: URL_ })).status).toBe(200);
+    expect((await read(mem.cookie)).body).toEqual({ source: "user" });
+    expect((await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" })).status).toBe(200);
+    expect((await call("DELETE", "", mem.cookie, {})).status).toBe(200);
+    expect((await read(mem.cookie)).body).toEqual({ source: "app" });
+    lines.length = 0;
+    await read(mem.cookie);
+    expect(lines).toEqual([]);
+    expect(gateway.stats().calls).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  it("mỗi người chỉ thấy key đang dùng của chính mình; GET /api/account/ai-key giữ đúng dạng 073", async () => {
+    const [a, b] = [await member(), await member()];
+    await call("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: URL_ });
+    await call("PUT", "", a.cookie, { token: TOKEN1, model: "m1" });
+    expect((await read(a.cookie)).body).toEqual({ source: "user" });
+    expect((await read(b.cookie)).body).toEqual({ source: "none", reason: "key_not_set" });
+    await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" });
+    expect((await read(b.cookie)).body).toEqual({ source: "app" });
+    const view = await call("GET", "", b.cookie);
+    expect(await view.json()).toEqual({ key: { state: "not_set" }, appBaseUrl: "set" });
+  });
+});
+
+describe("115 AC-6 GET /api/account/ai-key/in-use: excludedFeatures", () => {
+  const IN_USE = "/api/account/ai-key/in-use";
+  const read = async (cookie: string) => (await (await call("GET", IN_USE, cookie)).json()) as unknown;
+  const setWorklog = async (shared: boolean) => expect((await call("PUT", "/api/admin/ai-settings/shared-key-scope", adminCookie(), { feature: "worklog", shared })).status).toBe(200);
+
+  it("chỉ khi source = app và có tính năng tắt; bật lại thì không còn trường; key riêng → { source: user }", async () => {
+    const mem = await member();
+    await call("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: URL_ });
+    await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" });
+    expect(await read(mem.cookie)).toEqual({ source: "app" });
+    await setWorklog(false);
+    expect(await read(mem.cookie)).toEqual({ source: "app", excludedFeatures: ["worklog"] });
+    expect((await call("PUT", "", mem.cookie, { token: TOKEN1, model: "m1" })).status).toBe(200);
+    expect(await read(mem.cookie)).toEqual({ source: "user" });
+    expect((await call("DELETE", "", mem.cookie, {})).status).toBe(200);
+    await call("DELETE", "/api/admin/ai-settings/app-key", adminCookie(), {});
+    expect(await read(mem.cookie)).toEqual({ source: "none", reason: "key_not_set" });
+    await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" });
+    await setWorklog(true);
+    expect(await read(mem.cookie)).toEqual({ source: "app" });
+  });
+});
+
+describe("115 lắp ráp ở composition root: phạm vi key chung qua HTTP áp cho Deps.userAiCredentials", () => {
+  it("admin tắt worklog → resolveForUser(mem, worklog) = shared_key_off; key riêng không bị ảnh hưởng; bật lại → key app", async () => {
+    app = createApp(deps);
+    const mem = await member();
+    await call("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: URL_ });
+    await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" });
+    expect((await call("PUT", "/api/admin/ai-settings/shared-key-scope", adminCookie(), { feature: "worklog", shared: false })).status).toBe(200);
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toEqual({ ok: false, reason: "shared_key_off" });
+    expect(await (await call("GET", "/api/account/ai-key/in-use", mem.cookie)).json()).toEqual({ source: "app", excludedFeatures: ["worklog"] });
+    expect((await call("PUT", "", mem.cookie, { token: TOKEN1, model: "m1" })).status).toBe(200);
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toMatchObject({ ok: true, keySource: "user" });
+    expect((await call("DELETE", "", mem.cookie, {})).status).toBe(200);
+    expect((await call("PUT", "/api/admin/ai-settings/shared-key-scope", adminCookie(), { feature: "worklog", shared: true })).status).toBe(200);
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toMatchObject({ ok: true, credential: { token: APPTOKEN }, keySource: "app" });
+    expect(() => deps.userAiCredentials.resolveForUser(mem.id, "translate-all")).toThrow();
   });
 });
 
@@ -339,16 +430,17 @@ describe("073 AC-16 không lộ qua log (HTTP)", () => {
 });
 
 describe("073 lắp ráp ở composition root (nhánh fake, không dựng lại)", () => {
-  it("route dùng kho của Deps; Deps.userAiCredentials giải đúng key của người dùng, không bao giờ key của app", async () => {
+  it("route dùng kho của Deps; Deps.userAiCredentials giải đúng key của người dùng (114: chưa có key riêng → key chung của app)", async () => {
     app = createApp(deps);
     const mem = await member();
     expect((await call("PUT", "/api/admin/ai-settings/base-url", adminCookie(), { baseUrl: URL_ })).status).toBe(200);
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toEqual({ ok: false, reason: "key_not_set" });
     expect((await call("PUT", "/api/admin/ai-settings/app-key", adminCookie(), { token: APPTOKEN, model: "app-m" })).status).toBe(200);
-    expect(deps.userAiCredentials.resolveForUser(mem.id)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toMatchObject({ ok: true, credential: { token: APPTOKEN, model: "app-m" }, keySource: "app" });
     expect((await call("PUT", "", mem.cookie, { token: TOKEN1, model: "m1", authHeader: "x-api-key" })).status).toBe(200);
-    expect(deps.userAiCredentials.resolveForUser(mem.id)).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" } });
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toEqual({ ok: true, credential: { token: TOKEN1, baseUrl: URL_, model: "m1", authHeader: "x-api-key" }, keySource: "user" });
     expect("resolve" in deps.userAiCredentials).toBe(false); // port không có lối chọn chủ key
     expect((await call("DELETE", "", mem.cookie, {})).status).toBe(200);
-    expect(deps.userAiCredentials.resolveForUser(mem.id)).toEqual({ ok: false, reason: "key_not_set" });
+    expect(deps.userAiCredentials.resolveForUser(mem.id, "worklog")).toMatchObject({ ok: true, keySource: "app" });
   });
 });

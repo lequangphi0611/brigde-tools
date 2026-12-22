@@ -146,7 +146,7 @@ github-check OK host=GH_HOST items=286 issues=278 skipped=pr:5,draft:3,noaccess:
 | `editedComment` | Số issue có comment `updatedAt` > `Issue.updatedAt` (gồm cả comment mới, vì `updatedAt` ≥ `createdAt`) |
 | `detailMs` | Thời gian lấy chi tiết |
 
-Lỗi: `github-check FAIL <mã>`. Exit 2 = đầu vào sai (`usage`, `gh_host_unset`, `probe_needs_user_project`); exit 1 = `github:<reason>` (`gh_not_found`, `not_authenticated`, `scope_missing`, `project_not_found`, `projects_v2_unsupported`, `network`, `timeout`, `process_failed`, `bad_output`) hoặc `internal`.
+Lỗi: `github-check FAIL <mã>`. Exit 2 = đầu vào sai (`usage`, `gh_host_unset`, `probe_needs_user_project`, `project_url:<lý do>` của 053); exit 1 = `github:<reason>` (`gh_not_found`, `not_authenticated`, `scope_missing`, `project_not_found`, `projects_v2_unsupported`, `network`, `timeout`, `process_failed`, `bad_output`) hoặc `internal`.
 
 Ghi kết quả vào `docs/spikes/projects-v2-polling.md` (Lần 5).
 
@@ -189,6 +189,29 @@ github-check PROBE RESULT assign=bumped unassign=bumped
 ```
 
 `assigneeChanged` = issue có tập assignee khác giữa hai lần quét; trong số đó `bumped` có `Issue.updatedAt` mới hơn, `notBumped` không đổi; `bumpedOther` = mốc mới hơn mà assignee không đổi (không tính vào kết luận). `RESULT` mỗi bước: `bumped` · `not_bumped` · `mixed` · `no_change` (không thấy đổi assignee: chưa làm, làm trên board khác, hoặc lần quét chưa thấy). Hết stdin trước một lần Enter: `github-check PROBE FAIL no_input`, exit 2. Nếu Enter không đi qua `pnpm -s`: chạy thẳng `pnpm exec tsx apps/app/src/tools/translator/cli/github-check/main.ts <cùng tham số>`.
+
+### Sub-issue (053): `--sub-issues` và `--sub-issue-probe`
+
+Spike cho 054a (spec `docs/features/053-sub-issue-spike/spec.md`; lệnh cần chạy, output mẫu, dòng cần gõ lại, bảng diễn giải và chỗ ghi kết quả: `docs/spikes/sub-issues.md`). Nhận **URL board** (copy từ trình duyệt, đặt trong ngoặc kép) thay cho `--owner/--number`; không đi cùng `--owner`, `--number`, `--owner-type`, `--days`, `--max-details`, `--relevance`, `--assign-probe`. Query quét của poller không đổi; lệnh dùng query riêng `SubIssueScan`. Title, body, repo, số issue chỉ ở trong bộ nhớ.
+
+```
+pnpm -s github-check --sub-issues "<URL board>" [--repeat <1-5, mặc định 3>]
+pnpm -s github-check --sub-issue-probe "<URL project cá nhân>"
+```
+
+`--sub-issues` (board công ty, không tương tác) in năm dòng:
+
+| Dòng | Nội dung |
+|---|---|
+| `SUBISSUES SCHEMA` | Introspection `Issue` (gồm field deprecated): `subIssues`, `parent`, `subIssuesSummary`, `trackedIssues`, `trackedInIssues` = `yes` / `deprecated` / `no`; `addSubIssue` (mutation) |
+| `SUBISSUES NATIVE` | Sub-issues gốc trên board: `parents`, `children` (tổng `totalCount`), `listed`, `childOnBoard`/`childOffBoard`/`childNoAccess`, `childOtherRepo`, `withParent`, `parentOffBoard`, `nested`, `maxChildren`, `truncated` (> 50 con), `summaryMismatch`, `errPages`. GHES không có `subIssues` → `NATIVE ERR:field_missing` |
+| `SUBISSUES TRACKED` | Như trên cho tracked issues (`refs`, `refOnBoard`, `refOffBoard`, `refNoAccess`, `refOtherRepo`, `trackedIn`, `maxRefs`). Không có → `ERR:field_missing` |
+| `SUBISSUES TASKLIST` | Tham chiếu trên dòng task trong body (`#số`, `owner/repo#số`, URL issue cùng `GH_HOST`): `parents`, `refs`, `refOnBoard`/`refOffBoard`, `refOtherRepo`, `viaHash`/`viaRepoHash`/`viaUrl`, `checked`, `maxRefs`, `tasklistBlocks`, `alsoNative` (trùng sub-issue gốc; `-` nếu NATIVE không OK), `bodyMs`, `pages` |
+| `SUBISSUES COST` | `rel=native` (hoặc `tracked`), `runs`, trung vị `scanMs` (query quét của poller) và `scanMsRel` (kèm quan hệ), `ratio`, `pages`/`pagesRel`. Không có nguồn GraphQL nào → `COST SKIP no_graph_source` |
+
+`ERR:field_missing` và `SKIP` là dữ liệu (exit 0). Một lần quét lỗi → `github-check SUBISSUES <dòng> FAIL github:<reason>`, dòng sau vẫn chạy, exit 1. Introspection lỗi → chỉ `github-check FAIL github:<reason>`. URL sai → `github-check FAIL project_url:<invalid_url|wrong_host|not_project_url>`, exit 2.
+
+`--sub-issue-probe` (project cá nhân, có bước tay; URL `/orgs/…` → `FAIL probe_needs_user_project`, không gọi `gh`): introspection (thiếu `subIssues`/`parent` → `github-check SUBPROBE SKIP native=ERR:field_missing`, exit 0), rồi quét kèm `parent` + `subIssues`, chờ Enter hai lần (thêm một issue làm sub-issue của issue khác; gỡ quan hệ đó), quét lại sau mỗi lần Enter. Dòng `SUBPROBE step=add|remove …`: `parentChanged` (tập con đổi), `bumped`/`notBumped` (mốc của cha), `childChanged` (`parent` đổi), `childBumped`/`childNotBumped`, `bumpedOther`. `SUBPROBE RESULT add= remove= childAdd= childRemove=` mỗi vế `bumped` · `not_bumped` · `mixed` · `no_change`. Hết stdin: `github-check SUBPROBE FAIL no_input`, exit 2.
 
 ## Kiểm poller (005b/005c)
 
@@ -299,7 +322,7 @@ Kết quả: (chưa chạy)
 
 Kiểm `pnpm start` dịch nền issue/comment mà poller phát hiện, bằng `claude -p` thật, trên máy Windows thật. Điều kiện: đã qua mục "Kiểm poller", `config/claude-cli.local.json` đã chạy được (mục "Dịch thử một issue"). Dùng project cá nhân GHES, `pollIntervalMin: 1`. Ghi lại `concurrency` và `timeoutSeconds` đang dùng.
 
-Khối tuỳ chọn trong `config.json` (thiếu = mặc định; đọc một lần khi khởi động, đổi thì chạy lại app):
+Khối tuỳ chọn trong `config.json` (thiếu = mặc định; đọc một lần khi khởi động, đổi thì chạy lại app; riêng khối `translator` của 121 xem dưới):
 
 ```json
 { "translationQueue": { "maxAttempts": 3, "retryBaseDelaySec": 60, "retryMaxDelaySec": 1800 } }
@@ -310,6 +333,15 @@ Khối tuỳ chọn trong `config.json` (thiếu = mặc định; đọc một l
 | `maxAttempts` | số nguyên | 1–10 | 3 |
 | `retryBaseDelaySec` | số nguyên | 10–3600 | 60 |
 | `retryMaxDelaySec` | số nguyên | 60–86400, ≥ `retryBaseDelaySec` | 1800 |
+
+Khối `translator` (121, chỉ job dịch qua API; đọc lại mỗi lần chạy job, kiểm cả lúc khởi động: sai → `config_invalid field=translator[.maxOutputTokens|.timeoutSeconds]`):
+
+| Trường | Kiểu | Khoảng | Mặc định |
+|---|---|---|---|
+| `translator.maxOutputTokens` | số nguyên | 1024–64000 | 32768 |
+| `translator.timeoutSeconds` | số nguyên | 10–1800 | 900 |
+
+Kiểm dịch qua API: chọn "API (LiteLLM)", để một issue dài được dịch, đọc `app.log`: `[translate] OK … outTokens=<n> provider=anthropic-api`. Không dòng `OK engine=called` nào có `outTokens=` nghĩa là gateway không trả `usage` (không phải lỗi). Issue chạm trần: `[translate] FAIL … reason=output_too_large attempt=1/3` (không `RETRY`), trang issue (admin) hiện câu hướng dẫn `translator.maxOutputTokens`; tăng khoá rồi bấm "Dịch ngay" (không restart).
 
 Sai thì `[startup] FAIL config_invalid field=translationQueue.<tên>` (exit 2). `concurrency` (1–4, mặc định 2) và `timeoutSeconds` (10–1800, mặc định 300, **mỗi lần gọi `claude`**, không phải cả job) nằm trong file cấu hình Claude CLI, đọc lại mỗi lần (đổi không cần restart). Lưu ý: body > 2000 ký tự rất có thể vượt 300 giây; đặt `timeoutSeconds` cao (vd. 900) trước bước 5 để lấy được số đo thay vì chỉ thấy timeout.
 
@@ -330,12 +362,14 @@ Dòng `[translate]` (chỉ mã và số, không owner, node id, title, nội dun
 
 | Dòng | Ý nghĩa |
 |---|---|
-| `OK job=<id> segments=<n> chars=<n> engine=called\|skipped attempt=<n> ms=<n>` | Dịch xong. `chars` = tổng text gốc trước khi che; `ms` gồm cả khởi động `claude`, mọi lần gọi con và tra cache. Chỉ dòng `engine=called` dùng làm số đo |
+| `OK job=<id> segments=<n> chars=<n> engine=called\|skipped attempt=<n> ms=<n>[ outTokens=<n>] provider=<…> requester=<id>\|- key=app\|user\|cli` | Dịch xong. (121) `outTokens` = số token output lớn nhất của một lần gọi con (job qua API; vắng khi không báo hoặc `engine=skipped`): dùng để chốt `translator.maxOutputTokens`. `chars` = tổng text gốc trước khi che; `ms` gồm cả khởi động `claude`, mọi lần gọi con và tra cache. Chỉ dòng `engine=called` dùng làm số đo |
 | `RETRY job=<id> reason=<mã> attempt=<n>/<max> next=<s>s ms=<n>` | Lỗi tạm thời, thử lại sau `next` giây |
-| `FAIL job=<id> reason=<mã> attempt=<n>/<max> ms=<n>` | Hết lượt hoặc `input_too_large` |
-| `WAIT job=<id> reason=not_configured next=<s>s` | Chưa dùng được `claude` (cấu hình), không tính lần thử |
-| `SKIP job=<id> reason=closed\|missing` | Issue đã đóng / không còn nội dung |
+| `FAIL job=<id> reason=<mã> attempt=<n>/<max> ms=<n>` | Hết lượt, `input_too_large` hoặc `output_too_large` (121, chạm trần output, không thử lại). (116) Lỗi key của job do member yêu cầu: `reason=key_rejected\|rate_limited … key=user` (key riêng, không tự thử lại) hoặc `reason=key_unavailable` (không còn key lúc chạy, không có `key=`); không tính lượt thử (DB giữ số lượt trước lần chạy, dòng vẫn in `attempt` của lần đó) |
+| `WAIT job=<id> reason=not_configured next=<s>s` | Chưa dùng được `claude` (cấu hình), không tính lần thử. (116) Cũng `reason=key_rejected\|rate_limited … key=app`: key của app (hoặc key chung) bị LiteLLM từ chối/giới hạn, chờ như `not_configured` |
+| `SKIP job=<id> reason=closed\|missing\|unlistened requester=<id>\|-` | Issue đã đóng / không còn nội dung / không theo dõi (006b); (116) `requester` = người yêu cầu job (`-` = job của app/poll) |
 | `FAIL storage[ sqlite=<n>]`, `FAIL internal` | Lỗi của chính worker |
+
+(071, 116) Dòng có job (trừ `FAIL storage`/`FAIL internal`) nối thêm ` provider=<claude-cli\|anthropic-api>` (khi đã chọn engine), ` requester=<id>\|-` và ` key=app\|user\|cli` (khi đã chọn được key); bảng trên chỉ ghi phần chính. Bảng đầy đủ: `docs/operations/README.md` mục "Dòng trạng thái trong log".
 
 Dòng `[queue]`: `START recovered=<n> queued=<n> failed=<n>` (sau khi server lên), `STOP running=<n>` (khi Ctrl+C; job đang chạy sẽ được khôi phục lần sau), `FAIL storage[ sqlite=<n>]` / `FAIL internal` (khôi phục lỗi lúc khởi động: app thoát, exit 1).
 
@@ -697,8 +731,38 @@ Kiểm tay trên Windows công ty sau khi deploy bản có 095 (chạy nền, Li
 | C3 | Xem `logs\app.log` | Đúng một dòng `[worklog-ai] TURN user=<id> kind=operations ops=<n> ms=<n>` cho lượt đó và một `[jira] WORKLOG_READ`; dòng không chứa lời kể, ticket, model. **Ghi `kind`, `ops`, `ms`** |
 | C4 | Sửa tay một ô Giờ trên bảng ngày, Lưu; tải lại trang | "Đã lưu."; sau tải lại giá trị vẫn đúng |
 | C5 | Gửi tin "trời đẹp quá" | Câu cố định "Mình chỉ giúp soạn log work từ lời kể của bạn." (không bảng); log `kind=off_topic ops=0` |
-| C6 | Tạm xoá key cá nhân ở `/account/ai-key`, quay lại trang chat | Notice thiếu key + nút tới `/account/ai-key`, ô soạn vô hiệu; không có dòng `[worklog-ai]` mới. Lưu lại key |
+| C6 | Tạm xoá key cá nhân ở `/account/ai-key`, quay lại trang chat | Notice thiếu key + nút tới `/account/ai-key`, ô soạn vô hiệu; không có dòng `[worklog-ai]` mới. Lưu lại key. (Từ 114: chỉ đúng khi key của app chưa lưu; key của app "Đã lưu" thì chat chạy bằng key chung, xem mục "Kiểm key chung (114)") |
 | C7 | `findstr /s /i /c:"<một đoạn giữa của key>" "$env:LOCALAPPDATA\gh-issue-translator\logs\*.log"` | Không thấy gì |
+
+Kết quả: (chưa chạy)
+
+## Kiểm key chung (114)
+
+Kiểm tay trên Windows công ty sau khi deploy bản có 114 (chạy nền, LiteLLM thật), spec `docs/features/114-shared-app-key/spec.md` AC-13. Admin đã đặt base URL và **key của app** ở Cài đặt AI; cần một member được cấp Worklog Assistant **chưa lưu key AI riêng** (có bộ rule đang dùng). Không dán key, host, lời kể hay mã ticket thật vào kết quả; chỉ ghi dòng log, mã HTTP, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| S1 | Member mở **Tài khoản → Key AI** (`/account/ai-key`) | Phần tử "Tool AI đang dùng key chung của app" ngay dưới câu giới thiệu; không có dạng che, model hay địa chỉ LiteLLM của key app |
+| S2 | Member mở trang Soạn log bằng chat, gửi một tin ngắn kể việc | Không có Notice thiếu key; lượt chạy; `logs\app.log` có dòng `[worklog-ai] TURN user=<id> … key=app` (không token, model) |
+| S3 | Trên giao diện/API chi tiêu của LiteLLM, xem chi tiêu của virtual key của app quanh lúc S2 | **Cần kiểm chứng:** chi tiêu của lượt S2 ghi vào key của app. Ghi có/không |
+| S4 | Admin mở `/admin/ai-settings` | Khối "Key của app" có câu "Key này cũng là key chung: …"; bấm "Xoá key" rồi "Huỷ": hộp có thêm câu về người dùng chưa lưu key riêng |
+| S5 | (Tuỳ chọn, nếu đặt được budget nhỏ cho key của app trên LiteLLM) cho key app hết budget, member gửi một tin chat | Người dùng thấy "Gọi AI không thành công… báo admin", không có Notice dẫn tới trang Key AI; dòng `TURN … failed=failed … key=app`. **Ghi mã HTTP LiteLLM trả khi hết budget** (Cần kiểm chứng: 429 hay 400; mã khác 401/403/429 vẫn ra `failed`) |
+| S6 | Member lưu key riêng ở trang Key AI, gửi một tin chat | Phần tử đổi sang "Tool AI đang dùng key của bạn"; dòng `TURN … key=user` |
+
+Kết quả: (chưa chạy)
+
+## Kiểm Dịch ngay của member (116)
+
+Kiểm tay trên Windows công ty sau khi deploy bản có 116 (chạy nền, LiteLLM thật), spec `docs/features/116-member-translate/spec.md` AC-20. Radio "Cách gọi model khi dịch" là **API (LiteLLM)**; admin đã đặt base URL và key của app; khối "Phạm vi key chung" bật hàng "Issue Translator (Dịch ngay của thành viên)". Cần hai member được cấp Issue Translator trên cùng một board: **M1 có key AI riêng** (đã lưu ở `/account/ai-key`), **M2 không có key riêng**; mỗi người một issue trên board đó còn nội dung chưa dịch (nút "Dịch ngay (N)" hiện). Không dán key, host, model, tên người hay nội dung issue vào kết quả; chỉ ghi dòng log (đã bỏ phần thừa), mã HTTP, có/không.
+
+| Bước | Thao tác | Mong đợi |
+|---|---|---|
+| M1 | M1 mở issue của mình, bấm "Dịch ngay" | Câu "Đã đưa … nội dung vào hàng đợi dịch."; `logs\app.log` có `[translate] OK job=<id> … provider=anthropic-api requester=<id của M1> key=user` (không token, model, username) |
+| M2 | M2 làm như M1 trên issue của mình | `[translate] OK … requester=<id của M2> key=app` |
+| M3 | Admin tạm dừng hàng đợi ở `/queue`, M1 bấm "Dịch ngay" trên một issue khác còn nội dung chưa dịch, admin xem `/queue` rồi tiếp tục hàng đợi | Hàng của job ghi "Yêu cầu bởi <tên M1>" · "Chưa chọn key" (chưa chạy lần nào); khi job đang chạy hoặc đã lỗi, nguồn key là "Key riêng của người yêu cầu" (job của M2: "Key chung của app") |
+| M4 | Trên giao diện/API chi tiêu của LiteLLM, xem chi tiêu của virtual key của M1 và của key app quanh lúc M1, M2 | **Cần kiểm chứng (chưa kiểm):** chi tiêu của job M1 ghi vào key của M1, của job M2 vào key của app. Ghi có/không |
+| M5 | (Tuỳ chọn, nếu đặt được budget nhỏ cho key của M1 trên LiteLLM) cho key của M1 hết budget, M1 bấm "Dịch ngay" trên một issue còn nội dung chưa dịch | **Cần kiểm chứng (chưa kiểm): LiteLLM trả 429 hay 400 khi hết budget.** 429 → `[translate] FAIL … reason=rate_limited … key=user`, job `failed` ngay (không `RETRY`), trang issue của M1 có Notice "Key AI của bạn đang bị giới hạn", nhãn "Dịch lỗi (key bị giới hạn hoặc hết hạn mức)". 400 → hiện rơi vào lỗi dịch thường: `RETRY … reason=process_failed` tới hết lượt rồi `FAIL … reason=process_failed`, không có Notice lỗi key. Ghi mã HTTP thấy được (từ log LiteLLM) và dòng `[translate]` |
+| M6 | (Tuỳ chọn) M1 xoá key riêng khi admin đã tắt hàng "Issue Translator (Dịch ngay của thành viên)", rồi bấm "Dịch ngay" | Notice "Key chung không dùng cho Dịch ngay" có nút "Mở trang Key AI", không job mới, không dòng `[translate]`; bật lại hàng đó sau khi kiểm |
 
 Kết quả: (chưa chạy)
 

@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted
 - Ngày: 2026-12-11
-- Liên quan: story 071 (`docs/features/071-ai-provider-switch/spec.md`), epic `docs/product/epics/claude-sdk-migration.md` (GATE 2: radio cấp app là cơ chế rollback; 11.6; G16), ADR-0009 (cache theo đoạn, `EngineVersion`), ADR-0012 (hàng đợi job, `not_configured` chờ không tốn lượt), ADR-0039 (port `AiProvider`), ADR-0040 (Kho bí mật AI, `AiCredentialSource`), ADR-0041 (provider `anthropic-api`)
+- Liên quan: story 071 (`docs/features/071-ai-provider-switch/spec.md`), epic `docs/product/epics/claude-sdk-migration.md` (GATE 2: radio cấp app là cơ chế rollback; 11.6; G16), ADR-0009 (cache theo đoạn, `EngineVersion`), ADR-0012 (hàng đợi job, `not_configured` chờ không tốn lượt), ADR-0039 (port `AiProvider`), ADR-0040 (Kho bí mật AI, `AiCredentialSource`), ADR-0041 (provider `anthropic-api`). **Bổ sung bởi ADR-0054** (116): `TranslationEngineSelector.select(requester)` trả thêm `keySource`; job do member yêu cầu (luật key `requester`) giải credential bằng luật key chung (`member-translate`) thay vì key của app; radio và khoá cache giữ nguyên
 
 ## Bối cảnh
 - Job dịch hôm nay luôn chạy `CachingTranslator(ClaudeCliTranslator)` dựng một lần lúc khởi động. 069 có provider `anthropic-api`, 070 có `AiTranslator` chạy trên `AiProvider` bất kỳ và đo parity.
@@ -44,3 +44,6 @@ Chọn b + d + f.
 - Nhánh thật `buildRealTranslationEngines` (`composition-root.ts`): phía CLI là `buildRealTranslator` dựng một lần (như trước 071); phía API đọc cấu hình CLI mỗi lần dịch, dựng `AnthropicApiProvider` bằng `apiProviderOptions` dùng chung với `translate-parity` (070); một `SqliteTranslationCache` cho cả hai, tách nhờ khoá. `apiEngineVersion` ở `domain/engine-version.ts` (tiền tố `API_CONFIGURED_MODEL_PREFIX`).
 - Nhánh fake `buildFakeTranslationEngines`: cùng luật, engine là `RecordingEngine(provider, model)` bọc chung `ScriptedTranslator`; `EngineVersion` fake `{ "fake/1", "" }` và `{ "fake/1", "anthropic-api:" + model }`; harness `GET /__test__/translator/engine-calls`.
 - Web: khối "Cách gọi model khi dịch" đầu trang Cài đặt AI, query con `["admin", "ai-settings", "provider"]` (chủ đề `admin.aiSettings` sẵn có invalidate theo tiền tố, không thêm chủ đề); "Xoá key" vô hiệu khi provider đã lưu là `anthropic-api`.
+
+## Hệ quả đã thực hiện (116, ADR-0054)
+- `select()` nhận người yêu cầu của job: radio `claude-cli` → CLI (`keySource: cli`) cho mọi job; radio `anthropic-api` + người yêu cầu null hoặc luật `app` → key của app như quyết định gốc (`app`); luật `requester` → `resolveForUser(userId, "member-translate")` (`user` hoặc `app`), không cho key → `not_configured` với `keySource: null` (worker phân loại thành `key_unavailable`), không rơi sang key của app. Khoá cache vẫn `anthropic-api:<model của key đã dùng>`. Dòng `[translate]` thêm ` requester=` và ` key=` sau ` provider=`.

@@ -19,7 +19,16 @@ const answerSchema = z
         snapshotAt: z.string(),
         rows: z.array(
           z
-            .object({ date: z.string(), startTime: z.string(), issueKey: z.string(), issueSummary: z.string().nullable(), seconds: z.number(), issueUrl: z.string() })
+            .object({
+              date: z.string(),
+              startTime: z.string(),
+              issueKey: z.string(),
+              issueSummary: z.string().nullable(),
+              seconds: z.number(),
+              issueUrl: z.string(),
+              // (113 D-3) Tuỳ chọn: tin cũ không có khoá; vắng = không có description (`null`).
+              description: z.string().optional(),
+            })
             .strict(),
         ),
         totalSeconds: z.number(),
@@ -71,7 +80,20 @@ function payloadOf(raw: string | null): AssistantPayload | null {
   }
   const shaped = payloadSchema.safeParse(json);
   if (!shaped.success) throw new StorageError("corrupt", "worklog_chat_message.payload sai cấu trúc");
-  return { ...shaped.data, answer: shaped.data.answer ?? null } as AssistantPayload;
+  const answer = shaped.data.answer ?? null;
+  const logged = answer?.logged ?? null;
+  return {
+    ...shaped.data,
+    answer: answer === null ? null : { ...answer, logged: logged === null ? null : { ...logged, rows: logged.rows.map((r) => ({ ...r, description: r.description ?? null })) } },
+  } as AssistantPayload;
+}
+
+/** JSON của cột `payload` (113 D-3): dòng bảng worklog đã log chỉ ghi khoá `description` khi khác `null`. */
+function payloadJsonOf(payload: AssistantPayload): string {
+  const logged = payload.answer?.logged ?? null;
+  if (payload.answer === null || logged === null) return JSON.stringify(payload);
+  const rows = logged.rows.map(({ description, ...row }) => (description === null ? row : { ...row, description }));
+  return JSON.stringify({ ...payload, answer: { ...payload.answer, logged: { ...logged, rows } } });
 }
 
 type ThreadRow = { id: number; owner_user_id: number; created_at: string; closed_at: string | null };
@@ -129,7 +151,7 @@ export class SqliteChatRepository implements ChatRepository {
   }
 
   appendMessage(threadId: number, message: { readonly role: ChatRole; readonly text: string; readonly payload: AssistantPayload | null }, at: string): ChatMessage {
-    const payload = message.payload === null ? null : JSON.stringify(message.payload);
+    const payload = message.payload === null ? null : payloadJsonOf(message.payload);
     const id = Number(
       this.db.raw.prepare("INSERT INTO worklog_chat_message (thread_id, role, text, payload, created_at) VALUES (?, ?, ?, ?, ?)").run(threadId, message.role, message.text, payload, at).lastInsertRowid,
     );

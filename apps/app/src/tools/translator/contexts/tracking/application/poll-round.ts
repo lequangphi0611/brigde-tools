@@ -9,10 +9,11 @@ export interface PollRoundDeps {
   readonly clock: Clock;
 }
 
-const SEVERITY: Record<PollReport["status"], number> = { OK: 0, BASELINE: 1, PARTIAL: 2, FAIL: 3 };
+/** 120a: `SKIP` (project vừa gỡ) nhẹ nhất, không phải lỗi; vòng chỉ có `SKIP` thì gốc là `SKIP`. */
+const SEVERITY: Record<PollReport["status"], number> = { SKIP: -1, OK: 0, BASELINE: 1, PARTIAL: 2, FAIL: 3 };
 
 const EMPTY_STATS = {
-  issues: 0, closed: 0, skipped: { pullRequest: 0, draftIssue: 0, inaccessible: 0 }, pages: 0, details: 0,
+  issues: 0, closed: 0, skipped: { pullRequest: 0, draftIssue: 0, inaccessible: 0 }, pages: 0, subIssuePages: 0, details: 0,
   missing: 0, newIssues: 0, newComments: 0, edited: 0, closedChanged: 0, failed: 0,
 } as const;
 
