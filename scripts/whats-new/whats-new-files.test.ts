@@ -2,21 +2,20 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { batchReferenceProblems } from "../../apps/app/src/contexts/whats-new/domain/release-rules.ts";
 import { hasNote } from "../../apps/app/src/contexts/whats-new/domain/whats-new.ts";
-import { WHATS_NEW_BATCH_DIR, readWhatsNewBatchDir, readWhatsNewDrafts } from "../../apps/app/src/contexts/whats-new/infrastructure/whats-new-files.ts";
+import { WHATS_NEW_BATCH_DIR, readWhatsNewDrafts, whatsNewRepoProblems } from "../../apps/app/src/contexts/whats-new/infrastructure/whats-new-files.ts";
 import { WHATS_NEW_TOOLS } from "../../apps/app/src/server/tool-catalog.ts";
 
 /**
  * Kiểm toàn repo "Có gì mới" trong `pnpm verify` (122, AC-8, AC-11; ADR-0059). Vỏ mỏng: chỉ gọi hàm export của context
- * `contexts/whats-new`, không tự viết luật. Mỗi dòng lỗi: `<file tương đối gốc repo>: <đường dẫn trường>: <vấn đề>`.
+ * `contexts/whats-new`, không tự viết luật. Dòng lỗi (`<file tương đối gốc repo>: <đường dẫn trường>: <vấn đề>`) dựng ở
+ * `whatsNewRepoProblems`, định dạng khoá bằng unit test của context.
  */
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const FEATURES = path.join(REPO, "docs/features");
 const relRepo = (abs: string): string => path.relative(REPO, abs).split(path.sep).join("/");
 
 const drafts = readWhatsNewDrafts(FEATURES, WHATS_NEW_TOOLS);
-const batches = readWhatsNewBatchDir(WHATS_NEW_BATCH_DIR, WHATS_NEW_TOOLS);
 
 describe("Có gì mới: nội dung repo (122, AC-8)", () => {
   it("thư mục đợt là apps/app/whats-new (vắng = chưa có đợt nào)", () => {
@@ -24,15 +23,7 @@ describe("Có gì mới: nội dung repo (122, AC-8)", () => {
   });
 
   it("mọi nháp, mọi đợt hợp lệ và không có vấn đề chéo", () => {
-    const lines = [
-      ...drafts.problems.flatMap((p) => p.problems.map((x) => `${relRepo(path.join(FEATURES, p.file))}: ${x}`)),
-      ...batches.problems.flatMap((p) => p.problems.map((x) => `${relRepo(path.join(WHATS_NEW_BATCH_DIR, p.file))}: ${x}`)),
-      ...batchReferenceProblems(drafts.drafts, batches.batches).flatMap((x) =>
-        x.batchIds.length > 0
-          ? x.batchIds.map((id) => `${relRepo(path.join(WHATS_NEW_BATCH_DIR, `${id}.json`))}: stories: ${x.message}`)
-          : drafts.drafts.filter((d) => d.story === x.story).map((d) => `${relRepo(path.join(FEATURES, d.file))}: (gốc): ${x.message}`),
-      ),
-    ];
+    const lines = whatsNewRepoProblems({ repoDir: REPO, featuresDir: FEATURES, batchDir: WHATS_NEW_BATCH_DIR, knownTools: WHATS_NEW_TOOLS });
     expect(lines).toEqual([]);
   });
 

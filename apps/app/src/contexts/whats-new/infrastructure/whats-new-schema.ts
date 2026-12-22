@@ -30,13 +30,24 @@ const typeError = (expected: string) => (iss: { input?: unknown }) => (iss.input
 
 const str = () => z.string({ error: typeError("chuỗi") });
 
+/** Giá trị sai được nêu lại trong thông báo: tối đa 40 ký tự (code point), dài hơn thì cắt + `…`. */
+const ECHO_MAX = 40;
+const clip = (value: string): string => {
+  const chars = Array.from(value);
+  return chars.length > ECHO_MAX ? `${chars.slice(0, ECHO_MAX).join("")}…` : value;
+};
+
+/** Mục không phải object → thông báo tiếng Việt (zod mặc định tiếng Anh); trường thừa vẫn do `problemsOf` dựng từ `keys`. */
+const objectError = (iss: { code?: string; input?: unknown }) =>
+  iss.code === "invalid_type" ? (iss.input === undefined ? "thiếu trường" : "phải là object") : undefined;
+
 function entrySchema(knownTools: readonly string[]) {
   return z.strictObject({
-    tool: str().refine((t) => knownTools.includes(t), { error: (iss) => `tool "${String(iss.input)}" không hợp lệ (hợp lệ: ${knownTools.join(", ")})` }),
+    tool: str().refine((t) => knownTools.includes(t), { error: (iss) => `tool "${clip(String(iss.input))}" không hợp lệ (hợp lệ: ${knownTools.join(", ")})` }),
     audience: z.enum(WHATS_NEW_AUDIENCES, { error: typeError(WHATS_NEW_AUDIENCES.join(" | ")) }),
     kind: z.enum(WHATS_NEW_ENTRY_KINDS, { error: typeError(WHATS_NEW_ENTRY_KINDS.join(" | ")) }),
     text: str().superRefine((text, ctx) => addAll(ctx, entryTextProblems(text))),
-  });
+  }, { error: objectError });
 }
 
 const entriesSchema = (knownTools: readonly string[], min: number, max: number) =>

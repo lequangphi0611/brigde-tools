@@ -79,6 +79,25 @@ describe("parseWhatsNewDraft: mục sai (122, AC-3)", () => {
     expect(problemsOf(draft({ entries: [entry({ link: "/inbox" })] }))).toContain('entries[0]: trường thừa "link"');
   });
 
+  it("tool sai rất dài: thông báo cắt giá trị còn khoảng 40 ký tự", () => {
+    const long = `tool-${"x".repeat(200)}`;
+    const msg = problemsOf(draft({ entries: [entry({ tool: long })] })).find((p) => p.startsWith("entries[0].tool:"));
+    expect(msg).toBeDefined();
+    expect(msg).not.toContain(long);
+    expect(msg).toContain(`"${long.slice(0, 40)}…"`);
+    expect(msg).toContain("hợp lệ: app, translator, worklog-assistant");
+  });
+
+  it("tool sai ngắn: nêu nguyên giá trị", () => {
+    expect(problemsOf(draft({ entries: [entry({ tool: "admin" })] }))).toContain(
+      'entries[0].tool: tool "admin" không hợp lệ (hợp lệ: app, translator, worklog-assistant)',
+    );
+  });
+
+  it.each([["chuỗi", "x"], ["số", 1], ["null", null], ["mảng", []]])("mục là %s → lỗi tiếng Việt 'phải là object'", (_name, value) => {
+    expect(problemsOf(draft({ entries: [value] }))).toEqual(["entries[0]: phải là object"]);
+  });
+
   it("nội dung không phải JSON → invalid_json", () => {
     expect(parseWhatsNewDraft("{ entries: ", TOOLS)).toEqual({ ok: false, problems: ["invalid_json"] });
   });

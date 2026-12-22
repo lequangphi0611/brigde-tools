@@ -1,6 +1,7 @@
 import { type Dirent, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { batchReferenceProblems } from "../domain/release-rules.ts";
 import { storyNumberOfDir, type WhatsNewBatch, type WhatsNewDraft } from "../domain/whats-new.ts";
 import { parseWhatsNewBatch, parseWhatsNewDraft } from "./whats-new-schema.ts";
 
@@ -115,4 +116,34 @@ export function readWhatsNewDrafts(featuresDir: string, knownTools: readonly str
     else problems.push({ file, problems: r.problems });
   }
   return { drafts, problems };
+}
+
+export interface WhatsNewRepoDirs {
+  /** Gốc repo: đường dẫn trong dòng lỗi tính tương đối từ đây. */
+  readonly repoDir: string;
+  /** `docs/features` (nháp). */
+  readonly featuresDir: string;
+  /** Thư mục đợt (`WHATS_NEW_BATCH_DIR` trong repo thật). */
+  readonly batchDir: string;
+  readonly knownTools: readonly string[];
+}
+
+/**
+ * Kiểm toàn repo Có gì mới (122, AC-8): nháp lỗi, đợt lỗi, vấn đề chéo (`batchReferenceProblems`). Trả mọi dòng lỗi (rỗng = sạch),
+ * mỗi dòng `<file tương đối gốc repo, phân cách />: <đường dẫn trường>: <vấn đề>`. Vấn đề chéo của đợt gắn vào `stories` của file đợt;
+ * vấn đề chỉ ở nháp (hai nháp cùng số) gắn vào `(gốc)` của từng file nháp. Không ném, không log.
+ */
+export function whatsNewRepoProblems({ repoDir, featuresDir, batchDir, knownTools }: WhatsNewRepoDirs): string[] {
+  const rel = (abs: string): string => path.relative(repoDir, abs).split(path.sep).join("/");
+  const drafts = readWhatsNewDrafts(featuresDir, knownTools);
+  const batches = readWhatsNewBatchDir(batchDir, knownTools);
+  return [
+    ...drafts.problems.flatMap((p) => p.problems.map((x) => `${rel(path.join(featuresDir, p.file))}: ${x}`)),
+    ...batches.problems.flatMap((p) => p.problems.map((x) => `${rel(path.join(batchDir, p.file))}: ${x}`)),
+    ...batchReferenceProblems(drafts.drafts, batches.batches).flatMap((x) =>
+      x.batchIds.length > 0
+        ? x.batchIds.map((id) => `${rel(path.join(batchDir, `${id}.json`))}: stories: ${x.message}`)
+        : drafts.drafts.filter((d) => d.story === x.story).map((d) => `${rel(path.join(featuresDir, d.file))}: (gốc): ${x.message}`),
+    ),
+  ];
 }

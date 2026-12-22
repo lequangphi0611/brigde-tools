@@ -1,7 +1,8 @@
 /**
  * Từ cấm Có gì mới (122, D-6; epic G5; ADR-0059 mục 4). Áp cho `text` của mục (nháp và đợt), không cho lý do `noNote` hay `id`.
  * Agent soạn (123) và gom (124) đọc file này. Chặn nhầm chữ người dùng thật thấy → sửa danh sách trong PR, ghi lý do vào ADR-0059.
- * Không cấm chữ đang có trên UI: API, AI, Key AI, LiteLLM, GitHub, Jira, Inbox, Backlog, token; không cấm dấu `/` trơn.
+ * Không cấm chữ đang có trên UI: API, AI, Key AI, LiteLLM, GitHub, Jira, Inbox, Backlog, token, pull request (Backlog: "Pull request và
+ * draft issue không hiển thị ở đây."); không cấm dấu `/` trơn, mã HTTP trong ngoặc ("(401)"). "PR" vẫn cấm (ngoại lệ có chủ ý: ADR-0059).
  */
 export const WHATS_NEW_FORBIDDEN_TERMS: readonly string[] = [
   "ADR",
@@ -15,7 +16,6 @@ export const WHATS_NEW_FORBIDDEN_TERMS: readonly string[] = [
   "middleware",
   "commit",
   "merge",
-  "pull request",
   "PR",
   "spec",
   "story",
@@ -53,9 +53,13 @@ export const WHATS_NEW_FORBIDDEN_TERMS: readonly string[] = [
   "stack trace",
 ];
 
-/** Ranh giới từ theo Unicode: trước/sau không phải chữ, số hay `_` (cờ `u`). */
-const BEFORE = "(?<![\\p{L}\\p{N}_])";
-const AFTER = "(?![\\p{L}\\p{N}_])";
+/**
+ * Ranh giới từ theo Unicode: trước/sau không phải chữ, dấu tổ hợp, số hay `_` (cờ `u`). Không dùng `\\b` của JS: nó chỉ hiểu ASCII
+ * nên coi chữ có dấu tiếng Việt ("ể", "ạ") và dấu tổ hợp (NFD) là ranh giới.
+ */
+const WORD = "\\p{L}\\p{M}\\p{N}_";
+const BEFORE = `(?<![${WORD}])`;
+const AFTER = `(?![${WORD}])`;
 
 export interface WhatsNewForbiddenPattern {
   readonly name: string;
@@ -68,7 +72,8 @@ export const WHATS_NEW_FORBIDDEN_PATTERNS: readonly WhatsNewForbiddenPattern[] =
   { name: "đường dẫn mã nguồn", pattern: new RegExp(`${BEFORE}(?:apps|docs|packages|scripts|e2e|src)\\/|\\.claude\\/|\\/api\\/|\\/__test__`, "giu") },
   { name: "định danh camelCase", pattern: new RegExp(`${BEFORE}[a-z]+[A-Z][\\p{L}\\p{N}_]*`, "gu") },
   { name: "định danh snake_case", pattern: new RegExp(`${BEFORE}[a-z0-9]+_[a-z0-9_]+${AFTER}`, "giu") },
-  { name: "số story trong ngoặc", pattern: /\(\d{3}[a-z]?\)/giu },
+  // Mã HTTP trơn 400–599 trong ngoặc ("Key bị từ chối (401)") là chữ UI hiện có, không phải số story (ADR-0059 Ghi nhận).
+  { name: "số story trong ngoặc", pattern: /\((?![45]\d\d\))\d{3}[a-z]?\)/giu },
 ];
 
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

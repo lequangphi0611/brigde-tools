@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { WHATS_NEW_BATCH_DIR, readWhatsNewBatchDir, readWhatsNewDrafts } from "./whats-new-files.ts";
+import { WHATS_NEW_BATCH_DIR, readWhatsNewBatchDir, readWhatsNewDrafts, whatsNewRepoProblems } from "./whats-new-files.ts";
 
 const TOOLS = ["app", "translator", "worklog-assistant"];
 const TEXT = "Giờ bạn ghim được issue lên đầu Inbox bằng nút ghim ở mỗi dòng.";
@@ -112,5 +112,41 @@ describe("readWhatsNewDrafts (122, D-5)", () => {
 
   it("thư mục features không tồn tại → rỗng", () => {
     expect(readWhatsNewDrafts(path.join(dir, "khong-co"), TOOLS)).toEqual({ drafts: [], problems: [] });
+  });
+});
+
+describe("whatsNewRepoProblems (122, AC-8: dòng lỗi nêu file tương đối gốc repo + đường dẫn trường)", () => {
+  const write = (rel: string, content: string): void => {
+    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    writeFileSync(path.join(dir, rel), content);
+  };
+  const problemsOf = (): string[] =>
+    whatsNewRepoProblems({
+      repoDir: dir,
+      featuresDir: path.join(dir, "docs/features"),
+      batchDir: path.join(dir, "apps/app/whats-new"),
+      knownTools: TOOLS,
+    });
+
+  it("repo sạch → []; thư mục đợt vắng = chưa có đợt", () => {
+    write("docs/features/130-ghim/whats-new.json", JSON.stringify({ entries: [entry] }));
+    expect(problemsOf()).toEqual([]);
+  });
+
+  it("gom nháp lỗi, đợt lỗi và vấn đề chéo; mỗi dòng `<file tương đối gốc repo>: <đường dẫn trường>: <vấn đề>`", () => {
+    write("docs/features/130-ghim/whats-new.json", JSON.stringify({ entries: [entry] }));
+    write("docs/features/131-loi/whats-new.json", JSON.stringify({ entries: [{ ...entry, link: "/inbox" }] }));
+    write("docs/features/132-a/whats-new.json", JSON.stringify({ entries: [entry] }));
+    write("docs/features/132-b/whats-new.json", JSON.stringify({ noNote: "Chỉ đổi phần nền, người dùng không thấy gì." }));
+    write("apps/app/whats-new/2026-12-30-hong.json", JSON.stringify({ ...JSON.parse(batchJson("2026-12-30-hong")), publish: "có" }));
+    write("apps/app/whats-new/2026-12-31-x.json", JSON.stringify({ ...JSON.parse(batchJson("2026-12-31-x")), stories: ["130", "199"] }));
+
+    expect(problemsOf()).toEqual([
+      'docs/features/131-loi/whats-new.json: entries[0]: trường thừa "link"',
+      "apps/app/whats-new/2026-12-30-hong.json: publish: phải là true hoặc false",
+      'docs/features/132-a/whats-new.json: (gốc): story "132" có 2 nháp (số story mơ hồ)',
+      'docs/features/132-b/whats-new.json: (gốc): story "132" có 2 nháp (số story mơ hồ)',
+      'apps/app/whats-new/2026-12-31-x.json: stories: đợt 2026-12-31-x: story "199" không có nháp',
+    ]);
   });
 });
