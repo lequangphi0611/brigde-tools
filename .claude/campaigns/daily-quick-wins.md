@@ -1,0 +1,30 @@
+# Campaign daily-quick-wins
+- Mục tiêu: Đợt 1 của đề xuất 2026-12-22 trong `docs/product/roadmap.md` (130, 131, 134, 135), trừ 132 và 133.
+- Quyền uỷ: toàn bộ (user 2026-12-23) — tự duyệt mọi GATE của skill con, kể cả `pnpm e2e:lock` cho story trong danh sách; gồm thay đổi phân quyền của 131 đúng phạm vi ở "User đã chốt".
+- Khoảng chờ giữa story: 0
+- Nhánh: claude/vigilant-feynman-345kar · PR: cuối chiến dịch hỏi user
+- Điều kiện dừng: verify đỏ 3 vòng; phải đổi hành vi đã khoá; rủi ro bảo mật hoặc mất dữ liệu ngoài phạm vi đã chốt; phát sinh story ngoài danh sách; tới mục 5 mà chưa có số đo.
+
+## User đã chốt (2026-12-23)
+- 130: Jira lỗi vẫn hiện khối "Nháp chưa log".
+- 131: chỉ admin dùng được; chỉ cộng thêm quyền; bỏ qua tài khoản admin và tài khoản đang khoá.
+- 134: mỗi người tự chọn Status "có thể nhận" cho từng board, app nhớ lại.
+- 132, 133: ngoài chiến dịch; xét lại sau deploy nếu issue dài còn timeout.
+
+## Thứ tự
+| # | Mục | Skill | Trạng thái | Commit đóng |
+|---|---|---|---|---|
+| 1 | 135a (lệnh đo `scanMs` khi quét thêm label, tách từ 135) | /feature | đang làm | |
+| 2 | 130 | /feature | chờ | |
+| 3 | 131 | /feature | chờ | |
+| 4 | 134 | /feature | chờ | |
+| 5 | 135 | /feature | chờ (cần user: số đo của 135a trên GHES) | |
+
+## Hẹn kế
+Không (chạy liên tục).
+
+## Cần user xác nhận cuối chiến dịch
+- (chưa có)
+
+## Việc user phải làm tay
+- Chạy lệnh đo của 135a trên máy Windows thật, gõ lại các dòng số.

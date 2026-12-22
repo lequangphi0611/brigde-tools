@@ -277,7 +277,8 @@ Số story bắt đầu từ **130**: 113–121 đã dùng ở PR #39 (member-se
 | 132 | **Tăng hạn chờ khi dịch lại vì timeout:** hôm nay thử lại tối đa 3 lần với cùng `timeoutSeconds`. Chỉ lỗi `timeout` mới tăng hạn (đề xuất ×1,5 mỗi lần: 300 → 450 → 675 giây, có trần). Đánh đổi: một issue hỏng có thể giữ một slot dịch khoảng 24 phút. PR #39 (121) đưa hạn qua API lên 900 giây, trần cấu hình 1800: khi đó tối đa khoảng 67 phút, nên đo lại xem còn cần story này cho provider API không | Translation | – | S | 006 |
 | 133 | **Giữ kết quả từng lô khi dịch issue dài:** hôm nay một lô lỗi thì mất cả các lô đã dịch xong. Lưu lô xong vào cache để lần thử sau chỉ dịch phần thiếu | Translation (`core-translate`) | – | S | 003 |
 | 134 | **Lọc Backlog theo Status và "Chưa assign ai":** Status đã lấy ở lần quét nhưng chưa lưu trên `main` (PR #39, 054a thêm cột `project_issue.status`: dùng lại); assignee đã lưu từ 105. Kèm nút sẵn **"Việc có thể nhận"** (đang mở, chưa ai nhận, status do người dùng chọn) | Tracking | có | M | 023, 105 |
-| 135 | **Lọc Backlog theo label** và **lưu bộ lọc riêng từng người:** thêm label vào query quét (đo lại `scanMs` trên GHES bằng `github-check`), lưu label, nhớ bộ lọc | Tracking | có | S–M | 134 |
+| 135a | (Tách từ 135, user duyệt 2026-12-23) **Lệnh đo thời gian quét khi lấy thêm label:** mở rộng `github-check`, chỉ in mã và số đếm; user chạy tay trên GHES, kết quả quyết định cách lấy label ở 135 | Tracking (CLI) | – | S | 110 |
+| 135 | **Lọc Backlog theo label** và **lưu bộ lọc riêng từng người:** thêm label vào query quét (đo lại `scanMs` trên GHES bằng `github-check`), lưu label, nhớ bộ lọc | Tracking | có | S–M | 134, 135a |
 
 ### Đợt 2 — Monitoring session Claude Code và số liệu AI
 
