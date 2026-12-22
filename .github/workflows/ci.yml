@@ -5,8 +5,14 @@ on:
   push:
     branches: [main]
 
+# PR: commit mới huỷ lượt cũ. main: mỗi commit một nhóm riêng nên luôn chạy hết.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  verify:
+  # checks + e2e gộp lại đúng bằng `pnpm verify`; đổi `verify` trong package.json thì đổi cả ở đây.
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +22,39 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm e2e:lock:check
+
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm verify
-        env:
-          CI: "true"
+      - run: pnpm e2e --shard=${{ matrix.shard }}/3
+      # Có cả khi test trượt rồi chạy lại qua (flaky): trace của lần trượt là bằng chứng để sửa.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-test-results-${{ matrix.shard }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Một check duy nhất, giữ tên cũ, để đặt làm điều kiện merge.
+  verify:
+    if: ${{ always() }}
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.checks.result }}" = success && test "${{ needs.e2e.result }}" = success

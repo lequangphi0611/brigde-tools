@@ -93,5 +93,8 @@ pnpm test          # unit
 pnpm e2e           # e2e (tự build web + chạy app fake ở :4317)
 ```
 
+## CI
+`.github/workflows/ci.yml` chạy đúng nội dung `pnpm verify`, tách job `checks` và 3 job `e2e` (`--shard`, mỗi job một app riêng); job `verify` gộp kết quả. Commit mới trên PR huỷ lượt cũ. Test trượt rồi chạy lại qua (flaky) vẫn để lại trace trong artifact `e2e-test-results-<shard>` (7 ngày): xem bằng `pnpm exec playwright show-trace <file>`. Flaky là lỗi cần `/bugfix`, không phải nhiễu.
+
 ## Giới hạn đã biết
 - E2E chạy trên Linux/CI với fake → **không** kiểm được toast Windows thật, `claude -p` từ Task Scheduler, encoding trên Windows. Những thứ này thuộc spike + contract test chạy tay trên máy Windows.

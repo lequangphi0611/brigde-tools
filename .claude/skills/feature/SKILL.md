@@ -10,11 +10,12 @@ Bạn (session chính) là **orchestrator**. Bạn không tự phân tích sâu 
 | Bước | Ai | Model |
 |---|---|---|
 | 1 Phân tích | `analyst` | opus |
+| 1b Tư vấn giải pháp (khi đủ điều kiện) | `solution-advisor` | opus |
 | 2 Design | `designer` (Design Artifact) | opus |
 | 3 Khoá hành vi | `e2e-writer` | sonnet |
 | 4 Implement | `implementer` | sonnet |
 | 5 Verify | orchestrator chạy `pnpm verify` | — |
-| 6 Review | `reviewer` | opus |
+| 6 Review | `reviewer`, thêm `solution-advisor` khi đủ điều kiện | opus |
 | 6b Có gì mới | `whats-new-writer` | haiku |
 | 7 PR | orchestrator | — |
 
@@ -32,7 +33,8 @@ Mỗi khi chuyển bước, cập nhật mục "Workflow log" trong spec (bướ
 ## Bước 1 — Phân tích (agent `analyst`)
 - Giao: story, `NNN-slug`, câu trả lời trước đó (nếu có).
 - Nhận về: spec, AC, phản biện, câu hỏi mở.
-- **GATE 1:** trình bày cho user: tóm tắt AC (1 dòng/AC), phản biện/rủi ro, câu hỏi mở, Cần UI. Hỏi: duyệt / trả lời câu hỏi / sửa.
+- **Tư vấn giải pháp (1b):** tự xét điều kiện trong skill `/advise` (`.claude/skills/advise/SKILL.md`). Đủ → gọi `solution-advisor` chế độ `solution` kèm spec và ADR nháp, quyết theo mục "Ai quyết", giao analyst cập nhật spec/ADR nếu giải pháp đổi. Không đủ → ghi lý do bỏ qua vào Workflow log.
+- **GATE 1:** trình bày cho user: tóm tắt AC (1 dòng/AC), giải pháp đã chọn và lý do (1–2 dòng, nếu có tư vấn), mục cần user quyết, phản biện/rủi ro, câu hỏi mở, Cần UI. Hỏi: duyệt / trả lời câu hỏi / sửa.
   - Có câu trả lời hoặc yêu cầu sửa → gửi lại cho analyst (SendMessage nếu còn, không thì Agent mới) → lặp GATE 1.
   - Duyệt → đặt spec `Trạng thái: approved`, commit `docs(NNN): spec <slug>`.
 
@@ -57,6 +59,7 @@ Mỗi khi chuyển bước, cập nhật mục "Workflow log" trong spec (bướ
 - Đỏ → gửi output lỗi cho implementer sửa. Tối đa 3 vòng; quá → dừng, báo user tình trạng + giả thuyết.
 
 ## Bước 6 — Review (agent `reviewer`)
+- Diff đụng điều kiện của `/advise` → gọi song song `solution-advisor` chế độ `review`; `chặn` xử lý như `must-fix`, `story sau` đề xuất cho user chứ không gộp vào diff.
 - `must-fix` → implementer sửa → quay bước 5. Tối đa 2 vòng review.
 - `should-fix`/`nit` → liệt kê cho user chọn sửa hay để lại.
 
@@ -73,7 +76,7 @@ Chạy sau khi review không còn `must-fix`. Không là cổng: không dừng l
 **Soạn nháp bù / soạn lại** (ngoài vòng `/feature`, vd. story người dùng tới PR trên nhánh chưa có bước này, hoặc bugfix chạy trên nhánh chưa có bước 4b của `/bugfix`): gọi riêng agent với danh sách `NNN-slug` (chế độ `soạn`, hoặc `soạn lại` để viết lại). Story cần nháp bù = story ✅ trong `docs/product/roadmap.md` có số ≥ 122 mà thư mục spec chưa có `whats-new.json`. Sau đó chạy test như mục 2, commit `docs(NNN): whats-new draft` cho từng story (hoặc một commit `docs: whats-new drafts (NNN, …)`).
 
 ## Bước 7 — PR
-1. Story đổi màn hình/context/lệnh/ADR → cập nhật `docs/product/tools/<tool>/README.md`. Spec → `Trạng thái: done`; đánh dấu ✅ story trong `docs/product/roadmap.md`; ADR Proposed liên quan → Accepted nếu user đồng ý.
+1. Story đổi màn hình/context/lệnh/ADR → cập nhật `docs/product/tools/<tool>/README.md`. Spec → `Trạng thái: done`; đánh dấu ✅ story trong `docs/product/roadmap.md`; ADR Proposed liên quan → Accepted: tự đặt nếu thuộc nhóm orchestrator tự quyết (`/advise`), còn lại khi user đồng ý.
 2. **GATE 4:** tóm tắt cho user: commits, kết quả verify, finding còn lại, câu nháp Có gì mới (6b). Xác nhận trước khi push.
 3. `git push -u origin <branch>`. Tạo PR bằng GitHub MCP theo `.github/pull_request_template.md`: title `feat: <story> (NNN)`, body link spec, bảng AC→test, mục "Có gì mới" (câu nháp của bước 6b hoặc dòng không có note), kết quả verify, finding còn lại. Base = `main`. PR đã có sẵn (chiến dịch chung PR) → thêm dòng của story vào mục "Có gì mới" khi cập nhật mô tả PR.
 4. Báo link PR cho user; hỏi có muốn theo dõi PR (CI/review) không.

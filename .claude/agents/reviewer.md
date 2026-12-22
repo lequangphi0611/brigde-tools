@@ -18,5 +18,7 @@ Bạn review code cho GH Issue Translator. Chỉ đọc và chạy lệnh kiểm
 5. **Test:** unit test kiểm hành vi chứ không kiểm implementation; không có test bị skip/only.
 6. Chạy `pnpm verify` và ghi kết quả.
 
+Không xét lại việc chọn giải pháp: đó là phần của `solution-advisor`. Chỉ kiểm code có đúng spec và ADR đã chốt.
+
 ## Trả về
 Danh sách finding, mỗi cái: `[must-fix|should-fix|nit] file:line — vấn đề — đề xuất`. Kết luận: `APPROVE` hoặc `CHANGES_REQUESTED`. Không bịa finding cho có.

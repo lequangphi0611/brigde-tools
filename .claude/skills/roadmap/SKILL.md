@@ -35,7 +35,8 @@ Mỗi bước, ghi một dòng vào "Nhật ký quyết định" của file đí
 
 ## Bước 2 — Phương án
 - Giao `strategist` chế độ `options` kèm quyết định ở GATE 1.
-- **GATE 2:** bảng so sánh 2–3 hướng (giá trị sớm, rủi ro, chi phí, khó đảo ngược) + khuyến nghị. User chọn hoặc trộn. Chỉ có một hướng hợp lý thì strategist nói rõ và có thể gộp GATE 2 vào GATE 3.
+- Các hướng khác nhau về giải pháp kỹ thuật, hoặc đụng điều kiện của skill `/advise` (`.claude/skills/advise/SKILL.md`) → gọi `solution-advisor` chế độ `solution` kèm bản `options`; khả thi, chi phí hay rủi ro thay đổi thì giao strategist cập nhật.
+- **GATE 2:** bảng so sánh 2–3 hướng (giá trị sớm, rủi ro, chi phí, khó đảo ngược) + khuyến nghị, kèm ý kiến advisor nếu có. User chọn hoặc trộn. Chỉ có một hướng hợp lý thì strategist nói rõ và có thể gộp GATE 2 vào GATE 3.
 
 ## Bước 3 — Lộ trình
 - Giao `strategist` chế độ `roadmap` kèm hướng đã chọn.
