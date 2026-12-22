@@ -1,6 +1,7 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { PageLayout, TopbarActions } from "../../../../shared/ui/PageLayout.tsx";
 import { IssueReader } from "./IssueReader.tsx";
+import { PageIssueLink } from "./issue-links.tsx";
 import { IssueTrail } from "./IssueTrail.tsx";
 
 const route = getRouteApi("/issues/$id");
@@ -12,6 +13,7 @@ export function IssueRoute() {
     <IssueReader
       key={id}
       issueId={id}
+      issueLink={PageIssueLink}
       frame={({ label, controls, mode, children }) => (
         <PageLayout
           topbar={

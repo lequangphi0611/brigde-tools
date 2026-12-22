@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useIsAdmin } from "../../../../shared/api/viewer-role.ts";
 import { formatTime } from "../../../../shared/lib/format-time.ts";
 import { Button } from "../../../../shared/ui/Button.tsx";
@@ -12,6 +12,9 @@ import type { ContentDto } from "./api.ts";
 import { ContentBlock } from "./ContentBlock.tsx";
 import { defaultJaOpen } from "./content-block.ts";
 import { issueLabel } from "./issue-label.ts";
+import type { IssueLinkComponent } from "./issue-links.tsx";
+import { showSubIssues } from "./issue-relations.ts";
+import { IssueParentLine, RelationsError, SubIssueBlock } from "./IssueRelations.tsx";
 import { QueuePausedNote, RelistenDone, UnlistenedNotice } from "./ListeningNotices.tsx";
 import { InterestAssignedNote, InterestControl } from "./InterestControl.tsx";
 import { MarkReadControl } from "./MarkReadControl.tsx";
@@ -22,6 +25,7 @@ import { useAutoMarkRead } from "./use-auto-mark-read.ts";
 import { TranslateNowControl } from "./TranslateNowControl.tsx";
 import { showTranslateNow, TRANSLATE_NOW_AI_KEY_LINK, TRANSLATE_NOW_CLOSED_NOTE, TRANSLATE_NOW_ERROR_TEXT, translateNowNotices } from "./translate-now.ts";
 import { useIssuePage } from "./use-issue-page.ts";
+import { useIssueRelations } from "./use-issue-relations.ts";
 import { useRelisten } from "./use-relisten.ts";
 import { useTranslateNow } from "./use-translate-now.ts";
 import { useMarkIssueRead, useMarkIssueUnread } from "../unread/index.ts";
@@ -46,12 +50,17 @@ interface IssueReaderProps {
   readonly frame: (parts: IssueFrameParts) => ReactNode;
   /** Nút trong `issue-not-found`: mặc định "Về Inbox". */
   readonly notFoundAction?: ReactNode;
+  /** Link tới issue khác trong khối quan hệ (054b D-3): trang đầy đủ `Link` tới `/issues/$id`, panel `issuePanelNav(..., { push: true })`. */
+  readonly issueLink: IssueLinkComponent;
 }
 
 /** Ruột trang issue (008): tiếng Việt và tiếng Nhật song song, tự cập nhật, các trạng thái. Không biết vỏ nào bao quanh. */
-export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps) {
+export function IssueReader({ issueId, frame, notFoundAction, issueLink }: IssueReaderProps) {
   const isAdmin = useIsAdmin();
   const { value, retry } = useIssuePage(issueId);
+  // 054b: quan hệ cha/con tải song song với trang (query riêng); chỉ hiện ở `ok` và "chưa tải nội dung".
+  const rootRef = useRef<HTMLDivElement>(null);
+  const relations = useIssueRelations(issueId, rootRef);
   const translateNowCount = value.state === "ok" ? value.data.translateNow.count : 0;
   const translateNow = useTranslateNow(issueId, translateNowCount);
   const relisten = useRelisten(issueId);
@@ -69,7 +78,16 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
     saveViewMode(next);
   };
   const layout = (label: string, controls: ReactNode, children: ReactNode) =>
-    frame({ label, controls, mode, children: <div className={styles.reader}>{children}</div> });
+    frame({
+      label,
+      controls,
+      mode,
+      children: (
+        <div ref={rootRef} className={styles.reader}>
+          {children}
+        </div>
+      ),
+    });
 
   if (value.state === "loading") {
     return layout(
@@ -86,7 +104,19 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
     return layout(
       "Issue",
       null,
-      <Notice variant="error" role="alert" testId="issue-load-error" title="Không tải được issue" actions={<Button variant="primary" onClick={retry}>Thử lại</Button>}>
+      <Notice variant="error" role="alert" testId="issue-load-error" title="Không tải được issue" actions={
+          <Button
+            variant="primary"
+            onClick={() => {
+              retry();
+              // 054b UI-6: lỗi chặn cả trang lẫn quan hệ (vd. mất kết nối) thì thử lại cả hai, không kẹt dòng lỗi của khối.
+              relations.retryIfFailed();
+            }}
+          >
+            Thử lại
+          </Button>
+        }
+      >
         <p>App không phản hồi. Kiểm tra app còn đang chạy rồi thử lại.</p>
       </Notice>,
     );
@@ -101,14 +131,30 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
     );
   }
   const { issue, contents, read, queue, interest } = value.data;
+  // 054b UI-1, UI-2, UI-6: dòng cha, khối sub-issue, hoặc dòng lỗi của query quan hệ (không gì khi đang tải / 404 / không quan hệ).
+  const rel = relations.view;
+  const parentLine = (beforeMessage: boolean) =>
+    rel !== null && rel.parent !== null ? (
+      <IssueParentLine parent={rel.parent} viewedRepo={issue.repo} IssueLink={issueLink} linkRef={relations.parentLinkRef} beforeMessage={beforeMessage} />
+    ) : null;
+  const subIssueBlock = (afterMessage: boolean) =>
+    rel !== null && rel.subIssues !== null && showSubIssues(rel) ? (
+      <SubIssueBlock subIssues={rel.subIssues} viewedRepo={issue.repo} IssueLink={issueLink} headingRef={relations.headingRef} afterMessage={afterMessage} />
+    ) : relations.showError ? (
+      <RelationsError retrying={relations.retrying} onRetry={relations.onRetry} afterMessage={afterMessage} />
+    ) : null;
   if (!issue.contentsLoaded) {
     return layout(
       "Issue",
       null,
-      <PageMessage title="Issue chưa tải nội dung" testId="issue-not-loaded">
-        <p>App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment.</p>
-        <PageMessageMuted>Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub.</PageMessageMuted>
-      </PageMessage>,
+      <>
+        {parentLine(true)}
+        <PageMessage title="Issue chưa tải nội dung" testId="issue-not-loaded">
+          <p>App mới ghi nhận issue này trên board, chưa tải title, mô tả và comment.</p>
+          <PageMessageMuted>Nội dung sẽ được tải và dịch khi issue có thay đổi trên GitHub.</PageMessageMuted>
+        </PageMessage>
+        {subIssueBlock(true)}
+      </>,
     );
   }
 
@@ -166,6 +212,7 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
     <>
       <header className={styles.head}>
         <div className={styles.headMain}>
+          {parentLine(false)}
           {viTitle !== null ? (
             <>
               <h1 id="issue-panel-title" className="t-title-page" lang="vi" data-testid="issue-title-vi">{viTitle}</h1>
@@ -286,6 +333,7 @@ export function IssueReader({ issueId, frame, notFoundAction }: IssueReaderProps
       ) : null}
 
       {contents.filter((c) => c.kind !== "comment").map(renderBlock)}
+      {subIssueBlock(false)}
       {comments.length > 0 ? <h2 className={`${styles.sectionTitle} t-title-section`}>Bình luận ({comments.length})</h2> : null}
       {comments.map(renderBlock)}
     </>,

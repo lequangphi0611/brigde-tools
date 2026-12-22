@@ -1,0 +1,38 @@
+/* Khối quan hệ của trang issue / panel (054b UI-1…UI-7). Một bố cục cho mọi bề rộng; mọi flex con co được (không cuộn ngang). */
+
+/* UI-1: dòng "Issue cha" (đầu `.headMain`, trên h1; ở "chưa tải nội dung" trước `issue-not-loaded`). */
+.parent { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; margin: 0; color: var(--ink-muted); }
+.parentBeforeMessage { margin: 0 0 var(--space-3); }
+.parentLabel { flex: none; }
+.parentLink { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: baseline; gap: var(--space-1); color: var(--ai); text-decoration: none; }
+.parentLink:hover { text-decoration: underline; }
+.parentLink > svg { flex: none; align-self: center; }
+.parentText { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { flex: none; }
+
+/* UI-2: khối Sub-issue (sau mô tả, trước "Bình luận"; ở "chưa tải nội dung" sau `issue-not-loaded`). */
+.subIssues { max-width: var(--measure); min-width: 0; }
+.heading { margin: var(--space-8) 0 var(--space-2); }
+.headingAfterMessage { margin-top: var(--space-6); }
+.list { list-style: none; margin: 0; padding: 0; }
+.more { margin: var(--space-2) 0 0; }
+.count { margin: var(--space-2) 0 0; color: var(--ink-muted); }
+
+/* UI-3, UI-4: một dòng = một link cả dòng, hai hàng. */
+.row { min-width: 0; border-bottom: 1px solid var(--border-subtle); }
+.rowLink { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 44px; padding: var(--space-2) var(--space-3); margin: 0 calc(-1 * var(--space-3)); border-radius: var(--radius-md); color: var(--ink); text-decoration: none; }
+.rowLink:hover { background: var(--surface-2); }
+.rowLink:hover .title { text-decoration: underline; }
+.line1 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-width: 0; }
+.ref { color: var(--ink-muted); }
+.row[data-closed="true"] .title { color: var(--ink-muted); }
+.line2 { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: center; min-width: 0; color: var(--ink-muted); }
+.strong { color: var(--ink); }
+.assignees { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.assignees > svg { flex: none; }
+
+/* UI-6: lỗi lần đầu của query quan hệ, ở chỗ của khối. */
+.relError { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-6) 0 0; max-width: var(--measure); }
+.relErrorAfterMessage { margin-top: var(--space-6); }
+.relErrorText { margin: 0; display: flex; gap: var(--space-2); align-items: flex-start; color: var(--status-failed); }
+.relErrorText > svg { flex: none; margin-top: 3px; }
