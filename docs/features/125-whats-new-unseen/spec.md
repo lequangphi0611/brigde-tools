@@ -1,6 +1,6 @@
 # 125 — Server: đợt "Có gì mới" chưa xem của tôi + dấu đã xem
 
-- Trạng thái: approved
+- Trạng thái: done
 - Tool: platform (nền tảng dùng chung mọi tool; người dùng đầu tiên của route: modal 126)
 - Context: **Có gì mới** (`whats-new`, thêm `application/` + bảng dấu đã xem) + `server/` (route nền tảng `app`, lắp ráp, tín hiệu đẩy) + `test-harness/` (thư mục đợt giả). Identity & Access chỉ được **đọc** qua port do composition root cài (ngày tạo tài khoản); không đổi tool translator/worklog-assistant, `packages/*`, web
 - Cần UI: **không** (roadmap ghi UI "–"; modal là 126. Hành vi người dùng khoá bằng e2e mức API, xem "Khoá bằng")
@@ -314,3 +314,6 @@ Chiến dịch release-notes uỷ quyền toàn bộ cho orchestrator; mỗi câ
 | 3 Khoá hành vi | 2026-12-22 | e2e-writer (subagent general-purpose đọc `.claude/agents/e2e-writer.md`): `e2e/specs/125-whats-new-unseen.spec.ts` 10 test mức API (AC-1..AC-9, AC-12) + fixture `seedWhatsNewBatches`, `whatsNewBatchFile` trong `e2e/support/harness.ts`. Máy không có trình duyệt Playwright: e2e không chạy tại máy; đã xác nhận bằng curl trên app fake rằng hai route và `/__test__/whats-new/batches` đều 404 (đỏ vì thiếu tính năng). GATE 3 duyệt theo quyền uỷ campaign; `pnpm e2e:lock` |
 | 4 Implement | 2026-12-22 | implementer (subagent general-purpose đọc `.claude/agents/implementer.md`), hai lượt: bước 1–4 (34ed5db, 6e5fd75, 4e22d92, 3128c4b), bước 5–8 (fb23b24, 20e3b4b, 0947904, 45a43d4). Migration 0040 (main dừng ở 0039, không PR khác mở). Lệch nhỏ ghi ở ADR-0059 "Ghi nhận khi triển khai (125)". Đi lại 10 test e2e bằng request HTTP trên app fake: khớp cả 10 |
 | 5 Verify | 2026-12-22 | orchestrator tại máy: `pnpm typecheck` xanh, `pnpm test` 516 file / 7583 qua / 1 skip, `pnpm e2e:lock:check` OK. E2E thật chạy ở CI (máy không có trình duyệt Playwright) |
+| 6 Review | 2026-12-22 | reviewer (subagent general-purpose đọc `.claude/agents/reviewer.md`): APPROVE, không must-fix. Should-fix 1 (thiếu nháp) xử lý ở 6b; should-fix 2 (route im lặng dựa chuỗi viết tay ở hai nơi) sửa: `WHATS_NEW_SEEN_PATH` export từ `whats-new-api.ts`, `route-signals.ts` và test dùng chung; nit tên file trong log: thêm `\p{Cf}`; nit mã trơn khác `invalid_json` gán `unreadable`: để lại (bộ đọc 122 hiện chỉ có một mã trơn khác) |
+| 6b Có gì mới | 2026-12-22 | không có note. Gọi bằng dự phòng: `whats-new-writer` vẫn chưa đăng ký theo tên trong phiên này → subagent general-purpose đọc file agent, chế độ `soạn`. `whats-new-files.test.ts` xanh tại máy |
+| 7 Đóng | 2026-12-22 | roadmap ✅; chung PR #40 của campaign (mục "Có gì mới" của mô tả PR thêm dòng 125) |
