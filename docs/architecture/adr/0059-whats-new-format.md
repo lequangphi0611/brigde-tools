@@ -1,8 +1,8 @@
 # ADR-0059: Có gì mới: định dạng Mục nháp và Đợt phát hành, quy tắc chưa phát hành
 
-- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": Accepted (2026-12-22, story 125 implement; Proposed ở bước phân tích); mục "Quyết định (126)": Accepted (2026-12-22, story 126 implement; Proposed ở bước phân tích)
+- Trạng thái: Accepted (2026-12-22, story 122 implement; Proposed ở bước phân tích) cho các mục "(122)"; mục "Quyết định (125)": Accepted (2026-12-22, story 125 implement; Proposed ở bước phân tích); mục "Quyết định (126)": Accepted (2026-12-22, story 126 implement; Proposed ở bước phân tích); mục "Quyết định (128)": Proposed (2026-12-22, bước phân tích story 128)
 - Ngày: 2026-12-22
-- Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 126 (modal ở web, `docs/features/126-whats-new-modal/spec.md`), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản), ADR-0037 (tín hiệu đẩy, 125), ADR-0017 (route `/api/*`, 125)
+- Liên quan: story 122 (`docs/features/122-whats-new-format/spec.md`, viết ADR này), 125 (bổ sung phần server), 126 (modal ở web, `docs/features/126-whats-new-modal/spec.md`), 123/124 (agent soạn/gom viết theo định dạng này), 128 (kiểm G4, `docs/features/128-whats-new-g4-check/spec.md`, bổ sung mục 18); epic `docs/product/epics/release-notes.md` (mục 5 "Ràng buộc", mục 9 "Những điểm gần như cố định" và "ADR cần viết" 1, mục 10 "ADR cần viết" 1); ADR-0028 (cấu trúc theo tool, context nền tảng ở `contexts/`), ADR-0026 (`Release` = thư mục cài, `build-info.json`), ADR-0027 (deploy/rollback), ADR-0008 (migration chỉ tiến), ADR-0031 (quyền tool), ADR-0048 (mốc theo tài khoản), ADR-0037 (tín hiệu đẩy, 125), ADR-0017 (route `/api/*`, 125)
 
 ## Bối cảnh
 - Epic release-notes (approved 2026-12-16) chốt: nội dung "Có gì mới" là **file trong repo**, mỗi story một **Mục nháp**, mỗi lần gom một **Đợt phát hành**; owner duyệt câu chữ trong PR; kiểm "không từ kỹ thuật" bằng unit test trong `pnpm verify` (G5); "chưa phát hành" = nháp chưa thuộc đợt nào; server đọc đợt lúc khởi động (125).
@@ -128,6 +128,17 @@ Modal "Có gì mới" ở web (spec `docs/features/126-whats-new-modal/spec.md`,
 - `PUT /api/whats-new/seen` qua `useMutation` (`mutationFn: putWhatsNewSeen`, không invalidate gì; review 126 should-fix): nhóm ≤ 50 id gửi song song, `Promise.allSettled` nuốt lỗi; cờ `ref` chặn gửi hai lần khi Escape và bấm nút trùng nhau. **Không dùng `keepalive`** (khuyến nghị của spec D-4, không phải AC): request `keepalive` của Chromium do tiến trình trình duyệt gửi và chưa kiểm được việc e2e chặn/đếm nó; đóng rồi tải lại ngay có thể mất PUT → đợt hiện lại một lần (phía an toàn của D-4).
 - Chặn lan truyền: `stopPropagation` cho **mọi** `keydown` trong nội dung hộp (một `div` `display: contents` bọc con của `Dialog`), không chỉ Escape: trang phía sau đã inert, nên phím `j`/`k` của panel issue cũng không được bước issue. Không `preventDefault` (để `cancel` của `<dialog>` chạy). `Dialog` primitive không đổi.
 - Focus: lưu phần tử đang có focus lúc render đầu (trước `showModal()`); đóng xong trả về đó chỉ khi focus đang ở `body` và phần tử còn trong DOM, không bị vô hiệu.
+
+## Quyết định (128)
+Kiểm G4 của epic ("mọi story ✅ kể từ khi epic chạy có Mục nháp hoặc không có note") trong `pnpm verify` (spec `docs/features/128-whats-new-g4-check/spec.md`, D-1..D-8). Không đổi định dạng mục 2, kiểm 122, lệnh gom, server.
+
+### 18. Kiểm đủ nháp (G4)
+- **Nguồn "story ✅":** `docs/product/roadmap.md` (bắt buộc) + mọi `docs/product/tools/<tool>/roadmap.md`; không đọc epic. Dòng ✅ = dòng bảng có ô đầu là `<số story> ✅` (số theo `storyNumberOfDir`), bỏ qua khối code rào; một số ở nhiều dòng/file tính một lần.
+- **Mốc = tập miễn đóng băng**, không phải "số ≥ 122": story ✅ phải có nháp trừ khi nằm trong `WHATS_NEW_EXEMPT_STORIES` (96 số đã ✅ lúc bật kiểm, đều < 122; không thêm số, test khoá số lượng). Lý do: số story không theo thứ tự thời gian, story số cũ (014, 036, 118s…) có thể ✅ sau khi epic chạy; "≥ 122" sẽ sót chúng.
+- **Đạt** ⇔ có file `whats-new.json` trong ít nhất một thư mục `docs/features/<số>-*` cùng số (có ghi chú hay không có note đều được). File sai định dạng chỉ do kiểm mục 6 báo. Story ✅ không có thư mục spec là thiếu.
+- **Thông báo:** mỗi story thiếu một dòng `<file roadmap>: story <số> đã ✅ nhưng …` kèm đường dẫn nháp mong đợi, sắp theo số, đủ mọi story trong một lần chạy.
+- **Chỗ đặt:** luật thuần (`doneStoriesIn`, `storiesMissingDraft`, tập miễn) ở `domain/`; đọc roadmap + quét thư mục (`whatsNewRoadmapFiles`, `whatsNewCoverageProblems`) ở `infrastructure/`; `scripts/whats-new/whats-new-files.test.ts` chỉ gọi hàm, mong `[]`. Hàm riêng, không gộp vào `whatsNewRepoProblems`: gom (124, `pnpm -s whats-new-unreleased`) không bị chặn vì story thiếu nháp.
+- Bật kiểm kèm nháp bù "không có note" cho 143 (bugfix CI/test ✅ trước khi có kiểm).
 
 ## Hệ quả
 - Agent soạn (123) và gom (124) viết JSON theo mục 2; owner đọc trong diff PR.
