@@ -5,6 +5,10 @@ import { PageLayout, TopbarTitle } from "../../../../shared/ui/PageLayout.tsx";
 import { dayBar, dayParamOf } from "./day-bar-logic.ts";
 import { copy } from "./day-copy.ts";
 import { useJiraFlavor } from "../../shared/use-jira-flavor.ts";
+import { useWorklogReminder } from "../reminder/index.ts";
+import { DayDrafts } from "./DayDrafts.tsx";
+import { draftBlockView, draftDateOf } from "./day-drafts-logic.ts";
+import { useDayDrafts } from "./use-day-drafts.ts";
 import { connectionNoticeOf, dayPageDate, dayView, errorCopyOf, errorDataOf } from "./day-logic.ts";
 import { DayBar } from "./DayBar.tsx";
 import { DaySummary } from "./DaySummary.tsx";
@@ -28,6 +32,13 @@ export function WorklogDayPage() {
   const flavor = useJiraFlavor();
   const view = dayView(read, fetching);
   const pageDate = dayPageDate(view, date);
+  // 130: khối "Nháp chưa log" (đọc DB, không gọi Jira; hiện cả khi Jira lỗi hay chưa kết nối). Query nhắc đã mount ở shell: không thêm request.
+  const reminder = useWorklogReminder();
+  const draftDate = draftDateOf({ urlDate: date, readDate: read?.kind === "ok" ? read.day.date : null, reminderToday: reminder.data?.today ?? null });
+  const drafts = useDayDrafts(draftDate);
+  const draftView = draftBlockView(view.state, drafts.read);
+  const draftBlock =
+    draftView.kind === "hidden" || draftDate === null ? null : <DayDrafts view={draftView} date={draftView.kind === "list" ? draftView.date : draftDate} onRetry={drafts.reread} />;
 
   const goTo = (day: string | null) =>
     void navigate({ to: "/worklog-assistant/day", search: day === null ? {} : { date: day } });
@@ -35,7 +46,7 @@ export function WorklogDayPage() {
   let body;
   if (view.state === "unset" || view.state === "not_connected" || view.state === "needs_reentry") {
     const notice = connectionNoticeOf(view.state, flavor.data);
-    body = (
+    const connectionNotice = (
       <Notice
         variant={view.state === "needs_reentry" ? "warning" : "default"}
         role="note"
@@ -51,6 +62,12 @@ export function WorklogDayPage() {
       >
         <p>{notice.body}</p>
       </Notice>
+    );
+    body = (
+      <>
+        {connectionNotice}
+        {draftBlock}
+      </>
     );
   } else if (view.state === "invalid_date") {
     body = (
@@ -108,6 +125,7 @@ export function WorklogDayPage() {
       <>
         <DayBar bar={bar} labelId={LABEL_ID} onGo={goTo} />
         {content}
+        {draftBlock}
       </>
     );
   }

@@ -38,3 +38,15 @@
 .ticket { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .issue { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--ai); font-family: var(--font-mono); font-size: 14px; line-height: 24px; font-weight: 500; }
 .summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 130: khối "Nháp chưa log" — cùng thẻ `.block` và bảng của khối tổng; tổng nháp nhỏ hơn "Tổng: …" của Jira để không lẫn hai tổng. */
+.draftsHead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); min-width: 0; }
+.draftsTitle { margin: 0; }
+.draftsLink { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-1); color: var(--ai); }
+.draftsTotal { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.draftsError { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.draftsError p { margin: 0; }
+.cDraftTicket { width: 120px; }
+.cDraftRef { width: 180px; }
+.draftTicket { font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oneLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
