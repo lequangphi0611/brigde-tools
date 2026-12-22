@@ -1,6 +1,6 @@
 # 145 — Khung tool Todo và bảng sticky đầu tiên
 
-- Trạng thái: draft
+- Trạng thái: approved (orchestrator duyệt theo quyền uỷ spec+review, 2026-12-22; câu hỏi mở trình user ở GATE design)
 - Tool: todo
 - Context: **Task Board** (`tools/todo/contexts/task-board` dưới `apps/app/src`, mới) + shell (registry web, danh mục tool backend). Không đổi Identity & Access, translator, worklog-assistant, `packages/*`
 - Cần UI: **có** (mục UI chờ designer)
@@ -79,7 +79,9 @@ Scenario: AC-5 Lưu việc thất bại không mất chữ
   And ô ghi nhanh vẫn có "Việc sau" và giữ con trỏ
   When hết lỗi và bấm "Thử lại"
   Then việc được lưu, đúng một bản, cả khi lần trước server đã lưu nhưng câu trả lời bị mất
-  And với một dòng "Chưa lưu" khác, bấm "Bỏ" thì dòng biến mất và không có việc nào được tạo
+  And với một dòng "Chưa lưu" khác mà server đã trả lỗi rõ ràng (500), bấm "Bỏ" thì dòng biến mất và không có việc nào được tạo
+  When server đã lưu nhưng câu trả lời bị mất (mất mạng, quá giờ) và đọc lại được bảng
+  Then việc hiện là đã lưu, đúng một bản, không thành dòng "Chưa lưu"
 
 Scenario: AC-6 Rời trang khi còn việc đang lưu hoặc chưa lưu
   Given có một việc đang lưu và một dòng "Chưa lưu"
@@ -88,6 +90,8 @@ Scenario: AC-6 Rời trang khi còn việc đang lưu hoặc chưa lưu
   And đóng hoặc tải lại tab khi còn dòng như vậy thì trình duyệt hỏi xác nhận
   And không còn dòng nào như vậy thì trình duyệt không hỏi
   And đăng xuất rồi người khác đăng nhập trong cùng tab thì không thấy và không gửi dòng đó
+  When phiên hết hạn (401) lúc đang lưu, rồi chính người đó đăng nhập lại trong cùng tab
+  Then dòng vẫn còn, là "Chưa lưu", và "Thử lại" được
 
 Scenario: AC-7 Enter của bộ gõ không ghi việc
   Given bộ gõ đang ghép chữ trong ô ghi nhanh hoặc ô tên sticky (sự kiện phím có isComposing = true)
@@ -140,6 +144,8 @@ Scenario: AC-12 Tick thất bại
   When tick A
   Then A trở về chưa xong và sticky có câu lỗi nhắc tên A, câu này mất ở lần tick thành công kế tiếp
   And ô ghi nhanh và chữ đang gõ không bị ảnh hưởng
+  When server trả lời chậm và người dùng tick rồi bỏ tick A liền nhau
+  Then trạng thái cuối trên màn và sau khi tải lại đều là lần bấm cuối (chưa xong)
 
 Scenario: AC-13 Sticky nhiều việc không phá cái nhìn bao quát
   Given màn hình 1280×800, bốn sticky, sticky đầu có 60 việc với tên dài ngắn khác nhau
@@ -193,6 +199,7 @@ Scenario: AC-19 Luật của API và log
   Then GET là "read", mọi route ghi là "self"; thiếu JSON → 415; thân lạ, thừa trường, quá 4 KiB → 400
   And server kiểm lại mọi luật ở AC-8, AC-10, AC-13 (kể cả ký tự xuống dòng, ký tự điều khiển → 400)
   And gửi lại cùng clientKey trả về đúng sticky/việc đã tạo, không tạo thêm; clientKey của người khác không ảnh hưởng
+  And gửi lại một sticky đã lưu không bị báo trùng tên; gửi lại việc thứ 200 hay sticky thứ 20 đã lưu không bị báo đủ giới hạn
   And không dòng log nào chứa tên sticky hay tên việc
 
 Scenario: AC-20 Màu sticky đọc được ở cả hai theme
@@ -226,14 +233,34 @@ AC-7 không chứng minh được với Unikey/EVKey thật: cần thử tay tr�
 **Dữ liệu**, migration 0041 (`STRICT`; không khoá ngoại sang `user_account`, như 0021):
 - `todo_sticky(id, user_id, name, color, client_key, created_at)`, `UNIQUE (user_id, client_key)`.
 - `todo_task(id, user_id, sticky_id → todo_sticky, title, client_key, created_at, done_at NULL)`, `UNIQUE (user_id, client_key)`.
+- `id INTEGER PRIMARY KEY AUTOINCREMENT` ở **cả hai bảng**: 146 xoá được việc, 147 lưu `{kind, id}`; thiếu nó SQLite có thể cấp lại id cũ và mục Hôm nay trỏ sang việc khác (tiền lệ migration 0015, 0023).
+- Khoá ngoại `sticky_id` không `ON DELETE CASCADE` (ADR-0008: dựng lại bảng cha sẽ xoá dây chuyền). Không `UNIQUE` tên sticky ở DB, luật nằm ở domain.
+- Mọi câu SQL, kể cả `UPDATE`, lọc theo `user_id`; thêm việc phải kiểm sticky thuộc người gọi.
 - Chưa có cột thứ tự: 145 xếp theo `id`; 146 thêm cột và gieo từ `id`.
 - `color` là số 1–6, kiểm ở domain, không `CHECK` ở DB, để đổi bảng màu không cần migration.
 
 **`clientKey`:** web sinh một khoá cho mỗi lần Enter, gửi lại khi thử lại. Lý do: câu trả lời mất mà gửi lại sẽ thành hai việc, và 145 chưa xoá được. GET trả `clientKey` để web biết dòng chờ nào đã có trên server, tránh hiện đôi khi tín hiệu đẩy tới trước câu trả lời. **Không dùng `crypto.randomUUID`**: hàm đó chỉ có ở origin an toàn, mà member mở app qua `http` trong LAN; dùng `crypto.getRandomValues`.
 
-**Hàng chờ ghi nhanh (web):** giữ ở store cấp module, không ở state component (tiền lệ `apps/app/web/src/app/new-version/version-store.ts`), vì rời trang ngay sau Enter vẫn phải gửi tiếp. Mỗi sticky gửi tuần tự để giữ thứ tự; hạn 15 giây mỗi lần; một dòng lỗi không chặn dòng sau. Store gắn với người đang đăng nhập, đổi người thì bỏ. Chỉ chứa việc **chưa có** trên server, nên không vi phạm luật "không chép dữ liệu server vào state". Không lưu `localStorage` (tên việc không nên nằm lại trên máy dùng chung).
+**Thứ tự kiểm ở server:** trong cùng transaction, tìm `clientKey` của người gọi **trước**, rồi mới xét trùng tên và giới hạn.
 
-**Đồng bộ tab:** chủ đề `todo.board`, người nhận `toolTarget` → query `["todo","board"]`. Không poll.
+**Hàng chờ ghi nhanh (web):** giữ ở store cấp module, không ở state component (tiền lệ `apps/app/web/src/app/new-version/version-store.ts`), vì rời trang ngay sau Enter vẫn phải gửi tiếp. Một hàng chờ chung cho cả bảng, gửi tuần tự để giữ thứ tự; hạn 15 giây mỗi lần; một dòng lỗi không chặn dòng sau. Store gắn với `username` đang đăng nhập (`SessionDto` không có id), đổi người hoặc chủ động đăng xuất thì bỏ. Dòng gửi lại muộn đứng sau các việc đã lưu trước nó (xếp theo `id`). Chỉ chứa việc **chưa có** trên server, nên không vi phạm luật "không chép dữ liệu server vào state". Không lưu `localStorage` (tên việc không nên nằm lại trên máy dùng chung).
+
+Khi một lần gửi không thành:
+
+| Kết quả | Xử lý |
+|---|---|
+| Mất mạng, quá giờ (**chưa rõ** đã lưu chưa) | Đọc lại bảng, đối chiếu `clientKey`: có → coi là đã lưu; không, hoặc không đọc được → "Chưa lưu". Khi không đọc được, "Bỏ" chỉ gỡ dòng ở máy, không hứa là chưa tạo |
+| 4xx khác, 5xx | "Chưa lưu" kèm lý do |
+| 401 | Dừng hàng chờ, giữ dòng; đúng người đó đăng nhập lại thì "Thử lại" được |
+| 403, 404 | Giữ chữ, nói lý do, không tự gửi lại |
+
+Tab khác đổi tài khoản: cookie dùng chung nên lần gửi đi bằng phiên mới, server trả 404 (AC-15), không ghi nhầm bảng.
+
+**Ghi thành công:** huỷ GET đang chạy, gộp kết quả vào cache, gỡ dòng chờ, rồi tải lại. Tab đang ghi không phụ thuộc tín hiệu đẩy.
+
+**Tick:** mỗi việc chỉ một `PUT` đang chạy, giữ ý định cuối và gửi tiếp nếu khác; tránh hai `PUT` tới ngược thứ tự.
+
+**Đồng bộ tab:** chủ đề `todo.board`, người nhận `toolTarget` → query `["todo","board"]`, thêm vào `REREAD_AFTER_IN_FLIGHT` (`apps/app/web/src/shared/api/change-feed/topics.ts`) vì tín hiệu tới lúc GET đang chạy bị gộp mất. Đọc bằng `usePolledQuery`, có poll dự phòng 60/30 giây theo ADR-0037 mục 8.
 
 ## Test phải sửa vì có tool thứ ba
 
@@ -286,6 +313,10 @@ Chờ bước design. Yêu cầu cho designer:
 - Cấp tool cho member. Trước khi cấp phải nói rõ tên việc nằm dạng rõ trong `app.db` và bản sao lưu (R9).
 - Hiện giờ tạo/xong trên màn (chỉ lưu và trả qua API).
 
+## Để lại cho story sau
+- **146:** nên xoá mềm (`deleted_at`), vì hoàn tác cần giữ id và lần gửi lại trễ cùng `clientKey` không được dựng lại việc đã xoá. Giới hạn số việc xong trả về mỗi sticky, kèm tổng `doneCount`; e2e 145 không khoá "hiện toàn bộ việc đã xong".
+- **147:** id issue là TEXT, id việc là số; cột tham chiếu của bảng Hôm nay phải chứa được cả hai.
+
 ## Giả định (làm theo, sai thì báo)
 1. Tên tool "Todo", mục "Bảng việc", URL `/todo`; đứng sau Worklog Assistant ở sidebar.
 2. Giới hạn: tên việc 200 ký tự, tên sticky 40, 20 sticky mỗi người, 200 việc **chưa xong** mỗi sticky (không tính việc đã xong, để không ai kẹt khi chưa có xoá).
@@ -305,16 +336,17 @@ Mặc định làm theo phương án đề xuất; user xem ở GATE design.
 
 Nếu lúc implement thấy vượt, cắt theo thứ tự, báo user trước:
 1. AC-6 phần hỏi xác nhận khi đóng tab.
-2. AC-14 (hai tab tự cập nhật): còn lại tải lại khi quay về tab.
+2. Không cắt AC-14: cơ chế đẩy có sẵn, cắt tiết kiệm rất ít.
 
 Nếu vẫn vượt thì tách, lát đầu vẫn dùng được trên màn:
+**Không tách theo hướng này trước khi hỏi user** (điều kiện dừng của chiến dịch); lát đầu mất tính năng gõ nhanh, tức tiêu chí sống còn. Cách khác: khung tool và token trước, bảng và ghi nhanh sau.
 - **145a:** khung tool, quyền, token, tạo sticky, ghi việc và tick; lưu lỗi thì giữ chữ và cho thử lại (AC-1, 2, 3, 5, 7–13, 15–20). Ô khoá trong lúc lưu.
 - **145b:** hàng chờ gõ nhanh hơn mạng, giữ dòng khi rời trang, hai tab (AC-4, 6, 14).
 
 ## Kế hoạch implement
 Mỗi bước một commit, theo TDD.
 1. **Domain:** kiểu `Sticky`, `TodoTask`; `parseStickyName`, `parseTaskTitle` (NFC, trim, đếm theo ký tự Unicode), `StickyColor`, luật trùng tên, giới hạn, `doneDecision` (AC-8, 10, 18). Kiểm: unit thuần.
-2. **Application:** port `TaskBoardRepository`; use case `GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`; ghi trong `UnitOfWork.run`; giờ từ `Clock` (AC-15, 18, 19). Kiểm: unit.
+2. **Application:** port `TaskBoardRepository`; use case `GetBoard`, `AddSticky`, `AddTask`, `SetTaskDone`; ghi trong `UnitOfWork.run`; giờ từ `Clock` (AC-15, 18, 19). Kiểm: unit, gồm log ở nhánh lỗi DB.
 3. **Infrastructure:** migration 0041 + `SqliteTaskBoardRepository`; sửa `run-user.test.ts`. Kiểm: `migrations.test.ts`, repository trên `:memory:`.
 4. **HTTP và nền tảng:** `todo` vào `GRANTABLE_TOOLS`; `registerTodoApi` + dòng gọi ở `server/app.ts`; lắp ở composition root cho cả nhánh thật và fake; chủ đề `todo.board`; sửa unit ở bảng trên (AC-15, 16, 19). Kiểm: `pnpm test`.
 5. **Token:** sáu màu theo design, `pnpm tokens`, `sticky-colors.test.ts`, cập nhật `docs/architecture/design-tokens.md` (AC-20).
@@ -328,3 +360,5 @@ E2e 088 do `e2e-writer` sửa đúng hai dòng ở trên; user xem rồi mới `
 | Bước | Thời điểm | Kết quả |
 |---|---|---|
 | 1 Phân tích | 2026-12-22 | Spec draft, 20 AC, cỡ M sát trần, 4 câu hỏi mở. Rà test bằng bản sao tạm có tool `todo` giả |
+| 1b Tư vấn | 2026-12-22 | advisor (solution): khuyên giữ một story, làm hàng chờ ngay, sửa 7 điểm; quyết theo cả 7 (id không tái dùng, lỗi "chưa rõ" đối chiếu `clientKey`, đọc lại sau GET đang chạy, poll dự phòng, 401/403/404 và đổi người, tick tuần tự, `clientKey` trước giới hạn). Không cần ADR |
+| GATE 1 | 2026-12-22 | Orchestrator duyệt theo quyền uỷ. 4 câu hỏi mở theo đề xuất, trình user ở GATE 2; câu 1 (146 trước 147) đổi thứ tự chiến dịch nên chờ user quyết |

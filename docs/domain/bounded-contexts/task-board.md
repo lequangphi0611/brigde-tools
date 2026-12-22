@@ -1,4 +1,4 @@
-# Bounded Context: Task Board (145, draft)
+# Bounded Context: Task Board (145)
 
 Vị trí: `tools/todo/contexts/task-board` dưới `apps/app/src` (tạo ở 145). Tool: `todo`. Spec: `docs/features/145-todo-sticky-board/spec.md`. Vision và lộ trình: `docs/product/tools/todo/vision.md`, `docs/product/tools/todo/roadmap.md`.
 
@@ -14,7 +14,8 @@ Mục đích: giữ bảng việc riêng của từng người, gồm sticky (ch
 - Tên sticky không trùng trong bảng của một người, không phân biệt hoa thường. Tên việc được trùng.
 - Tối đa 20 sticky mỗi người, 200 việc chưa xong mỗi sticky (việc đã xong không tính).
 - `doneAt` là lần đầu báo xong; lặp lại không đổi; bỏ tick về `null`. `createdAt` không đổi. Thời gian ISO UTC từ `Clock`.
-- `clientKey` duy nhất theo người: thêm lại cùng khoá trả về thứ đã tạo.
+- `clientKey` duy nhất theo người: thêm lại cùng khoá trả về thứ đã tạo, xét trước luật trùng tên và giới hạn.
+- `id` không bao giờ dùng lại (`AUTOINCREMENT`), vì nơi khác sẽ tham chiếu bằng id.
 - Thứ tự: sticky và việc chưa xong theo thứ tự tạo; việc đã xong đứng cuối, xong gần nhất trước.
 
 ## Use case
