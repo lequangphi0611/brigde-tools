@@ -260,6 +260,52 @@ Chi tiết, quyết định, rủi ro đã chấp nhận, ADR, e2e có thể re-
 
 ---
 
+## Đề xuất của user 2026-12-22 — tiện dụng, monitoring, quan điểm review (thứ tự user duyệt 2026-12-22)
+
+Thứ tự: Đợt 1 (130 → 131 → 132 → 133 → 134 → 135) → Đợt 2 (136 → 137 → 138; 139 độc lập) → Đợt 3 (140 → 141 → 142) → Đợt 4. Đợt 2 và Đợt 3 không phụ thuộc nhau, đổi chỗ được. Cỡ là ước lượng trước khi có spec.
+
+Số story bắt đầu từ **130**: 113–121 đã dùng ở PR #39 (member-self-serve), PR #40 (release-notes) cũng đang dùng 113–120 và cần số mới; chừa 122–129. Nên merge PR #39 trước khi làm 132–135, 139, 140 (cùng chạm hàng đợi dịch, Status trên board, `usage`, key AI).
+
+**Quyết định của user (2026-12-22):** monitoring chỉ cho máy của user (máy chạy app), session mở ở terminal; bộ quan điểm review sinh **chỉ từ issue** để review PR, không đọc code hay convention.
+
+### Đợt 1 — Việc nhỏ, đau hằng ngày
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 130 | Trang "Worklog theo ngày" hiện khối **"Nháp chưa log"** của ngày đang xem: chỉ xem, link sang trang soạn; tổng giờ nháp **tách riêng** khỏi tổng đã log trên Jira. Kiểm e2e 090 đã khoá có phải đổi không | Worklog | có | S | 090, 095 |
+| 131 | **Cấp quyền tool cho nhiều member một lần** (khu Quản trị): chọn tool, chọn nhiều người, "Cấp thêm". Chỉ **cộng thêm** quyền, không ghi đè quyền đang có (màn 033 thay toàn bộ quyền từng người); translator phải chọn board; không tự cấp tool mới cho mọi người | Identity & Access | có | S | 030, 033 |
+| 132 | **Tăng hạn chờ khi dịch lại vì timeout:** hôm nay thử lại tối đa 3 lần với cùng `timeoutSeconds`. Chỉ lỗi `timeout` mới tăng hạn (đề xuất ×1,5 mỗi lần: 300 → 450 → 675 giây, có trần). Đánh đổi: một issue hỏng có thể giữ một slot dịch khoảng 24 phút. PR #39 (121) đưa hạn qua API lên 900 giây, trần cấu hình 1800: khi đó tối đa khoảng 67 phút, nên đo lại xem còn cần story này cho provider API không | Translation | – | S | 006 |
+| 133 | **Giữ kết quả từng lô khi dịch issue dài:** hôm nay một lô lỗi thì mất cả các lô đã dịch xong. Lưu lô xong vào cache để lần thử sau chỉ dịch phần thiếu | Translation (`core-translate`) | – | S | 003 |
+| 134 | **Lọc Backlog theo Status và "Chưa assign ai":** Status đã lấy ở lần quét nhưng chưa lưu trên `main` (PR #39, 054a thêm cột `project_issue.status`: dùng lại); assignee đã lưu từ 105. Kèm nút sẵn **"Việc có thể nhận"** (đang mở, chưa ai nhận, status do người dùng chọn) | Tracking | có | M | 023, 105 |
+| 135 | **Lọc Backlog theo label** và **lưu bộ lọc riêng từng người:** thêm label vào query quét (đo lại `scanMs` trên GHES bằng `github-check`), lưu label, nhớ bộ lọc | Tracking | có | S–M | 134 |
+
+### Đợt 2 — Monitoring session Claude Code và số liệu AI
+
+Tool mới hay phần của khu Quản trị: chốt ở spec 137 (tool mới thì theo ADR-0017, ADR-0028). Chỉ admin; không lưu nội dung prompt; không duyệt lệnh từ xa.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 136 | **Spike nguồn trạng thái session** trên máy thật: `claude agents --json` có thấy session thường ở terminal không, `status` (`busy`/`waiting`/`idle`) và `waitingFor` có đúng không, chạy từ Task Scheduler có thấy như vậy không. Chỉ ghi trạng thái và số đếm, không ghi đường dẫn hay tên session. **Điểm rẽ:** không đủ thì dùng hook HTTP của Claude Code (báo nhanh hơn, phải cài hook và thêm xác thực) | hạ tầng (CLI) | – | S | – |
+| 137 | **Một màn hình mọi session Claude Code trên máy:** đang làm, chờ duyệt, chờ trả lời, đang rảnh; session cần người lên đầu | chốt ở spec | có | M | 136 |
+| 138 | **Thông báo khi session xong, cần duyệt hoặc cần trả lời:** toast Windows, một lần mỗi lần đổi trạng thái. Câu hỏi mở: có phân biệt được "xong" với "bị người dùng ngắt" không | chốt ở spec | ít | S | 137, 007 |
+| 139 | **Ghi số token mỗi lần gọi API rồi thử prompt caching:** provider `anthropic-api` hôm nay không gửi `cache_control` và không đọc `usage` (PR #39, 121 đã thêm số token output: mở rộng thêm input và cache). Ghi token (không nội dung), kiểm LiteLLM có chuyển tiếp `cache_control` không, thử trước ở chat worklog (system prompt dài, cố định); chỉ giữ nếu số đo có lợi | AI core | – | S | 069 |
+
+### Đợt 3 — Bộ quan điểm review từ issue
+
+**Cổng trước 140:** thử tay trên 5–10 issue thật trong máy công ty; phần lớn quan điểm không dùng được thì dừng và xem lại. Bộ này kiểm PR đúng và đủ yêu cầu của issue, không thay review code. Giới hạn bản đầu: yêu cầu chỉ nằm trong ảnh bị sót.
+
+| # | Story | Context | UI | Cỡ | Phụ thuộc |
+|---|---|---|---|---|---|
+| 140 | **Tạo bộ quan điểm review từ issue** theo yêu cầu: đọc title, body, comment bản gốc (quyết định mới hơn thắng). Mỗi quan điểm: điều cần kiểm dạng đạt/không đạt, câu gốc tiếng Nhật làm căn cứ, nhãn "Issue nói rõ" hoặc "AI suy ra"; chỗ mơ hồ vào mục "Cần hỏi lại". Copy Markdown cho agent; báo đã cũ khi issue đổi, cho tạo lại. Lưu phiên bản prompt và model. Câu hỏi mở: dùng key nào (cá nhân hay của app), member có được tạo không | chốt ở spec | có | M | 008, 069, 073 |
+| 141 | **Admin sửa prompt của bot quan điểm review, có phiên bản và rollback:** chỉ sửa phần hướng dẫn; phần an toàn và định dạng đầu ra khoá trong code. Chỉ cho bot này, chưa dựng nền tảng bot chung; prompt dịch nằm ngoài vì đổi prompt kéo theo khoá cache bản dịch | chốt ở spec | có | S–M | 140 |
+| 142 | **Hoạt động và hiệu quả của bot:** người dùng đánh dấu từng quan điểm hữu ích/không; admin xem số lần chạy, lỗi, thời gian, token và tỉ lệ hữu ích **theo phiên bản prompt** | chốt ở spec | có | S–M | 139, 141 |
+
+### Đợt 4 — Cải thiện flow AI: gộp vào Prompt Coach
+
+Không mở tool riêng. Làm 036, 037 (`/coach-retro`) trong [roadmap Prompt Coach](tools/prompt-coach/roadmap.md) trước. Việc dùng số liệu không chứa nội dung từ 137 (vd. loại chờ duyệt hay gặp) để gợi ý sửa cấu hình harness: xét khi `/roadmap replan prompt-coach`, chưa có số story. Tự động thu toàn bộ nội dung session vẫn ngoài phạm vi theo vision đã duyệt.
+
+---
+
 ## Đường cắt nếu cần ra MVP sớm hơn
 
 | Có thể dời sau MVP | Lý do giữ được |
